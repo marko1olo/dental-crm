@@ -482,3 +482,177 @@ export async function deleteMessageTemplate(id: string): Promise<void> {
 		"Не удалось удалить шаблон сообщения",
 	);
 }
+
+export interface SavedBotChannelSummary {
+	readonly isActive: boolean;
+	readonly hasToken: boolean;
+	readonly botUsername?: string | undefined;
+	readonly provider?: "cloud_api" | "green_api" | string | undefined;
+	readonly greenApiInstanceId?: string | undefined;
+	readonly phoneNumberId?: string | undefined;
+	readonly isEnabled?: boolean | undefined;
+}
+
+export type SavedBotConfigsMap = Partial<Record<"telegram" | "vk" | "whatsapp" | "max", SavedBotChannelSummary>>;
+
+export interface SaveBotConfigInput {
+	readonly channel: "telegram" | "vk" | "whatsapp" | "max";
+	readonly botConfigId?: string | undefined;
+	readonly clinicId?: string | null | undefined;
+	readonly token?: string | undefined;
+	readonly secretKey?: string | undefined;
+	readonly confirmationCode?: string | undefined;
+	readonly groupId?: string | undefined;
+	readonly phoneNumberId?: string | undefined;
+	readonly provider?: "cloud_api" | "green_api" | undefined;
+	readonly greenApiInstanceId?: string | undefined;
+	readonly greenApiToken?: string | undefined;
+	readonly maxBotId?: string | undefined;
+	readonly isActive: boolean;
+	readonly enabledPlugins?: readonly string[] | undefined;
+}
+
+const saveBotConfigResultSchema = z
+	.object({
+		ok: z.literal(true),
+		botId: z.string(),
+		channel: z.enum(["telegram", "vk", "whatsapp", "max"]),
+		isActive: z.boolean(),
+		tokenMasked: z.string().nullable().optional(),
+	})
+	.passthrough();
+
+export type SaveBotConfigResult = z.infer<typeof saveBotConfigResultSchema>;
+
+export function parseSavedBotConfigsPayload(raw: unknown): SavedBotConfigsMap | null {
+	if (!isPlainRecord(raw)) return null;
+	const parsed: SavedBotConfigsMap = {};
+	const channels: readonly ("telegram" | "vk" | "whatsapp" | "max")[] = [
+		"telegram",
+		"vk",
+		"whatsapp",
+		"max",
+	];
+	for (const ch of channels) {
+		const node = raw[ch];
+		if (!isPlainRecord(node)) continue;
+		const isActive = node.isActive === true;
+		const hasToken = typeof node.tokenMasked === "string" && node.tokenMasked.trim().length > 0;
+		const botUsername =
+			typeof node.botUsername === "string" && node.botUsername.trim().length > 0
+				? node.botUsername.trim()
+				: undefined;
+		const provider =
+			typeof node.provider === "string" && node.provider.trim().length > 0
+				? node.provider.trim()
+				: undefined;
+		const greenApiInstanceId =
+			typeof node.greenApiInstanceId === "string" && node.greenApiInstanceId.trim().length > 0
+				? node.greenApiInstanceId.trim()
+				: undefined;
+		const phoneNumberId =
+			typeof node.phoneNumberId === "string" && node.phoneNumberId.trim().length > 0
+				? node.phoneNumberId.trim()
+				: undefined;
+		const isEnabled = typeof node.isEnabled === "boolean" ? node.isEnabled : undefined;
+		parsed[ch] = {
+			isActive,
+			hasToken,
+			...(botUsername !== undefined ? { botUsername } : {}),
+			...(provider !== undefined ? { provider } : {}),
+			...(greenApiInstanceId !== undefined ? { greenApiInstanceId } : {}),
+			...(phoneNumberId !== undefined ? { phoneNumberId } : {}),
+			...(isEnabled !== undefined ? { isEnabled } : {}),
+		};
+	}
+	return parsed;
+}
+
+export async function fetchSavedBotConfigsApi(
+	options?: Parameters<typeof settingsGetUnknown>[1],
+): Promise<SavedBotConfigsMap> {
+	const payload = await settingsGetUnknown(
+		"/api/bots/configs",
+		options,
+		"Не удалось загрузить сохранённые настройки каналов",
+	);
+	const parsed = parseSavedBotConfigsPayload(payload);
+	if (!parsed) {
+		clientLogger.warn("[integrationsApi] Invalid /api/bots/configs payload", {
+			module: "IntegrationsApi",
+		});
+		throw new HttpResponseError(
+			"Не удалось загрузить настройки каналов — сервер вернул некорректный ответ. Нажмите «Повторить».",
+			502,
+		);
+	}
+	return parsed;
+}
+
+export async function saveBotConfigApi(
+	input: SaveBotConfigInput,
+	options?: Parameters<typeof settingsMutateUnknown>[3],
+): Promise<SaveBotConfigResult> {
+	if (input.channel === "whatsapp" && input.provider === "green_api") {
+		const trimmedInstanceId = input.greenApiInstanceId?.trim() ?? "";
+		if (!trimmedInstanceId) {
+			throw new HttpResponseError("Укажите номер инстанса Green-API.", 400);
+		}
+	}
+
+	const cleanOptional = (val: string | undefined): string | undefined => {
+		const trimmed = val?.trim();
+		return trimmed && trimmed.length > 0 ? trimmed : undefined;
+	};
+	const cleanSecret = (val: string | undefined): string | undefined => {
+		const trimmed = val?.trim();
+		if (!trimmed || trimmed.includes("****")) return undefined;
+		return trimmed;
+	};
+
+	const token = cleanSecret(input.token);
+	const secretKey = cleanSecret(input.secretKey);
+	const greenApiToken = cleanSecret(input.greenApiToken);
+	const confirmationCode = cleanOptional(input.confirmationCode);
+	const groupId = cleanOptional(input.groupId);
+	const phoneNumberId = cleanOptional(input.phoneNumberId);
+	const greenApiInstanceId = cleanOptional(input.greenApiInstanceId);
+	const maxBotId = cleanOptional(input.maxBotId);
+
+	const body: Record<string, unknown> = {
+		channel: input.channel,
+		botConfigId: input.botConfigId?.trim() || "default",
+		isActive: input.isActive,
+		...(input.clinicId !== undefined ? { clinicId: input.clinicId } : {}),
+		...(token !== undefined ? { token } : {}),
+		...(secretKey !== undefined ? { secretKey } : {}),
+		...(confirmationCode !== undefined ? { confirmationCode } : {}),
+		...(groupId !== undefined ? { groupId } : {}),
+		...(phoneNumberId !== undefined ? { phoneNumberId } : {}),
+		...(input.provider !== undefined ? { provider: input.provider } : {}),
+		...(greenApiInstanceId !== undefined ? { greenApiInstanceId } : {}),
+		...(greenApiToken !== undefined ? { greenApiToken } : {}),
+		...(maxBotId !== undefined ? { maxBotId } : {}),
+		...(input.enabledPlugins !== undefined ? { enabledPlugins: [...input.enabledPlugins] } : {}),
+	};
+
+	const payload = await settingsMutateUnknown(
+		"POST",
+		"/api/bots/configs",
+		body,
+		options,
+		"Не удалось сохранить настройки канала",
+	);
+	const parsed = saveBotConfigResultSchema.safeParse(payload);
+	if (!parsed.success) {
+		clientLogger.warn("[integrationsApi] Invalid POST /api/bots/configs payload", {
+			module: "IntegrationsApi",
+			issues: parsed.error.issues,
+		});
+		throw new HttpResponseError(
+			"Настройки отправлены, но сервер вернул некорректный ответ. Нажмите «Повторить».",
+			502,
+		);
+	}
+	return parsed.data;
+}

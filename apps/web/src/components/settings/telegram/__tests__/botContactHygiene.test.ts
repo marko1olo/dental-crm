@@ -1,16 +1,17 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import vm from "node:vm";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import {
 	buildZipArchive,
 	generateBotSourceEntries,
 } from "../../../../features/settings-onboarding/sections/integrations/botZipGenerator.js";
-import { BotTemplatesStep } from "../onboarding/BotTemplatesStep.js";
-import { BotTestingStep } from "../onboarding/BotTestingStep.js";
-import { BotTokenStep } from "../onboarding/BotTokenStep.js";
-import { parseSavedBotConfigsPayload } from "../onboarding/useBotOnboardingState.js";
+import { MessengerBridgesSettingsCard } from "../../../../features/settings-onboarding/sections/integrations/MessengerBridgesSettingsCard.js";
+import { TelegramChannelPanel } from "../../../../features/settings-onboarding/sections/integrations/TelegramChannelPanel.js";
+import { TelegramStudioModal } from "../../../../features/settings-onboarding/sections/integrations/TelegramStudioModal.js";
+import { parseSavedBotConfigsPayload } from "../../../../features/settings-onboarding/sections/integrations/integrationsApi.js";
 import { familyPreset } from "../botPresets/patientFamilyPreset.js";
 import { premiumPreset } from "../botPresets/adminPremiumPreset.js";
 import { standardClinicPreset } from "../botPresets/adminStandardClinicPreset.js";
@@ -122,84 +123,36 @@ describe("Telegram bot export & presets contact hygiene", () => {
 		}
 	});
 
-	it("BotTemplatesStep показывает нейтральные плейсхолдеры вместо Кутузовского и +7 (999) 000-00-00", () => {
-		const html = renderToStaticMarkup(
-			React.createElement(BotTemplatesStep, {
-				presetId: "family",
-				onSelectPreset: () => {},
-				clinicName: "",
-				onClinicNameChange: () => {},
-				clinicPhone: "",
-				onClinicPhoneChange: () => {},
-				clinicAddress: "",
-				onClinicAddressChange: () => {},
-				selectedTone: "caring",
-				onSelectTone: () => {},
-				welcomeText: "Здравствуйте!",
-				onWelcomeTextChange: () => {},
-				onResetWelcomeText: () => {},
-				primaryActionLabel: "Записаться",
-				onPrimaryActionLabelChange: () => {},
-				clinicNameId: "cn",
-				clinicPhoneId: "cp",
-				clinicAddressId: "ca",
-				welcomeTextId: "wt",
-				primaryActionId: "pa",
-			}),
-		);
-		assert.ok(html.includes("+7 (___) ___-__-__"), "плейсхолдер телефона обязан быть нейтральной маской");
-		assert.ok(html.includes("г. ..., ул. ..., д. ..."), "плейсхолдер адреса обязан быть нейтральным");
-		assert.equal(html.includes("Кутузовский"), false, "в форме шага 2 не должно быть адреса Кутузовского");
-		assert.equal(html.includes("000-00-00"), false, "в форме шага 2 не должно быть телефона 000-00-00");
-	});
-
-	it("BotTestingStep предупреждает о пустых контактах перед скачиванием ZIP, но не блокирует кнопку", () => {
+	it("TelegramStudioModal показывает нейтральные плейсхолдеры и предупреждает о пустых контактах без disabled", () => {
 		const missingHtml = renderToStaticMarkup(
-			React.createElement(BotTestingStep, {
-				isBotRunningLive: false,
-				isLaunching: false,
-				activeChannel: "telegram",
-				botUsername: "clinic_bot",
-				liveNotice: null,
-				clinicAddress: "",
-				clinicPhone: "",
-				onLaunchLiveBot: () => {},
-				onDownloadZip: () => {},
-				pluginBooking: true,
-				pluginReminders: true,
-				pluginReviews: false,
-				pluginPriceFaq: true,
-				pluginAdminChat: true,
-				liveLeads: [],
+			React.createElement(TelegramStudioModal, {
+				isOpen: true,
+				onClose: () => {},
+				initialChannel: "telegram",
 			}),
 		);
+		assert.ok(missingHtml.includes("+7 (___) ___-__-__"), "плейсхолдер телефона обязан быть нейтральной маской");
+		assert.ok(missingHtml.includes("г. ..., ул. ..., д. ..."), "плейсхолдер адреса обязан быть нейтральным");
+		assert.equal(missingHtml.includes("Кутузовский"), false, "не должно быть адреса Кутузовского");
+		assert.equal(missingHtml.includes("000-00-00"), false, "не должно быть телефона 000-00-00");
 		assert.ok(
 			missingHtml.includes('data-testid="bot-export-missing-contacts-warning"'),
-			"при пустом адресе и телефоне обязано отображаться предупреждение перед скачиванием архива",
+			"при пустом адресе и телефоне обязано отображаться предупреждение перед выгрузкой архива",
 		);
 		assert.equal(
 			/<button[^>]*disabled(?:=""|\s|>)/.test(missingHtml),
 			false,
-			"кнопка скачивания ZIP и запуска не должна иметь атрибут disabled (мандат 8e)",
+			"кнопка выгрузки ZIP не должна иметь атрибут disabled (мандат 8e)",
 		);
 
 		const filledHtml = renderToStaticMarkup(
-			React.createElement(BotTestingStep, {
-				isBotRunningLive: false,
-				isLaunching: false,
-				activeChannel: "telegram",
-				botUsername: "clinic_bot",
-				liveNotice: null,
-				clinicAddress: "г. Казань, ул. Баумана, д. 1",
-				clinicPhone: "+7 (843) 200-10-20",
-				onLaunchLiveBot: () => {},
-				onDownloadZip: () => {},
-				pluginBooking: true,
-				pluginReminders: true,
-				pluginReviews: false,
-				pluginPriceFaq: true,
-				pluginAdminChat: true,
-				liveLeads: [],
+			React.createElement(TelegramStudioModal, {
+				isOpen: true,
+				onClose: () => {},
+				initialChannel: "telegram",
+				defaultClinicName: "Стоматология Казань",
+				defaultClinicAddress: "г. Казань, ул. Баумана, д. 1",
+				defaultClinicPhone: "+7 (843) 200-10-20",
 			}),
 		);
 		assert.equal(
@@ -209,7 +162,7 @@ describe("Telegram bot export & presets contact hygiene", () => {
 		);
 	});
 
-	it("parseSavedBotConfigsPayload корректно гидратирует активные каналы и отбрасывает битый payload", () => {
+	it("parseSavedBotConfigsPayload корректно гидратирует активные каналы, Green-API поля и отбрасывает битый payload", () => {
 		assert.equal(parseSavedBotConfigsPayload(null), null);
 		assert.equal(parseSavedBotConfigsPayload([]), null);
 		assert.equal(parseSavedBotConfigsPayload("broken"), null);
@@ -238,27 +191,51 @@ describe("Telegram bot export & presets contact hygiene", () => {
 			vk: { isActive: false, hasToken: false },
 			max: { isActive: true, hasToken: true },
 		});
+
+		const greenParsed = parseSavedBotConfigsPayload({
+			whatsapp: {
+				id: "wa-1",
+				provider: "green_api",
+				greenApiInstanceId: "1101234567",
+				tokenMasked: "grn_****...",
+				isActive: true,
+				isEnabled: true,
+			},
+		});
+		assert.deepEqual(greenParsed, {
+			whatsapp: {
+				isActive: true,
+				hasToken: true,
+				provider: "green_api",
+				greenApiInstanceId: "1101234567",
+				isEnabled: true,
+			},
+		});
 	});
 
-	it("BotTokenStep отображает баннер ошибки загрузки конфигураций с кнопкой Повторить", () => {
-		const html = renderToStaticMarkup(
-			React.createElement(BotTokenStep, {
-				activeChannel: "telegram",
-				onSelectChannel: () => {},
-				botTokenInput: "",
-				onBotTokenChange: () => {},
-				showToken: false,
-				onToggleShowToken: () => {},
-				connectionStatus: "idle",
-				statusMessage: "Токен не подключен.",
-				onVerifyConnection: () => {},
-				tokenInputId: "tok",
-				configsLoadError: "Не удалось загрузить сохранённые настройки ботов.",
-				onRetryLoadConfigs: () => {},
-			}),
+	it("TelegramChannelPanel и MessengerBridgesSettingsCard монтируют проверку ключа и Green-API без фейковых статусов", () => {
+		const queryClient = new QueryClient({
+			defaultOptions: { queries: { retry: false } },
+		});
+		const tgHtml = renderToStaticMarkup(
+			React.createElement(
+				QueryClientProvider,
+				{ client: queryClient },
+				React.createElement(TelegramChannelPanel, {
+					publicWebhookBaseUrl: "https://my-clinic.ru",
+				}),
+			),
 		);
-		assert.ok(html.includes('data-testid="bot-configs-load-error"'));
-		assert.ok(html.includes("Повторить"));
+		assert.ok(tgHtml.includes('data-testid="telegram-verify-token-input"'));
+		assert.ok(tgHtml.includes('data-testid="telegram-verify-token-btn"'));
+		assert.ok(tgHtml.includes("Проверить ключ"));
+		assert.equal(tgHtml.includes("Клиника DENTE"), false);
+		assert.equal(/<button[^>]*\sdisabled(?==|[\s>])/i.test(tgHtml), false);
+
+		const bridgesHtml = renderToStaticMarkup(React.createElement(MessengerBridgesSettingsCard));
+		assert.ok(bridgesHtml.includes('data-testid="messenger-bridge-status-badge"'));
+		assert.equal(bridgesHtml.includes("Green-API подключён"), false);
+		assert.equal(/<button[^>]*\sdisabled(?==|[\s>])/i.test(bridgesHtml), false);
 	});
 
 	it("generateBotSourceEntries не утекает botToken, использует CSPRNG, валидный index.js и свежую дату", () => {

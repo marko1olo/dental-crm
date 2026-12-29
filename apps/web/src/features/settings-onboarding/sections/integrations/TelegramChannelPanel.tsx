@@ -1,4 +1,4 @@
-import { Calculator, Copy, Globe, RefreshCw, Send, SlidersHorizontal, Unplug } from "lucide-react";
+import { Calculator, CheckCircle2, Copy, Globe, RefreshCw, Send, SlidersHorizontal, Unplug } from "lucide-react";
 import React, { useCallback, useEffect, useState } from "react";
 import { showToast } from "../../../../components/GlobalToast";
 import { copyToClinicClipboard } from "../../../../components/ui/CopyableValue";
@@ -20,6 +20,7 @@ import {
 	calculateTelegramInstallmentApi,
 	fetchPendingTelegramTreatmentPlansApi,
 	setupTelegramBotWebhookApi,
+	verifyTelegramBotTokenApi,
 } from "../../../../services/telegramApi";
 import { useAppStore } from "../../../../store/appStore";
 import {
@@ -102,6 +103,12 @@ export const TelegramChannelPanel: React.FC<TelegramChannelPanelProps> = ({
 	const [webhookDraft, setWebhookDraft] = useState(publicWebhookBaseUrl);
 	const [webhookTokenDraft, setWebhookTokenDraft] = useState("");
 	const [isSettingUpWebhook, setIsSettingUpWebhook] = useState(false);
+	const [isVerifyingToken, setIsVerifyingToken] = useState(false);
+	const [verifyResult, setVerifyResult] = useState<{
+		readonly tone: "success" | "warning";
+		readonly message: string;
+		readonly botUsername?: string | undefined;
+	} | null>(null);
 	const [runtimeStatus, setRuntimeStatus] = useState<BotRuntimeStatus | null>(null);
 
 	const patients = useAppStore((s) => s.dashboard?.patients ?? []);
@@ -217,6 +224,42 @@ export const TelegramChannelPanel: React.FC<TelegramChannelPanelProps> = ({
 		});
 	};
 
+	const handleVerifyToken = async () => {
+		const trimmedToken = webhookTokenDraft.trim();
+		if (!trimmedToken) {
+			setVerifyResult({
+				tone: "warning",
+				message: "Введите ключ Telegram-бота, чтобы проверить подключение.",
+			});
+			return;
+		}
+		setIsVerifyingToken(true);
+		setVerifyResult(null);
+		try {
+			const res = await verifyTelegramBotTokenApi(trimmedToken);
+			const uname = res.username ? `@${res.username}` : "бот найден";
+			const nameSuffix = res.firstName ? ` (${res.firstName})` : "";
+			setVerifyResult({
+				tone: "success",
+				message: `Ключ подтверждён: ${uname}${nameSuffix}`,
+				...(res.username ? { botUsername: res.username } : {}),
+			});
+			showToast(`Ключ подтверждён: ${uname}`, "success");
+		} catch (err: unknown) {
+			clientLogger.warn("[TelegramChannelPanel] Verify bot token failed", err);
+			const msg =
+				err instanceof Error
+					? err.message
+					: "Не удалось проверить ключ бота. Проверьте соединение и нажмите «Повторить».";
+			setVerifyResult({
+				tone: "warning",
+				message: msg,
+			});
+		} finally {
+			setIsVerifyingToken(false);
+		}
+	};
+
 	const handleRegisterWebhookDirect = async () => {
 		const trimmedToken = webhookTokenDraft.trim();
 		if (!effectiveWebhookUrl) {
@@ -234,6 +277,7 @@ export const TelegramChannelPanel: React.FC<TelegramChannelPanelProps> = ({
 				webhookUrl: effectiveWebhookUrl,
 			});
 			setWebhookTokenDraft("");
+			setVerifyResult(null);
 			showToast("Адрес приёма событий привязан к Telegram-боту", "success");
 			await loadState();
 		} catch (err: unknown) {
@@ -393,6 +437,59 @@ export const TelegramChannelPanel: React.FC<TelegramChannelPanelProps> = ({
 				/>
 
 				<div className="rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] p-3.5 space-y-2">
+					<div className="flex flex-col sm:flex-row gap-2 items-stretch sm:items-end">
+						<div className="flex-1 min-w-0">
+							<DenteInput
+								type="password"
+								label="Проверить новый ключ до привязки"
+								value={webhookTokenDraft}
+								onChange={(e) => {
+									setWebhookTokenDraft(e.target.value);
+									setVerifyResult(null);
+								}}
+								placeholder="Новый ключ Telegram-бота"
+								aria-label="Новый ключ бота для проверки и привязки адреса"
+								autoComplete="off"
+								data-testid="telegram-verify-token-input"
+								className="max-sm:min-h-[44px]"
+							/>
+						</div>
+						<DenteButton
+							type="button"
+							variant="secondary"
+							size="sm"
+							loading={isVerifyingToken}
+							onClick={() => void handleVerifyToken()}
+							data-testid="telegram-verify-token-btn"
+							className="max-sm:min-h-[44px] shrink-0"
+							leftIcon={<CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />}
+						>
+							<span>Проверить ключ</span>
+						</DenteButton>
+					</div>
+					{verifyResult ? (
+						verifyResult.tone === "success" ? (
+							<p
+								role="status"
+								data-testid="telegram-verify-token-result"
+								className="text-xs font-medium text-[var(--ok-fg,var(--primary))] m-0"
+							>
+								{verifyResult.message}
+							</p>
+						) : (
+							<div data-testid="telegram-verify-token-result">
+								<DenteStatusBanner
+									tone="warning"
+									message={verifyResult.message}
+									actionLabel="Повторить"
+									onAction={() => void handleVerifyToken()}
+								/>
+							</div>
+						)
+					) : null}
+				</div>
+
+				<div className="rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] p-3.5 space-y-2">
 					<div className="flex items-center gap-2 text-xs font-semibold text-[var(--ink)]">
 						<Globe className="w-4 h-4 text-[var(--primary)] shrink-0" aria-hidden="true" />
 						<span>Публичный адрес сервера клиники (HTTPS)</span>
@@ -437,16 +534,10 @@ export const TelegramChannelPanel: React.FC<TelegramChannelPanelProps> = ({
 								<summary className="cursor-pointer text-xs font-medium text-[var(--ink)] select-none">
 									Привязать адрес новым ключом вручную
 								</summary>
-								<div className="flex flex-col sm:flex-row gap-2 pt-2">
-									<DenteInput
-										type="password"
-										value={webhookTokenDraft}
-										onChange={(e) => setWebhookTokenDraft(e.target.value)}
-										placeholder="Новый ключ бота"
-										aria-label="Ключ бота для прямой привязки адреса"
-										autoComplete="off"
-										className="flex-1 max-sm:min-h-[44px]"
-									/>
+								<div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-2">
+									<p className="text-xs text-[var(--ink-muted)] m-0">
+										Используется ключ из поля проверки выше. Сначала проверьте его, затем привяжите адрес.
+									</p>
 									<DenteButton
 										type="button"
 										variant="secondary"
@@ -454,7 +545,7 @@ export const TelegramChannelPanel: React.FC<TelegramChannelPanelProps> = ({
 										loading={isSettingUpWebhook}
 										onClick={() => void handleRegisterWebhookDirect()}
 										data-testid="telegram-setup-webhook-btn"
-										className="max-sm:min-h-[44px]"
+										className="max-sm:min-h-[44px] shrink-0"
 									>
 										<span>Привязать адрес приёма</span>
 									</DenteButton>

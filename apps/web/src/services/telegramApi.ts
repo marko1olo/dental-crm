@@ -36,8 +36,11 @@ import {
 } from "@dental/shared";
 import {
 	HttpResponseError,
+	isPlainRecord,
 	parseJsonEnvelope,
 	readApiErrorMessage,
+	readApiErrorPayload,
+	unwrapApiEnvelope,
 } from "../lib/apiResponseHandler";
 import { resolveApiUrl } from "../lib/resolveApiUrl";
 import {
@@ -502,6 +505,107 @@ export async function applyTelegramBotPresetApi(
 				"Шаблон или бот не найден.",
 			),
 	);
+}
+
+const verifyBotTokenResponseSchema = z
+	.object({
+		ok: z.literal(true),
+		id: z.number().optional(),
+		username: z.string().optional(),
+		firstName: z.string().optional(),
+		first_name: z.string().optional(),
+		canJoinGroups: z.boolean().optional(),
+		canReadAllGroupMessages: z.boolean().optional(),
+		supportsInlineQueries: z.boolean().optional(),
+		bot: z
+			.object({
+				id: z.number().optional(),
+				username: z.string().optional(),
+				firstName: z.string().optional(),
+				first_name: z.string().optional(),
+			})
+			.passthrough()
+			.optional(),
+	})
+	.passthrough();
+
+export interface TelegramBotVerifyResult {
+	readonly ok: true;
+	readonly id?: number | undefined;
+	readonly username?: string | undefined;
+	readonly firstName?: string | undefined;
+}
+
+export async function verifyTelegramBotTokenApi(
+	token: string,
+	options?: ClinicalRequestOptions,
+): Promise<TelegramBotVerifyResult> {
+	const trimmedToken = validateNonEmptyParam(token, "ключ Telegram-бота");
+	const res = await fetch(apiPath("/api/telegram/bot/verify"), {
+		method: "POST",
+		headers: buildClinicalMutationHeaders(options?.headers, options?.idempotencyKey),
+		body: JSON.stringify({ token: trimmedToken }),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	if (!res.ok) {
+		const errPayload = await readApiErrorPayload(res);
+		const rawServerMsg =
+			isPlainRecord(errPayload) && typeof errPayload.message === "string" && errPayload.message.trim()
+				? errPayload.message.trim()
+				: isPlainRecord(errPayload) && typeof errPayload.error === "string" && errPayload.error.trim()
+					? errPayload.error.trim()
+					: null;
+		const fallbackMsg =
+			res.status === 400
+				? "Не удалось подтвердить ключ Telegram-бота. Проверьте правильность ключа и повторите."
+				: buildStandardReadErrorMessage(
+						res.status,
+						"проверки ключа Telegram-бота",
+						"Сервис проверки ключа Telegram не найден.",
+					);
+		throw new HttpResponseError(rawServerMsg || fallbackMsg, res.status);
+	}
+	let rawBody: unknown;
+	try {
+		rawBody = await res.json();
+	} catch (parseErr: unknown) {
+		throw new HttpResponseError(
+			`Не удалось проверить ключ Telegram-бота: сервер вернул повреждённый ответ (${parseErr instanceof Error ? parseErr.message : "ошибка разбора"}).`,
+			res.status || 502,
+		);
+	}
+	const unwrapped = unwrapApiEnvelope(rawBody);
+	if (isPlainRecord(unwrapped) && unwrapped.ok === false) {
+		const errMsg =
+			typeof unwrapped.message === "string" && unwrapped.message.trim()
+				? unwrapped.message.trim()
+				: typeof unwrapped.error === "string" && unwrapped.error.trim()
+					? unwrapped.error.trim()
+					: "Не удалось подтвердить ключ Telegram-бота. Проверьте правильность ключа и повторите.";
+		throw new HttpResponseError(errMsg, 400);
+	}
+	const validated = verifyBotTokenResponseSchema.safeParse(unwrapped);
+	if (!validated.success) {
+		throw new HttpResponseError(
+			"Не удалось проверить ключ Telegram-бота: сервер вернул неожиданный ответ.",
+			502,
+		);
+	}
+	const parsed = validated.data;
+	const resolvedUsername = parsed.username?.trim() || parsed.bot?.username?.trim() || undefined;
+	const resolvedFirstName =
+		parsed.firstName?.trim() ||
+		parsed.first_name?.trim() ||
+		parsed.bot?.firstName?.trim() ||
+		parsed.bot?.first_name?.trim() ||
+		undefined;
+	const resolvedId = typeof parsed.id === "number" ? parsed.id : parsed.bot?.id;
+	return {
+		ok: true,
+		...(resolvedId !== undefined ? { id: resolvedId } : {}),
+		...(resolvedUsername !== undefined ? { username: resolvedUsername } : {}),
+		...(resolvedFirstName !== undefined ? { firstName: resolvedFirstName } : {}),
+	};
 }
 
 export async function setupTelegramBotWebhookApi(

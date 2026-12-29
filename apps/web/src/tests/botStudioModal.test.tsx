@@ -1,23 +1,29 @@
 /**
  * botStudioModal.test.tsx
  *
- * Unit tests for BotStudioModal, BotOnboardingWizard, TelegramPhoneSimulator,
- * and botZipGenerator (DENTE Bot Studio & Onboarding UI Inquisitor Suite).
+ * Unit tests for TelegramStudioModal, BotMessagePreviewCard (TelegramPhoneSimulator),
+ * and botZipGenerator (DENTE Bot Studio UI Inquisitor Suite).
  */
 
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { afterEach, describe, it } from "node:test";
 
 import { TelegramStudioModal } from "../features/settings-onboarding/sections/integrations/TelegramStudioModal";
-import { BotOnboardingWizard } from "../components/settings/telegram/BotOnboardingWizard";
 import { BotMessagePreviewCard as TelegramPhoneSimulator } from "../features/settings-onboarding/sections/integrations/BotMessagePreviewCard";
 import { CLINICAL_BOT_PRESETS } from "../features/settings-onboarding/sections/integrations/botPresets";
+import { useAppStore } from "../store/appStore";
 import {
 	generateBotSourceEntries,
 	buildZipArchive,
 } from "../features/settings-onboarding/sections/integrations/botZipGenerator";
+
+const originalClinicProfileDraft = useAppStore.getState().clinicProfileDraft;
+
+afterEach(() => {
+	useAppStore.setState({ clinicProfileDraft: originalClinicProfileDraft });
+});
 
 function computeCrc32(bytes: Uint8Array): number {
 	let crc = 0xffffffff;
@@ -54,29 +60,62 @@ describe("BotStudioModal & Onboarding Suite", () => {
 		assert.ok(html.includes("bot-modal-wizard-col"));
 	});
 
-	it("BotOnboardingWizard: renders 4-step progress stepper and channel selectors", () => {
-		const html = renderToStaticMarkup(<BotOnboardingWizard channel="telegram" />);
+	it("TelegramStudioModal: warns on empty clinicAddress/clinicPhone without disabling export and autofills from clinicProfileDraft", () => {
+		useAppStore.setState({
+			clinicProfileDraft: {
+				...originalClinicProfileDraft,
+				clinicName: "",
+				address: "",
+				phone: "",
+			},
+		});
 
-		// Stepper stages
-		assert.ok(html.includes("Канал связи"));
-		assert.ok(html.includes("Профиль клиники"));
-		assert.ok(html.includes("Выбор плагинов"));
-		assert.ok(html.includes("Быстрый запуск"));
+		const missingHtml = renderToStaticMarkup(
+			<TelegramStudioModal isOpen={true} onClose={() => {}} initialChannel="telegram" />,
+		);
+		assert.ok(missingHtml.includes('data-testid="bot-export-missing-contacts-warning"'));
+		assert.ok(missingHtml.includes("адрес и телефон"));
+		assert.equal(
+			/<button[^>]*\sdisabled(?==|[\s>])/i.test(missingHtml),
+			false,
+			"Кнопка выгрузки архива не должна быть заблокирована при пустых контактах (8e)",
+		);
 
-		// 4 Channel cards
-		assert.ok(html.includes("Telegram Bot"));
-		assert.ok(html.includes("ВКонтакте Сообщество"));
-		assert.ok(html.includes("WhatsApp Business"));
-		assert.ok(html.includes("MAX Мессенджер"));
-		assert.ok(!html.includes("1С:Медицина"));
+		useAppStore.setState({
+			clinicProfileDraft: {
+				...originalClinicProfileDraft,
+				clinicName: "Стоматология Восток",
+				address: "г. Самара, ул. Ленина, д. 5",
+				phone: "+7 (846) 200-10-20",
+			},
+		});
+		const filledHtml = renderToStaticMarkup(
+			<TelegramStudioModal isOpen={true} onClose={() => {}} initialChannel="telegram" />,
+		);
+		assert.equal(
+			filledHtml.includes('data-testid="bot-export-missing-contacts-warning"'),
+			false,
+			"При заполненном профиле клиники предупреждение скрывается",
+		);
+		assert.ok(filledHtml.includes("Стоматология Восток"));
+		assert.ok(filledHtml.includes("г. Самара, ул. Ленина, д. 5"));
+		assert.ok(filledHtml.includes("+7 (846) 200-10-20"));
 
-		// Instructions and key input
-		assert.ok(html.includes("@BotFather"));
-		assert.ok(html.includes("/newbot"));
-		assert.ok(html.includes("Проверить ключ"));
-		assert.ok(!html.includes("HTTP API Token"));
-		assert.ok(!html.includes("Meta Cloud API"));
-		assert.ok(!html.includes("MAX by 1C"));
+		// Explicit props must win over clinicProfileDraft (never overwrite caller values)
+		const explicitHtml = renderToStaticMarkup(
+			<TelegramStudioModal
+				isOpen={true}
+				onClose={() => {}}
+				initialChannel="telegram"
+				defaultClinicName="Свой заголовок"
+				defaultClinicAddress="г. Пермь, ул. Мира, д. 12"
+				defaultClinicPhone="+7 (342) 111-22-33"
+			/>,
+		);
+		assert.ok(explicitHtml.includes("Свой заголовок"));
+		assert.ok(explicitHtml.includes("г. Пермь, ул. Мира, д. 12"));
+		assert.ok(explicitHtml.includes("+7 (342) 111-22-33"));
+		assert.equal(explicitHtml.includes("Стоматология Восток"), false);
 	});
 
 	it("botZipGenerator: produces valid PKZIP byte headers and complete bot source package", () => {

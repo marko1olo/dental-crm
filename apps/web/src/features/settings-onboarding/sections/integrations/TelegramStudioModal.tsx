@@ -1,6 +1,7 @@
-import { BookOpen, Check, Download, Layers, RefreshCw, Sparkles } from "lucide-react";
-import React, { useCallback, useEffect, useState } from "react";
+import { AlertTriangle, BookOpen, Check, Download, Layers, RefreshCw, Sparkles } from "lucide-react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { showToast } from "../../../../components/GlobalToast";
+import { useAppStore } from "../../../../store/appStore";
 import {
 	DenteBadge,
 	DenteButton,
@@ -27,6 +28,8 @@ export interface TelegramStudioModalProps {
 	readonly onClose: () => void;
 	readonly initialChannel?: BotChannelType | undefined;
 	readonly defaultClinicName?: string | undefined;
+	readonly defaultClinicAddress?: string | undefined;
+	readonly defaultClinicPhone?: string | undefined;
 	readonly serverWebhookUrl?: string | undefined;
 }
 
@@ -34,12 +37,41 @@ export const TelegramStudioModal: React.FC<TelegramStudioModalProps> = ({
 	isOpen,
 	onClose,
 	initialChannel = "telegram",
-	defaultClinicName = "Клиника DENTE",
+	defaultClinicName = "",
+	defaultClinicAddress = "",
+	defaultClinicPhone = "",
 	serverWebhookUrl,
 }) => {
+	const profileClinicName = useAppStore((s) => s.clinicProfileDraft?.clinicName);
+	const profileClinicAddress = useAppStore((s) => s.clinicProfileDraft?.address);
+	const profileClinicPhone = useAppStore((s) => s.clinicProfileDraft?.phone);
+
 	const [channel, setChannel] = useState<BotChannelType>(initialChannel);
 	const [presetId, setPresetId] = useState<BotPresetId>("standard_clinic");
-	const [clinicName, setClinicName] = useState(defaultClinicName);
+	const [clinicName, setClinicName] = useState(
+		() =>
+			defaultClinicName.trim() ||
+			profileClinicName?.trim() ||
+			useAppStore.getState().clinicProfileDraft?.clinicName?.trim() ||
+			"",
+	);
+	const [clinicAddress, setClinicAddress] = useState(
+		() =>
+			defaultClinicAddress.trim() ||
+			profileClinicAddress?.trim() ||
+			useAppStore.getState().clinicProfileDraft?.address?.trim() ||
+			"",
+	);
+	const [clinicPhone, setClinicPhone] = useState(
+		() =>
+			defaultClinicPhone.trim() ||
+			profileClinicPhone?.trim() ||
+			useAppStore.getState().clinicProfileDraft?.phone?.trim() ||
+			"",
+	);
+	const userEditedClinicNameRef = useRef(false);
+	const userEditedClinicAddressRef = useRef(false);
+	const userEditedClinicPhoneRef = useRef(false);
 	const [botUsername, setBotUsername] = useState("");
 	const [welcomeText, setWelcomeText] = useState(
 		CLINICAL_BOT_PRESETS.standard_clinic.welcomeText,
@@ -55,6 +87,31 @@ export const TelegramStudioModal: React.FC<TelegramStudioModalProps> = ({
 	const [applyTokenDraft, setApplyTokenDraft] = useState("");
 	const [isApplyingPreset, setIsApplyingPreset] = useState(false);
 	const [isExportingZip, setIsExportingZip] = useState(false);
+
+	useEffect(() => {
+		const trimmed = profileClinicName?.trim();
+		if (trimmed && !userEditedClinicNameRef.current) {
+			setClinicName((prev) => (prev.trim() === "" ? trimmed : prev));
+		}
+	}, [profileClinicName]);
+
+	useEffect(() => {
+		const trimmed = profileClinicAddress?.trim();
+		if (trimmed && !userEditedClinicAddressRef.current) {
+			setClinicAddress((prev) => (prev.trim() === "" ? trimmed : prev));
+		}
+	}, [profileClinicAddress]);
+
+	useEffect(() => {
+		const trimmed = profileClinicPhone?.trim();
+		if (trimmed && !userEditedClinicPhoneRef.current) {
+			setClinicPhone((prev) => (prev.trim() === "" ? trimmed : prev));
+		}
+	}, [profileClinicPhone]);
+
+	const missingContactFields: string[] = [];
+	if (!clinicAddress.trim()) missingContactFields.push("адрес");
+	if (!clinicPhone.trim()) missingContactFields.push("телефон");
 
 	const activePreset = CLINICAL_BOT_PRESETS[presetId];
 
@@ -191,6 +248,8 @@ export const TelegramStudioModal: React.FC<TelegramStudioModalProps> = ({
 			downloadBotZipBundle({
 				channel,
 				clinicName,
+				clinicAddress,
+				clinicPhone,
 				botToken: "",
 				botUsername,
 				welcomeText,
@@ -320,7 +379,12 @@ export const TelegramStudioModal: React.FC<TelegramStudioModalProps> = ({
 							</span>
 							<DenteInput
 								value={clinicName}
-								onChange={(e) => setClinicName(e.target.value)}
+								placeholder="Название вашей клиники"
+								onChange={(e) => {
+									userEditedClinicNameRef.current = true;
+									setClinicName(e.target.value);
+								}}
+								data-testid="bot-studio-clinic-name-input"
 							/>
 						</label>
 						<label className="block space-y-1">
@@ -334,6 +398,52 @@ export const TelegramStudioModal: React.FC<TelegramStudioModalProps> = ({
 							/>
 						</label>
 					</div>
+
+					<div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+						<label className="block space-y-1">
+							<span className="text-xs font-medium text-[var(--ink-muted)]">
+								Телефон клиники
+							</span>
+							<DenteInput
+								type="tel"
+								value={clinicPhone}
+								placeholder="+7 (___) ___-__-__"
+								onChange={(e) => {
+									userEditedClinicPhoneRef.current = true;
+									setClinicPhone(e.target.value);
+								}}
+								data-testid="bot-studio-clinic-phone-input"
+							/>
+						</label>
+						<label className="block space-y-1">
+							<span className="text-xs font-medium text-[var(--ink-muted)]">
+								Адрес клиники
+							</span>
+							<DenteInput
+								value={clinicAddress}
+								placeholder="г. ..., ул. ..., д. ..."
+								onChange={(e) => {
+									userEditedClinicAddressRef.current = true;
+									setClinicAddress(e.target.value);
+								}}
+								data-testid="bot-studio-clinic-address-input"
+							/>
+						</label>
+					</div>
+
+					{missingContactFields.length > 0 ? (
+						<div
+							className="flex items-start gap-2 rounded-xl border border-[var(--warn-border)] bg-[var(--warn-bg)] px-3 py-2.5 text-xs text-[var(--ink)]"
+							role="status"
+							data-testid="bot-export-missing-contacts-warning"
+						>
+							<AlertTriangle className="w-4 h-4 text-[var(--warn-fg)] shrink-0 mt-0.5" aria-hidden="true" />
+							<span>
+								Перед выгрузкой архива не заполнены {missingContactFields.join(" и ")} клиники —
+								укажите их выше или в профиле клиники, иначе эти поля в файле настроек останутся пустыми.
+							</span>
+						</div>
+					) : null}
 
 					<label className="block space-y-1">
 						<span className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--ink-muted)]">
@@ -438,6 +548,7 @@ export const TelegramStudioModal: React.FC<TelegramStudioModalProps> = ({
 						preset={activePreset}
 						channel={channel}
 						clinicName={clinicName}
+						clinicAddress={clinicAddress || undefined}
 						botUsername={botUsername}
 						customWelcomeText={welcomeText}
 					/>
