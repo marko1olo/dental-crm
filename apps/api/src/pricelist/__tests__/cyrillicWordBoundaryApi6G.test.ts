@@ -75,6 +75,15 @@ describe("Cyrillic Unicode word boundaries — apps/api (6G)", () => {
 		assert.equal(fdm.primaryKeywords.some((re) => re.test("ФДМы")), false);
 		assert.equal(mk.primaryKeywords.some((re) => re.test("Коронка МК")), true);
 		assert.equal(mk.primaryKeywords.some((re) => re.test("МКа")), false);
+		assert.equal(mk.primaryKeywords.some((re) => re.test("Мостовидный протез металлокерамический")), false);
+
+		const veneer = ORTHOPEDIC_STATUTORY_REGISTRY.find((r) => r.code === "A16.07.003");
+		const bridge = ORTHOPEDIC_STATUTORY_REGISTRY.find((r) => r.code === "A16.07.005");
+		assert.ok(veneer && bridge);
+		assert.equal(veneer.primaryKeywords.some((re) => re.test("Керамический винир E.max")), true);
+		assert.equal(veneer.primaryKeywords.some((re) => re.test("Керамическая вкладка")), true);
+		assert.equal(bridge.primaryKeywords.some((re) => re.test("Мостовидный протез металлокерамический")), true);
+		assert.equal(bridge.primaryKeywords.some((re) => re.test("Керамический винир E.max")), false);
 	});
 
 	it("dirtyDataFieldSanitizers: разделяет два телефона словом 'или'", () => {

@@ -82,6 +82,7 @@ describe("POST /api/pricelist/scan-and-import Route & Integration Engine", () =>
 			"SG-01;Удаление зуба мудрости ретинированного;Хирургия;8 500,00",
 			"HY-01;Комплексная гигиена полости рта AirFlow;Гигиена;4 000,00",
 			"OR-01;Керамический винир E.max;Ортопедия;26 000,00",
+			"OR-02;Мостовидный протез металлокерамический;Ортопедия;38 000,00",
 		].join("\n");
 
 		const response = await app.inject({
@@ -99,7 +100,7 @@ describe("POST /api/pricelist/scan-and-import Route & Integration Engine", () =>
 		const body = JSON.parse(response.body);
 		assert.equal(body.success, true);
 		assert.ok(body.scanResult);
-		assert.equal(body.scanResult.items.length, 4);
+		assert.equal(body.scanResult.items.length, 5);
 
 		const items = body.scanResult.items;
 		// Item 1: Caries
@@ -118,10 +119,15 @@ describe("POST /api/pricelist/scan-and-import Route & Integration Engine", () =>
 		assert.equal(items[2].category, "hygiene");
 		assert.equal(items[2].code804n, "A16.07.051");
 
-		// Item 4: Veneer E.max
+		// Item 4: Veneer E.max — Official Order 804n A16.07.003 (inlays/veneers/half-crown, not bridge A16.07.005)
 		assert.equal(items[3].priceRub, 26000);
 		assert.equal(items[3].category, "prosthetics");
-		assert.equal(items[3].code804n, "A16.07.005");
+		assert.equal(items[3].code804n, "A16.07.003");
+
+		// Item 5: Metal-ceramic bridge — Official Order 804n A16.07.005 (fixed bridge prosthesis)
+		assert.equal(items[4].priceRub, 38000);
+		assert.equal(items[4].category, "prosthetics");
+		assert.equal(items[4].code804n, "A16.07.005");
 	});
 
 	it("2. Preview mode parses unstructured OCR text with bullet points, dashes, and Russian ruble formats", async () => {

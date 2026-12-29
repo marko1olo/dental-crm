@@ -38,8 +38,8 @@ import { matchOrder804nNomenclature } from "../pricelist/matcher804n.js";
 
 describe("Minzdrav Order 804n Statutory Registry Decomposition Suite (6G Live SUT)", () => {
 	it("1. Behavioral Conservation: exact count and identity between facade and registry", () => {
-		assert.equal(ORDER_804N_STATUTORY_REGISTRY.length, 76, "Registry must contain statutory services");
-		assert.equal(FACADE_REGISTRY.length, 76, "Facade must export statutory services");
+		assert.equal(ORDER_804N_STATUTORY_REGISTRY.length, 77, "Registry must contain statutory services");
+		assert.equal(FACADE_REGISTRY.length, 77, "Facade must export statutory services");
 		assert.deepEqual(FACADE_REGISTRY, ORDER_804N_STATUTORY_REGISTRY, "Facade and decomposed registry must be 100% identical");
 		const allCodes = ORDER_804N_STATUTORY_REGISTRY.map((s) => s.code);
 		const duplicateCodes = allCodes.filter((code, idx) => allCodes.indexOf(code) !== idx);
@@ -66,7 +66,19 @@ describe("Minzdrav Order 804n Statutory Registry Decomposition Suite (6G Live SU
 		assert.equal(ORDER_804N_STATUTORY_REGISTRY.some((s) => s.code === "A16.07.018"), false, "Must not include bogus A16.07.018 curettage duplicate");
 		assert.equal(ORDER_804N_STATUTORY_REGISTRY.some((s) => s.code === "A16.07.027"), false, "Must not map A16.07.027 osteotomy as pocket medication");
 		assert.equal(ORDER_804N_STATUTORY_REGISTRY.some((s) => s.code === "A16.07.091"), false, "Must not map A16.07.091 temp filling removal as Ca(OH)2");
-		assert.ok(ORDER_804N_STATUTORY_REGISTRY.some((s) => s.code === "A16.07.030.003"), "Must map Ca(OH)2 temp medication to A16.07.030.003");
+		assert.equal(ORDER_804N_STATUTORY_REGISTRY.some((s) => s.code === "A16.07.030.003"), true, "Must map Ca(OH)2 temp medication to A16.07.030.003");
+		// Official Order 804n (zdravmedinform.ru): A16.07.003 = inlays/veneers/half-crown, A16.07.005 = fixed bridges
+		assert.ok(ORDER_804N_STATUTORY_REGISTRY.some((s) => s.code === "A16.07.003" && /винир/i.test(s.title) && /вкладк/i.test(s.title)), "A16.07.003 must map to inlays/veneers/half-crown");
+		assert.ok(ORDER_804N_STATUTORY_REGISTRY.some((s) => s.code === "A16.07.005" && /мостовидн/i.test(s.title)), "A16.07.005 must map to fixed bridge prostheses");
+		assert.equal(find804nEntryByCode("A16.07.005.003")?.code, "A16.07.005.003", "Pontic subcode .005.003 must resolve before base .005");
+		assert.equal(find804nEntryByCode("A16.07.005.004")?.code, "A16.07.005.004", "Pontic subcode .005.004 must resolve before base .005");
+		assert.equal(matchOrder804nNomenclature("Керамический винир E.max").code804n, "A16.07.003");
+		assert.equal(matchOrder804nNomenclature("Керамическая вкладка inlay").code804n, "A16.07.003");
+		assert.equal(matchOrder804nNomenclature("Мостовидный протез металлокерамический").code804n, "A16.07.005");
+		assert.equal(matchOrder804nNomenclature("Мостовидный протез из диоксида циркония").code804n, "A16.07.005");
+		assert.equal(matchOrder804nNomenclature("Фасетка МК в мостовидном протезе").code804n, "A16.07.005.003");
+		assert.equal(matchOrder804nNomenclature("Промежуточная часть мостовидного протеза из диоксида циркония").code804n, "A16.07.005.004");
+		assert.equal(matchOrder804nNomenclature("Опорная коронка в мостовидном протезе из циркония").code804n, "A16.07.004");
 	});
 
 	it("2. Layer 1 Catalog Partitioning: exact subcatalog sizes and completeness", () => {
@@ -74,7 +86,7 @@ describe("Minzdrav Order 804n Statutory Registry Decomposition Suite (6G Live SU
 		assert.equal(PEDIATRIC_804N_CATALOG.length, 10, "Pediatric catalog has 10 items");
 		assert.equal(THERAPEUTIC_AND_DIAGNOSTIC_804N_CATALOG.length, 45, "Combined therapeutic catalog has 45 items");
 
-		assert.equal(SURGICAL_AND_ORTHO_804N_CATALOG.length, 31, "Combined surgical & ortho catalog has 31 items");
+		assert.equal(SURGICAL_AND_ORTHO_804N_CATALOG.length, 32, "Combined surgical & ortho catalog has 32 items");
 		assert.equal(
 			SURGICAL_804N_CATALOG.length + ORTHO_AND_PROSTHETIC_804N_CATALOG.length,
 			SURGICAL_AND_ORTHO_804N_CATALOG.length,
@@ -82,8 +94,8 @@ describe("Minzdrav Order 804n Statutory Registry Decomposition Suite (6G Live SU
 
 		assert.equal(
 			THERAPEUTIC_AND_DIAGNOSTIC_804N_CATALOG.length + SURGICAL_AND_ORTHO_804N_CATALOG.length,
-			76,
-			"Sum of modular catalogs must equal 76",
+			77,
+			"Sum of modular catalogs must equal 77",
 		);
 	});
 

@@ -183,8 +183,9 @@ describe("Universal Price Scanner — Real-World 11-Clinic Benchmark Suite", () 
 			{ expectedPriceRub: 3200, expectedPriceKopecks: 320000, expectedCategory: "orthodontics", expected804nPrefix: "A16.07" },
 			{ expectedPriceRub: 180000, expectedPriceKopecks: 18000000, expectedCategory: "orthodontics", expected804nPrefix: "A16.07" },
 			{ expectedPriceRub: 6000, expectedPriceKopecks: 600000, expectedCategory: "orthodontics", expected804nPrefix: "A16.07" },
-			{ expectedPriceRub: 5500, expectedPriceKopecks: 550000, expectedCategory: "orthodontics", expected804nPrefix: "A16.07" },
-			{ expectedPriceRub: 4500, expectedPriceKopecks: 450000, expectedCategory: "orthodontics", expected804nPrefix: "A16.07" },
+			// Official Order 804n (zdravmedinform.ru): A23.07.003 — припасовка и наложение ортодонтического аппарата
+			{ expectedPriceRub: 5500, expectedPriceKopecks: 550000, expectedCategory: "orthodontics", expected804nPrefix: "A23.07.003" },
+			{ expectedPriceRub: 4500, expectedPriceKopecks: 450000, expectedCategory: "orthodontics", expected804nPrefix: "A23.07.003" },
 			{ expectedPriceRub: 16000, expectedPriceKopecks: 1600000, expectedCategory: "orthodontics", expected804nPrefix: "A16.07" },
 		];
 
@@ -337,7 +338,8 @@ describe("Universal Price Scanner — Real-World 11-Clinic Benchmark Suite", () 
 			{ expectedPriceRub: 3800, expectedPriceKopecks: 380000, expectedCategory: "therapy", expected804nPrefix: "A16.07" },
 			{ expectedPriceRub: 6500, expectedPriceKopecks: 650000, expectedCategory: "therapy", expected804nPrefix: "A16.07" },
 			{ expectedPriceRub: 2500, expectedPriceKopecks: 250000, expectedCategory: "surgery", expected804nPrefix: "A16.07" },
-			{ expectedPriceRub: 0, expectedPriceKopecks: 0, expectedCategory: "surgery", expected804nPrefix: "A16.07" },
+			// Official Order 804n (zdravmedinform.ru): A16.30.069 — снятие послеоперационных швов (лигатур)
+			{ expectedPriceRub: 0, expectedPriceKopecks: 0, expectedCategory: "surgery", expected804nPrefix: "A16.30.069" },
 			{ expectedPriceRub: 9500, expectedPriceKopecks: 950000, expectedCategory: "prosthetics", expected804nPrefix: "A16.07" },
 			{ expectedPriceRub: 2500, expectedPriceKopecks: 250000, expectedCategory: "hygiene", expected804nPrefix: "A16.07" },
 		];
@@ -397,7 +399,8 @@ describe("Universal Price Scanner — Real-World 11-Clinic Benchmark Suite", () 
 			{ expectedPriceRub: 3400, expectedPriceKopecks: 340000, expectedCategory: "therapy", expected804nPrefix: "A16.07.030" },
 			{ expectedPriceRub: 8500, expectedPriceKopecks: 850000, expectedCategory: "surgery", expected804nPrefix: "A16.07.024" },
 			{ expectedPriceRub: 42000, expectedPriceKopecks: 4200000, expectedCategory: "surgery", expected804nPrefix: "A16.07.054" },
-			{ expectedPriceRub: 32000, expectedPriceKopecks: 3200000, expectedCategory: "prosthetics", expected804nPrefix: "A16.07.005" },
+			// Official Order 804n (zdravmedinform.ru): A16.07.003 — восстановление зуба вкладками, виниром, полукоронкой
+			{ expectedPriceRub: 32000, expectedPriceKopecks: 3200000, expectedCategory: "prosthetics", expected804nPrefix: "A16.07.003" },
 			{ expectedPriceRub: 4500, expectedPriceKopecks: 450000, expectedCategory: "hygiene", expected804nPrefix: "A16.07.051" },
 			{ expectedPriceRub: 600, expectedPriceKopecks: 60000, expectedCategory: "imaging", expected804nPrefix: "A06.07.003" },
 		];
@@ -426,7 +429,8 @@ describe("Universal Price Scanner — Real-World 11-Clinic Benchmark Suite", () 
 			{ expectedPriceRub: 8500, expectedPriceKopecks: 850000, expectedCategory: "periodontology", expected804nPrefix: "A16.07" },
 			{ expectedPriceRub: 12000, expectedPriceKopecks: 1200000, expectedCategory: "periodontology", expected804nPrefix: "A16.07" },
 			{ expectedPriceRub: 4500, expectedPriceKopecks: 450000, expectedCategory: "surgery", expected804nPrefix: "A16.07" },
-			{ expectedPriceRub: 1200, expectedPriceKopecks: 120000, expectedCategory: "periodontology", expected804nPrefix: "A16.07" },
+			// Official Order 804n (zdravmedinform.ru): A11.07.010 — введение лекарственных препаратов в пародонтальный карман
+			{ expectedPriceRub: 1200, expectedPriceKopecks: 120000, expectedCategory: "periodontology", expected804nPrefix: "A11.07.010" },
 		];
 
 		const result = scanPriceList(rows);

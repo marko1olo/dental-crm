@@ -333,12 +333,35 @@ describe("Shared EMR Protocol Engine — Order 804n Statutory Services & Summary
 	});
 
 	it("synthesizes structured clinical protocol from Order 804n service code", () => {
-		const cariesDef = synthesizeProtocolFromOrder804nService("A16.07.002.001");
+		// Photopolymer subcodes: .010 (I, V, VI), .011 (II, III), .012 (IV) — Order 804n (zdravmedinform.ru)
+		const cariesDef = synthesizeProtocolFromOrder804nService("A16.07.002.010");
 		assert.strictEqual(cariesDef.primaryIcd10, "K02.1");
+		assert.match(cariesDef.nameRu, /фотополимер/i);
 		assert.match(cariesDef.protocolStepRu, /коффердам/i);
 		assert.match(cariesDef.protocolStepRu, /37%/);
 		assert.match(cariesDef.protocolStepRu, /адгезивной системы/i);
 		assert.match(cariesDef.protocolStepRu, /наногибридным светоотверждаемым композитом/i);
+
+		const cariesContactDef = synthesizeProtocolFromOrder804nService("A16.07.002.011");
+		assert.match(cariesContactDef.nameRu, /II, III.*фотополимер/i);
+		assert.match(cariesContactDef.protocolStepRu, /секционной контурной матрицы/i);
+
+		const cariesClass4Def = synthesizeProtocolFromOrder804nService("A16.07.002.012");
+		assert.match(cariesClass4Def.nameRu, /IV класс.*фотополимер/i);
+		assert.match(cariesClass4Def.protocolStepRu, /силиконового ключа/i);
+
+		// Cement & chemical-cure subcodes: .001 (cements), .002 (chemical cure), .003 (II, III cements)
+		const cementDef = synthesizeProtocolFromOrder804nService("A16.07.002.001");
+		assert.match(cementDef.nameRu, /стоматологических цементов/i);
+		assert.equal(/фотополимер|светоотвержд|наногибрид/i.test(cementDef.nameRu + cementDef.protocolStepRu), false);
+
+		const chemCureDef = synthesizeProtocolFromOrder804nService("A16.07.002.002");
+		assert.match(chemCureDef.nameRu, /химического отверждения/i);
+		assert.equal(/фотополимер|светоотвержд/i.test(chemCureDef.nameRu + chemCureDef.protocolStepRu), false);
+
+		const cementContactDef = synthesizeProtocolFromOrder804nService("A16.07.002.003");
+		assert.match(cementContactDef.nameRu, /II, III.*стоматологических цементов/i);
+		assert.equal(/IV класс|фотополимер|светоотвержд/i.test(cementContactDef.nameRu + cementContactDef.protocolStepRu), false);
 
 		const endoPrepDef = synthesizeProtocolFromOrder804nService("A16.07.030.001");
 		assert.strictEqual(endoPrepDef.primaryIcd10, "K04.0");
@@ -346,10 +369,26 @@ describe("Shared EMR Protocol Engine — Order 804n Statutory Services & Summary
 		assert.match(endoPrepDef.protocolStepRu, /никель-титановыми ротационными инструментами/i);
 		assert.match(endoPrepDef.protocolStepRu, /NaOCl/);
 
-		const endoObtDef = synthesizeProtocolFromOrder804nService("A16.07.008.001");
+		// Obturation subcodes: .001 (paste), .002 (gutta-percha cones) — Order 804n
+		const endoPasteDef = synthesizeProtocolFromOrder804nService("A16.07.008.001");
+		assert.strictEqual(endoPasteDef.primaryIcd10, "K04.0");
+		assert.match(endoPasteDef.nameRu, /пастой/i);
+		assert.equal(/гуттаперч/i.test(endoPasteDef.nameRu + endoPasteDef.protocolStepRu), false);
+
+		const endoObtDef = synthesizeProtocolFromOrder804nService("A16.07.008.002");
 		assert.strictEqual(endoObtDef.primaryIcd10, "K04.0");
+		assert.match(endoObtDef.nameRu, /гуттаперч/i);
 		assert.match(endoObtDef.protocolStepRu, /эпоксидным силером/i);
 		assert.match(endoObtDef.protocolStepRu, /гуттаперч/i);
+
+		const infAnesthDef = synthesizeProtocolFromOrder804nService("B01.003.004.005");
+		assert.strictEqual(infAnesthDef.nameRu, "Инфильтрационная анестезия");
+		const condAnesthDef = synthesizeProtocolFromOrder804nService("B01.003.004.002");
+		assert.strictEqual(condAnesthDef.nameRu, "Проводниковая анестезия");
+
+		// Prefix fallbacks map generic codes to canonical photopolymer / gutta-percha entries
+		assert.strictEqual(synthesizeProtocolFromOrder804nService("A16.07.002").code, "A16.07.002.010");
+		assert.strictEqual(synthesizeProtocolFromOrder804nService("A16.07.008").code, "A16.07.008.002");
 
 		const extractionDef = synthesizeProtocolFromOrder804nService("A16.07.001.001");
 		assert.strictEqual(extractionDef.primaryIcd10, "K00.6");
@@ -380,7 +419,7 @@ describe("Shared EMR Protocol Engine — Order 804n Statutory Services & Summary
 
 		const enriched = enrichDiaryFrom804nServices(
 			doctorAuthoredDiary,
-			["A16.07.002.002", "A16.07.031"],
+			["A16.07.002.011", "A16.07.031"],
 			{ toothNumber: "16", doctorFullName: "Петров П.П." },
 		);
 
