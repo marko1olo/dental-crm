@@ -155,12 +155,7 @@ export function resolveInitialSelectedStaff(params: {
 	if (params.activeStaff.length === 1 && params.activeStaff[0]) {
 		return params.activeStaff[0];
 	}
-	if (
-		params.listPhase === "failed" ||
-		params.listPhase === "empty" ||
-		params.listPhase === "loading" ||
-		params.isDemoMode
-	) {
+	if (params.isDemoMode) {
 		return params.demoFallbackUser;
 	}
 	return null;

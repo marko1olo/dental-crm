@@ -118,8 +118,19 @@ export function resolveTelephonyWsUrl(): string {
  * прокси принимает TCP, но рукопожатие висит, и события входящих звонков
  * TELEPHONY_INCOMING_CALL не доходят до софтфона.
  */
+function isViteWsProxyDisabled(): boolean {
+	try {
+		return import.meta.env?.VITE_DISABLE_WS_PROXY === "true";
+	} catch (err: unknown) {
+		logger.debug("[TelephonyStore] import.meta.env unavailable", err);
+		return false;
+	}
+}
+
 export function resolveTelephonyFallbackWsUrl(): string {
-	return resolveClinicFallbackWsUrl("/api/ws/telephony");
+	return resolveClinicFallbackWsUrl("/api/ws/telephony", {
+		allowDevPortFallback: isViteWsProxyDisabled(),
+	});
 }
 
 if (typeof window !== "undefined") {

@@ -1,6 +1,7 @@
 import React from "react";
 import { AuthArtBackground } from "../AuthArtBackground";
 import { useTranslation } from "../../../i18n";
+import { isDemoShowcaseMode } from "../../../lib/demoMode";
 import { DEMO_CHIEF_DOCTOR } from "../staffUnlockState";
 import { StaffPinPadSelector } from "./StaffPinPadSelector";
 import { StaffPinPadInput } from "./StaffPinPadInput";
@@ -42,6 +43,7 @@ export function StaffPinPad(props: StaffPinPadProps) {
 					onBackspace={handleBackspace}
 					onReset={handleReset}
 					onDemoLogin={() => {
+						if (!isDemoShowcaseMode()) return;
 						const target = selectedUser ?? toStaffUser(DEMO_CHIEF_DOCTOR);
 						setSelectedUser(target);
 						setPin("1111");

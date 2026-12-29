@@ -5,6 +5,7 @@ import type {
 	OnboardingV2MyProgressPatch,
 } from "@dental/shared";
 import { clinicQueryKeys, resolveActiveClinicQueryOrgId } from "../../../lib/query/clinicQueryKeys";
+import { shouldRetryClinicQuery } from "../../../lib/queryClient";
 import { getCachedActiveStaffUser } from "../../../services/offline/offlineStorage";
 import { useAppStore } from "../../../store/appStore";
 import {
@@ -49,7 +50,8 @@ export function useOnboardingChecklistQuery(enabled = true) {
 		queryFn: ({ signal }) => fetchOnboardingChecklistV2(signal),
 		enabled,
 		staleTime: 60_000,
-		retry: 1,
+		retry: shouldRetryClinicQuery,
+		retryOnMount: false,
 	});
 }
 
@@ -61,7 +63,8 @@ export function useOnboardingMyProgressQuery(enabled = true) {
 		queryFn: ({ signal }) => fetchOnboardingMyProgressV2(signal),
 		enabled,
 		staleTime: 60_000,
-		retry: 1,
+		retry: shouldRetryClinicQuery,
+		retryOnMount: false,
 	});
 }
 

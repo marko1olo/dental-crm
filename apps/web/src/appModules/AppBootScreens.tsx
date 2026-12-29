@@ -8,6 +8,7 @@ import { staffRoleSchema } from "@dental/shared";
 import { AppLoadingState, AppUnlockState } from "../AppBootState";
 import { operatorWorkflowFailureMessage } from "../AppHelpers";
 import { lazyWithRetry } from "../lib/lazyWithRetry";
+import { globalCircuitBreaker } from "../lib/resilience/apiClientResilience";
 import { cacheActiveStaffUser, getCachedStaffList } from "../services/offline/offlineStorage";
 import { invalidateClinicDomains, useSafeClinicQueryClient } from "../lib/query/index";
 import { useClinicShellStore } from "../store/useClinicShellStore";
@@ -68,6 +69,7 @@ export function AppBootScreens({ sessionAuth, appLogic }: AppBootScreensProps) {
 		hydrateInitialDashboard,
 	} = appLogic;
 	const triggerInitialBootstrap = () => {
+		globalCircuitBreaker.reset();
 		void invalidateClinicDomains(queryClient, ["bootstrap", "staffSettings", "dashboard"]);
 		return hydrateInitialDashboard?.();
 	};

@@ -72,25 +72,73 @@ export function cacheClinicDashboard(dashboard: Dashboard | null | undefined): v
 	}
 }
 
+function isDemoIdString(raw: unknown): boolean {
+	if (typeof raw !== "string") return false;
+	const trimmed = raw.trim();
+	return (
+		trimmed === DEMO_SHOWCASE_ORG_ID ||
+		trimmed === DEMO_CHIEF_DOCTOR.id ||
+		trimmed.startsWith("demo-") ||
+		trimmed.startsWith("01a00000-0000-0003-")
+	);
+}
+
+function isDemoDashboardSnapshot(raw: Dashboard | null): boolean {
+	if (!raw || typeof raw !== "object") return false;
+	const profileOrgId = raw.clinicSettings?.profile?.organizationId;
+	if (isDemoIdString(profileOrgId)) return true;
+	const staff = raw.clinicSettings?.staff;
+	if (Array.isArray(staff) && staff.length > 0 && staff.every((m) => m && isDemoIdString(m.id))) {
+		return true;
+	}
+	return false;
+}
+
 /**
  * Читает закэшированный снимок Dashboard для автономной работы.
+ * В боевом режиме (!isDemoShowcaseMode()) отбрасывает любой старый снимок демо-витрины
+ * (защита от утечки после посещения /demo или перелогина в реальную клинику).
  */
 export function getCachedClinicDashboard(): Dashboard | null {
-	return safeLocalStorageGetJson<Dashboard | null>(DENTE_CACHED_DASHBOARD_KEY, null);
+	const cached = safeLocalStorageGetJson<Dashboard | null>(DENTE_CACHED_DASHBOARD_KEY, null);
+	if (!cached) return null;
+	if (!isDemoShowcaseMode() && isDemoDashboardSnapshot(cached)) {
+		return null;
+	}
+	return cached;
 }
 
 /**
  * Читает закэшированный профиль клиники.
+ * Вне демо-режима никогда не возвращает сохранённый профиль DEMO_SHOWCASE_ORG_ID.
  */
 export function getCachedClinicProfile(): unknown | null {
-	return safeLocalStorageGetJson<unknown | null>(DENTE_CACHED_CLINIC_PROFILE_KEY, null);
+	const cached = safeLocalStorageGetJson<unknown | null>(DENTE_CACHED_CLINIC_PROFILE_KEY, null);
+	if (!cached || isDemoShowcaseMode()) return cached;
+	if (typeof cached === "object") {
+		const orgId = Reflect.get(cached, "organizationId");
+		const id = Reflect.get(cached, "id");
+		if (isDemoIdString(orgId) || isDemoIdString(id)) {
+			return null;
+		}
+	}
+	return cached;
 }
 
 /**
  * Читает закэшированный список сотрудников.
+ * Вне демо-режима фильтрует старые записи demo-doctor-chief / demo-* / 01a00000-0000-0003-*.
  */
 export function getCachedStaffList(): unknown[] | null {
-	return safeLocalStorageGetJson<unknown[] | null>(DENTE_CACHED_STAFF_LIST_KEY, null);
+	const cached = safeLocalStorageGetJson<unknown[] | null>(DENTE_CACHED_STAFF_LIST_KEY, null);
+	if (!Array.isArray(cached) || isDemoShowcaseMode()) return cached;
+	const filtered = cached.filter((item) => {
+		if (!item || typeof item !== "object") return false;
+		const id = Reflect.get(item, "id");
+		const orgId = Reflect.get(item, "organizationId");
+		return !isDemoIdString(id) && !isDemoIdString(orgId);
+	});
+	return filtered.length > 0 ? filtered : null;
 }
 
 /**
@@ -107,9 +155,19 @@ export function cacheActiveStaffUser(user: unknown): void {
 
 /**
  * Читает данные закэшированного сотрудника для мгновенного восстановления сессии после перезагрузки.
+ * Вне демо-режима никогда не возвращает старого демо-пользователя.
  */
 export function getCachedActiveStaffUser(): unknown | null {
-	return safeLocalStorageGetJson<unknown | null>(DENTE_CACHED_ACTIVE_STAFF_USER_KEY, null);
+	const cached = safeLocalStorageGetJson<unknown | null>(DENTE_CACHED_ACTIVE_STAFF_USER_KEY, null);
+	if (!cached || isDemoShowcaseMode()) return cached;
+	if (typeof cached === "object") {
+		const id = Reflect.get(cached, "id");
+		const orgId = Reflect.get(cached, "organizationId");
+		if (isDemoIdString(id) || isDemoIdString(orgId)) {
+			return null;
+		}
+	}
+	return cached;
 }
 
 /**
@@ -134,14 +192,20 @@ export function isOfflineAutonomyMode(): boolean {
  * Создаёт гарантированный минимальный автономный Dashboard (Zero Dead-Ends / Mandate 8n),
  * если клиника ещё ни разу не синхронизировалась с сервером, но пользователь должен работать.
  */
+export interface CreateOfflineFallbackDashboardOptions {
+	withDemoData?: boolean | undefined;
+	activeStaffUser?: Partial<StaffMember> | null | undefined;
+}
+
 export function createOfflineFallbackDashboard(
 	existingProfile?: unknown,
-	options?: { withDemoData?: boolean },
+	options?: CreateOfflineFallbackDashboardOptions,
 ): Dashboard {
 	const profile = (existingProfile && typeof existingProfile === "object" ? existingProfile : null) as {
 		id?: string;
 		organizationId?: string;
 		name?: string;
+		clinicName?: string;
 		mode?: string;
 		scale?: string;
 		timezone?: string;
@@ -155,8 +219,35 @@ export function createOfflineFallbackDashboard(
 			? candidateTz
 			: DEFAULT_CLINIC_TIMEZONE;
 
-	const orgId = profile?.organizationId || profile?.id || DEMO_SHOWCASE_ORG_ID;
-	const clinicName = profile?.name || "Автономный кабинет врача DENTE";
+	const explicitOrgId =
+		(typeof profile?.organizationId === "string" && profile.organizationId.trim()) ||
+		(typeof profile?.id === "string" && profile.id.trim()) ||
+		"";
+	const hasRealNonDemoOrgId = Boolean(explicitOrgId && explicitOrgId !== DEMO_SHOWCASE_ORG_ID);
+	const explicitlyDisabledDemo =
+		options?.withDemoData === false ||
+		profile?.withDemoData === false ||
+		profile?.hasDemoData === false;
+	// Категорический запрет на инъекцию DEMO_SHOWCASE_ORG_ID, демо-кресел и demo-doctor-chief
+	// в реальные клиники (!isDemoShowcaseMode()).
+	const allowDemoFixtures =
+		!hasRealNonDemoOrgId &&
+		!explicitlyDisabledDemo &&
+		(isDemoShowcaseMode() ||
+			options?.withDemoData === true ||
+			profile?.withDemoData === true ||
+			profile?.hasDemoData === true);
+	const orgId = hasRealNonDemoOrgId
+		? explicitOrgId
+		: allowDemoFixtures
+			? DEMO_SHOWCASE_ORG_ID
+			: "";
+	const rawProfileName =
+		(typeof profile?.name === "string" && profile.name.trim()) ||
+		(typeof profile?.clinicName === "string" && profile.clinicName.trim()) ||
+		"";
+	const clinicName =
+		rawProfileName || (allowDemoFixtures ? "Демо-кабинет" : "Рабочий кабинет (без связи)");
 	const isSolo =
 		profile?.scale === "solo" ||
 		profile?.mode === "solo_doctor" ||
@@ -164,57 +255,54 @@ export function createOfflineFallbackDashboard(
 		profile?.mode === "solo" ||
 		profile?.mode === "one_chair";
 
-	const chairsList = isSolo
-		? [
-				{
-					id: DEMO_CHAIR_1_ID,
-					organizationId: orgId,
-					name: "Кресло 1 (Основное)",
-					color: "var(--teal, #0d9488)",
-					active: true,
-					room: null,
-					notes: null,
-					specialization: null,
-					hasXraySensor: false,
-					hasMicroscope: false,
-					hasSurgeryKit: false,
-				},
-			]
-		: [
-				{
-					id: DEMO_CHAIR_1_ID,
-					organizationId: orgId,
-					name: "Кресло 1 (Основное)",
-					color: "var(--teal, #0d9488)",
-					active: true,
-					room: null,
-					notes: null,
-					specialization: null,
-					hasXraySensor: false,
-					hasMicroscope: false,
-					hasSurgeryKit: false,
-				},
-				{
-					id: DEMO_CHAIR_2_ID,
-					organizationId: orgId,
-					name: "Кресло 2 (Ортопедия / Терапия)",
-					color: "var(--accent, #6366f1)",
-					active: true,
-					room: null,
-					notes: null,
-					specialization: null,
-					hasXraySensor: false,
-					hasMicroscope: false,
-					hasSurgeryKit: false,
-				},
-			];
+	const chairsList: Chair[] = allowDemoFixtures
+		? isSolo
+			? [
+					{
+						id: DEMO_CHAIR_1_ID,
+						organizationId: orgId,
+						name: "Кресло 1 (Основное)",
+						color: "var(--teal, #0d9488)",
+						active: true,
+						room: null,
+						notes: null,
+						specialization: null,
+						hasXraySensor: false,
+						hasMicroscope: false,
+						hasSurgeryKit: false,
+					},
+				]
+			: [
+					{
+						id: DEMO_CHAIR_1_ID,
+						organizationId: orgId,
+						name: "Кресло 1 (Основное)",
+						color: "var(--teal, #0d9488)",
+						active: true,
+						room: null,
+						notes: null,
+						specialization: null,
+						hasXraySensor: false,
+						hasMicroscope: false,
+						hasSurgeryKit: false,
+					},
+					{
+						id: DEMO_CHAIR_2_ID,
+						organizationId: orgId,
+						name: "Кресло 2 (Ортопедия / Терапия)",
+						color: "var(--accent, #6366f1)",
+						active: true,
+						room: null,
+						notes: null,
+						specialization: null,
+						hasXraySensor: false,
+						hasMicroscope: false,
+						hasSurgeryKit: false,
+					},
+				]
+		: [];
 
-	// Populated when explicitly requested or in demo/offline mode (Zero Dead-Ends, Mandates 8e, 8n)
-	// Категорический запрет на инъекцию демо-пациентов в реальные клиники (Мандаты 8e, 8n)
-	// Демо-данные разрешены ИСКЛЮЧИТЕЛЬНО для организации DEMO_SHOWCASE_ORG_ID
-	const isDemoOrg = orgId === DEMO_SHOWCASE_ORG_ID;
-	const isDemoModeActive = isDemoShowcaseMode() && isDemoOrg;
-	const shouldSeedDemo = isDemoOrg && (options?.withDemoData === true || profile?.withDemoData === true || profile?.hasDemoData === true || isDemoModeActive);
+	const shouldSeedDemo = allowDemoFixtures && orgId === DEMO_SHOWCASE_ORG_ID;
 
 	const today = getClinicTodayYmd(clinicTz);
 
@@ -225,6 +313,14 @@ export function createOfflineFallbackDashboard(
 	const starterAppointments = shouldSeedDemo
 		? getDemoShowcaseAppointments().map((a) => ({ ...a, organizationId: DEMO_SHOWCASE_ORG_ID }))
 		: [];
+
+	const candidateStaff = options?.activeStaffUser;
+	const candidateStaffId =
+		typeof candidateStaff?.id === "string" ? candidateStaff.id.trim() : "";
+	const hasRealActiveStaff =
+		Boolean(candidateStaffId) &&
+		candidateStaffId !== DEMO_CHIEF_DOCTOR.id &&
+		!candidateStaffId.startsWith("demo-");
 
 	const fallbackStaff: StaffMember[] = shouldSeedDemo
 		? getDemoShowcaseStaff().map((s) => ({
@@ -243,24 +339,36 @@ export function createOfflineFallbackDashboard(
 				createdAt: today,
 				updatedAt: today,
 			}))
-		: [
-				{
-					id: DEMO_CHIEF_DOCTOR.id,
-					organizationId: orgId,
-					fullName: typeof DEMO_CHIEF_DOCTOR.fullName === "string" ? DEMO_CHIEF_DOCTOR.fullName : "Доктор Демо (Главный врач)",
-					role: "doctor",
-					specialties: [],
-					phone: null,
-					email: null,
-					active: true,
-					canSignMedicalRecords: true,
-					canManageMoney: true,
-					canManageImports: false,
-					color: typeof DEMO_CHIEF_DOCTOR.color === "string" ? DEMO_CHIEF_DOCTOR.color : "var(--teal, #0d9488)",
-					createdAt: today,
-					updatedAt: today,
-				},
-			];
+		: hasRealActiveStaff && candidateStaff
+			? [
+					{
+						id: candidateStaffId,
+						organizationId: orgId,
+						fullName:
+							typeof candidateStaff.fullName === "string" && candidateStaff.fullName.trim()
+								? candidateStaff.fullName.trim()
+								: "Сотрудник",
+						role: candidateStaff.role ?? "doctor",
+						specialties: Array.isArray(candidateStaff.specialties)
+							? candidateStaff.specialties
+							: [],
+						phone: typeof candidateStaff.phone === "string" ? candidateStaff.phone : null,
+						email: typeof candidateStaff.email === "string" ? candidateStaff.email : null,
+						active: candidateStaff.active !== false,
+						canSignMedicalRecords: candidateStaff.canSignMedicalRecords !== false,
+						canManageMoney: candidateStaff.canManageMoney === true,
+						canManageImports: candidateStaff.canManageImports === true,
+						color:
+							typeof candidateStaff.color === "string" && candidateStaff.color.trim()
+								? candidateStaff.color
+								: "var(--teal, #0d9488)",
+						createdAt:
+							typeof candidateStaff.createdAt === "string" ? candidateStaff.createdAt : today,
+						updatedAt:
+							typeof candidateStaff.updatedAt === "string" ? candidateStaff.updatedAt : today,
+					},
+				]
+			: [];
 
 	const fallbackDashboard: Dashboard = {
 		clinicName,
@@ -297,7 +405,7 @@ export function createOfflineFallbackDashboard(
 		patients: starterPatients,
 		shiftIntelligence: {
 			modeFit: {
-				title: "Solo Doctor Fit",
+				title: isSolo ? "Один кабинет" : "Клиника",
 				mode: (isSolo ? "solo_doctor" : "small_clinic"),
 				fitScore: 100,
 				blockers: [],
@@ -361,7 +469,7 @@ export function createOfflineFallbackDashboard(
 		appointmentReadiness: [],
 		scheduleSuggestions: [],
 		visitCloseChecklist: {
-			visitId: "00000000-0000-7000-8000-000000000001",
+			visitId: allowDemoFixtures ? "00000000-0000-7000-8000-000000000001" : "",
 			readyToSign: true,
 			score: 100,
 			nextAction: "none",

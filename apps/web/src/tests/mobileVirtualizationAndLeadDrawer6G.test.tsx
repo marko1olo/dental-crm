@@ -177,7 +177,8 @@ describe("Wave D-15 & 4GB RAM Mobile HIG Virtualization / LeadFormModal / Honest
 	it("5. AppBootSplash and DenteModalLoadingFallback render canonical accessible loading surfaces", () => {
 		const splashHtml = renderToStaticMarkup(React.createElement(AppBootSplash));
 		assert.ok(splashHtml.includes('data-testid="app-boot-splash"'));
-		assert.ok(splashHtml.includes("DENTE"));
+		assert.ok(splashHtml.includes("Dental CRM"));
+		assert.equal(splashHtml.includes("DENTE"), false);
 		assert.ok(splashHtml.includes("Подготовка рабочего места"));
 
 		const modalFallbackHtml = renderToStaticMarkup(React.createElement(DenteModalLoadingFallback));

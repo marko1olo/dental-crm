@@ -14,6 +14,48 @@ type WebSocketMessage = {
 /** Первая задержка переподключения и потолок. */
 const RECONNECT_BASE_MS = 1000;
 const RECONNECT_MAX_MS = 30_000;
+const MAX_RECONNECT_ATTEMPTS = 8;
+const MAX_WS_BACKOFF_ENTRIES = 64;
+
+interface SharedWsBackoffState {
+	attempts: number;
+	nextAllowedAt: number;
+}
+
+const sharedWsBackoffByUrl = new Map<string, SharedWsBackoffState>();
+
+function recordWsFailureBackoff(targetUrl: string): { attempts: number; delayMs: number } {
+	const existing = sharedWsBackoffByUrl.get(targetUrl);
+	const attempts = (existing?.attempts ?? 0) + 1;
+	const baseDelay = Math.min(RECONNECT_BASE_MS * 2 ** attempts, RECONNECT_MAX_MS);
+	let randomFraction = 0.5;
+	if (typeof crypto !== "undefined" && typeof crypto.getRandomValues === "function") {
+		const buf = new Uint32Array(1);
+		crypto.getRandomValues(buf);
+		randomFraction = (buf[0] ?? 0) / 0xffffffff;
+	}
+	const jitter = baseDelay * 0.2 * (randomFraction - 0.5);
+	const delayMs = Math.max(RECONNECT_BASE_MS, Math.round(baseDelay + jitter));
+	if (!existing && sharedWsBackoffByUrl.size >= MAX_WS_BACKOFF_ENTRIES) {
+		const oldestKey = sharedWsBackoffByUrl.keys().next().value;
+		if (oldestKey !== undefined) {
+			sharedWsBackoffByUrl.delete(oldestKey);
+		}
+	}
+	sharedWsBackoffByUrl.set(targetUrl, {
+		attempts,
+		nextAllowedAt: Date.now() + delayMs,
+	});
+	return { attempts, delayMs };
+}
+
+export function resetSharedWsBackoff(targetUrl?: string): void {
+	if (targetUrl) {
+		sharedWsBackoffByUrl.delete(targetUrl);
+	} else {
+		sharedWsBackoffByUrl.clear();
+	}
+}
 
 /**
  * Токены живут в localStorage под этими ключами — те же, что использует
@@ -64,6 +106,19 @@ export function useWebsocket(url: string, fallbackUrl?: string) {
 			reconnectTimeout.current = null;
 		}
 
+		// Respect shared per-URL backoff across remounts/sibling hooks during 503 outages
+		const sharedBackoff = sharedWsBackoffByUrl.get(targetUrl);
+		if (sharedBackoff) {
+			if (sharedBackoff.attempts >= MAX_RECONNECT_ATTEMPTS) {
+				return;
+			}
+			const remainingMs = sharedBackoff.nextAllowedAt - Date.now();
+			if (remainingMs > 0) {
+				reconnectTimeout.current = setTimeout(connect, remainingMs);
+				return;
+			}
+		}
+
 		// Полная очистка предыдущего сокета (включая состояние CLOSING) перед созданием нового
 		if (ws.current) {
 			ws.current.onopen = null;
@@ -105,6 +160,7 @@ export function useWebsocket(url: string, fallbackUrl?: string) {
 				openGuardTimeout.current = null;
 			}
 			attempts.current = 0;
+			resetSharedWsBackoff(targetUrl);
 			setIsConnected(true);
 			// Браузерный WebSocket не умеет ставить заголовки, а токен в
 			// query-строке попал бы в журналы доступа и в историю браузера.
@@ -148,7 +204,6 @@ export function useWebsocket(url: string, fallbackUrl?: string) {
 				pongWatchdogTimeout.current = null;
 			}
 			setIsConnected(false);
-			attempts.current += 1;
 			if (reconnectTimeout.current) {
 				clearTimeout(reconnectTimeout.current);
 				reconnectTimeout.current = null;
@@ -157,20 +212,12 @@ export function useWebsocket(url: string, fallbackUrl?: string) {
 			if (typeof document !== "undefined" && document.hidden) {
 				return;
 			}
-			const delay = Math.min(
-				RECONNECT_BASE_MS * 2 ** attempts.current,
-				RECONNECT_MAX_MS,
-			);
-			// Джиттер ±20% для исключения thundering herd при одновременном реконнекте вкладок (без Math.random)
-			let randomFraction = 0.5;
-			if (typeof crypto !== "undefined" && typeof crypto.getRandomValues === "function") {
-				const buf = new Uint32Array(1);
-				crypto.getRandomValues(buf);
-				randomFraction = (buf[0] ?? 0) / 0xffffffff;
+			const { attempts: sharedAttempts, delayMs } = recordWsFailureBackoff(targetUrl);
+			attempts.current = sharedAttempts;
+			if (sharedAttempts >= MAX_RECONNECT_ATTEMPTS) {
+				return;
 			}
-			const jitter = delay * 0.2 * (randomFraction - 0.5);
-			const effectiveDelay = Math.max(RECONNECT_BASE_MS, Math.round(delay + jitter));
-			reconnectTimeout.current = setTimeout(connect, effectiveDelay);
+			reconnectTimeout.current = setTimeout(connect, delayMs);
 		};
 
 		socket.onerror = () => {
@@ -212,6 +259,8 @@ export function useWebsocket(url: string, fallbackUrl?: string) {
 			const activeSocket = ws.current;
 			if (!activeSocket || activeSocket.readyState === WebSocket.CLOSED || activeSocket.readyState === WebSocket.CLOSING) {
 				attempts.current = 0;
+				resetSharedWsBackoff(url);
+				if (fallbackUrl) resetSharedWsBackoff(fallbackUrl);
 				connect();
 			} else if (activeSocket.readyState === WebSocket.OPEN) {
 				activeSocket.send("PING");
@@ -226,6 +275,8 @@ export function useWebsocket(url: string, fallbackUrl?: string) {
 				activeSocket.send("PING");
 			} else if (!activeSocket || activeSocket.readyState === WebSocket.CLOSED) {
 				attempts.current = 0;
+				resetSharedWsBackoff(url);
+				if (fallbackUrl) resetSharedWsBackoff(fallbackUrl);
 				connect();
 			}
 		};

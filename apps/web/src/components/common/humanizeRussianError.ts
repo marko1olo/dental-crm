@@ -46,7 +46,7 @@ export function humanizeRussianError(error: unknown): HumanizedError {
 		};
 	}
 
-	// 2. Ошибки ККТ / Фискального регистратора 54-ФЗ
+	// 2. Ошибки ККТ / Фискального регистратора
 	if (
 		lower.includes("kkt") ||
 		lower.includes("fiscal") ||

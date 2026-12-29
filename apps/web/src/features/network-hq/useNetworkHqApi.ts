@@ -7,6 +7,7 @@ import { useMemo } from "react";
 import { useAppStore } from "../../store/appStore.js";
 import { useClinicCapabilities } from "../../hooks/useClinicCapabilities.js";
 import { emitClinicEvent } from "../../lib/clinicEventBus.js";
+import { hasAuthenticatedSession } from "../../lib/denteRequestHeaders.js";
 import {
 	clinicQueryKeys,
 	resolveActiveClinicQueryOrgId,
@@ -61,7 +62,7 @@ export function useNetworkBranchesQuery(enabled = true) {
 		queryKey: clinicQueryKeys.network.branches(orgId),
 		endpoint: "/api/branches",
 		responseSchema: networkBranchesResponseSchema,
-		enabled,
+		enabled: enabled && hasAuthenticatedSession(),
 		staleTime: 60_000,
 		errorTitle: "Не удалось загрузить список филиалов",
 	});

@@ -1,5 +1,5 @@
 import React, { Suspense } from "react";
-import { createRoot } from "react-dom/client";
+import { createRoot, type Root } from "react-dom/client";
 import { BootErrorBoundary } from "./bootErrorBoundary";
 import { AppBootSplash } from "./components/common/AppBootSplash";
 import { GlobalToast } from "./components/GlobalToast";
@@ -71,10 +71,30 @@ if (!publicPortalRoute) {
 		void import("./App");
 	}
 }
-const rootEl = document.getElementById("root");
+declare global {
+	var __denteAppRootRegistry: WeakMap<object, Root> | undefined;
+}
+
+export function getOrCreateAppRoot<TContainer extends object>(
+	container: TContainer,
+	createRootFn: (el: TContainer) => Root,
+): Root {
+	const registry =
+		globalThis.__denteAppRootRegistry ??
+		(globalThis.__denteAppRootRegistry = new WeakMap<object, Root>());
+	const existing = registry.get(container);
+	if (existing) {
+		return existing;
+	}
+	const root = createRootFn(container);
+	registry.set(container, root);
+	return root;
+}
+
+const rootEl = typeof document !== "undefined" ? document.getElementById("root") : null;
 
 if (rootEl) {
-	createRoot(rootEl).render(
+	getOrCreateAppRoot(rootEl, createRoot).render(
 		<DenteQueryClientProvider>
 			{publicPortalRoute ? (
 				<BootErrorBoundary audience="public">

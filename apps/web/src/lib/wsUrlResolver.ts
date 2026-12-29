@@ -27,6 +27,7 @@ export interface ResolveWsUrlOptions {
 	readonly activeBaseUrl?: string | null | undefined;
 	readonly location?: WsLocationLike | null | undefined;
 	readonly isNativeWebView?: boolean | undefined;
+	readonly allowDevPortFallback?: boolean | undefined;
 }
 
 function isCapacitorOrFileWebViewLocation(
@@ -241,8 +242,11 @@ export function resolveClinicFallbackWsUrl(
 	}
 
 	const scheme = loc.protocol === "https:" ? "wss:" : "ws:";
-	// Only add :4100 fallback when running via Vite dev ports (5173 / 4173)
+	// Only add :4100 fallback when running via Vite dev ports (5173 / 4173) and direct fallback is permitted
 	if (loc.port === "5173" || loc.port === "4173") {
+		if (options?.allowDevPortFallback === false) {
+			return "";
+		}
 		return `${scheme}//${loc.hostname}:4100${normalizedPath}`;
 	}
 	return `${scheme}//${loc.host}${normalizedPath}`;

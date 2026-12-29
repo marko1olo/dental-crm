@@ -17,11 +17,13 @@ export type AppLoadingStateProps = {
 	onOpenCachedData?: () => void;
 };
 
+export const DEFAULT_BOOT_TIMEOUT_MS = 10_000;
+
 export function AppLoadingState({
 	actionLabel,
 	message,
 	onAction,
-	timeoutMs = 2500,
+	timeoutMs = DEFAULT_BOOT_TIMEOUT_MS,
 	onSwitchToOffline,
 	onOpenCachedData,
 }: AppLoadingStateProps) {
@@ -111,7 +113,7 @@ export function AppLoadingState({
 					letterSpacing: "-0.02em",
 				}}
 			>
-				DENTE
+				Dental CRM
 			</h1>
 			<p
 				className="boot-subtitle"
@@ -141,7 +143,7 @@ export function AppLoadingState({
 				</DenteButton>
 			) : null}
 
-			{/* Защита от белого экрана и зависаний: предложение автономного режима через 2.5 сек */}
+			{/* Защита от белого экрана и зависаний: предложение автономного режима при длительном холодном старте */}
 			{isSlowResponse ? (
 				<div
 					className="boot-offline-fallback-banner"
@@ -263,7 +265,7 @@ export function AppUnlockState({
 			}}
 		>
 			<ShieldCheck aria-hidden="true" className="boot-logo" />
-			<h1 className="boot-title">DENTE</h1>
+			<h1 className="boot-title">Dental CRM</h1>
 			<form className="boot-unlock-form" onSubmit={submitUnlock}>
 				<div>
 					<strong>Нужен доступ к данным клиники</strong>

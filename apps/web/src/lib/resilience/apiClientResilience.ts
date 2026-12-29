@@ -173,17 +173,23 @@ function sleep(ms: number): Promise<void> {
 export class CircuitBreaker {
 	private state: CircuitBreakerState = "closed";
 	private consecutiveFailures = 0;
+	private consecutiveTrips = 0;
 	private lastFailureTime: number | null = null;
 	private lastSuccessTime: number | null = null;
 	private lastError: string | undefined = undefined;
 	private listeners = new Set<(status: CircuitBreakerStatus) => void>();
 
+	private getCooldownMs(): number {
+		const exponent = Math.max(0, this.consecutiveTrips - 1);
+		return Math.min(CIRCUIT_BREAKER_COOLDOWN_MS * 2 ** exponent, 30_000);
+	}
+
 	public getState(): CircuitBreakerState {
-		// Auto-transition from offline-cache / open to half-open after cooldown
+		// Auto-transition from offline-cache / open to half-open after bounded exponential cooldown
 		if (
 			(this.state === "offline-cache" || this.state === "open") &&
 			this.lastFailureTime &&
-			Date.now() - this.lastFailureTime >= CIRCUIT_BREAKER_COOLDOWN_MS
+			Date.now() - this.lastFailureTime >= this.getCooldownMs()
 		) {
 			this.state = "half-open";
 			this.notifyListeners();
@@ -209,6 +215,7 @@ export class CircuitBreaker {
 	public recordSuccess(): void {
 		const wasTripped = this.state !== "closed";
 		this.consecutiveFailures = 0;
+		this.consecutiveTrips = 0;
 		this.lastSuccessTime = Date.now();
 		this.lastError = undefined;
 		this.state = "closed";
@@ -236,6 +243,7 @@ export class CircuitBreaker {
 
 	public trip(targetState: "open" | "offline-cache" = "offline-cache"): void {
 		this.state = targetState;
+		this.consecutiveTrips += 1;
 		this.lastFailureTime = Date.now();
 		logger.warn(`[CircuitBreaker] Tripped to '${targetState}' after ${this.consecutiveFailures} consecutive failures.`);
 
@@ -265,6 +273,7 @@ export class CircuitBreaker {
 	public reset(): void {
 		this.state = "closed";
 		this.consecutiveFailures = 0;
+		this.consecutiveTrips = 0;
 		this.lastFailureTime = null;
 		this.lastSuccessTime = Date.now();
 		this.lastError = undefined;
@@ -299,6 +308,21 @@ export class CircuitBreaker {
 
 /** Global singleton circuit breaker instance */
 export const globalCircuitBreaker = new CircuitBreaker();
+
+let onlineResetBound = false;
+function ensureCircuitBreakerOnlineResetListener(): void {
+	if (onlineResetBound || typeof window === "undefined" || typeof window.addEventListener !== "function") {
+		return;
+	}
+	onlineResetBound = true;
+	window.addEventListener("online", () => {
+		if (globalCircuitBreaker.getState() !== "closed") {
+			logger.info("[CircuitBreaker] Browser reported online — resetting cooldown for immediate recovery.");
+			globalCircuitBreaker.reset();
+		}
+	});
+}
+ensureCircuitBreakerOnlineResetListener();
 
 /**
  * Injects idempotency key and returns a new Headers instance.
@@ -343,11 +367,26 @@ export async function resilientFetch(
 	const method = (init?.method ?? (input instanceof Request ? input.method : "GET")).toUpperCase();
 	const isOptionalSubsystem = isOptionalSubsystemUrl(input);
 	const bypassCircuitBreaker = skipCircuitBreaker || isOptionalSubsystem;
+	ensureCircuitBreakerOnlineResetListener();
 
-	// Check circuit breaker status if not skipped
+	// Check circuit breaker status if not skipped: fail fast for idempotent reads
+	// while in offline-cache/open cooldown to stop 503 fan-out storms.
+	const breakerState = bypassCircuitBreaker ? "closed" : globalCircuitBreaker.getState();
 	if (!bypassCircuitBreaker && !globalCircuitBreaker.canExecute()) {
-		const status = globalCircuitBreaker.getStatus();
-		logger.warn(`[resilientFetch] Circuit breaker is in '${status.state}' mode.`);
+		logger.warn(`[resilientFetch] Circuit breaker is in '${breakerState}' mode.`);
+		if (method === "GET" || method === "HEAD") {
+			return new Response(
+				JSON.stringify({
+					error: "ServiceUnavailable",
+					message: "Сервер клиники временно недоступен.",
+				}),
+				{
+					status: 503,
+					statusText: "Service Unavailable",
+					headers: { "Content-Type": "application/json" },
+				},
+			);
+		}
 	}
 
 	// Prepare request headers with guaranteed Idempotency Key for mutations
@@ -359,7 +398,9 @@ export async function resilientFetch(
 
 	let lastError: unknown = null;
 	let lastResponse: Response | null = null;
-	const effectiveMaxRetries = isOptionalSubsystem ? 0 : maxRetries;
+	// Allow 0 retries on optional subsystems or while breaker is tripped/half-open (single probe only).
+	const effectiveMaxRetries =
+		isOptionalSubsystem || breakerState !== "closed" ? 0 : maxRetries;
 
 	for (let attempt = 0; attempt <= effectiveMaxRetries; attempt++) {
 		try {
@@ -381,7 +422,7 @@ export async function resilientFetch(
 					return res;
 				}
 
-				if (attempt < effectiveMaxRetries) {
+				if (attempt < effectiveMaxRetries && (bypassCircuitBreaker || globalCircuitBreaker.canExecute())) {
 					const delay = calculateBackoffWithJitter(attempt, retryDelays, applyJitter);
 					logger.warn(
 						`[resilientFetch] Transient HTTP ${res.status} on ${method} ${String(input)}. Retrying in ${delay}ms (attempt ${attempt + 1}/${effectiveMaxRetries})...`,
@@ -413,7 +454,12 @@ export async function resilientFetch(
 			lastError = err;
 			const isTransient = isTransientNetworkFailure(err);
 
-			if (!isOptionalSubsystem && isTransient && attempt < effectiveMaxRetries) {
+			if (
+				!isOptionalSubsystem &&
+				isTransient &&
+				attempt < effectiveMaxRetries &&
+				(bypassCircuitBreaker || globalCircuitBreaker.canExecute())
+			) {
 				const delay = calculateBackoffWithJitter(attempt, retryDelays, applyJitter);
 				logger.warn(
 					`[resilientFetch] Network drop on ${method} ${String(input)}. Retrying in ${delay}ms (attempt ${attempt + 1}/${effectiveMaxRetries})...`,

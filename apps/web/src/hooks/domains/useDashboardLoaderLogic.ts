@@ -4,22 +4,30 @@ import { WorkflowResponseError, responseErrorMessage } from "../../AppHelpers";
 import {
 	getErrorStatus,
 	isDashboardPayload,
+	isPlainRecord,
 	parseJsonEnvelope,
 } from "../../lib/apiResponseHandler";
 import { logger } from "../../utils/logger";
 import {
 	cacheClinicDashboard,
 	createOfflineFallbackDashboard,
+	getCachedActiveStaffUser,
 	getCachedClinicDashboard,
+	getCachedClinicProfile,
 	setOfflineAutonomyMode,
 } from "../../services/offline/offlineStorage";
-import { isDemoShowcaseMode } from "../../lib/demoMode";
+import { DEMO_SHOWCASE_ORG_ID, isDemoShowcaseMode } from "../../lib/demoMode";
 import { getExplicitDemoScaleClinicMode, isDemoUrlActive } from "../../appModules/appRoutingHelpers";
 import { resolveClinicMode } from "../../lib/clinicCapabilities";
 import { denteQueryClient } from "../../lib/queryClient";
 import { clinicQueryKeys, resolveActiveClinicQueryOrgId } from "../../lib/query/clinicQueryKeys";
 import { extractStaffTokenClaims, hasClinicalAuthToken } from "../../lib/denteRequestHeaders";
-import { readDenteClinicToken, readDenteStaffToken } from "../../lib/safeLocalStorage";
+import {
+	readDenteClinicToken,
+	readDenteStaffToken,
+	safeLocalStorageGetItem,
+} from "../../lib/safeLocalStorage";
+import { staffRoleSchema, type StaffMember } from "@dental/shared";
 import { useSettingsStore } from "../../store/settingsStore";
 import { isPersistableVisitId } from "./visit/useVisitAutosave";
 
@@ -41,6 +49,61 @@ export function shouldHydrateDashboardOnBoot(params: {
 		!params.hasAttempted &&
 		(!params.hasDashboard || params.hasAuthToken)
 	);
+}
+
+function isRealNonDemoId(raw: unknown): raw is string {
+	if (typeof raw !== "string") return false;
+	const trimmed = raw.trim();
+	return (
+		trimmed.length > 0 &&
+		trimmed !== DEMO_SHOWCASE_ORG_ID &&
+		trimmed !== "demo-doctor-chief" &&
+		!trimmed.startsWith("demo-")
+	);
+}
+
+function readRealOfflineSessionContext(): {
+	readonly profile: Record<string, unknown> | null;
+	readonly activeStaffUser: Partial<StaffMember> | null;
+} {
+	const rawProfile = getCachedClinicProfile();
+	const cachedProfile = isPlainRecord(rawProfile) ? rawProfile : null;
+	const rawUser = getCachedActiveStaffUser();
+	const cachedUser = isPlainRecord(rawUser) ? rawUser : null;
+
+	const storedOrgId = safeLocalStorageGetItem("dente_organization_id")?.trim() ?? "";
+	const profileOrgId =
+		(cachedProfile && isRealNonDemoId(cachedProfile.organizationId) ? cachedProfile.organizationId.trim() : "") ||
+		(cachedProfile && isRealNonDemoId(cachedProfile.id) ? cachedProfile.id.trim() : "") ||
+		(cachedUser && isRealNonDemoId(cachedUser.organizationId) ? cachedUser.organizationId.trim() : "") ||
+		(isRealNonDemoId(storedOrgId) ? storedOrgId : "");
+
+	if (!profileOrgId) {
+		return { profile: null, activeStaffUser: null };
+	}
+
+	const mergedProfile: Record<string, unknown> = {
+		...(cachedProfile ?? {}),
+		organizationId: profileOrgId,
+		hasDemoData: false,
+	};
+
+	let activeStaffUser: Partial<StaffMember> | null = null;
+	if (cachedUser && isRealNonDemoId(cachedUser.id)) {
+		const roleParsed = staffRoleSchema.safeParse(cachedUser.role);
+		activeStaffUser = {
+			id: cachedUser.id.trim(),
+			organizationId: profileOrgId,
+			...(typeof cachedUser.fullName === "string" ? { fullName: cachedUser.fullName } : {}),
+			...(roleParsed.success ? { role: roleParsed.data } : {}),
+			...(typeof cachedUser.email === "string" ? { email: cachedUser.email } : {}),
+			...(typeof cachedUser.phone === "string" ? { phone: cachedUser.phone } : {}),
+			...(typeof cachedUser.color === "string" ? { color: cachedUser.color } : {}),
+			active: cachedUser.active !== false,
+		};
+	}
+
+	return { profile: mergedProfile, activeStaffUser };
 }
 
 export function sanitizeDashboardActiveVisit(dashboard: Dashboard): Dashboard {
@@ -88,10 +151,28 @@ export function useDashboardLoaderLogic({
 }: DashboardLoaderLogicProps) {
 	const dashboardRequestSeqRef = useRef(0);
 	const dashboardAbortRef = useRef<AbortController | null>(null);
+	const activeOrgRef = useRef<string>(resolveActiveClinicQueryOrgId());
 
 	useEffect(() => {
+		const handleAbortOnOrgOrUnload = () => {
+			const nextOrg = resolveActiveClinicQueryOrgId();
+			if (nextOrg !== activeOrgRef.current) {
+				activeOrgRef.current = nextOrg;
+				dashboardRequestSeqRef.current += 1;
+				dashboardAbortRef.current?.abort();
+				dashboardAbortRef.current = null;
+			}
+		};
+		if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+			window.addEventListener("storage", handleAbortOnOrgOrUnload);
+			window.addEventListener("dente:auth-updated", handleAbortOnOrgOrUnload);
+		}
 		return () => {
 			dashboardAbortRef.current?.abort();
+			if (typeof window !== "undefined" && typeof window.removeEventListener === "function") {
+				window.removeEventListener("storage", handleAbortOnOrgOrUnload);
+				window.removeEventListener("dente:auth-updated", handleAbortOnOrgOrUnload);
+			}
 		};
 	}, []);
 
@@ -108,9 +189,14 @@ export function useDashboardLoaderLogic({
 			const controller = new AbortController();
 			dashboardAbortRef.current = controller;
 			const requestId = ++dashboardRequestSeqRef.current;
+			const requestOrgId = resolveActiveClinicQueryOrgId();
+			activeOrgRef.current = requestOrgId;
 			const isStaleResponse = () =>
-				controller.signal.aborted || requestId !== dashboardRequestSeqRef.current;
+				controller.signal.aborted ||
+				requestId !== dashboardRequestSeqRef.current ||
+				resolveActiveClinicQueryOrgId() !== requestOrgId;
 			
+			let loadedOk = false;
 			try {
 				const response = await fetch("/api/dashboard", {
 					cache: "no-store",
@@ -138,7 +224,7 @@ export function useDashboardLoaderLogic({
 				setDashboard(sanitizedPayload);
 				if (typeof window !== "undefined") {
 					denteQueryClient.setQueryData(
-						clinicQueryKeys.dashboard(resolveActiveClinicQueryOrgId()),
+						clinicQueryKeys.dashboard(requestOrgId),
 						sanitizedPayload,
 					);
 				}
@@ -160,6 +246,7 @@ export function useDashboardLoaderLogic({
 				setOfflineAutonomyMode(false);
 				setAccessUnlockRequired(false);
 				setAccessUnlockMessage("");
+				loadedOk = true;
 			} catch (err) {
 				if (isStaleResponse() || (err instanceof Error && err.name === "AbortError")) return;
 				logger.error("[Dente] Не удалось загрузить данные клиники:", err);
@@ -203,8 +290,8 @@ export function useDashboardLoaderLogic({
 							"warning",
 						);
 						setError("");
-					} else {
-						// Если кэша ещё нет (первый запуск без сети) — создаём оффлайн-кабинет
+					} else if (isDemoShowcaseMode()) {
+						// В демо-режиме без кэша открываем витрину
 						const fallbackDashboard = sanitizeDashboardActiveVisit(
 							createOfflineFallbackDashboard(),
 						);
@@ -224,10 +311,42 @@ export function useDashboardLoaderLogic({
 						}
 						setOfflineAutonomyMode(true);
 						showToast(
-							"Сервер клиники недоступен. Открыт автономный режим (Локальная сеть).",
+							"Сервер клиники недоступен. Открыт автономный режим.",
 							"warning",
 						);
 						setError("");
+					} else {
+						// Реальная клиника без сохранённого снимка: никогда не подставляем
+						// DEMO_SHOWCASE_ORG_ID или demo-doctor-chief.
+						const realSession = readRealOfflineSessionContext();
+						if (realSession.profile) {
+							const fallbackDashboard = sanitizeDashboardActiveVisit(
+								createOfflineFallbackDashboard(realSession.profile, {
+									withDemoData: false,
+									activeStaffUser: realSession.activeStaffUser,
+								}),
+							);
+							setDashboard(fallbackDashboard);
+							const settingsStore = useSettingsStore.getState();
+							settingsStore.setClinicMode(
+								resolveClinicMode(fallbackDashboard?.clinicSettings?.profile?.mode),
+							);
+							setOfflineAutonomyMode(true);
+							showToast(
+								"Сервер клиники недоступен. Открыт автономный режим — данные обновятся после восстановления связи.",
+								"warning",
+							);
+							setError("");
+						} else {
+							setOfflineAutonomyMode(true);
+							const offlineMessage =
+								"Сервер клиники временно недоступен. Проверьте подключение и повторите загрузку.";
+							showToast(
+								"Сервер клиники недоступен. Включён автономный режим — повторите загрузку, когда связь восстановится.",
+								"warning",
+							);
+							setError(offlineMessage);
+						}
 					}
 				}
 				// Прежнее состояние НЕ затираем: пусть на экране останутся последние
@@ -239,7 +358,7 @@ export function useDashboardLoaderLogic({
 				// обрабатывается прямо здесь (setAccessUnlockRequired выше) — именно
 				// этого добивались внешние .catch(), которые раньше не срабатывали.
 			}
-			if (hasClinicalAuthToken()) {
+			if (loadedOk && hasClinicalAuthToken()) {
 				const tokenRole = extractStaffTokenClaims(
 					readDenteStaffToken() || readDenteClinicToken(),
 				).role;

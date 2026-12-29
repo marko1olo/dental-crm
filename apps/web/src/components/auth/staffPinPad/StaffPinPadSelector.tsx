@@ -4,7 +4,7 @@ import { DenteButton } from "../../ui/DenteButton";
 import { panelStateText } from "../../../lib/panelStateText";
 import { PanelLoadFailure } from "../../PanelLoadFailure";
 import { DEMO_CHIEF_DOCTOR, STAFF_UNLOCK_LIST_SUBJECT } from "../staffUnlockState";
-import { getDemoShowcaseStaff } from "../../../utils/demoModeEngine";
+import { getDemoShowcaseStaff, isDemoShowcaseMode } from "../../../utils/demoModeEngine";
 import { useTranslation } from "../../../i18n";
 import { StaffPinPadCard } from "./StaffPinPadCards";
 import { type StaffUser, demoStaffToStaffUser, toStaffUser } from "./staffPinPadTypes";
@@ -50,33 +50,37 @@ export function StaffPinPadSelector({
 							<span className="w-2 h-2 rounded-full bg-[var(--primary)] animate-pulse" />
 							<span>{panelStateText(STAFF_UNLOCK_LIST_SUBJECT, { phase: "loading" }).title}</span>
 						</div>
-						<div className="flex flex-col gap-1.5">
-							<div className="text-[11px] font-semibold text-[var(--muted)] flex items-center gap-1.5 px-0.5">
-								<Zap size={12} className="text-[var(--primary)]" />
-								<span>{t("auth.quickDemoProfileHeading")}</span>
+						{isDemoShowcaseMode() ? (
+							<div className="flex flex-col gap-1.5">
+								<div className="text-[11px] font-semibold text-[var(--muted)] flex items-center gap-1.5 px-0.5">
+									<Zap size={12} className="text-[var(--primary)]" />
+									<span>{t("auth.quickDemoProfileHeading")}</span>
+								</div>
+								{getDemoShowcaseStaff().slice(0, 4).map(demoStaffToStaffUser).map((staff) => (
+									<StaffPinPadCard
+										key={staff.id}
+										staff={staff}
+										isSelected={selectedUser?.id === staff?.id}
+										pinHint={t("auth.pinHintDefault")}
+										onSelect={onSelectUser}
+									/>
+								))}
 							</div>
-							{getDemoShowcaseStaff().slice(0, 4).map(demoStaffToStaffUser).map((staff) => (
-								<StaffPinPadCard
-									key={staff.id}
-									staff={staff}
-									isSelected={selectedUser?.id === staff?.id}
-									pinHint={t("auth.pinHintDefault")}
-									onSelect={onSelectUser}
-								/>
-							))}
-						</div>
+						) : null}
 					</div>
 				)}
 
 				{listPhase === "failed" && (
 					<div className="col-span-full flex flex-col gap-3">
 						<PanelLoadFailure subject={STAFF_UNLOCK_LIST_SUBJECT} status={staffListStatus} onRetry={onRetryStaffList} className="col-span-full" />
-						<div className="p-3 rounded-xl bg-[var(--primary-soft)] border border-[var(--primary)]/25 flex flex-col gap-2">
-							<div className="text-xs text-[var(--primary)] font-semibold flex items-center gap-1.5">
-								<Zap size={14} /> <span>{t("auth.offlineModeHeading")}</span>
+						{isDemoShowcaseMode() ? (
+							<div className="p-3 rounded-xl bg-[var(--primary-soft)] border border-[var(--primary)]/25 flex flex-col gap-2">
+								<div className="text-xs text-[var(--primary)] font-semibold flex items-center gap-1.5">
+									<Zap size={14} /> <span>{t("auth.offlineModeHeading")}</span>
+								</div>
+								<StaffPinPadCard staff={toStaffUser(DEMO_CHIEF_DOCTOR)} isSelected={selectedUser?.id === DEMO_CHIEF_DOCTOR.id} pinHint={t("auth.pinHintFallback")} onSelect={onSelectUser} />
 							</div>
-							<StaffPinPadCard staff={toStaffUser(DEMO_CHIEF_DOCTOR)} isSelected={selectedUser?.id === DEMO_CHIEF_DOCTOR.id} pinHint={t("auth.pinHintFallback")} onSelect={onSelectUser} />
-						</div>
+						) : null}
 					</div>
 				)}
 
@@ -85,12 +89,14 @@ export function StaffPinPadSelector({
 						<div className="p-4 text-center rounded-xl border border-[var(--line)] text-xs text-[var(--muted)] bg-[var(--paper-soft)]">
 							{panelStateText(STAFF_UNLOCK_LIST_SUBJECT, { phase: "empty" }).title}. {panelStateText(STAFF_UNLOCK_LIST_SUBJECT, { phase: "empty" }).hint}
 						</div>
-						<div className="p-3 rounded-xl bg-[var(--primary-soft)] border border-[var(--primary)]/25 flex flex-col gap-2">
-							<div className="text-xs text-[var(--primary)] font-semibold flex items-center gap-1.5">
-								<Zap size={14} /> <span>{t("auth.fallbackProfileHeading")}</span>
+						{isDemoShowcaseMode() ? (
+							<div className="p-3 rounded-xl bg-[var(--primary-soft)] border border-[var(--primary)]/25 flex flex-col gap-2">
+								<div className="text-xs text-[var(--primary)] font-semibold flex items-center gap-1.5">
+									<Zap size={14} /> <span>{t("auth.fallbackProfileHeading")}</span>
+								</div>
+								<StaffPinPadCard staff={toStaffUser(DEMO_CHIEF_DOCTOR)} isSelected={selectedUser?.id === DEMO_CHIEF_DOCTOR.id} pinHint={t("auth.pinHintFallback")} onSelect={onSelectUser} />
 							</div>
-							<StaffPinPadCard staff={toStaffUser(DEMO_CHIEF_DOCTOR)} isSelected={selectedUser?.id === DEMO_CHIEF_DOCTOR.id} pinHint={t("auth.pinHintFallback")} onSelect={onSelectUser} />
-						</div>
+						) : null}
 					</div>
 				)}
 

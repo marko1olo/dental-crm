@@ -24,7 +24,7 @@ import { useAppStore } from "../../store/appStore";
 import { DenteButton } from "../ui";
 
 export interface ClinicalErrorBoundaryProps {
-	/** Human-readable name of the protected clinical workspace (e.g., "Приём 043/у", "Расписание", "Канбан") */
+	/** Human-readable name of the protected clinical workspace (e.g., "Медкарта приёма", "Расписание", "Канбан") */
 	workspaceName: string;
 	/** Key identifying the domain workspace: 'visit' | 'schedule' | 'leads' | string */
 	workspaceKey?: "visit" | "schedule" | "leads" | string;
@@ -102,7 +102,7 @@ export class ClinicalErrorBoundary extends Component<
 					draftRecovered: true,
 					recoveredSummary: "Черновик восстановлен пользовательским обработчиком.",
 				});
-				showToast("Черновик успешно восстановлен из локального кэша", "success");
+				showToast("Черновик восстановлен из локального кэша", "success");
 				return;
 			}
 

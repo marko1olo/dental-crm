@@ -5,18 +5,12 @@ import {
 } from "../../../lib/safeLocalStorage";
 import { unlockStaffByPinApi } from "../../../services/authApi";
 import { logger } from "../../../utils/logger";
-import { DEMO_CHIEF_DOCTOR } from "../staffUnlockState";
 import { DEMO_SHOWCASE_ORG_ID, isDemoShowcaseMode } from "../../../lib/demoMode";
 import type { StaffUser } from "./staffPinPadTypes";
 
-export function isDemoOrFallbackStaff(user: StaffUser): boolean {
-	const id = String(user?.id || "");
-	return (
-		isDemoShowcaseMode() ||
-		id === DEMO_CHIEF_DOCTOR.id ||
-		id.startsWith("demo-") ||
-		id.startsWith("01a00000-0000-0003-")
-	);
+export function isDemoOrFallbackStaff(_user: StaffUser): boolean {
+	// Демо-обход PIN строго запрещён вне активного демо-режима (!isDemoShowcaseMode()).
+	return isDemoShowcaseMode();
 }
 
 export async function requestStaffUnlock(

@@ -2,14 +2,14 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import React from "react";
 import { renderToString } from "react-dom/server";
-import { AppLoadingState, AppUnlockState } from "../../../AppBootState";
+import { AppLoadingState, AppUnlockState, DEFAULT_BOOT_TIMEOUT_MS } from "../../../AppBootState";
 import {
 	isOfflineAutonomyMode,
 	setOfflineAutonomyMode,
 } from "../../../services/offline/offlineStorage";
 
-describe("AppBootState & 2.5s Freeze Protection Suite", () => {
-	it("renders AppLoadingState with clinical branding and initial message via SSR", () => {
+describe("AppBootState & Cold-Start Freeze Protection Suite", () => {
+	it("renders AppLoadingState without DENTE brand and with initial message via SSR", () => {
 		const html = renderToString(
 			React.createElement(AppLoadingState, {
 				message: "Загрузка рабочей смены",
@@ -17,9 +17,12 @@ describe("AppBootState & 2.5s Freeze Protection Suite", () => {
 		);
 
 		assert.ok(html.includes("boot-state"));
-		assert.ok(html.includes("DENTE"));
+		assert.ok(html.includes("Dental CRM"));
+		assert.equal(html.includes("DENTE"), false);
 		assert.ok(html.includes("Загрузка рабочей смены"));
 		assert.ok(html.includes("var(--paper"));
+		assert.equal(html.includes("boot-offline-fallback-banner"), false);
+		assert.equal(DEFAULT_BOOT_TIMEOUT_MS, 10_000);
 	});
 
 	it("renders AppUnlockState with password form and access guidance via SSR", () => {
@@ -70,7 +73,8 @@ describe("AppBootState & 2.5s Freeze Protection Suite", () => {
 		});
 
 		const html = renderToString(element);
-		assert.ok(html.includes("DENTE"));
+		assert.ok(html.includes("Dental CRM"));
+		assert.equal(html.includes("DENTE"), false);
 		assert.equal(switched, false); // initial render before timeout
 	});
 });

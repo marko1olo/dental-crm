@@ -61,6 +61,16 @@ const COPILOT_OUTBOX_ENTITY_TYPE = "GENERIC" as const;
 const COPILOT_OUTBOX_PREFIX = "copilot_sync:";
 const WS_RECONNECT_BASE_MS = 1_500;
 const WS_RECONNECT_MAX_MS = 30_000;
+const WS_MAX_RECONNECT_ATTEMPTS = 8;
+
+function isViteWsProxyDisabled(): boolean {
+	try {
+		return import.meta.env?.VITE_DISABLE_WS_PROXY === "true";
+	} catch (err: unknown) {
+		logger.debug("[copilotCrossDeviceSync] import.meta.env unavailable", err);
+		return false;
+	}
+}
 
 export type CopilotQueuedMutation =
 	| {
@@ -423,6 +433,7 @@ export class CopilotCrossDeviceSyncEngine {
 	private flushingOutbox = false;
 
 	private readonly handleOnlineBound = (): void => {
+		this.wsReconnectAttempts = 0;
 		void this.flushOutboxSafe();
 		this.ensureWsConnected();
 		if (this.activeSessionId) {
@@ -432,6 +443,7 @@ export class CopilotCrossDeviceSyncEngine {
 
 	private readonly handleVisibilityBound = (): void => {
 		if (typeof document !== "undefined" && document.hidden) return;
+		this.wsReconnectAttempts = 0;
 		this.ensureWsConnected();
 		if (this.activeSessionId) {
 			void this.catchUpSession(this.activeSessionId);
@@ -700,7 +712,9 @@ export class CopilotCrossDeviceSyncEngine {
 		}
 
 		const primaryUrl = resolveClinicWsUrl("/api/ws/schedule");
-		const fallbackUrl = resolveClinicFallbackWsUrl("/api/ws/schedule");
+		const fallbackUrl = resolveClinicFallbackWsUrl("/api/ws/schedule", {
+			allowDevPortFallback: isViteWsProxyDisabled(),
+		});
 		const targetUrl = this.useFallbackWs && fallbackUrl ? fallbackUrl : primaryUrl;
 		if (!targetUrl) return;
 
@@ -774,9 +788,20 @@ export class CopilotCrossDeviceSyncEngine {
 			if (!this.running || !hasClinicalAuthToken()) return;
 			if (typeof document !== "undefined" && document.hidden) return;
 			this.wsReconnectAttempts += 1;
-			const delay = Math.min(
+			if (this.wsReconnectAttempts > WS_MAX_RECONNECT_ATTEMPTS) return;
+			const baseDelay = Math.min(
 				WS_RECONNECT_BASE_MS * 2 ** (this.wsReconnectAttempts - 1),
 				WS_RECONNECT_MAX_MS,
+			);
+			let randomFraction = 0.5;
+			if (typeof crypto !== "undefined" && typeof crypto.getRandomValues === "function") {
+				const buf = new Uint32Array(1);
+				crypto.getRandomValues(buf);
+				randomFraction = (buf[0] ?? 0) / 0xffffffff;
+			}
+			const delay = Math.max(
+				WS_RECONNECT_BASE_MS,
+				Math.round(baseDelay * (0.8 + randomFraction * 0.4)),
 			);
 			if (this.wsReconnectTimer) clearTimeout(this.wsReconnectTimer);
 			this.wsReconnectTimer = setTimeout(() => {

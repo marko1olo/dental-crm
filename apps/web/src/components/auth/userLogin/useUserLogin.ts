@@ -53,12 +53,12 @@ export function useUserLogin(onSuccess: UserLoginProps["onSuccess"]) {
 	useEffect(() => { setRawQuickResume(getQuickResumeData()); }, []);
 
 	const handleQuickResumeLogin = () => {
-		if (!quickResume.rawUser) return;
+		if (!quickResume.rawUser || !isDemoShowcaseMode()) return;
 		enableDemoShowcaseMode();
 		safeLocalStorageSetItem(DENTE_CLINIC_TOKEN_KEY, "dente-resumed-clinic-token");
 		safeLocalStorageSetItem(DENTE_STAFF_TOKEN_KEY, "dente-resumed-staff-token");
 		showToast(t("auth.toastSessionResumed", { name: quickResume.fullName }), "success");
-		onSuccess({ organizationId: DEMO_SHOWCASE_ORG_ID, name: quickResume.clinicName || "DENTE Clinic" }, quickResume.rawUser);
+		onSuccess({ organizationId: DEMO_SHOWCASE_ORG_ID, name: quickResume.clinicName || "Dental CRM" }, quickResume.rawUser);
 	};
 
 	const handleSubmit = async (e: React.FormEvent) => {

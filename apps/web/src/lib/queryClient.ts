@@ -7,14 +7,30 @@
 import React, { useContext, useEffect } from "react";
 import { QueryClient, QueryClientContext, QueryClientProvider } from "@tanstack/react-query";
 import { clientLogger } from "../services/logging/clientLogger.js";
+import { getErrorStatus } from "./apiResponseHandler.js";
 import { createIdbQueryPersister, type ClinicQueryPersister } from "./query/idbQueryPersister.js";
+
+/**
+ * Prevents React Query from double-retrying 502/503/504 (already handled with
+ * bounded backoff in `resilientFetch`) or retrying deterministic 4xx errors.
+ */
+export function shouldRetryClinicQuery(failureCount: number, error: unknown): boolean {
+	const status = getErrorStatus(error);
+	if (status !== null) {
+		if (status >= 400 && status < 500) return false;
+		if (status === 502 || status === 503 || status === 504) return false;
+	}
+	return failureCount < 1;
+}
 
 export const denteQueryClient = new QueryClient({
 	defaultOptions: {
 		queries: {
 			staleTime: 1000 * 60 * 5, // 5 минут
 			gcTime: typeof document === "undefined" ? Infinity : 1000 * 60 * 30, // 30 минут (без 30m таймера в Node/SSR)
-			retry: 1,
+			retry: shouldRetryClinicQuery,
+			retryDelay: (attemptIndex) => Math.min(1000 * 2 ** attemptIndex, 30_000),
+			retryOnMount: false,
 			refetchOnWindowFocus: false,
 		},
 		mutations: {

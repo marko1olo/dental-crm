@@ -5,7 +5,7 @@ import {
 	getCachedClinicProfile,
 } from "../../services/offline/offlineStorage";
 import type { StaffUser } from "./staffPinPad/staffPinPadTypes";
-import { DEMO_SHOWCASE_ORG_ID } from "../../lib/demoMode";
+import { DEMO_SHOWCASE_ORG_ID, isDemoShowcaseMode } from "../../lib/demoMode";
 
 export type IdentityType = "email" | "phone" | "clinic_id";
 
@@ -83,18 +83,26 @@ export function getQuickResumeData(): QuickResumeData {
 				? cachedClinic.clinicName
 				: undefined;
 
-	const rawFullName = typeof cachedUser?.fullName === "string" ? cachedUser.fullName : "";
-	const rawName = typeof cachedUser?.name === "string" ? cachedUser.name : "";
-	const rawId = typeof cachedUser?.id === "string" ? cachedUser.id : "";
-	const rawRole = typeof cachedUser?.role === "string" ? cachedUser.role : "";
-	const rawOrgId = typeof cachedUser?.organizationId === "string" ? cachedUser.organizationId : "";
-	const rawEmail = typeof cachedUser?.email === "string" ? cachedUser.email : undefined;
+	const rawFullName = typeof cachedUser?.fullName === "string" ? cachedUser.fullName.trim() : "";
+	const rawName = typeof cachedUser?.name === "string" ? cachedUser.name.trim() : "";
+	const rawId = typeof cachedUser?.id === "string" ? cachedUser.id.trim() : "";
+	const rawRole = typeof cachedUser?.role === "string" ? cachedUser.role.trim() : "";
+	const rawOrgId = typeof cachedUser?.organizationId === "string" ? cachedUser.organizationId.trim() : "";
+	const rawEmail = typeof cachedUser?.email === "string" ? cachedUser.email.trim() : undefined;
 
-	if (cachedUser && (rawFullName || rawName || rawId)) {
+	const isDemo = isDemoShowcaseMode();
+	const isDemoIdentity =
+		rawId === "demo-doctor-chief" ||
+		rawId.startsWith("demo-") ||
+		rawOrgId === DEMO_SHOWCASE_ORG_ID;
+
+	// Быстрый возврат без пароля доступен только в демо-витрине либо для сохранённого
+	// профиля; никогда не подставляем DEMO_SHOWCASE_ORG_ID или demo-doctor-chief для реальной клиники.
+	if (isDemo && cachedUser && (rawFullName || rawName || rawId)) {
 		const name = rawFullName || rawName || "Доктор";
 		let roleLabel = "Врач клиники";
 		if (rawRole === "owner") roleLabel = "Главный врач / Владелец";
-		else if (rawRole === "admin") roleLabel = "Администратор";
+		else if (rawRole === "admin" || rawRole === "administrator") roleLabel = "Администратор";
 		else if (rawRole === "doctor") roleLabel = "Врач-стоматолог";
 
 		const normalizedUser: StaffUser = {
@@ -111,6 +119,15 @@ export function getQuickResumeData(): QuickResumeData {
 			roleLabel,
 			rawUser: normalizedUser,
 			clinicName: cachedClinicName,
+		};
+	}
+
+	if (!isDemo && isDemoIdentity) {
+		return {
+			hasResume: false,
+			fullName: "",
+			roleLabel: "",
+			rawUser: null,
 		};
 	}
 
