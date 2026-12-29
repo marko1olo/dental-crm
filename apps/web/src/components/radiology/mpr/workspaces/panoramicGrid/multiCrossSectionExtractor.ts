@@ -6,6 +6,7 @@
 import type { CbctVoxelVolume } from "../../../cbctMprMath";
 import type { CrossSectionSliceData, DentalArchCurve } from "../../../dentalCurveEngine";
 import { findNearestToothAnchorToDistance, extractSingleCrossSectionSlice } from "../../../cbctCrossSectionResliceMath";
+import { formatArcPositionRu } from "../../panoramic/cbctCrossSectionSeriesMath";
 import { findArchPointAndNormalAtDistance } from "./archDistanceMath";
 
 export interface MultiCrossSectionItem {
@@ -15,8 +16,24 @@ export interface MultiCrossSectionItem {
 	readonly labelMm: string;
 }
 
+export function formatCrossSectionCardLabelRu(
+	targetDistanceMm: number,
+	offsetIdx: number,
+	stepMm: number,
+	isCenter: boolean,
+): string {
+	if (isCenter) {
+		return `${formatArcPositionRu(targetDistanceMm)} мм`;
+	}
+	if (Math.abs(stepMm - 1.0) < 1e-4) {
+		return offsetIdx > 0 ? `+${offsetIdx}` : `${offsetIdx}`;
+	}
+	const deltaOffsetMm = offsetIdx * stepMm;
+	return `${deltaOffsetMm > 0 ? "+" : ""}${deltaOffsetMm.toFixed(1).replace(".", ",")} мм`;
+}
+
 /**
- * Extracts a balanced 2-row multi-slice transverse gallery (6, 8, or 10 slices)
+ * Extracts a balanced multi-slice transverse gallery (default 5: -2, -1, <pos> мм, +1, +2)
  * centered around the active cursor/tooth position along the dental arch.
  */
 export function extractMultiCrossSectionsAroundCenter(
@@ -31,17 +48,32 @@ export function extractMultiCrossSectionsAroundCenter(
 		readonly windowLevel?: number | undefined;
 		readonly gamma?: number | undefined;
 		readonly useGpu?: boolean | undefined;
+		readonly slabThicknessMm?: number | undefined;
+		readonly widthMm?: number | undefined;
 	} = {},
 ): MultiCrossSectionItem[] {
-	const count = options.count === 6 ? 6 : options.count === 10 ? 10 : 8;
-	const stepMm = options.stepMm !== undefined && Number.isFinite(options.stepMm) && options.stepMm > 0 ? options.stepMm : 1.0;
-	const zCenter = options.sliceCenterZMm !== undefined && Number.isFinite(options.sliceCenterZMm) ? options.sliceCenterZMm : (archCurve.planeZMm ?? -10.0);
+	const totalArcLen = archCurve.totalArcLengthMm;
+	if (!archCurve.splinePointsMm?.length || !Number.isFinite(totalArcLen) || totalArcLen <= 0) {
+		return [];
+	}
+	const rawCount =
+		options.count !== undefined && Number.isFinite(options.count) && options.count > 0
+			? Math.floor(options.count)
+			: 5;
+	const count = Math.max(1, Math.min(16, rawCount));
+	const stepMm =
+		options.stepMm !== undefined && Number.isFinite(options.stepMm) && options.stepMm > 0
+			? options.stepMm
+			: 1.0;
+	const zCenter =
+		options.sliceCenterZMm !== undefined && Number.isFinite(options.sliceCenterZMm)
+			? options.sliceCenterZMm
+			: (archCurve.planeZMm ?? -10.0);
 	const windowWidth = options.windowWidth ?? 4025;
 	const windowLevel = options.windowLevel ?? 525;
 	const gamma = options.gamma ?? 1.50;
 
-	const centerIndex = count === 6 ? 2 : count === 10 ? 4 : 3;
-	const totalArcLen = archCurve.totalArcLengthMm || 100.0;
+	const centerIndex = Math.floor((count - 1) / 2);
 	const items: MultiCrossSectionItem[] = [];
 
 	for (let i = 0; i < count; i++) {
@@ -52,7 +84,7 @@ export function extractMultiCrossSectionsAroundCenter(
 		const nearestAnchor = findNearestToothAnchorToDistance(targetDistanceMm, archCurve);
 
 		const isCenter = offsetIdx === 0;
-		const labelMm = isCenter ? "Центр 0.0" : `${deltaOffsetMm > 0 ? "+" : ""}${deltaOffsetMm.toFixed(1)} мм`;
+		const labelMm = formatCrossSectionCardLabelRu(targetDistanceMm, offsetIdx, stepMm, isCenter);
 
 		const slice = extractSingleCrossSectionSlice(
 			volume,
@@ -67,6 +99,12 @@ export function extractMultiCrossSectionsAroundCenter(
 				gamma,
 				useGpu: options.useGpu ?? true,
 				offsetFromMidlineMm: deltaOffsetMm,
+				...(options.slabThicknessMm !== undefined && Number.isFinite(options.slabThicknessMm)
+					? { slabThicknessMm: options.slabThicknessMm }
+					: {}),
+				...(options.widthMm !== undefined && Number.isFinite(options.widthMm) && options.widthMm > 0
+					? { widthMm: options.widthMm }
+					: {}),
 			},
 		);
 

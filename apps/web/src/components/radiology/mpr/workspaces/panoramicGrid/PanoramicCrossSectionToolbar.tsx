@@ -8,9 +8,9 @@ export const STEP_OPTIONS = [
 	{ step: 2.0, label: "2 мм" },
 ] as const;
 
-export const COUNT_OPTIONS = [4, 6, 9, 12, 16] as const;
+export const COUNT_OPTIONS = [3, 5, 7, 9, 12, 16] as const;
 
-export type PanoramicSliceCountOption = (typeof COUNT_OPTIONS)[number];
+export type PanoramicSliceCountOption = number;
 
 export interface PanoramicCrossSectionToolbarProps {
 	readonly activeStep: number;

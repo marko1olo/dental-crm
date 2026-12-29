@@ -1,10 +1,14 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { Spline, Sparkles } from "lucide-react";
+import { PanelRightOpen, Sparkles, Spline } from "lucide-react";
 import { DenteButton, DenteSegmented, DenteSelect, type DenteSegmentedOption } from "../../../ui";
+import type { Point3D } from "../../cbctMprMath";
 import type { WorkspaceCommonProps } from "./workspaceTypes";
 import { PanoramicCrossSectionGrid } from "./PanoramicCrossSectionGrid";
 import { CbctPanoramicFdiRibbon } from "../CbctPanoramicFdiRibbon";
-import { CbctCrossSectionSeriesToolbar } from "../panoramic/CbctCrossSectionSeriesToolbar";
+import {
+	CbctPanoramicCurvePanel,
+	type PanoTiltMode,
+} from "../panoramic/CbctPanoramicCurvePanel";
 import {
 	DEFAULT_PANO_CROSS_SECTION_CONFIG,
 	type PanoCrossSectionSeriesConfig,
@@ -52,6 +56,7 @@ export const CbctPanoProjectionModeSwitch: React.FC<CbctPanoProjectionModeSwitch
 	<div className="shrink-0 max-w-full" data-testid="cbct-pano-projection-mode-switch">
 		<DenteSegmented<PanoProjectionUiMode>
 			size="sm"
+			fullWidth
 			ariaLabel="Режим панорамного снимка"
 			value={normalizePanoProjectionUiMode(panoProjectionMode)}
 			onChange={onChangePanoProjectionMode}
@@ -80,6 +85,22 @@ export interface PanoramicWorkspaceProps extends WorkspaceCommonProps {
 	readonly onAlignOcclusalHorizon?: (() => void) | undefined;
 	readonly panoTroughPreset?: "1mm" | "12mm" | "variable" | "25mm" | undefined;
 	readonly onSelectPanoTroughPreset?: ((preset: "1mm" | "12mm" | "variable" | "25mm") => void) | undefined;
+	readonly onAutoDetectArch?: (() => void) | undefined;
+	readonly onDrawArch?: (() => void) | undefined;
+	readonly isDrawingArch?: boolean | undefined;
+	readonly onClearArch?: (() => void) | undefined;
+	readonly panoTiltMode?: PanoTiltMode | undefined;
+	readonly onChangePanoTiltMode?: ((mode: PanoTiltMode) => void) | undefined;
+	readonly sharpnessAmount?: number | undefined;
+	readonly onChangeSharpnessAmount?: ((amount: number) => void) | undefined;
+	readonly panoHeightMm?: number | undefined;
+	readonly onChangePanoHeightMm?: ((heightMm: number) => void) | undefined;
+	readonly panoLayerOffsetMm?: number | undefined;
+	readonly onChangePanoLayerOffsetMm?: ((offsetMm: number) => void) | undefined;
+	readonly nervePoints?: readonly Point3D[] | undefined;
+	readonly onOpenEndoTab?: (() => void) | undefined;
+	readonly onOpenImplantTab?: (() => void) | undefined;
+	readonly initialCurvePanelOpen?: boolean | undefined;
 }
 
 export const PanoramicWorkspace: React.FC<PanoramicWorkspaceProps> = ({
@@ -103,27 +124,41 @@ export const PanoramicWorkspace: React.FC<PanoramicWorkspaceProps> = ({
 	onChangeWindowWidth,
 	windowLevel = 525,
 	onChangeWindowLevel,
-	slabThicknessMm = 1.0,
-	onChangeSlabThicknessMm,
-	slabMode = "single",
-	onChangeSlabMode,
 	panoThicknessMm = 12.0,
 	onChangePanoThicknessMm,
 	panoProjectionMode = "film_opg",
 	onChangePanoProjectionMode,
-	onSelectClinicalPreset,
-	activePresetId,
-	archControlMode = "magnetic_5",
-	onToggleArchControlMode,
-	onAlignOcclusalHorizon,
 	panoTroughPreset = "12mm",
 	onSelectPanoTroughPreset,
+	onAutoDetectArch,
+	onDrawArch,
+	isDrawingArch = false,
+	onClearArch,
+	panoTiltMode = "teeth",
+	onChangePanoTiltMode,
+	sharpnessAmount = 0,
+	onChangeSharpnessAmount,
+	panoHeightMm,
+	onChangePanoHeightMm,
+	panoLayerOffsetMm = 0,
+	onChangePanoLayerOffsetMm,
+	nervePoints,
+	displayNerveClearanceMm,
+	onOpenEndoTab,
+	displayBoneClass,
+	displayMeanHU,
+	displayTorque,
+	handleExportToPlan,
+	onOpenImplantTab,
+	initialCurvePanelOpen = true,
 }) => {
+	const [isCurvePanelOpen, setIsCurvePanelOpen] = useState<boolean>(initialCurvePanelOpen);
 	const [crossSectionConfig, setCrossSectionConfig] = useState<PanoCrossSectionSeriesConfig>(() => ({
 		...DEFAULT_PANO_CROSS_SECTION_CONFIG,
-		crossStepMm: Number.isFinite(crossSectionStepMm) && crossSectionStepMm > 0
-			? crossSectionStepMm
-			: DEFAULT_PANO_CROSS_SECTION_CONFIG.crossStepMm,
+		crossStepMm:
+			Number.isFinite(crossSectionStepMm) && crossSectionStepMm > 0
+				? crossSectionStepMm
+				: DEFAULT_PANO_CROSS_SECTION_CONFIG.crossStepMm,
 	}));
 
 	useEffect(() => {
@@ -154,9 +189,14 @@ export const PanoramicWorkspace: React.FC<PanoramicWorkspaceProps> = ({
 		[onChangeCrossSectionStepMm],
 	);
 
+	const handleGridCountChange = useCallback((count: number) => {
+		if (!Number.isFinite(count) || count < 1) return;
+		setCrossSectionConfig((prev) => ({ ...prev, crossCount: Math.floor(count) }));
+	}, []);
+
 	const totalArcLengthMm = useMemo(() => {
 		const raw = archCurve?.totalArcLengthMm;
-		return raw !== undefined && Number.isFinite(raw) && raw > 0 ? raw : 100;
+		return raw !== undefined && Number.isFinite(raw) && raw > 0 ? raw : null;
 	}, [archCurve]);
 
 	const effectiveCenterArcMm = useMemo(() => {
@@ -170,7 +210,7 @@ export const PanoramicWorkspace: React.FC<PanoramicWorkspaceProps> = ({
 		if (activeSlice && Number.isFinite(activeSlice.distanceAlongArchMm)) {
 			return activeSlice.distanceAlongArchMm;
 		}
-		return totalArcLengthMm * 0.5;
+		return totalArcLengthMm !== null ? totalArcLengthMm * 0.5 : null;
 	}, [crossSectionConfig.arcPositionMm, activeCrossSection, crossSections, activeCrossSectionIdx, totalArcLengthMm]);
 
 	if (maximizedViewport) {
@@ -186,8 +226,12 @@ export const PanoramicWorkspace: React.FC<PanoramicWorkspaceProps> = ({
 						activeCrossSectionIdx={activeCrossSectionIdx}
 						crossSections={crossSections}
 						onChangeCrossSectionIdx={onChangeCrossSectionIdx}
-						crossSectionStepMm={crossSectionStepMm}
-						onChangeCrossSectionStepMm={onChangeCrossSectionStepMm}
+						crossSectionStepMm={crossSectionConfig.crossStepMm}
+						onChangeCrossSectionStepMm={handleGridStepChange}
+						sliceCount={crossSectionConfig.crossCount}
+						onChangeSliceCount={handleGridCountChange}
+						sliceThicknessMm={crossSectionConfig.crossThickMm}
+						sliceWidthMm={crossSectionConfig.crossWidthMm}
 						windowWidth={windowWidth}
 						windowLevel={windowLevel}
 						jawType={jawType}
@@ -200,12 +244,19 @@ export const PanoramicWorkspace: React.FC<PanoramicWorkspaceProps> = ({
 		);
 	}
 
+	const projectionModeSwitch = onChangePanoProjectionMode ? (
+		<CbctPanoProjectionModeSwitch
+			panoProjectionMode={panoProjectionMode}
+			onChangePanoProjectionMode={onChangePanoProjectionMode}
+		/>
+	) : undefined;
+
 	return (
 		<div
 			className="flex-1 flex flex-col min-h-0 min-w-0 w-full h-full gap-1 p-0.5 bg-[var(--paper-soft)] overflow-x-hidden max-lg:overflow-y-auto"
 			data-testid="cbct-workspace-panoramic-root"
 		>
-			{/* Compact Single-Row Panoramic Strip: Jaw + FDI Ribbon + Trough Select + Sharpness */}
+			{/* Compact Single-Row Panoramic Strip: Jaw + FDI Ribbon + Trough Select + Panel Toggle */}
 			<div
 				className="shrink-0 flex flex-col xl:flex-row xl:items-center xl:justify-between gap-1.5 px-2 py-1 rounded-md border border-[var(--line)] bg-[var(--paper-strong)] text-xs text-[var(--ink-muted)] select-none z-20"
 				data-testid="cbct-panoramic-controls-header"
@@ -270,12 +321,7 @@ export const PanoramicWorkspace: React.FC<PanoramicWorkspaceProps> = ({
 				/>
 
 				<div className="flex flex-wrap xl:flex-nowrap items-center justify-end gap-1.5 min-w-0 max-w-full shrink-0">
-					{onChangePanoProjectionMode && (
-						<CbctPanoProjectionModeSwitch
-							panoProjectionMode={panoProjectionMode}
-							onChangePanoProjectionMode={onChangePanoProjectionMode}
-						/>
-					)}
+					{!isCurvePanelOpen && projectionModeSwitch}
 
 					{onSelectPanoTroughPreset && (
 						<div className="w-[164px] shrink-0" data-testid="cbct-pano-trough-presets">
@@ -299,7 +345,7 @@ export const PanoramicWorkspace: React.FC<PanoramicWorkspaceProps> = ({
 						</div>
 					)}
 
-					{onToggleUnsharp && (
+					{!isCurvePanelOpen && onToggleUnsharp && !onChangeSharpnessAmount && (
 						<DenteButton
 							variant="ghost"
 							size="sm"
@@ -317,63 +363,126 @@ export const PanoramicWorkspace: React.FC<PanoramicWorkspaceProps> = ({
 							<span>Резкость</span>
 						</DenteButton>
 					)}
-				</div>
-			</div>
 
-			<CbctCrossSectionSeriesToolbar
-				config={crossSectionConfig}
-				onChangeConfig={handleCrossSectionConfigChange}
-				centerArcMm={effectiveCenterArcMm}
-				totalArcLengthMm={totalArcLengthMm}
-			/>
-
-			{/* Top Row: Balanced OPG (7/12) + Axial Slice (5/12) on desktop; Mobile switches by active tab */}
-			<div className="flex-1 min-h-0 max-lg:flex-none max-lg:h-[210px] grid grid-cols-1 lg:grid-cols-12 gap-1 min-w-0">
-				<div
-					className={`lg:col-span-7 flex-col min-h-0 min-w-0 w-full h-full relative rounded-md overflow-hidden border border-[var(--line)] bg-black shadow-sm ${
-						mobileActiveTab === "panoramic" ? "flex" : "hidden lg:flex"
-					}`}
-					data-testid="cbct-panoramic-dominant-container"
-				>
-					{renderers.renderPanoramic("w-full h-full")}
-					{volume && !volume.isProgressivePreview && !activeCrossSection && (
-						<div className="absolute inset-0 flex items-center justify-center bg-black/75 text-zinc-200 text-xs pointer-events-none z-20">
-							<span>Формирование панорамного снимка...</span>
-						</div>
+					{!isCurvePanelOpen && (
+						<DenteButton
+							type="button"
+							variant="secondary"
+							size="sm"
+							onClick={() => setIsCurvePanelOpen(true)}
+							aria-label="Открыть панель панорамы"
+							data-testid="cbct-pano-panel-open-btn"
+							className="h-7 min-h-[28px] max-md:h-11 max-md:min-h-[44px] px-2 rounded-md text-[11px] whitespace-nowrap"
+							leftIcon={<PanelRightOpen className="w-3.5 h-3.5 shrink-0" />}
+						>
+							Параметры
+						</DenteButton>
 					)}
 				</div>
-
-				<div
-					className={`lg:col-span-5 flex-col min-h-0 min-w-0 w-full h-full relative rounded-md overflow-hidden border border-[var(--line)] bg-black ${
-						mobileActiveTab === "axial" ? "flex" : "hidden lg:flex"
-					}`}
-					data-testid="cbct-panoramic-axial-quadrant"
-				>
-					{renderers.renderAxial("flex-1 flex flex-col w-full h-full")}
-				</div>
 			</div>
 
-			{/* Bottom Row: Full-Width Multi-Slice Alveolar Ridge Cross-Sections */}
-			<div
-				className={`flex-[0.82] max-lg:flex-1 max-lg:min-h-[260px] lg:min-h-0 flex-col min-w-0 w-full relative rounded-md overflow-hidden border border-[var(--line)] bg-[var(--paper)] ${
-					mobileActiveTab === "panoramic" ? "flex" : "hidden lg:flex"
-				}`}
-				data-testid="cbct-panoramic-cross-section-quadrant"
-			>
-				<PanoramicCrossSectionGrid
-					volume={volume}
-					archCurve={archCurve}
-					activeCrossSection={activeCrossSection}
-					activeCrossSectionIdx={activeCrossSectionIdx}
-					crossSections={crossSections}
-					onChangeCrossSectionIdx={onChangeCrossSectionIdx}
-					crossSectionStepMm={crossSectionConfig.crossStepMm}
-					onChangeCrossSectionStepMm={handleGridStepChange}
-					windowWidth={windowWidth}
-					windowLevel={windowLevel}
-					jawType={jawType}
-					stripLayout="single_row_desktop"
-				/>
+			{/* Main Content: Viewports on left + collapsible curve panel on right (270px on desktop) */}
+			<div className="flex-1 flex flex-col lg:flex-row min-h-0 min-w-0 w-full gap-1">
+				<div className="flex-1 flex flex-col min-h-0 min-w-0 gap-1">
+					{/* Top Row: Balanced OPG (7/12) + Axial Slice (5/12) on desktop; Mobile switches by active tab */}
+					<div className="flex-1 min-h-0 max-lg:flex-none max-lg:h-[210px] grid grid-cols-1 lg:grid-cols-12 gap-1 min-w-0">
+						<div
+							className={`lg:col-span-7 flex-col min-h-0 min-w-0 w-full h-full relative rounded-md overflow-hidden border border-[var(--line)] bg-black shadow-sm ${
+								mobileActiveTab === "panoramic" ? "flex" : "hidden lg:flex"
+							}`}
+							data-testid="cbct-panoramic-dominant-container"
+						>
+							{renderers.renderPanoramic("w-full h-full")}
+							{volume && !volume.isProgressivePreview && !activeCrossSection && (
+								<div className="absolute inset-0 flex items-center justify-center bg-black/75 text-zinc-200 text-xs pointer-events-none z-20">
+									<span>Строим панорамный снимок</span>
+								</div>
+							)}
+						</div>
+
+						<div
+							className={`lg:col-span-5 flex-col min-h-0 min-w-0 w-full h-full relative rounded-md overflow-hidden border border-[var(--line)] bg-black ${
+								mobileActiveTab === "axial" ? "flex" : "hidden lg:flex"
+							}`}
+							data-testid="cbct-panoramic-axial-quadrant"
+						>
+							{renderers.renderAxial("flex-1 flex flex-col w-full h-full")}
+						</div>
+					</div>
+
+					{/* Bottom Row: 5 Transverse Alveolar Ridge Cross-Sections (-2, -1, pos мм, +1, +2) */}
+					<div
+						className={`flex-[0.78] max-lg:flex-1 max-lg:min-h-[240px] lg:min-h-0 flex-col min-w-0 w-full relative rounded-md overflow-hidden border border-[var(--line)] bg-[var(--paper)] ${
+							mobileActiveTab === "panoramic" ? "flex" : "hidden lg:flex"
+						}`}
+						data-testid="cbct-panoramic-cross-section-quadrant"
+					>
+						<PanoramicCrossSectionGrid
+							volume={volume}
+							archCurve={archCurve}
+							activeCrossSection={activeCrossSection}
+							activeCrossSectionIdx={activeCrossSectionIdx}
+							crossSections={crossSections}
+							onChangeCrossSectionIdx={onChangeCrossSectionIdx}
+							crossSectionStepMm={crossSectionConfig.crossStepMm}
+							onChangeCrossSectionStepMm={handleGridStepChange}
+							sliceCount={crossSectionConfig.crossCount}
+							onChangeSliceCount={handleGridCountChange}
+							sliceThicknessMm={crossSectionConfig.crossThickMm}
+							sliceWidthMm={crossSectionConfig.crossWidthMm}
+							windowWidth={windowWidth}
+							windowLevel={windowLevel}
+							jawType={jawType}
+							stripLayout="single_row_desktop"
+							hideToolbar={isCurvePanelOpen}
+						/>
+					</div>
+				</div>
+
+				{isCurvePanelOpen && (
+					<div className="shrink-0 w-full lg:w-[270px] lg:h-full max-lg:max-h-[420px] flex flex-col min-h-0">
+						<CbctPanoramicCurvePanel
+							volume={volume}
+							archCurve={archCurve}
+							onAutoDetectArch={onAutoDetectArch}
+							onDrawArch={onDrawArch}
+							isDrawingArch={isDrawingArch}
+							onClearArch={onClearArch}
+							panoTiltMode={panoTiltMode}
+							onChangePanoTiltMode={onChangePanoTiltMode}
+							panoThicknessMm={panoThicknessMm}
+							onChangePanoThicknessMm={onChangePanoThicknessMm}
+							panoTroughPreset={panoTroughPreset}
+							sharpnessAmount={sharpnessAmount}
+							onChangeSharpnessAmount={onChangeSharpnessAmount}
+							isUnsharpActive={isUnsharpActive}
+							onToggleUnsharp={onToggleUnsharp}
+							projectionModeSlot={projectionModeSwitch}
+							panoHeightMm={panoHeightMm}
+							onChangePanoHeightMm={onChangePanoHeightMm}
+							panoLayerOffsetMm={panoLayerOffsetMm}
+							onChangePanoLayerOffsetMm={onChangePanoLayerOffsetMm}
+							windowWidth={windowWidth}
+							windowLevel={windowLevel}
+							onChangeWindowWidth={onChangeWindowWidth}
+							onChangeWindowLevel={onChangeWindowLevel}
+							crossSectionConfig={crossSectionConfig}
+							onChangeCrossSectionConfig={handleCrossSectionConfigChange}
+							centerArcMm={effectiveCenterArcMm}
+							totalArcLengthMm={totalArcLengthMm}
+							nervePoints={nervePoints}
+							displayNerveClearanceMm={displayNerveClearanceMm}
+							onOpenEndoTab={onOpenEndoTab}
+							displayBoneClass={displayBoneClass}
+							displayMeanHU={displayMeanHU}
+							displayTorque={displayTorque}
+							onExportToPlan={handleExportToPlan}
+							onOpenImplantTab={onOpenImplantTab}
+							onCollapse={() => setIsCurvePanelOpen(false)}
+							className="flex-1 min-h-0"
+						/>
+					</div>
+				)}
 			</div>
 		</div>
 	);
