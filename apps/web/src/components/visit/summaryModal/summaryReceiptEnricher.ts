@@ -32,19 +32,44 @@ export function buildEnrichedReceiptItems(
 	effectiveTooth?: number | undefined,
 ): ReceiptItemPayload[] {
 	return (services || []).map((s, idx) => {
-		const tooth = s.toothNumber ? Number(s.toothNumber) : s.toothCode ? Number(s.toothCode) : effectiveTooth;
-		const price = Number(s.unitPriceRub ?? s.priceRub ?? s.price ?? 0);
-		const qty = Number(s.quantity ?? 1);
-		const total = Number(s.totalRub ?? price * qty);
+		const rawTooth = s.toothNumber ?? s.toothCode;
+		const parsedTooth =
+			rawTooth !== undefined && rawTooth !== null && String(rawTooth).trim() !== ""
+				? Number(rawTooth)
+				: effectiveTooth;
+		const tooth =
+			typeof parsedTooth === "number" && Number.isFinite(parsedTooth) && parsedTooth > 0
+				? parsedTooth
+				: undefined;
+		const rawPrice = s.unitPriceRub ?? s.priceRub ?? s.price;
+		const price =
+			rawPrice !== undefined && rawPrice !== null && Number.isFinite(Number(rawPrice))
+				? Number(rawPrice)
+				: 0;
+		const rawQty = s.quantity;
+		const qty =
+			rawQty !== undefined && rawQty !== null && Number.isFinite(Number(rawQty)) && Number(rawQty) > 0
+				? Number(rawQty)
+				: 1;
+		const rawTotal = s.totalRub;
+		const total =
+			rawTotal !== undefined && rawTotal !== null && Number.isFinite(Number(rawTotal))
+				? Number(rawTotal)
+				: price * qty;
+		const rawDiscount = s.discountRub;
+		const discount =
+			rawDiscount !== undefined && rawDiscount !== null && Number.isFinite(Number(rawDiscount))
+				? Number(rawDiscount)
+				: 0;
 		return {
-			id: s.id || `cs-${idx}`,
-			name: s.title || s.name || s.serviceName || "Стоматологическая услуга",
-			code804n: s.code804n || s.code || "A16.07.002.001",
+			id: s.id?.trim() || `cs-${idx}`,
+			name: s.title?.trim() || s.name?.trim() || s.serviceName?.trim() || "Стоматологическая услуга",
+			code804n: s.code804n?.trim() || s.code?.trim() || "",
 			quantity: qty,
 			priceRub: price,
-			discountRub: Number(s.discountRub ?? 0),
+			discountRub: discount,
 			amountRub: total,
-			toothNumber: tooth,
+			...(tooth !== undefined ? { toothNumber: tooth } : {}),
 		};
 	});
 }

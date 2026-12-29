@@ -98,10 +98,11 @@ export function VisitSummarySequentialFlow({
 	}
 
 	if (isPaymentModalOpen) {
-		const effectiveTooth = props.diary.diagnosisTooth
-			? Number(props.diary.diagnosisTooth)
-			: state.abnormalTeeth[0]?.toothNumber
-				? Number(state.abnormalTeeth[0].toothNumber)
+		const rawEffectiveTooth = props.diary.diagnosisTooth ?? state.abnormalTeeth[0]?.toothNumber;
+		const parsedEffectiveTooth = parseStrictInteger(rawEffectiveTooth);
+		const effectiveTooth =
+			parsedEffectiveTooth !== null && isValidOdontogramToothNumber(parsedEffectiveTooth)
+				? parsedEffectiveTooth
 				: undefined;
 
 		const enrichedItems = buildEnrichedReceiptItems(state.effectiveChairsideServices, effectiveTooth);

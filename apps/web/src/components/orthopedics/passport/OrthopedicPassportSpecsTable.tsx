@@ -58,21 +58,20 @@ export function OrthopedicPassportSpecsTable({
 						<div className="flex justify-between items-baseline">
 							<span className="text-[var(--ink-muted)]">Граница препарирования:</span>
 							<span className="font-semibold text-[var(--ink)]">
-								{passport.preparationMarginLabel || "Круговой уступ Chamfer"}
+								{passport.preparationMarginLabel?.trim() || "Не указана"}
 							</span>
 						</div>
 						<div className="flex justify-between items-baseline">
 							<span className="text-[var(--ink-muted)]">Вид фиксации:</span>
 							<span className="font-semibold text-[var(--ink)]">
-								{passport.fixationTypeLabel || "Постоянная цементная фиксация (двойного отверждения / СИЦ)"}
+								{passport.fixationTypeLabel?.trim() || "Не указан"}
 							</span>
 						</div>
 					</div>
 				</div>
 
-				<div className="p-2 bg-[var(--paper-soft)] border-t border-[var(--line)] text-[11px] text-[var(--ink-muted)] flex items-center justify-between">
+				<div className="p-2 bg-[var(--paper-soft)] border-t border-[var(--line)] text-[11px] text-[var(--ink-muted)]">
 					<span>Стандарты безопасности: <strong>{standards}</strong></span>
-					<span className="font-mono text-[var(--primary)] font-bold">100% биосовместимо</span>
 				</div>
 			</div>
 		</div>

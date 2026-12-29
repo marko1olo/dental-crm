@@ -274,6 +274,23 @@ describe("TelegramBotPresetsEngine & Multi-Tenant SaaS Archetypes", () => {
 			assert.ok(orthoSos);
 			assert.doesNotMatch(orthoSos.text, /Асепта|Холисал|Метрогил/i);
 			assert.match(orthoSos.text, /антисептическим гелем \(по назначению врача\)/i);
+
+			const premiumMain = TelegramBotPresetsEngine.getPreset("premium_implants").screens.main;
+			const premiumCoord = TelegramBotPresetsEngine.getPreset("premium_implants").screens.coordinator;
+			const kidsNoTears = TelegramBotPresetsEngine.getPreset("family_pediatric").screens.kids_no_tears;
+			const universalWelcome = TelegramBotPresetsEngine.getPreset("universal_clinic").welcomeText;
+			assert.ok(premiumMain && premiumCoord && kidsNoTears);
+			assert.doesNotMatch(premiumMain.text, /Швейцария|Ю\.\s*Корея/i);
+			assert.doesNotMatch(premiumCoord.text, /рассрочки\s+0%/i);
+			assert.doesNotMatch(kidsNoTears.text, /японск/i);
+			assert.doesNotMatch(universalWelcome, /безболезненн/i);
+
+			const criticalPostOp = TelegramBotPresetsEngine.evaluatePostOpSurvey({
+				day: 1,
+				painScore: 5,
+				hasFever: false,
+			});
+			assert.doesNotMatch(criticalPostOp.patientMessage, /10–15 минут/);
 		});
 	});
 

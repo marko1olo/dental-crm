@@ -218,8 +218,8 @@ export const ServiceConsumableNormsDrawer: React.FC<ServiceConsumableNormsDrawer
 					label="Код услуги"
 					value={serviceCode}
 					onChange={(e) => setServiceCode(e.target.value)}
-					placeholder="A16.07.002.001"
-					containerClassName="w-36 shrink-0"
+					placeholder="Код из прайса"
+					containerClassName="w-40 shrink-0"
 				/>
 				<div className="flex-1 min-w-[220px] max-md:w-full">
 					<DenteSelect
@@ -275,7 +275,7 @@ export const ServiceConsumableNormsDrawer: React.FC<ServiceConsumableNormsDrawer
 						label="Списать по коду услуги"
 						value={deductCode}
 						onChange={(e) => setDeductCode(e.target.value)}
-						placeholder={links[0]?.catalogItemCode || "A16.07.002.001"}
+						placeholder={links[0]?.catalogItemCode || "Код из прайса"}
 						containerClassName="w-48"
 					/>
 					<DenteButton

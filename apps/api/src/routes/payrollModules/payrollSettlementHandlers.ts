@@ -372,8 +372,8 @@ export async function closeSettlementHandler(
 
 		const doctorName = docUser?.fullName?.trim() || "";
 		const specId = Array.isArray(docUser?.specialties) && docUser.specialties[0]
-			? String(docUser.specialties[0])
-			: "therapy";
+			? String(docUser.specialties[0]).trim()
+			: "";
 		const doctorSettings = resolveDoctorPayrollSettings(docUser?.uiPreferences);
 		const commCtx = await resolveDoctorCommissionContext(
 			tx,
