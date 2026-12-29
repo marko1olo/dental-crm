@@ -50,6 +50,8 @@ describe("SEED_MODEL_MANIFEST_V2 <-> modelCapabilitiesRegistry 1:1 parity", () =
 			"flagship_vision_critic",
 			"photo_triage_vision",
 			"stt_cloud_live",
+			"tts_cloud",
+			"stt_live_translate",
 		] as const;
 
 		for (const slotKey of cloudSlots) {

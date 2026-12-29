@@ -35,10 +35,10 @@ import {
 	type PreparedAiOutboundGuard,
 } from "../ai/privacy/index.js";
 import {
-	DEFAULT_GEMINI_BIDI_MODEL,
 	GeminiBidiBridge,
 	MANDATORY_DENTAL_BIDI_TERMS,
 	formatBidiErrorRu,
+	getActiveDefaultGeminiBidiModel,
 	type GeminiBidiTranscriptEvent,
 } from "../speech/geminiBidiBridge.js";
 import {
@@ -308,7 +308,7 @@ export async function registerSpeechLiveRoutes(
 				model:
 					process.env.GEMINI_BIDI_MODEL ||
 					process.env.GEMINI_LIVE_STT_MODEL ||
-					DEFAULT_GEMINI_BIDI_MODEL,
+					getActiveDefaultGeminiBidiModel(),
 				keyPool: {
 					configuredKeyCount: keyPool.configuredKeyCount,
 					availableKeyCount: keyPool.availableKeyCount,
@@ -391,7 +391,7 @@ export async function registerSpeechLiveRoutes(
 						parsedBody.data.model ??
 						process.env.GEMINI_BIDI_MODEL ??
 						process.env.GEMINI_LIVE_STT_MODEL ??
-						DEFAULT_GEMINI_BIDI_MODEL,
+						getActiveDefaultGeminiBidiModel(),
 					baseUrl: geminiEndpoint,
 					feature: "speech_live_ticket",
 					isByok: hasByokKey,
@@ -629,7 +629,7 @@ export async function registerSpeechLiveRoutes(
 					model ||
 					process.env.GEMINI_BIDI_MODEL ||
 					process.env.GEMINI_LIVE_STT_MODEL ||
-					DEFAULT_GEMINI_BIDI_MODEL;
+					getActiveDefaultGeminiBidiModel();
 				const hasByokKey = Boolean(apiKey);
 				const liveRoute = resolveSpeechGeminiLiveWsEndpoint({
 					explicitEndpoint: process.env.GEMINI_BIDI_WS_ENDPOINT,
@@ -1076,7 +1076,7 @@ export async function registerSpeechLiveRoutes(
 						baseModel ||
 						process.env.GEMINI_BIDI_MODEL ||
 						process.env.GEMINI_LIVE_STT_MODEL ||
-						DEFAULT_GEMINI_BIDI_MODEL,
+						getActiveDefaultGeminiBidiModel(),
 				);
 				request.log.info(
 					{ code, reason: reason.toString("utf8") },
@@ -1096,7 +1096,7 @@ export async function registerSpeechLiveRoutes(
 						baseModel ||
 						process.env.GEMINI_BIDI_MODEL ||
 						process.env.GEMINI_LIVE_STT_MODEL ||
-						DEFAULT_GEMINI_BIDI_MODEL,
+						getActiveDefaultGeminiBidiModel(),
 				);
 				request.log.error(
 					{ err: err.message },

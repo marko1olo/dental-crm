@@ -518,7 +518,6 @@ export async function transcribeWithProvider(input: {
 				input.providerId === "groq_whisper"
 					? resolveActiveGroqWhisperModel({
 							preferEnvVars: ["GROQ_STT_MODEL", "GROQ_WHISPER_MODEL"],
-							seedFallback: "whisper-large-v3",
 						})
 					: input.providerId === "openai_transcribe"
 						? resolveActiveOpenAiSttModel()
@@ -615,7 +614,6 @@ export async function transcribeWithProvider(input: {
 					apiKey: keyCandidate.value,
 					model: resolveActiveGroqWhisperModel({
 						preferEnvVars: ["GROQ_STT_MODEL", "GROQ_WHISPER_MODEL"],
-						seedFallback: "whisper-large-v3",
 					}),
 					audio: input.audio,
 					mimeType: input.mimeType,

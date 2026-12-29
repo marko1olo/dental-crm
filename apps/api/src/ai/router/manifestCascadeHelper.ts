@@ -29,22 +29,12 @@ const DEDICATED_TRANSCRIBE_MODEL_RE =
 	/(?:^|\/)gemini-(?:\d+(?:\.\d+)?-)?transcribe(?:-\d+)?$/i;
 
 /**
- * Temporary seed fallback lists used ONLY when the active `ModelManifestV2` schema
- * does not yet declare dedicated slots for Cloud TTS, Live Translate, or third-party STT.
- * Live manifests can override any of them immediately via `modelProviders` or `slots.stt_cloud_live`.
+ * Seed Cloud TTS model list derived strictly from `SEED_MODEL_MANIFEST_V2.slots.tts_cloud`.
+ * Live manifests override it via `slots.tts_cloud`, `modelProviders`, or `slots.stt_cloud_live`.
  */
 export const SEED_GEMINI_TTS_MODELS: readonly string[] = Object.freeze([
-	"gemini-3.8-flash-tts",
-	"gemini-3.8-flash-lite-tts",
-	"gemini-3.1-flash-tts-preview",
-	"gemini-2.5-flash-preview-tts",
+	...(SEED_MODEL_MANIFEST_V2.slots.tts_cloud?.models ?? []),
 ]);
-
-const SEED_LIVE_TRANSLATE_MODEL = "models/gemini-3.5-live-translate-preview";
-const SEED_GROQ_WHISPER_MODEL = "whisper-large-v3-turbo";
-const SEED_OPENAI_STT_MODEL = "gpt-4o-mini-transcribe";
-const SEED_DEEPGRAM_STT_MODEL = "nova-3";
-const SEED_CLOUDFLARE_WHISPER_MODEL = "@cf/openai/whisper";
 
 export function ensureModelsPrefix(modelId: string): string {
 	const trimmed = modelId.trim();
@@ -176,12 +166,13 @@ export function resolveModelsByManifestProvider(
 	return out;
 }
 
-function pickSttSlotModels(
+function pickSlotModels(
 	manifest: ModelManifestV2,
+	slotKey: ModelManifestSlotKey,
 	predicate: (modelId: string) => boolean,
 	skipUnavailable: boolean,
 ): string[] {
-	const slot = manifest.slots.stt_cloud_live;
+	const slot = manifest.slots[slotKey];
 	if (!slot) return [];
 	const deprecated = new Set(slot.deprecatedModels ?? []);
 	return slot.models
@@ -190,9 +181,36 @@ function pickSttSlotModels(
 			(m) =>
 				m.length > 0 &&
 				!deprecated.has(m) &&
-				(!skipUnavailable || !isRecordedModelUnavailable("stt_cloud_live", m)) &&
+				(!skipUnavailable || !isRecordedModelUnavailable(slotKey, m)) &&
 				predicate(m),
 		);
+}
+
+function pickSttSlotModels(
+	manifest: ModelManifestV2,
+	predicate: (modelId: string) => boolean,
+	skipUnavailable: boolean,
+): string[] {
+	return pickSlotModels(manifest, "stt_cloud_live", predicate, skipUnavailable);
+}
+
+function resolveManifestThirdPartySttModel(
+	key: "groq_whisper" | "openai_transcribe" | "deepgram_streaming" | "cloudflare_whisper",
+	manifest: ModelManifestV2,
+): string | null {
+	const direct = manifest.thirdPartyStt?.[key]?.trim();
+	return direct && direct.length > 0 ? direct : null;
+}
+
+function lookupProviderDefault(
+	defaults: ModelManifestV2["providerDefaults"],
+	provider: string,
+): string | null {
+	if (!defaults || !Object.hasOwn(defaults, provider)) return null;
+	const value: unknown = Reflect.get(defaults, provider);
+	return typeof value === "string" && value.trim().length > 0
+		? value.trim()
+		: null;
 }
 
 /**
@@ -307,7 +325,8 @@ export function resolveActiveGeminiSpeechMultimodalModel(options?: {
 
 /**
  * Resolves Cloud TTS model cascade from env override, `modelProviders` (`gemini_tts`/`tts`),
- * or `slots.stt_cloud_live` entries matching `*-tts*`, falling back to `SEED_GEMINI_TTS_MODELS`.
+ * `slots.tts_cloud`, or legacy `slots.stt_cloud_live` entries matching `*-tts*`,
+ * falling back to `SEED_GEMINI_TTS_MODELS`.
  */
 export function resolveActiveGeminiTtsModels(options?: {
 	readonly manifest?: ModelManifestV2 | undefined;
@@ -330,6 +349,14 @@ export function resolveActiveGeminiTtsModels(options?: {
 	);
 	if (fromProviders.length > 0) return fromProviders;
 
+	const fromTtsSlot = pickSlotModels(
+		manifest,
+		"tts_cloud",
+		() => true,
+		false,
+	);
+	if (fromTtsSlot.length > 0) return fromTtsSlot;
+
 	const fromSttSlot = pickSttSlotModels(
 		manifest,
 		(m) => TTS_MODEL_ID_RE.test(m),
@@ -343,7 +370,8 @@ export function resolveActiveGeminiTtsModels(options?: {
 
 /**
  * Resolves Live Translate model from env override, `modelProviders` (`gemini_live_translate`/`live_translate`),
- * or `slots.stt_cloud_live` entries containing `translate`, falling back to seed preview model.
+ * `slots.stt_live_translate`, or legacy `slots.stt_cloud_live` entries containing `translate`,
+ * falling back to `SEED_MODEL_MANIFEST_V2.slots.stt_live_translate`.
  */
 export function resolveActiveLiveTranslateModel(options?: {
 	readonly manifest?: ModelManifestV2 | undefined;
@@ -363,6 +391,14 @@ export function resolveActiveLiveTranslateModel(options?: {
 	);
 	if (fromProviders[0]) return ensureModelsPrefix(fromProviders[0]);
 
+	const fromTranslateSlot = pickSlotModels(
+		manifest,
+		"stt_live_translate",
+		() => true,
+		false,
+	);
+	if (fromTranslateSlot[0]) return ensureModelsPrefix(fromTranslateSlot[0]);
+
 	const fromSttSlot = pickSttSlotModels(
 		manifest,
 		(m) => TRANSLATE_MODEL_ID_RE.test(m),
@@ -371,7 +407,8 @@ export function resolveActiveLiveTranslateModel(options?: {
 	if (fromSttSlot[0]) return ensureModelsPrefix(fromSttSlot[0]);
 
 	if (options?.allowSeedFallback === false) return "";
-	return SEED_LIVE_TRANSLATE_MODEL;
+	const seedTranslate = SEED_MODEL_MANIFEST_V2.slots.stt_live_translate?.models[0] ?? "";
+	return seedTranslate ? ensureModelsPrefix(seedTranslate) : "";
 }
 
 export function resolveActiveGroqWhisperModel(options?: {
@@ -387,7 +424,9 @@ export function resolveActiveGroqWhisperModel(options?: {
 	const manifest = options?.manifest ?? getActiveModelManifestV2();
 	const fromProviders = resolveModelsByManifestProvider(["groq_whisper"], { manifest });
 	if (fromProviders[0]) return fromProviders[0];
-	return options?.seedFallback ?? SEED_GROQ_WHISPER_MODEL;
+	const fromThirdParty = resolveManifestThirdPartySttModel("groq_whisper", manifest);
+	if (fromThirdParty) return fromThirdParty;
+	return options?.seedFallback ?? SEED_MODEL_MANIFEST_V2.thirdPartyStt?.groq_whisper ?? "";
 }
 
 export function resolveActiveOpenAiSttModel(options?: {
@@ -399,7 +438,9 @@ export function resolveActiveOpenAiSttModel(options?: {
 	const manifest = options?.manifest ?? getActiveModelManifestV2();
 	const fromProviders = resolveModelsByManifestProvider(["openai_transcribe"], { manifest });
 	if (fromProviders[0]) return fromProviders[0];
-	return options?.seedFallback ?? SEED_OPENAI_STT_MODEL;
+	const fromThirdParty = resolveManifestThirdPartySttModel("openai_transcribe", manifest);
+	if (fromThirdParty) return fromThirdParty;
+	return options?.seedFallback ?? SEED_MODEL_MANIFEST_V2.thirdPartyStt?.openai_transcribe ?? "";
 }
 
 export function resolveActiveDeepgramSttModel(options?: {
@@ -409,7 +450,10 @@ export function resolveActiveDeepgramSttModel(options?: {
 	if (envModel) return envModel;
 	const manifest = options?.manifest ?? getActiveModelManifestV2();
 	const fromProviders = resolveModelsByManifestProvider(["deepgram_streaming"], { manifest });
-	return fromProviders[0] ?? SEED_DEEPGRAM_STT_MODEL;
+	if (fromProviders[0]) return fromProviders[0];
+	const fromThirdParty = resolveManifestThirdPartySttModel("deepgram_streaming", manifest);
+	if (fromThirdParty) return fromThirdParty;
+	return SEED_MODEL_MANIFEST_V2.thirdPartyStt?.deepgram_streaming ?? "";
 }
 
 export function resolveActiveCloudflareWhisperModel(options?: {
@@ -419,7 +463,10 @@ export function resolveActiveCloudflareWhisperModel(options?: {
 	if (envModel) return envModel;
 	const manifest = options?.manifest ?? getActiveModelManifestV2();
 	const fromProviders = resolveModelsByManifestProvider(["cloudflare_whisper"], { manifest });
-	return fromProviders[0] ?? SEED_CLOUDFLARE_WHISPER_MODEL;
+	if (fromProviders[0]) return fromProviders[0];
+	const fromThirdParty = resolveManifestThirdPartySttModel("cloudflare_whisper", manifest);
+	if (fromThirdParty) return fromThirdParty;
+	return SEED_MODEL_MANIFEST_V2.thirdPartyStt?.cloudflare_whisper ?? "";
 }
 
 /**
@@ -437,17 +484,21 @@ export function resolveActivePreferredModelForProvider(
 	if (!normProv) return null;
 
 	if (normProv === "gemini" || normProv === "google") {
-		return resolvePreferredManifestModel(
-			["clinical_vision", "clinical_reasoning", "chairside_fast"],
-			"gemini",
-			{ manifest },
+		return (
+			resolvePreferredManifestModel(
+				["clinical_vision", "clinical_reasoning", "chairside_fast"],
+				"gemini",
+				{ manifest },
+			) ?? lookupProviderDefault(manifest.providerDefaults, "gemini")
 		);
 	}
 	if (normProv === "groq") {
-		return resolvePreferredManifestModel(
-			["chairside_fast", "clinical_reasoning"],
-			"groq",
-			{ manifest },
+		return (
+			resolvePreferredManifestModel(
+				["chairside_fast", "clinical_reasoning"],
+				"groq",
+				{ manifest },
+			) ?? lookupProviderDefault(manifest.providerDefaults, "groq")
 		);
 	}
 
@@ -490,5 +541,5 @@ export function resolveActivePreferredModelForProvider(
 			}
 		}
 	}
-	return null;
+	return lookupProviderDefault(manifest.providerDefaults, normProv);
 }

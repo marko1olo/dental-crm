@@ -414,7 +414,7 @@ async function callOpenAiWhisper(
 	timeoutMs: number,
 	options?: { readonly isByok?: boolean | undefined; readonly privacyMode?: AiPrivacyMode | undefined },
 ): Promise<{ text: string; confidence: number | null; keyFingerprint?: string | undefined }> {
-	const model = resolveActiveOpenAiSttModel({ seedFallback: "whisper-1" });
+	const model = resolveActiveOpenAiSttModel();
 	const route = resolveSpeechAudioTranscriptionsEndpoint({
 		provider: "openai_transcribe",
 		isByok: options?.isByok,

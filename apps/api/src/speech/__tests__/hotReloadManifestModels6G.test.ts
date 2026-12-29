@@ -21,17 +21,30 @@
 import assert from "node:assert/strict";
 import { Buffer } from "node:buffer";
 import { afterEach, beforeEach, describe, it } from "node:test";
+import fastify from "fastify";
 import { z } from "zod";
 import {
 	applyModelManifestV2,
+	buildModelAvailabilitySummary,
+	modelManifestV2Schema,
 	resetModelAvailabilityOutcomes,
 	resetModelManifestV2Cache,
 	SEED_MODEL_MANIFEST_V2,
 } from "../../ai/modelManifestV2.js";
 import {
 	classifyDirectCascadeProvider,
+	resolveActiveCloudflareWhisperModel,
+	resolveActiveDeepgramSttModel,
 	resolveActiveGeminiSpeechMultimodalModel,
+	resolveActiveGeminiTtsModels,
+	resolveActiveGroqWhisperModel,
+	resolveActiveLiveTranslateModel,
+	resolveActiveOpenAiSttModel,
+	resolveActivePreferredModelForProvider,
 } from "../../ai/router/manifestCascadeHelper.js";
+import { registerSpeechLiveRoutes } from "../../routes/speechLive.js";
+import { authTokenSecret } from "../../security/authSecret.js";
+import { signToken } from "../../utils/cryptoHelper.js";
 import {
 	isCloptimaModel,
 	isModularModel,
@@ -593,5 +606,151 @@ describe("Hot-reload ModelManifestV2 across speech, pricelist, migration, and ro
 				),
 			/отсутствует модель Groq/,
 		);
+	});
+
+	it("6. speechLive /status, tts_cloud, stt_live_translate, thirdPartyStt, and providerDefaults hot-reload live with strict schema validation", async () => {
+		const prevNodeEnv = process.env.NODE_ENV;
+		const prevAllowReads = process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS;
+		process.env.NODE_ENV = "development";
+		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS = "1";
+		delete process.env.DEEPGRAM_STT_MODEL;
+		delete process.env.CLOUDFLARE_WHISPER_MODEL;
+
+		const app = fastify({ logger: false });
+		try {
+			await registerSpeechLiveRoutes(app);
+			const clinicToken = signToken(
+				{ organizationId: "org-hot-speech-live" },
+				authTokenSecret(),
+			);
+
+			const beforeRes = await app.inject({
+				method: "GET",
+				url: "/api/v1/speech/live/status",
+				headers: { "x-dente-clinic-token": clinicToken },
+			});
+			assert.equal(beforeRes.statusCode, 200);
+			assert.equal(
+				(beforeRes.json() as { model: string }).model,
+				"models/gemini-transcribe-live-1",
+			);
+
+			// Seed thirdPartyStt defaults apply without inline seedFallback overrides
+			assert.equal(resolveActiveGroqWhisperModel(), "whisper-large-v3-turbo");
+			assert.equal(resolveActiveOpenAiSttModel(), "gpt-4o-mini-transcribe");
+			assert.equal(resolveActiveDeepgramSttModel(), "nova-3");
+			assert.equal(resolveActiveCloudflareWhisperModel(), "@cf/openai/whisper");
+
+			applyModelManifestV2({
+				...SEED_MODEL_MANIFEST_V2,
+				manifestSeq: 201,
+				thirdPartyStt: {
+					groq_whisper: "whisper-v10-turbo",
+					openai_transcribe: "gpt-10-transcribe",
+					deepgram_streaming: "nova-10",
+					cloudflare_whisper: "@cf/openai/whisper-v10",
+				},
+				providerDefaults: {
+					...SEED_MODEL_MANIFEST_V2.providerDefaults,
+					anthropic: "claude-10-sonnet",
+					openrouter: "qwen/qwen10-flash",
+				},
+				slots: {
+					...SEED_MODEL_MANIFEST_V2.slots,
+					stt_cloud_live: {
+						models: ["gemini-transcribe-live-2027"],
+						provider: "gemini",
+						maxOutputTokens: 2048,
+					},
+					tts_cloud: {
+						models: ["gemini-deprecated-tts", "gemini-10-flash-tts"],
+						provider: "gemini",
+						maxOutputTokens: 4096,
+						deprecatedModels: ["gemini-deprecated-tts"],
+					},
+					stt_live_translate: {
+						models: ["gemini-10-live-translate"],
+						provider: "gemini",
+						maxOutputTokens: 2048,
+					},
+				},
+			});
+
+			// Same Fastify instance serves hot-reloaded BiDi model immediately
+			const afterRes = await app.inject({
+				method: "GET",
+				url: "/api/v1/speech/live/status",
+				headers: { "x-dente-clinic-token": clinicToken },
+			});
+			assert.equal(afterRes.statusCode, 200);
+			assert.equal(
+				(afterRes.json() as { model: string }).model,
+				"models/gemini-transcribe-live-2027",
+			);
+
+			assert.deepEqual(resolveActiveGeminiTtsModels(), ["gemini-10-flash-tts"]);
+			assert.equal(resolveActiveLiveTranslateModel(), "models/gemini-10-live-translate");
+			assert.equal(resolveActiveGroqWhisperModel(), "whisper-v10-turbo");
+			assert.equal(resolveActiveOpenAiSttModel(), "gpt-10-transcribe");
+			assert.equal(resolveActiveDeepgramSttModel(), "nova-10");
+			assert.equal(resolveActiveCloudflareWhisperModel(), "@cf/openai/whisper-v10");
+			assert.equal(resolveActivePreferredModelForProvider("anthropic"), "claude-10-sonnet");
+			assert.equal(resolveActivePreferredModelForProvider("openrouter"), "qwen/qwen10-flash");
+
+			const summary = buildModelAvailabilitySummary({ privacyMode: "anonymized_cloud" });
+			assert.equal(
+				summary.activeSlots.find((s) => s.slot === "tts_cloud")?.modelId,
+				"gemini-10-flash-tts",
+			);
+			assert.equal(
+				summary.activeSlots.find((s) => s.slot === "stt_live_translate")?.modelId,
+				"gemini-10-live-translate",
+			);
+
+			// Strict rejection on unknown fields inside new API schema sections
+			assert.equal(
+				modelManifestV2Schema.safeParse({
+					...SEED_MODEL_MANIFEST_V2,
+					manifestSeq: 202,
+					thirdPartyStt: { groq_whisper: "ok", extra: "bad" },
+				}).success,
+				false,
+			);
+			assert.equal(
+				modelManifestV2Schema.safeParse({
+					...SEED_MODEL_MANIFEST_V2,
+					manifestSeq: 202,
+					providerDefaults: { anthropic: "ok", extra: "bad" },
+				}).success,
+				false,
+			);
+
+			// Backward compatibility with legacy manifest omitting all 4 new optional fields
+			const {
+				thirdPartyStt: _t,
+				providerDefaults: _p,
+				slots: fullSlots,
+				...restManifest
+			} = SEED_MODEL_MANIFEST_V2;
+			const {
+				tts_cloud: _tts,
+				stt_live_translate: _tr,
+				...legacySlots
+			} = fullSlots;
+			assert.equal(
+				modelManifestV2Schema.safeParse({
+					...restManifest,
+					manifestSeq: 203,
+					slots: legacySlots,
+				}).success,
+				true,
+			);
+		} finally {
+			await app.close();
+			if (prevNodeEnv !== undefined) process.env.NODE_ENV = prevNodeEnv;
+			else delete process.env.NODE_ENV;
+			if (prevAllowReads !== undefined) process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS = prevAllowReads;
+			else delete process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS;
+		}
 	});
 });

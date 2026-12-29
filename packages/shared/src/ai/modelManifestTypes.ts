@@ -114,6 +114,34 @@ export const ModelManifestLlmRouteSchema = z
 
 export type ModelManifestLlmRoute = z.infer<typeof ModelManifestLlmRouteSchema>;
 
+export const ThirdPartySttModelsSchema = z
+	.object({
+		groq_whisper: z.string().min(1).max(160).optional(),
+		openai_transcribe: z.string().min(1).max(160).optional(),
+		deepgram_streaming: z.string().min(1).max(160).optional(),
+		cloudflare_whisper: z.string().min(1).max(160).optional(),
+	})
+	.strict();
+
+export type ThirdPartySttModels = z.infer<typeof ThirdPartySttModelsSchema>;
+
+export const ModelProviderDefaultsSchema = z
+	.object({
+		agentrouter: z.string().min(1).max(160).optional(),
+		gemini: z.string().min(1).max(160).optional(),
+		deepseek: z.string().min(1).max(160).optional(),
+		groq: z.string().min(1).max(160).optional(),
+		openai: z.string().min(1).max(160).optional(),
+		anthropic: z.string().min(1).max(160).optional(),
+		openrouter: z.string().min(1).max(160).optional(),
+		yandexgpt: z.string().min(1).max(160).optional(),
+		gigachat: z.string().min(1).max(160).optional(),
+		ollama: z.string().min(1).max(160).optional(),
+	})
+	.strict();
+
+export type ModelProviderDefaults = z.infer<typeof ModelProviderDefaultsSchema>;
+
 export const ModelManifestV2Schema = z
 	.object({
 		manifestVersion: z.literal(2),
@@ -127,6 +155,8 @@ export const ModelManifestV2Schema = z
 		endpoints: z.array(modelEndpointDescriptorSchema).max(16).optional(),
 		llmRoutes: z.array(ModelManifestLlmRouteSchema).max(16).optional(),
 		sttPackages: z.array(SttPackageManifestEntrySchema).max(16).optional(),
+		thirdPartyStt: ThirdPartySttModelsSchema.optional(),
+		providerDefaults: ModelProviderDefaultsSchema.optional(),
 		slots: z
 			.object({
 				chairside_fast: ModelManifestSlotEntrySchema,
@@ -138,6 +168,8 @@ export const ModelManifestV2Schema = z
 				rf_clinical_vision: ModelManifestSlotEntrySchema,
 				stt_cloud_live: ModelManifestSlotEntrySchema.optional(),
 				stt_local_on_device: ModelManifestSlotEntrySchema.optional(),
+				tts_cloud: ModelManifestSlotEntrySchema.optional(),
+				stt_live_translate: ModelManifestSlotEntrySchema.optional(),
 			})
 			.strict(),
 		ed25519SignatureBase64: z.string().min(32).optional(),

@@ -17,6 +17,8 @@ export const MODEL_ROUTE_SLOT_KINDS = [
 	"rf_clinical_vision",
 	"stt_cloud_live",
 	"stt_local_on_device",
+	"tts_cloud",
+	"stt_live_translate",
 ] as const;
 
 export const modelRouteSlotKindSchema = z.enum(MODEL_ROUTE_SLOT_KINDS);

@@ -3,7 +3,10 @@ import { z } from "zod";
 import {
 	DEFAULT_STT_PACKAGES_2026,
 	ModelManifestLlmRouteSchema,
+	ModelManifestSlotEntrySchema,
+	ModelProviderDefaultsSchema,
 	SttPackageManifestEntrySchema,
+	ThirdPartySttModelsSchema,
 	modelEndpointDescriptorSchema,
 	type ModelAvailabilityEntry,
 	type ModelAvailabilityStatus,
@@ -38,14 +41,7 @@ export type ModelPricingKopecksEntry = z.infer<
 	typeof modelPricingKopecksEntrySchema
 >;
 
-export const modelManifestSlotSchema = z
-	.object({
-		models: z.array(z.string().min(1).max(120)).min(1).max(12),
-		provider: z.string().min(1).max(64),
-		maxOutputTokens: z.number().int().min(128).max(65536).optional(),
-		deprecatedModels: z.array(z.string().min(1).max(120)).max(24).optional(),
-	})
-	.strict();
+export const modelManifestSlotSchema = ModelManifestSlotEntrySchema;
 
 export const modelManifestV2Schema = z
 	.object({
@@ -60,6 +56,8 @@ export const modelManifestV2Schema = z
 		endpoints: z.array(modelEndpointDescriptorSchema).max(16).optional(),
 		llmRoutes: z.array(ModelManifestLlmRouteSchema).max(16).optional(),
 		sttPackages: z.array(SttPackageManifestEntrySchema).max(16).optional(),
+		thirdPartyStt: ThirdPartySttModelsSchema.optional(),
+		providerDefaults: ModelProviderDefaultsSchema.optional(),
 		decisionModels: z.array(z.string().min(1).max(120)).min(1).max(8).optional(),
 		modelProviders: z.record(z.string().min(1).max(160), z.string().min(1).max(64)).optional(),
 		pricingKopecksPer1M: z
@@ -76,6 +74,8 @@ export const modelManifestV2Schema = z
 				rf_clinical_vision: modelManifestSlotSchema,
 				stt_cloud_live: modelManifestSlotSchema.optional(),
 				stt_local_on_device: modelManifestSlotSchema.optional(),
+				tts_cloud: modelManifestSlotSchema.optional(),
+				stt_live_translate: modelManifestSlotSchema.optional(),
 			})
 			.strict(),
 		ed25519SignatureBase64: z.string().optional(),
@@ -167,7 +167,40 @@ export const SEED_MODEL_MANIFEST_V2: ModelManifestV2 = Object.freeze({
 		},
 	],
 	sttPackages: [...DEFAULT_STT_PACKAGES_2026],
+	thirdPartyStt: {
+		groq_whisper: "whisper-large-v3-turbo",
+		openai_transcribe: "gpt-4o-mini-transcribe",
+		deepgram_streaming: "nova-3",
+		cloudflare_whisper: "@cf/openai/whisper",
+	},
+	providerDefaults: {
+		agentrouter: "gemini-3.6-flash",
+		gemini: "gemini-3.6-flash",
+		deepseek: "deepseek-v4.1-flash",
+		groq: "openai/gpt-oss-120b",
+		openai: "gpt-6.2-sol",
+		anthropic: "claude-5.6-sonnet",
+		openrouter: "qwen/qwen3.5-flash",
+		yandexgpt: "yandexgpt-lite",
+		gigachat: "GigaChat-2",
+		ollama: "llama3.1:8b",
+	},
 	decisionModels: [...SEED_DECISION_MODELS],
+	modelProviders: {
+		"vertex_ai/gemini-3.5-flash-lite": "cloptima",
+		"gemini-4-argon": "cloptima",
+		"gemini-3.7-flash": "cloptima",
+		"gemini-3.1-pro-preview": "cloptima",
+		"gemini-2.5-flash-image": "cloptima",
+		"gemini-3.5-transcribe-live": "cloptima",
+		"gemini-3.5-transcribe": "cloptima",
+		"qwen/qwen3.8-27b": "modular",
+		"zai-org/glm-5.3": "modular",
+		"minimaxai/minimax-m3.1-flash": "modular",
+		// Keep "deepseek/deepseek-v4.1-flash-1214" out of seed modelProviders:
+		// clinicalModelRouter routes deepseek/* to "dl_new" (relay dl_new -> modular failover)
+		// while isModularModel() maps deepseek/* to "modular" for isolated key-pool resolution.
+	},
 	pricingKopecksPer1M: SEED_MODEL_PRICING_KOPECKS_PER_1M,
 	slots: {
 		chairside_fast: {
@@ -269,6 +302,21 @@ export const SEED_MODEL_MANIFEST_V2: ModelManifestV2 = Object.freeze({
 				"whisper-large-v3-turbo-int8",
 			],
 			provider: "on_device_stt",
+			maxOutputTokens: 2048,
+		},
+		tts_cloud: {
+			models: [
+				"gemini-3.8-flash-tts",
+				"gemini-3.8-flash-lite-tts",
+				"gemini-3.1-flash-tts-preview",
+				"gemini-2.5-flash-preview-tts",
+			],
+			provider: "gemini",
+			maxOutputTokens: 4096,
+		},
+		stt_live_translate: {
+			models: ["gemini-3.5-live-translate-preview"],
+			provider: "gemini",
 			maxOutputTokens: 2048,
 		},
 	},
@@ -586,6 +634,16 @@ export function buildModelAvailabilitySummary(input: {
 			def: manifest.slots.stt_local_on_device ?? SEED_MODEL_MANIFEST_V2.slots.stt_local_on_device,
 			rfCompliant: true,
 		},
+		{
+			slot: "tts_cloud",
+			def: manifest.slots.tts_cloud ?? SEED_MODEL_MANIFEST_V2.slots.tts_cloud,
+			rfCompliant: false,
+		},
+		{
+			slot: "stt_live_translate",
+			def: manifest.slots.stt_live_translate ?? SEED_MODEL_MANIFEST_V2.slots.stt_live_translate,
+			rfCompliant: false,
+		},
 	];
 
 	const activeSlots: ModelAvailabilityEntry[] = [];
@@ -615,6 +673,7 @@ export function buildModelAvailabilitySummary(input: {
 		const isLocalSlot = item.slot === "stt_local_on_device";
 
 		let chosenPrimaryEntry: ModelAvailabilityEntry | null = null;
+		let firstEntry: ModelAvailabilityEntry | null = null;
 
 		for (let idx = 0; idx < item.def.models.length; idx++) {
 			const modelId = item.def.models[idx];
@@ -693,7 +752,10 @@ export function buildModelAvailabilitySummary(input: {
 				adminDetail,
 			};
 
-			if (chosenPrimaryEntry === null && (status === "ready" || idx === 0)) {
+			if (firstEntry === null) {
+				firstEntry = entry;
+			}
+			if (chosenPrimaryEntry === null && status === "ready") {
 				chosenPrimaryEntry = entry;
 			}
 
@@ -706,8 +768,9 @@ export function buildModelAvailabilitySummary(input: {
 			}
 		}
 
-		if (chosenPrimaryEntry) {
-			activeSlots.push(chosenPrimaryEntry);
+		const slotPrimary = chosenPrimaryEntry ?? firstEntry;
+		if (slotPrimary) {
+			activeSlots.push(slotPrimary);
 		}
 	}
 
