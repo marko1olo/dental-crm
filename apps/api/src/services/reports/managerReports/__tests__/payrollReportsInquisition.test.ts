@@ -58,6 +58,7 @@ describe("Red Team Inquisition: Doctor & Assistant Payroll (Real SUT + PG18)", (
 					email: "doca-pay@test.local",
 					fullName: "Врач А.",
 					role: "doctor",
+					specialties: [],
 					passwordHash: "hash",
 				},
 			]);
@@ -242,9 +243,11 @@ describe("Red Team Inquisition: Doctor & Assistant Payroll (Real SUT + PG18)", (
 					},
 				});
 				assert.equal(ownDocRes.statusCode, 200, ownDocRes.body);
-				const ownBody = ownDocRes.json() as { rows: Array<{ doctorId: string }>; assistantRows: unknown[] };
+				const ownBody = ownDocRes.json() as { rows: Array<{ doctorId: string; specialty: string }>; assistantRows: unknown[] };
 				assert.equal(ownBody.rows.length, 1);
 				assert.equal(ownBody.rows[0]?.doctorId, DOC_A_ID);
+				assert.equal(ownBody.rows[0]?.specialty, "");
+				assert.notEqual(ownBody.rows[0]?.specialty, "Врач-стоматолог");
 
 				// 3. Врач А (payroll.read.own) видит ТОЛЬКО себя даже при попытке запросить doctorId=all,
 				//    а ведомость ассистентов для него закрыта (403)
@@ -283,6 +286,8 @@ describe("Red Team Inquisition: Doctor & Assistant Payroll (Real SUT + PG18)", (
 				);
 				assert.equal(directReport.rows.length, 1);
 				assert.equal(directReport.rows[0]?.doctorId, DOC_A_ID);
+				assert.equal(directReport.rows[0]?.specialty, "");
+				assert.notEqual(directReport.rows[0]?.specialty, "Врач-стоматолог");
 			} finally {
 				await app.close();
 			}

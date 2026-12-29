@@ -268,4 +268,30 @@ describe("Canonical Doctor Payroll & Wallet Real DB Suite", () => {
 		assert.equal(validData.summary.chairRentalKopecks, 150050);
 		assert.equal(validData.summary.advanceKopecks, 50025);
 	});
+
+	it("6. Empty doctor fullName returns empty string instead of phantom 'Врач-стоматолог' in calculations", async () => {
+		await withFixtureTenant(ORG_ID, async (tx) => {
+			await tx.update(users).set({ fullName: "" }).where(eq(users.id, DOCTOR_1_ID));
+		});
+		try {
+			const res = await app.inject({
+				method: "GET",
+				url: `/api/v1/payroll/calculations?doctorId=${DOCTOR_1_ID}&from=2026-11-01&to=2026-11-30`,
+				headers: {
+					Authorization: `Bearer ${token}`,
+				},
+			});
+			assert.equal(res.statusCode, 200, res.body);
+			const data = JSON.parse(res.body);
+			assert.equal(data.summary.doctorName, "");
+			assert.notEqual(data.summary.doctorName, "Врач-стоматолог");
+		} finally {
+			await withFixtureTenant(ORG_ID, async (tx) => {
+				await tx
+					.update(users)
+					.set({ fullName: "Доктор Терапевт Тестовый" })
+					.where(eq(users.id, DOCTOR_1_ID));
+			});
+		}
+	});
 });

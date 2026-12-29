@@ -88,6 +88,40 @@ test("1.5. [ANL-01] fetchClinicAnalyticsSSOT: ошибка сети выбрас
 	}
 });
 
+test("1.5b. fetchClinicAnalyticsSSOT не подставляет фантомную специальность 'Стоматолог' и переводит коды специальностей", async () => {
+	const originalFetch = globalThis.fetch;
+	globalThis.fetch = (async () =>
+		new Response(
+			JSON.stringify({
+				data: {
+					isEmpty: false,
+					kpis: { totalRevenueKopecks: 100000, totalCompletedVisits: 1 },
+					topDoctors: [
+						{ id: "d1", name: "Врач А", specialty: "", revenueKopecks: 100000, visitsCount: 1 },
+						{ id: "d2", name: "Врач Б", specialty: "therapist", revenueKopecks: 50000, visitsCount: 1 },
+						{ id: "d3", name: "Врач В", specialty: "unknown_ascii", revenueKopecks: 20000, visitsCount: 1 },
+						{ id: "d4", name: "Врач Г", specialty: "Ортопед", revenueKopecks: 10000, visitsCount: 1 },
+					],
+					topProcedures: [],
+				},
+			}),
+			{ status: 200, headers: { "Content-Type": "application/json" } },
+		)) as typeof fetch;
+
+	try {
+		setRuntimeDemoMode(false);
+		const analytics = await fetchClinicAnalyticsSSOT("month");
+		assert.deepEqual(
+			analytics.doctors.map((d) => d.specialty),
+			["", "Стоматолог-терапевт", "", "Ортопед"],
+		);
+		assert.ok(analytics.doctors.every((d) => d.specialty !== "Стоматолог"));
+	} finally {
+		setRuntimeDemoMode(null);
+		globalThis.fetch = originalFetch;
+	}
+});
+
 test("1.6. exportAnalyticsToCsv формирует валидный CSV с UTF-8 BOM и корректными секциями", () => {
 	let blobContent = "";
 	let downloadAttr = "";

@@ -14,6 +14,7 @@
 import { isPlainRecord } from "../../lib/apiResponseHandler.js";
 import { denteClinicalReadHeaders } from "../../lib/denteRequestHeaders.js";
 import { isDemoShowcaseMode } from "../../lib/demoMode.js";
+import { formatBookingDoctorSpecialtyRu } from "../../lib/doctorSpecialtyLabels";
 import {
 	escapeCsvCell,
 	formatDateKeyInTimeZone,
@@ -406,7 +407,7 @@ export async function fetchClinicAnalyticsSSOT(
 			return {
 				id: readStrProp(d, "id") || readStrProp(d, "doctorUserId") || `doc-${idx + 1}`,
 				name: readStrProp(d, "name") || readStrProp(d, "fullName") || `Врач ${idx + 1}`,
-				specialty: readStrProp(d, "specialty") || "Стоматолог",
+				specialty: formatBookingDoctorSpecialtyRu(readStrProp(d, "specialty")),
 				revenueKopecks: docKop,
 				revenueFormatted: formatKopecksCompactSpacedRu(docKop),
 				visitsCount: visits,

@@ -34,7 +34,8 @@ describe("Patient Treatment Plan - Dual Service Naming & Terminology Transparenc
 		const result = formatDualServiceName("A16.07.002.001", "Наложение пломбы светового отверждения");
 		assert.equal(result.humanTitleRu, "Лечение кариеса и светоотверждаемая пломба");
 		assert.ok(result.explanationRu.includes("Бережное удаление кариеса"));
-		assert.ok(result.sensationRu.includes("100% безболезненно"));
+		assert.doesNotMatch(result.sensationRu, /100%|90 сек/i);
+		assert.ok(result.sensationRu.includes("с обезболиванием"));
 		assert.ok(result.defaultWarrantyRu.includes("1–2 года"));
 	});
 

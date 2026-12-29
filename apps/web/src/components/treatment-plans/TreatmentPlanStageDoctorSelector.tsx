@@ -1,8 +1,27 @@
 import React from "react";
 import { UserCheck, X } from "lucide-react";
+import { formatBookingDoctorSpecialtyRu } from "../../lib/doctorSpecialtyLabels";
 import type { TreatmentPlanDoctorOption, TreatmentPlanStage } from "./types";
 import { DenteButton } from "../ui/DenteButton";
 import { DenteSelect } from "../ui/DenteSelect";
+
+export function formatStageDoctorOptionLabel(doc: TreatmentPlanDoctorOption): string {
+	const specLabel = formatBookingDoctorSpecialtyRu(doc.specialty);
+	return specLabel ? `${doc.fullName} (${specLabel})` : doc.fullName;
+}
+
+export function resolveStageDoctorAssignment(
+	doctors: readonly TreatmentPlanDoctorOption[],
+	docId: string,
+): { doctorId: string; doctorName: string; doctorSpecialty: string | null } {
+	const found = doctors.find((d) => d.id === docId);
+	const specLabel = formatBookingDoctorSpecialtyRu(found?.specialty);
+	return {
+		doctorId: docId,
+		doctorName: found?.fullName?.trim() || "",
+		doctorSpecialty: specLabel || null,
+	};
+}
 
 export interface TreatmentPlanStageDoctorSelectorProps {
 	readonly stage: TreatmentPlanStage;
@@ -15,17 +34,19 @@ export const TreatmentPlanStageDoctorSelector: React.FC<TreatmentPlanStageDoctor
 	doctors,
 	onAssignStageDoctor,
 }) => {
+	const stageSpecialtyLabel = formatBookingDoctorSpecialtyRu(stage.doctorSpecialty);
+
 	return (
 		<div className="relative inline-flex items-center" onClick={(e) => e.stopPropagation()}>
 			{stage.doctorName ? (
 				<span
 					className="inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-[var(--paper-soft)] text-[var(--ink)] border border-[var(--line)] whitespace-nowrap shadow-2xs"
 					data-testid={`stage-${stage.stageNumber}-doctor-badge`}
-					title={`Врач этапа: ${stage.doctorName}${stage.doctorSpecialty ? ` (${stage.doctorSpecialty})` : ""}`}
+					title={`Врач этапа: ${stage.doctorName}${stageSpecialtyLabel ? ` (${stageSpecialtyLabel})` : ""}`}
 				>
 					<UserCheck size={11} className="text-[var(--primary)] shrink-0" />
 					<span>{stage.doctorName}</span>
-					{stage.doctorSpecialty && <span className="text-[10px] opacity-75 hidden sm:inline">· {stage.doctorSpecialty}</span>}
+					{stageSpecialtyLabel && <span className="text-[10px] opacity-75 hidden sm:inline">· {stageSpecialtyLabel}</span>}
 					{onAssignStageDoctor && (
 						<DenteButton
 							variant="ghost"
@@ -47,12 +68,12 @@ export const TreatmentPlanStageDoctorSelector: React.FC<TreatmentPlanStageDoctor
 					value=""
 					options={doctors.map((doc) => ({
 						value: doc.id,
-						label: `${doc.fullName}${doc.specialty ? ` (${doc.specialty})` : ""}`,
+						label: formatStageDoctorOptionLabel(doc),
 					}))}
 					onChange={(docId) => {
 						if (!docId) return;
-						const found = doctors.find((d) => d.id === docId);
-						onAssignStageDoctor(stage, docId, found?.fullName || "Врач-стоматолог", found?.specialty || (found?.role === "doctor" ? "Стоматолог" : found?.role) || null);
+						const next = resolveStageDoctorAssignment(doctors, docId);
+						onAssignStageDoctor(stage, next.doctorId, next.doctorName, next.doctorSpecialty);
 					}}
 					className="min-w-[140px]"
 				/>

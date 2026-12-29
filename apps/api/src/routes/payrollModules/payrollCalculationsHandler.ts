@@ -361,7 +361,7 @@ export async function getPayrollCalculationsHandler(
 			.where(and(eq(users.id, resolvedDocId), eq(users.organizationId, orgId)))
 			.limit(1);
 
-		const doctorName = docUser?.fullName || "Врач-стоматолог";
+		const doctorName = docUser?.fullName?.trim() || "";
 		const specId = Array.isArray(docUser?.specialties) && docUser.specialties[0]
 			? String(docUser.specialties[0])
 			: "therapy";

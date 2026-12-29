@@ -8,6 +8,10 @@ import { describe, it } from "node:test";
 import React from "react";
 import { renderToString } from "react-dom/server";
 import { TreatmentPlanStageHeader } from "../TreatmentPlanStageHeader";
+import {
+	formatStageDoctorOptionLabel,
+	resolveStageDoctorAssignment,
+} from "../TreatmentPlanStageDoctorSelector";
 import type { TreatmentPlanStage } from "../types";
 import {
 	mockDoctorsConsortium,
@@ -87,5 +91,29 @@ describe("Multi-Doctor Consortium — TreatmentPlanStageCard", () => {
 
 		assert.ok(html.includes("assign-stage-doctor-select-2"));
 		assert.ok(html.includes("+ Врач этапа"));
+	});
+
+	it("5. Suppresses dangling separators, raw role codes, and phantom fallbacks when specialty/name are empty", () => {
+		const stageNoSpec: TreatmentPlanStage = { ...mockStageWithDoctor, doctorSpecialty: "unknown_code" };
+		const html = renderToString(
+			<TreatmentPlanStageHeader
+				stage={stageNoSpec} isExpanded={true} onToggleExpanded={() => {}}
+				currentStatus="agreed" isStatusMenuOpen={false} setIsStatusMenuOpen={() => {}}
+				onSelectStatus={() => {}} doctors={mockDoctorsConsortium} onAssignStageDoctor={() => {}}
+				hasDeficit={false} deficitCount={0}
+			/>,
+		);
+		assert.ok(!html.includes("· unknown_code") && !html.includes("()"));
+		assert.equal(formatStageDoctorOptionLabel({ id: "d1", fullName: "Иванов И.", specialty: "therapist" }), "Иванов И. (Стоматолог-терапевт)");
+		assert.equal(formatStageDoctorOptionLabel({ id: "d2", fullName: "Петров П.", specialty: "   " }), "Петров П.");
+		assert.equal(formatStageDoctorOptionLabel({ id: "d3", fullName: "Сидоров С.", specialty: "unknown_code" }), "Сидоров С.");
+		assert.deepEqual(
+			resolveStageDoctorAssignment([{ id: "d4", fullName: "  ", role: "doctor", specialty: "" }], "d4"),
+			{ doctorId: "d4", doctorName: "", doctorSpecialty: null },
+		);
+		assert.deepEqual(
+			resolveStageDoctorAssignment([{ id: "d5", fullName: "Владелец", role: "owner", specialty: "therapist" }], "d5"),
+			{ doctorId: "d5", doctorName: "Владелец", doctorSpecialty: "Стоматолог-терапевт" },
+		);
 	});
 });

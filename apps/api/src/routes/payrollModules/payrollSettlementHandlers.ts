@@ -370,7 +370,7 @@ export async function closeSettlementHandler(
 			.orderBy(asc(payments.id))
 			.for("update");
 
-		const doctorName = docUser?.fullName || "Врач-стоматолог";
+		const doctorName = docUser?.fullName?.trim() || "";
 		const specId = Array.isArray(docUser?.specialties) && docUser.specialties[0]
 			? String(docUser.specialties[0])
 			: "therapy";

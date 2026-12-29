@@ -254,6 +254,27 @@ describe("TelegramBotPresetsEngine & Multi-Tenant SaaS Archetypes", () => {
 				}
 			}
 		});
+
+		it("excludes fabricated discounts, unverified timing claims, and OTC drug brands from presets", () => {
+			const premiumPortfolio = TelegramBotPresetsEngine.getPreset("premium_implants").screens.portfolio;
+			assert.ok(premiumPortfolio);
+			assert.doesNotMatch(premiumPortfolio.text, /за 24 часа|уже на следующий день/i);
+			assert.match(premiumPortfolio.text, /временная конструкция после оценки врача/i);
+
+			const family = TelegramBotPresetsEngine.getPreset("family_pediatric");
+			assert.doesNotMatch(family.description, /скидк|15%|акци/i);
+			assert.doesNotMatch(family.commands.map((c) => c.description).join(" "), /скидк|15%|акци/i);
+			assert.ok(family.screens.main && family.screens.family_checkup && family.screens.cito_pain);
+			assert.doesNotMatch(family.screens.main.buttons.flat().map((b) => b.text).join(" "), /скидк|15%|акци/i);
+			assert.doesNotMatch(family.screens.family_checkup.text, /скидк|15%|акци/i);
+			assert.doesNotMatch(family.screens.cito_pain.text, /Нурофен|Парацетамол/i);
+			assert.match(family.screens.cito_pain.text, /жаропонижающее по возрасту \(по назначению врача\)/i);
+
+			const orthoSos = TelegramBotPresetsEngine.getPreset("orthodontics").screens.sos_bracket_emergency;
+			assert.ok(orthoSos);
+			assert.doesNotMatch(orthoSos.text, /Асепта|Холисал|Метрогил/i);
+			assert.match(orthoSos.text, /антисептическим гелем \(по назначению врача\)/i);
+		});
 	});
 
 	// ========================================================================

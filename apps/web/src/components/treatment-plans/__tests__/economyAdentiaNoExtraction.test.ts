@@ -38,9 +38,11 @@ describe("PLN-06: Economy tier adentia generator must not bill extractions for m
 	test("Премиальный хирургический этап при адентии указывает гарантию по договору без обещания пожизненной гарантии", () => {
 		const teeth: ToothData[] = [{ toothNumber: 36, state: "Missing" }];
 		const stages = generateTierPlanStages("premium", teeth, undefined, 0, { isDemoMode: false });
-		const stage2 = stages[1];
-		assert.ok(stage2);
+		const [stage1, stage2, stage3] = stages;
+		assert.ok(stage1 && stage2 && stage3);
+		assert.doesNotMatch(stage1.clinicalGoal ?? "", /безупречн/i);
 		assert.doesNotMatch(stage2.clinicalGoal ?? "", /пожизнен/i);
 		assert.match(stage2.clinicalGoal ?? "", /по договору/i);
+		assert.doesNotMatch(stage3.clinicalGoal ?? "", /бескомпромиссн|25\+\s*лет/i);
 	});
 });

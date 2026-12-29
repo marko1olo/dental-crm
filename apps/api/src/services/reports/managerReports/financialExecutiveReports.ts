@@ -46,6 +46,7 @@ import {
 	isNotSandboxInvoiceSql,
 	isNotSandboxPaymentSql,
 } from "../../finance/trainingSandboxIsolation.js";
+import { formatDoctorSpecialtyLabelForCda } from "../../../routes/egisz/helpers.js";
 import type { ReportScope } from "./types.js";
 
 export type PaymentMethodBreakdown = {
@@ -435,10 +436,17 @@ export async function doctorPayrollReport(
 			totalPayoutKopecks += payoutKopecks;
 			totalAppointmentsCompleted += orders.length;
 
+			const rawCdaSpecialty = formatDoctorSpecialtyLabelForCda(doc.specialtyId);
+			const specialty =
+				doc.specialtyTitleRu ||
+				(rawCdaSpecialty && !/^[a-z0-9_,\s-]+$/i.test(rawCdaSpecialty)
+					? rawCdaSpecialty.charAt(0).toUpperCase() + rawCdaSpecialty.slice(1)
+					: "");
+
 			rows.push({
 				doctorId: doc.id,
 				doctorName: doc.name,
-				specialty: doc.specialtyTitleRu || "Врач-стоматолог",
+				specialty,
 				servicesRenderedRub,
 				servicesRenderedKopecks,
 				materialsCostRub,
