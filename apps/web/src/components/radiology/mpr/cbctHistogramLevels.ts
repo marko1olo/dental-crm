@@ -110,11 +110,24 @@ export function computeAutoCameraWindowLevel(
 		return null;
 	}
 
+	const span = maxValue - minValue;
+	if (!(span > 0) || !Number.isFinite(span)) {
+		return null;
+	}
+
 	const activeSamples = samples.subarray(0, sampleCount);
 	const isUncalibratedGreyscale = minValue >= 0 && maxValue > 500;
 	const calibration = calibrateCbctVolumeHistogram(activeSamples);
+	if (
+		!Number.isFinite(calibration.airPeakHu) ||
+		!Number.isFinite(calibration.softTissuePeakHu) ||
+		!Number.isFinite(calibration.corticalBoneThresholdHu) ||
+		!Number.isFinite(calibration.enamelThresholdHu)
+	) {
+		return null;
+	}
 
-	const range = Math.max(1, maxValue - minValue);
+	const range = span;
 	const binCount = 256;
 	const bins = new Int32Array(binCount);
 	for (let i = 0; i < sampleCount; i++) {
@@ -193,6 +206,19 @@ export function computeAutoCameraWindowLevel(
 
 	const recommendedWindowWidth = Math.round(Math.max(400, Math.min(6000, highBound - lowBound)));
 	const recommendedWindowLevel = Math.round((lowBound + highBound) * 0.5);
+	if (
+		!Number.isFinite(recommendedWindowWidth) ||
+		!Number.isFinite(recommendedWindowLevel) ||
+		!Number.isFinite(airPeakHu) ||
+		!Number.isFinite(softTissuePeakHu) ||
+		!Number.isFinite(boneThresholdHu) ||
+		!Number.isFinite(enamelThresholdHu) ||
+		!Number.isFinite(p02) ||
+		!Number.isFinite(p50) ||
+		!Number.isFinite(p98)
+	) {
+		return null;
+	}
 
 	return {
 		minValue: Math.round(minValue),
@@ -715,4 +741,148 @@ export function computeAdaptiveTissueLevels(
 			p9999,
 		},
 	};
+}
+
+export const DEFAULT_UI_ADAPTIVE_LEVELS_MAX_SAMPLES = 65_536;
+const CACHE_FULL_SCAN_MAX_LEN = 4_096;
+const CACHE_PROBE_COUNT = 64;
+
+const HASH_F64_SCRATCH = new Float64Array(1);
+const HASH_U32_SCRATCH = new Uint32Array(HASH_F64_SCRATCH.buffer);
+
+interface CachedAdaptiveLevelsEntry {
+	readonly length: number;
+	readonly width: number;
+	readonly height: number;
+	readonly depth: number;
+	readonly maxSamples: number;
+	readonly h1: number;
+	readonly h2: number;
+	readonly levels: AdaptiveTissueLevelsResult;
+}
+
+const adaptiveLevelsByVolumeData = new WeakMap<object, CachedAdaptiveLevelsEntry>();
+
+function hashMixPair(
+	h1In: number,
+	h2In: number,
+	a: number,
+	b: number,
+): readonly [number, number] {
+	let h1 = Math.imul(h1In ^ a, 0x01000193);
+	h1 = Math.imul(h1 ^ b, 0x01000193);
+	let h2 = Math.imul(h2In ^ b, 0x85ebca6b);
+	h2 = Math.imul(h2 ^ a, 0xc2b2ae35);
+	return [h1 >>> 0, h2 >>> 0];
+}
+
+function hashMixValue(
+	h1: number,
+	h2: number,
+	raw: number,
+): readonly [number, number] {
+	if (Number.isNaN(raw)) {
+		return hashMixPair(h1, h2, 0x7ff80000, 0x00000000);
+	}
+	if (!Number.isFinite(raw)) {
+		return hashMixPair(h1, h2, raw > 0 ? 0x7ff00000 : 0xfff00000, 0x00000001);
+	}
+	HASH_F64_SCRATCH[0] = raw === 0 ? 0 : raw;
+	return hashMixPair(h1, h2, HASH_U32_SCRATCH[0] ?? 0, HASH_U32_SCRATCH[1] ?? 0);
+}
+
+function computeVolumeDataFingerprint(
+	data: ArrayLike<number>,
+	width: number,
+	height: number,
+	depth: number,
+	maxSamples: number,
+): readonly [number, number] {
+	const len = data.length;
+	let [h1, h2] = hashMixPair(0x811c9dc5, 0x9e3779b9, len, maxSamples);
+	[h1, h2] = hashMixPair(h1, h2, width, height);
+	[h1, h2] = hashMixPair(h1, h2, depth, len);
+
+	if (len <= CACHE_FULL_SCAN_MAX_LEN) {
+		for (let i = 0; i < len; i++) {
+			[h1, h2] = hashMixValue(h1, h2, data[i] ?? Number.NaN);
+		}
+		return [h1, h2];
+	}
+
+	const maxIdx = len - 1;
+	for (let p = 0; p < CACHE_PROBE_COUNT; p++) {
+		const idx = Math.floor((p * maxIdx) / (CACHE_PROBE_COUNT - 1));
+		[h1, h2] = hashMixValue(h1, h2, data[idx] ?? Number.NaN);
+	}
+	return [h1, h2];
+}
+
+export interface CachedAdaptiveTissueLevelsOptions {
+	readonly maxSamples?: number | undefined;
+}
+
+/**
+ * SSOT WeakMap-cached wrapper around `computeAdaptiveTissueLevels`.
+ * Keyed by `volume.data` reference (auto-invalidates and GCs when replaced with a new buffer)
+ * and guarded by dimensions, `maxSamples`, and a collision-resistant 64-bit IEEE-754 fingerprint
+ * (exact scan for buffers <= 4096 voxels, 64 evenly-spaced probes for large CBCT volumes).
+ */
+export function getCachedAdaptiveTissueLevels(
+	volume:
+		| (Pick<CbctVoxelVolume, "data" | "isDisposed"> & {
+				readonly dimensions?: CbctVoxelVolume["dimensions"] | undefined;
+		  })
+		| null
+		| undefined,
+	options?: CachedAdaptiveTissueLevelsOptions | undefined,
+): AdaptiveTissueLevelsResult | null {
+	if (!volume?.data || volume.isDisposed || volume.data.length === 0) {
+		return null;
+	}
+	const data = volume.data;
+	const len = data.length;
+	const dims = volume.dimensions;
+	const width = dims?.width ?? -1;
+	const height = dims?.height ?? -1;
+	const depth = dims?.depth ?? -1;
+	const maxSamples =
+		options?.maxSamples !== undefined && Number.isFinite(options.maxSamples) && options.maxSamples > 0
+			? Math.max(1, Math.floor(options.maxSamples))
+			: DEFAULT_UI_ADAPTIVE_LEVELS_MAX_SAMPLES;
+
+	const [h1, h2] = computeVolumeDataFingerprint(data, width, height, depth, maxSamples);
+	const cached = adaptiveLevelsByVolumeData.get(data);
+	if (
+		cached &&
+		cached.length === len &&
+		cached.width === width &&
+		cached.height === height &&
+		cached.depth === depth &&
+		cached.maxSamples === maxSamples &&
+		cached.h1 === h1 &&
+		cached.h2 === h2
+	) {
+		return cached.levels;
+	}
+
+	const computed = computeAdaptiveTissueLevels(data, {
+		...(dims !== undefined ? { dimensions: dims } : {}),
+		maxSamples,
+	});
+	const frozenLevels: AdaptiveTissueLevelsResult = Object.freeze({
+		...computed,
+		percentiles: Object.freeze({ ...computed.percentiles }),
+	});
+	adaptiveLevelsByVolumeData.set(data, {
+		length: len,
+		width,
+		height,
+		depth,
+		maxSamples,
+		h1,
+		h2,
+		levels: frozenLevels,
+	});
+	return frozenLevels;
 }

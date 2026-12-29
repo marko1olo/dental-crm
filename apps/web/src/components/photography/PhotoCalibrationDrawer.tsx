@@ -36,7 +36,7 @@ export const PhotoCalibrationDrawer: React.FC<PhotoCalibrationDrawerProps> = ({
 	};
 
 	return (
-		<div className="photo-calibration-drawer" style={{ display: 'flex', flexDirection: 'column', gap: '12px', padding: '16px', background: 'var(--paper, #fff)', borderRadius: '12px', border: '1px solid var(--line, #e2e8f0)', maxWidth: '640px', margin: '0 auto', width: '100%' }}>
+		<div className="photo-calibration-drawer" style={{ display: 'flex', flexDirection: 'column', gap: '12px', padding: '16px', borderRadius: '12px', maxWidth: '640px', margin: '0 auto', width: '100%' }}>
 			<div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
 				<div>
 					<h3 style={{ margin: 0, fontSize: '15px', fontWeight: 800 }}>{slotDef.titleRu}</h3>
@@ -106,7 +106,7 @@ export const PhotoCalibrationDrawer: React.FC<PhotoCalibrationDrawerProps> = ({
 			</div>
 
 			<div>
-				<div style={{ fontSize: '12px', fontWeight: 700, marginBottom: '6px', color: 'var(--ink, #0f172a)' }}>
+				<div style={{ fontSize: '12px', fontWeight: 700, marginBottom: '6px', color: 'var(--ink)' }}>
 					Шкала VITA (оттенок зуба): {selectedShade || 'не выбран'}
 				</div>
 				<VitaShadeSelector

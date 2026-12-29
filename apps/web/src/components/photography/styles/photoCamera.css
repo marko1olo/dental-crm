@@ -25,14 +25,13 @@
 	display: flex;
 	flex-direction: column;
 	overflow: hidden;
-	color: var(--ink, #0f172a);
+	color: var(--ink);
 }
 
-[data-theme="dark"] .photo-editor-modal,
-.dark .photo-editor-modal {
-	background: var(--paper-strong, #0f172a);
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .photo-editor-modal {
+	background: var(--surface-l1);
 	color: var(--ink);
-	border: 1px solid var(--line, #334155);
+	border: 1px solid var(--line);
 }
 
 .photo-editor-content {
@@ -71,26 +70,25 @@
 	gap: 20px;
 }
 
-[data-theme="dark"] .photo-editor-sidebar,
-.dark .photo-editor-sidebar {
-	background: var(--paper-strong, #1e293b);
-	border-color: var(--line, #334155);
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .photo-editor-sidebar {
+	background: var(--surface-l2);
+	border-color: var(--line);
 }
 
 .photo-calibration-drawer {
-	background: var(--paper, #ffffff);
-	color: var(--ink, #0f172a);
-	border-color: var(--line, #e2e8f0);
+	background: var(--paper);
+	color: var(--ink);
+	border: 1px solid var(--line);
 }
 
-:is([data-theme="dark"], [data-theme="night"], .dark) .photo-calibration-drawer {
-	background: var(--paper-strong, #1e293b) !important;
-	border-color: var(--line, #334155) !important;
-	color: var(--ink, #f8fafc) !important;
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .photo-calibration-drawer {
+	background: var(--surface-l1);
+	border-color: var(--line);
+	color: var(--ink);
 }
 
-:is([data-theme="dark"], [data-theme="night"], .dark) .photo-calibration-drawer input {
-	background: var(--surface, #0f172a) !important;
-	border-color: var(--line, #334155) !important;
-	color: var(--ink, #f8fafc) !important;
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .photo-calibration-drawer input {
+	background: var(--paper-soft);
+	border-color: var(--line);
+	color: var(--ink);
 }

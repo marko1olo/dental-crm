@@ -4,7 +4,7 @@ import { createPortal } from "react-dom";
 import type { CbctInterpolationMethod } from "../cbctLutMath";
 import { type CbctVoxelVolume, type SlabProjectionMode } from "../cbctMprMath";
 import {
-	computeAdaptiveTissueLevels,
+	getCachedAdaptiveTissueLevels,
 	type AdaptiveTissueLevelsResult,
 } from "./cbctHistogramLevels";
 import { useModalOrchestratorStore } from "../../../store/modalOrchestratorStore";
@@ -107,42 +107,6 @@ const SLAB_MODE_OPTIONS: ReadonlyArray<{
 	},
 ];
 
-const UI_LEVELS_MAX_SAMPLES = 65_536;
-
-interface CachedLevelsEntry {
-	readonly length: number;
-	readonly signature: number;
-	readonly levels: AdaptiveTissueLevelsResult;
-}
-
-const levelsByVolumeDataCache = new WeakMap<object, CachedLevelsEntry>();
-
-function resolveAdaptiveLevelsCached(
-	volume: CbctVoxelVolume | null | undefined,
-	explicitLevels: AdaptiveTissueLevelsResult | null | undefined,
-): AdaptiveTissueLevelsResult | null {
-	if (explicitLevels) return explicitLevels;
-	if (!volume?.data || volume.isDisposed || volume.data.length === 0) {
-		return null;
-	}
-	const data = volume.data;
-	const len = data.length;
-	const first = data[0] ?? 0;
-	const mid = data[len >> 1] ?? 0;
-	const last = data[len - 1] ?? 0;
-	const signature = first * 31 + mid * 17 + last;
-	const cached = levelsByVolumeDataCache.get(data);
-	if (cached && cached.length === len && cached.signature === signature) {
-		return cached.levels;
-	}
-	const computed = computeAdaptiveTissueLevels(data, {
-		dimensions: volume.dimensions,
-		maxSamples: UI_LEVELS_MAX_SAMPLES,
-	});
-	levelsByVolumeDataCache.set(data, { length: len, signature, levels: computed });
-	return computed;
-}
-
 export const CbctContrastPopover: React.FC<CbctContrastPopoverProps> = ({
 	isOpen = true,
 	onClose,
@@ -191,9 +155,17 @@ export const CbctContrastPopover: React.FC<CbctContrastPopoverProps> = ({
 	if (!isOpen) return null;
 
 	const handleSelectPreset = onSelectPreset ?? onSelectClinicalPreset;
-	const effectiveLevels = resolveAdaptiveLevelsCached(volume, tissueLevels);
+	const effectiveLevels = tissueLevels ?? getCachedAdaptiveTissueLevels(volume);
 	const densityPresets = computeOraxisDensityPresets(effectiveLevels);
-	const sliderBounds = resolveAdaptiveWindowBounds(effectiveLevels, windowWidth, windowLevel);
+	const fallbackViewPreset = densityPresets[0];
+	const safeWindowWidth =
+		Number.isFinite(windowWidth) && windowWidth > 0
+			? windowWidth
+			: (fallbackViewPreset ? fallbackViewPreset.windowWidth : 4025);
+	const safeWindowLevel = Number.isFinite(windowLevel)
+		? windowLevel
+		: (fallbackViewPreset ? fallbackViewPreset.windowLevel : 525);
+	const sliderBounds = resolveAdaptiveWindowBounds(effectiveLevels, safeWindowWidth, safeWindowLevel);
 	const isUnsignedRawScale = Boolean(effectiveLevels && effectiveLevels.min >= 0 && effectiveLevels.max > 500);
 	const windowUnit = isUnsignedRawScale ? undefined : "HU";
 
@@ -315,8 +287,8 @@ export const CbctContrastPopover: React.FC<CbctContrastPopoverProps> = ({
 							const isSelected =
 								activePresetId === pr.id ||
 								(activePresetId === undefined &&
-									Math.abs(windowWidth - pr.windowWidth) <= 50 &&
-									Math.abs(windowLevel - pr.windowLevel) <= 30);
+									Math.abs(safeWindowWidth - pr.windowWidth) <= 50 &&
+									Math.abs(safeWindowLevel - pr.windowLevel) <= 30);
 							return (
 								<DenteButton
 									key={pr.id}
@@ -353,8 +325,8 @@ export const CbctContrastPopover: React.FC<CbctContrastPopoverProps> = ({
 					bins={histogramBins}
 					rangeMin={histogramRangeMin}
 					rangeMax={histogramRangeMax}
-					windowWidth={windowWidth}
-					windowLevel={windowLevel}
+					windowWidth={safeWindowWidth}
+					windowLevel={safeWindowLevel}
 					onChangeWindowWidth={onChangeWindowWidth}
 					onChangeWindowLevel={onChangeWindowLevel}
 				/>
@@ -364,7 +336,7 @@ export const CbctContrastPopover: React.FC<CbctContrastPopoverProps> = ({
 					min={sliderBounds.wwMin}
 					max={sliderBounds.wwMax}
 					step={sliderBounds.wwStep}
-					value={windowWidth}
+					value={safeWindowWidth}
 					unit={windowUnit}
 					onChange={(val) => onChangeWindowWidth?.(val)}
 					showMinMax
@@ -376,7 +348,7 @@ export const CbctContrastPopover: React.FC<CbctContrastPopoverProps> = ({
 					min={sliderBounds.wlMin}
 					max={sliderBounds.wlMax}
 					step={sliderBounds.wlStep}
-					value={windowLevel}
+					value={safeWindowLevel}
 					unit={windowUnit}
 					onChange={(val) => onChangeWindowLevel?.(val)}
 					showMinMax

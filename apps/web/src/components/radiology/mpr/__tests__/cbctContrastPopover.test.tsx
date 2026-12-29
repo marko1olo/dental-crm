@@ -9,6 +9,8 @@ import {
 	CbctViewportWindowOverrideBadge,
 	formatSlabModeLabel,
 } from "../CbctContrastPopover.js";
+import { computeAdaptiveTissueLevels } from "../cbctHistogramLevels.js";
+import { resolveAdaptiveWindowBounds } from "../windowPanel/cbctDensityPresets.js";
 import { CbctSettingsDrawer } from "../CbctSettingsDrawer.js";
 
 function collectElements(
@@ -314,5 +316,106 @@ describe("CbctContrastPopover & formatSlabModeLabel", () => {
 		);
 		assert.ok(settingsWithVolHtml.includes('data-testid="cbct-settings-histogram"'));
 		assert.ok(settingsWithVolHtml.includes("эмаль"));
+	});
+
+	it("never emits NaN or Infinity in sliders/bounds on flat volumes or invalid windowWidth/windowLevel", () => {
+		const flatVol: CbctVoxelVolume = {
+			id: "vol-flat-zero",
+			dimensions: { width: 10, height: 10, depth: 5 },
+			spacingMm: { x: 0.25, y: 0.25, z: 0.25 },
+			originMm: { x: 0, y: 0, z: 0 },
+			physicalSizeMm: { x: 2.5, y: 2.5, z: 1.25 },
+			data: new Int16Array(500).fill(0),
+			minHU: 0,
+			maxHU: 0,
+			isDisposed: false,
+		};
+		const flatLevels = computeAdaptiveTissueLevels(flatVol.data);
+		const bounds = resolveAdaptiveWindowBounds(
+			flatLevels,
+			Number.NaN,
+			Number.POSITIVE_INFINITY,
+		);
+		for (const val of [bounds.wwMin, bounds.wwMax, bounds.wwStep, bounds.wlMin, bounds.wlMax, bounds.wlStep]) {
+			assert.equal(Number.isFinite(val), true, `Expected finite bound, got ${val}`);
+		}
+		assert.ok(bounds.wwMax > bounds.wwMin);
+		assert.ok(bounds.wlMax > bounds.wlMin);
+
+		const html = renderToStaticMarkup(
+			React.createElement(CbctContrastPopover, {
+				isOpen: true,
+				volume: flatVol,
+				windowWidth: Number.NaN,
+				windowLevel: Number.NEGATIVE_INFINITY,
+				slabThicknessMm: 1.0,
+				slabMode: "single",
+				onChangeWindowWidth: () => {},
+				onChangeWindowLevel: () => {},
+			}),
+		);
+		assert.equal(html.includes("NaN"), false, "Popover must never print NaN");
+		assert.equal(html.includes("Infinity"), false, "Popover must never print Infinity");
+		assert.ok(html.includes("Все точки снимка имеют одинаковую плотность"));
+
+		const tree = CbctContrastPopover({
+			isOpen: true,
+			volume: flatVol,
+			windowWidth: -50,
+			windowLevel: Number.NaN,
+			slabThicknessMm: 1.0,
+			slabMode: "single",
+			onChangeWindowWidth: () => {},
+			onChangeWindowLevel: () => {},
+		});
+		const els = collectElements(tree);
+		const wwSlider = els.find((el) => el.props.testId === "cbct-header-slider-ww");
+		const wlSlider = els.find((el) => el.props.testId === "cbct-header-slider-wl");
+		assert.ok(wwSlider && wlSlider);
+		assert.equal(Number.isFinite(wwSlider.props.value), true);
+		assert.ok((wwSlider.props.value as number) > 0);
+		assert.equal(Number.isFinite(wwSlider.props.min) && Number.isFinite(wwSlider.props.max), true);
+		assert.equal(Number.isFinite(wlSlider.props.value), true);
+		assert.equal(Number.isFinite(wlSlider.props.min) && Number.isFinite(wlSlider.props.max), true);
+	});
+
+	it("reflects in-place interior volume mutation through the SSOT WeakMap cache", () => {
+		const mutVol = makeMultimodalVolume(0, "vol-mut-popover");
+		// Start with flat interior except endpoints kept non-flat so only SSOT hash catches mutation
+		const flatMutVol: CbctVoxelVolume = {
+			...mutVol,
+			id: "vol-flat-mut-popover",
+			data: new Int16Array(mutVol.data!.length).fill(0),
+			minHU: 0,
+			maxHU: 0,
+		};
+		const beforeHtml = renderToStaticMarkup(
+			React.createElement(CbctContrastPopover, {
+				isOpen: true,
+				volume: flatMutVol,
+				windowWidth: 2600,
+				windowLevel: 720,
+				slabThicknessMm: 1.0,
+				slabMode: "single",
+			}),
+		);
+		assert.ok(beforeHtml.includes("Все точки снимка имеют одинаковую плотность"));
+
+		// Mutate interior voxels without touching index 0, mid, or last
+		for (let i = 1; i < 400; i++) {
+			flatMutVol.data![i] = 1200;
+		}
+		const afterHtml = renderToStaticMarkup(
+			React.createElement(CbctContrastPopover, {
+				isOpen: true,
+				volume: flatMutVol,
+				windowWidth: 2600,
+				windowLevel: 720,
+				slabThicknessMm: 1.0,
+				slabMode: "single",
+			}),
+		);
+		assert.ok(afterHtml.includes('data-testid="cbct-window-histogram"'));
+		assert.equal(afterHtml.includes("Все точки снимка имеют одинаковую плотность"), false);
 	});
 });

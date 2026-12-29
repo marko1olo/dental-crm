@@ -351,9 +351,15 @@ export function resolveAdaptiveWindowBounds(
 		};
 	}
 	const span = Math.max(levels.teeth - levels.air, 1.0);
-	const rawWwMax = Math.max(6000, levels.max - levels.min, 2.2 * span, currentWidth ?? 0);
-	const rawWlMin = Math.min(-1000, levels.min, currentLevel ?? 0);
-	const rawWlMax = Math.max(3000, levels.max + 0.2 * span, levels.teeth + 0.2 * span, currentLevel ?? 0);
+	const rawDataSpan = levels.max - levels.min;
+	const safeDataSpan = Number.isFinite(rawDataSpan) && rawDataSpan > 0 ? rawDataSpan : 0;
+	const safeCurrentWidth =
+		currentWidth !== undefined && Number.isFinite(currentWidth) ? currentWidth : 0;
+	const safeCurrentLevel =
+		currentLevel !== undefined && Number.isFinite(currentLevel) ? currentLevel : 0;
+	const rawWwMax = Math.max(6000, safeDataSpan, 2.2 * span, safeCurrentWidth);
+	const rawWlMin = Math.min(-1000, levels.min, safeCurrentLevel);
+	const rawWlMax = Math.max(3000, levels.max + 0.2 * span, levels.teeth + 0.2 * span, safeCurrentLevel);
 
 	return {
 		wwMin: 50,

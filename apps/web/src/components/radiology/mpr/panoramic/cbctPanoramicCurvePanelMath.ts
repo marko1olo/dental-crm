@@ -6,42 +6,17 @@
 import type { CbctVoxelVolume } from "../../cbctMprMath";
 import type { DentalArchCurve } from "../../dentalCurveEngine";
 import {
-	computeAdaptiveTissueLevels,
+	getCachedAdaptiveTissueLevels,
 	type AdaptiveTissueLevelsResult,
 } from "../cbctHistogramLevels";
-
-const UI_LEVELS_MAX_SAMPLES = 65_536;
-
-interface CachedLevelsEntry {
-	readonly length: number;
-	readonly signature: number;
-	readonly levels: AdaptiveTissueLevelsResult;
-}
-
-const adaptiveLevelsCache = new WeakMap<object, CachedLevelsEntry>();
 
 export function getAdaptiveLevelsReadonly(
 	volume: CbctVoxelVolume | null | undefined,
 ): AdaptiveTissueLevelsResult | null {
-	if (!volume?.data || volume.isDisposed || volume.isProgressivePreview || volume.data.length === 0) {
+	if (!volume || volume.isProgressivePreview) {
 		return null;
 	}
-	const data = volume.data;
-	const len = data.length;
-	const first = data[0] ?? 0;
-	const mid = data[len >> 1] ?? 0;
-	const last = data[len - 1] ?? 0;
-	const signature = first * 31 + mid * 17 + last;
-	const cached = adaptiveLevelsCache.get(data);
-	if (cached && cached.length === len && cached.signature === signature) {
-		return cached.levels;
-	}
-	const computed = computeAdaptiveTissueLevels(data, {
-		dimensions: volume.dimensions,
-		maxSamples: UI_LEVELS_MAX_SAMPLES,
-	});
-	adaptiveLevelsCache.set(data, { length: len, signature, levels: computed });
-	return computed;
+	return getCachedAdaptiveTissueLevels(volume);
 }
 
 export function getArchControlPointCount(archCurve?: DentalArchCurve | null | undefined): number {

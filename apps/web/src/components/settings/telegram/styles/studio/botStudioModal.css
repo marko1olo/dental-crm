@@ -13,7 +13,7 @@
 .bot-modal-backdrop {
 	position: absolute;
 	inset: 0;
-	background: rgba(15, 23, 42, 0.65);
+	background: var(--backdrop, rgba(11, 17, 16, 0.65));
 	backdrop-filter: blur(12px);
 	-webkit-backdrop-filter: blur(12px);
 }
@@ -33,9 +33,9 @@
 	z-index: 1;
 }
 
-:is([data-theme="dark"], [data-theme="night"], html.dark, .dark) .bot-modal-container {
-	background: #0f172a;
-	border-color: rgba(51, 65, 85, 0.8);
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .bot-modal-container {
+	background: var(--surface-l1);
+	border-color: var(--line);
 }
 
 .bot-modal-header {
@@ -48,9 +48,9 @@
 	flex-shrink: 0;
 }
 
-:is([data-theme="dark"], [data-theme="night"], html.dark, .dark) .bot-modal-header {
-	background: #1e293b;
-	border-color: rgba(51, 65, 85, 0.8);
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .bot-modal-header {
+	background: var(--surface-l2);
+	border-color: var(--line);
 }
 
 .bot-modal-icon-badge {
@@ -67,7 +67,7 @@
 .bot-modal-title {
 	font-size: 17px;
 	font-weight: 700;
-	color: var(--ink, #0f172a);
+	color: var(--ink);
 	margin: 0;
 }
 
@@ -93,7 +93,7 @@
 
 .bot-modal-close-btn:hover {
 	background: rgba(148, 163, 184, 0.15);
-	color: var(--ink, #0f172a);
+	color: var(--ink);
 }
 
 .bot-modal-body {

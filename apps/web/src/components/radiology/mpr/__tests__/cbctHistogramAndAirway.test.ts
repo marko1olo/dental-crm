@@ -1,11 +1,14 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+	DEFAULT_UI_ADAPTIVE_LEVELS_MAX_SAMPLES,
 	computeAdaptiveTissueLevels,
 	computeAutoCameraWindowLevel,
 	computeHistogramOtsuThreshold,
 	computeSmoothedHistogramMode,
+	getCachedAdaptiveTissueLevels,
 } from "../cbctHistogramLevels";
+import { getAdaptiveLevelsReadonly } from "../panoramic/cbctPanoramicCurvePanelMath";
 import type { CbctVoxelVolume } from "../../cbctMprMath";
 
 function makeVolume(
@@ -77,6 +80,201 @@ describe("CBCT Histogram Auto Camera W/L (levels.pyd parity)", () => {
 		assert.equal(computeAutoCameraWindowLevel(null), null);
 		assert.equal(computeAutoCameraWindowLevel({ data: new Int16Array(0), isDisposed: false }), null);
 		assert.equal(computeAutoCameraWindowLevel({ data: new Int16Array([1, 2, 3, 4, 5, 6, 7, 8]), isDisposed: true }), null);
+	});
+
+	it("4. Returns null without phantom bone/enamel thresholds on flat, NaN, Infinity, or overflow-span volumes", () => {
+		const flatZero = new Int16Array(500).fill(0);
+		const flatAir = new Int16Array(500).fill(-1000);
+		const flatUnsigned = new Int16Array(500).fill(1000);
+		const allNonFinite = new Float32Array([
+			Number.NaN,
+			Number.POSITIVE_INFINITY,
+			Number.NEGATIVE_INFINITY,
+			Number.NaN,
+			Number.NaN,
+			Number.NaN,
+			Number.NaN,
+			Number.NaN,
+			Number.NaN,
+		]);
+		const flatWithNan = new Float32Array([0, 0, 0, 0, 0, 0, 0, 0, Number.NaN]);
+		const tooFewFinite = new Float32Array([-900, -900, 0, 50, 700, 1200, 2000, Number.NaN, Number.POSITIVE_INFINITY]);
+		const overflowSpan = new Float32Array([
+			-1e308, -1e308, -1e308, -1e308, 1e308, 1e308, 1e308, 1e308,
+		]);
+		const float64Overflow = new Float64Array([
+			-1e308, -1e308, -1e308, -1e308, 1e308, 1e308, 1e308, 1e308,
+		]);
+
+		for (const buf of [flatZero, flatAir, flatUnsigned, allNonFinite, flatWithNan, tooFewFinite]) {
+			assert.equal(computeAutoCameraWindowLevel({ data: buf, isDisposed: false }), null);
+		}
+		// Float32 +/-1e308 stores +/-Infinity -> filtered out (<8 finite samples) -> null
+		assert.equal(computeAutoCameraWindowLevel({ data: overflowSpan, isDisposed: false }), null);
+		// Float64 +/-1e308 overflows (maxValue - minValue) to +Infinity -> must return null instead of Infinity/NaN
+		assert.equal(computeAutoCameraWindowLevel({ data: float64Overflow, isDisposed: false }), null);
+	});
+
+	it("5. Keeps finite metrics on valid low-span Float32Array volumes without collapsing histogram bins", () => {
+		const data = new Float32Array(200);
+		for (let i = 0; i < data.length; i++) {
+			data[i] = (i % 100) / 200; // [0 .. 0.495]
+		}
+		const res = computeAutoCameraWindowLevel({ data, isDisposed: false });
+		assert.ok(res !== null);
+		assert.equal(Number.isFinite(res.recommendedWindowWidth), true);
+		assert.equal(Number.isFinite(res.recommendedWindowLevel), true);
+		assert.equal(Number.isFinite(res.boneThresholdHu), true);
+		assert.equal(Number.isFinite(res.enamelThresholdHu), true);
+		assert.ok(res.recommendedWindowWidth >= 400);
+	});
+});
+
+describe("getCachedAdaptiveTissueLevels SSOT WeakMap cache", () => {
+	function makeData(len: number, offset = 0): Int16Array {
+		const data = new Int16Array(len);
+		for (let i = 0; i < len; i++) {
+			const f = i / len;
+			if (f < 0.45) data[i] = offset - 950 + (i % 30);
+			else if (f < 0.75) data[i] = offset + 35 + (i % 25);
+			else if (f < 0.92) data[i] = offset + 700 + (i % 90);
+			else data[i] = offset + 1850 + (i % 120);
+		}
+		return data;
+	}
+
+	it("returns null on null, undefined, disposed, or empty volume", () => {
+		assert.equal(getCachedAdaptiveTissueLevels(null), null);
+		assert.equal(getCachedAdaptiveTissueLevels(undefined), null);
+		assert.equal(getCachedAdaptiveTissueLevels({ data: new Int16Array(0), isDisposed: false }), null);
+		assert.equal(getCachedAdaptiveTissueLevels({ data: makeData(100), isDisposed: true }), null);
+	});
+
+	it("reuses cached entry on identical buffer & dims, misses on new buffer, dims change, or maxSamples change", () => {
+		const bufA = makeData(600);
+		const volA = makeVolume(10, 10, 6, 0.25, bufA, -950, 1970);
+		const first = getCachedAdaptiveTissueLevels(volA);
+		const second = getCachedAdaptiveTissueLevels(volA, { maxSamples: DEFAULT_UI_ADAPTIVE_LEVELS_MAX_SAMPLES });
+		assert.ok(first !== null);
+		assert.strictEqual(second, first);
+
+		// Replacing with a new buffer instance must miss and recompute
+		const bufB = makeData(600);
+		const volB = makeVolume(10, 10, 6, 0.25, bufB, -950, 1970);
+		const third = getCachedAdaptiveTissueLevels(volB);
+		assert.ok(third !== null);
+		assert.notStrictEqual(third, first);
+		assert.deepEqual(third, first);
+
+		// Different maxSamples on the exact same buffer and dims must miss (checked BEFORE diffDims!)
+		const diffMaxSamples = getCachedAdaptiveTissueLevels(volA, { maxSamples: 60 });
+		assert.ok(diffMaxSamples !== null);
+		assert.notStrictEqual(diffMaxSamples, first);
+		// k = max(1, floor(cbrt(600/60))) = 2 -> ceil(10/2)*ceil(10/2)*ceil(6/2) = 75 samples
+		assert.ok(diffMaxSamples.sampleCount < first.sampleCount, `expected fewer samples, got ${diffMaxSamples.sampleCount}`);
+		assert.equal(diffMaxSamples.sampleCount, 75);
+
+		// Invalid maxSamples (0, -5, NaN) must safely fall back to DEFAULT_UI_ADAPTIVE_LEVELS_MAX_SAMPLES without poisoning cache
+		const freshDefault = getCachedAdaptiveTissueLevels(volA);
+		assert.ok(freshDefault !== null);
+		assert.notStrictEqual(freshDefault, diffMaxSamples);
+		assert.equal(freshDefault.sampleCount, 600);
+		for (const badMaxSamples of [0, -5, Number.NaN, Number.POSITIVE_INFINITY]) {
+			const fallbackRes = getCachedAdaptiveTissueLevels(volA, { maxSamples: badMaxSamples });
+			assert.strictEqual(fallbackRes, freshDefault);
+			assert.equal(fallbackRes?.sampleCount, 600);
+		}
+		assert.strictEqual(getCachedAdaptiveTissueLevels(volA), freshDefault);
+
+		// Different dimensions on the same buffer and default maxSamples must miss
+		const diffDims = getCachedAdaptiveTissueLevels({
+			data: bufA,
+			isDisposed: false,
+			dimensions: { width: 20, height: 5, depth: 6 },
+		});
+		assert.ok(diffDims !== null);
+		assert.notStrictEqual(diffDims, freshDefault);
+	});
+
+	it("invalidates on endpoint, collision (d[0]+1, d[last]-31), and interior in-place mutations", () => {
+		const data = makeData(1000);
+		const vol = makeVolume(10, 10, 10, 0.25, data, -950, 1970);
+		const baseline = getCachedAdaptiveTissueLevels(vol);
+		assert.ok(baseline !== null);
+
+		// Classic collision against legacy `first * 31 + mid * 17 + last`
+		data[0] = (data[0] ?? 0) + 1;
+		data[data.length - 1] = (data[data.length - 1] ?? 0) - 31;
+		const afterCollision = getCachedAdaptiveTissueLevels(vol);
+		assert.ok(afterCollision !== null);
+		assert.notStrictEqual(afterCollision, baseline);
+
+		// Interior mutation leaving first/mid/last unchanged
+		data[10] = 3100;
+		const afterInterior = getCachedAdaptiveTissueLevels(vol);
+		assert.ok(afterInterior !== null);
+		assert.notStrictEqual(afterInterior, afterCollision);
+		assert.equal(afterInterior.max, 3100);
+
+		// Endpoint / midpoint mutations
+		const len = data.length;
+		data[len >> 1] = 2900;
+		const afterMid = getCachedAdaptiveTissueLevels(vol);
+		assert.ok(afterMid !== null);
+		assert.notStrictEqual(afterMid, afterInterior);
+	});
+
+	it("handles NaN stably without cache thrash, invalidates large (>4096) volumes, and shares SSOT with panoramic panel", () => {
+		const nanBuf = new Float32Array(200);
+		for (let i = 0; i < nanBuf.length; i++) {
+			nanBuf[i] = i % 2 === 0 ? -900 : 800;
+		}
+		nanBuf[15] = Number.NaN;
+		const nanVol = { data: nanBuf, isDisposed: false, dimensions: { width: 10, height: 10, depth: 2 } };
+		const n1 = getCachedAdaptiveTissueLevels(nanVol);
+		const n2 = getCachedAdaptiveTissueLevels(nanVol);
+		assert.ok(n1 !== null);
+		assert.strictEqual(n2, n1);
+
+		nanBuf[15] = Number.POSITIVE_INFINITY;
+		const n3 = getCachedAdaptiveTissueLevels(nanVol);
+		assert.ok(n3 !== null);
+		assert.notStrictEqual(n3, n1);
+
+		// Large buffer (> 4096 voxels): hits cache on unchanged buffer, invalidates on probed voxel change
+		const bigData = makeData(5000);
+		const bigVol = makeVolume(25, 20, 10, 0.25, bigData, -950, 1970);
+		const b1 = getCachedAdaptiveTissueLevels(bigVol);
+		const b2 = getCachedAdaptiveTissueLevels(bigVol);
+		assert.ok(b1 !== null);
+		assert.strictEqual(b2, b1);
+
+		const probeIdx = Math.floor((10 * (bigData.length - 1)) / 63);
+		bigData[probeIdx] = 4095;
+		const b3 = getCachedAdaptiveTissueLevels(bigVol);
+		assert.ok(b3 !== null);
+		assert.notStrictEqual(b3, b1);
+
+		// Panoramic readonly helper delegates to the exact same SSOT cache and guards progressive previews
+		assert.equal(
+			getAdaptiveLevelsReadonly({ ...bigVol, isProgressivePreview: true }),
+			null,
+		);
+		assert.strictEqual(getAdaptiveLevelsReadonly(bigVol), b3);
+
+		// Returned cached result and nested percentiles must be frozen (no silent cross-caller poisoning)
+		assert.equal(Object.isFrozen(b3), true);
+		assert.equal(Object.isFrozen(b3.percentiles), true);
+		assert.throws(() => {
+			(b3 as { bone: number }).bone = 999999;
+		}, TypeError);
+		assert.throws(() => {
+			(b3.percentiles as { p50: number }).p50 = 999999;
+		}, TypeError);
+
+		// Single-slice & flat -1000 / zero volumes stay safe (no NaN, no division by zero)
+		assert.equal(computeAutoCameraWindowLevel({ data: new Int16Array([0]), isDisposed: false }), null);
+		assert.equal(computeAutoCameraWindowLevel({ data: new Int16Array(64).fill(-1000), isDisposed: false }), null);
 	});
 });
 
