@@ -4,6 +4,10 @@
  * Standards: DICOM Part 3, Misch CE, Buser
  */
 
+import {
+	buildPanoArchSampleField,
+	computeOcclusalTiltZOffsetMm,
+} from "@dental/shared/radiology";
 import type { Point2D, Point3D } from "./cbctCaliperNerveMath";
 import {
 	type DentalArchAnchor,
@@ -44,6 +48,30 @@ export function mapSliceToPanoramicX(
 	return Math.round(ratio * denom);
 }
 
+export interface MapPanoPointerOptions {
+	readonly opgArcLengthMm?: number | undefined;
+	readonly opgStartExtendMm?: number | undefined;
+	readonly opgSplinePointsMm?: readonly Point2D[] | undefined;
+}
+
+function findNearestCrossSectionByDistance(
+	targetDistMm: number,
+	crossSections: readonly CrossSectionSliceData[],
+): number {
+	let closestIdx = 0;
+	let minDiff = Infinity;
+
+	for (let i = 0; i < crossSections.length; i++) {
+		const diff = Math.abs((crossSections[i]?.distanceAlongArchMm ?? 0) - targetDistMm);
+		if (diff < minDiff) {
+			minDiff = diff;
+			closestIdx = i;
+		}
+	}
+
+	return closestIdx;
+}
+
 /**
  * Finds the nearest cross-section slice index given a click/hover X pixel position on the panorama.
  */
@@ -58,19 +86,7 @@ export function findNearestCrossSectionIndexByPanoX(
 
 	const denom = Math.max(1, panoWidthPx - 1);
 	const targetDist = (Math.max(0, Math.min(denom, panoX)) / denom) * totalArchLengthMm;
-
-	let closestIdx = 0;
-	let minDiff = Infinity;
-
-	for (let i = 0; i < crossSections.length; i++) {
-		const diff = Math.abs((crossSections[i]?.distanceAlongArchMm ?? 0) - targetDist);
-		if (diff < minDiff) {
-			minDiff = diff;
-			closestIdx = i;
-		}
-	}
-
-	return closestIdx;
+	return findNearestCrossSectionByDistance(targetDist, crossSections);
 }
 
 /**
@@ -148,6 +164,7 @@ export function mapPanoPointerToCrosshairAndSlice(
 	transform?: { readonly panX?: number | undefined; readonly panY?: number | undefined; readonly zoom?: number | undefined } | undefined,
 	heightMm = 74.0,
 	centerZMm?: number | undefined,
+	options?: MapPanoPointerOptions | undefined,
 ): PanoClickSyncResult {
 	if (crossSections.length === 0) {
 		return {
@@ -173,14 +190,35 @@ export function mapPanoPointerToCrosshairAndSlice(
 	const clampedPanoX = Math.max(0, Math.min(panoW - 1, untransformedPxX));
 	const clampedPanoY = Math.max(0, Math.min(panoH - 1, untransformedPxY));
 
-	// 1. Find closest cross-section slice index
-	const totalLengthMm = archCurve.totalArcLengthMm || 100.0;
-	const closestIdx = findNearestCrossSectionIndexByPanoX(
-		clampedPanoX,
-		panoW,
-		crossSections,
-		totalLengthMm,
-	);
+	// 1. Find closest cross-section slice index, compensating for extended OPG retromolar wings
+	const archLengthMm = archCurve.totalArcLengthMm || 100.0;
+	const optOpgArcMm = options?.opgArcLengthMm;
+	const hasExtendedArc =
+		typeof optOpgArcMm === "number" && Number.isFinite(optOpgArcMm) && optOpgArcMm > 0;
+	const renderedArcLengthMm = hasExtendedArc ? optOpgArcMm : archLengthMm;
+	const optStartExtendMm = options?.opgStartExtendMm;
+	const startExtendMm =
+		typeof optStartExtendMm === "number" && Number.isFinite(optStartExtendMm) && optStartExtendMm > 0
+			? optStartExtendMm
+			: 0;
+	const closestIdx =
+		hasExtendedArc || startExtendMm > 0
+			? findNearestCrossSectionByDistance(
+					Math.max(
+						0,
+						Math.min(
+							archLengthMm,
+							(clampedPanoX / Math.max(1, panoW - 1)) * renderedArcLengthMm - startExtendMm,
+						),
+					),
+					crossSections,
+				)
+			: findNearestCrossSectionIndexByPanoX(
+					clampedPanoX,
+					panoW,
+					crossSections,
+					archLengthMm,
+				);
 
 	const targetSlice = crossSections[closestIdx] ?? crossSections[0];
 	if (!targetSlice) {
@@ -193,7 +231,7 @@ export function mapPanoPointerToCrosshairAndSlice(
 		};
 	}
 
-	// 2. Map vertical Y position to Z physical millimeter coordinate (aligned with reconstructPanoramicView)
+	// 2. Map vertical Y position to Z physical millimeter coordinate (aligned with reconstructPanoramicView + occlusal tilt)
 	const resolvedCenterZMm =
 		typeof centerZMm === "number" && Number.isFinite(centerZMm)
 			? centerZMm
@@ -205,7 +243,29 @@ export function mapPanoPointerToCrosshairAndSlice(
 	const resolvedHeightMm = Number.isFinite(heightMm) && heightMm > 0 ? heightMm : 74.0;
 	const zTopMm = resolvedCenterZMm + resolvedHeightMm / 2.0;
 	const zStepMm = resolvedHeightMm / panoH;
-	const sampledZMm = Number((zTopMm - clampedPanoY * zStepMm).toFixed(2));
+	let zOffsetMm = 0;
+	const tilt = archCurve.occlusalPlaneTilt;
+	if (
+		tilt &&
+		tilt.isCorrected &&
+		Number.isFinite(tilt.slopeXMmPerMm) &&
+		Number.isFinite(tilt.slopeYMmPerMm)
+	) {
+		const tiltSpline =
+			options?.opgSplinePointsMm && options.opgSplinePointsMm.length >= 2
+				? options.opgSplinePointsMm
+				: archCurve.splinePointsMm;
+		if (tiltSpline.length >= 2) {
+			const field = buildPanoArchSampleField(tiltSpline);
+			zOffsetMm = computeOcclusalTiltZOffsetMm(
+				targetSlice.centerPointMm.x,
+				targetSlice.centerPointMm.y,
+				tilt,
+				field.arcCentroid,
+			);
+		}
+	}
+	const sampledZMm = Number((zTopMm - clampedPanoY * zStepMm + zOffsetMm).toFixed(2));
 
 	// Check if click was in top header badge zone (y <= 24px in untransformed space)
 	const isToothBadgeHit = untransformedPxY <= 26;

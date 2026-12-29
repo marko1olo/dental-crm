@@ -31,6 +31,7 @@ export const CbctHeaderBar: React.FC<CbctHeaderBarProps> = (props) => {
 		windowWidth, windowLevel, onChangeWindowWidth, onChangeWindowLevel,
 		windowScope, onChangeWindowScope,
 		slabThicknessMm, onChangeSlabThicknessMm, slabMode, onChangeSlabMode,
+		panoThicknessMm, onChangePanoThicknessMm, panoTroughPreset, onSelectPanoTroughPreset,
 		isUnsharpActive, onToggleUnsharp, onSelectPreset,
 		activePresetId, gamma, onChangeGamma, denoiseAmount, onChangeDenoiseAmount,
 		sharpenAmount, onChangeSharpenAmount, metalArtifactReduction, onToggleMetalArtifactReduction,
@@ -78,6 +79,10 @@ export const CbctHeaderBar: React.FC<CbctHeaderBarProps> = (props) => {
 							onChangeSlabThicknessMm={onChangeSlabThicknessMm}
 							slabMode={slabMode ?? "single"}
 							onChangeSlabMode={onChangeSlabMode}
+							panoThicknessMm={panoThicknessMm}
+							onChangePanoThicknessMm={onChangePanoThicknessMm}
+							panoTroughPreset={panoTroughPreset}
+							onSelectPanoTroughPreset={onSelectPanoTroughPreset}
 							isUnsharpActive={isUnsharpActive}
 							onToggleUnsharp={onToggleUnsharp}
 							gamma={gamma}

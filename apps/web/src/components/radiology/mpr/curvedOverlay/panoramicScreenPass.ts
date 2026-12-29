@@ -1,6 +1,6 @@
 import type { PanoramicOverlayParams } from "./types";
 import { drawCalibratedMillimeterRulers, slicePxToScreenPx } from "../../cbctMprMath";
-import { panoramicWorldMmToSlicePx } from "../../cbctCoordinateMath";
+import { buildPanoArchGeometry, panoramicWorldMmToSlicePx } from "../../cbctCoordinateMath";
 import { drawScreenSpaceMeasurements } from "./screenSpaceMeasurements";
 
 export function drawPanoramicScreenPass(
@@ -68,10 +68,20 @@ export function drawPanoramicScreenPass(
 		ctx.restore();
 	}
 
+	const panoArchGeometry = buildPanoArchGeometry(archCurve, activePano, archCurve.totalArcLengthMm);
 	drawScreenSpaceMeasurements(
 		ctx,
 		"panoramic",
-		(pt) => slicePxToScreenPx(panoramicWorldMmToSlicePx(pt, activePano, archCurve.totalArcLengthMm), transform),
+		(pt) =>
+			slicePxToScreenPx(
+				panoramicWorldMmToSlicePx(
+					pt,
+					activePano,
+					panoArchGeometry?.totalArcLengthMm ?? archCurve.totalArcLengthMm,
+					panoArchGeometry ? { archGeometry: panoArchGeometry } : undefined,
+				),
+				transform,
+			),
 		invertColors,
 		rulers,
 		activeRuler,

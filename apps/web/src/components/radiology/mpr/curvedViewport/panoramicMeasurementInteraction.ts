@@ -5,7 +5,7 @@
  */
 
 import type React from "react";
-import { panoramicWorldMmToSlicePx } from "../../cbctCoordinateMath";
+import { buildPanoArchGeometry, panoramicWorldMmToSlicePx } from "../../cbctCoordinateMath";
 import type {
 	CbctAngleMeasurement,
 	CbctMeasurementRuler,
@@ -19,7 +19,7 @@ import {
 	hitTestMeasurementObject,
 	slicePxToScreenPx,
 } from "../../cbctMprMath";
-import type { PanoramicReconstructionResult } from "../../dentalCurveEngine";
+import type { DentalArchCurve, PanoramicReconstructionResult } from "../../dentalCurveEngine";
 import {
 	CBCT_MEASUREMENT_HANDLE_HIT_RADIUS_PX,
 	CBCT_MEASUREMENT_OBJECT_HIT_RADIUS_PX,
@@ -37,10 +37,17 @@ export function hitTestPanoramicHandles(
 	panoramicData: PanoramicReconstructionResult,
 	currentTransform: ViewportTransform,
 	totalArcLengthMm: number,
+	archCurve?: DentalArchCurve | null | undefined,
 ) {
+	const archGeometry = buildPanoArchGeometry(archCurve, panoramicData, totalArcLengthMm);
 	const toScreen = (p: Point3D) =>
 		slicePxToScreenPx(
-			panoramicWorldMmToSlicePx(p, panoramicData, totalArcLengthMm),
+			panoramicWorldMmToSlicePx(
+				p,
+				panoramicData,
+				archGeometry?.totalArcLengthMm ?? totalArcLengthMm,
+				archGeometry ? { archGeometry } : undefined,
+			),
 			currentTransform,
 		);
 
@@ -81,10 +88,17 @@ export function hitTestPanoramicObjects(
 	panoramicData: PanoramicReconstructionResult,
 	currentTransform: ViewportTransform,
 	totalArcLengthMm: number,
+	archCurve?: DentalArchCurve | null | undefined,
 ) {
+	const archGeometry = buildPanoArchGeometry(archCurve, panoramicData, totalArcLengthMm);
 	const toScreen = (p: Point3D) =>
 		slicePxToScreenPx(
-			panoramicWorldMmToSlicePx(p, panoramicData, totalArcLengthMm),
+			panoramicWorldMmToSlicePx(
+				p,
+				panoramicData,
+				archGeometry?.totalArcLengthMm ?? totalArcLengthMm,
+				archGeometry ? { archGeometry } : undefined,
+			),
 			currentTransform,
 		);
 

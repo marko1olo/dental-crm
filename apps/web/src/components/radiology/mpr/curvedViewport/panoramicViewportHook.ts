@@ -49,9 +49,10 @@ export function usePanoramicViewportHandlers(
 				params.transforms.panoramic,
 				params.panoramicData,
 				params.archCurve.totalArcLengthMm,
+				params.archCurve,
 			);
 		},
-		[params.transforms.panoramic, params.panoramicData, params.archCurve.totalArcLengthMm],
+		[params.transforms.panoramic, params.panoramicData, params.archCurve],
 	);
 
 	const toolProps: PanoramicToolContext = { ...params, getPanoPointerMm };

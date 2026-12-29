@@ -19,7 +19,7 @@ import { clientLogger } from "../../services/logging/clientLogger";
  * - Anti-blinding dark background: Air voxels (HU < -600) remain deep dark (#090d16 -> 10) on inversion.
  * - Non-linear gamma VOI transfer curve via `gamma`.
  */
-export interface DenteContrastPreset {
+export interface CbctContrastPreset {
 	readonly id: string;
 	readonly nameRu: string;
 	readonly windowWidth: number;
@@ -29,7 +29,7 @@ export interface DenteContrastPreset {
 	readonly description: string;
 }
 
-export const DENTE_CONTRAST_PRESETS: readonly DenteContrastPreset[] = [
+export const CBCT_CONTRAST_PRESETS: readonly CbctContrastPreset[] = [
 	{
 		id: "preset_1_soft",
 		nameRu: "Preset 1 — Мягкий обзорный (Broad/Soft)",

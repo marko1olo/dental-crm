@@ -47,7 +47,62 @@ import { useCbctStudioLifecycle } from "./useCbctStudioLifecycle";
 import { useCbctStudioArchReconstruction } from "./useCbctStudioArchReconstruction";
 import { useCbctStudioHotkeys } from "./useCbctStudioHotkeys";
 import { useCbctPlanningMarkupSync } from "./useCbctPlanningMarkupSync";
-import { useCbctStudioViewerPersistence } from "./useCbctStudioViewerPersistence";
+import {
+	resolvePanoTroughPresetFromThickness,
+	useCbctStudioViewerPersistence,
+} from "./useCbctStudioViewerPersistence";
+import type { PanoTroughPreset } from "./useCbctStudioModalState";
+
+export interface CbctResetAllStateSlice {
+	readonly volume: CbctVoxelVolume | null;
+	readonly doctorDefaults: { readonly gamma?: number | undefined };
+	readonly setCrosshairMm: (pt: { x: number; y: number; z: number }) => void;
+	readonly setObliqueAngles: (angles: typeof DEFAULT_OBLIQUE_ROTATION) => void;
+	readonly setTransforms: (t: ReturnType<typeof getDefaultViewportTransforms>) => void;
+	readonly setRulers: (v: never[]) => void;
+	readonly setAngles: (v: never[]) => void;
+	readonly setProbeMarkers: (v: never[]) => void;
+	readonly setActiveTool: (tool: "crosshair") => void;
+	readonly setSelectedMeasurement: (m: null) => void;
+	readonly setWindowWidth: (w: number) => void;
+	readonly setWindowLevel: (l: number) => void;
+	readonly setWindowScope: (scope: "all") => void;
+	readonly setViewportWindowOverrides: (o: null) => void;
+	readonly setSlabMode: (m: "single") => void;
+	readonly setSlabThicknessMm: (mm: number) => void;
+	readonly setPanoThicknessMm: (mm: number) => void;
+	readonly setPanoTroughPreset: (preset: PanoTroughPreset) => void;
+	readonly setPanoProjectionMode: (mode: string) => void;
+	readonly setActivePreset: (preset: string) => void;
+	readonly setGamma: (g: number) => void;
+	readonly setDenoiseAmount: (d: number) => void;
+	readonly setMetalArtifactReduction: (enabled: boolean) => void;
+}
+
+export function applyCbctStudioResetAll(state: CbctResetAllStateSlice): void {
+	if (state.volume) state.setCrosshairMm({ x: 0, y: 0, z: 0 });
+	state.setObliqueAngles(DEFAULT_OBLIQUE_ROTATION);
+	state.setTransforms(getDefaultViewportTransforms());
+	state.setRulers([]);
+	state.setAngles([]);
+	state.setProbeMarkers([]);
+	state.setActiveTool("crosshair");
+	state.setSelectedMeasurement(null);
+	state.setWindowWidth(4400);
+	state.setWindowLevel(1300);
+	state.setWindowScope("all");
+	state.setViewportWindowOverrides(null);
+	state.setSlabMode("single");
+	state.setSlabThicknessMm(1.0);
+	const resetPanoThicknessMm = 12.0;
+	state.setPanoThicknessMm(resetPanoThicknessMm);
+	state.setPanoTroughPreset(resolvePanoTroughPresetFromThickness(resetPanoThicknessMm));
+	state.setPanoProjectionMode("film_opg");
+	state.setActivePreset("standard");
+	state.setGamma(Math.max(0.4, Math.min(2.4, state.doctorDefaults.gamma ?? 1.05)));
+	state.setDenoiseAmount(0);
+	state.setMetalArtifactReduction(false);
+}
 
 export interface UseCbctStudioControllerProps {
 	readonly isOpen: boolean;
@@ -402,26 +457,7 @@ export function useCbctStudioController({
 	});
 
 	const handleResetAll = useCallback(() => {
-		if (state.volume) state.setCrosshairMm({ x: 0, y: 0, z: 0 });
-		state.setObliqueAngles(DEFAULT_OBLIQUE_ROTATION);
-		state.setTransforms(getDefaultViewportTransforms());
-		state.setRulers([]);
-		state.setAngles([]);
-		state.setProbeMarkers([]);
-		state.setActiveTool("crosshair");
-		state.setSelectedMeasurement(null);
-		state.setWindowWidth(4400);
-		state.setWindowLevel(1300);
-		state.setWindowScope("all");
-		state.setViewportWindowOverrides(null);
-		state.setSlabMode("single");
-		state.setSlabThicknessMm(1.0);
-		state.setPanoThicknessMm(3.0);
-		state.setPanoProjectionMode("film_opg");
-		state.setActivePreset("standard");
-		state.setGamma(Math.max(0.4, Math.min(2.4, state.doctorDefaults.gamma ?? 1.05)));
-		state.setDenoiseAmount(0);
-		state.setMetalArtifactReduction(false);
+		applyCbctStudioResetAll(state);
 		showToast("Виджеты и проекции КТ сброшены", "info");
 	}, [state]);
 
@@ -700,6 +736,7 @@ export function useCbctStudioController({
 		if (typeof saved.sharpenAmount === "number") handleChangeSharpenAmount(saved.sharpenAmount);
 		if (saved.defaultPreset) state.setActivePreset(saved.defaultPreset);
 		state.setPanoThicknessMm(saved.panoThicknessMm);
+		state.setPanoTroughPreset(resolvePanoTroughPresetFromThickness(saved.panoThicknessMm));
 		state.setSlabThicknessMm(saved.mprThicknessMm);
 		if (saved.crossSectionStepMm) state.setCrossSectionStepMm(saved.crossSectionStepMm);
 		showToast("Настройки КТ применены и сохранены", "success");
@@ -719,7 +756,7 @@ export function useCbctStudioController({
 			}
 			state.setSlabThicknessMm(clinical.slabThicknessMm);
 			state.setSlabMode(clinical.slabMode);
-			state.setPanoThicknessMm(clinical.panoThicknessMm);
+			state.setManualPanoThicknessMm(clinical.panoThicknessMm);
 			state.setPanoProjectionMode(clinical.panoProjectionMode);
 			if (p === "endo") handleChangeSharpenAmount(0.75);
 			showToast(`Пресет: ${clinical.label}`, "info");

@@ -263,7 +263,7 @@ export function useCbctDicomLoader(params: UseCbctDicomLoaderParams) {
 	}, []);
 
 	const alignArchAndCrosshair = useCallback((vol: CbctVoxelVolume) => {
-		const arch = autoDetectDentalArch(vol, jawType, 12.0, 2.0);
+		const arch = autoDetectDentalArch(vol, jawType, undefined, 2.0);
 		setArchCurve(arch);
 		const occlusalZMm = findOcclusalZPlane(vol, jawType);
 		let archCenterX = 0;

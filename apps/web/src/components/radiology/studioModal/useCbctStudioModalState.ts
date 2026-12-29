@@ -80,6 +80,14 @@ import type {
 
 export type PanoTroughPreset = "1mm" | "12mm" | "variable" | "25mm";
 
+export function resolveFixedPanoTroughPreset(
+	thicknessMm: number,
+): Exclude<PanoTroughPreset, "variable"> {
+	if (Math.abs(thicknessMm - 1.0) <= 0.15) return "1mm";
+	if (Math.abs(thicknessMm - 25.0) <= 0.5) return "25mm";
+	return "12mm";
+}
+
 /** Avoids colliding with fixed 1/12/25 mm presets so "variable" round-trips cleanly in localStorage. */
 export function resolveVariableTroughThicknessMm(optimalThicknessMm?: number | null | undefined): number {
 	if (
@@ -561,6 +569,14 @@ export function useCbctStudioModalState({
 		else setPanoThicknessMm(resolveVariableTroughThicknessMm(archCurve.optimalTroughThicknessMm));
 	}, [archCurve.optimalTroughThicknessMm]);
 
+	// Manual thickness edits exit "variable" mode atomically so the shader honors the slider value.
+	const setManualPanoThicknessMm = useCallback((nextMm: number) => {
+		setPanoThicknessMm(nextMm);
+		setPanoTroughPreset((prev) =>
+			prev === "variable" ? resolveFixedPanoTroughPreset(nextMm) : prev,
+		);
+	}, []);
+
 	const implantAxisPro = useImplantAxisProState({
 		activeCrossSection,
 		currentImplantSpec,
@@ -635,7 +651,7 @@ export function useCbctStudioModalState({
 		invertColors, setInvertColors,
 		slabMode, setSlabMode,
 		slabThicknessMm, setSlabThicknessMm,
-		panoThicknessMm, setPanoThicknessMm,
+		panoThicknessMm, setPanoThicknessMm, setManualPanoThicknessMm,
 		panoProjectionMode, setPanoProjectionMode,
 		loadedSliceCount, setLoadedSliceCount,
 		patientDisplayName, setPatientDisplayName,

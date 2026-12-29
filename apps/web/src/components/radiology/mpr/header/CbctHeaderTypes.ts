@@ -67,6 +67,8 @@ export interface CbctHeaderBarProps {
 	readonly onChangeSlabMode?: ((mode: SlabProjectionMode) => void) | undefined;
 	readonly panoThicknessMm?: number | undefined;
 	readonly onChangePanoThicknessMm?: ((th: number) => void) | undefined;
+	readonly panoTroughPreset?: "1mm" | "12mm" | "variable" | "25mm" | undefined;
+	readonly onSelectPanoTroughPreset?: ((preset: "1mm" | "12mm" | "variable" | "25mm") => void) | undefined;
 	readonly onSelectClinicalPreset?: ((presetId: string) => void) | undefined;
 	readonly onCopySnapshotToClipboard?: (() => void) | undefined;
 	readonly reportShots?: readonly CbctReportShotItem[] | undefined;

@@ -5,6 +5,7 @@
  */
 
 import {
+	buildPanoArchGeometry,
 	crossSectionSlicePxToWorldMm,
 	panoramicSlicePxToWorldMm,
 } from "../../cbctCoordinateMath";
@@ -15,6 +16,7 @@ import type {
 import { DEFAULT_VIEWPORT_TRANSFORM } from "../../cbctMprMath";
 import type {
 	CrossSectionSliceData,
+	DentalArchCurve,
 	PanoramicReconstructionResult,
 } from "../../dentalCurveEngine";
 import {
@@ -48,19 +50,22 @@ export function getPanoPointerWorldMm(
 	transform: ViewportTransform | undefined,
 	panoramicData: PanoramicReconstructionResult | null | undefined,
 	totalArcLengthMm: number,
+	archCurve?: DentalArchCurve | null | undefined,
 ): Point3D {
 	const t = transform ?? DEFAULT_VIEWPORT_TRANSFORM;
 	const slicePx = {
 		x: (pointerPx.x - t.panX) / t.zoom,
 		y: (pointerPx.y - t.panY) / t.zoom,
 	};
+	const archGeometry = buildPanoArchGeometry(archCurve, panoramicData, totalArcLengthMm);
 	return panoramicSlicePxToWorldMm(
 		slicePx,
 		panoramicData ?? {
 			widthPx: DEFAULT_PANORAMIC_WIDTH_PX,
 			heightPx: DEFAULT_PANORAMIC_HEIGHT_PX,
 		},
-		totalArcLengthMm,
+		archGeometry?.totalArcLengthMm ?? totalArcLengthMm,
+		archGeometry ? { archGeometry } : undefined,
 	);
 }
 

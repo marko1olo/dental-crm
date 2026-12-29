@@ -45,7 +45,9 @@ export interface PanoramicReconstructionResult {
 	readonly pixelData: Uint8ClampedArray; // RGBA grayscale image
 	readonly opgExtendAppliedMm?: number | undefined;
 	readonly opgStartExtendMm?: number | undefined;
+	readonly opgEndExtendMm?: number | undefined;
 	readonly opgArcLengthMm?: number | undefined;
+	readonly opgSplinePointsMm?: readonly { readonly x: number; readonly y: number }[] | undefined;
 	readonly toothMarkersOnPano: ReadonlyArray<{
 		readonly toothFdi: string;
 		readonly xPx: number;
@@ -85,7 +87,7 @@ export interface PanoramicReconstructionOptions {
 	readonly sharpenAmount?: number | undefined;
 	readonly autoExposure?: boolean | undefined;
 	readonly localContrastAmount?: number | undefined;
-	/** Optional retromolar extension (mm) per wing for OPG only (defaults to `DEFAULT_OPG_EXTEND_RETROMOLAR_MM = 18`). Pass `0` to disable. */
+	/** Optional retromolar extension (mm) per wing for OPG only (defaults to `DEFAULT_OPG_EXTEND_RETROMOLAR_MM = 14`). Pass `0` to disable. */
 	readonly opgExtendRetromolarMm?: number | undefined;
 	readonly outputBuffer?: Uint8ClampedArray;
 }
@@ -421,7 +423,9 @@ export function reconstructPanoramicView(
 							...gpuResult,
 							opgExtendAppliedMm: extOpg.extendAppliedMm,
 							opgStartExtendMm: extOpg.startExtendMm,
+							opgEndExtendMm: extOpg.endExtendMm,
 							opgArcLengthMm: totalLengthMm,
+							opgSplinePointsMm: panoArchCurve.splinePointsMm,
 						};
 					}
 				}
@@ -908,7 +912,9 @@ export function reconstructPanoramicView(
 		pixelData: pixelBuffer,
 		opgExtendAppliedMm: extOpg.extendAppliedMm,
 		opgStartExtendMm: extOpg.startExtendMm,
+		opgEndExtendMm: extOpg.endExtendMm,
 		opgArcLengthMm: totalLengthMm,
+		opgSplinePointsMm: panoArchCurve.splinePointsMm,
 		toothMarkersOnPano: toothMarkers,
 	};
 }

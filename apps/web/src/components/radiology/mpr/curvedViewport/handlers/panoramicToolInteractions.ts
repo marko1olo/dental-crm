@@ -111,6 +111,11 @@ export function handlePanoramicToolMouseDown(
 			transforms.panoramic,
 			panoramicData?.heightMm,
 			panoramicData?.centerZMm ?? archCurve.planeZMm,
+			{
+				opgArcLengthMm: panoramicData?.opgArcLengthMm,
+				opgStartExtendMm: panoramicData?.opgStartExtendMm,
+				opgSplinePointsMm: panoramicData?.opgSplinePointsMm,
+			},
 		);
 		const pointMm = syncRes.worldMm;
 
@@ -149,6 +154,7 @@ export function handlePanoramicToolMouseDown(
 			panoramicData,
 			currentTransform,
 			archCurve.totalArcLengthMm,
+			archCurve,
 		);
 		if (handleHit) {
 			setDraggingMeasurementHandle({
@@ -171,6 +177,7 @@ export function handlePanoramicToolMouseDown(
 			panoramicData,
 			currentTransform,
 			archCurve.totalArcLengthMm,
+			archCurve,
 		);
 		if (objectHit) {
 			if (objectHit.isDeleteButtonHit) {
@@ -284,6 +291,7 @@ export function updatePanoramicMeasurementHover(
 		panoramicData,
 		currentTransform,
 		archCurve.totalArcLengthMm,
+		archCurve,
 	);
 
 	setHoveredMeasurementHandle(

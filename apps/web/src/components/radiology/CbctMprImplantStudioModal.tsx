@@ -561,7 +561,9 @@ export const CbctMprImplantStudioModal: React.FC<
 					slabMode={state.slabMode}
 					onChangeSlabMode={state.setSlabMode}
 					panoThicknessMm={state.panoThicknessMm}
-					onChangePanoThicknessMm={state.setPanoThicknessMm}
+					onChangePanoThicknessMm={state.setManualPanoThicknessMm}
+					panoTroughPreset={state.panoTroughPreset}
+					onSelectPanoTroughPreset={state.selectPanoTroughPreset}
 					onSelectClinicalPreset={ctrl.handleSelectClinicalPreset}
 					onCopySnapshotToClipboard={ctrl.clipboardSnapshot.copySnapshotToClipboard}
 					reportShots={ctrl.reportShots}
@@ -747,7 +749,7 @@ export const CbctMprImplantStudioModal: React.FC<
 						onSelectClinicalPreset={ctrl.handleSelectClinicalPreset}
 						activePresetId={state.activePreset}
 						panoThicknessMm={state.panoThicknessMm}
-						onChangePanoThicknessMm={state.setPanoThicknessMm}
+						onChangePanoThicknessMm={state.setManualPanoThicknessMm}
 						panoProjectionMode={state.panoProjectionMode}
 						onChangePanoProjectionMode={state.setPanoProjectionMode}
 						crossSectionStepMm={state.crossSectionStepMm}

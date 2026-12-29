@@ -27,6 +27,8 @@ export interface CbctContrastPopoverProps {
 	readonly onChangeSlabMode?: ((mode: SlabProjectionMode) => void) | undefined;
 	readonly panoThicknessMm?: number | undefined;
 	readonly onChangePanoThicknessMm?: ((th: number) => void) | undefined;
+	readonly panoTroughPreset?: "1mm" | "12mm" | "variable" | "25mm" | undefined;
+	readonly onSelectPanoTroughPreset?: ((preset: "1mm" | "12mm" | "variable" | "25mm") => void) | undefined;
 	readonly isUnsharpActive?: boolean | undefined;
 	readonly onToggleUnsharp?: (() => void) | undefined;
 	readonly gamma?: number | undefined;
@@ -98,8 +100,10 @@ export const CbctContrastPopover: React.FC<CbctContrastPopoverProps> = ({
 	onChangeSlabThicknessMm,
 	slabMode,
 	onChangeSlabMode,
-	panoThicknessMm = 1.0,
+	panoThicknessMm = 12.0,
 	onChangePanoThicknessMm,
+	panoTroughPreset,
+	onSelectPanoTroughPreset,
 	isUnsharpActive: _isUnsharpActive,
 	onToggleUnsharp: _onToggleUnsharp,
 	gamma = 1.0,
@@ -121,13 +125,30 @@ export const CbctContrastPopover: React.FC<CbctContrastPopoverProps> = ({
 		useModalOrchestratorStore.getState().open({ kind: "cbct_direct" });
 	};
 
+	const isVariableTrough = panoTroughPreset === "variable";
+	const handlePanoThicknessSliderChange = (nextMm: number) => {
+		if (isVariableTrough) {
+			const fixedPreset =
+				Math.abs(nextMm - 1.0) <= 0.15
+					? "1mm"
+					: Math.abs(nextMm - 25.0) <= 0.5
+						? "25mm"
+						: "12mm";
+			onSelectPanoTroughPreset?.(fixedPreset);
+		}
+		onChangePanoThicknessMm?.(nextMm);
+	};
+
 	const handleReset = () => {
 		handleSelectPreset?.("standard");
 		onChangeWindowWidth?.(4025);
 		onChangeWindowLevel?.(525);
 		onChangeSlabThicknessMm?.(1.0);
 		onChangeSlabMode?.("single");
-		onChangePanoThicknessMm?.(1.0);
+		if (isVariableTrough) {
+			onSelectPanoTroughPreset?.("12mm");
+		}
+		onChangePanoThicknessMm?.(12.0);
 		onChangeGamma?.(1.0);
 		onChangeDenoiseAmount?.(0);
 		onChangeSharpenAmount?.(0);
@@ -231,10 +252,15 @@ export const CbctContrastPopover: React.FC<CbctContrastPopoverProps> = ({
 					min={1.0}
 					max={25.0}
 					step={0.5}
-					value={panoThicknessMm ?? 1.0}
+					value={panoThicknessMm ?? 12.0}
 					unit="мм"
 					formatValue={(val) => val.toFixed(1).replace(".", ",")}
-					onChange={onChangePanoThicknessMm}
+					onChange={handlePanoThicknessSliderChange}
+					hint={
+						isVariableTrough
+							? "Сейчас слой подбирается по дуге. Сдвиг задаст общую толщину вручную."
+							: undefined
+					}
 					showMinMax
 					testId="cbct-header-slider-pano-thickness"
 					ariaLabel="Слой ОПТГ (1,0–25,0 мм)"

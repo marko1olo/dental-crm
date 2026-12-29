@@ -101,6 +101,11 @@ export function handlePanoramicCrosshairMouseDown(
 		transforms.panoramic,
 		panoramicData?.heightMm,
 		panoramicData?.centerZMm ?? archCurve.planeZMm,
+		{
+			opgArcLengthMm: panoramicData?.opgArcLengthMm,
+			opgStartExtendMm: panoramicData?.opgStartExtendMm,
+			opgSplinePointsMm: panoramicData?.opgSplinePointsMm,
+		},
 	);
 
 	setActiveCrossSectionIdx(syncRes.crossSectionIdx);
@@ -143,6 +148,11 @@ export function handlePanoramicCrosshairMouseMove(
 		transforms.panoramic,
 		panoramicData?.heightMm,
 		panoramicData?.centerZMm ?? archCurve.planeZMm,
+		{
+			opgArcLengthMm: panoramicData?.opgArcLengthMm,
+			opgStartExtendMm: panoramicData?.opgStartExtendMm,
+			opgSplinePointsMm: panoramicData?.opgSplinePointsMm,
+		},
 	);
 
 	pendingPanoSyncRef.current = syncRes;
