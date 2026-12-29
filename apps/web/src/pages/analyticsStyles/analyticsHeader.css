@@ -80,7 +80,7 @@
 }
 .analytics-action-btn:hover:not(:disabled) {
 	border-color: var(--primary); background: var(--paper-soft);
-	color: var(--primary-hover, var(--primary)); box-shadow: 0 2px 4px rgba(0, 0, 0, 0.06);
+	color: var(--primary-text); box-shadow: 0 2px 4px rgba(0, 0, 0, 0.06);
 }
 .analytics-action-btn:disabled { opacity: 0.6; cursor: not-allowed; }
 .analytics-action-btn--primary {

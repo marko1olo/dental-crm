@@ -45,7 +45,7 @@
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;
   font-size: 15px; font-weight: 700; border: 1.5px solid var(--primary);
   background: color-mix(in srgb, var(--primary) 12%, var(--paper));
-  color: var(--primary); cursor: pointer;
+  color: var(--primary-text); cursor: pointer;
   transition: transform 0.15s ease, background 0.15s ease;
   white-space: nowrap; flex-shrink: 0; -webkit-tap-highlight-color: transparent;
 }
@@ -73,5 +73,5 @@
 
 [data-theme="dark"] .mobile-chairside-stage-cta,
 .dark .mobile-chairside-stage-cta {
-  background: color-mix(in srgb, var(--primary) 20%, transparent); border-color: color-mix(in srgb, var(--primary) 60%, transparent); color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 20%, transparent); border-color: color-mix(in srgb, var(--primary) 60%, transparent); color: var(--primary-text);
 }

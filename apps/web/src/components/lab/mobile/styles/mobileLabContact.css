@@ -39,8 +39,8 @@
 	min-width: 44px;
 	min-height: 44px;
 	border-radius: 12px;
-	background: color-mix(in srgb, var(--primary) 15%, transparent);
-	color: var(--primary);
+	background: var(--teal-surface);
+	color: var(--primary-text);
 	border: 1px solid color-mix(in srgb, var(--primary) 35%, transparent);
 	display: inline-flex;
 	align-items: center;

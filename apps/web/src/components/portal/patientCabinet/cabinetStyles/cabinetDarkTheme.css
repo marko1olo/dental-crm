@@ -73,7 +73,7 @@
 [data-theme="dark"] .pc-filter-chip.active,
 .dark .pc-filter-chip.active {
 	background: var(--pc-primary-soft);
-	color: var(--primary);
+	color: var(--primary-text);
 	border-color: var(--primary);
 }
 

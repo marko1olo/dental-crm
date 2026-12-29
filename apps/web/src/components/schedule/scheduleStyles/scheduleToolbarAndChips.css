@@ -95,7 +95,7 @@
 
 .schedule-filter-strip .quick-chip:hover {
 	border-color: var(--primary, #0f766e);
-	color: var(--primary, #0f766e);
+	color: var(--primary-text);
 }
 
 .schedule-filter-strip .quick-chip.active {

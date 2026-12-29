@@ -69,7 +69,7 @@ html.light .nav-item.active svg,
 :root[data-theme="light"] .nav-item.active .nav-copy small,
 html.light .nav-item.active .nav-copy small,
 [data-theme="light"] .nav-item.active .nav-copy small {
-	color: var(--primary, #0f766e);
+	color: var(--primary-text, #0f766e);
 	font-weight: 700;
 	opacity: 1;
 }

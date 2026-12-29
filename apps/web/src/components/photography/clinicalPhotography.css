@@ -65,7 +65,7 @@
 }
 
 .photo-protocol-badge-icon {
-	color: var(--primary, #0d9488);
+	color: var(--primary-text, #0f766e);
 }
 
 .photo-touch-btn.danger {

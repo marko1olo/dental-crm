@@ -41,7 +41,7 @@
 .mobile-lab-stage-item.is-current .mobile-lab-stage-circle {
 	background: var(--paper-strong);
 	border-color: var(--primary);
-	color: var(--primary);
+	color: var(--primary-text);
 	box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 25%, transparent);
 }
 

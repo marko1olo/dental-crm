@@ -151,7 +151,7 @@
 
 .patient-studio-tab-btn.active {
 	background-color: var(--paper, #ffffff);
-	color: var(--primary);
+	color: var(--primary-text);
 	font-weight: 600;
 	border-color: var(--line, #e2e8f0);
 	box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
@@ -303,7 +303,7 @@
 
 .patient-studio-badge-regular {
 	background-color: var(--primary-subtle);
-	color: var(--primary);
+	color: var(--primary-text);
 	border: 1px solid var(--line);
 }
 

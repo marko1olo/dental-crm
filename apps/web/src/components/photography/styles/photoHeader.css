@@ -48,7 +48,7 @@
 	height: 40px;
 	border-radius: 10px;
 	background: var(--primary-soft, rgba(13, 148, 136, 0.1));
-	color: var(--primary, #0d9488);
+	color: var(--primary-text, #0f766e);
 	display: flex;
 	align-items: center;
 	justify-content: center;

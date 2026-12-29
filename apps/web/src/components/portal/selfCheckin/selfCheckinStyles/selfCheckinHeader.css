@@ -15,7 +15,7 @@
 	gap: 0.5rem;
 	font-size: 0.8125rem;
 	font-weight: 600;
-	color: var(--primary-hover, #0f766e);
+	color: var(--primary-text, #0f766e);
 	letter-spacing: 0.01em;
 	margin-bottom: 0.25rem;
 }
@@ -105,7 +105,7 @@
 .selfcheckin-welcome-name {
 	font-size: 1.0625rem;
 	font-weight: 700;
-	color: var(--primary, #0284c7);
+	color: var(--primary-text, #0f766e);
 }
 
 .selfcheckin-welcome-sub {

@@ -18,7 +18,7 @@
 .mobile-chairside-norm-btn.is-applied {
   background: color-mix(in srgb, var(--primary, #0d9488) 12%, var(--paper, #ffffff));
   border-color: var(--primary, #0d9488);
-  color: var(--primary, #0d9488);
+  color: var(--primary-text);
 }
 
 .mobile-chairside-teeth-norm-action {

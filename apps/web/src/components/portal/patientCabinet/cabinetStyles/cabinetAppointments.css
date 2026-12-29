@@ -2,7 +2,7 @@
 .pc-next-visit-time {
 	font-size: 1.25rem;
 	font-weight: 800;
-	color: var(--primary);
+	color: var(--primary-text);
 	letter-spacing: 0.02em;
 	line-height: 1.2;
 }
@@ -65,7 +65,7 @@
 
 .pc-year-btn.active,
 .pc-year-btn:hover {
-	color: var(--primary);
+	color: var(--primary-text);
 	border-color: var(--primary);
 	font-weight: 700;
 }
@@ -83,7 +83,7 @@
 }
 
 .pc-stage-chevron-btn:hover {
-	color: var(--primary);
+	color: var(--primary-text);
 	border-color: var(--primary);
 }
 

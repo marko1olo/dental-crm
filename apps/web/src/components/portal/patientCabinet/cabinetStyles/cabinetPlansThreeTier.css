@@ -88,7 +88,7 @@
 .pc-tier-tab-btn.active {
 	background: var(--pc-primary-light);
 	border-color: var(--primary, var(--pc-primary));
-	color: var(--primary, var(--pc-primary));
+	color: var(--primary-text, var(--pc-primary));
 }
 
 .pc-tier-segmented-control .pc-tier-tab-btn.active {
@@ -113,7 +113,7 @@
 }
 
 .pc-tier-tab-btn.active .pc-tier-price {
-	color: var(--primary, var(--pc-primary));
+	color: var(--primary-text, var(--pc-primary));
 }
 
 .pc-tier-details-box {

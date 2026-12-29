@@ -89,7 +89,7 @@
 [data-theme="dark"] .mobile-diagnosis-badge,
 .dark .mobile-diagnosis-badge {
   background: var(--teal-soft);
-  color: var(--primary);
+  color: var(--primary-text);
 }
 
 [data-theme="dark"] .mobile-diagnosis-item,

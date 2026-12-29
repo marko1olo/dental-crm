@@ -66,7 +66,7 @@
 }
 
 .wizard-zero-click-btn svg {
-	color: var(--primary, #0d9488);
+	color: var(--primary-text, #0f766e);
 }
 
 .wizard-zero-click-btn:hover {

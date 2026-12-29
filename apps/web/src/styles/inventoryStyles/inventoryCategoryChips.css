@@ -48,7 +48,7 @@
 
 .mobile-inventory-chip.active {
 	background: var(--primary-soft, rgba(13, 148, 136, 0.12));
-	color: var(--primary, #0f766e);
+	color: var(--primary-text, #0f766e);
 	border-color: var(--primary, #0f766e);
 	font-weight: 600;
 	box-shadow: none;
@@ -68,5 +68,5 @@
 
 .mobile-inventory-chip.active .mobile-inventory-chip-count {
 	background: var(--primary-soft, rgba(13, 148, 136, 0.18));
-	color: var(--primary, #0f766e);
+	color: var(--primary-text, #0f766e);
 }

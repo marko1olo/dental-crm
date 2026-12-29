@@ -65,8 +65,8 @@
 }
 
 .patients-header-actions .secondary-button.active {
-	background: var(--primary-soft, var(--teal-surface)) !important;
-	color: var(--primary) !important; border-color: var(--primary) !important;
+	background: var(--primary-soft, var(--teal-surface));
+	color: var(--primary-text); border-color: var(--primary);
 }
 
 .patients-header-actions .secondary-button:hover {

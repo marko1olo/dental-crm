@@ -47,7 +47,7 @@
 }
 
 .treatment-mobile-tier-btn.active .tier-price {
-	color: var(--teal, #0d9488);
+	color: var(--primary-text);
 }
 
 /* ==========================================================================
@@ -94,5 +94,5 @@
 }
 
 :is([data-theme="dark"], [data-theme="night"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], .dark, html.dark) .treatment-mobile-tier-btn.active .tier-price {
-	color: var(--primary);
+	color: var(--primary-text);
 }

@@ -24,7 +24,7 @@
 .marketing-header-csv-btn:hover {
 	background: var(--paper-soft);
 	border-color: var(--primary);
-	color: var(--primary-hover, var(--primary));
+	color: var(--primary-text);
 }
 
 .marketing-header-promo-btn {
@@ -45,7 +45,7 @@
 	padding: 4px 10px;
 	font-size: 12px;
 	font-weight: 600;
-	color: var(--primary-hover, var(--primary));
+	color: var(--primary-text);
 	background: var(--primary-soft);
 	border: 1px solid var(--primary);
 	border-radius: 8px;

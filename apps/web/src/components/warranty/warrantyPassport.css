@@ -174,7 +174,7 @@
 
 .warranty-unified-card .card-tag.highlight {
 	background: var(--teal-surface);
-	color: var(--primary);
+	color: var(--primary-text);
 	border-color: color-mix(in srgb, var(--primary) 30%, transparent);
 }
 
@@ -346,7 +346,7 @@
 }
 
 .warranty-hud-row .val.highlight {
-	color: var(--primary);
+	color: var(--primary-text);
 	font-size: 15px;
 }
 
@@ -540,7 +540,7 @@
 .rem-card-tooth {
 	font-size: 12px;
 	font-weight: 700;
-	color: var(--primary);
+	color: var(--primary-text);
 	background: var(--teal-surface);
 	padding: 2px 6px;
 	border-radius: 4px;

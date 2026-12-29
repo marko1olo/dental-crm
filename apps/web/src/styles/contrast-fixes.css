@@ -304,7 +304,7 @@ html.dark .document-package-item-sub {
 .dente-pill-active {
 	background-color: var(--primary-soft);
 	border-color: var(--primary);
-	color: var(--primary-strong);
+	color: var(--primary-text);
 	font-weight: 600;
 }
 

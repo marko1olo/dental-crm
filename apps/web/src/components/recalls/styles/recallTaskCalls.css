@@ -48,7 +48,7 @@
 
 .recall-task-call-card__phone-link {
 	font-size: 0.8125rem;
-	color: var(--primary);
+	color: var(--primary-text);
 	text-decoration: none;
 	font-weight: 600;
 }
@@ -69,7 +69,7 @@
 
 .recall-badge--task-type {
 	background-color: var(--paper-soft);
-	color: var(--primary);
+	color: var(--primary-text);
 	font-weight: 700;
 }
 

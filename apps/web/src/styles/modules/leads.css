@@ -214,7 +214,7 @@
 	padding: 1px 6px;
 	border-radius: 6px;
 	background: var(--paper-soft);
-	color: var(--primary);
+	color: var(--primary-text);
 	border: 1px solid var(--line);
 }
 
