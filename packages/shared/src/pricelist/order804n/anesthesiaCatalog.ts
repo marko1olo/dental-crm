@@ -31,8 +31,9 @@ export const ANESTHESIA_804N_CATALOG: readonly StatutoryNomenclatureEntry[] = [
 		defaultDurationMinutes: 10,
 		taxDeductible: true,
 	},
+	// Official Order 804n (zdravmedinform.ru): B01.003.004.001 = местная, .002 = проводниковая, .004 = аппликационная, .005 = инфильтрационная.
 	{
-		code: "B01.003.004.004",
+		code: "B01.003.004.002",
 		title: "Проводниковая анестезия",
 		category: "other",
 		specialty: "surgeon",
@@ -49,7 +50,7 @@ export const ANESTHESIA_804N_CATALOG: readonly StatutoryNomenclatureEntry[] = [
 		taxDeductible: true,
 	},
 	{
-		code: "B01.003.004.001",
+		code: "B01.003.004.004",
 		title: "Аппликационная анестезия",
 		category: "other",
 		specialty: "universal",

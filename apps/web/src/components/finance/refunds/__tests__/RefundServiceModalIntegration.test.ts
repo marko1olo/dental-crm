@@ -47,7 +47,7 @@ test("RefundServiceModal Integration: generates valid 54-FZ FFD 1.2 payload for 
 			{
 				id: "item-2",
 				name: "Анестезия инфильтрационная Убистезин Форте",
-				code804n: "B01.003.004.004",
+				code804n: "B01.003.004.005",
 				toothNumber: 46,
 				unitPriceKop: 90000,
 				quantity: 1,

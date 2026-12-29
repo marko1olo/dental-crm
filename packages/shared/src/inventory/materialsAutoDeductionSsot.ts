@@ -89,7 +89,7 @@ export const CANONICAL_PROCEDURE_RECIPES: readonly CanonicalProcedureRecipe[] = 
 	// 1. АНЕСТЕЗИЯ МЕСТНАЯ (B01.003.004.005 / B01.003.004.002)
 	{
 		code804n: "B01.003.004.005",
-		aliases804n: ["B01.003.004.002", "B01.003.004.004", "ANES_LOCAL"],
+		aliases804n: ["B01.003.004.002", "B01.003.004.001", "ANES_LOCAL"],
 		titleRu: "Анестезия инфильтрационная / проводниковая артикаиновая",
 		category: "anesthetic",
 		estimatedDurationMinutes: 15,

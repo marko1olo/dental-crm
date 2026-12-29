@@ -121,7 +121,8 @@ export const CLINICAL_SERVICE_BUNDLES: readonly ClinicalServiceBundle[] = [
 		services: [
 			{ code804n: "B01.003.004.005", title: "Местная анестезия (инфильтрационная/проводниковая)", priceRub: 1200, priceKopecks: 120000 },
 			{ code804n: "A16.07.002", title: "Изоляция рабочего поля (Коффердам/Раббердам)", priceRub: 800, priceKopecks: 80000 },
-			{ code804n: "A16.07.082.001", title: "Снятие старой несостоятельной пломбы / трепанация", priceRub: 1000, priceKopecks: 100000 },
+			// Official Order 804n: A16.07.082 = сошлифовывание твердых тканей зуба (.082.001 = распломбировка канала пастой)
+			{ code804n: "A16.07.082", title: "Снятие старой несостоятельной пломбы / трепанация", priceRub: 1000, priceKopecks: 100000 },
 			{ code804n: "A16.07.002.010", title: "Препарирование и медикаментозная обработка полости", priceRub: 1000, priceKopecks: 100000 },
 			{ code804n: "A16.07.002.011", title: "Восстановление зуба пломбой светового отверждения (композит)", priceRub: 4000, priceKopecks: 400000 },
 			{ code804n: "A16.07.025.001", title: "Шлифовка и полировка пломбы", priceRub: 500, priceKopecks: 50000 },
@@ -224,7 +225,7 @@ export const CLINICAL_SERVICE_BUNDLES: readonly ClinicalServiceBundle[] = [
 		services: [
 			{ code804n: "B01.003.004.005", title: "Местная анестезия инфильтрационная / проводниковая", priceRub: 1200, priceKopecks: 120000 },
 			{ code804n: "A16.07.004", title: "Препарирование зуба под искусственную коронку", priceRub: 2500, priceKopecks: 250000 },
-			{ code804n: "A02.07.010", title: "Снятие слепка с одной челюсти двухслойного", priceRub: 1800, priceKopecks: 180000 },
+			{ code804n: "A02.07.010.001", title: "Снятие слепка с одной челюсти двухслойного", priceRub: 1800, priceKopecks: 180000 },
 			{ code804n: "A16.07.004.002", title: "Восстановление зуба коронкой постоянной", priceRub: 18500, priceKopecks: 1850000 },
 		],
 	},
@@ -238,7 +239,7 @@ export const CLINICAL_SERVICE_BUNDLES: readonly ClinicalServiceBundle[] = [
 		services: [
 			{ code804n: "B01.003.004.005", title: "Местная анестезия инфильтрационная", priceRub: 1200, priceKopecks: 120000 },
 			{ code804n: "A16.07.003", title: "Препарирование зуба под эстетический винир", priceRub: 3000, priceKopecks: 300000 },
-			{ code804n: "A02.07.010", title: "Снятие слепка с одной челюсти двухслойного", priceRub: 1800, priceKopecks: 180000 },
+			{ code804n: "A02.07.010.001", title: "Снятие слепка с одной челюсти двухслойного", priceRub: 1800, priceKopecks: 180000 },
 			{ code804n: "A16.07.003.001", title: "Восстановление зуба виниром цельнокерамическим", priceRub: 22000, priceKopecks: 2200000 },
 		],
 	},
@@ -251,9 +252,10 @@ export const CLINICAL_SERVICE_BUNDLES: readonly ClinicalServiceBundle[] = [
 		totalPriceKopecks: 2200000,
 		services: [
 			{ code804n: "B01.003.004.005", title: "Местная анестезия инфильтрационная", priceRub: 1200, priceKopecks: 120000 },
-			{ code804n: "A16.07.004.001", title: "Препарирование полости под вкладку (inlay/onlay)", priceRub: 2500, priceKopecks: 250000 },
-			{ code804n: "A02.07.010", title: "Снятие слепка с одной челюсти двухслойного", priceRub: 1800, priceKopecks: 180000 },
-			{ code804n: "A16.07.004", title: "Восстановление зуба вкладкой ортопедической", priceRub: 16500, priceKopecks: 1650000 },
+			// Official Order 804n (zdravmedinform.ru): A16.07.003 = вкладка/винир/полукоронка (не A16.07.004 коронка), A02.07.010.001 = снятие оттиска с одной челюсти.
+			{ code804n: "A16.07.003", title: "Препарирование полости под вкладку (inlay/onlay)", priceRub: 2500, priceKopecks: 250000 },
+			{ code804n: "A02.07.010.001", title: "Снятие слепка с одной челюсти двухслойного", priceRub: 1800, priceKopecks: 180000 },
+			{ code804n: "A16.07.003", title: "Восстановление зуба вкладкой ортопедической", priceRub: 16500, priceKopecks: 1650000 },
 		],
 	},
 	...CANONICAL_MAPPED_BUNDLES.filter(

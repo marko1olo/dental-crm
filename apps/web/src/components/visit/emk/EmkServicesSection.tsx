@@ -36,7 +36,7 @@ export interface EmkServicesSectionProps extends EmkSectionProps {
 const BASE_QUICK_PRICE_SERVICES = [
 	{ id: "srv-cons", title: "Консультация врача-стоматолога", shortLabel: "Консультация", basePriceRub: 1500, code804n: "B01.065.001" },
 	{ id: "srv-caries", title: "Лечение кариеса с постановкой световой пломбы", shortLabel: "Кариес (пломба)", basePriceRub: 4500, code804n: "A16.07.002" },
-	{ id: "srv-anes", title: "Анестезия инфильтрационная / проводниковая", shortLabel: "Анестезия", basePriceRub: 800, code804n: "B01.003.004.004" },
+	{ id: "srv-anes", title: "Анестезия инфильтрационная / проводниковая", shortLabel: "Анестезия", basePriceRub: 800, code804n: "B01.003.004.005" },
 	{ id: "srv-hygiene", title: "Комплексная профессиональная гигиена (ультразвук и воздушно-абразивная чистка)", shortLabel: "Профгигиена", basePriceRub: 5500, code804n: "A16.07.051" },
 	{ id: "srv-xray", title: "Внутриротовая прицельная радиовизиография", shortLabel: "Снимок (визиограф)", basePriceRub: 600, code804n: "A06.07.003" },
 	{ id: "srv-optg", title: "Панорамная томография (ОПТГ)", shortLabel: "ОПТГ", basePriceRub: 1800, code804n: "A06.07.004" },

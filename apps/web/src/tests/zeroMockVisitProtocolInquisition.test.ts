@@ -78,6 +78,25 @@ describe("Zero-Mock Chairside Diary, Odontogram & Clinical Protocol Inquisition"
 		const extractionBundle = CLINICAL_SERVICE_BUNDLES.find((b) => b.id === "surgery_extraction");
 		assert.ok(extractionBundle, "Extraction bundle must exist");
 		assert.equal(extractionBundle.totalPriceRub, 5500);
+
+		// Official Order 804n: inlay = A16.07.003 (NOT A16.07.004 / .004.001 crown), impression = A02.07.010.001
+		const inlayBundle = CLINICAL_SERVICE_BUNDLES.find((b) => b.id === "inlay");
+		assert.ok(inlayBundle, "Inlay bundle must exist");
+		assert.equal(inlayBundle.services[1]?.code804n, "A16.07.003");
+		assert.equal(inlayBundle.services[2]?.code804n, "A02.07.010.001");
+		assert.equal(inlayBundle.services[3]?.code804n, "A16.07.003");
+		assert.ok(inlayBundle.services.every((s) => !s.code804n.startsWith("A16.07.004")));
+
+		for (const bundleId of ["crown", "veneer"] as const) {
+			const bundle = CLINICAL_SERVICE_BUNDLES.find((b) => b.id === bundleId);
+			assert.ok(bundle, `${bundleId} bundle must exist`);
+			assert.equal(bundle.services[2]?.code804n, "A02.07.010.001", `${bundleId} impression must use A02.07.010.001`);
+		}
+
+		const defectiveBundle = CLINICAL_SERVICE_BUNDLES.find((b) => b.id === "defective_restoration");
+		assert.ok(defectiveBundle, "Defective restoration bundle must exist");
+		assert.equal(defectiveBundle.services[2]?.code804n, "A16.07.082");
+		assert.notEqual(defectiveBundle.services[2]?.code804n, "A16.07.082.001");
 	});
 
 	it("4. Deterministic service item ID generation contract", () => {

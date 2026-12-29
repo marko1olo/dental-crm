@@ -79,6 +79,16 @@ describe("Minzdrav Order 804n Statutory Registry Decomposition Suite (6G Live SU
 		assert.equal(matchOrder804nNomenclature("Фасетка МК в мостовидном протезе").code804n, "A16.07.005.003");
 		assert.equal(matchOrder804nNomenclature("Промежуточная часть мостовидного протеза из диоксида циркония").code804n, "A16.07.005.004");
 		assert.equal(matchOrder804nNomenclature("Опорная коронка в мостовидном протезе из циркония").code804n, "A16.07.004");
+		// Official Order 804n (zdravmedinform.ru): B01.003.004.001 = местная, .002 = проводниковая, .004 = аппликационная, .005 = инфильтрационная
+		assert.match(find804nEntryByCode("B01.003.004.005")?.title ?? "", /инфильтрац/i);
+		assert.match(find804nEntryByCode("B01.003.004.002")?.title ?? "", /проводник/i);
+		assert.match(find804nEntryByCode("B01.003.004.004")?.title ?? "", /аппликац/i);
+		assert.equal(matchOrder804nNomenclature("Проводниковая анестезия").code804n, "B01.003.004.002");
+		assert.equal(matchOrder804nNomenclature("Аппликационная анестезия").code804n, "B01.003.004.004");
+		assert.equal(matchOrder804nNomenclature("Инфильтрационная анестезия").code804n, "B01.003.004.005");
+		const localAnesMatch = matchOrder804nNomenclature("B01.003.004.001 Местная анестезия");
+		assert.equal(localAnesMatch.code804n, "B01.003.004.001");
+		assert.equal(localAnesMatch.category, "other");
 	});
 
 	it("2. Layer 1 Catalog Partitioning: exact subcatalog sizes and completeness", () => {

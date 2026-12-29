@@ -44,7 +44,7 @@ describe("Wave 23 — Domain 2: Partial Refunds, 54-FZ Income Return & Doctor Co
 		{
 			id: "srv-2",
 			name: "Инфильтрационная анестезия (Убистезин Форте)",
-			code804n: "B01.003.004.004",
+			code804n: "B01.003.004.005",
 			toothNumber: 46,
 			unitPriceKop: 90000, // 900 ₽
 			quantity: 1,

@@ -32,6 +32,9 @@ describe("Inventory Materials SSOT & Auto-Deduction Engine (materialsAutoDeducti
 		const recipeAlias = getCanonicalProcedureRecipe("anes_local");
 		assert.ok(recipeAlias);
 		assert.equal(recipeAlias.code804n, "B01.003.004.005");
+		assert.equal(getCanonicalProcedureRecipe("B01.003.004.001")?.code804n, "B01.003.004.005");
+		assert.equal(getCanonicalProcedureRecipe("B01.003.004.002")?.code804n, "B01.003.004.005");
+		assert.equal(getCanonicalProcedureRecipe("B01.003.004.004"), undefined, "Topical gel/spray (.004) must not deduct carpule and 30G needle");
 
 		// Case-insensitive lookup for composite caries
 		const recipeCaries = getCanonicalProcedureRecipe("a16.07.002");

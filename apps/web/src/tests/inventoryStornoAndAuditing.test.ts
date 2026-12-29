@@ -41,8 +41,8 @@ describe("Automated BOM Deduction and Automatic Storno on Service Removal (Manda
 			assert.equal(compX2.quantity, Number((compX1.quantity * 2).toFixed(2)));
 		}
 
-		// Анестезия (B01.003.004.004)
-		const anesMaterials = getServiceBomMaterials("B01.003.004.004", "Анестезия инфильтрационная", 1);
+		// Анестезия (B01.003.004.005)
+		const anesMaterials = getServiceBomMaterials("B01.003.004.005", "Анестезия инфильтрационная", 1);
 		assert.ok(anesMaterials.some((m) => m.name.toLowerCase().includes("артикаин") || m.name.toLowerCase().includes("анестетик")));
 		assert.ok(anesMaterials.some((m) => m.name.toLowerCase().includes("игла")));
 
@@ -98,7 +98,7 @@ describe("Automated BOM Deduction and Automatic Storno on Service Removal (Manda
 					unitPriceRub: 800,
 					quantity: 1,
 					isWarranty: false,
-					code804n: "B01.003.004.004",
+					code804n: "B01.003.004.005",
 				},
 				index: 1,
 				isWarranty100: false,

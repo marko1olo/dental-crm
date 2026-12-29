@@ -40,24 +40,69 @@ describe("Patient Treatment Plan - Dual Service Naming & Terminology Transparenc
 	});
 
 	it("translates endodontic root canal codes into clear micro-dentistry terms", () => {
-		const result = formatDualServiceName("A16.07.004", "Эндодонтическое лечение корневого канала");
+		const result = formatDualServiceName("A16.07.030.001", "Эндодонтическое лечение корневого канала");
 		assert.equal(result.humanTitleRu, "Лечение корневых каналов под микроскопом");
 		assert.ok(result.explanationRu.includes("под дентальным микроскопом"));
 		assert.ok(result.sensationRu.includes("коффердам"));
+		assert.doesNotMatch(result.sensationRu, /полный покой/i);
 		assert.ok(result.defaultWarrantyRu.includes("1 год"));
+
+		const obturation = formatDualServiceName("A16.07.008.002", "Обработка");
+		assert.equal(obturation.humanTitleRu, "Лечение корневых каналов под микроскопом");
+		assert.equal(obturation.statutoryCode804n, "A16.07.008.002");
+
+		const emptyEndo = formatDualServiceName("", "Пломбирование корневого канала гуттаперчей");
+		assert.equal(emptyEndo.humanTitleRu, "Лечение корневых каналов под микроскопом");
+		assert.equal(emptyEndo.statutoryCode804n, "");
+		const emptyPrep = formatDualServiceName("", "Пульпит зуба 36");
+		assert.equal(emptyPrep.humanTitleRu, "Лечение корневых каналов под микроскопом");
+		assert.equal(emptyPrep.statutoryCode804n, "");
 	});
 
 	it("translates orthopedic crown & zirconia codes into aesthetic terms", () => {
-		const result = formatDualServiceName("A16.07.006", "Восстановление зуба коронкой из диоксида циркония");
+		const result = formatDualServiceName("A16.07.004", "Восстановление зуба коронкой из диоксида циркония");
 		assert.equal(result.humanTitleRu, "Установка эстетической коронки (диоксид циркония / стеклокерамика)");
-		assert.ok(result.explanationRu.includes("сверхпрочной монолитной коронки"));
+		assert.ok(result.explanationRu.includes("монолитной коронки"));
+		assert.doesNotMatch(result.explanationRu, /сверхпрочн/i);
+		assert.doesNotMatch(result.sensationRu, /микрометр/i);
 		assert.ok(result.defaultWarrantyRu.includes("2–5 лет"));
 	});
 
-	it("translates dental implant codes into turnkey implantology terms", () => {
-		const result = formatDualServiceName("A16.07.054", "Внутрикостная дентальная имплантация Dentium");
-		assert.equal(result.humanTitleRu, "Установка дентального имплантата под ключ");
-		assert.doesNotMatch(result.explanationRu, /пожизнен/i);
+	it("uses code-first statutory Order 804n mapping even with misleading raw titles", () => {
+		// A16.07.004 = crown (NOT root canal), including Cyrillic А prefix
+		const crownMisnamed = formatDualServiceName("A16.07.004", "Пульпит корневого канала");
+		assert.equal(crownMisnamed.humanTitleRu, "Установка эстетической коронки (диоксид циркония / стеклокерамика)");
+		const crownCyrillic = formatDualServiceName("А16.07.004", "Лечение каналов");
+		assert.equal(crownCyrillic.humanTitleRu, "Установка эстетической коронки (диоксид циркония / стеклокерамика)");
+
+		// A16.07.006 = prosthetics on implant (NOT plain tooth crown)
+		const implantCrown = formatDualServiceName("A16.07.006", "Восстановление зуба коронкой из диоксида циркония");
+		assert.equal(implantCrown.humanTitleRu, "Коронка с опорой на имплантат");
+
+		// A16.07.005 = fixed bridge prosthesis (NOT inlay)
+		const bridgeMisnamed = formatDualServiceName("A16.07.005", "Керамическая вкладка");
+		assert.equal(bridgeMisnamed.humanTitleRu, "Установка несъёмного мостовидного протеза");
+
+		// A16.07.003 = inlays/onlays/veneers; A16.07.033 = core inlay
+		const inlay = formatDualServiceName("A16.07.003", "Керамическая вкладка inlay");
+		assert.equal(inlay.humanTitleRu, "Керамическая вкладка или накладка на зуб");
+		const veneer = formatDualServiceName("A16.07.003", "Керамический винир");
+		assert.equal(veneer.humanTitleRu, "Керамический винир");
+		assert.doesNotMatch(veneer.sensationRu, /полное сохранение витальности/i);
+		const coreInlay = formatDualServiceName("A16.07.033", "Культевая вкладка КХС");
+		assert.equal(coreInlay.humanTitleRu, "Культевая вкладка для восстановления зуба под коронку");
+
+		// Dot-boundary guard: A16.07.0040 must NOT match A16.07.004
+		const bogus = formatDualServiceName("A16.07.0040", "Прочая манипуляция");
+		assert.equal(bogus.humanTitleRu, "Прочая манипуляция");
+		assert.doesNotMatch(bogus.sensationRu, /под индивидуально подобранной анестезией/i);
+	});
+
+	it("translates dental implant codes into clear implantology terms", () => {
+		const result = formatDualServiceName("A16.07.054", "Внутрикостная дентальная имплантация");
+		assert.equal(result.humanTitleRu, "Установка дентального имплантата");
+		assert.doesNotMatch(result.humanTitleRu, /под ключ/i);
+		assert.doesNotMatch(result.explanationRu, /пожизнен|3D-навигационному шаблону/i);
 		assert.match(result.explanationRu, /в договоре/i);
 		assert.doesNotMatch(result.sensationRu, /без малейшей боли|быстрее,\s*чем лечение кариеса/i);
 		assert.match(result.sensationRu, /анестез/i);
@@ -73,13 +118,16 @@ describe("Patient Treatment Plan - Dual Service Naming & Terminology Transparenc
 		const result = formatDualServiceName("A16.07.051", "Профессиональная гигиена полости рта и Air-Flow");
 		assert.equal(result.humanTitleRu, "Комплексная гигиена (ультразвук, воздушно-абразивная чистка и реминерализация)");
 		assert.equal(/Air-?Flow/i.test(result.humanTitleRu), false);
+		assert.doesNotMatch(result.sensationRu, /спа-процедур/i);
 		assert.ok(result.explanationRu.includes("укрепление эмали"));
 	});
 
 	it("translates tooth extraction codes into atraumatic bone preservation terms", () => {
 		const result = formatDualServiceName("A16.07.001", "Удаление постоянного зуба сложное");
 		assert.equal(result.humanTitleRu, "Атравматичное удаление зуба с сохранением костной ткани");
+		assert.doesNotMatch(result.explanationRu, /безболезненное извлечение/i);
 		assert.ok(result.explanationRu.includes("сохранением лунки"));
+		assert.doesNotMatch(result.defaultWarrantyRu, /бесплатн/i);
 	});
 });
 

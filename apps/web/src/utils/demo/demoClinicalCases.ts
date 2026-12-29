@@ -250,7 +250,7 @@ export const DEMO_THERAPIST_ESTIMATE: DemoEstimate = {
 			totalRub: 1500,
 		},
 		{
-			code: "B01.003.004.004",
+			code: "B01.003.004.005",
 			name: "Анестезия инфильтрационная (Артикаин с эпинефрином 1:200 000 1.7 мл)",
 			toothNumber: 16,
 			quantity: 1,

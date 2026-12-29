@@ -22,7 +22,7 @@ export const DEMO_DOCTOR_VISITS: readonly DoctorPayoutVisit[] = [
 		visitId: "v-demo-2", appointmentId: "app-2", paidAt: "2026-10-09T17:00:00.000Z", visitDate: "2026-10-09", patientId: "p-2", patientName: "Петров Константин Евгеньевич", medicalCardNumber: "1088/26", revenueRub: 26000, paymentCount: 1,
 		services: [
 			{ id: "s-7", title: "Наложение коффердама (1.1)", order804nCode: null, toothCode: "1.1", priceRub: 1500, quantity: 1 },
-			{ id: "s-8", title: "Инфильтрационная анестезия (1.1)", order804nCode: "B01.003.004.001", toothCode: "1.1", priceRub: 1500, quantity: 1 },
+			{ id: "s-8", title: "Инфильтрационная анестезия (1.1)", order804nCode: "B01.003.004.005", toothCode: "1.1", priceRub: 1500, quantity: 1 },
 			{ id: "s-9", title: "Препарирование полости (1.1)", order804nCode: null, toothCode: "1.1", priceRub: 3000, quantity: 1 },
 			{ id: "s-10", title: "Художественная реставрация зуба нанокомпозитом (1.1)", order804nCode: "A16.07.002", toothCode: "1.1", priceRub: 18000, quantity: 1 },
 			{ id: "s-11", title: "Шлифовка и полировка реставрации (1.1)", order804nCode: null, toothCode: "1.1", priceRub: 2000, quantity: 1 },
@@ -58,7 +58,7 @@ export const DEMO_DOCTOR_VISITS: readonly DoctorPayoutVisit[] = [
 		visitId: "v-demo-5", appointmentId: "app-5", paidAt: "2026-10-22T12:00:00.000Z", visitDate: "2026-10-22", patientId: "p-5", patientName: "Козлов Дмитрий Николаевич", medicalCardNumber: "1182/26", revenueRub: 28000, paymentCount: 1,
 		services: [
 			{ id: "s-25", title: "Наложение коффердама (4.5)", order804nCode: null, toothCode: "4.5", priceRub: 1500, quantity: 1 },
-			{ id: "s-26", title: "Инфильтрационная анестезия (4.5)", order804nCode: "B01.003.004.001", toothCode: "4.5", priceRub: 1500, quantity: 1 },
+			{ id: "s-26", title: "Инфильтрационная анестезия (4.5)", order804nCode: "B01.003.004.005", toothCode: "4.5", priceRub: 1500, quantity: 1 },
 			{ id: "s-27", title: "Препарирование полости (4.5)", order804nCode: null, toothCode: "4.5", priceRub: 3000, quantity: 1 },
 			{ id: "s-28", title: "Восстановление коронковой части зуба нанокомпозитом (4.5)", order804nCode: "A16.07.002", toothCode: "4.5", priceRub: 14000, quantity: 1 },
 			{ id: "s-29", title: "Шлифовка и финишная полировка (4.5)", order804nCode: null, toothCode: "4.5", priceRub: 2000, quantity: 1 },
@@ -70,10 +70,10 @@ export const DEMO_DOCTOR_VISITS: readonly DoctorPayoutVisit[] = [
 		visitId: "v-demo-6", appointmentId: "app-6", paidAt: "2026-10-27T16:30:00.000Z", visitDate: "2026-10-27", patientId: "p-6", patientName: "Новикова Елена Павловна", medicalCardNumber: "1210/26", revenueRub: 32000, paymentCount: 1,
 		services: [
 			{ id: "s-32", title: "Наложение коффердама (1.4)", order804nCode: null, toothCode: "1.4", priceRub: 1500, quantity: 1 },
-			{ id: "s-33", title: "Анестезия инфильтрационная (артикаин 4%) (1.4)", order804nCode: "B01.003.004.001", toothCode: "1.4", priceRub: 1500, quantity: 1 },
+			{ id: "s-33", title: "Анестезия инфильтрационная (артикаин 4%) (1.4)", order804nCode: "B01.003.004.005", toothCode: "1.4", priceRub: 1500, quantity: 1 },
 			{ id: "s-34", title: "Лечение среднего кариеса (1.4)", order804nCode: "A16.07.002", toothCode: "1.4", priceRub: 11000, quantity: 1 },
 			{ id: "s-35", title: "Наложение коффердама (1.5)", order804nCode: null, toothCode: "1.5", priceRub: 1500, quantity: 1 },
-			{ id: "s-36", title: "Анестезия инфильтрационная (артикаин 4%) (1.5)", order804nCode: "B01.003.004.001", toothCode: "1.5", priceRub: 1500, quantity: 1 },
+			{ id: "s-36", title: "Анестезия инфильтрационная (артикаин 4%) (1.5)", order804nCode: "B01.003.004.005", toothCode: "1.5", priceRub: 1500, quantity: 1 },
 			{ id: "s-37", title: "Коронка цельнолитая (1.5)", order804nCode: "A16.07.004", toothCode: "1.5", priceRub: 11000, quantity: 1 },
 			{ id: "s-38", title: "Местное применение реминерализующего препарата", order804nCode: "A11.07.024", toothCode: null, priceRub: 4000, quantity: 1 },
 		],

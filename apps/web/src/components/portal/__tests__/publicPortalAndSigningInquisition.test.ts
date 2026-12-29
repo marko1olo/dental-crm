@@ -197,9 +197,12 @@ describe("Red Team Inquisition: Treatment Stage Cards, Clean Labels & Zero Carto
 	it("maps clinical codes with zero cartoon emojis and transparent warranty guarantees", () => {
 		const testCases = [
 			{ code: "A16.07.002.001", raw: "Кариес дентина", expectedTitle: "Лечение кариеса и светоотверждаемая пломба" },
-			{ code: "A16.07.004.001", raw: "Пульпит", expectedTitle: "Лечение корневых каналов под микроскопом" },
-			{ code: "A16.07.006.001", raw: "Коронка цирконий", expectedTitle: "Установка эстетической коронки (диоксид циркония / стеклокерамика)" },
-			{ code: "A16.07.054.001", raw: "Имплантат", expectedTitle: "Установка дентального имплантата под ключ" },
+			{ code: "A16.07.030.001", raw: "Пульпит", expectedTitle: "Лечение корневых каналов под микроскопом" },
+			{ code: "A16.07.004.001", raw: "Коронка цирконий", expectedTitle: "Установка эстетической коронки (диоксид циркония / стеклокерамика)" },
+			{ code: "A16.07.005", raw: "Мостовидный протез", expectedTitle: "Установка несъёмного мостовидного протеза" },
+			{ code: "A16.07.006.001", raw: "Коронка на имплантате", expectedTitle: "Коронка с опорой на имплантат" },
+			{ code: "A16.07.003", raw: "Вкладка керамическая", expectedTitle: "Керамическая вкладка или накладка на зуб" },
+			{ code: "A16.07.054.001", raw: "Имплантат", expectedTitle: "Установка дентального имплантата" },
 		];
 
 		const emojiRegex = /(\p{Extended_Pictographic}|\p{Emoji_Presentation})/gu;

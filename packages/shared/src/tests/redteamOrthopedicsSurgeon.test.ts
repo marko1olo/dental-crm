@@ -6,6 +6,7 @@ import {
 } from "../lab/labOrders.js";
 import { PROSTHETICS_REMOVABLE_804N_CATALOG } from "../pricelist/order804n/prostheticsRemovableCatalog.js";
 import { PROSTHETICS_FIXED_804N_CATALOG } from "../pricelist/order804n/prostheticsFixedCatalog.js";
+import { STOMX_ORTHOPEDICS_PROCEDURES } from "../clinical/clinicalPricelistOrthopedicsData.js";
 import {
 	generateExocadDentalProjectXml,
 	generateExocadConstructionInfoJson,
@@ -73,6 +74,21 @@ describe("Domain 25 Red Team Fixer Surgeon: Ортопедия, Мосты, CAD/
 		);
 		assert.ok(zirconiaPontic, "Должна присутствовать фасетка моста цирконий A16.07.005.004");
 		assert.match(zirconiaPontic.title, /циркони/i);
+
+		// Проверяем паритет клинического прайса ортопедии с SSOT prostheticsFixedCatalog.ts
+		for (const id of [644, 653]) {
+			const item = STOMX_ORTHOPEDICS_PROCEDURES.find((p) => p.id === id);
+			assert.equal(item?.code, "A16.07.005.004", `Позиция ${id} (цирконий) обязана иметь code .005.004`);
+			assert.equal(item?.code804n, "A16.07.005.004", `Позиция ${id} (цирконий) обязана иметь code804n .005.004`);
+		}
+		for (const id of [645, 646]) {
+			const item = STOMX_ORTHOPEDICS_PROCEDURES.find((p) => p.id === id);
+			assert.equal(item?.code, "A16.07.005.003", `Позиция ${id} (металлокерамика) обязана иметь code .005.003`);
+			assert.equal(item?.code804n, "A16.07.005.003", `Позиция ${id} (металлокерамика) обязана иметь code804n .005.003`);
+		}
+		const orthoConsult = STOMX_ORTHOPEDICS_PROCEDURES.find((p) => p.id === 656);
+		assert.equal(orthoConsult?.code, "B01.066.001", "Консультация ортопеда не может иметь code удаления A16.07.001");
+		assert.equal(orthoConsult?.code804n, "B01.066.001", "Консультация ортопеда не может иметь code804n удаления A16.07.001");
 	});
 
 	it("3. Экспорт параметров окклюзии и виртуального артикулятора в Exocad CAD/CAM", () => {

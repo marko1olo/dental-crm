@@ -53,7 +53,7 @@ describe("treatmentPlanMath — Форматирование и итоги эт�
 			{
 				id: "item-2",
 				name: "Анестезия инфильтрационная",
-				code804n: "B01.003.004.004",
+				code804n: "B01.003.004.005",
 				category: "Терапия",
 				stageKind: "stage_1_therapy",
 				unitPriceRub: 1200,
