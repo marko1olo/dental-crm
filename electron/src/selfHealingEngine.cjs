@@ -12,6 +12,7 @@ const { execFile } = require("node:child_process");
 const { promisify } = require("node:util");
 const { createDesktopLogger } = require("./desktopLogger.cjs");
 const { getWindowsSerialPorts } = require("./printerAndSerialBridge.cjs");
+const { writeBufferDurableSync } = require("./zeroBrickFleetGuard.cjs");
 
 const execFileAsync = promisify(execFile);
 const logger = createDesktopLogger("SelfHealingEngine");
@@ -112,13 +113,29 @@ function rebindUsbComPorts({ bindings = [], detectedPorts = [], pinpadIniPath } 
 				chipVendor: (pVid && KNOWN_KKT_USB_VENDORS[pVid]) || match.chipVendor || match.manufacturer || null,
 			});
 
-			if (binding.deviceRole === "pos_terminal" && pinpadIniPath && fs.existsSync(pinpadIniPath)) {
-				const rawIni = fs.readFileSync(pinpadIniPath, "utf8");
-				const portDigits = String(match.path).replace(/\D/g, "");
-				const updatedIni = /^ComPort=/im.test(rawIni)
-					? rawIni.replace(/^ComPort=.*/im, `ComPort=${portDigits}`)
-					: `${rawIni.trimEnd()}\r\nComPort=${portDigits}\r\n`;
-				fs.writeFileSync(pinpadIniPath, updatedIni, "utf8");
+			if (binding.deviceRole === "pos_terminal" && pinpadIniPath) {
+				let pinpadStat = null;
+				try {
+					pinpadStat = fs.lstatSync(pinpadIniPath);
+				} catch (statErr) {
+					const code = statErr && typeof statErr === "object" && "code" in statErr ? String(statErr.code) : "";
+					if (code !== "ENOENT") throw statErr;
+				}
+				if (pinpadStat) {
+					if (pinpadStat.isSymbolicLink() || !pinpadStat.isFile()) {
+						throw new Error(`Refusing to rewrite symlink or non-regular pinpad config: ${pinpadIniPath}`);
+					}
+					const rawIni = fs.readFileSync(pinpadIniPath, "utf8");
+					const existingMode = pinpadStat.mode & 0o777;
+					const portDigits = String(match.path).replace(/\D/g, "");
+					const updatedIni = /^ComPort=/im.test(rawIni)
+						? rawIni.replace(/^ComPort=.*/im, `ComPort=${portDigits}`)
+						: `${rawIni.trimEnd()}\r\nComPort=${portDigits}\r\n`;
+					writeBufferDurableSync(pinpadIniPath, updatedIni, {
+						mode: existingMode || 0o600,
+						encoding: "utf8",
+					});
+				}
 			}
 		}
 	}

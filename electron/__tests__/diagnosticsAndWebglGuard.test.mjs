@@ -69,11 +69,8 @@ test("journalRing enforces maxEntries FIFO, maxFileBytes cap, atomic JSONL write
 		// Symlink journal target must be refused during load/read
 		const symDir = makeTmpDir("dente-journal-sym-");
 		const outsideSecret = path.join(symDir, "outside.jsonl");
-		fs.writeFileSync(
-			outsideSecret,
-			`${JSON.stringify({ timestampIso: "2026-12-29T00:00:00.000Z", kind: "action", message: "OUTSIDE_SECRET" })}\n`,
-			"utf8",
-		);
+		const expectedOutsideText = `${JSON.stringify({ timestampIso: "2026-12-29T00:00:00.000Z", kind: "action", message: "OUTSIDE_SECRET" })}\n`;
+		fs.writeFileSync(outsideSecret, expectedOutsideText, "utf8");
 		const symLogsDir = path.join(symDir, "logs");
 		fs.mkdirSync(symLogsDir, { recursive: true });
 		const symJournalPath = path.join(symLogsDir, "journal-last.jsonl");
@@ -88,6 +85,11 @@ test("journalRing enforces maxEntries FIFO, maxFileBytes cap, atomic JSONL write
 			const symJournal = journalMod.createJournalRing({ userDataDir: symDir, flushDelayMs: 60_000 });
 			assert.deepEqual(symJournal.snapshot(), []);
 			assert.deepEqual(symJournal.readEntries(), []);
+			symJournal.push("action", "MUST_NOT_OVERWRITE_SYMLINK");
+			assert.equal(symJournal.flushSync().ok, false, "flushSync must refuse symlink journal target");
+			symJournal.clear();
+			assert.equal(fs.readFileSync(outsideSecret, "utf8"), expectedOutsideText, "clear() must never overwrite symlink target");
+			assert.equal(fs.lstatSync(symJournalPath).isSymbolicLink(), true, "symlink must not be replaced by flush/clear");
 			symJournal.dispose();
 		}
 
@@ -110,6 +112,33 @@ test("journalRing enforces maxEntries FIFO, maxFileBytes cap, atomic JSONL write
 			: [];
 		assert.deepEqual(failLogsFiles, [], "Failed journal flush must remove orphaned .tmp-* file");
 		failJournal.dispose();
+
+		// Durable SSOT writer retries transient EBUSY rename locks during journal flush
+		const ebusyDir = makeTmpDir("dente-journal-ebusy-");
+		const ebusyJournal = journalMod.createJournalRing({ userDataDir: ebusyDir, flushDelayMs: 60_000 });
+		ebusyJournal.push("action", "Retryable EBUSY entry");
+		const origRenameSync = fs.renameSync;
+		let renameAttempts = 0;
+		fs.renameSync = (from, to) => {
+			renameAttempts += 1;
+			if (renameAttempts === 1) {
+				const err = new Error("EBUSY: resource busy or locked");
+				err.code = "EBUSY";
+				throw err;
+			}
+			return origRenameSync(from, to);
+		};
+		try {
+			const retryRes = ebusyJournal.flushSync();
+			assert.equal(retryRes.ok, true);
+			assert.equal(renameAttempts, 2, "journalRing must reuse SSOT EBUSY rename retries");
+		} finally {
+			fs.renameSync = origRenameSync;
+		}
+		assert.deepEqual(fs.readdirSync(path.join(ebusyDir, "logs")), ["journal-last.jsonl"]);
+		ebusyJournal.dispose();
+		fs.rmSync(failFlushDir, { recursive: true, force: true });
+		fs.rmSync(ebusyDir, { recursive: true, force: true });
 
 		// Byte cap evicts oldest entries even when entry count < maxEntries
 		const byteCapped = journalMod.createJournalRing({

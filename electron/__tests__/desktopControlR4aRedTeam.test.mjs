@@ -115,6 +115,58 @@ test("RT-R2-24: Win32DesktopWorker launches via -ExecutionPolicy Bypass -File te
 	}
 });
 
+test("Win32DesktopWorker heals truncated cached .ps1 atomically and cleans up tmp on fsync failure", () => {
+	const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "dente-w32-atomic-"));
+	try {
+		const ps1Path = ensureWorkerScriptFile(tmpDir);
+		const expectedSize = Buffer.byteLength(WIN32_WORKER_SCRIPT, "utf8") + 3;
+		assert.equal(fs.statSync(ps1Path).size, expectedSize);
+
+		// Truncated/corrupted cached .ps1 must be atomically rewritten with full UTF-8 BOM payload
+		fs.writeFileSync(ps1Path, "", "utf8");
+		const healedPath = ensureWorkerScriptFile(tmpDir);
+		assert.equal(healedPath, ps1Path);
+		assert.equal(fs.statSync(healedPath).size, expectedSize);
+		assert.deepEqual([...readFileHeaderBytes(healedPath)], [0xef, 0xbb, 0xbf]);
+
+		// Fsync failure during atomic write must leave no orphaned .tmp-* file
+		const tmpFail = fs.mkdtempSync(path.join(os.tmpdir(), "dente-w32-fsyncfail-"));
+		const origFsyncSync = fs.fsyncSync;
+		fs.fsyncSync = () => {
+			throw new Error("SIMULATED_PS1_FSYNC_FAIL");
+		};
+		try {
+			assert.throws(() => ensureWorkerScriptFile(tmpFail), /SIMULATED_PS1_FSYNC_FAIL/);
+			assert.deepEqual(fs.readdirSync(tmpFail), []);
+		} finally {
+			fs.fsyncSync = origFsyncSync;
+			fs.rmSync(tmpFail, { recursive: true, force: true });
+		}
+
+		// Symlinked worker script path must be refused instead of executed or overwritten
+		const symDir = fs.mkdtempSync(path.join(os.tmpdir(), "dente-w32-sym-"));
+		const outsideTarget = path.join(symDir, "outside.ps1");
+		fs.writeFileSync(outsideTarget, "OUTSIDE_PS1", "utf8");
+		const symScriptPath = path.join(symDir, path.basename(ps1Path));
+		let symCreated = false;
+		try {
+			fs.symlinkSync(outsideTarget, symScriptPath, "file");
+			symCreated = true;
+		} catch (err) {
+			if (!err || (err.code !== "EPERM" && err.code !== "EACCES")) throw err;
+		}
+		try {
+			if (symCreated) {
+				assert.throws(() => ensureWorkerScriptFile(symDir), /symlink/i);
+			}
+		} finally {
+			fs.rmSync(symDir, { recursive: true, force: true });
+		}
+	} finally {
+		fs.rmSync(tmpDir, { recursive: true, force: true });
+	}
+});
+
 test("RT-R2-22: osControlBridge unpacks worker data and returns honest ok:false on found:false / focused:false / data.ok:false", async () => {
 	const spawns = [];
 	const worker = new Win32DesktopWorker({

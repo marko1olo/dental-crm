@@ -19,6 +19,7 @@ const path = require("node:path");
 const readline = require("node:readline");
 const { createDesktopLogger } = require("./desktopLogger.cjs");
 const { sharedProcessJobGuard } = require("./processJobObjectGuard.cjs");
+const { writeBufferDurableSync } = require("./zeroBrickFleetGuard.cjs");
 
 const logger = createDesktopLogger("Win32DesktopWorker");
 
@@ -291,24 +292,43 @@ function ensureWorkerScriptFile(tmpDir = os.tmpdir()) {
 		.digest("hex")
 		.slice(0, 16);
 	const scriptPath = path.join(tmpDir, `dente-win32-worker-${hash}.ps1`);
-	if (fs.existsSync(scriptPath)) {
-		return scriptPath;
-	}
-	const tmpPath = `${scriptPath}.tmp.${process.pid}.${Date.now()}.${crypto.randomBytes(4).toString("hex")}`;
-	// PowerShell 5.1 reads .ps1 without BOM as Windows-1251; write UTF-8 BOM atomically.
-	fs.writeFileSync(tmpPath, `\uFEFF${WIN32_WORKER_SCRIPT}`, "utf8");
+	const payload = `\uFEFF${WIN32_WORKER_SCRIPT}`;
+	const expectedBytes = Buffer.byteLength(payload, "utf8");
+	let existingStat = null;
 	try {
-		fs.renameSync(tmpPath, scriptPath);
-	} catch (err) {
-		try {
-			if (fs.existsSync(tmpPath)) fs.unlinkSync(tmpPath);
-		} catch (unlinkErr) {
-			logger.debug("Failed to remove temporary worker script file", {
-				tmpPath,
-				error: unlinkErr instanceof Error ? unlinkErr.message : String(unlinkErr),
+		existingStat = fs.lstatSync(scriptPath);
+	} catch (statErr) {
+		const code = statErr && typeof statErr === "object" && "code" in statErr ? String(statErr.code) : "";
+		if (code !== "ENOENT") {
+			logger.debug("Rewriting unreadable cached Win32 worker script file", {
+				scriptPath,
+				error: statErr instanceof Error ? statErr.message : String(statErr),
 			});
 		}
-		if (!fs.existsSync(scriptPath)) {
+	}
+	if (existingStat) {
+		if (existingStat.isSymbolicLink() || !existingStat.isFile()) {
+			throw new Error(`Refusing to execute or overwrite symlink/non-regular Win32 worker script: ${scriptPath}`);
+		}
+		if (existingStat.size === expectedBytes) {
+			return scriptPath;
+		}
+	}
+	try {
+		// PowerShell 5.1 reads .ps1 without BOM as Windows-1251; write UTF-8 BOM atomically.
+		writeBufferDurableSync(scriptPath, payload, { mode: 0o600, encoding: "utf8" });
+	} catch (err) {
+		let validExisting = false;
+		try {
+			const stat = fs.lstatSync(scriptPath);
+			validExisting = stat.isFile() && !stat.isSymbolicLink() && stat.size === expectedBytes;
+		} catch (statErr) {
+			logger.debug("No valid Win32 worker script present after write error", {
+				scriptPath,
+				error: statErr instanceof Error ? statErr.message : String(statErr),
+			});
+		}
+		if (!validExisting) {
 			throw err;
 		}
 	}

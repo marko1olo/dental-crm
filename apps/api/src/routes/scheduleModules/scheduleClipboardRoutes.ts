@@ -199,7 +199,7 @@ export async function registerScheduleClipboardRoutes(app: FastifyInstance) {
 					organizationId: orgId,
 					appointmentId: source.id,
 					patientName: source.patientName?.trim() || "Пациент не указан",
-					doctorName: source.doctorName?.trim() || "Врач не назначен",
+					doctorName: source.doctorName?.trim() || "",
 					serviceTitle,
 					durationMinutes,
 					clipboardStatus: "copied",

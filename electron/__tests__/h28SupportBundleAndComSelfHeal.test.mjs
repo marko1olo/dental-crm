@@ -223,6 +223,30 @@ test("H-28 Self-Healing Engine auto-discovers shifted KKT COM port, prevents emp
 		assert.equal(noFalseMatch.status, "healthy");
 		assert.equal(noFalseMatch.rebound.length, 0);
 
+		// Symlinked pinpad.ini must be refused instead of followed
+		const pinpadTarget = path.join(tmpDir, "outside_pinpad.ini");
+		fs.writeFileSync(pinpadTarget, "ComPort=1\r\n", "utf8");
+		const pinpadLink = path.join(tmpDir, "pinpad_link.ini");
+		let pinpadSymCreated = false;
+		try {
+			fs.symlinkSync(pinpadTarget, pinpadLink, "file");
+			pinpadSymCreated = true;
+		} catch (err) {
+			if (!err || (err.code !== "EPERM" && err.code !== "EACCES")) throw err;
+		}
+		if (pinpadSymCreated) {
+			assert.throws(
+				() =>
+					selfHealingEngine.rebindUsbComPorts({
+						bindings: [{ id: "pos-1", deviceRole: "pos_terminal", lastComPort: "COM1", usbVid: "2912" }],
+						detectedPorts: [{ path: "COM9", vendorId: "0x2912", productId: "0x000A" }],
+						pinpadIniPath: pinpadLink,
+					}),
+				/symlink/i,
+			);
+			assert.equal(fs.readFileSync(pinpadTarget, "utf8"), "ComPort=1\r\n");
+		}
+
 		// Protected pgdata directory must be rejected
 		const protectedRes = await selfHealingEngine.cleanupTempCacheAction({ tempCacheDir: pgDataDir });
 		assert.equal(protectedRes.status, "failed");

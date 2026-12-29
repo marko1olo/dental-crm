@@ -464,6 +464,30 @@ process.on("SIGTERM", () => srv.close(() => process.exit(0)));
 	}
 });
 
+test("PG18 applyHddPostgresConfig writes postgresql.conf atomically and leaves no tmp on fsync failure", () => {
+	const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "dente-pgconf-atomic-"));
+	const tmpConf = path.join(tmpDir, "postgresql.conf");
+	fs.writeFileSync(tmpConf, "port = 5432\n", "utf8");
+	const origFsyncSync = fs.fsyncSync;
+	let fsyncCalls = 0;
+	fs.fsyncSync = (fd) => {
+		fsyncCalls += 1;
+		if (fsyncCalls === 2) {
+			throw new Error("SIMULATED_PGCONF_FSYNC_FAIL");
+		}
+		return origFsyncSync(fd);
+	};
+	try {
+		assert.throws(() => pg18Manager.applyHddPostgresConfig(tmpDir, { port: 5438 }), /SIMULATED_PGCONF_FSYNC_FAIL/);
+		assert.equal(parsePgConfKeyValues(tmpConf).includeDirectives, 0);
+		assert.equal(parsePgConfKeyValues(tmpConf).entries.get("port"), "5432");
+		assert.deepEqual(fs.readdirSync(tmpDir).sort(), ["dente-hdd.conf", "postgresql.conf"]);
+	} finally {
+		fs.fsyncSync = origFsyncSync;
+		fs.rmSync(tmpDir, { recursive: true, force: true });
+	}
+});
+
 test("Wave B6 atomic updater requires pre-update backup, writes flag, and auto-recovers PGDATA when post-update health fails", async () => {
 	const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "dente-b6-upd-"));
 	const userDataDir = path.join(tmpDir, "userData");

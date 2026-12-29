@@ -231,7 +231,7 @@ export async function aggregatePipelineData(
 				patientName: p.patientName?.trim() || "",
 				patientPhone: p.patientPhone || null,
 				doctorId: p.doctorId || null,
-				doctorName: p.doctorName || "Врач не назначен",
+				doctorName: p.doctorName?.trim() || "",
 				totalPriceRub: kopecksToRubles(grossKopecks),
 				discountRub: kopecksToRubles(discKopecks),
 				netTotalRub: kopecksToRubles(netKopecks),

@@ -47,8 +47,11 @@ export async function dispatchPatientArrivedIntercom(
 		);
 
 		const patientName = apptMeta?.patientName?.trim() || "";
-		const doctorName = apptMeta?.doctorName || "Врач";
+		const doctorName = apptMeta?.doctorName?.trim() || "";
 		const chairName = apptMeta?.chairName || "Кабинет";
+		const doctorSuffix = doctorName
+			? ` Назначен к: ${doctorName} (${chairName}).`
+			: ` Кабинет: ${chairName}.`;
 
 		await ensureDefaultStaffChannels(orgId, tx);
 
@@ -71,8 +74,8 @@ export async function dispatchPatientArrivedIntercom(
 				senderRole,
 				messageType: "intercom_ping",
 				content: patientName
-					? `🛎️ Пациент ${patientName} прибыл в холл клиники и ожидает приёма. Назначен к: ${doctorName} (${chairName}).`
-					: `🛎️ Пациент прибыл в холл клиники и ожидает приёма. Назначен к: ${doctorName} (${chairName}).`,
+					? `🛎️ Пациент ${patientName} прибыл в холл клиники и ожидает приёма.${doctorSuffix}`
+					: `🛎️ Пациент прибыл в холл клиники и ожидает приёма.${doctorSuffix}`,
 				tx,
 				urgency: "urgent",
 				intercomPreset: "patient_arrived",
@@ -105,7 +108,7 @@ export async function dispatchPatientArrivedIntercom(
 				type: "INTERCOM_PING",
 				payload: {
 					ping: {
-						content: `🛎️ Пациент ${patientName} прибыл в холл клиники (${doctorName})`,
+						content: `🛎️ Пациент${patientName ? ` ${patientName}` : ""} прибыл в холл клиники${doctorName ? ` (${doctorName})` : ` (${chairName})`}`,
 						urgency: "urgent",
 						intercomPreset: "patient_arrived",
 						patientAttachment: {

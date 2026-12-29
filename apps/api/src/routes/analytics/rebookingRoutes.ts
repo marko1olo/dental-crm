@@ -374,7 +374,7 @@ export async function registerRebookingRoutes(app: FastifyInstance) {
 						attributionReason = calc.attributionReason;
 					}
 
-					const doctorName = visit.doctorName || candidateAppt.doctorName || "Врач у кресла";
+					const doctorName = visit.doctorName?.trim() || candidateAppt.doctorName?.trim() || "";
 					const rebookedBy =
 						creditedRole === "doctor" ? doctorName : "Администратор / Ресепшен";
 
@@ -478,7 +478,7 @@ export async function registerRebookingRoutes(app: FastifyInstance) {
 			// Инициализируем врачей из завершённых визитов
 			for (const visit of completedVisits) {
 				const docId = visit.doctorUserId || "unassigned";
-				const docName = visit.doctorName || "Врач без назначения";
+				const docName = visit.doctorName?.trim() || "";
 				const specialty = formatDoctorSpecialty(visit.doctorSpecialties);
 
 				if (!doctorsMap.has(docId)) {
@@ -509,7 +509,7 @@ export async function registerRebookingRoutes(app: FastifyInstance) {
 					} else {
 						doctorsMap.set(docId, {
 							staffId: rec.doctorId ?? null,
-							staffName: rec.rebookedBy || rec.doctorName || "Врач у кресла",
+							staffName: rec.rebookedBy?.trim() || rec.doctorName?.trim() || "",
 							role: "doctor",
 							specialty: rec.specialty ?? "",
 							completedVisitsCount: 0,

@@ -8,6 +8,7 @@ const os = require("node:os");
 const path = require("node:path");
 const { promisify } = require("node:util");
 const { createDesktopLogger } = require("./desktopLogger.cjs");
+const { writeBufferDurableSync } = require("./zeroBrickFleetGuard.cjs");
 
 const execFileAsync = promisify(execFile);
 const logger = createDesktopLogger("ImagingExchangeProtocols");
@@ -68,11 +69,20 @@ function decodeCp1251Buffer(buf) {
 }
 
 function writeBridgeTextFile(filePath, content, encoding = "cp1251") {
+	try {
+		const stat = fs.lstatSync(filePath);
+		if (stat.isSymbolicLink() || !stat.isFile()) {
+			throw new Error(`Refusing to overwrite symlink or non-regular imaging bridge file: ${filePath}`);
+		}
+	} catch (err) {
+		const code = err && typeof err === "object" && "code" in err ? String(err.code) : "";
+		if (code !== "ENOENT") throw err;
+	}
 	if (String(encoding).toLowerCase() === "utf8") {
-		fs.writeFileSync(filePath, content, "utf8");
+		writeBufferDurableSync(filePath, content, { mode: 0o600, encoding: "utf8" });
 		return;
 	}
-	fs.writeFileSync(filePath, encodeCp1251Buffer(content));
+	writeBufferDurableSync(filePath, encodeCp1251Buffer(content), { mode: 0o600 });
 }
 
 function escapeXmlAttr(value) {
@@ -319,7 +329,7 @@ function launchSlidaExport({ vendor, targetDir, patient, format = "ini", sifiled
 
 		xmlContent = generateVatechLinkageXml(patient);
 		xmlPath = path.join(outDir, "linkage.xml");
-		fs.writeFileSync(xmlPath, xmlContent, "utf8");
+		writeBridgeTextFile(xmlPath, xmlContent, "utf8");
 	} else if (vendor === "planmeca" && format === "xml") {
 		fileName = "RomexisLink.xml";
 		content = `<?xml version="1.0" encoding="UTF-8"?>
@@ -828,7 +838,7 @@ async function launchCliBridge({ vendor, exePath, patient, outputDir, extraArgs,
 	if (activeVendor === "vatech") {
 		fs.mkdirSync(bridgeWorkDir, { recursive: true });
 		linkageXmlPath = path.join(bridgeWorkDir, "linkage.xml");
-		fs.writeFileSync(linkageXmlPath, generateVatechLinkageXml(patientPayload), "utf8");
+		writeBridgeTextFile(linkageXmlPath, generateVatechLinkageXml(patientPayload), "utf8");
 	} else if (activeVendor === "genoray") {
 		fs.mkdirSync(bridgeWorkDir, { recursive: true });
 		importIniPath = path.join(bridgeWorkDir, "import.ini");

@@ -9,11 +9,11 @@
  *   - Atomic durability (tmp -> fsync -> close -> rename) and `.unref()` coalesced flush timer.
  */
 
-const crypto = require("node:crypto");
 const fs = require("node:fs");
 const path = require("node:path");
 const { createDesktopLogger } = require("../desktopLogger.cjs");
 const { scrubSupportText, scrubSupportValue } = require("../supportBundleBuilder.cjs");
+const { writeBufferDurableSync } = require("../zeroBrickFleetGuard.cjs");
 
 const logger = createDesktopLogger("DiagnosticJournal");
 
@@ -69,39 +69,23 @@ function sanitizeJournalEntry(kind, message, meta, maxMessageChars = DEFAULT_MAX
 	return entry;
 }
 
-function writeTextAtomicSync(filePath, content) {
-	const dir = path.dirname(filePath);
-	fs.mkdirSync(dir, { recursive: true });
-	const tmpPath = `${filePath}.tmp-${process.pid}-${Date.now()}-${crypto.randomBytes(6).toString("hex")}`;
-	let fd = null;
+function assertRegularFileOrMissingSync(filePath, scopeLabel) {
 	try {
-		fd = fs.openSync(tmpPath, "w", 0o600);
-		fs.writeSync(fd, content, 0, "utf8");
-		fs.fsyncSync(fd);
-		fs.closeSync(fd);
-		fd = null;
-		fs.renameSync(tmpPath, filePath);
+		const stat = fs.lstatSync(filePath);
+		if (stat.isSymbolicLink() || !stat.isFile()) {
+			throw new Error(`Refusing to overwrite symlink or non-regular ${scopeLabel}: ${filePath}`);
+		}
+		return stat;
 	} catch (err) {
-		if (fd !== null) {
-			try {
-				fs.closeSync(fd);
-			} catch (closeErr) {
-				logger.warn("Failed to close journal temp descriptor", {
-					error: closeErr instanceof Error ? closeErr.message : String(closeErr),
-				});
-			}
-		}
-		if (fs.existsSync(tmpPath)) {
-			try {
-				fs.unlinkSync(tmpPath);
-			} catch (unlinkErr) {
-				logger.warn("Failed to remove journal temp file", {
-					error: unlinkErr instanceof Error ? unlinkErr.message : String(unlinkErr),
-				});
-			}
-		}
+		const code = err && typeof err === "object" && "code" in err ? String(err.code) : "";
+		if (code === "ENOENT") return null;
 		throw err;
 	}
+}
+
+function flushTargetSync(targetPath, serialized) {
+	assertRegularFileOrMissingSync(targetPath, "diagnostic journal file");
+	writeBufferDurableSync(targetPath, serialized, { mode: 0o600, encoding: "utf8" });
 }
 
 function parseJsonlEntries(rawText) {
@@ -202,7 +186,7 @@ function createJournalRing({
 			return { ok: true, filePath: null, entryCount: entries.length, bytes: Buffer.byteLength(serialized, "utf8") };
 		}
 		try {
-			writeTextAtomicSync(targetPath, serialized);
+			flushTargetSync(targetPath, serialized);
 			dirty = false;
 			return { ok: true, filePath: targetPath, entryCount: entries.length, bytes: Buffer.byteLength(serialized, "utf8") };
 		} catch (err) {
@@ -260,9 +244,12 @@ function createJournalRing({
 		cancelTimer();
 		entries.length = 0;
 		dirty = false;
-		if (targetPath && fs.existsSync(targetPath)) {
+		if (targetPath) {
 			try {
-				writeTextAtomicSync(targetPath, "");
+				const stat = assertRegularFileOrMissingSync(targetPath, "diagnostic journal file");
+				if (stat) {
+					writeBufferDurableSync(targetPath, "", { mode: 0o600, encoding: "utf8" });
+				}
 			} catch (err) {
 				logger.warn("Failed to clear diagnostic journal file", {
 					error: err instanceof Error ? err.message : String(err),

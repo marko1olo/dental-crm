@@ -15,7 +15,6 @@ import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
 import type { FastifyInstance } from "fastify";
 import { and, eq } from "drizzle-orm";
-import { db } from "../../db/client.js";
 import {
 	appointments,
 	organizations,
@@ -81,19 +80,21 @@ describe("Treatment Pipeline Coordinator & Reactive Recall Synchronization", () 
 		await app.ready();
 
 		try {
-			await db.delete(patientRecalls).where(eq(patientRecalls.organizationId, ORG_ID));
+			await withFixtureTenant(ORG_ID, async (tx) => {
+				await tx.delete(patientRecalls).where(eq(patientRecalls.organizationId, ORG_ID));
+			});
 			await purgeFixtureOrganizations([ORG_ID]);
 
-			await withFixtureTenant(ORG_ID, async () => {
+			await withFixtureTenant(ORG_ID, async (tx) => {
 				// Seed Organization, Doctor, Patient
-				await db
+				await tx
 					.insert(organizations)
 					.values({
 						id: ORG_ID,
 						name: "Клиника ДЕНТЕ Тест",
 					})
 					.onConflictDoNothing();
-				await db
+				await tx
 					.insert(users)
 					.values({
 						id: DOCTOR_ID,
@@ -103,7 +104,7 @@ describe("Treatment Pipeline Coordinator & Reactive Recall Synchronization", () 
 						isActive: true,
 					})
 					.onConflictDoNothing();
-				await db
+				await tx
 					.insert(patients)
 					.values({
 						id: PATIENT_ID,
@@ -114,7 +115,7 @@ describe("Treatment Pipeline Coordinator & Reactive Recall Synchronization", () 
 					.onConflictDoNothing();
 
 				// Plan 1: Approved plan without appointments booked (categorized in 'no_appointment')
-				await db.insert(treatmentPlans).values({
+				await tx.insert(treatmentPlans).values({
 					id: PLAN_1_ID,
 					organizationId: ORG_ID,
 					patientId: PATIENT_ID,
@@ -127,7 +128,7 @@ describe("Treatment Pipeline Coordinator & Reactive Recall Synchronization", () 
 				});
 
 				// Plan 2: Approved plan (no_appointment initially)
-				await db.insert(treatmentPlans).values({
+				await tx.insert(treatmentPlans).values({
 					id: PLAN_2_ID,
 					organizationId: ORG_ID,
 					patientId: PATIENT_ID,
@@ -147,7 +148,9 @@ describe("Treatment Pipeline Coordinator & Reactive Recall Synchronization", () 
 
 	after(async () => {
 		try {
-			await db.delete(patientRecalls).where(eq(patientRecalls.organizationId, ORG_ID));
+			await withFixtureTenant(ORG_ID, async (tx) => {
+				await tx.delete(patientRecalls).where(eq(patientRecalls.organizationId, ORG_ID));
+			});
 			await purgeFixtureOrganizations([ORG_ID]);
 		} catch (cleanupErr) {
 			console.error("Fixture cleanup failure:", cleanupErr);
@@ -175,6 +178,9 @@ describe("Treatment Pipeline Coordinator & Reactive Recall Synchronization", () 
 		// Both Plan 1 (approved) and Plan 2 (approved) have no appointments booked yet
 		// So they should be categorized in 'no_appointment'
 		assert.ok(body.pipeline.no_appointment.length >= 2);
+		for (const card of body.pipeline.no_appointment) {
+			assert.equal(card.doctorName, "", "Unassigned treatment plan must emit empty doctorName, never phantom placeholder");
+		}
 		assert.ok(body.summary.counts.total >= 2);
 		assert.equal(body.summary.totalsKopecks.no_appointment, 5_850_000);
 		assert.equal(body.summary.totalsKopecks.total, 5_850_000);
@@ -186,28 +192,32 @@ describe("Treatment Pipeline Coordinator & Reactive Recall Synchronization", () 
 		const now = new Date();
 
 		// 1. Create a pending recall in DB
-		const [initialRecall] = await db
-			.insert(patientRecalls)
-			.values({
-				organizationId: ORG_ID,
-				patientId: PATIENT_ID,
-				reason: "Плановый профилактический осмотр и гигиена",
-				cohortType: "hygiene_therapy",
-				status: "pending",
-				dueDate: new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000), // +7 days
-			})
-			.returning({ id: patientRecalls.id });
+		const [initialRecall] = await withFixtureTenant(ORG_ID, async (tx) =>
+			tx
+				.insert(patientRecalls)
+				.values({
+					organizationId: ORG_ID,
+					patientId: PATIENT_ID,
+					reason: "Плановый профилактический осмотр и гигиена",
+					cohortType: "hygiene_therapy",
+					status: "pending",
+					dueDate: new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000), // +7 days
+				})
+				.returning({ id: patientRecalls.id }),
+		);
 
 		assert.ok(initialRecall?.id);
 
 		// 2. Create appointment in DB (just as createAppointmentInDb does in real flow)
-		await db.insert(appointments).values({
-			id: apptId,
-			organizationId: ORG_ID,
-			patientId: PATIENT_ID,
-			startsAt: now,
-			endsAt: new Date(now.getTime() + 30 * 60 * 1000),
-			status: "planned",
+		await withFixtureTenant(ORG_ID, async (tx) => {
+			await tx.insert(appointments).values({
+				id: apptId,
+				organizationId: ORG_ID,
+				patientId: PATIENT_ID,
+				startsAt: now,
+				endsAt: new Date(now.getTime() + 30 * 60 * 1000),
+				status: "planned",
+			});
 		});
 
 		// Simulate appointment creation hook -> pending recall moves to 'scheduled'
@@ -217,36 +227,44 @@ describe("Treatment Pipeline Coordinator & Reactive Recall Synchronization", () 
 			reason: "Профгигиена и осмотр",
 		});
 
-		const [scheduledRecall] = await db
-			.select({ status: patientRecalls.status, scheduledAppointmentId: patientRecalls.scheduledAppointmentId })
-			.from(patientRecalls)
-			.where(eq(patientRecalls.id, initialRecall.id));
+		const [scheduledRecall] = await withFixtureTenant(ORG_ID, async (tx) =>
+			tx
+				.select({ status: patientRecalls.status, scheduledAppointmentId: patientRecalls.scheduledAppointmentId })
+				.from(patientRecalls)
+				.where(eq(patientRecalls.id, initialRecall.id)),
+		);
 
 		assert.equal(scheduledRecall?.status, "scheduled");
 		assert.equal(scheduledRecall?.scheduledAppointmentId, apptId);
 
 		// 3. Update appointment in DB to completed
-		await db
-			.update(appointments)
-			.set({ status: "completed" })
-			.where(eq(appointments.id, apptId));
+		await withFixtureTenant(ORG_ID, async (tx) => {
+			await tx
+				.update(appointments)
+				.set({ status: "completed" })
+				.where(eq(appointments.id, apptId));
+		});
 
 		// 4. Simulate appointment completed -> recall moves to 'completed' & new recall scheduled (+180 days)
 		await syncRecallOnAppointmentCompleted(ORG_ID, apptId);
 
-		const [completedRecall] = await db
-			.select({ status: patientRecalls.status, completedAt: patientRecalls.completedAt })
-			.from(patientRecalls)
-			.where(eq(patientRecalls.id, initialRecall.id));
+		const [completedRecall] = await withFixtureTenant(ORG_ID, async (tx) =>
+			tx
+				.select({ status: patientRecalls.status, completedAt: patientRecalls.completedAt })
+				.from(patientRecalls)
+				.where(eq(patientRecalls.id, initialRecall.id)),
+		);
 
 		assert.equal(completedRecall?.status, "completed");
 		assert.ok(completedRecall?.completedAt);
 
 		// Verify new pending recall was created with dueDate approximately +180 days
-		const allRecalls = await db
-			.select({ id: patientRecalls.id, status: patientRecalls.status, dueDate: patientRecalls.dueDate })
-			.from(patientRecalls)
-			.where(eq(patientRecalls.patientId, PATIENT_ID));
+		const allRecalls = await withFixtureTenant(ORG_ID, async (tx) =>
+			tx
+				.select({ id: patientRecalls.id, status: patientRecalls.status, dueDate: patientRecalls.dueDate })
+				.from(patientRecalls)
+				.where(eq(patientRecalls.patientId, PATIENT_ID)),
+		);
 
 		const newPending = allRecalls.find((r) => r.status === "pending" && r.id !== initialRecall.id);
 		assert.ok(newPending, "New pending recall must be automatically scheduled in +180 days");
@@ -271,8 +289,8 @@ describe("Treatment Pipeline Coordinator & Reactive Recall Synchronization", () 
 		assert.equal(b1.status, "Active");
 
 		// Verify in DB
-		const [planInDb1] = await withFixtureTenant(ORG_ID, async () =>
-			db
+		const [planInDb1] = await withFixtureTenant(ORG_ID, async (tx) =>
+			tx
 				.select({ status: treatmentPlans.status })
 				.from(treatmentPlans)
 				.where(eq(treatmentPlans.id, PLAN_2_ID)),
@@ -294,8 +312,8 @@ describe("Treatment Pipeline Coordinator & Reactive Recall Synchronization", () 
 		assert.equal(b2.success, true);
 		assert.equal(b2.status, "Completed");
 
-		const [planInDb2] = await withFixtureTenant(ORG_ID, async () =>
-			db
+		const [planInDb2] = await withFixtureTenant(ORG_ID, async (tx) =>
+			tx
 				.select({ status: treatmentPlans.status, curatorFunnelStage: treatmentPlans.curatorFunnelStage })
 				.from(treatmentPlans)
 				.where(eq(treatmentPlans.id, PLAN_2_ID)),
@@ -317,8 +335,8 @@ describe("Treatment Pipeline Coordinator & Reactive Recall Synchronization", () 
 		const b3 = JSON.parse(res3.payload);
 		assert.equal(b3.newStage, "in_progress_abandoned");
 
-		const [planInDb3] = await withFixtureTenant(ORG_ID, async () =>
-			db
+		const [planInDb3] = await withFixtureTenant(ORG_ID, async (tx) =>
+			tx
 				.select({ status: treatmentPlans.status, curatorFunnelStage: treatmentPlans.curatorFunnelStage })
 				.from(treatmentPlans)
 				.where(eq(treatmentPlans.id, PLAN_2_ID)),
@@ -343,29 +361,31 @@ describe("Treatment Pipeline Coordinator & Reactive Recall Synchronization", () 
 		const pastDate = new Date(Date.now() - 21 * 24 * 60 * 60 * 1000); // 21 days ago
 
 		// Seed Patient 3 and Plan 3 without appointments: Approved 21 days ago
-		await db
-			.insert(patients)
-			.values({
-				id: PATIENT_3_ID,
-				organizationId: ORG_ID,
-				fullName: "Николаев Роман Игоревич",
-				phone: "+7 (999) 777-88-99",
-			})
-			.onConflictDoNothing();
+		await withFixtureTenant(ORG_ID, async (tx) => {
+			await tx
+				.insert(patients)
+				.values({
+					id: PATIENT_3_ID,
+					organizationId: ORG_ID,
+					fullName: "Николаев Роман Игоревич",
+					phone: "+7 (999) 777-88-99",
+				})
+				.onConflictDoNothing();
 
-		await db.insert(treatmentPlans).values({
-			id: PLAN_3_ID,
-			organizationId: ORG_ID,
-			patientId: PATIENT_3_ID,
-			name: "Имплантация и протезирование",
-			title: "Имплантация и протезирование",
-			status: "Approved",
-			approvedAt: pastDate,
-			updatedAt: pastDate,
-			createdAt: pastDate,
-			totalPrice: "85000.00",
-			totalPriceKopecks: 8_500_000n,
-			planDiscountKopecks: 0n,
+			await tx.insert(treatmentPlans).values({
+				id: PLAN_3_ID,
+				organizationId: ORG_ID,
+				patientId: PATIENT_3_ID,
+				name: "Имплантация и протезирование",
+				title: "Имплантация и протезирование",
+				status: "Approved",
+				approvedAt: pastDate,
+				updatedAt: pastDate,
+				createdAt: pastDate,
+				totalPrice: "85000.00",
+				totalPriceKopecks: 8_500_000n,
+				planDiscountKopecks: 0n,
+			});
 		});
 
 		// Trigger batch dropout check (threshold = 14 days)
@@ -384,42 +404,46 @@ describe("Treatment Pipeline Coordinator & Reactive Recall Synchronization", () 
 		assert.ok(body.data.tasksCreated >= 1);
 
 		// Verify task in patientRecalls
-		const recallsInDb = await db
-			.select()
-			.from(patientRecalls)
-			.where(
-				and(
-					eq(patientRecalls.organizationId, ORG_ID),
-					eq(patientRecalls.patientId, PATIENT_3_ID),
-					eq(patientRecalls.cohortType, "treatment_plan_followup"),
+		const recallsInDb = await withFixtureTenant(ORG_ID, async (tx) =>
+			tx
+				.select()
+				.from(patientRecalls)
+				.where(
+					and(
+						eq(patientRecalls.organizationId, ORG_ID),
+						eq(patientRecalls.patientId, PATIENT_3_ID),
+						eq(patientRecalls.cohortType, "treatment_plan_followup"),
+					),
 				),
-			);
+		);
 		assert.ok(recallsInDb.length >= 1, "At least one recall task must be created for dropout plan");
 		assert.equal(recallsInDb[0]?.status, "pending");
 	});
 
 	test("8. POST /api/v1/treatment-plans/:id/create-dropout-recall — 1-click single recall task with deduplication", async () => {
 		// Seed Patient 2 and Plan 4
-		await db
-			.insert(patients)
-			.values({
-				id: PATIENT_2_ID,
-				organizationId: ORG_ID,
-				fullName: "Васильева Елена Павловна",
-				phone: "+7 (999) 111-22-33",
-			})
-			.onConflictDoNothing();
+		await withFixtureTenant(ORG_ID, async (tx) => {
+			await tx
+				.insert(patients)
+				.values({
+					id: PATIENT_2_ID,
+					organizationId: ORG_ID,
+					fullName: "Васильева Елена Павловна",
+					phone: "+7 (999) 111-22-33",
+				})
+				.onConflictDoNothing();
 
-		await db.insert(treatmentPlans).values({
-			id: PLAN_4_ID,
-			organizationId: ORG_ID,
-			patientId: PATIENT_2_ID,
-			name: "Ортодонтическое лечение",
-			title: "Ортодонтическое лечение",
-			status: "Approved",
-			totalPrice: "115000.00",
-			totalPriceKopecks: 11_500_000n,
-			planDiscountKopecks: 500_000n,
+			await tx.insert(treatmentPlans).values({
+				id: PLAN_4_ID,
+				organizationId: ORG_ID,
+				patientId: PATIENT_2_ID,
+				name: "Ортодонтическое лечение",
+				title: "Ортодонтическое лечение",
+				status: "Approved",
+				totalPrice: "115000.00",
+				totalPriceKopecks: 11_500_000n,
+				planDiscountKopecks: 500_000n,
+			});
 		});
 
 		// First creation: success 200

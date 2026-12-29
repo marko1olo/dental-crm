@@ -10,6 +10,7 @@ const path = require("node:path");
 const { execFile } = require("node:child_process");
 const { promisify } = require("node:util");
 const { createDesktopLogger } = require("./desktopLogger.cjs");
+const { writeBufferDurableSync } = require("./zeroBrickFleetGuard.cjs");
 
 const execFileAsync = promisify(execFile);
 const logger = createDesktopLogger("PrinterSerialBridge");
@@ -475,7 +476,7 @@ async function printRawSpoolerBytes(
 	const runExecFile = typeof deps.execFileAsyncFn === "function" ? deps.execFileAsyncFn : execFileAsync;
 	const tempFile = path.join(os.tmpdir(), `dente_raw_${crypto.randomBytes(6).toString("hex")}.bin`);
 	try {
-		fs.writeFileSync(tempFile, buf);
+		writeBufferDurableSync(tempFile, buf, { mode: 0o600 });
 		await runExecFile(
 			"powershell.exe",
 			["-NoProfile", "-NonInteractive", "-Command", WIN32_RAW_WRITEPRINTER_PS],
@@ -504,12 +505,15 @@ async function printRawSpoolerBytes(
 		};
 	} finally {
 		try {
-			if (fs.existsSync(tempFile)) fs.unlinkSync(tempFile);
+			fs.unlinkSync(tempFile);
 		} catch (unlinkErr) {
-			logger.debug("Failed to remove temporary RAW print spool file", {
-				tempFile,
-				error: unlinkErr instanceof Error ? unlinkErr.message : String(unlinkErr),
-			});
+			const code = unlinkErr && typeof unlinkErr === "object" && "code" in unlinkErr ? String(unlinkErr.code) : "";
+			if (code !== "ENOENT") {
+				logger.debug("Failed to remove temporary RAW print spool file", {
+					tempFile,
+					error: unlinkErr instanceof Error ? unlinkErr.message : String(unlinkErr),
+				});
+			}
 		}
 	}
 }

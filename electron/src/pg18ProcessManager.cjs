@@ -12,6 +12,7 @@ const path = require("node:path");
 const { execFile } = require("node:child_process");
 const { createDesktopLogger } = require("./desktopLogger.cjs");
 const { isProcessAlive } = require("./processJobObjectGuard.cjs");
+const { writeBufferDurableSync } = require("./zeroBrickFleetGuard.cjs");
 
 const logger = createDesktopLogger("Pg18ProcessManager");
 
@@ -216,18 +217,40 @@ function buildHddPostgresConfigText({
 	].join("\n");
 }
 
+function assertRegularFileOrMissingSync(filePath, label) {
+	try {
+		const stat = fs.lstatSync(filePath);
+		if (stat.isSymbolicLink() || !stat.isFile()) {
+			throw new Error(`Refusing symlink or non-regular ${label}: ${filePath}`);
+		}
+		return stat;
+	} catch (err) {
+		const code = err && typeof err === "object" && "code" in err ? String(err.code) : "";
+		if (code === "ENOENT") return null;
+		throw err;
+	}
+}
+
 function applyHddPostgresConfig(pgDataDir, options = {}) {
 	if (!pgDataDir) throw new Error("pgDataDir is required to apply PostgreSQL config");
 	fs.mkdirSync(pgDataDir, { recursive: true });
 	const hddConfPath = path.join(pgDataDir, HDD_CONF_FILE_NAME);
-	fs.writeFileSync(hddConfPath, buildHddPostgresConfigText(options), "utf8");
+	assertRegularFileOrMissingSync(hddConfPath, HDD_CONF_FILE_NAME);
+	writeBufferDurableSync(hddConfPath, buildHddPostgresConfigText(options), {
+		mode: 0o600,
+		encoding: "utf8",
+	});
 
 	const mainConfPath = path.join(pgDataDir, "postgresql.conf");
-	if (fs.existsSync(mainConfPath)) {
+	const mainConfStat = assertRegularFileOrMissingSync(mainConfPath, "postgresql.conf");
+	if (mainConfStat) {
 		const existing = fs.readFileSync(mainConfPath, "utf8");
 		if (!existing.includes(HDD_CONF_FILE_NAME)) {
 			const separator = existing.endsWith("\n") ? "" : "\n";
-			fs.writeFileSync(mainConfPath, `${existing}${separator}${HDD_CONF_INCLUDE_LINE}\n`, "utf8");
+			writeBufferDurableSync(mainConfPath, `${existing}${separator}${HDD_CONF_INCLUDE_LINE}\n`, {
+				mode: 0o600,
+				encoding: "utf8",
+			});
 		}
 	}
 	return hddConfPath;
@@ -272,7 +295,7 @@ async function initializePg18Cluster({
 		path.dirname(pgDataDir),
 		`.pginit-${process.pid}-${crypto.randomBytes(6).toString("hex")}.tmp`,
 	);
-	fs.writeFileSync(pwFile, `${pgPassword}\n`, { encoding: "utf8", mode: 0o600 });
+	writeBufferDurableSync(pwFile, `${pgPassword}\n`, { encoding: "utf8", mode: 0o600 });
 
 	try {
 		await execFn(
@@ -289,12 +312,15 @@ async function initializePg18Cluster({
 		);
 	} finally {
 		try {
-			if (fs.existsSync(pwFile)) fs.unlinkSync(pwFile);
+			fs.unlinkSync(pwFile);
 		} catch (unlinkErr) {
-			logger.warn("Failed to remove temporary initdb password file", {
-				pwFile,
-				error: unlinkErr instanceof Error ? unlinkErr.message : String(unlinkErr),
-			});
+			const code = unlinkErr && typeof unlinkErr === "object" && "code" in unlinkErr ? String(unlinkErr.code) : "";
+			if (code !== "ENOENT") {
+				logger.warn("Failed to remove temporary initdb password file", {
+					pwFile,
+					error: unlinkErr instanceof Error ? unlinkErr.message : String(unlinkErr),
+				});
+			}
 		}
 	}
 }
