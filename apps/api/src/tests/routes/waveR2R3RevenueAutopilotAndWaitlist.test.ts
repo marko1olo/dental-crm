@@ -1100,7 +1100,6 @@ describe("Wave R2+R3 Revenue Autopilot, Gap-Filler, Reputation Shield & FORCE RL
 			setZtlAlerts: () => undefined,
 			setEmrAlerts: () => undefined,
 			setRetentionSummaries: () => undefined,
-			setSomaticAlerts: () => undefined,
 			setSanpinDigests: () => undefined,
 		});
 		const digestJob = jobs.find((j) => j.name === "owner_evening_digest");

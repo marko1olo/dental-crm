@@ -28,6 +28,7 @@ import { TelegramTokenVault } from "../../services/telegram/TelegramTokenVault.j
 import { signToken, verifyCredential } from "../../utils/cryptoHelper.js";
 import { hashTelegramChatFingerprint } from "../../utils/telegramChatHash.js";
 import { bookingVerificationEngine } from "../publicBooking/smsVerificationAndSpamGate.js";
+import { formatDoctorSpecialtyLabelForCda } from "../egisz/helpers.js";
 import { extractPortalPatient } from "../portal/portalAuthStore.js";
 import { PORTAL_TOKEN_KIND, PORTAL_TOKEN_TTL_SECONDS } from "../portal/types.js";
 import { calculateAvailableSlots } from "../publicBooking/bookingModules/publicBookingSlotEngine.js";
@@ -228,6 +229,17 @@ function getAdministrativeProfile(profile: unknown): TelegramPatientAdministrati
 		return out;
 	}
 	return {};
+}
+
+function formatDoctorSpecialtyLabelForWebApp(raw: unknown): string | null {
+	const normalized = Array.isArray(raw)
+		? raw.map((item) => (typeof item === "string" && item.trim() === "general" ? "universal" : item))
+		: typeof raw === "string" && raw.trim() === "general"
+			? "universal"
+			: raw;
+	const label = formatDoctorSpecialtyLabelForCda(normalized);
+	if (!label) return null;
+	return label.charAt(0).toUpperCase() + label.slice(1);
 }
 
 /**
@@ -443,14 +455,24 @@ export async function registerTelegramWebAppSessionRoutes(
 
 				// 4. Если пациент не найден — создаем гостевой профиль для этого tgUser
 				if (!authenticatedPatient) {
-					const guestName = tgUser?.first_name || "Пациент Telegram";
+					const telegramFullName = [tgUser.first_name, tgUser.last_name]
+						.map((part) => (typeof part === "string" ? part.trim() : ""))
+						.filter(Boolean)
+						.join(" ");
+					const trimmedUsername = tgUser.username?.trim();
+					const guestName =
+						telegramFullName ||
+						(trimmedUsername ? `@${trimmedUsername}` : `Гость Telegram (${tgUser.id})`);
 					const [created] = await tx
 						.insert(patients)
 						.values({
 							organizationId,
 							fullName: guestName,
 							phone: phone || null,
-							administrativeProfile: { telegramUserId: String(tgUser.id) },
+							administrativeProfile: {
+								telegramUserId: String(tgUser.id),
+								...(trimmedUsername ? { telegramUsername: trimmedUsername } : {}),
+							},
 						})
 						.returning();
 					authenticatedPatient = created;
@@ -486,12 +508,12 @@ export async function registerTelegramWebAppSessionRoutes(
 				const familyProfile = await TelegramReferralLoyaltyService.getFamilyProfile(organizationId, targetPatient.id);
 
 				// Получаем предстоящие записи
-				const upcomingAppointments = await tx
+				const upcomingAppointmentRows = await tx
 					.select({
 						id: appointments.id,
 						doctorId: appointments.doctorUserId,
 						doctorName: users.fullName,
-						doctorSpecialty: sql<string>`'Врач-стоматолог'`,
+						doctorSpecialties: users.specialties,
 						startTime: appointments.startsAt,
 						endTime: appointments.endsAt,
 						status: appointments.status,
@@ -508,15 +530,19 @@ export async function registerTelegramWebAppSessionRoutes(
 					)
 					.orderBy(appointments.startsAt)
 					.limit(5);
+				const upcomingAppointments = upcomingAppointmentRows.map(({ doctorSpecialties, ...row }) => ({
+					...row,
+					doctorSpecialty: formatDoctorSpecialtyLabelForWebApp(doctorSpecialties),
+				}));
 
 				// Прошедшие визиты
-				const pastVisits = await tx
+				const pastVisitRows = await tx
 					.select({
 						id: visits.id,
 						startTime: visits.createdAt,
 						status: visits.status,
 						doctorName: users.fullName,
-						doctorSpecialty: sql<string>`'Врач-стоматолог'`,
+						doctorSpecialties: users.specialties,
 						diagnosis: visits.diagnosis,
 					})
 					.from(visits)
@@ -525,6 +551,10 @@ export async function registerTelegramWebAppSessionRoutes(
 					.where(and(eq(visits.organizationId, organizationId), eq(visits.patientId, targetPatient.id)))
 					.orderBy(sql`${visits.createdAt} DESC`)
 					.limit(10);
+				const pastVisits = pastVisitRows.map(({ doctorSpecialties, ...row }) => ({
+					...row,
+					doctorSpecialty: formatDoctorSpecialtyLabelForWebApp(doctorSpecialties),
+				}));
 
 				const [orgRow] = await tx
 					.select({
@@ -684,6 +714,7 @@ export async function registerTelegramWebAppSessionRoutes(
 					.select({
 						id: users.id,
 						fullName: users.fullName,
+						specialties: users.specialties,
 					})
 					.from(users)
 					.where(
@@ -736,7 +767,7 @@ export async function registerTelegramWebAppSessionRoutes(
 					const doctorsWithSlots = doctors.map((doc) => ({
 						doctorId: doc.id,
 						doctorName: doc.fullName,
-						specialty: "Врач-стоматолог",
+						specialty: formatDoctorSpecialtyLabelForWebApp(doc.specialties),
 						slots: daySlots
 							.filter((slot) => slot.availableDoctorIds.includes(doc.id))
 							.map((slot) => slot.time),

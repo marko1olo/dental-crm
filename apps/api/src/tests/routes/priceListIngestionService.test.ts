@@ -180,7 +180,6 @@ describe("POST /api/pricelist/ingest removed orphan route verification", () => {
 				organizationId: ORG_ID,
 				fullName: "Владелец Прайс Тест",
 				role: "owner",
-				loginId: `price-ingest-${USER_ID.slice(0, 8)}`,
 				isActive: true,
 			});
 		});

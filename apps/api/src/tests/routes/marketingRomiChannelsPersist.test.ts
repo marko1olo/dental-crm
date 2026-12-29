@@ -56,7 +56,6 @@ describe("Marketing ROMI Channels Persistence in PostgreSQL 18", () => {
 				organizationId: ORG_ID,
 				fullName: "Владелец ROMI Тест",
 				role: "owner",
-				loginId: `mkt-romi-owner-${OWNER_USER_ID.slice(0, 8)}`,
 				currentSessionId: OWNER_SESSION_ID,
 				isActive: true,
 			});

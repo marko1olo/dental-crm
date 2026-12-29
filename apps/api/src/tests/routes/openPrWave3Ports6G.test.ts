@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import { after, before, describe, it } from "node:test";
 import { generateUuidV7 } from "@dental/shared";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import {
 	auditEvents,
 	clinics,
@@ -175,11 +175,11 @@ describe("Open PR Wave 3 + Messenger Bridge Scope Regression Suite (PG18)", () =
 					fullName: "Секретный Пациент",
 					phone: "+79991110003",
 					notes: "Тяжёлый анамнез в заметках",
-					administrativeProfile: {
+					administrativeProfile: sql`${JSON.stringify({
 						somaticStatus: "САХАРНЫЙ_ДИАБЕТ_СЕКРЕТ",
 						allergyStatus: "ЛИДОКАИН_АЛЛЕРГИЯ_СЕКРЕТ",
 						drugIntolerance: "ПЕНИЦИЛЛИН_СЕКРЕТ",
-					},
+					})}::jsonb`,
 				},
 			]);
 			await tx.insert(visits).values({

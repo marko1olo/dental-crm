@@ -1263,6 +1263,164 @@ describe("Telegram WebApp Mini-App & Referral Retention Suite", () => {
 			}
 		});
 
+		it("POST /api/telegram/webapp/session & GET /api/telegram/webapp/slots return DB doctorSpecialty (or null) and honest guest names", async () => {
+			assert.ok(isDbAvailable, "PostgreSQL 18 (127.0.0.1:5432) обязателен для проверки specialty/guestName");
+			const authDate = Math.floor(Date.now() / 1000).toString();
+			const tgExistingId = 999111;
+			const existingInitData = makeInitDataString(
+				{ auth_date: authDate, user: JSON.stringify({ id: tgExistingId, first_name: "Иван" }) },
+				BOT_TOKEN,
+			);
+			const tgFullGuestId = 999801;
+			const tgHandleGuestId = 999802;
+			const tgAnonGuestId = 999803;
+			const tempUpcomingApptId = fixtureUuid("tg-referral-loyalty-test", 181);
+			const tempPastVisitId = fixtureUuid("tg-referral-loyalty-test", 182);
+			const tempPastApptId = fixtureUuid("tg-referral-loyalty-test", 183);
+			const createdGuestIds: string[] = [];
+			let origSpecialties: unknown = null;
+
+			try {
+				await withFixtureTenant(TEST_ORG_ID, async (tx) => {
+					const [doc] = await tx
+						.select({ specialties: users.specialties })
+						.from(users)
+						.where(eq(users.id, DOCTOR_ID))
+						.limit(1);
+					origSpecialties = doc?.specialties ?? null;
+					await tx.update(users).set({ specialties: null }).where(eq(users.id, DOCTOR_ID));
+					await tx.insert(appointments).values([
+						{
+							id: tempUpcomingApptId,
+							organizationId: TEST_ORG_ID,
+							chairId: CHAIR_ID,
+							patientId: REFERRER_PATIENT_ID,
+							doctorUserId: DOCTOR_ID,
+							startsAt: new Date(Date.now() + 2 * 3_600_000),
+							endsAt: new Date(Date.now() + 3 * 3_600_000),
+							status: "planned",
+						},
+						{
+							id: tempPastApptId,
+							organizationId: TEST_ORG_ID,
+							chairId: CHAIR_ID,
+							patientId: REFERRER_PATIENT_ID,
+							doctorUserId: DOCTOR_ID,
+							startsAt: new Date(Date.now() - 2 * 3_600_000),
+							endsAt: new Date(Date.now() - 3_600_000),
+							status: "completed",
+						},
+					]);
+					await tx.insert(visits).values({
+						id: tempPastVisitId,
+						organizationId: TEST_ORG_ID,
+						patientId: REFERRER_PATIENT_ID,
+						appointmentId: tempPastApptId,
+						status: "signed",
+						diagnosis: "Проверка специализации врача",
+					});
+				});
+
+				// 1. When doctor specialties are null in DB, session & slots return null (never hardcoded "Врач-стоматолог")
+				const sessNull = await app.inject({
+					method: "POST",
+					url: "/api/telegram/webapp/session",
+					payload: { organizationId: TEST_ORG_ID, initData: existingInitData },
+				});
+				assert.equal(sessNull.statusCode, 200, sessNull.body);
+				const sessNullBody = sessNull.json<{
+					upcomingAppointments: Array<{ id: string; doctorId: string | null; doctorSpecialty: string | null }>;
+					pastVisits: Array<{ id: string; doctorSpecialty: string | null }>;
+				}>();
+				const nullAppt = sessNullBody.upcomingAppointments.find((a) => a.id === tempUpcomingApptId);
+				assert.ok(nullAppt, "Expected upcoming appointment for specialty assertion");
+				assert.equal(nullAppt.doctorSpecialty, null);
+				const nullVisit = sessNullBody.pastVisits.find((v) => v.id === tempPastVisitId);
+				assert.ok(nullVisit, "Expected past visit for specialty assertion");
+				assert.equal(nullVisit.doctorSpecialty, null);
+
+				const slotsNull = await app.inject({
+					method: "GET",
+					url: `/api/telegram/webapp/slots?organizationId=${TEST_ORG_ID}`,
+				});
+				assert.equal(slotsNull.statusCode, 200, slotsNull.body);
+				const slotsNullDoc = slotsNull
+					.json<{ schedule: Array<{ doctors: Array<{ doctorId: string; specialty: string | null }> }> }>()
+					.schedule[0]?.doctors.find((d) => d.doctorId === DOCTOR_ID);
+				assert.ok(slotsNullDoc);
+				assert.equal(slotsNullDoc.specialty, null);
+
+				// 2. When doctor has real DB specialties ["therapist", "general"], returns Russian label across session & slots
+				await withFixtureTenant(TEST_ORG_ID, async (tx) => {
+					await tx
+						.update(users)
+						.set({ specialties: ["therapist", "general"] })
+						.where(eq(users.id, DOCTOR_ID));
+				});
+				const sessSpec = await app.inject({
+					method: "POST",
+					url: "/api/telegram/webapp/session",
+					payload: { organizationId: TEST_ORG_ID, initData: existingInitData },
+				});
+				assert.equal(sessSpec.statusCode, 200, sessSpec.body);
+				const sessSpecBody = sessSpec.json<{
+					upcomingAppointments: Array<{ id: string; doctorSpecialty: string | null }>;
+					pastVisits: Array<{ id: string; doctorSpecialty: string | null }>;
+				}>();
+				assert.equal(
+					sessSpecBody.upcomingAppointments.find((a) => a.id === tempUpcomingApptId)?.doctorSpecialty,
+					"Врач-стоматолог-терапевт",
+				);
+				assert.equal(
+					sessSpecBody.pastVisits.find((v) => v.id === tempPastVisitId)?.doctorSpecialty,
+					"Врач-стоматолог-терапевт",
+				);
+
+				const slotsSpec = await app.inject({
+					method: "GET",
+					url: `/api/telegram/webapp/slots?organizationId=${TEST_ORG_ID}`,
+				});
+				assert.equal(slotsSpec.statusCode, 200, slotsSpec.body);
+				const slotsSpecDoc = slotsSpec
+					.json<{ schedule: Array<{ doctors: Array<{ doctorId: string; specialty: string | null }> }> }>()
+					.schedule[0]?.doctors.find((d) => d.doctorId === DOCTOR_ID);
+				assert.ok(slotsSpecDoc);
+				assert.equal(slotsSpecDoc.specialty, "Врач-стоматолог-терапевт");
+
+				// 3. Guest name resolution: fullName -> @username -> Гость Telegram (<id>), never "Пациент Telegram"
+				for (const [userObj, expectedName] of [
+					[{ id: tgFullGuestId, first_name: "Мария", last_name: "Орлова", username: "maria_o" }, "Мария Орлова"],
+					[{ id: tgHandleGuestId, first_name: "   ", username: "handle_only" }, "@handle_only"],
+					[{ id: tgAnonGuestId, first_name: "" }, `Гость Telegram (${tgAnonGuestId})`],
+				] as const) {
+					const guestInit = makeInitDataString(
+						{ auth_date: authDate, user: JSON.stringify(userObj) },
+						BOT_TOKEN,
+					);
+					const res = await app.inject({
+						method: "POST",
+						url: "/api/telegram/webapp/session",
+						payload: { organizationId: TEST_ORG_ID, initData: guestInit },
+					});
+					assert.equal(res.statusCode, 200, res.body);
+					const body = res.json<{ patient: { id: string; fullName: string } }>();
+					createdGuestIds.push(body.patient.id);
+					assert.equal(body.patient.fullName, expectedName);
+					assert.notEqual(body.patient.fullName, "Пациент Telegram");
+				}
+			} finally {
+				await withFixtureTenant(TEST_ORG_ID, async (tx) => {
+					await tx.delete(visits).where(eq(visits.id, tempPastVisitId));
+					await tx.delete(appointments).where(eq(appointments.id, tempUpcomingApptId));
+					await tx.delete(appointments).where(eq(appointments.id, tempPastApptId));
+					await tx.update(users).set({ specialties: origSpecialties }).where(eq(users.id, DOCTOR_ID));
+					for (const guestId of createdGuestIds) {
+						await tx.delete(patients).where(eq(patients.id, guestId));
+					}
+				});
+			}
+		});
+
 		it("GET /api/telegram/loyalty/referral-link/:patientId returns link", async () => {
 			const resp = await app.inject({
 				method: "GET",

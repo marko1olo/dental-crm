@@ -101,7 +101,6 @@ describe("Inventory Routes Behavioral & Valuation Contracts (Mandates 8b, 8e, 8n
 			organizationId: orgId,
 			fullName: "Врач Тест Склад",
 			role: "doctor",
-			loginId: `inv-decomp-${userId.slice(0, 8)}`,
 			currentSessionId: sessionId,
 			isActive: true,
 		});

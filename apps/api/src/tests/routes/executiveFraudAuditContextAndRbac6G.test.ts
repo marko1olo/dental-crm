@@ -216,8 +216,8 @@ describe("Role 5 (P0-5): Executive Fraud Audit RBAC & Batch Context Enrichment (
 				operationType: "withdrawal",
 				amountKopecks: 25_000n,
 				balanceAfterKopecks: 375_000n,
-				description: "Корректировка недостачи смены №17",
-				performedByUserId: SENIOR_ADMIN_A_ID,
+				reasonText: "Корректировка недостачи смены №17",
+				operatorId: SENIOR_ADMIN_A_ID,
 			});
 
 			await tx.insert(cashShiftHandoverDiscrepancies).values({

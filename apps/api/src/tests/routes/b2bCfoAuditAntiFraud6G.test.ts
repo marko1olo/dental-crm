@@ -440,7 +440,10 @@ describe("B2B CFO Anti-Fraud Audit Trail (6G)", { concurrency: 1 }, () => {
 				clinicMode: "clinic",
 			},
 		);
-		assert.equal(res.success, true);
+		assert.ok(
+			typeof res === "object" && res !== null && "success" in res && res.success === true,
+			`Expected success: true from update_doctor_rate, got ${JSON.stringify(res)}`,
+		);
 
 		const logsRes = await app.inject({
 			method: "GET",

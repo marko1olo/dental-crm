@@ -653,6 +653,7 @@ describe("Wave 9 Red Team Integrity: Fiscal SSOT, SBP BOLA, Sber State Machine, 
 			const refundRes = await processFamilyRefund({
 				organizationId: osnOrgId,
 				familyGroupId: osnFamilyId,
+				amountRub: 1000,
 				amountKopecks: 100000,
 				method: "cash",
 				clientMutationId: mutId,

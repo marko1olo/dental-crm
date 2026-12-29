@@ -136,7 +136,6 @@ describe("RT-6 Red-Team Security Hardening 6G (Portal, Communications, Bridges, 
 					id: INVOICE_A1,
 					organizationId: ORG_A,
 					patientId: PATIENT_A1,
-					totalAmountRub: "1500.00",
 					totalPriceKopecks: 150000n,
 					status: "issued",
 				})
@@ -461,6 +460,7 @@ describe("RT-6 Red-Team Security Hardening 6G (Portal, Communications, Bridges, 
 				}),
 				createAdapter: () => ({
 					providerCode: "wazzup24",
+					supportedChannels: ["whatsapp", "telegram", "viber", "vk"] as const,
 					sendText: async () => {
 						adapterCalled = true;
 						return {
@@ -469,6 +469,7 @@ describe("RT-6 Red-Team Security Hardening 6G (Portal, Communications, Bridges, 
 							providerMessageId: "m1",
 							crmMessageId: "c1",
 							deduplicated: false,
+							rawStatus: "sent",
 						};
 					},
 					sendMedia: async () => {
@@ -479,6 +480,7 @@ describe("RT-6 Red-Team Security Hardening 6G (Portal, Communications, Bridges, 
 							providerMessageId: "m2",
 							crmMessageId: "c2",
 							deduplicated: false,
+							rawStatus: "sent",
 						};
 					},
 					verifyWebhookSignature: () => ({ valid: false, reason: "n/a" }),
@@ -487,6 +489,7 @@ describe("RT-6 Red-Team Security Hardening 6G (Portal, Communications, Bridges, 
 						inboundMessages: [],
 						statusReceipts: [],
 					}),
+					mapDeliveryStatus: () => "delivered" as const,
 					healthProbe: async () => ({
 						ok: true,
 						providerCode: "wazzup24",

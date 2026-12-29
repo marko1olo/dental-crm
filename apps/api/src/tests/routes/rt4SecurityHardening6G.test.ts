@@ -339,7 +339,7 @@ describe("RT-4 Red-Team Security Hardening 6G (SSRF, HMAC, Replay, BOLA, DMS, Cr
 		assert.equal(fetchCalls, 0, "Blocked SSRF URLs must never invoke fetch");
 
 		// Public URL must receive redirect: "error" so 302 -> metadata cannot bypass guard
-		let observedRedirect: RequestRedirect | undefined;
+		let observedRedirect: RequestInit["redirect"] | undefined;
 		const redirectRes = await dispatchSignedOutbound(
 			"yandex_maps",
 			"https://partner.example.com/hook",

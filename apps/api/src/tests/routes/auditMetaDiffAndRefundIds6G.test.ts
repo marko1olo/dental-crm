@@ -473,7 +473,7 @@ describe("PG18 clinical_audit_logs.meta { oldState, newState } anti-fraud suite 
 		registerStaffCommissionAndAuthorityRoutes(app);
 		await registerStaffMutationRoutes(app);
 		await registerBillingRoutes(app);
-		await registerExpensesRoutes(app);
+		await app.register(registerExpensesRoutes);
 		await registerPricelistRoutes(app);
 		registerPatientAdministrativeRoutes(app);
 		await app.register(stornoRoutes, { prefix: "/api/inventory" });

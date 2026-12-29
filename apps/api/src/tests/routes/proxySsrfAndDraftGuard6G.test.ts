@@ -132,8 +132,8 @@ describe("P0 Proxy Env-Only, allowTestLoopback DI Hardening, Decisions #12 Route
 					organizationId: ORG_ID,
 					code: "DIAG-01",
 					title: "Осмотр без диагноза",
-					priceKopecks: 200_000,
-					basePriceKopecks: 200_000,
+					priceKopecks: 200_000n,
+					basePriceKopecks: 200_000n,
 				})
 				.onConflictDoNothing();
 			await tx
@@ -147,8 +147,8 @@ describe("P0 Proxy Env-Only, allowTestLoopback DI Hardening, Decisions #12 Route
 					plannedDoctorUserId: OWNER_ID,
 					toothCode: "16",
 					title: "Осмотр без диагноза",
-					priceKopecks: 200_000,
-					unitPriceKopecks: 200_000,
+					priceKopecks: 200_000n,
+					unitPriceKopecks: 200_000n,
 					status: "completed",
 				})
 				.onConflictDoNothing();

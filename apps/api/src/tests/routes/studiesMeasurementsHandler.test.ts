@@ -53,6 +53,7 @@ describe("studiesMeasurementsHandler RLS tx forwarding", () => {
 			await db.delete(schema.imagingAnnotations).where(eq(schema.imagingAnnotations.organizationId, orgId));
 			await db.delete(schema.imagingStudies).where(eq(schema.imagingStudies.organizationId, orgId));
 			await db.delete(schema.patients).where(eq(schema.patients.organizationId, orgId));
+			await db.delete(schema.users).where(eq(schema.users.organizationId, orgId));
 			await db.delete(schema.organizations).where(eq(schema.organizations.id, orgId));
 		});
 	});
@@ -66,10 +67,9 @@ describe("studiesMeasurementsHandler RLS tx forwarding", () => {
 			const instrumentedTx = new Proxy(realTx, {
 				get(target, prop, receiver) {
 					if (prop === "select") {
-						return (...args: unknown[]) => {
+						return (...args: Parameters<typeof target.select>) => {
 							txSelectCalls += 1;
-							const fn = Reflect.get(target, prop, receiver);
-							return fn.apply(target, args);
+							return target.select(...args);
 						};
 					}
 					return Reflect.get(target, prop, receiver);
@@ -113,8 +113,9 @@ describe("studiesMeasurementsHandler RLS tx forwarding", () => {
 					isMedicalWorker: true,
 					organizationId: orgId,
 					userId: patientId,
-					authSource: "staff_token",
-					hasSession: true,
+					fullName: "Тест RLS",
+					sessionId: null,
+					authMode: "staff_token",
 				},
 				organizationId: orgId,
 				request: fakeRequest,

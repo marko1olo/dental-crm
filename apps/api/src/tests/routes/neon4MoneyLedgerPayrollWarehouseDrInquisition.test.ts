@@ -14,6 +14,7 @@
  */
 
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import fsp from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -100,12 +101,13 @@ function resolveTestBackupKey(): { key: Buffer; restore: () => void } {
 
 describe("Neon-4 Inquisition: Money Ledger, Payroll, Warehouse, Migrate & DENTETB2 (PG18)", () => {
 	it("Axis 1A: concurrent double refund (different & identical Idempotency-Key) prevents over-refund and double cash deduction", async () => {
-		const orgId = fixtureUuid("n4RefRace", 1);
-		const patientId = fixtureUuid("n4RefRace", 2);
-		const visitId = fixtureUuid("n4RefRace", 3);
-		const invoiceId = fixtureUuid("n4RefRace", 4);
-		const paymentId = fixtureUuid("n4RefRace", 5);
-		const mainBoxId = fixtureUuid("n4RefRace", 6);
+		const ns = `n4RefRace-${randomUUID()}`;
+		const orgId = fixtureUuid(ns, 1);
+		const patientId = fixtureUuid(ns, 2);
+		const visitId = fixtureUuid(ns, 3);
+		const invoiceId = fixtureUuid(ns, 4);
+		const paymentId = fixtureUuid(ns, 5);
+		const mainBoxId = fixtureUuid(ns, 6);
 
 		await purgeFixtureOrganizations([orgId]);
 		try {
@@ -216,11 +218,11 @@ describe("Neon-4 Inquisition: Money Ledger, Payroll, Warehouse, Migrate & DENTET
 			});
 
 			// 3. Non-cash (SBP) 100% refund rejects cash drawer "main" (invalid_cashbox_for_method) and succeeds via bank cashbox without touching "main", setting invoice to "refunded" and reverting treatment_items
-			const sbpBoxId = fixtureUuid("n4RefRace", 19);
-			const sbpInvoiceId = fixtureUuid("n4RefRace", 20);
-			const sbpVisitId = fixtureUuid("n4RefRace", 21);
-			const sbpPaymentId = fixtureUuid("n4RefRace", 22);
-			const sbpItemId = fixtureUuid("n4RefRace", 23);
+			const sbpBoxId = fixtureUuid(ns, 19);
+			const sbpInvoiceId = fixtureUuid(ns, 20);
+			const sbpVisitId = fixtureUuid(ns, 21);
+			const sbpPaymentId = fixtureUuid(ns, 22);
+			const sbpItemId = fixtureUuid(ns, 23);
 			await withFixtureTenant(orgId, async (tx) => {
 				await tx.insert(cashBoxes).values({
 					id: sbpBoxId,
@@ -243,7 +245,6 @@ describe("Neon-4 Inquisition: Money Ledger, Payroll, Warehouse, Migrate & DENTET
 					organizationId: orgId,
 					patientId,
 					visitId: sbpVisitId,
-					invoiceNumber: "INV-N4-SBP",
 					totalPriceKopecks: 400_000n,
 					status: "paid",
 				});
@@ -323,14 +324,15 @@ describe("Neon-4 Inquisition: Money Ledger, Payroll, Warehouse, Migrate & DENTET
 	});
 
 	it("Axis 1B: personal advance refund stays isolated from family_wallet, parentPaymentId blocks over-refund without [ref:] note, and partial visit refund rolls back only refundedItemIds", async () => {
-		const orgId = fixtureUuid("n4RefPart", 1);
-		const patientId = fixtureUuid("n4RefPart", 2);
-		const familyId = fixtureUuid("n4RefPart", 3);
-		const visitId = fixtureUuid("n4RefPart", 4);
-		const paymentId = fixtureUuid("n4RefPart", 5);
-		const item1Id = fixtureUuid("n4RefPart", 6);
-		const item2Id = fixtureUuid("n4RefPart", 7);
-		const mainBoxId = fixtureUuid("n4RefPart", 8);
+		const ns = `n4RefPart-${randomUUID()}`;
+		const orgId = fixtureUuid(ns, 1);
+		const patientId = fixtureUuid(ns, 2);
+		const familyId = fixtureUuid(ns, 3);
+		const visitId = fixtureUuid(ns, 4);
+		const paymentId = fixtureUuid(ns, 5);
+		const item1Id = fixtureUuid(ns, 6);
+		const item2Id = fixtureUuid(ns, 7);
+		const mainBoxId = fixtureUuid(ns, 8);
 
 		await purgeFixtureOrganizations([orgId]);
 		try {
@@ -537,7 +539,6 @@ describe("Neon-4 Inquisition: Money Ledger, Payroll, Warehouse, Migrate & DENTET
 					patientId: walkInPatientId,
 					visitId: orphanVisitId,
 					treatmentPlanId: walkInPlanId,
-					invoiceNumber: "INV-N4-WALKIN",
 					totalPriceKopecks: 1_000_000n,
 					status: "paid",
 				});

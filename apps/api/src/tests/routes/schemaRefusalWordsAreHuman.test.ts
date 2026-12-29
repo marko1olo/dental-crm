@@ -215,7 +215,7 @@ describe("отказ разбора объяснён человеку, а не �
 	let seededOrgId: string;
 	let seededOwnerId: string;
 	let invalidateStaffCacheFn: ((userId: string) => void) | null = null;
-	let purgeOrgFn: ((ids: string[]) => Promise<void>) | null = null;
+	let purgeOrgFn: ((ids: string[]) => Promise<unknown>) | null = null;
 
 	before(async () => {
 		process.env.NODE_ENV = "test";
