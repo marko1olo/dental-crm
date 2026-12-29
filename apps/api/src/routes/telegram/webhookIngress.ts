@@ -8,6 +8,11 @@ import { defineWebhookRoute } from "../../core/routeFactories.js";
 import { withTenantReadCtx } from "../../db/rls.js";
 import { getApiContainerForFastify, getApiContainerForRequest } from "../../di/createApiContainer.js";
 import type { DenteApiContainer, SystemClock } from "../../di/types.js";
+import {
+	parseHttpBaseUrl,
+	parseHttpOrigin,
+	parseSafeHttpUrl,
+} from "../../lib/publicOrigin.js";
 import { namedDevelopmentModeActive } from "../../security/bypass.js";
 import { safeLogError } from "../../observability/logger.js";
 import {
@@ -118,6 +123,51 @@ export interface TelegramWebhookRouteOptions extends TelegramDbSyncOptions {
 	readonly container?: DenteApiContainer | undefined;
 	readonly allowMissingWebhookSecret?: boolean | undefined;
 	readonly clock?: SystemClock | undefined;
+}
+
+const TELEGRAM_PUBLIC_ORIGIN_ENV_KEYS = [
+	"DENTE_PUBLIC_ORIGIN",
+	"PUBLIC_APP_ORIGIN",
+] as const;
+const TELEGRAM_PUBLIC_BASE_URL_ENV_KEYS = [
+	"PUBLIC_APP_URL",
+	"APP_URL",
+] as const;
+
+function resolveTelegramPortalBaseUrl(
+	explicitBaseUrl: string | null | undefined,
+	logger: FastifyRequest["log"],
+): string {
+	const explicitRaw = explicitBaseUrl?.trim();
+	if (explicitRaw) {
+		const parsed = parseHttpBaseUrl(explicitRaw);
+		if (parsed) return parsed.baseUrl;
+		logger.warn(
+			{ source: "patientPortalBaseUrl" },
+			"[Telegram Webhook] Invalid or unsafe patientPortalBaseUrl ignored",
+		);
+	}
+	for (const envKey of TELEGRAM_PUBLIC_ORIGIN_ENV_KEYS) {
+		const rawVal = process.env[envKey]?.trim();
+		if (!rawVal) continue;
+		const parsedOrigin = parseHttpOrigin(rawVal, { requireNoPath: true });
+		if (parsedOrigin) return parsedOrigin;
+		logger.warn(
+			{ envKey },
+			"[Telegram Webhook] Invalid or unsafe public origin env value ignored",
+		);
+	}
+	for (const envKey of TELEGRAM_PUBLIC_BASE_URL_ENV_KEYS) {
+		const rawVal = process.env[envKey]?.trim();
+		if (!rawVal) continue;
+		const parsedBase = parseHttpBaseUrl(rawVal);
+		if (parsedBase) return parsedBase.baseUrl;
+		logger.warn(
+			{ envKey },
+			"[Telegram Webhook] Invalid or unsafe public app URL env value ignored",
+		);
+	}
+	return "";
 }
 
 export async function handleWebhook(
@@ -380,14 +430,35 @@ export async function handleWebhook(
 				warnings: referralResult.errorMessage ? [referralResult.errorMessage] : [],
 			});
 
-			const configuredPortalBase = (
-				runtime.settings.patientPortalBaseUrl?.trim() ||
-				process.env.PUBLIC_APP_URL?.trim() ||
-				""
-			).replace(/\/+$/, "");
+			const configuredPortalBase = resolveTelegramPortalBaseUrl(
+				runtime.settings.patientPortalBaseUrl,
+				request.log,
+			);
+			const rawReferralWebAppUrl = referralResult.webAppUrl?.trim();
+			const firstHashIndex = rawReferralWebAppUrl ? rawReferralWebAppUrl.indexOf("#") : -1;
+			const lastHashIndex = rawReferralWebAppUrl ? rawReferralWebAppUrl.lastIndexOf("#") : -1;
+			const hasAtMostOneHash = firstHashIndex === lastHashIndex;
+			const referralBaseBeforeHash = rawReferralWebAppUrl
+				? firstHashIndex >= 0
+					? rawReferralWebAppUrl.slice(0, firstHashIndex)
+					: rawReferralWebAppUrl
+				: undefined;
+			const referralWebAppUrl =
+				rawReferralWebAppUrl &&
+				hasAtMostOneHash &&
+				referralBaseBeforeHash &&
+				parseHttpBaseUrl(referralBaseBeforeHash) !== null
+					? parseSafeHttpUrl(rawReferralWebAppUrl)
+					: null;
+			if (rawReferralWebAppUrl && !referralWebAppUrl) {
+				request.log.warn(
+					{ organizationId: runtime.organizationId },
+					"[Telegram Webhook] Unsafe referral webAppUrl rejected",
+				);
+			}
 			const webAppUrl =
-				referralResult.webAppUrl ||
-				(/^https?:\/\//i.test(configuredPortalBase)
+				referralWebAppUrl ??
+				(configuredPortalBase
 					? `${configuredPortalBase}/#/portal/tgapp/${encodeURIComponent(runtime.organizationId)}?patientId=${encodeURIComponent(referralResult.refereePatientId || "")}`
 					: "");
 

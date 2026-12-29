@@ -14,6 +14,7 @@ import {
 	defineTenantQuery,
 } from "../../core/routeFactories.js";
 import { denteWhatsappBotConfigs } from "../../db/schema.js";
+import { resolveSafePublicOrigin } from "../../lib/publicOrigin.js";
 import { WhatsappConnectionHubService } from "../../services/messaging/whatsappConnectionHub.js";
 import { extractIdempotencyKey, isValidUuid } from "../../utils/httpIdempotency.js";
 import {
@@ -302,7 +303,15 @@ export async function registerConnectionHubRoutes(
 		permission: { anyOf: ["settings.read", "communications.read"] },
 		authOptions: WA_READ_AUTH,
 		handler: async ({ tx, organizationId: orgId, request }) => {
-			const origin = `${request.protocol}://${request.hostname}`;
+			const origin = resolveSafePublicOrigin(request, {
+				envKeys: [
+					"DENTE_PUBLIC_ORIGIN",
+					"PUBLIC_APP_ORIGIN",
+					"PUBLIC_APP_URL",
+					"APP_URL",
+				],
+				logger: request.log,
+			});
 			const status = await WhatsappConnectionHubService.getWabaStatus(
 				orgId,
 				origin,

@@ -5,6 +5,8 @@ import {
 	buildSmartMobileShortName,
 	CLINIC_SLUG_REGEX,
 	ClinicMobileAppUpsertInputSchema,
+	DEFAULT_CLINIC_MOBILE_APP_BACKGROUND_COLOR,
+	DEFAULT_CLINIC_MOBILE_APP_THEME_COLOR,
 	PushSubscribeInputSchema,
 	PushUnsubscribeInputSchema,
 	type ClinicMobileAppConfig,
@@ -493,8 +495,8 @@ export async function registerWhiteLabelRoutes(app: FastifyInstance): Promise<vo
 					clinicSlug: fallbackSlug,
 					appName: org?.name?.trim().slice(0, 40) ?? "",
 					shortName: buildSmartMobileShortName(org?.name ?? ""),
-					themeColor: "#0D9488",
-					backgroundColor: "#F8FAFC",
+					themeColor: DEFAULT_CLINIC_MOBILE_APP_THEME_COLOR,
+					backgroundColor: DEFAULT_CLINIC_MOBILE_APP_BACKGROUND_COLOR,
 					manifestVersion: 1,
 					apkBuildStatus: "not_built",
 					apkVersionCode: 1,
@@ -512,14 +514,30 @@ export async function registerWhiteLabelRoutes(app: FastifyInstance): Promise<vo
 		permission: "settings.write",
 		bodyLimit: 5 * 1024 * 1024,
 		bodySchema: ClinicMobileAppUpsertInputSchema,
-		handler: async ({ runReadTx, runWriteTx, organizationId, body, reply }) => {
+		handler: async ({ runReadTx, runWriteTx, organizationId, body, request, reply }) => {
 			try {
+				const rawBody = request.body;
+				const rawBodyRecord =
+					rawBody !== null && typeof rawBody === "object" && !Array.isArray(rawBody)
+						? rawBody
+						: null;
+				const hasExplicitThemeColor =
+					rawBodyRecord !== null &&
+					Object.hasOwn(rawBodyRecord, "themeColor") &&
+					Reflect.get(rawBodyRecord, "themeColor") !== undefined;
+				const hasExplicitBackgroundColor =
+					rawBodyRecord !== null &&
+					Object.hasOwn(rawBodyRecord, "backgroundColor") &&
+					Reflect.get(rawBodyRecord, "backgroundColor") !== undefined;
+
 				const existingMeta = await runReadTx(async (tx) => {
 					const [existing] = await tx
 						.select({
 							id: clinicMobileApps.id,
 							clinicSlug: clinicMobileApps.clinicSlug,
 							manifestVersion: clinicMobileApps.manifestVersion,
+							themeColor: clinicMobileApps.themeColor,
+							backgroundColor: clinicMobileApps.backgroundColor,
 						})
 						.from(clinicMobileApps)
 						.where(eq(clinicMobileApps.organizationId, organizationId))
@@ -531,6 +549,12 @@ export async function registerWhiteLabelRoutes(app: FastifyInstance): Promise<vo
 					body.clinicSlug ??
 					existingMeta?.clinicSlug ??
 					`clinic-${organizationId.slice(0, 8)}`.toLowerCase();
+				const effectiveThemeColor = hasExplicitThemeColor
+					? body.themeColor
+					: (existingMeta?.themeColor ?? DEFAULT_CLINIC_MOBILE_APP_THEME_COLOR);
+				const effectiveBackgroundColor = hasExplicitBackgroundColor
+					? body.backgroundColor
+					: (existingMeta?.backgroundColor ?? DEFAULT_CLINIC_MOBILE_APP_BACKGROUND_COLOR);
 
 				const sourceBuffer = body.iconSourceBase64
 					? Buffer.from(body.iconSourceBase64, "base64")
@@ -540,8 +564,8 @@ export async function registerWhiteLabelRoutes(app: FastifyInstance): Promise<vo
 				const sliced = await sliceClinicAppIcons({
 					clinicSlug,
 					shortName: body.shortName,
-					themeColor: body.themeColor,
-					backgroundColor: body.backgroundColor,
+					themeColor: effectiveThemeColor,
+					backgroundColor: effectiveBackgroundColor,
 					sourceBuffer,
 					persistToDisk: false,
 				});
@@ -557,8 +581,8 @@ export async function registerWhiteLabelRoutes(app: FastifyInstance): Promise<vo
 								clinicSlug,
 								appName: body.appName,
 								shortName: body.shortName,
-								themeColor: body.themeColor,
-								backgroundColor: body.backgroundColor,
+								themeColor: effectiveThemeColor,
+								backgroundColor: effectiveBackgroundColor,
 								iconSourceStorageKey: sliced.storageKeyPrefix,
 								iconsGeneratedAt: now,
 								manifestVersion: 1,
@@ -574,8 +598,10 @@ export async function registerWhiteLabelRoutes(app: FastifyInstance): Promise<vo
 									clinicSlug,
 									appName: body.appName,
 									shortName: body.shortName,
-									themeColor: body.themeColor,
-									backgroundColor: body.backgroundColor,
+									...(hasExplicitThemeColor ? { themeColor: effectiveThemeColor } : {}),
+									...(hasExplicitBackgroundColor
+										? { backgroundColor: effectiveBackgroundColor }
+										: {}),
 									iconSourceStorageKey: sliced.storageKeyPrefix,
 									iconsGeneratedAt: now,
 									manifestVersion: sql`${clinicMobileApps.manifestVersion} + 1`,

@@ -9,6 +9,8 @@ import { escapeHtml } from "@dental/shared";
 import { and, desc, eq, sql } from "drizzle-orm";
 import { db } from "../../../db/client.js";
 import { onTenantTxCommit, withTenantWriteCtx, type TenantDb } from "../../../db/rls.js";
+import { parseHttpBaseUrl, parseHttpOrigin } from "../../../lib/publicOrigin.js";
+import { createApiLogger } from "../../../observability/logger.js";
 import {
 	denteTelegramBotConfigs,
 	denteTelegramChatLinks,
@@ -25,6 +27,52 @@ import {
 	type ReferralRewardConfig,
 	type ReferralStartResult,
 } from "./types.js";
+
+const logger = createApiLogger("referralRewardsEngine");
+
+const REFERRAL_PUBLIC_ORIGIN_ENV_KEYS = [
+	"DENTE_PUBLIC_ORIGIN",
+	"PUBLIC_APP_ORIGIN",
+] as const;
+const REFERRAL_PUBLIC_BASE_URL_ENV_KEYS = [
+	"PUBLIC_APP_URL",
+	"APP_URL",
+] as const;
+
+function resolveReferralPortalBaseUrl(
+	explicitBaseUrl: string | null | undefined,
+): string {
+	const explicitRaw = explicitBaseUrl?.trim();
+	if (explicitRaw) {
+		const parsedExplicit = parseHttpBaseUrl(explicitRaw);
+		if (parsedExplicit) return parsedExplicit.baseUrl;
+		logger.warn(
+			{ source: "patientPortalBaseUrl" },
+			"[referralRewardsEngine] Invalid or unsafe patientPortalBaseUrl ignored",
+		);
+	}
+	for (const envKey of REFERRAL_PUBLIC_ORIGIN_ENV_KEYS) {
+		const rawVal = process.env[envKey]?.trim();
+		if (!rawVal) continue;
+		const parsedOrigin = parseHttpOrigin(rawVal, { requireNoPath: true });
+		if (parsedOrigin) return parsedOrigin;
+		logger.warn(
+			{ envKey },
+			"[referralRewardsEngine] Invalid or unsafe public origin env value ignored",
+		);
+	}
+	for (const envKey of REFERRAL_PUBLIC_BASE_URL_ENV_KEYS) {
+		const rawVal = process.env[envKey]?.trim();
+		if (!rawVal) continue;
+		const parsedBase = parseHttpBaseUrl(rawVal);
+		if (parsedBase) return parsedBase.baseUrl;
+		logger.warn(
+			{ envKey },
+			"[referralRewardsEngine] Invalid or unsafe public app URL env value ignored",
+		);
+	}
+	return "";
+}
 
 /**
  * Начисление бонусных баллов пациенту с фиксацией транзакции в журнале.
@@ -361,13 +409,9 @@ export async function processReferralStart(
 			}
 		}
 
-		const portalBaseCandidate =
-			activeBotConfig?.patientPortalBaseUrl?.trim() ||
-			process.env.PUBLIC_APP_URL?.trim() ||
-			"";
-		const normalizedPortalBase = /^https?:\/\//i.test(portalBaseCandidate)
-			? portalBaseCandidate.replace(/\/+$/, "")
-			: "";
+		const normalizedPortalBase = resolveReferralPortalBaseUrl(
+			activeBotConfig?.patientPortalBaseUrl,
+		);
 		const webAppUrl = normalizedPortalBase
 			? `${normalizedPortalBase}/#/portal/tgapp?org=${encodeURIComponent(organizationId)}&patientId=${encodeURIComponent(refereeId)}`
 			: "";

@@ -22,6 +22,7 @@ import {
 	parseKopecks,
 	referralRegisterBodySchema,
 } from "@dental/shared";
+import { resolveSafePublicOrigin } from "../../lib/publicOrigin.js";
 import { executeBonusAccrual } from "./bonusBalanceService.js";
 
 const patientIdParamsSchema = z
@@ -34,17 +35,13 @@ const DEFAULT_TIER1_REWARD_KOPECKS = 100_000;
 const DEFAULT_TIER2_REWARD_KOPECKS = 30_000;
 const DEFAULT_WELCOME_REWARD_KOPECKS = 50_000;
 
-function resolveReferralInviteBaseUrl(): string {
-	const envUrl = process.env.APP_BASE_URL?.trim();
-	if (envUrl && /^https?:\/\//i.test(envUrl)) {
-		return envUrl.replace(/\/+$/, "");
-	}
-	const publicOrigin = process.env.PUBLIC_APP_ORIGIN?.trim();
-	if (publicOrigin && /^https?:\/\//i.test(publicOrigin)) {
-		return publicOrigin.replace(/\/+$/, "");
-	}
-	return "https://app.dente-crm.local";
-}
+const REFERRAL_PUBLIC_ORIGIN_ENV_KEYS = [
+	"DENTE_PUBLIC_ORIGIN",
+	"PUBLIC_APP_ORIGIN",
+	"PUBLIC_APP_URL",
+	"APP_URL",
+	"APP_BASE_URL",
+] as const;
 
 const attributeReferralBodySchema = z
 	.object({
@@ -324,7 +321,17 @@ export async function registerLoyaltyReferralRoutes(app: FastifyInstance) {
 			}
 			const { patientId } = paramsParsed.data;
 
-			const baseInviteUrl = resolveReferralInviteBaseUrl();
+			const baseInviteUrl = resolveSafePublicOrigin(request, {
+				envKeys: REFERRAL_PUBLIC_ORIGIN_ENV_KEYS,
+				logger: request.log,
+			});
+			if (!baseInviteUrl) {
+				return reply.status(500).send({
+					error: "PUBLIC_ORIGIN_NOT_CONFIGURED",
+					message:
+						"Публичный адрес приложения не настроен. Укажите DENTE_PUBLIC_ORIGIN в настройках сервера.",
+				});
+			}
 
 			return runWriteTx(async (tx) => {
 				const [patient] = await tx

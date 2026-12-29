@@ -2,7 +2,7 @@ import { and, desc, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { defineTenantMutation, defineTenantQuery } from "../../core/routeFactories.js";
-import { bonusTransactions } from "../../db/schema.js";
+import { bonusTransactions, users } from "../../db/schema.js";
 import {
 	redeemPointsBodySchema,
 	holdPointsBodySchema,
@@ -47,8 +47,24 @@ export async function registerLoyaltyLedgerRoutes(app: FastifyInstance) {
 			const { patientId } = paramsParsed.data;
 
 			const rows = await tx
-				.select()
+				.select({
+					id: bonusTransactions.id,
+					amountPoints: bonusTransactions.amountPoints,
+					balanceAfterPoints: bonusTransactions.balanceAfterPoints,
+					type: bonusTransactions.type,
+					description: bonusTransactions.description,
+					expiresAt: bonusTransactions.expiresAt,
+					createdAt: bonusTransactions.createdAt,
+					staffName: users.fullName,
+				})
 				.from(bonusTransactions)
+				.leftJoin(
+					users,
+					and(
+						eq(users.id, bonusTransactions.createdById),
+						eq(users.organizationId, orgId),
+					),
+				)
 				.where(and(eq(bonusTransactions.organizationId, orgId), eq(bonusTransactions.patientId, patientId)))
 				.orderBy(desc(bonusTransactions.createdAt))
 				.limit(100);
@@ -61,6 +77,7 @@ export async function registerLoyaltyLedgerRoutes(app: FastifyInstance) {
 					balanceAfterPoints: Number(r.balanceAfterPoints),
 					type: r.type,
 					description: r.description,
+					staffName: r.staffName ?? null,
 					expiresAt: r.expiresAt?.toISOString() || null,
 					createdAt: r.createdAt.toISOString(),
 				})),

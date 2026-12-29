@@ -13,6 +13,7 @@ import { denteWhatsappBotConfigs } from "../../db/schema.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
 import { BoundedTtlMap } from "../../lib/boundedTtlMap.js";
 import { outboundCircuitBreakerRegistry } from "../../lib/outboundCircuitBreaker.js";
+import { parseHttpBaseUrl, parseHttpOrigin } from "../../lib/publicOrigin.js";
 import {
 	extractResponseErrorMessage,
 	isPlainRecord,
@@ -21,6 +22,48 @@ import {
 import { OmnichannelTokenVault } from "../bots/OmnichannelTokenVault.js";
 
 const logger = createApiLogger("whatsappConnectionHub");
+
+const WABA_PUBLIC_ORIGIN_ENV_KEYS = [
+	"DENTE_PUBLIC_ORIGIN",
+	"PUBLIC_APP_ORIGIN",
+] as const;
+const WABA_PUBLIC_BASE_URL_ENV_KEYS = [
+	"PUBLIC_APP_URL",
+	"APP_URL",
+] as const;
+
+function resolveValidatedWabaBaseUrl(serverOrigin?: string | null): string {
+	const explicitRaw = serverOrigin?.trim();
+	if (explicitRaw) {
+		const parsedExplicit = parseHttpBaseUrl(explicitRaw);
+		if (parsedExplicit) return parsedExplicit.baseUrl;
+		logger.warn(
+			{ source: "serverOrigin" },
+			"[whatsappConnectionHub] Invalid or unsafe serverOrigin ignored",
+		);
+	}
+	for (const envKey of WABA_PUBLIC_ORIGIN_ENV_KEYS) {
+		const rawVal = process.env[envKey]?.trim();
+		if (!rawVal) continue;
+		const parsedOrigin = parseHttpOrigin(rawVal, { requireNoPath: true });
+		if (parsedOrigin) return parsedOrigin;
+		logger.warn(
+			{ envKey },
+			"[whatsappConnectionHub] Invalid or unsafe public origin env value ignored",
+		);
+	}
+	for (const envKey of WABA_PUBLIC_BASE_URL_ENV_KEYS) {
+		const rawVal = process.env[envKey]?.trim();
+		if (!rawVal) continue;
+		const parsedBase = parseHttpBaseUrl(rawVal);
+		if (parsedBase) return parsedBase.baseUrl;
+		logger.warn(
+			{ envKey },
+			"[whatsappConnectionHub] Invalid or unsafe public app URL env value ignored",
+		);
+	}
+	return "";
+}
 
 // Meta Graph API v25.0 (matches whatsappTransport.ts; v21.0 sunsets 2027-01-21).
 // Docs: https://developers.facebook.com/docs/graph-api/changelog/versions
@@ -439,7 +482,7 @@ export class WhatsappConnectionHubService {
 			? await loadConfig(existingTx)
 			: await withTenantReadCtx(organizationId, loadConfig);
 
-		const normalizedOrigin = (serverOrigin?.trim() || process.env.PUBLIC_APP_URL?.trim() || "").replace(/\/+$/, "");
+		const normalizedOrigin = resolveValidatedWabaBaseUrl(serverOrigin);
 		const webhookUrl = normalizedOrigin ? `${normalizedOrigin}/api/whatsapp/webhook` : "/api/whatsapp/webhook";
 
 		if (!config) {
