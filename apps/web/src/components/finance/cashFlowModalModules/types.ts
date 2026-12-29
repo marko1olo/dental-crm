@@ -1,3 +1,9 @@
+import {
+	MAX_SAFE_RUB_ABS,
+	formatKopecksToRublesDisplay,
+	rublesToKopecks,
+} from "@dental/shared";
+
 export type CashFlowMode = "cash_in" | "cash_out" | "transfer";
 
 export interface CashBoxSummary {
@@ -31,9 +37,12 @@ export interface CashFlowModalProps {
 }
 
 export function formatMoneyRu(value: number): string {
-	const safeVal = Number.isFinite(value) ? (Object.is(value, -0) ? 0 : value) : 0;
-	return `${safeVal.toLocaleString("ru-RU", {
-		minimumFractionDigits: 2,
-		maximumFractionDigits: 2,
-	})} ₽`;
+	if (
+		!Number.isFinite(value) ||
+		Object.is(value, -0) ||
+		Math.abs(value) > MAX_SAFE_RUB_ABS
+	) {
+		return formatKopecksToRublesDisplay(0);
+	}
+	return formatKopecksToRublesDisplay(rublesToKopecks(value));
 }

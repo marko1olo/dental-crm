@@ -3,6 +3,7 @@ import {
 	type DocumentKind,
 	type DocumentStatus,
 	type GeneratedDocument,
+	formatDateRu,
 	formatKopecksHumanRu,
 	rublesToKopecks,
 } from "@dental/shared";
@@ -25,6 +26,7 @@ export interface MobileDocumentPreviewSheetProps {
 	readonly documentStatusLabels?: Record<DocumentStatus, string> | undefined;
 	readonly money?: ((val: number | null | undefined) => string) | undefined;
 	readonly formatShortDate?: ((date: string | null | undefined) => string) | undefined;
+	readonly clinicTimezone?: string | null | undefined;
 	readonly activePatientName?: string | undefined;
 	readonly activePatientPhone?: string | null | undefined;
 	readonly activeDoctorName?: string | undefined;
@@ -43,6 +45,7 @@ export function MobileDocumentPreviewSheet({
 	documentStatusLabels,
 	money,
 	formatShortDate,
+	clinicTimezone,
 	activePatientName,
 	activePatientPhone,
 	activeDoctorName,
@@ -55,7 +58,10 @@ export function MobileDocumentPreviewSheet({
 			: val == null || !Number.isFinite(val) || Math.abs(val) > 90_071_992_547_409
 				? "0 ₽"
 				: formatKopecksHumanRu(rublesToKopecks(val));
-	const formatDate = (val: string | null | undefined) => (typeof formatShortDate === "function" ? formatShortDate(val) : !val ? "—" : new Date(val).toLocaleDateString("ru-RU", { day: "numeric", month: "short", year: "numeric" }));
+	const formatDate = (val: string | null | undefined) =>
+		typeof formatShortDate === "function"
+			? formatShortDate(val)
+			: formatDateRu(val, clinicTimezone);
 
 	const isEds = Boolean(document.doctorSignedAt || document.cryptoSignaturePkcs7);
 	const isDraft = document.status === "draft";

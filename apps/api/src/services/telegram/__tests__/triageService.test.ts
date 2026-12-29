@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { MAX_SAFE_RUB_ABS } from "@dental/shared";
 import {
 	CARIES_PRESETS,
 	CROWN_PRESETS,
@@ -114,6 +115,16 @@ describe("Triage Service Modular DAG Suite", () => {
 			assert.equal(budget.orthopedicRub, 35000);
 			assert.equal(budget.totalRub, 100000);
 			assert.equal(formatRubles(budget.totalRub), "100 000 ₽");
+			assert.equal(formatRubles(0), "0 ₽");
+			assert.equal(formatRubles(-0), "0 ₽");
+			assert.equal(formatRubles(1500.5), "1\u00a0501 ₽");
+			assert.equal(formatRubles(-1500), "−1\u00a0500 ₽");
+			assert.equal(formatRubles(Number.NaN), "0 ₽");
+			assert.equal(formatRubles(Number.POSITIVE_INFINITY), "0 ₽");
+			assert.equal(formatRubles(Number.NEGATIVE_INFINITY), "0 ₽");
+			assert.equal(formatRubles(MAX_SAFE_RUB_ABS), "90\u00a0071\u00a0992\u00a0547\u00a0409 ₽");
+			assert.equal(formatRubles(MAX_SAFE_RUB_ABS + 1), "0 ₽");
+			assert.equal(formatRubles(-(MAX_SAFE_RUB_ABS + 1)), "0 ₽");
 		});
 
 		it("presents root triage screen with clinical title and keyboard", () => {

@@ -6,6 +6,11 @@
  */
 
 import {
+	MAX_SAFE_RUB_ABS,
+	formatKopecksWholeRubRu,
+	rublesToKopecks,
+} from "@dental/shared";
+import {
 	findCariesPreset,
 	findCrownPreset,
 	findImplantPreset,
@@ -19,7 +24,14 @@ import type {
 } from "./types.js";
 
 export function formatRubles(amount: number): string {
-	return `${amount.toLocaleString("ru-RU")} ₽`;
+	if (
+		!Number.isFinite(amount) ||
+		Object.is(amount, -0) ||
+		Math.abs(amount) > MAX_SAFE_RUB_ABS
+	) {
+		return formatKopecksWholeRubRu(0);
+	}
+	return formatKopecksWholeRubRu(rublesToKopecks(amount));
 }
 
 export type ImplantBudgetResult = {

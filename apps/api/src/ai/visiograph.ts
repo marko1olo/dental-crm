@@ -25,9 +25,7 @@ import {
 
 import {
 	GEMINI_BASE_URL,
-	GEMINI_VISION_MODEL,
 	GROQ_BASE_URL,
-	GROQ_VISION_MODEL,
 	type ToothFindingUpdate,
 	type VisionAttentionZone,
 	normalizeVisionBox,
@@ -91,21 +89,23 @@ export async function analyzeVisiographImage(
 		seenSlotKey.add(key);
 		visionFallbackCascade.push({ provider, model, baseUrl });
 	};
-	if (GEMINI_VISION_MODEL) {
-		pushCascadeSlot("google", GEMINI_VISION_MODEL, GEMINI_BASE_URL);
-	}
+	const geminiEnvModel = process.env.GEMINI_VISION_MODEL?.trim() ?? "";
+	const groqEnvModel = process.env.GROQ_VISION_MODEL?.trim() ?? "";
 	for (const entry of manifestSlots) {
 		if (entry.provider === "gemini") {
 			pushCascadeSlot("google", entry.model, GEMINI_BASE_URL);
 		}
+	}
+	if (geminiEnvModel) {
+		pushCascadeSlot("google", geminiEnvModel, GEMINI_BASE_URL);
 	}
 	for (const entry of manifestSlots) {
 		if (entry.provider === "groq") {
 			pushCascadeSlot("groq", entry.model, GROQ_BASE_URL);
 		}
 	}
-	if (GROQ_VISION_MODEL) {
-		pushCascadeSlot("groq", GROQ_VISION_MODEL, GROQ_BASE_URL);
+	if (groqEnvModel) {
+		pushCascadeSlot("groq", groqEnvModel, GROQ_BASE_URL);
 	}
 	if (visionFallbackCascade.length === 0) {
 		throw new Error(

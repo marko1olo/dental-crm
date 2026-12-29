@@ -5,6 +5,7 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { GeneratedDocument, Patient } from "@dental/shared";
 import { MobileDocumentsHub } from "../MobileDocumentsHub";
+import { MobileDocumentItemCard } from "../MobileDocumentItemCard";
 import { MobileDocumentPreviewSheet } from "../MobileDocumentPreviewSheet";
 
 const mockDocuments: GeneratedDocument[] = [
@@ -152,5 +153,65 @@ describe("MobileDocumentsHub & Share Sheet (Apple HIG 390x844)", () => {
 		assert.ok(html.includes("Иванов И.И."));
 		assert.ok(html.includes("ГОСТ А4 / PDF"));
 		assert.ok(html.includes("12"));
+	});
+
+	it("formats dates via shared formatDateRu in clinicTimezone and returns em-dash for invalid dates", () => {
+		const baseDoc = mockDocuments[0];
+		assert.ok(baseDoc);
+		const lateUtcDoc: GeneratedDocument = {
+			...baseDoc,
+			issuedAt: "2026-03-24T22:00:00.000Z",
+			doctorSignedAt: "2026-03-24T22:00:00.000Z",
+		};
+		const vladivostokDoc: GeneratedDocument = {
+			...baseDoc,
+			issuedAt: "2026-03-24T15:00:00.000Z",
+			doctorSignedAt: "2026-03-24T15:00:00.000Z",
+		};
+		const invalidDateDoc: GeneratedDocument = {
+			...baseDoc,
+			issuedAt: "not-a-date",
+			doctorSignedAt: "not-a-date",
+		};
+
+		const cardDefaultTz = renderToStaticMarkup(
+			<MobileDocumentItemCard doc={lateUtcDoc} onOpenPreview={() => {}} />,
+		);
+		assert.ok(cardDefaultTz.includes("25.03.2026"));
+
+		const cardUtc = renderToStaticMarkup(
+			<MobileDocumentItemCard doc={lateUtcDoc} clinicTimezone="UTC" onOpenPreview={() => {}} />,
+		);
+		assert.ok(cardUtc.includes("24.03.2026"));
+
+		const cardInvalid = renderToStaticMarkup(
+			<MobileDocumentItemCard doc={invalidDateDoc} onOpenPreview={() => {}} />,
+		);
+		assert.equal(cardInvalid.includes("Invalid Date"), false);
+		assert.ok(cardInvalid.includes("—"));
+
+		const sheetVladivostok = renderToStaticMarkup(
+			<MobileDocumentPreviewSheet
+				document={vladivostokDoc}
+				isOpen={true}
+				clinicTimezone="Asia/Vladivostok"
+				onClose={() => {}}
+				onPrint={() => {}}
+				onSharePdf={() => {}}
+			/>,
+		);
+		assert.ok(sheetVladivostok.includes("25.03.2026"));
+
+		const sheetInvalid = renderToStaticMarkup(
+			<MobileDocumentPreviewSheet
+				document={invalidDateDoc}
+				isOpen={true}
+				onClose={() => {}}
+				onPrint={() => {}}
+				onSharePdf={() => {}}
+			/>,
+		);
+		assert.equal(sheetInvalid.includes("Invalid Date"), false);
+		assert.ok(sheetInvalid.includes("—"));
 	});
 });

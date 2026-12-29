@@ -2,6 +2,7 @@ import React from "react";
 import {
 	type DocumentKind,
 	type GeneratedDocument,
+	formatDateRu,
 	formatKopecksHumanRu,
 	rublesToKopecks,
 } from "@dental/shared";
@@ -15,6 +16,7 @@ interface MobileDocumentItemCardProps {
 	documentLabels?: Record<DocumentKind, string> | undefined;
 	money?: ((val: number | null | undefined) => string) | undefined;
 	formatShortDate?: ((date: string | null | undefined) => string) | undefined;
+	clinicTimezone?: string | null | undefined;
 	onOpenPreview: (doc: GeneratedDocument) => void;
 }
 
@@ -23,6 +25,7 @@ export function MobileDocumentItemCard({
 	documentLabels,
 	money,
 	formatShortDate,
+	clinicTimezone,
 	onOpenPreview,
 }: MobileDocumentItemCardProps) {
 	const docLabel = documentLabels?.[doc.kind] ?? doc.title ?? "Документ";
@@ -38,11 +41,7 @@ export function MobileDocumentItemCard({
 	const formatDate = (val: string | null | undefined) => {
 		if (typeof formatShortDate === "function") return formatShortDate(val);
 		if (!val) return "—";
-		try {
-			return new Date(val).toLocaleDateString("ru-RU", { day: "numeric", month: "short" });
-		} catch {
-			return String(val);
-		}
+		return formatDateRu(val, clinicTimezone);
 	};
 
 	return (
