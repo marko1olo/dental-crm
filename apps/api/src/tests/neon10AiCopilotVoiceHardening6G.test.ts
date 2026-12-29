@@ -19,7 +19,7 @@ import { after, before, describe, it } from "node:test";
 import { and, eq } from "drizzle-orm";
 import {
 	AgentRouterClient,
-	type AgentRouterChatCompletionParams,
+	type AgentRouterChatParams,
 	type AgentRouterChatResponse,
 	type AgentRouterStreamCallbacks,
 } from "../ai/agentRouterClient.js";
@@ -60,14 +60,14 @@ const INV_ITEM_ID = fixtureUuid("neon10AiCopilotVoice6G", 10);
 
 class ScriptedAgentRouterClient extends AgentRouterClient {
 	private step = 0;
-	public readonly capturedParams: AgentRouterChatCompletionParams[] = [];
+	public readonly capturedParams: AgentRouterChatParams[] = [];
 
 	constructor(private readonly responses: readonly AgentRouterChatResponse[]) {
-		super({ apiKey: "synthetic-test-key", baseUrl: "http://127.0.0.1:9" });
+		super({ apiKeys: ["synthetic-test-key"], baseUrl: "http://127.0.0.1:9" });
 	}
 
 	override async createChatCompletion(
-		params: AgentRouterChatCompletionParams,
+		params: AgentRouterChatParams,
 	): Promise<AgentRouterChatResponse> {
 		this.capturedParams.push(params);
 		const current = this.responses[this.step];
@@ -75,6 +75,8 @@ class ScriptedAgentRouterClient extends AgentRouterClient {
 		if (!current) {
 			return {
 				id: `scripted-end-${this.step}`,
+				object: "chat.completion",
+				created: 1766386800,
 				model: "synthetic-llm",
 				choices: [
 					{
@@ -89,7 +91,7 @@ class ScriptedAgentRouterClient extends AgentRouterClient {
 	}
 
 	override async createStreamingChatCompletion(
-		params: AgentRouterChatCompletionParams,
+		params: AgentRouterChatParams,
 		callbacks: AgentRouterStreamCallbacks,
 	): Promise<AgentRouterChatResponse> {
 		const res = await this.createChatCompletion(params);
@@ -125,15 +127,15 @@ describe("Neon-10: AI Copilot Full Context, Multi-Step ReAct CRM Chain, Tri-Env 
 				organizationId: ORG_ID,
 				fullName: "Д-р Смирнов Алексей",
 				role: "doctor",
-				specialty: "therapist",
-				active: true,
+				specialties: ["therapist"],
+				isActive: true,
 			});
 			await tx.insert(chairs).values({
 				id: CHAIR_ID,
 				organizationId: ORG_ID,
 				clinicId: CLINIC_ID,
 				name: "Кабинет 1",
-				active: true,
+				isActive: true,
 			});
 			await tx.insert(patients).values({
 				id: PATIENT_ID,
@@ -145,9 +147,8 @@ describe("Neon-10: AI Copilot Full Context, Multi-Step ReAct CRM Chain, Tri-Env 
 			await tx.insert(appointments).values({
 				id: APPOINTMENT_ID,
 				organizationId: ORG_ID,
-				clinicId: CLINIC_ID,
 				patientId: PATIENT_ID,
-				doctorId: DOCTOR_ID,
+				doctorUserId: DOCTOR_ID,
 				chairId: CHAIR_ID,
 				startsAt: new Date("2026-12-22T07:00:00.000Z"),
 				endsAt: new Date("2026-12-22T08:00:00.000Z"),
@@ -256,6 +257,8 @@ describe("Neon-10: AI Copilot Full Context, Multi-Step ReAct CRM Chain, Tri-Env 
 		const scriptedClient = new ScriptedAgentRouterClient([
 			{
 				id: "r1",
+				object: "chat.completion",
+				created: 1766386800,
 				model: "synthetic-llm",
 				choices: [
 					{
@@ -280,6 +283,8 @@ describe("Neon-10: AI Copilot Full Context, Multi-Step ReAct CRM Chain, Tri-Env 
 			},
 			{
 				id: "r2",
+				object: "chat.completion",
+				created: 1766386800,
 				model: "synthetic-llm",
 				choices: [
 					{
@@ -312,6 +317,8 @@ describe("Neon-10: AI Copilot Full Context, Multi-Step ReAct CRM Chain, Tri-Env 
 			},
 			{
 				id: "r3",
+				object: "chat.completion",
+				created: 1766386800,
 				model: "synthetic-llm",
 				choices: [
 					{
@@ -344,6 +351,8 @@ describe("Neon-10: AI Copilot Full Context, Multi-Step ReAct CRM Chain, Tri-Env 
 			},
 			{
 				id: "r4",
+				object: "chat.completion",
+				created: 1766386800,
 				model: "synthetic-llm",
 				choices: [
 					{
@@ -372,6 +381,8 @@ describe("Neon-10: AI Copilot Full Context, Multi-Step ReAct CRM Chain, Tri-Env 
 			},
 			{
 				id: "r5",
+				object: "chat.completion",
+				created: 1766386800,
 				model: "synthetic-llm",
 				choices: [
 					{

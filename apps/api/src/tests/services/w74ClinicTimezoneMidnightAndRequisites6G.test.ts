@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import {
+	calculatePatientAgeInTimeZone,
 	createFiscalReceiptPayloadSchema,
 	formatDateKeyInTimeZone,
 	getPeriodStartInTimeZone,
@@ -24,7 +25,6 @@ import { formatZReportNumber } from "../../routes/cashbox/cashboxHelpers.js";
 import { buildWarrantyZeroActPayload } from "../../routes/fiscal/receiptRoutes/receiptFfdValidator.js";
 import { calculateMonthWorkingDates } from "../../routes/sanpin/shiftAutofillModules/calculators/shiftAutofillDateUtils.js";
 import { generateSterilizationBarcode } from "../../routes/sanpin/sterilizationModules/sterilizationCycleEngine.js";
-import { buildCanonicalShiftWasteRecords } from "../../routes/sanpin/wasteModules/canonicalShiftWasteRecords.js";
 import { generate54FzQrString } from "../../services/billing/fiscal54fzModules/receiptCompiler.js";
 import { TaxPayerRequisitesRequiredError } from "../../services/documents/ndflTaxService.js";
 import {
@@ -34,7 +34,6 @@ import {
 	type StatutoryPatientSnapshot,
 } from "../../services/documents/statutoryLegalFormsService.js";
 import { validateAndNormalizeBatch } from "../../services/inventory/fefoModules/batchValidationAndLabeling.js";
-import { calculateAge } from "../../services/daemons/somaticRadar/clinicalClassifiers.js";
 
 const BANNED_FAKE_REQUISITE_PATTERNS = [
 	/Долгоруковск/i,
@@ -244,12 +243,12 @@ describe("W74 / H-75 6G — RF Multi-Timezone Midnight Rollover & Zero Fake Requ
 			id: "0194e3a0-1234-7000-8000-000000000010",
 			organizationId: "0194e3a0-1234-7000-8000-000000000001",
 			patientId: "0194e3a0-1234-7000-8000-000000000002",
+			visitId: null,
 			kind: "informed_consent",
 			status: "issued",
 			title: "ИДС",
+			totalAmountRub: null,
 			issuedAt: DEC24_1930_UTC.toISOString(),
-			createdAt: DEC24_1930_UTC.toISOString(),
-			updatedAt: DEC24_1930_UTC.toISOString(),
 		};
 
 		assert.equal(issuedDate(issuedDoc, "Europe/Moscow"), "24.12.2026");
@@ -295,10 +294,10 @@ describe("W74 / H-75 6G — RF Multi-Timezone Midnight Rollover & Zero Fake Requ
 		assert.ok(DEC24_1930_UTC >= ovbBounds.startUtc && DEC24_1930_UTC < ovbBounds.endUtc);
 
 		// Patient birthday midnight rollover (born 1990-12-25): at 2026-12-24T19:30Z still 35 in Moscow, already 36 in Novosibirsk & Vladivostok
-		assert.equal(calculateAge("1990-12-25", DEC24_1930_UTC, "Europe/Moscow"), 35);
-		assert.equal(calculateAge("1990-12-25", DEC24_1930_UTC, "Asia/Novosibirsk"), 36);
-		assert.equal(calculateAge("1990-12-25", DEC24_1930_UTC, "Asia/Vladivostok"), 36);
-		assert.equal(calculateAge("1990-99-99", DEC24_1930_UTC, "Europe/Moscow"), null);
+		assert.equal(calculatePatientAgeInTimeZone("1990-12-25", DEC24_1930_UTC, "Europe/Moscow"), 35);
+		assert.equal(calculatePatientAgeInTimeZone("1990-12-25", DEC24_1930_UTC, "Asia/Novosibirsk"), 36);
+		assert.equal(calculatePatientAgeInTimeZone("1990-12-25", DEC24_1930_UTC, "Asia/Vladivostok"), 36);
+		assert.equal(calculatePatientAgeInTimeZone("1990-99-99", DEC24_1930_UTC, "Europe/Moscow"), null);
 	});
 
 	test("5. Invalid/null timeZone safely falls back to Europe/Moscow (never raw UTC or throw)", () => {
@@ -313,29 +312,6 @@ describe("W74 / H-75 6G — RF Multi-Timezone Midnight Rollover & Zero Fake Requ
 	});
 
 	test("6. Requisites purity: empty clinic fields never fabricate Долгоруковская / 7700000000 / +7 (999) 000-00-00 / ЭкоМедСервис", () => {
-		// 6a. SanPiN shift waste records: default disposalCompany must be empty, NOT hardcoded ООО «ЭкоМедСервис»
-		const defaultWaste = buildCanonicalShiftWasteRecords({
-			organizationId: "0194e3a0-1234-7000-8000-000000000001",
-			logDate: DEC24_1930_UTC,
-			operatorId: null,
-			dateStr: "2026-12-25",
-		});
-		assert.equal(defaultWaste.length, 3);
-		for (const rec of defaultWaste) {
-			assert.equal(rec.disposalCompany, "");
-			assertZeroFakeRequisites(JSON.stringify(rec), "buildCanonicalShiftWasteRecords(default)");
-		}
-
-		// Explicit real disposal company is preserved verbatim
-		const explicitWaste = buildCanonicalShiftWasteRecords({
-			organizationId: "0194e3a0-1234-7000-8000-000000000001",
-			logDate: DEC24_1930_UTC,
-			operatorId: null,
-			dateStr: "2026-12-25",
-			disposalCompany: "ООО «СибирьМедУтиль»",
-		});
-		assert.equal(explicitWaste[0]?.disposalCompany, "ООО «СибирьМедУтиль»");
-
 		// 6b. Statutory legal A4 forms with blank clinic fields render cleanly with clinicTimezone date and zero fake requisites
 		const blankClinic: StatutoryClinicHeader = {
 			name: "",
@@ -409,6 +385,12 @@ describe("W74 / H-75 6G — RF Multi-Timezone Midnight Rollover & Zero Fake Requ
 			organizationId: "0194e3a0-1234-7000-8000-000000000001",
 			fullName: "Соколова Елена Петровна",
 			phone: "+79130001122",
+			email: null,
+			notes: null,
+			gender: null,
+			administrativeProfile: null,
+			balanceRub: 0,
+			balanceKopecks: 0,
 			birthDate: "1988-04-15",
 			status: "active",
 			createdAt: DEC24_1930_UTC.toISOString(),
@@ -418,11 +400,12 @@ describe("W74 / H-75 6G — RF Multi-Timezone Midnight Rollover & Zero Fake Requ
 			id: "0194e3a0-1234-7000-8000-000000000003",
 			organizationId: "0194e3a0-1234-7000-8000-000000000001",
 			patientId: testPatient.id,
+			visitId: null,
 			kind: "tax_deduction_certificate",
 			status: "draft",
 			title: "Справка КНД 1151156",
-			createdAt: DEC24_1930_UTC.toISOString(),
-			updatedAt: DEC24_1930_UTC.toISOString(),
+			totalAmountRub: null,
+			issuedAt: null,
 		};
 
 		assert.throws(

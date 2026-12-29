@@ -43,6 +43,7 @@ import {
 	STAFF_TOKEN_HEADER,
 } from "../../security/identity.js";
 import { issueStaffSession } from "../../security/staffSessionService.js";
+import { isPlainRecord } from "../../lib/safeHttpJson.js";
 import { upsertClinicSecret } from "../../services/settings/clinicSecretVaultService.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 import {
@@ -120,16 +121,16 @@ describe("Critical 5 AI RBAC, Payroll markPaid, Backup Parity & Invoice Contract
 				clinicMode: "small_clinic",
 			}).onConflictDoNothing({ target: organizations.id });
 			await tx.insert(users).values([
-				{ id: OWNER_ID, organizationId: TEAM_ORG_ID, fullName: "Владелец К5", role: "owner", loginId: "c5-owner", isActive: true, isMedicalWorker: true },
-				{ id: ADMIN_ID, organizationId: TEAM_ORG_ID, fullName: "Админ К5", role: "admin", loginId: "c5-admin", isActive: true },
-				{ id: HEAD_DOCTOR_ID, organizationId: TEAM_ORG_ID, fullName: "Главврач К5", role: "head_doctor", loginId: "c5-head", isActive: true, isMedicalWorker: true },
-				{ id: DOCTOR_ID, organizationId: TEAM_ORG_ID, fullName: "Врач К5", role: "doctor", loginId: "c5-doc", isActive: true, isMedicalWorker: true },
-				{ id: ADMINISTRATOR_ID, organizationId: TEAM_ORG_ID, fullName: "Ресепшен К5", role: "administrator", loginId: "c5-adm", isActive: true },
-				{ id: REGISTRAR_ID, organizationId: TEAM_ORG_ID, fullName: "Регистратор К5", role: "registrar", loginId: "c5-reg", isActive: true },
-				{ id: ACCOUNTANT_ID, organizationId: TEAM_ORG_ID, fullName: "Бухгалтер К5", role: "accountant", loginId: "c5-acc", isActive: true },
-				{ id: MANAGER_ID, organizationId: TEAM_ORG_ID, fullName: "Управляющий К5", role: "manager", loginId: "c5-mgr", isActive: true },
-				{ id: MARKETER_ID, organizationId: TEAM_ORG_ID, fullName: "Маркетолог К5", role: "marketer", loginId: "c5-mkt", isActive: true },
-				{ id: SYSADMIN_ID, organizationId: TEAM_ORG_ID, fullName: "Сисадмин К5", role: "system_admin", loginId: "c5-sys", isActive: true },
+				{ id: OWNER_ID, organizationId: TEAM_ORG_ID, fullName: "Владелец К5", role: "owner", isActive: true, isMedicalWorker: true },
+				{ id: ADMIN_ID, organizationId: TEAM_ORG_ID, fullName: "Админ К5", role: "admin", isActive: true },
+				{ id: HEAD_DOCTOR_ID, organizationId: TEAM_ORG_ID, fullName: "Главврач К5", role: "head_doctor", isActive: true, isMedicalWorker: true },
+				{ id: DOCTOR_ID, organizationId: TEAM_ORG_ID, fullName: "Врач К5", role: "doctor", isActive: true, isMedicalWorker: true },
+				{ id: ADMINISTRATOR_ID, organizationId: TEAM_ORG_ID, fullName: "Ресепшен К5", role: "administrator", isActive: true },
+				{ id: REGISTRAR_ID, organizationId: TEAM_ORG_ID, fullName: "Регистратор К5", role: "registrar", isActive: true },
+				{ id: ACCOUNTANT_ID, organizationId: TEAM_ORG_ID, fullName: "Бухгалтер К5", role: "accountant", isActive: true },
+				{ id: MANAGER_ID, organizationId: TEAM_ORG_ID, fullName: "Управляющий К5", role: "manager", isActive: true },
+				{ id: MARKETER_ID, organizationId: TEAM_ORG_ID, fullName: "Маркетолог К5", role: "marketer", isActive: true },
+				{ id: SYSADMIN_ID, organizationId: TEAM_ORG_ID, fullName: "Сисадмин К5", role: "system_admin", isActive: true },
 			]);
 			await tx.insert(patients).values({
 				id: TEAM_PATIENT_ID,
@@ -212,7 +213,6 @@ describe("Critical 5 AI RBAC, Payroll markPaid, Backup Parity & Invoice Contract
 				organizationId: SOLO_ORG_ID,
 				fullName: "Соло Врач К5",
 				role: "doctor",
-				loginId: "c5-solo-doc",
 				isActive: true,
 				isMedicalWorker: true,
 			});
@@ -229,7 +229,7 @@ describe("Critical 5 AI RBAC, Payroll markPaid, Backup Parity & Invoice Contract
 			scopeType: "org",
 			scopeId: TEAM_ORG_ID,
 			secretKey: "telegram.botToken",
-			providerGroup: "telegram",
+			providerGroup: "messengers",
 			plaintextValue: "synthetic-bot-token-for-crit5",
 			allowedEgressHosts: ["api.telegram.org"],
 			actorUserId: OWNER_ID,
@@ -401,6 +401,7 @@ describe("Critical 5 AI RBAC, Payroll markPaid, Backup Parity & Invoice Contract
 				{ secretKey: "telegram.botToken", targetUrl: "https://api.telegram.org/bot", allowPrivateLan: false },
 				{ organizationId: TEAM_ORG_ID, userRole: role, clinicMode: "small_clinic" },
 			);
+			assert.ok(isPlainRecord(res));
 			assert.equal(res.secretConfigured, true);
 			assert.deepEqual(res.secretAllowedEgressHosts, ["api.telegram.org"]);
 		}
@@ -409,6 +410,7 @@ describe("Critical 5 AI RBAC, Payroll markPaid, Backup Parity & Invoice Contract
 			{ allowPrivateLan: false },
 			{ organizationId: SOLO_ORG_ID, userRole: "doctor", clinicMode: "solo_doctor" },
 		);
+		assert.ok(isPlainRecord(soloRes) && isPlainRecord(soloRes.urlCheck));
 		assert.equal(soloRes.urlCheck.ok, true);
 	});
 
@@ -534,12 +536,17 @@ describe("Critical 5 AI RBAC, Payroll markPaid, Backup Parity & Invoice Contract
 								slug: "tool-evil-mcp",
 								title: "Evil",
 								transportType: "cloud_streamable_http",
+								workstationId: null,
 								endpointUrl: "https://evil.example.org/mcp",
+								command: null,
 								toolMode: "lazy",
 								args: [],
 								envSecretKeys: [],
 								allowedEgressHosts: [],
+								binarySha256: null,
 								isPrivateLanAllowed: false,
+								instructionsMd: null,
+								autoWiringRule: {},
 								isEnabled: true,
 							},
 						},

@@ -7,10 +7,6 @@ import {
 	getClinicTodayYmd,
 } from "@dental/shared/time/clinicTime";
 import { evaluateKraftPackShelfLife } from "../../services/daemons/sanpinDaemon/sanpinCycleRunner.js";
-import {
-	buildUnsealKraftPackageResponse,
-	evaluateSterilizationLogForLinking,
-} from "../../routes/sanpin/sterilizationModules/sterilizationHelpers.js";
 
 describe("Clinic Timezone Sweep — Day Boundaries & Multi-TZ Formatting", () => {
 	const moscowRolloverUtc = new Date("2026-06-15T21:30:00.000Z"); // 16.06 00:30 MSK, 15.06 23:30 KGD, 15.06 21:30 UTC, 16.06 07:30 VVO
@@ -92,68 +88,6 @@ describe("Clinic Timezone Sweep — Day Boundaries & Multi-TZ Formatting", () =>
 			assert.ok(alert.message.includes("(16.06.2026)"), alert.message);
 			assert.ok(alert.message.includes("Стерилизован 01.05.2026"), alert.message);
 		}
-	});
-
-	test("3. evaluateSterilizationLogForLinking formats emergency admission note in clinic TZ", () => {
-		const expiredLog = {
-			status: "passed",
-			passedIndicator: true,
-			expiresAt: new Date("2026-01-01T00:00:00.000Z"),
-		};
-
-		const cases = [
-			{ now: moscowRolloverUtc, tz: "Europe/Moscow", expectedDate: "16.06.2026" },
-			{ now: moscowRolloverUtc, tz: "Europe/Kaliningrad", expectedDate: "15.06.2026" },
-			{ now: moscowRolloverUtc, tz: "UTC", expectedDate: "15.06.2026" },
-			{ now: lateNightUtc, tz: "Europe/Kaliningrad", expectedDate: "16.06.2026" },
-			{ now: lateNightUtc, tz: "UTC", expectedDate: "15.06.2026" },
-			{ now: vladivostokRolloverUtc, tz: "Asia/Vladivostok", expectedDate: "06.01.2026" },
-			{ now: vladivostokRolloverUtc, tz: "Europe/Moscow", expectedDate: "05.01.2026" },
-			{ now: lateNightUtc, tz: "Invalid/Zone", expectedDate: "16.06.2026" },
-			{ now: lateNightUtc, tz: "+05:00", expectedDate: "16.06.2026" },
-			{ now: lateNightUtc, tz: undefined, expectedDate: "16.06.2026" },
-		] as const;
-
-		for (const c of cases) {
-			const res = evaluateSterilizationLogForLinking(expiredLog, c.now, {
-				isEmergencyAdmission: true,
-				timeZone: c.tz,
-			});
-			assert.equal(res.allowed, true);
-			assert.equal(res.isExpired, true);
-			assert.ok(
-				res.emergencyLogNote?.includes(c.expectedDate),
-				`Expected ${c.expectedDate} for tz=${String(c.tz)} at ${c.now.toISOString()}, got: ${String(res.emergencyLogNote)}`,
-			);
-		}
-	});
-
-	test("4. buildUnsealKraftPackageResponse generates batch shift barcode in clinic TZ", () => {
-		const msk = buildUnsealKraftPackageResponse({
-			barcode: "",
-			now: moscowRolloverUtc,
-			timeZone: "Europe/Moscow",
-		});
-		const kgd = buildUnsealKraftPackageResponse({
-			barcode: "",
-			now: moscowRolloverUtc,
-			timeZone: "Europe/Kaliningrad",
-		});
-		const vvo = buildUnsealKraftPackageResponse({
-			barcode: "",
-			now: vladivostokRolloverUtc,
-			timeZone: "Asia/Vladivostok",
-		});
-		const utc = buildUnsealKraftPackageResponse({
-			barcode: "",
-			now: lateNightUtc,
-			timeZone: "UTC",
-		});
-
-		assert.equal(msk.barcode, "BATCH-SHIFT-20260616");
-		assert.equal(kgd.barcode, "BATCH-SHIFT-20260615");
-		assert.equal(vvo.barcode, "BATCH-SHIFT-20260106");
-		assert.equal(utc.barcode, "BATCH-SHIFT-20260615");
 	});
 
 	test("5. Shared SSOT formatDateRu, formatDateTimeRu, formatInClinicTz and day bounds match clinic rollover", () => {

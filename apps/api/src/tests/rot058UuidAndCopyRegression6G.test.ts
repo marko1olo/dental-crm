@@ -180,9 +180,10 @@ describe("ROT-058 6G: PG18 Seed UUID Acceptance & Copy Purity", () => {
 						{
 							mutationId: DETERMINISTIC_SEED_UUID,
 							idempotencyKey: DETERMINISTIC_SEED_UUID,
+							payloadHash: "0".repeat(32),
 							entityKind: "clinical_task",
 							entityId: GARBAGE_UUID,
-							op: "upsert",
+							action: "upsert",
 							payload: {},
 							updatedAt: "2026-12-26T12:00:00.000Z",
 						},
@@ -199,9 +200,10 @@ describe("ROT-058 6G: PG18 Seed UUID Acceptance & Copy Purity", () => {
 						{
 							mutationId: DETERMINISTIC_SEED_UUID,
 							idempotencyKey: DETERMINISTIC_SEED_UUID,
+							payloadHash: "0".repeat(32),
 							entityKind: "clinical_task",
 							entityId: DETERMINISTIC_SEED_UUID,
-							op: "upsert",
+							action: "upsert",
 							payload: { patientId: GARBAGE_UUID },
 							updatedAt: "2026-12-26T12:00:00.000Z",
 						},
@@ -331,6 +333,7 @@ describe("ROT-058 6G: PG18 Seed UUID Acceptance & Copy Purity", () => {
 					{
 						mutationId: generateUuidV7(),
 						idempotencyKey: generateUuidV7(),
+						payloadHash: "0".repeat(32),
 						entityKind: "patient",
 						entityId: ` ${V0_DELETE_PATIENT} `,
 						action: "delete",
@@ -351,6 +354,7 @@ describe("ROT-058 6G: PG18 Seed UUID Acceptance & Copy Purity", () => {
 					{
 						mutationId: generateUuidV7(),
 						idempotencyKey: generateUuidV7(),
+						payloadHash: "0".repeat(32),
 						entityKind: "patient",
 						entityId: V0_DELETE_PATIENT,
 						action: "delete",
@@ -376,6 +380,8 @@ describe("ROT-058 6G: PG18 Seed UUID Acceptance & Copy Purity", () => {
 				limit: 10,
 				cursor: excludedCursor,
 			});
+			assert.ok(Array.isArray(afterValidCursor.treatmentPlans));
+			assert.ok(Array.isArray(afterValidCursor.treatmentItems));
 			assert.equal(
 				afterValidCursor.treatmentPlans.some((r) => (r as { id?: string }).id === V0_PLAN),
 				false,
@@ -396,6 +402,8 @@ describe("ROT-058 6G: PG18 Seed UUID Acceptance & Copy Purity", () => {
 				limit: 10,
 				cursor: badCursor,
 			});
+			assert.ok(Array.isArray(afterBadCursor.treatmentPlans));
+			assert.ok(Array.isArray(afterBadCursor.treatmentItems));
 			assert.equal(
 				afterBadCursor.treatmentPlans.some((r) => (r as { id?: string }).id === V0_PLAN),
 				true,

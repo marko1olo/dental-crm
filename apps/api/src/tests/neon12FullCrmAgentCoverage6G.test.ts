@@ -55,7 +55,7 @@ import {
 } from "../ai/dentalTools.js";
 import {
 	AgentRouterClient,
-	type AgentRouterChatCompletionParams,
+	type AgentRouterChatParams,
 	type AgentRouterChatResponse,
 } from "../ai/agentRouterClient.js";
 import { runAgentHarness } from "../ai/agentHarness.js";
@@ -300,7 +300,7 @@ function assertIntegerKopecksString(val: unknown, label: string): void {
 function ctxFor(overrides: Partial<DentalToolContext> = {}): DentalToolContext {
 	return {
 		organizationId: ORG_A,
-		clinicId: CLINIC_A,
+		branchId: CLINIC_A,
 		userId: OWNER_A,
 		doctorId: DOCTOR_A,
 		userRole: "owner",
@@ -478,11 +478,13 @@ describe("Neon-12: Full-CRM Agentic Control (9 Domain Multiplexers, Real PG18, R
 			assert.ok(entry, `Entry missing: ${name}`);
 			const params = entry.definition.function.parameters;
 			assert.equal(params.type, "object", `${name} JSON schema must be object`);
-			const actionProp = params.properties.action;
-			assert.ok(actionProp, `${name} must declare properties.action`);
+			const properties = params.properties;
+			assert.ok(isPlainRecord(properties), `${name} must declare properties object`);
+			const actionProp = properties.action;
+			assert.ok(isPlainRecord(actionProp), `${name} must declare properties.action`);
 			assert.equal(actionProp.type, "string", `${name} action must be string`);
 			assert.ok(Array.isArray(actionProp.enum) && actionProp.enum.length >= 5, `${name} action enum must list actions`);
-			assert.ok(params.required?.includes("action"), `${name} must require action`);
+			assert.ok(Array.isArray(params.required) && params.required.includes("action"), `${name} must require action`);
 		}
 
 		// Prompt KV prefix lock & Frozen Core tool consistency (3 direct multiplexers + crm_discover/crm_call)
@@ -641,14 +643,16 @@ describe("Neon-12: Full-CRM Agentic Control (9 Domain Multiplexers, Real PG18, R
 		let step = 0;
 		class PrefixLockRouterClient extends AgentRouterClient {
 			constructor() {
-				super({ apiKey: "synthetic-test-key", baseUrl: "http://127.0.0.1:9" });
+				super({ apiKeys: ["synthetic-test-key"], baseUrl: "http://127.0.0.1:9" });
 			}
-			override async createChatCompletion(params: AgentRouterChatCompletionParams): Promise<AgentRouterChatResponse> {
+			override async createChatCompletion(params: AgentRouterChatParams): Promise<AgentRouterChatResponse> {
 				capturedTools.push(JSON.stringify(params.tools ?? []));
 				step += 1;
 				if (step === 1) {
 					return {
 						id: `pl-${step}`,
+						object: "chat.completion",
+						created: 1766386800,
 						model: "synthetic-llm",
 						choices: [{
 							index: 0,
@@ -670,6 +674,8 @@ describe("Neon-12: Full-CRM Agentic Control (9 Domain Multiplexers, Real PG18, R
 				}
 				return {
 					id: `pl-${step}`,
+					object: "chat.completion",
+					created: 1766386800,
 					model: "synthetic-llm",
 					choices: [{
 						index: 0,
@@ -1365,7 +1371,7 @@ describe("Neon-12: Full-CRM Agentic Control (9 Domain Multiplexers, Real PG18, R
 	it("9. Strict cross-tenant BOLA isolation (ORG_B cannot access ORG_A entities) + UI sync action", async () => {
 		const orgBCtx = ctxFor({
 			organizationId: ORG_B,
-			clinicId: CLINIC_B,
+			branchId: CLINIC_B,
 			userId: OWNER_B,
 			doctorId: OWNER_B,
 			userRole: "owner",

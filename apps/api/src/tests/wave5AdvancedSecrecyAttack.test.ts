@@ -130,7 +130,7 @@ describe("RED-TEAM HAMMER: WAVE 5 — Document Printing & Radiological Secrecy I
 			</html>
 		`.trim();
 
-		const snapshotInfo = writeIssuedDocumentSnapshot(DOC_043U_ID, htmlCard043);
+		const snapshotInfo = await writeIssuedDocumentSnapshot(DOC_043U_ID, htmlCard043);
 
 		await withFixtureTenant(ORGANIZATION_ID, async () => {
 			await db

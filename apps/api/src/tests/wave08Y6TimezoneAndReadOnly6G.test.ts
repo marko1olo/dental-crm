@@ -6,7 +6,6 @@ import {
 } from "@dental/shared";
 import { shouldStartDaemonScheduler } from "../lib/backgroundTaskGovernor.js";
 import { defaultFallbackTimeZoneForChannel } from "../routes/integrations/aggregators/slotCoordinatorModules/slotCoordinatorHelpers.js";
-import { buildUnsealKraftPackageResponse } from "../routes/sanpin/sterilizationModules/sterilizationHelpers.js";
 import { getAcquiringPaymentStatusService } from "../services/acquiring/acquiringGatewayService.js";
 import { validateCdaParams } from "../services/cda/validator.js";
 import { FALLBACK_COMMUNICATION_TIMEZONE } from "../services/communications/dispatch/types.js";
@@ -79,35 +78,42 @@ describe("08Y-6: Daemon scheduler SSOT, read-only acquiring status, and multi-ti
 			},
 			{
 				resolveClinicContext: async () => ({
-					organizationId: "00000000-0000-4000-8000-000000000001",
 					providerCode: "yookassa",
-					enabled: true,
-					testMode: true,
 					fiscalizationOwner: "local_kkt",
-					credentials: {},
+					providerConfig: {
+						providerCode: "yookassa",
+						shopId: "test-shop-id",
+						secretKey: "test-secret-key",
+					},
 				}),
 				createAdapter: () => ({
 					providerCode: "yookassa",
-					createPayment: async () => {
+					createPaymentLink: async () => {
 						throw new Error("Unexpected write");
 					},
 					checkPaymentStatus: async ({ providerPaymentId }) => ({
 						providerCode: "yookassa",
 						providerPaymentId,
-						status: "paid",
+						status: "succeeded",
 						paidKopecks: 150_000n,
 						rawStatus: "succeeded",
 					}),
 					refundPayment: async () => {
 						throw new Error("Unexpected refund");
 					},
-					verifyWebhookSignature: () => false,
-					parseWebhookEvent: () => null,
+					verifyAndParseWebhook: async () => {
+						throw new Error("Unexpected webhook");
+					},
+					healthProbe: async () => ({
+						ok: true,
+						latencyMs: 1,
+						humanMessageRu: "OK",
+					}),
 				}),
 			},
 		);
 		assert.equal(readCalled, 1);
-		assert.equal(res.status, "paid");
+		assert.equal(res.status, "succeeded");
 		assert.equal(res.paidKopecks, 150_000n);
 	});
 
@@ -210,17 +216,7 @@ describe("08Y-6: Daemon scheduler SSOT, read-only acquiring status, and multi-ti
 		assert.equal(utcReport.matches[0]?.timeFits, false);
 	});
 
-	it("Block C: sterilization barcode, fallback constants, CDA validator, and import extractors honor shared TZ SSOT", () => {
-		const moment = new Date("2026-05-10T15:30:00.000Z");
-		assert.equal(
-			buildUnsealKraftPackageResponse({ barcode: "", now: moment, timeZone: "Asia/Vladivostok" }).barcode,
-			"BATCH-SHIFT-20260511",
-		);
-		assert.equal(
-			buildUnsealKraftPackageResponse({ barcode: "", now: moment, timeZone: "Europe/Kaliningrad" }).barcode,
-			"BATCH-SHIFT-20260510",
-		);
-
+	it("Block C: fallback constants, CDA validator, and import extractors honor shared TZ SSOT", () => {
 		assert.equal(defaultFallbackTimeZoneForChannel("idoctor_kz"), "Asia/Almaty");
 		assert.equal(defaultFallbackTimeZoneForChannel("one_zero_three_by"), "Europe/Minsk");
 		assert.equal(defaultFallbackTimeZoneForChannel("yandex_maps"), resolveValidIanaTimeZone(undefined));

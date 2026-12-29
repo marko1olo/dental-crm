@@ -337,8 +337,7 @@ describe("08X Зона #4 — Дубликаты, атомарный Merge (REST
 				organizationId: ORG_ID,
 				patientId: MERGE_DUP,
 				visitId: dupVisitId,
-				totalAmountKopecks: 750_000n,
-				paidAmountKopecks: 750_000n,
+				totalPriceKopecks: 750_000n,
 				status: "paid",
 			});
 			await tx.insert(payments).values({
@@ -524,7 +523,7 @@ describe("08X Зона #4 — Дубликаты, атомарный Merge (REST
 				patientId: ARCHIVE_DEBT_APPT,
 				title: "Лечение кариеса",
 				unitPriceKopecks: 1_000_000n,
-				quantity: 1,
+				quantity: "1",
 				discountKopecks: 0n,
 				status: "completed",
 			});
@@ -724,7 +723,8 @@ describe("08X Зона #4 — Дубликаты, атомарный Merge (REST
 		assert.ok(mergePair, "Пара MERGE_PRIMARY/MERGE_DUP должна присутствовать с обогащёнными метриками");
 		const dupSide = mergePair.leftPatientId === MERGE_DUP ? mergePair.left : mergePair.right;
 		assert.equal(dupSide.visitsCount, 1);
-		assert.equal(dupSide.balanceKopecks, 750_000);
+		// Fully paid standalone invoice (750_000n charged vs 750_000n paid) => net balance is 0 (previous 750_000 came from ignored totalAmountKopecks typo defaulting totalPriceKopecks to 0n).
+		assert.equal(dupSide.balanceKopecks, 0);
 		assert.equal(dupSide.bonusPoints, 150);
 	});
 
@@ -746,15 +746,15 @@ describe("08X Зона #4 — Дубликаты, атомарный Merge (REST
 			summary: string;
 		};
 		assert.equal(body.ok, true);
-		assert.ok(body.movedRows["appointments.patient_id"] >= 1);
-		assert.ok(body.movedRows["visits.patient_id"] >= 1);
-		assert.ok(body.movedRows["patient_invoices.patient_id"] >= 1);
-		assert.ok(body.movedRows["payments.patient_id"] >= 1);
-		assert.ok(body.movedRows["treatment_plans.patient_id"] >= 1);
-		assert.ok(body.movedRows["imaging_studies.patient_id"] >= 1);
-		assert.ok(body.movedRows["lab_orders.patient_id"] >= 1);
-		assert.ok(body.movedRows["patient_consents.patient_id"] >= 1);
-		assert.ok(body.movedRows["advance_deposit_taggings.patient_id"] >= 1);
+		assert.ok((body.movedRows["appointments.patient_id"] ?? 0) >= 1);
+		assert.ok((body.movedRows["visits.patient_id"] ?? 0) >= 1);
+		assert.ok((body.movedRows["patient_invoices.patient_id"] ?? 0) >= 1);
+		assert.ok((body.movedRows["payments.patient_id"] ?? 0) >= 1);
+		assert.ok((body.movedRows["treatment_plans.patient_id"] ?? 0) >= 1);
+		assert.ok((body.movedRows["imaging_studies.patient_id"] ?? 0) >= 1);
+		assert.ok((body.movedRows["lab_orders.patient_id"] ?? 0) >= 1);
+		assert.ok((body.movedRows["patient_consents.patient_id"] ?? 0) >= 1);
+		assert.ok((body.movedRows["advance_deposit_taggings.patient_id"] ?? 0) >= 1);
 		assert.ok(body.summary.includes("1 визит"), body.summary);
 		assert.ok(body.summary.includes("1 счёт"), body.summary);
 		assert.ok(body.summary.includes("1 снимок"), body.summary);
