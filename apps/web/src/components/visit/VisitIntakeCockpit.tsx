@@ -30,6 +30,7 @@ export function VisitIntakeCockpit({
 	activeDoctor,
 	onSelectPatient,
 	onEmergencyIntake,
+	onOpenPricelist,
 }: VisitIntakeCockpitProps) {
 	const [searchQuery, setSearchQuery] = useState("");
 	const [queueFilter, setQueueFilter] = useState<"all" | "waiting" | "my_doctor">("all");
@@ -99,6 +100,7 @@ export function VisitIntakeCockpit({
 				isChairsideTriageOpen={isChairsideTriageOpen}
 				onToggleChairsideTriage={() => setIsChairsideTriageOpen((prev) => !prev)}
 				onEmergencyIntake={onEmergencyIntake}
+				onOpenPricelist={onOpenPricelist}
 			/>
 
 			{isChairsideTriageOpen && (

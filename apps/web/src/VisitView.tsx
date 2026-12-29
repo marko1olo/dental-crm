@@ -170,6 +170,7 @@ export function VisitView(rawProps?: Partial<VisitViewProps>) {
 					dashboard={s.dashboard}
 					activeDoctor={s.activeDoctor}
 					onSelectPatient={handleSelect}
+					onOpenPricelist={() => s.setIsPricelistModalOpen(true)}
 					onEmergencyIntake={() => {
 						setCitoContext(
 							s.activeDoctor?.id ? { doctorUserId: s.activeDoctor.id } : null,
@@ -178,6 +179,7 @@ export function VisitView(rawProps?: Partial<VisitViewProps>) {
 					}}
 				/>
 				{citoModalNode}
+				{pricelistModalNode}
 			</>
 		);
 	}

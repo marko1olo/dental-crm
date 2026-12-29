@@ -395,13 +395,27 @@ export const CashRegisterFiscalSagaPanel: React.FC<CashRegisterFiscalSagaPanelPr
 					className="p-3.5 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] space-y-2.5 text-xs"
 					data-testid="branch-offline-lease-panel"
 				>
-					<div className="flex items-center justify-between gap-2">
-						<div className="flex items-center gap-2">
-							<WifiOff className="w-4 h-4 text-[var(--primary)] shrink-0" />
-							<span className="font-bold text-[var(--ink)]">Резерв автономной кассы</span>
-							<DenteBadge tone="info">Активен: {leases.length}</DenteBadge>
-						</div>
-					</div>
+					{(() => {
+						const nowMs = Date.now();
+						const activeCount = leases.filter((l) => {
+							const t = new Date(l.expiresAt).getTime();
+							return Number.isNaN(t) || t > nowMs;
+						}).length;
+						const expiredCount = leases.length - activeCount;
+						return (
+							<div className="flex items-center justify-between gap-2">
+								<div className="flex items-center gap-2">
+									<WifiOff className="w-4 h-4 text-[var(--primary)] shrink-0" />
+									<span className="font-bold text-[var(--ink)]">Резерв автономной кассы</span>
+									<DenteBadge tone={expiredCount > 0 && activeCount === 0 ? "warning" : "info"}>
+										{activeCount > 0
+											? `Активен: ${activeCount}`
+											: `Срок истёк: ${expiredCount}`}
+									</DenteBadge>
+								</div>
+							</div>
+						);
+					})()}
 
 					{leases.map((lease) => {
 						const leaseReserves = reserves.filter((r) => r.leaseId === lease.id);
@@ -414,6 +428,9 @@ export const CashRegisterFiscalSagaPanel: React.FC<CashRegisterFiscalSagaPanelPr
 							0,
 						);
 						const isBusy = busyLeaseId === lease.id;
+						const parsedExpires = new Date(lease.expiresAt);
+						const isExpired =
+							!Number.isNaN(parsedExpires.getTime()) && parsedExpires.getTime() <= Date.now();
 
 						return (
 							<div
@@ -429,13 +446,10 @@ export const CashRegisterFiscalSagaPanel: React.FC<CashRegisterFiscalSagaPanelPr
 										</div>
 										<div className="text-[11px] text-[var(--ink-muted)] flex flex-wrap items-center gap-2">
 											<span>
-												Действует до:{" "}
-												{(() => {
-													const parsed = new Date(lease.expiresAt);
-													return Number.isNaN(parsed.getTime())
-														? "—"
-														: formatInClinicTz(parsed, resolvedClinicTz, "DD.MM.YYYY HH:mm");
-												})()}
+												{isExpired ? "Срок истёк:" : "Действует до:"}{" "}
+												{Number.isNaN(parsedExpires.getTime())
+													? "—"
+													: formatInClinicTz(parsedExpires, resolvedClinicTz, "DD.MM.YYYY HH:mm")}
 											</span>
 											{leaseReserves.length > 0 ? (
 												<span className="inline-flex items-center gap-1">

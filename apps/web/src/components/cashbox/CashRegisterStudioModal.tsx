@@ -202,6 +202,8 @@ export const CashRegisterStudioModal: React.FC<CashRegisterStudioModalProps> = (
 						visitId={props.visitId}
 						effectiveTotalKopecks={state.effectiveTotalKopecks}
 						baseDueKopecks={state.baseDueKopecks}
+						isFreeCheckoutAmountEditable={state.rawBaseDueKopecks === 0n && !props.invoiceId && !state.appliedDmsSplit}
+						onChangeBaseDueKopecks={state.setCustomBaseDueKopecks}
 						isWarranty={state.isWarranty}
 						setIsWarranty={state.setIsWarranty}
 						discountPercent={state.discountPercent}

@@ -230,7 +230,7 @@ export const CashRegisterShiftSection: React.FC<CashRegisterShiftSectionProps> =
 	}, [selectedBoxId, boxNameInput, boxModelInput, boxSerialInput, boxActiveInput, onRetryFiscalMeta]);
 
 	return (
-		<div className="space-y-1.5 sm:space-y-3 pb-4">
+		<div className="space-y-1.5 sm:space-y-3 pb-6">
 			{fiscalMetaError && (
 				<div
 					className="p-2.5 rounded-xl border border-[var(--danger)]/40 bg-[var(--danger-soft)] text-xs text-[var(--danger)] flex flex-wrap items-center justify-between gap-2"
@@ -254,7 +254,9 @@ export const CashRegisterShiftSection: React.FC<CashRegisterShiftSectionProps> =
 						<div className="text-xs font-semibold text-[var(--ink-muted)]">Кассовая смена</div>
 						<div className="text-base sm:text-xl font-semibold text-[var(--ink)] tracking-tight">Смена №{shiftNumber}</div>
 						<div className="text-xs text-[var(--ink-muted)]" data-testid="shift-kkt-ofd-status">
-							Касса: {kktRegNumber} · ОФД: {ofdName}
+							{kktRegNumber === KKT_UNCONFIGURED_LABEL && ofdName === OFD_UNCONFIGURED_LABEL
+								? `Локальная касса · ${OFD_UNCONFIGURED_LABEL}`
+								: `Касса: ${kktRegNumber} · ОФД: ${ofdName}`}
 						</div>
 					</div>
 					<div className="flex flex-col items-end gap-1.5">

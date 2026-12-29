@@ -905,7 +905,7 @@ export function useCashRegisterStudioState(props: CashRegisterStudioModalProps) 
 	}, [tapeText]);
 
 	return {
-		baseDueKopecks, effectiveTotalKopecks, patientDepositKopecks, patientFamilyBalanceKopecks,
+		baseDueKopecks, rawBaseDueKopecks, setCustomBaseDueKopecks, effectiveTotalKopecks, patientDepositKopecks, patientFamilyBalanceKopecks,
 		patientFamilyGroupId, patientFamilyGroupName, refreshPatientBalance, recentOperations,
 		initialCashDrawerKopecks, initialCardSumKopecks, initialSbpSumKopecks, initialAdvanceSumKopecks,
 		calculatedNetRevenueKopecks, effectiveKktRegNumber, effectiveOfdName, activeTab, setActiveTab,

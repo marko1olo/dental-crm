@@ -246,27 +246,31 @@ export const PricelistStudioModal: React.FC<PricelistStudioModalProps> = ({
 					)}
 				</div>
 
-				{/* Мобильная лента категорий */}
+				{/* Мобильный селектор категорий без обрезки слов */}
 				<div className="pricelist-mobile-chips-bar">
-					<DenteButton
-						variant={selectedCategory === "all" ? "secondary" : "ghost"}
-						size="sm"
-						className={selectedCategory === "all" ? "pricelist-category-active" : ""}
-						onClick={() => setSelectedCategory("all")}
-					>
-						Все ({items.length})
-					</DenteButton>
-					{CANONICAL_CLINICAL_CATEGORIES.map((cat) => (
-						<DenteButton
-							key={cat.key}
-							variant={selectedCategory === cat.key ? "secondary" : "ghost"}
-							size="sm"
-							className={selectedCategory === cat.key ? "pricelist-category-active" : ""}
-							onClick={() => setSelectedCategory(cat.key)}
-						>
-							{cat.shortTitle} ({items.filter((i) => i.category === cat.key).length})
-						</DenteButton>
-					))}
+					<div className="w-full min-w-0">
+						<DenteSelect
+							ariaLabel="Категория услуг"
+							testId="pricelist-mobile-category-select"
+							className="[&>button]:min-h-[44px] [&>button]:h-11"
+							value={selectedCategory}
+							onChange={(val) => {
+								if (val === "all") {
+									setSelectedCategory("all");
+									return;
+								}
+								const matched = CANONICAL_CLINICAL_CATEGORIES.find((cat) => cat.key === val);
+								if (matched) setSelectedCategory(matched.key);
+							}}
+							options={[
+								{ value: "all", label: `Все категории (${items.length})` },
+								...CANONICAL_CLINICAL_CATEGORIES.map((cat) => ({
+									value: cat.key,
+									label: `${cat.title} (${items.filter((i) => i.category === cat.key).length})`,
+								})),
+							]}
+						/>
+					</div>
 				</div>
 
 				{/* Рабочая область: Сайдбар + Таблица */}
@@ -335,12 +339,13 @@ export const PricelistStudioModal: React.FC<PricelistStudioModalProps> = ({
 				</div>
 
 				{/* Плавающая нижняя панель на мобильном (Thumb Zone, Мандат Apple HIG) */}
-				<div className="pricelist-floating-bottom-bar sm:hidden">
+				<div className="pricelist-floating-bottom-bar md:hidden">
 					<DenteButton
 						variant="primary"
 						size="lg"
 						fullWidth
 						clinicalAutonomy
+						data-testid="studio-mobile-create-service-btn"
 						onClick={handleOpenCreate}
 						leftIcon={<Plus className="w-4 h-4" />}
 					>

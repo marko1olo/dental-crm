@@ -1,5 +1,6 @@
 import React from "react";
-import { FileText, FlaskConical, Pill, Printer, ShieldCheck, X } from "lucide-react";
+import { FileText, FlaskConical, Pill, Printer, ShieldCheck, Tag, X } from "lucide-react";
+import { emitClinicEvent } from "../../../lib/clinicEventBus";
 import { DenteButton } from "../../ui";
 
 export interface ChairsidePatientHeaderActionsProps {
@@ -42,6 +43,17 @@ export const ChairsidePatientHeaderActions: React.FC<
 					leftIcon={<FileText className="w-4 h-4 shrink-0 text-current" aria-hidden="true" />}
 				/>
 			)}
+
+			<DenteButton
+				type="button"
+				variant="ghost"
+				onClick={() => emitClinicEvent("clinical:open-pricelist", {})}
+				className="mobile-chairside-icon-btn text-[var(--ink-muted)] hover:text-[var(--ink)] !p-0"
+				aria-label="Прейскурант услуг"
+				title="Прейскурант услуг"
+				data-testid={`${testId}-header-pricelist-btn`}
+				leftIcon={<Tag className="w-4 h-4 shrink-0 text-current" aria-hidden="true" />}
+			/>
 
 			{handleOpenPrescription && (
 				<DenteButton

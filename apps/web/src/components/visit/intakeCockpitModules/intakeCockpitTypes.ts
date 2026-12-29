@@ -43,6 +43,7 @@ export interface VisitIntakeCockpitProps {
 	readonly activeDoctor?: IntakeDoctorInfo | null | undefined;
 	readonly onSelectPatient: (patientId: string, appointmentId?: string) => void;
 	readonly onEmergencyIntake: () => void;
+	readonly onOpenPricelist?: (() => void) | undefined;
 }
 
 export interface IntakeVitalSignsState {

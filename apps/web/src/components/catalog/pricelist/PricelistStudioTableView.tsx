@@ -239,7 +239,7 @@ export const PricelistStudioTableView: React.FC<PricelistStudioTableViewProps> =
 				key: "actions",
 				header: "Действия",
 				align: "center",
-				widthClass: "w-[136px]",
+				widthClass: "w-[156px]",
 				render: (item) => (
 					<div className="flex items-center justify-center gap-1">
 						<DenteButton
@@ -256,7 +256,7 @@ export const PricelistStudioTableView: React.FC<PricelistStudioTableViewProps> =
 							onClick={() => onToggleActive(item.id)}
 							aria-pressed={item.isActive}
 							title={item.isActive ? "Скрыть услугу из прайса" : "Вернуть услугу в прайс"}
-							aria-label={item.isActive ? "Скрыть услугу из прайса" : "Вернуть услугу в прайс"}
+							aria-label={item.isActive ? `Скрыть услугу «${item.title}» из прайса` : `Сделать услугу «${item.title}» активной`}
 							leftIcon={
 								item.isActive ? (
 									<Eye className="w-3.5 h-3.5 text-[var(--primary-text)]" />
@@ -265,7 +265,7 @@ export const PricelistStudioTableView: React.FC<PricelistStudioTableViewProps> =
 								)
 							}
 						>
-							{item.isActive ? "Вкл" : "Скрыта"}
+							{item.isActive ? "Активна" : "Скрыта"}
 						</DenteButton>
 					</div>
 				),
@@ -296,7 +296,7 @@ export const PricelistStudioTableView: React.FC<PricelistStudioTableViewProps> =
 			columns={columns}
 			getRowKey={(item) => item.id}
 			rowHeightPx={52}
-			containerHeightPx={840}
+			containerHeightPx={540}
 			ariaLabel="Прейскурант услуг клиники"
 			emptyState={
 				<DenteEmptyState
@@ -388,7 +388,7 @@ export const PricelistStudioTableView: React.FC<PricelistStudioTableViewProps> =
 									onClick={() => onToggleActive(item.id)}
 									aria-pressed={item.isActive}
 									title={item.isActive ? "Скрыть услугу из прайса" : "Вернуть услугу в прайс"}
-									aria-label={item.isActive ? "Скрыть услугу из прайса" : "Вернуть услугу в прайс"}
+									aria-label={item.isActive ? `Скрыть услугу «${item.title}» из прайса` : `Сделать услугу «${item.title}» активной`}
 									leftIcon={
 										item.isActive ? (
 											<Eye className="w-3.5 h-3.5 text-[var(--primary-text)]" />
@@ -397,7 +397,7 @@ export const PricelistStudioTableView: React.FC<PricelistStudioTableViewProps> =
 										)
 									}
 								>
-									{item.isActive ? "Вкл" : "Скрыта"}
+									{item.isActive ? "Активна" : "Скрыта"}
 								</DenteButton>
 							</div>
 						</div>

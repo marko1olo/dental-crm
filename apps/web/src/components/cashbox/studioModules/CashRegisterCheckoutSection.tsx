@@ -26,7 +26,9 @@ import {
 } from "./checkout/index.js";
 import { useAppStore } from "../../../store/appStore";
 import { formatPhoneNumber } from "../../../utils/inputSanitation";
+import { parseNonNegativeRublesDraft } from "../../../utils/strictNumberParsing.js";
 import { DenteButton } from "../../ui/DenteButton";
+import { DenteInput } from "../../ui/DenteInput";
 
 export interface CashRegisterCheckoutSectionProps {
 	readonly patientId?: string | undefined;
@@ -44,6 +46,8 @@ export interface CashRegisterCheckoutSectionProps {
 	readonly visitId?: string | undefined;
 	readonly effectiveTotalKopecks: bigint;
 	readonly baseDueKopecks: bigint;
+	readonly isFreeCheckoutAmountEditable?: boolean | undefined;
+	readonly onChangeBaseDueKopecks?: ((next: bigint | null) => void) | undefined;
 	readonly isWarranty: boolean;
 	readonly setIsWarranty: (val: boolean) => void;
 	readonly discountPercent: number;
@@ -109,6 +113,8 @@ export const CashRegisterCheckoutSection: React.FC<CashRegisterCheckoutSectionPr
 	visitId,
 	effectiveTotalKopecks,
 	baseDueKopecks,
+	isFreeCheckoutAmountEditable = false,
+	onChangeBaseDueKopecks,
 	isWarranty,
 	setIsWarranty,
 	discountPercent,
@@ -184,6 +190,16 @@ export const CashRegisterCheckoutSection: React.FC<CashRegisterCheckoutSectionPr
 		currentVisitId: visitId,
 		explicitPastDebtKopecks: pastDebtKopecks,
 	});
+	const [freeAmountDraft, setFreeAmountDraft] = React.useState("");
+	const [freeAmountError, setFreeAmountError] = React.useState<string | undefined>(undefined);
+	React.useEffect(() => {
+		if (!isFreeCheckoutAmountEditable || isWarranty) {
+			setFreeAmountDraft("");
+			setFreeAmountError(undefined);
+		} else if (baseDueKopecks === 0n && freeAmountDraft !== "") {
+			setFreeAmountDraft("");
+		}
+	}, [isFreeCheckoutAmountEditable, isWarranty, invoiceId, patientId]);
 	const allergiesList = Array.isArray(patientAllergies)
 		? patientAllergies.filter(Boolean)
 		: patientAllergies
@@ -308,23 +324,57 @@ export const CashRegisterCheckoutSection: React.FC<CashRegisterCheckoutSectionPr
 				onRefreshBalance={onRefreshPatientBalance}
 			/>
 
-			<div className="py-1 px-2 sm:py-1 sm:px-2.5 rounded-xl sm:rounded-2xl bg-[var(--paper-strong)] border border-[var(--line)] flex flex-col items-center justify-center text-center">
+			<div className="py-2 px-3 sm:py-2.5 sm:px-3.5 rounded-xl sm:rounded-2xl bg-[var(--paper-strong)] border border-[var(--line)] flex flex-col items-center justify-center text-center gap-1">
 				<span className="text-xs font-semibold text-[var(--ink-muted)]">
-					Сумма счёта к оплате
+					{isFreeCheckoutAmountEditable && !isWarranty ? "Сумма свободного чека" : "Сумма счёта к оплате"}
 				</span>
-				<div
-					className="dente-money text-lg sm:text-3xl font-bold font-sans tabular-nums text-[var(--ink)] tracking-tight leading-none mt-0.5"
-					data-testid="checkout-total-amount"
-				>
-					<span data-testid="display-total-amount-due">{formatKopecksToRub(effectiveTotalKopecks)}</span>
-				</div>
+				{isFreeCheckoutAmountEditable && !isWarranty && onChangeBaseDueKopecks ? (
+					<div className="w-full max-w-[220px] flex flex-col items-center gap-1">
+						<DenteInput
+							type="text"
+							inputMode="decimal"
+							value={freeAmountDraft}
+							error={freeAmountError}
+							onChange={(e) => {
+								const raw = e.target.value;
+								setFreeAmountDraft(raw);
+								const parsed = parseNonNegativeRublesDraft(raw);
+								if (parsed.kind === "empty") {
+									setFreeAmountError(undefined);
+									onChangeBaseDueKopecks(null);
+									return;
+								}
+								if (parsed.kind === "valid") {
+									setFreeAmountError(undefined);
+									onChangeBaseDueKopecks(parsed.kopecks);
+									return;
+								}
+								setFreeAmountError("Введите сумму цифрами, например 2 500");
+							}}
+							placeholder="0,00"
+							aria-label="Сумма свободного чека в рублях"
+							data-testid="input-free-checkout-amount"
+							className="text-center text-xl sm:text-2xl font-bold font-sans tabular-nums min-h-[44px]"
+						/>
+						<span className="sr-only" data-testid="display-total-amount-due">
+							{formatKopecksToRub(effectiveTotalKopecks)}
+						</span>
+					</div>
+				) : (
+					<div
+						className="dente-money text-lg sm:text-3xl font-bold font-sans tabular-nums text-[var(--ink)] tracking-tight leading-none mt-0.5"
+						data-testid="checkout-total-amount"
+					>
+						<span data-testid="display-total-amount-due">{formatKopecksToRub(effectiveTotalKopecks)}</span>
+					</div>
+				)}
 				{isWarranty ? (
 					<div className="mt-1 px-3 py-0.5 rounded-full bg-[var(--success-soft)] text-[var(--success-ink)] border border-[var(--success-line)] text-xs font-bold">
 						100% Гарантийный расчёт врача (0 ₽) · Чек не фискализируется
 					</div>
 				) : effectiveTotalKopecks === 0n ? (
-					<div className="text-xs text-[var(--ink-muted)] mt-0 sm:mt-1">
-						Свободный чек кассы
+					<div className="text-xs text-[var(--ink-muted)] mt-0 sm:mt-0.5">
+						{isFreeCheckoutAmountEditable ? "Введите сумму выше для оплаты" : "Свободный чек кассы"}
 					</div>
 				) : (
 					<div className="hidden sm:block text-xs text-[var(--ink-muted)] mt-0.5">

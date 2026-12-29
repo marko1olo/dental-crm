@@ -16,6 +16,8 @@ import { InventoryToolbarActions } from "../components/inventory/toolbarModules/
 import { MobileInventoryBottomBar } from "../components/inventory/mobileGroupedListModules/MobileInventoryBottomBar.js";
 import { MobileInventoryHeaderBar } from "../components/inventory/mobileGroupedListModules/MobileInventoryHeaderBar.js";
 import { InventoryLocationScopeBar } from "../components/inventory/viewModules/InventoryLocationScopeBar.js";
+import { PricelistStudioModal } from "../components/catalog/PricelistStudioModal.js";
+import { IntakeCockpitHeader } from "../components/visit/intakeCockpitModules/IntakeCockpitHeader.js";
 import { MobileInventoryGroupedList } from "../components/inventory/MobileInventoryGroupedList.js";
 
 function createFakeElement(initialAttrs?: Record<string, string>): RootInertTarget {
@@ -106,6 +108,44 @@ describe("Day 1 UX Fixes (Cashbox, PricelistStudio, Inventory 503, Root Inert Lo
 			assert.equal(html33.includes("33 активных позиций"), false);
 			assert.equal(html33.includes("Средняя маржа 0%"), false);
 			assert.equal(html33.includes("Маржа 0%"), false);
+			assert.ok(html33.includes("Прейскурант"));
+			assert.ok(html33.includes('data-testid="pricelist-mobile-more-btn"'));
+			assert.ok(html33.includes("hidden md:flex"));
+			assert.equal(html33.includes('data-testid="studio-mobile-create-service-btn"'), false);
+
+			const modalHtml = renderToString(
+				<PricelistStudioModal
+					isOpen={true}
+					onClose={() => {}}
+					initialItems={[
+						{
+							id: "s-1",
+							code: "К-01",
+							title: "Осмотр",
+							category: "diagnostics",
+							priceKopecks: 150000,
+							costKopecks: 0,
+							durationMin: 30,
+							isActive: true,
+						},
+					]}
+				/>,
+			);
+			assert.ok(modalHtml.includes('data-testid="pricelist-mobile-category-select"'));
+			assert.ok(modalHtml.includes('data-testid="studio-mobile-create-service-btn"'));
+			assert.ok(modalHtml.includes("pricelist-floating-bottom-bar md:hidden"));
+
+			const intakeHtml = renderToString(
+				<IntakeCockpitHeader
+					hasAppointments={true}
+					onStartNextInQueue={() => {}}
+					isChairsideTriageOpen={false}
+					onToggleChairsideTriage={() => {}}
+					onOpenPricelist={() => {}}
+				/>,
+			);
+			assert.ok(intakeHtml.includes('data-testid="btn-intake-open-pricelist"'));
+			assert.ok(intakeHtml.includes("Прейскурант"));
 
 			const html1 = renderToString(
 				<PricelistStudioHeader
@@ -125,7 +165,7 @@ describe("Day 1 UX Fixes (Cashbox, PricelistStudio, Inventory 503, Root Inert Lo
 			assert.ok(html1.includes("Средняя маржа 72%"));
 		});
 
-		it("renders explicit active toggle (Вкл / Скрыта) without duplicate pencil icon in Price cell", () => {
+		it("renders explicit active toggle (Активна / Скрыта) without duplicate pencil icon in Price cell", () => {
 			const html = renderToString(
 				<PricelistStudioTableView
 					items={[
@@ -163,7 +203,8 @@ describe("Day 1 UX Fixes (Cashbox, PricelistStudio, Inventory 503, Root Inert Lo
 			);
 			assert.ok(html.includes('aria-pressed="true"'));
 			assert.ok(html.includes('aria-pressed="false"'));
-			assert.ok(html.includes("Вкл"));
+			assert.ok(html.includes("Активна"));
+			assert.equal(html.includes(">Вкл<"), false);
 			assert.ok(html.includes("Скрыта"));
 			assert.ok(html.includes("Изменить цену услуги Лечение кариеса"));
 		});
@@ -199,6 +240,8 @@ describe("Day 1 UX Fixes (Cashbox, PricelistStudio, Inventory 503, Root Inert Lo
 				<CashRegisterCheckoutSection
 					effectiveTotalKopecks={0n}
 					baseDueKopecks={0n}
+					isFreeCheckoutAmountEditable={true}
+					onChangeBaseDueKopecks={() => {}}
 					isWarranty={false}
 					setIsWarranty={() => {}}
 					discountPercent={0}
@@ -243,7 +286,8 @@ describe("Day 1 UX Fixes (Cashbox, PricelistStudio, Inventory 503, Root Inert Lo
 					onExecutePayment={() => {}}
 				/>,
 			);
-			assert.ok(zeroHtml.includes("Свободный чек кассы"));
+			assert.ok(zeroHtml.includes('data-testid="input-free-checkout-amount"'));
+			assert.ok(zeroHtml.includes("Введите сумму выше для оплаты"));
 			assert.equal(zeroHtml.includes("Без скрытых комиссий"), false);
 			assert.ok(zeroHtml.includes("pb-3"));
 		});
@@ -274,7 +318,8 @@ describe("Day 1 UX Fixes (Cashbox, PricelistStudio, Inventory 503, Root Inert Lo
 					onToggleShift={() => {}}
 				/>,
 			);
-			assert.ok(shiftHtml.includes("pb-4"));
+			assert.ok(shiftHtml.includes("pb-6"));
+			assert.ok(shiftHtml.includes("Локальная касса · ОФД не настроен"));
 		});
 	});
 

@@ -1,5 +1,5 @@
 import React from "react";
-import { Play, HeartPulse, UserCheck, UserPlus } from "lucide-react";
+import { Play, HeartPulse, Tag, UserCheck, UserPlus } from "lucide-react";
 import { DenteButton } from "../../ui";
 import type { IntakeDoctorInfo } from "./intakeCockpitTypes";
 
@@ -10,6 +10,7 @@ export interface IntakeCockpitHeaderProps {
 	readonly isChairsideTriageOpen: boolean;
 	readonly onToggleChairsideTriage: () => void;
 	readonly onEmergencyIntake?: (() => void) | undefined;
+	readonly onOpenPricelist?: (() => void) | undefined;
 }
 
 export function IntakeCockpitHeader({
@@ -19,6 +20,7 @@ export function IntakeCockpitHeader({
 	isChairsideTriageOpen,
 	onToggleChairsideTriage,
 	onEmergencyIntake,
+	onOpenPricelist,
 }: IntakeCockpitHeaderProps) {
 	return (
 		<header className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-2 sm:gap-3 p-2.5 sm:p-4 rounded-2xl bg-[var(--paper)] border border-[var(--line)] shadow-2xs">
@@ -44,7 +46,7 @@ export function IntakeCockpitHeader({
 			</div>
 
 			{/* Быстрые действия дежурного врача */}
-			<div className="flex items-center gap-2 flex-nowrap sm:flex-wrap w-full sm:w-auto">
+			<div className="flex items-center gap-2 flex-wrap w-full sm:w-auto">
 				{hasAppointments && (
 					<DenteButton
 						type="button"
@@ -78,6 +80,19 @@ export function IntakeCockpitHeader({
 						{isChairsideTriageOpen ? "Скрыть" : "Триаж"}
 					</span>
 				</DenteButton>
+
+				{onOpenPricelist && (
+					<DenteButton
+						type="button"
+						variant="secondary"
+						onClick={onOpenPricelist}
+						className="flex-1 sm:flex-initial max-md:min-h-[44px] max-md:h-11 max-md:px-2.5 max-md:text-xs max-md:gap-1.5 whitespace-nowrap"
+						data-testid="btn-intake-open-pricelist"
+						leftIcon={<Tag className="w-4 h-4 shrink-0" />}
+					>
+						<span>Прейскурант</span>
+					</DenteButton>
+				)}
 
 				{onEmergencyIntake && (
 					<DenteButton
