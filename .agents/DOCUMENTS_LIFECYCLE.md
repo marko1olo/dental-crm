@@ -1,6 +1,11 @@
 # 📄 Outpatient Documents, Legal Forms & PDF Lifecycle
 
-> **Срез синхронизации `2026-12-29` (`HEAD = 16f39c65ab`, Batch 3: `7ad467bd2f` + `f52338bb17`, 1:1 архив `§7` → `88.2 → 26.2 KB`, `missingNonEmptyLines = 0`!):**
+> **Срез синхронизации `2026-12-29` (`HEAD = 327eea15e6`, Batch 6: `d4a7a33e43` + `327eea15e6` + `93477db098` + `6f5f15c160` + Batch 3):**
+> - **✅ `d4a7a33e43` (`9b61180d`):** `addCalendarMonthsYmd`/`InClinicTz` SSOT (`packages/shared/src/time/clinicTime.ts`), `formatShortEntityCode` (`TreatmentPlanContractPrint.tsx`, `labWarrantyAndA4Formatter.ts`), `null` для неизвестных имплантов (`ImplantPassportCard.tsx`, `implantTorqueSpecs.ts`, `catalog.ts`), `contractsAndPrescriptionsMockPurity.test.ts` (`+46`).
+> - **✅ `327eea15e6` (`eb154f7f`):** акты списания/утилизации `printDisposalAct.ts`, `printMaterialWriteoffAct.ts`, `clinicLegalInfo.ts`, `clinicalWriteoff.statutoryActs.test.ts`.
+> - **✅ `93477db098` (`a900b4f8`) + `6f5f15c160`:** `MobileDocumentItemCard.tsx` и `MobileDocumentPreviewSheet.tsx` переведены на единые денежные форматтеры; `publicOrigin.ts` SSOT (`documents/{html,issue,signature}.ts`, `consents/index.ts`, `passportRoute.ts`).
+> - **Открытые хвосты (`2026-12-29`):** `5` прод `.setMonth(` в `apps/api/src` (`manageDocumentsConsentsTool.ts:442`, `cronScheduleParser.ts:85`, `installationRoute.ts:724`, `createCertificateRoute.ts:65`, `implantPassport.pure.ts:77`) — в работе у `a43d6056`; `radiologyLegalWatermark.ts:250` — в работе у `Fixer-RadWarehouse-BlastRadius3`.
+> - **Предыдущий срез (`HEAD = 16f39c65ab`, Batch 3: `7ad467bd2f` + `f52338bb17`, 1:1 архив `§7` → `88.2 → 26.2 KB`, `missingNonEmptyLines = 0`!):**
 > - **✅ `7ad467bd2f` (`PkgB-Part1`, `14` ф.):** очищены дефолты ЭЛН и введена строгая UTC-арифметика дней (`dentalIcd10DurationNorms.ts`, `sickLeaveStateDefaults.ts`, `useSickLeaveFormState.ts`, `IncapacityPeriodCard.tsx`, `DiagnosisParametersFields.tsx`, `sickLeaveElnEngine.test.ts`).
 > - **✅ `f52338bb17` (`PkgC`, `27` ф.):** `EgiszCertificatesHubModal.tsx`, `printFnsTaxTemplate.ts`, `useTelegramPortalCabinet.ts`, `CabinetAppointmentsTab.tsx`, `doctorPayslip*`, `renderDoctorShiftStatementHtml.ts`, `renderEncashmentStatementHtml.ts`.
 >
