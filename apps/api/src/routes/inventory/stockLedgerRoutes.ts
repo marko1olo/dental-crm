@@ -1,4 +1,3 @@
-import { getClinicWallClockParts } from "@dental/shared/time/clinicTime";
 import {
 	isValidUuid,
 	kopecksToRubles,
@@ -92,16 +91,18 @@ async function handleStockAdjustment(
 			const identity = getRequestIdentity(request);
 			const effectiveUserId = identity.userId ?? userContext?.id ?? null;
 			const tz = resolveValidIanaTimeZone(await clinicTimeZone(organizationId, tx));
-			const currentYear = getClinicWallClockParts(new Date(), tz).year;
-			const batchNumber =
+			// PG18 schema constraint: stock_batches.batch_number (text NOT NULL) stores "" when omitted;
+			// stock_batches.expiration_date (date NOT NULL) uses a TZ-aware fallback without DDL changes.
+			const batchNumber = (
 				parsedStock.data.batchNumber ||
 				parsedStock.data.lotNumber ||
 				item.lotNumber ||
-				`BATCH-${currentYear}-${Date.now().toString().slice(-4)}`;
+				""
+			).trim();
 			const expirationDate =
 				parsedStock.data.expirationDate ||
 				item.expirationDate ||
-				getDefaultExpirationDate();
+				getDefaultExpirationDate(3, tz);
 			const itemCostKop = resolveCostKopecks(
 				item.unitCostKopecks,
 				undefined,
@@ -372,15 +373,14 @@ async function handleBatchStockAdjustment(
 						? kopecksToRubles(Number(itemCostKop))
 						: undefined;
 			const tz = resolveValidIanaTimeZone(await clinicTimeZone(organizationId, tx));
-			const currentYear = getClinicWallClockParts(new Date(), tz).year;
 			await fefoStockService.receiveBatch(tx, {
 				organizationId,
 				inventoryItemId: item.id,
-				batchNumber:
-					adj.batchNumber ||
-					item.lotNumber ||
-					`INV-${currentYear}-${Date.now().toString().slice(-4)}`,
-				expirationDate: adj.expirationDate || item.expirationDate || getDefaultExpirationDate(),
+				batchNumber: (adj.batchNumber || item.lotNumber || "").trim(),
+				expirationDate:
+					adj.expirationDate ||
+					item.expirationDate ||
+					getDefaultExpirationDate(3, tz),
 				quantity: adj.adjustment,
 				purchasePricePerUnit: purchasePrice,
 				barcode: item.barcode || undefined,

@@ -147,6 +147,20 @@ describe("TaxationAndFiscalizationCard — Statutory 54-FZ & FFD 1.2 Suite", () 
 		expect(html.includes('data-testid="select-agent-sign"')).toBe(true);
 		// Mandate 8e: Doctor & Cashier Autonomy: zero mandatory INN for individuals
 		expect(html.includes("Оплата физлиц принимается без обязательного ИНН")).toBe(true);
+
+		const unconfiguredHtml = renderToStaticMarkup(
+			<FiscalAgentSettings
+				ofdProvider=""
+				ffdVersion="1.2"
+				autoSendReceipt={true}
+				allowAutonomousBuffer={true}
+				onChangeOfdProvider={() => {}}
+				onChangeFfdVersion={() => {}}
+				onToggleAutoSendReceipt={() => {}}
+				onToggleAutonomousBuffer={() => {}}
+			/>,
+		);
+		expect(unconfiguredHtml.includes("ОФД не настроен")).toBe(true);
 	});
 
 	it("8. TaxationAndFiscalizationCard: root container renders without crash", () => {

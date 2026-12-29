@@ -4,7 +4,7 @@
  */
 
 import { resolveValidIanaTimeZone } from "@dental/shared";
-import { DEFAULT_CLINIC_TIMEZONE, getClinicWallClockParts } from "@dental/shared/time/clinicTime";
+import { DEFAULT_CLINIC_TIMEZONE } from "@dental/shared/time/clinicTime";
 import { getDefaultExpirationDate, normalizeDateToIso } from "../fefo/dateUtils.js";
 
 export interface BatchIdentification {
@@ -46,13 +46,13 @@ export function validateAndNormalizeBatch(input: {
 
 	const now = input.now ?? new Date();
 	const resolvedTz = resolveValidIanaTimeZone(input.timeZone, DEFAULT_CLINIC_TIMEZONE);
-	const wallYear = getClinicWallClockParts(now, resolvedTz).year;
-	const batchNumber =
-		inferredBatch ||
-		`LOT-${wallYear}-${now.getTime().toString().slice(-4)}`;
+	// PG18 schema constraint: stock_batches.batch_number (text NOT NULL) stores "" when omitted;
+	// stock_batches.expiration_date (date NOT NULL) uses a TZ-aware fallback without DDL changes.
+	const batchNumber = inferredBatch || "";
 
 	const expirationDate =
-		normalizeDateToIso(input.rawExpirationDate) || getDefaultExpirationDate(3, resolvedTz);
+		normalizeDateToIso(input.rawExpirationDate) ||
+		getDefaultExpirationDate(3, resolvedTz, now);
 	const manufactureDate = normalizeDateToIso(input.rawManufactureDate);
 
 	return {

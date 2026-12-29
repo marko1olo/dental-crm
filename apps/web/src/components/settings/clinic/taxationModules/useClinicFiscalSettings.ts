@@ -16,7 +16,7 @@ import { createFiscalAuthHeaders, fetchClinicFiscal, putClinicFiscal } from "./f
 export function useClinicFiscalSettings() {
 	const auth = useOptionalAuthContext();
 	const [activeTaxation, setActiveTaxation] = useState<CanonicalTaxationSystem>("usn_income");
-	const [ofdProvider, setOfdProvider] = useState<string>("platforma_ofd");
+	const [ofdProvider, setOfdProvider] = useState<string>("");
 	const [ffdVersion, setFfdVersion] = useState<"1.2" | "1.05">("1.2");
 	const [autoSendReceipt, setAutoSendReceipt] = useState<boolean>(true);
 	const [allowAutonomousBuffer, setAllowAutonomousBuffer] = useState<boolean>(true);
@@ -49,7 +49,7 @@ export function useClinicFiscalSettings() {
 			const data = await fetchClinicFiscal(buildHeaders());
 			if (cancelledRef.current) return;
 			setActiveTaxation(data.taxationSystem);
-			if (data.ofdProvider) setOfdProvider(data.ofdProvider);
+			setOfdProvider(data.ofdProvider ?? "");
 			if (data.ffdVersion === "1.05" || data.ffdVersion === "1.2") setFfdVersion(data.ffdVersion);
 			if (typeof data.autoSendReceipt === "boolean") setAutoSendReceipt(data.autoSendReceipt);
 			if (typeof data.allowAutonomousBuffer === "boolean") setAllowAutonomousBuffer(data.allowAutonomousBuffer);
@@ -95,7 +95,7 @@ export function useClinicFiscalSettings() {
 		try {
 			const updated = await putClinicFiscal({
 				taxationSystem: activeTaxation,
-				ofdProvider,
+				ofdProvider: ofdProvider.trim() || null,
 				ffdVersion,
 				autoSendReceipt,
 				allowAutonomousBuffer,

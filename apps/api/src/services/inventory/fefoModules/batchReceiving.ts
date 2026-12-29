@@ -141,7 +141,10 @@ export async function receiveBatch(
 		.set({
 			stockQuantity: String(newStock),
 			currentQty: String(newStock),
-			lotNumber: shouldUpdateCardDate ? batchMeta.batchNumber : inv.lotNumber,
+			lotNumber:
+				shouldUpdateCardDate && batchMeta.batchNumber
+					? batchMeta.batchNumber
+					: inv.lotNumber,
 			expirationDate: shouldUpdateCardDate ? batchMeta.expirationDate : inv.expirationDate,
 			unitCostKopecks: resolvedUnitCostKopecksBig,
 			pricePerUnitKopecks:

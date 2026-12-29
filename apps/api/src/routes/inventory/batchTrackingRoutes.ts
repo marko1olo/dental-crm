@@ -1,7 +1,6 @@
 import type { FastifyInstance, FastifyPluginAsync } from "fastify";
 import { safeLogError } from "../../observability/logger.js";
 import { z } from "zod";
-import { getClinicWallClockParts } from "@dental/shared/time/clinicTime";
 import { resolveValidIanaTimeZone } from "@dental/shared";
 import { defineTenantMutation, defineTenantQuery } from "../../core/routeFactories.js";
 import type { TenantDb } from "../../db/rls.js";
@@ -123,16 +122,14 @@ export const batchTrackingRoutes: FastifyPluginAsync = async (
 
 		try {
 			const tz = resolveValidIanaTimeZone(await clinicTimeZone(targetOrgId, tx));
-			const currentYear = getClinicWallClockParts(new Date(), tz).year;
+			// PG18 schema constraint: stock_batches.batch_number (text NOT NULL) stores "" when omitted;
+			// stock_batches.expiration_date (date NOT NULL) uses a TZ-aware fallback without DDL changes.
 			const batch = await fefoStockService.receiveBatch(tx, {
 				organizationId: targetOrgId,
 				inventoryItemId: data.inventoryItemId,
 				warehouseId: data.warehouseId ?? null,
-				batchNumber:
-					data.batchNumber ||
-					data.lotNumber ||
-					`LOT-${currentYear}-${Date.now().toString().slice(-4)}`,
-				expirationDate: data.expirationDate || getDefaultExpirationDate(),
+				batchNumber: (data.batchNumber || data.lotNumber || "").trim(),
+				expirationDate: data.expirationDate || getDefaultExpirationDate(3, tz),
 				manufactureDate: data.manufactureDate ?? null,
 				quantity: data.quantity,
 				...(data.unit !== undefined ? { unit: data.unit } : {}),
@@ -148,7 +145,9 @@ export const batchTrackingRoutes: FastifyPluginAsync = async (
 
 			return reply.status(201).send({
 				success: true,
-				message: `Партия ${batch.batchNumber} оприходована (${data.quantity} ед.)`,
+				message: batch.batchNumber
+					? `Партия ${batch.batchNumber} оприходована (${data.quantity} ед.)`
+					: `Партия оприходована (${data.quantity} ед.)`,
 				batch,
 			});
 		} catch (error) {

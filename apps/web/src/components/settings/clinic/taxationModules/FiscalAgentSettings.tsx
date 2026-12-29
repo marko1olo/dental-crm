@@ -37,10 +37,13 @@ export const FiscalAgentSettings: React.FC<FiscalAgentSettingsProps> = ({
 					testId="select-ofd-provider"
 					value={ofdProvider}
 					onChange={onChangeOfdProvider}
-					options={OFD_PROVIDER_OPTIONS.map((opt) => ({
-						value: opt.value,
-						label: opt.label,
-					}))}
+					options={[
+						{ value: "", label: "ОФД не настроен" },
+						...OFD_PROVIDER_OPTIONS.map((opt) => ({
+							value: opt.value,
+							label: opt.label,
+						})),
+					]}
 				/>
 
 				<DenteSelect

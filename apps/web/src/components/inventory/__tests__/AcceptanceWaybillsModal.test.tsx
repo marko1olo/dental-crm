@@ -98,6 +98,10 @@ describe("AcceptanceWaybillsModal — React Presentation & Ergonomics", () => {
 			);
 			assert.equal(html.includes("Стомторг"), false);
 			assert.equal(html.includes("ВладМиВа"), false);
+			assert.equal(html.includes("LOT-"), false, "Не должен подделывать номер партии LOT- в пустой форме");
+			assert.equal(html.includes("2028-12-31"), false, "Не должен подделывать дату 2028-12-31 в пустой форме");
+			assert.ok(html.includes("Не указана"), "Пустая партия должна честно отображаться как «Не указана»");
+			assert.ok(html.includes("Не указан"), "Пустой срок должен честно отображаться как «Не указан»");
 		} finally {
 			setRuntimeDemoMode(null);
 		}

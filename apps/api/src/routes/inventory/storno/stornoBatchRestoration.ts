@@ -4,7 +4,6 @@
  */
 
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
-import { getClinicWallClockParts } from "@dental/shared/time/clinicTime";
 import {
 	kopecksToNumericString,
 	resolveCostKopecks,
@@ -305,15 +304,17 @@ export async function restoreStockAndBatchesForMaterial(
 				);
 			restoredBatchAllocations.push({ batchId: existingBatch.id, qty: remainingToRestore });
 		} else {
-			const defaultExpDate = targetItem.expirationDate || getDefaultExpirationDate();
 			const tz = resolveValidIanaTimeZone(await clinicTimeZone(organizationId, tx));
-			const currentYear = getClinicWallClockParts(new Date(), tz).year;
+			// PG18 schema constraint: stock_batches.batch_number (text NOT NULL) stores "" when omitted;
+			// stock_batches.expiration_date (date NOT NULL) uses a TZ-aware fallback without DDL changes.
+			const defaultExpDate =
+				targetItem.expirationDate || getDefaultExpirationDate(3, tz);
 			const [createdBatch] = await tx
 				.insert(stockBatches)
 				.values({
 					organizationId,
 					inventoryItemId: targetItem.id,
-					batchNumber: `STORNO-${currentYear}-${Date.now().toString().slice(-4)}`,
+					batchNumber: (targetItem.lotNumber ?? "").trim(),
 					expirationDate: defaultExpDate,
 					initialQty: String(remainingToRestore),
 					remainingQty: String(remainingToRestore),

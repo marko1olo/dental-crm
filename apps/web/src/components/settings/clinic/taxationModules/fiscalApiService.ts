@@ -18,7 +18,7 @@ export interface FiscalAuthContext {
 const clinicFiscalDtoSchema = z
 	.object({
 		taxationSystem: z.string().optional(),
-		ofdProvider: z.string().optional(),
+		ofdProvider: z.string().nullable().optional(),
 		ffdVersion: z.string().optional(),
 		autoSendReceipt: z.boolean().optional(),
 		allowAutonomousBuffer: z.boolean().optional(),
@@ -34,7 +34,7 @@ const clinicFiscalDtoSchema = z
 
 export interface ClinicFiscalResponseDto {
 	readonly taxationSystem: CanonicalTaxationSystem;
-	readonly ofdProvider?: string | undefined;
+	readonly ofdProvider?: string | null | undefined;
 	readonly ffdVersion?: string | undefined;
 	readonly autoSendReceipt?: boolean | undefined;
 	readonly allowAutonomousBuffer?: boolean | undefined;
@@ -47,7 +47,8 @@ export interface ClinicFiscalResponseDto {
 	readonly agentSign?: string | undefined;
 }
 
-function normalizeOfd(rawOfd: string | undefined): string | undefined {
+function normalizeOfd(rawOfd: string | null | undefined): string | null | undefined {
+	if (rawOfd === null) return null;
 	if (rawOfd === "platform_ofd") return "platforma_ofd";
 	return rawOfd;
 }

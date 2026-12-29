@@ -567,7 +567,10 @@ export async function commitEdoUpd(
 			.set({
 				stockQuantity: String(newStock),
 				currentQty: String(newStock),
-				lotNumber: shouldUpdateExp ? batchMeta.batchNumber : invItem.lotNumber,
+				lotNumber:
+					shouldUpdateExp && batchMeta.batchNumber
+						? batchMeta.batchNumber
+						: invItem.lotNumber,
 				expirationDate: shouldUpdateExp
 					? batchMeta.expirationDate
 					: invItem.expirationDate,

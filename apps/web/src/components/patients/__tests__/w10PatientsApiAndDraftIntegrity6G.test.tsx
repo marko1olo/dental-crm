@@ -389,6 +389,18 @@ describe("W10 (H-9) Patients SSOT API, Draft Integrity & 6 W22 Defect Fixes (6G)
 			await assert.rejects(() => fetchClinicFiscal({}), /Некорректный ответ сервера по настройкам кассы/);
 
 			globalThis.fetch = async () =>
+				new Response(
+					JSON.stringify({ success: true, data: { taxationSystem: "usn_income", ofdProvider: null } }),
+					{
+						status: 200,
+						headers: { "Content-Type": "application/json" },
+					},
+				);
+			const unconfiguredFiscal = await fetchClinicFiscal({});
+			assert.equal(unconfiguredFiscal.taxationSystem, "usn_income");
+			assert.equal(unconfiguredFiscal.ofdProvider, null);
+
+			globalThis.fetch = async () =>
 				new Response(JSON.stringify({ success: true, data: { requirePhone: "invalid" } }), {
 					status: 200,
 					headers: { "Content-Type": "application/json" },

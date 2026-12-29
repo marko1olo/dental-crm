@@ -31,7 +31,11 @@ import {
 	users,
 } from "../../db/schema.js";
 import { ensureOrganizationCashBoxes } from "../../db/seeds/seed_cash_and_reasons.js";
-import { getClinicFiscalSettingsFromDb } from "../../db/settings/clinicFiscalQueries.js";
+import {
+	getClinicFiscalSettingsFromDb,
+	normalizeOfdProvider,
+	updateClinicFiscalSettingsInDb,
+} from "../../db/settings/clinicFiscalQueries.js";
 import { registerClinicalProtocolRoutes } from "../../routes/clinicalRoutes/clinicalProtocolHandlers.js";
 import { registerDemoRoutes } from "../../routes/demo/index.js";
 import { registerFiscalReceiptRoutes } from "../../routes/fiscal/fiscalReceiptRoutes.js";
@@ -384,17 +388,34 @@ describe("Wave 15 Core Contracts, Security Guards & Fiscal Integrity Regression 
 			await app.close();
 		});
 
-		it("getClinicFiscalSettingsFromDb returns null KKM fields when unconfigured (no АТОЛ-55Ф / 00108204958112 fabrications)", async () => {
+		it("getClinicFiscalSettingsFromDb returns null KKM fields and null ofdProvider when unconfigured (no АТОЛ-55Ф / platforma_ofd fabrications)", async () => {
 			await withFixtureTenant(ORG_A_ID, async (tx) => {
 				await tx
 					.update(cashBoxes)
 					.set({ kkmModel: null, kkmSerialNumber: null, branchId: null })
 					.where(and(eq(cashBoxes.organizationId, ORG_A_ID), eq(cashBoxes.type, "main")));
 			});
+			assert.equal(normalizeOfdProvider(undefined), null);
+			assert.equal(normalizeOfdProvider(null), null);
+			assert.equal(normalizeOfdProvider(""), null);
+			assert.equal(normalizeOfdProvider("unknown_ofd"), null);
+			assert.equal(normalizeOfdProvider(" first_ofd "), "first_ofd");
+
 			const settings = await getClinicFiscalSettingsFromDb(ORG_A_ID);
 			assert.equal(settings.kkmModel, null);
 			assert.equal(settings.kkmSerialNumber, null);
 			assert.equal(settings.branchId, null);
+			assert.equal(settings.ofdProvider, null);
+
+			const configured = await updateClinicFiscalSettingsInDb(ORG_A_ID, {
+				ofdProvider: "first_ofd",
+			});
+			assert.equal(configured.ofdProvider, "first_ofd");
+
+			const cleared = await updateClinicFiscalSettingsInDb(ORG_A_ID, {
+				ofdProvider: null,
+			});
+			assert.equal(cleared.ofdProvider, null);
 		});
 
 		it("POST /api/sbp/generate-qr returns 404 for foreign or non-existent invoiceId", async () => {

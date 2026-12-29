@@ -31,7 +31,6 @@ import type { AcceptanceWaybillDocument } from "./acceptanceWaybillsTypes.js";
 import {
 	getInventoryClinicTodayYmd,
 	resolveInventoryClinicPrintMeta,
-	shiftInventoryCalendarDay,
 } from "./clinicDateHelpers.js";
 
 function printHtmlViaHiddenIframe(htmlContent: string, documentTitle = "Приходная накладная"): void {
@@ -188,12 +187,7 @@ function resolveInitialWaybillLineQuantity(rawQuantity: number | string | undefi
 	return parsed;
 }
 
-function buildInitialLines(initialWaybill?: InitialWaybillData, clinicTimezone?: string | null): InboundInvoiceItem[] {
-	const defaultExpiryYmd = shiftInventoryCalendarDay(
-		getInventoryClinicTodayYmd(clinicTimezone),
-		365,
-		clinicTimezone,
-	);
+function buildInitialLines(initialWaybill?: InitialWaybillData): InboundInvoiceItem[] {
 	if (initialWaybill?.items?.length) {
 		return initialWaybill.items.map((it, idx: number) => {
 			const priceKopecks = resolveInitialWaybillLinePriceKopecks(it);
@@ -205,8 +199,8 @@ function buildInitialLines(initialWaybill?: InitialWaybillData, clinicTimezone?:
 				priceRub: kopecksToRubles(priceKopecks),
 				priceKopecks,
 				unit: it.unit || "шт.",
-				lotNumber: it.batchNumber || it.lotNumber || it.lot || `LOT-${idx + 1}`,
-				expirationDate: it.expirationDate || defaultExpiryYmd,
+				lotNumber: it.batchNumber || it.lotNumber || it.lot || "",
+				expirationDate: it.expirationDate || "",
 			};
 		});
 	}
@@ -219,7 +213,7 @@ function buildInitialLines(initialWaybill?: InitialWaybillData, clinicTimezone?:
 			priceKopecks: 0,
 			unit: "шт.",
 			lotNumber: "",
-			expirationDate: defaultExpiryYmd,
+			expirationDate: "",
 		},
 	];
 }
@@ -249,7 +243,7 @@ export const InboundWaybillModal: React.FC<InboundWaybillModalProps> = ({
 	const [newItemUnit, setNewItemUnit] = useState("шт.");
 	const [newItemCost, setNewItemCost] = useState("1000");
 	const [newItemCostError, setNewItemCostError] = useState<string | null>(null);
-	const [lines, setLines] = useState<InboundInvoiceItem[]>(() => buildInitialLines(initialWaybill, clinicTimezone));
+	const [lines, setLines] = useState<InboundInvoiceItem[]>(() => buildInitialLines(initialWaybill));
 
 	const wasOpenRef = useRef(false);
 
@@ -261,7 +255,7 @@ export const InboundWaybillModal: React.FC<InboundWaybillModalProps> = ({
 		setInvoiceNumber(buildInitialInvoiceNumber(initialWaybill, clinicTimezone));
 		setSupplierName(buildInitialSupplierName(initialWaybill));
 		setReceiptDate(buildInitialReceiptDate(initialWaybill, clinicTimezone));
-		setLines(buildInitialLines(initialWaybill, clinicTimezone));
+		setLines(buildInitialLines(initialWaybill));
 		setErrorBanner(null);
 		setIsAddingNewItem(false);
 		setNewItemName("");
@@ -373,8 +367,8 @@ export const InboundWaybillModal: React.FC<InboundWaybillModalProps> = ({
 				priceRub: costRub,
 				priceKopecks: costKopecks,
 				unit: newItemUnit,
-				lotNumber: `LOT-${Date.now().toString().slice(-4)}`,
-				expirationDate: "2028-12-31",
+				lotNumber: "",
+				expirationDate: "",
 			},
 		]);
 		setNewItemName("");
@@ -390,11 +384,6 @@ export const InboundWaybillModal: React.FC<InboundWaybillModalProps> = ({
 			inn: "",
 			isPreferred: false,
 		};
-		const defaultExpiryYmd = shiftInventoryCalendarDay(
-			getInventoryClinicTodayYmd(clinicTimezone),
-			365,
-			clinicTimezone,
-		);
 
 		const waybillDoc: AcceptanceWaybillDocument = {
 			id: `wb-print-${Date.now()}`,
@@ -414,8 +403,8 @@ export const InboundWaybillModal: React.FC<InboundWaybillModalProps> = ({
 					name: l.name || "Материал стоматологический",
 					category: "Расходные",
 					unit: l.unit || "шт.",
-					batchNumber: l.lotNumber || `LOT-${idx + 1}`,
-					expirationDate: l.expirationDate || defaultExpiryYmd,
+					batchNumber: l.lotNumber || "",
+					expirationDate: l.expirationDate || "",
 					quantity: qty,
 					unitPriceKopecks: costKopecks,
 					vatRate: 0,
@@ -491,6 +480,8 @@ export const InboundWaybillModal: React.FC<InboundWaybillModalProps> = ({
 				receiptDate,
 				items: lines.map((l) => {
 					const parsedQty = parseStrictFiniteNumber(l.quantity);
+					const trimmedLot = (l.lotNumber || "").trim();
+					const trimmedExp = (l.expirationDate || "").trim();
 					return {
 						...(l.inventoryItemId ? { inventoryItemId: l.inventoryItemId } : {}),
 						name: l.name,
@@ -499,9 +490,9 @@ export const InboundWaybillModal: React.FC<InboundWaybillModalProps> = ({
 						unitPriceKopecks: l.priceKopecks,
 						purchasePricePerUnit: l.priceRub,
 						unit: l.unit || "шт.",
-						batchNumber: l.lotNumber || `LOT-${Date.now().toString().slice(-4)}`,
-						lotNumber: l.lotNumber || `LOT-${Date.now().toString().slice(-4)}`,
-						expirationDate: l.expirationDate || "2028-12-31",
+						batchNumber: trimmedLot,
+						...(trimmedLot ? { lotNumber: trimmedLot } : {}),
+						expirationDate: trimmedExp,
 					};
 				}),
 			};

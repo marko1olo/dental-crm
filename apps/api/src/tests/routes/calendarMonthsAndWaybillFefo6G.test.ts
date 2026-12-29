@@ -28,6 +28,8 @@ import {
 	visits,
 	warrantyCertificates,
 } from "../../db/schema.js";
+import { inventoryQuery } from "../../db/inventoryQuery.js";
+import { restoreStockAndBatchesForMaterial } from "../../routes/inventory/storno/stornoBatchRestoration.js";
 import { registerClinicalImplantRoutes } from "../../routes/clinicalImplants/index.js";
 import { inventoryRoutes } from "../../routes/inventory.js";
 import { registerWarrantyRoutes } from "../../routes/warranty/index.js";
@@ -640,6 +642,122 @@ describe("Calendar Months SSOT & Honest Waybill FEFO (6G PG18 Regression Suite)"
 			assert.ok(itemAfter);
 			assert.equal(itemAfter.lotNumber, "REAL-LOT-42");
 			assert.equal(itemAfter.expirationDate, "2029-05-15");
+		});
+	});
+
+	it("7. receive-batch, stock PATCH, batch-adjust, receiveGoodsReceiptInvoice, and storno omit fake LOT-/BATCH-/INV-/STORNO- prefixes", async () => {
+		const expectedExpVlat = getDefaultExpirationDate(3, "Asia/Vladivostok");
+		const createdItemIds: string[] = [];
+
+		await withFixtureTenant(ORG_VLAT, async (tx) => {
+			for (const name of ["Без серии A", "Без серии B", "Без серии C", "Без серии D"]) {
+				const [inserted] = await tx
+					.insert(inventoryItems)
+					.values({
+						organizationId: ORG_VLAT,
+						name,
+						unit: "шт",
+						stockQuantity: "0",
+						currentQty: "0",
+						lotNumber: null,
+						expirationDate: null,
+					})
+					.returning();
+				assert.ok(inserted);
+				createdItemIds.push(inserted.id);
+			}
+		});
+
+		const [itemRecv, itemPatch, itemBatchAdj, itemStorno] = createdItemIds;
+		assert.ok(itemRecv && itemPatch && itemBatchAdj && itemStorno);
+
+		// 1. POST /api/inventory/receive-batch
+		const recvRes = await app.inject({
+			method: "POST",
+			url: "/api/inventory/receive-batch",
+			headers: headers(tokenVlat, { "Idempotency-Key": generateUuidV7() }),
+			payload: { inventoryItemId: itemRecv, quantity: 2 },
+		});
+		assert.equal(recvRes.statusCode, 201, recvRes.body);
+		const recvBody = recvRes.json<{ message: string; batch: { id: string; batchNumber: string; expirationDate: string } }>();
+		assert.equal(recvBody.batch.batchNumber, "");
+		assert.equal(recvBody.batch.expirationDate, expectedExpVlat);
+		assert.equal(recvBody.message.includes("  "), false);
+
+		// 2. PATCH /api/inventory/:orgId/:itemId/stock (+3)
+		const patchRes = await app.inject({
+			method: "PATCH",
+			url: `/api/inventory/${ORG_VLAT}/${itemPatch}/stock`,
+			headers: headers(tokenVlat, { "Idempotency-Key": generateUuidV7() }),
+			payload: { adjustment: 3 },
+		});
+		assert.equal(patchRes.statusCode, 200, patchRes.body);
+
+		// 3. POST /api/inventory/:orgId/stock/batch-adjust (+4)
+		const adjRes = await app.inject({
+			method: "POST",
+			url: `/api/inventory/${ORG_VLAT}/stock/batch-adjust`,
+			headers: headers(tokenVlat, { "Idempotency-Key": generateUuidV7() }),
+			payload: { items: [{ itemId: itemBatchAdj, adjustment: 4 }] },
+		});
+		assert.equal(adjRes.statusCode, 200, adjRes.body);
+
+		// 4. inventoryQuery.receiveGoodsReceiptInvoice + 5. restoreStockAndBatchesForMaterial
+		await withFixtureTenant(ORG_VLAT, async (tx) => {
+			const invResult = await inventoryQuery.receiveGoodsReceiptInvoice(tx, {
+				organizationId: ORG_VLAT,
+				invoiceNumber: "WB-DIRECT-NO-LOT",
+				items: [
+					{
+						inventoryItemId: itemRecv,
+						batchNumber: "",
+						expirationDate: "",
+						quantity: 1,
+						unitCostRub: 100,
+					},
+				],
+			});
+			assert.equal(invResult.batches[0]?.batchNumber, "");
+			assert.equal(invResult.batches[0]?.expirationDate, expectedExpVlat);
+
+			const [stornoItem] = await tx
+				.select()
+				.from(inventoryItems)
+				.where(eq(inventoryItems.id, itemStorno))
+				.limit(1);
+			assert.ok(stornoItem);
+			await restoreStockAndBatchesForMaterial(tx, {
+				organizationId: ORG_VLAT,
+				targetItem: stornoItem,
+				material: { inventoryItemId: itemStorno, name: "Без серии D", quantity: 2 },
+				safeVisitId: null,
+				effectiveUserId: STAFF_VLAT,
+				preferredBatchesByItem: new Map(),
+				prelockedMap: new Map([[itemStorno, stornoItem]]),
+			});
+
+			for (const id of createdItemIds) {
+				const batches = await tx
+					.select()
+					.from(stockBatches)
+					.where(
+						and(
+							eq(stockBatches.organizationId, ORG_VLAT),
+							eq(stockBatches.inventoryItemId, id),
+						),
+					);
+				assert.ok(batches.length >= 1, `Expected batch for item ${id}`);
+				for (const b of batches) {
+					assert.equal(b.batchNumber, "");
+					assert.equal(b.expirationDate, expectedExpVlat);
+				}
+				const [itemRow] = await tx
+					.select()
+					.from(inventoryItems)
+					.where(eq(inventoryItems.id, id))
+					.limit(1);
+				assert.equal(itemRow?.lotNumber, null);
+			}
 		});
 	});
 });

@@ -13,10 +13,7 @@ import {
 	resolveValidIanaTimeZone,
 	rublesToKopecks,
 } from "@dental/shared";
-import {
-	DEFAULT_CLINIC_TIMEZONE,
-	getClinicWallClockParts,
-} from "@dental/shared/time/clinicTime";
+import { DEFAULT_CLINIC_TIMEZONE } from "@dental/shared/time/clinicTime";
 import type { DbTransaction } from "../services/inventory/fefoStockService.js";
 import {
 	type FefoDeductionResult,
@@ -638,13 +635,13 @@ export const inventoryQuery = {
 			}
 
 			// 4. Оприходование партии в stock_batches через FefoStockService
+			// PG18 schema constraint: stock_batches.batch_number (text NOT NULL) stores "" when omitted;
+			// stock_batches.expiration_date (date NOT NULL) uses a TZ-aware fallback without DDL changes.
 			const batchExp =
 				normalizeDateToIso(line.expirationDate) ||
-				getDefaultExpirationDate(3, clinicTz);
+				getDefaultExpirationDate(3, clinicTz, now);
 			const batchMfg = normalizeDateToIso(line.manufactureDate);
-			const batchNum =
-				(line.batchNumber && line.batchNumber.trim()) ||
-				`LOT-${getClinicWallClockParts(now, clinicTz).year}-${invoiceNumber.replace(/[^a-zA-Z0-9]/g, "") || "IN"}`;
+			const batchNum = (line.batchNumber && line.batchNumber.trim()) || "";
 
 			const lineNote = `Приходная накладная № ${invoiceNumber}${supplierName ? ` (${supplierName})` : ""}${notes ? ` • ${notes}` : ""}`;
 

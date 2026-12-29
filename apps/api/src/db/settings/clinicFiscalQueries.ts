@@ -45,7 +45,7 @@ export interface CashBoxHardwareSummary {
 export interface ClinicFiscalSettingsDto {
 	organizationId: string;
 	taxationSystem: CanonicalTaxationSystem;
-	ofdProvider: CanonicalOfdProvider;
+	ofdProvider: CanonicalOfdProvider | null;
 	ffdVersion: "1.2" | "1.05";
 	autoSendReceipt: boolean;
 	allowAutonomousBuffer: boolean;
@@ -61,7 +61,7 @@ export interface ClinicFiscalSettingsDto {
 
 export interface UpdateClinicFiscalSettingsInput {
 	taxationSystem?: string | undefined;
-	ofdProvider?: string | undefined;
+	ofdProvider?: string | null | undefined;
 	ffdVersion?: string | undefined;
 	autoSendReceipt?: boolean | undefined;
 	allowAutonomousBuffer?: boolean | undefined;
@@ -118,8 +118,8 @@ export function normalizeTaxationSystemStrict(
 	throw new RangeError(`Неизвестная система налогообложения: «${raw.trim()}».`);
 }
 
-export function normalizeOfdProvider(raw: unknown): CanonicalOfdProvider {
-	if (typeof raw !== "string") return "platforma_ofd";
+export function normalizeOfdProvider(raw: unknown): CanonicalOfdProvider | null {
+	if (typeof raw !== "string") return null;
 	const normalized = raw.trim().toLowerCase();
 	if (
 		normalized === "platforma_ofd" ||
@@ -130,7 +130,7 @@ export function normalizeOfdProvider(raw: unknown): CanonicalOfdProvider {
 	) {
 		return normalized;
 	}
-	return "platforma_ofd";
+	return null;
 }
 
 const memoryFiscalSettings = new Map<string, ClinicFiscalSettingsDto>();
@@ -236,7 +236,7 @@ export async function getClinicFiscalSettingsFromDb(
 		const fallback: ClinicFiscalSettingsDto = {
 			organizationId,
 			taxationSystem: "usn_income",
-			ofdProvider: "platforma_ofd",
+			ofdProvider: null,
 			ffdVersion: "1.2",
 			autoSendReceipt: true,
 			allowAutonomousBuffer: true,

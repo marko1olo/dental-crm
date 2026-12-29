@@ -192,7 +192,7 @@ describe("W74 / H-75 6G — RF Multi-Timezone Midnight Rollover & Zero Fake Requ
 		assert.equal(calendarFromClock("Asia/Vladivostok", NYE_VVO_1430_UTC).currentYear, 2027);
 		assert.equal(calendarFromClock("Europe/Moscow", NYE_VVO_1430_UTC).currentYear, 2026);
 
-		// FEFO warehouse batch numbering
+		// FEFO warehouse batch: never fabricates LOT-YYYY-xxxx; default expiration date respects clinicTimezone at New Year boundary
 		const batchMskNye = validateAndNormalizeBatch({
 			timeZone: "Europe/Moscow",
 			now: NYE_2130_UTC,
@@ -201,8 +201,17 @@ describe("W74 / H-75 6G — RF Multi-Timezone Midnight Rollover & Zero Fake Requ
 			timeZone: "Europe/Kaliningrad",
 			now: NYE_2130_UTC,
 		});
-		assert.match(batchMskNye.batchNumber, /^LOT-2027-\d{4}$/);
-		assert.match(batchKgdNye.batchNumber, /^LOT-2026-\d{4}$/);
+		const batchDataMatrix = validateAndNormalizeBatch({
+			rawBarcode: "010460123456789021AB1234567\u001d91EE10",
+			timeZone: "Europe/Moscow",
+			now: NYE_2130_UTC,
+		});
+		assert.equal(batchMskNye.batchNumber, "");
+		assert.equal(batchKgdNye.batchNumber, "");
+		assert.equal(batchMskNye.expirationDate, "2030-01-01");
+		assert.equal(batchKgdNye.expirationDate, "2029-12-31");
+		assert.equal(batchDataMatrix.batchNumber, "MARK-AB1234567");
+		assert.equal(batchDataMatrix.isMarkedItem, true);
 
 		// 0-kopeck warranty act numbering
 		const actMskNye = buildWarrantyZeroActPayload(ZERO_WARRANTY_RECEIPT, NYE_2130_UTC, "Europe/Moscow");

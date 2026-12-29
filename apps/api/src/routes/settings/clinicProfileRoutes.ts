@@ -35,6 +35,7 @@ const updateClinicFiscalSettingsSchema = z.object({
 		.optional(),
 	ofdProvider: z
 		.enum(["platforma_ofd", "taxcom", "sbis", "first_ofd", "kontur_ofd"])
+		.nullable()
 		.optional(),
 	ffdVersion: z.enum(["1.2", "1.05"]).optional(),
 	autoSendReceipt: z.boolean().optional(),
