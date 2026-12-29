@@ -22,6 +22,7 @@ import {
 } from "../../orthodontics/cephalometricMath";
 import {
 	CEPH_DOUBT_PARAMS,
+	CEPH_NOTE_DOUBT_REASONS_RU,
 	CEPH_TYPICAL_2D_SD_MM,
 	KIM_EXTRACTION_INDEX_NORM,
 	computeCephDoubtThresholdMm,
@@ -41,7 +42,12 @@ export type CephDoubtCode =
 	| "invalid_scale"
 	| "anatomical_outlier"
 	| "bilateral_asymmetry"
-	| "degenerate_cranial_base";
+	| "degenerate_cranial_base"
+	| "sella_uncertain"
+	| "sella_fov_edge"
+	| "metal_near_lower_incisor"
+	| "frankfurt_unreliable"
+	| "insufficient_contour_points";
 
 export type CephDoubtSeverity = "warning" | "error";
 
@@ -74,6 +80,12 @@ export interface EvaluateCephDoubtsOptions {
 	readonly asymmetryThresholdMm?: number | undefined;
 	readonly kDoubt?: number | undefined;
 	readonly floorMm?: number | undefined;
+	/** Explicit Oraxis `NOTE_DOUBT` flags and contour density context. */
+	readonly sellaUncertain?: boolean | undefined;
+	readonly sellaAtFovEdge?: boolean | undefined;
+	readonly metalNearLowerIncisor?: boolean | undefined;
+	readonly frankfurtUnreliable?: boolean | undefined;
+	readonly contourPointCount?: number | undefined;
 }
 
 interface NormalizedBounds {
@@ -294,7 +306,7 @@ export function evaluateCephLandmarkDoubts(
 		Number.isFinite(options.asymmetryThresholdMm) &&
 		options.asymmetryThresholdMm > 0
 			? options.asymmetryThresholdMm
-			: 2.0;
+			: CEPH_DOUBT_PARAMS.bilateralDivergenceMm;
 
 	const kDoubt =
 		options?.kDoubt !== undefined && Number.isFinite(options.kDoubt) && options.kDoubt > 0
@@ -413,6 +425,61 @@ export function evaluateCephLandmarkDoubts(
 				);
 			}
 		}
+	}
+
+	if (options?.sellaUncertain) {
+		doubts.push(
+			buildDoubtWithCascade({
+				key: "S",
+				code: "sella_uncertain",
+				severity: "warning",
+				messageRu: CEPH_NOTE_DOUBT_REASONS_RU.sellaUncertain,
+			}),
+		);
+	}
+	if (options?.sellaAtFovEdge) {
+		doubts.push(
+			buildDoubtWithCascade({
+				key: "S",
+				code: "sella_fov_edge",
+				severity: "warning",
+				messageRu: CEPH_NOTE_DOUBT_REASONS_RU.sellaAtFovEdge,
+			}),
+		);
+	}
+	if (options?.metalNearLowerIncisor) {
+		for (const incisorKey of ["L1t", "L1a"] as const) {
+			doubts.push(
+				buildDoubtWithCascade({
+					key: incisorKey,
+					code: "metal_near_lower_incisor",
+					severity: "warning",
+					messageRu: `${LANDMARK_LABELS_RU[incisorKey]}: ${CEPH_NOTE_DOUBT_REASONS_RU.metalNearLowerIncisor}`,
+				}),
+			);
+		}
+	}
+	if (options?.frankfurtUnreliable) {
+		doubts.push(
+			buildDoubtWithCascade({
+				key: "Po",
+				code: "frankfurt_unreliable",
+				severity: "warning",
+				messageRu: CEPH_NOTE_DOUBT_REASONS_RU.frankfurtUnreliable,
+			}),
+		);
+	}
+	if (
+		options?.contourPointCount !== undefined &&
+		Number.isFinite(options.contourPointCount) &&
+		options.contourPointCount < 3
+	) {
+		doubts.push({
+			key: "N",
+			code: "insufficient_contour_points",
+			severity: "warning",
+			messageRu: CEPH_NOTE_DOUBT_REASONS_RU.insufficientContourPoints,
+		});
 	}
 
 	return doubts;

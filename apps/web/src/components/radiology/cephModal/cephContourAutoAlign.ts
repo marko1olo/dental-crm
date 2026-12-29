@@ -41,6 +41,13 @@ import {
 	type OraxisMdLandmarkResult,
 } from "./cephOraxisNorms";
 import {
+	detectSecondarySoftTissueLandmarks,
+	extractSoftTissueProfile3D,
+	type SecondarySoftTissueLandmarks,
+	type SoftTissueProfile3DInput,
+	type SoftTissueProfile3DResult,
+} from "./cephSoftTissueProfile";
+import {
 	ORAXIS_CEPH_TEMPLATE_EDGES_MM,
 	ORAXIS_CEPH_TEMPLATE_LANDMARKS_MM,
 	type OraxisCephPointMm,
@@ -124,6 +131,10 @@ export interface CephContourAutoAlignOptions {
 	readonly mandibleMaskPointsMm?: readonly CephMandibleMaskPoint2D[] | undefined;
 	/** Optional upper first molar cusp (`U6`) point in pixels to derive distal landmark `Md` (`U6 + 7 mm` along `UIT -> U6`). */
 	readonly u6Anchor?: Point2D | undefined;
+	/** Optional 3D CBCT volume descriptor to build the 21-slice sagittal soft-tissue silhouette slab. */
+	readonly softTissueVolume3D?: SoftTissueProfile3DInput | undefined;
+	/** Optional cancellation signal checked across soft-tissue slab and landmark extraction. */
+	readonly signal?: AbortSignal | undefined;
 }
 
 export type CephContourAutoAlignErrorCode =
@@ -151,6 +162,8 @@ export type CephContourAutoAlignResult =
 			readonly noticeRu: string;
 			readonly softTissueProfile?: SoftTissueProfileCurveResult | undefined;
 			readonly softTissueLandmarks?: SoftTissueProfileLandmarks | undefined;
+			readonly secondarySoftTissueLandmarks?: SecondarySoftTissueLandmarks | undefined;
+			readonly softTissueProfile3D?: SoftTissueProfile3DResult | undefined;
 			readonly softTissueAppliedKeys?: readonly SoftTissueLandmarkMapKey[] | undefined;
 			readonly mandibleOutline?: CephMandibleOutlineResult | undefined;
 			readonly distalMolarMd?: OraxisMdLandmarkResult | undefined;
@@ -2261,6 +2274,13 @@ function scaleSoftTissueLandmarks(
 export function computeContourDraftLandmarks(
 	options: CephContourAutoAlignOptions,
 ): CephContourAutoAlignResult {
+	if (options.signal?.aborted) {
+		const err =
+			typeof DOMException === "function"
+				? new DOMException("Расстановка по контуру отменена.", "AbortError")
+				: Object.assign(new Error("Расстановка по контуру отменена."), { name: "AbortError" });
+		throw err;
+	}
 	const image = options.image;
 	const frameWidth = options.frameWidth ?? image?.width ?? 0;
 	const frameHeight = options.frameHeight ?? image?.height ?? 0;
@@ -2461,6 +2481,7 @@ export function computeContourDraftLandmarks(
 	// so Class II/III profiles and prominent noses do not stay anchored to the Class I template projection.
 	let softTissueProfile: SoftTissueProfileCurveResult | undefined;
 	let softTissueLandmarksFrame: SoftTissueProfileLandmarks | undefined;
+	let secondarySoftTissueFrame: SecondarySoftTissueLandmarks | undefined;
 	const softTissueAppliedKeys: SoftTissueLandmarkMapKey[] = [];
 
 	if (grid && grid.maxGradMag > 1e-4 && options.snapToContour !== false) {
@@ -2486,6 +2507,25 @@ export function computeContourDraftLandmarks(
 		const sxFromGrid = frameWidth / grid.width;
 		const syFromGrid = frameHeight / grid.height;
 		softTissueLandmarksFrame = scaleSoftTissueLandmarks(detectedSoft, sxFromGrid, syFromGrid, maxX, maxY);
+		if (detectedSoft.isUsable) {
+			const secondaryGrid = detectSecondarySoftTissueLandmarks(
+				softTissueProfile,
+				detectedSoft,
+				gridBoneAnchors,
+				facing,
+				options.signal !== undefined ? { signal: options.signal } : undefined,
+			);
+			secondarySoftTissueFrame = {
+				...secondaryGrid,
+				Gs: scaleOptionalPoint(secondaryGrid.Gs, sxFromGrid, syFromGrid, maxX, maxY),
+				As: scaleOptionalPoint(secondaryGrid.As, sxFromGrid, syFromGrid, maxX, maxY),
+				Su: scaleOptionalPoint(secondaryGrid.Su, sxFromGrid, syFromGrid, maxX, maxY),
+				Sl: scaleOptionalPoint(secondaryGrid.Sl, sxFromGrid, syFromGrid, maxX, maxY),
+				Mp: scaleOptionalPoint(secondaryGrid.Mp, sxFromGrid, syFromGrid, maxX, maxY),
+				Gp: scaleOptionalPoint(secondaryGrid.Gp, sxFromGrid, syFromGrid, maxX, maxY),
+				Cv: scaleOptionalPoint(secondaryGrid.Cv, sxFromGrid, syFromGrid, maxX, maxY),
+			};
+		}
 
 		if (detectedSoft.isUsable) {
 			for (const softKey of SOFT_PROFILE_KEYS_IN_LANDMARK_MAP) {
@@ -2627,6 +2667,14 @@ export function computeContourDraftLandmarks(
 			computeOraxisMdLandmarkFromU6AndUit(u6Out, scaledU1t, outScaleMmPerPx) ?? undefined;
 	}
 
+	const softTissueProfile3D =
+		options.softTissueVolume3D !== undefined
+			? extractSoftTissueProfile3D({
+					...options.softTissueVolume3D,
+					...(options.signal !== undefined ? { signal: options.signal } : {}),
+			  })
+			: undefined;
+
 	return {
 		ok: true,
 		landmarks: scaledLandmarks,
@@ -2659,6 +2707,24 @@ export function computeContourDraftLandmarks(
 							: scaleSoftTissueLandmarks(softTissueLandmarksFrame, sxOut, syOut, outMaxX, outMaxY),
 			  }
 			: {}),
+		...(secondarySoftTissueFrame !== undefined
+			? {
+					secondarySoftTissueLandmarks:
+						sxOut === 1 && syOut === 1
+							? secondarySoftTissueFrame
+							: {
+									...secondarySoftTissueFrame,
+									Gs: scaleOptionalPoint(secondarySoftTissueFrame.Gs, sxOut, syOut, outMaxX, outMaxY),
+									As: scaleOptionalPoint(secondarySoftTissueFrame.As, sxOut, syOut, outMaxX, outMaxY),
+									Su: scaleOptionalPoint(secondarySoftTissueFrame.Su, sxOut, syOut, outMaxX, outMaxY),
+									Sl: scaleOptionalPoint(secondarySoftTissueFrame.Sl, sxOut, syOut, outMaxX, outMaxY),
+									Mp: scaleOptionalPoint(secondarySoftTissueFrame.Mp, sxOut, syOut, outMaxX, outMaxY),
+									Gp: scaleOptionalPoint(secondarySoftTissueFrame.Gp, sxOut, syOut, outMaxX, outMaxY),
+									Cv: scaleOptionalPoint(secondarySoftTissueFrame.Cv, sxOut, syOut, outMaxX, outMaxY),
+							  },
+			  }
+			: {}),
+		...(softTissueProfile3D !== undefined ? { softTissueProfile3D } : {}),
 		...(softTissueAppliedKeys.length > 0 ? { softTissueAppliedKeys } : {}),
 		...(mandibleOutline !== undefined ? { mandibleOutline } : {}),
 		...(distalMolarMd !== undefined ? { distalMolarMd } : {}),

@@ -133,10 +133,12 @@ export const CEPH_DOUBT_PARAMS = {
 } as const;
 
 /**
- * Typical 2D landmark dispersion (SD, mm) from Oraxis CT `cephdoubt.TYPICAL`.
+ * Typical 2D landmark dispersion (SD, mm) from Oraxis CT `cephdoubt.TYPICAL` (all 28 points).
  * Used with `max(k_doubt * sd, floor)` for doubt threshold reporting.
  */
-export const CEPH_TYPICAL_2D_SD_MM: Readonly<Partial<Record<LandmarkKey | "Co", number>>> = {
+export type CephTypical2DKey = LandmarkKey | "Co" | "U6" | "L6" | "R1" | "R3" | "Sn";
+
+export const CEPH_TYPICAL_2D_SD_MM: Readonly<Partial<Record<CephTypical2DKey, number>>> = {
 	S: 2.6,
 	N: 1.6,
 	A: 2.9,
@@ -156,11 +158,141 @@ export const CEPH_TYPICAL_2D_SD_MM: Readonly<Partial<Record<LandmarkKey | "Co", 
 	U1a: 2.8,
 	L1t: 2.9,
 	L1a: 1.8,
+	U6: 3.3,
+	L6: 2.6,
+	R1: 5.3,
+	R3: 5.0,
 	Prn: 2.7,
+	Sn: 2.7,
 	Ls: 4.2,
 	Li: 4.3,
 	Pog_prime: 2.3,
 };
+
+export interface CephTypical3DSpec {
+	readonly x: number;
+	readonly y: number;
+	readonly z: number;
+	readonly sdMm: number;
+}
+
+/**
+ * Typical 3D landmark coordinates and dispersion (`(x, y, z, SD)` in mm)
+ * transcribed from Oraxis CT `cephdoubt.TYPICAL_3D` (`ceph_formulas_spec.md §4.3`, 90 entries).
+ */
+export const CEPH_TYPICAL_3D_SD_MM: Readonly<Record<string, CephTypical3DSpec>> = {
+	A: { x: 0, y: 69, z: -44, sdMm: 2.3 },
+	A1L: { x: 50, y: -3, z: -19, sdMm: 6.2 },
+	A1R: { x: -50, y: -3, z: -19, sdMm: 4.7 },
+	A2L: { x: 50, y: -9, z: -15, sdMm: 5.5 },
+	A2R: { x: -50, y: -6, z: -15, sdMm: 3.7 },
+	ANS: { x: 0, y: 73, z: -38, sdMm: 2.1 },
+	Ar: { x: 0, y: -12, z: -31, sdMm: 3.5 },
+	As: { x: 0, y: 83, z: -49, sdMm: 2.6 },
+	B: { x: 0, y: 65, z: -77, sdMm: 2.1 },
+	Ba: { x: 0, y: -22, z: -39, sdMm: 3.9 },
+	C1: { x: 0, y: -48, z: -56, sdMm: 6.0 },
+	C1i: { x: 0, y: -46, z: -63, sdMm: 4.7 },
+	C2: { x: 0, y: -14, z: -80, sdMm: 6.4 },
+	C2s: { x: 0, y: -44, z: -70, sdMm: 6.7 },
+	C3: { x: 0, y: -15, z: -96, sdMm: 3.3 },
+	CG: { x: 0, y: 46, z: 15, sdMm: 6.3 },
+	Cl: { x: 0, y: 8, z: 7, sdMm: 5.0 },
+	CoL: { x: 50, y: -8, z: -18, sdMm: 5.5 },
+	CoR: { x: -50, y: -7, z: -18, sdMm: 4.4 },
+	FoL: { x: 32, y: 48, z: -17, sdMm: 4.5 },
+	FoR: { x: -30, y: 49, z: -18, sdMm: 5.3 },
+	Gn: { x: 0, y: 65, z: -97, sdMm: 3.1 },
+	GoL: { x: 44, y: -4, z: -75, sdMm: 4.6 },
+	GoR: { x: -44, y: -3, z: -74, sdMm: 4.0 },
+	Gp: { x: 0, y: 76, z: -103, sdMm: 3.3 },
+	Gs: { x: 0, y: 72, z: 21, sdMm: 3.8 },
+	H: { x: 0, y: 17, z: -99, sdMm: 7.9 },
+	HmL: { x: 17, y: 17, z: -48, sdMm: 3.0 },
+	HmR: { x: -18, y: 17, z: -48, sdMm: 3.3 },
+	Ip: { x: 0, y: 59, z: -67, sdMm: 2.9 },
+	JnL: { x: 37, y: 25, z: -54, sdMm: 5.7 },
+	JnR: { x: -34, y: 23, z: -58, sdMm: 4.5 },
+	L3L: { x: 18, y: 59, z: -61, sdMm: 3.7 },
+	L3R: { x: -15, y: 58, z: -62, sdMm: 3.7 },
+	L6: { x: -25, y: 47, z: -63, sdMm: 4.5 },
+	LIA: { x: 0, y: 61, z: -79, sdMm: 2.5 },
+	LIT: { x: 0, y: 71, z: -63, sdMm: 2.1 },
+	Li: { x: 0, y: 84, z: -69, sdMm: 2.5 },
+	Ls: { x: 0, y: 86, z: -56, sdMm: 2.7 },
+	MdL: { x: 25, y: 41, z: -58, sdMm: 6.3 },
+	MdR: { x: -25, y: 41, z: -58, sdMm: 6.3 },
+	Me: { x: 0, y: 63, z: -98, sdMm: 3.1 },
+	MxL: { x: 29, y: 48, z: -49, sdMm: 4.2 },
+	MxR: { x: -29, y: 48, z: -51, sdMm: 3.5 },
+	N: { x: 0, y: 65, z: 10, sdMm: 4.2 },
+	Ns: { x: 0, y: 74, z: 3, sdMm: 4.7 },
+	Oc: { x: 0, y: -58, z: -43, sdMm: 5.2 },
+	Od: { x: 0, y: -21, z: -41, sdMm: 7.1 },
+	OrL: { x: 37, y: 56, z: -15, sdMm: 3.7 },
+	OrR: { x: -35, y: 57, z: -16, sdMm: 3.7 },
+	PNS: { x: 0, y: 22, z: -39, sdMm: 2.4 },
+	Pm: { x: 0, y: 66, z: -85, sdMm: 3.1 },
+	PoL: { x: 47, y: -19, z: -17, sdMm: 6.9 },
+	PoR: { x: -47, y: -20, z: -16, sdMm: 5.7 },
+	Pog: { x: 0, y: 67, z: -93, sdMm: 3.2 },
+	Pos: { x: 0, y: 79, z: -90, sdMm: 4.6 },
+	Prn: { x: 0, y: 97, z: -29, sdMm: 3.1 },
+	PtL: { x: 17, y: 17, z: -16, sdMm: 3.3 },
+	PtR: { x: -19, y: 17, z: -16, sdMm: 5.8 },
+	R1L: { x: 39, y: 22, z: -51, sdMm: 4.9 },
+	R1R: { x: -39, y: 22, z: -50, sdMm: 4.7 },
+	R2L: { x: 46, y: -6, z: -51, sdMm: 6.1 },
+	R2R: { x: -46, y: -7, z: -50, sdMm: 4.9 },
+	R3L: { x: 46, y: 7, z: -36, sdMm: 4.4 },
+	R3R: { x: -46, y: 8, z: -35, sdMm: 4.0 },
+	R4L: { x: 41, y: 9, z: -80, sdMm: 6.1 },
+	R4R: { x: -41, y: 7, z: -78, sdMm: 4.6 },
+	RGn: { x: 0, y: 57, z: -97, sdMm: 5.2 },
+	RoL: { x: 31, y: 47, z: 22, sdMm: 5.4 },
+	RoR: { x: -33, y: 47, z: 22, sdMm: 6.2 },
+	S: { x: 0, y: 0, z: 0, sdMm: 4.2 },
+	Si: { x: 0, y: 0, z: -6, sdMm: 4.5 },
+	Sl: { x: 0, y: 82, z: -63, sdMm: 3.6 },
+	Sm: { x: 0, y: 76, z: -78, sdMm: 2.9 },
+	Sn: { x: 0, y: 83, z: -42, sdMm: 3.8 },
+	Sp: { x: 0, y: -6, z: -3, sdMm: 6.5 },
+	Su: { x: 0, y: 82, z: -63, sdMm: 3.6 },
+	U5L: { x: 23, y: 55, z: -63, sdMm: 3.5 },
+	U5R: { x: -23, y: 55, z: -62, sdMm: 3.8 },
+	U6: { x: -24, y: 48, z: -59, sdMm: 2.7 },
+	U7L: { x: 27, y: 35, z: -58, sdMm: 5.3 },
+	U7R: { x: -27, y: 37, z: -58, sdMm: 3.7 },
+	UIA: { x: 0, y: 66, z: -44, sdMm: 2.4 },
+	UIT: { x: 0, y: 74, z: -64, sdMm: 2.2 },
+	WaL: { x: 28, y: 47, z: -76, sdMm: 11.0 },
+	WaR: { x: -26, y: 47, z: -74, sdMm: 8.1 },
+	XiL: { x: 42, y: 8, z: -58, sdMm: 2.2 },
+	XiR: { x: -43, y: 8, z: -56, sdMm: 3.2 },
+	ZyL: { x: 64, y: 5, z: -18, sdMm: 4.0 },
+	ZyR: { x: -63, y: 5, z: -18, sdMm: 4.8 },
+};
+
+/**
+ * Exact 4 clinical Russian reasons from Oraxis CT `ceph.NOTE_DOUBT`
+ * plus the `>= 3` contour point check (`ceph_outline_classic_spec.md §2.3`).
+ */
+export const CEPH_NOTE_DOUBT_REASONS_RU = {
+	sellaUncertain: "Ямка седла найдена неуверенно.",
+	sellaAtFovEdge:
+		"Ямка седла не видна целиком (край поля КТ), поставлена по форме черепа.",
+	metalNearLowerIncisor: "Рядом металл (ретейнер?), ось резца неуверенная.",
+	frankfurtUnreliable: "Франкфуртская горизонталь найдена ненадёжно.",
+	insufficientContourPoints: "На контуре меньше 3 точек — уточните ориентиры вручную.",
+} as const;
+
+export function computeCephTypical3dDoubtThresholdMm(
+	landmarkKey: string,
+	options?: { readonly kDoubt?: number | undefined; readonly floorMm?: number | undefined },
+): number {
+	const spec = CEPH_TYPICAL_3D_SD_MM[landmarkKey];
+	return computeCephDoubtThresholdMm(spec?.sdMm ?? 0, options);
+}
 
 export type CephFollowLandmarkKey = "Gn" | "XiL" | "XiR" | "R2L" | "R2R" | "R4L" | "R4R";
 
@@ -1016,8 +1148,10 @@ export interface RickettsAgeAdjustedNorm {
 
 /**
  * Computes age-adjusted Ricketts norm matching Oraxis CT `cephclassic.AGES`.
- * Returns the unadjusted base norm without fabricating an age when `patientAgeYears`
- * is missing, null, non-finite, or negative. Clamps ages above 18 to `maxAge = 18`.
+ * `age = 12` yields `U6 к PTV = 15 ± 3 мм`; `age > 18` clamps to adult `18` (`21 ± 3 мм`).
+ * For omitted/null/invalid ages, returns base norm (`baseMean`) without fabricating an age
+ * (note: Oraxis `age_norm()` spec notes "без даты — взрослая"; existing `cephOraxisFormulas.test.ts`
+ * explicitly locks `facial_depth(undefined).mean === 87`, so baseMean is kept for backward compatibility).
  */
 export function getRickettsAgeAdjustedNorm(
 	metricId: RickettsAgeMetricId,
@@ -1154,5 +1288,166 @@ export function computeOraxisMdLandmarkFromU6AndUit(
 		offsetPx,
 		unitDirection: { x: ux, y: uy },
 		noteRu: ORAXIS_MD_LANDMARK_NOTE_RU,
+	};
+}
+
+// ============================================================================
+// 7. Rocabado craniocervical analysis (Oraxis CT `cephplus.pyd` parity)
+//    Spec: research/oraxis_ct_reference/extracted_specs/ceph_formulas_spec.md §2
+//    MIT | Copyright (c) 2026 Vladislav Fisenko, Yuri Ponyk
+// ============================================================================
+
+export const ROCABADO_NORMS = {
+	craniocervicalAngleDeg: makeNorm(101, 5, "deg"),
+	c0C1MinMm: 4,
+	c0C1MaxMm: 9,
+	c1C2MinMm: 4,
+	c1C2MaxMm: 9,
+	hyoidHBelowC3RGnMm: makeNorm(5, 2, "mm"),
+} as const;
+
+export interface RocabadoInput {
+	/** Posterior nasal spine (`PNS`) for McGregor plane (`PNS–Oc`). */
+	readonly pns?: Point2D | undefined;
+	/** Occipital plane point (`Oc`, basion/opisthion plane landmark). */
+	readonly oc?: Point2D | undefined;
+	/** Atlas posterior arch point (`C1`). */
+	readonly c1?: Point2D | undefined;
+	/** Atlas inferior point (`C1i`) for `C1–C2` gap. */
+	readonly c1i?: Point2D | undefined;
+	/** Second cervical vertebra posterior-inferior point (`C2`). */
+	readonly c2?: Point2D | undefined;
+	/** Second cervical vertebra superior/arch point (`C2s`) for `C1–C2` gap. */
+	readonly c2s?: Point2D | undefined;
+	/** Odontoid apex (`Od`) for odontoid plane (`C2–Od`). */
+	readonly od?: Point2D | undefined;
+	/** Anteroinferior third cervical vertebra (`C3`). */
+	readonly c3?: Point2D | undefined;
+	/** Retrognathion (`RGn`). */
+	readonly rgn?: Point2D | undefined;
+	/** Hyoid bone point (`H`). */
+	readonly h?: Point2D | undefined;
+	/** Calibrated scale in mm/px (required for linear `C0–C1`, `C1–C2`, and `H` distances). */
+	readonly scaleMmPerPixel?: number | undefined;
+	/** Optional downward inferior unit vector in screen coordinates (default `{ x: 0, y: 1 }`). */
+	readonly inferiorUnit?: Point2D | undefined;
+}
+
+export interface RocabadoAnalysisResult {
+	readonly craniocervicalAngleDeg: number | null;
+	readonly craniocervicalStatus: NormStatus | null;
+	readonly c0C1Mm: number | null;
+	readonly c0C1Status: NormStatus | null;
+	readonly c1C2Mm: number | null;
+	readonly c1C2Status: NormStatus | null;
+	readonly hyoidHBelowC3RGnMm: number | null;
+	readonly hyoidStatus: NormStatus | null;
+	readonly hyoidTriangleNegative: boolean;
+	readonly availableCount: number;
+	readonly labelRu: string;
+}
+
+function classifyIntervalStatus(value: number, min: number, max: number): NormStatus {
+	if (value < min) return "low";
+	if (value > max) return "high";
+	return "normal";
+}
+
+/**
+ * Computes Rocabado craniocervical metrics from explicit cervical landmarks:
+ * - Craniocervical angle (`McGregor PNS–Oc` to `C2–Od`): `101 ± 5°` (`96..106°`)
+ * - `C0–C1` (`Oc–C1`): `4..9 мм`
+ * - `C1–C2` (`C1i–C2s`): `4..9 мм`
+ * - Hyoid triangle `H` below `C3–RGn`: `5 ± 2 мм` (`< 0` => negative triangle, hyoid above line)
+ * Returns `null` honestly for any metric missing required landmarks or calibrated scale.
+ */
+export function computeRocabadoAnalysis(input: RocabadoInput): RocabadoAnalysisResult {
+	const hasScale = isValidCephScale(input.scaleMmPerPixel);
+	const rawInf = input.inferiorUnit;
+	const infLen = isFiniteCephPoint(rawInf) ? Math.hypot(rawInf.x, rawInf.y) : 0;
+	const inferiorUnit: Point2D =
+		isFiniteCephPoint(rawInf) && infLen >= 1e-6
+			? { x: rawInf.x / infLen, y: rawInf.y / infLen }
+			: { x: 0, y: 1 };
+
+	let craniocervicalAngleDeg: number | null = null;
+	if (
+		isFiniteCephPoint(input.pns) &&
+		isFiniteCephPoint(input.oc) &&
+		isFiniteCephPoint(input.c2) &&
+		isFiniteCephPoint(input.od) &&
+		distance(input.pns, input.oc) >= 1e-6 &&
+		distance(input.c2, input.od) >= 1e-6
+	) {
+		const rawAngle = angleBetweenLines(input.pns, input.oc, input.c2, input.od);
+		if (Number.isFinite(rawAngle)) {
+			// Rocabado craniocervical angle is the posterior-inferior obtuse angle (norm 101 ± 5°).
+			craniocervicalAngleDeg = roundCephOneDecimal(rawAngle < 90 ? 180 - rawAngle : rawAngle);
+		}
+	}
+
+	const c0C1Mm =
+		hasScale && isFiniteCephPoint(input.oc) && isFiniteCephPoint(input.c1)
+			? roundCephOneDecimal(distance(input.oc, input.c1) * input.scaleMmPerPixel)
+			: null;
+
+	const c1C2Mm =
+		hasScale && isFiniteCephPoint(input.c1i) && isFiniteCephPoint(input.c2s)
+			? roundCephOneDecimal(distance(input.c1i, input.c2s) * input.scaleMmPerPixel)
+			: null;
+
+	let hyoidHBelowC3RGnMm: number | null = null;
+	if (
+		hasScale &&
+		isFiniteCephPoint(input.h) &&
+		isFiniteCephPoint(input.c3) &&
+		isFiniteCephPoint(input.rgn) &&
+		distance(input.c3, input.rgn) >= 1e-6
+	) {
+		const signedPx = signedDistanceToLinePx(input.h, input.c3, input.rgn, inferiorUnit);
+		if (signedPx !== null) {
+			hyoidHBelowC3RGnMm = roundCephOneDecimal(signedPx * input.scaleMmPerPixel);
+		}
+	}
+
+	const hyoidTriangleNegative = hyoidHBelowC3RGnMm !== null && hyoidHBelowC3RGnMm < 0;
+	const availableCount = [
+		craniocervicalAngleDeg,
+		c0C1Mm,
+		c1C2Mm,
+		hyoidHBelowC3RGnMm,
+	].filter((v) => v !== null).length;
+
+	const labelRu =
+		availableCount === 0
+			? "Для расчёта по Рокабадо отметьте ориентиры шейного отдела (C1, C2, C3, Od, Oc, RGn, H)."
+			: hyoidTriangleNegative
+				? "Подъязычный треугольник отрицательный — кость H расположена выше линии C3–RGn."
+				: "Расчёт по Рокабадо выполнен по доступным шейным ориентирам.";
+
+	return {
+		craniocervicalAngleDeg,
+		craniocervicalStatus:
+			craniocervicalAngleDeg !== null
+				? classifyNormStatus(craniocervicalAngleDeg, ROCABADO_NORMS.craniocervicalAngleDeg)
+				: null,
+		c0C1Mm,
+		c0C1Status:
+			c0C1Mm !== null
+				? classifyIntervalStatus(c0C1Mm, ROCABADO_NORMS.c0C1MinMm, ROCABADO_NORMS.c0C1MaxMm)
+				: null,
+		c1C2Mm,
+		c1C2Status:
+			c1C2Mm !== null
+				? classifyIntervalStatus(c1C2Mm, ROCABADO_NORMS.c1C2MinMm, ROCABADO_NORMS.c1C2MaxMm)
+				: null,
+		hyoidHBelowC3RGnMm,
+		hyoidStatus:
+			hyoidHBelowC3RGnMm !== null
+				? classifyNormStatus(hyoidHBelowC3RGnMm, ROCABADO_NORMS.hyoidHBelowC3RGnMm)
+				: null,
+		hyoidTriangleNegative,
+		availableCount,
+		labelRu,
 	};
 }

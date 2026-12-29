@@ -5,6 +5,7 @@
 
 export * from "./types";
 export * from "./cephQualityAndWhatIf";
+export * from "./cephSoftTissueProfile";
 export * from "./cephContourAutoAlign";
 export * from "./oraxisCephTemplateData";
 export * from "./bilateralCephTableMath";
