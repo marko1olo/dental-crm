@@ -132,7 +132,7 @@ export const OrthodonticTimeline: React.FC<OrthodonticTimelineProps> = ({
 				{
 					month: Math.max(12, totalMonths),
 					title: "Снятие аттачментов и ретенция",
-					archwireSummary: "Ретенционные каппы на ночь + несъемный ретейнер",
+					archwireSummary: "Ретенционные каппы на ночь + несъёмный ретейнер",
 					isCompleted: currentMonth >= totalMonths,
 					isCurrent: currentMonth === totalMonths,
 					plannedDate: formatPlannedStageDate(startDate, Math.max(1, totalMonths - 1)),
@@ -145,7 +145,7 @@ export const OrthodonticTimeline: React.FC<OrthodonticTimelineProps> = ({
 				{
 					month: 1,
 					title: "Припасовка пластинки и активация винта",
-					archwireSummary: "Съемный аппарат с винтом (1/4 оборота в 5–7 дней)",
+					archwireSummary: "Съёмный аппарат с винтом (1/4 оборота в 5–7 дней)",
 					isCompleted: currentMonth > 1,
 					isCurrent: currentMonth === 1,
 					plannedDate: formatPlannedStageDate(startDate, 0),

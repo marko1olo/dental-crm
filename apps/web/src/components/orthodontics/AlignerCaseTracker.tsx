@@ -14,6 +14,7 @@
 import React, { useMemo, useState } from "react";
 import { Smile, CheckCircle2, AlertCircle, Clock, CreditCard, Sparkles, Layers, ShieldCheck, Scissors, ChevronDown, ChevronUp } from "lucide-react";
 import { formatKopecksToRub, parseStrictFiniteNumber } from "@dental/shared";
+import { countLabel } from "../../lib/russianPlural";
 import type { AlignerTrackingState, IprContactItem } from "./orthodonticsCatalogData";
 import { DenteButton } from "../ui/DenteButton";
 import { DenteInput } from "../ui/DenteInput";
@@ -77,6 +78,12 @@ export const DEFAULT_IPR_CONTACTS: readonly IprContactItem[] = [
 	{ contact: "32-33", thicknessMm: 0.2, completed: false, code804n: "A16.07.025.001" },
 ];
 
+function readPositiveStep(value: unknown): number | null {
+	return typeof value === "number" && Number.isFinite(value) && value > 0
+		? Math.trunc(value)
+		: null;
+}
+
 export const AlignerCaseTracker: React.FC<AlignerCaseTrackerProps> = ({
 	tracking,
 	onChange,
@@ -91,15 +98,32 @@ export const AlignerCaseTracker: React.FC<AlignerCaseTrackerProps> = ({
 	className,
 }) => {
 	const [isIprTableOpen, setIsIprTableOpen] = useState<boolean>(false);
-	const currentStep = tracking.currentStep || 1;
-	const totalSteps = tracking.totalSteps || 24;
-	const progressPercent = Math.min(100, Math.max(0, Math.round((currentStep / totalSteps) * 100)));
+	const currentStep = readPositiveStep(tracking.currentStep);
+	const totalSteps = readPositiveStep(tracking.totalSteps);
+	const wearDaysPerStep = readPositiveStep(tracking.wearDaysPerStep);
+	const issuedSetsCount = readPositiveStep(tracking.issuedSetsCount);
+	const progressPercent =
+		currentStep !== null && totalSteps !== null
+			? Math.min(100, Math.max(0, Math.round((currentStep / totalSteps) * 100)))
+			: null;
+	const wearDaysSuffix =
+		wearDaysPerStep !== null
+			? ` · смена раз в ${countLabel(wearDaysPerStep, "день", "дня", "дней")}`
+			: "";
+	const headerSummaryText =
+		currentStep !== null && totalSteps !== null
+			? `Шаг ${currentStep} из ${totalSteps}${wearDaysSuffix}`
+			: totalSteps !== null
+				? `План: ${countLabel(totalSteps, "каппа", "каппы", "капп")} · шаги ещё не выданы${wearDaysSuffix}`
+				: currentStep !== null
+					? `Шаг ${currentStep} · общее число капп не задано${wearDaysSuffix}`
+					: `План капп ещё не задан${wearDaysSuffix}`;
 
 	// График рассрочки оплаты элайнеров (копейка в копейку без float-дрифта)
 	const tranches: readonly AlignerInstallmentTranche[] = useMemo(() => {
 		if (customTranches && customTranches.length > 0) return customTranches;
 
-		if (totalSetupCostKopecks && totalSetupCostKopecks > 0n) {
+		if (totalSetupCostKopecks && totalSetupCostKopecks > 0n && totalSteps !== null) {
 			const trancheCount = 4;
 			const perTrancheKopecks = totalSetupCostKopecks / BigInt(trancheCount);
 			const stepChunk = Math.max(1, Math.ceil(totalSteps / trancheCount));
@@ -107,8 +131,8 @@ export const AlignerCaseTracker: React.FC<AlignerCaseTrackerProps> = ({
 			return Array.from({ length: trancheCount }, (_, idx) => {
 				const startStep = idx * stepChunk + 1;
 				const endStep = Math.min(totalSteps, (idx + 1) * stepChunk);
-				const isPaid = currentStep > endStep;
-				const isDue = currentStep >= startStep && currentStep <= endStep;
+				const isPaid = currentStep !== null && currentStep > endStep;
+				const isDue = currentStep !== null && currentStep >= startStep && currentStep <= endStep;
 
 				return {
 					id: `tranche_${idx + 1}`,
@@ -162,8 +186,8 @@ export const AlignerCaseTracker: React.FC<AlignerCaseTrackerProps> = ({
 								{alignerBrandName}
 							</span>
 						</div>
-						<p className="text-xs text-[var(--ink-muted)]">
-							Шаг {currentStep} из {totalSteps} · Смена каждые {tracking.wearDaysPerStep || 14} дней
+						<p className="text-xs text-[var(--ink-muted)]" data-testid="aligner-step-summary">
+							{headerSummaryText}
 						</p>
 					</div>
 				</div>
@@ -250,10 +274,15 @@ export const AlignerCaseTracker: React.FC<AlignerCaseTrackerProps> = ({
 			<div className="flex flex-col gap-1 pt-1">
 				<div className="flex items-center justify-between text-xs">
 					<span className="text-[11px] font-medium text-[var(--ink-muted)]">Прогресс активного курса:</span>
-					<span className="text-[11px] font-bold text-[var(--primary)]">{progressPercent}%</span>
+					<span
+						className={`text-[11px] font-bold ${progressPercent !== null ? "text-[var(--primary)]" : "text-[var(--ink-muted)]"}`}
+						data-testid="aligner-progress-percent"
+					>
+						{progressPercent !== null ? `${progressPercent}%` : "—"}
+					</span>
 				</div>
 				<div className="ortho-aligner-progress-bar">
-					<div className="ortho-aligner-progress-fill" style={{ width: `${progressPercent}%` }} />
+					<div className="ortho-aligner-progress-fill" style={{ width: `${progressPercent ?? 0}%` }} />
 				</div>
 			</div>
 
@@ -267,12 +296,18 @@ export const AlignerCaseTracker: React.FC<AlignerCaseTrackerProps> = ({
 							data-testid="aligner-issued-sets-input"
 							type="number"
 							min={1}
-							max={totalSteps}
-							value={tracking.issuedSetsCount || 1}
+							max={totalSteps ?? undefined}
+							placeholder="—"
+							value={issuedSetsCount !== null ? issuedSetsCount : ""}
 							onChange={(e) => {
+								if (e.target.value.trim() === "") {
+									onChange((prev) => ({ ...prev, issuedSetsCount: 0 }));
+									return;
+								}
 								const parsed = parseStrictFiniteNumber(e.target.value);
 								if (parsed === null || parsed < 1) return;
-								const val = Math.min(totalSteps, Math.trunc(parsed));
+								const truncated = Math.trunc(parsed);
+								const val = totalSteps !== null ? Math.min(totalSteps, truncated) : truncated;
 								onChange((prev) => ({ ...prev, issuedSetsCount: val }));
 							}}
 							containerClassName="!w-16 shrink-0"

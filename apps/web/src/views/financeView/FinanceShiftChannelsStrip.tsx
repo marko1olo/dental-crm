@@ -103,7 +103,7 @@ export const FinanceShiftChannelsStrip: React.FC<FinanceShiftChannelsStripProps>
 			<div className="flex items-baseline justify-between gap-2 flex-wrap mb-2.5">
 				<div className="flex items-center gap-2 min-w-0">
 					<span className="text-xs font-semibold text-[var(--ink-muted)]">Выручка смены</span>
-					<span className="text-[11px] font-mono tabular-nums text-[var(--ink-muted)]">
+					<span className="text-[11px] font-sans tabular-nums text-[var(--ink-muted)]">
 						· {countLabel(totals.paidCount, "платёж", "платежа", "платежей")}
 					</span>
 				</div>

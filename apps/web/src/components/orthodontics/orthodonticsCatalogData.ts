@@ -58,9 +58,9 @@ export const APPLIANCES_CATALOG: ApplianceDef[] = [
 	{ id: "clear_aligners", category: "aligners", name: "Элайнеры (ортодонтические каппы)", description: "Прозрачные биосовместимые полимерные каппы для коррекции окклюзии" },
 	{ id: "flexiligner", category: "aligners", name: "Ортодонтические элайнеры (каппы с аттачментами)", description: "Прозрачные биосовместимые полимерные каппы для коррекции окклюзии" },
 	{ id: "starsmile", category: "aligners", name: "Ортодонтические элайнеры (3D-сетап)", description: "Серия поликарбонатных ортодонтических кап с шагом перемещения 0.25 мм" },
-	{ id: "ortho_plate", category: "plate", name: "Пластинка с расширяющим винтом", description: "Съемный пластиночный аппарат трехмерного расширения челюсти" },
-	{ id: "marco_rosa", category: "plate", name: "Аппарат небного расширения (Марко Роса)", description: "Несъемный аппарат для раннего форсированного расширения небного шва" },
-	{ id: "bertoni_plate", category: "plate", name: "Пластинка с винтом Бертони", description: "Съемный пластиночный аппарат трехмерного расширения челюсти" },
+	{ id: "ortho_plate", category: "plate", name: "Пластинка с расширяющим винтом", description: "Съёмный пластиночный аппарат трехмерного расширения челюсти" },
+	{ id: "marco_rosa", category: "plate", name: "Аппарат небного расширения (Марко Роса)", description: "Несъёмный аппарат для раннего форсированного расширения небного шва" },
+	{ id: "bertoni_plate", category: "plate", name: "Пластинка с винтом Бертони", description: "Съёмный пластиночный аппарат трехмерного расширения челюсти" },
 ];
 
 export interface AngleClassificationDef {
@@ -210,7 +210,7 @@ export const CHAIRSIDE_ACTIONS_CATALOG: ChairsideActionItem[] = [
 	{ id: "cinch_back", label: "Загиб дистальных концов дуги", category: "archwire" },
 	{ id: "ipr_stripping", label: "Сепарация эмали (IPR стриппинг)", category: "aligners" },
 	{ id: "occlusal_stops", label: "Разобщающие окклюзионные накладки", category: "setup" },
-	{ id: "debonding_retainer", label: "Снятие аппаратуры и несъемный ретейнер", category: "retention" },
+	{ id: "debonding_retainer", label: "Снятие аппаратуры и несъёмный ретейнер", category: "retention" },
 ];
 
 export interface OrthoActivationPreset {
@@ -253,7 +253,7 @@ export const ORTHO_ACTIVATION_PRESETS: OrthoActivationPreset[] = [
 		elasticId: "tri_quail", actionIds: ["change_ligatures"], nextVisitWeeks: 3,
 	},
 	{
-		id: "debonding_stage", title: "Снятие и ретенция", stageName: "Фиксация несъемного ретейнера",
+		id: "debonding_stage", title: "Снятие и ретенция", stageName: "Фиксация несъёмного ретейнера",
 		upperAlloy: "ss", upperSection: "19x25", lowerAlloy: "ss", lowerSection: "19x25",
 		elasticId: null, actionIds: ["debonding_retainer"], nextVisitWeeks: 8,
 	},
@@ -318,8 +318,6 @@ export function createDefaultOrthoProtocolState(): OrthoProtocolState {
 		applianceName: "Самолигирующая (.022)",
 		angleClass: "class_1",
 		verticalBite: "normal",
-		overjetMm: 2.0,
-		overbitePercent: 30,
 		currentMonth: 0,
 		totalMonths: 18,
 		currentStageIndex: 0,
@@ -335,7 +333,7 @@ export function createDefaultOrthoProtocolState(): OrthoProtocolState {
 			currentStep: 0,
 			totalSteps: 24,
 			wearDaysPerStep: 14,
-			issuedSetsCount: 1,
+			issuedSetsCount: 0,
 			nextPlannedDate: "",
 			iprCompleted: false,
 			attachmentsVerified: false,
@@ -396,9 +394,23 @@ export function formatOrthoProtocolSoapEntry(state: OrthoProtocolState): string 
 			: `Этап ортодонтического лечения: первичный этап (подготовка и фиксация).`,
 	];
 	if (state.applianceCategory === "aligners") {
-		parts.push(`Элайнеры: шаг ${state.alignerTracking.currentStep} из ${state.alignerTracking.totalSteps} (смена каждые ${state.alignerTracking.wearDaysPerStep} дн.). Выдано: ${state.alignerTracking.issuedSetsCount} компл.${state.alignerTracking.nextPlannedDate ? ` Плановый переход: ${state.alignerTracking.nextPlannedDate}.` : ""}`);
+		const stepPart =
+			state.alignerTracking.currentStep > 0 && state.alignerTracking.totalSteps > 0
+				? `шаг ${state.alignerTracking.currentStep} из ${state.alignerTracking.totalSteps}`
+				: state.alignerTracking.totalSteps > 0
+					? `план ${state.alignerTracking.totalSteps} капп, выдача не начата`
+					: "план капп не задан";
+		const wearPart =
+			state.alignerTracking.wearDaysPerStep > 0
+				? ` (смена раз в ${state.alignerTracking.wearDaysPerStep} дн.)`
+				: "";
+		const issuedPart =
+			state.alignerTracking.issuedSetsCount > 0
+				? `${state.alignerTracking.issuedSetsCount} компл.`
+				: "—";
+		parts.push(`Элайнеры: ${stepPart}${wearPart}. Выдано: ${issuedPart}${state.alignerTracking.nextPlannedDate ? ` Плановый переход: ${state.alignerTracking.nextPlannedDate}.` : ""}`);
 	} else if (state.applianceCategory === "plate") {
-		parts.push(`Съемная ортодонтическая пластинка: активация расширяющего винта на 1/4 оборота (0.25 мм). Проверка кламмерной фиксации и ретенции.`);
+		parts.push(`Съёмная ортодонтическая пластинка: активация расширяющего винта на 1/4 оборота (0.25 мм). Проверка кламмерной фиксации и ретенции.`);
 	} else {
 		parts.push(`Дуга на верхней челюсти: ${state.upperSection} ${upperAlloyObj}; Дуга на нижней челюсти: ${state.lowerSection} ${lowerAlloyObj}.`);
 	}
