@@ -1822,6 +1822,7 @@ describe("W49A / H-21: RF Acquiring Bus (T-Bank, YooKassa, Alfa, Tochka) + Fisca
 					patientId: PATIENT_ID,
 					amountKopecks: 200_000n,
 					idempotencyKeyUuidV7: generateUuidV7(),
+					returnUrl: "https://clinic.ru/ok",
 					receiptLinesOverride: [
 						{
 							lineId: "line-w5-1",

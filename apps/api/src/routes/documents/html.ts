@@ -28,7 +28,6 @@ import {
 	documentRequiresIssuedArchive,
 	issuedArchiveIntegrityError,
 	resolveDocumentRenderContext,
-	resolveSafeRequestOrigin,
 } from "./shared.js";
 
 const documentHtmlParamsSchema = z
@@ -219,14 +218,9 @@ export async function register(app: FastifyInstance) {
 					.send(renderedHtml);
 			}
 
-			const origin = resolveSafeRequestOrigin(request, "127.0.0.1:4100");
-
 			let rendered = applySignatureStampIfSigned(
 				document,
-				renderDocumentHtml(document, patient, {
-					...(renderContext ?? {}),
-					origin,
-				}),
+				renderDocumentHtml(document, patient, renderContext ?? {}),
 				voidClinicTz,
 			);
 			if (document.status === "voided") {

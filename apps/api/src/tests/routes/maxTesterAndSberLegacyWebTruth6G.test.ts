@@ -481,25 +481,49 @@ describe("MAX tester endpoint, DDL 0358 3-digit currencies, sberbankUtils fail-c
 		});
 	});
 
-	test("3. resolveSberReturnUrl returns null without APP_URL/Origin (zero localhost:3000/cabinet fallback)", () => {
-		delete process.env.APP_URL;
-		delete process.env.PUBLIC_WEB_URL;
-		delete process.env.FRONTEND_URL;
+	test("3. resolveSberReturnUrl returns null without allowlisted APP_URL/Origin and blocks open redirects", () => {
+		const prevAllowed = process.env.DENTE_ALLOWED_PUBLIC_ORIGINS;
+		const prevWebOrigin = process.env.WEB_ORIGIN;
+		try {
+			delete process.env.APP_URL;
+			delete process.env.PUBLIC_WEB_URL;
+			delete process.env.FRONTEND_URL;
+			delete process.env.DENTE_ALLOWED_PUBLIC_ORIGINS;
+			delete process.env.WEB_ORIGIN;
 
-		assert.equal(resolveSberReturnUrl(undefined), null);
-		assert.equal(resolveSberReturnUrl(""), null);
-		assert.equal(resolveSberReturnUrl("javascript:alert(1)"), null);
-		assert.equal(
-			resolveSberReturnUrl("https://clinic.example.ru"),
-			"https://clinic.example.ru/cabinet",
-		);
-		assert.equal(
-			resolveSberReturnUrl(undefined, { allowLocalhostFallback: true }),
-			"http://localhost:3000/cabinet",
-		);
+			assert.equal(resolveSberReturnUrl(undefined), null);
+			assert.equal(resolveSberReturnUrl(""), null);
+			assert.equal(resolveSberReturnUrl("javascript:alert(1)"), null);
+			// Untrusted Origin without allowlist MUST fail closed (prevent open redirect).
+			assert.equal(resolveSberReturnUrl("https://clinic.example.ru"), null);
+			// Allowlisted Origin via WEB_ORIGIN or DENTE_ALLOWED_PUBLIC_ORIGINS is accepted.
+			process.env.WEB_ORIGIN = "https://clinic.example.ru,https://clinic-2.example.ru";
+			assert.equal(
+				resolveSberReturnUrl("https://clinic.example.ru"),
+				"https://clinic.example.ru/cabinet",
+			);
+			assert.equal(resolveSberReturnUrl("https://evil.example.ru"), null);
+			delete process.env.WEB_ORIGIN;
+			// Configured APP_URL cannot be overridden by poisoned Origin header.
+			assert.equal(
+				resolveSberReturnUrl("https://evil.example.ru", {
+					configuredBaseUrl: "https://clinic.example.ru",
+				}),
+				"https://clinic.example.ru/cabinet",
+			);
+			assert.equal(
+				resolveSberReturnUrl(undefined, { allowLocalhostFallback: true }),
+				"http://localhost:3000/cabinet",
+			);
 
-		const defaultContainer = createApiContainer();
-		assert.equal(defaultContainer.policies.allowSberLocalhostReturnUrl, false);
+			const defaultContainer = createApiContainer();
+			assert.equal(defaultContainer.policies.allowSberLocalhostReturnUrl, false);
+		} finally {
+			if (prevAllowed === undefined) delete process.env.DENTE_ALLOWED_PUBLIC_ORIGINS;
+			else process.env.DENTE_ALLOWED_PUBLIC_ORIGINS = prevAllowed;
+			if (prevWebOrigin === undefined) delete process.env.WEB_ORIGIN;
+			else process.env.WEB_ORIGIN = prevWebOrigin;
+		}
 	});
 
 	test("4. Sberbank pay, status & cancel-or-reconcile routes run cleanly via SberbankEcomAdapter (https://ecomtest.sberbank.ru/doc)", async () => {

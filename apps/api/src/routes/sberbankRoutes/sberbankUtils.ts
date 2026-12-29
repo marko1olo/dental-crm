@@ -9,6 +9,12 @@ import {
 	treatmentItems,
 } from "../../db/schema.js";
 import { isValidUuid } from "../../plugins/idempotencyModules/idempotencyHeaderParser.js";
+import {
+	isOriginOrHostAllowed,
+	parseAllowedPublicOrigins,
+	parseHttpBaseUrl,
+	parseHttpOrigin,
+} from "../../lib/publicOrigin.js";
 import { FiscalReceiptFactory } from "../../services/kkt/FiscalReceiptFactory.js";
 import { resolveEffectiveCashierFullName } from "../../services/kkt/resolveCashierFullName.js";
 import {
@@ -54,24 +60,39 @@ export function mapSberbankOrderStatus(code: number | undefined): string {
 export interface ResolveSberReturnUrlOptions {
 	readonly allowLocalhostFallback?: boolean | undefined;
 	readonly configuredBaseUrl?: string | undefined;
+	readonly allowedOrigins?: readonly (string | undefined)[] | undefined;
 }
 
 export function resolveSberReturnUrl(
 	originHeader: string | undefined,
 	options?: ResolveSberReturnUrlOptions,
 ): string | null {
-	const configuredBase =
+	const configuredRaw =
 		options?.configuredBaseUrl?.trim() ||
 		process.env.APP_URL?.trim() ||
 		process.env.PUBLIC_WEB_URL?.trim() ||
 		process.env.FRONTEND_URL?.trim();
-	const trimmedOrigin = originHeader?.trim();
-	if (trimmedOrigin && /^https?:\/\/[^/\s]+$/i.test(trimmedOrigin)) {
-		return `${trimmedOrigin}/cabinet`;
+	const configuredParsed = parseHttpBaseUrl(configuredRaw);
+
+	const parsedOrigin = parseHttpOrigin(originHeader, { requireNoPath: true });
+	const allowlist = parseAllowedPublicOrigins([
+		configuredParsed?.origin,
+		process.env.DENTE_ALLOWED_PUBLIC_ORIGINS,
+		process.env.WEB_ORIGIN,
+		...(options?.allowedOrigins ?? []),
+	]);
+
+	if (parsedOrigin && isOriginOrHostAllowed(parsedOrigin, allowlist)) {
+		if (configuredParsed && parsedOrigin.toLowerCase() === configuredParsed.origin.toLowerCase()) {
+			return `${configuredParsed.baseUrl}/cabinet`;
+		}
+		return `${parsedOrigin}/cabinet`;
 	}
-	if (configuredBase && /^https?:\/\/[^/\s]+/i.test(configuredBase)) {
-		return `${configuredBase.replace(/\/+$/, "")}/cabinet`;
+
+	if (configuredParsed) {
+		return `${configuredParsed.baseUrl}/cabinet`;
 	}
+
 	if (options?.allowLocalhostFallback !== true) {
 		return null;
 	}

@@ -73,8 +73,10 @@ describe("RF MedLegal Shield: PEP SMS, Consents, Recall, Warranty & Statutory Te
 	let staffHeadersA: Record<string, string>;
 	let adminHeadersA: Record<string, string>;
 	let staffHeadersB: Record<string, string>;
+	const prevPublicAppOrigin = process.env.PUBLIC_APP_ORIGIN;
 
 	before(async () => {
+		process.env.PUBLIC_APP_ORIGIN = "https://clinic.example.ru";
 		try {
 			await purgeFixtureOrganizations([ORG_A_ID, ORG_B_ID]);
 
@@ -226,6 +228,8 @@ describe("RF MedLegal Shield: PEP SMS, Consents, Recall, Warranty & Statutory Te
 	});
 
 	after(async () => {
+		if (prevPublicAppOrigin === undefined) delete process.env.PUBLIC_APP_ORIGIN;
+		else process.env.PUBLIC_APP_ORIGIN = prevPublicAppOrigin;
 		if (app) {
 			await app.close();
 		}

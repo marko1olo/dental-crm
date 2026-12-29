@@ -36,6 +36,7 @@ import {
 } from "../../db/schema.js";
 import { ensureOrganizationCashBoxes } from "../../db/seeds/seed_cash_and_reasons.js";
 import { createApiLogger, safeLogError } from "../../observability/index.js";
+import { parseSafeHttpUrl } from "../../lib/publicOrigin.js";
 import { isValidUuid } from "../../plugins/idempotencyModules/idempotencyHeaderParser.js";
 import { reconcileInvoiceBalanceInDb } from "../../routes/billingRoutes/invoiceBalanceReconciler.js";
 import {
@@ -88,6 +89,7 @@ export interface AcquiringTxRunner {
 
 export interface AcquiringServiceDeps {
 	readonly transport?: AcquiringHttpTransportOptions | undefined;
+	readonly allowLocalhostReturnUrl?: boolean | undefined;
 	readonly resolveClinicContext?:
 		| ((
 				tx: TenantDb,
@@ -527,10 +529,31 @@ export async function createAcquiringPaymentLinkService(
 		);
 	}
 
-	const effectiveReturnUrl =
-		input.returnUrl?.trim() ||
-		resolveSberReturnUrl(input.originHeader) ||
-		"http://localhost:5173/cabinet";
+	const explicitReturnUrl = input.returnUrl?.trim();
+	let effectiveReturnUrl: string | null = null;
+	if (explicitReturnUrl) {
+		effectiveReturnUrl = parseSafeHttpUrl(explicitReturnUrl);
+		if (!effectiveReturnUrl) {
+			throw new AcquiringGatewayError(
+				input.provider,
+				"ACQUIRING_FISCAL_INVARIANT_ERROR",
+				"Укажите корректный адрес возврата (returnUrl) с протоколом http:// или https://.",
+				400,
+			);
+		}
+	} else {
+		effectiveReturnUrl = resolveSberReturnUrl(input.originHeader, {
+			allowLocalhostFallback: deps.allowLocalhostReturnUrl === true,
+		});
+		if (!effectiveReturnUrl) {
+			throw new AcquiringGatewayError(
+				input.provider,
+				"ACQUIRING_NOT_CONFIGURED",
+				"Не настроен безопасный адрес возврата (APP_URL / PUBLIC_WEB_URL) для платёжной формы.",
+				500,
+			);
+		}
+	}
 
 	// 1. Short READ ONLY TX: validate entities, check idempotency, load vault config, compute Hamilton mixed VAT lines
 	const preflight = await txRunner.runReadTx(async (tx) => {

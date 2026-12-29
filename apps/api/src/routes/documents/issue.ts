@@ -57,7 +57,6 @@ import {
 	frozenTaxXmlPatient,
 	frozenTaxXmlPayments,
 	resolveDocumentRenderContext,
-	resolveSafeRequestOrigin,
 	taxSnapshotDocument,
 	taxXmlSourceSnapshotForIssue,
 	taxXmlSourceSnapshotSha256,
@@ -124,7 +123,6 @@ export async function register(app: FastifyInstance) {
 				isMedicalWorker: principal?.isMedicalWorker,
 			});
 
-			const origin = resolveSafeRequestOrigin(request, "127.0.0.1:4100");
 			const isStaffScoped =
 				principal?.authMode === "staff_token" ||
 				(principal?.authMode === "demo_showcase" && Boolean(principal.userId));
@@ -250,10 +248,12 @@ export async function register(app: FastifyInstance) {
 				}
 
 				const issueCandidate = taxSnapshotDocument(existing, taxPaymentSnapshot);
-				const renderContext = {
-					...(await resolveDocumentRenderContext(orgId, existing.patientId, request.log, tx)),
-					origin,
-				};
+				const renderContext = await resolveDocumentRenderContext(
+					orgId,
+					existing.patientId,
+					request.log,
+					tx,
+				);
 				const chainBlockReason =
 					await documentIssueChainBlockReason(issueCandidate, tx);
 				if (chainBlockReason) {

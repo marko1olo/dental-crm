@@ -300,7 +300,7 @@ function resolveRuntimePolicies(
 			overrides?.allowLoopbackKkt ??
 			(strictFromOverride ? process.env.ALLOW_LOCALHOST_KKT === "1" : isLocalhostKktAllowedByEnv()),
 		allowSberLocalhostReturnUrl:
-			overrides?.allowSberLocalhostReturnUrl ?? envOrStrict(!isProdEnv),
+			overrides?.allowSberLocalhostReturnUrl ?? envOrStrict(false),
 		allowUnconfiguredSbpQrFallback:
 			overrides?.allowUnconfiguredSbpQrFallback ?? envOrStrict(!isProdEnv || isDemoEnv),
 		allowSbpPayloadFallback:

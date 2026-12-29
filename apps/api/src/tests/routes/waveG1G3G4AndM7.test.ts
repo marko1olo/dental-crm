@@ -428,7 +428,13 @@ describe("Wave G1 (White-Label PWA, WebPush 0-PHI, APK, /demo) & M7 (Dual-Source
 			headersA = { authorization: `Bearer ${tokenA}` };
 			headersB = { authorization: `Bearer ${tokenB}` };
 
+			const prevPublicOrigin = process.env.DENTE_PUBLIC_ORIGIN;
+			process.env.DENTE_PUBLIC_ORIGIN = "https://clinic.example.ru";
 			app = createTenantTestApp();
+			app.addHook("onClose", async () => {
+				if (prevPublicOrigin === undefined) delete process.env.DENTE_PUBLIC_ORIGIN;
+				else process.env.DENTE_PUBLIC_ORIGIN = prevPublicOrigin;
+			});
 			await registerWhiteLabelRoutes(app);
 			await registerMigrationRoutes(app);
 			await app.register(portalRoutes, { prefix: "/api/portal" });

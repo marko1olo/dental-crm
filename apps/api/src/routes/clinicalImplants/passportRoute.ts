@@ -1,9 +1,9 @@
 import { and, eq } from "drizzle-orm";
-import type { FastifyInstance, FastifyRequest } from "fastify";
+import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { formatShortEntityCode } from "@dental/shared";
 import { defineTenantQuery } from "../../core/routeFactories.js";
-import { isTrustProxyEnabled } from "../../lib/trustProxy.js";
+import { resolveSafePublicOrigin } from "../../lib/publicOrigin.js";
 import {
 	implantIsqMeasurements,
 	organizations,
@@ -21,14 +21,6 @@ const paramsSchema = z
 	})
 	.strict();
 
-const SAFE_HOST_RE = /^[a-zA-Z0-9.-]+(?::\d{1,5})?$/;
-
-function readHeaderFirstValue(header: string | string[] | undefined): string | undefined {
-	if (typeof header === "string") return header.split(",")[0]?.trim();
-	if (Array.isArray(header) && typeof header[0] === "string") return header[0].split(",")[0]?.trim();
-	return undefined;
-}
-
 function asPlainRecord(value: unknown): Record<string, unknown> | null {
 	if (!value || typeof value !== "object" || Array.isArray(value)) return null;
 	const out: Record<string, unknown> = {};
@@ -36,45 +28,6 @@ function asPlainRecord(value: unknown): Record<string, unknown> | null {
 		out[k] = v;
 	}
 	return out;
-}
-
-function resolveSafePublicOrigin(request: FastifyRequest, orgWebsite?: string | null): string {
-	if (orgWebsite) {
-		try {
-			const parsed = new URL(orgWebsite.trim());
-			if (parsed.protocol === "http:" || parsed.protocol === "https:") {
-				return parsed.origin;
-			}
-		} catch (err: unknown) {
-			request.log.debug({ err, orgWebsite }, "[passportRoute] Invalid org.website URL ignored");
-		}
-	}
-
-	const configuredOrigin = process.env.PUBLIC_APP_URL?.trim();
-	if (configuredOrigin) {
-		try {
-			const parsed = new URL(configuredOrigin);
-			if (parsed.protocol === "http:" || parsed.protocol === "https:") {
-				return parsed.origin;
-			}
-		} catch (err: unknown) {
-			request.log.debug({ err, configuredOrigin }, "[passportRoute] Invalid PUBLIC_APP_URL ignored");
-		}
-	}
-
-	const trustProxy = isTrustProxyEnabled(process.env, request.log);
-	const rawProto = trustProxy
-		? readHeaderFirstValue(request.headers["x-forwarded-proto"])
-		: request.protocol;
-	const proto = rawProto === "https" ? "https" : "http";
-
-	const forwardedHost = trustProxy
-		? readHeaderFirstValue(request.headers["x-forwarded-host"])
-		: undefined;
-	const rawHost = forwardedHost && SAFE_HOST_RE.test(forwardedHost) ? forwardedHost : request.headers.host?.trim();
-	const safeHost = rawHost && SAFE_HOST_RE.test(rawHost) ? rawHost : "localhost:3000";
-
-	return `${proto}://${safeHost}`;
 }
 
 export function registerPassportRoute(app: FastifyInstance) {
@@ -174,8 +127,14 @@ export function registerPassportRoute(app: FastifyInstance) {
 					? rawFinancials.deductedMaterials
 					: (Array.isArray(parsedNotes.deductedMaterials) ? parsedNotes.deductedMaterials : []);
 
-			const baseSite = resolveSafePublicOrigin(request, org?.website);
-			const qrVerificationUrl = `${baseSite}/#/portal/warranty?cert=${canonicalPassportId}`;
+			const baseSite = resolveSafePublicOrigin(request, {
+				explicitOrigin: org?.website,
+				envKeys: ["PUBLIC_APP_URL", "PUBLIC_APP_ORIGIN", "DENTE_PUBLIC_ORIGIN"],
+				logger: request.log,
+			});
+			const qrVerificationUrl = baseSite
+				? `${baseSite}/#/portal/warranty?cert=${canonicalPassportId}`
+				: null;
 
 			const adminProf = asPlainRecord(patient?.administrativeProfile);
 			const rawCardNumber = typeof adminProf?.cardNumber === "string" ? adminProf.cardNumber.trim() : "";

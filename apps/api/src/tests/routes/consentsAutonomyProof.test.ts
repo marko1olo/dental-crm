@@ -19,7 +19,10 @@ const PATIENT_ID = fixtureUuid(FIXTURE, 3);
 const VISIT_ID = fixtureUuid(FIXTURE, 4);
 
 describe("Consents & Legal Contracts Red Team Autonomy API Proof", () => {
+	const prevPublicAppOrigin = process.env.PUBLIC_APP_ORIGIN;
+
 	before(async () => {
+		process.env.PUBLIC_APP_ORIGIN = "https://clinic.example.ru";
 		await purgeFixtureOrganizations([ORG_ID]);
 
 		await withFixtureTenant(ORG_ID, async (tx) => {
@@ -67,6 +70,8 @@ describe("Consents & Legal Contracts Red Team Autonomy API Proof", () => {
 	});
 
 	after(async () => {
+		if (prevPublicAppOrigin === undefined) delete process.env.PUBLIC_APP_ORIGIN;
+		else process.env.PUBLIC_APP_ORIGIN = prevPublicAppOrigin;
 		await purgeFixtureOrganizations([ORG_ID]);
 	});
 

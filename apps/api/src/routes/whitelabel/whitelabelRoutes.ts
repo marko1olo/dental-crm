@@ -17,9 +17,8 @@ import {
 } from "../../core/routeFactories.js";
 import { withTenantReadCtx } from "../../db/rls.js";
 import { getPgErrorCode } from "../../db/resilientTransaction.js";
-import { isTrustProxyEnabled } from "../../lib/trustProxy.js";
+import { resolveSafePublicOrigin } from "../../lib/publicOrigin.js";
 import { clinicMobileApps, organizations } from "../../db/schema/index.js";
-import { safeLogError } from "../../observability/index.js";
 import { resolvePublicRouteIndex } from "../../security/publicRouteIndex.js";
 import { publicApiErrorMessage } from "../../serverModules/lifecycleHooks.js";
 import {
@@ -184,52 +183,19 @@ async function resolveEnabledClinicMobileAppBySlug(clinicSlug: string): Promise<
 	};
 }
 
-const SAFE_HOST_HEADER_REGEX = /^[a-zA-Z0-9.-]+(?::\d{1,5})?$/;
-
 function resolveRequestOrigin(request: FastifyRequest): string {
-	const envOrigin = process.env.DENTE_PUBLIC_ORIGIN?.trim();
-	if (envOrigin) {
-		try {
-			return new URL(envOrigin).origin;
-		} catch (err: unknown) {
-			request.log.warn(
-				{ err: safeLogError(err), envOrigin },
-				"Invalid DENTE_PUBLIC_ORIGIN, falling back to allowlisted origin",
-			);
-		}
-	}
-	const isProd = process.env.NODE_ENV === "production";
-	const allowedOriginsRaw = process.env.DENTE_ALLOWED_PUBLIC_ORIGINS?.trim();
-	const allowedHosts = new Set(
-		(allowedOriginsRaw ? allowedOriginsRaw.split(",") : [])
-			.map((item) => item.trim().toLowerCase())
-			.filter(Boolean),
-	);
-	const trustProxy = isTrustProxyEnabled(process.env, request.log);
-	const rawProto =
-		trustProxy && typeof request.headers["x-forwarded-proto"] === "string"
-			? request.headers["x-forwarded-proto"].split(",")[0]?.trim()
-			: request.protocol;
-	const proto = rawProto === "https" ? "https" : "http";
-	const rawHostHeader =
-		trustProxy && typeof request.headers["x-forwarded-host"] === "string"
-			? request.headers["x-forwarded-host"].split(",")[0]?.trim()
-			: request.headers.host;
-	const candidateHost =
-		rawHostHeader && SAFE_HOST_HEADER_REGEX.test(rawHostHeader)
-			? rawHostHeader
-			: null;
-	if (candidateHost && (!isProd || allowedHosts.has(candidateHost.toLowerCase()))) {
-		return `${proto}://${candidateHost}`;
-	}
-	if (isProd) {
+	const resolved = resolveSafePublicOrigin(request, {
+		envKeys: ["DENTE_PUBLIC_ORIGIN", "PUBLIC_APP_ORIGIN", "PUBLIC_APP_URL"],
+		logger: request.log,
+	});
+	if (!resolved) {
 		throw new WhiteLabelDomainError(
 			500,
 			"PUBLIC_ORIGIN_NOT_CONFIGURED",
-			"Публичный адрес приложения (DENTE_PUBLIC_ORIGIN) не настроен.",
+			"Публичный адрес приложения не настроен. Укажите DENTE_PUBLIC_ORIGIN в настройках сервера.",
 		);
 	}
-	return `${proto}://127.0.0.1:5173`;
+	return resolved;
 }
 
 async function serveClinicIconRoute(
@@ -308,13 +274,17 @@ export async function registerWhiteLabelRoutes(app: FastifyInstance): Promise<vo
 		reason: "Публичная страница установки приложения клиники (PWA / iOS / Android)",
 		paramsSchema: ClinicSlugParamsSchema,
 		handler: async ({ params, request, reply }) => {
-			const resolved = await resolveEnabledClinicMobileAppBySlug(params.clinicSlug);
-			if (!resolved) {
-				return reply.code(404).send({ ok: false, error: "CLINIC_APP_NOT_FOUND" });
+			try {
+				const resolved = await resolveEnabledClinicMobileAppBySlug(params.clinicSlug);
+				if (!resolved) {
+					return reply.code(404).send({ ok: false, error: "CLINIC_APP_NOT_FOUND" });
+				}
+				const origin = resolveRequestOrigin(request);
+				const payload = buildClinicGetAppPayload(resolved.config, origin);
+				return reply.send({ ok: true, data: payload });
+			} catch (err) {
+				return handleRouteError(err, reply);
 			}
-			const origin = resolveRequestOrigin(request);
-			const payload = buildClinicGetAppPayload(resolved.config, origin);
-			return reply.send({ ok: true, data: payload });
 		},
 	});
 
@@ -699,21 +669,25 @@ export async function registerWhiteLabelRoutes(app: FastifyInstance): Promise<vo
 		path: "/api/settings/mobile-app/table-tent",
 		permission: "settings.read",
 		handler: async ({ tx, organizationId, request, reply }) => {
-			const [row] = await tx
-				.select()
-				.from(clinicMobileApps)
-				.where(eq(clinicMobileApps.organizationId, organizationId))
-				.limit(1);
-			if (!row) {
-				return reply.code(404).send({
-					ok: false,
-					error: "MOBILE_APP_CONFIG_NOT_FOUND",
-					message: "Сначала настройте мобильное приложение клиники.",
-				});
+			try {
+				const [row] = await tx
+					.select()
+					.from(clinicMobileApps)
+					.where(eq(clinicMobileApps.organizationId, organizationId))
+					.limit(1);
+				if (!row) {
+					return reply.code(404).send({
+						ok: false,
+						error: "MOBILE_APP_CONFIG_NOT_FOUND",
+						message: "Сначала настройте мобильное приложение клиники.",
+					});
+				}
+				const config = mapRowToConfig(row);
+				const payload = buildClinicGetAppPayload(config, resolveRequestOrigin(request));
+				return { ok: true, data: payload.tableTentPayload };
+			} catch (err) {
+				return handleRouteError(err, reply);
 			}
-			const config = mapRowToConfig(row);
-			const payload = buildClinicGetAppPayload(config, resolveRequestOrigin(request));
-			return { ok: true, data: payload.tableTentPayload };
 		},
 	});
 }

@@ -1,7 +1,8 @@
-import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
+import type { FastifyInstance, FastifyReply } from "fastify";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { definePublicRoute, defineTenantMutation, defineTenantQuery } from "../../core/routeFactories.js";
+import { resolveSafePublicOrigin } from "../../lib/publicOrigin.js";
 import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import { organizations, patients } from "../../db/schema.js";
 import { authTokenSecret } from "../../security/authSecret.js";
@@ -38,27 +39,6 @@ const consentShareInfoQuerySchema = z
 		token: z.string().trim().min(1).max(4096),
 	})
 	.strict();
-
-const SAFE_HOST_REGEX = /^[a-zA-Z0-9.-]+(?::\d{1,5})?$/;
-
-function resolveSafeConsentOrigin(request: FastifyRequest): string {
-	const configuredOrigin = process.env.PUBLIC_APP_ORIGIN?.trim();
-	if (configuredOrigin) {
-		return configuredOrigin.replace(/\/+$/, "");
-	}
-	const rawHost = Array.isArray(request.headers.host)
-		? request.headers.host[0]
-		: request.headers.host;
-	const host =
-		typeof rawHost === "string" && SAFE_HOST_REGEX.test(rawHost.trim())
-			? rawHost.trim()
-			: "127.0.0.1:5173";
-	const rawProto = Array.isArray(request.headers["x-forwarded-proto"])
-		? request.headers["x-forwarded-proto"][0]
-		: request.headers["x-forwarded-proto"];
-	const proto = rawProto === "https" ? "https" : "http";
-	return `${proto}://${host}`;
-}
 
 const CONSENTS_AUTH = {
 	requireStaffToken: true,
@@ -216,7 +196,17 @@ export async function register(app: FastifyInstance) {
 				});
 			}
 
-			const origin = resolveSafeConsentOrigin(request);
+			const origin = resolveSafePublicOrigin(request, {
+				envKeys: ["PUBLIC_APP_ORIGIN", "PUBLIC_APP_URL", "DENTE_PUBLIC_ORIGIN"],
+				logger: request.log,
+			});
+			if (!origin) {
+				return reply.code(500).send({
+					error: "PUBLIC_ORIGIN_NOT_CONFIGURED",
+					message:
+						"Публичный адрес клиники не настроен — невозможно сформировать ссылку и QR-код для подписания согласия. Укажите PUBLIC_APP_ORIGIN в настройках сервера.",
+				});
+			}
 
 			const result = generateConsentShareLink(origin, orgId, patientId, parsed.data, request.log);
 			return reply.send(result);

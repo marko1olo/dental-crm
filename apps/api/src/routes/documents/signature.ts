@@ -29,8 +29,9 @@ import {
 	type VerifyPepOtpOutcome,
 	verifyPepOtpInTx,
 } from "./pepOtpCore.js";
+import { isTrustProxyEnabled } from "../../lib/trustProxy.js";
 import { clinicalDocKinds, isReceptionistAllowedPrimaryDoc } from "./query.js";
-import { apiError, resolveDocumentRenderContext, resolveSafeRequestOrigin } from "./shared.js";
+import { apiError, resolveDocumentRenderContext } from "./shared.js";
 
 function readHeaderString(value: string | string[] | undefined): string | undefined {
 	if (typeof value === "string") {
@@ -422,10 +423,12 @@ export async function register(app: FastifyInstance) {
 					)
 					.limit(1);
 
-				const renderContext = {
-					...(await resolveDocumentRenderContext(orgId, existing.patientId, request.log, tx)),
-					origin: resolveSafeRequestOrigin(request, "127.0.0.1:4100"),
-				};
+				const renderContext = await resolveDocumentRenderContext(
+					orgId,
+					existing.patientId,
+					request.log,
+					tx,
+				);
 
 				return {
 					ok: true as const,
@@ -464,14 +467,17 @@ export async function register(app: FastifyInstance) {
 						? ("pep_canvas" as const)
 						: ("pep_sms" as const);
 
-			const serverForwardedIp = readHeaderString(request.headers["x-forwarded-for"])
-				?.split(",")[0]
-				?.trim();
+			const trustProxy = isTrustProxyEnabled(process.env, request.log);
+			const serverForwardedIp = trustProxy
+				? readHeaderString(request.headers["x-forwarded-for"])
+						?.split(",")[0]
+						?.trim()
+				: undefined;
 			const clientIp =
 				request.ip ||
 				serverForwardedIp ||
 				auditContext?.ipAddress ||
-				"127.0.0.1";
+				"не определён";
 			const userAgent =
 				readHeaderString(request.headers["user-agent"]) ||
 				auditContext?.userAgent ||
