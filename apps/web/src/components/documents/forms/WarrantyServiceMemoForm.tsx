@@ -142,7 +142,7 @@ export const WarrantyServiceMemoForm = React.memo(
 							type="button"
 							variant="secondary"
 							size="md"
-							onClick={() => applyWarrantyPreset("light_cured_fillings")}
+							onClick={() => applyWarrantyPreset("composite_fillings")}
 						>
 							Композитные пломбы (12&nbsp;мес)
 						</DenteButton>
@@ -168,7 +168,7 @@ export const WarrantyServiceMemoForm = React.memo(
 							size="md"
 							onClick={() => applyWarrantyPreset("dental_implants")}
 						>
-							Имплантаты (24&nbsp;мес или пожизненно)
+							Имплантаты (24&nbsp;мес / по договору)
 						</DenteButton>
 						<DenteButton
 							type="button"

@@ -22,8 +22,8 @@ export function resolveServiceWarranty(item: InvoiceServiceItem): {
 		return {
 			categoryName: "Дентальная имплантация (Хирургия)",
 			warrantyMonths: 60,
-			warrantyPeriodText: "60 месяцев (5 лет) / пожизненная гарантия на титановый имплантат от производителя",
-			serviceLifeText: "Не ограничен (пожизненно при соблюдении гигиены)",
+			warrantyPeriodText: "60 месяцев (5 лет) / гарантия производителя на титановый имплантат по договору",
+			serviceLifeText: "10–20 лет (по условиям договора и при соблюдении гигиены)",
 			conditionsText: "Прохождение контрольного рентген-осмотра и профгигиены каждые 6 месяцев",
 		};
 	}

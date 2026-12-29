@@ -18,21 +18,21 @@ export const IMPLANT_PRESETS: ImplantSystemPreset[] = [
 		brand: "Имплантат стандарт-класса",
 		country: "Южная Корея",
 		priceRub: 35000,
-		warrantyYears: "Пожизненная",
+		warrantyYears: "По договору (клиника и производитель)",
 	},
 	{
 		code: "dentium",
 		brand: "Имплантат комфорт-класса",
 		country: "Южная Корея",
 		priceRub: 38000,
-		warrantyYears: "Пожизненная",
+		warrantyYears: "По договору (клиника и производитель)",
 	},
 	{
 		code: "straumann",
 		brand: "Имплантат премиум-класса",
 		country: "Швейцария",
 		priceRub: 65000,
-		warrantyYears: "Пожизненная",
+		warrantyYears: "По договору (клиника и производитель)",
 	},
 ];
 

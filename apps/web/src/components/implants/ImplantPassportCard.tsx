@@ -646,7 +646,7 @@ export const ImplantPassportCard: React.FC<ImplantPassportCardProps> = ({
 				</div>
 				<div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
 					<div className="p-2 rounded-lg bg-[var(--paper)] border border-[var(--line-subtle)]">
-						<strong className="text-[var(--ink)] block mb-0.5">Пожизненная гарантия производителя:</strong>
+						<strong className="text-[var(--ink)] block mb-0.5">Гарантия производителя по договору:</strong>
 						<span>{hasBrand ? `Гарантия на титановую структуру и целостность имплантата ${data.brand}.` : "Гарантия на титановую структуру и целостность имплантата от завода-изготовителя."}</span>
 					</div>
 					<div className="p-2 rounded-lg bg-[var(--paper)] border border-[var(--line-subtle)]">

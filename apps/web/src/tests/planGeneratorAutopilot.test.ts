@@ -91,14 +91,15 @@ describe("1-Click 3-Tier Treatment Plan Generator (Economy, Standard, Optimum)",
 		assert.equal(economy.warrantyYears, 1);
 
 		// 2. OPTIMUM TIER:
-		// - Caries: nanocomposite (A16.07.002.001)
+		// - Caries: photopolymer nanocomposite (A16.07.002.010; A16.07.002.001 is dental cement in Order 804n)
 		// - Crown: IPS e.max ceramic crown (A16.07.004.002)
 		// - Missing tooth 16: 3D surgical guide (A16.07.054) + Osstem TS-III implant (A16.07.054.001) in Surgery + implant crown (A16.07.006) in Orthopedics
 		const optStage1Codes = optimum.stages[0]?.items.map((i) => i.code804n) || [];
 		const optStage2Codes = optimum.stages[1]?.items.map((i) => i.code804n) || [];
 		const optStage3Codes = optimum.stages[2]?.items.map((i) => i.code804n) || [];
 
-		assert.ok(optStage1Codes.includes("A16.07.002.001"), "Optimum must use nanohybrid composite A16.07.002.001");
+		assert.ok(optStage1Codes.includes("A16.07.002.010"), "Optimum must use nanohybrid composite A16.07.002.010");
+		assert.ok(!optStage1Codes.includes("A16.07.002.001"), "Optimum must not use dental cement code A16.07.002.001 for composite");
 		assert.ok(optStage2Codes.includes("A16.07.054"), "Optimum must include 3D surgical navigation guide");
 		assert.ok(optStage2Codes.includes("A16.07.054.001"), "Optimum must include dental implantation Osstem");
 		assert.ok(optStage3Codes.includes("A16.07.004.002"), "Optimum must use E.max crown A16.07.004.002");

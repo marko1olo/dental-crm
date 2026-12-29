@@ -78,7 +78,7 @@ export function parseTierOption(rawT: unknown): EstimateTierOption {
     warrantyDescription: String(
       t.warrantyDescription ||
         t.warrantyRu ||
-        (tierKey === 'premium' ? 'Пожизненная гарантия' : tierKey === 'optimum' ? '2 года расширенной гарантии' : '1 год официальной гарантии')
+        (tierKey === 'premium' ? 'Гарантия по договору' : tierKey === 'optimum' ? '2 года расширенной гарантии' : '1 год официальной гарантии')
     ),
     materialsDescription: String(t.materialsDescription || t.materialsDescriptionRu || ''),
     keyAdvantages: Array.isArray(t.keyAdvantages)

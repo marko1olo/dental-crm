@@ -290,7 +290,7 @@ export const StudioWarrantyPassportTab: React.FC<StudioWarrantyPassportTabProps>
 				standards.push({
 					name: "Премиальная имплантационная система с гидрофильной поверхностью",
 					cert: "ISO 13485 / CE 0123 / ASTM F136",
-					warranty: "Пожизненная гарантия завода",
+					warranty: "Гарантия производителя по договору",
 				});
 			} else if (activeTier.tierId === "optimum") {
 				standards.push({

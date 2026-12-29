@@ -57,7 +57,7 @@ export const DEFAULT_CLINICAL_VISITS_PART2: ClinicalVisitItem[] = [
 		amountRub: 48000,
 		isPaid: true,
 		paymentStatus: "paid",
-		warrantyUntil: "Пожизненная",
+		warrantyUntil: "По договору",
 		warrantyStatus: "active",
 		complaints: "Отсутствие зуба 46, затрудненное пережевывание твердой пищи справа.",
 		anamnesis: "Зуб 46 удален 8 месяцев назад по поводу периодонтита. Соматический статус без противопоказаний к дентальной имплантации.",

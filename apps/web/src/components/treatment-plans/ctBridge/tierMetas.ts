@@ -65,7 +65,7 @@ export const TIER_METAS: Record<TreatmentPlanTierId, TierMeta> = {
 		badgeClass: "bg-emerald-100 dark:bg-emerald-950 text-emerald-900 dark:text-emerald-200 border-emerald-400/60 font-bold",
 		borderClass: "border-emerald-500 ring-2 ring-emerald-500/20 shadow-xl shadow-emerald-500/10",
 		isRecommended: false,
-		warrantyYears: "Пожизненная (5 лет клиника)",
+		warrantyYears: "По договору (5 лет клиника)",
 		materialsHeadline: "Премиальные гидрофильные имплантаты, индивидуальный Ti-Base абатмент, цельнокерамическая пресс-керамика",
 		materialsList: [
 			"Премиальные имплантаты с ускоренной остеоинтеграцией",
@@ -88,7 +88,7 @@ export const TIER_METAS: Record<TreatmentPlanTierId, TierMeta> = {
 		badgeClass: "bg-emerald-100 dark:bg-emerald-950 text-emerald-900 dark:text-emerald-200 border-emerald-400/60 font-bold",
 		borderClass: "border-emerald-500 ring-2 ring-emerald-500/20 shadow-xl shadow-emerald-500/10",
 		isRecommended: false,
-		warrantyYears: "Пожизненная (5 лет клиника)",
+		warrantyYears: "По договору (5 лет клиника)",
 		materialsHeadline: "Премиальные гидрофильные имплантаты, индивидуальный Ti-Base абатмент, цельнокерамическая пресс-керамика",
 		materialsList: [
 			"Премиальные имплантаты с ускоренной остеоинтеграцией",

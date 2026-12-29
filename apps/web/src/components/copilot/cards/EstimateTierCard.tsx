@@ -86,7 +86,7 @@ export const EstimateTierCard: React.FC<EstimateTierCardProps> = ({
 							netCostAfterDeductionRub: 128760,
 							monthlyInstallmentRub: 12333,
 							installmentMonths: 12,
-							warrantyDescription: "Пожизненная гарантия на конструкции",
+							warrantyDescription: "Гарантия производителя и клиники по договору",
 							materialsDescription:
 								"Премиальные нанотехнологичные материалы, микроскопный контроль и максимальный комфорт",
 							keyAdvantages: [

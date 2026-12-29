@@ -96,7 +96,8 @@ describe("TreatmentPlanStudioModal — Depth Modes, Warranty Passport & Photo Pr
 		assert.ok(htmlPrem.includes("10 лет"), "Премиум: 10 лет клинической гарантии");
 		assert.ok(htmlPrem.includes("25 лет"), "Премиум: 25 лет службы");
 		assert.ok(htmlPrem.includes("Премиальная имплантационная система"), "Сертификат премиальной имплантации");
-		assert.ok(htmlPrem.includes("Пожизненная"), "Пожизненная гарантия завода");
+		assert.ok(htmlPrem.includes("Гарантия производителя по договору"), "Гарантия производителя по договору");
+		assert.equal(/пожизнен/i.test(htmlPrem), false);
 	});
 
 	it("5. StudioWarrantyPassportTab: динамические стандарты без лишних имплантов для простой терапии", () => {

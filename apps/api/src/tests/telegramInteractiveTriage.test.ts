@@ -250,7 +250,8 @@ describe("TelegramInteractiveTriageService & Clinical Triage Engine Suite", () =
 			assert.ok(screen.text.includes("Хирургический этап:"));
 			assert.ok(screen.text.includes("Ортопедический этап:"));
 			assert.ok(screen.text.includes(`${expectedTotal.toLocaleString("ru-RU")} ₽`));
-			assert.ok(screen.text.includes("Пожизненная"));
+			assert.ok(screen.text.includes("По договору (клиника и производитель)"));
+			assert.equal(/пожизненн/i.test(screen.text), false);
 
 			const buttons = screen.replyMarkup.inline_keyboard.flat();
 			const lockBtn = buttons.find(

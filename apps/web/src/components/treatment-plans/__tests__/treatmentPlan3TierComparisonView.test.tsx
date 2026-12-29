@@ -55,7 +55,8 @@ describe("ThreeTierComparisonPanel — Unified SSOT View & Mobile Segmented Cont
 		assert.ok(html.includes("Премиум"));
 		assert.ok(html.includes("Гарантия 1 год"));
 		assert.ok(html.includes("Гарантия 3 года"));
-		assert.ok(html.includes("Гарантия: 10 лет / Пожизненная на имплантаты"));
+		assert.ok(html.includes("Гарантия: 10 лет / по договору на имплантаты"));
+		assert.equal(/пожизнен/i.test(html), false);
 		assert.equal(html.includes("10 г."), false, "Warranty must NOT render abbreviated '10 г.' (looks like grams)");
 		assert.ok(html.includes("treatment-3tier-mobile-payment-controls"), "Mobile payment controls must be rendered below 1024px");
 		assert.ok(html.includes("12 мес."), "Installment select must match '12 мес.' formatting");

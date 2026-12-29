@@ -29,6 +29,13 @@ function formatServiceLifeYearsRu(months: number): string {
 	return `${years} лет`;
 }
 
+function formatWarrantyDurationRu(months: number): string {
+	if (months > 0 && months % 12 === 0) {
+		return formatServiceLifeYearsRu(months);
+	}
+	return `${months} мес.`;
+}
+
 const getCategoryLabel = (preset: WarrantyPreset): { tag: string; title: string } => {
 	switch (preset.category) {
 		case "removable_prosthesis":
@@ -185,7 +192,7 @@ export const WarrantyCategoryPresetsBar: React.FC<WarrantyCategoryPresetsBarProp
 							<strong className="card-title">{implantQp.title}</strong>
 						</div>
 						<div className="card-meta">
-							<span>Гарантия: <strong>5 лет (клиника)</strong></span>
+							<span>Гарантия: <strong>{formatWarrantyDurationRu(implantQp.warrantyMonths)} (клиника)</strong></span>
 							<span className="text-[var(--primary)] font-semibold">По договору</span>
 						</div>
 					</DenteButton>

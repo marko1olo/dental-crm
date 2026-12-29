@@ -70,15 +70,15 @@ export const PREMIUM_TIER_META: TierPresetMeta = {
 	badgeClass: "bg-[var(--paper-soft)] text-[var(--ink)] border border-[var(--line-strong)] font-semibold",
 	borderClass: "border-[var(--ink)] shadow-md",
 	isRecommended: false,
-	warrantyYears: "10 лет / Пожизненная на имплантаты",
-	serviceLifeYears: "25+ лет (пожизненно)",
+	warrantyYears: "10 лет / по договору на имплантаты",
+	serviceLifeYears: "25+ лет (по договору)",
 	materialsHeadline: getTierMaterialsHeadlineRu("premium"),
 	materialsList: [
 		"Художественная реставрация под микроскопом премиальными нанокомпозитами",
 		"Ультратонкие цельнокерамические виниры и многослойный диоксид циркония",
 		"Премиальная имплантационная система с активной гидрофильной SLA-поверхностью",
 		"Навигационный хирургический 3D-шаблон CAD/CAM",
-		"Расширенная гарантия 10 лет, пожизненная гарантия на титановые опоры",
+		"Расширенная гарантия 10 лет, гарантия производителя на титановые опоры по договору",
 	],
 	keyAdvantages: getTierAdvantagesRu("premium"),
 };
