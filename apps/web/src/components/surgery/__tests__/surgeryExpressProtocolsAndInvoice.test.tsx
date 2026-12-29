@@ -17,7 +17,8 @@ describe("Surgery Chairside 1-Click Express Protocols & Invoice Dispatch (Mandat
 		assert.ok(proto.diagnosis.includes("38"));
 		assert.ok(proto.diagnosis.includes("Сложное удаление с альвеолотомией"));
 		assert.ok(proto.treatmentPlan.includes("разъединением корней"));
-		assert.ok(proto.treatmentPlan.includes("Викрил 4-0"));
+		assert.ok(proto.treatmentPlan.includes("ПГА 4-0"));
+		assert.equal(/Викрил|Vicryl/i.test(proto.treatmentPlan), false, "Must not leak commercial suture brand");
 	});
 
 	it("2. builds standard dental implant protocol with K08.1, 35 N*cm torque and FDM", () => {
@@ -29,12 +30,13 @@ describe("Surgery Chairside 1-Click Express Protocols & Invoice Dispatch (Mandat
 		assert.ok(proto.treatmentPlan.includes("формирователя десны"));
 	});
 
-	it("3. builds sinus lift & GBR protocol with K08.2, Bio-Oss and Bio-Gide", () => {
+	it("3. builds sinus lift & GBR protocol with K08.2 using neutral clinical biomaterial names", () => {
 		const proto = buildChairsideSmartProtocol("sinus_gbr", 16);
 		assert.equal(proto.icd10, "K08.2");
 		assert.ok(proto.diagnosis.includes("16"));
-		assert.ok(proto.treatmentPlan.includes("Bio-Oss"));
-		assert.ok(proto.treatmentPlan.includes("Bio-Gide"));
+		assert.ok(proto.treatmentPlan.includes("ксеногенного костного гранулята"));
+		assert.ok(proto.treatmentPlan.includes("коллагеновой барьерной мембраной"));
+		assert.equal(/Bio-Oss|Bio-Gide|Geistlich/i.test(proto.treatmentPlan), false, "Must not leak commercial biomaterial brands");
 		assert.ok(proto.treatmentPlan.includes("титановыми пинами"));
 	});
 
@@ -53,7 +55,7 @@ describe("Surgery Chairside 1-Click Express Protocols & Invoice Dispatch (Mandat
 		const customServices = getExtractionSurgicalServices({ complexity: "complex", toothFdi: 48 });
 		const services = dispatchSurgicalServicesToInvoice({ toothFdi: 48, customServices });
 		assert.ok(services.length >= 3, "Complex extraction must provide at least 3 billable services");
-		assert.ok(services.some((s) => s.code === "A16.07.001.002"), "Must include primary extraction code");
+		assert.ok(services.some((s) => s.code === "A16.07.001.003"), "Complex extraction must include root-separation code A16.07.001.003");
 
 		const firstEvent = capturedEvents[0];
 		if (firstEvent && typeof firstEvent.detail === "object" && firstEvent.detail !== null) {

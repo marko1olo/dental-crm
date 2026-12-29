@@ -211,54 +211,89 @@ describe("Dynamic Clinic Year, Timezone Rollover & Zero Fake INN/Patient Regress
 		assert.equal(emptyInnFile.includes("0000000000"), false);
 	});
 
-	it("submitCdaPackageToRemd rejects honestly instead of sending a phantom UUID when crypto.randomUUID is unavailable", async () => {
+	it("submitCdaPackageToRemd fails closed without fabricating UUIDs when documentUuid is missing or invalid", async () => {
+		const originalFetch = globalThis.fetch;
 		const originalDescriptor = Object.getOwnPropertyDescriptor(globalThis, "crypto");
-		Object.defineProperty(globalThis, "crypto", {
-			value: undefined,
-			configurable: true,
-			writable: true,
+		let fetchCalls = 0;
+		let lastSentBody: Record<string, unknown> | null = null;
+		globalThis.fetch = (async (_input: string | URL | Request, init?: RequestInit) => {
+			fetchCalls += 1;
+			if (typeof init?.body === "string") {
+				lastSentBody = JSON.parse(init.body) as Record<string, unknown>;
+			}
+			return new Response(JSON.stringify({ outboxId: "outbox-uuid-ok", transactionId: "tx-ok", regNumber: null }), {
+				status: 200,
+				headers: { "Content-Type": "application/json" },
+			});
+		}) as typeof fetch;
+
+		const buildPayload = (documentUuid: string) => ({
+			semdPayload: {
+				docTypeCode: "105" as const,
+				documentUuid,
+				clinic: {
+					clinicName: "ООО «Клиника»",
+					clinicOid: "1.2.643.5.1.13.13.12.2.77.11111",
+					clinicOgrn: "1027700132195",
+					clinicInn: "7707083893",
+					clinicAddress: "",
+					clinicPhone: "",
+				},
+				doctor: {
+					doctorFullName: "Петрова М.О.",
+					doctorSnils: "",
+					doctorPosition: "Врач",
+					doctorPositionCode: "71",
+				},
+				patient: {
+					patientId: "p-1",
+					cardNumber: "1",
+					patientFullName: "Тестов А.Б.",
+					patientBirthDate: "1990-01-01",
+					patientGender: "male" as const,
+				},
+				complaints: "",
+				toothStates: {},
+				diagnoses: [],
+				procedures: [],
+				recommendations: "",
+			},
+			generatedXml: "<ClinicalDocument/>",
+			doctorSig: undefined,
+			moSig: undefined,
 		});
+
 		try {
+			// 1. Missing UUID even when crypto.randomUUID IS available must reject without network calls
 			await assert.rejects(
-				() =>
-					submitCdaPackageToRemd({
-						semdPayload: {
-							docTypeCode: "105",
-							documentUuid: "",
-							clinic: {
-								clinicName: "ООО «Клиника»",
-								clinicOid: "1.2.643.5.1.13.13.12.2.77.11111",
-								clinicOgrn: "1027700132195",
-								clinicInn: "7707083893",
-								clinicAddress: "",
-								clinicPhone: "",
-							},
-							doctor: {
-								doctorFullName: "Петрова М.О.",
-								doctorSnils: "",
-								doctorPosition: "Врач",
-								doctorPositionCode: "71",
-							},
-							patient: {
-								patientId: "p-1",
-								cardNumber: "1",
-								patientFullName: "Тестов А.Б.",
-								patientBirthDate: "1990-01-01",
-								patientGender: "male",
-							},
-							complaints: "",
-							toothStates: {},
-							diagnoses: [],
-							procedures: [],
-							recommendations: "",
-						},
-						generatedXml: "<ClinicalDocument/>",
-						doctorSig: undefined,
-						moSig: undefined,
-					}),
-				/Не указан идентификатор документа/,
+				() => submitCdaPackageToRemd(buildPayload("")),
+				/Сначала сохраните и выберите документ для отправки/,
 			);
+			// 2. Non-UUID legacy string must reject without network calls
+			await assert.rejects(
+				() => submitCdaPackageToRemd(buildPayload("DOC-REMD-102-TEST-001")),
+				/Сначала сохраните и выберите документ для отправки/,
+			);
+			// 3. Missing UUID when crypto is unavailable also rejects with the same clear error
+			Object.defineProperty(globalThis, "crypto", {
+				value: undefined,
+				configurable: true,
+				writable: true,
+			});
+			await assert.rejects(
+				() => submitCdaPackageToRemd(buildPayload("   ")),
+				/Сначала сохраните и выберите документ для отправки/,
+			);
+			assert.equal(fetchCalls, 0, "Invalid/missing documentUuid must never trigger fetch");
+
+			// 4. Valid urn:uuid: prefix is stripped and submitted cleanly
+			const validUuid = "11111111-2222-4333-8444-555555555555";
+			const txId = await submitCdaPackageToRemd(buildPayload(`URN:UUID:${validUuid}`));
+			assert.equal(txId, "tx-ok");
+			assert.equal(fetchCalls, 1);
+			assert.equal(lastSentBody?.["documentId"], validUuid);
 		} finally {
+			globalThis.fetch = originalFetch;
 			if (originalDescriptor) {
 				Object.defineProperty(globalThis, "crypto", originalDescriptor);
 			}
@@ -318,6 +353,22 @@ describe("Dynamic Clinic Year, Timezone Rollover & Zero Fake INN/Patient Regress
 			capturedTaxYear,
 			Number.parseInt(getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE).slice(0, 4), 10),
 		);
+	});
+
+	it("useClinicalSemdState leaves documentUuid empty instead of fabricating crypto.randomUUID when unsaved", () => {
+		setRuntimeDemoMode(false);
+		let capturedDocUuid = "UNSET";
+		let capturedValidUuid = "UNSET";
+		const Probe = () => {
+			const unsaved = useClinicalSemdState();
+			const saved = useClinicalSemdState({ documentUuid: "URN:UUID:11111111-2222-4333-8444-555555555555" });
+			capturedDocUuid = unsaved.semdPayload.documentUuid ?? "MISSING";
+			capturedValidUuid = saved.semdPayload.documentUuid ?? "MISSING";
+			return null;
+		};
+		renderToString(createElement(Probe));
+		assert.equal(capturedDocUuid, "");
+		assert.equal(capturedValidUuid, "11111111-2222-4333-8444-555555555555");
 	});
 
 	it("createEmptySemdDiagnosis returns honest empty fields without phantom K02.1 and fails preflight check", () => {

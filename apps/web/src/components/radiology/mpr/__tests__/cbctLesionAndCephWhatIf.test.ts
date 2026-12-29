@@ -26,7 +26,7 @@ import {
 	performClinicShiftToggle,
 	resolveAgentTelephonyState,
 } from "../../../headerModules/headerStatus/useClinicSystemStatus";
-import { extractCreatedPrescription } from "../../../prescriptions/usePrescriptionBackendSync";
+import { extractCreatedPrescription } from "../../../prescriptions/prescriptionApiClient";
 import { CbctLesionVolumeCard } from "../CbctLesionVolumeCard";
 import {
 	segmentLesionAtWorldMm,
@@ -646,8 +646,8 @@ describe("Wave 16: honest shift toggle & prescription response narrowing", () =>
 	it("extractCreatedPrescription validates server payload and rejects null/primitives", () => {
 		assert.deepEqual(extractCreatedPrescription({ prescription: { id: "rx-1" } }), { id: "rx-1" });
 		assert.deepEqual(extractCreatedPrescription({ id: "rx-direct" }), { id: "rx-direct" });
-		assert.throws(() => extractCreatedPrescription(null), /сервер ответил неверно/i);
-		assert.throws(() => extractCreatedPrescription("oops"), /сервер ответил неверно/i);
+		assert.throws(() => extractCreatedPrescription(null), /некорректный ответ при сохранении рецепта/i);
+		assert.throws(() => extractCreatedPrescription("oops"), /некорректный ответ при сохранении рецепта/i);
 		assert.throws(() => extractCreatedPrescription({ prescription: null }), /не вернул карточку/i);
 	});
 

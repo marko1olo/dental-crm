@@ -620,6 +620,108 @@ describe("CBCT-W3B: autoArch calibration, small FOV, and 3D mandibular canal aut
 		assert.equal(withAuto.includes("Канал построен (30.2 мм)."), true);
 	});
 
+	it("returns honest low-confidence uncalibrated result on +1024 shifted airless CBCT volume and honors explicit rescaleSlope/Intercept", () => {
+		const { volume } = buildCurvedCanalVolume(1024, false);
+		const airlessShifted: CbctVoxelVolume = { ...volume, minHU: 924, maxHU: 2124, isCalibrated: false };
+		const cal = calibrateVolumeFromCbct(airlessShifted);
+		assert.equal(cal.affineGain, undefined);
+		assert.equal(cal.isShiftedRawScale, false);
+		assert.equal(cal.shiftOffsetHu, 0);
+		assert.ok(cal.confidence <= 0.25);
+
+		// Also verify airless canonical crop (40/700/1800) keeps canonical scale in calibrateVolumeFromCbct
+		const cropData = new Int16Array(2000);
+		for (let i = 0; i < 1200; i++) cropData[i] = 40 + (i % 30);
+		for (let i = 1200; i < 1800; i++) cropData[i] = 700 + (i % 80);
+		for (let i = 1800; i < 2000; i++) cropData[i] = 1800 + (i % 150);
+		const cropCal = calibrateVolumeFromCbct({
+			...volume,
+			dimensions: { width: 20, height: 10, depth: 10 },
+			data: cropData,
+			minHU: 40,
+			maxHU: 1949,
+			isCalibrated: true,
+		});
+		assert.equal(cropCal.isShiftedRawScale, false);
+		assert.equal(cropCal.shiftOffsetHu, 0);
+
+		// (a) Standard CT HU (-1000..+3000) stays unshifted with confidence >= 0.8
+		const stdData = new Int16Array(2000);
+		for (let i = 0; i < 800; i++) stdData[i] = -1000 + (i % 15);
+		for (let i = 800; i < 1650; i++) stdData[i] = 40 + (i % 25);
+		for (let i = 1650; i < 2000; i++) stdData[i] = 850 + (i % 100);
+		const stdVol: CbctVoxelVolume = {
+			...volume,
+			dimensions: { width: 20, height: 10, depth: 10 },
+			data: stdData,
+			minHU: -1000,
+			maxHU: 949,
+			isCalibrated: true,
+		};
+		const calStd = calibrateVolumeFromCbct(stdVol);
+		assert.equal(calStd.isShiftedRawScale, false);
+		assert.equal(calStd.shiftOffsetHu, 0);
+		assert.equal(calStd.affineGain, undefined);
+		assert.ok(calStd.confidence >= 0.8);
+
+		// (b) Unsigned shifted CBCT (0..4095) with explicit rescaleIntercept=-1024, rescaleSlope=1
+		const rawShiftData = new Int16Array(2000);
+		for (let i = 0; i < 800; i++) rawShiftData[i] = 24 + (i % 15);
+		for (let i = 800; i < 1650; i++) rawShiftData[i] = 1064 + (i % 25);
+		for (let i = 1650; i < 2000; i++) rawShiftData[i] = 1874 + (i % 100);
+		const calIntercept = calibrateVolumeFromCbct({
+			...stdVol,
+			data: rawShiftData,
+			minHU: 24,
+			maxHU: 1973,
+			isCalibrated: false,
+			rescaleSlope: 1,
+			rescaleIntercept: -1024,
+		});
+		assert.equal(calIntercept.isShiftedRawScale, false);
+		assert.equal(calIntercept.shiftOffsetHu, 0);
+		assert.equal(calIntercept.affineGain, undefined);
+		assert.ok(calIntercept.confidence >= 0.8);
+
+		// (c) Non-standard slope=0.5, intercept=-1000 (raw=0->-1000, raw=2080->+40, raw=3700->+850)
+		const nonStdData = new Int16Array(2000);
+		for (let i = 0; i < 800; i++) nonStdData[i] = i % 30;
+		for (let i = 800; i < 1650; i++) nonStdData[i] = 2080 + (i % 40);
+		for (let i = 1650; i < 2000; i++) nonStdData[i] = 3700 + (i % 200);
+		const calNonStd = calibrateVolumeFromCbct({
+			...stdVol,
+			data: nonStdData,
+			minHU: 0,
+			maxHU: 3899,
+			isCalibrated: false,
+			rescaleSlope: 0.5,
+			rescaleIntercept: -1000,
+		});
+		assert.equal(calNonStd.isShiftedRawScale, false);
+		assert.equal(calNonStd.shiftOffsetHu, 0);
+		assert.equal(calNonStd.affineGain, undefined);
+		assert.ok(calNonStd.confidence >= 0.8);
+
+		// (d) Degenerate slope=0 / NaN must safely ignore invalid rescale metadata without NaN or blow-up
+		const calZeroSlope = calibrateVolumeFromCbct({
+			...airlessShifted,
+			rescaleSlope: 0,
+			rescaleIntercept: -1024,
+		});
+		assert.equal(Number.isFinite(calZeroSlope.shiftOffsetHu), true);
+		assert.equal(calZeroSlope.affineGain, undefined);
+		assert.ok(calZeroSlope.confidence <= 0.25);
+
+		const calNanSlope = calibrateVolumeFromCbct({
+			...airlessShifted,
+			rescaleSlope: Number.NaN,
+			rescaleIntercept: -1024,
+		});
+		assert.equal(Number.isFinite(calNanSlope.shiftOffsetHu), true);
+		assert.equal(calNanSlope.affineGain, undefined);
+		assert.ok(calNanSlope.confidence <= 0.25);
+	});
+
 	it(
 		"smoke-runs autoDetectDentalArch and bounded nerve path on real demo_cbct if present",
 		{ timeout: 35000 },

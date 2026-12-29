@@ -13,19 +13,37 @@ import {
 
 export type { CbctHuCalibrationResult };
 
-/** Samples representative voxels across the 3D volume to calibrate HU peaks without ML. */
+/**
+ * Samples representative voxels across the 3D volume to calibrate HU peaks without ML.
+ * Applies explicit DICOM rescale metadata (`raw * slope + intercept`) when the volume is
+ * flagged uncalibrated (`isCalibrated === false`), guarding against degenerate slope (0/NaN/<=0).
+ */
 export function calibrateVolumeFromCbct(volume: CbctVoxelVolume): CbctHuCalibrationResult {
 	if (!volume?.data || volume.isDisposed || volume.data.length === 0) {
 		return calibrateCbctVolumeHistogram([]);
 	}
 	const data = volume.data;
+	const rawSlope = volume.rescaleSlope;
+	const rawIntercept = volume.rescaleIntercept;
+	const hasExplicitRescale =
+		volume.isCalibrated === false &&
+		rawSlope !== undefined &&
+		Number.isFinite(rawSlope) &&
+		rawSlope > 0 &&
+		rawIntercept !== undefined &&
+		Number.isFinite(rawIntercept) &&
+		(rawSlope !== 1 || rawIntercept !== 0);
+	const slope = hasExplicitRescale ? rawSlope : 1;
+	const intercept = hasExplicitRescale ? rawIntercept : 0;
+
 	const targetSamples = 12000;
 	const step = Math.max(1, Math.floor(data.length / targetSamples));
 	const sampleLen = Math.ceil(data.length / step);
 	const samples = new Float32Array(sampleLen);
 	let outIdx = 0;
 	for (let i = 0; i < data.length && outIdx < sampleLen; i += step) {
-		samples[outIdx++] = data[i] ?? -1000;
+		const raw = data[i] ?? -1000;
+		samples[outIdx++] = hasExplicitRescale ? raw * slope + intercept : raw;
 	}
 	return calibrateCbctVolumeHistogram(samples.subarray(0, outIdx));
 }

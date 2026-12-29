@@ -215,6 +215,25 @@ describe("Background Daemons & Scheduler Architecture", () => {
 			assert.equal(draft.toothNumber, 16);
 		});
 
+		it("emits neutral clinical material names with zero commercial brands across surgery, hygiene, therapy and prosthodontics", () => {
+			const brandRe = /Викрил|Vicryl|Bio-Oss|Bio-Gide|Geistlich|Альвостаз|Убистезин|Filtek|Single Bond|Dycal|Cleanic|Bifluorid|RelyX|Temp-Bond|Elite HD/i;
+			const cases = [
+				[{ code: "A16.07.002", title: "Восстановление зуба пломбой" }],
+				[{ code: "A16.07.001.002", title: "Удаление постоянного зуба" }],
+				[{ code: "A16.07.051", title: "Профессиональная гигиена полости рта" }],
+				[{ code: "A16.07.004", title: "Восстановление зуба коронкой" }],
+			];
+			for (const list of cases) {
+				const draft = draftSoapFromNomenclatureServices(list, "Тестовый П.П.", "36");
+				assert.equal(brandRe.test(draft.plan.anesthesia.drug), false, `Brand leaked in anesthesia: ${draft.plan.anesthesia.drug}`);
+				for (const mat of draft.plan.materials) {
+					assert.equal(brandRe.test(mat), false, `Brand leaked in materials: ${mat}`);
+				}
+			}
+			const surg = draftSoapFromNomenclatureServices([{ code: "A16.07.001.002", title: "Удаление зуба" }], "Тест", "48");
+			assert.ok(surg.plan.materials.some((m) => m.includes("Рассасывающийся шовный материал 4-0")));
+		});
+
 		it("runEmrSaviorScan executes safely without crashing the server", async () => {
 			const alerts = await runEmrSaviorScan({
 				organizationId: TEST_ORG_ID,

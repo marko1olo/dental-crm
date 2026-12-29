@@ -311,4 +311,63 @@ describe("V3-F7 Shared Auto-Arch v2 & Implant Axis Studio Pro 6G Suite", () => {
 		assert.ok(missingW2Report.score0to100 < 100);
 		assert.equal(missingW2Report.status, "caution");
 	});
+
+	it("8. Refuses runaway affineGain or catastrophic shift on +1024 shifted airless volumes while preserving real shifted and compressed scales", () => {
+		const fillRange = (specs: ReadonlyArray<readonly [number, number, number]>): Float32Array => {
+			const total = specs.reduce((s, [, , n]) => s + n, 0);
+			const out = new Float32Array(total);
+			let pos = 0;
+			for (const [base, mod, count] of specs) {
+				for (let i = 0; i < count; i++) out[pos++] = base + (i % mod);
+			}
+			return out;
+		};
+
+		// 1. Shifted +1024 bone/cortex/enamel without air (previously emitted affineGain=2.50, offset=-5319!)
+		const boneOnly = calibrateCbctVolumeHistogram(fillRange([[1724, 60, 1000], [2120, 60, 700], [2900, 120, 300]]));
+		assert.equal(boneOnly.affineGain, undefined);
+		assert.equal(boneOnly.isShiftedRawScale, false);
+		assert.equal(boneOnly.shiftOffsetHu, 0);
+		assert.ok(boneOnly.confidence <= 0.25);
+
+		// 2. Shifted +1024 soft/cancellous/cortical/enamel without air (previously affineGain=2.51!)
+		const tripleTissue = calibrateCbctVolumeHistogram(
+			fillRange([[1064, 40, 900], [1460, 60, 600], [1850, 80, 400], [2700, 150, 100]]),
+		);
+		assert.equal(tripleTissue.affineGain, undefined);
+		assert.equal(tripleTissue.isShiftedRawScale, false);
+		assert.equal(tripleTissue.shiftOffsetHu, 0);
+		assert.ok(tripleTissue.confidence <= 0.25);
+
+		// 3. Shifted +1024 soft/bone/enamel without air (previously shiftOffsetHu=-1740, confidence=1!)
+		const softBone = calibrateCbctVolumeHistogram(fillRange([[1064, 40, 1100], [1724, 80, 650], [2600, 200, 250]]));
+		assert.equal(softBone.affineGain, undefined);
+		assert.equal(softBone.isShiftedRawScale, false);
+		assert.equal(softBone.shiftOffsetHu, 0);
+		assert.ok(softBone.confidence <= 0.25);
+
+		// 4. Shifted +1024 uniform single-mode volume (previously shiftOffsetHu=-2064!)
+		const uniformShifted = calibrateCbctVolumeHistogram(fillRange([[1064, 30, 1500]]));
+		assert.equal(uniformShifted.affineGain, undefined);
+		assert.equal(uniformShifted.isShiftedRawScale, false);
+		assert.equal(uniformShifted.shiftOffsetHu, 0);
+		assert.ok(uniformShifted.confidence <= 0.25);
+
+		// 5. Canonical HU airless crop (40/700/1800) keeps canonical scale instead of shifting by -691
+		const canonicalCrop = calibrateCbctVolumeHistogram(fillRange([[40, 30, 1200], [700, 80, 600], [1800, 150, 200]]));
+		assert.equal(canonicalCrop.affineGain, undefined);
+		assert.equal(canonicalCrop.isShiftedRawScale, false);
+		assert.equal(canonicalCrop.shiftOffsetHu, 0);
+
+		// 6. Genuine shifted +1024 scan WITH air peak at ~24 still shifts accurately
+		const shiftedWithAir = calibrateCbctVolumeHistogram(fillRange([[24, 20, 700], [1064, 40, 900], [1800, 120, 400]]));
+		assert.equal(shiftedWithAir.isShiftedRawScale, true);
+		assert.ok(Math.abs(shiftedWithAir.shiftOffsetHu - (-1024)) <= 60);
+		assert.ok(shiftedWithAir.confidence >= 0.8);
+
+		// 7. Genuine compressed unsigned scale (air=0, soft=420, bone=800) still calibrates gain ~2.44
+		const compressed = calibrateCbctVolumeHistogram(fillRange([[0, 15, 800], [420, 20, 900], [800, 40, 300]]));
+		assert.ok(compressed.affineGain !== undefined && compressed.affineGain >= 2.0 && compressed.affineGain <= 2.8);
+		assert.ok(compressed.confidence >= 0.8);
+	});
 });

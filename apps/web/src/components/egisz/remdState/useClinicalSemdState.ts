@@ -95,21 +95,20 @@ export function useClinicalSemdState(
 	const [selectedTooth, setSelectedTooth] = useState<number | null>(null);
 
 	const resolvedDocUuid = useMemo(() => {
-		if (effectivePayload?.documentUuid && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(effectivePayload.documentUuid)) {
-			return effectivePayload.documentUuid;
+		const rawDocUuid = (effectivePayload?.documentUuid ?? "").trim().replace(/^urn:uuid:/i, "");
+		if (rawDocUuid && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(rawDocUuid)) {
+			return rawDocUuid;
 		}
 		const rawVisitId =
 			initialVisitId ??
 			(effectivePayload && "visitId" in effectivePayload
 				? Reflect.get(effectivePayload, "visitId")
 				: undefined);
-		const payloadVisitId = typeof rawVisitId === "string" ? rawVisitId : undefined;
+		const payloadVisitId = typeof rawVisitId === "string" ? rawVisitId.trim().replace(/^urn:uuid:/i, "") : undefined;
 		if (payloadVisitId && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(payloadVisitId)) {
 			return payloadVisitId;
 		}
-		return typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
-			? crypto.randomUUID()
-			: "";
+		return "";
 	}, [effectivePayload, initialVisitId]);
 
 	const semdPayload: EgiszDentalCdaPayload = useMemo(() => ({

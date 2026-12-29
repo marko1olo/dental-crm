@@ -23,16 +23,12 @@ export async function submitCdaPackageToRemd({
 	moSig,
 }: SubmitCdaPackageOptions): Promise<string> {
 	const cleanPatientSnils = (semdPayload.patient.patientSnils || "").replace(/\D/g, "");
-	const docUuidRaw = semdPayload.documentUuid?.replace(/^urn:uuid:/, "") || "";
+	const docUuidRaw = (semdPayload.documentUuid || "").trim().replace(/^urn:uuid:/i, "");
 	const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(docUuidRaw);
-	let effectiveVisitId: string;
-	if (isUuid) {
-		effectiveVisitId = docUuidRaw;
-	} else if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
-		effectiveVisitId = crypto.randomUUID();
-	} else {
-		throw new Error("Не указан идентификатор документа для отправки в ЕГИСЗ. Откройте документ из карты приёма и повторите попытку.");
+	if (!isUuid) {
+		throw new Error("Сначала сохраните и выберите документ для отправки");
 	}
+	const effectiveVisitId = docUuidRaw;
 	const sigEntry = (sig: typeof doctorSig) => sig ? {
 		signatureBase64: sig.signatureBase64,
 		certificateSerialNumber: sig.certificateSerialNumber,

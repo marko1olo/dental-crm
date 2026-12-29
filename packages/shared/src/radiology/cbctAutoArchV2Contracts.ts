@@ -196,7 +196,9 @@ export function calibrateCbctVolumeHistogram(
 			p1 !== undefined &&
 			p0.count >= remCount * 0.04 &&
 			p1.count >= remCount * 0.04 &&
-			p1Area >= remCount * 0.2;
+			p1Area >= remCount * 0.2 &&
+			p1.hu - p0.hu >= 720 &&
+			p1.hu - p0.hu <= 1480;
 		// Strip ONLY genuine 3-mode padding ([pad -> air -> soft]); NEVER strip real background air (-1000)!
 		if (hasDistinctAirAndSoft) {
 			interiorStart = firstInteriorIdx;
@@ -294,8 +296,9 @@ export function calibrateCbctVolumeHistogram(
 	const hasCanonicalFloor = effectiveMinInFovVal >= -1300 && effectiveMinInFovVal <= -650;
 
 	// Tight canonical soft-tissue/bone crop (e.g. 50x50mm or 70x70mm ROI inside head with almost no air):
-	// if dominant mode lies in [-180..+200] HU and there is no prominent air peak below -650 HU,
-	// keep canonical HU scale instead of mislabeling soft tissue as air!
+	// if dominant mode lies in [-180..+220] HU and there is no prominent air peak below -650 HU
+	// (nor a shifted air->soft ~1040 HU pair above it), keep canonical HU scale instead of
+	// mislabeling soft tissue as air!
 	const hasProminentCanonicalAir = interiorPeaks.some(
 		(p) => p.hu >= -1250 && p.hu <= -650 && p.count >= effectiveCount * 0.012,
 	);
@@ -303,9 +306,18 @@ export function calibrateCbctVolumeHistogram(
 	for (const p of interiorPeaks) {
 		if (!strongestPeak || p.count > strongestPeak.count) strongestPeak = p;
 	}
+	const hasCompressedPairAboveStrongest =
+		strongestPeak !== undefined &&
+		interiorPeaks.some(
+			(p) =>
+				p.hu - strongestPeak.hu >= 280 &&
+				p.hu - strongestPeak.hu <= 560 &&
+				p.count >= effectiveCount * 0.04,
+		);
 	if (
 		hasCanonicalFloor &&
 		!hasProminentCanonicalAir &&
+		!hasCompressedPairAboveStrongest &&
 		p95 >= 450 &&
 		p95 <= 3800 &&
 		strongestPeak !== undefined &&
@@ -410,14 +422,17 @@ export function calibrateCbctVolumeHistogram(
 		airToSoftSpan > 1480 &&
 		(hasCanonicalAir || effectiveMinInFovVal < -1300 || softTissuePeakRaw > 1450) &&
 		(p995 - softTissuePeakRaw >= Math.max(900, airToSoftSpan * 0.45));
+	const hasCompressionAirAnchor = effectiveMinInFovVal < 0 || airPeakRaw <= 600;
+	const hasCompressionBoneRatio = p995 - softTissuePeakRaw <= airToSoftSpan * 2.6;
 	const isCompressedGain =
 		hasSubstantialSoftTissue &&
 		!hasCanonicalAir &&
 		!hasCanonicalFloor &&
+		hasCompressionAirAnchor &&
+		hasCompressionBoneRatio &&
 		airToSoftSpan >= 280 &&
 		airToSoftSpan < 560 &&
-		p995 - airPeakRaw < 1850 &&
-		!(p995 - softTissuePeakRaw < 400 && airPeakRaw > 1000);
+		p995 - airPeakRaw < 1850;
 
 	if (isStretchedGain || isCompressedGain) {
 		const rawGain = 1040 / airToSoftSpan;
@@ -438,11 +453,64 @@ export function calibrateCbctVolumeHistogram(
 		};
 	}
 
+	// High-floor unsigned volume without a physiological air->soft (~720..1480 HU) separation
+	// (e.g. shifted +1024 ROI lacking exterior air: bone/cortex or soft/bone modes only):
+	// refuse catastrophic affine gain or shift instead of inventing HU anchors.
+	// Allow genuine unsigned [0..4095] volumes whose air floor is near zero (<= 200) and
+	// whose soft-tissue/bone mass sits well above air (span >= 1450 HU).
+	const isCanonicalSoftBoneCropNoAir =
+		!hasCanonicalAir &&
+		!isCoShiftedNearCanonical &&
+		effectiveMinInFovVal >= -180 &&
+		effectiveMinInFovVal <= 220 &&
+		airPeakRaw >= -180 &&
+		airPeakRaw <= 220 &&
+		airPeakCount >= effectiveCount * 0.2 &&
+		hasDistinctSoft &&
+		airToSoftSpan >= 550 &&
+		airToSoftSpan <= 850 &&
+		p995 >= 1200 &&
+		p995 <= 3800;
+	if (isCanonicalSoftBoneCropNoAir) {
+		const softAnchor = clamp(airPeakRaw, -60, 180);
+		return {
+			airPeakHu: -1000,
+			softTissuePeakHu: Math.round(airPeakRaw),
+			cancellousBoneThresholdHu: Math.round(softAnchor + 260),
+			corticalBoneThresholdHu: Math.round(softAnchor + 610),
+			enamelThresholdHu: Math.round(softAnchor + 1560),
+			metalArtifactThresholdHu: Math.max(2800, Math.round(softAnchor + 2760)),
+			isShiftedRawScale: false,
+			shiftOffsetHu: 0,
+			confidence: 0.72,
+		};
+	}
+
+	const isUnsignedBoneInAirShift =
+		effectiveMinInFovVal <= 200 &&
+		airPeakRaw <= 200 &&
+		hasDistinctSoft &&
+		airToSoftSpan >= 1450 &&
+		p995 - softTissuePeakRaw < Math.max(900, airToSoftSpan * 0.45);
+	const isAmbiguousAirlessShifted =
+		!hasCanonicalAir &&
+		!isCoShiftedNearCanonical &&
+		!isUnsignedBoneInAirShift &&
+		(effectiveMinInFovVal > 200 || (interiorStart > 0 && airPeakRaw > 600)) &&
+		(!hasDistinctSoft || airToSoftSpan < 720);
+	if (isAmbiguousAirlessShifted) {
+		return {
+			...defaultResult,
+			confidence: 0.2,
+		};
+	}
+
 	// Case B: Additive shift (e.g. unsigned 12-bit [0..4095] or negatively shifted [-1700..+3000]).
 	// Avoid false shifting on tight canonical bone/tooth crops that contain little or no air.
 	const isShiftedRawScale =
 		!hasCanonicalAir &&
 		(isCoShiftedNearCanonical ||
+			isUnsignedBoneInAirShift ||
 			effectiveMinInFovVal < -1300 ||
 			effectiveMinInFovVal > 200 ||
 			(effectiveMinInFovVal >= -150 && airPeakRaw > -350 && hasDistinctSoft && airToSoftSpan >= 550) ||
