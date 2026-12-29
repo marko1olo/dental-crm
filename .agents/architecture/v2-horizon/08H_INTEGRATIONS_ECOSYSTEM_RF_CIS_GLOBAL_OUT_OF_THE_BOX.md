@@ -1,6 +1,9 @@
 # 🔌 Том 08H — Библия Интеграций «Из Коробки»: РФ + СНГ + Мир (6 Универсальных Адаптерных Шин + Волны `W49–W52`)
 
-> **Срез `2026-12-29` (`HEAD = ccb6a03272`, Batch 8: `7a1a1fe36b` + `bdc04628d0` + `59b53248f0` + `79999bd408`):**
+> **Срез `2026-12-29` (`HEAD = 2da1607bd0`, Batch 10: `49657c08fe` + `743b2c0786` + `b1f49443f6` + `ca40026d48` + `ffc0a91cc7` + `2da1607bd0`):**
+> - **✅ `b1f49443f6` + `ffc0a91cc7` + `2da1607bd0`:** `escapeHtml` в 8 bot/TG-сервисах, `PriceFaqPlugin` (intent/discount/Day1), живые цены PG18 804н в TG triage + `ORDER BY` в `pickExactServiceByCodes`, SSOT `resolveTelegramClinicLabel`, снос `DENTE:` в 8 TG-модулях, `MAX Мессенджер` (`channelOverview.ts`; `BotOnboardingWizard`/`BotTokenStep` = `0` прод-вызывающих!). **Открыто:** `FaqZeroTokenResolver.ts:375-391`, `PriceFaqPlugin` без `clinicServicePriceOverrides`, `TelegramVoiceIntakeService.ts` (`588L`/`627L`).
+>
+> **Предыдущий срез `2026-12-29` (`HEAD = ccb6a03272`, Batch 8: `7a1a1fe36b` + `bdc04628d0` + `59b53248f0` + `79999bd408`):**
 > - **✅ `7a1a1fe36b`:** `dente:location → dente:map` (`specializedPatientCallbacks.ts`), очищены фейк-метрики `BotSourceExporter.ts` / `clinicalFaqPresets.ts`, унифицированы `2` TG-форматтера (`digestFormatters.pure.ts`).
 > - **✅ `bdc04628d0` + `59b53248f0`:** вычищены фейковые TG-биографии/`DENTE`/`iTero`/`DENTE VIP` и обещания «пожизненной гарантии» в портале/пресетах/смете; динамический `2 года (клиника)`.
 > - **✅ `79999bd408`:** SSOT `doctorSpecialtyLabels.ts`, `BookingConfirmationView.tsx` (`"Запись создана"`). **Открытые хвосты:** `specialtyBotScenarios.ts:301,321,463` (`Нурофен`/`Асепта`/`Скидка 15%`), рассинхрон срока гарантии клиники на импланты (`10 лет` vs `5 лет` vs `24 мес`).

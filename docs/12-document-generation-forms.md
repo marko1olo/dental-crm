@@ -34,7 +34,7 @@ Patient and visit forms:
 - orthodontic medical card 043-1/у for orthodontic care with facial anthropometry, cephalometry, and dental indices;
 - daily dentist diary 037/у-88 for daily patient and UET tracking;
 - summary dentist statement 039/у-88 for monthly and quarterly work volume and UET consolidation;
-- radiation dose sheet for SanPiN 2.6.1.1192-03 patient radiation passport and cumulative dose tracking;
+- radiation dose sheet for SanPiN 2.6.4115-25 (Appendix 11; replaces cancelled 2.6.1.1192-03 from 2025-09-01) patient radiation passport and cumulative dose tracking;
 - medical record extract (003-В/у);
 
 - medical record copy/release request;

@@ -1,6 +1,9 @@
 # 📱 DENTE MOBILE HUMAN INTERFACE GUIDELINES (iOS / iPadOS) & ANTI-DESKTOP-SQUEEZE MANIFESTO
 
-> **Срез `2026-12-29` (`HEAD = ccb6a03272`, Batch 8: `a04a261fe5` + `adbc3f6d1a` + `527ca08adc` + `2f50e5b1b7`):**
+> **Срез `2026-12-29` (`HEAD = 2da1607bd0`, Batch 10: `5a1d8228ac` + `0a0dd537e9`):**
+> - **✅ `5a1d8228ac` + `0a0dd537e9`:** `CbctMprGridMobileNav.tsx` (fade только внутри nav, сняты хвостовые точки; проверено в `tour-finance-bot-cbct-r1/summary.json`), `<DenteSelect>` шапка тура (`trainingTourModules/TrainingTourTooltipHeader.tsx` = `0` прод-вызывающих — кандидат на 2FP!).
+>
+> **Предыдущий срез `2026-12-29` (`HEAD = ccb6a03272`, Batch 8: `a04a261fe5` + `adbc3f6d1a` + `527ca08adc` + `2f50e5b1b7`):**
 > - **✅ `a04a261fe5` + `527ca08adc`:** контраст тёмного `app-boot-splash` (`>=8.4:1`), единый ключ темы `dente_theme_mode`/`dente_theme`.
 > - **✅ `adbc3f6d1a` + `2f50e5b1b7`:** непрозрачные backdrop, моб. прейскурант, `90m/122px` бюджет карточки расписания, **right-fade** горизонтальных чипов категорий (`MobileInventoryCategoryChips.tsx` + `inventoryCategoryChips.css`), **bottom-fade** расписания (`ScheduleMobileAgendaView.tsx` + `agendaTimelineRows.css`), `<DentalToothIcon>` на бейдже зуба, скрытие ложного `Все 0` при `503`, `useMobileInventoryLogic.ts` без `ПАРТИЯ-`/`2027-12-31`.
 > - **🟡 `day1-ux-wave-r2` вердикты `flash`-критиков (`be8060c9` + `f7d5cf1b`):** **`REJECT`** — `Inv/Sched 8.2/10` (исправлено в `2f50e5b1b7`, ждёт пересъёмки `r3`), `Cash/Pricelist 6.5/10` (в работе у `8984e748`; `summary.json`: `coldMobilePricelist.foundButton: false`, `04_pricelist_studio_mobile_*` `pCTA: 2`, `20/20` PNG `allMinBytesOk: true` & `allShotsGloballyDistinctMd5: true`).

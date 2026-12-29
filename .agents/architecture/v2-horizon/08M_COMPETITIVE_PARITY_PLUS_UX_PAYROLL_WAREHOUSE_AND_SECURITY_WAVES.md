@@ -1,6 +1,11 @@
 # 📦 Том `08M` — Эшелон XIII (`W61 → W65`): Безопасность экспортов, Клинический UI/Доступность, Расписание 2.0 + Перерывы, Склад `⇄ У кресел`, Зарплата/Налоги клиники & Усиление Одонтограммы/Карты
 
-> **Срез `2026-12-29` (`HEAD = 733a39daaf`, Batch 9: `b76ae1869b` + `47187a5c14` + `2005eec6cc` + `733a39daaf` + `Day-1 UX CLOSED`):**
+> **Срез `2026-12-29` (`HEAD = 2da1607bd0`, Batch 10: `743b2c0786` + `ca40026d48` + `ffc0a91cc7` + `2da1607bd0`):**
+> - **✅ `743b2c0786` + `ca40026d48`:** `partialRefundEngine.ts` без `[A16.07.002]`, `DMS 400 MISSING_DMS_SERVICE_CODE` (`dmsClaimsRegistryHelpers.ts`), **`|| "A16.07.001/002" = 0` прод** во всём монорепо.
+> - **✅ `ca40026d48` + `2da1607bd0`:** **`escapeHtml` на весь расчётный листок врача** (`doctorNetSalaryBridge.ts` — визиты, ЗТЛ-наряды, категории, шапка).
+> - **✅ `55f80a2039` + `ffc0a91cc7`:** `showKopecks` в `OneCExportItemsTable` и 6 первичных таблицах (`AcquiringGatewayControlPanel`, `W18FiscalArmorWorkspace`, `InstallmentsScheduleTable`, `CashReceiptA4Document`, `CashReceiptModalFooter`, `DoctorShiftDetailSheet`). **Открыто:** `OneCExportHeader.tsx` (`854 600 ₽` vs `854 600,00 ₽`, `8cce464d`), `RefundSummaryCalculationPanel.tsx:41-61` & `DoctorPayoutHistoryList.tsx:66` (`showKopecks`).
+>
+> **Предыдущий срез `2026-12-29` (`HEAD = 733a39daaf`, Batch 9: `b76ae1869b` + `47187a5c14` + `2005eec6cc` + `733a39daaf` + `Day-1 UX CLOSED`):**
 > - **✅ `b76ae1869b` (`804н`):** выровнены `assistantPayrollReports.ts` (`A16.07.031/.032/.033`), `therapyRegistry`, `order804n`, `prostheticsFixedCatalog`, `therapyCariesCatalog`.
 > - **✅ `47187a5c14` + `2005eec6cc` (ЗП `specId = ""` parity):** `payrollCalculationsHandler.ts`, `payrollSettlementHandlers.ts`, `doctorMyEarningsHandler.ts`, `doctorProfitabilityCalculator.ts` (`payrollMissingSpecialtyParity.test.ts`). **Честно открыто:** `doctorServiceCostHelper.ts:146` + `payrollTypesAndQueries.ts:528-547` (`M5/M6 SURVIVED`), `doctorPayrollCalculator.ts:57-62` (локальный `new Date().getFullYear()` вместо `clinicTimezone`).
 > - **✅ `Day-1 UX` ПОЛНОСТЬЮ ПРИНЯТА:** `Inventory + Schedule` **`r3 ACCEPT 9.5/10 UI, 9.6/10 Copy`** (`9bb5b4c8`, `docs/proofs/day1-ux-wave-r3/`); `Cashbox + PricelistStudio` **`r5 ACCEPT 9.7/10 UI, 9.7/10 Copy`** (`733a39daaf`, `14790989`, `docs/proofs/day1-ux-wave-r5/`).

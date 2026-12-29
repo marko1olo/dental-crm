@@ -1,6 +1,9 @@
 # 📦 Warehouse, Supply Chain & Clinical Consumables Highway
 
-> **Срез синхронизации `2026-12-29` (`HEAD = 733a39daaf`, Batch 9: `2b56e06fab` + `9cc4802f56` + `47187a5c14` + `2005eec6cc` + `Inventory r3 ACCEPT 9.5/9.6`):**
+> **Срез синхронизации `2026-12-29` (`HEAD = 2da1607bd0`, Batch 10: `c3782481aa` + `49657c08fe`):**
+> - **✅ `c3782481aa` + `49657c08fe`:** `materialsAutoDeductionSsot.ts` (без карпулы на аппликационной анестезии), исправлен `wave134AutoVisitBomEngine.test.ts` BOM ID.
+>
+> **Предыдущий срез синхронизации `2026-12-29` (`HEAD = 733a39daaf`, Batch 9: `2b56e06fab` + `9cc4802f56` + `47187a5c14` + `2005eec6cc` + `Inventory r3 ACCEPT 9.5/9.6`):**
 > - **✅ `Inventory r3 ACCEPT 9.5/10 UI, 9.6/10 Copy` (`9bb5b4c8`, `docs/proofs/day1-ux-wave-r3/`):** `22` PNG, `0` non-503 ошибок, `0` xOverflow, `allMd5PairsDistinct: true`.
 > - **✅ `47187a5c14`:** `ServiceConsumableNormsDrawer.tsx`, восстановлен живой тест `autoBomAndFefo.mandate8dZeroEmoji.test.ts`.
 > - **✅ `2005eec6cc` + `9cc4802f56` + `2b56e06fab`:** удалён мёртвый `bomDeductionTypes.ts`, нейтральный lot placeholder в `InventoryItemFormModal.tsx`, `FefoStatus: "unknown"` в batch tracking/audit (`warehouseBatchUnknownPurity.test.tsx`). **Открыто (`3a078cf3`):** 2FP-снос `autoBomShiftCloseDisposal.test.ts` и сверка `wave134AutoVisitBomEngine.test.ts`.

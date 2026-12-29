@@ -1,6 +1,12 @@
 # 📄 Outpatient Documents, Legal Forms & PDF Lifecycle
 
-> **Срез синхронизации `2026-12-29` (`HEAD = 733a39daaf`, Batch 9: `94957bad96` + `9cc4802f56` + `47187a5c14` + `13b02412ea`):**
+> **Срез синхронизации `2026-12-29` (`HEAD = 2da1607bd0`, Batch 10: `478619d26f` + `bdce8fc346` + `b1f49443f6` + `ed6573c577` + `7fe9bc791b`):**
+> - **✅ `bdce8fc346` + `ed6573c577`:** **`СанПиН 2.6.1.1192-03` = `0` прод-хитов** (отменён `01.09.2025` → **`СанПиН 2.6.4115-25`**, `Приложение № 11` вместо № 4, `НРБ-99/2009` действует!; мигрированы `2` движка в `bdce8fc346` + `25` файлов в `ed6573c577`, снят `Vatech`/`Planmeca` fallback, замещён `K02.1` в `useClinicalSemdState.ts`, `printExtractTemplate.ts` и `MedicalRecordExtractDrawer.tsx`).
+> - **✅ `478619d26f` + `bdce8fc346`:** убраны `043/у` и `стоматологического больного` из `8` радиологических движков + `patientTimelineEngine.ts` + бренд `Dente` в `planningReport.ts` (`271/271 ×2`).
+> - **✅ `b1f49443f6` + `7fe9bc791b`:** снят фантом `"Врач-стоматолог"` в ИДС/памятке/выписке/PDF/Outbox (`PatientMemoPrintModal`, `VisitSummaryModal`, `ConsentItemRow`, `useConsentActions`, `useConsentAddendumActions`, `useConsentBackendSync`, `patientMemosAndPhoto`, `archiveAndPdfRenderer`, `outboxRowFormatter`, `pediatricDiplomaRoutes`, `templateRenderAndPreviewRoutes`).
+> - **🟡 Открыто:** `JournalTableRow.tsx:110`, `A16.07.003.001` (`11` файлов), имплант гарантия (`10/5/24м`).
+>
+> **Предыдущий срез синхронизации `2026-12-29` (`HEAD = 733a39daaf`, Batch 9: `94957bad96` + `9cc4802f56` + `47187a5c14` + `13b02412ea`):**
 > - **✅ `94957bad96`:** в `ReportA4PrintableSheet.tsx:34-38` убран фантом `0.024` DAP и висящие `·` (пустая строка → `"— dGy*cm² [DAP]"`), `clinicTimezone` в смену/кошелёк. **Открыто:** `useReportStudioState.ts:81,95,128,136,144,152,160` (незакоммиченный diff `221a7ee5` по `dapDoseDgyCm2: 0.024`).
 > - **✅ `47187a5c14` + `9cc4802f56`:** `OrthopedicPassportSpecsTable.tsx` очищен от `100% биосовместимо`/Chamfer (`OrthopedicPassportSpecsTable.test.tsx`); nullable lab batch/name (`labWarrantyAndA4Formatter.ts`) и `null` cert lot (`createCertificateRoute.ts`).
 > - **✅ `13b02412ea`:** актуализированы коды `emrOrder804nProtocols.ts` (`.002/.008/B01`, `emrProtocolEngine.test.ts`).
