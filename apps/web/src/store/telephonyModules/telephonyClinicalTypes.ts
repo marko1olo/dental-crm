@@ -15,6 +15,7 @@ export interface AppointmentConfirmationParams {
 	appointmentStartsAt: string;
 	clinicName?: string | undefined;
 	clinicAddress?: string | null | undefined;
+	clinicTimezone?: string | undefined;
 	templateType?: "confirmation" | "reminder" | "urgent" | undefined;
 }
 

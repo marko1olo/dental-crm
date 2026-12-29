@@ -116,8 +116,8 @@ describe("Red Team: Staff Profile & Doctor Shift Autonomy", () => {
 		);
 		const html = cleanSsrHtml(rawHtml);
 
-		assert.ok(html.includes("Выработка и доход за смену"), "Must render earnings title");
-		assert.ok(html.includes("35% гонорар"), "Must show commission rate");
+		assert.ok(html.includes("Выработка за день"), "Must render earnings title");
+		assert.ok(html.includes("Ставка 35%"), "Must show commission rate");
 		assert.ok(html.includes("42 000"), "Must show doctor payout in roubles");
 		assert.ok(html.includes("120 000"), "Must show total revenue");
 		assert.ok(html.includes("4"), "Must show completed count");

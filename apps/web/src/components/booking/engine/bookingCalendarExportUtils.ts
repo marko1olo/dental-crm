@@ -44,7 +44,7 @@ export function generateIcsCalendarContent(event: {
 	return [
 		"BEGIN:VCALENDAR",
 		"VERSION:2.0",
-		"PRODID:-//DENTE Dental CRM//Online Booking//RU",
+		"PRODID:-//Dental Clinic//Online Booking//RU",
 		"CALSCALE:GREGORIAN",
 		"METHOD:PUBLISH",
 		"BEGIN:VEVENT",
@@ -54,7 +54,7 @@ export function generateIcsCalendarContent(event: {
 		`DTEND:${endStr}`,
 		`SUMMARY:${escapeIcalText(event.title)}`,
 		`DESCRIPTION:${escapeIcalText(event.description)}`,
-		`LOCATION:${escapeIcalText(event.location)}`,
+		...(event.location.trim() ? [`LOCATION:${escapeIcalText(event.location)}`] : []),
 		"STATUS:CONFIRMED",
 		"END:VEVENT",
 		"END:VCALENDAR",

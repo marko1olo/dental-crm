@@ -69,6 +69,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
 							appt={summary.nextAppointment}
 							countdown={nextApptCountdown}
 							clinicPhone={data.clinicInfo?.phone}
+							clinicTimezone={data.clinicInfo?.timezone}
 							onOpenSelfCheckin={onOpenSelfCheckin}
 							onOpenReceptionQr={onOpenReceptionQr}
 							onOpenReschedule={onOpenReschedule}

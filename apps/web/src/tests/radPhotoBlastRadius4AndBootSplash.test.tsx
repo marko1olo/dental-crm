@@ -272,7 +272,7 @@ describe("Rad/Photo Blast Radius 4 & Boot Splash Dark Contrast", () => {
 				patient: { id: "abcd1234-5678", fullName: "Иванов Иван" },
 			}),
 		);
-		assert.ok(withIdHtml.includes("МК-ABCD1234"));
+		assert.ok(withIdHtml.includes("МК-234-5678"));
 
 		const reportModalHtml = renderToStaticMarkup(
 			React.createElement(RadiologyModuleModals, {

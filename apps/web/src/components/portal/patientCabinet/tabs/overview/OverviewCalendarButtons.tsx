@@ -1,40 +1,58 @@
 import React from "react";
 import { CalendarPlus, ExternalLink } from "lucide-react";
 import { DenteButton } from "../../../../ui/DenteButton";
+import {
+	generateGoogleCalendarUrl,
+	generateYandexCalendarUrl,
+} from "../../../../booking/engine/bookingCalendarExportUtils";
+import {
+	downloadIcsCalendarFile,
+	resolveAppointmentInstantRange,
+} from "../../patientCabinetAppointments";
 import type { PatientAppointment } from "../../patientCabinetEngine";
-import { getAppointmentCalendarDates } from "./overviewDates";
 
 export interface OverviewCalendarButtonsProps {
 	readonly appt: PatientAppointment;
+	readonly clinicTimezone?: string | null | undefined;
+	readonly clinicPhone?: string | undefined;
 }
 
-export const OverviewCalendarButtons: React.FC<OverviewCalendarButtonsProps> = ({ appt }) => {
+function buildAppointmentCalendarEvent(appt: PatientAppointment, clinicTimezone?: string | null) {
+	const range = resolveAppointmentInstantRange(appt, clinicTimezone, 60);
+	const cleanDoctor = (appt.doctorName || "").trim();
+	const cleanTitle = (appt.titleRu || "").trim();
+	const cleanClinic = (appt.clinicName || "").trim();
+	const cleanAddress = (appt.clinicAddressRu || "").trim();
+	const cleanRoom = (appt.roomNumber || "").trim();
+	const title = cleanDoctor ? `Приём у стоматолога: ${cleanDoctor}` : "Приём у стоматолога";
+	const location = [cleanClinic, cleanAddress, cleanRoom].filter(Boolean).join(", ");
+	const description = [
+		cleanTitle ? `Процедура: ${cleanTitle}` : "",
+		cleanDoctor ? `Врач: ${cleanDoctor}` : "",
+		location ? `Адрес: ${location}` : "",
+	]
+		.filter(Boolean)
+		.join("\n");
+	return { title, description, location, startsAt: range.startsAtIso, endsAt: range.endsAtIso };
+}
+
+export const OverviewCalendarButtons: React.FC<OverviewCalendarButtonsProps> = ({
+	appt,
+	clinicTimezone,
+	clinicPhone,
+}) => {
 	const handleAppleCal = () => {
-		const calDates = getAppointmentCalendarDates(appt.dateIso, appt.timeRu);
-		const ics = `BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//DENTE Dental CRM//Patient Cabinet//RU\r\nCALSCALE:GREGORIAN\r\nMETHOD:PUBLISH\r\nBEGIN:VEVENT\r\nUID:dente-appt-${Date.now()}@dente.ru\r\nDTSTAMP:${new Date().toISOString().replace(/[-:]/g, "").slice(0, 15)}Z\r\nDTSTART:${calDates.startCompact}\r\nDTEND:${calDates.endCompact}\r\nSUMMARY:Прием в DENTE: ${appt.doctorName || "Врач"}\r\nDESCRIPTION:Прием: ${appt.titleRu || "Консультация"}\\nАдрес: ${appt.clinicName || "Клиника DENTE"}, ${appt.roomNumber || ""}\r\nLOCATION:${appt.clinicName || "Клиника DENTE"}, ${appt.roomNumber || ""}\r\nSTATUS:CONFIRMED\r\nBEGIN:VALARM\r\nTRIGGER:-PT2H\r\nACTION:DISPLAY\r\nDESCRIPTION:Напоминание о приеме в клинике DENTE через 2 часа\r\nEND:VALARM\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n`;
-		const blob = new Blob([ics], { type: "text/calendar;charset=utf-8" });
-		const url = URL.createObjectURL(blob);
-		const a = document.createElement("a");
-		a.href = url;
-		a.download = `Dente_Appointment_${(appt.dateIso || "2026-09-01").slice(0, 10)}.ics`;
-		a.click();
-		URL.revokeObjectURL(url);
+		downloadIcsCalendarFile(appt, appt.clinicAddressRu, clinicPhone, clinicTimezone);
 	};
 
 	const handleGoogleCal = () => {
-		const calDates = getAppointmentCalendarDates(appt.dateIso, appt.timeRu);
-		const title = encodeURIComponent(`Прием в DENTE: ${appt.doctorName || "Врач"}`);
-		const details = encodeURIComponent(`Прием: ${appt.titleRu || "Консультация"}\nАдрес: ${appt.clinicName || "Клиника DENTE"}, ${appt.roomNumber || ""}`);
-		const location = encodeURIComponent(`${appt.clinicName || "Клиника DENTE"}, ${appt.roomNumber || ""}`);
-		window.open(`https://calendar.google.com/calendar/render?action=TEMPLATE&text=${title}&dates=${calDates.startCompact}/${calDates.endCompact}&details=${details}&location=${location}`, "_blank");
+		const event = buildAppointmentCalendarEvent(appt, clinicTimezone);
+		window.open(generateGoogleCalendarUrl(event), "_blank", "noopener,noreferrer");
 	};
 
 	const handleYandexCal = () => {
-		const calDates = getAppointmentCalendarDates(appt.dateIso, appt.timeRu);
-		const name = encodeURIComponent(`Прием в DENTE: ${appt.doctorName || "Врач"}`);
-		const desc = encodeURIComponent(`Прием: ${appt.titleRu || "Консультация"}\nАдрес: ${appt.clinicName || "Клиника DENTE"}, ${appt.roomNumber || ""}`);
-		const location = encodeURIComponent(`${appt.clinicName || "Клиника DENTE"}, ${appt.roomNumber || ""}`);
-		window.open(`https://calendar.yandex.ru/event/new?name=${name}&start_ts=${calDates.startYandex}&end_ts=${calDates.endYandex}&description=${desc}&location=${location}`, "_blank");
+		const event = buildAppointmentCalendarEvent(appt, clinicTimezone);
+		window.open(generateYandexCalendarUrl(event), "_blank", "noopener,noreferrer");
 	};
 
 	return (

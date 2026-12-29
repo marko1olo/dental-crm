@@ -24,6 +24,7 @@ import { showToast } from "../components/GlobalToast";
 import { isPlainRecord, readApiErrorMessage, unwrapApiEnvelope } from "../lib/apiResponseHandler";
 import { denteClinicalMutationHeaders, denteClinicalReadHeaders } from "../lib/denteRequestHeaders";
 import { useWorkspaceProfileStore } from "../hooks/useWorkspaceProfile";
+import { countLabel } from "../lib/russianPlural";
 import { logger } from "../utils/logger";
 
 export interface OnboardingState {
@@ -99,15 +100,44 @@ const DEFAULT_SOLO_SCHEDULE: ClinicScheduleDraft = {
 
 const ALL_15_SERVICE_CODES = STARTER_15_ESSENTIAL_DENTAL_SERVICES.map((s) => s.code);
 
-function readCreatedCount(raw: unknown, fallbackCount: number): number {
+function readCreatedCount(raw: unknown): number | null {
 	const unwrapped = unwrapApiEnvelope(raw);
-	if (isPlainRecord(unwrapped) && typeof unwrapped.createdCount === "number") {
+	if (
+		isPlainRecord(unwrapped) &&
+		typeof unwrapped.createdCount === "number" &&
+		Number.isFinite(unwrapped.createdCount) &&
+		unwrapped.createdCount >= 0
+	) {
 		return unwrapped.createdCount;
 	}
-	if (isPlainRecord(raw) && typeof raw.createdCount === "number") {
+	if (
+		isPlainRecord(raw) &&
+		typeof raw.createdCount === "number" &&
+		Number.isFinite(raw.createdCount) &&
+		raw.createdCount >= 0
+	) {
 		return raw.createdCount;
 	}
-	return fallbackCount;
+	return null;
+}
+
+function buildSeedErrorMessage(status: number): string {
+	if (status === 401) {
+		return "Нужно войти в аккаунт сотрудника клиники. Данные сохранены — выполните вход и нажмите «Повторить».";
+	}
+	if (status === 403) {
+		return "Недостаточно прав для загрузки прайс-листа. Данные сохранены — обратитесь к руководителю или нажмите «Повторить».";
+	}
+	if (status === 503) {
+		return "Хранилище прайс-листа временно недоступно. Данные сохранены — нажмите «Повторить» чуть позже.";
+	}
+	if (status >= 500) {
+		return "Сервер не смог загрузить прайс-лист. Данные сохранены — нажмите «Повторить».";
+	}
+	if (status === 404) {
+		return "Загрузка базового прайс-листа сейчас недоступна. Данные сохранены — нажмите «Повторить».";
+	}
+	return "Не удалось загрузить базовый прайс-лист. Данные сохранены — нажмите «Повторить».";
 }
 
 function isClinicOperationalMode(val: unknown): val is ClinicOperationalMode {
@@ -299,11 +329,10 @@ export const useOnboardingStore = create<OnboardingState>()(
 			},
 
 			seedStarterPricelist: async () => {
-				const { selectedServiceCodes } = get();
 				set({ seedStatus: "seeding", submitError: null });
 
-				try {
-					const res = await fetch("/api/pricelist/seed-baseline-804n", {
+				const requestSeed = (url: string) =>
+					fetch(url, {
 						method: "POST",
 						headers: denteClinicalMutationHeaders({
 							"Content-Type": "application/json",
@@ -311,54 +340,70 @@ export const useOnboardingStore = create<OnboardingState>()(
 						}),
 						body: JSON.stringify({ replace: false }),
 					});
+
+				const applySeedSuccess = async (okRes: Response) => {
+					const raw: unknown = unwrapApiEnvelope(await okRes.json());
+					const count = readCreatedCount(raw);
+					if (count === null) {
+						const errText =
+							"Сервер не передал число загруженных услуг. Данные сохранены — проверьте прайс-лист или нажмите «Повторить».";
+						set({
+							seedStatus: "error",
+							seedCount: 0,
+							submitError: errText,
+						});
+						showToast(errText, "error");
+						return { success: false, count: 0 };
+					}
+					set({
+						seedStatus: "seeded",
+						seedCount: count,
+						submitError: null,
+					});
+					const msg =
+						count > 0
+							? `Загружен базовый прайс-лист (${countLabel(count, "услуга", "услуги", "услуг")})`
+							: "Базовые услуги уже есть в прайс-листе";
+					showToast(msg, "success");
+					return { success: true, count };
+				};
+
+				try {
+					let res = await requestSeed("/api/pricelist/seed-baseline-804n");
 
 					if (res.ok) {
-						const raw: unknown = unwrapApiEnvelope(await res.json());
-						const count = readCreatedCount(raw, selectedServiceCodes.length);
-						set({
-							seedStatus: "seeded",
-							seedCount: count,
-						});
-						showToast(`Базовый прейскурант успешно загружен (${count} услуг)`, "success");
-						return { success: true, count };
+						return await applySeedSuccess(res);
 					}
 
-					// Fallback to alternative seed endpoint
-					const fallbackRes = await fetch("/api/pricelist/seed", {
-						method: "POST",
-						headers: denteClinicalMutationHeaders({
-							"Content-Type": "application/json",
-							"Idempotency-Key": generateUuidV7(),
-						}),
-						body: JSON.stringify({ replace: false }),
-					});
-
-					if (fallbackRes.ok) {
-						const raw: unknown = unwrapApiEnvelope(await fallbackRes.json());
-						const count = readCreatedCount(raw, selectedServiceCodes.length);
-						set({
-							seedStatus: "seeded",
-							seedCount: count,
-						});
-						showToast(`Прейскурант успешно наполнен (${count} услуг)`, "success");
-						return { success: true, count };
+					if (res.status === 404) {
+						res = await requestSeed("/api/pricelist/seed");
+						if (res.ok) {
+							return await applySeedSuccess(res);
+						}
 					}
 
+					const serverMessage = await readApiErrorMessage(res, "");
+					const baseMessage = buildSeedErrorMessage(res.status);
+					const errorText = serverMessage
+						? `${serverMessage} Данные сохранены — нажмите «Повторить».`
+						: baseMessage;
 					set({
 						seedStatus: "error",
 						seedCount: 0,
-						submitError: "Не удалось загрузить стартовый прейскурант. Повторите попытку.",
+						submitError: errorText,
 					});
-					showToast("Не удалось загрузить стартовый прейскурант — проверьте подключение", "error");
+					showToast(errorText, "error");
 					return { success: false, count: 0 };
 				} catch (err) {
 					logger.warn("Pricelist seed network error:", err);
+					const errorText =
+						"Нет связи с сервером при загрузке прайс-листа. Данные сохранены — проверьте подключение и нажмите «Повторить».";
 					set({
 						seedStatus: "error",
 						seedCount: 0,
-						submitError: "Сетевая ошибка при загрузке прейскуранта.",
+						submitError: errorText,
 					});
-					showToast("Не удалось подключиться к серверу для загрузки прейскуранта", "error");
+					showToast(errorText, "error");
 					return { success: false, count: 0 };
 				}
 			},
@@ -442,7 +487,7 @@ export const useOnboardingStore = create<OnboardingState>()(
 						submitError: null,
 					});
 
-					showToast("Клиника успешно запущена! Добро пожаловать в DENTE CRM.", "success", 4000);
+					showToast("Клиника настроена и готова к работе.", "success", 4000);
 					return true;
 				} catch (error) {
 					const errorMsg = error instanceof Error ? error.message : "Не удалось сохранить настройки";

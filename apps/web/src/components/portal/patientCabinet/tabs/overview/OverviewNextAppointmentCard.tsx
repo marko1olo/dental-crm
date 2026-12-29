@@ -8,6 +8,7 @@ export interface OverviewNextAppointmentCardProps {
 	readonly appt: PatientAppointment;
 	readonly countdown: string | null;
 	readonly clinicPhone?: string | undefined;
+	readonly clinicTimezone?: string | null | undefined;
 	readonly onOpenSelfCheckin: () => void;
 	readonly onOpenReceptionQr: () => void;
 	readonly onOpenReschedule?: (() => void) | undefined;
@@ -17,6 +18,7 @@ export const OverviewNextAppointmentCard: React.FC<OverviewNextAppointmentCardPr
 	appt,
 	countdown,
 	clinicPhone,
+	clinicTimezone,
 	onOpenSelfCheckin,
 	onOpenReceptionQr,
 	onOpenReschedule,
@@ -87,7 +89,7 @@ export const OverviewNextAppointmentCard: React.FC<OverviewNextAppointmentCardPr
 					onOpenReschedule={onOpenReschedule}
 				/>
 
-				<OverviewCalendarButtons appt={appt} />
+				<OverviewCalendarButtons appt={appt} clinicTimezone={clinicTimezone} clinicPhone={clinicPhone} />
 			</div>
 		</div>
 	);

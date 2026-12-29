@@ -82,7 +82,7 @@ describe("Clinical Templates & SOAP Protocol Synchronization (clinicalSoapTempla
 			assert.match(soap.treatmentDescription, /наложение узловых швов/i);
 		});
 
-		it("Hygiene (K05.0): includes ultrasonic scaling, Air-Flow polishing, fluoridation", () => {
+		it("Hygiene (K05.0): includes ultrasonic scaling, air-abrasive polishing, fluoridation", () => {
 			const soap = generateSoapFromOdontogramFinding({
 				toothNumber: 11,
 				state: "Hygiene",
@@ -90,7 +90,8 @@ describe("Clinical Templates & SOAP Protocol Synchronization (clinicalSoapTempla
 
 			assert.equal(soap.diagnosisIcd10, "K05.0");
 			assert.match(soap.treatmentDescription, /Ультразвуковой скейлинг/i);
-			assert.match(soap.treatmentDescription, /Air-Flow.*глицин.*эритритол/i);
+			assert.match(soap.treatmentDescription, /воздушно-абразивным аппаратом.*глицин\/эритритол/i);
+			assert.equal(/Air-Flow/i.test(soap.treatmentDescription), false);
 			assert.match(soap.treatmentDescription, /фторсодержащим лаком/i);
 		});
 	});

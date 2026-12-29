@@ -34,8 +34,17 @@ import type {
 	PatientAppointment,
 	PatientPersonalCabinetData,
 } from "../patientCabinetEngine";
-import { formatRussianDateIso, formatRubles, getPortalClinicTodayYmd } from "../patientCabinetEngine";
-import { getAppointmentCalendarDates } from "./OverviewTab";
+import {
+	downloadIcsCalendarFile,
+	formatRussianDateIso,
+	formatRubles,
+	getPortalClinicTodayYmd,
+	resolveAppointmentInstantRange,
+} from "../patientCabinetEngine";
+import {
+	generateGoogleCalendarUrl,
+	generateYandexCalendarUrl,
+} from "../../../booking/engine/bookingCalendarExportUtils";
 import { DenteButton } from "../../../ui/DenteButton";
 import { DenteInput } from "../../../ui/DenteInput";
 import { DenteSegmented } from "../../../ui/DenteSegmented";
@@ -126,34 +135,59 @@ export const AppointmentsTab: React.FC<AppointmentsTabProps> = ({
 	}, [filter, upcomingAppointments, pastAppointments]);
 
 	const handleExportIcs = useCallback((apt: PatientAppointment) => {
-		const calDates = getAppointmentCalendarDates(apt.dateIso, apt.timeRu);
-		const ics = `BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//DENTE Dental CRM//Patient Cabinet//RU\r\nCALSCALE:GREGORIAN\r\nMETHOD:PUBLISH\r\nBEGIN:VEVENT\r\nUID:dente-appt-${apt.id}-${Date.now()}@dente.ru\r\nDTSTAMP:${new Date().toISOString().replace(/[-:]/g, "").slice(0, 15)}Z\r\nDTSTART:${calDates.startCompact}\r\nDTEND:${calDates.endCompact}\r\nSUMMARY:Прием в DENTE: ${apt.doctorName}\r\nDESCRIPTION:Процедура: ${apt.titleRu}\\nКлиника: ${apt.clinicName}, ${apt.roomNumber}\\nАдрес: ${apt.clinicAddressRu}\r\nLOCATION:${apt.clinicName}, ${apt.roomNumber}\r\nSTATUS:CONFIRMED\r\nBEGIN:VALARM\r\nTRIGGER:-PT2H\r\nACTION:DISPLAY\r\nDESCRIPTION:Напоминание о приеме в клинике DENTE через 2 часа\r\nEND:VALARM\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n`;
-
-		const blob = new Blob([ics], { type: "text/calendar;charset=utf-8" });
-		const url = URL.createObjectURL(blob);
-		const a = document.createElement("a");
-		a.href = url;
-		a.download = `Dente_Appointment_${apt.dateIso.slice(0, 10)}.ics`;
-		a.click();
-		URL.revokeObjectURL(url);
+		downloadIcsCalendarFile(apt, apt.clinicAddressRu, data.clinicInfo?.phone, data.clinicInfo?.timezone);
 		onShowToast?.("Файл iCal (.ics) сформирован");
-	}, [onShowToast]);
+	}, [data.clinicInfo?.phone, data.clinicInfo?.timezone, onShowToast]);
 
 	const handleExportGoogle = useCallback((apt: PatientAppointment) => {
-		const calDates = getAppointmentCalendarDates(apt.dateIso, apt.timeRu);
-		const title = encodeURIComponent(`Прием в DENTE: ${apt.doctorName}`);
-		const details = encodeURIComponent(`Процедура: ${apt.titleRu}\nКлиника: ${apt.clinicName}, ${apt.roomNumber}\nАдрес: ${apt.clinicAddressRu}`);
-		const location = encodeURIComponent(`${apt.clinicName}, ${apt.roomNumber}`);
-		window.open(`https://calendar.google.com/calendar/render?action=TEMPLATE&text=${title}&dates=${calDates.startCompact}/${calDates.endCompact}&details=${details}&location=${location}`, "_blank");
-	}, []);
+		const range = resolveAppointmentInstantRange(apt, data.clinicInfo?.timezone, 60);
+		const cleanDoctor = (apt.doctorName || "").trim();
+		const cleanTitle = (apt.titleRu || "").trim();
+		const cleanClinic = (apt.clinicName || "").trim();
+		const cleanAddress = (apt.clinicAddressRu || "").trim();
+		const cleanRoom = (apt.roomNumber || "").trim();
+		const location = [cleanClinic, cleanAddress, cleanRoom].filter(Boolean).join(", ");
+		const description = [
+			cleanTitle ? `Процедура: ${cleanTitle}` : "",
+			cleanDoctor ? `Врач: ${cleanDoctor}` : "",
+			location ? `Адрес: ${location}` : "",
+		]
+			.filter(Boolean)
+			.join("\n");
+		const url = generateGoogleCalendarUrl({
+			title: cleanDoctor ? `Приём у стоматолога: ${cleanDoctor}` : "Приём у стоматолога",
+			description,
+			location,
+			startsAt: range.startsAtIso,
+			endsAt: range.endsAtIso,
+		});
+		window.open(url, "_blank", "noopener,noreferrer");
+	}, [data.clinicInfo?.timezone]);
 
 	const handleExportYandex = useCallback((apt: PatientAppointment) => {
-		const calDates = getAppointmentCalendarDates(apt.dateIso, apt.timeRu);
-		const name = encodeURIComponent(`Прием в DENTE: ${apt.doctorName}`);
-		const desc = encodeURIComponent(`Процедура: ${apt.titleRu}\nКлиника: ${apt.clinicName}, ${apt.roomNumber}\nАдрес: ${apt.clinicAddressRu}`);
-		const location = encodeURIComponent(`${apt.clinicName}, ${apt.roomNumber}`);
-		window.open(`https://calendar.yandex.ru/event/new?name=${name}&start_ts=${calDates.startYandex}&end_ts=${calDates.endYandex}&description=${desc}&location=${location}`, "_blank");
-	}, []);
+		const range = resolveAppointmentInstantRange(apt, data.clinicInfo?.timezone, 60);
+		const cleanDoctor = (apt.doctorName || "").trim();
+		const cleanTitle = (apt.titleRu || "").trim();
+		const cleanClinic = (apt.clinicName || "").trim();
+		const cleanAddress = (apt.clinicAddressRu || "").trim();
+		const cleanRoom = (apt.roomNumber || "").trim();
+		const location = [cleanClinic, cleanAddress, cleanRoom].filter(Boolean).join(", ");
+		const description = [
+			cleanTitle ? `Процедура: ${cleanTitle}` : "",
+			cleanDoctor ? `Врач: ${cleanDoctor}` : "",
+			location ? `Адрес: ${location}` : "",
+		]
+			.filter(Boolean)
+			.join("\n");
+		const url = generateYandexCalendarUrl({
+			title: cleanDoctor ? `Приём у стоматолога: ${cleanDoctor}` : "Приём у стоматолога",
+			description,
+			location,
+			startsAt: range.startsAtIso,
+			endsAt: range.endsAtIso,
+		});
+		window.open(url, "_blank", "noopener,noreferrer");
+	}, [data.clinicInfo?.timezone]);
 
 	const handleConfirmCancellation = useCallback((aptId: string) => {
 		const fullReason = cancellationNote.trim() ? `${selectedReason}: ${cancellationNote.trim()}` : selectedReason;

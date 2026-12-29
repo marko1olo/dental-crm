@@ -7,10 +7,93 @@
  * - Каталог клинических кейсов «До / После» (виниры, отбеливание, имплантация)
  */
 
-import { getClinicWallClockParts } from "@dental/shared/time/clinicTime";
+import { escapeIcalText, foldIcalLine } from "@dental/shared/schedule";
+import { getClinicDayBoundsUtc, getClinicWallClockParts } from "@dental/shared/time/clinicTime";
 import { clientLogger } from "../../../services/logging/clientLogger";
+import { buildIcsEventUid, formatIcsDate } from "../../../utils/formatters";
 import type { PatientAppointment } from "./patientCabinetEngine.js";
 import { getPortalClinicTodayYmd, resolvePortalClinicTimeZone } from "./patientCabinetEngine.js";
+
+function parseStrictBoundedInt(raw: string | undefined, min: number, max: number): number | null {
+	if (!raw) return null;
+	const trimmed = raw.trim();
+	if (!/^\d+$/.test(trimmed)) return null;
+	const value = Number.parseInt(trimmed, 10);
+	if (!Number.isSafeInteger(value) || value < min || value > max) return null;
+	return value;
+}
+
+export function resolveAppointmentInstantRange(
+	appointment: Pick<PatientAppointment, "dateIso" | "timeRu">,
+	clinicTimezone?: string | null,
+	durationMinutes = 60,
+): { startsAtIso: string; endsAtIso: string; dateYmd: string; timeLabel: string } {
+	const clinicTz = resolvePortalClinicTimeZone(clinicTimezone);
+	const rawDate = (appointment.dateIso || "").trim();
+	const rawTimeInput = (appointment.timeRu || "").trim();
+
+	if (rawDate.includes("T")) {
+		const parsedStart = new Date(rawDate);
+		if (!Number.isNaN(parsedStart.getTime())) {
+			const safeDuration = Number.isFinite(durationMinutes) && durationMinutes > 0 ? durationMinutes : 60;
+			const parsedEnd = new Date(parsedStart.getTime() + safeDuration * 60_000);
+			const wall = getClinicWallClockParts(parsedStart, clinicTz);
+			const dateYmd = `${String(wall.year).padStart(4, "0")}-${String(wall.month).padStart(2, "0")}-${String(wall.day).padStart(2, "0")}`;
+			const timeLabel = `${String(wall.hour).padStart(2, "0")}-${String(wall.minute).padStart(2, "0")}`;
+			return { startsAtIso: parsedStart.toISOString(), endsAtIso: parsedEnd.toISOString(), dateYmd, timeLabel };
+		}
+	}
+
+	const fallbackYmd = getPortalClinicTodayYmd(clinicTz);
+	const isoDateMatch = /^(\d{4})-(\d{2})-(\d{2})/.exec(rawDate);
+	let dateYmd = fallbackYmd;
+	if (isoDateMatch) {
+		const y = parseStrictBoundedInt(isoDateMatch[1], 1970, 2100);
+		const m = parseStrictBoundedInt(isoDateMatch[2], 1, 12);
+		const d = parseStrictBoundedInt(isoDateMatch[3], 1, 31);
+		if (y !== null && m !== null && d !== null) {
+			const probe = new Date(Date.UTC(y, m - 1, d));
+			if (probe.getUTCFullYear() === y && probe.getUTCMonth() === m - 1 && probe.getUTCDate() === d) {
+				dateYmd = `${String(y).padStart(4, "0")}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+			}
+		}
+	}
+
+	let startTimeToken = rawTimeInput;
+	let resolvedDuration = Number.isFinite(durationMinutes) && durationMinutes > 0 ? durationMinutes : 60;
+	if (rawTimeInput.includes("-")) {
+		const [startPart, endPart] = rawTimeInput.split("-");
+		startTimeToken = (startPart ?? "").trim();
+		if (endPart?.trim()) {
+			const [sHStr, sMStr] = startTimeToken.split(":");
+			const [eHStr, eMStr] = endPart.trim().split(":");
+			const sH = parseStrictBoundedInt(sHStr, 0, 23);
+			const sM = parseStrictBoundedInt(sMStr, 0, 59);
+			const eH = parseStrictBoundedInt(eHStr, 0, 23);
+			const eM = parseStrictBoundedInt(eMStr, 0, 59);
+			if (sH !== null && sM !== null && eH !== null && eM !== null) {
+				const diff = eH * 60 + eM - (sH * 60 + sM);
+				if (diff > 0) resolvedDuration = diff;
+			}
+		}
+	}
+
+	const [hStr, mStr] = startTimeToken.split(":");
+	const hour = parseStrictBoundedInt(hStr, 0, 23) ?? 9;
+	const minute = parseStrictBoundedInt(mStr, 0, 59) ?? 0;
+
+	const { startUtc } = getClinicDayBoundsUtc(dateYmd, clinicTz);
+	const startsAt = new Date(startUtc.getTime() + (hour * 60 + minute) * 60_000);
+	const endsAt = new Date(startsAt.getTime() + resolvedDuration * 60_000);
+	const timeLabel = `${String(hour).padStart(2, "0")}-${String(minute).padStart(2, "0")}`;
+
+	return {
+		startsAtIso: startsAt.toISOString(),
+		endsAtIso: endsAt.toISOString(),
+		dateYmd,
+		timeLabel,
+	};
+}
 
 // ============================================================================
 // MOBILE APPOINTMENT UTILITIES (iCALENDAR .ICS & YANDEX MAPS ROUTING)
@@ -23,47 +106,52 @@ export function generateIcsCalendarFile(
 	appointment: PatientAppointment,
 	clinicAddress = "",
 	clinicPhone = "",
+	clinicTimezone?: string | null,
+	domainOrOrigin?: string | null,
 ): { fileName: string; icsContent: string } {
-	const clinicTz = resolvePortalClinicTimeZone();
-	const fallbackTodayParts = getClinicWallClockParts(new Date(), clinicTz);
-	const todayIso = getPortalClinicTodayYmd(clinicTz);
-	const dateParts = (appointment.dateIso || todayIso).split("-");
-	const timeParts = (appointment.timeRu || "14:30").split(":");
-	const year = parseInt(dateParts[0] || String(fallbackTodayParts.year), 10);
-	const month = parseInt(dateParts[1] || String(fallbackTodayParts.month).padStart(2, "0"), 10);
-	const day = parseInt(dateParts[2] || String(fallbackTodayParts.day).padStart(2, "0"), 10);
-	const hour = parseInt(timeParts[0] || "14", 10);
-	const minute = parseInt(timeParts[1] || "30", 10);
+	const { startsAtIso, endsAtIso, dateYmd, timeLabel } = resolveAppointmentInstantRange(
+		appointment,
+		clinicTimezone,
+		60,
+	);
+	const dtStart = formatIcsDate(startsAtIso);
+	const dtEnd = formatIcsDate(endsAtIso);
+	const dtStamp = formatIcsDate(new Date());
 
-	const pad = (n: number) => n.toString().padStart(2, "0");
-	const dtStart = `${year}${pad(month)}${pad(day)}T${pad(hour)}${pad(minute)}00`;
+	const cleanTitle = (appointment.titleRu || "").trim();
+	const cleanClinicName = (appointment.clinicName || "").trim();
+	const cleanAddress = (appointment.clinicAddressRu || clinicAddress || "").trim();
+	const cleanRoom = (appointment.roomNumber || "").trim();
+	const cleanDoctorName = (appointment.doctorName || "").trim();
+	const cleanDoctorSpec = (appointment.doctorSpecialtyRu || "").trim();
 
-	const endHour = hour + Math.floor((minute + 60) / 60);
-	const endMinute = (minute + 60) % 60;
-	const dtEnd = `${year}${pad(month)}${pad(day)}T${pad(endHour)}${pad(endMinute)}00`;
-	const dtStamp = new Date().toISOString().replace(/[-:]/g, "").split(".")[0] + "Z";
-	const uid = `dente-appt-${appointment.id}-${year}${pad(month)}${pad(day)}@dente.ru`;
-
-	const summary = `Прием в клинике: ${appointment.titleRu}`;
-	const location = appointment.clinicAddressRu || clinicAddress || appointment.clinicName || "";
-	const doctorLabel = [
-		appointment.doctorName.trim(),
-		appointment.doctorSpecialtyRu.trim() ? `(${appointment.doctorSpecialtyRu.trim()})` : "",
-	]
+	const summary = cleanTitle ? `Приём у стоматолога: ${cleanTitle}` : "Приём у стоматолога";
+	const location = [cleanClinicName, cleanAddress, cleanRoom].filter(Boolean).join(", ");
+	const doctorLabel = [cleanDoctorName, cleanDoctorSpec ? `(${cleanDoctorSpec})` : ""]
 		.filter(Boolean)
 		.join(" ");
 	const descParts = [
+		cleanTitle ? `Процедура: ${cleanTitle}` : "",
 		doctorLabel ? `Врач: ${doctorLabel}` : "",
-		appointment.roomNumber ? `Кабинет: ${appointment.roomNumber}` : "",
+		cleanRoom ? `Кабинет: ${cleanRoom}` : "",
 		location ? `Адрес: ${location}` : "",
-		clinicPhone ? `Телефон: ${clinicPhone}` : "",
+		clinicPhone.trim() ? `Телефон: ${clinicPhone.trim()}` : "",
 	].filter(Boolean);
-	const description = descParts.join("\\n");
+	const description = descParts.join("\n");
+	const alarmDescription = cleanClinicName
+		? `Напоминание о приёме в клинике ${cleanClinicName} через 2 часа`
+		: "Напоминание о приёме у стоматолога через 2 часа";
+
+	const uid = buildIcsEventUid({
+		seed: `${appointment.id || ""}|${startsAtIso}|${endsAtIso}|${summary}|${location}`,
+		stableId: appointment.id || undefined,
+		domainOrOrigin,
+	});
 
 	const icsContent = [
 		"BEGIN:VCALENDAR",
 		"VERSION:2.0",
-		"PRODID:-//DENTE Dental CRM//Patient Portal//RU",
+		"PRODID:-//Dental Clinic//Patient Portal//RU",
 		"CALSCALE:GREGORIAN",
 		"METHOD:PUBLISH",
 		"BEGIN:VEVENT",
@@ -71,20 +159,22 @@ export function generateIcsCalendarFile(
 		`DTSTAMP:${dtStamp}`,
 		`DTSTART:${dtStart}`,
 		`DTEND:${dtEnd}`,
-		`SUMMARY:${summary}`,
-		`DESCRIPTION:${description}`,
-		`LOCATION:${location}`,
+		`SUMMARY:${escapeIcalText(summary)}`,
+		`DESCRIPTION:${escapeIcalText(description)}`,
+		...(location ? [`LOCATION:${escapeIcalText(location)}`] : []),
 		"STATUS:CONFIRMED",
 		"BEGIN:VALARM",
 		"TRIGGER:-PT2H",
 		"ACTION:DISPLAY",
-		"DESCRIPTION:Напоминание о приеме в клинике DENTE через 2 часа",
+		`DESCRIPTION:${escapeIcalText(alarmDescription)}`,
 		"END:VALARM",
 		"END:VEVENT",
 		"END:VCALENDAR",
-	].join("\r\n");
+	]
+		.map((line) => foldIcalLine(line))
+		.join("\r\n");
 
-	const fileName = `DENTE_Priyom_${appointment.dateIso}_${appointment.timeRu.replace(":", "-")}.ics`;
+	const fileName = `appointment-${dateYmd}-${timeLabel}.ics`;
 	return { fileName, icsContent };
 }
 
@@ -94,21 +184,35 @@ export function generateIcsCalendarFile(
 export function downloadIcsCalendarFile(
 	appointment: PatientAppointment,
 	clinicAddress?: string,
+	clinicPhone?: string,
+	clinicTimezone?: string | null,
+	domainOrOrigin?: string | null,
 ): void {
 	if (typeof window === "undefined" || typeof document === "undefined") return;
+	let url: string | null = null;
+	let link: HTMLAnchorElement | null = null;
 	try {
-		const { fileName, icsContent } = generateIcsCalendarFile(appointment, clinicAddress);
+		const { fileName, icsContent } = generateIcsCalendarFile(
+			appointment,
+			clinicAddress,
+			clinicPhone,
+			clinicTimezone,
+			domainOrOrigin,
+		);
 		const blob = new Blob([icsContent], { type: "text/calendar;charset=utf-8" });
-		const url = URL.createObjectURL(blob);
-		const link = document.createElement("a");
+		url = URL.createObjectURL(blob);
+		link = document.createElement("a");
 		link.href = url;
 		link.download = fileName;
 		document.body.appendChild(link);
 		link.click();
-		document.body.removeChild(link);
-		setTimeout(() => URL.revokeObjectURL(url), 5000);
 	} catch (e) {
 		clientLogger.error("Failed to download .ics calendar file:", e);
+	} finally {
+		link?.remove();
+		if (url) {
+			URL.revokeObjectURL(url);
+		}
 	}
 }
 
