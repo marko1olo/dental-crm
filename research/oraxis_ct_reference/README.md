@@ -92,6 +92,15 @@
 
 ---
 
-## 7. Сравнительная опись UI `0.4.9–0.4.12` и волны DENTE X-Ray (`08AA`)
+## 7. Сравнительная опись UI `0.4.9–0.4.12`, статус `12 → 0` MIT `.pyd` и волны DENTE X-Ray (`08AA`, `2026-12-29`, `HEAD = 7cbdac8ec5`)
 
-- Полная дословная опись **всех 12 скриншотов и релиз-нотов `Oraxis CT 0.4.9–0.4.12`** (меню `Файл ▾`, левая рейка `С/П` + `Измерения D/A/R/P/T/G/V`, `Панорама`, `ВНЧС 9+9`, `Вторая КТ для сравнения`, `3D ViewCube`, `Своя / Окно / Качество изображения`, `Сообщить о проблеме` + анти-паттерн маскота/шеринга) и боевая дорожная карта волн **`W0..W8`** зафиксированы в [`08AA_ORAXIS_CT_BENCHMARK_VERBATIM_UI_SPEC_AND_XRAY_WAVES.md`](../../.agents/architecture/v2-horizon/08AA_ORAXIS_CT_BENCHMARK_VERBATIM_UI_SPEC_AND_XRAY_WAVES.md).
+- Полная дословная опись **всех 12 скриншотов и релиз-нотов `Oraxis CT 0.4.9–0.4.12`** (меню `Файл ▾`, левая рейка `С/П` + `Измерения D/A/R/P/T/G/V`, `Панорама`, `ВНЧС 9+9`, `Вторая КТ для сравнения`, `3D ViewCube`, `Своя / Окно / Качество изображения`, `Сообщить о проблеме` + анти-паттерн маскота/шеринга) и дорожная карта волн **`W0..W8`** зафиксированы в [`08AA_ORAXIS_CT_BENCHMARK_VERBATIM_UI_SPEC_AND_XRAY_WAVES.md`](../../.agents/architecture/v2-horizon/08AA_ORAXIS_CT_BENCHMARK_VERBATIM_UI_SPEC_AND_XRAY_WAVES.md).
+- **Полнота статического разбора MIT `.pyd`:** **`12 → 0` неизученных** незашифрованных модулей (`ee1c480513`, [`airway_server_anon_mesh_updates_spec.md`](./extracted_specs/airway_server_anon_mesh_updates_spec.md): `airway`, `server`, `anon`, `exchange`, `pdfimg`, `mesh`, `meshio_min`, `oxupdates`, `oxprograms`, `progress`, `files`, `res`).
+- **`4` закоммиченных порта ядра в боевой `apps/web/src/components/radiology/` (`2026-12-29`):**
+  1. **`5fb804e305`** — `cmp3d` (`6→1.5 мм` P2P ICP `det=+1`, Huber-NCC, `6D KDTree`, `STABLE/jaw_bone/chin`, Shepperd `move()`, `152-ФЗ`).
+  2. **`7320865ae5`** — `cephoutline` (`21`-срезовый 3D-силуэт, `_more_soft`, `Rocabado`, `28` 2D + `90` 3D SD, `LR=4.5 мм`, `NOTE_DOUBT`).
+  3. **`a777e75dd4`** — `teethaxes` (SSOT `cbctToothAnthropometry`, `ORAXIS_POLAR_LEAN.lower`, аффинный порог металла, `3D EDT <= 1.5 мм`, `reversedArchDirection`/`kXY`/`kZ`).
+  4. **`35604f0387`** — `mandible/align/nerve/RST0..7` (JPEG `RST0..RST7` + ECS stuffing guard, 3D сегментация нижней челюсти `occlusal_3d`, `binary3d` + выравнивание Франкфурта, Viterbi 8-ray канал).
+- **UI-волны `08AA` в `origin/main`:** `W1` (`7cbdac8ec5`, хвост проводки в `CbctMprGridWorkspaceRenderer.tsx:247`), `W2` (`bb59fd0858`), `W3` (`e00f0dcc50`), `W4` (`fcfe4dc631`), `W5` (`adefae83b0`), `W6–W8` (`0407f7f18a`); `W0` (`9398a825`, `11/11` КТ, `matched nativePxMm`, ждёт `flash`-критика).
+- **Открытый P0 `152-ФЗ` (вскрыт `ee1c480513`):** `(0008,1048)` `PhysiciansOfRecord` / SQ / `(0028,0301)` `BurnedInAnnotation` в `dicomAnonymizer.ts:93-116`; `CbctHeaderBar.tsx:170-179` («Копия КТ без имени» зовёт `runNiftiVolumeExport()` вместо обезличенного DICOM); `studiesFileStreamHandler.ts:476-482` (`readFile > 32 МБ` → `413`).
+- **Граница лицензии и `oxseal`:** исследовались исключительно незашифрованные MIT-модули (`SHA-256: af71f999...`); **`oxseal` (и `oxguard`/`web.oxs`) нами НЕ расшифровывались и НЕ обходились** — по фронтенду ждём вытащенный код от владельца.

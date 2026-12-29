@@ -1,6 +1,7 @@
 # 🚀 DENTE CRM — Стратегическая Архитектура Будущего (`PILOT-0` → `Horizon v3 ROI` → `Horizon v4 2027–2028`)
 
-> **Дата составления:** `2026-12-09` | **Актуализация среза:** `2026-12-27` (`HEAD = 17636c9f4f`, ветка `main`, `DDL 0359 APPLIED`)
+> **Дата составления:** `2026-12-09` | **Актуализация среза:** `2026-12-29` (`HEAD = 7cbdac8ec5`, ветка `main`, `DDL 0364 APPLIED`)
+> **Актуальный указатель (`2026-12-29`):** поэкранное превосходство КЛКТ/X-Ray оформлено в [`08AA_ORAXIS_CT_BENCHMARK_VERBATIM_UI_SPEC_AND_XRAY_WAVES.md`](./08AA_ORAXIS_CT_BENCHMARK_VERBATIM_UI_SPEC_AND_XRAY_WAVES.md) (`W1..W8` + `4` порта MIT-ядра Oraxis + `12→0` неизученных `.pyd` в `main`, `W0` `9398a825` ждёт `flash`-критика). Активный P0 DDL-блокер — **`ROT-DDL-0365`** (`17/338` PK, `42P10` на `egisz_outbox` + `DENTETB2` restore, ждёт ОК владельца; см. [`SYSTEMIC_ROT_RATCHET.md`](../../../SYSTEMIC_ROT_RATCHET.md)).
 > **Свежий прогресс к `2026-12-27` (проверено по `git log` и `00_MASTER_EXECUTION_ORDER.md`):**
 > - **Локализация:** `7` локалей (`ru-RU`, `en-US`, `de-DE`, `kk-KZ`, `uz-Latn-UZ`, `ar-AE` RTL, **`es-ES`**), `70` ns, `6 664` ключей, `7 434` ICU-проверок, сквозной `ClinicLocaleCode` SSOT (SMS/WA/EUR).
 > - **Безопасность, касса и миграция:** `8/8` облачных ККТ fail-closed, `26/26` Vault fail-closed на ошибке расшифровки, потоковый CLI `electron/bin/dente-migrate.cjs` (`DENTEMIG`, `0` `readFileSync`), `0/0` `804н` AST (`FAKE=0 / SEMANTIC=0`), `0/0` `ROT-034 v2` (`TOTAL_TRUE_ZERO=0`), честный `wsPubSubConnected` в `/api/health`.

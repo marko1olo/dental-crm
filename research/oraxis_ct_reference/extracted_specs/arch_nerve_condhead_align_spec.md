@@ -150,3 +150,13 @@ SPDX-License-Identifier: MIT | Copyright (c) 2026 Vladislav Fisenko, Yuri Ponyk 
 | `align.pyd` | `mpr/cbctHeadMidlineAlign.ts` | Закрыта база (2D-проекция `<=128`) | **Ценно:** переход от 2D-проекции к **3D бинарной дилатации кости** (`step=2мм`, `default_rng(0)`, `size>=500`) + явный учёт `PoL/PoR` + `OrL/OrR` (плоскость Франкфурта) |
 | `condhead.pyd` | `mpr/cbctTmjCondyleMath.ts` | Закрыт BFS + лучи AJS/SJS/PJS | **КРИТИЧЕСКАЯ ДЫРА**: у нас обычный BFS-рост, который легко «утекает» в суставную ямку при узкой щели; у Oraxis — `watershed` с порогом щели **`SLIT = 0.9` мм**, `STEP = 0.3` мм, `BLUR = 0.4`, `ROUND = 0.56` и проверкой `HOLE`/`THIN` |
 | `nerve.pyd` | `mpr/cbctNerveAutoPath.ts` (A* + кольцо) + `fastMarchingNerve.ts` | Хорошо закрыто | **Ценно:** дешёвый **8-лучевой детектор кольца** (`45°`) + 2D DP-трассировка Витерби с `gaussian_filter(5.0)`/`(1.0)` и отсечением корней зубов (`binary_dilation(4)`) + сглаживание `sigma=2.0/3.0` |
+
+---
+
+## 6. Факт-апдейт после портов `35604f0387` / `bb59fd0858` и прогона `08AA-W0` (`2026-12-29`)
+- **Перенесено в боевой код:**
+  - `condhead.pyd` (`SLIT=0.9`, `arch.condyles`, `9+9` косых `0,00/2,00 мм` + `0.4.12` 3 ракурса `posterior`) → ✅ **`bb59fd0858`** (`08AA-W2`).
+  - `align.pyd` (`binary3d` + плоскость Франкфурта `cbctHeadAlign3dFrankfurt.ts`) и `nerve.pyd` (8-лучевой Витерби-канал `cbctNerveAutoPath.ts`) + `mandible` (`occlusal_3d` `cbctMandibleSegmentation.ts`) + JPEG `RST0..RST7` → ✅ **`35604f0387`**.
+- **Выводы `08AA-W0` (`9398a825`, `cbct_v4_ab_lab/ablation_oraxis_arch_pano/`, `11/11` КТ, `globalMaxRssMb=848.5 MB`, ждёт `flash`-критика):**
+  - На совмещённом `nativePx` (после снятия конфаунда `M3b_018` `2.49–8.54×`): `M0` (`lapR=25.57, p50=81.73, clipHi=0%`) vs `M2` (`11.45, 43.09, halo=3.74%`) vs `M3_arch` (`11.06, 46.00, clipLo=11.18% vs 15.17%, halo=4.00%`) vs `M4` (`10.71, 48.09`) vs `M4_p99` (`14.58, 61.82, clipHi=0.83%`).
+  - **Ограничения `arch.pyd`, требующие guard:** на `CT9` недооценена получелюсть (`93.4 → 51.7 мм`), на `CT11` оба флага `ramusR/L = false`.

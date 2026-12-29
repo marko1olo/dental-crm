@@ -1,6 +1,9 @@
 # 💻 CLI Commands, Smoke Tests & Test Suite Architecture
 
-> **Срез синхронизации `2026-12-29` (`HEAD = 53503f2cf8`, Batch 11: `263b1bab8b` + `d8d979a522` + `c0522137a6` + `53503f2cf8` + Batch 10):**
+> **Срез синхронизации `2026-12-29` (`HEAD = d016582b0d`, `check-migration-drift` + `08AA` + `Batch 11`):**
+> - **✅ `d016582b0d` (`scripts/check-migration-drift.mjs` + тест, `1886 ms`, `5/5 ×2`, `3/3 mut`, `205/205`):** ловит новые таблицы без `PK`, missing `UNIQUE` и невалидные `ON CONFLICT` таргеты (`EXIT 1`), предупреждает о `17` legacy PK + `4` UNIQUE до `ROT-DDL-0365` (FK-гард пока в бэклоге).
+> - **✅ `bf519632df`:** **`phantom-actor-fallback = 0`** (старый блокер `4 > 2` в `scripts/tests/quality-ratchet.test.mjs:360` снят).
+> - **✅ `b27bdd69a3`:** `payrollLaborCode137AndWarranty6G`, `doctorPayrollPieceRate`, `payrollCalculationsRealDb`, `clinicRolesAndAccountantE2E` (`×2 PASS`, `7/7 mut`).
 > - **✅ `c0522137a6` (`scheduleMutationGuard`, 2FP снос, parity `derInt`):**
 >   * Обновлён контракт **`apps/api/src/tests/routes/scheduleMutationGuard.test.ts`** (`POST /api/appointments`: `401 / 403 / 400 / ok`).
 >   * **`git rm apps/web/src/components/inventory/__tests__/autoBomShiftCloseDisposal.test.ts`** (2FP-снос мёртвого теста).
@@ -8,7 +11,7 @@
 > - **✅ `53503f2cf8` + `2da1607bd0` (очистка остатков `vitest`):** удалены `apps/web/src/types/vitest.d.ts` (`2da1607bd0`), `312`-строчный `vitest`-шим в `apps/web/testCssStub.mjs` (`-312` строк) и правило `/vitest\.d\.ts$/` в `scripts/lib/code-health-ast.mjs` (`53503f2cf8`).
 > - **✅ `d8d979a522`:** починен `apps/api/src/tests/dicom/picassoIngestStress.test.ts` (mock `orderBy` + 4D тест), выровнены `documentsSSOTSuite`, `documentsStudioSSOT`, `hardcodedYearsAndFakeInnRegression` (`7 suites ×2, 5/5 mut`).
 > - **🟡 Открытые тестовые/инфра хвосты (`2026-12-29`):**
->   * **`scripts/tests/quality-ratchet.test.mjs:360`** падает из-за `phantom-actor-fallback: 4 > 2` (`postOpEmergencyWizard.ts:184`, `ImplantPassportCard.tsx:186,189`, `OrthopedicPassportA4Modal.tsx:41`).
+>   * *(Закрыто в `bf519632df`: `phantom-actor-fallback = 0`, блокер `quality-ratchet.test.mjs:360` снят.)*
 >   * **`scripts/check-encoding.mjs:371`** поддерживает только `--staged`, НЕ поддерживает `--files` (в работе `ac0df818`).
 >   * **`apps/web/src/components/finance/__tests__/cashierSSOTSuite.test.tsx`** — **`14/18`** (`4` падения устаревших ассертов в HEAD: `#3` checkout heading, `#11` `generateFiscalTapeText`, `#13` `"Оплатить и напечатать чек"`, `#15` `"Студия кассы и чеков"`).
 >
