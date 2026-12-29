@@ -43,6 +43,7 @@ import {
 	separateMandibleDraftMask,
 	type EncodedBinaryMaskPayload,
 } from "./cbctMandibleMaskCodec";
+import { segmentMandible3D } from "./mandible/cbctMandibleSegmentation";
 import { sanitizePayload, sanitizeString } from "@dental/shared/logging";
 import { scrubFrictionText } from "../../../services/telemetry/zeroPhiFrictionTracker";
 import {
@@ -994,6 +995,7 @@ export function runTmjCondyleCheck(
 export const DEFAULT_MANDIBLE_TARGET_VOXELS = 1_500_000;
 
 export interface MandibleDraftIsolationOptions {
+	readonly mode?: "draft" | "occlusal_3d" | undefined;
 	readonly signal?: AbortSignal | undefined;
 	readonly maxVoxels?: number | undefined;
 	readonly targetVoxels?: number | undefined;
@@ -1152,6 +1154,74 @@ export function runMandibleDraftIsolation(
 			: Number.isFinite(levels.metal) && levels.metal > boneThreshold
 				? levels.metal
 				: undefined;
+
+	if (options?.mode === "occlusal_3d") {
+		const occRes = segmentMandible3D(
+			{
+				data: workingData,
+				dimensions: workingDim,
+				spacingMm: {
+					x: (Number.isFinite(volume.spacingMm.x) && volume.spacingMm.x > 0 ? volume.spacingMm.x : 1) * strideUsed,
+					y: (Number.isFinite(volume.spacingMm.y) && volume.spacingMm.y > 0 ? volume.spacingMm.y : 1) * strideUsed,
+					z: (Number.isFinite(volume.spacingMm.z) && volume.spacingMm.z > 0 ? volume.spacingMm.z : 1) * strideUsed,
+				},
+				originMm: volume.originMm,
+				isCalibrated: volume.isCalibrated,
+				minHU: volume.minHU,
+				maxHU: volume.maxHU,
+			},
+			{
+				thresholds: {
+					bone: boneThreshold,
+					...(Number.isFinite(levels.teeth) ? { teeth: levels.teeth } : {}),
+					...(metalThreshold !== undefined ? { metal: metalThreshold } : {}),
+				},
+				maxVoxels: Math.min(maxVoxels, 250_000),
+				...(options.minComponentVoxels !== undefined ? { minMandibleVoxels: options.minComponentVoxels } : {}),
+				...(options.signal !== undefined ? { signal: options.signal } : {}),
+			},
+		);
+		if (!occRes.ok) {
+			return { ok: false, code: occRes.code, messageRu: occRes.reasonRu };
+		}
+		const sxOcc = occRes.gridSpacingMm.x;
+		const syOcc = occRes.gridSpacingMm.y;
+		const szOcc = occRes.gridSpacingMm.z;
+		const volumeCm3Occ = (occRes.voxelCount * sxOcc * syOcc * szOcc) / 1000;
+		const packedSizeLabelRuOcc = formatBytesRu(occRes.encodedPayload.packedBytes);
+		const durationMsOcc = (typeof performance !== "undefined" ? performance.now() : Date.now()) - tStart;
+		const occDetailParts = [
+			`Объём ≈ ${formatCm3Ru(volumeCm3Occ)} · ${occRes.voxelCount.toLocaleString("ru-RU")} точек · маска ${packedSizeLabelRuOcc}.`,
+		];
+		if (occRes.narrowFilledVoxels > 0) {
+			occDetailParts.push(`Заполнено узких полостей: ${occRes.narrowFilledVoxels}.`);
+		}
+		if (occRes.warningsRu.length > 0) {
+			occDetailParts.push(...occRes.warningsRu);
+		}
+		cbct3dDiagnosticJournal.push(
+			"action",
+			`mandible_occlusal3d ok stride=${strideUsed * occRes.downsampleFactor} vox=${occRes.voxelCount} packed=${occRes.encodedPayload.packedBytes} ms=${Math.round(durationMsOcc)}`,
+		);
+		return {
+			ok: true,
+			format: MANDIBLE_MASK_FORMAT,
+			dimensions: occRes.gridDimensions,
+			strideUsed: strideUsed * occRes.downsampleFactor,
+			voxelCount: occRes.voxelCount,
+			volumeCm3: volumeCm3Occ,
+			componentCount: 1,
+			excludedSmallComponents: 0,
+			packedBytes: occRes.encodedPayload.packedBytes,
+			packedSizeLabelRu: packedSizeLabelRuOcc,
+			encodedPayload: occRes.encodedPayload,
+			touchesBoundary: occRes.touchesBoundary,
+			warningsRu: occRes.warningsRu,
+			durationMs: durationMsOcc,
+			titleRu: "Нижняя челюсть выделена",
+			detailRu: occDetailParts.join(" "),
+		};
+	}
 
 	const res = separateMandibleDraftMask(
 		workingData,

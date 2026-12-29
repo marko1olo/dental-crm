@@ -13,6 +13,27 @@ import {
 	type CbctHuCalibrationResult,
 } from "../cbctAutoArchTypes";
 import { estimateVolumeOcclusalPlaneTilt } from "../autoArch/occlusalZPlaneDetector";
+import {
+	alignCbctHeadMidline3D,
+	computeFrankfurtPlaneFrame,
+	type FrankfurtLandmarks,
+	type FrankfurtPlaneResult,
+	type HeadAlign3DOptions,
+	type HeadAlign3DResult,
+	type HeadAlign3DSuccess,
+	type HeadFrameBasis,
+} from "./align/cbctHeadAlign3dFrankfurt";
+
+export {
+	alignCbctHeadMidline3D,
+	computeFrankfurtPlaneFrame,
+	type FrankfurtLandmarks,
+	type FrankfurtPlaneResult,
+	type HeadAlign3DOptions,
+	type HeadAlign3DResult,
+	type HeadAlign3DSuccess,
+	type HeadFrameBasis,
+};
 
 export type HeadMidlineErrorCode =
 	| "INVALID_VOLUME"
@@ -48,6 +69,12 @@ export interface HeadMidlineAlignSuccess {
 	readonly boneSpanXMm: number;
 	/** True when yaw, roll (and measured pitch) are within <= 1.5 deg. */
 	readonly isNearZeroTilt: boolean;
+	/** Alignment engine used ("projection" default or "binary3d"). */
+	readonly method?: "projection" | "binary3d" | undefined;
+	/** Orthonormalized Frankfurt Horizontal (FH) frame when PoL/PoR/OrL/OrR were supplied. */
+	readonly frankfurtFrame?: FrankfurtPlaneResult | undefined;
+	/** Angle in degrees between previous up vector and aligned up vector. */
+	readonly turnDeg?: number | undefined;
 	readonly summaryRu: string;
 }
 
@@ -57,6 +84,10 @@ export type HeadMidlineAlignResult =
 
 export interface HeadMidlineAlignOptions {
 	readonly volume: CbctVoxelVolume | null | undefined;
+	/** Alignment algorithm: existing "projection" (default) or Oraxis 3D binary dilation ("binary3d"). */
+	readonly mode?: "projection" | "binary3d" | undefined;
+	/** Optional Frankfurt plane bilateral landmarks (PoL/PoR, OrL/OrR). */
+	readonly frankfurtLandmarks?: FrankfurtLandmarks | undefined;
 	/** Maximum coarse-grid resolution per axial axis (4 GB RAM guard). Default: 100. */
 	readonly maxGridSize?: number | undefined;
 	/** Search range for axial yaw angle (±deg). Default: 20. */
@@ -489,6 +520,32 @@ function pickCoarseOcclusalZMm(
 export function alignCbctHeadMidline(
 	options: HeadMidlineAlignOptions,
 ): HeadMidlineAlignResult {
+	if (options.mode === "binary3d") {
+		const res3d = alignCbctHeadMidline3D({
+			volume: options.volume,
+			maxYawDeg: options.maxYawDeg,
+			maxShiftMm: options.maxShiftMm,
+			calibration: options.calibration,
+			frankfurtLandmarks: options.frankfurtLandmarks,
+		});
+		if (!res3d.ok) return res3d;
+		return {
+			ok: true,
+			midlineXMm: res3d.midlineXMm,
+			centerYMm: res3d.centerYMm,
+			yawDeg: res3d.yawDeg,
+			rollDeg: res3d.rollDeg,
+			symmetryScore: res3d.symmetryScore,
+			boneCoverageRatio: 0,
+			boneSpanXMm: 0,
+			isNearZeroTilt: res3d.isNearZeroTilt,
+			method: "binary3d",
+			...(res3d.frankfurtFrame ? { frankfurtFrame: res3d.frankfurtFrame } : {}),
+			turnDeg: res3d.turnDeg,
+			summaryRu: res3d.summaryRu,
+		};
+	}
+
 	const {
 		volume,
 		maxGridSize = DEFAULT_MAX_GRID_SIZE,
@@ -836,6 +893,23 @@ export function alignCbctHeadMidline(
 
 	const roundedYaw = roundVal(bestYawDeg, 1);
 	const roundedRoll = roundVal(rollRes.rollDeg, 1);
+	let frankfurtFrame: FrankfurtPlaneResult | undefined;
+	let turnDeg: number | undefined;
+	if (options.frankfurtLandmarks) {
+		const yawRad = (bestYawDeg * Math.PI) / 180;
+		const rollRad = (rollRes.rollDeg * Math.PI) / 180;
+		const baseFrame: HeadFrameBasis = {
+			originMm: { x: midlineXMm, y: centerYMm, z: midZFallback },
+			right: { x: Math.cos(yawRad) * Math.cos(rollRad), y: Math.sin(yawRad) * Math.cos(rollRad), z: Math.sin(rollRad) },
+			forward: { x: -Math.sin(yawRad), y: Math.cos(yawRad), z: 0 },
+			up: { x: -Math.cos(yawRad) * Math.sin(rollRad), y: -Math.sin(yawRad) * Math.sin(rollRad), z: Math.cos(rollRad) },
+		};
+		const fh = computeFrankfurtPlaneFrame(options.frankfurtLandmarks, baseFrame);
+		if (fh.ok) {
+			frankfurtFrame = fh;
+			turnDeg = fh.turnDeg;
+		}
+	}
 	const isNearZeroTilt =
 		Math.abs(roundedYaw) <= 1.5 &&
 		Math.abs(roundedRoll) <= 1.5 &&
@@ -859,6 +933,9 @@ export function alignCbctHeadMidline(
 		boneCoverageRatio: roundVal(boneCoverageRatio, 4),
 		boneSpanXMm: roundVal(boneSpanXMm, 1),
 		isNearZeroTilt,
+		method: "projection",
+		...(frankfurtFrame ? { frankfurtFrame } : {}),
+		...(turnDeg !== undefined ? { turnDeg } : {}),
 		summaryRu,
 	};
 }

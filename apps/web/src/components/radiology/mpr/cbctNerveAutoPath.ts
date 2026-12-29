@@ -35,6 +35,14 @@ export interface TraceMandibularCanalOptions {
 	readonly maxControlPoints?: number | undefined;
 	readonly calibration?: CbctHuCalibrationResult | undefined;
 	readonly signal?: AbortSignal | undefined;
+	/** Tooth-root dilation iterations (`nerve.pyd` uses `4`). */
+	readonly rootDilationIterations?: number | undefined;
+	/** Primary 1D Gaussian path smoothing sigma (default `2.0`). */
+	readonly pathSmoothSigma?: number | undefined;
+	/** Optional secondary 1D Gaussian smoothing sigma (e.g. `3.0` for `nerve.pyd` parity). */
+	readonly pathSmoothSigmaSecondary?: number | undefined;
+	/** Optional minimum expected canal length (mm) for confidence check (e.g. `20`). */
+	readonly minLengthMm?: number | undefined;
 }
 
 export interface TraceMandibularCanalSuccess {
@@ -570,7 +578,10 @@ export function traceMandibularCanalAutoPath(
 	const fineKernel = buildGaussianKernel1D(SMOOTH_FINE_SIGMA);
 	const coarseSigma = Math.min(5.0, Math.max(2.5, 0.25 * nU));
 	const coarseKernel = buildGaussianKernel1D(coarseSigma);
-	const rootSuppressSteps = Math.max(2, Math.min(5, Math.round(ROOT_SUPPRESS_RADIUS_MM / duMm)));
+	const rootSuppressSteps =
+		options.rootDilationIterations !== undefined && Number.isFinite(options.rootDilationIterations)
+			? clampInt(Math.round(options.rootDilationIterations), 0, 8)
+			: Math.max(2, Math.min(5, Math.round(ROOT_SUPPRESS_RADIUS_MM / duMm)));
 	const maxStepOffset = Math.max(1, Math.min(2, Math.ceil((dsMm / duMm) * 0.95)));
 	const halfLatX = 0.5 * latX;
 	const halfLatY = 0.5 * latY;
@@ -943,13 +954,37 @@ export function traceMandibularCanalAutoPath(
 		);
 	}
 
+	const minLenReq =
+		options.minLengthMm !== undefined && Number.isFinite(options.minLengthMm) && options.minLengthMm > 0
+			? options.minLengthMm
+			: 0;
+	if (minLenReq > 0 && rawPathLengthMm < minLenReq && !lowConfidence) {
+		lowConfidence = true;
+		confidence = Math.min(confidence, 0.55);
+		warningRu = `Трасса короче ${Math.round(minLenReq)} мм — проверьте границы канала на срезах.`;
+	}
+
+	const primarySigma =
+		options.pathSmoothSigma !== undefined && Number.isFinite(options.pathSmoothSigma) && options.pathSmoothSigma > 0
+			? options.pathSmoothSigma
+			: PATH_SMOOTH_SIGMA;
+	const secondarySigma =
+		options.pathSmoothSigmaSecondary !== undefined &&
+		Number.isFinite(options.pathSmoothSigmaSecondary) &&
+		options.pathSmoothSigmaSecondary > 0
+			? options.pathSmoothSigmaSecondary
+			: null;
+
 	// If no canal signal exists at all, return the un-bent chord between clinician seeds instead of a fake curve
 	const finalPath = lowConfidence && medianScore <= 0
 		? [
 				{ x: startMm.x, y: startMm.y, z: startMm.z },
 				{ x: endMm.x, y: endMm.y, z: endMm.z },
 			]
-		: smoothPathGaussian1D(rawPath, PATH_SMOOTH_SIGMA);
+		: (() => {
+				const pass1 = smoothPathGaussian1D(rawPath, primarySigma);
+				return secondarySigma !== null ? smoothPathGaussian1D(pass1, secondarySigma) : pass1;
+			})();
 
 	const controlPoints = downsamplePathArcLength(finalPath, safeMaxControlPoints);
 
@@ -970,4 +1005,29 @@ export function traceMandibularCanalAutoPath(
 		suppressedRootHits,
 		ringScoreMedian: Number(medianRing.toFixed(3)),
 	};
+}
+
+export interface TraceMandibularCanalViterbi8RayOptions
+	extends Omit<TraceMandibularCanalOptions, "rootDilationIterations" | "pathSmoothSigma" | "pathSmoothSigmaSecondary" | "minLengthMm"> {
+	readonly rootDilationIterations?: number | undefined;
+	readonly pathSmoothSigma?: number | undefined;
+	readonly pathSmoothSigmaSecondary?: number | undefined;
+	readonly minLengthMm?: number | undefined;
+}
+
+/**
+ * Oraxis `nerve.pyd` §4 preset wrapper over the 8-ray cortical ring + Viterbi DP tracer:
+ * `rootDilationIterations = 4`, `minLengthMm = 20`, dual Gaussian smoothing `sigma = 2.0 / 3.0`,
+ * and honest `median(score) > 0` confidence gating.
+ */
+export function traceMandibularCanalViterbi8Ray(
+	options: TraceMandibularCanalViterbi8RayOptions,
+): TraceMandibularCanalResult {
+	return traceMandibularCanalAutoPath({
+		...options,
+		rootDilationIterations: options.rootDilationIterations ?? 4,
+		pathSmoothSigma: options.pathSmoothSigma ?? 2.0,
+		pathSmoothSigmaSecondary: options.pathSmoothSigmaSecondary ?? 3.0,
+		minLengthMm: options.minLengthMm ?? 20,
+	});
 }

@@ -22,6 +22,7 @@ type JpegPreflightResult =
 			readonly numComp: number;
 	  }
 	| { readonly kind: "non_lossless_sof"; readonly marker: number }
+	| { readonly kind: "restart_marker"; readonly marker: number }
 	| { readonly kind: "unknown" };
 
 function isNonLosslessSofMarker(marker: number): boolean {
@@ -33,8 +34,36 @@ function isNonLosslessSofMarker(marker: number): boolean {
 	);
 }
 
+function scanEntropySegmentForRestart(u8: Uint8Array, ecsStart: number, eoi: number): number | null {
+	let pos = ecsStart;
+	while (pos + 1 < eoi) {
+		if (u8[pos] !== 0xff) {
+			pos++;
+			continue;
+		}
+		while (pos < eoi && u8[pos] === 0xff) {
+			pos++;
+		}
+		if (pos >= eoi) break;
+		const next = u8[pos] ?? 0;
+		if (next === 0x00) {
+			pos++;
+			continue;
+		}
+		if (next >= 0xd0 && next <= 0xd7) {
+			return next;
+		}
+		if (next === 0xd9) {
+			break;
+		}
+		pos++;
+	}
+	return null;
+}
+
 function inspectJpegLosslessHeader(u8: Uint8Array, soi: number, eoi: number): JpegPreflightResult {
 	let pos = soi + 2;
+	let sof3: Exclude<JpegPreflightResult, { kind: "non_lossless_sof" } | { kind: "restart_marker" } | { kind: "unknown" }> | null = null;
 	while (pos + 1 < eoi) {
 		if (u8[pos] !== 0xff) {
 			break;
@@ -47,10 +76,13 @@ function inspectJpegLosslessHeader(u8: Uint8Array, soi: number, eoi: number): Jp
 		}
 		const marker = u8[pos] ?? 0;
 		pos++;
-		if (marker === 0x00 || marker === 0x01 || marker === 0xd8 || (marker >= 0xd0 && marker <= 0xd7)) {
+		if (marker === 0x00 || marker === 0x01 || marker === 0xd8) {
 			continue;
 		}
-		if (marker === 0xd9 || marker === 0xda) {
+		if (marker >= 0xd0 && marker <= 0xd7) {
+			return { kind: "restart_marker", marker };
+		}
+		if (marker === 0xd9) {
 			break;
 		}
 		if (pos + 2 > eoi) {
@@ -60,19 +92,25 @@ function inspectJpegLosslessHeader(u8: Uint8Array, soi: number, eoi: number): Jp
 		if (segLen < 2 || pos + segLen > eoi) {
 			break;
 		}
+		if (marker === 0xda) {
+			const rst = scanEntropySegmentForRestart(u8, pos + segLen, eoi);
+			if (rst !== null) {
+				return { kind: "restart_marker", marker: rst };
+			}
+			break;
+		}
 		if (marker === 0xc3 && segLen >= 8) {
 			const precision = u8[pos + 2] ?? 0;
 			const height = ((u8[pos + 3] ?? 0) << 8) | (u8[pos + 4] ?? 0);
 			const width = ((u8[pos + 5] ?? 0) << 8) | (u8[pos + 6] ?? 0);
 			const numComp = u8[pos + 7] ?? 0;
-			return { kind: "sof3", precision, height, width, numComp };
-		}
-		if (isNonLosslessSofMarker(marker)) {
+			sof3 = { kind: "sof3", precision, height, width, numComp };
+		} else if (isNonLosslessSofMarker(marker)) {
 			return { kind: "non_lossless_sof", marker };
 		}
 		pos += segLen;
 	}
-	return { kind: "unknown" };
+	return sof3 ?? { kind: "unknown" };
 }
 
 /**
@@ -102,6 +140,7 @@ export function convertDecodedJpegSamplesToUint16(
 	const byteOffset = decoded instanceof ArrayBuffer ? 0 : decoded.byteOffset;
 	const byteLength = decoded.byteLength;
 	const rawBuffer = decoded instanceof ArrayBuffer ? decoded : decoded.buffer;
+	// Check for un-normalized byteLength oddness explicitly before constructing view
 	if (byteLength % 2 !== 0) {
 		throw new RangeError(`Нечётная длина буфера 16-битного кадра JPEG Lossless: ${byteLength}.`);
 	}
@@ -144,6 +183,12 @@ export function decodeJpegLosslessSliceDetailed(
 		return { ok: false, errorRu: "В кадре JPEG Lossless не найден маркер завершения потока." };
 	}
 	const header = inspectJpegLosslessHeader(u8, soi, eoi);
+	if (header.kind === "restart_marker") {
+		return {
+			ok: false,
+			errorRu: "JPEG с маркерами перезапуска пока не поддерживается — переэкспортируйте исследование без сжатия.",
+		};
+	}
 	if (header.kind === "non_lossless_sof") {
 		return {
 			ok: false,
