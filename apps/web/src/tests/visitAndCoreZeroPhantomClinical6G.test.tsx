@@ -22,6 +22,14 @@ import { syncBillingItemsToVisitStore } from "../components/visit/visitBillingTy
 import { VisitBillingModals } from "../components/visit/VisitBillingModals";
 import { VisitServiceBillingWidget } from "../components/visit/VisitServiceBillingWidget";
 import { useVisitServiceItemActions } from "../components/visit/billing/useVisitServiceItemActions";
+import { mapVoiceIntentToHUDProposals } from "../components/copilot/chairside/chairsideVoiceIntentMapper";
+import { applyChairsideServicesProposal } from "../components/copilot/chairside/chairsideProposalActions";
+import { useCopilotStore } from "../store/copilotStore";
+import { mapServicesToRefundableItems } from "../components/finance/refunds/refundServiceModalModules/refundUtils";
+import { calculatePartialRefund } from "@dental/shared";
+import { calculateClinicalProtocol } from "../components/pediatric/protocolWidget/protocolCalculation";
+import { FRANKL_EXPRESS_ITEMS, PEDIATRIC_PROTOCOL_PRESETS } from "../components/pediatric/protocolWidget/constants";
+import type { DentalVoiceIntent } from "../services/voice";
 
 function normalizeHtml(raw: string): string {
 	return raw.replace(/<!--.*?-->/g, "").replace(/\u00a0/g, " ").replace(/\s+/g, " ");
@@ -254,9 +262,11 @@ describe("Zero Phantom Clinical Defaults 6G (visit, store, shift, anesthesia, od
 				}),
 			),
 		);
-		assert.ok(htmlWithRealCash.includes("8 400 ₽"));
-		assert.ok(htmlWithRealCash.includes("12 100 ₽"));
-		assert.ok(htmlWithRealCash.includes("3 200 ₽"));
+		assert.ok(htmlWithRealCash.includes("8 400,00 ₽"));
+		assert.ok(htmlWithRealCash.includes("12 100,00 ₽"));
+		assert.ok(htmlWithRealCash.includes("3 200,00 ₽"));
+		assert.equal(htmlWithRealCash.includes("8400"), false, "Amount must be formatted with thousands separator");
+		assert.equal(htmlWithRealCash.includes("0,00 ₽") && !htmlWithRealCash.includes("8 400,00 ₽") && !htmlWithRealCash.includes("12 100,00 ₽") && !htmlWithRealCash.includes("3 200,00 ₽"), false);
 	});
 
 	it("7. Warranty selection and stage mapping never invent phantom A2 VITA shade", () => {
@@ -468,5 +478,84 @@ describe("Zero Phantom Clinical Defaults 6G (visit, store, shift, anesthesia, od
 		(capturedActions as ReturnType<typeof useVisitServiceItemActions>).handleAddService();
 		assert.equal(addedItems.length, 1);
 		assert.equal(addedItems[0]?.code804n, "", "Manual add service must not invent phantom A16.07.002");
+	});
+
+	it("12. voice intent mapper, copilot proposal draft, refund utils, and pediatric protocol leave missing codes empty", () => {
+		const voiceIntent: DentalVoiceIntent = {
+			id: "vi-1",
+			timestamp: "2026-12-29T10:00:00.000Z",
+			rawTranscript: "консультация",
+			type: "invoice_items",
+			confidence: 0.9,
+			confidenceLevel: "high",
+			teethUpdates: [],
+			detectedTeeth: [],
+			anesthesia: null,
+			procedures804n: [{ code804n: "", name: "Процедура без кода", quantity: 1, priceRub: 1500 }],
+			soapNotes: { subjective: "", objective: "", assessment: "", plan: "", recommendations: "" },
+			summary: "Процедура без кода",
+		};
+		const mappedHud = mapVoiceIntentToHUDProposals(voiceIntent, {
+			complaint: "",
+			anamnesis: "",
+			objectiveStatus: "",
+			diagnosis: "",
+			treatmentPlan: "",
+		});
+		assert.equal(mappedHud.servicesProposal?.length, 1);
+		assert.equal(mappedHud.servicesProposal?.[0]?.serviceCode, "");
+		assert.equal(mappedHud.servicesProposal?.[0]?.code804n, undefined);
+		assert.equal(mappedHud.servicesProposal?.[0]?.regulatoryCode, undefined);
+
+		useCopilotStore.getState().clearUnconfirmedDraft();
+		applyChairsideServicesProposal({
+			servicesProposal: [{ id: "sp-1", serviceCode: "", title: "Авторская услуга", quantity: 1, priceKopecks: 150000, priceRub: 1500 }],
+			servicesTotalKopecks: 150000,
+			servicesTotalPrice: 1500,
+		});
+		assert.equal(useCopilotStore.getState().unconfirmedDraft?.billingServices?.[0]?.code, "");
+		useCopilotStore.getState().clearUnconfirmedDraft();
+
+		const refundItems = mapServicesToRefundableItems(
+			[{ id: "rf-1", name: "Авторская манипуляция", priceRub: 2000, quantity: 1 }],
+			"",
+			0,
+		);
+		assert.equal(refundItems[0]?.code804n, "");
+		const refundCalc = calculatePartialRefund({
+			invoiceId: "inv-rf-1",
+			invoiceNumber: "СЧ-1",
+			patientId: "pat-rf-1",
+			patientName: "Тест",
+			cashierFullName: "",
+			paymentMethod: "card",
+			items: refundItems,
+			refundRequests: [{ itemId: "rf-1", quantityToRefund: 1 }],
+			reasonCategory: "patient_refusal",
+			defaultDoctorCommissionPct: 0,
+		});
+		assert.equal(refundCalc.refundedItems[0]?.code804n, "");
+		assert.equal(refundCalc.refundedItems[0]?.tag1030_subjectName, "Авторская манипуляция");
+
+		const calc = calculateClinicalProtocol({
+			currentTooth: 54,
+			activePreset: { ...PEDIATRIC_PROTOCOL_PRESETS[0], serviceCode: "" },
+			activePresetId: "adaptation_visit",
+			selectedSurfaces: [],
+			selectedMaterial: "Щёточка",
+			anesthesiaText: "",
+			sedation: { enabled: false, gasRatioN2O: 30, gasRatioO2: 70, spO2Percent: 99, pulseBpm: 90, durationMinutes: 20, postOxygenationMinutes: 5 },
+			representative: { role: "Мать", fullName: "", phone: "" },
+			representativeText: "",
+			somaticStatus: { physicalDevelopmentRu: "Норма", allergiesRu: "Нет", chronicDiseasesRu: "Нет" },
+			somaticText: "",
+			activeFrankl: FRANKL_EXPRESS_ITEMS[2],
+			orthoFrenulumNormal: true,
+			orthoNasalBreathing: true,
+			orthoNoHarmfulHabits: true,
+		});
+		assert.equal(calc.services[0]?.code, "");
+		assert.equal(calc.fullClinicalNoteText.includes("A16.07.002.001"), false);
+		assert.equal(calc.fullClinicalNoteText.includes("Услуги и манипуляции:  "), false);
 	});
 });

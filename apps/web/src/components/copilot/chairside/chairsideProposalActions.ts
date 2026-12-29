@@ -71,7 +71,7 @@ export function applyChairsideServicesProposal(params: {
   useCopilotStore.getState().savePendingDictationDraft({
     ...(patientId ? { patientId } : {}),
     billingServices: servicesProposal.map((s) => ({
-      code: s.serviceCode || s.code804n || "A16.07.002",
+      code: s.serviceCode || s.code804n || "",
       name: s.title,
       title: s.title,
       price: s.priceRub ?? kopecksToRubles(s.priceKopecks ?? 0),

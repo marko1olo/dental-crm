@@ -52,10 +52,10 @@ export function mapCsvRow(
 	const specialty = specVal ? parseSpecialtyFromLabel(specVal) : "general";
 
 	let code804n = rawCode;
-	if (!code804n || !isOrder804nCode(code804n)) {
-		code804n = CATEGORY_CODE_FALLBACK[category] || "A16.07.002";
-	} else {
+	if (code804n && isOrder804nCode(code804n)) {
 		code804n = normalize804nCode(code804n);
+	} else if (!code804n) {
+		code804n = "";
 	}
 
 	const parsePrice = (idx: number) =>
@@ -104,7 +104,7 @@ export function mapCsvRow(
 			estimatedDurationMin: !Number.isNaN(rawDur) && rawDur > 0 ? rawDur : 30,
 			isActive: true,
 			isArchived: false,
-			tags: [commercialTitle.toLowerCase(), code804n.toLowerCase()],
+			tags: code804n ? [commercialTitle.toLowerCase(), code804n.toLowerCase()] : [commercialTitle.toLowerCase()],
 		},
 	};
 }

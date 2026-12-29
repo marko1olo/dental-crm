@@ -49,7 +49,7 @@ import {
 
 export const telegramPhotoCaptionMaxLength = 1024;
 export const telegramSplitPhotoCaption =
-	"DENTE: сообщение клиники. Полный текст ниже.";
+	"Сообщение клиники. Полный текст ниже.";
 
 const telegramOutboxDeliveryClaims = new BoundedStringSet(5000, 15 * 60_000);
 

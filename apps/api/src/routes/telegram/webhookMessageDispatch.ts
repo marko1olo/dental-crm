@@ -298,6 +298,9 @@ export async function dispatchWebhookMessage(params: {
 			}
 		}
 
+		const rawClinicName = domainState.clinicProfile?.clinicName?.trim() || "";
+		const clinicName = rawClinicName ? readableTelegramText(rawClinicName) : null;
+		const clinicLabel = clinicName ? `«${clinicName}»` : "";
 		const action = appointmentCallbackResult.handled
 			? appointmentCallbackResult.action
 			: linkCodeRejectedByChatType
@@ -327,14 +330,20 @@ export async function dispatchWebhookMessage(params: {
 				: linkCodeRejectedByChatType || suppressPublicChatReply
 					? {
 							text: linkCodeRejectedByChatType
-								? "Код DENTE не принят в публичном чате. Откройте личный чат с ботом и попросите клинику показать QR подключения или отправьте одноразовый код там."
-								: "DENTE отвечает только в личном чате с ботом. Откройте личный чат, чтобы подключить уведомления клиники.",
+								? clinicLabel
+									? `Код для ${clinicLabel} не принят в публичном чате. Откройте личный чат с ботом и попросите клинику показать QR подключения или отправьте одноразовый код там.`
+									: "Код не принят в публичном чате. Откройте личный чат с ботом и попросите клинику показать QR подключения или отправьте одноразовый код там."
+								: clinicLabel
+									? `Бот ${clinicLabel} отвечает только в личном чате. Откройте личный чат, чтобы подключить уведомления клиники.`
+									: "Бот клиники отвечает только в личном чате. Откройте личный чат, чтобы подключить уведомления.",
 							replyMarkup: safeCommandKeyboard(settings, "rejected"),
 							photoUrl: patientMenuCardPhoto(settings, "mainMenu"),
 						}
 					: linkResult?.ok === true
 						? {
-								text: "Привязка DENTE завершена. Telegram будет получать только безопасные уведомления клиники. Медицинские документы остаются в защищенном портале.",
+								text: clinicLabel
+									? `Привязка к ${clinicLabel} завершена. Telegram будет получать только уведомления клиники. Медицинские документы остаются в защищённом портале.`
+									: "Привязка завершена. Telegram будет получать только уведомления клиники. Медицинские документы остаются в защищённом портале.",
 								replyMarkup: safeCommandKeyboard(settings, "linked"),
 								photoUrl: patientMenuCardPhoto(settings, "mainMenu"),
 							}
@@ -344,8 +353,12 @@ export async function dispatchWebhookMessage(params: {
 										linkResult.reason === "chat_encryption_key_missing" ||
 										linkResult.reason === "missing_chat_transport" ||
 										linkResult.reason === "chat_encryption_failed"
-											? "DENTE временно не может безопасно привязать Telegram. Попросите клинику проверить настройки бота и повторить код после исправления."
-											: "Код DENTE не принят. Попросите клинику показать новый QR подключения или выдать новый одноразовый код.",
+											? clinicLabel
+												? `Не удалось безопасно привязать Telegram к ${clinicLabel}. Попросите клинику проверить настройки бота и повторить код после исправления.`
+												: "Временно не удалось безопасно привязать Telegram. Попросите клинику проверить настройки бота и повторить код после исправления."
+											: clinicLabel
+												? `Код для ${clinicLabel} не принят. Попросите клинику показать новый QR подключения или выдать новый одноразовый код.`
+												: "Код не принят. Попросите клинику показать новый QR подключения или выдать новый одноразовый код.",
 									replyMarkup: safeCommandKeyboard(settings, "rejected"),
 									photoUrl: patientMenuCardPhoto(settings, "mainMenu"),
 								}
@@ -359,6 +372,7 @@ export async function dispatchWebhookMessage(params: {
 									{
 										organizationId: runtime.organizationId,
 										clinicId: runtime.clinicId,
+										clinicName,
 										botConfigId: runtime.botConfigId,
 										state: domainState,
 									},
@@ -371,7 +385,7 @@ export async function dispatchWebhookMessage(params: {
 				callbackQueryId,
 				text: appointmentCallbackResult.handled
 					? appointmentCallbackResult.callbackAnswerText
-					: "DENTE: безопасный ответ отправлен.",
+					: "Ответ отправлен.",
 				timeoutMs: Math.min(configuredSendTimeoutMs(), 5000),
 			});
 			if (!callbackAnswer.ok)
@@ -387,7 +401,7 @@ export async function dispatchWebhookMessage(params: {
 				);
 		if (suppressPublicChatReply) {
 			warnings.push(
-				"Ответ Telegram не отправлен в группу или канал: DENTE отвечает только в личном чате.",
+				"Ответ Telegram не отправлен в группу или канал: бот клиники отвечает только в личном чате.",
 			);
 		}
 		if (replyWarning) warnings.push(replyWarning);

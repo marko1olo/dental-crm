@@ -280,7 +280,7 @@ export function usePricesAiImport(props: SettingsPricesAiImportSectionProps) {
 				sourceLineNumber: r.rowNumber,
 				rawLine: r.rawCells.filter(Boolean).join(" | "),
 				cleanedTitle: r.commercialTitle,
-				code804n: r.order804nCode || "A16.07.002",
+				code804n: r.order804nCode || "",
 				statutoryTitle804n: r.commercialTitle,
 				category: r.category,
 				specialty: r.specialty,

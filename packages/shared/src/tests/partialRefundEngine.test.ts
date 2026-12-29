@@ -47,6 +47,10 @@ test("calculatePartialRefund: full position refund preserves exact remainder wit
 	assert.equal(result.totalRefundKop, 1000, "Must be exactly 1000 kopecks without 1 kopeck loss");
 	assert.equal(result.totalRefundRub, 10.0, "Must equal 10.00 ₽ exactly");
 	assert.equal(result.fiscal54FzPayload.tag1081_electronicRub, 10.0);
+	assert.equal(result.refundedItems[0]?.code804n, "", "Missing code804n must stay empty, never phantom A16.07.002");
+	assert.equal(result.refundedItems[0]?.tag1030_subjectName, "Шлифовка и полировка пломбы");
+	assert.equal(result.refundedItems[0]?.tag1030_subjectName.includes("A16.07.002"), false);
+	assert.equal(result.refundedItems[0]?.tag1030_subjectName.includes("[]"), false);
 });
 
 test("calculatePartialRefund: partial refund calculates integer kopecks properly", () => {

@@ -42,8 +42,9 @@ export class TriageWizard {
 
 	public static getRootTriageReply(
 		settings: DenteTelegramBotSettings,
+		clinicName?: string | null,
 	): TelegramWebhookReplyPackage {
-		const screen = TelegramInteractiveTriageService.getRootTriageScreen();
+		const screen = TelegramInteractiveTriageService.getRootTriageScreen(clinicName);
 		return {
 			text: screen.text,
 			replyMarkup: screen.replyMarkup,
@@ -53,8 +54,9 @@ export class TriageWizard {
 
 	public static getCalculatorReply(
 		settings: DenteTelegramBotSettings,
+		clinicName?: string | null,
 	): TelegramWebhookReplyPackage {
-		const screen = TelegramInteractiveTriageService.getCalculatorRootScreen();
+		const screen = TelegramInteractiveTriageService.getCalculatorRootScreen(clinicName);
 		return {
 			text: screen.text,
 			replyMarkup: screen.replyMarkup,
@@ -86,8 +88,9 @@ export class TriageWizard {
 
 	public static getAestheticReply(
 		settings: DenteTelegramBotSettings,
+		clinicName?: string | null,
 	): TelegramWebhookReplyPackage {
-		const screen = TelegramInteractiveTriageService.getAestheticScreen();
+		const screen = TelegramInteractiveTriageService.getAestheticScreen(undefined, clinicName);
 		return {
 			text: screen.text,
 			replyMarkup: screen.replyMarkup,
@@ -97,8 +100,9 @@ export class TriageWizard {
 
 	public static getKidsReply(
 		settings: DenteTelegramBotSettings,
+		clinicName?: string | null,
 	): TelegramWebhookReplyPackage {
-		const screen = TelegramInteractiveTriageService.getKidsScreen();
+		const screen = TelegramInteractiveTriageService.getKidsScreen(clinicName);
 		return {
 			text: screen.text,
 			replyMarkup: screen.replyMarkup,

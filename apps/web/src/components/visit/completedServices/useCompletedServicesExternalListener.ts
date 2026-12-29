@@ -65,7 +65,7 @@ export function useCompletedServicesExternalListener({
 					detail.toothCode ??
 					detail.toothNumber;
 				const formatted = formatCompletedServiceLine({
-					code804n: String(item.code804n || item.code || "A16.07.001"),
+					code804n: String(item.code804n || item.code || "").trim(),
 					title: String(item.title || item.name || item.nameRu || "Стоматологическая услуга"),
 					priceRub: Number(item.priceRub ?? item.unitPriceRub ?? item.price ?? 0),
 					toothCode: tooth ? String(tooth) : null,

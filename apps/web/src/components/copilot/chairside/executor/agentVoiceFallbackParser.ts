@@ -84,10 +84,11 @@ export function tryParseVoiceFallback(
   if (voiceProcs && voiceProcs.length > 0) {
     servicesProposal = voiceProcs.map((p, idx: number) => {
       const priceRub = typeof p.priceRub === "number" && Number.isFinite(p.priceRub) ? p.priceRub : 0;
+      const code = p.code804n?.trim() || "";
       return {
-        id: `voice-srv-${idx}-${p.code804n || idx}`,
-        serviceCode: p.code804n || "A16.07.001",
-        regulatoryCode: p.code804n || "A16.07.001",
+        id: `voice-srv-${idx}-${code || idx}`,
+        serviceCode: code,
+        ...(code ? { regulatoryCode: code } : {}),
         title: p.name || "Медицинская услуга",
         toothNumber: targetTooth ?? undefined,
         quantity: p.quantity || 1,

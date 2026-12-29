@@ -140,7 +140,7 @@ export function buildAmbientProposalFromTranscript(
 		const priceKopecks = rublesToKopecks(priceRub);
 		return {
 			id: `ambient-srv-${idx}-${proc.code804n || "item"}`,
-			code: proc.code804n || "A16.07.001",
+			code: proc.code804n || "",
 			title: proc.name || "Клиническая услуга",
 			priceKopecks,
 			priceRub: kopecksToRubles(priceKopecks),
@@ -233,7 +233,7 @@ export function buildAmbientProposalFromTranscript(
 		pushEvidence("treatmentPlan", finalSoapPatch.treatmentPlan, "visits", null, "doctor");
 	}
 	if (billingItems.length > 0) {
-		pushEvidence("billing", transcript, "treatment_items", billingItems[0]?.code ?? null, "doctor");
+		pushEvidence("billing", transcript, "treatment_items", billingItems[0]?.code || null, "doctor");
 	}
 
 	return {

@@ -108,7 +108,7 @@ export function useChairsideVisitWorkspace({
       if (storeServices && storeServices.length > 0) {
         return storeServices.map((it, idx) => ({
           id: it.serviceId || `store-item-${idx}`,
-          code804n: it.code804n || "A16.07.002",
+          code804n: it.code804n || "",
           title: it.name || "Услуга приёма",
           priceRub: Number(it.priceRub || 0),
           quantity: Number(it.quantity || 1),
@@ -122,7 +122,7 @@ export function useChairsideVisitWorkspace({
     if (loadedTreatmentPlan?.stages?.[0]?.items?.length) {
       return loadedTreatmentPlan.stages[0].items.map((it: PlanStageItem, idx: number) => ({
         id: it.id || `stage-item-${idx}`,
-        code804n: it.serviceCode || it.code804n || "A16.07.002",
+        code804n: it.serviceCode || it.code804n || "",
         title: it.name || it.title || "Услуга плана",
         priceRub: Number(it.price || it.priceRub || it.unitPriceRub || 0),
         quantity: Number(it.quantity || 1),
@@ -132,7 +132,7 @@ export function useChairsideVisitWorkspace({
     if (loadedTreatmentPlan?.items?.length) {
       return loadedTreatmentPlan.items.map((it: PlanStageItem, idx: number) => ({
         id: it.id || `plan-item-${idx}`,
-        code804n: it.serviceCode || it.code804n || "A16.07.002",
+        code804n: it.serviceCode || it.code804n || "",
         title: it.name || it.title || "Услуга плана",
         priceRub: Number(it.price || it.priceRub || it.unitPriceRub || 0),
         quantity: Number(it.quantity || 1),
@@ -179,7 +179,7 @@ export function useChairsideVisitWorkspace({
           (typeof raw.code === "string" && raw.code) ||
           (typeof raw.code804n === "string" && raw.code804n) ||
           (typeof raw.serviceCode === "string" && raw.serviceCode) ||
-          "A16.07.002";
+          "";
 
         const priceRub = Number(
           raw.unitPriceRub ??
@@ -195,7 +195,7 @@ export function useChairsideVisitWorkspace({
         const serviceId =
           (typeof raw.id === "string" && raw.id) ||
           (typeof raw.serviceId === "string" && raw.serviceId) ||
-          `billing-${toothCode || "gen"}-${code804n.replace(/[^a-zA-Z0-9]/g, "_")}-${Date.now()}-${idx}`;
+          `billing-${toothCode || "gen"}-${code804n ? code804n.replace(/[^a-zA-Z0-9]/g, "_") : "item"}-${Date.now()}-${idx}`;
 
         const item: MobileChairsideBillingItem = {
           id: serviceId,
@@ -278,7 +278,7 @@ export function useChairsideVisitWorkspace({
       }
 
       const newItems: MobileChairsideBillingItem[] = items.map((it: PlanStageItem, idx: number) => {
-        const rawCode = it.serviceCode || it.code804n || (typeof it["code"] === "string" ? String(it["code"]) : "") || "A16.07.002";
+        const rawCode = it.serviceCode || it.code804n || (typeof it["code"] === "string" ? String(it["code"]) : "") || "";
         const code804n: string = String(rawCode);
         return {
           id: `stage-item-${Date.now()}-${idx}`,
@@ -294,7 +294,7 @@ export function useChairsideVisitWorkspace({
       for (const it of items) {
         const serviceId = `stage-${Date.now()}-${it.id || it.serviceCode || "srv"}`;
         const priceRub = Number(it.price || it.priceRub || it.unitPriceRub || 0);
-        const rawCode = it.serviceCode || it.code804n || (typeof it["code"] === "string" ? String(it["code"]) : "") || "A16.07.002";
+        const rawCode = it.serviceCode || it.code804n || (typeof it["code"] === "string" ? String(it["code"]) : "") || "";
         const code804n: string = String(rawCode);
         const title = it.name || it.title || "Услуга плана";
         const toothNumber = it.toothNumber ? String(it.toothNumber) : undefined;

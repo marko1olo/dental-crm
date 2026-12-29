@@ -6,9 +6,10 @@ import {
 	buildCatalogCsvFromServiceItems,
 	buildModalInitialItems,
 	exportCatalogToCsvDownload,
+	mapScanItemsToDiffItems,
 	parseAndImportCsvText,
 } from "../pricesExportPrintHelpers";
-import { generatePrintablePricelistHtml } from "../../../catalog/pricelist/servicePricelistEngine";
+import { generatePrintablePricelistHtml, importPricelistFromCsv } from "../../../catalog/pricelist/servicePricelistEngine";
 
 const ORIG_DOCUMENT = globalThis.document;
 const ORIG_URL_CREATE = globalThis.URL.createObjectURL;
@@ -258,5 +259,33 @@ describe("Prices Tab CSV Export — Formula Injection & RFC 4180 (H-33 Phase 2)"
 		assert.ok(html.includes("&lt;b&gt;Иванов&lt;/b&gt; &amp; Co"));
 		assert.ok(html.includes("&lt;img src=x onerror=&quot;alert(3)&quot;&gt; &amp; &#39;Тест&#39;"));
 		assert.ok(html.includes("&lt;01.01.2027&gt;"));
+	});
+
+	it("leaves missing service codes empty instead of fabricating A16.07.001 / A16.07.002", () => {
+		const codelessItems = buildModalInitialItems([
+			makeCatalogItem({ id: "no-code-1", code: "", title: "Авторская услуга" }),
+			makeCatalogItem({ id: "ws-code-1", code: "   ", title: "Пакетное предложение" }),
+		]);
+		assert.equal(codelessItems[0]?.code804n, "");
+		assert.equal(codelessItems[1]?.code804n, "");
+
+		const diffItems = mapScanItemsToDiffItems([
+			{ cleanedTitle: "Консультация", priceRub: 1200 },
+			{ cleanedTitle: "Удаление", code804n: "A16.07.001", priceRub: 3500 },
+		]);
+		assert.equal(diffItems[0]?.code804n, "");
+		assert.equal(diffItems[1]?.code804n, "A16.07.001");
+
+		const csv = [
+			"Код услуги;Наименование;Цена;Категория",
+			";Синус-лифтинг открытый;25000;Хирургия",
+			";Сертификат;10000;Прочее",
+			"PKG-CUSTOM;Комплексный чекап;5000;Пакет",
+		].join("\r\n");
+		const parsed = importPricelistFromCsv(csv);
+		assert.equal(parsed.validItems.length, 3);
+		assert.equal(parsed.validItems[0]?.code804n, "");
+		assert.equal(parsed.validItems[1]?.code804n, "");
+		assert.equal(parsed.validItems[2]?.code804n, "PKG-CUSTOM");
 	});
 });

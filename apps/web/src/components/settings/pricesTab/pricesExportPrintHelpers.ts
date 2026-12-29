@@ -138,7 +138,7 @@ export function buildModalInitialItems(
 	}
 	return catalog.map((s) => {
 		const basePriceRub = extractCatalogItemPriceRub(s);
-		const code804n = (s.code || "").trim() || "A16.07.002";
+		const code804n = (s.code || "").trim();
 		const category = s.category?.trim()
 			? toPricelistCategory(s.category)
 			: detectCategoryFrom804nCode(code804n, s.title);
@@ -311,7 +311,7 @@ export function mapScanItemsToDiffItems(
 			sourceLineNumber: it.sourceLineNumber || it.rowNumber || idx + 1,
 			rawLine,
 			cleanedTitle,
-			code804n: it.code804n || "A16.07.002",
+			code804n: it.code804n || "",
 			statutoryTitle804n: it.statutoryTitle804n || cleanedTitle,
 			category: it.category || "therapy",
 			specialty: it.specialty || "therapist",

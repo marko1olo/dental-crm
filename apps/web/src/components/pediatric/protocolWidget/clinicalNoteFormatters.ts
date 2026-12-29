@@ -35,7 +35,7 @@ export function buildFullClinicalNoteText(p: ClinicalNoteBuilderParams): string 
 		"",
 		`5. Объект вмешательства: Зуб #${p.currentTooth} (${PEDIATRIC_TEETH_NAMES[p.currentTooth] ?? `Зуб ${p.currentTooth}`})`,
 		`   Диагноз (МКБ-10): ${p.diagnosisIcd10} — ${p.diagnosisNameRu}`,
-		`   Услуги и манипуляции: ${p.services.map((s) => `${s.code} ${s.nameRu}`).join("; ")}`,
+		`   Услуги и манипуляции: ${p.services.map((s) => (s.code ? `${s.code} ${s.nameRu}` : s.nameRu)).join("; ")}`,
 		"",
 		`6. Осмотр и зубная формула:\n   ${p.statusLocalis}`,
 		"",

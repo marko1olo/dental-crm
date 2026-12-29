@@ -24,7 +24,7 @@ export function mapServicesToRefundableItems(
 		return {
 			id: s.id,
 			name: s.name || fallbackName || "Медицинская услуга",
-			code804n: s.code804n || "A16.07.002",
+			code804n: s.code804n || "",
 			toothNumber: s.toothNumber,
 			unitPriceKop,
 			quantity,

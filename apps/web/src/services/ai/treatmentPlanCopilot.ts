@@ -331,7 +331,7 @@ export async function requestTreatmentPlanAiValidationAndComment(
 		items: s.items.map((it) => ({
 			id: it.id,
 			toothNumber: it.toothNumber,
-			code804n: it.code804n || "A16.07.001",
+			code804n: it.code804n || "",
 			name: it.name,
 			category: it.category || "Терапия",
 			priceRub: it.priceRub,

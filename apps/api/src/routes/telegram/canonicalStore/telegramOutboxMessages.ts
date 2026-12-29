@@ -94,13 +94,14 @@ export function buildDenteTelegramMessagePreviewData(
 	context: TelegramMessageContext,
 	baseWarning: string,
 ): Omit<DenteTelegramMessagePreview, "replyMarkup" | "photoUrl"> {
+	const clinicName = context.clinicName.trim();
 	switch (templateKind) {
 		case "appointment_reminder":
 			return {
 				templateKind: "appointment_reminder",
 				classification: "limited_admin",
 				allowedByDefault: true,
-				text: `DENTE: напоминаем о приеме в ${context.clinicName} ${context.appointmentTime}. Если нужно перенести запись, свяжитесь с клиникой.`,
+				text: `Напоминаем о приеме в ${clinicName || "клинике"} ${context.appointmentTime}. Если нужно перенести запись, свяжитесь с клиникой.`,
 				variablesUsed: [
 					"clinicName",
 					...(context.hasAppointment ? ["appointmentTime"] : []),
@@ -116,7 +117,9 @@ export function buildDenteTelegramMessagePreviewData(
 				templateKind: "appointment_confirmation",
 				classification: "limited_admin",
 				allowedByDefault: true,
-				text: `DENTE: напоминание о записи от ${context.clinicName}. Подтвердите прием, перенесите его или позвоните в клинику.`,
+				text: clinicName
+					? `Напоминание о записи от ${clinicName}. Подтвердите прием, перенесите его или позвоните в клинику.`
+					: "Напоминание о записи в клинику. Подтвердите прием, перенесите его или позвоните нам.",
 				variablesUsed: ["clinicName"],
 				warnings: [baseWarning],
 				blockedReason: null,
@@ -127,8 +130,8 @@ export function buildDenteTelegramMessagePreviewData(
 				classification: "limited_admin",
 				allowedByDefault: true,
 				text: context.portalUrl
-					? `DENTE: у клиники есть вопрос по оплате. Свяжитесь с ${context.clinicName} или откройте защищенный портал: ${context.portalUrl}`
-					: `DENTE: у клиники есть вопрос по оплате. Свяжитесь с ${context.clinicName}.`,
+					? `У клиники есть вопрос по оплате. Свяжитесь с ${clinicName || "клиникой"} или откройте защищенный портал: ${context.portalUrl}`
+					: `У клиники есть вопрос по оплате. Свяжитесь с ${clinicName || "клиникой"}.`,
 				variablesUsed: context.portalUrl
 					? ["clinicName", "patientPortalBaseUrl"]
 					: ["clinicName"],
@@ -143,7 +146,7 @@ export function buildDenteTelegramMessagePreviewData(
 				templateKind: "staff_daily_digest",
 				classification: "limited_admin",
 				allowedByDefault: true,
-				text: `DENTE: сводка на сегодня для роли "${context.staffRoleLabel}": приемов ${context.appointmentCount}, открытых задач ${context.openTaskCount}, срочных ${context.urgentTaskCount}. Откройте расписание или очередь связи в DENTE.`,
+				text: `Сводка на сегодня для роли "${context.staffRoleLabel}": приемов ${context.appointmentCount}, открытых задач ${context.openTaskCount}, срочных ${context.urgentTaskCount}. Откройте расписание или очередь связи в CRM.`,
 				variablesUsed: [
 					"staffRole",
 					"appointmentCount",
@@ -161,7 +164,7 @@ export function buildDenteTelegramMessagePreviewData(
 				templateKind,
 				classification: "limited_admin",
 				allowedByDefault: true,
-				text: `DENTE: оповещение клиники ${context.clinicName}.`,
+				text: clinicName ? `Оповещение клиники ${clinicName}.` : "Оповещение клиники.",
 				variablesUsed: ["clinicName"],
 				warnings: [baseWarning],
 				blockedReason: null,
@@ -175,9 +178,9 @@ export function renderDenteTelegramMessagePreview(
 	state: DomainState = inMemoryDomainState,
 ): DenteTelegramMessagePreview {
 	const clinicName = repairMojibakeText(
-		state.clinicProfile?.clinicName || defaultClinicProfile.clinicName || "нашей клиники",
-	);
-	const text = `DENTE: оповещение клиники ${clinicName}.`;
+		state.clinicProfile?.clinicName || defaultClinicProfile.clinicName || "",
+	).trim();
+	const text = clinicName ? `Оповещение клиники ${clinicName}.` : "Оповещение клиники.";
 
 	return denteTelegramMessagePreviewSchema.parse({
 		templateKind: input.templateKind,

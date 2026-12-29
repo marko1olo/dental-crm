@@ -58,11 +58,11 @@ export function mapVoiceIntentToHUDProposals(
     result.servicesProposal = procs.map((p, idx: number) => {
       const priceRub = typeof p.priceRub === "number" && Number.isFinite(p.priceRub) ? p.priceRub : 0;
       const priceKopecks = rublesToKopecks(priceRub);
+      const code = p.code804n?.trim() || "";
       return {
         id: `proc-voice-${idx}-${Date.now()}`,
-        serviceCode: p.code804n || "A16.07.001",
-        regulatoryCode: p.code804n || "A16.07.001",
-        code804n: p.code804n || "A16.07.001",
+        serviceCode: code,
+        ...(code ? { regulatoryCode: code, code804n: code } : {}),
         title: p.name || "Медицинская услуга",
         priceKopecks,
         priceRub,

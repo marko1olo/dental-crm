@@ -273,9 +273,11 @@ export function calculatePartialRefund(
 		totalRefundKop += itemRefundKop;
 
 		// Minzdrav 804n code & tag 1030
-		const code804n = originalItem.code804n || "A16.07.002";
+		const code804n = originalItem.code804n?.trim() || "";
 		const toothPrefix = originalItem.toothNumber ? `Зуб ${originalItem.toothNumber}: ` : "";
-		const tag1030 = `${toothPrefix}${originalItem.name} [${code804n}]`;
+		const tag1030 = code804n
+			? `${toothPrefix}${originalItem.name} [${code804n}]`
+			: `${toothPrefix}${originalItem.name}`;
 
 		// Doctor commission clawback calculation
 		const docPct = originalItem.commissionPct ?? input.defaultDoctorCommissionPct ?? 25;

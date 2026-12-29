@@ -180,7 +180,7 @@ export async function freeTextReplyFor(
 	}
 
 	if (freeTextIncludes(text, ["опросник", "триаж", "беспокоит", "симптом"])) {
-		return TriageWizard.getRootTriageReply(settings);
+		return TriageWizard.getRootTriageReply(settings, scope.clinicName);
 	}
 
 	if (
@@ -194,7 +194,7 @@ export async function freeTextReplyFor(
 			"расчет",
 		])
 	) {
-		return TriageWizard.getCalculatorReply(settings);
+		return TriageWizard.getCalculatorReply(settings, scope.clinicName);
 	}
 
 	if (
@@ -222,7 +222,7 @@ export async function freeTextReplyFor(
 	}
 
 	if (freeTextIncludes(text, ["винир", "элайнер", "отбеливан", "улыбк"])) {
-		return TriageWizard.getAestheticReply(settings);
+		return TriageWizard.getAestheticReply(settings, scope.clinicName);
 	}
 
 	if (
@@ -234,7 +234,7 @@ export async function freeTextReplyFor(
 			"детск",
 		])
 	) {
-		return TriageWizard.getKidsReply(settings);
+		return TriageWizard.getKidsReply(settings, scope.clinicName);
 	}
 
 	if (freeTextIncludes(text, ["отзыв", "оцен", "рейтинг"])) {
@@ -246,7 +246,7 @@ export async function freeTextReplyFor(
 	}
 
 	return {
-		text: "DENTE принял сообщение. Чтобы клиника быстро поняла запрос, выберите действие кнопками ниже. Команды писать не нужно.",
+		text: "Сообщение получено. Чтобы клиника быстро поняла запрос, выберите действие кнопками ниже. Команды писать не нужно.",
 		replyMarkup: safeCommandKeyboard(settings, "help"),
 		photoUrl: patientMenuCardPhoto(settings, "mainMenu"),
 	};

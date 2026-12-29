@@ -85,12 +85,12 @@ export function useCompletedServicesPlanSync({
 		const base = (planText ?? "").replace(/\s+$/, "");
 		updateVisitNoteField("treatmentPlan", base ? `${base}\n${line}` : line);
 
-		const serviceCode = item?.serviceCode || item?.code804n || item?.code || "A16.07.002";
+		const serviceCode = item?.serviceCode || item?.code804n || item?.code || "";
 		const serviceTitle = serviceTitleOf(item);
 		const toothNum = tooth ? Number(tooth) || undefined : undefined;
 
 		useVisitStore.getState().addCompletedService({
-			serviceId: item?.serviceId || item?.id || `plan-${serviceCode}`,
+			serviceId: item?.serviceId || item?.id || (serviceCode ? `plan-${serviceCode}` : `plan-${serviceTitle}`),
 			code804n: serviceCode,
 			name: serviceTitle,
 			priceRub: planLineTotalRub(item) ?? 0,

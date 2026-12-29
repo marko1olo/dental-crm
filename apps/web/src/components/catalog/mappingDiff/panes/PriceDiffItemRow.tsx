@@ -344,9 +344,11 @@ export const PriceDiffItemRow: React.FC<PriceDiffItemRowProps> = ({
 		>
 			<div className="pricelist-diff-mapped-header">
 				<div className="pricelist-diff-badges-wrap">
-					<span className="pricelist-diff-statutory-code" title={item.statutoryTitle804n}>
-						{item.code804n}
-					</span>
+					{item.code804n ? (
+						<span className="pricelist-diff-statutory-code" title={item.statutoryTitle804n}>
+							{item.code804n}
+						</span>
+					) : null}
 					<PriceDiffRowBadges
 						confidence={item.confidence}
 						kind={item.confidenceKind}

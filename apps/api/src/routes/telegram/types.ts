@@ -82,6 +82,7 @@ export type TelegramWebhookReplyPackage = {
 export type TelegramRequestScope = {
 	organizationId?: string | null;
 	clinicId?: string | null;
+	clinicName?: string | null;
 	botConfigId?: string | null;
 	state?: DomainState;
 };
