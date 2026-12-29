@@ -13,7 +13,7 @@ export const CARIES_TREATMENT_TECH_MAP: ProcedureTechMap = {
 	items: [
 		{
 			id: "caries-composite",
-			materialName: "Наногибридный композит светоотверждаемый (Filtek Z250 / Estelite Asteria / GC Gradia)",
+			materialName: "Наногибридный композит светоотверждаемый",
 			category: "caries",
 			unit: "г",
 			standardQuantity: 0.4,
@@ -23,7 +23,7 @@ export const CARIES_TREATMENT_TECH_MAP: ProcedureTechMap = {
 		},
 		{
 			id: "caries-adhesive",
-			materialName: "Самопротравливающий адгезив 7-го поколения (Single Bond Universal / Tokuyama EE)",
+			materialName: "Самопротравливающий адгезив 7-го поколения",
 			category: "caries",
 			unit: "мл",
 			standardQuantity: 0.1,
@@ -41,7 +41,7 @@ export const CARIES_TREATMENT_TECH_MAP: ProcedureTechMap = {
 		},
 		{
 			id: "caries-matrix-system",
-			materialName: "Секционная матричная система контурная 3D + деревянный клин Tor VM",
+			materialName: "Секционная матричная система контурная 3D + деревянный клин",
 			category: "caries",
 			unit: "компл.",
 			standardQuantity: 1,
@@ -50,7 +50,7 @@ export const CARIES_TREATMENT_TECH_MAP: ProcedureTechMap = {
 		},
 		{
 			id: "caries-polishing-discs",
-			materialName: "Полировочные диски и силиконовые головки Enhance / Sof-Lex",
+			materialName: "Полировочные диски и силиконовые головки",
 			category: "caries",
 			unit: "шт.",
 			standardQuantity: 2,
@@ -59,7 +59,7 @@ export const CARIES_TREATMENT_TECH_MAP: ProcedureTechMap = {
 		},
 		{
 			id: "caries-cofferdam-sheet",
-			materialName: "Платок коффердама латексный Sanctuary Dental Dam",
+			materialName: "Платок коффердама латексный",
 			category: "caries",
 			unit: "шт.",
 			standardQuantity: 1,
@@ -68,7 +68,7 @@ export const CARIES_TREATMENT_TECH_MAP: ProcedureTechMap = {
 		},
 		{
 			id: "caries-finishing-paste",
-			materialName: "Паста алмазная полировочная для композитов Diamond Polish",
+			materialName: "Паста алмазная полировочная для композитов",
 			category: "caries",
 			unit: "г",
 			standardQuantity: 0.2,

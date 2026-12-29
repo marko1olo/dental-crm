@@ -29,7 +29,7 @@ export const SURGERY_PACKAGE: ClinicalWriteoffPackage = {
 			category: "surgery", unit: "шт.", standardQuantity: 1, unitCostKopecks: 9500,
 		},
 		{
-			id: "suture_vicryl_40", sku: "MED-SUTURE-01", nameRu: "Шовный материал с атравматической иглой (ПГА/Викрил 4-0)",
+			id: "suture_vicryl_40", sku: "MED-SUTURE-01", nameRu: "Шовный материал с атравматической иглой (полиглактин / ПГА 4-0)",
 			category: "surgery", unit: "шт.", standardQuantity: 1, unitCostKopecks: 16000,
 		},
 		{

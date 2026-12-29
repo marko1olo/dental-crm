@@ -271,7 +271,8 @@ describe("1-Click EMR Autopilot & Nomenclature 804n Engine", () => {
 			// SOAP verification
 			assert.ok(result.diaryEntry.subjectiveComplaints.includes("16"));
 			assert.ok(result.diaryEntry.procedureProtocol.includes("коффердам"));
-			assert.ok(result.diaryEntry.procedureProtocol.includes("WaveOne"));
+			assert.ok(result.diaryEntry.procedureProtocol.includes("никель-титановыми машинными"));
+			assert.equal(/WaveOne|ProTaper|AH Plus/i.test(result.diaryEntry.procedureProtocol), false);
 			assert.strictEqual(result.soapVisitDiary.assessmentIcd10Code, "K04.0");
 
 			// 804n verification
@@ -327,7 +328,8 @@ describe("1-Click EMR Autopilot & Nomenclature 804n Engine", () => {
 			});
 
 			assert.strictEqual(result.icd10Code, "K02.0");
-			assert.match(result.diaryEntry.procedureProtocol, /icon/i);
+			assert.match(result.diaryEntry.procedureProtocol, /инфильтрация смолой/i);
+			assert.equal(/\bicon\b/i.test(result.diaryEntry.procedureProtocol), false);
 			assert.match(result.diaryEntry.procedureProtocol, /фторирован/i);
 
 			const codes = result.order804nServices.map((s) => s.code);

@@ -22,7 +22,7 @@ export const ENDO_MULTI_CANAL_TECH_MAP: ProcedureTechMap = {
 		},
 		{
 			id: "endo3-edta-gel",
-			materialName: "Гель ЭДТА 17% для химического расширения каналов (Endo-Prep Cream)",
+			materialName: "Гель ЭДТА 17% для химического расширения каналов",
 			category: "endo",
 			unit: "мл",
 			standardQuantity: 1.5,
@@ -31,7 +31,7 @@ export const ENDO_MULTI_CANAL_TECH_MAP: ProcedureTechMap = {
 		},
 		{
 			id: "endo3-endolubricant",
-			materialName: "Эндолубрикант водорастворимый для машинных файлов RC-Prep",
+			materialName: "Эндолубрикант водорастворимый для машинных файлов",
 			category: "endo",
 			unit: "мл",
 			standardQuantity: 1.0,
@@ -40,7 +40,7 @@ export const ENDO_MULTI_CANAL_TECH_MAP: ProcedureTechMap = {
 		},
 		{
 			id: "endo3-sealer",
-			materialName: "Эпоксидный силер для постоянной обтурации AH Plus (Dentsply)",
+			materialName: "Эпоксидный силер для постоянной обтурации каналов",
 			category: "endo",
 			unit: "г",
 			standardQuantity: 0.3,
@@ -67,7 +67,7 @@ export const ENDO_MULTI_CANAL_TECH_MAP: ProcedureTechMap = {
 		},
 		{
 			id: "endo3-niti-files",
-			materialName: "Машинные никель-титановые ротационные файлы ProTaper / WaveOne",
+			materialName: "Машинные никель-титановые ротационные файлы",
 			category: "endo",
 			unit: "шт.",
 			standardQuantity: 2,

@@ -14,12 +14,12 @@ const SPONGE_WORD_RE = /(?:^|[^а-яёa-z0-9])(?:sponge|губк[а-яё]*|ал�
 const TAMPON_WORD_RE = /(?:^|[^а-яёa-z0-9])(?:tampon|tampons|тампон[а-яё]*|шарик[а-яё]*|марлев[а-яё]*)(?:$|[^а-яёa-z0-9])/iu;
 const ALVEOLITIS_DRESSING_RE = /(?:^|[^а-яёa-z0-9])(?:альвожил[а-яё]*|alvogyl|паст[аы]|компресс[а-яё]*)(?:$|[^а-яёa-z0-9])/iu;
 const NO_GRAFT_RE = /(?:^|[^а-яёa-z0-9])без\s+графта(?:$|[^а-яёa-z0-9])/iu;
-const CERABONE_WORD_RE = /(?:^|[^а-яёa-z0-9])(?:cerabone|церабон[а-яё]*)(?:$|[^а-яёa-z0-9])/iu;
-const SUREOSS_WORD_RE = /(?:^|[^а-яёa-z0-9])(?:sureoss|шуросс[а-яё]*|аллографт[а-яё]*)(?:$|[^а-яёa-z0-9])/iu;
-const AUTOGRAFT_WORD_RE = /(?:^|[^а-яёa-z0-9])(?:аутокост[а-яё]*|autograft|скребок|скребк[а-яё]*)(?:$|[^а-яёa-z0-9])/iu;
+const XENOGRAFT_WORD_RE = /(?:^|[^а-яёa-z0-9])(?:ксенографт[а-яё]*|ксеноген[а-яё]*|xenograft|костн[а-яё]*\s+графт[а-яё]*|гранулят[а-яё]*)(?:$|[^а-яёa-z0-9])/iu;
+const ALLOGRAFT_WORD_RE = /(?:^|[^а-яёa-z0-9])(?:аллографт[а-яё]*|аллоген[а-яё]*|allograft)(?:$|[^а-яёa-z0-9])/iu;
+const AUTOGRAFT_WORD_RE = /(?:^|[^а-яёa-z0-9])(?:аутокост[а-яё]*|аутоген[а-яё]*|autograft|скребок|скребк[а-яё]*)(?:$|[^а-яёa-z0-9])/iu;
 const NO_MEMBRANE_RE = /(?:^|[^а-яёa-z0-9])без\s+мембраны(?:$|[^а-яёa-z0-9])/iu;
-const JASON_WORD_RE = /(?:^|[^а-яёa-z0-9])(?:jason|джейсон[а-яё]*)(?:$|[^а-яёa-z0-9])/iu;
-const PTFE_MEMBRANE_RE = /(?:^|[^а-яёa-z0-9])(?:cytoplast|цитопласт[а-яё]*|ptfe)(?:$|[^а-яёa-z0-9])/iu;
+const PERICARDIAL_MEMBRANE_RE = /(?:^|[^а-яёa-z0-9])(?:перикард[а-яё]*|pericard[a-z]*)(?:$|[^а-яёa-z0-9])/iu;
+const PTFE_MEMBRANE_RE = /(?:^|[^а-яёa-z0-9])(?:птфэ|ptfe|нерезорбируем[а-яё]*|non[- ]?resorbable)(?:$|[^а-яёa-z0-9])/iu;
 
 function tokenizeProtocol(protocolId: string | undefined): Set<string> {
 	if (!protocolId) return new Set();
@@ -215,16 +215,8 @@ export function buildSurgeryMaterials(opts: BuildSurgeryMaterialsOptions): Unifi
 		NO_GRAFT_RE.test(graftLower);
 
 	if ((cat === "sinus_gbr" || opts.graft) && !isGraftExcluded) {
-		if (CERABONE_WORD_RE.test(graftLower)) {
-			list.push({
-				patterns: ["cerabone", "церабон", "костный графт"],
-				defaultName: "Костный графт ксеногенный гранулят 0.5 г",
-				category: "Костная пластика",
-				unit: "шт.",
-				qty: 1,
-				defaultCost: "7800.00",
-			});
-		} else if (SUREOSS_WORD_RE.test(graftLower)) {
+		// Check allograft & autograft before generic bone graft keywords so "костный аллографт" / "костный скребок" never misroute to xenograft.
+		if (ALLOGRAFT_WORD_RE.test(graftLower)) {
 			list.push({
 				patterns: ["sureoss", "шуросс", "аллографт"],
 				defaultName: "Костный аллографт гранулят 0.5 см³",
@@ -241,6 +233,15 @@ export function buildSurgeryMaterials(opts: BuildSurgeryMaterialsOptions): Unifi
 				unit: "шт.",
 				qty: 1,
 				defaultCost: "3200.00",
+			});
+		} else if (XENOGRAFT_WORD_RE.test(graftLower)) {
+			list.push({
+				patterns: ["cerabone", "церабон", "костный графт"],
+				defaultName: "Костный графт ксеногенный гранулят 0.5 г",
+				category: "Костная пластика",
+				unit: "шт.",
+				qty: 1,
+				defaultCost: "7800.00",
 			});
 		} else {
 			list.push({
@@ -265,7 +266,7 @@ export function buildSurgeryMaterials(opts: BuildSurgeryMaterialsOptions): Unifi
 		!isMembraneExcluded && (Boolean(opts.membrane) || (cat === "sinus_gbr" && !isClosedSinus));
 
 	if (shouldDeductMembrane) {
-		if (JASON_WORD_RE.test(membraneLower)) {
+		if (PERICARDIAL_MEMBRANE_RE.test(membraneLower)) {
 			list.push({
 				patterns: ["jason", "джейсон", "перикардиальная мембрана"],
 				defaultName: "Мембрана коллагеновая перикардиальная 15×20 мм",

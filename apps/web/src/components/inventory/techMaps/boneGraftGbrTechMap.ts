@@ -62,7 +62,7 @@ export const BONE_GRAFT_GBR_TECH_MAP: ProcedureTechMap = {
 		},
 		{
 			id: "gbr-anesthesia",
-			materialName: "Анестетик артикаиновый 4% с эпинефрином 1:100 000 (Ультракаин Д-С Форте) 1.7 мл",
+			materialName: "Анестетик артикаиновый 4% с эпинефрином 1:100 000, 1.7 мл",
 			category: "anesthesia",
 			unit: "карп.",
 			standardQuantity: 2,

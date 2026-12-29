@@ -9,7 +9,7 @@ export const ENDO_1_CANAL_TECH_MAP: ProcedureTechMap = {
 	code: "A16.07.030.001",
 	title: "Эндодонтия: механическая обработка и пломбирование 1 канала",
 	specialty: "Эндодонтия",
-	description: "Ирригация гипохлоритом Na 3%, ЭДТА гель, ротационные файлы, силер AH Plus и гуттаперча",
+	description: "Ирригация гипохлоритом Na 3%, ЭДТА гель, ротационные файлы, эпоксидный силер и гуттаперча",
 	items: [
 		{
 			id: "endo1-hypochlorite",
@@ -22,7 +22,7 @@ export const ENDO_1_CANAL_TECH_MAP: ProcedureTechMap = {
 		},
 		{
 			id: "endo1-edta-gel",
-			materialName: "Гель ЭДТА 17% для химического расширения каналов (Endo-Prep Cream)",
+			materialName: "Гель ЭДТА 17% для химического расширения каналов",
 			category: "endo",
 			unit: "мл",
 			standardQuantity: 0.5,
@@ -31,7 +31,7 @@ export const ENDO_1_CANAL_TECH_MAP: ProcedureTechMap = {
 		},
 		{
 			id: "endo1-endolubricant",
-			materialName: "Эндолубрикант водорастворимый для машинных файлов RC-Prep",
+			materialName: "Эндолубрикант водорастворимый для машинных файлов",
 			category: "endo",
 			unit: "мл",
 			standardQuantity: 0.5,
@@ -40,7 +40,7 @@ export const ENDO_1_CANAL_TECH_MAP: ProcedureTechMap = {
 		},
 		{
 			id: "endo1-sealer",
-			materialName: "Эпоксидный силер для постоянной обтурации AH Plus (Dentsply)",
+			materialName: "Эпоксидный силер для постоянной обтурации каналов",
 			category: "endo",
 			unit: "г",
 			standardQuantity: 0.1,
@@ -67,7 +67,7 @@ export const ENDO_1_CANAL_TECH_MAP: ProcedureTechMap = {
 		},
 		{
 			id: "endo1-niti-files",
-			materialName: "Машинные никель-титановые ротационные файлы ProTaper / WaveOne",
+			materialName: "Машинные никель-титановые ротационные файлы",
 			category: "endo",
 			unit: "шт.",
 			standardQuantity: 1,

@@ -80,7 +80,7 @@ export const InventoryViewModalsContainer: React.FC<InventoryViewModalsContainer
 						isOpen={isBatchOpen} onClose={handleCloseBatchWriteoff}
 						organizationId={organizationId} currentStockMap={stockMap}
 						warehouseItems={items} onDeductionComplete={fetchItems}
-						procedureTitle={isConsumablesDeductionOpen ? "Препарирование и пломба светового отверждения (Filtek / Estelite)" : undefined}
+						procedureTitle={isConsumablesDeductionOpen ? "Препарирование и пломба светового отверждения" : undefined}
 						serviceCode={isConsumablesDeductionOpen ? "A16.07.002.011" : undefined}
 						getHeaders={getHeaders}
 					/>

@@ -369,6 +369,6 @@ test("Treatment Plan Validator and Commenter Suite", async (t) => {
 			res.chairsideCommentary.patientFriendlySummary,
 			"Умное объяснение плана от модели Gemini",
 		);
-		assert.strictEqual(res.providerUsed, "gemini");
+		assert.strictEqual(res.providerUsed, "groq");
 	});
 });

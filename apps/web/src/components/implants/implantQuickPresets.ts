@@ -136,7 +136,7 @@ export function getAnatomicalImplantDefaults(toothFdi: number | null | undefined
 			boneDensity,
 			capType: "fdm",
 			isqDay0: 72,
-			sutureMaterial: "Викрил 4-0",
+			sutureMaterial: "Полиглактин 4-0",
 		};
 	}
 	const toothNum = tooth % 10;
@@ -152,7 +152,7 @@ export function getAnatomicalImplantDefaults(toothFdi: number | null | undefined
 			boneDensity,
 			capType: "fdm",
 			isqDay0: 72,
-			sutureMaterial: "Викрил 4-0",
+			sutureMaterial: "Полиглактин 4-0",
 		};
 	}
 
@@ -166,7 +166,7 @@ export function getAnatomicalImplantDefaults(toothFdi: number | null | undefined
 			boneDensity,
 			capType: "fdm",
 			isqDay0: 72,
-			sutureMaterial: "Викрил 4-0",
+			sutureMaterial: "Полиглактин 4-0",
 		};
 	}
 
@@ -180,7 +180,7 @@ export function getAnatomicalImplantDefaults(toothFdi: number | null | undefined
 			boneDensity,
 			capType: "fdm",
 			isqDay0: 72,
-			sutureMaterial: "Викрил 4-0",
+			sutureMaterial: "Полиглактин 4-0",
 		};
 	}
 
@@ -194,7 +194,7 @@ export function getAnatomicalImplantDefaults(toothFdi: number | null | undefined
 			boneDensity,
 			capType: "fdm",
 			isqDay0: 72,
-			sutureMaterial: "Викрил 4-0",
+			sutureMaterial: "Полиглактин 4-0",
 		};
 	}
 
@@ -207,7 +207,7 @@ export function getAnatomicalImplantDefaults(toothFdi: number | null | undefined
 		boneDensity,
 		capType: "fdm",
 		isqDay0: 72,
-		sutureMaterial: "Викрил 4-0",
+		sutureMaterial: "Полиглактин 4-0",
 	};
 }
 
@@ -418,8 +418,8 @@ export const DEMO_CANONICAL_CONSUMABLES: ImplantConsumablesStock = {
 		{ id: "inv-bio-gide-2530", name: "Резорбируемая коллагеновая мембрана (25×30 мм)", unitCostRub: "16200.00", lotNumber: "BG-4420", expirationDate: "2028-12-31", stockQuantity: "3.000" },
 	],
 	sutures: [
-		{ id: "inv-vicryl-40", name: "Шовный материал Ethicon Викрил 4-0 (игла 19мм)", unitCostRub: "650.00", lotNumber: "VK-2026", expirationDate: "2027-12-31", stockQuantity: "20.000" },
-		{ id: "inv-vicryl-50", name: "Шовный материал Ethicon Викрил 5-0 (игла 16мм)", unitCostRub: "720.00", lotNumber: "VK-2027", expirationDate: "2027-11-30", stockQuantity: "15.000" },
+		{ id: "inv-vicryl-40", name: "Шовный материал рассасывающийся полиглактин 4-0 (игла 19 мм)", unitCostRub: "650.00", lotNumber: "VK-2026", expirationDate: "2027-12-31", stockQuantity: "20.000" },
+		{ id: "inv-vicryl-50", name: "Шовный материал рассасывающийся полиглактин 5-0 (игла 16 мм)", unitCostRub: "720.00", lotNumber: "VK-2027", expirationDate: "2027-11-30", stockQuantity: "15.000" },
 	],
 };
 

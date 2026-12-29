@@ -224,7 +224,7 @@ export function resolveCascadeEntryApiKey(
 		const direct = env.GEMINI_API_KEY?.trim() || env.GOOGLE_API_KEY?.trim();
 		if (direct) return direct;
 	}
-	if (entry.keyProviderId) {
+	if (env === process.env && entry.keyProviderId) {
 		const pooled = selectProviderKey(entry.keyProviderId, new Set());
 		if (pooled?.value) return pooled.value;
 	}

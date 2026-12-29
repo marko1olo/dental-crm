@@ -44,10 +44,10 @@ describe("surgeryMaterialBuilder — Precision Graft & Membrane Deduction", () =
 		assert.equal(baseGraft, undefined, "Base graft must NOT be deducted when xenograft is chosen");
 	});
 
-	it("deducts allograft when graft is 'SureOss'", () => {
+	it("deducts allograft when graft is 'Костный аллографт' or 'Аллогенный костный матрикс' without misrouting to xenograft", () => {
 		const materials = buildSurgeryMaterials({
 			category: "sinus_gbr",
-			graft: "SureOss (Аллографт)",
+			graft: "Костный аллографт 0.5 см³",
 			membrane: "Без мембраны",
 		});
 
@@ -55,8 +55,21 @@ describe("surgeryMaterialBuilder — Precision Graft & Membrane Deduction", () =
 		assert.ok(allograft, "Allograft must be deducted");
 		assert.equal(allograft?.defaultCost, "8900.00");
 
+		const xenograft = materials.find((m) => m.defaultName.includes("ксеногенный гранулят"));
+		assert.equal(xenograft, undefined, "Allograft must NOT misroute to xenograft");
+
 		const membrane = materials.find((m) => m.defaultName.includes("Мембрана"));
 		assert.equal(membrane, undefined, "Membrane must NOT be deducted when 'Без мембраны'");
+
+		const allogenic = buildSurgeryMaterials({
+			category: "sinus_gbr",
+			graft: "Аллогенный костный матрикс",
+			membrane: "none",
+		});
+		assert.equal(
+			allogenic.find((m) => m.defaultName.includes("Костный аллографт"))?.defaultCost,
+			"8900.00",
+		);
 	});
 
 	it("deducts bone scraper when graft is 'Аутокость'", () => {
@@ -72,11 +85,11 @@ describe("surgeryMaterialBuilder — Precision Graft & Membrane Deduction", () =
 		assert.equal(scraper?.defaultCost, "3200.00");
 	});
 
-	it("deducts pericardial membrane when selected", () => {
+	it("deducts pericardial and PTFE membranes by generic clinical synonyms and keeps fallback for arbitrary user strings", () => {
 		const materials = buildSurgeryMaterials({
 			category: "sinus_gbr",
-			graft: "Bio-Oss 0.5г",
-			membrane: "Jason мембрана",
+			graft: "Остеопластический костный материал 0.5 г",
+			membrane: "Перикардиальная мембрана 15×20 мм",
 			hasPins: true,
 		});
 
@@ -86,6 +99,87 @@ describe("surgeryMaterialBuilder — Precision Graft & Membrane Deduction", () =
 
 		const pins = materials.find((m) => m.defaultName.includes("Пины титановые"));
 		assert.ok(pins, "Pins should be present when hasPins is true");
+
+		const ptfe = buildSurgeryMaterials({
+			category: "sinus_gbr",
+			graft: "Ксеногенный гранулят 0.5 г",
+			membrane: "Мембрана ПТФЭ нерезорбируемая",
+		});
+		assert.equal(
+			ptfe.find((m) => m.defaultName.includes("PTFE"))?.defaultCost,
+			"9500.00",
+		);
+
+		const customUserStrings = buildSurgeryMaterials({
+			category: "sinus_gbr",
+			graft: "Пользовательский материал 0.5 г",
+			membrane: "Пользовательская мембрана",
+		});
+		assert.equal(
+			customUserStrings.find((m) => m.defaultName.includes("Остеопластический костный материал"))?.defaultCost,
+			"12500.00",
+		);
+		assert.equal(
+			customUserStrings.find((m) => m.defaultName.includes("Мембрана коллагеновая резорбируемая"))?.defaultCost,
+			"14500.00",
+		);
+
+		const genericBoneAndMembrane = buildSurgeryMaterials({
+			category: "sinus_gbr",
+			graft: "Костнозамещающий материал 0.5 г",
+			membrane: "Мембрана коллагеновая 20×30 мм",
+		});
+		assert.equal(
+			genericBoneAndMembrane.find((m) => m.defaultName.includes("Остеопластический костный материал"))?.defaultCost,
+			"12500.00",
+		);
+		assert.equal(
+			genericBoneAndMembrane.find((m) => m.defaultName.includes("Мембрана коллагеновая резорбируемая"))?.defaultCost,
+			"14500.00",
+		);
+
+		const ptfeShort = buildSurgeryMaterials({
+			category: "sinus_gbr",
+			graft: "Ксенографт 0.5 г",
+			membrane: "PTFE мембрана",
+		});
+		assert.equal(
+			ptfeShort.find((m) => m.defaultName.includes("PTFE"))?.defaultCost,
+			"9500.00",
+		);
+
+		// Negatives: soft tissue / mucosa descriptions without graft/membrane options must NOT falsely deduct graft or membrane
+		const softTissueNegative = buildSurgeryMaterials({
+			category: "extraction",
+			protocolId: "костная пластика альвеолярного отростка",
+			hemostatics: ["мембрана слизистая", "шовный материал", "пластика мягких тканей"],
+		});
+		assert.equal(
+			softTissueNegative.find((m) => m.category === "Костная пластика"),
+			undefined,
+			"Non-graft extraction/soft-tissue procedure must NOT deduct bone graft or barrier membrane",
+		);
+		assert.equal(
+			softTissueNegative.find((m) => m.defaultName.includes("Мембрана")),
+			undefined,
+			"'мембрана слизистая' in hemostatics must NOT deduct barrier membrane",
+		);
+
+		const mucosalMembraneNegative = buildSurgeryMaterials({
+			category: "sinus_gbr",
+			graft: "Ксенографт 0.5 г",
+			membrane: "мембрана слизистая",
+		});
+		assert.equal(
+			mucosalMembraneNegative.find((m) => m.defaultName.includes("перикардиальная")),
+			undefined,
+			"'мембрана слизистая' must NOT match pericardial membrane",
+		);
+		assert.equal(
+			mucosalMembraneNegative.find((m) => m.defaultName.includes("PTFE")),
+			undefined,
+			"'мембрана слизистая' must NOT match PTFE membrane",
+		);
 	});
 
 	it("deducts polypropylene 6-0 suture and blade #15C for mucogingival perio surgery (CTG)", () => {

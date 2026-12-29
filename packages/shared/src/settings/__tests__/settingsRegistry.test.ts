@@ -457,5 +457,8 @@ describe("Declarative Settings Registry (@dental/shared/settings)", () => {
 		assert.equal(getSettingDefinition("hardware.kkt.cloud.provider")?.defaultValue, "none");
 		assert.equal(getSettingDefinition("integrations.telephony.provider")?.defaultValue, "none");
 		assert.equal(getSettingDefinition("integrations.sms.provider")?.defaultValue, "none");
+		assert.equal(getSettingDefinition("hardware.imaging.dicomweb_endpoint")?.defaultValue, "");
+		assert.equal(getSettingDefinition("hardware.imaging.pacs_host")?.defaultValue, "");
+		assert.equal(getSettingDefinition("hardware.imaging.pacs_ae_title")?.defaultValue, "");
 	});
 });
