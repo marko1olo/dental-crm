@@ -6,6 +6,7 @@ import { ChairsideSurgeryHubModal } from "../ChairsideSurgeryHubModal.js";
 import { buildImplantBatchPayload } from "../surgeryHubApi.js";
 import { calculateSurgeryFinancials, SURGERY_SCENARIOS } from "../surgeryCatalogData.js";
 import { useSurgeryHubState } from "../useSurgeryHubState.js";
+import { setRuntimeDemoMode } from "../../../lib/demoMode.js";
 
 describe("Surgery Hub Inline & Clinical Contracts (Zero-Bloat, Graft/Price Honesty)", () => {
 	let origFetch: typeof globalThis.fetch;
@@ -87,16 +88,68 @@ describe("Surgery Hub Inline & Clinical Contracts (Zero-Bloat, Graft/Price Hones
 	});
 
 	it("3. calculateSurgeryFinancials prioritizes live pricelist price over hardcoded default and ignores empty suture/graft", () => {
-		const fin = calculateSurgeryFinancials({
-			scenario: "implant",
-			implantBrand: "Osstem",
-			graftName: "",
-			membraneName: "",
-			sutureName: "",
-			overrideOperationPriceRub: 61500,
-		});
-		assert.equal(fin.operationPriceRub, 61500);
-		assert.equal(fin.operationPriceKopecks, 6150000);
-		assert.equal(fin.consumablesCostRub, 1550, "Unselected suture/graft/membrane must add 0 ₽ beyond base sterile kit");
+		setRuntimeDemoMode(true);
+		try {
+			const fin = calculateSurgeryFinancials({
+				scenario: "implant",
+				implantBrand: "Osstem",
+				graftName: "",
+				membraneName: "",
+				sutureName: "",
+				overrideOperationPriceRub: 61500,
+			});
+			assert.equal(fin.operationPriceRub, 61500);
+			assert.equal(fin.operationPriceKopecks, 6150000);
+			assert.equal(fin.consumablesCostRub, 1550, "Unselected suture/graft/membrane must add 0 ₽ beyond base sterile kit");
+			assert.equal(fin.implantCostRub, 12500);
+			assert.equal(fin.implantCostKopecks, 1250000);
+			assert.equal(fin.doctorGrossMarginKopecks, 6150000 - 1250000 - 155000);
+		} finally {
+			setRuntimeDemoMode(null);
+		}
+	});
+
+	it("4. Mandate 8bi: calculateSurgeryFinancials leaks zero fabricated costs/prices/margins in production mode", () => {
+		setRuntimeDemoMode(false);
+		try {
+			const finImplantDefault = calculateSurgeryFinancials({
+				scenario: "implant",
+				implantBrand: "Osstem",
+				sutureName: "ПГА 4-0",
+				graftName: "Ксеногенный гранулят 0.5 см³",
+				membraneName: "Резорбируемая коллагеновая мембрана 16×22 мм",
+			});
+			assert.equal(finImplantDefault.operationPriceRub, 0);
+			assert.equal(finImplantDefault.operationPriceKopecks, 0);
+			assert.equal(finImplantDefault.implantCostRub, 0);
+			assert.equal(finImplantDefault.implantCostKopecks, 0);
+			assert.equal(finImplantDefault.consumablesCostRub, 0);
+			assert.equal(finImplantDefault.consumablesCostKopecks, 0);
+			assert.equal(finImplantDefault.doctorGrossMarginRub, 0);
+			assert.equal(finImplantDefault.doctorGrossMarginKopecks, 0);
+
+			const finImplantLivePrice = calculateSurgeryFinancials({
+				scenario: "implant",
+				implantBrand: "Osstem",
+				overrideOperationPriceRub: 61500,
+			});
+			assert.equal(finImplantLivePrice.operationPriceRub, 61500);
+			assert.equal(finImplantLivePrice.operationPriceKopecks, 6150000);
+			assert.equal(finImplantLivePrice.implantCostKopecks, 0);
+			assert.equal(finImplantLivePrice.consumablesCostKopecks, 0);
+			assert.equal(finImplantLivePrice.doctorGrossMarginKopecks, 0);
+
+			const finSinus = calculateSurgeryFinancials({ scenario: "sinus_gbr" });
+			assert.equal(finSinus.operationPriceKopecks, 0);
+			assert.equal(finSinus.consumablesCostKopecks, 0);
+			assert.equal(finSinus.doctorGrossMarginKopecks, 0);
+
+			const finExtraction = calculateSurgeryFinancials({ scenario: "extraction" });
+			assert.equal(finExtraction.operationPriceKopecks, 0);
+			assert.equal(finExtraction.consumablesCostKopecks, 0);
+			assert.equal(finExtraction.doctorGrossMarginKopecks, 0);
+		} finally {
+			setRuntimeDemoMode(null);
+		}
 	});
 });

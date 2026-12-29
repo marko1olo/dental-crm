@@ -10,6 +10,7 @@ import { renderToString } from "react-dom/server";
 import {
 	SURGERY_SCENARIOS,
 	getSurgeryImplantSystems,
+	getAnkylosSurgerySpec,
 	getSurgeryDefaultBatches,
 	evaluateSurgerySoftOverdraft,
 	computeOsteointegrationExpectedDate,
@@ -188,7 +189,14 @@ describe("Chairside Surgery Hub & Implant Passports SSOT (Mandates 8e, 8n, 8x, 8
 				assert.equal(sys.defaultLotNumber, "", `Lot number must be empty without warehouse stock in prod for ${sys.brandName}`);
 				assert.equal(sys.defaultSerialNumber, "", `Serial number must be empty without warehouse stock in prod for ${sys.brandName}`);
 				assert.equal(sys.defaultExpirationDate, "", `Expiration date must be empty without warehouse stock in prod for ${sys.brandName}`);
+				assert.equal(sys.unitCostRub, 0, `unitCostRub must be 0 in prod for ${sys.brandName}`);
+				assert.equal(sys.implantCostKopecks, 0n, `implantCostKopecks must be 0n in prod for ${sys.brandName}`);
+				assert.equal(sys.patientPriceKopecks, 0n, `patientPriceKopecks must be 0n in prod for ${sys.brandName}`);
 			}
+			const ankylosProd = getAnkylosSurgerySpec();
+			assert.equal(ankylosProd.unitCostRub, 0, "getAnkylosSurgerySpec unitCostRub must be 0 in prod");
+			assert.equal(ankylosProd.implantCostKopecks, 0n, "getAnkylosSurgerySpec implantCostKopecks must be 0n in prod");
+			assert.equal(ankylosProd.patientPriceKopecks, 0n, "getAnkylosSurgerySpec patientPriceKopecks must be 0n in prod");
 		} finally {
 			setRuntimeDemoMode(null);
 		}
@@ -198,13 +206,20 @@ describe("Chairside Surgery Hub & Implant Passports SSOT (Mandates 8e, 8n, 8x, 8
 			assert.ok(sys.defaultTorqueNcm >= 25 && sys.defaultTorqueNcm <= 45, `Torque ${sys.defaultTorqueNcm} must be in safe range for ${sys.brandName}`);
 		}
 
-		// Demo Showcase Mode: fabricated showcase lots are populated behind the demo gate
+		// Demo Showcase Mode: fabricated showcase lots and reference prices are populated behind the demo gate
 		setRuntimeDemoMode(true);
 		try {
 			assert.equal(isDemoShowcaseMode(), true);
 			for (const sys of getSurgeryImplantSystems()) {
 				assert.ok(sys.defaultLotNumber.length > 0, `Lot number must be populated in demo mode for ${sys.brandName}`);
+				assert.ok(sys.unitCostRub > 0, `unitCostRub must be populated in demo mode for ${sys.brandName}`);
+				assert.ok((sys.implantCostKopecks ?? 0n) > 0n, `implantCostKopecks must be populated in demo mode for ${sys.brandName}`);
+				assert.ok((sys.patientPriceKopecks ?? 0n) > 0n, `patientPriceKopecks must be populated in demo mode for ${sys.brandName}`);
 			}
+			const ankylosDemo = getAnkylosSurgerySpec();
+			assert.ok(ankylosDemo.unitCostRub > 0, "getAnkylosSurgerySpec unitCostRub must be populated in demo mode");
+			assert.ok((ankylosDemo.implantCostKopecks ?? 0n) > 0n, "getAnkylosSurgerySpec implantCostKopecks must be populated in demo mode");
+			assert.ok((ankylosDemo.patientPriceKopecks ?? 0n) > 0n, "getAnkylosSurgerySpec patientPriceKopecks must be populated in demo mode");
 		} finally {
 			setRuntimeDemoMode(null);
 		}

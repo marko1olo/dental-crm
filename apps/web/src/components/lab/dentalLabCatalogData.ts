@@ -155,7 +155,7 @@ export interface OrthopedicMaterialMeta {
 export const CANONICAL_LAB_MATERIALS: readonly OrthopedicMaterialMeta[] = Object.freeze([
 	{
 		id: "zirconia_multilayer", titleRu: "Циркониевая коронка Multi-layer (многослойный диоксид циркония)", shortTitle: "Диоксид циркония",
-		categoryRu: "Несъемное протезирование", defaultDurationDays: DENTAL_LAB_CONSTRUCTIONS.crown_zirconia.standardTurnaroundDays,
+		categoryRu: "Несъёмное протезирование", defaultDurationDays: DENTAL_LAB_CONSTRUCTIONS.crown_zirconia.standardTurnaroundDays,
 		baseLabCostKopecks: DENTAL_LAB_CONSTRUCTIONS.crown_zirconia.defaultZtlCostKopecks,
 		defaultPatientPriceKopecks: DENTAL_LAB_CONSTRUCTIONS.crown_zirconia.defaultPatientPriceKopecks,
 		descriptionRu: "Многослойный цирконий с естественной прозрачностью режущего края", requiresShade: true, allowsStumpShade: true,
@@ -164,7 +164,7 @@ export const CANONICAL_LAB_MATERIALS: readonly OrthopedicMaterialMeta[] = Object
 	},
 	{
 		id: "emax_press", titleRu: "Пресс-керамика (дисиликат лития — вкладка / винир / коронка)", shortTitle: "Дисиликат лития",
-		categoryRu: "Несъемное протезирование", defaultDurationDays: DENTAL_LAB_CONSTRUCTIONS.crown_emax.standardTurnaroundDays,
+		categoryRu: "Несъёмное протезирование", defaultDurationDays: DENTAL_LAB_CONSTRUCTIONS.crown_emax.standardTurnaroundDays,
 		baseLabCostKopecks: DENTAL_LAB_CONSTRUCTIONS.crown_emax.defaultZtlCostKopecks,
 		defaultPatientPriceKopecks: DENTAL_LAB_CONSTRUCTIONS.crown_emax.defaultPatientPriceKopecks,
 		descriptionRu: "Тонкий дисиликат лития для виниров и коронок в зоне улыбки", requiresShade: true, allowsStumpShade: true,
@@ -173,7 +173,7 @@ export const CANONICAL_LAB_MATERIALS: readonly OrthopedicMaterialMeta[] = Object
 	},
 	{
 		id: "metal_ceramic_cocr", titleRu: "Металлокерамика на биосовместимом Co-Cr сплаве", shortTitle: "Металлокерамика",
-		categoryRu: "Несъемное протезирование", defaultDurationDays: DENTAL_LAB_CONSTRUCTIONS.metal_ceramic.standardTurnaroundDays,
+		categoryRu: "Несъёмное протезирование", defaultDurationDays: DENTAL_LAB_CONSTRUCTIONS.metal_ceramic.standardTurnaroundDays,
 		baseLabCostKopecks: DENTAL_LAB_CONSTRUCTIONS.metal_ceramic.defaultZtlCostKopecks,
 		defaultPatientPriceKopecks: DENTAL_LAB_CONSTRUCTIONS.metal_ceramic.defaultPatientPriceKopecks,
 		descriptionRu: "Прочная коронка с послойной керамической облицовкой", requiresShade: true, allowsStumpShade: false,
@@ -404,7 +404,7 @@ const FALLBACK_MATERIAL: OrthopedicMaterialMeta = {
 	id: "zirconia_multilayer",
 	titleRu: "Циркониевая коронка Multi-layer (многослойный диоксид циркония)",
 	shortTitle: "Диоксид циркония",
-	categoryRu: "Несъемное протезирование",
+	categoryRu: "Несъёмное протезирование",
 	defaultDurationDays: DENTAL_LAB_CONSTRUCTIONS.crown_zirconia.standardTurnaroundDays,
 	baseLabCostKopecks: DENTAL_LAB_CONSTRUCTIONS.crown_zirconia.defaultZtlCostKopecks,
 	defaultPatientPriceKopecks: DENTAL_LAB_CONSTRUCTIONS.crown_zirconia.defaultPatientPriceKopecks,

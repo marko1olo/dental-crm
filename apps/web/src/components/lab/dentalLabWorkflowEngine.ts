@@ -56,7 +56,7 @@ export const FIXED_ORTHOPEDIC_WORK_TYPES: Record<
 		id: "crown_emax",
 		nameRu: "Коронка из дисиликата лития (пресс-керамика / CAD)",
 		shortNameRu: "Дисиликат лития (пресс-керамика)",
-		categoryRu: "Несъемное протезирование",
+		categoryRu: "Несъёмное протезирование",
 		descriptionRu:
 			"Цельнокерамическая коронка из дисиликата лития — пропускает свет как живая эмаль.",
 		icon: "diamond",
@@ -74,7 +74,7 @@ export const FIXED_ORTHOPEDIC_WORK_TYPES: Record<
 		id: "crown_zirconia",
 		nameRu: "Коронка из диоксида циркония (многослойный)",
 		shortNameRu: "Коронка из диоксида циркония",
-		categoryRu: "Несъемное протезирование",
+		categoryRu: "Несъёмное протезирование",
 		descriptionRu:
 			"Монолитная коронка из многослойного диоксида циркония с прозрачным режущим краем и прочностью > 1100 МПа.",
 		icon: "crown",
@@ -92,7 +92,7 @@ export const FIXED_ORTHOPEDIC_WORK_TYPES: Record<
 		id: "metal_ceramic",
 		nameRu: "Металлокерамическая коронка (Co-Cr фрезерованный / литой)",
 		shortNameRu: "Металлокерамика Co-Cr",
-		categoryRu: "Несъемное протезирование",
+		categoryRu: "Несъёмное протезирование",
 		descriptionRu:
 			"Металлокерамика на кобальт-хромовом каркасе с послойным нанесением керамики.",
 		icon: "shield",

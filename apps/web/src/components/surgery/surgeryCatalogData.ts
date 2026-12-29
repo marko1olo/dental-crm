@@ -126,10 +126,38 @@ export { CLOSED_SINUS_LIFT_NORM_TEXT };
 export const PERIOSTOTOMY_NORM_TEXT = "Инфильтрационная анестезия: артикаин 4% с эпинефрином 1:100 000 — 1.7 мл. Разрез слизистой и надкостницы длиной 2 см по переходной складке в проекции корня причинного зуба до кости. Эвакуация гнойного экссудата. Промывание 0.05% хлоргексидином. В рану введен перчаточный резиновый ленточный дренаж-выпускник. Гемостаз полный. Назначена антибиотикотерапия. Контрольный осмотр и смена дренажа завтра.";
 export const APICOECTOMY_NORM_TEXT = "Инфильтрационная анестезия: артикаин 4% с эпинефрином 1:100 000 — 1.7 мл. Трапециевидный разрез слизистой в проекции верхушки корня, отслоен лоскут. Трепанация кортикальной пластинки шаровидным бором. Резекция верхушки корня на 3 мм под углом 90°. Цистэктомия очага. Ретроградное пломбирование цементом МТА (минерал триоксид агрегат). Контроль гемостаза. Ушивание раны узловыми швами Монофиламент 5-0. Рекомендации даны.";
 export const PERICORONITIS_NORM_TEXT = "Инфильтрационная анестезия: артикаин 4% с эпинефрином 1:100 000 — 1.7 мл. Иссечение воспаленного слизистого капюшона над коронкой ретинированного зуба скальпелем. Промывание антисептиками (хлоргексидин 0.05%), йодоформная турунда. Гемостаз полный. Рекомендации даны.";
+export function getAnkylosSurgerySpec(): SurgeryImplantSystemSpec {
+	const isDemo = isDemoShowcaseMode();
+	return {
+		id: "ankylos",
+		brandName: "Ankylos",
+		unitCostRub: isDemo ? 28000 : 0,
+		popularLines: ["C/X TissueCare"],
+		platformName: "Коническое TissueCare Cone (Морзе)",
+		screwdriverType: "1.0 mm Hex / Ankylos Screwdriver",
+		screwdriverAliasRu: "Шестигранник 1.0 мм (Ankylos)",
+		minTorqueNcm: 25,
+		defaultTorqueNcm: 35,
+		maxSafeTorqueNcm: 45,
+		isqOptimalRange: "68–85",
+		standardDiametersMm: [3.5, 4.5, 5.5, 7.0],
+		standardLengthsMm: [6.6, 8.0, 9.5, 11.0, 14.0],
+		defaultDiameterMm: 4.5,
+		defaultLengthMm: 9.5,
+		defaultArticle: "",
+		defaultLotNumber: "",
+		defaultSerialNumber: "",
+		defaultExpirationDate: "",
+		implantCostKopecks: isDemo ? 2800000n : 0n,
+		patientPriceKopecks: isDemo ? 5500000n : 0n,
+	};
+}
+
+/** @deprecated Используйте getAnkylosSurgerySpec() — в боевом режиме цены не зашиваются (Мандат 8bi). */
 export const ANKYLOS_SURGERY_SPEC: SurgeryImplantSystemSpec = {
 	id: "ankylos",
 	brandName: "Ankylos",
-	unitCostRub: 28000,
+	unitCostRub: 0,
 	popularLines: ["C/X TissueCare"],
 	platformName: "Коническое TissueCare Cone (Морзе)",
 	screwdriverType: "1.0 mm Hex / Ankylos Screwdriver",
@@ -146,23 +174,23 @@ export const ANKYLOS_SURGERY_SPEC: SurgeryImplantSystemSpec = {
 	defaultLotNumber: "",
 	defaultSerialNumber: "",
 	defaultExpirationDate: "",
-	implantCostKopecks: 2800000n,
-	patientPriceKopecks: 5500000n,
+	implantCostKopecks: 0n,
+	patientPriceKopecks: 0n,
 };
 
 /**
- * Мандат 8bi: спецификации систем с демо-гейтом на fabricated лоты/штрихкоды/сроки.
+ * Мандат 8bi: спецификации систем с демо-гейтом на fabricated лоты/штрихкоды/сроки И справочные цены.
  * Функция (не константа): демо-гейт isDemoShowcaseMode() вычисляется на момент вызова.
- * В боевом режиме lotNumber/serialNumber/expirationDate — пустые честные значения.
+ * В боевом режиме lotNumber/serialNumber/expirationDate — пустые, а цены/себестоимость — 0 / 0n.
  */
 export function getSurgeryImplantSystems(): readonly SurgeryImplantSystemSpec[] {
+	const isDemo = isDemoShowcaseMode();
 	return [
 		...Object.values(CANONICAL_IMPLANT_SYSTEMS).map((sys) => {
 		const id = sys.id;
 		const brandName = sys.brandName;
 
-		// Мандат 8bi: fabricated лоты/штрихкоды/сроки — только в демо-витрине; в бою — пустые честные значения
-		const isDemo = isDemoShowcaseMode();
+		// Мандат 8bi: fabricated лоты/штрихкоды/сроки и справочные цены — только в демо-витрине; в бою — пустые/нулевые честные значения
 		const stockItem = getDefaultCanonicalImplantStock().find((item) =>
 			item.name.toLowerCase().includes(brandName.toLowerCase()) ||
 			item.id.toLowerCase().includes(id.toLowerCase()),
@@ -170,7 +198,9 @@ export function getSurgeryImplantSystems(): readonly SurgeryImplantSystemSpec[] 
 		const lotNumber = stockItem?.lotNumber || (isDemo ? `LOT-${id.slice(0, 3).toUpperCase()}-2024` : "");
 		const serialNumber = stockItem?.barcode ? stockItem.barcode.slice(-9) : (isDemo ? `SN-${id.slice(0, 3).toUpperCase()}-01` : "");
 		const expirationDate = stockItem?.expirationDate || (isDemo ? "2029-12-31" : "");
-		const unitCostRub = kopecksToRubles(sys.implantCostKopecks);
+		const implantCostKopecks = isDemo ? sys.implantCostKopecks : 0n;
+		const patientPriceKopecks = isDemo ? sys.patientPriceKopecks : 0n;
+		const unitCostRub = isDemo ? kopecksToRubles(sys.implantCostKopecks) : 0;
 
 		return {
 			id,
@@ -192,11 +222,11 @@ export function getSurgeryImplantSystems(): readonly SurgeryImplantSystemSpec[] 
 			defaultLotNumber: lotNumber,
 			defaultSerialNumber: serialNumber,
 			defaultExpirationDate: expirationDate,
-			implantCostKopecks: sys.implantCostKopecks,
-			patientPriceKopecks: sys.patientPriceKopecks,
+			implantCostKopecks,
+			patientPriceKopecks,
 		};
 	}),
-		...(Object.values(CANONICAL_IMPLANT_SYSTEMS).some((sys) => sys.id === "ankylos") ? [] : [ANKYLOS_SURGERY_SPEC]),
+		...(Object.values(CANONICAL_IMPLANT_SYSTEMS).some((sys) => sys.id === "ankylos") ? [] : [getAnkylosSurgerySpec()]),
 	];
 }
 
@@ -301,7 +331,7 @@ export const FALLBACK_SURGICAL_NORM: SurgicalOperationNorm = {
 const FALLBACK_IMPLANT_SYSTEM: SurgeryImplantSystemSpec = {
 	id: "osstem",
 	brandName: "Osstem",
-	unitCostRub: 12500,
+	unitCostRub: 0,
 	popularLines: ["TS III SA"],
 	platformName: "Mini / Regular",
 	screwdriverType: "Torx / Hex 1.2",
@@ -318,8 +348,8 @@ const FALLBACK_IMPLANT_SYSTEM: SurgeryImplantSystemSpec = {
 	defaultLotNumber: "",
 	defaultSerialNumber: "",
 	defaultExpirationDate: "",
-	implantCostKopecks: 1250000n,
-	patientPriceKopecks: 3500000n,
+	implantCostKopecks: 0n,
+	patientPriceKopecks: 0n,
 };
 
 export function findImplantSystemById(id: string): SurgeryImplantSystemSpec | null {
@@ -394,15 +424,18 @@ export function calculateSurgeryFinancials(params: {
 	sutureName?: string;
 	overrideOperationPriceRub?: number | undefined;
 }): SurgeryFinancialBreakdown {
+	const isDemo = isDemoShowcaseMode();
 	const scenario = SURGERY_SCENARIOS[params.scenario];
 	const priceRub =
 		typeof params.overrideOperationPriceRub === "number" && Number.isFinite(params.overrideOperationPriceRub)
 			? params.overrideOperationPriceRub
-			: (scenario?.defaultPriceRub ?? 45000);
+			: (isDemo ? (scenario?.defaultPriceRub ?? 45000) : 0);
 	if (params.scenario === "implant") {
 		const sys = params.implantBrand?.trim() ? findImplantSystemById(params.implantBrand) : null;
-		const implantCostRub = sys?.unitCostRub ?? 0;
-		const implantCostKopecks = sys?.implantCostKopecks ? Number(sys.implantCostKopecks) : rublesToKopecks(implantCostRub);
+		const implantCostRub = isDemo ? (sys?.unitCostRub ?? 0) : 0;
+		const implantCostKopecks = isDemo
+			? (sys?.implantCostKopecks ? Number(sys.implantCostKopecks) : rublesToKopecks(implantCostRub))
+			: 0;
 		const sutureTrimmed = params.sutureName?.trim() || "";
 		const suture = sutureTrimmed
 			? SURGERY_SUTURE_CATALOG.find((s) =>
@@ -432,15 +465,15 @@ export function calculateSurgeryFinancials(params: {
 					membraneTrimmed.toLowerCase().includes("коллаген"),
 				)
 			: undefined;
-		const sutureCost = suture ? suture.unitPriceRub : 0;
-		const graftCost = graft ? graft.unitPriceRub : 0;
-		const membraneCost = membrane ? membrane.unitPriceRub : 0;
-		const baseKitCost = CANONICAL_SURGERY_BASE_KIT_COST_RUB;
+		const sutureCost = isDemo && suture ? suture.unitPriceRub : 0;
+		const graftCost = isDemo && graft ? graft.unitPriceRub : 0;
+		const membraneCost = isDemo && membrane ? membrane.unitPriceRub : 0;
+		const baseKitCost = isDemo ? CANONICAL_SURGERY_BASE_KIT_COST_RUB : 0;
 		const consumablesCostRub = sutureCost + graftCost + membraneCost + baseKitCost;
 		const consumablesCostKopecks = rublesToKopecks(consumablesCostRub);
 		const operationPriceKopecks = rublesToKopecks(priceRub);
 		const totalDirectCostKopecks = implantCostKopecks + consumablesCostKopecks;
-		const doctorGrossMarginKopecks = Math.max(0, operationPriceKopecks - totalDirectCostKopecks);
+		const doctorGrossMarginKopecks = isDemo ? Math.max(0, operationPriceKopecks - totalDirectCostKopecks) : 0;
 		const doctorGrossMarginRub = Math.round(kopecksToRubles(doctorGrossMarginKopecks));
 		return {
 			operationPriceRub: priceRub,
@@ -455,7 +488,7 @@ export function calculateSurgeryFinancials(params: {
 			netDoctorIncomeKopecks: doctorGrossMarginKopecks,
 		};
 	}
-	let consumablesCostRub = CANONICAL_EXTRACTION_CONSUMABLES_COST_RUB;
+	let consumablesCostRub = isDemo ? CANONICAL_EXTRACTION_CONSUMABLES_COST_RUB : 0;
 	if (params.scenario === "sinus_gbr") {
 		const graftTrimmed = params.graftName?.trim() || "";
 		const graft = graftTrimmed
@@ -488,13 +521,15 @@ export function calculateSurgeryFinancials(params: {
 					sutureTrimmed.toLowerCase().includes("монофиламент"),
 				)
 			: undefined;
-		consumablesCostRub = (graft?.unitPriceRub ?? 8500) + (membrane?.unitPriceRub ?? 9800) + (suture?.unitPriceRub ?? 950) + CANONICAL_SURGERY_BASE_KIT_COST_RUB;
+		consumablesCostRub = isDemo
+			? (graft?.unitPriceRub ?? 8500) + (membrane?.unitPriceRub ?? 9800) + (suture?.unitPriceRub ?? 950) + CANONICAL_SURGERY_BASE_KIT_COST_RUB
+			: 0;
 	} else if (params.scenario === "resection_periostotomy") {
-		consumablesCostRub = CANONICAL_RESECTION_CONSUMABLES_COST_RUB;
+		consumablesCostRub = isDemo ? CANONICAL_RESECTION_CONSUMABLES_COST_RUB : 0;
 	}
 	const operationPriceKopecks = rublesToKopecks(priceRub);
 	const consumablesCostKopecks = rublesToKopecks(consumablesCostRub);
-	const doctorGrossMarginKopecks = Math.max(0, operationPriceKopecks - consumablesCostKopecks);
+	const doctorGrossMarginKopecks = isDemo ? Math.max(0, operationPriceKopecks - consumablesCostKopecks) : 0;
 	const doctorGrossMarginRub = Math.round(kopecksToRubles(doctorGrossMarginKopecks));
 	return {
 		operationPriceRub: priceRub,

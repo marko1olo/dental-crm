@@ -13,6 +13,7 @@ import {
 	calculateSurgeryFinancials,
 	evaluateSurgerySoftOverdraft,
 } from "../surgeryCatalogData";
+import { setRuntimeDemoMode } from "../../../lib/demoMode";
 import { CopilotSurgeryPassportCard, type CopilotSurgeryPassportData } from "../../copilot/cards/CopilotSurgeryPassportCard";
 import { ChairsideSurgeryHubModal } from "../ChairsideSurgeryHubModal";
 
@@ -27,25 +28,33 @@ describe("Red Team Surgery & Stock Highway Inquisition (Mandates 8e, 8n, 8v, 8x)
 	});
 
 	it("2. calculateSurgeryFinancials calculates integer kopecks without floating point drift", () => {
-		const finImplant = calculateSurgeryFinancials({
-			scenario: "implant",
-			implantBrand: "Osstem",
-			sutureName: "Шовный материал Prolene 4-0 (атравматика)",
-		});
+		setRuntimeDemoMode(true);
+		try {
+			const finImplant = calculateSurgeryFinancials({
+				scenario: "implant",
+				implantBrand: "Osstem",
+				sutureName: "Шовный материал Prolene 4-0 (атравматика)",
+			});
 
-		assert.ok(Number.isInteger(finImplant.operationPriceKopecks), "operationPriceKopecks is integer");
-		assert.ok(Number.isInteger(finImplant.implantCostKopecks), "implantCostKopecks is integer");
-		assert.ok(Number.isInteger(finImplant.consumablesCostKopecks), "consumablesCostKopecks is integer");
-		assert.ok(Number.isInteger(finImplant.doctorGrossMarginKopecks), "doctorGrossMarginKopecks is integer");
-		assert.equal(finImplant.operationPriceKopecks, Math.round(finImplant.operationPriceRub * 100));
+			assert.ok(Number.isInteger(finImplant.operationPriceKopecks), "operationPriceKopecks is integer");
+			assert.ok(Number.isInteger(finImplant.implantCostKopecks), "implantCostKopecks is integer");
+			assert.ok(Number.isInteger(finImplant.consumablesCostKopecks), "consumablesCostKopecks is integer");
+			assert.ok(Number.isInteger(finImplant.doctorGrossMarginKopecks), "doctorGrossMarginKopecks is integer");
+			assert.equal(finImplant.operationPriceKopecks, Math.round(finImplant.operationPriceRub * 100));
+			assert.ok(Number(finImplant.implantCostKopecks) > 0, "Demo mode keeps showcase implant cost");
+			assert.ok(Number(finImplant.doctorGrossMarginKopecks) > 0, "Demo mode calculates gross margin");
 
-		const finSinus = calculateSurgeryFinancials({
-			scenario: "sinus_gbr",
-			graftName: "Bio-Oss 0.5 г (Geistlich)",
-			membraneName: "Bio-Gide 16×22 мм (Geistlich)",
-		});
-		assert.ok(Number.isInteger(finSinus.operationPriceKopecks));
-		assert.ok(Number.isInteger(finSinus.consumablesCostKopecks));
+			const finSinus = calculateSurgeryFinancials({
+				scenario: "sinus_gbr",
+				graftName: "Bio-Oss 0.5 г (Geistlich)",
+				membraneName: "Bio-Gide 16×22 мм (Geistlich)",
+			});
+			assert.ok(Number.isInteger(finSinus.operationPriceKopecks));
+			assert.ok(Number.isInteger(finSinus.consumablesCostKopecks));
+			assert.ok(Number(finSinus.consumablesCostKopecks) > 0, "Demo mode keeps showcase sinus consumables cost");
+		} finally {
+			setRuntimeDemoMode(null);
+		}
 	});
 
 	it("3. CopilotSurgeryPassportCard renders with 1 Primary CTA #0d9488 and auto-lot", () => {

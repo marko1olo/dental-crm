@@ -50,12 +50,12 @@ export function buildAllOn4Items(
 		);
 	}
 
-	// 4. Несъемный армированный протез All-on-4 в Этап 3
+	// 4. Несъёмный армированный протез All-on-4 в Этап 3
 	const defProsthesis = DENTAL_SERVICES_CATALOG.AllOn4Prosthesis;
 	if (defProsthesis) {
 		stage3.push(
 			createPlanItem("s3-allon4-prosthesis-" + jawName, 3, "stage_3_orthopedics", defProsthesis, undefined, catalog, validDiscountPct, {
-				customTitle: "Несъемный армированный протез с винтовой фиксацией All-on-4 (" + jawName + " челюсть)",
+				customTitle: "Несъёмный армированный протез с винтовой фиксацией All-on-4 (" + jawName + " челюсть)",
 				quantity: 1,
 				isDemoMode: isDemo,
 			}),

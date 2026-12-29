@@ -72,8 +72,8 @@ export const CANONICAL_SERVICE_PRESETS: readonly ServicePricelistItem[] = [
 export const STATUTORY_ORDER_804N_PRESETS = CANONICAL_SERVICE_PRESETS;
 
 /**
- * Baseline Pricelist (30 canonical services) для быстрого заполнения каталога клиники (Мандаты 8e, 8k, 8n)
- * Assembled with 100% byte-for-byte and exact numeric order (srv-base-01 to srv-base-30).
+ * Baseline Pricelist (31 canonical service) для быстрого заполнения каталога клиники (Мандаты 8e, 8k, 8n)
+ * Assembled with 100% byte-for-byte and exact numeric order (srv-base-01 to srv-base-31).
  */
 export const BASELINE_PRICELIST_SERVICES: readonly ServicePricelistItem[] = [
 	// srv-base-01 to srv-base-11: Анестезия, коффердам, кариес, эндодонтия 1-4 канала

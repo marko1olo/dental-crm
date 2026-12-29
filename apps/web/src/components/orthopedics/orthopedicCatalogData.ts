@@ -282,7 +282,7 @@ export const STANDARD_ZTL_ORDER_PRESETS: readonly StandardZtlPreset[] = [
 	{
 		id: "all_on_4", name: "All-on-4 (Винтовая)", material: "Балочный титан + диоксид циркония / композит",
 		constructionType: "all_on_4", badge: "All-on-4",
-		description: "Несъемная конструкция на 4 имплантатах с винтовой фиксацией на мультиюнитах",
+		description: "Несъёмная конструкция на 4 имплантатах с винтовой фиксацией на мультиюнитах",
 		warrantyMonths: 120, warrantyLabelRu: "10 лет",
 		pricePatientKopecks: 18_000_000, amountKopecks: 5_500_000, costMaterialsKopecks: 850_000,
 		turnaroundBusinessDays: 14, fixationType: "screw", hasAntagonists: true,
