@@ -1,17 +1,23 @@
+import { shiftCalendarDay } from "@dental/shared";
+import { getClinicTodayYmd, resolveClinicTimeZone } from "@dental/shared/time/clinicTime";
+
 export function getAppointmentCalendarDates(
 	dateIso?: string,
 	timeRu?: string,
 	durationMinutes = 60,
+	clinicTimezone?: string | null,
+	referenceDate?: Date | string | number,
 ): {
 	readonly startCompact: string;
 	readonly endCompact: string;
 	readonly startYandex: string;
 	readonly endYandex: string;
 } {
-	let rawDate = (dateIso || "2026-09-01").trim();
+	const fallbackDate = getClinicTodayYmd(resolveClinicTimeZone(clinicTimezone), referenceDate);
+	let rawDate = (dateIso || fallbackDate).trim();
 	if (rawDate.includes("T")) {
 		const parts = rawDate.split("T");
-		rawDate = parts[0] || "2026-09-01";
+		rawDate = parts[0] || fallbackDate;
 		if (!timeRu && parts[1]) {
 			timeRu = parts[1].slice(0, 5);
 		}
@@ -43,16 +49,24 @@ export function getAppointmentCalendarDates(
 	const h = parseNum(hStr, 14);
 	const m = parseNum(mStr, 30);
 	const endMinutesTotal = h * 60 + m + calculatedDuration;
-	const endH = Math.floor(endMinutesTotal / 60) % 24;
-	const endM = endMinutesTotal % 60;
+	const endDayOffset = Math.floor(endMinutesTotal / 1440);
+	const endMinutesInDay = ((endMinutesTotal % 1440) + 1440) % 1440;
+	const endH = Math.floor(endMinutesInDay / 60);
+	const endM = endMinutesInDay % 60;
 
 	const pad = (n: number) => String(n).padStart(2, "0");
-	const compactDate = rawDate.slice(0, 10).replace(/-/g, "");
-	const startCompact = `${compactDate}T${pad(h)}${pad(m)}00`;
-	const endCompact = `${compactDate}T${pad(endH)}${pad(endM)}00`;
+	const startDateYmd = rawDate.slice(0, 10);
+	const endDateYmd =
+		endDayOffset !== 0 && /^\d{4}-\d{2}-\d{2}$/.test(startDateYmd)
+			? shiftCalendarDay(startDateYmd, endDayOffset)
+			: startDateYmd;
+	const compactStartDate = startDateYmd.replace(/-/g, "");
+	const compactEndDate = endDateYmd.replace(/-/g, "");
+	const startCompact = `${compactStartDate}T${pad(h)}${pad(m)}00`;
+	const endCompact = `${compactEndDate}T${pad(endH)}${pad(endM)}00`;
 
-	const startYandex = `${rawDate.slice(0, 10)}T${pad(h)}:${pad(m)}:00`;
-	const endYandex = `${rawDate.slice(0, 10)}T${pad(endH)}:${pad(endM)}:00`;
+	const startYandex = `${startDateYmd}T${pad(h)}:${pad(m)}:00`;
+	const endYandex = `${endDateYmd}T${pad(endH)}:${pad(endM)}:00`;
 
 	return {
 		startCompact,

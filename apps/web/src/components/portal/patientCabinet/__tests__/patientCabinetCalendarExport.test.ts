@@ -39,10 +39,24 @@ describe("Patient Cabinet Dynamic Calendar Export Invariants", () => {
 		assert.strictEqual(res.endYandex, "2026-12-05T1745:00".replace("1745", "17:45"));
 	});
 
-	it("4. getAppointmentCalendarDates handles fallback when date/time is undefined", () => {
-		const res = getAppointmentCalendarDates(undefined, undefined);
-		assert.ok(res.startCompact.startsWith("20260901"));
-		assert.ok(res.endCompact.startsWith("20260901"));
+	it("4. getAppointmentCalendarDates uses clinicTimezone fallback instead of hardcoded 2026-09-01", () => {
+		const mskInstant = "2026-12-31T21:30:00.000Z"; // 2027-01-01 in Europe/Moscow, 2026-12-31 in UTC
+		const msk = getAppointmentCalendarDates(undefined, undefined, 60, "Europe/Moscow", mskInstant);
+		const utc = getAppointmentCalendarDates(undefined, undefined, 60, "UTC", mskInstant);
+		assert.ok(msk.startCompact.startsWith("20270101T143000"), `Expected 2027-01-01 MSK, got ${msk.startCompact}`);
+		assert.ok(msk.endCompact.startsWith("20270101T153000"), `Expected 2027-01-01 MSK end, got ${msk.endCompact}`);
+		assert.ok(utc.startCompact.startsWith("20261231T143000"), `Expected 2026-12-31 UTC, got ${utc.startCompact}`);
+		assert.equal(msk.startCompact.includes("20260901"), false);
+		assert.equal(utc.startCompact.includes("20260901"), false);
+
+		const timeOnly = getAppointmentCalendarDates("T09:15", undefined, 45, "Asia/Vladivostok", "2026-12-31T15:00:00.000Z");
+		assert.strictEqual(timeOnly.startCompact, "20270101T091500");
+		assert.strictEqual(timeOnly.endCompact, "20270101T100000");
+
+		const rollover = getAppointmentCalendarDates("2026-12-31", "23:30", 60);
+		assert.strictEqual(rollover.startCompact, "20261231T233000");
+		assert.strictEqual(rollover.endCompact, "20270101T003000");
+		assert.strictEqual(rollover.endYandex, "2027-01-01T00:30:00");
 	});
 
 	it("5. OverviewTab renders calendar export buttons with zero disabled state", () => {

@@ -219,7 +219,7 @@ export function generateFnsTaxCertificateData(
 		taxYear: resolvedYear,
 		patientFullName: profile.fullName,
 		patientBirthDate: profile.birthDate,
-		clinicName: clinic?.name || "ООО «Стоматологическая клиника ДЕНТЕ»",
+		clinicName: clinic?.name?.trim() || "",
 		clinicInn: clinic?.inn || "",
 		clinicKpp: clinic?.kpp || "",
 		serviceCode: "1", // 1 - обычное лечение

@@ -2,6 +2,7 @@ import { useState, useCallback } from "react";
 import type { DentalLabOrderData } from "../../labMath";
 import type { LabPromptDialogState } from "../../LabActionPromptModal";
 import type { ReadyInClinicLabOrder } from "../../DentalLabReadyInClinicModal";
+import { useAppStore } from "../../../../store/appStore";
 import { formatLabOrderCode } from "../constants";
 
 export type ActiveLabModalType =
@@ -14,6 +15,26 @@ export type ActiveLabModalType =
 	| "tracking_drawer"
 	| "scan_modal"
 	| "ready_in_clinic";
+
+export function buildReadyInClinicLabOrderFromProfile(
+	order: Partial<DentalLabOrderData>,
+	profile: { readonly clinicName?: string | null | undefined; readonly phone?: string | null | undefined } | null | undefined,
+): ReadyInClinicLabOrder {
+	return {
+		id: order.id || "ztl-order",
+		orderNumber: formatLabOrderCode(order, { prefix: "", length: 8, emptyLabel: "ЗТЛ-1" }),
+		patientId: order.patientId ?? undefined,
+		patientName: order.patientName?.trim() || "—",
+		doctorName: order.doctorName ?? undefined,
+		doctorId: order.doctorId ?? undefined,
+		toothFdi: order.toothFdi ?? undefined,
+		material: order.material ?? undefined,
+		colorVita: order.colorVita ?? undefined,
+		constructionType: order.constructionType ?? undefined,
+		clinicName: profile?.clinicName?.trim() || undefined,
+		clinicPhone: profile?.phone?.trim() || undefined,
+	};
+}
 
 export function useLabOrdersModals() {
 	const [activeLabModal, setActiveLabModal] = useState<ActiveLabModalType>("none");
@@ -57,19 +78,8 @@ export function useLabOrdersModals() {
 
 	const handleOpenReadyInClinicPrompt = useCallback((order: Partial<DentalLabOrderData>) => {
 		setOpenMenuOrderId(null);
-		setReadyInClinicOrder({
-			id: order.id || "ztl-order",
-			orderNumber: formatLabOrderCode(order, { prefix: "", length: 8, emptyLabel: "ЗТЛ-1" }),
-			patientId: order.patientId ?? undefined,
-			patientName: order.patientName?.trim() || "—",
-			doctorName: order.doctorName ?? undefined,
-			doctorId: order.doctorId ?? undefined,
-			toothFdi: order.toothFdi ?? undefined,
-			material: order.material ?? undefined,
-			colorVita: order.colorVita ?? undefined,
-			constructionType: order.constructionType ?? undefined,
-			clinicName: "DENTE",
-		});
+		const profile = useAppStore.getState().dashboard?.clinicSettings?.profile;
+		setReadyInClinicOrder(buildReadyInClinicLabOrderFromProfile(order, profile));
 		setActiveLabModal("ready_in_clinic");
 	}, []);
 

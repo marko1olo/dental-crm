@@ -17,8 +17,8 @@ export interface BookingCalendarExportProps {
 	readonly branchPhone?: string | undefined;
 	readonly dateStr: string;
 	readonly timeStr: string;
-	readonly startsAt: string;
-	readonly endsAt: string;
+	readonly startsAt?: string | undefined;
+	readonly endsAt?: string | undefined;
 }
 
 function sanitizeDownloadToken(raw: string): string {
@@ -56,13 +56,23 @@ export const BookingCalendarExport: React.FC<BookingCalendarExportProps> = ({
 		.filter(Boolean)
 		.join("\n");
 
+	const cleanStartsAt = (startsAt ?? "").trim();
+	const cleanEndsAt = (endsAt ?? "").trim();
+	const parsedStartMs = cleanStartsAt ? Date.parse(cleanStartsAt) : Number.NaN;
+	const parsedEndMs = cleanEndsAt ? Date.parse(cleanEndsAt) : Number.NaN;
+	const hasValidSlotRange =
+		Number.isFinite(parsedStartMs) &&
+		Number.isFinite(parsedEndMs) &&
+		parsedEndMs > parsedStartMs;
+
 	const handleDownloadIcs = useCallback(() => {
+		if (!hasValidSlotRange || !cleanStartsAt || !cleanEndsAt) return;
 		const icsContent = generateIcsCalendarContent({
 			title: calendarTitle,
 			description: calendarDescription,
 			location: calendarLocation,
-			startsAt,
-			endsAt,
+			startsAt: cleanStartsAt,
+			endsAt: cleanEndsAt,
 			uid: cleanReference || undefined,
 		});
 		const fileToken = sanitizeDownloadToken(cleanReference) || sanitizeDownloadToken(dateStr) || "visit";
@@ -78,56 +88,67 @@ export const BookingCalendarExport: React.FC<BookingCalendarExportProps> = ({
 			link.remove();
 			URL.revokeObjectURL(url);
 		}
-	}, [calendarTitle, calendarDescription, calendarLocation, startsAt, endsAt, cleanReference, dateStr]);
+	}, [hasValidSlotRange, calendarTitle, calendarDescription, calendarLocation, cleanStartsAt, cleanEndsAt, cleanReference, dateStr]);
 
-	const googleUrl = generateGoogleCalendarUrl({
-		title: calendarTitle,
-		description: calendarDescription,
-		location: calendarLocation,
-		startsAt,
-		endsAt,
-	});
+	const googleUrl = hasValidSlotRange && cleanStartsAt && cleanEndsAt
+		? generateGoogleCalendarUrl({
+			title: calendarTitle,
+			description: calendarDescription,
+			location: calendarLocation,
+			startsAt: cleanStartsAt,
+			endsAt: cleanEndsAt,
+		})
+		: null;
 
-	const yandexUrl = generateYandexCalendarUrl({
-		title: calendarTitle,
-		description: calendarDescription,
-		location: calendarLocation,
-		startsAt,
-		endsAt,
-	});
+	const yandexUrl = hasValidSlotRange && cleanStartsAt && cleanEndsAt
+		? generateYandexCalendarUrl({
+			title: calendarTitle,
+			description: calendarDescription,
+			location: calendarLocation,
+			startsAt: cleanStartsAt,
+			endsAt: cleanEndsAt,
+		})
+		: null;
 
 	const mapsUrl = cleanAddress
 		? `https://yandex.ru/maps/?text=${encodeURIComponent(cleanAddress)}`
 		: null;
 	const waDigits = (branchPhone ?? "").replace(/\D/g, "");
+	const waTimeSuffix = timeStr.trim() ? ` в ${timeStr.trim()}` : "";
 	const waUrl =
 		waDigits.length >= 10
-			? `https://wa.me/${waDigits}?text=${encodeURIComponent(`Здравствуйте! Моя онлайн-запись ${cleanReference} на ${dateStr} в ${timeStr}.`)}`
+			? `https://wa.me/${waDigits}?text=${encodeURIComponent(`Здравствуйте! Моя онлайн-запись ${cleanReference} на ${dateStr}${waTimeSuffix}.`)}`
 			: null;
+
+	if (!hasValidSlotRange && !mapsUrl && !waUrl) {
+		return null;
+	}
 
 	return (
 		<div className="w-full space-y-3">
-			<div>
-				<div className="text-xs font-bold text-slate-600 dark:text-slate-300 mb-2 text-left">
-					Добавить напоминание в календарь:
+			{hasValidSlotRange && googleUrl && yandexUrl ? (
+				<div>
+					<div className="text-xs font-bold text-slate-600 dark:text-slate-300 mb-2 text-left">
+						Добавить напоминание в календарь:
+					</div>
+					<div className="dbw-export-actions-grid">
+						<DenteButton variant="primary" size="md" type="button" className="dbw-export-btn primary-button primary" onClick={handleDownloadIcs}>
+							<Download size={16} />
+							<span>Скачать .ICS файл</span>
+						</DenteButton>
+						<a href={googleUrl} target="_blank" rel="noreferrer" className="dbw-export-btn secondary-button">
+							<CalendarPlus size={16} />
+							<span>Google Календарь</span>
+							<ExternalLink size={14} className="opacity-60" />
+						</a>
+						<a href={yandexUrl} target="_blank" rel="noreferrer" className="dbw-export-btn secondary-button">
+							<CalendarPlus size={16} />
+							<span>Яндекс Календарь</span>
+							<ExternalLink size={14} className="opacity-60" />
+						</a>
+					</div>
 				</div>
-				<div className="dbw-export-actions-grid">
-					<DenteButton variant="primary" size="md" type="button" className="dbw-export-btn primary-button primary" onClick={handleDownloadIcs}>
-						<Download size={16} />
-						<span>Скачать .ICS файл</span>
-					</DenteButton>
-					<a href={googleUrl} target="_blank" rel="noreferrer" className="dbw-export-btn secondary-button">
-						<CalendarPlus size={16} />
-						<span>Google Календарь</span>
-						<ExternalLink size={14} className="opacity-60" />
-					</a>
-					<a href={yandexUrl} target="_blank" rel="noreferrer" className="dbw-export-btn secondary-button">
-						<CalendarPlus size={16} />
-						<span>Яндекс Календарь</span>
-						<ExternalLink size={14} className="opacity-60" />
-					</a>
-				</div>
-			</div>
+			) : null}
 
 			{(mapsUrl || waUrl) ? (
 				<div>

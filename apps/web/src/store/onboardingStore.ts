@@ -25,6 +25,7 @@ import { isPlainRecord, readApiErrorMessage, unwrapApiEnvelope } from "../lib/ap
 import { denteClinicalMutationHeaders, denteClinicalReadHeaders } from "../lib/denteRequestHeaders";
 import { useWorkspaceProfileStore } from "../hooks/useWorkspaceProfile";
 import { countLabel } from "../lib/russianPlural";
+import { parseStrictFiniteNumber } from "../utils/strictNumberParsing";
 import { logger } from "../utils/logger";
 
 export interface OnboardingState {
@@ -142,6 +143,29 @@ function buildSeedErrorMessage(status: number): string {
 
 function isClinicOperationalMode(val: unknown): val is ClinicOperationalMode {
 	return val === "solo_doctor" || val === "one_chair" || val === "small_clinic" || val === "network_clinic";
+}
+
+export function parseOnboardingScheduleMinutes(schedule: {
+	defaultVisitMinutes: unknown;
+	appointmentBufferMinutes: unknown;
+}):
+	| { ok: true; defaultVisitMinutes: number; appointmentBufferMinutes: number }
+	| { ok: false; error: string } {
+	const defaultVisitMinutes = parseStrictFiniteNumber(schedule.defaultVisitMinutes);
+	if (defaultVisitMinutes === null || !Number.isInteger(defaultVisitMinutes) || defaultVisitMinutes <= 0) {
+		return {
+			ok: false,
+			error: "Укажите длительность приёма целым положительным числом минут (например, 30).",
+		};
+	}
+	const appointmentBufferMinutes = parseStrictFiniteNumber(schedule.appointmentBufferMinutes);
+	if (appointmentBufferMinutes === null || !Number.isInteger(appointmentBufferMinutes) || appointmentBufferMinutes < 0) {
+		return {
+			ok: false,
+			error: "Укажите перерыв между приёмами целым числом от 0 минут.",
+		};
+	}
+	return { ok: true, defaultVisitMinutes, appointmentBufferMinutes };
 }
 
 const STEP_ORDER: OnboardingWizardStep[] = [
@@ -410,6 +434,16 @@ export const useOnboardingStore = create<OnboardingState>()(
 
 			finishWizard: async () => {
 				let { profile, chairs, schedule, seedStarterPricelist } = get();
+				const parsedScheduleMinutes = parseOnboardingScheduleMinutes(schedule);
+				if (!parsedScheduleMinutes.ok) {
+					set({
+						isCompleted: false,
+						isSubmitting: false,
+						submitError: parsedScheduleMinutes.error,
+					});
+					showToast(parsedScheduleMinutes.error, "error", 5000);
+					return false;
+				}
 				set({ isSubmitting: true, submitError: null });
 
 				// Защита от тупиков (Mandate 8n): автоматический дефолт для пустого названия
@@ -449,8 +483,8 @@ export const useOnboardingStore = create<OnboardingState>()(
 								workdayStart: schedule.workdayStart,
 								workdayEnd: schedule.workdayEnd,
 								workingDays: schedule.workingDays,
-								defaultVisitMinutes: Number(schedule.defaultVisitMinutes) || 30,
-								appointmentBufferMinutes: Number(schedule.appointmentBufferMinutes) || 5,
+								defaultVisitMinutes: parsedScheduleMinutes.defaultVisitMinutes,
+								appointmentBufferMinutes: parsedScheduleMinutes.appointmentBufferMinutes,
 							},
 							preset: profile.mode,
 						}),

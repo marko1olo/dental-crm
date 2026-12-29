@@ -69,16 +69,16 @@ export const BookingConfirmationView: React.FC<BookingConfirmationViewProps> = (
 
 	const reference = confirmationData?.referenceNumber || `DNT-${Date.now().toString().slice(-6)}`;
 	const dateStr = confirmationData?.date || selectedDate || getClinicTodayYmd(resolvedTz, referenceDate);
-	const timeStr = confirmationData?.time || selectedSlot?.time || "10:00";
-	const doctorFullName = confirmationData?.doctor?.fullName || selectedDoctor?.fullName || "Дежурный специалист";
+	const timeStr = confirmationData?.time?.trim() || selectedSlot?.time?.trim() || "";
+	const doctorFullName = confirmationData?.doctor?.fullName?.trim() || selectedDoctor?.fullName?.trim() || "";
 	const branchName = confirmationData?.branch?.name || selectedBranch?.name || "";
 	const branchAddress = confirmationData?.branch?.address || selectedBranch?.address || "";
 	const cabinet = confirmationData?.cabinetNumber || "Уточняется на ресепшене";
 	const patientDisplayName = confirmationData?.patientName?.trim() || patientName?.trim() || "";
 	const patientDisplayPhone = confirmationData?.patientPhone || patientPhone || "";
 	const isUnconfirmed = Boolean(confirmationData?.status === "unconfirmed" || confirmationData?.isPreBooking || confirmationData?.comment?.includes("Предварительная бронь"));
-	const startsAt = confirmationData?.startsAt || selectedSlot?.startsAt || new Date().toISOString();
-	const endsAt = confirmationData?.endsAt || selectedSlot?.endsAt || new Date(Date.now() + 30 * 60 * 1000).toISOString();
+	const startsAt = (confirmationData?.startsAt || selectedSlot?.startsAt || "").trim() || undefined;
+	const endsAt = (confirmationData?.endsAt || selectedSlot?.endsAt || "").trim() || undefined;
 
 	const handleCopyTicket = useCallback(() => {
 		if (!reference) return;

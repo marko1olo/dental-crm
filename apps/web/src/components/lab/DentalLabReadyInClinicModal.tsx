@@ -8,6 +8,7 @@ import type { PartialDeliveryResult } from "./dentalLabOrderEngine";
 import { emitClinicEvent } from "../../lib/clinicEventBus";
 import { buildScheduleQuickBookingDraftStorageKey } from "../../lib/orgScope";
 import { useModalOrchestratorStore } from "../../store/modalOrchestratorStore";
+import { useAppStore } from "../../store/appStore";
 
 export interface ReadyInClinicLabOrder {
 	readonly id?: string | undefined;
@@ -34,7 +35,7 @@ export interface ReadyInClinicLabOrder {
 
 export function generateReadyInClinicSmsTemplate(
 	order: ReadyInClinicLabOrder,
-	clinicName = "DENTE",
+	clinicName = order.clinicName || "",
 	clinicPhone = order.clinicPhone || "",
 ): string {
 	return generateOrthopedicReadyMessage({
@@ -43,17 +44,17 @@ export function generateReadyInClinicSmsTemplate(
 		toothFdi: order.toothFdi,
 		material: order.material,
 		doctorName: order.doctorName,
-		clinicName,
-		clinicPhone,
+		clinicName: clinicName.trim() || undefined,
+		clinicPhone: clinicPhone.trim() || undefined,
 		channel: "sms",
 	});
 }
 
 export function generateReadyInClinicWhatsAppTemplate(
 	order: ReadyInClinicLabOrder,
-	clinicName = "DENTE",
+	clinicName = order.clinicName || "",
 	clinicPhone = order.clinicPhone || "",
-	bookingUrl = "https://dente.ru/book",
+	bookingUrl = order.bookingUrl || "",
 ): string {
 	return generateOrthopedicReadyMessage({
 		patientName: order.patientName,
@@ -61,11 +62,24 @@ export function generateReadyInClinicWhatsAppTemplate(
 		toothFdi: order.toothFdi,
 		material: order.material,
 		doctorName: order.doctorName?.trim() || undefined,
-		clinicName,
-		clinicPhone,
-		bookingUrl,
+		clinicName: clinicName.trim() || undefined,
+		clinicPhone: clinicPhone.trim() || undefined,
+		bookingUrl: bookingUrl.trim() || undefined,
 		channel: "whatsapp",
 	});
+}
+
+export function resolveReadyInClinicMessage(
+	order: ReadyInClinicLabOrder,
+	channel: "whatsapp" | "sms",
+	storeProfile?: { readonly clinicName?: string | null | undefined; readonly phone?: string | null | undefined } | null | undefined,
+): string {
+	const resolvedClinicName = order.clinicName?.trim() || storeProfile?.clinicName?.trim() || "";
+	const resolvedClinicPhone = order.clinicPhone?.trim() || storeProfile?.phone?.trim() || "";
+	const resolvedBookingUrl = order.bookingUrl?.trim() || "";
+	return channel === "whatsapp"
+		? generateReadyInClinicWhatsAppTemplate(order, resolvedClinicName, resolvedClinicPhone, resolvedBookingUrl)
+		: generateReadyInClinicSmsTemplate(order, resolvedClinicName, resolvedClinicPhone);
 }
 
 export interface DentalLabReadyInClinicModalProps {
@@ -86,11 +100,14 @@ export function DentalLabReadyInClinicModal({
 	onScheduleAppointment,
 }: DentalLabReadyInClinicModalProps) {
 	const [channel, setChannel] = useState<"whatsapp" | "sms">("whatsapp");
+	const storeClinicName = useAppStore((s) => s.dashboard?.clinicSettings?.profile?.clinicName);
+	const storeClinicPhone = useAppStore((s) => s.dashboard?.clinicSettings?.profile?.phone);
 	if (!isOpen || !order) return null;
 
-	const msgText = channel === "whatsapp"
-		? generateReadyInClinicWhatsAppTemplate(order)
-		: generateReadyInClinicSmsTemplate(order);
+	const msgText = resolveReadyInClinicMessage(order, channel, {
+		clinicName: storeClinicName,
+		phone: storeClinicPhone,
+	});
 
 	const handleCopy = async () => {
 		const ok = await copyToClinicClipboard(msgText);

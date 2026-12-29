@@ -30,7 +30,8 @@ export const BookingConfirmationDetails: React.FC<BookingConfirmationDetailsProp
 				<div className="min-w-0">
 					<div className="dbw-detail-label">Дата и время приёма</div>
 					<div className="dbw-detail-value min-w-0 break-words">
-						{formatRussianDate(dateStr)} в {timeStr}
+						{formatRussianDate(dateStr)}
+						{timeStr ? ` в ${timeStr}` : ""}
 					</div>
 				</div>
 			</div>
@@ -43,13 +44,15 @@ export const BookingConfirmationDetails: React.FC<BookingConfirmationDetailsProp
 				</div>
 			</div>
 
-			<div className="dbw-detail-row">
-				<User size={20} className="dbw-detail-icon" />
-				<div className="min-w-0">
-					<div className="dbw-detail-label">Лечащий специалист</div>
-					<div className="dbw-detail-value min-w-0 break-words">{doctorFullName}</div>
+			{doctorFullName ? (
+				<div className="dbw-detail-row">
+					<User size={20} className="dbw-detail-icon" />
+					<div className="min-w-0">
+						<div className="dbw-detail-label">Лечащий специалист</div>
+						<div className="dbw-detail-value min-w-0 break-words">{doctorFullName}</div>
+					</div>
 				</div>
-			</div>
+			) : null}
 
 			<div className="dbw-detail-row">
 				<MapPin size={20} className="dbw-detail-icon" />

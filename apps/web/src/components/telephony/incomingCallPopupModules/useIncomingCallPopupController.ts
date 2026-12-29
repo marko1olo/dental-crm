@@ -33,6 +33,23 @@ import {
 } from "./incomingCallUtils";
 import type { IncomingCallPopupController } from "./types";
 
+export function buildIncomingCallConfirmationMessage(params: {
+	callerName: string;
+	upcomingAppointment: { doctorName?: string | null | undefined; startsAt: string } | null | undefined;
+	dashboard: Dashboard | null | undefined;
+}): string | null {
+	if (!params.upcomingAppointment) return null;
+	const profile = params.dashboard?.clinicSettings?.profile;
+	return generateAppointmentConfirmationMessage({
+		patientName: params.callerName,
+		doctorName: params.upcomingAppointment.doctorName || null,
+		appointmentStartsAt: params.upcomingAppointment.startsAt,
+		clinicName: profile?.clinicName?.trim() || DEFAULT_CLINIC_BRAND_NAME || undefined,
+		clinicAddress: profile?.address?.trim() || undefined,
+		clinicTimezone: profile?.timezone?.trim() || undefined,
+	});
+}
+
 export function useIncomingCallPopupController(
 	initialExpanded = false,
 	suppressCallModal = false,
@@ -324,12 +341,19 @@ export function useIncomingCallPopupController(
 
 	// Messaging actions
 	const handleSendWhatsAppConfirmation = () => {
-		if (!currentCall?.phone) return;
-		const msg = generateAppointmentConfirmationMessage({
-			patientName: callerName, doctorName: upcomingAppointment?.doctorName || null,
-			appointmentStartsAt: upcomingAppointment?.startsAt || new Date().toISOString(),
-			clinicName: dashboard?.clinicSettings?.profile?.clinicName || DEFAULT_CLINIC_BRAND_NAME,
+		if (!upcomingAppointment || !currentCall?.phone) {
+			showToast("Нет предстоящих запланированных записей для подтверждения", "info");
+			return;
+		}
+		const msg = buildIncomingCallConfirmationMessage({
+			callerName,
+			upcomingAppointment,
+			dashboard,
 		});
+		if (!msg) {
+			showToast("Нет предстоящих запланированных записей для подтверждения", "info");
+			return;
+		}
 		openWhatsAppChat(currentCall.phone, msg);
 		if (resolvedPatient?.id) {
 			void (async () => {
@@ -351,15 +375,15 @@ export function useIncomingCallPopupController(
 	};
 
 	const handleCopySmsConfirmation = () => {
-		if (!upcomingAppointment) {
+		const msg = buildIncomingCallConfirmationMessage({
+			callerName,
+			upcomingAppointment,
+			dashboard,
+		});
+		if (!msg) {
 			showToast("Нет предстоящих запланированных записей для подтверждения", "info");
 			return;
 		}
-		const msg = generateAppointmentConfirmationMessage({
-			patientName: callerName, doctorName: upcomingAppointment.doctorName,
-			appointmentStartsAt: upcomingAppointment.startsAt,
-			clinicName: dashboard?.clinicSettings?.profile?.clinicName || DEFAULT_CLINIC_BRAND_NAME,
-		});
 		void copyToClinicClipboard(msg).then((copied) => {
 			if (copied) {
 				setSmsCopied(true);

@@ -11,6 +11,26 @@ import { emitClinicEvent } from "../../../lib/clinicEventBus";
 
 const COPY_FEEDBACK_RESET_MS = 2000;
 
+export function buildDrawerAppointmentConfirmationMessage(params: {
+	patientName: string;
+	doctorName?: string | null | undefined;
+	appointmentStartsAt: string;
+	dashboard: Dashboard | null | undefined;
+}): string {
+	const profile = params.dashboard?.clinicSettings?.profile;
+	const clinicName = profile?.clinicName?.trim() || undefined;
+	const clinicAddress = profile?.address?.trim() || undefined;
+	const clinicTimezone = profile?.timezone?.trim() || undefined;
+	return generateAppointmentConfirmationMessage({
+		patientName: params.patientName,
+		doctorName: params.doctorName,
+		appointmentStartsAt: params.appointmentStartsAt,
+		clinicName,
+		clinicAddress,
+		clinicTimezone,
+	});
+}
+
 export function useDrawerConfirmationActions(params: {
 	currentCall: IncomingCallPayload | null;
 	callData: UseIncomingCallDataResult;
@@ -86,11 +106,11 @@ export function useDrawerConfirmationActions(params: {
 			showToast("Нет предстоящих запланированных записей для подтверждения", "info");
 			return;
 		}
-		const msg = generateAppointmentConfirmationMessage({
+		const msg = buildDrawerAppointmentConfirmationMessage({
 			patientName: callData.callerName,
 			doctorName: callData.upcomingAppointment.doctorName,
 			appointmentStartsAt: callData.upcomingAppointment.startsAt,
-			clinicName: dashboard?.clinicSettings?.profile?.clinicName || "DENTE",
+			dashboard,
 		});
 		openWhatsAppChat(currentCall.phone, msg);
 		showToast(`Подтверждение приёма отправлено в WhatsApp (${callData.callerName})`, "success");
@@ -101,11 +121,11 @@ export function useDrawerConfirmationActions(params: {
 			showToast("Нет предстоящих запланированных записей для подтверждения", "info");
 			return;
 		}
-		const msg = generateAppointmentConfirmationMessage({
+		const msg = buildDrawerAppointmentConfirmationMessage({
 			patientName: callData.callerName,
 			doctorName: callData.upcomingAppointment.doctorName,
 			appointmentStartsAt: callData.upcomingAppointment.startsAt,
-			clinicName: dashboard?.clinicSettings?.profile?.clinicName || "DENTE",
+			dashboard,
 		});
 		void copyToClinicClipboard(msg).then((copied) => {
 			if (copied) {

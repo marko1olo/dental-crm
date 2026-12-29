@@ -87,6 +87,28 @@ describe("DentalLabReadyInClinicModal — Связка ЗТЛ с расписа�
 		assert.equal(smsEmpty.includes("зуб "), false, "Пустой toothFdi не должен оставлять висячий ярлык 'зуб'");
 		assert.ok(smsEmpty.includes("(ортопедическая конструкция)"), "При пустом toothFdi материал рендерится без лишней запятой");
 		assert.equal(smsEmpty.includes("  "), false, "В SMS не должно быть двойных пробелов");
+		assert.equal(/DENTE/i.test(smsEmpty), false, "При пустом clinicName не должен подставляться бренд DENTE");
+
+		const waEmpty = generateReadyInClinicWhatsAppTemplate(orderEmptyTeeth);
+		assert.equal(/DENTE/i.test(waEmpty), false, "При пустом clinicName не должен подставляться бренд DENTE");
+		assert.equal(waEmpty.includes("dente.ru"), false, "При пустом bookingUrl не должна подставляться ссылка dente.ru");
+		assert.equal(waEmpty.includes("онлайн:"), false, "При пустом bookingUrl хвост онлайн-записи опускается");
+
+		const smsFromOrder = generateReadyInClinicSmsTemplate({
+			...orderEmptyTeeth,
+			clinicName: "Северный Берег",
+			clinicPhone: "+7 (423) 555-00-11",
+		});
+		assert.ok(smsFromOrder.includes("Северный Берег"), "Должно использовать order.clinicName без второго аргумента");
+		assert.ok(smsFromOrder.includes("+7 (423) 555-00-11"), "Должно использовать order.clinicPhone без третьего аргумента");
+
+		const waFromOrder = generateReadyInClinicWhatsAppTemplate({
+			...orderEmptyTeeth,
+			clinicName: "Северный Берег",
+			bookingUrl: "https://sever-clinic.ru/book",
+		});
+		assert.ok(waFromOrder.includes("Северный Берег"), "Должно использовать order.clinicName");
+		assert.ok(waFromOrder.includes("https://sever-clinic.ru/book"), "Должно использовать order.bookingUrl без четвертого аргумента");
 	});
 
 	it("4. Модальный компонент рендерится с карточкой пациента и разблокированными кнопками", async () => {
