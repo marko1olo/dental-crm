@@ -1,6 +1,10 @@
 # 📄 Outpatient Documents, Legal Forms & PDF Lifecycle
 
-> **Срез синхронизации `2026-12-29` (`HEAD = 327eea15e6`, Batch 6: `d4a7a33e43` + `327eea15e6` + `93477db098` + `6f5f15c160` + Batch 3):**
+> **Срез синхронизации `2026-12-29` (`HEAD = ccb6a03272`, Batch 8: `5d29405c8f` + `bdc04628d0` + `527ca08adc` + `59b53248f0` + `303b7ae31e`):**
+> - **✅ `bdc04628d0` + `59b53248f0`:** договорные гарантии — убраны безусловные обещания «пожизненной гарантии» и `DENTE VIP` across `shared`/`api`/`web`, динамический `2 года (клиника)`, поправлена мёртвая кнопка `WarrantyServiceMemoForm.tsx`.
+> - **✅ `303b7ae31e` + `5d29405c8f` + `527ca08adc`:** nullable лаборатория/серия (убраны `ПАРТИЯ-`/`"б/н"`/`CAD/CAM` в `labOrderMarkInstalledDb`, `readCertificateRoutes`); SSOT `formatDoctorSpecialtyLabelForCda` + `SPECIALTY_LABELS`; 5-й срез печати (`МК-2026`/`DENTE`). **Открыто:** рассинхрон гарантии клиники на импланты (`10 лет` vs `5 лет` vs `24 мес` в `6` файлах incl. `contractClauses.ts`, `labWarrantyAndA4Formatter.ts`, `anesthesiaAndGeneralConsents.ts`, `WarrantyModalFooter.tsx`).
+>
+> **Предыдущий срез синхронизации `2026-12-29` (`HEAD = 327eea15e6`, Batch 6: `d4a7a33e43` + `327eea15e6` + `93477db098` + `6f5f15c160` + Batch 3):**
 > - **✅ `d4a7a33e43` (`9b61180d`):** `addCalendarMonthsYmd`/`InClinicTz` SSOT (`packages/shared/src/time/clinicTime.ts`), `formatShortEntityCode` (`TreatmentPlanContractPrint.tsx`, `labWarrantyAndA4Formatter.ts`), `null` для неизвестных имплантов (`ImplantPassportCard.tsx`, `implantTorqueSpecs.ts`, `catalog.ts`), `contractsAndPrescriptionsMockPurity.test.ts` (`+46`).
 > - **✅ `327eea15e6` (`eb154f7f`):** акты списания/утилизации `printDisposalAct.ts`, `printMaterialWriteoffAct.ts`, `clinicLegalInfo.ts`, `clinicalWriteoff.statutoryActs.test.ts`.
 > - **✅ `93477db098` (`a900b4f8`) + `6f5f15c160`:** `MobileDocumentItemCard.tsx` и `MobileDocumentPreviewSheet.tsx` переведены на единые денежные форматтеры; `publicOrigin.ts` SSOT (`documents/{html,issue,signature}.ts`, `consents/index.ts`, `passportRoute.ts`).

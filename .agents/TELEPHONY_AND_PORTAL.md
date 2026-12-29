@@ -1,6 +1,11 @@
 # 📞 Telephony Highway, Doctor Sterile Zone & Patient Self-Checkin Portal
 
-> **Срез синхронизации `2026-12-29` (`HEAD = 8aa72932a5`, Batch 7):**
+> **Срез синхронизации `2026-12-29` (`HEAD = ccb6a03272`, Batch 8: `7a1a1fe36b` + `5d29405c8f` + `bdc04628d0` + `59b53248f0` + `79999bd408`):**
+> - **✅ `7a1a1fe36b`:** `dente:location → dente:map`, очистка фейковых метрик `BotSourceExporter`/`clinicalFaqPresets`, унификация `2` TG-форматтеров.
+> - **✅ `5d29405c8f` + `79999bd408`:** SSOT специальностей **`doctorSpecialtyLabels.ts`** + `formatDoctorSpecialtyLabelForCda`/`SPECIALTY_LABELS`; `BookingConfirmationView.tsx` → `"Запись создана"`.
+> - **✅ `bdc04628d0` + `59b53248f0`:** вычищены фейковые TG-биографии/`DENTE`/`iTero`/`DENTE VIP` и обещания «пожизненной гарантии» в портале/пресетах/смете. **Открыто:** `specialtyBotScenarios.ts:301,321,463` (`Нурофен`/`Асепта`/`Скидка 15%`), `portalOdontogramRoutes.ts` (рассинхрон гарантии имплантов `10 лет` vs `5 лет` vs `24 мес`).
+>
+> **Предыдущий срез синхронизации `2026-12-29` (`HEAD = 8aa72932a5`, Batch 7):**
 > - **✅ `173acb0f5d`:** TG Mini App использует `users.specialties` (`formatDoctorSpecialtyLabelForWebApp`) и реальное имя TG-гостя (`telegramWebAppSessionHandlers.ts` + `telegramReferralLoyalty.test.ts`).
 > - **✅ `1551d94293`:** починены `4` мёртвых TG triage callback и фейк-цены (`specialtyBotScenarios.ts`, `triageKeyboardBuilder.ts`, `triageScreenPresenter.ts`, `planMessagePresenter.ts` + `telegramBotPresetsEngine.test.ts` / `triageService.test.ts`).
 > - **✅ `ea7d79606e`:** закрыт `consents` share-link BOLA (проверка `patientId` в `org` до подписи/`origin` в `consents/index.ts:199-209`), проверка `referral` пациента до `PUBLIC_ORIGIN`, проброс `createdById` (`loyaltyReferralRoutes.ts`).

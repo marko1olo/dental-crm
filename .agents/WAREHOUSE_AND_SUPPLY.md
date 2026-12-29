@@ -1,6 +1,11 @@
 # 📦 Warehouse, Supply Chain & Clinical Consumables Highway
 
-> **Срез синхронизации `2026-12-29` (`HEAD = 8aa72932a5`, Batch 7: `8aa72932a5` + `f355d421f0` + `06df09817d` + `93532eb647` + `31704348da` + Batch 6 + Batch 5):**
+> **Срез синхронизации `2026-12-29` (`HEAD = ccb6a03272`, Batch 8: `4ee938317f` + `adbc3f6d1a` + `303b7ae31e` + `2f50e5b1b7`):**
+> - **✅ `4ee938317f`:** `FefoStatus: "unknown"` для пустого срока годности, чистка `LOT-`/`2028-12-31`.
+> - **✅ `adbc3f6d1a` + `303b7ae31e`:** `Inventory 503` + `WaybillsListTable`; убраны фолбэки `ПАРТИЯ-`/`"б/н"`/`CAD/CAM` (`useWarehouseInventoryState`, `labOrderMarkInstalledDb`, `readCertificateRoutes`).
+> - **✅ `2f50e5b1b7`:** скрыт ложный чип `Все 0` при `503`, добавлен right-fade в `MobileInventoryCategoryChips`, очищен `useMobileInventoryLogic.ts` от `ПАРТИЯ-`/`2027-12-31`. `day1-ux-wave-r2`: `Inv/Sched REJECT 8.2/10` (исправлено, ждёт пересъёмки `r3`). **В работе:** `40b91796` (`Layer-0 SN-/ПАРТИЯ-/CAD-CAM/804н`).
+>
+> **Предыдущий срез синхронизации `2026-12-29` (`HEAD = 8aa72932a5`, Batch 7: `8aa72932a5` + `f355d421f0` + `06df09817d` + `93532eb647` + `31704348da` + Batch 6 + Batch 5):**
 > - **✅ `8aa72932a5` (`19` ф., `HEAD`):** вычищены фейковые `LOT-/BATCH-/INV-/STORNO-/2028-12-31` (`inventoryQuery.ts`, `batchTrackingRoutes.ts`, `stockLedgerRoutes.ts`, `stornoBatchRestoration.ts`, `batchReceiving.ts`, `batchValidationAndLabeling.ts`, `edoMatcherAndCommitService.ts`, `InboundWaybillModal.tsx` + тесты).
 > - **✅ `06df09817d` + `f355d421f0` + `93532eb647` + `31704348da`:** прекращена запись фейковых `LOT-`/`+3y` в nullable колонки (`invoiceStatusAndApproval.ts` + `calendarMonthsAndWaybillFefo6G.test.ts`); удалены фантомы в `clinicDateHelpers.ts`, `WaybillDetailsView.tsx`, `useExpressWaybillState.ts` (+ `warehouseLayer0B3.test.tsx`); паритет `StornoDomainError 409` (`inventoryStornoToolAction.ts`); копирайтинг `useConsumablesBatchWriteoff.ts` (`31704348da`).
 > - **✅ `327eea15e6` (`19` ф., `eb154f7f`, `rad-warehouse-layer0-b2`):** вычищены остаточные фантомы склада (`waybillPostingUtils.ts`, `clinicLegalInfo.ts`, `printDisposalAct.ts`, `printMaterialWriteoffAct.ts`, `consumableRegistry.ts`, `purchaseOrderCore.ts`, `clinicalWriteoff.statutoryActs.test.ts`, `warehouseSuite.componentsRender1.test.tsx`, `wave134TreatmentConsumables.test.ts`, `wave121PurchaseOrderEngine.test.ts`; `WaybillsListTable.tsx` отложен до `Inventory`!).

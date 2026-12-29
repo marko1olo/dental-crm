@@ -1,6 +1,11 @@
 # 📱 DENTE MOBILE HUMAN INTERFACE GUIDELINES (iOS / iPadOS) & ANTI-DESKTOP-SQUEEZE MANIFESTO
 
-> **Срез `2026-12-29` (`HEAD = c1239ce9ec`, Batch 6: `36b0064372` + `273ce621d9` + `e02ff04109` + `cf3e954967` + `bd57ae88c2` + `c1239ce9ec`):**
+> **Срез `2026-12-29` (`HEAD = ccb6a03272`, Batch 8: `a04a261fe5` + `adbc3f6d1a` + `527ca08adc` + `2f50e5b1b7`):**
+> - **✅ `a04a261fe5` + `527ca08adc`:** контраст тёмного `app-boot-splash` (`>=8.4:1`), единый ключ темы `dente_theme_mode`/`dente_theme`.
+> - **✅ `adbc3f6d1a` + `2f50e5b1b7`:** непрозрачные backdrop, моб. прейскурант, `90m/122px` бюджет карточки расписания, **right-fade** горизонтальных чипов категорий (`MobileInventoryCategoryChips.tsx` + `inventoryCategoryChips.css`), **bottom-fade** расписания (`ScheduleMobileAgendaView.tsx` + `agendaTimelineRows.css`), `<DentalToothIcon>` на бейдже зуба, скрытие ложного `Все 0` при `503`, `useMobileInventoryLogic.ts` без `ПАРТИЯ-`/`2027-12-31`.
+> - **🟡 `day1-ux-wave-r2` вердикты `flash`-критиков (`be8060c9` + `f7d5cf1b`):** **`REJECT`** — `Inv/Sched 8.2/10` (исправлено в `2f50e5b1b7`, ждёт пересъёмки `r3`), `Cash/Pricelist 6.5/10` (в работе у `8984e748`; `summary.json`: `coldMobilePricelist.foundButton: false`, `04_pricelist_studio_mobile_*` `pCTA: 2`, `20/20` PNG `allMinBytesOk: true` & `allShotsGloballyDistinctMd5: true`).
+>
+> **Предыдущий срез `2026-12-29` (`HEAD = c1239ce9ec`, Batch 6: `36b0064372` + `273ce621d9` + `e02ff04109` + `cf3e954967` + `bd57ae88c2` + `c1239ce9ec`):**
 > - **✅ `36b0064372` (`GlobalToast ACCEPT 10/10`, `docs/proofs/global-toast-r1/`):** `layer(overrides)` shift, sticky-cta `12px` clearance, mobile `44px` `[X]` row, контраст `toastTextVsBg: 17.19` / `undoTextVsBtnBg: 4.86` (`4` PNG + `summary.json`).
 > - **✅ `273ce621d9` (`mobile-reachability`, `9` ф.):** на `390×844` открыты CBCT compare/A4 (`CbctHeaderBar`, `CbctHeaderStudioMenu`), intercom (`ChairsideIntercomBar`), staff presets (`StaffChatPresetsBar`), invoices shift/installments (`InvoicesToolbar`) и global AI (`WorkspaceTopBarActions`).
 > - **✅ `e02ff04109` + `c1239ce9ec` + `cf3e954967` + `bd57ae88c2`:** реальные контакты/клиника/врач в `CabinetAppointmentsTab.tsx` и TG Mini App, SSOT mobile colors в `WorkspaceTopBarStatusAndSearch.tsx`, `booking-hardware-r6` (`9.6/10` + `9.7/10`).

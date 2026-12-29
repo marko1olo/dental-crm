@@ -1,6 +1,11 @@
 # 💰 Billing, 54-FZ Fiscal Cashiering & Integrations Highway
 
-> **Срез синхронизации `2026-12-29` (`HEAD = 8aa72932a5`, Batch 7: `8aa72932a5` + `1551d94293` + `ea7d79606e` + `8ebad7b3fb` + `93532eb647` + Batch 6 + Batch 5):**
+> **Срез синхронизации `2026-12-29` (`HEAD = ccb6a03272`, Batch 8: `7a1a1fe36b` + `4ee938317f` + `adbc3f6d1a` + `79999bd408`):**
+> - **✅ `4ee938317f`:** nullable `finance.fiscal.ofd_provider` (`defaultValue: null`, разворот `ZodNullable` в `<DenteSelect>`).
+> - **✅ `7a1a1fe36b` + `79999bd408`:** унифицированы последние `5` `MAX_SAFE_RUB_ABS`; добавлен **`ExecutiveTopDoctorItem.rebookingPercent`** (`executiveDoctorsQuery.ts:475,508`, `payrollTypesAndQueries.ts`).
+> - **🟡 `adbc3f6d1a` + `day1-ux-wave-r2`:** **`Cash/Pricelist REJECT 6.5/10`** (в работе `8984e748`; `coldMobilePricelist.foundButton: false`, `04_pricelist_studio_mobile_*` `pCTA: 2`). **Открыто:** `apps/api/src/services/reports/managerReports/financialExecutiveReports.ts:441` (`|| "Врач-стоматолог"`).
+>
+> **Предыдущий срез синхронизации `2026-12-29` (`HEAD = 8aa72932a5`, Batch 7: `8aa72932a5` + `1551d94293` + `ea7d79606e` + `8ebad7b3fb` + `93532eb647` + Batch 6 + Batch 5):**
 > - **✅ `8aa72932a5` (`19` ф., `HEAD`):** **`ofdProvider: null` сквозной** (убран дефолт `platforma_ofd` в `clinicFiscalQueries.ts`, `clinicProfileRoutes.ts`, `FiscalAgentSettings.tsx`, `fiscalApiService.ts`, `useClinicFiscalSettings.ts` + `wave15CoreContractsAndFiscalFixer.test.ts`, `TaxationAndFiscalizationCard.test.tsx`).
 > - **✅ `93532eb647` + `ea7d79606e`:** проводка `bonus_transactions.created_by_id` (`11/11` в `cashbox`/`loyalty`/`abonement` + `loyaltyLedgerRoutes.ts`/`loyaltyReferralRoutes.ts`), проверка `referral` пациента до `PUBLIC_ORIGIN`.
 > - **✅ `8ebad7b3fb` + `1551d94293`:** экспорт `MAX_SAFE_RUB_ABS = 90_071_992_547_409` (`packages/shared/src/money.ts:193`), унификация `formatRubles`/`MAX_SAFE_RUB_ABS` (`triageCostCalculator.ts`, `cashFlowModalModules/types.ts`, `finance/one-c/types.ts`, `pricingFormatters.ts`, `MobileDocumentItemCard`, `MobileDocumentPreviewSheet`), `treatmentPipelineDecomposition.test.tsx` переведён с `vitest`.
