@@ -113,6 +113,9 @@ contextBridge.exposeInMainWorld("denteDesktopNative", {
 
 	checkForUpdates: async () => await ipcRenderer.invoke("dente:check-for-updates"),
 	installUpdate: async () => await ipcRenderer.invoke("dente:install-update"),
+	getUpdatePrefs: async () => await ipcRenderer.invoke("dente:get-update-prefs"),
+	setSkipVersion: async (version) => await ipcRenderer.invoke("dente:set-skip-update-version", version),
+	setInstallOnQuit: async (enabled) => await ipcRenderer.invoke("dente:set-install-update-on-quit", enabled),
 	getUpdateRecoveryStatus: async () => await ipcRenderer.invoke("dente:get-update-recovery-status"),
 	getRollbackStatus: async () => await ipcRenderer.invoke("dente:get-rollback-status"),
 	rollbackToPreviousVersion: async (params) =>

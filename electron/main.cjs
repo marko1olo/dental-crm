@@ -794,6 +794,7 @@ if (app && app.whenReady) {
 				ipcMain,
 				dialog,
 				getMainWindow,
+				getAllowedOrigins: getAllowedAppOrigins,
 				toggleFullScreen,
 				toggleKioskMode,
 				getWindowState,

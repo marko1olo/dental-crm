@@ -7,6 +7,13 @@
  */
 const { z } = require("zod");
 const { isLoopbackOrPrivateUrl } = require("./lanBeaconDesktopBridge.cjs");
+const { MAX_UPDATE_VERSION_LENGTH, isValidStrictSemver } = require("./windowLifecycleAndUpdater.cjs");
+
+const strictSemverVersion = z
+	.string()
+	.min(1)
+	.max(MAX_UPDATE_VERSION_LENGTH)
+	.refine((v) => isValidStrictSemver(v), "must be a valid semver version");
 
 /** SQL Server / LocalDB instance for sqlcmd -S: LocalDB name, host\instance or host,port — no option flags. */
 const sqlServerInstance = z
@@ -278,6 +285,9 @@ const ipcSchemas = {
 	"dente:list-vault-backups": z.object({ vaultDir: safePath.optional() }).passthrough().optional(),
 	"dente:check-for-updates": z.undefined(),
 	"dente:install-update": z.undefined(),
+	"dente:get-update-prefs": z.undefined(),
+	"dente:set-skip-update-version": z.union([strictSemverVersion, z.null()]),
+	"dente:set-install-update-on-quit": z.boolean(),
 	"dente:get-update-recovery-status": z.undefined(),
 	"dente:get-rollback-status": z.undefined(),
 	"dente:rollback-to-previous-version": z.object({

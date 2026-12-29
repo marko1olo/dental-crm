@@ -23,6 +23,10 @@ const GPU_STATE_FILE_NAME = "gpu-crash-state.json";
 const UPDATE_FLAG_FILE_NAME = "update-in-progress.flag";
 const UPDATE_RECOVERY_REPORT_FILE_NAME = "update-recovery-report.json";
 const UPDATE_PREFS_FILE_NAME = "update-prefs.json";
+const MAX_UPDATE_VERSION_LENGTH = 32;
+const STRICT_SEMVER_RE =
+	/^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-(?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*)(?:\.(?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*))*)?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/;
+const FORBIDDEN_PROTO_KEYS = new Set(["__proto__", "constructor", "prototype"]);
 const POST_UPDATE_HEALTH_TIMEOUT_MS = 60_000;
 const SLOW_FIRST_LAUNCH_THRESHOLD_MS = 5_000;
 const SLOW_FIRST_LAUNCH_MESSAGE_RU =
@@ -54,7 +58,7 @@ function readJsonSafely(filePath) {
 	if (!filePath || !fs.existsSync(filePath)) return null;
 	try {
 		const parsed = JSON.parse(fs.readFileSync(filePath, "utf8"));
-		return parsed && typeof parsed === "object" ? parsed : null;
+		return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : null;
 	} catch (err) {
 		logger.warn("Failed to parse state JSON file", {
 			filePath,
@@ -202,27 +206,48 @@ function resolveUpdatePrefsPath(userDataDir) {
 	return path.join(path.resolve(userDataDir), UPDATE_PREFS_FILE_NAME);
 }
 
+function isValidStrictSemver(value) {
+	if (typeof value !== "string") return false;
+	if (value.length === 0 || value.length > MAX_UPDATE_VERSION_LENGTH) return false;
+	if (FORBIDDEN_PROTO_KEYS.has(value)) return false;
+	if (value.includes("..")) return false;
+	return STRICT_SEMVER_RE.test(value);
+}
+
+function normalizeSkipVersionOrThrow(version) {
+	if (version === null) return null;
+	if (!isValidStrictSemver(version)) {
+		const err = new Error("Указана некорректная версия обновления.");
+		err.code = "INVALID_UPDATE_VERSION";
+		throw err;
+	}
+	return version;
+}
+
 function readUpdatePrefs(userDataDir) {
 	const raw = readJsonSafely(resolveUpdatePrefsPath(userDataDir));
 	if (!raw) {
 		return { skipVersion: null, installOnQuit: false };
 	}
-	const skipVersion =
-		typeof raw.skipVersion === "string" && raw.skipVersion.trim().length > 0
-			? raw.skipVersion.trim()
-			: null;
+	const hasSkip = Object.prototype.hasOwnProperty.call(raw, "skipVersion");
+	const rawSkip = hasSkip ? raw.skipVersion : null;
+	const skipVersion = isValidStrictSemver(rawSkip) ? rawSkip : null;
+	if (rawSkip !== null && rawSkip !== undefined && skipVersion === null) {
+		logger.warn("Ignoring invalid persisted skipVersion in update-prefs.json");
+	}
+	const hasInstallOnQuit = Object.prototype.hasOwnProperty.call(raw, "installOnQuit");
+	const rawInstallOnQuit = hasInstallOnQuit ? raw.installOnQuit : false;
 	return {
 		skipVersion,
-		installOnQuit: raw.installOnQuit === true,
+		installOnQuit: rawInstallOnQuit === true,
 	};
 }
 
 function setSkipUpdateVersion(userDataDir, version) {
+	const normalized = normalizeSkipVersionOrThrow(version);
 	const prefsPath = resolveUpdatePrefsPath(userDataDir);
 	const current = readUpdatePrefs(userDataDir);
-	const normalized =
-		typeof version === "string" && version.trim().length > 0 ? version.trim() : null;
-	const next = { ...current, skipVersion: normalized };
+	const next = { skipVersion: normalized, installOnQuit: current.installOnQuit };
 	if (prefsPath) {
 		writeJsonAtomically(prefsPath, next);
 	}
@@ -230,9 +255,14 @@ function setSkipUpdateVersion(userDataDir, version) {
 }
 
 function setInstallUpdateOnQuit(userDataDir, enabled) {
+	if (typeof enabled !== "boolean") {
+		const err = new Error("Некорректное значение параметра установки при выходе.");
+		err.code = "INVALID_INSTALL_ON_QUIT";
+		throw err;
+	}
 	const prefsPath = resolveUpdatePrefsPath(userDataDir);
 	const current = readUpdatePrefs(userDataDir);
-	const next = { ...current, installOnQuit: Boolean(enabled) };
+	const next = { skipVersion: current.skipVersion, installOnQuit: enabled };
 	if (prefsPath) {
 		writeJsonAtomically(prefsPath, next);
 	}
@@ -1163,6 +1193,7 @@ module.exports = {
 	UPDATE_FLAG_FILE_NAME,
 	UPDATE_RECOVERY_REPORT_FILE_NAME,
 	UPDATE_PREFS_FILE_NAME,
+	MAX_UPDATE_VERSION_LENGTH,
 	POST_UPDATE_HEALTH_TIMEOUT_MS,
 	SLOW_FIRST_LAUNCH_THRESHOLD_MS,
 	SLOW_FIRST_LAUNCH_MESSAGE_RU,
@@ -1171,6 +1202,7 @@ module.exports = {
 	recordGpuCrashEvent,
 	markGpuBootHealthy,
 	applyGpuCommandLineSwitches,
+	isValidStrictSemver,
 	readUpdatePrefs,
 	setSkipUpdateVersion,
 	setInstallUpdateOnQuit,

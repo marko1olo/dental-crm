@@ -77,7 +77,12 @@ const os = require("node:os");
 const path = require("node:path");
 const { createDesktopLogger } = require("./desktopLogger.cjs");
 const { isProtectedDesktopDataPath } = require("./pathGuard.cjs");
-const { getLastUpdateRecoveryReport } = require("./windowLifecycleAndUpdater.cjs");
+const {
+	getLastUpdateRecoveryReport,
+	readUpdatePrefs,
+	setInstallUpdateOnQuit,
+	setSkipUpdateVersion,
+} = require("./windowLifecycleAndUpdater.cjs");
 
 const logger = createDesktopLogger("IpcHandlers");
 const MAX_SUPPORT_BUNDLE_INLINE_BYTES = 2 * 1024 * 1024;
@@ -137,13 +142,18 @@ const {
 const { ensureClinicLanTlsFiles, saveTrustedLanCaCert } = require("./lanTlsAndDiscovery.cjs");
 const { createWarmLanStandbyDaemon } = require("./daemons/warmLanStandbyDaemon.cjs");
 const { createBranchCacheNodeDaemon } = require("./daemons/branchCacheNodeDaemon.cjs");
-const { createValidatedHandle } = require("./ipcValidation.cjs");
+const {
+	assertTrustedIpcSender,
+	collectHttpOrigins,
+	createValidatedHandle,
+} = require("./ipcValidation.cjs");
 const { ipcSchemas } = require("./ipcSchemas.cjs");
 
 function registerIpcHandlers({
 	ipcMain,
 	dialog,
 	getMainWindow,
+	getAllowedOrigins,
 	toggleFullScreen,
 	toggleKioskMode,
 	getWindowState,
@@ -160,7 +170,30 @@ function registerIpcHandlers({
 	onRollbackCompleted,
 } = {}) {
 	if (!ipcMain) return;
-	const { validatedHandle } = createValidatedHandle({ ipcMain });
+	const resolveAllowedOrigins = () => {
+		if (typeof getAllowedOrigins === "function") {
+			return collectHttpOrigins(getAllowedOrigins());
+		}
+		return collectHttpOrigins([getLoopbackBaseUrl(), process.env.DENTE_WEB_URL]);
+	};
+	const { validatedHandle } = createValidatedHandle({
+		ipcMain,
+		senderGuard: (event, channel) =>
+			assertTrustedIpcSender(event, {
+				getMainWindow,
+				getAllowedOrigins: resolveAllowedOrigins,
+				channel,
+			}),
+	});
+	const requireUserDataDir = () => {
+		const userDataDir = typeof getUserDataDir === "function" ? getUserDataDir() : undefined;
+		if (!userDataDir || typeof userDataDir !== "string" || !userDataDir.trim()) {
+			const err = new Error("Каталог настроек приложения недоступен.");
+			err.code = "USER_DATA_DIR_UNAVAILABLE";
+			throw err;
+		}
+		return userDataDir;
+	};
 	let fallbackStandbyDaemon = null;
 	let fallbackBranchLeaseDaemon = null;
 	const resolveStandbyDaemon = (overrides = {}) => {
@@ -541,6 +574,21 @@ function registerIpcHandlers({
 		"dente:install-update",
 		ipcSchemas["dente:install-update"],
 		async () => await installDesktopUpdate());
+	validatedHandle(
+		"dente:get-update-prefs",
+		ipcSchemas["dente:get-update-prefs"],
+		async () => readUpdatePrefs(requireUserDataDir()),
+		{ requireTrustedSender: true });
+	validatedHandle(
+		"dente:set-skip-update-version",
+		ipcSchemas["dente:set-skip-update-version"],
+		async (version) => setSkipUpdateVersion(requireUserDataDir(), version),
+		{ requireTrustedSender: true });
+	validatedHandle(
+		"dente:set-install-update-on-quit",
+		ipcSchemas["dente:set-install-update-on-quit"],
+		async (enabled) => setInstallUpdateOnQuit(requireUserDataDir(), enabled),
+		{ requireTrustedSender: true });
 	validatedHandle(
 		"dente:get-update-recovery-status",
 		ipcSchemas["dente:get-update-recovery-status"],

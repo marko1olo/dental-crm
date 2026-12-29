@@ -287,6 +287,11 @@ export interface DesktopUpdateInfo {
 	error?: string | undefined;
 }
 
+export interface DesktopUpdatePrefs {
+	skipVersion: string | null;
+	installOnQuit: boolean;
+}
+
 export interface DesktopUpdateInstallResult {
 	success: boolean;
 	message?: string | undefined;
@@ -892,6 +897,9 @@ export interface DesktopNativeApi {
 	}>;
 	checkForUpdates?: () => Promise<DesktopUpdateInfo>;
 	installUpdate?: () => Promise<DesktopUpdateInstallResult>;
+	getUpdatePrefs?: () => Promise<DesktopUpdatePrefs>;
+	setSkipVersion?: (version: string | null) => Promise<DesktopUpdatePrefs>;
+	setInstallOnQuit?: (enabled: boolean) => Promise<DesktopUpdatePrefs>;
 	onUpdateAvailable?: (callback: (info: DesktopUpdateInfo) => void) => () => void;
 	printDocumentSilent?: (params: {
 		htmlContent?: string | undefined;
