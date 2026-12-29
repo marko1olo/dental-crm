@@ -22,7 +22,7 @@ import {
 import { createTenantTestApp } from "./support/tenantTestApp.js";
 
 describe("WhatsApp Connection Hub (QR & WABA Cloud API)", () => {
-	const testOrgId = "00000000-0000-0000-0000-000000000001";
+	const testOrgId = fixtureUuid("whatsappConnectionHub", 3);
 
 	test("generatePairingCode: creates 8-symbol formatted code without ambiguous chars", () => {
 		const code = generatePairingCode();

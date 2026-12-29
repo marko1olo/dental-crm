@@ -19,6 +19,7 @@ import {
 	DENTAL_NOMENCLATURE_804N,
 	STATUTORY_SEMD_CATALOG,
 } from "../../routes/egiszModules/egiszTypes.js";
+import { fixtureUuid } from "../support/fixtureOrganizations.js";
 
 describe("EGISZ Modular Architecture — Unit & Integration Tests", () => {
 	it("STATUTORY_SEMD_CATALOG defines clinical dental document kinds", () => {
@@ -199,7 +200,7 @@ describe("EGISZ Modular Architecture — Unit & Integration Tests", () => {
 		});
 
 		// 1. Врач не найден
-		const notFound = await verifyDoctorFrmrProfile(createMockDb([]), { doctorId: "00000000-0000-0000-0000-000000000001" });
+		const notFound = await verifyDoctorFrmrProfile(createMockDb([]), { doctorId: fixtureUuid("egiszModulesIntegration", 1) });
 		assert.equal(notFound.valid, false);
 		assert.equal(notFound.status, "doctor_not_found");
 		assert.ok(notFound.message?.includes("не найден в штатном расписании"));

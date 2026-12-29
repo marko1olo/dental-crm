@@ -43,6 +43,9 @@ import {
 	getTelegramFile,
 	sendTelegramTextMessage,
 } from "../telegramTransport.js";
+import { fixtureUuid } from "./support/fixtureOrganizations.js";
+
+const TEST_ORG_ID = fixtureUuid("telegramInteractiveTriage", 1);
 
 describe("TelegramInteractiveTriageService & Clinical Triage Engine Suite", () => {
 	const originalFetch = globalThis.fetch;
@@ -293,7 +296,7 @@ describe("TelegramInteractiveTriageService & Clinical Triage Engine Suite", () =
 	// 3. Human Live Chat Takeover Mode
 	// ========================================================================
 	describe("3. Human Live Chat Takeover Mode", () => {
-		const orgId = "00000000-0000-0000-0000-000000000001";
+		const orgId = TEST_ORG_ID;
 		const chatHash = "test_chat_hash_12345";
 
 		it("enables human mode and suppresses automated bot dialog", async () => {
@@ -337,7 +340,7 @@ describe("TelegramInteractiveTriageService & Clinical Triage Engine Suite", () =
 	// 4. In-Place UI Callback Query Dispatcher (Zero Chat Landfill)
 	// ========================================================================
 	describe("4. In-Place UI Callback Query Dispatcher", () => {
-		const orgId = "00000000-0000-0000-0000-000000000001";
+		const orgId = TEST_ORG_ID;
 		const chatHash = "chat_hash_inplace_test";
 
 		it("handles triage:root callback and triggers editTelegramMessageText", async () => {
@@ -501,7 +504,7 @@ describe("TelegramInteractiveTriageService & Clinical Triage Engine Suite", () =
 	// 5. Media Intake & Secure File Storage
 	// ========================================================================
 	describe("5. Media Intake & Secure Storage", () => {
-		const orgId = "00000000-0000-0000-0000-000000000001";
+		const orgId = TEST_ORG_ID;
 		const mockJpegBuffer = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46]);
 
 		it("downloads photo from Telegram and saves to isolated storage with sha256 hash", async () => {

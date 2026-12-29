@@ -9,20 +9,23 @@ import {
 	cashBoxShifts,
 	cashOperations,
 	fiscalReceiptQueue,
+	organizations,
 	patients,
 	payments,
 	visits,
 } from "../../db/schema.js";
+import { fixtureUuid } from "../support/fixtureOrganizations.js";
 
-const TEST_ORG_ID = "00000000-0000-0000-0000-000000000001";
-const TEST_PAT_ID = "00000000-0000-0000-0000-000000000002";
-const TEST_VIS_ID = "00000000-0000-0000-0000-000000000003";
-const TEST_DOC_ID = "00000000-0000-0000-0000-000000000004";
-const TEST_PAY_ID = "00000000-0000-0000-0000-000000000005";
-const TEST_CASHBOX_ID = "00000000-0000-0000-0000-000000000006";
-const TEST_CASHLESS_BOX_ID = "00000000-0000-0000-0000-000000000007";
-const TEST_SHIFT_ID = "00000000-0000-0000-0000-000000000008";
-const TEST_APPT_ID = "00000000-0000-0000-0000-000000000009";
+const NAMESPACE = "billingQuery";
+const TEST_ORG_ID = fixtureUuid(NAMESPACE, 1);
+const TEST_PAT_ID = fixtureUuid(NAMESPACE, 2);
+const TEST_VIS_ID = fixtureUuid(NAMESPACE, 3);
+const TEST_DOC_ID = fixtureUuid(NAMESPACE, 4);
+const TEST_PAY_ID = fixtureUuid(NAMESPACE, 5);
+const TEST_CASHBOX_ID = fixtureUuid(NAMESPACE, 6);
+const TEST_CASHLESS_BOX_ID = fixtureUuid(NAMESPACE, 7);
+const TEST_SHIFT_ID = fixtureUuid(NAMESPACE, 8);
+const TEST_APPT_ID = fixtureUuid(NAMESPACE, 9);
 
 function stubReadTransaction(rows: unknown[]) {
 	const tx = {
@@ -210,6 +213,20 @@ function stubTransaction(options: {
 	];
 
 	const rowsForTable = (table: unknown): unknown[] => {
+		if (table === organizations) {
+			return [
+				{
+					id: TEST_ORG_ID,
+					name: "Тестовая клиника",
+					workspaceFeatureFlags: {
+						taxationSystem: "usn_income",
+						ofdProvider: "platforma_ofd",
+						ffdVersion: "1.2",
+					},
+					updatedAt: mockDate,
+				},
+			];
+		}
 		if (table === patients) {
 			return (
 				options.lockedPatients ?? [
@@ -231,13 +248,14 @@ function stubTransaction(options: {
 					const rows = rowsForTable(table);
 					const makeChain = () => {
 						const chain = {
-							orderBy: () => ({
-								for: () =>
-									Object.assign(Promise.resolve(rows), {
-										limit: async () => rows,
-									}),
-								limit: async () => rows,
-							}),
+							orderBy: () =>
+								Object.assign(Promise.resolve(rows), {
+									for: () =>
+										Object.assign(Promise.resolve(rows), {
+											limit: async () => rows,
+										}),
+									limit: async () => rows,
+								}),
 							for: () =>
 								Object.assign(Promise.resolve(rows), {
 									limit: async () => rows,
@@ -262,6 +280,10 @@ function stubTransaction(options: {
 				values: () => ({
 					returning: async () =>
 						table === payments ? (options.insertedRows ?? [mockPaymentData]) : [{ id: randomUUID() }],
+					onConflictDoNothing: () =>
+						Object.assign(Promise.resolve([]), {
+							returning: async () => [{ id: randomUUID() }],
+						}),
 				}),
 			};
 		},

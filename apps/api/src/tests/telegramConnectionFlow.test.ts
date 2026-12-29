@@ -18,8 +18,8 @@ import {
 } from "./support/fixtureOrganizations.js";
 
 describe("Telegram Connection & Security Suite (Bot + MTProto Personal Account)", () => {
-	const orgA = "00000000-0000-0000-0000-000000000001";
-	const orgB = "00000000-0000-0000-0000-000000000002";
+	const orgA = fixtureUuid("telegramConnectionFlow", 1);
+	const orgB = fixtureUuid("telegramConnectionFlow", 2);
 
 	describe("1. TelegramTokenVault: AES-256-GCM & Tenant Isolation", () => {
 		it("encrypts and decrypts bot token for the same tenant", () => {

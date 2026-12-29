@@ -295,7 +295,15 @@ describe("Infra P1 Security, routeFactories, RLS & BoundedTtlMap Proof", () => {
 			url: "/api/egisz/outbox",
 			headers: { [CLINIC_TOKEN_HEADER]: clinicToken, [STAFF_TOKEN_HEADER]: doctorToken },
 		});
-		assert.equal(doctorEgisz.statusCode, 200);
+		// Non-solo doctor in small_clinic is excluded by MEDLEGAL_PERMISSIONS.egiszSlaRead (bf7b945ef2, Mandate 8n)
+		assert.equal(doctorEgisz.statusCode, 403);
+
+		const ownerEgisz = await app.inject({
+			method: "GET",
+			url: "/api/egisz/outbox",
+			headers: { [CLINIC_TOKEN_HEADER]: clinicToken, [STAFF_TOKEN_HEADER]: ownerToken },
+		});
+		assert.equal(ownerEgisz.statusCode, 200);
 
 		const bareCohortsLtv = await app.inject({
 			method: "GET",

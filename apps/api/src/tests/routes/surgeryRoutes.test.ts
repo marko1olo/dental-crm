@@ -15,6 +15,7 @@ import {
 	surgicalQuickDeductSchema,
 	fastImplantPassportDataSchema,
 } from "@dental/shared";
+import { fixtureUuid } from "../support/fixtureOrganizations.js";
 
 describe("Outpatient Surgery & Implantology Engine (Mandates 8e, 8i, 8s, 8n)", () => {
 	it("1. Mandate 8i: 100% free of inpatient/hospital bloat, transfusions, and narcotics PKU", () => {
@@ -95,7 +96,7 @@ describe("Outpatient Surgery & Implantology Engine (Mandates 8e, 8i, 8s, 8n)", (
 
 	it("4. Mandate 8e & SanPiN 3.3686-21: Validates 1-click surgical quick-deduct schema with carpule Class B disposal", () => {
 		const validCarpuleInput = {
-			visitId: "00000000-0000-0000-0000-000000000001",
+			visitId: fixtureUuid("surgeryRoutes", 1),
 			bundleType: "anesthesia_carpule" as const,
 			carpulesCount: 2,
 			drugBrandName: "Артикаин 1:100 000",
@@ -126,8 +127,8 @@ describe("Outpatient Surgery & Implantology Engine (Mandates 8e, 8i, 8s, 8n)", (
 
 	it("5. Mandate 8e: Validates surgical protocol creation schema (Form 043/u)", () => {
 		const validProtocol = {
-			patientId: "00000000-0000-0000-0000-000000000002",
-			visitId: "00000000-0000-0000-0000-000000000003",
+			patientId: fixtureUuid("surgeryRoutes", 2),
+			visitId: fixtureUuid("surgeryRoutes", 3),
 			normId: "surgery_implant_standard",
 			toothNumberFdi: 46,
 			protocolText: "Установка дентального имплантата выполнена штатно. Торк 35 Н·см.",

@@ -6,7 +6,7 @@
  */
 
 import type { OpgMultimodalBatchRequestV1, OpgMultimodalFrameV1 } from "@dental/shared";
-import { createApiLogger } from "../../observability/logger.js";
+import { createApiLogger, safeLogError } from "../../observability/logger.js";
 import { buildDeidentifiedOpgPrompt } from "./opgPassAPromptAndSanity.js";
 import {
 	buildPassCsPrompt,
@@ -130,6 +130,15 @@ function tryParseJsonObject(rawText: string): { ok: true; obj: Record<string, un
 		const extracted = extractJson(rawText);
 		return isPlainRecord(extracted) ? { ok: true, obj: extracted } : { ok: false, err: new Error("JSON_NOT_OBJECT") };
 	} catch (err: unknown) {
+		logger.warn(
+			{
+				event: "json_parse_failed",
+				errorName: err instanceof Error ? err.name : "ParseError",
+				rawLength: rawText.length,
+				err: safeLogError(err),
+			},
+			"Не удалось разобрать JSON из ответа модели анализа снимков.",
+		);
 		return { ok: false, err };
 	}
 }

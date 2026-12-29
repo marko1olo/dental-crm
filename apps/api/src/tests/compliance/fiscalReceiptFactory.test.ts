@@ -21,6 +21,9 @@ import {
 	verifyPayloadHash,
 } from "@dental/shared";
 import { buildKnd1151156Xml } from "../../routes/documents/sharedDocUtils/index.js";
+import { fixtureUuid } from "../support/fixtureOrganizations.js";
+
+const TEST_PATIENT_ID = fixtureUuid("fiscalReceiptFactory", 1);
 
 describe("54-FZ Fiscal Receipt Factory & FFD 1.2 Suite", () => {
 	it("1.1 Resolves FFD 1.2 Tag 1054 operation types correctly", () => {
@@ -56,7 +59,7 @@ describe("54-FZ Fiscal Receipt Factory & FFD 1.2 Suite", () => {
 
 	it("1.5 Builds Advance / Prepayment receipt (Признак способа расчета = 1/3)", () => {
 		const advanceInput: CreateFiscalReceiptPayloadInput = {
-			patientId: "00000000-0000-0000-0000-000000000001",
+			patientId: TEST_PATIENT_ID,
 			operationType: "income",
 			taxationSystem: "usn_income",
 			customerContact: "+79991112233",
@@ -103,7 +106,7 @@ describe("54-FZ Fiscal Receipt Factory & FFD 1.2 Suite", () => {
 
 	it("1.6 Builds Advance Offset / Final Settlement receipt (Признак 4, Зачет аванса)", () => {
 		const finalSettlementInput: CreateFiscalReceiptPayloadInput = {
-			patientId: "00000000-0000-0000-0000-000000000001",
+			patientId: TEST_PATIENT_ID,
 			operationType: "income",
 			taxationSystem: "usn_income",
 			customerContact: "ivanov@example.com",
@@ -150,7 +153,7 @@ describe("54-FZ Fiscal Receipt Factory & FFD 1.2 Suite", () => {
 
 	it("1.7 Validates Split Payment (Cash + Electronic Card + SBP + Advance Offset) with exact integer arithmetic", () => {
 		const splitInput: CreateFiscalReceiptPayloadInput = {
-			patientId: "00000000-0000-0000-0000-000000000001",
+			patientId: TEST_PATIENT_ID,
 			operationType: "income",
 			taxationSystem: "usn_income",
 			customerContact: "+79991112233",
@@ -195,7 +198,7 @@ describe("54-FZ Fiscal Receipt Factory & FFD 1.2 Suite", () => {
 
 	it("1.8 Rejects split payment mismatch when parts do not equal total", () => {
 		const invalidSplit = {
-			patientId: "00000000-0000-0000-0000-000000000001",
+			patientId: TEST_PATIENT_ID,
 			operationType: "income",
 			taxationSystem: "usn_income",
 			customerContact: "+79991112233",
@@ -237,7 +240,7 @@ describe("54-FZ Fiscal Receipt Factory & FFD 1.2 Suite", () => {
 
 	it("1.10 Builds and verifies composite Idempotency-Key (<uuid>#<sha256(payload)>)", () => {
 		const sampleReceipt = {
-			patientId: "00000000-0000-0000-0000-000000000001",
+			patientId: TEST_PATIENT_ID,
 			operationType: "income",
 			taxationSystem: "usn_income",
 			totalKopecks: 350000,
@@ -339,7 +342,7 @@ describe("54-FZ Fiscal Receipt Factory & FFD 1.2 Suite", () => {
 	it("1.12 Auto-classification of Code 01 (standard) and Code 02 (expensive) treatments for Form KND 1151156", () => {
 		// Code 01: Standard dental therapy / hygiene
 		const standardItem = {
-			patientId: "00000000-0000-0000-0000-000000000001",
+			patientId: TEST_PATIENT_ID,
 			operationType: "income" as const,
 			taxationSystem: "usn_income" as const,
 			customerContact: "+79991112233",
@@ -546,7 +549,7 @@ describe("54-FZ Fiscal Receipt Factory & FFD 1.2 Suite", () => {
 
 	it("1.15 LanKktDriverService safely bypasses hardware print for 0 kopeck 100% warranty treatments", async () => {
 		const zeroReceipt = FiscalReceiptFactory.buildFfd12Receipt({
-			patientId: "00000000-0000-0000-0000-000000000001",
+			patientId: TEST_PATIENT_ID,
 			customerContact: "+79991112233",
 			cashierFullName: "Кассир Петрова А.В.",
 			operationType: "income",

@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
+import { Writable } from "node:stream";
 import { describe, it } from "node:test";
+import pino from "pino";
+import { bindServerLogger } from "../../../observability/logger.js";
 import {
 	containsForbiddenCommercialBrand,
 	containsForbiddenPriceLiteral,
@@ -581,5 +584,53 @@ describe("cbctDualStreamOrchestrator — role-separated Dual-Stream + Judge", ()
 		assert.equal(clean.rejectedMeasurementCount, 0);
 		assert.equal(clean.needsDoctorReview, false);
 		assert.equal(clean.requiresDoctor3dMeasurement, true);
+	});
+
+	it("7. Malformed non-JSON model output logs structured json_parse_failed warning without leaking raw text", async () => {
+		const logLines: string[] = [];
+		const sink = new Writable({
+			write(chunk, _encoding, callback) {
+				logLines.push(Buffer.isBuffer(chunk) ? chunk.toString("utf8") : String(chunk));
+				callback();
+			},
+		});
+		const warnings: DualStreamWarningEvent[] = [];
+		const syntheticMarker = "SECRET_RAW_PATIENT_SENTINEL_9182";
+		bindServerLogger(pino({ level: "debug" }, sink));
+		try {
+			const res = await runDualStreamCbctConsensus(
+				{ request: makeMixedRequest() },
+				{
+					onLogWarning: (entry) => warnings.push(entry),
+					invokePassFn: async (input) => {
+						if (input.streamRole === "cross_check") {
+							return {
+								rawJsonText: `not-json-${syntheticMarker}`,
+								provider: "custom_cloud",
+								model: "slot-beta",
+								promptTokens: 100,
+								completionTokens: 20,
+								isLocal: false,
+							};
+						}
+						return makeCallResult(makeValidPassAPayload());
+					},
+				},
+			);
+			assert.equal(res.agreementLevel, "single_stream_degraded");
+			assert.ok(res.degradedStreams.includes("cross_check"));
+			assert.ok(warnings.some((w) => w.event === "stream_parse_failed" && w.streamRole === "cross_check"));
+			assert.ok(
+				logLines.some((line) => line.includes("json_parse_failed") && line.includes(`"rawLength":${`not-json-${syntheticMarker}`.length}`)),
+				`Expected structured json_parse_failed warn log with rawLength, got: ${logLines.join("\n")}`,
+			);
+			assert.equal(
+				logLines.some((line) => line.includes(syntheticMarker)),
+				false,
+				"Raw VLM response text must never be leaked into json_parse_failed log",
+			);
+		} finally {
+			bindServerLogger(null);
+		}
 	});
 });

@@ -9,11 +9,12 @@ import {
 	sanitizeStaffPushFor323FZ,
 	TelegramStaffCockpitService,
 } from "../services/telegram/TelegramStaffCockpitService.js";
+import { fixtureUuid } from "./support/fixtureOrganizations.js";
 
 describe("TelegramStaffCockpitService Suite — Staff Dispatcher & Doctor Chairside Cockpit", () => {
-	const testOrgId = "00000000-0000-0000-0000-000000000001";
-	const testClinicId = "00000000-0000-0000-0000-000000000002";
-	const testDoctorId = "00000000-0000-0000-0000-000000000003";
+	const testOrgId = fixtureUuid("telegramStaffCockpit", 1);
+	const testClinicId = fixtureUuid("telegramStaffCockpit", 2);
+	const testDoctorId = fixtureUuid("telegramStaffCockpit", 3);
 
 	beforeEach(() => {
 		clearInMemoryStaffTokensForTest();

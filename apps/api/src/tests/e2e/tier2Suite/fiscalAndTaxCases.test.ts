@@ -20,6 +20,7 @@ import {
 	validateClinicalActionButtonErgonomics,
 } from "@dental/shared";
 import { buildKnd1151156Xml } from "../../../routes/documents/sharedDocUtils/index.js";
+import { fixtureUuid } from "../../support/fixtureOrganizations.js";
 import {
 	PATIENT_1_ID,
 	VISIT_1_ID,
@@ -187,7 +188,7 @@ export function registerFiscalAndTaxCases(): void {
 	// Feature 5: NDFL XML 5.01 Boundaries
 	// ==========================================
 	describe("Feature 5: NDFL XML 5.01 Boundaries & Corner Cases", () => {
-		const ORG_ID = "00000000-0000-0000-0000-000000000001";
+		const ORG_ID = fixtureUuid("fiscalAndTaxCases", 1);
 		const baseDoc: GeneratedDocument = {
 			id: "doc-t2",
 			organizationId: ORG_ID,

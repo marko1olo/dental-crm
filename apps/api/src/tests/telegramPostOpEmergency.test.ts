@@ -8,11 +8,12 @@ import { TelegramPostOpCarePipeline } from "../services/telegram/TelegramPostOpC
 import { TelegramRedFlagDetector } from "../services/telegram/TelegramRedFlagDetector.js";
 import { TelegramVoiceIntakeService } from "../services/telegram/TelegramVoiceIntakeService.js";
 import { wsBroker } from "../services/websocketBroker.js";
+import { fixtureUuid } from "./support/fixtureOrganizations.js";
 
 describe("Telegram Voice Intake, Post-Op Tele-Care & Red Flag Emergency Suite", () => {
 	const originalFetch = globalThis.fetch;
 	let tempDir: string;
-	const orgId = "00000000-0000-0000-0000-000000000001";
+	const orgId = fixtureUuid("telegramPostOpEmergency", 1);
 
 	beforeEach(() => {
 		tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "voice-postop-test-"));

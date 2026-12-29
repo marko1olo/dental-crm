@@ -55,6 +55,9 @@ import {
 	passportKey,
 	snilsKey,
 } from "../../services/patients/duplicateDetection.js";
+import { fixtureUuid } from "../support/fixtureOrganizations.js";
+
+const TEST_PATIENT_ID = fixtureUuid("frozenServicesInquisition", 1);
 
 describe("RED TEAM INQUISITION: Frozen Services Integrity Audit", () => {
 	// =========================================================================
@@ -184,7 +187,7 @@ describe("RED TEAM INQUISITION: Frozen Services Integrity Audit", () => {
 			assert.equal(FFD12_TAG_1199_VAT_CODES.vat_none, 6);
 
 			const receiptInput = {
-				patientId: "00000000-0000-0000-0000-000000000001",
+				patientId: TEST_PATIENT_ID,
 				customerContact: "+79991234567",
 				operationType: "income" as const,
 				taxationSystem: "usn_income" as const,
@@ -216,7 +219,7 @@ describe("RED TEAM INQUISITION: Frozen Services Integrity Audit", () => {
 
 		it("rejects invalid customer INN that violates Russian statutory format (must be 10 or 12 digits)", () => {
 			const invalidInput = {
-				patientId: "00000000-0000-0000-0000-000000000001",
+				patientId: TEST_PATIENT_ID,
 				customerContact: "+79991234567",
 				customerName: "Неверный ИНН",
 				customerInn: "12345", // INVALID length
@@ -246,7 +249,7 @@ describe("RED TEAM INQUISITION: Frozen Services Integrity Audit", () => {
 			assert.equal(Fiscal54FzService.resolveTag1222("agent"), 7);
 
 			const ffd12WithAgent = FiscalReceiptFactory.buildFfd12Receipt({
-				patientId: "00000000-0000-0000-0000-000000000001",
+				patientId: TEST_PATIENT_ID,
 				customerContact: "+79991234567",
 				operationType: "income",
 				taxationSystem: "usn_income",
@@ -281,7 +284,7 @@ describe("RED TEAM INQUISITION: Frozen Services Integrity Audit", () => {
 			assert.equal(ffd12WithAgent.items[0]!.tag1222_agentSign, 6);
 
 			const ffd12 = FiscalReceiptFactory.buildFfd12Receipt({
-				patientId: "00000000-0000-0000-0000-000000000001",
+				patientId: TEST_PATIENT_ID,
 				customerContact: "+79991234567",
 				operationType: "income",
 				taxationSystem: "usn_income",

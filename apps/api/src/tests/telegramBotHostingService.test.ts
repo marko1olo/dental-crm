@@ -6,6 +6,9 @@ import {
 	TelegramBotHostingService,
 } from "../services/telegram/TelegramBotHostingService.js";
 import { TelegramPollingRunner } from "../services/telegram/TelegramPollingRunner.js";
+import { fixtureUuid } from "./support/fixtureOrganizations.js";
+
+const TEST_ORG_ID = fixtureUuid("telegramBotHostingService", 1);
 
 describe("TelegramBotHostingService & VPS Deployment Suite", () => {
 	describe("1. Token Validation & Command Menus", () => {
@@ -91,7 +94,7 @@ describe("TelegramBotHostingService & VPS Deployment Suite", () => {
 	describe("3. Telegram Intercom Ack Protocol", () => {
 		it("rejects non-intercom callback formats gracefully", async () => {
 			const result = await TelegramBotHostingService.handleIntercomAckCallback({
-				organizationId: "00000000-0000-0000-0000-000000000001",
+				organizationId: TEST_ORG_ID,
 				callbackData: "some_other_action",
 				chatFingerprint: "hash123",
 			});
@@ -100,7 +103,7 @@ describe("TelegramBotHostingService & VPS Deployment Suite", () => {
 
 		it("rejects malformed intercom_ack callbacks with insufficient parts", async () => {
 			const result = await TelegramBotHostingService.handleIntercomAckCallback({
-				organizationId: "00000000-0000-0000-0000-000000000001",
+				organizationId: TEST_ORG_ID,
 				callbackData: "intercom_ack:only_id",
 				chatFingerprint: "hash123",
 			});
@@ -114,7 +117,7 @@ describe("TelegramBotHostingService & VPS Deployment Suite", () => {
 		it("initializes in inactive state and toggles active state properly", () => {
 			const runner = new TelegramPollingRunner({
 				botToken: "123456:dummy-token",
-				organizationId: "00000000-0000-0000-0000-000000000001",
+				organizationId: TEST_ORG_ID,
 				pollIntervalMs: 100,
 				timeoutSeconds: 1,
 				onUpdate: async () => {},

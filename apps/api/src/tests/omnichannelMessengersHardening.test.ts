@@ -21,6 +21,9 @@ import { OmnichannelTokenVault } from "../services/bots/OmnichannelTokenVault.js
 import { resolveDecryptedWebhookSecret } from "../services/bots/webhookSecretAndReplay.js";
 import { registerOmnichannelBotRoutes } from "../routes/omnichannelBots/index.js";
 import { createIdempotentTenantTestApp } from "./support/tenantTestApp.js";
+import { fixtureUuid } from "./support/fixtureOrganizations.js";
+
+const TEST_ORG_ID = fixtureUuid("omnichannelMessengersHardening", 1);
 
 describe("Omnichannel & Messengers Hardening Verification Suite", () => {
 	const prevSecret = process.env.DENTE_TELEGRAM_WEBHOOK_SECRET;
@@ -57,7 +60,7 @@ describe("Omnichannel & Messengers Hardening Verification Suite", () => {
 	it("validates Meta WhatsApp webhook handshake with 403 on invalid hub.verify_token", async () => {
 		const result = await handleWebhookGetHandshake(
 			"whatsapp",
-			"00000000-0000-0000-0000-000000000001",
+			TEST_ORG_ID,
 			{
 				"hub.mode": "subscribe",
 				"hub.challenge": "123456789",
@@ -73,7 +76,7 @@ describe("Omnichannel & Messengers Hardening Verification Suite", () => {
 	it("approves Meta WhatsApp webhook handshake with 200 and challenge when token matches", async () => {
 		const result = await handleWebhookGetHandshake(
 			"whatsapp",
-			"00000000-0000-0000-0000-000000000001",
+			TEST_ORG_ID,
 			{
 				"hub.mode": "subscribe",
 				"hub.challenge": "123456789",
@@ -139,7 +142,7 @@ describe("Omnichannel & Messengers Hardening Verification Suite", () => {
 
 			const res = await TelegramVoiceIntakeService.handleVoiceIntake({
 				botToken: "test-bot-token",
-				organizationId: "00000000-0000-0000-0000-000000000001",
+				organizationId: TEST_ORG_ID,
 				chatId: "chat_20mb",
 				fileId: "voice-too-big",
 				updateId: 9001,
@@ -161,7 +164,7 @@ describe("Omnichannel & Messengers Hardening Verification Suite", () => {
 		const res = await BotPatientStateStorage.persistInboundEvent(
 			{
 				channel: "telegram",
-				organizationId: "00000000-0000-0000-0000-000000000001",
+				organizationId: TEST_ORG_ID,
 				botConfigId: "default",
 				senderId: "test_sender_12345",
 				senderName: "Тестовый Пациент",
@@ -185,21 +188,21 @@ describe("Omnichannel & Messengers Hardening Verification Suite", () => {
 		try {
 			const resNoSecret = await handleVkWebhook(
 				{ type: "message_new", object: { message: { from_id: 1, text: "hi" } } },
-				"00000000-0000-0000-0000-000000000001",
+				TEST_ORG_ID,
 				null,
 			);
 			assert.equal(resNoSecret.statusCode, 403, "VK webhook без секрета должен возвращать 403");
 
 			const resWrongSecret = await handleVkWebhook(
 				{ type: "message_new", secret: "wrong_secret", object: { message: { from_id: 1, text: "hi" } } },
-				"00000000-0000-0000-0000-000000000001",
+				TEST_ORG_ID,
 				"wrong_secret",
 			);
 			assert.equal(resWrongSecret.statusCode, 403, "VK webhook с неверным секретом должен возвращать 403");
 
 			const resGlobalEnv = await handleVkWebhook(
 				{ type: "message_new", secret: "vk_secret_abc123", object: { message: { from_id: 1, text: "hi" } } },
-				"00000000-0000-0000-0000-000000000001",
+				TEST_ORG_ID,
 				"vk_secret_abc123",
 			);
 			assert.equal(resGlobalEnv.statusCode, 403, "VK webhook не должен принимать глобальный VK_WEBHOOK_SECRET для чужого/ненастроенного тенанта");
@@ -213,7 +216,7 @@ describe("Omnichannel & Messengers Hardening Verification Suite", () => {
 		try {
 			const resNoSecret = await handleMaxWebhook(
 				{ text: "test", sender_id: "u1" },
-				"00000000-0000-0000-0000-000000000001",
+				TEST_ORG_ID,
 				null,
 			);
 			assert.equal(resNoSecret.statusCode, 403, "MAX webhook без секрета должен возвращать 403");
@@ -221,7 +224,7 @@ describe("Omnichannel & Messengers Hardening Verification Suite", () => {
 
 			const resTokenFallback = await handleMaxWebhook(
 				{ text: "test", token: "max_secret_xyz789", sender_id: "u1" },
-				"00000000-0000-0000-0000-000000000001",
+				TEST_ORG_ID,
 				null,
 			);
 			assert.equal(resTokenFallback.statusCode, 403, "MAX webhook не должен принимать body.token как секрет");
@@ -229,7 +232,7 @@ describe("Omnichannel & Messengers Hardening Verification Suite", () => {
 
 			const resGlobalEnv = await handleMaxWebhook(
 				{ text: "test", secret: "max_secret_xyz789", sender_id: "u1" },
-				"00000000-0000-0000-0000-000000000001",
+				TEST_ORG_ID,
 				"max_secret_xyz789",
 			);
 			assert.equal(resGlobalEnv.statusCode, 403, "MAX webhook не должен принимать глобальный MAX_WEBHOOK_SECRET для чужого/ненастроенного тенанта");

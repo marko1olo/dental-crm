@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import dns from "node:dns/promises";
 import { afterEach, beforeEach, describe, it } from "node:test";
 import {
 	TELEGRAM_BOT_PRESETS,
@@ -6,6 +7,9 @@ import {
 } from "../services/telegram/TelegramBotPresets.js";
 import { TelegramBotHostingService } from "../services/telegram/TelegramBotHostingService.js";
 import type { TelegramBotPresetId } from "@dental/shared";
+import { fixtureUuid } from "./support/fixtureOrganizations.js";
+
+const TEST_ORG_ID = fixtureUuid("telegramBotPresetsEngine", 1);
 
 describe("TelegramBotPresetsEngine & Multi-Tenant SaaS Archetypes", () => {
 	// ========================================================================
@@ -144,7 +148,8 @@ describe("TelegramBotPresetsEngine & Multi-Tenant SaaS Archetypes", () => {
 
 			const adviceCombined = result.firstAidAdvice.join(" ");
 			assert.match(adviceCombined, /НЕ ГРЕЙТЕ ЩЕКУ/i);
-			assert.match(adviceCombined, /НПВП|Ибупрофен/i);
+			assert.match(adviceCombined, /обезболивающий препарат по назначению врача/i);
+			assert.doesNotMatch(adviceCombined, /НПВП|Ибупрофен/i);
 			assert.match(adviceCombined, /холодный компресс/i);
 		});
 
@@ -278,7 +283,8 @@ describe("TelegramBotPresetsEngine & Multi-Tenant SaaS Archetypes", () => {
 			globalThis.fetch = originalFetch;
 		});
 
-		it("orchestrates getMe, setMyCommands, setMyDescription, setMyShortDescription and setupWebhook", async () => {
+		it("orchestrates getMe, setMyCommands, setMyDescription, setMyShortDescription and setupWebhook", async (t) => {
+			t.mock.method(dns, "lookup", async () => [{ address: "93.184.216.34", family: 4 }]);
 			const calls: string[] = [];
 
 			globalThis.fetch = async (input: string | URL | Request, _init?: RequestInit): Promise<Response> => {
@@ -316,7 +322,7 @@ describe("TelegramBotPresetsEngine & Multi-Tenant SaaS Archetypes", () => {
 			};
 
 			const result = await TelegramBotHostingService.applyPresetToBot({
-				organizationId: "00000000-0000-0000-0000-000000000001",
+				organizationId: TEST_ORG_ID,
 				presetId: "premium_implants",
 				botToken: "123456789:ABCDefgh_mock_token",
 				webhookUrl: "https://clinic.example.com/api/telegram/webhook",
@@ -347,7 +353,7 @@ describe("TelegramBotPresetsEngine & Multi-Tenant SaaS Archetypes", () => {
 			};
 
 			const result = await TelegramBotHostingService.applyPresetToBot({
-				organizationId: "00000000-0000-0000-0000-000000000001",
+				organizationId: TEST_ORG_ID,
 				presetId: "solo_doctor",
 				botToken: "123456789:invalid_token",
 			});

@@ -464,7 +464,7 @@ describe("Treatment Consumables & Predictive Reorder Engine API", () => {
 			assert.strictEqual(res.statusCode, 404, `Expected ${method} ${url} to return 404`);
 		}
 
-		// 5.3 Canonical /api/inventory/:orgId/alerts rejects mismatched organization token (403)
+		// 5.3 Removed /:orgId/alerts alias returns 404 (b38a8415da), canonical /alerts is tenant-isolated, and /:orgId rejects mismatched org (403)
 		const otherOrgId = fixtureUuid(NAMESPACE, 99);
 		const otherStaffId = fixtureUuid(NAMESPACE, 98);
 		await withFixtureTenant(otherOrgId, async (tx) => {
@@ -490,14 +490,33 @@ describe("Treatment Consumables & Predictive Reorder Engine API", () => {
 				{ organizationId: otherOrgId, userId: otherStaffId, role: "admin" },
 				authTokenSecret(),
 			);
-			const res2 = await app.inject({
+			const removedAlertsRes = await app.inject({
 				method: "GET",
 				url: `/api/inventory/${ORG_ID}/alerts`,
 				headers: {
 					"x-dente-staff-token": otherOrgToken,
 				},
 			});
-			assert.strictEqual(res2.statusCode, 403);
+			assert.strictEqual(removedAlertsRes.statusCode, 404);
+
+			const canonicalAlertsRes = await app.inject({
+				method: "GET",
+				url: "/api/inventory/alerts",
+				headers: {
+					"x-dente-staff-token": otherOrgToken,
+				},
+			});
+			assert.strictEqual(canonicalAlertsRes.statusCode, 200);
+			assert.strictEqual(canonicalAlertsRes.json().summary.totalItems, 0);
+
+			const mismatchedOrgListRes = await app.inject({
+				method: "GET",
+				url: `/api/inventory/${ORG_ID}`,
+				headers: {
+					"x-dente-staff-token": otherOrgToken,
+				},
+			});
+			assert.strictEqual(mismatchedOrgListRes.statusCode, 403);
 		} finally {
 			await purgeFixtureOrganizations([otherOrgId]);
 		}
