@@ -411,7 +411,14 @@ describe("Wave 126: Supplier Ratings & Reliability Engine", () => {
 			assert.ok(a4.includes("ПРИОРИТЕТНЫЙ"));
 			assert.ok(a4.includes("СанПиН 3.3686-21"));
 			assert.ok(a4.includes("Ответственный за входной контроль материалов"));
-			assert.ok(a4.includes("Главная медицинская сестра"));
+			assert.ok(a4.includes("Ответственный за приёмку и хранение"));
+			assert.equal(a4.includes("Главная медицинская сестра"), false);
+			assert.equal(a4.includes("Ответственный за снабжение"), false);
+			assert.equal(a4.includes("____ / ____"), false);
+
+			const emptyClinicA4 = formatSupplierReliabilityA4(summary, "   ");
+			assert.equal(emptyClinicA4.includes("Медицинская организация DENTE"), false);
+			assert.ok(emptyClinicA4.includes("Медицинская организация: ________________"));
 		});
 
 		it("formats protocol for blocked vendor with strict warning", () => {

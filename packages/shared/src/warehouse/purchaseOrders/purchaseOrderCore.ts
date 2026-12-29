@@ -371,7 +371,7 @@ export function formatPurchaseOrderPrintSummary(
 	order: PurchaseOrder,
 	clinicName?: string,
 ): string {
-	const legalClinicName = clinicName || 'ООО "ДЕНТЕ"';
+	const legalClinicName = clinicName?.trim() || "________________";
 	const statusLabel = PURCHASE_ORDER_STATUS_LABELS_RU[order.status] ?? order.status;
 	const dateCreated = formatPurchaseDateRu(order.createdAt);
 	const deliveryDate = order.expectedDeliveryDate
@@ -435,7 +435,7 @@ export function formatPurchaseOrderPrintSummary(
 		"",
 		"Заказчик (Покупатель):                         Поставщик:",
 		"",
-		"____________________ / ____________________ /   ____________________ / ____________________ /",
+		"____________________ (подпись)                  ____________________ (подпись)",
 		"М.П.                                            М.П.",
 		headerSep,
 	].join("\n");
@@ -662,11 +662,11 @@ export function formatMaterialReceiptStatementA4(
 	order: PurchaseOrderRecord,
 	options?: FormatMaterialReceiptActM7Options,
 ): string {
-	const clinicName = options?.clinicName || 'ООО "ДЕНТЕ"';
+	const clinicName = options?.clinicName?.trim() || "________________";
 	const actNumber = options?.actNumber || `ПР-${order.id.replace(/^po-/, "")}`;
 	const actDate = formatPurchaseDateRu(options?.actDate || new Date().toISOString());
-	const storekeeper = options?.storekeeperName || options?.receiverFullName || "Материально ответственное лицо";
-	const storekeeperPosition = options?.receiverPosition || "Заведующий складом / Старшая медсестра";
+	const storekeeper = options?.storekeeperName?.trim() || options?.receiverFullName?.trim() || "";
+	const storekeeperPosition = options?.receiverPosition?.trim() || "";
 	const docNum = options?.supplierDocumentNumber || `СФ-${order.id}`;
 	const docDate = formatPurchaseDateRu(options?.supplierDocumentDate || order.expectedDate || new Date().toISOString());
 
@@ -736,7 +736,7 @@ export function formatMaterialReceiptStatementA4(
 		`Дата составления акта:    ${actDate}`,
 		`Документ поставщика:      Накладная/УПД № ${docNum} от ${docDate}`,
 		`Номер заказа (PO):        ${order.id}`,
-		`Ответственный за приемку: ${storekeeper} (${storekeeperPosition})`,
+		`Ответственный за приемку: ${storekeeper ? (storekeeperPosition ? `${storekeeper} (${storekeeperPosition})` : storekeeper) : (storekeeperPosition ? `${storekeeperPosition}, ________________` : "________________")}`,
 		subSep,
 		"ВЕДОМОСТЬ ПРИНЯТЫХ МАТЕРИАЛОВ И РАСХОЖДЕНИЙ:",
 		subSep,
@@ -753,9 +753,9 @@ export function formatMaterialReceiptStatementA4(
 		sep,
 		"ПОДПИСИ СТОРОН:",
 		"",
-		"Отпустил (Поставщик):       ____________________ / ____________________ /",
+		"Отпустил (Поставщик):       ________________ (подпись, ФИО)",
 		"",
-		`Принял на склад (МОЛ):      ____________________ / ${storekeeper} /`,
+		`Принял на склад (МОЛ):      ________________${storekeeper ? ` (${storekeeper})` : " (подпись, ФИО)"}`,
 		sep,
 	].join("\n");
 }

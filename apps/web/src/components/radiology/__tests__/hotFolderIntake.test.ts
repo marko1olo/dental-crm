@@ -473,6 +473,18 @@ describe("Hot-Folder Intake & Radiology Integration Suite", () => {
 		for (const cp of CLINICAL_PURPOSES) {
 			assert.ok(!emojiRegex.test(cp.label), `Clinical purpose '${cp.id}' must not contain emojis: ${cp.label}`);
 		}
+
+		// Outside demo mode, HotFolderIntakeModal without patient props must not emit phantom IDs or card numbers
+		const emptyOpenHtml = renderToStaticMarkup(
+			createElement(HotFolderIntakeModal, {
+				isOpen: true,
+				onClose: () => {},
+			}),
+		);
+		assert.equal(emptyOpenHtml.includes("2026/891"), false);
+		assert.equal(emptyOpenHtml.includes("PAT-001"), false);
+		assert.equal(emptyOpenHtml.includes("Пациент клиники"), false);
+		assert.ok(emptyOpenHtml.includes("Не привязан"));
 	});
 });
 

@@ -498,7 +498,14 @@ describe("Wave 138: Supplier Ratings & Quality Defect Audit Engine", () => {
 			assert.ok(report.includes("Уровень 1: Приоритетный партнер (Preferred)"));
 			assert.ok(report.includes("НИЗКИЙ (ШТАТНЫЙ РЕЖИМ)"));
 			assert.ok(report.includes("Ответственный за входной контроль"));
-			assert.ok(report.includes("Главная медицинская сестра / Завскладом"));
+			assert.ok(report.includes("Ответственный за приёмку и хранение"));
+			assert.equal(report.includes("Главная медицинская сестра"), false);
+			assert.equal(report.includes("Завскладом"), false);
+			assert.equal(report.includes("____ / ____"), false);
+
+			const noClinicReport = formatSupplierRatingAuditA4Report(sampleSupplier, sampleMetrics);
+			assert.equal(noClinicReport.includes("Медицинская организация DENTE"), false);
+			assert.ok(noClinicReport.includes("Медицинская организация: ________________"));
 		});
 
 		it("STRICTLY ZERO EMOJIS in compliance with Mandate 8d item 7", () => {

@@ -24,7 +24,7 @@ export interface UseHotFolderScannerProps {
 
 export function useHotFolderScanner({
 	patientName = "",
-	patientCardNumber = "Медицинская карта приёма № 2026/891",
+	patientCardNumber = "",
 	onTeethDetected,
 }: UseHotFolderScannerProps) {
 	const [hotFolderItems, setHotFolderItems] = useState<HotFolderItem[]>(() =>

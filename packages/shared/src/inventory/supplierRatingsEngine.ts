@@ -285,7 +285,7 @@ export function formatSupplierReliabilityA4(
 	const separator = "=".repeat(76);
 	const subSeparator = "-".repeat(76);
 
-	const safeClinic = clinicName.trim() || "Медицинская организация DENTE";
+	const safeClinic = clinicName.trim() || "________________";
 	const safeSupplier = summary.supplierName.trim() || "—";
 	const statusLabel = RELIABILITY_STATUS_LABELS_RU[summary.evaluation.reliabilityStatus];
 
@@ -360,8 +360,8 @@ export function formatSupplierReliabilityA4(
 	lines.push(subSeparator);
 
 	lines.push("Документ сформирован в медицинской информационной системе DENTE Dental CRM.");
-	lines.push("Ответственный за входной контроль материалов: ____________________ / ____________________");
-	lines.push("Главная медицинская сестра / Ответственный за снабжение: ____________________ / ____________________");
+	lines.push("Ответственный за входной контроль материалов: ________________ (подпись, ФИО)");
+	lines.push("Ответственный за приёмку и хранение: ________________ (подпись, ФИО)");
 	lines.push("М.П. (Место печати медицинской организации)");
 	lines.push(separator);
 
@@ -619,7 +619,7 @@ export function formatSupplierRatingAuditA4Report(
 	const separator = "=".repeat(76);
 	const subSeparator = "-".repeat(76);
 
-	const safeClinic = clinicName?.trim() || "Медицинская организация DENTE";
+	const safeClinic = clinicName?.trim() || "________________";
 	const safeSupplier = supplier.name.trim() || "—";
 	const innStr = supplier.inn ? `ИНН: ${supplier.inn}` : "ИНН: не указан";
 	const tierLabel = SUPPLIER_TIER_LABELS_RU[metrics.tier];
@@ -678,8 +678,8 @@ export function formatSupplierRatingAuditA4Report(
 	lines.push(subSeparator);
 
 	lines.push("Документ сформирован в медицинской информационной системе DENTE Dental CRM.");
-	lines.push("Ответственный за входной контроль:  ____________________ / ____________________");
-	lines.push("Главная медицинская сестра / Завскладом: ____________________ / ____________________");
+	lines.push("Ответственный за входной контроль: ________________ (подпись, ФИО)");
+	lines.push("Ответственный за приёмку и хранение: ________________ (подпись, ФИО)");
 	lines.push("М.П. (Место печати организации)");
 	lines.push(separator);
 

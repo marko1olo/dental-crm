@@ -754,6 +754,13 @@ describe("Wave 136 — Procurement & Purchase Orders Engine (DentalPin Adapter)"
 			const doc = formatMaterialReceiptStatementA4(received.updatedOrder);
 			assert.ok(doc.includes("Материалы поступили в полном объеме, надлежащего качества"));
 			assert.ok(!doc.includes("ВНИМАНИЕ: При приемке выявлены расхождения"));
+			assert.equal(doc.includes('ООО "ДЕНТЕ"'), false);
+			assert.equal(doc.includes("Материально ответственное лицо"), false);
+			assert.equal(doc.includes("Заведующий складом"), false);
+			assert.equal(doc.includes("Старшая медсестра"), false);
+			assert.equal(doc.includes("____ / ____"), false);
+			assert.ok(doc.includes("Организация-получатель:   ________________"));
+			assert.ok(doc.includes("Ответственный за приемку: ________________"));
 		});
 	});
 });

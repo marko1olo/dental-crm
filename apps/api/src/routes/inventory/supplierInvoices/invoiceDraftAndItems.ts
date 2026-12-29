@@ -134,7 +134,7 @@ export const registerSupplierInvoiceQueries = (server: FastifyInstance): void =>
 								waybillNumber: r.invoiceNumber,
 								receiptDate: r.invoiceDate,
 								supplier: {
-									id: `sup-${r.supplierName}`,
+									id: r.supplierName ? `sup-${r.supplierName}` : `sup-${r.invoiceId}`,
 									name: r.supplierName,
 									inn: r.supplierInn ?? null,
 								},
@@ -159,11 +159,11 @@ export const registerSupplierInvoiceQueries = (server: FastifyInstance): void =>
 								doc.items.push({
 									id: r.itemId,
 									...(r.inventoryItemId ? { inventoryItemId: r.inventoryItemId } : {}),
-									name: r.itemName || "Материал стоматологический",
+									name: r.itemName?.trim() || "",
 									category: r.category || "material",
 									unit: r.unit || "шт",
-									batchNumber: r.batchNumber || "ПАРТИЯ-01",
-									expirationDate: r.expirationDate || "2027-12-31",
+									batchNumber: r.batchNumber?.trim() || "",
+									expirationDate: r.expirationDate?.trim() || "",
 									quantity: qty,
 									unitPriceKopecks,
 									vatRate: r.vatRate || 0,
@@ -294,19 +294,20 @@ export const registerSupplierInvoiceQueries = (server: FastifyInstance): void =>
 							/(?:Приход по накладной|Накладная) №(.+?) от (.+?)(?:\s*\(ИНН\s*([^)]+)\))?(?:\s*•|\s*$)/i,
 						);
 						if (wbMatch) {
-							if (!waybillNumber) waybillNumber = wbMatch[1]?.trim() || "ПРХ-001";
-							if (!supplierName) supplierName = wbMatch[2]?.trim() || "Стоматологический поставщик";
+							if (!waybillNumber) waybillNumber = wbMatch[1]?.trim() || "";
+							if (!supplierName) supplierName = wbMatch[2]?.trim() || "";
 							if (supplierInn === null) supplierInn = wbMatch[3]?.trim() || null;
 						}
 					}
-					if (!waybillNumber) waybillNumber = "ПРХ-001";
-					if (!supplierName) supplierName = "Стоматологический поставщик";
 
 					const receiptDate = formatDateIsoInTimeZone(
 						r.createdAt ? new Date(r.createdAt) : new Date(),
 						timeZone,
 					);
-					const groupKey = `${waybillNumber}__${supplierName}__${receiptDate}`;
+					const groupKey =
+						waybillNumber && supplierName
+							? `${waybillNumber}__${supplierName}__${receiptDate}`
+							: `tx__${r.transactionId}`;
 
 					if (!waybillsMap.has(groupKey)) {
 						waybillsMap.set(groupKey, {
@@ -334,11 +335,11 @@ export const registerSupplierInvoiceQueries = (server: FastifyInstance): void =>
 						group.items.push({
 							id: r.transactionId,
 							...(r.itemId ? { inventoryItemId: r.itemId } : {}),
-							name: r.itemName || "Материал стоматологический",
+							name: r.itemName?.trim() || "",
 							category: r.itemCategory || "material",
 							unit: r.itemUnit || "шт",
-							batchNumber: r.batchNumber || "ПАРТИЯ-01",
-							expirationDate: r.expirationDate || "2027-12-31",
+							batchNumber: r.batchNumber?.trim() || "",
+							expirationDate: r.expirationDate?.trim() || "",
 							quantity: qty,
 							unitPriceKopecks,
 							vatRate: 0,
@@ -366,7 +367,7 @@ export const registerSupplierInvoiceQueries = (server: FastifyInstance): void =>
 						waybillNumber: wb.waybillNumber,
 						receiptDate: wb.receiptDate,
 						supplier: {
-							id: `sup-${wb.supplierName}`,
+							id: wb.supplierName ? `sup-${wb.supplierName}` : `sup-${wb.id}`,
 							name: wb.supplierName,
 							inn: wb.supplierInn || null,
 						},

@@ -29,7 +29,7 @@ export function generateSupplierPurchaseOrder(params: {
 	clinicTimezone?: string | undefined;
 	referenceDate?: Date | string | undefined;
 }): SupplierPurchaseOrder | null {
-	const clinicName = params.clinicNameRu || "Стоматологическая клиника DENTE";
+	const clinicName = params.clinicNameRu?.trim() || "";
 	const bufferMultiplier = params.reorderBufferMultiplier ?? 2;
 	const tz = resolveClinicTimeZone(params.clinicTimezone);
 	const dateStr = getClinicTodayYmd(tz, params.referenceDate);
@@ -174,7 +174,7 @@ export function formatSupplierPurchaseOrderText(order: SupplierPurchaseOrder): s
 		`ЗАКАЗ ПОСТАВЩИКУ МЕДИЦИНСКИХ РАСХОДНЫХ МАТЕРИАЛОВ`,
 		`Номер документа: ${order.orderNumber}`,
 		`Дата формирования: ${order.orderDate}`,
-		`Заказчик: ${order.clinicNameRu}`,
+		`Заказчик: ${order.clinicNameRu.trim() || "________________"}`,
 		`Причина формирования: ${
 			order.reason === "stock_deficit"
 				? "Ликвидация дефицита материалов (неснижаемый остаток исчерпан)"
@@ -252,7 +252,7 @@ export function generateSupplierPurchaseOrderHtml(order: SupplierPurchaseOrder):
 		<div>
 			<h1>Заказ поставщику расходных материалов</h1>
 			<div><strong>Документ №:</strong> ${order.orderNumber} от ${order.orderDate}</div>
-			<div><strong>Организация (Заказчик):</strong> ${order.clinicNameRu}</div>
+			<div><strong>Организация (Заказчик):</strong> ${order.clinicNameRu.trim() || "________________"}</div>
 		</div>
 		<div style="text-align: right;">
 			<div><strong>Основание:</strong> ${order.reason === "stock_deficit" ? "Дефицит материалов" : "Пополнение неснижаемого запаса"}</div>
@@ -289,15 +289,15 @@ export function generateSupplierPurchaseOrderHtml(order: SupplierPurchaseOrder):
 	<div class="signatures">
 		<div>
 			<div style="height: 30px;"></div>
-			<div class="sig-line">Ответственный за закупку (ФИО / Подпись)</div>
+			<div class="sig-line">Ответственный за закупку (ФИО, подпись)</div>
 		</div>
 		<div>
 			<div style="height: 30px;"></div>
-			<div class="sig-line">Главная медицинская сестра / Ответственный за снабжение</div>
+			<div class="sig-line">Ответственный за приёмку (ФИО, подпись)</div>
 		</div>
 		<div>
 			<div style="height: 30px;"></div>
-			<div class="sig-line">Руководитель клиники / Главврач</div>
+			<div class="sig-line">Руководитель клиники</div>
 		</div>
 	</div>
 </body>

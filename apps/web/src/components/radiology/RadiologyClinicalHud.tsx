@@ -58,8 +58,10 @@ export const RadiologyClinicalHud: React.FC<RadiologyClinicalHudProps> = ({
 	const isDemo = isDemoShowcaseMode();
 
 	const { formattedAge, formattedBirthDate } = formatPatientAge(patientBirthDate, patientAge);
-	const effectivePatientName = patientName || (isDemo ? "Чухрова Лариса" : "Пациент клиники");
-	const effectiveCardNumber = medicalCardNumber || (isDemo ? "20190621_101042" : "—");
+	const trimmedPatientName = patientName?.trim() ?? "";
+	const trimmedCardNumber = medicalCardNumber?.trim() ?? "";
+	const effectivePatientName = trimmedPatientName || (isDemo ? "Чухрова Лариса" : "—");
+	const effectiveCardNumber = trimmedCardNumber || (isDemo ? "20190621_101042" : "—");
 	const effectiveStudyDate = studyDate
 		? formatHumanStudyDate(studyDate)
 		: isDemo

@@ -58,6 +58,19 @@ describe("EzDent-i SensorStudyViewer & Clinical Cockpit", () => {
 			);
 			assert.equal(viewerHtml.includes('data-testid="rvg-exposure-select"'), false);
 			assert.ok(viewerHtml.includes("sensor-viewer-top-toolbar"));
+
+			// Outside demo mode, omitted/whitespace patient identity must render honest dash, never phantom persona
+			const emptyHudHtml = renderToString(
+				React.createElement(RadiologyClinicalHud, {
+					patientName: "   ",
+					medicalCardNumber: "   ",
+				}),
+			);
+			assert.equal(emptyHudHtml.includes("Пациент клиники"), false);
+			assert.equal(emptyHudHtml.includes("Чухрова Лариса"), false);
+			assert.equal(emptyHudHtml.includes("20190621_101042"), false);
+			assert.ok(emptyHudHtml.includes('data-testid="hud-patient-name">—</span>'));
+			assert.ok(emptyHudHtml.includes('data-testid="hud-card-number">—</span>'));
 		});
 	});
 

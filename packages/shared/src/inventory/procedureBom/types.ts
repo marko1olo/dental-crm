@@ -246,7 +246,7 @@ export const supplierPurchaseOrderSchema = z.object({
 	orderNumber: z.string().min(1),
 	orderDate: z.string().min(1),
 	visitId: z.string().optional(),
-	clinicNameRu: z.string().min(1),
+	clinicNameRu: z.string(),
 	reason: z.enum(["critical_threshold_breach", "stock_deficit", "scheduled_restock"]),
 	items: z.array(supplierPurchaseOrderItemSchema),
 	totalItemsCount: z.number().int().positive(),

@@ -24,10 +24,11 @@ export function generateMaterialWaybillHtml(
 	const safeActNumber = escapeHtmlText(doc.actNumber);
 	const safeActDate = formatInventoryPrintDate(doc.actDate);
 	const safeCabinetName = escapeHtmlText(doc.cabinetNameRu);
-	const safeDoctorFullName = escapeHtmlText(doc.doctorFullName);
-	const safeDoctorSpecialty = escapeHtmlText(doc.doctorSpecialty || "Врач-стоматолог");
-	const safeHeadNursePosition = escapeHtmlText(info.headNursePosition || "Старшая медицинская сестра");
-	const safeHeadNurseFullName = escapeHtmlText(info.headNurseFullName || "Ответственное лицо");
+	const safeDoctorFullName = escapeHtmlText(doc.doctorFullName?.trim() || "");
+	const safeDoctorSpecialty = escapeHtmlText(doc.doctorSpecialty?.trim() || "");
+	const safeHeadNursePosition = escapeHtmlText(info.headNursePosition?.trim() || "");
+	const safeHeadNurseFullName = escapeHtmlText(info.headNurseFullName?.trim() || "");
+	const recipientText = safeDoctorFullName ? `${safeCabinetName} (${safeDoctorFullName})` : safeCabinetName;
 
 	const rowsHtml = doc.lines.map((line, index) => {
 		const unitRub = kopecksToRubles(line.unitCostKopecks);
@@ -58,7 +59,7 @@ export function generateMaterialWaybillHtml(
 	.signs { display: flex; justify-content: space-between; margin-top: 24px; padding-top: 12px; border-top: 1px dashed #cbd5e1; font-size: 9pt; }
 </style></head><body>
 	<div class="header">
-		<div><strong>Организация:</strong> ${safeClinicName}<br><strong>Отправитель:</strong> Центральный склад клиники<br><strong>Получатель:</strong> ${safeCabinetName} (${safeDoctorFullName})</div>
+		<div><strong>Организация:</strong> ${safeClinicName}<br><strong>Отправитель:</strong> ________________<br><strong>Получатель:</strong> ${recipientText}</div>
 		<div style="text-align: right; font-size: 8.5pt; color: #475569;">Приходная накладная материалов<br>${safeClinicName}</div>
 	</div>
 	<div class="title">НАКЛАДНАЯ ПРИХОДА И ПЕРЕМЕЩЕНИЯ МАТЕРИАЛОВ № ${safeActNumber}</div>
@@ -70,8 +71,8 @@ export function generateMaterialWaybillHtml(
 		</tbody>
 	</table>
 	<div class="signs">
-		<div><strong>Отпустил со склада:</strong><br>${safeHeadNursePosition}<br>________________ / ${safeHeadNurseFullName} /</div>
-		<div><strong>Принял в кабинет:</strong><br>${safeDoctorSpecialty}<br>________________ / ${safeDoctorFullName} /</div>
+		<div><strong>Отпустил со склада:</strong><br>${safeHeadNursePosition ? `${safeHeadNursePosition}<br>` : ""}________________${safeHeadNurseFullName ? ` (${safeHeadNurseFullName})` : ""}</div>
+		<div><strong>Принял в кабинет:</strong><br>${safeDoctorSpecialty ? `${safeDoctorSpecialty}<br>` : ""}________________${safeDoctorFullName ? ` (${safeDoctorFullName})` : ""}</div>
 	</div>
 </body></html>`;
 }

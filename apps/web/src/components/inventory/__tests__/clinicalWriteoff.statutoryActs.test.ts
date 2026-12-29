@@ -80,12 +80,31 @@ describe("Commercial Clean Print Forms (Акт списания материал
 		assert.ok(html.includes("Нанокомпозит светоотверждаемый"));
 	});
 
-	it("generateMaterialWaybillHtml формирует понятную Накладную прихода и перемещения", () => {
+	it("generateMaterialWaybillHtml формирует понятную Накладную прихода и перемещения без фантомных складов и должностей", () => {
 		const html = generateMaterialWaybillHtml(sampleDoc);
 		assert.ok(html.includes("НАКЛАДНАЯ ПРИХОДА И ПЕРЕМЕЩЕНИЯ МАТЕРИАЛОВ"));
 		assert.ok(html.includes("Нанокомпозит светоотверждаемый"));
 		assert.ok(html.includes("405.00"));
-		assert.ok(html.includes("Центральный склад клиники"));
+		assert.equal(html.includes("Центральный склад клиники"), false);
+		assert.ok(html.includes("________________"));
+
+		const bareDoc: ClinicalWriteoffDocument = {
+			...sampleDoc,
+			doctorFullName: "",
+			doctorSpecialty: "",
+			clinicInfo: {
+				...DEFAULT_CLINIC_LEGAL_INFO,
+				headNursePosition: "",
+				headNurseFullName: "",
+			},
+		};
+		const bareHtml = generateMaterialWaybillHtml(bareDoc);
+		assert.equal(bareHtml.includes("Центральный склад клиники"), false);
+		assert.equal(bareHtml.includes("Ответственное лицо"), false);
+		assert.equal(bareHtml.includes("Старшая медицинская сестра"), false);
+		assert.equal(bareHtml.includes("Врач-стоматолог"), false);
+		assert.equal(bareHtml.includes(" ()"), false);
+		assert.equal(bareHtml.includes("________________ /"), false);
 	});
 
 	it("generateDisposalActHtml формирует канонический Акт списания материалов", () => {

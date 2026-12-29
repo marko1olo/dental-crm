@@ -466,6 +466,27 @@ describe("Clinical Procedure BOM & Material Deduction Engine (procedureBomEngine
 		assert.ok(html.includes("<!DOCTYPE html>"));
 		assert.ok(html.includes("Заказ поставщику"));
 		assert.ok(html.includes("Стоматология DENTE Премиум"));
+		assert.equal(html.includes("Главная медицинская сестра"), false);
+		assert.equal(html.includes("Ответственный за снабжение"), false);
+		assert.equal(html.includes("Главврач"), false);
+		assert.ok(html.includes("Ответственный за приёмку (ФИО, подпись)"));
+
+		const barePo = generateSupplierPurchaseOrder({
+			requirements,
+			stock,
+			visitId: "VISIT-BARE-01",
+		});
+		assert.ok(barePo);
+		assert.equal(barePo.clinicNameRu, "");
+		assert.equal(supplierPurchaseOrderSchema.safeParse(barePo).success, true);
+		const bareText = formatSupplierPurchaseOrderText(barePo);
+		assert.equal(bareText.includes("Стоматологическая клиника DENTE"), false);
+		assert.ok(bareText.includes("Заказчик: ________________"));
+		const bareHtml = generateSupplierPurchaseOrderHtml(barePo);
+		assert.equal(bareHtml.includes("Стоматологическая клиника DENTE"), false);
+		assert.equal(bareHtml.includes("Главная медицинская сестра"), false);
+		assert.equal(bareHtml.includes("Ответственный за снабжение"), false);
+		assert.ok(bareHtml.includes("<strong>Организация (Заказчик):</strong> ________________"));
 	});
 
 	it("11. executeVisitAutoBomDeduction handles full procedure batch deduction and negative stock prevention", () => {

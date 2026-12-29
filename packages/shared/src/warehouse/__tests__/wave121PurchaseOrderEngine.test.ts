@@ -759,6 +759,9 @@ describe("Wave 121: Warehouse Purchase Order & Receipt Engine", () => {
 			const summary = formatPurchaseOrderPrintSummary(emptyOrder);
 			assert.ok(summary.includes("ДОГОВОР-ЗАКАЗ ПОСТАВЩИКУ № PO-EMPTY-001"));
 			assert.ok(summary.includes("[Позиции заказа отсутствуют]"));
+			assert.equal(summary.includes('ООО "ДЕНТЕ"'), false);
+			assert.ok(summary.includes("Покупатель (Заказчик):  ________________"));
+			assert.equal(summary.includes("____ / ____"), false);
 		});
 	});
 

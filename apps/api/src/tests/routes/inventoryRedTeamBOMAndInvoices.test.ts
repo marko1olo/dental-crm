@@ -327,4 +327,92 @@ describe("Inventory Red Team: BOM SSOT, Relational Invoices & Idempotency", () =
 			assert.equal(Number(itemDb.stockQuantity), 65, "Остаток не должен списаться повторно!");
 		});
 	});
+
+	it("4. Legacy receipt transactions without metadata/notes never invent ПРХ-001 or Стоматологический поставщик and do not collide", async () => {
+		const legacyOrgId = fixtureUuid(`${NAMESPACE}Legacy`, 1);
+		const legacyStaffId = fixtureUuid(`${NAMESPACE}Legacy`, 2);
+		const legacyItemId = fixtureUuid(`${NAMESPACE}Legacy`, 3);
+		await purgeFixtureOrganizations([legacyOrgId]);
+		try {
+			await withFixtureTenant(legacyOrgId, async (tx) => {
+				await tx.insert(organizations).values({
+					id: legacyOrgId,
+					name: "Клиника Legacy Waybills Test",
+				});
+				await tx.insert(users).values({
+					id: legacyStaffId,
+					organizationId: legacyOrgId,
+					fullName: "Администратор склада",
+					role: "admin",
+				});
+				await tx.insert(inventoryItems).values({
+					id: legacyItemId,
+					organizationId: legacyOrgId,
+					name: "Салфетки стоматологические",
+					category: "disposables",
+					unit: "упак",
+					stockQuantity: "10.000",
+					currentQty: "10.000",
+					pricePerUnit: "100.00",
+					unitCostKopecks: 10000n,
+					pricePerUnitKopecks: 10000n,
+				});
+				await tx.insert(inventoryTransactions).values([
+					{
+						organizationId: legacyOrgId,
+						itemId: legacyItemId,
+						transactionType: "receipt",
+						quantityChanged: "2.000",
+						unitCostKopecks: 10000n,
+						notes: "",
+						metadata: {},
+					},
+					{
+						organizationId: legacyOrgId,
+						itemId: legacyItemId,
+						transactionType: "receipt",
+						quantityChanged: "3.000",
+						unitCostKopecks: 10000n,
+						notes: "",
+						metadata: {},
+					},
+				]);
+			});
+
+			const legacyToken = signToken(
+				{ organizationId: legacyOrgId, userId: legacyStaffId, role: "admin" },
+				authTokenSecret(),
+			);
+			const res = await app.inject({
+				method: "GET",
+				url: `/api/inventory/${legacyOrgId}/waybills`,
+				headers: {
+					Authorization: `Bearer ${legacyToken}`,
+					[STAFF_TOKEN_HEADER]: legacyToken,
+					[CLINIC_TOKEN_HEADER]: legacyToken,
+				},
+			});
+			assert.equal(res.statusCode, 200, res.body);
+			const data = JSON.parse(res.body) as {
+				waybills: Array<{
+					waybillNumber: string;
+					supplier: { id: string; name: string };
+					items: Array<{ batchNumber: string; expirationDate: string }>;
+				}>;
+			};
+			assert.equal(data.waybills.length, 2, "Unnumbered legacy receipts must not collapse into one waybill");
+			for (const wb of data.waybills) {
+				assert.equal(wb.waybillNumber, "");
+				assert.equal(wb.supplier.name, "");
+				assert.equal(res.body.includes("ПРХ-001"), false);
+				assert.equal(res.body.includes("Стоматологический поставщик"), false);
+				assert.equal(res.body.includes("ПАРТИЯ-01"), false);
+				assert.equal(res.body.includes("2027-12-31"), false);
+				assert.equal(wb.items[0]?.batchNumber, "");
+				assert.equal(wb.items[0]?.expirationDate, "");
+			}
+		} finally {
+			await purgeFixtureOrganizations([legacyOrgId]);
+		}
+	});
 });
