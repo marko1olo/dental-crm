@@ -1,4 +1,5 @@
 import { escapeHtml, type EndoCanalData } from "@dental/shared";
+import { formatInClinicTz, resolveClinicTimeZone } from "@dental/shared/time/clinicTime";
 
 /**
  * Генератор канонического печатного бланка эндодонтической карты А4 (Мандаты 8e, 8b/8zi).
@@ -18,8 +19,14 @@ export function generateEndoCardPrintHtml(params: {
 	radiologyControl: string;
 	protocolText: string;
 	totalRubles: number;
+	clinicTimezone?: string | undefined;
+	printedAt?: Date | string | number | undefined;
 }): string {
-	const dateStr = new Date().toLocaleDateString("ru-RU", { day: "2-digit", month: "2-digit", year: "numeric" });
+	const dateStr = formatInClinicTz(
+		params.printedAt ?? new Date(),
+		resolveClinicTimeZone(params.clinicTimezone),
+		"DD.MM.YYYY",
+	);
 	const clinicNameSafe = escapeHtml(params.clinicName.trim()) || "Стоматологическая клиника";
 	const clinicPhoneSafe = escapeHtml(params.clinicPhone.trim());
 	const clinicHeaderText = clinicPhoneSafe ? `${clinicNameSafe} • Тел: ${clinicPhoneSafe}` : clinicNameSafe;

@@ -17,6 +17,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { CANONICAL_PG_LAB_STATUSES } from "@dental/shared";
 import { LoyaltyStudioModal } from "../components/loyalty/LoyaltyStudioModal";
 import { postLoyaltyJson } from "../components/loyalty/loyaltyStudioActions";
 import { DentalLabStudioModal, STAGE_TO_DB_STATUS, buildLabOrderMessengerSummary } from "../components/lab/DentalLabStudioModal";
@@ -173,21 +174,43 @@ describe("Red Team Inquisitor 1: Anti-Mock & Zero-Stubs Verification Suite", () 
 		});
 
 		it("STAGE_TO_DB_STATUS and buildLabOrderMessengerSummary map canonical lab statuses deterministically", () => {
-			assert.equal(STAGE_TO_DB_STATUS.ordered, "sent");
-			assert.equal(STAGE_TO_DB_STATUS.installed, "installed");
+			assert.deepEqual(STAGE_TO_DB_STATUS, {
+				created: "sent",
+				scan_sent: "sent",
+				in_production: "in_progress",
+				shipped: "shipped",
+				fitting_ready: "fitting",
+				in_clinic: "ready_in_clinic",
+				seated: "completed",
+				cancelled: "cancelled",
+				rejected_remake: "rejected_remake",
+			});
+			const allowedStatuses = new Set<string>(CANONICAL_PG_LAB_STATUSES);
+			for (const [stage, dbStatus] of Object.entries(STAGE_TO_DB_STATUS)) {
+				assert.ok(allowedStatuses.has(dbStatus), `Stage ${stage} mapped to non-canonical PG status ${dbStatus}`);
+			}
+			assert.equal("ordered" in STAGE_TO_DB_STATUS, false);
+			assert.equal("installed" in STAGE_TO_DB_STATUS, false);
 
 			const summary = buildLabOrderMessengerSummary({
-				orderNumber: "ЗТЛ-101",
+				clinicName: "Клиника Стом",
+				clinicPhone: "+7 900 000-00-00",
+				gostOrderNumber: "ЗТЛ-101",
 				patientName: "Тестовый Пациент",
 				doctorName: "Врач",
-				teethDisplay: "16",
-				materialTitleRu: "Диоксид циркония",
+				teethOrJaw: "16",
+				constructionTypeTitle: "Коронка",
+				materialTitle: "Диоксид циркония",
 				shade: "A2",
-				labName: "Дентал Лаб",
-				dueDateIso: "2026-05-01",
-				isUrgent: false,
+				dueDate: "01.05.2026",
+				clinicalNotes: "Без особенностей",
 			});
-			assert.ok(summary.includes("ЗТЛ-101"));
+			assert.ok(summary.includes("Наряд: ЗТЛ-101"));
+			assert.ok(summary.includes("Клиника Стом"));
+			assert.ok(summary.includes("Диоксид циркония"));
+			assert.ok(summary.includes("A2"));
+			assert.ok(summary.includes("01.05.2026"));
+			assert.equal(summary.includes("undefined"), false);
 		});
 
 		it("saveOrthodonticProtocolToApi propagates HTTP errors as false without faking success", async () => {

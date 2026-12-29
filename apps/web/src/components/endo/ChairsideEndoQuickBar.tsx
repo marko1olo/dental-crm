@@ -138,7 +138,7 @@ export function executeChairsideTransferToDiary({
 						{ baseUrl, idempotencyKey },
 					).catch((err: unknown) => {
 						clientLogger.error("Ошибка списания материалов", err, { module: "ChairsideEndoQuickBar" });
-						showToast("Склад: задержка фонового списания (Soft Overdraft сохранён)", "warning", 3000);
+						showToast("Склад: не удалось списать материалы в фоне — приём можно продолжать, проверьте остатки позже", "warning", 3000);
 					});
 				}
 			}

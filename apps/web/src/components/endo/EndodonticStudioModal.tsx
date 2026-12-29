@@ -47,6 +47,7 @@ export interface EndodonticStudioModalProps {
 	readonly doctorName?: string | undefined;
 	readonly clinicName?: string | undefined;
 	readonly clinicPhone?: string | undefined;
+	readonly clinicTimezone?: string | undefined;
 	readonly initialCanals?: readonly EndoCanalData[] | undefined;
 	readonly initialIrrigation?: string | undefined;
 	readonly initialRotarySystem?: string | undefined;
@@ -116,6 +117,10 @@ export function EndodonticStudioModal(props: EndodonticStudioModalProps) {
 		(props.clinicPhone ?? "").trim() ||
 		(storeClinicProfile?.phone ?? "").trim() ||
 		(clinicProfileDraft?.phone ?? "").trim();
+	const resolvedClinicTimezone =
+		(props.clinicTimezone ?? "").trim() ||
+		(storeClinicProfile?.timezone ?? "").trim() ||
+		undefined;
 	const resolvedPatientName = (props.patientName ?? "").trim();
 	const resolvedDoctorName = (props.doctorName ?? "").trim() || (storeActiveDoctorName ?? "").trim();
 
@@ -446,9 +451,10 @@ export function EndodonticStudioModal(props: EndodonticStudioModalProps) {
 			radiologyControl,
 			protocolText: generatedProtocolText,
 			totalRubles: costEstimate.totalRubles,
+			...(resolvedClinicTimezone ? { clinicTimezone: resolvedClinicTimezone } : {}),
 		});
 		printHtmlViaIframe(html, "dente-endo-card-print-iframe");
-	}, [resolvedClinicName, resolvedClinicPhone, resolvedPatientName, resolvedDoctorName, activeTooth, toothAnatomicalName, stageStamp, canals, irrigation, rotarySystem, radiologyControl, generatedProtocolText, costEstimate.totalRubles]);
+	}, [resolvedClinicName, resolvedClinicPhone, resolvedClinicTimezone, resolvedPatientName, resolvedDoctorName, activeTooth, toothAnatomicalName, stageStamp, canals, irrigation, rotarySystem, radiologyControl, generatedProtocolText, costEstimate.totalRubles]);
 
 	const handleCommitProtocol = useCallback(async () => {
 		if (!requireEndoToothOrToast(activeTooth)) return;
@@ -569,7 +575,7 @@ export function EndodonticStudioModal(props: EndodonticStudioModalProps) {
 				{ baseUrl: origin, idempotencyKey },
 			).catch((err: unknown) => {
 				clientLogger.error("Ошибка фонового списания материалов", err, { module: "EndodonticStudioModal" });
-				showToast("Склад: задержка фонового списания материалов (Soft Overdraft сохранён)", "warning", 3000);
+				showToast("Склад: не удалось списать материалы в фоне — приём можно продолжать, проверьте остатки позже", "warning", 3000);
 			});
 		}
 

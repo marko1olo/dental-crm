@@ -4,8 +4,10 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import {
 	ChairsideEndoQuickBar,
+	executeChairsideTransferToDiary,
 	getChairsideDefaultCanals,
 } from "../ChairsideEndoQuickBar";
+import { onClinicEvent } from "../../../lib/clinicEventBus";
 
 describe("ChairsideEndoQuickBar — First Principles Chairside Protocol (6G Live SUT)", () => {
 	it("1. Upper molar (16) has anatomical canals MB1, MB2, DB, P", () => {
@@ -70,5 +72,50 @@ describe("ChairsideEndoQuickBar — First Principles Chairside Protocol (6G Live
 
 		const fallbackCanals = getChairsideDefaultCanals(0);
 		assert.ok(fallbackCanals.length >= 1);
+	});
+
+	it("9. Background inventory write-off failure emits plain Russian toast without Soft Overdraft jargon", async () => {
+		const toasts: Array<{ text: string; type: string }> = [];
+		const unsub = onClinicEvent("toast:show", (detail) => {
+			toasts.push({ text: String(detail.text), type: String(detail.type) });
+		});
+		const origWindow = globalThis.window;
+		const origFetch = globalThis.fetch;
+		Object.defineProperty(globalThis, "window", {
+			value: {
+				location: { origin: "http://127.0.0.1:4100" },
+				dispatchEvent: () => true,
+				addEventListener: () => {},
+				removeEventListener: () => {},
+			},
+			configurable: true,
+			writable: true,
+		});
+		globalThis.fetch = (async () =>
+			new Response(JSON.stringify({ error: "inventory offline" }), { status: 500 })) as typeof fetch;
+		try {
+			executeChairsideTransferToDiary({
+				activeTooth: 16,
+				toothAnatomicalName: "Первый моляр верхней челюсти",
+				canals: getChairsideDefaultCanals(16),
+			});
+			await new Promise((resolve) => setTimeout(resolve, 40));
+			const warehouseToast = toasts.find((t) => t.text.startsWith("Склад:"));
+			assert.ok(warehouseToast, `Expected warehouse warning toast, got: ${JSON.stringify(toasts)}`);
+			assert.equal(warehouseToast.type, "warning");
+			assert.equal(
+				warehouseToast.text,
+				"Склад: не удалось списать материалы в фоне — приём можно продолжать, проверьте остатки позже",
+			);
+			assert.equal(/soft overdraft|овердрафт/i.test(warehouseToast.text), false);
+		} finally {
+			unsub();
+			globalThis.fetch = origFetch;
+			Object.defineProperty(globalThis, "window", {
+				value: origWindow,
+				configurable: true,
+				writable: true,
+			});
+		}
 	});
 });

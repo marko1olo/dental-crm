@@ -330,5 +330,54 @@ describe("🏛️ DENTE Endodontics Canonical SSOT & Root Canal Protocols Suite"
 			assert.ok(ratio >= 7.0, `Expected contrast >= 7.0:1 on white A4 paper, got ${ratio.toFixed(2)}:1`);
 			assert.ok(html.includes("var(--primary, #115e59)"));
 		});
+
+		it("generateEndoCardPrintHtml formats procedure date in clinicTimezone across midnight and falls back to Europe/Moscow", () => {
+			const baseParams = {
+				clinicName: "Клиника",
+				clinicPhone: "",
+				patientName: "Пациент",
+				doctorName: "Врач",
+				toothNumber: 16,
+				toothAnatomicalName: "Первый моляр верхней челюсти",
+				stageStamp: "COMPLETED",
+				canals: getDefaultCanalsForTooth(16),
+				irrigation: "NaOCl 3%",
+				rotarySystem: "NiTi",
+				radiologyControl: "RVG",
+				protocolText: "Протокол",
+				totalRubles: 4500,
+			};
+			// 2026-12-31T21:30:00Z = 31.12.2026 23:30 Kaliningrad (UTC+2), 01.01.2027 00:30 Moscow (UTC+3), 01.01.2027 07:30 Vladivostok (UTC+10)
+			const kaliningradHtml = generateEndoCardPrintHtml({
+				...baseParams,
+				clinicTimezone: "Europe/Kaliningrad",
+				printedAt: "2026-12-31T21:30:00Z",
+			});
+			const moscowHtml = generateEndoCardPrintHtml({
+				...baseParams,
+				clinicTimezone: "Europe/Moscow",
+				printedAt: "2026-12-31T21:30:00Z",
+			});
+			const fallbackHtml = generateEndoCardPrintHtml({
+				...baseParams,
+				clinicTimezone: "Invalid/Zone",
+				printedAt: "2026-12-31T21:30:00Z",
+			});
+			const summerMoscowHtml = generateEndoCardPrintHtml({
+				...baseParams,
+				clinicTimezone: "Europe/Moscow",
+				printedAt: "2026-06-15T20:30:00Z",
+			});
+			const summerVladivostokHtml = generateEndoCardPrintHtml({
+				...baseParams,
+				clinicTimezone: "Asia/Vladivostok",
+				printedAt: "2026-06-15T20:30:00Z",
+			});
+			assert.ok(kaliningradHtml.includes('<span class="meta-label">Дата процедуры:</span><span class="meta-val">31.12.2026</span>'));
+			assert.ok(moscowHtml.includes('<span class="meta-label">Дата процедуры:</span><span class="meta-val">01.01.2027</span>'));
+			assert.ok(fallbackHtml.includes('<span class="meta-label">Дата процедуры:</span><span class="meta-val">01.01.2027</span>'));
+			assert.ok(summerMoscowHtml.includes('<span class="meta-label">Дата процедуры:</span><span class="meta-val">15.06.2026</span>'));
+			assert.ok(summerVladivostokHtml.includes('<span class="meta-label">Дата процедуры:</span><span class="meta-val">16.06.2026</span>'));
+		});
 	});
 });

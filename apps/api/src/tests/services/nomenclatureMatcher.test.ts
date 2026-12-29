@@ -147,4 +147,22 @@ describe("Nomenclature Matcher & Decomposed Modules Test Suite (6G Live SUT)", (
 		const unknownResult = matchOrder804nNomenclature("zzzzz_unmatched_phrase_999", "zzzzz_unmatched_phrase_999");
 		assert.ok(unknownResult.confidence < 0.7);
 	});
+
+	it("7. Periostotomy maps to statutory Order 804n code A16.07.011 (never A16.07.017 alveolar plasty)", () => {
+		const queries = [
+			"Периостотомия",
+			"Вскрытие поднадкостничного абсцесса",
+			"Вскрытие подслизистого очага воспаления с дренированием",
+		];
+		for (const q of queries) {
+			const match = matchOrder804nNomenclature(q, q);
+			assert.equal(match.code804n, "A16.07.011", `Expected A16.07.011 for "${q}", got ${match.code804n}`);
+			assert.notEqual(match.code804n, "A16.07.017");
+			assert.equal(match.category, "surgery");
+			assert.equal(
+				match.statutoryTitle804n,
+				"Вскрытие подслизистого или поднадкостничного очага воспаления (периостотомия)",
+			);
+		}
+	});
 });

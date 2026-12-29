@@ -26,10 +26,10 @@ export const SURGERY_STATUTORY_REGISTRY: readonly StatutoryNomenclatureEntry[] =
 		defaultPriceRub: 8500,
 	},
 	{
-		code: "A16.07.017", title: "Вскрытие поднадкостничного очага воспаления (периостотомия)",
+		code: "A16.07.011", title: "Вскрытие подслизистого или поднадкостничного очага воспаления (периостотомия)",
 		category: "surgery", specialty: "surgeon",
 		primaryKeywords: [
-			/периостотоми/i, /вскрытие.*абсцесс/i, /дренирован.*очаг/i,
+			/периостотоми/i, /вскрытие.*абсцесс/i, /вскрытие.*очаг/i, /дренирован.*очаг/i,
 			/дренаж/i, /разрез.*по.*переходн/i,
 		],
 		secondaryKeywords: [/флюс/i, /гнойник/i],
