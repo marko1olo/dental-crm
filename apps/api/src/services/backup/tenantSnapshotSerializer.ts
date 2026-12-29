@@ -35,6 +35,7 @@ export interface CreateTenantBackupOptions {
 	readonly sanitizeForSupport?: boolean | undefined;
 	readonly databaseUrl?: string | undefined;
 	readonly backupDir?: string | undefined;
+	readonly skipPrune?: boolean | undefined;
 }
 
 // Строгий семафор maxConcurrentBackups = 1: предотвращает параллельное чтение
@@ -406,7 +407,9 @@ async function executeTenantEncryptedBackup(
 			},
 			"Потоковая резервная копия клиники DENTETB2 создана и зашифрована",
 		);
-		await pruneOldBackups();
+		if (!options?.skipPrune) {
+			await pruneOldBackups();
+		}
 		return {
 			success: true,
 			filePath: finalPath,

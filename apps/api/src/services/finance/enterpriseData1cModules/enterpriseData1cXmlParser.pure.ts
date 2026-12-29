@@ -117,10 +117,10 @@ export function parseAndValidateEnterpriseDataXml(
 	parser.onsgmldeclaration = () => {
 		throw new EnterpriseData1cError("XXE_FORBIDDEN", "Запрещена SGML-декларация в XML.", 400);
 	};
-	parser.onerror = (err: Error) => {
+	parser.onerror = () => {
 		throw new EnterpriseData1cError(
 			"INVALID_XML_SYNTAX",
-			`Ошибка разбора XML EnterpriseData: ${err.message}`,
+			"Некорректный формат XML-файла.",
 			400,
 		);
 	};

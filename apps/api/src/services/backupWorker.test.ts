@@ -165,4 +165,24 @@ describe("BackupWorker start/stop", () => {
 		assert.strictEqual(errorLines.length, 1);
 		assert.match(errorLines[0] ?? "", /короче 32 байт/);
 	});
+
+	test("DENTE_BACKUP_MODE=off/none/disabled пропускает цикл без создания копий", async () => {
+		const prevMode = process.env.DENTE_BACKUP_MODE;
+		const { spyLogger, infoLines, errorLines } = createTestLoggerSpy();
+		bindServerLogger(spyLogger);
+		try {
+			for (const mode of ["off", "none", "disabled"]) {
+				infoLines.length = 0;
+				errorLines.length = 0;
+				process.env.DENTE_BACKUP_MODE = mode;
+				await backupWorker?.runScheduledBackupCycle();
+				assert.strictEqual(errorLines.length, 0);
+				assert.strictEqual(infoLines.length, 1);
+				assert.match(infoLines[0] ?? "", /пропущен согласно DENTE_BACKUP_MODE/);
+			}
+		} finally {
+			if (prevMode === undefined) delete process.env.DENTE_BACKUP_MODE;
+			else process.env.DENTE_BACKUP_MODE = prevMode;
+		}
+	});
 });

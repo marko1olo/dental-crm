@@ -2115,4 +2115,130 @@ describe("H-25 (W51) 6G Inquisition Suite: Cloud KKT + 1C EnterpriseData 1.15 + 
 			await purgeFixtureOrganizations([orgWithAddr, orgEmptyAddr]);
 		}
 	});
+
+	it("9. Sanitizes 502 CLOUD_KKT_HTTP_ERROR (dispatch & status) and 400 INVALID_XML_SYNTAX without leaking internal details or XML PHI", async () => {
+		const store = createSampleStore(baseUrl);
+		const txRunner = createDrizzleTxHarness(store);
+		const rawSecretErr = "ECONNREFUSED 10.0.0.5:8080 secret-kkt-token-999";
+		const rawCyrillicSecretErr = "Ошибка связи: ECONNREFUSED 10.0.0.5:8080 secret-ru";
+		let createCallIdx = 0;
+
+		const app = Fastify({ logger: false });
+		await registerCloudKktRoutes(app, {
+			txRunnerFactory: () => txRunner,
+			serviceDeps: {
+				transport: { allowTestLoopback: true, timeoutMs: 5000 },
+				adapterFactory: () => ({
+					providerCode: "cloud_kassir",
+					createReceipt: async () => {
+						createCallIdx += 1;
+						throw new Error(createCallIdx === 1 ? rawSecretErr : rawCyrillicSecretErr);
+					},
+					getReceiptStatus: async () => {
+						throw new Error(rawSecretErr);
+					},
+					healthProbe: async () => ({
+						providerCode: "cloud_kassir",
+						ok: true,
+						latencyMs: 1,
+						humanMessageRu: "OK",
+					}),
+				}),
+			},
+		});
+		await registerEnterpriseData1cRoutes(app, {
+			runReadTx: (_orgId, fn) => txRunner.runReadTx(fn),
+		});
+
+		const clinicToken = signToken(
+			{ organizationId: ORG_ID, type: "clinic" },
+			authTokenSecret(),
+			3600,
+		);
+		const staffToken = signToken(
+			{
+				organizationId: ORG_ID,
+				userId: "cloud-kkt-sanitize-owner",
+				role: "owner",
+			},
+			authTokenSecret(),
+			3600,
+		);
+		const headers = {
+			[CLINIC_TOKEN_HEADER]: clinicToken,
+			[STAFF_TOKEN_HEADER]: staffToken,
+			Authorization: `Bearer ${staffToken}`,
+		};
+		const receiptBody = {
+			provider: "cloud_kassir",
+			operationType: "income",
+			customerContact: "patient@clinic.ru",
+			tenders: {
+				cashKopecks: 100_000,
+				cardKopecks: 0,
+				sbpKopecks: 0,
+				advanceKopecks: 0,
+				creditKopecks: 0,
+			},
+			items: [
+				{
+					name: "Консультация",
+					unitPriceKopecks: 100_000,
+					quantity: 1,
+					vatRate: "vat_none",
+					isMedicalArt149: true,
+				},
+			],
+		};
+
+		try {
+			for (const attempt of [1, 2]) {
+				const dispatchRes = await app.inject({
+					method: "POST",
+					url: "/api/fiscal/cloud/receipts",
+					headers: { ...headers, "idempotency-key": generateUuidV7() },
+					payload: receiptBody,
+				});
+				assert.equal(dispatchRes.statusCode, 502, `attempt ${attempt}: ${dispatchRes.body}`);
+				const body = parseJsonBodySafe(dispatchRes.body);
+				assert.equal(body.error, "CLOUD_KKT_HTTP_ERROR");
+				assert.equal(typeof body.message, "string");
+				assert.equal(dispatchRes.body.includes("ECONNREFUSED"), false);
+				assert.equal(dispatchRes.body.includes("10.0.0.5"), false);
+				assert.equal(dispatchRes.body.includes("8080"), false);
+				assert.equal(dispatchRes.body.includes("secret"), false);
+			}
+
+			const statusRes = await app.inject({
+				method: "GET",
+				url: "/api/fiscal/cloud/cloud_kassir/status/rcpt-err-1",
+				headers,
+			});
+			assert.equal(statusRes.statusCode, 502, statusRes.body);
+			const statusBody = parseJsonBodySafe(statusRes.body);
+			assert.equal(statusBody.error, "CLOUD_KKT_HTTP_ERROR");
+			assert.equal(statusRes.body.includes("ECONNREFUSED"), false);
+			assert.equal(statusRes.body.includes("10.0.0.5"), false);
+			assert.equal(statusRes.body.includes("secret"), false);
+
+			const xmlRes = await app.inject({
+				method: "POST",
+				url: "/api/v1/integrations/1c/enterprise-data/validate",
+				headers,
+				payload: {
+					xml: "<broken><tag>C:\\secret\\patient.xml SECRET_PHI_TOKEN</wrong>",
+				},
+			});
+			assert.equal(xmlRes.statusCode, 400, xmlRes.body);
+			const xmlBody = parseJsonBodySafe(xmlRes.body);
+			assert.equal(xmlBody.error, "INVALID_XML_SYNTAX");
+			assert.equal(xmlBody.message, "Некорректный формат XML-файла.");
+			assert.equal(xmlRes.body.includes("SECRET_PHI_TOKEN"), false);
+			assert.equal(xmlRes.body.includes("patient.xml"), false);
+			assert.equal(xmlRes.body.includes("Line:"), false);
+			assert.equal(xmlRes.body.includes("Column:"), false);
+		} finally {
+			await app.close();
+		}
+	});
 });

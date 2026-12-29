@@ -1,5 +1,5 @@
 import { createApiLogger, safeLogError } from "../../observability/index.js";
-import { resolveEncryptionKey } from "./backupCryptoUtils.js";
+import { pruneOldBackups, resolveEncryptionKey } from "./backupCryptoUtils.js";
 import { createEncryptedBackup } from "./pgDumpClusterBackup.js";
 import { createTenantEncryptedBackup } from "./tenantSnapshotSerializer.js";
 
@@ -8,6 +8,7 @@ const logger = createApiLogger("backupWorker");
 let backupInterval: NodeJS.Timeout | null = null;
 let firstRunTimeout: NodeJS.Timeout | null = null;
 let backupCycleInFlight = false;
+let backupStopRequested = false;
 
 function backupIntervalMs(): number {
 	const configured = Number(process.env.DENTE_BACKUP_INTERVAL_HOURS ?? 24);
@@ -20,16 +21,31 @@ export async function runScheduledBackupCycle(): Promise<void> {
 		logger.warn("Плановый цикл резервного копирования уже выполняется, повторный тик пропущен");
 		return;
 	}
+	const mode = (process.env.DENTE_BACKUP_MODE ?? "both").trim().toLowerCase();
+	if (mode === "off" || mode === "none" || mode === "disabled") {
+		logger.info({ mode }, "Плановый цикл резервного копирования пропущен согласно DENTE_BACKUP_MODE");
+		return;
+	}
 	backupCycleInFlight = true;
+	const startedAt = Date.now();
+	let tenantSucceeded = 0;
+	let tenantFailed = 0;
+	let aborted = false;
 	try {
-		const mode = (process.env.DENTE_BACKUP_MODE ?? "both").trim().toLowerCase();
-
 		if (mode !== "cluster") {
 			try {
 				const { listActiveOrganizationIds } = await import("../../db/tenantIterator.js");
 				const orgIds = await listActiveOrganizationIds();
 				for (const orgId of orgIds) {
-					await createTenantEncryptedBackup(orgId);
+					if (backupStopRequested) {
+						aborted = true;
+						break;
+					}
+					const result = await createTenantEncryptedBackup(orgId, {
+						skipPrune: true,
+					});
+					if (result.success) tenantSucceeded += 1;
+					else tenantFailed += 1;
 				}
 			} catch (error) {
 				logger.warn(
@@ -39,9 +55,29 @@ export async function runScheduledBackupCycle(): Promise<void> {
 			}
 		}
 
-		if (mode !== "tenant") {
+		if (!backupStopRequested && mode !== "tenant") {
 			await createEncryptedBackup();
+		} else if (backupStopRequested) {
+			aborted = true;
 		}
+
+		if (!backupStopRequested && mode === "tenant") {
+			await pruneOldBackups();
+		} else if (!backupStopRequested && tenantSucceeded + tenantFailed > 0) {
+			// Run retention scan once per cycle instead of O(N^2) after every organization.
+			await pruneOldBackups();
+		}
+
+		logger.info(
+			{
+				mode,
+				tenantSucceeded,
+				tenantFailed,
+				aborted,
+				durationMs: Date.now() - startedAt,
+			},
+			"Плановый цикл резервного копирования завершён",
+		);
 	} finally {
 		backupCycleInFlight = false;
 	}
@@ -49,6 +85,7 @@ export async function runScheduledBackupCycle(): Promise<void> {
 
 export function startBackupDaemon(): void {
 	if (backupInterval || firstRunTimeout) return;
+	backupStopRequested = false;
 
 	const keyResult = resolveEncryptionKey();
 	if ("error" in keyResult) {
@@ -91,6 +128,7 @@ export function startBackupDaemon(): void {
 }
 
 export function stopBackupDaemon(): void {
+	backupStopRequested = true;
 	if (firstRunTimeout) {
 		clearTimeout(firstRunTimeout);
 		firstRunTimeout = null;

@@ -243,5 +243,20 @@ describe("1C EnterpriseData 1.15+ Pure Exporter, Mapper & XXE Validator (6G)", (
 				err instanceof EnterpriseData1cError &&
 				err.code === "XML_DEPTH_EXCEEDED",
 		);
+
+		assert.throws(
+			() =>
+				parseAndValidateEnterpriseDataXml(
+					"<broken><tag>SECRET_PATIENT_PHONE_+79991234567</wrong>",
+				),
+			(err: unknown) =>
+				err instanceof EnterpriseData1cError &&
+				err.code === "INVALID_XML_SYNTAX" &&
+				err.statusCode === 400 &&
+				err.message === "Некорректный формат XML-файла." &&
+				!err.message.includes("SECRET_PATIENT_PHONE") &&
+				!err.message.includes("Line:") &&
+				!err.message.includes("Column:"),
+		);
 	});
 });

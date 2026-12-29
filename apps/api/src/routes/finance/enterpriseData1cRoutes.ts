@@ -14,6 +14,7 @@ import { defineStreamRoute } from "../../core/routeFactories.js";
 import type { TenantDb } from "../../db/client.js";
 import { clinicTimeZone } from "../../services/reports/managerReports/timezone.js";
 import { formatKopecksDecimalString } from "../../lib/moneyBigint.js";
+import { safeLogError } from "../../observability/index.js";
 import { publicApiErrorMessage } from "../../serverModules/lifecycleHooks.js";
 import {
 	EnterpriseData1cError,
@@ -140,7 +141,7 @@ export async function registerEnterpriseData1cRoutes(
 					});
 				}
 				request.log.error(
-					{ organizationId, err },
+					{ organizationId, err: safeLogError(err) },
 					"Failed to export EnterpriseData 1.15 XML",
 				);
 				return reply.status(500).send({
@@ -215,7 +216,7 @@ export async function registerEnterpriseData1cRoutes(
 					});
 				}
 				request.log.error(
-					{ organizationId, err },
+					{ organizationId, err: safeLogError(err) },
 					"Failed to export EnterpriseData 1.15 XML (POST)",
 				);
 				return reply.status(500).send({
@@ -253,21 +254,28 @@ export async function registerEnterpriseData1cRoutes(
 				});
 			} catch (err: unknown) {
 				if (err instanceof EnterpriseData1cError) {
+					if (err.code === "INVALID_XML_SYNTAX") {
+						request.log.warn(
+							{ organizationId, code: err.code, err: safeLogError(err) },
+							"EnterpriseData XML syntax error",
+						);
+						return reply.status(err.statusCode).send({
+							error: err.code,
+							message: "Некорректный формат XML-файла.",
+						});
+					}
 					return reply.status(err.statusCode).send({
 						error: err.code,
 						message: err.message,
 					});
 				}
 				request.log.warn(
-					{ organizationId, err },
+					{ organizationId, err: safeLogError(err) },
 					"EnterpriseData XML validation error",
 				);
 				return reply.status(400).send({
 					error: "INVALID_XML_SYNTAX",
-					message:
-						err instanceof Error
-							? err.message
-							: "Ошибка проверки XML EnterpriseData.",
+					message: "Некорректный формат XML-файла.",
 				});
 			}
 		},

@@ -342,6 +342,10 @@ export const uncompressedLittleEndianTransferSyntaxes = new Set([
 	"1.2.840.10008.1.2.1",
 ]);
 
+export const uncompressedBigEndianTransferSyntaxes = new Set([
+	"1.2.840.10008.1.2.2",
+]);
+
 export function cleanDicomText(
 	value: Buffer,
 	specificCharacterSet?: string | null,
@@ -467,7 +471,10 @@ export function dicomTransferSyntaxIsSupported(
 	transferSyntaxUid: string | null,
 ): boolean {
 	if (!transferSyntaxUid) return true;
-	return uncompressedLittleEndianTransferSyntaxes.has(transferSyntaxUid);
+	return (
+		uncompressedLittleEndianTransferSyntaxes.has(transferSyntaxUid) ||
+		uncompressedBigEndianTransferSyntaxes.has(transferSyntaxUid)
+	);
 }
 
 export interface DicomTagEntry {
@@ -512,8 +519,14 @@ export function walkDicomTags(
 		buffer.subarray(128, 132).toString("latin1") === "DICM"
 			? 132
 			: 0;
+	// DICOM PS3.10 §7.1: Group 0002 File Meta Information is ALWAYS Explicit VR Little Endian.
+	// Defer switching to dataset Transfer Syntax (e.g. Implicit VR LE or Explicit VR BE) until
+	// the first non-0002 tag so trailing meta tags like (0002,0012) are not decoded with the wrong endianness/VR.
+	let inMetaGroup = cursor === 132;
 	let explicitVr = true;
 	let bigEndian = false;
+	let datasetExplicitVr = true;
+	let datasetBigEndian = false;
 	let transferSyntaxUid: string | null = null;
 
 	for (
@@ -521,6 +534,14 @@ export function walkDicomTags(
 		guard < options.maxIterations && cursor + 8 <= buffer.length;
 		guard += 1
 	) {
+		if (inMetaGroup) {
+			const metaGroup = buffer.readUInt16LE(cursor);
+			if (metaGroup !== 0x0002) {
+				inMetaGroup = false;
+				explicitVr = datasetExplicitVr;
+				bigEndian = datasetBigEndian;
+			}
+		}
 		const group = bigEndian
 			? buffer.readUInt16BE(cursor)
 			: buffer.readUInt16LE(cursor);
@@ -580,15 +601,23 @@ export function walkDicomTags(
 		if (tagKey === "00020010") {
 			transferSyntaxUid = cleanDicomText(value);
 			if (transferSyntaxUid === "1.2.840.10008.1.2") {
-				explicitVr = false;
+				datasetExplicitVr = false;
+				datasetBigEndian = false;
 			} else if (transferSyntaxUid === "1.2.840.10008.1.2.2") {
-				bigEndian = true;
-				explicitVr = true;
+				datasetBigEndian = true;
+				datasetExplicitVr = true;
+			} else {
+				datasetBigEndian = false;
+				datasetExplicitVr = true;
+			}
+			if (!inMetaGroup) {
+				explicitVr = datasetExplicitVr;
+				bigEndian = datasetBigEndian;
 			}
 			options.onTransferSyntax?.({
 				transferSyntaxUid,
-				bigEndian,
-				explicitVr,
+				bigEndian: datasetBigEndian,
+				explicitVr: datasetExplicitVr,
 			});
 		}
 
@@ -606,5 +635,9 @@ export function walkDicomTags(
 		if (cursor >= buffer.length) break;
 	}
 
-	return { explicitVr, bigEndian, transferSyntaxUid };
+	return {
+		explicitVr: datasetExplicitVr,
+		bigEndian: datasetBigEndian,
+		transferSyntaxUid,
+	};
 }

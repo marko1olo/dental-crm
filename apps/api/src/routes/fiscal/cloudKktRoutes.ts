@@ -345,16 +345,13 @@ export async function registerCloudKktRoutes(
 						message: err.message,
 					});
 				}
-				request.log.warn(
-					{ organizationId, provider: body.provider, err },
+				request.log.error(
+					{ organizationId, provider: body.provider, err: safeLogError(err) },
 					"Failed to dispatch cloud KKT receipt",
 				);
 				return reply.status(502).send({
 					error: "CLOUD_KKT_HTTP_ERROR",
-					message:
-						err instanceof Error
-							? err.message
-							: "Ошибка отправки чека в облачную ККТ.",
+					message: publicApiErrorMessage(err, 502),
 				});
 			}
 		},
@@ -395,16 +392,13 @@ export async function registerCloudKktRoutes(
 						message: err.message,
 					});
 				}
-				request.log.warn(
-					{ organizationId, provider: params.provider, err },
+				request.log.error(
+					{ organizationId, provider: params.provider, err: safeLogError(err) },
 					"Failed to query cloud KKT receipt status",
 				);
 				return reply.status(502).send({
 					error: "CLOUD_KKT_HTTP_ERROR",
-					message:
-						err instanceof Error
-							? err.message
-							: "Ошибка запроса статуса чека облачной ККТ.",
+					message: publicApiErrorMessage(err, 502),
 				});
 			}
 		},
@@ -445,7 +439,7 @@ export async function registerCloudKktRoutes(
 					});
 				}
 				request.log.warn(
-					{ organizationId, provider: params.provider, err },
+					{ organizationId, provider: params.provider, err: safeLogError(err) },
 					"Cloud KKT healthProbe error",
 				);
 				return reply.status(502).send({
@@ -625,7 +619,7 @@ export async function registerCloudKktRoutes(
 						});
 					}
 					request.log.error(
-						{ organizationId, provider: params.provider, err },
+						{ organizationId, provider: params.provider, err: safeLogError(err) },
 						"Cloud KKT webhook processing error",
 					);
 					return reply.status(500).send({

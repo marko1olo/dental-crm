@@ -10,6 +10,7 @@ import {
 	createDicomPixelSampler,
 	extractDicomMetadata,
 } from "../../dicomParsing.js";
+import { parseDicomFirstFramePixel } from "../../previewModules/firstFramePixelParser.js";
 import { renderDicomPreviewImage } from "../../previewModules/previewImageRenderer.js";
 import { renderDicomGrayscaleToRaw8Bit } from "../../../../services/dicom/dicomPreviewCacheGenerator.js";
 
@@ -88,6 +89,7 @@ function encodeSs(
 
 function buildDicom(params: {
 	readonly transferSyntaxUid?: string;
+	readonly trailingMetaUid?: string;
 	readonly bigEndian?: boolean;
 	readonly rows: number;
 	readonly cols: number;
@@ -114,6 +116,17 @@ function buildDicom(params: {
 	const magic = Buffer.from("DICM", "latin1");
 	const elements: Buffer[] = [
 		encodeExplicitElement(0x0002, 0x0010, "UI", Buffer.from(tsUid, "latin1"), false),
+		...(params.trailingMetaUid
+			? [
+					encodeExplicitElement(
+						0x0002,
+						0x0012,
+						"UI",
+						Buffer.from(params.trailingMetaUid, "latin1"),
+						false,
+					),
+				]
+			: []),
 		encodeUs(0x0028, 0x0002, 1, be),
 		encodeExplicitElement(
 			0x0028,
@@ -564,5 +577,154 @@ describe("API & Shared DICOM bit-depth, overlay, HighBit, endianness, padding & 
 		const parsedBad = parseDicomDataset(badStored);
 		assert.equal(parsedBad.bitsStored, 16);
 		assert.equal(parsedBad.highBit, 0);
+	});
+
+	it("parseDicomFirstFramePixel supports Big Endian (1.2.840.10008.1.2.2) with trailing 0002 meta tags, LE parity, HighBit, BS=14 overlays=0 (CT5), PixelPaddingValue, and still rejects compressed TS", async () => {
+		const basePixels = [100, 1000, 2000, 3000];
+		const dcmLe = buildDicom({
+			bigEndian: false,
+			rows: 2,
+			cols: 2,
+			bitsStored: 16,
+			highBit: 15,
+			pixelRepresentation: 0,
+			pixels: basePixels,
+		});
+		const dcmBe = buildDicom({
+			bigEndian: true,
+			trailingMetaUid: "1.2.826.0.1.3680043.8.498.1",
+			rows: 2,
+			cols: 2,
+			bitsStored: 16,
+			highBit: 15,
+			pixelRepresentation: 0,
+			pixels: basePixels,
+		});
+
+		const parsedLe = parseDicomFirstFramePixel(dcmLe, 16);
+		const parsedBe = parseDicomFirstFramePixel(dcmBe, 16);
+		assert.equal(parsedLe.status, "ready");
+		assert.equal(parsedBe.status, "ready");
+		assert.equal(parsedBe.transferSyntaxUid, "1.2.840.10008.1.2.2");
+		assert.ok(parsedLe.imageDataUrl && parsedBe.imageDataUrl);
+		assert.deepEqual(
+			Array.from(await decodePngGrayPixels(parsedBe.imageDataUrl)),
+			Array.from(await decodePngGrayPixels(parsedLe.imageDataUrl)),
+		);
+
+		// Big Endian + left-aligned BS=12 HighBit=15 (PR=0 and PR=1)
+		const dcmBeHighBitUnsigned = buildDicom({
+			bigEndian: true,
+			rows: 1,
+			cols: 3,
+			bitsStored: 12,
+			highBit: 15,
+			pixelRepresentation: 0,
+			pixels: [0x0000, (1000 << 4) | 0x0a, (2000 << 4) | 0x05],
+		});
+		const parsedBeHbU = parseDicomFirstFramePixel(dcmBeHighBitUnsigned, 16);
+		assert.equal(parsedBeHbU.status, "ready");
+		assert.ok(parsedBeHbU.imageDataUrl);
+		assert.deepEqual(
+			Array.from(await decodePngGrayPixels(parsedBeHbU.imageDataUrl)),
+			[0, 128, 255],
+		);
+
+		const dcmBeHighBitSigned = buildDicom({
+			bigEndian: true,
+			rows: 1,
+			cols: 3,
+			bitsStored: 12,
+			highBit: 15,
+			pixelRepresentation: 1,
+			pixels: [-500 << 4, 0, 500 << 4],
+		});
+		const parsedBeHbS = parseDicomFirstFramePixel(dcmBeHighBitSigned, 16);
+		assert.equal(parsedBeHbS.status, "ready");
+		assert.equal(parsedBeHbS.windowCenter, 0);
+		assert.equal(parsedBeHbS.windowWidth, 1000);
+		assert.ok(parsedBeHbS.imageDataUrl);
+		assert.deepEqual(
+			Array.from(await decodePngGrayPixels(parsedBeHbS.imageDataUrl)),
+			[0, 128, 255],
+		);
+
+		// CT5: BS=14, PR=0, overlays=0 MUST preserve 26597 (>16383) on BOTH LE and BE;
+		// embedded 60xx overlay MUST mask 26597 -> 10213.
+		const ct5Pixels = [0, 10000, 16383, 26597];
+		for (const isBe of [false, true]) {
+			const ct5Clean = parseDicomFirstFramePixel(
+				buildDicom({
+					bigEndian: isBe,
+					rows: 2,
+					cols: 2,
+					bitsStored: 14,
+					highBit: 13,
+					pixelRepresentation: 0,
+					overlayMode: "none",
+					pixels: ct5Pixels,
+				}),
+				16,
+			);
+			assert.equal(ct5Clean.status, "ready");
+			assert.ok(ct5Clean.imageDataUrl);
+			const cleanPng = await decodePngGrayPixels(ct5Clean.imageDataUrl);
+			assert.equal(cleanPng[3], 255, `BE=${isBe} CT5 must preserve 26597`);
+			assert.ok((cleanPng[3] ?? 0) > (cleanPng[2] ?? 0));
+
+			const ct5Embedded = parseDicomFirstFramePixel(
+				buildDicom({
+					bigEndian: isBe,
+					rows: 2,
+					cols: 2,
+					bitsStored: 14,
+					highBit: 13,
+					pixelRepresentation: 0,
+					overlayMode: "embedded_6000",
+					pixels: ct5Pixels,
+				}),
+				16,
+			);
+			assert.equal(ct5Embedded.status, "ready");
+			assert.ok(ct5Embedded.imageDataUrl);
+			const ovPng = await decodePngGrayPixels(ct5Embedded.imageDataUrl);
+			assert.equal(ovPng[2], 255, `BE=${isBe} embedded 60xx must mask 26597->10213`);
+			assert.ok((ovPng[3] ?? 0) < (ovPng[2] ?? 0));
+		}
+
+		// Big Endian signed PixelPaddingValue=-2000 excluded from windowing
+		const bePadding = parseDicomFirstFramePixel(
+			buildDicom({
+				bigEndian: true,
+				rows: 1,
+				cols: 4,
+				bitsStored: 16,
+				highBit: 15,
+				pixelRepresentation: 1,
+				rescaleSlope: 1,
+				rescaleIntercept: -1024,
+				pixelPaddingValue: -2000,
+				pixels: [-2000, 1000, 1500, 2000],
+			}),
+			16,
+		);
+		assert.equal(bePadding.status, "ready");
+		assert.equal(bePadding.windowCenter, 476);
+		assert.equal(bePadding.windowWidth, 1000);
+
+		// Compressed transfer syntax MUST remain unsupported
+		const compressed = parseDicomFirstFramePixel(
+			buildDicom({
+				transferSyntaxUid: "1.2.840.10008.1.2.4.50",
+				rows: 2,
+				cols: 2,
+				bitsStored: 16,
+				highBit: 15,
+				pixelRepresentation: 0,
+				pixels: basePixels,
+			}),
+			16,
+		);
+		assert.equal(compressed.status, "unsupported");
 	});
 });
