@@ -12,6 +12,7 @@
 import type { CbctVoxelVolume, Point3D } from "../../cbctMprMath";
 import { computeMetalGlarePenaltyMap } from "../cbctMetalGlareMath";
 import {
+	ORAXIS_ROOT_OFFSETS_MM,
 	DEFAULT_BONE_CONTACT_HU,
 	DEFAULT_TOOTH_MIN_HU,
 	classifySegmentedStructureKind,
@@ -21,6 +22,8 @@ import {
 	type SegmentedStructureKind,
 	type ToothArchKey,
 } from "../cbctToothAxisSegmentation";
+
+export { ORAXIS_ROOT_OFFSETS_MM };
 
 export const POLAR_RAYS = 40;
 export const POLAR_FAN = 11;
@@ -33,23 +36,6 @@ export const ROOT_DETECTOR_WEIGHTS = {
 	ring: 0.42,
 	positive: 0.72,
 	contrast: 0.28,
-} as const;
-
-/** Canonical root offset templates (MD, BL in mm) from Oraxis `teethpolar.ROOTS`. */
-export const ORAXIS_ROOT_OFFSETS_MM = {
-	premolar: [
-		{ md: -2.0, bl: 0.0 },
-		{ md: 2.0, bl: 0.0 },
-	] as const,
-	upperMolar: [
-		{ md: 2.6, bl: 2.0 },
-		{ md: -2.6, bl: 2.4 },
-		{ md: -0.2, bl: -3.3 },
-	] as const,
-	lowerMolar: [
-		{ md: -2.7, bl: 0.0 },
-		{ md: 2.7, bl: 0.0 },
-	] as const,
 } as const;
 
 export interface PolarToothContourOptions {

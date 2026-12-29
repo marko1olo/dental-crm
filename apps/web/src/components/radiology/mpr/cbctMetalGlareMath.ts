@@ -25,6 +25,10 @@ export const METAL_GLARE_DEFAULT_STEP_K = 4;
 /** Default candidate multipliers from Oraxis `metal_parts(u, r, tall)`. */
 export const METAL_PART_DEFAULT_LOW_FACTOR = 1.7;
 export const METAL_PART_DEFAULT_HIGH_FACTOR = 5.2;
+/** Default Euclidean distance dilation radius (mm) from Oraxis `teethaxes.metal_parts` (`edt < 1.5 mm`). */
+export const METAL_PART_DEFAULT_EDT_MM = 1.5;
+/** Hard voxel cap for exact 3D float32 EDT buffer (~8 MB) to protect 4 GB RAM hosts. */
+export const METAL_PART_EDT_MAX_VOXELS = 2_000_000;
 /** Default hard voxel cap for full-volume masks (~16 MB Uint8Array) to protect 4 GB RAM hosts. */
 export const DEFAULT_METAL_CORE_MAX_VOXELS = 16_777_216;
 /** Standard calibrated HU fallback when adaptive percentiles clip on small synthetic volumes. */
@@ -43,11 +47,17 @@ export interface VolumeDimensions3D {
 export interface DetectMetalCoreOptions {
 	readonly boneThreshold?: number | undefined;
 	readonly teethThreshold?: number | undefined;
+	/** Optional affine-invariant `{ air, dentine }` baseline (`air + factor * (dentine - air)`). */
+	readonly adaptiveLevels?: { readonly air: number; readonly dentine: number } | undefined;
 	readonly metalThreshold?: number | undefined;
 	readonly metalFactor?: number | undefined;
 	readonly maxVoxels?: number | undefined;
 	/** Optional 6-connected opening iterations to strip isolated 1-voxel noise (default 0). */
 	readonly openIterations?: number | undefined;
+	/** Optional exact physical Euclidean distance dilation radius in mm (e.g. `1.5` mm from `metal_parts`). */
+	readonly edtDilateMm?: number | undefined;
+	/** Physical voxel spacing (mm) used by `edtDilateMm` (default `{ x: 1, y: 1, z: 1 }`). */
+	readonly spacingMm?: { readonly x: number; readonly y: number; readonly z: number } | undefined;
 	/** Optional 6-connected dilation iterations bounded by candidate threshold (default 0). */
 	readonly dilateIterations?: number | undefined;
 	/** Optional lower HU threshold that limits dilation around metal cores. */
@@ -56,12 +66,16 @@ export interface DetectMetalCoreOptions {
 }
 
 export interface MetalGlareOptions {
-	/** Coarse grid stride `k`. Defaults to `1` for <=262k voxels and `4` otherwise. */
+	/** Coarse grid stride `k`. Defaults to `1` for <=262k voxels and `4` otherwise (auto-scales when `sigmaInMm` is set). */
 	readonly downsampleFactor?: number | undefined;
-	/** Gaussian sigma along Z axis (default `2.0`). */
+	/** Gaussian sigma along Z axis (voxels, or mm when `sigmaInMm: true`; default `2.0`). */
 	readonly sigmaZ?: number | undefined;
-	/** Gaussian sigma along X/Y axes (default `9.0`). */
+	/** Gaussian sigma along X/Y axes (voxels, or mm when `sigmaInMm: true`; default `9.0`). */
 	readonly sigmaXY?: number | undefined;
+	/** When `true`, converts `sigmaZ`/`sigmaXY` from physical mm to voxels using `spacingMm`. */
+	readonly sigmaInMm?: boolean | undefined;
+	/** Physical voxel spacing (mm) used when `sigmaInMm: true` (default `{ x: 1, y: 1, z: 1 }`). */
+	readonly spacingMm?: { readonly x: number; readonly y: number; readonly z: number } | undefined;
 	/** Multiplier applied in `sampleAt` (default `GLARE_FACTOR = 0.76`). */
 	readonly glareFactor?: number | undefined;
 	/** Scale constant applied in `sampleAt` (default `GLARE_SAMPLE_SCALE = 0.375`). */
@@ -130,6 +144,15 @@ function resolveMetalThreshold(
 		options?.metalFactor !== undefined && Number.isFinite(options.metalFactor) && options.metalFactor > 0
 			? options.metalFactor
 			: METAL_FACTOR;
+
+	if (
+		options?.adaptiveLevels !== undefined &&
+		Number.isFinite(options.adaptiveLevels.air) &&
+		Number.isFinite(options.adaptiveLevels.dentine) &&
+		options.adaptiveLevels.dentine > options.adaptiveLevels.air
+	) {
+		return options.adaptiveLevels.air + factor * (options.adaptiveLevels.dentine - options.adaptiveLevels.air);
+	}
 
 	const hasBone = options?.boneThreshold !== undefined && Number.isFinite(options.boneThreshold);
 	const hasTeeth = options?.teethThreshold !== undefined && Number.isFinite(options.teethThreshold);
@@ -239,9 +262,147 @@ function dilate6Constrained(
 	}
 }
 
+const EDT_INF = 1e20;
+
+/**
+ * Exact 1D squared Euclidean distance transform (Felzenszwalb-Huttenlocher parabola envelope).
+ * Operates strictly in O(n) with physical spacing `step` (`stepSq = step * step`).
+ */
+function edt1dSquared(
+	src: Float64Array,
+	dst: Float64Array,
+	n: number,
+	step: number,
+	v: Int32Array,
+	z: Float64Array,
+): void {
+	const stepSq = step * step;
+	let k = -1;
+	for (let q = 0; q < n; q++) {
+		const fq = src[q] ?? EDT_INF;
+		if (fq >= EDT_INF) continue;
+		if (k < 0) {
+			k = 0;
+			v[0] = q;
+			z[0] = Number.NEGATIVE_INFINITY;
+			z[1] = Number.POSITIVE_INFINITY;
+			continue;
+		}
+		let s = Number.NEGATIVE_INFINITY;
+		while (k >= 0) {
+			const vk = v[k] ?? 0;
+			const fvk = src[vk] ?? EDT_INF;
+			s = ((fq + q * q * stepSq) - (fvk + vk * vk * stepSq)) / (2 * stepSq * (q - vk));
+			if (s <= (z[k] ?? Number.NEGATIVE_INFINITY)) {
+				k--;
+			} else {
+				break;
+			}
+		}
+		k++;
+		v[k] = q;
+		z[k] = s;
+		z[k + 1] = Number.POSITIVE_INFINITY;
+	}
+	if (k < 0) {
+		for (let q = 0; q < n; q++) dst[q] = EDT_INF;
+		return;
+	}
+	let idx = 0;
+	for (let q = 0; q < n; q++) {
+		while ((z[idx + 1] ?? Number.POSITIVE_INFINITY) < q) {
+			idx++;
+		}
+		const vr = v[idx] ?? 0;
+		const diff = q - vr;
+		dst[q] = (src[vr] ?? EDT_INF) + diff * diff * stepSq;
+	}
+}
+
+function dilateByExactEdt3D(
+	src: Uint8Array,
+	dst: Uint8Array,
+	data: ArrayLike<number>,
+	candidateThreshold: number | null,
+	width: number,
+	height: number,
+	depth: number,
+	sliceStride: number,
+	radiusMm: number,
+	spacing: { readonly x: number; readonly y: number; readonly z: number },
+	signal?: AbortSignal | undefined,
+): boolean {
+	const total = sliceStride * depth;
+	if (total > METAL_PART_EDT_MAX_VOXELS) {
+		return false;
+	}
+	const distSq = new Float32Array(total);
+	for (let i = 0; i < total; i++) {
+		distSq[i] = src[i] === 1 ? 0 : EDT_INF;
+	}
+
+	const maxDim = Math.max(width, height, depth);
+	const lineIn = new Float64Array(maxDim);
+	const lineOut = new Float64Array(maxDim);
+	const vBuf = new Int32Array(maxDim);
+	const zBuf = new Float64Array(maxDim + 1);
+
+	// Pass 1: X axis
+	for (let z = 0; z < depth; z++) {
+		if ((z & 7) === 0 && signal?.aborted) return false;
+		const zOff = z * sliceStride;
+		for (let y = 0; y < height; y++) {
+			const rowOff = zOff + y * width;
+			for (let x = 0; x < width; x++) lineIn[x] = distSq[rowOff + x] ?? EDT_INF;
+			edt1dSquared(lineIn, lineOut, width, spacing.x, vBuf, zBuf);
+			for (let x = 0; x < width; x++) distSq[rowOff + x] = lineOut[x] ?? EDT_INF;
+		}
+	}
+	// Pass 2: Y axis
+	for (let z = 0; z < depth; z++) {
+		if ((z & 7) === 0 && signal?.aborted) return false;
+		const zOff = z * sliceStride;
+		for (let x = 0; x < width; x++) {
+			for (let y = 0; y < height; y++) lineIn[y] = distSq[zOff + y * width + x] ?? EDT_INF;
+			edt1dSquared(lineIn, lineOut, height, spacing.y, vBuf, zBuf);
+			for (let y = 0; y < height; y++) distSq[zOff + y * width + x] = lineOut[y] ?? EDT_INF;
+		}
+	}
+	// Pass 3: Z axis
+	for (let y = 0; y < height; y++) {
+		if ((y & 7) === 0 && signal?.aborted) return false;
+		const rowOff = y * width;
+		for (let x = 0; x < width; x++) {
+			const colOff = rowOff + x;
+			for (let z = 0; z < depth; z++) lineIn[z] = distSq[z * sliceStride + colOff] ?? EDT_INF;
+			edt1dSquared(lineIn, lineOut, depth, spacing.z, vBuf, zBuf);
+			for (let z = 0; z < depth; z++) distSq[z * sliceStride + colOff] = lineOut[z] ?? EDT_INF;
+		}
+	}
+
+	const rSq = radiusMm * radiusMm;
+	for (let i = 0; i < total; i++) {
+		if (src[i] === 1) {
+			dst[i] = 1;
+			continue;
+		}
+		if ((distSq[i] ?? EDT_INF) <= rSq) {
+			if (candidateThreshold !== null) {
+				const val = data[i];
+				dst[i] = val !== undefined && Number.isFinite(val) && val >= candidateThreshold ? 1 : 0;
+			} else {
+				dst[i] = 1;
+			}
+		} else {
+			dst[i] = 0;
+		}
+	}
+	return true;
+}
+
 /**
  * Detects dense metallic core voxels (`0` or `1`) in a 3D volume.
- * Returns `null` when input dimensions are invalid, aborted, or exceed `maxVoxels`.
+ * Returns `null` when input dimensions are invalid, aborted, or exceed `maxVoxels` / EDT RAM cap.
  * Returns an all-zero `Uint8Array(total)` when the volume is uniform or contains no metal.
  */
 export function detectMetalCoreMask(
@@ -280,7 +441,11 @@ export function detectMetalCoreMask(
 
 	const openIterations = Math.max(0, Math.floor(options?.openIterations ?? 0));
 	const dilateIterations = Math.max(0, Math.floor(options?.dilateIterations ?? 0));
-	if (openIterations === 0 && dilateIterations === 0) {
+	const edtDilateMm =
+		options?.edtDilateMm !== undefined && Number.isFinite(options.edtDilateMm) && options.edtDilateMm > 0
+			? options.edtDilateMm
+			: 0;
+	if (openIterations === 0 && dilateIterations === 0 && edtDilateMm === 0) {
 		return mask;
 	}
 
@@ -307,6 +472,43 @@ export function detectMetalCoreMask(
 		options?.dilateCandidateThreshold !== undefined && Number.isFinite(options.dilateCandidateThreshold)
 			? options.dilateCandidateThreshold
 			: null;
+
+	// Run exact spacing-aware Euclidean dilation after opening so single-voxel noise never balloons.
+	if (edtDilateMm > 0) {
+		let hasRemainingCore = false;
+		for (let i = 0; i < valid.total; i++) {
+			if (current[i] === 1) {
+				hasRemainingCore = true;
+				break;
+			}
+		}
+		if (hasRemainingCore) {
+			const sp = options?.spacingMm;
+			const spacing = {
+				x: sp && Number.isFinite(sp.x) && sp.x > 0 ? sp.x : 1,
+				y: sp && Number.isFinite(sp.y) && sp.y > 0 ? sp.y : 1,
+				z: sp && Number.isFinite(sp.z) && sp.z > 0 ? sp.z : 1,
+			};
+			const ok = dilateByExactEdt3D(
+				current,
+				next,
+				data,
+				candidateThreshold,
+				valid.width,
+				valid.height,
+				valid.depth,
+				valid.sliceStride,
+				edtDilateMm,
+				spacing,
+				options?.signal,
+			);
+			if (!ok) return null;
+			const tmp = current;
+			current = next;
+			next = tmp;
+		}
+	}
+
 	for (let it = 0; it < dilateIterations; it++) {
 		if (options?.signal?.aborted) return null;
 		dilate6Constrained(
@@ -480,13 +682,45 @@ export function computeMetalGlarePenaltyMap(
 			? options.sampleScale
 			: GLARE_SAMPLE_SCALE;
 
+	const rawSigmaZ =
+		options?.sigmaZ !== undefined && Number.isFinite(options.sigmaZ) && options.sigmaZ >= 0
+			? options.sigmaZ
+			: METAL_GLARE_DEFAULT_SIGMA_Z;
+	const rawSigmaXY =
+		options?.sigmaXY !== undefined && Number.isFinite(options.sigmaXY) && options.sigmaXY >= 0
+			? options.sigmaXY
+			: METAL_GLARE_DEFAULT_SIGMA_XY;
+
+	const sp = options?.spacingMm;
+	const sx = sp && Number.isFinite(sp.x) && sp.x > 0 ? sp.x : 1;
+	const sy = sp && Number.isFinite(sp.y) && sp.y > 0 ? sp.y : 1;
+	const sz = sp && Number.isFinite(sp.z) && sp.z > 0 ? sp.z : 1;
+	const sigmaXVox = options?.sigmaInMm ? rawSigmaXY / sx : rawSigmaXY;
+	const sigmaYVox = options?.sigmaInMm ? rawSigmaXY / sy : rawSigmaXY;
+	const sigmaZVox = options?.sigmaInMm ? rawSigmaZ / sz : rawSigmaZ;
+
+	const maxSigmaXYVox = Math.max(sigmaXVox, sigmaYVox);
 	const defaultK = valid.total <= SMALL_VOLUME_FULL_RES_LIMIT ? 1 : METAL_GLARE_DEFAULT_STEP_K;
-	const k =
+	const autoKXY = options?.sigmaInMm && maxSigmaXYVox > 10
+		? Math.min(8, Math.max(defaultK, Math.ceil(maxSigmaXYVox / 10)))
+		: defaultK;
+	const kXY =
 		options?.downsampleFactor !== undefined &&
 		Number.isInteger(options.downsampleFactor) &&
 		options.downsampleFactor >= 1
-			? Math.min(options.downsampleFactor, Math.max(valid.width, valid.height, valid.depth))
-			: defaultK;
+			? Math.min(options.downsampleFactor, Math.max(valid.width, valid.height))
+			: Math.min(autoKXY, Math.max(valid.width, valid.height));
+	// Avoid Nyquist blurring along thick Z slices (e.g. 0.2x0.2x0.6 mm) when sigmas are physical mm.
+	const autoKZ = options?.sigmaInMm && rawSigmaZ > 0
+		? Math.min(kXY, Math.max(1, Math.floor((rawSigmaZ * 0.5) / sz)))
+		: kXY;
+	const kZ =
+		options?.downsampleFactor !== undefined &&
+		Number.isInteger(options.downsampleFactor) &&
+		options.downsampleFactor >= 1
+			? Math.min(options.downsampleFactor, valid.depth)
+			: Math.min(autoKZ, valid.depth);
+	const k = kXY;
 
 	// Quick zero-metal exit avoids allocating coarse buffers on clean CBCT scans.
 	let hasAnyMetal = false;
@@ -500,29 +734,29 @@ export function computeMetalGlarePenaltyMap(
 		return buildEmptyGlareMap(valid.width, valid.height, valid.depth, k, glareFactor, sampleScale);
 	}
 
-	const gw = Math.ceil(valid.width / k);
-	const gh = Math.ceil(valid.height / k);
-	const gd = Math.ceil(valid.depth / k);
+	const gw = Math.ceil(valid.width / kXY);
+	const gh = Math.ceil(valid.height / kXY);
+	const gd = Math.ceil(valid.depth / kZ);
 	const gSlice = gw * gh;
 	const gTotal = gSlice * gd;
 
 	const bufA = new Float32Array(gTotal);
-	if (k === 1) {
+	if (kXY === 1 && kZ === 1) {
 		for (let i = 0; i < valid.total; i++) {
 			bufA[i] = metalMask[i] !== 0 ? 1 : 0;
 		}
 	} else {
 		const counts = new Uint16Array(gTotal);
 		for (let z = 0; z < valid.depth; z++) {
-			const gz = Math.floor(z / k);
+			const gz = Math.floor(z / kZ);
 			const zOff = z * valid.sliceStride;
 			const gzOff = gz * gSlice;
 			for (let y = 0; y < valid.height; y++) {
-				const gy = Math.floor(y / k);
+				const gy = Math.floor(y / kXY);
 				const yOff = zOff + y * valid.width;
 				const gyOff = gzOff + gy * gw;
 				for (let x = 0; x < valid.width; x++) {
-					const gx = Math.floor(x / k);
+					const gx = Math.floor(x / kXY);
 					const gIdx = gyOff + gx;
 					counts[gIdx] = (counts[gIdx] ?? 0) + 1;
 					if (metalMask[yOff + x] !== 0) {
@@ -541,18 +775,11 @@ export function computeMetalGlarePenaltyMap(
 
 	if (options?.signal?.aborted) return null;
 
-	const sigmaZ =
-		options?.sigmaZ !== undefined && Number.isFinite(options.sigmaZ) && options.sigmaZ >= 0
-			? options.sigmaZ
-			: METAL_GLARE_DEFAULT_SIGMA_Z;
-	const sigmaXY =
-		options?.sigmaXY !== undefined && Number.isFinite(options.sigmaXY) && options.sigmaXY >= 0
-			? options.sigmaXY
-			: METAL_GLARE_DEFAULT_SIGMA_XY;
-
-	const kernelX = buildNormalizedGaussianKernel1D(sigmaXY / k);
-	const kernelY = kernelX;
-	const kernelZ = buildNormalizedGaussianKernel1D(sigmaZ / k);
+	const kernelX = buildNormalizedGaussianKernel1D(sigmaXVox / kXY);
+	const kernelY = Math.abs(sigmaYVox - sigmaXVox) < 1e-6
+		? kernelX
+		: buildNormalizedGaussianKernel1D(sigmaYVox / kXY);
+	const kernelZ = buildNormalizedGaussianKernel1D(sigmaZVox / kZ);
 
 	const bufB = new Float32Array(gTotal);
 	convolveAxisConstant(bufA, bufB, gw, gh, gd, kernelX, "x");
@@ -568,17 +795,19 @@ export function computeMetalGlarePenaltyMap(
 	}
 
 	const finalMultiplier = sampleScale * glareFactor;
-	const halfOffset = (k - 1) * 0.5;
-	const invK = 1 / k;
+	const halfOffsetXY = (kXY - 1) * 0.5;
+	const halfOffsetZ = (kZ - 1) * 0.5;
+	const invKXY = 1 / kXY;
+	const invKZ = 1 / kZ;
 
 	const sampleAt = (x: number, y: number, z: number): number => {
 		if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) return 0;
 		if (x < 0 || x >= valid.width || y < 0 || y >= valid.height || z < 0 || z >= valid.depth) {
 			return 0;
 		}
-		const fx = (x - halfOffset) * invK;
-		const fy = (y - halfOffset) * invK;
-		const fz = (z - halfOffset) * invK;
+		const fx = (x - halfOffsetXY) * invKXY;
+		const fy = (y - halfOffsetXY) * invKXY;
+		const fz = (z - halfOffsetZ) * invKZ;
 
 		const x0 = Math.floor(fx);
 		const y0 = Math.floor(fy);

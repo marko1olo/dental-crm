@@ -20,7 +20,19 @@
  */
 
 import type { CbctVoxelVolume, Point3D } from "../cbctMprMath";
-import { computeMetalGlarePenaltyMap, type MetalGlarePenaltyMap } from "./cbctMetalGlareMath";
+import {
+	computeMetalGlarePenaltyMap,
+	METAL_GLARE_DEFAULT_SIGMA_XY,
+	METAL_GLARE_DEFAULT_SIGMA_Z,
+	type MetalGlarePenaltyMap,
+} from "./cbctMetalGlareMath";
+import {
+	validateSegmentedToothGeometry,
+	type ToothQualityCheckResult,
+	type ValidateSegmentedToothGeometryResult,
+} from "./teeth/cbctToothAnthropometry";
+
+export * from "./teeth/cbctToothAnthropometry";
 
 export const DEFAULT_TOOTH_MIN_HU = 600;
 export const DEFAULT_TOOTH_METAL_HU = 3000;
@@ -34,15 +46,27 @@ export const DEFAULT_TOOTH_MAX_VOXELS = 40_000;
 export const HARD_TOOTH_MAX_VOXELS = 200_000;
 export const DEFAULT_TOOTH_MIN_VOXELS = 12;
 
+export interface AdaptiveMetalLevelsInput {
+	/** Baseline air intensity in the volume's native scale (e.g. `-1000` HU or shifted `24`). */
+	readonly air: number;
+	/** Baseline dentine intensity in the volume's native scale (e.g. `1200` HU or shifted `2224`). */
+	readonly dentine: number;
+	/** Relative multiplier above air (default `ORAXIS_METAL_TO_DENTINE_RATIO = 2.2`). */
+	readonly factor?: number | undefined;
+}
+
 /**
- * Resolves the metal exclusion threshold (HU) using Oraxis CT's `METAL = 2.2 × dentineHu` rule:
+ * Resolves the metal exclusion threshold using Oraxis CT's `METAL = 2.2` rule:
  * 1. Explicit finite `explicitMetalThresholdHu` always takes precedence.
- * 2. Finite positive `dentineHu` (e.g. from `cbctHistogramLevels.ts`) scales by `2.2`, clamped to `[1800, 4500]` HU.
- * 3. Otherwise falls back to `DEFAULT_TOOTH_METAL_HU` (`3000` HU).
+ * 2. Finite `adaptiveLevels` (`dentine > air`) computes exact affine-invariant `air + factor * (dentine - air)`
+ *    (invariant under arbitrary intensity shift `+Δ` and positive scale `×s`).
+ * 3. Finite positive `dentineHu` (legacy HU path) scales by `2.2`, clamped to `[1800, 4500]` HU.
+ * 4. Otherwise falls back to `DEFAULT_TOOTH_METAL_HU` (`3000` HU).
  */
 export function resolveAdaptiveMetalThresholdHu(
 	dentineHu?: number | null | undefined,
 	explicitMetalThresholdHu?: number | null | undefined,
+	adaptiveLevels?: AdaptiveMetalLevelsInput | null | undefined,
 ): number {
 	if (
 		explicitMetalThresholdHu !== null &&
@@ -50,6 +74,19 @@ export function resolveAdaptiveMetalThresholdHu(
 		Number.isFinite(explicitMetalThresholdHu)
 	) {
 		return explicitMetalThresholdHu;
+	}
+	if (
+		adaptiveLevels !== null &&
+		adaptiveLevels !== undefined &&
+		Number.isFinite(adaptiveLevels.air) &&
+		Number.isFinite(adaptiveLevels.dentine) &&
+		adaptiveLevels.dentine > adaptiveLevels.air
+	) {
+		const factor =
+			adaptiveLevels.factor !== undefined && Number.isFinite(adaptiveLevels.factor) && adaptiveLevels.factor > 0
+				? adaptiveLevels.factor
+				: ORAXIS_METAL_TO_DENTINE_RATIO;
+		return adaptiveLevels.air + factor * (adaptiveLevels.dentine - adaptiveLevels.air);
 	}
 	if (
 		dentineHu !== null &&
@@ -68,7 +105,9 @@ export interface ToothSegmentationOptions {
 	readonly minToothHu?: number | undefined;
 	/** Optional study dentine level (HU) for adaptive `2.2 × dentineHu` metal exclusion (clamped `[1800, 4500]`). */
 	readonly dentineHu?: number | undefined;
-	/** Upper HU threshold above which voxels are treated as metal artifact (overrides `dentineHu`; default 3000 HU). */
+	/** Optional affine-invariant `{ air, dentine }` levels (`air + 2.2 * (dentine - air)`). Takes precedence over `dentineHu`. */
+	readonly adaptiveLevels?: AdaptiveMetalLevelsInput | undefined;
+	/** Upper HU threshold above which voxels are treated as metal artifact (overrides `adaptiveLevels`/`dentineHu`; default 3000 HU). */
 	readonly metalThresholdHu?: number | undefined;
 	/** Local ROI half-extent in physical mm around seed (default ±10×10×14 mm). */
 	readonly roiHalfExtentMm?: Point3D | undefined;
@@ -92,6 +131,20 @@ export interface ToothSegmentationOptions {
 	readonly metalGlarePenaltyWeight?: number | undefined;
 	/** Glare threshold above which low-density streak bridges are pruned in single-tooth BFS (default `0.02`). */
 	readonly metalGlareThreshold?: number | undefined;
+	/**
+	 * Glare kernel profile:
+	 * - `"compact"` (default): sharp `1.5 mm XY / 0.75 mm Z` kernel for narrow contact bridges.
+	 * - `"oraxis_anisotropic"`: Oraxis `teethaxes.metal_glare` physical `σ_xy = 9.0 mm / σ_z = 2.0 mm` halo.
+	 */
+	readonly glareProfile?: "compact" | "oraxis_anisotropic" | undefined;
+	/** Optional permanent FDI code (11–48) to run `validateSegmentedToothGeometry` on the output. */
+	readonly fdi?: number | string | null | undefined;
+	/** Optional expected arch normal vector for axis tilt QA (default +Z). */
+	readonly archNormal?: Point3D | null | undefined;
+	/** When `true`, attaches `qualityCheck` (`validateSegmentedToothGeometry`). */
+	readonly includeQualityCheck?: boolean | undefined;
+	/** When `true`, attaches `structureKind` (`natural` | `implant` | `pontic`) inside `segmentToothAndAxis`. */
+	readonly includeStructureKind?: boolean | undefined;
 }
 
 export interface ToothAxisMetrics {
@@ -119,6 +172,9 @@ export interface ToothAxisMetrics {
 	readonly touchesBoundary: boolean;
 	readonly touchesRoiEdge: boolean;
 	readonly truncated: boolean;
+	readonly metalThresholdHuUsed?: number | undefined;
+	readonly qualityCheck?: ToothQualityCheckResult | ValidateSegmentedToothGeometryResult | undefined;
+	readonly structureKind?: SegmentedStructureKind | undefined;
 	readonly warningsRu: readonly string[];
 }
 
@@ -307,6 +363,7 @@ function resolveThresholdConfig(options?: ToothSegmentationOptions) {
 	const metalThresholdHu = resolveAdaptiveMetalThresholdHu(
 		options?.dentineHu,
 		options?.metalThresholdHu,
+		options?.adaptiveLevels,
 	);
 	const halfExtentMm: Point3D = {
 		x:
@@ -624,6 +681,7 @@ function buildLocalMetalGlareMap(
 	roi: LocalRoiBounds,
 	metalThresholdHu: number,
 	signal?: AbortSignal | undefined,
+	glareProfile: "compact" | "oraxis_anisotropic" = "compact",
 ): MetalGlarePenaltyMap | null {
 	let hasMetal = false;
 	let roiMetalMask: Uint8Array | null = null;
@@ -648,6 +706,22 @@ function buildLocalMetalGlareMap(
 		}
 	}
 	if (!hasMetal || !roiMetalMask) return null;
+
+	if (glareProfile === "oraxis_anisotropic") {
+		return computeMetalGlarePenaltyMap(
+			roiMetalMask,
+			{ width: roi.rx, height: roi.ry, depth: roi.rz },
+			roiMetalMask,
+			{
+				sigmaXY: METAL_GLARE_DEFAULT_SIGMA_XY,
+				sigmaZ: METAL_GLARE_DEFAULT_SIGMA_Z,
+				sigmaInMm: true,
+				spacingMm: { x: v.sx, y: v.sy, z: v.sz },
+				maxVoxels: roi.total,
+				signal,
+			},
+		);
+	}
 
 	const downsampleFactor = roi.total <= 110_592 ? 1 : 2;
 	// Scale glare kernel to ~1.5 mm XY / ~0.75 mm Z physical halo so small crowns/posts remain sharp.
@@ -725,7 +799,7 @@ export function segmentToothAndAxis(
 
 	const roi = buildLocalRoi(v, [seedVox], cfg.halfExtentMm);
 	const glareMap = options?.excludeMetalGlare
-		? buildLocalMetalGlareMap(v, roi, cfg.metalThresholdHu, options.signal)
+		? buildLocalMetalGlareMap(v, roi, cfg.metalThresholdHu, options.signal, options.glareProfile)
 		: null;
 	const glarePruneThreshold =
 		options?.metalGlareThreshold !== undefined &&
@@ -827,10 +901,38 @@ export function segmentToothAndAxis(
 		cfg.crownDirection,
 		truncated,
 	);
+	const shouldRunQa =
+		options?.includeQualityCheck === true || options?.fdi !== undefined || options?.archNormal !== undefined;
+	const structureKind = options?.includeStructureKind
+		? classifySegmentedStructureKind(volume, seedWorldMm, {
+				minToothHu: cfg.minToothHu,
+				dentineHu: options.dentineHu,
+				adaptiveLevels: options.adaptiveLevels,
+				metalThresholdHu: cfg.metalThresholdHu,
+				crownDirection: cfg.crownDirection,
+				signal: options.signal,
+			}).kind
+		: undefined;
+	const qualityCheck = shouldRunQa
+		? validateSegmentedToothGeometry(metrics, {
+				fdi: options?.fdi,
+				archNormal: options?.archNormal,
+				voxelIndices,
+				...(structureKind !== undefined ? { structureKind } : {}),
+			})
+		: undefined;
+	const warningsRu =
+		qualityCheck && qualityCheck.warningsRu.length > 0
+			? [...metrics.warningsRu, ...qualityCheck.warningsRu]
+			: metrics.warningsRu;
 
 	return {
 		ok: true,
 		...metrics,
+		metalThresholdHuUsed: cfg.metalThresholdHu,
+		...(qualityCheck !== undefined ? { qualityCheck } : {}),
+		...(structureKind !== undefined ? { structureKind } : {}),
+		warningsRu,
 		seedWorldMm,
 		voxelIndices,
 	};
@@ -964,7 +1066,7 @@ export function segmentAdjacentTeethWatershed(
 
 	const roi = buildLocalRoi(v, seedVoxels, cfg.halfExtentMm);
 	const glareMap = options?.excludeMetalGlare
-		? buildLocalMetalGlareMap(v, roi, cfg.metalThresholdHu, options.signal)
+		? buildLocalMetalGlareMap(v, roi, cfg.metalThresholdHu, options.signal, options.glareProfile)
 		: null;
 	const glarePenaltyWeight =
 		options?.metalGlarePenaltyWeight !== undefined &&
@@ -1062,7 +1164,12 @@ export function segmentAdjacentTeethWatershed(
 		}
 	}
 
-	const clusters: WatershedToothCluster[] = [];
+	const rawClusterData: Array<{
+		readonly seedIndex: number;
+		readonly seedWorldMm: Point3D;
+		readonly voxelIndices: Int32Array;
+		readonly metrics: ToothAxisMetrics;
+	}> = [];
 	const warningsSet = new Set<string>();
 	for (let sIdx = 0; sIdx < seedVoxels.length; sIdx++) {
 		const bucket = buckets[sIdx] ?? [];
@@ -1083,14 +1190,37 @@ export function segmentAdjacentTeethWatershed(
 			cfg.crownDirection,
 			truncated,
 		);
-		for (const w of metrics.warningsRu) warningsSet.add(w);
-		clusters.push({
-			seedIndex: sIdx,
-			seedWorldMm,
-			voxelIndices,
-			...metrics,
-		});
+		rawClusterData.push({ seedIndex: sIdx, seedWorldMm, voxelIndices, metrics });
 	}
+
+	const shouldRunQa =
+		options?.includeQualityCheck === true || options?.fdi !== undefined || options?.archNormal !== undefined;
+	const clusters: WatershedToothCluster[] = rawClusterData.map((entry, idx) => {
+		const qualityCheck = shouldRunQa
+			? validateSegmentedToothGeometry(entry.metrics, {
+					fdi: options?.fdi,
+					archNormal: options?.archNormal,
+					voxelIndices: entry.voxelIndices,
+					neighborMasks: rawClusterData
+						.filter((_, otherIdx) => otherIdx !== idx)
+						.map((other) => other.voxelIndices),
+				})
+			: undefined;
+		const clusterWarnings =
+			qualityCheck && qualityCheck.warningsRu.length > 0
+				? [...entry.metrics.warningsRu, ...qualityCheck.warningsRu]
+				: entry.metrics.warningsRu;
+		for (const w of clusterWarnings) warningsSet.add(w);
+		return {
+			seedIndex: entry.seedIndex,
+			seedWorldMm: entry.seedWorldMm,
+			voxelIndices: entry.voxelIndices,
+			...entry.metrics,
+			metalThresholdHuUsed: cfg.metalThresholdHu,
+			...(qualityCheck !== undefined ? { qualityCheck } : {}),
+			warningsRu: clusterWarnings,
+		};
+	});
 
 	return {
 		ok: true,
@@ -1102,75 +1232,8 @@ export function segmentAdjacentTeethWatershed(
 	};
 }
 
-// ─── Oraxis CT 0.4.9 MIT Anthropometry (1..8) & Segmentation QA (`teethaxes.pyd` / `teethseg.pyd`) ───
-// SPDX-License-Identifier: MIT | Copyright (c) 2026 Владислав Фисенко, Юрий Понык (Vladislav Fisenko, Yuri Ponyk)
-// Source: Oraxis CT 0.4.9 (installed copy, license SHA-256 af71f99982477b3106b55f0e2ef0d7536f31bb0df1a5dbc954278f1ccd3a63a5)
-
-export type ToothArchKey = "upper" | "lower";
-
-/** Expected tooth dimensions (mm) indexed by tooth number 1..8 (array index 0..7). */
-export const ORAXIS_TEETH_ANTHROPOMETRY_MM = {
-	CROWN: {
-		upper: [10.5, 9.0, 10.0, 8.5, 8.5, 7.5, 7.0, 6.5] as const,
-		lower: [9.0, 9.5, 11.0, 8.5, 8.0, 7.5, 7.0, 7.0] as const,
-	},
-	ROOT: {
-		upper: [13.0, 13.0, 17.0, 14.0, 14.0, 13.0, 12.0, 11.0] as const,
-		lower: [12.5, 14.0, 16.0, 14.0, 14.5, 14.0, 13.0, 11.0] as const,
-	},
-	WIDE: {
-		upper: [8.5, 6.5, 7.5, 7.0, 7.0, 10.0, 9.0, 8.5] as const,
-		lower: [5.0, 5.5, 7.0, 7.0, 7.0, 11.0, 10.5, 10.0] as const,
-	},
-	DEEP: {
-		upper: [7.0, 6.0, 8.0, 9.0, 9.0, 11.0, 11.0, 10.0] as const,
-		lower: [6.0, 6.5, 7.5, 7.5, 8.0, 10.5, 10.0, 9.5] as const,
-	},
-	NECK: {
-		upper: [6.5, 5.0, 5.6, 5.0, 5.0, 8.0, 7.7, 7.0] as const,
-		lower: [3.6, 4.0, 5.5, 5.0, 5.2, 9.0, 8.5, 8.0] as const,
-	},
-	NECK_DEEP: {
-		upper: [6.0, 5.2, 7.2, 8.0, 8.0, 10.0, 10.0, 9.5] as const,
-		lower: [5.5, 5.8, 7.2, 6.8, 7.0, 9.0, 9.0, 9.0] as const,
-	},
-	WHOLE: {
-		upper: [23.6, 22.5, 26.4, 21.5, 21.2, 20.1, 20.0, 17.5] as const,
-		lower: [20.8, 22.1, 25.9, 22.4, 22.1, 20.9, 20.6, 18.2] as const,
-	},
-	ONE_ROOT: {
-		upper: {
-			4: [3.4, 3.6] as const,
-			5: [3.4, 3.6] as const,
-			6: [3.8, 4.6] as const,
-			7: [3.6, 4.2] as const,
-			8: [3.4, 3.8] as const,
-		} satisfies Partial<Record<number, readonly [number, number]>>,
-		lower: {
-			6: [4.0, 6.6] as const,
-			7: [3.8, 6.2] as const,
-			8: [3.8, 5.6] as const,
-		} satisfies Partial<Record<number, readonly [number, number]>>,
-	},
-	TAPER: {
-		t: [0, 0.25, 0.5, 0.75, 0.9, 0.97, 1.0] as const,
-		k: [1.0, 0.94, 0.83, 0.65, 0.46, 0.28, 0.08] as const,
-	},
-	/** DP penalty for skipping permanent tooth position 1..8 when numbering an arch. */
-	MISSING: [4.0, 2.5, 4.0, 2.0, 2.5, 3.0, 3.0, 0.3] as const,
-} as const;
-
-export const TOOTH_QA_LENGTH_MIN_RATIO = 0.74;
-export const TOOTH_QA_LENGTH_MAX_RATIO = 1.3;
-export const TOOTH_QA_WIDTH_MIN_RATIO = 0.5;
-export const TOOTH_QA_WIDTH_MAX_RATIO = 1.6;
-export const TOOTH_QA_GENERAL_MIN_LENGTH_MM = 8.0;
-export const TOOTH_QA_GENERAL_MAX_LENGTH_MM = 34.0;
-/** Mutual voxel/vertex overlap threshold above which adjacent tooth separation is flagged (`inside > 0.08`). */
-export const TOOTH_QA_OVERLAP_THRESHOLD = 0.08;
-/** Oraxis CT `cmpteeth.LYING = (50.0, 1.3)`: tilt angle threshold (deg) and minimum elongation for axis tilt QA. */
-export const TOOTH_QA_LYING_TILT_DEG = 50.0;
-export const TOOTH_QA_LYING_MIN_ELONGATION = 1.3;
+// ─── Structure classification (`implant` / `pontic` / `natural`) ───
+// Anthropometry tables & QA helpers live in SSOT `./teeth/cbctToothAnthropometry.ts` (re-exported above).
 
 export const IMPLANT_MIN_METAL_FRACTION = 0.45;
 export const IMPLANT_MIN_ELONGATION = 1.3;
@@ -1184,281 +1247,6 @@ export const DEFAULT_STRUCTURE_ROI_HALF_EXTENT_MM: Point3D = { x: 8, y: 8, z: 12
 const AIR_UNDERNEATH_MAX_HU = -300;
 const PDL_PROBE_MAX_DIST_MM = 1.1;
 
-export interface FdiToothExpectedDimensions {
-	readonly fdi: number;
-	readonly arch: ToothArchKey;
-	readonly quadrant: 1 | 2 | 3 | 4;
-	readonly toothNumber: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
-	readonly crownMm: number;
-	readonly rootMm: number;
-	readonly widthMdMm: number;
-	readonly depthBlMm: number;
-	readonly neckMdMm: number;
-	readonly neckBlMm: number;
-	readonly wholeLengthMm: number;
-	readonly oneRootRangeMm: readonly [number, number] | null;
-	readonly missingPenalty: number;
-}
-
-function parsePermanentFdiCode(raw: number | string | null | undefined): number | null {
-	if (raw === null || raw === undefined) return null;
-	let code: number;
-	if (typeof raw === "number") {
-		if (!Number.isInteger(raw)) return null;
-		code = raw;
-	} else if (typeof raw === "string") {
-		const match = /^\s*#?(\d{2})\s*$/.exec(raw);
-		if (!match?.[1]) return null;
-		code = Number.parseInt(match[1], 10);
-	} else {
-		return null;
-	}
-	const quadrant = Math.floor(code / 10);
-	const toothNumber = code % 10;
-	if (quadrant < 1 || quadrant > 4 || toothNumber < 1 || toothNumber > 8) {
-		return null;
-	}
-	return code;
-}
-
-/**
- * Looks up Oraxis CT 0.4.9 MIT expected anatomical dimensions (mm) for permanent FDI teeth 11–48.
- * Returns `null` for primary teeth (51–85), non-numeric strings, or out-of-range codes.
- */
-export function getFdiToothExpectedDimensions(
-	fdi: number | string | null | undefined,
-): FdiToothExpectedDimensions | null {
-	const code = parsePermanentFdiCode(fdi);
-	if (code === null) return null;
-	const quadrant = Math.floor(code / 10) as 1 | 2 | 3 | 4;
-	const toothNumber = (code % 10) as 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
-	const idx = toothNumber - 1;
-	const arch: ToothArchKey = quadrant === 1 || quadrant === 2 ? "upper" : "lower";
-
-	const crownMm = ORAXIS_TEETH_ANTHROPOMETRY_MM.CROWN[arch][idx];
-	const rootMm = ORAXIS_TEETH_ANTHROPOMETRY_MM.ROOT[arch][idx];
-	const widthMdMm = ORAXIS_TEETH_ANTHROPOMETRY_MM.WIDE[arch][idx];
-	const depthBlMm = ORAXIS_TEETH_ANTHROPOMETRY_MM.DEEP[arch][idx];
-	const neckMdMm = ORAXIS_TEETH_ANTHROPOMETRY_MM.NECK[arch][idx];
-	const neckBlMm = ORAXIS_TEETH_ANTHROPOMETRY_MM.NECK_DEEP[arch][idx];
-	const wholeLengthMm = ORAXIS_TEETH_ANTHROPOMETRY_MM.WHOLE[arch][idx];
-	const missingPenalty = ORAXIS_TEETH_ANTHROPOMETRY_MM.MISSING[idx];
-	if (
-		crownMm === undefined ||
-		rootMm === undefined ||
-		widthMdMm === undefined ||
-		depthBlMm === undefined ||
-		neckMdMm === undefined ||
-		neckBlMm === undefined ||
-		wholeLengthMm === undefined ||
-		missingPenalty === undefined
-	) {
-		return null;
-	}
-
-	const oneRootTable: Partial<Record<number, readonly [number, number]>> =
-		ORAXIS_TEETH_ANTHROPOMETRY_MM.ONE_ROOT[arch];
-	const oneRootRangeMm = oneRootTable[toothNumber] ?? null;
-
-	return {
-		fdi: code,
-		arch,
-		quadrant,
-		toothNumber,
-		crownMm,
-		rootMm,
-		widthMdMm,
-		depthBlMm,
-		neckMdMm,
-		neckBlMm,
-		wholeLengthMm,
-		oneRootRangeMm,
-		missingPenalty,
-	};
-}
-
-export type ToothQualityFlag =
-	| "invalid_metrics"
-	| "too_short"
-	| "too_long"
-	| "too_narrow"
-	| "too_wide"
-	| "unusual_tilt";
-
-export interface ToothQualityCheckInput {
-	readonly lengthMm: number;
-	readonly widthMm: number;
-	readonly thicknessMm: number;
-	readonly longAxisUnit?: Point3D | null | undefined;
-	readonly elongationRatio?: number | null | undefined;
-	readonly tiltFromVerticalDeg?: number | null | undefined;
-}
-
-export interface ToothQualityCheckOptions {
-	/** Expected occlusal/arch up-normal vector (default world +Z `{ x: 0, y: 0, z: 1 }`). */
-	readonly archNormal?: Point3D | null | undefined;
-	/** Alias for `archNormal` when caller supplies an explicit arch up-vector. */
-	readonly expectedUpVector?: Point3D | null | undefined;
-	/** Override tilt warning threshold in degrees (default `TOOTH_QA_LYING_TILT_DEG = 50.0`). */
-	readonly maxTiltDeg?: number | undefined;
-}
-
-export interface ToothQualityCheckResult {
-	readonly status: "ok" | "warning" | "invalid";
-	readonly flags: readonly ToothQualityFlag[];
-	readonly fdi: number | null;
-	readonly usedExpectedDimensions: boolean;
-	readonly lengthRatio: number | null;
-	readonly widthRatio: number | null;
-	readonly thicknessRatio: number | null;
-	readonly tiltAngleDeg: number | null;
-	readonly warningsRu: readonly string[];
-	readonly warningRu: string | null;
-}
-
-function normalizeUnitVector(vec: Point3D | null | undefined): Point3D | null {
-	if (!vec || !Number.isFinite(vec.x) || !Number.isFinite(vec.y) || !Number.isFinite(vec.z)) {
-		return null;
-	}
-	const len = Math.hypot(vec.x, vec.y, vec.z);
-	if (!Number.isFinite(len) || len < 1e-6) {
-		return null;
-	}
-	return { x: vec.x / len, y: vec.y / len, z: vec.z / len };
-}
-
-function resolveTiltAngleDeg(
-	segmented: ToothQualityCheckInput,
-	options?: ToothQualityCheckOptions | undefined,
-): number | null {
-	const customRef = normalizeUnitVector(options?.archNormal) ?? normalizeUnitVector(options?.expectedUpVector);
-	const axisUnit = normalizeUnitVector(segmented.longAxisUnit);
-	if (axisUnit) {
-		const ref = customRef ?? { x: 0, y: 0, z: 1 };
-		const absDot = Math.max(
-			0,
-			Math.min(1, Math.abs(axisUnit.x * ref.x + axisUnit.y * ref.y + axisUnit.z * ref.z)),
-		);
-		return (Math.acos(absDot) * 180) / Math.PI;
-	}
-	if (
-		!customRef &&
-		segmented.tiltFromVerticalDeg !== null &&
-		segmented.tiltFromVerticalDeg !== undefined &&
-		Number.isFinite(segmented.tiltFromVerticalDeg) &&
-		segmented.tiltFromVerticalDeg >= 0
-	) {
-		return Math.min(90, segmented.tiltFromVerticalDeg);
-	}
-	return null;
-}
-
-/**
- * Geometric QA check for a segmented tooth contour against Oraxis CT `teethseg.check` & `cmpteeth.LYING`:
- * - When a valid permanent FDI code (11–48) is provided: length ratio `[0.74..1.30]`, width ratio `[0.50..1.60]`.
- * - Otherwise: broad physiological tooth length bounds `[8..34 mm]`.
- * - When axis orientation is supplied (and elongation >= 1.3 or omitted): flags tilt > `50°` against `archNormal`/`expectedUpVector` (or +Z).
- * Returns calm Russian contour-review hints without diagnostic claims.
- */
-export function checkSegmentedToothQuality(
-	segmented: ToothQualityCheckInput | null | undefined,
-	fdi?: number | string | null | undefined,
-	options?: ToothQualityCheckOptions | undefined,
-): ToothQualityCheckResult {
-	const expected = getFdiToothExpectedDimensions(fdi);
-	if (
-		!segmented ||
-		!Number.isFinite(segmented.lengthMm) ||
-		segmented.lengthMm <= 0 ||
-		!Number.isFinite(segmented.widthMm) ||
-		segmented.widthMm < 0 ||
-		!Number.isFinite(segmented.thicknessMm) ||
-		segmented.thicknessMm < 0
-	) {
-		const messageRu = "Не удалось оценить размеры контура зуба — повторите расчёт на срезах.";
-		return {
-			status: "invalid",
-			flags: ["invalid_metrics"],
-			fdi: expected?.fdi ?? null,
-			usedExpectedDimensions: expected !== null,
-			lengthRatio: null,
-			widthRatio: null,
-			thicknessRatio: null,
-			tiltAngleDeg: null,
-			warningsRu: [messageRu],
-			warningRu: messageRu,
-		};
-	}
-
-	const flags: ToothQualityFlag[] = [];
-	const warningsRu: string[] = [];
-	let lengthRatio: number | null = null;
-	let widthRatio: number | null = null;
-	let thicknessRatio: number | null = null;
-
-	if (expected) {
-		lengthRatio = segmented.lengthMm / expected.wholeLengthMm;
-		widthRatio = segmented.widthMm / expected.widthMdMm;
-		thicknessRatio =
-			segmented.thicknessMm > 0 ? segmented.thicknessMm / expected.depthBlMm : null;
-
-		if (lengthRatio < TOOTH_QA_LENGTH_MIN_RATIO) {
-			flags.push("too_short");
-			warningsRu.push("Контур зуба короче обычного — проверьте границы коронки и верхушки корня на срезах.");
-		} else if (lengthRatio > TOOTH_QA_LENGTH_MAX_RATIO) {
-			flags.push("too_long");
-			warningsRu.push("Контур зуба длиннее обычного — возможно, захвачена кость или соседний зуб.");
-		}
-
-		if (widthRatio < TOOTH_QA_WIDTH_MIN_RATIO) {
-			flags.push("too_narrow");
-			warningsRu.push("Контур зуба тоньше обычного — проверьте порог выделения на срезах.");
-		} else if (widthRatio > TOOTH_QA_WIDTH_MAX_RATIO) {
-			flags.push("too_wide");
-			warningsRu.push("Контур зуба толще обычного — возможно, в выделение попал соседний зуб.");
-		}
-	} else {
-		if (segmented.lengthMm < TOOTH_QA_GENERAL_MIN_LENGTH_MM) {
-			flags.push("too_short");
-			warningsRu.push("Контур зуба короче обычного (меньше 8 мм) — проверьте границы на срезах.");
-		} else if (segmented.lengthMm > TOOTH_QA_GENERAL_MAX_LENGTH_MM) {
-			flags.push("too_long");
-			warningsRu.push("Контур зуба длиннее обычного (больше 34 мм) — возможно, захвачена кость или соседний зуб.");
-		}
-	}
-
-	const tiltAngleDeg = resolveTiltAngleDeg(segmented, options);
-	const maxTiltDeg =
-		options?.maxTiltDeg !== undefined &&
-		Number.isFinite(options.maxTiltDeg) &&
-		options.maxTiltDeg > 0 &&
-		options.maxTiltDeg < 90
-			? options.maxTiltDeg
-			: TOOTH_QA_LYING_TILT_DEG;
-	const hasSufficientElongation =
-		segmented.elongationRatio === null ||
-		segmented.elongationRatio === undefined ||
-		!Number.isFinite(segmented.elongationRatio) ||
-		segmented.elongationRatio >= TOOTH_QA_LYING_MIN_ELONGATION;
-	if (tiltAngleDeg !== null && hasSufficientElongation && tiltAngleDeg > maxTiltDeg) {
-		flags.push("unusual_tilt");
-		warningsRu.push("Зуб лежит необычно. Проверьте направление оси на срезах.");
-	}
-
-	return {
-		status: flags.length > 0 ? "warning" : "ok",
-		flags,
-		fdi: expected?.fdi ?? null,
-		usedExpectedDimensions: expected !== null,
-		lengthRatio,
-		widthRatio,
-		thicknessRatio,
-		tiltAngleDeg,
-		warningsRu,
-		warningRu: warningsRu.length > 0 ? warningsRu.join(" ") : null,
-	};
-}
-
 export type SegmentedStructureKind = "natural" | "implant" | "pontic";
 
 export interface StructureKindClassificationOptions {
@@ -1468,7 +1256,9 @@ export interface StructureKindClassificationOptions {
 	readonly boneThresholdHu?: number | undefined;
 	/** Optional study dentine HU for adaptive `2.2 × dentineHu` metal threshold. */
 	readonly dentineHu?: number | undefined;
-	/** Explicit metal HU override (takes precedence over `dentineHu`). */
+	/** Optional affine-invariant `{ air, dentine }` levels (`air + 2.2 * (dentine - air)`). */
+	readonly adaptiveLevels?: AdaptiveMetalLevelsInput | undefined;
+	/** Explicit metal HU override (takes precedence over `adaptiveLevels`/`dentineHu`). */
 	readonly metalThresholdHu?: number | undefined;
 	/** Local ROI half-extent in mm (default `±8×8×12` mm). */
 	readonly roiHalfExtentMm?: Point3D | undefined;
@@ -1534,6 +1324,7 @@ export function classifySegmentedStructureKind(
 	const metalThresholdHu = resolveAdaptiveMetalThresholdHu(
 		options?.dentineHu,
 		options?.metalThresholdHu,
+		options?.adaptiveLevels,
 	);
 	if (options?.signal?.aborted) {
 		return emptyStructureClassification(metalThresholdHu);
@@ -1900,45 +1691,4 @@ export function classifySegmentedStructureKind(
 		crownAirUnderneathFraction,
 		hintRu: null,
 	};
-}
-
-/**
- * Computes mutual voxel overlap fraction `|A ∩ B| / min(|A|, |B|)` in `[0..1]`
- * for two segmented tooth voxel-index lists (deduplicated, NaN-safe).
- * Compare against `TOOTH_QA_OVERLAP_THRESHOLD` (`0.08`) to flag merged neighbors.
- */
-export function computeToothMaskOverlapFraction(
-	maskA: Int32Array | readonly number[] | null | undefined,
-	maskB: Int32Array | readonly number[] | null | undefined,
-): number {
-	if (!maskA || !maskB || maskA.length === 0 || maskB.length === 0) {
-		return 0;
-	}
-	const setA = new Set<number>();
-	for (let i = 0; i < maskA.length; i++) {
-		const idx = maskA[i];
-		if (idx !== undefined && Number.isFinite(idx)) {
-			setA.add(idx);
-		}
-	}
-	if (setA.size === 0) return 0;
-
-	const setB = new Set<number>();
-	for (let i = 0; i < maskB.length; i++) {
-		const idx = maskB[i];
-		if (idx !== undefined && Number.isFinite(idx)) {
-			setB.add(idx);
-		}
-	}
-	if (setB.size === 0) return 0;
-
-	const smaller = setA.size <= setB.size ? setA : setB;
-	const larger = setA.size <= setB.size ? setB : setA;
-	let shared = 0;
-	for (const idx of smaller) {
-		if (larger.has(idx)) {
-			shared++;
-		}
-	}
-	return shared / smaller.size;
 }

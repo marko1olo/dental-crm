@@ -359,7 +359,13 @@ export function numberArchSegmentsFdiDp(
 ): FdiNumberingResult {
 	const arch = options.arch;
 	const baseSlots = buildCanonicalOraxisArchSlots(arch);
-	const slots = options.reversedArchDirection ? [...baseSlots].reverse() : baseSlots;
+	const slots = options.reversedArchDirection
+		? [...baseSlots].reverse().map((s, idx) => ({
+				...s,
+				slotIndex: idx,
+				expectedOffsetFromMidMm: -s.expectedOffsetFromMidMm,
+			}))
+		: baseSlots;
 
 	if (segments.length === 0) {
 		const fallbackMid = Number.isFinite(options.totalArchLengthMm) && options.totalArchLengthMm > 0
@@ -394,7 +400,7 @@ export function numberArchSegmentsFdiDp(
 		if (!seg || !slot) continue;
 		matchedSlotSet.add(slot.fdi);
 
-		const expectedArcMm = midlineArcMm + (options.reversedArchDirection ? -slot.expectedOffsetFromMidMm : slot.expectedOffsetFromMidMm);
+		const expectedArcMm = midlineArcMm + slot.expectedOffsetFromMidMm;
 		const posErrMm = Math.abs(seg.centerArcMm - expectedArcMm);
 		const widthCost = computeFdiWidthMismatchCost(
 			seg.widthMdMm,
