@@ -1,5 +1,6 @@
-import React, { useCallback } from "react";
+import React, { useCallback, useRef } from "react";
 import { useAppLogicContext } from "../../contexts/AppLogicContext";
+import { readDenteClinicToken, readDenteStaffToken } from "../../lib/safeLocalStorage";
 import { MaterialBomsDeleteModal } from "./MaterialBomsDeleteModal.js";
 import { MaterialBomEditModal } from "./bomModules/MaterialBomEditModal.js";
 import { MaterialBomHeaderStats } from "./bomModules/MaterialBomHeaderStats.js";
@@ -39,13 +40,19 @@ export function MaterialBomsSettingsPanel({
 		legacyAuthOrgId ||
 		"";
 
+	const authRef = useRef(auth);
+	authRef.current = auth;
+	const staffToken = readDenteStaffToken();
+	const clinicToken = readDenteClinicToken();
+
 	const getHeaders = useCallback(
 		(extra?: Record<string, string>) => {
-			return auth && typeof auth.denteClinicalReadHeaders === "function"
-				? auth.denteClinicalReadHeaders(extra)
+			const currentAuth = authRef.current;
+			return currentAuth && typeof currentAuth.denteClinicalReadHeaders === "function"
+				? currentAuth.denteClinicalReadHeaders(extra)
 				: extra || {};
 		},
-		[auth],
+		[staffToken, clinicToken],
 	);
 
 	const bomsData = useMaterialBomsData({

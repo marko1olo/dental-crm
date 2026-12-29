@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { isPlainRecord, unwrapApiEnvelope } from "../../lib/apiResponseHandler.js";
 import { isDemoShowcaseMode } from "../../utils/demoModeEngine.js";
 import { logger } from "../../utils/logger.js";
@@ -38,6 +38,7 @@ export function useInventoryRules({
 	const [selectedInventoryItemId, setSelectedInventoryItemId] = useState<string>("");
 	const [quantityToDeduct, setQuantityToDeduct] = useState<string>("1");
 	const [rulesError, setRulesError] = useState<string | null>(null);
+	const abortControllerRef = useRef<AbortController | null>(null);
 
 	const selectService = (serviceId: string) => {
 		setSelectedServiceId(serviceId);
@@ -47,18 +48,24 @@ export function useInventoryRules({
 
 	const fetchRules = useCallback(
 		async (serviceId: string) => {
+			abortControllerRef.current?.abort();
 			if (!serviceId) {
 				setRulesList([]);
 				setRulesError(null);
 				return;
 			}
+			const controller = new AbortController();
+			abortControllerRef.current = controller;
 			try {
 				setIsLoadingRules(true);
 				const res = await fetch(`/api/inventory/${organizationId}/rules/${serviceId}`, {
 					headers: getHeaders(),
+					signal: controller.signal,
 				});
+				if (controller.signal.aborted) return;
 				if (res.ok) {
 					const rawData: unknown = unwrapApiEnvelope(await res.json());
+					if (controller.signal.aborted) return;
 					if (Array.isArray(rawData)) {
 						setRulesList(
 							rawData.filter((item): item is ProcedureMaterialRuleViewItem => isPlainRecord(item)),
@@ -82,6 +89,12 @@ export function useInventoryRules({
 					showToast("Ошибка загрузки правил", "error");
 				}
 			} catch (e) {
+				if (
+					controller.signal.aborted ||
+					(e instanceof Error && e.name === "AbortError")
+				) {
+					return;
+				}
 				logger.error(e);
 				setRulesList([]);
 				setRulesError(
@@ -89,7 +102,10 @@ export function useInventoryRules({
 				);
 				showToast("Ошибка загрузки правил", "error");
 			} finally {
-				setIsLoadingRules(false);
+				if (abortControllerRef.current === controller) {
+					abortControllerRef.current = null;
+					setIsLoadingRules(false);
+				}
 			}
 		},
 		[organizationId, getHeaders],
@@ -97,8 +113,12 @@ export function useInventoryRules({
 
 	useEffect(() => {
 		if (activeSubTab === "rules" && selectedServiceId) {
-			fetchRules(selectedServiceId);
+			void fetchRules(selectedServiceId);
+			return () => {
+				abortControllerRef.current?.abort();
+			};
 		}
+		return undefined;
 	}, [activeSubTab, selectedServiceId, fetchRules]);
 
 	const mutations = useInventoryRulesMutations({

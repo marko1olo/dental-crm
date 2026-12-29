@@ -13,6 +13,7 @@ import {
 	mergeDuplicatePair,
 } from "../../../lib/patientDuplicatesApi";
 import { useClinicDomainInvalidation } from "../../../lib/query/index";
+import { readDenteClinicToken, readDenteStaffToken } from "../../../lib/safeLocalStorage";
 import { usePatientStore } from "../../../store/patientStore";
 import { showToast } from "../../GlobalToast";
 import type { DuplicateConfirmState } from "./types";
@@ -58,6 +59,13 @@ export function usePatientDuplicates(
 
 	const appLogic = useAppLogicContext();
 	const auth = appLogic?.auth;
+	const authRef = useRef(auth);
+	authRef.current = auth;
+	const appLogicRef = useRef(appLogic);
+	appLogicRef.current = appLogic;
+	const orgId = appLogic?.dashboard?.clinicSettings?.profile?.organizationId ?? "";
+	const staffToken = readDenteStaffToken();
+	const clinicToken = readDenteClinicToken();
 	const invalidateDomains = useClinicDomainInvalidation();
 	const [report, setReport] = useState<DuplicateReport | null>(null);
 	const [error, setError] = useState<string | null>(null);
@@ -67,15 +75,23 @@ export function usePatientDuplicates(
 	const [confirming, setConfirming] = useState<DuplicateConfirmState | null>(null);
 	const mergeKeysRef = useRef(new Map<string, string>());
 	const dismissKeysRef = useRef(new Map<string, string>());
+	const abortControllerRef = useRef<AbortController | null>(null);
+	const requestSeqRef = useRef(0);
 
 	const load = useCallback(async () => {
+		const seq = ++requestSeqRef.current;
+		abortControllerRef.current?.abort();
+		const controller = new AbortController();
+		abortControllerRef.current = controller;
+		const { signal } = controller;
 		setLoading(true);
 		setError(null);
 		try {
-			const headers = auth ? auth.denteClinicalReadHeaders() : {};
+			const currentAuth = authRef.current;
+			const headers = currentAuth ? currentAuth.denteClinicalReadHeaders() : {};
 			let nextReport: DuplicateReport;
 			if (patientId) {
-				const candidates = await fetchDuplicatesForPatient(patientId, headers);
+				const candidates = await fetchDuplicatesForPatient(patientId, headers, signal);
 				nextReport = {
 					candidates,
 					examinedPatients: candidates.length,
@@ -83,8 +99,9 @@ export function usePatientDuplicates(
 					note: "Показаны вероятные дубли для открытой карточки пациента.",
 				};
 			} else {
-				nextReport = await fetchDuplicateReport(headers);
+				nextReport = await fetchDuplicateReport(headers, signal);
 			}
+			if (seq !== requestSeqRef.current || signal.aborted) return;
 			setReport(nextReport);
 			if (autoOpenFirstComparison) {
 				const first = nextReport.candidates[0];
@@ -101,6 +118,13 @@ export function usePatientDuplicates(
 				});
 			}
 		} catch (loadError) {
+			if (
+				seq !== requestSeqRef.current ||
+				signal.aborted ||
+				(loadError instanceof Error && loadError.name === "AbortError")
+			) {
+				return;
+			}
 			showToast(
 				actionFailureToast(
 					"Не удалось загрузить список дублей",
@@ -111,12 +135,18 @@ export function usePatientDuplicates(
 			setReport(null);
 			setError(loadError instanceof Error ? loadError.message : String(loadError));
 		} finally {
-			setLoading(false);
+			if (seq === requestSeqRef.current && !signal.aborted) {
+				setLoading(false);
+			}
 		}
-	}, [auth, autoOpenFirstComparison, patientId]);
+	}, [autoOpenFirstComparison, patientId, orgId, staffToken, clinicToken]);
 
 	useEffect(() => {
 		void load();
+		return () => {
+			abortControllerRef.current?.abort();
+			requestSeqRef.current += 1;
+		};
 	}, [load]);
 
 	const merge = async (candidate: DuplicateCandidate, keepLeft: boolean) => {
@@ -136,7 +166,7 @@ export function usePatientDuplicates(
 					reason: "Объединено в разборе дублей",
 					idempotencyKey,
 				},
-				auth ? auth.denteClinicalMutationHeaders() : {},
+				authRef.current ? authRef.current.denteClinicalMutationHeaders() : {},
 			);
 			mergeKeysRef.current.delete(actionKey);
 			setNotice(data.summary);
@@ -144,8 +174,8 @@ export function usePatientDuplicates(
 			redirectActivePatientContextAfterMerge(mergePatientId, keepPatientId);
 			emitClinicEvent("patient:updated", { patientId: keepPatientId, mergedPatientId: mergePatientId });
 			invalidateDomains(["patients", "schedule", "billing", "bootstrap"]);
-			if (appLogic?.refreshBrowserContinuity) {
-				void appLogic.refreshBrowserContinuity({ silent: true });
+			if (appLogicRef.current?.refreshBrowserContinuity) {
+				void appLogicRef.current.refreshBrowserContinuity({ silent: true });
 			}
 			onMerged?.({ keepPatientId, mergePatientId, summary: data.summary });
 			showToast(data.summary, "success");
@@ -178,7 +208,7 @@ export function usePatientDuplicates(
 					reason: "Отмечено в разборе дублей",
 					idempotencyKey,
 				},
-				auth ? auth.denteClinicalMutationHeaders() : {},
+				authRef.current ? authRef.current.denteClinicalMutationHeaders() : {},
 			);
 			dismissKeysRef.current.delete(key);
 			setNotice(data.message);

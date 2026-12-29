@@ -1,6 +1,7 @@
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { useOptionalAppLogicContext } from "../../contexts/AppLogicContext.js";
 import { getDenteAuthHeaders } from "../../lib/denteRequestHeaders.js";
+import { readDenteClinicToken, readDenteStaffToken } from "../../lib/safeLocalStorage.js";
 import { clientLogger } from "../../services/logging/clientLogger.js";
 import {
 	type InventoryItem,
@@ -41,15 +42,21 @@ export function useInventoryLogic(organizationId: string) {
 		})() ||
 		"current";
 
+	const authRef = useRef(auth);
+	authRef.current = auth;
+	const staffToken = readDenteStaffToken();
+	const clinicToken = readDenteClinicToken();
+
 	const getHeaders = useCallback(
 		(extra?: Record<string, string>) => {
+			const currentAuth = authRef.current;
 			const base =
-				auth && typeof auth.denteClinicalReadHeaders === "function"
-					? auth.denteClinicalReadHeaders(extra)
+				currentAuth && typeof currentAuth.denteClinicalReadHeaders === "function"
+					? currentAuth.denteClinicalReadHeaders(extra)
 					: extra || {};
 			return getDenteAuthHeaders(base);
 		},
-		[auth],
+		[staffToken, clinicToken],
 	);
 
 	const [confirmDialog, setConfirmDialog] = useState<{

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
 	DEFAULT_CLINIC_TIMEZONE,
 	getClinicWallClockParts,
@@ -7,6 +7,7 @@ import {
 import { isPlainRecord, unwrapApiEnvelope } from "../../../lib/apiResponseHandler";
 import { denteClinicalReadHeaders } from "../../../lib/denteRequestHeaders";
 import { isDemoShowcaseMode } from "../../../lib/demoMode";
+import { readDenteClinicToken, readDenteStaffToken } from "../../../lib/safeLocalStorage";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { useAppStore } from "../../../store/appStore";
 import { deriveLocalLostPatients } from "./deriveLocalLostPatients";
@@ -170,30 +171,44 @@ export function deriveRecallCohorts(
 
 export function useLostPatientsData(inputRecallCohorts: RecallCohortData[] = []) {
 	const dashboard = useAppStore((s) => s.dashboard);
+	const dashboardRef = useRef(dashboard);
+	dashboardRef.current = dashboard;
+	const orgId = useAppStore(
+		(s) => s.dashboard?.clinicSettings?.profile?.organizationId ?? "",
+	);
+	const staffToken = readDenteStaffToken();
+	const clinicToken = readDenteClinicToken();
 	const clinicTimezone = useAppStore(
 		(s) => s.clinicProfileDraft?.timezone ?? s.dashboard?.clinicSettings?.profile?.timezone,
 	);
 	const [patients, setPatients] = useState<LostPatientRow[]>([]);
 	const [loading, setLoading] = useState<boolean>(true);
 	const [error, setError] = useState<string | null>(null);
+	const abortControllerRef = useRef<AbortController | null>(null);
 
 	const [searchQuery, setSearchQuery] = useState<string>("");
 	const [categoryFilter, setCategoryFilter] = useState<string>("all");
 	const [riskBandFilter, setRiskBandFilter] = useState<string>("all");
 
 	const fetchLostPatients = useCallback(async () => {
+		abortControllerRef.current?.abort();
+		const controller = new AbortController();
+		abortControllerRef.current = controller;
 		setLoading(true);
 		setError(null);
 		try {
 			const headers = denteClinicalReadHeaders();
 			const response = await fetch("/api/analytics/lost-patients-filters", {
 				headers,
+				signal: controller.signal,
 			});
+			if (controller.signal.aborted) return;
 			if (!response.ok) {
 				clientLogger.warn("[useLostPatientsData] Lost patients request failed", { status: response.status });
 				throw new Error(`Ошибка загрузки (${response.status})`);
 			}
 			const data: unknown = unwrapApiEnvelope(await response.json());
+			if (controller.signal.aborted) return;
 			if (Array.isArray(data)) {
 				const enriched: LostPatientRow[] = data
 					.filter((item): item is LostPatientRow => isPlainRecord(item) && typeof item.id === "string")
@@ -212,12 +227,18 @@ export function useLostPatientsData(inputRecallCohorts: RecallCohortData[] = [])
 				setError("Сервер вернул неожиданный формат данных удержания пациентов");
 			}
 		} catch (err: unknown) {
+			if (
+				controller.signal.aborted ||
+				(err instanceof Error && err.name === "AbortError")
+			) {
+				return;
+			}
 			clientLogger.warn(
 				"Failed to fetch lost patients from API, falling back to local cache if available",
 				err,
 				{ module: "useLostPatientsData" },
 			);
-			const derived = deriveLocalLostPatients(dashboard);
+			const derived = deriveLocalLostPatients(dashboardRef.current);
 			setPatients(derived);
 			if (isDemoShowcaseMode() || derived.length > 0) {
 				setError(null);
@@ -229,12 +250,18 @@ export function useLostPatientsData(inputRecallCohorts: RecallCohortData[] = [])
 				);
 			}
 		} finally {
-			setLoading(false);
+			if (abortControllerRef.current === controller) {
+				abortControllerRef.current = null;
+				setLoading(false);
+			}
 		}
-	}, [dashboard]);
+	}, [orgId, staffToken, clinicToken]);
 
 	useEffect(() => {
-		fetchLostPatients();
+		void fetchLostPatients();
+		return () => {
+			abortControllerRef.current?.abort();
+		};
 	}, [fetchLostPatients]);
 
 	const effectiveRecallCohorts = useMemo(() => {

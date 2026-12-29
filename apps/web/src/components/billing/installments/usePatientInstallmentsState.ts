@@ -11,7 +11,13 @@ import {
 	generateInstallmentReminder,
 	recordInstallmentPayment, TREATMENT_INSTALLMENT_PRESETS,
 } from "../installmentsEngine.js";
-import { rublesToKopecks, kopecksToRubles, percentageOfKopecks, basisPointsFromPercent } from "@dental/shared";
+import {
+	rublesToKopecks,
+	kopecksToRubles,
+	parseStrictRublesToKopecks,
+	percentageOfKopecks,
+	basisPointsFromPercent,
+} from "@dental/shared";
 import {
 	isPlainRecord,
 	readApiErrorMessage,
@@ -211,7 +217,12 @@ export function usePatientInstallmentsState(props: PatientInstallmentsModalProps
 		if (!plan || !selectedPaymentItemId) return;
 		const target = plan.schedule.find((s) => s.id === selectedPaymentItemId);
 		if (!target) return;
-		const enteredKop = customPayAmountRub ? rublesToKopecks(Math.max(1, Number(customPayAmountRub))) : (target.amountKopecks - target.paidKopecks);
+		const parsedKop = parseStrictRublesToKopecks(customPayAmountRub);
+		if (parsedKop === null || parsedKop <= 0) {
+			showToast("Укажите сумму платежа больше нуля — например, 5 000 или 1 250,50.", "error");
+			return;
+		}
+		const enteredKop = parsedKop;
 		try {
 			if (!isUuid(selectedPaymentItemId)) {
 				throw new Error("Сначала сохраните договор рассрочки, чтобы принять по нему оплату.");

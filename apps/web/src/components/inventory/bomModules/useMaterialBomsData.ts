@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
 	isPlainRecord,
 	readApiErrorMessage,
@@ -68,8 +68,12 @@ export function useMaterialBomsData({
 	const [loadError, setLoadError] = useState<string | null>(null);
 	const [searchQuery, setSearchQuery] = useState("");
 	const [selectedCategory, setSelectedCategory] = useState<string>("all");
+	const abortControllerRef = useRef<AbortController | null>(null);
 
 	const fetchAllRules = useCallback(async () => {
+		abortControllerRef.current?.abort();
+		const controller = new AbortController();
+		abortControllerRef.current = controller;
 		try {
 			setIsLoading(true);
 			setLoadError(null);
@@ -79,9 +83,16 @@ export function useMaterialBomsData({
 
 			if (orgId) {
 				const [rulesRes, itemsRes] = await Promise.all([
-					fetch(`/api/inventory/${orgId}/rules`, { headers: getHeaders() }),
-					fetch(`/api/inventory/${orgId}`, { headers: getHeaders() }),
+					fetch(`/api/inventory/${orgId}/rules`, {
+						headers: getHeaders(),
+						signal: controller.signal,
+					}),
+					fetch(`/api/inventory/${orgId}`, {
+						headers: getHeaders(),
+						signal: controller.signal,
+					}),
 				]);
+				if (controller.signal.aborted) return;
 
 				if (!rulesRes.ok) {
 					const msg = await readApiErrorMessage(
@@ -112,6 +123,7 @@ export function useMaterialBomsData({
 						? unwrappedItems.items
 						: [];
 				rawItems = itemsCandidate.filter(isPlainRecord);
+				if (controller.signal.aborted) return;
 			}
 
 			if (loadedRules.length === 0 && isDemo) {
@@ -127,6 +139,12 @@ export function useMaterialBomsData({
 				setWarehouseItems([]);
 			}
 		} catch (e: unknown) {
+			if (
+				controller.signal.aborted ||
+				(e instanceof Error && e.name === "AbortError")
+			) {
+				return;
+			}
 			const msg =
 				e instanceof Error ? e.message : "Ошибка загрузки техкарт материалов";
 			clientLogger.warn("[useMaterialBomsData] Ошибка загрузки техкарт материалов", e, {
@@ -139,12 +157,18 @@ export function useMaterialBomsData({
 				showToast(msg, "error");
 			}
 		} finally {
-			setIsLoading(false);
+			if (abortControllerRef.current === controller) {
+				abortControllerRef.current = null;
+				setIsLoading(false);
+			}
 		}
 	}, [orgId, getHeaders]);
 
 	useEffect(() => {
 		void fetchAllRules();
+		return () => {
+			abortControllerRef.current?.abort();
+		};
 	}, [fetchAllRules]);
 
 	const mutations = useMaterialBomsMutations({

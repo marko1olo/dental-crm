@@ -3,6 +3,7 @@ import { operatorReadableErrorDetail } from "../../../AppHelpers";
 import { useOptionalAppLogicContext } from "../../../contexts/AppLogicContext";
 import { getErrorStatus, isPlainRecord } from "../../../lib/apiResponseHandler";
 import { actionFailureToast, requestFailureCause } from "../../../lib/panelStateText";
+import { readDenteClinicToken, readDenteStaffToken } from "../../../lib/safeLocalStorage";
 import {
 	createPatientConsentShareLinkApi,
 	fetchCommunicationConsentsRawApi,
@@ -17,6 +18,11 @@ import { buildMatrix, jsonObjectOrNull, parseConsentRows } from "./consentsApi";
 export function useCommunicationConsents(patientId?: string | null) {
 	const appLogic = useOptionalAppLogicContext();
 	const auth = appLogic?.auth;
+	const authRef = useRef(auth);
+	authRef.current = auth;
+	const orgId = appLogic?.dashboard?.clinicSettings?.profile?.organizationId ?? "";
+	const staffToken = readDenteStaffToken();
+	const clinicToken = readDenteClinicToken();
 
 	const [loading, setLoading] = useState(false);
 	const [saving, setSaving] = useState(false);
@@ -48,7 +54,11 @@ export function useCommunicationConsents(patientId?: string | null) {
 		if (!pid) { loadedPatientIdRef.current = null; setMatrix({}); setBaseline({}); setLoaded(false); setError(null); setLoading(false); return; }
 		setLoading(true); setError(null);
 		try {
-			const headers = auth && typeof auth.denteClinicalReadHeaders === "function" ? auth.denteClinicalReadHeaders() : undefined;
+			const currentAuth = authRef.current;
+			const headers =
+				currentAuth && typeof currentAuth.denteClinicalReadHeaders === "function"
+					? currentAuth.denteClinicalReadHeaders()
+					: undefined;
 			const res = await fetchCommunicationConsentsRawApi(pid, {
 				...(headers ? { headers } : {}),
 				...(signal ? { signal } : {}),
@@ -84,7 +94,7 @@ export function useCommunicationConsents(patientId?: string | null) {
 				setLoading(false);
 			}
 		}
-	}, [auth, patientId]);
+	}, [patientId, orgId, staffToken, clinicToken]);
 
 	useEffect(() => {
 		loadedPatientIdRef.current = null;
@@ -129,7 +139,11 @@ export function useCommunicationConsents(patientId?: string | null) {
 		}
 		setSaving(true); setError(null);
 		try {
-			const headers = auth && typeof auth.denteClinicalMutationHeaders === "function" ? auth.denteClinicalMutationHeaders({ "Content-Type": "application/json" }) : undefined;
+			const currentAuth = authRef.current;
+			const headers =
+				currentAuth && typeof currentAuth.denteClinicalMutationHeaders === "function"
+					? currentAuth.denteClinicalMutationHeaders({ "Content-Type": "application/json" })
+					: undefined;
 			const res = await saveCommunicationConsentsRawApi(pid, entries, { headers });
 			const raw = res.rawText;
 			const json = jsonObjectOrNull(raw);
@@ -144,7 +158,7 @@ export function useCommunicationConsents(patientId?: string | null) {
 			logger.error("[comm-consents] save failed", e);
 			const msg = `Согласия не сохранены: ${requestFailureCause(null)}.`; setError(msg); showToast(msg, "error", 12000);
 		} finally { setSaving(false); }
-	}, [auth, baseline, load, matrix, loaded, patientId]);
+	}, [baseline, load, matrix, loaded, patientId]);
 
 	const copyConsentShareLink = useCallback(async () => {
 		const pid = (patientId ?? "").trim();
@@ -152,9 +166,10 @@ export function useCommunicationConsents(patientId?: string | null) {
 		setCreatingShareLink(true);
 		setError(null);
 		try {
+			const currentAuth = authRef.current;
 			const headers =
-				auth && typeof auth.denteClinicalMutationHeaders === "function"
-					? auth.denteClinicalMutationHeaders({ "Content-Type": "application/json" })
+				currentAuth && typeof currentAuth.denteClinicalMutationHeaders === "function"
+					? currentAuth.denteClinicalMutationHeaders({ "Content-Type": "application/json" })
 					: undefined;
 			const result = await createPatientConsentShareLinkApi(
 				pid,
@@ -192,7 +207,7 @@ export function useCommunicationConsents(patientId?: string | null) {
 		} finally {
 			setCreatingShareLink(false);
 		}
-	}, [auth, creatingShareLink, patientId]);
+	}, [creatingShareLink, patientId]);
 
 	return {
 		loading,

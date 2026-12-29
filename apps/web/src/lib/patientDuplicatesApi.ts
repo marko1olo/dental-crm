@@ -190,9 +190,13 @@ async function readJson<T>(
 
 export async function fetchDuplicateReport(
 	headers: RequestHeaders,
+	signal?: AbortSignal | undefined,
 ): Promise<DuplicateReport> {
 	return readJson(
-		await fetch("/api/patients/duplicates", { headers }),
+		await fetch("/api/patients/duplicates", {
+			headers,
+			...(signal ? { signal } : {}),
+		}),
 		duplicateReportSchema,
 		"список дублей",
 	);
@@ -202,10 +206,12 @@ export async function fetchDuplicateReport(
 export async function fetchDuplicatesForPatient(
 	patientId: string,
 	headers: RequestHeaders,
+	signal?: AbortSignal | undefined,
 ): Promise<DuplicateCandidate[]> {
 	const payload = await readJson(
 		await fetch(`/api/patients/${encodeURIComponent(patientId)}/duplicates`, {
 			headers,
+			...(signal ? { signal } : {}),
 		}),
 		patientDuplicatesResponseSchema,
 		"дубли карточки",
