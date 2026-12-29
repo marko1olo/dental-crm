@@ -1,4 +1,4 @@
-import { formatKopecksWholeRubRu, rublesToKopecks } from "@dental/shared";
+import { MAX_SAFE_RUB_ABS, formatKopecksWholeRubRu, rublesToKopecks } from "@dental/shared";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { parseStrictRublesToKopecks } from "../../../utils/strictNumberParsing";
 
@@ -154,8 +154,6 @@ export function resolvePipelineCardDiscountKopecks(card: Pick<PipelineCard, "dis
 	}
 	return parsedKop;
 }
-
-const MAX_SAFE_RUB_ABS = 90_071_992_547_409;
 
 export function formatRub(val: number): string {
 	if (!Number.isFinite(val) || Math.abs(val) > MAX_SAFE_RUB_ABS) {

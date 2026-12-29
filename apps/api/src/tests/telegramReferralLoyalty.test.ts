@@ -601,17 +601,26 @@ describe("Telegram WebApp Mini-App & Referral Retention Suite", () => {
 				assert.equal(emptyHttp.statusCode, 200, emptyHttp.body);
 				const emptyBody = emptyHttp.json<{
 					nps: { suggestedReply?: string | null } | null;
-					confirm: { suggestedReply?: string | null; action?: string } | null;
+					confirm: {
+						suggestedReply?: string | null;
+						action?: string;
+						suggestedReplyMarkup?: { inline_keyboard?: Array<Array<{ callback_data?: string }>> };
+					} | null;
 				}>();
 				assert.ok(emptyBody.nps);
 				assert.equal((emptyBody.nps.suggestedReply ?? "").includes("DENTE"), false);
 				assert.equal((emptyBody.nps.suggestedReply ?? "").includes("some_bot"), false);
 				assert.ok((emptyBody.nps.suggestedReply ?? "").includes("нашу клинику"));
 
-				assert.ok(emptyBody.confirm);
-				assert.equal(emptyBody.confirm.action, "telegram_appointment_confirmed");
-				assert.equal((emptyBody.confirm.suggestedReply ?? "").includes("DENTE"), false);
-				assert.ok((emptyBody.confirm.suggestedReply ?? "").includes("Ждём вас в клинике."));
+				const confirmBody = emptyBody.confirm;
+				assert.ok(confirmBody);
+				assert.equal(confirmBody.action, "telegram_appointment_confirmed");
+				assert.equal((confirmBody.suggestedReply ?? "").includes("DENTE"), false);
+				assert.ok((confirmBody.suggestedReply ?? "").includes("Ждём вас в клинике."));
+				const confirmMarkup = confirmBody.suggestedReplyMarkup;
+				const confirmCallbacks = (confirmMarkup?.inline_keyboard ?? []).flat().map((b) => b.callback_data);
+				assert.ok(confirmCallbacks.includes("dente:map"), `Ожидалась живая кнопка dente:map, получено: ${JSON.stringify(confirmCallbacks)}`);
+				assert.equal(confirmCallbacks.includes("dente:location"), false, "Мёртвый callback dente:location запрещён");
 
 				await withFixtureTenant(EMPTY_ORG_ID, async (tx) => {
 					await tx

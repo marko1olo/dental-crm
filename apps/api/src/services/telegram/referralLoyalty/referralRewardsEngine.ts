@@ -5,7 +5,12 @@
  * anti-self-referral validation, and /start ref_... onboarding pipeline.
  */
 
-import { escapeHtml } from "@dental/shared";
+import {
+	MAX_SAFE_RUB_ABS,
+	escapeHtml,
+	formatKopecksWholeRubRu,
+	rublesToKopecks,
+} from "@dental/shared";
 import { and, desc, eq, sql } from "drizzle-orm";
 import { db } from "../../../db/client.js";
 import { onTenantTxCommit, withTenantWriteCtx, type TenantDb } from "../../../db/rls.js";
@@ -420,10 +425,16 @@ export async function processReferralStart(
 			: "Добро пожаловать в нашу стоматологию!";
 		const safeReferrerName = escapeHtml(referrerName);
 
+		const welcomeBonusText =
+			Number.isFinite(config.refereeWelcomeBonusRub) &&
+			Math.abs(config.refereeWelcomeBonusRub) <= MAX_SAFE_RUB_ABS
+				? formatKopecksWholeRubRu(rublesToKopecks(config.refereeWelcomeBonusRub))
+				: formatKopecksWholeRubRu(0);
+
 		const welcomeMessage = [
 			`🎁 <b>${clinicGreeting}</b>`,
 			``,
-			`Ваш друг <b>${safeReferrerName}</b> подарил вам персональный бонус <b>${config.refereeWelcomeBonusRub.toLocaleString("ru-RU")} ₽</b> на первый визит!`,
+			`Ваш друг <b>${safeReferrerName}</b> подарил вам персональный бонус <b>${welcomeBonusText}</b> на первый визит!`,
 			``,
 			`✨ Бонус уже начислен на ваш баланс и может быть использован на:`,
 			`• Комплексную чистку зубов (ультразвук и воздушно-абразивная полировка)`,

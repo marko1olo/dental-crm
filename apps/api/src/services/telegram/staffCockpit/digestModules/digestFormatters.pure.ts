@@ -1,3 +1,8 @@
+import {
+	MAX_SAFE_RUB_ABS,
+	formatKopecksWholeRubRu,
+	rublesToKopecks,
+} from "@dental/shared";
 import { formatPatientInitials } from "../sanitizers.js";
 import type {
 	DoctorMorningDigestResult,
@@ -215,7 +220,12 @@ export function formatExecutiveEveningReportResult(input: {
 			: 0;
 
 	const formattedDate = formatDateKeyRu(input.targetDate);
-	const formatNum = (n: number): string => n.toLocaleString("ru-RU");
+	const formatRubAmount = (n: number): string => {
+		if (!Number.isFinite(n) || Math.abs(n) > MAX_SAFE_RUB_ABS) {
+			return formatKopecksWholeRubRu(0);
+		}
+		return formatKopecksWholeRubRu(rublesToKopecks(n));
+	};
 
 	const lines: string[] = [
 		`📊 ИТОГОВЫЙ ВЕЧЕРНИЙ ОТЧЕТ КЛИНИКИ`,
@@ -231,17 +241,17 @@ export function formatExecutiveEveningReportResult(input: {
 	}
 
 	lines.push(
-		`💰 Выручка за день: ${formatNum(m.totalRevenue)} ₽`,
-		`• Наличные (касса): ${formatNum(m.cashRevenue)} ₽`,
-		`• Терминал (эквайринг): ${formatNum(m.cardRevenue)} ₽`,
-		`• СБП (QR-код): ${formatNum(m.sbpRevenue)} ₽`,
+		`💰 Выручка за день: ${formatRubAmount(m.totalRevenue)}`,
+		`• Наличные (касса): ${formatRubAmount(m.cashRevenue)}`,
+		`• Терминал (эквайринг): ${formatRubAmount(m.cardRevenue)}`,
+		`• СБП (QR-код): ${formatRubAmount(m.sbpRevenue)}`,
 		...(m.refundedRub > 0
 			? [
-					`• Возвраты за день: -${formatNum(m.refundedRub)} ₽ (чистыми: ${formatNum(m.netCashRub)} ₽)`,
+					`• Возвраты за день: ${formatRubAmount(-Math.abs(m.refundedRub))} (чистыми: ${formatRubAmount(m.netCashRub)})`,
 				]
 			: []),
 		...(m.autopilotAttributedRub > 0
-			? [`• Из них через автопилот и дожим: ${formatNum(m.autopilotAttributedRub)} ₽`]
+			? [`• Из них через автопилот и дожим: ${formatRubAmount(m.autopilotAttributedRub)}`]
 			: []),
 		``,
 		`🪑 Загрузка кресел: ${chairOccupancy}% (${m.totalChairs} кресел)`,

@@ -5,6 +5,7 @@
  */
 
 import {
+	MAX_SAFE_RUB_ABS,
 	RU_MONEY_MINUS,
 	formatKopecksHumanRu,
 	formatKopecksWholeRubRu,
@@ -67,8 +68,6 @@ function formatScaledTenthsRu(absKopecks: bigint, divisorKopecks: bigint): strin
 /**
  * Денежная сумма для дашборда: коротко, но без вранья.
  */
-const MAX_SAFE_RUB_ABS = 90_071_992_547_409;
-
 export function formatRub(value: number): string {
 	if (typeof value !== "number" || !Number.isFinite(value)) return UNKNOWN_METRIC_TEXT;
 	if (Math.abs(value) > MAX_SAFE_RUB_ABS) return UNKNOWN_METRIC_TEXT;

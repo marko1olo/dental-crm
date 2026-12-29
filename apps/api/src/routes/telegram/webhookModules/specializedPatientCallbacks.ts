@@ -617,7 +617,7 @@ export async function handleAppointmentCallback(
 		parsed.action === "confirm"
 			? [
 					[
-						{ text: "📍 Схема проезда", callback_data: "dente:location" },
+						{ text: "📍 Схема проезда", callback_data: "dente:map" },
 						{ text: "🏠 Главное меню", callback_data: "dente:start" },
 					],
 				]

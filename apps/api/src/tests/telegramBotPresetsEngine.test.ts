@@ -228,6 +228,19 @@ describe("TelegramBotPresetsEngine & Multi-Tenant SaaS Archetypes", () => {
 			assert.doesNotMatch(solo.screens.price_list.text, /1\s*500|5\s*500|4\s*800|6\s*000|32\s*000|₽/);
 			assert.ok(solo.screens.free_slots);
 			assert.doesNotMatch(solo.screens.free_slots.text, /Вторник:|Среда:|Четверг:|Суббота:|11:00|15:30/);
+
+			const universal = TelegramBotPresetsEngine.getPreset("universal_clinic");
+			assert.ok(universal.screens.main);
+			assert.ok(universal.screens.reviews);
+			assert.ok(universal.screens.directions);
+			assert.ok(universal.screens.services);
+			const universalMainLabels = universal.screens.main.buttons.flat().map((b) => b.text).join(" ");
+			assert.doesNotMatch(universalMainLabels, /4\.9|850/);
+			assert.doesNotMatch(universal.screens.services.text, /98\.7%/);
+			assert.doesNotMatch(universal.screens.reviews.text, /4\.9|850|Топ-10|Лучшая стоматология/);
+			assert.doesNotMatch(universal.screens.directions.text, /5 минут от метро|09:00|21:00/);
+			const premium = TelegramBotPresetsEngine.getPreset("premium_implants");
+			assert.doesNotMatch(premium.welcomeText, /пожизненной гарантией/i);
 		});
 	});
 

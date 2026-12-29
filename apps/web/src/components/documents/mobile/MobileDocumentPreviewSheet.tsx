@@ -3,6 +3,7 @@ import {
 	type DocumentKind,
 	type DocumentStatus,
 	type GeneratedDocument,
+	MAX_SAFE_RUB_ABS,
 	formatDateRu,
 	formatKopecksHumanRu,
 	rublesToKopecks,
@@ -55,7 +56,7 @@ export function MobileDocumentPreviewSheet({
 	const formatRub = (val: number | null | undefined) =>
 		typeof money === "function"
 			? money(val)
-			: val == null || !Number.isFinite(val) || Math.abs(val) > 90_071_992_547_409
+			: val == null || !Number.isFinite(val) || Math.abs(val) > MAX_SAFE_RUB_ABS
 				? "0 ₽"
 				: formatKopecksHumanRu(rublesToKopecks(val));
 	const formatDate = (val: string | null | undefined) =>

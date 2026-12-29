@@ -2,6 +2,7 @@ import React from "react";
 import {
 	type DocumentKind,
 	type GeneratedDocument,
+	MAX_SAFE_RUB_ABS,
 	formatDateRu,
 	formatKopecksHumanRu,
 	rublesToKopecks,
@@ -32,7 +33,7 @@ export function MobileDocumentItemCard({
 
 	const formatRub = (val: number | null | undefined) => {
 		if (typeof money === "function") return money(val);
-		if (val == null || !Number.isFinite(val) || Math.abs(val) > 90_071_992_547_409) {
+		if (val == null || !Number.isFinite(val) || Math.abs(val) > MAX_SAFE_RUB_ABS) {
 			return "0 ₽";
 		}
 		return formatKopecksHumanRu(rublesToKopecks(val));

@@ -751,6 +751,16 @@ describe("Omnichannel Bot Engine & Token Vault Inquisition", () => {
 			});
 			assert.equal(noUrlCalls.some((u) => u.includes("/api/public/")), false);
 			assert.ok(noUrlBot.stderrLines.some((l) => l.includes("DENTE_API_URL")));
+
+			// 13. Ответ о ценах и кнопка price:all не содержат выдуманный прайс
+			assert.doesNotMatch(botSrc, /1\s*500\s*₽|3\s*900\s*₽|4\s*500\s*₽|35\s*000\s*₽/);
+			capturedCalls.length = 0;
+			await loaded.handleTelegramUpdate({
+				callback_query: { data: "price:all", message: { chat: { id: 501 } } },
+			});
+			const priceBody = capturedCalls.find((c) => c.url.includes("/sendMessage"))?.body ?? "";
+			assert.ok(priceBody.includes("Точную цену врач назовёт после осмотра"), `Ожидался честный ответ о ценах, получено: ${priceBody}`);
+			assert.doesNotMatch(priceBody, /1\s*500|3\s*900|4\s*500|35\s*000/);
 		});
 	});
 });

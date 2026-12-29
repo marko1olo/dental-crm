@@ -16,6 +16,7 @@ import type {
 	TelephonyCallerCard,
 } from "./telephonyClinicalTypes";
 import {
+	MAX_SAFE_RUB_ABS,
 	formatKopecksWholeRubRu,
 	rublesToKopecks,
 	resolvePatientCategory,
@@ -33,8 +34,6 @@ import {
 	parseStrictFiniteNumber,
 	parseStrictRublesInput,
 } from "../../utils/strictNumberParsing";
-
-const MAX_SAFE_RUB_ABS = 90_071_992_547_409;
 
 function formatWholeRub(amount: number): string {
 	if (!Number.isFinite(amount) || Math.abs(amount) > MAX_SAFE_RUB_ABS) {

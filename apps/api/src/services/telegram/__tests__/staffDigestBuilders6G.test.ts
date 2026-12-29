@@ -147,6 +147,54 @@ describe("staffCockpit digestBuilders 6G pure suite", () => {
 		assert.equal(honestExec.totalRevenueRub, 0);
 		assert.match(honestExec.text, /База данных временно недоступна/);
 
+		const liveExec = formatExecutiveEveningReportResult({
+			metrics: {
+				totalRevenue: 284500,
+				cashRevenue: 42000,
+				cardRevenue: 186500,
+				sbpRevenue: 56000,
+				refundedRub: 1500,
+				netCashRub: 283000,
+				autopilotAttributedRub: 12000,
+				totalAppointments: 20,
+				confirmedAppointments: 19,
+				completedAppointments: 17,
+				cancelledAppointments: 1,
+				totalChairs: 3,
+				bookedMinutes: 1440,
+			},
+			targetDate: "2026-12-15",
+			crmBaseUrl: "https://crm.local",
+			dbUnavailable: false,
+			demoShowcase: false,
+		});
+		assert.match(liveExec.text, /284\u00A0500 ₽/);
+		assert.match(liveExec.text, /−1\u00A0500 ₽ \(чистыми: 283\u00A0000 ₽\)/);
+		assert.match(liveExec.text, /12\u00A0000 ₽/);
+
+		const overflowExec = formatExecutiveEveningReportResult({
+			metrics: {
+				totalRevenue: 90_071_992_547_410,
+				cashRevenue: 0,
+				cardRevenue: 0,
+				sbpRevenue: 0,
+				refundedRub: 0,
+				netCashRub: 0,
+				autopilotAttributedRub: 0,
+				totalAppointments: 0,
+				confirmedAppointments: 0,
+				completedAppointments: 0,
+				cancelledAppointments: 0,
+				totalChairs: 1,
+				bookedMinutes: 0,
+			},
+			targetDate: "2026-12-15",
+			crmBaseUrl: "https://crm.local",
+			dbUnavailable: false,
+			demoShowcase: false,
+		});
+		assert.match(overflowExec.text, /Выручка за день: 0 ₽/);
+
 		const stockOk = formatLowInventoryAlertResult({
 			shortageItems: [],
 			crmBaseUrl: "https://crm.local",
