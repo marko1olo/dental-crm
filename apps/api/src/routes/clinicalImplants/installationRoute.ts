@@ -6,6 +6,10 @@ import {
 	type ResolvedImplantInstallationInput,
 	createImplantInstallationSchema,
 } from "@dental/shared";
+import {
+	addCalendarMonthsInClinicTz,
+	resolveClinicTimeZone,
+} from "@dental/shared/time/clinicTime";
 import { type SQL, and, asc, eq, inArray, or, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { defineTenantMutation } from "../../core/routeFactories.js";
@@ -20,6 +24,7 @@ import {
 	warrantyCertificates,
 } from "../../db/schema.js";
 import { enqueueVisitUnitMarginRecompute } from "../../services/supplyEdo/unitEconomicsMaterializer.js";
+import { clinicTimeZone } from "../../services/reports/managerReports/timezone.js";
 import { wsBroker } from "../../services/websocketBroker.js";
 import { evaluateClinicalAccess } from "../../security/medicalSecrecyWarden.js";
 import { deductConsumables } from "./deductConsumables.js";
@@ -389,7 +394,8 @@ export function registerInstallationRoute(app: FastifyInstance) {
 					existingVisitObjectiveStatus = visitScope.objectiveStatus ?? null;
 				}
 
-				// Предзагрузка настройки гарантии ОДИН РАЗ на всю операцию (вместо N запросов в цикле)
+				// Предзагрузка настройки гарантии и часового пояса клиники ОДИН РАЗ на всю операцию (вместо N запросов в цикле)
+				const clinicTz = resolveClinicTimeZone(await clinicTimeZone(orgId, tx));
 				const [warrantySettingRow] = await tx
 					.select({ valueJson: clinicSettingsV2.valueJson })
 					.from(clinicSettingsV2)
@@ -720,8 +726,11 @@ export function registerInstallationRoute(app: FastifyInstance) {
 					}
 
 					const canonicalPassportId = `IMP-PASSPORT-${installation.toothNumberFdi}-${installation.id.slice(0, 8).toUpperCase()}`;
-					const expDate = new Date(installation.installedAt.getTime());
-					expDate.setMonth(expDate.getMonth() + warrantyMonthsValue);
+					const expDate = addCalendarMonthsInClinicTz(
+						installation.installedAt,
+						warrantyMonthsValue,
+						clinicTz,
+					);
 					const recallDate = new Date(installation.installedAt.getTime() + 180 * 24 * 60 * 60 * 1000);
 					const integritySha256 = createHash("sha256")
 						.update(

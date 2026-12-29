@@ -137,6 +137,7 @@ export async function scanInstallImplantInTx(
 			resolvedSerial: udi.resolvedSerial,
 			warrantyMonths: body.warrantyMonths,
 			now,
+			timeZone,
 		});
 		warrantyCertificateId = await insertWarrantyCertificateInTx(
 			tx,

@@ -16,7 +16,6 @@ import {
 	getDefaultExpirationDate,
 	normalizeDateToIso,
 } from "../../../services/inventory/fefoStockService.js";
-import { getClinicWallClockParts } from "@dental/shared/time/clinicTime";
 import {
 	normalizeInventoryUnit,
 	INVENTORY_UNITS_METADATA,
@@ -126,7 +125,7 @@ export const handleAcceptanceWaybillRequest = async (
 				name: string;
 				batchId?: string | undefined;
 				batchNumber: string;
-				expirationDate: string;
+				expirationDate: string | null;
 				quantity: number;
 				remainingInBatch: number;
 				previousStock: number;
@@ -138,6 +137,10 @@ export const handleAcceptanceWaybillRequest = async (
 			let totalVatKopecks = 0;
 			let totalQuantity = 0;
 			let overdraftResolvedCount = 0;
+
+			// Часовой пояс клиники и момент прихода запрашиваем один раз на накладную (без N+1 в цикле)
+			const clinicTz = resolveValidIanaTimeZone(await clinicTimeZone(targetOrgId, tx));
+			const receiptNow = new Date();
 
 			// Пакетная предварительная загрузка номенклатуры (устранение N+1)
 			const requestedItemIds = Array.from(
@@ -212,6 +215,11 @@ export const handleAcceptanceWaybillRequest = async (
 				totalCostKopecks += itemTotalKopecks;
 				totalVatKopecks += itemVatKopecks;
 
+				const explicitBatchNumber =
+					(item.batchNumber || item.lotNumber || "").trim() || null;
+				const explicitExpirationDate = normalizeDateToIso(item.expirationDate);
+				const manufactureDate = normalizeDateToIso(item.manufactureDate);
+
 				// 1. Поиск или создание карточки номенклатуры из кэша
 				let targetItemId = item.inventoryItemId;
 				let existingItem: typeof inventoryItems.$inferSelect | undefined;
@@ -239,10 +247,8 @@ export const handleAcceptanceWaybillRequest = async (
 							pricePerUnit: String(effectivePricePerUnitRub),
 							unitCostKopecks: BigInt(effectiveUnitPriceKopecks),
 							pricePerUnitKopecks: BigInt(effectiveUnitPriceKopecks),
-							lotNumber: item.batchNumber || item.lotNumber || null,
-							expirationDate:
-								normalizeDateToIso(item.expirationDate) ||
-								getDefaultExpirationDate(),
+							lotNumber: explicitBatchNumber,
+							expirationDate: explicitExpirationDate,
 							barcode: item.barcode?.trim() || null,
 							sku: item.sku?.trim() || null,
 						})
@@ -272,14 +278,12 @@ export const handleAcceptanceWaybillRequest = async (
 				);
 				const isDepletedByDeficit = remainingInBatch <= 0;
 
-				const tz = resolveValidIanaTimeZone(await clinicTimeZone(targetOrgId, tx));
-				const currentYear = getClinicWallClockParts(new Date(), tz).year;
-				const batchNumber =
-					(item.batchNumber || item.lotNumber || "").trim() ||
-					`LOT-${currentYear}-${Date.now().toString().slice(-4)}`;
-				const expirationDate =
-					normalizeDateToIso(item.expirationDate) || getDefaultExpirationDate();
-				const manufactureDate = normalizeDateToIso(item.manufactureDate);
+				// PG18 schema constraint: stock_batches.batch_number (text NOT NULL, no CHECK/UNIQUE)
+				// accepts "" without fabricating LOT-YYYY-xxxx; stock_batches.expiration_date (date NOT NULL)
+				// cannot store null/"" without DDL, so keep a timezone-aware fallback ONLY on stock_batches.
+				const batchNumberForStockTable = explicitBatchNumber ?? "";
+				const expirationDateForStockTable =
+					explicitExpirationDate ?? getDefaultExpirationDate(3, clinicTz, receiptNow);
 
 				// 3. Создаем партию FEFO в stock_batches
 				const [createdBatch] = await tx
@@ -288,8 +292,8 @@ export const handleAcceptanceWaybillRequest = async (
 						organizationId: targetOrgId,
 						warehouseId: data.warehouseId ?? null,
 						inventoryItemId: targetItemId,
-						batchNumber,
-						expirationDate,
+						batchNumber: batchNumberForStockTable,
+						expirationDate: expirationDateForStockTable,
 						manufactureDate: manufactureDate ?? null,
 						initialQty: String(effectiveReceivedQty),
 						remainingQty: String(remainingInBatch),
@@ -306,8 +310,13 @@ export const handleAcceptanceWaybillRequest = async (
 					? calculatedNewStock
 					: effectiveReceivedQty;
 				const shouldUpdateCardDate =
-					!existingItem.expirationDate ||
-					expirationDate < existingItem.expirationDate;
+					explicitExpirationDate !== null &&
+					(!existingItem.expirationDate ||
+						explicitExpirationDate < existingItem.expirationDate);
+				const nextCardExpirationDate = shouldUpdateCardDate
+					? explicitExpirationDate
+					: existingItem.expirationDate;
+				const nextCardLotNumber = explicitBatchNumber ?? existingItem.lotNumber;
 
 				await tx
 					.update(inventoryItems)
@@ -318,10 +327,10 @@ export const handleAcceptanceWaybillRequest = async (
 						pricePerUnit: String(effectivePricePerUnitRub),
 						unitCostKopecks: BigInt(effectiveUnitPriceKopecks),
 						pricePerUnitKopecks: BigInt(effectiveUnitPriceKopecks),
-						...(shouldUpdateCardDate ? { expirationDate } : {}),
+						...(shouldUpdateCardDate ? { expirationDate: explicitExpirationDate } : {}),
 						...(item.barcode ? { barcode: item.barcode.trim() } : {}),
 						...(item.sku ? { sku: item.sku.trim() } : {}),
-						lotNumber: batchNumber,
+						...(explicitBatchNumber !== null ? { lotNumber: explicitBatchNumber } : {}),
 						updatedAt: new Date(),
 					})
 					.where(
@@ -341,16 +350,17 @@ export const handleAcceptanceWaybillRequest = async (
 					pricePerUnit: String(effectivePricePerUnitRub),
 					unitCostKopecks: BigInt(effectiveUnitPriceKopecks),
 					pricePerUnitKopecks: BigInt(effectiveUnitPriceKopecks),
-					expirationDate: shouldUpdateCardDate ? expirationDate : existingItem.expirationDate,
+					expirationDate: nextCardExpirationDate,
 					barcode: item.barcode ? item.barcode.trim() : existingItem.barcode,
 					sku: item.sku ? item.sku.trim() : existingItem.sku,
-					lotNumber: batchNumber,
+					lotNumber: nextCardLotNumber,
 					updatedAt: new Date(),
 				};
 				preloadedById.set(refreshedItem.id, refreshedItem);
 				preloadedByName.set(refreshedItem.name.toLowerCase().trim(), refreshedItem);
 
 				// 5. Фиксируем транзакцию прихода в inventory_transactions
+				const batchNoteSuffix = explicitBatchNumber ? ` • Партия ${explicitBatchNumber}` : "";
 				await tx.insert(inventoryTransactions).values({
 					organizationId: targetOrgId,
 					itemId: targetItemId,
@@ -362,7 +372,7 @@ export const handleAcceptanceWaybillRequest = async (
 					unitCostKopecks: BigInt(effectiveUnitPriceKopecks),
 					transactionType: "receipt",
 					isOverdraft: false,
-					notes: `Накладная №${data.waybillNumber} от ${data.supplierName}${data.supplierInn ? ` (ИНН ${data.supplierInn})` : ""} • Партия ${batchNumber} [FEFO]`,
+					notes: `Накладная №${data.waybillNumber} от ${data.supplierName}${data.supplierInn ? ` (ИНН ${data.supplierInn})` : ""}${batchNoteSuffix} [FEFO]`,
 					metadata: {
 						idempotencyKey: idempotencyKey ?? null,
 						waybillNumber: data.waybillNumber,
@@ -371,8 +381,8 @@ export const handleAcceptanceWaybillRequest = async (
 						receiptDate: data.receiptDate,
 						warehouseId: data.warehouseId ?? null,
 						warehouseName: data.warehouseName?.trim() || "",
-						batchNumber,
-						expirationDate,
+						batchNumber: explicitBatchNumber,
+						expirationDate: explicitExpirationDate,
 						itemUnit: item.unit ?? existingItem.unit ?? "шт",
 						packageMultiplier: multiplier,
 						vatRate: item.vatRate ?? 0,
@@ -384,8 +394,8 @@ export const handleAcceptanceWaybillRequest = async (
 					inventoryItemId: targetItemId,
 					name: existingItem.name,
 					batchId: createdBatch?.id,
-					batchNumber,
-					expirationDate,
+					batchNumber: batchNumberForStockTable,
+					expirationDate: explicitExpirationDate,
 					quantity: item.quantity,
 					remainingInBatch,
 					previousStock: currentStock,
@@ -430,8 +440,12 @@ export const handleAcceptanceWaybillRequest = async (
 						unitPriceKopecks: BigInt(unitKopecks),
 						vatRate: it.vatRate || 0,
 						lineTotalKopecks: BigInt(lineCost),
-						batchNumber: processed?.batchNumber ?? it.batchNumber ?? null,
-						expirationDate: processed?.expirationDate ?? it.expirationDate ?? null,
+						batchNumber:
+							(processed?.batchNumber || "").trim() ||
+							(it.batchNumber || it.lotNumber || "").trim() ||
+							null,
+						expirationDate:
+							processed?.expirationDate ?? normalizeDateToIso(it.expirationDate),
 					};
 				});
 				if (invoiceItemInserts.length > 0) {

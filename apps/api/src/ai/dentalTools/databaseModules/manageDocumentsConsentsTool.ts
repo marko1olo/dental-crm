@@ -6,6 +6,10 @@
 
 import { createHash, randomUUID } from "node:crypto";
 import type { DocumentKind } from "@dental/shared";
+import {
+	addCalendarMonthsInClinicTz,
+	resolveClinicTimeZone,
+} from "@dental/shared/time/clinicTime";
 import { and, desc, eq, ilike, isNull, or } from "drizzle-orm";
 import { z } from "zod";
 import {
@@ -16,6 +20,7 @@ import {
 import { settleRefundedPaymentsForPatient } from "../../../documents/refundSettlement.js";
 import { clinicalDocKinds } from "../../../routes/documents/query.js";
 import { evaluateClinicalAccess } from "../../../security/medicalSecrecyWarden.js";
+import { clinicTimeZone } from "../../../services/reports/managerReports/timezone.js";
 import {
 	documentTemplateCategories,
 	documentTemplates,
@@ -437,9 +442,13 @@ export async function handleManageDocumentsConsents(
 					.where(and(eq(patients.id, patientId), eq(patients.organizationId, orgId)))
 					.limit(1);
 				if (!pat) return buildNotFoundOutcome("Пациент не найден в текущей клинике.");
+				const tz = resolveClinicTimeZone(
+					context.clinicTimezone ??
+						context.uiContext?.clinicTimezone ??
+						(await clinicTimeZone(orgId, tx)),
+				);
 				const now = new Date();
-				const expiresAt = new Date(now);
-				expiresAt.setMonth(expiresAt.getMonth() + args.warrantyMonths);
+				const expiresAt = addCalendarMonthsInClinicTz(now, args.warrantyMonths, tz);
 				const certNumber = `WR-${now.getUTCFullYear()}-${randomUUID().slice(0, 8).toUpperCase()}`;
 				const sha = createHash("sha256")
 					.update(JSON.stringify({ orgId, patientId, certNumber, items: args.items }))

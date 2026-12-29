@@ -3,6 +3,14 @@
  * @description Минимальный детерминированный парсер 5-полевых cron-выражений без внешних зависимостей.
  */
 
+import {
+	DEFAULT_CLINIC_TIMEZONE,
+	addCalendarMonthsYmd,
+	getClinicDayBoundsUtc,
+	getClinicWallClockParts,
+	resolveClinicTimeZone,
+} from "@dental/shared/time/clinicTime";
+
 export interface ParsedCronSchedule {
 	readonly minutes: ReadonlySet<number>;
 	readonly hours: ReadonlySet<number>;
@@ -73,33 +81,40 @@ export function parseCronExpression(expr: string): ParsedCronSchedule | null {
 	return { minutes, hours, daysOfMonth, months, daysOfWeek };
 }
 
-export function computeNextCronFireMs(parsed: ParsedCronSchedule, afterMs: number): number | null {
-	const cursor = new Date(afterMs);
-	cursor.setSeconds(0, 0);
-	cursor.setMinutes(cursor.getMinutes() + 1);
+export function computeNextCronFireMs(
+	parsed: ParsedCronSchedule,
+	afterMs: number,
+	timeZone: string = DEFAULT_CLINIC_TIMEZONE,
+): number | null {
+	if (!Number.isFinite(afterMs)) return null;
+	const tz = resolveClinicTimeZone(timeZone);
+	const startMs = Math.floor(afterMs / 60_000) * 60_000 + 60_000;
+	const maxCursorMs = startMs + 366 * 24 * 60 * 60_000;
+	let cursorMs = startMs;
 
 	const MAX_MINUTES_SCAN = 366 * 24 * 60;
-	for (let i = 0; i < MAX_MINUTES_SCAN; i += 1) {
-		const month = cursor.getMonth() + 1;
-		if (!parsed.months.has(month)) {
-			cursor.setMonth(cursor.getMonth() + 1, 1);
-			cursor.setHours(0, 0, 0, 0);
+	for (let i = 0; i < MAX_MINUTES_SCAN && cursorMs <= maxCursorMs; i += 1) {
+		const wall = getClinicWallClockParts(cursorMs, tz);
+		const curYmd = `${String(wall.year).padStart(4, "0")}-${String(wall.month).padStart(2, "0")}-${String(wall.day).padStart(2, "0")}`;
+		if (!parsed.months.has(wall.month)) {
+			const nextMonthFirstYmd = `${addCalendarMonthsYmd(curYmd, 1).slice(0, 7)}-01`;
+			cursorMs = getClinicDayBoundsUtc(nextMonthFirstYmd, tz).startUtc.getTime();
 			continue;
 		}
-		if (!parsed.daysOfMonth.has(cursor.getDate()) || !parsed.daysOfWeek.has(cursor.getDay())) {
-			cursor.setDate(cursor.getDate() + 1);
-			cursor.setHours(0, 0, 0, 0);
+		if (!parsed.daysOfMonth.has(wall.day) || !parsed.daysOfWeek.has(wall.weekday)) {
+			cursorMs = getClinicDayBoundsUtc(curYmd, tz).endUtc.getTime();
 			continue;
 		}
-		if (!parsed.hours.has(cursor.getHours())) {
-			cursor.setHours(cursor.getHours() + 1, 0, 0, 0);
+		if (!parsed.hours.has(wall.hour)) {
+			const minutesToNextHour = Math.max(1, 60 - wall.minute);
+			cursorMs += minutesToNextHour * 60_000;
 			continue;
 		}
-		if (!parsed.minutes.has(cursor.getMinutes())) {
-			cursor.setMinutes(cursor.getMinutes() + 1, 0, 0);
+		if (!parsed.minutes.has(wall.minute)) {
+			cursorMs += 60_000;
 			continue;
 		}
-		return cursor.getTime();
+		return cursorMs;
 	}
 	return null;
 }

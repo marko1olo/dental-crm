@@ -5,6 +5,10 @@ import {
 	type ScanInstallImplantBody,
 	type UpdateImplantCheckpointBody,
 } from "@dental/shared";
+import {
+	addCalendarMonthsInClinicTz,
+	resolveClinicTimeZone,
+} from "@dental/shared/time/clinicTime";
 import type {
 	ImplantOsseointegrationCheckpoint,
 	PatientImplantPassport,
@@ -72,9 +76,14 @@ export function buildWarrantyCertificateSpec(params: {
 	resolvedSerial: string | null;
 	warrantyMonths: number;
 	now: Date;
+	timeZone?: string | null | undefined;
 }): WarrantyCertificateSpec {
-	const expiresAt = new Date(params.now.getTime());
-	expiresAt.setMonth(expiresAt.getMonth() + params.warrantyMonths);
+	const tz = resolveClinicTimeZone(params.timeZone);
+	const expiresAt = addCalendarMonthsInClinicTz(
+		params.now,
+		params.warrantyMonths,
+		tz,
+	);
 	const certNum = `IMP-${params.resolvedLot.slice(0, 8)}-${randomBytes(3).toString("hex").toUpperCase()}`;
 	const itemsJson = {
 		kind: "implant_passport" as const,

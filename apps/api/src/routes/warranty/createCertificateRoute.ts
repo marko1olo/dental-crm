@@ -1,11 +1,16 @@
 import type { FastifyInstance } from "fastify";
 import { eq } from "drizzle-orm";
 import { generateUuidV7 } from "@dental/shared";
+import {
+	addCalendarMonthsInClinicTz,
+	resolveClinicTimeZone,
+} from "@dental/shared/time/clinicTime";
 import { defineTenantMutation } from "../../core/routeFactories.js";
 import { onTenantTxCommit } from "../../db/rls.js";
 import { patientRecalls, warrantyCertificates } from "../../db/schema.js";
 import { wsBroker } from "../../services/websocketBroker.js";
 import { ensureInitialWarrantyCheckupCycleInTx } from "../../services/medlegal/warrantyCycleService.js";
+import { clinicTimeZone } from "../../services/reports/managerReports/timezone.js";
 import { createCertificateBodySchema } from "./types.js";
 
 class CrossTenantCertificateConflictError extends Error {
@@ -56,13 +61,17 @@ export function registerCreateCertificateRoute(app: FastifyInstance) {
 			const data = parsed.data;
 			const issuedAtDate = data.issuedAt ? new Date(data.issuedAt) : new Date();
 
-			// Точное календарное добавление месяцев без потери дней
+			// Точное календарное добавление месяцев в часовом поясе клиники без потери дней
 			let expiresAtDate: Date;
 			if (data.expiresAt) {
 				expiresAtDate = new Date(data.expiresAt);
 			} else {
-				expiresAtDate = new Date(issuedAtDate.getTime());
-				expiresAtDate.setMonth(expiresAtDate.getMonth() + data.warrantyMonths);
+				const tz = resolveClinicTimeZone(await clinicTimeZone(organizationId, tx));
+				expiresAtDate = addCalendarMonthsInClinicTz(
+					issuedAtDate,
+					data.warrantyMonths,
+					tz,
+				);
 			}
 
 			const nextRecallDate = data.nextRecallDate
