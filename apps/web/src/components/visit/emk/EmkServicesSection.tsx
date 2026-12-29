@@ -263,7 +263,7 @@ export function EmkServicesSection({
 					patientName={activePatient?.fullName}
 					patientPhone={activePatient?.phone || undefined}
 					patientDepositRub={activePatient?.balanceRub}
-					doctorName={activeDoctorName || "Врач-стоматолог"}
+					doctorName={activeDoctorName || ""}
 					clinicLegalName={clinicLegalName}
 				/>
 			</div>

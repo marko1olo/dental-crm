@@ -526,9 +526,10 @@ describe("Package 4: CBCT Darkroom UI patient binding, compact header & mobile 4
 				volume: null,
 			}),
 		);
-		assert.ok(v3dHtml.includes("Ожидаем 3D-объём"));
-		assert.equal(v3dHtml.includes("Ожидаем 3D-объём…"), false);
-		assert.equal(v3dHtml.includes("Ожидаем 3D-объём..."), false);
+		assert.ok(v3dHtml.includes("Готовим 3D-объём"));
+		assert.equal(v3dHtml.includes("Ожидаем 3D-объём"), false);
+		assert.equal(v3dHtml.includes("Готовим 3D-объём…"), false);
+		assert.equal(v3dHtml.includes("Готовим 3D-объём..."), false);
 	});
 });
 

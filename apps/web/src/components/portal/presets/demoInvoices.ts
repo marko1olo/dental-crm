@@ -30,7 +30,7 @@ export const SAMPLE_FISCAL_RECEIPT_1: FiscalReceipt54Fz = {
 			toothFdi: "1.6",
 		},
 		{
-			code804n: "A16.07.002.001",
+			code804n: "B01.003.004.005",
 			titleRu: "Анестезия инфильтрационная артикаином 4% (1:100 000, 1,7 мл)",
 			quantity: 1,
 			priceRub: 1200,
@@ -57,7 +57,7 @@ export const SAMPLE_PORTAL_INVOICES: PortalInvoiceItem[] = [
 		items: [
 			{ code: "A16.07.030.002", titleRu: "Обработка 3 каналов машинными Ni-Ti файлами", quantity: 1, priceRub: 8500, totalRub: 8500, toothFdi: "1.6" },
 			{ code: "A16.07.008", titleRu: "Обтурация каналов термопластичной гуттаперчей", quantity: 1, priceRub: 4800, totalRub: 4800, toothFdi: "1.6" },
-			{ code: "A16.07.002.001", titleRu: "Анестезия артикаином 4% (1:100 000)", quantity: 1, priceRub: 1200, totalRub: 1200, toothFdi: "1.6" },
+			{ code: "B01.003.004.005", titleRu: "Анестезия артикаином 4% (1:100 000)", quantity: 1, priceRub: 1200, totalRub: 1200, toothFdi: "1.6" },
 		],
 	},
 	{
@@ -71,8 +71,8 @@ export const SAMPLE_PORTAL_INVOICES: PortalInvoiceItem[] = [
 		remainingAmountRub: 28000,
 		status: "unpaid",
 		items: [
-			{ code: "A16.07.004.001", titleRu: "Восстановление зуба коронкой из многослойного диоксида циркония", quantity: 1, priceRub: 25000, totalRub: 25000, toothFdi: "1.6" },
-			{ code: "A16.07.004.002", titleRu: "Цифровое интраоральное 3D-сканирование челюстей", quantity: 1, priceRub: 3000, totalRub: 3000, toothFdi: "1.6" },
+			{ code: "A16.07.004.002", titleRu: "Восстановление зуба коронкой из многослойного диоксида циркония", quantity: 1, priceRub: 25000, totalRub: 25000, toothFdi: "1.6" },
+			{ code: "A02.07.010", titleRu: "Цифровое интраоральное 3D-сканирование челюстей", quantity: 1, priceRub: 3000, totalRub: 3000, toothFdi: "1.6" },
 		],
 	},
 	{
@@ -88,8 +88,8 @@ export const SAMPLE_PORTAL_INVOICES: PortalInvoiceItem[] = [
 		paymentMethod: "pos",
 		paidAtIso: "2026-08-14T14:50:00+03:00",
 		items: [
-			{ code: "A16.07.002.002", titleRu: "Восстановление зуба светоотверждаемым композитом (II класс)", quantity: 1, priceRub: 5600, totalRub: 5600, toothFdi: "2.4" },
-			{ code: "A16.07.002.001", titleRu: "Анестезия инфильтрационная (артикаин 4%, 1:200 000)", quantity: 1, priceRub: 1200, totalRub: 1200, toothFdi: "2.4" },
+			{ code: "A16.07.002.011", titleRu: "Восстановление зуба светоотверждаемым композитом (II класс)", quantity: 1, priceRub: 5600, totalRub: 5600, toothFdi: "2.4" },
+			{ code: "B01.003.004.005", titleRu: "Анестезия инфильтрационная (артикаин 4%, 1:200 000)", quantity: 1, priceRub: 1200, totalRub: 1200, toothFdi: "2.4" },
 		],
 	},
 ];

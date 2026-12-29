@@ -270,6 +270,17 @@ describe("Red Team Inquisition: Dental Clinical Voice Dictation Parser (Mandate 
 			assert.strictEqual(procs.length, 1);
 			assert.strictEqual(procs[0]?.serviceCode || procs[0]?.code804n, "A16.07.020");
 		});
+
+		it("maps periostotomy to A16.07.011 (never A16.07.019 periodontal splinting)", () => {
+			const procs = extractDentalProcedures("вскрытие абсцесса, периостотомия, послабляющий разрез", 36);
+			const periostotomy = procs.find((p) => p.name.toLowerCase().includes("периостотомия"));
+			assert.ok(periostotomy, "Должна распознаваться периостотомия");
+			assert.strictEqual(periostotomy.serviceCode, "A16.07.011");
+			assert.strictEqual(periostotomy.regulatoryCode, "A16.07.011");
+			assert.strictEqual(periostotomy.code804n, "A16.07.011");
+			assert.equal(periostotomy.serviceCode, "A16.07.011");
+			assert.notStrictEqual(periostotomy.serviceCode, "A16.07.019");
+		});
 	});
 
 	describe("6. SOAP Medical Card Visit Diary Generation", () => {

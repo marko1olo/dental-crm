@@ -225,6 +225,12 @@ describe("Omnichannel Messengers Overview & Token Security Master Hub", { concur
 		const waWaba = body.channels.find((c: any) => c.id === "wa_waba");
 		assert.equal(waWaba.status, "connected", "WA WABA должен иметь статус connected");
 		assert.equal(waWaba.statusColor, "green");
+
+		// MAX Мессенджер должен называться без «by 1C»
+		const maxBot = body.channels.find((c: any) => c.id === "max_bot");
+		assert.ok(maxBot, "Канал max_bot должен присутствовать в overview");
+		assert.equal(maxBot.title, "MAX Мессенджер");
+		assert.equal(maxBot.title.includes("1C"), false);
 	});
 
 	// =========================================================================

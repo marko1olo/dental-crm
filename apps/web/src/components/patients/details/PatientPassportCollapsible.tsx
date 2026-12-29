@@ -68,7 +68,7 @@ export function PatientPassportCollapsible({
 						variant="primary"
 						type="button"
 						onClick={savePatientAdministrativeProfile}
-						disabled={patientAdministrativeProfileSaveState === "saving"}
+						loading={patientAdministrativeProfileSaveState === "saving"}
 						data-testid="patient-admin-save-btn"
 						leftIcon={<ShieldCheck size={16} aria-hidden="true" />}
 					>

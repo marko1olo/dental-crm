@@ -35,12 +35,12 @@ export const SAMPLE_PORTAL_TREATMENT_PLAN: PortalTreatmentPlan = {
 					priceRub: 4800, status: "completed", doctorName: "Д-р Смирнов А. П.",
 				},
 				{
-					id: "proc-1-3", serviceCode: "A16.07.002.002", toothFdi: "2.4",
+					id: "proc-1-3", serviceCode: "A16.07.002.011", toothFdi: "2.4",
 					nameRu: "Эстетическая реставрация зуба 2.4 нанокомпозитом",
 					priceRub: 6800, status: "completed", doctorName: "Д-р Смирнов А. П.",
 				},
 				{
-					id: "proc-1-4", serviceCode: "A16.07.002.001", toothFdi: "1.6, 2.4",
+					id: "proc-1-4", serviceCode: "B01.003.004.005", toothFdi: "1.6, 2.4",
 					nameRu: "Анестезия инфильтрационная (артикаин 4%, 2 карпулы)",
 					priceRub: 1200, status: "completed", doctorName: "Д-р Смирнов А. П.",
 				},
@@ -59,12 +59,12 @@ export const SAMPLE_PORTAL_TREATMENT_PLAN: PortalTreatmentPlan = {
 			targetDateRu: "Сентябрь 2026",
 			procedures: [
 				{
-					id: "proc-2-1", serviceCode: "A16.07.004.002", toothFdi: "1.6",
+					id: "proc-2-1", serviceCode: "A02.07.010", toothFdi: "1.6",
 					nameRu: "Оптический 3D-скан челюстей",
 					priceRub: 3000, status: "in_progress", doctorName: "Д-р Миронова Е. С.",
 				},
 				{
-					id: "proc-2-2", serviceCode: "A16.07.004.001", toothFdi: "1.6",
+					id: "proc-2-2", serviceCode: "A16.07.004.002", toothFdi: "1.6",
 					nameRu: "Коронка из многослойного диоксида циркония (CAD/CAM)",
 					priceRub: 25000, status: "planned", doctorName: "Д-р Миронова Е. С.",
 				},

@@ -76,6 +76,7 @@ describe("Patient Profile Save Autonomy & Non-blocking Guidance", () => {
 		const btnMatch = savingHtml.match(/<button[^>]*data-testid="patient-admin-save-btn"[^>]*>/);
 		assert.ok(btnMatch);
 		assert.equal(hasDisabledButtonAttr(btnMatch[0]), false);
+		assert.ok(btnMatch[0].includes('aria-busy="true"'));
 	});
 
 	it("3. executePatientCoreSaveAutonomy handles empty patient safely", async () => {

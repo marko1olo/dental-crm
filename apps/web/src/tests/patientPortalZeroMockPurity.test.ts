@@ -40,6 +40,7 @@ import {
 } from "../components/portal/patientPortalPresets.js";
 
 import { createDefaultHealthyAdultTeeth } from "../components/portal/patientCabinet/patientDentalFormulaEngine.js";
+import { SAMPLE_FISCAL_RECEIPT_1 } from "../components/portal/presets/demoInvoices.js";
 import { PatientCabinetModal } from "../components/portal/patientCabinet/PatientCabinetModal.js";
 import { TelegramPatientPortalCabinet } from "../components/portal/telegramMiniApp/TelegramPatientPortalCabinet.js";
 import { TelegramMiniAppBooking } from "../components/portal/telegramMiniApp/TelegramMiniAppBooking.js";
@@ -160,5 +161,49 @@ describe("Patient Portal & Booking Zero-Mock Production Purity (Mandates 8c, 8f,
 		assert.equal(html.includes("Снимки отсутствуют"), true, "Imaging tab must show 'Снимки отсутствуют' empty card");
 		assert.equal(html.includes("После проведения радиовизиографии или КТ"), true, "Must explain to patient that scans will appear after diagnostics");
 		assert.equal(html.includes("scan-rvg-16"), false, "Must not leak demo RVG scan in production");
+	});
+
+	it("Gate 7: Demo portal invoices, receipt, and treatment plan use accurate Order 804n service codes", () => {
+		const receiptAnes = SAMPLE_FISCAL_RECEIPT_1.items.filter((i) => i.titleRu.toLowerCase().includes("анестез"));
+		assert.ok(receiptAnes.length > 0);
+		for (const item of receiptAnes) {
+			assert.equal(item.code804n, "B01.003.004.005");
+		}
+
+		for (const inv of SAMPLE_PORTAL_INVOICES) {
+			for (const item of inv.items) {
+				const title = item.titleRu.toLowerCase();
+				if (title.includes("анестез")) {
+					assert.equal(item.code, "B01.003.004.005", `Anesthesia must not use filling code: ${item.titleRu}`);
+				}
+				if (title.includes("3d-скан") || title.includes("3d скан")) {
+					assert.equal(item.code, "A02.07.010", `3D scan must not use crown code: ${item.titleRu}`);
+				}
+				if (title.includes("светоотверждаем") || title.includes("нанокомпозит")) {
+					assert.equal(item.code, "A16.07.002.011", `Light-cured composite must use A16.07.002.011: ${item.titleRu}`);
+				}
+				if (title.includes("диоксида циркония")) {
+					assert.equal(item.code, "A16.07.004.002", `Zirconia crown must match metal-free crown code: ${item.titleRu}`);
+				}
+			}
+		}
+
+		for (const stage of SAMPLE_PORTAL_TREATMENT_PLAN.stages) {
+			for (const proc of stage.procedures) {
+				const name = proc.nameRu.toLowerCase();
+				if (name.includes("анестез")) {
+					assert.equal(proc.serviceCode, "B01.003.004.005");
+				}
+				if (name.includes("3d-скан") || name.includes("3d скан")) {
+					assert.equal(proc.serviceCode, "A02.07.010");
+				}
+				if (name.includes("нанокомпозит")) {
+					assert.equal(proc.serviceCode, "A16.07.002.011");
+				}
+				if (name.includes("диоксида циркония")) {
+					assert.equal(proc.serviceCode, "A16.07.004.002");
+				}
+			}
+		}
 	});
 });

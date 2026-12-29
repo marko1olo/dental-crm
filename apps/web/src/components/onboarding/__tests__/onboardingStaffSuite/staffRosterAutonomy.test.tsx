@@ -42,8 +42,9 @@ describe("Onboarding & Settings Staff Roster Autonomy (Mandate 8e)", () => {
 				}),
 			),
 		);
-		assert.ok(settingsHtml.includes('aria-label="Добавить сотрудника"'));
-		assert.ok(!settingsHtml.includes('aria-label="Добавить сотрудника" disabled'));
+		assert.ok(settingsHtml.includes('aria-label="Открыть раздел Команда и права"'));
+		assert.ok(settingsHtml.includes("Вкладка «Команда и права»"));
+		assert.ok(!settingsHtml.includes('aria-label="Открыть раздел Команда и права" disabled'));
 	});
 
 	it("2. Staff touch targets in Settings meet Apple HIG >= 44px", () => {

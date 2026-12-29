@@ -177,10 +177,10 @@ export async function getMessengersOverviewHandler({ tx, organizationId: orgId, 
 			configTab: "whatsapp",
 			updatedAt: waWaba?.updatedAt?.toISOString() || null,
 		},
-		// 7. MAX (1C)
+		// 7. MAX Мессенджер
 		{
 			id: "max_bot",
-			title: "MAX by 1C",
+			title: "MAX Мессенджер",
 			shortBadge: "MAX",
 			channel: "max" as const,
 			type: "bot" as const,

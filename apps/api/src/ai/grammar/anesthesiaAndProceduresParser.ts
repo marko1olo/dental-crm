@@ -405,7 +405,7 @@ const CANONICAL_MANIPULATIONS: readonly ManipulationRule[] = [
 		],
 	},
 	{
-		serviceCode: "A16.07.019",
+		serviceCode: "A16.07.011",
 		name: "Вскрытие поднадкостничного очага воспаления (периостотомия)",
 		category: "surgery",
 		patterns: [

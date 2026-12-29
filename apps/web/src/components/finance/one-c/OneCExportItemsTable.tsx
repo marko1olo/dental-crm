@@ -59,7 +59,7 @@ const ONE_C_COLUMNS: readonly DenteVirtualColumn<IndexedOneCItem>[] = [
 		header: "Цена",
 		align: "right",
 		widthClass: "w-28",
-		render: (row) => <DenteMoney kopecks={row.priceKopecks} size="xs" />,
+		render: (row) => <DenteMoney kopecks={row.priceKopecks} showKopecks size="xs" />,
 	},
 	{
 		key: "discount",
@@ -68,7 +68,7 @@ const ONE_C_COLUMNS: readonly DenteVirtualColumn<IndexedOneCItem>[] = [
 		widthClass: "w-24",
 		render: (row) =>
 			row.discKopecks > 0 ? (
-				<DenteMoney kopecks={-row.discKopecks} showSign size="xs" emphasize="muted" />
+				<DenteMoney kopecks={-row.discKopecks} showSign showKopecks size="xs" emphasize="muted" />
 			) : (
 				<span className="text-[var(--muted)]">—</span>
 			),
@@ -78,7 +78,7 @@ const ONE_C_COLUMNS: readonly DenteVirtualColumn<IndexedOneCItem>[] = [
 		header: "Сумма",
 		align: "right",
 		widthClass: "w-28",
-		render: (row) => <DenteMoney kopecks={row.totalKopecks} size="xs" emphasize="positive" />,
+		render: (row) => <DenteMoney kopecks={row.totalKopecks} showKopecks size="xs" emphasize="positive" />,
 	},
 	{
 		key: "vat",
@@ -114,7 +114,7 @@ export const OneCExportItemsTable: React.FC<OneCExportItemsTableProps> = ({
 					<div className="p-3 rounded-xl border border-[var(--line)] bg-[var(--paper)] space-y-1.5 text-xs">
 						<div className="flex items-start justify-between gap-2">
 							<span className="font-semibold text-[var(--ink)]">{row.item.name}</span>
-							<DenteMoney kopecks={row.totalKopecks} size="sm" emphasize="positive" />
+							<DenteMoney kopecks={row.totalKopecks} showKopecks size="sm" emphasize="positive" />
 						</div>
 						<div className="flex items-center justify-between gap-2 text-[var(--muted)]">
 							<span>{row.item.toothNumber ? `Зуб ${row.item.toothNumber} · ` : ""}{row.qty} шт.</span>
@@ -126,7 +126,7 @@ export const OneCExportItemsTable: React.FC<OneCExportItemsTableProps> = ({
 			<div className="flex items-center justify-between gap-3 px-4 py-3 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] text-xs font-bold">
 				<span className="text-[var(--ink)]">Итого к выгрузке в 1С:</span>
 				<div className="flex items-center gap-3">
-					<DenteMoney kopecks={rublesToKopecks(calculatedTotalRub)} size="sm" emphasize="positive" />
+					<DenteMoney kopecks={rublesToKopecks(calculatedTotalRub)} showKopecks size="sm" emphasize="positive" />
 					<DenteBadge tone="neutral">Без НДС</DenteBadge>
 				</div>
 			</div>
