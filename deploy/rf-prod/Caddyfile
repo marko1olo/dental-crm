@@ -67,6 +67,40 @@
 	}
 }
 
+# Scoped iframe headers ONLY for chromeless public booking embeds (/embed, /embed/*).
+# Uses defer to strip X-Frame-Options and override CSP set at site/upstream level without relaxing CRM routes.
+(dente_embed_security_headers) {
+	header {
+		defer
+		-X-Frame-Options
+		-Cross-Origin-Embedder-Policy
+		-Cross-Origin-Opener-Policy
+		Cross-Origin-Resource-Policy "cross-origin"
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://app.dentecrm.ru https://portal.dentecrm.ru; media-src 'self' blob:; worker-src 'self' blob:; object-src 'none'; frame-ancestors {$DENTE_EMBED_FRAME_ANCESTORS:'self' https:}; base-uri 'self'; form-action 'self'"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "microphone=(), camera=(), geolocation=(), payment=()"
+		-Server
+	}
+}
+
+# Isolated sandbox embed headers for demo.dentecrm.ru (/embed, /embed/*).
+(dente_demo_embed_security_headers) {
+	header {
+		defer
+		-X-Frame-Options
+		-Cross-Origin-Embedder-Policy
+		-Cross-Origin-Opener-Policy
+		Cross-Origin-Resource-Policy "cross-origin"
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://demo.dentecrm.ru; media-src 'self' blob:; worker-src 'self' blob:; object-src 'none'; frame-ancestors {$DENTE_EMBED_FRAME_ANCESTORS:'self' https:}; base-uri 'self'; form-action 'self'"
+		X-Content-Type-Options "nosniff"
+		X-Robots-Tag "noindex, nofollow"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "microphone=(), camera=(), geolocation=(), payment=()"
+		-Server
+	}
+}
+
 # ------------------------------------------------------------------------------
 # 1. PRIMARY CLINICAL WEB SPA + API (app.dentecrm.ru)
 # ------------------------------------------------------------------------------
@@ -156,6 +190,14 @@ app.dentecrm.ru {
 			header_up X-Real-IP {remote_host}
 			header_up X-Forwarded-Proto https
 		}
+	}
+
+	# Public embeddable booking widgets (/embed, /embed/*) — zero COEP/COOP, frame-ancestors unlocked
+	@app_embed_paths path /embed /embed/*
+	handle @app_embed_paths {
+		import dente_embed_security_headers
+		encode zstd gzip
+		reverse_proxy dente-web:80
 	}
 
 	# Clinical React 19 SPA static bundle (100% self-hosted assets + SharedArrayBuffer isolation)
@@ -324,6 +366,14 @@ portal.dentecrm.ru {
 			header_up X-Real-IP {remote_host}
 			header_up X-Forwarded-Proto https
 		}
+	}
+
+	# Public embeddable booking widgets (/embed, /embed/*) on portal domain
+	@portal_embed_paths path /embed /embed/*
+	handle @portal_embed_paths {
+		import dente_embed_security_headers
+		encode zstd gzip
+		reverse_proxy dente-web:80
 	}
 
 	handle {
@@ -623,6 +673,14 @@ demo.dentecrm.ru {
 			header_up X-Forwarded-Proto https
 			header_up X-Dente-Demo-Tenant "isolated-sandbox"
 		}
+	}
+
+	# Public embeddable booking widgets (/embed, /embed/*) on isolated demo sandbox
+	@demo_embed_paths path /embed /embed/*
+	handle @demo_embed_paths {
+		import dente_demo_embed_security_headers
+		encode zstd gzip
+		reverse_proxy {$DEMO_WEB_UPSTREAM:dente-web:80}
 	}
 
 	handle {

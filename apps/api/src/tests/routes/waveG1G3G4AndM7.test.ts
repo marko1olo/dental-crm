@@ -817,7 +817,7 @@ describe("Wave G1 (White-Label PWA, WebPush 0-PHI, APK, /demo) & M7 (Dual-Source
 		assert.equal(activeStaffSubs.length, 0);
 	});
 
-	it("G1.3 APK builder fails closed without PKCS12 keystore and queues after keystore upload", async () => {
+	it("G1.3 APK builder fails closed without PKCS12 keystore and never hangs in perpetual queued without external runner", async () => {
 		const missingRes = await app.inject({
 			method: "POST",
 			url: "/api/settings/mobile-app/build-apk",
@@ -841,16 +841,24 @@ describe("Wave G1 (White-Label PWA, WebPush 0-PHI, APK, /demo) & M7 (Dual-Source
 		});
 		assert.equal(ksRes.statusCode, 200);
 
-		const queuedRes = await app.inject({
+		const buildRes = await app.inject({
 			method: "POST",
 			url: "/api/settings/mobile-app/build-apk",
 			headers: { ...headersA, "content-type": "application/json" },
 			payload: JSON.stringify({ androidPackageId: "ru.alphadent.patient" }),
 		});
-		assert.equal(queuedRes.statusCode, 200);
-		const queuedData = getField(parseJsonBody(queuedRes.payload), "data");
-		assert.equal(getStringField(queuedData, "status"), "queued");
-		assert.ok(getStringField(queuedData, "specSha256"));
+		assert.equal(buildRes.statusCode, 200);
+		const buildData = getField(parseJsonBody(buildRes.payload), "data");
+		assert.equal(getStringField(buildData, "status"), "failed");
+		assert.match(
+			getStringField(buildData, "errorMessage") ?? "",
+			/сборочный сервис Android не подключён/i,
+		);
+		assert.match(
+			getStringField(buildData, "errorMessage") ?? "",
+			/веб-приложение клиники по ссылке \/p\//i,
+		);
+		assert.ok(getStringField(buildData, "specSha256"));
 	});
 
 	it("G3.1 manages ephemeral /demo session with 2h TTL and blocks PHI export", async () => {

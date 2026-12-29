@@ -89,6 +89,7 @@ function buildPublicPortalShellKey(route: PublicPortalRoute): string {
 		case "consent-sign":
 			return `public:${route.kind}:${route.token}`;
 		case "booking":
+		case "embed-booking":
 		case "kiosk":
 		case "cabinet":
 		case "tgapp":
@@ -106,9 +107,20 @@ export function resolveTopLevelShellState(
 	const search = location.search ?? "";
 	const hash = location.hash ?? "";
 	const candidateHash =
-		hash.startsWith("#/portal") || hash.startsWith("#/tgapp")
+		hash.startsWith("#/portal") ||
+		hash.startsWith("#/tgapp") ||
+		hash === "#/p" ||
+		hash.startsWith("#/p/") ||
+		hash === "#/embed" ||
+		hash.startsWith("#/embed/")
 			? hash
-			: pathname.startsWith("/portal") || pathname.startsWith("/booking/") || pathname.startsWith("/consent-sign/")
+			: pathname === "/p" ||
+				  pathname.startsWith("/p/") ||
+				  pathname === "/embed" ||
+				  pathname.startsWith("/embed/") ||
+				  pathname.startsWith("/portal") ||
+				  pathname.startsWith("/booking/") ||
+				  pathname.startsWith("/consent-sign/")
 				? `#${pathname}${search}`
 				: hash;
 	const publicRoute = publicPortalRouteFromHash(candidateHash);

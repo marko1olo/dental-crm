@@ -131,6 +131,9 @@ function normalizeSafeParentOrigin(rawCandidate: string | null | undefined): str
 		if (!isHttps && !isLocalHttp) {
 			return null;
 		}
+		if (parsed.hostname.includes("*")) {
+			return null;
+		}
 		return parsed.origin;
 	} catch (err: unknown) {
 		clientLogger.warn("[publicBookingEngine] Invalid embed parent origin URL", err);
@@ -138,19 +141,61 @@ function normalizeSafeParentOrigin(rawCandidate: string | null | undefined): str
 	}
 }
 
+function normalizeAllowedParentOrigins(
+	allowedOrigins: readonly string[] | undefined,
+): Set<string> | null {
+	if (allowedOrigins === undefined) return null;
+	const normalized = new Set<string>();
+	for (const candidate of allowedOrigins) {
+		const origin = normalizeSafeParentOrigin(candidate);
+		if (origin) normalized.add(origin);
+	}
+	return normalized;
+}
+
+function readParentOriginFromWindowLocation(): string | null {
+	if (typeof window === "undefined" || !window.location) return null;
+	const search = window.location.search ?? "";
+	if (search) {
+		const queryOrigin = new URLSearchParams(search).get("parentOrigin");
+		const safe = normalizeSafeParentOrigin(queryOrigin);
+		if (safe) return safe;
+	}
+	const hash = window.location.hash ?? "";
+	const qIdx = hash.indexOf("?");
+	if (qIdx >= 0) {
+		const hashOrigin = new URLSearchParams(hash.slice(qIdx + 1)).get("parentOrigin");
+		const safe = normalizeSafeParentOrigin(hashOrigin);
+		if (safe) return safe;
+	}
+	return null;
+}
+
 export function resolveEmbedParentOrigin(
 	explicitTargetOrigin?: string | null,
 	referrer?: string | null,
+	allowedOrigins?: readonly string[] | undefined,
 ): string | null {
-	const explicit = normalizeSafeParentOrigin(explicitTargetOrigin);
+	const allowlist = normalizeAllowedParentOrigins(allowedOrigins);
+	const accept = (origin: string | null): string | null => {
+		if (!origin) return null;
+		if (allowlist !== null && !allowlist.has(origin)) return null;
+		return origin;
+	};
+
+	const explicit = accept(normalizeSafeParentOrigin(explicitTargetOrigin));
 	if (explicit) return explicit;
+	if (referrer === undefined) {
+		const fromQuery = accept(readParentOriginFromWindowLocation());
+		if (fromQuery) return fromQuery;
+	}
 	const docReferrer =
 		referrer !== undefined
 			? referrer
 			: typeof document !== "undefined"
 				? document.referrer
 				: "";
-	return normalizeSafeParentOrigin(docReferrer);
+	return accept(normalizeSafeParentOrigin(docReferrer));
 }
 
 /**
@@ -158,12 +203,19 @@ export function resolveEmbedParentOrigin(
  */
 export function dispatchBookingCompletedMessage(
 	data: BookingReceiptData,
-	options?: { readonly targetOrigin?: string | null | undefined },
+	options?: {
+		readonly targetOrigin?: string | null | undefined;
+		readonly allowedOrigins?: readonly string[] | undefined;
+	},
 ): boolean {
 	if (typeof window === "undefined" || !window.parent || window.parent === window) {
 		return false;
 	}
-	const targetOrigin = resolveEmbedParentOrigin(options?.targetOrigin);
+	const targetOrigin = resolveEmbedParentOrigin(
+		options?.targetOrigin,
+		undefined,
+		options?.allowedOrigins,
+	);
 	if (!targetOrigin) {
 		clientLogger.warn(
 			"[publicBookingEngine] Skipping DENTE_BOOKING_COMPLETED postMessage: explicit targetOrigin or safe referrer is unavailable",
@@ -185,12 +237,18 @@ export function dispatchBookingCompletedMessage(
 	}
 }
 
+export interface EmbedMeasurableElement {
+	readonly scrollHeight: number;
+	getBoundingClientRect(): { readonly height: number };
+}
+
 /**
  * Observes embedded widget height via ResizeObserver (SSR-safe) and notifies only a verified parent origin.
  */
 export function observeEmbedFrameHeight(options?: {
-	readonly element?: HTMLElement | null | undefined;
+	readonly element?: (HTMLElement & EmbedMeasurableElement) | EmbedMeasurableElement | null | undefined;
 	readonly targetOrigin?: string | null | undefined;
+	readonly allowedOrigins?: readonly string[] | undefined;
 }): () => void {
 	if (
 		typeof window === "undefined" ||
@@ -201,7 +259,11 @@ export function observeEmbedFrameHeight(options?: {
 	) {
 		return () => {};
 	}
-	const targetOrigin = resolveEmbedParentOrigin(options?.targetOrigin);
+	const targetOrigin = resolveEmbedParentOrigin(
+		options?.targetOrigin,
+		undefined,
+		options?.allowedOrigins,
+	);
 	if (!targetOrigin) {
 		clientLogger.warn(
 			"[publicBookingEngine] Skipping ResizeObserver auto-height: explicit targetOrigin or safe referrer is unavailable",
@@ -210,7 +272,9 @@ export function observeEmbedFrameHeight(options?: {
 	}
 	const targetEl = options?.element ?? document.documentElement;
 	let lastHeight = -1;
+	let disposed = false;
 	const emitHeight = () => {
+		if (disposed) return;
 		const rawHeight = Math.max(
 			targetEl.scrollHeight,
 			Math.round(targetEl.getBoundingClientRect().height),
@@ -232,7 +296,14 @@ export function observeEmbedFrameHeight(options?: {
 		}
 	};
 	const observer = new ResizeObserver(emitHeight);
-	observer.observe(targetEl);
+	if (typeof Element !== "undefined" && targetEl instanceof Element) {
+		observer.observe(targetEl);
+	} else {
+		Reflect.apply(observer.observe, observer, [targetEl]);
+	}
 	emitHeight();
-	return () => observer.disconnect();
+	return () => {
+		disposed = true;
+		observer.disconnect();
+	};
 }

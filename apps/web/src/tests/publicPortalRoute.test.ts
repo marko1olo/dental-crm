@@ -15,10 +15,12 @@ import {
 	CONSENT_SIGN_PORTAL_PATH,
 	buildConsentSignPortalUrl,
 	buildWarrantyPortalUrl,
+	EMBED_BOOKING_PORTAL_PATH,
+	PATIENT_PWA_SLUG_PORTAL_PATH,
 	publicPortalRouteFromHash,
 } from "../lib/publicPortalRoute.js";
 import { parseTopLevelSurface } from "../router/routeResolver.js";
-import { PublicSurfaceRouter } from "../router/TopLevelSurfaceRouters.js";
+import { PublicSurfaceRouter, resolveTopLevelShellState } from "../router/TopLevelSurfaceRouters.js";
 import { AuthArtBackground } from "../components/auth/AuthArtBackground.js";
 
 /**
@@ -416,6 +418,135 @@ test("ссылка дистанционного подписания ИДС ра
 		assert.equal(consentSurface.token, token);
 		const cHtml = renderToStaticMarkup(React.createElement(PublicSurfaceRouter, { route: consentRoute }));
 		assert.equal(cHtml.includes("Загрузка страницы"), true);
+	}
+});
+
+test("маршруты PWA /p/:clinicSlug/ и embed /embed/:slug/booking разбираются и изолируются от входа сотрудников", () => {
+	assert.equal(PATIENT_PWA_SLUG_PORTAL_PATH, "/p/");
+	assert.equal(EMBED_BOOKING_PORTAL_PATH, "/embed/");
+
+	assert.deepEqual(publicPortalRouteFromHash("/p/smile-clinic"), {
+		kind: "cabinet",
+		organizationId: "smile-clinic",
+	});
+	assert.deepEqual(publicPortalRouteFromHash("/p/smile-clinic/"), {
+		kind: "cabinet",
+		organizationId: "smile-clinic",
+	});
+	assert.deepEqual(publicPortalRouteFromHash("/p/smile-clinic?utm_source=tg&tab=balance"), {
+		kind: "cabinet",
+		organizationId: "smile-clinic",
+	});
+	assert.deepEqual(publicPortalRouteFromHash("/p/smile-clinic/?tab=visits"), {
+		kind: "cabinet",
+		organizationId: "smile-clinic",
+	});
+	assert.deepEqual(publicPortalRouteFromHash("/p/smile-clinic/booking?source=pwa"), {
+		kind: "booking",
+		organizationId: "smile-clinic",
+	});
+	assert.deepEqual(publicPortalRouteFromHash("/p/smile-clinic/book/"), {
+		kind: "booking",
+		organizationId: "smile-clinic",
+	});
+	assert.deepEqual(publicPortalRouteFromHash("/p/"), {
+		kind: "cabinet",
+		organizationId: null,
+	});
+	assert.deepEqual(publicPortalRouteFromHash("#/p"), {
+		kind: "cabinet",
+		organizationId: null,
+	});
+	assert.deepEqual(publicPortalRouteFromHash("/p/%2e%2e/"), {
+		kind: "cabinet",
+		organizationId: null,
+	});
+	assert.deepEqual(
+		parseTopLevelSurface({ pathname: "/", search: "", hash: "#/p" }),
+		{ surface: "public_portal", kind: "patient_portal", slug: undefined },
+	);
+	assert.deepEqual(
+		parseTopLevelSurface({ pathname: "/", search: "", hash: "#/embed" }),
+		{ surface: "public_portal", kind: "booking", slug: undefined },
+	);
+	assert.deepEqual(
+		parseTopLevelSurface({ pathname: "/p/my-clinic", search: "?utm_source=tg&tab=balance", hash: "" }),
+		{ surface: "public_portal", kind: "patient_portal", slug: "my-clinic" },
+	);
+
+	const pwaBookingSurface = parseTopLevelSurface({
+		pathname: "/p/smile-clinic/booking",
+		search: "?source=pwa",
+		hash: "",
+	});
+	assert.deepEqual(pwaBookingSurface, {
+		surface: "public_portal",
+		kind: "booking",
+		slug: "smile-clinic",
+	});
+
+	const pwaSurface = parseTopLevelSurface({ pathname: "/p/smile-clinic/", search: "?tab=visits", hash: "" });
+	assert.deepEqual(pwaSurface, {
+		surface: "public_portal",
+		kind: "patient_portal",
+		slug: "smile-clinic",
+	});
+	const pwaShell = resolveTopLevelShellState(
+		{ pathname: "/p/smile-clinic/", search: "?tab=visits", hash: "" },
+		() => null,
+	);
+	assert.equal(pwaShell.kind, "public");
+	assert.equal(pwaShell.shellKey, "public:cabinet:smile-clinic");
+	if (pwaShell.kind === "public") {
+		const html = renderToStaticMarkup(React.createElement(PublicSurfaceRouter, { route: pwaShell.route }));
+		assert.equal(html.includes("Загрузка страницы"), true);
+	}
+
+	const orgUuid = "01930000-0000-7000-8000-000000000001";
+	assert.deepEqual(publicPortalRouteFromHash("/embed/smile-clinic/booking?parentOrigin=https://myclinic.ru"), {
+		kind: "embed-booking",
+		organizationId: "smile-clinic",
+	});
+	assert.deepEqual(publicPortalRouteFromHash(`/embed/booking/${orgUuid}`), {
+		kind: "embed-booking",
+		organizationId: orgUuid,
+	});
+	assert.deepEqual(publicPortalRouteFromHash("/embed/booking"), {
+		kind: "embed-booking",
+		organizationId: null,
+	});
+	assert.deepEqual(publicPortalRouteFromHash("/embed"), {
+		kind: "embed-booking",
+		organizationId: null,
+	});
+	assert.deepEqual(publicPortalRouteFromHash("/embed/booking/%2e%2e"), {
+		kind: "embed-booking",
+		organizationId: null,
+	});
+
+	const embedSurface = parseTopLevelSurface({
+		pathname: "/embed/smile-clinic/booking",
+		search: "?parentOrigin=https://myclinic.ru",
+		hash: "",
+	});
+	assert.deepEqual(embedSurface, {
+		surface: "public_portal",
+		kind: "booking",
+		slug: "smile-clinic",
+	});
+	const embedShell = resolveTopLevelShellState(
+		{ pathname: "/embed/smile-clinic/booking", search: "", hash: "" },
+		() => null,
+	);
+	assert.equal(embedShell.kind, "public");
+	assert.equal(embedShell.shellKey, "public:embed-booking:smile-clinic");
+	if (embedShell.kind === "public") {
+		const html = renderToStaticMarkup(React.createElement(PublicSurfaceRouter, { route: embedShell.route }));
+		assert.equal(
+			html.includes("Загрузка страницы") || html.includes("Загрузка записи"),
+			true,
+			`Expected embed route fallback, got: ${html}`,
+		);
 	}
 });
 

@@ -43,6 +43,11 @@ export type PublicPortalRoute =
 			readonly organizationId: string | null;
 	  }
 	| {
+			/** Изолированный виджет онлайн-записи для встраивания в iframe (/embed/:slug/booking). */
+			readonly kind: "embed-booking";
+			readonly organizationId: string | null;
+	  }
+	| {
 			/** Терминал самообслуживания / планшет экспресс-чекина в клинике. */
 			readonly kind: "kiosk";
 			/** Идентификатор организации/клиники (опционален для автономного терминала). */
@@ -124,6 +129,8 @@ export const CHECKIN_PORTAL_PATH = "/portal/checkin/";
  */
 export const CABINET_PORTAL_PATH = "/portal/cabinet/";
 export const PATIENT_PORTAL_PATH = "/portal/patient/";
+export const PATIENT_PWA_SLUG_PORTAL_PATH = "/p/";
+export const EMBED_BOOKING_PORTAL_PATH = "/embed/";
 
 /**
  * Пути Telegram WebApp Mini App:
@@ -197,6 +204,47 @@ export function publicPortalRouteFromHash(
 	 * ПАЦИЕНТУ рабочее место клиники — тот самый дефект, из-за которого эта
 	 * развилка и появилась, только теперь с клинической частью наружу.
 	 */
+	const pathNoQuery = path.split(/[?#]/, 1)[0] ?? "";
+	const rawCleanSlugSegment = (raw: string): string | null => {
+		if (!raw) return null;
+		const decoded = decodeSegment(raw);
+		if (!decoded || decoded === "." || decoded === ".." || decoded.includes("\\") || decoded.includes("..")) {
+			return null;
+		}
+		return decoded;
+	};
+
+	if (pathNoQuery === "/embed" || pathNoQuery.startsWith(EMBED_BOOKING_PORTAL_PATH)) {
+		const rest = pathNoQuery.slice("/embed".length).replace(/^\/+/, "");
+		const segments = rest ? rest.split("/").filter(Boolean) : [];
+		const seg0 = rawCleanSlugSegment(segments[0] ?? "");
+		const seg1 = rawCleanSlugSegment(segments[1] ?? "");
+		if (seg0 === "booking") {
+			return { kind: "embed-booking", organizationId: seg1 };
+		}
+		if (seg0 && seg1 === "booking") {
+			return { kind: "embed-booking", organizationId: seg0 };
+		}
+		return { kind: "embed-booking", organizationId: null };
+	}
+
+	if (pathNoQuery === "/p" || pathNoQuery.startsWith(PATIENT_PWA_SLUG_PORTAL_PATH)) {
+		const rest = pathNoQuery.slice("/p".length).replace(/^\/+/, "");
+		const segments = rest ? rest.split("/").filter(Boolean) : [];
+		const slug = rawCleanSlugSegment(segments[0] ?? "");
+		const subPath = rawCleanSlugSegment(segments[1] ?? "");
+		if (subPath === "booking" || subPath === "book") {
+			return {
+				kind: "booking",
+				organizationId: slug,
+			};
+		}
+		return {
+			kind: "cabinet",
+			organizationId: slug,
+		};
+	}
+
 	const bookingPaths = [
 		PUBLIC_BOOKING_PORTAL_PATH,
 		"/booking/",

@@ -735,11 +735,23 @@ export function parseTopLevelSurface(location: LocationInput = {}): TopLevelSurf
 	const search = location.search ?? (typeof window !== "undefined" ? window.location.search : "");
 	const hash = location.hash ?? (typeof window !== "undefined" ? window.location.hash : "");
 
-	const candidateHash = hash.startsWith("#/portal") || hash.startsWith("#/tgapp")
-		? hash
-		: pathname.startsWith("/portal") || pathname.startsWith("/booking/") || pathname.startsWith("/consent-sign/")
-			? `#${pathname}${search}`
-			: hash;
+	const candidateHash =
+		hash.startsWith("#/portal") ||
+		hash.startsWith("#/tgapp") ||
+		hash === "#/p" ||
+		hash.startsWith("#/p/") ||
+		hash === "#/embed" ||
+		hash.startsWith("#/embed/")
+			? hash
+			: pathname === "/p" ||
+				  pathname.startsWith("/p/") ||
+				  pathname === "/embed" ||
+				  pathname.startsWith("/embed/") ||
+				  pathname.startsWith("/portal") ||
+				  pathname.startsWith("/booking/") ||
+				  pathname.startsWith("/consent-sign/")
+				? `#${pathname}${search}`
+				: hash;
 
 	const publicPortal = publicPortalRouteFromHash(candidateHash);
 	if (publicPortal) {
@@ -749,7 +761,7 @@ export function parseTopLevelSurface(location: LocationInput = {}): TopLevelSurf
 		if (publicPortal.kind === "kiosk") {
 			return { surface: "aux_display", kind: "kiosk" };
 		}
-		if (publicPortal.kind === "booking") {
+		if (publicPortal.kind === "booking" || publicPortal.kind === "embed-booking") {
 			return {
 				surface: "public_portal",
 				kind: "booking",

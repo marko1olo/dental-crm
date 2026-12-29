@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import os from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { inspectEdgeProxyFrameContract } from "./helpers/edgeProxyFrameContract.js";
 import { describe, it } from "node:test";
 import Fastify from "fastify";
 import {
@@ -343,5 +345,59 @@ describe("BL-1..BL-3 Branding Quick Wins & Iframe Unblock (6G)", () => {
 		} finally {
 			await app.close();
 		}
+	});
+
+	it("6. nginx.conf and Caddyfile keep DENY on CRM, unlock /embed/* safely, and omit COEP require-corp on portal/public routes", async () => {
+		const testDir = path.dirname(fileURLToPath(import.meta.url));
+		const repoRoot = path.resolve(testDir, "..", "..", "..", "..");
+		const report = await inspectEdgeProxyFrameContract(repoRoot);
+
+		// Nginx: never send legacy require-corp anywhere
+		assert.equal(report.nginxHasRequireCorp, false, "nginx.conf must not send COEP require-corp");
+		assert.ok(report.nginxIndexBlock.includes('Strict-Transport-Security "max-age=31536000; includeSubDomains" always;'));
+		assert.ok(report.nginxIndexBlock.includes('add_header X-Frame-Options "DENY" always;'));
+		assert.ok(report.nginxIndexBlock.includes("frame-ancestors 'none'"));
+
+		assert.ok(report.nginxHasEmbedLocation);
+		assert.ok(report.nginxEmbedBlock.includes("rewrite ^ /index.html break;"));
+		assert.ok(report.nginxEmbedBlock.includes('Strict-Transport-Security "max-age=31536000; includeSubDomains" always;'));
+		assert.ok(report.nginxEmbedBlock.includes('X-Content-Type-Options "nosniff" always;'));
+		assert.equal(report.nginxEmbedBlock.includes("X-Frame-Options"), false);
+		assert.equal(report.nginxEmbedBlock.includes("Cross-Origin-Embedder-Policy"), false);
+		assert.ok(report.nginxEmbedBlock.includes("frame-ancestors 'self' https:;"));
+		assert.ok(report.nginxEmbedBlock.includes('Cross-Origin-Resource-Policy "cross-origin"'));
+
+		assert.ok(report.nginxHasPortalLocation);
+		assert.ok(report.nginxPortalBlock.includes("rewrite ^ /index.html break;"));
+		assert.ok(report.nginxPortalBlock.includes('Strict-Transport-Security "max-age=31536000; includeSubDomains" always;'));
+		assert.ok(report.nginxPortalBlock.includes('X-Content-Type-Options "nosniff" always;'));
+		assert.ok(report.nginxPortalBlock.includes('add_header X-Frame-Options "DENY" always;'));
+		assert.ok(report.nginxPortalBlock.includes("frame-ancestors 'none'"));
+		assert.equal(report.nginxPortalBlock.includes("Cross-Origin-Embedder-Policy"), false);
+		assert.equal(report.nginxPortalBlock.includes("Cross-Origin-Opener-Policy"), false);
+
+		// Caddyfile: CRM/portal/demo stay DENY while /embed/* relaxes framing with defer
+		assert.ok(report.caddyDefaultHeadersBlock.includes('X-Frame-Options "DENY"'));
+		assert.ok(report.caddyDefaultHeadersBlock.includes("frame-ancestors 'none'"));
+
+		assert.ok(report.caddyEmbedHeadersBlock.includes("defer"));
+		assert.ok(report.caddyEmbedHeadersBlock.includes("-X-Frame-Options"));
+		assert.ok(report.caddyEmbedHeadersBlock.includes("-Cross-Origin-Embedder-Policy"));
+		assert.ok(report.caddyEmbedHeadersBlock.includes("-Cross-Origin-Opener-Policy"));
+		assert.ok(report.caddyEmbedHeadersBlock.includes('Cross-Origin-Resource-Policy "cross-origin"'));
+		assert.ok(
+			report.caddyEmbedHeadersBlock.includes(
+				"frame-ancestors {$DENTE_EMBED_FRAME_ANCESTORS:'self' https:}",
+			),
+		);
+
+		assert.ok(report.caddyDemoEmbedHeadersBlock.includes("defer"));
+		assert.ok(report.caddyDemoEmbedHeadersBlock.includes("-X-Frame-Options"));
+		assert.ok(report.caddyDemoEmbedHeadersBlock.includes('X-Robots-Tag "noindex, nofollow"'));
+		assert.equal(report.caddyDemoEmbedHeadersBlock.includes("app.dentecrm.ru"), false);
+
+		assert.ok(report.caddyAppSiteBlock.includes("import dente_embed_security_headers"));
+		assert.ok(report.caddyPortalSiteBlock.includes("import dente_embed_security_headers"));
+		assert.ok(report.caddyDemoSiteBlock.includes("import dente_demo_embed_security_headers"));
 	});
 });

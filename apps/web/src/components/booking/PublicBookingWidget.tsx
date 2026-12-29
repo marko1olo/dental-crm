@@ -1,6 +1,7 @@
-import React from "react";
+import React, { useEffect, useRef } from "react";
 import { AuthArtBackground } from "../auth/AuthArtBackground";
 import "./bookingWidget.css";
+import { observeEmbedFrameHeight } from "./engine/bookingEmbedDispatchUtils";
 import {
 	BookingHeaderStep,
 	BookingMainFlow,
@@ -51,6 +52,7 @@ export {
 
 export const PublicBookingWidget: React.FC<PublicBookingWidgetProps> = (props) => {
 	const state = usePublicBookingState(props);
+	const widgetRootRef = useRef<HTMLDivElement | null>(null);
 	const {
 		compact = false,
 		artBackground = false,
@@ -61,6 +63,13 @@ export const PublicBookingWidget: React.FC<PublicBookingWidgetProps> = (props) =
 		subtitle,
 	} = props;
 
+	useEffect(() => {
+		if (state.effectiveEmbedMode !== "iframe" || !widgetRootRef.current) {
+			return;
+		}
+		return observeEmbedFrameHeight({ element: widgetRootRef.current });
+	}, [state.effectiveEmbedMode]);
+
 	const activeHeaderStep: 1 | 2 | 3 = state.selectedSlot
 		? 3
 		: state.step >= 3
@@ -69,6 +78,7 @@ export const PublicBookingWidget: React.FC<PublicBookingWidgetProps> = (props) =
 
 	return (
 		<div
+			ref={widgetRootRef}
 			className={`dente-booking-widget ${compact ? "compact-mode" : ""} ${artBackground ? "dbw-with-art-bg" : ""} ${className}`}
 			data-theme={theme}
 			data-embed={state.effectiveEmbedMode}

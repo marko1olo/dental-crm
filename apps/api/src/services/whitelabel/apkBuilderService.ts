@@ -301,12 +301,37 @@ export async function enqueueClinicApkBuild(params: {
 		current.row.clinicSlug,
 		`v${current.row.apkVersionCode}`,
 	);
-	await fs.mkdir(specDir, { recursive: true });
-	await Promise.all([
-		fs.writeFile(path.join(specDir, "twa-manifest.json"), artifacts.twaManifestJson, "utf8"),
-		fs.writeFile(path.join(specDir, "AndroidManifest.xml"), artifacts.androidManifestXml, "utf8"),
-		fs.writeFile(path.join(specDir, "assetlinks.json"), artifacts.assetLinksJson, "utf8"),
-	]);
+	try {
+		await fs.mkdir(specDir, { recursive: true });
+		await Promise.all([
+			fs.writeFile(path.join(specDir, "twa-manifest.json"), artifacts.twaManifestJson, "utf8"),
+			fs.writeFile(path.join(specDir, "AndroidManifest.xml"), artifacts.androidManifestXml, "utf8"),
+			fs.writeFile(path.join(specDir, "assetlinks.json"), artifacts.assetLinksJson, "utf8"),
+		]);
+	} catch (err) {
+		const msg =
+			err instanceof Error
+				? `Не удалось сохранить файлы сборки Android: ${err.message}`
+				: "Не удалось сохранить файлы сборки Android.";
+		const truncated = msg.slice(0, 480);
+		await withTenantWriteCtx(params.organizationId, async (tx) => {
+			await tx
+				.update(clinicMobileApps)
+				.set({
+					apkBuildStatus: "failed",
+					apkLastError: truncated,
+					updatedAt: new Date(),
+				})
+				.where(eq(clinicMobileApps.id, current.row.id));
+		});
+		return {
+			status: "failed",
+			androidPackageId: current.targetPackageId,
+			specStorageKey: null,
+			specSha256: artifacts.specSha256,
+			errorMessage: truncated,
+		};
+	}
 
 	if (params.externalRunner) {
 		try {
@@ -356,11 +381,24 @@ export async function enqueueClinicApkBuild(params: {
 		}
 	}
 
+	const runnerUnavailableMessage =
+		`Файлы сборки Android подготовлены, но внешний сборочный сервис Android не подключён — пакет для установки не создан. Сейчас пациенты могут установить веб-приложение клиники по ссылке /p/${current.row.clinicSlug}/.`;
+	await withTenantWriteCtx(params.organizationId, async (tx) => {
+		await tx
+			.update(clinicMobileApps)
+			.set({
+				apkBuildStatus: "failed",
+				apkLastError: runnerUnavailableMessage,
+				updatedAt: new Date(),
+			})
+			.where(eq(clinicMobileApps.id, current.row.id));
+	});
+
 	return {
-		status: "queued",
+		status: "failed",
 		androidPackageId: current.targetPackageId,
 		specStorageKey: `whitelabel/apk-specs/${current.row.clinicSlug}/v${current.row.apkVersionCode}`,
 		specSha256: artifacts.specSha256,
-		errorMessage: null,
+		errorMessage: runnerUnavailableMessage,
 	};
 }

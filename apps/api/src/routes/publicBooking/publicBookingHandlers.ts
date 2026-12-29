@@ -2,6 +2,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { and, eq, ilike, inArray, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import {
+	CLINIC_SLUG_REGEX,
 	computePayloadHash,
 	DEFAULT_CLINIC_TIMEZONE,
 	isValidUuid,
@@ -15,9 +16,11 @@ import {
 	withTenantWriteCtx,
 	type TenantDb,
 } from "../../db/rls.js";
+import { resolvePublicRouteIndex } from "../../security/publicRouteIndex.js";
 import { resolveSingleOrganizationId } from "../../security/publicTokenResolver.js";
 import {
 	appointmentWaitlists,
+	clinicMobileApps,
 	clinics,
 	idempotencyKeys,
 	organizations,
@@ -352,7 +355,7 @@ export const registerPublicBookingRoutes = async (
 		},
 	});
 
-	// 0a-2. Get clinic details by organizationId
+	// 0a-2. Get clinic details by organizationId or registered clinicSlug
 	definePublicRoute(server, {
 		method: "GET",
 		path: "/:organizationId/clinic-info",
@@ -361,10 +364,35 @@ export const registerPublicBookingRoutes = async (
 				return reply.status(429).send({ error: "Слишком много запросов." });
 			}
 			const parsedClinicParams = optionalOrgIdContainerSchema.safeParse(request.params ?? {});
-			const organizationId = parsedClinicParams.success
-				? parsedClinicParams.data.organizationId
+			const rawIdentifier = parsedClinicParams.success
+				? parsedClinicParams.data.organizationId?.trim()
 				: undefined;
-			if (!organizationId || !isValidUuid(organizationId)) {
+			if (!rawIdentifier) {
+				return reply.status(404).send({ error: "ClinicNotFound", message: "Клиника не найдена." });
+			}
+			let organizationId: string | null = null;
+			if (isValidUuid(rawIdentifier)) {
+				organizationId = rawIdentifier;
+			} else {
+				const normalizedSlug = rawIdentifier.toLowerCase();
+				if (CLINIC_SLUG_REGEX.test(normalizedSlug)) {
+					const pri = await resolvePublicRouteIndex("clinic_mobile_app_slug", normalizedSlug);
+					if (pri.status === "found") {
+						const enabled = await withTenantReadCtx(pri.organizationId, async (tx) => {
+							const [appRow] = await tx
+								.select({ isEnabled: clinicMobileApps.isEnabled })
+								.from(clinicMobileApps)
+								.where(eq(clinicMobileApps.clinicSlug, normalizedSlug))
+								.limit(1);
+							return Boolean(appRow?.isEnabled);
+						});
+						if (enabled) {
+							organizationId = pri.organizationId;
+						}
+					}
+				}
+			}
+			if (!organizationId) {
 				return reply.status(404).send({ error: "ClinicNotFound", message: "Клиника не найдена." });
 			}
 			const clinicPayload = await withTenantReadCtx(organizationId, async (tx) =>

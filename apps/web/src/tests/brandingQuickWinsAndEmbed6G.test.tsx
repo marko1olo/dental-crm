@@ -197,18 +197,36 @@ describe("BL-1..BL-3 Web Quick Wins (Consents, Branding Upload, Booking Share, E
 		const disconnect = observeEmbedFrameHeight({ targetOrigin: "https://myclinic.ru" });
 		assert.doesNotThrow(() => disconnect());
 
-		// Simulate iframe postMessage and verify zero wildcard '*' usage
+		// Simulate iframe postMessage and verify zero wildcard '*' usage, ?parentOrigin=, allowedOrigins, and ResizeObserver cleanup
 		const posted: Array<{ message: unknown; origin: string }> = [];
+		let disconnectedCount = 0;
+		let observerCallback: (() => void) | null = null;
 		const prevWindow = globalThis.window;
 		const prevDocument = globalThis.document;
+		const prevResizeObserver = Reflect.get(globalThis, "ResizeObserver");
 		const fakeParent = {
 			postMessage: (message: unknown, origin: string) => {
 				posted.push({ message, origin });
 			},
 		};
+		class FakeResizeObserver {
+			constructor(cb: () => void) {
+				observerCallback = cb;
+			}
+			observe() {}
+			disconnect() {
+				disconnectedCount += 1;
+			}
+		}
 		try {
-			Reflect.set(globalThis, "window", { parent: fakeParent });
+			assert.equal(resolveEmbedParentOrigin("https://*.evil.ru", ""), null);
+
+			Reflect.set(globalThis, "window", {
+				parent: fakeParent,
+				location: { search: "", hash: "" },
+			});
 			Reflect.set(globalThis, "document", { referrer: "" });
+			Reflect.set(globalThis, "ResizeObserver", FakeResizeObserver);
 
 			assert.equal(dispatchBookingCompletedMessage(receipt), false);
 			assert.equal(posted.length, 0);
@@ -219,11 +237,78 @@ describe("BL-1..BL-3 Web Quick Wins (Consents, Branding Upload, Booking Share, E
 			);
 			assert.equal(posted.length, 1);
 			assert.equal(posted[0]?.origin, "https://myclinic.ru");
+
+			// Allowlist rejects unapproved origin and empty allowlist fails closed
+			assert.equal(
+				dispatchBookingCompletedMessage(receipt, {
+					targetOrigin: "https://evil.example",
+					allowedOrigins: ["https://myclinic.ru"],
+				}),
+				false,
+			);
+			assert.equal(
+				dispatchBookingCompletedMessage(receipt, {
+					targetOrigin: "https://myclinic.ru",
+					allowedOrigins: [],
+				}),
+				false,
+			);
+			assert.equal(
+				dispatchBookingCompletedMessage(receipt, {
+					targetOrigin: "https://myclinic.ru",
+					allowedOrigins: ["https://myclinic.ru"],
+				}),
+				true,
+			);
+
+			// Validated ?parentOrigin= works when document.referrer is empty
+			Reflect.set(globalThis, "window", {
+				parent: fakeParent,
+				location: { search: "?parentOrigin=https%3A%2F%2Fsite.clinic.ru%2Fbook", hash: "" },
+			});
+			assert.equal(resolveEmbedParentOrigin(), "https://site.clinic.ru");
+
+			// ResizeObserver emits height to verified origin and stops after disconnect()
+			let fakeHeight = 420;
+			const fakeEl = {
+				get scrollHeight() {
+					return fakeHeight;
+				},
+				getBoundingClientRect: () => ({ height: fakeHeight }),
+			};
+			posted.length = 0;
+			const stopObserving = observeEmbedFrameHeight({ element: fakeEl });
+			assert.equal(posted.length, 1);
+			assert.deepEqual(posted[0], {
+				message: { type: "DENTE_EMBED_RESIZE", height: 420 },
+				origin: "https://site.clinic.ru",
+			});
+			fakeHeight = 560;
+			observerCallback?.();
+			assert.equal(posted.length, 2);
+			assert.deepEqual(posted[1], {
+				message: { type: "DENTE_EMBED_RESIZE", height: 560 },
+				origin: "https://site.clinic.ru",
+			});
+			stopObserving();
+			assert.equal(disconnectedCount, 1);
+			fakeHeight = 700;
+			observerCallback?.();
+			assert.equal(posted.length, 2, "Must not emit postMessage after disconnect()");
+
+			// Malicious ?parentOrigin=javascript:... is rejected
+			Reflect.set(globalThis, "window", {
+				parent: fakeParent,
+				location: { search: "?parentOrigin=javascript%3Aalert(1)", hash: "" },
+			});
+			assert.equal(resolveEmbedParentOrigin(), null);
 		} finally {
 			if (prevWindow === undefined) Reflect.deleteProperty(globalThis, "window");
 			else Reflect.set(globalThis, "window", prevWindow);
 			if (prevDocument === undefined) Reflect.deleteProperty(globalThis, "document");
 			else Reflect.set(globalThis, "document", prevDocument);
+			if (prevResizeObserver === undefined) Reflect.deleteProperty(globalThis, "ResizeObserver");
+			else Reflect.set(globalThis, "ResizeObserver", prevResizeObserver);
 		}
 	});
 });
