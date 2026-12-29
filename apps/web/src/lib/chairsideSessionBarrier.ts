@@ -20,11 +20,8 @@ import { resetOfflineDbConnection } from "../services/offline/storage/idbDatabas
 import { clearInMemoryOfflineStorage } from "../services/offline/storage/idbMemory.js";
 import { clearConflictAuditTrailAsync } from "../services/sync/conflictResolver.js";
 import { syncEngine } from "../services/sync/syncEngine.js";
-import {
-	cacheActiveStaffUser,
-	clearOfflineClinicCaches,
-	getCachedActiveStaffUser,
-} from "../services/offline/storage/idbClinicDashboard.js";
+import { clearOfflineClinicCaches, cacheActiveStaffUser, getCachedActiveStaffUser } from "../services/offline/storage/idbClinicDashboard.js";
+import { purgePatientClinicalCacheFromIdb } from "../services/offline/storage/idbClinicalCache.js";
 import {
 	loadOfflineDraft,
 	saveOfflineDraft,
@@ -627,6 +624,15 @@ export async function executeStaffLogoutBarrier(options?: {
 	if (!options?.preserveClinicToken) {
 		clearInMemoryOfflineStorage();
 		await clearConflictAuditTrailAsync();
+		try {
+			await purgePatientClinicalCacheFromIdb();
+		} catch (err: unknown) {
+			clientLogger.warn(
+				"[ChairsideSessionBarrier] Failed to purge PHI cache from IDB on logout:",
+				err,
+				{ module: "Auth" },
+			);
+		}
 	}
 	await clearClinicQueryCache(undefined, options?.queryClient ?? denteQueryClient);
 	if (!options?.preserveClinicToken) {

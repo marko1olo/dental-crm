@@ -6,6 +6,7 @@
 
 import type React from "react";
 import { AlertCircle, RotateCw, Star, UserCheck, WifiOff } from "lucide-react";
+import { formatBookingDoctorSpecialtyRu } from "../../lib/doctorSpecialtyLabels";
 import { DenteButton } from "../ui/DenteButton";
 import {
 	BookingAnyDoctorCard,
@@ -174,9 +175,20 @@ export const BookingDoctorsSection: React.FC<BookingDoctorsSectionProps> = ({
 							</span>
 						</div>
 						<div className="flex items-center gap-2 text-xs text-[var(--ink-muted)] flex-wrap mt-0.5">
-							<span className="truncate">
-								{selectedDoctor.specialties.join(", ")}{showDoctorExperience && selectedDoctor.experienceYears ? ` • Опыт ${selectedDoctor.experienceYears} лет` : ""}
-							</span>
+							{(() => {
+								const specialtyLabels = selectedDoctor.specialties
+									.map((s) => formatBookingDoctorSpecialtyRu(s))
+									.filter(Boolean);
+								const metaParts = [
+									specialtyLabels.join(", "),
+									showDoctorExperience && selectedDoctor.experienceYears
+										? `Опыт ${selectedDoctor.experienceYears} лет`
+										: "",
+								].filter(Boolean);
+								return metaParts.length > 0 ? (
+									<span className="truncate">{metaParts.join(" • ")}</span>
+								) : null;
+							})()}
 							{selectedDoctor.rating > 0 && (
 								<span className="dbw-badge-rating text-[11px] font-bold py-0.5 px-1.5 rounded inline-flex items-center gap-0.5 shrink-0">
 									<Star size={11} fill="#b45309" aria-hidden="true" />

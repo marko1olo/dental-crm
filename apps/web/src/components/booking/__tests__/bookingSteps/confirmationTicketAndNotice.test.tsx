@@ -10,7 +10,8 @@ describe("Booking Steps: Confirmation Ticket & Respectful Callback Notice (Manda
 			createElement(PublicOnlineBookingWidget, { initialStep: 5 }),
 		);
 
-		assert.ok(html.includes("Запись успешно оформлена!"));
+		assert.ok(html.includes("Запись создана"));
+		assert.equal(html.includes("успешно"), false);
 		assert.ok(html.includes("dbw-ticket-pill"));
 		assert.ok(html.includes("Скачать .ICS файл"));
 		assert.ok(html.includes("Google Календарь"));

@@ -92,7 +92,7 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-
 .signature-line { width: 200px; border-bottom: 1px solid #475569; margin-top: 25px; }
 </style></head><body>
 <div class="header"><h1>СВОДКА СМЕНЫ ВРАЧА-СТОМАТОЛОГА</h1><p>${safeClinicName} • Итоговый расчёт дня и сданной выручки</p></div>
-<div class="grid"><div><strong>Врач:</strong> ${safeDoctorFullName}</div><div><strong>Дата смены:</strong> ${safeTodayLabel}</div><div><strong>Специальность:</strong> ${safeDoctorSpecialtyRu}</div><div><strong>Статус:</strong> Смена закрыта</div></div>
+<div class="grid"><div><strong>Врач:</strong> ${safeDoctorFullName}</div><div><strong>Дата смены:</strong> ${safeTodayLabel}</div>${safeDoctorSpecialtyRu ? `<div><strong>Специальность:</strong> ${safeDoctorSpecialtyRu}</div>` : ""}<div><strong>Статус:</strong> Смена закрыта</div></div>
 <h3>1. Приём пациентов</h3>
 <table class="table"><thead><tr><th>Показатель</th><th style="width: 140px; text-align: right;">Значение</th></tr></thead><tbody>
 <tr><td>Всего запланировано визитов</td><td class="num">${escapeHtml(shiftStats.totalAppointments)}</td></tr>

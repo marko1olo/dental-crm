@@ -24,7 +24,7 @@ export function useDoctorMobileShift(
 	const {
 		initialDoctorId = "",
 		initialDoctorName = "Врач не выбран",
-		initialDoctorSpecialty = "Врач-стоматолог",
+		initialDoctorSpecialty = "",
 		initialDoctorPhone,
 		initialDoctorSnils,
 		initialShiftDateIso = todayDateKeyInTimeZone(),

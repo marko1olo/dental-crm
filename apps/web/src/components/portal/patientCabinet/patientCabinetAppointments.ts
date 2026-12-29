@@ -46,8 +46,14 @@ export function generateIcsCalendarFile(
 
 	const summary = `Прием в клинике: ${appointment.titleRu}`;
 	const location = appointment.clinicAddressRu || clinicAddress || appointment.clinicName || "";
+	const doctorLabel = [
+		appointment.doctorName.trim(),
+		appointment.doctorSpecialtyRu.trim() ? `(${appointment.doctorSpecialtyRu.trim()})` : "",
+	]
+		.filter(Boolean)
+		.join(" ");
 	const descParts = [
-		`Врач: ${appointment.doctorName} (${appointment.doctorSpecialtyRu || "Стоматолог"})`,
+		doctorLabel ? `Врач: ${doctorLabel}` : "",
 		appointment.roomNumber ? `Кабинет: ${appointment.roomNumber}` : "",
 		location ? `Адрес: ${location}` : "",
 		clinicPhone ? `Телефон: ${clinicPhone}` : "",

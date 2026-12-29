@@ -140,6 +140,32 @@ describe("patientCabinetMapper (6G Runtime Boundary Validation)", () => {
 		assert.deepEqual(result.invoices, []);
 	});
 
+	it("does not fabricate doctor name or specialty on appointments/visits and translates raw EN specialty codes", () => {
+		const fromAppts = mapServerPortalMeToCabinetData({
+			patient: {},
+			appointments: [
+				{ id: "apt-blank", startsAt: "2026-12-20T10:00:00.000Z", status: "scheduled" },
+				{
+					id: "apt-en",
+					startsAt: "2026-12-21T10:00:00.000Z",
+					status: "scheduled",
+					doctorName: "Орлов А.",
+					doctorSpecialtyRu: "general_dentist",
+				},
+			],
+		});
+		assert.equal(fromAppts.appointments[0]?.doctorName, "");
+		assert.equal(fromAppts.appointments[0]?.doctorSpecialtyRu, "");
+		assert.equal(fromAppts.appointments[1]?.doctorSpecialtyRu, "Врач общей практики / универсал");
+
+		const fromVisits = mapServerPortalMeToCabinetData({
+			patient: {},
+			visits: [{ id: "vis-blank", visitDate: "2026-12-20T10:00:00.000Z", status: "completed" }],
+		});
+		assert.equal(fromVisits.appointments[0]?.doctorName, "");
+		assert.equal(fromVisits.appointments[0]?.doctorSpecialtyRu, "");
+	});
+
 	it("копейки: *Kopecks приоритетнее *Rub, progress по копейкам без округления до рубля", () => {
 		const result = mapServerPortalMeToCabinetData({
 			patient: {},

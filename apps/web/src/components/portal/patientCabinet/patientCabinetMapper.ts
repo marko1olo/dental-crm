@@ -1,6 +1,7 @@
 import { kopecksMul, kopecksSub, kopecksToRubles, rublesToKopecks, toExactKopecks } from "@dental/shared";
 import type { Kopecks } from "@dental/shared";
 import { isPlainRecord } from "../../../lib/apiResponseHandler";
+import { formatBookingDoctorSpecialtyRu } from "../../../lib/doctorSpecialtyLabels";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { buildImagingStudyFileUrl } from "../../../services/imagingApi";
 import {
@@ -316,7 +317,7 @@ export function mapServerPortalMeToCabinetData(
 					getStr(apt, "doctorName") ||
 					getStr(adminProfile, "curatorFullName") ||
 					"",
-				doctorSpecialtyRu: getStr(apt, "doctorSpecialtyRu") || "Стоматолог-терапевт",
+				doctorSpecialtyRu: formatBookingDoctorSpecialtyRu(getStr(apt, "doctorSpecialtyRu")),
 				roomNumber: getStr(apt, "roomNumber") || "Кабинет 1",
 				clinicName: resolvedClinicName,
 				clinicAddressRu: resolvedClinicAddress,
@@ -372,8 +373,8 @@ export function mapServerPortalMeToCabinetData(
 				dateIso,
 				timeRu,
 				doctorId: getStr(v, "doctorId") || "doc-main",
-				doctorName: getStr(v, "doctorName") || getStr(adminProfile, "curatorFullName") || "Врач-стоматолог",
-				doctorSpecialtyRu: "Терапевт-ортопед",
+				doctorName: getStr(v, "doctorName") || getStr(adminProfile, "curatorFullName") || "",
+				doctorSpecialtyRu: formatBookingDoctorSpecialtyRu(getStr(v, "doctorSpecialtyRu")),
 				roomNumber: getStr(v, "roomNumber") || "Кабинет 3",
 				clinicName: resolvedClinicName,
 				clinicAddressRu: resolvedClinicAddress,

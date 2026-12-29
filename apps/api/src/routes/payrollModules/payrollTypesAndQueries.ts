@@ -14,6 +14,7 @@ import {
 } from "../../db/schema.js";
 import { toPlainRecordOrNull } from "../../lib/safeHttpJson.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
+import { formatDoctorSpecialtyLabelForCda } from "../egisz/helpers.js";
 import {
 	type DoctorCompletedServiceItem,
 	type DoctorRefundDeductionItem,
@@ -518,11 +519,20 @@ export async function fetchActiveDoctorProfiles(
 		}
 
 		return docUsers.map((u) => {
-			const name = u.fullName || "Врач-стоматолог";
-			const parts = name.trim().split(/\s+/);
-			const initials = parts.length >= 2 ? `${parts[0]?.[0] || ""}${parts[1]?.[0] || ""}`.toUpperCase() : "ВС";
-			const specId = Array.isArray(u.specialties) && u.specialties[0] ? String(u.specialties[0]) : "therapy";
-			const specTitle = SPECIALTY_TITLES[specId] || "Врач-стоматолог";
+			const name = u.fullName?.trim() || "";
+			const parts = name.split(/\s+/).filter(Boolean);
+			const initials =
+				parts.length >= 2
+					? `${parts[0]?.[0] || ""}${parts[1]?.[0] || ""}`.toUpperCase()
+					: (parts[0]?.[0] || "").toUpperCase();
+			const specId = Array.isArray(u.specialties) && u.specialties[0] ? String(u.specialties[0]).trim() : "";
+			const cdaLabel = specId ? formatDoctorSpecialtyLabelForCda(specId) : null;
+			const specTitle = specId
+				? (SPECIALTY_TITLES[specId] ||
+					(cdaLabel && !/^[a-z0-9_,\s-]+$/i.test(cdaLabel)
+						? cdaLabel.charAt(0).toUpperCase() + cdaLabel.slice(1)
+						: ""))
+				: "";
 			const settings = resolveDoctorPayrollSettings(u.uiPreferences);
 			const categoryRates = catRatesByDoc.get(u.id);
 			const firstCatRate = categoryRates ? Object.values(categoryRates)[0] : undefined;

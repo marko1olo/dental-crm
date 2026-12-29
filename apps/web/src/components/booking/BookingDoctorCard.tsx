@@ -1,5 +1,6 @@
 import { Check, ChevronRight, Star } from "lucide-react";
 import type React from "react";
+import { formatBookingDoctorSpecialtyRu } from "../../lib/doctorSpecialtyLabels";
 import { DenteButton } from "../ui/DenteButton";
 import {
 	BookingAnyDoctorCard,
@@ -29,6 +30,9 @@ export const BookingDoctorCard: React.FC<BookingDoctorCardProps> = ({
 }) => {
 	const initial = doctor.fullName.replace("Д-р ", "").trim()[0] || "В";
 	const nextSlot = doctor.nextAvailableSlot;
+	const specialtyLabels = doctor.specialties
+		.map((s) => formatBookingDoctorSpecialtyRu(s))
+		.filter(Boolean);
 
 	return (
 		<DenteButton
@@ -64,9 +68,11 @@ export const BookingDoctorCard: React.FC<BookingDoctorCardProps> = ({
 								</span>
 							)}
 						</div>
-						<div className="dbw-doctor-specialties min-w-0 break-words text-sm font-medium text-slate-600 dark:text-slate-300">
-							{doctor.specialties.join(" • ")}
-						</div>
+						{specialtyLabels.length > 0 && (
+							<div className="dbw-doctor-specialties min-w-0 break-words text-sm font-medium text-slate-600 dark:text-slate-300">
+								{specialtyLabels.join(" • ")}
+							</div>
+						)}
 						<div className="dbw-doctor-badges flex-wrap gap-1.5">
 							{doctor.rating > 0 && (
 								<span className="dbw-badge-rating text-xs font-bold">

@@ -31,7 +31,7 @@ export const DoctorMobileShiftModal: React.FC<DoctorMobileShiftModalProps> = (
 		isOpen,
 		onClose,
 		initialDoctorName = "Врач не выбран",
-		initialDoctorSpecialty = "Врач-стоматолог",
+		initialDoctorSpecialty = "",
 	} = props;
 
 	const shift = useDoctorMobileShift(props);

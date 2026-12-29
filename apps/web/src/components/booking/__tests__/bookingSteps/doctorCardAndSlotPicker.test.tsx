@@ -40,6 +40,45 @@ describe("Booking Steps: Doctor Card & Slot Picker Sub-components", () => {
 		assert.ok(html.includes("4.96"));
 	});
 
+	it("translates raw EN specialty codes to Russian and omits unknown ASCII codes", () => {
+		const mappedHtml = renderToStaticMarkup(
+			createElement(BookingDoctorCard, {
+				doctor: {
+					id: "doc-en-1",
+					fullName: "Д-р Новиков И.",
+					specialties: ["general_dentist", "unknown_code"],
+					experienceYears: 7,
+					rating: 4.8,
+					reviewsCount: 12,
+					categoryIds: ["all"],
+				},
+				isSelected: false,
+				onSelect: () => {},
+			}),
+		);
+		assert.ok(mappedHtml.includes("Врач общей практики / универсал"));
+		assert.equal(mappedHtml.includes("general_dentist"), false);
+		assert.equal(mappedHtml.includes("unknown_code"), false);
+
+		const unknownOnlyHtml = renderToStaticMarkup(
+			createElement(BookingDoctorCard, {
+				doctor: {
+					id: "doc-en-2",
+					fullName: "Д-р Соколов П.",
+					specialties: ["raw_ascii_role"],
+					experienceYears: 5,
+					rating: 0,
+					reviewsCount: 0,
+					categoryIds: ["all"],
+				},
+				isSelected: false,
+				onSelect: () => {},
+			}),
+		);
+		assert.equal(unknownOnlyHtml.includes("raw_ascii_role"), false);
+		assert.equal(unknownOnlyHtml.includes("dbw-doctor-specialties"), false);
+	});
+
 	it("renders BookingAnyDoctorCard with quick selection prompt", () => {
 		const html = renderToStaticMarkup(
 			createElement(BookingAnyDoctorCard, {

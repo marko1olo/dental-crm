@@ -108,7 +108,7 @@ export const BookingConfirmationView: React.FC<BookingConfirmationViewProps> = (
 			)}
 			<section className="dbw-confirmation-card" aria-labelledby={headingId}>
 				<div className="dbw-success-badge-icon"><CheckCircle2 size={44} /></div>
-				<h3 id={headingId} className="dbw-confirmation-title min-w-0 break-words">Запись успешно оформлена!</h3>
+				<h3 id={headingId} className="dbw-confirmation-title min-w-0 break-words">Запись создана</h3>
 				{isUnconfirmed ? (
 					<div className="bg-[var(--primary-soft)] border border-[var(--primary)]/25 rounded-xl p-3.5 text-xs text-[var(--ink)] flex items-start gap-3 my-2 max-w-md text-left w-full" data-testid="prebooking-banner">
 						<Phone size={18} className="shrink-0 mt-0.5 text-[var(--primary)]" />

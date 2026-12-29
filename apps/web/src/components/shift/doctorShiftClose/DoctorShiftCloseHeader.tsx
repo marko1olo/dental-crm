@@ -38,7 +38,7 @@ export const DoctorShiftCloseHeader: React.FC<DoctorShiftCloseHeaderProps> = ({
 							Завершение рабочей смены врача
 						</h2>
 						<p className="text-xs text-[var(--muted,#64748b)] mt-0.5 truncate">
-							{doctorFullName} · {doctorSpecialtyRu} · {todayLabel}
+							{[doctorFullName.trim(), doctorSpecialtyRu.trim(), todayLabel.trim()].filter(Boolean).join(" · ")}
 						</p>
 					</div>
 				</div>

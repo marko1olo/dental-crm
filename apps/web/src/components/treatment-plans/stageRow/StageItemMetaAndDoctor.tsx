@@ -1,6 +1,7 @@
 import React from "react";
 import { UserCheck, X } from "lucide-react";
 import type { TreatmentPlanDoctorOption, TreatmentPlanItem } from "../types";
+import { formatBookingDoctorSpecialtyRu } from "../../../lib/doctorSpecialtyLabels";
 import { DenteButton } from "../../ui/DenteButton";
 import { DenteSelect } from "../../ui/DenteSelect";
 
@@ -81,8 +82,10 @@ export const StageItemMetaAndDoctor: React.FC<StageItemMetaAndDoctorProps> = ({
 									onAssignDoctor(
 										item.id,
 										docId,
-										found?.fullName || "Врач-стоматолог",
-										found?.specialty || (found?.role === "doctor" ? "Стоматолог" : found?.role) || null,
+										found?.fullName || "",
+										formatBookingDoctorSpecialtyRu(found?.specialty) ||
+											formatBookingDoctorSpecialtyRu(found?.role) ||
+											null,
 									);
 								}
 							}}

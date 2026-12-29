@@ -91,7 +91,7 @@ export async function fetchBookingDoctorsWithFallback(params: {
 				fullName: d.fullName,
 				specialties: Array.isArray(d.specialties) && d.specialties.length > 0
 					? d.specialties
-					: ["Врач-стоматолог"],
+					: [],
 				experienceYears: d.experienceYears ?? 0,
 				rating: d.rating ?? 0,
 				reviewsCount: d.reviewsCount ?? 0,

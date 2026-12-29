@@ -4,6 +4,7 @@ import {
 	resolveValidIanaTimeZone,
 	wallClockToUtcInTimeZone,
 } from "@dental/shared";
+import { formatBookingDoctorSpecialtyRu } from "../../../../../lib/doctorSpecialtyLabels";
 import { clientLogger } from "../../../../../services/logging/clientLogger";
 import {
 	cancelPortalAppointmentApi,
@@ -110,7 +111,7 @@ export function useCabinetAppointmentsBooking(
 								: a,
 						),
 					}));
-					handleShowCabinetToast(`Запись успешно перенесена на ${req.newDate} в ${req.newTime}!`);
+					handleShowCabinetToast(`Запись перенесена на ${req.newDate} в ${req.newTime}.`);
 					onAppointmentBooked?.({
 						specialty: "Перенос записи",
 						preferredDate: `${req.newDate} ${req.newTime}`,
@@ -174,7 +175,7 @@ export function useCabinetAppointmentsBooking(
 							timeRu: req.time,
 							doctorId: targetDocId,
 							doctorName: req.doctorName?.trim() || matchingDoc?.fullName?.trim() || "",
-							doctorSpecialtyRu: matchingDoc?.specialties?.[0] || "Стоматолог-терапевт",
+							doctorSpecialtyRu: formatBookingDoctorSpecialtyRu(matchingDoc?.specialties?.[0]),
 							roomNumber: "Кабинет 1",
 							clinicName: clinicInfo?.nameRu || clinicInfo?.legalName || "",
 							clinicAddressRu: clinicInfo?.address || "",
@@ -208,7 +209,7 @@ export function useCabinetAppointmentsBooking(
 			if (token) {
 				try {
 					await cancelPortalAppointmentApi(aptId, reason, token);
-					handleShowCabinetToast("Запись успешно отменена.");
+					handleShowCabinetToast("Запись отменена.");
 				} catch (err) {
 					clientLogger.error("[PatientCabinetModal] Failed to cancel appointment:", err);
 					handleShowCabinetToast(

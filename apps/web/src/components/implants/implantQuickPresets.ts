@@ -762,7 +762,9 @@ export function generateWarrantyPassportRecord(params: {
 	const passportIdTag = trimmedPatientId ? formatShortEntityCode(trimmedPatientId, 8) : dateDigits;
 	const lotNumber =
 		params.lotNumber?.trim() ||
-		(dateDigits ? `LOT-${sys.id.toUpperCase().slice(0, 3)}-${dateDigits}` : "");
+		(isDemoShowcaseMode() && dateDigits
+			? `LOT-${sys.id.toUpperCase().slice(0, 3)}-${dateDigits}`
+			: "");
 	const serialNumber =
 		params.serialNumber?.trim() ||
 		(serialTag ? ["SN", ...(toothFdi !== null ? [String(toothFdi)] : []), serialTag].join("-") : "");

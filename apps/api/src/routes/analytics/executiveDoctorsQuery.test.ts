@@ -227,6 +227,55 @@ describe("queryExecutiveDepartmentsAndDoctors — PG18 correlated rebookingPerce
 				50,
 				"Ровно 1 из 2 пациентов имеет повторную неотменённую запись (50%); без alias(a1) запрос даёт ложные 0%",
 			);
+			assert.equal(firstDoctor.specialty, "Врач-стоматолог-терапевт");
+		} finally {
+			await purgeFixtureOrganizations([orgId]);
+		}
+	});
+
+	it("не подставляет фантомную специальность или сырой код роли для doctor без specialties", async () => {
+		const orgId = fixtureUuid("execDocRebook", 21);
+		const doctorId = fixtureUuid("execDocRebook", 22);
+		const patientId = fixtureUuid("execDocRebook", 23);
+		const apptId = fixtureUuid("execDocRebook", 24);
+		await purgeFixtureOrganizations([orgId]);
+		const base = new Date("2026-12-10T09:00:00.000Z");
+		try {
+			await withFixtureTenant(orgId, async (tx) => {
+				await tx.insert(organizations).values({
+					id: orgId,
+					name: "Клиника Без Специальности",
+				});
+				await tx.insert(users).values({
+					id: doctorId,
+					organizationId: orgId,
+					fullName: "Белова Анна Сергеевна",
+					role: "doctor",
+					specialties: [],
+				});
+				await tx.insert(patients).values({
+					id: patientId,
+					organizationId: orgId,
+					fullName: "Пациент Один",
+					phone: "+79990005566",
+				});
+				await tx.insert(appointments).values({
+					id: apptId,
+					organizationId: orgId,
+					patientId,
+					doctorUserId: doctorId,
+					startsAt: base,
+					endsAt: new Date(base.getTime() + 30 * 60_000),
+					status: "completed",
+				});
+			});
+			const res = await queryExecutiveDepartmentsAndDoctors(
+				orgId,
+				new Date("2026-12-01T00:00:00.000Z"),
+				new Date("2026-12-31T23:59:59.999Z"),
+			);
+			assert.equal(res.topDoctors.length, 1);
+			assert.equal(res.topDoctors[0]?.specialty, "");
 		} finally {
 			await purgeFixtureOrganizations([orgId]);
 		}

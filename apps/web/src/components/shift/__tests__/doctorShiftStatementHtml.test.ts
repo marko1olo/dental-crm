@@ -188,6 +188,11 @@ describe("renderDoctorShiftStatementHtml", () => {
 		assert.ok(zeroHtml.includes("<strong>0%</strong>"));
 		assert.equal(zeroHtml.includes("Ставка не задана"), false);
 	});
+
+	it("omits specialty line when doctorSpecialtyRu is empty", () => {
+		const html = renderDoctorShiftStatementHtml(baseParams({ doctorSpecialtyRu: "" }));
+		assert.equal(html.includes("Специальность:"), false);
+	});
 });
 
 function installIframeDomHarness(options?: {

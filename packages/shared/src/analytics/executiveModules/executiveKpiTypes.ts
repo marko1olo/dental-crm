@@ -49,6 +49,7 @@ export interface ExecutiveTopDoctorItem {
 	readonly visitsCount: number;
 	readonly chairHours?: number;
 	readonly attendancePercent: number;
+	readonly rebookingPercent?: number | null | undefined;
 	readonly averageCheckKopecks: number;
 	readonly averageCheckFormatted: string;
 	readonly rank: number;

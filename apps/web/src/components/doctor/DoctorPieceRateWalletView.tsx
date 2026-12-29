@@ -54,8 +54,8 @@ export const DoctorPieceRateWalletView: React.FC<
 	DoctorPieceRateWalletViewProps
 > = ({
 	doctorId = "",
-	doctorName = "Врач-специалист",
-	doctorSpecialty = "Стоматолог",
+	doctorName = "",
+	doctorSpecialty = "",
 	shiftDateIso = todayDateKeyInTimeZone(),
 	embeddedInModal = false,
 	footerHost = null,

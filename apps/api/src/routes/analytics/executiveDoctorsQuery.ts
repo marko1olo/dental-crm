@@ -10,6 +10,7 @@ import {
 import { and, desc, eq, gte, inArray, lte, ne, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { withTenantReadCtx, type TenantDb } from "../../db/rls.js";
+import { formatDoctorSpecialtyLabelForCda } from "../egisz/helpers.js";
 import { isPlainRecord } from "../../lib/safeHttpJson.js";
 import { paymentSignedFlowKopecksSql } from "../../db/paymentRefundSql.js";
 import {
@@ -135,14 +136,16 @@ export function calculateDoctorRebookingPercent(
 	return Math.round((safeRebooked / totalPatientsCount) * 100);
 }
 
-function formatDoctorRoleRu(role?: string | null): string {
-	const r = (role || "").toLowerCase();
-	if (r.includes("therap") || r === "therapist") return "Стоматолог-терапевт";
-	if (r.includes("orthoped") || r === "orthopedist") return "Стоматолог-ортопед";
-	if (r.includes("surg") || r === "surgeon" || r.includes("implant")) return "Хирург-имплантолог";
-	if (r.includes("orthodont") || r === "orthodontist") return "Стоматолог-ортодонт";
-	if (r.includes("pediatric")) return "Детский стоматолог";
-	return "Врач-стоматолог";
+function formatDoctorSpecialtyFromRow(specialties: unknown, role?: string | null): string {
+	const fromSpecialties = formatDoctorSpecialtyLabelForCda(specialties);
+	if (fromSpecialties && !/^[a-z0-9_,\s-]+$/i.test(fromSpecialties)) {
+		return fromSpecialties.charAt(0).toUpperCase() + fromSpecialties.slice(1);
+	}
+	const fromRole = formatDoctorSpecialtyLabelForCda(role);
+	if (fromRole && !/^[a-z0-9_,\s-]+$/i.test(fromRole)) {
+		return fromRole.charAt(0).toUpperCase() + fromRole.slice(1);
+	}
+	return "";
 }
 
 /**
@@ -437,6 +440,7 @@ export async function queryExecutiveDepartmentsAndDoctors(
 			doctorUserId: users.id,
 			fullName: users.fullName,
 			role: users.role,
+			specialties: users.specialties,
 			revenueKopecks: doctorRevenueExpr,
 			appointmentsCount: sql<number>`coalesce(${doctorAppointmentsSubquery.appointmentsCount}, 0)::int`,
 			completedCount: sql<number>`coalesce(${doctorAppointmentsSubquery.completedCount}, 0)::int`,
@@ -462,7 +466,7 @@ export async function queryExecutiveDepartmentsAndDoctors(
 
 	const topDoctors: ExecutiveTopDoctorItem[] = doctorStats
 		.filter((d): d is typeof d & { doctorUserId: string } => typeof d.doctorUserId === "string" && d.doctorUserId.length > 0)
-		.map((d, idx) => {
+		.map((d, idx): ExecutiveTopDoctorItem => {
 			const revKopBig = parseStrictBigIntKopecks(d.revenueKopecks, `topDoctor.${d.doctorUserId}.revenueKopecks`);
 			const revKop = toSafeKopecksNumber(revKopBig, `topDoctor.${d.doctorUserId}.revenueKopecks`);
 			const visitsCount = Number(d.completedCount ?? d.appointmentsCount ?? 0);
@@ -493,7 +497,7 @@ export async function queryExecutiveDepartmentsAndDoctors(
 				id: d.doctorUserId,
 				doctorUserId: d.doctorUserId,
 				name,
-				specialty: formatDoctorRoleRu(d.role),
+				specialty: formatDoctorSpecialtyFromRow(d.specialties, d.role),
 				initials: initials || "ВК",
 				revenueKopecks: revKop,
 				revenueRub: kopecksToRubles(revKop),

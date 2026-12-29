@@ -145,35 +145,60 @@ describe("🏛️ Canonical Implantology & Surgical SSOT Suite (DENTE CRM)", () 
 		assert.equal(fdm.defaultTorqueNcm, 15);
 	});
 
-	it("5. Verifies warranty passport generation with serial, lot and QR-payload", () => {
-		const passport = generateWarrantyPassportRecord({
-			toothFdi: 46,
-			systemId: "osstem",
-			diameterMm: 4.0,
-			lengthMm: 10.0,
-			torqueNcm: 35,
-			isq: 74,
-			stage: "one_stage_healing_abutment",
-			patientName: "Смирнов Алексей Петрович",
-			doctorName: "Д-р Воронов А. В.",
-		});
+	it("5. Verifies warranty passport keeps lotNumber empty in prod, preserves explicit lot, and gates demo LOT- generation", () => {
+		setRuntimeDemoMode(false);
+		let passport;
+		try {
+			passport = generateWarrantyPassportRecord({
+				toothFdi: 46,
+				systemId: "osstem",
+				diameterMm: 4.0,
+				lengthMm: 10.0,
+				torqueNcm: 35,
+				isq: 74,
+				stage: "one_stage_healing_abutment",
+				patientName: "Смирнов Алексей Петрович",
+				doctorName: "Д-р Воронов А. В.",
+			});
 
-		assert.ok(passport.passportId.startsWith("PASS-IMP-46-"), "Passport ID must follow format");
-		assert.equal(passport.brandName, "Osstem");
-		assert.equal(passport.diameterMm, 4.0);
-		assert.equal(passport.lengthMm, 10.0);
-		assert.equal(passport.insertionTorqueNcm, 35);
-		assert.equal(passport.isqValue, 74);
-		assert.ok(passport.lotNumber.length > 5, "Must generate valid lot number");
-		assert.ok(passport.serialNumber.length > 5, "Must generate valid serial number");
-		assert.ok(passport.expectedOsteointegrationDateIso.length === 10, "Osteointegration date must be ISO date");
+			assert.ok(passport.passportId.startsWith("PASS-IMP-46-"), "Passport ID must follow format");
+			assert.equal(passport.brandName, "Osstem");
+			assert.equal(passport.diameterMm, 4.0);
+			assert.equal(passport.lengthMm, 10.0);
+			assert.equal(passport.insertionTorqueNcm, 35);
+			assert.equal(passport.isqValue, 74);
+			assert.equal(passport.lotNumber, "", "Production mode must not fabricate LOT- number");
+			assert.ok(passport.serialNumber.length > 5, "Must generate valid serial number");
+			assert.ok(passport.expectedOsteointegrationDateIso.length === 10, "Osteointegration date must be ISO date");
 
-		// Валидация QR-пейлоада
-		const qrData = JSON.parse(passport.verificationQrPayload);
-		assert.equal(qrData.brand, "Osstem");
-		assert.equal(qrData.toothFdi, 46);
-		assert.equal(qrData.lot, passport.lotNumber);
-		assert.equal(qrData.sn, passport.serialNumber);
+			// Валидация QR-пейлоада
+			const qrData = JSON.parse(passport.verificationQrPayload);
+			assert.equal(qrData.brand, "Osstem");
+			assert.equal(qrData.toothFdi, 46);
+			assert.equal(qrData.lot, "");
+			assert.equal(qrData.sn, passport.serialNumber);
+
+			const explicitLot = generateWarrantyPassportRecord({
+				toothFdi: 46,
+				systemId: "osstem",
+				lotNumber: "LOT-24C1208",
+			});
+			assert.equal(explicitLot.lotNumber, "LOT-24C1208");
+		} finally {
+			setRuntimeDemoMode(null);
+		}
+
+		setRuntimeDemoMode(true);
+		try {
+			const demoPassport = generateWarrantyPassportRecord({
+				toothFdi: 46,
+				systemId: "osstem",
+				surgeryDateIso: "2026-12-29",
+			});
+			assert.equal(demoPassport.lotNumber, "LOT-OSS-20261229");
+		} finally {
+			setRuntimeDemoMode(null);
+		}
 	});
 
 	it("6. Verifies currency formatting in integer kopecks without float errors", () => {
