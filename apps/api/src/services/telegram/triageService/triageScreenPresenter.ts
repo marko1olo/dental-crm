@@ -9,7 +9,7 @@ import {
 	findCrownPreset,
 	findImplantPreset,
 } from "./presets.js";
-import { calculateImplantBudget } from "./triageCostCalculator.js";
+import { calculateImplantBudget, formatRubles } from "./triageCostCalculator.js";
 import {
 	buildAestheticColorKeyboard,
 	buildAestheticKeyboard,
@@ -310,7 +310,7 @@ export function presentImplantCrownSelectionScreen(implantCode: string): TriageS
 	const text = [
 		"🔩 <b>Калькулятор имплантации (Шаг 2 из 2)</b>",
 		"",
-		`Выбран имплантат: <b>${imp.brand} (${imp.country})</b> — ${imp.priceRub.toLocaleString("ru-RU")} ₽`,
+		`Выбран имплантат: <b>${imp.brand} (${imp.country})</b> — ${formatRubles(imp.priceRub)}`,
 		"",
 		"Теперь выберите тип постоянной коронки на имплант:",
 	].join("\n");
@@ -337,16 +337,16 @@ export function presentImplantResultScreen(
 		`   • Имплантат ${budget.implant.brand} (${budget.implant.country})`,
 		`   • Установка имплантата и анестезия`,
 		`   • Формирователь десны и снятие швов`,
-		`   • <i>Стоимость: ${budget.surgicalRub.toLocaleString("ru-RU")} ₽</i>`,
+		`   • <i>Стоимость: ${formatRubles(budget.surgicalRub)}</i>`,
 		"",
 		`2. <b>Ортопедический этап:</b>`,
 		`   • Индивидуальный титановый абатмент`,
 		`   • Коронка: ${budget.crown.name}`,
 		`   • Винтовая фиксация в прикусе`,
-		`   • <i>Стоимость: ${budget.orthopedicRub.toLocaleString("ru-RU")} ₽</i>`,
+		`   • <i>Стоимость: ${formatRubles(budget.orthopedicRub)}</i>`,
 		"",
 		`━━━━━━━━━━━━━━━━━━━━`,
-		`💰 <b>Итоговый бюджет: ${budget.totalRub.toLocaleString("ru-RU")} ₽</b>`,
+		`💰 <b>Итоговый бюджет: ${formatRubles(budget.totalRub)}</b>`,
 		`🛡️ <b>Гарантия: ${budget.warrantyYears}</b>`,
 		"",
 		"💡 <i>Вы можете зафиксировать этот расчет прямо сейчас и забронировать время консультации хирурга-имплантолога:</i>",

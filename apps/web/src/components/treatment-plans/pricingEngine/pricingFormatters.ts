@@ -1,5 +1,6 @@
 import {
 	type Kopecks,
+	MAX_SAFE_RUB_ABS,
 	formatKopecksWholeRubRu,
 	parseKopecks,
 	parseStrictFiniteNumber,
@@ -35,8 +36,6 @@ export const parseSafeKopecks = safeKopecks;
  * Форматирование суммы в рублях на понятном русском языке.
  * Запрет на сырые «NULL», «NaN ₽», «404 Not Found» или машинный мусор в UI.
  */
-const MAX_SAFE_RUB_ABS = 90_071_992_547_409;
-
 export function formatPlanPriceRub(
 	amountRub: number | string | null | undefined,
 	fallbackText = "Цена не указана",

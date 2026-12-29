@@ -1,4 +1,8 @@
-import { formatKopecksToRublesDisplay, rublesToKopecks } from "@dental/shared";
+import {
+	MAX_SAFE_RUB_ABS,
+	formatKopecksToRublesDisplay,
+	rublesToKopecks,
+} from "@dental/shared";
 import type { OneCExportItem } from "../OneCExportButton";
 
 export interface Billing1CExportModalProps {
@@ -22,8 +26,6 @@ export interface Billing1CExportModalProps {
 	readonly doctorName?: string | undefined;
 	readonly totalRub?: number | undefined;
 }
-
-const MAX_SAFE_RUB_ABS = 90_071_992_547_409;
 
 export function formatMoney(amount: number): string {
 	if (!Number.isFinite(amount) || Math.abs(amount) > MAX_SAFE_RUB_ABS) {

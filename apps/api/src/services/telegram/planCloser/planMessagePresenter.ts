@@ -1,4 +1,5 @@
 import {
+	MAX_SAFE_RUB_ABS,
 	formatKopecksWholeRubRu,
 	kopecksToRub,
 	kopecksToRubles,
@@ -32,8 +33,6 @@ import type {
  * Форматирует рубли со стандартными пробелами (ASCII 0x20) вместо неразрывных NBSP (0xA0 / 0x202F),
  * гарантируя точное сопоставление в Telegram и тестах.
  */
-const MAX_SAFE_RUB_ABS = 90_071_992_547_409;
-
 export function formatRub(amount: number): string {
 	if (!Number.isFinite(amount) || Math.abs(amount) > MAX_SAFE_RUB_ABS) {
 		return "0";

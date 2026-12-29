@@ -39,6 +39,35 @@ import { scrollIntoLocalOrWindow } from "../utils/scrollIntoLocalOrWindow";
 
 export const _catalogComponentReference = DocumentsTemplateGridContainer;
 
+export function resolveDocumentsClinicTimezone(
+	clinicProfileDraft: Record<string, unknown> | null | undefined,
+	dashboard: unknown,
+): string | undefined {
+	const draftTz = clinicProfileDraft?.timezone;
+	if (typeof draftTz === "string" && draftTz.trim()) {
+		return draftTz.trim();
+	}
+	if (isPlainRecord(dashboard) && isPlainRecord(dashboard.clinicSettings)) {
+		const profile = dashboard.clinicSettings.profile;
+		if (
+			isPlainRecord(profile) &&
+			typeof profile.timezone === "string" &&
+			profile.timezone.trim()
+		) {
+			return profile.timezone.trim();
+		}
+	}
+	return undefined;
+}
+
+export function formatDocumentsShortDate(
+	date: string | null | undefined,
+	clinicTimezone?: string | null | undefined,
+): string {
+	if (!date) return "";
+	return clinicTimezone ? formatShortDate(date, clinicTimezone) : formatShortDate(date);
+}
+
 export function useDocumentsViewController(rawProps?: Partial<DocumentsViewProps>): DocumentsViewControllerResult {
 	const logicContext = useAppLogicContext();
 	const props = { ...logicContext, ...rawProps } as ReturnType<typeof useAppLogicContext> & DocumentsViewProps;
@@ -317,7 +346,9 @@ export function useDocumentsViewController(rawProps?: Partial<DocumentsViewProps
 		else if (tab === "certificates_sanpin") setSelectedDocumentKind("radiation_dose_sheet");
 	};
 
-	const safeFormatShortDate = (d: string | null | undefined) => (d ? formatShortDate(d) : "");
+	const clinicTimezone = resolveDocumentsClinicTimezone(clinicProfileDraft, dashboard);
+	const safeFormatShortDate = (d: string | null | undefined) =>
+		formatDocumentsShortDate(d, clinicTimezone);
 
 	return {
 		activePatient, activeDoctor, clinicProfileDraft, typedActiveDocuments,
@@ -329,6 +360,7 @@ export function useDocumentsViewController(rawProps?: Partial<DocumentsViewProps
 		mobileHubProps: {
 			documents: typedActiveDocuments, activePatient, activeDoctor, documentLabels,
 			documentStatusLabels, documentKindMetadata, formatShortDate: safeFormatShortDate,
+			clinicTimezone,
 			money, onRequestIssue: requestDocumentIssue, onDownloadPdf: downloadIssuedDocumentPdf,
 			onOpenHtml: openIssuedDocumentHtml, onLoadAuditFacts: loadDocumentAuditFacts,
 			onDirectPrintPrimaryIntake: handleDirectPrintPrimaryIntake,

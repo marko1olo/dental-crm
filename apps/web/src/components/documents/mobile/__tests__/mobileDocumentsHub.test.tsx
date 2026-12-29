@@ -7,6 +7,10 @@ import type { GeneratedDocument, Patient } from "@dental/shared";
 import { MobileDocumentsHub } from "../MobileDocumentsHub";
 import { MobileDocumentItemCard } from "../MobileDocumentItemCard";
 import { MobileDocumentPreviewSheet } from "../MobileDocumentPreviewSheet";
+import {
+	formatDocumentsShortDate,
+	resolveDocumentsClinicTimezone,
+} from "../../../../documentsView/useDocumentsViewController";
 
 const mockDocuments: GeneratedDocument[] = [
 	{
@@ -213,5 +217,57 @@ describe("MobileDocumentsHub & Share Sheet (Apple HIG 390x844)", () => {
 		);
 		assert.equal(sheetInvalid.includes("Invalid Date"), false);
 		assert.ok(sheetInvalid.includes("—"));
+	});
+
+	it("propagates clinicTimezone through MobileDocumentsHub and useDocumentsViewController helpers", () => {
+		const baseDoc = mockDocuments[0];
+		assert.ok(baseDoc);
+		const lateUtcDoc: GeneratedDocument = {
+			...baseDoc,
+			issuedAt: "2026-03-24T22:00:00.000Z",
+			doctorSignedAt: "2026-03-24T22:00:00.000Z",
+		};
+
+		const hubUtc = renderToStaticMarkup(
+			<MobileDocumentsHub
+				documents={[lateUtcDoc]}
+				clinicTimezone="UTC"
+				onDownloadPdf={() => {}}
+				onOpenHtml={() => {}}
+			/>,
+		);
+		assert.ok(hubUtc.includes("24.03.2026"));
+
+		const hubVladivostok = renderToStaticMarkup(
+			<MobileDocumentsHub
+				documents={[lateUtcDoc]}
+				clinicTimezone="Asia/Vladivostok"
+				onDownloadPdf={() => {}}
+				onOpenHtml={() => {}}
+			/>,
+		);
+		assert.ok(hubVladivostok.includes("25.03.2026"));
+
+		assert.equal(
+			resolveDocumentsClinicTimezone(
+				{ timezone: " Asia/Vladivostok " },
+				{ clinicSettings: { profile: { timezone: "UTC" } } },
+			),
+			"Asia/Vladivostok",
+		);
+		assert.equal(
+			resolveDocumentsClinicTimezone(
+				{ timezone: "   " },
+				{ clinicSettings: { profile: { timezone: "UTC" } } },
+			),
+			"UTC",
+		);
+		assert.equal(resolveDocumentsClinicTimezone(undefined, undefined), undefined);
+
+		assert.equal(formatDocumentsShortDate("2026-03-24T22:00:00.000Z", "UTC"), "24.03.26");
+		assert.equal(formatDocumentsShortDate("2026-03-24T22:00:00.000Z", "Europe/Samara"), "25.03.26");
+		assert.equal(formatDocumentsShortDate("2026-03-24T15:00:00.000Z", "Asia/Vladivostok"), "25.03.26");
+		assert.equal(formatDocumentsShortDate("not-a-date", "UTC"), "—");
+		assert.equal(formatDocumentsShortDate(null, "UTC"), "");
 	});
 });

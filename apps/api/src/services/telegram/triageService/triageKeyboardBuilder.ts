@@ -11,6 +11,7 @@ import {
 	IMPLANT_PRESETS,
 	WHITENING_PRESETS,
 } from "./presets.js";
+import { formatRubles } from "./triageCostCalculator.js";
 import type { TelegramInlineButton, TelegramInlineKeyboard } from "./types.js";
 
 export function buildRootTriageKeyboard(): TelegramInlineKeyboard {
@@ -397,7 +398,7 @@ export function buildCalculatorRootKeyboard(): TelegramInlineKeyboard {
 export function buildImplantSelectionKeyboard(): TelegramInlineKeyboard {
 	const buttons: TelegramInlineButton[][] = IMPLANT_PRESETS.map((imp) => [
 		{
-			text: `${imp.brand} (${imp.country}) — ${imp.priceRub.toLocaleString("ru-RU")} ₽`,
+			text: `${imp.brand} (${imp.country}) — ${formatRubles(imp.priceRub)}`,
 			callback_data: `triage:calc:imp:${imp.code}`,
 		},
 	]);
@@ -419,7 +420,7 @@ export function buildImplantSelectionKeyboard(): TelegramInlineKeyboard {
 export function buildImplantCrownSelectionKeyboard(implantCode: string): TelegramInlineKeyboard {
 	const buttons: TelegramInlineButton[][] = CROWN_PRESETS.map((crw) => [
 		{
-			text: `${crw.name} — ${crw.priceRub.toLocaleString("ru-RU")} ₽`,
+			text: `${crw.name} — ${formatRubles(crw.priceRub)}`,
 			callback_data: `triage:calc:res:imp:${implantCode}:${crw.code}`,
 		},
 	]);
@@ -482,7 +483,7 @@ export function buildImplantLockSuccessKeyboard(): TelegramInlineKeyboard {
 export function buildCrownCalculatorKeyboard(): TelegramInlineKeyboard {
 	const buttons: TelegramInlineButton[][] = CROWN_PRESETS.map((crw) => [
 		{
-			text: `${crw.name}: ${crw.priceRub.toLocaleString("ru-RU")} ₽`,
+			text: `${crw.name}: ${formatRubles(crw.priceRub)}`,
 			callback_data: `triage:calc:lock:crown:${crw.code}`,
 		},
 	]);
@@ -504,7 +505,7 @@ export function buildCrownCalculatorKeyboard(): TelegramInlineKeyboard {
 export function buildCariesCalculatorKeyboard(): TelegramInlineKeyboard {
 	const buttons: TelegramInlineButton[][] = CARIES_PRESETS.map((item) => [
 		{
-			text: `${item.label} — ${item.priceRub.toLocaleString("ru-RU")} ₽`,
+			text: `${item.label} — ${formatRubles(item.priceRub)}`,
 			callback_data: `triage:calc:lock:caries:${item.code}`,
 		},
 	]);
@@ -526,7 +527,7 @@ export function buildCariesCalculatorKeyboard(): TelegramInlineKeyboard {
 export function buildWhiteningCalculatorKeyboard(): TelegramInlineKeyboard {
 	const buttons: TelegramInlineButton[][] = WHITENING_PRESETS.map((item) => [
 		{
-			text: `${item.label} — ${item.priceRub.toLocaleString("ru-RU")} ₽`,
+			text: `${item.label} — ${formatRubles(item.priceRub)}`,
 			callback_data: `triage:calc:lock:white:${item.code}`,
 		},
 	]);

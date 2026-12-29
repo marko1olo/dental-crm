@@ -137,6 +137,7 @@ export function MobileDocumentsHub(props: MobileDocumentsHubProps): React.JSX.El
 								documentLabels={props.documentLabels}
 								money={props.money}
 								formatShortDate={props.formatShortDate}
+								clinicTimezone={props.clinicTimezone}
 								onOpenPreview={handleOpenPreview}
 							/>
 						))}
@@ -251,6 +252,7 @@ export function MobileDocumentsHub(props: MobileDocumentsHubProps): React.JSX.El
 				documentStatusLabels={props.documentStatusLabels}
 				money={props.money}
 				formatShortDate={props.formatShortDate}
+				clinicTimezone={props.clinicTimezone}
 				activePatientName={props.activePatient?.fullName}
 				activePatientPhone={props.activePatient?.phone}
 				activeDoctorName={props.activeDoctor?.fullName}

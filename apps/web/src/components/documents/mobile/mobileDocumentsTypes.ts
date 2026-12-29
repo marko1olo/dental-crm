@@ -25,6 +25,7 @@ export interface MobileDocumentsHubProps {
 	readonly documentStatusLabels?: Record<DocumentStatus, string> | undefined;
 	readonly documentKindMetadata?: Record<DocumentKind, DocumentKindMetadata> | undefined;
 	readonly formatShortDate?: ((date: string | null | undefined) => string) | undefined;
+	readonly clinicTimezone?: string | null | undefined;
 	readonly money?: ((val: number | null | undefined) => string) | undefined;
 	readonly onRequestIssue?: ((doc: GeneratedDocument) => void) | undefined;
 	readonly onDownloadPdf: (id: string) => Promise<void> | void;

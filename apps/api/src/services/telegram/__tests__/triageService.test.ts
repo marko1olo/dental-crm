@@ -29,10 +29,13 @@ import {
 	presentWhiteningCalculatorScreen,
 } from "../TelegramInteractiveTriageService.js";
 import {
+	buildCariesCalculatorKeyboard,
+	buildCrownCalculatorKeyboard,
 	buildEmergencyKeyboard,
 	buildImplantCrownSelectionKeyboard,
 	buildImplantSelectionKeyboard,
 	buildRootTriageKeyboard,
+	buildWhiteningCalculatorKeyboard,
 } from "../triageService/triageKeyboardBuilder.js";
 
 describe("Triage Service Modular DAG Suite", () => {
@@ -164,6 +167,31 @@ describe("Triage Service Modular DAG Suite", () => {
 			assert.ok(presentCariesCalculatorScreen().text.includes("Лечение кариеса"));
 			assert.ok(presentWhiteningCalculatorScreen().text.includes("отбеливание"));
 			assert.ok(presentCitoBookScreen().text.includes("CITO"));
+		});
+
+		it("formats all calculator screens and keyboards via SSOT formatRubles", () => {
+			const step2 = presentImplantCrownSelectionScreen("osstem");
+			assert.ok(step2.text.includes(formatRubles(35000)));
+			const result = presentImplantResultScreen("straumann", "emax");
+			assert.ok(result.text.includes(formatRubles(65000)));
+			assert.ok(result.text.includes(formatRubles(35000)));
+			assert.ok(result.text.includes(formatRubles(100000)));
+
+			const implantKbTexts = buildImplantSelectionKeyboard().inline_keyboard.flat().map((b) => b.text).join("\n");
+			assert.ok(implantKbTexts.includes(formatRubles(35000)));
+			assert.ok(implantKbTexts.includes(formatRubles(65000)));
+
+			const implantCrownKbTexts = buildImplantCrownSelectionKeyboard("osstem").inline_keyboard.flat().map((b) => b.text).join("\n");
+			assert.ok(implantCrownKbTexts.includes(formatRubles(32000)));
+
+			const crownKbTexts = buildCrownCalculatorKeyboard().inline_keyboard.flat().map((b) => b.text).join("\n");
+			assert.ok(crownKbTexts.includes(formatRubles(18000)));
+
+			const cariesKbTexts = buildCariesCalculatorKeyboard().inline_keyboard.flat().map((b) => b.text).join("\n");
+			assert.ok(cariesKbTexts.includes(formatRubles(5500)));
+
+			const whiteningKbTexts = buildWhiteningCalculatorKeyboard().inline_keyboard.flat().map((b) => b.text).join("\n");
+			assert.ok(whiteningKbTexts.includes(formatRubles(34000)));
 		});
 	});
 

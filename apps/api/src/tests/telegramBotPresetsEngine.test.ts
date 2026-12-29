@@ -6,6 +6,12 @@ import {
 	TelegramBotPresetsEngine,
 } from "../services/telegram/TelegramBotPresets.js";
 import { TelegramBotHostingService } from "../services/telegram/TelegramBotHostingService.js";
+import { TelegramInteractiveTriageService } from "../services/telegram/TelegramInteractiveTriageService.js";
+import {
+	detectSpecializedCallbackKind,
+	parsePresetNavCallbackPayload,
+} from "../routes/telegram/webhookModules/telegramCallbackParser.js";
+import { extractSafeCallbackAction } from "../routes/telegram/webhookUpdateParser.js";
 import type { TelegramBotPresetId } from "@dental/shared";
 import { fixtureUuid } from "./support/fixtureOrganizations.js";
 
@@ -132,6 +138,96 @@ describe("TelegramBotPresetsEngine & Multi-Tenant SaaS Archetypes", () => {
 			const mainScreen = TelegramBotPresetsEngine.resolveScreen("orthodontics", "main");
 			assert.strictEqual(resolved.text, mainScreen.text);
 			assert.deepStrictEqual(resolved.replyMarkup, mainScreen.replyMarkup);
+		});
+
+		it("routes 100% of callback_data across all 5 presets to real handlers", async () => {
+			const presets = TelegramBotPresetsEngine.listPresets();
+			let checkedButtons = 0;
+
+			for (const preset of presets) {
+				for (const screen of Object.values(preset.screens)) {
+					const resolved = TelegramBotPresetsEngine.resolveScreen(preset.id, screen.id);
+					for (const btn of resolved.replyMarkup.inline_keyboard.flat()) {
+						const cb = btn.callback_data;
+						assert.ok(cb, `Button "${btn.text}" on ${preset.id}:${screen.id} must define callback_data`);
+						checkedButtons++;
+
+						if (cb.startsWith("dente:")) {
+							assert.strictEqual(
+								extractSafeCallbackAction({ callback_query: { data: cb } }),
+								cb,
+								`Unknown dente callback "${cb}" on ${preset.id}:${screen.id}`,
+							);
+							continue;
+						}
+
+						const kind = detectSpecializedCallbackKind(cb);
+						if (kind === "preset_nav") {
+							const parsed = parsePresetNavCallbackPayload(cb);
+							assert.ok(
+								parsed.presetId in TELEGRAM_BOT_PRESETS,
+								`Unknown presetId "${parsed.presetId}" in "${cb}"`,
+							);
+							assert.ok(
+								parsed.screenId in TELEGRAM_BOT_PRESETS[parsed.presetId].screens,
+								`Unknown screenId "${parsed.screenId}" in "${cb}"`,
+							);
+							continue;
+						}
+
+						assert.strictEqual(
+							kind,
+							"triage",
+							`Unhandled callback "${cb}" on ${preset.id}:${screen.id}`,
+						);
+
+						if (cb === "triage:human_request") {
+							continue;
+						}
+
+						const triageResult = await TelegramInteractiveTriageService.handleCallbackQuery({
+							callbackData: cb,
+							callbackQueryId: null,
+							chatFingerprint: "preset_audit_chat",
+							chatId: "",
+							messageId: null,
+							botToken: "",
+							organizationId: TEST_ORG_ID,
+						});
+						assert.strictEqual(
+							triageResult.handled,
+							true,
+							`Triage callback "${cb}" on ${preset.id}:${screen.id} is not handled`,
+						);
+						assert.ok(
+							triageResult.screen?.text.length,
+							`Triage callback "${cb}" on ${preset.id}:${screen.id} returned empty screen`,
+						);
+					}
+				}
+			}
+
+			assert.ok(checkedButtons >= 40, `Expected at least 40 preset buttons checked, got ${checkedButtons}`);
+		});
+
+		it("keeps premium calculator and solo_doctor prices/slots honest without fabricated promises", () => {
+			const calc = TelegramBotPresetsEngine.getPreset("premium_implants").screens.calculator;
+			assert.ok(calc);
+			const calcCallbacks = calc.buttons.flat().map((b) => b.callback_data);
+			assert.ok(calcCallbacks.includes("triage:calc:cat:implant"));
+			assert.ok(calcCallbacks.includes("triage:aest_veneers"));
+			assert.ok(calcCallbacks.includes("triage:human_request"));
+			assert.equal(calcCallbacks.includes("triage:calc:implant"), false);
+			assert.equal(calcCallbacks.includes("triage:calc:all_on_4"), false);
+			assert.equal(calcCallbacks.includes("triage:calc:veneers"), false);
+			assert.equal(calcCallbacks.includes("triage:calc:sedation"), false);
+			assert.doesNotMatch(calc.text, /35\s*000|65\s*000|185\s*000|14\s*000|гарантия по договору|под ключ/i);
+
+			const solo = TelegramBotPresetsEngine.getPreset("solo_doctor");
+			assert.ok(solo.screens.price_list);
+			assert.doesNotMatch(solo.screens.price_list.text, /1\s*500|5\s*500|4\s*800|6\s*000|32\s*000|₽/);
+			assert.ok(solo.screens.free_slots);
+			assert.doesNotMatch(solo.screens.free_slots.text, /Вторник:|Среда:|Четверг:|Суббота:|11:00|15:30/);
 		});
 	});
 
