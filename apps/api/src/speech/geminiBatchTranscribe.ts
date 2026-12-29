@@ -1,5 +1,9 @@
 import type { DentalSpecialty } from "@dental/shared";
 import {
+	isDedicatedGeminiTranscribeModel,
+	resolveActiveBatchSttModelCascade,
+} from "../ai/router/manifestCascadeHelper.js";
+import {
 	assertAiPrivacyAllowsOutbound,
 	getActiveAiPrivacyContext,
 	isValidPrivacyOrgUuid,
@@ -114,21 +118,23 @@ function getGeminiBatchModelCascade(): readonly string[] {
 		process.env.GEMINI_BATCH_MODEL?.trim() ||
 		process.env.GOOGLE_SPEECH_MODEL?.trim() ||
 		"";
-	const defaults = [
-		"gemini-transcribe-1",
-		"gemini-3.5-transcribe",
-		"gemini-3.5-flash-lite",
-	];
-	return explicit ? Array.from(new Set([explicit, ...defaults])) : defaults;
+	const manifestCascade = resolveActiveBatchSttModelCascade();
+	return explicit ? Array.from(new Set([explicit, ...manifestCascade])) : manifestCascade;
 }
 
 function getGeminiBatchModel(): string {
-	return getGeminiBatchModelCascade()[0] ?? "gemini-transcribe-1";
+	const cascade = getGeminiBatchModelCascade();
+	if (!cascade[0]) {
+		throw new SpeechProviderRequestError(
+			"В активном манифесте моделей отсутствует модель пакетного распознавания речи.",
+			{ statusCode: 503, retryable: false },
+		);
+	}
+	return cascade[0];
 }
 
 function isDedicatedTranscribeModel(model: string): boolean {
-	const lower = model.trim().toLowerCase();
-	return lower === "gemini-transcribe-1" || lower === "gemini-3.5-transcribe";
+	return isDedicatedGeminiTranscribeModel(model);
 }
 
 function isBatchModelUnsupportedError(err: unknown): boolean {

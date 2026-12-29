@@ -30,10 +30,11 @@ import {
 	resolveSpeechAudioTranscriptionsEndpoint,
 } from "../../speech/speechGatewayResolver.js";
 import type { AiPrivacyMode } from "../../ai/privacy/index.js";
+import { resolveActiveGroqWhisperModel } from "../../ai/router/manifestCascadeHelper.js";
 
 const logger = createApiLogger("groqWhisperProvider");
 
-export const DEFAULT_GROQ_WHISPER_MODEL = "whisper-large-v3-turbo";
+export const DEFAULT_GROQ_WHISPER_MODEL = resolveActiveGroqWhisperModel();
 export const GROQ_WHISPER_ENDPOINT = "https://api.groq.com/openai/v1/audio/transcriptions";
 
 export interface GroqWhisperOptions {
@@ -89,7 +90,7 @@ export async function transcribeWithGroqWhisper(options: GroqWhisperOptions): Pr
 			text: "",
 			rawText: "",
 			confidence: null,
-			model: options.model || DEFAULT_GROQ_WHISPER_MODEL,
+			model: options.model || resolveActiveGroqWhisperModel(),
 			corrections: [],
 			isSilent: true,
 			durationMs: Date.now() - startTime,
@@ -107,10 +108,7 @@ export async function transcribeWithGroqWhisper(options: GroqWhisperOptions): Pr
 
 	const mimeType = options.mimeType || "audio/wav";
 	const language = options.language || "ru";
-	const model =
-		options.model ||
-		process.env.GROQ_WHISPER_MODEL?.trim() ||
-		DEFAULT_GROQ_WHISPER_MODEL;
+	const model = options.model || resolveActiveGroqWhisperModel();
 	const timeoutMs = options.timeoutMs ?? 30_000;
 	const fetchFn = options.fetchFn ?? fetchWithProviderTimeout;
 
@@ -345,7 +343,9 @@ export async function transcribeWithGroqWhisper(options: GroqWhisperOptions): Pr
 
 export class GroqWhisperProvider {
 	public readonly providerId = "groq_whisper" as const;
-	public readonly defaultModel = DEFAULT_GROQ_WHISPER_MODEL;
+	public get defaultModel(): string {
+		return resolveActiveGroqWhisperModel();
+	}
 
 	public async transcribe(options: GroqWhisperOptions): Promise<GroqWhisperResult> {
 		return transcribeWithGroqWhisper(options);

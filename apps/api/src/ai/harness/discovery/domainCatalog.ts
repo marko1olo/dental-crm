@@ -2905,7 +2905,7 @@ const ROUTE_REGISTRATION_CALL_RE =
 /**
  * Извлекает все уникальные вызовы регистрации модулей роутов из тела
  * `registerAllRoutes(...)` файла `apps/api/src/serverModules/routeRegistrar.ts`
- * и честно считает покрытие 18 доменами (для будущей команды `check:agent-catalog-drift`).
+ * и честно считает покрытие доменами каталога (для будущей команды `check:agent-catalog-drift`).
  */
 export function auditRouteRegistrarCoverage(
 	registrarSource: string,

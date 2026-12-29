@@ -7,7 +7,7 @@
 import type { DentalSpecialty } from "@dental/shared";
 import { getDentalSpeechBiasingTerms } from "../dentalPrompt.js";
 import {
-	DEFAULT_GEMINI_BIDI_MODEL,
+	getActiveDefaultGeminiBidiModel,
 	type GeminiBidiSetupFrame,
 	MANDATORY_DENTAL_BIDI_TERMS,
 } from "./types.js";
@@ -150,7 +150,7 @@ export function buildBidiSetupFrame(options?: {
 		options?.model ||
 		process.env.GEMINI_BIDI_MODEL ||
 		process.env.GEMINI_LIVE_STT_MODEL ||
-		DEFAULT_GEMINI_BIDI_MODEL;
+		getActiveDefaultGeminiBidiModel();
 
 	const systemInstructionText = buildDentalBidiSystemInstruction(
 		options?.specialty,

@@ -347,7 +347,7 @@ describe("geminiBatchTranscribe", () => {
 		});
 	});
 
-	it("falls back from gemini-transcribe-1 to gemini-3.5-transcribe -> gemini-3.5-flash-lite and omits JSON mode for dedicated transcribe models", async () => {
+	it("falls back from gemini-transcribe-1 to gemini-3.5-transcribe -> manifest flash model and omits JSON mode for dedicated transcribe models", async () => {
 		const seenModels: Array<{ model: string; hasJsonMime: boolean; hasMaxOutputTokens: boolean }> = [];
 		globalThis.fetch = async (input, init) => {
 			const url = String(input);
@@ -400,14 +400,14 @@ describe("geminiBatchTranscribe", () => {
 			apiKey: "synth-batch-key",
 		});
 
-		assert.equal(result.model, "gemini-3.5-flash-lite");
+		assert.equal(result.model, "gemini-3.8-flash");
 		assert.equal(result.text, "Консультация завершена, зуб 16.");
 		assert.deepEqual(seenModels, [
 			{ model: "gemini-transcribe-1", hasJsonMime: false, hasMaxOutputTokens: false },
 			{ model: "gemini-3.5-transcribe", hasJsonMime: false, hasMaxOutputTokens: false },
-			{ model: "gemini-3.5-flash-lite", hasJsonMime: true, hasMaxOutputTokens: false },
+			{ model: "gemini-3.8-flash", hasJsonMime: true, hasMaxOutputTokens: false },
 		]);
-		assert.ok(result.warnings.some((w) => w.includes("gemini-3.5-flash-lite")));
+		assert.ok(result.warnings.some((w) => w.includes("gemini-3.8-flash")));
 	});
 
 	describe("Zero-Downtime Key Pool integration & rotation (Direct Fallback)", () => {

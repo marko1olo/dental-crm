@@ -45,8 +45,10 @@ import { isForbiddenPrivateIp } from "../../services/telephony/telephonySecurity
 import {
 	getActiveModelManifestV2,
 	resolveDefaultRfModelFromManifest,
+	resolveModelProviderFromManifest,
 	type ModelManifestV2,
 } from "../modelManifestV2.js";
+import { resolveActivePreferredModelForProvider } from "./manifestCascadeHelper.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
 import { namedDevelopmentModeActive } from "../../security/bypass.js";
 
@@ -671,7 +673,10 @@ export async function validateUniversalApiKeyLive(
 
 	if (prov === "anthropic") {
 		const anthropicBaseUrl = (customBaseUrl || "https://api.anthropic.com/v1").replace(/\/+$/, "");
-		const model = targetModel || DEFAULT_ANTHROPIC_MODEL;
+		const model =
+			targetModel ||
+			resolveActivePreferredModelForProvider("anthropic") ||
+			DEFAULT_ANTHROPIC_MODEL;
 		try {
 			const controller = new AbortController();
 			const timeout = setTimeout(() => controller.abort(), 8000);
@@ -747,12 +752,12 @@ export async function validateUniversalApiKeyLive(
 	const model =
 		targetModel ||
 		(prov === "deepseek"
-			? DEFAULT_DEEPSEEK_MODEL
+			? resolveActivePreferredModelForProvider("deepseek") || DEFAULT_DEEPSEEK_MODEL
 			: prov === "openrouter"
-				? DEFAULT_OPENROUTER_MODEL
+				? resolveActivePreferredModelForProvider("openrouter") || DEFAULT_OPENROUTER_MODEL
 				: prov === "groq"
-					? DEFAULT_GROQ_MODEL
-					: DEFAULT_OPENAI_MODEL);
+					? resolveActivePreferredModelForProvider("groq") || DEFAULT_GROQ_MODEL
+					: resolveActivePreferredModelForProvider("openai") || DEFAULT_OPENAI_MODEL);
 
 	try {
 		const controller = new AbortController();
@@ -867,6 +872,10 @@ export function getDlNewBaseUrl(): string {
  */
 export function isModularModel(model?: string | null): boolean {
 	if (!model || typeof model !== "string") return false;
+	const manifestProvider = resolveModelProviderFromManifest(model);
+	if (manifestProvider) {
+		return manifestProvider === "modular";
+	}
 	const lower = model.trim().toLowerCase();
 	if (!lower) return false;
 	return (
@@ -888,9 +897,14 @@ export function normalizeCloptimaModelName(model: string): string {
 
 /**
  * Checks whether the given model targets Cloptima Gemini-family endpoints (08R §7.2).
+ * Prefers explicit `ModelManifestV2.modelProviders` routing overrides before legacy defaults.
  */
 export function isCloptimaModel(model?: string | null): boolean {
 	if (!model || typeof model !== "string") return false;
+	const manifestProvider = resolveModelProviderFromManifest(model);
+	if (manifestProvider) {
+		return manifestProvider === "cloptima";
+	}
 	const lower = model.trim().toLowerCase();
 	if (!lower) return false;
 	return (

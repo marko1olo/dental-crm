@@ -3,7 +3,7 @@ import type { SpeechProvider } from "@dental/shared";
 export const speechProviders: SpeechProvider[] = [
 	{
 		id: "gemini_transcribe_live",
-		title: "Gemini 3.5 Transcribe Live",
+		title: "Потоковое распознавание речи",
 		status: "needs_server_key",
 		mode: "server_streaming",
 		recommendedFor: [
@@ -69,7 +69,7 @@ export const speechProviders: SpeechProvider[] = [
 	},
 	{
 		id: "openai_transcribe",
-		title: "OpenAI Transcribe (Whisper / GPT-4o)",
+		title: "OpenAI Transcribe",
 		status: "needs_server_key",
 		mode: "server_upload",
 		recommendedFor: [

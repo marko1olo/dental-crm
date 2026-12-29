@@ -33,10 +33,10 @@ import {
 } from "./audioStreamer.js";
 import { buildBidiSetupFrame } from "./dentalVocabulary.js";
 import {
-	DEFAULT_GEMINI_BIDI_MODEL,
+	getActiveDefaultGeminiBidiModel,
+	getActiveGeminiBidiModelCascade,
 	DEFAULT_MAX_BIDI_BUFFER_BYTES,
 	DEFAULT_SAMPLE_RATE,
-	GEMINI_BIDI_MODEL_CASCADE,
 	type GeminiBidiBridgeOptions,
 	type GeminiBidiGoAwayEvent,
 	type GeminiBidiParsedMessage,
@@ -417,10 +417,11 @@ export class GeminiBidiBridge extends EventEmitter {
 			process.env.GEMINI_BIDI_MODEL ||
 			process.env.GEMINI_LIVE_STT_MODEL ||
 			"";
+		const liveCascade = getActiveGeminiBidiModelCascade();
 		this.modelCascade = explicitModel
-			? Array.from(new Set([explicitModel, ...GEMINI_BIDI_MODEL_CASCADE]))
-			: [...GEMINI_BIDI_MODEL_CASCADE];
-		const initialModel = this.modelCascade[0] ?? DEFAULT_GEMINI_BIDI_MODEL;
+			? Array.from(new Set([explicitModel, ...liveCascade]))
+			: [...liveCascade];
+		const initialModel = this.modelCascade[0] ?? getActiveDefaultGeminiBidiModel();
 		this.options = {
 			endpoint:
 				options.endpoint ||
@@ -443,7 +444,7 @@ export class GeminiBidiBridge extends EventEmitter {
 	}
 
 	public get activeModel(): string {
-		return this.modelCascade[this.modelCascadeIndex] ?? this.options.model ?? DEFAULT_GEMINI_BIDI_MODEL;
+		return this.modelCascade[this.modelCascadeIndex] ?? this.options.model ?? getActiveDefaultGeminiBidiModel();
 	}
 
 	public get activeKeyFingerprint(): string | null {

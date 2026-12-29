@@ -23,6 +23,11 @@ import { createApiLogger } from "../observability/logger.js";
 import { buildDentalSttPrompt } from "./dentalPrompt.js";
 import { transcribeGeminiBatch } from "./geminiBatchTranscribe.js";
 import {
+	resolveActiveCloudflareWhisperModel,
+	resolveActiveGroqWhisperModel,
+	resolveActiveOpenAiSttModel,
+} from "../ai/router/manifestCascadeHelper.js";
+import {
 	fetchWithProviderTimeout,
 	keyRetryLimit,
 	numberFromEnv,
@@ -272,8 +277,7 @@ async function callGroqWhisper(
 			{ statusCode: 413, retryable: false },
 		);
 	}
-	const model =
-		process.env.GROQ_WHISPER_MODEL?.trim() || "whisper-large-v3-turbo";
+	const model = resolveActiveGroqWhisperModel();
 	const route = resolveSpeechAudioTranscriptionsEndpoint({
 		provider: "groq_whisper",
 		isByok: options?.isByok,
@@ -410,7 +414,7 @@ async function callOpenAiWhisper(
 	timeoutMs: number,
 	options?: { readonly isByok?: boolean | undefined; readonly privacyMode?: AiPrivacyMode | undefined },
 ): Promise<{ text: string; confidence: number | null; keyFingerprint?: string | undefined }> {
-	const model = process.env.OPENAI_STT_MODEL?.trim() || "whisper-1";
+	const model = resolveActiveOpenAiSttModel({ seedFallback: "whisper-1" });
 	const route = resolveSpeechAudioTranscriptionsEndpoint({
 		provider: "openai_transcribe",
 		isByok: options?.isByok,
@@ -548,9 +552,7 @@ async function callCloudflareWhisper(
 	timeoutMs: number,
 	options?: { readonly isByok?: boolean | undefined; readonly privacyMode?: AiPrivacyMode | undefined },
 ): Promise<{ text: string; confidence: number | null; keyFingerprint?: string | undefined }> {
-	const model = (
-		process.env.CLOUDFLARE_WHISPER_MODEL ?? "@cf/openai/whisper"
-	).trim();
+	const model = resolveActiveCloudflareWhisperModel();
 	const accountId = cloudflareAccountId();
 	const route = resolveSpeechAudioTranscriptionsEndpoint({
 		provider: "cloudflare_whisper",

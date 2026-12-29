@@ -12,7 +12,15 @@ import {
 } from "../../lib/safeHttpJson.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
 import { buildDentalSttPrompt } from "../dentalPrompt.js";
+import { getActiveDefaultGeminiBidiModel } from "../geminiBidi/types.js";
 import { transcribeWithGeminiLiveStt } from "../geminiLiveStt.js";
+import {
+	resolveActiveCloudflareWhisperModel,
+	resolveActiveDeepgramSttModel,
+	resolveActiveGeminiSpeechMultimodalModel,
+	resolveActiveGroqWhisperModel,
+	resolveActiveOpenAiSttModel,
+} from "../../ai/router/manifestCascadeHelper.js";
 import {
 	fetchWithProviderTimeout,
 	getProviderKeyPoolSummary,
@@ -233,7 +241,7 @@ export async function transcribeDeepgram(input: {
 	if (route.usesSealedGateway) {
 		return transcribeOpenAiCompatible({
 			endpoint: route.url,
-			model: process.env.DEEPGRAM_STT_MODEL ?? "nova-3",
+			model: resolveActiveDeepgramSttModel(),
 			providerHint: "deepgram_streaming",
 			audio: input.audio,
 			mimeType: input.mimeType,
@@ -242,7 +250,7 @@ export async function transcribeDeepgram(input: {
 		});
 	}
 	const url = new URL(route.url);
-	url.searchParams.set("model", process.env.DEEPGRAM_STT_MODEL ?? "nova-3");
+	url.searchParams.set("model", resolveActiveDeepgramSttModel());
 	url.searchParams.set("language", language);
 	url.searchParams.set("smart_format", "true");
 	url.searchParams.set("punctuate", "true");
@@ -307,9 +315,7 @@ export async function transcribeCloudflareWhisper(input: {
 	privacyMode?: "disabled" | "rf_only" | "anonymized_cloud" | undefined;
 }): Promise<ProviderTranscript> {
 	const accountId = cloudflareAccountId();
-	const model = (
-		process.env.CLOUDFLARE_WHISPER_MODEL ?? "@cf/openai/whisper"
-	).trim();
+	const model = resolveActiveCloudflareWhisperModel();
 	const route = resolveSpeechAudioTranscriptionsEndpoint({
 		provider: "cloudflare_whisper",
 		isByok: input.isByok,
@@ -379,7 +385,7 @@ export async function transcribeGeminiMultimodal(input: {
 	isByok?: boolean | undefined;
 	privacyMode?: "disabled" | "rf_only" | "anonymized_cloud" | undefined;
 }): Promise<ProviderTranscript> {
-	const model = process.env.GOOGLE_SPEECH_MODEL ?? "gemini-3.6-flash";
+	const model = resolveActiveGeminiSpeechMultimodalModel();
 	const route = resolveSpeechGeminiBatchEndpoint({
 		model,
 		isByok: input.isByok,
@@ -510,12 +516,15 @@ export async function transcribeWithProvider(input: {
 					: null;
 			const model =
 				input.providerId === "groq_whisper"
-					? (process.env.GROQ_STT_MODEL ?? "whisper-large-v3")
+					? resolveActiveGroqWhisperModel({
+							preferEnvVars: ["GROQ_STT_MODEL", "GROQ_WHISPER_MODEL"],
+							seedFallback: "whisper-large-v3",
+						})
 					: input.providerId === "openai_transcribe"
-						? (process.env.OPENAI_STT_MODEL ?? "gpt-4o-mini-transcribe")
+						? resolveActiveOpenAiSttModel()
 						: input.providerId === "deepgram_streaming"
-							? (process.env.DEEPGRAM_STT_MODEL ?? "nova-3")
-							: (process.env.CLOUDFLARE_WHISPER_MODEL ?? "@cf/openai/whisper").trim();
+							? resolveActiveDeepgramSttModel()
+							: resolveActiveCloudflareWhisperModel();
 			return transcribeOpenAiCompatible({
 				endpoint: sealedAudioRoute.url,
 				model,
@@ -532,7 +541,10 @@ export async function transcribeWithProvider(input: {
 
 	if (input.providerId === "google_speech" || input.providerId === "gemini_transcribe_live") {
 		const sealedGoogleRoute = resolveSpeechGeminiBatchEndpoint({
-			model: process.env.GOOGLE_SPEECH_MODEL ?? "gemini-3.6-flash",
+			model:
+				input.providerId === "gemini_transcribe_live"
+					? getActiveDefaultGeminiBidiModel()
+					: resolveActiveGeminiSpeechMultimodalModel(),
 			isByok: input.isByok,
 			privacyMode: input.privacyMode,
 		});
@@ -601,7 +613,10 @@ export async function transcribeWithProvider(input: {
 				result = await transcribeOpenAiCompatible({
 					endpoint: groqRoute.url,
 					apiKey: keyCandidate.value,
-					model: process.env.GROQ_STT_MODEL ?? "whisper-large-v3",
+					model: resolveActiveGroqWhisperModel({
+						preferEnvVars: ["GROQ_STT_MODEL", "GROQ_WHISPER_MODEL"],
+						seedFallback: "whisper-large-v3",
+					}),
 					audio: input.audio,
 					mimeType: input.mimeType,
 					language: input.language,
@@ -622,7 +637,7 @@ export async function transcribeWithProvider(input: {
 				result = await transcribeOpenAiCompatible({
 					endpoint: openaiRoute.url,
 					apiKey: keyCandidate.value,
-					model: process.env.OPENAI_STT_MODEL ?? "gpt-4o-mini-transcribe",
+					model: resolveActiveOpenAiSttModel(),
 					audio: input.audio,
 					mimeType: input.mimeType,
 					language: input.language,

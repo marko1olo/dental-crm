@@ -6,7 +6,11 @@ import { createApiLogger, safeLogError } from "../observability/logger.js";
 import {
 	buildGeminiLiveSystemInstruction,
 } from "./dentalPrompt.js";
-import type { SpeechWebSocketLike } from "./geminiBidi/types.js";
+import {
+	getActiveDefaultGeminiBidiModel,
+	getActiveGeminiBidiModelCascade,
+	type SpeechWebSocketLike,
+} from "./geminiBidi/types.js";
 
 import {
 	buildSealedSpeechAuthHeaders,
@@ -36,7 +40,7 @@ import {
 export const DEFAULT_GEMINI_LIVE_WS_ENDPOINT =
 	"wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent";
 
-export const DEFAULT_GEMINI_LIVE_MODEL = "models/gemini-transcribe-live-1";
+export const DEFAULT_GEMINI_LIVE_MODEL = getActiveDefaultGeminiBidiModel();
 export const DEFAULT_SAMPLE_RATE = 16000;
 export const DEFAULT_VOICE_NAME = "Puck";
 export const DEFAULT_MIME_TYPE = "audio/pcm;rate=16000";
@@ -109,7 +113,7 @@ export function buildGeminiLiveSetupFrame(options?: {
 	const model =
 		options?.model ||
 		process.env.GEMINI_LIVE_STT_MODEL ||
-		DEFAULT_GEMINI_LIVE_MODEL;
+		getActiveDefaultGeminiBidiModel();
 	const voiceName = options?.voiceName || DEFAULT_VOICE_NAME;
 	const systemText =
 		options?.systemInstructionText ||
@@ -298,16 +302,17 @@ export class GeminiLiveSession extends EventEmitter {
 	constructor(config: GeminiLiveSessionConfig = {}) {
 		super();
 		const explicitModel = config.model || process.env.GEMINI_BIDI_MODEL || process.env.GEMINI_LIVE_STT_MODEL || "";
+		const liveCascade = getActiveGeminiBidiModelCascade();
 		this.modelCascade = explicitModel
-			? Array.from(new Set([explicitModel, "models/gemini-transcribe-live-1", "models/gemini-3.5-transcribe-live"]))
-			: ["models/gemini-transcribe-live-1", "models/gemini-3.5-transcribe-live"];
+			? Array.from(new Set([explicitModel, ...liveCascade]))
+			: [...liveCascade];
 		this.config = {
 			endpoint: process.env.GEMINI_LIVE_WS_ENDPOINT,
 			sampleRate: DEFAULT_SAMPLE_RATE,
 			voiceName: DEFAULT_VOICE_NAME,
 			providerId: config.providerId || "google_speech",
 			...config,
-			model: this.modelCascade[0] ?? DEFAULT_GEMINI_LIVE_MODEL,
+			model: this.modelCascade[0] ?? getActiveDefaultGeminiBidiModel(),
 		};
 		const provider = this.config.providerId || "google_speech";
 		this.maxRetries =

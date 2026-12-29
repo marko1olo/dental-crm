@@ -21,6 +21,7 @@ import { getActiveAiPrivacyContext } from "../ai/privacy/aiPrivacyFirewall.js";
 import {
 	getGeminiApiKeyCandidates,
 	getGroqApiKeyCandidates,
+	resolveDefaultGeminiModel,
 } from "../ai/router/modelAdapters.js";
 import { agentRouterClient } from "../ai/agentRouterClient.js";
 import { BoundedTtlMap } from "../lib/boundedTtlMap.js";
@@ -151,7 +152,7 @@ export async function requestLlmJson<T>(
 	const tier = request.tier ?? "smart";
 	const timeoutMs = request.timeoutMs ?? DEFAULT_LLM_TIMEOUT_MS;
 	const cascade = buildModelCascade(tier);
-	const primaryModel = cascade[0] ?? "gemini-3.6-flash";
+	const primaryModel = cascade[0] ?? resolveDefaultGeminiModel();
 
 	// Fail-closed 152-FZ Zero-PII barrier BEFORE calling gateway or checking cache.
 	let privacyAudit: LlmPrivacyBarrierAudit;

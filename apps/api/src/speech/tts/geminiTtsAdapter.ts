@@ -16,6 +16,10 @@ import {
 	type AiPrivacyMode,
 } from "../../ai/privacy/aiPrivacyFirewall.js";
 import {
+	resolveActiveGeminiTtsModels,
+	SEED_GEMINI_TTS_MODELS,
+} from "../../ai/router/manifestCascadeHelper.js";
+import {
 	executeSealedGatewayRequest,
 	splitGatewayUrlAndPath,
 } from "../../ai/sealedGatewayTransport.js";
@@ -35,12 +39,8 @@ import {
 	type TtsKeyCooldownPool,
 } from "./ttsKeyCooldownPool.js";
 
-export const GEMINI_TTS_MODELS = [
-	"gemini-3.8-flash-tts",
-	"gemini-3.8-flash-lite-tts",
-	"gemini-3.1-flash-tts-preview",
-	"gemini-2.5-flash-preview-tts",
-] as const;
+export { resolveActiveGeminiTtsModels };
+export const GEMINI_TTS_MODELS: readonly string[] = SEED_GEMINI_TTS_MODELS;
 
 export const CLINICAL_TTS_VOICE_MAP = {
 	calm_female: "Kore",
@@ -273,8 +273,15 @@ export async function synthesizeWithGeminiTts(
 	}
 
 	const voiceName = resolveClinicalGeminiVoice(input.voice);
-	const models = input.models ?? GEMINI_TTS_MODELS;
-	const firstModel = models[0] ?? GEMINI_TTS_MODELS[0];
+	const models = input.models ?? resolveActiveGeminiTtsModels();
+	const firstModel = models[0];
+	if (!firstModel) {
+		return {
+			ok: false,
+			reason: "provider_unavailable",
+			errorDetail: "В активном манифесте не настроена модель синтеза речи.",
+		};
+	}
 	let initialRoute: ReturnType<typeof resolveSpeechGeminiBatchEndpoint>;
 	try {
 		initialRoute = resolveSpeechGeminiBatchEndpoint({

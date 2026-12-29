@@ -12,6 +12,8 @@ import {
 	isPlainRecord,
 	parseResponseJsonSafe,
 } from "../../lib/safeHttpJson.js";
+import { createApiLogger } from "../../observability/logger.js";
+import { resolvePreferredManifestModel } from "../../ai/router/manifestCascadeHelper.js";
 
 import {
 	fetchWithProviderTimeout,
@@ -55,6 +57,8 @@ import {
 	maxServiceDurationMinutes,
 	type PricelistCalendar,
 } from "./types.js";
+
+const logger = createApiLogger("pricelistAiParser");
 
 // Внешний ответ Groq Chat Completions API содержит дополнительные метаданные (id, model, usage, role, finish_reason)
 const groqChatPayloadSchema = z
@@ -623,11 +627,21 @@ export function pricelistItemsFromGroqRows(
 }
 
 export function groqPricelistModelName(): string {
-	return (
+	const explicit =
 		process.env.GROQ_PRICELIST_MODEL?.trim() ||
-		process.env.DENTAL_PRICELIST_GROQ_MODEL?.trim() ||
-		"openai/gpt-oss-120b"
+		process.env.DENTAL_PRICELIST_GROQ_MODEL?.trim();
+	if (explicit) return explicit;
+	const resolved = resolvePreferredManifestModel(
+		["chairside_fast", "clinical_reasoning"],
+		"groq",
 	);
+	if (!resolved) {
+		logger.warn(
+			"Active ModelManifestV2 has no eligible Groq model for pricelist parsing",
+		);
+		return "";
+	}
+	return resolved;
 }
 
 export async function callGroqPricelist(
@@ -642,8 +656,22 @@ export async function callGroqPricelist(
 	const useVisionGoogleFallback = Boolean(request.imageBase64) && !hasExplicitGroqModel;
 	const targetProvider = useVisionGoogleFallback ? "google" : "groq";
 	const modelName = useVisionGoogleFallback
-		? "gemini-3.5-flash-lite"
+		? resolvePreferredManifestModel(
+				["photo_triage_vision", "clinical_vision", "chairside_fast"],
+				"gemini",
+			)
 		: groqPricelistModelName();
+	if (!modelName) {
+		logger.warn(
+			{ targetProvider, useVisionGoogleFallback },
+			"Active ModelManifestV2 has no eligible model for pricelist AI extraction",
+		);
+		throw new Error(
+			useVisionGoogleFallback
+				? "В активном манифесте моделей отсутствует модель для распознавания фото прайс-листа."
+				: "В активном манифесте моделей отсутствует модель Groq для распознавания прайс-листа.",
+		);
+	}
 	const useSealedDefault = !isDirectProviderFallbackAllowed();
 
 	if (useSealedDefault) {

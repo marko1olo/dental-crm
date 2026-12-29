@@ -32,6 +32,11 @@ import {
 	extractHttpStatusFromError,
 	resolveConfiguredRfFallbackTarget,
 } from "../ai/router/rfProviderAdapters.js";
+import {
+	resolveActivePreferredModelForProvider,
+	resolveGeminiGroqManifestCascade,
+	resolvePreferredManifestModel,
+} from "../ai/router/manifestCascadeHelper.js";
 import { isPlainRecord } from "../lib/safeHttpJson.js";
 import { createApiLogger, safeLogError } from "../observability/logger.js";
 import {
@@ -136,22 +141,45 @@ function keyProviderForPolishProvider(
 
 function modelForProvider(provider: SpeechPolishProvider): string | null {
 	if (provider === "gemini") {
-		return (
+		const resolved =
 			process.env.DENTAL_SPEECH_POLISH_GEMINI_MODEL?.trim() ||
 			process.env.DENTAL_SPEECH_POLISH_MODEL?.trim() ||
-			"gemini-3.5-flash-lite"
-		);
+			resolvePreferredManifestModel([
+				"chairside_fast",
+				"clinical_reasoning",
+				"clinical_vision",
+			], "gemini");
+		if (!resolved) {
+			logger.warn(
+				{ provider },
+				"Active ModelManifestV2 has no eligible Gemini model for speech polish",
+			);
+		}
+		return resolved;
 	}
 	if (provider === "groq") {
-		return (
+		const resolved =
 			process.env.DENTAL_SPEECH_POLISH_GROQ_MODEL?.trim() ||
-			"qwen/qwen3.8-27b"
-		);
+			resolvePreferredManifestModel(["chairside_fast", "clinical_reasoning"], "groq");
+		if (!resolved) {
+			logger.warn(
+				{ provider },
+				"Active ModelManifestV2 has no eligible Groq model for speech polish",
+			);
+		}
+		return resolved;
 	}
 	if (provider === "openai") {
-		return (
-			process.env.DENTAL_SPEECH_POLISH_OPENAI_MODEL?.trim() || "gpt-4o-mini"
-		);
+		const resolved =
+			process.env.DENTAL_SPEECH_POLISH_OPENAI_MODEL?.trim() ||
+			resolveActivePreferredModelForProvider("openai");
+		if (!resolved) {
+			logger.warn(
+				{ provider },
+				"Active ModelManifestV2 has no eligible OpenAI model for speech polish",
+			);
+		}
+		return resolved;
 	}
 	const explicitModel = process.env.DENTAL_SPEECH_POLISH_MODEL?.trim();
 	if (explicitModel) return explicitModel;
@@ -497,19 +525,16 @@ async function callOpenAiCompatiblePolish(input: {
 	};
 }
 
-// Список резервных моделей и провайдеров (каскадный фоллбек)
-const DENTAL_AI_CASCADING_MODELS: Array<{
+function getSpeechPolishCascadeModels(): Array<{
 	provider: SpeechPolishProvider;
 	model: string;
-}> = [
-	{ provider: "gemini", model: "gemini-3.5-flash-lite" },
-	{ provider: "gemini", model: "gemini-3.1-flash-lite" },
-	{ provider: "gemini", model: "gemini-3.6-flash" },
-	{ provider: "gemini", model: "gemini-3.5-flash" },
-	{ provider: "gemini", model: "gemini-3.8-flash" },
-	{ provider: "groq", model: "qwen/qwen3.8-27b" },
-	{ provider: "groq", model: "openai/gpt-oss-120b" },
-];
+}> {
+	return resolveGeminiGroqManifestCascade([
+		"chairside_fast",
+		"clinical_reasoning",
+		"clinical_vision",
+	]);
+}
 
 async function callOpenAiCompatiblePolishWithKeyRotation(input: {
 	config: SpeechPolishConfig;
@@ -518,7 +543,7 @@ async function callOpenAiCompatiblePolishWithKeyRotation(input: {
 	organizationId?: string | null | undefined;
 	userId?: string | null | undefined;
 	privacyMode?: AiPrivacyMode | undefined;
-}): Promise<{ normalizedTranscript: string; warnings: string[] }> {
+}): Promise<{ normalizedTranscript: string; warnings: string[]; modelUsed: string }> {
 	const effectivePrivacyMode =
 		input.privacyMode ?? getActiveAiPrivacyContext()?.privacyMode;
 	if (effectivePrivacyMode === "disabled") {
@@ -527,7 +552,7 @@ async function callOpenAiCompatiblePolishWithKeyRotation(input: {
 	if (effectivePrivacyMode === "rf_only") {
 		const rfTarget = resolveConfiguredRfFallbackTarget();
 		if (rfTarget) {
-			return await callOpenAiCompatiblePolish({
+			const res = await callOpenAiCompatiblePolish({
 				config: {
 					deterministicEnabled: true,
 					neuralEnabled: true,
@@ -547,16 +572,18 @@ async function callOpenAiCompatiblePolishWithKeyRotation(input: {
 				organizationId: input.organizationId,
 				userId: input.userId,
 			});
+			return { ...res, modelUsed: rfTarget.model };
 		}
 		if (
 			input.config.neuralEnabled &&
 			input.config.explicitApiKey &&
 			isRfOrLocalAiTarget(input.config.provider, input.config.baseUrl ?? undefined)
 		) {
-			return await callOpenAiCompatiblePolish({
+			const res = await callOpenAiCompatiblePolish({
 				...input,
 				apiKey: input.config.explicitApiKey,
 			});
+			return { ...res, modelUsed: input.config.modelName ?? input.config.provider };
 		}
 		// Strictly forbid falling through to foreign Gemini/Groq cascade in rf_only mode.
 		assertAiPrivacyAllowsOutbound(
@@ -571,16 +598,18 @@ async function callOpenAiCompatiblePolishWithKeyRotation(input: {
 	try {
 		if (input.config.neuralEnabled) {
 			if (input.config.usesSealedGateway && !input.config.explicitApiKey) {
-				return await callOpenAiCompatiblePolish({
+				const res = await callOpenAiCompatiblePolish({
 					...input,
 					apiKey: undefined,
 				});
+				return { ...res, modelUsed: input.config.modelName ?? input.config.provider };
 			}
 			if (input.config.explicitApiKey) {
-				return await callOpenAiCompatiblePolish({
+				const res = await callOpenAiCompatiblePolish({
 					...input,
 					apiKey: input.config.explicitApiKey,
 				});
+				return { ...res, modelUsed: input.config.modelName ?? input.config.provider };
 			}
 			const keyProviderId = input.config.keyProviderId;
 			if (keyProviderId) {
@@ -604,7 +633,7 @@ async function callOpenAiCompatiblePolishWithKeyRotation(input: {
 								`Дополнительная очистка диктовки восстановилась после резервной попытки ${attempt + 1}.`,
 							);
 						}
-						return result;
+						return { ...result, modelUsed: input.config.modelName ?? input.config.provider };
 					} catch (error) {
 						if (
 							error instanceof AiPrivacyBlockedError ||
@@ -632,8 +661,8 @@ async function callOpenAiCompatiblePolishWithKeyRotation(input: {
 		);
 	}
 
-	// Попытка 2: Идем по каскаду моделей
-	for (const fallback of DENTAL_AI_CASCADING_MODELS) {
+	// Попытка 2: Идем по динамическому каскаду моделей из активного ModelManifestV2
+	for (const fallback of getSpeechPolishCascadeModels()) {
 		// Пропускаем, если эта же модель только что упала в Попытке 1
 		if (
 			fallback.provider === input.config.provider &&
@@ -675,7 +704,7 @@ async function callOpenAiCompatiblePolishWithKeyRotation(input: {
 				result.warnings.push(
 					`Текст очищен через резервную модель ${fallback.model} (${fallback.provider}).`,
 				);
-				return result;
+				return { ...result, modelUsed: fallback.model };
 			}
 
 			if (!isDirectSpeechFallbackAllowed() || !fallbackKeyProviderId) continue;
@@ -720,7 +749,7 @@ async function callOpenAiCompatiblePolishWithKeyRotation(input: {
 			result.warnings.push(
 				`Текст очищен через резервную модель ${fallback.model} (${fallback.provider}).`,
 			);
-			return result;
+			return { ...result, modelUsed: fallback.model };
 		} catch (fallbackError) {
 			if (
 				fallbackError instanceof AiPrivacyBlockedError ||
@@ -789,7 +818,7 @@ export async function polishSpeechTranscript(
 				if (safety.ok) {
 					normalizedTranscript = neural.normalizedTranscript;
 					polishMode = "deterministic_neural";
-					modelName = config.modelName;
+					modelName = neural.modelUsed;
 				}
 			} catch (error) {
 				if (error instanceof AiPrivacyBlockedError) {

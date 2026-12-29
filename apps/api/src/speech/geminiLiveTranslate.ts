@@ -25,6 +25,7 @@ import type {
 	SpeechWebSocketConstructor,
 	SpeechWebSocketLike,
 } from "./geminiBidi/types.js";
+import { resolveActiveLiveTranslateModel } from "../ai/router/manifestCascadeHelper.js";
 import {
 	buildSealedSpeechAuthHeaders,
 	resolveSpeechGeminiLiveWsEndpoint,
@@ -65,11 +66,7 @@ export interface GeminiLiveTranslateSessionState {
 }
 
 export function getGeminiLiveTranslateModel(): string {
-	return (
-		process.env.GEMINI_LIVE_TRANSLATE_MODEL?.trim() ||
-		process.env.GOOGLE_LIVE_TRANSLATE_MODEL?.trim() ||
-		"models/gemini-3.5-live-translate-preview"
-	);
+	return resolveActiveLiveTranslateModel();
 }
 
 export class GeminiLiveTranslateSession {

@@ -20,6 +20,10 @@ import {
 	resolveDefaultGeminiModel,
 } from "./router/modelAdapters.js";
 import {
+	resolveActivePreferredModelForProvider,
+	resolvePreferredManifestModel,
+} from "./router/manifestCascadeHelper.js";
+import {
 	type GoogleDecisionResultMode,
 	type GoogleDecisionsClient,
 	triageClinicalPromptWithDecisions,
@@ -165,7 +169,10 @@ function resolveCascadeModel(
 		}
 	}
 
-	const fallback = cascade[cascade.length - 1] || DEFAULT_GROQ_MODEL;
+	const fallback =
+		cascade[cascade.length - 1] ||
+		resolvePreferredManifestModel(["chairside_fast"], "groq", { manifest }) ||
+		DEFAULT_GROQ_MODEL;
 	const resolved = inferProviderForCascadeModel(fallback, slotProvider, manifest);
 	return {
 		model: fallback,
@@ -306,20 +313,26 @@ export function routeClinicalTask(params: ClinicalRoutingParams): ClinicalRoutin
 		let effectiveBaseUrl = byokBaseUrl;
 
 		if (provider === "anthropic") {
-			effectiveModel = byokModel || DEFAULT_ANTHROPIC_MODEL;
+			effectiveModel =
+				byokModel ||
+				resolveActivePreferredModelForProvider("anthropic", { manifest: activeManifest }) ||
+				DEFAULT_ANTHROPIC_MODEL;
 		} else if (provider === "openai") {
 			effectiveModel =
 				byokModel ||
-				activeManifest.slots.flagship_vision_critic.models[0] ||
+				resolveActivePreferredModelForProvider("openai", { manifest: activeManifest }) ||
 				DEFAULT_OPENAI_MODEL;
 			effectiveBaseUrl = byokBaseUrl || "https://api.openai.com/v1";
 		} else if (provider === "groq") {
-			effectiveModel = byokModel || DEFAULT_GROQ_MODEL;
+			effectiveModel =
+				byokModel ||
+				resolveActivePreferredModelForProvider("groq", { manifest: activeManifest }) ||
+				DEFAULT_GROQ_MODEL;
 			effectiveBaseUrl = byokBaseUrl || "https://api.groq.com/openai/v1";
 		} else if (provider === "deepseek") {
 			effectiveModel =
 				byokModel ||
-				activeManifest.slots.clinical_reasoning.models[0] ||
+				resolveActivePreferredModelForProvider("deepseek", { manifest: activeManifest }) ||
 				DEFAULT_DEEPSEEK_MODEL;
 			effectiveBaseUrl = byokBaseUrl || "https://api.deepseek.com/v1";
 		} else if (provider === "yandex" || provider === "yandexgpt") {
