@@ -38,12 +38,12 @@ function hasAnyToken(tokens: Set<string>, candidates: readonly string[]): boolea
 export interface BuildSurgeryMaterialsOptions {
 	category?: string;
 	protocolId?: string;
-	sutureMaterial?: string;
+	sutureMaterial?: string | undefined;
 	hemostatics?: string[];
-	graft?: string;
-	membrane?: string;
+	graft?: string | undefined;
+	membrane?: string | undefined;
 	hasPins?: boolean;
-	implantBrand?: string;
+	implantBrand?: string | undefined;
 	materials?: Array<{ name: string; unit?: string; quantity?: number }>;
 }
 

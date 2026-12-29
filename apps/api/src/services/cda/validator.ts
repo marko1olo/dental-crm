@@ -122,13 +122,13 @@ export function validateCdaParams(p: CdaValidationInput): CdaValidationResult {
 			snils: readStr(obj, "patientSnils"),
 			birthDate:
 				typeof patientBirthDateRaw === "string"
-					? patientBirthDateRaw
+					? patientBirthDateRaw.trim() || null
 					: patientBirthDateRaw
 						? formatDateKeyInTimeZone(
 								patientBirthDateRaw,
 								resolveValidIanaTimeZone(readStr(obj, "clinicTimeZone") ?? readStr(obj, "timeZone")),
 							)
-						: "1980-01-01",
+						: null,
 			gender: patientGender,
 		},
 		doctor: {

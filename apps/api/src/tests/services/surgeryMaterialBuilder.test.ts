@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { resolveOrthopedicVisitType } from "../../services/treatmentConsumables/bundleWriteoffService.js";
+import { getOrthopedicsVisitDefinitions } from "../../services/treatmentConsumables/bundleWriteoff/orthopedicsBundlePresets.js";
+import { getVisitBundleDefinitions, VISIT_BUNDLE_NAMES } from "../../services/treatmentConsumables/bundleWriteoff/visitBundlePresets.js";
+import { getShiftBundleDefinitions } from "../../services/treatmentConsumables/bundleWriteoff/shiftBundlePresets.js";
 import { buildSurgeryMaterials } from "../../services/treatmentConsumables/surgeryWriteoff/surgeryMaterialBuilder.js";
 
 describe("surgeryMaterialBuilder — Precision Graft & Membrane Deduction", () => {
@@ -307,5 +310,26 @@ describe("surgeryMaterialBuilder — Precision Graft & Membrane Deduction", () =
 		assert.equal(resolveOrthopedicVisitType("ortho_impression_silicone"), "orthopedics_impression");
 		assert.equal(resolveOrthopedicVisitType("ortho_scan_arch"), "orthopedics_impression");
 		assert.equal(resolveOrthopedicVisitType("ortho_cement_crown"), "orthopedics_cementation");
+	});
+
+	it("orthopedics, visit and shift presets contain zero commercial brand names", () => {
+		const brandRe = /Ultrapak|Express XT|Luxatemp|Protemp|Temp-Bond|Elite HD|Hydrogum|Futar|Sof-Lex|RelyX|Panavia|Fuji|Monobond|CoJet|Liquid Strip|Oxyguard|OptraGate|Cleanic|Detartrine|Bifluorid|Fluor Protector|PROPHYflex|Prolene|Vicryl|Викрил|Пролен/i;
+		const orthoTypes = ["orthopedics_prep", "orthopedics_impression", "orthopedics_temporary", "orthopedics_cementation"] as const;
+		for (const t of orthoTypes) {
+			for (const item of getOrthopedicsVisitDefinitions(t)) {
+				assert.equal(brandRe.test(item.defaultName), false, `Brand leaked in ${t}: ${item.defaultName}`);
+			}
+			assert.equal(brandRe.test(VISIT_BUNDLE_NAMES[t]), false, `Brand leaked in VISIT_BUNDLE_NAMES.${t}`);
+		}
+		for (const t of ["therapy", "surgery", "implant", "sinus_gbr", "hygiene"] as const) {
+			for (const item of getVisitBundleDefinitions(t)) {
+				assert.equal(brandRe.test(item.defaultName), false, `Brand leaked in visit preset ${t}: ${item.defaultName}`);
+			}
+		}
+		for (const t of ["therapy", "orthopedics", "surgery"] as const) {
+			for (const item of getShiftBundleDefinitions(t)) {
+				assert.equal(brandRe.test(item.defaultName), false, `Brand leaked in shift preset ${t}: ${item.defaultName}`);
+			}
+		}
 	});
 });

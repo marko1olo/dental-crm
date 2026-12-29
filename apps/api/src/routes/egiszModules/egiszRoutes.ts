@@ -565,19 +565,24 @@ export async function registerEgiszModularRoutes(app: FastifyInstance) {
 							docTypeNsiCode: String(metadata.docTypeNsiCode || rawInput.docType || "108"),
 						},
 					};
-				} else if (isCanonicalShape && needsDbClinicOid) {
-					const dbClinicOid = await runReadTx(
-						async (tx) => (await resolveN3HealthConfig(organizationId, tx)).config?.clinicOid,
-					);
-					const resolvedClinicOid = String(dbClinicOid || readGatewayConfig().clinicOid || "").trim();
-					if (resolvedClinicOid) {
-						bodyToParse = {
-							...rawInput,
-							metadata: {
-								...metadata,
-								clinicOid: resolvedClinicOid,
-							},
-						};
+				} else if (isCanonicalShape) {
+					const { visitId: _omittedVisitId, ...canonicalWithoutVisitId } = rawInput;
+					if (needsDbClinicOid) {
+						const dbClinicOid = await runReadTx(
+							async (tx) => (await resolveN3HealthConfig(organizationId, tx)).config?.clinicOid,
+						);
+						const resolvedClinicOid = String(dbClinicOid || readGatewayConfig().clinicOid || "").trim();
+						bodyToParse = resolvedClinicOid
+							? {
+									...canonicalWithoutVisitId,
+									metadata: {
+										...metadata,
+										clinicOid: resolvedClinicOid,
+									},
+								}
+							: canonicalWithoutVisitId;
+					} else if (preservedVisitId !== undefined) {
+						bodyToParse = canonicalWithoutVisitId;
 					}
 				}
 			}
@@ -622,6 +627,41 @@ export async function registerEgiszModularRoutes(app: FastifyInstance) {
 				}
 				if (await isTrainingSandboxRecordInTx(tx, organizationId, { patientId: visit.patientId, visitId: visit.id })) {
 					return { kind: "err" as const, status: 403, payload: { error: "TrainingSandboxBlocked", message: "Учебная карточка песочницы не подлежит отправке в ЕГИСЗ." } };
+				}
+
+				const [document] = await tx
+					.select({
+						id: schema.generatedDocuments.id,
+						patientId: schema.generatedDocuments.patientId,
+						visitId: schema.generatedDocuments.visitId,
+					})
+					.from(schema.generatedDocuments)
+					.where(
+						and(
+							eq(schema.generatedDocuments.id, pkg.documentId),
+							eq(schema.generatedDocuments.organizationId, organizationId),
+						),
+					)
+					.limit(1);
+				if (!document) {
+					return {
+						kind: "err" as const,
+						status: 404,
+						payload: {
+							error: "DocumentNotFound",
+							message: "Указанный документ не найден в текущей клинике. Сформируйте и сохраните документ перед отправкой в ЕГИСЗ.",
+						},
+					};
+				}
+				if (document.patientId !== visit.patientId || (document.visitId !== null && document.visitId !== visit.id)) {
+					return {
+						kind: "err" as const,
+						status: 400,
+						payload: {
+							error: "DocumentVisitMismatch",
+							message: "Указанный документ относится к другому пациенту или приёму.",
+						},
+					};
 				}
 
 				const pkgPermissionCheck = await checkEgiszBlankPermissionsAndOptOut({

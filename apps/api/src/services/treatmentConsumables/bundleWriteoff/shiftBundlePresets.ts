@@ -33,7 +33,7 @@ export function getShiftBundleDefinitions(bundleType: ShiftBundleType = "therapy
 			{ patterns: ["стаканчик"], defaultName: "Стаканчики пластиковые одноразовые", category: "Расходные материалы", unit: "шт.", qty: 8, defaultCost: "4.00" },
 			{ patterns: ["канюл", "смесительн"], defaultName: "Канюли смесительные для А-силикона", category: "Расходные материалы", unit: "шт.", qty: 8, defaultCost: "45.00" },
 			{ patterns: ["ложк", "слепочн"], defaultName: "Ложки слепочные перфорированные (комплект)", category: "Расходные материалы", unit: "шт.", qty: 4, defaultCost: "60.00" },
-			{ patterns: ["ретракцион", "нить"], defaultName: "Нить ретракционная Ultrapak #00", category: "Расходные материалы", unit: "уп.", qty: 1, defaultCost: "850.00" },
+			{ patterns: ["ретракцион", "нить"], defaultName: "Нить ретракционная #00", category: "Расходные материалы", unit: "уп.", qty: 1, defaultCost: "850.00" },
 		],
 		surgery: [
 			{ patterns: ["стерильн", "перчатк"], defaultName: "Перчатки стерильные хирургические (пара)", category: "Расходные материалы", unit: "пар", qty: 6, defaultCost: "75.00" },

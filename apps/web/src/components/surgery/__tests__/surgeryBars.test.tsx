@@ -104,7 +104,9 @@ describe("Surgery Clinical Bars (Extraction, Sinus/GBR, Implants, Perio/Emergenc
 		assert.ok(html.includes("btn-technique-ctg"));
 		assert.ok(html.includes("btn-technique-fgg"));
 		assert.ok(html.includes("btn-technique-caf"));
-		assert.ok(html.includes("btn-suture-Prolene_6-0"));
+		assert.ok(html.includes("btn-suture-polypropylene_6-0"));
+		assert.ok(html.includes("Нить полипропиленовая 6-0"));
+		assert.equal(/Prolene|Викрил|Мирамистин/i.test(html), false, "VisitSurgeryPerioBar must not leak commercial brands");
 		assert.ok(html.includes("btn-copy-perio-post-op-memo"));
 		assert.ok(html.includes("btn-perio-bar-add-to-invoice"));
 

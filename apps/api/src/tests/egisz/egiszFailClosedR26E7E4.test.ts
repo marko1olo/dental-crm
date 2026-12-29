@@ -444,6 +444,103 @@ describe("R26 E7/E4 — ЕГИСЗ fail-closed (PostgreSQL 18)", () => {
 		const signedRes = await processOutboxRow(signedRow, gateway);
 		assert.equal(signedRes.success, true, JSON.stringify(signedRes));
 		assert.deepEqual(dispatched, [outboxTaxCertId, outboxSignedId]);
+
+		// NULL doctorSignedAt обязан отклоняться fail-closed (не подставлять new Date())
+		const outboxNullDoctorSignedId = fixtureUuid(NAMESPACE, 46);
+		const outboxNullMoSignedId = fixtureUuid(NAMESPACE, 47);
+		const [nullDoctorRow, nullMoRow] = await withFixtureTenant(ORG_ID, async (tx) =>
+			tx
+				.insert(schema.egiszOutbox)
+				.values([
+					{
+						id: outboxNullDoctorSignedId,
+						organizationId: ORG_ID,
+						visitId: VISIT_SIGNED_DIARY_ID,
+						patientId: PATIENT_ID,
+						doctorId: DOCTOR_ID,
+						docTypeNsiCode: "108",
+						status: "sending",
+						payloadXml: "<ClinicalDocument>NullDoctorSignedAt</ClinicalDocument>",
+						payloadHashSha256: "e".repeat(64),
+						doctorSignaturePkcs7: "MIIFakeSig==",
+						doctorCertSerial: "CERT-NULL-DOC",
+						doctorCertSubject: "CN=Орлова",
+						doctorSignedAt: null,
+						attempts: 0,
+						maxAttempts: 5,
+						scheduledAt: new Date(),
+						nextAttemptAt: new Date(),
+						dedupeKey: `null-doc-signed-${nowSuffix}`,
+					},
+					{
+						id: outboxNullMoSignedId,
+						organizationId: ORG_ID,
+						visitId: VISIT_SIGNED_DIARY_ID,
+						patientId: PATIENT_ID,
+						doctorId: DOCTOR_ID,
+						docTypeNsiCode: "108",
+						status: "sending",
+						payloadXml: "<ClinicalDocument>NullMoSignedAt</ClinicalDocument>",
+						payloadHashSha256: "1".repeat(64),
+						doctorSignaturePkcs7: "MIIFakeSig==",
+						doctorCertSerial: "CERT-NULL-MO",
+						doctorCertSubject: "CN=Орлова",
+						doctorSignedAt: new Date(),
+						moSignaturePkcs7: "MIIMoSig==",
+						moCertSerial: "MO-CERT",
+						moCertSubject: "CN=Клиника",
+						moSignedAt: null,
+						attempts: 0,
+						maxAttempts: 5,
+						scheduledAt: new Date(),
+						nextAttemptAt: new Date(),
+						dedupeKey: `null-mo-signed-${nowSuffix}`,
+					},
+				])
+				.returning(),
+		);
+		assert.ok(nullDoctorRow && nullMoRow);
+		const nullDocRes = await processOutboxRow(nullDoctorRow, gateway);
+		assert.equal(nullDocRes.success, false);
+		assert.equal(nullDocRes.resultItem.status, "rejected_by_remd");
+		assert.match(nullDocRes.resultItem.error ?? "", /дата подписания УКЭП врача/);
+		assert.deepEqual(dispatched, [outboxTaxCertId, outboxSignedId]);
+
+		const nullMoRes = await processOutboxRow(nullMoRow, gateway);
+		assert.equal(nullMoRes.success, false);
+		assert.equal(nullMoRes.resultItem.status, "rejected_by_remd");
+		assert.match(nullMoRes.resultItem.error ?? "", /дата подписания УКЭП медицинской организации/);
+		assert.deepEqual(dispatched, [outboxTaxCertId, outboxSignedId]);
+
+		// enqueueSignedPackage с пустым doctorSignature.signedAt обязан падать, а не подставлять new Date()
+		const dispatcher = new EgiszOutboxDispatcher(gateway);
+		await assert.rejects(
+			() =>
+				dispatcher.enqueueSignedPackage({
+					organizationId: ORG_ID,
+					patientId: PATIENT_ID,
+					visitId: VISIT_SIGNED_DIARY_ID,
+					doctorId: DOCTOR_ID,
+					pkg: {
+						documentId: fixtureUuid(NAMESPACE, 48),
+						documentVersion: 1,
+						xmlCanonicalPayload: "<ClinicalDocument/>",
+						doctorSignature: {
+							signatureBase64: "MIIFakeSig==",
+							certificateSerialNumber: "CERT-EMPTY-TS",
+							certificateSubject: "CN=Орлова",
+							signedAt: "",
+							algorithmOid: "1.2.643.7.1.1.1.1",
+						},
+						metadata: {
+							patientSnils: "11223344595",
+							clinicOid: "1.2.643.5.1.13.13.12.2.77012345",
+							docTypeNsiCode: "108",
+						},
+					},
+				}),
+			/doctorSignature\.signedAt/,
+		);
 	});
 
 	it("E4-FAILCLOSED: отсутствие конфигурации ViPNet бросает EgiszVipnetConfigUnresolvedError и не шлёт по маршруту по умолчанию", async () => {

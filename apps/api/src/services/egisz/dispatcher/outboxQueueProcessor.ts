@@ -130,12 +130,16 @@ export class EgiszOutboxDispatcher {
 		const payloadHashSha256 = computePayloadSha256(canonicalXml);
 		const dedupeKey = `${input.pkg.documentId}-v${input.pkg.documentVersion}`;
 
-		const doctorSignedAt = input.pkg.doctorSignature.signedAt
-			? new Date(input.pkg.doctorSignature.signedAt)
-			: new Date();
-		const moSignedAt = input.pkg.moSignature?.signedAt
-			? new Date(input.pkg.moSignature.signedAt)
-			: null;
+		const rawDoctorSignedAt = input.pkg.doctorSignature.signedAt?.trim() ?? "";
+		const doctorSignedAt = rawDoctorSignedAt ? new Date(rawDoctorSignedAt) : null;
+		if (!doctorSignedAt || Number.isNaN(doctorSignedAt.getTime())) {
+			throw new Error("Не указана корректная дата подписания УКЭП врача (doctorSignature.signedAt).");
+		}
+		const rawMoSignedAt = input.pkg.moSignature?.signedAt?.trim() ?? "";
+		const moSignedAt = rawMoSignedAt ? new Date(rawMoSignedAt) : null;
+		if (input.pkg.moSignature && (!moSignedAt || Number.isNaN(moSignedAt.getTime()))) {
+			throw new Error("Не указана корректная дата подписания УКЭП медицинской организации (moSignature.signedAt).");
+		}
 		const remdSlaDeadlineAt = addRussianBusinessDays(doctorSignedAt, 1).deadlineAt;
 
 		const outboxRow = await withTenantWriteCtx(input.organizationId, async (tx) => {

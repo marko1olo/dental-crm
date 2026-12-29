@@ -4,6 +4,7 @@
  */
 
 import type { DbExecutor } from "./types.js";
+import { readClinicMaterialStack } from "../settings/clinicMaterialStackService.js";
 import { executeUnifiedStockDeduction } from "./unifiedStockDeductionEngine.js";
 import {
 	buildSurgeryMaterials,
@@ -12,6 +13,7 @@ import {
 
 export interface QuickWriteoffSurgeryParams extends BuildSurgeryMaterialsOptions {
 	organizationId: string;
+	clinicId?: string | null | undefined;
 	operationTitle?: string | undefined;
 	toothNumber?: string | number | undefined;
 	visitId?: string | null | undefined;
@@ -23,6 +25,7 @@ export interface QuickWriteoffSurgeryParams extends BuildSurgeryMaterialsOptions
 export async function quickWriteoffSurgery(tx: DbExecutor, params: QuickWriteoffSurgeryParams) {
 	const {
 		organizationId,
+		clinicId,
 		category = "extraction",
 		operationTitle,
 		toothNumber,
@@ -42,8 +45,28 @@ export async function quickWriteoffSurgery(tx: DbExecutor, params: QuickWriteoff
 					? "Дентальная имплантация"
 					: "Хирургическая операция");
 
+	const clinicStack =
+		!params.sutureMaterial || !params.graft || !params.membrane || !params.implantBrand
+			? await readClinicMaterialStack(tx, organizationId, clinicId)
+			: null;
+	const resolvedImplantBrand =
+		params.implantBrand ??
+		clinicStack?.implants?.optimum ??
+		clinicStack?.implants?.economy ??
+		clinicStack?.implants?.premium ??
+		undefined;
+	const resolvedSutureMaterial = params.sutureMaterial ?? clinicStack?.sutures ?? undefined;
+	const resolvedGraft = params.graft ?? clinicStack?.boneGraft ?? undefined;
+	const resolvedMembrane = params.membrane ?? clinicStack?.barrierMembrane ?? undefined;
+
 	const toothSuffix = toothNumber ? ` (зуб FDI #${toothNumber})` : "";
-	const items = buildSurgeryMaterials(params);
+	const items = buildSurgeryMaterials({
+		...params,
+		...(resolvedImplantBrand !== undefined ? { implantBrand: resolvedImplantBrand } : {}),
+		...(resolvedSutureMaterial !== undefined ? { sutureMaterial: resolvedSutureMaterial } : {}),
+		...(resolvedGraft !== undefined ? { graft: resolvedGraft } : {}),
+		...(resolvedMembrane !== undefined ? { membrane: resolvedMembrane } : {}),
+	});
 
 	return executeUnifiedStockDeduction(tx, {
 		organizationId,

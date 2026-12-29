@@ -165,7 +165,7 @@ export function useSurgeryHubState(params: UseSurgeryHubStateParams) {
 		}
 		if (targetId) {
 			const shortPatientCode = formatShortEntityCode(targetId, 8);
-			return { id: targetId, name: shortPatientCode ? `Пациент (${shortPatientCode})` : "Пациент", isBound: true };
+			return { id: targetId, name: shortPatientCode ? `Карта ${shortPatientCode}` : "", isBound: true };
 		}
 		return { id: "", name: "Пациент не выбран", isBound: false };
 	}, [manualPatient, propPatientName, propPatientId, storePatientId, appDashboard, storePatientCore]);

@@ -364,8 +364,8 @@ export const formatLabOrderFormZtl1A4Protocol = (
 			priceRub: typeof order.labCostKopecks === "number" ? kopecksToRubles(order.labCostKopecks) : (order.priceRub || undefined),
 			notes: order.notes || undefined,
 		},
-		clinicName || "Стоматологическая клиника DENTE",
-		String(order.doctorFullName || "Лечащий врач-ортопед")
+		clinicName || "Стоматологическая клиника",
+		String(order.doctorFullName ?? "").trim()
 	);
 };
 

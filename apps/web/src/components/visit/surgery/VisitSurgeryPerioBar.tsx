@@ -27,10 +27,10 @@ const SOFT_TISSUE_TECHNIQUES = [
 ] as const;
 
 const PERIO_SUTURE_OPTIONS = [
-	"Prolene 6-0",
-	"Prolene 7-0",
-	"ПГА 5-0",
-	"Викрил 5-0",
+	{ id: "polypropylene_6-0", label: "Нить полипропиленовая 6-0" },
+	{ id: "polypropylene_7-0", label: "Нить полипропиленовая 7-0" },
+	{ id: "pga_5-0", label: "Нить рассасывающаяся ПГА 5-0" },
+	{ id: "polyglactin_5-0", label: "Нить рассасывающаяся полиглактин 5-0" },
 ] as const;
 
 export const VisitSurgeryPerioBar: React.FC<VisitSurgeryPerioBarProps> = ({
@@ -60,7 +60,7 @@ export const VisitSurgeryPerioBar: React.FC<VisitSurgeryPerioBarProps> = ({
 	const selectedSuture = manualSuture ?? clinicSuture;
 	const hasCustomClinicSuture =
 		clinicSuture.length > 0 &&
-		!PERIO_SUTURE_OPTIONS.some((sut) => sut === clinicSuture);
+		!PERIO_SUTURE_OPTIONS.some((sut) => sut.label === clinicSuture);
 	const [isMobileSheetOpen, setIsMobileSheetOpen] = useState<boolean>(false);
 	const [isRubberDrainActive, setIsRubberDrainActive] = useState<boolean>(true);
 
@@ -96,7 +96,7 @@ export const VisitSurgeryPerioBar: React.FC<VisitSurgeryPerioBarProps> = ({
 			? `ПАМЯТКА ПАЦИЕНТУ ПОСЛЕ ПЕРИОСТОТОМИИ (${toothStr})\n\n` +
 				"1. ДРЕНАЖ: В ране установлен резиновый выпускник. Не вытягивать и не трогать языком!\n" +
 				"2. НЕ ГРЕТЬ ЩЕКУ: Категорически запрещены грелки, компрессы, бани и горячая ванна.\n" +
-				"3. РОТОВЫЕ ВАННОЧКИ: С хлоргексидином 0.05% или Мирамистином 4-5 раз в день.\n" +
+				"3. РОТОВЫЕ ВАННОЧКИ: С антисептиком (хлоргексидин 0.05%) 4–5 раз в день.\n" +
 				"4. ХОЛОД: Сухой холод к щеке на 15 минут каждые 2 часа в первый день.\n" +
 				"5. ЯВКА: Обязательный осмотр завтра для ревизии раны и смены дренажа."
 			: `ПАМЯТКА ПАЦИЕНТУ ПОСЛЕ ПЛАСТИКИ ДЕСНЫ / МЯГКИХ ТКАНЕЙ (${toothStr})\n\n` +
@@ -182,20 +182,20 @@ export const VisitSurgeryPerioBar: React.FC<VisitSurgeryPerioBarProps> = ({
 								</DenteButton>
 							) : null}
 							{PERIO_SUTURE_OPTIONS.map((sut) => {
-								const isSel = selectedSuture === sut;
+								const isSel = selectedSuture === sut.label;
 								return (
 									<DenteButton
-										key={sut}
+										key={sut.id}
 										type="button"
 										variant={isSel ? "primary" : "secondary"}
 										size="sm"
 										aria-pressed={isSel}
-										onClick={() => setManualSuture(sut)}
+										onClick={() => setManualSuture(sut.label)}
 										className="max-md:min-h-[44px]"
-										data-testid={`btn-suture-${sut.replace(/\s+/g, "_")}`}
+										data-testid={`btn-suture-${sut.id}`}
 										leftIcon={isSel ? <CheckCircle2 className="w-3.5 h-3.5 shrink-0" /> : undefined}
 									>
-										<span>{sut}</span>
+										<span>{sut.label}</span>
 									</DenteButton>
 								);
 							})}

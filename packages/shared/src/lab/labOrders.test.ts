@@ -501,6 +501,17 @@ describe("Shared Dental Lab — 5-Stage Pipeline & Warranty Passport", () => {
 
 		assert.ok(sample.includes("НАРЯД-ЗАКАЗ В ЗУБОТЕХНИЧЕСКУЮ ЛАБОРАТОРИЮ"));
 		assert.equal(sample.includes("(ФОРМА № ЗТЛ-1)"), false, "Bureaucratic stamp (ФОРМА № ЗТЛ-1) must be removed per Mandate 8x");
+		assert.equal(sample.includes("Лечащий врач-ортопед"), false, "Must not fabricate phantom doctor label when doctorFullName is omitted");
+		assert.equal(sample.includes("Стоматологическая клиника DENTE"), false, "Must not hardcode DENTE brand when clinicName is omitted");
+
+		const withDoctor = formatLabOrderProtocolA4({
+			id: "12345678-1234-1234-1234-123456789abc",
+			patientFullName: "Сидоров С.С.",
+			labName: "Лаборатория Дента",
+			workType: "crown",
+			doctorFullName: "Иванов И.И.",
+		});
+		assert.ok(withDoctor.includes("Иванов И.И."));
 	});
 });
 

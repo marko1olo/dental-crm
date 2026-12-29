@@ -23,7 +23,7 @@ export const VISIT_BUNDLE_NAMES: Record<QuickWriteoffVisitBundleType, string> = 
 	sinus_gbr: "Синус-лифтинг и НКР",
 	orthopedics_prep: "Препарирование под коронку (Ортопедия)",
 	orthopedics_impression: "Снятие слепка/скан (Ортопедия)",
-	orthopedics_temporary: "Временная коронка Luxatemp (Ортопедия)",
+	orthopedics_temporary: "Временная коронка (Ортопедия)",
 	orthopedics_cementation: "Постоянная фиксация (Ортопедия)",
 	hygiene: "Профессиональная гигиена полости рта (Air-Flow + УЗ)",
 };
@@ -60,7 +60,7 @@ export function getVisitBundleDefinitions(visitType: QuickWriteoffVisitBundleTyp
 		implant: [
 			{ patterns: ["имплантат", "implant"], defaultName: "Дентальный имплантат титановый", category: "Имплантология", unit: "шт.", qty: 1, defaultCost: "14000.00" },
 			{ patterns: ["формировател", "винт-заглушк"], defaultName: "Формирователь десны / винт-заглушка", category: "Имплантология", unit: "шт.", qty: 1, defaultCost: "2500.00" },
-			{ patterns: ["пролен", "шовн"], defaultName: "Шовный материал Prolene 4-0", category: "Шовный материал", unit: "шт.", qty: 1, defaultCost: "350.00" },
+			{ patterns: ["полипропилен", "шовн"], defaultName: "Шовный материал полипропилен 4-0", category: "Шовный материал", unit: "шт.", qty: 1, defaultCost: "350.00" },
 			{ patterns: ["артикаин"], defaultName: "Артикаин 1:100 000 (карпула 1.7 мл)", category: "Анестетики", unit: "карп.", qty: 2, defaultCost: "120.00" },
 			{ patterns: ["физраствор", "0.9% nacl"], defaultName: "Стерильный физиологический раствор 0.9% 500 мл", category: "Хирургический инструментарий", unit: "фл.", qty: 1, defaultCost: "90.00" },
 		],
@@ -72,11 +72,11 @@ export function getVisitBundleDefinitions(visitType: QuickWriteoffVisitBundleTyp
 			{ patterns: ["артикаин"], defaultName: "Артикаин 1:100 000 (карпула 1.7 мл)", category: "Анестетики", unit: "карп.", qty: 2, defaultCost: "120.00" },
 		],
 		hygiene: [
-			{ patterns: ["порошок", "air-flow", "глицин"], defaultName: "Порошок для Air-Flow KaVo PROPHYflex / EMS (глицин)", category: "Профгигиена", unit: "г", qty: 25, defaultCost: "18.00" },
-			{ patterns: ["cleanic", "паста полировочн"], defaultName: "Паста полировочная Cleanic / Detartrine", category: "Профгигиена", unit: "г", qty: 3, defaultCost: "40.00" },
+			{ patterns: ["порошок", "воздушно-абразив", "глицин"], defaultName: "Порошок для воздушно-абразивной чистки (глицин)", category: "Профгигиена", unit: "г", qty: 25, defaultCost: "18.00" },
+			{ patterns: ["паста полировочн"], defaultName: "Паста полировочная профилактическая", category: "Профгигиена", unit: "г", qty: 3, defaultCost: "40.00" },
 			{ patterns: ["щетка полировочн"], defaultName: "Щетка полировочная циркулярная нейлоновая", category: "Профгигиена", unit: "шт.", qty: 1, defaultCost: "65.00" },
-			{ patterns: ["фторлак", "bifluorid"], defaultName: "Фтор-лак защитный Fluor Protector / Bifluorid 12", category: "Профгигиена", unit: "мл", qty: 0.5, defaultCost: "640.00" },
-			{ patterns: ["optragate", "ретрактор"], defaultName: "Ретрактор мягкий OptraGate", category: "Расходные материалы", unit: "шт.", qty: 1, defaultCost: "210.00" },
+			{ patterns: ["фторлак", "фтор-лак"], defaultName: "Фтор-лак защитный", category: "Профгигиена", unit: "мл", qty: 0.5, defaultCost: "640.00" },
+			{ patterns: ["ретрактор"], defaultName: "Ретрактор мягкий для губ и щёк", category: "Расходные материалы", unit: "шт.", qty: 1, defaultCost: "210.00" },
 			{ patterns: ["слюноотсос"], defaultName: "Слюноотсосы одноразовые", category: "Расходные материалы", unit: "шт.", qty: 1, defaultCost: "7.00" },
 		],
 	};

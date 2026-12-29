@@ -4,7 +4,7 @@
  * statutory receipts, crypto audit trails, and retry/DLQ backoff state machines.
  */
 
-import { N3HealthVipnetGateway } from "@dental/shared";
+import { formatShortEntityCode, N3HealthVipnetGateway } from "@dental/shared";
 import { and, eq } from "drizzle-orm";
 import { withTenantReadCtx, withTenantWriteCtx } from "../../../db/rls.js";
 import {
@@ -208,6 +208,90 @@ export async function processOutboxRow(
 			}
 		}
 
+		// Missing doctor/MO signature timestamp must fail closed — never fabricate new Date()
+		if (!row.doctorSignedAt || Number.isNaN(row.doctorSignedAt.getTime())) {
+			const errorText = "СЭМД не отправлен: отсутствует дата подписания УКЭП врача. Переподпишите документ и повторите отправку.";
+			await withTenantWriteCtx(row.organizationId, async (tx) => {
+				await tx
+					.update(egiszOutbox)
+					.set({
+						status: "rejected_by_remd",
+						lastErrorClass: "MissingDoctorSignatureTimestamp",
+						lastErrorMessage: errorText,
+						lockedAt: null,
+						lockedBy: null,
+						updatedAt: new Date(),
+					})
+					.where(and(eq(egiszOutbox.id, row.id), eq(egiszOutbox.organizationId, row.organizationId)));
+
+				await appendEgiszAuditLog(tx, {
+					organizationId: row.organizationId,
+					eventType: "REMD_MISSING_SIGNATURE_TIMESTAMP",
+					entityType: "egisz_outbox",
+					entityId: row.id,
+					patientId: row.patientId,
+					payload: {
+						outboxId: row.id,
+						visitId: row.visitId,
+						reason: "MissingDoctorSignatureTimestamp",
+					},
+				});
+			});
+
+			return {
+				success: false,
+				resultItem: {
+					outboxId: row.id,
+					visitId: row.visitId,
+					status: "rejected_by_remd",
+					error: errorText,
+				},
+			};
+		}
+
+		if (row.moSignaturePkcs7 && (!row.moSignedAt || Number.isNaN(row.moSignedAt.getTime()))) {
+			const errorText = "СЭМД не отправлен: отсутствует дата подписания УКЭП медицинской организации. Переподпишите документ и повторите отправку.";
+			await withTenantWriteCtx(row.organizationId, async (tx) => {
+				await tx
+					.update(egiszOutbox)
+					.set({
+						status: "rejected_by_remd",
+						lastErrorClass: "MissingMoSignatureTimestamp",
+						lastErrorMessage: errorText,
+						lockedAt: null,
+						lockedBy: null,
+						updatedAt: new Date(),
+					})
+					.where(and(eq(egiszOutbox.id, row.id), eq(egiszOutbox.organizationId, row.organizationId)));
+
+				await appendEgiszAuditLog(tx, {
+					organizationId: row.organizationId,
+					eventType: "REMD_MISSING_SIGNATURE_TIMESTAMP",
+					entityType: "egisz_outbox",
+					entityId: row.id,
+					patientId: row.patientId,
+					payload: {
+						outboxId: row.id,
+						visitId: row.visitId,
+						reason: "MissingMoSignatureTimestamp",
+					},
+				});
+			});
+
+			return {
+				success: false,
+				resultItem: {
+					outboxId: row.id,
+					visitId: row.visitId,
+					status: "rejected_by_remd",
+					error: errorText,
+				},
+			};
+		}
+
+		const doctorSignedAtIso = row.doctorSignedAt.toISOString();
+		const moSignedAtIso = row.moSignedAt ? row.moSignedAt.toISOString() : "";
+
 		// Reconstruct signed package representation for gateway
 		const pkg: EgiszRemdPackage = {
 			documentId: row.documentId ?? row.id,
@@ -217,7 +301,7 @@ export async function processOutboxRow(
 				signatureBase64: row.doctorSignaturePkcs7,
 				certificateSerialNumber: row.doctorCertSerial,
 				certificateSubject: row.doctorCertSubject,
-				signedAt: row.doctorSignedAt ? row.doctorSignedAt.toISOString() : new Date().toISOString(),
+				signedAt: doctorSignedAtIso,
 				algorithmOid: "1.2.643.7.1.1.1.1",
 			},
 			...(row.moSignaturePkcs7
@@ -226,7 +310,7 @@ export async function processOutboxRow(
 							signatureBase64: row.moSignaturePkcs7,
 							certificateSerialNumber: row.moCertSerial ?? "",
 							certificateSubject: row.moCertSubject ?? "",
-							signedAt: row.moSignedAt ? row.moSignedAt.toISOString() : new Date().toISOString(),
+							signedAt: moSignedAtIso,
 							algorithmOid: "1.2.643.7.1.1.1.1",
 						},
 					}
@@ -395,7 +479,7 @@ export async function processOutboxRow(
 						rawResponse: soapRes.rawResponseBody,
 					};
 				} else {
-					const txId = soapRes.idDocumentGlobal || `N3-${Date.now()}-${pkg.documentId.slice(0, 8)}`;
+					const txId = soapRes.idDocumentGlobal || `N3-${Date.now()}-${formatShortEntityCode(pkg.documentId, 8)}`;
 					submissionRes = {
 						success: true,
 						transactionId: txId,
@@ -413,7 +497,7 @@ export async function processOutboxRow(
 		if (submissionRes.success) {
 			const isRegistered = submissionRes.status === "Registered";
 			const targetStatus = isRegistered ? "registered_in_remd" : "sending";
-			const resolvedRemdDocId = submissionRes.remdDocumentId ?? `REMD-DOC-${row.id.slice(0, 8)}`;
+			const resolvedRemdDocId = submissionRes.remdDocumentId ?? `REMD-DOC-${formatShortEntityCode(row.id, 8)}`;
 
 			let receipt: EgiszRemdRegistrationReceipt | null = null;
 			const rawResponseRecord = isPlainRecord(submissionRes.rawResponse)

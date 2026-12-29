@@ -368,6 +368,23 @@ describe("SEMD 108 Dental CDA R2 Generator & Validator", () => {
 			assert.equal(validateInn("123"), false);
 		});
 
+		it("rejects missing patientBirthDate without fabricating 1980-01-01", () => {
+			const noBirthRes = validateCdaParams({
+				...completeDentalParams,
+				patientBirthDate: undefined,
+			});
+			assert.equal(noBirthRes.valid, false);
+			assert.ok(noBirthRes.errors.some((e) => e.includes("Дата рождения")));
+			assert.equal(noBirthRes.errors.some((e) => e.includes("1980-01-01")), false);
+
+			const emptyBirthRes = validateCdaParams({
+				...completeDentalParams,
+				patientBirthDate: "   ",
+			});
+			assert.equal(emptyBirthRes.valid, false);
+			assert.ok(emptyBirthRes.errors.some((e) => e.includes("Дата рождения")));
+		});
+
 		it("pre-flight validateCdaParams produces detailed errors and warnings", () => {
 			const invalidParams = {
 				...completeDentalParams,
