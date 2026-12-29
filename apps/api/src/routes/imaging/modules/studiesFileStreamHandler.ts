@@ -1,5 +1,6 @@
 import { createReadStream } from "node:fs";
-import { readFile, stat } from "node:fs/promises";
+import { stat } from "node:fs/promises";
+import { PassThrough } from "node:stream";
 import path from "node:path";
 import { formatShortEntityCode } from "@dental/shared";
 import { and, eq } from "drizzle-orm";
@@ -16,7 +17,7 @@ import {
 	assertPacsPathNoSymlinkEscapeInAllowedRoots,
 } from "../../../services/imaging/localPacsStorageService.js";
 import {
-	anonymizeDicomBufferDetailed,
+	anonymizeDicomFileHeaderForStream,
 	DicomAnonymizerError,
 } from "../../../services/imaging/dicomAnonymizer.js";
 import {
@@ -473,18 +474,12 @@ export async function fileStreamHandler(context: StudiesReadContext) {
 	const isImmutable = hasImmutableRevisionMarker(parsedQuery.data);
 
 	if (shouldAnonymize) {
-		if (fileStat.size > 32 * 1024 * 1024) {
-			return reply.code(413).send({
-				error: "ImagingFileTooLargeForAnonymize",
-				message: "Файл слишком велик для анонимизации в памяти (> 32 МБ).",
-			});
-		}
-		const rawBuf = await readFile(resolved);
-		let anonResult: ReturnType<typeof anonymizeDicomBufferDetailed>;
+		let anonResult: Awaited<ReturnType<typeof anonymizeDicomFileHeaderForStream>>;
 		try {
-			anonResult = anonymizeDicomBufferDetailed(rawBuf, {
+			anonResult = await anonymizeDicomFileHeaderForStream(resolved, {
 				patientName: "ANONYMIZED^PATIENT",
 				patientId: `ANON-${formatShortEntityCode(study.id, 8)}`,
+				knownFileSize: fileStat.size,
 			});
 		} catch (anonErr: unknown) {
 			if (anonErr instanceof DicomAnonymizerError) {
@@ -498,6 +493,14 @@ export async function fileStreamHandler(context: StudiesReadContext) {
 				});
 			}
 			throw anonErr;
+		}
+		const range = parseHttpRange(request.headers.range, anonResult.totalFileSize);
+		if ("invalid" in range) {
+			reply.header("Content-Range", `bytes */${anonResult.totalFileSize}`);
+			return reply.code(416).send({
+				error: "RangeNotSatisfiable",
+				message: "Запрошенный диапазон байт выходит за пределы файла снимка.",
+			});
 		}
 		const auditOk = await recordImagingExportAudit({
 			context,
@@ -517,11 +520,54 @@ export async function fileStreamHandler(context: StudiesReadContext) {
 		const ext = path.extname(resolved).toLowerCase();
 		const mime = ext === ".dcm" || ext === ".dicom" || ext === ".ima" ? "application/dicom" : (browserMime || "application/octet-stream");
 		reply.type(mime);
+		reply.header("X-Content-Type-Options", "nosniff");
+		reply.header("Accept-Ranges", "bytes");
+		reply.header("Cache-Control", "no-store");
+		reply.header("Vary", "Authorization");
 		reply.header("X-Dente-Anonymized", "152-FZ");
 		reply.header("X-Dente-Anonymized-Tags-Count", String(anonResult.strippedTagsCount));
+		if (anonResult.hasBurnedInAnnotation) {
+			reply.header("X-Dente-Burned-In-Annotation", "YES");
+		}
 		const filename = isDownload ? `anonymized_${baseName}` : baseName;
 		reply.header("Content-Disposition", `${isDownload ? "attachment" : "inline"}; filename="${filename}"`);
-		return reply.send(anonResult.buffer);
+
+		const headerLen = anonResult.headerByteLength;
+		const reqStart = range.isPartial ? range.start : 0;
+		const reqEnd = range.isPartial ? range.end : anonResult.totalFileSize - 1;
+		const totalOutLen = reqEnd - reqStart + 1;
+		if (range.isPartial) {
+			reply.code(206);
+			reply.header("Content-Range", `bytes ${reqStart}-${reqEnd}/${anonResult.totalFileSize}`);
+		}
+		reply.header("Content-Length", totalOutLen);
+
+		if (reqEnd < headerLen) {
+			return reply.send(anonResult.buffer.subarray(reqStart, reqEnd + 1));
+		}
+
+		const outStream = new PassThrough();
+		const diskStart = Math.max(reqStart, headerLen);
+		const diskStream = createReadStream(resolved, { start: diskStart, end: reqEnd });
+		let closed = false;
+		const cleanupDisk = () => {
+			if (!closed) {
+				closed = true;
+				diskStream.destroy();
+			}
+		};
+		diskStream.once("error", (streamErr) => {
+			cleanupDisk();
+			outStream.destroy(streamErr);
+		});
+		outStream.once("close", cleanupDisk);
+		attachStreamAbortGuard(reply, outStream);
+
+		if (reqStart < headerLen) {
+			outStream.write(anonResult.buffer.subarray(reqStart, headerLen));
+		}
+		diskStream.pipe(outStream);
+		return reply.send(outStream);
 	}
 
 	if (browserMime && !isDownload) {

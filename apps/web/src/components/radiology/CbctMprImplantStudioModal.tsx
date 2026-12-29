@@ -472,6 +472,36 @@ export const CbctMprImplantStudioModal: React.FC<
 			? state.activeViewport
 			: null;
 
+	const activeOrthogonalPlane =
+		state.activeViewport === "axial" ||
+		state.activeViewport === "coronal" ||
+		state.activeViewport === "sagittal"
+			? state.activeViewport
+			: null;
+	const activeViewportLabel =
+		activeOrthogonalPlane === "axial"
+			? "Аксиальный"
+			: activeOrthogonalPlane === "coronal"
+				? "Корональный"
+				: activeOrthogonalPlane === "sagittal"
+					? "Сагиттальный"
+					: undefined;
+	const hasActiveViewportWindowOverride = Boolean(
+		activeOrthogonalPlane && state.viewportWindowOverrides?.[activeOrthogonalPlane],
+	);
+	const handleResetViewportWindow = () => {
+		if (!activeOrthogonalPlane) {
+			state.setViewportWindowOverrides(null);
+			return;
+		}
+		state.setViewportWindowOverrides((prev) => {
+			if (!prev) return null;
+			const next = { ...prev };
+			delete next[activeOrthogonalPlane];
+			return Object.keys(next).length > 0 ? next : null;
+		});
+	};
+
 	const modalContent = (
 		<div
 			id={`cbct-modal-${modalId}`}
@@ -556,6 +586,12 @@ export const CbctMprImplantStudioModal: React.FC<
 					onChangeWindowLevel={state.setScopedWindowLevel}
 					windowScope={state.windowScope}
 					onChangeWindowScope={state.changeWindowScope}
+					activeViewportLabel={activeViewportLabel}
+					onResetViewportWindow={handleResetViewportWindow}
+					invertColors={state.invertColors}
+					onToggleInvertColors={() => state.setInvertColors((prev) => !prev)}
+					colorMap={state.colorMap}
+					onSelectColorMap={(m) => ctrl.handleChangeColorMap(m)}
 					slabThicknessMm={state.slabThicknessMm}
 					onChangeSlabThicknessMm={state.setSlabThicknessMm}
 					slabMode={state.slabMode}
@@ -584,6 +620,7 @@ export const CbctMprImplantStudioModal: React.FC<
 					<CbctLeftToolDock
 						activeTool={state.activeTool}
 						onSelectTool={state.setActiveTool}
+						volume={state.volume}
 						activePresetId={state.activePreset}
 						onSelectPreset={ctrl.handleSelectPreset}
 						colorMap={state.colorMap as "grayscale" | "bone_density" | "endo" | "inverted"}
@@ -608,6 +645,9 @@ export const CbctMprImplantStudioModal: React.FC<
 						onChangeWindowLevel={state.setScopedWindowLevel}
 						windowScope={state.windowScope}
 						onChangeWindowScope={state.changeWindowScope}
+						activeViewportLabel={activeViewportLabel}
+						hasActiveViewportWindowOverride={hasActiveViewportWindowOverride}
+						onResetViewportWindow={handleResetViewportWindow}
 						onOpenSettings={() => state.setIsSettingsOpen(true)}
 						onOpenDicomFolder={() => ctrl.dicomLoader.folderInputRef.current?.click()}
 						onOpenLesionVolume={() => {
@@ -1042,6 +1082,7 @@ export const CbctMprImplantStudioModal: React.FC<
 						isOpen={state.isSettingsOpen}
 						onClose={() => state.setIsSettingsOpen(false)}
 						onApplySaved={ctrl.handleApplyDoctorSettings}
+						volume={state.volume}
 					/>
 				)}
 

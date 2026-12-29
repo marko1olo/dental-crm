@@ -23,6 +23,10 @@ import {
 
 export const DEFAULT_SCAN_MAX_TRIANGLES = 500_000;
 export const DEFAULT_SCAN_MAX_VERTICES = 1_000_000;
+export const SCAN_VERTEX_DEDUP_QUANTIZATION_MM = 1e-4;
+export const SCAN_SUSPECTED_METERS_MAX_BBOX_MM = 1.0;
+export const SCAN_METERS_SCALE_WARNING_RU =
+	"Размер скана меньше 1 мм — похоже, файл выгружен в метрах вместо миллиметров. Проверьте масштаб перед совмещением.";
 export const SCAN_MESH_DAMAGED_MESSAGE_RU =
 	"Файл скана повреждён или пустой. Выгрузите скан в STL или PLY ещё раз.";
 
@@ -45,6 +49,8 @@ export interface ParsedScanMesh {
 		readonly sizeY: number;
 		readonly sizeZ: number;
 	};
+	readonly suspectedMetersScale?: boolean | undefined;
+	readonly warningsRu?: readonly string[] | undefined;
 }
 
 export interface ScanMeshParseOptions {
@@ -149,8 +155,134 @@ function isPlyBuffer(buffer: ArrayBuffer): boolean {
 	return head.startsWith("ply\n") || head.startsWith("ply\r\n");
 }
 
+function buildScaleWarnings(boundsMm: ParsedScanMesh["boundsMm"]): {
+	readonly suspectedMetersScale?: true | undefined;
+	readonly warningsRu?: readonly string[] | undefined;
+} {
+	const maxExtent = Math.max(boundsMm.sizeX, boundsMm.sizeY, boundsMm.sizeZ);
+	if (Number.isFinite(maxExtent) && maxExtent > 0 && maxExtent < SCAN_SUSPECTED_METERS_MAX_BBOX_MM) {
+		return {
+			suspectedMetersScale: true,
+			warningsRu: [SCAN_METERS_SCALE_WARNING_RU],
+		};
+	}
+	return {};
+}
+
 /**
- * Parses a Binary little-endian STL buffer with strict size & finite-float verification.
+ * Memory-compact open-addressed spatial hash deduplicating STL vertices quantized to `1e-4` mm
+ * (saves 3–6× RAM on large intraoral meshes with zero JS object/string churn).
+ */
+class StlVertexDeduplicator {
+	private readonly invStep = 1 / SCAN_VERTEX_DEDUP_QUANTIZATION_MM;
+	private bucketMask: number;
+	private buckets: Int32Array;
+	private next: Int32Array;
+	private qx: Float64Array;
+	private qy: Float64Array;
+	private qz: Float64Array;
+	private verts: Float32Array;
+	private count = 0;
+
+	constructor(initialVertCapacity: number) {
+		const cap = Math.max(64, initialVertCapacity);
+		let hashSize = 128;
+		while (hashSize < cap * 2) hashSize <<= 1;
+		this.bucketMask = hashSize - 1;
+		this.buckets = new Int32Array(hashSize).fill(-1);
+		this.next = new Int32Array(cap).fill(-1);
+		this.qx = new Float64Array(cap);
+		this.qy = new Float64Array(cap);
+		this.qz = new Float64Array(cap);
+		this.verts = new Float32Array(cap * 3);
+	}
+
+	private hash(x: number, y: number, z: number): number {
+		const hx = Math.imul(Math.trunc(x) | 0, 73856093);
+		const hy = Math.imul(Math.trunc(y) | 0, 19349663);
+		const hz = Math.imul(Math.trunc(z) | 0, 83492791);
+		return (hx ^ hy ^ hz) & this.bucketMask;
+	}
+
+	private growVertices(): void {
+		const nextCap = this.qx.length * 2;
+		const nextNext = new Int32Array(nextCap).fill(-1);
+		nextNext.set(this.next);
+		this.next = nextNext;
+		const nextQx = new Float64Array(nextCap);
+		nextQx.set(this.qx);
+		this.qx = nextQx;
+		const nextQy = new Float64Array(nextCap);
+		nextQy.set(this.qy);
+		this.qy = nextQy;
+		const nextQz = new Float64Array(nextCap);
+		nextQz.set(this.qz);
+		this.qz = nextQz;
+		const nextVerts = new Float32Array(nextCap * 3);
+		nextVerts.set(this.verts);
+		this.verts = nextVerts;
+	}
+
+	private rehash(): void {
+		const nextSize = this.buckets.length * 2;
+		this.bucketMask = nextSize - 1;
+		this.buckets = new Int32Array(nextSize).fill(-1);
+		for (let i = 0; i < this.count; i++) {
+			const slot = this.hash(this.qx[i] ?? 0, this.qy[i] ?? 0, this.qz[i] ?? 0);
+			this.next[i] = this.buckets[slot] ?? -1;
+			this.buckets[slot] = i;
+		}
+	}
+
+	intern(x: number, y: number, z: number): number {
+		const kx = Math.round(x * this.invStep);
+		const ky = Math.round(y * this.invStep);
+		const kz = Math.round(z * this.invStep);
+		const slot = this.hash(kx, ky, kz);
+		let idx = this.buckets[slot] ?? -1;
+		while (idx !== -1) {
+			if (
+				this.qx[idx] === kx &&
+				this.qy[idx] === ky &&
+				this.qz[idx] === kz
+			) {
+				return idx;
+			}
+			idx = this.next[idx] ?? -1;
+		}
+
+		if (this.count >= this.qx.length) {
+			this.growVertices();
+		}
+		if (this.count * 2 >= this.buckets.length) {
+			this.rehash();
+		}
+
+		const newIdx = this.count++;
+		this.qx[newIdx] = kx;
+		this.qy[newIdx] = ky;
+		this.qz[newIdx] = kz;
+		this.verts[newIdx * 3] = x;
+		this.verts[newIdx * 3 + 1] = y;
+		this.verts[newIdx * 3 + 2] = z;
+
+		const newSlot = this.hash(kx, ky, kz);
+		this.next[newIdx] = this.buckets[newSlot] ?? -1;
+		this.buckets[newSlot] = newIdx;
+		return newIdx;
+	}
+
+	finish(): { readonly vertices: Float32Array; readonly vertexCount: number } {
+		return {
+			vertices: this.verts.slice(0, this.count * 3),
+			vertexCount: this.count,
+		};
+	}
+}
+
+/**
+ * Parses a Binary little-endian STL buffer with strict size, finite-float verification,
+ * and spatial-hash vertex deduplication (`1e-4` mm quantization).
  */
 export function parseBinaryStlMesh(
 	buffer: ArrayBuffer,
@@ -173,13 +305,12 @@ export function parseBinaryStlMesh(
 		return fail("TRUNCATED_DATA");
 	}
 
-	const vertices = new Float32Array(triCount * 9);
+	const dedup = new StlVertexDeduplicator(Math.min(triCount * 3, Math.max(128, Math.ceil(triCount * 0.75))));
 	const indices = new Uint32Array(triCount * 3);
 	let offset = 84;
-	let vOut = 0;
 
 	for (let t = 0; t < triCount; t++) {
-		// Skip normal (12 bytes) after checking it is finite
+		// Check normal is finite
 		const nx = view.getFloat32(offset, true);
 		const ny = view.getFloat32(offset + 4, true);
 		const nz = view.getFloat32(offset + 8, true);
@@ -194,30 +325,29 @@ export function parseBinaryStlMesh(
 			if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) {
 				return fail("INVALID_GEOMETRY");
 			}
-			vertices[vOut * 3] = x;
-			vertices[vOut * 3 + 1] = y;
-			vertices[vOut * 3 + 2] = z;
-			indices[t * 3 + k] = vOut;
-			vOut++;
+			indices[t * 3 + k] = dedup.intern(x, y, z);
 		}
 		offset += 50;
 	}
 
+	const { vertices, vertexCount } = dedup.finish();
+	const boundsMm = computeBounds(vertices);
 	return {
 		ok: true,
 		mesh: {
 			format: "stl_binary",
 			vertices,
 			indices,
-			vertexCount: vOut,
+			vertexCount,
 			triangleCount: triCount,
-			boundsMm: computeBounds(vertices),
+			boundsMm,
+			...buildScaleWarnings(boundsMm),
 		},
 	};
 }
 
 /**
- * Parses an ASCII STL buffer with strict finite-coordinate verification.
+ * Parses an ASCII STL buffer with strict finite-coordinate verification and vertex deduplication.
  */
 export function parseAsciiStlMesh(
 	text: string,
@@ -226,11 +356,10 @@ export function parseAsciiStlMesh(
 	const maxTriangles = Math.max(1, Math.floor(options?.maxTriangles ?? DEFAULT_SCAN_MAX_TRIANGLES));
 	const vertexRegex = /^\s*vertex\s+([+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)\s+([+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)\s+([+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)\s*$/;
 	const lines = text.split(/\r?\n/);
-	const coords: number[] = [];
+	const dedup = new StlVertexDeduplicator(256);
 	const indices: number[] = [];
 
 	let triVerts = 0;
-	let vCount = 0;
 	let triCount = 0;
 
 	for (const line of lines) {
@@ -242,8 +371,7 @@ export function parseAsciiStlMesh(
 		if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) {
 			return fail("INVALID_GEOMETRY");
 		}
-		coords.push(x, y, z);
-		indices.push(vCount++);
+		indices.push(dedup.intern(x, y, z));
 		triVerts++;
 		if (triVerts === 3) {
 			triVerts = 0;
@@ -258,16 +386,18 @@ export function parseAsciiStlMesh(
 		return fail("INVALID_GEOMETRY");
 	}
 
-	const vertices = new Float32Array(coords);
+	const { vertices, vertexCount } = dedup.finish();
+	const boundsMm = computeBounds(vertices);
 	return {
 		ok: true,
 		mesh: {
 			format: "stl_ascii",
 			vertices,
 			indices: new Uint32Array(indices),
-			vertexCount: vCount,
+			vertexCount,
 			triangleCount: triCount,
-			boundsMm: computeBounds(vertices),
+			boundsMm,
+			...buildScaleWarnings(boundsMm),
 		},
 	};
 }
@@ -469,6 +599,7 @@ export function parsePlyMesh(
 				}
 			}
 		}
+		const boundsMm = computeBounds(vertices);
 		return {
 			ok: true,
 			mesh: {
@@ -477,7 +608,8 @@ export function parsePlyMesh(
 				indices: new Uint32Array(indices),
 				vertexCount: header.vertexCount,
 				triangleCount: indices.length / 3,
-				boundsMm: computeBounds(vertices),
+				boundsMm,
+				...buildScaleWarnings(boundsMm),
 			},
 		};
 	}
@@ -545,6 +677,7 @@ export function parsePlyMesh(
 		}
 	}
 
+	const boundsMm = computeBounds(vertices);
 	return {
 		ok: true,
 		mesh: {
@@ -553,7 +686,8 @@ export function parsePlyMesh(
 			indices: new Uint32Array(indices),
 			vertexCount: header.vertexCount,
 			triangleCount: indices.length / 3,
-			boundsMm: computeBounds(vertices),
+			boundsMm,
+			...buildScaleWarnings(boundsMm),
 		},
 	};
 }

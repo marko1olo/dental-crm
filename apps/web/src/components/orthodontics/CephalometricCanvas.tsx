@@ -24,7 +24,7 @@ import {
 	validateTrgImageSuitability,
 } from "../radiology/cephModal/trgImageCalibration";
 import {
-	extractEmbeddedImagesFromPdf,
+	extractEmbeddedImagesFromPdfAsync,
 	PDF_DEFAULT_MAX_BYTES,
 } from "../radiology/mpr/pdfEmbeddedImageExtractor";
 import { logger } from "../../utils/logger";
@@ -460,7 +460,7 @@ export const CephalometricCanvas: React.FC<CephalometricCanvasProps> = ({
 			void (async () => {
 				try {
 					const buf = await file.arrayBuffer();
-					const extracted = extractEmbeddedImagesFromPdf(buf, {
+					const extracted = await extractEmbeddedImagesFromPdfAsync(buf, {
 						maxBytes: PDF_DEFAULT_MAX_BYTES,
 					});
 					if (!extracted.ok) {

@@ -19,6 +19,8 @@ export const DEFAULT_MESH_THRESHOLD_HU = 400;
 export const DEFAULT_MESH_MIN_COMPONENT_VOXELS = 8;
 export const DEFAULT_MESH_KEEP_LARGEST_K = 1;
 export const DEFAULT_MESH_MAX_TRIANGLES = 200_000;
+export const DEFAULT_TAUBIN_LAMBDA = 0.5;
+export const DEFAULT_TAUBIN_MU = -0.53;
 export const DEFAULT_STL_HEADER_ASCII = "DENTE CRM 3D Bone Mesh (Binary STL)";
 export const STL_HEADER_BYTES = 80;
 export const STL_TRIANGLE_BYTES = 50;
@@ -43,6 +45,12 @@ export interface BoneMeshExtractOptions {
 	readonly minComponentVoxels?: number | undefined;
 	/** Keep only the K largest connected components (default 1 = main jaw/bone, 0/null = keep all >= min). */
 	readonly keepLargestK?: number | null | undefined;
+	/** Optional volume-preserving Taubin smoothing iterations (default 0 = disabled for full backwards compatibility). */
+	readonly smoothIterations?: number | undefined;
+	/** Taubin pass-1 shrink factor `a` (default 0.5). */
+	readonly smoothLambda?: number | undefined;
+	/** Taubin pass-2 inflation factor `b` (default -0.53). */
+	readonly smoothMu?: number | undefined;
 }
 
 export interface BoneMeshBoundsMm {
@@ -713,6 +721,243 @@ function buildSurfaceNetsMeshForStride(
 	};
 }
 
+export interface TaubinSmoothingOptions {
+	readonly iterations?: number | undefined;
+	readonly lambda?: number | undefined;
+	readonly mu?: number | undefined;
+}
+
+export interface SmoothedMeshGeometry {
+	readonly vertices: Float32Array;
+	readonly faceNormals: Float32Array;
+	readonly boundsMm: BoneMeshBoundsMm;
+	readonly volumeMm3: number;
+}
+
+function buildVertexAdjacencyCsr(
+	vertexCount: number,
+	indices: Uint32Array,
+	triangleCount: number,
+): { readonly offsets: Uint32Array; readonly neighbors: Uint32Array } {
+	const triEdges = triangleCount * 6;
+	const rawCounts = new Uint32Array(vertexCount);
+	for (let t = 0; t < triangleCount; t++) {
+		const i0 = indices[t * 3] ?? 0;
+		const i1 = indices[t * 3 + 1] ?? 0;
+		const i2 = indices[t * 3 + 2] ?? 0;
+		if (i0 < vertexCount && i1 < vertexCount && i2 < vertexCount) {
+			rawCounts[i0] = (rawCounts[i0] ?? 0) + 2;
+			rawCounts[i1] = (rawCounts[i1] ?? 0) + 2;
+			rawCounts[i2] = (rawCounts[i2] ?? 0) + 2;
+		}
+	}
+
+	const rawOffsets = new Uint32Array(vertexCount + 1);
+	for (let v = 0; v < vertexCount; v++) {
+		rawOffsets[v + 1] = (rawOffsets[v] ?? 0) + (rawCounts[v] ?? 0);
+	}
+	const rawNbrs = new Uint32Array(Math.max(triEdges, rawOffsets[vertexCount] ?? 0));
+	const writePos = rawOffsets.slice(0, vertexCount);
+
+	const pushDirected = (from: number, to: number) => {
+		const pos = writePos[from] ?? 0;
+		rawNbrs[pos] = to;
+		writePos[from] = pos + 1;
+	};
+	for (let t = 0; t < triangleCount; t++) {
+		const i0 = indices[t * 3] ?? 0;
+		const i1 = indices[t * 3 + 1] ?? 0;
+		const i2 = indices[t * 3 + 2] ?? 0;
+		if (i0 < vertexCount && i1 < vertexCount && i2 < vertexCount) {
+			pushDirected(i0, i1);
+			pushDirected(i0, i2);
+			pushDirected(i1, i0);
+			pushDirected(i1, i2);
+			pushDirected(i2, i0);
+			pushDirected(i2, i1);
+		}
+	}
+
+	// Deduplicate adjacency per vertex in-place into compact CSR buffers
+	const offsets = new Uint32Array(vertexCount + 1);
+	const neighbors = new Uint32Array(rawNbrs.length);
+	let uniqueTotal = 0;
+	for (let v = 0; v < vertexCount; v++) {
+		const start = rawOffsets[v] ?? 0;
+		const end = rawOffsets[v + 1] ?? start;
+		offsets[v] = uniqueTotal;
+		if (end > start) {
+			const slice = rawNbrs.subarray(start, end);
+			slice.sort();
+			let prev = -1;
+			for (let j = 0; j < slice.length; j++) {
+				const nb = slice[j] ?? 0;
+				if (nb !== v && nb !== prev) {
+					neighbors[uniqueTotal++] = nb;
+					prev = nb;
+				}
+			}
+		}
+	}
+	offsets[vertexCount] = uniqueTotal;
+	return { offsets, neighbors: neighbors.subarray(0, uniqueTotal) };
+}
+
+function recomputeNormalsBoundsAndVolume(
+	vertices: Float32Array,
+	indices: Uint32Array,
+	triangleCount: number,
+): { readonly faceNormals: Float32Array; readonly boundsMm: BoneMeshBoundsMm; readonly volumeMm3: number } {
+	let minX = Number.POSITIVE_INFINITY;
+	let maxX = Number.NEGATIVE_INFINITY;
+	let minY = Number.POSITIVE_INFINITY;
+	let maxY = Number.NEGATIVE_INFINITY;
+	let minZ = Number.POSITIVE_INFINITY;
+	let maxZ = Number.NEGATIVE_INFINITY;
+	for (let i = 0; i < vertices.length; i += 3) {
+		const x = vertices[i] ?? 0;
+		const y = vertices[i + 1] ?? 0;
+		const z = vertices[i + 2] ?? 0;
+		if (x < minX) minX = x;
+		if (x > maxX) maxX = x;
+		if (y < minY) minY = y;
+		if (y > maxY) maxY = y;
+		if (z < minZ) minZ = z;
+		if (z > maxZ) maxZ = z;
+	}
+
+	const faceNormals = new Float32Array(triangleCount * 3);
+	let signedVolume6 = 0;
+	for (let t = 0; t < triangleCount; t++) {
+		const i0 = (indices[t * 3] ?? 0) * 3;
+		const i1 = (indices[t * 3 + 1] ?? 0) * 3;
+		const i2 = (indices[t * 3 + 2] ?? 0) * 3;
+		const v0x = vertices[i0] ?? 0;
+		const v0y = vertices[i0 + 1] ?? 0;
+		const v0z = vertices[i0 + 2] ?? 0;
+		const v1x = vertices[i1] ?? 0;
+		const v1y = vertices[i1 + 1] ?? 0;
+		const v1z = vertices[i1 + 2] ?? 0;
+		const v2x = vertices[i2] ?? 0;
+		const v2y = vertices[i2 + 1] ?? 0;
+		const v2z = vertices[i2 + 2] ?? 0;
+
+		const e1x = v1x - v0x;
+		const e1y = v1y - v0y;
+		const e1z = v1z - v0z;
+		const e2x = v2x - v0x;
+		const e2y = v2y - v0y;
+		const e2z = v2z - v0z;
+		const nx = e1y * e2z - e1z * e2y;
+		const ny = e1z * e2x - e1x * e2z;
+		const nz = e1x * e2y - e1y * e2x;
+		const len = Math.hypot(nx, ny, nz);
+		if (len > 1e-9) {
+			const inv = 1 / len;
+			faceNormals[t * 3] = nx * inv;
+			faceNormals[t * 3 + 1] = ny * inv;
+			faceNormals[t * 3 + 2] = nz * inv;
+		}
+		const cx = v1y * v2z - v1z * v2y;
+		const cy = v1z * v2x - v1x * v2z;
+		const cz = v1x * v2y - v1y * v2x;
+		signedVolume6 += v0x * cx + v0y * cy + v0z * cz;
+	}
+
+	return {
+		faceNormals,
+		boundsMm: {
+			minX,
+			maxX,
+			minY,
+			maxY,
+			minZ,
+			maxZ,
+			sizeX: maxX - minX,
+			sizeY: maxY - minY,
+			sizeZ: maxZ - minZ,
+		},
+		volumeMm3: signedVolume6 / 6,
+	};
+}
+
+/**
+ * Volume-preserving Taubin two-pass Laplacian smoothing (`a = 0.5, b = -0.53`)
+ * over flat CSR adjacency typed arrays (4 GB RAM safe, zero GC churn).
+ */
+export function applyTaubinSmoothing(
+	vertices: Float32Array,
+	indices: Uint32Array,
+	triangleCount: number,
+	options?: TaubinSmoothingOptions,
+): SmoothedMeshGeometry {
+	const vertexCount = Math.floor(vertices.length / 3);
+	const iterations =
+		options?.iterations !== undefined && Number.isFinite(options.iterations) && options.iterations > 0
+			? Math.min(30, Math.floor(options.iterations))
+			: 0;
+	const lambda =
+		options?.lambda !== undefined && Number.isFinite(options.lambda)
+			? options.lambda
+			: DEFAULT_TAUBIN_LAMBDA;
+	const mu =
+		options?.mu !== undefined && Number.isFinite(options.mu)
+			? options.mu
+			: DEFAULT_TAUBIN_MU;
+
+	if (iterations === 0 || vertexCount < 3 || triangleCount <= 0) {
+		const copy = new Float32Array(vertices);
+		const geo = recomputeNormalsBoundsAndVolume(copy, indices, triangleCount);
+		return { vertices: copy, ...geo };
+	}
+
+	const { offsets, neighbors } = buildVertexAdjacencyCsr(vertexCount, indices, triangleCount);
+	let src = new Float32Array(vertices);
+	let dst = new Float32Array(vertices.length);
+
+	const smoothPass = (factor: number) => {
+		for (let v = 0; v < vertexCount; v++) {
+			const base = v * 3;
+			const start = offsets[v] ?? 0;
+			const end = offsets[v + 1] ?? start;
+			const deg = end - start;
+			const vx = src[base] ?? 0;
+			const vy = src[base + 1] ?? 0;
+			const vz = src[base + 2] ?? 0;
+			if (deg === 0) {
+				dst[base] = vx;
+				dst[base + 1] = vy;
+				dst[base + 2] = vz;
+				continue;
+			}
+			let sx = 0;
+			let sy = 0;
+			let sz = 0;
+			for (let j = start; j < end; j++) {
+				const nbBase = (neighbors[j] ?? 0) * 3;
+				sx += src[nbBase] ?? 0;
+				sy += src[nbBase + 1] ?? 0;
+				sz += src[nbBase + 2] ?? 0;
+			}
+			const invDeg = 1 / deg;
+			dst[base] = vx + factor * (sx * invDeg - vx);
+			dst[base + 1] = vy + factor * (sy * invDeg - vy);
+			dst[base + 2] = vz + factor * (sz * invDeg - vz);
+		}
+		const tmp = src;
+		src = dst;
+		dst = tmp;
+	};
+
+	for (let iter = 0; iter < iterations; iter++) {
+		smoothPass(lambda);
+		smoothPass(mu);
+	}
+
+	const geo = recomputeNormalsBoundsAndVolume(src, indices, triangleCount);
+	return { vertices: src, ...geo };
+}
+
 /**
  * Extracts a smooth, watertight, outward-oriented 3D bone mesh from an `Int16Array` CBCT volume
  * with connected-component dust filtering and automatic stride selection under `maxTriangles`.
@@ -781,9 +1026,35 @@ export function extractBoneSurfaceMesh(
 			maxTriangles,
 		);
 		if (attempt.status === "ok") {
+			const smoothIters =
+				options?.smoothIterations !== undefined && Number.isFinite(options.smoothIterations)
+					? Math.max(0, Math.floor(options.smoothIterations))
+					: 0;
+			const finalMesh: BoneSurfaceMesh =
+				smoothIters > 0
+					? (() => {
+							const smoothed = applyTaubinSmoothing(
+								attempt.mesh.vertices,
+								attempt.mesh.indices,
+								attempt.mesh.triangleCount,
+								{
+									iterations: smoothIters,
+									lambda: options?.smoothLambda,
+									mu: options?.smoothMu,
+								},
+							);
+							return {
+								...attempt.mesh,
+								vertices: smoothed.vertices,
+								faceNormals: smoothed.faceNormals,
+								boundsMm: smoothed.boundsMm,
+								volumeMm3: smoothed.volumeMm3,
+							};
+						})()
+					: attempt.mesh;
 			return {
 				ok: true,
-				mesh: attempt.mesh,
+				mesh: finalMesh,
 				durationMs: Math.max(0, nowMs() - t0),
 			};
 		}

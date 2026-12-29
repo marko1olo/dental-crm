@@ -9,6 +9,7 @@ import {
 import { encodeMeshToBinaryStl, extractBoneSurfaceMesh } from "../cbctBoneMeshStl";
 import {
 	SCAN_MESH_DAMAGED_MESSAGE_RU,
+	SCAN_METERS_SCALE_WARNING_RU,
 	alignScanMeshToCt,
 	parseAsciiStlMesh,
 	parseBinaryStlMesh,
@@ -308,5 +309,75 @@ describe("CBCT-W6E: Honest SHA-256 Watermark + STL/PLY Scan Loader + scan_to_ct 
 		assert.ok(aligned.scanSampleCount > 50);
 		assert.ok(aligned.rmseMm < 0.8, `Expected scan_to_ct rmseMm < 0.8, got ${aligned.rmseMm}`);
 		assert.ok(Math.abs(aligned.determinant - 1) < 1e-3);
+	});
+
+	it("deduplicates STL vertices at 1e-4 mm quantization and warns when bbox < 1.0 (suspected meters scale)", () => {
+		// Unit cube: 12 triangles = 36 raw vertices -> deduplicated to 8 unique vertices (4.5x savings!)
+		const corners: readonly [number, number, number][] = [
+			[0, 0, 0], [10, 0, 0], [10, 10, 0], [0, 10, 0],
+			[0, 0, 10], [10, 0, 10], [10, 10, 10], [0, 10, 10],
+		];
+		const faces: readonly [number, number, number][] = [
+			[0, 2, 1], [0, 3, 2],
+			[4, 5, 6], [4, 6, 7],
+			[0, 1, 5], [0, 5, 4],
+			[2, 3, 7], [2, 7, 6],
+			[0, 4, 7], [0, 7, 3],
+			[1, 2, 6], [1, 6, 5],
+		];
+		const buf = new ArrayBuffer(84 + faces.length * 50);
+		const view = new DataView(buf);
+		view.setUint32(80, faces.length, true);
+		let off = 84;
+		for (const [a, b, c] of faces) {
+			view.setFloat32(off, 0, true);
+			view.setFloat32(off + 4, 0, true);
+			view.setFloat32(off + 8, 1, true);
+			for (let k = 0; k < 3; k++) {
+				const idx = k === 0 ? a : k === 1 ? b : c;
+				const pt = corners[idx] ?? [0, 0, 0];
+				const jitter = k === 0 && a === 0 ? 0.00002 : 0; // within 1e-4 mm tolerance
+				view.setFloat32(off + 12 + k * 12, pt[0] + jitter, true);
+				view.setFloat32(off + 16 + k * 12, pt[1], true);
+				view.setFloat32(off + 20 + k * 12, pt[2], true);
+			}
+			off += 50;
+		}
+		const binCube = parseBinaryStlMesh(buf);
+		assert.equal(binCube.ok, true);
+		if (binCube.ok) {
+			assert.equal(binCube.mesh.triangleCount, 12);
+			assert.equal(binCube.mesh.vertexCount, 8);
+			assert.equal(binCube.mesh.suspectedMetersScale, undefined);
+			assert.equal(binCube.mesh.warningsRu, undefined);
+		}
+
+		// ASCII STL in meters (0.05 m = 50 mm, bbox max 0.05 < 1.0) -> honest scale warning!
+		const meterStl = [
+			"solid arch_meters",
+			"  facet normal 0 0 1",
+			"    outer loop",
+			"      vertex 0 0 0",
+			"      vertex 0.05 0 0",
+			"      vertex 0 0.04 0",
+			"    endloop",
+			"  endfacet",
+			"  facet normal 0 0 1",
+			"    outer loop",
+			"      vertex 0.05 0 0",
+			"      vertex 0.05 0.04 0",
+			"      vertex 0 0.04 0",
+			"    endloop",
+			"  endfacet",
+			"endsolid arch_meters",
+		].join("\n");
+		const meterRes = parseAsciiStlMesh(meterStl);
+		assert.equal(meterRes.ok, true);
+		if (meterRes.ok) {
+			assert.equal(meterRes.mesh.triangleCount, 2);
+			assert.equal(meterRes.mesh.vertexCount, 4);
+			assert.equal(meterRes.mesh.suspectedMetersScale, true);
+			assert.ok(meterRes.mesh.warningsRu?.includes(SCAN_METERS_SCALE_WARNING_RU));
+		}
 	});
 });

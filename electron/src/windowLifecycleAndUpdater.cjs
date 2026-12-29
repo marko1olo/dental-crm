@@ -22,6 +22,7 @@ const logger = createDesktopLogger("WindowLifecycleUpdater");
 const GPU_STATE_FILE_NAME = "gpu-crash-state.json";
 const UPDATE_FLAG_FILE_NAME = "update-in-progress.flag";
 const UPDATE_RECOVERY_REPORT_FILE_NAME = "update-recovery-report.json";
+const UPDATE_PREFS_FILE_NAME = "update-prefs.json";
 const POST_UPDATE_HEALTH_TIMEOUT_MS = 60_000;
 const SLOW_FIRST_LAUNCH_THRESHOLD_MS = 5_000;
 const SLOW_FIRST_LAUNCH_MESSAGE_RU =
@@ -196,11 +197,109 @@ function resolvePackageVersionSafe() {
 	return "unknown";
 }
 
+function resolveUpdatePrefsPath(userDataDir) {
+	if (!userDataDir || typeof userDataDir !== "string") return null;
+	return path.join(path.resolve(userDataDir), UPDATE_PREFS_FILE_NAME);
+}
+
+function readUpdatePrefs(userDataDir) {
+	const raw = readJsonSafely(resolveUpdatePrefsPath(userDataDir));
+	if (!raw) {
+		return { skipVersion: null, installOnQuit: false };
+	}
+	const skipVersion =
+		typeof raw.skipVersion === "string" && raw.skipVersion.trim().length > 0
+			? raw.skipVersion.trim()
+			: null;
+	return {
+		skipVersion,
+		installOnQuit: raw.installOnQuit === true,
+	};
+}
+
+function setSkipUpdateVersion(userDataDir, version) {
+	const prefsPath = resolveUpdatePrefsPath(userDataDir);
+	const current = readUpdatePrefs(userDataDir);
+	const normalized =
+		typeof version === "string" && version.trim().length > 0 ? version.trim() : null;
+	const next = { ...current, skipVersion: normalized };
+	if (prefsPath) {
+		writeJsonAtomically(prefsPath, next);
+	}
+	return next;
+}
+
+function setInstallUpdateOnQuit(userDataDir, enabled) {
+	const prefsPath = resolveUpdatePrefsPath(userDataDir);
+	const current = readUpdatePrefs(userDataDir);
+	const next = { ...current, installOnQuit: Boolean(enabled) };
+	if (prefsPath) {
+		writeJsonAtomically(prefsPath, next);
+	}
+	return next;
+}
+
+/**
+ * Translates raw Electron updater / TLS / Win32 UAC errors into calm clinical Russian.
+ */
+function formatUpdateErrorMessageRu(err) {
+	const code = err && typeof err === "object" && "code" in err ? err.code : undefined;
+	const errno = err && typeof err === "object" && "errno" in err ? err.errno : undefined;
+	const rawMessage = err instanceof Error ? err.message : String(err ?? "");
+
+	if (
+		code === 1223 ||
+		code === "1223" ||
+		errno === 1223 ||
+		code === "ERROR_CANCELLED" ||
+		/\b1223\b|ERROR_CANCELLED|cancelled by the user|canceled by the user/i.test(rawMessage)
+	) {
+		return {
+			errorCode: "UAC_CANCELLED",
+			messageRu:
+				"Windows не получил разрешение на установку обновления. Нажмите на мигающий значок щита на панели задач и повторите запуск.",
+		};
+	}
+
+	if (
+		/^(CERT_|ERR_TLS_|UNABLE_TO_VERIFY|DEPTH_ZERO_SELF_SIGNED|SELF_SIGNED_CERT)/i.test(String(code ?? "")) ||
+		/CERT_HAS_EXPIRED|CERT_NOT_YET_VALID|ERR_TLS_|SSLCertVerificationError|UNABLE_TO_VERIFY_LEAF_SIGNATURE|DEPTH_ZERO_SELF_SIGNED_CERT|certificate has expired|certificate is not yet valid|unable to verify/i.test(
+			rawMessage,
+		)
+	) {
+		return {
+			errorCode: "TLS_OR_CLOCK",
+			messageRu:
+				"Не удалось проверить защищённое соединение с сервером обновлений. Проверьте дату, время и часовой пояс на компьютере, затем повторите попытку.",
+		};
+	}
+
+	if (
+		/^(ENOTFOUND|ECONNREFUSED|ECONNRESET|ETIMEDOUT|EAI_AGAIN)$/i.test(String(code ?? "")) ||
+		/ENOTFOUND|ECONNREFUSED|ECONNRESET|ETIMEDOUT|fetch failed|network error/i.test(rawMessage)
+	) {
+		return {
+			errorCode: "NETWORK",
+			messageRu:
+				"Нет связи с сервером обновлений. Проверьте интернет и повторите попытку позже.",
+		};
+	}
+
+	return {
+		errorCode: "UPDATE_ERROR",
+		messageRu: "Не удалось проверить обновления. Повторите попытку позже.",
+	};
+}
+
 async function checkForDesktopUpdates(app, options = {}) {
 	const currentVersion =
 		app && typeof app.getVersion === "function" && app.getVersion()
 			? app.getVersion()
 			: resolvePackageVersionSafe();
+	const userDataDir =
+		options.userDataDir ||
+		(app && typeof app.getPath === "function" ? app.getPath("userData") : null);
+	const prefs = readUpdatePrefs(userDataDir);
 	try {
 		const autoUpdater = resolveAutoUpdater(options.autoUpdater);
 		if (autoUpdater) {
@@ -208,10 +307,22 @@ async function checkForDesktopUpdates(app, options = {}) {
 			const updateCheck = await autoUpdater.checkForUpdates();
 			const latestVersion = updateCheck?.updateInfo?.version || currentVersion;
 			const hasUpdate = Boolean(updateCheck?.updateInfo && updateCheck.updateInfo.version !== currentVersion);
+			if (hasUpdate && prefs.skipVersion && latestVersion === prefs.skipVersion && !options.ignoreSkipped) {
+				return {
+					updateAvailable: false,
+					skippedVersion: latestVersion,
+					installOnQuit: prefs.installOnQuit,
+					currentVersion,
+					latestVersion,
+					releaseNotes: "Эта версия обновления временно пропущена.",
+				};
+			}
 			return {
 				updateAvailable: hasUpdate,
 				currentVersion,
 				latestVersion,
+				skipVersion: prefs.skipVersion,
+				installOnQuit: prefs.installOnQuit,
 				releaseNotes: updateCheck?.updateInfo?.releaseNotes || undefined,
 			};
 		}
@@ -219,17 +330,24 @@ async function checkForDesktopUpdates(app, options = {}) {
 			updateAvailable: false,
 			currentVersion,
 			latestVersion: currentVersion,
+			skipVersion: prefs.skipVersion,
+			installOnQuit: prefs.installOnQuit,
 			releaseNotes: "Установлена актуальная версия DENTE Desktop.",
 		};
 	} catch (err) {
+		const formatted = formatUpdateErrorMessageRu(err);
 		logger.warn("Desktop update check failed", {
+			errorCode: formatted.errorCode,
 			error: err instanceof Error ? err.message : String(err),
 		});
 		return {
 			updateAvailable: false,
 			currentVersion,
 			latestVersion: currentVersion,
-			error: err instanceof Error ? err.message : "Ошибка проверки обновлений",
+			skipVersion: prefs.skipVersion,
+			installOnQuit: prefs.installOnQuit,
+			errorCode: formatted.errorCode,
+			error: formatted.messageRu,
 		};
 	}
 }
@@ -478,6 +596,16 @@ async function installDesktopUpdate(options = {}) {
 			};
 		}
 
+		if (options.installOnQuit === true) {
+			const prefs = setInstallUpdateOnQuit(userDataDir, true);
+			return {
+				success: true,
+				installOnQuit: prefs.installOnQuit,
+				backupFilePath: backupResult.filePath || null,
+				message: "Резервная копия создана. Обновление установится при закрытии программы.",
+			};
+		}
+
 		const stopFn =
 			typeof options.stopManagedServices === "function"
 				? options.stopManagedServices
@@ -523,15 +651,18 @@ async function installDesktopUpdate(options = {}) {
 			message: "Пред-обновительный снимок создан. Обновление готово к установке при следующем перезапуске.",
 		};
 	} catch (err) {
+		const formatted = formatUpdateErrorMessageRu(err);
 		logger.error("Desktop update install preparation failed", {
 			fromVersion: currentVersion,
 			targetVersion,
+			errorCode: formatted.errorCode,
 			error: err instanceof Error ? err.message : String(err),
 		});
 		return {
 			success: false,
 			stage: "install_prepare",
-			error: err instanceof Error ? err.message : "Ошибка подготовки установки обновления",
+			errorCode: formatted.errorCode,
+			error: formatted.messageRu,
 		};
 	}
 }
@@ -1031,6 +1162,7 @@ module.exports = {
 	GPU_STATE_FILE_NAME,
 	UPDATE_FLAG_FILE_NAME,
 	UPDATE_RECOVERY_REPORT_FILE_NAME,
+	UPDATE_PREFS_FILE_NAME,
 	POST_UPDATE_HEALTH_TIMEOUT_MS,
 	SLOW_FIRST_LAUNCH_THRESHOLD_MS,
 	SLOW_FIRST_LAUNCH_MESSAGE_RU,
@@ -1039,6 +1171,10 @@ module.exports = {
 	recordGpuCrashEvent,
 	markGpuBootHealthy,
 	applyGpuCommandLineSwitches,
+	readUpdatePrefs,
+	setSkipUpdateVersion,
+	setInstallUpdateOnQuit,
+	formatUpdateErrorMessageRu,
 	checkForDesktopUpdates,
 	createColdPgDataSnapshot,
 	restoreColdPgDataSnapshot,

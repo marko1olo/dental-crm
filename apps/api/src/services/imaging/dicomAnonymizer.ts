@@ -87,8 +87,36 @@ export interface DicomAnonymizationResult {
 	readonly buffer: Buffer;
 	readonly strippedTagsCount: number;
 	readonly strippedTags: readonly string[];
+	readonly hasBurnedInAnnotation: boolean;
+	readonly burnedInAnnotationValue: string | null;
+	readonly warnings: readonly string[];
 	readonly preservedGeometry: DicomPreservedGeometry;
 }
+
+export const BURNED_IN_ANNOTATION_WARNING_RU =
+	"На самом изображении может быть впечатано имя пациента — проверьте кадр перед отправкой.";
+
+const MAX_HEADER_PREFIX_BYTES = 16 * 1024 * 1024;
+const HEADER_PREFIX_INITIAL_BYTES = 64 * 1024;
+
+const TEXT_VRS = new Set([
+	"AE",
+	"AS",
+	"CS",
+	"DA",
+	"DS",
+	"DT",
+	"IS",
+	"LO",
+	"LT",
+	"PN",
+	"SH",
+	"ST",
+	"TM",
+	"UC",
+	"UR",
+	"UT",
+]);
 
 const BLANK_PHI_TAGS = new Set([
 	"00080050", // AccessionNumber
@@ -96,6 +124,7 @@ const BLANK_PHI_TAGS = new Set([
 	"00080081", // InstitutionAddress
 	"00080090", // ReferringPhysicianName
 	"00081040", // InstitutionalDepartmentName
+	"00081048", // PhysiciansOfRecord
 	"00081050", // PerformingPhysicianName
 	"00081060", // NameOfPhysiciansReadingStudy
 	"00081070", // OperatorsName
@@ -110,7 +139,10 @@ const BLANK_PHI_TAGS = new Set([
 	"00101040", // PatientAddress
 	"00102154", // PatientTelephoneNumbers
 	"00102160", // EthnicGroup
+	"001021b0", // AdditionalPatientHistory
+	"00102297", // ResponsiblePerson
 	"00104000", // PatientComments
+	"00200010", // StudyID
 	"00321032", // RequestingPhysician
 	"00400006", // ScheduledPerformingPhysicianName
 ]);
@@ -231,12 +263,12 @@ function scrubPrivateXmlAttributesInPlace(
 	offset: number,
 	length: number,
 	maskDates: boolean,
-): boolean {
-	if (length <= 0) return false;
+): { readonly isXmlContainer: boolean; readonly scrubbed: boolean } {
+	if (length <= 0) return { isXmlContainer: false, scrubbed: false };
 	// latin1 является 1:1 биекцией «1 символ == 1 байт», а XML-теги <Attribute ...>...</Attribute> — чистый ASCII.
 	const rawLatin1 = targetBuf.subarray(offset, offset + length).toString("latin1");
 	if (!rawLatin1.includes("<Attribute")) {
-		return false;
+		return { isXmlContainer: false, scrubbed: false };
 	}
 
 	const attrs = maskDates
@@ -262,7 +294,181 @@ function scrubPrivateXmlAttributesInPlace(
 		}
 	}
 
-	return scrubbed;
+	return { isXmlContainer: true, scrubbed };
+}
+
+function wipePrivateNonXmlValueInPlace(
+	targetBuf: Buffer,
+	offset: number,
+	length: number,
+	vr: string | null,
+): boolean {
+	if (length <= 0) return false;
+	const fillByte = vr !== null && TEXT_VRS.has(vr) ? 0x20 : 0x00;
+	let changed = false;
+	for (let i = offset; i < offset + length; i += 1) {
+		if (targetBuf[i] !== fillByte) {
+			targetBuf[i] = fillByte;
+			changed = true;
+		}
+	}
+	return changed;
+}
+
+/**
+ * Находит байтовое смещение начала верхнеуровневого `PixelData (7FE0,0010)` в буфере префикса DICOM Part 10.
+ * Возвращает `{ kind: "found", offset }` при нахождении, `{ kind: "eof" }` если заголовок целиком без PixelData,
+ * либо `{ kind: "need_more" }` если префикс обрывается раньше `PixelData`.
+ */
+function findPixelDataOffsetInPrefix(
+	buffer: Buffer,
+	isCompleteFile: boolean,
+): { readonly kind: "found"; readonly offset: number } | { readonly kind: "eof" } | { readonly kind: "need_more" } {
+	if (buffer.length < DICOM_MIN_PART10_BYTES) {
+		return isCompleteFile
+			? { kind: "eof" }
+			: { kind: "need_more" };
+	}
+	const magic = buffer.subarray(DICOM_PREAMBLE_BYTES, DICOM_MIN_PART10_BYTES).toString("latin1");
+	if (magic !== DICOM_MAGIC) {
+		throw new DicomAnonymizerError(
+			"NOT_PART10_DICOM",
+			"Файл не является корректным DICOM Part 10 (отсутствует преамбула DICM).",
+			422,
+		);
+	}
+
+	const totalBytes = buffer.length;
+	let cursor = DICOM_MIN_PART10_BYTES;
+	let explicitVr = true;
+	let bigEndian = false;
+	const containerEndOffsets: number[] = [];
+
+	for (let iter = 0; iter < MAX_TAG_ITERATIONS && cursor < totalBytes; iter += 1) {
+		while (
+			containerEndOffsets.length > 0 &&
+			cursor >= (containerEndOffsets[containerEndOffsets.length - 1] ?? Number.POSITIVE_INFINITY)
+		) {
+			containerEndOffsets.pop();
+		}
+
+		if (cursor + 8 > totalBytes) {
+			return isCompleteFile ? { kind: "eof" } : { kind: "need_more" };
+		}
+
+		const isMetaHeader = readUInt16(buffer, cursor, false) === 0x0002;
+		const tagBigEndian = isMetaHeader ? false : bigEndian;
+		const group = readUInt16(buffer, cursor, tagBigEndian);
+		const element = readUInt16(buffer, cursor + 2, tagBigEndian);
+		const tagHex = `${group.toString(16).padStart(4, "0")}${element
+			.toString(16)
+			.padStart(4, "0")}`.toLowerCase();
+
+		if (containerEndOffsets.length === 0 && tagHex === "7fe00010") {
+			return { kind: "found", offset: cursor };
+		}
+
+		let valueLength = 0;
+		let valueOffset = 0;
+		let stepIntoNested = false;
+
+		if (group === 0xfffe) {
+			valueLength = readUInt32(buffer, cursor + 4, tagBigEndian);
+			valueOffset = cursor + 8;
+			if (element === 0xe000) {
+				if (valueLength !== 0xffffffff && valueOffset + valueLength > totalBytes) {
+					return isCompleteFile ? { kind: "eof" } : { kind: "need_more" };
+				}
+				containerEndOffsets.push(valueLength === 0xffffffff ? Number.POSITIVE_INFINITY : valueOffset + valueLength);
+				cursor = valueOffset;
+				continue;
+			}
+			if (element === 0xe00d || element === 0xe0dd) {
+				containerEndOffsets.pop();
+				cursor = valueOffset;
+				continue;
+			}
+			throw new DicomAnonymizerError(
+				"CORRUPTED_DICOM_TAG",
+				`Некорректный разделитель элемента ${formatTagLabel(group, element)}.`,
+				422,
+			);
+		} else if (isMetaHeader || explicitVr) {
+			const vr0 = buffer[cursor + 4] ?? 0;
+			const vr1 = buffer[cursor + 5] ?? 0;
+			if (!isAsciiUppercaseLetter(vr0) || !isAsciiUppercaseLetter(vr1)) {
+				throw new DicomAnonymizerError(
+					"CORRUPTED_DICOM_TAG",
+					`Некорректный VR в DICOM-теге ${formatTagLabel(group, element)}.`,
+					422,
+				);
+			}
+			const vr = buffer.subarray(cursor + 4, cursor + 6).toString("latin1");
+			if (LONG_EXPLICIT_VRS.has(vr)) {
+				if (cursor + 12 > totalBytes) {
+					return isCompleteFile ? { kind: "eof" } : { kind: "need_more" };
+				}
+				valueLength = readUInt32(buffer, cursor + 8, tagBigEndian);
+				valueOffset = cursor + 12;
+				stepIntoNested = vr === "SQ";
+			} else {
+				valueLength = readUInt16(buffer, cursor + 6, tagBigEndian);
+				valueOffset = cursor + 8;
+			}
+		} else {
+			valueLength = readUInt32(buffer, cursor + 4, tagBigEndian);
+			valueOffset = cursor + 8;
+			if (
+				valueLength !== 0xffffffff &&
+				valueLength >= 8 &&
+				valueOffset + 4 <= totalBytes &&
+				readUInt16(buffer, valueOffset, tagBigEndian) === 0xfffe &&
+				readUInt16(buffer, valueOffset + 2, tagBigEndian) === 0xe000
+			) {
+				stepIntoNested = true;
+			}
+		}
+
+		if (valueLength === 0xffffffff) {
+			containerEndOffsets.push(Number.POSITIVE_INFINITY);
+			cursor = valueOffset;
+			continue;
+		}
+		if (valueOffset + valueLength > totalBytes) {
+			return isCompleteFile ? { kind: "eof" } : { kind: "need_more" };
+		}
+		if (stepIntoNested) {
+			if (valueLength > 0) {
+				containerEndOffsets.push(valueOffset + valueLength);
+			}
+			cursor = valueOffset;
+			continue;
+		}
+
+		if (containerEndOffsets.length === 0 && tagHex === "00020010") {
+			const tsUid = cleanTextValue(buffer.subarray(valueOffset, valueOffset + valueLength), false);
+			if (tsUid === "1.2.840.10008.1.2") {
+				explicitVr = false;
+				bigEndian = false;
+			} else if (tsUid === "1.2.840.10008.1.2.2") {
+				explicitVr = true;
+				bigEndian = true;
+			} else if (tsUid === "1.2.840.10008.1.2.1.99") {
+				throw new DicomAnonymizerError(
+					"UNSUPPORTED_TRANSFER_SYNTAX",
+					"Сжатый DICOM-заголовок (Deflated Explicit VR Little Endian) не поддерживается.",
+					422,
+				);
+			} else {
+				explicitVr = true;
+				bigEndian = false;
+			}
+		}
+
+		cursor = valueOffset + valueLength;
+	}
+
+	return isCompleteFile ? { kind: "eof" } : { kind: "need_more" };
 }
 
 /**
@@ -307,6 +513,7 @@ export function anonymizeDicomBufferDetailed(
 	const containerEndOffsets: number[] = [];
 
 	const strippedTags: string[] = [];
+	const warnings: string[] = [];
 
 	let pixelSpacing: [number, number] | null = null;
 	let sliceThickness: number | null = null;
@@ -319,6 +526,7 @@ export function anonymizeDicomBufferDetailed(
 	let modality: string | null = null;
 	let kvp: number | null = null;
 	let manufacturer: string | null = null;
+	let burnedInAnnotationValue: string | null = null;
 
 	for (let iter = 0; iter < MAX_TAG_ITERATIONS && cursor < totalBytes; iter += 1) {
 		while (
@@ -352,6 +560,7 @@ export function anonymizeDicomBufferDetailed(
 		let valueLength = 0;
 		let valueOffset = 0;
 		let stepIntoNested = false;
+		let currentVr: string | null = null;
 
 		if (group === 0xfffe) {
 			valueLength = readUInt32(result, cursor + 4, tagBigEndian);
@@ -399,6 +608,7 @@ export function anonymizeDicomBufferDetailed(
 				);
 			}
 			const vr = result.subarray(cursor + 4, cursor + 6).toString("latin1");
+			currentVr = vr;
 			if (LONG_EXPLICIT_VRS.has(vr)) {
 				if (cursor + 12 > totalBytes) {
 					throw new DicomAnonymizerError(
@@ -505,6 +715,8 @@ export function anonymizeDicomBufferDetailed(
 				if (nums && nums.length >= 2 && nums[0] !== undefined && nums[1] !== undefined) {
 					pixelSpacing = [nums[0], nums[1]];
 				}
+			} else if (tagHex === "00280301") {
+				burnedInAnnotationValue = cleanTextValue(valBuf, false)?.toUpperCase() ?? null;
 			} else if (tagHex === "00281052") {
 				rescaleIntercept = parseSingleNumber(valBuf);
 			} else if (tagHex === "00281053") {
@@ -550,7 +762,10 @@ export function anonymizeDicomBufferDetailed(
 				strippedTags.push(formatTagLabel(group, element));
 			} else if (
 				maskDates &&
-				(tagHex === "00080020" || tagHex === "00080021")
+				(tagHex === "00080020" ||
+					tagHex === "00080021" ||
+					tagHex === "00080022" ||
+					tagHex === "00080023")
 			) {
 				const replacementDate =
 					valueLength >= 8 ? "19000101" : " ".repeat(valueLength);
@@ -559,6 +774,23 @@ export function anonymizeDicomBufferDetailed(
 					valueOffset,
 					valueLength,
 					replacementDate,
+					false,
+				);
+				strippedTags.push(formatTagLabel(group, element));
+			} else if (
+				maskDates &&
+				(tagHex === "00080030" ||
+					tagHex === "00080031" ||
+					tagHex === "00080032" ||
+					tagHex === "00080033")
+			) {
+				const replacementTime =
+					valueLength >= 6 ? "000000" : " ".repeat(valueLength);
+				writeInPlaceFixedWidth(
+					result,
+					valueOffset,
+					valueLength,
+					replacementTime,
 					false,
 				);
 				strippedTags.push(formatTagLabel(group, element));
@@ -575,12 +807,22 @@ export function anonymizeDicomBufferDetailed(
 				result.fill(0x20, valueOffset, valueOffset + valueLength);
 				strippedTags.push(formatTagLabel(group, element));
 			} else if (group % 2 === 1 && element >= 0x0100) {
-				if (
-					scrubPrivateXmlAttributesInPlace(
+				const xmlResult = scrubPrivateXmlAttributesInPlace(
+					result,
+					valueOffset,
+					valueLength,
+					maskDates,
+				);
+				if (xmlResult.isXmlContainer) {
+					if (xmlResult.scrubbed) {
+						strippedTags.push(formatTagLabel(group, element));
+					}
+				} else if (
+					wipePrivateNonXmlValueInPlace(
 						result,
 						valueOffset,
 						valueLength,
-						maskDates,
+						currentVr,
 					)
 				) {
 					strippedTags.push(formatTagLabel(group, element));
@@ -591,10 +833,18 @@ export function anonymizeDicomBufferDetailed(
 		cursor = valueOffset + valueLength;
 	}
 
+	const hasBurnedInAnnotation = burnedInAnnotationValue === "YES";
+	if (hasBurnedInAnnotation) {
+		warnings.push(BURNED_IN_ANNOTATION_WARNING_RU);
+	}
+
 	return {
 		buffer: result,
 		strippedTagsCount: strippedTags.length,
 		strippedTags,
+		hasBurnedInAnnotation,
+		burnedInAnnotationValue,
+		warnings,
 		preservedGeometry: {
 			pixelSpacing,
 			sliceThickness,
@@ -667,4 +917,100 @@ export async function anonymizeDicomSliceFile(
 	const anonymized = anonymizeDicomBufferDetailed(rawBuffer, options);
 	await writeFile(resolvedOutput, anonymized.buffer);
 	return anonymized;
+}
+
+export interface DicomStreamingAnonymizedHeaderResult extends DicomAnonymizationResult {
+	/** Exact byte offset where unmodified `PixelData (7FE0,0010)` (or EOF) starts on disk. */
+	readonly headerByteLength: number;
+	/** Total file size on disk; equals `anonymizedHeader.length + remainingPixelBytes`. */
+	readonly totalFileSize: number;
+}
+
+/**
+ * Читает и обезличивает строго заголовок DICOM-файла до `PixelData (7FE0,0010)` (4 ГБ ОЗУ safe),
+ * не загружая в V8 Heap десятки или сотни мегабайт воксельных/кадровых данных.
+ * Оставшаяся часть `[headerByteLength, totalFileSize)` отдаётся потоково через `createReadStream`.
+ */
+export async function anonymizeDicomFileHeaderForStream(
+	inputPath: string,
+	options: DicomAnonymizationOptions & {
+		readonly maxHeaderBytes?: number | undefined;
+		readonly knownFileSize?: number | undefined;
+	} = {},
+): Promise<DicomStreamingAnonymizedHeaderResult> {
+	const resolvedInput = path.resolve(inputPath);
+	const totalFileSize =
+		options.knownFileSize !== undefined && options.knownFileSize >= 0
+			? options.knownFileSize
+			: (await stat(resolvedInput)).size;
+	const maxHeaderBytes =
+		options.maxHeaderBytes !== undefined && options.maxHeaderBytes > DICOM_MIN_PART10_BYTES
+			? Math.min(options.maxHeaderBytes, MAX_HEADER_PREFIX_BYTES)
+			: MAX_HEADER_PREFIX_BYTES;
+
+	if (totalFileSize < DICOM_MIN_PART10_BYTES) {
+		throw new DicomAnonymizerError(
+			"INVALID_DICOM_BUFFER",
+			"Переданный буфер слишком мал для формата DICOM Part 10 (минимум 132 байта).",
+			400,
+		);
+	}
+
+	const handle = await open(resolvedInput, "r");
+	try {
+		const chunks: Buffer[] = [];
+		let readSoFar = 0;
+		let nextChunkBytes = HEADER_PREFIX_INITIAL_BYTES;
+		let headerEndOffset = -1;
+
+		while (readSoFar < totalFileSize) {
+			const remainingInFile = totalFileSize - readSoFar;
+			const remainingBudget = maxHeaderBytes - readSoFar;
+			if (remainingBudget <= 0) {
+				throw new DicomAnonymizerError(
+					"SLICE_TOO_LARGE",
+					"Заголовок DICOM превышает лимит безопасного потокового обезличивания (16 МБ).",
+					413,
+				);
+			}
+			const toRead = Math.min(nextChunkBytes, remainingInFile, remainingBudget);
+			const chunk = Buffer.allocUnsafe(toRead);
+			const { bytesRead } = await handle.read(chunk, 0, toRead, readSoFar);
+			if (bytesRead === 0) break;
+			chunks.push(bytesRead === toRead ? chunk : chunk.subarray(0, bytesRead));
+			readSoFar += bytesRead;
+
+			const combined = chunks.length === 1 ? (chunks[0] ?? Buffer.alloc(0)) : Buffer.concat(chunks);
+			const isCompleteFile = readSoFar >= totalFileSize;
+			const located = findPixelDataOffsetInPrefix(combined, isCompleteFile);
+			if (located.kind === "found") {
+				headerEndOffset = located.offset;
+				const headerSlice = combined.subarray(0, headerEndOffset);
+				const anon = anonymizeDicomBufferDetailed(headerSlice, options);
+				return {
+					...anon,
+					headerByteLength: headerEndOffset,
+					totalFileSize,
+				};
+			}
+			if (located.kind === "eof") {
+				headerEndOffset = combined.length;
+				const anon = anonymizeDicomBufferDetailed(combined, options);
+				return {
+					...anon,
+					headerByteLength: headerEndOffset,
+					totalFileSize,
+				};
+			}
+			nextChunkBytes = Math.min(nextChunkBytes * 4, 4 * 1024 * 1024);
+		}
+
+		throw new DicomAnonymizerError(
+			"SLICE_TOO_LARGE",
+			"Не удалось найти начало пиксельных данных в пределах заголовка DICOM (16 МБ).",
+			413,
+		);
+	} finally {
+		await handle.close();
+	}
 }

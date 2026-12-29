@@ -13,6 +13,7 @@
 import {
 	generateUuidV7,
 	imagingViewerSessionResponseSchema,
+	isValidUuid,
 	type ImagingStudy as SharedImagingStudy,
 	type ImagingViewerSession,
 	type SaveImagingViewerSessionRequestInput,
@@ -580,6 +581,69 @@ export async function dismissDicomDaemonStudyApi(
 
 export function buildImagingStudyFileUrl(studyId: string): string {
 	return `/api/imaging/studies/${encodeURIComponent(studyId)}/file`;
+}
+
+export interface AnonymizedStudyDicomDownloadResult {
+	readonly blob: Blob;
+	readonly filename: string;
+	readonly strippedTagsCount: number;
+	readonly hasBurnedInAnnotation: boolean;
+}
+
+function parseContentDispositionFilename(
+	headerValue: string | null,
+	fallback: string,
+): string {
+	if (!headerValue) return fallback;
+	const utf8Match = /filename\*=UTF-8''([^;\r\n]+)/i.exec(headerValue);
+	if (utf8Match?.[1]) {
+		try {
+			return decodeURIComponent(utf8Match[1].trim());
+		} catch (err: unknown) {
+			clientLogger.debug("[imagingApi] Failed to decode UTF-8 Content-Disposition filename", err);
+		}
+	}
+	const plainMatch = /filename="([^"\r\n]+)"|filename=([^;\r\n]+)/i.exec(headerValue);
+	const candidate = (plainMatch?.[1] ?? plainMatch?.[2] ?? "").trim();
+	return candidate.length > 0 ? candidate : fallback;
+}
+
+/**
+ * Скачивает обезличенную по 152-ФЗ копию DICOM-исследования через серверный SSOT `dicomAnonymizer`.
+ * Возвращает `hasBurnedInAnnotation = true`, если в теге `(0028,0301)` указано `"YES"`.
+ */
+export async function fetchAnonymizedStudyDicomApi(
+	studyId: string,
+	options?: ImagingRequestOptions,
+): Promise<AnonymizedStudyDicomDownloadResult> {
+	const trimmedId = studyId.trim();
+	if (!isValidUuid(trimmedId)) {
+		throw new Error("Обезличенная копия DICOM доступна для снимка, сохранённого на сервере.");
+	}
+	const url = `${buildImagingStudyFileUrl(trimmedId)}?download=true&anonymize=true`;
+	const res = await fetch(url, {
+		method: "GET",
+		headers: buildImagingReadHeaders(options?.headers),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	if (!res.ok) {
+		const message = await readApiErrorMessage(
+			res,
+			"Не удалось подготовить обезличенную копию снимка",
+		);
+		throw new HttpResponseError(message, res.status);
+	}
+	const blob = await res.blob();
+	const tagsRaw = Number.parseInt(res.headers.get("X-Dente-Anonymized-Tags-Count") ?? "", 10);
+	const strippedTagsCount = Number.isFinite(tagsRaw) && tagsRaw >= 0 ? tagsRaw : 0;
+	const hasBurnedInAnnotation =
+		(res.headers.get("X-Dente-Burned-In-Annotation") ?? "").trim().toUpperCase() === "YES";
+	const fallbackName = `anonymized_cbct_${trimmedId.slice(0, 8)}.dcm`;
+	const filename = parseContentDispositionFilename(
+		res.headers.get("Content-Disposition"),
+		fallbackName,
+	);
+	return { blob, filename, strippedTagsCount, hasBurnedInAnnotation };
 }
 
 export async function createImagingStudyApi(

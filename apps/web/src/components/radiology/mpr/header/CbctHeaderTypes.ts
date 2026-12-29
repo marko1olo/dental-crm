@@ -61,6 +61,12 @@ export interface CbctHeaderBarProps {
 	readonly onChangeWindowLevel?: ((l: number) => void) | undefined;
 	readonly windowScope?: "all" | "active" | undefined;
 	readonly onChangeWindowScope?: ((scope: "all" | "active") => void) | undefined;
+	readonly activeViewportLabel?: string | undefined;
+	readonly onResetViewportWindow?: (() => void) | undefined;
+	readonly invertColors?: boolean | undefined;
+	readonly onToggleInvertColors?: (() => void) | undefined;
+	readonly colorMap?: string | undefined;
+	readonly onSelectColorMap?: ((mode: string) => void) | undefined;
 	readonly slabThicknessMm?: number | undefined;
 	readonly onChangeSlabThicknessMm?: ((th: number) => void) | undefined;
 	readonly slabMode?: SlabProjectionMode | undefined;

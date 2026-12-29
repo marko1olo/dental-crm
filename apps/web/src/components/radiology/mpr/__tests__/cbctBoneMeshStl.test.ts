@@ -4,6 +4,7 @@ import type { CbctVoxelVolume } from "../../cbctMprMath";
 import {
 	STL_HEADER_BYTES,
 	STL_TRIANGLE_BYTES,
+	applyTaubinSmoothing,
 	encodeMeshToBinaryStl,
 	extractBoneSurfaceMesh,
 } from "../cbctBoneMeshStl";
@@ -214,5 +215,41 @@ describe("CBCT-W6B: Bone Surface Mesh (Surface Nets) & Binary STL", () => {
 		assert.equal(classifyNiftiFileName("study.nii"), "nifti");
 		assert.equal(classifyNiftiFileName("study.nii.gz"), "nifti_gzip");
 		assert.equal(classifyNiftiFileName("slice.dcm"), "other");
+	});
+
+	it("applies Taubin smoothing (a=0.5, b=-0.53) preserving mesh volume without shrinkage", () => {
+		const block = makeVolume(20, 20, 20, { x: 0.5, y: 0.5, z: 0.5 }, { x: 0, y: 0, z: 0 }, (x, y, z) =>
+			x >= 4 && x <= 15 && y >= 4 && y <= 15 && z >= 4 && z <= 15 ? 900 : -900,
+		);
+		const rawRes = extractBoneSurfaceMesh(block, { thresholdHu: 400, minComponentVoxels: 8 });
+		const smoothRes = extractBoneSurfaceMesh(block, {
+			thresholdHu: 400,
+			minComponentVoxels: 8,
+			smoothIterations: 5,
+			smoothLambda: 0.5,
+			smoothMu: -0.53,
+		});
+		assert.equal(rawRes.ok, true);
+		assert.equal(smoothRes.ok, true);
+		if (!rawRes.ok || !smoothRes.ok) return;
+
+		assert.equal(smoothRes.mesh.triangleCount, rawRes.mesh.triangleCount);
+		assert.equal(smoothRes.mesh.vertexCount, rawRes.mesh.vertexCount);
+		// Vertices actually moved (staircase corners smoothed)
+		let maxMove = 0;
+		for (let i = 0; i < rawRes.mesh.vertices.length; i++) {
+			const diff = Math.abs((smoothRes.mesh.vertices[i] ?? 0) - (rawRes.mesh.vertices[i] ?? 0));
+			if (diff > maxMove) maxMove = diff;
+		}
+		assert.ok(maxMove > 0.01, `Expected Taubin smoothing to move corner vertices, got maxMove=${maxMove}`);
+		// Volume drift stays < 3% (zero Laplacian collapse!)
+		const relDrift = Math.abs(smoothRes.mesh.volumeMm3 - rawRes.mesh.volumeMm3) / rawRes.mesh.volumeMm3;
+		assert.ok(relDrift < 0.03, `Expected Taubin volume drift < 3%, got ${(relDrift * 100).toFixed(2)}%`);
+
+		// Direct helper with iterations=0 returns untouched geometry copy
+		const noop = applyTaubinSmoothing(rawRes.mesh.vertices, rawRes.mesh.indices, rawRes.mesh.triangleCount, {
+			iterations: 0,
+		});
+		assert.deepEqual(Array.from(noop.vertices), Array.from(rawRes.mesh.vertices));
 	});
 });

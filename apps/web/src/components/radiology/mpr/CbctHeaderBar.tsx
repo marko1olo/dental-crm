@@ -15,7 +15,10 @@ import { CbctHeaderFileMenu } from "./header/CbctHeaderFileMenu";
 import { CbctContrastPopover } from "./CbctContrastPopover";
 import { CbctTools3DMenu } from "./CbctTools3DMenu";
 import { runBoneStlExport, runNiftiVolumeExport } from "./cbctTools3DActions";
+import { isValidUuid } from "@dental/shared";
 import { triggerBinaryDownload } from "../radiologyDicomExporter";
+import { fetchAnonymizedStudyDicomApi } from "../../../services/imagingApi";
+import { clientLogger } from "../../../services/logging/clientLogger";
 import { showToast } from "../../GlobalToast";
 import { DenteButton } from "../../ui";
 
@@ -33,7 +36,8 @@ export const CbctHeaderBar: React.FC<CbctHeaderBarProps> = (props) => {
 		isStudioMenuOpen, setIsStudioMenuOpen, studioMenuRef, handleResetAll, handleAutoDetectArch,
 		showDentalArch, setShowDentalArch, showEdgeRulers, setShowEdgeRulers,
 		windowWidth, windowLevel, onChangeWindowWidth, onChangeWindowLevel,
-		windowScope, onChangeWindowScope,
+		windowScope, onChangeWindowScope, activeViewportLabel, onResetViewportWindow,
+		invertColors, onToggleInvertColors, colorMap, onSelectColorMap,
 		slabThicknessMm, onChangeSlabThicknessMm, slabMode, onChangeSlabMode,
 		panoThicknessMm, onChangePanoThicknessMm, panoTroughPreset, onSelectPanoTroughPreset,
 		isUnsharpActive, onToggleUnsharp, onSelectPreset,
@@ -80,6 +84,12 @@ export const CbctHeaderBar: React.FC<CbctHeaderBarProps> = (props) => {
 							onChangeWindowLevel={onChangeWindowLevel}
 							windowScope={windowScope}
 							onChangeWindowScope={onChangeWindowScope}
+							activeViewportLabel={activeViewportLabel}
+							onResetViewportWindow={onResetViewportWindow}
+							invertColors={invertColors}
+							onToggleInvertColors={onToggleInvertColors}
+							colorMap={colorMap}
+							onSelectColorMap={onSelectColorMap}
 							slabThicknessMm={slabThicknessMm ?? 1.0}
 							onChangeSlabThicknessMm={onChangeSlabThicknessMm}
 							slabMode={slabMode ?? "single"}
@@ -166,8 +176,7 @@ export const CbctHeaderBar: React.FC<CbctHeaderBarProps> = (props) => {
 						triggerBinaryDownload(new Uint8Array(res.buffer), res.filename, "model/stl");
 						showToast(res.summaryRu, "success");
 					}}
-					onExportPdfReport={handleExportPdfReport}
-					onExportAnonymizedCopy={() => {
+					onExportNiftiVolume={() => {
 						const res = runNiftiVolumeExport(volume, props.studyId);
 						if (!res.ok) {
 							showToast(res.messageRu, "warning");
@@ -175,6 +184,41 @@ export const CbctHeaderBar: React.FC<CbctHeaderBarProps> = (props) => {
 						}
 						triggerBinaryDownload(new Uint8Array(res.buffer), res.filename, "application/octet-stream");
 						showToast(res.summaryRu, "success");
+					}}
+					onExportPdfReport={handleExportPdfReport}
+					onExportAnonymizedCopy={() => {
+						const studyId = props.studyId?.trim() ?? "";
+						if (!isValidUuid(studyId)) {
+							showToast(
+								"Обезличенная копия DICOM доступна для снимка на сервере. Для локальной папки используйте «Объём в NIfTI (.nii)» — имени пациента в нём нет.",
+								"warning",
+							);
+							return;
+						}
+						void fetchAnonymizedStudyDicomApi(studyId)
+							.then((res) => {
+								triggerBinaryDownload(res.blob, res.filename, "application/dicom");
+								if (res.hasBurnedInAnnotation) {
+									showToast(
+										"Копия сохранена. На самом изображении может быть впечатано имя пациента — проверьте кадр перед отправкой.",
+										"warning",
+									);
+									return;
+								}
+								showToast(
+									`Обезличенная копия DICOM готова (очищено полей: ${res.strippedTagsCount}).`,
+									"success",
+								);
+							})
+							.catch((err: unknown) => {
+								clientLogger.warn("[CbctHeaderBar] Anonymized DICOM export failed", err);
+								showToast(
+									err instanceof Error && err.message
+										? err.message
+										: "Не удалось выгрузить обезличенную копию снимка. Повторите попытку.",
+									"error",
+								);
+							});
 					}}
 					hideTriggerOnMobile={true}
 				/>

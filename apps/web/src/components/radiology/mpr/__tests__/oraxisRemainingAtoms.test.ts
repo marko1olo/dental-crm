@@ -9,7 +9,9 @@ import {
 	validateTrgImageSuitability,
 } from "../../cephModal/trgImageCalibration";
 import {
+	convertRgbBytesToGrayscale,
 	extractEmbeddedImagesFromPdf,
+	extractEmbeddedImagesFromPdfAsync,
 	PDF_DEFAULT_MAX_BYTES,
 } from "../pdfEmbeddedImageExtractor";
 import {
@@ -315,6 +317,90 @@ describe("pdfEmbeddedImageExtractor (Oraxis pdfimg.pyd atom)", () => {
 		const brokenRes = extractEmbeddedImagesFromPdf(brokenPdf);
 		assert.equal(brokenRes.ok, false);
 		if (!brokenRes.ok) assert.equal(brokenRes.code, "CORRUPT_IMAGE_STREAM");
+	});
+
+	it("5. extracts /FlateDecode images (PNG Predictor 12 Up, /Decode [1 0], 16-bit gray, RGB->Gray 0.299/0.587/0.114) and blocks zip-bomb", async () => {
+		const zlib = await import("node:zlib");
+
+		// 5a. 4x2 8-bit grayscale with Predictor 12 (Up filter) + /Decode [1 0] inversion
+		const width = 4;
+		const height = 2;
+		const row0 = [20, 40, 60, 80];
+		const row1 = [30, 55, 60, 100];
+		const predicted = Uint8Array.from([
+			2, ...row0,
+			2, ...row1.map((v, i) => (v - (row0[i] ?? 0)) & 0xff),
+		]);
+		const deflated = new Uint8Array(zlib.deflateSync(predicted));
+		const pdfUp = buildSyntheticPdf(
+			deflated,
+			`/Width ${width} /Height ${height} /ColorSpace /DeviceGray /BitsPerComponent 8 /Decode [1 0] /Filter /FlateDecode /DecodeParms << /Predictor 12 /Colors 1 /BitsPerComponent 8 /Columns ${width} >>`,
+		);
+		const resUp = await extractEmbeddedImagesFromPdfAsync(pdfUp);
+		assert.equal(resUp.ok, true);
+		if (!resUp.ok) return;
+		assert.equal(resUp.images.length, 1);
+		const pngImg = resUp.images[0];
+		assert.ok(pngImg);
+		assert.equal(pngImg.format, "png");
+		assert.equal(pngImg.mimeType, "image/png");
+		// Verify PNG magic signature + IHDR + inverted pixel values inside IDAT zlib payload
+		assert.deepEqual(Array.from(pngImg.bytes.subarray(0, 8)), [137, 80, 78, 71, 13, 10, 26, 10]);
+		const view = new DataView(pngImg.bytes.buffer, pngImg.bytes.byteOffset, pngImg.bytes.byteLength);
+		const ihdrLen = view.getUint32(8, false);
+		assert.equal(ihdrLen, 13);
+		const idatLen = view.getUint32(8 + 12 + ihdrLen, false);
+		const idatStart = 8 + 12 + ihdrLen + 8;
+		const rawScanlines = zlib.inflateSync(pngImg.bytes.subarray(idatStart, idatStart + idatLen));
+		assert.deepEqual(
+			Array.from(rawScanlines),
+			[
+				0, ...row0.map((v) => 255 - v),
+				0, ...row1.map((v) => 255 - v),
+			],
+		);
+
+		// 5b. RGB -> Gray BT.601 weights check (0.299 / 0.587 / 0.114)
+		const rgbSample = Uint8Array.from([100, 150, 200, 255, 0, 0]);
+		const grayDirect = convertRgbBytesToGrayscale(rgbSample, 2, 1);
+		assert.equal(grayDirect[0], Math.round(0.299 * 100 + 0.587 * 150 + 0.114 * 200));
+		assert.equal(grayDirect[1], Math.round(0.299 * 255));
+		const deflatedRgb = new Uint8Array(zlib.deflateSync(rgbSample));
+		const pdfRgb = buildSyntheticPdf(
+			deflatedRgb,
+			"/Width 2 /Height 1 /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /FlateDecode",
+		);
+		const resRgbGray = await extractEmbeddedImagesFromPdfAsync(pdfRgb, { convertRgbToGray: true });
+		assert.equal(resRgbGray.ok, true);
+		if (resRgbGray.ok && resRgbGray.images[0]) {
+			assert.equal(resRgbGray.images[0].colorSpace, "DeviceGray");
+		}
+
+		// 5c. 16-bit grayscale with /Decode [1 0]
+		const gray16 = Uint8Array.from([0x00, 0x10, 0xff, 0x00]);
+		const pdf16 = buildSyntheticPdf(
+			new Uint8Array(zlib.deflateSync(gray16)),
+			"/Width 2 /Height 1 /ColorSpace /DeviceGray /BitsPerComponent 16 /Decode [1 0] /Filter /FlateDecode",
+		);
+		const res16 = await extractEmbeddedImagesFromPdfAsync(pdf16);
+		assert.equal(res16.ok, true);
+		if (res16.ok && res16.images[0]) {
+			assert.equal(res16.images[0].bitsPerComponent, 16);
+		}
+
+		// 5d. Zip-bomb rejection: tiny deflated stream expanding beyond maxDecompressedBytesPerImage
+		const bombRaw = new Uint8Array(256 * 1024).fill(0);
+		const bombDeflated = new Uint8Array(zlib.deflateSync(bombRaw));
+		assert.ok(bombDeflated.byteLength < 4096);
+		const pdfBomb = buildSyntheticPdf(
+			bombDeflated,
+			"/Width 512 /Height 512 /ColorSpace /DeviceGray /BitsPerComponent 8 /Filter /FlateDecode",
+		);
+		const bombRes = await extractEmbeddedImagesFromPdfAsync(pdfBomb, {
+			maxDecompressedBytesPerImage: 4096,
+		});
+		assert.equal(bombRes.ok, false);
+		if (!bombRes.ok) assert.equal(bombRes.code, "EXTRACTION_LIMIT_EXCEEDED");
 	});
 });
 

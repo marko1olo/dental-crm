@@ -816,3 +816,75 @@ test("08AA W8: downloadUpdateArtifactWithResume handles 206 resume, 416 reset, E
 		fs.rmSync(tmpDir, { recursive: true, force: true });
 	}
 });
+
+test("updater UX translates Win32 ERROR_CANCELLED 1223 & TLS/clock errors, persists skipVersion & installOnQuit without killing live services", async () => {
+	const tmpDir = makeTmpDir("dente-upd-ux-");
+	try {
+		// 1. ERROR_CANCELLED (1223) UAC guidance
+		const uacErr = Object.assign(new Error("spawn failed"), { code: 1223 });
+		const uacFormatted = updater.formatUpdateErrorMessageRu(uacErr);
+		assert.equal(uacFormatted.errorCode, "UAC_CANCELLED");
+		assert.ok(uacFormatted.messageRu.includes("мигающий значок"));
+
+		// 2. TLS / system clock guidance
+		const certErr = Object.assign(new Error("certificate is not yet valid"), { code: "CERT_NOT_YET_VALID" });
+		const certFormatted = updater.formatUpdateErrorMessageRu(certErr);
+		assert.equal(certFormatted.errorCode, "TLS_OR_CLOCK");
+		assert.ok(certFormatted.messageRu.includes("дату, время"));
+		assert.equal(certFormatted.messageRu.includes("CERT_NOT_YET_VALID"), false);
+
+		// 3. skipVersion suppresses repeated prompt for skipped release and honors ignoreSkipped
+		updater.setSkipUpdateVersion(tmpDir, "2.3.4");
+		assert.equal(updater.readUpdatePrefs(tmpDir).skipVersion, "2.3.4");
+		const fakeApp = { getVersion: () => "2.3.0", getPath: () => tmpDir };
+		const fakeAutoUpdater = {
+			autoDownload: false,
+			checkForUpdates: async () => ({ updateInfo: { version: "2.3.4", releaseNotes: "notes" } }),
+		};
+		const skipped = await updater.checkForDesktopUpdates(fakeApp, {
+			userDataDir: tmpDir,
+			autoUpdater: fakeAutoUpdater,
+		});
+		assert.equal(skipped.updateAvailable, false);
+		assert.equal(skipped.skippedVersion, "2.3.4");
+
+		const forced = await updater.checkForDesktopUpdates(fakeApp, {
+			userDataDir: tmpDir,
+			autoUpdater: fakeAutoUpdater,
+			ignoreSkipped: true,
+		});
+		assert.equal(forced.updateAvailable, true);
+
+		// 4. Error in checkForUpdates returns translated Russian message (never raw CERT_HAS_EXPIRED)
+		const failedCheck = await updater.checkForDesktopUpdates(fakeApp, {
+			userDataDir: tmpDir,
+			autoUpdater: {
+				checkForUpdates: async () => {
+					throw Object.assign(new Error("CERT_HAS_EXPIRED"), { code: "CERT_HAS_EXPIRED" });
+				},
+			},
+		});
+		assert.equal(failedCheck.updateAvailable, false);
+		assert.equal(failedCheck.errorCode, "TLS_OR_CLOCK");
+		assert.equal(failedCheck.error.includes("CERT_HAS_EXPIRED"), false);
+
+		// 5. installOnQuit persists preference and does NOT stop running services mid-shift
+		let stopCalls = 0;
+		const quitInstallRes = await updater.installDesktopUpdate({
+			userDataDir: tmpDir,
+			currentVersion: "2.3.0",
+			targetVersion: "2.3.5",
+			installOnQuit: true,
+			runPreUpdateBackup: async () => ({ success: true, mode: "online", filePath: path.join(tmpDir, "b.dt2") }),
+			stopManagedServices: async () => {
+				stopCalls += 1;
+			},
+		});
+		assert.equal(quitInstallRes.success, true);
+		assert.equal(quitInstallRes.installOnQuit, true);
+		assert.equal(stopCalls, 0);
+		assert.equal(updater.readUpdatePrefs(tmpDir).installOnQuit, true);
+	} finally {
+		fs.rmSync(tmpDir, { recursive: true, force: true });
+	}
+});

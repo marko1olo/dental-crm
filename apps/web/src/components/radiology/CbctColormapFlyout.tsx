@@ -5,7 +5,8 @@
 
 import { Check, Palette, X } from "lucide-react";
 import React from "react";
-import type { SlabProjectionMode } from "./cbctMprMath";
+import type { CbctInterpolationMethod } from "./cbctLutMath";
+import type { CbctVoxelVolume, SlabProjectionMode } from "./cbctMprMath";
 import { DenteButton } from "../ui";
 import {
 	CBCT_COLORMAP_MODES,
@@ -213,6 +214,8 @@ export interface CbctLeftToolDockProps {
 	/** Callback to toggle LUT inversion */
 	readonly onToggleInvertColors?: (() => void) | undefined;
 
+	/** Loaded CBCT volume for adaptive density presets and live histogram */
+	readonly volume?: CbctVoxelVolume | null | undefined;
 	/** Current Window Width / Level for compact W/L flyout */
 	readonly windowWidth?: number | undefined;
 	readonly windowLevel?: number | undefined;
@@ -221,6 +224,15 @@ export interface CbctLeftToolDockProps {
 	/** Scope for Window/Level adjustments ('all' synchronized vs 'active' viewport only) */
 	readonly windowScope?: "all" | "active" | undefined;
 	readonly onChangeWindowScope?: ((scope: "all" | "active") => void) | undefined;
+	/** Human label for active orthogonal viewport (for per-viewport override badge) */
+	readonly activeViewportLabel?: string | undefined;
+	/** Whether active viewport has its own independent window/level override */
+	readonly hasActiveViewportWindowOverride?: boolean | undefined;
+	/** Reset per-viewport window override back to shared studio window */
+	readonly onResetViewportWindow?: (() => void) | undefined;
+	/** Active slice interpolation method (optional — hidden if unwired) */
+	readonly interpolationMethod?: CbctInterpolationMethod | undefined;
+	readonly onChangeInterpolationMethod?: ((method: CbctInterpolationMethod) => void) | undefined;
 	/** Open CBCT Settings Drawer */
 	readonly onOpenSettings?: (() => void) | undefined;
 

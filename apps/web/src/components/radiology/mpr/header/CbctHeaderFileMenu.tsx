@@ -10,6 +10,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
+	Box,
 	Camera,
 	ChevronDown,
 	Download,
@@ -31,6 +32,7 @@ export interface CbctHeaderFileMenuProps {
 	readonly onCopySnapshotToClipboard?: (() => void) | undefined;
 	readonly onCaptureReportShot?: (() => void) | undefined;
 	readonly onExportBoneStl?: (() => void) | undefined;
+	readonly onExportNiftiVolume?: (() => void) | undefined;
 	readonly onExportPdfReport?: (() => void) | undefined;
 	readonly onExportAnonymizedCopy?: (() => void) | undefined;
 	readonly initialOpen?: boolean | undefined;
@@ -71,6 +73,7 @@ export const CbctHeaderFileMenu: React.FC<CbctHeaderFileMenuProps> = ({
 	onCopySnapshotToClipboard,
 	onCaptureReportShot,
 	onExportBoneStl,
+	onExportNiftiVolume,
 	onExportPdfReport,
 	onExportAnonymizedCopy,
 	initialOpen = false,
@@ -138,6 +141,7 @@ export const CbctHeaderFileMenu: React.FC<CbctHeaderFileMenuProps> = ({
 		onCopySnapshotToClipboard ||
 			onCaptureReportShot ||
 			onExportBoneStl ||
+			onExportNiftiVolume ||
 			onExportPdfReport ||
 			onExportAnonymizedCopy,
 	);
@@ -295,6 +299,20 @@ export const CbctHeaderFileMenu: React.FC<CbctHeaderFileMenuProps> = ({
 							leftIcon={<Download className="w-4 h-4 shrink-0 text-[var(--primary)]" />}
 						>
 							Модель кости в STL
+						</DenteButton>
+					)}
+					{onExportNiftiVolume && (
+						<DenteButton
+							type="button"
+							variant="ghost"
+							size="sm"
+							role="menuitem"
+							onClick={() => runAndClose(onExportNiftiVolume)}
+							data-testid="cbct-file-export-nifti-btn"
+							className={itemCls}
+							leftIcon={<Box className="w-4 h-4 shrink-0 text-[var(--primary)]" />}
+						>
+							Объём в NIfTI (.nii)
 						</DenteButton>
 					)}
 					{onExportPdfReport && (

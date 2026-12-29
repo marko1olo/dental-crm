@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { createReadStream } from "node:fs";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
@@ -7,7 +8,9 @@ import dicomParser from "dicom-parser";
 import {
 	anonymizeDicomBuffer,
 	anonymizeDicomBufferDetailed,
+	anonymizeDicomFileHeaderForStream,
 	anonymizeDicomSliceFile,
+	BURNED_IN_ANNOTATION_WARNING_RU,
 	DicomAnonymizerError,
 } from "../dicomAnonymizer.js";
 
@@ -479,5 +482,153 @@ describe("dicomAnonymizer SSOT (152-FZ binary anon.pyd parity)", () => {
 				err.code === "UNSUPPORTED_TRANSFER_SYNTAX" &&
 				err.statusCode === 422,
 		);
+	});
+
+	it("6. Strips (0008,1048) PhysiciansOfRecord, extra PHI & times, non-XML private tags, warns on BurnedInAnnotation=YES, and streams >32 MB header", async () => {
+		const raw = Buffer.concat([
+			buildPart10Preamble(),
+			buildExplicitTag(0x0002, 0x0010, "UI", Buffer.from("1.2.840.10008.1.2.1\0", "latin1")),
+			buildExplicitTag(0x0008, 0x0022, "DA", Buffer.from("20261229", "latin1")),
+			buildExplicitTag(0x0008, 0x0030, "TM", Buffer.from("143502", "latin1")),
+			buildExplicitTag(0x0008, 0x0033, "TM", Buffer.from("143559", "latin1")),
+			buildExplicitTag(0x0008, 0x1048, "PN", Buffer.from("DOCTOR^RECORD^NAME", "latin1")),
+			buildExplicitTag(0x0009, 0x0010, "LO", Buffer.from("VENDOR_PRIVATE_ID ", "latin1")),
+			buildExplicitTag(0x0009, 0x1001, "LO", Buffer.from("PRIVATE_TXT_SECRET", "latin1")),
+			buildExplicitTag(0x0009, 0x1002, "UN", Buffer.from("RAW_BIN_PHI_1234", "latin1"), true),
+			buildExplicitTag(0x0009, 0x1003, "UI", Buffer.from("1.2.3.4.5.6\0", "latin1")),
+			buildExplicitTag(0x0010, 0x0010, "PN", Buffer.from("PETROV^IVAN ", "latin1")),
+			buildExplicitTag(0x0010, 0x21b0, "LT", Buffer.from("EXTRA_HISTORY_PHI ", "latin1")),
+			buildExplicitTag(0x0010, 0x2297, "PN", Buffer.from("RESP^PERSON ", "latin1")),
+			buildExplicitTag(0x0020, 0x0010, "SH", Buffer.from("STUDY-SECRET", "latin1")),
+			buildExplicitTag(0x0028, 0x0301, "CS", Buffer.from("YES ", "latin1")),
+			buildExplicitTag(0x7fe0, 0x0010, "OW", Buffer.from([0x12, 0x34, 0x56, 0x78]), true),
+		]);
+
+		const res = anonymizeDicomBufferDetailed(raw, { maskDates: true });
+		assert.equal(res.buffer.length, raw.length);
+		const stripped = new Set(res.strippedTags);
+		assert.ok(stripped.has("(0008,1048)"));
+		assert.ok(stripped.has("(0009,1001)"));
+		assert.ok(stripped.has("(0009,1002)"));
+		assert.ok(stripped.has("(0009,1003)"));
+		assert.ok(stripped.has("(0010,21B0)"));
+		assert.ok(stripped.has("(0010,2297)"));
+		assert.ok(stripped.has("(0020,0010)"));
+		assert.ok(stripped.has("(0008,0030)"));
+		assert.ok(stripped.has("(0008,0033)"));
+
+		for (const secret of [
+			"DOCTOR^RECORD^NAME",
+			"PRIVATE_TXT_SECRET",
+			"RAW_BIN_PHI_1234",
+			"1.2.3.4.5.6",
+			"EXTRA_HISTORY_PHI",
+			"RESP^PERSON",
+			"STUDY-SECRET",
+			"143502",
+			"143559",
+			"20261229",
+		]) {
+			assert.equal(
+				bufferContainsBytes(res.buffer, Buffer.from(secret, "latin1")),
+				false,
+				`PHI leaked: ${secret}`,
+			);
+		}
+		// Private Creator reservation (0009,0010) stays intact
+		assert.ok(bufferContainsBytes(res.buffer, Buffer.from("VENDOR_PRIVATE_ID", "latin1")));
+		// Verify private UI tag (0009,1003) is zero-padded (0x00), NOT space-padded (0x20)
+		const uiMarker = res.buffer.indexOf(Buffer.from([0x09, 0x00, 0x03, 0x10, 0x55, 0x49]));
+		assert.ok(uiMarker !== -1);
+		assert.deepEqual(
+			Array.from(res.buffer.subarray(uiMarker + 8, uiMarker + 20)),
+			new Array(12).fill(0x00),
+		);
+		// BurnedInAnnotation stays "YES" honestly and emits explicit Russian warning
+		assert.equal(res.hasBurnedInAnnotation, true);
+		assert.equal(res.burnedInAnnotationValue, "YES");
+		assert.ok(res.warnings.includes(BURNED_IN_ANNOTATION_WARNING_RU));
+		const parsedAnon = dicomParser.parseDicom(res.buffer);
+		assert.equal((parsedAnon.string("x00280301") ?? "").trim(), "YES");
+		assert.equal((parsedAnon.string("x00080030") ?? "").trim(), "000000");
+
+		// Explicit VR SQ recursion wipes nested (0008,1048) PhysiciansOfRecord
+		const nestedDoc = Buffer.concat([
+			buildPart10Preamble(),
+			buildExplicitTag(0x0002, 0x0010, "UI", Buffer.from("1.2.840.10008.1.2.1\0", "latin1")),
+			buildExplicitTag(
+				0x0008,
+				0x1049,
+				"SQ",
+				buildImplicitTag(
+					0xfffe,
+					0xe000,
+					buildExplicitTag(0x0008, 0x1048, "PN", Buffer.from("SQ^HIDDEN^DOCTOR", "latin1")),
+				),
+				true,
+			),
+		]);
+		const sqRes = anonymizeDicomBufferDetailed(nestedDoc);
+		assert.ok(sqRes.strippedTags.includes("(0008,1048)"));
+		assert.equal(bufferContainsBytes(sqRes.buffer, Buffer.from("SQ^HIDDEN^DOCTOR", "latin1")), false);
+
+		// Clean BurnedInAnnotation=NO emits zero warning
+		const cleanNo = Buffer.concat([
+			buildPart10Preamble(),
+			buildExplicitTag(0x0028, 0x0301, "CS", Buffer.from("NO", "latin1")),
+		]);
+		const cleanRes = anonymizeDicomBufferDetailed(cleanNo);
+		assert.equal(cleanRes.hasBurnedInAnnotation, false);
+		assert.equal(cleanRes.warnings.length, 0);
+
+		// Streaming header-only anonymizer handles >32 MB file without loading PixelData into RAM
+		const tmpDir = await mkdtemp(path.join(os.tmpdir(), "dente-anon-stream-"));
+		try {
+			const headerPart = Buffer.concat([
+				buildPart10Preamble(),
+				buildExplicitTag(0x0002, 0x0010, "UI", Buffer.from("1.2.840.10008.1.2.1\0", "latin1")),
+				buildExplicitTag(0x0008, 0x1048, "PN", Buffer.from("STREAM^DOC^SECRET ", "latin1")),
+				buildExplicitTag(0x0010, 0x0010, "PN", Buffer.from("STREAM^PAT^SECRET ", "latin1")),
+				buildExplicitTag(0x0028, 0x0301, "CS", Buffer.from("YES ", "latin1")),
+			]);
+			const pixelLen = 33 * 1024 * 1024;
+			const pixelHeader = Buffer.alloc(12);
+			pixelHeader.writeUInt16LE(0x7fe0, 0);
+			pixelHeader.writeUInt16LE(0x0010, 2);
+			pixelHeader.write("OW", 4, 2, "latin1");
+			pixelHeader.writeUInt32LE(pixelLen, 8);
+			const bigPath = path.join(tmpDir, "big_33mb.dcm");
+			await writeFile(bigPath, Buffer.concat([headerPart, pixelHeader]));
+			const filler = Buffer.alloc(1024 * 1024, 0x5a);
+			for (let mb = 0; mb < 33; mb += 1) {
+				await writeFile(bigPath, filler, { flag: "a" });
+			}
+
+			const streamHdr = await anonymizeDicomFileHeaderForStream(bigPath);
+			assert.equal(streamHdr.headerByteLength, headerPart.length);
+			assert.equal(streamHdr.totalFileSize, headerPart.length + 12 + pixelLen);
+			assert.equal(streamHdr.buffer.length, headerPart.length);
+			assert.equal(streamHdr.hasBurnedInAnnotation, true);
+			assert.equal(
+				bufferContainsBytes(streamHdr.buffer, Buffer.from("STREAM^PAT^SECRET", "latin1")),
+				false,
+			);
+			assert.equal(
+				bufferContainsBytes(streamHdr.buffer, Buffer.from("STREAM^DOC^SECRET", "latin1")),
+				false,
+			);
+			// Verify trailing pixel stream reads cleanly from headerByteLength
+			const tailCheck = createReadStream(bigPath, {
+				start: streamHdr.totalFileSize - 4,
+				end: streamHdr.totalFileSize - 1,
+			});
+			const tailChunks: Buffer[] = [];
+			for await (const chunk of tailCheck) {
+				tailChunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+			}
+			assert.deepEqual(Buffer.concat(tailChunks), Buffer.from([0x5a, 0x5a, 0x5a, 0x5a]));
+		} finally {
+			await rm(tmpDir, { recursive: true, force: true });
+		}
 	});
 });

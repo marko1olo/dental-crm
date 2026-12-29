@@ -322,7 +322,7 @@ export function buildToolConfigs(
 			crmTool: "measure_volume",
 			shortcut: null,
 			reason:
-				"Дает объемный ROI для пазухи, графта, дефекта или дыхательных путей.",
+				"Дает объемный ROI для пазухи, графта или дефекта.",
 		},
 		{
 			crmTool: "note",

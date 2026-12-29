@@ -6,6 +6,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import type { ImagingStudy } from "@dental/shared";
 import { DEMO_SHOWCASE_ORG_ID } from "@dental/shared";
 import {
+	fetchAnonymizedStudyDicomApi,
 	fetchColdMediaStatusApi,
 	fetchImagingStudiesApi,
 	fetchStudyColdStatusApi,
@@ -493,6 +494,50 @@ describe("H-65 Cold Media API, Radiology Archive UI & Reverse Wire Integrity (6G
 				true,
 			),
 			"/api/public/atmosphere/nature/morning.avif",
+		);
+	});
+
+	it("7. fetchAnonymizedStudyDicomApi rejects non-UUID locally, parses 200 metadata headers, and throws typed HttpResponseError on 422", async () => {
+		let fetchCalls = 0;
+		globalThis.fetch = (async () => {
+			fetchCalls += 1;
+			return new Response(new Uint8Array([1, 2, 3]), {
+				status: 200,
+				headers: {
+					"Content-Type": "application/dicom",
+					"Content-Disposition": 'attachment; filename="anonymized_cbct.dcm"',
+					"X-Dente-Anonymized-Tags-Count": "14",
+					"X-Dente-Burned-In-Annotation": "YES",
+				},
+			});
+		}) as typeof fetch;
+
+		await assert.rejects(
+			() => fetchAnonymizedStudyDicomApi("local-folder-id"),
+			/Обезличенная копия DICOM доступна/,
+		);
+		assert.equal(fetchCalls, 0);
+
+		const studyUuid = "0195f1a0-0000-7000-8000-000000000999";
+		const okRes = await fetchAnonymizedStudyDicomApi(studyUuid);
+		assert.equal(fetchCalls, 1);
+		assert.equal(okRes.filename, "anonymized_cbct.dcm");
+		assert.equal(okRes.strippedTagsCount, 14);
+		assert.equal(okRes.hasBurnedInAnnotation, true);
+		assert.equal(okRes.blob.size, 3);
+
+		globalThis.fetch = (async () =>
+			new Response(JSON.stringify({ message: "Файл повреждён" }), {
+				status: 422,
+				headers: { "Content-Type": "application/json" },
+			})) as typeof fetch;
+
+		await assert.rejects(
+			() => fetchAnonymizedStudyDicomApi(studyUuid),
+			(err: unknown) =>
+				err instanceof HttpResponseError &&
+				err.status === 422 &&
+				err.message.includes("Файл повреждён"),
 		);
 	});
 });

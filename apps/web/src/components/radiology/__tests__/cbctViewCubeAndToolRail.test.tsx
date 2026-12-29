@@ -299,6 +299,7 @@ describe("08AA-W5: CbctHotkeysStatusBar & CbctHeaderFileMenu", () => {
 				onCopySnapshotToClipboard: () => {},
 				onCaptureReportShot: () => {},
 				onExportBoneStl: () => {},
+				onExportNiftiVolume: () => {},
 				onExportPdfReport: () => {},
 				onExportAnonymizedCopy: () => {},
 			}),
@@ -310,6 +311,7 @@ describe("08AA-W5: CbctHotkeysStatusBar & CbctHeaderFileMenu", () => {
 		assert.ok(openHtml.includes("Снимок окна в PNG"));
 		assert.ok(openHtml.includes("Снимки для заключения"));
 		assert.ok(openHtml.includes("Модель кости в STL"));
+		assert.ok(openHtml.includes("Объём в NIfTI (.nii)"));
 		assert.ok(openHtml.includes("Копия КТ без имени"));
 		assert.equal(openHtml.includes("..."), false, "Menu labels must not contain ASCII ellipsis");
 		assert.equal(openHtml.includes("…"), false, "Menu labels must not contain Unicode ellipsis");

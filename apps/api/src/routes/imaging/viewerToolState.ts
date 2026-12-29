@@ -183,7 +183,7 @@ export function getDicomViewerPlanningTaskDefinitions(context: {
 			requiresPanoramic: false,
 			outputUnit: "mm2",
 			reason:
-				"Отметить область синус-лифта, дефекта, дыхательных путей или костной пластики.",
+				"Отметить область синус-лифта, дефекта или костной пластики.",
 		},
 		{
 			kind: "volume_roi",
@@ -197,7 +197,7 @@ export function getDicomViewerPlanningTaskDefinitions(context: {
 			requiresPanoramic: false,
 			outputUnit: "mm3",
 			reason:
-				"Сохранить объемную область для дефекта, синуса, дыхательных путей или пластики.",
+				"Сохранить объемную область для дефекта, синуса или костной пластики.",
 		},
 		{
 			kind: "implant_axis",

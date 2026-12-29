@@ -38,6 +38,8 @@ import { useCbctInteractionHandlers } from "../mpr/useCbctInteractionHandlers";
 import { useCbctDicomLoader } from "../mpr/useCbctDicomLoader";
 import { useCbctClipboardSnapshot } from "../mpr/useCbctClipboardSnapshot";
 import { CLINICAL_RADIOLOGY_PRESETS, type DoctorCbctDefaultSettings } from "../cbctLutMath";
+import { computeAdaptiveTissueLevels } from "../mpr/cbctHistogramLevels";
+import { computeOraxisDensityPresets } from "../mpr/windowPanel";
 import { getSharedCbctGlContext } from "../mpr/webgl/CbctVolumeGlContext";
 import type { DentalLabOrderData } from "../../lab/DentalLabStudioModal";
 import type { useCbctStudioModalState } from "./useCbctStudioModalState";
@@ -154,6 +156,27 @@ export function resolveCbctEndoToothFdi(params: {
 		}
 	}
 	return null;
+}
+
+export function resolveAdaptivePresetWindow(
+	presetId: string,
+	volume: CbctVoxelVolume | null | undefined,
+): { readonly windowWidth: number; readonly windowLevel: number; readonly label: string; readonly slabThicknessMm: number; readonly slabMode: "single" | "average" | "mip" | "minip" | "sum"; readonly panoThicknessMm: number } | null {
+	if (!volume?.data || volume.isDisposed || volume.data.length === 0) return null;
+	const levels = computeAdaptiveTissueLevels(volume.data, {
+		dimensions: volume.dimensions,
+		maxSamples: 65_536,
+	});
+	const adaptive = computeOraxisDensityPresets(levels).find((p) => p.id === presetId);
+	if (!adaptive || !adaptive.isAdaptive) return null;
+	return {
+		windowWidth: adaptive.windowWidth,
+		windowLevel: adaptive.windowLevel,
+		label: adaptive.label,
+		slabThicknessMm: adaptive.slabThicknessMm,
+		slabMode: adaptive.slabMode,
+		panoThicknessMm: adaptive.panoThicknessMm,
+	};
 }
 
 export function useCbctStudioController({
@@ -744,7 +767,27 @@ export function useCbctStudioController({
 
 	const handleSelectPreset = useCallback((p: string) => {
 		state.setActivePreset(p);
+		const adaptive = resolveAdaptivePresetWindow(p, state.volume);
 		const clinical = CLINICAL_RADIOLOGY_PRESETS.find((pr) => pr.id === p);
+		if (adaptive) {
+			if (state.windowScope === "active") {
+				state.setScopedWindowWidth(adaptive.windowWidth);
+				state.setScopedWindowLevel(adaptive.windowLevel);
+			} else {
+				state.setViewportWindowOverrides(null);
+				state.setWindowWidth(adaptive.windowWidth);
+				state.setWindowLevel(adaptive.windowLevel);
+			}
+			state.setSlabThicknessMm(adaptive.slabThicknessMm);
+			state.setSlabMode(adaptive.slabMode);
+			state.setManualPanoThicknessMm(adaptive.panoThicknessMm);
+			if (clinical) {
+				state.setPanoProjectionMode(clinical.panoProjectionMode);
+			}
+			if (p === "endo") handleChangeSharpenAmount(0.75);
+			showToast(`Пресет: ${adaptive.label}`, "info");
+			return;
+		}
 		if (clinical) {
 			if (state.windowScope === "active") {
 				state.setScopedWindowWidth(clinical.windowWidth);
