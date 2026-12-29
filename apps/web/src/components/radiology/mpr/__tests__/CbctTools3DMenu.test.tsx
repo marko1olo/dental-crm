@@ -753,6 +753,6 @@ describe("ExportContextCard honest signature status", () => {
 			}),
 		);
 		assert.equal(/ГОСТ\s*Р\s*34\.10/i.test(html), false, "Should not hardcode GOST algorithm");
-		assert.ok(html.includes("подписано электронной подписью"));
+		assert.ok(html.includes("Подписано электронной подписью"));
 	});
 });

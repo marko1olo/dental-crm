@@ -1,8 +1,9 @@
 import React from "react";
 import { useAppStore } from "../../../store/appStore";
-import { formatPatientInitials, getAvatarColor } from "../../../store/telephonyStore";
+import { getAvatarColor } from "../../../store/telephonyStore";
 import type { MobilePatientDialogSummary } from "./types";
-import { formatLastMessageTime, renderChannelIcon } from "./utils";
+import { formatLastMessageTime, renderChannelIcon, resolveSafeDialogInitials } from "./utils";
+import { isCallEventSummaryText } from "../communicationsTextSanitizer";
 
 export interface DialogItemRowProps {
 	dialog: MobilePatientDialogSummary;
@@ -13,8 +14,9 @@ export const DialogItemRow: React.FC<DialogItemRowProps> = ({ dialog, onSelectDi
 	const clinicTimezone = useAppStore(
 		(s) => s.clinicProfileDraft?.timezone ?? s.dashboard?.clinicSettings?.profile?.timezone,
 	);
-	const initials = formatPatientInitials(dialog.patientName);
+	const initials = resolveSafeDialogInitials(dialog.patientName) ?? "•";
 	const avatarColor = getAvatarColor(dialog.patientName);
+	const isCallSummary = isCallEventSummaryText(dialog.lastMessage);
 
 	return (
 		<div
@@ -37,7 +39,7 @@ export const DialogItemRow: React.FC<DialogItemRowProps> = ({ dialog, onSelectDi
 
 				<div className="mobile-dialog-bottom-line">
 					<span className="mobile-dialog-preview">
-						{dialog.direction === "outbound" && <span className="text-teal-600 font-semibold mr-1">Вы:</span>}
+						{dialog.direction === "outbound" && !isCallSummary && <span className="text-teal-600 font-semibold mr-1">Вы:</span>}
 						{dialog.lastMessage}
 					</span>
 					{dialog.unreadCount > 0 && (

@@ -3,8 +3,11 @@
  */
 
 import React from "react";
+import { formatInClinicTz, resolveClinicTimeZone } from "@dental/shared/time/clinicTime";
+import { useAppStore } from "../../../store/appStore";
 import type { ImagingStudy } from "../types";
 import type { RulerMeasurement, AngleMeasurement, PeriapicalLesion } from "../../radiology/radiologyMeasurementMath.js";
+import { isVerifiedDigitalSignature } from "../../radiology/radiologyLegalWatermark.js";
 
 interface ExportContextCardProps {
 	effectiveStudy: Partial<ImagingStudy>;
@@ -12,6 +15,8 @@ interface ExportContextCardProps {
 	patientName: string;
 	cardNum: string;
 	doctorName: string;
+	digitalSignatureHash?: string | undefined;
+	clinicTimezone?: string | null | undefined;
 	rulers?: RulerMeasurement[] | undefined;
 	angles?: AngleMeasurement[] | undefined;
 	lesions?: PeriapicalLesion[] | undefined;
@@ -23,10 +28,24 @@ export const ExportContextCard: React.FC<ExportContextCardProps> = ({
 	patientName,
 	cardNum,
 	doctorName,
+	digitalSignatureHash,
+	clinicTimezone,
 	rulers,
 	angles,
 	lesions,
 }) => {
+	const storeTimezone = useAppStore(
+		(s) => s.clinicProfileDraft?.timezone ?? s.dashboard?.clinicSettings?.profile?.timezone,
+	);
+	const resolvedTz = resolveClinicTimeZone(clinicTimezone ?? storeTimezone);
+	const capturedDate = effectiveStudy.capturedAt ? new Date(effectiveStudy.capturedAt) : new Date();
+	const capturedDateLabel = Number.isNaN(capturedDate.getTime())
+		? "—"
+		: formatInClinicTz(capturedDate, resolvedTz, "DD.MM.YYYY");
+	const hasVerifiedSignature = isVerifiedDigitalSignature({
+		doctorFullName: doctorName,
+		digitalSignatureHash,
+	});
 	return (
 		<div className="p-3 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] flex flex-col gap-1.5 text-xs">
 			<div className="flex items-center justify-between">
@@ -63,7 +82,15 @@ export const ExportContextCard: React.FC<ExportContextCardProps> = ({
 			)}
 			<div className="flex items-center justify-between">
 				<span className="text-[var(--ink-muted)]">Дата съёмки:</span>
-				<span>{new Date(effectiveStudy.capturedAt || Date.now()).toLocaleDateString("ru-RU")}</span>
+				<span>{capturedDateLabel}</span>
+			</div>
+			<div className="flex items-center justify-between border-t border-[var(--line)] pt-1 mt-0.5">
+				<span className="text-[var(--ink-muted)]">Подлинность:</span>
+				<span className={hasVerifiedSignature ? "font-medium text-[var(--primary-text)]" : "text-[var(--ink-muted)]"}>
+					{hasVerifiedSignature
+						? "Подписано электронной подписью"
+						: "Контрольная сумма SHA-256 при экспорте"}
+				</span>
 			</div>
 		</div>
 	);

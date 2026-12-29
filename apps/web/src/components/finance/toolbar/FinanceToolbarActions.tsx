@@ -1,11 +1,13 @@
 import React from "react";
-import type { Dashboard } from "@dental/shared";
+import { kopecksToRubles, type Dashboard } from "@dental/shared";
 import { CreditCard, ReceiptText, PlusCircle } from "lucide-react";
 import { useIsMobile } from "../../../hooks/useIsMobile";
 import { DenteButton } from "../../ui";
+import type { PatientDebtBreakdown } from "../../../views/financeView/useFinanceView.js";
 
 export interface FinanceToolbarActionsProps {
 	readonly billingSummary: Dashboard["billingSummary"] | null;
+	readonly debtBreakdown?: PatientDebtBreakdown | null | undefined;
 	readonly onPayDebtQuick: () => void;
 	readonly money: (val: number | null) => string;
 	readonly onOpenInvoices: () => void;
@@ -15,6 +17,7 @@ export interface FinanceToolbarActionsProps {
 
 export function FinanceToolbarActions({
 	billingSummary,
+	debtBreakdown,
 	onPayDebtQuick,
 	money,
 	onOpenInvoices,
@@ -23,12 +26,18 @@ export function FinanceToolbarActions({
 }: FinanceToolbarActionsProps): React.JSX.Element {
 	const isCompactScreen = useIsMobile(640);
 	const isTabletOrSmaller = useIsMobile(1024);
+	const hasOpenInvoices = Boolean(debtBreakdown && debtBreakdown.openInvoicesKopecks > 0);
+	const payAmountRub = hasOpenInvoices && debtBreakdown
+		? kopecksToRubles(debtBreakdown.openInvoicesKopecks)
+		: (billingSummary?.totalDueRub ?? 0);
 	const debtLabel = billingSummary
 		? isCompactScreen
-			? money(billingSummary.totalDueRub)
+			? money(payAmountRub)
 			: isTabletOrSmaller
-				? `Оплатить ${money(billingSummary.totalDueRub)}`
-				: `Оплатить долг (${money(billingSummary.totalDueRub)})`
+				? `Оплатить ${money(payAmountRub)}`
+				: hasOpenInvoices
+					? `Оплатить счета (${money(payAmountRub)})`
+					: `Оплатить долг (${money(payAmountRub)})`
 		: "";
 
 	return (
@@ -40,7 +49,11 @@ export function FinanceToolbarActions({
 					className="bg-[var(--teal-surface,rgba(13,148,136,0.08))] text-[var(--primary-text,var(--primary))] border-[var(--primary)]/30 hover:bg-[var(--teal-surface,rgba(13,148,136,0.15))] max-[769px]:min-h-[44px] max-[769px]:h-11"
 					type="button"
 					onClick={onPayDebtQuick}
-					title={`Быстрая оплата остатка долга: ${money(billingSummary.totalDueRub)}`}
+					title={
+						hasOpenInvoices
+							? `Быстрая оплата открытых счетов: ${money(payAmountRub)}`
+							: `Быстрая оплата остатка долга: ${money(payAmountRub)}`
+					}
 					aria-label="Оплатить долг"
 					data-testid="btn-finance-pay-debt-quick"
 					data-tour="cashier-pay"

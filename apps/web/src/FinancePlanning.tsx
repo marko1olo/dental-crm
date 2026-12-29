@@ -1,8 +1,10 @@
 import type { Dashboard } from "@dental/shared";
+import { kopecksToRubles } from "@dental/shared";
 import { ChevronDown, ChevronUp, ClipboardList } from "lucide-react";
 import React, { useState } from "react";
 import { FinanceTaxDeductionCard } from "./components/finance/FinanceTaxDeductionCard";
 import { DenteButton } from "./components/ui/index.js";
+import type { PatientDebtBreakdown } from "./views/financeView/useFinanceView.js";
 
 type TreatmentPlanScenario = Dashboard["treatmentPlanScenarios"][number];
 type ServiceCatalogItem = Dashboard["serviceCatalog"][number];
@@ -47,6 +49,7 @@ type FinancePlanningOverviewProps = {
 	 * поля остаются number, неопределённость выражена отсутствием всего объекта.
 	 */
 	billingSummary: Dashboard["billingSummary"] | null;
+	debtBreakdown?: PatientDebtBreakdown | null | undefined;
 	money: MoneyFormatter;
 	onGoToVisit: () => void;
 	priorityLabels: Record<TreatmentPlanScenario["priority"], string>;
@@ -66,6 +69,7 @@ type ServiceCatalogStripProps = {
 export function FinancePlanningOverview({
 	activePaymentsCount,
 	billingSummary,
+	debtBreakdown,
 	money,
 	onGoToVisit,
 	priorityLabels,
@@ -177,7 +181,11 @@ export function FinancePlanningOverview({
 					</strong>
 					<p>
 						{billingSummary
-							? `${ruCount(billingSummary.unpaidDocuments, ["документ", "документа", "документов"])} без оплаты`
+							? debtBreakdown &&
+								debtBreakdown.openInvoicesKopecks > 0 &&
+								debtBreakdown.unbilledPlanKopecks > 0
+								? `К оплате сейчас: ${money(kopecksToRubles(debtBreakdown.openInvoicesKopecks))} (${ruCount(debtBreakdown.openInvoicesCount, ["счёт", "счёта", "счетов"])}) · В плане: ${money(kopecksToRubles(debtBreakdown.unbilledPlanKopecks))}`
+								: `${ruCount(billingSummary.unpaidDocuments, ["документ", "документа", "документов"])} без оплаты`
 							: financeSummaryUnknownLabel}
 					</p>
 				</article>

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { canViewAllDoctorPayrolls } from "@dental/shared";
+import { canViewAllDoctorPayrolls, kopecksToRubles } from "@dental/shared";
 import { isDemoShowcaseMode } from "../../lib/demoMode";
 import { useWorkspaceProfile } from "../../hooks/useWorkspaceProfile";
 import { useAppStore } from "../../store/appStore";
@@ -58,12 +58,17 @@ export function FinanceView(rawProps?: FinanceViewComponentProps) {
 				showPendingBanner={false}
 				effectivePatient={s.effectivePatient}
 				effectiveBillingSummary={s.effectiveBillingSummary}
+				debtBreakdown={s.debtBreakdown}
 				isCashShiftOpen={s.isCashShiftOpen}
 				onToggleCashShift={() => s.setIsCashShiftOpen((prev) => !prev)}
 				isShiftOpen={s.isShiftOpen}
 				onPayDebtQuick={() => {
-					if (s.effectiveBillingSummary?.totalDueRub) {
-						s.setPaymentAmount(String(s.effectiveBillingSummary.totalDueRub));
+					const openKop = s.debtBreakdown?.openInvoicesKopecks ?? 0;
+					const quickAmountRub = openKop > 0
+						? kopecksToRubles(openKop)
+						: (s.effectiveBillingSummary?.totalDueRub ?? 0);
+					if (quickAmountRub > 0) {
+						s.setPaymentAmount(String(quickAmountRub));
 						s.focusPaymentCapture();
 					}
 				}}
@@ -159,6 +164,7 @@ export function FinanceView(rawProps?: FinanceViewComponentProps) {
 					<FinanceSummaryCards
 						activePaymentsCount={(s.activePayments ?? []).length}
 						billingSummary={s.effectiveBillingSummary}
+						debtBreakdown={s.debtBreakdown}
 						money={s.money}
 						onGoToVisit={s.onGoToVisit}
 						priorityLabels={s.scenarioPriorityLabels}

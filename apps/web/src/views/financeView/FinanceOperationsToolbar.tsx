@@ -4,6 +4,7 @@ import { CashFlowModal } from "../../components/finance/CashFlowModal";
 import { CashShiftClosingModal } from "../../components/shift/CashShiftClosingModal";
 import { FinanceToolbar } from "../../components/finance/FinanceToolbar";
 import type { PendingCheckout } from "./types.js";
+import type { PatientDebtBreakdown } from "./useFinanceView.js";
 import { PendingCheckoutBanner } from "./PendingCheckoutBanner.js";
 
 export interface FinanceOperationsToolbarProps {
@@ -16,6 +17,7 @@ export interface FinanceOperationsToolbarProps {
 	onResetPendingCheckout: () => void;
 	effectivePatient: Patient | null;
 	effectiveBillingSummary: Dashboard["billingSummary"] | null;
+	debtBreakdown?: PatientDebtBreakdown | null | undefined;
 	isCashShiftOpen: boolean;
 	onToggleCashShift: () => void;
 	isShiftOpen: boolean;
@@ -54,7 +56,7 @@ export function FinanceOperationsToolbar(props: FinanceOperationsToolbarProps) {
 	const [isCashFlowModalOpen, setIsCashFlowModalOpen] = useState(false);
 	const {
 		pendingCheckout, pendingQueue, queueError, isLoadingQueue, onRetryPendingQueue, onPayCheckoutItem,
-		onResetPendingCheckout, showPendingBanner = true, effectivePatient, effectiveBillingSummary,
+		onResetPendingCheckout, showPendingBanner = true, effectivePatient, effectiveBillingSummary, debtBreakdown,
 		isCashShiftOpen, onToggleCashShift, isShiftOpen, onPayDebtQuick, money,
 		onOpenInvoices, isFinanceOptionsOpen, onToggleFinanceOptions, onCloseFinanceOptions,
 		onOpenPnl, onGoToDocuments, onOpenCashbox, onOpenBillingAct, onOpenQuickExpense,
@@ -88,6 +90,7 @@ export function FinanceOperationsToolbar(props: FinanceOperationsToolbarProps) {
 			<FinanceToolbar
 				documentPatient={effectivePatient}
 				billingSummary={effectiveBillingSummary}
+				debtBreakdown={debtBreakdown}
 				isCashShiftOpen={isCashShiftOpen}
 				onToggleCashShift={onToggleCashShift}
 				isShiftOpen={isShiftOpen}

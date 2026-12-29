@@ -2,10 +2,12 @@ import type { Dashboard, Payment, PaymentMethod } from "@dental/shared";
 import { FinancePlanningOverview } from "../../FinancePlanning";
 import { FinanceShiftChannelsStrip } from "./FinanceShiftChannelsStrip";
 import type { TreatmentPlanScenario } from "./types.js";
+import type { PatientDebtBreakdown } from "./useFinanceView.js";
 
 export interface FinanceSummaryCardsProps {
 	activePaymentsCount: number;
 	billingSummary: Dashboard["billingSummary"] | null;
+	debtBreakdown?: PatientDebtBreakdown | null | undefined;
 	money: (value: number | null) => string;
 	onGoToVisit: () => void;
 	priorityLabels: Record<TreatmentPlanScenario["priority"], string>;
@@ -19,6 +21,7 @@ export interface FinanceSummaryCardsProps {
 export function FinanceSummaryCards({
 	activePaymentsCount,
 	billingSummary,
+	debtBreakdown,
 	money,
 	onGoToVisit,
 	priorityLabels,
@@ -37,6 +40,7 @@ export function FinanceSummaryCards({
 			<FinancePlanningOverview
 				activePaymentsCount={activePaymentsCount}
 				billingSummary={billingSummary}
+				debtBreakdown={debtBreakdown}
 				money={money}
 				onGoToVisit={onGoToVisit}
 				priorityLabels={priorityLabels}

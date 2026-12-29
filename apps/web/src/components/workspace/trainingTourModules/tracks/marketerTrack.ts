@@ -51,7 +51,7 @@ export const MARKETER_TRACK_STEPS: readonly QuestStep[] = [
 		fallbackTargetSelector: 'a[href="#marketing"]',
 		viewTarget: "analytics",
 		actionLabel: "Открыть аналитику",
-		rewardBadge: "Точный ROI",
+		rewardBadge: "Окупаемость каналов",
 		arrowDirection: "left",
 		actionTrigger: { type: "click" },
 	},

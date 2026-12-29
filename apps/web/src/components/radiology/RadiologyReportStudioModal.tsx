@@ -7,6 +7,7 @@
  */
 
 import React from "react";
+import { useAppStore } from "../../store/appStore";
 if (typeof window !== "undefined") {
 	void import("./radiologyReport.css");
 }
@@ -48,8 +49,13 @@ export const RadiologyReportStudioModal: React.FC<RadiologyReportStudioModalProp
 	clinicPhone = "",
 	clinicAddress = "",
 	clinicWebsite = "",
+	clinicTimezone,
 	initialImages = [],
 }) => {
+	const storeTimezone = useAppStore(
+		(s) => s.clinicProfileDraft?.timezone ?? s.dashboard?.clinicSettings?.profile?.timezone,
+	);
+	const resolvedClinicTimezone = clinicTimezone ?? storeTimezone;
 	const {
 		settings,
 		setSettings,
@@ -81,6 +87,7 @@ export const RadiologyReportStudioModal: React.FC<RadiologyReportStudioModalProp
 	} = useReportStudioState({
 		isOpen,
 		onClose,
+		clinicTimezone: resolvedClinicTimezone,
 		initialImages,
 	});
 
@@ -119,6 +126,7 @@ export const RadiologyReportStudioModal: React.FC<RadiologyReportStudioModalProp
 					clinicPhone={clinicPhone}
 					clinicAddress={clinicAddress}
 					clinicWebsite={clinicWebsite}
+					clinicTimezone={resolvedClinicTimezone}
 					frames={frames}
 					selectedFrameId={selectedFrameId}
 					conclusionText={conclusionText}

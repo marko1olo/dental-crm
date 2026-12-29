@@ -53,6 +53,7 @@ export interface RadiologyReportStudioModalProps {
 	clinicPhone?: string | undefined;
 	clinicAddress?: string | undefined;
 	clinicWebsite?: string | undefined;
+	clinicTimezone?: string | null | undefined;
 	initialImages?: Array<{
 		imageUrl: string;
 		toothFdi?: string;

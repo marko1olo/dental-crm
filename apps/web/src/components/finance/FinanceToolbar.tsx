@@ -9,10 +9,12 @@ import type { Dashboard, Patient } from "@dental/shared";
 import { FinanceToolbarLeft } from "./toolbar/FinanceToolbarLeft.js";
 import { FinanceToolbarActions } from "./toolbar/FinanceToolbarActions.js";
 import { FinanceToolbarMenu } from "./toolbar/FinanceToolbarMenu.js";
+import type { PatientDebtBreakdown } from "../../views/financeView/useFinanceView.js";
 
 export interface FinanceToolbarProps {
 	readonly documentPatient: Patient | null;
 	readonly billingSummary: Dashboard["billingSummary"] | null;
+	readonly debtBreakdown?: PatientDebtBreakdown | null | undefined;
 	readonly isCashShiftOpen: boolean;
 	readonly onToggleCashShift: () => void;
 	readonly isShiftOpen: boolean;
@@ -47,6 +49,7 @@ export function FinanceToolbar(p: FinanceToolbarProps): React.JSX.Element {
 
 			<FinanceToolbarActions
 				billingSummary={p.billingSummary}
+				debtBreakdown={p.debtBreakdown}
 				onPayDebtQuick={p.onPayDebtQuick}
 				money={p.money}
 				onOpenInvoices={p.onOpenInvoices}

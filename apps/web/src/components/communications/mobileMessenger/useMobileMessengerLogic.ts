@@ -12,6 +12,20 @@ import { useMobileChatThread } from "./useMobileChatThread";
 import { useMobileDialogsFeed } from "./useMobileDialogsFeed";
 import { useMobileMessageSender } from "./useMobileMessageSender";
 
+export function resolveInitialMobileMessengerSection(
+	tasks?: readonly { readonly status?: string | null | undefined }[] | null,
+): ActiveSection {
+	if (!tasks || tasks.length === 0) return "dialogs";
+	const hasOpenTask = tasks.some(
+		(t) =>
+			t.status === "needs_call" ||
+			t.status === "open" ||
+			t.status === "pending" ||
+			t.status === "in_progress",
+	);
+	return hasOpenTask ? "tasks" : "dialogs";
+}
+
 export function useMobileMessengerLogic({
 	dashboard,
 	initialPatientId = null,
@@ -21,7 +35,9 @@ export function useMobileMessengerLogic({
 		vk: "ВКонтакте", in_person: "Лично",
 	},
 }: MobileCommunicationsMessengerProps) {
-	const [activeSection, setActiveSection] = useState<ActiveSection>("dialogs");
+	const [activeSection, setActiveSection] = useState<ActiveSection>(() =>
+		resolveInitialMobileMessengerSection(dashboard?.communicationTasks),
+	);
 	const [selectedPatientId, setSelectedPatientId] = useState<string | null>(initialPatientId);
 
 	const feed = useMobileDialogsFeed(dashboard);

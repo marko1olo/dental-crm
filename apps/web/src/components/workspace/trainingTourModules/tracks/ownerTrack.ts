@@ -27,7 +27,7 @@ export const OWNER_TRACK_STEPS: readonly QuestStep[] = [
 		description:
 			"Контролируйте кассовые смены, возвраты, семейные депозиты и расчёт начислений врачей с учётом лаборатории.",
 		clinicalTip:
-			"Все суммы в системе рассчитываются строго в целых копейках без погрешностей.",
+			"Все суммы в системе считаются точно, без округлений.",
 		shortcutBadge: "Раздел Финансы",
 		targetSelector: 'a[href="#finance"], a[href="#analytics"]',
 		fallbackTargetSelector: 'a[href="#finance"]',

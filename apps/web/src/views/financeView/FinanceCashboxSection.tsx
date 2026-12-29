@@ -36,6 +36,8 @@ export type FinanceCashboxSectionState = Pick<
 > & {
 	readonly pendingCheckout?: FinanceViewState["pendingCheckout"] | undefined;
 	readonly markCheckoutSettled?: FinanceViewState["markCheckoutSettled"] | undefined;
+	readonly debtBreakdown?: FinanceViewState["debtBreakdown"] | undefined;
+	readonly setIsInvoicesOpen?: FinanceViewState["setIsInvoicesOpen"] | undefined;
 };
 
 export interface FinanceCashboxSectionProps {
@@ -63,6 +65,9 @@ export function FinanceCashboxSection({ s }: FinanceCashboxSectionProps): React.
 				summaryAmount={summaryAmount}
 				patientName={patientName}
 				hasPatient={Boolean(patient?.id)}
+				selectedInvoiceNumber={s.pendingCheckout?.receiptNumber}
+				debtBreakdown={s.debtBreakdown}
+				onOpenInvoices={s.setIsInvoicesOpen ? () => s.setIsInvoicesOpen?.(true) : undefined}
 				onOpenLoyaltyModal={() => {
 					if (!patient?.id) {
 						showToast("Бонусы и сертификаты доступны для выбранного пациента.", "info");

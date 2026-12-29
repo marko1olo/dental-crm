@@ -27,7 +27,7 @@ export const SENIOR_ADMIN_TRACK_STEPS: readonly QuestStep[] = [
 		description:
 			"Принимайте смешанную оплату (наличные, карта, СБП или депозит) и сверяйте итог кассовой смены.",
 		clinicalTip:
-			"Финансовые показатели общей выручки P&L скрыты согласно правам администратора.",
+			"Сводка доходов и расходов клиники скрыта — её видит руководитель.",
 		shortcutBadge: "F9 — быстрый расчёт",
 		targetSelector: '[data-tour="cashier-pay"], a[href="#finance"]',
 		fallbackTargetSelector: 'a[href="#finance"]',

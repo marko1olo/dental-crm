@@ -1,6 +1,7 @@
 import React from "react";
 import { CheckCircle2, ChevronRight } from "lucide-react";
 import { DenteButton } from "../../../ui/DenteButton";
+import { pluralizeRu } from "../../../../lib/russianPlural";
 import type { QuestProgressState, QuestTrack, QuestTrackId } from "../trainingTourTypes";
 import { CLINICAL_QUEST_TRACKS } from "../questCatalogTracks";
 
@@ -21,6 +22,18 @@ export function TrainingTourTooltipCompletedView({
 	onTrackChange,
 	onClose,
 }: TrainingTourTooltipCompletedViewProps) {
+	const stepCount = activeTrack.steps.length;
+	const completedSummary =
+		stepCount === 0
+			? "В этом направлении пока нет шагов."
+			: stepCount === 1
+				? "Ключевой шаг направления выполнен."
+				: stepCount === 2
+					? "Оба ключевых шага направления выполнены."
+					: stepCount % 10 === 1 && stepCount % 100 !== 11
+						? `${stepCount} ключевой шаг направления выполнен.`
+						: `Все ${stepCount} ${pluralizeRu(stepCount, "ключевой шаг", "ключевых шага", "ключевых шагов")} направления выполнены.`;
+
 	return (
 		<div className="px-3.5 py-3 space-y-2.5 text-xs">
 			<div className="flex items-center gap-2 text-emerald-600 dark:text-emerald-400">
@@ -30,7 +43,7 @@ export function TrainingTourTooltipCompletedView({
 				</h3>
 			</div>
 			<p className="text-[11px] text-[var(--muted,#64748b)] m-0 leading-relaxed">
-				Все {activeTrack.steps.length} ключевых шага направления успешно выполнены.
+				{completedSummary}
 			</p>
 			<div className="p-2 rounded-lg bg-[var(--paper-soft,#f8fafc)] border border-[var(--line,#e2e8f0)] flex items-center gap-1.5 flex-wrap">
 				{CLINICAL_QUEST_TRACKS.map((t) => (

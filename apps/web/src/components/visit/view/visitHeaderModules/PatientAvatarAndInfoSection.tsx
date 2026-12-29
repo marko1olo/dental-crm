@@ -83,13 +83,13 @@ export function PatientAvatarAndInfoSection({
 			{/* 1. Суверенный бейдж аллергии: 0px шума при пустом/неуточнённом статусе (8y), спокойный янтарный при реальном аллергене */}
 			{hasAllergy && !isUnknownAllergy ? (
 				<span
-					className="inline-flex items-center gap-1 px-1.5 sm:px-2 py-0.5 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-900 dark:text-amber-200 font-medium text-xs shadow-xs min-w-0 shrink-0 max-w-full"
+					className="inline-flex items-center gap-1 px-1.5 sm:px-2 py-0.5 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-900 dark:text-amber-200 font-medium text-xs shadow-xs min-w-0 max-w-full"
 					data-testid="visit-focus-allergy-alert"
 					role="alert"
 					title={allergyBadges.map((b) => b.title).join(" | ") || allergyText}
 				>
 					<AlertTriangle size={13} className="text-amber-600 dark:text-amber-400 shrink-0" aria-hidden="true" />
-					<span className="whitespace-nowrap truncate max-w-[260px]">{allergyText}</span>
+					<span className="break-words">{allergyText}</span>
 				</span>
 			) : (
 				<span

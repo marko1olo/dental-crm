@@ -45,7 +45,7 @@ export const TreatmentPlansSavedListSelector: React.FC<TreatmentPlansSavedListSe
 	return (
 		<div className="bg-[var(--paper)] rounded-2xl border border-[var(--line)] p-3 shadow-xs space-y-2">
 			<div className="flex items-center justify-between text-xs text-[var(--muted)] font-medium px-1">
-				<span>Сохраненные планы пациента ({loadedPlans.length}):</span>
+				<span>Сохранённые планы ({loadedPlans.length})</span>
 				<DenteButton
 					type="button"
 					variant="ghost"
@@ -58,7 +58,7 @@ export const TreatmentPlansSavedListSelector: React.FC<TreatmentPlansSavedListSe
 					<span>Новый план</span>
 				</DenteButton>
 			</div>
-			<div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-thin">
+			<div className="flex items-center gap-2 overflow-x-auto py-1 scrollbar-thin">
 				{loadedPlans.map((pl) => {
 					const isCurrent = pl.id === selectedPlanId;
 					const currentStatus = STATUS_MAP[pl.status] ?? {
@@ -71,6 +71,7 @@ export const TreatmentPlansSavedListSelector: React.FC<TreatmentPlansSavedListSe
 							type="button"
 							variant="secondary"
 							size="md"
+							multiline
 							onClick={() => onSelectPlan(pl.id)}
 							className={`min-h-[44px] h-auto px-3.5 py-2 text-xs font-semibold rounded-xl text-left shrink-0 justify-start gap-2.5 ${
 								isCurrent
@@ -79,7 +80,7 @@ export const TreatmentPlansSavedListSelector: React.FC<TreatmentPlansSavedListSe
 							}`}
 						>
 							<div className="flex flex-col">
-								<span className="font-bold text-xs truncate max-w-[200px] text-[var(--ink)]">
+								<span className="font-bold text-xs line-clamp-2 max-w-[220px] text-[var(--ink)]">
 									{pl.name || "План лечения"}
 								</span>
 								<span className="text-[10px] text-[var(--muted)]">

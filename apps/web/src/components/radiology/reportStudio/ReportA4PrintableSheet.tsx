@@ -4,6 +4,7 @@
  */
 
 import React from "react";
+import { formatInClinicTz, resolveClinicTimeZone } from "@dental/shared/time/clinicTime";
 import type { ReportFrameItem, ReportPrintSettings } from "./types";
 import { ReportClinicalConclusion } from "./ReportClinicalConclusion";
 import { ReportDoctorSignatureStamp } from "./ReportDoctorSignatureStamp";
@@ -21,6 +22,7 @@ export interface ReportA4PrintableSheetProps {
 	clinicPhone: string;
 	clinicAddress: string;
 	clinicWebsite: string;
+	clinicTimezone?: string | null | undefined;
 	frames: ReportFrameItem[];
 	selectedFrameId: string | null;
 	conclusionText: string;
@@ -49,6 +51,7 @@ export const ReportA4PrintableSheet: React.FC<ReportA4PrintableSheetProps> = ({
 	clinicPhone,
 	clinicAddress,
 	clinicWebsite,
+	clinicTimezone,
 	frames,
 	selectedFrameId,
 	conclusionText,
@@ -130,7 +133,7 @@ export const ReportA4PrintableSheet: React.FC<ReportA4PrintableSheetProps> = ({
 						</div>
 						{settings.header.showDate && (
 							<div className="radiology-report-headline-date">
-								Дата исследования: {new Date().toLocaleDateString("ru-RU")}
+								Дата исследования: {formatInClinicTz(new Date(), resolveClinicTimeZone(clinicTimezone), "DD.MM.YYYY")}
 							</div>
 						)}
 					</div>

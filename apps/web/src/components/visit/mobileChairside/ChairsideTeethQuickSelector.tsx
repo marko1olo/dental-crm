@@ -184,6 +184,8 @@ export const ChairsideTeethQuickSelector: React.FC<ChairsideTeethQuickSelectorPr
                     triggerHaptic("selection");
                     setSelectedToothModal(tooth);
                   }}
+                  aria-label={`Зуб ${tooth}: ${status === "Healthy" ? "Норма" : status}`}
+                  title={`Зуб ${tooth}: ${status === "Healthy" ? "Норма" : status}`}
                   className={`mobile-tooth-tile h-auto flex-col ${
                     selectedToothModal === tooth ? "is-selected" : ""
                   }`}
@@ -197,7 +199,7 @@ export const ChairsideTeethQuickSelector: React.FC<ChairsideTeethQuickSelectorPr
                         : "bg-amber-500/15 text-amber-700 dark:text-amber-300"
                     }`}
                   >
-                    {status === "Healthy" ? "Норма" : status}
+                    {status === "Healthy" ? "✓" : status}
                   </span>
                 </DenteButton>
               );

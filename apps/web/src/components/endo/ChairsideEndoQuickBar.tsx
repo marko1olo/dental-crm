@@ -402,7 +402,7 @@ export function ChairsideEndoQuickBar(props: ChairsideEndoQuickBarProps) {
 				</div>
 			</details>
 
-			<div className="flex items-center justify-between gap-2 p-2.5 sm:p-3 border-t border-[var(--line)] bg-[var(--paper-soft)]">
+			<div className="flex flex-wrap items-center justify-between gap-2 p-2.5 sm:p-3 border-t border-[var(--line)] bg-[var(--paper-soft)]">
 				<DenteButton
 					variant="secondary"
 					size="sm"
@@ -423,7 +423,7 @@ export function ChairsideEndoQuickBar(props: ChairsideEndoQuickBarProps) {
 						const effToothState = props.toothState || (explicitProtocolType === "periodontitis_ahplus" || explicitProtocolType === "periodontitis_bio" ? "Хронический апикальный периодонтит (K04.5)" : undefined);
 						executeChairsideTransferToDiary({ activeTooth, toothAnatomicalName, toothState: effToothState, canals, patientId: props.patientId, visitId: props.visitId, onInsertToDiary: props.onInsertToDiary });
 					}}
-					className="btn-endo-transfer-to-diary max-md:min-h-[44px]"
+					className="btn-endo-transfer-to-diary max-sm:w-full max-md:min-h-[44px]"
 					title="Перенести протокол эндодонтии в карту приёма и начислить услуги"
 					leftIcon={<Check className="w-4 h-4" />}
 				>

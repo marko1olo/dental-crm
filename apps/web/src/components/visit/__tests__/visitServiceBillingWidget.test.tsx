@@ -47,7 +47,7 @@ describe("VisitServiceBillingWidget — Chairside Billing & Inline Price Editing
 			})
 		);
 
-		assert.ok(html.includes("Услуги и биллинг у кресла"), "Must render header");
+		assert.ok(html.includes("Услуги визита"), "Must render header");
 		assert.ok(html.includes("Д-р Иванов А.С."), "Must render doctor name");
 		assert.ok(html.includes("Препарирование и медикаментозная обработка"), "Must render first service");
 		assert.ok(html.includes("Восстановление зуба пломбой"), "Must render second service");

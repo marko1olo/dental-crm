@@ -7,10 +7,10 @@ export const IMAGING_DIAGNOSTICS_TRACK_STEPS: readonly QuestStep[] = [
 		title: "Открытие снимка визиографа или КТ",
 		badge: "Рентген и КТ",
 		description:
-			"Нажмите F7 для быстрого снимка с датчика или выберите исследование в галерее. Снимок открывается менее чем за 50 миллисекунд.",
+			"Нажмите F7 для быстрого снимка с датчика или выберите исследование в галерее. Снимок открывается сразу, без ожидания.",
 		clinicalTip:
 			"Мгновенный просмотр без задержек: никакой обязательной блокировки на тяжелые нейросети.",
-		shortcutBadge: "F7 — снимок визиографа • 0 мс задержки",
+		shortcutBadge: "F7 — снимок с визиографа",
 		targetSelector: '[data-tour="imaging-nav"], [data-tour="visiograph-open"], a[href="#imaging"]',
 		fallbackTargetSelector: 'a[href="#imaging"]',
 		viewTarget: "imaging",
@@ -30,7 +30,7 @@ export const IMAGING_DIAGNOSTICS_TRACK_STEPS: readonly QuestStep[] = [
 		description:
 			"Переключайтесь между аксиальным, сагиттальным и корональным срезами. Контрастность настраивается пресетом «Кость / Зуб».",
 		clinicalTip:
-			"Тёмная тема рентген-кабинета (WCAG AAA): фон slate-950 бережёт глаза при оценке снимков.",
+			"Тёмный экран рентген-кабинета бережёт глаза при разборе снимков.",
 		shortcutBadge: "Колесо мыши — прокрутка срезов",
 		targetSelector: '[data-tour="mpr-presets"], [data-tour="imaging-filter"], #dicom-mpr-toolbar',
 		fallbackTargetSelector: 'a[href="#imaging"]',

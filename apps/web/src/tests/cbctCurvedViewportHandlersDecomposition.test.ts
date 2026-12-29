@@ -29,13 +29,37 @@ import {
 
 describe("CBCT Curved Viewport Handlers Decomposition Invariants", () => {
 	it("verifies panoramic and cross-section pointer coordinate transforms", () => {
-		const panoPt = getPanoPointerWorldMm(200, 100, 400, 200, 80, 40, 1, 0, 0);
-		assert.equal(panoPt.arcMm, 40);
-		assert.equal(panoPt.zMm, 0);
+		const panoPt = getPanoPointerWorldMm(
+			{ x: 500, y: 250 },
+			{ zoom: 1, panX: 0, panY: 0 },
+			null,
+			80,
+		);
+		assert.deepEqual(panoPt, { x: 40, y: 0, z: 0 });
 
-		const crossPt = getCrossPointerWorldMm(150, 75, 300, 150, 30, 30, 1, 0, 0);
-		assert.equal(crossPt.widthMm, 0);
-		assert.equal(crossPt.depthMm, 15);
+		const panoZoomedPt = getPanoPointerWorldMm(
+			{ x: 1100, y: 550 },
+			{ zoom: 2, panX: 100, panY: 50 },
+			null,
+			80,
+		);
+		assert.deepEqual(panoZoomedPt, { x: 40, y: 0, z: 0 });
+
+		const crossPt = getCrossPointerWorldMm(
+			{ x: 200, y: 100 },
+			{ zoom: 1, panX: 0, panY: 0 },
+			null,
+			400,
+		);
+		assert.deepEqual(crossPt, { x: 0, y: 0, z: 20 });
+
+		const crossOffsetPt = getCrossPointerWorldMm(
+			{ x: 520, y: 100 },
+			{ zoom: 2, panX: 40, panY: -20 },
+			null,
+			400,
+		);
+		assert.deepEqual(crossOffsetPt, { x: 10, y: 0, z: 10 });
 	});
 
 	it("verifies public export parity and function bindings", () => {
@@ -56,8 +80,9 @@ describe("CBCT Curved Viewport Handlers Decomposition Invariants", () => {
 		assert.equal(CBCT_MAX_WINDOW_WIDTH, 10000);
 		assert.equal(CBCT_MIN_WINDOW_LEVEL, -1000);
 		assert.equal(CBCT_MAX_WINDOW_LEVEL, 4000);
-		assert.equal(IMPLANT_MIN_ANGULATION_DEG, -30);
-		assert.equal(IMPLANT_MAX_ANGULATION_DEG, 30);
+		// Widened from ±30° to ±45° in commit 24b6d471b4 (v3-f7) to cover tilted All-on-4 / zygomatic / pterygoid implant planning (30–45°).
+		assert.equal(IMPLANT_MIN_ANGULATION_DEG, -45);
+		assert.equal(IMPLANT_MAX_ANGULATION_DEG, 45);
 	});
 
 	it("verifies Catmull-Rom cubic spline interpolation math", () => {
@@ -89,18 +114,25 @@ describe("CBCT Curved Viewport Handlers Decomposition Invariants", () => {
 		assert.equal(normal.y, 1);
 	});
 
-	it("verifies virtual implant angulation clamping (-30 to +30 deg)", () => {
+	it("verifies virtual implant angulation clamping (-45 to +45 deg for tilted protocols)", () => {
+		// Commit 24b6d471b4 (v3-f7) widened clamp to ±45° for tilted All-on-4 / zygomatic implant axes.
 		const vertical = calculateImplantAngulationDeg(0, 10);
 		assert.equal(vertical, 0);
 
 		const smallTilt = calculateImplantAngulationDeg(5, 10);
-		assert.ok(smallTilt > 0 && smallTilt <= 30);
+		assert.equal(smallTilt, 27);
+
+		const tiltedAllOn4 = calculateImplantAngulationDeg(10, 10);
+		assert.equal(tiltedAllOn4, 45);
+
+		const fineTilt = calculateImplantAngulationDeg(3, 10, true);
+		assert.equal(fineTilt, 16.75);
 
 		const extremeTilt = calculateImplantAngulationDeg(50, 10);
-		assert.equal(extremeTilt, 30);
+		assert.equal(extremeTilt, 45);
 
 		const negativeExtreme = calculateImplantAngulationDeg(-50, 10);
-		assert.equal(negativeExtreme, -30);
+		assert.equal(negativeExtreme, -45);
 	});
 
 	it("verifies implant reset button hit detection box", () => {

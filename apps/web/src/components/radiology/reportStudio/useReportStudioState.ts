@@ -4,6 +4,7 @@
  */
 
 import { useState, useRef, useCallback, useEffect, useMemo } from "react";
+import { formatInClinicTz, resolveClinicTimeZone } from "@dental/shared/time/clinicTime";
 import { isDemoShowcaseMode } from "../../../lib/demoMode.js";
 import { showToast } from "../../GlobalToast.js";
 import {
@@ -20,10 +21,12 @@ export function useReportStudioState({
 	isOpen,
 	onClose,
 	patientName = "",
+	clinicTimezone,
 	initialImages = [],
-}: Pick<RadiologyReportStudioModalProps, "isOpen" | "onClose" | "initialImages"> & {
+}: Pick<RadiologyReportStudioModalProps, "isOpen" | "onClose" | "initialImages" | "clinicTimezone"> & {
 	patientName?: string | undefined;
 }) {
+	const resolvedTz = resolveClinicTimeZone(clinicTimezone);
 	// Print & Page Settings
 	const [settings, setSettings] = useState<ReportPrintSettings>(DEFAULT_PRINT_SETTINGS);
 	const [isSettingsOpen, setIsSettingsOpen] = useState<boolean>(false);
@@ -44,7 +47,7 @@ export function useReportStudioState({
 
 	// Layout frames state (Default: frames matching clinical studies)
 	const [frames, setFrames] = useState<ReportFrameItem[]>(() => {
-		const today = new Date().toLocaleDateString("ru-RU");
+		const today = formatInClinicTz(new Date(), resolvedTz, "DD.MM.YYYY");
 
 		if (initialImages.length > 0) {
 			return initialImages.slice(0, 2).map((img, idx) => ({
@@ -103,7 +106,7 @@ export function useReportStudioState({
 
 	// Available Patient Studies for Bottom Filmstrip
 	const availableStudies: PatientStudyThumbnail[] = useMemo(() => {
-		const today = new Date().toLocaleString("ru-RU");
+		const today = formatInClinicTz(new Date(), resolvedTz, "DD.MM.YYYY HH:mm");
 		if (initialImages.length > 0) {
 			return initialImages.map((img, idx) => ({
 				id: `study-${idx}`,
@@ -161,7 +164,7 @@ export function useReportStudioState({
 		}
 
 		return [];
-	}, [initialImages]);
+	}, [initialImages, resolvedTz]);
 
 	const [selectedStudyIndex, setSelectedStudyIndex] = useState<number>(0);
 
@@ -226,7 +229,7 @@ export function useReportStudioState({
 	// Apply Pre-configured Template Layouts
 	const handleApplyLayout = useCallback((type: RadiologyReportLayoutPreset) => {
 		setActiveLayout(type);
-		const today = new Date().toLocaleDateString("ru-RU");
+		const today = formatInClinicTz(new Date(), resolvedTz, "DD.MM.YYYY");
 		const s1 = availableStudies[0];
 		const s2 = availableStudies[1];
 		const s3 = availableStudies[2];
@@ -322,12 +325,12 @@ export function useReportStudioState({
 		}
 		setSelectedFrameId("frame-1");
 		showToast("Шаблон макета применен", "info");
-	}, [availableStudies]);
+	}, [availableStudies, resolvedTz]);
 
 	const handleAddImageFrame = useCallback(() => {
 		const newId = `frame-${Date.now()}`;
 		const currentStudy = availableStudies[selectedStudyIndex] || availableStudies[0];
-		const today = new Date().toLocaleDateString("ru-RU");
+		const today = formatInClinicTz(new Date(), resolvedTz, "DD.MM.YYYY");
 		const newFrame: ReportFrameItem = {
 			id: newId,
 			type: "image",
@@ -344,7 +347,7 @@ export function useReportStudioState({
 		};
 		setFrames((prev) => [...prev, newFrame]);
 		setSelectedFrameId(newId);
-	}, [availableStudies, selectedStudyIndex]);
+	}, [availableStudies, selectedStudyIndex, resolvedTz]);
 
 	const handleAddTextFrame = useCallback(() => {
 		const newId = `frame-${Date.now()}`;

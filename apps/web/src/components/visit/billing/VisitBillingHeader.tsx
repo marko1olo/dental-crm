@@ -7,6 +7,7 @@
 import React from "react";
 import { Tag, Plus, Boxes, Printer } from "lucide-react";
 import { DenteButton } from "../../ui";
+import { pluralizeRu } from "../../../lib/russianPlural";
 
 export interface VisitBillingHeaderProps {
 	servicesCount: number;
@@ -35,9 +36,9 @@ export const VisitBillingHeader: React.FC<VisitBillingHeaderProps> = ({
 				</div>
 				<div>
 					<h3 className="text-sm font-bold m-0 flex items-center gap-2">
-						<span>Услуги и биллинг у кресла</span>
-						<span className="text-[11px] px-2 py-0.5 rounded-full bg-teal-100 dark:bg-teal-950/60 text-teal-800 dark:text-teal-300 font-mono font-bold">
-							{servicesCount} поз.
+						<span>Услуги визита</span>
+						<span className="text-[11px] px-2 py-0.5 rounded-full bg-teal-100 dark:bg-teal-950/60 text-teal-800 dark:text-teal-300 font-sans tabular-nums font-bold">
+							{servicesCount} {pluralizeRu(servicesCount, "позиция", "позиции", "позиций")}
 						</span>
 					</h3>
 					{doctorName ? (
@@ -83,7 +84,7 @@ export const VisitBillingHeader: React.FC<VisitBillingHeaderProps> = ({
 						variant="secondary"
 						size="sm"
 						onClick={onOpenBom}
-						title="Проверить списание расходных материалов по услугам визита (BOM по FEFO)"
+						title="Проверить списание расходных материалов по услугам визита"
 						className="rounded-xl bg-[var(--paper-soft)]"
 						data-testid="btn-open-visit-bom-deduction"
 						leftIcon={<Boxes className="w-3.5 h-3.5 shrink-0 text-indigo-600" />}

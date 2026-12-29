@@ -43,7 +43,7 @@ export function EmkDiaryProtocolSection({
 					label="Диагноз МКБ-10"
 					value={String(visitNoteForm?.diagnosis || "")}
 					onCommit={(key, val) => updateVisitNoteField?.(key, val)}
-					placeholder="Код МКБ-10 и клинический развернутый диагноз (например, K02.1 Кариес дентина или K04.0 Пульпит)..."
+					placeholder="Например: K02.1 Кариес дентина или K04.0 Пульпит"
 					className="w-full min-h-[60px] p-3 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] text-sm text-[var(--ink)] focus:outline-none focus:border-[var(--teal)] transition-all resize-y leading-relaxed shadow-2xs"
 				/>
 
@@ -161,7 +161,7 @@ export function EmkDiaryProtocolSection({
 					label="Протокол лечения"
 					value={String(visitNoteForm?.treatmentPlan || "")}
 					onCommit={(key, val) => updateVisitNoteField?.(key, val)}
-					placeholder="Подробный протокол вмешательства: препарирование, медикаментозная обработка, пломбировочный материал, полировка, рекомендации..."
+					placeholder="Препарирование, обработка, материал, полировка и рекомендации"
 					className="w-full min-h-[130px] p-3 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] text-sm text-[var(--ink)] focus:outline-none focus:border-[var(--teal)] transition-all resize-y leading-relaxed shadow-2xs"
 				/>
 			</div>
@@ -183,7 +183,7 @@ export function EmkDiaryProtocolSection({
 					label="Рекомендации"
 					value={String(visitNoteForm?.recommendations || "")}
 					onCommit={(key, val) => updateVisitNoteField?.(key, val)}
-					placeholder="Назначения врача, режим питания, медикаментозная терапия, дата контрольного визита..."
+					placeholder="Назначения, режим питания, препараты и дата контрольного визита"
 					className="w-full min-h-[75px] p-3 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] text-sm text-[var(--ink)] focus:outline-none focus:border-[var(--teal)] transition-all resize-y leading-relaxed shadow-2xs"
 				/>
 			</div>
