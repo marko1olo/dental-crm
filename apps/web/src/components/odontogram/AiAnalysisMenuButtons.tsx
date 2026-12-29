@@ -122,7 +122,6 @@ export const AiAnalysisMenuButtons: React.FC<AiAnalysisMenuButtonsProps> = ({
 						onLoadRadiologyAiReport();
 						onCloseMenu();
 					}}
-					disabled={radiologyAiLoading}
 					className={itemCls}
 					title="Загрузить радиологический ИИ-отчёт КЛКТ / ОПТГ"
 					data-testid="btn-more-menu-radiology-ai"
@@ -130,7 +129,7 @@ export const AiAnalysisMenuButtons: React.FC<AiAnalysisMenuButtonsProps> = ({
 				>
 					<div className="flex flex-col min-w-0">
 						<span className="font-bold text-xs leading-tight text-[var(--ink)]">
-							{radiologyAiLoading ? "Загрузка отчёта..." : "Радиологический ИИ-отчёт"}
+							{radiologyAiLoading ? "Загружаем отчёт" : "Радиологический ИИ-отчёт"}
 						</span>
 						<span className="text-[11px] font-normal text-[var(--ink-muted)] truncate">
 							ИИ-анализ снимков КЛКТ и ОПТГ

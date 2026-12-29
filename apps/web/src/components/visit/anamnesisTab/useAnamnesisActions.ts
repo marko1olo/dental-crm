@@ -14,6 +14,7 @@ import {
 	type AllergyPatientInput,
 } from "./useAnamnesisAutosave";
 import type { AnamnesisDraftPayload } from "./anamnesisDraftStorage";
+import type { PregnancyTrimester } from "./types";
 
 export interface AnamnesisAppLogicContext {
 	updateVisitNoteField?: ((field: string, value: string) => void) | undefined;
@@ -22,6 +23,10 @@ export interface AnamnesisAppLogicContext {
 export interface ExecuteApplyAnamnesisNormParams {
 	activePatient?: AllergyPatientInput | null | undefined;
 	selectedAllergies: Record<string, string>;
+	existingRisks?: readonly string[] | undefined;
+	existingAnticoagulantName?: string | undefined;
+	existingBisphosphonateName?: string | undefined;
+	existingPregnancyTrimester?: PregnancyTrimester | undefined;
 	existingCustomNotes?: string | undefined;
 	setSelectedAllergies: (v: Record<string, string>) => void;
 	setSelectedRisks: (v: string[]) => void;
@@ -39,9 +44,69 @@ export interface ExecuteApplyAnamnesisNormParams {
 export interface ExecuteApplyAnamnesisNormResult {
 	preservedAllergiesText: string;
 	combinedAllergiesText: string;
+	preservedRisks: string[];
+	preservedAnticoagulantName: string;
+	preservedBisphosphonateName: string;
+	preservedSomaticText: string;
 	anamnesisText: string;
 	comorbiditiesText: string;
 	notesText: string;
+}
+
+const PREGNANCY_TRIMESTER_LABELS: Readonly<Record<string, string>> = {
+	trimester_1: "1-й триместр",
+	trimester_2: "2-й триместр",
+	trimester_3: "3-й триместр",
+	lactation: "Период лактации",
+};
+
+function dedupeTrimmedList(items: readonly string[]): string[] {
+	const result: string[] = [];
+	const seen = new Set<string>();
+	for (const raw of items) {
+		const trimmed = raw.trim();
+		if (!trimmed) continue;
+		const key = trimmed.toLowerCase();
+		if (seen.has(key)) continue;
+		seen.add(key);
+		result.push(trimmed);
+	}
+	return result;
+}
+
+function buildSomaticRiskParts(
+	risks: readonly string[],
+	anticoagulantName: string,
+	bisphosphonateName: string,
+	pregnancyTrimester: string,
+): string[] {
+	const parts = [...risks];
+	const cleanAnti = anticoagulantName.trim();
+	const cleanBis = bisphosphonateName.trim();
+	const hasAntiRisk = risks.some((r) => r.toLowerCase().includes("антикоагулянт"));
+	const hasBisRisk = risks.some((r) => r.toLowerCase().includes("бисфосфонат"));
+	const hasPregRisk = risks.some(
+		(r) => r.toLowerCase().includes("беременность") || r.toLowerCase().includes("лактац"),
+	);
+
+	if (cleanAnti) {
+		parts.push(
+			hasAntiRisk
+				? `Препарат: ${cleanAnti}`
+				: `Приём антикоагулянтов (препарат: ${cleanAnti})`,
+		);
+	}
+	if (cleanBis) {
+		parts.push(
+			hasBisRisk
+				? `Препарат: ${cleanBis}`
+				: `Приём бисфосфонатов (препарат: ${cleanBis})`,
+		);
+	}
+	if (hasPregRisk) {
+		parts.push(PREGNANCY_TRIMESTER_LABELS[pregnancyTrimester] ?? "2-й триместр");
+	}
+	return parts;
 }
 
 export interface ExecuteApplyAnamnesisToDiaryParams {
@@ -110,24 +175,51 @@ export function executeApplyAnamnesisNorm(
 		preservedAllergies,
 	);
 	const hasAllergies = combinedAllergiesText.length > 0;
+	const preservedRisks = dedupeTrimmedList(params.existingRisks ?? []);
+	const preservedAnticoagulantName = params.existingAnticoagulantName?.trim() ?? "";
+	const preservedBisphosphonateName = params.existingBisphosphonateName?.trim() ?? "";
+	const preservedPregnancyTrimester: PregnancyTrimester =
+		params.existingPregnancyTrimester ?? "trimester_2";
+	const preservedSomaticParts = buildSomaticRiskParts(
+		preservedRisks,
+		preservedAnticoagulantName,
+		preservedBisphosphonateName,
+		preservedPregnancyTrimester,
+	);
+	const preservedSomaticText = preservedSomaticParts.join(", ");
+	const hasSomaticRisks = preservedSomaticParts.length > 0;
 	const existingNotesTrimmed = params.existingCustomNotes?.trim() ?? "";
 
-	const anamnesisText = hasAllergies
-		? `Аллергологический анамнез: отягощён (${combinedAllergiesText}). В остальном соматически без особенностей.`
-		: PHYSIOLOGICAL_NORM.anamnesisText;
-	const comorbiditiesText = hasAllergies
-		? `Аллергии: ${combinedAllergiesText}. В остальном сопутствующие патологии: отсутствуют.`
-		: PHYSIOLOGICAL_NORM.comorbiditiesText;
+	const anamnesisText =
+		hasAllergies && hasSomaticRisks
+			? `Соматические особенности: ${preservedSomaticText}. Аллергологический анамнез: отягощён (${combinedAllergiesText}). В остальном соматически без особенностей.`
+			: hasAllergies
+				? `Аллергологический анамнез: отягощён (${combinedAllergiesText}). В остальном соматически без особенностей.`
+				: hasSomaticRisks
+					? `Соматические особенности: ${preservedSomaticText}. Аллергоанамнез не отягощен. В остальном соматически без особенностей.`
+					: PHYSIOLOGICAL_NORM.anamnesisText;
+	const comorbiditiesText =
+		hasAllergies && hasSomaticRisks
+			? `Факторы: ${preservedSomaticText}; Аллергии: ${combinedAllergiesText}. В остальном сопутствующие патологии: отсутствуют.`
+			: hasAllergies
+				? `Аллергии: ${combinedAllergiesText}. В остальном сопутствующие патологии: отсутствуют.`
+				: hasSomaticRisks
+					? `Факторы: ${preservedSomaticText}. В остальном сопутствующие патологии: отсутствуют.`
+					: PHYSIOLOGICAL_NORM.comorbiditiesText;
 	const notesText = existingNotesTrimmed
 		? existingNotesTrimmed
-		: hasAllergies
-			? `Аллергии: ${combinedAllergiesText}. В остальном соматически без особенностей.`
-			: PHYSIOLOGICAL_NORM.notes;
+		: hasAllergies && hasSomaticRisks
+			? `Соматические особенности: ${preservedSomaticText}. Аллергии: ${combinedAllergiesText}.`
+			: hasAllergies
+				? `Аллергии: ${combinedAllergiesText}. В остальном соматически без особенностей.`
+				: hasSomaticRisks
+					? `Соматические особенности: ${preservedSomaticText}.`
+					: PHYSIOLOGICAL_NORM.notes;
 
 	params.setSelectedAllergies(preservedAllergies);
-	params.setSelectedRisks([]);
-	params.setAnticoagulantName("");
-	params.setBisphosphonateName("");
+	params.setSelectedRisks(preservedRisks);
+	params.setAnticoagulantName(preservedAnticoagulantName);
+	params.setBisphosphonateName(preservedBisphosphonateName);
 	params.setSelectedComplaints([...PHYSIOLOGICAL_NORM.complaintsList]);
 	params.setSelectedHistory([...PHYSIOLOGICAL_NORM.historyList]);
 	params.setCustomNotes(notesText);
@@ -137,10 +229,10 @@ export function executeApplyAnamnesisNorm(
 
 	params.syncWithPatient({
 		selectedAllergies: preservedAllergies,
-		selectedRisks: [],
-		anticoagulantName: "",
-		bisphosphonateName: "",
-		pregnancyTrimester: "trimester_2",
+		selectedRisks: preservedRisks,
+		anticoagulantName: preservedAnticoagulantName,
+		bisphosphonateName: preservedBisphosphonateName,
+		pregnancyTrimester: preservedPregnancyTrimester,
 		selectedHistory: [...PHYSIOLOGICAL_NORM.historyList],
 		selectedComplaints: [...PHYSIOLOGICAL_NORM.complaintsList],
 		customNotes: notesText,
@@ -161,6 +253,10 @@ export function executeApplyAnamnesisNorm(
 	return {
 		preservedAllergiesText,
 		combinedAllergiesText,
+		preservedRisks,
+		preservedAnticoagulantName,
+		preservedBisphosphonateName,
+		preservedSomaticText,
 		anamnesisText,
 		comorbiditiesText,
 		notesText,
@@ -180,6 +276,12 @@ export function executeApplyAnamnesisToDiary(
 	const hasAllergies =
 		Object.keys(params.selectedAllergies).length > 0 || existingAllergiesText.length > 0;
 
+	const somaticParts = buildSomaticRiskParts(
+		params.selectedRisks,
+		params.anticoagulantName,
+		params.bisphosphonateName,
+		params.pregnancyTrimester,
+	);
 	let formattedAllergies = "";
 	let fullAnamnesisText = "";
 	if (hasAllergies) {
@@ -199,22 +301,6 @@ export function executeApplyAnamnesisToDiary(
 		formattedAllergies = formatted.formattedAllergies;
 		fullAnamnesisText = formatted.fullAnamnesisText;
 	} else {
-		const somaticParts = [...params.selectedRisks];
-		if (params.selectedRisks.includes("Приём антикоагулянтов") && params.anticoagulantName.trim()) {
-			somaticParts.push(`Препарат: ${params.anticoagulantName.trim()}`);
-		}
-		if (params.selectedRisks.includes("Приём бисфосфонатов") && params.bisphosphonateName.trim()) {
-			somaticParts.push(`Препарат: ${params.bisphosphonateName.trim()}`);
-		}
-		if (params.selectedRisks.includes("Беременность / Лактация")) {
-			const labels: Record<string, string> = {
-				trimester_1: "1-й триместр",
-				trimester_2: "2-й триместр",
-				trimester_3: "3-й триместр",
-				lactation: "Период лактации",
-			};
-			somaticParts.push(labels[params.pregnancyTrimester] || "2-й триместр");
-		}
 		const cleanSomatic = (
 			somaticParts.length > 0 ? somaticParts.join(", ") : "Соматически здоров"
 		)
@@ -233,10 +319,10 @@ export function executeApplyAnamnesisToDiary(
 	}
 
 	const comorbiditiesText =
-		params.selectedRisks.length > 0
+		somaticParts.length > 0
 			? hasAllergies
-				? `Факторы: ${params.selectedRisks.join(", ")}; Аллергии: ${formattedAllergies}`
-				: `Факторы: ${params.selectedRisks.join(", ")}`
+				? `Факторы: ${somaticParts.join(", ")}; Аллергии: ${formattedAllergies}`
+				: `Факторы: ${somaticParts.join(", ")}`
 			: hasAllergies
 				? `Аллергии: ${formattedAllergies}`
 				: "Сопутствующие патологии: отсутствуют.";
@@ -269,7 +355,7 @@ interface UseAnamnesisActionsParams {
 		setAnticoagulantName: (v: string) => void;
 		bisphosphonateName: string;
 		setBisphosphonateName: (v: string) => void;
-		pregnancyTrimester: string;
+		pregnancyTrimester: PregnancyTrimester;
 	};
 	selectedComplaints: string[];
 	setSelectedComplaints: (v: string[]) => void;
@@ -289,6 +375,10 @@ export function useAnamnesisActions(p: UseAnamnesisActionsParams) {
 		const res = executeApplyAnamnesisNorm({
 			activePatient: p.activePatient,
 			selectedAllergies: p.allergies.selectedAllergies,
+			existingRisks: p.risks.selectedRisks,
+			existingAnticoagulantName: p.risks.anticoagulantName,
+			existingBisphosphonateName: p.risks.bisphosphonateName,
+			existingPregnancyTrimester: p.risks.pregnancyTrimester,
 			existingCustomNotes: p.customNotes,
 			setSelectedAllergies: p.allergies.setSelectedAllergies,
 			setSelectedRisks: p.risks.setSelectedRisks,
@@ -302,10 +392,16 @@ export function useAnamnesisActions(p: UseAnamnesisActionsParams) {
 			onAppendAnamnesis: p.onAppendAnamnesis,
 			onAppendComorbidities: p.onAppendComorbidities,
 		});
+		const hasPreservedAllergies = res.combinedAllergiesText.length > 0;
+		const hasPreservedRisks = res.preservedSomaticText.length > 0;
 		showToast(
-			res.combinedAllergiesText
-				? "Заполнена норма, отмеченные аллергии сохранены"
-				: "Применена норма: соматически здоров",
+			hasPreservedAllergies && hasPreservedRisks
+				? "Заполнена норма, отмеченные особенности и аллергии сохранены"
+				: hasPreservedAllergies
+					? "Заполнена норма, отмеченные аллергии сохранены"
+					: hasPreservedRisks
+						? "Заполнена норма, соматические особенности сохранены"
+						: "Применена норма: соматически здоров",
 			"success",
 			3000,
 		);

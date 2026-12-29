@@ -192,7 +192,7 @@
 }
 
 .clinical-rule-empty {
-	background: #f6fbf7;
+	background: var(--ok-bg);
 	border: 1px solid rgba(47, 115, 64, 0.22);
 	border-left: 5px solid var(--green);
 	border-radius: 8px;
@@ -261,7 +261,7 @@
 
 .clinical-rule-card.severity-blocker {
 	border-left-color: var(--amber);
-	background: #fffaf0;
+	background: var(--srf-check-task-blocking);
 }
 
 .clinical-rule-card.severity-info {
@@ -270,7 +270,7 @@
 
 .clinical-rule-card.resolved {
 	border-left-color: var(--green);
-	background: #f6fbf7;
+	background: var(--ok-bg);
 }
 
 .clinical-rule-card svg {
@@ -376,7 +376,7 @@
 }
 
 .finance-row .finance-payment-link {
-	color: #375f59;
+	color: var(--primary-text);
 	font-weight: 900;
 	overflow-wrap: anywhere;
 }

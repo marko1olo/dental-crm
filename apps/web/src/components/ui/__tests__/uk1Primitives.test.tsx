@@ -332,4 +332,66 @@ describe("UK-1 UI Toolkit Primitives & Cross-Stack Contracts (6G)", () => {
 		assert.equal(mockTarget.value, "", "Повторный выбор того же файла обязан сбрасывать value до пикера");
 		assert.equal(forwardedClicks, 1);
 	});
+
+	it("DenteTextarea preserves explicit base width utilities instead of forcing w-full", () => {
+		const defaultHtml = renderToStaticMarkup(
+			React.createElement(DenteTextarea, {
+				label: "Заметка",
+				value: "",
+				onChange: () => {},
+			}),
+		);
+		const defaultRootClass = defaultHtml.match(/^<div class="([^"]+)"/)?.[1] ?? "";
+		assert.ok(
+			defaultRootClass.split(/\s+/).includes("w-full"),
+			`Default DenteTextarea wrapper must include w-full, got "${defaultRootClass}"`,
+		);
+
+		const responsiveOnlyHtml = renderToStaticMarkup(
+			React.createElement(DenteTextarea, {
+				label: "Адаптивная ширина",
+				containerClassName: "min-w-[200px] max-sm:min-w-0 max-sm:w-full",
+				value: "",
+				onChange: () => {},
+			}),
+		);
+		const responsiveRootClass = responsiveOnlyHtml.match(/^<div class="([^"]+)"/)?.[1] ?? "";
+		assert.ok(
+			responsiveRootClass.split(/\s+/).includes("w-full"),
+			`Responsive-only width must keep default base w-full, got "${responsiveRootClass}"`,
+		);
+
+		for (const widthCls of ["w-20", "w-[160px] shrink-0", "!w-40", "w-min", "w-max"]) {
+			const html = renderToStaticMarkup(
+				React.createElement(DenteTextarea, {
+					label: "Фиксированная ширина",
+					containerClassName: widthCls,
+					value: "",
+					onChange: () => {},
+				}),
+			);
+			const rootClass = html.match(/^<div class="([^"]+)"/)?.[1] ?? "";
+			assert.equal(
+				rootClass.split(/\s+/).includes("w-full"),
+				false,
+				`Caller "${widthCls}" must not be overridden by w-full (got "${rootClass}")`,
+			);
+			assert.ok(rootClass.includes(widthCls), `Caller class "${widthCls}" must be preserved`);
+		}
+
+		const explicitFullHtml = renderToStaticMarkup(
+			React.createElement(DenteTextarea, {
+				label: "Явный w-full",
+				containerClassName: "w-full md:w-[240px]",
+				value: "",
+				onChange: () => {},
+			}),
+		);
+		const explicitRootClass = explicitFullHtml.match(/^<div class="([^"]+)"/)?.[1] ?? "";
+		assert.equal(
+			explicitRootClass.split(/\s+/).filter((tok) => tok === "w-full").length,
+			1,
+			`Explicit w-full must not be duplicated (got "${explicitRootClass}")`,
+		);
+	});
 });

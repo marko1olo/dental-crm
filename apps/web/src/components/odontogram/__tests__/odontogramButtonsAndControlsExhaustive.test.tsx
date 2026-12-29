@@ -14,6 +14,7 @@ import { OdontogramToolbarMoreMenu } from "../OdontogramToolbarMoreMenu";
 import { OdontogramToolbar } from "../OdontogramToolbar";
 import { OdontogramToolbarQuickActions } from "../OdontogramToolbarQuickActions";
 import { OdontogramStampPalette } from "../OdontogramStampPalette";
+import { AiAnalysisMenuButtons } from "../AiAnalysisMenuButtons";
 
 describe("1. OdontogramToolbarMoreMenu: Typography Uniformity & Token Contrast", () => {
 	it("renders token-based typography and avoids hardcoded zinc/slate dark overrides", () => {
@@ -345,5 +346,53 @@ describe("5. OdontogramStampPalette: 15 Clinical Pathology Stamps & Category Fil
 		// Inspection Mode button
 		assert.ok(html.includes('data-testid="clear-active-stamp-btn"'), "Must render clear-active-stamp-btn");
 		assert.ok(html.includes("Режим осмотра"), "Must contain Inspection Mode label");
+	});
+});
+
+describe("6. AiAnalysisMenuButtons: Radiology AI Loading State & Clinical Autonomy", () => {
+	it("shows clear loading label without ellipsis, aria-busy, and double-submit guard while keeping other actions unlocked", () => {
+		const loadingHtml = renderToString(
+			<AiAnalysisMenuButtons
+				isSmartOpgOpen={false}
+				setIsSmartOpgOpen={() => {}}
+				isOrthoCephOpen={false}
+				setIsOrthoCephOpen={() => {}}
+				onOpenPediatricModal={() => {}}
+				onLoadRadiologyAiReport={() => {}}
+				radiologyAiLoading={true}
+				onPrintOdontogramA4={() => {}}
+				onCloseMenu={() => {}}
+			/>,
+		);
+
+		assert.ok(loadingHtml.includes("Загружаем отчёт"), "Must show active loading text");
+		assert.equal(loadingHtml.includes("Загрузка отчёта..."), false, "Must not render ellipsis on button");
+		assert.ok(loadingHtml.includes('aria-busy="true"'), "Loading button must expose aria-busy='true'");
+		assert.match(
+			loadingHtml,
+			/<button[^>]*disabled=""[^>]*data-testid="btn-more-menu-radiology-ai"/,
+			"In-flight secondary report request must guard against duplicate clicks via DenteButton loading",
+		);
+		assert.doesNotMatch(
+			loadingHtml,
+			/<button[^>]*disabled=""[^>]*data-testid="(?:btn-open-smart-opg|btn-open-ortho-ceph|btn-more-menu-pediatric|print-odontogram-a4-btn)"/,
+			"Other AI analysis and A4 print actions must remain unlocked",
+		);
+
+		const idleHtml = renderToString(
+			<AiAnalysisMenuButtons
+				isSmartOpgOpen={false}
+				setIsSmartOpgOpen={() => {}}
+				isOrthoCephOpen={false}
+				setIsOrthoCephOpen={() => {}}
+				onLoadRadiologyAiReport={() => {}}
+				radiologyAiLoading={false}
+				onPrintOdontogramA4={() => {}}
+				onCloseMenu={() => {}}
+			/>,
+		);
+		assert.ok(idleHtml.includes("Радиологический ИИ-отчёт"));
+		assert.equal(idleHtml.includes('aria-busy="true"'), false);
+		assert.doesNotMatch(idleHtml, /disabled=""/, "All buttons must be enabled when idle");
 	});
 });

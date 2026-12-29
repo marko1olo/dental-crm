@@ -1,5 +1,6 @@
 import React, { useId, useRef } from "react";
 import { Mic } from "lucide-react";
+import { hasExplicitBaseWidth } from "./DenteInput";
 import "./uiPrimitives.css";
 
 export interface DenteTextareaProps
@@ -74,8 +75,10 @@ export const DenteTextarea = React.forwardRef<HTMLTextAreaElement, DenteTextarea
 			});
 		};
 
+		const wrapperWidthClass = hasExplicitBaseWidth(containerClassName) ? "" : "w-full";
+
 		return (
-			<div className={`flex flex-col gap-1.5 min-w-0 w-full ${containerClassName}`}>
+			<div className={`flex flex-col gap-1.5 min-w-0 ${wrapperWidthClass} ${containerClassName}`.replace(/\s+/g, " ").trim()}>
 				{label || onVoiceInsert ? (
 					<div className="flex items-center justify-between gap-2 min-w-0">
 						{label ? (
