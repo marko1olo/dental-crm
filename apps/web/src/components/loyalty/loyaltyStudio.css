@@ -40,7 +40,7 @@
 .loyalty-hero-points {
 	font-size: 2.25rem;
 	font-weight: 800;
-	color: var(--primary);
+	color: var(--primary-text);
 	line-height: 1;
 	font-variant-numeric: tabular-nums;
 }

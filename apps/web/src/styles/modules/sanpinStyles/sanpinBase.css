@@ -8,8 +8,8 @@
 	flex-direction: column;
 	gap: 0.65rem;
 	padding: 0.85rem 1.15rem;
-	background: var(--paper, #ffffff);
-	color: var(--ink, #1e293b);
+	background: var(--paper);
+	color: var(--ink);
 	border-radius: 8px;
 	min-height: 80vh;
 	box-sizing: border-box;
@@ -62,20 +62,13 @@
 	gap: 0.35rem;
 	font-size: 0.725rem;
 	font-weight: 600;
-	background: rgba(16, 185, 129, 0.12);
-	color: #059669;
+	background: var(--ok-bg);
+	color: var(--ok-fg);
 	padding: 0.2rem 0.55rem;
 	border-radius: 6px;
-	border: 1px solid rgba(16, 185, 129, 0.3);
+	border: 1px solid color-mix(in srgb, var(--ok-fg) 30%, transparent);
 	height: 26px;
 	box-sizing: border-box;
-}
-
-[data-theme="dark"] .sanpin-badge-gov,
-.dark .sanpin-badge-gov {
-	background: rgba(16, 185, 129, 0.2);
-	color: #34d399;
-	border-color: rgba(52, 211, 153, 0.3);
 }
 
 .sanpin-badge-quality {
@@ -84,18 +77,11 @@
 	gap: 0.35rem;
 	font-size: 0.725rem;
 	font-weight: 600;
-	background: rgba(13, 148, 136, 0.1);
-	color: var(--teal, #0d9488);
+	background: var(--teal-surface);
+	color: var(--teal-text);
 	padding: 0.2rem 0.6rem;
 	border-radius: 6px;
-	border: 1px solid rgba(13, 148, 136, 0.25);
+	border: 1px solid color-mix(in srgb, var(--teal-text) 25%, transparent);
 	height: 26px;
 	box-sizing: border-box;
-}
-
-[data-theme="dark"] .sanpin-badge-quality,
-.dark .sanpin-badge-quality {
-	background: var(--primary-soft, rgba(13, 148, 136, 0.15));
-	color: var(--primary, #0d9488);
-	border-color: var(--primary, rgba(13, 148, 136, 0.3));
 }

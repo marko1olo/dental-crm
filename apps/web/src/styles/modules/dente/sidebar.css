@@ -146,7 +146,7 @@ html.dark .sidebar .nav-item.active,
 	color: var(--ink);
 }
 .nav-item.active {
-	color: var(--primary, var(--primary-text));
+	color: var(--primary-text);
 	background: var(--primary-soft, var(--teal-soft));
 	border-radius: 8px;
 	font-weight: 600;

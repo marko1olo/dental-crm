@@ -100,8 +100,8 @@
 }
 
 .dark .sanpin-tab-btn.active {
-	background-color: var(--paper, #1e293b);
-	color: #ffffff;
+	background-color: var(--paper);
+	color: var(--ink);
 }
 
 .sanpin-primary-cta {
@@ -109,8 +109,8 @@
 	align-items: center;
 	justify-content: center;
 	gap: 8px;
-	background-color: var(--primary, #0f766e);
-	color: #ffffff;
+	background-color: var(--primary);
+	color: var(--primary-fg);
 	font-size: 13px;
 	font-weight: 600;
 	padding: 8px 18px;
@@ -123,7 +123,7 @@
 }
 
 .sanpin-primary-cta:hover {
-	background-color: #0f766e;
+	background-color: var(--primary-hover);
 }
 
 .sanpin-primary-cta:active {
@@ -152,8 +152,8 @@
 }
 
 .dark .sanpin-secondary-btn {
-	background-color: var(--paper, #1e293b);
-	color: var(--ink, #f1f5f9);
+	background-color: var(--paper);
+	color: var(--ink);
 	border-color: var(--line);
 }
 
@@ -202,11 +202,11 @@
 }
 
 .dark .sanpin-data-table th {
-	background: rgba(30, 41, 59, 0.5);
+	background: var(--paper-soft);
 }
 
 .dark .sanpin-data-table tr:hover td {
-	background-color: rgba(51, 65, 85, 0.3);
+	background-color: var(--paper-soft);
 }
 
 .sanpin-badge-success {
@@ -217,13 +217,8 @@
 	border-radius: 6px;
 	font-size: 11px;
 	font-weight: 600;
-	background-color: rgba(16, 185, 129, 0.12);
-	color: #059669;
-}
-
-.dark .sanpin-badge-success {
-	background-color: rgba(16, 185, 129, 0.2);
-	color: #34d399;
+	background-color: var(--ok-bg);
+	color: var(--ok-fg);
 }
 
 .sanpin-badge-info {
@@ -234,11 +229,6 @@
 	border-radius: 6px;
 	font-size: 11px;
 	font-weight: 600;
-	background-color: rgba(14, 165, 233, 0.12);
-	color: #0284c7;
-}
-
-.dark .sanpin-badge-info {
-	background-color: rgba(14, 165, 233, 0.2);
-	color: #38bdf8;
+	background-color: var(--info-bg);
+	color: var(--info-fg);
 }

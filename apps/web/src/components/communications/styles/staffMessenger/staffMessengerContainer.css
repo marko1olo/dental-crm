@@ -55,20 +55,20 @@
 }
 
 .staff-chat-channel-btn.active {
-	background-color: var(--primary) !important;
-	color: var(--paper) !important;
-	font-weight: 700 !important;
+	background-color: var(--primary);
+	color: var(--primary-fg);
+	font-weight: 700;
 	box-shadow: 0 2px 8px color-mix(in srgb, var(--primary) 35%, transparent);
 }
 
-.staff-chat-channel-btn.active * {
-	color: var(--paper) !important;
+.staff-chat-channel-btn.active > :not(.staff-chat-badge) {
+	color: var(--primary-fg);
 }
 
 :root[data-theme="dark"] .staff-chat-channel-btn.active,
 .dark .staff-chat-channel-btn.active {
-	background-color: var(--primary) !important;
-	color: var(--paper) !important;
+	background-color: var(--primary);
+	color: var(--primary-fg);
 	box-shadow: 0 0 12px color-mix(in srgb, var(--primary) 40%, transparent);
 }
 
@@ -81,12 +81,12 @@
 	line-height: 1;
 }
 
-.staff-chat-channel-btn.active .staff-chat-badge {
-	background-color: var(--paper) !important;
-	color: var(--primary) !important;
+.staff-chat-channel-btn.active > .staff-chat-badge {
+	background-color: var(--paper);
+	color: var(--primary-text);
 }
 
-.staff-chat-channel-btn:not(.active) .staff-chat-badge {
-	background-color: var(--primary) !important;
-	color: var(--paper) !important;
+.staff-chat-channel-btn:not(.active) > .staff-chat-badge {
+	background-color: var(--primary);
+	color: var(--primary-fg);
 }

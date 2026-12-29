@@ -57,7 +57,7 @@
 	white-space: nowrap;
 	border: 1px solid color-mix(in srgb, var(--primary) 35%, transparent);
 	background: var(--primary-soft, color-mix(in srgb, var(--primary) 8%, transparent));
-	color: var(--primary);
+	color: var(--primary-text);
 	cursor: pointer;
 	transition: all 0.15s ease;
 	flex-shrink: 0;

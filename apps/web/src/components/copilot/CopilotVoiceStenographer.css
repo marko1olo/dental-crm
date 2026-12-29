@@ -236,7 +236,7 @@
 .copilot-entity-pill--soap {
   background: var(--paper-soft);
   border-color: var(--line);
-  color: var(--primary);
+  color: var(--primary-text);
 }
 
 /* Action Controls Toolbar */

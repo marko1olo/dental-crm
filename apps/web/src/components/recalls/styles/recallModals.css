@@ -68,14 +68,14 @@
 	body.dark,
 	.dark
 ) .recall-manager-container {
-	--rm-bg: var(--paper, #0f172a);
-	--rm-surface: var(--paper-strong, #1e293b);
-	--rm-surface-hover: var(--paper-soft, #020617);
-	--rm-border: var(--line, rgba(204, 251, 241, 0.15));
-	--rm-text-main: var(--ink, #f8fafc);
-	--rm-text-muted: var(--ink-muted, #94a3b8);
-	--rm-text-subtle: var(--ink-muted, #64748b);
-	--rm-primary-light: var(--paper-soft, rgba(45, 212, 191, 0.12));
+	--rm-bg: var(--paper);
+	--rm-surface: var(--paper-strong);
+	--rm-surface-hover: var(--paper-soft);
+	--rm-border: var(--line);
+	--rm-text-main: var(--ink);
+	--rm-text-muted: var(--ink-muted);
+	--rm-text-subtle: var(--ink-muted);
+	--rm-primary-light: var(--paper-soft);
 	background: var(--rm-bg);
 	color: var(--rm-text-main);
 	border-color: var(--rm-border);
@@ -86,7 +86,7 @@
 	padding: 48px 16px;
 	color: var(--rm-text-muted);
 }
-.recall-empty-icon { color: var(--primary); margin: 0 auto 12px; }
+.recall-empty-icon { color: var(--primary-text); margin: 0 auto 12px; }
 .recall-empty-title {
 	font-size: 1.125rem;
 	font-weight: 700;

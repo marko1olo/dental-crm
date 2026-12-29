@@ -355,7 +355,7 @@ export const ROLE_ONBOARDING_TRACKS: Readonly<
 			{
 				id: "owner_rbac_roles",
 				title: "Права доступа по ролям",
-				description: "Настройте 12 ролей сотрудников: закройте финансовую сводку от ролей, которым она не нужна в работе.",
+				description: "Настройте роли и права сотрудников: закройте финансовую сводку от ролей, которым она не нужна в работе.",
 				targetView: "settings",
 				targetSubTab: "staff",
 				targetSelector: '[data-testid="settings-workspace"], main',

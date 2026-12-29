@@ -46,13 +46,7 @@
 	font-weight: 600;
 	padding: 2px 8px;
 	border-radius: 12px;
-	background: rgba(16, 185, 129, 0.12);
-	color: #059669;
-	border: 1px solid rgba(16, 185, 129, 0.25);
-}
-
-[data-theme="dark"] .datamatrix-indicator {
-	background: rgba(16, 185, 129, 0.18);
-	color: #34d399;
-	border-color: rgba(16, 185, 129, 0.35);
+	background: var(--ok-bg);
+	color: var(--ok-fg);
+	border: 1px solid color-mix(in srgb, var(--ok-fg) 25%, transparent);
 }

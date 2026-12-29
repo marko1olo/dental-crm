@@ -38,7 +38,7 @@
 	border-radius: 12px;
 	background: transparent;
 	border: none;
-	color: var(--primary);
+	color: var(--primary-text);
 	cursor: pointer;
 	padding: 0;
 }

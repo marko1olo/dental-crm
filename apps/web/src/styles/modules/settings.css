@@ -300,7 +300,7 @@
 .settings-catalogue-btn.active svg,
 .settings-catalogue-sidebar .settings-catalogue-btn.active svg,
 .settings-tabs button.settings-catalogue-btn.active svg {
-	color: var(--primary);
+	color: var(--primary-text);
 }
 
 /* ==========================================================================

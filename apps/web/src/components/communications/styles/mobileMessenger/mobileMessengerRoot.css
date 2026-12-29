@@ -65,7 +65,7 @@
 	white-space: nowrap;
 	flex-shrink: 0;
 	background: var(--primary-soft, color-mix(in srgb, var(--primary) 12%, transparent));
-	color: var(--primary);
+	color: var(--primary-text);
 	border: 1px solid color-mix(in srgb, var(--primary) 25%, transparent);
 }
 

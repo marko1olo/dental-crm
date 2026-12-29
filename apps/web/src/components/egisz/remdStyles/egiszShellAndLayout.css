@@ -71,7 +71,7 @@
 	align-items: center;
 	justify-content: center;
 	background: var(--paper-soft);
-	color: var(--primary);
+	color: var(--primary-text);
 	border: 1px solid var(--line);
 	flex-shrink: 0;
 }

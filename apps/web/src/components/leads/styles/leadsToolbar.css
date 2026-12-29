@@ -12,7 +12,7 @@
 	padding: 1px 8px;
 	border-radius: 9999px;
 	background: var(--paper-soft);
-	color: var(--primary);
+	color: var(--primary-text);
 	border: 1px solid var(--line);
 	display: inline-flex;
 	align-items: center;
@@ -42,7 +42,7 @@
 
 .leads-more-menu-btn:hover {
 	border-color: var(--primary);
-	color: var(--primary);
+	color: var(--primary-text);
 	background: var(--paper-soft);
 }
 
@@ -82,7 +82,7 @@
 
 .leads-more-menu-item:hover {
 	background: var(--paper-soft);
-	color: var(--primary);
+	color: var(--primary-text);
 }
 
 /* ========================================================================== */

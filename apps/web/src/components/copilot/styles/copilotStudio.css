@@ -99,7 +99,7 @@
   background-color: var(--primary-soft, rgba(15, 118, 110, 0.12));
   border: 1px solid var(--primary, rgba(15, 118, 110, 0.3));
   display: flex; align-items: center; justify-content: center;
-  color: var(--primary); flex-shrink: 0;
+  color: var(--primary-text); flex-shrink: 0;
 }
 .copilot-studio-title-box { min-width: 0; }
 .copilot-studio-title-row { display: flex; align-items: center; gap: 8px; }

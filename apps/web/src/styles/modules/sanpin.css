@@ -12,8 +12,8 @@
 	flex-direction: column;
 	gap: 0.65rem;
 	padding: 0.85rem 1.15rem;
-	background: var(--paper, #ffffff);
-	color: var(--ink, #1e293b);
+	background: var(--paper);
+	color: var(--ink);
 	border-radius: 8px;
 	min-height: 80vh;
 	box-sizing: border-box;
@@ -21,8 +21,8 @@
 
 [data-theme="dark"] .sanpin-container,
 .dark .sanpin-container {
-	background: var(--paper-strong, #0f172a);
-	color: var(--ink, #f8fafc);
+	background: var(--paper-strong);
+	color: var(--ink);
 }
 
 /* Header & Title Area */
@@ -66,20 +66,13 @@
 	gap: 0.35rem;
 	font-size: 0.725rem;
 	font-weight: 600;
-	background: rgba(16, 185, 129, 0.12);
-	color: #059669;
+	background: var(--ok-bg);
+	color: var(--ok-fg);
 	padding: 0.2rem 0.55rem;
 	border-radius: 6px;
-	border: 1px solid rgba(16, 185, 129, 0.3);
+	border: 1px solid color-mix(in srgb, var(--ok-fg) 30%, transparent);
 	height: 26px;
 	box-sizing: border-box;
-}
-
-[data-theme="dark"] .sanpin-badge-gov,
-.dark .sanpin-badge-gov {
-	background: rgba(16, 185, 129, 0.2);
-	color: #34d399;
-	border-color: rgba(52, 211, 153, 0.3);
 }
 
 .sanpin-badge-quality {
@@ -88,20 +81,13 @@
 	gap: 0.35rem;
 	font-size: 0.725rem;
 	font-weight: 600;
-	background: rgba(13, 148, 136, 0.1);
-	color: var(--teal, #0d9488);
+	background: var(--teal-surface);
+	color: var(--teal-text);
 	padding: 0.2rem 0.6rem;
 	border-radius: 6px;
-	border: 1px solid rgba(13, 148, 136, 0.25);
+	border: 1px solid color-mix(in srgb, var(--teal-text) 25%, transparent);
 	height: 26px;
 	box-sizing: border-box;
-}
-
-[data-theme="dark"] .sanpin-badge-quality,
-.dark .sanpin-badge-quality {
-	background: var(--primary-soft, rgba(13, 148, 136, 0.15));
-	color: var(--primary, #0d9488);
-	border-color: var(--primary, rgba(13, 148, 136, 0.3));
 }
 
 /* Header Action Strip: Single Row, Strict 32px Height, 8px Radius */
@@ -160,16 +146,16 @@
 }
 
 .sanpin-period-btn.active {
-	background: var(--paper, #ffffff);
-	color: var(--teal, #0d9488);
+	background: var(--paper);
+	color: var(--primary-text);
 	font-weight: 700;
 	box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
 }
 
 [data-theme="dark"] .sanpin-period-btn.active,
 .dark .sanpin-period-btn.active {
-	background: var(--paper-strong, #0f172a);
-	color: var(--primary, #0d9488);
+	background: var(--paper-strong);
+	color: var(--primary-text);
 	box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
 }
 
@@ -185,9 +171,9 @@
 	font-size: 0.8125rem;
 	font-weight: 700;
 	border-radius: 8px;
-	border: 1px solid var(--teal, #0d9488);
-	background: var(--teal, #0d9488);
-	color: #ffffff;
+	border: 1px solid var(--primary);
+	background: var(--primary);
+	color: var(--primary-fg);
 	cursor: pointer;
 	white-space: nowrap;
 	box-shadow: 0 1px 3px rgba(13, 148, 136, 0.25);
@@ -195,24 +181,24 @@
 }
 
 .sanpin-btn-primary-cta:hover {
-	background: #0f766e;
-	border-color: #0f766e;
+	background: var(--primary-hover);
+	border-color: var(--primary-hover);
 	box-shadow: 0 2px 6px rgba(13, 148, 136, 0.35);
 }
 
 [data-theme="dark"] .sanpin-btn-primary-cta,
 [data-theme="night"] .sanpin-btn-primary-cta,
 .dark .sanpin-btn-primary-cta {
-	background: #0d9488;
-	border-color: #0d9488;
-	color: #ffffff;
+	background: var(--primary);
+	border-color: var(--primary);
+	color: var(--primary-fg);
 }
 
 [data-theme="dark"] .sanpin-btn-primary-cta:hover,
 [data-theme="night"] .sanpin-btn-primary-cta:hover,
 .dark .sanpin-btn-primary-cta:hover {
-	background: #14b8a6;
-	border-color: #14b8a6;
+	background: var(--primary-hover);
+	border-color: var(--primary-hover);
 }
 
 /* Secondary CTA: Print for Rospotrebnadzor */
@@ -228,17 +214,17 @@
 	font-weight: 600;
 	border-radius: 8px;
 	border: 1px solid var(--line, #cbd5e1);
-	background: var(--paper-soft, #f8fafc);
-	color: var(--ink, #1e293b);
+	background: var(--paper-soft);
+	color: var(--ink);
 	cursor: pointer;
 	white-space: nowrap;
 	transition: all 0.15s ease;
 }
 
 .sanpin-btn-export-cta:hover {
-	background: var(--paper-soft, #f1f5f9);
-	border-color: var(--teal, #0d9488);
-	color: var(--teal, #0d9488);
+	background: var(--paper-soft);
+	border-color: var(--primary);
+	color: var(--primary-text);
 }
 
 [data-theme="dark"] .sanpin-btn-export-cta,
@@ -251,8 +237,8 @@
 [data-theme="dark"] .sanpin-btn-export-cta:hover,
 .dark .sanpin-btn-export-cta:hover {
 	background: var(--paper);
-	border-color: var(--primary, #0d9488);
-	color: var(--primary, #0d9488);
+	border-color: var(--primary);
+	color: var(--primary-text);
 }
 
 /* Options Button */
@@ -426,8 +412,8 @@
 
 [data-theme="dark"] .sanpin-bottom-sheet,
 .dark .sanpin-bottom-sheet {
-	background: #0f172a;
-	border-top-color: #334155;
+	background: var(--paper-strong);
+	border-top-color: var(--line);
 	box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.5);
 }
 
@@ -435,14 +421,14 @@
 	width: 36px;
 	height: 5px;
 	border-radius: 9999px;
-	background: var(--line, #cbd5e1);
+	background: var(--line-strong, var(--line));
 	margin: 0 auto 0.35rem;
 	flex-shrink: 0;
 }
 
 [data-theme="dark"] .sanpin-bottom-sheet-handle,
 .dark .sanpin-bottom-sheet-handle {
-	background: #475569;
+	background: var(--line-strong);
 }
 
 .sanpin-bottom-sheet-item {
@@ -453,9 +439,9 @@
 	min-height: 48px;
 	padding: 0.75rem 1rem;
 	border-radius: 12px;
-	border: 1px solid var(--line, #e2e8f0);
-	background: var(--paper-soft, #f8fafc);
-	color: var(--ink, #0f172a);
+	border: 1px solid var(--line);
+	background: var(--paper-soft);
+	color: var(--ink);
 	font-size: 0.875rem;
 	font-weight: 600;
 	text-align: left;
@@ -465,16 +451,16 @@
 
 [data-theme="dark"] .sanpin-bottom-sheet-item,
 .dark .sanpin-bottom-sheet-item {
-	background: #1e293b;
-	border-color: #334155;
-	color: #f8fafc;
+	background: var(--paper-soft);
+	border-color: var(--line);
+	color: var(--ink);
 }
 
 .sanpin-bottom-sheet-item:hover,
 .sanpin-bottom-sheet-item:active {
-	background: var(--teal, #0d9488);
-	color: #ffffff;
-	border-color: var(--teal, #0d9488);
+	background: var(--primary);
+	color: var(--primary-fg);
+	border-color: var(--primary);
 }
 
 @keyframes sanpinBackdropFadeIn {

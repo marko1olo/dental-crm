@@ -96,7 +96,7 @@
 
 	.dente-diagnostic-tabs .dente-segmented-bar [role="tab"][aria-selected="true"] {
 		background: var(--paper);
-		color: var(--primary);
+		color: var(--primary-text);
 		box-shadow: var(--shadow-xs, 0 1px 2px rgba(0, 0, 0, 0.08));
 	}
 }

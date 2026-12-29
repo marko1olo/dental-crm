@@ -77,7 +77,7 @@
 
 .leads-mobile-seg-btn.is-active .leads-mobile-seg-count {
 	background: var(--paper-soft);
-	color: var(--primary);
+	color: var(--primary-text);
 }
 
 .leads-mobile-sla-alert {
