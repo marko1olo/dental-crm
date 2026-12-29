@@ -8,7 +8,7 @@
  *
  * Reverse-engineered & adapted from DenCT core/volume3DPreset.ts.
  * Wave 138 Implementation. 100% pure TypeScript, zero DOM/WASM/VTK dependencies.
- * Standards: Russian Form 043/u, Mandates 8d #7, 8e, 8n (100% Zero Emojis).
+ * Standards: Clinical A4 Protocol, Mandates 8d #7, 8e, 8n (100% Zero Emojis).
  * ═══════════════════════════════════════════════════════════════════════════
  */
 
@@ -414,10 +414,10 @@ export function createVolume3DStyleConfig(
 	});
 }
 
-// ── Official Form 043/u A4 Clinical Protocol Generator ────────────
+// ── Clinical A4 Protocol Generator ────────────────────────────────
 
 /**
- * Formats a formal Russian Form 043/u A4 clinical protocol for 3D Volume Rendering.
+ * Formats a clinical Russian A4 protocol for 3D Volume Rendering.
  * Strictly ZERO emojis per Mandate 8d item 7.
  *
  * @param config Active 3D volume style configuration
@@ -464,7 +464,7 @@ export function formatVolume3DVisualizationA4Report(
 
 	lines.push("═══════════════════════════════════════════════════════════════════════════");
 	lines.push("          МИНИСТЕРСТВО ЗДРАВООХРАНЕНИЯ РОССИЙСКОЙ ФЕДЕРАЦИИ");
-	lines.push("           МЕДИЦИНСКАЯ КАРТА СТОМАТОЛОГИЧЕСКОГО ПАЦИЕНТА (ФОРМА 043/У)");
+	lines.push("                              МЕДКАРТА ПРИЁМА");
 	lines.push("     ПРОТОКОЛ 3D ОБЪЕМНОЙ ВИЗУАЛИЗАЦИИ ТОМОГРАММЫ (VOLUME RENDERING)");
 	lines.push("═══════════════════════════════════════════════════════════════════════════");
 	lines.push("");

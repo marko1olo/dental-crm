@@ -8,7 +8,7 @@
  *  3. Piecewise-linear opacity ramps for bone, tooth, endo, soft-tissue, airway, x-ray-mip.
  *  4. Ray-marching ray count & recommended step budget evaluation.
  *  5. Style configuration generation with defaults & overrides.
- *  6. Russian Form 043/u A4 3D rendering protocol generation & strict 0 emojis audit.
+ *  6. Clinical Russian A4 3D rendering protocol generation & strict 0 emojis audit (043/u purged).
  * ═══════════════════════════════════════════════════════════════════════════
  */
 
@@ -260,9 +260,9 @@ describe("Wave 138: CBCT 3D Volume Presets & Transfer Function Engine", () => {
 		});
 	});
 
-	// ── 6. Official Russian Form 043/u A4 Protocol Formatting ────────
+	// ── 6. Clinical Russian A4 Protocol Formatting ──────────────────
 
-	describe("6. Russian Form 043/u A4 Protocol & Strict 0 Emojis Audit", () => {
+	describe("6. Clinical Russian A4 Protocol & Strict 0 Emojis Audit", () => {
 		it("formats complete medical report and contains strictly 0 emojis", () => {
 			const config = createVolume3DStyleConfig("ct-bone", "medium");
 			const report = formatVolume3DVisualizationA4Report(config, {
@@ -276,7 +276,9 @@ describe("Wave 138: CBCT 3D Volume Presets & Transfer Function Engine", () => {
 
 			// Clinical contents verification
 			assert.ok(report.includes("МИНИСТЕРСТВО ЗДРАВООХРАНЕНИЯ РОССИЙСКОЙ ФЕДЕРАЦИИ"));
-			assert.ok(report.includes("ФОРМА 043/У"));
+			assert.ok(report.includes("МЕДКАРТА ПРИЁМА"));
+			assert.equal(/043\s*\/\s*[уУuU]/.test(report), false);
+			assert.equal(/стоматологического\s+пациента/i.test(report), false);
 			assert.ok(report.includes("ПРОТОКОЛ 3D ОБЪЕМНОЙ ВИЗУАЛИЗАЦИИ ТОМОГРАММЫ"));
 			assert.ok(report.includes("Ковалев Андрей Николаевич"));
 			assert.ok(report.includes("КТ-2026-0912"));
@@ -292,7 +294,7 @@ describe("Wave 138: CBCT 3D Volume Presets & Transfer Function Engine", () => {
 			assert.equal(
 				emojiRegex.test(report),
 				false,
-				"Form 043/u 3D visualization protocol MUST contain strictly 0 emojis",
+				"Clinical 3D visualization protocol MUST contain strictly 0 emojis",
 			);
 		});
 	});

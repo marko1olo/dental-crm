@@ -327,7 +327,7 @@ export function slicePlaneBVH(
 	return segs;
 }
 
-// ── 5. Regulatory Russian Form 043/u A4 Clinical Protocol ─────────────────
+// ── 5. Clinical A4 Reconstruction Protocol ────────────────────────────────
 
 export const archDetectAndSlicingReportParamsSchema = z.object({
 	patientFullName: z.string().min(1),
@@ -366,7 +366,7 @@ export type ArchDetectAndSlicingReportParams = z.infer<typeof archDetectAndSlici
 
 /**
  * Formats a formal A4 clinical protocol for dental arch curve detection,
- * VOI crop box parameters, and mesh BVH slicing for Form 043/u.
+ * VOI crop box parameters, and mesh BVH slicing.
  * Strictly 0 cartoon emojis per Mandate 8d point 7.
  */
 export function formatArchDetectAndSlicingA4Report(
@@ -392,7 +392,7 @@ export function formatArchDetectAndSlicingA4Report(
 		"--------------------------------------------------------------------------------",
 		"1. ПАСПОРТНАЯ ЧАСТЬ И СВЕДЕНИЯ ОБ ИССЛЕДОВАНИИ:",
 		`Пациент: ${params.patientFullName}${dob}`,
-		`Медицинская карта стоматологического больного: ${card}`,
+		`Медкарта приёма: ${card}`,
 		`Дата и время реконструкции: ${params.studyDate}`,
 		`Врач-рентгенолог / Лечащий врач: ${params.doctorFullName}`,
 		`Зона исследования: ${jawText}`,

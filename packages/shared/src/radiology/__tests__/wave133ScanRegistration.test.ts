@@ -13,7 +13,7 @@
  * 5. Möller–Trumbore ray-triangle picking: direct hit, outside miss, pickMeshRay with indexed & soup mesh
  * 6. PCA tooth shape analysis: elongated ellipsoid along Z -> principal axis aligns with Z (|axis[2]| > 0.98)
  * 7. Prosthetically-driven implant setup: virtual wax-up -> platform position and BL/MD angles (mandible & maxilla)
- * 8. Form 043/u A4 registration protocol formatting & strict 0 emoji audit (Mandate 8d #7)
+ * 8. Clinical A4 registration protocol formatting & strict 0 emoji audit (043/u purged, Mandate 8d #7)
  * ═══════════════════════════════════════════════════════════════════════════
  */
 
@@ -507,9 +507,9 @@ describe("Wave 133: 3D Scan Registration & Tooth Setup Engine", () => {
 		});
 	});
 
-	// ── 8. Form 043/u A4 Clinical Protocol & Zero Emoji Law ────────
+	// ── 8. Clinical A4 Protocol & Zero Emoji Law ──────────────────
 
-	describe("8. Form 043/u A4 Protocol & 0 Emoji Law (Mandate 8d #7)", () => {
+	describe("8. Clinical A4 Protocol & 0 Emoji Law (Mandate 8d #7)", () => {
 		it("formats full A4 protocol with clinical verdict and transform matrix", () => {
 			const mockCrown: CrownImplantSuggestion = {
 				position: [12.4, 5.2, 14.8],
@@ -534,6 +534,9 @@ describe("Wave 133: 3D Scan Registration & Tooth Setup Engine", () => {
 			});
 
 			assert.ok(protocol.includes("КЛИНИКА ДЕНТА-ЛЮКС"));
+			assert.ok(protocol.includes("Медкарта приёма"));
+			assert.equal(/043\s*\/\s*[уУuU]/.test(protocol), false);
+			assert.equal(/стоматологического\s+больного/i.test(protocol), false);
 			assert.ok(protocol.includes("Барабаш С.В."));
 			assert.ok(protocol.includes("д-р Смирнов А.П."));
 			assert.ok(protocol.includes("Зуб FDI 46"));

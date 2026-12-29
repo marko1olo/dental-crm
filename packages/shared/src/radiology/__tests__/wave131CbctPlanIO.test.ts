@@ -9,7 +9,7 @@
  *    - NaN / Infinity injection rejection & coordinate sanitization
  *    - Invalid FDI tooth numbers (11..48 verification)
  * 3. Active DICOM StudyInstanceUID & PatientId mismatch detection
- * 4. Regulatory Form 043/u A4 protocol generation with strict 0 emojis audit (Mandate 8d)
+ * 4. Clinical A4 surgical protocol generation with strict 0 emojis audit (043/u purged, Mandate 8d)
  * ═══════════════════════════════════════════════════════════════════════════
  */
 
@@ -452,14 +452,16 @@ describe("Wave 131: CBCT Surgical Plan Persistence & Case IO Engine", () => {
 		});
 	});
 
-	// ── 5. Form 043/u A4 Protocol Generation & 0 Emojis Audit ──────
-
-	describe("5. Form 043/u A4 Protocol Generation & Strict 0 Emojis Audit", () => {
-		it("generates comprehensive, well-structured Form 043/u A4 protocol", () => {
+	// ── 5. Clinical A4 Protocol Generation & 0 Emojis Audit ────────
+	describe("5. Clinical A4 Protocol Generation & Strict 0 Emojis Audit", () => {
+		it("generates comprehensive clinical A4 protocol without Form 043/u code", () => {
 			const protocol = formatSurgicalPlanForm043A4Protocol(referencePlan);
 
 			// Title & metadata
 			assert.ok(protocol.includes("РЕГЛАМЕНТНЫЙ ХИРУРГИЧЕСКИЙ ПРОТОКОЛ ПЛАНИРОВАНИЯ ИМПЛАНТАЦИИ"));
+			assert.ok(protocol.includes("МЕДКАРТА ПРИЁМА"));
+			assert.equal(/043\s*\/\s*[уУuU]/.test(protocol), false);
+			assert.equal(/стоматологического\s+больного/i.test(protocol), false);
 			assert.ok(protocol.includes("PAT-043-9821"));
 			assert.ok(protocol.includes("DOC-KUZNETSOV-M"));
 			assert.ok(protocol.includes(referencePlan.studyInstanceUID!));
@@ -509,7 +511,7 @@ describe("Wave 131: CBCT Surgical Plan Persistence & Case IO Engine", () => {
 			assert.strictEqual(
 				hasEmoji,
 				false,
-				"Mandate 8d item 7 violation: Form 043/u clinical protocol must strictly contain ZERO cartoon emojis!",
+				"Mandate 8d item 7 violation: clinical surgical protocol must strictly contain ZERO cartoon emojis!",
 			);
 		});
 

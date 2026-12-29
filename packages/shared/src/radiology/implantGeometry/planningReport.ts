@@ -2,7 +2,7 @@
  * ═══════════════════════════════════════════════════════════════════════════
  * CLINICAL CBCT 3D IMPLANT GEOMETRY — SURGICAL PLANNING REPORT (LAYER 3)
  * ═══════════════════════════════════════════════════════════════════════════
- * Official Russian A4 surgical implant protocol (Form 043/u, Star standards):
+ * Clinical Russian A4 surgical implant protocol (outpatient record, Star standards):
  * - Passport data, implant dimensions & coordinates
  * - 3D safety margins, Misch bone classification & drilling recommendations
  * - Clean plain-text formatting, zero emojis (Mandate 8d)
@@ -51,17 +51,17 @@ export function formatImplantPlanningReportA4(input: ImplantPlanningReportInput)
 	const lines: string[] = [
 		"================================================================================",
 		"РЕГЛАМЕНТНЫЙ ХИРУРГИЧЕСКИЙ ПРОТОКОЛ ПЛАНИРОВАНИЯ ИМПЛАНТАЦИИ",
-		"(КЛКТ 3D, МЕДИЦИНСКАЯ КАРТА СТОМАТОЛОГИЧЕСКОГО БОЛЬНОГО ФОРМА 043/У, СТАР)",
+		"(КЛКТ 3D, МЕДКАРТА ПРИЁМА, СТАР)",
 		"================================================================================",
 		`Медицинская организация            : ${clinicName}`,
 		`Дата формирования протокола        : ${studyDate}`,
 		"",
 		"--------------------------------------------------------------------------------",
-		"1. ПАСПОРТНАЯ ЧАСТЬ И АМБУЛАТОРНАЯ КАРТА (ФОРМА 043/У)",
+		"1. ПАСПОРТНАЯ ЧАСТЬ И МЕДКАРТА ПРИЁМА",
 		"--------------------------------------------------------------------------------",
 		`ФИО Пациента                       : ${patientName}`,
 		`Дата рождения                      : ${birthDate}`,
-		`Номер медицинской карты (043/у)    : ${medRecord}`,
+		`Номер медкарты приёма              : ${medRecord}`,
 		`Лечащий хирург-имплантолог         : ${doctorName}`,
 		"",
 		"--------------------------------------------------------------------------------",

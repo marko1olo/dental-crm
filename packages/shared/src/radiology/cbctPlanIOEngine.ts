@@ -8,7 +8,7 @@
  * - Memory protection: caps on implants (100), canal points (2000), arch points (200)
  * - Coordinate sanitization: drops/filters NaN and Infinity injections
  * - DICOM StudyInstanceUID & PatientId mismatch detection against active viewer context
- * - Official Form 043/u A4 clinical implantology protocol (Strictly 0 emojis, Mandate 8d)
+ * - Clinical A4 implantology protocol (Strictly 0 emojis, Mandate 8d)
  *
  * 100% pure TypeScript, zero DOM/VTK dependencies, 100% unit-testable.
  * ═══════════════════════════════════════════════════════════════════════════
@@ -451,20 +451,20 @@ export function parseAndSanitizePlanCase(
 	};
 }
 
-// ── Official Form 043/u A4 Protocol Generation ─────────────────
+// ── Clinical A4 Protocol Generation ────────────────────────────
 
 const f1 = (n: number): string => n.toFixed(1);
 const f2 = (n: number): string => n.toFixed(2);
 const f3 = (n: number): string => n.toFixed(3);
 
 /**
- * Generates an official clinical Form 043/u A4 surgical implant planning protocol.
+ * Generates a clinical A4 surgical implant planning protocol.
  * Conforms strictly to Mandate 8d item 7: STRICTLY 0 CARTOON EMOJIS.
  */
 export function formatSurgicalPlanForm043A4Protocol(plan: PlanCase): string {
 	const lines: string[] = [
 		"================================================================================",
-		"РЕГЛАМЕНТНЫЙ ХИРУРГИЧЕСКИЙ ПРОТОКОЛ ПЛАНИРОВАНИЯ ИМПЛАНТАЦИИ (ФОРМА 043/У)",
+		"РЕГЛАМЕНТНЫЙ ХИРУРГИЧЕСКИЙ ПРОТОКОЛ ПЛАНИРОВАНИЯ ИМПЛАНТАЦИИ (МЕДКАРТА ПРИЁМА)",
 		"КЛИНИЧЕСКИЙ ПЛАН ОПЕРАЦИИ ДЕНТАЛЬНОЙ ИМПЛАНТАЦИИ ПО ДАННЫМ КЛКТ",
 		"================================================================================",
 		`Версия схемы плана                : Ревизия ${plan.version}`,

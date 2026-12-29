@@ -11,7 +11,7 @@
  * - Sirona: 12-bit unsigned (0..4095) slice unpacking with transparent gzip decompression
  * - Morita: JmVolumeVersion=1 marker, XML length, 36-byte CArray3D block,
  *   linear slope/intercept calibration, and sentinel -32768 -> -1000 HU (Air) replacement
- * - Official Form 043/u A4 clinical protocol generator (Strictly 0 emojis, Mandate 8d)
+ * - Clinical A4 protocol generator (Strictly 0 emojis, Mandate 8d)
  *
  * 100% pure TypeScript, zero DOM/VTK dependencies, 100% unit-testable.
  * ═══════════════════════════════════════════════════════════════════════════
@@ -533,10 +533,10 @@ export function parseOneVolumeBinary(
 	};
 }
 
-// ── Official Form 043/u A4 Protocol Formatter ──────────────────
+// ── Clinical A4 Protocol Formatter ─────────────────────────────
 
 /**
- * Formats official A4 clinical protocol of hardware volume import for Dental Outpatient Record (Form 043/u).
+ * Formats a clinical A4 protocol of hardware volume import for the Dental Outpatient Record.
  * Strictly 0 emojis (Mandate 8d, p. 7).
  */
 export function formatNativeVolumeA4Protocol(
@@ -548,7 +548,7 @@ export function formatNativeVolumeA4Protocol(
 		"================================================================================",
 	);
 	lines.push("ПРОТОКОЛ АППАРАТНОГО ИМПОРТА ТОМОГРАММЫ (КЛКТ / CBCT)");
-	lines.push("МЕДИЦИНСКАЯ КАРТА СТОМАТОЛОГИЧЕСКОГО ПАЦИЕНТА (ФОРМА 043/У)");
+	lines.push("МЕДКАРТА ПРИЁМА");
 	lines.push(
 		"================================================================================",
 	);
@@ -643,7 +643,7 @@ export function formatNativeVolumeA4Protocol(
 	);
 	lines.push("Томографический объем успешно верифицирован и допущен к клиническому");
 	lines.push("планированию дентальной имплантации, панорамной реконструкции (CPR)");
-	lines.push("и формированию навигационных хирургических шаблонов по форме 043/у.");
+	lines.push("и формированию навигационных хирургических шаблонов в медкарте приёма.");
 	lines.push("");
 	lines.push(
 		"Врач-стоматолог / Рентгенолог: ____________________ / ____________________ /",

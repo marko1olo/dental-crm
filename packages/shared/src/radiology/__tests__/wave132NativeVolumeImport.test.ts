@@ -10,7 +10,7 @@
  *    uint16 to int16 sample conversion, axis and voxel limit enforcement
  * 4. Morita OneVolume binary container parsing: JmVolumeVersion=1 marker, XML length, 36-byte block,
  *    slope/intercept calibration, background sentinel -32768 -> -1000 HU replacement
- * 5. Official Form 043/u A4 clinical protocol generation with strict 0 emojis audit (Mandate 8d)
+ * 5. Clinical A4 protocol generation with strict 0 emojis audit (043/u purged, Mandate 8d)
  * 6. Zod schema validation: nativeVolumeMetadataSchema & parsedNativeVolumeSchema
  * ═══════════════════════════════════════════════════════════════════════════
  */
@@ -481,8 +481,8 @@ describe("Wave 132: Clinical CBCT Native Volume Import Engine", () => {
 		});
 	});
 
-	// ── 5. Official Form 043/u A4 Protocol Tests ──────────────────
-	describe("Regulatory Form 043/u A4 Protocol (formatNativeVolumeA4Protocol)", () => {
+	// ── 5. Clinical A4 Protocol Tests ──────────────────────────────
+	describe("Clinical A4 Protocol (formatNativeVolumeA4Protocol)", () => {
 		const sampleMetadata: NativeVolumeMetadata = {
 			manufacturer: "Sirona",
 			modality: "CBCT",
@@ -498,11 +498,15 @@ describe("Wave 132: Clinical CBCT Native Volume Import Engine", () => {
 			warnings: ["Проведена цифровая калибровка диапазона HU"],
 		};
 
-		it("generates complete Russian Form 043/u protocol with all required clinical sections", () => {
+		it("generates complete Russian clinical protocol without Form 043/u code", () => {
 			const text = formatNativeVolumeA4Protocol(sampleMetadata);
 
 			assert.ok(text.includes("ПРОТОКОЛ АППАРАТНОГО ИМПОРТА ТОМОГРАММЫ (КЛКТ / CBCT)"));
-			assert.ok(text.includes("МЕДИЦИНСКАЯ КАРТА СТОМАТОЛОГИЧЕСКОГО ПАЦИЕНТА (ФОРМА 043/У)"));
+			assert.ok(text.includes("МЕДКАРТА ПРИЁМА"));
+			assert.ok(text.includes("в медкарте приёма."));
+			assert.equal(/043\s*\/\s*[уУuU]/.test(text), false);
+			assert.equal(/по\s+форме\s+043/i.test(text), false);
+			assert.equal(/стоматологического\s+пациента/i.test(text), false);
 			assert.ok(text.includes("Sirona Dental Systems (GALILEOS CBCT)"));
 			assert.ok(text.includes("КЛКТ (Конусно-лучевая компьютерная томография)"));
 			assert.ok(text.includes("ВОЛКОВ^АРТЕМ"));

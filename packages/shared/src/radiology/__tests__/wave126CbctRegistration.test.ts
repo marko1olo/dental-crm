@@ -425,6 +425,9 @@ describe("Wave 126: CBCT <-> Intraoral Scan Registration & ICP Engine", () => {
       );
 
       assert.ok(report.includes("ПРОТОКОЛ СОПОСТАВЛЕНИЯ КЛКТ И ОПТИЧЕСКОГО ИНТРАОРАЛЬНОГО СКАНИРОВАНИЯ"));
+      assert.ok(report.includes("Медкарта приёма"));
+      assert.equal(/043\s*\/\s*[уУuU]/.test(report), false);
+      assert.equal(/стоматологического\s+больного/i.test(report), false);
       assert.ok(report.includes("Смирнова Е.А."));
       assert.ok(report.includes("Барабаш С.В."));
       assert.ok(report.includes("0.3420 мм"));

@@ -8,7 +8,7 @@
  *  3. Polygonal mesh slicing with BVH pruning vs brute-force baseline (cubes & planes).
  *  4. Heuristic automatic dental arch detection on synthetic 1200 HU axial CBCT slab.
  *  5. Edge cases: empty volume fallback (null), degenerate volumes, high noise.
- *  6. Regulatory Form 043/u A4 clinical protocol formatting & strict 0 emojis audit.
+ *  6. Clinical A4 reconstruction protocol formatting & strict 0 emojis audit (043/u purged).
  * ═══════════════════════════════════════════════════════════════════════════
  */
 
@@ -374,8 +374,8 @@ describe("Wave 136: CBCT Auto Arch Detection & BVH Mesh Slicing Engine", () => {
 		});
 	});
 
-	// ── 5. Form 043/u A4 Clinical Protocol & Strict 0 Emoji Law ───────────
-	describe("5. Regulatory Form 043/u A4 Report & Zero Emoji Audit (Mandate 8d #7)", () => {
+	// ── 5. Clinical A4 Reconstruction Protocol & Strict 0 Emoji Law ──────
+	describe("5. Clinical A4 Reconstruction Report & Zero Emoji Audit (Mandate 8d #7)", () => {
 		const sampleReportData = {
 			patientFullName: "Соколова Анна Михайловна",
 			birthDate: "14.06.1985",
@@ -425,6 +425,8 @@ describe("Wave 136: CBCT Auto Arch Detection & BVH Mesh Slicing Engine", () => {
 			const report = formatArchDetectAndSlicingA4Report(sampleReportData);
 			assert.ok(report.includes("КЛИНИЧЕСКИЙ ПРОТОКОЛ РЕКОНСТРУКЦИИ КЛКТ"));
 			assert.ok(report.includes("МЕДИЦИНСКАЯ КАРТА СТОМАТОЛОГИЧЕСКОГО ПАЦИЕНТА"));
+			assert.ok(report.includes("Медкарта приёма:"));
+			assert.equal(/стоматологического\s+больного/i.test(report), false);
 			assert.equal(report.includes("043/"), false);
 			assert.equal(report.includes("804н"), false);
 			assert.ok(report.includes("Соколова Анна Михайловна"));
@@ -451,12 +453,12 @@ describe("Wave 136: CBCT Auto Arch Detection & BVH Mesh Slicing Engine", () => {
 			assert.strictEqual(
 				emojiPattern.test(report),
 				false,
-				"Form 043/u report must strictly contain ZERO cartoon emojis per Mandate 8d #7",
+				"Clinical reconstruction report must strictly contain ZERO cartoon emojis per Mandate 8d #7",
 			);
 			assert.strictEqual(
 				pictographicPattern.test(report),
 				false,
-				"Form 043/u report must strictly contain ZERO extended pictographs",
+				"Clinical reconstruction report must strictly contain ZERO extended pictographs",
 			);
 		});
 	});

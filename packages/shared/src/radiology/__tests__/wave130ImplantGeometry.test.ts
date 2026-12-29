@@ -7,7 +7,7 @@
  * 2. Radial profiling (chamfer, neck microthreads, body macrothreads, apical taper/dome)
  * 3. 3D Safety zone clearance evaluator (IAN canal >= 2.0 mm, adjacent tooth >= 1.5 mm, cortical >= 1.0 mm)
  * 4. DenCT clinical arch-frame axis projection & resection polygon slicing
- * 5. Official Russian clinical A4 surgical implant protocol (Form 043/u, 0 emojis by Mandate 8d)
+ * 5. Clinical Russian A4 surgical implant protocol (043/u purged, 0 emojis by Mandate 8d)
  * ═══════════════════════════════════════════════════════════════════════════
  */
 
@@ -469,6 +469,10 @@ describe("Wave 130: CBCT 3D Implant Geometry & Mesh Generator Engine", () => {
 
 			// Header & Patient passport
 			assert.ok(report.includes("РЕГЛАМЕНТНЫЙ ХИРУРГИЧЕСКИЙ ПРОТОКОЛ ПЛАНИРОВАНИЯ ИМПЛАНТАЦИИ"));
+			assert.ok(report.includes("МЕДКАРТА ПРИЁМА"));
+			assert.ok(report.includes("Номер медкарты приёма"));
+			assert.equal(/043\s*\/\s*[уУuU]/.test(report), false);
+			assert.equal(/стоматологического\s+больного/i.test(report), false);
 			assert.ok(report.includes("Ковалев Андрей Дмитриевич"));
 			assert.ok(report.includes("043-У-2026/89"));
 			assert.ok(report.includes("Д-р Кузнецов М.С."));

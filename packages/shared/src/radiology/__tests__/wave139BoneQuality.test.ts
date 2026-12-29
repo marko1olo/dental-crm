@@ -281,8 +281,8 @@ describe("Wave 139: CBCT Bone Quality & Osteotomy Assessment Engine", () => {
 		});
 	});
 
-	// ── 6. Form 043/u A4 Protocol & Strict 0 Emojis Audit ──────
-	describe("6. Russian Medical Form 043/u A4 Protocol & Mandate 8d Emoji Audit", () => {
+	// ── 6. Clinical A4 Protocol & Strict 0 Emojis Audit ────────
+	describe("6. Clinical A4 Protocol & Mandate 8d Emoji Audit", () => {
 		it("formats comprehensive clinical protocol with zero emojis", () => {
 			const sampleAssessment = {
 				implantId: "IMP-46-STRAUMANN",
@@ -305,7 +305,8 @@ describe("Wave 139: CBCT Bone Quality & Osteotomy Assessment Engine", () => {
 
 			// Check presence of required clinical sections
 			assert.ok(protocol.includes("ПРОТОКОЛ ПЛАНИРОВАНИЯ ОСТЕОТОМИИ"));
-			assert.ok(protocol.includes("ВКЛАДЫШ В ЭМК") || protocol.includes("ФОРМА 043/У"));
+			assert.ok(protocol.includes("ВКЛАДЫШ В ЭМК"));
+			assert.equal(/043\s*\/\s*[уУuU]/.test(protocol), false);
 			assert.ok(protocol.includes("Зуб 46"));
 			assert.ok(protocol.includes("IMP-46-STRAUMANN"));
 			assert.ok(protocol.includes("Класс D2"));
@@ -321,7 +322,7 @@ describe("Wave 139: CBCT Bone Quality & Osteotomy Assessment Engine", () => {
 			assert.equal(
 				EMOJI_REGEX.test(protocol),
 				false,
-				"Form 043/u protocol must NOT contain any emojis per Mandate 8d #7",
+				"Clinical bone quality protocol must NOT contain any emojis per Mandate 8d #7",
 			);
 		});
 	});

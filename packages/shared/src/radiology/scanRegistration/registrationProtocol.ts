@@ -1,6 +1,6 @@
 /**
  * ═══════════════════════════════════════════════════════════════════════════
- * CLINICAL REGISTRATION PROTOCOL GENERATORS (FORM 043/u) — (LAYER 2)
+ * CLINICAL REGISTRATION PROTOCOL GENERATORS — (LAYER 2)
  * ═══════════════════════════════════════════════════════════════════════════
  * Formal Russian medical protocols for optical intraoral scan to CBCT
  * registration, prosthetic tooth setup, and surgical guide fabrication.
@@ -16,7 +16,7 @@ import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd } from "../../time/clinicTim
 
 /**
  * Formats an official A4 medical protocol of optical scan registration and
- * prosthetically-driven implant placement for Form 043/u.
+ * prosthetically-driven implant placement.
  * Strictly zero emojis (Mandate 8d #7), 100% formal clinical terminology.
  */
 export function formatScanRegistrationA4Protocol(
@@ -68,7 +68,7 @@ export function formatScanRegistrationA4Protocol(
 		`Лечащий врач           : ${doctor}`,
 		`Дата планирования      : ${date}`,
 		`Анатомическая зона     : ${toothStr}`,
-		"Стандарт протокола     : Медицинская карта стоматологического больного (Форма 043/у)",
+		"Стандарт протокола     : Медкарта приёма",
 		"",
 		"--------------------------------------------------------------------------------",
 		"1. МАТЕМАТИЧЕСКИЕ ПАРАМЕТРЫ РЕГИСТРАЦИИ (KABSCH / HORN UNIT-QUATERNION)",
@@ -172,7 +172,7 @@ export function formatRegistrationA4Protocol(
 		`Пациент: ${pName}`,
 		`Лечащий врач: ${dName}`,
 		`Дата формирования: ${getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE)}`,
-		"Стандарт протокола: Форма 043/у / Предоперационное 3D-планирование",
+		"Стандарт протокола: Медкарта приёма / Предоперационное 3D-планирование",
 		"",
 		"--------------------------------------------------------------------------------",
 		"1. ПАРАМЕТРЫ РЕГИСТРАЦИИ И АЛГОРИТМИЧЕСКИЙ АНАЛИЗ",

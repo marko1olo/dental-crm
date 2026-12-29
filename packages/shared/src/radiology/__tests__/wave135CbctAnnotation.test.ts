@@ -220,7 +220,9 @@ describe("Wave 135: CBCT 2D/3D Annotation Layer & 3D Volume Preset Engine", () =
 		});
 
 		assert.ok(report.includes("ПРОТОКОЛ РЕНТГЕНОМОРФОМЕТРИЧЕСКИХ ИЗМЕРЕНИЙ"));
-		assert.ok(report.includes("Форма 043/у"));
+		assert.ok(report.includes("Медкарта приёма"));
+		assert.equal(/043\s*\/\s*[уУuU]/.test(report), false);
+		assert.equal(/стоматологического\s+больного/i.test(report), false);
 		assert.ok(report.includes("Алексеев Алексей Алексеевич"));
 		assert.ok(report.includes("Ширина гребня 1.6"));
 		assert.ok(report.includes("Костная ткань"));

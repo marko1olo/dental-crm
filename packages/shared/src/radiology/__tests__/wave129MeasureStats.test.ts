@@ -7,7 +7,7 @@
  * 2. 3D Polygon area and perimeter (Newell's Stokes theorem for flat & inclined planes)
  * 3. Continuous HU line profile sampling with trilinear voxel interpolation
  * 4. Population HU mathematical statistics (mean, stdDev, median, min, max, Misch D1–D4)
- * 5. Official A4 clinical measurement protocol (Format 043/у, 0 emojis by Mandate 8d)
+ * 5. Clinical A4 measurement protocol (043/u purged, 0 emojis by Mandate 8d)
  * ═══════════════════════════════════════════════════════════════════════════
  */
 
@@ -381,6 +381,9 @@ describe("Wave 129: CBCT Measure Stats & HU Density Profile Engine", () => {
 
 			// Header checks
 			assert.ok(report.includes("ПРОТОКОЛ РЕНТГЕНОМОРФОМЕТРИЧЕСКИХ И ДЕНСИТОМЕТРИЧЕСКИХ ИЗМЕРЕНИЙ КЛКТ"));
+			assert.ok(report.includes("Медкарта приёма"));
+			assert.equal(/043\s*\/\s*[уУuU]/.test(report), false);
+			assert.equal(/стоматологического\s+больного/i.test(report), false);
 			assert.ok(report.includes("Иванов Иван Сергеевич"));
 			assert.ok(report.includes("Д-р Смирнов А.В."));
 			assert.ok(report.includes("зуба 36"));

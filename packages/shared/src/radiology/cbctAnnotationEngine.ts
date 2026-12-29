@@ -11,7 +11,7 @@
  * - 3D Volume Rendering (VR) Transfer Function Presets: Bone, Tooth, Endo, SoftTissue,
  *   Airway, MIP_Translucent (X-Ray see-through attenuation).
  * - Multi-color transfer function stop generator (grayscale, cool, warm, spectral, inverted).
- * - Official A4 clinical measurement protocol generation for Form 043/u (Strictly 0 emojis, Mandate 8d).
+ * - Clinical A4 measurement protocol generation (Strictly 0 emojis, Mandate 8d).
  *
  * 100% pure TypeScript, zero DOM/Cornerstone/VTK dependencies, 100% unit-testable.
  * ═══════════════════════════════════════════════════════════════════════════
@@ -558,7 +558,7 @@ export function createAnnotationMeasure(params: CreateAnnotationParams): Annotat
 	return annotationMeasureSchema.parse(item);
 }
 
-// ── 8. Form 043/u Official Measurement Protocol (Mandate 8d, Strictly 0 Emojis) ──
+// ── 8. Clinical A4 Measurement Protocol (Mandate 8d, Strictly 0 Emojis) ──
 
 export interface AnnotationReportInput {
 	patientName?: string | undefined;
@@ -584,7 +584,7 @@ function isClinical3DVolumePresetKey(
 }
 
 /**
- * Generates an official Form 043/u radiology measurement report.
+ * Generates a clinical A4 radiology measurement report.
  * Strictly 0 cartoon emojis adhering to Mandate 8d, item 7.
  */
 export function formatAnnotationReportForm043A4(input: AnnotationReportInput): string {
@@ -607,7 +607,7 @@ export function formatAnnotationReportForm043A4(input: AnnotationReportInput): s
 	const lines: string[] = [
 		"================================================================================",
 		"        ПРОТОКОЛ РЕНТГЕНОМОРФОМЕТРИЧЕСКИХ ИЗМЕРЕНИЙ И 2D/3D АННОТАЦИЙ КЛКТ",
-		"        (Медицинская документация: Форма 043/у, СанПиН 2.6.1.1192-03)",
+		"        (Медкарта приёма, СанПиН 2.6.1.1192-03)",
 		"================================================================================",
 		"",
 		"1. ПАСПОРТНАЯ И ДИАГНОСТИЧЕСКАЯ ИНФОРМАЦИЯ",
