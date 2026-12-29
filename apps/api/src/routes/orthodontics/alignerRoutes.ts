@@ -169,17 +169,28 @@ export function registerAlignerRoutes(app: FastifyInstance, prefix = "/api/ortho
 					);
 			}
 
-			const billing = await linkOrthoServiceToBillingSafely({
-				organizationId: orgId,
-				patientId,
-				visitId: body.visitId,
-				serviceCode: resolvedPrice.serviceCode,
-				serviceName: resolvedPrice.serviceName,
-				priceRub: resolvedPrice.priceRub,
-				priceKopecks: resolvedPrice.priceKopecks,
-				tx,
-				logger: request.log,
-			});
+			const billing =
+				resolvedPrice.priceKopecks !== null
+					? await linkOrthoServiceToBillingSafely({
+							organizationId: orgId,
+							patientId,
+							visitId: body.visitId,
+							serviceCode: resolvedPrice.serviceCode,
+							serviceName: resolvedPrice.serviceName,
+							priceRub: resolvedPrice.priceRub ?? undefined,
+							priceKopecks: resolvedPrice.priceKopecks,
+							tx,
+							logger: request.log,
+						})
+					: {
+							serviceAdded: false,
+							serviceCode: resolvedPrice.serviceCode,
+							serviceName: resolvedPrice.serviceName,
+							priceRub: null,
+							priceKopecks: null,
+							amountKopecks: null,
+							requiresManualPricing: true,
+						};
 
 			return {
 				success: true,

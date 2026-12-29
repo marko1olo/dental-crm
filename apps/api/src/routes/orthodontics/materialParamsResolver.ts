@@ -1,4 +1,3 @@
-import { rublesToKopecks } from "@dental/shared";
 import type { TenantDb } from "../../db/rls.js";
 import type { deductOrthoMaterialsSchema } from "./types.js";
 import { resolveOrthoMaterialCost } from "./orthoPricelistResolver.js";
@@ -59,8 +58,8 @@ export async function resolveMaterialParams(
 		fallbackCostRub = 450;
 	}
 
-	let unitCostRub = fallbackCostRub;
-	let unitCostKopecks = BigInt(rublesToKopecks(fallbackCostRub));
+	let unitCostRub = 0;
+	let unitCostKopecks = 0n;
 
 	if (organizationId) {
 		const resolved = await resolveOrthoMaterialCost({

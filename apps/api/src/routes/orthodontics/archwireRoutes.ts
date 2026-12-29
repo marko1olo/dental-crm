@@ -233,17 +233,28 @@ export function registerArchwireRoutes(app: FastifyInstance, prefix = "/api/orth
 				}
 			}
 
-			const billingRes = await linkOrthoServiceToBillingSafely({
-				organizationId: orgId,
-				patientId,
-				visitId: body.visitId,
-				serviceCode: resolvedPrice.serviceCode,
-				serviceName: resolvedPrice.serviceName,
-				priceRub: resolvedPrice.priceRub,
-				priceKopecks: resolvedPrice.priceKopecks,
-				tx,
-				logger: request.log,
-			});
+			const billingRes =
+				resolvedPrice.priceKopecks !== null
+					? await linkOrthoServiceToBillingSafely({
+							organizationId: orgId,
+							patientId,
+							visitId: body.visitId,
+							serviceCode: resolvedPrice.serviceCode,
+							serviceName: resolvedPrice.serviceName,
+							priceRub: resolvedPrice.priceRub ?? undefined,
+							priceKopecks: resolvedPrice.priceKopecks,
+							tx,
+							logger: request.log,
+						})
+					: {
+							serviceAdded: false,
+							serviceCode: resolvedPrice.serviceCode,
+							serviceName: resolvedPrice.serviceName,
+							priceRub: null,
+							priceKopecks: null,
+							amountKopecks: null,
+							requiresManualPricing: true,
+						};
 
 			return {
 				success: true,

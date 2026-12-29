@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { and, asc, eq, notInArray } from "drizzle-orm";
+import { and, asc, eq, inArray, notInArray, or, sql } from "drizzle-orm";
 import { kopecksToRubles, resolveValidIanaTimeZone, rublesToKopecks, sumKopecks } from "@dental/shared";
 import { DEFAULT_CLINIC_TIMEZONE, getClinicWallClockParts } from "@dental/shared/time/clinicTime";
 import type { TenantDb } from "../../../../db/rls.js";
@@ -7,6 +7,7 @@ import {
 	invoiceItems,
 	patientInvoices,
 	patients,
+	serviceCatalogItems,
 	treatmentPlanItemsNew,
 } from "../../../../db/schema.js";
 import { clinicTimeZone } from "../../../../services/reports/managerReports/timezone.js";
@@ -149,6 +150,42 @@ export async function createInvoiceForApprovedPlan(
 	const itemsToInsert: Array<typeof invoiceItems.$inferInsert> = [];
 
 	if (planItems.length > 0) {
+		const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+		const nonUuidCodes = Array.from(
+			new Set(
+				planItems
+					.map((it) => it.priceId?.trim().toUpperCase())
+					.filter((code): code is string => Boolean(code && !uuidPattern.test(code))),
+			),
+		);
+		const catalogIdByCode = new Map<string, string>();
+		if (nonUuidCodes.length > 0) {
+			const matchedCatalogRows = await tx
+				.select({
+					id: serviceCatalogItems.id,
+					code: serviceCatalogItems.code,
+					order804nCode: serviceCatalogItems.order804nCode,
+				})
+				.from(serviceCatalogItems)
+				.where(
+					and(
+						eq(serviceCatalogItems.organizationId, organizationId),
+						eq(serviceCatalogItems.isActive, true),
+						or(
+							inArray(sql`upper(btrim(${serviceCatalogItems.code}))`, nonUuidCodes),
+							inArray(sql`upper(btrim(${serviceCatalogItems.order804nCode}))`, nonUuidCodes),
+						),
+					),
+				)
+				.orderBy(asc(serviceCatalogItems.id));
+			for (const row of matchedCatalogRows) {
+				const codeKey = row.code.trim().toUpperCase();
+				if (codeKey && !catalogIdByCode.has(codeKey)) catalogIdByCode.set(codeKey, row.id);
+				const orderKey = row.order804nCode?.trim().toUpperCase();
+				if (orderKey && !catalogIdByCode.has(orderKey)) catalogIdByCode.set(orderKey, row.id);
+			}
+		}
+
 		let sumOfLineDiscountsKopecks = 0;
 		const rawLineData = planItems.map((it) => {
 			const qty = Math.max(1, it.quantity || 1);
@@ -217,14 +254,18 @@ export async function createInvoiceForApprovedPlan(
 
 			const itemId = randomUUID();
 
+			const rawPriceId = line.it.priceId?.trim() || "";
+			const resolvedPriceListItemId = uuidPattern.test(rawPriceId)
+				? rawPriceId
+				: rawPriceId
+					? (catalogIdByCode.get(rawPriceId.toUpperCase()) ?? null)
+					: null;
+
 			itemsToInsert.push({
 				id: itemId,
 				organizationId,
 				invoiceId,
-				priceListItemId:
-					line.it.priceId && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(line.it.priceId)
-						? line.it.priceId
-						: null,
+				priceListItemId: resolvedPriceListItemId,
 				name: line.it.name || "Стоматологическая услуга плана лечения",
 				quantity: String(line.qty),
 				unitPriceKopecks: BigInt(line.unitPriceKopecks),

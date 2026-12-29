@@ -359,56 +359,151 @@ export interface CatalogItemLike {
 	readonly serviceCode?: string | null | undefined;
 	readonly code?: string | null | undefined;
 	readonly code804n?: string | null | undefined;
+	readonly order804nCode?: string | null | undefined;
 	readonly active?: boolean | null | undefined;
 	readonly basePriceRub?: number | string | null | undefined;
 	readonly priceRub?: number | string | null | undefined;
+	readonly basePriceKopecks?: bigint | number | string | null | undefined;
+	readonly priceKopecks?: bigint | number | string | null | undefined;
 	readonly [key: string]: unknown;
+}
+
+export interface ResolveServicePriceOptions {
+	readonly isDemoMode?: boolean | undefined;
+}
+
+export interface ResolvedServicePrice {
+	readonly priceKopecks: number;
+	readonly priceRub: number;
+	readonly priceId: string | null;
+	readonly title: string;
+	readonly fromCatalog: boolean;
+	readonly isDraft: boolean;
+	readonly requiresManualPricing: boolean;
+}
+
+function parsePositiveNumber(value: unknown): number | null {
+	if (typeof value === "number") {
+		return Number.isFinite(value) && value > 0 ? value : null;
+	}
+	if (typeof value === "bigint") {
+		return value > 0n ? Number(value) : null;
+	}
+	if (typeof value === "string") {
+		const trimmed = value.replace(",", ".").trim();
+		if (!trimmed) return null;
+		const parsed = Number(trimmed);
+		return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+	}
+	return null;
+}
+
+function extractPositiveCatalogKopecks(row: CatalogItemLike): number | null {
+	const baseRub = parsePositiveNumber(row.basePriceRub);
+	if (baseRub !== null) return rublesToKopecks(baseRub);
+	const priceRub = parsePositiveNumber(row.priceRub);
+	if (priceRub !== null) return rublesToKopecks(priceRub);
+	const priceKop = parsePositiveNumber(row.priceKopecks);
+	if (priceKop !== null) return Math.round(priceKop);
+	const baseKop = parsePositiveNumber(row.basePriceKopecks);
+	if (baseKop !== null) return Math.round(baseKop);
+	return null;
 }
 
 export function resolveServicePriceAgainstCatalog(
 	service: CanonicalDiagnosisService,
 	catalog: readonly CatalogItemLike[] = [],
-) {
-	const extractValidRub = (row: CatalogItemLike, fallback: number): number => {
-		const v1 = row.basePriceRub;
-		if (typeof v1 === "number" && Number.isFinite(v1) && v1 > 0) return v1;
-		if (typeof v1 === "string" && v1.trim()) {
-			const n = Number(v1.replace(",", ".").trim());
-			if (Number.isFinite(n) && n > 0) return n;
-		}
-		const v2 = row.priceRub;
-		if (typeof v2 === "number" && Number.isFinite(v2) && v2 > 0) return v2;
-		if (typeof v2 === "string" && v2.trim()) {
-			const n = Number(v2.replace(",", ".").trim());
-			if (Number.isFinite(n) && n > 0) return n;
-		}
-		return fallback;
-	};
+	options?: ResolveServicePriceOptions,
+): ResolvedServicePrice {
+	const isDemo = options?.isDemoMode === true;
+	let matchedRow: CatalogItemLike | undefined;
+
 	if (Array.isArray(catalog) && catalog.length > 0) {
-		const target = String(service.serviceCode || service.code804n || "").trim().toUpperCase();
-		const byCode = catalog.find((c) => c?.active !== false && [c?.serviceCode, c?.code, c?.code804n].map((x) => String(x || "").trim().toUpperCase()).includes(target));
-		const found = byCode ?? catalog.find((c) => c?.active !== false && String(c?.title || "").toLowerCase().replace(/ё/g, "е").includes(service.title.toLowerCase().replace(/ё/g, "е")));
-		if (found) {
-			const rub = extractValidRub(found, service.defaultPriceRub);
-			return { priceKopecks: rublesToKopecks(rub), priceRub: rub, priceId: found.id ?? null, title: found.title ?? service.title, fromCatalog: true };
+		const targetCode = String(service.serviceCode || service.code804n || "").trim().toUpperCase();
+		const targetTitle = service.title.trim().toLowerCase().replace(/ё/g, "е");
+		const byCode =
+			targetCode.length > 0
+				? catalog.find(
+						(c) =>
+							c?.active !== false &&
+							[c?.serviceCode, c?.code, c?.code804n, c?.order804nCode]
+								.map((x) => String(x || "").trim().toUpperCase())
+								.some((k) => k.length > 0 && k === targetCode),
+					)
+				: undefined;
+		matchedRow =
+			byCode ??
+			(targetTitle.length > 0
+				? catalog.find(
+						(c) =>
+							c?.active !== false &&
+							String(c?.title || "")
+								.trim()
+								.toLowerCase()
+								.replace(/ё/g, "е")
+								.includes(targetTitle),
+					)
+				: undefined);
+
+		if (matchedRow) {
+			const catalogKopecks = extractPositiveCatalogKopecks(matchedRow);
+			if (catalogKopecks !== null) {
+				return {
+					priceKopecks: catalogKopecks,
+					priceRub: kopecksToRubles(catalogKopecks),
+					priceId: matchedRow.id ?? null,
+					title: matchedRow.title ?? service.title,
+					fromCatalog: true,
+					isDraft: false,
+					requiresManualPricing: false,
+				};
+			}
 		}
 	}
-	return { priceKopecks: service.defaultPriceKopecks, priceRub: service.defaultPriceRub, priceId: null, title: service.title, fromCatalog: false };
+
+	if (isDemo) {
+		return {
+			priceKopecks: service.defaultPriceKopecks,
+			priceRub: service.defaultPriceRub,
+			priceId: matchedRow?.id ?? null,
+			title: matchedRow?.title ?? service.title,
+			fromCatalog: false,
+			isDraft: false,
+			requiresManualPricing: false,
+		};
+	}
+
+	return {
+		priceKopecks: 0,
+		priceRub: 0,
+		priceId: matchedRow?.id ?? null,
+		title: matchedRow?.title ?? service.title,
+		fromCatalog: false,
+		isDraft: true,
+		requiresManualPricing: true,
+	};
 }
 
 export function createCustomizedBundle(
 	bundle: CanonicalDiagnosisBundle,
-	options: { toothCode?: string | number | null | undefined; checkedServiceCodes?: readonly string[] | undefined; catalog?: readonly CatalogItemLike[] | undefined } = {},
+	options: {
+		toothCode?: string | number | null | undefined;
+		checkedServiceCodes?: readonly string[] | undefined;
+		catalog?: readonly CatalogItemLike[] | undefined;
+		isDemoMode?: boolean | undefined;
+	} = {},
 ): CustomizedBundleResult {
 	const tooth = options.toothCode !== undefined && options.toothCode !== null ? String(options.toothCode) : null;
 	const checkedSet = options.checkedServiceCodes ? new Set(options.checkedServiceCodes) : null;
+	const resolveOpts = options.isDemoMode !== undefined ? { isDemoMode: options.isDemoMode } : undefined;
 	const items: CustomizedBundleItem[] = bundle.services.map((svc) => {
-		const resolved = resolveServicePriceAgainstCatalog(svc, options.catalog);
+		const resolved = resolveServicePriceAgainstCatalog(svc, options.catalog, resolveOpts);
 		const isChecked = checkedSet !== null ? checkedSet.has(svc.serviceCode) || checkedSet.has(svc.code804n) : svc.requiredByDefault;
 		return {
 			serviceId: svc.id, serviceCode: svc.serviceCode, nomenclatureCode: svc.nomenclatureCode, code804n: svc.code804n,
 			title: resolved.title, priceKopecks: resolved.priceKopecks, priceRub: resolved.priceRub, priceId: resolved.priceId,
 			requiredByDefault: svc.requiredByDefault, checked: isChecked, category: svc.category, toothCode: tooth,
+			fromCatalog: resolved.fromCatalog, isDraft: resolved.isDraft, requiresManualPricing: resolved.requiresManualPricing,
 		};
 	});
 	const checked = items.filter((it) => it.checked);

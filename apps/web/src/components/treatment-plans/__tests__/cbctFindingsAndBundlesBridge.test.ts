@@ -65,11 +65,20 @@ describe("cbctAutoPlanIntegrationBridge — Находки КЛКТ и клин�
 		assert.equal(crownZr.totalPriceRub, 37000);
 	});
 
-	test("calculateBundlePrice рассчитывает стоимость пакета КЛКТ с исключением опций", () => {
-		const breakdown = calculateBundlePrice("sinus_lift_closed_turnkey", ["closed_lift", "bio_oss"]);
+	test("calculateBundlePrice рассчитывает стоимость пакета КЛКТ с исключением опций (demo) и не фейкует в prod", () => {
+		const breakdown = calculateBundlePrice("sinus_lift_closed_turnkey", {
+			selectedItemIds: ["closed_lift", "bio_oss"],
+			isDemoMode: true,
+		});
 		assert.equal(breakdown.totalRub, 32000);
 		assert.equal(breakdown.excludedItems.length, 1);
 		assert.equal(breakdown.excludedItems[0]!.id, "anesthesia");
+
+		const prodBreakdown = calculateBundlePrice("sinus_lift_closed_turnkey", ["closed_lift", "bio_oss"]);
+		assert.equal(prodBreakdown.totalRub, 0);
+		assert.equal(prodBreakdown.catalogTotalRub, null);
+		assert.equal(prodBreakdown.requiresManualPricing, true);
+		assert.equal(prodBreakdown.savingsRub, 0);
 	});
 
 	test("applyClinicalBundleToStages интегрирует открытый синус-лифтинг в хирургический этап", () => {

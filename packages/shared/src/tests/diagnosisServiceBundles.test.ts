@@ -128,17 +128,74 @@ describe("Canonical Diagnosis Service Bundles & 54-FZ 1-Click Checkout Engine", 
 		assert.equal(resolved.priceKopecks, 450000);
 		assert.equal(resolved.title, "Пломба светового отверждения (нанокомпозит)");
 
-		// Fallback when catalog item is inactive or missing
-		const resolvedFallback = resolveServicePriceAgainstCatalog(service, []);
-		assert.equal(resolvedFallback.fromCatalog, false);
-		assert.equal(resolvedFallback.priceId, null);
-		assert.equal(resolvedFallback.priceRub, 5000);
-		assert.equal(resolvedFallback.priceKopecks, 500000);
+		// Day-1 production fallback when catalog item is inactive or missing (no fake prices)
+		const resolvedDay1 = resolveServicePriceAgainstCatalog(service, []);
+		assert.equal(resolvedDay1.fromCatalog, false);
+		assert.equal(resolvedDay1.isDraft, true);
+		assert.equal(resolvedDay1.requiresManualPricing, true);
+		assert.equal(resolvedDay1.priceId, null);
+		assert.equal(resolvedDay1.priceRub, 0);
+		assert.equal(resolvedDay1.priceKopecks, 0);
+
+		// Matching catalog row with 0 / null / invalid price must NOT leak defaultPriceRub in prod
+		const unpricedCatalog = [
+			{ id: "cat_zero", order804nCode: "A16.07.002.010", title: "Пломба без цены", basePriceRub: 0, priceKopecks: 0n, active: true },
+		];
+		const resolvedZero = resolveServicePriceAgainstCatalog(service, unpricedCatalog);
+		assert.equal(resolvedZero.fromCatalog, false);
+		assert.equal(resolvedZero.isDraft, true);
+		assert.equal(resolvedZero.requiresManualPricing, true);
+		assert.equal(resolvedZero.priceId, "cat_zero");
+		assert.equal(resolvedZero.priceRub, 0);
+		assert.equal(resolvedZero.priceKopecks, 0);
+
+		// order804nCode + string comma priceRub / bigint priceKopecks resolve cleanly
+		const byOrderCode = resolveServicePriceAgainstCatalog(service, [
+			{ id: "cat_order", code: "CLINIC-1", order804nCode: "a16.07.002.010", title: "Реставрация", basePriceRub: "4250,50", active: true },
+		]);
+		assert.equal(byOrderCode.fromCatalog, true);
+		assert.equal(byOrderCode.requiresManualPricing, false);
+		assert.equal(byOrderCode.priceId, "cat_order");
+		assert.equal(byOrderCode.priceKopecks, 425050);
+		assert.equal(byOrderCode.priceRub, 4250.5);
+
+		const byBigIntKopecks = resolveServicePriceAgainstCatalog(service, [
+			{ id: "cat_big", code: "A16.07.002.010", title: "Реставрация BigInt", priceKopecks: 510000n, active: true },
+		]);
+		assert.equal(byBigIntKopecks.fromCatalog, true);
+		assert.equal(byBigIntKopecks.priceKopecks, 510000);
+		assert.equal(byBigIntKopecks.priceRub, 5100);
+
+		// Empty serviceCode must not match unrelated catalog item with empty code
+		const emptyCodeSvc = { ...service, serviceCode: "", code804n: "" };
+		const noFalseMatch = resolveServicePriceAgainstCatalog(emptyCodeSvc, [
+			{ id: "cat_empty", code: "", title: "Несвязанная услуга", basePriceRub: 9999, active: true },
+		]);
+		assert.equal(noFalseMatch.fromCatalog, false);
+		assert.equal(noFalseMatch.priceId, null);
+		assert.equal(noFalseMatch.priceKopecks, 0);
+		assert.equal(noFalseMatch.requiresManualPricing, true);
+
+		// Explicit demo mode keeps showcase fallback prices
+		const resolvedDemo = resolveServicePriceAgainstCatalog(service, [], { isDemoMode: true });
+		assert.equal(resolvedDemo.fromCatalog, false);
+		assert.equal(resolvedDemo.isDraft, false);
+		assert.equal(resolvedDemo.requiresManualPricing, false);
+		assert.equal(resolvedDemo.priceId, null);
+		assert.equal(resolvedDemo.priceRub, 5000);
+		assert.equal(resolvedDemo.priceKopecks, 500000);
 	});
 
 	test("createCustomizedBundle supports unchecking services with exact live kopeck calculation", () => {
-		// All checked by default
-		const fullCustom = createCustomizedBundle(CARIES_DIAGNOSIS_BUNDLE, { toothCode: 16 });
+		// Day-1 default (no catalog, no demo flag) returns 0 and requiresManualPricing
+		const day1Custom = createCustomizedBundle(CARIES_DIAGNOSIS_BUNDLE, { toothCode: 16 });
+		assert.equal(day1Custom.checkedCount, 4);
+		assert.equal(day1Custom.totalKopecks, 0);
+		assert.equal(day1Custom.totalRub, 0);
+		assert.ok(day1Custom.items.every((it) => it.fromCatalog === false && it.isDraft === true && it.requiresManualPricing === true));
+
+		// All checked by default in demo showcase mode
+		const fullCustom = createCustomizedBundle(CARIES_DIAGNOSIS_BUNDLE, { toothCode: 16, isDemoMode: true });
 		assert.equal(fullCustom.checkedCount, 4);
 		assert.equal(fullCustom.totalKopecks, 750000);
 		assert.equal(fullCustom.totalRub, 7500);
@@ -147,6 +204,7 @@ describe("Canonical Diagnosis Service Bundles & 54-FZ 1-Click Checkout Engine", 
 		const customized = createCustomizedBundle(CARIES_DIAGNOSIS_BUNDLE, {
 			toothCode: "16",
 			checkedServiceCodes: ["B01.003.004.005", "A16.07.002.010"], // no cofferdam, no polishing
+			isDemoMode: true,
 		});
 
 		assert.equal(customized.checkedCount, 2);
@@ -162,6 +220,7 @@ describe("Canonical Diagnosis Service Bundles & 54-FZ 1-Click Checkout Engine", 
 		const customized = createCustomizedBundle(CARIES_DIAGNOSIS_BUNDLE, {
 			toothCode: "16",
 			checkedServiceCodes: ["B01.003.004.005", "A16.07.002.010"],
+			isDemoMode: true,
 		});
 
 		const exported = exportCustomizedBundleToCashier54Fz(customized, {

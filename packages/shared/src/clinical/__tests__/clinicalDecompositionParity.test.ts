@@ -92,10 +92,20 @@ describe("Clinical Modules Decomposition Parity & Runtime Contract Audit", () =>
 		assert.equal(getDiagnosisBundleByIcd10("K01.1"), EXTRACTION_COMPLEX_DIAGNOSIS_BUNDLE);
 	});
 
-	it("6. Verifies customized bundle unchecking & exact kopecks cashier export", () => {
+	it("6. Verifies customized bundle unchecking, Day-1 zero fallback, & exact kopecks cashier export", () => {
+		const day1 = createCustomizedBundle(CARIES_DIAGNOSIS_BUNDLE, {
+			toothCode: "46",
+			checkedServiceCodes: ["A16.07.002.010", "A16.07.025.001"],
+		});
+		assert.equal(day1.checkedCount, 2);
+		assert.equal(day1.totalKopecks, 0);
+		assert.equal(day1.totalRub, 0);
+		assert.ok(day1.items.every((it) => it.requiresManualPricing === true && it.fromCatalog === false));
+
 		const customized = createCustomizedBundle(CARIES_DIAGNOSIS_BUNDLE, {
 			toothCode: "46",
 			checkedServiceCodes: ["A16.07.002.010", "A16.07.025.001"],
+			isDemoMode: true,
 		});
 		assert.equal(customized.checkedCount, 2);
 		assert.equal(customized.totalKopecks, 550000);

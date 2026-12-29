@@ -123,14 +123,14 @@ export async function syncUpsertPlanLedgerItems(
 	const codeCandidates = [
 		...new Set(
 			items
-				.map((item) => item.priceId)
+				.map((item) => item.priceId?.trim().toUpperCase())
 				.filter((id): id is string => Boolean(id && !UUID_SHAPE.test(id) && id.length > 0)),
 		),
 	];
 	const titleCandidates = [
 		...new Set(
 			items
-				.map((item) => item.name?.trim())
+				.map((item) => item.name?.trim().toLowerCase().replace(/ё/g, "е"))
 				.filter((t): t is string => Boolean(t && t.length > 0)),
 		),
 	];
@@ -140,11 +140,13 @@ export async function syncUpsertPlanLedgerItems(
 		orConditions.push(inArray(serviceCatalogItems.id, priceIdCandidates));
 	}
 	if (codeCandidates.length > 0) {
-		orConditions.push(inArray(serviceCatalogItems.code, codeCandidates));
-		orConditions.push(inArray(serviceCatalogItems.order804nCode, codeCandidates));
+		orConditions.push(inArray(sql`upper(btrim(${serviceCatalogItems.code}))`, codeCandidates));
+		orConditions.push(inArray(sql`upper(btrim(${serviceCatalogItems.order804nCode}))`, codeCandidates));
 	}
 	if (titleCandidates.length > 0) {
-		orConditions.push(inArray(serviceCatalogItems.title, titleCandidates));
+		orConditions.push(
+			inArray(sql`lower(replace(btrim(${serviceCatalogItems.title}), 'ё', 'е'))`, titleCandidates),
+		);
 	}
 
 	const matchedServices = orConditions.length > 0
@@ -167,9 +169,9 @@ export async function syncUpsertPlanLedgerItems(
 	const serviceLookup = new Map<string, string>();
 	for (const svc of matchedServices) {
 		serviceLookup.set(svc.id.toLowerCase(), svc.id);
-		if (svc.code) serviceLookup.set(svc.code.toLowerCase(), svc.id);
-		if (svc.order804nCode) serviceLookup.set(svc.order804nCode.toLowerCase(), svc.id);
-		if (svc.title) serviceLookup.set(svc.title.toLowerCase().trim(), svc.id);
+		if (svc.code) serviceLookup.set(svc.code.trim().toLowerCase(), svc.id);
+		if (svc.order804nCode) serviceLookup.set(svc.order804nCode.trim().toLowerCase(), svc.id);
+		if (svc.title) serviceLookup.set(svc.title.trim().toLowerCase().replace(/ё/g, "е"), svc.id);
 	}
 
 	const knownServiceIds = new Set<string>(matchedServices.map((row) => row.id));
@@ -240,8 +242,8 @@ export async function syncUpsertPlanLedgerItems(
 				: Math.max(0, multiplyKopecksFractional(unitPriceKopNum, item.quantity) - discountKopNum);
 
 		const resolvedServiceId =
-			(item.priceId ? serviceLookup.get(item.priceId.toLowerCase()) : null) ||
-			(item.name ? serviceLookup.get(item.name.trim().toLowerCase()) : null) ||
+			(item.priceId ? serviceLookup.get(item.priceId.trim().toLowerCase()) : null) ||
+			(item.name ? serviceLookup.get(item.name.trim().toLowerCase().replace(/ё/g, "е")) : null) ||
 			(item.priceId && knownServiceIds.has(item.priceId) ? item.priceId : null);
 
 		// DEF-PLAN-02 / Мандат 8bm: Честный Line Total в копейках для treatment_items.priceKopecks (со скидкой)

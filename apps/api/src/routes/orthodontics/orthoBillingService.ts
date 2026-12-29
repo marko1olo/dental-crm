@@ -21,9 +21,10 @@ export interface OrthoBillingResult {
 	invoiceId?: string | undefined;
 	serviceCode: string;
 	serviceName: string;
-	priceRub: number;
-	priceKopecks: number;
-	amountKopecks?: number | undefined;
+	priceRub: number | null;
+	priceKopecks: number | null;
+	amountKopecks?: number | null | undefined;
+	requiresManualPricing?: boolean | undefined;
 	error?: string | undefined;
 }
 

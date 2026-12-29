@@ -1,41 +1,65 @@
 import type { FastifyBaseLogger } from "fastify";
 import { and, eq, ilike, or } from "drizzle-orm";
-import { kopecksToRubles, rublesToKopecks } from "@dental/shared";
+import { isDemoOrganizationId, kopecksToRubles, rublesToKopecks } from "@dental/shared";
 import { withTenantReadCtx, type TenantDb } from "../../db/rls.js";
 import { inventoryItems, serviceCatalogItems } from "../../db/schema.js";
+import { escapeLikePattern } from "../../lib/sqlLike.js";
+import { isDemoShowcaseMode } from "../../security/bypass.js";
 
 export interface ResolvedOrthoServicePrice {
 	serviceId?: string | undefined;
 	serviceCode: string;
 	serviceName: string;
-	priceKopecks: bigint;
-	amountKopecks: bigint;
-	priceRub: number;
+	priceKopecks: bigint | null;
+	amountKopecks: bigint | null;
+	priceRub: number | null;
 	isPricelistMatch: boolean;
+	requiresManualPricing: boolean;
+}
+
+export function isOrthoDemoPricingAllowed(organizationId: string): boolean {
+	return isDemoShowcaseMode() && isDemoOrganizationId(organizationId);
+}
+
+function toPositiveBigIntKopecks(raw: bigint | number | null | undefined): bigint | null {
+	if (typeof raw === "bigint") {
+		return raw > 0n ? raw : null;
+	}
+	if (typeof raw === "number" && Number.isFinite(raw) && raw > 0) {
+		return BigInt(Math.round(raw));
+	}
+	return null;
 }
 
 function resolveServicePriceKopecks(
 	found: { priceKopecks?: bigint | number | null },
 	fallbackPriceRub: number,
-): bigint {
-	const kop = Number(found.priceKopecks ?? 0);
-	if (Number.isFinite(kop) && kop > 0) {
-		return BigInt(Math.round(kop));
+	isDemo: boolean,
+	fallbackPriceKopecks?: bigint | number | undefined,
+): bigint | null {
+	const catalogKop = toPositiveBigIntKopecks(found.priceKopecks);
+	if (catalogKop !== null) {
+		return catalogKop;
 	}
-	return BigInt(rublesToKopecks(fallbackPriceRub));
+	if (isDemo) {
+		return fallbackPriceKopecks !== undefined
+			? BigInt(fallbackPriceKopecks)
+			: BigInt(rublesToKopecks(fallbackPriceRub));
+	}
+	return null;
 }
 
 function resolveInventoryCostKopecks(found: {
 	unitCostKopecks?: bigint | number | null;
 	pricePerUnitKopecks?: bigint | number | null;
 }): bigint {
-	const unitKop = Number(found.unitCostKopecks ?? 0);
-	if (Number.isFinite(unitKop) && unitKop > 0) {
-		return BigInt(Math.round(unitKop));
+	const unitKop = toPositiveBigIntKopecks(found.unitCostKopecks);
+	if (unitKop !== null) {
+		return unitKop;
 	}
-	const priceKop = Number(found.pricePerUnitKopecks ?? 0);
-	if (Number.isFinite(priceKop) && priceKop > 0) {
-		return BigInt(Math.round(priceKop));
+	const priceKop = toPositiveBigIntKopecks(found.pricePerUnitKopecks);
+	if (priceKop !== null) {
+		return priceKop;
 	}
 	return 0n;
 }
@@ -43,7 +67,8 @@ function resolveInventoryCostKopecks(found: {
 /**
  * DEF-ORTHO-02 / DEF-ORTHO-SEV3-01 / Мандат 8bm:
  * Динамический выбор цен процедур ортодонтии из прейскуранта клиники
- * с безопасным фоллбеком и строгим расчетом в целочисленных копейках (BIGINT, amountKopecks).
+ * в целочисленных копейках (BIGINT). Фолбэк на fallbackPriceRub допускается
+ * только при двойном демо-замке (isDemoShowcaseMode && isDemoOrganizationId).
  */
 export async function resolveOrthoServicePrice(params: {
 	organizationId: string;
@@ -64,10 +89,12 @@ export async function resolveOrthoServicePrice(params: {
 		logger,
 	} = params;
 
-	const defaultKopecks =
-		fallbackPriceKopecks !== undefined
+	const isDemo = isOrthoDemoPricingAllowed(organizationId);
+	const defaultKopecks: bigint | null = isDemo
+		? fallbackPriceKopecks !== undefined
 			? BigInt(fallbackPriceKopecks)
-			: BigInt(rublesToKopecks(fallbackPriceRub));
+			: BigInt(rublesToKopecks(fallbackPriceRub))
+		: null;
 
 	try {
 		const runQuery = async (client: TenantDb) =>
@@ -96,16 +123,37 @@ export async function resolveOrthoServicePrice(params: {
 		const [found] = tx ? await runQuery(tx) : await withTenantReadCtx(organizationId, runQuery);
 
 		if (found) {
-			const priceKopecks = resolveServicePriceKopecks(found, fallbackPriceRub);
+			const priceKopecks = resolveServicePriceKopecks(
+				found,
+				fallbackPriceRub,
+				isDemo,
+				fallbackPriceKopecks,
+			);
+			const matchedCode = found.order804nCode || found.code || serviceCode;
+			const matchedName = found.title || defaultServiceName;
+
+			if (priceKopecks !== null) {
+				return {
+					serviceId: found.id,
+					serviceCode: matchedCode,
+					serviceName: matchedName,
+					priceKopecks,
+					amountKopecks: priceKopecks,
+					priceRub: kopecksToRubles(priceKopecks),
+					isPricelistMatch: true,
+					requiresManualPricing: false,
+				};
+			}
 
 			return {
 				serviceId: found.id,
-				serviceCode: found.order804nCode || found.code || serviceCode,
-				serviceName: found.title || defaultServiceName,
-				priceKopecks,
-				amountKopecks: priceKopecks,
-				priceRub: kopecksToRubles(priceKopecks),
-				isPricelistMatch: true,
+				serviceCode: matchedCode,
+				serviceName: matchedName,
+				priceKopecks: null,
+				amountKopecks: null,
+				priceRub: null,
+				isPricelistMatch: false,
+				requiresManualPricing: true,
 			};
 		}
 	} catch (err) {
@@ -119,8 +167,9 @@ export async function resolveOrthoServicePrice(params: {
 		serviceName: defaultServiceName,
 		priceKopecks: defaultKopecks,
 		amountKopecks: defaultKopecks,
-		priceRub: kopecksToRubles(defaultKopecks),
+		priceRub: defaultKopecks !== null ? kopecksToRubles(defaultKopecks) : null,
 		isPricelistMatch: false,
+		requiresManualPricing: defaultKopecks === null,
 	};
 }
 
@@ -134,7 +183,8 @@ export interface ResolvedOrthoMaterialCost {
 /**
  * DEF-ORTHO-02 / DEF-ORTHO-SEV3-01 / Мандат 8bm:
  * Динамический выбор стоимости материала ортодонтии из складских остатков клиники
- * с расчетом в копейках unitCostKopecks (BIGINT).
+ * с расчетом в копейках unitCostKopecks (BIGINT). Фолбэк допускается только
+ * в демо-витрине (isDemoShowcaseMode && isDemoOrganizationId).
  */
 export async function resolveOrthoMaterialCost(params: {
 	organizationId: string;
@@ -153,10 +203,12 @@ export async function resolveOrthoMaterialCost(params: {
 		logger,
 	} = params;
 
-	const defaultKopecks =
-		fallbackCostKopecks !== undefined
+	const isDemo = isOrthoDemoPricingAllowed(organizationId);
+	const defaultKopecks = isDemo
+		? fallbackCostKopecks !== undefined
 			? BigInt(fallbackCostKopecks)
-			: BigInt(rublesToKopecks(fallbackCostRub));
+			: BigInt(rublesToKopecks(fallbackCostRub))
+		: 0n;
 
 	const trimmedPattern = itemNamePattern.trim();
 	if (!trimmedPattern) {
@@ -169,6 +221,7 @@ export async function resolveOrthoMaterialCost(params: {
 	}
 
 	try {
+		const escapedPattern = escapeLikePattern(trimmedPattern);
 		const runQuery = async (client: TenantDb) =>
 			client
 				.select({
@@ -180,7 +233,7 @@ export async function resolveOrthoMaterialCost(params: {
 				.where(
 					and(
 						eq(inventoryItems.organizationId, organizationId),
-						ilike(inventoryItems.name, `%${trimmedPattern}%`),
+						ilike(inventoryItems.name, `%${escapedPattern}%`),
 					),
 				)
 				.orderBy(inventoryItems.id)

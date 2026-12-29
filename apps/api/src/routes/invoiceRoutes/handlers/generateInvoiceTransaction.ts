@@ -4,7 +4,10 @@ import { and, asc, eq } from "drizzle-orm";
 import { withTenantWriteCtx } from "../../../db/rls.js";
 import { invoiceItems, patientInvoices } from "../../../db/schema/billing.js";
 import { treatmentItems, treatmentPlans } from "../../../db/schema/clinical.js";
-import { buildTreatmentItemsToInsert } from "../invoiceCalculationHelpers.js";
+import {
+	buildTreatmentItemsToInsert,
+	findCatalogRowByServiceOrCode,
+} from "../invoiceCalculationHelpers.js";
 import type {
 	CatalogRow,
 	GenerateInvoiceFromPlanBody,
@@ -82,10 +85,13 @@ export async function executeGenerateInvoiceTransaction(params: {
 			}
 
 			// [SEV-1.3] Вставка строк счёта в invoiceItems для полного соответствия ст. 4.7 54-ФЗ
-			const invoiceItemsToInsert = validationReport.items.map((it) => {
-				const matchingCatalog = catalogRows.find(
-					(c) => (it.code804n.length > 0 && c.code === it.code804n) || c.id === it.suggested804nAnalogue?.serviceId,
-				);
+			const invoiceItemsToInsert = validationReport.items.map((it, idx) => {
+				const reqItem = data.items[idx];
+				const matchingCatalog = findCatalogRowByServiceOrCode(catalogRows, {
+					serviceId: reqItem?.serviceId,
+					code804n: it.code804n,
+					suggestedServiceId: it.suggested804nAnalogue?.serviceId,
+				});
 				const rawQty = parseStrictFiniteNumber(it.quantity);
 				const qty = rawQty !== null && rawQty > 0 ? rawQty : 1;
 				const rawUnitPriceKop = parseStrictFiniteNumber(it.effectiveUnitPriceKopecks);

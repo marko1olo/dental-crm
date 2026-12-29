@@ -55,6 +55,9 @@ export interface CustomizedBundleItem {
 	readonly checked: boolean;
 	readonly category: string;
 	readonly toothCode: string | null;
+	readonly fromCatalog?: boolean | undefined;
+	readonly isDraft?: boolean | undefined;
+	readonly requiresManualPricing?: boolean | undefined;
 }
 
 export interface CustomizedBundleResult {

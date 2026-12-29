@@ -8,6 +8,25 @@ import type {
 	TreatmentPlanItemRow,
 } from "../types.js";
 
+export function findCatalogRowByServiceOrCode(
+	catalogRows: readonly CatalogRow[],
+	params: {
+		serviceId?: string | null | undefined;
+		code804n?: string | null | undefined;
+		suggestedServiceId?: string | null | undefined;
+	},
+): CatalogRow | undefined {
+	const normalizedCode = params.code804n?.trim().toUpperCase() ?? "";
+	return catalogRows.find((c) => {
+		if (params.serviceId && c.id === params.serviceId) return true;
+		if (params.suggestedServiceId && c.id === params.suggestedServiceId) return true;
+		if (!normalizedCode) return false;
+		const rowCode = c.code?.trim().toUpperCase() ?? "";
+		const rowOrderCode = c.order804nCode?.trim().toUpperCase() ?? "";
+		return rowCode === normalizedCode || rowOrderCode === normalizedCode;
+	});
+}
+
 export function buildTreatmentItemsToInsert(params: {
 	validationReportItems: ReturnType<typeof validatePlanToInvoice>["items"];
 	reqItems: GenerateInvoiceItemInput[];
@@ -30,12 +49,23 @@ export function buildTreatmentItemsToInsert(params: {
 	} = params;
 
 	return validationReportItems.map((it, idx) => {
-		const matchingCatalog = catalogRows.find(
-			(c) => (it.code804n.length > 0 && c.code === it.code804n) || c.id === it.suggested804nAnalogue?.serviceId,
-		);
 		const reqItem = reqItems[idx];
+		const matchingCatalog = findCatalogRowByServiceOrCode(catalogRows, {
+			serviceId: reqItem?.serviceId,
+			code804n: it.code804n,
+			suggestedServiceId: it.suggested804nAnalogue?.serviceId,
+		});
 		const matchingDbPlanItem = targetPlanDbItems.find((pi) => {
-			if (reqItem?.serviceId && pi.priceId?.startsWith(reqItem.serviceId)) return true;
+			if (
+				reqItem?.serviceId &&
+				pi.priceId &&
+				(pi.priceId === reqItem.serviceId ||
+					pi.priceId.startsWith(`${reqItem.serviceId}::`) ||
+					pi.priceId.startsWith(`${reqItem.serviceId}:`) ||
+					pi.priceId.startsWith(`${reqItem.serviceId}_`))
+			) {
+				return true;
+			}
 			if (it.nameRu && pi.priceId?.includes(it.nameRu)) return true;
 			if (
 				it.toothNumber !== null &&

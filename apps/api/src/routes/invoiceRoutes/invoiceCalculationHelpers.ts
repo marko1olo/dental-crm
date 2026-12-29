@@ -17,4 +17,7 @@ export {
 	formatCanonicalInvoiceNumber,
 	formatInvoiceNumber,
 } from "./helpers/invoiceNumberFormatHelper.js";
-export { buildTreatmentItemsToInsert } from "./helpers/invoiceItemsDbBuilder.js";
+export {
+	buildTreatmentItemsToInsert,
+	findCatalogRowByServiceOrCode,
+} from "./helpers/invoiceItemsDbBuilder.js";

@@ -6,6 +6,7 @@ import type {
 	TreatmentPlanItemRow,
 	TreatmentPlanRow,
 } from "../types.js";
+import { findCatalogRowByServiceOrCode } from "./invoiceItemsDbBuilder.js";
 import { resolvePlanDiscount, resolvePlanPrice } from "./planPriceDiscountResolver.js";
 
 export function buildPlanItemsForValidation(params: {
@@ -28,11 +29,10 @@ export function buildPlanItemsForValidation(params: {
 	} = params;
 
 	return items.map((it, idx) => {
-		const matchingCatalog = catalogRows.find(
-			(c) =>
-				(it.serviceId && c.id === it.serviceId) ||
-				(it.code804n && c.code === it.code804n),
-		);
+		const matchingCatalog = findCatalogRowByServiceOrCode(catalogRows, {
+			serviceId: it.serviceId,
+			code804n: it.code804n,
+		});
 
 		const itemServiceId = it.serviceId || it.analogueServiceId;
 		const frozenItem = freezeToken?.frozenPrices?.find((fp) => {
@@ -70,9 +70,9 @@ export function buildPlanItemsForValidation(params: {
 			if (candidateServiceId && pi.priceId) {
 				if (
 					pi.priceId === candidateServiceId ||
+					pi.priceId.startsWith(`${candidateServiceId}::`) ||
 					pi.priceId.startsWith(`${candidateServiceId}:`) ||
-					pi.priceId.startsWith(`${candidateServiceId}_`) ||
-					pi.priceId.startsWith(candidateServiceId)
+					pi.priceId.startsWith(`${candidateServiceId}_`)
 				) {
 					return true;
 				}

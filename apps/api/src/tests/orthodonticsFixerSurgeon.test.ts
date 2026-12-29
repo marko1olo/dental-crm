@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { generateUuidV7 } from "@dental/shared";
+import { DEMO_SHOWCASE_ORG_ID, generateUuidV7 } from "@dental/shared";
 import { parseOrthoData, extractOrthoRecord, calculateNextDate } from "../routes/orthodontics/helpers.js";
 import {
 	archwireChangePayloadSchema,
@@ -106,26 +106,59 @@ describe("Domain 3 Red Team Fixer Surgeon: Orthodontics & Bite Persistence", () 
 		assert.match(nextDate, /^\d{4}-\d{2}-\d{2}$/, "Формат даты обязан быть YYYY-MM-DD (ISO)");
 	});
 
-	it("5. Резолвер цен прейскуранта возвращает копейки BIGINT без потери точности (Мандат 8bm)", async () => {
-		const resolvedPrice = await resolveOrthoServicePrice({
-			organizationId: generateUuidV7(),
-			serviceCode: "A16.07.048.001",
-			defaultServiceName: "Активация брекет-системы и замена ортодонтических дуг (ВЧ + НЧ)",
-			fallbackPriceRub: 4000,
-		});
+	it("5. Резолвер цен прейскуранта возвращает null в проде и fallback строго под двойным демо-замком (Мандат 8bm/8bi)", async () => {
+		const prevDemo = process.env.DENTE_DEMO_MODE;
+		const prevNodeEnv = process.env.NODE_ENV;
+		process.env.DENTE_DEMO_MODE = "1";
+		process.env.NODE_ENV = "test";
+		try {
+			// Non-demo org MUST return null/0n even when DENTE_DEMO_MODE=1
+			const prodPrice = await resolveOrthoServicePrice({
+				organizationId: generateUuidV7(),
+				serviceCode: "A16.07.048.001",
+				defaultServiceName: "Активация брекет-системы и замена ортодонтических дуг (ВЧ + НЧ)",
+				fallbackPriceRub: 4000,
+			});
+			assert.equal(prodPrice.serviceCode, "A16.07.048.001");
+			assert.equal(prodPrice.priceRub, null);
+			assert.equal(prodPrice.priceKopecks, null);
+			assert.equal(prodPrice.amountKopecks, null);
+			assert.equal(prodPrice.isPricelistMatch, false);
+			assert.equal(prodPrice.requiresManualPricing, true);
 
-		assert.equal(resolvedPrice.serviceCode, "A16.07.048.001");
-		assert.equal(resolvedPrice.priceRub, 4000);
-		assert.equal(resolvedPrice.priceKopecks, 400000n, "4000 руб обязаны транслироваться в 400 000 копеек (bigint)");
+			const prodMaterial = await resolveOrthoMaterialCost({
+				organizationId: generateUuidV7(),
+				itemNamePattern: "CuNiTi",
+				fallbackCostRub: 1200,
+			});
+			assert.equal(prodMaterial.unitCostRub, 0);
+			assert.equal(prodMaterial.unitCostKopecks, 0n);
+			assert.equal(prodMaterial.isInventoryMatch, false);
 
-		const resolvedMaterial = await resolveOrthoMaterialCost({
-			organizationId: generateUuidV7(),
-			itemNamePattern: "CuNiTi",
-			fallbackCostRub: 1200,
-		});
+			// Double-locked demo org returns exact BIGINT kopecks fallback when catalog row is absent
+			const demoPrice = await resolveOrthoServicePrice({
+				organizationId: DEMO_SHOWCASE_ORG_ID,
+				serviceCode: "ZZZ.DEMO.ABSENT.001",
+				defaultServiceName: "Демо-активация брекет-системы",
+				fallbackPriceRub: 4000,
+			});
+			assert.equal(demoPrice.priceRub, 4000);
+			assert.equal(demoPrice.priceKopecks, 400000n, "4000 руб обязаны транслироваться в 400 000 копеек (bigint)");
+			assert.equal(demoPrice.isPricelistMatch, false);
+			assert.equal(demoPrice.requiresManualPricing, false);
 
-		assert.equal(resolvedMaterial.unitCostRub, 1200);
-		assert.equal(resolvedMaterial.unitCostKopecks, 120000n, "1200 руб себестоимости обязаны транслироваться в 120 000 копеек (bigint)");
+			const demoMaterial = await resolveOrthoMaterialCost({
+				organizationId: DEMO_SHOWCASE_ORG_ID,
+				itemNamePattern: "ZZZ_DEMO_ABSENT_WIRE",
+				fallbackCostRub: 1200,
+			});
+			assert.equal(demoMaterial.unitCostRub, 1200);
+			assert.equal(demoMaterial.unitCostKopecks, 120000n, "1200 руб себестоимости обязаны транслироваться в 120 000 копеек (bigint)");
+			assert.equal(demoMaterial.isInventoryMatch, false);
+		} finally {
+			if (prevDemo === undefined) delete process.env.DENTE_DEMO_MODE; else process.env.DENTE_DEMO_MODE = prevDemo;
+			if (prevNodeEnv === undefined) delete process.env.NODE_ENV; else process.env.NODE_ENV = prevNodeEnv;
+		}
 	});
 
 	it("6. Расширенные технологические карты BOM для ретейнера (A16.07.046), дуг SS/TMA, эластиков", () => {

@@ -46,7 +46,11 @@ export function createBundlePlanItems(
 			: bundle.defaultTooth
 		: undefined;
 
-	const breakdown = calculateBundlePrice(bundleId, selectedItemIds);
+	const breakdown = calculateBundlePrice(bundleId, {
+		...(selectedItemIds !== undefined ? { selectedItemIds } : {}),
+		...(catalogPricelist !== undefined ? { catalogPricelist } : {}),
+		...(isDemoMode !== undefined ? { isDemoMode } : {}),
+	});
 	const now = Date.now();
 
 	return breakdown.selectedItems.map((item, idx) => {
