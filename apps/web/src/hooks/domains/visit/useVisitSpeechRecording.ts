@@ -14,7 +14,7 @@ import { actionFailureToast } from "../../../lib/panelStateText";
 import { UnifiedAudioClient } from "../../../services/voice/UnifiedAudioClient";
 import { useAppStore } from "../../../store/appStore";
 import { useVisitStore } from "../../../store/visitStore";
-import { logger } from "../../../utils/logger";
+import { clientLogger, logger } from "../../../utils/logger";
 import { preferredSpeechMimeType } from "./helpers";
 import type {
 	UseVisitSpeechRecordingParams,
@@ -245,7 +245,10 @@ export function useVisitSpeechRecording({
 
 		setError(null);
 		setIsVisitDictating(true);
-		client.start().catch(() => {
+		client.start().catch((err: unknown) => {
+			clientLogger.warn("[useVisitSpeechRecording] Failed to start visit dictation", err, {
+				module: "useVisitSpeechRecording",
+			});
 			showToast(
 				actionFailureToast("Операция завершилась ошибкой", null),
 				"error",
@@ -400,7 +403,10 @@ export function useVisitSpeechRecording({
 
 		setError(null);
 		setIsImportDictating(true);
-		client.start().catch(() => {
+		client.start().catch((err: unknown) => {
+			clientLogger.warn("[useVisitSpeechRecording] Failed to start import dictation", err, {
+				module: "useVisitSpeechRecording",
+			});
 			showToast(
 				actionFailureToast("Операция завершилась ошибкой", null),
 				"error",

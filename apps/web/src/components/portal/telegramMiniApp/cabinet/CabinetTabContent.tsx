@@ -30,6 +30,8 @@ export const CabinetTabContent: React.FC<CabinetTabContentProps> = ({ c }) => {
 					onChangeAppointmentFilter={c.setAppointmentFilter}
 					onConfirmAppointment={c.handleConfirmAppointment}
 					onBookNew={() => { c.setActiveTab("booking"); c.triggerHaptic("medium"); }}
+					clinicPhone={c.clinicPhone}
+					clinicAddress={c.clinicAddress}
 					onTriggerHaptic={c.triggerHaptic}
 				/>
 			);

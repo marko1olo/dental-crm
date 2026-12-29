@@ -10,7 +10,7 @@ import {
 	User,
 	X,
 } from "lucide-react";
-import { kopecksToRubles, rublesToKopecks, percentageOfKopecks, splitKopecks } from "@dental/shared";
+import { rublesToKopecks, percentageOfKopecks, splitKopecks } from "@dental/shared";
 import {
 	DEFAULT_CLINIC_TIMEZONE,
 	formatInClinicTz,
@@ -22,6 +22,7 @@ import { DenteEmptyState } from "../../../components/ui/DenteEmptyState";
 import { DenteInput } from "../../../components/ui/DenteInput";
 import { DenteMoney } from "../../../components/ui/DenteMoney";
 import { DenteSegmented } from "../../../components/ui/DenteSegmented";
+import { roundKopecksToWholeRubles } from "../../../components/ui/charts/chartCardDataView";
 import { broadcastPatientDisplayPayload } from "../../../components/photography/presentationSyncProtocol";
 import { useClinicBranding } from "../../../providers/ClinicBrandingProvider";
 import { PatientVisitTimelineStrip } from "./PatientVisitTimelineStrip";
@@ -33,9 +34,6 @@ import type {
 } from "./types";
 
 const NDFL_ANNUAL_CAP_KOPECKS = rublesToKopecks(150000);
-
-const roundKopecksToWholeRubles = (kopecks: number): number =>
-	rublesToKopecks(Math.round(kopecksToRubles(kopecks)));
 
 function isRealCalendarDate(year: number, month: number, day: number): boolean {
 	if (!Number.isInteger(year) || !Number.isInteger(month) || !Number.isInteger(day)) return false;

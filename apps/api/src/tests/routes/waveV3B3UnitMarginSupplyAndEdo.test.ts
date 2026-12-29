@@ -8,6 +8,7 @@ import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import {
 	appointments,
 	chairs,
+	clinicSettingsV2,
 	clinics,
 	dentalLabPartners,
 	doctorCommissions,
@@ -1381,6 +1382,117 @@ describe("Wave V3-B3: Visit Unit Margin, Smart Supply & ЭДО/УПД (DDL 0319,
 			const fracRes = await recomputeVisitUnitEconomics(tx, ORG_A_ID, visitFracId);
 			assert.ok(fracRes);
 			assert.equal(fracRes.payrollCostKopecks, 3_250_000);
+		});
+	});
+
+	test("6. Unconfigured doctor commission MUST NOT fabricate 30% in visit unit economics (defaults to 0 until configured)", async () => {
+		const docUnconfId = fixtureUuid(NS, 110);
+		const apptUnconfId = fixtureUuid(NS, 111);
+		const visitUnconfId = fixtureUuid(NS, 112);
+
+		await withTenantWriteCtx(ORG_A_ID, async (tx) => {
+			await tx
+				.delete(clinicSettingsV2)
+				.where(
+					and(
+						eq(clinicSettingsV2.organizationId, ORG_A_ID),
+						eq(clinicSettingsV2.settingKey, "finance.payroll.default_doctor_commission_percent"),
+					),
+				);
+			await tx.insert(users).values({
+				id: docUnconfId,
+				organizationId: ORG_A_ID,
+				fullName: "Врач Без Ставки Тест",
+				role: "doctor",
+				email: `docunconf_${ORG_A_ID.slice(0, 8)}@dente.test`,
+				isActive: true,
+			});
+
+			const start = new Date(Date.now() - 16 * 60 * 60 * 1000);
+			const end = new Date(start.getTime() + 60 * 60 * 1000);
+			await tx.insert(appointments).values({
+				id: apptUnconfId,
+				organizationId: ORG_A_ID,
+				patientId: PATIENT_A_ID,
+				doctorUserId: docUnconfId,
+				chairId: CHAIR_A_ID,
+				startsAt: start,
+				endsAt: end,
+				status: "completed",
+				isTrainingSandbox: false,
+			});
+			await tx.insert(visits).values({
+				id: visitUnconfId,
+				organizationId: ORG_A_ID,
+				patientId: PATIENT_A_ID,
+				appointmentId: apptUnconfId,
+				status: "signed",
+				isTrainingSandbox: false,
+			});
+			await tx.insert(treatmentItems).values({
+				organizationId: ORG_A_ID,
+				patientId: PATIENT_A_ID,
+				visitId: visitUnconfId,
+				title: "Пломба без настроенной ставки",
+				quantity: "1",
+				priceKopecks: 10_000_000n,
+				unitPriceKopecks: 10_000_000n,
+				discountKopecks: 0n,
+				status: "completed",
+				plannedDoctorUserId: docUnconfId,
+				plannedChairId: CHAIR_A_ID,
+			});
+			await tx.insert(payments).values({
+				organizationId: ORG_A_ID,
+				clinicId: CLINIC_A_ID,
+				patientId: PATIENT_A_ID,
+				visitId: visitUnconfId,
+				amountKopecks: 10_000_000n,
+				method: "cash",
+				status: "paid",
+				paidAt: start,
+			});
+
+			// Neither doctorCommissions nor org default setting exists -> MUST be 0, NEVER 30% (3_000_000)!
+			const unconfRes = await recomputeVisitUnitEconomics(tx, ORG_A_ID, visitUnconfId);
+			assert.ok(unconfRes);
+			assert.equal(unconfRes.payrollCostKopecks, 0);
+			assert.notEqual(unconfRes.payrollCostKopecks, 3_000_000);
+
+			// Explicit org default 25% MUST be respected
+			await tx.insert(clinicSettingsV2).values({
+				organizationId: ORG_A_ID,
+				scopeType: "org",
+				scopeId: ORG_A_ID,
+				settingKey: "finance.payroll.default_doctor_commission_percent",
+				valueJson: 25,
+			});
+			const explicit25 = await recomputeVisitUnitEconomics(tx, ORG_A_ID, visitUnconfId);
+			assert.ok(explicit25);
+			assert.equal(explicit25.payrollCostKopecks, 2_500_000);
+
+			// Explicit org default 0% MUST stay 0 (not treated as falsy/unset)
+			await tx
+				.update(clinicSettingsV2)
+				.set({ valueJson: 0 })
+				.where(
+					and(
+						eq(clinicSettingsV2.organizationId, ORG_A_ID),
+						eq(clinicSettingsV2.settingKey, "finance.payroll.default_doctor_commission_percent"),
+					),
+				);
+			const explicit0 = await recomputeVisitUnitEconomics(tx, ORG_A_ID, visitUnconfId);
+			assert.ok(explicit0);
+			assert.equal(explicit0.payrollCostKopecks, 0);
+
+			await tx
+				.delete(clinicSettingsV2)
+				.where(
+					and(
+						eq(clinicSettingsV2.organizationId, ORG_A_ID),
+						eq(clinicSettingsV2.settingKey, "finance.payroll.default_doctor_commission_percent"),
+					),
+				);
 		});
 	});
 });

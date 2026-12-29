@@ -51,7 +51,6 @@ import { TaskQueueService } from "../tasks/TaskQueueService.js";
 import { SupplyEdoDomainError } from "./supplyEdoErrors.js";
 
 const logger = createApiLogger("unitEconomicsMaterializer");
-const DEFAULT_DOCTOR_COMMISSION_PERCENT = 30;
 let supplyEdoHandlersRegistered = false;
 
 interface ClinicFinanceParams {
@@ -59,7 +58,7 @@ interface ClinicFinanceParams {
 	taxRateBpsOverride?: number | undefined;
 	cardBps?: number | undefined;
 	sbpBps?: number | undefined;
-	defaultDoctorCommissionPercent: number;
+	defaultDoctorCommissionPercent: number | null;
 	discountAllocationModel: "clinic_absorbs" | "shared_proportional" | "doctor_absorbs";
 }
 
@@ -144,9 +143,13 @@ async function loadClinicFinanceParams(
 	const taxRateBpsOverride = parseNumberSetting(resolved.get("finance.tax.rate_bps"));
 	const cardBps = parseNumberSetting(resolved.get("finance.acquiring.card_fee_bps"));
 	const sbpBps = parseNumberSetting(resolved.get("finance.acquiring.sbp_fee_bps"));
-	const defaultCommission =
-		parseNumberSetting(resolved.get("finance.payroll.default_doctor_commission_percent")) ??
-		DEFAULT_DOCTOR_COMMISSION_PERCENT;
+	const rawDefaultCommission = parseNumberSetting(
+		resolved.get("finance.payroll.default_doctor_commission_percent"),
+	);
+	const defaultDoctorCommissionPercent =
+		rawDefaultCommission !== undefined
+			? Math.max(0, Math.min(100, rawDefaultCommission))
+			: null;
 
 	const rawDiscountModel = resolved.get("finance.payroll.discount_allocation_model");
 	const discountModelCandidate = isPlainRecord(rawDiscountModel)
@@ -164,10 +167,7 @@ async function loadClinicFinanceParams(
 		...(taxRateBpsOverride !== undefined ? { taxRateBpsOverride } : {}),
 		...(cardBps !== undefined ? { cardBps } : {}),
 		...(sbpBps !== undefined ? { sbpBps } : {}),
-		defaultDoctorCommissionPercent: Math.max(
-			0,
-			Math.min(100, defaultCommission),
-		),
+		defaultDoctorCommissionPercent,
 		discountAllocationModel,
 	};
 }
@@ -598,8 +598,20 @@ export async function recomputeVisitUnitEconomics(
 			organizationId,
 			doctorUserId,
 			undefined,
-			{ fallbackBasePercent: financeParams.defaultDoctorCommissionPercent },
+			financeParams.defaultDoctorCommissionPercent !== null
+				? { fallbackBasePercent: financeParams.defaultDoctorCommissionPercent }
+				: undefined,
 		);
+		if (
+			!commCtx.rateConfigured &&
+			commCtx.pricelistPercentByCode.size === 0 &&
+			commCtx.pricelistPercentByName.size === 0
+		) {
+			logger.warn(
+				{ organizationId, visitId, doctorUserId },
+				"Doctor commission rate is not configured; unit economics payroll cost defaults to 0 until configured",
+			);
+		}
 
 		if (itemRows.length > 0) {
 			const totalItemsBilled = Math.max(1, grossBilledKopecks);

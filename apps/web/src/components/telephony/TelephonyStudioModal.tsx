@@ -27,6 +27,7 @@ import { useTelephonyStore } from "../../store/telephonyStore";
 import { useUiSurfaceStore } from "../../store/uiSurfaceStore";
 import { isDemoShowcaseMode } from "../../lib/demoMode";
 import { denteClinicalMutationHeaders } from "../../lib/denteRequestHeaders";
+import { clientLogger } from "../../services/logging/clientLogger";
 import { DenteButton } from "../ui/DenteButton";
 import { DenteInput } from "../ui/DenteInput";
 if (typeof document !== "undefined") {
@@ -482,7 +483,11 @@ export const TelephonyStudioModal: React.FC<TelephonyStudioModalProps> = ({
 				}
 				noteTimerRef.current = setTimeout(() => setIsNoteSaved(false), 2500);
 			})
-			.catch(() => {
+			.catch((err: unknown) => {
+				clientLogger.warn("[TelephonyStudioModal] Failed to save call note", err, {
+					module: "TelephonyStudioModal",
+					callId: targetCallId,
+				});
 				setIsNoteSaved(false);
 				showToast("Ошибка сети при сохранении заметки", "error");
 			});

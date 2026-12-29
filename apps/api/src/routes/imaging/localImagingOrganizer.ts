@@ -78,9 +78,12 @@ const localImagingOrganizerLog = createApiLogger("localImagingOrganizer");
 
 export async function organizeLocalImagingSources(
 	input: LocalImagingOrganizerRequest,
-	options: ApiDicomScanOptions = {},
+	options: ApiDicomScanOptions & {
+		statFn?: ((filePath: string) => Promise<{ size: number; mtime: Date }>) | undefined;
+	} = {},
 	organizationId?: string,
 ) {
+	const statFile = options.statFn ?? stat;
 	const fromManualRoot = Boolean(input.rootPaths?.length);
 	const resolvedRoots: string[] = [];
 	if (input.rootPaths?.length) {
@@ -252,7 +255,7 @@ export async function organizeLocalImagingSources(
 				: undefined;
 
 			statPromises.push(
-				stat(fullPath)
+				statFile(fullPath)
 					.then((s) => ({
 						fullPath,
 						entryName,
@@ -262,15 +265,21 @@ export async function organizeLocalImagingSources(
 						role,
 						stats: s,
 					}))
-					.catch(() => ({
-						fullPath,
-						entryName,
-						isModelFileOrArchive,
-						confidence,
-						format,
-						role,
-						stats: null,
-					})),
+					.catch((err: unknown) => {
+						localImagingOrganizerLog.warn(
+							{ err: safeLogError(err), filePath: fullPath },
+							"Local imaging organizer failed to stat file",
+						);
+						return {
+							fullPath,
+							entryName,
+							isModelFileOrArchive,
+							confidence,
+							format,
+							role,
+							stats: null,
+						};
+					}),
 			);
 		}
 

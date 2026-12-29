@@ -120,6 +120,24 @@ const DEFAULT_DEMO_SERVICES: readonly DmsBillableItem[] = [
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+export interface DmsInsurerOption {
+	readonly id: string;
+	readonly shortNameRu: string;
+	readonly key?: string | undefined;
+	readonly fullNameRu?: string | undefined;
+}
+
+export function resolveGuaranteeLetterInsurer(params: {
+	readonly availableInsurers: readonly DmsInsurerOption[];
+	readonly selectedInsurerId: string;
+	readonly isDemo: boolean;
+}): DmsInsurerOption | null {
+	const matched = params.availableInsurers.find((i) => i.id === params.selectedInsurerId);
+	if (matched) return matched;
+	if (!params.isDemo) return null;
+	return params.availableInsurers[0] ?? DMS_INSURANCE_COMPANIES_CATALOG[0] ?? null;
+}
+
 export function useDmsStudioState({
 	isOpen,
 	onClose,
@@ -198,20 +216,8 @@ export function useDmsStudioState({
 
 	const initialLetters: DmsGuaranteeLetter[] = useMemo(() => {
 		if (!isDemo || !patient.fullName || patient.fullName === "Пациент") return [];
-		const fallbackIns = DMS_INSURANCE_COMPANIES_CATALOG[0] ?? {
-			id: "sogaz",
-			shortNameRu: "Согаз",
-			fullNameRu: "Акционерное общество «Страховое общество газовой промышленности»",
-			inn: "7736035485",
-			ogrn: "1027739820921",
-			kpp: "770801001",
-			phone: "8 800 333-08-88",
-			email: "dms@sogaz.ru",
-			websiteUrl: "https://www.sogaz.ru",
-			defaultFranchiseRates: [0, 10, 20, 30],
-			descriptionRu: "Крупнейший страховщик ДМС в РФ.",
-		};
-		const ins = availableInsurers[0] ?? fallbackIns;
+		const ins = availableInsurers[0] ?? DMS_INSURANCE_COMPANIES_CATALOG[0];
+		if (!ins) return [];
 		return [
 			{
 				id: "g-let-1",
@@ -477,20 +483,15 @@ export function useDmsStudioState({
 			showToast("Для прикрепления гарантийного письма выберите пациента", "warning");
 			return;
 		}
-		const fallbackCompany = DMS_INSURANCE_COMPANIES_CATALOG[0] ?? {
-			id: "sogaz",
-			shortNameRu: "Согаз",
-			fullNameRu: "Акционерное общество «Страховое общество газовой промышленности»",
-			inn: "7736035485",
-			ogrn: "1027739820921",
-			kpp: "770801001",
-			phone: "8 800 333-08-88",
-			email: "dms@sogaz.ru",
-			websiteUrl: "https://www.sogaz.ru",
-			defaultFranchiseRates: [0, 10, 20, 30],
-			descriptionRu: "Крупнейший страховщик ДМС в РФ.",
-		};
-		const company = availableInsurers.find((i) => i.id === selectedInsurerId) ?? availableInsurers[0] ?? fallbackCompany;
+		const company = resolveGuaranteeLetterInsurer({
+			availableInsurers,
+			selectedInsurerId,
+			isDemo: isDemoShowcaseMode(),
+		});
+		if (!company) {
+			showToast("Выберите страховую компанию, чтобы прикрепить гарантийное письмо", "warning");
+			return;
+		}
 		if (!Number.isFinite(newLetterLimitRub) || newLetterLimitRub <= 0) {
 			showToast("Укажите положительный лимит покрытия гарантийного письма", "warning");
 			return;

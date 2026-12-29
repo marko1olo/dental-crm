@@ -223,7 +223,10 @@ export function useCbctStudioArchReconstruction({
 					applyCrossSectionsWithFocus(crossSlices);
 				}
 			})
-			.catch(() => {
+			.catch((err: unknown) => {
+				clientLogger.warn("[useCbctStudioArchReconstruction] Worker cross-section series failed, falling back to main thread", err, {
+					module: "useCbctStudioArchReconstruction",
+				});
 				if (!isCancelled) {
 					const crossSlices = generateCrossSectionSlices(vol, state.archCurve, state.crossSectionStepMm, state.crosshairMm.z, {
 						widthMm: 24.0,

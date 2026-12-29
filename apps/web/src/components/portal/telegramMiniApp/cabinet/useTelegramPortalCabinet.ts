@@ -130,6 +130,8 @@ export function useTelegramPortalCabinet(options: UseTelegramPortalCabinetOption
 	const [clinicInn, setClinicInn] = useState<string>("");
 	const [clinicKpp, setClinicKpp] = useState<string>("");
 	const [clinicLicense, setClinicLicense] = useState<string>("");
+	const [clinicPhone, setClinicPhone] = useState<string>("");
+	const [clinicAddress, setClinicAddress] = useState<string>("");
 	const [telegramBotUsername, setTelegramBotUsername] = useState<string | null>(() =>
 		normalizeTelegramBotUsername(propBotUsername),
 	);
@@ -319,6 +321,8 @@ export function useTelegramPortalCabinet(options: UseTelegramPortalCabinetOption
 					if (typeof data.clinic.inn === "string" && data.clinic.inn) setClinicInn(data.clinic.inn);
 					if (typeof data.clinic.kpp === "string" && data.clinic.kpp) setClinicKpp(data.clinic.kpp);
 					if (typeof data.clinic.license === "string" && data.clinic.license) setClinicLicense(data.clinic.license);
+					if (typeof data.clinic.phone === "string" && data.clinic.phone.trim()) setClinicPhone(data.clinic.phone.trim());
+					if (typeof data.clinic.address === "string" && data.clinic.address.trim()) setClinicAddress(data.clinic.address.trim());
 					const resolvedBot = normalizeTelegramBotUsername(
 						(typeof data.clinic.telegramBotUsername === "string" ? data.clinic.telegramBotUsername : undefined) ||
 							(typeof data.clinic.botUsername === "string" ? data.clinic.botUsername : undefined),
@@ -681,6 +685,8 @@ export function useTelegramPortalCabinet(options: UseTelegramPortalCabinetOption
 		clinicInn,
 		clinicKpp,
 		clinicLicense,
+		clinicPhone,
+		clinicAddress,
 		telegramBotUsername,
 		certificateNumber: (() => {
 			const shortId = formatShortEntityCode(propPatientId, 6);

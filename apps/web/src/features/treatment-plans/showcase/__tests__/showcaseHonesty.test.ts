@@ -254,4 +254,32 @@ describe("Treatment plan showcase helpers & UI invariants (08Y-3)", () => {
 		assert.ok(html.includes('data-testid="showcase-tiers-section"'));
 		assert.ok(html.includes("Коррекция пломбы по гарантии"));
 	});
+
+	it("PatientShowcaseStudio rounds fractional monthly payments via shared roundKopecksToWholeRubles", () => {
+		const basePayload = buildShowcasePayloadFromStudio({
+			computedTiers: [],
+			selectedTierId: "optimum",
+			stages: [],
+		});
+		const html = renderToStaticMarkup(
+			React.createElement(PatientShowcaseStudio, {
+				payload: {
+					...basePayload,
+					tiers: [
+						{
+							id: "optimum",
+							title: "Оптимум",
+							description: "Базовый",
+							netTotalKopecks: 500_000,
+							discountKopecks: 0,
+							monthly12mKopecks: 41_667,
+							taxDeduction13Kopecks: 65_000,
+						},
+					],
+				},
+			}),
+		);
+		assert.ok(html.includes("417"));
+		assert.equal(html.includes("416,67"), false);
+	});
 });

@@ -14,6 +14,7 @@ import {
 	FDI_ADULT_TEETH_LOWER,
 	EXPRESS_GUARANTEE_LETTER_PRESETS,
 } from "@dental/shared";
+import { resolveGuaranteeLetterInsurer } from "./studio/useDmsStudioState.js";
 
 const TEST_PATIENT_GUARANTEE_LETTERS: readonly PatientGuaranteeLetter[] = [
 	{
@@ -170,5 +171,39 @@ describe("DmsGuaranteeLettersHub — Guarantee Letters, FDI Formula & Copay Spli
 		assert.equal(split.totalDmsCoveredKopecks, 500000);
 		assert.equal(split.totalPatientCoPayKopecks, 0);
 		assert.equal(split.integrityInvariantHolds, true);
+	});
+
+	it("3.8 resolveGuaranteeLetterInsurer never falls back to Sogaz outside demo mode", () => {
+		const realInsurer = { id: "real-ins-1", shortNameRu: "АльфаСтрахование" };
+		assert.equal(
+			resolveGuaranteeLetterInsurer({
+				availableInsurers: [realInsurer],
+				selectedInsurerId: "missing-id",
+				isDemo: false,
+			}),
+			null,
+		);
+		assert.equal(
+			resolveGuaranteeLetterInsurer({
+				availableInsurers: [],
+				selectedInsurerId: "sogaz",
+				isDemo: false,
+			}),
+			null,
+		);
+		assert.deepEqual(
+			resolveGuaranteeLetterInsurer({
+				availableInsurers: [realInsurer],
+				selectedInsurerId: "real-ins-1",
+				isDemo: false,
+			}),
+			realInsurer,
+		);
+		const demoFallback = resolveGuaranteeLetterInsurer({
+			availableInsurers: [realInsurer],
+			selectedInsurerId: "missing-id",
+			isDemo: true,
+		});
+		assert.equal(demoFallback?.id, "real-ins-1");
 	});
 });

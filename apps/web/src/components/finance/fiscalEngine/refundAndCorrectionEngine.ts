@@ -144,7 +144,7 @@ export function generateFiscalRefundReceipt(params: {
 		splitPayment: splitPaymentInput,
 		patientId: originalReceipt.patientId || "unknown-patient",
 		patientName: originalReceipt.patientName?.trim() || "",
-		customerContact: originalReceipt.customerContact || "+7 000 000-00-00",
+		customerContact: originalReceipt.customerContact?.trim() || "",
 		cashierFullName,
 		clinicLegalName: originalReceipt.clinicLegalName,
 		clinicInn: originalReceipt.clinicInn,

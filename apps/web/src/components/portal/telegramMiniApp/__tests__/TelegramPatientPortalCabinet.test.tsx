@@ -10,6 +10,7 @@ import {
 } from "../TelegramPatientPortalCabinet";
 
 import {
+	CabinetAppointmentsTab,
 	CabinetImagingTab,
 	CabinetTaxSheet,
 	CabinetTreatmentPlansTab,
@@ -324,5 +325,71 @@ describe("TelegramPatientPortalCabinet Decomposed Architecture Test Suite", () =
 		// Must NOT have hardcoded demo INN in production
 		assert.ok(!html.includes("772481928301"));
 		assert.ok(!html.includes("Иванов Александр Сергеевич"));
+	});
+
+	it("10. CabinetAppointmentsTab hides phantom phone/address links when missing or malformed and encodes real clinic contacts", () => {
+		const upcoming = [
+			{
+				id: "appt-real-1",
+				dateStr: "20 мая 2027",
+				timeStr: "10:00",
+				doctorName: "Орлова Е.В.",
+				doctorRole: "Терапевт",
+				cabinet: "Кабинет 1",
+				procedureTitle: "Осмотр",
+				durationMinutes: 30,
+				isConfirmed: false,
+				isPast: false,
+			},
+		];
+
+		const emptyHtml = renderToStaticMarkup(
+			createElement(CabinetAppointmentsTab, {
+				appointments: upcoming,
+				appointmentFilter: "upcoming",
+				onChangeAppointmentFilter: () => {},
+				onConfirmAppointment: () => {},
+				onBookNew: () => {},
+			}),
+		);
+		assert.equal(emptyHtml.includes("+74951234567"), false);
+		assert.equal(emptyHtml.includes("Столярный"), false);
+		assert.equal(emptyHtml.includes("tel:"), false);
+		assert.equal(emptyHtml.includes("yandex.ru/maps"), false);
+		assert.equal(emptyHtml.includes("Позвонить"), false);
+		assert.equal(emptyHtml.includes("Маршрут"), false);
+
+		const malformedHtml = renderToStaticMarkup(
+			createElement(CabinetAppointmentsTab, {
+				appointments: upcoming,
+				appointmentFilter: "upcoming",
+				onChangeAppointmentFilter: () => {},
+				onConfirmAppointment: () => {},
+				onBookNew: () => {},
+				clinicPhone: "++",
+				clinicAddress: "   ",
+			}),
+		);
+		assert.equal(malformedHtml.includes("tel:"), false);
+		assert.equal(malformedHtml.includes("yandex.ru/maps"), false);
+
+		const realAddress = "Санкт-Петербург, Невский пр., 10";
+		const populatedHtml = renderToStaticMarkup(
+			createElement(CabinetAppointmentsTab, {
+				appointments: upcoming,
+				appointmentFilter: "upcoming",
+				onChangeAppointmentFilter: () => {},
+				onConfirmAppointment: () => {},
+				onBookNew: () => {},
+				clinicPhone: "+7 (812) 555-01-99",
+				clinicAddress: realAddress,
+			}),
+		);
+		assert.ok(populatedHtml.includes('href="tel:+78125550199"'));
+		assert.ok(
+			populatedHtml.includes(`href="https://yandex.ru/maps/?text=${encodeURIComponent(realAddress)}"`),
+		);
+		assert.equal(populatedHtml.includes("+74951234567"), false);
+		assert.equal(populatedHtml.includes("Столярный"), false);
 	});
 });

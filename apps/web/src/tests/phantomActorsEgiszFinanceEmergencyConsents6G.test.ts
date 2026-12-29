@@ -247,13 +247,27 @@ describe("6G Zero Phantom Actors: Finance / 1C / Refunds / Family Print", () => 
 		});
 		assert.equal(emptyRefund.patientName, "");
 		assert.notEqual(emptyRefund.patientName, "Пациент");
+		assert.equal(emptyRefund.customerContact, "");
+		assert.notEqual(emptyRefund.customerContact, "+7 000 000-00-00");
+
+		const wsRefund = generateFiscalRefundReceipt({
+			items: [item],
+			originalReceipt: { receiptNumber: "CHK-1B", customerContact: "   " },
+			refundReason: "Отказ пациента",
+		});
+		assert.equal(wsRefund.customerContact, "");
 
 		const namedRefund = generateFiscalRefundReceipt({
 			items: [item],
-			originalReceipt: { receiptNumber: "CHK-2", patientName: "Громов Виктор Олегович" },
+			originalReceipt: {
+				receiptNumber: "CHK-2",
+				patientName: "Громов Виктор Олегович",
+				customerContact: "gromov@clinic.test",
+			},
 			refundReason: "Отказ пациента",
 		});
 		assert.equal(namedRefund.patientName, "Громов Виктор Олегович");
+		assert.equal(namedRefund.customerContact, "gromov@clinic.test");
 	});
 
 	it("RefundServiceModal, refundConstants, OneCExportRequisitesTab, and OneCRequisitesStrip emit zero phantom actors and clean grammar", () => {

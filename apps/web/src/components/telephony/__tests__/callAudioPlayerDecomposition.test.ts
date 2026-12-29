@@ -11,6 +11,7 @@ import {
 	CallAudioWaveformBar,
 	useCallAudioPlayerState,
 } from "../CallAudioPlayer";
+import { clientLogger } from "../../../services/logging/clientLogger";
 
 describe("CallAudioPlayer Red Team Invariant Verification", () => {
 	test("CallAudioPlayer architecture: exports canonical component and decomposed submodules", () => {
@@ -98,5 +99,45 @@ describe("CallAudioPlayer Red Team Invariant Verification", () => {
 		);
 		assert.ok(htmlTranscript.includes('data-testid="audio-transcript-toggle"'));
 		assert.ok(htmlTranscript.includes("Оператор") && htmlTranscript.includes("Пациент"));
+	});
+
+	test("useCallAudioPlayerState logs non-abort playback failures via clientLogger.warn on utterance seek", async () => {
+		clientLogger.clearLogs();
+		let hook!: ReturnType<typeof useCallAudioPlayerState>;
+		const Probe: React.FC = () => {
+			hook = useCallAudioPlayerState("https://clinic.local/audio/call-err.mp3", 30);
+			return null;
+		};
+		renderToStaticMarkup(React.createElement(Probe));
+
+		hook.audioRef.current = {
+			currentTime: 0,
+			pause: () => {},
+			play: () => Promise.reject(new Error("Autoplay blocked")),
+		} as HTMLAudioElement;
+		hook.handleSeekToUtterance(5);
+		await new Promise((resolve) => setTimeout(resolve, 10));
+		assert.ok(
+			clientLogger.getLogs().some(
+				(l) => l.level === "WARN" && l.message.includes("Utterance audio playback failed"),
+			),
+			"Expected non-AbortError playback failure to be logged via clientLogger.warn",
+		);
+
+		clientLogger.clearLogs();
+		const abortErr = new Error("Aborted");
+		abortErr.name = "AbortError";
+		hook.audioRef.current = {
+			currentTime: 0,
+			pause: () => {},
+			play: () => Promise.reject(abortErr),
+		} as HTMLAudioElement;
+		hook.handleSeekToUtterance(8);
+		await new Promise((resolve) => setTimeout(resolve, 10));
+		assert.equal(
+			clientLogger.getLogs().some((l) => l.level === "WARN"),
+			false,
+			"AbortError from rapid seeking must not emit spurious warning",
+		);
 	});
 });

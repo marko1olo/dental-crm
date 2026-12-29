@@ -18,6 +18,8 @@ export interface CabinetAppointmentsTabProps {
 	readonly onChangeAppointmentFilter: (filter: "upcoming" | "past") => void;
 	readonly onConfirmAppointment: (id: string) => void;
 	readonly onBookNew: () => void;
+	readonly clinicPhone?: string | undefined;
+	readonly clinicAddress?: string | undefined;
 	readonly onTriggerHaptic?: (style?: "light" | "medium" | "heavy") => void;
 }
 
@@ -27,8 +29,17 @@ export const CabinetAppointmentsTab: React.FC<CabinetAppointmentsTabProps> = mem
 	onChangeAppointmentFilter,
 	onConfirmAppointment,
 	onBookNew,
+	clinicPhone,
+	clinicAddress,
 	onTriggerHaptic,
 }) => {
+	const cleanClinicPhone = (clinicPhone ?? "").replace(/[^\d+]/g, "");
+	const hasDialablePhone = cleanClinicPhone.replace(/\D/g, "").length >= 5;
+	const trimmedClinicAddress = (clinicAddress ?? "").trim();
+	const yandexMapsUrl = trimmedClinicAddress
+		? `https://yandex.ru/maps/?text=${encodeURIComponent(trimmedClinicAddress)}`
+		: null;
+
 	// Фильтрованные записи
 	const filteredAppointments = useMemo(
 		() => appointments.filter((app) => (appointmentFilter === "upcoming" ? !app.isPast : app.isPast)),
@@ -146,26 +157,32 @@ export const CabinetAppointmentsTab: React.FC<CabinetAppointmentsTabProps> = mem
 										</div>
 									)}
 
-									<div className="tg-appointment-sub-actions">
-										<a
-											href="tel:+74951234567"
-											className="tg-sub-action-btn"
-											onClick={() => onTriggerHaptic?.("light")}
-										>
-											<Phone size={14} />
-											<span>Позвонить</span>
-										</a>
-										<a
-											href="https://yandex.ru/maps/?text=Москва,+Столярный+пер.,+14"
-											target="_blank"
-											rel="noopener noreferrer"
-											className="tg-sub-action-btn"
-											onClick={() => onTriggerHaptic?.("light")}
-										>
-											<MapPin size={14} />
-											<span>Маршрут</span>
-										</a>
-									</div>
+									{(hasDialablePhone || yandexMapsUrl) ? (
+										<div className="tg-appointment-sub-actions">
+											{hasDialablePhone ? (
+												<a
+													href={`tel:${cleanClinicPhone}`}
+													className="tg-sub-action-btn"
+													onClick={() => onTriggerHaptic?.("light")}
+												>
+													<Phone size={14} />
+													<span>Позвонить</span>
+												</a>
+											) : null}
+											{yandexMapsUrl ? (
+												<a
+													href={yandexMapsUrl}
+													target="_blank"
+													rel="noopener noreferrer"
+													className="tg-sub-action-btn"
+													onClick={() => onTriggerHaptic?.("light")}
+												>
+													<MapPin size={14} />
+													<span>Маршрут</span>
+												</a>
+											) : null}
+										</div>
+									) : null}
 								</div>
 							) : (
 								/* Для архивного визита — финансовая строка и кэшбэк */

@@ -98,18 +98,6 @@ export const qrSessionStartSchema = z
 export type QrSessionStartInput = z.infer<typeof qrSessionStartSchema>;
 
 /**
- * QR Simulate authentication schema.
- */
-export const qrSimulateAuthSchema = z
-	.object({
-		phone: z.string().trim().default("+7 (999) 123-45-67"),
-		deviceModel: z.string().trim().default("Рабочий iPhone клиники"),
-	})
-	.strict();
-
-export type QrSimulateAuthInput = z.infer<typeof qrSimulateAuthSchema>;
-
-/**
  * WABA Connect schema.
  */
 export const wabaConnectSchema = z

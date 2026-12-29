@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { showToast } from "../../GlobalToast.js";
 import { copyToClinicClipboard } from "../../ui/CopyableValue.js";
-import { logger } from "../../../utils/logger.js";
+import { clientLogger, logger } from "../../../utils/logger.js";
 import {
 	generateWaveformBars,
 	type SpeechTranscriptUtterance,
@@ -112,7 +112,14 @@ export function useCallAudioPlayerState(
 				audioRef.current
 					.play()
 					.then(() => setIsPlaying(true))
-					.catch(() => setIsPlaying(false));
+					.catch((err: unknown) => {
+						if (!(err instanceof Error && err.name === "AbortError")) {
+							clientLogger.warn("[CallAudioPlayer] Utterance audio playback failed", err, {
+								module: "CallAudioPlayer",
+							});
+						}
+						setIsPlaying(false);
+					});
 			}
 		}
 	};
