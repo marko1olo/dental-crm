@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
 import {
 	inferProcedureServiceFromStamp,
 	type CatalogLookupItem,
@@ -7,13 +8,13 @@ import {
 describe("clinicalProcedureCatalogService (DEF-PRICE-03)", () => {
 	it("uses default clinical price when catalog is empty or null", () => {
 		const caries = inferProcedureServiceFromStamp("caries", 16);
-		expect(caries).not.toBeNull();
-		expect(caries?.code).toBe("A16.07.002");
-		expect(caries?.priceRub).toBe(4500);
+		assert.notStrictEqual(caries, null);
+		assert.strictEqual(caries?.code, "A16.07.002");
+		assert.strictEqual(caries?.priceRub, 4500);
 
 		const crown = inferProcedureServiceFromStamp("crown", 21);
-		expect(crown).not.toBeNull();
-		expect(crown?.priceRub).toBe(18000);
+		assert.notStrictEqual(crown, null);
+		assert.strictEqual(crown?.priceRub, 18000);
 	});
 
 	it("dynamically resolves price from custom catalog when provided by code match", () => {
@@ -33,12 +34,12 @@ describe("clinicalProcedureCatalogService (DEF-PRICE-03)", () => {
 		];
 
 		const caries = inferProcedureServiceFromStamp("caries", 16, customCatalog);
-		expect(caries).not.toBeNull();
-		expect(caries?.priceRub).toBe(5900);
+		assert.notStrictEqual(caries, null);
+		assert.strictEqual(caries?.priceRub, 5900);
 
 		const implant = inferProcedureServiceFromStamp("implant", 46, customCatalog);
-		expect(implant).not.toBeNull();
-		expect(implant?.priceRub).toBe(48000);
+		assert.notStrictEqual(implant, null);
+		assert.strictEqual(implant?.priceRub, 48000);
 	});
 
 	it("dynamically resolves price when price is stored in priceKopecks", () => {
@@ -52,8 +53,8 @@ describe("clinicalProcedureCatalogService (DEF-PRICE-03)", () => {
 		];
 
 		const pulpitis = inferProcedureServiceFromStamp("pulpitis", 36, customCatalog);
-		expect(pulpitis).not.toBeNull();
-		expect(pulpitis?.priceRub).toBe(8200);
+		assert.notStrictEqual(pulpitis, null);
+		assert.strictEqual(pulpitis?.priceRub, 8200);
 	});
 
 	it("falls back to default price if catalog item has invalid or zero price", () => {
@@ -67,11 +68,11 @@ describe("clinicalProcedureCatalogService (DEF-PRICE-03)", () => {
 		];
 
 		const caries = inferProcedureServiceFromStamp("caries", 16, customCatalog);
-		expect(caries).not.toBeNull();
-		expect(caries?.priceRub).toBe(4500);
+		assert.notStrictEqual(caries, null);
+		assert.strictEqual(caries?.priceRub, 4500);
 	});
 
 	it("returns null for unknown stamps", () => {
-		expect(inferProcedureServiceFromStamp("unknown_stamp", 11)).toBeNull();
+		assert.strictEqual(inferProcedureServiceFromStamp("unknown_stamp", 11), null);
 	});
 });

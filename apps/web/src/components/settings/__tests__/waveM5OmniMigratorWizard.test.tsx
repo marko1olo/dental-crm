@@ -16,7 +16,8 @@ import type {
 } from "@dental/shared";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
 import { MigrationWizard } from "../MigrationWizard";
 import { AutopilotTrustScreen } from "../migrationModules/AutopilotTrustScreen";
 import { ExpertColumnMappingDrawer } from "../migrationModules/ExpertColumnMappingDrawer";
@@ -48,7 +49,7 @@ const FORBIDDEN_DEV_JARGON_AND_CODES = [
 
 function assertCleanClinicalUi(html: string): void {
 	for (const pattern of FORBIDDEN_DEV_JARGON_AND_CODES) {
-		expect(html).not.toMatch(pattern);
+		assert.doesNotMatch(html, pattern);
 	}
 }
 
@@ -222,7 +223,7 @@ const sampleProbe: BundleProbeResponse = {
 
 describe("Wave M5 Omni-Migrator 2.0 UI & Safety Gates", () => {
 	it("enforces bounded 64 KB file slice preview and integer kopecks summary", () => {
-		expect(MIGRATION_PREVIEW_SLICE_BYTES).toBe(65_536);
+		assert.strictEqual(MIGRATION_PREVIEW_SLICE_BYTES, 65_536);
 
 		const csv = [
 			"ФИО;Телефон;Баланс",
@@ -236,17 +237,17 @@ describe("Wave M5 Omni-Migrator 2.0 UI & Safety Gates", () => {
 			Баланс: "balance",
 		});
 
-		expect(preview.report.totalPositiveBalanceKopecks).toBe(150_050);
-		expect(preview.report.totalDebtBalanceKopecks).toBe(40_025);
+		assert.strictEqual(preview.report.totalPositiveBalanceKopecks, 150_050);
+		assert.strictEqual(preview.report.totalDebtBalanceKopecks, 40_025);
 	});
 
 	it("renders MigrationWizard source step with 3 seamless channels and clean clinical copy", () => {
 		const html = renderToStaticMarkup(<MigrationWizard />);
-		expect(html).toContain("Перенос базы клиники");
-		expect(html).toContain("Файлы и архивы");
-		expect(html).toContain("Локальная база");
-		expect(html).toContain("Облачная система");
-		expect(html).toContain("Найти программы на ПК");
+		assert.ok(html.includes("Перенос базы клиники"));
+		assert.ok(html.includes("Файлы и архивы"));
+		assert.ok(html.includes("Локальная база"));
+		assert.ok(html.includes("Облачная система"));
+		assert.ok(html.includes("Найти программы на ПК"));
 		assertCleanClinicalUi(html);
 	});
 
@@ -262,10 +263,10 @@ describe("Wave M5 Omni-Migrator 2.0 UI & Safety Gates", () => {
 				onChangeFiles={() => undefined}
 			/>,
 		);
-		expect(html).toContain("Распознан источник: iDent");
-		expect(html).toContain("Точность 96%");
-		expect(html).toContain("125");
-		expect(html).toContain("Перенести всю клинику");
+		assert.ok(html.includes("Распознан источник: iDent"));
+		assert.ok(html.includes("Точность 96%"));
+		assert.ok(html.includes("125"));
+		assert.ok(html.includes("Перенести всю клинику"));
 		assertCleanClinicalUi(html);
 	});
 
@@ -281,11 +282,11 @@ describe("Wave M5 Omni-Migrator 2.0 UI & Safety Gates", () => {
 				onSkipToAutopilot={() => undefined}
 			/>,
 		);
-		expect(html).toContain("Вопрос 1 из 2");
-		expect(html).toContain("TOOTH_NUM");
-		expect(html).not.toContain("В чём указаны суммы в SUMMA?");
-		expect(html).toContain(
-			"Не знаю — сохранить в заметки карты, чтобы ничего не пропало",
+		assert.ok(html.includes("Вопрос 1 из 2"));
+		assert.ok(html.includes("TOOTH_NUM"));
+		assert.strictEqual(html.includes("В чём указаны суммы в SUMMA?"), false);
+		assert.ok(
+			html.includes("Не знаю — сохранить в заметки карты, чтобы ничего не пропало"),
 		);
 		assertCleanClinicalUi(html);
 	});
@@ -300,9 +301,9 @@ describe("Wave M5 Omni-Migrator 2.0 UI & Safety Gates", () => {
 				onSaveSpec={() => undefined}
 			/>,
 		);
-		expect(html).toContain("Настройка соответствия полей");
-		expect(html).toContain("Было в старой базе → Станет в DENTE");
-		expect(html).toContain("ФИО пациента");
+		assert.ok(html.includes("Настройка соответствия полей"));
+		assert.ok(html.includes("Было в старой базе → Станет в DENTE"));
+		assert.ok(html.includes("ФИО пациента"));
 		assertCleanClinicalUi(html);
 	});
 
@@ -352,9 +353,9 @@ describe("Wave M5 Omni-Migrator 2.0 UI & Safety Gates", () => {
 				onResolveBatch={() => undefined}
 			/>,
 		);
-		expect(html).toContain("Оставить версию DENTE");
-		expect(html).toContain("Принять из старой программы");
-		expect(html).toContain("Исправить и перенести");
+		assert.ok(html.includes("Оставить версию DENTE"));
+		assert.ok(html.includes("Принять из старой программы"));
+		assert.ok(html.includes("Исправить и перенести"));
 		assertCleanClinicalUi(html);
 	});
 
@@ -415,20 +416,20 @@ describe("Wave M5 Omni-Migrator 2.0 UI & Safety Gates", () => {
 				onReset={() => undefined}
 			/>,
 		);
-		expect(html).toContain("Открыть акт сверки для печати");
-		expect(html).toContain("Разобрать спорные записи (1)");
-		expect(html).toContain("Догрузить изменения");
-		expect(html).toContain("Откатить перенос");
-		expect(html).toContain("4");
+		assert.ok(html.includes("Открыть акт сверки для печати"));
+		assert.ok(html.includes("Разобрать спорные записи (1)"));
+		assert.ok(html.includes("Догрузить изменения"));
+		assert.ok(html.includes("Откатить перенос"));
+		assert.ok(html.includes("4"));
 		assertCleanClinicalUi(html);
 	});
 
 	it("pluralizes full-row preview toggle cleanly in Russian and filters empty examples", () => {
-		expect(formatFullRowsToggleLabel(1)).toBe("Показать 1 полную строку целиком");
-		expect(formatFullRowsToggleLabel(2)).toBe("Показать 2 полные строки целиком");
-		expect(formatFullRowsToggleLabel(5)).toBe("Показать 5 полных строк целиком");
-		expect(formatFullRowsToggleLabel(11)).toBe("Показать 11 полных строк целиком");
-		expect(formatFullRowsToggleLabel(21)).toBe("Показать 21 полную строку целиком");
+		assert.strictEqual(formatFullRowsToggleLabel(1), "Показать 1 полную строку целиком");
+		assert.strictEqual(formatFullRowsToggleLabel(2), "Показать 2 полные строки целиком");
+		assert.strictEqual(formatFullRowsToggleLabel(5), "Показать 5 полных строк целиком");
+		assert.strictEqual(formatFullRowsToggleLabel(11), "Показать 11 полных строк целиком");
+		assert.strictEqual(formatFullRowsToggleLabel(21), "Показать 21 полную строку целиком");
 
 		const firstQuestion = sampleProbe.clarificationSession.pendingQuestions[0];
 		if (!firstQuestion) {
@@ -453,8 +454,8 @@ describe("Wave M5 Omni-Migrator 2.0 UI & Safety Gates", () => {
 				onSkipToAutopilot={() => undefined}
 			/>,
 		);
-		expect(cardHtml).toContain("Показать 1 полную строку целиком");
-		expect(cardHtml).not.toContain("16, .");
+		assert.ok(cardHtml.includes("Показать 1 полную строку целиком"));
+		assert.strictEqual(cardHtml.includes("16, ."), false);
 		assertCleanClinicalUi(cardHtml);
 	});
 });

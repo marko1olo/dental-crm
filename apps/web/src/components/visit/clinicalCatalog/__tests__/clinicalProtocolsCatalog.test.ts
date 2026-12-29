@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { beforeAll, test } from "vitest";
+import { before, test } from "node:test";
 import { useVisitStore } from "../../../../store/visitStore.js";
 import {
 	ALL_CLINICAL_CHUNKS_1142,
@@ -13,7 +13,7 @@ import {
 	buildChunkVisitNotePatch,
 } from "../clinicalProtocolsCatalog.js";
 
-beforeAll(async () => {
+before(async () => {
 	await loadClinicalProtocolsData();
 });
 

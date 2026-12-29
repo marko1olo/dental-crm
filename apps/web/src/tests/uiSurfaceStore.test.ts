@@ -1,4 +1,5 @@
-import { describe, it, expect, beforeEach } from "vitest";
+import assert from "node:assert/strict";
+import { beforeEach, describe, it } from "node:test";
 import { useUiSurfaceStore } from "../store/uiSurfaceStore";
 
 describe("uiSurfaceStore - Exclusive Surface Coordinator", () => {
@@ -8,48 +9,48 @@ describe("uiSurfaceStore - Exclusive Surface Coordinator", () => {
 
 	it("initializes with clean surfaces", () => {
 		const state = useUiSurfaceStore.getState();
-		expect(state.primaryModal).toBeNull();
-		expect(state.activeDrawer).toBeNull();
-		expect(state.hasPrimaryModal).toBe(false);
-		expect(state.hasActiveDrawer).toBe(false);
-		expect(state.isSurfaceOccupied).toBe(false);
+		assert.strictEqual(state.primaryModal, null);
+		assert.strictEqual(state.activeDrawer, null);
+		assert.strictEqual(state.hasPrimaryModal, false);
+		assert.strictEqual(state.hasActiveDrawer, false);
+		assert.strictEqual(state.isSurfaceOccupied, false);
 	});
 
 	it("single primary modal invariant: opening modal occupies surface and clears drawers by default", () => {
 		const store = useUiSurfaceStore.getState();
 		store.openDrawer("telephony");
-		expect(useUiSurfaceStore.getState().activeDrawer).toBe("telephony");
-		expect(useUiSurfaceStore.getState().isSurfaceOccupied).toBe(true);
+		assert.strictEqual(useUiSurfaceStore.getState().activeDrawer, "telephony");
+		assert.strictEqual(useUiSurfaceStore.getState().isSurfaceOccupied, true);
 
 		// Opening primary modal clears drawers to prevent modal + drawer pileup
 		store.openPrimaryModal("patient_editor", { patientId: "pat_1" });
 		const next = useUiSurfaceStore.getState();
-		expect(next.primaryModal?.id).toBe("patient_editor");
-		expect(next.hasPrimaryModal).toBe(true);
-		expect(next.activeDrawer).toBeNull();
-		expect(next.hasActiveDrawer).toBe(false);
-		expect(next.isSurfaceOccupied).toBe(true);
+		assert.strictEqual(next.primaryModal?.id, "patient_editor");
+		assert.strictEqual(next.hasPrimaryModal, true);
+		assert.strictEqual(next.activeDrawer, null);
+		assert.strictEqual(next.hasActiveDrawer, false);
+		assert.strictEqual(next.isSurfaceOccupied, true);
 	});
 
 	it("single drawer invariant: opening a new drawer closes previous drawer", () => {
 		const store = useUiSurfaceStore.getState();
 		store.openDrawer("telephony");
-		expect(useUiSurfaceStore.getState().activeDrawer).toBe("telephony");
+		assert.strictEqual(useUiSurfaceStore.getState().activeDrawer, "telephony");
 
 		store.openDrawer("quick_booking");
-		expect(useUiSurfaceStore.getState().activeDrawer).toBe("quick_booking");
+		assert.strictEqual(useUiSurfaceStore.getState().activeDrawer, "quick_booking");
 
 		store.openDrawer("waitlist");
-		expect(useUiSurfaceStore.getState().activeDrawer).toBe("waitlist");
+		assert.strictEqual(useUiSurfaceStore.getState().activeDrawer, "waitlist");
 	});
 
 	it("closing primary modal leaves drawer status intact and updates occupied flag", () => {
 		const store = useUiSurfaceStore.getState();
 		store.openPrimaryModal("lab_order", undefined, { keepDrawers: true });
-		expect(useUiSurfaceStore.getState().hasPrimaryModal).toBe(true);
+		assert.strictEqual(useUiSurfaceStore.getState().hasPrimaryModal, true);
 
 		store.closePrimaryModal("lab_order");
-		expect(useUiSurfaceStore.getState().hasPrimaryModal).toBe(false);
-		expect(useUiSurfaceStore.getState().isSurfaceOccupied).toBe(false);
+		assert.strictEqual(useUiSurfaceStore.getState().hasPrimaryModal, false);
+		assert.strictEqual(useUiSurfaceStore.getState().isSurfaceOccupied, false);
 	});
 });

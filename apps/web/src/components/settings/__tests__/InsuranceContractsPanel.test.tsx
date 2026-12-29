@@ -8,7 +8,8 @@
 
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
 import { InsuranceContractCard } from "../insuranceModules/InsuranceContractCard";
 import { InsuranceContractList } from "../insuranceModules/InsuranceContractList";
 import { InsuranceContractsHeader } from "../insuranceModules/InsuranceContractsHeader";
@@ -70,11 +71,11 @@ describe("InsuranceContractsPanel — Modular DMS Suite (Mandates 8b, 8d, 8e)", 
 			/>,
 		);
 
-		expect(html.includes('data-testid="insurance-contracts-header"')).toBe(true);
-		expect(html.includes("Договоры ДМС")).toBe(true);
-		expect(html.includes("Реестр ДМС (XML)")).toBe(true);
-		expect(html.includes("Реестр ДМС (CSV)")).toBe(true);
-		expect(html.includes("Добавить договор")).toBe(true);
+		assert.strictEqual(html.includes('data-testid="insurance-contracts-header"'), true);
+		assert.strictEqual(html.includes("Договоры ДМС"), true);
+		assert.strictEqual(html.includes("Реестр ДМС (XML)"), true);
+		assert.strictEqual(html.includes("Реестр ДМС (CSV)"), true);
+		assert.strictEqual(html.includes("Добавить договор"), true);
 	});
 
 	it("2. InsuranceContractCard: displays coverage progress bars, franchise and limits", () => {
@@ -87,26 +88,26 @@ describe("InsuranceContractsPanel — Modular DMS Suite (Mandates 8b, 8d, 8e)", 
 			/>,
 		);
 
-		expect(html.includes('data-testid="insurance-contract-card-contract-sogaz-001"')).toBe(true);
-		expect(html.includes("СОГАЗ Мед")).toBe(true);
-		expect(html.includes("Франшиза 0% (100% ДМС)")).toBe(true);
-		expect(html.includes("ГП обязательно")).toBe(true);
-		expect(html.includes("Активных ГП: 1")).toBe(true);
-		expect(html.includes("Маска: СОГ-****-****")).toBe(true);
-		expect(html.includes(mockContract.annualLimitRub!.toLocaleString("ru-RU"))).toBe(true);
+		assert.strictEqual(html.includes('data-testid="insurance-contract-card-contract-sogaz-001"'), true);
+		assert.strictEqual(html.includes("СОГАЗ Мед"), true);
+		assert.strictEqual(html.includes("Франшиза 0% (100% ДМС)"), true);
+		assert.strictEqual(html.includes("ГП обязательно"), true);
+		assert.strictEqual(html.includes("Активных ГП: 1"), true);
+		assert.strictEqual(html.includes("Маска: СОГ-****-****"), true);
+		assert.strictEqual(html.includes(mockContract.annualLimitRub!.toLocaleString("ru-RU")), true);
 
 		// 4 statutory categories
-		expect(html.includes("Терапия")).toBe(true);
-		expect(html.includes("100%")).toBe(true);
-		expect(html.includes("Хирургия")).toBe(true);
-		expect(html.includes("80%")).toBe(true);
-		expect(html.includes("Ортопедия")).toBe(true);
-		expect(html.includes("50%")).toBe(true);
-		expect(html.includes("Профгигиена")).toBe(true);
+		assert.strictEqual(html.includes("Терапия"), true);
+		assert.strictEqual(html.includes("100%"), true);
+		assert.strictEqual(html.includes("Хирургия"), true);
+		assert.strictEqual(html.includes("80%"), true);
+		assert.strictEqual(html.includes("Ортопедия"), true);
+		assert.strictEqual(html.includes("50%"), true);
+		assert.strictEqual(html.includes("Профгигиена"), true);
 
 		// Action buttons test-ids
-		expect(html.includes('data-testid="btn-edit-contract-contract-sogaz-001"')).toBe(true);
-		expect(html.includes('data-testid="btn-deactivate-contract-contract-sogaz-001"')).toBe(true);
+		assert.strictEqual(html.includes('data-testid="btn-edit-contract-contract-sogaz-001"'), true);
+		assert.strictEqual(html.includes('data-testid="btn-deactivate-contract-contract-sogaz-001"'), true);
 	});
 
 	it("3. InsuranceContractList: renders responsive grid of contracts", () => {
@@ -119,8 +120,8 @@ describe("InsuranceContractsPanel — Modular DMS Suite (Mandates 8b, 8d, 8e)", 
 			/>,
 		);
 
-		expect(html.includes('data-testid="insurance-contract-list"')).toBe(true);
-		expect(html.includes("СОГАЗ Мед")).toBe(true);
+		assert.strictEqual(html.includes('data-testid="insurance-contract-list"'), true);
+		assert.strictEqual(html.includes("СОГАЗ Мед"), true);
 	});
 
 	it("4. InsuranceDmsTariffTable: renders statutory 804n categories and coverage rates", () => {
@@ -128,12 +129,12 @@ describe("InsuranceContractsPanel — Modular DMS Suite (Mandates 8b, 8d, 8e)", 
 			<InsuranceDmsTariffTable contracts={[mockContract]} />,
 		);
 
-		expect(html.includes('data-testid="insurance-dms-tariff-table"')).toBe(true);
-		expect(html.includes("Тарифные сетки ДМС по каталогу услуг")).toBe(true);
-		expect(html.includes("Терапевтическая стоматология (А16.07.002)")).toBe(true);
-		expect(html.includes("Хирургическая стоматология (А16.07.001)")).toBe(true);
-		expect(html.includes("Ортопедическая помощь (А16.07.004)")).toBe(true);
-		expect(html.includes("Профессиональная гигиена (А16.07.051)")).toBe(true);
+		assert.strictEqual(html.includes('data-testid="insurance-dms-tariff-table"'), true);
+		assert.strictEqual(html.includes("Тарифные сетки ДМС по каталогу услуг"), true);
+		assert.strictEqual(html.includes("Терапевтическая стоматология (А16.07.002)"), true);
+		assert.strictEqual(html.includes("Хирургическая стоматология (А16.07.001)"), true);
+		assert.strictEqual(html.includes("Ортопедическая помощь (А16.07.004)"), true);
+		assert.strictEqual(html.includes("Профессиональная гигиена (А16.07.051)"), true);
 	});
 
 	it("5. InsuranceGuaranteeLettersList: renders active patient letters and remaining amounts", () => {
@@ -141,23 +142,23 @@ describe("InsuranceContractsPanel — Modular DMS Suite (Mandates 8b, 8d, 8e)", 
 			<InsuranceGuaranteeLettersList letters={mockLetters} />,
 		);
 
-		expect(html.includes('data-testid="insurance-guarantee-letters-list"')).toBe(true);
-		expect(html.includes("Иванов Иван Иванович")).toBe(true);
-		expect(html.includes("СОГАЗ Мед")).toBe(true);
-		expect(html.includes("ГП: ГП-2026/89")).toBe(true);
-		expect(html.includes("Полис: СОГ-1234-5678")).toBe(true);
-		expect(html.includes("Действует до: 2026-12-31")).toBe(true);
-		expect(html.includes("Куратор: Смирнова А.В.")).toBe(true);
+		assert.strictEqual(html.includes('data-testid="insurance-guarantee-letters-list"'), true);
+		assert.strictEqual(html.includes("Иванов Иван Иванович"), true);
+		assert.strictEqual(html.includes("СОГАЗ Мед"), true);
+		assert.strictEqual(html.includes("ГП: ГП-2026/89"), true);
+		assert.strictEqual(html.includes("Полис: СОГ-1234-5678"), true);
+		assert.strictEqual(html.includes("Действует до: 2026-12-31"), true);
+		assert.strictEqual(html.includes("Куратор: Смирнова А.В."), true);
 		const remainingRub = mockLetters[0]!.maxCoverageRub - mockLetters[0]!.usedAmountRub;
-		expect(html.includes(remainingRub.toLocaleString("ru-RU"))).toBe(true);
-		expect(html.includes(mockLetters[0]!.maxCoverageRub.toLocaleString("ru-RU"))).toBe(true);
+		assert.strictEqual(html.includes(remainingRub.toLocaleString("ru-RU")), true);
+		assert.strictEqual(html.includes(mockLetters[0]!.maxCoverageRub.toLocaleString("ru-RU")), true);
 	});
 
 	it("6. InsuranceGuaranteeLettersList: returns null when empty", () => {
 		const html = renderToStaticMarkup(
 			<InsuranceGuaranteeLettersList letters={[]} />,
 		);
-		expect(html).toBe("");
+		assert.strictEqual(html, "");
 	});
 
 	it("7. Zero raw emojis across all rendered components (Mandate 8d)", () => {
@@ -177,9 +178,9 @@ describe("InsuranceContractsPanel — Modular DMS Suite (Mandates 8b, 8d, 8e)", 
 		);
 
 		const combined = cardHtml + lettersHtml + tariffHtml;
-		expect(combined.includes("⚡")).toBe(false);
-		expect(combined.includes("⭐")).toBe(false);
-		expect(combined.includes("🚨")).toBe(false);
-		expect(combined.includes("⚠️")).toBe(false);
+		assert.strictEqual(combined.includes("⚡"), false);
+		assert.strictEqual(combined.includes("⭐"), false);
+		assert.strictEqual(combined.includes("🚨"), false);
+		assert.strictEqual(combined.includes("⚠️"), false);
 	});
 });

@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
-import { beforeAll, describe, it } from "vitest";
+import { before, describe, it } from "node:test";
 import React from "react";
 import { renderToString } from "react-dom/server";
 import { ClinicalProtocolsCatalogModal } from "../ClinicalProtocolsCatalogModal.js";
 import { loadClinicalProtocolsData } from "../clinicalProtocolsCatalog.js";
 
-beforeAll(async () => {
+before(async () => {
 	await loadClinicalProtocolsData();
 });
 

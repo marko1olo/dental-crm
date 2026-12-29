@@ -8,7 +8,8 @@
  * Mandate 8i: Zero Float Drift / Integer-Kopeck Math.
  */
 
-import { describe, expect, it } from "vitest";
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
 import {
 	autoAlignSplitRemainder,
 	calculate5050Split,
@@ -39,14 +40,14 @@ describe("Payment Split Math & Kopeck Parity (Mandate 8i)", () => {
 		const totalRub = 5000.50;
 		const split = calculate5050Split(totalRub);
 
-		expect(split.electronicRub).toBe(2500.25);
-		expect(split.cashRub).toBe(2500.25);
-		expect(split.electronicRub + split.cashRub).toBe(totalRub);
+		assert.strictEqual(split.electronicRub, 2500.25);
+		assert.strictEqual(split.cashRub, 2500.25);
+		assert.strictEqual(split.electronicRub + split.cashRub, totalRub);
 
 		// Kopeck validation
 		const totalKop = rubToKopecks(totalRub);
 		const splitKop = rubToKopecks(split.electronicRub) + rubToKopecks(split.cashRub);
-		expect(splitKop).toBe(totalKop);
+		assert.strictEqual(splitKop, totalKop);
 	});
 
 	it("calculates 50/50 split with odd kopeck remainder preservation without penny loss", () => {
@@ -54,19 +55,19 @@ describe("Payment Split Math & Kopeck Parity (Mandate 8i)", () => {
 		const split = calculate5050Split(totalRub);
 
 		// 10001 kopecks: electronic = 5001 kop (50.01 RUB), cash = 5000 kop (50.00 RUB)
-		expect(split.electronicRub).toBe(50.01);
-		expect(split.cashRub).toBe(50.00);
+		assert.strictEqual(split.electronicRub, 50.01);
+		assert.strictEqual(split.cashRub, 50.00);
 
 		const totalKop = rubToKopecks(totalRub);
 		const splitKop = rubToKopecks(split.electronicRub) + rubToKopecks(split.cashRub);
-		expect(splitKop).toBe(totalKop);
-		expect(totalKop).toBe(10001);
+		assert.strictEqual(splitKop, totalKop);
+		assert.strictEqual(totalKop, 10001);
 	});
 
 	it("handles zero edge case safely in 50/50 split", () => {
 		const zeroSplit = calculate5050Split(0);
-		expect(zeroSplit.electronicRub).toBe(0);
-		expect(zeroSplit.cashRub).toBe(0);
+		assert.strictEqual(zeroSplit.electronicRub, 0);
+		assert.strictEqual(zeroSplit.cashRub, 0);
 	});
 
 	it("correctly auto-aligns split remainder to card when under-allocated", () => {
@@ -85,9 +86,9 @@ describe("Payment Split Math & Kopeck Parity (Mandate 8i)", () => {
 		});
 
 		// 4000 diff added to card (3000 + 4000 = 7000)
-		expect(result.nextCardRub).toBe(7000);
-		expect(result.nextCashRub).toBe(2000);
-		expect(result.nextCardRub + result.nextCashRub + splitDepositRub).toBe(totalDueRub);
+		assert.strictEqual(result.nextCardRub, 7000);
+		assert.strictEqual(result.nextCashRub, 2000);
+		assert.strictEqual(result.nextCardRub + result.nextCashRub + splitDepositRub, totalDueRub);
 	});
 
 	it("correctly auto-aligns split remainder when over-allocated (excess reduction)", () => {
@@ -104,28 +105,31 @@ describe("Payment Split Math & Kopeck Parity (Mandate 8i)", () => {
 		});
 
 		// Excess 1000 deducted from card: 4000 - 1000 = 3000
-		expect(result.nextCardRub).toBe(3000);
-		expect(result.nextCashRub).toBe(2000);
-		expect(result.nextCardRub + result.nextCashRub).toBe(totalDueRub);
+		assert.strictEqual(result.nextCardRub, 3000);
+		assert.strictEqual(result.nextCashRub, 2000);
+		assert.strictEqual(result.nextCardRub + result.nextCashRub, totalDueRub);
 	});
 
 	it("verifies isSplitBalanced accurately across all payment tenders down to kopeck", () => {
 		const totalRub = 15000;
 
 		// Exactly balanced
-		expect(
+		assert.strictEqual(
 			isSplitBalanced(totalRub, [5000, 4000, 2000, 2000, 1000, 500, 500]),
-		).toBe(true);
+			true,
+		);
 
 		// Underpaid by 1 kopeck (499.99 instead of 500)
-		expect(
+		assert.strictEqual(
 			isSplitBalanced(totalRub, [5000, 4000, 2000, 2000, 1000, 500, 499.99]),
-		).toBe(false);
+			false,
+		);
 
 		// Overpaid
-		expect(
+		assert.strictEqual(
 			isSplitBalanced(totalRub, [10000, 6000]),
-		).toBe(false);
+			false,
+		);
 	});
 });
 
@@ -142,11 +146,11 @@ describe("Canonical 54-FZ FFD 1.2 SSOT Integration (@dental/shared/fiscal)", () 
 			certificateRub: 1000,
 		});
 
-		expect(splitSummary.isBalanced).toBe(true);
-		expect(splitSummary.tag1031_cashRub).toBe(5000);
-		expect(splitSummary.tag1081_electronicRub).toBe(10000); // card 8000 + sbp 2000
-		expect(splitSummary.tag1215_advanceOffsetRub).toBe(5000); // deposit 3000 + family 2000
-		expect(splitSummary.tag1217_counterProvisionRub).toBe(5000); // dms 4000 + cert 1000
+		assert.strictEqual(splitSummary.isBalanced, true);
+		assert.strictEqual(splitSummary.tag1031_cashRub, 5000);
+		assert.strictEqual(splitSummary.tag1081_electronicRub, 10000); // card 8000 + sbp 2000
+		assert.strictEqual(splitSummary.tag1215_advanceOffsetRub, 5000); // deposit 3000 + family 2000
+		assert.strictEqual(splitSummary.tag1217_counterProvisionRub, 5000); // dms 4000 + cert 1000
 	});
 
 	it("validates tender parity in integer kopecks via validateTenderParity", () => {
@@ -155,29 +159,29 @@ describe("Canonical 54-FZ FFD 1.2 SSOT Integration (@dental/shared/fiscal)", () 
 			cashKopecks: 500000,
 			cardKopecks: 1000000,
 		});
-		expect(validParity.isValid).toBe(true);
-		expect(validParity.diffKopecks).toBe(0);
+		assert.strictEqual(validParity.isValid, true);
+		assert.strictEqual(validParity.diffKopecks, 0);
 
 		const underAllocated = validateTenderParity({
 			totalDueKopecks: 1500000,
 			cashKopecks: 500000,
 			cardKopecks: 999999,
 		});
-		expect(underAllocated.isValid).toBe(false);
-		expect(underAllocated.remainingKopecks).toBe(1);
+		assert.strictEqual(underAllocated.isValid, false);
+		assert.strictEqual(underAllocated.remainingKopecks, 1);
 	});
 
 	it("never blocks physical persons for empty INN (Mandate 8e Cashier Autonomy)", () => {
 		const individualNoInn = validate54FzBuyerInn("", "physical");
-		expect(individualNoInn.isValid).toBe(true);
-		expect(individualNoInn.isRequired).toBe(false);
+		assert.strictEqual(individualNoInn.isValid, true);
+		assert.strictEqual(individualNoInn.isRequired, false);
 
 		const legalEmptyInn = validate54FzBuyerInn("", "legal_entity");
-		expect(legalEmptyInn.isValid).toBe(false);
-		expect(legalEmptyInn.isRequired).toBe(true);
+		assert.strictEqual(legalEmptyInn.isValid, false);
+		assert.strictEqual(legalEmptyInn.isRequired, true);
 
 		const legalValidInn = validate54FzBuyerInn("7707083893", "legal_entity");
-		expect(legalValidInn.isValid).toBe(true);
+		assert.strictEqual(legalValidInn.isValid, true);
 	});
 });
 
@@ -190,10 +194,10 @@ describe("Payment Idempotency & Concurrency Lock Manager (Mandate 8e)", () => {
 
 		const key1 = h1.get(IDEMPOTENCY_HEADER);
 		const key2 = h2.get(IDEMPOTENCY_HEADER);
-		expect(key1).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i);
-		expect(key2).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i);
-		expect(key1).not.toBe(key2);
-		expect(getHeaders.has(IDEMPOTENCY_HEADER)).toBe(false);
+		assert.match(key1 ?? "", /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i);
+		assert.match(key2 ?? "", /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i);
+		assert.notStrictEqual(key1, key2);
+		assert.strictEqual(getHeaders.has(IDEMPOTENCY_HEADER), false);
 
 		const seenKeys: string[] = [];
 		let attempts = 0;
@@ -215,25 +219,25 @@ describe("Payment Idempotency & Concurrency Lock Manager (Mandate 8e)", () => {
 			},
 		);
 
-		expect(res.status).toBe(200);
-		expect(attempts).toBe(2);
-		expect(seenKeys[0]).toBeTruthy();
-		expect(seenKeys[0]).toBe(seenKeys[1]);
+		assert.strictEqual(res.status, 200);
+		assert.strictEqual(attempts, 2);
+		assert.ok(seenKeys[0]);
+		assert.strictEqual(seenKeys[0], seenKeys[1]);
 	});
 
 	it("requestCoalescer tracks and clears in-flight payment submission guards cleanly", async () => {
 		clearInFlightRequests();
 		const requestKey = `pay:patient-100:${Date.now()}`;
-		expect(hasInFlightRequest(requestKey)).toBe(false);
-		expect(getInFlightCount()).toBe(0);
+		assert.strictEqual(hasInFlightRequest(requestKey), false);
+		assert.strictEqual(getInFlightCount(), 0);
 
 		const pending = Promise.resolve("paid");
 		setInFlightRequest(requestKey, pending);
-		expect(hasInFlightRequest(requestKey)).toBe(true);
-		expect(getInFlightCount()).toBe(1);
+		assert.strictEqual(hasInFlightRequest(requestKey), true);
+		assert.strictEqual(getInFlightCount(), 1);
 
-		expect(deleteInFlightRequest(requestKey)).toBe(true);
-		expect(hasInFlightRequest(requestKey)).toBe(false);
-		expect(getInFlightCount()).toBe(0);
+		assert.strictEqual(deleteInFlightRequest(requestKey), true);
+		assert.strictEqual(hasInFlightRequest(requestKey), false);
+		assert.strictEqual(getInFlightCount(), 0);
 	});
 });
