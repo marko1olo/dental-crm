@@ -1053,7 +1053,7 @@ describe("Wave G1 (White-Label PWA, WebPush 0-PHI, APK, /demo) & M7 (Dual-Source
 		const countsInOrgA = await withTxLocalRlsTesterRole(
 			{ tenantId: ORG_A, selectTables: rlsTables },
 			async (tx) => {
-				const rows = [];
+				const rows: Array<Array<{ id: string }>> = [];
 				rows.push(await tx.select({ id: clinicMobileApps.id }).from(clinicMobileApps).where(eq(clinicMobileApps.organizationId, ORG_A)));
 				rows.push(await tx.select({ id: pushSubscriptions.id }).from(pushSubscriptions).where(eq(pushSubscriptions.organizationId, ORG_A)));
 				rows.push(await tx.select({ id: migrationSourceMerges.id }).from(migrationSourceMerges).where(eq(migrationSourceMerges.organizationId, ORG_A)));
@@ -1067,7 +1067,7 @@ describe("Wave G1 (White-Label PWA, WebPush 0-PHI, APK, /demo) & M7 (Dual-Source
 		const countsInOrgB = await withTxLocalRlsTesterRole(
 			{ tenantId: ORG_B, selectTables: rlsTables },
 			async (tx) => {
-				const rows = [];
+				const rows: Array<Array<{ id: string }>> = [];
 				rows.push(await tx.select({ id: clinicMobileApps.id }).from(clinicMobileApps).where(eq(clinicMobileApps.organizationId, ORG_A)));
 				rows.push(await tx.select({ id: pushSubscriptions.id }).from(pushSubscriptions).where(eq(pushSubscriptions.organizationId, ORG_A)));
 				rows.push(await tx.select({ id: migrationSourceMerges.id }).from(migrationSourceMerges).where(eq(migrationSourceMerges.organizationId, ORG_A)));

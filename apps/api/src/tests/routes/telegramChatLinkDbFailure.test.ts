@@ -19,6 +19,73 @@ const NON_EXISTENT_ORG_ID = fixtureUuid("mine5TelegramDbFailureNonExistentOrg", 
 const STAFF_USER_ID = fixtureUuid("mine5TelegramDbFailureStaff", 1);
 const PATIENT_ID = fixtureUuid("mine5TelegramDbFailurePatient", 2);
 
+function makeTestTelegramSettings(): TelegramRuntimeContext["settings"] {
+	return {
+		version: 1,
+		organizationId: NON_EXISTENT_ORG_ID,
+		mode: "shared_dente_bot",
+		botUsername: "dentecrm_bot",
+		ownBotUsername: null,
+		webhookBaseUrl: null,
+		patientPortalBaseUrl: null,
+		welcomeImageUrl: null,
+		visualCardUrls: {
+			mainMenu: null,
+			appointment: null,
+			documents: null,
+			tax: null,
+			billing: null,
+			care: null,
+			review: null,
+			staff: null,
+		},
+		clinicReviewUrl: null,
+		clinicMapsUrl: null,
+		enabledFeatures: [],
+		patientLinkTokenTtlMinutes: 30,
+		appointmentReminderLeadTimesHours: [24],
+		reviewRequestDelayHours: 24,
+		postVisitCheckupDelayHoursByTopic: {
+			extraction: 24,
+			implantation: 24,
+			surgery_aftercare: 24,
+			fixation_aftercare: 48,
+			filling_restoration: 48,
+			endo: 48,
+			surgery: 24,
+			local_anesthesia: 24,
+			hygiene: 72,
+			prosthetics: 48,
+			orthodontics: 72,
+			periodontology: 72,
+			other: 48,
+		},
+		allowVoiceIntake: false,
+		staffEscalationChannel: "telegram_and_crm",
+		privacyMode: "no_phi_by_default",
+		updatedAt: new Date().toISOString(),
+	};
+}
+
+function makeTestTelegramRuntime(
+	botConfigId: string,
+	settings: TelegramRuntimeContext["settings"],
+): TelegramRuntimeContext {
+	return {
+		organizationId: NON_EXISTENT_ORG_ID,
+		clinicId: null,
+		botConfigId,
+		botUsername: "dentecrm_bot",
+		botToken: null,
+		webhookSecret: "sec",
+		tokenConfigured: false,
+		webhookSecretConfigured: true,
+		webhookReady: false,
+		clinicOwnedBotReady: false,
+		settings,
+	};
+}
+
 describe("Mine 5B: Telegram chat link never swallows DB failure and rolls back in-memory code consumption", () => {
 	const prevEncKey = process.env.DENTE_TELEGRAM_CHAT_ENCRYPTION_KEY;
 
@@ -45,35 +112,10 @@ describe("Mine 5B: Telegram chat link never swallows DB failure and rolls back i
 			},
 		};
 
-		const runtime: TelegramRuntimeContext = {
-			organizationId: NON_EXISTENT_ORG_ID,
-			clinicId: null,
-			botConfigId: "bot-mine5-test",
-			botToken: null,
-			webhookSecret: "sec",
-			settings: {
-				version: 1,
-				organizationId: NON_EXISTENT_ORG_ID,
-				mode: "shared_dente_bot",
-				botUsername: "dentecrm_bot",
-				ownBotUsername: null,
-				webhookBaseUrl: null,
-				patientPortalBaseUrl: null,
-				welcomeImageUrl: null,
-				visualCardUrls: {},
-				clinicReviewUrl: null,
-				clinicMapsUrl: null,
-				enabledFeatures: [],
-				patientLinkTokenTtlMinutes: 30,
-				appointmentReminderLeadTimesHours: [24],
-				reviewRequestDelayHours: 24,
-				postVisitCheckupDelayHoursByTopic: {},
-				allowVoiceIntake: false,
-				staffEscalationChannel: "telegram_and_crm",
-				privacyMode: "strict_no_phi",
-				updatedAt: new Date().toISOString(),
-			},
-		};
+		const runtime = makeTestTelegramRuntime(
+			"bot-mine5-test",
+			makeTestTelegramSettings(),
+		);
 
 		await assert.rejects(() =>
 			persistTelegramChatLinkToDatabase(fakeRequest, runtime, {
@@ -118,37 +160,8 @@ describe("Mine 5B: Telegram chat link never swallows DB failure and rolls back i
 			},
 		};
 
-		const settings: TelegramRuntimeContext["settings"] = {
-			version: 1,
-			organizationId: NON_EXISTENT_ORG_ID,
-			mode: "shared_dente_bot",
-			botUsername: "dentecrm_bot",
-			ownBotUsername: null,
-			webhookBaseUrl: null,
-			patientPortalBaseUrl: null,
-			welcomeImageUrl: null,
-			visualCardUrls: {},
-			clinicReviewUrl: null,
-			clinicMapsUrl: null,
-			enabledFeatures: [],
-			patientLinkTokenTtlMinutes: 30,
-			appointmentReminderLeadTimesHours: [24],
-			reviewRequestDelayHours: 24,
-			postVisitCheckupDelayHoursByTopic: {},
-			allowVoiceIntake: false,
-			staffEscalationChannel: "telegram_and_crm",
-			privacyMode: "strict_no_phi",
-			updatedAt: new Date().toISOString(),
-		};
-
-		const runtime: TelegramRuntimeContext = {
-			organizationId: NON_EXISTENT_ORG_ID,
-			clinicId: null,
-			botConfigId,
-			botToken: null,
-			webhookSecret: "sec",
-			settings,
-		};
+		const settings = makeTestTelegramSettings();
+		const runtime = makeTestTelegramRuntime(botConfigId, settings);
 
 		await assert.rejects(() =>
 			dispatchWebhookMessage({
@@ -183,7 +196,6 @@ describe("Mine 5B: Telegram chat link never swallows DB failure and rolls back i
 						id: fixtureUuid("mine5ClaimEvent", 1),
 						updateId: 9912345,
 						organizationId: NON_EXISTENT_ORG_ID,
-						clinicId: null,
 						botConfigId,
 						chatFingerprint: "fp-mine5-rollback-1",
 						updateKind: "command",
@@ -191,7 +203,7 @@ describe("Mine 5B: Telegram chat link never swallows DB failure and rolls back i
 						status: "processed",
 						action: "claimed",
 						warnings: [],
-						receivedAt: new Date().toISOString(),
+						createdAt: new Date().toISOString(),
 					},
 				},
 				domainState: inMemoryDomainState,

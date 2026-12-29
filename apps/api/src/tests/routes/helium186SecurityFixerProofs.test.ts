@@ -344,6 +344,7 @@ describe("Helium-186 Security, Replay, RBAC, Race & Cross-Tenant Negative Proofs
 			withdrawalType: 13 as const,
 			items: [disposalItemPayload],
 			xmlContent: "<documents/>",
+			jsonContent: { docNum: sharedDocNum, withdrawalType: 13, items: [disposalItemPayload] },
 		});
 		const enqA = await withTenantWriteCtx(ORG_A, (tx) =>
 			mdlpOutboxService.enqueueDisposalOutbox(tx, {

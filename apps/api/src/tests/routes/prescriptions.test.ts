@@ -283,7 +283,7 @@ describe("API Prescriptions Routes & Fastify Real Injects (Order 1094n)", () => 
 	});
 
 	it("7. Removed dead prescription routes return HTTP 404 (ROT-061 W3.1)", async () => {
-		const removedChecks: Array<{ method: "GET" | "POST"; url: string; payload?: unknown }> = [
+		const removedChecks: Array<{ method: "GET" | "POST"; url: string; payload?: Record<string, unknown> | undefined }> = [
 			{ method: "GET", url: "/api/prescriptions/reference-catalog" },
 			{ method: "POST", url: "/api/prescriptions/preview-html", payload: { formNumber: "107-1/у" } },
 			{ method: "POST", url: "/api/prescriptions/validate", payload: { formType: "107-1u", items: [] } },

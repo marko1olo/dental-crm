@@ -454,7 +454,7 @@ describe("RED TEAM PENTEST: ANESTHESIA, LAB ORDERS (ЗТЛ), PRESCRIPTIONS & TEN
 		it("3.4. Удалённые маршруты рецептов (sign-ukep и 6 мёртвых ROT-061 W3.1) возвращают HTTP 404", async () => {
 			assert.ok(dbAvailable, "PostgreSQL 18 недоступен для теста");
 
-			const removed: Array<{ method: "GET" | "POST"; url: string; payload?: unknown }> = [
+			const removed: Array<{ method: "GET" | "POST"; url: string; payload?: Record<string, unknown> | undefined }> = [
 				{ method: "POST", url: `/api/prescriptions/${PRESCRIPTION_A_ID}/sign-ukep`, payload: {} },
 				{ method: "GET", url: `/api/prescriptions/${PRESCRIPTION_A_ID}` },
 				{ method: "GET", url: `/api/prescriptions/${PRESCRIPTION_A_ID}/print-html` },

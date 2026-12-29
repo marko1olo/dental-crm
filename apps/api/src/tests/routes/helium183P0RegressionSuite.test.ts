@@ -514,7 +514,7 @@ describe("Helium-183 P0/P1 Regression Suite (Real PG18 + Fastify)", () => {
 			serviceDeps: {
 				adapterFactory: () => ({
 					providerCode: "cloud_kassir",
-					sendReceipt: async () => {
+					createReceipt: async () => {
 						throw new Error("Unused");
 					},
 					getReceiptStatus: async () => {
@@ -1121,16 +1121,16 @@ describe("Helium-183 P0/P1 Regression Suite (Real PG18 + Fastify)", () => {
 	test("Block 4.17 & 4.19: CSV formula injection neutralized; /api/imports/patients/commit handles idempotency, homonyms & encoding", async () => {
 		const csv = reconciliationReportCsv({
 			runId: "=CMD('calc')",
-			generatedAt: "2026-12-22T08:00:00.000Z",
+			generatedAt: "@SUM(A1)",
 			balanced: false,
 			checks: [
 				{
-					key: "formula",
+					code: "formula",
 					title: "+1+1",
-					expected: "@SUM(A1)",
-					actual: "-1+2",
+					expected: 1,
+					actual: 2,
 					passed: false,
-					detail: "ok",
+					detail: "-1+2",
 				},
 			],
 			entityBreakdown: [],

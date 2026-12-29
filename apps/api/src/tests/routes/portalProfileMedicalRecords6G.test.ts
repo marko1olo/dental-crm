@@ -140,9 +140,12 @@ describe("Portal fetchPatientMedicalRecords — curatingDoctor batch resolution 
 			fetchPatientMedicalRecords(PATIENT_A, ORG_A, tx),
 		);
 
-		const planWithDoc = result.plans.find((p) => p.id === PLAN_WITH_DOC_A);
-		const planNoDoc = result.plans.find((p) => p.id === PLAN_NO_DOC);
-		const planForeignDoc = result.plans.find((p) => p.id === PLAN_FOREIGN_DOC_B);
+		const isPlanRecord = (value: unknown): value is Record<string, unknown> =>
+			typeof value === "object" && value !== null && !Array.isArray(value);
+
+		const planWithDoc = result.plans.find((p): p is Record<string, unknown> => isPlanRecord(p) && p.id === PLAN_WITH_DOC_A);
+		const planNoDoc = result.plans.find((p): p is Record<string, unknown> => isPlanRecord(p) && p.id === PLAN_NO_DOC);
+		const planForeignDoc = result.plans.find((p): p is Record<string, unknown> => isPlanRecord(p) && p.id === PLAN_FOREIGN_DOC_B);
 
 		assert.ok(planWithDoc);
 		assert.ok(planNoDoc);

@@ -336,7 +336,7 @@ describe("Clinical Access Context Matrix (2-arg evaluateClinicalAccess & env-sni
 			canSignMedicalRecords: false,
 		});
 
-		const checks: Array<{ name: string; method: "GET" | "POST" | "PUT"; url: string; payload?: unknown }> = [
+		const checks: Array<{ name: string; method: "GET" | "POST" | "PUT"; url: string; payload?: Record<string, unknown> | undefined }> = [
 			{ name: "GET prescriptions", method: "GET", url: "/api/prescriptions" },
 			{
 				name: "POST prescriptions",

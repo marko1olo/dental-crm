@@ -782,7 +782,7 @@ describe("Horizon V2-V5 Clinical AI Brain, Critic, Style, Undo Ledger & Ambient 
 					privacyMode: "anonymized_cloud" as const,
 					maskPatientPhi: false,
 					routingMode: "server_managed" as const,
-					preferredSttProvider: "gemini" as const,
+					preferredSttProvider: "gemini_live" as const,
 				},
 				quota: {
 					allowed: true,
@@ -1011,6 +1011,7 @@ describe("Horizon V2-V5 Clinical AI Brain, Critic, Style, Undo Ledger & Ambient 
 			request: {
 				method: "steiner",
 				landmarksJson: { S: { xRatio: 0.3, yRatio: 0.4 }, N: { xRatio: 0.6, yRatio: 0.35 } },
+				measurementsJson: {},
 				collageImageBase64: tinyPngB64,
 			},
 			prepareGuardFn: makeUnitGuard("resv-ceph-1", async () => {
@@ -1080,6 +1081,7 @@ describe("Horizon V2-V5 Clinical AI Brain, Critic, Style, Undo Ledger & Ambient 
 				request: {
 					method: "steiner",
 					landmarksJson: { S: { xRatio: 0.3, yRatio: 0.4 } },
+					measurementsJson: {},
 					collageImageBase64: tinyPngB64,
 				},
 				prepareGuardFn: makeUnitGuard("resv-ceph-empty", async () => {
