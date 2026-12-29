@@ -230,69 +230,181 @@ export interface AnamnesisAutosaveContext {
 	updateVisitNoteField?: ((field: string, value: string) => void) | undefined;
 }
 
+export interface UseAnamnesisAutosaveOptions {
+	readonly isDirty?: boolean | undefined;
+	readonly allowClearSomatic?: boolean | undefined;
+}
+
+const BARE_NORM_SOMATIC_RE =
+	/^(?:соматически\s+здоров|здоров|норма|без\s+особенностей|в\s+остальном\s+соматически\s+без\s+особенностей|отсутствуют|нет|не\s+указано)(?:[.,;:\s]+(?:норма|без\s+особенностей|аллергоанамнез\s+не\s+отягощ[её]н))*\.?$/i;
+
+export function isAnamnesisDraftEmpty(payload: AnamnesisDraftPayload): boolean {
+	return (
+		Object.keys(payload.selectedAllergies).length === 0 &&
+		payload.selectedRisks.length === 0 &&
+		!payload.anticoagulantName.trim() &&
+		!payload.bisphosphonateName.trim() &&
+		payload.selectedHistory.length === 0 &&
+		payload.selectedComplaints.length === 0 &&
+		!payload.customNotes.trim()
+	);
+}
+
+export function hasNonNormSomaticText(text?: string | null | undefined): boolean {
+	if (typeof text !== "string") return false;
+	const trimmed = text.trim();
+	if (!trimmed) return false;
+	return !BARE_NORM_SOMATIC_RE.test(trimmed);
+}
+
+export function hasPayloadSomaticData(payload: AnamnesisDraftPayload): boolean {
+	return (
+		payload.selectedRisks.length > 0 ||
+		payload.anticoagulantName.trim().length > 0 ||
+		payload.bisphosphonateName.trim().length > 0
+	);
+}
+
+export function shouldPersistAnamnesisAutosave(params: {
+	readonly payload: AnamnesisDraftPayload;
+	readonly isDirty?: boolean | undefined;
+}): boolean {
+	if (params.isDirty === false) return false;
+	if (params.isDirty === undefined && isAnamnesisDraftEmpty(params.payload)) {
+		return false;
+	}
+	return true;
+}
+
+export function syncAnamnesisPayloadWithPatient(
+	payload: AnamnesisDraftPayload,
+	appLogic?: AnamnesisAutosaveContext | null | undefined,
+	options?: { readonly allowClearSomatic?: boolean | undefined },
+): void {
+	try {
+		const curPat = appLogic?.activePatient;
+		const existingAllergiesText = extractPatientAllergiesText(curPat);
+		const existingSomaticRaw = [curPat?.somaticNotes, curPat?.concomitantDiseases]
+			.filter((v): v is string => typeof v === "string" && v.trim().length > 0)
+			.map((v) => v.trim())
+			.join(". ");
+		const preserveExistingSomatic =
+			!options?.allowClearSomatic &&
+			!hasPayloadSomaticData(payload) &&
+			hasNonNormSomaticText(existingSomaticRaw);
+
+		const { formattedAllergies, formattedSomatic, fullAnamnesisText } = formatAnamnesisStrings(
+			{
+				allergiesMap: payload.selectedAllergies,
+				risksList: payload.selectedRisks,
+				antiName: payload.anticoagulantName,
+				bisName: payload.bisphosphonateName,
+				pregTrim: payload.pregnancyTrimester,
+				historyList: payload.selectedHistory,
+				complaintsList: payload.selectedComplaints,
+				notesText: payload.customNotes,
+			},
+			existingAllergiesText,
+		);
+
+		const effectiveSomatic = preserveExistingSomatic ? existingSomaticRaw : formattedSomatic;
+		const rawCurAllergies =
+			typeof curPat?.allergies === "string" ? curPat.allergies.trim() : "";
+		const preserveUnparsedAllergies =
+			!options?.allowClearSomatic &&
+			Object.keys(payload.selectedAllergies).length === 0 &&
+			!existingAllergiesText &&
+			rawCurAllergies.length > 0 &&
+			!isNegativeAllergyStatement(rawCurAllergies);
+		const effectiveAllergies = preserveUnparsedAllergies ? rawCurAllergies : formattedAllergies;
+
+		const effectiveFullAnamnesis = preserveExistingSomatic
+			? fullAnamnesisText.replace(
+					`Соматический статус: ${formattedSomatic}`,
+					`Соматический статус: ${effectiveSomatic.replace(/\.+$/, "")}.`,
+				)
+			: fullAnamnesisText;
+
+		if (curPat) {
+			if (!preserveUnparsedAllergies) {
+				curPat.allergies = effectiveAllergies;
+			}
+			if (!preserveExistingSomatic) {
+				curPat.somaticNotes = effectiveSomatic;
+			}
+			const allPatients = appLogic?.dashboard?.patients;
+			if (Array.isArray(allPatients)) {
+				const match = allPatients.find((p) => p && p.id === curPat.id);
+				if (match) {
+					if (!preserveUnparsedAllergies) {
+						match.allergies = effectiveAllergies;
+					}
+					if (!preserveExistingSomatic) {
+						match.somaticNotes = effectiveSomatic;
+					}
+				}
+			}
+		}
+
+		if (appLogic?.updateVisitNoteField) {
+			appLogic.updateVisitNoteField("anamnesis", effectiveFullAnamnesis);
+			if (payload.selectedComplaints.length > 0) {
+				appLogic.updateVisitNoteField("complaint", payload.selectedComplaints.join(", "));
+			}
+		}
+	} catch (err) {
+		clientLogger.warn("[useAnamnesisAutosave] Failed to sync anamnesis with patient", err);
+	}
+}
+
 export function useAnamnesisAutosave(
 	storageKey: string,
 	currentPayload: AnamnesisDraftPayload,
 	appLogic?: AnamnesisAutosaveContext | null | undefined,
+	options?: UseAnamnesisAutosaveOptions,
 ) {
-	const stateRef = useRef(currentPayload);
+	const isDirty = options?.isDirty;
+	const allowClearSomatic = options?.allowClearSomatic;
+	const stateRef = useRef({
+		storageKey,
+		payload: currentPayload,
+		isDirty,
+	});
+	stateRef.current = {
+		storageKey,
+		payload: currentPayload,
+		isDirty,
+	};
+
+	const syncWithPatient = useCallback(
+		(payload: AnamnesisDraftPayload) => {
+			syncAnamnesisPayloadWithPatient(payload, appLogic, {
+				allowClearSomatic,
+			});
+		},
+		[appLogic, allowClearSomatic],
+	);
+
 	useEffect(() => {
-		stateRef.current = currentPayload;
-	}, [currentPayload]);
-
-	const syncWithPatient = useCallback((payload: AnamnesisDraftPayload) => {
-		try {
-			const existingAllergiesText = extractPatientAllergiesText(appLogic?.activePatient);
-			const { formattedAllergies, formattedSomatic, fullAnamnesisText } = formatAnamnesisStrings(
-				{
-					allergiesMap: payload.selectedAllergies,
-					risksList: payload.selectedRisks,
-					antiName: payload.anticoagulantName,
-					bisName: payload.bisphosphonateName,
-					pregTrim: payload.pregnancyTrimester,
-					historyList: payload.selectedHistory,
-					complaintsList: payload.selectedComplaints,
-					notesText: payload.customNotes,
-				},
-				existingAllergiesText,
-			);
-
-			const curPat = appLogic?.activePatient;
-			if (curPat) {
-				curPat.allergies = formattedAllergies;
-				curPat.somaticNotes = formattedSomatic;
-				const allPatients = appLogic?.dashboard?.patients;
-				if (Array.isArray(allPatients)) {
-					const match = allPatients.find((p) => p && p.id === curPat.id);
-					if (match) {
-						match.allergies = formattedAllergies;
-						match.somaticNotes = formattedSomatic;
-					}
-				}
-			}
-
-			if (appLogic?.updateVisitNoteField) {
-				appLogic.updateVisitNoteField("anamnesis", fullAnamnesisText);
-				if (payload.selectedComplaints.length > 0) {
-					appLogic.updateVisitNoteField("complaint", payload.selectedComplaints.join(", "));
-				}
-			}
-		} catch (err) {
-			clientLogger.warn("[useAnamnesisAutosave] Failed to sync anamnesis with patient", err);
+		if (!shouldPersistAnamnesisAutosave({ payload: currentPayload, isDirty })) {
+			return;
 		}
-	}, [appLogic]);
-
-	useEffect(() => {
 		const timer = setTimeout(() => {
 			saveAnamnesisDraft(storageKey, currentPayload);
 			syncWithPatient(currentPayload);
 		}, 300);
 		return () => clearTimeout(timer);
-	}, [storageKey, currentPayload, syncWithPatient]);
+	}, [storageKey, currentPayload, isDirty, syncWithPatient]);
 
 	useEffect(() => {
 		return () => {
-			saveAnamnesisDraft(storageKey, stateRef.current);
+			const snap = stateRef.current;
+			if (
+				snap.storageKey === storageKey &&
+				shouldPersistAnamnesisAutosave({ payload: snap.payload, isDirty: snap.isDirty })
+			) {
+				saveAnamnesisDraft(storageKey, snap.payload);
+			}
 		};
 	}, [storageKey]);
 

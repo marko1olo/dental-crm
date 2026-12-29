@@ -21,7 +21,7 @@ import {
 } from "@dental/shared";
 import { formatInClinicTz, resolveClinicTimeZone } from "@dental/shared/time/clinicTime";
 import { AlertTriangle, RefreshCw } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DenteButton } from "./components/ui/index.js";
 import { useAppLogicContext } from "./contexts/AppLogicContext";
 import { isPlainRecord } from "./lib/apiResponseHandler";
@@ -125,6 +125,13 @@ export function ClinicalRulePanel({
 		dashboard?.clinicSettings?.profile?.timezone,
 	);
 
+	const authRef = useRef(auth);
+	authRef.current = auth;
+	const dashboardRef = useRef(dashboard);
+	dashboardRef.current = dashboard;
+	const evaluateSeqRef = useRef(0);
+	const evaluateAbortRef = useRef<AbortController | null>(null);
+
 	const [liveEvaluations, setLiveEvaluations] = useState<
 		ClinicalRuleEvaluation[] | null
 	>(null);
@@ -135,14 +142,23 @@ export function ClinicalRulePanel({
 	const [evaluating, setEvaluating] = useState(false);
 	const [evaluateError, setEvaluateError] = useState<string | null>(null);
 	const [evaluateNotice, setEvaluateNotice] = useState<string | null>(null);
-	/** После смены пациента сбрасываем живой снимок — иначе чужие правила. */
+	/** После смены пациента сбрасываем живой снимок и отменяем старый запрос — иначе чужие правила. */
 	useEffect(() => {
+		evaluateSeqRef.current += 1;
+		evaluateAbortRef.current?.abort();
+		evaluateAbortRef.current = null;
 		setLiveEvaluations(null);
 		setLiveSummary(null);
 		setLiveAt(null);
+		setEvaluating(false);
 		setEvaluateError(null);
 		setEvaluateNotice(null);
-	}, []);
+		return () => {
+			evaluateSeqRef.current += 1;
+			evaluateAbortRef.current?.abort();
+			evaluateAbortRef.current = null;
+		};
+	}, [patientId]);
 
 	const displayEvaluations = liveEvaluations ?? evaluations ?? [];
 	const displaySummary = liveSummary ?? summary ?? EMPTY_SUMMARY;
@@ -199,7 +215,9 @@ export function ClinicalRulePanel({
 				setEvaluateError("Пациент не выбран — пересчитать правила не по кому.");
 				return;
 			}
-			const ctx = collectServiceIdsForPatient(dashboard, patientId);
+			const currentAuth = authRef.current;
+			const currentDashboard = dashboardRef.current;
+			const ctx = collectServiceIdsForPatient(currentDashboard, patientId);
 			if (!ctx.serviceIds.length) {
 				setEvaluateError(
 					"В плане лечения нет услуг для проверки. Добавьте позицию плана или активный сценарий — затем пересчитайте.",
@@ -207,6 +225,13 @@ export function ClinicalRulePanel({
 				setEvaluateNotice(null);
 				return;
 			}
+			evaluateAbortRef.current?.abort();
+			const controller = new AbortController();
+			evaluateAbortRef.current = controller;
+			const requestSeq = ++evaluateSeqRef.current;
+			const isStale = () =>
+				controller.signal.aborted || requestSeq !== evaluateSeqRef.current;
+
 			setEvaluating(true);
 			setEvaluateError(null);
 			setEvaluateNotice(null);
@@ -215,8 +240,9 @@ export function ClinicalRulePanel({
 				try {
 					response = await fetch("/api/clinical/rules/evaluate", {
 						method: "POST",
-						headers: auth
-							? auth.denteClinicalReadHeaders({
+						signal: controller.signal,
+						headers: currentAuth
+							? currentAuth.denteClinicalReadHeaders({
 									"Content-Type": "application/json",
 								})
 							: { "Content-Type": "application/json" },
@@ -229,20 +255,30 @@ export function ClinicalRulePanel({
 						}),
 					});
 				} catch (fetchErr) {
+					if (
+						isStale() ||
+						(fetchErr instanceof Error && fetchErr.name === "AbortError")
+					) {
+						return;
+					}
 					clientLogger.warn("[ClinicalRulePanel] Network error evaluating clinical rules", fetchErr);
 					setEvaluateError(
 						"Нет связи с сервером клиники: пересчёт клинических правил не выполнен.",
 					);
 					return;
 				}
+				if (isStale()) return;
 
 				let payload: unknown = null;
 				try {
 					payload = await response.json();
 				} catch (parseErr) {
+					if (isStale()) return;
 					clientLogger.warn("[ClinicalRulePanel] Non-JSON clinical rules evaluate response", parseErr);
 					payload = null;
 				}
+				if (isStale()) return;
+
 				const body = isPlainRecord(payload) ? payload : null;
 				const serverMessage =
 					body && typeof body.message === "string" ? body.message : null;
@@ -264,7 +300,7 @@ export function ClinicalRulePanel({
 						setLiveSummary(
 							summarizeEvaluations(
 								list,
-								dashboard?.clinicalRuleSummary?.activeRules ?? 0,
+								dashboardRef.current?.clinicalRuleSummary?.activeRules ?? 0,
 							),
 						);
 						setLiveAt(new Date().toISOString());
@@ -290,7 +326,7 @@ export function ClinicalRulePanel({
 					? parsedSummary.data
 					: summarizeEvaluations(
 							nextEvaluations,
-							dashboard?.clinicalRuleSummary?.activeRules ?? 0,
+							dashboardRef.current?.clinicalRuleSummary?.activeRules ?? 0,
 						);
 				setLiveEvaluations(nextEvaluations);
 				setLiveSummary(nextSummary);
@@ -304,10 +340,13 @@ export function ClinicalRulePanel({
 						: `Пересчитано по плану: активных предупреждений нет (${nextEvaluations.length} проверок).`,
 				);
 			} finally {
-				setEvaluating(false);
+				if (requestSeq === evaluateSeqRef.current) {
+					evaluateAbortRef.current = null;
+					setEvaluating(false);
+				}
 			}
 		},
-		[auth, dashboard, patientId, failureText],
+		[patientId, failureText],
 	);
 
 	const liveControls = patientId ? (

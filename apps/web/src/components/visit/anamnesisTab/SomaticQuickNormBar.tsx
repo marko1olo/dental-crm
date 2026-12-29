@@ -9,9 +9,14 @@ import { Plus, ShieldAlert, ShieldCheck, Sparkles, Stethoscope } from "lucide-re
 import { SomaticSafetyBanner } from "./SomaticSafetyBanner";
 import { useModalOrchestratorStore } from "../../../store/modalOrchestratorStore";
 import { DenteButton } from "../../ui";
+import {
+	extractPatientAllergiesText,
+	hasNonNormSomaticText,
+	type AllergyPatientInput,
+} from "./useAnamnesisAutosave";
 
 export interface SomaticQuickNormBarProps {
-	readonly activePat?: { fullName?: string | undefined; [key: string]: unknown } | null | undefined;
+	readonly activePat?: (AllergyPatientInput & { fullName?: string | undefined; [key: string]: unknown }) | null | undefined;
 	readonly totalCriticalAlerts: boolean;
 	readonly selectedRisks: readonly string[];
 	readonly selectedAllergies: Record<string, string>;
@@ -36,6 +41,11 @@ export const SomaticQuickNormBar: React.FC<SomaticQuickNormBarProps> = ({
 	});
 
 	const hasAlerts = selectedRisks.length > 0 || selectedAllergyCount > 0;
+	const hasSavedClinicalFeatures =
+		hasAlerts ||
+		extractPatientAllergiesText(activePat).length > 0 ||
+		hasNonNormSomaticText(activePat?.somaticNotes) ||
+		hasNonNormSomaticText(activePat?.concomitantDiseases);
 	const iconBg = totalCriticalAlerts
 		? "bg-[var(--danger-soft)] text-[var(--danger)] border border-[var(--danger)]/40"
 		: hasAlerts
@@ -88,7 +98,11 @@ export const SomaticQuickNormBar: React.FC<SomaticQuickNormBarProps> = ({
 						onClick={onApplyPhysiologicalNorm}
 						className="anamnesis-top-btn anamnesis-top-btn--norm"
 						data-testid="btn-somatic-norm-one-click"
-						title="Зафиксировать физиологическую норму: соматически здоров, аллергоанамнез не отягощен"
+						title={
+							hasSavedClinicalFeatures
+								? "Заполнить осмотр по норме — сохранённые аллергии и особенности останутся в карте"
+								: "Зафиксировать физиологическую норму: соматически здоров, аллергоанамнез не отягощён"
+						}
 						leftIcon={<ShieldCheck className="w-4 h-4 shrink-0" />}
 					>
 						<span>Соматически здоров / Норма</span>

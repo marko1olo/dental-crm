@@ -55,6 +55,7 @@ export const IDEMPOTENCY_HEADER = "X-Idempotency-Key";
  */
 const OPTIONAL_SUBSYSTEM_API_PREFIXES = [
 	"/api/speech/",
+	"/api/v1/speech/",
 	"/api/voice/",
 	"/api/agent/",
 	"/api/settings/doctor-preferences",
@@ -422,6 +423,9 @@ export async function resilientFetch(
 					return res;
 				}
 
+				if (!bypassCircuitBreaker) {
+					globalCircuitBreaker.recordFailure(`HTTP ${res.status}`);
+				}
 				if (attempt < effectiveMaxRetries && (bypassCircuitBreaker || globalCircuitBreaker.canExecute())) {
 					const delay = calculateBackoffWithJitter(attempt, retryDelays, applyJitter);
 					logger.warn(
@@ -429,12 +433,12 @@ export async function resilientFetch(
 					);
 					onRetry?.(attempt + 1, delay, new Error(`HTTP ${res.status}`));
 					await sleep(delay);
+					if (!bypassCircuitBreaker && !globalCircuitBreaker.canExecute()) {
+						return res;
+					}
 					continue;
 				}
-				if (!bypassCircuitBreaker) {
-					globalCircuitBreaker.recordFailure(`HTTP ${res.status}`);
-				}
-				// All retries exhausted: return response so caller can inspect status
+				// All retries exhausted or breaker tripped: return response so caller can inspect status
 				return res;
 			}
 
@@ -454,6 +458,9 @@ export async function resilientFetch(
 			lastError = err;
 			const isTransient = isTransientNetworkFailure(err);
 
+			if (!bypassCircuitBreaker) {
+				globalCircuitBreaker.recordFailure(err);
+			}
 			if (
 				!isOptionalSubsystem &&
 				isTransient &&
@@ -467,14 +474,13 @@ export async function resilientFetch(
 				);
 				onRetry?.(attempt + 1, delay, err);
 				await sleep(delay);
+				if (!bypassCircuitBreaker && !globalCircuitBreaker.canExecute()) {
+					throw err;
+				}
 				continue;
 			}
 
-			if (!bypassCircuitBreaker) {
-				globalCircuitBreaker.recordFailure(err);
-			}
-
-			// Non-transient or retries exhausted: log and throw
+			// Non-transient, retries exhausted, or breaker tripped: log and throw
 			logger.error(`[resilientFetch] Failed after ${attempt} retries: ${String(input)}`, err);
 			throw err;
 		}

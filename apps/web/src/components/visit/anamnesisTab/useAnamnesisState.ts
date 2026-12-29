@@ -12,8 +12,14 @@ import { getAnamnesisStorageKey, loadAnamnesisDraft } from "./anamnesisDraftStor
 import { extractPatientSafetyDefaults } from "./anamnesisDefaults";
 import { useAnamnesisAllergies } from "./useAnamnesisAllergies";
 import { useAnamnesisRisks } from "./useAnamnesisRisks";
-import { useAnamnesisAutosave, type AnamnesisAutosaveContext } from "./useAnamnesisAutosave";
+import {
+	hasNonNormSomaticText,
+	isAnamnesisDraftEmpty,
+	useAnamnesisAutosave,
+	type AnamnesisAutosaveContext,
+} from "./useAnamnesisAutosave";
 import { useAnamnesisActions } from "./useAnamnesisActions";
+import type { PregnancyTrimester } from "./types";
 
 export function useAnamnesisState(props: VisitAnamnesisTabProps) {
 	const { onAppendAnamnesis, onAppendComorbidities } = props;
@@ -34,14 +40,50 @@ export function useAnamnesisState(props: VisitAnamnesisTabProps) {
 	const risks = useAnamnesisRisks([]);
 	const [selectedHistory, setSelectedHistory] = useState<string[]>([]);
 	const [selectedComplaints, setSelectedComplaints] = useState<string[]>([]);
-	const [customNotes, setCustomNotes] = useState("");
+	const [customNotes, setCustomNotesState] = useState("");
+	const [isDirty, setIsDirty] = useState(false);
+	const [allowClearSomatic, setAllowClearSomatic] = useState(false);
+	const isDirtyRef = useRef(false);
 	const loadedKeyRef = useRef<string | null>(null);
+	const hydratedHasServerDataRef = useRef(false);
+
+	const markDirty = useCallback(() => {
+		isDirtyRef.current = true;
+		setIsDirty(true);
+	}, []);
+
+	const markSomaticDirty = useCallback(() => {
+		isDirtyRef.current = true;
+		setIsDirty(true);
+		setAllowClearSomatic(true);
+	}, []);
 
 	useEffect(() => {
-		if (loadedKeyRef.current === storageKey) return;
+		const def = extractPatientSafetyDefaults(activePat);
+		const patientHasServerSafety =
+			Object.keys(def.allergies).length > 0 ||
+			def.risks.length > 0 ||
+			hasNonNormSomaticText(activePat?.somaticNotes) ||
+			hasNonNormSomaticText(activePat?.concomitantDiseases);
+		const keyChanged = loadedKeyRef.current !== storageKey;
+		const serverArrivedAfterEmpty =
+			!keyChanged &&
+			!isDirtyRef.current &&
+			!hydratedHasServerDataRef.current &&
+			patientHasServerSafety;
+
+		if (!keyChanged && !serverArrivedAfterEmpty) return;
+
 		loadedKeyRef.current = storageKey;
+		hydratedHasServerDataRef.current = patientHasServerSafety;
+		isDirtyRef.current = false;
+		setIsDirty(false);
+		setAllowClearSomatic(false);
+
 		const draft = loadAnamnesisDraft(storageKey);
-		if (draft) {
+		const ignoreEmptyStaleDraft =
+			draft !== null && isAnamnesisDraftEmpty(draft) && patientHasServerSafety;
+		if (draft && !ignoreEmptyStaleDraft) {
 			allergies.setSelectedAllergies(draft.selectedAllergies);
 			risks.setSelectedRisks(draft.selectedRisks);
 			risks.setAnticoagulantName(draft.anticoagulantName);
@@ -49,10 +91,9 @@ export function useAnamnesisState(props: VisitAnamnesisTabProps) {
 			risks.setPregnancyTrimester(draft.pregnancyTrimester);
 			setSelectedHistory(draft.selectedHistory);
 			setSelectedComplaints(draft.selectedComplaints);
-			setCustomNotes(draft.customNotes);
+			setCustomNotesState(draft.customNotes);
 			return;
 		}
-		const def = extractPatientSafetyDefaults(activePat);
 		allergies.setSelectedAllergies(def.allergies ?? {});
 		risks.setSelectedRisks(def.risks ?? []);
 		risks.setAnticoagulantName("");
@@ -60,7 +101,7 @@ export function useAnamnesisState(props: VisitAnamnesisTabProps) {
 		risks.setPregnancyTrimester(def.pregnancyTrimester ?? "trimester_2");
 		setSelectedHistory([]);
 		setSelectedComplaints([]);
-		setCustomNotes("");
+		setCustomNotesState("");
 	}, [storageKey, activePat]);
 
 	const currentPayload = useMemo(() => ({
@@ -74,17 +115,59 @@ export function useAnamnesisState(props: VisitAnamnesisTabProps) {
 		customNotes,
 	}), [allergies.selectedAllergies, risks.selectedRisks, risks.anticoagulantName, risks.bisphosphonateName, risks.pregnancyTrimester, selectedHistory, selectedComplaints, customNotes]);
 
-	const { syncWithPatient } = useAnamnesisAutosave(storageKey, currentPayload, autosaveContext);
+	const { syncWithPatient } = useAnamnesisAutosave(
+		storageKey,
+		currentPayload,
+		autosaveContext,
+		{ isDirty, allowClearSomatic },
+	);
+
+	const toggleAllergen = useCallback((name: string) => {
+		markDirty();
+		allergies.toggleAllergen(name);
+	}, [allergies.toggleAllergen, markDirty]);
+
+	const setAllergyReaction = useCallback((name: string, reaction: string) => {
+		markDirty();
+		allergies.setAllergyReaction(name, reaction);
+	}, [allergies.setAllergyReaction, markDirty]);
+
+	const toggleRisk = useCallback((risk: string) => {
+		markSomaticDirty();
+		risks.toggleRisk(risk);
+	}, [risks.toggleRisk, markSomaticDirty]);
+
+	const setAnticoagulantName = useCallback((value: string) => {
+		markSomaticDirty();
+		risks.setAnticoagulantName(value);
+	}, [risks.setAnticoagulantName, markSomaticDirty]);
+
+	const setBisphosphonateName = useCallback((value: string) => {
+		markSomaticDirty();
+		risks.setBisphosphonateName(value);
+	}, [risks.setBisphosphonateName, markSomaticDirty]);
+
+	const setPregnancyTrimester = useCallback((value: PregnancyTrimester) => {
+		markDirty();
+		risks.setPregnancyTrimester(value);
+	}, [risks.setPregnancyTrimester, markDirty]);
+
+	const setCustomNotes = useCallback((value: string) => {
+		markDirty();
+		setCustomNotesState(value);
+	}, [markDirty]);
 
 	const toggleHistory = useCallback((lbl: string) => {
+		markDirty();
 		setSelectedHistory((prev) => (prev.includes(lbl) ? prev.filter((x) => x !== lbl) : [...prev, lbl]));
-	}, []);
+	}, [markDirty]);
 
 	const toggleComplaint = useCallback((itm: string) => {
+		markDirty();
 		setSelectedComplaints((prev) => (prev.includes(itm) ? prev.filter((x) => x !== itm) : [...prev, itm]));
-	}, []);
+	}, [markDirty]);
 
-	const { handleApplyPhysiologicalNorm, applyToDiary } = useAnamnesisActions({
+	const rawActions = useAnamnesisActions({
 		activePatient: activePat,
 		allergies,
 		risks,
@@ -93,7 +176,7 @@ export function useAnamnesisState(props: VisitAnamnesisTabProps) {
 		selectedHistory,
 		setSelectedHistory,
 		customNotes,
-		setCustomNotes,
+		setCustomNotes: setCustomNotesState,
 		syncWithPatient,
 		currentPayload,
 		appLogic: appLogic ? { updateVisitNoteField: appLogic.updateVisitNoteField } : undefined,
@@ -101,23 +184,33 @@ export function useAnamnesisState(props: VisitAnamnesisTabProps) {
 		onAppendComorbidities,
 	});
 
+	const handleApplyPhysiologicalNorm = useCallback(() => {
+		markDirty();
+		rawActions.handleApplyPhysiologicalNorm();
+	}, [markDirty, rawActions.handleApplyPhysiologicalNorm]);
+
+	const applyToDiary = useCallback(() => {
+		markDirty();
+		rawActions.applyToDiary();
+	}, [markDirty, rawActions.applyToDiary]);
+
 	return {
 		activePat,
 		selectedAllergies: allergies.selectedAllergies,
 		selectedRisks: risks.selectedRisks,
 		anticoagulantName: risks.anticoagulantName,
-		setAnticoagulantName: risks.setAnticoagulantName,
+		setAnticoagulantName,
 		bisphosphonateName: risks.bisphosphonateName,
-		setBisphosphonateName: risks.setBisphosphonateName,
+		setBisphosphonateName,
 		pregnancyTrimester: risks.pregnancyTrimester,
-		setPregnancyTrimester: risks.setPregnancyTrimester,
+		setPregnancyTrimester,
 		selectedHistory,
 		selectedComplaints,
 		customNotes,
 		setCustomNotes,
-		toggleAllergen: allergies.toggleAllergen,
-		setAllergyReaction: allergies.setAllergyReaction,
-		toggleRisk: risks.toggleRisk,
+		toggleAllergen,
+		setAllergyReaction,
+		toggleRisk,
 		toggleHistory,
 		toggleComplaint,
 		handleApplyPhysiologicalNorm,

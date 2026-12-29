@@ -161,6 +161,7 @@ export function isDemoTenant(organizationId?: string | null): boolean {
 	return (
 		lower === DEMO_SHOWCASE_ORG_ID ||
 		lower.startsWith("01a00000-0000-0000-0000-") ||
+		lower.startsWith("01a00000-0000-0003-") ||
 		lower.startsWith("demo_") ||
 		lower.startsWith("demo-") ||
 		lower.startsWith("sample_") ||

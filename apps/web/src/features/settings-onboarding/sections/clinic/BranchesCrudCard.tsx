@@ -22,6 +22,7 @@ import {
 	resolveActiveClinicQueryOrgId,
 	useClinicQuery,
 } from "../../../../lib/query/index.js";
+import { networkBranchesResponseSchema } from "../../../network-hq/networkHqSchemas.js";
 import { clientLogger } from "../../../../services/logging/clientLogger";
 import {
 	fetchResolvedSettingsMapApi,
@@ -125,9 +126,9 @@ export const BranchesCrudCard: React.FC<BranchesCrudCardProps> = ({
 	const canFetch = hasAuthenticatedSession();
 
 	const branchesQuery = useClinicQuery({
-		queryKey: clinicQueryKeys.settings.branches(orgId),
+		queryKey: clinicQueryKeys.network.branches(orgId),
 		endpoint: "/api/branches",
-		responseSchema: branchesListResponseSchema,
+		responseSchema: networkBranchesResponseSchema,
 		enabled: canFetch,
 		staleTime: 30_000,
 		errorTitle: "Не удалось загрузить филиалы клиники",
@@ -297,7 +298,7 @@ export const BranchesCrudCard: React.FC<BranchesCrudCardProps> = ({
 
 			await Promise.all([
 				queryClient.invalidateQueries({
-					queryKey: clinicQueryKeys.settings.branches(orgId),
+					queryKey: clinicQueryKeys.network.branches(orgId),
 				}),
 				queryClient.invalidateQueries({
 					queryKey: clinicQueryKeys.settings.all(orgId),

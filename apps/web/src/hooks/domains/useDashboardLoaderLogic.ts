@@ -14,9 +14,10 @@ import {
 	getCachedActiveStaffUser,
 	getCachedClinicDashboard,
 	getCachedClinicProfile,
+	isDemoIdString,
 	setOfflineAutonomyMode,
 } from "../../services/offline/offlineStorage";
-import { DEMO_SHOWCASE_ORG_ID, isDemoShowcaseMode } from "../../lib/demoMode";
+import { isDemoShowcaseMode } from "../../lib/demoMode";
 import { getExplicitDemoScaleClinicMode, isDemoUrlActive } from "../../appModules/appRoutingHelpers";
 import { resolveClinicMode } from "../../lib/clinicCapabilities";
 import { denteQueryClient } from "../../lib/queryClient";
@@ -52,14 +53,7 @@ export function shouldHydrateDashboardOnBoot(params: {
 }
 
 function isRealNonDemoId(raw: unknown): raw is string {
-	if (typeof raw !== "string") return false;
-	const trimmed = raw.trim();
-	return (
-		trimmed.length > 0 &&
-		trimmed !== DEMO_SHOWCASE_ORG_ID &&
-		trimmed !== "demo-doctor-chief" &&
-		!trimmed.startsWith("demo-")
-	);
+	return typeof raw === "string" && raw.trim().length > 0 && !isDemoIdString(raw);
 }
 
 function readRealOfflineSessionContext(): {
@@ -96,6 +90,15 @@ function readRealOfflineSessionContext(): {
 			organizationId: profileOrgId,
 			...(typeof cachedUser.fullName === "string" ? { fullName: cachedUser.fullName } : {}),
 			...(roleParsed.success ? { role: roleParsed.data } : {}),
+			...(typeof cachedUser.canSignMedicalRecords === "boolean"
+				? { canSignMedicalRecords: cachedUser.canSignMedicalRecords }
+				: {}),
+			...(typeof cachedUser.canManageMoney === "boolean"
+				? { canManageMoney: cachedUser.canManageMoney }
+				: {}),
+			...(typeof cachedUser.canManageImports === "boolean"
+				? { canManageImports: cachedUser.canManageImports }
+				: {}),
 			...(typeof cachedUser.email === "string" ? { email: cachedUser.email } : {}),
 			...(typeof cachedUser.phone === "string" ? { phone: cachedUser.phone } : {}),
 			...(typeof cachedUser.color === "string" ? { color: cachedUser.color } : {}),

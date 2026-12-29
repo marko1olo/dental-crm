@@ -31,6 +31,7 @@ import {
 	type SettingsBatchRequestPayload,
 } from "../../../services/settingsApi";
 import { saveServerUiPreferencesApi } from "../../../services/uiPreferencesApi";
+import { networkBranchesResponseSchema } from "../../network-hq/networkHqSchemas.js";
 import { useThemeStore } from "../../../store/themeStore";
 import { loadUiPreferences, saveUiPreferences } from "../../../utils/preferencesUtils";
 import type { SettingsBranchOption, SettingsWorkstationOption } from "./types.js";
@@ -312,9 +313,9 @@ export function useSettingsV2(options: UseSettingsV2Options = {}) {
 	});
 
 	const branchesQuery = useClinicQuery({
-		queryKey: clinicQueryKeys.settings.branches(orgId),
+		queryKey: clinicQueryKeys.network.branches(orgId),
 		endpoint: "/api/branches",
-		responseSchema: branchesResponseValidator,
+		responseSchema: networkBranchesResponseSchema,
 		enabled: canFetch,
 		staleTime: 60_000,
 		errorTitle: "Не удалось загрузить список филиалов",

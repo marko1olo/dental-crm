@@ -14,6 +14,7 @@ import { useOptionalAppLogicContext } from "../../contexts/AppLogicContext";
 import { useTranslation } from "../../i18n";
 import { useWebsocket } from "../../hooks/useWebsocket";
 import { OVERLAY_PRIORITY, useOverlayEscapeStack } from "../../hooks/useOverlayEscapeStack";
+import { resolveClinicWsUrl, type ResolveWsUrlOptions } from "../../lib/wsUrlResolver";
 import { useTelephonyStore } from "../../store/telephonyStore";
 import { showToast } from "../GlobalToast";
 import { DenteButton } from "../ui/DenteButton";
@@ -33,6 +34,11 @@ export interface NotificationBellProps {
 	className?: string;
 	onOpenFullCenter?: () => void;
 	staffRole?: string | null | undefined;
+}
+
+export function resolveNotificationBellWsUrl(options?: ResolveWsUrlOptions): string {
+	if (isDemoShowcaseMode()) return "";
+	return resolveClinicWsUrl("/api/ws/schedule", options);
 }
 
 /**
@@ -77,16 +83,7 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({
 	const refreshPatientReplyAlerts = alertsFeed.refresh;
 	const handleAcknowledgeReplyAlert = alertsFeed.acknowledge;
 
-	const wsUrl = useMemo(() => {
-		if (typeof window === "undefined" || isDemoShowcaseMode()) return "";
-		const viteEnv: unknown = Reflect.get(import.meta, "env");
-		const configured = isPlainRecord(viteEnv) && typeof viteEnv.VITE_WS_URL === "string"
-			? viteEnv.VITE_WS_URL
-			: undefined;
-		if (configured) return configured;
-		const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
-		return `${protocol}//${window.location.host}/api/ws/schedule`;
-	}, []);
+	const wsUrl = useMemo(() => resolveNotificationBellWsUrl(), []);
 	const { lastMessage } = useWebsocket(wsUrl);
 
 	useEffect(() => {

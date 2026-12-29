@@ -126,7 +126,7 @@ export const clinicQueryKeys = {
 					...(params.section ? { section: params.section } : {}),
 				},
 			] as const,
-		branches: (orgId: string) => ["clinic", orgId, "settings", "branches"] as const,
+		branches: (orgId: string) => ["clinic", orgId, "network", "branches"] as const,
 		workstations: (orgId: string) => ["clinic", orgId, "settings", "workstations"] as const,
 		audit: (orgId: string, settingKey?: string | undefined) =>
 			[

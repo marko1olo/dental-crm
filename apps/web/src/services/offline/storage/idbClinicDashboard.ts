@@ -1,4 +1,11 @@
-import type { Chair, ClinicMode, Dashboard, StaffMember } from "@dental/shared";
+import {
+	type Chair,
+	type ClinicMode,
+	type Dashboard,
+	type StaffMember,
+	canSignMedicalRecords,
+	staffRoleSchema,
+} from "@dental/shared";
 import {
 	DEFAULT_CLINIC_TIMEZONE,
 	getClinicTodayYmd,
@@ -14,6 +21,7 @@ import {
 	getDemoShowcasePatients,
 	getDemoShowcaseStaff,
 	isDemoShowcaseMode,
+	isDemoTenant,
 } from "../../../lib/demoMode";
 import {
 	safeLocalStorageGetItem,
@@ -72,14 +80,15 @@ export function cacheClinicDashboard(dashboard: Dashboard | null | undefined): v
 	}
 }
 
-function isDemoIdString(raw: unknown): boolean {
+export function isDemoIdString(raw: unknown): boolean {
 	if (typeof raw !== "string") return false;
 	const trimmed = raw.trim();
+	if (!trimmed) return false;
 	return (
 		trimmed === DEMO_SHOWCASE_ORG_ID ||
 		trimmed === DEMO_CHIEF_DOCTOR.id ||
-		trimmed.startsWith("demo-") ||
-		trimmed.startsWith("01a00000-0000-0003-")
+		isDemoTenant(trimmed) ||
+		trimmed.toLowerCase().startsWith("01a00000-0000-0003-")
 	);
 }
 
@@ -223,7 +232,7 @@ export function createOfflineFallbackDashboard(
 		(typeof profile?.organizationId === "string" && profile.organizationId.trim()) ||
 		(typeof profile?.id === "string" && profile.id.trim()) ||
 		"";
-	const hasRealNonDemoOrgId = Boolean(explicitOrgId && explicitOrgId !== DEMO_SHOWCASE_ORG_ID);
+	const hasRealNonDemoOrgId = Boolean(explicitOrgId && !isDemoIdString(explicitOrgId));
 	const explicitlyDisabledDemo =
 		options?.withDemoData === false ||
 		profile?.withDemoData === false ||
@@ -317,58 +326,66 @@ export function createOfflineFallbackDashboard(
 	const candidateStaff = options?.activeStaffUser;
 	const candidateStaffId =
 		typeof candidateStaff?.id === "string" ? candidateStaff.id.trim() : "";
-	const hasRealActiveStaff =
-		Boolean(candidateStaffId) &&
-		candidateStaffId !== DEMO_CHIEF_DOCTOR.id &&
-		!candidateStaffId.startsWith("demo-");
 
-	const fallbackStaff: StaffMember[] = shouldSeedDemo
-		? getDemoShowcaseStaff().map((s) => ({
-				id: s.id,
-				organizationId: DEMO_SHOWCASE_ORG_ID,
-				fullName: s.fullName,
-				role: s.role,
-				specialties: [],
-				phone: s.phone || null,
-				email: s.email || null,
-				active: s.active,
-				canSignMedicalRecords: true,
-				canManageMoney: true,
-				canManageImports: false,
-				color: s.color,
-				createdAt: today,
-				updatedAt: today,
-			}))
-		: hasRealActiveStaff && candidateStaff
-			? [
-					{
-						id: candidateStaffId,
-						organizationId: orgId,
-						fullName:
-							typeof candidateStaff.fullName === "string" && candidateStaff.fullName.trim()
-								? candidateStaff.fullName.trim()
-								: "Сотрудник",
-						role: candidateStaff.role ?? "doctor",
-						specialties: Array.isArray(candidateStaff.specialties)
-							? candidateStaff.specialties
-							: [],
-						phone: typeof candidateStaff.phone === "string" ? candidateStaff.phone : null,
-						email: typeof candidateStaff.email === "string" ? candidateStaff.email : null,
-						active: candidateStaff.active !== false,
-						canSignMedicalRecords: candidateStaff.canSignMedicalRecords !== false,
-						canManageMoney: candidateStaff.canManageMoney === true,
-						canManageImports: candidateStaff.canManageImports === true,
-						color:
-							typeof candidateStaff.color === "string" && candidateStaff.color.trim()
-								? candidateStaff.color
-								: "var(--teal, #0d9488)",
-						createdAt:
-							typeof candidateStaff.createdAt === "string" ? candidateStaff.createdAt : today,
-						updatedAt:
-							typeof candidateStaff.updatedAt === "string" ? candidateStaff.updatedAt : today,
-					},
-				]
-			: [];
+	let fallbackStaff: StaffMember[] = [];
+	if (shouldSeedDemo) {
+		fallbackStaff = getDemoShowcaseStaff().map((s) => ({
+			id: s.id,
+			organizationId: DEMO_SHOWCASE_ORG_ID,
+			fullName: s.fullName,
+			role: s.role,
+			specialties: [],
+			phone: s.phone || null,
+			email: s.email || null,
+			active: s.active,
+			canSignMedicalRecords: canSignMedicalRecords(s.role),
+			canManageMoney: s.role === "owner" || s.role === "administrator" || s.role === "accountant",
+			canManageImports: false,
+			color: s.color,
+			createdAt: today,
+			updatedAt: today,
+		}));
+	} else if (candidateStaff && candidateStaffId && !isDemoIdString(candidateStaffId)) {
+		const candidateRoleParsed = staffRoleSchema.safeParse(candidateStaff.role);
+		if (!candidateRoleParsed.success) {
+			logger.warn(
+				"[OfflineStorage] Ignoring offline activeStaffUser with missing or invalid role",
+				{
+					staffId: candidateStaffId,
+					issues: candidateRoleParsed.error.issues,
+				},
+			);
+		} else {
+			fallbackStaff = [
+				{
+					id: candidateStaffId,
+					organizationId: orgId,
+					fullName:
+						typeof candidateStaff.fullName === "string" && candidateStaff.fullName.trim()
+							? candidateStaff.fullName.trim()
+							: "Сотрудник",
+					role: candidateRoleParsed.data,
+					specialties: Array.isArray(candidateStaff.specialties)
+						? candidateStaff.specialties
+						: [],
+					phone: typeof candidateStaff.phone === "string" ? candidateStaff.phone : null,
+					email: typeof candidateStaff.email === "string" ? candidateStaff.email : null,
+					active: candidateStaff.active !== false,
+					canSignMedicalRecords: candidateStaff.canSignMedicalRecords === true,
+					canManageMoney: candidateStaff.canManageMoney === true,
+					canManageImports: candidateStaff.canManageImports === true,
+					color:
+						typeof candidateStaff.color === "string" && candidateStaff.color.trim()
+							? candidateStaff.color
+							: "var(--teal, #0d9488)",
+					createdAt:
+						typeof candidateStaff.createdAt === "string" ? candidateStaff.createdAt : today,
+					updatedAt:
+						typeof candidateStaff.updatedAt === "string" ? candidateStaff.updatedAt : today,
+				},
+			];
+		}
+	}
 
 	const fallbackDashboard: Dashboard = {
 		clinicName,
@@ -407,10 +424,12 @@ export function createOfflineFallbackDashboard(
 			modeFit: {
 				title: isSolo ? "Один кабинет" : "Клиника",
 				mode: (isSolo ? "solo_doctor" : "small_clinic"),
-				fitScore: 100,
+				fitScore: shouldSeedDemo ? 100 : 0,
 				blockers: [],
 				upgrades: [],
-				lowFrictionNextStep: "Готово к работе",
+				lowFrictionNextStep: shouldSeedDemo
+					? "Готово к работе"
+					: "Нет связи с сервером — показатели смены обновятся после подключения",
 			},
 			doctorLoads: [],
 			assistantLoads: [],
@@ -470,8 +489,8 @@ export function createOfflineFallbackDashboard(
 		scheduleSuggestions: [],
 		visitCloseChecklist: {
 			visitId: allowDemoFixtures ? "00000000-0000-7000-8000-000000000001" : "",
-			readyToSign: true,
-			score: 100,
+			readyToSign: shouldSeedDemo,
+			score: shouldSeedDemo ? 100 : 0,
 			nextAction: "none",
 			blockingItems: 0,
 			items: [],
