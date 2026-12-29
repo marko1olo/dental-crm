@@ -28,6 +28,7 @@ import {
 } from "../../../db/schema.js";
 import { auditMedicalAccessFromRequest } from "../../../security/medicalAuditTrail.js";
 import { requireVerifiedPrincipal } from "../../../security/unifiedAuthPerimeter.js";
+import { publicApiErrorMessage } from "../../../serverModules/lifecycleHooks.js";
 import { clinicTimeZone } from "../../../services/reports/managerReports/timezone.js";
 import { evaluateLabClinicalAccess } from "../ordersCrudRoutes.js";
 
@@ -417,8 +418,7 @@ export async function handleGetWarrantyPassport(
 		);
 		return reply.code(500).send({
 			error: "DatabaseError",
-			message: "Не удалось сформировать гарантийный паспорт ортопедической конструкции.",
-			details: err instanceof Error ? err.message : String(err),
+			message: publicApiErrorMessage(err, 500),
 		});
 	}
 }

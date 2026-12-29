@@ -321,7 +321,7 @@ describe("Wave 7 Clinical Domain Migration off Global onRoute RW Wrapper", () =>
 			`/api/patients/${PATIENT_A}/consents`,
 			`/api/diaries/visit/${VISIT_A}`,
 			"/api/lab/orders",
-			"/api/registers/sanpin",
+			"/api/sanpin/sterilization",
 			"/api/registers/summary",
 			`/api/clinical/implants/patient/${PATIENT_A}`,
 			"/api/surgery/materials/overdraft-status",
@@ -369,12 +369,23 @@ describe("Wave 7 Clinical Domain Migration off Global onRoute RW Wrapper", () =>
 			404,
 			`Expected 404 for removed anesthesia route, got ${removedAnesthesiaRes.statusCode}: ${removedAnesthesiaRes.body}`,
 		);
+
+		const removedSanpinRegisterRes = await app.inject({
+			method: "GET",
+			url: "/api/registers/sanpin",
+			headers: { [STAFF_TOKEN_HEADER]: doctorAToken },
+		});
+		assert.equal(
+			removedSanpinRegisterRes.statusCode,
+			404,
+			`Expected 404 for purged /api/registers/sanpin route (ROT-059), got ${removedSanpinRegisterRes.statusCode}: ${removedSanpinRegisterRes.body}`,
+		);
 	});
 
 	test("revoked staff sessionId returns 401 across migrated clinical routes", async () => {
 		const guardedUrls = [
 			"/api/lab/orders",
-			"/api/registers/sanpin",
+			"/api/sanpin/sterilization",
 			`/api/patients/${PATIENT_A}/tooth-states`,
 		];
 		for (const url of guardedUrls) {

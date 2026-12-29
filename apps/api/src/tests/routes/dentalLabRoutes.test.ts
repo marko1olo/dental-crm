@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 import Fastify, { type FastifyInstance } from "fastify";
+import { pool } from "../../db/client.js";
 import { dentalLabPartners, labOrders, organizations, patients, users } from "../../db/schema.js";
 import {
 	calculateBusinessDaysDueDate,
@@ -8,12 +9,22 @@ import {
 	checkPlanContinuitySchema,
 } from "../../routes/lab/index.js";
 import { createLabOrderHandler } from "../../routes/lab/ordersCrudModules/labOrderCreateHandler.js";
+import { getLabOrdersHandler } from "../../routes/lab/ordersCrudModules/labOrderGetHandler.js";
 import { putLabOrderHandler } from "../../routes/lab/ordersCrudModules/labOrderPutHandler.js";
 import { handleCheckPlanContinuity } from "../../routes/lab/ordersCrudModules/labPresetsHandlers.js";
 import { batchPatchLabOrdersHandler } from "../../routes/lab/patchModules/labOrderBatchPatchHandler.js";
+import { patchLabOrderHandler } from "../../routes/lab/patchModules/labOrderPatchHandler.js";
 import { labOrderPatchSchema } from "../../routes/lab/patchModules/labOrderPatchSchema.js";
 import { handleGetWarrantyPassport } from "../../routes/lab/pipelineModules/warrantyPassportHandler.js";
+import { registerEnterpriseData1cRoutes } from "../../routes/finance/enterpriseData1cRoutes.js";
+import { registerCloudKktRoutes } from "../../routes/fiscal/cloudKktRoutes.js";
+import { handleDeductVisitRequest } from "../../routes/inventory/writeOffModules/writeOffAuditTrail.js";
 import { warrantyCertificateItemSchema } from "../../routes/warranty/types.js";
+import { fallbackApiErrorMessage } from "../../serverModules/lifecycleHooks.js";
+import { WhiteLabelDomainError } from "../../services/whitelabel/index.js";
+import { M7DomainError } from "../../services/migration/m7/index.js";
+import { registerMigrationM7Routes } from "../../routes/migration/m7Routes.js";
+import { registerWhiteLabelRoutes } from "../../routes/whitelabel/whitelabelRoutes.js";
 import { authTokenSecret } from "../../security/authSecret.js";
 import {
 	CLINIC_TOKEN_HEADER,
@@ -128,6 +139,12 @@ before(async () => {
 	);
 	app.get("/__test/warranty-passport/:id", async (request, reply) =>
 		handleGetWarrantyPassport(request, reply),
+	);
+	app.get("/__test/lab-orders", async (request, reply) =>
+		getLabOrdersHandler(request, reply),
+	);
+	app.patch("/__test/lab-orders/:id", async (request, reply) =>
+		patchLabOrderHandler(request, reply),
 	);
 	app.post("/__test/lab-orders", async (request, reply) =>
 		createLabOrderHandler(request, reply),
@@ -482,5 +499,298 @@ describe("Dental Lab & Warranty Contract & Patch Invariants (Red Team Fixes)", (
 		const okBody = okRes.json<{ success: boolean; data: { material: string } }>();
 		assert.equal(okBody.success, true);
 		assert.equal(okBody.data.material, "E.max");
+	});
+});
+
+function extractSqlText(arg: unknown): string {
+	if (typeof arg === "string") return arg;
+	if (typeof arg === "object" && arg !== null && "text" in arg) {
+		return String(Reflect.get(arg, "text"));
+	}
+	return "";
+}
+
+async function withLabPoolFault<T>(
+	match: RegExp,
+	errorFactory: () => Error,
+	fn: () => Promise<T>,
+): Promise<{ result: T; triggered: number }> {
+	let triggered = 0;
+	const origConnect = pool.connect.bind(pool);
+	const origQueryByClient = new WeakMap<object, (...args: unknown[]) => unknown>();
+	const patched: object[] = [];
+
+	Reflect.set(pool, "connect", async (...args: unknown[]) => {
+		const client = await Reflect.apply(origConnect, pool, args);
+		if (
+			client &&
+			typeof client === "object" &&
+			"query" in client &&
+			typeof Reflect.get(client, "query") === "function" &&
+			!origQueryByClient.has(client)
+		) {
+			const origQuery = Reflect.get(client, "query") as (...qArgs: unknown[]) => unknown;
+			origQueryByClient.set(client, origQuery);
+			patched.push(client);
+			Reflect.set(client, "query", (...qArgs: unknown[]) => {
+				if (triggered === 0 && match.test(extractSqlText(qArgs[0]))) {
+					triggered += 1;
+					const res = Reflect.apply(origQuery, client, qArgs);
+					return Promise.resolve(res).then(() => {
+						throw errorFactory();
+					});
+				}
+				return Reflect.apply(origQuery, client, qArgs);
+			});
+		}
+		return client;
+	});
+
+	try {
+		const result = await fn();
+		return { result, triggered };
+	} finally {
+		for (const client of patched) {
+			const origQuery = origQueryByClient.get(client);
+			if (origQuery) Reflect.set(client, "query", origQuery);
+		}
+		Reflect.set(pool, "connect", origConnect);
+	}
+}
+
+describe("Lab 500 DatabaseError sanitization & logging (no SQL/details leak)", () => {
+	it("GET warranty-passport, GET lab-orders, and PATCH lab-orders redact PG errors, omit details, and log error", async () => {
+		const logLines: string[] = [];
+		const loggedApp = Fastify({
+			logger: {
+				level: "error",
+				stream: {
+					write: (chunk: string) => {
+						logLines.push(chunk);
+					},
+				},
+			},
+		});
+		loggedApp.addHook("onRequest", async (request) => {
+			getRequestIdentity(request);
+		});
+		loggedApp.get("/__test/warranty-passport/:id", async (request, reply) =>
+			handleGetWarrantyPassport(request, reply),
+		);
+		loggedApp.get("/__test/lab-orders", async (request, reply) =>
+			getLabOrdersHandler(request, reply),
+		);
+		loggedApp.patch("/__test/lab-orders/:id", async (request, reply) =>
+			patchLabOrderHandler(request, reply),
+		);
+		await loggedApp.ready();
+
+		const authHeaders = {
+			"content-type": "application/json",
+			[CLINIC_TOKEN_HEADER]: clinicToken,
+			[STAFF_TOKEN_HEADER]: staffToken,
+		};
+
+		const cases = [
+			{
+				label: "GET warranty-passport",
+				method: "GET" as const,
+				url: `/__test/warranty-passport/${EXISTING_ORDER_ID}`,
+				sqlMatch: /from\s+"?lab_orders"?/i,
+				errMsg: 'relation "secret_table" does not exist',
+				errCode: "42P01",
+				logToken: "secret_table",
+			},
+			{
+				label: "GET lab-orders",
+				method: "GET" as const,
+				url: "/__test/lab-orders",
+				sqlMatch: /from\s+"?lab_orders"?/i,
+				errMsg: 'relation "secret_lab_orders" does not exist',
+				errCode: "42P01",
+				logToken: "secret_lab_orders",
+			},
+			{
+				label: "PATCH lab-orders",
+				method: "PATCH" as const,
+				url: `/__test/lab-orders/${EXISTING_ORDER_ID}`,
+				payload: { notes: "Проверка санитизации 500" },
+				sqlMatch: /from\s+"?lab_orders"?/i,
+				errMsg: 'update on table "lab_orders" violates foreign key constraint "secret_fk"',
+				errCode: "23503",
+				logToken: "secret_fk",
+			},
+		];
+
+		try {
+			for (const c of cases) {
+				const beforeLogs = logLines.length;
+				const fault = await withLabPoolFault(
+					c.sqlMatch,
+					() => Object.assign(new Error(c.errMsg), { code: c.errCode }),
+					() =>
+						loggedApp.inject({
+							method: c.method,
+							url: c.url,
+							headers: authHeaders,
+							...(c.payload !== undefined ? { payload: c.payload } : {}),
+						}),
+				);
+				assert.equal(fault.triggered, 1, `${c.label}: PG fault must trigger`);
+				assert.equal(fault.result.statusCode, 500, `${c.label}: ${fault.result.body}`);
+				const body = fault.result.json<Record<string, unknown>>();
+				assert.equal(body.error, "DatabaseError", c.label);
+				assert.equal(body.message, fallbackApiErrorMessage(500), c.label);
+				assert.equal("details" in body, false, `${c.label}: response must NOT include details`);
+				for (const forbidden of [
+					"secret_table",
+					"secret_lab_orders",
+					"secret_fk",
+					"relation",
+					"foreign key",
+					"42P01",
+					"23503",
+					"SQLSTATE",
+				]) {
+					assert.equal(
+						fault.result.body.includes(forbidden),
+						false,
+						`${c.label}: 500 response leaked "${forbidden}": ${fault.result.body}`,
+					);
+				}
+				const newLogs = logLines.slice(beforeLogs).join("\n");
+				assert.ok(
+					newLogs.includes('"level":50'),
+					`${c.label}: catch must log at error level`,
+				);
+				assert.ok(
+					newLogs.includes(c.logToken),
+					`${c.label}: error log should retain original diagnostic message (${c.logToken})`,
+				);
+			}
+		} finally {
+			await loggedApp.close();
+		}
+	});
+
+	it("Additional 500 leak routes (enterpriseData1c, cloudKkt, writeOff, whitelabel, m7) redact SQL/internal details on 500", async () => {
+		const extraApp = Fastify({ logger: false });
+		extraApp.addHook("onRequest", async (request) => {
+			getRequestIdentity(request);
+		});
+		await registerEnterpriseData1cRoutes(extraApp, {
+			runReadTx: async () => {
+				throw Object.assign(new Error('relation "secret_1c_ledger" does not exist'), { code: "42P01" });
+			},
+		});
+		await registerCloudKktRoutes(extraApp);
+		extraApp.post("/__test/write-off", async (request, reply) =>
+			handleDeductVisitRequest(ORG_ID, request.body, request, reply),
+		);
+		await registerMigrationM7Routes(extraApp);
+		await registerWhiteLabelRoutes(extraApp);
+		await extraApp.ready();
+
+		const ownerToken = (
+			await issueStaffSession({
+				organizationId: ORG_ID,
+				user: {
+					id: DOCTOR_ID,
+					fullName: "Владелец Тест 500",
+					role: "owner",
+					isMedicalWorker: true,
+					canSignMedicalRecords: true,
+				},
+			})
+		).staffToken;
+		const ownerHeaders = {
+			"content-type": "application/json",
+			[CLINIC_TOKEN_HEADER]: clinicToken,
+			[STAFF_TOKEN_HEADER]: ownerToken,
+		};
+
+		try {
+			// 1. GET & POST /api/v1/integrations/1c/enterprise-data/export
+			const get1c = await extraApp.inject({
+				method: "GET",
+				url: "/api/v1/integrations/1c/enterprise-data/export?startDateIso=2026-08-01&endDateIso=2026-08-02&format=json",
+				headers: ownerHeaders,
+			});
+			assert.equal(get1c.statusCode, 500, get1c.body);
+			assert.equal(get1c.json<Record<string, unknown>>().message, fallbackApiErrorMessage(500));
+			assert.equal(get1c.body.includes("secret_1c_ledger"), false);
+
+			const post1c = await extraApp.inject({
+				method: "POST",
+				url: "/api/v1/integrations/1c/enterprise-data/export",
+				headers: ownerHeaders,
+				payload: { startDateIso: "2026-08-01", endDateIso: "2026-08-02", format: "json" },
+			});
+			assert.equal(post1c.statusCode, 500, post1c.body);
+			assert.equal(post1c.json<Record<string, unknown>>().message, fallbackApiErrorMessage(500));
+			assert.equal(post1c.body.includes("secret_1c_ledger"), false);
+
+			// 2. handleDeductVisitRequest PG error
+			const deductFault = await withLabPoolFault(
+				/select/i,
+				() => Object.assign(new Error('relation "secret_bom_table" does not exist'), { code: "42P01" }),
+				() =>
+					extraApp.inject({
+						method: "POST",
+						url: "/__test/write-off",
+						headers: ownerHeaders,
+						payload: {
+							visitId: fixtureUuid(FIXTURE_NS, 250),
+							items: [{ inventoryItemId: fixtureUuid(FIXTURE_NS, 251), quantity: 1 }],
+						},
+					}),
+			);
+			assert.equal(deductFault.result.statusCode, 500, deductFault.result.body);
+			assert.equal(
+				deductFault.result.json<Record<string, unknown>>().message,
+				fallbackApiErrorMessage(500),
+			);
+			assert.equal(deductFault.result.body.includes("secret_bom_table"), false);
+
+			// 3. Whitelabel & M7 500 guard (no details leaked when statusCode >= 500)
+			const wlFault = await withLabPoolFault(
+				/clinic_mobile_apps/i,
+				() => new WhiteLabelDomainError(500, "WL_BOOM", 'SELECT * FROM secret_wl', { sql: "secret_wl" }),
+				() =>
+					extraApp.inject({
+						method: "POST",
+						url: "/api/settings/mobile-app/keystore",
+						headers: ownerHeaders,
+						payload: {
+							keystoreBase64: Buffer.alloc(64, 0x30).toString("base64"),
+							keyAlias: "alias",
+							keyPassword: "password123",
+						},
+					}),
+			);
+			assert.equal(wlFault.triggered, 1, `wlFault must trigger (status=${wlFault.result.statusCode}, body=${wlFault.result.body})`);
+			assert.equal(wlFault.result.statusCode, 500, wlFault.result.body);
+			const wlBody = wlFault.result.json<Record<string, unknown>>();
+			assert.equal("details" in wlBody, false);
+			assert.equal(wlFault.result.body.includes("secret_wl"), false);
+
+			const m7Fault = await withLabPoolFault(
+				/migration_revenue_audit_reports/i,
+				() => new M7DomainError(500, "M7_BOOM", 'SELECT * FROM secret_m7', { sql: "secret_m7" }),
+				() =>
+					extraApp.inject({
+						method: "GET",
+						url: `/api/migration/bundles/${fixtureUuid(FIXTURE_NS, 252)}/revenue-audit.pdf`,
+						headers: ownerHeaders,
+					}),
+			);
+			assert.equal(m7Fault.triggered, 1, `m7Fault must trigger (status=${m7Fault.result.statusCode}, body=${m7Fault.result.body})`);
+			assert.equal(m7Fault.result.statusCode, 500, m7Fault.result.body);
+			const m7Body = m7Fault.result.json<Record<string, unknown>>();
+			assert.equal("details" in m7Body, false);
+			assert.equal(m7Fault.result.body.includes("secret_m7"), false);
+		} finally {
+			await extraApp.close();
+		}
 	});
 });

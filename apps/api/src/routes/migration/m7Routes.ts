@@ -9,6 +9,7 @@ import {
 	defineTenantMutation,
 	defineTenantQuery,
 } from "../../core/routeFactories.js";
+import { publicApiErrorMessage } from "../../serverModules/lifecycleHooks.js";
 import {
 	buildTrojanRevenueAuditPdfBuffer,
 	createOrUpdateMediaBackfillJob,
@@ -50,11 +51,12 @@ function handleM7MutationError(err: unknown, reply: FastifyReply): boolean {
 
 function handleM7Error(err: unknown, reply: FastifyReply) {
 	if (err instanceof M7DomainError) {
+		const isClientError = err.statusCode >= 400 && err.statusCode < 500;
 		return reply.code(err.statusCode).send({
 			ok: false,
 			error: err.code,
-			message: err.message,
-			...(err.details ? { details: err.details } : {}),
+			message: isClientError ? err.message : publicApiErrorMessage(err, err.statusCode),
+			...(isClientError && err.details ? { details: err.details } : {}),
 		});
 	}
 	throw err;

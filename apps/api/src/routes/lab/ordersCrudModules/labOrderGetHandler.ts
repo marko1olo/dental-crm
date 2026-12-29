@@ -4,6 +4,7 @@ import type { TenantTxRunner } from "../../../core/routeFactories.js";
 import { type TenantDb, withTenantReadCtx, withTenantWriteCtx } from "../../../db/rls.js";
 import { auditMedicalAccessFromRequest } from "../../../security/medicalAuditTrail.js";
 import { requireVerifiedPrincipal } from "../../../security/unifiedAuthPerimeter.js";
+import { publicApiErrorMessage } from "../../../serverModules/lifecycleHooks.js";
 import { evaluateLabClinicalAccess } from "../ordersCrudRoutes.js";
 import {
 	seedDemoLabOrdersIfEmpty,
@@ -103,8 +104,7 @@ export async function getLabOrdersHandler(
 		);
 		return reply.code(500).send({
 			error: "DatabaseError",
-			message: "Не удалось загрузить наряд-заказы зуботехнической лаборатории. Повторите попытку позже.",
-			details: err instanceof Error ? err.message : String(err),
+			message: publicApiErrorMessage(err, 500),
 		});
 	}
 }

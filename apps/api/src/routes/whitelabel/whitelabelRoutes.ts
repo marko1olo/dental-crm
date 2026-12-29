@@ -21,6 +21,7 @@ import { isTrustProxyEnabled } from "../../lib/trustProxy.js";
 import { clinicMobileApps, organizations } from "../../db/schema/index.js";
 import { safeLogError } from "../../observability/index.js";
 import { resolvePublicRouteIndex } from "../../security/publicRouteIndex.js";
+import { publicApiErrorMessage } from "../../serverModules/lifecycleHooks.js";
 import {
 	buildClinicGetAppPayload,
 	buildClinicWebAppManifest,
@@ -80,11 +81,12 @@ const DemoSessionParamsSchema = z.object({
 
 function handleRouteError(err: unknown, reply: FastifyReply) {
 	if (err instanceof WhiteLabelDomainError) {
+		const isClientError = err.statusCode >= 400 && err.statusCode < 500;
 		return reply.code(err.statusCode).send({
 			ok: false,
 			error: err.code,
-			message: err.message,
-			...(err.details ? { details: err.details } : {}),
+			message: isClientError ? err.message : publicApiErrorMessage(err, err.statusCode),
+			...(isClientError && err.details ? { details: err.details } : {}),
 		});
 	}
 	throw err;
@@ -95,11 +97,12 @@ async function handleWhiteLabelMutationError(
 	reply: FastifyReply,
 ): Promise<boolean> {
 	if (err instanceof WhiteLabelDomainError) {
+		const isClientError = err.statusCode >= 400 && err.statusCode < 500;
 		await reply.code(err.statusCode).send({
 			ok: false,
 			error: err.code,
-			message: err.message,
-			...(err.details ? { details: err.details } : {}),
+			message: isClientError ? err.message : publicApiErrorMessage(err, err.statusCode),
+			...(isClientError && err.details ? { details: err.details } : {}),
 		});
 		return true;
 	}

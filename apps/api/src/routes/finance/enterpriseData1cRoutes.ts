@@ -14,6 +14,7 @@ import { defineStreamRoute } from "../../core/routeFactories.js";
 import type { TenantDb } from "../../db/client.js";
 import { clinicTimeZone } from "../../services/reports/managerReports/timezone.js";
 import { formatKopecksDecimalString } from "../../lib/moneyBigint.js";
+import { publicApiErrorMessage } from "../../serverModules/lifecycleHooks.js";
 import {
 	EnterpriseData1cError,
 	enterpriseDataExportRequestSchema,
@@ -138,16 +139,13 @@ export async function registerEnterpriseData1cRoutes(
 						message: err.message,
 					});
 				}
-				request.log.warn(
+				request.log.error(
 					{ organizationId, err },
 					"Failed to export EnterpriseData 1.15 XML",
 				);
 				return reply.status(500).send({
 					error: "ENTERPRISE_DATA_EXPORT_ERROR",
-					message:
-						err instanceof Error
-							? err.message
-							: "Ошибка формирования выгрузки EnterpriseData 1.15+.",
+					message: publicApiErrorMessage(err, 500),
 				});
 			}
 		},
@@ -216,16 +214,13 @@ export async function registerEnterpriseData1cRoutes(
 						message: err.message,
 					});
 				}
-				request.log.warn(
+				request.log.error(
 					{ organizationId, err },
 					"Failed to export EnterpriseData 1.15 XML (POST)",
 				);
 				return reply.status(500).send({
 					error: "ENTERPRISE_DATA_EXPORT_ERROR",
-					message:
-						err instanceof Error
-							? err.message
-							: "Ошибка формирования выгрузки EnterpriseData 1.15+.",
+					message: publicApiErrorMessage(err, 500),
 				});
 			}
 		},

@@ -7,6 +7,7 @@ import { organizations } from "../../db/schema.js";
 import { isPlainRecord } from "../../lib/safeHttpJson.js";
 import { createApiLogger, safeLogError } from "../../observability/index.js";
 import { resolveAcquiringWebhookCandidateOrgIds } from "../../security/publicTokenResolver.js";
+import { publicApiErrorMessage } from "../../serverModules/lifecycleHooks.js";
 import { resolveOperationalVaultSecret } from "../../services/settings/clinicSecretVaultService.js";
 import { verifySbpWebhookSignature } from "../sbp/bankGatewaySecurity.js";
 import { verifySberbankChecksum } from "./sberbankSecurityHelpers.js";
@@ -342,9 +343,13 @@ export async function verifyAndResolveAcquiringWebhook(
 
 	// Fail closed when a clinic's vaulted secret cannot be decrypted and no healthy sibling secret exists.
 	if (perClinic.secrets.length === 0 && perClinic.decryptError) {
+		request.log.error(
+			{ err: safeLogError(perClinic.decryptError), channel, orderId },
+			"Failed to decrypt clinic acquiring webhook secret",
+		);
 		await reply.status(500).send({
 			error: "WebhookSecretDecryptFailed",
-			message: perClinic.decryptError.message,
+			message: publicApiErrorMessage(perClinic.decryptError, 500),
 		});
 		return { ok: false };
 	}
@@ -379,9 +384,13 @@ export async function verifyAndResolveAcquiringWebhook(
 
 	if (!isValidSignature) {
 		if (perClinic.decryptError) {
+			request.log.error(
+				{ err: safeLogError(perClinic.decryptError), channel, orderId },
+				"Failed to verify acquiring webhook signature after vault decrypt error",
+			);
 			await reply.status(500).send({
 				error: "WebhookSecretDecryptFailed",
-				message: perClinic.decryptError.message,
+				message: publicApiErrorMessage(perClinic.decryptError, 500),
 			});
 			return { ok: false };
 		}

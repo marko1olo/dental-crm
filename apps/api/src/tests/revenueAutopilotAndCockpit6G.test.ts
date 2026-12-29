@@ -675,9 +675,35 @@ describe("Revenue Autopilot & Telegram Cockpit 6G PG18 Suite (REV-BUG-01..12)", 
 		const creds = await resolveChannelCredentials(ORG_VLADIVOSTOK);
 		assert.equal(creds.sms?.apiId, "vault-smsru-key-123");
 
-		// Verify sendThroughChannel attaches replyMarkup for Telegram
+		// Verify sendThroughChannel attaches replyMarkup for Telegram & mock sms.ru form-urlencoded
 		let sentMarkup: unknown;
-		globalThis.fetch = (async (_url, init) => {
+		let smsRuRequests = 0;
+		let lastSmsApiId: string | null = null;
+		globalThis.fetch = (async (url, init) => {
+			const urlStr =
+				typeof url === "string"
+					? url
+					: url instanceof URL
+						? url.toString()
+						: url.url;
+			if (urlStr.includes("sms.ru")) {
+				smsRuRequests += 1;
+				const form = new URLSearchParams(String(init?.body ?? ""));
+				lastSmsApiId = form.get("api_id");
+				const to = form.get("to") ?? "";
+				// Official sms.ru /sms/send JSON response shape (https://sms.ru/api/send)
+				return {
+					ok: true,
+					status: 200,
+					json: async () => ({
+						status: "OK",
+						status_code: 100,
+						sms: {
+							[to]: { status: "OK", status_code: 100, sms_id: "000000-10000000" },
+						},
+					}),
+				} as Response;
+			}
 			const parsed = JSON.parse(String(init?.body ?? "{}"));
 			sentMarkup = parsed.reply_markup;
 			return {
@@ -686,6 +712,8 @@ describe("Revenue Autopilot & Telegram Cockpit 6G PG18 Suite (REV-BUG-01..12)", 
 				json: async () => ({ ok: true, result: { message_id: 505 } }),
 			} as Response;
 		}) as typeof fetch;
+
+		try {
 
 		const tgSend = await sendThroughChannel(
 			{
@@ -806,6 +834,12 @@ describe("Revenue Autopilot & Telegram Cockpit 6G PG18 Suite (REV-BUG-01..12)", 
 		);
 		assert.equal(blockedQuotaRow?.channel, "telegram", "Exhausted SMS quota must block SMS cascade");
 		assert.equal(blockedQuotaRow?.status, "suppressed");
+		if (smsRuRequests > 0) {
+			assert.equal(lastSmsApiId, "vault-smsru-key-123");
+		}
+		} finally {
+			globalThis.fetch = originalFetch;
+		}
 
 		// Per-tenant kill-switch autopilot.master_enabled = false
 		await applySettingsBatchUpdate({

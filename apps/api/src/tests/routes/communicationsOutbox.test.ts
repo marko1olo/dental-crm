@@ -18,7 +18,11 @@ import { authTokenSecret } from "../../security/authSecret.js";
 import { invalidateStaffSessionCache } from "../../security/identity.js";
 import { issueStaffSession } from "../../security/staffSessionService.js";
 import { signToken } from "../../utils/cryptoHelper.js";
-import { withFixtureTenant } from "../support/fixtureOrganizations.js";
+import {
+	fixtureUuid,
+	purgeFixtureOrganizations,
+	withFixtureTenant,
+} from "../support/fixtureOrganizations.js";
 import { createTenantTestApp } from "../support/tenantTestApp.js";
 
 /**
@@ -35,9 +39,10 @@ import { createTenantTestApp } from "../support/tenantTestApp.js";
  * статус `suppressed` с причиной «нет ключей» — а не «отправлено».
  */
 
-const ORG_ID = "dce70000-0000-4000-8000-000000000001";
-const PATIENT_ID = "dce70000-0000-4000-8000-000000000002";
-const ADMIN_USER_ID = "dce70000-0000-4000-8000-000000000003";
+const FIXTURE_NS = "communicationsOutbox";
+const ORG_ID = fixtureUuid(FIXTURE_NS, 1);
+const PATIENT_ID = fixtureUuid(FIXTURE_NS, 2);
+const ADMIN_USER_ID = fixtureUuid(FIXTURE_NS, 3);
 const SECRET = authTokenSecret();
 let ORG_HEADERS: Record<string, string> = {};
 
@@ -62,24 +67,7 @@ function isMissingDatabase(error: unknown): boolean {
  * Порядок удаления — от зависимых строк к организации.
  */
 async function purgeFixtures(): Promise<void> {
-	await withFixtureTenant(ORG_ID, async (tx) => {
-		await tx
-			.delete(communicationOutbox)
-			.where(eq(communicationOutbox.organizationId, ORG_ID));
-		await tx
-			.delete(patientCommunicationConsents)
-			.where(eq(patientCommunicationConsents.organizationId, ORG_ID));
-		await tx
-			.delete(communicationTemplates)
-			.where(eq(communicationTemplates.organizationId, ORG_ID));
-		await tx
-			.delete(communicationSettings)
-			.where(eq(communicationSettings.organizationId, ORG_ID));
-		await tx.delete(patients).where(eq(patients.organizationId, ORG_ID));
-		await tx.delete(staffSessions).where(eq(staffSessions.organizationId, ORG_ID));
-		await tx.delete(users).where(eq(users.organizationId, ORG_ID));
-		await tx.delete(organizations).where(eq(organizations.id, ORG_ID));
-	});
+	await purgeFixtureOrganizations([ORG_ID]);
 }
 
 describe("маршруты сообщений пациентам", { concurrency: 1 }, () => {
@@ -117,7 +105,8 @@ describe("маршруты сообщений пациентам", { concurrency
 			await withFixtureTenant(ORG_ID, async (tx) => {
 				await tx
 					.insert(organizations)
-					.values({ id: ORG_ID, name: "Тестовая клиника (сообщения)" });
+					.values({ id: ORG_ID, name: "Тестовая клиника (сообщения)" })
+					.onConflictDoNothing();
 				await tx
 					.insert(users)
 					.values({
@@ -126,14 +115,32 @@ describe("маршруты сообщений пациентам", { concurrency
 						fullName: "Владелец Outbox",
 						role: "owner",
 						isActive: true,
+					})
+					.onConflictDoUpdate({
+						target: users.id,
+						set: {
+							fullName: "Владелец Outbox",
+							role: "owner",
+							isActive: true,
+						},
 					});
-				await tx.insert(patients).values({
-					id: PATIENT_ID,
-					organizationId: ORG_ID,
-					fullName: "Тестов Тест Тестович",
-					phone: "+7 916 000-00-01",
-					email: "test-patient@example.ru",
-				});
+				await tx
+					.insert(patients)
+					.values({
+						id: PATIENT_ID,
+						organizationId: ORG_ID,
+						fullName: "Тестов Тест Тестович",
+						phone: "+7 916 000-00-01",
+						email: "test-patient@example.ru",
+					})
+					.onConflictDoUpdate({
+						target: patients.id,
+						set: {
+							fullName: "Тестов Тест Тестович",
+							phone: "+7 916 000-00-01",
+							email: "test-patient@example.ru",
+						},
+					});
 
 				await tx
 					.insert(communicationSettings)
@@ -323,6 +330,8 @@ describe("маршруты сообщений пациентам", { concurrency
 			payload: {
 				patientId: PATIENT_ID,
 				channel: "sms",
+				intent: "appointment_confirmation",
+				scope: "service",
 				templateId,
 				values: { patient: "Марина", date: "12 августа", time: "14:30" },
 				dedupeKey: "test:appointment:1",
@@ -356,6 +365,8 @@ describe("маршруты сообщений пациентам", { concurrency
 			payload: {
 				patientId: PATIENT_ID,
 				channel: "sms",
+				intent: "appointment_confirmation",
+				scope: "service",
 				templateId,
 				values: { patient: "Марина", date: "12 августа", time: "14:30" },
 				dedupeKey: "test:appointment:1",
@@ -439,6 +450,8 @@ describe("маршруты сообщений пациентам", { concurrency
 			payload: {
 				patientId: PATIENT_ID,
 				channel: "sms",
+				intent: "appointment_confirmation",
+				scope: "service",
 				body: "Проверка отказа",
 				dedupeKey: "test:consent:1",
 			},

@@ -4,6 +4,7 @@ import type { TenantTxRunner } from "../../../core/routeFactories.js";
 import { onTenantTxCommit, type TenantDb, withTenantWriteCtx } from "../../../db/rls.js";
 import { getApiContainerForRequest } from "../../../di/createApiContainer.js";
 import { requireVerifiedPrincipal } from "../../../security/unifiedAuthPerimeter.js";
+import { publicApiErrorMessage } from "../../../serverModules/lifecycleHooks.js";
 import { wsBroker } from "../../../services/websocketBroker.js";
 import { evaluateLabClinicalAccess } from "../ordersCrudRoutes.js";
 import { executeLabOrderPatchTx } from "./labOrderPatchDb.js";
@@ -137,8 +138,7 @@ export async function patchLabOrderHandler(
 		);
 		return reply.code(500).send({
 			error: "DatabaseError",
-			message: "Не удалось обновить наряд зуботехнической лаборатории. Повторите попытку позже.",
-			details: err instanceof Error ? err.message : String(err),
+			message: publicApiErrorMessage(err, 500),
 		});
 	}
 }

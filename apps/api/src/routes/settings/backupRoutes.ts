@@ -15,6 +15,7 @@ import {
 	isValidUuid,
 } from "../../plugins/idempotencyModules/idempotencyHeaderParser.js";
 import { getRequestIdentity } from "../../security/identity.js";
+import { publicApiErrorMessage } from "../../serverModules/lifecycleHooks.js";
 import { requireSettingsSensitiveReadAccess } from "./settingsHelpers/settingsGuards.js";
 import {
 	backupsDirectory,
@@ -225,10 +226,7 @@ export function registerBackupRoutes(
 				reply.code(500);
 				return {
 					error: "BackupListFailed",
-					message:
-						err instanceof Error
-							? err.message
-							: "Ошибка получения списка резервных копий",
+					message: publicApiErrorMessage(err, 500),
 				};
 			}
 		},

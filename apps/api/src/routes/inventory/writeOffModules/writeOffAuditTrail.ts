@@ -14,6 +14,7 @@ import { defineTenantMutation } from "../../../core/routeFactories.js";
 import { withTenantWriteCtx, type TenantDb } from "../../../db/rls.js";
 import * as schema from "../../../db/schema.js";
 import { getRequestIdentity } from "../../../security/identity.js";
+import { publicApiErrorMessage } from "../../../serverModules/lifecycleHooks.js";
 import { TreatmentConsumablesService } from "../../../services/treatmentConsumablesService.js";
 import { visitDeductWithOptionalNormsSchema } from "../consumables/types.js";
 import { normalizeVisitDeductionBody } from "./writeOffValidation.js";
@@ -128,10 +129,7 @@ export async function handleDeductVisitRequest(
 		);
 		return reply.status(500).send({
 			error: "InventoryDeductionFailed",
-			message:
-				err instanceof Error
-					? err.message
-					: "Не удалось выполнить списание материалов по визиту",
+			message: publicApiErrorMessage(err, 500),
 		});
 	}
 }

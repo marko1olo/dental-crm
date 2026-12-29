@@ -22,6 +22,7 @@ import { fiscalReceiptQueue } from "../../db/schema/billingModules/billingPaymen
 import { formatKopecksDecimalString } from "../../lib/moneyBigint.js";
 import { createApiLogger, safeLogError } from "../../observability/index.js";
 import { extractIdempotencyKey } from "../../plugins/idempotencyModules/idempotencyHeaderParser.js";
+import { publicApiErrorMessage } from "../../serverModules/lifecycleHooks.js";
 import {
 	CloudKktGatewayError,
 	type CloudKktItemInput,
@@ -623,16 +624,13 @@ export async function registerCloudKktRoutes(
 							message: err.message,
 						});
 					}
-					request.log.warn(
+					request.log.error(
 						{ organizationId, provider: params.provider, err },
 						"Cloud KKT webhook processing error",
 					);
 					return reply.status(500).send({
 						error: "CLOUD_KKT_WEBHOOK_ERROR",
-						message:
-							err instanceof Error
-								? err.message
-								: "Ошибка обработки webhook облачной ККТ.",
+						message: publicApiErrorMessage(err, 500),
 					});
 				}
 			},
