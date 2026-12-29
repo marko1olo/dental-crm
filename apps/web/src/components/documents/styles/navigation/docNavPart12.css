@@ -100,6 +100,7 @@
 
 .document-package-modal-body {
 	padding: 12px 18px;
+	flex: 1 1 auto;
 	min-height: 0;
 	overflow-y: auto;
 	display: flex;

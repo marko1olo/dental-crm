@@ -82,6 +82,7 @@
 		align-items: stretch;
 		gap: 10px;
 		padding: 10px 14px calc(10px + env(safe-area-inset-bottom, 0px));
+		flex-shrink: 0;
 	}
 	.document-package-modal-footer > div,
 	.document-package-modal-footer > button {

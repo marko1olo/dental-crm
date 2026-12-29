@@ -51,7 +51,7 @@ export const DocumentAuditFactsModalContent: React.FC<DocumentAuditFactsModalPro
 						documentStatusLabels={documentStatusLabels}
 						onClose={() => setDocumentAuditFacts(null)}
 					/>
-					<div className="document-package-modal-body p-4 overflow-y-auto max-h-[calc(88vh-130px)] flex flex-col gap-3.5">
+					<div className="document-package-modal-body p-4 flex-1 min-h-0 overflow-y-auto flex flex-col gap-3.5">
 						<DocumentAuditRequisitesSection
 							facts={documentAuditFacts}
 							documentLabels={documentLabels}

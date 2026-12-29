@@ -11,7 +11,7 @@ export interface DocumentIssueModalFooterProps {
 export const DocumentIssueModalFooter: React.FC<DocumentIssueModalFooterProps> = React.memo(
 	function DocumentIssueModalFooter({ saving, onClose, onConfirm }) {
 		return (
-			<div className="flex items-center justify-end gap-3 p-3 px-4 border-t border-[var(--line)] bg-[var(--paper-soft)]">
+			<div className="document-package-modal-footer flex items-center justify-end gap-3 p-3 px-4 border-t border-[var(--line)] bg-[var(--paper-soft)]">
 				<DenteButton
 					type="button"
 					variant="secondary"

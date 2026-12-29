@@ -21,7 +21,7 @@ export const DocumentAuditModalFooter: React.FC<DocumentAuditModalFooterProps> =
 		onDownloadPdf,
 	}) {
 		return (
-			<div className="flex items-center justify-between p-3 px-4 border-t border-[var(--line)] bg-[var(--paper-soft)] flex-wrap gap-2">
+			<div className="document-package-modal-footer flex items-center justify-between p-3 px-4 border-t border-[var(--line)] bg-[var(--paper-soft)] flex-wrap gap-2">
 				<DenteButton type="button" variant="secondary" size="md" onClick={onClose}>
 					Закрыть
 				</DenteButton>

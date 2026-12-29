@@ -579,7 +579,7 @@ export const DsdAestheticStudioModal: React.FC<DsdAestheticStudioModalProps> = (
 				<div className="flex-1 min-h-0 flex overflow-hidden">
 					{/* Интерактивный холст (слева) или честный Empty State */}
 					<div
-						className={`flex-1 relative flex items-center justify-center p-2 sm:p-4 bg-[var(--paper-soft)] overflow-hidden ${
+						className={`flex-1 min-h-0 relative flex items-center justify-center p-2 sm:p-4 bg-[var(--paper-soft)] overflow-hidden ${
 							activeMobileTab === 'canvas' ? 'flex' : 'max-sm:hidden'
 						}`}
 					>
@@ -603,7 +603,7 @@ export const DsdAestheticStudioModal: React.FC<DsdAestheticStudioModalProps> = (
 
 					{/* Правая панель метрик и ЗТЛ спецификации (320-340px для >=65% холста на ПК) */}
 					<div
-						className={`w-full sm:w-[320px] lg:w-[340px] shrink-0 h-full ${
+						className={`w-full sm:w-[320px] lg:w-[340px] shrink-0 h-full min-h-0 ${
 							activeMobileTab === 'metrics' ? 'block' : 'max-sm:hidden'
 						}`}
 					>

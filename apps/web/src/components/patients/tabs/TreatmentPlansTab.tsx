@@ -442,6 +442,7 @@ export const TreatmentPlansTab: React.FC<TreatmentPlansTabProps> = React.memo(
 									/>
 								)}
 
+								{/* MOBILE ALTERNATIVE: btn-plan-more-actions ("Скидка врача") */}
 								<DenteButton
 									type="button"
 									variant="ghost"
@@ -455,6 +456,7 @@ export const TreatmentPlansTab: React.FC<TreatmentPlansTabProps> = React.memo(
 									<span>{doctorDiscountPercent > 0 ? `Скидка ${doctorDiscountPercent}%` : "Скидка"}</span>
 								</DenteButton>
 
+								{/* MOBILE ALTERNATIVE: btn-plan-more-actions ("Печать сметы") */}
 								<DenteButton
 									type="button"
 									variant="ghost"
@@ -482,6 +484,7 @@ export const TreatmentPlansTab: React.FC<TreatmentPlansTabProps> = React.memo(
 									<span>Черновик</span>
 								</DenteButton>
 
+								{/* MOBILE ALTERNATIVE: btn-plan-more-actions ("В кассу") */}
 								{onSendToCheckout && (
 									<DenteButton
 										type="button"

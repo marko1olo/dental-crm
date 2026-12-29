@@ -42,11 +42,16 @@ export function PatientChildRepresentativeSection({
 					<DenteButton
 						key={item.role}
 						type="button"
-						variant={parentRole === item.role ? "primary" : "secondary"}
+						variant="secondary"
 						size="sm"
+						aria-pressed={parentRole === item.role}
 						data-testid={item.testId}
 						onClick={() => onParentRoleChange(item.role)}
-						className="min-h-[30px] h-7.5 px-2.5 text-xs rounded-lg font-bold"
+						className={`min-h-[30px] max-md:min-h-[44px] h-7.5 px-2.5 text-xs rounded-lg font-bold ${
+							parentRole === item.role
+								? "bg-[var(--primary-soft)] text-[var(--primary)] border-[var(--primary)] ring-1 ring-[var(--primary)]/25"
+								: ""
+						}`}
 					>
 						{item.label}
 					</DenteButton>

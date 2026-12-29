@@ -59,6 +59,7 @@ export function VisitHeaderQuickTools({
 				Ассистент
 			</DenteButton>
 
+			{/* MOBILE ALTERNATIVE: VisitHeaderMoreActionsDropdown ("visit-more-action-change-patient") */}
 			<DenteButton
 				type="button"
 				variant="ghost"

@@ -18,7 +18,7 @@ export const DocumentIssueModalHeader: React.FC<DocumentIssueModalHeaderProps> =
 				? patientName(patients, doc.patientId)
 				: (typeof patientName === "string" ? patientName.trim() : "");
 		return (
-			<div className="flex items-center justify-between p-3.5 px-4 border-b border-[var(--line)] bg-[var(--paper-soft)]">
+			<div className="document-package-modal-header flex items-center justify-between p-3.5 px-4 border-b border-[var(--line)] bg-[var(--paper-soft)]">
 				<div className="flex items-center gap-2.5">
 					<div className="w-9 h-9 rounded-xl bg-[var(--primary)]/15 text-[var(--primary)] flex items-center justify-center shrink-0">
 						<FileSignature className="w-5 h-5" />

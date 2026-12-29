@@ -54,7 +54,7 @@ export const FamilyWalletModalView: React.FC<FamilyWalletModalViewProps> =
 				data-testid="family-wallet-modal"
 				role="region"
 				aria-label="Семейный депозит"
-				className={`bg-[var(--paper-strong)] border border-b-0 sm:border-b border-[var(--glass-border)] rounded-t-[24px] sm:rounded-2xl shadow-2xl w-full max-w-[820px] max-h-[90vh] sm:max-h-[92vh] flex flex-col overflow-hidden text-[var(--ink)] ${className}`}
+				className={`bg-[var(--paper-strong)] border border-b-0 sm:border-b border-[var(--glass-border)] rounded-t-[24px] sm:rounded-2xl shadow-2xl w-full max-w-[820px] max-h-[88dvh] flex flex-col overflow-hidden text-[var(--ink)] ${className}`}
 			>
 				<FamilyWalletModalHeader
 					familyData={familyData}

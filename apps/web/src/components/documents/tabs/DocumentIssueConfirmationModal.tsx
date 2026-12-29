@@ -88,7 +88,7 @@ export const DocumentIssueConfirmationModalContent: React.FC<DocumentIssueConfir
 			>
 				<div className="document-package-modal-content max-w-2xl w-full bg-[var(--paper)] text-[var(--ink)] rounded-2xl border border-[var(--line)] shadow-2xl">
 					<DocumentIssueModalHeader doc={documentIssueConfirmation} documentLabels={documentLabels} patientName={patientName} patients={patients} onClose={() => setDocumentIssueConfirmationId(null)} />
-					<div className="document-package-modal-body p-4 overflow-y-auto max-h-[calc(88vh-130px)] flex flex-col gap-3.5">
+					<div className="document-package-modal-body p-4 flex-1 min-h-0 overflow-y-auto flex flex-col gap-3.5">
 						<DocumentIssueParamsCard doc={documentIssueConfirmation} documentLabels={documentLabels} money={money} />
 						<DocumentIssueAttestationGrid
 							signatureMode={documentIssueSignatureMode} onSignatureModeChange={(v) => setDocumentIssueSignatureMode(normalizedDocumentIssueSignatureMode(v))}

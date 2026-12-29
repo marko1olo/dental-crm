@@ -62,6 +62,7 @@ export function VisitHeaderActionsToolbar(props: VisitViewHeaderProps) {
 				Аптечка
 			</DenteButton>
 
+			{/* MOBILE ALTERNATIVE: MobileChairsideVisitWorkspace (ChairsideBottomStickyActions "Завершить приём • В кассу") */}
 			<DenteButton
 				type="button"
 				variant="primary"
