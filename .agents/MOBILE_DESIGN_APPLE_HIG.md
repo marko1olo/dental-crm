@@ -1,6 +1,11 @@
 # 📱 DENTE MOBILE HUMAN INTERFACE GUIDELINES (iOS / iPadOS) & ANTI-DESKTOP-SQUEEZE MANIFESTO
 
-> **Срез `2026-12-30` (`HEAD = 6b78c07c4b`):**
+> **Срез `2026-12-30` (`HEAD = d360033497`):**
+> - **✅ `d360033497` (`Batch48`, `31` ф., `9/9 mut`):** `CopilotStudioHeaderAndTabs.tsx` — открыт `copilot-history-trigger` на `390×844` (`>=44px`), скрыт текст «Готов» на узких, усилен `copilot-mobile-mode-toggle` (`aria-pressed`, `>=44px`).
+> - **🟡 Очередь 4-State PNG (`1440×900` + `390×844` Light/Dark):** **`B48`**, **`B53`** (`visit/surgery` `text-[var(--primary-text)]`), **`B57`** (`SettingsStaffTab` fail-closed), **`B61`** (`cyber_xray` `1.43→5.36`) + `B40/B42/B43/B46/B49/B50`.
+> - **Живой замер `max-md:` (`apps/web/src`, `2026-12-30`, non-test):** **`445` ф. / `2 276` хитов** (с тестами `516/2428`).
+>
+> **Предыдущий срез `2026-12-30` (`HEAD = 6b78c07c4b`):**
 > - **🟡 Очередь 4-State PNG (`1440×900` + `390×844` Light/Dark):** `Batch40` (`StudioClinicalBundlesTab`, `QuickBookingDrawer`), `Batch42` (booking/portal calendar export), `Batch43` (ortho `AlignerCaseTracker`/`BiteClassificationCard`), `Batch46` (`VisitSurgeryProtocolTab` День 1 `0 ₽`/без цены), `Batch50` (`ChairsideBomChips`/`ActPrintActionBarButtons`/`generateEndoCardPrintHtml`).
 > - **Живой замер `max-md:` (`apps/web/src`, `2026-12-30`):** **`445` ф. / `2 276` хитов** non-test (**`516` ф. / `2 428` хитов** вкл. тесты; рост с `419/2069` в `08U` и `428/2147` в Wave 5).
 > - **✅ `a432ef77be` (`Batch39+41`) + `bbd8b42efe` (`Batch35`):** `41` dark-slate CSS + `43` teal-text CSS + `26` `botStudio*` + `photoCollage.css` (`0` dark hex); **`Batch53` (worktree):** `visit/surgery/` → `text-[var(--primary-text)]`.

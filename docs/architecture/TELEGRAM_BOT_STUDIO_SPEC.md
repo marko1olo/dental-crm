@@ -1,5 +1,11 @@
 # TELEGRAM BOT STUDIO & INTEGRATION HUB SPECIFICATION
 
+> **⚡ Актуализация `2026-12-30` (`HEAD = d360033497` — `Batch49` + `Batch58` + `Batch57`):**
+> - **✅ `7c6129ab09` (`Batch49`):** `git rm 9` сирот `BotOnboardingWizard`; `/api/bots/configs` и `/api/telegram/bot/verify` перенесены в живые `integrationsApi.ts`, `telegramApi.ts`, `MessengerBridgesSettingsCard.tsx`, `TelegramChannelPanel.tsx` и `TelegramStudioModal.tsx` (предупреждение о контактах + префилл профиля).
+> - **✅ `351f5b5443` (`Batch58`, `48` ф., `+50/-3095`):** портирован `backendPresetId` (закрыты `404`/`400` в связке `TelegramStudioModal ↔ /api/telegram/*`), выполнена `2FP`-зачистка (**`git rm 40` мёртвых файлов**): `TelegramBotStudio.css`, `telegramBotPresets.ts`, `9` файлов `botPresets/*` и все `29` файлов `styles/studio/botStudio*.css`. Снято исключение `BotTokenStep|` в `scripts/check-copy-slop.mjs`; `MAX_MULTIPLE_IMPLEMENTATIONS 227 → 226`.
+> - **✅ `2b66bf51d6` (`Batch57`, `15` ф.):** `GET /api/bots/configs` возвращает массив `whatsappConfigs[]` (отличие `cloud_api` vs `green_api`) + маска `greenApiToken`; почищены `botZipGenerator.ts`, `BotMessagePreviewCard.tsx`, `MessengerBridgesSettingsCard.tsx`, `integrationsApi.ts`.
+> - *Историческая таблица 29 CSS-модулей и ссылки на `useBotOnboardingState.ts` ниже сохранены как летопись ранней декомпозиции (`2026-10`); эти файлы физически удалены в `Batch49`/`Batch58`. Актуальный UI студии — `apps/web/src/features/settings-onboarding/sections/integrations/TelegramStudioModal.tsx`.*
+
 ## 1. Архитектурный контекст и цели декомпозиции (Mandate 8b & Mandate 8f)
 
 Монолитный файл `TelegramBotStudio.css` (2 509 строк) и `TelegramIntegrationHub.css` (670 строк) представляли собой тяжеловесные монолиты со следующими дефектами:
@@ -12,10 +18,10 @@
 
 ## 2. Модульная декомпозиция CSS (Strict $\le 120$ Lines Invariant)
 
-### 2.1. Фасад `TelegramBotStudio.css` (35 строк)
-Файл превращен в тонкий шлюз `@import`, импортирующий 29 атомарных микро-модулей из `styles/studio/`:
+### 2.1. Бывший фасад `TelegramBotStudio.css` (35 строк — **удалён в `Batch58 351f5b5443`**)
+> ⚠️ Все 29 микро-модулей `styles/studio/botStudio*.css`, `TelegramBotStudio.css`, `telegramBotPresets.ts` и `9` `botPresets/*` физически удалены (`git rm`, `0` живых UI-импортёров). Актуальная студия и пресеты (`backendPresetId`) живут в `apps/web/src/features/settings-onboarding/sections/integrations/TelegramStudioModal.tsx` и `botPresets.ts`.
 
-| № | Файл микро-модуля | Строк | Зона ответственности |
+| № | Файл микро-модуля (удалён) | Строк (ист.) | Зона ответственности |
 |---|---|---|---|
 | 1 | `botStudioLayout.css` | 112 | Корневой контейнер, hero-блок, бейджи доверия |
 | 2 | `botStudioGrid.css` | 41 | 2-колоночная сетка (Studio Left Col + Phone Sticky Right Col) |
@@ -62,12 +68,8 @@
 
 ## 3. Ликвидация симуляций и сквозная связность бэкенда (Mandate 8f)
 
-1. Честная проверка токена бота:
-   - В `apps/web/src/components/settings/telegram/onboarding/useBotOnboardingState.ts` полностью вычищен фейковый `setTimeout(() => setConnectionStatus("connected"), 600)`.
-   - При вводе токена и нажатии «Проверить подключение» запрос уходит на реальный Fastify API:
-     `POST /api/telegram/bot/verify` с валидацией через Telegram Bot API (`getMe`).
-   - Если сервер возвращает ошибку, UI честно выставляет статус `"error"` и выводит реальное сообщение об ошибке.
-   - Демо-режим жестко изолирован за проверкой `isDemoShowcaseMode()`.
+1. Честная проверка токена бота (история; `useBotOnboardingState.ts` и `BotOnboardingWizard` **удалены в `Batch49 7c6129ab09`**, актуальный поток — `TelegramStudioModal.tsx` + `telegramApi.ts` + `integrationsApi.ts` + **`Batch58 351f5b5443`** `backendPresetId` + **`Batch57 2b66bf51d6`** `whatsappConfigs[]`):
+   - В историческом `useBotOnboardingState.ts` был вычищен фейковый `setTimeout(..., 600)`, после чего визард переведён в `TelegramStudioModal.tsx` (`POST /api/telegram/bot/verify`, `GET /api/bots/configs` с `whatsappConfigs[]` и маской `greenApiToken`).
 
 2. Сквозная связка роутов:
    - `GET /api/telegram/setup/status` — реальный статус интеграции из PostgreSQL.

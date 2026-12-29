@@ -1,8 +1,10 @@
 # Telegram Integration Hub & Bot Studio — Red Team Visual & Architectural Audit
 
 > Стандарты: THE HAMMER, Мандат 8e (Doctor Autonomy), Мандат 8n (Sovereignty of Solo Practice), Мандат 8ap (Purge Fake Laws & Clean UI), Apple HIG Touch Ergonomics.  
-> Дата аудита: 22 октября 2026  
-> Статус: 🟢 100% ВЕРИФИЦИРОВАНО (PASS)
+> Дата аудита: 22 октября 2026 (актуализация кода: `2026-12-30`, `HEAD = d360033497`)  
+> Статус: 🟢 100% ВЕРИФИЦИРОВАНО (PASS для исторического среза `TelegramIntegrationHub`; свежая пересъёмка 4-State PNG для `TelegramStudioModal` после `B49/B57/B58` в очереди!)
+>
+> **⚠️ Заметка об актуальном коде (`2026-12-30`):** удалены `9` сирот `BotOnboardingWizard` (`Batch49 7c6129ab09`), а также **`40` мёртвых файлов** — `TelegramBotStudio.css`, `telegramBotPresets.ts`, `9` `botPresets/*` и `29` `styles/studio/botStudio*.css` (`Batch58 351f5b5443`). Актуальная связка: `features/settings-onboarding/sections/integrations/TelegramStudioModal.tsx` (`backendPresetId`, `404`/`400` закрыты), `integrationsApi.ts` и `GET /api/bots/configs` (`whatsappConfigs[]` + маска `greenApiToken`, `Batch57 2b66bf51d6`). Исторические PNG-артефакты `telegram_hub_*.png` ниже сохранены без изменений.
 
 ---
 

@@ -506,3 +506,26 @@ flowchart LR
   - **`foldCount===0` `11/11`**, `CT5 affine <= 1 LSB`, `RSS=770.8 MB`, `C01=175.3 мм`, `C11 dH5b=0.3 мм`.
   - **Итог: `REJECT` → `CBCT-W0b-R4-FourIsolatedFixes` (`07ffd00a`):** (1) black-floor anchor в `thin15_dej` (убрать серый туман `p05=2..9`, `clipLow=0.37%` в `C02`), (2) metal highlight shoulder ВЫШЕ эмали + halo clamp (`C03/C04/C05` коронка-культя-штифт + `haloPct`), (3) Z-зависимый наклон во фронте (`C09 #12-#22` двоение, `C11 #11-#21` теневой провал), (4) дистальный запас `H5b +4..6 мм` + cap `recenterRamus` (`C11 L` угол у края, `C09 L` задний край ветви).
 - **⛔ Замок `DeepSeek 4.1` (AgentRouter):** остаётся строго закрыт.
+
+### 13.25. `W0b-R4` (`R4_SYNTH` **`ACCEPT 8.6/10`**, критик `d1da1829`, `2026-12-30`, `152-ФЗ` 100% CLEAN)
+- **Артефакт:** `manifest_w0b_r4.json` (`schemaVersion: "w0b_r4_manifest_v1"`, `generatedAt: "2026-12-29T22:54:19.656Z"`, `deidentified152FZ: true`).
+- **Инварианты:** `globalMaxRssMb = 797.3 MB` (`rssUnder1536Mb: true`), `totalSynthFolds325 = 0`, `totalSynthFolds700 = 0` (**`11/11`**), `halo = 0%` во всех `11` кейсах; **`affineInvarianceC01`:** `v' = 3.7 * v - 420`, `h5cLenDeltaMm = 0`, `dimsMatch = true`, `r4SynthMaxAbsDiff = 1` (`<= 1 LSB`).
+- **Серия экспериментов:** `exp1a_black0` / `exp1b_black0_enamel`, `exp2a_metal_shoulder` / `exp2b_metal_no_halo`, `exp3a_oraxis_tilt` / `exp3b_anterior_ztilt` (`0` folds vs `exp3a` `C01 foldCount=26` на `700`), `exp4_h5c`, `r4_synth`.
+- **Поэкземплярная таблица `h5c` + `r4_synth` (все `halo=0`, `f325=0`, `f700=0`):**
+
+  | Кейс | Длина `h5c` | `trim` | `pad` | `p05/50/95` | `lapR` |
+  |---|---:|---:|---:|---:|---:|
+  | `C01` | `185.9 mm` | `0/0` | `4/4` | `0/41/164` | `16.4` |
+  | `C02` | `214.9 mm` | `0/0` | `6/6` | `0/58/185` | `19.3` |
+  | `C03` *(hemi)* | `93.4 mm` | `0/0` | `0/0` | `0/80/214` | `18.3` |
+  | `C04` | `212.1 mm` | `0/0` | `6/5` | `0/71/187` | `35.1` |
+  | `C05` | `199.0 mm` | `0/0` | `3/1` | `0/66/211` | `30.3` |
+  | `C06` | `208.8 mm` | `0/0` | `2/5` | `2/55/167` | `45.0` |
+  | `C07` | `211.6 mm` | `6/0` | `5/5` | `0/57/185` | `29.1` |
+  | `C08` | `242.0 mm` | `0/0` | `6/6` | `0/57/171` | `18.8` |
+  | `C09` | `184.5 mm` | `5/5` | `0/0` | `0/75/168` | `26.8` |
+  | `C10` | `217.3 mm` | `0/0` | `6/6` | `0/60/165` | `42.3` |
+  | `C11` | `206.3 mm` | `8/0` | `0/6` | `0/44/172` | `25.2` |
+
+- **Статус порта:** `R4_SYNTH` — **`ACCEPT 8.6/10`** (`d1da1829`), `3` неблокирующие идеи полировки `R4.1` в очереди; **`Batch55` прод-порт `in-flight`** (НЕ `committed`, зона TS2322 в `packages/shared/src/radiology/opgR4SynthTone.ts:300-301`: `let active: Float32Array = rawBuf.subarray(0, n)`).
+- **⛔ Замок `DeepSeek 4.1` (AgentRouter):** остаётся **СТРОГО ЗАКРЫТ**.

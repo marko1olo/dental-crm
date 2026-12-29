@@ -1,7 +1,13 @@
 # 🦷 ТОМ 08K — ОДОНТОГРАММА МИРОВОГО КЛАССА: ФОТОРЕАЛИСТИЧНАЯ АНАТОМИЯ + ПОЛНАЯ ПЕРЕКАЛИБРОВКА ВСЕХ КЛИНИЧЕСКИХ СЛОЁВ (КАНАЛЫ, АПЕКСЫ, КАРИЕС, ПЛОМБЫ, ИМПЛАНТАТЫ, КОРОНКИ, ДЕСНА)
 
 > **Эшелон XI — Волны `W57A → W57C` (от мгновенного снятия «голубого пластика» до фотореалистичного 3D-гибрида / переработанных 2.5D-форм со 100% подгонкой всей эндодонтии и патологий)**
-> **Срез синхронизации `2026-12-30` (`HEAD = 6b78c07c4b`):**
+> **Срез синхронизации `2026-12-30` (`HEAD = d360033497`):**
+> - **✅ `259ffabdfa` (`Batch54`, `8` ф., `67/67 ×2`, `7/7 mut`):** закрыты `"Soft Overdraft"` в `ChairsideEndoQuickBar.tsx`/`EndodonticStudioModal.tsx` и `clinicTimezone` в `generateEndoCardPrintHtml.ts`; выровнен `surgeryRegistry.ts` (`A16.07.017 → A16.07.011`).
+> - **✅ `abd98dcf65` (`Batch53`, `16` ф., `93 ×2`, `9/9 mut`):** `12` ф. `visit/surgery/` переведены на `text-[var(--primary-text)]` (`0/0` non-test), снят неопределённый `--primary-rgb`, `createDefaultPassportRecord` (`implantQuickPresets.ts`) без `0/0n`. *(Примечание: `ImplantPassportCard.tsx` уже чист — `0` `text-[var(--primary)]` / `0` `--primary-rgb`; 1 хит остался в `implantCatalogData.ts:290` и `implantClinicalGeometry.ts:308`.)*
+> - **✅ `00a7cb07f6` (`Batch59`, `21` ф., `10/10 mut`):** двойной demo-lock в `orthoPricelistResolver.ts`, регистронезависимый resolve `804н` в орто-роутах и `planLedgerSync`.
+> - **✅ `d360033497` (`Batch48`, `31` ф., `9/9 mut`):** Day-1 `null` цены во всех радио/имплант/эндо мостах (`radiologyPriceFallback`, `radiologyPriceSource`, `implantSafetyEngine`, `implantFinanceBridge` с сохранёнными 3 JSDoc `B54`, `implantLibrary`, `implantClinicalGeometry`, `implantPlanBuilder`, `endoClinicalIntegrationBridge`, `cbctExportEngine`, `cbctReportGenerator`, `cbctTreatmentPlanExport`, `nerveProtocolFormatter`, `nerveSafetyTypes`). *Очередь `Batch67`: `implantTiBaseCatalog`.*
+>
+> **Предыдущий срез синхронизации `2026-12-30` (`HEAD = 6b78c07c4b`):**
 > - **✅ `f6add7b72f` (`Batch43`, `20` ф., `96/96 ×2`, `10/10 mut`):** убраны ортодонтические дефолты `2/30/1/14/24` (`AlignerCaseTracker`, `BiteClassificationCard`, `OrthodonticsTabsContent`, `OrthodonticsStudioModal`, `orthodonticsStudioPersistence`, `routes/orthodontics/*`), проброшен `clinicTimezone` в контракт `POST /api/orthodontics/:patientId/aligners/issue-set`.
 > - **✅ `f6bce888b3` (`Batch46`, `9` ф., `46/46+60/60 ×2`, `10/10 mut`):** различие `null` vs `0n` в `installationBillingAndOdontogram.ts` (имплантация и одонтограмма).
 > - **✅ `6b78c07c4b` (`Batch50`) + `bbd8b42efe` (`Batch35`):** `generateEndoCardPrintHtml.ts:52,56,74` `#115e59` WCAG AA (`:22` `toLocaleDateString` без `clinicTimezone` остаётся); `6` копий `buildGaussianKernel1D` сведены в `1` SSOT (`cephProfileFilters.ts`). **Открыто в `endo/`:** `EndodonticStudioModal.tsx:572` и `ChairsideEndoQuickBar.tsx:141` (`"(Soft Overdraft сохранён)"`).
