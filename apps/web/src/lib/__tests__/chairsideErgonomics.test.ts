@@ -8,7 +8,8 @@
  * 4. Clipboard Image Paste ("Ctrl+V") Anywhere Interception & Size Boundary
  */
 
-import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import assert from "node:assert/strict";
+import { afterEach, beforeEach, describe, it } from "node:test";
 import {
 	classifyBarcode,
 	togglePatientPrivacyShield,
@@ -106,59 +107,67 @@ describe("Chairside Clinical Ergonomics & Hardware Suite", () => {
 	describe("1. Barcode & DataMatrix Classifier («Честный Знак» / МДЛП)", () => {
 		it("identifies Russian Честный Знак Pharma DataMatrix with AI 01 GTIN", () => {
 			const honestSignCode = "0104607008311234215s123456789";
-			expect(classifyBarcode(honestSignCode)).toBe("datamatrix");
+			assert.strictEqual(classifyBarcode(honestSignCode), "datamatrix");
 		});
 
 		it("identifies DataMatrix with GS1 ASCII 29 separator", () => {
 			const gs1Code = "01046070083112342151234567\u001d91EE06\u001d92qwer";
-			expect(classifyBarcode(gs1Code)).toBe("datamatrix");
+			assert.strictEqual(classifyBarcode(gs1Code), "datamatrix");
 		});
 
 		it("identifies EAN-13 retail barcode", () => {
-			expect(classifyBarcode("4601234567890")).toBe("ean13");
+			assert.strictEqual(classifyBarcode("4601234567890"), "ean13");
 		});
 
 		it("identifies EAN-8 compact retail barcode", () => {
-			expect(classifyBarcode("46012345")).toBe("ean8");
+			assert.strictEqual(classifyBarcode("46012345"), "ean8");
 		});
 
 		it("identifies standard Code-128 warehouse batch string", () => {
-			expect(classifyBarcode("BATCH-2026-X9")).toBe("code128");
+			assert.strictEqual(classifyBarcode("BATCH-2026-X9"), "code128");
 		});
 
 		it("returns unknown for short junk strings below 4 chars", () => {
-			expect(classifyBarcode("AB")).toBe("unknown");
+			assert.strictEqual(classifyBarcode("AB"), "unknown");
 		});
 	});
 
 	describe("2. Patient Privacy Shield Quick Toggle («Экран пациента»)", () => {
 		it("starts inactive", () => {
-			expect(isPatientPrivacyShieldActive()).toBe(false);
+			assert.strictEqual(isPatientPrivacyShieldActive(), false);
 		});
 
 		it("toggles active state and sets attribute data-dente-privacy-shield='active'", () => {
 			const activeState = togglePatientPrivacyShield();
-			expect(activeState).toBe(true);
-			expect(isPatientPrivacyShieldActive()).toBe(true);
-			expect(document.documentElement.getAttribute(DENTE_PRIVACY_SHIELD_ATTR)).toBe("active");
+			assert.strictEqual(activeState, true);
+			assert.strictEqual(isPatientPrivacyShieldActive(), true);
+			assert.strictEqual(
+				document.documentElement.getAttribute(DENTE_PRIVACY_SHIELD_ATTR),
+				"active",
+			);
 
 			// Toggle off
 			const nextState = togglePatientPrivacyShield();
-			expect(nextState).toBe(false);
-			expect(isPatientPrivacyShieldActive()).toBe(false);
-			expect(document.documentElement.getAttribute(DENTE_PRIVACY_SHIELD_ATTR)).toBeNull();
+			assert.strictEqual(nextState, false);
+			assert.strictEqual(isPatientPrivacyShieldActive(), false);
+			assert.strictEqual(
+				document.documentElement.getAttribute(DENTE_PRIVACY_SHIELD_ATTR),
+				null,
+			);
 		});
 
 		it("dispatches dente:privacy-shield-toggled custom DOM event", () => {
-			let receivedEvent: { active: boolean; timestamp: number } | null = null;
+			const captured: { event: { active: boolean; timestamp: number } | null } = {
+				event: null,
+			};
 			const unsub = onClinicEvent("ui:privacy-shield-toggled", (detail) => {
-				receivedEvent = detail;
+				captured.event = detail;
 			});
 
 			try {
 				togglePatientPrivacyShield(true);
-				expect(receivedEvent).not.toBeNull();
-				expect((receivedEvent as unknown as { active: boolean }).active).toBe(true);
+				assert.notStrictEqual(captured.event, null);
+				assert.strictEqual(captured.event?.active, true);
 			} finally {
 				unsub();
 			}
@@ -180,7 +189,7 @@ describe("Chairside Clinical Ergonomics & Hardware Suite", () => {
 			});
 			window.dispatchEvent(altHEvent);
 
-			expect(toggledState).toBe(true);
+			assert.strictEqual(toggledState, true);
 			cleanup();
 		});
 
@@ -200,7 +209,7 @@ describe("Chairside Clinical Ergonomics & Hardware Suite", () => {
 			});
 			window.dispatchEvent(altREvent);
 
-			expect(toggledState).toBe(true);
+			assert.strictEqual(toggledState, true);
 			cleanup();
 		});
 	});
@@ -245,14 +254,14 @@ describe("Chairside Clinical Ergonomics & Hardware Suite", () => {
 			earconTypes.forEach((type) => {
 				playTactileEarcon(type);
 			});
-			expect(oscCount).toBeGreaterThanOrEqual(6);
-			expect(startCount).toBe(oscCount);
+			assert.ok(oscCount >= 6);
+			assert.strictEqual(startCount, oscCount);
 		});
 	});
 
 	describe("4. Clipboard Image Paste Boundary Guard", () => {
 		it("asserts 25 MB ceiling constant", () => {
-			expect(MAX_CLIPBOARD_IMAGE_BYTES).toBe(25 * 1024 * 1024);
+			assert.strictEqual(MAX_CLIPBOARD_IMAGE_BYTES, 25 * 1024 * 1024);
 		});
 
 		it("setupClipboardImagePaste returns cleanup function", () => {
@@ -272,11 +281,11 @@ describe("Chairside Clinical Ergonomics & Hardware Suite", () => {
 				return ev;
 			};
 			window.dispatchEvent(makePasteEvent());
-			expect(errors.length).toBe(1);
-			expect(errors[0]?.includes("превышает лимит 25 МБ")).toBe(true);
+			assert.strictEqual(errors.length, 1);
+			assert.strictEqual(errors[0]?.includes("превышает лимит 25 МБ"), true);
 			cleanup();
 			window.dispatchEvent(makePasteEvent());
-			expect(errors.length).toBe(1);
+			assert.strictEqual(errors.length, 1);
 		});
 	});
 
@@ -293,15 +302,15 @@ describe("Chairside Clinical Ergonomics & Hardware Suite", () => {
 			for (const key of ["4", "6", "0", "1", "Enter"]) {
 				window.dispatchEvent(new KeyboardEvent("keydown", { key }));
 			}
-			expect(scanned.length).toBe(1);
-			expect(scanned[0]?.code).toBe("4601");
-			expect(scanned[0]?.type).toBe("code128");
+			assert.strictEqual(scanned.length, 1);
+			assert.strictEqual(scanned[0]?.code, "4601");
+			assert.strictEqual(scanned[0]?.type, "code128");
 
 			cleanup();
 			for (const key of ["9", "9", "9", "9", "Enter"]) {
 				window.dispatchEvent(new KeyboardEvent("keydown", { key }));
 			}
-			expect(scanned.length).toBe(1);
+			assert.strictEqual(scanned.length, 1);
 		});
 	});
 });

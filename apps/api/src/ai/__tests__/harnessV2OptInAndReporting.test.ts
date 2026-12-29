@@ -35,10 +35,10 @@ describe("Harness v2: Opt-in Privacy, Frozen Core 24/25/32, HARD_LOCK, Reporting
 			const noOrgPolicy = await resolveClinicAiPrivacyPolicy(undefined);
 			assert.equal(noOrgPolicy.maskPatientPhi, false);
 
-			const explicitOffPolicy = await resolveClinicAiPrivacyPolicy(ORG_ID, {
-				maskPatientPhi: false,
-				privacyMode: "anonymized_cloud",
-			});
+			const explicitOffPolicy = await resolveClinicAiPrivacyPolicy(
+				ORG_ID,
+				"anonymized_cloud",
+			);
 			assert.equal(explicitOffPolicy.maskPatientPhi, false);
 
 			// Opt-in enabled still masks phones/SNILS/FIO/birthDate, without breaking appointment ISO dates

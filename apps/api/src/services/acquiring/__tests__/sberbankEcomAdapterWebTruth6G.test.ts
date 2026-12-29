@@ -492,7 +492,6 @@ test("Sberbank Ecom checkPaymentStatus fails closed (502 ACQUIRING_INVALID_RESPO
 		webhookSecret: "sec",
 		baseUrl: "https://ecomtest.sberbank.ru/ecomm/gw/partner/api/v1",
 		transport: {
-			resolveDns: undefined,
 			fetchFn: async (_url, init) => {
 				const orderId = new URLSearchParams(String(init?.body ?? "")).get("orderId");
 				if (orderId === "missing-amount") {

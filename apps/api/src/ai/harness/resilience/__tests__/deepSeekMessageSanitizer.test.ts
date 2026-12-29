@@ -299,7 +299,7 @@ describe("normalizeSchemaForStrictToolMode", () => {
 		);
 	});
 
-	it("runAgentHarness enforces Static Prefix Lock, PC->Android folding with [Смена устройства], Observation Masking (K=2), Tool Output Cap, and SSE telemetry/undoBatchId", async () => {
+	it("runAgentHarness enforces Static Prefix Lock, PC->Android folding with [Смена устройства], KV-Cache Hysteresis, Tool Output Cap, and SSE telemetry/undoBatchId", async () => {
 		const capturedRequests: Array<{ messages: AgentRouterChatMessage[]; toolsJson: string }> = [];
 		const emittedEvents: AgentHarnessEvent[] = [];
 
@@ -357,7 +357,9 @@ describe("normalizeSchemaForStrictToolMode", () => {
 			runtimeMode: "android_capacitor",
 			stream: false,
 			client: mockClient,
-			onEvent: (ev) => emittedEvents.push(ev),
+			onEvent: (ev) => {
+				emittedEvents.push(ev);
+			},
 		});
 
 		const firstReq = capturedRequests[0];
@@ -380,18 +382,22 @@ describe("normalizeSchemaForStrictToolMode", () => {
 		);
 		const lastUserIdx = firstReq.messages.map((m) => m.role).lastIndexOf("user");
 		assert.ok(lastUserIdx > 1);
-		const dynamicBeforeLastUser = firstReq.messages[lastUserIdx - 1];
-		assert.equal(dynamicBeforeLastUser?.role, "system");
-		assert.ok(
-			typeof dynamicBeforeLastUser?.content === "string" &&
-				dynamicBeforeLastUser.content.includes("[Смена устройства:"),
+		// RT-R2-16 KV-cache lock: dynamic context and [Смена устройства:] live inside last user <turn_context>
+		assert.equal(
+			firstReq.messages.slice(1).some((m) => m.role === "system"),
+			false,
 		);
-		// Observation masking masked old turn 2 tool output (older than last 2 turns)
-		const maskedOldTool = firstReq.messages.find((m) => m.role === "tool" && m.tool_call_id === "crm_old_1");
+		const lastUserMsg = firstReq.messages[lastUserIdx];
+		assert.equal(lastUserMsg?.role, "user");
 		assert.ok(
-			typeof maskedOldTool?.content === "string" && maskedOldTool.content.includes("[masked: call=patient_search"),
-			`Expected old tool output to be masked, got: ${maskedOldTool?.content}`,
+			typeof lastUserMsg?.content === "string" &&
+				lastUserMsg.content.includes("<turn_context>") &&
+				lastUserMsg.content.includes("[Смена устройства:"),
 		);
+		// Tier-1 KV-cache hysteresis (sessionLifecycle.ts): a single old heavy tool output below the batch threshold
+		// stays unmasked so the KV-cache prefix does not churn turn-by-turn.
+		const oldToolMsg = firstReq.messages.find((m) => m.role === "tool" && m.tool_call_id === "crm_old_1");
+		assert.equal(oldToolMsg?.content, bulkyToolJson);
 		// Read-only turn MUST NOT emit undoBatchId in done event
 		const doneEv = emittedEvents.find((e) => e.type === "done");
 		assert.ok(doneEv && doneEv.type === "done");
@@ -419,11 +425,15 @@ describe("normalizeSchemaForStrictToolMode", () => {
 		assert.ok(secondReq);
 		assert.equal(secondReq.messages[0]?.content, firstReq.messages[0]?.content);
 		assert.equal(secondReq.toolsJson, firstReq.toolsJson);
-		// Prior turn messages stay right after messages[0] while dynamic context sits right before the last user message
+		// Prior turn messages stay right after messages[0] while dynamic context sits in the last user <turn_context>
+		assert.equal(secondReq.messages.length, 4);
 		assert.equal(secondReq.messages[1]?.role, "user");
 		assert.equal(secondReq.messages[2]?.role, "assistant");
-		assert.equal(secondReq.messages[3]?.role, "system");
-		assert.equal(secondReq.messages[4]?.role, "user");
+		assert.equal(secondReq.messages[3]?.role, "user");
+		assert.ok(
+			typeof secondReq.messages[3]?.content === "string" &&
+				secondReq.messages[3].content.includes("<turn_context>"),
+		);
 	});
 
 	it("android_capacitor -> desktop_native folds mobile_ops and reports PC tools AVAILABLE (never says PC tools unavailable)", async () => {
@@ -472,13 +482,15 @@ describe("normalizeSchemaForStrictToolMode", () => {
 		assert.equal(sent.flatMap((m) => m.tool_calls ?? []).some((tc) => tc.function.name === "mobile_ops"), false);
 		assert.equal(sent.some((m) => m.role === "tool" && m.tool_call_id === "mob_1"), false);
 		const lastUserIdx = sent.map((m) => m.role).lastIndexOf("user");
-		const dynamicSys = sent[lastUserIdx - 1];
-		assert.equal(dynamicSys?.role, "system");
-		assert.ok(typeof dynamicSys?.content === "string");
-		assert.ok(dynamicSys.content.includes("DENTE Desktop (ПК)"), `Expected desktop note, got: ${dynamicSys.content}`);
-		assert.ok(dynamicSys.content.includes("локальные ПК-инструменты"), `Expected PC tools available note, got: ${dynamicSys.content}`);
-		assert.ok(dynamicSys.content.includes("mobile_ops) недоступны"), `Expected mobile_ops unavailable note, got: ${dynamicSys.content}`);
-		assert.equal(dynamicSys.content.includes("локальные ПК-инструменты недоступны"), false, "Must NEVER lie that PC tools are unavailable on desktop_native!");
+		assert.equal(sent.slice(1).some((m) => m.role === "system"), false);
+		const dynamicUser = sent[lastUserIdx];
+		assert.equal(dynamicUser?.role, "user");
+		assert.ok(typeof dynamicUser?.content === "string");
+		assert.ok(dynamicUser.content.includes("<turn_context>"), `Expected <turn_context>, got: ${dynamicUser.content}`);
+		assert.ok(dynamicUser.content.includes("DENTE Desktop (ПК)"), `Expected desktop note, got: ${dynamicUser.content}`);
+		assert.ok(dynamicUser.content.includes("локальные ПК-инструменты"), `Expected PC tools available note, got: ${dynamicUser.content}`);
+		assert.ok(dynamicUser.content.includes("mobile_ops) недоступны"), `Expected mobile_ops unavailable note, got: ${dynamicUser.content}`);
+		assert.equal(dynamicUser.content.includes("локальные ПК-инструменты недоступны"), false, "Must NEVER lie that PC tools are unavailable on desktop_native!");
 	});
 
 	it("folding preserves [TAINTED] and [ok=false code=...] and enforces taint-lock across PC->Mobile switch", async () => {
@@ -586,7 +598,9 @@ describe("normalizeSchemaForStrictToolMode", () => {
 			trustLevel: "autonomous",
 			stream: false,
 			client: mockClient,
-			onEvent: (ev) => emittedEvents.push(ev),
+			onEvent: (ev) => {
+				emittedEvents.push(ev);
+			},
 		});
 
 		const firstCallRes = harnessOut.toolCalls[0]?.result;
@@ -646,12 +660,14 @@ describe("normalizeSchemaForStrictToolMode", () => {
 		const sent = captured[0];
 		assert.ok(sent);
 		const lastUserIdx = sent.map((m) => m.role).lastIndexOf("user");
-		const dynamicSys = sent[lastUserIdx - 1];
+		assert.equal(sent.slice(1).some((m) => m.role === "system"), false);
+		const dynamicUser = sent[lastUserIdx];
 		assert.ok(
-			typeof dynamicSys?.content === "string" &&
-				dynamicSys.content.includes("[Смена устройства:") &&
-				dynamicSys.content.includes("web_browser"),
-			`Expected web_browser device-switch note, got: ${dynamicSys?.content}`,
+			typeof dynamicUser?.content === "string" &&
+				dynamicUser.content.includes("<turn_context>") &&
+				dynamicUser.content.includes("[Смена устройства:") &&
+				dynamicUser.content.includes("web_browser"),
+			`Expected web_browser device-switch note, got: ${dynamicUser?.content}`,
 		);
 	});
 });

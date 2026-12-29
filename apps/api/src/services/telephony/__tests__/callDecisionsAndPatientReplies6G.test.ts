@@ -199,7 +199,7 @@ describe("Slots #8/#9/#12 — Google Decisions API Call-QA, Patient Reply Router
 					code: "IMP-DEC-6G",
 					title: "Имплантация тест",
 					category: "surgery",
-					priceKopecks: 4_800_000,
+					priceKopecks: 4_800_000n,
 					durationMinutes: 60,
 				})
 				.onConflictDoNothing();

@@ -125,7 +125,7 @@ describe("PaymentSagaEngine 6G — MINE-27 24h FN shift guard off-TX", () => {
 				patientId,
 				clientMutationId,
 				operationKind: "refund",
-				paymentChannel: "card",
+				paymentChannel: "pos_sb_pilot",
 				amountKopecks: 200_000,
 			});
 

@@ -1091,7 +1091,7 @@ test("HTTP 403 Workspace daily budget exceeded: fast-exits remaining keys on sam
 		assert.equal(seenUrls.length, 1, "Provider budget cooldown must short-circuit with 0 HTTP calls");
 
 		// 3) Streaming path also fast-exits and notifies callbacks.onError
-		let streamError: Error | null = null;
+		const streamState: { error: Error | null } = { error: null };
 		const streamClient = new AgentRouterClient({
 			...unitGuardOptions(),
 			apiKeys: ["sk-or-stream-1", "sk-or-stream-2", "sk-or-stream-3"],
@@ -1108,14 +1108,14 @@ test("HTTP 403 Workspace daily budget exceeded: fast-exits remaining keys on sam
 					},
 					{
 						onError: (err) => {
-							streamError = err;
+							streamState.error = err;
 						},
 					},
 				),
 			AgentRouterProviderBudgetExhaustedError,
 		);
 		assert.equal(seenUrls.length, 2, "Streaming must fast-exit after 1st HTTP 403 budget error");
-		assert.ok(streamError instanceof AgentRouterProviderBudgetExhaustedError);
+		assert.ok(streamState.error instanceof AgentRouterProviderBudgetExhaustedError);
 
 		// 4) Other providers remain unaffected even on same client instance
 		const geminiRes = await client.createChatCompletion({

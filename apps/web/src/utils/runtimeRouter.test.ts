@@ -9,7 +9,8 @@
  * - Mandate 8s: Single source of authority for runtime detection and storage paths.
  */
 
-import { describe, it, expect, afterEach, vi } from "vitest";
+import assert from "node:assert/strict";
+import { afterEach, describe, it } from "node:test";
 import {
 	detectAppRuntimeKind,
 	getRuntimeRoutingConfig,
@@ -39,12 +40,12 @@ describe("Universal 4-Runtime & Storage Engine Router Suite", () => {
 
 		for (const r of runtimes) {
 			setMockAppRuntimeKind(r);
-			expect(detectAppRuntimeKind()).toBe(r);
+			assert.strictEqual(detectAppRuntimeKind(), r);
 
-			expect(isDesktopRuntime()).toBe(r === "desktop_exe");
-			expect(isAndroidRuntime()).toBe(r === "android_apk");
-			expect(isPwaRuntime()).toBe(r === "pwa_standalone");
-			expect(isWebRuntime()).toBe(r === "web_browser");
+			assert.strictEqual(isDesktopRuntime(), r === "desktop_exe");
+			assert.strictEqual(isAndroidRuntime(), r === "android_apk");
+			assert.strictEqual(isPwaRuntime(), r === "pwa_standalone");
+			assert.strictEqual(isWebRuntime(), r === "web_browser");
 		}
 	});
 
@@ -53,19 +54,19 @@ describe("Universal 4-Runtime & Storage Engine Router Suite", () => {
 		setForcedLowSpecMode(false);
 
 		const cfg = getRuntimeRoutingConfig();
-		expect(cfg.runtime).toBe("desktop_exe");
-		expect(cfg.database.engine).toBe("native_fs_sqlite");
-		expect(cfg.database.supportsDirectFileSystem).toBe(true);
-		expect(cfg.database.supportsWalMode).toBe(true);
-		expect(cfg.cache.maxDiskStorageMb).toBe(100);
-		expect(cfg.cache.maxRamEntries).toBe(1500);
-		expect(cfg.cache.preloadStrategy).toBe("eager_disk");
+		assert.strictEqual(cfg.runtime, "desktop_exe");
+		assert.strictEqual(cfg.database.engine, "native_fs_sqlite");
+		assert.strictEqual(cfg.database.supportsDirectFileSystem, true);
+		assert.strictEqual(cfg.database.supportsWalMode, true);
+		assert.strictEqual(cfg.cache.maxDiskStorageMb, 100);
+		assert.strictEqual(cfg.cache.maxRamEntries, 1500);
+		assert.strictEqual(cfg.cache.preloadStrategy, "eager_disk");
 
-		expect(cfg.hardware.twainVisiographSupported).toBe(true);
-		expect(cfg.hardware.fiscalKktDirectTcp).toBe(true);
-		expect(cfg.hardware.fiscalKktDirectSerial).toBe(true);
-		expect(cfg.hardware.silentPrintSupported).toBe(true);
-		expect(cfg.hardware.cameraBarcodeScan).toBe(false);
+		assert.strictEqual(cfg.hardware.twainVisiographSupported, true);
+		assert.strictEqual(cfg.hardware.fiscalKktDirectTcp, true);
+		assert.strictEqual(cfg.hardware.fiscalKktDirectSerial, true);
+		assert.strictEqual(cfg.hardware.silentPrintSupported, true);
+		assert.strictEqual(cfg.hardware.cameraBarcodeScan, false);
 	});
 
 	it("3. Android APK runtime configuration: Capacitor SQLite, 35MB cache, camera scan", () => {
@@ -73,13 +74,13 @@ describe("Universal 4-Runtime & Storage Engine Router Suite", () => {
 		setForcedLowSpecMode(false);
 
 		const cfg = getRuntimeRoutingConfig();
-		expect(cfg.runtime).toBe("android_apk");
-		expect(cfg.database.engine).toBe("sqlite_capacitor");
-		expect(cfg.database.supportsDirectFileSystem).toBe(false);
-		expect(cfg.cache.maxDiskStorageMb).toBe(35);
-		expect(cfg.hardware.twainVisiographSupported).toBe(false);
-		expect(cfg.hardware.cameraBarcodeScan).toBe(true);
-		expect(cfg.hardware.silentPrintSupported).toBe(false);
+		assert.strictEqual(cfg.runtime, "android_apk");
+		assert.strictEqual(cfg.database.engine, "sqlite_capacitor");
+		assert.strictEqual(cfg.database.supportsDirectFileSystem, false);
+		assert.strictEqual(cfg.cache.maxDiskStorageMb, 35);
+		assert.strictEqual(cfg.hardware.twainVisiographSupported, false);
+		assert.strictEqual(cfg.hardware.cameraBarcodeScan, true);
+		assert.strictEqual(cfg.hardware.silentPrintSupported, false);
 	});
 
 	it("4. PWA Standalone runtime configuration: IndexedDB PWA, 50MB cache", () => {
@@ -87,13 +88,13 @@ describe("Universal 4-Runtime & Storage Engine Router Suite", () => {
 		setForcedLowSpecMode(false);
 
 		const cfg = getRuntimeRoutingConfig();
-		expect(cfg.runtime).toBe("pwa_standalone");
-		expect(cfg.database.engine).toBe("indexed_db_pwa");
-		expect(cfg.cache.maxDiskStorageMb).toBe(50);
-		expect(cfg.cache.maxRamEntries).toBe(1000);
-		expect(cfg.hardware.twainVisiographSupported).toBe(false);
-		expect(cfg.hardware.cameraBarcodeScan).toBe(true);
-		expect(cfg.hardware.usbHidBarcodeScan).toBe(true);
+		assert.strictEqual(cfg.runtime, "pwa_standalone");
+		assert.strictEqual(cfg.database.engine, "indexed_db_pwa");
+		assert.strictEqual(cfg.cache.maxDiskStorageMb, 50);
+		assert.strictEqual(cfg.cache.maxRamEntries, 1000);
+		assert.strictEqual(cfg.hardware.twainVisiographSupported, false);
+		assert.strictEqual(cfg.hardware.cameraBarcodeScan, true);
+		assert.strictEqual(cfg.hardware.usbHidBarcodeScan, true);
 	});
 
 	it("5. Web Browser runtime configuration: IndexedDB outbox, 35MB cache, on-demand preload", () => {
@@ -101,14 +102,14 @@ describe("Universal 4-Runtime & Storage Engine Router Suite", () => {
 		setForcedLowSpecMode(false);
 
 		const cfg = getRuntimeRoutingConfig();
-		expect(cfg.runtime).toBe("web_browser");
-		expect(cfg.database.engine).toBe("indexed_db");
-		expect(cfg.cache.maxDiskStorageMb).toBe(35);
-		expect(cfg.cache.maxRamEntries).toBe(800);
-		expect(cfg.cache.preloadStrategy).toBe("on_demand");
-		expect(cfg.hardware.twainVisiographSupported).toBe(false);
-		expect(cfg.hardware.cameraBarcodeScan).toBe(false);
-		expect(cfg.hardware.usbHidBarcodeScan).toBe(true);
+		assert.strictEqual(cfg.runtime, "web_browser");
+		assert.strictEqual(cfg.database.engine, "indexed_db");
+		assert.strictEqual(cfg.cache.maxDiskStorageMb, 35);
+		assert.strictEqual(cfg.cache.maxRamEntries, 800);
+		assert.strictEqual(cfg.cache.preloadStrategy, "on_demand");
+		assert.strictEqual(cfg.hardware.twainVisiographSupported, false);
+		assert.strictEqual(cfg.hardware.cameraBarcodeScan, false);
+		assert.strictEqual(cfg.hardware.usbHidBarcodeScan, true);
 	});
 
 	it("6. Low-Spec HDD / Weak CPU adaptively reduces RAM cache entries and throttles prefetch", () => {
@@ -116,39 +117,39 @@ describe("Universal 4-Runtime & Storage Engine Router Suite", () => {
 
 		// Desktop in low-spec mode (old laptop with 5400 RPM HDD)
 		const desktopLow = getRuntimeRoutingConfig("desktop_exe");
-		expect(desktopLow.cache.maxRamEntries).toBe(500);
-		expect(desktopLow.cache.preloadStrategy).toBe("background_idle");
-		expect(desktopLow.database.offlineSyncIntervalMs).toBe(8000);
+		assert.strictEqual(desktopLow.cache.maxRamEntries, 500);
+		assert.strictEqual(desktopLow.cache.preloadStrategy, "background_idle");
+		assert.strictEqual(desktopLow.database.offlineSyncIntervalMs, 8000);
 
 		// Web in low-spec mode
 		const webLow = getRuntimeRoutingConfig("web_browser");
-		expect(webLow.cache.maxRamEntries).toBe(300);
-		expect(webLow.database.offlineSyncIntervalMs).toBe(15000);
+		assert.strictEqual(webLow.cache.maxRamEntries, 300);
+		assert.strictEqual(webLow.database.offlineSyncIntervalMs, 15000);
 	});
 
 	it("7. routeDatabasePath generates authoritative platform-specific storage locations", () => {
 		const desktopPath = routeDatabasePath("catalog_804n", "desktop_exe");
-		expect(desktopPath).toBe("%APPDATA%/DenteCRM/data/catalog_804n.db");
+		assert.strictEqual(desktopPath, "%APPDATA%/DenteCRM/data/catalog_804n.db");
 
 		const androidPath = routeDatabasePath("catalog_804n", "android_apk");
-		expect(androidPath).toBe("/data/data/com.dente.crm/databases/catalog_804n.db");
+		assert.strictEqual(androidPath, "/data/data/com.dente.crm/databases/catalog_804n.db");
 
 		const pwaPath = routeDatabasePath("catalog_804n", "pwa_standalone");
-		expect(pwaPath).toBe("idb://dente_pwa_offline/catalog_804n");
+		assert.strictEqual(pwaPath, "idb://dente_pwa_offline/catalog_804n");
 
 		const webPath = routeDatabasePath("catalog_804n", "web_browser");
-		expect(webPath).toBe("idb://dente_web_outbox/catalog_804n");
+		assert.strictEqual(webPath, "idb://dente_web_outbox/catalog_804n");
 	});
 
 	it("8. routeVisiographAcquisition provides non-blocking guidance on Web/Mobile/PWA (Mandate 8e)", async () => {
 		const webResult = await routeVisiographAcquisition(undefined, "web_browser");
-		expect(webResult.success).toBe(false);
-		expect(webResult.errorCategory).toBe("desktop_required");
-		expect(webResult.userFriendlyMessageRu).toContain("DENTE Desktop");
+		assert.strictEqual(webResult.success, false);
+		assert.strictEqual(webResult.errorCategory, "desktop_required");
+		assert.ok(webResult.userFriendlyMessageRu.includes("DENTE Desktop"));
 
 		const mobileResult = await routeVisiographAcquisition(undefined, "android_apk");
-		expect(mobileResult.success).toBe(false);
-		expect(mobileResult.errorCategory).toBe("desktop_required");
+		assert.strictEqual(mobileResult.success, false);
+		assert.strictEqual(mobileResult.errorCategory, "desktop_required");
 	});
 
 	it("9. routeFiscalReceiptPrint buffers receipt on non-desktop without blocking cashier (Mandate 8e)", async () => {
@@ -166,19 +167,22 @@ describe("Universal 4-Runtime & Storage Engine Router Suite", () => {
 		};
 
 		const result = await routeFiscalReceiptPrint(testPayload, "web_browser");
-		expect(result.success).toBe(true);
-		expect(result.bufferedOffline).toBe(true);
-		expect(result.queueItemId).toBeTruthy();
-		expect(result.userFriendlyMessageRu).toContain("очередь печати");
+		assert.strictEqual(result.success, true);
+		assert.strictEqual(result.bufferedOffline, true);
+		assert.ok(result.queueItemId);
+		assert.ok(result.userFriendlyMessageRu.includes("очередь печати"));
 	});
 
 	it("10. routeFiscalReceiptPrint returns success: false and bufferedOffline: false when queue buffering fails", async () => {
-		const warnSpy = vi.spyOn(clientLogger, "warn").mockImplementation(() => {});
-		const enqueueSpy = vi
-			.spyOn(FiscalReceiptQueueManager, "enqueueReceipt")
-			.mockImplementation(() => {
-				throw new Error("Queue storage unavailable");
-			});
+		const originalWarn = clientLogger.warn;
+		const originalEnqueue = FiscalReceiptQueueManager.enqueueReceipt;
+		let warnCalls = 0;
+		clientLogger.warn = () => {
+			warnCalls += 1;
+		};
+		FiscalReceiptQueueManager.enqueueReceipt = () => {
+			throw new Error("Queue storage unavailable");
+		};
 
 		try {
 			const testPayload: DispatchFiscalReceiptParams = {
@@ -190,13 +194,13 @@ describe("Universal 4-Runtime & Storage Engine Router Suite", () => {
 				},
 			};
 			const result = await routeFiscalReceiptPrint(testPayload, "web_browser");
-			expect(result.success).toBe(false);
-			expect(result.bufferedOffline).toBe(false);
-			expect(result.error).toContain("Queue storage unavailable");
-			expect(warnSpy).toHaveBeenCalledTimes(1);
+			assert.strictEqual(result.success, false);
+			assert.strictEqual(result.bufferedOffline, false);
+			assert.ok(result.error?.includes("Queue storage unavailable"));
+			assert.strictEqual(warnCalls, 1);
 		} finally {
-			enqueueSpy.mockRestore();
-			warnSpy.mockRestore();
+			FiscalReceiptQueueManager.enqueueReceipt = originalEnqueue;
+			clientLogger.warn = originalWarn;
 		}
 	});
 });

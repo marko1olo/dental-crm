@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
 import * as facade from "../../errorHelpers";
 import {
 	acceptedVisitSaveFailureIsRetryable,
@@ -37,140 +38,181 @@ import {
 describe("errorHandlingModules decomposition (Wave 25)", () => {
 	describe("Layer 1: clinicalErrorTranslations", () => {
 		it("translates HTTP status codes to Russian clinical explanations", () => {
-			expect(translateHttpStatus(0)).toContain("нет ответа сервера");
-			expect(translateHttpStatus(401)).toContain("требуется повторный вход");
-			expect(translateHttpStatus(403)).toContain("нет доступа");
-			expect(translateHttpStatus(409)).toContain("данные уже изменились");
-			expect(translateHttpStatus(422)).toContain("клиническую валидацию");
-			expect(translateHttpStatus(500)).toContain("внутренней ошибкой");
-			expect(translateHttpStatus(418)).toBe("сервер вернул код 418");
+			assert.ok(translateHttpStatus(0).includes("нет ответа сервера"));
+			assert.ok(translateHttpStatus(401).includes("требуется повторный вход"));
+			assert.ok(translateHttpStatus(403).includes("нет доступа"));
+			assert.ok(translateHttpStatus(409).includes("данные уже изменились"));
+			assert.ok(translateHttpStatus(422).includes("клиническую валидацию"));
+			assert.ok(translateHttpStatus(500).includes("внутренней ошибкой"));
+			assert.strictEqual(translateHttpStatus(418), "сервер вернул код 418");
 		});
 
 		it("translates PostgreSQL SQLSTATE codes", () => {
-			expect(translatePostgresErrorCode("23505")).toContain("уже существует");
-			expect(translatePostgresErrorCode("23503")).toContain(
-				"связана с другими документами",
+			assert.ok(translatePostgresErrorCode("23505")?.includes("уже существует"));
+			assert.ok(
+				translatePostgresErrorCode("23503")?.includes(
+					"связана с другими документами",
+				),
 			);
-			expect(translatePostgresErrorCode("40P01")).toContain("дедлок");
-			expect(translatePostgresErrorCode("99999")).toBeNull();
+			assert.ok(translatePostgresErrorCode("40P01")?.includes("дедлок"));
+			assert.strictEqual(translatePostgresErrorCode("99999"), null);
 		});
 
 		it("translates Fastify and Zod validation codes", () => {
-			expect(translateFastifyErrorCode("FST_ERR_VALIDATION")).toContain(
-				"Ошибка проверки",
+			assert.ok(
+				translateFastifyErrorCode("FST_ERR_VALIDATION")?.includes(
+					"Ошибка проверки",
+				),
 			);
-			expect(translateFastifyErrorCode("invalid_type")).toContain(
-				"Неверный тип",
+			assert.ok(
+				translateFastifyErrorCode("invalid_type")?.includes(
+					"Неверный тип",
+				),
 			);
-			expect(translateFastifyErrorCode("UNKNOWN")).toBeNull();
+			assert.strictEqual(translateFastifyErrorCode("UNKNOWN"), null);
 		});
 
 		it("resolves universal clinical error translation with fallback", () => {
-			expect(getClinicalErrorTranslation(409)).toContain(
-				"данные уже изменились",
+			assert.ok(
+				getClinicalErrorTranslation(409).includes(
+					"данные уже изменились",
+				),
 			);
-			expect(getClinicalErrorTranslation("23505")).toContain("дубликат");
-			expect(
+			assert.ok(getClinicalErrorTranslation("23505").includes("дубликат"));
+			assert.strictEqual(
 				getClinicalErrorTranslation("NON_EXISTENT", "Резервный текст"),
-			).toBe("Резервный текст");
+				"Резервный текст",
+			);
 		});
 	});
 
 	describe("Layer 2: errorClassificationPredicates", () => {
 		it("classifies network errors accurately", () => {
-			expect(isNetworkError(new WorkflowResponseError("Offline", 0))).toBe(
+			assert.strictEqual(
+				isNetworkError(new WorkflowResponseError("Offline", 0)),
 				true,
 			);
-			expect(isNetworkError(new Error("TypeError: Failed to fetch"))).toBe(
+			assert.strictEqual(
+				isNetworkError(new Error("TypeError: Failed to fetch")),
 				true,
 			);
-			expect(isNetworkError({ status: 0 })).toBe(true);
-			expect(isNetworkError(new Error("Неверная сумма чека"))).toBe(false);
+			assert.strictEqual(isNetworkError({ status: 0 }), true);
+			assert.strictEqual(
+				isNetworkError(new Error("Неверная сумма чека")),
+				false,
+			);
 		});
 
 		it("classifies authentication and authorization errors", () => {
-			expect(isAuthError(new WorkflowResponseError("Unauthorized", 401))).toBe(
+			assert.strictEqual(
+				isAuthError(new WorkflowResponseError("Unauthorized", 401)),
 				true,
 			);
-			expect(isAuthError({ statusCode: 403 })).toBe(true);
-			expect(isAuthError("JWT expired")).toBe(true);
-			expect(isAuthError(new Error("Пациент не найден"))).toBe(false);
+			assert.strictEqual(isAuthError({ statusCode: 403 }), true);
+			assert.strictEqual(isAuthError("JWT expired"), true);
+			assert.strictEqual(
+				isAuthError(new Error("Пациент не найден")),
+				false,
+			);
 		});
 
 		it("classifies conflict and duplicate errors", () => {
-			expect(isConflictError(new WorkflowResponseError("Conflict", 409))).toBe(
+			assert.strictEqual(
+				isConflictError(new WorkflowResponseError("Conflict", 409)),
 				true,
 			);
-			expect(isConflictError({ code: "23505" })).toBe(true);
-			expect(isConflictError("Запись уже существует")).toBe(true);
-			expect(isConflictError({ status: 200 })).toBe(false);
+			assert.strictEqual(isConflictError({ code: "23505" }), true);
+			assert.strictEqual(isConflictError("Запись уже существует"), true);
+			assert.strictEqual(isConflictError({ status: 200 }), false);
 		});
 
 		it("classifies validation errors", () => {
-			expect(isValidationError(new WorkflowResponseError("Invalid", 422))).toBe(
+			assert.strictEqual(
+				isValidationError(new WorkflowResponseError("Invalid", 422)),
 				true,
 			);
-			expect(isValidationError({ code: "FST_ERR_VALIDATION" })).toBe(true);
-			expect(isValidationError({ statusCode: 400 })).toBe(true);
-			expect(isValidationError(new Error("Server crash"))).toBe(false);
+			assert.strictEqual(
+				isValidationError({ code: "FST_ERR_VALIDATION" }),
+				true,
+			);
+			assert.strictEqual(isValidationError({ statusCode: 400 }), true);
+			assert.strictEqual(
+				isValidationError(new Error("Server crash")),
+				false,
+			);
 		});
 
 		it("evaluates retryability of visit save failures", () => {
-			expect(
+			assert.strictEqual(
 				acceptedVisitSaveFailureIsRetryable(new WorkflowResponseError("", 0)),
-			).toBe(true);
-			expect(
+				true,
+			);
+			assert.strictEqual(
 				acceptedVisitSaveFailureIsRetryable(new WorkflowResponseError("", 408)),
-			).toBe(true);
-			expect(
+				true,
+			);
+			assert.strictEqual(
 				acceptedVisitSaveFailureIsRetryable(new WorkflowResponseError("", 429)),
-			).toBe(true);
-			expect(
+				true,
+			);
+			assert.strictEqual(
 				acceptedVisitSaveFailureIsRetryable(new WorkflowResponseError("", 503)),
-			).toBe(true);
-			expect(
+				true,
+			);
+			assert.strictEqual(
 				acceptedVisitSaveFailureIsRetryable(new WorkflowResponseError("", 400)),
-			).toBe(false);
-			expect(
+				false,
+			);
+			assert.strictEqual(
 				acceptedVisitSaveFailureIsRetryable(new WorkflowResponseError("", 409)),
-			).toBe(false);
+				false,
+			);
 		});
 
 		it("validates primitive and record predicates", () => {
-			expect(isRecordKey("a", { a: 1, b: 2 })).toBe(true);
-			expect(isRecordKey("c", { a: 1, b: 2 })).toBe(false);
-			expect(isOptionValue("x", [{ value: "x" }])).toBe(true);
-			expect(isStringUnionValue("m", ["m", "n"])).toBe(true);
-			expect(isBooleanPreference(false)).toBe(true);
-			expect(isBoundedPreferenceString("ok")).toBe(true);
-			expect(isNullableString(null)).toBe(true);
+			assert.strictEqual(isRecordKey("a", { a: 1, b: 2 }), true);
+			assert.strictEqual(isRecordKey("c", { a: 1, b: 2 }), false);
+			assert.strictEqual(isOptionValue("x", [{ value: "x" }]), true);
+			assert.strictEqual(isStringUnionValue("m", ["m", "n"]), true);
+			assert.strictEqual(isBooleanPreference(false), true);
+			assert.strictEqual(isBoundedPreferenceString("ok"), true);
+			assert.strictEqual(isNullableString(null), true);
 		});
 	});
 
 	describe("Layer 3: errorExtractorCore", () => {
 		it("filters out technical stack traces and English errors for operators", () => {
-			expect(
+			assert.strictEqual(
 				operatorReadableErrorDetail("Укажите корректный номер зуба"),
-			).toBe("Укажите корректный номер зуба");
-			expect(
+				"Укажите корректный номер зуба",
+			);
+			assert.strictEqual(
 				operatorReadableErrorDetail("TypeError: Cannot read properties of null"),
-			).toBeNull();
-			expect(
+				null,
+			);
+			assert.strictEqual(
 				operatorReadableErrorDetail("Ошибка в C:\\Users\\Admin\\file.ts"),
-			).toBeNull();
-			expect(operatorReadableErrorDetail("Pure English message")).toBeNull();
+				null,
+			);
+			assert.strictEqual(
+				operatorReadableErrorDetail("Pure English message"),
+				null,
+			);
 		});
 
 		it("extracts operator workflow failure message with fallback", () => {
 			const cleanError = new Error("Не заполнено поле диагноза");
-			expect(
+			assert.strictEqual(
 				operatorWorkflowFailureMessage("Не удалось сохранить", cleanError),
-			).toBe("Не заполнено поле диагноза");
+				"Не заполнено поле диагноза",
+			);
 
 			const techError = new Error("Failed to fetch http://localhost:3000/api/");
-			expect(
-				operatorWorkflowFailureMessage("Не удалось сохранить", techError),
-			).toContain("Не удалось сохранить: сеть или локальный сервер недоступны");
+			assert.ok(
+				operatorWorkflowFailureMessage("Не удалось сохранить", techError).includes(
+					"Не удалось сохранить: сеть или локальный сервер недоступны",
+				),
+			);
 		});
 
 		it("formats Response status and JSON payload errors", async () => {
@@ -178,65 +220,78 @@ describe("errorHandlingModules decomposition (Wave 25)", () => {
 				JSON.stringify({ message: "Визит уже закрыт другим врачом" }),
 				{ status: 409 },
 			);
-			expect(responseStatusFailureLabel(res409)).toBe(
+			assert.strictEqual(
+				responseStatusFailureLabel(res409),
 				"данные уже изменились, обновите экран",
 			);
 			const msg = await responseErrorMessage(res409, "Ошибка сохранения");
-			expect(msg).toBe("Ошибка сохранения: Визит уже закрыт другим врачом");
+			assert.strictEqual(msg, "Ошибка сохранения: Визит уже закрыт другим врачом");
 		});
 
 		it("extracts human-readable messages from Zod issues, Postgres codes, and strings", () => {
-			expect(
+			assert.strictEqual(
 				extractErrorMessage({
 					issues: [
 						{ code: "custom", message: "Укажите ФИО пациента" },
 						{ code: "custom", message: "Неверный телефон" },
 					],
 				}),
-			).toBe("Укажите ФИО пациента; Неверный телефон");
+				"Укажите ФИО пациента; Неверный телефон",
+			);
 
-			expect(extractErrorMessage({ code: "23505" })).toContain("дубликат");
-			expect(formatApiError("Карта пациента заблокирована")).toBe(
+			assert.ok(extractErrorMessage({ code: "23505" }).includes("дубликат"));
+			assert.strictEqual(
+				formatApiError("Карта пациента заблокирована"),
 				"Карта пациента заблокирована",
 			);
-			expect(
+			assert.strictEqual(
 				getUserFriendlyErrorText(
 					new Error("Смена кассы закрыта"),
 					"Ошибка оплаты",
 				),
-			).toBe("Смена кассы закрыта");
+				"Смена кассы закрыта",
+			);
 		});
 
 		it("provides browser capability and source failure messages", () => {
-			expect(browserLocalSourceErrorMessage("Не удалось открыть папку", null)).toContain(
-				"разрешено читать выбранный источник",
+			assert.ok(
+				browserLocalSourceErrorMessage("Не удалось открыть папку", null).includes(
+					"разрешено читать выбранный источник",
+				),
 			);
-			expect(browserCapabilityFailureMessage("Микрофон недоступен", null)).toContain(
-				"разрешения браузера",
+			assert.ok(
+				browserCapabilityFailureMessage("Микрофон недоступен", null).includes(
+					"разрешения браузера",
+				),
 			);
-			expect(requestFailureMessage("Сбой", null)).toContain(
-				"сеть или локальный сервер недоступны",
+			assert.ok(
+				requestFailureMessage("Сбой", null).includes(
+					"сеть или локальный сервер недоступны",
+				),
 			);
-			expect(
+			assert.strictEqual(
 				operatorReadableErrorDetailFromUnknown(new Error("Ошибка подписи")),
-			).toBe("Ошибка подписи");
+				"Ошибка подписи",
+			);
 		});
 	});
 
 	describe("Layer 4 & 5: Facade 100% Parity", () => {
 		it("re-exports identical references through canonical errorHelpers.ts facade", () => {
-			expect(facade.WorkflowResponseError).toBe(WorkflowResponseError);
-			expect(facade.extractErrorMessage).toBe(extractErrorMessage);
-			expect(facade.formatApiError).toBe(formatApiError);
-			expect(facade.isNetworkError).toBe(isNetworkError);
-			expect(facade.isConflictError).toBe(isConflictError);
-			expect(facade.getUserFriendlyErrorText).toBe(getUserFriendlyErrorText);
-			expect(facade.browserGeneratedId).toBe(browserGeneratedId);
-			expect(facade.normalizePersistenceHealth).toBe(normalizePersistenceHealth);
-			expect(facade.normalizeTelegramBotUsernameDraft).toBe(
+			assert.strictEqual(facade.WorkflowResponseError, WorkflowResponseError);
+			assert.strictEqual(facade.extractErrorMessage, extractErrorMessage);
+			assert.strictEqual(facade.formatApiError, formatApiError);
+			assert.strictEqual(facade.isNetworkError, isNetworkError);
+			assert.strictEqual(facade.isConflictError, isConflictError);
+			assert.strictEqual(facade.getUserFriendlyErrorText, getUserFriendlyErrorText);
+			assert.strictEqual(facade.browserGeneratedId, browserGeneratedId);
+			assert.strictEqual(facade.normalizePersistenceHealth, normalizePersistenceHealth);
+			assert.strictEqual(
+				facade.normalizeTelegramBotUsernameDraft,
 				normalizeTelegramBotUsernameDraft,
 			);
-			expect(facade.normalizeTelegramPublicHttpsUrlDraft).toBe(
+			assert.strictEqual(
+				facade.normalizeTelegramPublicHttpsUrlDraft,
 				normalizeTelegramPublicHttpsUrlDraft,
 			);
 		});

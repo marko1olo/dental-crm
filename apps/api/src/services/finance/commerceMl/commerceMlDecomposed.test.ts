@@ -324,7 +324,6 @@ describe("CommerceML Decomposed Modular Architecture Tests", () => {
 				organizationId: TEST_ORG_ID,
 				patientId,
 				amountKopecks: 100_000n,
-				amountRub: "1000.00",
 				method: "card",
 				status: "paid",
 			});
@@ -348,6 +347,7 @@ describe("CommerceML Decomposed Modular Architecture Tests", () => {
 		const syncPayload = {
 			organizationId: TEST_ORG_ID,
 			syncTransactionId: syncTxId,
+			syncTimestamp: "2026-09-01T10:00:00.000Z",
 			inventoryStockUpdates: [{ itemId, updatedQty: 8, unitCostKopecks: 260_000 }],
 			reconciledPayments: [{ paymentId, status: "reconciled", fiscalReceiptNumber: "000999" }],
 			postedDocumentConfirmations: [],

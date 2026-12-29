@@ -116,7 +116,7 @@ describe("TelephonyGatewayService: Real Provider Adapters & Outbound Call", () =
 		let capturedUrl = "";
 		let capturedMethod = "";
 		let capturedHeaders: Record<string, string> = {};
-		let capturedBody: BodyInit | null | undefined;
+		let capturedBody: RequestInit["body"];
 
 		globalThis.fetch = (async (url: string | URL | Request, init?: RequestInit) => {
 			capturedUrl = String(url);

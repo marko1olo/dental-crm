@@ -22,8 +22,9 @@
  *    - Кнопка меняет лейбл "Для слабовидящих" <-> "Обычная версия"
  */
 
+import "../../testCssStub.mjs";
 import assert from "node:assert/strict";
-import { beforeEach, describe, it } from "vitest";
+import { beforeEach, describe, it } from "node:test";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { ClinicControlPill } from "../components/headerModules/headerStatus/ClinicControlPill";

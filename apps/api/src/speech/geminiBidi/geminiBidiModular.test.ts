@@ -278,7 +278,9 @@ describe("geminiBidi Modular Domain Architecture", () => {
 			}> = [];
 			const createFakeSocket = (): SpeechWebSocketLike => {
 				const emitter = new EventEmitter();
+				const origRemoveAllListeners = emitter.removeAllListeners.bind(emitter);
 				const sentFrames: string[] = [];
+				let readyState = 1;
 				const sock = Object.assign(emitter, {
 					readyState: 1,
 					send(data: string, cb?: (err?: Error) => void) {
@@ -286,13 +288,18 @@ describe("geminiBidi Modular Domain Architecture", () => {
 						cb?.();
 					},
 					close() {
-						sock.readyState = 3;
+						readyState = 3;
 					},
 					removeAllListeners: () => {
-						emitter.removeAllListeners();
+						origRemoveAllListeners();
 						return sock;
 					},
 				}) as EventEmitter & SpeechWebSocketLike;
+				Object.defineProperty(sock, "readyState", {
+					get: () => readyState,
+					enumerable: true,
+					configurable: true,
+				});
 				createdSockets.push({ socket: sock, sentFrames });
 				return sock;
 			};
@@ -422,7 +429,9 @@ describe("geminiBidi Modular Domain Architecture", () => {
 			}> = [];
 			const createFakeSocket = (): SpeechWebSocketLike => {
 				const emitter = new EventEmitter();
+				const origRemoveAllListeners = emitter.removeAllListeners.bind(emitter);
 				const sentFrames: string[] = [];
+				let readyState = 1;
 				const sock = Object.assign(emitter, {
 					readyState: 1,
 					send(data: string, cb?: (err?: Error) => void) {
@@ -430,13 +439,18 @@ describe("geminiBidi Modular Domain Architecture", () => {
 						cb?.();
 					},
 					close() {
-						sock.readyState = 3;
+						readyState = 3;
 					},
 					removeAllListeners: () => {
-						emitter.removeAllListeners();
+						origRemoveAllListeners();
 						return sock;
 					},
 				}) as EventEmitter & SpeechWebSocketLike;
+				Object.defineProperty(sock, "readyState", {
+					get: () => readyState,
+					enumerable: true,
+					configurable: true,
+				});
 				createdSockets.push({ socket: sock, sentFrames });
 				return sock;
 			};

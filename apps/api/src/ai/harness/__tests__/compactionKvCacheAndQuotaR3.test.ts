@@ -703,7 +703,6 @@ describe("Agent Harness R3 — 2026 Compaction, KV-Cache Hysteresis & Quota Disc
 			patientId: TEST_PATIENT_ID,
 			runtimeMode: "web_browser",
 			userRole: "owner",
-			trustLevel: "autonomous",
 		};
 		// 10a. Missing prompt_tokens_details / prompt_cache_hit_tokens -> cacheHitPct MUST stay undefined
 		const noCacheTelemetryClient = makeMockClient(async () => ({
@@ -722,6 +721,7 @@ describe("Agent Harness R3 — 2026 Compaction, KV-Cache Hysteresis & Quota Disc
 			client: noCacheTelemetryClient,
 			stream: false,
 			interactionMode: "chat",
+			trustLevel: "autonomous",
 		});
 		assert.equal(noCacheRes.tokenUsage?.cacheHitPct, undefined);
 		assert.equal(noCacheRes.tokenUsage?.cachedPromptTokens, undefined);

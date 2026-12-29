@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
 import type { DicomViewerWorkbenchManifestResponse } from "@dental/shared";
 import {
 	aiJobKindLabels,
@@ -32,41 +33,45 @@ import * as facade from "../../imagingDraftHelpers";
 describe("imagingDraft module decomposition", () => {
 	describe("Layer 0 Constants", () => {
 		it("provides valid labels and options", () => {
-			expect(smartImportModeLabels.auto.title).toBe("Авто");
-			expect(importSourceLabels.csv_text.title).toBe("Таблица / Excel");
-			expect(ingestionTargetLabels.smart_import).toBe("Умный импорт");
-			expect(aiJobKindLabels.voice_transcription).toBe("диктовка врача");
+			assert.strictEqual(smartImportModeLabels.auto.title, "Авто");
+			assert.strictEqual(importSourceLabels.csv_text.title, "Таблица / Excel");
+			assert.strictEqual(ingestionTargetLabels.smart_import, "Умный импорт");
+			assert.strictEqual(aiJobKindLabels.voice_transcription, "диктовка врача");
 		});
 	});
 
 	describe("Layer 1 Annotation Transformers", () => {
 		it("generates browser IDs with correct prefix", () => {
 			const id = browserGeneratedId("test");
-			expect(id.startsWith("test-")).toBe(true);
+			assert.strictEqual(id.startsWith("test-"), true);
 		});
 
-		it("creates non-empty local queue id", () => {
-			const qId = createLocalQueueId();
-			expect(typeof qId).toBe("string");
-			expect(qId.length).toBeGreaterThan(0);
+		it("creates unique local queue id matching UUID or local fallback format", () => {
+			const first = createLocalQueueId();
+			const second = createLocalQueueId();
+			const idPattern =
+				/^(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|local-\d+-[0-9a-f]+)$/i;
+			assert.match(first, idPattern);
+			assert.match(second, idPattern);
+			assert.notStrictEqual(first, second);
 		});
 
 		it("detects local DICOM paths", () => {
-			expect(isLocalDicomDownloadPath("C:\\Dicom\\study01")).toBe(true);
-			expect(isLocalDicomDownloadPath("/storage/dicom/study01")).toBe(true);
-			expect(isLocalDicomDownloadPath("https://cloud.com/dicom")).toBe(false);
-			expect(isLocalDicomDownloadPath("")).toBe(false);
+			assert.strictEqual(isLocalDicomDownloadPath("C:\\Dicom\\study01"), true);
+			assert.strictEqual(isLocalDicomDownloadPath("/storage/dicom/study01"), true);
+			assert.strictEqual(isLocalDicomDownloadPath("https://cloud.com/dicom"), false);
+			assert.strictEqual(isLocalDicomDownloadPath(""), false);
 		});
 
 		it("redacts local DICOM download path safely", () => {
 			const redacted = redactedLocalDicomDownloadPath("C:\\Dicom\\patient1");
-			expect(redacted?.startsWith("redacted-local-dicom-path:")).toBe(true);
-			expect(redactedLocalDicomDownloadPath(null)).toBeNull();
+			assert.strictEqual(redacted?.startsWith("redacted-local-dicom-path:"), true);
+			assert.strictEqual(redactedLocalDicomDownloadPath(null), null);
 		});
 
 		it("deduplicates download warnings", () => {
 			const warnings = [" Warning 1 ", "Warning 1", "Warning 2", ""];
-			expect(uniqueDicomDownloadWarnings(warnings)).toEqual([
+			assert.deepEqual(uniqueDicomDownloadWarnings(warnings), [
 				"Warning 1",
 				"Warning 2",
 			]);
@@ -83,84 +88,88 @@ describe("imagingDraft module decomposition", () => {
 				},
 			};
 			const normalized = normalizePersistenceHealth(raw);
-			expect(normalized?.enabled).toBe(true);
-			expect(normalized?.filePath).toBe("/data/state.json");
-			expect(normalized?.backupCount).toBe(3);
-			expect(normalizePersistenceHealth(null)).toBeNull();
+			assert.strictEqual(normalized?.enabled, true);
+			assert.strictEqual(normalized?.filePath, "/data/state.json");
+			assert.strictEqual(normalized?.backupCount, 3);
+			assert.strictEqual(normalizePersistenceHealth(null), null);
 		});
 
 		it("validates Telegram bot username drafts", () => {
-			expect(normalizeTelegramBotUsernameDraft("bot", "@my_clinic_bot")).toBe(
+			assert.strictEqual(
+				normalizeTelegramBotUsernameDraft("bot", "@my_clinic_bot"),
 				"my_clinic_bot",
 			);
-			expect(normalizeTelegramBotUsernameDraft("bot", "")).toBeNull();
-			expect(() =>
+			assert.strictEqual(normalizeTelegramBotUsernameDraft("bot", ""), null);
+			assert.throws(() =>
 				normalizeTelegramBotUsernameDraft("bot", "invalid-bot-name"),
-			).toThrow();
+			);
 		});
 
 		it("validates Telegram public URLs without sensitive data", () => {
 			const validUrl = "https://example.com/clinic/info";
-			expect(normalizeTelegramPublicHttpsUrlDraft("url", validUrl)).toBe(
+			assert.strictEqual(
+				normalizeTelegramPublicHttpsUrlDraft("url", validUrl),
 				"https://example.com/clinic/info",
 			);
-			expect(() =>
+			assert.throws(() =>
 				normalizeTelegramPublicHttpsUrlDraft("url", "http://insecure.com"),
-			).toThrow();
-			expect(() =>
+			);
+			assert.throws(() =>
 				normalizeTelegramPublicHttpsUrlDraft(
 					"url",
 					"https://example.com/patient/123",
 				),
-			).toThrow();
+			);
 		});
 	});
 
 	describe("Layer 2 Validation Engine", () => {
 		it("validates record keys and string unions", () => {
 			const dict = { alpha: 1, beta: 2 };
-			expect(isRecordKey("alpha", dict)).toBe(true);
-			expect(isRecordKey("gamma", dict)).toBe(false);
+			assert.strictEqual(isRecordKey("alpha", dict), true);
+			assert.strictEqual(isRecordKey("gamma", dict), false);
 
 			const options = [{ value: "first" }, { value: "second" }];
-			expect(isOptionValue("first", options)).toBe(true);
-			expect(isOptionValue("third", options)).toBe(false);
+			assert.strictEqual(isOptionValue("first", options), true);
+			assert.strictEqual(isOptionValue("third", options), false);
 
-			expect(isStringUnionValue("a", ["a", "b"])).toBe(true);
-			expect(isStringUnionValue("c", ["a", "b"])).toBe(false);
+			assert.strictEqual(isStringUnionValue("a", ["a", "b"]), true);
+			assert.strictEqual(isStringUnionValue("c", ["a", "b"]), false);
 		});
 
 		it("validates preferences and bounds", () => {
-			expect(isBooleanPreference(true)).toBe(true);
-			expect(isBooleanPreference(null)).toBe(false);
+			assert.strictEqual(isBooleanPreference(true), true);
+			assert.strictEqual(isBooleanPreference(null), false);
 
-			expect(isBoundedPreferenceString("short")).toBe(true);
-			expect(isBoundedPreferenceString("a".repeat(501))).toBe(false);
+			assert.strictEqual(isBoundedPreferenceString("short"), true);
+			assert.strictEqual(isBoundedPreferenceString("a".repeat(501)), false);
 
-			expect(isNullableString(null)).toBe(true);
-			expect(isNullableString("text")).toBe(true);
-			expect(isNullableString(123)).toBe(false);
+			assert.strictEqual(isNullableString(null), true);
+			assert.strictEqual(isNullableString("text"), true);
+			assert.strictEqual(isNullableString(123), false);
 		});
 
 		it("normalizes clinical and financial options", () => {
-			expect(normalizedXrayStudyType("cbct")).toBe("cbct");
-			expect(normalizedXrayStudyType("invalid")).toBe("cbct");
+			assert.strictEqual(normalizedXrayStudyType("cbct"), "cbct");
+			assert.strictEqual(normalizedXrayStudyType("invalid"), "cbct");
 
-			expect(normalizedXrayPriority("urgent")).toBe("urgent");
-			expect(normalizedXrayPriority("unknown")).toBe("routine");
+			assert.strictEqual(normalizedXrayPriority("urgent"), "urgent");
+			assert.strictEqual(normalizedXrayPriority("unknown"), "routine");
 
-			expect(normalizedXrayPregnancyStatus("confirmed")).toBe("confirmed");
-			expect(normalizedXrayPregnancyStatus("invalid")).toBe("unknown");
+			assert.strictEqual(normalizedXrayPregnancyStatus("confirmed"), "confirmed");
+			assert.strictEqual(normalizedXrayPregnancyStatus("invalid"), "unknown");
 
-			expect(normalizedPaymentRefundCorrectionAction("full_refund")).toBe(
+			assert.strictEqual(
+				normalizedPaymentRefundCorrectionAction("full_refund"),
 				"full_refund",
 			);
-			expect(normalizedPaymentRefundCorrectionAction("unknown")).toBe(
+			assert.strictEqual(
+				normalizedPaymentRefundCorrectionAction("unknown"),
 				"partial_refund",
 			);
 
-			expect(normalizedPaymentRefundCorrectionMethod("cash")).toBe("cash");
-			expect(normalizedPaymentRefundCorrectionMethod("unknown")).toBe("card");
+			assert.strictEqual(normalizedPaymentRefundCorrectionMethod("cash"), "cash");
+			assert.strictEqual(normalizedPaymentRefundCorrectionMethod("unknown"), "card");
 		});
 	});
 
@@ -350,10 +359,10 @@ describe("imagingDraft module decomposition", () => {
 				clientSavedAt: "2026-01-02T00:00:00Z",
 			};
 
-			expect(newerDicomWorkbenchDraft(oldDraft, newDraft)).toBe(newDraft);
-			expect(newerDicomWorkbenchDraft(newDraft, oldDraft)).toBe(newDraft);
-			expect(newerDicomWorkbenchDraft(oldDraft, null)).toBe(oldDraft);
-			expect(newerDicomWorkbenchDraft(null, newDraft)).toBe(newDraft);
+			assert.strictEqual(newerDicomWorkbenchDraft(oldDraft, newDraft), newDraft);
+			assert.strictEqual(newerDicomWorkbenchDraft(newDraft, oldDraft), newDraft);
+			assert.strictEqual(newerDicomWorkbenchDraft(oldDraft, null), oldDraft);
+			assert.strictEqual(newerDicomWorkbenchDraft(null, newDraft), newDraft);
 		});
 
 		it("creates local DICOM workbench draft with series key", () => {
@@ -362,18 +371,19 @@ describe("imagingDraft module decomposition", () => {
 				manifest,
 				"2026-03-01T12:00:00Z",
 			);
-			expect(draft.manifest).toBe(manifest);
-			expect(draft.clientSavedAt).toBe("2026-03-01T12:00:00Z");
-			expect(draft.seriesKey).toBe("series-456");
+			assert.strictEqual(draft.manifest, manifest);
+			assert.strictEqual(draft.clientSavedAt, "2026-03-01T12:00:00Z");
+			assert.strictEqual(draft.seriesKey, "series-456");
 		});
 	});
 
 	describe("Layer 5 Master Facade", () => {
 		it("facade exports identical symbols from index", () => {
-			expect(facade.browserGeneratedId).toBe(browserGeneratedId);
-			expect(facade.smartImportModeLabels).toBe(smartImportModeLabels);
-			expect(facade.normalizedXrayStudyType).toBe(normalizedXrayStudyType);
-			expect(facade.createLocalDicomWorkbenchDraft).toBe(
+			assert.strictEqual(facade.browserGeneratedId, browserGeneratedId);
+			assert.strictEqual(facade.smartImportModeLabels, smartImportModeLabels);
+			assert.strictEqual(facade.normalizedXrayStudyType, normalizedXrayStudyType);
+			assert.strictEqual(
+				facade.createLocalDicomWorkbenchDraft,
 				createLocalDicomWorkbenchDraft,
 			);
 		});

@@ -48,7 +48,12 @@ describe("Mine 2B: TBankSbpAdapter.pollStatus fails closed on missing/zero/negat
 			nextStatus = tc.status;
 			nextBody = tc.body;
 			await assert.rejects(
-				() => adapter.pollStatus({ qrcId: "qr-1", providerOrderId: "ord-1" }),
+				() =>
+					adapter.pollStatus({
+						organizationId: "0194f000-0000-7000-8000-000000000099",
+						qrcId: "qr-1",
+						providerOrderId: "ord-1",
+					}),
 				/T-Bank GetState/,
 				`Expected rejection for ${tc.label}`,
 			);
@@ -66,7 +71,11 @@ describe("Mine 2B: TBankSbpAdapter.pollStatus fails closed on missing/zero/negat
 
 		nextStatus = 200;
 		nextBody = { Success: true, Status: "CONFIRMED", Amount: 250_000, PaymentId: "p-valid" };
-		const res = await adapter.pollStatus({ qrcId: "qr-valid", providerOrderId: "ord-valid" });
+		const res = await adapter.pollStatus({
+			organizationId: "0194f000-0000-7000-8000-000000000099",
+			qrcId: "qr-valid",
+			providerOrderId: "ord-valid",
+		});
 		assert.equal(res.status, "paid");
 		assert.equal(res.amountKopecks, 250_000);
 		assert.equal(res.providerTrxId, "p-valid");

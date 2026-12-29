@@ -1789,25 +1789,26 @@ describe("H-25 (W51) 6G Inquisition Suite: Cloud KKT + 1C EnterpriseData 1.15 + 
 		const all7Mappers: ReadonlyArray<{
 			readonly name: string;
 			readonly fn: (r: Parameters<typeof mapVatRateToCloudKassirVat>[0]) => unknown;
-			readonly errClass: typeof CloudKktGatewayError;
+			readonly errClassName: string;
+			readonly isExpectedError: (err: unknown) => err is CloudKktGatewayError;
 		}> = [
-			{ name: "cloud_kassir", fn: mapVatRateToCloudKassirVat, errClass: CloudKktGatewayError },
-			{ name: "evotor_cloud", fn: mapVatRateToEvotorTax, errClass: EvotorCloudGatewayError },
-			{ name: "komtet_kassa", fn: mapVatRateToKomtetVat, errClass: CloudKktGatewayError },
-			{ name: "life_pay", fn: mapVatRateToLifePayTax, errClass: CloudKktGatewayError },
-			{ name: "modul_kassa", fn: mapVatRateToModulKassaTag, errClass: CloudKktGatewayError },
-			{ name: "ofd_ru_ferma", fn: mapVatRateToFermaVat, errClass: OfdRuFermaGatewayError },
-			{ name: "orange_data", fn: mapVatRateToOrangeDataTax, errClass: OrangeDataGatewayError },
+			{ name: "cloud_kassir", fn: mapVatRateToCloudKassirVat, errClassName: "CloudKktGatewayError", isExpectedError: (err): err is CloudKktGatewayError => err instanceof CloudKktGatewayError },
+			{ name: "evotor_cloud", fn: mapVatRateToEvotorTax, errClassName: "EvotorCloudGatewayError", isExpectedError: (err): err is CloudKktGatewayError => err instanceof EvotorCloudGatewayError },
+			{ name: "komtet_kassa", fn: mapVatRateToKomtetVat, errClassName: "CloudKktGatewayError", isExpectedError: (err): err is CloudKktGatewayError => err instanceof CloudKktGatewayError },
+			{ name: "life_pay", fn: mapVatRateToLifePayTax, errClassName: "CloudKktGatewayError", isExpectedError: (err): err is CloudKktGatewayError => err instanceof CloudKktGatewayError },
+			{ name: "modul_kassa", fn: mapVatRateToModulKassaTag, errClassName: "CloudKktGatewayError", isExpectedError: (err): err is CloudKktGatewayError => err instanceof CloudKktGatewayError },
+			{ name: "ofd_ru_ferma", fn: mapVatRateToFermaVat, errClassName: "OfdRuFermaGatewayError", isExpectedError: (err): err is CloudKktGatewayError => err instanceof OfdRuFermaGatewayError },
+			{ name: "orange_data", fn: mapVatRateToOrangeDataTax, errClassName: "OrangeDataGatewayError", isExpectedError: (err): err is CloudKktGatewayError => err instanceof OrangeDataGatewayError },
 		];
 		for (const entry of all7Mappers) {
 			for (const badRate of ["vat12", "vat12_112", "toString", "constructor"] as const) {
 				assert.throws(
 					() => entry.fn(badRate as Parameters<typeof mapVatRateToCloudKassirVat>[0]),
 					(err: unknown) =>
-						err instanceof entry.errClass &&
+						entry.isExpectedError(err) &&
 						err.code === "CLOUD_KKT_FISCAL_INVARIANT_ERROR" &&
 						err.statusCode === 400,
-					`${entry.name} must reject ${badRate} with ${entry.errClass.name}`,
+					`${entry.name} must reject ${badRate} with ${entry.errClassName}`,
 				);
 			}
 		}

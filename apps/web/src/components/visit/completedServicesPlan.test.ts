@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { describe, it  } from "vitest";
+import { describe, it } from "node:test";
 import {
 	ALL_FDI_TEETH,
 	CHAIRSIDE_EXPRESS_SERVICES,
@@ -268,13 +268,13 @@ describe("Wave 47: Зубная формула FDI (11–48) для привяз
 
 	it("включает все 4 квадранта FDI", () => {
 		// Квадрант 1 (11..18)
-		for (let i = 11; i <= 18; i++) assert.ok(ALL_FDI_TEETH.includes(i as any));
+		for (let i = 11; i <= 18; i++) assert.ok(ALL_FDI_TEETH.some((tooth) => tooth === i));
 		// Квадрант 2 (21..28)
-		for (let i = 21; i <= 28; i++) assert.ok(ALL_FDI_TEETH.includes(i as any));
+		for (let i = 21; i <= 28; i++) assert.ok(ALL_FDI_TEETH.some((tooth) => tooth === i));
 		// Квадрант 3 (31..38)
-		for (let i = 31; i <= 38; i++) assert.ok(ALL_FDI_TEETH.includes(i as any));
+		for (let i = 31; i <= 38; i++) assert.ok(ALL_FDI_TEETH.some((tooth) => tooth === i));
 		// Квадрант 4 (41..48)
-		for (let i = 41; i <= 48; i++) assert.ok(ALL_FDI_TEETH.includes(i as any));
+		for (let i = 41; i <= 48; i++) assert.ok(ALL_FDI_TEETH.some((tooth) => tooth === i));
 	});
 });
 

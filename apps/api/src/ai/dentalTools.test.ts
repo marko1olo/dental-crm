@@ -36,6 +36,7 @@ import {
 	updateToothStatusTool,
 } from "./dentalTools.js";
 import { databaseToolsRegistry } from "./dentalTools/databaseModules/databaseToolsRegistry.js";
+import { printDocumentSchema } from "./dentalTools/databaseModules/printDocumentTool.js";
 
 const TEST_ORG_ID = "11111111-1111-1111-1111-111111111111";
 const FIXTURE_NS = "dentalToolsTest";
@@ -228,11 +229,11 @@ describe("Dental Tool Arsenal — CRM, База данных и Прейскур
 	test("print_document: разделяет поведение для web_browser и desktop_native и блокирует чужого пациента (PG18)", async () => {
 		// Web browser
 		const webRes = await handlePrintDocument(
-			{
+			printDocumentSchema.parse({
 				documentType: "form_043",
 				patientId: PRINT_PATIENT_ID,
 				format: "pdf",
-			},
+			}),
 			{ organizationId: PRINT_ORG_ID, userRole: "doctor", runtimeMode: "web_browser" },
 		);
 		assert.strictEqual(webRes.success, true);
@@ -241,11 +242,11 @@ describe("Dental Tool Arsenal — CRM, База данных и Прейскур
 
 		// Desktop native
 		const deskRes = await handlePrintDocument(
-			{
+			printDocumentSchema.parse({
 				documentType: "form_043",
 				patientId: PRINT_PATIENT_ID,
 				format: "pdf",
-			},
+			}),
 			{ organizationId: PRINT_ORG_ID, userRole: "doctor", runtimeMode: "desktop_native" },
 		);
 		assert.strictEqual(deskRes.success, true);

@@ -30,7 +30,7 @@ describe("studiesFileStreamHandler — private ETag, 304, Range 206/416, and 152
 		await withTenantWriteCtx(ORG_A, async (tx) => {
 			await tx
 				.insert(organizations)
-				.values({ id: ORG_A, name: "Stream Org A", slug: `stream-a-${Date.now()}` })
+				.values({ id: ORG_A, name: "Stream Org A" })
 				.onConflictDoNothing();
 			await tx
 				.insert(patients)
@@ -60,7 +60,7 @@ describe("studiesFileStreamHandler — private ETag, 304, Range 206/416, and 152
 		await withTenantWriteCtx(ORG_B, async (tx) => {
 			await tx
 				.insert(organizations)
-				.values({ id: ORG_B, name: "Stream Org B", slug: `stream-b-${Date.now()}` })
+				.values({ id: ORG_B, name: "Stream Org B" })
 				.onConflictDoNothing();
 		});
 	});

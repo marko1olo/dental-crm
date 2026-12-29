@@ -208,7 +208,7 @@ describe("RT-5 Red-Team: Imaging & DICOM security, encodings, zip-bombs, CRLF & 
 		await withTenantWriteCtx(ORG_A, async (tx) => {
 			await tx
 				.insert(organizations)
-				.values({ id: ORG_A, name: "RT5 Org A", slug: `rt5-a-${Date.now()}` })
+				.values({ id: ORG_A, name: "RT5 Org A" })
 				.onConflictDoNothing();
 			await tx
 				.insert(patients)
@@ -285,7 +285,7 @@ describe("RT-5 Red-Team: Imaging & DICOM security, encodings, zip-bombs, CRLF & 
 		await withTenantWriteCtx(ORG_B, async (tx) => {
 			await tx
 				.insert(organizations)
-				.values({ id: ORG_B, name: "RT5 Org B", slug: `rt5-b-${Date.now()}` })
+				.values({ id: ORG_B, name: "RT5 Org B" })
 				.onConflictDoNothing();
 		});
 	});
@@ -593,14 +593,16 @@ describe("RT-5 Red-Team: Imaging & DICOM security, encodings, zip-bombs, CRLF & 
 				setHeader: () => {},
 				getHeader: () => undefined,
 			});
-			let returnedStream: (NodeJS.ReadableStream & { destroyed?: boolean; destroy: () => void }) | null = null;
+			const streamCapture: {
+				current: (NodeJS.ReadableStream & { destroyed?: boolean; destroy: () => void }) | null;
+			} = { current: null };
 			const fakeReply = {
 				raw: rawRes,
 				code: () => fakeReply,
 				header: () => fakeReply,
 				type: () => fakeReply,
 				send: (payload: NodeJS.ReadableStream & { destroyed?: boolean; destroy: () => void }) => {
-					returnedStream = payload;
+					streamCapture.current = payload;
 					return fakeReply;
 				},
 			};
@@ -624,9 +626,9 @@ describe("RT-5 Red-Team: Imaging & DICOM security, encodings, zip-bombs, CRLF & 
 				runReadTx: (fn) => withTenantReadCtx(ORG_A, fn),
 			};
 			await fileStreamHandler(handlerCtx as StudiesReadContext);
-			assert.ok(returnedStream !== null, "Expected ReadStream from fileStreamHandler");
+			assert.ok(streamCapture.current !== null, "Expected ReadStream from fileStreamHandler");
 			rawRes.emit("close");
-			assert.equal(returnedStream.destroyed, true, "ReadStream must be destroyed on premature client close");
+			assert.equal(streamCapture.current.destroyed, true, "ReadStream must be destroyed on premature client close");
 
 			// Daemon config binds defaultOrganizationId immediately, blocking Org B scan-now hijack
 			dicomCrawlerDaemon.updateConfig({ defaultOrganizationId: null, watchPaths: [], enabled: false });

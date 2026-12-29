@@ -161,14 +161,13 @@ describe("Block 1 — migrationAiTools contract fixes (initial / delta_cutover /
 			listWatermarksFn: async () => [
 				{
 					id: "wm-1",
-					organizationId: ORG_A,
 					sourceSystem: "ident",
 					sourceTable: "Patients",
 					entityKind: "patient",
 					lastBundleId: BUNDLE_1,
 					highWatermarkTs: "2026-12-27T00:00:00.000Z",
-					highWatermarkPk: "100",
-					syncedRowCountDelta: 10,
+					highWatermarkId: "100",
+					syncedRowCount: 10,
 					updatedAt: "2026-12-27T00:00:00.000Z",
 				},
 			],
@@ -513,8 +512,12 @@ describe("Block 2.3 — crm_call_batch (parallel read-only + cap + RBAC + mutati
 		assert.equal(batchOut.succeededCount, 1);
 		assert.equal(batchOut.failedCount, 2);
 		assert.equal(execCalls, 1, "Only permitted read-only item must execute");
-		assert.equal(batchOut.results[1]?.code, "FORBIDDEN_ROLE");
-		assert.equal(batchOut.results[2]?.code, "BATCH_MUTATION_FORBIDDEN");
+		const forbiddenItem = batchOut.results[1];
+		const mutationItem = batchOut.results[2];
+		assert.ok(forbiddenItem && "code" in forbiddenItem);
+		assert.equal(forbiddenItem.code, "FORBIDDEN_ROLE");
+		assert.ok(mutationItem && "code" in mutationItem);
+		assert.equal(mutationItem.code, "BATCH_MUTATION_FORBIDDEN");
 
 		// Oversized response cap (<= 12 KB)
 		setCrmMetaToolExecutor(async () => ({

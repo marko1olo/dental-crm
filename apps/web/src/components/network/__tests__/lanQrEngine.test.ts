@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { describe, expect, it } from "vitest";
+import { describe, it } from "node:test";
 import {
 	buildLanConnectionUrl,
 	formatAdapterDisplayName,
@@ -146,7 +146,7 @@ describe("LAN QR Engine & Discovery Verification", () => {
 		};
 
 		const formattedHotspot = formatAdapterDisplayName(hotspotAdapter, false);
-		expect(formattedHotspot.tag).toBe("Hotspot Wi-Fi");
+		assert.strictEqual(formattedHotspot.tag, "Hotspot Wi-Fi");
 	});
 
 	it("9. buildLanConnectionUrl supports custom path such as /mobile", () => {
@@ -158,17 +158,17 @@ describe("LAN QR Engine & Discovery Verification", () => {
 			path: "/mobile",
 		};
 		const url = buildLanConnectionUrl(config);
-		expect(url).toBe("http://192.168.1.103:5173/mobile?pair=mobile-token-999&role=doctor");
+		assert.strictEqual(url, "http://192.168.1.103:5173/mobile?pair=mobile-token-999&role=doctor");
 	});
 
 	it("10. parsePairingUrlParams accepts both pair and token query params", () => {
 		const parsedToken = parsePairingUrlParams("?token=alt-token-123&role=doctor");
-		expect(parsedToken.pairingToken).toBe("alt-token-123");
-		expect(parsedToken.role).toBe("doctor");
+		assert.strictEqual(parsedToken.pairingToken, "alt-token-123");
+		assert.strictEqual(parsedToken.role, "doctor");
 
 		const parsedPair = parsePairingUrlParams("?pair=main-token-456&role=assistant");
-		expect(parsedPair.pairingToken).toBe("main-token-456");
-		expect(parsedPair.role).toBe("assistant");
+		assert.strictEqual(parsedPair.pairingToken, "main-token-456");
+		assert.strictEqual(parsedPair.role, "assistant");
 	});
 });
 

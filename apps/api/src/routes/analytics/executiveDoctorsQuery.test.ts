@@ -220,8 +220,10 @@ describe("queryExecutiveDepartmentsAndDoctors — PG18 correlated rebookingPerce
 
 			const res = await queryExecutiveDepartmentsAndDoctors(orgId, from, to);
 			assert.equal(res.topDoctors.length, 1, "Ожидалась ровно 1 строка врача");
+			const firstDoctor = res.topDoctors[0];
+			assert.ok(firstDoctor && "rebookingPercent" in firstDoctor);
 			assert.equal(
-				res.topDoctors[0]?.rebookingPercent,
+				firstDoctor.rebookingPercent,
 				50,
 				"Ровно 1 из 2 пациентов имеет повторную неотменённую запись (50%); без alias(a1) запрос даёт ложные 0%",
 			);

@@ -303,7 +303,13 @@ describe("Red Team Inquisition: Dental Clinical Voice Dictation Parser (Mandate 
 				"хронический гингивит",
 				[16],
 				[],
-				{ code: "K05.1", title: "Хронический гингивит", keywords: ["гингивит"] },
+				{
+					code: "K05.1",
+					title: "Хронический гингивит",
+					toothState: "watch",
+					clinicalState: "Healthy",
+					patterns: ["гингивит"],
+				},
 				null,
 				[],
 			);
