@@ -484,3 +484,59 @@ export function isExpiredInClinicTimeZone(
 	const { endUtc } = getClinicDayBoundsUtc(expiresYmd, tz);
 	return nowDate.getTime() >= endUtc.getTime();
 }
+
+/**
+ * Shifts a calendar date `YYYY-MM-DD` by `monthsToAdd` calendar months with end-of-month clamping
+ * (Civil Code Art. 192: `2026-01-31` + 1 -> `2026-02-28`, `2027-09-30` + 5 -> `2028-02-29`).
+ * Pure calendar arithmetic — zero host OS or DST timezone drift.
+ */
+export function addCalendarMonthsYmd(dateYmd: string, monthsToAdd: number): string {
+	if (!Number.isInteger(monthsToAdd)) {
+		throw new RangeError(
+			`monthsToAdd must be an integer, received ${String(monthsToAdd)}.`,
+		);
+	}
+	const { year, month, day } = parseCalendarYmd(dateYmd);
+	const totalMonths = year * 12 + (month - 1) + monthsToAdd;
+	const targetYear = Math.floor(totalMonths / 12);
+	const targetMonth = (((totalMonths % 12) + 12) % 12) + 1;
+	const daysInTargetMonth = new Date(Date.UTC(targetYear, targetMonth, 0)).getUTCDate();
+	const targetDay = Math.min(day, daysInTargetMonth);
+	return `${pad4(targetYear)}-${pad2(targetMonth)}-${pad2(targetDay)}`;
+}
+
+/**
+ * Adds `monthsToAdd` calendar months to an instant in `ianaTz` using {@link addCalendarMonthsYmd},
+ * preserving the clinic wall-clock time-of-day clamped within `[startUtc, endUtc)` of the target day.
+ * Optionally overrides the target day of month (clamped to the target month's length).
+ */
+export function addCalendarMonthsInClinicTz(
+	instant: Date | string | number,
+	monthsToAdd: number,
+	ianaTz: string = DEFAULT_CLINIC_TIMEZONE,
+	overrideDayOfMonth?: number | undefined,
+): Date {
+	const tz = assertValidIanaTimeZone(ianaTz);
+	const d = toValidDate(instant);
+	const wall = getClinicWallClockParts(d, tz);
+	const baseYmd = `${pad4(wall.year)}-${pad2(wall.month)}-${pad2(wall.day)}`;
+	let targetYmd = addCalendarMonthsYmd(baseYmd, monthsToAdd);
+	if (overrideDayOfMonth !== undefined) {
+		if (
+			!Number.isInteger(overrideDayOfMonth) ||
+			overrideDayOfMonth < 1 ||
+			overrideDayOfMonth > 31
+		) {
+			throw new RangeError(
+				`overrideDayOfMonth must be an integer 1..31, received ${String(overrideDayOfMonth)}.`,
+			);
+		}
+		const { year: ty, month: tm } = parseCalendarYmd(targetYmd);
+		const daysInTarget = new Date(Date.UTC(ty, tm, 0)).getUTCDate();
+		targetYmd = `${pad4(ty)}-${pad2(tm)}-${pad2(Math.min(overrideDayOfMonth, daysInTarget))}`;
+	}
+	const { startUtc, endUtc } = getClinicDayBoundsUtc(targetYmd, tz);
+	const wallOffsetMs =
+		((wall.hour * 60 + wall.minute) * 60 + wall.second) * 1000 + d.getMilliseconds();
+	return new Date(Math.min(startUtc.getTime() + wallOffsetMs, endUtc.getTime() - 1));
+}

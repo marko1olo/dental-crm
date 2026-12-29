@@ -83,6 +83,7 @@ describe("Wave 224 Inquisition: Real Diagnostic Engines, DICOM P10 & Outpatient 
 			assert.ok(presetBrands.includes("MIS"), "Fast presets must include MIS");
 
 			const misTorque = getTorqueSpecsByBrand("mis");
+			assert.ok(misTorque, "MIS torque spec must resolve");
 			assert.equal(misTorque.brand, "mis");
 			assert.equal(misTorque.torqueFinalScrewNcm, 30, "MIS final screw torque must be 30 N·cm");
 			assert.equal(misTorque.screwdriverDefault, "Hex 1.27 mm (0.050 inch)");

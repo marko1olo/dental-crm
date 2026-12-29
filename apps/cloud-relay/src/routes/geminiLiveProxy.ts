@@ -524,6 +524,9 @@ export class GeminiLiveProxy {
 			clearInterval(idleTimer);
 			clearInterval(billingTimer);
 			clearPausePolls();
+			if (!upstreamOpened && upstreamWs?.readyState === WebSocket.OPEN) {
+				upstreamOpened = true;
+			}
 			flushSessionUsage(true);
 			this.releaseSlot(auth.orgId);
 

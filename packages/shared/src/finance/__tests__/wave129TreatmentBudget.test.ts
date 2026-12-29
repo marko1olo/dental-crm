@@ -659,6 +659,28 @@ describe("Wave 129: Treatment Budget & Commercial Estimate Engine", () => {
 			assert.equal(schedule[1]!.amountKopecks, 4000000);
 			assert.equal(schedule[1]!.paymentDateIso, "2026-10-01");
 		});
+
+		it("clamps Jan 31 and leap-year Sep 30 + 5mo without JS setMonth overflow", () => {
+			const jan31 = calculateInstallmentSchedule({
+				grandTotalKopecks: 3000000,
+				installmentsCount: 3,
+				startDateIso: "2026-01-31",
+				frequency: "monthly",
+			});
+			assert.deepEqual(
+				jan31.map((s) => s.paymentDateIso),
+				["2026-01-31", "2026-02-28", "2026-03-31"],
+			);
+
+			const leap = calculateInstallmentSchedule({
+				grandTotalKopecks: 6000000,
+				initialDepositKopecks: 1000000,
+				installmentsCount: 5,
+				startDateIso: "2027-09-30",
+				frequency: "monthly",
+			});
+			assert.equal(leap[5]?.paymentDateIso, "2028-02-29");
+		});
 	});
 
 	describe("6. Statutory A4 Estimate Generation (RF Decree No. 736 & 0 Emojis)", () => {

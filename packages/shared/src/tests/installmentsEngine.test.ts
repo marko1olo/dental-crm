@@ -199,4 +199,38 @@ describe("Clinic Internal 0% Installments Engine (StomX patient/installments-lis
 			assert.ok(plan.contractNumber.startsWith("РАС-"));
 		}
 	});
+
+	it("6. Clamps month-end and leap-year dates without March overflow or TZ drift", () => {
+		const jan31 = generateInstallmentSchedule({
+			totalAmountKopecks: 4000000,
+			downPaymentKopecks: 1000000,
+			monthsCount: 3,
+			startDateIso: "2026-01-31T10:00:00.000Z",
+			clinicTimezone: "Europe/Moscow",
+		});
+		assert.deepEqual(
+			jan31.slice(1).map((x) => x.dueDateIso.slice(0, 10)),
+			["2026-02-28", "2026-03-31", "2026-04-30"],
+		);
+
+		const leap = generateInstallmentSchedule({
+			totalAmountKopecks: 6000000,
+			downPaymentKopecks: 1000000,
+			monthsCount: 5,
+			startDateIso: "2027-09-30T10:00:00.000Z",
+			dueDayOfMonth: 31,
+			clinicTimezone: "Europe/Moscow",
+		});
+		assert.equal(leap[5]?.dueDateIso.slice(0, 10), "2028-02-29");
+
+		const vvo = generateInstallmentSchedule({
+			totalAmountKopecks: 2000000,
+			downPaymentKopecks: 0,
+			monthsCount: 2,
+			startDateIso: "2026-12-31T14:30:00.000Z",
+			clinicTimezone: "Asia/Vladivostok",
+		});
+		assert.equal(vvo[0]?.dueDateIso, "2027-01-31T14:30:00.000Z");
+		assert.equal(vvo[1]?.dueDateIso, "2027-02-28T14:30:00.000Z");
+	});
 });

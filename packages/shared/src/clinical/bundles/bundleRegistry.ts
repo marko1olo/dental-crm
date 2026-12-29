@@ -55,7 +55,7 @@ export const therapyBundles: readonly ClinicalBundleDefinition[] = [
 		id: "endo_1canal_turnkey",
 		title: "Эндодонтия 1-канального зуба (анестезия + мехобработка + гуттаперча + снимок)",
 		shortTitle: "Эндодонтия 1 канал",
-		description: "Лечение пульпита или периодонтита одноканального зуба: NiTi мехобработка, 3D обтурация и радиовизиография.",
+		description: "Лечение пульпита или периодонтита одноканального зуба: машинная обработка каналов, 3D обтурация и радиовизиография.",
 		category: "therapy",
 		categoryLabel: "Терапия",
 		categoryName: "Терапия",

@@ -334,6 +334,52 @@ describe("Contracts, Prescriptions and Forms Mock Purity (Wave 107 - THE HAMMER,
 		assert.ok(html.includes("Сумма сметы прописью:"));
 		assert.ok(html.includes("print:grid-cols-3"));
 		assert.ok(html.includes("break-inside:avoid") || html.includes("break-inside-avoid"));
+
+		// UUIDv7 same-millisecond prefix collision check on contract number
+		const htmlUuidA = renderToStaticMarkup(
+			React.createElement(TreatmentPlanContractPrint, {
+				isOpen: true,
+				tier: {
+					tierId: "optimum",
+					title: "Оптимум",
+					subtitle: "Комплексное лечение",
+					warrantyYears: 3,
+					totalRub: 5000,
+					totalKopecks: toExactKopecks(500000),
+					stages: [stage1],
+				},
+				stages: [stage1],
+				patientName: "Пациент А",
+				patientId: "01960f00-1234-7000-8000-000000000001",
+				doctorFullName: "Врач",
+				clinicName: "Клиника",
+				onClose: () => {},
+			}),
+		);
+		const htmlUuidB = renderToStaticMarkup(
+			React.createElement(TreatmentPlanContractPrint, {
+				isOpen: true,
+				tier: {
+					tierId: "optimum",
+					title: "Оптимум",
+					subtitle: "Комплексное лечение",
+					warrantyYears: 3,
+					totalRub: 5000,
+					totalKopecks: toExactKopecks(500000),
+					stages: [stage1],
+				},
+				stages: [stage1],
+				patientName: "Пациент Б",
+				patientId: "01960f00-1234-7000-8000-000000000002",
+				doctorFullName: "Врач",
+				clinicName: "Клиника",
+				onClose: () => {},
+			}),
+		);
+		assert.ok(htmlUuidA.includes("000001"));
+		assert.ok(htmlUuidB.includes("000002"));
+		assert.equal(htmlUuidA.includes("01960F"), false);
+		assert.equal(htmlUuidB.includes("01960F"), false);
 	});
 
 	test("DENTE ProfessionalDocumentA4Sheet: signature slashes rendered on ContractSheetPage3", async () => {

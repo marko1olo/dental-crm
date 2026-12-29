@@ -1,9 +1,12 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import {
+	addCalendarMonthsInClinicTz,
+	addCalendarMonthsYmd,
 	assertValidIanaTimeZone,
 	CIS_CLINIC_TIMEZONES,
 	DEFAULT_CLINIC_TIMEZONE,
+	formatDateIsoInTimeZone,
 	formatInClinicTz,
 	getClinicDayBoundsUtc,
 	getClinicTodayYmd,
@@ -189,5 +192,38 @@ describe("W16 clinicTime.ts — IANA clinicTimezone SSOT (6G Behavioral Suite)",
 		assert.equal(formatInClinicTz(ts, "Asia/Almaty", "HH:mm"), "05:05");
 		assert.equal(formatInClinicTz(ts, "Asia/Almaty", "HH:mm:ss"), "05:05:09");
 		assert.equal(formatInClinicTz(ts, "Asia/Almaty", "ISO_LOCAL"), "2026-05-15T05:05:09");
+	});
+
+	test("6. addCalendarMonthsYmd and addCalendarMonthsInClinicTz clamp month ends, leap years, negatives, and timezones", () => {
+		assert.equal(addCalendarMonthsYmd("2026-01-31", 1), "2026-02-28");
+		assert.equal(addCalendarMonthsYmd("2028-01-31", 1), "2028-02-29");
+		assert.equal(addCalendarMonthsYmd("2027-09-30", 5), "2028-02-29");
+		assert.equal(addCalendarMonthsYmd("2024-02-29", 12), "2025-02-28");
+		assert.equal(addCalendarMonthsYmd("2024-02-29", 24), "2026-02-28");
+		assert.equal(addCalendarMonthsYmd("2026-12-31", 2), "2027-02-28");
+		assert.equal(addCalendarMonthsYmd("2026-03-31", -1), "2026-02-28");
+		assert.equal(addCalendarMonthsYmd("2028-03-31", -1), "2028-02-29");
+		assert.equal(addCalendarMonthsYmd("2026-01-31", 0), "2026-01-31");
+
+		assert.throws(() => addCalendarMonthsYmd("2026-02-30", 1), RangeError);
+		assert.throws(() => addCalendarMonthsYmd("2026-01-15", 1.5), RangeError);
+		assert.throws(() => addCalendarMonthsYmd("2026-01-15", Number.NaN), RangeError);
+
+		// Same UTC instant crosses midnight in Asia/Vladivostok (2027-01-01) vs Europe/Moscow (2026-12-31)
+		const nyEve = "2026-12-31T14:30:00.000Z";
+		const vvoNext = addCalendarMonthsInClinicTz(nyEve, 2, "Asia/Vladivostok");
+		const mskNext = addCalendarMonthsInClinicTz(nyEve, 2, "Europe/Moscow");
+		assert.equal(formatDateIsoInTimeZone(vvoNext, "Asia/Vladivostok"), "2027-03-01");
+		assert.equal(formatDateIsoInTimeZone(mskNext, "Europe/Moscow"), "2027-02-28");
+
+		// Day-of-month override clamped cleanly to Feb 29 (leap year) and Feb 28 (non-leap)
+		const overrideLeap = addCalendarMonthsInClinicTz("2027-09-10T10:00:00.000Z", 5, "Europe/Moscow", 31);
+		assert.equal(formatDateIsoInTimeZone(overrideLeap, "Europe/Moscow"), "2028-02-29");
+		const overrideNonLeap = addCalendarMonthsInClinicTz("2026-01-10T10:00:00.000Z", 1, "Europe/Moscow", 31);
+		assert.equal(formatDateIsoInTimeZone(overrideNonLeap, "Europe/Moscow"), "2026-02-28");
+
+		// DST spring-forward day (23h day 2026-03-29 in Europe/Berlin): wall 23:30 clamps inside target day
+		const dstShifted = addCalendarMonthsInClinicTz("2026-01-29T22:30:00.000Z", 2, "Europe/Berlin");
+		assert.equal(formatDateIsoInTimeZone(dstShifted, "Europe/Berlin"), "2026-03-29");
 	});
 });

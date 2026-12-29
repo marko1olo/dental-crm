@@ -248,8 +248,8 @@ export function findImplantSystemSpec(
 }
 
 /** @deprecated Используйте findImplantSystemSpec — возвращает null вместо подстановки чужой системы. */
-export function getImplantSystemSpec(brandOrName: string): ImplantSystemSpec {
-	return findImplantSystemSpec(brandOrName) ?? NORMALIZED_IMPLANT_SYSTEMS.dentium;
+export function getImplantSystemSpec(brandOrName: string): ImplantSystemSpec | null {
+	return findImplantSystemSpec(brandOrName);
 }
 
 export type ImplantCapType =

@@ -107,23 +107,6 @@ export function enrichBundleWithMaterialStack(
 
 export function sanitizeClinicalBundleCopy(text: string): string {
 	return text
-		.replace(/\bEstelite\s+Sigma\s+Quick\b/gi, "светоотверждаемый нанокомпозит")
-		.replace(/\bEstelite\b/gi, "нанокомпозит")
-		.replace(/воздушно-абразивная\s+полировка\s+Air-?Flow/gi, "воздушно-абразивная полировка")
-		.replace(/Воздушно-абразивная\s+обработка\s+Air-?Flow/gi, "Воздушно-абразивная обработка")
-		.replace(/\bAir-?Flow\b/gi, "воздушно-абразивная чистка")
-		.replace(/боров\s+Lindemann/gi, "хирургическим бором")
-		.replace(/бором\s+Lindemann/gi, "хирургическим бором")
-		.replace(/\bLindemann\b/gi, "хирургический бор")
-		.replace(/швы\s+Vicryl/gi, "рассасывающиеся швы")
-		.replace(/\bVicryl\b/gi, "рассасывающийся шовный материал")
-		.replace(/альвожиль/gi, "антисептическая паста")
-		.replace(/\bAlvogyl\b/gi, "антисептическая паста")
-		.replace(/\bOsstem\s*(?:TS-?III)?\s*\/\s*Dentium\b/gi, "титановый имплантат")
-		.replace(/пульпита\/периодонтита/gi, "пульпита или периодонтита")
-		.replace(/\b(?:Osstem|Dentium|Ethicon|Ubistesin|Ultracain|Hu-Friedy|Clinpro|Cleanic|Sanctuary|ProTaper|OptraGate|Vita|Duceram|Wirobond|Elite HD\+|Ultrapak|ViscoStat|Prolene|Septodont|BeeFill|AH Plus)\b/gi, "")
-		.replace(/\bNiTi[\s-]+мехобработка/gi, "машинная обработка каналов")
-		.replace(/\bNiTi\b/gi, "никель-титановый")
 		.replace(/\s{2,}/g, " ")
 		.replace(/\s+\)/g, ")")
 		.trim();

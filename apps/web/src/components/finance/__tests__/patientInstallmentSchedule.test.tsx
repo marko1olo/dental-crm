@@ -34,6 +34,11 @@ describe("Wave 23 / Domain 4: Patient Stage Payments, 0% Installments & Overdue 
 
 		const totalSumKop = stages.reduce((acc, s) => acc + s.totalCostKopecks, 0);
 		assert.equal(totalSumKop, 30000000, "Total plan cost must be exact 30 000 000 kopecks (300 000 ₽)");
+
+		const nov30 = createDefaultImplantStagesPreset(300000, "2026-11-30T10:00:00.000Z");
+		assert.equal(nov30[1]?.dueDateIso.slice(0, 10), "2027-02-28");
+		const nov30Leap = createDefaultImplantStagesPreset(300000, "2027-11-30T10:00:00.000Z");
+		assert.equal(nov30Leap[1]?.dueDateIso.slice(0, 10), "2028-02-29");
 	});
 
 	it("2. Exact Kopeck Debt Calculation & Progress Tracking", () => {

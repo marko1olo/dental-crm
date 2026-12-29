@@ -26,6 +26,7 @@ describe("Implant Torque Specifications & Warehouse Stock Catalog", () => {
 		assert.ok(torqueSpec.connectionSafetyNotes.includes("холодной сварки"));
 
 		const helperSpec = getTorqueSpecsByBrand("ankylos");
+		assert.ok(helperSpec);
 		assert.equal(helperSpec.brand, "ankylos");
 	});
 
@@ -102,6 +103,7 @@ describe("Implant Torque Specifications & Warehouse Stock Catalog", () => {
 		const { findImplantSystem, NORMALIZED_IMPLANT_SYSTEMS, TI_BASE_CATALOG_SSOT } = await import("../implantCatalogData");
 
 		const straumann = getTorqueSpecsByBrand("straumann");
+		assert.ok(straumann);
 		assert.equal(straumann.torqueFinalScrewNcm, 35);
 		assert.equal(straumann.torqueMultiUnitBridgeScrewNcm, 15);
 		assert.ok(straumann.screwdriverDefault.includes("SCS"));
@@ -113,6 +115,7 @@ describe("Implant Torque Specifications & Warehouse Stock Catalog", () => {
 		assert.ok(straumannData.screwdriverType.includes("SCS"));
 
 		const nobel = getTorqueSpecsByBrand("nobel_biocare");
+		assert.ok(nobel);
 		assert.equal(nobel.torqueFinalScrewNcm, 35);
 		assert.ok(nobel.screwdriverDefault.includes("Unigrip"));
 
@@ -153,5 +156,23 @@ describe("Implant Torque Specifications & Warehouse Stock Catalog", () => {
 			lengthMm: 10.0,
 		});
 		assert.equal(passport.catalogArticle, "", "Warranty passport must not fabricate catalogArticle without SKU");
+	});
+
+	it("38. returns null for unknown/empty/prototype brands instead of silent Osstem fallback", async () => {
+		const { getRecommendedTorqueNcm, getScrewdriverType } = await import("../implantCatalogData");
+		assert.equal(getTorqueSpecsByBrand(""), null);
+		assert.equal(getTorqueSpecsByBrand("unknown"), null);
+		assert.equal(getTorqueSpecsByBrand("toString"), null);
+		assert.equal(getTorqueSpecsByBrand("constructor"), null);
+		assert.equal(getRecommendedTorqueNcm("unknown", "final_screw"), null);
+		assert.equal(getRecommendedTorqueNcm("", "insertion"), null);
+		assert.equal(getScrewdriverType("unknown"), null);
+
+		const nobelAlias = getTorqueSpecsByBrand("Nobel Biocare");
+		assert.ok(nobelAlias);
+		assert.equal(nobelAlias.brand, "nobel_biocare");
+		const ankylosAlias = getTorqueSpecsByBrand("анкилос");
+		assert.ok(ankylosAlias);
+		assert.equal(ankylosAlias.torqueFinalScrewNcm, 15);
 	});
 });

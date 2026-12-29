@@ -18,6 +18,10 @@ import {
 	sumKopecks,
 	toExactKopecks,
 } from "../money.js";
+import {
+	addCalendarMonthsInClinicTz,
+	resolveClinicTimeZone,
+} from "../time/clinicTime.js";
 
 export type ClinicalStageCategory = "surgery" | "orthopedics" | "therapy" | "orthodontics" | "hygiene";
 
@@ -125,6 +129,7 @@ export function generate0PercentInstallmentSchedule(
 	totalKopecks: Kopecks,
 	monthsCount: 3 | 6 | 10 | 12 | 18 | 24,
 	startDateIso: string = new Date().toISOString(),
+	clinicTimezone?: string | null | undefined,
 ): InstallmentMonthSchedule[] {
 	if (monthsCount <= 0 || totalKopecks <= 0) {
 		return [];
@@ -134,29 +139,13 @@ export function generate0PercentInstallmentSchedule(
 	const remainderKop = toExactKopecks(totalKopecks - baseAmountKop * monthsCount);
 
 	const startDate = new Date(startDateIso);
+	const tz = resolveClinicTimeZone(clinicTimezone);
 	const nowMs = Date.now();
 	const schedule: InstallmentMonthSchedule[] = [];
 
-	const startYear = startDate.getFullYear();
-	const startMonth = startDate.getMonth();
-	const targetDay = startDate.getDate();
-
 	for (let i = 0; i < monthsCount; i++) {
-		const targetYear = startYear + Math.floor((startMonth + i) / 12);
-		const targetMonthIndex = (startMonth + i) % 12;
-		// PLN-07: Защита от перескока дней месяца (31 января -> 28 февраля, а не 3 марта)
-		const daysInTargetMonth = new Date(targetYear, targetMonthIndex + 1, 0).getDate();
-		const day = Math.min(targetDay, daysInTargetMonth);
-
-		const payDate = new Date(
-			targetYear,
-			targetMonthIndex,
-			day,
-			startDate.getHours(),
-			startDate.getMinutes(),
-			startDate.getSeconds(),
-			startDate.getMilliseconds(),
-		);
+		// PLN-07: Календарный сдвиг через SSOT clinicTime (31 января -> 28/29 февраля, 0 TZ-дрейфа)
+		const payDate = addCalendarMonthsInClinicTz(startDate, i, tz);
 
 		// First month absorbs the remainder kopecks
 		const amountKopecks = toExactKopecks(i === 0 ? baseAmountKop + remainderKop : baseAmountKop);
@@ -179,13 +168,13 @@ export function generate0PercentInstallmentSchedule(
 export function createDefaultImplantStagesPreset(
 	totalRubles: number = 300000,
 	startDateIso: string = new Date().toISOString(),
+	clinicTimezone?: string | null | undefined,
 ): ClinicalStagePaymentItem[] {
 	const totalKopecks = rublesToKopecks(totalRubles);
 	const [surgeryKopecks, orthoKopecks = toExactKopecks(0)] = splitKopecks(totalKopecks, 2);
 
 	const start = new Date(startDateIso);
-	const orthoDate = new Date(start);
-	orthoDate.setMonth(orthoDate.getMonth() + 3); // 3 months healing period after implant placement
+	const orthoDate = addCalendarMonthsInClinicTz(start, 3, resolveClinicTimeZone(clinicTimezone)); // 3 months healing period after implant placement
 
 	return [
 		{

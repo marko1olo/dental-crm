@@ -258,6 +258,12 @@ describe("Sealed VPS AI Gateway — Red-Team Regression Suite", () => {
 				ws.once("open", () => resolve());
 				ws.once("error", reject);
 			});
+			// Ensure upstream WS handshake completed before simulating abrupt client disconnect
+			ws.send("ping");
+			await new Promise<void>((resolve, reject) => {
+				ws.once("message", () => resolve());
+				ws.once("error", reject);
+			});
 			ws.terminate();
 			await new Promise<void>((resolve) => setTimeout(resolve, 60));
 
@@ -269,6 +275,56 @@ describe("Sealed VPS AI Gateway — Red-Team Regression Suite", () => {
 		} finally {
 			await server.stop();
 			await new Promise<void>((resolve) => mockUpstreamWss.close(() => mockUpstreamServer.close(() => resolve())));
+		}
+	});
+
+	it("4b. Does NOT bill Gemini Live WS session when upstream handshake fails before open", async () => {
+		const sessionKeys = generateEd25519KeyPair();
+		const rejectServer = http.createServer((_req, res) => {
+			res.writeHead(503);
+			res.end("upstream unavailable");
+		});
+		await new Promise<void>((resolve) => rejectServer.listen(0, "127.0.0.1", resolve));
+		const rejectAddr = rejectServer.address() as { port: number };
+
+		const server = createCloudRelayServer({
+			controlPlaneEnabled: false,
+			silentLogs: true,
+			aiGateway: {
+				auth: { sessionTokenPublicKeys: { k1: sessionKeys.publicKeyPem } },
+			},
+			geminiLive: {
+				geminiApiKey: "AIzaSynthKeyLiveReject1234567890",
+				geminiLiveUpstreamUrl: `ws://127.0.0.1:${rejectAddr.port}/bidi`,
+				createUpstreamWs: (url) => new WebSocket(url),
+			},
+		});
+		const addr = await server.start();
+		try {
+			const token = signGatewaySessionToken({
+				claims: {
+					sub: "doc-live-fail",
+					orgId: "org-live-fail",
+					licenseId: "lic-live-fail",
+					deviceId: "dev-live-fail",
+					planTier: "clinic_pro",
+					dataResidency: "standard",
+					kid: "k1",
+				},
+				privateKeyPem: sessionKeys.privateKeyPem,
+			});
+			const ws = new WebSocket(`ws://${addr.host}:${addr.port}/ws/gemini-live`, {
+				headers: { authorization: `Bearer ${token}` },
+			});
+			await new Promise<void>((resolve) => {
+				ws.once("close", () => resolve());
+				ws.once("error", () => resolve());
+			});
+			await new Promise<void>((resolve) => setTimeout(resolve, 40));
+			assert.equal(server.aiGateway.costGuard.getBillingLedger().length, 0);
+		} finally {
+			await server.stop();
+			await new Promise<void>((resolve) => rejectServer.close(() => resolve()));
 		}
 	});
 

@@ -222,10 +222,8 @@ export const ImplantPassportCard: React.FC<ImplantPassportCardProps> = ({
 	};
 
 	const qrVerificationUrl = useMemo(() => {
-		const clientOrigin =
-			typeof window !== "undefined" && window.location.origin
-				? window.location.origin
-				: "https://dente.clinic";
+		const rawOrigin = typeof window !== "undefined" ? window.location?.origin : "";
+		const clientOrigin = rawOrigin && rawOrigin !== "null" ? rawOrigin : "";
 		return buildWarrantyPortalUrl(safePassportId || "PASSPORT", clientOrigin);
 	}, [safePassportId]);
 

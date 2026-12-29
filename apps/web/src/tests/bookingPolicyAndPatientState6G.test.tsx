@@ -109,7 +109,8 @@ describe("Booking Policy Web SSOT, PatientCreationState & No-Blind-Cast Contract
 				React.createElement(PublicBookingLinkPanel),
 			),
 		);
-		assert.ok(html.includes("Минимум часов до приёма"));
+		assert.ok(html.includes("Когда закрывать запись"));
+		assert.equal(html.includes("Минимум часов до приёма"), false);
 		assert.ok(html.includes("Показывать фотографию врача в списке"));
 	});
 

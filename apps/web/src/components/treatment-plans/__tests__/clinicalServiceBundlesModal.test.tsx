@@ -40,6 +40,10 @@ describe("StudioClinicalBundlesTab — Компонент пакетов ком�
 		assert.ok(!html.includes("Estelite"), "Коммерческие бренды не должны отображаться в UI");
 		assert.ok(!html.includes("Vicryl"), "Коммерческие бренды шовного материала не должны отображаться в UI");
 		assert.ok(!html.includes("AirFlow"), "Коммерческие бренды гигиены не должны отображаться в UI");
+		for (const bundle of CLINICAL_BUNDLES) {
+			assert.equal(bundle.description.includes("пульпита/периодонтита"), false, `${bundle.id} Layer-0 description must be clean`);
+			assert.equal(/\bNiTi\b/i.test(bundle.description), false, `${bundle.id} Layer-0 description must not contain raw NiTi`);
+		}
 	});
 
 	test("содержит поле привязки к зубу FDI", () => {

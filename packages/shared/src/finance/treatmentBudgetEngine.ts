@@ -18,6 +18,11 @@ import { escapeXml } from "../cda/c14n.js";
 import { amountToWordsRu } from "./taxDeduction.js";
 import { kopecksToRub } from "../fiscal/kopecksArithmetic.js";
 import { calculatePercentDiscountKopecks } from "../money.js";
+import {
+	addCalendarMonthsYmd,
+	formatDateIsoInTimeZone,
+	resolveClinicTimeZone,
+} from "../time/clinicTime.js";
 
 // ─── 1. ZOD SCHEMAS & DOMAIN TYPES ──────────────────────────────────────────
 
@@ -440,10 +445,16 @@ export function applyDoctorDiscount(input: ApplyDoctorDiscountInput): BudgetItem
 
 // ─── 6. INSTALLMENT SCHEDULE CALCULATOR ─────────────────────────────────────
 
-function toIsoDateString(d: Date): string {
-	const iso = d.toISOString();
-	const idx = iso.indexOf("T");
-	return idx !== -1 ? iso.substring(0, idx) : iso;
+const PURE_YMD_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+function toIsoDateString(d: Date, ianaTz?: string | null): string {
+	return formatDateIsoInTimeZone(d, resolveClinicTimeZone(ianaTz));
+}
+
+function addDaysYmdUtc(dateYmd: string, daysToAdd: number): string {
+	const parts = dateYmd.split("-").map(Number);
+	const shifted = new Date(Date.UTC(parts[0] ?? 2026, (parts[1] ?? 1) - 1, (parts[2] ?? 1) + daysToAdd));
+	return `${String(shifted.getUTCFullYear()).padStart(4, "0")}-${String(shifted.getUTCMonth() + 1).padStart(2, "0")}-${String(shifted.getUTCDate()).padStart(2, "0")}`;
 }
 
 export interface CalculateInstallmentScheduleInput {
@@ -453,6 +464,7 @@ export interface CalculateInstallmentScheduleInput {
 	readonly startDateIso?: string;
 	readonly frequency?: "monthly" | "biweekly" | "per_stage";
 	readonly stages?: readonly BudgetStage[];
+	readonly clinicTimezone?: string | null | undefined;
 }
 
 /**
@@ -466,14 +478,20 @@ export function calculateInstallmentSchedule(
 	const deposit = Math.min(total, Math.max(0, Math.round(input.initialDepositKopecks ?? 0)));
 	const payable = total - deposit;
 	const count = Math.max(1, Math.round(input.installmentsCount));
-	const startDate = input.startDateIso ? new Date(input.startDateIso) : new Date();
+	const tz = resolveClinicTimeZone(input.clinicTimezone);
+	const rawStart = input.startDateIso?.trim();
+	const startYmd = rawStart
+		? PURE_YMD_DATE_RE.test(rawStart)
+			? rawStart
+			: toIsoDateString(new Date(rawStart), tz)
+		: toIsoDateString(new Date(), tz);
 
 	const schedule: InstallmentScheduleItem[] = [];
 
 	if (deposit > 0) {
 		schedule.push({
 			installmentNumber: 1,
-			paymentDateIso: toIsoDateString(startDate),
+			paymentDateIso: startYmd,
 			amountKopecks: deposit,
 			description: "Первоначальный взнос (аванс) при заключении плана лечения",
 			status: "pending",
@@ -486,7 +504,7 @@ export function calculateInstallmentSchedule(
 	if (input.frequency === "per_stage" && input.stages && input.stages.length > 0) {
 		input.stages.forEach((st) => {
 			const num = schedule.length + 1;
-			const dueDate = st.dueDateIso ?? toIsoDateString(startDate);
+			const dueDate = st.dueDateIso ?? startYmd;
 			schedule.push({
 				installmentNumber: num,
 				paymentDateIso: dueDate,
@@ -503,18 +521,17 @@ export function calculateInstallmentSchedule(
 	const drift = payable - baseAmount * count;
 
 	for (let i = 0; i < count; i++) {
-		const payDate = new Date(startDate);
-		if (input.frequency === "biweekly") {
-			payDate.setDate(payDate.getDate() + (i + (deposit > 0 ? 1 : 0)) * 14);
-		} else {
-			payDate.setMonth(payDate.getMonth() + (i + (deposit > 0 ? 1 : 0)));
-		}
+		const stepOffset = i + (deposit > 0 ? 1 : 0);
+		const paymentDateIso =
+			input.frequency === "biweekly"
+				? addDaysYmdUtc(startYmd, stepOffset * 14)
+				: addCalendarMonthsYmd(startYmd, stepOffset);
 
 		const amt = i === 0 ? baseAmount + drift : baseAmount;
 
 		schedule.push({
 			installmentNumber: schedule.length + 1,
-			paymentDateIso: toIsoDateString(payDate),
+			paymentDateIso,
 			amountKopecks: amt,
 			description: `Платеж рассрочки № ${i + 1} из ${count}`,
 			status: "pending",

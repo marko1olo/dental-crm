@@ -55,6 +55,7 @@ describe("Implant Passport Card Component (Mandates 8e, 8x)", () => {
 		assert.ok(html.includes("QR проверен"));
 		assert.ok(html.includes("truncate"));
 		assert.ok(html.includes("min-w-0"));
+		assert.equal(html.includes("dente.clinic"), false, "SSR QR URL must not hardcode fake dente.clinic domain");
 	});
 
 	it("18. ImplantPassportCard renders printable patient warranty certificate with barcode", () => {

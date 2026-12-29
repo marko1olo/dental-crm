@@ -319,9 +319,27 @@ describe("Shared Dental Lab — 5-Stage Pipeline & Warranty Passport", () => {
 		const validated = prostheticWarrantyPassportSchema.parse(passport1);
 		assert.equal(validated.orderNumber, baseParams.orderNumber);
 		assert.equal(validated.fixationDate, "2024-02-29");
-		// 2024-02-29 + 2 years in JS Date -> 2026-03-01
-		assert.equal(validated.expirationDate, "2026-03-01");
+		// Civil Code Art. 192: 2024-02-29 + 24 calendar months clamps to 2026-02-28 (no JS Date March overflow)
+		assert.equal(validated.expirationDate, "2026-02-28");
 		assert.equal(validated.warrantyYears, 2);
+
+		// Leap-year clamping: 2027-09-30 + 5 calendar months = 2028-02-29
+		const leapClamped = generateProstheticWarrantyPassport({
+			...baseParams,
+			fixationDate: "2027-09-30",
+			warrantyMonths: 5,
+		});
+		assert.equal(leapClamped.expirationDate, "2028-02-29");
+
+		// Clinic timezone midnight rollover: 2026-12-31T14:30:00Z is 2027-01-01 in Asia/Vladivostok
+		const vvoPassport = generateProstheticWarrantyPassport({
+			...baseParams,
+			fixationDate: "2026-12-31T14:30:00Z",
+			clinicTimezone: "Asia/Vladivostok",
+			warrantyMonths: 2,
+		});
+		assert.equal(vvoPassport.fixationDate, "2027-01-01");
+		assert.equal(vvoPassport.expirationDate, "2027-03-01");
 
 		// Batch codes must be distinct and non-empty (crypto entropy)
 		assert.match(passport1.batchCode, /^LOT-2024-[A-Z0-9]{6}$/);

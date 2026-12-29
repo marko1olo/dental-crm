@@ -15,7 +15,12 @@ import {
 	type LabWorkType,
 	type ProstheticMaterial,
 } from "./labOrderSchemasAndEnums.js";
-import { DEFAULT_CLINIC_TIMEZONE, formatDateIsoInTimeZone, getClinicTodayYmd } from "../../time/clinicTime.js";
+import {
+	addCalendarMonthsYmd,
+	formatDateIsoInTimeZone,
+	getClinicTodayYmd,
+	resolveClinicTimeZone,
+} from "../../time/clinicTime.js";
 
 // ─── STATUTORY FORM ZTL-1 METADATA (STaR / GOST R 51087-97) ─────────────────
 
@@ -177,21 +182,27 @@ export function generateProstheticWarrantyPassport(params: {
 	warrantyYears?: number | undefined;
 	warrantyMonths?: number | undefined;
 	fixationDate?: string | undefined;
+	clinicTimezone?: string | undefined;
 	isDraft?: boolean | undefined;
 	draftNotice?: string | undefined;
 	certificateNumber?: string | undefined;
 	integritySha256?: string | undefined;
 }): ProstheticWarrantyPassport {
-	const fixation = params.fixationDate ? new Date(params.fixationDate) : new Date();
+	const tz = resolveClinicTimeZone(params.clinicTimezone);
+	const rawFixation = params.fixationDate?.trim();
+	const fixationDate = rawFixation
+		? /^\d{4}-\d{2}-\d{2}$/.test(rawFixation)
+			? rawFixation
+			: formatDateIsoInTimeZone(new Date(rawFixation), tz)
+		: getClinicTodayYmd(tz);
 	const derivedTerms = calculateWarrantyTerms(params.frameworkMaterial, params.restorationType);
 	const months = params.warrantyMonths ?? (params.warrantyYears !== undefined ? params.warrantyYears * 12 : derivedTerms.warrantyMonths);
 	const years = params.warrantyYears ?? derivedTerms.warrantyYears;
-	const expiration = new Date(fixation.getTime());
-	expiration.setMonth(expiration.getMonth() + months);
+	const expirationDate = addCalendarMonthsYmd(fixationDate, months);
 
 	const batchCode =
 		params.batchCode ||
-		`LOT-${fixation.getFullYear()}-${generateSecureAlphanumericId(6, false).toUpperCase()}`;
+		`LOT-${fixationDate.slice(0, 4)}-${generateSecureAlphanumericId(6, false).toUpperCase()}`;
 
 	return {
 		orderNumber: params.orderNumber,
@@ -208,8 +219,8 @@ export function generateProstheticWarrantyPassport(params: {
 		cementationProtocol: params.cementationProtocol || "Адгезивный протокол двойного отверждения (композитный цемент)",
 		warrantyYears: years,
 		...(months !== undefined ? { warrantyMonths: months } : {}),
-		fixationDate: formatDateIsoInTimeZone(fixation, DEFAULT_CLINIC_TIMEZONE),
-		expirationDate: formatDateIsoInTimeZone(expiration, DEFAULT_CLINIC_TIMEZONE),
+		fixationDate,
+		expirationDate,
 		gostStandard: "ГОСТ Р 51087-97 / ГОСТ 31576-2012 / Клинические рекомендации СтАР",
 		sanpinDisinfectionMark: "СанПиН 3.3686-21: Оттиски, прикусные блоки и конструкции дезинфицированы",
 		...(params.isDraft !== undefined ? { isDraft: params.isDraft } : {}),
@@ -343,7 +354,7 @@ export const formatLabOrderFormZtl1A4Protocol = (
 			toothReference: Array.isArray(order.toothNumbers) ? order.toothNumbers.join(", ") : (order.toothReference || undefined),
 			antagonistInfo: order.antagonistInfo || undefined,
 			impressionType: "digital_scan",
-			sentDate: order.sentDate || getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE),
+			sentDate: order.sentDate || getClinicTodayYmd(resolveClinicTimeZone()),
 			expectedDate: order.expectedDate || undefined,
 			receivedDate: order.receivedDate || undefined,
 			status: "sent",

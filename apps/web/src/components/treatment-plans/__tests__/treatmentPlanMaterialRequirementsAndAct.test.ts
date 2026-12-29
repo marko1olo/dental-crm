@@ -100,9 +100,31 @@ describe("treatmentPlanMaterialEngine — Потребности материа�
 		assert.equal(act.patientName, "Иванов Иван Иванович");
 		assert.equal(act.doctorFullName, "Петрова Анна Сергеевна");
 		assert.equal(act.stageNumber, 1);
-		assert.ok(act.completedProcedures.length > 0);
-		assert.ok(act.writtenOffMaterials.length > 0);
+		assert.equal(act.completedProcedures.length > 0, true);
+		assert.equal(act.writtenOffMaterials.length > 0, true);
 		assert.equal(act.status, "draft");
+
+		// UUIDv7 same-millisecond prefix collision check (must slice trailing entropy via formatShortEntityCode)
+		const actA = generateCompletedWorksActAndWriteOff({
+			stage: stage1,
+			contractNumber: "D-2026-UUID7",
+			patientId: "01960f00-1234-7000-8000-000000000001",
+			patientName: "Пациент А",
+			doctorFullName: "Врач",
+			clinicName: "Клиника",
+		});
+		const actB = generateCompletedWorksActAndWriteOff({
+			stage: stage1,
+			contractNumber: "D-2026-UUID7",
+			patientId: "01960f00-1234-7000-8000-000000000002",
+			patientName: "Пациент Б",
+			doctorFullName: "Врач",
+			clinicName: "Клиника",
+		});
+		assert.notEqual(actA.actNumber, actB.actNumber);
+		assert.ok(actA.actNumber.endsWith("000001"));
+		assert.ok(actB.actNumber.endsWith("000002"));
+		assert.equal(act.actNumber.includes("--"), false);
 	});
 
 	test("точные копейки при дробном quantity (0.5 / 1.5 / 2.5) и честная обработка нуля/NaN/негатива", () => {

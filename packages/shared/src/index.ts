@@ -60,6 +60,8 @@ export {
 	type ClinicDateFormatPattern,
 	type ClinicDayBoundsUtc,
 	type ClinicWallClockParts,
+	addCalendarMonthsInClinicTz,
+	addCalendarMonthsYmd,
 	formatDateIsoInTimeZone,
 	formatInClinicTz,
 	getClinicDayBoundsUtc,

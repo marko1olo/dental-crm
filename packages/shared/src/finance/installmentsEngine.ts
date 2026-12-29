@@ -33,6 +33,10 @@ import {
 	sumKopecks,
 	toExactKopecks,
 } from "../money.js";
+import {
+	addCalendarMonthsInClinicTz,
+	resolveClinicTimeZone,
+} from "../time/clinicTime.js";
 
 export type InstallmentPlanStatus = "on_schedule" | "due" | "overdue" | "completed";
 
@@ -84,6 +88,7 @@ export interface GenerateInstallmentScheduleInput {
 	readonly monthsCount: number;
 	readonly startDateIso?: string | undefined;
 	readonly dueDayOfMonth?: number | undefined;
+	readonly clinicTimezone?: string | null | undefined;
 }
 
 /**
@@ -98,6 +103,14 @@ export function generateInstallmentSchedule(
 	const downPaymentKop = toExactKopecks(Math.max(0, Math.min(totalKop, Math.round(input.downPaymentKopecks))));
 	const months = Math.max(1, Math.round(input.monthsCount));
 	const startDate = input.startDateIso ? new Date(input.startDateIso) : new Date();
+	const tz = resolveClinicTimeZone(input.clinicTimezone);
+	const overrideDay =
+		input.dueDayOfMonth !== undefined &&
+		Number.isInteger(input.dueDayOfMonth) &&
+		input.dueDayOfMonth >= 1 &&
+		input.dueDayOfMonth <= 31
+			? input.dueDayOfMonth
+			: undefined;
 
 	const schedule: InternalInstallmentScheduleItem[] = [];
 
@@ -121,12 +134,7 @@ export function generateInstallmentSchedule(
 		const remainderKop = toExactKopecks(remainingDebtKop - baseMonthlyKop * months);
 
 		for (let i = 1; i <= months; i++) {
-			const payDate = new Date(startDate);
-			payDate.setMonth(payDate.getMonth() + i);
-
-			if (input.dueDayOfMonth && input.dueDayOfMonth >= 1 && input.dueDayOfMonth <= 31) {
-				payDate.setDate(Math.min(input.dueDayOfMonth, new Date(payDate.getFullYear(), payDate.getMonth() + 1, 0).getDate()));
-			}
+			const payDate = addCalendarMonthsInClinicTz(startDate, i, tz, overrideDay);
 
 			// Неделимый остаток копеек прибавляется к первому ежемесячному платежу
 			const amountKopecks = toExactKopecks(i === 1 ? baseMonthlyKop + remainderKop : baseMonthlyKop);

@@ -3,7 +3,7 @@
  * Декомпозирован из implantCatalogData.ts по Мандатам 8b и 8zi.
  */
 
-import type { ImplantTorqueBrand } from "./implantBrandTypes";
+import { type ImplantTorqueBrand, resolveWebBrandId } from "./implantBrandTypes";
 import { findImplantSystem, resolveImplantSystem } from "./implantCatalogData";
 
 export type ProstheticComponentType =
@@ -136,16 +136,18 @@ export const IMPLANT_TORQUE_SPECS: Record<ImplantTorqueBrand, BrandTorqueSpec> =
 	},
 };
 
-export function getTorqueSpecsByBrand(brand: ImplantTorqueBrand | string): BrandTorqueSpec {
-	const normalized = (brand || "osstem").toLowerCase() as ImplantTorqueBrand;
-	return IMPLANT_TORQUE_SPECS[normalized] ?? IMPLANT_TORQUE_SPECS.osstem;
+export function getTorqueSpecsByBrand(brand: ImplantTorqueBrand | string): BrandTorqueSpec | null {
+	const resolvedBrand = resolveWebBrandId(brand);
+	if (!resolvedBrand || !Object.hasOwn(IMPLANT_TORQUE_SPECS, resolvedBrand)) return null;
+	return IMPLANT_TORQUE_SPECS[resolvedBrand];
 }
 
 export function getRecommendedTorqueNcm(
 	brand: ImplantTorqueBrand | string,
 	component: ProstheticComponentType | "insertion" | "final_screw" | "cover_screw" = "insertion",
-): number {
+): number | null {
 	const spec = getTorqueSpecsByBrand(brand);
+	if (!spec) return null;
 	switch (component) {
 		case "cover_screw":
 			return spec.torqueCoverScrewNcm;
@@ -173,6 +175,6 @@ export function getRecommendedTorqueNcm(
 	}
 }
 
-export function getScrewdriverType(brand: string): string {
-	return getTorqueSpecsByBrand(brand).screwdriverDefault;
+export function getScrewdriverType(brand: string): string | null {
+	return getTorqueSpecsByBrand(brand)?.screwdriverDefault ?? null;
 }

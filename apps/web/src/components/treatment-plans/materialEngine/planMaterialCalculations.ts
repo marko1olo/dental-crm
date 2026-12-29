@@ -7,6 +7,7 @@
 import {
 	calculateKopecksSharePercent,
 	formatDateKeyInTimeZone,
+	formatShortEntityCode,
 	kopecksSub,
 	kopecksToRubles,
 	resolveValidIanaTimeZone,
@@ -92,9 +93,10 @@ export function generateCompletedWorksActAndWriteOff(params: {
 	const instant = nowParam ?? new Date();
 	const todayYmd = formatDateKeyInTimeZone(instant, resolvedTz);
 	const actDate = new Intl.DateTimeFormat("ru-RU", { timeZone: resolvedTz }).format(instant);
+	const patientShortCode = formatShortEntityCode(patientId, 6).replace(/^-+/, "");
 	const actNumber =
 		customActNumber ||
-		`ACT-${todayYmd.slice(0, 4)}-${stage.stageNumber}-${patientId.slice(0, 5).toUpperCase()}`;
+		`ACT-${todayYmd.slice(0, 4)}-${stage.stageNumber}${patientShortCode ? `-${patientShortCode}` : ""}`;
 
 	return {
 		actNumber,

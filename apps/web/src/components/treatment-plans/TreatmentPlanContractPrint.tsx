@@ -13,6 +13,7 @@ import { loadStoredTeethData } from "../odontogram/odontogramStorage";
 import { formatWarrantyYearsText, type DigitalSignatureAgreementData, type TreatmentPlanStage, type TreatmentPlanTier } from "./types";
 import {
 	type Kopecks,
+	formatShortEntityCode,
 	parseKopecks,
 	kopecksToRubles,
 	resolveValidIanaTimeZone,
@@ -141,7 +142,10 @@ export const TreatmentPlanContractPrint: React.FC<TreatmentPlanContractPrintProp
 		month: "long",
 		year: "numeric",
 	}).format(new Date());
-	const displayContractNumber = contractNumber || `D-${todayYmd.slice(0, 4)}-${patientId.slice(0, 6).toUpperCase()}`;
+	const patientShortCode = formatShortEntityCode(patientId, 6);
+	const displayContractNumber =
+		contractNumber ||
+		(patientShortCode ? `D-${todayYmd.slice(0, 4)}-${patientShortCode}` : `D-${todayYmd.slice(0, 4)}`);
 
 	useEffect(() => {
 		if (!isOpen) {
