@@ -399,7 +399,7 @@ export const ExecutiveAnalyticsChartsSection: React.FC<ExecutiveAnalyticsChartsS
 													{idx + 1}
 												</span>
 												<span className="font-semibold text-[var(--ink)] truncate">
-													{doc.name}
+													{doc.name || "—"}
 												</span>
 											</div>
 											<span className="dente-money font-sans tabular-nums font-bold text-[var(--primary-text)] shrink-0">

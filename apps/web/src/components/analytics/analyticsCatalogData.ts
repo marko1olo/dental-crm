@@ -406,7 +406,7 @@ export async function fetchClinicAnalyticsSSOT(
 
 			return {
 				id: readStrProp(d, "id") || readStrProp(d, "doctorUserId") || `doc-${idx + 1}`,
-				name: readStrProp(d, "name") || readStrProp(d, "fullName") || `Врач ${idx + 1}`,
+				name: readStrProp(d, "name") || readStrProp(d, "fullName") || "",
 				specialty: formatBookingDoctorSpecialtyRu(readStrProp(d, "specialty")),
 				revenueKopecks: docKop,
 				revenueFormatted: formatKopecksCompactSpacedRu(docKop),
@@ -560,7 +560,7 @@ export function exportAnalyticsToCsv(
 		]),
 		...data.doctors.map((d) =>
 			row([
-				d.name,
+				d.name || "—",
 				d.specialty,
 				kopecksToRubles(d.revenueKopecks),
 				d.visitsCount,

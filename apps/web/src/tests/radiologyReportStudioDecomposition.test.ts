@@ -119,7 +119,125 @@ describe("Radiology Report Studio Decomposition Invariants", () => {
 				doctorRole: "Врач-рентгенолог",
 			}),
 		);
-		assert.ok(explicitRoleHtml.includes('class="radiology-signature-doc-role">Врач-рентгенолог</div>'));
+		assert.equal(explicitRoleHtml.includes('class="radiology-signature-doc-role">Врач-рентгенолог</div>'), true);
+	});
+
+	it("never fabricates 0.024 DAP dose or dangling separators when telemetry/requisites are missing", () => {
+		for (const legendPlacement of ["below", "above"] as const) {
+			const html = renderToStaticMarkup(
+				React.createElement(ReportA4PrintableSheet, {
+					sheetRef: { current: null },
+					settings: { ...DEFAULT_PRINT_SETTINGS, legendPlacement },
+					viewZoom: 100,
+					patientName: "Пациент Без Телеметрии",
+					patientCardNumber: "",
+					patientGender: "",
+					patientAge: "",
+					doctorName: "Д-р Орлова",
+					clinicName: "Клиника Тест",
+					clinicPhone: "",
+					clinicAddress: "",
+					clinicWebsite: "",
+					frames: [
+						{
+							id: "f-missing",
+							type: "image",
+							x: 5,
+							y: 5,
+							width: 90,
+							height: 44,
+							imageUrl: "/radiology/test.jpg",
+							toothFdi: "16",
+							modalityLabel: "RVG",
+							capturedAt: "2026-12-29",
+						},
+						{
+							id: "f-zero",
+							type: "image",
+							x: 5,
+							y: 50,
+							width: 90,
+							height: 44,
+							imageUrl: "/radiology/test2.jpg",
+							toothFdi: "26",
+							modalityLabel: "RVG",
+							dapDoseDgyCm2: 0,
+							capturedAt: "2026-12-29",
+						},
+						{
+							id: "f-real",
+							type: "image",
+							x: 5,
+							y: 50,
+							width: 90,
+							height: 44,
+							imageUrl: "/radiology/test3.jpg",
+							toothFdi: "36",
+							modalityLabel: "RVG",
+							dapDoseDgyCm2: 0.037,
+							capturedAt: "2026-12-29",
+						},
+					],
+					selectedFrameId: null,
+					conclusionText: "",
+					onChangeConclusionText: () => {},
+					onStartMove: () => {},
+					onStartResize: () => {},
+				}),
+			);
+			assert.equal(html.includes("0.024"), false, `legend=${legendPlacement} must never fabricate 0.024`);
+			assert.ok(html.includes("— dGy*cm² [DAP]"), `legend=${legendPlacement} must show — for missing/zero DAP`);
+			assert.ok(html.includes("0.037 dGy*cm² [DAP]"), `legend=${legendPlacement} must render measured DAP`);
+			assert.equal(html.includes("radiology-clinic-requisites"), false, "empty clinic requisites must be omitted");
+			assert.equal(html.includes("Тел:"), false, "empty clinic phone must not print 'Тел:'");
+			assert.equal(html.includes("Карта:"), false, "empty card number must not print 'Карта:'");
+		}
+
+		const modalNoDoseHtml = renderToStaticMarkup(
+			React.createElement(RadiologyReportStudioModal, {
+				isOpen: true,
+				onClose: () => {},
+				patientName: "Пациент Реальный",
+				initialImages: [
+					{
+						imageUrl: "/radiology/real.jpg",
+						toothFdi: "16",
+						modalityLabel: "RVG",
+						capturedAt: "2026-12-29",
+					},
+				],
+			}),
+		);
+		assert.equal(modalNoDoseHtml.includes("0.024"), false, "real image without dapDoseDgyCm2 must never receive phantom 0.024");
+		assert.ok(modalNoDoseHtml.includes("— dGy*cm² [DAP]"));
+
+		const partialMetaHtml = renderToStaticMarkup(
+			React.createElement(ReportA4PrintableSheet, {
+				sheetRef: { current: null },
+				settings: DEFAULT_PRINT_SETTINGS,
+				viewZoom: 100,
+				patientName: "Пациент Частичный",
+				patientCardNumber: "",
+				patientGender: "Ж",
+				patientAge: 34,
+				doctorName: "Д-р Орлова",
+				clinicName: "Клиника Тест",
+				clinicPhone: "+7 000 000-00-00",
+				clinicAddress: "",
+				clinicWebsite: "",
+				frames: [],
+				selectedFrameId: null,
+				conclusionText: "",
+				onChangeConclusionText: () => {},
+				onStartMove: () => {},
+				onStartResize: () => {},
+			}),
+		);
+		assert.ok(partialMetaHtml.includes("Тел: +7 000 000-00-00"));
+		assert.equal(partialMetaHtml.includes("· Тел:"), false);
+		assert.equal(partialMetaHtml.includes("00 ·"), false);
+		assert.ok(partialMetaHtml.includes("Ж · 34"));
+		assert.equal(partialMetaHtml.includes("Карта:"), false);
 	});
 
 	it("renders ReportPrintSettingsModal with page size, orientation, and header/footer controls", () => {

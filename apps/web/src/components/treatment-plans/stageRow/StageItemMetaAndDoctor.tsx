@@ -16,6 +16,8 @@ export const StageItemMetaAndDoctor: React.FC<StageItemMetaAndDoctorProps> = ({
 	doctors,
 	onAssignDoctor,
 }) => {
+	const itemSpecialtyLabel = formatBookingDoctorSpecialtyRu(item.doctorSpecialty);
+
 	return (
 		<div className="flex flex-col gap-0.5 min-w-0 flex-1">
 			<div className="flex items-center gap-1.5 flex-wrap">
@@ -35,13 +37,13 @@ export const StageItemMetaAndDoctor: React.FC<StageItemMetaAndDoctorProps> = ({
 					<span
 						className="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-full bg-[var(--paper-soft)] text-[var(--ink)] border border-[var(--line)] whitespace-nowrap shadow-2xs"
 						data-testid={`item-doctor-badge-${item.id}`}
-						title={`Назначенный специалист: ${item.doctorName}${item.doctorSpecialty ? ` (${item.doctorSpecialty})` : ""}`}
+						title={`Назначенный специалист: ${item.doctorName}${itemSpecialtyLabel ? ` (${itemSpecialtyLabel})` : ""}`}
 					>
 						<UserCheck size={11} className="text-[var(--primary)] shrink-0" />
 						<span className="font-semibold">{item.doctorName}</span>
-						{item.doctorSpecialty && (
+						{itemSpecialtyLabel && (
 							<span className="text-[11px] opacity-75 hidden sm:inline">
-								· {item.doctorSpecialty}
+								· {itemSpecialtyLabel}
 							</span>
 						)}
 						{onAssignDoctor && (
@@ -69,10 +71,13 @@ export const StageItemMetaAndDoctor: React.FC<StageItemMetaAndDoctorProps> = ({
 							value={item.doctorId || ""}
 							options={[
 								{ value: "", label: "+ Врач" },
-								...doctors.map((doc) => ({
-									value: doc.id,
-									label: `${doc.fullName}${doc.specialty ? ` (${doc.specialty})` : ""}`,
-								})),
+								...doctors.map((doc) => {
+									const docSpecialtyLabel = formatBookingDoctorSpecialtyRu(doc.specialty);
+									return {
+										value: doc.id,
+										label: `${doc.fullName}${docSpecialtyLabel ? ` (${docSpecialtyLabel})` : ""}`,
+									};
+								}),
 							]}
 							onChange={(docId) => {
 								if (!docId) {
@@ -83,9 +88,7 @@ export const StageItemMetaAndDoctor: React.FC<StageItemMetaAndDoctorProps> = ({
 										item.id,
 										docId,
 										found?.fullName || "",
-										formatBookingDoctorSpecialtyRu(found?.specialty) ||
-											formatBookingDoctorSpecialtyRu(found?.role) ||
-											null,
+										formatBookingDoctorSpecialtyRu(found?.specialty) || null,
 									);
 								}
 							}}

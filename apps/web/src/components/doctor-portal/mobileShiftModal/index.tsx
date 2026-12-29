@@ -1,7 +1,10 @@
 import React, { useCallback, useRef, useState } from "react";
 import { SlidersHorizontal } from "lucide-react";
 import { FastClinicalPrintEngine } from "../../documents/FastClinicalPrintEngine";
+import { resolveClinicTimeZone } from "@dental/shared/time/clinicTime";
 import type { DoctorShiftAppointment } from "@dental/shared";
+import { useAppStore } from "../../../store/appStore";
+import { calendarDayInTimeZone, formatTime } from "../../../utils/dateTimeUtils";
 import { DenteButton, ResponsiveModalSurface } from "../../ui";
 import { ClinicalAiPersonalizeModal } from "../../clinicalAiPersonalize";
 import { useDoctorMobileShift } from "./useDoctorMobileShift";
@@ -24,6 +27,22 @@ import type {
 import type { DoctorMobileShiftModalProps } from "./types";
 import "../doctorMobileShift.css";
 
+export function resolveShiftInsertVisitDateTime(
+	startsAtIso: string,
+	clinicTimezone?: string | null,
+): { visitDate: string | undefined; visitTime: string } {
+	const resolvedTz = resolveClinicTimeZone(clinicTimezone);
+	const parsed = new Date(startsAtIso);
+	const visitDate = Number.isNaN(parsed.getTime())
+		? undefined
+		: calendarDayInTimeZone(parsed, resolvedTz);
+	const formattedTime = formatTime(startsAtIso, resolvedTz);
+	return {
+		visitDate,
+		visitTime: formattedTime === "—" ? "" : formattedTime,
+	};
+}
+
 export const DoctorMobileShiftModal: React.FC<DoctorMobileShiftModalProps> = (
 	props,
 ) => {
@@ -33,6 +52,13 @@ export const DoctorMobileShiftModal: React.FC<DoctorMobileShiftModalProps> = (
 		initialDoctorName = "Врач не выбран",
 		initialDoctorSpecialty = "",
 	} = props;
+
+	const storeClinicTimezone = useAppStore(
+		(s) => s.dashboard?.clinicSettings?.profile?.timezone,
+	);
+	const clinicTimezone = resolveClinicTimeZone(
+		props.clinicTimezone ?? storeClinicTimezone,
+	);
 
 	const shift = useDoctorMobileShift(props);
 	const [printingAppointment, setPrintingAppointment] =
@@ -176,6 +202,7 @@ export const DoctorMobileShiftModal: React.FC<DoctorMobileShiftModalProps> = (
 									shiftDateIso={
 										props.initialShiftDateIso || shift.formattedShiftDate
 									}
+									clinicTimezone={clinicTimezone}
 									embeddedInModal={true}
 									footerHost={walletFooterHost}
 									reconcileBridgeRef={reconcileBridgeRef}
@@ -216,6 +243,7 @@ export const DoctorMobileShiftModal: React.FC<DoctorMobileShiftModalProps> = (
 								setExpandedAptId={shift.setExpandedAptId}
 								earnings={shift.earnings}
 								unsignedAppointmentIds={shift.unsignedAppointmentIds}
+								clinicTimezone={clinicTimezone}
 								isSoloDoctor={shift.isSoloDoctor}
 								loadError={shift.loadError}
 								onRetryLoad={shift.retryLoad}
@@ -243,9 +271,10 @@ export const DoctorMobileShiftModal: React.FC<DoctorMobileShiftModalProps> = (
 			/>
 
 			{printingAppointment ? (() => {
-				const splitDate = printingAppointment.startsAtIso.split("T");
-				const visitDate = splitDate[0];
-				const visitTime = splitDate[1]?.slice(0, 5) || "";
+				const { visitDate, visitTime } = resolveShiftInsertVisitDateTime(
+					printingAppointment.startsAtIso,
+					clinicTimezone,
+				);
 
 				return (
 					<FastClinicalPrintEngine

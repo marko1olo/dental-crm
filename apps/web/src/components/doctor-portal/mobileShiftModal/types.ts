@@ -27,6 +27,7 @@ export interface DoctorMobileShiftModalProps {
 	readonly initialDoctorPhone?: string | undefined;
 	readonly initialDoctorSnils?: string | undefined;
 	readonly initialShiftDateIso?: string | undefined;
+	readonly clinicTimezone?: string | undefined;
 	readonly initialAppointments?: readonly DoctorShiftAppointment[] | undefined;
 	readonly rawAppointments?: readonly RawAppointmentInput[] | undefined;
 	readonly patients?: readonly RawPatientInput[] | undefined;

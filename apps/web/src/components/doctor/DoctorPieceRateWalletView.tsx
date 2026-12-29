@@ -57,6 +57,7 @@ export const DoctorPieceRateWalletView: React.FC<
 	doctorName = "",
 	doctorSpecialty = "",
 	shiftDateIso = todayDateKeyInTimeZone(),
+	clinicTimezone,
 	embeddedInModal = false,
 	footerHost = null,
 	reconcileBridgeRef,
@@ -70,7 +71,12 @@ export const DoctorPieceRateWalletView: React.FC<
 		requestedDoctorId: doctorId,
 		staffToken: readDenteStaffToken(),
 	});
-	const logic = useDoctorWalletLogic(effectiveDoctorId, shiftDateIso, onPrintPayslip);
+	const logic = useDoctorWalletLogic(
+		effectiveDoctorId,
+		shiftDateIso,
+		onPrintPayslip,
+		clinicTimezone,
+	);
 
 	if (reconcileBridgeRef) {
 		reconcileBridgeRef.current = {
@@ -210,6 +216,7 @@ export const DoctorPieceRateWalletView: React.FC<
 					/>
 					<ManipulationsTableView
 						appointments={logic.data.appointments}
+						clinicTimezone={logic.clinicTimezone}
 						isSoloDoctor={isSoloDoctor}
 					/>
 					{footerHost && typeof document !== "undefined" ? (

@@ -57,7 +57,7 @@ export interface RadiologyReportStudioModalProps {
 		imageUrl: string;
 		toothFdi?: string;
 		modalityLabel?: string;
-		dapDoseDgyCm2?: number;
+		dapDoseDgyCm2?: number | undefined;
 		capturedAt?: string;
 	}> | undefined;
 }
@@ -67,7 +67,7 @@ export interface PatientStudyThumbnail {
 	imageUrl: string;
 	toothFdi: string;
 	modalityLabel: string;
-	dapDoseDgyCm2: number;
+	dapDoseDgyCm2?: number | undefined;
 	capturedAt: string;
 }
 

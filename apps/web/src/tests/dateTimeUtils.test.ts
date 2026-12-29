@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import type { ClientLogEntry } from "@dental/shared/logging";
+import { clientLogger } from "../services/logging/clientLogger";
 import {
 	currentLocalDateTimeInputValue as currentLocalDateTimeFromFacade,
 	timeZoneDateParts as timeZoneDatePartsFromFacade,
@@ -110,10 +112,30 @@ describe("dateTimeUtils - Single Source of Truth (SSOT)", () => {
 			);
 		});
 
-		it("falls back to local machine timezone conversion when timezone is omitted", () => {
+		it("falls back to Europe/Moscow timezone conversion when timezone is omitted", () => {
 			const iso = "2026-07-29T22:00:00Z";
-			const res = toDateTimeLocalValue(iso);
-			assert.match(res, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/);
+			assert.equal(toDateTimeLocalValue(iso), "2026-07-30T01:00");
+		});
+
+		it("emits clientLogger.warn on invalid non-empty timezone in currentLocalDateTimeInputValue, toDateTimeLocalValue, and toDateInputValue", () => {
+			const entries: ClientLogEntry[] = [];
+			const unsub = clientLogger.subscribeLogs((entry) => {
+				entries.push(entry);
+			});
+			try {
+				assert.match(currentLocalDateTimeInputValue("Mars/Olympus"), /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/);
+				assert.equal(toDateTimeLocalValue("2026-07-29T22:00:00Z", "Mars/Olympus"), "2026-07-30T01:00");
+				assert.equal(toDateInputValue("2026-07-29T22:00:00Z", "Mars/Olympus"), "2026-07-30");
+
+				const warnMessages = entries
+					.filter((e) => e.level === "WARN")
+					.map((e) => e.message);
+				assert.ok(warnMessages.some((m) => m.includes("currentLocalDateTimeInputValue")));
+				assert.ok(warnMessages.some((m) => m.includes("toDateTimeLocalValue")));
+				assert.ok(warnMessages.some((m) => m.includes("toDateInputValue")));
+			} finally {
+				unsub();
+			}
 		});
 	});
 

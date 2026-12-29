@@ -59,6 +59,8 @@ describe("Patient Treatment Plan - Dual Service Naming & Terminology Transparenc
 		assert.equal(result.humanTitleRu, "Установка дентального имплантата под ключ");
 		assert.doesNotMatch(result.explanationRu, /пожизнен/i);
 		assert.match(result.explanationRu, /в договоре/i);
+		assert.doesNotMatch(result.sensationRu, /без малейшей боли|быстрее,\s*чем лечение кариеса/i);
+		assert.match(result.sensationRu, /анестез/i);
 		assert.doesNotMatch(result.defaultWarrantyRu, /пожизнен/i);
 		assert.match(result.defaultWarrantyRu, /по договору/i);
 

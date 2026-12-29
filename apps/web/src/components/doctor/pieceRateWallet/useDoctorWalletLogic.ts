@@ -29,9 +29,13 @@ export function useDoctorWalletLogic(
 	doctorId: string,
 	initialDateIso: string,
 	onPrintPayslipProp?: (() => void) | undefined,
+	clinicTimezoneOverride?: string | null,
 ) {
+	const storeClinicTimezone = useAppStore(
+		(s) => s.dashboard?.clinicSettings?.profile?.timezone,
+	);
 	const clinicTimezone = resolveClinicTimeZone(
-		useAppStore((s) => s.dashboard?.clinicSettings?.profile?.timezone),
+		clinicTimezoneOverride ?? storeClinicTimezone,
 	);
 	const initialTargetDate =
 		(initialDateIso ? initialDateIso.split("T")[0] : "") ||
@@ -249,6 +253,7 @@ export function useDoctorWalletLogic(
 	};
 
 	return {
+		clinicTimezone,
 		selectedDate,
 		setSelectedDate,
 		activePeriodFilter,

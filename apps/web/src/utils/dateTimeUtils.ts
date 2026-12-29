@@ -7,25 +7,35 @@ import { clientLogger } from "../services/logging/clientLogger";
 
 /**
  * Календарный день в виде «ГГГГ-ММ-ДД»: в поясе клиники, если он известен, иначе
- * в местном поясе машины. День по UTC не возвращается никогда — см. разбор у
- * todayDateInputValue.
+ * в поясе клиники по умолчанию (DEFAULT_CLINIC_TIMEZONE). День по UTC не
+ * возвращается никогда — см. разбор у todayDateInputValue.
  */
-export function calendarDayInTimeZone(
-	moment: Date,
-	timeZone?: string | null,
+function resolveSafeClinicTz(
+	timeZone: string | null | undefined,
+	caller: string,
 ): string {
 	const candidateTz = timeZone?.trim();
 	if (candidateTz) {
 		if (isValidIanaTimeZone(candidateTz)) {
-			return formatDateIsoInTimeZone(moment, candidateTz);
+			return candidateTz;
 		}
 		clientLogger.warn(
-			"[dateTimeUtils] Некорректный часовой пояс в calendarDayInTimeZone, используем пояс клиники по умолчанию",
+			`[dateTimeUtils] Некорректный часовой пояс в ${caller}, используем пояс клиники по умолчанию`,
 			{ timeZone: candidateTz },
 			{ module: "dateTimeUtils" },
 		);
 	}
-	return formatDateIsoInTimeZone(moment, DEFAULT_CLINIC_TIMEZONE);
+	return DEFAULT_CLINIC_TIMEZONE;
+}
+
+export function calendarDayInTimeZone(
+	moment: Date,
+	timeZone?: string | null,
+): string {
+	return formatDateIsoInTimeZone(
+		moment,
+		resolveSafeClinicTz(timeZone, "calendarDayInTimeZone"),
+	);
 }
 
 /**
@@ -260,11 +270,10 @@ export function currentLocalDateTimeInputValue(
 	timeZone?: string | null,
 ): string {
 	const nowIso = new Date().toISOString();
-	const candidateTz = timeZone?.trim();
-	const effectiveTz =
-		candidateTz && isValidIanaTimeZone(candidateTz)
-			? candidateTz
-			: DEFAULT_CLINIC_TIMEZONE;
+	const effectiveTz = resolveSafeClinicTz(
+		timeZone,
+		"currentLocalDateTimeInputValue",
+	);
 	const zoned = timeZoneDateParts(nowIso, effectiveTz);
 	return zoned ?? nowIso.slice(0, 16);
 }
@@ -277,11 +286,7 @@ export function toDateTimeLocalValue(
 	if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value)) return value;
 	const parsed = new Date(value);
 	if (Number.isNaN(parsed.getTime())) return value.slice(0, 16);
-	const candidateTz = timeZone?.trim();
-	const effectiveTz =
-		candidateTz && isValidIanaTimeZone(candidateTz)
-			? candidateTz
-			: DEFAULT_CLINIC_TIMEZONE;
+	const effectiveTz = resolveSafeClinicTz(timeZone, "toDateTimeLocalValue");
 	const zoned = timeZoneDateParts(value, effectiveTz);
 	return zoned ?? parsed.toISOString().slice(0, 16);
 }
@@ -372,11 +377,7 @@ export function toDateInputValue(
 		return `${ru[3]}-${ru[2]}-${ru[1]}`;
 	const parsed = new Date(trimmed);
 	if (Number.isNaN(parsed.getTime())) return trimmed;
-	const candidateTz = timeZone?.trim();
-	const resolvedTz =
-		candidateTz && isValidIanaTimeZone(candidateTz)
-			? candidateTz
-			: DEFAULT_CLINIC_TIMEZONE;
+	const resolvedTz = resolveSafeClinicTz(timeZone, "toDateInputValue");
 	return formatDateIsoInTimeZone(parsed, resolvedTz);
 }
 

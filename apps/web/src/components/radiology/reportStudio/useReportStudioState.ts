@@ -57,7 +57,7 @@ export function useReportStudioState({
 				imageUrl: img.imageUrl,
 				toothFdi: img.toothFdi || "",
 				modalityLabel: img.modalityLabel || "IO-сенсор (Внутриротовой сенсор)",
-				dapDoseDgyCm2: img.dapDoseDgyCm2 ?? 0.024,
+				dapDoseDgyCm2: img.dapDoseDgyCm2,
 				capturedAt: img.capturedAt ? img.capturedAt.split(" ")[0] : today,
 				zoomRatioPercent: 100.0,
 			}));
@@ -110,7 +110,7 @@ export function useReportStudioState({
 				imageUrl: img.imageUrl,
 				toothFdi: img.toothFdi || "",
 				modalityLabel: img.modalityLabel || "IO-сенсор",
-				dapDoseDgyCm2: img.dapDoseDgyCm2 ?? 0.024,
+				dapDoseDgyCm2: img.dapDoseDgyCm2,
 				capturedAt: img.capturedAt || today,
 			}));
 		}
@@ -245,7 +245,7 @@ export function useReportStudioState({
 					imageUrl: s1?.imageUrl || fallbackImg,
 					toothFdi: s1?.toothFdi || "",
 					modalityLabel: s1?.modalityLabel || "IO-сенсор (Внутриротовой сенсор)",
-					dapDoseDgyCm2: s1?.dapDoseDgyCm2 ?? 0.024,
+					dapDoseDgyCm2: s1?.dapDoseDgyCm2,
 					capturedAt: s1?.capturedAt ? s1.capturedAt.split(" ")[0] : today,
 					zoomRatioPercent: 100.0,
 				},
@@ -262,7 +262,7 @@ export function useReportStudioState({
 					imageUrl: s1?.imageUrl || fallbackImg,
 					toothFdi: s1?.toothFdi || "",
 					modalityLabel: s1?.modalityLabel || "IO-сенсор (Внутриротовой сенсор)",
-					dapDoseDgyCm2: s1?.dapDoseDgyCm2 ?? 0.024,
+					dapDoseDgyCm2: s1?.dapDoseDgyCm2,
 					capturedAt: s1?.capturedAt ? s1.capturedAt.split(" ")[0] : today,
 					zoomRatioPercent: 100.0,
 				},
@@ -276,7 +276,7 @@ export function useReportStudioState({
 					imageUrl: s2?.imageUrl || s1?.imageUrl || fallbackImg,
 					toothFdi: s2?.toothFdi || "",
 					modalityLabel: s2?.modalityLabel || "IO-сенсор (Внутриротовой сенсор)",
-					dapDoseDgyCm2: s2?.dapDoseDgyCm2 ?? 0.024,
+					dapDoseDgyCm2: s2?.dapDoseDgyCm2,
 					capturedAt: s2?.capturedAt ? s2.capturedAt.split(" ")[0] : today,
 					zoomRatioPercent: 100.0,
 				},
@@ -293,7 +293,7 @@ export function useReportStudioState({
 					imageUrl: s1?.imageUrl || fallbackImg,
 					toothFdi: s1?.toothFdi || "",
 					modalityLabel: s1?.modalityLabel || "IO-сенсор (Внутриротовой сенсор)",
-					dapDoseDgyCm2: s1?.dapDoseDgyCm2 ?? 0.024,
+					dapDoseDgyCm2: s1?.dapDoseDgyCm2,
 					capturedAt: s1?.capturedAt ? s1.capturedAt.split(" ")[0] : today,
 					zoomRatioPercent: 100.0,
 				},
@@ -307,17 +307,17 @@ export function useReportStudioState({
 					imageUrl: s2?.imageUrl || s1?.imageUrl || fallbackImg,
 					toothFdi: s2?.toothFdi || "",
 					modalityLabel: s2?.modalityLabel || "IO-сенсор (Внутриротовой сенсор)",
-					dapDoseDgyCm2: s2?.dapDoseDgyCm2 ?? 0.024,
+					dapDoseDgyCm2: s2?.dapDoseDgyCm2,
 					capturedAt: s2?.capturedAt ? s2.capturedAt.split(" ")[0] : today,
 					zoomRatioPercent: 100.0,
 				},
 			]);
 		} else if (type === "grid_four") {
 			setFrames([
-				{ id: "frame-1", type: "image", x: 3, y: 2, width: 45, height: 45, imageUrl: s1?.imageUrl || fallbackImg, toothFdi: s1?.toothFdi || "", modalityLabel: s1?.modalityLabel || "IO-сенсор", dapDoseDgyCm2: s1?.dapDoseDgyCm2 ?? 0.024, capturedAt: s1?.capturedAt ? s1.capturedAt.split(" ")[0] : today, zoomRatioPercent: 100.0 },
-				{ id: "frame-2", type: "image", x: 52, y: 2, width: 45, height: 45, imageUrl: s2?.imageUrl || fallbackImg, toothFdi: s2?.toothFdi || "", modalityLabel: s2?.modalityLabel || "IO-сенсор", dapDoseDgyCm2: s2?.dapDoseDgyCm2 ?? 0.024, capturedAt: s2?.capturedAt ? s2.capturedAt.split(" ")[0] : today, zoomRatioPercent: 100.0 },
-				{ id: "frame-3", type: "image", x: 3, y: 50, width: 45, height: 45, imageUrl: s3?.imageUrl || fallbackImg, toothFdi: s3?.toothFdi || "", modalityLabel: s3?.modalityLabel || "IO-сенсор", dapDoseDgyCm2: s3?.dapDoseDgyCm2 ?? 0.024, capturedAt: s3?.capturedAt ? s3.capturedAt.split(" ")[0] : today, zoomRatioPercent: 100.0 },
-				{ id: "frame-4", type: "image", x: 52, y: 50, width: 45, height: 45, imageUrl: s4?.imageUrl || fallbackImg, toothFdi: s4?.toothFdi || "", modalityLabel: s4?.modalityLabel || "IO-сенсор", dapDoseDgyCm2: s4?.dapDoseDgyCm2 ?? 0.024, capturedAt: s4?.capturedAt ? s4.capturedAt.split(" ")[0] : today, zoomRatioPercent: 100.0 },
+				{ id: "frame-1", type: "image", x: 3, y: 2, width: 45, height: 45, imageUrl: s1?.imageUrl || fallbackImg, toothFdi: s1?.toothFdi || "", modalityLabel: s1?.modalityLabel || "IO-сенсор", dapDoseDgyCm2: s1?.dapDoseDgyCm2, capturedAt: s1?.capturedAt ? s1.capturedAt.split(" ")[0] : today, zoomRatioPercent: 100.0 },
+				{ id: "frame-2", type: "image", x: 52, y: 2, width: 45, height: 45, imageUrl: s2?.imageUrl || fallbackImg, toothFdi: s2?.toothFdi || "", modalityLabel: s2?.modalityLabel || "IO-сенсор", dapDoseDgyCm2: s2?.dapDoseDgyCm2, capturedAt: s2?.capturedAt ? s2.capturedAt.split(" ")[0] : today, zoomRatioPercent: 100.0 },
+				{ id: "frame-3", type: "image", x: 3, y: 50, width: 45, height: 45, imageUrl: s3?.imageUrl || fallbackImg, toothFdi: s3?.toothFdi || "", modalityLabel: s3?.modalityLabel || "IO-сенсор", dapDoseDgyCm2: s3?.dapDoseDgyCm2, capturedAt: s3?.capturedAt ? s3.capturedAt.split(" ")[0] : today, zoomRatioPercent: 100.0 },
+				{ id: "frame-4", type: "image", x: 52, y: 50, width: 45, height: 45, imageUrl: s4?.imageUrl || fallbackImg, toothFdi: s4?.toothFdi || "", modalityLabel: s4?.modalityLabel || "IO-сенсор", dapDoseDgyCm2: s4?.dapDoseDgyCm2, capturedAt: s4?.capturedAt ? s4.capturedAt.split(" ")[0] : today, zoomRatioPercent: 100.0 },
 			]);
 		}
 		setSelectedFrameId("frame-1");
@@ -338,7 +338,7 @@ export function useReportStudioState({
 			imageUrl: currentStudy?.imageUrl || (isDemoShowcaseMode() ? "/radiology/sample_rvg_tooth16.jpg" : ""),
 			toothFdi: currentStudy?.toothFdi || "",
 			modalityLabel: currentStudy?.modalityLabel || "IO-сенсор (Внутриротовой сенсор)",
-			dapDoseDgyCm2: currentStudy?.dapDoseDgyCm2 ?? 0.024,
+			dapDoseDgyCm2: currentStudy?.dapDoseDgyCm2,
 			capturedAt: currentStudy?.capturedAt ? currentStudy.capturedAt.split(" ")[0] : today,
 			zoomRatioPercent: 100.0,
 		};

@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+	DEFAULT_CLINIC_TIMEZONE,
+	formatDateIsoInTimeZone,
+} from "@dental/shared/time/clinicTime";
+import {
 	calendarDayInTimeZone,
 	dateInputValuePlusDays,
 	shiftCalendarDay,
@@ -72,13 +76,14 @@ describe("день для поля ввода date считается в поя�
 		assert.match(todayDateInputValue("Марс/Олимп"), /^\d{4}-\d{2}-\d{2}$/);
 	});
 
-	it("без пояса берётся местный день машины, а не день по UTC", (t) => {
+	it("без пояса берётся день клиники по умолчанию (Europe/Moscow), а не день по UTC", (t) => {
 		t.mock.timers.enable({ apis: ["Date"], now: PINNED });
 		t.after(() => t.mock.timers.reset());
-		const now = new Date();
-		const pad = (value: number) => String(value).padStart(2, "0");
-		const localDay = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
-		assert.equal(todayDateInputValue(), localDay);
+		assert.equal(
+			todayDateInputValue(),
+			formatDateIsoInTimeZone(new Date(), DEFAULT_CLINIC_TIMEZONE),
+		);
+		assert.equal(todayDateInputValue(), "2026-07-30");
 	});
 });
 

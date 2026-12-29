@@ -18,6 +18,7 @@ import {
 	getRebookingStatus,
 } from "../analyticsCatalogData.js";
 import { ExecutiveAnalyticsStudioModal } from "../ExecutiveAnalyticsStudioModal.js";
+import { ExecutiveAnalyticsChartsSection } from "../studio/ExecutiveAnalyticsChartsSection.js";
 import * as AnalyticsBarrel from "../index.js";
 import { setRuntimeDemoMode } from "../../../lib/demoMode.js";
 import { resolveClinicRoute } from "../../../router/routeResolver";
@@ -101,6 +102,7 @@ test("1.5b. fetchClinicAnalyticsSSOT не подставляет фантомн�
 						{ id: "d2", name: "Врач Б", specialty: "therapist", revenueKopecks: 50000, visitsCount: 1 },
 						{ id: "d3", name: "Врач В", specialty: "unknown_ascii", revenueKopecks: 20000, visitsCount: 1 },
 						{ id: "d4", name: "Врач Г", specialty: "Ортопед", revenueKopecks: 10000, visitsCount: 1 },
+						{ id: "d5", specialty: "", revenueKopecks: 5000, visitsCount: 1 },
 					],
 					topProcedures: [],
 				},
@@ -113,9 +115,21 @@ test("1.5b. fetchClinicAnalyticsSSOT не подставляет фантомн�
 		const analytics = await fetchClinicAnalyticsSSOT("month");
 		assert.deepEqual(
 			analytics.doctors.map((d) => d.specialty),
-			["", "Стоматолог-терапевт", "", "Ортопед"],
+			["", "Стоматолог-терапевт", "", "Ортопед", ""],
 		);
+		assert.equal(analytics.doctors[4]?.name, "");
 		assert.ok(analytics.doctors.every((d) => d.specialty !== "Стоматолог"));
+		assert.ok(analytics.doctors.every((d) => !/^Врач \d+$/.test(d.name)));
+
+		const chartsHtml = renderToStaticMarkup(
+			React.createElement(ExecutiveAnalyticsChartsSection, {
+				data: analytics,
+				activeWhatsappCohort: null,
+				onCopyWhatsapp: () => {},
+			}),
+		);
+		assert.equal(chartsHtml.includes("Врач 5"), false);
+		assert.ok(chartsHtml.includes("—"));
 	} finally {
 		setRuntimeDemoMode(null);
 		globalThis.fetch = originalFetch;

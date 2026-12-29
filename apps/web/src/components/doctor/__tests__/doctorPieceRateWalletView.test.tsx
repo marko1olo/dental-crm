@@ -7,7 +7,10 @@ import { hasDisabledButtonAttr } from "../../../tests/helpers/htmlButtonAssertio
 import { useSettingsStore } from "../../../store/settingsStore";
 import { HttpResponseError } from "../../../lib/apiResponseHandler";
 import { fetchDoctorMyEarnings } from "../../../services/doctorWorkbenchApi";
-import { DoctorMobileShiftModal } from "../../doctor-portal/DoctorMobileShiftModal";
+import {
+	DoctorMobileShiftModal,
+	resolveShiftInsertVisitDateTime,
+} from "../../doctor-portal/mobileShiftModal/index";
 import {
 	DoctorShiftTimeline,
 } from "../../doctor-portal/mobileShiftModal/DoctorShiftTimeline";
@@ -323,5 +326,54 @@ describe("DoctorPieceRateWalletView & Doctor Mobile Shift Integration (6G Live S
 		assert.equal(html.includes("Карта № 01A000"), false, "Must not slice UUIDv7 timestamp prefix 01A000");
 		assert.ok(html.includes("Карта № 000001"));
 		assert.ok(html.includes("Карта № 000002"));
+	});
+
+	it("DoctorMobileShiftModal forwards clinicTimezone to timeline and resolveShiftInsertVisitDateTime avoids UTC slicing", () => {
+		const tzAppt: DoctorShiftAppointment = {
+			id: "apt-tz-modal",
+			patientId: "pat-tz-1",
+			patientFullName: "Пациент Дальний Восток",
+			cardNumber: "К-9",
+			doctorId: "doc-1",
+			doctorFullName: "Д-р Соколов",
+			doctorSpecialty: "Терапевт",
+			startsAtIso: "2026-12-26T14:30:00.000Z",
+			endsAtIso: "2026-12-26T15:30:00.000Z",
+			status: "waiting",
+			services: [],
+			emrCard043uStatus: "draft",
+		};
+		const vlHtml = renderToString(
+			<DoctorMobileShiftModal
+				isOpen={true}
+				onClose={() => {}}
+				initialDoctorId="doc-1"
+				initialDoctorName="Д-р Соколов"
+				initialShiftDateIso="2026-12-26"
+				clinicTimezone="Asia/Vladivostok"
+				initialAppointments={[tzAppt]}
+			/>,
+		);
+		const normalizedVlHtml = vlHtml.replace(/<!--\s*-->/g, "");
+		assert.ok(normalizedVlHtml.includes("00:30 – 01:30"), "DoctorMobileShiftModal must forward Asia/Vladivostok TZ to timeline");
+		assert.equal(normalizedVlHtml.includes("14:30 – 15:30"), false, "must not display UTC time");
+		assert.equal(normalizedVlHtml.includes("17:30 – 18:30"), false, "must not fall back to Europe/Moscow time");
+
+		assert.deepEqual(
+			resolveShiftInsertVisitDateTime("2026-12-26T14:30:00.000Z", "Asia/Vladivostok"),
+			{ visitDate: "2026-12-27", visitTime: "00:30" },
+		);
+		assert.deepEqual(
+			resolveShiftInsertVisitDateTime("2026-12-26T20:30:00.000Z", "Europe/Samara"),
+			{ visitDate: "2026-12-27", visitTime: "00:30" },
+		);
+		assert.deepEqual(
+			resolveShiftInsertVisitDateTime("2026-12-26T14:30:00.000Z", "Europe/Moscow"),
+			{ visitDate: "2026-12-26", visitTime: "17:30" },
+		);
+		assert.deepEqual(
+			resolveShiftInsertVisitDateTime("invalid-iso", "Europe/Moscow"),
+			{ visitDate: undefined, visitTime: "" },
+		);
 	});
 });

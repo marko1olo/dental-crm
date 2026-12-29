@@ -29,6 +29,13 @@ export interface ReportA4PrintableSheetProps {
 	onStartResize: (e: React.MouseEvent, frameId: string, handle: string) => void;
 }
 
+export function formatFrameDapDoseLabel(dose: number | undefined): string {
+	if (typeof dose === "number" && Number.isFinite(dose) && dose > 0) {
+		return `${dose.toFixed(3)} dGy*cm² [DAP]`;
+	}
+	return "— dGy*cm² [DAP]";
+}
+
 export const ReportA4PrintableSheet: React.FC<ReportA4PrintableSheetProps> = ({
 	sheetRef,
 	settings,
@@ -59,6 +66,33 @@ export const ReportA4PrintableSheet: React.FC<ReportA4PrintableSheetProps> = ({
 		return settings.orientation === "portrait" ? "210 / 297" : "297 / 210";
 	};
 
+	const clinicRequisites = [
+		clinicAddress.trim(),
+		clinicPhone.trim() ? `Тел: ${clinicPhone.trim()}` : "",
+		clinicWebsite.trim(),
+	]
+		.filter(Boolean)
+		.join(" · ");
+	const normalizedPatientAge =
+		typeof patientAge === "number"
+			? Number.isFinite(patientAge)
+				? String(patientAge)
+				: ""
+			: patientAge?.trim() ?? "";
+	const patientMeta = [
+		patientCardNumber.trim() ? `Карта: ${patientCardNumber.trim()}` : "",
+		patientGender?.trim() ?? "",
+		normalizedPatientAge,
+	]
+		.filter(Boolean)
+		.join(" · ");
+	const showFooterClinicName = settings.footer.showClinicName && Boolean(clinicName.trim());
+	const showFooterAddress = settings.footer.showAddress && Boolean(clinicAddress.trim());
+	const showFooterPhone = settings.footer.showPhone && Boolean(clinicPhone.trim());
+	const showFooterWebsite = settings.footer.showWebsite && Boolean(clinicWebsite.trim());
+	const hasFooterContent =
+		showFooterClinicName || showFooterAddress || showFooterPhone || showFooterWebsite;
+
 	return (
 		<div
 			ref={sheetRef}
@@ -79,9 +113,11 @@ export const ReportA4PrintableSheet: React.FC<ReportA4PrintableSheetProps> = ({
 							<div className="radiology-clinic-logo-emblem">D</div>
 							<div>
 								<div className="radiology-clinic-name">{clinicName}</div>
-								<div className="radiology-clinic-requisites">
-									{clinicAddress} · Тел: {clinicPhone} · {clinicWebsite}
-								</div>
+								{clinicRequisites ? (
+									<div className="radiology-clinic-requisites">
+										{clinicRequisites}
+									</div>
+								) : null}
 							</div>
 						</div>
 					) : (
@@ -106,9 +142,11 @@ export const ReportA4PrintableSheet: React.FC<ReportA4PrintableSheetProps> = ({
 						<div>
 							<div className="radiology-meta-label">Пациент</div>
 							<div className="radiology-meta-value text-xs">{patientName}</div>
-							<div className="text-[10px] text-slate-500 font-mono mt-0.5">
-								Карта: {patientCardNumber} · {patientGender} · {patientAge}
-							</div>
+							{patientMeta ? (
+								<div className="text-[10px] text-slate-500 font-mono mt-0.5">
+									{patientMeta}
+								</div>
+							) : null}
 						</div>
 
 						<div>
@@ -148,7 +186,14 @@ export const ReportA4PrintableSheet: React.FC<ReportA4PrintableSheetProps> = ({
 							{/* Above Legend Option */}
 							{settings.legendPlacement === "above" && frame.type === "image" && (
 								<div className="text-[9.5px] font-mono text-[var(--ink-2)] print:text-slate-700 py-1 px-2 truncate bg-[var(--paper)] print:bg-white border-b border-[var(--line)] print:border-slate-200">
-									Зуб #{frame.toothFdi} · {frame.modalityLabel} · {frame.capturedAt} · {frame.dapDoseDgyCm2?.toFixed(3) || "0.024"} dGy*cm² [DAP]
+									{[
+										frame.toothFdi?.trim() ? `Зуб #${frame.toothFdi.trim()}` : "",
+										frame.modalityLabel?.trim() ?? "",
+										frame.capturedAt?.trim() ?? "",
+										formatFrameDapDoseLabel(frame.dapDoseDgyCm2),
+									]
+										.filter(Boolean)
+										.join(" · ")}
 								</div>
 							)}
 
@@ -182,7 +227,7 @@ export const ReportA4PrintableSheet: React.FC<ReportA4PrintableSheetProps> = ({
 									</div>
 									<div className="radiology-caption-telemetry">
 										<span>Ratio: {frame.zoomRatioPercent?.toFixed(2) || "100.00"}%</span>
-										<span>{frame.dapDoseDgyCm2?.toFixed(3) || "0.024"} dGy*cm² [DAP]</span>
+										<span>{formatFrameDapDoseLabel(frame.dapDoseDgyCm2)}</span>
 										<span className="truncate max-w-[130px]">{frame.modalityLabel}</span>
 									</div>
 								</div>
@@ -242,17 +287,17 @@ export const ReportA4PrintableSheet: React.FC<ReportA4PrintableSheetProps> = ({
 			<ReportDoctorSignatureStamp doctorName={doctorName} />
 
 			{/* 5. Virtual Sheet Footer */}
-			{(settings.footer.showClinicName || settings.footer.showPhone || settings.footer.showAddress) && (
+			{hasFooterContent && (
 				<div className="border-t border-[var(--line)] print:border-slate-200 pt-2 mt-3 text-[9.5px] text-[var(--ink-muted)] print:text-slate-500 flex items-center justify-between shrink-0">
 					<div className="flex gap-3">
-						{settings.footer.showClinicName && (
+						{showFooterClinicName && (
 							<span className="font-semibold text-[var(--ink)] print:text-slate-800">{clinicName}</span>
 						)}
-						{settings.footer.showAddress && <span>{clinicAddress}</span>}
+						{showFooterAddress && <span>{clinicAddress}</span>}
 					</div>
 					<div className="flex gap-3 font-mono">
-						{settings.footer.showPhone && <span>{clinicPhone}</span>}
-						{settings.footer.showWebsite && <span>{clinicWebsite}</span>}
+						{showFooterPhone && <span>{clinicPhone}</span>}
+						{showFooterWebsite && <span>{clinicWebsite}</span>}
 					</div>
 				</div>
 			)}

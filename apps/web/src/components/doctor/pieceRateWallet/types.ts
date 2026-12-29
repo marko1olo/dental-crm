@@ -21,6 +21,7 @@ export interface DoctorPieceRateWalletViewProps {
 	readonly doctorName?: string | undefined;
 	readonly doctorSpecialty?: string | undefined;
 	readonly shiftDateIso?: string | undefined;
+	readonly clinicTimezone?: string | undefined;
 	readonly embeddedInModal?: boolean | undefined;
 	readonly footerHost?: HTMLElement | null | undefined;
 	readonly reconcileBridgeRef?:
