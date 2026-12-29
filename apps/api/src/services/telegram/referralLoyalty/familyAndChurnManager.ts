@@ -5,7 +5,7 @@
  * and Smart Churn Resuscitation (Retention Radar 6+ months recall).
  */
 
-import { kopecksToRubles, resolveValidIanaTimeZone, wallClockToUtcInTimeZone } from "@dental/shared";
+import { escapeHtml, kopecksToRubles, resolveValidIanaTimeZone, wallClockToUtcInTimeZone } from "@dental/shared";
 import { DEFAULT_CLINIC_TIMEZONE, getClinicWallClockParts } from "@dental/shared/time/clinicTime";
 import { and, eq, sql } from "drizzle-orm";
 import type { TenantDb } from "../../../db/client.js";
@@ -282,8 +282,8 @@ export async function findChurnCandidates(
 			);
 
 			const firstName = (c.fullName.split(" ")[0] ?? "").trim();
-			const greetingLine = firstName ? `Здравствуйте, <b>${firstName}</b>!` : `Здравствуйте!`;
-			const doc = c.doctorName || "вашего лечащего врача";
+			const greetingLine = firstName ? `Здравствуйте, <b>${escapeHtml(firstName)}</b>!` : `Здравствуйте!`;
+			const doc = escapeHtml(c.doctorName || "вашего лечащего врача");
 
 			const inviteText = [
 				`🦷 <b>Плановый профилактический осмотр и гигиена</b>`,

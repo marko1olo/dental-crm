@@ -43,6 +43,7 @@ import {
 	buildRootTriageKeyboard,
 	buildWhiteningCalculatorKeyboard,
 } from "../triageService/triageKeyboardBuilder.js";
+import { pickExactServiceByCodes } from "../triageService/presets.js";
 
 describe("Triage Service Modular DAG Suite", () => {
 	describe("Layer 0: Presets & Lookups", () => {
@@ -339,6 +340,50 @@ describe("Triage Service Modular DAG Suite", () => {
 			});
 			assert.equal(callbackLockUnpersisted.handled, true);
 			assert.doesNotMatch(callbackLockUnpersisted.screen?.text ?? "", /сохранили расчёт за вашим номером/i);
+		});
+
+		it("pickExactServiceByCodes selects deterministic lowest-price row regardless of input order", () => {
+			const expensive = {
+				id: "svc-z",
+				code: "IMP-2",
+				order804nCode: "A16.07.054",
+				title: "Имплантация премиум",
+				priceKopecks: 5500000,
+			};
+			const cheaper = {
+				id: "svc-a",
+				code: "IMP-1",
+				order804nCode: "A16.07.054",
+				title: "Имплантация базовая",
+				priceKopecks: 3500000,
+			};
+			const tieOtherId = {
+				id: "svc-b",
+				code: "IMP-3",
+				order804nCode: "A16.07.054",
+				title: "Имплантация базовая",
+				priceKopecks: 3500000,
+			};
+			const pickForward = pickExactServiceByCodes([expensive, tieOtherId, cheaper], ["A16.07.054"]);
+			const pickReverse = pickExactServiceByCodes([cheaper, tieOtherId, expensive], ["A16.07.054"]);
+			assert.deepEqual(pickForward, pickReverse);
+			assert.equal(pickForward?.priceKopecks, 3500000);
+			assert.equal(pickForward?.title, "Имплантация базовая");
+
+			// Priority order of codes still beats a cheaper fallback code
+			const primaryCode = {
+				id: "svc-p",
+				code: "LOC",
+				order804nCode: "A16.07.054.001",
+				title: "Установка точный код",
+				priceKopecks: 4200000,
+			};
+			const priorityPick = pickExactServiceByCodes(
+				[cheaper, primaryCode],
+				["A16.07.054.001", "A16.07.054"],
+			);
+			assert.equal(priorityPick?.order804nCode, "A16.07.054.001");
+			assert.equal(priorityPick?.priceKopecks, 4200000);
 		});
 	});
 });

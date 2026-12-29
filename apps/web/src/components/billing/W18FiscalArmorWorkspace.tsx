@@ -529,6 +529,7 @@ export const W18FiscalArmorWorkspace: React.FC<W18FiscalArmorWorkspaceProps> = (
 											<div className="flex items-center justify-between sm:justify-end gap-3 shrink-0">
 												<DenteMoney
 													kopecks={safeBigIntFromKopecksText(job.receiptTotalKopecks)}
+													showKopecks
 													size="md"
 												/>
 												{canRetry && (
@@ -684,6 +685,7 @@ export const W18FiscalArmorWorkspace: React.FC<W18FiscalArmorWorkspaceProps> = (
 															<div className="text-[11px] text-[var(--ink-muted)]">Банк</div>
 															<DenteMoney
 																kopecks={safeBigIntFromKopecksText(row.grossKopecks)}
+																showKopecks
 																size="sm"
 															/>
 														</div>
@@ -692,6 +694,7 @@ export const W18FiscalArmorWorkspace: React.FC<W18FiscalArmorWorkspaceProps> = (
 																<div className="text-[11px] text-[var(--ink-muted)]">Касса</div>
 																<DenteMoney
 																	kopecks={safeBigIntFromKopecksText(row.crmAmountKopecks)}
+																	showKopecks
 																	size="sm"
 																/>
 															</div>
@@ -727,6 +730,7 @@ export const W18FiscalArmorWorkspace: React.FC<W18FiscalArmorWorkspaceProps> = (
 										<span>Кассовые смены (Z-отчёты):</span>
 										<DenteMoney
 											kopecks={safeBigIntFromKopecksText(clearingSummary.cashboxZReportTotalKopecks)}
+											showKopecks
 											size="sm"
 										/>
 									</div>
@@ -766,6 +770,7 @@ export const W18FiscalArmorWorkspace: React.FC<W18FiscalArmorWorkspaceProps> = (
 												<span>К получению</span>
 												<DenteMoney
 													kopecks={safeBigIntFromKopecksText(c.receivableKopecks)}
+													showKopecks
 													size="xs"
 													emphasize="positive"
 												/>
@@ -774,6 +779,7 @@ export const W18FiscalArmorWorkspace: React.FC<W18FiscalArmorWorkspaceProps> = (
 												<span>К зачёту</span>
 												<DenteMoney
 													kopecks={safeBigIntFromKopecksText(c.payableKopecks)}
+													showKopecks
 													size="xs"
 													emphasize="muted"
 												/>
@@ -782,6 +788,7 @@ export const W18FiscalArmorWorkspace: React.FC<W18FiscalArmorWorkspaceProps> = (
 												<span className="text-xs font-medium text-[var(--ink)]">Сальдо</span>
 												<DenteMoney
 													kopecks={net}
+													showKopecks
 													size="sm"
 													showSign
 													emphasize={net > 0n ? "positive" : net < 0n ? "debt" : "default"}
@@ -885,6 +892,7 @@ export const W18FiscalArmorWorkspace: React.FC<W18FiscalArmorWorkspaceProps> = (
 										</div>
 										<DenteMoney
 											kopecks={safeBigIntFromKopecksText(b.totalClearedKopecks)}
+											showKopecks
 											size="md"
 											emphasize="positive"
 										/>

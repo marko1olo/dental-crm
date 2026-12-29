@@ -227,7 +227,7 @@ describe("Cashier & 54-FZ Fiscal Inquisition: Zero-Mocks & Mandate 8e Compliance
 			html.includes("Внутренний гарантийный акт клиники") || html.includes("Гарантийный акт"),
 			"Must render internal warranty notice",
 		);
-		assert.ok(html.includes("0.00") || html.includes("0 ₽"), "Must render 0 ₽ amount");
+		assert.ok(html.includes("0,00") || html.includes("0.00"), "Must render 0,00 ₽ amount");
 	});
 
 	it("6. InvoiceCardItem: Renders context menu actions for 54-FZ receipt, split pay, and refund", () => {

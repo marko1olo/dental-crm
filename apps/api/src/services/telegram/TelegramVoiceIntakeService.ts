@@ -9,6 +9,7 @@
  * - Автоматическая привязка к карточке пациента, создание CITO задач при красных флагах.
  */
 
+import { escapeHtml } from "@dental/shared";
 import { createHash, randomUUID } from "node:crypto";
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -562,7 +563,7 @@ export class TelegramVoiceIntakeService {
 			"🎙️ <b>Голосовое сообщение принято и расшифровано!</b>",
 			"",
 			cleanedTranscript
-				? `📝 <i>«${cleanedTranscript}»</i>`
+				? `📝 <i>«${escapeHtml(cleanedTranscript)}»</i>`
 				: "<i>Аудиозапись прикреплена к вашей медицинской карточке.</i>",
 			"",
 		];
@@ -578,7 +579,7 @@ export class TelegramVoiceIntakeService {
 						case "bleeding": return "кровоточивость";
 						case "numbness": return "онемение";
 						case "difficulty_swallowing": return "трудность глотания";
-						default: return c;
+						default: return escapeHtml(c);
 					}
 				}).join(", "),
 			);

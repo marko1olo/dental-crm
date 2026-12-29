@@ -1,5 +1,5 @@
 import { and, asc, desc, eq, isNotNull, or } from "drizzle-orm";
-import { tomorrowDateKeyInTimeZone } from "@dental/shared";
+import { escapeHtml, tomorrowDateKeyInTimeZone } from "@dental/shared";
 import { onTenantTxCommit, withTenantWriteCtx } from "../../../db/rls.js";
 import {
 	clinics,
@@ -215,7 +215,7 @@ export class OnlineBookingPlugin implements BotPlugin {
 							text: [
 								"⚠️ <b>Выбранное время только что заняли</b>",
 								"",
-								`К сожалению, время ${timeStr} на ${dateStr} уже занято другим пациентом.`,
+								`Время ${escapeHtml(timeStr)} на ${escapeHtml(dateStr)} уже занято другим пациентом.`,
 								"Пожалуйста, выберите другое свободное окно:",
 							].join("\n"),
 							keyboard: {
@@ -231,7 +231,7 @@ export class OnlineBookingPlugin implements BotPlugin {
 
 					if ("blocked" in bookingResult && bookingResult.blocked) {
 						return {
-							text: `⚠️ ${bookingResult.message}`,
+							text: `⚠️ ${escapeHtml(bookingResult.message)}`,
 							actionExecuted: "booking_blocked",
 						};
 					}
@@ -325,7 +325,7 @@ export class OnlineBookingPlugin implements BotPlugin {
 					text: [
 						"📅 <b>Онлайн-запись на приём к врачу</b>",
 						"",
-						`На завтра (${targetDate.toLocaleDateString("ru-RU", { day: "numeric", month: "long", timeZone: clinicTimeZone })}) свободных окон у врача <b>${doctorName}</b> не осталось.`,
+						`На завтра (${targetDate.toLocaleDateString("ru-RU", { day: "numeric", month: "long", timeZone: clinicTimeZone })}) свободных окон у врача <b>${escapeHtml(doctorName)}</b> не осталось.`,
 						"",
 						"Вы можете выбрать другую дату или обратиться к администратору:",
 					].join("\n"),
@@ -357,7 +357,7 @@ export class OnlineBookingPlugin implements BotPlugin {
 					"📅 <b>Онлайн-запись на приём к врачу</b>",
 					"",
 					`Ближайшие свободные окна на завтра (${targetDate.toLocaleDateString("ru-RU", { day: "numeric", month: "long", timeZone: clinicTimeZone })}):`,
-					`👨‍⚕️ <b>Врач:</b> ${doctorName}`,
+					`👨‍⚕️ <b>Врач:</b> ${escapeHtml(doctorName)}`,
 					"",
 					"Выберите удобное время для визита нажатием на кнопку:",
 				].join("\n"),

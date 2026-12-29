@@ -97,12 +97,13 @@ export function DoctorShiftDetailSheet({
 									</div>
 									<div className="text-right">
 										<div className="doctor-wallet-visit-revenue">
-											<DenteMoney kopecks={rublesToKopecks(v.revenueRub)} size="xs" />
+											<DenteMoney kopecks={rublesToKopecks(v.revenueRub)} showKopecks size="xs" />
 										</div>
 										<div className="doctor-wallet-visit-earned inline-flex items-center gap-0.5">
 											<span>+</span>
 											<DenteMoney
 												kopecks={rublesToKopecks(visitEarned)}
+												showKopecks
 												size="xs"
 												emphasize="positive"
 												className="text-[var(--primary)]"
@@ -126,6 +127,7 @@ export function DoctorShiftDetailSheet({
 													rublesToKopecks(srv.priceRub),
 													Number.isFinite(srv.quantity) && srv.quantity > 0 ? srv.quantity : 0,
 												)}
+												showKopecks
 												size="xs"
 											/>
 										</span>
@@ -150,6 +152,7 @@ export function DoctorShiftDetailSheet({
 														0,
 													),
 												)}
+												showKopecks
 												size="xs"
 											/>
 										</span>
@@ -163,7 +166,7 @@ export function DoctorShiftDetailSheet({
 										</div>
 										<span className="doctor-wallet-service-price inline-flex items-center gap-0.5">
 											<span>−</span>
-											<DenteMoney kopecks={rublesToKopecks(visitLabRub)} size="xs" />
+											<DenteMoney kopecks={rublesToKopecks(visitLabRub)} showKopecks size="xs" />
 										</span>
 									</div>
 								)}

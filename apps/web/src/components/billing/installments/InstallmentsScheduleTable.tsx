@@ -87,14 +87,14 @@ export const InstallmentsScheduleTable: React.FC<InstallmentsScheduleTableProps>
 				key: "amount",
 				header: "Сумма",
 				align: "right",
-				render: (item) => <DenteMoney kopecks={item.amountKopecks} size="xs" className="font-bold" />,
+				render: (item) => <DenteMoney kopecks={item.amountKopecks} showKopecks size="xs" className="font-bold" />,
 			},
 			{
 				key: "paid",
 				header: "Оплачено",
 				align: "right",
 				render: (item) => (
-					<DenteMoney kopecks={item.paidKopecks} size="xs" emphasize="positive" className="font-bold" />
+					<DenteMoney kopecks={item.paidKopecks} showKopecks size="xs" emphasize="positive" className="font-bold" />
 				),
 			},
 			{
@@ -188,10 +188,10 @@ export const InstallmentsScheduleTable: React.FC<InstallmentsScheduleTableProps>
 							<div className="flex items-center justify-between gap-2 pt-1.5 border-t border-[var(--line)]">
 								<div className="flex items-center gap-3 text-xs">
 									<span className="inline-flex items-center gap-1 text-[var(--ink-muted)]">
-										Сумма: <DenteMoney kopecks={item.amountKopecks} size="xs" />
+										Сумма: <DenteMoney kopecks={item.amountKopecks} showKopecks size="xs" />
 									</span>
 									<span className="inline-flex items-center gap-1 text-[var(--ink-muted)]">
-										Опл.: <DenteMoney kopecks={item.paidKopecks} size="xs" emphasize="positive" />
+										Опл.: <DenteMoney kopecks={item.paidKopecks} showKopecks size="xs" emphasize="positive" />
 									</span>
 								</div>
 								{!meta.isPaid && (

@@ -272,6 +272,7 @@ export const AcquiringGatewayControlPanel: React.FC<
 						</span>
 						<DenteMoney
 							kopecks={BigInt(String(paymentStatus.paidKopecks))}
+							showKopecks
 							size="sm"
 						/>
 					</div>

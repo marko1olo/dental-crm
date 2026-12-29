@@ -4,7 +4,7 @@
  * Layer 0: Clinical standards and price catalogs for dental triage.
  */
 
-import { and, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import { kopecksToWholeRubles, kopecksToRubles } from "@dental/shared";
 import { withTenantReadCtx } from "../../../db/rls.js";
 import { serviceCatalogItems } from "../../../db/schema.js";
@@ -73,8 +73,9 @@ function kopecksToDisplayRub(kopecks: number | null): number | null {
 	return kopecksToRubles(kopecks);
 }
 
-function pickExactServiceByCodes(
+export function pickExactServiceByCodes(
 	rows: readonly {
+		id?: string | null | undefined;
 		code: string | null;
 		order804nCode: string | null;
 		title: string;
@@ -84,17 +85,28 @@ function pickExactServiceByCodes(
 ): TriageLivePriceEntry | undefined {
 	for (const targetCode of codes) {
 		const normTarget = targetCode.trim().toUpperCase();
-		const exact = rows.find((r) => {
+		const matches = rows.filter((r) => {
 			const c1 = (r.order804nCode ?? "").trim().toUpperCase();
 			const c2 = (r.code ?? "").trim().toUpperCase();
 			return c1 === normTarget || c2 === normTarget;
 		});
-		if (exact) {
-			return {
-				priceKopecks: exact.priceKopecks,
-				title: exact.title,
-				order804nCode: (exact.order804nCode || exact.code || "").trim() || undefined,
-			};
+		if (matches.length > 0) {
+			matches.sort((a, b) => {
+				if (a.priceKopecks !== b.priceKopecks) return a.priceKopecks - b.priceKopecks;
+				const titleCmp = a.title.localeCompare(b.title, "ru");
+				if (titleCmp !== 0) return titleCmp;
+				const codeCmp = (a.code ?? "").localeCompare(b.code ?? "");
+				if (codeCmp !== 0) return codeCmp;
+				return (a.id ?? "").localeCompare(b.id ?? "");
+			});
+			const exact = matches[0];
+			if (exact) {
+				return {
+					priceKopecks: exact.priceKopecks,
+					title: exact.title,
+					order804nCode: (exact.order804nCode || exact.code || "").trim() || undefined,
+				};
+			}
 		}
 	}
 	return undefined;
@@ -114,6 +126,7 @@ export async function loadTriageLivePriceOverrides(
 		const rows = await withTenantReadCtx(organizationId, async (tx) =>
 			tx
 				.select({
+					id: serviceCatalogItems.id,
 					code: serviceCatalogItems.code,
 					order804nCode: serviceCatalogItems.order804nCode,
 					title: serviceCatalogItems.title,
@@ -126,6 +139,12 @@ export async function loadTriageLivePriceOverrides(
 						eq(serviceCatalogItems.organizationId, organizationId),
 						eq(serviceCatalogItems.isActive, true),
 					),
+				)
+				.orderBy(
+					asc(serviceCatalogItems.basePriceKopecks),
+					asc(serviceCatalogItems.priceKopecks),
+					asc(serviceCatalogItems.title),
+					asc(serviceCatalogItems.id),
 				),
 		);
 
@@ -134,6 +153,7 @@ export async function loadTriageLivePriceOverrides(
 				const kop = toSafePositiveKopecks(row.basePriceKopecks, row.priceKopecks);
 				if (kop === null) return null;
 				return {
+					id: row.id,
 					code: row.code,
 					order804nCode: row.order804nCode,
 					title: row.title,

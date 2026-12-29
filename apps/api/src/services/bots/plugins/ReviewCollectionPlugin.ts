@@ -1,5 +1,5 @@
 import { and, eq, inArray } from "drizzle-orm";
-import { resolveValidIanaTimeZone } from "@dental/shared";
+import { escapeHtml, resolveValidIanaTimeZone } from "@dental/shared";
 import { DEFAULT_CLINIC_TIMEZONE, formatInClinicTz } from "@dental/shared/time/clinicTime";
 import { onTenantTxCommit, withTenantReadCtx, withTenantWriteCtx } from "../../../db/rls.js";
 import {
@@ -433,9 +433,10 @@ export class ReviewCollectionPlugin implements BotPlugin {
 		]);
 
 		const hasExternalLinks = linkDescriptions.length > 0;
+		const safeClinicName = escapeHtml(clinicName);
 		const lines = hasExternalLinks
 			? [
-					`🌟 <b>Спасибо, что доверяете заботу о вашей улыбке ${clinicName}!</b>`,
+					`🌟 <b>Спасибо, что доверяете заботу о вашей улыбке ${safeClinicName}!</b>`,
 					"",
 					"Для наших докторов лучшая награда — видеть вас здоровыми и счастливыми.",
 					"Пожалуйста, уделите 1 минуту и поделитесь вашими впечатлениями на одной из площадок:",
@@ -445,7 +446,7 @@ export class ReviewCollectionPlugin implements BotPlugin {
 					"Ваш отзыв помогает другим пациентам преодолеть страх и получить качественное лечение! ❤️",
 				]
 			: [
-					`🌟 <b>Спасибо за высокую оценку и доверие ${clinicName}!</b>`,
+					`🌟 <b>Спасибо за высокую оценку и доверие ${safeClinicName}!</b>`,
 					"",
 					"Нам очень приятно получать тёплые слова о работе команды. Если хотите добавить комментарий для врача, напишите его прямо сюда!",
 				];
@@ -465,7 +466,7 @@ export class ReviewCollectionPlugin implements BotPlugin {
 	 * Генерация 1–5★ NPS приглашения при переводе визита в статус completed в CRM.
 	 */
 	static createCompletedVisitReviewInvitation(_clinicName: string, doctorName?: string): BotReply {
-		const docGreeting = doctorName ? ` у доктора ${doctorName}` : "";
+		const docGreeting = doctorName ? ` у доктора ${escapeHtml(doctorName)}` : "";
 		return {
 			text: [
 				`👋 Надеемся, ваш сегодняшний визит${docGreeting} прошёл комфортно и безболезненно!`,

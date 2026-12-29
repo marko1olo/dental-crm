@@ -1,5 +1,6 @@
 import {
 	MAX_SAFE_RUB_ABS,
+	escapeHtml,
 	formatKopecksWholeRubRu,
 	kopecksToRub,
 	kopecksToRubles,
@@ -208,8 +209,8 @@ export function parseTeethNumbers(
  * Экран 1: Приветственный бережный follow-up через 48 часов после сметы.
  */
 export function getPlanCloserRootScreen(plan: PendingTreatmentPlanSummary): CloserScreenResult {
-	const teethList = plan.teeth.length > 0 ? plan.teeth.join(", ") : null;
-	const doctorDisplayName = plan.doctorName.trim();
+	const teethList = plan.teeth.length > 0 ? escapeHtml(plan.teeth.join(", ")) : null;
+	const doctorDisplayName = escapeHtml(plan.doctorName.trim());
 	const totalKopecks = plan.totalPriceKopecks ?? rubToKopecks(plan.totalPriceRub);
 	const totalFormatted = formatRub(kopecksToRubles(totalKopecks));
 	const isSolo = Boolean(plan.isSoloDoctor);
@@ -227,7 +228,7 @@ export function getPlanCloserRootScreen(plan: PendingTreatmentPlanSummary): Clos
 		: "• оставили связь с куратором, который поможет с графиком и ответит на вопросы.";
 
 	const greetingLine = plan.patientName.trim()
-		? `Здравствуйте, <b>${plan.patientName.trim()}</b>!`
+		? `Здравствуйте, <b>${escapeHtml(plan.patientName.trim())}</b>!`
 		: "Здравствуйте!";
 
 	const text = [
@@ -257,7 +258,7 @@ export function getPlanCloserRootScreen(plan: PendingTreatmentPlanSummary): Clos
  * Экран 2: Разбор клинических этапов плана с прозрачными суммами.
  */
 export function getPlanStagesScreen(plan: PendingTreatmentPlanSummary): CloserScreenResult {
-	const teethList = plan.teeth.length > 0 ? plan.teeth.join(", ") : null;
+	const teethList = plan.teeth.length > 0 ? escapeHtml(plan.teeth.join(", ")) : null;
 	const totalKopecks = plan.totalPriceKopecks ?? rubToKopecks(plan.totalPriceRub);
 	const totalFormatted = formatRub(kopecksToRubles(totalKopecks));
 	const isSolo = Boolean(plan.isSoloDoctor);
@@ -267,15 +268,15 @@ export function getPlanStagesScreen(plan: PendingTreatmentPlanSummary): CloserSc
 			st.priceKopecks !== undefined ? kopecksToRubles(st.priceKopecks) : st.priceRub,
 		);
 		return [
-			`<b>Этап ${st.stageIndex}: ${st.name}</b> (${priceFormatted} ₽)`,
-			`<i>${st.description}</i>`,
+			`<b>Этап ${st.stageIndex}: ${escapeHtml(st.name)}</b> (${priceFormatted} ₽)`,
+			`<i>${escapeHtml(st.description)}</i>`,
 		].join("\n");
 	});
 
 	const text = [
 		"📋 <b>Поэтапный план лечения под ключ</b>",
-		...(plan.patientName.trim() ? [`Пациент: <b>${plan.patientName.trim()}</b>`] : []),
-		...(plan.doctorName.trim() ? [`Врач: <b>${plan.doctorName.trim()}</b>`] : []),
+		...(plan.patientName.trim() ? [`Пациент: <b>${escapeHtml(plan.patientName.trim())}</b>`] : []),
+		...(plan.doctorName.trim() ? [`Врач: <b>${escapeHtml(plan.doctorName.trim())}</b>`] : []),
 		...(teethList ? [`Позиции: <b>${teethList}</b>`] : []),
 		"",
 		...stagesLines,
@@ -322,9 +323,9 @@ export function getInstallmentCalcScreen(
 	);
 
 	const text = [
-		`🏦 <b>Беспроцентная рассрочка 0% (${option.bankNameRu})</b>`,
+		`🏦 <b>Беспроцентная рассрочка 0% (${escapeHtml(option.bankNameRu)})</b>`,
 		"",
-		`План лечения: <b>${planTitle}</b>`,
+		`План лечения: <b>${escapeHtml(planTitle)}</b>`,
 		`Общая стоимость: <b>${totalFormatted} ₽</b>`,
 		"",
 		`💳 <b>Выбран срок: ${selectedMonths} месяцев (0-0-${selectedMonths})</b>`,
@@ -367,7 +368,7 @@ export function getInstallmentSubmittedScreen(
 	const totalFormatted = formatRub(kopecksToRubles(totalKopecks));
 	const parts = splitKopecks(totalKopecks, Math.max(1, months));
 	const monthlyAmount = formatRub(kopecksToRub(parts[0] ?? 0));
-	const clinicLabel = plan.clinicName?.trim() || "клиники";
+	const clinicLabel = escapeHtml(plan.clinicName?.trim() || "клиники");
 	const isSolo = Boolean(plan.isSoloDoctor);
 
 	const text = [
@@ -396,7 +397,7 @@ export function getInstallmentSubmittedScreen(
  * Экран 5: Меню отработки частых клинических и финансовых возражений.
  */
 export function getObjectionsRootScreen(plan: PendingTreatmentPlanSummary): CloserScreenResult {
-	const clinicLabel = plan.clinicName?.trim() || "нашей клинике";
+	const clinicLabel = escapeHtml(plan.clinicName?.trim() || "нашей клинике");
 	const text = [
 		"💬 <b>Вопросы и сомнения перед началом лечения</b>",
 		"",
@@ -413,7 +414,7 @@ export function getObjectionsRootScreen(plan: PendingTreatmentPlanSummary): Clos
  * Экран 6: Отработка возражения «Страшно / боюсь боли».
  */
 export function getObjectionFearScreen(plan: PendingTreatmentPlanSummary): CloserScreenResult {
-	const clinicLabel = plan.clinicName?.trim() || "клинике";
+	const clinicLabel = escapeHtml(plan.clinicName?.trim() || "клинике");
 	const text = [
 		"😰 <b>Мы понимаем ваш страх — это абсолютно нормально!</b>",
 		"",
@@ -477,7 +478,7 @@ export function getObjectionCostScreen(plan: PendingTreatmentPlanSummary): Close
  * Экран 8: Отработка возражения «Хочу посоветоваться с семьей».
  */
 export function getObjectionFamilyScreen(plan: PendingTreatmentPlanSummary): CloserScreenResult {
-	const clinicLabel = plan.clinicName?.trim() || "клиники";
+	const clinicLabel = escapeHtml(plan.clinicName?.trim() || "клиники");
 	const isSolo = Boolean(plan.isSoloDoctor);
 	const text = [
 		"👨‍👩‍👧 <b>Правильно, что хотите обсудить план с близкими</b>",
@@ -528,15 +529,15 @@ export function getObjectionDelayScreen(plan: PendingTreatmentPlanSummary): Clos
  */
 export function getCuratorCallBookedScreen(plan: PendingTreatmentPlanSummary): CloserScreenResult {
 	const planTitle = sanitizePlanTitleForMessenger(plan.title || plan.name);
-	const clinicLabel = plan.clinicName?.trim() || "клиники";
+	const clinicLabel = escapeHtml(plan.clinicName?.trim() || "клиники");
 	const isSolo = Boolean(plan.isSoloDoctor);
 	const text = [
 		isSolo
 			? "📞 <b>Запрос на обратный звонок принят!</b>"
 			: "📞 <b>Звонок куратора заботы забронирован!</b>",
 		"",
-		...(plan.patientName.trim() ? [`Пациент: <b>${plan.patientName.trim()}</b>`] : []),
-		`План лечения: <b>${planTitle}</b>`,
+		...(plan.patientName.trim() ? [`Пациент: <b>${escapeHtml(plan.patientName.trim())}</b>`] : []),
+		`План лечения: <b>${escapeHtml(planTitle)}</b>`,
 		"",
 		isSolo
 			? `Администратор или врач ${clinicLabel} напишет или позвонит в ближайшее рабочее время.`

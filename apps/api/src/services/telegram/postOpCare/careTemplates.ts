@@ -5,6 +5,7 @@
  * для пайплайна послеоперационного теле-мониторинга DENTE.
  */
 
+import { escapeHtml } from "@dental/shared";
 import type {
 	TelegramInlineKeyboard,
 	TriageScreenResult,
@@ -36,7 +37,7 @@ export function isComplexSurgery(servicesOrTitle: string | string[]): boolean {
  * Экран: Через 3 часа после операции.
  */
 export function get3HoursScreen(surgeryTitle?: string): TriageScreenResult {
-	const titleStr = surgeryTitle ? ` (${surgeryTitle})` : "";
+	const titleStr = surgeryTitle ? ` (${escapeHtml(surgeryTitle)})` : "";
 	const text = [
 		`👨‍⚕️ <b>Контроль самочувствия через 3 часа после операции${titleStr}</b>`,
 		"",
@@ -90,7 +91,7 @@ export function get3HoursScreen(surgeryTitle?: string): TriageScreenResult {
  * Экран: День 1 (контроль отёка, температуры, шкала боли 1-5).
  */
 export function getDay1Screen(surgeryTitle?: string): TriageScreenResult {
-	const titleStr = surgeryTitle ? ` (${surgeryTitle})` : "";
+	const titleStr = surgeryTitle ? ` (${escapeHtml(surgeryTitle)})` : "";
 	const text = [
 		`☀️ <b>День 1 после операции${titleStr}: контроль восстановления</b>`,
 		"",
@@ -131,7 +132,7 @@ export function getDay1Screen(surgeryTitle?: string): TriageScreenResult {
  * Экран: День 3 (пик отёка, тревожная кнопка).
  */
 export function getDay3Screen(surgeryTitle?: string): TriageScreenResult {
-	const titleStr = surgeryTitle ? ` (${surgeryTitle})` : "";
+	const titleStr = surgeryTitle ? ` (${escapeHtml(surgeryTitle)})` : "";
 	const text = [
 		`🧊 <b>День 3 после операции${titleStr}: пик естественного отёка</b>`,
 		"",
@@ -186,7 +187,7 @@ export function getDay3Screen(surgeryTitle?: string): TriageScreenResult {
  * Экран: День 7 (снятие швов и контрольный осмотр).
  */
 export function getDay7Screen(surgeryTitle?: string): TriageScreenResult {
-	const titleStr = surgeryTitle ? ` (${surgeryTitle})` : "";
+	const titleStr = surgeryTitle ? ` (${escapeHtml(surgeryTitle)})` : "";
 	const text = [
 		`🧵 <b>День 7 после вмешательства${titleStr}: снятие швов</b>`,
 		"",

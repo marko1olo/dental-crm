@@ -1,3 +1,4 @@
+import { escapeHtml } from "@dental/shared";
 import { and, desc, eq, isNotNull, notInArray, or, sql } from "drizzle-orm";
 import { onTenantTxCommit, withTenantWriteCtx } from "../../../db/rls.js";
 import {
@@ -298,7 +299,7 @@ export class ServiceReminderPlugin implements BotPlugin {
 						"",
 						`📅 <b>Дата:</b> ${formattedDate}`,
 						`⏰ <b>Время:</b> ${formattedTime}`,
-						`👨‍⚕️ <b>Врач:</b> ${existingApp.doctorName || "Ваш лечащий врач"}`,
+						`👨‍⚕️ <b>Врач:</b> ${escapeHtml(existingApp.doctorName || "Ваш лечащий врач")}`,
 						"",
 						"Кабинет и стерильный инструментарий зарезервированы. Ждём вас в клинике за 5–10 минут до начала визита!",
 					].join("\n"),
@@ -408,12 +409,12 @@ export class ServiceReminderPlugin implements BotPlugin {
 		const hourPrefix = params.leadHours === 24 ? "завтра" : "сегодня через 2 часа";
 		return {
 			text: [
-				`👋 Здравствуйте, <b>${params.patientName}</b>!`,
+				`👋 Здравствуйте, <b>${escapeHtml(params.patientName)}</b>!`,
 				"",
 				`Напоминаем, что вы записаны на стоматологический приём ${hourPrefix}:`,
-				`📅 <b>Дата:</b> ${params.dateFormatted}`,
-				`⏰ <b>Время:</b> ${params.timeFormatted}`,
-				`👨‍⚕️ <b>Врач:</b> ${params.doctorName}`,
+				`📅 <b>Дата:</b> ${escapeHtml(params.dateFormatted)}`,
+				`⏰ <b>Время:</b> ${escapeHtml(params.timeFormatted)}`,
+				`👨‍⚕️ <b>Врач:</b> ${escapeHtml(params.doctorName)}`,
 				"",
 				"Пожалуйста, подтвердите ваш визит нажатием кнопки ниже, чтобы доктор зарезервировал время кабинета:",
 			].join("\n"),

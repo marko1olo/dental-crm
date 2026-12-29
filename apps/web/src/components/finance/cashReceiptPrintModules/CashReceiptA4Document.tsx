@@ -1,5 +1,5 @@
 import React from "react";
-import { rublesToKopecks } from "@dental/shared";
+import { formatKopecksToRub, rublesToKopecks } from "@dental/shared";
 import { DenteMoney, DenteVirtualTable, type DenteVirtualColumn } from "../../ui";
 import type { FiscalReceipt54FzResult } from "../fiscalReceiptEngine.js";
 
@@ -40,13 +40,13 @@ const RECEIPT_COLUMNS: readonly DenteVirtualColumn<ReceiptItemRow>[] = [
 		key: "unitPrice",
 		header: "Цена",
 		align: "right",
-		render: (item) => <DenteMoney kopecks={rublesToKopecks(item.unitPriceRub)} size="xs" />,
+		render: (item) => <DenteMoney kopecks={rublesToKopecks(item.unitPriceRub)} showKopecks size="xs" />,
 	},
 	{
 		key: "amount",
 		header: "Сумма",
 		align: "right",
-		render: (item) => <DenteMoney kopecks={rublesToKopecks(item.amountRub)} size="xs" />,
+		render: (item) => <DenteMoney kopecks={rublesToKopecks(item.amountRub)} showKopecks size="xs" />,
 	},
 ];
 
@@ -120,7 +120,7 @@ export const CashReceiptA4Document: React.FC<CashReceiptA4DocumentProps> = ({
 					<div className="p-2.5 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] space-y-1 text-xs">
 						<div className="flex items-start justify-between gap-2">
 							<span className="font-medium text-[var(--ink)]">{item.name}</span>
-							<DenteMoney kopecks={rublesToKopecks(item.amountRub)} size="xs" />
+							<DenteMoney kopecks={rublesToKopecks(item.amountRub)} showKopecks size="xs" />
 						</div>
 						<div className="text-[var(--muted)] font-mono">
 							{item.code804n} · {item.quantity} шт.
@@ -132,7 +132,7 @@ export const CashReceiptA4Document: React.FC<CashReceiptA4DocumentProps> = ({
 			<div className="border-t-2 border-[var(--line)] pt-3 space-y-1.5">
 				<div className="flex justify-between items-baseline text-base font-extrabold text-[var(--ink)]">
 					<span>Итого к оплате:</span>
-					<DenteMoney kopecks={rublesToKopecks(effectiveReceipt.totalRub)} size="md" emphasize="positive" />
+					<DenteMoney kopecks={rublesToKopecks(effectiveReceipt.totalRub)} showKopecks size="md" emphasize="positive" />
 				</div>
 				<div className="flex justify-between text-xs text-[var(--muted)]">
 					<span>Способ расчета:</span>
@@ -140,11 +140,11 @@ export const CashReceiptA4Document: React.FC<CashReceiptA4DocumentProps> = ({
 						{effectiveReceipt.isWarrantyZeroAct
 							? "Безвозмездное гарантийное обслуживание (скидка 100%)"
 							: effectiveReceipt.payments.cardRub > 0
-								? `Банковская карта (${effectiveReceipt.payments.cardRub.toLocaleString("ru-RU")} ₽)`
+								? `Банковская карта (${formatKopecksToRub(rublesToKopecks(effectiveReceipt.payments.cardRub))})`
 								: effectiveReceipt.payments.cashRub > 0
-									? `Наличные (${effectiveReceipt.payments.cashRub.toLocaleString("ru-RU")} ₽)`
+									? `Наличные (${formatKopecksToRub(rublesToKopecks(effectiveReceipt.payments.cashRub))})`
 									: effectiveReceipt.payments.sbpRub > 0
-										? `СБП QR (${effectiveReceipt.payments.sbpRub.toLocaleString("ru-RU")} ₽)`
+										? `СБП QR (${formatKopecksToRub(rublesToKopecks(effectiveReceipt.payments.sbpRub))})`
 										: "Безналичный расчет"}
 					</span>
 				</div>

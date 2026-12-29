@@ -23,7 +23,7 @@ export const CashReceiptModalFooter: React.FC<CashReceiptModalFooterProps> = ({
 		<div className="flex items-center justify-between w-full gap-3 flex-wrap">
 			<div className="text-xs text-[var(--muted)] flex items-center gap-1.5 font-mono">
 				<span>Итого:</span>
-				<DenteMoney kopecks={rublesToKopecks(effectiveReceipt.totalRub)} size="sm" />
+				<DenteMoney kopecks={rublesToKopecks(effectiveReceipt.totalRub)} showKopecks size="sm" />
 			</div>
 
 			<div className="flex items-center gap-2">
