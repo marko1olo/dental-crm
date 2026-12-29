@@ -14,7 +14,9 @@ import {
 import {
 	calculateDoctorRebookingPercent,
 	extractDepartmentPlansKopecks,
+	parseStrictBigIntKopecks,
 	queryExecutiveDepartmentsAndDoctors,
+	toSafeKopecksNumber,
 } from "./executiveDoctorsQuery.js";
 
 describe("extractDepartmentPlansKopecks", () => {
@@ -91,6 +93,27 @@ describe("extractDepartmentPlansKopecks", () => {
 			{ therapy: 2_000_000, orthodontics: 750_000 },
 			"Если departmentPlansKopecks отсутствует или повреждён (массив), должен применяться departmentPlans",
 		);
+	});
+});
+
+describe("parseStrictBigIntKopecks & toSafeKopecksNumber", () => {
+	it("сохраняет точность bigint > 2^53 - 1 и отвергает потерю точности при преобразовании в number", () => {
+		const beyondMaxSafe = "9007199254740993";
+		const parsed = parseStrictBigIntKopecks(beyondMaxSafe, "dept.revenueKopecks");
+		assert.equal(parsed, 9007199254740993n);
+		assert.equal(parseStrictBigIntKopecks(9007199254740993n, "dept.revenueKopecks"), 9007199254740993n);
+		assert.equal(parseStrictBigIntKopecks(125_000, "dept.revenueKopecks"), 125_000n);
+		assert.equal(toSafeKopecksNumber(125_000n, "dept.revenueKopecks"), 125_000);
+		assert.throws(() => toSafeKopecksNumber(parsed, "dept.revenueKopecks"), RangeError);
+	});
+
+	it("отвергает null, undefined, пустую/битую строку, NaN и unsafe integer вместо тихого || 0", () => {
+		for (const bad of [null, undefined, "", "   ", "abc", "12.5", {}]) {
+			assert.throws(() => parseStrictBigIntKopecks(bad, "test.field"), TypeError);
+		}
+		for (const badNum of [Number.NaN, Number.POSITIVE_INFINITY, 12.5, Number.MAX_SAFE_INTEGER + 1]) {
+			assert.throws(() => parseStrictBigIntKopecks(badNum, "test.field"), RangeError);
+		}
 	});
 });
 

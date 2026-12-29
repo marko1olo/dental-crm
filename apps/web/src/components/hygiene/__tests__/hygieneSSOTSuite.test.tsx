@@ -22,6 +22,7 @@ import {
 	CLEANING_PROTOCOLS,
 	HOME_CARE_PLANS,
 	buildHygieneHomeCareMemoHtml,
+	deductWarehouseHygieneConsumables,
 	dispatchHygieneInvoiceAndServices,
 	commitHygieneVisitProtocol,
 } from "../hygieneCatalogData";
@@ -175,6 +176,65 @@ describe("Red Team Hygiene SSOT Suite — Professional Hygiene & OHI-S Studio", 
 			} finally {
 				unsubInvoice();
 				unsubEstimate();
+			}
+		});
+
+		it("deductWarehouseHygieneConsumables uses relative API client without 127.0.0.1:4100, phantom Терапевт, or ?? 5 count", async () => {
+			const originalFetch = globalThis.fetch;
+			let capturedUrl = "";
+			let capturedBody = "";
+			let emittedDetail: unknown = null;
+			const unsub = onClinicEvent("inventory:updated", (detail) => {
+				emittedDetail = detail;
+			});
+
+			globalThis.fetch = (async (input, init) => {
+				capturedUrl = String(input);
+				capturedBody = typeof init?.body === "string" ? init.body : "";
+				return new Response(JSON.stringify({ success: true, data: { isOverdraft: false } }), {
+					status: 200,
+					headers: { "Content-Type": "application/json" },
+				});
+			}) as typeof fetch;
+
+			const originalWindow = globalThis.window;
+			const hadWindow = Object.prototype.hasOwnProperty.call(globalThis, "window");
+			if (typeof globalThis.window === "undefined") {
+				Object.defineProperty(globalThis, "window", {
+					value: new EventTarget(),
+					configurable: true,
+					writable: true,
+				});
+			}
+			try {
+				const ok = await deductWarehouseHygieneConsumables({
+					organizationId: "org-hygiene-test",
+					visitId: "visit-1",
+					protocolTitle: "Комплекс",
+				});
+				assert.equal(ok, true);
+				assert.equal(capturedUrl, "/api/inventory/org-hygiene-test/quick-writeoff-visit-bundle");
+				assert.equal(capturedUrl.includes("127.0.0.1:4100"), false);
+				assert.equal(capturedBody.includes("Терапевт"), false, "Must not invent phantom doctor role Терапевт");
+				assert.equal(capturedBody.includes('"visitType":"hygiene"'), true);
+				assert.ok(emittedDetail !== null && typeof emittedDetail === "object", "Must emit inventory:updated event");
+				assert.equal(
+					"deductedItems" in emittedDetail,
+					false,
+					"Must not invent deductedItems when response omits it",
+				);
+			} finally {
+				unsub();
+				globalThis.fetch = originalFetch;
+				if (!hadWindow) {
+					delete (globalThis as { window?: unknown }).window;
+				} else {
+					Object.defineProperty(globalThis, "window", {
+						value: originalWindow,
+						configurable: true,
+						writable: true,
+					});
+				}
 			}
 		});
 

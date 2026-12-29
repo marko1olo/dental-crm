@@ -37,6 +37,47 @@ const EXECUTIVE_DEPARTMENT_KEYS = [
 	"pediatric",
 ] as const satisfies readonly ExecutiveDepartmentKey[];
 
+const PLAN_UPLIFT_BPS = 11500n;
+const BPS_DENOMINATOR = 10000n;
+const PERCENT_MULTIPLIER = 100n;
+const MAX_SAFE_KOPECKS_BIGINT = BigInt(Number.MAX_SAFE_INTEGER);
+const MIN_SAFE_KOPECKS_BIGINT = BigInt(Number.MIN_SAFE_INTEGER);
+
+/**
+ * Строгий парсер BIGINT-значения копеек из PostgreSQL/Drizzle без тихого `|| 0`
+ * и без потери точности > 2^53 - 1 на промежуточных суммах.
+ */
+export function parseStrictBigIntKopecks(value: unknown, fieldLabel: string): bigint {
+	if (typeof value === "bigint") {
+		return value;
+	}
+	if (typeof value === "number") {
+		if (!Number.isFinite(value) || !Number.isSafeInteger(value)) {
+			throw new RangeError(`Недопустимое значение копеек для поля «${fieldLabel}»: ${String(value)}`);
+		}
+		return BigInt(value);
+	}
+	if (typeof value === "string") {
+		const trimmed = value.trim();
+		if (!/^-?\d+$/.test(trimmed)) {
+			throw new TypeError(`Некорректная строка копеек для поля «${fieldLabel}»: «${value}»`);
+		}
+		return BigInt(trimmed);
+	}
+	throw new TypeError(`Ожидалось целое значение копеек для поля «${fieldLabel}», получено: ${String(value)}`);
+}
+
+/**
+ * Проверяет, что BigInt-сумма копеек помещается в безопасный диапазон JS number,
+ * иначе бросает RangeError вместо молчаливого округления.
+ */
+export function toSafeKopecksNumber(value: bigint, fieldLabel: string): number {
+	if (value > MAX_SAFE_KOPECKS_BIGINT || value < MIN_SAFE_KOPECKS_BIGINT) {
+		throw new RangeError(`Переполнение безопасного диапазона копеек (> 2^53) для поля «${fieldLabel}»: ${value.toString(10)}`);
+	}
+	return Number(value);
+}
+
 /**
  * Извлекает положительные конечные плановые значения выручки отделений (в копейках)
  * из `organizations.clinicSchedule` без слепых приведений типов и с защитой от NaN/Infinity.
@@ -126,7 +167,7 @@ export async function queryExecutiveDepartmentsAndDoctors(
 			.select({
 				category: serviceCatalogItems.category,
 				specialty: serviceCatalogItems.specialty,
-				revenueKopecks: sql<number>`coalesce(sum(${itemNetKopecksExpr}), 0)::bigint`,
+				revenueKopecks: sql<string | bigint>`coalesce(sum(${itemNetKopecksExpr}), 0)::bigint`,
 				visitsCount: sql<number>`count(distinct ${treatmentItems.visitId})::int`,
 				patientsCount: sql<number>`count(distinct ${treatmentItems.patientId})::int`,
 			})
@@ -148,13 +189,13 @@ export async function queryExecutiveDepartmentsAndDoctors(
 
 	const deptMap: Record<
 		ExecutiveDepartmentKey,
-		{ factRevenueKop: number; visits: number; patients: number }
+		{ factRevenueKop: bigint; visits: number; patients: number }
 	> = {
-		therapy: { factRevenueKop: 0, visits: 0, patients: 0 },
-		orthopedics: { factRevenueKop: 0, visits: 0, patients: 0 },
-		surgery_implantation: { factRevenueKop: 0, visits: 0, patients: 0 },
-		orthodontics: { factRevenueKop: 0, visits: 0, patients: 0 },
-		pediatric: { factRevenueKop: 0, visits: 0, patients: 0 },
+		therapy: { factRevenueKop: 0n, visits: 0, patients: 0 },
+		orthopedics: { factRevenueKop: 0n, visits: 0, patients: 0 },
+		surgery_implantation: { factRevenueKop: 0n, visits: 0, patients: 0 },
+		orthodontics: { factRevenueKop: 0n, visits: 0, patients: 0 },
+		pediatric: { factRevenueKop: 0n, visits: 0, patients: 0 },
 	};
 
 	for (const row of departmentRows) {
@@ -173,10 +214,10 @@ export async function queryExecutiveDepartmentsAndDoctors(
 			key = "therapy";
 		}
 
-		const revKop = Number(row.revenueKopecks || 0);
+		const revKop = parseStrictBigIntKopecks(row.revenueKopecks, `department.${key}.revenueKopecks`);
 		deptMap[key].factRevenueKop += revKop;
-		deptMap[key].visits += Number(row.visitsCount || 0);
-		deptMap[key].patients += Number(row.patientsCount || 0);
+		deptMap[key].visits += Number(row.visitsCount ?? 0);
+		deptMap[key].patients += Number(row.patientsCount ?? 0);
 	}
 
 	// 1b. Честный целевой расчет плана отделений: из настроек клиники или по рабочим часам врачей
@@ -245,29 +286,29 @@ export async function queryExecutiveDepartmentsAndDoctors(
 	};
 
 	const rawDepartments = EXECUTIVE_DEPARTMENT_KEYS.map((departmentKey) => {
-		const factKop = deptMap[departmentKey].factRevenueKop;
+		const factKopBig = deptMap[departmentKey].factRevenueKop;
 		const customPlan = customPlans[departmentKey];
-		let planKop: number;
+		let planKopBig: bigint;
 
 		if (customPlan !== undefined) {
-			planKop = customPlan;
+			planKopBig = BigInt(customPlan);
 		} else {
 			const occupiedMins = deptOccupiedMinutes[departmentKey];
 			if (occupiedMins > 0) {
 				const hours = occupiedMins / 60;
-				planKop = Math.round(hours * HOURLY_TARGET_KOPECKS[departmentKey]);
-			} else if (factKop > 0) {
+				planKopBig = BigInt(Math.round(hours * HOURLY_TARGET_KOPECKS[departmentKey]));
+			} else if (factKopBig > 0n) {
 				// Честный ориентир целевого плана (+15% от факта) при отсутствии явного расписания смен
-				planKop = Number((BigInt(factKop) * 115n) / 100n);
+				planKopBig = (factKopBig * PLAN_UPLIFT_BPS) / BPS_DENOMINATOR;
 			} else {
-				planKop = 0;
+				planKopBig = 0n;
 			}
 		}
 
 		return {
 			departmentKey,
-			planRevenueKopecks: planKop,
-			factRevenueKopecks: factKop,
+			planRevenueKopecks: toSafeKopecksNumber(planKopBig, `department.${departmentKey}.planRevenueKopecks`),
+			factRevenueKopecks: toSafeKopecksNumber(factKopBig, `department.${departmentKey}.factRevenueKopecks`),
 			completedVisitsCount: deptMap[departmentKey].visits,
 			uniquePatientsCount: deptMap[departmentKey].patients,
 		};
@@ -390,7 +431,7 @@ export async function queryExecutiveDepartmentsAndDoctors(
 		.groupBy(a1.doctorUserId)
 		.as("drb");
 
-	const doctorRevenueExpr = sql<number>`coalesce(${doctorRevenueSubquery.revenueKopecks}, 0)::bigint`;
+	const doctorRevenueExpr = sql<string | bigint>`coalesce(${doctorRevenueSubquery.revenueKopecks}, 0)::bigint`;
 	const doctorStats = await tx
 		.select({
 			doctorUserId: users.id,
@@ -422,15 +463,22 @@ export async function queryExecutiveDepartmentsAndDoctors(
 	const topDoctors: ExecutiveTopDoctorItem[] = doctorStats
 		.filter((d): d is typeof d & { doctorUserId: string } => typeof d.doctorUserId === "string" && d.doctorUserId.length > 0)
 		.map((d, idx) => {
-			const revKop = Math.round(Number(d.revenueKopecks || 0));
-			const visitsCount = Number(d.completedCount || d.appointmentsCount || 0);
-			const totalAppts = Number(d.appointmentsCount || 0);
+			const revKopBig = parseStrictBigIntKopecks(d.revenueKopecks, `topDoctor.${d.doctorUserId}.revenueKopecks`);
+			const revKop = toSafeKopecksNumber(revKopBig, `topDoctor.${d.doctorUserId}.revenueKopecks`);
+			const visitsCount = Number(d.completedCount ?? d.appointmentsCount ?? 0);
+			const totalAppts = Number(d.appointmentsCount ?? 0);
 			const attendance = totalAppts > 0 ? Math.round((visitsCount / totalAppts) * 100) : 100;
 			const rebookingPercent = calculateDoctorRebookingPercent(
-				Number(d.rebookedPatientsCount || 0),
-				Number(d.rebookPatientsCount || 0),
+				Number(d.rebookedPatientsCount ?? 0),
+				Number(d.rebookPatientsCount ?? 0),
 			);
-			const avgCheckKop = visitsCount > 0 ? Math.round(revKop / visitsCount) : 0;
+			const avgCheckKop =
+				visitsCount > 0
+					? toSafeKopecksNumber(
+							(revKopBig + BigInt(visitsCount) / 2n) / BigInt(visitsCount),
+							`topDoctor.${d.doctorUserId}.averageCheckKopecks`,
+						)
+					: 0;
 			const chairHours = Math.round((Number(d.occupiedMinutes || 0) / 60) * 10) / 10;
 			const name = d.fullName?.trim() || "";
 			const initials = name
@@ -461,7 +509,7 @@ export async function queryExecutiveDepartmentsAndDoctors(
 		});
 
 	// 4. Топ процедур по выручке и популярности
-	const procRevenueExpr = sql<number>`coalesce(sum(${itemNetKopecksExpr}), 0)::bigint`;
+	const procRevenueExpr = sql<string | bigint>`coalesce(sum(${itemNetKopecksExpr}), 0)::bigint`;
 	const procedureStats = await tx
 		.select({
 			id: treatmentItems.serviceId,
@@ -488,7 +536,10 @@ export async function queryExecutiveDepartmentsAndDoctors(
 		.orderBy(desc(procRevenueExpr))
 		.limit(5);
 
-	const totalProcRevenueKop = procedureStats.reduce((s, p) => s + Number(p.revenueKopecks || 0), 0);
+	const procRevenueBigInts = procedureStats.map((p, idx) =>
+		parseStrictBigIntKopecks(p.revenueKopecks, `topProcedure.${p.id ?? idx + 1}.revenueKopecks`),
+	);
+	const totalProcRevenueKopBig = procRevenueBigInts.reduce((s, v) => s + v, 0n);
 	const formatCategoryRu = (cat?: string | null): string => {
 		const c = (cat || "").toLowerCase();
 		if (c.includes("consult") || c.includes("консуль")) return "Консультация";
@@ -502,8 +553,12 @@ export async function queryExecutiveDepartmentsAndDoctors(
 	};
 
 	const topProcedures: ExecutiveTopProcedureItem[] = procedureStats.map((p, idx) => {
-		const revKop = Math.round(Number(p.revenueKopecks || 0));
-		const share = totalProcRevenueKop > 0 ? Math.round((revKop / totalProcRevenueKop) * 100) : 0;
+		const revKopBig = procRevenueBigInts[idx] ?? 0n;
+		const revKop = toSafeKopecksNumber(revKopBig, `topProcedure.${p.id ?? idx + 1}.revenueKopecks`);
+		const share =
+			totalProcRevenueKopBig > 0n
+				? Number((revKopBig * PERCENT_MULTIPLIER + totalProcRevenueKopBig / 2n) / totalProcRevenueKopBig)
+				: 0;
 		return {
 			id: p.id ? String(p.id) : `proc-${idx + 1}`,
 			name: p.name || "Медицинская услуга",

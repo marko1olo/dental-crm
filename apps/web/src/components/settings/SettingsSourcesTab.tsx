@@ -28,7 +28,8 @@ export interface DicomServerConfigSavePayload {
 export function resolveDicomEndpointFromConfig(cfg: DicomServerConfigSavePayload): string {
 	const explicit = typeof cfg.endpointUrl === "string" ? cfg.endpointUrl.trim() : "";
 	if (explicit) return explicit;
-	const safeHost = cfg.host.trim() || "127.0.0.1";
+	const safeHost = cfg.host.trim();
+	if (!safeHost) return "";
 	const safePort = Number.isInteger(cfg.port) && cfg.port > 0 ? cfg.port : 8042;
 	return `http://${safeHost}:${safePort}/dicom-web`;
 }
@@ -36,7 +37,7 @@ export function resolveDicomEndpointFromConfig(cfg: DicomServerConfigSavePayload
 export function buildDicomServerSettingsEntries(
 	cfg: DicomServerConfigSavePayload,
 ): ReadonlyArray<readonly [string, string | number]> {
-	const safeHost = cfg.host.trim() || "127.0.0.1";
+	const safeHost = cfg.host.trim();
 	const safePort =
 		Number.isInteger(cfg.port) && cfg.port >= 1 && cfg.port <= 65535
 			? cfg.port
@@ -77,11 +78,11 @@ function SettingsSourcesTabView({
 }: SettingsSourcesTabViewProps) {
 	const initialEndpointUrl = readStringSetting(
 		getEffectiveSettingValue(DICOM_PG18_SETTING_KEYS.endpoint),
-		"http://127.0.0.1:8042/dicom-web",
+		"",
 	);
 	const initialHost = readStringSetting(
 		getEffectiveSettingValue(DICOM_PG18_SETTING_KEYS.host),
-		"127.0.0.1",
+		"",
 	);
 	const initialPort = readPortSetting(
 		getEffectiveSettingValue(DICOM_PG18_SETTING_KEYS.port),
@@ -89,7 +90,7 @@ function SettingsSourcesTabView({
 	);
 	const initialAeTitle = readStringSetting(
 		getEffectiveSettingValue(DICOM_PG18_SETTING_KEYS.aeTitle),
-		"DENTE_PACS",
+		"",
 	);
 
 	useEffect(() => {

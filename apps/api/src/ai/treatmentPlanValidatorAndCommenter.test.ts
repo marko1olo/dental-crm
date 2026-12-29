@@ -183,6 +183,48 @@ test("Treatment Plan Validator and Commenter Suite", async (t) => {
 				fin.stagedPaymentSchedule.stage3FinalRub,
 			260000,
 		);
+
+		// Custom tax profile overrides hardcoded 13% / 150000 / RUB formatting
+		const customFin = calculateDeterministicFinancialArgumentation(
+			[
+				{
+					stageNumber: 1,
+					title: "Терапия",
+					totalRub: 300000,
+					items: [
+						{
+							id: "c1",
+							toothNumber: 11,
+							code804n: "A16.07.002.001",
+							name: "Терапевтическое лечение",
+							quantity: 1,
+							category: "Терапия",
+							priceRub: 300000,
+						},
+					],
+				},
+			],
+			6,
+			{
+				profileId: "TEST_15",
+				rateBasisPoints: 1500,
+				code01AnnualLimitRub: 200000,
+				locale: "en-US",
+				currencyCode: "USD",
+				legalReferenceLabel: "Test Tax Code §1",
+				expensiveCodePrefixes: ["EXP."],
+				expensiveKeywordPattern: /$^/,
+				expensiveStagePattern: /$^/,
+				installTermsMonths: [6],
+			},
+		);
+		assert.strictEqual(customFin.ndflDeduction.code01AmountRub, 300000);
+		assert.strictEqual(customFin.ndflDeduction.code01RefundRub, 30000);
+		assert.ok(customFin.ndflDeduction.explanation.includes("15%"));
+		assert.ok(customFin.ndflDeduction.explanation.includes("Test Tax Code §1"));
+		assert.ok(customFin.ndflDeduction.explanation.includes("$30,000"));
+		assert.strictEqual(customFin.ndflDeduction.explanation.includes("19 500"), false);
+		assert.ok(customFin.installments["6"]);
 	});
 
 	await t.test("validateAndCommentTreatmentPlan falls back to rule-engine when AI disabled", async () => {

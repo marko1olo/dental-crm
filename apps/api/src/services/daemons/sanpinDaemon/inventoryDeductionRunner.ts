@@ -119,6 +119,26 @@ interface NormalizedWarehouseFields {
 	readonly normNotes: string;
 }
 
+const BONE_GRAFT_SYNONYMS: readonly string[] = [
+	"графт",
+	"костн",
+	"остеоматериал",
+	"остеопласт",
+	"ксенографт",
+	"аллографт",
+	"костнозамещ",
+	"bone graft",
+];
+
+function extractMaterialMatchTokens(materialText: string | null | undefined): string[] {
+	const norm = normalizeText(materialText);
+	if (!norm) return [];
+	return norm
+		.split(/[^\p{L}\p{N}-]+/u)
+		.map((token) => token.trim())
+		.filter((token) => token.length >= 4 && !/^\d+[a-zа-яё]*$/u.test(token));
+}
+
 interface WarehouseTxIndex {
 	readonly anyImplantTxCount: number;
 	readonly anyImplantWrittenOffNames: string;
@@ -126,6 +146,7 @@ interface WarehouseTxIndex {
 	readonly anyImplantNameWrittenOffNames: string;
 	readonly hasBoneGraftTx: boolean;
 	readonly hasMatchingBrand: (installedBrand: string) => boolean;
+	readonly hasMatchingBoneGraft: (materialName: string | null | undefined) => boolean;
 	readonly hasImplantNameBrand: (recognizedBrand: string) => boolean;
 }
 
@@ -177,10 +198,9 @@ function buildWarehouseTxIndex(warehouseTx: readonly WarehouseTransactionInput[]
 		}
 		if (
 			!hasBoneGraftTx &&
-			(normName.includes("графт") ||
-				normName.includes("костн") ||
-				normName.includes("bio-oss") ||
-				normName.includes("cerabone"))
+			(BONE_GRAFT_SYNONYMS.some((syn) => normName.includes(syn)) ||
+				normCategory.includes("костн") ||
+				normCategory.includes("остео"))
 		) {
 			hasBoneGraftTx = true;
 		}
@@ -188,6 +208,20 @@ function buildWarehouseTxIndex(warehouseTx: readonly WarehouseTransactionInput[]
 
 	const brandMatchCache = new Map<string, boolean>();
 	const implantNameBrandCache = new Map<string, boolean>();
+
+	const hasMatchingBoneGraft = (materialName: string | null | undefined): boolean => {
+		if (hasBoneGraftTx) return true;
+		const tokens = extractMaterialMatchTokens(materialName);
+		if (tokens.length === 0) return false;
+		return fields.some((row) =>
+			tokens.some(
+				(tok) =>
+					row.normName.includes(tok) ||
+					row.normSku.includes(tok) ||
+					row.normNotes.includes(tok),
+			),
+		);
+	};
 
 	const hasMatchingBrand = (installedBrand: string): boolean => {
 		if (!installedBrand) {
@@ -264,6 +298,7 @@ function buildWarehouseTxIndex(warehouseTx: readonly WarehouseTransactionInput[]
 		anyImplantNameWrittenOffNames: anyImplantNameRawNames.join(", "),
 		hasBoneGraftTx,
 		hasMatchingBrand,
+		hasMatchingBoneGraft,
 		hasImplantNameBrand,
 	};
 }
@@ -387,7 +422,7 @@ export function reconcileSurgicalActWithInventory(
 		}
 
 		// Check bone graft or membrane
-		if (install.boneGraftMaterial && !txIndex.hasBoneGraftTx) {
+		if (install.boneGraftMaterial && !txIndex.hasMatchingBoneGraft(install.boneGraftMaterial)) {
 			alerts.push({
 				id: `inv_recon_graft_${act.visitId}_${install.id}`,
 				organizationId: act.organizationId,

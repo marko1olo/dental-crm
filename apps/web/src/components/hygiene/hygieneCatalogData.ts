@@ -15,6 +15,7 @@ import { denteClinicalMutationHeaders } from "../../lib/denteRequestHeaders";
 import { calculateOhiSScore, escapeHtml, generateUuidV7, rublesToKopecks } from "@dental/shared";
 import { emitClinicEvent } from "../../lib/clinicEventBus";
 import { resolveActiveOfflineOrgScope, UNSCOPED_OFFLINE_ORG_SCOPE } from "../../lib/orgScope";
+import { apiQuickWriteoffVisitBundle } from "../inventory/quickWriteoff/quickWriteoffApiClient";
 
 export type OhiSLevel = "ideal" | "fair" | "poor" | "severe";
 
@@ -288,29 +289,36 @@ export async function deductWarehouseHygieneConsumables(options: {
 		return false;
 	}
 	try {
-		const baseUrl = typeof window !== "undefined" && window.location?.origin ? window.location.origin : "http://127.0.0.1:4100";
-		const url = `${baseUrl}/api/inventory/${encodeURIComponent(orgId)}/quick-writeoff-visit-bundle`;
-		const headers = denteClinicalMutationHeaders({
-			"Content-Type": "application/json",
-			"Idempotency-Key": options.idempotencyKey ?? generateUuidV7(),
-		});
-		const response = await fetch(url, {
-			method: "POST",
-			headers,
-			body: JSON.stringify({
-				visitType: "hygiene",
-				...(options.visitId ? { visitId: options.visitId } : {}),
-				notes: `Профгигиена: ${options.protocolTitle || "Комплекс"} [Врач: ${options.doctorName || "Терапевт"}]`,
-			}),
-		});
+		const trimmedDoctor = options.doctorName?.trim() ?? "";
+		const trimmedProtocol = options.protocolTitle?.trim() || "Комплекс";
+		const doctorNotePart = trimmedDoctor ? ` [Врач: ${trimmedDoctor}]` : "";
+		const response = await apiQuickWriteoffVisitBundle(
+			{
+				organizationId: orgId,
+				getHeaders: (extra) => denteClinicalMutationHeaders(extra),
+			},
+			"hygiene",
+			{
+				...(options.visitId !== undefined ? { visitId: options.visitId } : {}),
+				notes: `Профгигиена: ${trimmedProtocol}${doctorNotePart}`,
+				idempotencyKey: options.idempotencyKey ?? generateUuidV7(),
+			},
+		);
 		if (response.ok) {
 			const data: unknown = unwrapApiEnvelope(await response.json());
-			const deductedItems = isPlainRecord(data) && Array.isArray(data.deductedItems) ? data.deductedItems : undefined;
-			const count = deductedItems?.length ?? 5;
+			const record = isPlainRecord(data) ? data : null;
+			const deductedItems = record && Array.isArray(record.deductedItems) ? record.deductedItems : null;
+			const isOverdraft = record ? record.isOverdraft === true : false;
+			const countSuffix = deductedItems !== null ? ` (${deductedItems.length} поз.)` : "";
+			const overdraftSuffix = isOverdraft ? ", списание прошло в минус" : "";
 			if (typeof window !== "undefined" && typeof CustomEvent !== "undefined") {
-				emitClinicEvent("inventory:updated", { type: "quick-writeoff-visit-bundle", visitType: "hygiene", deductedItems });
+				emitClinicEvent("inventory:updated", {
+					type: "quick-writeoff-visit-bundle",
+					visitType: "hygiene",
+					...(deductedItems !== null ? { deductedItems } : {}),
+				});
 			}
-			showToast(`Склад: списан комплект профгигиены (${count} поз., списание прошло в минус)`, "success", 3000);
+			showToast(`Склад: списан комплект профгигиены${countSuffix}${overdraftSuffix}`, "success", 3000);
 			return true;
 		}
 		clientLogger.warn("Warehouse deduction responded with non-OK status", { status: response.status }, { module: "hygieneCatalogData" });

@@ -16,6 +16,8 @@
  */
 
 import {
+	ANNUAL_TAX_DEDUCTION_LIMIT_RUB,
+	formatKopecksWholeRubRu,
 	generatePatientCasePresentation,
 	generateUuidV7,
 	humanizeDentalText,
@@ -65,12 +67,15 @@ export * from "./treatmentPlanAllOn4";
 export * from "./treatmentPlanCopilotModifiers";
 export * from "./treatmentPlanScenarios";
 
+const formatPlanRub = (amountRub: number): string =>
+	formatKopecksWholeRubRu(rublesToKopecks(amountRub));
+
 /**
  * 1. Оптимизация плана под целевой бюджет
  */
 export function optimizePlanForBudget(
 	stages: readonly TreatmentPlanStage[],
-	targetBudgetRub = 150000,
+	targetBudgetRub = ANNUAL_TAX_DEDUCTION_LIMIT_RUB,
 	options: CopilotOptimizationOptions = {},
 ): CopilotModificationResult {
 	const oldTotalRub = stages.reduce((acc, s) => acc + s.totalRub, 0);
@@ -81,7 +86,7 @@ export function optimizePlanForBudget(
 			success: true,
 			commandType: "budget_optimize",
 			commandTitle: "Оптимизировать под бюджет",
-			explanation: `План лечения уже укладывается в бюджет (${oldTotalRub.toLocaleString("ru-RU")} ₽ <= ${targetBudgetRub.toLocaleString("ru-RU")} ₽). Корректировка не требуется.`,
+			explanation: `План лечения уже укладывается в бюджет (${formatPlanRub(oldTotalRub)} <= ${formatPlanRub(targetBudgetRub)}). Корректировка не требуется.`,
 			stages,
 			auditTrail,
 			oldTotalRub,
@@ -179,7 +184,7 @@ export function optimizePlanForBudget(
 		success: true,
 		commandType: "budget_optimize",
 		commandTitle: "Оптимизировать под бюджет",
-		explanation: `План пересчитан под бюджет ${targetBudgetRub.toLocaleString("ru-RU")} ₽. Снижение общей стоимости на ${Math.abs(deltaRub).toLocaleString("ru-RU")} ₽ (с ${oldTotalRub.toLocaleString("ru-RU")} ₽ до ${newTotalRub.toLocaleString("ru-RU")} ₽). Терапевтическая санация сохранена полностью.`,
+		explanation: `План пересчитан под бюджет ${formatPlanRub(targetBudgetRub)}. Снижение общей стоимости на ${formatPlanRub(Math.abs(deltaRub))} (с ${formatPlanRub(oldTotalRub)} до ${formatPlanRub(newTotalRub)}). Терапевтическая санация сохранена полностью.`,
 		stages: updatedStages,
 		auditTrail,
 		oldTotalRub,
@@ -364,7 +369,7 @@ export async function requestTreatmentPlanAiValidationAndComment(
 
 		const baseUrl =
 			options.baseUrl ??
-			(typeof window !== "undefined" ? "" : (process.env.API_BASE_URL || "http://127.0.0.1:4100"));
+			(typeof window !== "undefined" ? "" : (process.env.API_BASE_URL?.trim() || ""));
 		const response = await fetchFn(`${baseUrl}/api/ai/treatment-plan-validate-and-comment`, {
 			method: "POST",
 			headers,
@@ -400,7 +405,9 @@ export async function requestTreatmentPlanAiValidationAndComment(
 		});
 		const totalRub = stages.reduce((acc, s) => acc + s.totalRub, 0);
 		const totalKop = rublesToKopecks(totalRub);
-		const eligibleKop = rublesToKopecks(Math.min(totalRub, 150000));
+		const code01LimitRub = ANNUAL_TAX_DEDUCTION_LIMIT_RUB;
+		const code01AmountRub = Math.min(totalRub, code01LimitRub);
+		const eligibleKop = rublesToKopecks(code01AmountRub);
 		const code01RefundRub = kopecksToRubles(percentageOfKopecks(eligibleKop, 1300));
 		const splits12 = totalRub > 0 ? splitKopecks(totalKop, 12) : [0];
 		const monthlyPaymentRub = totalRub > 0 ? kopecksToRubles(splits12[0] ?? 0) : 0;
@@ -424,7 +431,7 @@ export async function requestTreatmentPlanAiValidationAndComment(
 				anatomicalChecks: [],
 			},
 			chairsideCommentary: {
-				patientFriendlySummary: `${presentation.slides.diagnosis.summaryRu} Итого по плану (${stages.length} эт.): ${totalRub.toLocaleString("ru-RU")} ₽.`,
+				patientFriendlySummary: `${presentation.slides.diagnosis.summaryRu} Итого по плану (${stages.length} эт.): ${formatPlanRub(totalRub)}.`,
 				urgencyArgument: `${presentation.slides.risks.costOfInactionHeadlineRu}. ${presentation.slides.risks.timelineProgression.map((t) => `${t.timeframeRu}: ${t.clinicalConsequenceRu}`).join(" ")}`,
 				hygieneAndCareAdvice: "Чистка зубов 2 раза в день выметающими движениями, ирригатор обязателен для коронок и имплантатов.",
 				stageByStageExplanation: stages.map((s) => ({
@@ -439,7 +446,7 @@ export async function requestTreatmentPlanAiValidationAndComment(
 			financialArgumentation: {
 				totalRub,
 				ndflDeduction: {
-					code01AmountRub: Math.min(totalRub, 150000),
+					code01AmountRub,
 					code01RefundRub,
 					code02AmountRub: 0,
 					code02RefundRub: 0,

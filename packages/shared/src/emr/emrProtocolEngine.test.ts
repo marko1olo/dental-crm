@@ -245,6 +245,11 @@ describe("Shared EMR Protocol Engine — Order 834n & 203n Compliance Validation
 		assert.ok(report.missingMandatoryBlocks.includes("Паспортная часть: Номер медицинской карты"));
 		assert.ok(report.missingMandatoryBlocks.includes("Анамнез: Аллергологический статус"));
 		assert.ok(report.missingMandatoryBlocks.some(b => b.includes("Дневник приёма")));
+		assert.equal("anesthesiaDoseSafe" in report.semanticChecks, false, "Removed dead anesthesiaDoseSafe (Mandate 8y)");
+		const allergyIssue = report.issues.find((i) => i.fieldLabel === "Аллергологический статус");
+		assert.equal(allergyIssue?.severity, "warning", "Missing allergy note must be calm warning, not critical blocker");
+		assert.equal(allergyIssue?.message.includes("КРИТИЧЕСКИЙ ДЕФЕКТ"), false);
+		assert.equal(report.issues.some((i) => i.statutoryRule.includes("043/у")), false);
 	});
 
 	it("detects lack of rubber dam and RVG in endodontic procedures", () => {

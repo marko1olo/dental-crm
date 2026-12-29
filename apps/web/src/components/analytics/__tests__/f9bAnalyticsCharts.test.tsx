@@ -346,6 +346,28 @@ describe("F9-B Analytics Charts (6G Verification)", () => {
 			/>,
 		);
 		assert.ok(filtersHtml.includes('placeholder="Поиск по ФИО или телефону…"'), "Короткий плейсхолдер не обрезается");
+		assert.ok(filtersHtml.includes('aria-pressed="false"'));
+		assert.equal(filtersHtml.includes("bg-[var(--primary)]"), false, "Неактивный фильтр не должен быть primary CTA");
+
+		const activeFiltersHtml = renderToStaticMarkup(
+			<CuratorQueueFiltersBar
+				searchQuery=""
+				onSearchChange={() => {}}
+				selectedPriceRange="all"
+				onSelectPriceRange={() => {}}
+				onlyAttentionFlags={true}
+				onToggleAttentionFlags={() => {}}
+				sortBy="priority"
+				onSortChange={() => {}}
+			/>,
+		);
+		assert.ok(activeFiltersHtml.includes('aria-pressed="true"'));
+		assert.equal(
+			activeFiltersHtml.includes("bg-[var(--primary)]"),
+			false,
+			"Активный фильтр onlyAttentionFlags обязан оставаться secondary/chip (без pCTA = 2)",
+		);
+		assert.ok(activeFiltersHtml.includes("border-[var(--primary)]"), "Активный фильтр визуально выделен спокойным акцентом");
 
 		const cardHtml = renderToStaticMarkup(
 			<CuratorQueueCard

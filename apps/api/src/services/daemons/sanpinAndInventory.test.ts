@@ -466,6 +466,64 @@ describe("SanPiN 3.3686-21 & Expensive Materials Inventory Reconciliation Daemon
 			0,
 			"Perfect match must result in 0 discrepancies",
 		);
+
+		// Neutral osteomaterial synonyms and custom protocol tokens match without hardcoded graft brands
+		const neutralGraftAlerts = reconcileSurgicalActWithInventory(
+			{
+				...surgicalAct,
+				visitId: "visit-surgery-neutral-graft",
+				implantInstallations: [
+					{
+						id: "imp-neutral",
+						implantBrand: "Straumann BLX",
+						toothNumberFdi: 36,
+						boneGraftMaterial: "Синтетический графт 0.5 г",
+					},
+				],
+			},
+			[
+				{
+					id: "tx-imp-n",
+					itemName: "Имплантат Straumann BLX 4.5x10",
+					quantityChanged: -1,
+				},
+				{
+					id: "tx-graft-n",
+					itemName: "Остеоматериал 0.5 г",
+					category: "Остеопластика",
+					quantityChanged: -1,
+				},
+			],
+		);
+		assert.strictEqual(neutralGraftAlerts.length, 0);
+
+		const tokenMatchedAlerts = reconcileSurgicalActWithInventory(
+			{
+				...surgicalAct,
+				visitId: "visit-surgery-token-graft",
+				implantInstallations: [
+					{
+						id: "imp-tok",
+						implantBrand: "Straumann BLX",
+						toothNumberFdi: 36,
+						boneGraftMaterial: "Gen-Os 0.5g",
+					},
+				],
+			},
+			[
+				{
+					id: "tx-imp-t",
+					itemName: "Имплантат Straumann BLX 4.5x10",
+					quantityChanged: -1,
+				},
+				{
+					id: "tx-graft-t",
+					itemName: "Gen-Os гранулы 0.5",
+					quantityChanged: -1,
+				},
+			],
+		);
+		assert.strictEqual(tokenMatchedAlerts.length, 0);
 	});
 
 	test("10. Billed implant in receipt/check without stock write-off triggers discrepancy", () => {

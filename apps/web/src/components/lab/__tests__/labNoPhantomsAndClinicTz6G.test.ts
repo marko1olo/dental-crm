@@ -11,7 +11,7 @@ import {
 import { formatMobileDeadlineAndTimer } from "../mobile/mobileLabTimelineHelpers";
 import { processPartialDeliveryAndRework } from "../orderEngine/labPartialDeliveryEngine";
 import { calculateZtlWageFinancials } from "../orderEngine/labWageEngine";
-import { resolveOrderDueDate } from "../orderHelpers/dentalLabOrderMappers";
+import { getLabApiBaseUrl, resolveOrderDueDate } from "../orderHelpers/dentalLabOrderMappers";
 import { isLabOrderOverdueByClinicDate } from "../orderEngine/labDateUtils";
 import { getStratificationPreset } from "../shades/shadeStratificationPresets";
 
@@ -131,6 +131,12 @@ describe("dentalLab — Zero phantom fallbacks & clinicTimezone midnight boundar
 		assert.equal(isOrderOverdue(entry, "Europe/Moscow", lateUtc), true);
 		assert.equal(isOrderOverdue(entry, "America/New_York", lateUtc), false);
 		assert.equal(isOrderOverdue({ ...entry, stage: "in_clinic" }, "Europe/Moscow", lateUtc), false);
+	});
+
+	it("getLabApiBaseUrl не подставляет dev-сервер http://127.0.0.1:5173 вне браузерного origin", () => {
+		const resolved = getLabApiBaseUrl();
+		assert.equal(resolved, "");
+		assert.equal(resolved.includes("127.0.0.1:5173"), false);
 	});
 
 	it("processPartialDeliveryAndRework не подставляет фантомный зуб 16 при пустом toothFdi", () => {

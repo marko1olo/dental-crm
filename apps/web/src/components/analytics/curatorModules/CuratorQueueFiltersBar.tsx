@@ -62,11 +62,17 @@ export const CuratorQueueFiltersBar: React.FC<CuratorQueueFiltersBarProps> = ({
 			/>
 
 			<DenteButton
-				variant={onlyAttentionFlags ? "primary" : "secondary"}
+				variant="secondary"
 				size="sm"
+				aria-pressed={onlyAttentionFlags}
 				onClick={onToggleAttentionFlags}
 				clinicalAutonomy
-				leftIcon={<AlertTriangle className="w-3.5 h-3.5" />}
+				className={
+					onlyAttentionFlags
+						? "border-[var(--primary)] bg-[var(--primary-soft,var(--paper-soft))] text-[var(--primary)] font-semibold"
+						: ""
+				}
+				leftIcon={<AlertTriangle className="w-3.5 h-3.5" aria-hidden="true" />}
 			>
 				Только требующие внимания
 			</DenteButton>

@@ -1,8 +1,10 @@
 /**
- * financialArgumentation.ts — Deterministic Financial Calculations (13% NDFL, Installments & Stages)
+ * financialArgumentation.ts — Deterministic Financial Calculations (Configurable Tax Profile, Installments & Stages)
  */
 
 import {
+	ANNUAL_TAX_DEDUCTION_LIMIT_RUB,
+	formatKopecksWholeRubRu,
 	kopecksToRubles,
 	percentageOfKopecks,
 	rublesToKopecks,
@@ -11,9 +13,55 @@ import {
 	type TreatmentPlanValidateAndCommentResponse,
 } from "@dental/shared";
 
+export interface TaxDeductionProfileConfig {
+	readonly profileId: string;
+	readonly rateBasisPoints: number;
+	readonly code01AnnualLimitRub: number;
+	readonly locale: string;
+	readonly currencyCode: string;
+	readonly legalReferenceLabel: string;
+	readonly expensiveCodePrefixes: readonly string[];
+	readonly expensiveKeywordPattern: RegExp;
+	readonly expensiveStagePattern: RegExp;
+	readonly installTermsMonths: readonly number[];
+}
+
+export const DEFAULT_RU_TAX_DEDUCTION_PROFILE: TaxDeductionProfileConfig = {
+	profileId: "RU_NK_219",
+	rateBasisPoints: 1300,
+	code01AnnualLimitRub: ANNUAL_TAX_DEDUCTION_LIMIT_RUB,
+	locale: "ru-RU",
+	currencyCode: "RUB",
+	legalReferenceLabel: "ст. 219 НК РФ",
+	expensiveCodePrefixes: ["A16.07.054", "A16.07.041", "A16.07.042", "A16.07.043"],
+	expensiveKeywordPattern: /имплант|синус|костн.*пласт|all-on-4|all-on-6|балочн/i,
+	expensiveStagePattern: /имплант|синус|костн.*пласт|all-on-4|all-on-6|хирург/i,
+	installTermsMonths: [3, 6, 12, 24],
+};
+
+export function formatTaxProfileMoney(
+	amountRub: number,
+	profile: TaxDeductionProfileConfig = DEFAULT_RU_TAX_DEDUCTION_PROFILE,
+): string {
+	if (profile.currencyCode === "RUB" && profile.locale === "ru-RU") {
+		return formatKopecksWholeRubRu(rublesToKopecks(amountRub));
+	}
+	return new Intl.NumberFormat(profile.locale, {
+		style: "currency",
+		currency: profile.currencyCode,
+		maximumFractionDigits: 0,
+	}).format(amountRub);
+}
+
+export function formatTaxRatePercent(rateBasisPoints: number): string {
+	const pct = rateBasisPoints / 100;
+	return Number.isInteger(pct) ? `${pct}%` : `${pct.toFixed(1)}%`;
+}
+
 export function calculateDeterministicFinancialArgumentation(
 	stages: readonly TreatmentPlanValidationStage[],
-	installmentMonths = 12,
+	_installmentMonths = 12,
+	profile: TaxDeductionProfileConfig = DEFAULT_RU_TAX_DEDUCTION_PROFILE,
 ): TreatmentPlanValidateAndCommentResponse["financialArgumentation"] {
 	const allItems = stages.flatMap((s) => s.items);
 	const stageTotals = stages.map(
@@ -23,9 +71,8 @@ export function calculateDeterministicFinancialArgumentation(
 	);
 	const totalRub = stageTotals.reduce((sum, val) => sum + val, 0);
 
-	// Разделение по кодам НДФЛ:
-	// Код 02 (Дорогостоящее лечение): Имплантация (A16.07.054), Костная пластика / Синус-лифтинг (A16.07.041), Сложное протезирование
-	// Код 01 (Обычное лечение): Терапия, гигиена, обычные коронки, пломбы (лимит 150 000 ₽)
+	// Разделение по кодам налогового вычета из профиля юрисдикции:
+	// Код 02 (дорогостоящее лечение без годового лимита) vs Код 01 (обычное лечение в пределах лимита)
 	let code02AmountRub = 0;
 	let code01AmountRub = 0;
 
@@ -33,11 +80,8 @@ export function calculateDeterministicFinancialArgumentation(
 		for (const item of allItems) {
 			const code = (item.code804n || "").trim().toUpperCase();
 			const isExpensive =
-				code.startsWith("A16.07.054") ||
-				code.startsWith("A16.07.041") ||
-				code.startsWith("A16.07.042") ||
-				code.startsWith("A16.07.043") ||
-				/имплант|синус|костн.*пласт|all-on-4|all-on-6|балочн/i.test(item.name);
+				profile.expensiveCodePrefixes.some((prefix) => code.startsWith(prefix)) ||
+				profile.expensiveKeywordPattern.test(item.name);
 
 			if (isExpensive) {
 				code02AmountRub += item.priceRub || 0;
@@ -50,7 +94,7 @@ export function calculateDeterministicFinancialArgumentation(
 		for (let i = 0; i < stages.length; i++) {
 			const st = stages[i];
 			const stTotal = stageTotals[i] ?? 0;
-			const isExpensiveStage = /имплант|синус|костн.*пласт|all-on-4|all-on-6|хирург/i.test(st?.title ?? "");
+			const isExpensiveStage = profile.expensiveStagePattern.test(st?.title ?? "");
 			if (isExpensiveStage) {
 				code02AmountRub += stTotal;
 			} else {
@@ -59,21 +103,29 @@ export function calculateDeterministicFinancialArgumentation(
 		}
 	}
 
-	const code01Eligible = Math.min(code01AmountRub, 150000);
-	const code01RefundRub = kopecksToRubles(percentageOfKopecks(rublesToKopecks(code01Eligible), 1300));
-	const code02RefundRub = kopecksToRubles(percentageOfKopecks(rublesToKopecks(code02AmountRub), 1300));
+	const code01Eligible = Math.min(code01AmountRub, profile.code01AnnualLimitRub);
+	const code01RefundRub = kopecksToRubles(
+		percentageOfKopecks(rublesToKopecks(code01Eligible), profile.rateBasisPoints),
+	);
+	const code02RefundRub = kopecksToRubles(
+		percentageOfKopecks(rublesToKopecks(code02AmountRub), profile.rateBasisPoints),
+	);
+	const maxCode01RefundRub = kopecksToRubles(
+		percentageOfKopecks(rublesToKopecks(profile.code01AnnualLimitRub), profile.rateBasisPoints),
+	);
 	const totalRefundRub = code01RefundRub + code02RefundRub;
 	const netPriceWithRefundRub = Math.max(0, totalRub - totalRefundRub);
+	const rateLabel = formatTaxRatePercent(profile.rateBasisPoints);
+	const fmt = (amountRub: number) => formatTaxProfileMoney(amountRub, profile);
 
 	const ndflExplanation =
-		`Государственный налоговый вычет 13% (ст. 219 НК РФ): вы вернете ${totalRefundRub.toLocaleString("ru-RU")} ₽. ` +
+		`Государственный налоговый вычет ${rateLabel} (${profile.legalReferenceLabel}): вы вернете ${fmt(totalRefundRub)}. ` +
 		(code02AmountRub > 0
-			? `Дорогостоящее лечение (Код 02: имплантация, хирургический этап) дает возврат 13% со всей суммы без ограничений (${code02RefundRub.toLocaleString("ru-RU")} ₽), обычное лечение (Код 01) — ${code01RefundRub.toLocaleString("ru-RU")} ₽.`
-			: `По обычному лечению (Код 01) возврат составляет 13% (до 19 500 ₽ в год).`);
+			? `Дорогостоящее лечение (Код 02: имплантация, хирургический этап) дает возврат ${rateLabel} со всей суммы без ограничений (${fmt(code02RefundRub)}), обычное лечение (Код 01) — ${fmt(code01RefundRub)}.`
+			: `По обычному лечению (Код 01) возврат составляет ${rateLabel} (до ${fmt(maxCode01RefundRub)} в год).`);
 
-	// Рассрочка 0% без переплат (3, 6, 12, 24 мес)
+	// Рассрочка 0% без переплат (по срокам из профиля)
 	const totalKop = rublesToKopecks(totalRub);
-	const terms = [3, 6, 12, 24];
 	const installments: Record<
 		string,
 		{
@@ -83,7 +135,7 @@ export function calculateDeterministicFinancialArgumentation(
 			overpaymentRub: 0;
 		}
 	> = {};
-	for (const m of terms) {
+	for (const m of profile.installTermsMonths) {
 		const splits = totalRub > 0 ? splitKopecks(totalKop, m) : [0];
 		const monthly = totalRub > 0 ? kopecksToRubles(splits[0] ?? 0) : 0;
 		installments[String(m)] = {
@@ -105,14 +157,14 @@ export function calculateDeterministicFinancialArgumentation(
 		stage2SurgicalRub = 0;
 		stage3FinalRub = 0;
 		const stageName = stages[0]?.title || "Основной этап";
-		stagedExplanation = `Оплата производится по факту завершения этапа «${stageName}»: ${stage1AdvanceRub.toLocaleString("ru-RU")} ₽.`;
+		stagedExplanation = `Оплата производится по факту завершения этапа «${stageName}»: ${fmt(stage1AdvanceRub)}.`;
 	} else if (stages.length === 2) {
 		stage1AdvanceRub = stageTotals[0] ?? 0;
 		stage2SurgicalRub = stageTotals[1] ?? 0;
 		stage3FinalRub = 0;
 		const name1 = stages[0]?.title || "1 этап";
 		const name2 = stages[1]?.title || "2 этап";
-		stagedExplanation = `Оплата разделена на 2 клинических этапа: «${name1}» (${stage1AdvanceRub.toLocaleString("ru-RU")} ₽) и «${name2}» (${stage2SurgicalRub.toLocaleString("ru-RU")} ₽).`;
+		stagedExplanation = `Оплата разделена на 2 клинических этапа: «${name1}» (${fmt(stage1AdvanceRub)}) и «${name2}» (${fmt(stage2SurgicalRub)}).`;
 	} else if (stages.length === 3) {
 		stage1AdvanceRub = stageTotals[0] ?? 0;
 		stage2SurgicalRub = stageTotals[1] ?? 0;
@@ -120,20 +172,20 @@ export function calculateDeterministicFinancialArgumentation(
 		const name1 = stages[0]?.title || "1 этап";
 		const name2 = stages[1]?.title || "2 этап";
 		const name3 = stages[2]?.title || "3 этап";
-		stagedExplanation = `Оплата разделена на 3 клинических этапа: «${name1}» (${stage1AdvanceRub.toLocaleString("ru-RU")} ₽), «${name2}» (${stage2SurgicalRub.toLocaleString("ru-RU")} ₽) и «${name3}» (${stage3FinalRub.toLocaleString("ru-RU")} ₽).`;
+		stagedExplanation = `Оплата разделена на 3 клинических этапа: «${name1}» (${fmt(stage1AdvanceRub)}), «${name2}» (${fmt(stage2SurgicalRub)}) и «${name3}» (${fmt(stage3FinalRub)}).`;
 	} else if (stages.length > 3) {
 		stage1AdvanceRub = stageTotals[0] ?? 0;
 		stage2SurgicalRub = stageTotals.slice(1, -1).reduce((sum, v) => sum + v, 0);
 		stage3FinalRub = stageTotals[stages.length - 1] ?? 0;
 		const name1 = stages[0]?.title || "Начальный этап";
 		const nameLast = stages[stages.length - 1]?.title || "Завершающий этап";
-		stagedExplanation = `Оплата разделена на ${stages.length} этапов: «${name1}» (${stage1AdvanceRub.toLocaleString("ru-RU")} ₽), промежуточные процедуры (${stage2SurgicalRub.toLocaleString("ru-RU")} ₽) и «${nameLast}» (${stage3FinalRub.toLocaleString("ru-RU")} ₽).`;
+		stagedExplanation = `Оплата разделена на ${stages.length} этапов: «${name1}» (${fmt(stage1AdvanceRub)}), промежуточные процедуры (${fmt(stage2SurgicalRub)}) и «${nameLast}» (${fmt(stage3FinalRub)}).`;
 	} else {
 		// Резервный случай для плана без этапов
 		stage1AdvanceRub = kopecksToRubles(percentageOfKopecks(totalKop, 3000));
 		stage2SurgicalRub = kopecksToRubles(percentageOfKopecks(totalKop, 4000));
 		stage3FinalRub = Math.max(0, totalRub - stage1AdvanceRub - stage2SurgicalRub);
-		stagedExplanation = `Оплата распределяется поэтапно по мере выполнения манипуляций: авансовый платёж 30% (${stage1AdvanceRub.toLocaleString("ru-RU")} ₽), основной этап 40% (${stage2SurgicalRub.toLocaleString("ru-RU")} ₽) и окончательный расчёт 30% (${stage3FinalRub.toLocaleString("ru-RU")} ₽).`;
+		stagedExplanation = `Оплата распределяется поэтапно по мере выполнения манипуляций: авансовый платёж 30% (${fmt(stage1AdvanceRub)}), основной этап 40% (${fmt(stage2SurgicalRub)}) и окончательный расчёт 30% (${fmt(stage3FinalRub)}).`;
 	}
 
 	return {

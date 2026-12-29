@@ -1,12 +1,19 @@
 import "../../../../testCssStub.mjs";
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { SETTINGS_BY_KEY } from "@dental/shared/settings";
 import {
 	DICOM_PG18_SETTING_KEYS,
 	buildDicomServerSettingsEntries,
 	resolveDicomEndpointFromConfig,
 } from "../SettingsSourcesTab";
+import {
+	DicomServerConfigPanel,
+	evaluatePacsPingOutcome,
+	resolveInitialPacsStatus,
+} from "../sources/dicomCapability/DicomServerConfigPanel";
 
 describe("MINE-18: SettingsSourcesTab PG18 clinic_settings_v2 DICOMweb persistence", () => {
 	it("1. Registers all 4 DICOMweb/PACS keys in canonical @dental/shared SETTINGS_REGISTRY with instant_optimistic PG18 saveMode", () => {
@@ -49,5 +56,78 @@ describe("MINE-18: SettingsSourcesTab PG18 clinic_settings_v2 DICOMweb persisten
 			aeTitle: "PACS_A",
 		});
 		assert.equal(derived, "http://10.0.0.5:8042/dicom-web");
+
+		// Must NOT silently invent 127.0.0.1 when host and endpointUrl are blank
+		const emptyDerived = resolveDicomEndpointFromConfig({
+			host: "   ",
+			port: 8042,
+			aeTitle: "PACS_A",
+		});
+		assert.equal(emptyDerived, "");
+	});
+
+	it("3. DicomServerConfigPanel mounts unverified/unconfigured without false green connected status or 127.0.0.1 default", () => {
+		const emptyHtml = renderToStaticMarkup(createElement(DicomServerConfigPanel));
+		assert.ok(emptyHtml.includes("Не настроен"), "Empty panel must report Не настроен");
+		assert.equal(emptyHtml.includes("подключён"), false, "Must never claim connected on mount");
+		assert.equal(emptyHtml.includes("127.0.0.1:8042"), false, "Must not bake localhost PACS as default value");
+		assert.ok(emptyHtml.includes('data-pacs-status="idle"'));
+
+		const configuredHtml = renderToStaticMarkup(
+			createElement(DicomServerConfigPanel, {
+				initialHost: "192.168.10.42",
+				initialEndpointUrl: "http://192.168.10.42:8042/dicom-web",
+				initialAeTitle: "CLINIC_PACS",
+			}),
+		);
+		assert.ok(configuredHtml.includes("Не проверен"), "Configured but unpinged panel must show Не проверен");
+		assert.equal(configuredHtml.includes("подключён"), false, "Must not claim connected before real ping");
+		assert.equal(configuredHtml.includes("Подключён:"), false);
+
+		assert.equal(resolveInitialPacsStatus("", "").message.includes("Не настроен"), true);
+		assert.equal(resolveInitialPacsStatus("http://pacs.local:8042/dicom-web", "").message.includes("Не проверен"), true);
+	});
+
+	it("4. evaluatePacsPingOutcome rejects HTTP 200 { ok: false } and never invents 12 ms latency", () => {
+		const unreachable = evaluatePacsPingOutcome(
+			{
+				ok: true,
+				data: {
+					ok: false,
+					status: "unreachable",
+					message: "Узел PACS не ответил",
+					latencyMs: 2500,
+				},
+			},
+			"CLINIC_PACS",
+			"http://192.168.10.42:8042/dicom-web",
+		);
+		assert.equal(unreachable.status, "error");
+		assert.equal(unreachable.message, "Узел PACS не ответил");
+
+		const readyNoLatency = evaluatePacsPingOutcome(
+			{ ok: true, data: { ok: true, status: "ready" } },
+			"CLINIC_PACS",
+			"http://192.168.10.42:8042/dicom-web",
+		);
+		assert.equal(readyNoLatency.status, "connected");
+		assert.equal(readyNoLatency.latencyMs, undefined);
+		assert.equal(readyNoLatency.message.includes("12 мс"), false, "Must never fabricate 12 ms latency");
+
+		const readyWithLatency = evaluatePacsPingOutcome(
+			{ ok: true, data: { ok: true, status: "ready", latencyMs: 18.4 } },
+			"CLINIC_PACS",
+			"http://192.168.10.42:8042/dicom-web",
+		);
+		assert.equal(readyWithLatency.status, "connected");
+		assert.equal(readyWithLatency.latencyMs, 18);
+		assert.ok(readyWithLatency.message.includes("(18 мс)"));
+
+		const httpFail = evaluatePacsPingOutcome(
+			{ ok: false, data: null },
+			"CLINIC_PACS",
+			"http://192.168.10.42:8042/dicom-web",
+		);
+		assert.equal(httpFail.status, "error");
 	});
 });

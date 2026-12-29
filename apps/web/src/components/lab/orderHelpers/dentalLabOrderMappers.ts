@@ -25,7 +25,7 @@ function readFirstNonEmptyOrderString(order: unknown, keys: readonly string[]): 
 export const getLabApiBaseUrl = (): string =>
 	typeof window !== "undefined" && window.location?.origin && window.location.origin !== "null" && window.location.origin.startsWith("http")
 		? window.location.origin
-		: "http://127.0.0.1:5173";
+		: "";
 
 export function parseOrderTeeth(order: DentalLabOrderData | DentalLabOrderEntry | null | undefined): number[] {
 	if (!order) return [];

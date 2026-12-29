@@ -37,7 +37,6 @@ export {
 export {
 	synthesizeClinicalDiary,
 	synthesizeDiariesFromOdontogram,
-	validateForm043uCompliance,
 	getClinicalProtocolTemplate,
 	deduceBlackClassFromSurfaces,
 	deduceBlackCavityClassFromSurfaces,
@@ -57,8 +56,6 @@ export {
 	type VisitDiaryEntry043,
 	type FdiToothRecord,
 	type ToothSurface,
-	type Statutory043ComplianceReport,
-	type Statutory043Issue,
 	type ClinicalProtocolTemplate,
 	type ClinicalSpecialtyKind,
 	type BlackCavityClass,

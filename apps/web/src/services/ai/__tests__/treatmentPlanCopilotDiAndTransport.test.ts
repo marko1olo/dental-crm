@@ -5,8 +5,8 @@
 
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { treatmentPlanValidateAndCommentResponseSchema } from "@dental/shared";
-import { requestTreatmentPlanAiValidationAndComment } from "../treatmentPlanCopilot";
+import { ANNUAL_TAX_DEDUCTION_LIMIT_RUB, treatmentPlanValidateAndCommentResponseSchema } from "@dental/shared";
+import { optimizePlanForBudget, requestTreatmentPlanAiValidationAndComment } from "../treatmentPlanCopilot";
 import type { TreatmentPlanStage } from "../../../components/treatment-plans/types";
 
 const sampleStages: readonly TreatmentPlanStage[] = [
@@ -171,5 +171,30 @@ describe("treatmentPlanCopilot — Explicit DI Transport & Resilience (6G)", () 
 
 		assert.equal(aborted, true, "Explicit timeoutMs must abort slow fetch");
 		assert.equal(result.modelUsed, "client_fallback");
+	});
+
+	it("4. uses relative /api URL without 127.0.0.1:4100 SSR fallback and formats budget via money SSOT", async () => {
+		let capturedUrl = "";
+		const fetchImpl: typeof fetch = async (input) => {
+			capturedUrl = String(input);
+			return new Response(JSON.stringify({ error: "Offline" }), { status: 503 });
+		};
+		const prevApiBase = process.env.API_BASE_URL;
+		delete process.env.API_BASE_URL;
+		try {
+			await requestTreatmentPlanAiValidationAndComment(sampleStages, {
+				fetchImpl,
+				timeoutMs: 200,
+			});
+		} finally {
+			if (prevApiBase !== undefined) process.env.API_BASE_URL = prevApiBase;
+		}
+		assert.equal(capturedUrl, "/api/ai/treatment-plan-validate-and-comment");
+		assert.equal(capturedUrl.includes("127.0.0.1:4100"), false);
+
+		const opt = optimizePlanForBudget(sampleStages);
+		assert.equal(opt.success, true);
+		assert.ok(opt.explanation.includes(String(Math.round(ANNUAL_TAX_DEDUCTION_LIMIT_RUB / 1000))));
+		assert.ok(opt.explanation.includes("₽"));
 	});
 });

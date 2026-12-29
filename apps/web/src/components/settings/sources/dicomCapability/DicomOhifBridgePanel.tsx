@@ -201,9 +201,13 @@ export function DicomOhifBridgePanel({
 					<div style={{ marginTop: 12 }}>
 						<DicomServerConfigPanel
 							onSaveConfig={(cfg) => {
-								const nextEndpoint = `http://${cfg.host.trim() || "127.0.0.1"}:${cfg.port || 8042}/dicom-web`;
-								setDicomWebEndpointUrl(nextEndpoint);
-								void checkDicomWebConnector();
+								const explicit = cfg.endpointUrl?.trim() ?? "";
+								const trimmedHost = cfg.host.trim();
+								const nextEndpoint = explicit || (trimmedHost ? `http://${trimmedHost}:${cfg.port || 8042}/dicom-web` : "");
+								if (nextEndpoint) {
+									setDicomWebEndpointUrl(nextEndpoint);
+									void checkDicomWebConnector();
+								}
 							}}
 						/>
 					</div>

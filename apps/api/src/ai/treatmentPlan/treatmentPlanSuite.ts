@@ -9,7 +9,13 @@ import {
 	treatmentPlanValidateAndCommentResponseSchema,
 } from "@dental/shared";
 import { runDeterministicClinicalValidation } from "./clinicalValidator.js";
-import { calculateDeterministicFinancialArgumentation } from "./financialArgumentation.js";
+import {
+	calculateDeterministicFinancialArgumentation,
+	DEFAULT_RU_TAX_DEDUCTION_PROFILE,
+	formatTaxProfileMoney,
+	formatTaxRatePercent,
+	type TaxDeductionProfileConfig,
+} from "./financialArgumentation.js";
 import {
 	buildTreatmentPlanPrompt,
 	runNeuralCommentaryCascade,
@@ -23,6 +29,7 @@ export interface ValidateAndCommentTreatmentPlanOptions {
 	readonly completionExecutor?: typeof agentRouterClient.createChatCompletion | undefined;
 	readonly circuitBreaker?: OutboundCircuitBreakerRegistry | undefined;
 	readonly env?: NodeJS.ProcessEnv | undefined;
+	readonly taxProfile?: TaxDeductionProfileConfig | undefined;
 }
 
 export async function validateAndCommentTreatmentPlan(
@@ -30,6 +37,8 @@ export async function validateAndCommentTreatmentPlan(
 	options?: ValidateAndCommentTreatmentPlanOptions,
 ): Promise<TreatmentPlanValidateAndCommentResponse> {
 	const validatedAtIso = new Date().toISOString();
+	const taxProfile = options?.taxProfile ?? DEFAULT_RU_TAX_DEDUCTION_PROFILE;
+	const fmt = (amountRub: number) => formatTaxProfileMoney(amountRub, taxProfile);
 
 	// 1. Run deterministic engines first (guaranteed 100% exact math & clinical foundation)
 	const deterministicValidation = runDeterministicClinicalValidation(
@@ -40,6 +49,7 @@ export async function validateAndCommentTreatmentPlan(
 		typeof request.installmentMonths === "number"
 			? request.installmentMonths
 			: 12,
+		taxProfile,
 	);
 
 	// Dynamic, context-aware 3-tier scenario descriptions based on actual plan items
@@ -120,11 +130,11 @@ export async function validateAndCommentTreatmentPlan(
 	) {
 		const diffRub = deterministicFinance.totalRub - request.targetBudgetRub;
 		if (hasOrthoProsthetics || hasSurgeryImplant) {
-			budgetOptimizationAdvice = `План (${deterministicFinance.totalRub.toLocaleString("ru-RU")} ₽) превышает целевой бюджет (${request.targetBudgetRub.toLocaleString("ru-RU")} ₽) на ${diffRub.toLocaleString("ru-RU")} ₽. Рекомендуется замена премиальных конструкций на проверенную металлокерамику или базовые имплантационные системы с сохранением обязательной терапии.`;
+			budgetOptimizationAdvice = `План (${fmt(deterministicFinance.totalRub)}) превышает целевой бюджет (${fmt(request.targetBudgetRub)}) на ${fmt(diffRub)}. Рекомендуется замена премиальных конструкций на проверенную металлокерамику или базовые имплантационные системы с сохранением обязательной терапии.`;
 		} else if (hasEndoTherapy) {
-			budgetOptimizationAdvice = `План (${deterministicFinance.totalRub.toLocaleString("ru-RU")} ₽) превышает целевой бюджет (${request.targetBudgetRub.toLocaleString("ru-RU")} ₽) на ${diffRub.toLocaleString("ru-RU")} ₽. Рекомендуется поэтапное лечение: устранить активные кариозные очаги в первую очередь, а эстетическую полировку и реставрации выполнить вторым этапом.`;
+			budgetOptimizationAdvice = `План (${fmt(deterministicFinance.totalRub)}) превышает целевой бюджет (${fmt(request.targetBudgetRub)}) на ${fmt(diffRub)}. Рекомендуется поэтапное лечение: устранить активные кариозные очаги в первую очередь, а эстетическую полировку и реставрации выполнить вторым этапом.`;
 		} else {
-			budgetOptimizationAdvice = `План (${deterministicFinance.totalRub.toLocaleString("ru-RU")} ₽) превышает целевой бюджет (${request.targetBudgetRub.toLocaleString("ru-RU")} ₽) на ${diffRub.toLocaleString("ru-RU")} ₽. Рекомендуется оптимизация объема процедур с сохранением ключевого клинического протокола.`;
+			budgetOptimizationAdvice = `План (${fmt(deterministicFinance.totalRub)}) превышает целевой бюджет (${fmt(request.targetBudgetRub)}) на ${fmt(diffRub)}. Рекомендуется оптимизация объема процедур с сохранением ключевого клинического протокола.`;
 		}
 	}
 
@@ -168,7 +178,7 @@ export async function validateAndCommentTreatmentPlan(
 		clinicalValidation: deterministicValidation,
 		chairsideCommentary: {
 			patientFriendlySummary:
-				`План комплексного лечения состоит из ${request.stages.length} этапов общей стоимостью ${deterministicFinance.totalRub.toLocaleString("ru-RU")} ₽. ` +
+				`План комплексного лечения состоит из ${request.stages.length} этапов общей стоимостью ${fmt(deterministicFinance.totalRub)}. ` +
 				`Лечение направлено на устранение очагов инфекции, восстановление функции жевания и долгосрочное сохранение здоровья зубов.`,
 			urgencyArgument:
 				`**Математика здоровья DENTE:** Лечение выявленных проблем на ранней стадии позволяет сохранить собственные зубы и предотвратить их разрушение. ` +
@@ -197,8 +207,8 @@ export async function validateAndCommentTreatmentPlan(
 				},
 				{
 					type: "ndfl_refund",
-					title: "Оформление справки для налогового вычета 13%",
-					description: `Возврат ${deterministicFinance.ndflDeduction.totalRefundRub.toLocaleString("ru-RU")} ₽ от государства по итогам года.`,
+					title: `Оформление справки для налогового вычета ${formatTaxRatePercent(taxProfile.rateBasisPoints)}`,
+					description: `Возврат ${fmt(deterministicFinance.ndflDeduction.totalRefundRub)} от государства по итогам года.`,
 					estimatedDeltaRub:
 						-deterministicFinance.ndflDeduction.totalRefundRub,
 				},

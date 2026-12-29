@@ -79,12 +79,22 @@ export async function apiQuickWriteoffShiftBundle(
 
 export async function apiQuickWriteoffVisitBundle(
 	ctx: QuickWriteoffApiContext,
-	visitType: "therapy" | "surgery",
-	options?: { visitId?: string; cabinetId?: string; chairId?: string; notes?: string },
+	visitType: "therapy" | "surgery" | "hygiene",
+	options?: {
+		visitId?: string | undefined;
+		cabinetId?: string | undefined;
+		chairId?: string | undefined;
+		notes?: string | undefined;
+		idempotencyKey?: string | undefined;
+	},
 ) {
-	return fetch(`/api/inventory/${ctx.organizationId}/quick-writeoff-visit-bundle`, {
+	const headers = {
+		...ctx.getHeaders({ "Content-Type": "application/json" }),
+		"Idempotency-Key": options?.idempotencyKey ?? generateUuidV7(),
+	};
+	return fetch(`/api/inventory/${encodeURIComponent(ctx.organizationId)}/quick-writeoff-visit-bundle`, {
 		method: "POST",
-		headers: buildQuickWriteoffHeaders(ctx),
+		headers,
 		body: JSON.stringify({
 			visitType,
 			...(options?.visitId !== undefined ? { visitId: options.visitId } : {}),

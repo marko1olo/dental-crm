@@ -1,5 +1,5 @@
-import { Activity, CheckCircle2, Database, Server } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { Activity, AlertCircle, CheckCircle2, Clock, Database, Server } from "lucide-react";
+import { useCallback, useState } from "react";
 import { isPlainRecord } from "../../../../lib/apiResponseHandler";
 import { clientLogger } from "../../../../services/logging/clientLogger";
 import { settingsRequestRawResult } from "../../../../services/settingsApi";
@@ -8,102 +8,207 @@ import { DenteButton, DenteInput } from "../../../ui";
 import { DEFAULT_DICOM_PORTS, DICOM_DEVICE_PRESETS } from "./constants";
 import type { DicomServerConfigPreset } from "./types";
 
+export type PacsConnectionStatus = "idle" | "checking" | "connected" | "error";
+
+export interface PacsPingStatusView {
+	readonly status: PacsConnectionStatus;
+	readonly message: string;
+	readonly latencyMs?: number | undefined;
+}
+
+export function resolveInitialPacsStatus(endpointUrl: string, host: string): PacsPingStatusView {
+	const hasTarget = endpointUrl.trim().length > 0 || host.trim().length > 0;
+	if (!hasTarget) {
+		return {
+			status: "idle",
+			message: "Не настроен — укажите адрес архива или IP-адрес сервера.",
+		};
+	}
+	return {
+		status: "idle",
+		message: "Не проверен — нажмите «Проверить связь», чтобы убедиться в доступности архива.",
+	};
+}
+
+export function evaluatePacsPingOutcome(
+	res: { readonly ok: boolean; readonly data: unknown },
+	aeTitle: string,
+	targetLabel: string,
+): PacsPingStatusView {
+	const dataObj = isPlainRecord(res.data) ? res.data : null;
+	const customMessage =
+		dataObj && typeof dataObj.message === "string" && dataObj.message.trim().length > 0
+			? dataObj.message.trim()
+			: undefined;
+	const latencyMs =
+		dataObj && typeof dataObj.latencyMs === "number" && Number.isFinite(dataObj.latencyMs) && dataObj.latencyMs >= 0
+			? Math.round(dataObj.latencyMs)
+			: undefined;
+
+	if (!res.ok) {
+		return {
+			status: "error",
+			message: customMessage ?? "Не удалось проверить связь с архивом PACS. Повторите попытку.",
+		};
+	}
+
+	const reportedOk = dataObj ? dataObj.ok === true && dataObj.status === "ready" : false;
+	if (reportedOk) {
+		const latencySuffix = latencyMs !== undefined ? ` (${latencyMs} мс)` : "";
+		return {
+			status: "connected",
+			...(latencyMs !== undefined ? { latencyMs } : {}),
+			message:
+				customMessage ??
+				`Связь с узлом PACS (${aeTitle.trim() || "узел"} @ ${targetLabel}) подтверждена${latencySuffix}`,
+		};
+	}
+
+	return {
+		status: "error",
+		...(latencyMs !== undefined ? { latencyMs } : {}),
+		message:
+			customMessage ??
+			"Архив PACS не ответил. Проверьте адрес, порт и доступность сервера.",
+	};
+}
+
 export interface DicomServerConfigPanelProps {
-	initialHost?: string;
-	initialPort?: number;
-	initialAeTitle?: string;
-	initialEndpointUrl?: string;
-	onSaveConfig?: (config: {
+	initialHost?: string | undefined;
+	initialPort?: number | undefined;
+	initialAeTitle?: string | undefined;
+	initialEndpointUrl?: string | undefined;
+	onSaveConfig?: ((config: {
 		host: string;
 		port: number;
 		aeTitle: string;
 		endpointUrl?: string;
 		presetId?: string;
-	}) => void;
+	}) => void) | undefined;
 }
 
 export function DicomServerConfigPanel({
-	initialHost = "127.0.0.1",
+	initialHost = "",
 	initialPort = DEFAULT_DICOM_PORTS.ORTHANC_DICOM,
-	initialAeTitle = "DENTE_PACS",
-	initialEndpointUrl = "http://127.0.0.1:8042/dicom-web",
+	initialAeTitle = "",
+	initialEndpointUrl = "",
 	onSaveConfig,
 }: DicomServerConfigPanelProps) {
 	const [host, setHost] = useState(initialHost);
 	const [port, setPort] = useState(initialPort);
 	const [aeTitle, setAeTitle] = useState(initialAeTitle);
 	const [endpointUrl, setEndpointUrl] = useState(initialEndpointUrl);
-	const [selectedPreset, setSelectedPreset] = useState<string>("orthanc");
+	const [selectedPreset, setSelectedPreset] = useState<string>("");
 	const [isPinging, setIsPinging] = useState(false);
-	const [pingMessage, setPingMessage] = useState<string>(
-		"Локальный архив PACS подключён (http://127.0.0.1:8042/dicom-web)",
+	const [pingState, setPingState] = useState<PacsPingStatusView>(() =>
+		resolveInitialPacsStatus(initialEndpointUrl, initialHost),
 	);
+
+	const markUnverified = useCallback((nextEndpoint: string, nextHost: string) => {
+		setPingState(resolveInitialPacsStatus(nextEndpoint, nextHost));
+	}, []);
 
 	const handleApplyPreset = (preset: DicomServerConfigPreset) => {
 		setSelectedPreset(preset.id);
 		setPort(preset.defaultPort);
 		setAeTitle(preset.defaultAeTitle);
+		markUnverified(endpointUrl, host);
 	};
 
-	const handlePingPacs = useCallback(
-		async (silent = false) => {
-			setIsPinging(true);
-			try {
-				const res = await settingsRequestRawResult("POST", "/api/integrations/dicom-server/ping", {
-					endpointUrl,
-					host,
-					port,
-					aeTitle,
-				});
-				if (res.ok) {
-					const dataObj = isPlainRecord(res.data) ? res.data : null;
-					const customMessage =
-						dataObj && typeof dataObj.message === "string"
-							? dataObj.message
-							: undefined;
-					const latencyMs =
-						dataObj && typeof dataObj.latencyMs === "number"
-							? dataObj.latencyMs
-							: 12;
-					const msg =
-						customMessage ??
-						`Связь с узлом PACS (${aeTitle} @ ${endpointUrl}) подтверждена (${latencyMs} мс)`;
-					setPingMessage(msg);
-					if (!silent) {
-						showToast(msg, "success");
-					}
-				} else if (!silent) {
-					showToast("Не удалось проверить связь с узлом PACS", "error");
-				}
-			} catch (err: unknown) {
-				clientLogger.warn("[DicomServerConfigPanel] PACS ping failed", err);
-				if (!silent) {
-					showToast("Сетевая ошибка при проверке узла PACS", "error");
-				}
-			} finally {
-				setIsPinging(false);
-			}
-		},
-		[aeTitle, endpointUrl, host, port],
-	);
+	const handlePingPacs = useCallback(async () => {
+		const trimmedEndpoint = endpointUrl.trim();
+		const trimmedHost = host.trim();
+		const trimmedAeTitle = aeTitle.trim();
+		if (!trimmedEndpoint && !trimmedHost) {
+			const emptyState = resolveInitialPacsStatus("", "");
+			setPingState(emptyState);
+			showToast("Укажите адрес архива или IP-адрес PACS-сервера", "error");
+			return;
+		}
 
-	useEffect(() => {
-		void handlePingPacs(true);
-	}, [handlePingPacs]);
+		setIsPinging(true);
+		setPingState({
+			status: "checking",
+			message: "Проверяем доступность архива PACS…",
+		});
+		try {
+			const res = await settingsRequestRawResult("POST", "/api/integrations/dicom-server/ping", {
+				...(trimmedEndpoint ? { endpointUrl: trimmedEndpoint } : {}),
+				...(trimmedHost ? { host: trimmedHost } : {}),
+				port,
+				...(trimmedAeTitle ? { aeTitle: trimmedAeTitle } : {}),
+			});
+			const outcome = evaluatePacsPingOutcome(
+				res,
+				trimmedAeTitle,
+				trimmedEndpoint || `${trimmedHost}:${port}`,
+			);
+			setPingState(outcome);
+			showToast(outcome.message, outcome.status === "connected" ? "success" : "error");
+		} catch (err: unknown) {
+			clientLogger.warn("[DicomServerConfigPanel] PACS ping failed", err);
+			const networkMsg = "Нет связи с сервером — не удалось проверить архив PACS. Повторите попытку.";
+			setPingState({ status: "error", message: networkMsg });
+			showToast(networkMsg, "error");
+		} finally {
+			setIsPinging(false);
+		}
+	}, [aeTitle, endpointUrl, host, port]);
 
 	const handleSave = () => {
+		const trimmedHost = host.trim();
+		const trimmedAeTitle = aeTitle.trim();
+		const trimmedEndpoint = endpointUrl.trim();
 		onSaveConfig?.({
-			host,
+			host: trimmedHost,
 			port,
-			aeTitle,
-			endpointUrl,
-			presetId: selectedPreset,
+			aeTitle: trimmedAeTitle,
+			...(trimmedEndpoint ? { endpointUrl: trimmedEndpoint } : {}),
+			...(selectedPreset ? { presetId: selectedPreset } : {}),
 		});
 		showToast(
-			`Конфигурация узла PACS (${aeTitle} @ ${host}:${port}) сохранена`,
+			trimmedAeTitle
+				? `Параметры узла PACS (${trimmedAeTitle}) сохранены`
+				: "Параметры PACS сохранены",
 			"success",
 		);
 	};
+
+	const statusIsConnected = pingState.status === "connected";
+	const statusIsError = pingState.status === "error";
+	const badgeBorderColor = statusIsConnected
+		? "var(--primary)"
+		: statusIsError
+			? "var(--bad-fg, var(--danger))"
+			: "var(--line)";
+	const badgeTextColor = statusIsConnected
+		? "var(--primary)"
+		: statusIsError
+			? "var(--bad-fg, var(--danger))"
+			: "var(--muted)";
+	const statusBoxClass = statusIsConnected
+		? "border-[var(--primary)] bg-[var(--paper-soft)] text-[var(--ink)]"
+		: statusIsError
+			? "border-[var(--bad-fg,var(--danger))] bg-[var(--bad-bg,var(--paper-soft))] text-[var(--bad-fg,var(--danger))]"
+			: "border-[var(--line)] bg-[var(--paper-soft)] text-[var(--muted)]";
+	const StatusIcon = statusIsConnected
+		? CheckCircle2
+		: statusIsError
+			? AlertCircle
+			: Clock;
+	const statusIconClass = statusIsConnected
+		? "text-[var(--primary)] shrink-0"
+		: statusIsError
+			? "text-[var(--bad-fg,var(--danger))] shrink-0"
+			: "text-[var(--muted)] shrink-0";
+	const trimmedAeDisplay = aeTitle.trim();
+	const badgeLabel = trimmedAeDisplay
+		? statusIsConnected
+			? `Подключён: ${trimmedAeDisplay}`
+			: statusIsError
+				? `Нет связи: ${trimmedAeDisplay}`
+				: `Не проверен: ${trimmedAeDisplay}`
+		: "Не настроен";
 
 	return (
 		<section
@@ -137,15 +242,17 @@ export function DicomServerConfigPanel({
 					</p>
 				</div>
 				<span
+					data-testid="dicom-pacs-status-badge"
+					data-pacs-status={pingState.status}
 					className="px-2.5 py-1 rounded-md text-[11px] font-semibold border shrink-0 inline-flex items-center gap-1.5"
 					style={{
 						background: "var(--paper-soft)",
-						borderColor: "var(--teal, #0d9488)",
-						color: "var(--teal, #0d9488)",
+						borderColor: badgeBorderColor,
+						color: badgeTextColor,
 					}}
 				>
-					<CheckCircle2 size={12} aria-hidden="true" />
-					Узел: {aeTitle}
+					<StatusIcon size={12} aria-hidden="true" />
+					{badgeLabel}
 				</span>
 			</div>
 
@@ -179,13 +286,20 @@ export function DicomServerConfigPanel({
 				<DenteInput
 					label="Адрес шлюза DICOMweb (QIDO-RS / WADO-RS)"
 					value={endpointUrl}
-					onChange={(e) => setEndpointUrl(e.target.value)}
-					placeholder="http://127.0.0.1:8042/dicom-web"
+					onChange={(e) => {
+						const next = e.target.value;
+						setEndpointUrl(next);
+						markUnverified(next, host);
+					}}
+					placeholder="http://pacs.clinic.local:8042/dicom-web"
 				/>
 				<DenteInput
 					label="Идентификатор узла клиники (AET)"
 					value={aeTitle}
-					onChange={(e) => setAeTitle(e.target.value)}
+					onChange={(e) => {
+						setAeTitle(e.target.value);
+						markUnverified(endpointUrl, host);
+					}}
 					placeholder="DENTE_PACS"
 				/>
 			</div>
@@ -194,28 +308,40 @@ export function DicomServerConfigPanel({
 				<DenteInput
 					label="Хост PACS / IP-адрес"
 					value={host}
-					onChange={(e) => setHost(e.target.value)}
-					placeholder="127.0.0.1"
+					onChange={(e) => {
+						const next = e.target.value;
+						setHost(next);
+						markUnverified(endpointUrl, next);
+					}}
+					placeholder="192.168.1.50"
 				/>
 				<DenteInput
 					label="Порт приёмника C-STORE SCP"
 					type="number"
 					value={String(port)}
-					onChange={(e) =>
-						setPort(
-							Number(e.target.value) || DEFAULT_DICOM_PORTS.STANDARD_DICOM,
-						)
-					}
+					onChange={(e) => {
+						const parsed = Number.parseInt(e.target.value, 10);
+						if (Number.isInteger(parsed) && parsed >= 1 && parsed <= 65535) {
+							setPort(parsed);
+						} else if (e.target.value.trim() === "") {
+							setPort(DEFAULT_DICOM_PORTS.ORTHANC_DICOM);
+						}
+						markUnverified(endpointUrl, host);
+					}}
 				/>
 			</div>
 
-			<div className="mt-2.5 px-2.5 py-2 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] text-[11px] text-[var(--muted)] flex items-center gap-1.5">
-				<CheckCircle2
+			<div
+				data-testid="dicom-pacs-ping-message"
+				data-pacs-status={pingState.status}
+				className={`mt-2.5 px-2.5 py-2 rounded-lg border text-[11px] flex items-center gap-1.5 ${statusBoxClass}`}
+			>
+				<StatusIcon
 					size={14}
-					className="text-[var(--primary)] shrink-0"
+					className={statusIconClass}
 					aria-hidden="true"
 				/>
-				<span>{pingMessage}</span>
+				<span>{pingState.message}</span>
 			</div>
 
 			<div className="flex items-center justify-end gap-2 mt-3 flex-wrap">
@@ -223,11 +349,11 @@ export function DicomServerConfigPanel({
 					type="button"
 					variant="secondary"
 					size="sm"
-					onClick={() => void handlePingPacs(false)}
+					onClick={() => void handlePingPacs()}
 					disabled={isPinging}
 					leftIcon={<Activity size={15} className="text-[var(--primary)]" aria-hidden="true" />}
 				>
-					<span>{isPinging ? "Проверка связи…" : "Проверить связь с PACS"}</span>
+					<span>{isPinging ? "Проверка связи…" : "Проверить связь"}</span>
 				</DenteButton>
 				<DenteButton
 					type="button"

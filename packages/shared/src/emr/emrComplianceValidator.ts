@@ -27,7 +27,6 @@ export interface Statutory043ComplianceReport {
 	readonly semanticChecks: {
 		readonly icd10Valid: boolean;
 		readonly fdiToothValid: boolean;
-		readonly anesthesiaDoseSafe: boolean;
 		readonly rubberDamCompliant: boolean;
 		readonly rvgControlDocumented: boolean;
 		readonly diagnosisProtocolConsistent: boolean;
@@ -163,7 +162,7 @@ function toDiaryCheckEntries(rawList: readonly unknown[]): DiaryCheckEntry[] {
 }
 
 /**
- * Семантический и законодательный валидатор формы № 043/у по Приказу Минздрава № 834н
+ * Семантический валидатор полноты медицинской карты приёма по клиническим рекомендациям СтАР
  */
 export function validateForm043uCompliance(
 	input: Form043uComplianceInput | null | undefined,
@@ -193,12 +192,11 @@ export function validateForm043uCompliance(
 
 	let icd10Valid = true;
 	let fdiToothValid = true;
-	let anesthesiaDoseSafe = true;
 	let rubberDamCompliant = true;
 	let rvgControlDocumented = true;
 	let diagnosisProtocolConsistent = true;
 
-	// 1. Проверка паспортной части (только если передана полная карта 043/у)
+	// 1. Проверка паспортной части (только если передана полная медицинская карта приёма)
 	if (isExplicitCard && fullCard) {
 		const p = fullCard.passport || {
 			patientFullName: fullCard.patientFullName,
@@ -212,9 +210,9 @@ export function validateForm043uCompliance(
 			issues.push({
 				blockKey: "anamnesis",
 				fieldLabel: "ФИО пациента",
-				message: "ФИО пациента не заполнено или содержит менее 3 символов (требование Приказа № 834н).",
+				message: "ФИО пациента не заполнено или содержит менее 3 символов.",
 				severity: "critical",
-				statutoryRule: "Приказ Минздрава России № 834н, Приложение № 11 (Титульный лист карты 043/у)",
+				statutoryRule: "Стандарт заполнения титульного листа медицинской карты приёма",
 			});
 		}
 
@@ -225,7 +223,7 @@ export function validateForm043uCompliance(
 				fieldLabel: "Номер карты",
 				message: "Отсутствует уникальный регистрационный номер медицинской карты пациента.",
 				severity: "critical",
-				statutoryRule: "Приказ Минздрава России № 834н",
+				statutoryRule: "Стандарт ведения медицинской карты приёма",
 			});
 		}
 
@@ -236,7 +234,7 @@ export function validateForm043uCompliance(
 				fieldLabel: "Дата рождения",
 				message: "Не указана дата рождения пациента.",
 				severity: "critical",
-				statutoryRule: "Приказ Минздрава России № 834н",
+				statutoryRule: "Стандарт ведения медицинской карты приёма",
 			});
 		}
 
@@ -250,7 +248,7 @@ export function validateForm043uCompliance(
 			});
 		}
 
-		// 2. Проверка анамнеза (Anamnesis vitae / morbi / аллергии)
+		// 2. Проверка анамнеза (спокойное напоминание без блокирующих алертов по Мандату 8y)
 		const a = fullCard.anamnesis || {
 			allergologicalHistory: fullCard.allergologicalHistory,
 			chiefComplaint: fullCard.chiefComplaint,
@@ -261,9 +259,9 @@ export function validateForm043uCompliance(
 			issues.push({
 				blockKey: "anamnesis",
 				fieldLabel: "Аллергологический статус",
-				message: "КРИТИЧЕСКИЙ ДЕФЕКТ: В карте отсутствует запись об аллергологическом статусе и непереносимости анестетиков.",
-				severity: "critical",
-				statutoryRule: "Приказ Минздрава № 834н / Безопасность применения местных анестетиков",
+				message: "В карте не отмечен аллергологический статус — при необходимости дополните данные.",
+				severity: "warning",
+				statutoryRule: "Рекомендации по заполнению медицинской карты приёма",
 			});
 		}
 
@@ -274,7 +272,7 @@ export function validateForm043uCompliance(
 				fieldLabel: "Жалобы при первичном обращении",
 				message: "Не зафиксированы первичные жалобы пациента при открытии карты.",
 				severity: "warning",
-				statutoryRule: "Приказ Минздрава № 834н",
+				statutoryRule: "Стандарт ведения медицинской карты приёма",
 			});
 		}
 
@@ -517,7 +515,6 @@ export function validateForm043uCompliance(
 		semanticChecks: {
 			icd10Valid,
 			fdiToothValid,
-			anesthesiaDoseSafe,
 			rubberDamCompliant,
 			rvgControlDocumented,
 			diagnosisProtocolConsistent,
