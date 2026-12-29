@@ -27,11 +27,14 @@ export function generateAcceptanceWaybillHtml(
 		.join(", ");
 	const supplierNameEsc = escapeHtmlText(waybill.supplier.name || "Поставщик не указан");
 	const supplierInnDisplay = waybill.supplier.inn ? escapeHtmlText(waybill.supplier.inn) : "___________";
-	const warehouseNameEsc = escapeHtmlText(waybill.warehouseName);
+	const warehouseNameEsc = escapeHtmlText(waybill.warehouseName.trim());
+	const warehouseTail = warehouseNameEsc ? `, Склад: ${warehouseNameEsc}` : "";
 	const waybillNumberEsc = escapeHtmlText(waybill.waybillNumber);
 	const receiptDateEsc = escapeHtmlText(waybill.receiptDate);
-	const receiverPosEsc = escapeHtmlText(waybill.receiverPosition);
-	const receiverNameEsc = escapeHtmlText(waybill.receiverFullName);
+	const receiverPosEsc = escapeHtmlText(waybill.receiverPosition.trim());
+	const receiverPosPrefix = receiverPosEsc ? `${receiverPosEsc} ` : "";
+	const receiverNameEsc = escapeHtmlText(waybill.receiverFullName.trim());
+	const receiverNameDisplay = receiverNameEsc || "___________";
 
 	const rows = waybill.items.map((item, idx) => {
 		const subtotalRub = formatKopecksToRubles(item.lineSubtotalKopecks);
@@ -74,7 +77,7 @@ th { background: #f0f0f0; border: 1px solid #000; padding: 4px; font-weight: bol
 <tr><td style="width:15%;"><strong>Грузоотправитель:</strong></td><td>${supplierNameEsc}, ИНН ${supplierInnDisplay}</td></tr>
 <tr><td><strong>Поставщик:</strong></td><td>${supplierNameEsc}, ИНН ${supplierInnDisplay}</td></tr>
 <tr><td><strong>Плательщик:</strong></td><td>${clinicNameEsc}, ИНН ${clinicInnDisplay}${clinicRequisitesTail ? `, ${clinicRequisitesTail}` : ""}</td></tr>
-<tr><td><strong>Грузополучатель:</strong></td><td>${clinicNameEsc}, Склад: ${warehouseNameEsc}</td></tr>
+<tr><td><strong>Грузополучатель:</strong></td><td>${clinicNameEsc}${warehouseTail}</td></tr>
 </table>
 <div style="margin: 15px 0 10px 0; text-align: center;">
 <h2 style="margin: 0; font-size: 14pt;">ПРИХОДНАЯ НАКЛАДНАЯ МАТЕРИАЛОВ № ${waybillNumberEsc}</h2>
@@ -94,7 +97,7 @@ th { background: #f0f0f0; border: 1px solid #000; padding: 4px; font-weight: bol
 </tr></tbody></table>
 <table class="signatures"><tr>
 <td style="width:50%;"><strong>Отпустил (Поставщик):</strong><br><br>_________________ / _________________ /<br><span style="font-size:8pt; color:#666;">подпись, расшифровка</span></td>
-<td style="width:50%;"><strong>Принял (Получатель):</strong><br><br>${receiverPosEsc} ______________ / ${receiverNameEsc} /<br><span style="font-size:8pt; color:#666;">подпись, расшифровка (Ответственный сотрудник)</span></td>
+<td style="width:50%;"><strong>Принял (Получатель):</strong><br><br>${receiverPosPrefix}______________ / ${receiverNameDisplay} /<br><span style="font-size:8pt; color:#666;">подпись, расшифровка (Ответственный сотрудник)</span></td>
 </tr></table></body></html>`;
 }
 

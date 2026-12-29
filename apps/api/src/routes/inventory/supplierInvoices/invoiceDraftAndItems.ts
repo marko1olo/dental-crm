@@ -9,6 +9,8 @@ import {
 	inventorySupplierInvoiceItems,
 	inventoryTransactions,
 	stockBatches,
+	users,
+	warehouses,
 } from "../../../db/schema.js";
 import { toPlainRecord } from "../../../lib/safeHttpJson.js";
 import {
@@ -54,6 +56,8 @@ export const registerSupplierInvoiceQueries = (server: FastifyInstance): void =>
 						supplierInn: inventorySupplierInvoices.supplierInn,
 						invoiceDate: inventorySupplierInvoices.invoiceDate,
 						createdAt: inventorySupplierInvoices.createdAt,
+						warehouseName: warehouses.name,
+						createdByName: users.fullName,
 						totalAmountKopecks: inventorySupplierInvoices.totalAmountKopecks,
 						vatAmountKopecks: inventorySupplierInvoices.vatAmountKopecks,
 						itemId: inventorySupplierInvoiceItems.id,
@@ -73,6 +77,20 @@ export const registerSupplierInvoiceQueries = (server: FastifyInstance): void =>
 						inventorySupplierInvoiceItems,
 						eq(inventorySupplierInvoices.id, inventorySupplierInvoiceItems.invoiceId),
 					)
+					.leftJoin(
+						warehouses,
+						and(
+							eq(inventorySupplierInvoices.warehouseId, warehouses.id),
+							eq(warehouses.organizationId, targetOrgId),
+						),
+					)
+					.leftJoin(
+						users,
+						and(
+							eq(inventorySupplierInvoices.createdBy, users.id),
+							eq(users.organizationId, targetOrgId),
+						),
+					)
 					.where(eq(inventorySupplierInvoices.organizationId, targetOrgId))
 					.orderBy(sql`${inventorySupplierInvoices.createdAt} DESC`)
 					.limit(200);
@@ -86,6 +104,7 @@ export const registerSupplierInvoiceQueries = (server: FastifyInstance): void =>
 							receiptDate: string;
 							supplier: { id: string; name: string; inn: string | null };
 							warehouseName: string;
+							receiverFullName: string;
 							status: "posted";
 							items: Array<{
 								id: string;
@@ -119,7 +138,8 @@ export const registerSupplierInvoiceQueries = (server: FastifyInstance): void =>
 									name: r.supplierName,
 									inn: r.supplierInn ?? null,
 								},
-								warehouseName: "Основной склад",
+								warehouseName: r.warehouseName?.trim() || "",
+								receiverFullName: r.createdByName?.trim() || "",
 								status: "posted",
 								items: [],
 								totalAmountKopecks: Number(r.totalAmountKopecks || 0),
@@ -182,8 +202,8 @@ export const registerSupplierInvoiceQueries = (server: FastifyInstance): void =>
 								totalVatRubles: kopecksToRubles(wb.vatAmountKopecks),
 								totalCostRubles: kopecksToRubles(finalCost),
 							},
-							receiverFullName: "Ответственный за снабжение",
-							receiverPosition: "Ответственный за снабжение",
+							receiverFullName: wb.receiverFullName,
+							receiverPosition: "",
 							postedAt: wb.postedAt,
 						};
 					});
@@ -350,7 +370,7 @@ export const registerSupplierInvoiceQueries = (server: FastifyInstance): void =>
 							name: wb.supplierName,
 							inn: wb.supplierInn || null,
 						},
-						warehouseName: "Основной склад",
+						warehouseName: "",
 						status: "posted" as const,
 						items: wb.items,
 						totals: {
@@ -363,8 +383,8 @@ export const registerSupplierInvoiceQueries = (server: FastifyInstance): void =>
 							totalVatRubles: 0,
 							totalCostRubles: kopecksToRubles(totalCostKopecks),
 						},
-						receiverFullName: "Ответственный за снабжение",
-						receiverPosition: "Ответственный за снабжение",
+						receiverFullName: "",
+						receiverPosition: "",
 						postedAt: wb.createdAt,
 					};
 				});

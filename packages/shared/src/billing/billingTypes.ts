@@ -107,7 +107,12 @@ export const cashRegisterCheckoutSchema = z.object({
 	cashTenderedRub: z.number().optional(),
 	cashChangeRub: z.number().optional(),
 	clientMutationId: z.string().min(1, "Ключ операции обязателен"),
-	cashierFullName: z.string().min(1, "ФИО кассира обязательно"),
+	cashierFullName: z
+		.string()
+		.trim()
+		.max(120, "ФИО кассира не может превышать 120 символов")
+		.optional()
+		.default(""),
 	doctorFullName: z.string().optional(),
 	clinicLegalName: z.string().min(1),
 	note: z.string().optional(),

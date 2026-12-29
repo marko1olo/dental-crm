@@ -99,6 +99,138 @@ const DEFAULT_MAX_AUDIO_BYTES = 25 * 1024 * 1024;
 const MAX_JSON_USAGE_BUFFER_BYTES = 512 * 1024;
 const MAX_ERROR_BODY_BYTES = 64 * 1024;
 const CONSERVATIVE_AUDIO_BYTES_PER_SECOND = 16 * 1024; // ~128 kbps lower-bound estimate when duration metadata missing
+const MAX_MULTIPART_PARTS_SCAN = 64;
+const MAX_MULTIPART_HEADER_BYTES = 8 * 1024;
+const MAX_MULTIPART_TEXT_FIELD_BYTES = 256;
+
+const NON_OPENAI_MULTIPART_PROVIDERS = new Set<AiGatewayUpstreamProvider>([
+	"yandexgpt",
+	"salutespeech",
+	"gigachat",
+]);
+
+interface ParsedMultipartBoundary {
+	readonly boundary: string;
+	readonly eol: "\r\n" | "\n";
+	readonly delimiter: Buffer;
+}
+
+interface MultipartFieldMatch {
+	readonly found: true;
+	readonly value: string;
+	readonly valueStart: number;
+	readonly valueEnd: number;
+}
+
+function parseMultipartBoundary(
+	bodyBuffer: Buffer,
+	contentType: string,
+): ParsedMultipartBoundary | null {
+	if (!contentType.toLowerCase().includes("multipart/form-data")) return null;
+	const match = /;\s*boundary=(?:"([^"\r\n]+)"|([^\s;"\r\n]+))/i.exec(contentType);
+	const boundary = (match?.[1] ?? match?.[2] ?? "").trim();
+	if (!boundary || boundary.length > 200 || /[\r\n]/.test(boundary)) return null;
+	const delimiter = Buffer.from(`--${boundary}`, "latin1");
+	if (bodyBuffer.byteLength < delimiter.byteLength + 1) return null;
+	if (!bodyBuffer.subarray(0, delimiter.byteLength).equals(delimiter)) return null;
+	const nextByte = bodyBuffer[delimiter.byteLength];
+	const nextByteAfter = bodyBuffer[delimiter.byteLength + 1];
+	let eol: "\r\n" | "\n" | null = null;
+	if (nextByte === 0x0d && nextByteAfter === 0x0a) {
+		eol = "\r\n";
+	} else if (nextByte === 0x0a) {
+		eol = "\n";
+	}
+	if (!eol) return null;
+	return { boundary, eol, delimiter };
+}
+
+function findMultipartTextField(
+	bodyBuffer: Buffer,
+	parsed: ParsedMultipartBoundary,
+	fieldName: string,
+): MultipartFieldMatch | { readonly found: false } {
+	const eolBuf = Buffer.from(parsed.eol, "latin1");
+	const doubleEolBuf = Buffer.from(parsed.eol + parsed.eol, "latin1");
+	const nextDelimiterBuf = Buffer.from(parsed.eol + "--" + parsed.boundary, "latin1");
+	const targetLower = fieldName.toLowerCase();
+	let cursor = 0;
+
+	for (let partIdx = 0; partIdx < MAX_MULTIPART_PARTS_SCAN; partIdx += 1) {
+		if (cursor + parsed.delimiter.byteLength > bodyBuffer.byteLength) return { found: false };
+		if (!bodyBuffer.subarray(cursor, cursor + parsed.delimiter.byteLength).equals(parsed.delimiter)) {
+			return { found: false };
+		}
+		const afterDelim = cursor + parsed.delimiter.byteLength;
+		if (
+			afterDelim + 1 < bodyBuffer.byteLength &&
+			bodyBuffer[afterDelim] === 0x2d &&
+			bodyBuffer[afterDelim + 1] === 0x2d
+		) {
+			return { found: false };
+		}
+		if (!bodyBuffer.subarray(afterDelim, afterDelim + eolBuf.byteLength).equals(eolBuf)) {
+			return { found: false };
+		}
+		const headerStart = afterDelim + eolBuf.byteLength;
+		const headerEnd = bodyBuffer.indexOf(doubleEolBuf, headerStart);
+		if (headerEnd < 0 || headerEnd - headerStart > MAX_MULTIPART_HEADER_BYTES) {
+			return { found: false };
+		}
+		const valueStart = headerEnd + doubleEolBuf.byteLength;
+		const nextBoundary = bodyBuffer.indexOf(nextDelimiterBuf, valueStart);
+		if (nextBoundary < 0) return { found: false };
+
+		const headerText = bodyBuffer.subarray(headerStart, headerEnd).toString("utf8");
+		const dispositionLine = headerText
+			.split(/\r?\n/)
+			.find((line) => line.toLowerCase().startsWith("content-disposition:"));
+		if (dispositionLine && !/;\s*filename\s*=/i.test(dispositionLine)) {
+			const nameMatch = /;\s*name=(?:"([^"\r\n]*)"|([^\s;"\r\n]+))/i.exec(dispositionLine);
+			const parsedName = (nameMatch?.[1] ?? nameMatch?.[2] ?? "").trim().toLowerCase();
+			if (parsedName === targetLower) {
+				if (nextBoundary - valueStart > MAX_MULTIPART_TEXT_FIELD_BYTES) {
+					return { found: false };
+				}
+				return {
+					found: true,
+					value: bodyBuffer.subarray(valueStart, nextBoundary).toString("utf8"),
+					valueStart,
+					valueEnd: nextBoundary,
+				};
+			}
+		}
+
+		cursor = nextBoundary + eolBuf.byteLength;
+	}
+	return { found: false };
+}
+
+function ensureMultipartModelField(
+	bodyBuffer: Buffer,
+	contentType: string,
+	model: string,
+): Buffer {
+	const trimmedModel = model.trim();
+	if (!trimmedModel || /[\r\n]/.test(trimmedModel)) return bodyBuffer;
+	const parsed = parseMultipartBoundary(bodyBuffer, contentType);
+	if (!parsed) return bodyBuffer;
+	const existing = findMultipartTextField(bodyBuffer, parsed, "model");
+	const modelBytes = Buffer.from(trimmedModel, "utf8");
+	if (existing.found) {
+		if (existing.value.trim() === trimmedModel) return bodyBuffer;
+		return Buffer.concat([
+			bodyBuffer.subarray(0, existing.valueStart),
+			modelBytes,
+			bodyBuffer.subarray(existing.valueEnd),
+		]);
+	}
+	const injectedPart = Buffer.from(
+		`--${parsed.boundary}${parsed.eol}Content-Disposition: form-data; name="model"${parsed.eol}${parsed.eol}${trimmedModel}${parsed.eol}`,
+		"utf8",
+	);
+	return Buffer.concat([injectedPart, bodyBuffer]);
+}
 
 function estimateAudioSecondsFromBuffer(
 	bodyBuffer: Uint8Array,
@@ -1031,9 +1163,25 @@ export class AiGatewayRouter {
 				const providerHeader = req.headers["x-dente-provider"];
 				if (typeof modelHeader === "string" && modelHeader.trim().length > 0) {
 					model = modelHeader.trim();
+				} else if (kind === "audio") {
+					const parsedBoundary = parseMultipartBoundary(bodyBuffer, contentType);
+					const formModel = parsedBoundary
+						? findMultipartTextField(bodyBuffer, parsedBoundary, "model")
+						: { found: false as const };
+					if (formModel.found && formModel.value.trim().length > 0) {
+						model = formModel.value.trim();
+					}
 				}
 				if (typeof providerHeader === "string" && providerHeader.trim().length > 0) {
 					providerHint = providerHeader.trim();
+				} else if (kind === "audio") {
+					const parsedBoundary = parseMultipartBoundary(bodyBuffer, contentType);
+					const formProvider = parsedBoundary
+						? findMultipartTextField(bodyBuffer, parsedBoundary, "provider")
+						: { found: false as const };
+					if (formProvider.found && formProvider.value.trim().length > 0) {
+						providerHint = formProvider.value.trim();
+					}
 				}
 			}
 
@@ -1451,17 +1599,34 @@ export class AiGatewayRouter {
 						"content-type": contentType,
 						...attempt.extraHeaders,
 					};
+					if (
+						kind === "audio" &&
+						!isJsonBody &&
+						attempt.model.length > 0 &&
+						!/[\r\n]/.test(attempt.model)
+					) {
+						upstreamHeaders["x-dente-model"] = attempt.model;
+					}
 					if (attempt.authHeaderValue) {
 						upstreamHeaders[attempt.authHeaderName] = attempt.authHeaderValue;
 					}
 
-					const attemptBody =
+					let attemptBody =
 						attempt.provider !== rfRoute.target.provider && parsedJsonObject
 							? JSON.stringify({
 									...(rewrittenBodyObj ?? parsedJsonObject),
 									model: attempt.model,
 								})
 							: outboundBody;
+					if (
+						kind === "audio" &&
+						!isJsonBody &&
+						attempt.model.length > 0 &&
+						!NON_OPENAI_MULTIPART_PROVIDERS.has(attempt.provider) &&
+						Buffer.isBuffer(outboundBody)
+					) {
+						attemptBody = ensureMultipartModelField(outboundBody, contentType, attempt.model);
+					}
 					try {
 						const upstreamRes = await this.upstreamFetch(attempt.endpointUrl, {
 							method: "POST",

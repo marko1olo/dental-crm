@@ -5,6 +5,7 @@ import {
 } from "../../../utils/strictNumberParsing.js";
 import { showToast } from "../../GlobalToast.js";
 import {
+	type AcceptanceSupplier,
 	type AcceptanceWaybillDocument,
 	type AcceptanceWaybillItem,
 	calculateWaybillTotals,
@@ -14,6 +15,34 @@ import {
 } from "../acceptanceWaybillsEngine.js";
 import { getInventoryClinicTodayYmd, shiftInventoryCalendarDay } from "../clinicDateHelpers.js";
 import type { InventoryItem } from "../useInventoryLogic.js";
+
+export function resolveExpressWaybillWarehouseName(
+	inventoryItems: readonly InventoryItem[],
+): string {
+	const names = new Set<string>();
+	for (const item of inventoryItems) {
+		const trimmed = typeof item.warehouseName === "string" ? item.warehouseName.trim() : "";
+		if (trimmed) names.add(trimmed);
+		if (names.size > 1) return "";
+	}
+	return names.size === 1 ? (names.values().next().value ?? "") : "";
+}
+
+export function resolveExpressWaybillSupplier(
+	selectedSupplierId: string,
+	currentSuppliers: readonly AcceptanceSupplier[],
+): AcceptanceSupplier {
+	const matched = currentSuppliers.find((s) => s.id === selectedSupplierId);
+	if (matched) return matched;
+	const first = currentSuppliers[0];
+	if (first) return first;
+	return {
+		id: "supp-custom",
+		name: "",
+		inn: "",
+		isPrimary: true,
+	};
+}
 
 export function useExpressWaybillState(
 	inventoryItems: readonly InventoryItem[],
@@ -56,15 +85,12 @@ export function useExpressWaybillState(
 			const num =
 				expressWaybillNum.trim() || `ПРХ-${Date.now().toString().slice(-4)}`;
 			const currentSuppliers = getCanonicalDentalSuppliers();
-			const supplier = currentSuppliers.find(
-				(s) => s.id === expressSupplierId,
-			) ||
-				currentSuppliers[0] || {
-					id: "supp-custom",
-					name: "",
-					inn: "",
-					isPrimary: true,
-				};
+			const supplier = resolveExpressWaybillSupplier(expressSupplierId, currentSuppliers);
+			if (!supplier.name.trim()) {
+				const msg = "Укажите поставщика в полной форме прихода, чтобы провести накладную";
+				showToast(msg, "warning");
+				return;
+			}
 
 			const defaultItem: AcceptanceWaybillItem = createWaybillItem({
 				name: "Расходные материалы стоматологические (пакет поставки)",
@@ -85,9 +111,9 @@ export function useExpressWaybillState(
 				waybillNumber: num,
 				receiptDate: expressDate,
 				supplier,
-				warehouseName: "Центральный склад клиники",
-				receiverFullName: "Ответственный за снабжение",
-				receiverPosition: "Ответственный за снабжение",
+				warehouseName: resolveExpressWaybillWarehouseName(inventoryItems),
+				receiverFullName: "",
+				receiverPosition: "",
 				status: "posted",
 				items,
 				totals,

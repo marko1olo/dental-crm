@@ -58,12 +58,13 @@ export async function fetchWaybillsFromApi(organizationId: string): Promise<Acce
 export async function postWaybillToApi(waybill: AcceptanceWaybillDocument, organizationId?: string): Promise<void> {
 	if (!organizationId) return;
 	try {
+		const isEmptyWarehouse = !waybill.warehouseName.trim();
 		const payload = {
-			supplierName: waybill.supplier.name,
+			supplierName: waybill.supplier.name.trim(),
 			supplierInn: waybill.supplier.inn || null,
 			waybillNumber: waybill.waybillNumber,
 			receiptDate: waybill.receiptDate,
-			warehouseName: waybill.warehouseName || "Основной склад",
+			...(isEmptyWarehouse ? {} : { warehouseName: waybill.warehouseName.trim() }),
 			items: waybill.items.map((it) => ({
 				...(it.inventoryItemId ? { inventoryItemId: it.inventoryItemId } : {}),
 				name: it.name,

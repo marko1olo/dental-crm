@@ -1041,7 +1041,10 @@ describe("Smart Fallbacks, 13-Key Google Pool & Cloptima Asymmetry (6G)", () => 
 			// Live updateCatalog adds gemini-99-hot, sets dynamic stt_live, and disables gemini-2.0-flash
 			server.aiGateway.manifestSigner.updateCatalog({
 				llmRoutes: [
-					...DEFAULT_RELAY_LLM_ROUTES.filter((r) => r.role !== "stt_live"),
+					...DEFAULT_RELAY_LLM_ROUTES.filter((r) => r.role !== "stt_live").map((r) => ({
+						...r,
+						models: [...r.models],
+					})),
 					{
 						role: "smart",
 						provider: "gemini",
@@ -1135,6 +1138,187 @@ describe("Smart Fallbacks, 13-Key Google Pool & Cloptima Asymmetry (6G)", () => 
 		} finally {
 			await server.stop();
 			await new Promise<void>((resolve) => mockUpstreamWss.close(() => mockUpstreamServer.close(() => resolve())));
+		}
+	});
+
+	it("14. Multipart audio forwards defaultAudioModel in header/body, replaces empty model field, preserves explicit form model, and keeps raw corrupt/RF guards", async () => {
+		const clinicKeys = generateEd25519KeyPair();
+		const captured: Array<{
+			url: string;
+			modelHeader: string | undefined;
+			bodyText: string;
+			bodyLength: number;
+		}> = [];
+
+		const server = createCloudRelayServer({
+			controlPlaneEnabled: false,
+			silentLogs: true,
+			aiGateway: {
+				auth: {
+					licenses: [
+						{
+							licenseId: "lic-mp-audio",
+							orgId: "org-mp-audio",
+							publicKeyPem: clinicKeys.publicKeyPem,
+							planTier: "clinic_pro",
+							dataResidency: "standard",
+						},
+					],
+				},
+				providerKeys: {
+					geminiApiKeys: [SYNTH_GOOGLE_13[0] ?? ""],
+					groqApiKey: "gsk_SynthMultipartAudio1234567890",
+				},
+				upstreamFetch: async (url, init) => {
+					const rawBuf =
+						typeof init.body === "string"
+							? Buffer.from(init.body, "utf8")
+							: Buffer.from(init.body);
+					captured.push({
+						url,
+						modelHeader: init.headers["x-dente-model"],
+						bodyText: rawBuf.toString("utf8"),
+						bodyLength: rawBuf.byteLength,
+					});
+					return new Response(JSON.stringify({ text: "transcribed" }), {
+						status: 200,
+						headers: { "content-type": "application/json" },
+					});
+				},
+			},
+		});
+
+		server.aiGateway.manifestSigner.updateCatalog({
+			llmRoutes: [
+				...DEFAULT_RELAY_LLM_ROUTES.filter((r) => r.role !== "stt_live").map((r) => ({
+					...r,
+					models: [...r.models],
+				})),
+				{
+					role: "stt_live",
+					provider: "gemini",
+					models: ["gemini-99-live", "gemini-99-audio"],
+					rfCompliant: false,
+					maxOutputTokens: 2048,
+					enabled: true,
+				},
+			],
+		});
+
+		const addr = await server.start();
+		try {
+			const boundary = "----denteAudioBoundary";
+			const buildMultipart = (parts: ReadonlyArray<{ header: string; value: string }>) =>
+				Buffer.from(
+					parts
+						.map((p) => `--${boundary}\r\n${p.header}\r\n\r\n${p.value}\r\n`)
+						.join("") + `--${boundary}--\r\n`,
+					"utf8",
+				);
+			const sendMultipart = async (
+				path: string,
+				body: Buffer,
+				extraHeaders: Record<string, string> = {},
+			) => {
+				const sig = signAiGatewayHttpRequest({
+					licenseId: "lic-mp-audio",
+					privateKeyPem: clinicKeys.privateKeyPem,
+					method: "POST",
+					path,
+					bodyBuffer: body,
+				});
+				return fetch(`http://${addr.host}:${addr.port}${path}`, {
+					method: "POST",
+					headers: {
+						"content-type": `multipart/form-data; boundary=${boundary}`,
+						...sig,
+						...extraHeaders,
+					},
+					body,
+				});
+			};
+
+			// A) Missing x-dente-model + valid multipart without model field
+			const noModelBody = buildMultipart([
+				{
+					header: 'Content-Disposition: form-data; name="file"; filename="clip.wav"\r\nContent-Type: audio/wav',
+					value: "RIFF-AUDIO-DATA",
+				},
+			]);
+			assert.equal((await sendMultipart("/ai-gateway/v1/audio/transcriptions", noModelBody)).status, 200);
+			const capA = captured.at(-1);
+			assert.equal(capA?.modelHeader, "gemini-99-audio");
+			assert.ok(capA?.bodyText.includes('Content-Disposition: form-data; name="model"\r\n\r\ngemini-99-audio\r\n'));
+			assert.ok(capA?.bodyText.includes("RIFF-AUDIO-DATA"));
+			assert.equal(server.aiGateway.costGuard.getBillingLedger().at(-1)?.modelId, "gemini-99-audio");
+
+			// B) Whitespace x-dente-model + empty multipart model field -> single replaced field
+			const emptyModelBody = buildMultipart([
+				{
+					header: 'Content-Disposition: form-data; name="model"',
+					value: "   ",
+				},
+				{
+					header: 'Content-Disposition: form-data; name="file"; filename="clip.wav"\r\nContent-Type: audio/wav',
+					value: "WAV2",
+				},
+			]);
+			assert.equal(
+				(
+					await sendMultipart("/ai-gateway/v1/audio/transcriptions", emptyModelBody, {
+						"x-dente-model": "   ",
+					})
+				).status,
+				200,
+			);
+			const capB = captured.at(-1);
+			assert.equal(capB?.modelHeader, "gemini-99-audio");
+			assert.equal((capB?.bodyText.match(/name="model"/gi) ?? []).length, 1);
+			assert.ok(capB?.bodyText.includes('name="model"\r\n\r\ngemini-99-audio\r\n'));
+
+			// C) Negative: missing x-dente-model + explicit model in FormData (groqWhisperProvider pattern)
+			const explicitFormModelBody = buildMultipart([
+				{
+					header: 'Content-Disposition: form-data; name="file"; filename="speech.wav"\r\nContent-Type: audio/wav',
+					value: "GROQ-WAV",
+				},
+				{
+					header: 'Content-Disposition: form-data; name="model"',
+					value: "whisper-large-v3-turbo",
+				},
+				{
+					header: 'Content-Disposition: form-data; name="provider"',
+					value: "groq_whisper",
+				},
+			]);
+			assert.equal(
+				(await sendMultipart("/ai-gateway/v1/audio/transcriptions", explicitFormModelBody)).status,
+				200,
+			);
+			const capC = captured.at(-1);
+			assert.ok(capC?.url.includes("api.groq.com"), `Expected Groq route, got ${capC?.url}`);
+			assert.equal(capC?.modelHeader, "whisper-large-v3-turbo");
+			assert.ok(capC?.bodyText.includes("whisper-large-v3-turbo"));
+			assert.equal(capC?.bodyText.includes("gemini-99-audio"), false);
+			assert.equal(server.aiGateway.costGuard.getBillingLedger().at(-1)?.modelId, "whisper-large-v3-turbo");
+
+			// D) Negative: corrupt non-multipart body -> bytes unchanged, x-dente-model header still injected
+			const rawCorrupt = Buffer.alloc(128, 0x41);
+			assert.equal((await sendMultipart("/ai-gateway/v1/audio/transcriptions", rawCorrupt)).status, 200);
+			const capD = captured.at(-1);
+			assert.equal(capD?.modelHeader, "gemini-99-audio");
+			assert.equal(capD?.bodyLength, rawCorrupt.byteLength);
+			assert.equal(capD?.bodyText, rawCorrupt.toString("utf8"));
+
+			// E) Negative: rf_only route with missing model and non-RF default -> 403 RF_ONLY_POLICY_VIOLATION, 0 upstream calls
+			const callsBeforeRf = captured.length;
+			const rfRes = await sendMultipart("/rf-gateway/v1/audio/transcriptions", noModelBody);
+			assert.equal(rfRes.status, 403);
+			const rfJson = (await rfRes.json()) as { error?: { code?: string } };
+			assert.equal(rfJson.error?.code, "RF_ONLY_POLICY_VIOLATION");
+			assert.equal(captured.length, callsBeforeRf);
+		} finally {
+			await server.stop();
 		}
 	});
 });

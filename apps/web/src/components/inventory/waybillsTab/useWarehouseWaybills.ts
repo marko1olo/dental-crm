@@ -56,6 +56,10 @@ export function useWarehouseWaybills({
 			showToast("Добавьте хотя бы одну позицию в накладную", "warning");
 			return;
 		}
+		if (!waybillToPost.supplier.name.trim()) {
+			showToast("Укажите поставщика перед проведением накладной", "warning");
+			return;
+		}
 		inFlightRef.current = true;
 		try {
 			await postWaybillToApi(waybillToPost, organizationId);

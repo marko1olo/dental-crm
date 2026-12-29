@@ -401,7 +401,7 @@ export const InboundWaybillModal: React.FC<InboundWaybillModalProps> = ({
 			waybillNumber: invoiceNumber,
 			receiptDate,
 			supplier: supplierObj,
-			warehouseName: "Основной склад",
+			warehouseName: "",
 			status: "posted",
 			items: lines.map((l, idx) => {
 				const parsedQty = parseStrictFiniteNumber(l.quantity);
@@ -434,8 +434,8 @@ export const InboundWaybillModal: React.FC<InboundWaybillModalProps> = ({
 				totalVatRubles: 0,
 				totalCostRubles: totalRub,
 			},
-			receiverFullName: "Ответственный за снабжение",
-			receiverPosition: "Ответственный за снабжение",
+			receiverFullName: "",
+			receiverPosition: "",
 			postedAt: new Date().toISOString(),
 		};
 		const html = generateAcceptanceWaybillHtml(waybillDoc);

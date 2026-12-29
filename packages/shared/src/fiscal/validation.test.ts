@@ -1,5 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
+import { cashRegisterCheckoutSchema } from "../billing/billingTypes.js";
 import {
 	fiscalReceiptItemSchema,
 	createFiscalReceiptPayloadSchema,
@@ -125,6 +126,49 @@ describe("54-FZ FFD 1.2 Fiscal Validation & Decomposition Suite", () => {
 				tenders: [{ tenderType: "cash", amountKopecks: 500000 }],
 			});
 			assert.equal(checkout.cashierFullName, "");
+
+			const billingCheckout = cashRegisterCheckoutSchema.parse({
+				patientId: "a0000000-0000-0000-0000-000000000001",
+				patientName: "Тестов Иван",
+				totalDueRub: 5000,
+				totalDueKopecks: 500000,
+				paymentMethod: "card",
+				deliveryMode: "electronic_sms",
+				isElectronicReceiptOnly: false,
+				clientMutationId: "mut-billing-checkout-1",
+				clinicLegalName: "Клиника Тест",
+				timestampIso: "2026-12-29T05:00:00.000Z",
+			});
+			assert.equal(billingCheckout.cashierFullName, "");
+			const billingCheckoutBlank = cashRegisterCheckoutSchema.parse({
+				patientId: "a0000000-0000-0000-0000-000000000001",
+				patientName: "Тестов Иван",
+				totalDueRub: 5000,
+				totalDueKopecks: 500000,
+				paymentMethod: "card",
+				deliveryMode: "electronic_sms",
+				isElectronicReceiptOnly: false,
+				clientMutationId: "mut-billing-checkout-blank",
+				cashierFullName: "   ",
+				clinicLegalName: "Клиника Тест",
+				timestampIso: "2026-12-29T05:00:00.000Z",
+			});
+			assert.equal(billingCheckoutBlank.cashierFullName, "");
+			assert.throws(() =>
+				cashRegisterCheckoutSchema.parse({
+					patientId: "a0000000-0000-0000-0000-000000000001",
+					patientName: "Тестов Иван",
+					totalDueRub: 5000,
+					totalDueKopecks: 500000,
+					paymentMethod: "card",
+					deliveryMode: "electronic_sms",
+					isElectronicReceiptOnly: false,
+					clientMutationId: "mut-billing-checkout-2",
+					cashierFullName: "Б".repeat(121),
+					clinicLegalName: "Клиника Тест",
+					timestampIso: "2026-12-29T05:00:00.000Z",
+				}),
+			);
 
 			assert.throws(() =>
 				createFiscalReceiptPayloadSchema.parse({

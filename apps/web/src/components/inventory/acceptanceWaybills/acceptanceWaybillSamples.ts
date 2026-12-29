@@ -51,7 +51,7 @@ export function createDraftAcceptanceWaybill(
 		receiptDate: options?.receiptDate || today,
 		supplier: options?.supplier || defaultSupplier,
 		warehouseId: options?.warehouseId || undefined,
-		warehouseName: options?.warehouseName || "Центральный склад клиники",
+		warehouseName: options?.warehouseName || "",
 		status: options?.status || "draft",
 		items,
 		totals,
