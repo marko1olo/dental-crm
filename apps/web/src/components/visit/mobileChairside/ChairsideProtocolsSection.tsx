@@ -130,7 +130,7 @@ export const ChairsideProtocolsSection: React.FC<ChairsideProtocolsSectionProps>
             <DenteTextarea
               value={visitNoteForm?.objectiveStatus || ""}
               onChange={(e) => updateVisitNoteField("objectiveStatus", e.target.value)}
-              placeholder="Данные осмотра слизистой, зубных рядов, зондирования, перкуссии..."
+              placeholder="Слизистая, зубные ряды, зондирование, перкуссия"
               className="mobile-chairside-textarea"
               data-testid={`${testId}-objective-input`}
             />
@@ -148,7 +148,7 @@ export const ChairsideProtocolsSection: React.FC<ChairsideProtocolsSectionProps>
                 type="text"
                 value={visitNoteForm?.diagnosis || ""}
                 onChange={(e) => updateVisitNoteField("diagnosis", e.target.value)}
-                placeholder="Диагноз и клиническое описание..."
+                placeholder="Диагноз и клиническое описание"
                 className="min-h-[48px] text-[15px] font-semibold"
                 data-testid={`${testId}-diagnosis-input`}
               />
@@ -206,7 +206,7 @@ export const ChairsideProtocolsSection: React.FC<ChairsideProtocolsSectionProps>
             <DenteTextarea
               value={visitNoteForm?.treatmentPlan || ""}
               onChange={(e) => updateVisitNoteField("treatmentPlan", e.target.value)}
-              placeholder="Опишите выполненные манипуляции (препарирование, обработка, пломбирование, рекомендации)..."
+              placeholder="Что сделали на приёме и рекомендации"
               className="mobile-chairside-textarea min-h-[140px]"
               data-testid={`${testId}-treatment-input`}
             />

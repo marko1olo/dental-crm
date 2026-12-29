@@ -484,7 +484,8 @@ function loadRealDemoCbctGeometry(): {
 			React.createElement(CbctMprViewportsGrid, makeGridProps(realFullVol)),
 		);
 		assert.equal(loadedMprHtml.includes('data-testid="cbct-small-fov-banner"'), false);
-		assert.ok(loadedMprHtml.includes('data-testid="cbct-mobile-tab-trg-fov-dot"'));
+		const mobileDotMatch = loadedMprHtml.match(/<span[^>]*data-testid="cbct-mobile-tab-trg-fov-dot"[^>]*>/);
+		assert.ok(mobileDotMatch && mobileDotMatch[0].includes("inline-block"), "Mobile TRG FOV dot must be inline-block to render non-zero size inside DenteButton truncate wrapper");
 
 		const tabsPreviewHtml = renderToStaticMarkup(
 			React.createElement(CbctHeaderModeTabs, { studioMode: "diagnostic", onSelectStudioMode: () => {}, volume: previewVol }),
@@ -494,7 +495,8 @@ function loadRealDemoCbctGeometry(): {
 		const tabsFullHtml = renderToStaticMarkup(
 			React.createElement(CbctHeaderModeTabs, { studioMode: "diagnostic", onSelectStudioMode: () => {}, volume: realFullVol }),
 		);
-		assert.ok(tabsFullHtml.includes('data-testid="cbct-tab-trg-fov-dot"'));
+		const desktopDotMatch = tabsFullHtml.match(/<span[^>]*data-testid="cbct-tab-trg-fov-dot"[^>]*>/);
+		assert.ok(desktopDotMatch && desktopDotMatch[0].includes("inline-block"), "Desktop TRG FOV dot must be inline-block to render non-zero size inside DenteButton truncate wrapper");
 		assert.ok(tabsFullHtml.includes("150×150×78 мм"));
 
 		// (c) Loaded demo_cbct on TRG mode: no duplicate cbct-small-fov-banner (CbctTrgFromCtWorkspace owns cbct-trg-fov-warning)

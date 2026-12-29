@@ -140,10 +140,24 @@ describe("Wave 61 (Feature 250): Invoices Server Sync, FinanceView Mounting & Ze
 
 			const adminHtml = renderToString(<FinanceToolbarMenu {...commonProps} userRole="admin" />);
 			assert.equal(adminHtml.includes("Управленческий P&amp;L") || adminHtml.includes("Управленческий P&L"), false, "Admin must not see P&L");
-			assert.equal(adminHtml.includes("Экспорт в 1С (CommerceML)"), false, "Admin must not see 1C export");
+			assert.equal(adminHtml.includes("Выгрузка в 1С"), false, "Admin must not see 1C export label");
+			assert.equal(adminHtml.includes('data-testid="menuitem-accounting-export"'), false, "Admin must not see 1C export menuitem");
+			assert.equal(adminHtml.includes('data-testid="menuitem-accounting-periods"'), false, "Admin must not see accounting periods menuitem");
+			assert.equal(adminHtml.includes('data-testid="menuitem-upload-bank-statement"'), false, "Admin must not see bank statement upload menuitem");
+
+			const doctorHtml = renderToString(<FinanceToolbarMenu {...commonProps} userRole="doctor" />);
+			assert.equal(doctorHtml.includes("Управленческий P&amp;L") || doctorHtml.includes("Управленческий P&L"), false, "Doctor must not see P&L");
+			assert.equal(doctorHtml.includes('data-testid="menuitem-accounting-export"'), false, "Doctor must not see 1C export");
 
 			const ownerHtml = renderToString(<FinanceToolbarMenu {...commonProps} userRole="owner" />);
-			assert.ok(ownerHtml.includes("Управленческий P") && ownerHtml.includes("Экспорт в 1С (CommerceML)"), "Owner must see P&L and 1C export");
+			assert.ok(
+				(ownerHtml.includes("Управленческий P&amp;L") || ownerHtml.includes("Управленческий P&L")) &&
+					ownerHtml.includes("Выгрузка в 1С") &&
+					ownerHtml.includes('data-testid="menuitem-accounting-export"'),
+				"Owner must see P&L and 1C export ('Выгрузка в 1С')",
+			);
+			assert.ok(ownerHtml.includes('data-testid="menuitem-accounting-periods"'), "Owner must see accounting periods menuitem");
+			assert.ok(ownerHtml.includes('data-testid="menuitem-upload-bank-statement"'), "Owner must see bank statement upload menuitem");
 		});
 
 		it("renders CashFlowModal with Межкассовый перевод mode and selects", () => {

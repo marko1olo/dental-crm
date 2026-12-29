@@ -64,14 +64,14 @@ export const CbctHeaderModeTabs: React.FC<CbctHeaderModeTabsProps> = ({
 							<span
 								aria-hidden="true"
 								data-testid="cbct-tab-trg-fov-dot"
-								className="w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0"
+								className="inline-block align-middle ml-1 w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0"
 							/>
 						)}
 						{showTmjDot && (
 							<span
 								aria-hidden="true"
 								data-testid="cbct-tab-tmj-fov-dot"
-								className="w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0"
+								className="inline-block align-middle ml-1 w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0"
 							/>
 						)}
 					</DenteButton>
