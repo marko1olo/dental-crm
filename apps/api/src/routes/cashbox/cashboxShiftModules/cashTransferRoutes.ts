@@ -15,6 +15,7 @@ import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { kopecksToNumericString, rublesToKopecks } from "@dental/shared";
+import { CASHBOX_WRITE_PERMISSION } from "../../../security/cashboxAccessGuard.js";
 import { requireResolvedStaffOrAdminOrganizationId } from "../../../security/tenantContext.js";
 import { defineTenantMutation } from "../../../core/routeFactories.js";
 import type { TenantDb } from "../../../db/client.js";
@@ -236,7 +237,7 @@ export function registerCashTransferRoutes(app: FastifyInstance): void {
 	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/cash/cash-introduction",
-		permission: "finance.write",
+		permission: CASHBOX_WRITE_PERMISSION,
 		authOptions: { requireStaffToken: true },
 		idempotency: "required_header",
 		handler: async ({ organizationId, tx, request, reply }) =>
@@ -461,7 +462,7 @@ export function registerCashTransferRoutes(app: FastifyInstance): void {
 	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/cash/cash-withdrawal",
-		permission: "finance.write",
+		permission: CASHBOX_WRITE_PERMISSION,
 		authOptions: { requireStaffToken: true },
 		idempotency: "required_header",
 		handler: async ({ organizationId, tx, request, reply }) =>
@@ -763,7 +764,7 @@ export function registerCashTransferRoutes(app: FastifyInstance): void {
 	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/cash/cash-transfer",
-		permission: "finance.write",
+		permission: CASHBOX_WRITE_PERMISSION,
 		authOptions: { requireStaffToken: true },
 		idempotency: "required_header",
 		handler: async ({ organizationId, tx, request, reply }) =>

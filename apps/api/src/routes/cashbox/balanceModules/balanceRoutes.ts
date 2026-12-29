@@ -8,6 +8,10 @@ import {
 	defineTenantMutation,
 	defineTenantQuery,
 } from "../../../core/routeFactories.js";
+import {
+	CASHBOX_READ_PERMISSION,
+	CASHBOX_WRITE_PERMISSION,
+} from "../../../security/cashboxAccessGuard.js";
 import { FamilyWalletError } from "../../../services/familyWallet/familyWalletTypes.js";
 import {
 	creditPersonalAdvanceOp,
@@ -57,7 +61,7 @@ export function registerBalanceModuleRoutes(app: FastifyInstance): void {
 	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/cashbox/patients/:patientId/balance",
-		permission: "finance.read",
+		permission: CASHBOX_READ_PERMISSION,
 		authOptions: { requireStaffToken: true },
 		paramsSchema: patientIdParamsSchema,
 		validationErrorCode: "ValidationError",
@@ -78,7 +82,7 @@ export function registerBalanceModuleRoutes(app: FastifyInstance): void {
 	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/cashbox/patients/:patientId/advance/credit",
-		permission: "finance.write",
+		permission: CASHBOX_WRITE_PERMISSION,
 		authOptions: { requireStaffToken: true },
 		idempotency: "required_header",
 		paramsSchema: patientIdParamsSchema,
@@ -119,7 +123,7 @@ export function registerBalanceModuleRoutes(app: FastifyInstance): void {
 	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/cashbox/patients/:patientId/advance/debit",
-		permission: "finance.write",
+		permission: CASHBOX_WRITE_PERMISSION,
 		authOptions: { requireStaffToken: true },
 		idempotency: "required_header",
 		paramsSchema: patientIdParamsSchema,

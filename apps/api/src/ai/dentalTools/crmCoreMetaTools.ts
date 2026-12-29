@@ -8,7 +8,13 @@
 
 import { z } from "zod";
 import { isPlainRecord } from "../../lib/safeHttpJson.js";
-import { ROLE_PERMISSIONS, type Permission } from "../../security/permissions.js";
+import {
+	fetchRoleMatrixOverrides,
+	PERMISSIONS,
+	ROLE_PERMISSIONS,
+	roleHasPermissionWithOverrides,
+	type Permission,
+} from "../../security/permissions.js";
 import {
 	isSessionUntrustedTainted,
 } from "../c1c4/untrustedDataGuard.js";
@@ -25,10 +31,11 @@ import {
 	buildForbiddenOutcome,
 	buildNotFoundOutcome,
 	buildSoloHiddenOutcome,
-	checkExecutivePnlPermission,
-	checkToolPermission,
+	checkExecutivePnlPermissionWithOverrides,
+	checkToolPermissionWithOverrides,
 	effectiveUserRole,
 	isSoloDoctorMode,
+	resolveExecutivePnlWithOverrides,
 } from "./databaseModules/domainToolGuards.js";
 import {
 	createOpenAIToolDefinition,
@@ -258,14 +265,22 @@ const SOLO_DOCTOR_OPERATIONAL_PERMS: readonly Permission[] = [
 	"agent.write",
 ];
 
-function resolveGrantedPermissions(context: DentalToolContext): readonly Permission[] | undefined {
+async function resolveGrantedPermissions(context: DentalToolContext): Promise<readonly Permission[] | undefined> {
 	const role = effectiveUserRole(context);
 	if (!role) return undefined;
+	if (role === "owner") {
+		return PERMISSIONS;
+	}
 	if (role === "doctor" && isSoloDoctorMode(context)) {
 		const base = ROLE_PERMISSIONS[role] ?? [];
 		return Array.from(new Set<Permission>([...base, ...SOLO_DOCTOR_OPERATIONAL_PERMS]));
 	}
-	return ROLE_PERMISSIONS[role];
+	const overrides = await fetchRoleMatrixOverrides(context.organizationId);
+	return PERMISSIONS.filter((perm) =>
+		perm === "analytics.pnl"
+			? resolveExecutivePnlWithOverrides(role, overrides)
+			: roleHasPermissionWithOverrides(role, perm, overrides),
+	);
 }
 
 export const crmDiscoverSchema = z
@@ -281,7 +296,7 @@ export type CrmDiscoverInput = z.infer<typeof crmDiscoverSchema>;
 
 export async function handleCrmDiscover(args: CrmDiscoverInput, context: DentalToolContext) {
 	const soloDoctor = isSoloDoctorMode(context);
-	const grantedPermissions = resolveGrantedPermissions(context);
+	const grantedPermissions = await resolveGrantedPermissions(context);
 	const hits = discoverCrmActions({
 		query: args.query,
 		domain: args.domain,
@@ -358,10 +373,10 @@ export async function handleCrmCall(args: CrmCallInput, context: DentalToolConte
 	}
 
 	if (spec.permission === "analytics.pnl") {
-		const pnlDenied = checkExecutivePnlPermission(context);
+		const pnlDenied = await checkExecutivePnlPermissionWithOverrides(context);
 		if (pnlDenied) return pnlDenied;
 	} else if (spec.permission !== null) {
-		const permDenied = checkToolPermission(context, spec.permission, {
+		const permDenied = await checkToolPermissionWithOverrides(context, spec.permission, {
 			allowSoloDoctorOverride: isSoloDoctorMode(context),
 		});
 		if (permDenied) return permDenied;
@@ -620,12 +635,12 @@ export async function handleCrmCallBatch(args: CrmCallBatchInput, context: Denta
 				};
 			}
 			if (spec.permission === "analytics.pnl") {
-				const pnlDenied = checkExecutivePnlPermission(context);
+				const pnlDenied = await checkExecutivePnlPermissionWithOverrides(context);
 				if (pnlDenied) {
 					return { index, domain: item.domain, action: item.action, ok: false, ...pnlDenied };
 				}
 			} else if (spec.permission !== null) {
-				const permDenied = checkToolPermission(context, spec.permission, {
+				const permDenied = await checkToolPermissionWithOverrides(context, spec.permission, {
 					allowSoloDoctorOverride: isSoloDoctorMode(context),
 				});
 				if (permDenied) {

@@ -615,12 +615,18 @@ export async function registerFinancialPnlRoutes(app: FastifyInstance) {
 	});
 
 	/**
-	 * GET /api/finance/reconciliation/integrity — Проверка 5 инвариантов целостности финансового леджера
+	 * GET /api/finance/reconciliation/integrity — Проверка 7 инвариантов целостности финансового леджера
 	 */
 	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/finance/reconciliation/integrity",
-		permission: "analytics.read",
+		permission: {
+			customCheck: async (_principal, request, reply) =>
+				Boolean(await requireExecutiveAccess(request, reply)),
+		},
+		authOptions: {
+			requireStaffToken: true,
+		},
 		handler: async ({ tx, organizationId, reply }) => {
 			const report = await reconcileOrganizationLedgerIntegrityInTx(tx, organizationId);
 			return reply.send({ data: report });

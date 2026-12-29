@@ -8,9 +8,11 @@
 
 import { formatKopecksToRub, generateUuidV7 } from "@dental/shared";
 import {
+	fetchRoleMatrixOverrides,
 	isExecutiveRole,
 	permissionRefusalMessage,
 	roleHasPermission,
+	roleHasPermissionWithOverrides,
 	type Permission,
 } from "../../../security/permissions.js";
 import type { DentalToolContext } from "../types.js";
@@ -140,6 +142,88 @@ export function checkExecutivePnlPermission(
 		return null;
 	}
 	if (!isExecutiveRole(role)) {
+		return buildForbiddenOutcome(permissionRefusalMessage(role, "analytics.pnl"));
+	}
+	return null;
+}
+
+/**
+ * Async variant of `checkToolPermission` that honors DB-stored `roleMatrixOverrides`
+ * inside a tenant READ ONLY TX (`FORCE RLS`-safe via `fetchRoleMatrixOverrides`).
+ */
+export async function checkToolPermissionWithOverrides(
+	context: DentalToolContext,
+	permission: Permission,
+	options?: { readonly allowSoloDoctorOverride?: boolean | undefined },
+): Promise<ToolErrorOutcome | null> {
+	const role = effectiveUserRole(context);
+	if (!role) {
+		return buildForbiddenOutcome(
+			"Роль сотрудника не определена. Авторизуйтесь для выполнения действия.",
+		);
+	}
+	if (options?.allowSoloDoctorOverride && role === "doctor" && isSoloDoctorMode(context)) {
+		return null;
+	}
+	if (role === "owner") {
+		return null;
+	}
+	const overrides = await fetchRoleMatrixOverrides(context.organizationId);
+	if (!roleHasPermissionWithOverrides(role, permission, overrides)) {
+		return buildForbiddenOutcome(permissionRefusalMessage(role, permission));
+	}
+	return null;
+}
+
+export function resolveExecutivePnlWithOverrides(
+	role: string,
+	overrides: Record<string, Record<string, string | boolean>> | null | undefined,
+): boolean {
+	const normalizedRole = role.toLowerCase().trim();
+	if (normalizedRole === "owner" || normalizedRole === "director") return true;
+	const aliasTarget =
+		normalizedRole === "marketing" || normalizedRole === "smm"
+			? "marketer"
+			: normalizedRole === "financier" || normalizedRole === "finance" || normalizedRole === "bookkeeper"
+				? "accountant"
+				: normalizedRole === "chief_doctor"
+					? "head_doctor"
+					: normalizedRole === "call_center" || normalizedRole === "callcenter" || normalizedRole === "operator"
+						? "call_center_operator"
+						: undefined;
+	const roleOverrides =
+		overrides?.[normalizedRole] ?? (aliasTarget ? overrides?.[aliasTarget] : undefined);
+	const directPnl = roleOverrides?.["analytics.pnl"];
+	const granularPnl = roleOverrides?.["finance.reports_pnl"];
+	if (directPnl === false || directPnl === "none") return false;
+	if (directPnl === true || directPnl === "full" || directPnl === "read") return true;
+	if (granularPnl === false || granularPnl === "none") return false;
+	if (granularPnl === true || granularPnl === "full" || granularPnl === "read") return true;
+	return (
+		isExecutiveRole(normalizedRole) ||
+		roleHasPermissionWithOverrides(normalizedRole, "analytics.pnl", overrides)
+	);
+}
+
+/**
+ * Async variant of `checkExecutivePnlPermission` that honors DB-stored `roleMatrixOverrides`
+ * (including explicit revocation of `analytics.pnl` / `finance.reports_pnl` for non-owner roles
+ * and explicit grants while ignoring bare `analytics.read`).
+ */
+export async function checkExecutivePnlPermissionWithOverrides(
+	context: DentalToolContext,
+): Promise<ToolErrorOutcome | null> {
+	const role = effectiveUserRole(context);
+	if (!role) {
+		return buildForbiddenOutcome(
+			"Роль сотрудника не определена. Доступ к финансовой аналитике запрещён.",
+		);
+	}
+	if (role === "owner" || (role === "doctor" && isSoloDoctorMode(context))) {
+		return null;
+	}
+	const overrides = await fetchRoleMatrixOverrides(context.organizationId);
+	if (!resolveExecutivePnlWithOverrides(role, overrides)) {
 		return buildForbiddenOutcome(permissionRefusalMessage(role, "analytics.pnl"));
 	}
 	return null;

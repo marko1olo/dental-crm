@@ -22,6 +22,10 @@ import {
 import type { TenantDb } from "../../../db/rls.js";
 import { cashBoxes, cashBoxShifts } from "../../../db/schema.js";
 import { ensureOrganizationCashBoxes } from "../../../db/seeds/seed_cash_and_reasons.js";
+import {
+	CASHBOX_READ_PERMISSION,
+	CASHBOX_WRITE_PERMISSION,
+} from "../../../security/cashboxAccessGuard.js";
 import { getRequestIdentity } from "../../../security/identity.js";
 import { LanKktDriverService } from "../../../services/hardware/lanKktDriverService.js";
 import { resolveEffectiveCashierFullName } from "../../../services/kkt/resolveCashierFullName.js";
@@ -219,14 +223,14 @@ export function registerShiftReconciliationRoutes(app: FastifyInstance): void {
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/fiscal/x-report",
-		permission: "finance.write",
+		permission: CASHBOX_WRITE_PERMISSION,
 		authOptions: { requireStaffToken: true },
 		handler: handlePostXReport,
 	});
 	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/fiscal/x-report",
-		permission: "finance.read",
+		permission: CASHBOX_READ_PERMISSION,
 		authOptions: { requireStaffToken: true },
 		handler: async ({ tx, organizationId: orgId, request, reply }) => {
 			const parsed = xReportQueryOrBodySchema.safeParse(request.query ?? {});
@@ -259,7 +263,7 @@ export function registerShiftReconciliationRoutes(app: FastifyInstance): void {
 	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/cashbox/shift",
-		permission: "finance.read",
+		permission: CASHBOX_READ_PERMISSION,
 		authOptions: { requireStaffToken: true },
 		handler: async ({ tx, organizationId: orgId }) =>
 			buildShiftReconciliationPayload(tx, orgId),

@@ -31,6 +31,10 @@ import {
 	patients,
 	payments,
 } from "../../../db/schema.js";
+import {
+	CASHBOX_READ_PERMISSION,
+	CASHBOX_WRITE_PERMISSION,
+} from "../../../security/cashboxAccessGuard.js";
 import { isValidUuid } from "../../../plugins/idempotencyModules/idempotencyHeaderParser.js";
 import { assertAccountingPeriodOpen } from "../../../services/finance/accountingPeriodsService.js";
 import { FiscalReceiptFactory } from "../../../services/kkt/FiscalReceiptFactory.js";
@@ -591,7 +595,7 @@ export function registerInstallmentContractsRoutes(app: FastifyInstance): void {
 	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/installments",
-		permission: "finance.write",
+		permission: CASHBOX_WRITE_PERMISSION,
 		authOptions: { requireStaffToken: true },
 		idempotency: "required_header",
 		bodySchema: createContractBodySchema,
@@ -610,7 +614,7 @@ export function registerInstallmentContractsRoutes(app: FastifyInstance): void {
 	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/installments",
-		permission: "finance.read",
+		permission: CASHBOX_READ_PERMISSION,
 		authOptions: { requireStaffToken: true },
 		querySchema: listContractsQuerySchema,
 		validationErrorCode: "ValidationError",
@@ -691,7 +695,7 @@ export function registerInstallmentContractsRoutes(app: FastifyInstance): void {
 	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/installments/:id",
-		permission: "finance.read",
+		permission: CASHBOX_READ_PERMISSION,
 		authOptions: { requireStaffToken: true },
 		paramsSchema: contractIdParamsSchema,
 		validationErrorCode: "ValidationError",

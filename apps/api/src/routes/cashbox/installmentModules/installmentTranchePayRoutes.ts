@@ -25,6 +25,7 @@ import {
 	installmentTranches,
 	payments,
 } from "../../../db/schema.js";
+import { CASHBOX_WRITE_PERMISSION } from "../../../security/cashboxAccessGuard.js";
 import { isValidUuid } from "../../../plugins/idempotencyModules/idempotencyHeaderParser.js";
 import { assertAccountingPeriodOpen } from "../../../services/finance/accountingPeriodsService.js";
 import { FiscalReceiptFactory } from "../../../services/kkt/FiscalReceiptFactory.js";
@@ -728,7 +729,7 @@ export function registerInstallmentTranchePayRoutes(app: FastifyInstance): void 
 	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/installments/tranches/:id/pay",
-		permission: "finance.write",
+		permission: CASHBOX_WRITE_PERMISSION,
 		authOptions: { requireStaffToken: true },
 		idempotency: "domain_managed",
 		paramsSchema: trancheIdParamsSchema,

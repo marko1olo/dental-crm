@@ -1,7 +1,5 @@
 import {
 	canAccessFullPatientPii,
-	canEditManagementNotes,
-	canManageStaffAuthority,
 	canViewAllDoctorPayrolls,
 	canViewManagementNotes,
 	canViewOwnPayroll,
@@ -11,14 +9,16 @@ import {
 	rublesToKopecks,
 	staffRoleSchema,
 	type StaffProfileExtended,
-	type StaffRole,
 	validateStaffInn,
 } from "@dental/shared";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { getRequestIdentity, verifyActiveStaffSession } from "../../security/identity.js";
+import { createApiLogger } from "../../observability/logger.js";
 import { repairMojibakeDeep } from "../../text/repairMojibake.js";
 import type { doctorCommissions, users } from "../../db/schema.js";
 import type { ExtendedHrProfileStorage, StaffAuthContext } from "./types.js";
+
+const staffHelpersLogger = createApiLogger("staffHelpers");
 
 export type StaffUserRow = typeof users.$inferSelect;
 export type StaffCommissionRow =
@@ -148,12 +148,16 @@ export function extractHrProfile(uiPreferences: unknown): ExtendedHrProfileStora
 	};
 }
 
+export type AssembledStaffProfile = Omit<StaffProfileExtended, "role"> & {
+	role: StaffProfileExtended["role"] | "unknown";
+};
+
 export function assembleStaffProfile(
 	user: StaffUserRow,
 	commissionRow: StaffCommissionRow,
 	callerRole: string | null,
 	callerUserId?: string | null,
-): StaffProfileExtended {
+): AssembledStaffProfile {
 	const hr = extractHrProfile(user.uiPreferences);
 
 	const isSelf = Boolean(callerUserId && callerUserId === user.id);
@@ -194,7 +198,14 @@ export function assembleStaffProfile(
 		fullName: repairMojibakeDeep(user.fullName),
 		role: (() => {
 			const parsedRole = staffRoleSchema.safeParse(user.role);
-			return parsedRole.success ? parsedRole.data : "doctor";
+			if (parsedRole.success) {
+				return parsedRole.data;
+			}
+			staffHelpersLogger.warn(
+				{ staffId: user.id, organizationId: user.organizationId, rawRole: user.role },
+				"Invalid users.role encountered in assembleStaffProfile; returning fail-closed unknown",
+			);
+			return "unknown";
 		})(),
 		specialties: Array.isArray(user.specialties) ? user.specialties : ["universal"],
 		phone: displayPhone,

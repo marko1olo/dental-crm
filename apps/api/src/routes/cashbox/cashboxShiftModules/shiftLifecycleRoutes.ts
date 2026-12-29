@@ -23,6 +23,10 @@ import {
 import { ensureOrganizationCashBoxes } from "../../../db/seeds/seed_cash_and_reasons.js";
 import { isValidUuid } from "../../../plugins/idempotencyModules/idempotencyHeaderParser.js";
 import { LanKktDriverService } from "../../../services/hardware/lanKktDriverService.js";
+import {
+	CASHBOX_READ_PERMISSION,
+	CASHBOX_WRITE_PERMISSION,
+} from "../../../security/cashboxAccessGuard.js";
 import { checkAndAutoCloseExpiredShifts } from "../../shifts/shiftAutoCloseService.js";
 import { resolveEffectiveCashierUserId } from "../cashboxHelpers.js";
 import { openShiftBodySchema } from "../cashboxSchemas.js";
@@ -223,7 +227,7 @@ export function registerShiftLifecycleRoutes(app: FastifyInstance): void {
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/cashbox/shift/open",
-		permission: "finance.write",
+		permission: CASHBOX_WRITE_PERMISSION,
 		authOptions: { requireStaffToken: true },
 		bodySchema: openShiftBodySchema,
 		validationErrorCode: "ValidationError",
@@ -234,7 +238,7 @@ export function registerShiftLifecycleRoutes(app: FastifyInstance): void {
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/cashbox/shift/close",
-		permission: "finance.write",
+		permission: CASHBOX_WRITE_PERMISSION,
 		authOptions: { requireStaffToken: true },
 		handler: async ({ request, reply }) => handleCloseCashShift(request, reply),
 	});
@@ -246,7 +250,7 @@ export function registerShiftLifecycleRoutes(app: FastifyInstance): void {
 	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/cashbox/shifts",
-		permission: "finance.read",
+		permission: CASHBOX_READ_PERMISSION,
 		authOptions: { requireStaffToken: true },
 		handler: async ({ tx, organizationId: orgId }) => {
 			const rows = await tx

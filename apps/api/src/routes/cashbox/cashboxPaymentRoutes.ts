@@ -8,6 +8,10 @@ import { and, desc, eq, gte, lte } from "drizzle-orm";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import {
+	CASHBOX_READ_PERMISSION,
+	CASHBOX_WRITE_PERMISSION,
+} from "../../security/cashboxAccessGuard.js";
+import {
 	requireResolvedOrganizationId,
 	requireResolvedStaffOrAdminOrganizationId,
 } from "../../security/tenantContext.js";
@@ -59,7 +63,7 @@ export async function registerCashboxPaymentRoutes(app: FastifyInstance): Promis
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/cash/cash-box",
-		permission: "finance.read",
+		permission: CASHBOX_READ_PERMISSION,
 		authOptions: {
 			requireStaffToken: true,
 		},
@@ -94,7 +98,7 @@ export async function registerCashboxPaymentRoutes(app: FastifyInstance): Promis
 	defineTenantMutation(app, {
 		method: "PATCH",
 		path: "/api/cash/cash-box/:id",
-		permission: "finance.write",
+		permission: CASHBOX_WRITE_PERMISSION,
 		authOptions: { requireStaffToken: true },
 		idempotency: "required_header",
 		handler: async ({ organizationId: orgId, tx, request, reply }) => {
@@ -156,7 +160,7 @@ export async function registerCashboxPaymentRoutes(app: FastifyInstance): Promis
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/cash/expense-reasons",
-		permission: "finance.read",
+		permission: CASHBOX_READ_PERMISSION,
 		authOptions: {
 			requireStaffToken: true,
 		},
@@ -200,7 +204,7 @@ export async function registerCashboxPaymentRoutes(app: FastifyInstance): Promis
 	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/cash/operation-list",
-		permission: "finance.read",
+		permission: CASHBOX_READ_PERMISSION,
 		authOptions: {
 			requireStaffToken: true,
 		},
@@ -302,7 +306,7 @@ export async function registerCashboxPaymentRoutes(app: FastifyInstance): Promis
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/cashbox/transactions/:id/retry-fiscalize",
-		permission: "finance.write",
+		permission: CASHBOX_WRITE_PERMISSION,
 		authOptions: { requireStaffToken: true },
 		handler: handleRetryFiscalize,
 	});
@@ -372,7 +376,7 @@ export async function registerCashboxPaymentRoutes(app: FastifyInstance): Promis
 	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/cashbox/payments",
-		permission: "finance.write",
+		permission: CASHBOX_WRITE_PERMISSION,
 		authOptions: { requireStaffToken: true },
 		idempotency: "required_header",
 		handler: handleCashboxPayment,

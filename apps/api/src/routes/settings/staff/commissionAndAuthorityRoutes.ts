@@ -61,6 +61,7 @@ const ALLOWED_ROLE_MATRIX_PERMISSION_KEYS: ReadonlySet<string> = new Set([
 const NON_EXECUTIVE_ROLES_NO_PNL: ReadonlySet<string> = new Set([
 	"admin",
 	"administrator",
+	"system_admin",
 	"registrar",
 	"curator",
 	"senior_admin",

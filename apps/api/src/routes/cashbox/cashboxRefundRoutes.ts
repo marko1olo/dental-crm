@@ -7,6 +7,7 @@
 
 import { kopecksToNumericString, rublesToKopecks } from "@dental/shared";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
+import { CASHBOX_WRITE_PERMISSION } from "../../security/cashboxAccessGuard.js";
 import { requireResolvedStaffOrAdminOrganizationId } from "../../security/tenantContext.js";
 import { defineTenantMutation } from "../../core/routeFactories.js";
 import type { TenantDb } from "../../db/client.js";
@@ -191,7 +192,7 @@ export async function registerCashboxRefundRoutes(app: FastifyInstance): Promise
 	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/cashbox/refund",
-		permission: "finance.write",
+		permission: CASHBOX_WRITE_PERMISSION,
 		authOptions: { requireStaffToken: true },
 		idempotency: "required_header",
 		handler: async ({ organizationId, tx, request, reply }) =>

@@ -20,6 +20,11 @@ import {
 import { and, asc, desc, eq, gte, lte, sql } from "drizzle-orm";
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
+import {
+	CASHBOX_READ_PERMISSION,
+	CASHBOX_WRITE_PERMISSION,
+	EXPENSE_DELETE_PERMISSION,
+} from "../security/cashboxAccessGuard.js";
 import { defineTenantMutation, defineTenantQuery } from "../core/routeFactories.js";
 import {
 	recordAuditWithMetaInTx,
@@ -197,7 +202,7 @@ export const registerExpensesRoutes: FastifyPluginAsync = async (server) => {
 	// 1. GET /api/expenses
 	defineTenantQuery(server, {
 		path: "/api/expenses",
-		permission: "finance.read",
+		permission: CASHBOX_READ_PERMISSION,
 		authOptions: EXPENSE_AUTH_OPTIONS,
 			query: async ({ tx, principal, request, reply }) => {
 				const organizationId = principal.organizationId;
@@ -249,7 +254,7 @@ export const registerExpensesRoutes: FastifyPluginAsync = async (server) => {
 	defineTenantMutation(server, {
 		method: "POST",
 		path: "/api/expenses",
-		permission: "finance.write",
+		permission: CASHBOX_WRITE_PERMISSION,
 		authOptions: EXPENSE_AUTH_OPTIONS,
 			idempotency: "optional_header",
 			execute: async ({ tx, principal, request, reply }) => {
@@ -415,7 +420,7 @@ export const registerExpensesRoutes: FastifyPluginAsync = async (server) => {
 	// 3. GET /api/expenses/summary
 	defineTenantQuery(server, {
 		path: "/api/expenses/summary",
-		permission: "finance.read",
+		permission: CASHBOX_READ_PERMISSION,
 		authOptions: EXPENSE_AUTH_OPTIONS,
 			query: async ({ tx, principal, request, reply }) => {
 				const organizationId = principal.organizationId;
@@ -506,7 +511,7 @@ export const registerExpensesRoutes: FastifyPluginAsync = async (server) => {
 	defineTenantMutation(server, {
 		method: "DELETE",
 		path: "/api/expenses/:id",
-		permission: { anyOf: ["finance.write", "analytics.pnl"] },
+		permission: EXPENSE_DELETE_PERMISSION,
 		authOptions: EXPENSE_AUTH_OPTIONS,
 			idempotency: "optional_header",
 			execute: async ({ tx, principal, request, reply }) => {

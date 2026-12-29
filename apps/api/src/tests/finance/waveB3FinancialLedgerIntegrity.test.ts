@@ -95,6 +95,7 @@ async function seedClinicCore(params: {
 	orgId: string;
 	name: string;
 	taxationSystem?: string;
+	clinicMode?: "solo_doctor" | "one_chair" | "small_clinic" | "network_clinic";
 	ownerSlot: number;
 	doctorSlot?: number;
 	patientSlot: number;
@@ -108,6 +109,7 @@ async function seedClinicCore(params: {
 		await tx.insert(organizations).values({
 			id: params.orgId,
 			name: params.name,
+			clinicMode: params.clinicMode ?? "small_clinic",
 			workspaceFeatureFlags: params.taxationSystem
 				? { taxationSystem: params.taxationSystem }
 				: null,
