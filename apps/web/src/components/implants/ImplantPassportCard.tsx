@@ -183,10 +183,10 @@ export const ImplantPassportCard: React.FC<ImplantPassportCardProps> = ({
 	const clinicBrandingCtx = useOptionalClinicBranding();
 	const safePassportId = sanitizePassportDisplayId(data.passportId);
 	const formattedDate = formatPassportDateRu(data.dateIso, clinicTimeZone);
-	const displayPatientName = data.patientName?.trim() || "Не указан";
+	const displayPatientName = data.patientName?.trim() || "";
 	const displayLot = data.lotNumber?.trim() || "";
 	const displaySn = data.serialNumber?.trim() || "";
-	const displayDoctor = data.doctorName?.trim() || "Не указан";
+	const displayDoctor = data.doctorName?.trim() || "";
 	const hasValidTooth = typeof data.toothFdi === "number" && Number.isInteger(data.toothFdi) && data.toothFdi >= 11 && data.toothFdi <= 48;
 	const hasBrand = Boolean(data.brand?.trim() || data.model?.trim());
 	const hasDimensions = Number(data.diameterMm) > 0 && Number(data.lengthMm) > 0;
@@ -210,7 +210,7 @@ export const ImplantPassportCard: React.FC<ImplantPassportCardProps> = ({
 		const toothLine = hasValidTooth ? `Зуб #${data.toothFdi}` : "Зуб не выбран";
 		const sizeLine = hasDimensions ? ` Ø ${data.diameterMm} × ${data.lengthMm} мм` : "";
 		const systemLine = hasBrand ? `${data.brand} ${data.model}`.trim() + sizeLine : "Не указана";
-		const text = `Паспорт имплантата (${toothLine})\nПозиция: ${toothAnatomy}\nПациент: ${displayPatientName}\nСистема: ${systemLine}\nТорк: ${torqueText} | Плотность: ${densityText}\nДата: ${formattedDate} · Врач: ${displayDoctor}`;
+		const text = `Паспорт имплантата (${toothLine})\nПозиция: ${toothAnatomy}\nПациент: ${displayPatientName || "—"}\nСистема: ${systemLine}\nТорк: ${torqueText} | Плотность: ${densityText}\nДата: ${formattedDate} · Врач: ${displayDoctor || "—"}`;
 		void copyToClinicClipboard(text).then((ok) => {
 			if (ok) {
 				onCopySummary?.();
@@ -231,7 +231,7 @@ export const ImplantPassportCard: React.FC<ImplantPassportCardProps> = ({
 		const toothLine = hasValidTooth ? ` (Зуб #${data.toothFdi})` : "";
 		const dimsLine = hasDimensions ? ` Ø${data.diameterMm}×${data.lengthMm} мм` : "";
 		const text = encodeURIComponent(
-			`Паспорт имплантата${toothLine}\nПациент: ${displayPatientName}\n${hasBrand ? `Имплантат: ${data.brand}${dimsLine}\n` : ""}Торк: ${torqueText}\nВерификация: ${qrVerificationUrl}`,
+			`Паспорт имплантата${toothLine}\nПациент: ${displayPatientName || "—"}\n${hasBrand ? `Имплантат: ${data.brand}${dimsLine}\n` : ""}Торк: ${torqueText}\nВерификация: ${qrVerificationUrl}`,
 		);
 		window.open(`https://api.whatsapp.com/send?text=${text}`, "_blank", "noopener,noreferrer");
 		showToast(hasValidTooth ? `Паспорт #${data.toothFdi} открыт в WhatsApp` : "Паспорт открыт в WhatsApp", "success");
@@ -241,7 +241,7 @@ export const ImplantPassportCard: React.FC<ImplantPassportCardProps> = ({
 		const toothLine = hasValidTooth ? ` (Зуб #${data.toothFdi})` : "";
 		const dimsLine = hasDimensions ? ` Ø${data.diameterMm}×${data.lengthMm} мм` : "";
 		const text = encodeURIComponent(
-			`Паспорт имплантата${toothLine}\nПациент: ${displayPatientName}${hasBrand ? `\nИмплантат: ${data.brand}${dimsLine}` : ""}`,
+			`Паспорт имплантата${toothLine}\nПациент: ${displayPatientName || "—"}${hasBrand ? `\nИмплантат: ${data.brand}${dimsLine}` : ""}`,
 		);
 		const url = encodeURIComponent(qrVerificationUrl);
 		window.open(`https://t.me/share/url?url=${url}&text=${text}`, "_blank", "noopener,noreferrer");
@@ -491,8 +491,8 @@ export const ImplantPassportCard: React.FC<ImplantPassportCardProps> = ({
 				</div>
 			) : (
 				<div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
-					<div className="min-w-0"><span className="text-[11px] text-[var(--muted)] block">Пациент</span><strong className="font-bold text-[var(--ink)] block truncate" title={displayPatientName}>{displayPatientName}</strong></div>
-					<div className="min-w-0"><span className="text-[11px] text-[var(--muted)] block">Хирург</span><strong className="font-bold text-[var(--ink)] block truncate" title={displayDoctor}>{displayDoctor.replace(/^Д-р\s+/iu, "")}</strong></div>
+					<div className="min-w-0"><span className="text-[11px] text-[var(--muted)] block">Пациент</span><strong className="font-bold text-[var(--ink)] block truncate" title={displayPatientName || undefined}>{displayPatientName || "—"}</strong></div>
+					<div className="min-w-0"><span className="text-[11px] text-[var(--muted)] block">Хирург</span><strong className="font-bold text-[var(--ink)] block truncate" title={displayDoctor || undefined}>{displayDoctor ? displayDoctor.replace(/^Д-р\s+/iu, "") : "—"}</strong></div>
 					<div className="min-w-0"><span className="text-[11px] text-[var(--muted)] block">Дата операции</span><strong className="font-bold text-[var(--ink)] block">{formattedDate}</strong></div>
 					{hasBrand && (
 						<div className="min-w-0"><span className="text-[11px] text-[var(--muted)] block">Система</span><strong className="font-bold text-[var(--primary)] block break-words">{`${data.brand} ${data.model}`.trim()}</strong></div>
@@ -666,7 +666,7 @@ export const ImplantPassportCard: React.FC<ImplantPassportCardProps> = ({
 			{/* Подписи и QR-код верификации */}
 			<div className="pt-2.5 border-t border-dashed border-[var(--line)] flex items-center justify-between gap-4 text-xs text-[var(--muted)] flex-wrap">
 				<div className="flex items-center gap-4 flex-wrap min-w-0">
-					<div className="min-w-0"><span>Хирург: </span><strong className="text-[var(--ink)] truncate">{displayDoctor.replace(/^Д-р\s+/iu, "")}</strong></div>
+					<div className="min-w-0"><span>Хирург: </span><strong className="text-[var(--ink)] truncate">{displayDoctor ? displayDoctor.replace(/^Д-р\s+/iu, "") : "—"}</strong></div>
 					{hasBoneDensity && (
 						<div className="min-w-0"><span>Плотность кости: </span><strong className="text-[var(--ink)]">{densityText}</strong></div>
 					)}

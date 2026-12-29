@@ -106,7 +106,7 @@ describe("Cashier Studio & Fiscal Checkout SSOT Suite (Native node:test)", () =>
 				patientName="Тестов Пациент"
 			/>,
 		);
-		assert.equal(html.includes("Студия кассы и чеков"), true);
+		assert.equal(html.includes("Касса и чеки"), true);
 	});
 
 	// ТЕСТ 3b: Сходимость сдачи и балансировка при наличных с переплатой
@@ -237,7 +237,7 @@ describe("Cashier Studio & Fiscal Checkout SSOT Suite (Native node:test)", () =>
 
 	// ТЕСТ 11: Генерация термочека для 58мм и 80мм
 	it("11. generateFiscalTapeText outputs mono-formatted text with clinic and fiscal headers", () => {
-		const text80 = generateFiscalTapeText({
+		const textDefault = generateFiscalTapeText({
 			shiftNumber: 42,
 			cashierFullName: "Смирнова Е.",
 			netRevenueRub: 59000,
@@ -247,7 +247,21 @@ describe("Cashier Studio & Fiscal Checkout SSOT Suite (Native node:test)", () =>
 			advanceOffsetRub: 2000,
 			width: "tape_80mm",
 		});
-		assert.ok(text80.includes("ООО «ДЕНТЕ СТОМАТОЛОГИЯ»"));
+		assert.ok(textDefault.includes("Стоматологическая клиника"));
+		assert.equal(textDefault.includes("ООО «ДЕНТЕ СТОМАТОЛОГИЯ»"), false);
+
+		const text80 = generateFiscalTapeText({
+			shiftNumber: 42,
+			cashierFullName: "Смирнова Е.",
+			clinicLegalName: "Стоматологическая клиника «Пример»",
+			netRevenueRub: 59000,
+			cashInDrawerRub: 15000,
+			cardSumRub: 35000,
+			sbpSumRub: 7000,
+			advanceOffsetRub: 2000,
+			width: "tape_80mm",
+		});
+		assert.ok(text80.includes("Стоматологическая клиника «Пример»"));
 		assert.ok(text80.includes("КАССОВЫЙ ЧЕК / СМЕННЫЙ ОТЧЕТ"));
 		assert.ok(text80.includes("Смена №:"));
 		assert.ok(text80.includes("42"));
@@ -295,7 +309,9 @@ describe("Cashier Studio & Fiscal Checkout SSOT Suite (Native node:test)", () =>
 		const primaryMatches = html.match(/cashier-primary-cta/g);
 		assert.ok(primaryMatches !== null, "Primary CTA class must be present");
 		assert.equal(primaryMatches.length, 1, "Exactly ONE Primary CTA button allowed on visible context");
-		assert.ok(html.includes("Оплатить и напечатать чек"));
+		assert.ok(html.includes("Принять оплату"));
+		assert.ok(/6[\s\u00A0\u202F]?500/.test(html));
+		assert.equal(html.includes("Оплатить и напечатать чек"), false);
 	});
 
 	// ТЕСТ 14: 0 disabled кнопок (Мандат 8e Автономия врача и кассира)
@@ -332,7 +348,7 @@ describe("Cashier Studio & Fiscal Checkout SSOT Suite (Native node:test)", () =>
 		assert.ok(!html.includes("Тег 1054"), "Must not leak raw Tag 1054");
 
 		// Обязательное наличие понятных русских формулировок
-		assert.ok(html.includes("Студия кассы и чеков"));
+		assert.ok(html.includes("Касса и чеки"));
 		assert.ok(html.includes("Сумма счёта"));
 		assert.ok(html.includes("Способ оплаты"));
 	});

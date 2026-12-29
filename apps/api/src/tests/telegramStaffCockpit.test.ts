@@ -83,7 +83,8 @@ describe("TelegramStaffCockpitService Suite — Staff Dispatcher & Doctor Chairs
 			assert.strictEqual(authRes.roleLabel, "Врач-стоматолог");
 			assert.match(authRes.message, /Авторизация успешна/);
 			assert.match(authRes.message, /Петрова Анна Сергеевна/);
-			assert.match(authRes.message, /323-ФЗ/);
+			assert.match(authRes.message, /мобильный кабинет сотрудника/);
+			assert.equal(/\bDENTE\b/i.test(authRes.message), false);
 
 			// Check Doctor keyboard buttons
 			const buttons = authRes.replyMarkup.inline_keyboard as Array<Array<{ text: string; url?: string }>>;
@@ -707,7 +708,8 @@ describe("TelegramStaffCockpitService Suite — Staff Dispatcher & Doctor Chairs
 
 			assert.strictEqual(res.handled, true);
 			assert.strictEqual(res.ok, true);
-			assert.match(res.responseText, /Подтверждено: статус обновлён в DENTE CRM/);
+			assert.match(res.responseText, /Подтверждено: статус обновлён в CRM клиники/);
+			assert.equal(/\bDENTE\b/i.test(res.responseText), false);
 		});
 
 		it("handles cockpit:doctor_schedule, doctor_digest, tomorrow with real UUID staffUserId", async () => {

@@ -1,4 +1,5 @@
 import React from "react";
+import { formatShortEntityCode } from "@dental/shared";
 import { lazyWithRetry } from "../../lib/lazyWithRetry.js";
 import { extractDentalLabModalProps } from "../modalOrchestratorHelpers.js";
 import type { ModalOrchestratorRenderContext } from "./orchestratorShared.js";
@@ -103,7 +104,8 @@ export function renderImagingAndLabSurface(ctx: ModalOrchestratorRenderContext):
 					clinicName={clinicName}
 				/>
 			);
-		case "rvg_capture":
+		case "rvg_capture": {
+			const shortPatientCardCode = formatShortEntityCode(resolvedPatientId, 8);
 			return (
 				<DirectRvgCaptureModal
 					key={remountKey}
@@ -111,7 +113,7 @@ export function renderImagingAndLabSurface(ctx: ModalOrchestratorRenderContext):
 					onClose={handleClose}
 					patientId={resolvedPatientId}
 					patientName={resolvedPatientName}
-					patientCardNumber={resolvedPatientId ? `ЭМК №${resolvedPatientId.slice(0, 8)}` : undefined}
+					patientCardNumber={shortPatientCardCode ? `ЭМК №${shortPatientCardCode}` : undefined}
 					doctorName={doctorName}
 					initialToothFdi={
 						effectiveSurface.toothFdi
@@ -122,6 +124,7 @@ export function renderImagingAndLabSurface(ctx: ModalOrchestratorRenderContext):
 					}
 				/>
 			);
+		}
 		case "lab_order":
 			return (
 				<DentalLabStudioModal

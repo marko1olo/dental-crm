@@ -263,7 +263,7 @@ export class TelegramStaffCockpitService {
 				staffName: "",
 				role: "dentist",
 				roleLabel: "Сотрудник",
-				message: "❌ Одноразовая ссылка авторизации сотрудника недействительна или не найдена. Сгенерируйте новый QR-код в вашем профиле DENTE CRM.",
+				message: "❌ Одноразовая ссылка авторизации сотрудника недействительна или не найдена. Сгенерируйте новый QR-код в вашем профиле CRM клиники.",
 				replyMarkup: { inline_keyboard: [] },
 				errorMessage: "invalid_staff_auth_token",
 			};
@@ -439,7 +439,7 @@ export class TelegramStaffCockpitService {
 			`👋 Здравствуйте, ${tokenRecord.fullName}!`,
 			`🏢 Должность: ${roleLabel}`,
 			``,
-			`Вам подключен Мобильный Кокпит DENTE. Сюда будут поступать оперативные события по расписанию и пациентам.`,
+			`Вам подключен мобильный кабинет сотрудника. Сюда будут поступать оперативные события по расписанию и пациентам.`,
 			`🔒 В соответствии со ст. 13 323-ФЗ персональные паспортные данные и полные диагнозы в Telegram не передаются.`,
 		].join("\n");
 
@@ -696,7 +696,7 @@ export class TelegramStaffCockpitService {
 				handled: true,
 				ok: false,
 				responseText:
-					"🔒 Доступ закрыт: ваш Telegram-чат не привязан к активному профилю сотрудника DENTE CRM. Авторизуйтесь через QR-код в профиле.",
+					"🔒 Доступ закрыт: ваш Telegram-чат не привязан к активному профилю сотрудника. Авторизуйтесь через QR-код в профиле CRM клиники.",
 			};
 		}
 
@@ -770,7 +770,7 @@ export class TelegramStaffCockpitService {
 			return {
 				handled: true,
 				ok: true,
-				responseText: `✅ Подтверждено: статус обновлён в DENTE CRM.`,
+				responseText: `✅ Подтверждено: статус обновлён в CRM клиники.`,
 			};
 		}
 

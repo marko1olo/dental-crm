@@ -3,6 +3,22 @@ import { describe, it } from "node:test";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { Appointment, DocumentAuditFacts, GeneratedDocument, Patient } from "@dental/shared";
+import { getClinicTodayYmd } from "@dental/shared/time/clinicTime";
+import { emptyClinicProfileDraft } from "../appHelpers/clinicProfileHelpers";
+import { emptyVisitNoteForm } from "../utils/draftDefaults";
+import { useAppStore } from "../store/appStore";
+import { useDocumentStore } from "../store/documentStore";
+import { proposalToPricelistItem } from "../components/catalog/pricelist/servicePricelist/unstructuredProposalConverter";
+import { createVisitInvoiceInApi } from "../components/visit/completionModules/visitInvoiceCreationService";
+import { useDocumentMedicalCardValues } from "../hooks/domains/documents/derived/useDocumentMedicalCardValues";
+import { usePatientIntakeLogic } from "../hooks/domains/usePatientIntakeLogic";
+import { buildModalOrchestratorContext } from "../app/orchestratorModules/orchestratorShared";
+import { renderImagingAndLabSurface } from "../app/orchestratorModules/renderImagingAndLabSurface";
+import { CopilotTextMessage } from "../components/copilot/message/CopilotTextMessage";
+import { getCurrentCopilotUiContext } from "../components/copilot/contextSync/contextStoreReader";
+import { humanizeArg } from "../components/copilot/actionConfirm/actionConfirmDiff";
+import { processSbpPayment } from "../components/portal/patientCabinet/engine/patientCabinetSbpEngine";
+import { PATIENT_CABINET_PRESET_ALEXEY } from "../components/portal/patientCabinet/patientCabinetPresets";
 import { LabAttachHeader } from "../components/lab/LabAttachScanModal";
 import { MobileSheetHeader } from "../components/lab/mobile/statusSheetModules/MobileSheetHeader";
 import { TimelineHeader } from "../components/lab/timelineModules/TimelineHeader";
@@ -354,5 +370,244 @@ describe("ROT-037 — 2-UUIDv7 Same-Prefix Short Entity Code Regression Suite", 
 		assert.notEqual(capturedDocNums[0], capturedDocNums[1]);
 		assert.ok(capturedDocNums[0]?.endsWith("/00AA11"));
 		assert.ok(capturedDocNums[1]?.endsWith("/00BB22"));
+	});
+
+	it("covers final 9 web UUIDv7 short-code sites (pricelist, visit invoice, medical card, intake, RVG, copilot, SBP)", async () => {
+		const year = getClinicTodayYmd("Europe/Moscow").slice(0, 4);
+
+		// 1. unstructuredProposalConverter: same-ms UUIDv7 suffixes must not collide
+		const generatedIds = new Set<string>();
+		for (let i = 0; i < 10; i += 1) {
+			const item = proposalToPricelistItem({
+				rawLine: "Кариес 3500",
+				commercialTitle: "Лечение кариеса",
+				detectedCode: "A16.07.002",
+				detectedCode804n: "A16.07.002",
+				suggestedCategory: "therapy",
+				suggestedSpecialty: "therapist",
+				priceRub: 3500,
+				confidence: "exact_code",
+			});
+			const suffix = item.id.split("-").at(-1) ?? "";
+			assert.equal(suffix.length, 8);
+			generatedIds.add(suffix);
+		}
+		assert.equal(generatedIds.size, 10, "proposalToPricelistItem must generate distinct trailing UUIDv7 suffixes");
+
+		// 2. visitInvoiceCreationService: fallback invoice number from trailing UUIDv7 bytes
+		const originalFetch = globalThis.fetch;
+		try {
+			const makeStubFetch = (invoiceId: string): typeof fetch =>
+				async () =>
+					new Response(
+						JSON.stringify({
+							success: true,
+							invoice: { id: invoiceId, totalAmountRub: 4500, status: "issued" },
+						}),
+						{ status: 201, headers: { "Content-Type": "application/json" } },
+					);
+			const visitResult = {
+				visitId: UUID_V7_A,
+				invoiceId: "",
+				receiptNumber: "",
+				patientId: UUID_V7_A,
+				patientName: "Тест",
+				doctorName: "Врач",
+				totalGrossRub: 4500,
+				totalDiscountRub: 0,
+				totalNetRub: 4500,
+				totalNetKop: 450000,
+				items: [],
+				status: "ready_for_payment" as const,
+				statusBannerText: "Готово",
+				sbpQrUrl: "",
+				sbpQrPayload: "",
+				form043uSaved: true,
+				completedAtIso: "2026-12-20T10:00:00.000Z",
+			};
+			globalThis.fetch = makeStubFetch(UUID_V7_A);
+			const invA = await createVisitInvoiceInApi({
+				effectiveVisitId: UUID_V7_A,
+				effectivePatientId: UUID_V7_A,
+				result: visitResult,
+			});
+			globalThis.fetch = makeStubFetch(UUID_V7_B);
+			const invB = await createVisitInvoiceInApi({
+				effectiveVisitId: UUID_V7_B,
+				effectivePatientId: UUID_V7_B,
+				result: visitResult,
+			});
+			assert.equal(invA.invoiceNumber, "СЧ-0000AA11");
+			assert.equal(invB.invoiceNumber, "СЧ-0000BB22");
+			assert.equal(invA.invoiceNumber.includes("01A21400"), false);
+		} finally {
+			globalThis.fetch = originalFetch;
+		}
+
+		// 3. useDocumentMedicalCardValues & 4. usePatientIntakeLogic
+		const docState = useDocumentStore.getState();
+		const clinicProfile = { ...emptyClinicProfileDraft(), clinicName: "Тест Клиника" };
+		const patientA: Patient = { id: UUID_V7_A, organizationId: "org-1", fullName: "Тест А", phone: "" };
+		const patientB: Patient = { id: UUID_V7_B, organizationId: "org-1", fullName: "Тест Б", phone: "" };
+		const cardNumsDerived: string[] = [];
+		function DerivedCardProbe({ patient }: { readonly patient: Patient }) {
+			const h = useDocumentMedicalCardValues({
+				dashboard: null,
+				documentPatient: patient,
+				activeAppointment: null,
+				activeDoctor: null,
+				visitNoteForm: emptyVisitNoteForm,
+				clinicProfileDraft: clinicProfile,
+				documentState: docState,
+				clinicalToothRowsValue: () => [],
+			});
+			cardNumsDerived.push(h.dentalMedicalCard043uPayloadValue().patient.medicalCardNumber ?? "");
+			return null;
+		}
+		renderToStaticMarkup(<DerivedCardProbe patient={patientA} />);
+		renderToStaticMarkup(<DerivedCardProbe patient={patientB} />);
+		assert.deepEqual(cardNumsDerived, [`МК-${year}-0000AA11`, `МК-${year}-0000BB22`]);
+
+		const cardNumsIntake: string[] = [];
+		function IntakeCardProbe({ patient }: { readonly patient: Patient }) {
+			const h = usePatientIntakeLogic({
+				documentPatient: patient,
+				documentPatientMatchesActiveVisit: false,
+				dashboard: null,
+				documentLocalPersistenceOrganizationId: "org-1",
+				clinicProfileDraft: clinicProfile,
+				activeDoctor: { fullName: "Доктор Тест" },
+				activeAppointment: null,
+				visitNoteForm: emptyVisitNoteForm,
+				clinicalToothRowsValue: () => [],
+			});
+			cardNumsIntake.push(h.dentalMedicalCard043uPayloadValue().patient.medicalCardNumber ?? "");
+			return null;
+		}
+		renderToStaticMarkup(<IntakeCardProbe patient={patientA} />);
+		renderToStaticMarkup(<IntakeCardProbe patient={patientB} />);
+		assert.deepEqual(cardNumsIntake, [`МК-${year}-0000AA11`, `МК-${year}-0000BB22`]);
+
+		// 5. renderImagingAndLabSurface (rvg_capture patientCardNumber)
+		const makeRvgCtx = (patientId: string | undefined) =>
+			buildModalOrchestratorContext({
+				effectiveSurface: { kind: "rvg_capture" },
+				resolvedPatientId: patientId,
+				resolvedPatient: undefined,
+				resolvedPatientName: "Тест",
+				doctorName: "Врач",
+				clinicName: "Клиника",
+				activeToothNumber: null,
+				visitToothRecord: undefined,
+				exportStudy: undefined,
+				dashboard: null,
+				backStackCount: 0,
+				loyaltyPayload: null,
+				bridgedSession: null,
+				draftResetNonce: 1,
+				handleClose: () => {},
+				openSurface: () => {},
+			});
+		const rvgA = renderImagingAndLabSurface(makeRvgCtx(UUID_V7_A));
+		const rvgB = renderImagingAndLabSurface(makeRvgCtx(UUID_V7_B));
+		const rvgEmpty = renderImagingAndLabSurface(makeRvgCtx("   "));
+		assert.ok(React.isValidElement<Record<string, unknown>>(rvgA));
+		assert.ok(React.isValidElement<Record<string, unknown>>(rvgB));
+		assert.ok(React.isValidElement<Record<string, unknown>>(rvgEmpty));
+		assert.equal(rvgA.props.patientCardNumber, "ЭМК №0000AA11");
+		assert.equal(rvgB.props.patientCardNumber, "ЭМК №0000BB22");
+		assert.equal(rvgEmpty.props.patientCardNumber, undefined);
+
+		// 6. CopilotTextMessage
+		const msgA = renderToStaticMarkup(
+			<CopilotTextMessage
+				message={{
+					kind: "text",
+					role: "user",
+					text: `[UI Context: View='odontogram', PatientId='${UUID_V7_A}', ActiveTooth=null, ActiveDoctor=null]\nПроверка`,
+				}}
+			/>,
+		);
+		const msgB = renderToStaticMarkup(
+			<CopilotTextMessage
+				message={{
+					kind: "text",
+					role: "user",
+					text: `[UI Context: View='odontogram', PatientId='${UUID_V7_B}', ActiveTooth=null, ActiveDoctor=null]\nПроверка`,
+				}}
+			/>,
+		);
+		assert.ok(msgA.includes("#00AA11"));
+		assert.ok(msgB.includes("#00BB22"));
+		assert.equal(msgA.includes("01a214"), false);
+
+		// 7. contextStoreReader (todayScheduleSummary)
+		const prevAppState = useAppStore.getState();
+		try {
+			const nowIso = new Date().toISOString();
+			useAppStore.setState({
+				dashboard: {
+					clinicSettings: {
+						profile: { timezone: "Europe/Moscow" },
+					},
+					patients: [],
+					appointments: [
+						{
+							id: "appt-a",
+							organizationId: "org-1",
+							doctorUserId: "doc-1",
+							chairId: "chair-1",
+							patientId: UUID_V7_A,
+							status: "planned",
+							startsAt: nowIso,
+							endsAt: nowIso,
+							reason: null,
+							comment: null,
+						},
+						{
+							id: "appt-b",
+							organizationId: "org-1",
+							doctorUserId: "doc-1",
+							chairId: "chair-1",
+							patientId: UUID_V7_B,
+							status: "planned",
+							startsAt: nowIso,
+							endsAt: nowIso,
+							reason: null,
+							comment: null,
+						},
+					],
+				} as typeof prevAppState.dashboard,
+			});
+			const ctx = getCurrentCopilotUiContext();
+			assert.ok(ctx.todayScheduleSummary?.includes("#0000AA11"));
+			assert.ok(ctx.todayScheduleSummary?.includes("#0000BB22"));
+			assert.equal(ctx.todayScheduleSummary?.includes("01a21400"), false);
+		} finally {
+			useAppStore.setState({ dashboard: prevAppState.dashboard });
+		}
+
+		// 8. humanizeArg (no timestamp collision and no ellipsis)
+		const argA = humanizeArg("patient_id", UUID_V7_A, {});
+		const argB = humanizeArg("patient_id", UUID_V7_B, {});
+		assert.equal(argA.text, "0000AA11");
+		assert.equal(argB.text, "0000BB22");
+		assert.equal(argA.text.includes("..."), false);
+
+		// 9. processSbpPayment (UUIDv7, hex-only tails, and numeric transaction ID)
+		const baseInvoice = PATIENT_CABINET_PRESET_ALEXEY.invoices[0];
+		assert.ok(baseInvoice);
+		const paidA = processSbpPayment({ ...baseInvoice, id: UUID_V7_A });
+		const paidB = processSbpPayment({ ...baseInvoice, id: UUID_V7_B });
+		assert.equal(paidA.fiscalReceiptNumber, "ФД-00AA11");
+		assert.equal(paidB.fiscalReceiptNumber, "ФД-00BB22");
+
+		const paidHexA = processSbpPayment({ ...baseInvoice, id: "01a21400-0000-7000-8000-000000aaaaaa" });
+		const paidHexB = processSbpPayment({ ...baseInvoice, id: "01a21400-0000-7000-8000-000000bbbbbb" });
+		assert.equal(paidHexA.fiscalReceiptNumber, "ФД-AAAAAA");
+		assert.equal(paidHexB.fiscalReceiptNumber, "ФД-BBBBBB");
+
+		const paidTx = processSbpPayment(baseInvoice, "tx-98241");
+		assert.equal(paidTx.fiscalReceiptNumber, "ФД-098241");
 	});
 });

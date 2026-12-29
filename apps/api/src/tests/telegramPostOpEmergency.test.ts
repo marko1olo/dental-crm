@@ -44,7 +44,9 @@ describe("Telegram Voice Intake, Post-Op Tele-Care & Red Flag Emergency Suite", 
 				const feverFlag = res.flags.find((f) => f.code === "FEVER_CRITICAL");
 				assert.ok(feverFlag, `Should detect FEVER_CRITICAL for text: "${text}"`);
 				assert.strictEqual(feverFlag.severity, "CRITICAL");
-				assert.match(res.patientEmergencyAdvice, /КАТЕГОРИЧЕСКИ НЕ ГРЕТЬ/i);
+				assert.match(res.patientEmergencyAdvice, /Не грейте щёку/i);
+				assert.equal(/КАТЕГОРИЧЕСКИ НЕ ГРЕТЬ/i.test(res.patientEmergencyAdvice), false);
+				assert.equal(/\bDENTE\b/i.test(res.patientEmergencyAdvice), false);
 				assert.match(res.doctorAlertSummary, /КРИТИЧЕСКАЯ ГИПЕРТЕРМИЯ/i);
 			}
 		});
@@ -369,7 +371,8 @@ describe("Telegram Voice Intake, Post-Op Tele-Care & Red Flag Emergency Suite", 
 			// Stage 3: Day 3 (Peak Swelling Invariant)
 			const screenDay3 = TelegramPostOpCarePipeline.getDay3Screen();
 			assert.match(screenDay3.text, /День 3 после операции: пик естественного отёка/i);
-			assert.match(screenDay3.text, /ГРЕТЬ ЩЁКУ КАТЕГОРИЧЕСКИ НЕЛЬЗЯ/i);
+			assert.match(screenDay3.text, /Не грейте щёку/i);
+			assert.equal(/КАТЕГОРИЧЕСКИ/i.test(screenDay3.text), false);
 			const btnsDay3 = screenDay3.replyMarkup.inline_keyboard.flat();
 			assert.ok(btnsDay3.some((b) => b.callback_data === "postop:day3:neck_swelling"));
 
@@ -379,9 +382,10 @@ describe("Telegram Voice Intake, Post-Op Tele-Care & Red Flag Emergency Suite", 
 
 			// Emergency Memo: What is forbidden
 			const memo = TelegramPostOpCarePipeline.getEmergencyMemoScreen();
-			assert.match(memo.text, /НЕ ГРЕТЬ/i);
-			assert.match(memo.text, /НЕ ПОЛОСКАТЬ АКТИВНО/i);
-			assert.match(memo.text, /НЕ ПРИНИМАТЬ АСПИРИН/i);
+			assert.match(memo.text, /Не грейте область операции/i);
+			assert.match(memo.text, /Не полощите активно рот/i);
+			assert.match(memo.text, /Не принимайте аспирин/i);
+			assert.equal(/НЕ ГРЕТЬ|НЕ ПОЛОСКАТЬ|НЕ ПРИНИМАТЬ/.test(memo.text), false);
 		});
 
 		it("handles patient callbacks and routes red flags to emergency escalation", async () => {

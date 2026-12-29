@@ -306,7 +306,8 @@ describe("TelegramBotPresetsEngine & Multi-Tenant SaaS Archetypes", () => {
 			assert.ok(result.alertStaffText?.includes("CITO"));
 
 			const adviceCombined = result.firstAidAdvice.join(" ");
-			assert.match(adviceCombined, /НЕ ГРЕЙТЕ ЩЕКУ/i);
+			assert.match(adviceCombined, /Не грейте щёку/i);
+			assert.equal(adviceCombined.includes("КАТЕГОРИЧЕСКИ"), false);
 			assert.match(adviceCombined, /обезболивающий препарат по назначению врача/i);
 			assert.doesNotMatch(adviceCombined, /НПВП|Ибупрофен/i);
 			assert.match(adviceCombined, /холодный компресс/i);
@@ -430,7 +431,8 @@ describe("TelegramBotPresetsEngine & Multi-Tenant SaaS Archetypes", () => {
 			assert.match(guide, /setMyCommands/);
 			assert.match(guide, /setMyDescription/);
 			assert.match(guide, /Соло-доктор/);
-			assert.match(guide, /DENTE CRM/);
+			assert.match(guide, /CRM клиники/);
+			assert.doesNotMatch(guide, /\bDENTE\b/i);
 			assert.match(guide, /Стоматология «Пример»/);
 			assert.match(guide, /example_clinic_bot/);
 			assert.doesNotMatch(guide, /ДентЭлит|dentelite/i);

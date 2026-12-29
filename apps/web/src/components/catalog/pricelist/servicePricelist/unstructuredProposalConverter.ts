@@ -5,13 +5,13 @@
  */
 
 import type { ServicePricelistItem } from "../servicePricelistPresets";
-import { generateUuidV7, rublesToKopecks } from "@dental/shared";
+import { formatShortEntityCode, generateUuidV7, rublesToKopecks } from "@dental/shared";
 import type { ParsedPriceProposal } from "./types";
 
 export function proposalToPricelistItem(
 	proposal: ParsedPriceProposal,
 ): ServicePricelistItem {
-	const idSuffix = generateUuidV7().slice(0, 8);
+	const idSuffix = formatShortEntityCode(generateUuidV7(), 8);
 	const code = proposal.detectedCode || proposal.detectedCode804n;
 	const statTitle = proposal.statutoryTitle || proposal.statutoryTitle804n || proposal.commercialTitle;
 	return {

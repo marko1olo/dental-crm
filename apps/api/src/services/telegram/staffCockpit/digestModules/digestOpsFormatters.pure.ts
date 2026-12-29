@@ -145,7 +145,7 @@ export function formatChairOccupancyReportResult(input: {
 	if (input.dbUnavailable) {
 		lines.push(`⚠️ Не удалось загрузить расписание кресел из базы данных.`);
 	} else if (input.totalChairs === 0) {
-		lines.push(`Кресла пока не настроены в DENTE CRM.`);
+		lines.push(`Кресла пока не настроены в расписании клиники.`);
 	} else {
 		lines.push(
 			`📊 Общая загрузка: ${occupancyPercent}% (${Math.round(input.totalBookedMinutes / 60)} ч из ${input.totalChairs * 10} ч)`,

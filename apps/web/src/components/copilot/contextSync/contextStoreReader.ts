@@ -1,3 +1,4 @@
+import { formatShortEntityCode } from "@dental/shared";
 import { DEFAULT_CLINIC_TIMEZONE, formatInClinicTz, getClinicTodayYmd, isValidIanaTimeZone } from "@dental/shared/time/clinicTime";
 import { denteQueryClient } from "../../../lib/queryClient";
 import { useAppStore } from "../../../store/appStore";
@@ -217,7 +218,8 @@ export function getCurrentCopilotUiContext(): CopilotUiContext {
 				const legacyApptName =
 					appt.patientName ||
 					(isPlainRecord(appt) ? readOptionalStringProp(appt, "patientName") : undefined);
-				const pLabel = lookedUpName || legacyApptName || (appt.patientId ? `#${appt.patientId.slice(0, 8)}` : "");
+				const shortApptPatientCode = formatShortEntityCode(appt.patientId, 8);
+				const pLabel = lookedUpName || legacyApptName || (shortApptPatientCode ? `#${shortApptPatientCode}` : "");
 				return `${hhmm}${pLabel ? ` ${pLabel}` : ""} (${appt.status || "planned"})`;
 			});
 			todayScheduleSummary = `Сегодня (${todayDateKey}): ${todayItems.length} записей. Ближайшие: ${sample.join("; ")}`;

@@ -1,5 +1,6 @@
-import type {
-	Appointment,
+import {
+	formatShortEntityCode,
+	type Appointment,
 	ClinicalToothRow,
 	Dashboard,
 	DentalMedicalCard043uPayload,
@@ -428,7 +429,7 @@ export function usePatientIntakeLogic({
 				medicalCardNumber:
 					(documentPatient as { medicalCardNumber?: string; cardNumber?: string } | null | undefined)?.medicalCardNumber?.trim() ||
 					(documentPatient as { medicalCardNumber?: string; cardNumber?: string } | null | undefined)?.cardNumber?.trim() ||
-					`МК-${getClinicTodayYmd(resolvedTz).slice(0, 4)}-${documentPatient?.id?.slice(0, 8).toUpperCase() ?? "PATIENT"}`,
+					`МК-${getClinicTodayYmd(resolvedTz).slice(0, 4)}-${formatShortEntityCode(documentPatient?.id, 8) || "PATIENT"}`,
 			},
 			doctor: {
 				fullName: doctor.fullName || activeDoctor?.fullName || "—",

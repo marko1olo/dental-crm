@@ -83,7 +83,7 @@ export function resolveTelegramRuntimeContext(
 ): { ok: true; context: TelegramRuntimeContext } | { ok: false; statusCode: number; error: string; message: string } {
 	const runtimeSettings = runtimeSettingsForRequestedOrganization(requestedOrganizationId, requestedBotConfigId);
 	if (!runtimeSettings) {
-		return { ok: false, statusCode: 404, error: "TelegramTenantNotFound", message: "Telegram webhook относится к другой организации DENTE." };
+		return { ok: false, statusCode: 404, error: "TelegramTenantNotFound", message: "Telegram webhook относится к другой организации." };
 	}
 
 	const { settings } = runtimeSettings;

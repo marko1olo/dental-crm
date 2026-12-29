@@ -1,4 +1,5 @@
 import React from 'react';
+import { formatShortEntityCode } from '@dental/shared';
 import { User, Sparkles } from 'lucide-react';
 import type { CopilotUiMessage } from '../copilotTypes';
 import { CopilotMarkdown } from '../CopilotMarkdown';
@@ -13,6 +14,7 @@ export const CopilotTextMessage: React.FC<CopilotTextMessageProps> = ({ message 
   const parsed = isUser ? parseCopilotUiContextHeader(message.text) : null;
   const displayText = parsed?.context ? parsed.cleanText : message.text;
   const ctx = parsed?.context;
+  const shortPatientCode = formatShortEntityCode(ctx?.patientId, 6);
 
   if (!displayText?.trim() && !message.streaming) return null;
 
@@ -60,7 +62,7 @@ export const CopilotTextMessage: React.FC<CopilotTextMessageProps> = ({ message 
                     {`Зуб #${ctx.activeTooth}`}
                   </span>
                 )}
-                {ctx.patientId && (
+                {shortPatientCode && (
                   <span
                     style={{
                       background: 'rgba(255, 255, 255, 0.25)',
@@ -68,7 +70,7 @@ export const CopilotTextMessage: React.FC<CopilotTextMessageProps> = ({ message 
                       borderRadius: '3px',
                     }}
                   >
-                    #{ctx.patientId.slice(0, 6)}
+                    #{shortPatientCode}
                   </span>
                 )}
               </div>

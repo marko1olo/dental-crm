@@ -1,4 +1,4 @@
-import { SbpQrEngine, generateQrCodeSvg, rublesToKopecks } from "@dental/shared";
+import { SbpQrEngine, formatShortEntityCode, generateQrCodeSvg, isValidUuid, rublesToKopecks } from "@dental/shared";
 import type { PatientInvoiceItem, SbpBankMember, SbpQrPayload } from "./patientCabinetTypes.js";
 
 export const SBP_POPULAR_BANKS: readonly SbpBankMember[] = [
@@ -89,8 +89,14 @@ export function processSbpPayment(
 	receiptNumber?: string,
 ): PatientInvoiceItem {
 	const nowIso = new Date().toISOString();
-	const cleanTx = (transactionId || invoice.id).replace(/\D/g, "").slice(0, 6);
-	const receiptNum = receiptNumber || `ФД-${cleanTx ? cleanTx.padStart(6, "0") : "100001"}`;
+	const sourceId = (transactionId || invoice.id || "").trim();
+	const trailingDigits = sourceId.replace(/\D/g, "").slice(-6);
+	const shortReceiptCode = isValidUuid(sourceId)
+		? formatShortEntityCode(sourceId, 6)
+		: trailingDigits
+			? trailingDigits.padStart(6, "0")
+			: formatShortEntityCode(sourceId, 6);
+	const receiptNum = receiptNumber || `ФД-${shortReceiptCode || "100001"}`;
 
 	return {
 		...invoice,

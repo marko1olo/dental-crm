@@ -1,4 +1,4 @@
-import { generateUuidV7, isValidUuid } from "@dental/shared";
+import { formatShortEntityCode, generateUuidV7, isValidUuid } from "@dental/shared";
 import { denteClinicalMutationHeaders } from "../../../lib/denteRequestHeaders";
 import { logger } from "../../../utils/logger";
 import { fetchWithHandling } from "../../../utils/networkUtils";
@@ -93,7 +93,7 @@ export async function createVisitInvoiceInApi(
 
 		if (data?.invoice?.id) {
 			const inv = data.invoice;
-			const realInvoiceNumber = inv.invoiceNumber || inv.number || `СЧ-${inv.id.slice(0, 8).toUpperCase()}`;
+			const realInvoiceNumber = inv.invoiceNumber || inv.number || `СЧ-${formatShortEntityCode(inv.id, 8)}`;
 
 			if (typeof window !== "undefined") {
 				emitClinicEvent("invoice:created", {

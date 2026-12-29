@@ -1,5 +1,5 @@
 import { FileText } from 'lucide-react';
-import { formatKopecksToRub } from '@dental/shared';
+import { formatKopecksToRub, formatShortEntityCode } from '@dental/shared';
 import { formatDateTime } from '../useCopilotFormat';
 import type { ArgHumanized, ClinicalDiff } from './actionConfirmTypes';
 import { ARG_LABELS } from './actionConfirmSSOT';
@@ -162,7 +162,7 @@ export function humanizeArg(
     const patientId = String(value);
     return {
       label: meta.label,
-      text: nameCache[patientId] || (patientId.length > 16 ? `${patientId.slice(0, 8)}...` : patientId),
+      text: nameCache[patientId] || (patientId.length > 16 ? formatShortEntityCode(patientId, 8) : patientId),
       Icon: meta.icon,
     };
   }

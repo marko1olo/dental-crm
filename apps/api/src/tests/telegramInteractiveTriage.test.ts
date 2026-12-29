@@ -96,13 +96,14 @@ describe("TelegramInteractiveTriageService & Clinical Triage Engine Suite", () =
 		it("enforces pre-medical first aid rules in CITO emergency screen (NO HEAT invariant)", () => {
 			const screen = TelegramInteractiveTriageService.getEmergencyScreen();
 
-			assert.ok(screen.text.includes("ЭКСТРЕННАЯ СИТУАЦИЯ (CITO)"));
-			// Invariant: Non-heating rule (СтАР / SanPiN)
+			assert.ok(screen.text.includes("Экстренная ситуация (CITO)"));
+			// Invariant: Non-heating rule (СтАР / SanPiN) in calm patient-friendly tone
 			assert.match(
 				screen.text,
-				/КАТЕГОРИЧЕСКИ НЕ ГРЕТЬ ЩЕКУ И ДЕСНУ/,
-				"Must strictly forbid warming the affected area to avoid phlegmon",
+				/Не грейте щёку и десну/,
+				"Must forbid warming the affected area to avoid phlegmon",
 			);
+			assert.equal(screen.text.includes("КАТЕГОРИЧЕСКИ НЕ ГРЕТЬ"), false);
 			assert.match(screen.text, /Холодный компресс/, "Must instruct cold compress application");
 			assert.match(screen.text, /обезболивающий препарат по назначению врача/, "Must advise doctor-prescribed analgesic without blind NSAID/dosage recommendation");
 			assert.doesNotMatch(screen.text, /НПВП|Ибупрофен|Кетонал|Нимесулид|\d+\s*мг/i, "Must not recommend unprescribed NSAID names or dosages");

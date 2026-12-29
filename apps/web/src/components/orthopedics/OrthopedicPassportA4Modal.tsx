@@ -38,7 +38,7 @@ export function OrthopedicPassportA4Modal({ isOpen, onClose, passport, embedded 
 	const labName = data.labName?.trim() || "Не указана";
 	const patientName = data.patientName?.trim() || "";
 	const doctorName = data.doctorName || "Лечащий врач-ортопед";
-	const technicianName = data.technicianName?.trim() || "Не указан";
+	const technicianName = data.technicianName?.trim() || "";
 	const warrantyLabelRu = data.warrantyLabelRu || (data.warrantyMonths ? `${data.warrantyMonths} мес.` : "По гарантийному талону клиники");
 	const batchLot = data.batchLotNumber?.trim() || "Не указан";
 	const standards = data.standardsCompliance || "ГОСТ ISO 6872:2015 / ГОСТ 31572 / CE 0123 / СанПиН 2.1.3678-20";
@@ -57,7 +57,7 @@ export function OrthopedicPassportA4Modal({ isOpen, onClose, passport, embedded 
 	};
 
 	const handleCopyText = async () => {
-		const text = `Паспорт ортопедической конструкции и гарантийный талон № ${passportNumber}\nКлиника: ${clinicName}\nЗТЛ: ${labName}${patientName ? `\nПациент: ${patientName}${data.patientChartNumber ? ` (карта № ${data.patientChartNumber})` : ""}` : ""}\nВрач: ${doctorName}\nТехник: ${technicianName}\nДата: ${issueDate}\nЗуб FDI: ${data.toothFdi}\nКонструкция: ${data.constructionName}\nМатериал: ${data.material}\nЦвет VITA: ${data.colorVita}\nГарантия: ${warrantyLabelRu}\nLOT: ${batchLot}\nСтандарты: ${standards}${data.integritySha256 ? `\nКонтрольный хеш подлинности (SHA-256): ${data.integritySha256}` : ""}`;
+		const text = `Паспорт ортопедической конструкции и гарантийный талон № ${passportNumber}\nКлиника: ${clinicName}\nЗТЛ: ${labName}${patientName ? `\nПациент: ${patientName}${data.patientChartNumber ? ` (карта № ${data.patientChartNumber})` : ""}` : ""}\nВрач: ${doctorName}\nТехник: ${technicianName || "—"}\nДата: ${issueDate}\nЗуб FDI: ${data.toothFdi}\nКонструкция: ${data.constructionName}\nМатериал: ${data.material}\nЦвет VITA: ${data.colorVita}\nГарантия: ${warrantyLabelRu}\nLOT: ${batchLot}\nСтандарты: ${standards}${data.integritySha256 ? `\nКонтрольный хеш подлинности (SHA-256): ${data.integritySha256}` : ""}`;
 		const ok = await copyToClinicClipboard(text);
 		showToast(
 			ok ? "Текст паспорта скопирован в буфер обмена" : "Не удалось скопировать текст",
@@ -73,7 +73,7 @@ export function OrthopedicPassportA4Modal({ isOpen, onClose, passport, embedded 
 				<div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 mb-4 p-2.5 rounded-lg bg-[var(--paper-soft)] border border-[var(--line)] text-xs">
 					<div><span className="text-[11px] font-bold text-[var(--ink-muted)] block mb-0.5">Пациент</span><div className="font-bold">{patientName || "—"}</div>{data.patientChartNumber && (<div className="text-[11px] text-[var(--ink-muted)]">Мед. карта № {data.patientChartNumber}</div>)}</div>
 					<div><span className="text-[11px] font-bold text-[var(--ink-muted)] block mb-0.5">Врач-ортопед</span><div className="font-bold">{doctorName}</div><div className="text-[11px] text-[var(--ink-muted)]">{clinicName}</div></div>
-					<div><span className="text-[11px] font-bold text-[var(--ink-muted)] block mb-0.5">Изготовитель (ЗТЛ)</span><div className="font-bold">{technicianName}</div><div className="text-[11px] text-[var(--ink-muted)]">{labName}</div></div>
+					<div><span className="text-[11px] font-bold text-[var(--ink-muted)] block mb-0.5">Изготовитель (ЗТЛ)</span><div className="font-bold">{technicianName || "—"}</div><div className="text-[11px] text-[var(--ink-muted)]">{labName}</div></div>
 				</div>
 				<OrthopedicPassportSpecsTable passport={data} batchLot={batchLot} standards={standards} />
 				<OrthopedicPassportCareNotice warrantyLabelRu={warrantyLabelRu} careNotes={careNotes} />
