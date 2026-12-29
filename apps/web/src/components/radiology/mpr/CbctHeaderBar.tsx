@@ -166,6 +166,8 @@ export const CbctHeaderBar: React.FC<CbctHeaderBarProps> = (props) => {
 					onToggleArchControlMode={props.onToggleArchControlMode}
 					handleAlignOcclusalHorizon={props.handleAlignOcclusalHorizon}
 					onOpenTools3D={() => setIsTools3DOpen(true)}
+					onOpenComparisonSplit={onOpenComparisonSplit}
+					onExportPdfReport={handleExportPdfReport}
 				/>
 
 				<CbctHeaderLayoutButtons

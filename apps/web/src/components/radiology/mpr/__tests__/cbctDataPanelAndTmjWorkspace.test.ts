@@ -149,7 +149,7 @@ describe("Package A — Airway UI Purge, Compact Header, TMJ Workspace & Data Pa
 		assert.equal(dockHtml.includes("Дых. пути"), false);
 	});
 
-	it("2. CBCT header keeps 1-line 44px geometry with short tabs, ВНЧС, compare button, and single right-panel toggle", () => {
+	it("2. CBCT header keeps 1-line 44px geometry with short tabs, ВНЧС, compare button, single right-panel toggle, and mobile overflow menu items", () => {
 		const tabLabels = CBCT_WORKSPACE_TABS.map((t) => t.shortLabel);
 		assert.deepEqual(tabLabels, ["MPR 3D", "Панорама", "Эндо", "Имплант", "3D", "ВНЧС", "ТРГ"]);
 
@@ -185,7 +185,7 @@ describe("Package A — Airway UI Purge, Compact Header, TMJ Workspace & Data Pa
 		);
 
 		assert.ok(html.includes("h-11 min-h-[44px]"));
-		assert.ok(html.includes("sm:min-w-[150px]"));
+		assert.ok(html.includes("sm:min-w-[116px]"));
 		assert.ok(html.includes('data-testid="cbct-mode-tmj-btn"'));
 		assert.ok(html.includes(">ВНЧС<"));
 		assert.ok(html.includes('data-testid="cbct-header-compare-btn"'));
@@ -193,6 +193,41 @@ describe("Package A — Airway UI Purge, Compact Header, TMJ Workspace & Data Pa
 		assert.equal(html.includes('data-testid="cbct-inspector-tabs"'), false);
 		assert.equal(html.includes('data-testid="cbct-header-inspector-tab-'), false);
 		assert.equal(html.includes("..."), false);
+
+		const openMenuHtml = renderToStaticMarkup(
+			React.createElement(CbctHeaderBar, {
+				modalId: "pkg-a-header-open",
+				patientDisplayName: "Захаров Иван Дмитриевич",
+				resolvedPatientName: "Захаров Иван Дмитриевич",
+				loadedSliceCount: 312,
+				volume: makeCondylePhantom(),
+				studioMode: "diagnostic",
+				handleSelectStudioMode: () => {},
+				handleExportToEmr: () => {},
+				isSidebarOpen: false,
+				setIsSidebarOpen: () => {},
+				isStudioMenuOpen: true,
+				setIsStudioMenuOpen: () => {},
+				studioMenuRef: { current: null },
+				handleResetAll: () => {},
+				handleAutoDetectArch: () => {},
+				showDentalArch: true,
+				setShowDentalArch: () => {},
+				handleExportPdfReport: () => {},
+				maximizedViewport: null,
+				setMaximizedViewport: () => {},
+				viewLayout: "quad_view",
+				setViewLayout: () => {},
+				isFullscreen: false,
+				handleToggleFullscreenModal: () => {},
+				onClose: () => {},
+				onOpenComparisonSplit: () => {},
+			}),
+		);
+		assert.ok(openMenuHtml.includes('data-testid="cbct-mobile-menu-tools-3d-btn"'));
+		assert.ok(openMenuHtml.includes('data-testid="cbct-mobile-menu-compare-btn"'));
+		assert.ok(openMenuHtml.includes('data-testid="cbct-mobile-menu-export-a4-btn"'));
+		assert.ok(openMenuHtml.includes("max-md:min-h-[44px]"));
 
 		const mobileHtml = renderToStaticMarkup(
 			React.createElement(CbctMprGridMobileNav, {

@@ -2,8 +2,9 @@ import assert from "node:assert/strict";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, it } from "node:test";
-import { ChairsideIntercomBar } from "../ChairsideIntercomBar";
+import { ChairsideIntercomBar, ChairsideIntercomMoreMenu } from "../ChairsideIntercomBar";
 import { StaffMessengerPanel } from "../StaffMessengerPanel";
+import { StaffChatPresetsBar, StaffChatPresetsMoreMenu } from "../staffMessenger/StaffChatPresetsBar";
 
 describe("Chairside Intercom HUD & Anti-RPG (Mandate 4 & 8e)", () => {
 	it("renders ChairsideIntercomBar HUD component with clinical specialty grouping and 44px touch targets", () => {
@@ -29,5 +30,30 @@ describe("Chairside Intercom HUD & Anti-RPG (Mandate 4 & 8e)", () => {
 		assert.equal(html.includes("dialogueTree"), false, "Forbidden: no dialogueTree in messenger");
 		assert.equal(html.includes("rpgScenario"), false, "Forbidden: no rpgScenario in messenger");
 		assert.equal(html.includes("surveyStep"), false, "Forbidden: no surveyStep in messenger");
+	});
+
+	it("keeps X-ray, Lab, and patient_arrived signals reachable on mobile via overflow menus with >=44px targets", () => {
+		const barHtml = renderToStaticMarkup(<ChairsideIntercomBar cabinetNumber="2" />);
+		assert.equal(barHtml.includes('data-testid="chairside-intercom-more-btn"'), true);
+		assert.equal(barHtml.includes("lg:hidden"), true);
+
+		const barMenuHtml = renderToStaticMarkup(
+			<ChairsideIntercomMoreMenu isSending={false} onPing={() => {}} onClose={() => {}} />,
+		);
+		assert.equal(barMenuHtml.includes('data-testid="chairside-xray-ready-btn-mobile"'), true);
+		assert.equal(barMenuHtml.includes('data-testid="chairside-lab-ready-btn-mobile"'), true);
+		assert.equal(barMenuHtml.includes("max-md:min-h-[44px]"), true);
+
+		const presetsHtml = renderToStaticMarkup(<StaffChatPresetsBar onIntercomPing={() => {}} />);
+		assert.equal(presetsHtml.includes('data-testid="intercom-presets-more-btn"'), true);
+		assert.equal(presetsHtml.includes("lg:hidden"), true);
+
+		const presetsMenuHtml = renderToStaticMarkup(
+			<StaffChatPresetsMoreMenu onIntercomPing={() => {}} onClose={() => {}} />,
+		);
+		assert.equal(presetsMenuHtml.includes('data-testid="intercom-btn-patient-arrived-mobile"'), true);
+		assert.equal(presetsMenuHtml.includes('data-testid="intercom-btn-xray-ready-mobile"'), true);
+		assert.equal(presetsMenuHtml.includes('data-testid="intercom-btn-lab-ready-mobile"'), true);
+		assert.equal(presetsMenuHtml.includes("max-md:min-h-[44px]"), true);
 	});
 });
