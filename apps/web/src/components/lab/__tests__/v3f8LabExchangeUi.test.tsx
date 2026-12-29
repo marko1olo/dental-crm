@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { describe, it } from "vitest";
+import { describe, it } from "node:test";
 import { findButtonTags, hasDisabledAttrOnTag } from "../../../tests/helpers/htmlButtonAssertions.js";
 import type { Appointment, AppointmentLabStatusInfo, LabSlaAlertDto, Patient } from "@dental/shared";
 import {

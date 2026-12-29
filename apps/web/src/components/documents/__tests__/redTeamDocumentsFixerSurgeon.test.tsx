@@ -11,9 +11,8 @@
  * Мандаты: 8a/8f (T.A.R.S.), 8e (Автономия врача), 8n (Соло-врач), 8ap (Чистый язык).
  */
 
-import { describe, it, expect, beforeEach, afterEach } from "vitest";
-import React from "react";
-import { render, screen } from "@testing-library/react";
+import assert from "node:assert/strict";
+import { describe, it, beforeEach, afterEach } from "node:test";
 import {
 	buildTaxCertificateDocumentData,
 	renderSignatureElementHtml,
@@ -35,19 +34,19 @@ describe("Red Team Fixer Surgeon: Documents and Consents SSOT Integrity", () => 
 	});
 
 	it("DEF-DOC-01: Demo mock isolation & consents deep-link routing", () => {
-		expect(isDemoShowcaseMode()).toBe(false);
-		expect(resolveClinicRoute("", "#consents").studio?.kind).toBe("consents");
+		assert.equal(isDemoShowcaseMode(), false);
+		assert.equal(resolveClinicRoute("", "#consents").studio?.kind, "consents");
 	});
 
 	it("DEF-DOC-02: ConsentStudioModal queries contract preserves distinct consentType", async () => {
 		// Проверяем, что в ConsentStudioModal при отправке запросов задействован consentType
 		const consentDoc = getConsentDocumentById("surgery");
-		expect(consentDoc.id).toBe("surgery");
-		expect(consentDoc.title).toContain("хирургическое");
+		assert.equal(consentDoc.id, "surgery");
+		assert.ok(consentDoc.title.includes("хирургическое"));
 
 		const implantDoc = getConsentDocumentById("implant");
-		expect(implantDoc.id).toBe("implant");
-		expect(implantDoc.title).toContain("имплантацию");
+		assert.equal(implantDoc.id, "implant");
+		assert.ok(implantDoc.title.includes("имплантацию"));
 	});
 
 	it("DEF-DOC-03: taxCertificateEngine correctly computes code01 and expensive treatment code02 amounts", () => {
@@ -74,17 +73,17 @@ describe("Red Team Fixer Surgeon: Documents and Consents SSOT Integrity", () => 
 		});
 
 		// Проверяем разделение сумм
-		expect(docData.aggregation.code01Kopecks).toBe(5000000);
-		expect(docData.aggregation.code01Rub).toBe(50000);
-		expect(docData.aggregation.code02Kopecks).toBe(20000000);
-		expect(docData.aggregation.code02Rub).toBe(200000);
+		assert.equal(docData.aggregation.code01Kopecks, 5000000);
+		assert.equal(docData.aggregation.code01Rub, 50000);
+		assert.equal(docData.aggregation.code02Kopecks, 20000000);
+		assert.equal(docData.aggregation.code02Rub, 200000);
 
 		// Проверяем лимит для Кода 01 (лимит 150 000 руб для 2026 года)
-		expect(docData.aggregation.eligibleCode01Rub).toBe(50000);
+		assert.equal(docData.aggregation.eligibleCode01Rub, 50000);
 
 		// Расчет возврата 13%: 13% от 50 000 руб (6 500 руб) + 13% от 200 000 руб (26 000 руб) = 32 500 руб
-		expect(docData.aggregation.estimatedRefund13Rub).toBe(32500);
-		expect(docData.aggregation.estimatedRefund13Kopecks).toBe(3250000);
+		assert.equal(docData.aggregation.estimatedRefund13Rub, 32500);
+		assert.equal(docData.aggregation.estimatedRefund13Kopecks, 3250000);
 	});
 
 	it("DEF-DOC-04: renderSignatureElementHtml and generateConsentPrintHtml render <img> for data URL and <svg> for vector", () => {
@@ -93,12 +92,12 @@ describe("Red Team Fixer Surgeon: Documents and Consents SSOT Integrity", () => 
 
 		// Хелпер в useCanvasSigner
 		const imgTag = renderSignatureElementHtml(base64Png, "Подпись пациента");
-		expect(imgTag).toContain("<img");
-		expect(imgTag).toContain('src="data:image/png;base64,');
-		expect(imgTag).toContain('alt="Подпись пациента"');
+		assert.ok(imgTag.includes("<img"));
+		assert.ok(imgTag.includes('src="data:image/png;base64,'));
+		assert.ok(imgTag.includes('alt="Подпись пациента"'));
 
 		const svgTag = renderSignatureElementHtml(rawSvg);
-		expect(svgTag).toBe(rawSvg);
+		assert.equal(svgTag, rawSvg);
 
 		// Печатный HTML генератор
 		const doc = getConsentDocumentById("therapy");
@@ -108,9 +107,9 @@ describe("Red Team Fixer Surgeon: Documents and Consents SSOT Integrity", () => 
 			signatureSvg: base64Png,
 		});
 
-		expect(htmlWithBase64).toContain("<img");
-		expect(htmlWithBase64).toContain('src="data:image/png;base64,');
-		expect(htmlWithBase64).not.toContain(`<div class="sig-svg">${base64Png}</div>`);
+		assert.ok(htmlWithBase64.includes("<img"));
+		assert.ok(htmlWithBase64.includes('src="data:image/png;base64,'));
+		assert.equal(htmlWithBase64.includes(`<div class="sig-svg">${base64Png}</div>`), false);
 
 		const htmlWithSvg = generateConsentPrintHtml(doc, { patientName: "Тестов Т.Т." }, {
 			status: "signed_digital",
@@ -118,14 +117,14 @@ describe("Red Team Fixer Surgeon: Documents and Consents SSOT Integrity", () => 
 			signatureSvg: rawSvg,
 		});
 
-		expect(htmlWithSvg).toContain(rawSvg);
+		assert.ok(htmlWithSvg.includes(rawSvg));
 	});
 
 	it("DEF-DOC-05: DocumentsStudioModal showToast and toastType integration", () => {
 		// Проверяем, что хелпер рендера подписи экспортирован из taxCertificateEngine
-		expect(typeof renderSignatureElementHtml).toBe("function");
+		assert.equal(typeof renderSignatureElementHtml, "function");
 		const res = renderSignatureElementHtml("data:image/png;base64,abc");
-		expect(res).toContain("<img");
+		assert.ok(res.includes("<img"));
 	});
 
 	it("DEF-DOC-06: resolveConsentKeyFromDocument resolves procedure_specific_consent_packet and title heuristics without amnesia", async () => {
@@ -134,40 +133,45 @@ describe("Red Team Fixer Surgeon: Documents and Consents SSOT Integrity", () => 
 		);
 
 		// procedure_specific_consent_packet with therapy procedure
-		expect(
+		assert.equal(
 			resolveConsentKeyFromDocument({
 				kind: "procedure_specific_consent_packet",
 				payload: { procedureType: "therapy_endo_restoration" },
 			}),
-		).toBe("CONSENT_THERAPY");
+			"CONSENT_THERAPY",
+		);
 
 		// procedure_specific_consent_packet with implant
-		expect(
+		assert.equal(
 			resolveConsentKeyFromDocument({
 				kind: "procedure_specific_consent_packet",
 				payload: { procedureType: "implantation" },
 			}),
-		).toBe("CONSENT_IMPLANTOLOGY");
+			"CONSENT_IMPLANTOLOGY",
+		);
 
 		// fallback based on kind
-		expect(
+		assert.equal(
 			resolveConsentKeyFromDocument({
 				kind: "procedure_specific_consent_packet",
 			}),
-		).toBe("CONSENT_THERAPY");
+			"CONSENT_THERAPY",
+		);
 
 		// fallback based on title heuristic
-		expect(
+		assert.equal(
 			resolveConsentKeyFromDocument({
 				title: "Информированное согласие на местную анестезию",
 			}),
-		).toBe("CONSENT_ANESTHESIA");
+			"CONSENT_ANESTHESIA",
+		);
 
-		expect(
+		assert.equal(
 			resolveConsentKeyFromDocument({
 				title: "Согласие на удаление зуба и хирургию",
 			}),
-		).toBe("CONSENT_SURGERY_EXTRACTION");
+			"CONSENT_SURGERY_EXTRACTION",
+		);
 	});
 
 	it("DEF-DOC-07: Single SSOT in consentCatalogData contains all clinic packages, kopeck utilities, and templates", async () => {
@@ -182,12 +186,12 @@ describe("Red Team Fixer Surgeon: Documents and Consents SSOT Integrity", () => 
 			DEMO_SAMPLE_PATIENT,
 		} = await import("../../consents/consentCatalogData");
 
-		expect(CANONICAL_CLINIC_PACKAGES).toHaveLength(6);
-		expect(formatKopecksToRubles(125000)).toBe("1 250 ₽");
-		expect(sumKopecks([{ amountKopecks: 100 }, { amountKopecks: 250 }])).toBe(350);
+		assert.equal(CANONICAL_CLINIC_PACKAGES.length, 6);
+		assert.equal(formatKopecksToRubles(125000), "1 250 ₽");
+		assert.equal(sumKopecks([{ amountKopecks: 100 }, { amountKopecks: 250 }]), 350);
 
 		const catalog = getDocumentsCatalogData();
-		expect(catalog.length).toBeGreaterThanOrEqual(10);
+		assert.ok(catalog.length >= 10);
 
 		const contract = generateContractTemplate({
 			clinic: DEFAULT_CLINIC_REQUISITES,
@@ -198,7 +202,7 @@ describe("Red Team Fixer Surgeon: Documents and Consents SSOT Integrity", () => 
 			services: [],
 			totalAmountKopecks: 0,
 		});
-		expect(contract).toContain("ДОГОВОР НА ОКАЗАНИЕ ПЛАТНЫХ МЕДИЦИНСКИХ УСЛУГ");
+		assert.ok(contract.includes("ДОГОВОР НА ОКАЗАНИЕ ПЛАТНЫХ МЕДИЦИНСКИХ УСЛУГ"));
 
 		const taxCert = generateTaxCertificateTemplate({
 			clinic: DEFAULT_CLINIC_REQUISITES,
@@ -210,7 +214,7 @@ describe("Red Team Fixer Surgeon: Documents and Consents SSOT Integrity", () => 
 			services: [],
 			totalAmountKopecks: 5000000,
 		});
-		expect(taxCert).toContain("СПРАВКА ОБ ОПЛАТЕ МЕДИЦИНСКИХ УСЛУГ ДЛЯ НАЛОГОВОГО ВЫЧЕТА");
-		expect(taxCert).toContain("1151156");
+		assert.ok(taxCert.includes("СПРАВКА ОБ ОПЛАТЕ МЕДИЦИНСКИХ УСЛУГ ДЛЯ НАЛОГОВОГО ВЫЧЕТА"));
+		assert.ok(taxCert.includes("1151156"));
 	});
 });

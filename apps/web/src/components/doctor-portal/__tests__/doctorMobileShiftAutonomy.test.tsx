@@ -17,7 +17,7 @@
  * - Mandate 8wx (Anti-RAM-Hog): No createRoot / setupMockDom / setInterval in tests.
  */
 
-import { describe, it } from "vitest";
+import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
 	SAMPLE_DOCTOR_SHIFT_APPOINTMENTS,

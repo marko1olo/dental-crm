@@ -2,18 +2,22 @@
  * SyncEngine Pull Hydration & Single-Outbox SSOT Verification
  */
 import assert from "node:assert/strict";
-import { afterEach, describe, it, vi } from "vitest";
+import { afterEach, describe, it, mock } from "node:test";
 import { denteQueryClient } from "../../../lib/queryClient";
 import { getCachedPatientCard, getPatientClinicalCache } from "../../offline/storage/idbClinicalCache";
 import { SyncEngine } from "../syncEngine";
 
 describe("SyncEngine Delta Pull Hydration & Query Invalidation", () => {
 	afterEach(() => {
-		vi.restoreAllMocks();
+		mock.restoreAll();
 	});
 
 	it("hydrates pulled patients and visits into idbClinicalCache and invalidates React Query", async () => {
-		const invalidateSpy = vi.spyOn(denteQueryClient, "invalidateQueries").mockResolvedValue(undefined);
+		const invalidateSpy = mock.method(
+			denteQueryClient,
+			"invalidateQueries",
+			async () => undefined,
+		);
 		const engine = SyncEngine.getInstance({
 			gatewayUrl: "/api/sync/gateway",
 			autoSyncOnReconnect: false,

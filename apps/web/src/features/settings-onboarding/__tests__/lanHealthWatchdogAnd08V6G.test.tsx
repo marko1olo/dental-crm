@@ -1,7 +1,8 @@
+import assert from "node:assert/strict";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, it } from "node:test";
 import { AuthHub } from "../../../components/auth/AuthHub";
 import {
 	detectDualLanMasterConflict,
@@ -113,17 +114,17 @@ afterEach(() => {
 describe("08V LAN Health Watchdog, Pre-Login Anti-False-Positive & Split-Brain UI (6G)", () => {
 	it("1. Evaluates all 8 LAN Health Watchdog checks as healthy and classifies 4GB / 8GB / 16GB RAM profiles", () => {
 		const report = evaluateLanHealthWatchdog(makeHealthyWatchdogInput());
-		expect(report.checks.length).toBe(8);
-		expect(report.overallStatus).toBe("ok");
-		expect(report.okCount).toBe(8);
-		expect(report.criticalCount).toBe(0);
-		expect(report.attentionCount).toBe(0);
+		assert.equal(report.checks.length, 8);
+		assert.equal(report.overallStatus, "ok");
+		assert.equal(report.okCount, 8);
+		assert.equal(report.criticalCount, 0);
+		assert.equal(report.attentionCount, 0);
 
 		const gb = 1024 * 1024 * 1024;
-		expect(classifyMemoryProfileTierLabel(4 * gb)).toBe("профиль 4 ГБ ОЗУ");
-		expect(classifyMemoryProfileTierLabel(8 * gb)).toBe("профиль 8 ГБ ОЗУ");
-		expect(classifyMemoryProfileTierLabel(16 * gb)).toBe("профиль 16+ ГБ ОЗУ");
-		expect(classifyMemoryProfileTierLabel(null)).toBe("профиль памяти не определён");
+		assert.equal(classifyMemoryProfileTierLabel(4 * gb), "профиль 4 ГБ ОЗУ");
+		assert.equal(classifyMemoryProfileTierLabel(8 * gb), "профиль 8 ГБ ОЗУ");
+		assert.equal(classifyMemoryProfileTierLabel(16 * gb), "профиль 16+ ГБ ОЗУ");
+		assert.equal(classifyMemoryProfileTierLabel(null), "профиль памяти не определён");
 	});
 
 	it("2. ZERO fake green lights: offline server, empty backups, IP SAN mismatch, low RAM <400MB & fenced split-brain trigger honest warnings/criticals", () => {
@@ -192,19 +193,19 @@ describe("08V LAN Health Watchdog, Pre-Login Anti-False-Positive & Split-Brain U
 			}),
 		);
 
-		expect(degraded.overallStatus).toBe("critical");
-		expect(degraded.okCount).toBeLessThan(8);
+		assert.equal(degraded.overallStatus, "critical");
+		assert.ok(degraded.okCount < 8);
 		const byId = new Map(degraded.checks.map((c) => [c.id, c]));
-		expect(byId.get("server_reachability")?.status).toBe("critical");
-		expect(byId.get("lan_certificate")?.status).toBe("warning");
-		expect(byId.get("lan_certificate")?.badgeLabel).toBe("Новый адрес");
-		expect(byId.get("offline_and_queues")?.status).toBe("critical");
-		expect(byId.get("backup_freshness")?.status).toBe("warning");
-		expect(byId.get("backup_freshness")?.badgeLabel).toBe("Копий нет");
-		expect(byId.get("warm_standby")?.status).toBe("critical");
-		expect(byId.get("disk_and_memory")?.status).toBe("critical");
-		expect(byId.get("schema_and_fencing")?.status).toBe("critical");
-		expect(byId.get("schema_and_fencing")?.badgeLabel).toBe("Старый сервер");
+		assert.equal(byId.get("server_reachability")?.status, "critical");
+		assert.equal(byId.get("lan_certificate")?.status, "warning");
+		assert.equal(byId.get("lan_certificate")?.badgeLabel, "Новый адрес");
+		assert.equal(byId.get("offline_and_queues")?.status, "critical");
+		assert.equal(byId.get("backup_freshness")?.status, "warning");
+		assert.equal(byId.get("backup_freshness")?.badgeLabel, "Копий нет");
+		assert.equal(byId.get("warm_standby")?.status, "critical");
+		assert.equal(byId.get("disk_and_memory")?.status, "critical");
+		assert.equal(byId.get("schema_and_fencing")?.status, "critical");
+		assert.equal(byId.get("schema_and_fencing")?.badgeLabel, "Старый сервер");
 	});
 
 	it("3. LanHealthWatchdogCard renders all 8 checks in plain clinic Russian without IT jargon on layer 1", () => {
@@ -216,26 +217,26 @@ describe("08V LAN Health Watchdog, Pre-Login Anti-False-Positive & Split-Brain U
 			</QueryClientProvider>,
 		);
 
-		expect(html).toContain('data-testid="lan-health-watchdog-card"');
-		expect(html).toContain('data-testid="lan-health-check-server_reachability"');
-		expect(html).toContain('data-testid="lan-health-check-lan_certificate"');
-		expect(html).toContain('data-testid="lan-health-check-realtime_and_db"');
-		expect(html).toContain('data-testid="lan-health-check-offline_and_queues"');
-		expect(html).toContain('data-testid="lan-health-check-backup_freshness"');
-		expect(html).toContain('data-testid="lan-health-check-warm_standby"');
-		expect(html).toContain('data-testid="lan-health-check-disk_and_memory"');
-		expect(html).toContain('data-testid="lan-health-check-schema_and_fencing"');
-		expect(html).toContain("Технические детали");
+		assert.ok(html.includes('data-testid="lan-health-watchdog-card"'));
+		assert.ok(html.includes('data-testid="lan-health-check-server_reachability"'));
+		assert.ok(html.includes('data-testid="lan-health-check-lan_certificate"'));
+		assert.ok(html.includes('data-testid="lan-health-check-realtime_and_db"'));
+		assert.ok(html.includes('data-testid="lan-health-check-offline_and_queues"'));
+		assert.ok(html.includes('data-testid="lan-health-check-backup_freshness"'));
+		assert.ok(html.includes('data-testid="lan-health-check-warm_standby"'));
+		assert.ok(html.includes('data-testid="lan-health-check-disk_and_memory"'));
+		assert.ok(html.includes('data-testid="lan-health-check-schema_and_fencing"'));
+		assert.ok(html.includes("Технические детали"));
 		// Technical details panel is collapsed by default
-		expect(html).not.toContain('data-testid="lan-health-tech-details-panel"');
+		assert.equal(html.includes('data-testid="lan-health-tech-details-panel"'), false);
 		// Zero dev jargon on Layer 1
-		expect(html).not.toContain("PostgreSQL");
-		expect(html).not.toContain("mDNS");
-		expect(html).not.toContain("UDP");
-		expect(html).not.toContain("IndexedDB");
-		expect(html).not.toContain("fencing_epoch");
-		expect(html).not.toContain("UUID");
-		expect(html).not.toContain("1 клик");
+		assert.equal(html.includes("PostgreSQL"), false);
+		assert.equal(html.includes("mDNS"), false);
+		assert.equal(html.includes("UDP"), false);
+		assert.equal(html.includes("IndexedDB"), false);
+		assert.equal(html.includes("fencing_epoch"), false);
+		assert.equal(html.includes("UUID"), false);
+		assert.equal(html.includes("1 клик"), false);
 	});
 
 	it("4. discoverLanServerOptions ignores cloud_saas and self-loopback 127.0.0.1 when excludeLoopback is true", async () => {
@@ -259,7 +260,7 @@ describe("08V LAN Health Watchdog, Pre-Login Anti-False-Positive & Split-Brain U
 			}) as typeof fetch;
 
 			const cloudFound = await discoverLanServerOptions({ timeoutMs: 800, excludeLoopback: true });
-			expect(cloudFound).toEqual([]);
+			assert.deepEqual(cloudFound, []);
 
 			globalThis.fetch = (async (input: RequestInfo | URL) => {
 				const url = String(input);
@@ -278,7 +279,7 @@ describe("08V LAN Health Watchdog, Pre-Login Anti-False-Positive & Split-Brain U
 			}) as typeof fetch;
 
 			const loopbackFound = await discoverLanServerOptions({ timeoutMs: 800, excludeLoopback: true });
-			expect(loopbackFound).toEqual([]);
+			assert.deepEqual(loopbackFound, []);
 		} finally {
 			globalThis.fetch = prevFetch;
 		}
@@ -286,8 +287,8 @@ describe("08V LAN Health Watchdog, Pre-Login Anti-False-Positive & Split-Brain U
 
 	it("5. AuthHub displays Cloud mode by default in browser instead of confusing 'Не выбран'", () => {
 		const html = renderToStaticMarkup(<AuthHub onSuccess={() => {}} />);
-		expect(html).toContain("Облако DENTE");
-		expect(html).not.toContain("Не выбран");
+		assert.ok(html.includes("Облако DENTE"));
+		assert.equal(html.includes("Не выбран"), false);
 	});
 
 	it("6. Fenced split-brain standby renders danger badge and hides Promote CTA in both WorkstationPassport and BranchStandby cards", () => {
@@ -346,9 +347,9 @@ describe("08V LAN Health Watchdog, Pre-Login Anti-False-Positive & Split-Brain U
 				initialDesktopStandbyStatus={fencedStandby}
 			/>,
 		);
-		expect(passportHtml).toContain("Роль устарела");
-		expect(passportHtml).not.toContain("Копия готова");
-		expect(passportHtml).not.toContain('data-testid="workstation-warm-standby-promote-btn"');
+		assert.ok(passportHtml.includes("Роль устарела"));
+		assert.equal(passportHtml.includes("Копия готова"), false);
+		assert.equal(passportHtml.includes('data-testid="workstation-warm-standby-promote-btn"'), false);
 
 		const branchHtml = renderToStaticMarkup(
 			<BranchOfflineLeaseAndStandbyCard
@@ -371,9 +372,9 @@ describe("08V LAN Health Watchdog, Pre-Login Anti-False-Positive & Split-Brain U
 				initialDesktopStandbyStatus={fencedStandby}
 			/>,
 		);
-		expect(branchHtml).toContain("Роль устарела");
-		expect(branchHtml).not.toContain("Локальная копия готова");
-		expect(branchHtml).not.toContain("Перевести на резервный ПК");
+		assert.ok(branchHtml.includes("Роль устарела"));
+		assert.equal(branchHtml.includes("Локальная копия готова"), false);
+		assert.equal(branchHtml.includes("Перевести на резервный ПК"), false);
 	});
 
 	it("7. 08V Split-Brain detection flags 2 distinct serverIds on Wi-Fi without false-alarming on 1 multi-NIC server", () => {
@@ -390,8 +391,8 @@ describe("08V LAN Health Watchdog, Pre-Login Anti-False-Positive & Split-Brain U
 				serverId: "srv-main-1",
 			},
 		]);
-		expect(singleMultiNic.hasConflict).toBe(false);
-		expect(singleMultiNic.distinctServers.length).toBe(1);
+		assert.equal(singleMultiNic.hasConflict, false);
+		assert.equal(singleMultiNic.distinctServers.length, 1);
 
 		// Two different serverIds -> genuine split-brain alarm in PreLoginTopologyStep + Watchdog
 		const twoMasters = [
@@ -407,8 +408,8 @@ describe("08V LAN Health Watchdog, Pre-Login Anti-False-Positive & Split-Brain U
 			},
 		];
 		const conflict = detectDualLanMasterConflict(twoMasters);
-		expect(conflict.hasConflict).toBe(true);
-		expect(conflict.distinctServers.length).toBe(2);
+		assert.equal(conflict.hasConflict, true);
+		assert.equal(conflict.distinctServers.length, 2);
 
 		const preLoginHtml = renderToStaticMarkup(
 			<PreLoginTopologyStep
@@ -417,8 +418,8 @@ describe("08V LAN Health Watchdog, Pre-Login Anti-False-Positive & Split-Brain U
 				onComplete={() => {}}
 			/>,
 		);
-		expect(preLoginHtml).toContain('data-testid="prelogin-dual-master-conflict-banner"');
-		expect(preLoginHtml).toContain("два разных главных компьютера");
+		assert.ok(preLoginHtml.includes('data-testid="prelogin-dual-master-conflict-banner"'));
+		assert.ok(preLoginHtml.includes("два разных главных компьютера"));
 
 		const watchdogReport = evaluateLanHealthWatchdog(
 			makeHealthyWatchdogInput({
@@ -426,8 +427,8 @@ describe("08V LAN Health Watchdog, Pre-Login Anti-False-Positive & Split-Brain U
 			}),
 		);
 		const schemaCheck = watchdogReport.checks.find((c) => c.id === "schema_and_fencing");
-		expect(schemaCheck?.status).toBe("critical");
-		expect(schemaCheck?.badgeLabel).toBe("Два главных ПК");
+		assert.equal(schemaCheck?.status, "critical");
+		assert.equal(schemaCheck?.badgeLabel, "Два главных ПК");
 	});
 
 	it("8. 08V Low disk (< 2 GB) always flags critical before PG18 fails, and DHCP reconnect preserves clinic token", async () => {
@@ -452,8 +453,8 @@ describe("08V LAN Health Watchdog, Pre-Login Anti-False-Positive & Split-Brain U
 			}),
 		);
 		const diskCheck = lowDiskReport.checks.find((c) => c.id === "disk_and_memory");
-		expect(diskCheck?.status).toBe("critical");
-		expect(diskCheck?.summary).toContain("Критически мало места на диске");
+		assert.equal(diskCheck?.status, "critical");
+		assert.ok(diskCheck?.summary.includes("Критически мало места на диске"));
 
 		// Simulate Electron DHCP relocation (.102 -> .105) preserving clinic token
 		const memStorage = new Map<string, string>([
@@ -491,12 +492,12 @@ describe("08V LAN Health Watchdog, Pre-Login Anti-False-Positive & Split-Brain U
 			});
 
 			const res = await reconnectToRelocatedLanServer({ expectedClinicHexId: "clinic42" });
-			expect(res.ok).toBe(true);
-			expect(res.relocated).toBe(true);
-			expect(res.activeOrigin).toBe("https://192.168.1.105:4443");
-			expect(memStorage.get("dente_lan_server_url")).toBe("https://192.168.1.105:4443");
-			expect(memStorage.get("dente_active_api_base_url")).toBe("https://192.168.1.105:4443/api");
-			expect(memStorage.get("dente_clinic_token")).toBe("tok-existing-clinic-session");
+			assert.equal(res.ok, true);
+			assert.equal(res.relocated, true);
+			assert.equal(res.activeOrigin, "https://192.168.1.105:4443");
+			assert.equal(memStorage.get("dente_lan_server_url"), "https://192.168.1.105:4443");
+			assert.equal(memStorage.get("dente_active_api_base_url"), "https://192.168.1.105:4443/api");
+			assert.equal(memStorage.get("dente_clinic_token"), "tok-existing-clinic-session");
 		} finally {
 			Object.defineProperty(globalThis, "window", { configurable: true, value: prevWindow });
 			Object.defineProperty(globalThis, "localStorage", {

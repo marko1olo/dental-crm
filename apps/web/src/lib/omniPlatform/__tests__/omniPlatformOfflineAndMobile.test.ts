@@ -1,4 +1,5 @@
-import { describe, expect, it, beforeEach } from "vitest";
+import assert from "node:assert/strict";
+import { describe, it, beforeEach } from "node:test";
 import {
 	detectClinicNetworkMode,
 } from "../environmentDetector";
@@ -42,12 +43,12 @@ describe("OmniPlatform Mobile, PWA Offline Survivability & GS1 Guard (6G)", () =
 	});
 
 	it("1. resolveSwCacheStrategy separates immutable assets, clinical API, and never caches fiscal/auth mutations", () => {
-		expect(resolveSwCacheStrategy("/assets/index-abc123.js", "GET")).toBe("cache_first_immutable_assets");
-		expect(resolveSwCacheStrategy("/api/patients?limit=50", "GET")).toBe("network_first_clinical_api");
-		expect(resolveSwCacheStrategy("/api/patients", "POST")).toBe("network_only_fiscal_and_auth");
-		expect(resolveSwCacheStrategy("/api/fiscal/receipts", "GET")).toBe("network_only_fiscal_and_auth");
-		expect(resolveSwCacheStrategy("/api/sync/branch-lease/active", "GET")).toBe("network_only_fiscal_and_auth");
-		expect(resolveSwCacheStrategy("/schedule", "GET")).toBe("precache_app_shell");
+		assert.equal(resolveSwCacheStrategy("/assets/index-abc123.js", "GET"), "cache_first_immutable_assets");
+		assert.equal(resolveSwCacheStrategy("/api/patients?limit=50", "GET"), "network_first_clinical_api");
+		assert.equal(resolveSwCacheStrategy("/api/patients", "POST"), "network_only_fiscal_and_auth");
+		assert.equal(resolveSwCacheStrategy("/api/fiscal/receipts", "GET"), "network_only_fiscal_and_auth");
+		assert.equal(resolveSwCacheStrategy("/api/sync/branch-lease/active", "GET"), "network_only_fiscal_and_auth");
+		assert.equal(resolveSwCacheStrategy("/schedule", "GET"), "precache_app_shell");
 	});
 
 	it("2. requestPersistentStorageGuard flags iOS Safari 7-day ITP eviction risk and exports local drafts cleanly", async () => {
@@ -56,22 +57,22 @@ describe("OmniPlatform Mobile, PWA Offline Survivability & GS1 Guard (6G)", () =
 				"Mozilla/5.0 (iPad; CPU OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1",
 			standaloneOverride: false,
 		});
-		expect(iosSafariBrowser.isIosSafari).toBe(true);
-		expect(iosSafariBrowser.isStandalonePwa).toBe(false);
-		expect(iosSafariBrowser.isIosSafariItpRisk).toBe(true);
-		expect(iosSafariBrowser.warningRu).toContain("7 дней");
+		assert.equal(iosSafariBrowser.isIosSafari, true);
+		assert.equal(iosSafariBrowser.isStandalonePwa, false);
+		assert.equal(iosSafariBrowser.isIosSafariItpRisk, true);
+		assert.ok(iosSafariBrowser.warningRu?.includes("7 дней"));
 
 		const iosStandalone = await requestPersistentStorageGuard({
 			userAgent:
 				"Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1",
 			standaloneOverride: true,
 		});
-		expect(iosStandalone.isIosSafariItpRisk).toBe(false);
+		assert.equal(iosStandalone.isIosSafariItpRisk, false);
 
 		globalThis.localStorage.setItem("dente_draft_diary_v1", JSON.stringify({ complaints: "Боль на холодное" }));
 		const exported = exportOfflineDraftsSnapshot();
-		expect(exported.entryCount).toBe(1);
-		expect(exported.entries.dente_draft_diary_v1).toContain("Боль на холодное");
+		assert.equal(exported.entryCount, 1);
+		assert.ok(exported.entries.dente_draft_diary_v1?.includes("Боль на холодное"));
 	});
 
 	it("3. detectClinicNetworkMode switches deterministically between LAN Wi-Fi, 4G/Cloud WAN, and Full Offline", async () => {
@@ -84,9 +85,9 @@ describe("OmniPlatform Mobile, PWA Offline Survivability & GS1 Guard (6G)", () =
 				latencyMs: 6,
 			}),
 		});
-		expect(lanOnline.mode).toBe("lan_wifi");
-		expect(lanOnline.activeOrigin).toBe("https://dente.local:4443");
-		expect(lanOnline.latencyMs).toBe(6);
+		assert.equal(lanOnline.mode, "lan_wifi");
+		assert.equal(lanOnline.activeOrigin, "https://dente.local:4443");
+		assert.equal(lanOnline.latencyMs, 6);
 
 		const wanFallback = await detectClinicNetworkMode({
 			lanOrigin: "https://dente.local:4443",
@@ -97,16 +98,16 @@ describe("OmniPlatform Mobile, PWA Offline Survivability & GS1 Guard (6G)", () =
 				latencyMs: 42,
 			}),
 		});
-		expect(wanFallback.mode).toBe("cloud_wan");
-		expect(wanFallback.activeOrigin).toBe("https://app.dentecrm.ru");
+		assert.equal(wanFallback.mode, "cloud_wan");
+		assert.equal(wanFallback.activeOrigin, "https://app.dentecrm.ru");
 
 		const offline = await detectClinicNetworkMode({
 			lanOrigin: "https://dente.local:4443",
 			cloudOrigin: "https://app.dentecrm.ru",
 			navigatorOnlineOverride: false,
 		});
-		expect(offline.mode).toBe("offline");
-		expect(offline.activeOrigin).toBeNull();
+		assert.equal(offline.mode, "offline");
+		assert.equal(offline.activeOrigin, null);
 	});
 
 	it("4. saveMobileOfflineDraft / loadMobileOfflineDraft / exportMobileOfflineDraftsJson / removeMobileOfflineDraft round-trips cleanly", async () => {
@@ -114,28 +115,28 @@ describe("OmniPlatform Mobile, PWA Offline Survivability & GS1 Guard (6G)", () =
 			patientId: "pat-42",
 			diagnosis: "K04.0 Пульпит",
 		});
-		expect(saveRes.success).toBe(true);
+		assert.equal(saveRes.success, true);
 
 		const loaded = await loadMobileOfflineDraft("visit-diary-42");
-		expect(loaded.found).toBe(true);
-		expect((loaded.payload as { diagnosis: string }).diagnosis).toBe("K04.0 Пульпит");
+		assert.equal(loaded.found, true);
+		assert.equal((loaded.payload as { diagnosis: string }).diagnosis, "K04.0 Пульпит");
 
 		const exportedRaw = await exportMobileOfflineDraftsJson();
 		const exported = JSON.parse(exportedRaw) as { draftCount: number; drafts: Record<string, unknown> };
-		expect(exported.draftCount).toBe(1);
-		expect(Boolean(exported.drafts["visit-diary-42"])).toBe(true);
+		assert.equal(exported.draftCount, 1);
+		assert.equal(Boolean(exported.drafts["visit-diary-42"]), true);
 
 		await removeMobileOfflineDraft("visit-diary-42");
 		const afterRemove = await loadMobileOfflineDraft("visit-diary-42");
-		expect(afterRemove.found).toBe(false);
+		assert.equal(afterRemove.found, false);
 	});
 
 	it("5. parseGs1DataMatrix extracts GTIN, serial, crypto key without non-null assertion crashes", () => {
 		const sample = "(01)04607009123456(21)ABC1234567(91)EE06(92)SignaturePayload1234";
 		const parsed = parseGs1DataMatrix(sample);
-		expect(parsed.isValidMdlp).toBe(true);
-		expect(parsed.gtin).toBe("04607009123456");
-		expect(parsed.serialNumber).toBe("ABC1234567");
-		expect(parsed.cryptoKey).toBe("EE06");
+		assert.equal(parsed.isValidMdlp, true);
+		assert.equal(parsed.gtin, "04607009123456");
+		assert.equal(parsed.serialNumber, "ABC1234567");
+		assert.equal(parsed.cryptoKey, "EE06");
 	});
 });

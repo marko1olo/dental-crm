@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { afterEach, describe, it } from "vitest";
+import { afterEach, describe, it } from "node:test";
 import { useSettingsStore } from "../../../store/settingsStore.js";
 import { BranchContextSwitcher, type BranchItem } from "../../../workspaceShellModules/topBarModules/BranchSelector.js";
 import {

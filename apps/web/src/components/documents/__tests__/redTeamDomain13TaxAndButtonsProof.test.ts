@@ -1,4 +1,5 @@
-import { describe, it, expect } from "vitest";
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
 import { buildTaxCertificateDocumentData } from "../taxCertificateEngine";
 
 describe("Domain 13 Red Team Proof Suite (Frontend)", () => {
@@ -25,10 +26,10 @@ describe("Domain 13 Red Team Proof Suite (Frontend)", () => {
 		});
 
 		// Раньше из-за Number(code01KopecksBi / 100n) копейки отбрасывались до 1250
-		expect(docData.aggregation.code01Rub).toBe(1250.5);
-		expect(docData.aggregation.totalNetRub).toBe(1250.5);
-		expect(docData.aggregation.eligibleCode01Rub).toBe(1250.5);
+		assert.equal(docData.aggregation.code01Rub, 1250.5);
+		assert.equal(docData.aggregation.totalNetRub, 1250.5);
+		assert.equal(docData.aggregation.eligibleCode01Rub, 1250.5);
 		// 13% от 1250.50 = 162.565 руб -> (125050 * 13) / 100 = 16256 копеек -> 162.56 руб
-		expect(docData.aggregation.estimatedRefund13Rub).toBe(162.56);
+		assert.equal(docData.aggregation.estimatedRefund13Rub, 162.56);
 	});
 });

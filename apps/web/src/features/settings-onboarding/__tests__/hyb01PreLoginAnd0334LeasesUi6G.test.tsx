@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, it } from "node:test";
 import { AuthHub } from "../../../components/auth/AuthHub";
 import type {
 	DesktopBranchLeaseStatus,
@@ -232,18 +232,18 @@ describe("HYB-01 & HYB-03 & H-60 UI 6G Render Inquisition", () => {
 			<PreLoginTopologyStep initialMode="solo_local" onComplete={() => {}} />,
 		);
 
-		expect(html).toContain("Один компьютер (Соло)");
-		expect(html).toContain("Сервер клиники в локальной сети");
-		expect(html).toContain("Подключиться к компьютеру клиники (Кабинет)");
-		expect(html).toContain("Облако DENTE + локальный резерв");
-		expect(html).toContain("Настройка места");
-		expect(html).toContain('data-testid="prelogin-topology-continue-btn"');
-		expect(html).not.toContain("Шаг 0");
-		expect(html).not.toContain("PostgreSQL");
-		expect(html).not.toContain("SQLite");
-		expect(html).not.toContain("mDNS");
-		expect(html).not.toContain("IndexedDB");
-		expect(html).not.toContain(":4100");
+		assert.ok(html.includes("Один компьютер (Соло)"));
+		assert.ok(html.includes("Сервер клиники в локальной сети"));
+		assert.ok(html.includes("Подключиться к компьютеру клиники (Кабинет)"));
+		assert.ok(html.includes("Облако DENTE + локальный резерв"));
+		assert.ok(html.includes("Настройка места"));
+		assert.ok(html.includes('data-testid="prelogin-topology-continue-btn"'));
+		assert.equal(html.includes("Шаг 0"), false);
+		assert.equal(html.includes("PostgreSQL"), false);
+		assert.equal(html.includes("SQLite"), false);
+		assert.equal(html.includes("mDNS"), false);
+		assert.equal(html.includes("IndexedDB"), false);
+		assert.equal(html.includes(":4100"), false);
 	});
 
 	it("2. PreLoginTopologyStep in lan_client mode embeds LanClientJoinWizard and warm standby toggle", () => {
@@ -251,11 +251,11 @@ describe("HYB-01 & HYB-03 & H-60 UI 6G Render Inquisition", () => {
 			<PreLoginTopologyStep initialMode="lan_client" onComplete={() => {}} />,
 		);
 
-		expect(html).toContain('data-testid="prelogin-topology-lan-join-box"');
-		expect(html).toContain('data-testid="prelogin-topology-standby-toggle"');
-		expect(html).toContain("https://dente.local:4443");
-		expect(html).toContain("6-значный PIN с главного ПК");
-		expect(html).not.toContain("http://192.168.1.100:4100");
+		assert.ok(html.includes('data-testid="prelogin-topology-lan-join-box"'));
+		assert.ok(html.includes('data-testid="prelogin-topology-standby-toggle"'));
+		assert.ok(html.includes("https://dente.local:4443"));
+		assert.ok(html.includes("6-значный PIN с главного ПК"));
+		assert.equal(html.includes("http://192.168.1.100:4100"), false);
 	});
 
 	it("3. PreLoginTopologyStep in cloud_hybrid mode exposes cloud URL input and branch cache toggle without dev jargon", () => {
@@ -263,14 +263,14 @@ describe("HYB-01 & HYB-03 & H-60 UI 6G Render Inquisition", () => {
 			<PreLoginTopologyStep initialMode="cloud_hybrid" onComplete={() => {}} />,
 		);
 
-		expect(html).toContain('data-testid="prelogin-topology-branch-cache-box"');
-		expect(html).toContain('data-testid="prelogin-cloud-server-url-input"');
-		expect(html).toContain("https://app.dentecrm.ru");
-		expect(html).toContain('data-testid="prelogin-topology-branch-cache-toggle"');
-		expect(html).toContain("Локальный резерв: включён");
-		expect(html).not.toContain("буфер");
-		expect(html).not.toContain("SQLite");
-		expect(html).not.toContain("0334");
+		assert.ok(html.includes('data-testid="prelogin-topology-branch-cache-box"'));
+		assert.ok(html.includes('data-testid="prelogin-cloud-server-url-input"'));
+		assert.ok(html.includes("https://app.dentecrm.ru"));
+		assert.ok(html.includes('data-testid="prelogin-topology-branch-cache-toggle"'));
+		assert.ok(html.includes("Локальный резерв: включён"));
+		assert.equal(html.includes("буфер"), false);
+		assert.equal(html.includes("SQLite"), false);
+		assert.equal(html.includes("0334"), false);
 	});
 
 	it("3b. 08V §1.1: PreLoginTopologyStep shows anti-duplicate-DB LAN banner when clinic server is detected", () => {
@@ -289,9 +289,9 @@ describe("HYB-01 & HYB-03 & H-60 UI 6G Render Inquisition", () => {
 				onComplete={() => {}}
 			/>,
 		);
-		expect(soloHtml).toContain('data-testid="prelogin-topology-lan-detected-banner"');
-		expect(soloHtml).toContain("В сети клиники уже работает главный компьютер");
-		expect(soloHtml).toContain("Подключить этот кабинет");
+		assert.ok(soloHtml.includes('data-testid="prelogin-topology-lan-detected-banner"'));
+		assert.ok(soloHtml.includes("В сети клиники уже работает главный компьютер"));
+		assert.ok(soloHtml.includes("Подключить этот кабинет"));
 
 		// Banner disappears once user switches to lan_client
 		const clientHtml = renderToStaticMarkup(
@@ -301,13 +301,13 @@ describe("HYB-01 & HYB-03 & H-60 UI 6G Render Inquisition", () => {
 				onComplete={() => {}}
 			/>,
 		);
-		expect(clientHtml).not.toContain('data-testid="prelogin-topology-lan-detected-banner"');
+		assert.equal(clientHtml.includes('data-testid="prelogin-topology-lan-detected-banner"'), false);
 	});
 
 	it("4. AuthHub exposes Pre-Login topology selector button before sign-in", () => {
 		const html = renderToStaticMarkup(<AuthHub onSuccess={() => {}} />);
-		expect(html).toContain('data-testid="auth-open-topology-step0-btn"');
-		expect(html).toContain("Режим:");
+		assert.ok(html.includes('data-testid="auth-open-topology-step0-btn"'));
+		assert.ok(html.includes("Режим:"));
 	});
 
 	it("5. AuthHub opens PreLoginTopologyStep automatically on clean desktop launch without saved profile", () => {
@@ -328,8 +328,8 @@ describe("HYB-01 & HYB-03 & H-60 UI 6G Render Inquisition", () => {
 		);
 		try {
 			const html = renderToStaticMarkup(<AuthHub onSuccess={() => {}} />);
-			expect(html).toContain('data-testid="prelogin-topology-step"');
-			expect(html).toContain("Как будет работать этот компьютер?");
+			assert.ok(html.includes('data-testid="prelogin-topology-step"'));
+			assert.ok(html.includes("Как будет работать этот компьютер?"));
 		} finally {
 			restore();
 		}
@@ -348,21 +348,21 @@ describe("HYB-01 & HYB-03 & H-60 UI 6G Render Inquisition", () => {
 
 		try {
 			await saveTopologyProfile({ mode: "solo_local" });
-			expect(recordedPatches.at(-1)?.nodeRole).toBe("solo_local");
-			expect(recordedPatches.at(-1)?.topologyConfigured).toBe(true);
-			expect(readSavedDesktopTopologyRole()).toBe("solo_local");
+			assert.equal(recordedPatches.at(-1)?.nodeRole, "solo_local");
+			assert.equal(recordedPatches.at(-1)?.topologyConfigured, true);
+			assert.equal(readSavedDesktopTopologyRole(), "solo_local");
 
 			await saveTopologyProfile({ mode: "lan_server" });
-			expect(recordedPatches.at(-1)?.nodeRole).toBe("server_host");
+			assert.equal(recordedPatches.at(-1)?.nodeRole, "server_host");
 
 			await saveTopologyProfile({ mode: "lan_client", standbyEnabled: true });
-			expect(recordedPatches.at(-1)?.nodeRole).toBe("warm_standby");
+			assert.equal(recordedPatches.at(-1)?.nodeRole, "warm_standby");
 
 			await saveTopologyProfile({ mode: "cloud_hybrid", branchCacheEnabled: true });
-			expect(recordedPatches.at(-1)?.nodeRole).toBe("branch_cache");
+			assert.equal(recordedPatches.at(-1)?.nodeRole, "branch_cache");
 
 			await saveTopologyProfile({ mode: "cloud_hybrid", branchCacheEnabled: false });
-			expect(recordedPatches.at(-1)?.nodeRole).toBe("cloud_saas");
+			assert.equal(recordedPatches.at(-1)?.nodeRole, "cloud_saas");
 		} finally {
 			restore();
 		}
@@ -397,7 +397,7 @@ describe("HYB-01 & HYB-03 & H-60 UI 6G Render Inquisition", () => {
 			needsTopologySetup: true,
 			lowSpecOverride: "auto",
 		};
-		expect(syncTopologyProfileFromDesktopIdentity(unconfigured)).toBeNull();
+		assert.equal(syncTopologyProfileFromDesktopIdentity(unconfigured), null);
 
 		const standbyIdentity: DesktopWorkstationIdentity = {
 			...unconfigured,
@@ -407,9 +407,9 @@ describe("HYB-01 & HYB-03 & H-60 UI 6G Render Inquisition", () => {
 			clinicServerUrl: "https://dente.local:4443",
 		};
 		const synced = syncTopologyProfileFromDesktopIdentity(standbyIdentity);
-		expect(synced?.mode).toBe("lan_client");
-		expect(synced?.standbyEnabled).toBe(true);
-		expect(readSavedDesktopTopologyRole()).toBe("warm_standby");
+		assert.equal(synced?.mode, "lan_client");
+		assert.equal(synced?.standbyEnabled, true);
+		assert.equal(readSavedDesktopTopologyRole(), "warm_standby");
 	});
 
 	it("8. BranchOfflineLeaseAndStandbyCard renders strictly 0px (empty) in solo_doctor AND for multi-chair role=doctor", () => {
@@ -420,7 +420,7 @@ describe("HYB-01 & HYB-03 & H-60 UI 6G Render Inquisition", () => {
 				initialStandbyStatus={SAMPLE_STANDBY}
 			/>,
 		);
-		expect(soloHtml).toBe("");
+		assert.equal(soloHtml, "");
 
 		const doctorHtml = renderToStaticMarkup(
 			<BranchOfflineLeaseAndStandbyCard
@@ -429,7 +429,7 @@ describe("HYB-01 & HYB-03 & H-60 UI 6G Render Inquisition", () => {
 				initialStandbyStatus={SAMPLE_STANDBY}
 			/>,
 		);
-		expect(doctorHtml).toBe("");
+		assert.equal(doctorHtml, "");
 	});
 
 	it("9. BranchOfflineLeaseAndStandbyCard renders 0334 escrow limits, desktop standby sync/promote and branch settle controls without dev jargon", () => {
@@ -445,25 +445,25 @@ describe("HYB-01 & HYB-03 & H-60 UI 6G Render Inquisition", () => {
 			/>,
 		);
 
-		expect(html).toContain("Автономный резерв филиала");
-		expect(html).toContain("Допуск активен");
-		expect(html).toContain("В очереди: 2");
-		expect(html).toContain("Продлить резерв");
-		expect(html).toContain("Отозвать допуск");
-		expect(html).toContain('data-testid="branch-lease-settle-btn"');
-		expect(html).toContain('data-testid="warm-standby-sync-now-btn"');
-		expect(html).toContain("Резервный компьютер в локальной сети");
-		expect(html).toContain("Главный ПК не отвечает");
-		expect(html).toContain("Резервный ПК Кабинет 2");
-		expect(html).toContain("Перевести на резервный ПК");
+		assert.ok(html.includes("Автономный резерв филиала"));
+		assert.ok(html.includes("Допуск активен"));
+		assert.ok(html.includes("В очереди: 2"));
+		assert.ok(html.includes("Продлить резерв"));
+		assert.ok(html.includes("Отозвать допуск"));
+		assert.ok(html.includes('data-testid="branch-lease-settle-btn"'));
+		assert.ok(html.includes('data-testid="warm-standby-sync-now-btn"'));
+		assert.ok(html.includes("Резервный компьютер в локальной сети"));
+		assert.ok(html.includes("Главный ПК не отвечает"));
+		assert.ok(html.includes("Резервный ПК Кабинет 2"));
+		assert.ok(html.includes("Перевести на резервный ПК"));
 		// Zero dev jargon check (Mandate 8zg)
-		expect(html).not.toContain("Ed25519");
-		expect(html).not.toContain("lease_epoch");
-		expect(html).not.toContain("split-brain");
-		expect(html).not.toContain("0334");
-		expect(html).not.toContain("DENTETB2");
-		expect(html).not.toContain("SHA-256");
-		expect(html).not.toContain("fencingEpoch");
+		assert.equal(html.includes("Ed25519"), false);
+		assert.equal(html.includes("lease_epoch"), false);
+		assert.equal(html.includes("split-brain"), false);
+		assert.equal(html.includes("0334"), false);
+		assert.equal(html.includes("DENTETB2"), false);
+		assert.equal(html.includes("SHA-256"), false);
+		assert.equal(html.includes("fencingEpoch"), false);
 	});
 
 	it("10. submitAutoJoinPin falls back from dente.local to direct LAN IPv4 on Windows without Bonjour and pins Local Root CA", async () => {
@@ -501,16 +501,16 @@ describe("HYB-01 & HYB-03 & H-60 UI 6G Render Inquisition", () => {
 			const res = await submitAutoJoinPin("https://dente.local:4443", "482910", "doctor", {
 				fallbackOrigins: ["https://192.168.1.50:4443"],
 			});
-			expect(res.ok).toBe(true);
-			expect(res.usedIpFallback).toBe(true);
-			expect(res.caTrusted).toBe(true);
-			expect(res.resolvedOrigin).toBe("https://192.168.1.50:4443");
-			expect(calls).toEqual([
+			assert.equal(res.ok, true);
+			assert.equal(res.usedIpFallback, true);
+			assert.equal(res.caTrusted, true);
+			assert.equal(res.resolvedOrigin, "https://192.168.1.50:4443");
+			assert.deepEqual(calls, [
 				"https://dente.local:4443/api/network/mesh/auto-join/verify",
 				"https://192.168.1.50:4443/api/network/mesh/auto-join/verify",
 			]);
-			expect(trustedCalls.length).toBe(1);
-			expect(trustedCalls[0]?.expectedFingerprintSha256).toBe("b".repeat(64));
+			assert.equal(trustedCalls.length, 1);
+			assert.equal(trustedCalls[0]?.expectedFingerprintSha256, "b".repeat(64));
 		} finally {
 			globalThis.fetch = prevFetch;
 			restore();
@@ -527,7 +527,7 @@ describe("HYB-01 & HYB-03 & H-60 UI 6G Render Inquisition", () => {
 		);
 		try {
 			const fencedStatus = await fetchDesktopWarmStandbyStatus();
-			expect(fencedStatus?.roleStatus).toBe("fenced_split_brain");
+			assert.equal(fencedStatus?.roleStatus, "fenced_split_brain");
 		} finally {
 			restoreStandby();
 		}

@@ -1,12 +1,5 @@
 import assert from "node:assert/strict";
-const { describe, it } = await (async () => {
-	try {
-		// @ts-ignore
-		return await import("vitest");
-	} catch {
-		return await import("node:test");
-	}
-})();
+import { describe, it } from "node:test";
 import {
 	CANONICAL_SURGICAL_OPERATION_NORMS,
 	evaluateWarehouseOverdraft,

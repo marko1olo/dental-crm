@@ -1,12 +1,5 @@
 import assert from "node:assert/strict";
-const { describe, it } = await (async () => {
-	try {
-		// @ts-ignore
-		return await import("vitest");
-	} catch {
-		return await import("node:test");
-	}
-})();
+import { describe, it } from "node:test";
 import { ImplantStabilityCalculator } from "@dental/shared";
 
 describe("Dental Implantology & RFA ISQ Biomechanical Engine", () => {

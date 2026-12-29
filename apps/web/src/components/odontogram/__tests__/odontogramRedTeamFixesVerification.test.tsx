@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, it, vi } from "vitest";
+import { describe, it } from "node:test";
 import { mapSurfacesToCariesType } from "../gate0/gate0CariesMapper";
 import { AnatomicalTooth } from "../gate0/AnatomicalTooth";
 import { Tooth11Container } from "../gate0/teeth/tooth11/Tooth11Container";
