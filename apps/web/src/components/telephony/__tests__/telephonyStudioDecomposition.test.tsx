@@ -9,15 +9,6 @@ import assert from "node:assert/strict";
 import React from "react";
 import { renderToString } from "react-dom/server";
 import { describe, it } from "node:test";
-
-const expect = (actual: unknown) => ({
-	toBe: (expected: unknown) => assert.strictEqual(actual, expected),
-	toContain: (substr: string) => assert.ok(String(actual).includes(substr), `Expected actual to contain ${JSON.stringify(substr)}`),
-	not: {
-		toContain: (substr: string) => assert.ok(!String(actual).includes(substr), `Expected actual not to contain ${JSON.stringify(substr)}`),
-	},
-	toBeNull: () => assert.strictEqual(actual, null),
-});
 import {
 	TelephonyStudioHeader,
 	TelephonySoftphoneDialpad,
@@ -39,10 +30,10 @@ describe("Telephony Studio Decomposed Architecture (Wave 26)", () => {
 				/>,
 			);
 
-			expect(html).toContain("dnt-telephony-mobile-drag-handle");
-			expect(html).toContain("Телефония и журнал звонков");
-			expect(html).toContain("Линия 2: онлайн (SIP АТС подключена)");
-			expect(html).toContain('data-testid="telephony-studio-close-btn"');
+			assert.ok(html.includes("dnt-telephony-mobile-drag-handle"));
+			assert.ok(html.includes("Телефония и журнал звонков"));
+			assert.ok(html.includes("Линия 2: онлайн (SIP АТС подключена)"));
+			assert.ok(html.includes('data-testid="telephony-studio-close-btn"'));
 		});
 	});
 
@@ -56,12 +47,12 @@ describe("Telephony Studio Decomposed Architecture (Wave 26)", () => {
 				/>,
 			);
 
-			expect(html).toContain('data-testid="telephony-dialed-display"');
-			expect(html).toContain(formatPhoneRu("9991234567"));
+			assert.ok(html.includes('data-testid="telephony-dialed-display"'));
+			assert.ok(html.includes(formatPhoneRu("9991234567")));
 
 			const digits = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "*", "0", "#"];
 			for (const d of digits) {
-				expect(html).toContain(`data-testid="dialpad-key-${d}"`);
+				assert.ok(html.includes(`data-testid="dialpad-key-${d}"`));
 			}
 		});
 	});
@@ -79,13 +70,13 @@ describe("Telephony Studio Decomposed Architecture (Wave 26)", () => {
 				/>,
 			);
 
-			expect(html).toContain(call.callerName);
-			expect(html).toContain(formatPhoneRu(call.phone));
-			expect(html).toContain('data-testid="telephony-open-patient-card-btn"');
-			expect(html).toContain('data-testid="telephony-call-note-input"');
+			assert.ok(html.includes(call.callerName));
+			assert.ok(html.includes(formatPhoneRu(call.phone)));
+			assert.ok(html.includes('data-testid="telephony-open-patient-card-btn"'));
+			assert.ok(html.includes('data-testid="telephony-call-note-input"'));
 
 			for (const preset of QUICK_NOTE_PRESETS) {
-				expect(html).toContain(preset);
+				assert.ok(html.includes(preset));
 			}
 		});
 
@@ -99,7 +90,7 @@ describe("Telephony Studio Decomposed Architecture (Wave 26)", () => {
 				/>,
 			);
 
-			expect(html).toContain("Выберите звонок из списка для просмотра деталей");
+			assert.ok(html.includes("Выберите звонок из списка для просмотра деталей"));
 		});
 	});
 
@@ -115,14 +106,14 @@ describe("Telephony Studio Decomposed Architecture (Wave 26)", () => {
 				/>,
 			);
 
-			expect(html).toContain('data-testid="telephony-primary-cta-btn"');
-			expect(html).toContain("dnt-telephony-primary-cta");
-			expect(html).toContain("Сохранить заметку звонка");
-			expect(html).toContain('data-testid="telephony-secondary-book-btn"');
+			assert.ok(html.includes('data-testid="telephony-primary-cta-btn"'));
+			assert.ok(html.includes("dnt-telephony-primary-cta"));
+			assert.ok(html.includes("Сохранить заметку звонка"));
+			assert.ok(html.includes('data-testid="telephony-secondary-book-btn"'));
 
 			// Zero disabled buttons
 			const disabledMatches = html.match(/<button[^>]*\sdisabled(?:=""|=|\s|>)[^>]*>/gi);
-			expect(disabledMatches).toBeNull();
+			assert.strictEqual(disabledMatches, null);
 		});
 
 		it("switches to call mode label when phone is dialed", () => {
@@ -136,7 +127,7 @@ describe("Telephony Studio Decomposed Architecture (Wave 26)", () => {
 				/>,
 			);
 
-			expect(html).toContain("Позвонить на +7 (999) 123-45-67");
+			assert.ok(html.includes("Позвонить на +7 (999) 123-45-67"));
 		});
 	});
 });

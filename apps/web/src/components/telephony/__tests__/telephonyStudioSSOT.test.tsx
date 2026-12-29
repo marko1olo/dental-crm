@@ -10,21 +10,11 @@ import React from "react";
 import { renderToString } from "react-dom/server";
 import { describe, it } from "node:test";
 import { hasDisabledButtonAttr } from "../../../tests/helpers/htmlButtonAssertions.js";
-
-const expect = (actual: unknown) => ({
-	toBe: (expected: unknown) => assert.strictEqual(actual, expected),
-	toContain: (substr: string) => assert.ok(String(actual).includes(substr), `Expected actual to contain ${JSON.stringify(substr)}`),
-	not: {
-		toContain: (substr: string) => assert.ok(!String(actual).includes(substr), `Expected actual not to contain ${JSON.stringify(substr)}`),
-	},
-	toBeNull: () => assert.strictEqual(actual, null),
-});
 import { TelephonyStudioModal } from "../TelephonyStudioModal";
 import { WorkspaceStudioOverlayHost } from "../../appLayout/WorkspaceStudioOverlayHost";
 import { setRuntimeDemoMode } from "../../../lib/demoMode.js";
 import {
 	TELEPHONY_CATALOG_DATA,
-	TELEPHONY_CALL_TYPES,
 	formatPhoneRu,
 	normalizePhoneRu,
 	maskPhoneRu,
@@ -39,48 +29,48 @@ describe("TelephonyStudioModal & SSOT Architecture", () => {
 	it("renders telephony studio modal markup with exact header, status and elements", () => {
 		const html = renderToString(<TelephonyStudioModal isOpen={true} onClose={() => {}} />);
 
-		expect(html).toContain('data-testid="telephony-studio-modal-root"');
-		expect(html).toContain("Телефония и журнал звонков");
-		expect(html).toContain("SIP АТС подключена");
-		expect(html).toContain('data-testid="telephony-studio-close-btn"');
-		expect(html).toContain('data-testid="telephony-search-input"');
-		expect(html).toContain('data-testid="telephony-primary-cta-btn"');
-		expect(html).toContain('data-testid="telephony-secondary-book-btn"');
+		assert.ok(html.includes('data-testid="telephony-studio-modal-root"'));
+		assert.ok(html.includes("Телефония и журнал звонков"));
+		assert.ok(html.includes("SIP АТС подключена"));
+		assert.ok(html.includes('data-testid="telephony-studio-close-btn"'));
+		assert.ok(html.includes('data-testid="telephony-search-input"'));
+		assert.ok(html.includes('data-testid="telephony-primary-cta-btn"'));
+		assert.ok(html.includes('data-testid="telephony-secondary-book-btn"'));
 	});
 
 	it("returns empty string when isOpen is false", () => {
 		const html = renderToString(<TelephonyStudioModal isOpen={false} onClose={() => {}} />);
-		expect(html).toBe("");
+		assert.strictEqual(html, "");
 	});
 
 	it("MANDATE 8e (Doctor Autonomy): ZERO disabled buttons on active studio view", () => {
 		const html = renderToString(<TelephonyStudioModal isOpen={true} onClose={() => {}} />);
 
 		// Parses real boolean disabled attribute outside quoted attribute values (e.g., Tailwind disabled:opacity-45)
-		expect(hasDisabledButtonAttr(html)).toBe(false);
+		assert.strictEqual(hasDisabledButtonAttr(html), false);
 	});
 
 	it("MANDATE 8am (Single CTA Law): Exactly ONE primary CTA button with var(--teal) styling", () => {
 		const html = renderToString(<TelephonyStudioModal isOpen={true} onClose={() => {}} />);
 
 		// Primary CTA button must exist and contain note save label
-		expect(html).toContain('data-testid="telephony-primary-cta-btn"');
-		expect(html).toContain("Сохранить заметку звонка");
-		expect(html).toContain("dnt-telephony-primary-cta");
+		assert.ok(html.includes('data-testid="telephony-primary-cta-btn"'));
+		assert.ok(html.includes("Сохранить заметку звонка"));
+		assert.ok(html.includes("dnt-telephony-primary-cta"));
 
 		// Secondary action button is neutral secondary
-		expect(html).toContain('data-testid="telephony-secondary-book-btn"');
-		expect(html).toContain("Записать на приём");
-		expect(html).toContain("dnt-telephony-secondary-btn");
+		assert.ok(html.includes('data-testid="telephony-secondary-book-btn"'));
+		assert.ok(html.includes("Записать на приём"));
+		assert.ok(html.includes("dnt-telephony-secondary-btn"));
 	});
 
 	it("MANDATE 8x (Domain Purity): Zero raw bureaucratic codes (043/у, 804н, 54-ФЗ) in telephony studio", () => {
 		const html = renderToString(<TelephonyStudioModal isOpen={true} onClose={() => {}} />);
 
-		expect(html).not.toContain("043/у");
-		expect(html).not.toContain("804н");
-		expect(html).not.toContain("54-ФЗ");
-		expect(html).not.toContain("ФФД");
+		assert.equal(html.includes("043/у"), false);
+		assert.equal(html.includes("804н"), false);
+		assert.equal(html.includes("54-ФЗ"), false);
+		assert.equal(html.includes("ФФД"), false);
 	});
 
 	it("renders call log items, dialpad grid and quick note presets", () => {
@@ -91,49 +81,49 @@ describe("TelephonyStudioModal & SSOT Architecture", () => {
 			// Call records from SSOT catalog
 			const firstCall = TELEPHONY_CATALOG_DATA[0];
 			assert.ok(firstCall, "First call fixture must exist");
-			expect(html).toContain(firstCall.callerName);
-			expect(html).toContain(formatPhoneRu(firstCall.phone));
+			assert.ok(html.includes(firstCall.callerName));
+			assert.ok(html.includes(formatPhoneRu(firstCall.phone)));
 
 			// Dialpad keys
-			expect(html).toContain('data-testid="dialpad-key-1"');
-			expect(html).toContain('data-testid="dialpad-key-5"');
-			expect(html).toContain('data-testid="dialpad-key-9"');
-			expect(html).toContain('data-testid="dialpad-key-0"');
+			assert.ok(html.includes('data-testid="dialpad-key-1"'));
+			assert.ok(html.includes('data-testid="dialpad-key-5"'));
+			assert.ok(html.includes('data-testid="dialpad-key-9"'));
+			assert.ok(html.includes('data-testid="dialpad-key-0"'));
 
 			// Note presets
-			expect(html).toContain("Записан на приём");
-			expect(html).toContain("Уточнение стоимости");
-			expect(html).toContain("Острая боль");
+			assert.ok(html.includes("Записан на приём"));
+			assert.ok(html.includes("Уточнение стоимости"));
+			assert.ok(html.includes("Острая боль"));
 		} finally {
 			setRuntimeDemoMode(null);
 		}
 	});
 
 	it("validates Russian phone normalizers, masks and duration formatters", () => {
-		expect(normalizePhoneRu("8 (999) 123-45-67")).toBe("+79991234567");
-		expect(normalizePhoneRu("9991234567")).toBe("+79991234567");
-		expect(normalizePhoneRu("+7 (916) 555-43-21")).toBe("+79165554321");
+		assert.strictEqual(normalizePhoneRu("8 (999) 123-45-67"), "+79991234567");
+		assert.strictEqual(normalizePhoneRu("9991234567"), "+79991234567");
+		assert.strictEqual(normalizePhoneRu("+7 (916) 555-43-21"), "+79165554321");
 
-		expect(formatPhoneRu("+79991234567")).toBe("+7 (999) 123-45-67");
-		expect(maskPhoneRu("+79991234567")).toBe("+7 (999) ***-45-67");
+		assert.strictEqual(formatPhoneRu("+79991234567"), "+7 (999) 123-45-67");
+		assert.strictEqual(maskPhoneRu("+79991234567"), "+7 (999) ***-45-67");
 
-		expect(fuzzyMatchPhoneRu("+7 (999) 123-45-67", "8 999 123-45-67")).toBe(true);
-		expect(fuzzyMatchPhoneRu("+79991234567", "+79160000000")).toBe(false);
+		assert.strictEqual(fuzzyMatchPhoneRu("+7 (999) 123-45-67", "8 999 123-45-67"), true);
+		assert.strictEqual(fuzzyMatchPhoneRu("+79991234567", "+79160000000"), false);
 
-		expect(formatCallDuration(165)).toBe("02:45");
-		expect(formatCallDuration(0)).toBe("00:00");
-		expect(formatCallDuration(75)).toBe("01:15");
+		assert.strictEqual(formatCallDuration(165), "02:45");
+		assert.strictEqual(formatCallDuration(0), "00:00");
+		assert.strictEqual(formatCallDuration(75), "01:15");
 
-		expect(getWhatsAppUrl("+7 (999) 123-45-67")).toContain("https://wa.me/79991234567");
-		expect(getSmsUrl("+7 (999) 123-45-67")).toContain("sms:+79991234567");
+		assert.ok(getWhatsAppUrl("+7 (999) 123-45-67").includes("https://wa.me/79991234567"));
+		assert.ok(getSmsUrl("+7 (999) 123-45-67").includes("sms:+79991234567"));
 
 		// Audio helper does not throw even if Web Audio is mocked/unavailable
-		expect(typeof playSafeWebAudioTone).toBe("function");
+		assert.strictEqual(typeof playSafeWebAudioTone, "function");
 		playSafeWebAudioTone(500, 100);
 	});
 
 	it("WorkspaceStudioOverlayHost renders without error and returns empty markup when idle", () => {
 		const html = renderToString(<WorkspaceStudioOverlayHost />);
-		expect(html).toBe("");
+		assert.strictEqual(html, "");
 	});
 });

@@ -560,6 +560,18 @@ describe("V3-F7 Implant Studio Drag Invariance, Anatomical Focus & Clean UI 6G S
 		assert.ok(navHtmlPano.includes('data-testid="cbct-mobile-tab-panoramic"'));
 		assert.ok(navHtmlPano.includes('data-testid="cbct-mobile-nav-strip"'));
 		assert.ok(navHtmlPano.includes('data-testid="cbct-mobile-nav-scroll-fade"'));
+		assert.match(
+			navHtmlPano,
+			/<div class="relative min-w-0"><nav[^>]*data-testid="cbct-mobile-nav-strip"[\s\S]*?<\/nav><div[^>]*data-testid="cbct-mobile-nav-scroll-fade"/,
+			"Scroll fade must be scoped inside the secondary <nav> relative wrapper, never over primaryTabs",
+		);
+		const primaryRowEnd = navHtmlPano.indexOf('<div class="relative min-w-0">');
+		assert.ok(primaryRowEnd > 0);
+		assert.equal(
+			navHtmlPano.slice(0, primaryRowEnd).includes('data-testid="cbct-mobile-nav-scroll-fade"'),
+			false,
+			"Primary 4-column row must not contain the scroll fade overlay",
+		);
 		assert.ok(navHtmlPano.includes('aria-label="Панорама (ОПТГ)"'));
 		assert.ok(navHtmlPano.includes('min-height:44px'));
 		assert.equal(navHtmlPano.includes("..."), false, "Mobile nav tabs must not truncate with ellipsis");

@@ -1,5 +1,5 @@
 import React, { act } from "react";
-export { vi, expect, type SpyMock } from "./testAssertUtils.js";
+export { createSpyFn, assertCalledWith, type MockSpy } from "./testAssertUtils.js";
 
 export interface MockDomNode {
 	nodeType: number; tagName: string; style: Record<string, string>; dataset: Record<string, string>;

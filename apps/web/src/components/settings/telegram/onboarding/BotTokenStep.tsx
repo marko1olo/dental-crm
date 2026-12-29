@@ -16,7 +16,7 @@ const CHANNEL_LABELS: Record<BotChannelType, string> = {
 	telegram: "Telegram",
 	vk: "VK",
 	whatsapp: "WhatsApp",
-	max: "MAX",
+	max: "MAX Мессенджер",
 };
 
 export function BotTokenStep({
@@ -84,10 +84,10 @@ export function BotTokenStep({
 					},
 					{
 						id: "max" as BotChannelType,
-						name: "MAX (1С:Медицина)",
-						badge: "Корпоративный шлюз",
+						name: "MAX Мессенджер",
+						badge: "Новый канал",
 						color: "#7c3aed",
-						desc: "Интеграция с медицинскими информационными системами и 1С.",
+						desc: "Официальный канал MAX для записи пациентов, напоминаний и ответов клиники.",
 					},
 				].map((ch) => {
 					const isSelected = activeChannel === ch.id;
@@ -213,17 +213,17 @@ export function BotTokenStep({
 						<div className="bot-guide-step-row">
 							<div className="bot-guide-num">1</div>
 							<div className="bot-guide-row-content">
-								<strong>Подключите канал MAX или модуль 1С:Медицина</strong>
+								<strong>Откройте настройки канала MAX Мессенджер</strong>
 								<p>
-									Откройте раздел интеграций в вашей медицинской системе или в модуле обмена 1С:Медицина.
+									Создайте или выберите бота клиники в кабинете мессенджера MAX.
 								</p>
 							</div>
 						</div>
 						<div className="bot-guide-step-row">
 							<div className="bot-guide-num">2</div>
 							<div className="bot-guide-row-content">
-								<strong>Сгенерируйте сервисный ключ подключения</strong>
-								<p>Скопируйте ключ подключения и вставьте его в поле ниже.</p>
+								<strong>Скопируйте ключ подключения и вставьте ниже</strong>
+								<p>Вставьте полученный ключ доступа бота в поле ниже для проверки и запуска.</p>
 							</div>
 						</div>
 					</div>

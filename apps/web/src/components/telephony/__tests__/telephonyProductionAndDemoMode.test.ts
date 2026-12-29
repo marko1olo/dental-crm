@@ -1,22 +1,7 @@
 import assert from "node:assert/strict";
-import { afterEach, beforeEach, describe, test } from "node:test";
+import { afterEach, beforeEach, describe, mock, test } from "node:test";
 import React from "react";
 import { renderToString } from "react-dom/server";
-const vi = {
-	restoreAllMocks: () => {},
-	fn: <TArgs extends unknown[], TReturn>(impl?: (...args: TArgs) => TReturn) => {
-		const calls: TArgs[] = [];
-		const fn = (...args: TArgs): TReturn | undefined => {
-			calls.push(args);
-			return impl ? impl(...args) : undefined;
-		};
-		fn.mock = { calls };
-		return fn;
-	},
-	stubGlobal: (key: string, val: unknown) => {
-		Object.defineProperty(globalThis, key, { value: val, configurable: true, writable: true });
-	},
-};
 import { disableDemoShowcaseMode, enableDemoShowcaseMode, isDemoShowcaseMode } from "../../../lib/demoMode";
 import { useAppStore } from "../../../store/appStore";
 import { assertNoSyntheticCallsInProduction, useTelephonyStore } from "../../../store/telephonyStore";
@@ -41,7 +26,7 @@ describe("Telephony Production Purity & Demo Showcase Invariants", () => {
 			currentView: initialAppState.currentView,
 		});
 		disableDemoShowcaseMode();
-		vi.restoreAllMocks();
+		mock.restoreAll();
 	});
 
 	test("1.1. assertNoSyntheticCallsInProduction returns true in production mode", () => {

@@ -1,16 +1,4 @@
-import assert from "node:assert/strict";
 import type { AppLogicContextType } from "../../../contexts/AppLogicContext";
-
-export const expect = (actual: any) => ({
-	toBe: (expected: any) => assert.equal(actual, expected),
-	toBeTruthy: () => assert.ok(actual),
-	toContain: (expected: string) => assert.ok(String(actual).includes(expected), `expected to contain ${expected}`),
-	toMatch: (regex: RegExp) => assert.match(String(actual), regex),
-	not: {
-		toContain: (expected: string) => assert.ok(!String(actual).includes(expected), `expected not to contain ${expected}`),
-		toMatch: (regex: RegExp) => assert.doesNotMatch(String(actual), regex),
-	},
-});
 
 export const mockResponse = (data: unknown) =>
 	({

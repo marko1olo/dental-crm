@@ -1,14 +1,19 @@
+import assert from "node:assert/strict";
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, it } from "node:test";
-import fs from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
 import type { Patient } from "@dental/shared";
+import { emptyPatientAdministrativeProfileDraft } from "../../../utils/draftDefaults.js";
+import { hasDisabledButtonAttr } from "../../../tests/helpers/htmlButtonAssertions.js";
+import { PatientPassportCollapsible } from "../details/PatientPassportCollapsible.js";
+import { PatientTopHeaderActions } from "../header/PatientTopHeaderActions.js";
+import { PatientTopHeaderMenu } from "../header/PatientTopHeaderMenu.js";
 import {
 	executeBookPatientAppointmentAutonomy,
 	executeOpenPatientVisitAutonomy,
 	executePatientAdministrativeProfileSaveAutonomy,
 } from "../patientAutonomyActions.js";
-import { expect, vi } from "./autonomyTestHelpers.js";
+import { assertCalled, assertCalledWith, assertNotCalled, createSpy } from "./autonomyTestHelpers.js";
 
 function createTestPatient(overrides: Partial<Patient> & { id: string }): Patient {
 	return {
@@ -29,16 +34,10 @@ function createTestPatient(overrides: Partial<Patient> & { id: string }): Patien
 	};
 }
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-
 describe("Patient Administrative Save & Navigation Autonomy", () => {
-	const patientsViewPath = path.resolve(__dirname, "../../../PatientsView.tsx");
-	const patientsViewSource = fs.readFileSync(patientsViewPath, "utf8");
-
 	it("7. executePatientAdministrativeProfileSaveAutonomy executes and informs properly", async () => {
-		const mockToast = vi.fn();
-		const mockSave = vi.fn().mockResolvedValue(true);
+		const mockToast = createSpy();
+		const mockSave = createSpy(async () => true);
 
 		const resultClean = await executePatientAdministrativeProfileSaveAutonomy({
 			selectedPatient: createTestPatient({ id: "p1" }),
@@ -47,9 +46,9 @@ describe("Patient Administrative Save & Navigation Autonomy", () => {
 			savePatientAdministrativeProfileProp: mockSave,
 			showToastFn: mockToast,
 		});
-		expect(resultClean.executed).toBe(false);
-		expect(resultClean.reason).toBe("not_dirty");
-		expect(mockToast).toHaveBeenCalledWith("Реквизиты пациента актуальны", "info");
+		assert.strictEqual(resultClean.executed, false);
+		assert.strictEqual(resultClean.reason, "not_dirty");
+		assertCalledWith(mockToast, "Реквизиты пациента актуальны", "info");
 
 		const resultDirty = await executePatientAdministrativeProfileSaveAutonomy({
 			selectedPatient: createTestPatient({ id: "p1" }),
@@ -58,28 +57,68 @@ describe("Patient Administrative Save & Navigation Autonomy", () => {
 			savePatientAdministrativeProfileProp: mockSave,
 			showToastFn: mockToast,
 		});
-		expect(resultDirty.executed).toBe(true);
-		expect(resultDirty.reason).toBe("saved");
-		expect(mockSave).toHaveBeenCalled();
-		expect(mockToast).toHaveBeenCalledWith("Реквизиты пациента сохранены", "success");
+		assert.strictEqual(resultDirty.executed, true);
+		assert.strictEqual(resultDirty.reason, "saved");
+		assertCalled(mockSave);
+		assertCalledWith(mockToast, "Реквизиты пациента сохранены", "success");
 	});
 
-	it("8. action buttons meet desktop touch target standard (minHeight >= 36px)", () => {
-		expect(patientsViewSource).toContain('data-testid="patient-core-save-btn"');
-		expect(patientsViewSource).toContain('style={{ minHeight: "36px" }}');
-		expect(patientsViewSource).toContain('data-testid="patient-admin-save-btn"');
+	it("8. action buttons render real SUT controls with desktop/mobile touch target classes", () => {
+		const menuHtml = renderToStaticMarkup(
+			React.createElement(PatientTopHeaderMenu, {
+				selectedPatient: null,
+				onClose: () => {},
+				onSave: () => {},
+				onOpenCard: () => {},
+				onOpenLoyalty: () => {},
+				onSomaticNorm: () => {},
+			}),
+		);
+		assert.ok(menuHtml.includes('data-testid="patient-core-save-btn"'));
+		assert.ok(menuHtml.includes("sm:min-h-[36px]"));
+		assert.ok(menuHtml.includes("min-h-[44px]"));
+
+		const passportHtml = renderToStaticMarkup(
+			React.createElement(PatientPassportCollapsible, {
+				patientAdministrativeProfileDraft: emptyPatientAdministrativeProfileDraft(),
+				updatePatientAdministrativeProfileDraft: () => {},
+				weekdayOptions: [],
+				savePatientAdministrativeProfile: () => {},
+				patientAdministrativeProfileSaveState: "idle",
+				patientAdministrativeSaveGuidance: null,
+				patientAdministrativeSaveGuidanceId: "save-guidance",
+				patientAdministrativeProfileValidationMessage: null,
+			}),
+		);
+		assert.ok(passportHtml.includes('data-testid="patient-admin-save-btn"'));
+		assert.equal(hasDisabledButtonAttr(passportHtml), false);
 	});
 
 	it("9. guarantees patient-card-open-visit-btn and patient-card-book-appointment-btn are NOT hard-disabled", () => {
-		expect(patientsViewSource).not.toContain('disabled={!selectedPatient}');
-		expect(patientsViewSource).toContain('data-testid="patient-card-open-visit-btn"');
-		expect(patientsViewSource).toContain('data-testid="patient-card-book-appointment-btn"');
+		const actionsHtml = renderToStaticMarkup(
+			React.createElement(PatientTopHeaderActions, {
+				phone: "",
+				fullName: "",
+				onBookAppointment: () => {},
+				onOpenVisit: () => {},
+				onSavePatientCore: () => {},
+				onOpenPatientCardModal: () => {},
+				onOpenLoyaltyModal: () => {},
+				onExecuteSomaticNorm: () => {},
+				isDirty: false,
+				saveState: "idle",
+				selectedPatient: null,
+			}),
+		);
+		assert.ok(actionsHtml.includes('data-testid="patient-card-open-visit-btn"'));
+		assert.ok(actionsHtml.includes('data-testid="patient-card-book-appointment-btn"'));
+		assert.equal(hasDisabledButtonAttr(actionsHtml), false);
 	});
 
 	it("10. executeOpenPatientVisitAutonomy shows guidance toast when patient is not selected and opens visit when selected", () => {
-		const mockToast = vi.fn();
-		const mockSetPatientId = vi.fn();
-		const mockSetCurrentView = vi.fn();
+		const mockToast = createSpy();
+		const mockSetPatientId = createSpy();
+		const mockSetCurrentView = createSpy();
 
 		const resNoPatient = executeOpenPatientVisitAutonomy({
 			selectedPatient: null,
@@ -87,11 +126,11 @@ describe("Patient Administrative Save & Navigation Autonomy", () => {
 			setCurrentView: mockSetCurrentView,
 			showToastFn: mockToast,
 		});
-		expect(resNoPatient.executed).toBe(false);
-		expect(resNoPatient.reason).toBe("no_patient");
-		expect(mockToast).toHaveBeenCalledWith("Выберите пациента из списка слева для открытия приёма", "info");
-		expect(mockSetPatientId).not.toHaveBeenCalled();
-		expect(mockSetCurrentView).not.toHaveBeenCalled();
+		assert.strictEqual(resNoPatient.executed, false);
+		assert.strictEqual(resNoPatient.reason, "no_patient");
+		assertCalledWith(mockToast, "Выберите пациента из списка слева для открытия приёма", "info");
+		assertNotCalled(mockSetPatientId);
+		assertNotCalled(mockSetCurrentView);
 
 		const resWithPatient = executeOpenPatientVisitAutonomy({
 			selectedPatient: createTestPatient({ id: "pat-123", fullName: "Смирнов Алексей Владимирович" }),
@@ -99,17 +138,17 @@ describe("Patient Administrative Save & Navigation Autonomy", () => {
 			setCurrentView: mockSetCurrentView,
 			showToastFn: mockToast,
 		});
-		expect(resWithPatient.executed).toBe(true);
-		expect(resWithPatient.reason).toBe("visit_opened");
-		expect(mockSetPatientId).toHaveBeenCalledWith("pat-123");
-		expect(mockSetCurrentView).toHaveBeenCalledWith("visit");
-		expect(mockToast).toHaveBeenCalledWith("Открыт приём: Смирнов Алексей Владимирович", "success");
+		assert.strictEqual(resWithPatient.executed, true);
+		assert.strictEqual(resWithPatient.reason, "visit_opened");
+		assertCalledWith(mockSetPatientId, "pat-123");
+		assertCalledWith(mockSetCurrentView, "visit");
+		assertCalledWith(mockToast, "Открыт приём: Смирнов Алексей Владимирович", "success");
 	});
 
 	it("11. executeBookPatientAppointmentAutonomy shows guidance toast when patient is not selected and drafts appointment when selected", () => {
-		const mockToast = vi.fn();
-		const mockSetDraft = vi.fn();
-		const mockSetCurrentView = vi.fn();
+		const mockToast = createSpy();
+		const mockSetDraft = createSpy();
+		const mockSetCurrentView = createSpy();
 
 		const resNoPatient = executeBookPatientAppointmentAutonomy({
 			selectedPatient: null,
@@ -117,11 +156,11 @@ describe("Patient Administrative Save & Navigation Autonomy", () => {
 			setCurrentView: mockSetCurrentView,
 			showToastFn: mockToast,
 		});
-		expect(resNoPatient.executed).toBe(false);
-		expect(resNoPatient.reason).toBe("no_patient");
-		expect(mockToast).toHaveBeenCalledWith("Выберите пациента из списка слева для записи в расписание", "info");
-		expect(mockSetDraft).not.toHaveBeenCalled();
-		expect(mockSetCurrentView).not.toHaveBeenCalled();
+		assert.strictEqual(resNoPatient.executed, false);
+		assert.strictEqual(resNoPatient.reason, "no_patient");
+		assertCalledWith(mockToast, "Выберите пациента из списка слева для записи в расписание", "info");
+		assertNotCalled(mockSetDraft);
+		assertNotCalled(mockSetCurrentView);
 
 		const resWithPatient = executeBookPatientAppointmentAutonomy({
 			selectedPatient: createTestPatient({ id: "pat-456", fullName: "Кузнецова Елена Павловна" }),
@@ -129,10 +168,10 @@ describe("Patient Administrative Save & Navigation Autonomy", () => {
 			setCurrentView: mockSetCurrentView,
 			showToastFn: mockToast,
 		});
-		expect(resWithPatient.executed).toBe(true);
-		expect(resWithPatient.reason).toBe("appointment_drafted");
-		expect(mockSetDraft).toHaveBeenCalled();
-		expect(mockSetCurrentView).toHaveBeenCalledWith("schedule");
-		expect(mockToast).toHaveBeenCalledWith("Пациент Кузнецова Елена Павловна выбран для записи в расписание", "success");
+		assert.strictEqual(resWithPatient.executed, true);
+		assert.strictEqual(resWithPatient.reason, "appointment_drafted");
+		assertCalled(mockSetDraft);
+		assertCalledWith(mockSetCurrentView, "schedule");
+		assertCalledWith(mockToast, "Пациент Кузнецова Елена Павловна выбран для записи в расписание", "success");
 	});
 });

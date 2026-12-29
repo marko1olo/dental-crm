@@ -11,14 +11,14 @@ import {
 import { BookingSlotsSection } from "../../BookingSlotsSection.js";
 import type { BookingSlotItem } from "../../contracts/bookingContracts.js";
 import { advanceFromBookingSlotsStep } from "../../engine/bookingWorkflowHelpers.js";
-import { expect, vi } from "./testAssertUtils.js";
+import { assertCalledWith, createSpyFn } from "./testAssertUtils.js";
 
 describe("Booking Ergonomics: Step 3 Next Button Autonomy (Mandates 8e, 8k)", () => {
 	it("Step 3 next button is NOT disabled when slot is not initially selected", () => {
 		const html = renderToString(<PublicOnlineBookingWidget initialStep={3} />);
-		expect(html).toContain("dbw-btn-next");
-		expect(html).toContain("Перейти к контактам");
-		expect(html).not.toMatch(/class="[^"]*dbw-btn-next[^"]*"[^>]*disabled/);
+		assert.ok(html.includes("dbw-btn-next"));
+		assert.ok(html.includes("Перейти к контактам"));
+		assert.equal(/class="[^"]*dbw-btn-next[^"]*"[^>]*disabled/.test(html), false);
 	});
 
 	it("Step 3 next button in SSR markup with full catalogs has no disabled attribute", () => {
@@ -31,7 +31,7 @@ describe("Booking Ergonomics: Step 3 Next Button Autonomy (Mandates 8e, 8k)", ()
 			/>,
 		);
 
-		expect(html).toContain('data-testid="step3-next-btn"');
+		assert.ok(html.includes('data-testid="step3-next-btn"'));
 		assert.equal(/data-testid="step3-next-btn"[^>]*\sdisabled(?:=""|\s|>)/.test(html), false);
 	});
 
@@ -44,7 +44,7 @@ describe("Booking Ergonomics: Step 3 Next Button Autonomy (Mandates 8e, 8k)", ()
 			availableDoctorIds: ["doc-1"],
 		};
 		let selectedSlot: BookingSlotItem | null = null;
-		const stepChangeSpy = vi.fn();
+		const stepChangeSpy = createSpyFn();
 
 		const chosen = advanceFromBookingSlotsStep({
 			selectedSlot: null,
@@ -57,7 +57,7 @@ describe("Booking Ergonomics: Step 3 Next Button Autonomy (Mandates 8e, 8k)", ()
 
 		assert.deepEqual(chosen, slot);
 		assert.deepEqual(selectedSlot, slot);
-		expect(stepChangeSpy).toHaveBeenCalledWith(4);
+		assertCalledWith(stepChangeSpy, 4);
 	});
 
 	it("Step 3 displays waitlist guidance when slots are empty while keeping next button active", () => {
@@ -80,7 +80,7 @@ describe("Booking Ergonomics: Step 3 Next Button Autonomy (Mandates 8e, 8k)", ()
 			/>,
 		);
 
-		expect(html).toContain('data-testid="step3-next-btn"');
+		assert.ok(html.includes('data-testid="step3-next-btn"'));
 		assert.equal(/data-testid="step3-next-btn"[^>]*\sdisabled(?:=""|\s|>)/.test(html), false);
 	});
 });

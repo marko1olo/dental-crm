@@ -1,28 +1,16 @@
 import assert from "node:assert/strict";
-import { describe, test, beforeEach, afterEach } from "node:test";
-const vi = {
-	restoreAllMocks: () => {},
-	fn: <TArgs extends unknown[], TReturn>(impl?: (...args: TArgs) => TReturn) => {
-		const calls: TArgs[] = [];
-		const fn = (...args: TArgs): TReturn | undefined => {
-			calls.push(args);
-			return impl ? impl(...args) : undefined;
-		};
-		fn.mock = { calls };
-		return fn;
-	},
-	stubGlobal: (key: string, val: unknown) => {
-		Object.defineProperty(globalThis, key, { value: val, configurable: true, writable: true });
-	},
-};
+import { describe, test, afterEach, mock } from "node:test";
 import {
 	dispatchBatchReminders,
 	type TomorrowReminderItem,
 } from "../../schedule/tomorrowRemindersEngine";
 
 describe("Telephony & Messengers Real Outbound API Integration", () => {
+	const originalFetch = globalThis.fetch;
+
 	afterEach(() => {
-		vi.restoreAllMocks();
+		globalThis.fetch = originalFetch;
+		mock.restoreAll();
 	});
 
 	test("4.1. dispatchBatchReminders issues real fetch call to /api/schedule/tomorrow-reminders/dispatch", async () => {
@@ -36,34 +24,32 @@ describe("Telephony & Messengers Real Outbound API Integration", () => {
 			headers: HeadersInit | undefined;
 		}> = [];
 
-		vi.stubGlobal(
-			"fetch",
-			vi.fn(async (url: string, init?: RequestInit) => {
-				fetchCalls.push({
-					url,
-					body: init?.body
-						? (JSON.parse(init.body as string) as {
-								allowQuietHoursOverride?: boolean;
-								appointmentIds?: string[];
-								date?: string;
-							})
-						: {},
-					headers: init?.headers,
-				});
-				return {
-					ok: true,
-					status: 200,
-					json: async () => ({
-						dispatched: 2,
-						results: [
-							{ appointmentId: "01a00000-0000-7000-8000-000000000011", status: "dispatched" },
-							{ appointmentId: "01a00000-0000-7000-8000-000000000012", status: "dispatched" },
-						],
-					}),
-					text: async () => JSON.stringify({ success: true }),
-				} as Response;
-			}),
-		);
+		const fetchMock = mock.fn(async (url: string, init?: RequestInit) => {
+			fetchCalls.push({
+				url,
+				body: init?.body
+					? (JSON.parse(init.body as string) as {
+							allowQuietHoursOverride?: boolean;
+							appointmentIds?: string[];
+							date?: string;
+						})
+					: {},
+				headers: init?.headers,
+			});
+			return {
+				ok: true,
+				status: 200,
+				json: async () => ({
+					dispatched: 2,
+					results: [
+						{ appointmentId: "01a00000-0000-7000-8000-000000000011", status: "dispatched" },
+						{ appointmentId: "01a00000-0000-7000-8000-000000000012", status: "dispatched" },
+					],
+				}),
+				text: async () => JSON.stringify({ success: true }),
+			} as Response;
+		});
+		Object.defineProperty(globalThis, "fetch", { value: fetchMock, configurable: true, writable: true });
 
 		const mockReminders: TomorrowReminderItem[] = [
 			{

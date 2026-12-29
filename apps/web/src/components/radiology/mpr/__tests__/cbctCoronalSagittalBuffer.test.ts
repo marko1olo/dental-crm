@@ -286,9 +286,15 @@ describe("CBCT 073 Coronal/Sagittal pixel buffer & error-state regressions", () 
 				onSelectMobileTab: () => {},
 			}),
 		);
-		for (const fullLabel of ["Аксиальный", "Корональный", "Сагиттальный", "3D", "Панорама", "Имплантация", "Эндо"]) {
-			assert.ok(navHtml.includes(`>${fullLabel}<`), `Missing full tab label "${fullLabel}"`);
+		for (const fullLabel of ["Аксиал", "Коронал", "Сагиттал", "3D", "Панорама", "Имплантация", "Эндо"]) {
+			assert.ok(navHtml.includes(`>${fullLabel}<`), `Missing tab label "${fullLabel}"`);
 		}
+		for (const ariaLabel of ["Аксиальный срез", "Корональный срез", "Сагиттальный срез"]) {
+			assert.ok(navHtml.includes(`aria-label="${ariaLabel}"`), `Missing full aria-label "${ariaLabel}"`);
+		}
+		assert.equal(navHtml.includes("Аксиал."), false);
+		assert.equal(navHtml.includes("Коронал."), false);
+		assert.equal(navHtml.includes("Сагиттал."), false);
 		assert.ok(navHtml.includes("overflow-x-auto"));
 		assert.ok(navHtml.includes("min-h-[44px]"));
 	});

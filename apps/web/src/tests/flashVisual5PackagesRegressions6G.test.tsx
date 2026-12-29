@@ -513,9 +513,12 @@ describe("Package 4: CBCT Darkroom UI patient binding, compact header & mobile 4
 		);
 		assert.ok(navHtml.includes('data-testid="cbct-mobile-primary-projections"'));
 		assert.ok(navHtml.includes("grid-cols-4"));
-		assert.ok(navHtml.includes("Аксиал."));
-		assert.ok(navHtml.includes("Коронал."));
-		assert.ok(navHtml.includes("Сагиттал."));
+		assert.ok(navHtml.includes("Аксиал"));
+		assert.ok(navHtml.includes("Коронал"));
+		assert.ok(navHtml.includes("Сагиттал"));
+		assert.equal(navHtml.includes("Аксиал."), false);
+		assert.equal(navHtml.includes("Коронал."), false);
+		assert.equal(navHtml.includes("Сагиттал."), false);
 		assert.ok(navHtml.includes(">3D<"));
 
 		const v3dHtml = renderToStaticMarkup(

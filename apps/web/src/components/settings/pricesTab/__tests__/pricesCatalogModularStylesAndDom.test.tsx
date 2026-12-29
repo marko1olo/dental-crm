@@ -9,18 +9,6 @@ import { PricesCatalogTable } from "../PricesCatalogTable";
 import { PricesFilterToolbar, PricesMoreActionsMenu } from "../PricesFilterToolbar";
 import type { ServiceEditFormData } from "../types";
 
-const expect = (actual: string) => ({
-	toContain: (expected: string) => {
-		assert.ok(
-			actual.includes(expected),
-			`Expected markup to contain ${JSON.stringify(expected)}`,
-		);
-	},
-	toMatch: (regex: RegExp) => {
-		assert.match(actual, regex);
-	},
-});
-
 describe("PricesCatalog Filtered Empty State & Search Recovery", () => {
 	it("renders filtered empty state when search query matches zero services", () => {
 		const html = renderToString(
@@ -43,7 +31,7 @@ describe("PricesCatalog Filtered Empty State & Search Recovery", () => {
 			/>,
 		);
 
-		expect(html).toContain("По фильтрам ничего не найдено");
+		assert.ok(html.includes("По фильтрам ничего не найдено"));
 	});
 
 	it("marks selected category filter chip cleanly in PricesFilterToolbar", () => {
@@ -63,9 +51,9 @@ describe("PricesCatalog Filtered Empty State & Search Recovery", () => {
 			/>,
 		);
 
-		expect(html).toContain("Терапия");
-		expect(html).toContain("Быстрый выбор процедур");
-		expect(html).toContain("pricelist-more-actions-btn");
+		assert.ok(html.includes("Терапия"));
+		assert.ok(html.includes("Быстрый выбор процедур"));
+		assert.ok(html.includes("pricelist-more-actions-btn"));
 	});
 });
 
@@ -88,18 +76,18 @@ describe("PricesFilterToolbar — Clinical Language & Apple HIG (Mandates 8x, 8a
 		);
 
 		// Category quick chips (Apple HIG)
-		expect(html).toContain("Все");
-		expect(html).toContain("Терапия");
-		expect(html).toContain("Хирургия");
-		expect(html).toContain("Ортопедия");
+		assert.ok(html.includes("Все"));
+		assert.ok(html.includes("Терапия"));
+		assert.ok(html.includes("Хирургия"));
+		assert.ok(html.includes("Ортопедия"));
 
 		// Action buttons with clean clinical Russian (no raw 804n in button text)
-		expect(html).toContain("Добавить услугу");
-		expect(html).toContain("Ещё");
+		assert.ok(html.includes("Добавить услугу"));
+		assert.ok(html.includes("Ещё"));
 		assert.equal(html.includes("804н"), false);
 
 		// Search input placeholder
-		expect(html).toContain("Услуга или код, например A11.07");
+		assert.ok(html.includes("Услуга или код, например A11.07"));
 
 		// Portalized secondary actions menu content
 		const menuHtml = renderToString(
@@ -116,10 +104,10 @@ describe("PricesFilterToolbar — Clinical Language & Apple HIG (Mandates 8x, 8a
 			/>,
 		);
 		const expectedLabel = countLabel(BASELINE_PRICELIST_SERVICES.length, "услуга", "услуги", "услуг");
-		expect(menuHtml).toContain("Печать прейскуранта (А4)");
-		expect(menuHtml).toContain("Экспорт в CSV");
-		expect(menuHtml).toContain("Справочник типовых услуг");
-		expect(menuHtml).toContain(`Базовый прайс (${expectedLabel})`);
+		assert.ok(menuHtml.includes("Печать прейскуранта (А4)"));
+		assert.ok(menuHtml.includes("Экспорт в CSV"));
+		assert.ok(menuHtml.includes("Справочник типовых услуг"));
+		assert.ok(menuHtml.includes(`Базовый прайс (${expectedLabel})`));
 	});
 });
 
@@ -146,9 +134,9 @@ describe("PricesCatalogTable — Render and Empty States", () => {
 		);
 
 		const expectedLabel = countLabel(BASELINE_PRICELIST_SERVICES.length, "услуга", "услуги", "услуг");
-		expect(html).toContain("Каталог услуг пуст");
-		expect(html).toContain("pricelist-seed-standard-catalog-btn");
-		expect(html).toContain(`Заполнить базовый прейскурант (${expectedLabel})`);
+		assert.ok(html.includes("Каталог услуг пуст"));
+		assert.ok(html.includes("pricelist-seed-standard-catalog-btn"));
+		assert.ok(html.includes(`Заполнить базовый прейскурант (${expectedLabel})`));
 	});
 
 	it("renders grouped services with tabular prices and action buttons", () => {
@@ -190,9 +178,9 @@ describe("PricesCatalogTable — Render and Empty States", () => {
 			/>,
 		);
 
-		expect(html).toContain("Лечение кариеса");
-		expect(html).toContain("A16.07.002");
-		expect(html).toMatch(/3[\s\u00A0]500/);
+		assert.ok(html.includes("Лечение кариеса"));
+		assert.ok(html.includes("A16.07.002"));
+		assert.match(html, /3[\s\u00A0]500/);
 	});
 });
 
@@ -230,10 +218,10 @@ describe("PriceItemEditModal — Single Source of Truth Form", () => {
 			/>,
 		);
 
-		expect(html).toContain("Редактировать услугу");
-		expect(html).toContain("Профессиональная гигиена полости рта");
-		expect(html).toContain("ГИГ-01");
-		expect(html).toContain("4500");
-		expect(html).toContain("Сохранить");
+		assert.ok(html.includes("Редактировать услугу"));
+		assert.ok(html.includes("Профессиональная гигиена полости рта"));
+		assert.ok(html.includes("ГИГ-01"));
+		assert.ok(html.includes("4500"));
+		assert.ok(html.includes("Сохранить"));
 	});
 });

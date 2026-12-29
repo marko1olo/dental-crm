@@ -1,18 +1,5 @@
 import assert from "node:assert/strict";
 import { beforeEach, describe, it } from "node:test";
-const expect = (actual: unknown) => ({
-	toBe: (expected: unknown) => assert.strictEqual(actual, expected),
-	toEqual: (expected: unknown) => assert.deepStrictEqual(actual, expected),
-	toContain: (substr: string) => assert.ok(String(actual).includes(substr), `Expected ${JSON.stringify(actual)} to contain ${JSON.stringify(substr)}`),
-	toBeNull: () => assert.strictEqual(actual, null),
-	toBeDefined: () => assert.notStrictEqual(actual, undefined),
-	not: {
-		toContain: (substr: string) => assert.ok(!String(actual).includes(substr), `Expected ${JSON.stringify(actual)} not to contain ${JSON.stringify(substr)}`),
-		toBe: (expected: unknown) => assert.notStrictEqual(actual, expected),
-		toBeNull: () => assert.notStrictEqual(actual, null),
-		toBeUndefined: () => assert.notStrictEqual(actual, undefined),
-	},
-});
 import { useTelephonyStore } from "../../../store/telephonyStore";
 import {
 	CHANNEL_BADGE_COLORS,
@@ -33,19 +20,19 @@ describe("Telephony Drawer Actions & Attribution Purity", () => {
 
 	it("3.1. Opens and closes call drawer via facade actions", () => {
 		const store = useTelephonyStore.getState();
-		expect(useTelephonyStore.getState().isCallDrawerOpen).toBe(false);
+		assert.strictEqual(useTelephonyStore.getState().isCallDrawerOpen, false);
 
 		store.openCallDrawer();
-		expect(useTelephonyStore.getState().isCallDrawerOpen).toBe(true);
+		assert.strictEqual(useTelephonyStore.getState().isCallDrawerOpen, true);
 
 		store.toggleCallDrawer();
-		expect(useTelephonyStore.getState().isCallDrawerOpen).toBe(false);
+		assert.strictEqual(useTelephonyStore.getState().isCallDrawerOpen, false);
 
 		store.setIsCallDrawerOpen(true);
-		expect(useTelephonyStore.getState().isCallDrawerOpen).toBe(true);
+		assert.strictEqual(useTelephonyStore.getState().isCallDrawerOpen, true);
 
 		store.closeCallDrawer();
-		expect(useTelephonyStore.getState().isCallDrawerOpen).toBe(false);
+		assert.strictEqual(useTelephonyStore.getState().isCallDrawerOpen, false);
 	});
 
 	it("3.2. Record call outcome updates history and closes active call", () => {
@@ -57,13 +44,13 @@ describe("Telephony Drawer Actions & Attribution Purity", () => {
 			status: "answered",
 		});
 
-		expect(useTelephonyStore.getState().activeCall).not.toBeNull();
+		assert.notStrictEqual(useTelephonyStore.getState().activeCall, null);
 		useTelephonyStore.getState().recordCallOutcome("consultation_booked", "Записан на субботу 14:00");
 
-		expect(useTelephonyStore.getState().activeCall).toBeNull();
+		assert.strictEqual(useTelephonyStore.getState().activeCall, null);
 		const latest = useTelephonyStore.getState().callHistory[0];
-		expect(latest?.outcome).toBe("consultation_booked");
-		expect(latest?.outcomeNote).toBe("Записан на субботу 14:00");
+		assert.strictEqual(latest?.outcome, "consultation_booked");
+		assert.strictEqual(latest?.outcomeNote, "Записан на субботу 14:00");
 	});
 
 	it("4.1. Resolves channel attribution without color confetti or undefined", () => {
@@ -77,9 +64,9 @@ describe("Telephony Drawer Actions & Attribution Purity", () => {
 		};
 
 		const attr = resolveCallAdvertisingAttribution(call);
-		expect(attr.channelKey).toBe("yandex_direct");
-		expect(attr.channelLabel).toBe(CHANNEL_DISPLAY_NAMES.yandex_direct);
-		expect(CHANNEL_BADGE_COLORS[attr.channelKey]).toBeDefined();
-		expect(attr.notesPayload).toContain("implants_2026");
+		assert.strictEqual(attr.channelKey, "yandex_direct");
+		assert.strictEqual(attr.channelLabel, CHANNEL_DISPLAY_NAMES.yandex_direct);
+		assert.notStrictEqual(CHANNEL_BADGE_COLORS[attr.channelKey], undefined);
+		assert.ok(attr.notesPayload.includes("implants_2026"));
 	});
 });

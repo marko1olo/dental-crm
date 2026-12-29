@@ -14,31 +14,19 @@ import { executeCopilotAgentRequest } from "../chairside/chairsideAgentExecutor"
 import { matchPresetFallback } from "../chairside/executor/agentPresetFallbackParser";
 import { tryParseVoiceFallback } from "../chairside/executor/agentVoiceFallbackParser";
 
-const expect = (actual: unknown) => ({
-  toBe: (expected: unknown) => {
-    assert.strictEqual(actual, expected);
-  },
-  toContain: (expected: string) => {
-    assert.ok(
-      typeof actual === "string" && actual.includes(expected),
-      `Expected string to contain ${JSON.stringify(expected)}`,
-    );
-  },
-});
-
 describe("Chairside Copilot Agent Execution and Canonical State Mapping", () => {
   it("1. Canonical tooth state mapping: converts clinical shortcodes to canonical ToothState", () => {
-    expect(mapToCanonicalToothState("C2")).toBe("Caries");
-    expect(mapToCanonicalToothState("C1")).toBe("Caries");
-    expect(mapToCanonicalToothState("C3")).toBe("Caries");
-    expect(mapToCanonicalToothState("P")).toBe("Pulpitis");
-    expect(mapToCanonicalToothState("Pt")).toBe("Periodontitis");
-    expect(mapToCanonicalToothState("CR")).toBe("Crown");
-    expect(mapToCanonicalToothState("K")).toBe("Crown");
-    expect(mapToCanonicalToothState("R")).toBe("Root");
-    expect(mapToCanonicalToothState("IMPL")).toBe("Implant");
-    expect(mapToCanonicalToothState("X")).toBe("Missing");
-    expect(mapToCanonicalToothState("NORM")).toBe("Healthy");
+    assert.strictEqual(mapToCanonicalToothState("C2"), "Caries");
+    assert.strictEqual(mapToCanonicalToothState("C1"), "Caries");
+    assert.strictEqual(mapToCanonicalToothState("C3"), "Caries");
+    assert.strictEqual(mapToCanonicalToothState("P"), "Pulpitis");
+    assert.strictEqual(mapToCanonicalToothState("Pt"), "Periodontitis");
+    assert.strictEqual(mapToCanonicalToothState("CR"), "Crown");
+    assert.strictEqual(mapToCanonicalToothState("K"), "Crown");
+    assert.strictEqual(mapToCanonicalToothState("R"), "Root");
+    assert.strictEqual(mapToCanonicalToothState("IMPL"), "Implant");
+    assert.strictEqual(mapToCanonicalToothState("X"), "Missing");
+    assert.strictEqual(mapToCanonicalToothState("NORM"), "Healthy");
   });
 
   it("2. executeCopilotAgentRequest sends clean patient data via SSE without fake penicillin allergy or x-dente-* headers", async () => {

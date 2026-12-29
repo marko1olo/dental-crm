@@ -4,6 +4,7 @@
  * Без кустарного Mock-DOM (Мандат 8wx, лимит <= 120 строк).
  */
 
+import assert from "node:assert/strict";
 import React from "react";
 import { describe, it } from "node:test";
 import { renderToString } from "react-dom/server";
@@ -11,7 +12,7 @@ import { TreatmentPlanActSignatures } from "../actSignatures";
 import { TreatmentPlanSignatureModal } from "../TreatmentPlanSignatureModal";
 import type { CompletedWorksActAndWriteOffData, DigitalSignatureAgreementData, TreatmentPlanTier } from "../types";
 import { BRAND_COLOR_PALETTES } from "../../../store/documentBrandingStore";
-import { expect, sampleSignatureTier } from "./helpers/signatureTestHelpers";
+import { sampleSignatureTier } from "./helpers/signatureTestHelpers";
 
 describe("TreatmentPlanActSignatures & Doctor Autonomy with Clinical Conflicts", () => {
 	const samplePalette = BRAND_COLOR_PALETTES.medical_navy;
@@ -57,9 +58,9 @@ describe("TreatmentPlanActSignatures & Doctor Autonomy with Clinical Conflicts",
 			/>,
 		);
 
-		expect(htmlDraft).toContain("М.П.");
-		expect(htmlDraft).toContain("Готов к подписанию на бумаге или электронно");
-		expect(htmlDraft).not.toContain("Ожидает подписания (на бумаге или УКЭП)");
+		assert.ok(htmlDraft.includes("М.П."));
+		assert.ok(htmlDraft.includes("Готов к подписанию на бумаге или электронно"));
+		assert.equal(htmlDraft.includes("Ожидает подписания (на бумаге или УКЭП)"), false);
 
 		const htmlPep = renderToString(
 			<TreatmentPlanActSignatures
@@ -80,7 +81,7 @@ describe("TreatmentPlanActSignatures & Doctor Autonomy with Clinical Conflicts",
 			/>,
 		);
 
-		expect(htmlPep).toContain("Подписано простой электронной подписью пациента (код подтверждения)");
+		assert.ok(htmlPep.includes("Подписано простой электронной подписью пациента (код подтверждения)"));
 	});
 
 	it("upholds Doctor Autonomy (Mandates 8e, 8y): buttons remain enabled with clinical conflicts", () => {
@@ -121,11 +122,11 @@ describe("TreatmentPlanActSignatures & Doctor Autonomy with Clinical Conflicts",
 			/>,
 		);
 
-		expect(html).toContain('data-testid="clinical-conflict-alert"');
-		expect(html).toContain('data-testid="paper-signature-confirm-btn"');
+		assert.ok(html.includes('data-testid="clinical-conflict-alert"'));
+		assert.ok(html.includes('data-testid="paper-signature-confirm-btn"'));
 		const match = html.match(/<button[^>]*data-testid="paper-signature-confirm-btn"[^>]*>/);
-		expect(match).not.toBeNull();
-		expect(match?.[0] ?? "").not.toMatch(/\sdisabled(?:=|\s|>)/);
+		assert.notEqual(match, null);
+		assert.doesNotMatch(match?.[0] ?? "", /\sdisabled(?:=|\s|>)/);
 
 		const mockAgreement: DigitalSignatureAgreementData = {
 			patientId: "PAT-2026-1042",
@@ -140,7 +141,7 @@ describe("TreatmentPlanActSignatures & Doctor Autonomy with Clinical Conflicts",
 			termsAccepted: true,
 		};
 		receivedAgreement = mockAgreement;
-		expect(receivedAgreement).not.toBeNull();
-		expect(receivedAgreement.patientId).toBe("PAT-2026-1042");
+		assert.notEqual(receivedAgreement, null);
+		assert.equal(receivedAgreement.patientId, "PAT-2026-1042");
 	});
 });

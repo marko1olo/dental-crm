@@ -4,12 +4,13 @@
  * Без кустарного Mock-DOM (Мандат 8wx, лимит <= 120 строк).
  */
 
+import assert from "node:assert/strict";
 import React from "react";
 import { describe, it } from "node:test";
 import { renderToString } from "react-dom/server";
 import { TreatmentPlanSignatureModal } from "../TreatmentPlanSignatureModal";
 import type { DigitalSignatureAgreementData } from "../types";
-import { expect, sampleSignatureTier } from "./helpers/signatureTestHelpers";
+import { sampleSignatureTier } from "./helpers/signatureTestHelpers";
 
 const baseModalProps = {
 	isOpen: true,
@@ -26,28 +27,28 @@ describe("TreatmentPlanSignatureModal — Paper-First Autonomy & Doctor Freedom 
 	it("renders print button and 1-click paper confirmation button, eradicating SignaturePad canvas", () => {
 		const html = renderToString(<TreatmentPlanSignatureModal {...baseModalProps} />);
 
-		expect(html).toContain('data-testid="print-treatment-plan-btn"');
-		expect(html).toContain("Печать плана (А4)");
-		expect(html).toContain('data-testid="paper-signature-confirm-btn"');
-		expect(html).toContain("Бумажный оригинал подписан пациентом");
-		expect(html).toContain('data-testid="confirm-sign-plan-btn"');
-		expect(html).toContain("Утвердить и подписать");
-		expect(html).not.toContain("<canvas");
-		expect(html).not.toContain("Личная подпись пациента (нарисуйте на экране)");
+		assert.ok(html.includes('data-testid="print-treatment-plan-btn"'));
+		assert.ok(html.includes("Печать плана (А4)"));
+		assert.ok(html.includes('data-testid="paper-signature-confirm-btn"'));
+		assert.ok(html.includes("Бумажный оригинал подписан пациентом"));
+		assert.ok(html.includes('data-testid="confirm-sign-plan-btn"'));
+		assert.ok(html.includes("Утвердить и подписать"));
+		assert.equal(html.includes("<canvas"), false);
+		assert.equal(html.includes("Личная подпись пациента (нарисуйте на экране)"), false);
 	});
 
 	it("ensures button 'Утвердить и подписать' is NOT disabled when signature is empty (Mandate 8e)", () => {
 		const html = renderToString(<TreatmentPlanSignatureModal {...baseModalProps} />);
 		const confirmBtnMatch = html.match(/<button[^>]*data-testid="confirm-sign-plan-btn"[^>]*>/);
-		expect(confirmBtnMatch).not.toBeNull();
-		expect(confirmBtnMatch?.[0] ?? "").not.toMatch(/\sdisabled(?:=|\s|>)/);
+		assert.notEqual(confirmBtnMatch, null);
+		assert.doesNotMatch(confirmBtnMatch?.[0] ?? "", /\sdisabled(?:=|\s|>)/);
 	});
 
 	it("ensures paper signature button is NOT disabled (Mandates 8e, 8k)", () => {
 		const html = renderToString(<TreatmentPlanSignatureModal {...baseModalProps} />);
 		const paperBtnMatch = html.match(/<button[^>]*data-testid="paper-signature-confirm-btn"[^>]*>/);
-		expect(paperBtnMatch).not.toBeNull();
-		expect(paperBtnMatch?.[0] ?? "").not.toMatch(/\sdisabled(?:=|\s|>)/);
+		assert.notEqual(paperBtnMatch, null);
+		assert.doesNotMatch(paperBtnMatch?.[0] ?? "", /\sdisabled(?:=|\s|>)/);
 	});
 
 	it("builds valid 1-click paper agreement data in accordance with Mandate 8e", () => {
@@ -68,14 +69,14 @@ describe("TreatmentPlanSignatureModal — Paper-First Autonomy & Doctor Freedom 
 		};
 		onSignedSuccess(agreementPayload);
 
-		expect(receivedAgreement).not.toBeNull();
+		assert.notEqual(receivedAgreement, null);
 		if (!receivedAgreement) throw new Error("Expected receivedAgreement to be non-null");
 		const agreement: DigitalSignatureAgreementData = receivedAgreement;
-		expect(agreement.patientId).toBe("PAT-2026-1042");
-		expect(agreement.patientName).toBe("Иванова Анна Сергеевна");
-		expect(agreement.planTierId).toBe("standard");
-		expect(agreement.totalAmountRub).toBe(125000);
-		expect(agreement.termsAccepted).toBe(true);
-		expect(agreement.signatureBase64).toContain("Подписано на бумаге");
+		assert.equal(agreement.patientId, "PAT-2026-1042");
+		assert.equal(agreement.patientName, "Иванова Анна Сергеевна");
+		assert.equal(agreement.planTierId, "standard");
+		assert.equal(agreement.totalAmountRub, 125000);
+		assert.equal(agreement.termsAccepted, true);
+		assert.ok(agreement.signatureBase64.includes("Подписано на бумаге"));
 	});
 });

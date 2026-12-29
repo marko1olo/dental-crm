@@ -1012,14 +1012,20 @@ describe("Oraxis Slab Ray-Sum & Per-Viewport Window Scope", () => {
 			}),
 		);
 		assert.ok(navHtml.includes("overflow-x-auto"));
-		assert.ok(navHtml.includes(">Аксиальный<"));
-		assert.ok(navHtml.includes(">Корональный<"));
-		assert.ok(navHtml.includes(">Сагиттальный<"));
+		assert.ok(navHtml.includes('data-testid="cbct-mobile-primary-projections"'));
+		assert.ok(navHtml.includes(">Аксиал<"));
+		assert.ok(navHtml.includes(">Коронал<"));
+		assert.ok(navHtml.includes(">Сагиттал<"));
+		assert.ok(navHtml.includes('aria-label="Аксиальный срез"'));
+		assert.ok(navHtml.includes('aria-label="Корональный срез"'));
+		assert.ok(navHtml.includes('aria-label="Сагиттальный срез"'));
 		assert.ok(navHtml.includes(">Панорама<"));
 		assert.ok(navHtml.includes(">Имплантация<"));
 		assert.ok(navHtml.includes(">Эндо<"));
 		assert.equal(navHtml.includes("grid grid-cols-7"), false);
-		assert.equal(navHtml.includes(">Аксиал<"), false);
+		assert.equal(navHtml.includes(">Аксиал.<"), false);
+		assert.equal(navHtml.includes(">Коронал.<"), false);
+		assert.equal(navHtml.includes(">Сагиттал.<"), false);
 		assert.equal(navHtml.includes(">Корон<"), false);
 		assert.equal(navHtml.includes(">Сагит<"), false);
 		assert.equal(navHtml.includes(">Панор<"), false);

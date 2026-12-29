@@ -67,7 +67,8 @@ describe("BotStudioModal & Onboarding Suite", () => {
 		assert.ok(html.includes("Telegram Bot"));
 		assert.ok(html.includes("ВКонтакте Сообщество"));
 		assert.ok(html.includes("WhatsApp Business"));
-		assert.ok(html.includes("MAX (1С:Медицина)"));
+		assert.ok(html.includes("MAX Мессенджер"));
+		assert.ok(!html.includes("1С:Медицина"));
 
 		// Instructions and key input
 		assert.ok(html.includes("@BotFather"));

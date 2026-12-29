@@ -1,10 +1,14 @@
+import assert from "node:assert/strict";
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, it } from "node:test";
-import fs from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
 import type { Patient } from "@dental/shared";
+import { emptyPatientAdministrativeProfileDraft } from "../../../utils/draftDefaults.js";
+import { hasDisabledButtonAttr } from "../../../tests/helpers/htmlButtonAssertions.js";
+import { PatientPassportCollapsible } from "../details/PatientPassportCollapsible.js";
+import { PatientTopHeaderMenu } from "../header/PatientTopHeaderMenu.js";
 import { executePatientCoreSaveAutonomy } from "../patientAutonomyActions.js";
-import { expect, vi } from "./autonomyTestHelpers.js";
+import { assertCalled, assertCalledWith, assertNotCalled, createSpy } from "./autonomyTestHelpers.js";
 
 function createTestPatient(overrides: Partial<Patient> & { id: string }): Patient {
 	return {
@@ -25,28 +29,58 @@ function createTestPatient(overrides: Partial<Patient> & { id: string }): Patien
 	};
 }
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-
 describe("Patient Profile Save Autonomy & Non-blocking Guidance", () => {
-	const patientsViewPath = path.resolve(__dirname, "../../../PatientsView.tsx");
-	const patientsViewSource = fs.readFileSync(patientsViewPath, "utf8");
-
-	it("1. guarantees core save button is NOT hard-disabled by !patientCoreReadyToSave", () => {
-		expect(patientsViewSource).not.toContain("disabled={!patientCoreReadyToSave}");
-		expect(patientsViewSource).toContain('disabled={patientCoreSaveState === "saving"}');
-		expect(patientsViewSource).toContain('data-testid="patient-core-save-btn"');
+	it("1. guarantees core save button renders enabled in PatientTopHeaderMenu even without patient", () => {
+		const html = renderToStaticMarkup(
+			React.createElement(PatientTopHeaderMenu, {
+				selectedPatient: null,
+				onClose: () => {},
+				onSave: () => {},
+				onOpenCard: () => {},
+				onOpenLoyalty: () => {},
+				onSomaticNorm: () => {},
+			}),
+		);
+		assert.ok(html.includes('data-testid="patient-core-save-btn"'));
+		assert.equal(hasDisabledButtonAttr(html), false);
 	});
 
-	it("2. guarantees administrative save button is NOT hard-disabled by !patientAdministrativeProfileReadyToSave", () => {
-		expect(patientsViewSource).not.toContain("disabled={!patientAdministrativeProfileReadyToSave}");
-		expect(patientsViewSource).toContain('disabled={patientAdministrativeProfileSaveState === "saving"}');
-		expect(patientsViewSource).toContain('data-testid="patient-admin-save-btn"');
+	it("2. guarantees administrative save button stays unlocked by DenteButton primary clinical autonomy in PatientPassportCollapsible", () => {
+		const idleHtml = renderToStaticMarkup(
+			React.createElement(PatientPassportCollapsible, {
+				patientAdministrativeProfileDraft: emptyPatientAdministrativeProfileDraft(),
+				updatePatientAdministrativeProfileDraft: () => {},
+				weekdayOptions: [],
+				savePatientAdministrativeProfile: () => {},
+				patientAdministrativeProfileSaveState: "idle",
+				patientAdministrativeSaveGuidance: null,
+				patientAdministrativeSaveGuidanceId: "save-guidance",
+				patientAdministrativeProfileValidationMessage: null,
+			}),
+		);
+		assert.ok(idleHtml.includes('data-testid="patient-admin-save-btn"'));
+		assert.equal(hasDisabledButtonAttr(idleHtml), false);
+
+		const savingHtml = renderToStaticMarkup(
+			React.createElement(PatientPassportCollapsible, {
+				patientAdministrativeProfileDraft: emptyPatientAdministrativeProfileDraft(),
+				updatePatientAdministrativeProfileDraft: () => {},
+				weekdayOptions: [],
+				savePatientAdministrativeProfile: () => {},
+				patientAdministrativeProfileSaveState: "saving",
+				patientAdministrativeSaveGuidance: null,
+				patientAdministrativeSaveGuidanceId: "save-guidance",
+				patientAdministrativeProfileValidationMessage: null,
+			}),
+		);
+		const btnMatch = savingHtml.match(/<button[^>]*data-testid="patient-admin-save-btn"[^>]*>/);
+		assert.ok(btnMatch);
+		assert.equal(hasDisabledButtonAttr(btnMatch[0]), false);
 	});
 
 	it("3. executePatientCoreSaveAutonomy handles empty patient safely", async () => {
-		const mockToast = vi.fn();
-		const mockSave = vi.fn();
+		const mockToast = createSpy();
+		const mockSave = createSpy();
 
 		const result = await executePatientCoreSaveAutonomy({
 			selectedPatient: null,
@@ -56,15 +90,15 @@ describe("Patient Profile Save Autonomy & Non-blocking Guidance", () => {
 			showToastFn: mockToast,
 		});
 
-		expect(result.executed).toBe(false);
-		expect(result.reason).toBe("no_patient");
-		expect(mockToast).toHaveBeenCalledWith("Выберите пациента для сохранения карточки", "warning");
-		expect(mockSave).not.toHaveBeenCalled();
+		assert.strictEqual(result.executed, false);
+		assert.strictEqual(result.reason, "no_patient");
+		assertCalledWith(mockToast, "Выберите пациента для сохранения карточки", "warning");
+		assertNotCalled(mockSave);
 	});
 
 	it("4. executePatientCoreSaveAutonomy shows guidance when name is missing instead of dead-ending", async () => {
-		const mockToast = vi.fn();
-		const mockSave = vi.fn();
+		const mockToast = createSpy();
+		const mockSave = createSpy();
 
 		const result = await executePatientCoreSaveAutonomy({
 			selectedPatient: createTestPatient({ id: "p1", fullName: "" }),
@@ -74,15 +108,15 @@ describe("Patient Profile Save Autonomy & Non-blocking Guidance", () => {
 			showToastFn: mockToast,
 		});
 
-		expect(result.executed).toBe(false);
-		expect(result.reason).toBe("missing_name");
-		expect(mockToast).toHaveBeenCalledWith("Введите ФИО пациента для сохранения", "warning");
-		expect(mockSave).not.toHaveBeenCalled();
+		assert.strictEqual(result.executed, false);
+		assert.strictEqual(result.reason, "missing_name");
+		assertCalledWith(mockToast, "Введите ФИО пациента для сохранения", "warning");
+		assertNotCalled(mockSave);
 	});
 
 	it("5. executePatientCoreSaveAutonomy informs user when data is already up to date (not dirty)", async () => {
-		const mockToast = vi.fn();
-		const mockSave = vi.fn();
+		const mockToast = createSpy();
+		const mockSave = createSpy();
 
 		const result = await executePatientCoreSaveAutonomy({
 			selectedPatient: createTestPatient({ id: "p1", fullName: "Иванов И.И." }),
@@ -92,15 +126,15 @@ describe("Patient Profile Save Autonomy & Non-blocking Guidance", () => {
 			showToastFn: mockToast,
 		});
 
-		expect(result.executed).toBe(false);
-		expect(result.reason).toBe("not_dirty");
-		expect(mockToast).toHaveBeenCalledWith("Данные пациента актуальны (нет несохранённых правок)", "info");
-		expect(mockSave).not.toHaveBeenCalled();
+		assert.strictEqual(result.executed, false);
+		assert.strictEqual(result.reason, "not_dirty");
+		assertCalledWith(mockToast, "Данные пациента актуальны (нет несохранённых правок)", "info");
+		assertNotCalled(mockSave);
 	});
 
 	it("6. executePatientCoreSaveAutonomy saves and shows success toast when dirty and valid", async () => {
-		const mockToast = vi.fn();
-		const mockSave = vi.fn().mockResolvedValue(true);
+		const mockToast = createSpy();
+		const mockSave = createSpy(async () => true);
 
 		const result = await executePatientCoreSaveAutonomy({
 			selectedPatient: createTestPatient({ id: "p1", fullName: "Иванов И.И." }),
@@ -110,9 +144,9 @@ describe("Patient Profile Save Autonomy & Non-blocking Guidance", () => {
 			showToastFn: mockToast,
 		});
 
-		expect(result.executed).toBe(true);
-		expect(result.reason).toBe("saved");
-		expect(mockSave).toHaveBeenCalled();
-		expect(mockToast).toHaveBeenCalledWith("Данные пациента сохранены", "success");
+		assert.strictEqual(result.executed, true);
+		assert.strictEqual(result.reason, "saved");
+		assertCalled(mockSave);
+		assertCalledWith(mockToast, "Данные пациента сохранены", "success");
 	});
 });

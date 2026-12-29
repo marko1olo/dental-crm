@@ -1,55 +1,7 @@
-import assert from "node:assert/strict";
+import { mock } from "node:test";
 import type { ClinicMode } from "@dental/shared";
 
-export type MockFn = {
-	(...args: any[]): any;
-	calls: any[][];
-	mockReturnValue: (val: any) => MockFn;
-};
-
-export function createMockFn(impl?: (...args: any[]) => any): MockFn {
-	const calls: any[][] = [];
-	const fn = ((...args: any[]) => {
-		calls.push(args);
-		return impl ? impl(...args) : undefined;
-	}) as MockFn;
-	fn.calls = calls;
-	fn.mockReturnValue = (val: any) => createMockFn(() => val);
-	return fn;
-}
-
-export const vi = {
-	fn: (impl?: any) => createMockFn(impl),
-	mock: () => {},
-};
-
-export function expect(actual: any) {
-	return {
-		toBe: (expected: any) => assert.strictEqual(actual, expected),
-		toBeFalsy: () => assert.ok(!actual, `Expected falsy, but got ${actual}`),
-		toBeTruthy: () => assert.ok(Boolean(actual), `Expected truthy, but got ${actual}`),
-		toBeNull: () => assert.strictEqual(actual, null),
-		not: {
-			toBeNull: () => assert.ok(actual !== null && actual !== undefined),
-		},
-		toHaveBeenCalledWith: (...expectedArgs: any[]) => {
-			const calls = actual?.calls || [];
-			const match = calls.some((callArgs: any[]) =>
-				expectedArgs.every((arg, i) => callArgs[i] === arg),
-			);
-			assert.ok(
-				match,
-				`Expected call with ${JSON.stringify(expectedArgs)}, but calls were: ${JSON.stringify(calls)}`,
-			);
-		},
-		toBeGreaterThanOrEqual: (expected: number) => {
-			assert.ok(
-				actual >= expected,
-				`Expected ${actual} >= ${expected}`,
-			);
-		},
-	};
-}
+const noopSpy = () => mock.fn<(...args: unknown[]) => unknown>(() => undefined);
 
 export function findElement(tree: any, predicate: (node: any) => boolean): any {
 	if (!tree) return null;
@@ -131,20 +83,20 @@ export function createTestSettingsProps(overrides: Record<string, any> = {}) {
 			workdayStart: "09:00",
 			workdayEnd: "18:00",
 		},
-		updateClinicProfileDraft: vi.fn(),
-		saveClinicProfileFromDraft: vi.fn(),
-		toggleClinicWorkingDay: vi.fn(),
+		updateClinicProfileDraft: noopSpy(),
+		saveClinicProfileFromDraft: noopSpy(),
+		toggleClinicWorkingDay: noopSpy(),
 		newChairName: "",
-		setNewChairName: vi.fn(),
-		addChair: vi.fn(),
+		setNewChairName: noopSpy(),
+		addChair: noopSpy(),
 		newChairReadyToCreate: false,
 		newStaffName: "",
-		setNewStaffName: vi.fn(),
+		setNewStaffName: noopSpy(),
 		newStaffRole: "doctor",
-		setNewStaffRole: vi.fn(),
+		setNewStaffRole: noopSpy(),
 		newStaffSpecialty: "therapist",
-		setNewStaffSpecialty: vi.fn(),
-		addStaffMember: vi.fn(),
+		setNewStaffSpecialty: noopSpy(),
+		addStaffMember: noopSpy(),
 		newStaffReadyToCreate: false,
 		staffScheduleDrafts: {},
 		staffScheduleDraftFromWorkingHours: () => ({
@@ -155,16 +107,16 @@ export function createTestSettingsProps(overrides: Record<string, any> = {}) {
 		staffScheduleSaveStates: {},
 		staffScheduleDirtyIds: new Set(),
 		staffScheduleSavingId: null,
-		updateStaffScheduleDraft: vi.fn(),
-		toggleStaffWorkingDay: vi.fn(),
-		saveStaffSchedule: vi.fn(),
+		updateStaffScheduleDraft: noopSpy(),
+		toggleStaffWorkingDay: noopSpy(),
+		saveStaffSchedule: noopSpy(),
 		chairScheduleDrafts: {},
 		chairScheduleSaveStates: {},
 		chairScheduleDirtyIds: new Set(),
 		chairScheduleSavingId: null,
-		updateChairScheduleDraft: vi.fn(),
-		toggleChairWorkingDay: vi.fn(),
-		saveChairSchedule: vi.fn(),
+		updateChairScheduleDraft: noopSpy(),
+		toggleChairWorkingDay: noopSpy(),
+		saveChairSchedule: noopSpy(),
 		...overrides,
 	};
 }

@@ -1,43 +1,15 @@
 import assert from "node:assert/strict";
+import { mock } from "node:test";
 
-export interface SpyMock {
-	(...args: unknown[]): unknown;
-	calls: unknown[][];
-	toHaveBeenCalledWith: (...expectedArgs: unknown[]) => void;
+export type MockSpy = ReturnType<typeof mock.fn<(...args: unknown[]) => unknown>>;
+
+export function createSpyFn(impl?: (...args: unknown[]) => unknown): MockSpy {
+	return mock.fn<(...args: unknown[]) => unknown>(impl ?? (() => undefined));
 }
 
-export const vi = {
-	fn: (): SpyMock => {
-		const calls: unknown[][] = [];
-		const fnObj = ((...args: unknown[]) => { calls.push(args); }) as SpyMock;
-		fnObj.calls = calls;
-		fnObj.toHaveBeenCalledWith = (...expected: unknown[]) => {
-			const found = calls.some((c) => expected.every((arg, idx) => c[idx] === arg));
-			assert.ok(found, `Expected call with ${JSON.stringify(expected)}`);
-		};
-		return fnObj;
-	},
-};
-
-export function expect(actual: unknown) {
-	return {
-		toContain: (exp: string) => assert.ok(typeof actual === "string" && actual.includes(exp)),
-		not: {
-			toBeNull: () => assert.notStrictEqual(actual, null),
-			toMatch: (r: RegExp) => assert.ok(typeof actual === "string" && !r.test(actual)),
-			toContain: (exp: string) => assert.ok(typeof actual === "string" && !actual.includes(exp)),
-		},
-		toBe: (exp: unknown) => assert.strictEqual(actual, exp),
-		toHaveBeenCalledWith: (...exp: unknown[]) => {
-			if (
-				typeof actual === "function" &&
-				"toHaveBeenCalledWith" in actual &&
-				typeof (actual as SpyMock).toHaveBeenCalledWith === "function"
-			) {
-				(actual as SpyMock).toHaveBeenCalledWith(...exp);
-				return;
-			}
-			assert.fail("Expected SpyMock with toHaveBeenCalledWith");
-		},
-	};
+export function assertCalledWith(spy: MockSpy, ...expected: unknown[]): void {
+	const found = spy.mock.calls.some((call) =>
+		expected.every((arg, idx) => call.arguments[idx] === arg),
+	);
+	assert.ok(found, `Expected call with ${JSON.stringify(expected)}`);
 }
