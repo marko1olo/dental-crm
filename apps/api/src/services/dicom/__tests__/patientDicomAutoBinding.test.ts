@@ -30,6 +30,10 @@ import {
 	rebindStudyToPatient,
 	unbindStudy,
 } from "../dicomPatientAutoBinder.js";
+import { fixtureUuid } from "../../../tests/support/fixtureOrganizations.js";
+
+const PATIENT_MATCH_ID = fixtureUuid("patientDicomAutoBinding", 1);
+const PATIENT_CONFLICT_ID = fixtureUuid("patientDicomAutoBinding", 2);
 
 describe("1. Интеллектуальный транслит ГОСТ 7.79 / ISO 9 и нормализация DICOM-имен", () => {
 	it("cleanDicomName очищает все спецификаторы DICOM: '^', ',', '/', '\\', '_', ';', '|'", () => {
@@ -140,7 +144,7 @@ describe("2. Дата рождения и разрешение коллизий 
 				dicomBirthDate: "19850412",
 			},
 			{
-				id: "00000000-0000-0000-0000-000000000001",
+				id: PATIENT_MATCH_ID,
 				fullName: "Иванов Иван Иванович",
 				birthDate: "1985-04-12",
 			},
@@ -158,7 +162,7 @@ describe("2. Дата рождения и разрешение коллизий 
 				dicomBirthDate: "19850412", // Разные даты рождения
 			},
 			{
-				id: "00000000-0000-0000-0000-000000000002",
+				id: PATIENT_CONFLICT_ID,
 				fullName: "Иванов Иван Иванович",
 				birthDate: "1995-10-30",
 			},

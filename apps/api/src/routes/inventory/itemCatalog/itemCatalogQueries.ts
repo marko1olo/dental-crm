@@ -90,12 +90,6 @@ const orgParamOptionalSchema = z
 	})
 	.strict();
 
-const orgParamSchema = z
-	.object({
-		organizationId: z.string().min(1),
-	})
-	.strict();
-
 const reorderQuerySchema = z
 	.object({
 		onlyNeedingReorder: z.union([z.string(), z.boolean()]).optional(),

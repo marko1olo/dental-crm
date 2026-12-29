@@ -334,7 +334,7 @@ export function registerSberbankAndScheduleCases(ctx: Tier2FixtureContext): void
 					patientId: PATIENT_1_ID,
 					diagnosisIcd10: "K02.1",
 					diagnosisTooth: "16",
-					status: "signed",
+					status: "draft",
 				},
 			});
 
@@ -343,6 +343,28 @@ export function registerSberbankAndScheduleCases(ctx: Tier2FixtureContext): void
 			assert.equal(body.success, true);
 			assert.equal(typeof body.hash, "string");
 			assert.equal(body.hash.length, 64);
+
+			// Signing a diary with no SOAP clinical text MUST still fail closed with 422 SoapIncomplete.
+			const signEmptyRes = await ctx.app.inject({
+				method: "POST",
+				url: "/api/diaries",
+				headers: {
+					"content-type": "application/json",
+					"x-dente-clinic-token": ctx.clinicToken,
+					"x-dente-staff-token": ctx.doctorToken,
+					authorization: `Bearer ${ctx.doctorToken}`,
+					"idempotency-key": generateUuidV7(),
+				},
+				payload: {
+					visitId: BOUNDARY_VISIT_ID,
+					patientId: PATIENT_1_ID,
+					diagnosisIcd10: "K02.1",
+					diagnosisTooth: "16",
+					status: "signed",
+				},
+			});
+			assert.equal(signEmptyRes.statusCode, 422);
+			assert.equal(signEmptyRes.json().error, "SoapIncomplete");
 		});
 
 		it("8.2 hashes large clinical text notes (>5000 chars) reliably without memory limits", async () => {

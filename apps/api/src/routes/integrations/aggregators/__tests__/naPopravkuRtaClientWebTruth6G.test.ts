@@ -37,6 +37,9 @@ import {
 	receiveAppointment,
 	runNaPopravkuPollCycle,
 } from "../naPopravkuRtaClient.js";
+import { fixtureUuid } from "../../../../tests/support/fixtureOrganizations.js";
+
+const TEST_ORG_ID = fixtureUuid("naPopravkuRtaClientWebTruth6G", 1);
 
 interface RecordedRequest {
 	readonly method: string;
@@ -618,7 +621,7 @@ describe("NaPopravku RTA API Client — WebTruth 6G Suite", () => {
 		const buildConfig = (
 			overrides: Partial<AggregatorResolvedConfig> = {},
 		): AggregatorResolvedConfig => ({
-			organizationId: "00000000-0000-0000-0000-000000000001",
+			organizationId: TEST_ORG_ID,
 			channel: "napopravku",
 			isEnabled: true,
 			clinicExternalId: "clinic-ekb-1",

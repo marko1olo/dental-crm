@@ -2,8 +2,11 @@ import { createHash } from "node:crypto";
 import { Readable } from "node:stream";
 import { formatDateKeyInTimeZone } from "@dental/shared";
 import sax from "sax";
+import { createApiLogger, safeLogError } from "../../observability/logger.js";
 import { DEFAULT_CLINIC_TIME_ZONE } from "../reports/managerReports/timezone.js";
 import { SupplyEdoDomainError } from "./supplyEdoErrors.js";
+
+const logger = createApiLogger("edoUpdSaxParser");
 
 const MAX_XML_BYTES = 12 * 1024 * 1024;
 const MAX_XML_DEPTH = 64;
@@ -177,10 +180,14 @@ export async function parseEdoUpdXmlStream(
 	let lastInfoFieldId = "";
 
 	saxParser.onerror = (err: Error) => {
+		logger.warn(
+			{ err: safeLogError(err) },
+			"Failed to parse inbound supply EDO UPD XML",
+		);
 		throw new SupplyEdoDomainError(
 			400,
 			"InvalidUpdXml",
-			`Ошибка разбора XML-документа: ${err.message}`,
+			"Не удалось прочитать XML-файл УПД — накладная не проведена, остатки склада не изменены. Проверьте кодировку (UTF-8 или Windows-1251) и выгрузите файл из ЭДО повторно.",
 		);
 	};
 	saxParser.ondoctype = () => {

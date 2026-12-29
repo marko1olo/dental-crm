@@ -210,8 +210,7 @@ export async function registerEdoGatewayRoutes(
 				);
 				return reply.status(400).send({
 					error: "UPD_GENERATE_ERROR",
-					message:
-						err instanceof Error ? err.message : "Ошибка генерации УПД 5.03.",
+					message: "Ошибка генерации УПД 5.03.",
 				});
 			}
 		},
@@ -277,10 +276,7 @@ export async function registerEdoGatewayRoutes(
 				);
 				return reply.status(400).send({
 					error: "INVALID_UPD_XML",
-					message:
-						err instanceof Error
-							? err.message
-							: "Ошибка проверки XML-документа УПД 5.03.",
+					message: "Ошибка проверки XML-документа УПД 5.03.",
 				});
 			}
 		},
@@ -338,10 +334,7 @@ export async function registerEdoGatewayRoutes(
 				);
 				return reply.status(502).send({
 					error: "EDO_GATEWAY_ERROR",
-					message:
-						err instanceof Error
-							? err.message
-							: "Ошибка отправки УПД через ЭДО.",
+					message: "Ошибка отправки УПД через ЭДО.",
 				});
 			}
 		},
@@ -420,10 +413,7 @@ export async function registerEdoGatewayRoutes(
 				);
 				return reply.status(502).send({
 					error: "EDO_GATEWAY_ERROR",
-					message:
-						err instanceof Error
-							? err.message
-							: "Ошибка получения входящих документов ЭДО.",
+					message: "Ошибка получения входящих документов ЭДО.",
 				});
 			}
 		},

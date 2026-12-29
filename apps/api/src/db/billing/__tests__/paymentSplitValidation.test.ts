@@ -1,8 +1,9 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { validateAndResolvePaymentSplit } from "../cashboxPaymentAdapter.js";
+import { fixtureUuid } from "../../../tests/support/fixtureOrganizations.js";
 
-const TEST_PATIENT_ID = "00000000-0000-0000-0000-000000000001";
+const TEST_PATIENT_ID = fixtureUuid("paymentSplitValidation", 1);
 
 describe("Backend Payment Creation Pipeline Split Resolver", () => {
 	it("resolves single cash payment", () => {

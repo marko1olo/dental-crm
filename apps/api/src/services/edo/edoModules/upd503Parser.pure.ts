@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { createRequire } from "node:module";
 import { sumKopecksBigInt } from "../../../lib/moneyBigint.js";
+import { createApiLogger, safeLogError } from "../../../observability/logger.js";
 import {
 	EdoDocumentError,
 	type ParsedUpd503Document,
@@ -11,6 +12,7 @@ import {
 } from "./upd503Xml.pure.js";
 
 const MAX_XML_DEPTH = 64;
+const logger = createApiLogger("upd503Parser");
 const requireNode = createRequire(import.meta.url);
 
 interface SaxAttrValue {
@@ -118,9 +120,13 @@ export function validateAndParseInboundUpd503(xmlText: string): ParsedUpd503Docu
 		throw new EdoDocumentError("XXE_FORBIDDEN", "Запрещена SGML-декларация в входящем УПД.", 400);
 	};
 	parser.onerror = (err: Error) => {
+		logger.warn(
+			{ err: safeLogError(err) },
+			"Failed to parse inbound UPD 5.03 XML",
+		);
 		throw new EdoDocumentError(
 			"INVALID_UPD_XML",
-			`Ошибка разбора XML УПД 5.03: ${err.message}`,
+			"Не удалось прочитать XML-файл УПД 5.03 — документ не загружен, данные склада не изменены. Проверьте кодировку (UTF-8 или Windows-1251) и выгрузите файл из ЭДО повторно.",
 			400,
 		);
 	};
@@ -253,9 +259,12 @@ export function validateAndParseInboundUpd503(xmlText: string): ParsedUpd503Docu
 	parser.write(xmlText).close();
 
 	if (formatVersion !== "5.03" && formatVersion !== "5.01") {
+		const safeVersion = /^[0-9.]{1,12}$/.test(formatVersion)
+			? formatVersion
+			: "неизвестный формат";
 		throw new EdoDocumentError(
 			"UNSUPPORTED_UPD_FORMAT",
-			`Ожидается УПД версии 5.03 (или 5.01), получено "${formatVersion || "не указано"}".`,
+			`Ожидается УПД версии 5.03 (или 5.01), получено "${formatVersion ? safeVersion : "не указано"}".`,
 			400,
 		);
 	}

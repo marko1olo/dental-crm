@@ -250,6 +250,45 @@ describe("EDO UPD 5.03 Pure XML & XXE Validator (6G)", () => {
 		);
 	});
 
+	it("sanitizes malformed XML parser errors and invalid amounts so SECRET_PHI_XML never leaks", () => {
+		const secretMarker = "SECRET_PHI_XML";
+		assert.throws(
+			() =>
+				validateAndParseInboundUpd503(
+					`<?xml version="1.0"?><Файл ВерсФорм="5.03"><${secretMarker} a="1" b=unquoted></Файл>`,
+				),
+			(err: unknown) =>
+				err instanceof EdoDocumentError &&
+				err.code === "INVALID_UPD_XML" &&
+				err.statusCode === 400 &&
+				!err.message.includes(secretMarker) &&
+				!/Line:|Column:|Char:|Unquoted attribute|Unexpected close/i.test(err.message) &&
+				err.message ===
+					"Не удалось прочитать XML-файл УПД 5.03 — документ не загружен, данные склада не изменены. Проверьте кодировку (UTF-8 или Windows-1251) и выгрузите файл из ЭДО повторно.",
+		);
+
+		assert.throws(
+			() => parseDecimalStrToKopecksBigInt(`${secretMarker}_12.34`),
+			(err: unknown) =>
+				err instanceof EdoDocumentError &&
+				err.code === "INVALID_UPD_AMOUNT" &&
+				err.statusCode === 400 &&
+				!err.message.includes(secretMarker),
+		);
+
+		assert.throws(
+			() =>
+				validateAndParseInboundUpd503(
+					`<?xml version="1.0"?><Файл ВерсФорм="${secretMarker}"><Документ><СведТов НаимТов="X"/></Документ></Файл>`,
+				),
+			(err: unknown) =>
+				err instanceof EdoDocumentError &&
+				err.code === "UNSUPPORTED_UPD_FORMAT" &&
+				err.statusCode === 400 &&
+				!err.message.includes(secretMarker),
+		);
+	});
+
 	it("loadClinicEdoAdapterInTx enforces org->branch priority and fails closed on corrupted vault secret", async () => {
 		const orgId = "11111111-1111-7111-8111-111111111199";
 		const prevAuth = process.env.DIADOC_AUTH_TOKEN;

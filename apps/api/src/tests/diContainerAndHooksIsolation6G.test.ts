@@ -943,4 +943,58 @@ describe("DI Container (H-69 / W68) & Fastify Plugin Hook Isolation 6G", () => {
 		assert.deepEqual(criticalOrder, ["fastifyApp", "pgPool"]);
 		assert.equal(errors.length, 1);
 	});
+
+	it("11. requireSettingsAccess refuses missing orgId with 401 AuthRequired when statePersistenceOff is true (no nil-UUID fallback)", async () => {
+		const container = createApiContainer({
+			policies: {
+				allowUnguardedSettingsMutations: true,
+				statePersistenceOff: true,
+			},
+		});
+
+		const app = Fastify({ logger: false });
+		appsToClose.push(app);
+		attachApiContainerToFastify(app, container);
+		app.get("/di-settings-no-org", async (request, reply) => {
+			const orgId = await requireSettingsAccess(request, reply);
+			if (!orgId) return;
+			return { orgId };
+		});
+		await app.ready();
+
+		const res = await app.inject({
+			method: "GET",
+			url: "/di-settings-no-org",
+		});
+		assert.equal(res.statusCode, 401);
+		assert.equal(res.json().error, "AuthRequired");
+		assert.equal(res.body.includes("00000000-0000-0000-0000-000000000001"), false);
+
+		// Forged/broken clinic token with allowUnguardedSettingsMutations=false must fail with 403/503, never nil-UUID
+		const strictContainer = createApiContainer({
+			policies: {
+				allowUnguardedSettingsMutations: false,
+				statePersistenceOff: true,
+			},
+		});
+		const strictApp = Fastify({ logger: false });
+		appsToClose.push(strictApp);
+		attachApiContainerToFastify(strictApp, strictContainer);
+		strictApp.get("/di-settings-forged", async (request, reply) => {
+			const orgId = await requireSettingsAccess(request, reply);
+			if (!orgId) return;
+			return { orgId };
+		});
+		await strictApp.ready();
+
+		const forgedRes = await strictApp.inject({
+			method: "GET",
+			url: "/di-settings-forged",
+			headers: {
+				[CLINIC_TOKEN_HEADER]: "not-a-valid-jwt.broken.sig",
+			},
+		});
+		assert.ok(forgedRes.statusCode === 403 || forgedRes.statusCode === 503);
+		assert.equal(forgedRes.body.includes("00000000-0000-0000-0000-000000000001"), false);
+	});
 });

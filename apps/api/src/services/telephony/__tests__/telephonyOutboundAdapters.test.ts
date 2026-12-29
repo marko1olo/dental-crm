@@ -2,6 +2,9 @@ import assert from "node:assert/strict";
 import { createHash, createHmac } from "node:crypto";
 import { describe, it, beforeEach, afterEach } from "node:test";
 import { TelephonyGatewayService } from "../telephonyGatewayService.js";
+import { fixtureUuid } from "../../../tests/support/fixtureOrganizations.js";
+
+const TEST_ORG_ID = fixtureUuid("telephonyOutboundAdapters", 1);
 
 describe("TelephonyGatewayService: Real Provider Adapters & Outbound Call", () => {
 	const originalEnv = { ...process.env };
@@ -30,7 +33,7 @@ describe("TelephonyGatewayService: Real Provider Adapters & Outbound Call", () =
 
 		try {
 			const result = await TelephonyGatewayService.initiateOutboundCall({
-				organizationId: "00000000-0000-0000-0000-000000000001",
+				organizationId: TEST_ORG_ID,
 				callerPhone: { e164: "+79991234567", national10: "9991234567" },
 				patientName: "Тестовый Пациент",
 			});

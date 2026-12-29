@@ -1,0 +1,6 @@
+{
+	// Shard 3/3 for apps/api test typechecking: colocated *.test.ts and *.bench.ts outside src/tests/**
+	"extends": "./tsconfig.tests.json",
+	"include": ["src/**/*.test.ts", "src/**/*.bench.ts"],
+	"exclude": ["src/tests"]
+}

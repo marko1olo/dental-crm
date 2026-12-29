@@ -140,7 +140,12 @@ export async function requireSettingsAccess(
 	if (tokenOrganizationId) return tokenOrganizationId;
 
 	if (statePersistenceOff) {
-		return "00000000-0000-0000-0000-000000000001";
+		reply.code(401).send({
+			error: "AuthRequired",
+			message:
+				"Не определена организация — войдите в кабинет, чтобы изменить настройки.",
+		});
+		return null;
 	}
 
 	// Фолбэк для одноклиниковой установки MVP: единственная организация в базе.

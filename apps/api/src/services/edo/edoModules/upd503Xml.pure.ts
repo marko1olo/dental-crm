@@ -41,7 +41,7 @@ export function parseDecimalStrToKopecksBigInt(raw: string | undefined): bigint 
 	if (!match) {
 		throw new EdoDocumentError(
 			"INVALID_UPD_AMOUNT",
-			`Некорректное числовое значение суммы в УПД: "${raw}"`,
+			"Некорректное числовое значение суммы в УПД.",
 			400,
 		);
 	}

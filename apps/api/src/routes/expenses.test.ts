@@ -10,12 +10,13 @@ import { withTenantReadCtx, withTenantWriteCtx } from "../db/rls.js";
 import { issueStaffSession } from "../security/staffSessionService.js";
 import { cashBoxes, organizations, users } from "../db/schema.js";
 import { registerExpensesRoutes } from "./expenses.js";
+import { fixtureUuid } from "../tests/support/fixtureOrganizations.js";
 
-const ORG_ID_1 = "11111111-1111-1111-1111-111111111111";
-const ORG_ID_2 = "22222222-2222-2222-2222-222222222222";
-const ADMIN_USER_ID = "00000000-0000-0000-0000-000000000001";
-const ADMIN_USER_ID_2 = "00000000-0000-0000-0000-000000000003";
-const DOCTOR_USER_ID = "00000000-0000-0000-0000-000000000002";
+const ORG_ID_1 = fixtureUuid("expensesRoutes", 1);
+const ORG_ID_2 = fixtureUuid("expensesRoutes", 2);
+const ADMIN_USER_ID = fixtureUuid("expensesRoutes", 3);
+const ADMIN_USER_ID_2 = fixtureUuid("expensesRoutes", 4);
+const DOCTOR_USER_ID = fixtureUuid("expensesRoutes", 5);
 
 const tokenByUser = new Map<string, string>();
 
@@ -49,7 +50,7 @@ describe("Expenses & P&L API Routes", () => {
 					organizationId: ORG_ID_1,
 					fullName: "Тестовый Управляющий",
 					role: "admin",
-					email: "admin-exp@clinic.com",
+					email: "admin-exp-fx1@clinic.invalid",
 				})
 				.onConflictDoNothing();
 			await tx
@@ -59,7 +60,7 @@ describe("Expenses & P&L API Routes", () => {
 					organizationId: ORG_ID_1,
 					fullName: "Тестовый Доктор",
 					role: "doctor",
-					email: "doctor-exp@clinic.com",
+					email: "doctor-exp-fx1@clinic.invalid",
 				})
 				.onConflictDoNothing();
 		});
@@ -75,7 +76,7 @@ describe("Expenses & P&L API Routes", () => {
 					organizationId: ORG_ID_2,
 					fullName: "Тестовый Управляющий 2",
 					role: "admin",
-					email: "admin-exp-2@clinic.com",
+					email: "admin-exp-fx2@clinic.invalid",
 				})
 				.onConflictDoNothing();
 		});
