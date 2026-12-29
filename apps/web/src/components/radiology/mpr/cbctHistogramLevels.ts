@@ -20,6 +20,7 @@ import {
 	type CbctHuCalibrationResult,
 } from "@dental/shared/radiology";
 import type { CbctVoxelVolume } from "../cbctMprMath";
+import { buildGaussianKernel1D } from "../cephModal/cephProfileFilters";
 
 export interface CbctHistogramLevelsResult {
 	readonly minValue: number;
@@ -283,18 +284,11 @@ export interface AdaptiveTissueLevelsResult {
 	readonly percentiles: AdaptiveTissuePercentiles;
 }
 
-function buildGaussianKernel1D(sigma: number): Float64Array {
-	const radius = Math.max(1, Math.ceil(4 * sigma));
-	const size = radius * 2 + 1;
-	const kernel = new Float64Array(size);
-	const invTwoSigmaSq = 1 / (2 * sigma * sigma);
-	for (let k = -radius; k <= radius; k++) {
-		kernel[k + radius] = Math.exp(-(k * k) * invTwoSigmaSq);
-	}
-	return kernel;
-}
-
-const MODE_GAUSSIAN_KERNEL = buildGaussianKernel1D(MODE_GAUSSIAN_SIGMA);
+const MODE_GAUSSIAN_KERNEL = buildGaussianKernel1D(MODE_GAUSSIAN_SIGMA, {
+	truncate: 4,
+	minSigma: 0,
+	normalized: false,
+});
 
 function smoothHistogramGaussianSigma(bins: Float64Array, kernel: Float64Array): Float64Array {
 	const n = bins.length;

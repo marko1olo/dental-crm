@@ -10,11 +10,11 @@
 }
 
 .tg-theme-light .tg-phone-notch-bar {
-	color: #0f172a;
+	color: var(--ink);
 }
 
 .tg-theme-dark .tg-phone-notch-bar {
-	color: #ffffff;
+	color: var(--ink);
 }
 
 .tg-phone-dynamic-island {
@@ -41,16 +41,16 @@
 }
 
 .tg-theme-light .tg-chat-header {
-	background: rgba(255, 255, 255, 0.85);
+	background: var(--header-glass);
 	backdrop-filter: blur(10px);
-	color: #0f172a;
+	color: var(--ink);
 }
 
 .tg-theme-dark .tg-chat-header {
-	background: rgba(30, 41, 59, 0.9);
+	background: var(--surface-l2);
 	backdrop-filter: blur(10px);
-	color: #ffffff;
-	border-bottom-color: rgba(255, 255, 255, 0.06);
+	color: var(--ink);
+	border-bottom-color: var(--line);
 }
 
 .tg-header-back-btn {
@@ -97,18 +97,18 @@
 
 .tg-header-status {
 	font-size: 11px;
-	color: #64748b;
+	color: var(--muted);
 	display: block;
 }
 
 .tg-theme-dark .tg-header-status {
-	color: #94a3b8;
+	color: var(--muted);
 }
 
 .tg-header-more-btn {
 	background: transparent;
 	border: none;
-	color: #64748b;
+	color: var(--muted);
 	cursor: pointer;
 	padding: 4px;
 }

@@ -16,17 +16,17 @@
 	transition: all 0.2s ease;
 }
 
-:is([data-theme="dark"], [data-theme="night"], html.dark, .dark) .bot-plugin-card {
-	background: #0f172a;
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .bot-plugin-card {
+	background: var(--surface-l1);
 }
 
 .bot-plugin-card.enabled {
-	border-color: rgba(13, 148, 136, 0.35);
-	background: rgba(13, 148, 136, 0.03);
+	border-color: var(--teal-ring);
+	background: var(--teal-surface);
 }
 
-:is([data-theme="dark"], [data-theme="night"], html.dark, .dark) .bot-plugin-card.enabled {
-	background: rgba(13, 148, 136, 0.1);
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .bot-plugin-card.enabled {
+	background: var(--teal-soft);
 }
 
 .bot-plugin-icon-wrap {
@@ -47,7 +47,7 @@
 .bot-plugin-title {
 	font-size: 13.5px;
 	font-weight: 700;
-	color: var(--ink, #0f172a);
+	color: var(--ink);
 	margin: 0;
 }
 
@@ -62,7 +62,7 @@
 
 .bot-plugin-desc {
 	font-size: 11.5px;
-	color: var(--muted, #64748b);
+	color: var(--muted);
 	margin: 3px 0 0 0;
 	line-height: 1.45;
 }

@@ -19,44 +19,44 @@
 	align-items: center;
 	gap: 8px;
 	font-size: 11px;
-	color: var(--muted, #64748b);
+	color: var(--muted);
 	padding: 4px 10px;
 	border-radius: 9999px;
-	background: var(--paper-soft, #f1f5f9);
-	border: 1px solid var(--line, rgba(148, 163, 184, 0.2));
+	background: var(--paper-soft);
+	border: 1px solid var(--line);
 }
 
-:is([data-theme="dark"], [data-theme="night"], html.dark, .dark) .bot-sim-footnote {
-	background: #1e293b;
-	border-color: rgba(51, 65, 85, 0.6);
-	color: #94a3b8;
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .bot-sim-footnote {
+	background: var(--surface-l2);
+	border-color: var(--line);
+	color: var(--muted);
 }
 
 /* --- Channel-specific Phone Canvas Styling --- */
 .tg-phone-frame.channel-whatsapp .tg-chat-canvas {
-	background: #efeae2;
+	background: var(--surface-l2);
 }
 
-:is([data-theme="dark"], [data-theme="night"], html.dark, .dark) .tg-phone-frame.channel-whatsapp .tg-chat-canvas {
-	background: #0b141a;
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .tg-phone-frame.channel-whatsapp .tg-chat-canvas {
+	background: var(--surface-l0);
 }
 
 .tg-phone-frame.channel-vk .tg-chat-canvas {
-	background: #edeef0;
+	background: var(--surface-l2);
 }
 
-:is([data-theme="dark"], [data-theme="night"], html.dark, .dark) .tg-phone-frame.channel-vk .tg-chat-canvas {
-	background: #19191a;
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .tg-phone-frame.channel-vk .tg-chat-canvas {
+	background: var(--surface-l0);
 }
 
-.bubble-whatsapp {
-	border-left: 3px solid #25d366 !important;
+.tg-message-card.bubble-whatsapp {
+	border-left: 3px solid var(--ok-fg);
 }
 
-.bubble-vk {
-	border-left: 3px solid #0077ff !important;
+.tg-message-card.bubble-vk {
+	border-left: 3px solid var(--info-fg);
 }
 
-.bubble-max {
-	border-left: 3px solid #7c3aed !important;
+.tg-message-card.bubble-max {
+	border-left: 3px solid var(--purple-accent);
 }

@@ -11,9 +11,9 @@
 	box-sizing: border-box;
 }
 
-:is([data-theme="dark"], [data-theme="night"], html.dark, .dark) .tg-studio-card {
-	background: var(--card-bg, #1e293b);
-	border-color: rgba(51, 65, 85, 0.7);
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .tg-studio-card {
+	background: var(--surface-l1);
+	border-color: var(--line);
 	box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
 }
 
@@ -37,8 +37,8 @@
 	flex-shrink: 0;
 }
 
-:is([data-theme="dark"], [data-theme="night"], html.dark, .dark) .tg-card-header-icon {
-	background: rgba(13, 148, 136, 0.25);
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .tg-card-header-icon {
+	background: var(--teal-soft);
 }
 
 .tg-card-header-body,
@@ -50,7 +50,7 @@
 .tg-card-title {
 	font-size: 16px;
 	font-weight: 700;
-	color: var(--ink, #0f172a);
+	color: var(--ink);
 	margin: 0 0 4px 0;
 	word-break: break-word;
 	overflow-wrap: break-word;
@@ -58,7 +58,7 @@
 
 .tg-card-subtitle {
 	font-size: 12px;
-	color: var(--slate-500, #64748b);
+	color: var(--muted);
 	margin: 0;
 	line-height: 1.4;
 	word-break: break-word;

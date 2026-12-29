@@ -29,6 +29,7 @@ import {
 	type EncodedBinaryMaskPayload,
 	type MandibleThresholds,
 } from "../cbctMandibleMaskCodec";
+import { buildGaussianKernel1DFloat32 } from "../../cephModal/cephProfileFilters";
 
 export const MANDIBLE_OCCLUSAL_HIGH_RATIO = 1.6;
 export const MANDIBLE_OCCLUSAL_LOW_RATIO = 0.85;
@@ -113,28 +114,13 @@ function clampInt(v: number, lo: number, hi: number): number {
 	return v < lo ? lo : v > hi ? hi : v;
 }
 
-function buildGaussianKernel(sigma: number): Float32Array {
-	const s = Math.max(0.25, sigma);
-	const radius = Math.max(1, Math.min(12, Math.ceil(s * 2.5)));
-	const len = radius * 2 + 1;
-	const k = new Float32Array(len);
-	const inv2s2 = 1 / (2 * s * s);
-	let sum = 0;
-	for (let i = -radius; i <= radius; i++) {
-		const w = Math.exp(-(i * i) * inv2s2);
-		k[i + radius] = w;
-		sum += w;
-	}
-	if (sum > 0) {
-		for (let i = 0; i < len; i++) {
-			k[i] = (k[i] ?? 0) / sum;
-		}
-	}
-	return k;
-}
-
 function gaussianFilter2D(src: Float32Array, width: number, height: number, sigma: number): Float32Array {
-	const kernel = buildGaussianKernel(sigma);
+	const kernel = buildGaussianKernel1DFloat32(sigma, {
+		truncate: 2.5,
+		minSigma: 0.25,
+		maxRadius: 12,
+		normalized: true,
+	});
 	const radius = (kernel.length - 1) >> 1;
 	const tmp = new Float32Array(width * height);
 	const dst = new Float32Array(width * height);

@@ -1,15 +1,15 @@
 .bot-input:focus {
 	outline: none;
-	border-color: var(--teal, #0d9488);
+	border-color: var(--primary);
 }
 
 .bot-icon-btn {
 	width: 36px;
 	height: 36px;
 	border-radius: 8px;
-	border: 1px solid var(--line, rgba(148, 163, 184, 0.3));
-	background: var(--paper, #ffffff);
-	color: var(--muted, #64748b);
+	border: 1px solid var(--line);
+	background: var(--paper);
+	color: var(--muted);
 	display: flex;
 	align-items: center;
 	justify-content: center;
@@ -17,9 +17,9 @@
 	flex-shrink: 0;
 }
 
-:is([data-theme="dark"], [data-theme="night"], html.dark, .dark) .bot-icon-btn {
-	background: #0f172a;
-	border-color: rgba(51, 65, 85, 0.8);
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .bot-icon-btn {
+	background: var(--surface-l1);
+	border-color: var(--line);
 }
 
 .bot-verify-btn {
@@ -45,30 +45,26 @@
 }
 
 .bot-status-alert.status-connected {
-	background: rgba(16, 185, 129, 0.1);
-	border-color: rgba(16, 185, 129, 0.25);
-	color: #047857;
-}
-
-:is([data-theme="dark"], [data-theme="night"], html.dark, .dark) .bot-status-alert.status-connected {
-	color: #34d399;
+	background: var(--ok-bg);
+	border-color: var(--ok-fg);
+	color: var(--ok-fg);
 }
 
 .bot-status-alert.status-verifying {
-	background: rgba(245, 158, 11, 0.1);
-	border-color: rgba(245, 158, 11, 0.25);
-	color: #b45309;
+	background: var(--warn-bg);
+	border-color: var(--warn-fg);
+	color: var(--warn-fg);
 }
 
 .bot-status-alert.status-error {
-	background: rgba(239, 68, 68, 0.1);
-	border-color: rgba(239, 68, 68, 0.25);
-	color: #b91c1c;
+	background: var(--bad-bg);
+	border-color: var(--bad-fg);
+	color: var(--bad-fg);
 }
 
 .bot-status-alert.status-idle {
-	background: rgba(148, 163, 184, 0.08);
-	border-color: rgba(148, 163, 184, 0.2);
-	color: var(--muted, #64748b);
+	background: var(--paper-soft);
+	border-color: var(--line);
+	color: var(--muted);
 }
 

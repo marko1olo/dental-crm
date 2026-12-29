@@ -24,6 +24,7 @@ import {
 	calibrateVolumeFromCbct,
 	type CbctHuCalibrationResult,
 } from "../cbctAutoArchTypes";
+import { buildGaussianKernel1DFloat32 } from "../cephModal/cephProfileFilters";
 
 export interface TraceMandibularCanalOptions {
 	readonly volume: CbctVoxelVolume | null | undefined;
@@ -138,24 +139,13 @@ function normalize3(v: Point3D): Point3D {
 	return { x: v.x / len, y: v.y / len, z: v.z / len };
 }
 
-function buildGaussianKernel1D(sigma: number): Float32Array {
-	const s = Math.max(0.5, sigma);
-	const radius = Math.max(1, Math.min(8, Math.ceil(s * 2.2)));
-	const size = radius * 2 + 1;
-	const kernel = new Float32Array(size);
-	const invTwoS2 = 1 / (2 * s * s);
-	let sum = 0;
-	for (let i = -radius; i <= radius; i++) {
-		const w = Math.exp(-(i * i) * invTwoS2);
-		kernel[i + radius] = w;
-		sum += w;
-	}
-	if (sum > 0) {
-		for (let i = 0; i < size; i++) {
-			kernel[i] = (kernel[i] ?? 0) / sum;
-		}
-	}
-	return kernel;
+function buildNerveGaussianKernel1D(sigma: number): Float32Array {
+	return buildGaussianKernel1DFloat32(sigma, {
+		truncate: 2.2,
+		minSigma: 0.5,
+		maxRadius: 8,
+		normalized: true,
+	});
 }
 
 function smooth2DSeparable(
@@ -339,7 +329,7 @@ function downsamplePathArcLength(
 function smoothPathGaussian1D(points: readonly Point3D[], sigma: number): Point3D[] {
 	const n = points.length;
 	if (n <= 2) return points.map((p) => ({ x: p.x, y: p.y, z: p.z }));
-	const kernel = buildGaussianKernel1D(sigma);
+	const kernel = buildNerveGaussianKernel1D(sigma);
 	const radius = (kernel.length - 1) >> 1;
 	const out: Point3D[] = new Array<Point3D>(n);
 
@@ -575,9 +565,9 @@ export function traceMandibularCanalAutoPath(
 	const expandLimit = Math.max(500, safeMaxNodesExpanded);
 
 	// Precompute Gaussian kernels for fine smoothing and broader local contrast baseline
-	const fineKernel = buildGaussianKernel1D(SMOOTH_FINE_SIGMA);
+	const fineKernel = buildNerveGaussianKernel1D(SMOOTH_FINE_SIGMA);
 	const coarseSigma = Math.min(5.0, Math.max(2.5, 0.25 * nU));
-	const coarseKernel = buildGaussianKernel1D(coarseSigma);
+	const coarseKernel = buildNerveGaussianKernel1D(coarseSigma);
 	const rootSuppressSteps =
 		options.rootDilationIterations !== undefined && Number.isFinite(options.rootDilationIterations)
 			? clampInt(Math.round(options.rootDilationIterations), 0, 8)

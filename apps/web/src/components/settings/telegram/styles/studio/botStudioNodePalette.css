@@ -29,8 +29,8 @@
 	width: 30px;
 	height: 30px;
 	border-radius: 50%;
-	background: var(--teal, #0d9488);
-	color: #ffffff;
+	background: var(--primary);
+	color: var(--primary-fg);
 	font-weight: 700;
 	font-size: 13px;
 	display: flex;
@@ -53,7 +53,7 @@
 .tg-step-title {
 	font-size: 14px;
 	font-weight: 600;
-	color: var(--ink, #0f172a);
+	color: var(--ink);
 	margin: 0;
 	word-break: break-word;
 	overflow-wrap: break-word;
@@ -62,23 +62,23 @@
 .tg-step-desc {
 	font-size: 12px;
 	line-height: 1.5;
-	color: var(--slate-600, #475569);
+	color: var(--ink-2);
 	margin: 0;
 	word-break: break-word;
 	overflow-wrap: break-word;
 }
 
-:is([data-theme="dark"], [data-theme="night"], html.dark, .dark) .tg-step-desc {
-	color: var(--slate-300, #cbd5e1);
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .tg-step-desc {
+	color: var(--ink-2);
 }
 
 .tg-code {
-	background: rgba(148, 163, 184, 0.15);
+	background: var(--paper-soft);
 	padding: 2px 6px;
 	border-radius: 4px;
 	font-family: monospace;
 	font-size: 12px;
-	color: var(--teal, #0d9488);
+	color: var(--primary-text);
 	font-weight: 600;
 	word-break: break-all;
 }
@@ -87,9 +87,9 @@
 	display: inline-flex;
 	align-items: center;
 	gap: 6px;
-	background: rgba(14, 165, 233, 0.1);
-	color: #0284c7;
-	border: 1px solid rgba(14, 165, 233, 0.25);
+	background: var(--info-bg);
+	color: var(--info-fg);
+	border: 1px solid var(--info-fg);
 	padding: 6px 12px;
 	border-radius: 8px;
 	font-size: 12px;
@@ -100,13 +100,13 @@
 }
 
 .tg-wizard-link-btn:hover {
-	background: rgba(14, 165, 233, 0.2);
-	border-color: rgba(14, 165, 233, 0.4);
+	background: var(--info-bg);
+	border-color: var(--info-fg);
 }
 
-:is([data-theme="dark"], [data-theme="night"], html.dark, .dark) .tg-wizard-link-btn {
-	background: rgba(14, 165, 233, 0.18);
-	color: #38bdf8;
-	border-color: rgba(56, 189, 248, 0.3);
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .tg-wizard-link-btn {
+	background: var(--info-bg);
+	color: var(--info-fg);
+	border-color: var(--info-fg);
 }
 

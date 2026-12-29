@@ -14,8 +14,8 @@
 	top: 10px;
 	left: 12px;
 	right: 12px;
-	background: rgba(15, 23, 42, 0.92);
-	color: #ffffff;
+	background: var(--backdrop);
+	color: var(--paper-strong);
 	padding: 6px 12px;
 	border-radius: 12px;
 	font-size: 11px;
@@ -52,13 +52,13 @@
 }
 
 .tg-theme-light .tg-message-card {
-	background: #ffffff;
-	color: #0f172a;
+	background: var(--surface-l1);
+	color: var(--ink);
 }
 
 .tg-theme-dark .tg-message-card {
-	background: #1e293b;
-	color: #f8fafc;
+	background: var(--surface-l2);
+	color: var(--ink);
 }
 
 .tg-message-banner {
@@ -78,8 +78,8 @@
 	position: absolute;
 	bottom: 6px;
 	left: 6px;
-	background: rgba(15, 23, 42, 0.75);
-	color: #ffffff;
+	background: var(--backdrop);
+	color: var(--primary-fg);
 	font-size: 10px;
 	font-weight: 600;
 	padding: 2px 6px;
@@ -110,10 +110,10 @@
 	gap: 4px;
 	margin-top: 4px;
 	font-size: 10px;
-	color: #94a3b8;
+	color: var(--muted);
 }
 
 .tg-read-check {
-	color: #38bdf8;
+	color: var(--info-fg);
 }
 

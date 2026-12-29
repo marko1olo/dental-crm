@@ -21,6 +21,7 @@ import {
 } from "../cbctAutoArchTypes";
 import { CBCT_FOV_THRESHOLDS_MM, evaluateCbctFov } from "./cbctFovAwareness";
 import { jacobiEigenSymmetric3x3 } from "./cbctToothAxisSegmentation";
+import { buildGaussianKernel1DFloat32 } from "../cephModal/cephProfileFilters";
 
 /** SSOT bilateral TMJ minimum FOV thresholds (mm), shared with `cbctFovAwareness.ts`. */
 export const TMJ_BILATERAL_FOV_THRESHOLD_MM = {
@@ -618,24 +619,6 @@ function sampleWorldHuTrilinear(
 	return c0 + fz * (c1 - c0);
 }
 
-function buildGaussianKernel1D(sigmaVoxels: number): Float32Array {
-	const radius = clampInt(Math.ceil(sigmaVoxels * 2.5), 1, 4);
-	const kernel = new Float32Array(radius * 2 + 1);
-	const denom = 2 * sigmaVoxels * sigmaVoxels;
-	let sum = 0;
-	for (let k = -radius; k <= radius; k++) {
-		const w = Math.exp(-(k * k) / denom);
-		kernel[k + radius] = w;
-		sum += w;
-	}
-	if (sum > 0) {
-		for (let i = 0; i < kernel.length; i++) {
-			kernel[i] = (kernel[i] ?? 0) / sum;
-		}
-	}
-	return kernel;
-}
-
 /** Separable 3D Gaussian blur with clamped borders (zero-DOM, reusable scratch buffer). */
 function gaussianBlur3D(
 	src: Float32Array,
@@ -650,7 +633,12 @@ function gaussianBlur3D(
 		dst.set(src);
 		return;
 	}
-	const kernel = buildGaussianKernel1D(sigmaVoxels);
+	const kernel = buildGaussianKernel1DFloat32(sigmaVoxels, {
+		truncate: 2.5,
+		minSigma: 0,
+		maxRadius: 4,
+		normalized: true,
+	});
 	const radius = (kernel.length - 1) >> 1;
 	const gSlice = gx * gy;
 

@@ -9,8 +9,8 @@
 	gap: 12px;
 }
 
-:is([data-theme="dark"], [data-theme="night"], html.dark, .dark) .bot-leads-log-card {
-	background: #0f172a;
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .bot-leads-log-card {
+	background: var(--surface-l1);
 }
 
 .bot-leads-head {
@@ -35,8 +35,8 @@
 	padding: 8px 10px;
 	font-size: 11px;
 	font-weight: 600;
-	color: var(--muted, #64748b);
-	border-bottom: 1px solid var(--line, rgba(148, 163, 184, 0.2));
+	color: var(--muted);
+	border-bottom: 1px solid var(--line);
 	white-space: nowrap;
 }
 
@@ -54,27 +54,23 @@
 }
 
 .bot-lead-status-pill.status-success {
-	background: rgba(16, 185, 129, 0.15);
-	color: #059669;
-}
-
-:is([data-theme="dark"], [data-theme="night"], html.dark, .dark) .bot-lead-status-pill.status-success {
-	color: #34d399;
+	background: var(--ok-bg);
+	color: var(--ok-fg);
 }
 
 .bot-lead-status-pill.status-confirmed {
-	background: rgba(14, 165, 233, 0.15);
-	color: #0284c7;
+	background: var(--info-bg);
+	color: var(--info-fg);
 }
 
 .bot-lead-status-pill.status-review {
-	background: rgba(245, 158, 11, 0.15);
-	color: #d97706;
+	background: var(--warn-bg);
+	color: var(--warn-fg);
 }
 
 .bot-lead-status-pill.status-inquiry {
-	background: rgba(148, 163, 184, 0.15);
-	color: var(--muted, #64748b);
+	background: var(--paper-soft);
+	color: var(--muted);
 }
 
 /* --- Wizard Footer Navigation --- */
@@ -90,8 +86,8 @@
 	z-index: 5;
 }
 
-:is([data-theme="dark"], [data-theme="night"], html.dark, .dark) .bot-wizard-footer {
-	background: #0f172a;
-	border-color: rgba(51, 65, 85, 0.6);
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .bot-wizard-footer {
+	background: var(--surface-l1);
+	border-color: var(--line);
 }
 

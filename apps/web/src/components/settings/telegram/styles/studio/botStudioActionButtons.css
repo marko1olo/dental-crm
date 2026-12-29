@@ -18,9 +18,9 @@
 	width: 100%;
 	min-width: 0;
 	box-sizing: border-box;
-	padding-right: 40px !important;
+	padding-right: 40px;
 	font-family: monospace;
-	font-size: 13px !important;
+	font-size: 13px;
 	letter-spacing: 0.03em;
 }
 
@@ -30,7 +30,7 @@
 	background: transparent;
 	border: none;
 	cursor: pointer;
-	color: var(--slate-400, #94a3b8);
+	color: var(--muted);
 	padding: 4px;
 	display: flex;
 	align-items: center;
@@ -38,7 +38,7 @@
 }
 
 .tg-icon-toggle-btn:hover {
-	color: var(--slate-600, #475569);
+	color: var(--ink-2);
 }
 
 .tg-token-actions {

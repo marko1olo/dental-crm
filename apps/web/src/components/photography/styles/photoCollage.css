@@ -2,32 +2,32 @@
  * Clinical Dental Photography — Collage Export & VITA Color Tokens
  */
 
-:is([data-theme="dark"], [data-theme="night"], .dark) .vita-shade-selector-root {
-	color: var(--ink, #f8fafc);
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .vita-shade-selector-root {
+	color: var(--ink);
 }
 
-:is([data-theme="dark"], [data-theme="night"], .dark) .vita-shade-selector-root input {
-	background: var(--surface, #0f172a) !important;
-	border-color: var(--line, #334155) !important;
-	color: var(--ink, #f8fafc) !important;
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .vita-shade-selector-root input {
+	background: var(--surface-l1);
+	border-color: var(--line);
+	color: var(--ink);
 }
 
-:is([data-theme="dark"], [data-theme="night"], .dark) .vita-stratification-panel {
-	background: var(--surface, #0f172a) !important;
-	border-color: var(--line, #334155) !important;
-	color: var(--ink, #f8fafc) !important;
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .vita-stratification-panel {
+	background: var(--surface-l1);
+	border-color: var(--line);
+	color: var(--ink);
 }
 
-:is([data-theme="dark"], [data-theme="night"], .dark) .vita-stratification-panel input,
-:is([data-theme="dark"], [data-theme="night"], .dark) .vita-stratification-panel select {
-	background: var(--paper-strong, #1e293b) !important;
-	border-color: var(--line, #334155) !important;
-	color: var(--ink, #f8fafc) !important;
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .vita-stratification-panel input,
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .vita-stratification-panel select {
+	background: var(--surface-l2);
+	border-color: var(--line);
+	color: var(--ink);
 }
 
 .shade-matching-box {
-	background: var(--paper, #ffffff);
-	border: 1px solid var(--line, #e2e8f0);
+	background: var(--paper);
+	border: 1px solid var(--line);
 	border-radius: 12px;
 	padding: 16px;
 	display: flex;
@@ -35,10 +35,9 @@
 	gap: 12px;
 }
 
-[data-theme="dark"] .shade-matching-box,
-.dark .shade-matching-box {
-	background: var(--surface, #0f172a);
-	border-color: var(--line, #334155);
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .shade-matching-box {
+	background: var(--surface-l1);
+	border-color: var(--line);
 }
 
 .shade-swatch-row {
@@ -51,13 +50,13 @@
 	width: 48px;
 	height: 48px;
 	border-radius: 8px;
-	border: 2px solid var(--line, #e2e8f0);
+	border: 2px solid var(--line);
 	box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.1);
 }
 
 .photo-collage-sheet {
-	background: var(--paper, #ffffff);
-	color: var(--ink, #0f172a);
+	background: var(--paper);
+	color: var(--ink);
 	padding: 32px;
 	border-radius: 8px;
 	display: flex;
@@ -67,27 +66,25 @@
 	max-width: 1000px;
 	margin: 0 auto;
 	box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
-	border: 1px solid var(--line, #e2e8f0);
+	border: 1px solid var(--line);
 }
 
-[data-theme="dark"] .photo-collage-sheet,
-.dark .photo-collage-sheet {
-	background: var(--paper-strong, #1e293b);
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .photo-collage-sheet {
+	background: var(--surface-l2);
 	color: var(--ink);
-	border-color: var(--line, #334155);
+	border-color: var(--line);
 }
 
 .photo-collage-header {
 	display: flex;
 	justify-content: space-between;
 	align-items: flex-start;
-	border-bottom: 2px solid var(--ink, #0f172a);
+	border-bottom: 2px solid var(--ink);
 	padding-bottom: 16px;
 }
 
-[data-theme="dark"] .photo-collage-header,
-.dark .photo-collage-header {
-	border-bottom-color: var(--line, #334155);
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .photo-collage-header {
+	border-bottom-color: var(--line);
 }
 
 .photo-collage-grid {
@@ -99,14 +96,13 @@
 .photo-collage-item {
 	display: flex;
 	flex-direction: column;
-	border: 1px solid var(--line-strong, #cbd5e1);
+	border: 1px solid var(--line-strong);
 	border-radius: 6px;
 	overflow: hidden;
 }
 
-[data-theme="dark"] .photo-collage-item,
-.dark .photo-collage-item {
-	border-color: var(--line, #334155);
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .photo-collage-item {
+	border-color: var(--line);
 }
 
 .photo-collage-thumb {
@@ -116,9 +112,8 @@
 	background: var(--paper-soft);
 }
 
-[data-theme="dark"] .photo-collage-thumb,
-.dark .photo-collage-thumb {
-	background: var(--surface, #0f172a);
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .photo-collage-thumb {
+	background: var(--surface-l1);
 }
 
 .photo-collage-label {
@@ -126,14 +121,13 @@
 	font-size: 11px;
 	font-weight: 700;
 	text-align: center;
-	background: var(--surface, #f8fafc);
-	border-top: 1px solid var(--line, #e2e8f0);
-	color: var(--ink, #0f172a);
+	background: var(--paper-soft);
+	border-top: 1px solid var(--line);
+	color: var(--ink);
 }
 
-[data-theme="dark"] .photo-collage-label,
-.dark .photo-collage-label {
-	background: var(--surface, #1e293b);
-	border-top-color: var(--line, #334155);
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .photo-collage-label {
+	background: var(--surface-l2);
+	border-top-color: var(--line);
 	color: var(--ink);
 }

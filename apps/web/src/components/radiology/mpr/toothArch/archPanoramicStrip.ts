@@ -10,6 +10,7 @@ import type { CbctVoxelVolume, Point2D } from "../../cbctMprMath";
 import { computeAdaptiveTissueLevels, type AdaptiveTissueLevelsResult } from "../cbctHistogramLevels";
 import { resolveAdaptiveMetalThresholdHu, type AdaptiveMetalLevelsInput } from "../cbctToothAxisSegmentation";
 import { METAL_FACTOR } from "../cbctMetalGlareMath";
+import { buildGaussianKernel1DFloat32 } from "../../cephModal/cephProfileFilters";
 
 /** Fraction of `(p999 - soft)` below which `p99` represents dentine rather than a saturated metal cap. */
 const DENTINE_P99_SATURATION_RATIO = 0.9;
@@ -271,25 +272,14 @@ function sampleTrilinearVolumeHu(volume: CbctVoxelVolume, wx: number, wy: number
 	return (c00 * (1 - dy) + c10 * dy) * (1 - dz) + (c01 * (1 - dy) + c11 * dy) * dz;
 }
 
-function buildGaussianKernel1D(sigma: number): Float32Array {
-	const safe = Number.isFinite(sigma) && sigma > 0 ? sigma : 0;
-	if (safe < 0.05) return Float32Array.from([1]);
-	const radius = Math.min(16, Math.max(1, Math.ceil(3.0 * safe)));
-	const size = radius * 2 + 1;
-	const kernel = new Float32Array(size);
-	const inv = 1 / (2 * safe * safe);
-	let sum = 0;
-	for (let i = -radius; i <= radius; i++) {
-		const w = Math.exp(-(i * i) * inv);
-		kernel[i + radius] = w;
-		sum += w;
-	}
-	if (sum > 0) {
-		for (let i = 0; i < size; i++) {
-			kernel[i] = (kernel[i] ?? 0) / sum;
-		}
-	}
-	return kernel;
+function buildStripGaussianKernel1D(sigma: number): Float32Array {
+	return buildGaussianKernel1DFloat32(sigma, {
+		truncate: 3.0,
+		minSigma: 0,
+		minDeltaSigma: 0.05,
+		maxRadius: 16,
+		normalized: true,
+	});
 }
 
 /**
@@ -303,7 +293,7 @@ export function smoothStripGaussian2D(
 ): Float32Array {
 	const total = cols * rows;
 	if (total <= 0 || src.length < total) return new Float32Array(0);
-	const kernel = buildGaussianKernel1D(sigma);
+	const kernel = buildStripGaussianKernel1D(sigma);
 	const radius = (kernel.length - 1) >> 1;
 	if (radius === 0) return Float32Array.from(src);
 
@@ -544,7 +534,7 @@ export function extractPanoramicBandStrip(
 			rawRowDentine[r] = Math.max(minToothHu, fallbackDentine);
 		}
 	}
-	const dentineKernel = buildGaussianKernel1D(ARCH_SEAM_SMOOTH_SIGMA);
+	const dentineKernel = buildStripGaussianKernel1D(ARCH_SEAM_SMOOTH_SIGMA);
 	const dRadius = (dentineKernel.length - 1) >> 1;
 	for (let r = 0; r < rows; r++) {
 		let acc = 0;

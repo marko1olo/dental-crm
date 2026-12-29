@@ -22,9 +22,9 @@
 	white-space: nowrap;
 }
 
-:is([data-theme="dark"], [data-theme="night"], html.dark, .dark) .tg-sim-toolbar {
-	background: var(--card-bg, #1e293b);
-	border-color: rgba(51, 65, 85, 0.7);
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .tg-sim-toolbar {
+	background: var(--surface-l1);
+	border-color: var(--line);
 }
 
 .tg-sim-toolbar-title {
@@ -32,7 +32,7 @@
 	align-items: center;
 	gap: 6px;
 	font-weight: 600;
-	color: var(--ink, #0f172a);
+	color: var(--ink);
 	white-space: nowrap;
 	min-width: 0;
 	font-size: 11px;
@@ -45,8 +45,8 @@
 	font-weight: 700;
 	padding: 2px 5px;
 	border-radius: 4px;
-	background: rgba(13, 148, 136, 0.15);
-	color: var(--teal, #0d9488);
+	background: var(--teal-soft);
+	color: var(--primary-text);
 	flex-shrink: 0;
 }
 
@@ -67,27 +67,27 @@
 	background: transparent;
 	font-size: 11px;
 	cursor: pointer;
-	color: var(--slate-600, #475569);
+	color: var(--ink-2);
 	transition: all 0.15s ease;
 	white-space: nowrap;
 	flex-shrink: 0;
 }
 
-:is([data-theme="dark"], [data-theme="night"], html.dark, .dark) .tg-sim-tool-btn {
-	color: var(--slate-300, #cbd5e1);
-	border-color: rgba(51, 65, 85, 0.6);
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .tg-sim-tool-btn {
+	color: var(--ink-2);
+	border-color: var(--line);
 }
 
 .tg-sim-tool-btn:hover {
-	background: rgba(148, 163, 184, 0.15);
-	color: var(--ink, #0f172a);
+	background: var(--paper-soft);
+	color: var(--ink);
 }
 
 /* Message Bubble Card Preview Container */
 .tg-phone-frame {
 	width: 100%;
 	border-radius: 16px;
-	border: 1px solid var(--line, #e2e8f0);
+	border: 1px solid var(--line);
 	box-shadow: 0 4px 16px rgba(0, 0, 0, 0.04);
 	overflow: hidden;
 	display: flex;
@@ -97,21 +97,21 @@
 	transition: all 0.2s ease;
 }
 
-:is([data-theme="dark"], [data-theme="night"], html.dark, .dark) .tg-phone-frame {
-	border-color: rgba(51, 65, 85, 0.8);
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .tg-phone-frame {
+	border-color: var(--line);
 	box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
 }
 
 /* Theme styling within Message Bubble Card */
 .tg-phone-frame.tg-theme-light {
-	background-color: var(--paper-soft, #f8fafc);
-	background-image: radial-gradient(rgba(148, 163, 184, 0.25) 1px, transparent 1px);
+	background-color: var(--paper-soft);
+	background-image: radial-gradient(var(--line-strong) 1px, transparent 1px);
 	background-size: 16px 16px;
 }
 
 .tg-phone-frame.tg-theme-dark {
-	background-color: #0c1319;
-	background-image: radial-gradient(rgba(51, 65, 85, 0.4) 1px, transparent 1px);
+	background-color: var(--surface-l0);
+	background-image: radial-gradient(var(--line) 1px, transparent 1px);
 	background-size: 16px 16px;
 }
 

@@ -55,7 +55,7 @@
 .tg-input-icon-btn {
 	background: transparent;
 	border: none;
-	color: #64748b;
+	color: var(--muted);
 	cursor: pointer;
 	padding: 2px;
 	display: flex;

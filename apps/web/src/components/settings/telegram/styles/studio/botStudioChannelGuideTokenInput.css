@@ -9,13 +9,13 @@
 .bot-field-label {
 	font-size: 12px;
 	font-weight: 600;
-	color: var(--ink, #0f172a);
+	color: var(--ink);
 	margin-bottom: 4px;
 	display: block;
 }
 
-:is([data-theme="dark"], [data-theme="night"], html.dark, .dark) .bot-field-label {
-	color: #f1f5f9;
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .bot-field-label {
+	color: var(--ink);
 }
 
 .bot-token-input-row {
@@ -58,18 +58,18 @@
 	height: 36px;
 	padding: 0 12px;
 	border-radius: 8px;
-	border: 1px solid var(--line, rgba(148, 163, 184, 0.3));
-	background: var(--paper, #ffffff);
-	color: var(--ink, #0f172a);
+	border: 1px solid var(--line);
+	background: var(--paper);
+	color: var(--ink);
 	font-size: 12.5px;
 	width: 100%;
 	box-sizing: border-box;
 	transition: border-color 0.15s ease;
 }
 
-:is([data-theme="dark"], [data-theme="night"], html.dark, .dark) .bot-input {
-	background: #0f172a;
-	border-color: rgba(51, 65, 85, 0.8);
-	color: #f1f5f9;
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .bot-input {
+	background: var(--surface-l1);
+	border-color: var(--line);
+	color: var(--ink);
 }
 

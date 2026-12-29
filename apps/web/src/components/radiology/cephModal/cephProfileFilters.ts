@@ -75,12 +75,64 @@ export function applyCrossBinaryOpening1(
 	return opened;
 }
 
+export interface GaussianKernel1DOptions {
+	/** Half-width multiplier (`radius = ceil(safeSigma * truncate)`). Default: `4`. */
+	readonly truncate?: number | undefined;
+	/** Lower clamp for positive finite sigma values. Default: `0.25`. Set `0` to allow delta `[1]` below `minDeltaSigma`. */
+	readonly minSigma?: number | undefined;
+	/** Return `[1]` when `minSigma === 0` and finite `sigma` is below this threshold. Default: `0`. */
+	readonly minDeltaSigma?: number | undefined;
+	/** Minimum kernel radius (when not returning delta `[1]`). Default: `1`. */
+	readonly minRadius?: number | undefined;
+	/** Optional maximum kernel radius clamp. */
+	readonly maxRadius?: number | undefined;
+	/** Divide weights by their sum so `sum(kernel) === 1`. Default: `true`. */
+	readonly normalized?: boolean | undefined;
+}
+
 /**
- * Builds a normalized 1D Gaussian kernel (`truncate = 4σ`, minimum sigma `0.25`).
+ * SSOT 1D Gaussian kernel builder shared across cephalometry, CBCT histogram,
+ * mandibular canal, TMJ condyle, mandible segmentation, and panoramic strip pipelines.
+ *
+ * Non-finite (`NaN`/`Infinity`) or non-positive (`<= 0`) sigmas always return a safe
+ * unit impulse `[1]` instead of empty or `NaN`-filled kernels.
  */
-export function buildGaussianKernel1D(sigma: number): Float64Array {
-	const safeSigma = Math.max(0.25, sigma);
-	const radius = Math.max(1, Math.ceil(safeSigma * 4));
+export function buildGaussianKernel1D(
+	sigma: number,
+	options?: GaussianKernel1DOptions,
+): Float64Array {
+	if (!Number.isFinite(sigma) || sigma <= 0) {
+		return Float64Array.from([1]);
+	}
+	const truncateRaw = options?.truncate;
+	const truncate =
+		truncateRaw !== undefined && Number.isFinite(truncateRaw) && truncateRaw > 0
+			? truncateRaw
+			: 4;
+	const minSigmaRaw = options?.minSigma;
+	const minSigma =
+		minSigmaRaw !== undefined && Number.isFinite(minSigmaRaw) && minSigmaRaw >= 0
+			? minSigmaRaw
+			: 0.25;
+	const minDeltaSigmaRaw = options?.minDeltaSigma;
+	const minDeltaSigma =
+		minDeltaSigmaRaw !== undefined && Number.isFinite(minDeltaSigmaRaw) && minDeltaSigmaRaw > 0
+			? minDeltaSigmaRaw
+			: 0;
+	if (minSigma === 0 && minDeltaSigma > 0 && sigma < minDeltaSigma) {
+		return Float64Array.from([1]);
+	}
+	const safeSigma = minSigma > 0 ? Math.max(minSigma, sigma) : sigma;
+	const minRadiusRaw = options?.minRadius;
+	const minRadius =
+		minRadiusRaw !== undefined && Number.isFinite(minRadiusRaw) && minRadiusRaw >= 0
+			? Math.floor(minRadiusRaw)
+			: 1;
+	let radius = Math.max(minRadius, Math.ceil(safeSigma * truncate));
+	const maxRadiusRaw = options?.maxRadius;
+	if (maxRadiusRaw !== undefined && Number.isFinite(maxRadiusRaw) && maxRadiusRaw >= minRadius) {
+		radius = Math.min(Math.floor(maxRadiusRaw), radius);
+	}
 	const size = radius * 2 + 1;
 	const kernel = new Float64Array(size);
 	const invTwoSigmaSq = 1 / (2 * safeSigma * safeSigma);
@@ -90,11 +142,24 @@ export function buildGaussianKernel1D(sigma: number): Float64Array {
 		kernel[i + radius] = w;
 		sum += w;
 	}
-	const norm = sum > 0 ? 1 / sum : 1;
-	for (let i = 0; i < size; i++) {
-		kernel[i] = (kernel[i] ?? 0) * norm;
+	const normalized = options?.normalized ?? true;
+	if (normalized && sum > 0) {
+		const norm = 1 / sum;
+		for (let i = 0; i < size; i++) {
+			kernel[i] = (kernel[i] ?? 0) * norm;
+		}
 	}
 	return kernel;
+}
+
+/**
+ * Float32Array convenience wrapper over `buildGaussianKernel1D` for compact 2D/3D CBCT buffers.
+ */
+export function buildGaussianKernel1DFloat32(
+	sigma: number,
+	options?: GaussianKernel1DOptions,
+): Float32Array {
+	return Float32Array.from(buildGaussianKernel1D(sigma, options));
 }
 
 /**

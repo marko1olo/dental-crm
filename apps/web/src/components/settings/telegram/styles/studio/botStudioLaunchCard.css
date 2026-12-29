@@ -1,7 +1,7 @@
 /* --- Step 4: Launch & ZIP & Leads --- */
 .bot-launch-control-card {
-	background: var(--paper-card, #1e293b);
-	border: 1px solid var(--line, rgba(148, 163, 184, 0.2));
+	background: var(--surface-l1);
+	border: 1px solid var(--line);
 	border-radius: 14px;
 	padding: 18px;
 	display: flex;
@@ -27,14 +27,14 @@
 }
 
 .bot-live-pulse-badge.online {
-	background: rgba(16, 185, 129, 0.15);
-	color: #10b981;
-	border: 1px solid rgba(16, 185, 129, 0.3);
+	background: var(--ok-bg);
+	color: var(--ok-fg);
+	border: 1px solid var(--ok-fg);
 }
 
 .bot-live-pulse-badge.ready {
-	background: rgba(148, 163, 184, 0.15);
-	color: var(--muted, #64748b);
+	background: var(--paper-soft);
+	color: var(--muted);
 }
 
 .bot-pulse-dot {
