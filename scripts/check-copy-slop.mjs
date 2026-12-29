@@ -45,7 +45,7 @@ const SHOWCASE_TECH_DOC_RE = /^(?:docs\/index\.html|assets\/(?:banner|readme-[a-
 const SPEECH_DICT_FILE_RE = /(?:dentalSpeechPostProcessor|dentalStylesAndPhonetics|dentalVocabulary)\.ts$/i;
 const ACCOUNTING_EXPORT_FILE_RE = /(?:CsvExport|PrintForms|printForms|torg16|inv3|warehouseAuditCsv|warehouseInventoryPrint)/i;
 const BARCODE_MARKING_FILE_RE = /(?:usbBarcodeScanner|gs1Scanner|markingValidation|scannerProtocol|mdlp\/parser|gs1DataMatrixParser|implantPassport|MdlpDisposalService|mcpRegistry|mcpSensorHandlers|mobileBridge|usbHidScannerBridge|chairsideClipboardAndBarcode|clinicalImplantsPassportApi|desktop\/index|consumables|ffd12Types|omniPlatformAdapter|routes\/mdlp)/i;
-const BOT_SETUP_FILE_RE = /(?:BotTokenStep|TelegramStudioModal|Telegram.*Settings|BotSetup|telegramBotSetup)/i;
+const BOT_SETUP_FILE_RE = /(?:BotTokenStep|TelegramStudioModal|Telegram.*Settings|BotSetup|telegramBotSetup|services\/bots\/BotSourceExporter\.ts$)/i;
 const BOT_GUIDE_FILE_RE = /(?:^|\/)apps\/api\/src\/services\/telegram\/presets\/clinicalFaqPresets\.ts$/i;
 
 const HIDDEN_CHARS_RE = /[\u200B-\u200F\u202A-\u202E\u2060\u00AD\uFEFF]/g;

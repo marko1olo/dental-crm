@@ -604,6 +604,20 @@ test("ROT-062 Rule #12: new editorial copy-slop rules catch tech/shouting/choppe
 		),
 		[],
 	);
+	assert.deepEqual(
+		scanUiAst(
+			"apps/api/src/services/bots/BotSourceExporter.ts",
+			`export const env = ["# Telegram Bot API (@BotFather)", "TELEGRAM_BOT_TOKEN=x"].join("\\n");`,
+		).filter((h) => h.rule === "rot062_editorial_ui_block"),
+		[],
+	);
+	assert.ok(
+		scanUiAst(
+			"apps/api/src/services/bots/BotSourceExporter.ts",
+			`export const bad = ["# Telegram", "ВНИМАНИЕ! Скрипт откатывает оплату"].join("\\n");`,
+		).filter((h) => h.rule === "rot062_editorial_ui_block").length >= 1,
+		"Other rot062 violations inside BotSourceExporter.ts must still fail",
+	);
 
 	// Surgical carve-out: @BotFather allowed ONLY inside getBotFatherGuideMarkdown() of clinicalFaqPresets.ts;
 	// regular UI buttons, other functions in the same file, and other rot062 terms inside the guide MUST still fail.
