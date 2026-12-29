@@ -28,10 +28,10 @@ export interface BiteClassificationCardProps {
 	readonly onVerticalBiteChange?: ((verticalBite: VerticalBite) => void) | undefined;
 	readonly anbDeg?: number | null | undefined;
 	readonly onAnbDegChange?: ((anbDeg: number | null) => void) | undefined;
-	readonly overjetMm?: number | undefined;
-	readonly onOverjetMmChange?: ((mm: number) => void) | undefined;
-	readonly overbitePercent?: number | undefined;
-	readonly onOverbitePercentChange?: ((percent: number) => void) | undefined;
+	readonly overjetMm?: number | null | undefined;
+	readonly onOverjetMmChange?: ((mm: number | null) => void) | undefined;
+	readonly overbitePercent?: number | null | undefined;
+	readonly onOverbitePercentChange?: ((percent: number | null) => void) | undefined;
 	readonly className?: string | undefined;
 }
 
@@ -61,23 +61,23 @@ export const BiteClassificationCard: React.FC<BiteClassificationCardProps> = ({
 }) => {
 	const validAnbDeg = typeof anbDeg === "number" && Number.isFinite(anbDeg) ? anbDeg : null;
 	const skeletal = validAnbDeg !== null ? calculateSkeletalClassFromAnb(validAnbDeg) : null;
-	const resolvedOverjet = overjetMm ?? 2.0;
-	const resolvedOverbite = overbitePercent ?? 30;
+	const validOverjetMm = typeof overjetMm === "number" && Number.isFinite(overjetMm) ? overjetMm : null;
+	const validOverbitePercent = typeof overbitePercent === "number" && Number.isFinite(overbitePercent) ? overbitePercent : null;
 
 	const [anbDraft, setAnbDraft] = useState<string>(validAnbDeg !== null ? String(validAnbDeg) : "");
 	const [anbError, setAnbError] = useState<string | undefined>(undefined);
 	const [lastAnbProp, setLastAnbProp] = useState<number | null>(validAnbDeg);
 	const committedAnbRef = useRef<number | null>(validAnbDeg);
 
-	const [overjetDraft, setOverjetDraft] = useState<string>(String(resolvedOverjet));
+	const [overjetDraft, setOverjetDraft] = useState<string>(validOverjetMm !== null ? String(validOverjetMm) : "");
 	const [overjetError, setOverjetError] = useState<string | undefined>(undefined);
-	const [lastOverjetProp, setLastOverjetProp] = useState<number>(resolvedOverjet);
-	const committedOverjetRef = useRef<number>(resolvedOverjet);
+	const [lastOverjetProp, setLastOverjetProp] = useState<number | null>(validOverjetMm);
+	const committedOverjetRef = useRef<number | null>(validOverjetMm);
 
-	const [overbiteDraft, setOverbiteDraft] = useState<string>(String(resolvedOverbite));
+	const [overbiteDraft, setOverbiteDraft] = useState<string>(validOverbitePercent !== null ? String(validOverbitePercent) : "");
 	const [overbiteError, setOverbiteError] = useState<string | undefined>(undefined);
-	const [lastOverbiteProp, setLastOverbiteProp] = useState<number>(resolvedOverbite);
-	const committedOverbiteRef = useRef<number>(resolvedOverbite);
+	const [lastOverbiteProp, setLastOverbiteProp] = useState<number | null>(validOverbitePercent);
+	const committedOverbiteRef = useRef<number | null>(validOverbitePercent);
 
 	if (validAnbDeg !== lastAnbProp) {
 		setLastAnbProp(validAnbDeg);
@@ -87,19 +87,19 @@ export const BiteClassificationCard: React.FC<BiteClassificationCardProps> = ({
 			setAnbError(undefined);
 		}
 	}
-	if (resolvedOverjet !== lastOverjetProp) {
-		setLastOverjetProp(resolvedOverjet);
-		if (resolvedOverjet !== committedOverjetRef.current) {
-			committedOverjetRef.current = resolvedOverjet;
-			setOverjetDraft(String(resolvedOverjet));
+	if (validOverjetMm !== lastOverjetProp) {
+		setLastOverjetProp(validOverjetMm);
+		if (validOverjetMm !== committedOverjetRef.current) {
+			committedOverjetRef.current = validOverjetMm;
+			setOverjetDraft(validOverjetMm !== null ? String(validOverjetMm) : "");
 			setOverjetError(undefined);
 		}
 	}
-	if (resolvedOverbite !== lastOverbiteProp) {
-		setLastOverbiteProp(resolvedOverbite);
-		if (resolvedOverbite !== committedOverbiteRef.current) {
-			committedOverbiteRef.current = resolvedOverbite;
-			setOverbiteDraft(String(resolvedOverbite));
+	if (validOverbitePercent !== lastOverbiteProp) {
+		setLastOverbiteProp(validOverbitePercent);
+		if (validOverbitePercent !== committedOverbiteRef.current) {
+			committedOverbiteRef.current = validOverbitePercent;
+			setOverbiteDraft(validOverbitePercent !== null ? String(validOverbitePercent) : "");
 			setOverbiteError(undefined);
 		}
 	}
@@ -129,6 +129,12 @@ export const BiteClassificationCard: React.FC<BiteClassificationCardProps> = ({
 
 	const handleOverjetChange = (raw: string) => {
 		setOverjetDraft(raw);
+		if (raw.trim() === "") {
+			setOverjetError(undefined);
+			committedOverjetRef.current = null;
+			if (onOverjetMmChange) onOverjetMmChange(null);
+			return;
+		}
 		const parsed = parseStrictFiniteNumber(raw);
 		if (parsed === null || parsed < 0 || parsed > 20) {
 			setOverjetError("Укажите значение от 0 до 20 мм.");
@@ -141,6 +147,12 @@ export const BiteClassificationCard: React.FC<BiteClassificationCardProps> = ({
 
 	const handleOverbiteChange = (raw: string) => {
 		setOverbiteDraft(raw);
+		if (raw.trim() === "") {
+			setOverbiteError(undefined);
+			committedOverbiteRef.current = null;
+			if (onOverbitePercentChange) onOverbitePercentChange(null);
+			return;
+		}
 		const parsed = parseStrictFiniteNumber(raw);
 		if (parsed === null || !Number.isInteger(parsed) || parsed < 0 || parsed > 100) {
 			setOverbiteError("Укажите целое значение от 0 до 100%.");
@@ -301,13 +313,16 @@ export const BiteClassificationCard: React.FC<BiteClassificationCardProps> = ({
 				<div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1 border-t border-[var(--line)] text-xs">
 					{onOverjetMmChange && (
 						<div className="flex items-center justify-between p-2 rounded-lg bg-[var(--paper-strong)] border border-[var(--line)] min-h-[44px]">
-							<span className="text-[11px] text-[var(--ink-muted)] font-medium">Сагиттальная щель (Overjet):</span>
+							<label htmlFor="overjet-mm-input" className="text-[11px] text-[var(--ink-muted)] font-medium">Сагиттальная щель (Overjet):</label>
 							<div className="flex items-center gap-1">
 								<DenteInput
+									id="overjet-mm-input"
+									data-testid="overjet-mm-input"
 									type="text"
 									inputMode="decimal"
 									value={overjetDraft}
 									error={overjetError}
+									placeholder="—"
 									onChange={(e) => handleOverjetChange(e.target.value)}
 									containerClassName="!w-20"
 									className="!h-7 !px-1 text-center font-bold text-xs"
@@ -319,13 +334,16 @@ export const BiteClassificationCard: React.FC<BiteClassificationCardProps> = ({
 
 					{onOverbitePercentChange && (
 						<div className="flex items-center justify-between p-2 rounded-lg bg-[var(--paper-strong)] border border-[var(--line)] min-h-[44px]">
-							<span className="text-[11px] text-[var(--ink-muted)] font-medium">Перекрытие резцов (Overbite):</span>
+							<label htmlFor="overbite-percent-input" className="text-[11px] text-[var(--ink-muted)] font-medium">Перекрытие резцов (Overbite):</label>
 							<div className="flex items-center gap-1">
 								<DenteInput
+									id="overbite-percent-input"
+									data-testid="overbite-percent-input"
 									type="text"
 									inputMode="numeric"
 									value={overbiteDraft}
 									error={overbiteError}
+									placeholder="—"
 									onChange={(e) => handleOverbiteChange(e.target.value)}
 									containerClassName="!w-20"
 									className="!h-7 !px-1 text-center font-bold text-xs"

@@ -37,7 +37,8 @@ export function registerAlignerRoutes(app: FastifyInstance, prefix = "/api/ortho
 			}
 
 			const adminProfile = toPlainRecord(patient.administrativeProfile);
-			const orthoProgress = parseOrthoData(adminProfile.orthodonticProgress);
+			const tz = await clinicTimeZone(orgId, tx);
+			const orthoProgress = parseOrthoData(adminProfile.orthodonticProgress, tz);
 			if (!orthoProgress) {
 				return {
 					hasActiveTreatment: false,
@@ -94,18 +95,20 @@ export function registerAlignerRoutes(app: FastifyInstance, prefix = "/api/ortho
 
 			const adminProfile = toPlainRecord(patient.administrativeProfile);
 			const tz = await clinicTimeZone(orgId, tx);
-			const currentProgress = parseOrthoData(adminProfile.orthodonticProgress) ?? createInitialOrthoRecord({
+			const currentProgress = parseOrthoData(adminProfile.orthodonticProgress, tz) ?? createInitialOrthoRecord({
 				applianceCategory: "aligners",
 				totalAligners: body.totalAligners,
 				wearDaysPerAligner: body.wearDaysPerAligner,
 				timeZone: tz,
 			});
 
-			const effectiveTotal = body.totalAligners || currentProgress.totalAligners || 24;
+			const effectiveTotal = body.totalAligners ?? currentProgress.totalAligners;
 			const fromAligner = (currentProgress.currentAligner && currentProgress.currentAligner > 0 && currentProgress.lastActionSummary)
 				? currentProgress.currentAligner + 1
 				: (currentProgress.currentAligner || 1);
-			const toAligner = Math.min(effectiveTotal, fromAligner + body.alignerCount - 1);
+			const toAligner = effectiveTotal !== undefined && effectiveTotal > 0
+				? Math.min(effectiveTotal, fromAligner + body.alignerCount - 1)
+				: fromAligner + body.alignerCount - 1;
 			const totalDays = body.alignerCount * body.wearDaysPerAligner;
 			const nextDate = calculateNextDate(totalDays, tz);
 			const actionSummary = `Выдан сет элайнеров №${fromAligner}–${toAligner} (+${totalDays} дн. до ${nextDate})`;

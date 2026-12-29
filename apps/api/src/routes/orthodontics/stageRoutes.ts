@@ -111,7 +111,7 @@ export function registerStageAndMaterialRoutes(app: FastifyInstance, prefix = "/
 
 			const adminProfile = toPlainRecord(patient.administrativeProfile);
 			const tz = await clinicTimeZone(orgId, tx);
-			const currentProgress = parseOrthoData(adminProfile.orthodonticProgress) ?? createInitialOrthoRecord({ timeZone: tz });
+			const currentProgress = parseOrthoData(adminProfile.orthodonticProgress, tz) ?? createInitialOrthoRecord({ timeZone: tz });
 			const updatedProgress: OrthodonticProgressRecord = {
 				...currentProgress,
 				currentStage: body.nextStage,
@@ -225,7 +225,7 @@ export function registerStageAndMaterialRoutes(app: FastifyInstance, prefix = "/
 
 			const adminProfile = toPlainRecord(patient.administrativeProfile);
 			const tz = await clinicTimeZone(orgId, tx);
-			const currentProgress = parseOrthoData(adminProfile.orthodonticProgress) ?? createInitialOrthoRecord({ timeZone: tz });
+			const currentProgress = parseOrthoData(adminProfile.orthodonticProgress, tz) ?? createInitialOrthoRecord({ timeZone: tz });
 			const updatedProgress: OrthodonticProgressRecord = {
 				...currentProgress, lastActionDate: new Date().toISOString(), lastActionSummary: actionSummary,
 			};

@@ -65,16 +65,40 @@ export async function saveOrthodonticProtocolToApi(options: SaveOrthoProtocolOpt
 
 	try {
 		if (protocol.applianceCategory === "aligners") {
-			// DEF-ORTHO-08: Количество выдаваемых кап берется строго из issuedSetsCount (пар на руки), а не из currentStep
-			const alignerCount = protocol.alignerTracking.issuedSetsCount > 0
-				? protocol.alignerTracking.issuedSetsCount
-				: 1;
+			// DEF-ORTHO-08: количество выдаваемых капп и срок ношения задаются врачом явно, без подстановки 1/14/24
+			const rawIssued = protocol.alignerTracking.issuedSetsCount;
+			if (!Number.isInteger(rawIssued) || rawIssued < 1 || rawIssued > 20) {
+				showToast("Укажите количество выдаваемых комплектов элайнеров (от 1 до 20).", "warning");
+				return false;
+			}
+			const rawWearDays = protocol.alignerTracking.wearDaysPerStep;
+			if (!Number.isInteger(rawWearDays) || rawWearDays < 3 || rawWearDays > 30) {
+				showToast("Укажите срок ношения одной каппы (от 3 до 30 дней).", "warning");
+				return false;
+			}
+			const rawTotalSteps = protocol.alignerTracking.totalSteps;
+			if (rawTotalSteps !== 0 && (!Number.isInteger(rawTotalSteps) || rawTotalSteps < 1 || rawTotalSteps > 100)) {
+				showToast("Укажите общее число капп в плане (от 1 до 100) или оставьте поле пустым.", "warning");
+				return false;
+			}
+			const hasTotalSteps = rawTotalSteps > 0;
+			const currentStep = Number.isInteger(protocol.alignerTracking.currentStep) && protocol.alignerTracking.currentStep > 0
+				? protocol.alignerTracking.currentStep
+				: 0;
+			const alignerNote =
+				currentStep > 0 && hasTotalSteps
+					? `Выдача комплекта элайнеров (шаг ${currentStep} из ${rawTotalSteps})`
+					: hasTotalSteps
+						? `Выдача комплекта элайнеров (план ${rawTotalSteps} капп)`
+						: currentStep > 0
+							? `Выдача комплекта элайнеров (шаг ${currentStep})`
+							: "Выдача комплекта элайнеров";
 
 			await postOrthoEndpoint(patientId, "aligners/issue-set", {
-				alignerCount,
-				wearDaysPerAligner: protocol.alignerTracking.wearDaysPerStep || 14,
-				totalAligners: protocol.alignerTracking.totalSteps || 24,
-				note: `Выдача комплекта элайнеров (актуальный шаг ${protocol.alignerTracking.currentStep} из ${protocol.alignerTracking.totalSteps})`,
+				alignerCount: rawIssued,
+				wearDaysPerAligner: rawWearDays,
+				...(hasTotalSteps ? { totalAligners: rawTotalSteps } : {}),
+				note: alignerNote,
 				visitId,
 				soapSummary,
 				applianceId: protocol.applianceId,

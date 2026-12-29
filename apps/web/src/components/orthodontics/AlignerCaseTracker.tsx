@@ -286,7 +286,65 @@ export const AlignerCaseTracker: React.FC<AlignerCaseTrackerProps> = ({
 				</div>
 			</div>
 
-			{/* 4. Параметры выдачи, плановая дата, IPR и аттачменты */}
+			{/* 4. Параметры плана, выдачи, плановая дата, IPR и аттачменты */}
+			<div className="grid grid-cols-2 gap-2 pt-1 text-xs">
+				<div className="p-2.5 rounded-xl bg-[var(--paper-strong)] border border-[var(--line)] flex flex-col justify-between min-h-[56px]">
+					<label htmlFor="tracker-total-steps-input" className="text-[10px] text-[var(--ink-muted)] font-medium">Всего капп в плане</label>
+					<div className="flex items-center gap-1.5 mt-0.5">
+						<DenteInput
+							id="tracker-total-steps-input"
+							data-testid="aligner-total-steps-input"
+							type="number"
+							min={1}
+							max={100}
+							placeholder="—"
+							value={totalSteps !== null ? totalSteps : ""}
+							onChange={(e) => {
+								if (e.target.value.trim() === "") {
+									onChange((prev) => ({ ...prev, totalSteps: 0 }));
+									return;
+								}
+								const parsed = parseStrictFiniteNumber(e.target.value);
+								if (parsed === null || parsed < 1 || parsed > 100) return;
+								const val = Math.trunc(parsed);
+								onChange((prev) => ({ ...prev, totalSteps: val }));
+							}}
+							containerClassName="!w-16 shrink-0"
+							className="!h-7 !px-1.5 !py-0.5 text-xs font-bold text-center"
+						/>
+						<span className="text-xs text-[var(--ink-muted)] font-medium">капп</span>
+					</div>
+				</div>
+
+				<div className="p-2.5 rounded-xl bg-[var(--paper-strong)] border border-[var(--line)] flex flex-col justify-between min-h-[56px]">
+					<label htmlFor="tracker-wear-days-input" className="text-[10px] text-[var(--ink-muted)] font-medium">Дней на каппу</label>
+					<div className="flex items-center gap-1.5 mt-0.5">
+						<DenteInput
+							id="tracker-wear-days-input"
+							data-testid="aligner-wear-days-input"
+							type="number"
+							min={3}
+							max={30}
+							placeholder="—"
+							value={wearDaysPerStep !== null ? wearDaysPerStep : ""}
+							onChange={(e) => {
+								if (e.target.value.trim() === "") {
+									onChange((prev) => ({ ...prev, wearDaysPerStep: 0 }));
+									return;
+								}
+								const parsed = parseStrictFiniteNumber(e.target.value);
+								if (parsed === null || parsed < 1 || parsed > 30) return;
+								const val = Math.trunc(parsed);
+								onChange((prev) => ({ ...prev, wearDaysPerStep: val }));
+							}}
+							containerClassName="!w-16 shrink-0"
+							className="!h-7 !px-1.5 !py-0.5 text-xs font-bold text-center"
+						/>
+						<span className="text-xs text-[var(--ink-muted)] font-medium">дн. (3–30)</span>
+					</div>
+				</div>
+			</div>
+
 			<div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1 text-xs">
 				<div className="p-2.5 rounded-xl bg-[var(--paper-strong)] border border-[var(--line)] flex flex-col justify-between min-h-[56px]">
 					<label htmlFor="tracker-issued-sets-input" className="text-[10px] text-[var(--ink-muted)] font-medium">Выдано на руки</label>

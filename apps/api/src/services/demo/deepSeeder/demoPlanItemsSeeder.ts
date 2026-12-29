@@ -128,8 +128,8 @@ export const HISTORY_DEMO_PLAN_ITEMS_BY_SEQ: Readonly<Record<number, readonly De
 	2: [
 		{ seq: 12, toothNumber: 11, serviceCode: "A16.07.004", name: "Коронка из диоксида циркония на центральный резец", quantity: 1, unitPriceKopecks: 3_400_000n, phase: 1 },
 		{ seq: 13, toothNumber: 21, serviceCode: "A16.07.004", name: "Коронка из диоксида циркония на центральный резец", quantity: 1, unitPriceKopecks: 3_400_000n, phase: 1 },
-		{ seq: 14, toothNumber: 12, serviceCode: "A16.07.004.001", name: "Керамический винир с индивидуальной характеристикой", quantity: 1, unitPriceKopecks: 3_200_000n, phase: 2 },
-		{ seq: 15, toothNumber: 22, serviceCode: "A16.07.004.001", name: "Керамический винир с индивидуальной характеристикой", quantity: 1, unitPriceKopecks: 3_200_000n, phase: 2 },
+		{ seq: 14, toothNumber: 12, serviceCode: "A16.07.003", name: "Керамический винир с индивидуальной характеристикой", quantity: 1, unitPriceKopecks: 3_200_000n, phase: 2 },
+		{ seq: 15, toothNumber: 22, serviceCode: "A16.07.003", name: "Керамический винир с индивидуальной характеристикой", quantity: 1, unitPriceKopecks: 3_200_000n, phase: 2 },
 		{ seq: 16, toothNumber: null, serviceCode: "A06.07.013", name: "Диагностическое моделирование и снятие оптических слепков", quantity: 1, unitPriceKopecks: 1_000_000n, phase: 1 },
 	],
 	// Plan 3: 185 000 ₽ (18 500 000 kop) — Дентальная имплантация и синус-лифтинг (Премиум)
@@ -142,7 +142,7 @@ export const HISTORY_DEMO_PLAN_ITEMS_BY_SEQ: Readonly<Record<number, readonly De
 	],
 	// Plan 4: 126 000 ₽ (12 600 000 kop) — Ортодонтическое лечение на элайнерах (Оптимум)
 	4: [
-		{ seq: 22, toothNumber: null, serviceCode: "A06.07.012", name: "Ортодонтическая диагностика и расчёт снимков", quantity: 1, unitPriceKopecks: 1_200_000n, phase: 1 },
+		{ seq: 22, toothNumber: null, serviceCode: "A06.07.006", name: "Ортодонтическая диагностика и расчёт снимков", quantity: 1, unitPriceKopecks: 1_200_000n, phase: 1 },
 		{ seq: 23, toothNumber: null, serviceCode: "A16.07.048", name: "Комплект прозрачных кап (этап 1, 1–12)", quantity: 1, unitPriceKopecks: 6_800_000n, phase: 1 },
 		{ seq: 24, toothNumber: null, serviceCode: "A16.07.047", name: "Контрольные активации и коррекции (4 визита)", quantity: 4, unitPriceKopecks: 900_000n, phase: 2 },
 		{ seq: 25, toothNumber: null, serviceCode: "A16.07.047", name: "Ретенционный протокол и фиксация ретейнера", quantity: 1, unitPriceKopecks: 1_000_000n, phase: 3 },
@@ -150,7 +150,7 @@ export const HISTORY_DEMO_PLAN_ITEMS_BY_SEQ: Readonly<Record<number, readonly De
 	// Plan 5: 34 000 ₽ (3 400 000 kop) — Профгигиена и реминерализация (Базовый)
 	5: [
 		{ seq: 26, toothNumber: null, serviceCode: "A16.07.051", name: "Комплексная профессиональная гигиена полости рта", quantity: 1, unitPriceKopecks: 720_000n, phase: 1 },
-		{ seq: 27, toothNumber: null, serviceCode: "A16.07.020", name: "Глубокая реминерализация и фторирование", quantity: 1, unitPriceKopecks: 480_000n, phase: 1 },
+		{ seq: 27, toothNumber: null, serviceCode: "A11.07.012", name: "Глубокая реминерализация и фторирование", quantity: 1, unitPriceKopecks: 480_000n, phase: 1 },
 		{ seq: 28, toothNumber: 24, serviceCode: "A16.07.002.010", name: "Лечение кариеса с восстановлением анатомической формы", quantity: 1, unitPriceKopecks: 1_100_000n, phase: 1 },
 		{ seq: 29, toothNumber: 25, serviceCode: "A16.07.002.010", name: "Лечение кариеса с восстановлением контактного пункта", quantity: 1, unitPriceKopecks: 1_100_000n, phase: 1 },
 	],
@@ -160,7 +160,7 @@ export const HISTORY_DEMO_PLAN_ITEMS_BY_SEQ: Readonly<Record<number, readonly De
 		{ seq: 31, toothNumber: null, serviceCode: "B01.065.001", name: "Первичная комплексная консультация и фотопротокол", quantity: 1, unitPriceKopecks: 350_000n, phase: 1 },
 		{ seq: 32, toothNumber: 14, serviceCode: "A16.07.002.010", name: "Реставрация премоляра фотополимером", quantity: 2, unitPriceKopecks: 1_050_000n, phase: 2 },
 		{ seq: 33, toothNumber: null, serviceCode: "A16.07.051", name: "Профессиональная гигиена и обучение уходу", quantity: 1, unitPriceKopecks: 700_000n, phase: 2 },
-		{ seq: 34, toothNumber: null, serviceCode: "A16.07.020", name: "Реминерализация и защитная капа", quantity: 1, unitPriceKopecks: 1_000_000n, phase: 2 },
+		{ seq: 34, toothNumber: null, serviceCode: "A11.07.012", name: "Реминерализация и защитная капа", quantity: 1, unitPriceKopecks: 1_000_000n, phase: 2 },
 	],
 	// Plan 7: 96 000 ₽ (9 600 000 kop) — Тотальная реконструкция окклюзии (Оптимум)
 	7: [

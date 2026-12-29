@@ -95,6 +95,12 @@ describe("Red Team Inquisitor 1: Anti-Mock & Zero-Stubs Verification Suite", () 
 				const alignerProtocol = {
 					...createDefaultOrthoProtocolState(),
 					applianceCategory: "aligners" as const,
+					alignerTracking: {
+						...createDefaultOrthoProtocolState().alignerTracking,
+						issuedSetsCount: 2,
+						wearDaysPerStep: 14,
+						totalSteps: 24,
+					},
 				};
 				const okAligner = await saveOrthodonticProtocolToApi({
 					protocol: alignerProtocol,
@@ -191,7 +197,16 @@ describe("Red Team Inquisitor 1: Anti-Mock & Zero-Stubs Verification Suite", () 
 			globalThis.fetch = (async () => new Response(JSON.stringify({ error: "fail" }), { status: 500 })) as typeof fetch;
 			try {
 				const ok = await saveOrthodonticProtocolToApi({
-					protocol: { ...createDefaultOrthoProtocolState(), applianceCategory: "aligners" as const },
+					protocol: {
+						...createDefaultOrthoProtocolState(),
+						applianceCategory: "aligners" as const,
+						alignerTracking: {
+							...createDefaultOrthoProtocolState().alignerTracking,
+							issuedSetsCount: 2,
+							wearDaysPerStep: 14,
+							totalSteps: 24,
+						},
+					},
 					soapSummary: "SOAP",
 					skeletalClass: "class_1",
 					patientId: "pat-ortho-err",

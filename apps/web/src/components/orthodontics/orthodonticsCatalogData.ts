@@ -331,8 +331,8 @@ export function createDefaultOrthoProtocolState(): OrthoProtocolState {
 		trgValues: null,
 		alignerTracking: {
 			currentStep: 0,
-			totalSteps: 24,
-			wearDaysPerStep: 14,
+			totalSteps: 0,
+			wearDaysPerStep: 0,
 			issuedSetsCount: 0,
 			nextPlannedDate: "",
 			iprCompleted: false,

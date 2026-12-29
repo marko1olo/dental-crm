@@ -72,7 +72,7 @@ export function registerArchwireRoutes(app: FastifyInstance, prefix = "/api/orth
 
 			const adminProfile = toPlainRecord(patient.administrativeProfile);
 			const tz = await clinicTimeZone(orgId, tx);
-			const currentProgress = parseOrthoData(adminProfile.orthodonticProgress) ?? createInitialOrthoRecord({ timeZone: tz });
+			const currentProgress = parseOrthoData(adminProfile.orthodonticProgress, tz) ?? createInitialOrthoRecord({ timeZone: tz });
 
 			let upperArchwire = currentProgress.upperArchwire;
 			let lowerArchwire = currentProgress.lowerArchwire;
@@ -302,7 +302,7 @@ export function registerArchwireRoutes(app: FastifyInstance, prefix = "/api/orth
 
 			const adminProfile = toPlainRecord(patient.administrativeProfile);
 			const tz = await clinicTimeZone(orgId, tx);
-			const currentProgress = parseOrthoData(adminProfile.orthodonticProgress) ?? createInitialOrthoRecord({ timeZone: tz });
+			const currentProgress = parseOrthoData(adminProfile.orthodonticProgress, tz) ?? createInitialOrthoRecord({ timeZone: tz });
 			const updatedProgress: OrthodonticProgressRecord = {
 				...currentProgress,
 				lastActionDate: new Date().toISOString(),

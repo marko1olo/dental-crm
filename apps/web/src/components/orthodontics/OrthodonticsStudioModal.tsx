@@ -26,6 +26,7 @@ import { useModalOrchestratorStore } from "../../store/modalOrchestratorStore";
 import { showToast } from "../GlobalToast";
 import { DenteButton } from "../ui/DenteButton";
 import { copyToClinicClipboard } from "../ui/CopyableValue";
+import { countLabel } from "../../lib/russianPlural";
 
 export { formatOrthodonticPatientMemo, type OrthodonticPatientMemoParams } from "./orthodonticPatientMemo";
 
@@ -195,7 +196,10 @@ export const OrthodonticsStudioModal: React.FC<OrthodonticsStudioModalProps> = (
 
 	const handleAdvanceAlignerStep = useCallback(() => {
 		setProtocol((prev) => {
-			const nextStep = Math.min(prev.alignerTracking.currentStep + 1, prev.alignerTracking.totalSteps);
+			const nextRaw = prev.alignerTracking.currentStep + 1;
+			const nextStep = prev.alignerTracking.totalSteps > 0
+				? Math.min(nextRaw, prev.alignerTracking.totalSteps)
+				: nextRaw;
 			return { ...prev, alignerTracking: { ...prev.alignerTracking, currentStep: nextStep } };
 		});
 		setFeedbackToast("✓ Выдан следующий комплект кап");
@@ -357,7 +361,13 @@ export const OrthodonticsStudioModal: React.FC<OrthodonticsStudioModalProps> = (
 							<Activity className="w-4 h-4 text-[var(--primary)]" />
 							<span>
 								{protocol.applianceCategory === "aligners"
-									? `Элайнеры: шаг ${protocol.alignerTracking.currentStep} из ${protocol.alignerTracking.totalSteps}`
+									? protocol.alignerTracking.currentStep > 0 && protocol.alignerTracking.totalSteps > 0
+										? `Элайнеры: шаг ${protocol.alignerTracking.currentStep} из ${protocol.alignerTracking.totalSteps}`
+										: protocol.alignerTracking.totalSteps > 0
+											? `Элайнеры: план ${countLabel(protocol.alignerTracking.totalSteps, "каппа", "каппы", "капп")}, выдача не начата`
+											: protocol.alignerTracking.currentStep > 0
+												? `Элайнеры: шаг ${protocol.alignerTracking.currentStep}`
+												: "Элайнеры: план капп не задан"
 									: protocol.currentMonth > 0
 										? `Месяц ${protocol.currentMonth} из ${protocol.totalMonths} · визит через ${protocol.nextVisitWeeks} нед.`
 										: `Первичный этап · визит через ${protocol.nextVisitWeeks} нед.`}

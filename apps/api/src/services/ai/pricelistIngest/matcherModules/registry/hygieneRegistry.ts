@@ -16,13 +16,23 @@ export const HYGIENE_STATUTORY_REGISTRY: readonly StatutoryNomenclatureEntry[] =
 		defaultPriceRub: 4500,
 	},
 	{
-		code: "A16.07.020", title: "Удаление наддесневых и поддесневых зубных отложений ультразвуком",
+		code: "A22.07.002", title: "Ультразвуковое удаление наддесневых и поддесневых зубных отложений",
 		category: "hygiene", specialty: "hygienist",
 		primaryKeywords: [
-			/ультразвук/i, /скейлинг/i, /удаление.*камн/i,
+			/ультразвук/i, /уз[-\s]?скейлинг/i, /уз[-\s]?чистк/i, /скейлинг/i,
+			/ультразвуков.*удален.*отложен/i, /удаление.*наддеснев.*ультразвук/i, /удаление.*поддеснев.*ультразвук/i,
+		],
+		secondaryKeywords: [/пьезо/i, /скейлер/i],
+		defaultPriceRub: 3500,
+	},
+	{
+		code: "A16.07.020", title: "Удаление наддесневых и поддесневых зубных отложений",
+		category: "hygiene", specialty: "hygienist",
+		primaryKeywords: [
+			/ручн.*метод.*отложен/i, /удаление.*камн/i,
 			/зубн.*камен/i, /наддеснев.*отложен/i, /поддеснев.*отложен/i,
 		],
-		secondaryKeywords: [/пьезо/i, /кюрет/i],
+		secondaryKeywords: [/кюрет/i, /серп/i],
 		defaultPriceRub: 2500,
 	},
 	{

@@ -10,10 +10,15 @@ const orthoHelpersLog = createApiLogger("orthodonticsHelpers");
 
 /**
  * Парсит ортодонтические данные из профиля пациента.
- * DEF-ORTHO-09: Запрещена автоматическая подстановка 36 элайнеров брекет-пациентам и здоровым людям.
+ * DEF-ORTHO-09: Запрещена автоматическая подстановка 36/24 элайнеров, 14 дней или шага 1.
  * Если у пациента нет активного ортодонтического лечения, возвращает null.
+ * Контракт `timeZone`: вызывающий код обязан передавать реальную `clinicTimezone` организации;
+ * при отсутствии значения `resolveValidIanaTimeZone(undefined)` использует `DEFAULT_CLINIC_TIMEZONE`.
  */
-export function parseOrthoData(raw: unknown): OrthodonticProgressRecord | null {
+export function parseOrthoData(
+	raw: unknown,
+	timeZone?: string | null,
+): OrthodonticProgressRecord | null {
 	if (!raw) return null;
 
 	const parsed: Record<string, unknown> = {};
@@ -73,6 +78,13 @@ export function parseOrthoData(raw: unknown): OrthodonticProgressRecord | null {
 		return null;
 	}
 
+	const wearDaysNum = Number(parsed.wearDaysPerAligner);
+	const rawStartDate = parsed.startDate ?? parsed.start;
+	const resolvedStartDate =
+		typeof rawStartDate === "string" && rawStartDate.trim().length > 0
+			? rawStartDate.trim()
+			: todayDateKeyInTimeZone(resolveValidIanaTimeZone(timeZone));
+
 	return {
 		applianceId: parsed.applianceId ? String(parsed.applianceId) : undefined,
 		applianceName: parsed.applianceName ? String(parsed.applianceName) : undefined,
@@ -85,13 +97,11 @@ export function parseOrthoData(raw: unknown): OrthodonticProgressRecord | null {
 		selectedActionIds: Array.isArray(parsed.selectedActionIds)
 			? parsed.selectedActionIds.map(String)
 			: undefined,
-		currentAligner: hasAlignerSignals
-			? (Number.isFinite(currentAlignerNum) && currentAlignerNum > 0 ? currentAlignerNum : 1)
-			: undefined,
-		totalAligners: hasAlignerSignals
-			? (Number.isFinite(totalAlignersNum) && totalAlignersNum > 0 ? totalAlignersNum : 24)
-			: undefined,
-		startDate: String(parsed.startDate ?? parsed.start ?? todayDateKeyInTimeZone(resolveValidIanaTimeZone(undefined))),
+		currentAligner:
+			Number.isFinite(currentAlignerNum) && currentAlignerNum > 0 ? currentAlignerNum : undefined,
+		totalAligners:
+			Number.isFinite(totalAlignersNum) && totalAlignersNum > 0 ? totalAlignersNum : undefined,
+		startDate: resolvedStartDate,
 		currentStage: Number.isFinite(currentStage) && currentStage > 0 ? currentStage : 1,
 		stageTitle: parsed.stageTitle ? String(parsed.stageTitle) : "Диагностика и начало нивелирования",
 		archwire: parsed.archwire ? String(parsed.archwire) : undefined,
@@ -101,7 +111,8 @@ export function parseOrthoData(raw: unknown): OrthodonticProgressRecord | null {
 		lastActionDate: parsed.lastActionDate ? String(parsed.lastActionDate) : undefined,
 		lastActionSummary: parsed.lastActionSummary ? String(parsed.lastActionSummary) : undefined,
 		lastSoapSummary: parsed.lastSoapSummary ? String(parsed.lastSoapSummary) : undefined,
-		wearDaysPerAligner: hasAlignerSignals ? (Number(parsed.wearDaysPerAligner) || 14) : undefined,
+		wearDaysPerAligner:
+			Number.isFinite(wearDaysNum) && wearDaysNum > 0 ? wearDaysNum : undefined,
 		nextVisitRecommendedDate: parsed.nextVisitRecommendedDate ? String(parsed.nextVisitRecommendedDate) : undefined,
 		angleClass: parsed.angleClass ? String(parsed.angleClass) : undefined,
 		verticalBite: parsed.verticalBite ? String(parsed.verticalBite) : undefined,
@@ -121,14 +132,21 @@ export function createInitialOrthoRecord(params?: {
 	wearDaysPerAligner?: number | undefined;
 	timeZone?: string | null | undefined;
 }): OrthodonticProgressRecord {
-	const isAligners = params?.applianceCategory === "aligners" || Boolean(params?.totalAligners);
+	const totalAligners =
+		typeof params?.totalAligners === "number" && Number.isFinite(params.totalAligners) && params.totalAligners > 0
+			? params.totalAligners
+			: undefined;
+	const wearDaysPerAligner =
+		typeof params?.wearDaysPerAligner === "number" && Number.isFinite(params.wearDaysPerAligner) && params.wearDaysPerAligner > 0
+			? params.wearDaysPerAligner
+			: undefined;
 	return {
-		currentAligner: isAligners ? 1 : undefined,
-		totalAligners: isAligners ? (params?.totalAligners || 24) : undefined,
+		currentAligner: undefined,
+		totalAligners,
 		startDate: todayDateKeyInTimeZone(resolveValidIanaTimeZone(params?.timeZone)),
 		currentStage: 1,
 		stageTitle: "Диагностика и начало нивелирования",
-		wearDaysPerAligner: isAligners ? (params?.wearDaysPerAligner || 14) : undefined,
+		wearDaysPerAligner,
 	};
 }
 

@@ -542,13 +542,19 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 						onChange={(updater) => setProtocol((p) => ({ ...p, alignerTracking: updater(p.alignerTracking) }))}
 						onAdvanceStep={handleAdvanceAlignerStep}
 						onAddAligner={() => {
-							setProtocol((p) => ({
-								...p,
-								alignerTracking: {
-									...p.alignerTracking,
-									totalSteps: (p.alignerTracking.totalSteps || 24) + 2,
-								},
-							}));
+							setProtocol((p) => {
+								const baseTotal =
+									Number.isFinite(p.alignerTracking.totalSteps) && p.alignerTracking.totalSteps > 0
+										? Math.trunc(p.alignerTracking.totalSteps)
+										: 0;
+								return {
+									...p,
+									alignerTracking: {
+										...p.alignerTracking,
+										totalSteps: baseTotal + 2,
+									},
+								};
+							});
 						}}
 						totalSetupCostKopecks={totalSetupCostKopecks}
 					/>
@@ -558,9 +564,23 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 						verticalBite={protocol.verticalBite}
 						onVerticalBiteChange={(vb) => setProtocol((p) => ({ ...p, verticalBite: vb }))}
 						overjetMm={protocol.overjetMm}
-						onOverjetMmChange={(val) => setProtocol((p) => ({ ...p, overjetMm: val }))}
+						onOverjetMmChange={(val) => setProtocol((p) => {
+							if (val === null) {
+								const next = { ...p };
+								delete next.overjetMm;
+								return next;
+							}
+							return { ...p, overjetMm: val };
+						})}
 						overbitePercent={protocol.overbitePercent}
-						onOverbitePercentChange={(val) => setProtocol((p) => ({ ...p, overbitePercent: val }))}
+						onOverbitePercentChange={(val) => setProtocol((p) => {
+							if (val === null) {
+								const next = { ...p };
+								delete next.overbitePercent;
+								return next;
+							}
+							return { ...p, overbitePercent: val };
+						})}
 						anbDeg={getFiniteTrgValue(protocol.trgValues, "anb")}
 						onAnbDegChange={(val) => setProtocol((p) => {
 							if (val === null) {

@@ -117,7 +117,18 @@ describe("Nomenclature Matcher & Decomposed Modules Test Suite (6G Live SUT)", (
 
 	it("6. Registry alias parity, clinical keyword matcher & empty/unmatched fallback", () => {
 		assert.deepEqual(SERVICE_NOMENCLATURE_REGISTRY, ORDER_804N_STATUTORY_REGISTRY);
-		assert.equal(SERVICE_NOMENCLATURE_REGISTRY.length, 41);
+		assert.equal(SERVICE_NOMENCLATURE_REGISTRY.length, 43);
+
+		const usScaling = matchOrder804nNomenclature("Ультразвуковое удаление зубных отложений", "Ультразвуковое удаление зубных отложений");
+		assert.equal(usScaling.code804n, "A22.07.002");
+		const manualScaling = matchOrder804nNomenclature("Удаление наддесневых зубных отложений", "Удаление наддесневых зубных отложений");
+		assert.equal(manualScaling.code804n, "A16.07.020");
+		const extraction = matchOrder804nNomenclature("Удаление зуба 46 простое", "Удаление зуба 46 простое");
+		assert.equal(extraction.code804n, "A16.07.001");
+		const airFlowMatch = matchOrder804nNomenclature("Воздушно-абразивная обработка зубов Air-Flow", "Воздушно-абразивная обработка зубов Air-Flow");
+		assert.equal(airFlowMatch.code804n, "A16.07.051.001");
+		const complexHygiene = matchOrder804nNomenclature("Комплексная профессиональная гигиена полости рта", "Комплексная профессиональная гигиена полости рта");
+		assert.equal(complexHygiene.code804n, "A16.07.051");
 
 		const medFill = matchOrder804nNomenclature("Временное пломбирование канала гидроокисью кальция", "Временное пломбирование канала гидроокисью кальция");
 		assert.equal(medFill.code804n, "A16.07.030.003");

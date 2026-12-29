@@ -64,11 +64,31 @@ test("Statutory Catalogs Warmup & Offline Snapshot Suite (Order 804n, Pharmacolo
 		assert.strictEqual(wedgeDefect.category, "therapy");
 		assert.strictEqual(wedgeDefect.defaultPriceRub, 3800);
 
-		// Check Dentalia extract hygiene: ultrasound scaling (A16.07.051.001)
-		const usScaling = all804n.find((i) => i.code === "A16.07.051.001");
-		assert.ok(usScaling, "Should contain A16.07.051.001");
+		// Check statutory hygiene: ultrasonic scaling (A22.07.002) and air-abrasive prophylaxis (A16.07.051.001)
+		const usScaling = all804n.find((i) => i.code === "A22.07.002");
+		assert.ok(usScaling, "Should contain A22.07.002");
 		assert.strictEqual(usScaling.category, "hygiene");
-		assert.strictEqual(usScaling.defaultPriceRub, 3800);
+		assert.strictEqual(usScaling.defaultPriceRub, 3500);
+		assert.strictEqual(usScaling.defaultPriceKopecks, 350000);
+
+		const airAbrasive = all804n.find((i) => i.code === "A16.07.051.001");
+		assert.ok(airAbrasive, "Should contain A16.07.051.001");
+		assert.strictEqual(airAbrasive.category, "hygiene");
+		assert.strictEqual(airAbrasive.defaultPriceRub, 2500);
+		assert.match(airAbrasive.name, /воздушно-абразивн/i);
+
+		// Check orthopedics: A16.07.004 permanent crown and A16.07.004.002 temporary provisional crown
+		const permCrown = all804n.find((i) => i.code === "A16.07.004");
+		assert.ok(permCrown, "Should contain A16.07.004");
+		assert.match(permCrown.name, /коронкой постоянной/i);
+		const tempCrown = all804n.find((i) => i.code === "A16.07.004.002");
+		assert.ok(tempCrown, "Should contain A16.07.004.002");
+		assert.match(tempCrown.name, /временной провизорной коронки/i);
+		assert.strictEqual(tempCrown.defaultPriceRub, 2500);
+
+		// Check radiology: A06.07.003 contact intraoral radiography
+		const contactXray = all804n.find((i) => i.code === "A06.07.003");
+		assert.ok(contactXray && /контактная рентгенография/i.test(contactXray.name), "A06.07.003 must match official contact radiography wording");
 
 		// Check statutory 804n semantics: A16.07.030.003 = temporary medicated fill, A16.07.008.003 = perforation closure, A16.07.091 = temp filling removal, A16.07.053 = fixed prosthesis removal
 		const tempFill = all804n.find((i) => i.code === "A16.07.030.003");

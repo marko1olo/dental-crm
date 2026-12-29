@@ -426,7 +426,7 @@ export async function registerMaxRoutes(app: FastifyInstance): Promise<void> {
 					channel: "max",
 					connected: false,
 					detail:
-						"MAX пока не подключён. Укажите идентификатор и ключ доступа бота из личного кабинета для бизнеса MAX.",
+						"MAX пока не подключён. Укажите идентификатор и ключ доступа из кабинета MAX для бизнеса.",
 				};
 			}
 

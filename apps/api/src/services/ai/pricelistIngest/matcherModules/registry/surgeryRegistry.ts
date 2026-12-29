@@ -9,7 +9,7 @@ export const SURGERY_STATUTORY_REGISTRY: readonly StatutoryNomenclatureEntry[] =
 	{
 		code: "A16.07.001", title: "Удаление зуба", category: "surgery", specialty: "surgeon",
 		primaryKeywords: [
-			/удалени.*зуб/i, /экстракц.*зуб/i, /удаление.*постоянн.*зуб/i,
+			/^(?!.*(?:отложен|камн|налет|налёт)).*удалени.*зуб/i, /экстракц.*зуб/i, /удаление.*постоянн.*зуб/i,
 			/удаление.*корн/i, /удаление.*сложн/i, /простое.*удаление/i,
 		],
 		secondaryKeywords: [/щипцы/i, /элеватор/i, /люксатор/i, /альвеол/i],
