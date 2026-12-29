@@ -40,7 +40,28 @@ import { useDocumentsStudioModel } from "../components/documents/hooks/useDocume
 import { useWarrantyCertificateBuild } from "../components/warranty/warrantyPassport/hooks/useWarrantyCertificateBuild";
 import { generatePatientTaxCertificate1151156 } from "../components/portal/patientCabinet/documents/documentsTaxCertificate";
 import type { PatientPersonalCabinetData } from "../components/portal/patientCabinet/patientCabinetEngine";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { RadiologyModule } from "../components/radiology/RadiologyModule";
+import { OdontogramPrintHeader } from "../components/odontogram/print/OdontogramPrintHeader";
+import { useSurgeryHubState } from "../components/surgery/useSurgeryHubState";
+import { validateDentalMedicalCard043U } from "../documentValidators/clinicalFormValidators";
+import { CrossOrgEmrConsentsCard } from "../features/network-hq/CrossOrgEmrConsentsCard";
+import { InterBranchClearingPanel } from "../features/network-hq/InterBranchClearingPanel";
+import { NetworkStockTransfersTab } from "../features/network-hq/NetworkStockTransfersTab";
+import { VisiographPacsWatcherService } from "../services/hardware/visiographPacsWatcher";
+import { resolvePortalClinicSlug } from "../services/pwa/patientPushService";
+import { getCopilotDeviceId } from "../services/sync/copilotCrossDeviceSync";
+import { PayrollChecksTable } from "../views/financeView/payrollTabModules/PayrollChecksTable";
+import { useFinanceTransactionsData } from "../views/financeView/hooks/useFinanceTransactionsData";
+import { openPrintableActApi } from "../components/settings/migrationModules/migrationWizardApi";
+import {
+	downloadJudicialDossierZip,
+	exportTaxSubmissionTksZip,
+} from "../features/medlegal/medlegalApi";
+import {
+	clinicQueryKeys,
+	resolveActiveClinicQueryOrgId,
+} from "../lib/query/clinicQueryKeys";
 
 const UUID_V7_A = "01a21400-0000-7000-8000-00000000aa11";
 const UUID_V7_B = "01a21400-0000-7000-8000-00000000bb22";
@@ -609,5 +630,350 @@ describe("ROT-037 — 2-UUIDv7 Same-Prefix Short Entity Code Regression Suite", 
 
 		const paidTx = processSbpPayment(baseInvoice, "tx-98241");
 		assert.equal(paidTx.fiscalReceiptNumber, "ФД-098241");
+	});
+
+	it("covers remaining web UI, network-hq, finance, hardware, pwa, copilot deviceId, and download filenames with same-ms UUIDv7 IDs", async () => {
+		const year = getClinicTodayYmd("Europe/Moscow").slice(0, 4);
+
+		// 1. OdontogramPrintHeader
+		const printA = renderToStaticMarkup(
+			<OdontogramPrintHeader
+				isPediatricMode={false}
+				activePatient={{ id: UUID_V7_A, fullName: "Тест А" }}
+			/>,
+		);
+		const printB = renderToStaticMarkup(
+			<OdontogramPrintHeader
+				isPediatricMode={false}
+				activePatient={{ id: UUID_V7_B, fullName: "Тест Б" }}
+			/>,
+		);
+		const printWs = renderToStaticMarkup(
+			<OdontogramPrintHeader
+				isPediatricMode={false}
+				activePatient={{ id: "   ", fullName: "Тест П" }}
+			/>,
+		);
+		assert.ok(printA.includes("№ Медкарты: 0000AA11"));
+		assert.ok(printB.includes("№ Медкарты: 0000BB22"));
+		assert.equal(printA.includes("01a21400"), false);
+		assert.ok(printWs.includes("№ Медкарты: —"));
+
+		// 2. useSurgeryHubState
+		const surgeryNames: string[] = [];
+		function SurgeryNameProbe({ patientId }: { readonly patientId: string }) {
+			const state = useSurgeryHubState({
+				isOpen: false,
+				onClose: () => {},
+				patientId,
+			});
+			surgeryNames.push(state.effectivePatient.name);
+			return null;
+		}
+		renderToStaticMarkup(<SurgeryNameProbe patientId={UUID_V7_A} />);
+		renderToStaticMarkup(<SurgeryNameProbe patientId={UUID_V7_B} />);
+		assert.deepEqual(surgeryNames, ["Пациент (0000AA11)", "Пациент (0000BB22)"]);
+
+		// 3. validateDentalMedicalCard043U (same-ms UUIDv7 card tokens + no phantom "PATIENT" on blank id)
+		const seenCardNumbers: string[] = [];
+		const makeValidatorState = (patientId: string) => ({
+			clinicProfileDraft: { clinicName: "Тест Клиника", legalName: "ООО Тест" },
+			documentPatient: { id: patientId, fullName: "Тест Пациент" },
+			recordExtractPeriodEnd: "2026-12-20",
+			recordExtractComplaintAndAnamnesisValue: () => "Жалобы на осмотре",
+			recordExtractObjectiveStatusValue: () => "Слизистая розовая",
+			recordExtractDiagnosisValue: () => "Z01.2",
+			recordExtractTreatmentProvidedValue: () => "Осмотр",
+			recordExtractDoctorFullName: "Врач Тест",
+			activeDoctor: { fullName: "Врач Тест" },
+			requiredDocumentField: (val: string | null | undefined, label: string) => {
+				if (label === "медкарта приёма, номер медицинской карты") {
+					seenCardNumbers.push(String(val ?? ""));
+				}
+				return String(val ?? "").trim() ? null : `Заполните поле: ${label}.`;
+			},
+		});
+		assert.equal(validateDentalMedicalCard043U(makeValidatorState(UUID_V7_A)), null);
+		assert.equal(validateDentalMedicalCard043U(makeValidatorState(UUID_V7_B)), null);
+		assert.deepEqual(seenCardNumbers, [`МК-${year}-0000AA11`, `МК-${year}-0000BB22`]);
+		const blankIdResult = validateDentalMedicalCard043U(makeValidatorState("   "));
+		assert.equal(blankIdResult, "Заполните поле: медкарта приёма, номер медицинской карты.");
+
+		// 4. VisiographPacsWatcherService.handleWebSocketImagingIngested
+		const rvgEvA = VisiographPacsWatcherService.handleWebSocketImagingIngested({
+			modality: "rvg",
+			studyId: UUID_V7_A,
+		});
+		const rvgEvB = VisiographPacsWatcherService.handleWebSocketImagingIngested({
+			modality: "rvg",
+			studyId: UUID_V7_B,
+		});
+		assert.equal(rvgEvA?.fileName, "Снимок визиографа 0000AA11.dcm");
+		assert.equal(rvgEvB?.fileName, "Снимок визиографа 0000BB22.dcm");
+
+		// 5. resolvePortalClinicSlug
+		assert.equal(resolvePortalClinicSlug({ organizationId: UUID_V7_A }), "clinic-0000aa11");
+		assert.equal(resolvePortalClinicSlug({ organizationId: UUID_V7_B }), "clinic-0000bb22");
+
+		// 6. PayrollChecksTable
+		const payrollHtml = renderToStaticMarkup(
+			<PayrollChecksTable
+				commissionPercent={30}
+				services={[
+					{
+						id: UUID_V7_A,
+						dateIso: "2026-12-20",
+						patientName: "Пациент А",
+						medicalCardNumber: "МК-1",
+						serviceNameRu: "Осмотр",
+						grossRevenueKop: 100000,
+						labCostKop: 0,
+						materialCostKop: 0,
+						isPaid: true,
+					},
+					{
+						id: UUID_V7_B,
+						dateIso: "2026-12-20",
+						patientName: "Пациент Б",
+						medicalCardNumber: "МК-2",
+						serviceNameRu: "Гигиена",
+						grossRevenueKop: 200000,
+						labCostKop: 0,
+						materialCostKop: 0,
+						isPaid: true,
+					},
+				]}
+			/>,
+		);
+		assert.ok(payrollHtml.includes("00AA11"));
+		assert.ok(payrollHtml.includes("00BB22"));
+		assert.equal(payrollHtml.includes("01a214"), false);
+
+		// 7. useFinanceTransactionsData (String(p.id).slice(0, 8) regression)
+		let capturedReceipts: string[] = [];
+		const makePaymentFixture = (id: string, amountRub: number) => ({
+			id,
+			organizationId: "org-1",
+			patientId: id,
+			invoiceId: id,
+			amountRub,
+			amountKopecks: amountRub * 100,
+			method: "card" as const,
+			paidAt: "2026-12-20T10:00:00.000Z",
+			createdAt: "2026-12-20T10:00:00.000Z",
+		});
+		function FinanceTxProbe() {
+			const res = useFinanceTransactionsData({
+				activePayments: [
+					makePaymentFixture(UUID_V7_A, 1000),
+					makePaymentFixture(UUID_V7_B, 2000),
+				],
+				activeTreatmentPlanItems: [],
+				activeTreatmentPlanScenarios: [],
+				clinicalRuleEvaluations: [],
+				clinicalRuleSummary: {
+					activeRules: 0,
+					evaluatedRules: 0,
+					unresolved: 0,
+					blockers: 0,
+					warnings: 0,
+					requiredServices: 0,
+					coveredRules: 0,
+				},
+			});
+			capturedReceipts = res.taxDeductionPayments.map((p) => p.receiptNumber);
+			return null;
+		}
+		renderToStaticMarkup(<FinanceTxProbe />);
+		assert.deepEqual(capturedReceipts, ["0000AA11", "0000BB22"]);
+
+		// 8. network-hq components (CrossOrgEmrConsentsCard, InterBranchClearingPanel, NetworkStockTransfersTab)
+		const prevAppState = useAppStore.getState();
+		const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+		const orgId = resolveActiveClinicQueryOrgId();
+		try {
+			useAppStore.setState({
+				dashboard: {
+					clinicSettings: { profile: { mode: "network_clinic" } },
+					patients: [],
+				} as typeof prevAppState.dashboard,
+			});
+			qc.setQueryData(clinicQueryKeys.network.branches(orgId), [
+				{ id: "br-1", name: "Филиал 1", chairCount: 2, legalInn: null },
+				{ id: "br-2", name: "Филиал 2", chairCount: 2, legalInn: null },
+			]);
+			qc.setQueryData(clinicQueryKeys.network.franchiseLinks(orgId), {
+				items: [
+					{
+						id: "fl-1",
+						franchisorOrganizationId: orgId,
+						franchiseeOrganizationId: UUID_V7_A,
+						royaltyRateBps: 500,
+						allowCrossOrgEmrWithConsent: true,
+						status: "active",
+					},
+				],
+			});
+			const consentHtmlA = renderToStaticMarkup(
+				<QueryClientProvider client={qc}>
+					<CrossOrgEmrConsentsCard patientId={UUID_V7_A} forceVisible />
+				</QueryClientProvider>,
+			);
+			qc.setQueryData(clinicQueryKeys.network.franchiseLinks(orgId), {
+				items: [
+					{
+						id: "fl-2",
+						franchisorOrganizationId: orgId,
+						franchiseeOrganizationId: UUID_V7_B,
+						royaltyRateBps: 700,
+						allowCrossOrgEmrWithConsent: true,
+						status: "active",
+					},
+				],
+			});
+			const consentHtmlB = renderToStaticMarkup(
+				<QueryClientProvider client={qc}>
+					<CrossOrgEmrConsentsCard patientId={UUID_V7_B} forceVisible />
+				</QueryClientProvider>,
+			);
+			assert.ok(consentHtmlA.includes("Партнёр (0000AA11)"));
+			assert.ok(consentHtmlB.includes("Партнёр (0000BB22)"));
+			assert.equal(consentHtmlA.includes("01a21400"), false);
+			assert.equal(consentHtmlB.includes("01a21400"), false);
+
+			qc.setQueryData(clinicQueryKeys.network.clearing(orgId, { clinicId: null, patientId: undefined }), {
+				items: [
+					{
+						id: "cl-1",
+						fromClinicId: UUID_V7_A,
+						toClinicId: UUID_V7_B,
+						kind: "advance_transfer",
+						amountKopecks: 500000,
+						status: "settled",
+						createdAt: "2026-12-20T10:00:00.000Z",
+					},
+				],
+			});
+			const clearingHtml = renderToStaticMarkup(
+				<QueryClientProvider client={qc}>
+					<InterBranchClearingPanel forceVisible />
+				</QueryClientProvider>,
+			);
+			assert.ok(clearingHtml.includes("0000AA11"));
+			assert.ok(clearingHtml.includes("0000BB22"));
+			assert.equal(clearingHtml.includes("01a21400"), false);
+
+			qc.setQueryData(clinicQueryKeys.network.stockTransfers(orgId, { clinicId: null, status: "all" }), {
+				items: [
+					{
+						id: "tr-1",
+						fromClinicId: UUID_V7_A,
+						toClinicId: UUID_V7_B,
+						status: "draft",
+						items: [
+							{
+								id: "it-1",
+								inventoryItemId: UUID_V7_A,
+								qtyDispatched: 2,
+								qtyReceived: null,
+								unitCostKopecks: 150000,
+							},
+							{
+								id: "it-2",
+								inventoryItemId: UUID_V7_B,
+								qtyDispatched: 3,
+								qtyReceived: null,
+								unitCostKopecks: 250000,
+							},
+						],
+					},
+				],
+			});
+			const transfersHtml = renderToStaticMarkup(
+				<QueryClientProvider client={qc}>
+					<NetworkStockTransfersTab inventoryItems={[]} />
+				</QueryClientProvider>,
+			);
+			assert.ok(transfersHtml.includes("Позиция 0000AA11"));
+			assert.ok(transfersHtml.includes("Позиция 0000BB22"));
+			assert.ok(transfersHtml.includes("0000AA11"));
+			assert.ok(transfersHtml.includes("0000BB22"));
+			assert.equal(transfersHtml.includes("01a21400"), false);
+		} finally {
+			qc.clear();
+			useAppStore.setState({ dashboard: prevAppState.dashboard });
+		}
+
+		// 9. getCopilotDeviceId (trailing 12 hex rand_b chars, no UUIDv7 timestamp prefix)
+		const deviceId = getCopilotDeviceId();
+		assert.match(deviceId, /^dev_[0-9a-f]{12}$/);
+
+		// 10. Download filenames for medlegalApi & migrationWizardApi
+		const originalFetch = globalThis.fetch;
+		const originalDocument = Reflect.get(globalThis, "document");
+		const originalWindow = Reflect.get(globalThis, "window");
+		const originalCreateObjectUrl = URL.createObjectURL;
+		const originalRevokeObjectUrl = URL.revokeObjectURL;
+		const downloads: string[] = [];
+		try {
+			URL.createObjectURL = () => "blob:rot037-test";
+			URL.revokeObjectURL = () => {};
+			Reflect.set(globalThis, "window", {
+				open: () => null,
+				setTimeout: () => 0,
+			});
+			Reflect.set(globalThis, "document", {
+				createElement: () => {
+					const el = {
+						href: "",
+						download: "",
+						rel: "",
+						click() {
+							downloads.push(this.download);
+						},
+					};
+					return el;
+				},
+				body: {
+					appendChild: () => {},
+					removeChild: () => {},
+				},
+			});
+			globalThis.fetch = async (input) => {
+				const url = String(input);
+				if (url.includes("reconciliation.html")) {
+					return new Response("<html>ok</html>", {
+						status: 200,
+						headers: { "Content-Type": "text/html" },
+					});
+				}
+				return new Response(new Blob(["PK\u0003\u0004"], { type: "application/zip" }), {
+					status: 200,
+					headers: { "Content-Type": "application/zip" },
+				});
+			};
+
+			await downloadJudicialDossierZip(UUID_V7_A);
+			await downloadJudicialDossierZip(UUID_V7_B);
+			await exportTaxSubmissionTksZip(UUID_V7_A);
+			await exportTaxSubmissionTksZip(UUID_V7_B);
+			await openPrintableActApi(UUID_V7_A);
+			await openPrintableActApi(UUID_V7_B);
+
+			assert.deepEqual(downloads, [
+				"judicial-dossier-0000AA11.zip",
+				"judicial-dossier-0000BB22.zip",
+				"tax-deduction-0000AA11.zip",
+				"tax-deduction-0000BB22.zip",
+				"akt-sverki-0000AA11.html",
+				"akt-sverki-0000BB22.html",
+			]);
+		} finally {
+			globalThis.fetch = originalFetch;
+			URL.createObjectURL = originalCreateObjectUrl;
+			URL.revokeObjectURL = originalRevokeObjectUrl;
+			Reflect.set(globalThis, "document", originalDocument);
+			Reflect.set(globalThis, "window", originalWindow);
+		}
 	});
 });

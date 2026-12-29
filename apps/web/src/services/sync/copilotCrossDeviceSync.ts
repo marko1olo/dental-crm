@@ -14,6 +14,7 @@ import {
 	HybridLogicalClock,
 	applyCopilotSyncEvent,
 	copilotSyncEventSchema,
+	formatShortEntityCode,
 	generateUuidV7,
 	normalizeLegacyRuntimeMode,
 	reduceCopilotEventLog,
@@ -140,7 +141,7 @@ export function getCopilotDeviceId(): string {
 		cachedDeviceId = existing;
 		return existing;
 	}
-	const created = `dev_${generateUuidV7().slice(0, 18)}`;
+	const created = `dev_${formatShortEntityCode(generateUuidV7(), 12).toLowerCase()}`;
 	safeLocalStorageSetItem(DEVICE_ID_STORAGE_KEY, created);
 	cachedDeviceId = created;
 	return created;

@@ -7,6 +7,7 @@ import {
 	createOrthodonticHandoverActBodySchema,
 	createWarrantyClaimBodySchema,
 	evaluateWarrantyMissBodySchema,
+	formatShortEntityCode,
 	formalResponseBodySchema,
 	issueEmkCopyRequestBodySchema,
 	medicalExtractIssueBodySchema,
@@ -512,7 +513,7 @@ export async function registerL3MedLegalRoutes(
 				return reply
 					.header(
 						"Content-Disposition",
-						`attachment; filename="judicial-dossier-${dossier.id.slice(0, 8)}.zip"`,
+						`attachment; filename="judicial-dossier-${formatShortEntityCode(dossier.id, 8)}.zip"`,
 					)
 					.header("X-Dossier-Sha256", dossier.zipSha256)
 					.type("application/zip")

@@ -10,6 +10,7 @@
  * - Local-first zero-latency workflow: doctor sees the X-ray on screen within milliseconds!
  */
 
+import { formatShortEntityCode } from "@dental/shared";
 import {
 	isDesktopApp,
 	subscribeDesktopDicomFiles,
@@ -259,7 +260,7 @@ export class VisiographPacsWatcherService {
 		const fileUrl = buildImagingStudyFileUrl(studyId);
 		const patientId = typeof payload.patientId === "string" ? payload.patientId : this.activeConfig.activePatientId;
 		const patientName = typeof payload.patientFullName === "string" ? payload.patientFullName : undefined;
-		const title = typeof payload.title === "string" ? payload.title : `Снимок визиографа ${studyId.slice(0, 8)}`;
+		const title = typeof payload.title === "string" ? payload.title : `Снимок визиографа ${formatShortEntityCode(studyId, 8)}`;
 		const toothCode = typeof payload.toothCode === "string" ? payload.toothCode : undefined;
 
 		return this.dispatchScanEvent({

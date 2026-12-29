@@ -1,4 +1,5 @@
 import {
+	formatShortEntityCode,
 	generateUuidV7,
 	type DisputeBasisCode,
 	type DisputeDomainId,
@@ -992,7 +993,7 @@ export async function downloadJudicialDossierZip(dossierId: string): Promise<voi
 		);
 	}
 	const blob = await res.blob();
-	triggerBrowserBlobDownload(blob, `judicial-dossier-${dossierId.slice(0, 8)}.zip`);
+	triggerBrowserBlobDownload(blob, `judicial-dossier-${formatShortEntityCode(dossierId, 8)}.zip`);
 }
 
 // ── L4: Tax Deductions Batch, TKS Export & Corrections ───────────────────────
@@ -1137,7 +1138,7 @@ export async function exportTaxSubmissionTksZip(
 		"Не удалось сформировать архив для отправки в налоговую.",
 	);
 	const blob = await res.blob();
-	triggerBrowserBlobDownload(blob, `tax-deduction-${submissionId.slice(0, 8)}.zip`);
+	triggerBrowserBlobDownload(blob, `tax-deduction-${formatShortEntityCode(submissionId, 8)}.zip`);
 }
 
 // ── L5: Regulatory SLA Monitor & Medication Labeling Queue ───────────────────

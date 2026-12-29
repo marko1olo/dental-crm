@@ -10,7 +10,7 @@
 
 import React, { useMemo, useState } from "react";
 import { AlertTriangle, ArrowRightLeft, RefreshCw, ShieldCheck } from "lucide-react";
-import { formatClinicDateTime, formatKopecksRu, rublesToKopecks } from "@dental/shared";
+import { formatClinicDateTime, formatKopecksRu, formatShortEntityCode, rublesToKopecks } from "@dental/shared";
 import {
 	DenteBadge,
 	DenteButton,
@@ -316,9 +316,9 @@ export const InterBranchClearingPanel: React.FC<InterBranchClearingPanelProps> =
 			render: (row) => (
 				<div className="text-xs">
 					<div className="font-medium text-[var(--ink)]">
-						{branchNameMap.get(row.fromClinicId) ?? row.fromClinicId.slice(0, 8)}{" "}
+						{branchNameMap.get(row.fromClinicId) ?? formatShortEntityCode(row.fromClinicId, 8)}{" "}
 						в{" "}
-						{branchNameMap.get(row.toClinicId) ?? row.toClinicId.slice(0, 8)}
+						{branchNameMap.get(row.toClinicId) ?? formatShortEntityCode(row.toClinicId, 8)}
 					</div>
 					<div className="text-[var(--ink-muted)]">
 						{CLEARING_KIND_LABELS[row.kind] ?? row.kind}

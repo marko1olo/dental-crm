@@ -2,6 +2,7 @@ import { z } from "zod";
 import {
 	ApkBuildStatusSchema,
 	CLINIC_SLUG_REGEX,
+	formatShortEntityCode,
 	generateUuidV7,
 } from "@dental/shared";
 import {
@@ -127,8 +128,9 @@ export function resolvePortalClinicSlug(params: {
 	}
 
 	const orgId = (params.organizationId ?? "").trim();
-	if (orgId.length >= 8) {
-		const candidate = `clinic-${orgId.slice(0, 8).toLowerCase()}`;
+	const orgCode = formatShortEntityCode(orgId, 8).toLowerCase();
+	if (orgId.length >= 8 && orgCode.length > 0) {
+		const candidate = `clinic-${orgCode}`;
 		if (CLINIC_SLUG_REGEX.test(candidate)) {
 			return candidate;
 		}

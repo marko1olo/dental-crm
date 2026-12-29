@@ -3,6 +3,7 @@
  * Атомарная батч-имплантация, живой выбор пациента/врача из API, Zero-Leak Draft (Мандаты 8e, 8z, 8bo, 8zq).
  */
 
+import { formatShortEntityCode } from "@dental/shared";
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { flushSync } from "react-dom";
 import {
@@ -162,7 +163,10 @@ export function useSurgeryHubState(params: UseSurgeryHubStateParams) {
 			const boundId = targetId || storePatientId?.trim() || "";
 			return { id: boundId, name: storePatientCore.fullName.trim(), isBound: Boolean(boundId) };
 		}
-		if (targetId) return { id: targetId, name: `Пациент (${targetId.slice(0, 8)})`, isBound: true };
+		if (targetId) {
+			const shortPatientCode = formatShortEntityCode(targetId, 8);
+			return { id: targetId, name: shortPatientCode ? `Пациент (${shortPatientCode})` : "Пациент", isBound: true };
+		}
 		return { id: "", name: "Пациент не выбран", isBound: false };
 	}, [manualPatient, propPatientName, propPatientId, storePatientId, appDashboard, storePatientCore]);
 

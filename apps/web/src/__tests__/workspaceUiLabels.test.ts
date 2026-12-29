@@ -169,10 +169,18 @@ describe("workspaceUiLabels functions", () => {
 			);
 		});
 
-		it("falls back to 8-char id if neither structured parts nor fiscalReceiptNumber are present", () => {
+		it("falls back to trailing 8-char uppercase id if neither structured parts nor fiscalReceiptNumber are present", () => {
 			assert.strictEqual(
 				paymentFiscalReceiptLabelForUi({ id: "1234567890abcdef" }),
-				"12345678",
+				"90ABCDEF",
+			);
+			const uuidA = "01a21400-0000-7000-8000-00000000aa11";
+			const uuidB = "01a21400-0000-7000-8000-00000000bb22";
+			assert.strictEqual(paymentFiscalReceiptLabelForUi({ id: uuidA }), "0000AA11");
+			assert.strictEqual(paymentFiscalReceiptLabelForUi({ id: uuidB }), "0000BB22");
+			assert.notStrictEqual(
+				paymentFiscalReceiptLabelForUi({ id: uuidA }),
+				paymentFiscalReceiptLabelForUi({ id: uuidB }),
 			);
 		});
 

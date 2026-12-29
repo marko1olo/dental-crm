@@ -3,6 +3,7 @@ import { z } from "zod";
 import {
 	MigrationDualSourceMergeInputSchema,
 	MigrationMediaBackfillCreateInputSchema,
+	formatShortEntityCode,
 } from "@dental/shared";
 import {
 	defineStreamRoute,
@@ -141,7 +142,7 @@ export async function registerMigrationM7Routes(app: FastifyInstance): Promise<v
 					.header("Content-Type", "application/pdf")
 					.header(
 						"Content-Disposition",
-						`attachment; filename="dente-revenue-audit-${params.bundleId.slice(0, 8)}.pdf"`,
+						`attachment; filename="dente-revenue-audit-${formatShortEntityCode(params.bundleId, 8)}.pdf"`,
 					)
 					.send(pdfBuffer);
 			} catch (err) {

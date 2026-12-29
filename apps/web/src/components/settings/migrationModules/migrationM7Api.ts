@@ -19,6 +19,7 @@ import {
 	MigrationSourceMergeSummarySchema,
 	type TrojanRevenueAuditReport,
 	TrojanRevenueAuditReportSchema,
+	formatShortEntityCode,
 	migrationBundleSummarySchema,
 } from "@dental/shared";
 import { z } from "zod";
@@ -123,7 +124,7 @@ export async function downloadTrojanRevenueAuditPdfApi(
 		{ useResolveApiUrl: true },
 		"Не удалось скачать отчёт аудита выручки",
 	);
-	const filename = `dente-revenue-audit-${bundleId.slice(0, 8)}.pdf`;
+	const filename = `dente-revenue-audit-${formatShortEntityCode(bundleId, 8)}.pdf`;
 	await triggerBrowserBlobDownload(blob, filename);
 	return { filename, byteLength };
 }

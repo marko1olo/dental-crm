@@ -10,6 +10,7 @@ import {
 	type DenteBackupPayload,
 	createDatabaseSnapshot,
 	createEncryptedDenteBackup,
+	formatShortEntityCode,
 	validateDenteBackupContainer,
 } from "@dental/shared";
 import { logger } from "../../../utils/logger";
@@ -313,7 +314,8 @@ export async function exportOfflineClinicBackup(
 	}
 
 	const dateIso = new Date().toISOString().replace(/[:.]/g, "-");
-	const orgPart = orgId ? `_${orgId.substring(0, 8)}` : "";
+	const orgCode = formatShortEntityCode(orgId, 8).toLowerCase();
+	const orgPart = orgCode ? `_${orgCode}` : "";
 	const filename = options?.filename || `dente_vault_backup_${dateIso}${orgPart}.dente`;
 
 	let savedDirectly = false;

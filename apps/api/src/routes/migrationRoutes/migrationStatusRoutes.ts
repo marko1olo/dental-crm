@@ -4,7 +4,7 @@
  * Status, listing, quarantine, and reconciliation report routes for Migration.
  */
 
-import { kopecksToRubles } from "@dental/shared";
+import { formatShortEntityCode, kopecksToRubles } from "@dental/shared";
 import { and, desc, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
@@ -179,7 +179,7 @@ export async function registerMigrationStatusRoutes(app: FastifyInstance) {
 			reply.header("Content-Type", "text/csv; charset=utf-8");
 			reply.header(
 				"Content-Disposition",
-				`attachment; filename="reconciliation-${run.id.slice(0, 8)}.csv"`,
+				`attachment; filename="reconciliation-${formatShortEntityCode(run.id, 8)}.csv"`,
 			);
 			return reply.send(`\uFEFF${csv}`);
 		},

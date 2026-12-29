@@ -290,8 +290,13 @@ describe("Omni-Migrator 2.0 M7 Revenue Audit, Merge & Media Backfill 6G Suite", 
 		assert.equal(generated.totalFrozenRevenueKopecks, 22000000);
 
 		const pdfInfo = await downloadTrojanRevenueAuditPdfApi(BUNDLE_1_ID);
-		assert.equal(pdfInfo.filename, `dente-revenue-audit-${BUNDLE_1_ID.slice(0, 8)}.pdf`);
+		assert.equal(pdfInfo.filename, "dente-revenue-audit-00000001.pdf");
+		assert.equal(pdfInfo.filename.includes("0195a000"), false);
 		assert.ok(pdfInfo.byteLength > 10);
+
+		const pdfInfo2 = await downloadTrojanRevenueAuditPdfApi(BUNDLE_2_ID);
+		assert.equal(pdfInfo2.filename, "dente-revenue-audit-00000002.pdf");
+		assert.notEqual(pdfInfo.filename, pdfInfo2.filename);
 
 		const merge = await mergeSecondaryBundleApi(BUNDLE_1_ID, {
 			secondaryBundleId: BUNDLE_2_ID,

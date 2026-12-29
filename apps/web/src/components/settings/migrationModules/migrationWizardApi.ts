@@ -24,6 +24,7 @@ import {
 	bundleQuarantineListResponseSchema,
 	bundleQuarantineResolveResponseSchema,
 	bundleReconciliationResponseSchema,
+	formatShortEntityCode,
 	migrationBundleDetailResponseSchema,
 	migrationBundleSummarySchema,
 	migrationDeltaWatermarkSummarySchema,
@@ -505,7 +506,7 @@ export async function openPrintableActApi(bundleId: string): Promise<void> {
 	if (!opened) {
 		const link = document.createElement("a");
 		link.href = url;
-		link.download = `akt-sverki-${bundleId.slice(0, 8)}.html`;
+		link.download = `akt-sverki-${formatShortEntityCode(bundleId, 8)}.html`;
 		link.click();
 	}
 	window.setTimeout(() => {

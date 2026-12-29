@@ -1,3 +1,4 @@
+import { formatShortEntityCode } from "@dental/shared";
 import type {
 	AiRecognitionTarget,
 	Appointment,
@@ -161,7 +162,7 @@ export function paymentFiscalReceiptLabelForUi(
 		.filter(Boolean)
 		.join("; ");
 	return (
-		structured || payment.fiscalReceiptNumber?.trim() || payment.id.slice(0, 8)
+		structured || payment.fiscalReceiptNumber?.trim() || formatShortEntityCode(payment.id, 8)
 	);
 }
 

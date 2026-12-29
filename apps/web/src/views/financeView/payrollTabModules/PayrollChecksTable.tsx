@@ -1,5 +1,6 @@
 import React, { useMemo } from "react";
 import { Receipt } from "lucide-react";
+import { formatShortEntityCode } from "@dental/shared";
 import { calculateDoctorCommissionKopecks, type DoctorCompletedServiceItem } from "@dental/shared/payroll";
 import {
 	DenteEmptyState,
@@ -88,7 +89,7 @@ export function PayrollChecksTable({
 				align: "center",
 				render: ({ item }) => (
 					<span className="font-mono text-[var(--ink-muted)]">
-						{item.receiptNumber || item.id.slice(0, 6)}
+						{item.receiptNumber || formatShortEntityCode(item.id, 6)}
 					</span>
 				),
 			},
@@ -184,7 +185,7 @@ export function PayrollChecksTable({
 						<div className="flex flex-wrap items-center justify-between gap-1 pt-2 border-t border-[var(--line)] text-xs">
 							<div className="flex items-center gap-1.5 text-[var(--ink-muted)]">
 								<span className="font-mono">{item.dateIso}</span>
-								<span>· Чек №{item.receiptNumber || item.id.slice(0, 6)}</span>
+								<span>· Чек №{item.receiptNumber || formatShortEntityCode(item.id, 6)}</span>
 							</div>
 							<div className="flex items-center gap-2 text-xs">
 								<span className="inline-flex items-center gap-1 text-[var(--ink)] font-semibold">

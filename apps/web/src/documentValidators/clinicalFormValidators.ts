@@ -1,3 +1,4 @@
+import { formatShortEntityCode } from "@dental/shared";
 import { DEFAULT_CLINIC_TIMEZONE, getClinicYear } from "@dental/shared/time/clinicTime";
 import { resolveDocumentState } from "../documentLogic/documentStateHydrator";
 import { requiredDocumentField as defaultRequiredDocumentField } from "./regexRules";
@@ -373,13 +374,12 @@ export function validateDentalMedicalCard043U(
 		clinicProfileDraft?.legalName?.trim() ||
 		clinicProfileDraft?.clinicName?.trim() ||
 		"";
-	const patientToken =
-		documentPatient?.id?.slice(0, 8).toUpperCase() ?? "PATIENT";
+	const patientToken = formatShortEntityCode(documentPatient?.id, 8);
 	const cardNumber =
 		payload?.patient?.medicalCardNumber?.trim() ||
 		(documentPatient as { medicalCardNumber?: string; cardNumber?: string; id?: string } | undefined)?.medicalCardNumber?.trim() ||
 		(documentPatient as { medicalCardNumber?: string; cardNumber?: string; id?: string } | undefined)?.cardNumber?.trim() ||
-		(documentPatient?.id ? `МК-${getClinicYear(DEFAULT_CLINIC_TIMEZONE)}-${patientToken}` : "");
+		(patientToken ? `МК-${getClinicYear(DEFAULT_CLINIC_TIMEZONE)}-${patientToken}` : "");
 	const visitDate = payload?.visitDate?.trim() || recordExtractPeriodEnd;
 	const complaint =
 		payload?.complaint?.trim() ||

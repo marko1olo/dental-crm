@@ -5,6 +5,7 @@
  * «3 Бесшовных Пути в два щелчка» — Автопилот, Живой диалог уточнений и Экспертная шторка.
  */
 
+import { formatShortEntityCode } from "@dental/shared";
 import { FolderSearch, Loader2 } from "lucide-react";
 import React, { useEffect, useRef, useState } from "react";
 import { clientLogger } from "../../services/logging/clientLogger";
@@ -52,7 +53,7 @@ export function ReconciliationActDownloadButton(props: {
 			const blob = new Blob([text], { type: "text/csv;charset=utf-8" });
 			await triggerBrowserBlobDownload(
 				blob,
-				`akt-sverki-${props.runId.slice(0, 8)}.csv`,
+				`akt-sverki-${formatShortEntityCode(props.runId, 8) || "export"}.csv`,
 			);
 		} catch (err: unknown) {
 			clientLogger.warn("[ReconciliationActDownloadButton] Download failed:", err);

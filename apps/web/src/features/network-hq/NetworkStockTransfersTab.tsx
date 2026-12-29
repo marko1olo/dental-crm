@@ -8,7 +8,7 @@
 
 import React, { useMemo, useState } from "react";
 import { ArrowRight, CheckCircle2, Eye, PackageCheck, Plus, RefreshCw, Truck } from "lucide-react";
-import { formatClinicDateTime } from "@dental/shared";
+import { formatClinicDateTime, formatShortEntityCode } from "@dental/shared";
 import {
 	DenteBadge,
 	DenteButton,
@@ -351,11 +351,11 @@ export const NetworkStockTransfersTab: React.FC<NetworkStockTransfersTabProps> =
 									<div className="flex flex-wrap items-center justify-between gap-2">
 										<div className="flex items-center gap-2 min-w-0">
 											<span className="text-sm font-semibold text-[var(--ink)]">
-												{branchNameMap.get(transfer.fromClinicId) ?? transfer.fromClinicId.slice(0, 8)}
+												{branchNameMap.get(transfer.fromClinicId) ?? formatShortEntityCode(transfer.fromClinicId, 8)}
 											</span>
 											<ArrowRight className="w-4 h-4 text-[var(--ink-muted)] shrink-0" />
 											<span className="text-sm font-semibold text-[var(--ink)]">
-												{branchNameMap.get(transfer.toClinicId) ?? transfer.toClinicId.slice(0, 8)}
+												{branchNameMap.get(transfer.toClinicId) ?? formatShortEntityCode(transfer.toClinicId, 8)}
 											</span>
 											<DenteBadge tone={meta.variant}>{meta.label}</DenteBadge>
 										</div>
@@ -410,7 +410,7 @@ export const NetworkStockTransfersTab: React.FC<NetworkStockTransfersTabProps> =
 										{transfer.items.map((item) => {
 											const itemTitle =
 												itemNameMap.get(item.inventoryItemId) ??
-												`Позиция ${item.inventoryItemId.slice(0, 8)}`;
+												`Позиция ${formatShortEntityCode(item.inventoryItemId, 8)}`;
 											return (
 												<div
 													key={item.id}

@@ -1,5 +1,5 @@
 import type { Dashboard, Payment } from "@dental/shared";
-import { kopecksToRubles, resolveTaxDeductionCategoryShared } from "@dental/shared";
+import { formatShortEntityCode, kopecksToRubles, resolveTaxDeductionCategoryShared } from "@dental/shared";
 import { useMemo } from "react";
 import type {
 	ClinicalRuleEvaluation,
@@ -67,7 +67,7 @@ export function useFinanceTransactionsData(params: UseFinanceTransactionsDataPar
 						: 0;
 			return {
 				id: p.id,
-				receiptNumber: fiscalReceipt || (p.id ? String(p.id).slice(0, 8) : ""),
+				receiptNumber: fiscalReceipt || formatShortEntityCode(p.id, 8),
 				fiscalDocumentNumber: fiscalFd || fiscalReceipt || "",
 				fiscalSign: fiscalFpd || "",
 				serviceName,

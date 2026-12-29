@@ -1,4 +1,5 @@
 import React from "react";
+import { formatShortEntityCode } from "@dental/shared";
 import {
 	DEFAULT_CLINIC_TIMEZONE,
 	formatInClinicTz,
@@ -40,7 +41,7 @@ export const OdontogramPrintHeader: React.FC<OdontogramPrintHeaderProps> = ({
 	const cardNum =
 		activePatient?.cardNumber ||
 		activePatient?.medicalCardNumber ||
-		activePatient?.id?.slice(0, 8) ||
+		formatShortEntityCode(activePatient?.id, 8) ||
 		"—";
 
 	const clinicTitle = clinic?.clinicName?.trim() || clinic?.legalName?.trim() || "Стоматологическая клиника";

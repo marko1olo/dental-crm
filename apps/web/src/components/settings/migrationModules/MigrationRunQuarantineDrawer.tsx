@@ -11,6 +11,7 @@ import {
 	type MigrationQuarantineItem,
 	type MigrationRunSummary,
 	escapeCsvCell,
+	formatShortEntityCode,
 	migrationQuarantineReasonTitles,
 } from "@dental/shared";
 import { CheckCircle2, Download, FileWarning, Wrench } from "lucide-react";
@@ -112,7 +113,7 @@ export function MigrationRunQuarantineDrawer({
 		try {
 			const csv = buildQuarantineCsv(items, { readOnly: isReadOnly });
 			const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
-			const suffix = run ? run.runId.slice(0, 8) : "export";
+			const suffix = run ? formatShortEntityCode(run.runId, 8) || "export" : "export";
 			await triggerBrowserBlobDownload(blob, `stroki-proverki-${suffix}.csv`);
 		} catch (err: unknown) {
 			clientLogger.warn("[MigrationRunQuarantineDrawer] CSV export failed:", err);

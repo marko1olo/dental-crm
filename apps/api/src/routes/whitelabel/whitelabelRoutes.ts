@@ -7,6 +7,7 @@ import {
 	ClinicMobileAppUpsertInputSchema,
 	DEFAULT_CLINIC_MOBILE_APP_BACKGROUND_COLOR,
 	DEFAULT_CLINIC_MOBILE_APP_THEME_COLOR,
+	formatShortEntityCode,
 	PushSubscribeInputSchema,
 	PushUnsubscribeInputSchema,
 	type ClinicMobileAppConfig,
@@ -487,7 +488,7 @@ export async function registerWhiteLabelRoutes(app: FastifyInstance): Promise<vo
 				.where(eq(organizations.id, organizationId))
 				.limit(1);
 
-			const fallbackSlug = `clinic-${organizationId.slice(0, 8)}`.toLowerCase();
+			const fallbackSlug = `clinic-${formatShortEntityCode(organizationId, 8)}`.toLowerCase();
 			return {
 				ok: true,
 				data: {
@@ -548,7 +549,7 @@ export async function registerWhiteLabelRoutes(app: FastifyInstance): Promise<vo
 				const clinicSlug =
 					body.clinicSlug ??
 					existingMeta?.clinicSlug ??
-					`clinic-${organizationId.slice(0, 8)}`.toLowerCase();
+					`clinic-${formatShortEntityCode(organizationId, 8)}`.toLowerCase();
 				const effectiveThemeColor = hasExplicitThemeColor
 					? body.themeColor
 					: (existingMeta?.themeColor ?? DEFAULT_CLINIC_MOBILE_APP_THEME_COLOR);

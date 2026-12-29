@@ -3,6 +3,7 @@
  * Строго 0px в режиме solo_doctor или при <= 1 филиале. Без технического жаргона в видимых текстах.
  */
 
+import { formatShortEntityCode } from "@dental/shared";
 import React, { useMemo, useState } from "react";
 import { ShieldCheck, ShieldOff, Link2 } from "lucide-react";
 import {
@@ -67,7 +68,7 @@ export function CrossOrgEmrConsentsCard({
 		() =>
 			activeLinks.map((link) => ({
 				value: link.franchiseeOrganizationId,
-				label: `Партнёр (${link.franchiseeOrganizationId.slice(0, 8)}) · роялти ${(link.royaltyRateBps * 1e-2).toFixed(1)}%`,
+				label: `Партнёр (${formatShortEntityCode(link.franchiseeOrganizationId, 8)}) · роялти ${(link.royaltyRateBps * 1e-2).toFixed(1)}%`,
 			})),
 		[activeLinks],
 	);
