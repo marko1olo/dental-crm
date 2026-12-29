@@ -40,7 +40,7 @@ export function validateInventoryAuditDraft(doc: Partial<WarehouseInventoryAudit
 				warnings.push(`Товар «${it.nameRu}» не имеет номера серии (LOT).`);
 			}
 			if (it.fefoStatus === "expired") {
-				warnings.push(`Товар «${it.nameRu}» (партия ${it.batchNumber}) просрочен и подлежит списанию по акту утилизации материалов.`);
+				warnings.push(`Товар «${it.nameRu}» (партия ${it.batchNumber || "не указана"}) просрочен и подлежит списанию по акту утилизации материалов.`);
 			}
 		}
 	}

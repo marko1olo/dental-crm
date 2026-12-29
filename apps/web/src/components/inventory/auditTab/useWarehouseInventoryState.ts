@@ -17,7 +17,7 @@ import {
 	generateTorg16ActFromInventory, generateWarehouseWriteoffActHtml,
 } from "../warehouseInventoryEngine.js";
 
-function mapInventoryItemToAuditLine(
+export function mapInventoryItemToAuditLine(
 	it: InventoryItem,
 	idx: number,
 	todayDate: string,
@@ -57,7 +57,7 @@ function mapInventoryItemToAuditLine(
 			category: it.category || "Расходные материалы",
 			unitRu: it.unit || "шт.",
 			okeiCode: "796",
-			batchNumber: it.lotNumber || `ПАРТИЯ-${it.id.slice(0, 6)}`,
+			batchNumber: it.lotNumber || "",
 			expiryDate: it.expirationDate || "",
 			storageLocationRu: "Основной стеллаж",
 			bookQuantity: stockQty,

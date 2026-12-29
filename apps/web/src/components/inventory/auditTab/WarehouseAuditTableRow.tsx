@@ -32,7 +32,7 @@ export const WarehouseAuditTableRow: React.FC<WarehouseAuditTableRowProps> = ({
 			<td style={{ color: "var(--muted)" }}>{it.category}</td>
 
 			<td style={{ textAlign: "center", fontFamily: "monospace", fontWeight: 600 }}>
-				{it.batchNumber}
+				{it.batchNumber || "—"}
 			</td>
 
 			<td style={{ textAlign: "center" }}>

@@ -1,4 +1,4 @@
-import { describe, it } from "vitest";
+import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -93,8 +93,8 @@ describe("CommunicationsView safe monolith decomposition", () => {
 		assert.equal(liveEvents?.[0]?.id, "evt-1");
 	});
 
-	it("6. defaultFormatDateTime возвращает Invalid Date на невалидную и пустую строку", () => {
-		assert.equal(defaultFormatDateTime(""), "Invalid Date");
-		assert.equal(defaultFormatDateTime("invalid-date-value"), "Invalid Date");
+	it("6. defaultFormatDateTime возвращает «—» на невалидную и пустую строку", () => {
+		assert.equal(defaultFormatDateTime(""), "—");
+		assert.equal(defaultFormatDateTime("invalid-date-value"), "—");
 	});
 });

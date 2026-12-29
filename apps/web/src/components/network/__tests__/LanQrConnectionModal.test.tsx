@@ -1,6 +1,7 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
 import { hasDisabledButtonAttr } from "../../../tests/helpers/htmlButtonAssertions.js";
 
 import { LanQrConnectionModal } from "../LanQrConnectionModal";
@@ -19,8 +20,8 @@ describe("LanQrConnectionModal Decomposed Submodules & Ergonomics (6G Live SUT)"
 		const closedHtml = renderToStaticMarkup(
 			<LanQrConnectionModal isOpen={false} onClose={() => {}} />,
 		);
-		expect(closedHtml).toBe("");
-		expect(formatSecondsToTimer(3661)).toBe("61:01");
+		assert.equal(closedHtml, "");
+		assert.equal(formatSecondsToTimer(3661), "61:01");
 
 		const emptyActionsHtml = renderToStaticMarkup(
 			<LanConnectionActions
@@ -35,24 +36,24 @@ describe("LanQrConnectionModal Decomposed Submodules & Ergonomics (6G Live SUT)"
 				onOpenDiagnostics={() => {}}
 			/>,
 		);
-		expect(emptyActionsHtml).toContain("Решение проблемы");
-		expect(hasDisabledButtonAttr(emptyActionsHtml)).toBe(false);
+		assert.ok(emptyActionsHtml.includes("Решение проблемы"));
+		assert.equal(hasDisabledButtonAttr(emptyActionsHtml), false);
 	});
 
 	it("2. LanDeviceRoleTabs renders Apple Segmented Control with >=44px touch targets and 0 disabled buttons", () => {
 		const htmlDoctor = renderToStaticMarkup(
 			<LanDeviceRoleTabs role="doctor" onRoleChange={() => {}} />,
 		);
-		expect(htmlDoctor).toContain("Врач у кресла");
-		expect(htmlDoctor).toContain("Ассистент");
-		expect(htmlDoctor).toContain("min-h-[44px]");
-		expect(hasDisabledButtonAttr(htmlDoctor)).toBe(false);
+		assert.ok(htmlDoctor.includes("Врач у кресла"));
+		assert.ok(htmlDoctor.includes("Ассистент"));
+		assert.ok(htmlDoctor.includes("min-h-[44px]"));
+		assert.equal(hasDisabledButtonAttr(htmlDoctor), false);
 
 		const htmlAssistant = renderToStaticMarkup(
 			<LanDeviceRoleTabs role="assistant" onRoleChange={() => {}} />,
 		);
-		expect(htmlAssistant).toContain("Ассистент (Телефон)");
-		expect(htmlAssistant).toContain("bg-[var(--paper)]");
+		assert.ok(htmlAssistant.includes("Ассистент (Телефон)"));
+		assert.ok(htmlAssistant.includes("bg-[var(--paper)]"));
 	});
 
 	it("3. LanQrCodeSvg renders high-contrast SVG and displays confirmation PIN", () => {
@@ -66,9 +67,9 @@ describe("LanQrConnectionModal Decomposed Submodules & Ergonomics (6G Live SUT)"
 				loading={false}
 			/>,
 		);
-		expect(htmlReady).toContain('data-testid="lan-qr-svg-container"');
-		expect(htmlReady).toContain("481920");
-		expect(htmlReady).toContain("ПИН:");
+		assert.ok(htmlReady.includes('data-testid="lan-qr-svg-container"'));
+		assert.ok(htmlReady.includes("481920"));
+		assert.ok(htmlReady.includes("ПИН:"));
 
 		const htmlAuth = renderToStaticMarkup(
 			<LanQrCodeSvg
@@ -78,7 +79,7 @@ describe("LanQrConnectionModal Decomposed Submodules & Ergonomics (6G Live SUT)"
 				loading={false}
 			/>,
 		);
-		expect(htmlAuth).toContain("Требуется авторизация");
+		assert.ok(htmlAuth.includes("Требуется авторизация"));
 
 		const htmlLoading = renderToStaticMarkup(
 			<LanQrCodeSvg
@@ -88,7 +89,7 @@ describe("LanQrConnectionModal Decomposed Submodules & Ergonomics (6G Live SUT)"
 				loading={true}
 			/>,
 		);
-		expect(htmlLoading).toContain("Определение LAN IP...");
+		assert.ok(htmlLoading.includes("Определение LAN IP..."));
 	});
 
 	it("4. LanTelemetryStatus shows real LAN ping, connected peers, and never-disabled refresh button", () => {
@@ -101,14 +102,14 @@ describe("LanQrConnectionModal Decomposed Submodules & Ergonomics (6G Live SUT)"
 				onRefresh={() => {}}
 			/>,
 		);
-		expect(html).toContain("LAN готов");
-		expect(html).toContain("12 мс");
-		expect(html).toContain("Подключено:");
-		expect(html).toContain("2");
-		expect(html).toContain("14:55");
-		expect(html).toContain('data-testid="lan-qr-refresh-btn"');
-		expect(html).toContain("min-h-[44px]");
-		expect(hasDisabledButtonAttr(html)).toBe(false);
+		assert.ok(html.includes("LAN готов"));
+		assert.ok(html.includes("12 мс"));
+		assert.ok(html.includes("Подключено:"));
+		assert.ok(html.includes("2"));
+		assert.ok(html.includes("14:55"));
+		assert.ok(html.includes('data-testid="lan-qr-refresh-btn"'));
+		assert.ok(html.includes("min-h-[44px]"));
+		assert.equal(hasDisabledButtonAttr(html), false);
 	});
 
 	it("5. LanConnectionActions renders direct link, copy button >=44px, and adapter switcher", () => {
@@ -131,14 +132,14 @@ describe("LanQrConnectionModal Decomposed Submodules & Ergonomics (6G Live SUT)"
 			/>,
 		);
 
-		expect(html).toContain("http://192.168.1.100:5173/mobile?pair=xyz");
-		expect(html).toContain("Скопировать");
-		expect(html).toContain('data-testid="lan-qr-copy-url-btn"');
-		expect(html).toContain('data-testid="lan-qr-open-browser-btn"');
-		expect(html).toContain("192.168.1.100");
-		expect(html).toContain("10.0.0.5");
-		expect(html).toContain("Решение проблемы");
-		expect(hasDisabledButtonAttr(html)).toBe(false);
+		assert.ok(html.includes("http://192.168.1.100:5173/mobile?pair=xyz"));
+		assert.ok(html.includes("Скопировать"));
+		assert.ok(html.includes('data-testid="lan-qr-copy-url-btn"'));
+		assert.ok(html.includes('data-testid="lan-qr-open-browser-btn"'));
+		assert.ok(html.includes("192.168.1.100"));
+		assert.ok(html.includes("10.0.0.5"));
+		assert.ok(html.includes("Решение проблемы"));
+		assert.equal(hasDisabledButtonAttr(html), false);
 	});
 
 	it("6. LanTroubleshootingGuide renders natural Russian diagnostics and Windows 11 Hotspot guide", () => {
@@ -149,36 +150,36 @@ describe("LanQrConnectionModal Decomposed Submodules & Ergonomics (6G Live SUT)"
 			/>,
 		);
 
-		expect(html).toContain("Диагностика: планшет не открывает адрес сервера");
-		expect(html).toContain("изоляция беспроводных клиентов (AP Isolation");
-		expect(html).toContain("ms-settings:network-mobilehotspot");
-		expect(html).toContain("Открыть параметры хот-спота Windows");
-		expect(html).toContain("Включить раздачу Wi-Fi");
-		expect(html).toContain("Подключить планшет к Wi-Fi сервера");
-		expect(html).not.toContain("Мандат");
+		assert.ok(html.includes("Диагностика: планшет не открывает адрес сервера"));
+		assert.ok(html.includes("изоляция беспроводных клиентов (AP Isolation"));
+		assert.ok(html.includes("ms-settings:network-mobilehotspot"));
+		assert.ok(html.includes("Открыть параметры хот-спота Windows"));
+		assert.ok(html.includes("Включить раздачу Wi-Fi"));
+		assert.ok(html.includes("Подключить планшет к Wi-Fi сервера"));
+		assert.ok(!html.includes("Мандат"));
 	});
 
 	it("7. lanConnectionHelpers formats countdown timer correctly", () => {
-		expect(formatSecondsToTimer(900)).toBe("15:00");
-		expect(formatSecondsToTimer(65)).toBe("01:05");
-		expect(formatSecondsToTimer(0)).toBe("00:00");
-		expect(formatSecondsToTimer(-10)).toBe("00:00");
+		assert.equal(formatSecondsToTimer(900), "15:00");
+		assert.equal(formatSecondsToTimer(65), "01:05");
+		assert.equal(formatSecondsToTimer(0), "00:00");
+		assert.equal(formatSecondsToTimer(-10), "00:00");
 	});
 
 	it("8. 2-Mode Pairing Wizard renders Host/Client mode switch and unlocked Client Join CTA", () => {
 		const modeHtml = renderToStaticMarkup(
 			<LanWizardModeTabs mode="client" onChange={() => {}} />,
 		);
-		expect(modeHtml).toContain("Главный ПК клиники");
-		expect(modeHtml).toContain("Подключиться к клинике");
-		expect(modeHtml).toContain("min-h-[44px]");
+		assert.ok(modeHtml.includes("Главный ПК клиники"));
+		assert.ok(modeHtml.includes("Подключиться к клинике"));
+		assert.ok(modeHtml.includes("min-h-[44px]"));
 
 		const clientHtml = renderToStaticMarkup(
 			<LanClientJoinWizard initialOrigin="https://dente.local:4443" />,
 		);
-		expect(clientHtml).toContain("6-значный PIN с главного ПК");
-		expect(clientHtml).toContain("https://dente.local:4443");
-		expect(clientHtml).toContain("Подключить устройство");
-		expect(hasDisabledButtonAttr(clientHtml)).toBe(false);
+		assert.ok(clientHtml.includes("6-значный PIN с главного ПК"));
+		assert.ok(clientHtml.includes("https://dente.local:4443"));
+		assert.ok(clientHtml.includes("Подключить устройство"));
+		assert.equal(hasDisabledButtonAttr(clientHtml), false);
 	});
 });

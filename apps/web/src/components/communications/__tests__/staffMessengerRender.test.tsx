@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, it } from "vitest";
+import { describe, it } from "node:test";
 import { StaffMessengerPanel } from "../StaffMessengerPanel";
 
 describe("In-Clinic Staff Messenger (Mandate 4 & 8e)", () => {

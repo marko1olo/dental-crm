@@ -92,7 +92,7 @@ export const WarehouseInventoryTable: React.FC<WarehouseInventoryTableProps> = (
 				render: (line) => (
 					<div className="text-[var(--ink-muted)]">
 						<div className="font-mono text-xs text-[var(--ink)] font-semibold">
-							{line.batchNumber}
+							{line.batchNumber || "Не указана"}
 						</div>
 						<div className="text-xs mt-0.5">
 							{line.expiryDate ? `до ${line.expiryDate}` : "Срок не указан"}
@@ -225,7 +225,7 @@ export const WarehouseInventoryTable: React.FC<WarehouseInventoryTableProps> = (
 										{line.nameRu}
 									</div>
 									<div className="text-xs text-[var(--ink-muted)] font-mono mt-0.5">
-										{line.sku} · {line.batchNumber} · {line.expiryDate ? `до ${line.expiryDate}` : "срок не указан"}
+										{line.sku} · {line.batchNumber || "партия не указана"} · {line.expiryDate ? `до ${line.expiryDate}` : "срок не указан"}
 									</div>
 								</div>
 								<DenteBadge tone={isShortage ? "danger" : isSurplus ? "success" : "neutral"}>

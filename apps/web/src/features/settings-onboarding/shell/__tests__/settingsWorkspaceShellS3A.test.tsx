@@ -13,6 +13,7 @@ import { describe, it } from "node:test";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { z } from "zod";
 import {
 	CONFIG_SETTING_VALUE_LABELS_RU,
 	SETTINGS_BY_KEY,
@@ -765,9 +766,20 @@ describe("Wave S3-A: ScopeSelector (0px при 1 филиале), Наследо
 		const missingEnumSlugs: string[] = [];
 		for (const def of SETTINGS_REGISTRY) {
 			if (def.key.startsWith("clinic.localization.")) continue;
+			let unwrappedSchema: z.ZodTypeAny = def.schema;
+			while (
+				unwrappedSchema instanceof z.ZodNullable ||
+				unwrappedSchema instanceof z.ZodOptional ||
+				unwrappedSchema instanceof z.ZodDefault
+			) {
+				unwrappedSchema =
+					unwrappedSchema instanceof z.ZodDefault
+						? unwrappedSchema.removeDefault()
+						: unwrappedSchema.unwrap();
+			}
 			const opts =
-				"options" in def.schema && Array.isArray(def.schema.options)
-					? def.schema.options
+				"options" in unwrappedSchema && Array.isArray(unwrappedSchema.options)
+					? unwrappedSchema.options
 					: null;
 			if (!opts) continue;
 			for (const opt of opts) {

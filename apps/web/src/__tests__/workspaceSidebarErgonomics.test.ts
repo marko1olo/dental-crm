@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { test } from "vitest";
+import { test } from "node:test";
 import { WorkspaceSidebar, getVisibleRailViews } from "../workspaceShellModules/WorkspaceSidebar";
 import { SidebarQuickTools } from "../workspaceShellModules/SidebarQuickTools";
 

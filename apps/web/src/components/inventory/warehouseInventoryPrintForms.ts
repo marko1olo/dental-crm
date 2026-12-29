@@ -38,7 +38,7 @@ export function generateWarehouseWriteoffActHtml(act: WarehouseWriteoffAct): str
       <td style="text-align: center;">${idx + 1}</td>
       <td><strong>${escapeHtmlText(it.nameRu)}</strong></td>
       <td style="text-align: center;">${escapeHtmlText(it.sku)}</td>
-      <td style="text-align: center;">${escapeHtmlText(it.batchNumber)}</td>
+      <td style="text-align: center;">${escapeHtmlText(it.batchNumber || "—")}</td>
       <td style="text-align: center;">${formatInventoryPrintDate(it.expiryDate)}</td>
       <td style="text-align: center;">${escapeHtmlText(it.unitRu)}</td>
       <td style="text-align: right;">${escapeHtmlText(formatKopecksToRubles(it.unitCostKopecks))}</td>
@@ -145,7 +145,7 @@ export function generateInventoryAuditStatementHtml(doc: WarehouseInventoryAudit
       <td style="text-align: center;">${idx + 1}</td>
       <td>${escapeHtmlText(it.nameRu)}</td>
       <td style="text-align: center;">${escapeHtmlText(it.sku)}</td>
-      <td style="text-align: center;">${escapeHtmlText(it.batchNumber)}</td>
+      <td style="text-align: center;">${escapeHtmlText(it.batchNumber || "—")}</td>
       <td style="text-align: center;">${formatInventoryPrintDate(it.expiryDate)}</td>
       <td style="text-align: center;">${escapeHtmlText(it.unitRu)}</td>
       <td style="text-align: center;">${escapeHtmlText(it.okeiCode)}</td>
@@ -265,7 +265,7 @@ export function generateInventoryDiscrepancyStatementHtml(doc: WarehouseInventor
       <td style="text-align: center;">${idx + 1}</td>
       <td>${escapeHtmlText(it.nameRu)}</td>
       <td style="text-align: center;">${escapeHtmlText(it.sku)}</td>
-      <td style="text-align: center;">${escapeHtmlText(it.batchNumber)}</td>
+      <td style="text-align: center;">${escapeHtmlText(it.batchNumber || "—")}</td>
       <td style="text-align: center;">${formatInventoryPrintDate(it.expiryDate)}</td>
       <td style="text-align: center;">${escapeHtmlText(it.unitRu)}</td>
       <td style="text-align: right;">${escapeHtmlText(formatKopecksToRubles(it.unitCostKopecks))}</td>

@@ -15,8 +15,10 @@ import { sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { db } from "../../db/client.js";
 import { withSuperuserBypass } from "../../db/rls.js";
-import { organizations, patients, users } from "../../db/schema.js";
+import { labItems, organizations, patientImplantInstallations, patients, users } from "../../db/schema.js";
 import { registerLabRoutes } from "../../routes/lab/index.js";
+import { executeLabOrderMarkInstalled } from "../../routes/lab/paymentModules/labOrderMarkInstalledDb.js";
+import { registerReadCertificateRoutes } from "../../routes/warranty/readCertificateRoutes.js";
 import { authTokenSecret } from "../../security/authSecret.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 import {
@@ -100,6 +102,7 @@ describe("цена заказа ЗТЛ — деньги с точностью д
 		// заказов ЗТЛ не видит ни пациента, ни врача своей же клиники.
 		app = createTenantTestApp();
 		await registerLabRoutes(app);
+		registerReadCertificateRoutes(app);
 		await app.ready();
 	});
 
@@ -601,5 +604,178 @@ describe("цена заказа ЗТЛ — деньги с точностью д
 			payload: { status: "cancelled" },
 		});
 		assert.equal(blockedAfterComplete.statusCode, 409);
+	});
+
+	test("executeLabOrderMarkInstalled и публичный реестр гарантий отдают null вместо выдуманных лаборатории и партии", async () => {
+		const createdInstalled = await createOrder({
+			patientId: PATIENT_ID,
+			doctorId: DOCTOR_ID,
+			toothFdi: "36",
+			material: "ZrO2",
+			priceRub: 19000,
+			status: "ready_in_clinic",
+		});
+		assert.equal(createdInstalled.statusCode, 201, createdInstalled.body);
+		const installedOrderId = String(createdInstalled.json.id);
+
+		await withFixtureTenant(ORGANIZATION_ID, async (tx) => {
+			await tx.execute(sql`
+				update lab_orders
+				   set laboratory_name = null
+				 where id = ${installedOrderId}::uuid
+			`);
+		});
+
+		const markRes = await executeLabOrderMarkInstalled(ORGANIZATION_ID, installedOrderId, {});
+		assert.equal(markRes.kind, "ok");
+
+		const certRow = await withFixtureTenant(ORGANIZATION_ID, async (tx) =>
+			tx.execute<{ certificate_number: string; items_json: Array<{ laboratoryName?: string | null }> }>(sql`
+				select certificate_number, items_json
+				  from warranty_certificates
+				 where organization_id = ${ORGANIZATION_ID}::uuid
+				   and notes like ${`%${installedOrderId}%`}
+				 limit 1
+			`),
+		);
+		assert.ok(certRow.rows[0], "Сертификат должен создаться при установке наряда");
+		assert.equal(certRow.rows[0].items_json[0]?.laboratoryName, null);
+
+		const createdUninstalled = await createOrder({
+			patientId: PATIENT_ID,
+			doctorId: DOCTOR_ID,
+			toothFdi: "46",
+			material: "E.max",
+			priceRub: 21000,
+			status: "completed",
+		});
+		assert.equal(createdUninstalled.statusCode, 201, createdUninstalled.body);
+		const uninstalledOrderId = String(createdUninstalled.json.id);
+
+		await withFixtureTenant(ORGANIZATION_ID, async (tx) => {
+			await tx.execute(sql`
+				update lab_orders
+				   set laboratory_name = null
+				 where id = ${uninstalledOrderId}::uuid
+			`);
+		});
+
+		const labWarrantyRes = await app.inject({
+			method: "GET",
+			url: `/api/public/warranty/${uninstalledOrderId}`,
+		});
+		assert.equal(labWarrantyRes.statusCode, 200, labWarrantyRes.body);
+		const labWarrantyJson = JSON.parse(labWarrantyRes.body) as {
+			certificate: { items: Array<{ manufacturer?: string | null }> };
+		};
+		assert.equal(labWarrantyJson.certificate.items[0]?.manufacturer, null);
+
+		const implantId = fixtureUuid(NAMESPACE, 99);
+		await withFixtureTenant(ORGANIZATION_ID, async (tx) => {
+			await tx
+				.insert(patientImplantInstallations)
+				.values({
+					id: implantId,
+					organizationId: ORGANIZATION_ID,
+					patientId: PATIENT_ID,
+					surgeonDoctorId: DOCTOR_ID,
+					toothNumberFdi: 36,
+					implantBrand: "TestImplant",
+					implantDiameterMm: "4.00",
+					implantLengthMm: "10.00",
+					lotNumber: null,
+					finalInsertionTorqueNcm: "35.00",
+				})
+				.onConflictDoNothing();
+		});
+
+		const passportCode = `IMP-PASSPORT-36-${implantId.slice(0, 8).toUpperCase()}`;
+		const implantWarrantyRes = await app.inject({
+			method: "GET",
+			url: `/api/public/warranty/${passportCode}`,
+		});
+		assert.equal(implantWarrantyRes.statusCode, 200, implantWarrantyRes.body);
+		const implantWarrantyJson = JSON.parse(implantWarrantyRes.body) as {
+			certificate: { items: Array<{ lotNumber?: string | null }> };
+		};
+		assert.equal(implantWarrantyJson.certificate.items[0]?.lotNumber, null);
+
+		// Покрываем также ветку items.length > 0 (lab_items) для обеих функций
+		const createdInstalledWithItems = await createOrder({
+			patientId: PATIENT_ID,
+			doctorId: DOCTOR_ID,
+			toothFdi: "16",
+			material: "ZrO2",
+			priceRub: 23000,
+			status: "ready_in_clinic",
+		});
+		assert.equal(createdInstalledWithItems.statusCode, 201, createdInstalledWithItems.body);
+		const installedWithItemsId = String(createdInstalledWithItems.json.id);
+
+		await withFixtureTenant(ORGANIZATION_ID, async (tx) => {
+			await tx.execute(sql`
+				update lab_orders
+				   set laboratory_name = null
+				 where id = ${installedWithItemsId}::uuid
+			`);
+			await tx.insert(labItems).values({
+				organizationId: ORGANIZATION_ID,
+				labOrderId: installedWithItemsId,
+				toothFdi: 16,
+				restorationType: "crown_monolithic",
+				material: "ZrO2",
+			});
+		});
+
+		const markWithItemsRes = await executeLabOrderMarkInstalled(ORGANIZATION_ID, installedWithItemsId, {});
+		assert.equal(markWithItemsRes.kind, "ok");
+
+		const certWithItemsRow = await withFixtureTenant(ORGANIZATION_ID, async (tx) =>
+			tx.execute<{ items_json: Array<{ laboratoryName?: string | null }> }>(sql`
+				select items_json
+				  from warranty_certificates
+				 where organization_id = ${ORGANIZATION_ID}::uuid
+				   and notes like ${`%${installedWithItemsId}%`}
+				 limit 1
+			`),
+		);
+		assert.ok(certWithItemsRow.rows[0]);
+		assert.equal(certWithItemsRow.rows[0].items_json[0]?.laboratoryName, null);
+
+		const createdUninstalledWithItems = await createOrder({
+			patientId: PATIENT_ID,
+			doctorId: DOCTOR_ID,
+			toothFdi: "26",
+			material: "E.max",
+			priceRub: 24000,
+			status: "completed",
+		});
+		assert.equal(createdUninstalledWithItems.statusCode, 201, createdUninstalledWithItems.body);
+		const uninstalledWithItemsId = String(createdUninstalledWithItems.json.id);
+
+		await withFixtureTenant(ORGANIZATION_ID, async (tx) => {
+			await tx.execute(sql`
+				update lab_orders
+				   set laboratory_name = null
+				 where id = ${uninstalledWithItemsId}::uuid
+			`);
+			await tx.insert(labItems).values({
+				organizationId: ORGANIZATION_ID,
+				labOrderId: uninstalledWithItemsId,
+				toothFdi: 26,
+				restorationType: "crown_monolithic",
+				material: "E.max",
+			});
+		});
+
+		const labWarrantyWithItemsRes = await app.inject({
+			method: "GET",
+			url: `/api/public/warranty/${uninstalledWithItemsId}`,
+		});
+		assert.equal(labWarrantyWithItemsRes.statusCode, 200, labWarrantyWithItemsRes.body);
+		const labWarrantyWithItemsJson = JSON.parse(labWarrantyWithItemsRes.body) as {
+			certificate: { items: Array<{ manufacturer?: string | null }> };
+		};
+		assert.equal(labWarrantyWithItemsJson.certificate.items[0]?.manufacturer, null);
 	});
 });

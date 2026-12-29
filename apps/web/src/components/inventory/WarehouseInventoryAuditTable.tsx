@@ -63,7 +63,7 @@ export const WarehouseInventoryAuditTable: React.FC<WarehouseInventoryAuditTable
 				align: "center",
 				widthClass: "w-[96px]",
 				render: (it) => (
-					<span className="font-mono font-semibold text-xs whitespace-nowrap">{it.batchNumber}</span>
+					<span className="font-mono font-semibold text-xs whitespace-nowrap">{it.batchNumber || "—"}</span>
 				),
 			},
 			{
