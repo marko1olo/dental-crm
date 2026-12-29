@@ -99,7 +99,7 @@ export function Billing1CExportModal(props: Billing1CExportModalProps): React.Re
 									onClick={() => void state.loadServerCommerceMl(state.startDateIso, state.endDateIso)}
 									data-testid="btn-load-server-1c-commerceml"
 								>
-									{state.serverExportLoading ? "Загрузка" : "Обновить из БД"}
+									{state.serverExportLoading ? "Загрузка" : "Обновить данные"}
 								</DenteButton>
 							</div>
 							{state.serverExportError && (

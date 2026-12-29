@@ -57,7 +57,7 @@ const ONE_C_COLUMNS: readonly DenteVirtualColumn<IndexedOneCItem>[] = [
 		key: "price",
 		header: "Цена",
 		align: "right",
-		widthClass: "w-28",
+		widthClass: "w-[116px]",
 		render: (row) => <DenteMoney kopecks={row.priceKopecks} showKopecks size="xs" />,
 	},
 	{
@@ -76,7 +76,7 @@ const ONE_C_COLUMNS: readonly DenteVirtualColumn<IndexedOneCItem>[] = [
 		key: "total",
 		header: "Сумма",
 		align: "right",
-		widthClass: "w-28",
+		widthClass: "w-[116px]",
 		render: (row) => <DenteMoney kopecks={row.totalKopecks} showKopecks size="xs" emphasize="positive" />,
 	},
 	{

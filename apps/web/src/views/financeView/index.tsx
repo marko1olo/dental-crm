@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { canViewAllDoctorPayrolls, kopecksToRubles } from "@dental/shared";
 import { isDemoShowcaseMode } from "../../lib/demoMode";
+import { useIsMobile } from "../../hooks/useIsMobile";
 import { useWorkspaceProfile } from "../../hooks/useWorkspaceProfile";
 import { useAppStore } from "../../store/appStore";
 import { FinanceOperationsToolbar } from "./FinanceOperationsToolbar";
@@ -22,6 +23,7 @@ import { clearPendingCheckoutStorage, useFinanceView } from "./useFinanceView";
 export function FinanceView(rawProps?: FinanceViewComponentProps) {
 	const s = useFinanceView(rawProps);
 	const { hasPayrollModule } = useWorkspaceProfile();
+	const isCompactViewport = useIsMobile(769);
 	const { isSoloDoctor, isMultiBranch } = useActiveBranchContext();
 	const selectedWorkspaceRole = useAppStore((s) => s.selectedWorkspaceRole);
 	const canShowPayroll =
@@ -56,6 +58,7 @@ export function FinanceView(rawProps?: FinanceViewComponentProps) {
 					clearPendingCheckoutStorage(s.setPendingCheckout, () => {}, activeOrgId);
 				}}
 				showPendingBanner={false}
+				showMenu={!isCompactViewport}
 				effectivePatient={s.effectivePatient}
 				effectiveBillingSummary={s.effectiveBillingSummary}
 				debtBreakdown={s.debtBreakdown}
@@ -105,24 +108,26 @@ export function FinanceView(rawProps?: FinanceViewComponentProps) {
 				activeTab={effectiveActiveTab}
 				onSelectTab={setActiveTab}
 				mobileActionsSlot={
-					<FinanceToolbarMenu
-						isFinanceOptionsOpen={s.isFinanceOptionsOpen}
-						onToggleFinanceOptions={() => s.setIsFinanceOptionsOpen((prev) => !prev)}
-						onCloseFinanceOptions={() => s.setIsFinanceOptionsOpen(false)}
-						onOpenPnl={() => s.setIsPnlOpen(true)}
-						onGoToDocuments={s.onGoToDocuments}
-						onOpenCashbox={() => s.setIsCashboxOpen(true)}
-						onOpenBillingAct={() => s.setIsBillingActOpen(true)}
-						onOpenQuickExpense={() => s.setIsQuickExpenseOpen(true)}
-						onOpenTaxCertificate={() => s.setIsTaxModalOpen(true)}
-						onOpenT13Timesheet={() => setIsDoctorPayrollOpen(true)}
-						onOpenFamilyBilling={() => s.setIsFamilyBillingOpen(true)}
-						onOpenSplitPayment={() => s.setIsSplitPaymentOpen(true)}
-						onOpenAccountingExport={() => s.setIsAccountingExportOpen(true)}
-						onOpenInvoices={() => s.setIsInvoicesOpen(true)}
-						isCashShiftOpen={s.isCashShiftOpen}
-						onToggleCashShift={() => s.setIsCashShiftOpen((prev) => !prev)}
-					/>
+					isCompactViewport ? (
+						<FinanceToolbarMenu
+							isFinanceOptionsOpen={s.isFinanceOptionsOpen}
+							onToggleFinanceOptions={() => s.setIsFinanceOptionsOpen((prev) => !prev)}
+							onCloseFinanceOptions={() => s.setIsFinanceOptionsOpen(false)}
+							onOpenPnl={() => s.setIsPnlOpen(true)}
+							onGoToDocuments={s.onGoToDocuments}
+							onOpenCashbox={() => s.setIsCashboxOpen(true)}
+							onOpenBillingAct={() => s.setIsBillingActOpen(true)}
+							onOpenQuickExpense={() => s.setIsQuickExpenseOpen(true)}
+							onOpenTaxCertificate={() => s.setIsTaxModalOpen(true)}
+							onOpenT13Timesheet={() => setIsDoctorPayrollOpen(true)}
+							onOpenFamilyBilling={() => s.setIsFamilyBillingOpen(true)}
+							onOpenSplitPayment={() => s.setIsSplitPaymentOpen(true)}
+							onOpenAccountingExport={() => s.setIsAccountingExportOpen(true)}
+							onOpenInvoices={() => s.setIsInvoicesOpen(true)}
+							isCashShiftOpen={s.isCashShiftOpen}
+							onToggleCashShift={() => s.setIsCashShiftOpen((prev) => !prev)}
+						/>
+					) : undefined
 				}
 			/>
 

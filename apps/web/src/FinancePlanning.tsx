@@ -179,22 +179,12 @@ export function FinancePlanningOverview({
 					<strong className={`dente-money font-sans tabular-nums text-left ${billingSummary && billingSummary.totalDueRub === 0 ? "text-[var(--ink-muted)]" : ""}`}>
 						{billingSummary ? money(billingSummary.totalDueRub) : "—"}
 					</strong>
-					<p>
+					<p className="whitespace-normal break-words">
 						{billingSummary
 							? debtBreakdown &&
 								debtBreakdown.openInvoicesKopecks > 0 &&
 								debtBreakdown.unbilledPlanKopecks > 0
-								? (
-									<>
-										<span className="whitespace-nowrap">
-											{`К\u00A0оплате\u00A0сейчас:\u00A0${money(kopecksToRubles(debtBreakdown.openInvoicesKopecks)).replace(/ /g, "\u00A0")}\u00A0(${ruCount(debtBreakdown.openInvoicesCount, ["счёт", "счёта", "счетов"]).replace(/ /g, "\u00A0")})`}
-										</span>
-										{" · "}
-										<span className="whitespace-nowrap">
-											{`В\u00A0плане:\u00A0${money(kopecksToRubles(debtBreakdown.unbilledPlanKopecks)).replace(/ /g, "\u00A0")}`}
-										</span>
-									</>
-								)
+								? `К оплате сейчас: ${money(kopecksToRubles(debtBreakdown.openInvoicesKopecks)).replace(/ /g, "\u00A0")} (${ruCount(debtBreakdown.openInvoicesCount, ["счёт", "счёта", "счетов"]).replace(/ /g, "\u00A0")}) · В\u00A0плане: ${money(kopecksToRubles(debtBreakdown.unbilledPlanKopecks)).replace(/ /g, "\u00A0")}`
 								: `${ruCount(billingSummary.unpaidDocuments, ["документ", "документа", "документов"])} без оплаты`
 							: financeSummaryUnknownLabel}
 					</p>

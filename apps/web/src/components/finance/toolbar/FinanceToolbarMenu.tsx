@@ -1,6 +1,6 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import type { StaffRole } from "@dental/shared";
-import { MoreHorizontal } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import { DenteButton, ResponsiveModalSurface } from "../../ui";
 import { AccountingPeriodsModal } from "./AccountingPeriodsModal.js";
 import { BankStatementsModalContent } from "./BankStatementsModalContent.js";
@@ -30,26 +30,55 @@ export interface FinanceToolbarMenuProps {
 export function FinanceToolbarMenu(p: FinanceToolbarMenuProps): React.JSX.Element {
 	const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
 	const [isAccountingPeriodsOpen, setIsAccountingPeriodsOpen] = useState(false);
+	const containerRef = useRef<HTMLDivElement | null>(null);
+	const triggerRef = useRef<HTMLButtonElement | null>(null);
+
+	useEffect(() => {
+		if (!p.isFinanceOptionsOpen || typeof document === "undefined") return;
+		const handlePointerDown = (event: PointerEvent) => {
+			if (
+				containerRef.current &&
+				event.target instanceof Node &&
+				!containerRef.current.contains(event.target)
+			) {
+				p.onCloseFinanceOptions();
+			}
+		};
+		const handleKeyDown = (event: KeyboardEvent) => {
+			if (event.key === "Escape") {
+				p.onCloseFinanceOptions();
+				triggerRef.current?.focus();
+			}
+		};
+		document.addEventListener("pointerdown", handlePointerDown);
+		document.addEventListener("keydown", handleKeyDown);
+		return () => {
+			document.removeEventListener("pointerdown", handlePointerDown);
+			document.removeEventListener("keydown", handleKeyDown);
+		};
+	}, [p.isFinanceOptionsOpen, p.onCloseFinanceOptions]);
 
 	return (
-		<div className="relative shrink-0">
+		<div ref={containerRef} className="relative shrink-0">
 			<DenteButton
+				ref={triggerRef}
 				type="button"
 				variant="secondary"
 				size="sm"
 				onClick={p.onToggleFinanceOptions}
 				data-testid="finance-toolbar-options-btn"
-				className="px-2 lg:px-2.5 max-[769px]:min-w-[44px] max-[769px]:w-11 max-[769px]:min-h-[44px] max-[769px]:h-11"
+				className="px-2.5 max-[769px]:min-w-[44px] max-[769px]:min-h-[44px] max-[769px]:h-11"
 				title="Дополнительные финансовые отчёты и документы"
 				aria-label="Ещё"
+				aria-haspopup="menu"
 				aria-expanded={p.isFinanceOptionsOpen}
-				leftIcon={<MoreHorizontal className="w-4 h-4 shrink-0 text-current" aria-hidden="true" />}
+				rightIcon={<ChevronDown className="w-3.5 h-3.5 shrink-0 text-current" aria-hidden="true" />}
 			>
-				<span className="hidden lg:inline whitespace-nowrap">Ещё</span>
+				<span className="whitespace-nowrap">Ещё</span>
 			</DenteButton>
 			{p.isFinanceOptionsOpen && (
 				<div
-					className="absolute right-0 top-full mt-1 w-max min-w-[260px] max-w-[320px] py-1.5 px-1 bg-[var(--paper)] border border-[var(--line)] rounded-xl shadow-lg z-50 flex flex-col gap-1 text-left"
+					className="absolute right-0 top-full mt-1 w-max min-w-[264px] max-w-[320px] max-h-[75vh] overflow-y-auto py-1.5 px-1 bg-[var(--paper)] border border-[var(--line)] rounded-xl shadow-lg z-50 flex flex-col gap-0.5 text-left"
 					role="menu"
 				>
 					<FinanceToolbarMenuItems

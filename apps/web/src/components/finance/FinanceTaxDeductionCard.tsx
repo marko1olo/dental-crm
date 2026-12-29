@@ -47,7 +47,7 @@ export const FinanceTaxDeductionCard: React.FC<FinanceTaxDeductionCardProps> = (
 					onClick={onOpenCertificateModal}
 					className="finance-tax-cert-btn mt-1.5"
 				>
-					Справка ФНС
+					Справка в налоговую
 				</DenteButton>
 			)}
 		</article>

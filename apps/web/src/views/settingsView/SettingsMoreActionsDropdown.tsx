@@ -3,8 +3,8 @@
  * @description Dropdown menu for onboarding wizard and interactive tour triggers.
  */
 
-import React, { useState } from "react";
-import { ClipboardCheck, GraduationCap, MoreHorizontal } from "lucide-react";
+import React, { useEffect, useRef, useState } from "react";
+import { ChevronDown, ClipboardCheck, GraduationCap } from "lucide-react";
 import { DenteButton } from "../../components/ui/DenteButton";
 import { startDoctorTour } from "../../components/workspace/DoctorClinicalTrainingTour";
 import type { SettingsStaffUser } from "./types.js";
@@ -19,6 +19,33 @@ export function SettingsMoreActionsDropdown({
 	activeStaffUser,
 }: SettingsMoreActionsDropdownProps) {
 	const [isOpen, setIsOpen] = useState(false);
+	const containerRef = useRef<HTMLDivElement | null>(null);
+	const triggerRef = useRef<HTMLButtonElement | null>(null);
+
+	useEffect(() => {
+		if (!isOpen || typeof document === "undefined") return;
+		const handlePointerDown = (event: PointerEvent) => {
+			if (
+				containerRef.current &&
+				event.target instanceof Node &&
+				!containerRef.current.contains(event.target)
+			) {
+				setIsOpen(false);
+			}
+		};
+		const handleKeyDown = (event: KeyboardEvent) => {
+			if (event.key === "Escape") {
+				setIsOpen(false);
+				triggerRef.current?.focus();
+			}
+		};
+		document.addEventListener("pointerdown", handlePointerDown);
+		document.addEventListener("keydown", handleKeyDown);
+		return () => {
+			document.removeEventListener("pointerdown", handlePointerDown);
+			document.removeEventListener("keydown", handleKeyDown);
+		};
+	}, [isOpen]);
 
 	const handleStartTour = () => {
 		setIsOpen(false);
@@ -33,21 +60,21 @@ export function SettingsMoreActionsDropdown({
 	};
 
 	return (
-		<div className="settings-heading-actions relative">
+		<div ref={containerRef} className="settings-heading-actions relative">
 			<DenteButton
+				ref={triggerRef}
 				variant="secondary"
 				size="md"
-				className="w-9 max-md:w-11 px-0 shrink-0"
+				className="shrink-0 whitespace-nowrap max-md:min-h-[44px] max-md:h-11"
 				onClick={() => setIsOpen((prev) => !prev)}
+				aria-haspopup="menu"
 				aria-expanded={isOpen}
-				aria-label="Дополнительные действия"
+				aria-label="Ещё"
 				title="Дополнительные действия"
 				data-testid="btn-settings-more-actions"
+				rightIcon={<ChevronDown className="w-3.5 h-3.5 shrink-0 text-[var(--ink-muted)]" aria-hidden="true" />}
 			>
-				<MoreHorizontal
-					size={16}
-					className="w-4 h-4 text-[var(--ink-muted)] hover:text-[var(--ink)] transition-colors"
-				/>
+				<span className="whitespace-nowrap">Ещё</span>
 			</DenteButton>
 			{isOpen && (
 				<div

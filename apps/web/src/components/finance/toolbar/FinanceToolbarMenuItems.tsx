@@ -43,6 +43,17 @@ const TIMESHEET_ALLOWED_ROLES: ReadonlySet<StaffRole> = new Set([
 	"senior_admin",
 ]);
 
+function MenuSectionLabel({ children }: { readonly children: React.ReactNode }): React.JSX.Element {
+	return (
+		<div
+			aria-hidden="true"
+			className="text-[11px] font-medium text-[var(--ink-muted)] px-3 py-1 select-none"
+		>
+			{children}
+		</div>
+	);
+}
+
 function MenuItemBtn({ onClick, icon, label, testId, isDanger }: {
 	readonly onClick: () => void;
 	readonly icon: React.ReactNode;
@@ -57,12 +68,12 @@ function MenuItemBtn({ onClick, icon, label, testId, isDanger }: {
 			variant="ghost"
 			size="sm"
 			onClick={onClick}
-			className={`w-full justify-start px-2.5 py-1.5 text-xs ${textCls}`}
+			leftIcon={icon}
+			className={`w-full justify-start px-3 py-2 gap-2.5 text-xs ${textCls}`}
 			role="menuitem"
 			data-testid={testId}
 		>
-			{icon}
-			<span>{label}</span>
+			{label}
 		</DenteButton>
 	);
 }
@@ -88,6 +99,7 @@ export function FinanceToolbarMenuItems(
 
 	return (
 		<>
+			<MenuSectionLabel>Финансы и отчёты</MenuSectionLabel>
 			{p.onOpenInvoices && (
 				<MenuItemBtn onClick={wrap(p.onOpenInvoices)} icon={<FileText className="w-4 h-4 shrink-0 text-current" />} label="Счета и акты" testId="menuitem-finance-invoices" />
 			)}
@@ -133,25 +145,31 @@ export function FinanceToolbarMenuItems(
 					testId="menuitem-upload-bank-statement"
 				/>
 			)}
-			<MenuItemBtn onClick={wrap(p.onGoToDocuments)} icon={<FileText className="w-4 h-4 shrink-0 text-current" />} label="Документы" />
-			<MenuItemBtn onClick={wrap(() => p.onOpenBillingAct?.())} icon={<FileCheck className="w-4 h-4 shrink-0 text-current" />} label="Акт работ и гарантия" testId="btn-finance-open-billing-act" />
-			{p.onOpenTaxCertificate && (
-				<MenuItemBtn onClick={wrap(p.onOpenTaxCertificate)} icon={<FileText className="w-4 h-4 shrink-0 text-current" />} label="Справка в налоговую" testId="btn-finance-open-tax-cert" />
-			)}
-			{canViewTimesheet && p.onOpenT13Timesheet && (
-				<MenuItemBtn onClick={wrap(p.onOpenT13Timesheet)} icon={<Calendar className="w-4 h-4 shrink-0 text-current" />} label="Табель рабочего времени" testId="btn-finance-open-timesheet-t13" />
-			)}
-			<MenuItemBtn onClick={wrap(p.onOpenCashbox)} icon={<Banknote className="w-4 h-4 shrink-0 text-current" />} label="Касса и оплата" testId="btn-finance-open-cashbox" />
-			{p.onOpenCashFlow && (
-				<MenuItemBtn onClick={wrap(p.onOpenCashFlow)} icon={<ArrowLeftRight className="w-4 h-4 shrink-0 text-current" />} label="Кассовый ордер и перевод" testId="menuitem-cash-flow" />
-			)}
-			{p.onOpenSplitPayment && (
-				<MenuItemBtn onClick={wrap(p.onOpenSplitPayment)} icon={<Coins className="w-4 h-4 shrink-0 text-current" />} label="Смешанная оплата" testId="menuitem-split-payment" />
-			)}
-			{p.onOpenFamilyBilling && (
-				<MenuItemBtn onClick={wrap(p.onOpenFamilyBilling)} icon={<Users className="w-4 h-4 shrink-0 text-current" />} label="Семейный баланс" testId="menuitem-family-billing" />
-			)}
-			<MenuItemBtn onClick={wrap(p.onToggleCashShift)} icon={<ShieldCheck className="w-4 h-4 shrink-0 text-current" />} label={p.isCashShiftOpen ? "Скрыть кассовую смену" : "Кассовая смена"} testId="menuitem-toggle-cash-shift" />
+			<div className="border-t border-[var(--line-subtle)] pt-1.5 mt-1.5 flex flex-col gap-0.5">
+				<MenuSectionLabel>Документы</MenuSectionLabel>
+				<MenuItemBtn onClick={wrap(p.onGoToDocuments)} icon={<FileText className="w-4 h-4 shrink-0 text-current" />} label="Все документы" />
+				<MenuItemBtn onClick={wrap(() => p.onOpenBillingAct?.())} icon={<FileCheck className="w-4 h-4 shrink-0 text-current" />} label="Акт работ и гарантия" testId="btn-finance-open-billing-act" />
+				{p.onOpenTaxCertificate && (
+					<MenuItemBtn onClick={wrap(p.onOpenTaxCertificate)} icon={<FileText className="w-4 h-4 shrink-0 text-current" />} label="Справка в налоговую" testId="btn-finance-open-tax-cert" />
+				)}
+				{canViewTimesheet && p.onOpenT13Timesheet && (
+					<MenuItemBtn onClick={wrap(p.onOpenT13Timesheet)} icon={<Calendar className="w-4 h-4 shrink-0 text-current" />} label="Табель рабочего времени" testId="btn-finance-open-timesheet-t13" />
+				)}
+			</div>
+			<div className="border-t border-[var(--line-subtle)] pt-1.5 mt-1.5 flex flex-col gap-0.5">
+				<MenuSectionLabel>Касса и оплата</MenuSectionLabel>
+				<MenuItemBtn onClick={wrap(p.onOpenCashbox)} icon={<Banknote className="w-4 h-4 shrink-0 text-current" />} label="Открыть кассу" testId="btn-finance-open-cashbox" />
+				{p.onOpenCashFlow && (
+					<MenuItemBtn onClick={wrap(p.onOpenCashFlow)} icon={<ArrowLeftRight className="w-4 h-4 shrink-0 text-current" />} label="Кассовый ордер и перевод" testId="menuitem-cash-flow" />
+				)}
+				{p.onOpenSplitPayment && (
+					<MenuItemBtn onClick={wrap(p.onOpenSplitPayment)} icon={<Coins className="w-4 h-4 shrink-0 text-current" />} label="Смешанная оплата" testId="menuitem-split-payment" />
+				)}
+				{p.onOpenFamilyBilling && (
+					<MenuItemBtn onClick={wrap(p.onOpenFamilyBilling)} icon={<Users className="w-4 h-4 shrink-0 text-current" />} label="Семейный баланс" testId="menuitem-family-billing" />
+				)}
+				<MenuItemBtn onClick={wrap(p.onToggleCashShift)} icon={<ShieldCheck className="w-4 h-4 shrink-0 text-current" />} label={p.isCashShiftOpen ? "Скрыть кассовую смену" : "Кассовая смена"} testId="menuitem-toggle-cash-shift" />
+			</div>
 		</>
 	);
 }

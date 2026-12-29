@@ -66,6 +66,11 @@ describe("B.5 TrainingTourTooltipHeader, Knowledge Base track links & Tour Copy 
 			false,
 			"Old clipped horizontal 14-button tab strip must not be rendered",
 		);
+		assert.equal(
+			tooltipHtml.includes("font-medium truncate"),
+			false,
+			"Shortcut badge must wrap cleanly without truncate/ellipsis clipping",
+		);
 	});
 
 	it("1b. Mobile BottomSheet tour renders DenteSelect track selector with all 14 tracks and >=44px touch height", () => {

@@ -82,14 +82,16 @@ export function FinanceToolbarLeft({
 				}
 				aria-expanded={isCashShiftOpen}
 				data-testid="btn-toggle-cash-shift"
+				leftIcon={
+					<span
+						className={`inline-block align-middle w-2 h-2 rounded-full shrink-0 ${
+							isShiftOpen ? "bg-emerald-500" : "bg-[var(--muted)]"
+						}`}
+						aria-hidden="true"
+					/>
+				}
 			>
-			<span
-				className={`inline-block align-middle w-2 h-2 rounded-full shrink-0 ${
-					isShiftOpen ? "bg-emerald-500" : "bg-[var(--muted)]"
-				}`}
-				aria-hidden="true"
-			/>
-				<span>{shiftLabel}</span>
+				{shiftLabel}
 			</DenteButton>
 		</div>
 	);

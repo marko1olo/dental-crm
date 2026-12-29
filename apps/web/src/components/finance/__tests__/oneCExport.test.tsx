@@ -193,6 +193,14 @@ describe('1C:Enterprise XML Export Button & Engine', () => {
     assert.equal(headerOnlyHtml.includes('1C_Enterprise_v2.09'), false);
     const occurrences = bigHtml.split('854 600,00 ₽').length - 1;
     assert.ok(occurrences >= 4, `Expected matching 854 600,00 ₽ across header, price, row total, and footer, got ${occurrences}`);
+    const plainBigText = bigHtml.replace(/<[^>]+>/g, ' ').replace(/\u00a0/g, ' ');
+    const allRubleMatches = plainBigText.match(/\d[\d\s]*(?:,\d{1,2})?\s*₽/g) ?? [];
+    assert.ok(allRubleMatches.length >= 4, `Expected >=4 ruble amounts, got ${allRubleMatches.length}`);
+    for (const m of allRubleMatches) {
+      assert.ok(/,\d{2}\s*₽$/.test(m.trim()), `Every ruble amount in 1C export modal must include kopecks (,XX ₽), got: "${m.trim()}"`);
+    }
+    assert.ok(!bigHtml.includes('АКТ-2026'), 'Default actNumber must not repeat АКТ- prefix next to "Акт №"');
+    assert.ok(!bigHtml.includes('Обновить из БД'), 'Button must not expose dev jargon "из БД"');
   });
 
   it('Billing1CExportModal dynamically computes kopeck-exact totals from line items (price * qty - discount)', () => {

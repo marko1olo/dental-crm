@@ -9,6 +9,7 @@ import {
 	encodeBankStatementFilePayload,
 } from "../components/finance/toolbar/BankStatementsModalContent.js";
 import { FinanceToolbarMenu } from "../components/finance/toolbar/FinanceToolbarMenu.js";
+import { SettingsMoreActionsDropdown } from "../views/settingsView/SettingsMoreActionsDropdown.js";
 
 describe("Wire Bank Statements & P&L Expenses Journal (6G)", () => {
 	it("FinanceToolbarMenu renders clean trigger and keeps modal closed by default", () => {
@@ -26,7 +27,16 @@ describe("Wire Bank Statements & P&L Expenses Journal (6G)", () => {
 			}),
 		);
 		assert.ok(html.includes('data-testid="finance-toolbar-options-btn"'));
+		assert.ok(html.includes('aria-haspopup="menu"'));
 		assert.equal(html.includes("bank-statement-upload-modal"), false);
+
+		const settingsHtml = renderToStaticMarkup(
+			React.createElement(SettingsMoreActionsDropdown, {}),
+		);
+		assert.ok(settingsHtml.includes('data-testid="btn-settings-more-actions"'));
+		assert.ok(settingsHtml.includes('aria-haspopup="menu"'));
+		assert.ok(settingsHtml.includes('aria-expanded="false"'));
+		assert.ok(settingsHtml.includes("Ещё"));
 	});
 
 	it("PnlExpensesJournalSection stays collapsed by default and uses clean Russian without ellipsis", () => {

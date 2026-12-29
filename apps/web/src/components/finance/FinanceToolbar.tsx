@@ -35,9 +35,11 @@ export interface FinanceToolbarProps {
 	readonly onOpenSplitPayment?: (() => void) | undefined;
 	readonly onOpenCashFlow?: (() => void) | undefined;
 	readonly onOpenAccountingExport?: (() => void) | undefined;
+	readonly showMenu?: boolean | undefined;
 }
 
 export function FinanceToolbar(p: FinanceToolbarProps): React.JSX.Element {
+	const showMenu = p.showMenu ?? true;
 	return (
 		<div className="finance-monolithic-toolbar hidden min-[769px]:flex min-h-[34px] lg:h-[34px] lg:max-h-[34px] flex-nowrap items-center justify-between gap-2 px-2.5 py-0.5 border border-[var(--line)] bg-[var(--paper)] rounded-xl shadow-xs shrink-0 select-none">
 			<FinanceToolbarLeft
@@ -55,24 +57,26 @@ export function FinanceToolbar(p: FinanceToolbarProps): React.JSX.Element {
 				onOpenInvoices={p.onOpenInvoices}
 				onOpenQuickExpense={p.onOpenQuickExpense}
 			>
-				<FinanceToolbarMenu
-					isFinanceOptionsOpen={p.isFinanceOptionsOpen}
-					onToggleFinanceOptions={p.onToggleFinanceOptions}
-					onCloseFinanceOptions={p.onCloseFinanceOptions}
-					onOpenPnl={p.onOpenPnl}
-					onGoToDocuments={p.onGoToDocuments}
-					onOpenCashbox={p.onOpenCashbox}
-					onOpenBillingAct={p.onOpenBillingAct}
-					onOpenQuickExpense={p.onOpenQuickExpense}
-					onOpenTaxCertificate={p.onOpenTaxCertificate}
-					onOpenT13Timesheet={p.onOpenT13Timesheet}
-					onOpenFamilyBilling={p.onOpenFamilyBilling}
-					onOpenSplitPayment={p.onOpenSplitPayment}
-					onOpenCashFlow={p.onOpenCashFlow}
-					onOpenAccountingExport={p.onOpenAccountingExport}
-					isCashShiftOpen={p.isCashShiftOpen}
-					onToggleCashShift={p.onToggleCashShift}
-				/>
+				{showMenu ? (
+					<FinanceToolbarMenu
+						isFinanceOptionsOpen={p.isFinanceOptionsOpen}
+						onToggleFinanceOptions={p.onToggleFinanceOptions}
+						onCloseFinanceOptions={p.onCloseFinanceOptions}
+						onOpenPnl={p.onOpenPnl}
+						onGoToDocuments={p.onGoToDocuments}
+						onOpenCashbox={p.onOpenCashbox}
+						onOpenBillingAct={p.onOpenBillingAct}
+						onOpenQuickExpense={p.onOpenQuickExpense}
+						onOpenTaxCertificate={p.onOpenTaxCertificate}
+						onOpenT13Timesheet={p.onOpenT13Timesheet}
+						onOpenFamilyBilling={p.onOpenFamilyBilling}
+						onOpenSplitPayment={p.onOpenSplitPayment}
+						onOpenCashFlow={p.onOpenCashFlow}
+						onOpenAccountingExport={p.onOpenAccountingExport}
+						isCashShiftOpen={p.isCashShiftOpen}
+						onToggleCashShift={p.onToggleCashShift}
+					/>
+				) : null}
 			</FinanceToolbarActions>
 		</div>
 	);

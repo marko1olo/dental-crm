@@ -316,7 +316,7 @@ export const MaxChannelPanel: React.FC<MaxChannelPanelProps> = ({
 							</div>
 							{routingStaffOptions.length === 0 ? (
 								<p className="text-xs text-[var(--ink-muted)] m-0">
-									Список сотрудников пока пуст — добавьте администраторов в разделе «Команда», чтобы настроить распределение обращений.
+									Список сотрудников пока пуст — добавьте администраторов в разделе «Команда и права», чтобы настроить распределение обращений.
 								</p>
 							) : null}
 							<MessengerRoutingRules
@@ -337,7 +337,7 @@ export const MaxChannelPanel: React.FC<MaxChannelPanelProps> = ({
 									</div>
 								) : (
 									<div className="text-xs text-[var(--warn-fg)] mt-0.5" data-testid="max-webhook-missing">
-										Укажите внешний защищённый адрес клиники в разделе настроек связи — локальный адрес с этого компьютера не подойдёт.
+										Укажите внешний защищённый адрес клиники на вкладке «Параметры каналов» — локальный адрес с этого компьютера не подойдёт.
 									</div>
 								)}
 							</div>

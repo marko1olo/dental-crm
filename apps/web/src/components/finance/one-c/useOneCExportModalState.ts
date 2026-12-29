@@ -67,7 +67,7 @@ export function useOneCExportModalState(p: UseOneCExportModalStateParams) {
 	const [docType, setDocType] = useState<OneCDocumentType>("act");
 	const [docDate, setDocDate] = useState<string>(todayIso);
 	const [actNumber, setActNumber] = useState<string>(
-		p.initialActNumber || `АКТ-${todayIso.replace(/-/g, "")}-001`,
+		p.initialActNumber || `${todayIso.replace(/-/g, "")}-001`,
 	);
 	const [selectedContract, setSelectedContract] = useState<string>(p.contractNumber);
 	const [selectedContractDate, setSelectedContractDate] = useState<string>(p.contractDate || todayIso);

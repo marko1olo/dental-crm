@@ -45,6 +45,7 @@ export interface FinanceOperationsToolbarProps {
 	sbpSumRub: number;
 	advanceOffsetRub: number;
 	showPendingBanner?: boolean | undefined;
+	showMenu?: boolean | undefined;
 	onOpenShift: () => Promise<void>;
 	onCloseShift: () => Promise<void>;
 	onCashIn: (amountRub: number, basis: string, typeAlias?: string) => Promise<void>;
@@ -64,6 +65,7 @@ export function FinanceOperationsToolbar(props: FinanceOperationsToolbarProps) {
 		onOpenAccountingExport,
 		shiftNumber, paymentFiscalCashierName, cashInDrawerRub, cardSumRub, sbpSumRub,
 		advanceOffsetRub, onOpenShift, onCloseShift, onCashIn, onCashOut, onPrintXReport,
+		showMenu = true,
 	} = props;
 
 	const hasBannerContent =
@@ -111,6 +113,7 @@ export function FinanceOperationsToolbar(props: FinanceOperationsToolbarProps) {
 				onOpenSplitPayment={onOpenSplitPayment}
 				onOpenCashFlow={() => setIsCashFlowModalOpen(true)}
 				onOpenAccountingExport={onOpenAccountingExport}
+				showMenu={showMenu}
 			/>
 
 			{isCashFlowModalOpen && (

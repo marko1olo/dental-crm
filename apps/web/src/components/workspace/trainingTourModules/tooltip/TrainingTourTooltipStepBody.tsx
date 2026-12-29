@@ -50,14 +50,14 @@ export function TrainingTourTooltipStepBody({
 					</p>
 				</div>
 
-				<div className="flex items-center justify-between gap-2 text-[10px] text-[var(--muted,#64748b)] pt-0.5">
-					<span className="font-medium truncate">{currentStep.shortcutBadge}</span>
+				<div className="flex flex-col items-start gap-1 text-[10px] text-[var(--muted,#64748b)] pt-0.5">
+					<span className="font-medium leading-snug whitespace-normal break-words">{currentStep.shortcutBadge}</span>
 					<DenteButton
 						type="button"
 						variant="ghost"
 						size="sm"
 						onClick={onFocusTarget}
-						className="shrink-0 px-2"
+						className="shrink-0 px-2 self-end"
 						style={{ minHeight: "44px" }}
 						title="Показать элемент на экране"
 					>

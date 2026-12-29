@@ -101,11 +101,11 @@ export function FinanceLedger({
 							variant="secondary"
 							size="sm"
 							type="button"
-							title="Оформить справку ФНС для налогового вычета"
+							title="Оформить справку для налогового вычета"
 							onClick={handleTaxCertificate}
 							leftIcon={<FileText className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
 						>
-							Справка ФНС
+							Справка в налоговую
 						</DenteButton>
 					)}
 					{canGoToVisit && (
@@ -198,11 +198,11 @@ export function FinanceLedger({
 							variant="secondary"
 							size="sm"
 							type="button"
-							title="Сформировать справку ФНС для налогового вычета"
+							title="Сформировать справку для налогового вычета"
 							onClick={handleTaxCertificate}
 							leftIcon={<FileText className="w-3.5 h-3.5" aria-hidden="true" />}
 						>
-							Справка ФНС
+							Справка в налоговую
 						</DenteButton>
 					)}
 				</div>
