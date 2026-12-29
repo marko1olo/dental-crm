@@ -107,6 +107,7 @@ describe("Implant Torque Specifications & Warehouse Stock Catalog", () => {
 		assert.ok(straumann.screwdriverDefault.includes("SCS"));
 
 		const straumannData = findImplantSystem("straumann");
+		assert.ok(straumannData);
 		assert.equal(straumannData.finalScrewTorqueNcm, 35);
 		assert.equal(straumannData.defaultTorqueNcm, 35);
 		assert.ok(straumannData.screwdriverType.includes("SCS"));
@@ -116,6 +117,7 @@ describe("Implant Torque Specifications & Warehouse Stock Catalog", () => {
 		assert.ok(nobel.screwdriverDefault.includes("Unigrip"));
 
 		const anyridge = findImplantSystem("anyridge");
+		assert.ok(anyridge);
 		assert.equal(anyridge.defaultTorqueNcm, 35);
 		assert.equal(anyridge.brandName, "AnyRidge");
 

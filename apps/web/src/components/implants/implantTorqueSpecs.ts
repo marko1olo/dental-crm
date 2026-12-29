@@ -4,7 +4,7 @@
  */
 
 import type { ImplantTorqueBrand } from "./implantBrandTypes";
-import { findImplantSystem } from "./implantCatalogData";
+import { findImplantSystem, resolveImplantSystem } from "./implantCatalogData";
 
 export type ProstheticComponentType =
 	| "fixture_insertion"
@@ -165,7 +165,11 @@ export function getRecommendedTorqueNcm(
 		case "fixture_insertion":
 		case "insertion":
 		default:
-			return findImplantSystem(brand).defaultTorqueNcm;
+			return (
+				findImplantSystem(brand)?.defaultTorqueNcm ??
+				resolveImplantSystem(brand)?.defaultTorqueNcm ??
+				spec.minInsertionTorqueNcm
+			);
 	}
 }
 

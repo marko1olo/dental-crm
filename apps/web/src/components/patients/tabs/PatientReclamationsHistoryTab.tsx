@@ -4,10 +4,11 @@
  */
 
 import React, { useCallback, useEffect, useState } from "react";
-import { generateUuidV7 } from "@dental/shared";
+import { generateUuidV7, resolveClinicTimeZone } from "@dental/shared";
 import { AlertCircle, AlertTriangle, CheckCircle2, FileText, Plus, RefreshCw, RotateCcw, ShieldAlert, ShieldCheck, Trash2, Wrench, X } from "lucide-react";
 import { isPlainRecord } from "../../../lib/apiResponseHandler";
 import { clientLogger } from "../../../services/logging/clientLogger";
+import { useAppStore } from "../../../store/appStore";
 import {
 	createPatientReclamationApi,
 	deletePatientReclamationApi,
@@ -75,11 +76,29 @@ export const RECLAMATION_DEFECT_TYPES = [
 	"Другое клиническое осложнение",
 ] as const;
 
+export function formatReclamationDate(
+	iso: string | null | undefined,
+	clinicTimezone?: string | null | undefined,
+): string {
+	if (!iso) return "Дата не указана";
+	const parsed = new Date(iso);
+	if (Number.isNaN(parsed.getTime())) return "Дата не указана";
+	return new Intl.DateTimeFormat("ru-RU", {
+		timeZone: resolveClinicTimeZone(clinicTimezone),
+		day: "2-digit",
+		month: "short",
+		year: "numeric",
+		hour: "2-digit",
+		minute: "2-digit",
+	}).format(parsed);
+}
+
 export interface PatientReclamationsHistoryTabProps {
 	readonly patientId?: string | null | undefined;
 	readonly patientName?: string | null | undefined;
 	readonly doctorId?: string | null | undefined;
 	readonly doctorName?: string | null | undefined;
+	readonly clinicTimezone?: string | null | undefined;
 	readonly onOpenWarrantyPassport?: (() => void) | undefined;
 	readonly ctaVariant?: "primary" | "secondary" | undefined;
 }
@@ -90,9 +109,14 @@ export const PatientReclamationsHistoryTab: React.FC<PatientReclamationsHistoryT
 		patientName = "",
 		doctorId,
 		doctorName,
+		clinicTimezone: propClinicTimezone,
 		onOpenWarrantyPassport,
 		ctaVariant = "primary",
 	}) {
+		const storeClinicTimezone = useAppStore(
+			(s) => s.clinicProfileDraft?.timezone ?? s.dashboard?.clinicSettings?.profile?.timezone,
+		);
+		const resolvedClinicTimezone = resolveClinicTimeZone(propClinicTimezone ?? storeClinicTimezone);
 		const [reclamations, setReclamations] = useState<PatientReclamationRecord[]>([]);
 		const [isLoading, setIsLoading] = useState<boolean>(false);
 		const [loadError, setLoadError] = useState<string | null>(null);
@@ -514,15 +538,7 @@ export const PatientReclamationsHistoryTab: React.FC<PatientReclamationsHistoryT
 					<div className="flex flex-col gap-2.5">
 						{reclamations.map((rec) => {
 							const isResolved = rec.status === "resolved";
-							const formattedDate = rec.createdAt
-								? new Date(rec.createdAt).toLocaleDateString("ru-RU", {
-										day: "2-digit",
-										month: "short",
-										year: "numeric",
-										hour: "2-digit",
-										minute: "2-digit",
-									})
-								: "Дата не указана";
+							const formattedDate = formatReclamationDate(rec.createdAt, resolvedClinicTimezone);
 
 							return (
 								<div

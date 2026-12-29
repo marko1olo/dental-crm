@@ -649,6 +649,7 @@ describe("Panoramic Reconstruction, CPR Math & Implant Safety Engine (Mandates 8
 
 		// Nobel Biocare specification
 		const nobel = resolveImplantSystem("nobel");
+		assert.ok(nobel);
 		assert.equal(nobel.brandName, "Nobel Biocare");
 		assert.equal(nobel.lineName, "Conical Connection (CC)");
 		assert.ok(nobel.diametersMm.includes(3.5));
@@ -657,23 +658,27 @@ describe("Panoramic Reconstruction, CPR Math & Implant Safety Engine (Mandates 8
 
 		// Straumann specification
 		const straumann = resolveImplantSystem("straumann");
+		assert.ok(straumann);
 		assert.equal(straumann.brandName, "Straumann");
 		assert.ok(straumann.diametersMm.includes(3.3));
 		assert.ok(straumann.diametersMm.includes(4.1));
 
 		// Osstem specification
 		const osstem = resolveImplantSystem("osstem");
+		assert.ok(osstem);
 		assert.equal(osstem.brandName, "Osstem");
 		assert.equal(osstem.defaultDiameterMm, 4.0);
 		assert.equal(osstem.defaultLengthMm, 10.0);
 
 		// Dentium specification
 		const dentium = resolveImplantSystem("dentium");
+		assert.ok(dentium);
 		assert.equal(dentium.brandName, "Dentium");
 		assert.equal(dentium.defaultDiameterMm, 4.5);
 
 		// Astra Tech specification
 		const astra = resolveImplantSystem("astra");
+		assert.ok(astra);
 		assert.equal(astra.brandName, "Astra Tech");
 		assert.equal(astra.lineName, "OsseoSpeed EV");
 		assert.ok(astra.diametersMm.includes(3.0));

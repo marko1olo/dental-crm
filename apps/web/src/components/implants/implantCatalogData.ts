@@ -14,12 +14,15 @@
 
 import {
 	type CanonicalImplantSystemId,
+	type ImplantBrand as SharedImplantBrand,
+	type ImplantSystemSpec,
 	NORMALIZED_IMPLANT_SYSTEMS as SHARED_NORMALIZED_IMPLANT_SYSTEMS,
 	formatKopecksToRubles,
 	formatKopecksRu,
 } from "@dental/shared";
+import { resolveSharedBrandId, resolveWebBrandId } from "./implantBrandTypes";
 
-export type { CanonicalImplantSystemId };
+export type { CanonicalImplantSystemId, ImplantSystemSpec };
 export { SHARED_NORMALIZED_IMPLANT_SYSTEMS, formatKopecksToRubles, formatKopecksRu };
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -237,16 +240,21 @@ export const CANONICAL_IMPLANT_SYSTEMS: Record<CanonicalImplantSystemId, Canonic
 
 export const FDI_SURGICAL_PRESETS: readonly number[] = [16, 15, 14, 11, 21, 24, 25, 26, 36, 46];
 
-export function resolveImplantSystem(key: string): CanonicalImplantSystem {
-	const normalized = (key || "").toLowerCase().trim();
-	if (normalized.includes("straumann")) return CANONICAL_IMPLANT_SYSTEMS.straumann;
-	if (normalized.includes("nobel")) return CANONICAL_IMPLANT_SYSTEMS.nobel_biocare;
-	if (normalized.includes("dentium")) return CANONICAL_IMPLANT_SYSTEMS.dentium;
-	if (normalized.includes("astra")) return CANONICAL_IMPLANT_SYSTEMS.astra_tech;
+export function resolveSharedImplantSpec(brandOrKey: string | null | undefined): ImplantSystemSpec | null {
+	const sharedId = resolveSharedBrandId(brandOrKey);
+	if (!sharedId || !Object.hasOwn(SHARED_NORMALIZED_IMPLANT_SYSTEMS, sharedId)) return null;
+	return SHARED_NORMALIZED_IMPLANT_SYSTEMS[sharedId as SharedImplantBrand] ?? null;
+}
+
+export function resolveImplantSystem(key: string | null | undefined): CanonicalImplantSystem | null {
+	const webBrand = resolveWebBrandId(key);
+	if (webBrand) {
+		return CANONICAL_IMPLANT_SYSTEMS[webBrand];
+	}
+	const normalized = (key ?? "").toLowerCase().trim();
+	if (!normalized) return null;
 	if (normalized.includes("anyridge") || normalized.includes("megagen")) return CANONICAL_IMPLANT_SYSTEMS.anyridge;
-	if (normalized.includes("ankylos")) return CANONICAL_IMPLANT_SYSTEMS.ankylos;
-	if (normalized.includes("mis")) return CANONICAL_IMPLANT_SYSTEMS.mis;
-	return CANONICAL_IMPLANT_SYSTEMS.osstem;
+	return null;
 }
 
 export function getMischBoneDensityByToothFdi(toothFdi: number): MischBoneDensity {
@@ -309,7 +317,6 @@ export interface NormalizedImplantSystem {
 	readonly supportedCaps: readonly ImplantCapType[];
 	readonly healingCapDiametersMm: readonly number[];
 	readonly healingCapHeightsMm: readonly number[];
-	readonly defaultKitPriceRub: number;
 	readonly defaultKitPriceKopecks: number;
 	readonly defaultArticlePrefix: string;
 }
@@ -338,8 +345,7 @@ export const NORMALIZED_IMPLANT_SYSTEMS: Record<NormalizedBrandId, NormalizedImp
 		supportedCaps: ["fdm", "plug"],
 		healingCapDiametersMm: [4.0, 4.5, 5.0, 6.0],
 		healingCapHeightsMm: [2.0, 3.0, 4.0, 5.0, 7.0],
-		defaultKitPriceRub: 12500,
-		defaultKitPriceKopecks: 1250000,
+		defaultKitPriceKopecks: Number(CANONICAL_IMPLANT_SYSTEMS.osstem.implantCostKopecks),
 		defaultArticlePrefix: "",
 	},
 	straumann: {
@@ -365,8 +371,7 @@ export const NORMALIZED_IMPLANT_SYSTEMS: Record<NormalizedBrandId, NormalizedImp
 		supportedCaps: ["fdm", "plug"],
 		healingCapDiametersMm: [3.5, 4.5, 5.5],
 		healingCapHeightsMm: [2.0, 3.5, 5.0],
-		defaultKitPriceRub: 32000,
-		defaultKitPriceKopecks: 3200000,
+		defaultKitPriceKopecks: Number(CANONICAL_IMPLANT_SYSTEMS.straumann.implantCostKopecks),
 		defaultArticlePrefix: "",
 	},
 	nobel_biocare: {
@@ -392,8 +397,7 @@ export const NORMALIZED_IMPLANT_SYSTEMS: Record<NormalizedBrandId, NormalizedImp
 		supportedCaps: ["fdm", "plug"],
 		healingCapDiametersMm: [3.6, 5.0],
 		healingCapHeightsMm: [3.0, 5.0],
-		defaultKitPriceRub: 35000,
-		defaultKitPriceKopecks: 3500000,
+		defaultKitPriceKopecks: Number(CANONICAL_IMPLANT_SYSTEMS.nobel_biocare.implantCostKopecks),
 		defaultArticlePrefix: "",
 	},
 	dentium: {
@@ -419,8 +423,7 @@ export const NORMALIZED_IMPLANT_SYSTEMS: Record<NormalizedBrandId, NormalizedImp
 		supportedCaps: ["fdm", "plug"],
 		healingCapDiametersMm: [4.0, 4.5, 5.5],
 		healingCapHeightsMm: [2.0, 3.5, 5.0],
-		defaultKitPriceRub: 14500,
-		defaultKitPriceKopecks: 1450000,
+		defaultKitPriceKopecks: Number(CANONICAL_IMPLANT_SYSTEMS.dentium.implantCostKopecks),
 		defaultArticlePrefix: "",
 	},
 	astra_tech: {
@@ -446,8 +449,7 @@ export const NORMALIZED_IMPLANT_SYSTEMS: Record<NormalizedBrandId, NormalizedImp
 		supportedCaps: ["fdm", "plug"],
 		healingCapDiametersMm: [4.0, 4.8],
 		healingCapHeightsMm: [2.5, 4.0, 6.0],
-		defaultKitPriceRub: 31000,
-		defaultKitPriceKopecks: 3100000,
+		defaultKitPriceKopecks: Number(CANONICAL_IMPLANT_SYSTEMS.astra_tech.implantCostKopecks),
 		defaultArticlePrefix: "",
 	},
 	anyridge: {
@@ -473,8 +475,7 @@ export const NORMALIZED_IMPLANT_SYSTEMS: Record<NormalizedBrandId, NormalizedImp
 		supportedCaps: ["fdm", "plug"],
 		healingCapDiametersMm: [4.0, 4.5, 5.5],
 		healingCapHeightsMm: [3.0, 4.0, 5.5],
-		defaultKitPriceRub: 16500,
-		defaultKitPriceKopecks: 1650000,
+		defaultKitPriceKopecks: Number(CANONICAL_IMPLANT_SYSTEMS.anyridge.implantCostKopecks),
 		defaultArticlePrefix: "",
 	},
 	ankylos: {
@@ -500,27 +501,25 @@ export const NORMALIZED_IMPLANT_SYSTEMS: Record<NormalizedBrandId, NormalizedImp
 		supportedCaps: ["fdm", "plug"],
 		healingCapDiametersMm: [3.5, 4.5],
 		healingCapHeightsMm: [1.5, 3.0, 4.5],
-		defaultKitPriceRub: 33000,
-		defaultKitPriceKopecks: 3300000,
+		defaultKitPriceKopecks: Number(CANONICAL_IMPLANT_SYSTEMS.ankylos.implantCostKopecks),
 		defaultArticlePrefix: "",
 	},
 };
 
-export function resolveNormalizedBrand(input: string): NormalizedBrandId {
-	const raw = (input || "").toLowerCase().trim();
-	if (raw.includes("straumann")) return "straumann";
-	if (raw.includes("nobel")) return "nobel_biocare";
-	if (raw.includes("osstem")) return "osstem";
-	if (raw.includes("dentium")) return "dentium";
-	if (raw.includes("astra")) return "astra_tech";
+export function resolveNormalizedBrand(input: string | null | undefined): NormalizedBrandId | null {
+	const webBrand = resolveWebBrandId(input);
+	if (webBrand && webBrand !== "mis") {
+		return webBrand;
+	}
+	const raw = (input ?? "").toLowerCase().trim();
+	if (!raw) return null;
 	if (raw.includes("anyridge") || raw.includes("megagen")) return "anyridge";
-	if (raw.includes("ankylos")) return "ankylos";
-	return "osstem";
+	return null;
 }
 
-export function findImplantSystem(brandOrKey: string): NormalizedImplantSystem {
+export function findImplantSystem(brandOrKey: string | null | undefined): NormalizedImplantSystem | null {
 	const id = resolveNormalizedBrand(brandOrKey);
-	return NORMALIZED_IMPLANT_SYSTEMS[id] ?? NORMALIZED_IMPLANT_SYSTEMS.osstem;
+	return id ? (NORMALIZED_IMPLANT_SYSTEMS[id] ?? null) : null;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

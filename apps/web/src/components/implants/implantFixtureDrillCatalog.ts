@@ -206,18 +206,24 @@ export function getLinesByBrand(brand: ImplantBrand): string[] {
 }
 
 export function getAvailableDiameters(brandOrKey: string, line?: string): readonly number[] {
-	const brand = BRAND_KEY_MAP[brandOrKey] || resolveNormalizedBrand(brandOrKey);
+	const brand = Object.hasOwn(BRAND_KEY_MAP, brandOrKey)
+		? BRAND_KEY_MAP[brandOrKey]
+		: resolveNormalizedBrand(brandOrKey);
+	if (!brand) return [];
 	const fixtures = IMPLANT_CATALOG.filter(
 		(f) => f.brand === brand && (!line || f.line === line),
 	);
 	if (fixtures.length > 0) {
 		return Array.from(new Set(fixtures.map((f) => f.diameterMm))).sort((a, b) => a - b);
 	}
-	return findImplantSystem(brandOrKey).standardDiametersMm;
+	return findImplantSystem(brandOrKey)?.standardDiametersMm ?? [];
 }
 
 export function getAvailableLengths(brandOrKey: string, line?: string, diameter?: number): readonly number[] {
-	const brand = BRAND_KEY_MAP[brandOrKey] || resolveNormalizedBrand(brandOrKey);
+	const brand = Object.hasOwn(BRAND_KEY_MAP, brandOrKey)
+		? BRAND_KEY_MAP[brandOrKey]
+		: resolveNormalizedBrand(brandOrKey);
+	if (!brand) return [];
 	const fixtures = IMPLANT_CATALOG.filter(
 		(f) =>
 			f.brand === brand &&
@@ -227,7 +233,7 @@ export function getAvailableLengths(brandOrKey: string, line?: string, diameter?
 	if (fixtures.length > 0) {
 		return Array.from(new Set(fixtures.map((f) => f.lengthMm))).sort((a, b) => a - b);
 	}
-	return findImplantSystem(brandOrKey).standardLengthsMm;
+	return findImplantSystem(brandOrKey)?.standardLengthsMm ?? [];
 }
 
 export function findFixture(id: string): ImplantFixture | undefined {

@@ -26,6 +26,22 @@ interface PatientDocumentsModalsWrapperProps {
 	taxModalInitialTab?: ("form" | "checks" | "family" | "xml" | "registry") | undefined;
 }
 
+export function resolvePatientDocumentCardNumber(
+	patient: Pick<Patient, "id"> & { readonly cardNumber?: string | null | undefined; readonly medicalCardNumber?: string | null | undefined },
+): string | undefined {
+	if ("cardNumber" in patient && typeof patient.cardNumber === "string" && patient.cardNumber.trim()) {
+		return patient.cardNumber.trim();
+	}
+	if (
+		"medicalCardNumber" in patient &&
+		typeof patient.medicalCardNumber === "string" &&
+		patient.medicalCardNumber.trim()
+	) {
+		return patient.medicalCardNumber.trim();
+	}
+	return undefined;
+}
+
 export const PatientDocumentsModalsWrapper: React.FC<PatientDocumentsModalsWrapperProps> = ({
 	patient, appLogic, docStore, isFastPrintOpen, setIsFastPrintOpen,
 	fastPrintDocType, tabletSignDoc, setTabletSignDoc, activeIssueDoc, onTabletSignatureConfirm,
@@ -35,7 +51,7 @@ export const PatientDocumentsModalsWrapper: React.FC<PatientDocumentsModalsWrapp
 	const adminProfile = patient.administrativeProfile;
 	const safety = isPlainRecord(adminProfile?.clinicalSafetyProfile) ? adminProfile.clinicalSafetyProfile : null;
 	const patientAddress = adminProfile?.residentialAddress || adminProfile?.registrationAddress || undefined;
-	const patientCardNumber = patient.id ? `МК-${patient.id.slice(0, 8).toUpperCase()}` : "МК-2026-01";
+	const patientCardNumber = resolvePatientDocumentCardNumber(patient);
 	const patientAllergies = typeof safety?.allergies === "string"
 		? safety.allergies
 		: typeof safety?.customAllergyNotes === "string"

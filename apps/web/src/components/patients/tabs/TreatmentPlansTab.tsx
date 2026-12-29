@@ -29,10 +29,12 @@ import {
 import type { StaffRole, Synthesize3TierPlanResponse } from "@dental/shared";
 import {
 	calculatePercentDiscountKopecks,
+	formatShortEntityCode,
 	kopecksToRubles,
+	resolveClinicTimeZone,
 	rublesToKopecks,
-} from "@dental/shared/money";
-import { DEFAULT_CLINIC_TIMEZONE, getClinicWallClockParts } from "@dental/shared/time/clinicTime";
+} from "@dental/shared";
+import { getClinicWallClockParts } from "@dental/shared/time/clinicTime";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import type { TreatmentPlanItem } from "../../treatment-plans/types";
 import type { AnyTreatmentPlanItem } from "../plansList/treatmentPlansListTypes";
@@ -79,6 +81,16 @@ function toTierCategory(tierId: string): TierCategory {
 	return "optimum";
 }
 
+export function formatTreatmentPlanContractNumber(
+	patientId: string | null | undefined,
+	clinicTimezone?: string | null | undefined,
+	referenceDate: Date | string | number = new Date(),
+): string {
+	const year = getClinicWallClockParts(referenceDate, resolveClinicTimeZone(clinicTimezone)).year;
+	const patientCode = formatShortEntityCode(patientId, 6);
+	return patientCode ? `D-${year}-${patientCode}` : `D-${year}`;
+}
+
 export interface TreatmentPlansTabProps {
 	patient?: PatientGeneralInfo | null | undefined;
 	patientId?: string | undefined;
@@ -113,6 +125,13 @@ export const TreatmentPlansTab: React.FC<TreatmentPlansTabProps> = React.memo(
 		initialMaterialsExpanded = false,
 		className = "",
 	}) {
+		const { branding } = useClinicBranding();
+		const clinicTimezone = useAppStore((s) =>
+			resolveClinicTimeZone(
+				s.clinicProfileDraft?.timezone ?? s.dashboard?.clinicSettings?.profile?.timezone,
+			),
+		);
+		const clinicDisplayName = branding.clinicName;
 		const {
 			effectivePatientId,
 			loadedPlans,
@@ -141,13 +160,13 @@ export const TreatmentPlansTab: React.FC<TreatmentPlansTabProps> = React.memo(
 			items: propItems,
 			plans: propPlans,
 			tiers: propTiers,
+			clinicName: clinicDisplayName,
+			clinicTimezone,
 		});
 
-		const { branding } = useClinicBranding();
 		const activeDoctorName = useAppStore(
 			(s) => s.activeDoctorName ?? "",
 		);
-		const clinicDisplayName = branding.clinicName;
 
 		const [isDiscountsModalOpen, setIsDiscountsModalOpen] = useState<boolean>(false);
 		const [copiedFeedback, setCopiedFeedback] = useState<boolean>(false);
@@ -682,7 +701,7 @@ export const TreatmentPlansTab: React.FC<TreatmentPlansTabProps> = React.memo(
 					patientBirthDate={patient?.birthDate ?? undefined}
 					doctorFullName={activeDoctorName.trim() || ""}
 					clinicName={clinicDisplayName}
-					contractNumber={`D-${getClinicWallClockParts(new Date(), DEFAULT_CLINIC_TIMEZONE).year}-${(effectivePatientId || "000000").slice(0, 6).toUpperCase()}`}
+					contractNumber={formatTreatmentPlanContractNumber(effectivePatientId, clinicTimezone)}
 					discountPercent={doctorDiscountPercent}
 					onClose={() => setIsContractPrintOpen(false)}
 				/>

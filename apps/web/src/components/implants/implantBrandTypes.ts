@@ -147,15 +147,16 @@ export const BRAND_KEY_MAP: Record<string, ImplantBrand> = {
 /**
  * Обратный маппинг web-идентификаторов ("nobel_biocare", "astra_tech")
  * к каноническим ID из packages/shared ("nobel", "astra") (Мандаты 8e, 8x).
+ * Бренды, отсутствующие в shared NORMALIZED_IMPLANT_SYSTEMS (например, "mis"), честно маппятся в null.
  */
-export const WEB_TO_SHARED_BRAND_MAP: Record<ImplantBrand, string> = {
+export const WEB_TO_SHARED_BRAND_MAP: Record<ImplantBrand, string | null> = {
 	nobel_biocare: "nobel",
 	astra_tech: "astra",
 	straumann: "straumann",
 	osstem: "osstem",
 	dentium: "dentium",
 	ankylos: "ankylos",
-	mis: "osstem",
+	mis: null,
 };
 
 /**
@@ -172,29 +173,35 @@ export const SHARED_TO_WEB_BRAND_MAP: Record<string, ImplantBrand> = {
 	mis: "mis",
 };
 
+const MIS_BRAND_TOKEN_RE = /(?:^|[^a-zа-яё])(mis|мис)(?:$|[^a-zа-яё])/i;
+
 /**
- * Гарантированное двустороннее разрешение идентификатора бренда (Shared <-> Web).
+ * Честное двустороннее разрешение идентификатора бренда (Shared <-> Web).
+ * Для пустого или неизвестного бренда возвращает null (без тихой подстановки osstem).
  */
-export function resolveWebBrandId(brandOrKey: string): ImplantBrand {
-	if (!brandOrKey) return "osstem";
+export function resolveWebBrandId(brandOrKey: string | null | undefined): ImplantBrand | null {
+	if (!brandOrKey) return null;
 	const trimmed = brandOrKey.trim();
-	if (BRAND_KEY_MAP[trimmed]) return BRAND_KEY_MAP[trimmed];
+	if (!trimmed) return null;
+	if (Object.hasOwn(BRAND_KEY_MAP, trimmed)) return BRAND_KEY_MAP[trimmed] ?? null;
 	const lower = trimmed.toLowerCase();
-	if (BRAND_KEY_MAP[lower]) return BRAND_KEY_MAP[lower];
+	if (Object.hasOwn(BRAND_KEY_MAP, lower)) return BRAND_KEY_MAP[lower] ?? null;
 	if (lower.includes("nobel")) return "nobel_biocare";
 	if (lower.includes("astra")) return "astra_tech";
 	if (lower.includes("straumann")) return "straumann";
 	if (lower.includes("osstem")) return "osstem";
 	if (lower.includes("dentium")) return "dentium";
 	if (lower.includes("ankylos")) return "ankylos";
-	if (lower.includes("mis")) return "mis";
-	return "osstem";
+	if (MIS_BRAND_TOKEN_RE.test(lower)) return "mis";
+	return null;
 }
 
 /**
  * Разрешение web-идентификатора в shared-идентификатор ("nobel", "astra").
+ * Возвращает null для неизвестного бренда или бренда без записи в shared SSOT (например, "mis").
  */
-export function resolveSharedBrandId(brandOrKey: string): string {
+export function resolveSharedBrandId(brandOrKey: string | null | undefined): string | null {
 	const webBrand = resolveWebBrandId(brandOrKey);
-	return WEB_TO_SHARED_BRAND_MAP[webBrand] ?? "osstem";
+	if (!webBrand) return null;
+	return WEB_TO_SHARED_BRAND_MAP[webBrand] ?? null;
 }

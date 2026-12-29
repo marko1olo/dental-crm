@@ -7,12 +7,15 @@ import { useState, useMemo, useEffect, useRef } from "react";
 import {
 	splitLaborAndMaterials,
 	PLAN_TIER_CONFIGS,
+	formatShortEntityCode,
+	resolveClinicDisplayName,
+	resolveClinicTimeZone,
 	rublesToKopecks,
 	kopecksToRubles,
 	sumKopecks,
 	percentageOfKopecks,
 } from "@dental/shared";
-import { DEFAULT_CLINIC_TIMEZONE, getClinicWallClockParts } from "@dental/shared/time/clinicTime";
+import { getClinicWallClockParts } from "@dental/shared/time/clinicTime";
 import { basisPointsFromPercent } from "../../../treatment-plans/planInsuranceCoverage";
 import { buildCanonical3TierPlans } from "../../../treatment-plans/treatmentPlanCatalogData";
 import { generateCompletedWorksActAndWriteOff } from "../../../treatment-plans/treatmentPlanMaterialEngine";
@@ -151,6 +154,8 @@ export interface UseTreatmentPlansHydrationParams {
 	items?: readonly (TreatmentPlanItem | AnyTreatmentPlanItem)[] | undefined;
 	plans?: readonly PatientTreatmentPlanDto[] | PatientTreatmentPlanDto[] | undefined;
 	tiers?: readonly TreatmentTierOption[] | TreatmentTierOption[] | undefined;
+	clinicName?: string | null | undefined;
+	clinicTimezone?: string | null | undefined;
 }
 
 export function useTreatmentPlansHydration(params: UseTreatmentPlansHydrationParams) {
@@ -160,6 +165,8 @@ export function useTreatmentPlansHydration(params: UseTreatmentPlansHydrationPar
 		items: propItems = EMPTY_ITEMS,
 		plans: propPlans = EMPTY_PLANS,
 		tiers: propTiers,
+		clinicName,
+		clinicTimezone,
 	} = params;
 
 	const effectivePatientId = propPatientId || patient?.id;
@@ -593,16 +600,24 @@ export function useTreatmentPlansHydration(params: UseTreatmentPlansHydrationPar
 			items: [],
 		};
 
-		const contractYear = getClinicWallClockParts(new Date(), DEFAULT_CLINIC_TIMEZONE).year;
+		const resolvedTz = resolveClinicTimeZone(clinicTimezone);
+		const contractYear = getClinicWallClockParts(new Date(), resolvedTz).year;
+		const patientCode = formatShortEntityCode(effectivePatientId, 6);
+		const contractNumber = patientCode ? `D-${contractYear}-${patientCode}` : `D-${contractYear}`;
+		const resolvedClinicName = resolveClinicDisplayName(clinicName, {
+			isDemo: isDemoShowcaseMode(),
+			demoFallback: "Клиника DENTE",
+		});
 		return generateCompletedWorksActAndWriteOff({
 			stage: targetStage,
-			contractNumber: `D-${contractYear}-${(effectivePatientId || "000000").slice(0, 6).toUpperCase()}`,
+			contractNumber,
 			patientId: effectivePatientId || "",
 			patientName: patient?.fullName?.trim() || "",
 			doctorFullName: "",
-			clinicName: "Клиника DENTE",
+			clinicName: resolvedClinicName,
+			clinicTimezone: resolvedTz,
 		});
-	}, [planStages, activePlan, activeTierData, effectivePatientId, patient]);
+	}, [planStages, activePlan, activeTierData, effectivePatientId, patient, clinicName, clinicTimezone]);
 
 	const discountedTotalKopecks = useMemo(() => {
 		if (!activeTierData) return 0;

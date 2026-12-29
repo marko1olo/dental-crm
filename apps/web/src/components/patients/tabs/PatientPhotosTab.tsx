@@ -1,8 +1,24 @@
 import React, { useEffect, useState, useCallback } from "react";
 import { AlertTriangle, Camera, RefreshCw, Sparkles, ExternalLink } from "lucide-react";
+import { resolveClinicTimeZone } from "@dental/shared";
 import { isPlainRecord } from "../../../lib/apiResponseHandler";
 import { fetchPatientPhotosApi } from "../../../services/patientsApi";
+import { useAppStore } from "../../../store/appStore";
 import { DenteButton } from "../../ui";
+
+export function formatPatientPhotoDate(
+	iso: string | null | undefined,
+	clinicTimezone?: string | null | undefined,
+): string {
+	if (!iso) return "";
+	const parsed = new Date(iso);
+	if (Number.isNaN(parsed.getTime())) return "";
+	return new Intl.DateTimeFormat("ru-RU", {
+		timeZone: resolveClinicTimeZone(clinicTimezone),
+		day: "numeric",
+		month: "short",
+	}).format(parsed);
+}
 
 export interface PatientPhotoItem {
 	id: string;
@@ -17,6 +33,7 @@ export interface PatientPhotosTabProps {
 	readonly patientId?: string | null | undefined;
 	readonly patientName?: string | null | undefined;
 	readonly cardNumber?: string | null | undefined;
+	readonly clinicTimezone?: string | null | undefined;
 	readonly onOpenPhotoStudio: () => void;
 }
 
@@ -24,8 +41,13 @@ export const PatientPhotosTab: React.FC<PatientPhotosTabProps> = ({
 	patientId,
 	patientName,
 	cardNumber,
+	clinicTimezone: propClinicTimezone,
 	onOpenPhotoStudio,
 }) => {
+	const storeClinicTimezone = useAppStore(
+		(s) => s.clinicProfileDraft?.timezone ?? s.dashboard?.clinicSettings?.profile?.timezone,
+	);
+	const resolvedClinicTimezone = resolveClinicTimeZone(propClinicTimezone ?? storeClinicTimezone);
 	const [isLoading, setIsLoading] = useState<boolean>(false);
 	const [error, setError] = useState<string | null>(null);
 	const [photos, setPhotos] = useState<readonly PatientPhotoItem[]>([]);
@@ -92,7 +114,7 @@ export const PatientPhotosTab: React.FC<PatientPhotosTabProps> = ({
 						const name = typeof entry.name === "string" ? entry.name : "Клинический снимок";
 						const label = typeof entry.name === "string" ? entry.name : "Снимок приёма";
 						combined.push({
-							id: typeof entry.id === "string" ? entry.id : `photo-${Math.random()}`,
+							id: typeof entry.id === "string" ? entry.id : `photo-${combined.length}`,
 							url,
 							name,
 							label,
@@ -242,10 +264,7 @@ export const PatientPhotosTab: React.FC<PatientPhotosTabProps> = ({
 								</span>
 								{item.createdAt && (
 									<span className="text-[10px] text-[var(--muted)]">
-										{new Date(item.createdAt).toLocaleDateString("ru-RU", {
-											day: "numeric",
-											month: "short",
-										})}
+										{formatPatientPhotoDate(item.createdAt, resolvedClinicTimezone)}
 									</span>
 								)}
 							</div>

@@ -7,12 +7,20 @@ import {
 	type CanonicalImplantSystemId,
 	type FastImplantPassportData,
 	type ImplantCapKind,
+	formatShortEntityCode,
+	generateUuidV7,
 	isPermanentFdiTooth,
 	kopecksToRubles,
 	rublesToKopecks,
 	type MischBoneDensity,
 } from "@dental/shared";
-import { DEFAULT_CLINIC_TIMEZONE, formatDateIsoInTimeZone, getClinicTodayYmd, isValidIanaTimeZone } from "@dental/shared/time/clinicTime";
+import {
+	DEFAULT_CLINIC_TIMEZONE,
+	formatDateIsoInTimeZone,
+	getClinicTodayYmd,
+	isValidIanaTimeZone,
+	resolveClinicTimeZone,
+} from "@dental/shared/time/clinicTime";
 import type { ImplantStageType } from "./implantBrandTypes";
 import { CANONICAL_IMPLANT_SYSTEMS } from "./implantCatalogData";
 import { buildWarrantyPortalUrl } from "../../lib/publicPortalRoute";
@@ -211,18 +219,60 @@ export function getAnatomicalImplantDefaults(toothFdi: number | null | undefined
 	};
 }
 
+const PURE_YMD_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+function addCalendarMonthsYmd(ymd: string, monthsToAdd: number): string {
+	const match = PURE_YMD_RE.exec(ymd.trim());
+	if (!match) return "";
+	const year = Number.parseInt(match[1] ?? "", 10);
+	const month = Number.parseInt(match[2] ?? "", 10);
+	const day = Number.parseInt(match[3] ?? "", 10);
+	if (!Number.isInteger(year) || !Number.isInteger(month) || !Number.isInteger(day) || month < 1 || month > 12) {
+		return "";
+	}
+	const totalMonths = year * 12 + (month - 1) + monthsToAdd;
+	const targetYear = Math.floor(totalMonths / 12);
+	const targetMonth = (totalMonths % 12) + 1;
+	const daysInTargetMonth = new Date(Date.UTC(targetYear, targetMonth, 0)).getUTCDate();
+	const targetDay = Math.min(day, daysInTargetMonth);
+	return `${String(targetYear).padStart(4, "0")}-${String(targetMonth).padStart(2, "0")}-${String(targetDay).padStart(2, "0")}`;
+}
+
+function resolveCalendarYmdInClinicTz(dateInput: string, resolvedTz: string): string {
+	const trimmed = dateInput.trim();
+	if (!trimmed) return "";
+	if (PURE_YMD_RE.test(trimmed)) return trimmed;
+	const parsed = new Date(trimmed);
+	if (Number.isNaN(parsed.getTime())) return "";
+	return formatDateIsoInTimeZone(parsed, resolvedTz);
+}
+
 export function computeOsteointegrationDate(
 	dateIso: string,
 	toothFdi: number | null | undefined,
+	clinicTimezone?: string | null | undefined,
 ): string {
 	const validTooth = normalizePermanentToothFdi(toothFdi);
 	if (validTooth === null) return "";
-	const d = new Date(dateIso || Date.now());
-	if (Number.isNaN(d.getTime())) return "";
+	const resolvedTz = resolveClinicTimeZone(clinicTimezone);
+	const baseYmd = dateIso.trim()
+		? resolveCalendarYmdInClinicTz(dateIso, resolvedTz)
+		: getClinicTodayYmd(resolvedTz);
+	if (!baseYmd) return "";
 	const isUpperJaw = validTooth >= 11 && validTooth <= 28;
 	const monthsToAdd = isUpperJaw ? 4 : 3;
-	d.setMonth(d.getMonth() + monthsToAdd);
-	return d.toLocaleDateString("ru-RU", { day: "numeric", month: "long", year: "numeric" });
+	const targetYmd = addCalendarMonthsYmd(baseYmd, monthsToAdd);
+	const match = PURE_YMD_RE.exec(targetYmd);
+	if (!match) return "";
+	const year = Number.parseInt(match[1] ?? "", 10);
+	const month = Number.parseInt(match[2] ?? "", 10);
+	const day = Number.parseInt(match[3] ?? "", 10);
+	return new Intl.DateTimeFormat("ru-RU", {
+		timeZone: "UTC",
+		day: "numeric",
+		month: "long",
+		year: "numeric",
+	}).format(new Date(Date.UTC(year, month - 1, day)));
 }
 
 export function createDefaultPassportRecord(params: {
@@ -249,6 +299,7 @@ export function createDefaultPassportRecord(params: {
 	operationPriceKopecks?: number | bigint | undefined;
 	implantCostKopecks?: number | bigint | undefined;
 	consumablesCostKopecks?: number | bigint | undefined;
+	clinicTimezone?: string | null | undefined;
 }): FastImplantPassportData {
 	const tooth = normalizePermanentToothFdi(params.toothFdi);
 	const isDemo = isDemoShowcaseMode();
@@ -264,14 +315,15 @@ export function createDefaultPassportRecord(params: {
 		params.diameterMm ?? matchedPreset?.defaultDiameterMm ?? fallbackDemoPreset?.defaultDiameterMm ?? 0;
 	const resolvedLengthMm =
 		params.lengthMm ?? matchedPreset?.defaultLengthMm ?? fallbackDemoPreset?.defaultLengthMm ?? 0;
-	const timestampSuffix = Date.now().toString().slice(-6);
+	const uniquePassportSuffix = formatShortEntityCode(generateUuidV7(), 8);
 	const torque = params.torqueNcm ?? (hasPresetOrDemo ? 35 : 0);
 	const isq = params.isqDay0 ?? (hasPresetOrDemo ? 72 : 0);
 	const isImmediateLoadingFeasible = torque >= 35 && torque <= 55 && isq >= 70;
 	const demoDefaultArticle = "";
 
 	const dateIso = new Date().toISOString();
-	const osteointegrationExpectedDate = tooth !== null ? computeOsteointegrationDate(dateIso, tooth) : "";
+	const osteointegrationExpectedDate =
+		tooth !== null ? computeOsteointegrationDate(dateIso, tooth, params.clinicTimezone) : "";
 
 	// Поиск складской партии (мандат 8bi: демо-витрина только за isDemoShowcaseMode(), в бою — данные из API)
 	const stockCatalog = getDefaultCanonicalImplantStock();
@@ -310,8 +362,8 @@ export function createDefaultPassportRecord(params: {
 	const resolvedExpiration = params.expirationDate?.trim() || matchedStockItem?.expirationDate || (isDemo ? "2028-11-30" : "");
 	const resolvedInventoryId = params.inventoryItemId || matchedStockItem?.id;
 
-	const defaultOperationRub = hasPresetOrDemo ? 45000 : 0;
-	const defaultImplantRub = hasPresetOrDemo ? 12500 : 0;
+	const defaultOperationRub = isDemo && hasPresetOrDemo ? 45000 : 0;
+	const defaultImplantRub = isDemo && hasPresetOrDemo ? 12500 : 0;
 	const operationPriceKopecks =
 		params.operationPriceKopecks !== undefined && params.operationPriceKopecks !== null
 			? BigInt(params.operationPriceKopecks)
@@ -336,7 +388,7 @@ export function createDefaultPassportRecord(params: {
 	const netDoctorIncomeRub = kopecksToRubles(netDoctorIncomeKopecks);
 
 	return {
-		passportId: tooth !== null ? `IMP-PASSPORT-${tooth}-${timestampSuffix}` : `IMP-PASSPORT-${timestampSuffix}`,
+		passportId: tooth !== null ? `IMP-PASSPORT-${tooth}-${uniquePassportSuffix}` : `IMP-PASSPORT-${uniquePassportSuffix}`,
 		toothFdi: tooth,
 		brand: resolvedBrand,
 		model: resolvedModel,
@@ -678,7 +730,12 @@ export function generateWarrantyPassportRecord(params: {
 	clinicTimezone?: string | undefined;
 	referenceDate?: Date | string | number | undefined;
 }): ImplantWarrantyPassportData {
-	const sys = CANONICAL_IMPLANT_SYSTEMS[params.systemId] || CANONICAL_IMPLANT_SYSTEMS.osstem;
+	const sys = Object.hasOwn(CANONICAL_IMPLANT_SYSTEMS, params.systemId)
+		? CANONICAL_IMPLANT_SYSTEMS[params.systemId]
+		: null;
+	if (!sys) {
+		throw new RangeError(`Неизвестная система имплантации: ${String(params.systemId)}`);
+	}
 	const diameterMm = params.diameterMm ?? sys.defaultDiameterMm;
 	const lengthMm = params.lengthMm ?? sys.defaultLengthMm;
 	const torqueNcm = params.torqueNcm ?? sys.defaultTorqueNcm;
@@ -693,18 +750,16 @@ export function generateWarrantyPassportRecord(params: {
 	const surgeryDateIso = params.surgeryDateIso ?? (hasValidNow ? getClinicTodayYmd(resolvedTz, now) : "");
 
 	const osteoMonths = toothFdi !== null && toothFdi >= 11 && toothFdi <= 28 ? 5 : 3;
+	const surgeryYmd = surgeryDateIso ? resolveCalendarYmdInClinicTz(surgeryDateIso, resolvedTz) : "";
 	const expectedDateIso =
-		toothFdi !== null && hasValidNow
-			? formatDateIsoInTimeZone(
-					new Date(now.getTime() + osteoMonths * 30 * 24 * 60 * 60 * 1000),
-					resolvedTz,
-				)
+		toothFdi !== null && surgeryYmd
+			? addCalendarMonthsYmd(surgeryYmd, osteoMonths)
 			: "";
 
 	const dateDigits = surgeryDateIso.replace(/\D/g, "");
 	const trimmedPatientId = params.patientId?.trim() || "";
-	const serialTag = trimmedPatientId ? trimmedPatientId.slice(0, 6).toUpperCase() : dateDigits;
-	const passportIdTag = trimmedPatientId ? trimmedPatientId.slice(0, 8).toUpperCase() : dateDigits;
+	const serialTag = trimmedPatientId ? formatShortEntityCode(trimmedPatientId, 6) : dateDigits;
+	const passportIdTag = trimmedPatientId ? formatShortEntityCode(trimmedPatientId, 8) : dateDigits;
 	const lotNumber =
 		params.lotNumber?.trim() ||
 		(dateDigits ? `LOT-${sys.id.toUpperCase().slice(0, 3)}-${dateDigits}` : "");
@@ -728,7 +783,7 @@ export function generateWarrantyPassportRecord(params: {
 		sn: serialNumber,
 		date: surgeryDateIso,
 		osteoDate: expectedDateIso,
-		warranty: "Lifetime Manufacturer Osseointegration Guarantee",
+		warranty: "Пожизненная гарантия производителя на остеоинтеграцию",
 		verificationUrl,
 	});
 

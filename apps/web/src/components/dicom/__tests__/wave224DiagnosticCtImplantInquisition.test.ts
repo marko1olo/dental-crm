@@ -53,12 +53,14 @@ describe("Wave 224 Inquisition: Real Diagnostic Engines, DICOM P10 & Outpatient 
 		});
 
 		it("1.2 Normalizes system IDs including mis, osstem, straumann, nobel, dentium", () => {
-			assert.equal(resolveImplantSystem("MIS").id, "mis");
-			assert.equal(resolveImplantSystem("mis-seven").id, "mis");
-			assert.equal(resolveImplantSystem("Osstem").id, "osstem");
-			assert.equal(resolveImplantSystem("straumann").id, "straumann");
-			assert.equal(resolveImplantSystem("nobel biocare").id, "nobel_biocare");
-			assert.equal(resolveImplantSystem("Dentium SuperLine").id, "dentium");
+			assert.equal(resolveImplantSystem("MIS")?.id, "mis");
+			assert.equal(resolveImplantSystem("mis-seven")?.id, "mis");
+			assert.equal(resolveImplantSystem("Osstem")?.id, "osstem");
+			assert.equal(resolveImplantSystem("straumann")?.id, "straumann");
+			assert.equal(resolveImplantSystem("nobel biocare")?.id, "nobel_biocare");
+			assert.equal(resolveImplantSystem("Dentium SuperLine")?.id, "dentium");
+			assert.equal(resolveImplantSystem("dismiss"), null);
+			assert.equal(resolveImplantSystem("unknown"), null);
 		});
 
 		it("1.3 Implants catalog module exports fixtures and metadata for all 5 brands", () => {

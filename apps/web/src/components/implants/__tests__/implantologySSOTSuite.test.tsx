@@ -9,9 +9,19 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
 	CANONICAL_IMPLANT_SYSTEMS,
+	NORMALIZED_IMPLANT_SYSTEMS,
 	SURGICAL_QUICK_TEMPLATES,
 	FDI_SURGICAL_PRESETS,
+	WEB_TO_SHARED_BRAND_MAP,
+	findImplantSystem,
+	getAvailableDiameters,
+	getAvailableLengths,
+	getRecommendedTorqueNcm,
 	resolveImplantSystem,
+	resolveNormalizedBrand,
+	resolveSharedBrandId,
+	resolveSharedImplantSpec,
+	resolveWebBrandId,
 	getMischBoneDensityByToothFdi,
 	getRecommendedTorqueZone,
 	formatKopecksToRubles,
@@ -19,6 +29,8 @@ import {
 	buildSoapSurgeryDiaryText,
 	type CanonicalImplantSystemId,
 } from "../implantCatalogData";
+import { computeOsteointegrationDate, createDefaultPassportRecord } from "../implantQuickPresets";
+import { setRuntimeDemoMode } from "../../../lib/demoMode";
 
 describe("🏛️ Canonical Implantology & Surgical SSOT Suite (DENTE CRM)", () => {
 	it("1. Verifies 6 key implant systems widely used in the Russian Federation", () => {
@@ -197,12 +209,119 @@ describe("🏛️ Canonical Implantology & Surgical SSOT Suite (DENTE CRM)", () 
 		assert.ok(diary.includes("Гемостаз полный"), "Hemostasis must be noted");
 	});
 
-	it("8. Verifies brand resolution fallback", () => {
-		assert.equal(resolveImplantSystem("straumann blx").id, "straumann");
-		assert.equal(resolveImplantSystem("nobel active cc").id, "nobel_biocare");
-		assert.equal(resolveImplantSystem("dentium superline").id, "dentium");
-		assert.equal(resolveImplantSystem("astra tech ev").id, "astra_tech");
-		assert.equal(resolveImplantSystem("megagen anyridge").id, "anyridge");
-		assert.equal(resolveImplantSystem("unknown").id, "osstem");
+	it("8. Verifies honest brand resolution without silent osstem fallback", () => {
+		assert.equal(resolveImplantSystem("straumann blx")?.id, "straumann");
+		assert.equal(resolveImplantSystem("nobel active cc")?.id, "nobel_biocare");
+		assert.equal(resolveImplantSystem("dentium superline")?.id, "dentium");
+		assert.equal(resolveImplantSystem("astra tech ev")?.id, "astra_tech");
+		assert.equal(resolveImplantSystem("megagen anyridge")?.id, "anyridge");
+		assert.equal(resolveImplantSystem("osstem ts iii")?.id, "osstem");
+		assert.equal(resolveImplantSystem("mis seven")?.id, "mis");
+		assert.equal(resolveImplantSystem("unknown"), null);
+		assert.equal(resolveImplantSystem(""), null);
+		assert.equal(resolveImplantSystem("dismiss"), null);
+		assert.equal(resolveImplantSystem("toString"), null);
+
+		assert.equal(resolveNormalizedBrand("unknown"), null);
+		assert.equal(resolveNormalizedBrand(""), null);
+		assert.equal(findImplantSystem("unknown"), null);
+		assert.equal(findImplantSystem("mis"), null);
+		assert.deepEqual(getAvailableDiameters("unknown"), []);
+		assert.deepEqual(getAvailableLengths("unknown"), []);
+
+		assert.equal(WEB_TO_SHARED_BRAND_MAP.mis, null);
+		assert.notEqual(WEB_TO_SHARED_BRAND_MAP.mis, "osstem");
+		assert.equal(resolveWebBrandId("mis"), "mis");
+		assert.equal(resolveWebBrandId("unknown"), null);
+		assert.equal(resolveWebBrandId(""), null);
+		assert.equal(resolveWebBrandId("constructor"), null);
+		assert.equal(resolveSharedBrandId("mis"), null);
+		assert.equal(resolveSharedBrandId("unknown"), null);
+		assert.equal(resolveSharedBrandId(""), null);
+		assert.equal(resolveSharedBrandId("nobel_biocare"), "nobel");
+		assert.equal(resolveSharedBrandId("astra_tech"), "astra");
+		assert.equal(resolveSharedImplantSpec("mis"), null);
+		assert.equal(resolveSharedImplantSpec("straumann")?.id, "straumann");
+		assert.equal(getRecommendedTorqueNcm("mis", "insertion"), 35);
+
+		for (const sys of Object.values(NORMALIZED_IMPLANT_SYSTEMS)) {
+			assert.equal("defaultKitPriceRub" in sys, false, `${sys.id} must not expose float defaultKitPriceRub`);
+			assert.equal(sys.defaultKitPriceKopecks, Number(CANONICAL_IMPLANT_SYSTEMS[sys.id].implantCostKopecks));
+		}
+	});
+
+	it("9. Hardens passport prices (!isDemo), UUIDv7 uniqueness, calendar months, Asia/Vladivostok TZ, and Russian warranty copy", () => {
+		setRuntimeDemoMode(false);
+		try {
+			const prodOsstem = createDefaultPassportRecord({ toothFdi: 46, brand: "Osstem" });
+			assert.equal(prodOsstem.operationPriceRub, 0);
+			assert.equal(prodOsstem.implantCostRub, 0);
+			assert.equal(prodOsstem.operationPriceKopecks, 0n);
+			assert.equal(prodOsstem.implantCostKopecks, 0n);
+			assert.notEqual(prodOsstem.operationPriceRub, 45000);
+			assert.notEqual(prodOsstem.implantCostRub, 12500);
+
+			const prodWithExplicitPrice = createDefaultPassportRecord({
+				toothFdi: 46,
+				brand: "Osstem",
+				operationPriceRub: 52000,
+				implantCostRub: 18000,
+			});
+			assert.equal(prodWithExplicitPrice.operationPriceRub, 52000);
+			assert.equal(prodWithExplicitPrice.implantCostRub, 18000);
+
+			const p1 = createDefaultPassportRecord({ toothFdi: 46, brand: "Osstem" });
+			const p2 = createDefaultPassportRecord({ toothFdi: 46, brand: "Osstem" });
+			assert.notEqual(p1.passportId, p2.passportId);
+		} finally {
+			setRuntimeDemoMode(null);
+		}
+
+		// Two UUIDv7 IDs generated in the exact same millisecond share timestamp prefix
+		const uuidA = "01960f00-1234-7000-8000-000000000001";
+		const uuidB = "01960f00-1234-7000-8000-000000000002";
+		const wA = generateWarrantyPassportRecord({ toothFdi: 46, systemId: "osstem", patientId: uuidA, surgeryDateIso: "2026-11-30" });
+		const wB = generateWarrantyPassportRecord({ toothFdi: 46, systemId: "osstem", patientId: uuidB, surgeryDateIso: "2026-11-30" });
+		assert.notEqual(wA.passportId, wB.passportId);
+		assert.notEqual(wA.serialNumber, wB.serialNumber);
+		assert.equal(wA.expectedOsteointegrationDateIso, "2027-02-28");
+		assert.equal(wB.expectedOsteointegrationDateIso, "2027-02-28");
+
+		// Leap year calendar month clamping (no +30 days drift)
+		const wLeap = generateWarrantyPassportRecord({ toothFdi: 16, systemId: "straumann", surgeryDateIso: "2027-09-30" });
+		assert.equal(wLeap.expectedOsteointegrationDateIso, "2028-02-29");
+
+		// Midnight boundary in Asia/Vladivostok vs Europe/Moscow
+		const vvoInstant = "2026-12-31T14:30:00Z";
+		const wVvo = generateWarrantyPassportRecord({
+			toothFdi: 46,
+			systemId: "dentium",
+			clinicTimezone: "Asia/Vladivostok",
+			referenceDate: vvoInstant,
+		});
+		const wMsk = generateWarrantyPassportRecord({
+			toothFdi: 46,
+			systemId: "dentium",
+			clinicTimezone: "Europe/Moscow",
+			referenceDate: vvoInstant,
+		});
+		assert.equal(wVvo.surgeryDateIso, "2027-01-01");
+		assert.equal(wVvo.expectedOsteointegrationDateIso, "2027-04-01");
+		assert.equal(wMsk.surgeryDateIso, "2026-12-31");
+		assert.equal(wMsk.expectedOsteointegrationDateIso, "2027-03-31");
+
+		const osteoVvo = computeOsteointegrationDate(vvoInstant, 46, "Asia/Vladivostok");
+		const osteoMsk = computeOsteointegrationDate(vvoInstant, 46, "Europe/Moscow");
+		assert.ok(osteoVvo.includes("1 апреля 2027"), `Expected 1 апреля 2027, got ${osteoVvo}`);
+		assert.ok(osteoMsk.includes("31 марта 2027"), `Expected 31 марта 2027, got ${osteoMsk}`);
+
+		const qrData = JSON.parse(wVvo.verificationQrPayload) as { warranty: string };
+		assert.equal(qrData.warranty, "Пожизненная гарантия производителя на остеоинтеграцию");
+		assert.equal(wVvo.verificationQrPayload.includes("Lifetime Manufacturer"), false);
+
+		assert.throws(
+			() => generateWarrantyPassportRecord({ toothFdi: 46, systemId: "unknown_system" as CanonicalImplantSystemId }),
+			RangeError,
+		);
 	});
 });
