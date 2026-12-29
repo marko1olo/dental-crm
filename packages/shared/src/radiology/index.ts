@@ -437,6 +437,7 @@ export * from "./cbctArchQualityMetrics.js";
 export * from "./dicomAffineGeometry.js";
 export * from "./surgicalGuideBuilder.js";
 export * from "./universalOpgV11Core.js";
+export * from "./cbctMidrootAxialPlane.js";
 
 
 
