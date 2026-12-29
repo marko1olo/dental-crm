@@ -2,12 +2,12 @@
  * batch61DarkSlateTealCluster2.test.tsx
  *
  * Real behavioral & WCAG 2.1 AA verification across all 11 live themes for Batch 61:
- * 1. Verifies all 41 migrated pure-CSS files across analytics (curator + executive), inventory,
+ * 1. Verifies all 40 migrated pure-CSS files across analytics (curator + executive), inventory,
  *    security (auditTrail), telephony, authStyles, contrast-fixes, guided-tour, and
  *    cabinetThemeOverrides parse cleanly (balanced braces, zero `#1e293b`/`#0f172a`/`#334155`,
  *    zero legacy `rgba(15,23,42|30,41,59|51,65,85,...)`, zero foreground `color: var(--teal[,)])`
  *    or `color: #0d9488`, zero cyclic `--x: var(--x)`, zero removed `!important` in
- *    `warehouseStudio.css` and `auditTrail.css`, preserved `border-color: var(--teal)`).
+ *    `auditTrail.css`, preserved `border-color: var(--teal)`).
  * 2. Executes `resolveTheme()` for all 11 themes to prove `authTheme*.css` (`html.light`) covers
  *    all 5 light themes and expanded `:is(..., html.dark, .dark)` covers all 6 dark themes.
  * 3. Extracts actual `(color, background)` token declarations directly from migrated CSS rules
@@ -56,7 +56,7 @@ const LIGHT_THEMES = ["light", "calm_teal", "contrast", "sakura", "warm_sand"] a
 const DARK_THEMES = ["dark", "night", "oled", "ocean", "emerald", "cyber_xray"] as const;
 const SOLID_BACKDROPS = ["--bg", "--paper", "--paper-soft", "--paper-strong", "--elev"] as const;
 
-const MIGRATED_41_CSS_FILES = [
+const MIGRATED_40_CSS_FILES = [
 	"components/analytics/curatorStyles/curatorFunnel.css",
 	"components/analytics/curatorStyles/curatorHeaderAndKpi.css",
 	"components/analytics/curatorStyles/curatorModal.css",
@@ -82,7 +82,6 @@ const MIGRATED_41_CSS_FILES = [
 	"components/inventory/styles/inventoryModal.css",
 	"components/inventory/styles/inventoryTable.css",
 	"components/inventory/styles/inventoryToolbar.css",
-	"components/inventory/styles/warehouseStudio.css",
 	"components/security/auditTrail.css",
 	"components/telephony/styles/telephonyCapsuleAndDrawer.css",
 	"components/telephony/styles/telephonyStudio.css",
@@ -167,8 +166,8 @@ function resolveColor(token: string, theme: (typeof ALL_11_THEMES)[number]): Rgb
 }
 
 describe("Batch 61: Dark-slate hex sweep & 11-theme --teal-text contrast across 6 clusters", () => {
-	it("1. All 41 CSS files are balanced, free of dark-slate/fg-teal/cycles, and preserve border-color: var(--teal)", () => {
-		for (const relPath of MIGRATED_41_CSS_FILES) {
+	it("1. All 40 CSS files are balanced, free of dark-slate/fg-teal/cycles, and preserve border-color: var(--teal)", () => {
+		for (const relPath of MIGRATED_40_CSS_FILES) {
 			const clean = readCss(relPath);
 			assertBalancedBraces(clean, relPath);
 			assert.deepEqual(
@@ -198,11 +197,6 @@ describe("Batch 61: Dark-slate hex sweep & 11-theme --teal-text contrast across 
 			);
 		}
 
-		assert.equal(
-			readCss("components/inventory/styles/warehouseStudio.css").includes("!important"),
-			false,
-			"warehouseStudio.css must have zero !important declarations",
-		);
 		assert.equal(
 			readCss("components/security/auditTrail.css").includes("!important"),
 			false,
@@ -260,14 +254,6 @@ describe("Batch 61: Dark-slate hex sweep & 11-theme --teal-text contrast across 
 			[
 				extractVar(extractRuleBody(readCss("components/inventory/styles/acceptanceMobile.css"), ".acceptance-card-sum"), "color"),
 				"--paper-soft",
-			],
-			[
-				extractVar(extractRuleBody(readCss("components/inventory/styles/warehouseStudio.css"), ".warehouse-primary-btn"), "color"),
-				extractVar(extractRuleBody(readCss("components/inventory/styles/warehouseStudio.css"), ".warehouse-primary-btn"), "background-color"),
-			],
-			[
-				extractVar(extractRuleBody(readCss("components/inventory/styles/warehouseStudio.css"), ".warehouse-tab-pill.warehouse-tab-active"), "color"),
-				extractVar(extractRuleBody(readCss("components/inventory/styles/warehouseStudio.css"), ".warehouse-tab-pill.warehouse-tab-active"), "background-color"),
 			],
 			[
 				extractVar(extractRuleBody(readCss("components/security/auditTrail.css"), ".audit-badge"), "color"),

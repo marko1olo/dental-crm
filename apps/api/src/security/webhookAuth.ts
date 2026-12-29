@@ -21,7 +21,11 @@ import { createHmac } from "node:crypto";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { eq } from "drizzle-orm";
 import { withTenantReadCtx } from "../db/rls.js";
-import { denteVkBotConfigs, denteWhatsappBotConfigs } from "../db/schema.js";
+import { denteVkBotConfigs } from "../db/schema.js";
+import {
+	WHATSAPP_CLOUD_API_PROVIDER,
+	selectWhatsappBotConfigInTx,
+} from "../services/messaging/whatsappBotConfigSelector.js";
 import { namedDevelopmentModeActive } from "../accessGuard.js";
 import { timingSafeSecretEqual } from "../utils/timingSafeSecretEqual.js";
 
@@ -235,15 +239,15 @@ export async function handleWebhookGetHandshake(
 ): Promise<{ handled: boolean; statusCode: number; payload: string }> {
 	// WhatsApp Webhook Challenge
 	if (channel === "whatsapp" && query["hub.mode"] === "subscribe") {
-		const [waConfig] = UUID_REGEX.test(organizationId)
-			? await withTenantReadCtx(organizationId, async (tx) =>
-					tx
-						.select({ webhookVerifyToken: denteWhatsappBotConfigs.webhookVerifyToken })
-						.from(denteWhatsappBotConfigs)
-						.where(eq(denteWhatsappBotConfigs.organizationId, organizationId))
-						.limit(1),
+		const waConfig = UUID_REGEX.test(organizationId)
+			? await withTenantReadCtx(organizationId, (tx) =>
+					selectWhatsappBotConfigInTx(
+						tx,
+						organizationId,
+						WHATSAPP_CLOUD_API_PROVIDER,
+					),
 				)
-			: [];
+			: null;
 
 		const expectedToken =
 			waConfig?.webhookVerifyToken ||

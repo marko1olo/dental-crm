@@ -20,6 +20,12 @@ import {
 	parseResponseJsonSafe,
 } from "../../lib/safeHttpJson.js";
 import { OmnichannelTokenVault } from "../bots/OmnichannelTokenVault.js";
+import {
+	WHATSAPP_CLOUD_API_PROVIDER,
+	hasValidWabaCredentials,
+	resolveWabaAccessToken,
+	selectWhatsappBotConfigInTx,
+} from "./whatsappBotConfigSelector.js";
 
 const logger = createApiLogger("whatsappConnectionHub");
 
@@ -294,11 +300,11 @@ export class WhatsappConnectionHubService {
 			: OmnichannelTokenVault.encrypt(accessToken, organizationId);
 
 		const run = async (tx: TenantDb) => {
-			const [existing] = await tx
-				.select({ id: denteWhatsappBotConfigs.id })
-				.from(denteWhatsappBotConfigs)
-				.where(eq(denteWhatsappBotConfigs.organizationId, organizationId))
-				.limit(1);
+			const existing = await selectWhatsappBotConfigInTx(
+				tx,
+				organizationId,
+				WHATSAPP_CLOUD_API_PROVIDER,
+			);
 
 			if (existing) {
 				await tx
@@ -470,14 +476,12 @@ export class WhatsappConnectionHubService {
 		serverOrigin?: string | null,
 		existingTx?: TenantDb,
 	): Promise<WabaStatusResult> {
-		const loadConfig = async (tx: TenantDb) => {
-			const [row] = await tx
-				.select()
-				.from(denteWhatsappBotConfigs)
-				.where(eq(denteWhatsappBotConfigs.organizationId, organizationId))
-				.limit(1);
-			return row ?? null;
-		};
+		const loadConfig = (tx: TenantDb) =>
+			selectWhatsappBotConfigInTx(
+				tx,
+				organizationId,
+				WHATSAPP_CLOUD_API_PROVIDER,
+			);
 		const config = existingTx
 			? await loadConfig(existingTx)
 			: await withTenantReadCtx(organizationId, loadConfig);
@@ -499,14 +503,15 @@ export class WhatsappConnectionHubService {
 			};
 		}
 
-		const hasValidCreds = Boolean(config.phoneNumberId && config.tokenSecretRef);
+		const storedToken = resolveWabaAccessToken(config);
+		const hasValidCreds = hasValidWabaCredentials(config);
 		const isConnected = hasValidCreds && Boolean(config.isActive);
 
 		return {
 			connected: isConnected,
 			phoneNumberId: config.phoneNumberId || null,
 			wabaAccountId: config.wabaAccountId || null,
-			hasToken: Boolean(config.tokenSecretRef),
+			hasToken: Boolean(storedToken),
 			webhookVerifyToken: config.webhookVerifyToken || null,
 			webhookUrl,
 			isActive: Boolean(config.isActive),

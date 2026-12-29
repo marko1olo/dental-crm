@@ -8,10 +8,12 @@
 import { and, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { defineTenantMutation } from "../../core/routeFactories.js";
+import { communicationTemplates } from "../../db/schema.js";
 import {
-	communicationTemplates,
-	denteWhatsappBotConfigs,
-} from "../../db/schema.js";
+	WHATSAPP_CLOUD_API_PROVIDER,
+	hasValidWabaCredentials,
+	selectWhatsappBotConfigInTx,
+} from "../../services/messaging/whatsappBotConfigSelector.js";
 import type { WhatsAppTemplateDefinition } from "./types.js";
 
 export const DEFAULT_APPROVED_TEMPLATES: WhatsAppTemplateDefinition[] = [
@@ -89,11 +91,11 @@ export async function registerTemplateManagerRoutes(
 		},
 		idempotency: "optional_header",
 		handler: async ({ tx, organizationId: orgId, reply }) => {
-			const [cfg] = await tx
-				.select()
-				.from(denteWhatsappBotConfigs)
-				.where(eq(denteWhatsappBotConfigs.organizationId, orgId))
-				.limit(1);
+			const config = await selectWhatsappBotConfigInTx(
+				tx,
+				orgId,
+				WHATSAPP_CLOUD_API_PROVIDER,
+			);
 
 			// Synchronize with clinic templates from PostgreSQL communicationTemplates
 			const customTemplates = await tx
@@ -110,8 +112,6 @@ export async function registerTemplateManagerRoutes(
 						eq(communicationTemplates.channel, "whatsapp"),
 					),
 				);
-
-			const config = cfg;
 
 			const dbTemplates: WhatsAppTemplateDefinition[] = customTemplates.map((t) => ({
 				name: t.title.toLowerCase().replace(/[^a-z0-9_]/g, "_") || "template",
@@ -135,7 +135,9 @@ export async function registerTemplateManagerRoutes(
 				data: mergedTemplates,
 				count: mergedTemplates.length,
 				syncedAt: new Date().toISOString(),
-				wabaConnected: Boolean(config?.isActive),
+				wabaConnected: Boolean(
+					config?.isActive && hasValidWabaCredentials(config),
+				),
 			};
 
 			reply.code(200);

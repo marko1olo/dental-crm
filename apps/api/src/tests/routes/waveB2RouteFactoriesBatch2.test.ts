@@ -78,53 +78,62 @@ describe("Wave B2 Phase 2 Batch 2 + D-14 — routeFactories, PG18 FORCE RLS, RBA
 				})
 				.onConflictDoNothing();
 
-			await tx.insert(users).values([
-				{
-					id: ADMIN_A_ID,
-					organizationId: ORG_A_ID,
-					fullName: "Владелец Клиники А",
-					role: "admin",
-					currentSessionId: ACTIVE_SESSION_ID,
-				},
-				{
-					id: ASSISTANT_A_ID,
-					organizationId: ORG_A_ID,
-					fullName: "Ассистент Клиники А",
-					role: "assistant",
-					currentSessionId: ACTIVE_SESSION_ID,
-				},
-				{
-					id: DOCTOR_A_ID,
-					organizationId: ORG_A_ID,
-					fullName: "Врач Клиники А",
-					role: "doctor",
-					currentSessionId: ACTIVE_SESSION_ID,
-				},
-				{
-					id: SESSION_STAFF_A_ID,
-					organizationId: ORG_A_ID,
-					fullName: "Админ Отзыва Сессии",
-					role: "admin",
-					currentSessionId: ACTIVE_SESSION_ID,
-				},
-			]);
+			await tx
+				.insert(users)
+				.values([
+					{
+						id: ADMIN_A_ID,
+						organizationId: ORG_A_ID,
+						fullName: "Владелец Клиники А",
+						role: "admin",
+						currentSessionId: ACTIVE_SESSION_ID,
+					},
+					{
+						id: ASSISTANT_A_ID,
+						organizationId: ORG_A_ID,
+						fullName: "Ассистент Клиники А",
+						role: "assistant",
+						currentSessionId: ACTIVE_SESSION_ID,
+					},
+					{
+						id: DOCTOR_A_ID,
+						organizationId: ORG_A_ID,
+						fullName: "Врач Клиники А",
+						role: "doctor",
+						currentSessionId: ACTIVE_SESSION_ID,
+					},
+					{
+						id: SESSION_STAFF_A_ID,
+						organizationId: ORG_A_ID,
+						fullName: "Админ Отзыва Сессии",
+						role: "admin",
+						currentSessionId: ACTIVE_SESSION_ID,
+					},
+				])
+				.onConflictDoNothing();
 
-			await tx.insert(patients).values({
-				id: PATIENT_A_ID,
-				organizationId: ORG_A_ID,
-				fullName: "Пациент Изоляции А",
-				phone: "+79990001122",
-			});
+			await tx
+				.insert(patients)
+				.values({
+					id: PATIENT_A_ID,
+					organizationId: ORG_A_ID,
+					fullName: "Пациент Изоляции А",
+					phone: "+79990001122",
+				})
+				.onConflictDoNothing();
 
-			await tx.insert(attachments).values({
-				id: ATTACHMENT_A_ID,
-				organizationId: ORG_A_ID,
-				patientId: PATIENT_A_ID,
-				fileName: "panoramic.png",
-				mimeType: "image/png",
-				storagePath: "uploads/test-panoramic.png",
-				sha256: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-			});
+			await tx
+				.insert(attachments)
+				.values({
+					id: ATTACHMENT_A_ID,
+					organizationId: ORG_A_ID,
+					patientId: PATIENT_A_ID,
+					fileName: "panoramic.png",
+					mimeType: "image/png",
+					storagePath: "uploads/test-panoramic.png",
+					sha256: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+				})
+				.onConflictDoNothing();
 		});
 
 		await withFixtureTenant(ORG_B_ID, async (tx) => {
@@ -136,13 +145,16 @@ describe("Wave B2 Phase 2 Batch 2 + D-14 — routeFactories, PG18 FORCE RLS, RBA
 				})
 				.onConflictDoNothing();
 
-			await tx.insert(users).values({
-				id: ADMIN_B_ID,
-				organizationId: ORG_B_ID,
-				fullName: "Админ Клиники Б",
-				role: "admin",
-				currentSessionId: ACTIVE_SESSION_ID,
-			});
+			await tx
+				.insert(users)
+				.values({
+					id: ADMIN_B_ID,
+					organizationId: ORG_B_ID,
+					fullName: "Админ Клиники Б",
+					role: "admin",
+					currentSessionId: ACTIVE_SESSION_ID,
+				})
+				.onConflictDoNothing();
 		});
 
 		const secret = authTokenSecret();
@@ -455,8 +467,8 @@ describe("Wave B2 Phase 2 Batch 2 + D-14 — routeFactories, PG18 FORCE RLS, RBA
 	});
 
 	test("5. Cross-tenant PG18 FORCE RLS prevents Org B from reading or mutating Org A records", async () => {
-		// Seed an outbox message via Org A route first
-		const enqueueRes = await app.inject({
+		// 152-ФЗ / ФЗ-38 ст. 18 (PR #822): unconsented intent="general" MUST fail with 422 MarketingConsentRequired
+		const marketingDeniedRes = await app.inject({
 			method: "POST",
 			url: "/api/communications/outbox",
 			headers: makeStaffHeaders(orgAAdminToken, { "idempotency-key": randomUUID() }),
@@ -464,6 +476,27 @@ describe("Wave B2 Phase 2 Batch 2 + D-14 — routeFactories, PG18 FORCE RLS, RBA
 				patientId: PATIENT_A_ID,
 				channel: "sms",
 				intent: "general",
+				recipientAddress: "+79990001122",
+				body: "Информационная рассылка для Org A",
+			},
+		});
+		assert.equal(
+			marketingDeniedRes.statusCode,
+			422,
+			`Expected 422 MarketingConsentRequired for unconsented general intent, got ${marketingDeniedRes.statusCode}: ${marketingDeniedRes.body}`,
+		);
+		assert.equal(parseJsonBody(marketingDeniedRes.body).error, "MarketingConsentRequired");
+
+		// Genuine service appointment reminder passes without marketing consent
+		const enqueueRes = await app.inject({
+			method: "POST",
+			url: "/api/communications/outbox",
+			headers: makeStaffHeaders(orgAAdminToken, { "idempotency-key": randomUUID() }),
+			payload: {
+				patientId: PATIENT_A_ID,
+				channel: "sms",
+				intent: "appointment_confirmation",
+				scope: "service",
 				recipientAddress: "+79990001122",
 				body: "Напоминание о приёме для Org A",
 			},

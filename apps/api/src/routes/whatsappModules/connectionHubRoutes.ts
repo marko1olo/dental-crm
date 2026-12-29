@@ -6,15 +6,18 @@
  * WABA UI uses /api/whatsapp/waba/* + /api/whatsapp/qr/session/*, and GreenAPI uses /api/bots/configs.
  */
 
-import { eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import {
 	defineStreamRoute,
 	defineTenantMutation,
 	defineTenantQuery,
 } from "../../core/routeFactories.js";
-import { denteWhatsappBotConfigs } from "../../db/schema.js";
 import { resolveSafePublicOrigin } from "../../lib/publicOrigin.js";
+import {
+	WHATSAPP_CLOUD_API_PROVIDER,
+	resolveWabaAccessToken,
+	selectWhatsappBotConfigInTx,
+} from "../../services/messaging/whatsappBotConfigSelector.js";
 import { WhatsappConnectionHubService } from "../../services/messaging/whatsappConnectionHub.js";
 import { extractIdempotencyKey, isValidUuid } from "../../utils/httpIdempotency.js";
 import {
@@ -239,18 +242,16 @@ export async function registerConnectionHubRoutes(
 			let phoneNumberId = parsed.data.phoneNumberId;
 			let accessToken = parsed.data.accessToken;
 
-			// Если параметры не переданы в теле, берем сохраненные из базы
+			// Если параметры не переданы в теле, берем сохраненные параметры Cloud API (WABA) из базы
 			if (!phoneNumberId || !accessToken) {
-				const config = await runReadTx(async (tx) => {
-					const [row] = await tx
-						.select()
-						.from(denteWhatsappBotConfigs)
-						.where(eq(denteWhatsappBotConfigs.organizationId, orgId))
-						.limit(1);
-					return row ?? null;
-				});
+				const config = await runReadTx((tx) =>
+					selectWhatsappBotConfigInTx(tx, orgId, WHATSAPP_CLOUD_API_PROVIDER),
+				);
+				const storedAccessToken = config
+					? resolveWabaAccessToken(config)
+					: null;
 
-				if (!config?.phoneNumberId || !config.tokenSecretRef) {
+				if (!config?.phoneNumberId?.trim() || !storedAccessToken) {
 					reply.code(400);
 					return {
 						ok: false,
@@ -260,8 +261,8 @@ export async function registerConnectionHubRoutes(
 					};
 				}
 
-				phoneNumberId = config.phoneNumberId;
-				accessToken = config.tokenSecretRef;
+				phoneNumberId = config.phoneNumberId.trim();
+				accessToken = storedAccessToken;
 			}
 
 			const testResult = await WhatsappConnectionHubService.testWabaConnection({

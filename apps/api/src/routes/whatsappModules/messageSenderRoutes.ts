@@ -13,11 +13,15 @@ import { onTenantTxCommit } from "../../db/rls.js";
 import {
 	auditEvents,
 	communicationEvents,
-	denteWhatsappBotConfigs,
 	patients,
 } from "../../db/schema.js";
 import { safeLogError } from "../../observability/logger.js";
 import { MessageTemplateEngine } from "../../services/communications/MessageTemplateEngine.js";
+import {
+	WHATSAPP_CLOUD_API_PROVIDER,
+	resolveWabaAccessToken,
+	selectWhatsappBotConfigInTx,
+} from "../../services/messaging/whatsappBotConfigSelector.js";
 import { wsBroker } from "../../services/websocketBroker.js";
 import { extractIdempotencyKey, isValidUuid } from "../../utils/httpIdempotency.js";
 import {
@@ -103,13 +107,13 @@ export async function registerMessageSenderRoutes(
 					.limit(1);
 				if (!patient) return { kind: "no_patient" as const };
 
-				const [config] = await tx
-					.select()
-					.from(denteWhatsappBotConfigs)
-					.where(eq(denteWhatsappBotConfigs.organizationId, orgId))
-					.limit(1);
+				const config = await selectWhatsappBotConfigInTx(
+					tx,
+					orgId,
+					WHATSAPP_CLOUD_API_PROVIDER,
+				);
 
-				return { kind: "ok" as const, patient, config: config ?? null };
+				return { kind: "ok" as const, patient, config };
 			});
 
 			if (preflight.kind === "no_patient") {
@@ -150,6 +154,7 @@ export async function registerMessageSenderRoutes(
 
 			const credentials = readWhatsappCredentials({
 				...config,
+				accessToken: resolveWabaAccessToken(config),
 				organizationId: orgId,
 			});
 			if (!credentials) {
@@ -365,17 +370,16 @@ export async function registerMessageSenderRoutes(
 				};
 			}
 
-			const config = await runReadTx(async (tx) => {
-				const [row] = await tx
-					.select()
-					.from(denteWhatsappBotConfigs)
-					.where(eq(denteWhatsappBotConfigs.organizationId, orgId))
-					.limit(1);
-				return row ?? null;
-			});
+			const config = await runReadTx((tx) =>
+				selectWhatsappBotConfigInTx(tx, orgId, WHATSAPP_CLOUD_API_PROVIDER),
+			);
 
 			const credentials = config
-				? readWhatsappCredentials({ ...config, organizationId: orgId })
+				? readWhatsappCredentials({
+						...config,
+						accessToken: resolveWabaAccessToken(config),
+						organizationId: orgId,
+					})
 				: null;
 			if (!credentials) {
 				reply.code(400);

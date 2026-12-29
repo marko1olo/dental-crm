@@ -8,7 +8,7 @@
  */
 
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
-import { and, eq, sql } from "drizzle-orm";
+import { and, asc, eq, sql } from "drizzle-orm";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { defineWebhookRoute, type WebhookRouteContext } from "../core/routeFactories.js";
 import type { TenantDb } from "../db/client.js";
@@ -37,6 +37,7 @@ import {
 	processRecallSnooze,
 	type ParsedWebhookAction,
 } from "../services/messaging/whatsappInteractiveActions.js";
+import { WHATSAPP_CLOUD_API_PROVIDER } from "../services/messaging/whatsappBotConfigSelector.js";
 
 export {
 	parseIncomingAction,
@@ -342,10 +343,18 @@ export async function registerWhatsappWebhookRoutes(
 											inboundOrganizationId,
 										),
 										eq(
+											denteWhatsappBotConfigs.provider,
+											WHATSAPP_CLOUD_API_PROVIDER,
+										),
+										eq(
 											denteWhatsappBotConfigs.phoneNumberId,
 											phoneNumberId,
 										),
 									),
+								)
+								.orderBy(
+									sql`${denteWhatsappBotConfigs.updatedAt} DESC NULLS LAST`,
+									asc(denteWhatsappBotConfigs.id),
 								)
 								.limit(1);
 							return row ?? null;

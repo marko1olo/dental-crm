@@ -17,9 +17,13 @@ import {
 	denteTelegramBotConfigs,
 	denteTelegramChatLinks,
 	denteVkBotConfigs,
-	denteWhatsappBotConfigs,
 } from "../../db/schema.js";
 import { clinicSettingsV2 } from "../../db/schema/settingsV2.js";
+import {
+	WHATSAPP_CLOUD_API_PROVIDER,
+	resolveWabaAccessToken,
+	selectWhatsappBotConfigInTx,
+} from "../messaging/whatsappBotConfigSelector.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
 import {
 	createMessengerBridgeAdapter,
@@ -280,11 +284,11 @@ export async function resolveChannelCredentials(
 	externalTx?: TenantDb | undefined,
 ): Promise<ChannelCredentialSet> {
 	const loadFromTx = async (tx: TenantDb) => {
-			const [wa] = await tx
-				.select()
-				.from(denteWhatsappBotConfigs)
-				.where(eq(denteWhatsappBotConfigs.organizationId, organizationId))
-				.limit(1);
+			const wa = await selectWhatsappBotConfigInTx(
+				tx,
+				organizationId,
+				WHATSAPP_CLOUD_API_PROVIDER,
+			);
 
 			const [tg] = await tx
 				.select({
@@ -461,7 +465,13 @@ export async function resolveChannelCredentials(
 		smtpCredentials = readSmtpCredentialsFromEnv(env);
 	}
 
-	const whatsappFromDb = whatsappConfig?.isActive ? readWhatsappCredentials(whatsappConfig) : null;
+	const whatsappFromDb = whatsappConfig?.isActive
+		? readWhatsappCredentials({
+				...whatsappConfig,
+				accessToken: resolveWabaAccessToken(whatsappConfig),
+				organizationId,
+			})
+		: null;
 	const whatsappFromVault: WhatsappCredentials | null =
 		!whatsappFromDb && whatsappConfig?.isActive !== false && vault.waPhoneId && vault.waAccessToken
 			? { phoneNumberId: vault.waPhoneId, accessToken: vault.waAccessToken }

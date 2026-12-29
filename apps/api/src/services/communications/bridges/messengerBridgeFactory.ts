@@ -5,10 +5,14 @@
 import { DEFAULT_CLINIC_TIMEZONE } from "@dental/shared";
 import { and, asc, eq, inArray } from "drizzle-orm";
 import type { TenantDb } from "../../../db/client.js";
-import { clinics, denteWhatsappBotConfigs } from "../../../db/schema.js";
+import { clinics } from "../../../db/schema.js";
 import { clinicSettingsV2 } from "../../../db/schema/settingsV2.js";
 import { createApiLogger, safeLogError } from "../../../observability/index.js";
 import { OmnichannelTokenVault } from "../../bots/OmnichannelTokenVault.js";
+import {
+	WHATSAPP_GREEN_API_PROVIDER,
+	selectWhatsappBotConfigInTx,
+} from "../../messaging/whatsappBotConfigSelector.js";
 import { resolveOperationalVaultSecret } from "../../settings/clinicSecretVaultService.js";
 import { GreenApiAdapter, type GreenApiAdapterConfig } from "./greenApiAdapter.js";
 import {
@@ -324,17 +328,11 @@ export async function loadClinicMessengerBridgeContextInTx(
 	}
 
 	if (providerCode === "green_api") {
-		const [waRow] = await tx
-			.select({
-				provider: denteWhatsappBotConfigs.provider,
-				greenApiInstanceId: denteWhatsappBotConfigs.greenApiInstanceId,
-				greenApiToken: denteWhatsappBotConfigs.greenApiToken,
-				tokenSecretRef: denteWhatsappBotConfigs.tokenSecretRef,
-				isActive: denteWhatsappBotConfigs.isActive,
-			})
-			.from(denteWhatsappBotConfigs)
-			.where(eq(denteWhatsappBotConfigs.organizationId, organizationId))
-			.limit(1);
+		const waRow = await selectWhatsappBotConfigInTx(
+			tx,
+			organizationId,
+			WHATSAPP_GREEN_API_PROVIDER,
+		);
 
 		const idInstance =
 			readSettingStr(settingsMap, "integrations.green_api.instance_id") ??

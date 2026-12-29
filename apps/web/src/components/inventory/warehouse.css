@@ -1,6 +1,0 @@
-/**
- * warehouse.css — Фасад стилей Студии склада и расходных материалов (SSOT).
- * Импортирует канонический файл styles/warehouseStudio.css.
- */
-
-@import "./styles/warehouseStudio.css";
