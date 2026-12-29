@@ -1,6 +1,12 @@
 # 📦 Warehouse, Supply Chain & Clinical Consumables Highway
 
-> **Срез синхронизации `2026-12-29` (`HEAD = 16f39c65ab`, Batch 3: `28c3d946e3` + `7ad467bd2f` + `f52338bb17`, 1:1 архив `§9–§24` → `97.0 → 39.2 KB`, `missingNonEmptyLines = 0`!):**
+> **Срез синхронизации `2026-12-29` (`HEAD = 6eaba5ad9c`, Batch 4: `c0e786028d` + `ce76e653cc` + `dd43ede2e8`):**
+> - **✅ `ce76e653cc` (ЭДО и автоклавы):** `diadocEdoAdapter.ts` / `sbisEdoAdapter.ts` возвращают безопасные `errorCode` (`DIADOC_PROBE_FAILED` / `SBIS_PROBE_FAILED` или `EdoDocumentError.code`) и логируют `safeLogError(err)`; `autoclaveLogParser.ts:341` → `"Автоклав"`.
+> - **✅ `dd43ede2e8` (Склад / сканер / ЭЛН):** вычищены фантомы в `acceptanceWaybillSamples.ts`, `useWarehouseInventoryState.ts`, `useInventoryViewAudit.ts`, `elnXmlGenerator.ts`; в `usbBarcodeScanner.ts:183-206` убран fallback `"CSO-01"` → `""` и пустой хвост `SANPIN-/SAN-` → `null` (*остаётся `cycleNumber: 1`*).
+> - **✅ `c0e786028d` (Склад mobile):** правки `InventoryView.tsx` и `InventoryToolbarActions.tsx` (*ждёт 4-State `flash`-критика `#inventory` mobile!*).
+> - **Открытые хвосты:** `apps/web/src/components/inventory/InventoryTopToolbar.tsx:19` (проп `isQuickPackagesOpen` не используется внутри тулбара, передаётся/читается в `apps/web/src/components/InventoryView.tsx:97,357,398`); `apps/web/src/components/surgery/surgeryCatalogData.ts:214,216,303` (`"Straumann"`, `"Dentium"`, `"Osstem"`); `apps/web/src/components/visit/surgery/VisitSurgeryPerioBar.tsx:30-31` (`"Prolene 6-0"`, `"Prolene 7-0"`); `apps/web/src/tests/inventoryBatchDeduction.test.ts:41-59` (ждёт старые бренды в `boneGraftGbrTechMap.ts`); `packages/shared/src/emr/emrProtocolDiary.ts:262-265` (остатки брендов эндо).
+>
+> **Предыдущий срез (`HEAD = 16f39c65ab`, Batch 3, 1:1 архив `§9–§24` → `97.0 → 39.2 KB`):**
 > - **✅ `28c3d946e3` (`19` ф., `+252/-40`):** санитизация XML-ошибок ЭДО/УПД (`upd503Parser.pure.ts`, `upd503Xml.pure.ts`, `edoUpdSaxParser.ts`, `edoGatewayRoutes.ts`), `itemCatalogQueries.ts`, тесты `edoDocumentsAdapter6G.test.ts` + `edoUpdSaxParser.test.ts`.
 > - **✅ `7ad467bd2f` (`PkgB-Part1`, `14` ф.):** снос `sanpin_kraft` и брендов (`scannerProtocol.ts`, `labelPrinterGenerator.ts`, `hardwareTypes.ts`, `HardwareScannerSection`, `ScannerResultCard`, `helium188HardcodeAndXss.test.ts`, `hardwareBridgeMultiPlatform.test.ts`).
 > - **✅ `f52338bb17` (`PkgC`, `27` ф.):** `useWarehouseAuditState.ts` + `DentalLabStudioModal.tsx` (`ROT-037` закрыт).
