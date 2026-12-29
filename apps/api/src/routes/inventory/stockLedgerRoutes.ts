@@ -169,7 +169,7 @@ async function handleStockAdjustment(
 					notes:
 						parsedStock.data.reason ||
 						(hasClinicalReason
-							? `Списание под операцию/приём (мягкий минусовой овердрафт партии, накладная ещё не внесена: дефицит ${Math.abs(newStock)} ед.)`
+							? `Списание в минус под операцию/приём: накладная ещё не внесена (не хватает ${Math.abs(newStock)} ед.)`
 							: "Списание со склада (FEFO)"),
 					userId: effectiveUserId,
 					transactionType: hasClinicalReason

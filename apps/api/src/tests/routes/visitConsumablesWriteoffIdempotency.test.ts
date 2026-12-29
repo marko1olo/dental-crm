@@ -212,7 +212,8 @@ describe("Wave 357: Visit Consumables Deduction & Soft Negative Stock Inquisitor
 		assert.equal(body.success, true);
 		assert.equal(body.isOverdraft, true);
 		assert.equal(body.hasOverdraft, true);
-		assert.ok(body.warning.includes("овердрафт") || body.warning.includes("дефицит"));
+		assert.ok(body.warning.includes("в минус"));
+		assert.doesNotMatch(body.warning, /овердрафт/i);
 	});
 
 	test("4. Dual-Route Parity: /api/visits/:id/consumables and /api/visits/:visitId/consumables work identically", async () => {

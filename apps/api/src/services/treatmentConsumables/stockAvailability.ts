@@ -83,7 +83,7 @@ export async function checkStockSufficiency(
 		if (!isSufficient) {
 			allSufficient = false;
 			warnings.push(
-				`Внимание: дефицит материала «${inv?.name ?? itemId}»: требуется ${requiredQty}, в наличии ${availableQty} (дефицит: ${deficit} ${inv?.unit ?? "шт"}). Списано под операцию, требуется оприходование (мягкий овердрафт разрешён).`,
+				`Недостаточно материала «${inv?.name ?? itemId}»: требуется ${requiredQty}, в наличии ${availableQty} (не хватает ${deficit} ${inv?.unit ?? "шт"}). Списание пройдёт в минус, приём можно продолжать — внесите накладную позже.`,
 			);
 		}
 

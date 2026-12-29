@@ -61,7 +61,7 @@ async function executeCanonicalApplyDeduction(
 				...(existing.warnings ?? []),
 				{
 					type: "already_processed",
-					message: `Списание по идентификатору ${refId} уже было выполнено ранее.`,
+					message: `Списание по ключу ${refId} уже провели ранее.`,
 				},
 			],
 		};
@@ -297,7 +297,7 @@ async function executeCanonicalApplyDeduction(
 				inventoryItemId: inv.id,
 				itemName: inv.name,
 				deficit: deficit > 0 ? deficit : Math.abs(stockAfter),
-				message: `Мягкий овердрафт склада по позиции «${inv.name}»: остаток ${stockAfter} ${inv.unit ?? "шт"} (дефицит ${deficit > 0 ? deficit : Math.abs(stockAfter)}).`,
+				message: `Списание в минус по позиции «${inv.name}»: остаток ${stockAfter} ${inv.unit ?? "шт"} (не хватает ${deficit > 0 ? deficit : Math.abs(stockAfter)}).`,
 			});
 		}
 	}
@@ -345,7 +345,7 @@ async function executeCanonicalApplyDeduction(
 					...(raceExisting.warnings ?? []),
 					{
 						type: "already_processed",
-						message: `Списание по идентификатору ${refId} уже было выполнено ранее.`,
+						message: `Списание по ключу ${refId} уже провели ранее.`,
 					},
 				],
 			};

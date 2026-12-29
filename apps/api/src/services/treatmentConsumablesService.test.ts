@@ -147,7 +147,8 @@ describe("TreatmentConsumablesService Unit Tests", () => {
 			assert.strictEqual(res.requiredMaterials[0]!.deficit, 3.0);
 			assert.strictEqual(res.warnings.length, 1);
 			assert.match(res.warnings[0]!, /(?:дефицит|Недостаточно) материала «Анестетик Убистезин»/);
-			assert.match(res.warnings[0]!, /мягкий овердрафт/);
+			assert.match(res.warnings[0] ?? "", /в минус/i);
+			assert.doesNotMatch(res.warnings[0] ?? "", /овердрафт/i);
 		});
 
 		it("getInventoryAlerts accurately classifies stock states and expirations", async () => {

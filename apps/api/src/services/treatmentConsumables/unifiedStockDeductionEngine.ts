@@ -108,7 +108,7 @@ export async function executeUnifiedStockDeduction(
 
 	const message = successMessageTemplate
 		? successMessageTemplate(deductedItems.length, hasOverdraft)
-		: `Списано ${deductedItems.length} позиций${hasOverdraft ? " с мягким овердрафтом (без блокировки врача)" : ""}.`;
+		: `Списано позиций: ${deductedItems.length}${hasOverdraft ? " (часть ушла в минус — приём не заблокирован)" : ""}.`;
 
 	return {
 		success: true,

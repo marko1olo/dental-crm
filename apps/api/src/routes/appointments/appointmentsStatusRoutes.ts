@@ -321,7 +321,7 @@ export async function applyAppointmentStatusTransitions(
 				} catch (bomErr) {
 					request.log.warn(
 						{ bomErr, visitId: visit.id, appointmentId, orgId },
-						"[scheduleRoutes] Предупреждение автоматического списания по техкартам (BOM) при завершении приёма (мягкий овердрафт)",
+						"[scheduleRoutes] Предупреждение автосписания по техкартам при завершении приёма (списание в минус)",
 					);
 				}
 			}

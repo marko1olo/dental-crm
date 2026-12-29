@@ -90,7 +90,7 @@ export async function handleDeductRequest(
 			items: results,
 			hasOverdraft,
 			isOverdraft: hasOverdraft,
-			warning: hasOverdraft ? "Зафиксирован технический перерасход (мягкий овердрафт). Клинический процесс не блокируется." : undefined,
+			warning: hasOverdraft ? "Недостаточно остатков на складе — списание прошло в минус, приём можно продолжать." : undefined,
 			message: `Списано позиций по FEFO: ${results.length}`,
 		});
 	} catch (error: unknown) {

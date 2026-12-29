@@ -386,7 +386,7 @@ export async function acceptVisitDraftInDb(
 				});
 				if (deductionResult?.isOverdraft) {
 					deductionWarning =
-						"Мягкий овердрафт склада: часть расходников списана с отрицательным остатком";
+						"Недостаточно остатков на складе — часть расходников списали в минус, приём сохранён";
 				}
 			});
 		}

@@ -121,7 +121,7 @@ export async function executeShiftBatchDeduction(
 		reasonPrefix: `Списание под смену ${effectiveDate}`,
 		metadata: effectiveKey ? { idempotencyKey: effectiveKey, clientMutationId: effectiveKey } : undefined,
 		successMessageTemplate: (count, hasOverdraft) =>
-			`Расходники за смену ${effectiveDate} списаны пакетно (${count} поз., мягкий овердрафт: ${hasOverdraft ? "активен" : "нет"}).`,
+			`Расходники за смену ${effectiveDate} списали пакетно (${count} поз.${hasOverdraft ? ", часть позиций ушла в минус" : ""}).`,
 	});
 
 	return {

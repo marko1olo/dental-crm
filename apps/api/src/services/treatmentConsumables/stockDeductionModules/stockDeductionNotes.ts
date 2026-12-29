@@ -23,7 +23,7 @@ export function buildVisitDeductionNote(params: {
 
 	const baseText =
 		newStock < 0
-			? `Списано под операцию, требуется оприходование (мягкий минусовой овердрафт партии, накладная ещё не внесена по приёму ${visitId}): дефицит ${Math.abs(newStock)} ${unit}${paperSuffix}`
+			? `Списание в минус под операцию (накладная ещё не внесена по приёму ${visitId}): не хватает ${Math.abs(newStock)} ${unit}${paperSuffix}`
 			: `Автосписание по приёму ${visitId}${paperSuffix}`;
 
 	return baseText + (clientMutationId ? ` [mutation:${clientMutationId}]` : "");
@@ -54,7 +54,7 @@ export function buildToothDeductionNote(params: {
 
 	return (
 		newStock < 0
-			? `Списано под операцию, требуется оприходование (мягкий овердрафт склада по позиции лечения ${treatmentItemId}${toothNumber ? ` зуб ${toothNumber}` : ""}): дефицит ${Math.abs(newStock)} ${unit} ${noteMarkers}`
+			? `Списание в минус под операцию (позиция лечения ${treatmentItemId}${toothNumber ? ` зуб ${toothNumber}` : ""}): не хватает ${Math.abs(newStock)} ${unit} ${noteMarkers}`
 			: `Списание по позиции лечения ${treatmentItemId}${toothNumber ? ` (зуб ${toothNumber})` : ""} ${noteMarkers}`
 	).trim();
 }

@@ -88,7 +88,7 @@ export async function executeFefoDeductionStep(
 			type: "out_of_stock",
 			itemId: inv.id,
 			itemName: inv.name,
-			message: `Внимание: списание в дефицит по материалу «${inv.name}» (в наличии было ${baseStock}, списано ${convertedRequiredQty}, остаток: ${newStock} ${inv.unit ?? "шт"}). Списано под операцию, требуется оприходование (мягкий минусовой овердрафт партии, накладная ещё не внесена).`,
+			message: `Недостаточно материала «${inv.name}»: было ${baseStock}, списали ${convertedRequiredQty}, остаток ${newStock} ${inv.unit ?? "шт"}. Списание прошло в минус — внесите накладную позже.`,
 			currentStock: newStock,
 			criticalThreshold: threshold,
 			expirationDate: inv.expirationDate,

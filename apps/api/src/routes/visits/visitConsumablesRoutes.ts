@@ -286,7 +286,7 @@ async function handlePostVisitConsumables(
 					hasOverdraft,
 					isOverdraft: hasOverdraft,
 					warning: hasOverdraft
-						? "Зафиксирован мягкий овердрафт склада. Приём пациента завершён без блокировки."
+						? "Недостаточно остатков на складе — списание прошло в минус, приём завершён."
 						: undefined,
 				};
 			} else {

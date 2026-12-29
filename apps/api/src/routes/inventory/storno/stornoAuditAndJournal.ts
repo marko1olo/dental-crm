@@ -57,7 +57,7 @@ export function buildOverdraftJournalNote(params: {
 	chairId?: string | null | undefined;
 	message?: string | null | undefined;
 }): string {
-	const parts: string[] = ["[Дефицит/Овердрафт]"];
+	const parts: string[] = ["[Списание в минус]"];
 	if (params.itemName) parts.push(`Материал: ${params.itemName}.`);
 	if (params.cabinetId) parts.push(`Кабинет: ${params.cabinetId}.`);
 	if (params.chairId) parts.push(`Кресло: ${params.chairId}.`);
@@ -319,7 +319,7 @@ export async function handleOverdraftAlertRequest(
 	if (!parsed.success) {
 		return reply.status(400).send({
 			error: "ValidationError",
-			message: "Некорректный формат оповещения об овердрафте",
+			message: "Проверьте данные уведомления о нехватке остатков",
 			details: parsed.error.errors,
 		});
 	}
@@ -414,7 +414,7 @@ export async function handleOverdraftAlertRequest(
 		request.log.error({ err: safeLogError(error) }, "Failed to record inventory overdraft alert");
 		return reply.status(500).send({
 			error: "OverdraftAlertFailed",
-			message: "Ошибка фиксации овердрафта в журнале склада",
+			message: "Не удалось записать списание в минус в журнал склада. Повторите попытку.",
 		});
 	}
 }

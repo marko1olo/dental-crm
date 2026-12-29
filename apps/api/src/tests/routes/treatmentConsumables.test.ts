@@ -309,7 +309,8 @@ describe("Treatment Consumables & Predictive Reorder Engine API", () => {
 			(w: any) => w.inventoryItemId === ITEM_COMPOSITE_ID,
 		);
 		assert.ok(deficitWarning);
-		assert.ok(deficitWarning.message.includes("Мягкий овердрафт склада"));
+		assert.ok(deficitWarning.message.includes("Списание в минус"));
+		assert.doesNotMatch(deficitWarning.message, /овердрафт/i);
 
 		// Verify DB state
 		await withFixtureTenant(ORG_ID, async (tx) => {
