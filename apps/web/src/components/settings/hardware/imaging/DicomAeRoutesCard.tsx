@@ -49,7 +49,7 @@ interface EditableAeRoute {
 function createEmptyRoute(defaultWsId: string): EditableAeRoute {
 	return {
 		localKey: `new-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-		calledAeTitle: "DENTE_PACS",
+		calledAeTitle: "",
 		callingAeTitle: "",
 		displayLabel: "Рентген-кабинет",
 		defaultWorkstationId: defaultWsId,
@@ -138,12 +138,22 @@ export const DicomAeRoutesCard: React.FC = () => {
 	};
 
 	const handleSaveRoutes = async () => {
+		const invalidAeRoute = routes.find(
+			(r) => !/^[A-Za-z0-9._-]{1,16}$/.test(r.calledAeTitle.trim()),
+		);
+		if (invalidAeRoute) {
+			const msg =
+				"Укажите корректный AE Title приёмника (1–16 латинских букв, цифр, точек, дефисов или подчёркиваний).";
+			setErrorMessage(msg);
+			showToast(msg, "error");
+			return;
+		}
 		setIsSaving(true);
 		setErrorMessage(null);
 		try {
 			const payload: DicomAeRouteUpsertInput[] = routes.map((r) => ({
 				...(r.id ? { id: r.id } : {}),
-				calledAeTitle: r.calledAeTitle.trim() || "DENTE_PACS",
+				calledAeTitle: r.calledAeTitle.trim(),
 				callingAeTitle: r.callingAeTitle.trim() || null,
 				displayLabel: r.displayLabel.trim() || "Кабинет",
 				defaultWorkstationId: r.defaultWorkstationId || null,

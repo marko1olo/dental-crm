@@ -206,4 +206,70 @@ describe("MINE-13: Neural Commentary RF Cascade Failover & OutboundCircuitBreake
 		});
 		assert.equal(result, null);
 	});
+
+	it("4. Trips single-model provider OPEN immediately on hard network error (incl. cause.code) while tolerating 1 transient 503", async () => {
+		const breaker = new OutboundCircuitBreakerRegistry();
+		const runOnce = (err: Error) =>
+			runNeuralCommentaryCascade({
+				systemPrompt: "Система",
+				userPrompt: "План",
+				privacyMode: "anonymized_cloud",
+				env: {
+					DENTE_AI_ALLOW_DIRECT_FALLBACK: "1",
+					GROQ_API_KEY: "test-groq-key",
+				},
+				circuitBreaker: breaker,
+				completionExecutor: async () => {
+					throw err;
+				},
+			});
+
+		// 1st transient 503 on single-model Groq must keep circuit CLOSED (failureCount=1 < 2)
+		await runOnce(new Error("Groq temporary 503"));
+		assert.equal(breaker.getState("ai_commentary:groq"), "CLOSED");
+		assert.equal(breaker.getSnapshot("ai_commentary:groq")?.failureCount, 1);
+
+		// 2nd consecutive 503 trips circuit OPEN
+		await runOnce(new Error("Groq temporary 503"));
+		assert.equal(breaker.getState("ai_commentary:groq"), "OPEN");
+
+		// Hard network block via undici-style cause.code trips OPEN on the 1st failure without double-counting
+		const causeBreaker = new OutboundCircuitBreakerRegistry();
+		const undiciNetErr = new TypeError("fetch failed", {
+			cause: { code: "ENETUNREACH" },
+		});
+		await runNeuralCommentaryCascade({
+			systemPrompt: "Система",
+			userPrompt: "План",
+			privacyMode: "anonymized_cloud",
+			env: {
+				DENTE_AI_ALLOW_DIRECT_FALLBACK: "1",
+				GROQ_API_KEY: "test-groq-key",
+			},
+			circuitBreaker: causeBreaker,
+			completionExecutor: async () => {
+				throw undiciNetErr;
+			},
+		});
+		assert.equal(causeBreaker.getState("ai_commentary:groq"), "OPEN");
+		assert.equal(causeBreaker.getSnapshot("ai_commentary:groq")?.totalFailures, 1);
+
+		// After recovery, failureThreshold=2 must still hold for transient 503
+		causeBreaker.recordSuccess("ai_commentary:groq");
+		await runNeuralCommentaryCascade({
+			systemPrompt: "Система",
+			userPrompt: "План",
+			privacyMode: "anonymized_cloud",
+			env: {
+				DENTE_AI_ALLOW_DIRECT_FALLBACK: "1",
+				GROQ_API_KEY: "test-groq-key",
+			},
+			circuitBreaker: causeBreaker,
+			completionExecutor: async () => {
+				throw new Error("Groq temporary 503");
+			},
+		});
+		assert.equal(causeBreaker.getState("ai_commentary:groq"), "CLOSED");
+		assert.equal(causeBreaker.getSnapshot("ai_commentary:groq")?.failureCount, 1);
+	});
 });

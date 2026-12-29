@@ -297,8 +297,8 @@ export const uiPreferencesSchema = z.object({
 	dicomWebEndpointUrl: z
 		.string()
 		.max(500)
-		.default("http://127.0.0.1:8042/dicom-web"),
-	ohifBaseUrl: z.string().max(500).default("http://127.0.0.1:3000"),
+		.default(""),
+	ohifBaseUrl: z.string().max(500).default(""),
 	telegramBotConfigId: z.string().trim().max(160).default(""),
 	telegramLinkSubjectType: denteTelegramSubjectTypeSchema.default("patient"),
 	telegramLinkStaffId: z.string().uuid().nullable().default(null),

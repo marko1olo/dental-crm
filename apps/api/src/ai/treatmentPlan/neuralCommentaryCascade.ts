@@ -421,6 +421,26 @@ export interface CallLlmJsonOptions {
 	completionExecutor?: typeof agentRouterClient.createChatCompletion | undefined;
 }
 
+const HARD_NETWORK_UNREACHABLE_RE =
+	/\b(?:ENETUNREACH|EHOSTUNREACH|ECONNREFUSED|ENOTFOUND|EAI_AGAIN)\b/;
+
+export function isHardNetworkUnreachableError(err: unknown): boolean {
+	if (err && typeof err === "object") {
+		const code = Reflect.get(err, "code");
+		if (typeof code === "string" && HARD_NETWORK_UNREACHABLE_RE.test(code)) {
+			return true;
+		}
+		const cause = Reflect.get(err, "cause");
+		if (cause && typeof cause === "object") {
+			const causeCode = Reflect.get(cause, "code");
+			if (typeof causeCode === "string" && HARD_NETWORK_UNREACHABLE_RE.test(causeCode)) {
+				return true;
+			}
+		}
+	}
+	return err instanceof Error && HARD_NETWORK_UNREACHABLE_RE.test(err.message);
+}
+
 export async function callLlmJson(
 	systemPrompt: string,
 	userPrompt: string,
@@ -487,6 +507,7 @@ export async function callLlmJson(
 				failureThreshold: 2,
 				resetTimeoutMs: 30_000,
 				requestTimeoutMs: timeoutMs,
+				isImmediateTripError: isHardNetworkUnreachableError,
 			},
 		);
 

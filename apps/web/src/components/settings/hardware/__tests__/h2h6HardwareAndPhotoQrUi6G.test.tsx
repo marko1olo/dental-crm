@@ -403,6 +403,7 @@ describe("Wave H2-Delta -> H6 Hardware, Photo QR, Payment Saga & Autoclave UI (6
 			async () => {
 				const initial = await fetchDicomServerStatus();
 				assert.equal(initial?.isRunning, false);
+				assert.equal(initial?.calledAeTitle, "DENTE_PACS");
 				assert.equal(initial?.bridge?.isWatching, false);
 
 				const started = await startDicomServer();
@@ -421,6 +422,24 @@ describe("Wave H2-Delta -> H6 Hardware, Photo QR, Payment Saga & Autoclave UI (6
 				for (const entry of controlHeaders.filter((h) => h.method === "POST")) {
 					assert.ok(entry.idempotencyKey, `POST ${entry.url} must send Idempotency-Key`);
 				}
+			},
+		);
+
+		// Verify omitted calledAeTitle stays "" (never invents DENTE_PACS)
+		await withMockApiServer(
+			(_req, _bodyText, res) => {
+				res.setHeader("Content-Type", "application/json");
+				res.statusCode = 200;
+				res.end(
+					JSON.stringify({
+						success: true,
+						scpServer: { isRunning: false, port: 11112, receivedStudiesCount: 0 },
+					}),
+				);
+			},
+			async () => {
+				const omittedAe = await fetchDicomServerStatus();
+				assert.equal(omittedAe?.calledAeTitle, "");
 			},
 		);
 

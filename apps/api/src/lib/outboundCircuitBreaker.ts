@@ -209,11 +209,12 @@ export class OutboundCircuitBreakerRegistry {
 		return entry.state;
 	}
 
-	recordFailure(
+	private recordFailureWithTrip(
 		key: string,
 		reason: string,
-		statusCode: number | null = null,
-		options?: OutboundCircuitBreakerOptions | undefined,
+		statusCode: number | null,
+		options: OutboundCircuitBreakerOptions | undefined,
+		forceOpen: boolean,
 	): CircuitBreakerState {
 		const entry = this.getOrCreate(key, options);
 		const now = this.nowFn();
@@ -224,6 +225,7 @@ export class OutboundCircuitBreakerRegistry {
 		entry.lastStatusCode = statusCode;
 
 		if (
+			forceOpen ||
 			entry.state === "HALF_OPEN" ||
 			entry.failureCount >= entry.failureThreshold
 		) {
@@ -240,6 +242,7 @@ export class OutboundCircuitBreakerRegistry {
 						statusCode,
 						resetTimeoutMs: entry.resetTimeoutMs,
 						reason: sanitizedReason,
+						forcedImmediateTrip: forceOpen,
 					},
 					"[OutboundCircuitBreaker] Circuit tripped -> OPEN",
 				);
@@ -250,6 +253,15 @@ export class OutboundCircuitBreakerRegistry {
 		return entry.state;
 	}
 
+	recordFailure(
+		key: string,
+		reason: string,
+		statusCode: number | null = null,
+		options?: OutboundCircuitBreakerOptions | undefined,
+	): CircuitBreakerState {
+		return this.recordFailureWithTrip(key, reason, statusCode, options, false);
+	}
+
 	async execute<T>(
 		circuitKey: string,
 		operation: (signal: AbortSignal) => Promise<T>,
@@ -258,6 +270,9 @@ export class OutboundCircuitBreakerRegistry {
 					readonly signal?: AbortSignal | undefined;
 					readonly classifyResultFailure?:
 						| ((result: T) => { failed: boolean; reason: string; statusCode?: number | null } | null)
+						| undefined;
+					readonly isImmediateTripError?:
+						| ((err: unknown) => boolean)
 						| undefined;
 			  })
 			| undefined,
@@ -283,7 +298,8 @@ export class OutboundCircuitBreakerRegistry {
 			return result;
 		} catch (err: unknown) {
 			const safeErr = safeLogError(err);
-			this.recordFailure(circuitKey, safeErr.message, null, options);
+			const forceOpen = options?.isImmediateTripError?.(err) === true;
+			this.recordFailureWithTrip(circuitKey, safeErr.message, null, options, forceOpen);
 			throw err;
 		} finally {
 			if (isHalfOpenProbe && entry.halfOpenInFlight > 0) {

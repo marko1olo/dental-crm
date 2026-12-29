@@ -201,9 +201,7 @@ function parseScpServerSummary(raw: unknown): DicomServerStatusSummary | null {
 		isRunning: Boolean(raw.isRunning),
 		port: typeof raw.port === "number" && Number.isFinite(raw.port) ? raw.port : 11112,
 		calledAeTitle:
-			typeof raw.calledAeTitle === "string" && raw.calledAeTitle
-				? raw.calledAeTitle
-				: "DENTE_PACS",
+			typeof raw.calledAeTitle === "string" ? raw.calledAeTitle.trim() : "",
 		receivedStudiesCount:
 			typeof raw.receivedStudiesCount === "number" ? raw.receivedStudiesCount : 0,
 	};

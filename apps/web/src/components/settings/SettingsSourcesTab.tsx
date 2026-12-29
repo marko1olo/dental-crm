@@ -30,8 +30,8 @@ export function resolveDicomEndpointFromConfig(cfg: DicomServerConfigSavePayload
 	if (explicit) return explicit;
 	const safeHost = cfg.host.trim();
 	if (!safeHost) return "";
-	const safePort = Number.isInteger(cfg.port) && cfg.port > 0 ? cfg.port : 8042;
-	return `http://${safeHost}:${safePort}/dicom-web`;
+	if (!Number.isInteger(cfg.port) || cfg.port < 1 || cfg.port > 65535) return "";
+	return `http://${safeHost}:${cfg.port}/dicom-web`;
 }
 
 export function buildDicomServerSettingsEntries(
@@ -42,7 +42,7 @@ export function buildDicomServerSettingsEntries(
 		Number.isInteger(cfg.port) && cfg.port >= 1 && cfg.port <= 65535
 			? cfg.port
 			: 4242;
-	const safeAeTitle = cfg.aeTitle.trim() || "DENTE_PACS";
+	const safeAeTitle = cfg.aeTitle.trim();
 	const nextEndpoint = resolveDicomEndpointFromConfig(cfg);
 	return [
 		[DICOM_PG18_SETTING_KEYS.endpoint, nextEndpoint],

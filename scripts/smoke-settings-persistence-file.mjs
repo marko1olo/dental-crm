@@ -1084,11 +1084,11 @@ try {
 		"legacy imaging kind default mismatch",
 	);
 	assert(
-		legacyReloaded.dicomWebEndpointUrl === "http://127.0.0.1:8042/dicom-web",
+		legacyReloaded.dicomWebEndpointUrl === "",
 		"legacy DICOMweb URL default mismatch",
 	);
 	assert(
-		legacyReloaded.ohifBaseUrl === "http://127.0.0.1:3000",
+		legacyReloaded.ohifBaseUrl === "",
 		"legacy OHIF URL default mismatch",
 	);
 	assert(

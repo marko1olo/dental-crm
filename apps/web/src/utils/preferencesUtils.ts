@@ -135,14 +135,8 @@ export const defaultUiPreferences: UiPreferences = {
 	imagingImportSourceKind: "folder_watch",
 	smartImportMode: "auto",
 	imagingKindFilter: "all",
-	dicomWebEndpointUrl:
-		typeof window !== "undefined" && window.location?.hostname
-			? `http://${window.location.hostname}:8042/dicom-web`
-			: "http://127.0.0.1:8042/dicom-web",
-	ohifBaseUrl:
-		typeof window !== "undefined" && window.location?.hostname
-			? `http://${window.location.hostname}:3000`
-			: "http://127.0.0.1:3000",
+	dicomWebEndpointUrl: "",
+	ohifBaseUrl: "",
 	telegramBotConfigId: "",
 	telegramLinkSubjectType: "patient",
 	telegramLinkStaffId: null,

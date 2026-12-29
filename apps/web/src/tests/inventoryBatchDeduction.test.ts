@@ -35,28 +35,59 @@ describe("Dental Inventory BOM & Procedure Tech Maps (Пакетные техк�
 		assert.ok(codes.includes("A16.07.051")); // Гигиена
 		assert.ok(codes.includes("A16.07.001.001")); // Хирургия
 		assert.ok(codes.includes("A16.07.054")); // Дентальная имплантация
-		assert.ok(codes.includes("A16.07.055")); // Синус-лифтинг и НКР (Bio-Oss + Bio-Gide)
+		assert.ok(codes.includes("A16.07.055")); // Синус-лифтинг и НКР
 	});
 
-	it("Техкарта костной пластики и НКР (A16.07.055) содержит Bio-Oss, Bio-Gide, Prolene 5-0 и микропины", () => {
+	it("Техкарта костной пластики и НКР (A16.07.055) содержит графт, мембрану, микропины, шовный материал и анестетик без брендов", () => {
 		const gbrMap = ALL_PROCEDURE_TECH_MAPS.find((t) => t.code === "A16.07.055");
 		assert.ok(gbrMap, "Техкарта A16.07.055 должна существовать в каталоге");
 
 		const names = gbrMap.items.map((i) => i.materialName.toLowerCase());
-		assert.ok(names.some((n) => n.includes("bio-oss") || n.includes("графт")));
-		assert.ok(names.some((n) => n.includes("bio-gide") || n.includes("мембран")));
-		assert.ok(names.some((n) => n.includes("пины") || n.includes("микропины")));
-		assert.ok(names.some((n) => n.includes("prolene") || n.includes("пролен")));
-		assert.ok(names.some((n) => n.includes("артикаин") || n.includes("ультракаин")));
+		assert.ok(names.some((n) => n.includes("графт")));
+		assert.ok(names.some((n) => n.includes("мембран")));
+		assert.ok(names.some((n) => n.includes("микропины")));
+		assert.ok(names.some((n) => n.includes("шовный материал") && n.includes("5-0")));
+		assert.ok(names.some((n) => n.includes("артикаин")));
 
 		// Проверка точных копеечных цен
-		const bioOss = gbrMap.items.find((i) => i.materialName.includes("Bio-Oss"));
-		assert.ok(bioOss);
-		assert.equal(bioOss.defaultUnitCostKopecks, 1250000); // 12 500.00 ₽
+		const boneGraft = gbrMap.items.find((i) => i.materialName.toLowerCase().includes("графт"));
+		assert.ok(boneGraft);
+		assert.equal(boneGraft.defaultUnitCostKopecks, 1250000); // 12 500.00 ₽
 
-		const bioGide = gbrMap.items.find((i) => i.materialName.includes("Bio-Gide"));
-		assert.ok(bioGide);
-		assert.equal(bioGide.defaultUnitCostKopecks, 1680000); // 16 800.00 ₽
+		const collagenMembrane = gbrMap.items.find((i) => i.materialName.toLowerCase().includes("мембран"));
+		assert.ok(collagenMembrane);
+		assert.equal(collagenMembrane.defaultUnitCostKopecks, 1680000); // 16 800.00 ₽
+
+		const suture50 = gbrMap.items.find((i) => i.materialName.toLowerCase().includes("5-0"));
+		assert.ok(suture50);
+		assert.equal(suture50.defaultUnitCostKopecks, 54000); // 540.00 ₽
+
+		// Негативная проверка: ни одна техкарта не содержит торговых брендов в названиях и описаниях позиций
+		const bannedBrands = [
+			"bio-oss",
+			"bio-gide",
+			"prolene",
+			"пролен",
+			"vicryl",
+			"ультракаин",
+			"straumann",
+			"osstem",
+			"filtek",
+			"ah plus",
+			"sof-lex",
+		];
+		for (const tm of ALL_PROCEDURE_TECH_MAPS) {
+			for (const item of tm.items) {
+				const haystack = `${item.materialName} ${item.description ?? ""}`.toLowerCase();
+				for (const brand of bannedBrands) {
+					assert.equal(
+						haystack.includes(brand),
+						false,
+						`Техкарта ${tm.code}: позиция "${item.materialName}" не должна содержать бренд "${brand}"`,
+					);
+				}
+			}
+		}
 	});
 
 	it("Техкарта дентальной имплантации (A16.07.054) содержит имплантат, винт-заглушку, шовник PTFE и анестетик", () => {

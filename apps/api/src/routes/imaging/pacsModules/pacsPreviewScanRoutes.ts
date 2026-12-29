@@ -64,9 +64,27 @@ export async function handleDicomServerPing(request: FastifyRequest, reply: Fast
 	);
 	if (!parsed.ok) return reply.code(400).send(parsed.response);
 	const body = parsed.data;
-	const host = body.host ?? "127.0.0.1";
-	const port = body.port ?? 8042;
-	const endpointUrl = body.endpointUrl && body.endpointUrl.length > 0 ? body.endpointUrl : `http://${host}:${port}/dicom-web`;
+	const explicitEndpoint = body.endpointUrl?.trim() ?? "";
+	let endpointUrl = explicitEndpoint;
+	if (!endpointUrl) {
+		const host = body.host?.trim() ?? "";
+		const port = body.port;
+		if (!host) {
+			return reply.code(400).send({
+				error: "PacsTargetRequired",
+				message: "Укажите адрес архива DICOMweb или хост и порт PACS-сервера.",
+			});
+		}
+		if (port === undefined) {
+			return reply.code(400).send({
+				error: "PacsPortRequired",
+				message: "Укажите порт PACS-сервера или полный адрес архива DICOMweb.",
+			});
+		}
+		endpointUrl = `http://${host}:${port}/dicom-web`;
+	}
+	const aeTitle = body.aeTitle?.trim() ?? "";
+	const targetLabel = aeTitle ? `${aeTitle} @ ${endpointUrl}` : endpointUrl;
 	const checkResult = await checkDicomWebConnector({
 		endpointUrl, qidoRsPath: "/studies", wadoRsPath: "/studies", stowRsPath: "/studies", authMode: "none", timeoutMs: 2500,
 	});
@@ -77,10 +95,10 @@ export async function handleDicomServerPing(request: FastifyRequest, reply: Fast
 		mode: isReady ? "external_pacs" : "internal_embedded_storage",
 		latencyMs: checkResult.latencyMs,
 		endpointUrl,
-		aeTitle: body.aeTitle ?? "DENTE_PACS",
+		aeTitle,
 		message: isReady
-			? `Связь с узлом PACS (${body.aeTitle ?? "DENTE_PACS"} @ ${endpointUrl}) подтверждена (${checkResult.latencyMs} мс)`
-			: `Узел PACS (${endpointUrl}) не ответил: ${checkResult.nextAction}`,
+			? `Связь с узлом PACS (${targetLabel}) подтверждена (${checkResult.latencyMs} мс)`
+			: `Узел PACS (${targetLabel}) не ответил: ${checkResult.nextAction}`,
 	});
 }
 

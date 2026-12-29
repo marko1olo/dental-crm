@@ -64,6 +64,37 @@ describe("MINE-18: SettingsSourcesTab PG18 clinic_settings_v2 DICOMweb persisten
 			aeTitle: "PACS_A",
 		});
 		assert.equal(emptyDerived, "");
+
+		// Must NOT invent port 8042 when port is invalid
+		assert.equal(
+			resolveDicomEndpointFromConfig({
+				host: "10.0.0.5",
+				port: 0,
+				aeTitle: "PACS_A",
+			}),
+			"",
+		);
+		assert.equal(
+			resolveDicomEndpointFromConfig({
+				host: "10.0.0.5",
+				port: 70000,
+				aeTitle: "PACS_A",
+			}),
+			"",
+		);
+
+		// Clearing AE title must persist "" and must NEVER resurrect "DENTE_PACS"
+		const clearedMap = new Map(
+			buildDicomServerSettingsEntries({
+				host: "",
+				port: 4242,
+				aeTitle: "   ",
+				endpointUrl: "",
+			}),
+		);
+		assert.equal(clearedMap.get(DICOM_PG18_SETTING_KEYS.endpoint), "");
+		assert.equal(clearedMap.get(DICOM_PG18_SETTING_KEYS.host), "");
+		assert.equal(clearedMap.get(DICOM_PG18_SETTING_KEYS.aeTitle), "");
 	});
 
 	it("3. DicomServerConfigPanel mounts unverified/unconfigured without false green connected status or 127.0.0.1 default", () => {
