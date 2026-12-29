@@ -31,6 +31,7 @@ import {
 	extractLoyaltyErrorMessage,
 	parseLoyaltyStrictFiniteField,
 	parseLoyaltyStrictKopecksField,
+	resolveLoyaltyTransactionStaffName,
 	type VerifiedCertState,
 	actionApplyPoints,
 	actionAccruePoints,
@@ -237,6 +238,7 @@ export function useLoyaltyStudioState(params: UseLoyaltyStudioStateParams) {
 							const t = toLoyaltyRecord(rawItem);
 							const txType = typeof t.type === "string" ? t.type : "";
 							const createdAtVal = typeof t.createdAt === "string" ? t.createdAt : "";
+							const resolvedStaffName = resolveLoyaltyTransactionStaffName(t, txType);
 							return {
 								id: typeof t.id === "string" ? t.id : `tx-${Date.now()}`,
 								timestampIso: createdAtVal ? formatLoyaltyTimestampInClinicTz(createdAtVal) : "",
@@ -251,7 +253,7 @@ export function useLoyaltyStudioState(params: UseLoyaltyStudioStateParams) {
 								balanceAfterRub:
 									parseLoyaltyStrictFiniteField(t.balanceAfterPoints, "ledger.balanceAfterPoints") ?? 0,
 								paymentMethodRu: "Бонусный счет",
-								staffNameRu: "Система лояльности",
+								...(resolvedStaffName ? { staffNameRu: resolvedStaffName } : {}),
 								noteRu: typeof t.description === "string" ? t.description : "Операция с баллами",
 							};
 						}));

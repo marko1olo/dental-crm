@@ -11,6 +11,7 @@ import {
 } from "@dental/shared/time/clinicTime";
 import { denteClinicalMutationHeaders } from "../../lib/denteRequestHeaders";
 import { clientLogger } from "../../services/logging/clientLogger";
+import { getCachedActiveStaffUser } from "../../services/offline/offlineStorage";
 import { useAppStore } from "../../store/appStore";
 import {
 	parseStrictFiniteNumber,
@@ -28,6 +29,41 @@ import {
 	type TierProgressionResult,
 	type LoyaltyRedemptionResult,
 } from "./loyaltyCatalogData";
+
+export function resolveLoyaltyStaffName(explicitStaffName?: string | null): string {
+	const explicit = typeof explicitStaffName === "string" ? explicitStaffName.trim() : "";
+	if (explicit) return explicit;
+	const cached = getCachedActiveStaffUser();
+	if (cached && typeof cached === "object") {
+		const fullName = Reflect.get(cached, "fullName");
+		if (typeof fullName === "string" && fullName.trim().length > 0) {
+			return fullName.trim();
+		}
+	}
+	return "";
+}
+
+export function resolveLoyaltyTransactionStaffName(
+	txRecord: Record<string, unknown>,
+	txType: string,
+): string {
+	for (const key of ["staffNameRu", "staffName", "performedByName", "actorName"]) {
+		const raw = txRecord[key];
+		if (typeof raw === "string" && raw.trim().length > 0) {
+			return raw.trim();
+		}
+	}
+	if (txType === "expired") return "Автоматическое списание";
+	if (
+		txType === "auto_accrual" ||
+		txType === "cashback_accrual" ||
+		txType === "referral_accrual" ||
+		txType === "welcome_bonus"
+	) {
+		return "Автоматическое начисление";
+	}
+	return "";
+}
 
 export function resolveLoyaltyClinicTimezone(): string {
 	const storeState = useAppStore.getState();
@@ -220,13 +256,15 @@ export async function actionApplyPoints(params: {
 	readonly setPointsBalance: (b: number | ((prev: number) => number)) => void;
 	readonly setLedger: (fn: (prev: readonly LoyaltyLedgerEntry[]) => readonly LoyaltyLedgerEntry[]) => void;
 	readonly onRedeemSuccess?: ((redeemedPointsRub: number, fiscalSplit: Fiscal54FzSplitResult) => void) | undefined;
+	readonly staffNameRu?: string | undefined;
 }): Promise<void> {
 	const {
 		patientId, patientName, medicalCardNumber, currentInvoiceAmountKop,
 		activeEffectiveBalanceRub, pointsBalance, isDoctorOverride, hasFamilyGroup,
 		selectedFamilyMemberId, familyMembers, familyGroupId, familyName, totalPooledPoints,
-		redemption, progression, setPointsBalance, setLedger, onRedeemSuccess,
+		redemption, progression, setPointsBalance, setLedger, onRedeemSuccess, staffNameRu,
 	} = params;
+	const resolvedStaffNameRu = resolveLoyaltyStaffName(staffNameRu);
 
 	if (redemption.actualRedeemedPointsRub <= 0) {
 		if (currentInvoiceAmountKop <= 0) showToast("Сумма счета не указана. Введите чек к оплате", "info");
@@ -251,6 +289,7 @@ export async function actionApplyPoints(params: {
 			availableFamilyPointsRub: totalPooledPoints,
 			requestedPointsRub: redemption.actualRedeemedPointsRub,
 			allowFullCoverage: isDoctorOverride,
+			...(resolvedStaffNameRu ? { staffNameRu: resolvedStaffNameRu } : {}),
 		});
 		setPointsBalance(famResult.remainingFamilyBalanceRub);
 		let prevLedger: readonly LoyaltyLedgerEntry[] = [];
@@ -295,7 +334,7 @@ export async function actionApplyPoints(params: {
 			pointsDeltaRub: -redemption.actualRedeemedPointsRub,
 			balanceAfterRub: newBal,
 			paymentMethodRu: "Бонусы + Касса",
-			staffNameRu: "Администратор / Касса",
+			...(resolvedStaffNameRu ? { staffNameRu: resolvedStaffNameRu } : {}),
 			noteRu: `Списание ${redemption.actualRedeemedPointsRub} ₽ бонусов по счету`,
 		};
 		let prevLedger: readonly LoyaltyLedgerEntry[] = [];
@@ -345,11 +384,13 @@ export async function actionAccruePoints(params: {
 	readonly setLedger: (fn: (prev: readonly LoyaltyLedgerEntry[]) => readonly LoyaltyLedgerEntry[]) => void;
 	readonly setAccrueInputRub: (v: string) => void;
 	readonly setIsAccrueOpen: (v: boolean) => void;
+	readonly staffNameRu?: string | undefined;
 }): Promise<void> {
 	const {
 		patientId, patientName, medicalCardNumber, pointsBalance,
-		accrueInputRub, setPointsBalance, setLedger, setAccrueInputRub, setIsAccrueOpen,
+		accrueInputRub, setPointsBalance, setLedger, setAccrueInputRub, setIsAccrueOpen, staffNameRu,
 	} = params;
+	const resolvedStaffNameRu = resolveLoyaltyStaffName(staffNameRu);
 
 	const parsedAmount = parseStrictFiniteNumber(accrueInputRub);
 	if (parsedAmount === null || parsedAmount <= 0) {
@@ -376,7 +417,7 @@ export async function actionAccruePoints(params: {
 				pointsDeltaRub: amount,
 				balanceAfterRub: newBal,
 				paymentMethodRu: "Программа лояльности",
-				staffNameRu: "Администратор / Врач",
+				...(resolvedStaffNameRu ? { staffNameRu: resolvedStaffNameRu } : {}),
 				noteRu: `Начислено ${amount} бонусов пациенту ${patientName}`,
 			},
 			...prev,
@@ -422,12 +463,14 @@ export async function actionRedeemCertificate(params: {
 	readonly setCertSerial: (v: string) => void;
 	readonly setLedger: (fn: (prev: readonly LoyaltyLedgerEntry[]) => readonly LoyaltyLedgerEntry[]) => void;
 	readonly onRedeemSuccess?: ((redeemedPointsRub: number, fiscalSplit: Fiscal54FzSplitResult) => void) | undefined;
+	readonly staffNameRu?: string | undefined;
 }): Promise<void> {
 	const {
 		verifiedCertificate, currentInvoiceAmountKop, patientId, patientName,
 		medicalCardNumber, pointsBalance, setCertFeedback, setVerifiedCertificate,
-		setCertSerial, setLedger, onRedeemSuccess,
+		setCertSerial, setLedger, onRedeemSuccess, staffNameRu,
 	} = params;
+	const resolvedStaffNameRu = resolveLoyaltyStaffName(staffNameRu);
 
 	if (!verifiedCertificate) return;
 	try {
@@ -485,7 +528,7 @@ export async function actionRedeemCertificate(params: {
 				balanceAfterRub: pointsBalance,
 				paymentMethodRu: "Сертификат (аванс 1215)",
 				fiscalReceiptNumber: `CERT-${Date.now().toString().slice(-6)}`,
-				staffNameRu: "Администратор",
+				...(resolvedStaffNameRu ? { staffNameRu: resolvedStaffNameRu } : {}),
 				noteRu: `Погашение сертификата ${verifiedCertificate.serialNumber} на ${redeemedAmountRub} ₽`,
 			},
 			...prev,
@@ -517,11 +560,13 @@ export async function actionIssueCertificate(params: {
 	readonly setCertSerial: (v: string) => void;
 	readonly setCertFeedback: (v: string | null) => void;
 	readonly setLedger: (fn: (prev: readonly LoyaltyLedgerEntry[]) => readonly LoyaltyLedgerEntry[]) => void;
+	readonly staffNameRu?: string | undefined;
 }): Promise<void> {
 	const {
 		nominalKop, nominalRub, title, patientId, patientName, medicalCardNumber,
-		pointsBalance, setCertSerial, setCertFeedback, setLedger,
+		pointsBalance, setCertSerial, setCertFeedback, setLedger, staffNameRu,
 	} = params;
+	const resolvedStaffNameRu = resolveLoyaltyStaffName(staffNameRu);
 
 	try {
 		const nominalKopecks = typeof nominalKop === "number" ? nominalKop : rublesToKopecks(nominalRub ?? 0);
@@ -563,7 +608,7 @@ export async function actionIssueCertificate(params: {
 				pointsDeltaRub: 0,
 				balanceAfterRub: pointsBalance,
 				paymentMethodRu: "Касса клиники",
-				staffNameRu: "Администратор",
+				...(resolvedStaffNameRu ? { staffNameRu: resolvedStaffNameRu } : {}),
 				noteRu: `Оформлен сертификат ${serial} (${formatKopecksHumanRu(nominalKopecks)})`,
 			},
 			...prev,

@@ -311,5 +311,45 @@ describe("Wave 3: Reactive DemoModeBanner Exit & Settings Chrome Consistency", (
 			}),
 		);
 		assert.equal(generalHtml.includes("border border-[var(--primary)]/20"), false);
+
+		const soloLegacyHtml = renderToStaticMarkup(
+			React.createElement(ClinicGeneralInfoSection, {
+				clinicProfileDraft: { clinicName: "Автономный кабинет врача DENTE", legalName: "ИП Тест", address: "Москва" },
+				capabilities: {
+					mode: "solo_doctor",
+					scalePreset: "solo_doctor",
+					presetLabel: "Частный кабинет",
+					capabilities: [],
+					hiddenCapabilities: [],
+					isSoloDoctor: true,
+					isOneChair: true,
+					isSmallClinic: false,
+					isNetworkClinic: false,
+					hasCapability: () => false,
+				},
+			}),
+		);
+		assert.ok(soloLegacyHtml.includes("Частный кабинет врача"), "Legacy solo preset must map to neutral title");
+		assert.equal(soloLegacyHtml.includes("DENTE"), false, "Default clinic header must not expose DENTE brand");
+
+		const emptyStandardHtml = renderToStaticMarkup(
+			React.createElement(ClinicGeneralInfoSection, {
+				clinicProfileDraft: {},
+				capabilities: {
+					mode: "small_clinic",
+					scalePreset: "standard_clinic",
+					presetLabel: "Стандартная клиника (1–3 кресла)",
+					capabilities: [],
+					hiddenCapabilities: [],
+					isSoloDoctor: false,
+					isOneChair: false,
+					isSmallClinic: true,
+					isNetworkClinic: false,
+					hasCapability: () => true,
+				},
+			}),
+		);
+		assert.ok(emptyStandardHtml.includes("Стоматологическая клиника (1–3 кресла)"));
+		assert.equal(emptyStandardHtml.includes("DENTE"), false);
 	});
 });

@@ -100,6 +100,7 @@ describe("1. Family Shared Balance (Единый семейный кошелек
 		assert.equal(result.debitedPointsRub, 6000);
 		assert.equal(result.remainingFamilyBalanceRub, 9000); // 15000 - 6000
 		assert.equal(result.remainingInvoiceDueRub, 14000);
+		assert.equal(result.ledgerEntry.staffNameRu, undefined, "Missing staffNameRu must stay omitted instead of fabricating Администратор / Касса");
 	});
 
 	it("1.3 Allows 100% full coverage under Doctor Autonomy / Warranty override (Mandate 8e)", () => {

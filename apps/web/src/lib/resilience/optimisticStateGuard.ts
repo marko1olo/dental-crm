@@ -27,6 +27,7 @@ import {
 import type { ToothData } from "../../components/odontogram/ToothChart";
 import {
 	loadVisitDraftSync,
+	resolveActiveOfflineOrgScope,
 	saveVisitDraftDebounced,
 } from "../../services/offline/offlineStorage";
 import { logger } from "../../utils/logger";
@@ -334,42 +335,43 @@ export async function guardVisitNotesAutosave(
 ): Promise<OptimisticMutationResult<unknown>> {
 	const {
 		visitId,
-		organizationId = "org-default",
+		organizationId,
 		newForm,
 		mutation,
 		onSuccess,
 		customFailureMessage = "Сбой сети при синхронизации протокола. Черновик надёжно сохранён в памяти устройства.",
 	} = params;
+	const resolvedOrgId = resolveActiveOfflineOrgScope(organizationId);
 
 	return executeOptimisticMutation<VisitNotesSnapshot, unknown>({
 		captureSnapshot: () => {
 			const storeForm = useVisitStore.getState().visitNoteForm;
-			const memDraft = loadVisitDraftSync(visitId);
+			const memDraft = loadVisitDraftSync(visitId, resolvedOrgId);
 			return {
 				visitId,
-				organizationId,
+				organizationId: resolvedOrgId,
 				previousForm: { ...storeForm },
 				previousDraftText: memDraft ? JSON.stringify(memDraft.data) : undefined,
 			};
 		},
 		applyOptimistic: () => {
-			// Update store and immediately queue L1 RAM draft
+			// Update store and immediately queue L1 RAM draft under the active clinic org scope
 			useVisitStore.getState().setVisitNoteForm((prev) => ({
 				...prev,
 				...newForm,
 			}));
 			useVisitStore.setState({ serverDraftSyncState: "saving" });
-			saveVisitDraftDebounced(visitId, newForm, organizationId, 500);
+			saveVisitDraftDebounced(visitId, newForm, resolvedOrgId, 500);
 		},
 		mutation,
-		rollback: (_snapshot, _err) => {
+		rollback: (snapshot, _err) => {
 			// Do NOT erase doctor keystrokes! Keep the active doctor input in form and offline draft,
 			// but update sync state to reflect that it is safely cached offline.
 			useVisitStore.setState({
 				serverDraftSyncState: "error",
 			});
-			// Ensure draft remains safe in offline storage
-			saveVisitDraftDebounced(visitId, newForm, organizationId, 0);
+			// Keep draft pinned to the org captured before the mutation (prevents cross-org leak on switch)
+			saveVisitDraftDebounced(snapshot.visitId, newForm, snapshot.organizationId, 0);
 		},
 		onSuccess: (res) => {
 			useVisitStore.setState({

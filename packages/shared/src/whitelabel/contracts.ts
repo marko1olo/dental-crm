@@ -3,6 +3,8 @@ import { z } from "zod";
 export const CLINIC_SLUG_REGEX = /^[a-z][a-z0-9_-]{1,40}$/;
 export const ANDROID_PACKAGE_ID_REGEX = /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*){1,5}$/;
 export const HEX_COLOR_REGEX = /^#[0-9a-fA-F]{6}$/;
+export const DEFAULT_CLINIC_MOBILE_APP_THEME_COLOR = "#0D9488";
+export const DEFAULT_CLINIC_MOBILE_APP_BACKGROUND_COLOR = "#F8FAFC";
 
 export function isSafePublicHttpsUrl(rawUrl: string): boolean {
 	if (typeof URL.canParse === "function" && !URL.canParse(rawUrl)) {
@@ -63,8 +65,8 @@ export const ClinicMobileAppConfigSchema = z.object({
 	clinicSlug: z.string().regex(CLINIC_SLUG_REGEX),
 	appName: z.string().min(2).max(40),
 	shortName: z.string().min(2).max(16),
-	themeColor: z.string().regex(HEX_COLOR_REGEX).default("#0D9488"),
-	backgroundColor: z.string().regex(HEX_COLOR_REGEX).default("#F8FAFC"),
+	themeColor: z.string().regex(HEX_COLOR_REGEX).default(DEFAULT_CLINIC_MOBILE_APP_THEME_COLOR),
+	backgroundColor: z.string().regex(HEX_COLOR_REGEX).default(DEFAULT_CLINIC_MOBILE_APP_BACKGROUND_COLOR),
 	iconSourceStorageKey: z.string().min(1).max(512).nullable().optional(),
 	iconsGeneratedAt: z.string().datetime().nullable().optional(),
 	manifestVersion: z.number().int().min(1).default(1),
@@ -86,8 +88,8 @@ export const ClinicMobileAppUpsertInputSchema = z.object({
 	clinicSlug: z.string().regex(CLINIC_SLUG_REGEX).optional(),
 	appName: z.string().min(2).max(40),
 	shortName: z.string().min(2).max(16),
-	themeColor: z.string().regex(HEX_COLOR_REGEX).default("#0D9488"),
-	backgroundColor: z.string().regex(HEX_COLOR_REGEX).default("#F8FAFC"),
+	themeColor: z.string().regex(HEX_COLOR_REGEX).default(DEFAULT_CLINIC_MOBILE_APP_THEME_COLOR),
+	backgroundColor: z.string().regex(HEX_COLOR_REGEX).default(DEFAULT_CLINIC_MOBILE_APP_BACKGROUND_COLOR),
 	iconSourceBase64: z.string().max(4_000_000).optional(),
 	androidPackageId: z.string().regex(ANDROID_PACKAGE_ID_REGEX).nullable().optional(),
 	rustoreUrl: z.string().url().max(512).nullable().optional(),

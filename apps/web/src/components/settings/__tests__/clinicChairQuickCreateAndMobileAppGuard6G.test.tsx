@@ -10,7 +10,11 @@ import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { STARTER_15_ESSENTIAL_DENTAL_SERVICES } from "@dental/shared";
+import {
+	DEFAULT_CLINIC_MOBILE_APP_BACKGROUND_COLOR,
+	DEFAULT_CLINIC_MOBILE_APP_THEME_COLOR,
+	STARTER_15_ESSENTIAL_DENTAL_SERVICES,
+} from "@dental/shared";
 import { ClinicChairCard } from "../clinic/chairsModules/ClinicChairCard";
 import { ClinicChairDaysBar } from "../clinic/chairsModules/ClinicChairDaysBar";
 import { ClinicChairQuickCreateBar } from "../clinic/chairsModules/ClinicChairQuickCreateBar";
@@ -31,6 +35,7 @@ import {
 	canReadMobileAppSettingsRole,
 	extractRoleFromStaffToken,
 	resolveEffectiveMobileAppRole,
+	resolveMobileAppBrandColors,
 } from "../clinicTabModules/ClinicMobileAppAndLicenseCard";
 import { ResponsiveModalSurface } from "../../ui/ResponsiveModalSurface";
 import { clinicProfileDraftFromProfile } from "../../../utils/clinicProfileUtils";
@@ -670,5 +675,23 @@ describe("ROT-048 Settings Chair QuickCreate, MobileApp Read Guard & Modal Heigh
 			updatedAt: "2026-12-28T10:00:00.000Z",
 		});
 		assert.equal(draftSolo.mode, "solo_doctor", "clinicProfileDraftFromProfile must preserve profile.mode");
+	});
+
+	it("10. resolveMobileAppBrandColors preserves valid custom clinic colors and falls back to shared SSOT defaults", () => {
+		assert.deepEqual(resolveMobileAppBrandColors(null), {
+			themeColor: DEFAULT_CLINIC_MOBILE_APP_THEME_COLOR,
+			backgroundColor: DEFAULT_CLINIC_MOBILE_APP_BACKGROUND_COLOR,
+		});
+		assert.deepEqual(
+			resolveMobileAppBrandColors({ themeColor: "#1D4ED8", backgroundColor: "#EFF6FF" }),
+			{ themeColor: "#1D4ED8", backgroundColor: "#EFF6FF" },
+		);
+		assert.deepEqual(
+			resolveMobileAppBrandColors({ themeColor: "bad-hex", backgroundColor: "" }),
+			{
+				themeColor: DEFAULT_CLINIC_MOBILE_APP_THEME_COLOR,
+				backgroundColor: DEFAULT_CLINIC_MOBILE_APP_BACKGROUND_COLOR,
+			},
+		);
 	});
 });

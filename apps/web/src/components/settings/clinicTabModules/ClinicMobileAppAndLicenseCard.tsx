@@ -1,5 +1,10 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { buildSmartMobileShortName } from "@dental/shared";
+import {
+	DEFAULT_CLINIC_MOBILE_APP_BACKGROUND_COLOR,
+	DEFAULT_CLINIC_MOBILE_APP_THEME_COLOR,
+	HEX_COLOR_REGEX,
+	buildSmartMobileShortName,
+} from "@dental/shared";
 import { ChevronDown, ChevronUp, KeyRound, Package, QrCode, ShieldAlert, ShieldCheck, Smartphone } from "lucide-react";
 import {
 	fetchClinicLicenseStatusApi,
@@ -174,6 +179,21 @@ function formatLicensePlanTierLabel(rawTier?: string | null): string {
 
 export { buildSmartMobileShortName };
 
+export function resolveMobileAppBrandColors(
+	config: Pick<ClinicMobileAppSettingsDto, "themeColor" | "backgroundColor"> | null | undefined,
+): { readonly themeColor: string; readonly backgroundColor: string } {
+	const rawTheme = config?.themeColor?.trim() ?? "";
+	const rawBg = config?.backgroundColor?.trim() ?? "";
+	return {
+		themeColor: HEX_COLOR_REGEX.test(rawTheme)
+			? rawTheme
+			: DEFAULT_CLINIC_MOBILE_APP_THEME_COLOR,
+		backgroundColor: HEX_COLOR_REGEX.test(rawBg)
+			? rawBg
+			: DEFAULT_CLINIC_MOBILE_APP_BACKGROUND_COLOR,
+	};
+}
+
 export interface ClinicMobileAppAndLicenseCardProps {
 	readonly roleOverride?: string | undefined;
 	readonly clinicModeOverride?: string | undefined;
@@ -308,12 +328,13 @@ export const ClinicMobileAppAndLicenseCard: React.FC<ClinicMobileAppAndLicenseCa
 		}
 		setIsSaving(true);
 		try {
+			const brandColors = resolveMobileAppBrandColors(appConfig);
 			const saved = await updateClinicMobileAppSettingsApi({
 				clinicSlug: clinicSlug.trim() || undefined,
 				appName: trimmedName,
 				shortName: trimmedShort,
-				themeColor: appConfig?.themeColor ?? "#0D9488",
-				backgroundColor: appConfig?.backgroundColor ?? "#F8FAFC",
+				themeColor: brandColors.themeColor,
+				backgroundColor: brandColors.backgroundColor,
 				androidPackageId: androidPackageId.trim() || null,
 				isEnabled,
 			});

@@ -38,10 +38,10 @@ export const ClinicGeneralInfoSection: React.FC<ClinicGeneralInfoSectionProps> =
 }) => {
 	const presetDefaultClinicName =
 		capabilities.scalePreset === "solo_doctor"
-			? "Автономный кабинет врача DENTE"
+			? "Частный кабинет врача"
 			: capabilities.scalePreset === "network_center"
-				? "Многопрофильный центр и сеть DENTE"
-				: "Стоматологическая клиника DENTE (1–3 кресла)";
+				? "Многопрофильный центр и сеть"
+				: "Стоматологическая клиника (1–3 кресла)";
 
 	const clinicDraftName = typeof clinicProfileDraft?.clinicName === "string" ? clinicProfileDraft.clinicName : "";
 	const clinicDraftLegal = typeof clinicProfileDraft?.legalName === "string" ? clinicProfileDraft.legalName : "";
@@ -55,6 +55,11 @@ export const ClinicGeneralInfoSection: React.FC<ClinicGeneralInfoSectionProps> =
 
 	const isDefaultPresetName =
 		!rawClinicName ||
+		rawClinicName === "Частный кабинет врача" ||
+		rawClinicName === "Автономный кабинет врача" ||
+		rawClinicName === "Стоматологическая клиника (1–3 кресла)" ||
+		rawClinicName === "Стоматологическая клиника" ||
+		rawClinicName === "Многопрофильный центр и сеть" ||
 		rawClinicName === "Автономный кабинет врача DENTE" ||
 		rawClinicName === "Стоматологическая клиника DENTE (1–3 кресла)" ||
 		rawClinicName === "Многопрофильный центр и сеть DENTE" ||

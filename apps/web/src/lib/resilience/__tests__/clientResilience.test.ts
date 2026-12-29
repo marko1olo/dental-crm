@@ -44,6 +44,7 @@ import {
 	saveVisitDraftDebounced,
 	deleteVisitDraft,
 } from "../../../services/offline/offlineStorage";
+import { clearInMemoryStorageCache } from "../../../lib/safeLocalStorage";
 
 describe("Client Resilience: Resilient Fetch & Circuit Breaker", () => {
 	beforeEach(() => {
@@ -195,6 +196,9 @@ describe("Client Resilience: Optimistic State Guard & Rollbacks", () => {
 	afterEach(async () => {
 		clearStoredTeethData(testPatientId);
 		await deleteVisitDraft(testVisitId);
+		await deleteVisitDraft(testVisitId, "org-a");
+		await deleteVisitDraft(testVisitId, "org-b");
+		clearInMemoryStorageCache();
 	});
 
 	it("1. executeOptimisticMutation updates state immediately and rolls back cleanly on failure", async () => {
@@ -286,6 +290,76 @@ describe("Client Resilience: Optimistic State Guard & Rollbacks", () => {
 		const draft = loadVisitDraftSync(testVisitId);
 		assert.ok(draft, "Draft must persist in offline storage");
 		assert.equal((draft?.data as any)?.complaint, "Новая жалоба: острая боль 3.6");
+		assert.notEqual(draft?.organizationId, "org-default", "Draft must not use hardcoded org-default scope");
+		assert.equal(draft?.draftKey.includes("org-default"), false, "Draft key must never contain org-default");
+	});
+
+	it("4b. guardVisitNotesAutosave isolates drafts between org-a and org-b and follows active org scope", async () => {
+		const prevLs = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+		const prevWin = Object.getOwnPropertyDescriptor(globalThis, "window");
+		const map = new Map<string, string>();
+		const ls: Storage = {
+			get length() { return map.size; },
+			key: (i: number) => Array.from(map.keys())[i] ?? null,
+			getItem: (k: string) => map.get(k) ?? null,
+			setItem: (k: string, v: string) => { map.set(k, String(v)); },
+			removeItem: (k: string) => { map.delete(k); },
+			clear: () => { map.clear(); },
+		};
+		Object.defineProperty(globalThis, "localStorage", { value: ls, configurable: true, writable: true });
+		Object.defineProperty(globalThis, "window", { value: { localStorage: ls }, configurable: true, writable: true });
+
+		try {
+			// Implicit org scope resolves from active localStorage organization (never org-default)
+			ls.setItem("dente_organization_id", "org-a");
+			clearInMemoryStorageCache();
+			await guardVisitNotesAutosave({
+				visitId: testVisitId,
+				newForm: { complaint: "Черновик клиники A" },
+				mutation: async () => { throw new Error("Offline A"); },
+			});
+			const draftAImplicit = loadVisitDraftSync<{ complaint: string }>(testVisitId);
+			assert.equal(draftAImplicit?.organizationId, "org-a");
+			assert.equal(draftAImplicit?.draftKey, `dente_diary_draft:org-a:${testVisitId}`);
+			assert.equal(draftAImplicit?.data?.complaint, "Черновик клиники A");
+
+			// Switch active org to org-b: must NOT see org-a draft
+			ls.setItem("dente_organization_id", "org-b");
+			clearInMemoryStorageCache();
+			assert.equal(loadVisitDraftSync(testVisitId), null, "org-b must never read org-a draft");
+
+			// Save org-b draft for the same visitId: must NOT overwrite org-a draft
+			await guardVisitNotesAutosave({
+				visitId: testVisitId,
+				organizationId: "org-b",
+				newForm: { complaint: "Черновик клиники B" },
+				mutation: async () => { throw new Error("Offline B"); },
+			});
+			assert.equal(loadVisitDraftSync<{ complaint: string }>(testVisitId, "org-a")?.data?.complaint, "Черновик клиники A");
+			assert.equal(loadVisitDraftSync<{ complaint: string }>(testVisitId, "org-b")?.data?.complaint, "Черновик клиники B");
+			assert.equal(loadVisitDraftSync(testVisitId, "org-default"), null, "No draft may leak into org-default");
+
+			// Org switch during in-flight mutation must roll back into the original captured org (org-a)
+			ls.setItem("dente_organization_id", "org-a");
+			clearInMemoryStorageCache();
+			await guardVisitNotesAutosave({
+				visitId: testVisitId,
+				newForm: { complaint: "До переключения клиники" },
+				mutation: async () => {
+					ls.setItem("dente_organization_id", "org-b");
+					clearInMemoryStorageCache();
+					throw new Error("Drop after org switch");
+				},
+			});
+			assert.equal(loadVisitDraftSync<{ complaint: string }>(testVisitId, "org-a")?.data?.complaint, "До переключения клиники");
+			assert.equal(loadVisitDraftSync<{ complaint: string }>(testVisitId, "org-b")?.data?.complaint, "Черновик клиники B");
+		} finally {
+			clearInMemoryStorageCache();
+			if (prevLs) Object.defineProperty(globalThis, "localStorage", prevLs);
+			else Reflect.deleteProperty(globalThis, "localStorage");
+			if (prevWin) Object.defineProperty(globalThis, "window", prevWin);
+			else Reflect.deleteProperty(globalThis, "window");
+		}
 	});
 
 	it("5. executeOptimisticMutation reports rolledBack: false when rollback throws and handles snapshot errors honestly", async () => {

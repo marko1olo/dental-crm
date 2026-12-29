@@ -15,7 +15,15 @@ import assert from "node:assert/strict";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { LoyaltyStudioModal } from "../LoyaltyStudioModal";
-import { actionIssueCertificate, formatLoyaltyDateInClinicTz, formatLoyaltyTimestampInClinicTz } from "../loyaltyStudioActions";
+import {
+	actionIssueCertificate,
+	formatLoyaltyDateInClinicTz,
+	formatLoyaltyTimestampInClinicTz,
+	resolveLoyaltyStaffName,
+	resolveLoyaltyTransactionStaffName,
+} from "../loyaltyStudioActions";
+import { cacheActiveStaffUser } from "../../../services/offline/offlineStorage";
+import { clearInMemoryStorageCache } from "../../../lib/safeLocalStorage";
 import { useAppStore } from "../../../store/appStore";
 import { resolveClinicRoute } from "../../../router/routeResolver";
 import { WorkspaceStudioOverlayHost } from "../../appLayout/WorkspaceStudioOverlayHost";
@@ -408,6 +416,75 @@ describe("DENTE Dental Loyalty, Family Balance & Certificates SSOT Suite", () =>
 				assert.equal(formatLoyaltyTimestampInClinicTz("2026-12-31T16:30:00.000Z"), "01.01.2027 02:30");
 			} finally {
 				useAppStore.setState(prevState, true);
+			}
+		});
+
+		it("records real staff actor or honest empty/automatic labels instead of phantom Администратор/Система лояльности", async () => {
+			const originalFetch = globalThis.fetch;
+			const prevLs = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+			const prevWin = Object.getOwnPropertyDescriptor(globalThis, "window");
+			const map = new Map<string, string>();
+			const ls: Storage = {
+				get length() { return map.size; },
+				key: (i: number) => Array.from(map.keys())[i] ?? null,
+				getItem: (k: string) => map.get(k) ?? null,
+				setItem: (k: string, v: string) => { map.set(k, String(v)); },
+				removeItem: (k: string) => { map.delete(k); },
+				clear: () => { map.clear(); },
+			};
+			Object.defineProperty(globalThis, "localStorage", { value: ls, configurable: true, writable: true });
+			Object.defineProperty(globalThis, "window", { value: { localStorage: ls }, configurable: true, writable: true });
+			try {
+				clearInMemoryStorageCache();
+				assert.equal(resolveLoyaltyStaffName(), "");
+				assert.equal(resolveLoyaltyTransactionStaffName({}, "manual_redemption"), "");
+				assert.equal(resolveLoyaltyTransactionStaffName({}, "expired"), "Автоматическое списание");
+				assert.equal(resolveLoyaltyTransactionStaffName({}, "cashback_accrual"), "Автоматическое начисление");
+				assert.equal(
+					resolveLoyaltyTransactionStaffName({ staffNameRu: "Иванова Мария" }, "manual_redemption"),
+					"Иванова Мария",
+				);
+
+				let entries: readonly { staffNameRu?: string }[] = [];
+				globalThis.fetch = (async () =>
+					new Response(
+						JSON.stringify({ data: { certificate: { serialNumber: "7701-0000-0000-0001" } } }),
+						{ status: 200, headers: { "Content-Type": "application/json" } },
+					)) as typeof fetch;
+
+				await actionIssueCertificate({
+					nominalKop: 500000,
+					title: "Сертификат",
+					patientId: "pat-loyalty-1",
+					patientName: "Тестовый Пациент",
+					medicalCardNumber: "MK-100",
+					pointsBalance: 0,
+					setCertSerial: () => {},
+					setCertFeedback: () => {},
+					setLedger: (fn) => { entries = fn([]); },
+				});
+				assert.equal(entries[0]?.staffNameRu, undefined, "Empty staff session must not invent Администратор");
+
+				cacheActiveStaffUser({ id: "u-1", fullName: "Петрова Анна Сергеевна" });
+				await actionIssueCertificate({
+					nominalKop: 500000,
+					title: "Сертификат",
+					patientId: "pat-loyalty-1",
+					patientName: "Тестовый Пациент",
+					medicalCardNumber: "MK-100",
+					pointsBalance: 0,
+					setCertSerial: () => {},
+					setCertFeedback: () => {},
+					setLedger: (fn) => { entries = fn([]); },
+				});
+				assert.equal(entries[0]?.staffNameRu, "Петрова Анна Сергеевна");
+			} finally {
+				globalThis.fetch = originalFetch;
+				clearInMemoryStorageCache();
+				if (prevLs) Object.defineProperty(globalThis, "localStorage", prevLs);
+				else Reflect.deleteProperty(globalThis, "localStorage");
+				if (prevWin) Object.defineProperty(globalThis, "window", prevWin);
+				else Reflect.deleteProperty(globalThis, "window");
 			}
 		});
 	});
