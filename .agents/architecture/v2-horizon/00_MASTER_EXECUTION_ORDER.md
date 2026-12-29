@@ -1,6 +1,24 @@
 # 🧭 DENTE CRM — Единый Мастер-Диспетчер Исполнения (`Master Sequencer v3 → v4`, Live `2026-12-29`)
 
-> **Срез L1 `2026-12-29` (`HEAD = 327eea15e6`, `14` коммитов Batch 6 `0ad2fed5cf..327eea15e6` + `6` Batch 5 `70c94a3690..c435e18f2a`, `DDL 0364 APPLIED`, next free `0365`, `apps/api tsc = 0 @ 4096 MB`, `apps/web tsc = 0 @ 4096 MB`, `dente:doctor: 9/0/0`):**
+> **Срез L1 `2026-12-29` (`HEAD = 8aa72932a5`, Batch 7: `12` коммитов `ef7e386bff..67a3c772ed` + `8aa72932a5` + `14` Batch 6 `0ad2fed5cf..327eea15e6` + `6` Batch 5, `DDL 0364 APPLIED`, next free `0365`, `apps/api tsc = 0 @ 4096 MB`, `apps/web tsc = 0 @ 4096 MB`, `dente:doctor: 9/0/0`):**
+> - **✅ `12 + 1` коммитов Batch 7 (`2026-12-29`, `ef7e386bff..8aa72932a5`, проверено по `git show --stat`):**
+>   * **`ef7e386bff` (`11` ф., `+338/-84`):** фикс утечки/потери BYOK в `speech/polish.ts`, **`tsconfig.tests.rest.json` `104 → 32`**.
+>   * **`cdcabd6f28` (`2` ф., `+15/-1`):** allowlist `@BotFather` внутри шаблона `.env.example` `BotSourceExporter.ts` (`check-copy-slop.mjs`).
+>   * **`93532eb647` (`32` ф., `+599/-93`):** паритет `StornoDomainError 409`, очистка секретов логов `publicOrigin.ts`, `bonus_transactions.created_by_id` (`11/11`), чистка `dente.clinic` в `5` API-сервисах.
+>   * **`31704348da` (`15` ф., `+262/-39`):** DOM-free `orgScope` SSOT (`offlineOrgScopeConstants.ts`), сняты `"default"`/`sogaz`, `dental3dMath.ts` tsc, копирайтинг (`useConsumablesBatchWriteoff`, `workspaceRolePresets`).
+>   * **`06df09817d` (`8` ф., `+767/-56`):** заменены `5` прод `.setMonth()` на `addCalendarMonths`, прекращена запись фейковых `LOT-`/`+3y` в nullable колонки накладных.
+>   * **`3b788aa9ba` (`35` ф., `+228/-187`):** **`tsconfig.tests.domains.json` `73 → 0` (`145 → 0`)**, **`36/37 ×2 PG18 pass`** (кроме `telegramReferralLoyalty.test.ts`).
+>   * **`8ebad7b3fb` (`11` ф., `+464/-52`):** приоритет `manifestSlots` (`visiograph.ts`), экспорт `MAX_SAFE_RUB_ABS` (`money.ts:193`), унификация денег/дат, `treatmentPipelineDecomposition.test.tsx` переведён с `vitest`.
+>   * **`f355d421f0` (`12` ф., `+705/-46`):** **`rad-warehouse-layer0-b3`** — вычищены `K04.0`/`PAT-001`/`UNKNOWN`/`Vatech`/`DENTE CLINIC`/`Romanenko`/`chief-doctor` в `10` прод-файлах + `2` новых тест-файла.
+>   * **`ea7d79606e` (`3` ф., `+38/-20`):** закрыт `consents` share-link BOLA (`helium210 #4`), `referral` проверка пациента до `PUBLIC_ORIGIN`, проброс `createdById`.
+>   * **`1551d94293` (`12` ф., `+263/-46`):** починены `4` мёртвых TG triage callback и фейк-цены, унификация `formatRubles`/`MAX_SAFE_RUB_ABS`, `clinicTimezone` в `MobileDocumentsHub`.
+>   * **`173acb0f5d` (`23` ф., `+503/-183`):** **`tsconfig.tests.routes.json` `27 → 1` (`89 → 1`)**, **`23/23 ×2 PG18 pass`**, `users.specialties` и реальное имя TG-гостя.
+>   * **`67a3c772ed` (`2` ф., `+183/-17`):** **`Wave P1` (shared)** — в `universalOpgV11Core.ts` снята гильотина `maxArchW/H` (`+20 мм` air pad) + `mandible_only` sparse-air/airless fallback.
+>   * **`8aa72932a5` (`19` ф., `+261/-84`, `HEAD`):** **`ofdProvider: null` сквозной** (убран дефолт `platforma_ofd`), вычищены фейковые `LOT-/BATCH-/INV-/STORNO-/2028-12-31`.
+> - **🟡 Активная очередь Batch 7 (`2026-12-29`, НЕ `✅ DONE`!):**
+>   * **Активные слоты:** **`9d7029f4`** (воксель-проверка `C02`/`C10`/`C07`), **`f9a09077`**, **`ab7aea4f`** (вкл. **`app-boot-splash` dark**), **`b1afd0c3`** (`rest 104 → 32`), **`3b35664a`** (`cbctInitialScoutAndOpg.test.ts` — последняя `1` ошибка `routes`), **`2cc9842d`**.
+>   * **`CBCT V11.3c M5e` слепой бенчмарк + `Wave P1..P4` (`CBCT_VLM_COLLAGE §13.14–13.15`):** `flash VarB` `10/10` (`0` L/R, `0` `present ∩ edentulous`, найдены `#15` на `C01`, `C02` сплайн, `C10`/`C07`); **`flash_lite VarB` `2/2 FAIL`** (`C01` коронки/мост-шина, `C03` имплант `46`). **`Wave P1`** `universalOpgV11Core.ts` ✅ `67a3c772ed`, открыты `realDicomVoxelIngestion.ts` + `P2..P4`. **Замок `DeepSeek 4.1` (AgentRouter) СТРОГО ЗАКРЫТ!**
+>   * **Остатки Batch 7:** `stock_batches.expiration_date NOT NULL` (DDL-блокер `inventoryTransactionsTable.ts:35` + `inventoryQuery.ts:639`), `InventoryView.tsx:97,359,400` (`isQuickPackagesOpen`), `WaybillsListTable.tsx` (пир-дифф), `storageEncryptionAndSanitizer.ts:89-108`, `moneyBigint.ts:143-173`, `vitest`-сироты в `apps/web/src` (**`66`** import / **`70`** token; *диск vs `76` в брифе*), `fixtureOrganizations.ts:303,408` (`audit_events` append-only), **`day1-ux-wave-r2`** (`03_cashbox_pc_dark_1440x900.png` = `11 979 B < 20 KB`!).
 > - **✅ `14` коммитов Batch 6 (`2026-12-29`, `0ad2fed5cf..327eea15e6`, проверено по `git show --stat`):**
 >   * **`0ad2fed5cf` (`11` ф., `+176/-339`):** SSOT `getNextSharpenAmount`, убраны мёртвые quick-панели (`CbctQuickWlPresets.tsx`), фантом `hotFolderTypes.ts`, подписи `54-ФЗ`/`CSO` (`networkDeviceScanner.ts`, `cacheKeyAndTiming.ts`).
 >   * **`36b0064372` (`11` ф., `+473/-23`):** **`GlobalToast ACCEPT 10/10`** (`docs/proofs/global-toast-r1/` `4` PNG + `summary.json`, `layer(overrides)` shift, sticky-cta `12px` clearance, mobile `44px` `[X]`, контраст `17.19`/`4.86`).

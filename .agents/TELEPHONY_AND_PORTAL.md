@@ -1,5 +1,12 @@
 # 📞 Telephony Highway, Doctor Sterile Zone & Patient Self-Checkin Portal
 
+> **Срез синхронизации `2026-12-29` (`HEAD = 8aa72932a5`, Batch 7):**
+> - **✅ `173acb0f5d`:** TG Mini App использует `users.specialties` (`formatDoctorSpecialtyLabelForWebApp`) и реальное имя TG-гостя (`telegramWebAppSessionHandlers.ts` + `telegramReferralLoyalty.test.ts`).
+> - **✅ `1551d94293`:** починены `4` мёртвых TG triage callback и фейк-цены (`specialtyBotScenarios.ts`, `triageKeyboardBuilder.ts`, `triageScreenPresenter.ts`, `planMessagePresenter.ts` + `telegramBotPresetsEngine.test.ts` / `triageService.test.ts`).
+> - **✅ `ea7d79606e`:** закрыт `consents` share-link BOLA (проверка `patientId` в `org` до подписи/`origin` в `consents/index.ts:199-209`), проверка `referral` пациента до `PUBLIC_ORIGIN`, проброс `createdById` (`loyaltyReferralRoutes.ts`).
+> - **✅ `93532eb647` + `cdcabd6f28`:** очистка секретов в логах `publicOrigin.ts`, вычищен `dente.clinic` в `5` API-сервисах (`botConfigs`, `BotSourceExporter`, `templateRenderer`, `cockpitService`, `digest*`), allowlist `@BotFather` в `.env.example` шаблоне `BotSourceExporter.ts`.
+> - **✅ `31704348da`:** снят `"default"` fallback в `usePatientReplyAlertsFeed.ts`. *(Примечание: ниже в архивных абзацах документа сохраняются исторические упоминания `:88` `043/у` и `:145` `804н`.)*
+
 > ⚠️ ВЫСШАЯ КОНСТИТУЦИЯ (THE SUPREME LAW): [`.agents/THE_HAMMER_MASTER_PROMPT.md`](file:///C:/Clinic_MVP/dental-crm/.agents/THE_HAMMER_MASTER_PROMPT.md) и [`.agents/AGENTS.md`](file:///C:/Clinic_MVP/dental-crm/.agents/AGENTS.md).
 >
 > 🎯 СТРАТЕГИЧЕСКИЙ ПРИОРИТЕТ №1 И ГЛАВНЫЙ АКЦЕНТ СИСТЕМЫ:
