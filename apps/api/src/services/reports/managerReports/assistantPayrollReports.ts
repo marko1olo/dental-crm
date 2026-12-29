@@ -238,6 +238,9 @@ export async function assistantPayrollReport(
 					code.startsWith("A16.07.004") ||
 					code.startsWith("A16.07.008") ||
 					code.startsWith("A16.07.025") ||
+					code.startsWith("A16.07.031") ||
+					code.startsWith("A16.07.032") ||
+					code.startsWith("A16.07.033") ||
 					code.startsWith("A16.07.050");
 				const SURGERY_PREFIXES = [
 					"A16.07.001",

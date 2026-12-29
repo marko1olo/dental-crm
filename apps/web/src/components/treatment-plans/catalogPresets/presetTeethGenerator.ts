@@ -58,7 +58,7 @@ export function buildPresenterTiersFromTeeth(teeth?: readonly ToothData[] | unde
 	for (const tooth of pulpitisTeeth) {
 		econTherapyItems.push(
 			mkItem(`dyn-ec-p-${tooth}`, tooth, "A16.07.008.002", `Эндодонтическое лечение зуба ${tooth} (обработка и пломбирование каналов)`, 9500, 9500, 1, "stage_1_therapy", "Терапия"),
-			mkItem(`dyn-ec-core-${tooth}`, tooth, "A16.07.003.001", `Восстановление культи зуба ${tooth} под коронку (литая вкладка)`, 4500, 4500, 1, "stage_1_therapy", "Терапия"),
+			mkItem(`dyn-ec-core-${tooth}`, tooth, "A16.07.033", `Восстановление культи зуба ${tooth} под коронку (литая вкладка)`, 4500, 4500, 1, "stage_1_therapy", "Терапия"),
 		);
 	}
 	const econSurgeryItems: TreatmentPlanItem[] = [];
@@ -103,7 +103,7 @@ export function buildPresenterTiersFromTeeth(teeth?: readonly ToothData[] | unde
 	for (const tooth of pulpitisTeeth) {
 		stdTherapyItems.push(
 			mkItem(`dyn-std-p-${tooth}`, tooth, "A16.07.008.002", `Эндодонтическое лечение зуба ${tooth} под операционным микроскопом`, 13500, 13500, 1, "stage_1_therapy", "Терапия"),
-			mkItem(`dyn-std-core-${tooth}`, tooth, "A16.07.003.001", `Восстановление зуба ${tooth} со стекловолоконным штифтом`, 5500, 5500, 1, "stage_1_therapy", "Терапия"),
+			mkItem(`dyn-std-core-${tooth}`, tooth, "A16.07.031", `Восстановление зуба ${tooth} со стекловолоконным штифтом`, 5500, 5500, 1, "stage_1_therapy", "Терапия"),
 		);
 	}
 	const stdSurgeryItems: TreatmentPlanItem[] = [];
@@ -153,7 +153,7 @@ export function buildPresenterTiersFromTeeth(teeth?: readonly ToothData[] | unde
 	for (const tooth of pulpitisTeeth) {
 		premTherapyItems.push(
 			mkItem(`dyn-pr-p-${tooth}`, tooth, "A16.07.008.002", `Прецизионная микроскопная эндодонтия зуба ${tooth} с биокерамикой`, 16500, 16500, 1, "stage_1_therapy", "Терапия"),
-			mkItem(`dyn-pr-core-${tooth}`, tooth, "A16.07.003.001", `Билдап зуба ${tooth} композитом с кварцевым штифтом`, 7500, 7500, 1, "stage_1_therapy", "Терапия"),
+			mkItem(`dyn-pr-core-${tooth}`, tooth, "A16.07.031", `Билдап зуба ${tooth} композитом с кварцевым штифтом`, 7500, 7500, 1, "stage_1_therapy", "Терапия"),
 		);
 	}
 	const premSurgeryItems: TreatmentPlanItem[] = [];

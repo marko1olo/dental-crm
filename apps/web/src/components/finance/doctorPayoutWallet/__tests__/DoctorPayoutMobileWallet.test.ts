@@ -268,6 +268,10 @@ describe("DoctorPayoutMobileWallet Modular Architecture (Wave 25)", () => {
 					`Brand leak in labOrder ${order.id}: ${order.restorationType}`,
 				);
 			}
+			const coreInlayService = DEMO_SHOWCASE_SOLO_DOCTOR.visits
+				?.flatMap((v) => v.services)
+				.find((s) => s.id === "sk-2");
+			assert.equal(coreInlayService?.order804nCode, "A16.07.033");
 		});
 
 		it("renders empty state when report has no doctors and not in demo", () => {

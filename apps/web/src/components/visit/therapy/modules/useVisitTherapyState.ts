@@ -166,7 +166,7 @@ export function useVisitTherapyState({
 			const isRestoration = s.code.startsWith("A16.07.002");
 			const priceKopecks = isRestoration
 				? blackServiceResolution.priceKopecks
-				: s.code === "A16.07.031"
+				: s.code === "A16.07.082"
 					? 150_000
 					: s.code === "A16.07.025"
 						? 80_000

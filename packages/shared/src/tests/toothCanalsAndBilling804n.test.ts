@@ -152,6 +152,8 @@ describe("toothCanalsAndBilling804n — Root Canals & Minzdrav Order 804n Billin
 			["A16.07.008.002", "Удаление гуттаперчи и обтурация", "therapy", "therapy"],
 			["A16.07.030", "Инструментальная обработка", "therapy", "therapy"],
 			["A16.07.031", "Подготовка полости", "therapy", "therapy"],
+			["A16.07.032", "Позиция композитная культевая", "orthopedics", "orthopedics"],
+			["A16.07.033", "Позиция цельнолитая культевая", "orthopedics", "orthopedics"],
 			["A16.07.082", "Удаление старого материала из канала", "therapy", "therapy"],
 			["A16.07.091", "Снятие временной повязки", "therapy", "therapy"],
 			["A16.07.093", "Позиция внутриканальная", "therapy", "therapy"],

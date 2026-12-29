@@ -137,7 +137,7 @@ export const DENTAL_SERVICES_CATALOG = {
 		uetNurse: 0.5,
 	},
 	BuildupFiberPost: {
-		code: "A16.07.003.001",
+		code: "A16.07.031",
 		title: "Восстановление зуба под коронку (Build-up со стекловолоконным штифтом)",
 		category: "Терапия",
 		defaultPriceRub: 7500,

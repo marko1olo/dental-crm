@@ -151,8 +151,8 @@ export const ORTHOPEDIC_STATUTORY_PRESETS_PART2: readonly ServicePricelistItem[]
 	},
 	{
 		id: "srv-a16-07-003-001",
-		code804n: "A16.07.003.001",
-		statutoryTitle804n: "Восстановление зуба культевой штифтовой вкладкой",
+		code804n: "A16.07.033",
+		statutoryTitle804n: "Восстановление зуба коронкой с использованием цельнолитой культевой вкладки",
 		commercialTitle:
 			"Культевая штифтовая вкладка цельнолитая CoCr / диоксид циркония",
 		category: "orthopedics",
@@ -216,9 +216,9 @@ export const ORTHOPEDIC_BASELINE_SERVICES_PART1: readonly ServicePricelistItem[]
 	},
 	{
 		id: "srv-base-14",
-		code804n: "A16.07.003.001",
+		code804n: "A16.07.003",
 		statutoryTitle804n:
-			"Восстановление зуба вкладкой, виниром, полукоронкой (дисиликат лития)",
+			"Восстановление зуба вкладками, виниром, полукоронкой",
 		commercialTitle: "Керамическая вкладка / винир из дисиликата лития",
 		category: "orthopedics",
 		specialty: "orthopedist",

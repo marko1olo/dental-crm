@@ -69,7 +69,8 @@ describe("treatmentPlanStagesEngine: Clinical Pattern Matching", () => {
 		assert.equal(prep16?.quantity, 4);
 		assert.equal(obt16?.quantity, 4);
 		assert.equal(stage1!.items.some((i) => i.code804n === "A16.07.030.004" || i.code804n === "A16.07.008.004"), false);
-		assert.ok(stage1!.items.some((i) => i.toothNumber === 16 && i.code804n === "A16.07.003.001"));
+		assert.ok(stage1!.items.some((i) => i.toothNumber === 16 && i.code804n === "A16.07.031"));
+		assert.equal(stage1!.items.some((i) => i.code804n === "A16.07.003.001"), false);
 		assert.ok(stage3!.items.some((i) => i.toothNumber === 16 && i.code804n === "A16.07.004.001"));
 	});
 

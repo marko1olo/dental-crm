@@ -46,8 +46,8 @@ export const STATUTORY_804N_CATALOG: readonly Statutory804nItem[] = [
 		requiresXrayProof: false,
 	},
 	{
-		code: "A16.07.003",
-		name: "Восстановление зуба пломбировочными материалами с использованием штифта (Build-up)",
+		code: "A16.07.031",
+		name: "Восстановление зуба пломбировочными материалами с использованием анкерных штифтов",
 		category: "therapy",
 		defaultPriceRub: 4500,
 		defaultPriceKopecks: 450000,
@@ -279,6 +279,26 @@ export const STATUTORY_804N_CATALOG: readonly Statutory804nItem[] = [
 		requiresXrayProof: true,
 	},
 	// Ортопедия
+	{
+		code: "A16.07.003",
+		name: "Восстановление зуба вкладками, виниром, полукоронкой",
+		category: "orthopedics",
+		defaultPriceRub: 24000,
+		defaultPriceKopecks: 2400000,
+		isBaseDmsCovered: false,
+		requiresToothNumber: true,
+		requiresXrayProof: true,
+	},
+	{
+		code: "A16.07.033",
+		name: "Восстановление зуба коронкой с использованием цельнолитой культевой вкладки",
+		category: "orthopedics",
+		defaultPriceRub: 7500,
+		defaultPriceKopecks: 750000,
+		isBaseDmsCovered: false,
+		requiresToothNumber: true,
+		requiresXrayProof: true,
+	},
 	{
 		code: "A16.07.004.001",
 		name: "Восстановление зуба коронкой металлокерамической",

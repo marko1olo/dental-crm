@@ -152,6 +152,8 @@ export const ORDER_804N_CODE_CATEGORY_PREFIX_RULES: readonly Order804nCodeCatego
 		{ prefix: "A16.07.005", category: "orthopedics" },
 		{ prefix: "A16.07.006", category: "orthopedics" },
 		{ prefix: "A16.07.023", category: "orthopedics" },
+		{ prefix: "A16.07.032", category: "orthopedics" },
+		{ prefix: "A16.07.033", category: "orthopedics" },
 		{ prefix: "A16.07.035", category: "orthopedics" },
 		{ prefix: "A16.07.036", category: "orthopedics" },
 		{ prefix: "A16.07.037", category: "orthopedics" },

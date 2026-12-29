@@ -10,7 +10,9 @@ export function checkIsLabOrderEligible(item: TreatmentPlanItem): boolean {
 		code.startsWith("A16.07.003") ||
 		code.startsWith("A16.07.004") ||
 		code.startsWith("A16.07.005") ||
-		code.startsWith("A16.07.006")
+		code.startsWith("A16.07.006") ||
+		code.startsWith("A16.07.032") ||
+		code.startsWith("A16.07.033")
 	);
 }
 

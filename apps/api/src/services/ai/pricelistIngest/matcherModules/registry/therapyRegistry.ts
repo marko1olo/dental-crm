@@ -12,7 +12,7 @@ export const THERAPY_STATUTORY_REGISTRY: readonly StatutoryNomenclatureEntry[] =
 			/кариес/i, /пломб/i, /реставрац/i, /светоотвержд/i, /фотополимер/i,
 			/эмаль/i, /герметизац/i, /композит/i, /клиновидн/i, /эстетическ.*реставрац/i,
 		],
-		secondaryKeywords: [/дентин/i, /изолирующ.*прокладк/i, /лечебн.*прокладк/i],
+		secondaryKeywords: [/дентин/i, /изолирующ.*прокладк/i, /лечебн.*прокладк/i, /препарирован/i, /некрэктоми/i, /раскрытие.*полост/i],
 		defaultPriceRub: 4500,
 	},
 	{
@@ -35,11 +35,14 @@ export const THERAPY_STATUTORY_REGISTRY: readonly StatutoryNomenclatureEntry[] =
 		defaultPriceRub: 3500,
 	},
 	{
-		code: "A16.07.031", title: "Препарирование твердых тканей зуба при лечении кариеса",
+		code: "A16.07.031", title: "Восстановление зуба пломбировочными материалами с использованием анкерных штифтов",
 		category: "therapy", specialty: "therapist",
-		primaryKeywords: [/препарирован/i, /некрэктоми/i, /раскрытие.*полост/i],
-		secondaryKeywords: [/формирование.*полост/i],
-		defaultPriceRub: 1200,
+		primaryKeywords: [
+			/анкерн.*штифт/i, /стекловолоконн.*штифт/i, /кварцев.*штифт/i,
+			/билд[-\s]?ап/i, /build[-\s]?up/i, /культ.*штифт/i,
+		],
+		secondaryKeywords: [/штифт/i, /композит.*двойн.*отвержд/i],
+		defaultPriceRub: 4500,
 	},
 	{
 		code: "A16.07.030.003", title: "Временное пломбирование лекарственным препаратом корневого канала",

@@ -92,34 +92,39 @@ describe("Clinical Restorative Protocol Engine (restorationProtocolEngine)", () 
 	});
 
 	it("resolve804nServicesForRestoration: resolves statutory medical codes", () => {
-		// 1 поверхность: A16.07.002.001 + A16.07.025
+		// 1 поверхность (фотополимер): A16.07.002.010 + A16.07.025
 		const s1 = resolve804nServicesForRestoration({ toothNumber: 16, surfaces: ["O"] });
-		assert.ok(s1.some((s) => s.code === "A16.07.002.001"));
+		assert.ok(s1.some((s) => s.code === "A16.07.002.010"));
 		assert.ok(s1.some((s) => s.code === "A16.07.025"));
+		assert.equal(s1.some((s) => s.code === "A16.07.002.001"), false, "A16.07.002.001 — цемент, не фотополимер");
 
-		// 2 поверхности: A16.07.002.002
+		// 2 поверхности (фотополимер): A16.07.002.011
 		const s2 = resolve804nServicesForRestoration({ toothNumber: 26, surfaces: ["M", "O"] });
-		assert.ok(s2.some((s) => s.code === "A16.07.002.002"));
+		assert.ok(s2.some((s) => s.code === "A16.07.002.011"));
+		assert.equal(s2.some((s) => s.code === "A16.07.002.002"), false, "A16.07.002.002 — хим. отверждение, не фотополимер");
 
-		// 3 поверхности: A16.07.002.003
+		// 3 поверхности (фотополимер): A16.07.002.011
 		const s3 = resolve804nServicesForRestoration({ toothNumber: 36, surfaces: ["M", "O", "D"] });
-		assert.ok(s3.some((s) => s.code === "A16.07.002.003"));
+		assert.ok(s3.some((s) => s.code === "A16.07.002.011"));
+		assert.equal(s3.some((s) => s.code === "A16.07.002.003"), false, "A16.07.002.003 — цемент, не фотополимер");
 
-		// Фронтальная эстетическая реставрация: A16.07.002.004
+		// Фронтальная эстетическая реставрация IV класс (фотополимер): A16.07.002.012
 		const sAnterior = resolve804nServicesForRestoration({
 			toothNumber: 11,
 			surfaces: ["M", "I", "D"],
 			isAestheticFrontal: true,
 		});
-		assert.ok(sAnterior.some((s) => s.code === "A16.07.002.004"));
+		assert.ok(sAnterior.some((s) => s.code === "A16.07.002.012"));
+		assert.equal(sAnterior.some((s) => s.code === "A16.07.002.004"), false, "A16.07.002.004 — хим. отверждение II/III класс, не фотополимер IV класс");
 
-		// Замена старой пломбы: включает A16.07.031
+		// Замена старой пломбы: включает A16.07.082, НЕ A16.07.031 (анкерный штифт)
 		const sRemoval = resolve804nServicesForRestoration({
 			toothNumber: 16,
 			surfaces: ["O"],
 			hasOldRestorationRemoval: true,
 		});
-		assert.ok(sRemoval.some((s) => s.code === "A16.07.031"));
+		assert.ok(sRemoval.some((s) => s.code === "A16.07.082"));
+		assert.equal(sRemoval.some((s) => s.code === "A16.07.031"), false, "A16.07.031 — анкерный штифт, не снятие пломбы");
 
 		// С фторированием: включает A11.07.012
 		const sFluo = resolve804nServicesForRestoration({
@@ -181,7 +186,7 @@ describe("Chairside Therapy Protocol Engine (therapyProtocolEngine)", () => {
 		assert.ok(result.treatmentDescription.includes("наногибридного композита"));
 		assert.ok(result.treatmentDescription.includes("40 мкм"));
 		assert.equal(result.warrantyMonths, 12); // MOD = 12 months
-		assert.ok(result.services804n.some((s) => s.code === "A16.07.002.003")); // 3 surfaces
+		assert.ok(result.services804n.some((s) => s.code === "A16.07.002.011")); // 3 surfaces photopolymer
 		assert.equal(result.fullProtocolText, result.fullProtocolText043);
 		// Проверка чистоты от эмодзи
 		assert.ok(!/[\u{1F300}-\u{1F9FF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}]/u.test(result.fullProtocolText043));
@@ -197,8 +202,9 @@ describe("Chairside Therapy Protocol Engine (therapyProtocolEngine)", () => {
 		assert.equal(result.diagnosisIcd10, "K08.8");
 		assert.ok(result.subjectiveComplaints.includes("скол старой пломбы"));
 		assert.ok(result.treatmentDescription.includes("снятие старой дефектной пломбы"));
-		assert.ok(result.services804n.some((s) => s.code === "A16.07.031"));
-		assert.ok(result.services804n.some((s) => s.code === "A16.07.002.002"));
+		assert.ok(result.services804n.some((s) => s.code === "A16.07.082"));
+		assert.equal(result.services804n.some((s) => s.code === "A16.07.031"), false, "A16.07.031 — анкерный штифт, не снятие пломбы");
+		assert.ok(result.services804n.some((s) => s.code === "A16.07.002.011"));
 		assert.ok(!/[\u{1F300}-\u{1F9FF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}]/u.test(result.fullProtocolText043));
 	});
 
@@ -232,7 +238,8 @@ describe("Chairside Therapy Protocol Engine (therapyProtocolEngine)", () => {
 		assert.ok(result.treatmentDescription.includes("силиконовому индексу"));
 		assert.ok(result.treatmentDescription.includes("мамелонов"));
 		assert.ok(result.treatmentDescription.includes("OA2"));
-		assert.ok(result.services804n.some((s) => s.code === "A16.07.002.004")); // Direct veneering
+		assert.ok(result.services804n.some((s) => s.code === "A16.07.002.012")); // IV class photopolymer
+		assert.equal(result.services804n.some((s) => s.code === "A16.07.002.004"), false);
 		assert.ok(!/[\u{1F300}-\u{1F9FF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}]/u.test(result.fullProtocolText043));
 	});
 
@@ -272,6 +279,8 @@ describe("EMR Statutory Presets (emrProtocolPresets additions)", () => {
 		const preset = STATUTORY_EMR_PROTOCOL_CATALOG["K02.1_FRONTAL_AESTHETIC"];
 		assert.ok(preset, "K02.1_FRONTAL_AESTHETIC preset must exist in catalog");
 		assert.equal(preset.specialty, "therapy");
-		assert.ok(preset.order804nServices.some((s) => s.code === "A16.07.002.004"));
+		assert.ok(preset.order804nServices.some((s) => s.code === "A16.07.002.012"));
+		assert.equal(preset.order804nServices.some((s) => s.code === "A16.07.002.004"), false);
+		assert.equal(preset.order804nServices.some((s) => s.code === "A16.07.031"), false);
 	});
 });

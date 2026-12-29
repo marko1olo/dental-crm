@@ -42,7 +42,7 @@ export const DEMO_SHOWCASE_SOLO_DOCTOR: DoctorPayoutRow = {
 			paymentCount: 1,
 			services: [
 				{ id: "sk-1", title: "Керамическая коронка из дисиликата лития CAD (2.1)", order804nCode: "A16.07.004", toothCode: "2.1", priceRub: 65000, quantity: 1 },
-				{ id: "sk-2", title: "Культевая вкладка из диоксида циркония (2.1)", order804nCode: "A16.07.003", toothCode: "2.1", priceRub: 35000, quantity: 1 },
+				{ id: "sk-2", title: "Культевая вкладка из диоксида циркония (2.1)", order804nCode: "A16.07.033", toothCode: "2.1", priceRub: 35000, quantity: 1 },
 			],
 			materials: [],
 		},

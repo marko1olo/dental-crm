@@ -108,8 +108,8 @@ export const PROSTHETICS_FIXED_804N_CATALOG: readonly StatutoryNomenclatureEntry
 		taxDeductible: true,
 	},
 	{
-		code: "A16.07.003",
-		title: "Восстановление зуба культевой вкладкой",
+		code: "A16.07.033",
+		title: "Восстановление зуба коронкой с использованием цельнолитой культевой вкладки",
 		category: "prosthetics",
 		specialty: "orthopedist",
 		primaryKeywords: [

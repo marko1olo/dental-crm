@@ -52,8 +52,11 @@ export function detectCategoryFromServiceCode(
 		return "orthodontics";
 	}
 	if (
+		trimmed.startsWith("A16.07.003") ||
 		trimmed.startsWith("A16.07.004") ||
 		trimmed.startsWith("A16.07.006") ||
+		trimmed.startsWith("A16.07.032") ||
+		trimmed.startsWith("A16.07.033") ||
 		trimmed.startsWith("A16.07.035") ||
 		trimmed.startsWith("A16.07.036") ||
 		trimmed.startsWith("A16.07.037") ||
@@ -80,9 +83,9 @@ export function detectCategoryFromServiceCode(
 		trimmed.startsWith("A16.07.002") ||
 		trimmed.startsWith("A16.07.008") ||
 		trimmed.startsWith("A16.07.030") ||
+		trimmed.startsWith("A16.07.031") ||
 		trimmed.startsWith("A16.07.082") ||
-		trimmed.startsWith("A16.07.091") ||
-		trimmed.startsWith("A16.07.003")
+		trimmed.startsWith("A16.07.091")
 	) {
 		return "therapy";
 	}

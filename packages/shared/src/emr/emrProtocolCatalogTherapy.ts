@@ -101,7 +101,7 @@ export const THERAPY_EMR_PROTOCOL_CATALOG: Record<string, ClinicalProtocolTempla
 		statutoryOrderRef: "Приказ Минздрава РФ № 834н / Клинические рекомендации СтАР «Кариес зубов»",
 		order804nServices: [
 			{ code: "A16.07.002.010", nameRu: "Восстановление зуба пломбой I, V, VI класс по Блэку с использованием материалов из фотополимеров", isMandatory: true },
-			{ code: "A16.07.031", nameRu: "Препарирование твердых тканей зуба при лечении кариеса", isMandatory: true },
+			{ code: "A16.07.002", nameRu: "Восстановление зуба пломбой (препарирование кариозной полости)", isMandatory: true },
 			{ code: "A11.07.012", nameRu: "Глубокое фторирование эмали зуба", isMandatory: false },
 		],
 	},
@@ -154,8 +154,8 @@ export const THERAPY_EMR_PROTOCOL_CATALOG: Record<string, ClinicalProtocolTempla
 		requiresApexLocatorRvg: false,
 		statutoryOrderRef: "Приказ Минздрава РФ № 834н / Клинические рекомендации СтАР «Кариес зубов»",
 		order804nServices: [
-			{ code: "A16.07.002.004", nameRu: "Эстетическое восстановление зуба пломбировочными материалами из фотополимеров", isMandatory: true },
-			{ code: "A16.07.031", nameRu: "Препарирование твердых тканей зуба при лечении кариеса", isMandatory: true },
+			{ code: "A16.07.002.012", nameRu: "Восстановление зуба пломбой IV класс по Блэку с использованием материалов из фотополимеров", isMandatory: true },
+			{ code: "A16.07.002", nameRu: "Восстановление зуба пломбой (препарирование кариозной полости)", isMandatory: true },
 			{ code: "A16.07.025", nameRu: "Избирательное пришлифовывание и полирование твердых тканей зуба", isMandatory: true },
 		],
 	},
@@ -206,7 +206,7 @@ export const THERAPY_EMR_PROTOCOL_CATALOG: Record<string, ClinicalProtocolTempla
 		statutoryOrderRef: "Приказ Минздрава РФ № 834н / Клинические рекомендации СтАР «Кариес зубов»",
 		order804nServices: [
 			{ code: "A16.07.002.010", nameRu: "Восстановление зуба пломбой I, V, VI класс по Блэку с использованием материалов из фотополимеров", isMandatory: true },
-			{ code: "A16.07.031", nameRu: "Препарирование твердых тканей зуба при лечении кариеса", isMandatory: true },
+			{ code: "A16.07.002", nameRu: "Восстановление зуба пломбой (препарирование кариозной полости)", isMandatory: true },
 			{ code: "A11.07.012", nameRu: "Глубокое фторирование эмали зуба", isMandatory: true },
 		],
 	},

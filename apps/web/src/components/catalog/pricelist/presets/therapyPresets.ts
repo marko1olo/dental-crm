@@ -88,9 +88,9 @@ export const THERAPY_CARIES_PRESETS: readonly ServicePricelistItem[] = [
 	},
 	{
 		id: "srv-a16-07-003",
-		code804n: "A16.07.003",
+		code804n: "A16.07.031",
 		statutoryTitle804n:
-			"Восстановление зуба пломбировочными материалами с использованием штифта",
+			"Восстановление зуба пломбировочными материалами с использованием анкерных штифтов",
 		commercialTitle:
 			"Восстановление культи зуба с фиксацией стекловолоконного штифта (Build-Up)",
 		category: "therapy",

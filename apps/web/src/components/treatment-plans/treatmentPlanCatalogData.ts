@@ -119,7 +119,23 @@ export const CLINIC_SERVICE_TIER_CATALOG_DEMO: readonly ClinicTierServicePrice[]
 		},
 	},
 	{
-		code804n: "A16.07.003.001",
+		code804n: "A16.07.031",
+		category: "Терапия",
+		economy: {
+			name: "Восстановление культи зуба под коронку (литая культевая вкладка)",
+			priceRub: 4500,
+		},
+		optimum: {
+			name: "Восстановление зуба под коронку со стекловолоконным штифтом",
+			priceRub: 5500,
+		},
+		premium: {
+			name: "Билдап композитом двойного отверждения с кварцевым штифтом",
+			priceRub: 7500,
+		},
+	},
+	{
+		code804n: "A16.07.033",
 		category: "Терапия",
 		economy: {
 			name: "Восстановление культи зуба под коронку (литая культевая вкладка)",
