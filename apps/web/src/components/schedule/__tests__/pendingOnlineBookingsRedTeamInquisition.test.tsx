@@ -1,16 +1,11 @@
-import { describe, it, expect, vi } from "vitest";
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import fs from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { PendingOnlineBookingsModal } from "../PendingOnlineBookingsModal";
 import { PendingOnlineBookingCard } from "../PendingOnlineBookingCard";
 import type { Appointment } from "@dental/shared";
 import { createTestDashboard } from "./scheduleTestFixtures";
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
 
 describe("PendingOnlineBookingsModal Red Team Inquisition (Mandates 8e, 8b, Apple HIG)", () => {
   const mockBooking: Appointment = {
@@ -28,7 +23,7 @@ describe("PendingOnlineBookingsModal Red Team Inquisition (Mandates 8e, 8b, Appl
 
   const defaultProps = {
     isOpen: true,
-    onClose: vi.fn(),
+    onClose: () => {},
     pendingBookings: [mockBooking],
     dashboard: createTestDashboard({
       clinicSettings: {
@@ -37,15 +32,15 @@ describe("PendingOnlineBookingsModal Red Team Inquisition (Mandates 8e, 8b, Appl
       },
       patients: [{ id: "pat-100", fullName: "Иванов Иван Иванович", phone: "+7 (999) 123-45-67" }],
     }),
-    onSelectAppointment: vi.fn(),
+    onSelectAppointment: () => {},
   };
 
   it("1. Zero disabled buttons: confirmation and detail buttons NEVER contain disabled={true}", () => {
     const html = renderToStaticMarkup(<PendingOnlineBookingsModal {...defaultProps} />);
 
-    expect(html).toContain('data-testid="confirm-online-booking-btn-online-booking-1"');
-    expect(html).toContain('data-test-confirm="slot"');
-    expect(html).not.toMatch(/\sdisabled(?:=""|\s|>)/);
+    assert.ok(html.includes('data-testid="confirm-online-booking-btn-online-booking-1"'));
+    assert.ok(html.includes('data-test-confirm="slot"'));
+    assert.doesNotMatch(html, /\sdisabled(?:=""|\s|>)/);
   });
 
   it("2. Touch ergonomics: action buttons enforce mobile-scoped max-md:min-h-[44px] without desktop coarse bloat (Mandate 8am)", () => {
@@ -54,15 +49,15 @@ describe("PendingOnlineBookingsModal Red Team Inquisition (Mandates 8e, 8b, Appl
         booking={mockBooking}
         dashboard={defaultProps.dashboard}
         isConfirming={false}
-        onConfirm={vi.fn()}
-        onSelectAppointment={vi.fn()}
+        onConfirm={() => {}}
+        onSelectAppointment={() => {}}
       />
     );
 
-    expect(html).toContain("max-md:min-h-[44px]");
-    expect(html).not.toContain("pointer-coarse:min-h-[44px]");
-    expect(html).toContain("Подтвердить и занять слот");
-    expect(html).toContain("Детали записи");
+    assert.ok(html.includes("max-md:min-h-[44px]"));
+    assert.ok(!html.includes("pointer-coarse:min-h-[44px]"));
+    assert.ok(html.includes("Подтвердить и занять слот"));
+    assert.ok(html.includes("Детали записи"));
   });
 
   it("3. Non-blocking state: confirming state sets aria-busy without disabled lock", () => {
@@ -71,14 +66,14 @@ describe("PendingOnlineBookingsModal Red Team Inquisition (Mandates 8e, 8b, Appl
         booking={mockBooking}
         dashboard={defaultProps.dashboard}
         isConfirming={true}
-        onConfirm={vi.fn()}
-        onSelectAppointment={vi.fn()}
+        onConfirm={() => {}}
+        onSelectAppointment={() => {}}
       />
     );
 
-    expect(htmlBusy).toContain('aria-busy="true"');
-    expect(htmlBusy).toContain("animate-spin");
-    expect(htmlBusy).not.toMatch(/\sdisabled(?:=""|\s|>)/);
+    assert.ok(htmlBusy.includes('aria-busy="true"'));
+    assert.ok(htmlBusy.includes("animate-spin"));
+    assert.doesNotMatch(htmlBusy, /\sdisabled(?:=""|\s|>)/);
   });
 
   it("4. Mandate 8b Anti-monolith verification: decomposed modules render concrete modal, card, and empty-state markup", async () => {
@@ -91,23 +86,23 @@ describe("PendingOnlineBookingsModal Red Team Inquisition (Mandates 8e, 8b, Appl
         booking={mockBooking}
         dashboard={defaultProps.dashboard}
         isConfirming={false}
-        onConfirm={vi.fn()}
+        onConfirm={() => {}}
       />
     );
     const emptyHtml = renderToStaticMarkup(<PendingOnlineBookingsEmptyState />);
     const closedModalHtml = renderToStaticMarkup(
       <PendingOnlineBookingsModal
         isOpen={false}
-        onClose={vi.fn()}
+        onClose={() => {}}
         pendingBookings={[]}
         dashboard={defaultProps.dashboard}
         confirmingId={null}
-        onConfirmBooking={vi.fn()}
+        onConfirmBooking={() => {}}
       />
     );
 
-    expect(cardHtml).toContain(`pending-online-booking-card-${mockBooking.id}`);
-    expect(emptyHtml).toContain("Все онлайн-заявки подтверждены");
-    expect(closedModalHtml).toBe("");
+    assert.ok(cardHtml.includes(`pending-online-booking-card-${mockBooking.id}`));
+    assert.ok(emptyHtml.includes("Все онлайн-заявки подтверждены"));
+    assert.strictEqual(closedModalHtml, "");
   });
 });

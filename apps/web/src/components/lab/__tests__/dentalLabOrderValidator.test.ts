@@ -1,11 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 
-const expect = (actual: any) => ({
-	toBe: (expected: any) => assert.equal(actual, expected),
-	toBeDefined: () => assert.notEqual(actual, undefined),
-});
-
 import {
 	validateLabOrderInput,
 	isValidVitaShade,
@@ -14,19 +9,19 @@ import {
 
 describe("dentalLabOrderValidator", () => {
 	it("validates VITA shades correctly (Classical, Bleach, 3D-Master)", () => {
-		expect(isValidVitaShade("A1")).toBe(true);
-		expect(isValidVitaShade("A2")).toBe(true);
-		expect(isValidVitaShade("A3.5")).toBe(true);
-		expect(isValidVitaShade("B3")).toBe(true);
-		expect(isValidVitaShade("C2")).toBe(true);
-		expect(isValidVitaShade("D4")).toBe(true);
-		expect(isValidVitaShade("BL1")).toBe(true);
-		expect(isValidVitaShade("OM2")).toBe(true);
-		expect(isValidVitaShade("2M2")).toBe(true);
-		expect(isValidVitaShade("3L1.5")).toBe(true);
-		expect(isValidVitaShade("")).toBe(false);
-		expect(isValidVitaShade(null)).toBe(false);
-		expect(isValidVitaShade("X")).toBe(false);
+		assert.strictEqual(isValidVitaShade("A1"), true);
+		assert.strictEqual(isValidVitaShade("A2"), true);
+		assert.strictEqual(isValidVitaShade("A3.5"), true);
+		assert.strictEqual(isValidVitaShade("B3"), true);
+		assert.strictEqual(isValidVitaShade("C2"), true);
+		assert.strictEqual(isValidVitaShade("D4"), true);
+		assert.strictEqual(isValidVitaShade("BL1"), true);
+		assert.strictEqual(isValidVitaShade("OM2"), true);
+		assert.strictEqual(isValidVitaShade("2M2"), true);
+		assert.strictEqual(isValidVitaShade("3L1.5"), true);
+		assert.strictEqual(isValidVitaShade(""), false);
+		assert.strictEqual(isValidVitaShade(null), false);
+		assert.strictEqual(isValidVitaShade("X"), false);
 	});
 
 	it("passes validation with valid form data and calculates SLA risk", () => {
@@ -44,9 +39,9 @@ describe("dentalLabOrderValidator", () => {
 			totalLabPriceRub: 14000,
 		};
 		const result = validateLabOrderInput(input);
-		expect(result.isValid).toBe(true);
-		expect(result.errors.length).toBe(0);
-		expect(result.slaRisk).toBeDefined();
+		assert.strictEqual(result.isValid, true);
+		assert.strictEqual(result.errors.length, 0);
+		assert.notStrictEqual(result.slaRisk, undefined);
 	});
 
 	it("fails validation when patient name or teeth/jawScope are missing", () => {
@@ -57,7 +52,7 @@ describe("dentalLabOrderValidator", () => {
 			material: "zirconia",
 		};
 		const res1 = validateLabOrderInput(inputNoPatient);
-		expect(res1.isValid).toBe(false);
+		assert.strictEqual(res1.isValid, false);
 
 		const inputNoTeeth: LabOrderValidationInput = {
 			patientName: "Иванов И.И.",
@@ -67,7 +62,7 @@ describe("dentalLabOrderValidator", () => {
 			material: "zirconia",
 		};
 		const res2 = validateLabOrderInput(inputNoTeeth);
-		expect(res2.isValid).toBe(false);
+		assert.strictEqual(res2.isValid, false);
 	});
 
 	it("handles jawScope, invalid teeth, and SLA overdue warnings", () => {
@@ -78,7 +73,7 @@ describe("dentalLabOrderValidator", () => {
 			constructionType: "all_on_arch",
 			material: "zirconia",
 		};
-		expect(validateLabOrderInput(inputJaw).isValid).toBe(true);
+		assert.strictEqual(validateLabOrderInput(inputJaw).isValid, true);
 
 		const inputInvalidFdi: LabOrderValidationInput = {
 			patientName: "Иванов И.И.",
@@ -86,7 +81,7 @@ describe("dentalLabOrderValidator", () => {
 			constructionType: "single_crown",
 			material: "zirconia",
 		};
-		expect(validateLabOrderInput(inputInvalidFdi).isValid).toBe(false);
+		assert.strictEqual(validateLabOrderInput(inputInvalidFdi).isValid, false);
 
 		const inputConflict: LabOrderValidationInput = {
 			patientName: "Иванов И.И.",
@@ -97,7 +92,7 @@ describe("dentalLabOrderValidator", () => {
 			scheduledVisitDate: "2026-10-20",
 		};
 		const resConflict = validateLabOrderInput(inputConflict);
-		expect(resConflict.isValid).toBe(true);
-		expect(resConflict.slaRisk).toBe("breached_overdue");
+		assert.strictEqual(resConflict.isValid, true);
+		assert.strictEqual(resConflict.slaRisk, "breached_overdue");
 	});
 });

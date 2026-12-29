@@ -3,7 +3,8 @@
  * (DOMAIN: Modular Architecture, Miller's Law, Apple HIG, Touch Targets & State Progression)
  */
 
-import { describe, it, expect } from "vitest";
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
 import React from "react";
 import { renderToString } from "react-dom/server";
 
@@ -27,10 +28,10 @@ describe("PatientHeaderCard & Header Modules — Architectural & Visual Invarian
 	it("correctly formats Russian birth date and age with plurals (1 год, 2 года, 5 лет)", () => {
 		const refDate = new Date("2026-06-01T12:00:00.000Z");
 		const formatted = formatPatientBirthAndAge("1990-05-15", "Europe/Moscow", refDate);
-		expect(formatted).toBe("15.05.1990 (36 лет)");
-		expect(formatPatientBirthAndAge("2005-05-15", "Europe/Moscow", refDate)).toBe("15.05.2005 (21 год)");
-		expect(formatPatientBirthAndAge("2004-05-15", "Europe/Moscow", refDate)).toBe("15.05.2004 (22 года)");
-		expect(formatPatientBirthAndAge(null)).toBe("");
+		assert.strictEqual(formatted, "15.05.1990 (36 лет)");
+		assert.strictEqual(formatPatientBirthAndAge("2005-05-15", "Europe/Moscow", refDate), "15.05.2005 (21 год)");
+		assert.strictEqual(formatPatientBirthAndAge("2004-05-15", "Europe/Moscow", refDate), "15.05.2004 (22 года)");
+		assert.strictEqual(formatPatientBirthAndAge(null), "");
 	});
 
 	it("PatientHeaderBalanceBadge renders positive balance with deposit styling and 54-FZ label", () => {
@@ -41,9 +42,9 @@ describe("PatientHeaderCard & Header Modules — Architectural & Visual Invarian
 				balance={15000}
 			/>,
 		);
-		expect(html).toMatch(/\+15[\s\u00A0]000\s?₽/);
-		expect(html).toContain("header-balance-badge");
-		expect(html).toContain("text-emerald-800");
+		assert.match(html, /\+15[\s\u00A0]000\s?₽/);
+		assert.ok(html.includes("header-balance-badge"));
+		assert.ok(html.includes("text-emerald-800"));
 	});
 
 	it("PatientHeaderBalanceBadge renders debt balance with warning classes", () => {
@@ -54,8 +55,8 @@ describe("PatientHeaderCard & Header Modules — Architectural & Visual Invarian
 				balance={-4500}
 			/>,
 		);
-		expect(html).toMatch(/Долг\s4[\s\u00A0]500\s?₽/);
-		expect(html).toContain("text-rose-800");
+		assert.match(html, /Долг\s4[\s\u00A0]500\s?₽/);
+		assert.ok(html.includes("text-rose-800"));
 	});
 
 	it("PatientHeaderAllergiesAlert renders critical allergy alert and somatic status flags", () => {
@@ -69,12 +70,12 @@ describe("PatientHeaderCard & Header Modules — Architectural & Visual Invarian
 				criticalSomaticFlags={somaticFlags}
 			/>,
 		);
-		expect(html).toContain("data-testid=\"header-allergy-alert\"");
-		expect(html).toContain("СТОП-ФАКТОР / АЛЛЕРГИЯ:");
-		expect(html).toContain("Аллергия на лидокаин и новокаин");
-		expect(html).toContain("data-testid=\"header-somatic-alert\"");
-		expect(html).toContain("СОМАТИЧЕСКИЙ СТАТУС:");
-		expect(html).toContain("Антикоагулянты (Варфарин)");
+		assert.ok(html.includes("data-testid=\"header-allergy-alert\""));
+		assert.ok(html.includes("СТОП-ФАКТОР / АЛЛЕРГИЯ:"));
+		assert.ok(html.includes("Аллергия на лидокаин и новокаин"));
+		assert.ok(html.includes("data-testid=\"header-somatic-alert\""));
+		assert.ok(html.includes("СОМАТИЧЕСКИЙ СТАТУС:"));
+		assert.ok(html.includes("Антикоагулянты (Варфарин)"));
 	});
 
 	it("PatientHeaderQuickActions adheres to Miller's law (2 primary CTA + 1 '...' menu)", () => {
@@ -87,11 +88,11 @@ describe("PatientHeaderCard & Header Modules — Architectural & Visual Invarian
 				onOpenFamilyWallet={() => {}}
 			/>,
 		);
-		expect(html).toContain("data-testid=\"header-open-visit-btn\"");
-		expect(html).toContain("Начать приём");
-		expect(html).toContain("data-testid=\"header-book-appointment-btn\"");
-		expect(html).toContain("Записать");
-		expect(html).toContain("data-testid=\"header-actions-menu-btn\"");
+		assert.ok(html.includes("data-testid=\"header-open-visit-btn\""));
+		assert.ok(html.includes("Начать приём"));
+		assert.ok(html.includes("data-testid=\"header-book-appointment-btn\""));
+		assert.ok(html.includes("Записать"));
+		assert.ok(html.includes("data-testid=\"header-actions-menu-btn\""));
 	});
 
 	it("PatientHeaderCard renders complete facade in AppLogicProvider without crashing", () => {
@@ -161,19 +162,19 @@ describe("PatientHeaderCard & Header Modules — Architectural & Visual Invarian
 			</AppLogicProvider>,
 		);
 
-		expect(html).toContain("Кузнецов Дмитрий Иванович");
-		expect(html).toMatch(/\+2[\s\u00A0]500\s?₽/);
-		expect(html).toContain("data-testid=\"header-allergy-alert\"");
-		expect(html).toContain("Пенициллин");
-		expect(html).toContain("data-testid=\"header-open-visit-btn\"");
+		assert.ok(html.includes("Кузнецов Дмитрий Иванович"));
+		assert.match(html, /\+2[\s\u00A0]500\s?₽/);
+		assert.ok(html.includes("data-testid=\"header-allergy-alert\""));
+		assert.ok(html.includes("Пенициллин"));
+		assert.ok(html.includes("data-testid=\"header-open-visit-btn\""));
 	});
 });
 
 describe("TelegramMiniAppBooking & Booking Modules — Apple HIG & Touch Ergonomics", () => {
 	it("SPECIALIST_CATEGORIES contains 4 standard dental specialties with icons", () => {
-		expect(SPECIALIST_CATEGORIES).toHaveLength(4);
+		assert.strictEqual(SPECIALIST_CATEGORIES.length, 4);
 		const ids = SPECIALIST_CATEGORIES.map((c) => c.id);
-		expect(ids).toEqual(["therapist", "surgeon", "orthodontist", "hygienist"]);
+		assert.deepStrictEqual(ids, ["therapist", "surgeon", "orthodontist", "hygienist"]);
 	});
 
 	it("BookingSlotPicker renders calendar days and time slots cleanly per Apple HIG", () => {
@@ -200,8 +201,8 @@ describe("TelegramMiniAppBooking & Booking Modules — Apple HIG & Touch Ergonom
 				slotError={null}
 			/>,
 		);
-		expect(html).toContain("10:30");
-		expect(html).toContain("14:00");
+		assert.ok(html.includes("10:30"));
+		assert.ok(html.includes("14:00"));
 	});
 
 	it("BookingConfirmationView renders appointment confirmation and clean clinical guide", () => {
@@ -230,9 +231,9 @@ describe("TelegramMiniAppBooking & Booking Modules — Apple HIG & Touch Ergonom
 				onReset={() => {}}
 			/>,
 		);
-		expect(html).toContain("Запись создана");
-		expect(html).toContain("Д-р Смирнов А.В.");
-		expect(html).toContain("DNT-999");
+		assert.ok(html.includes("Запись создана"));
+		assert.ok(html.includes("Д-р Смирнов А.В."));
+		assert.ok(html.includes("DNT-999"));
 	});
 
 	it("TelegramMiniAppBooking full facade renders seamlessly with attached tooth complaints", () => {
@@ -252,10 +253,10 @@ describe("TelegramMiniAppBooking & Booking Modules — Apple HIG & Touch Ergonom
 				attachedComplaints={complaints}
 			/>,
 		);
-		expect(html).toContain("data-testid=\"tg-booking-container\"");
-		expect(html).toContain("Выбрано для осмотра:");
-		expect(html).toContain("#26");
-		expect(html).toContain("Боль от холодного");
-		expect(html).toContain("dente-booking-widget");
+		assert.ok(html.includes("data-testid=\"tg-booking-container\""));
+		assert.ok(html.includes("Выбрано для осмотра:"));
+		assert.ok(html.includes("#26"));
+		assert.ok(html.includes("Боль от холодного"));
+		assert.ok(html.includes("dente-booking-widget"));
 	});
 });

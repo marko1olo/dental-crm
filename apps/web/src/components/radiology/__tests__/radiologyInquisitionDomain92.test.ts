@@ -11,7 +11,8 @@
  * 5. Мандат 8be: Безопасная группировка без non-null assertions в radiologyPatientSearch.
  */
 
-import { describe, it, expect, vi } from "vitest";
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
 import {
 	STATUTORY_CBCT_804N,
 	type SurgicalFinanceExportResult,
@@ -31,17 +32,17 @@ import { findImplantSpec, buildImplantProstheticSuite } from "../implantSafetyEn
 describe("Домен 92: Инквизиционный аудит цифровой радиологии и КЛКТ", () => {
 	describe("1. Мандат 8bm: Копеечные DTO и Номенклатура 804н", () => {
 		it("STATUTORY_CBCT_804N имеет актуальный код A06.07.013 и цену из прайс-листа (3500 ₽)", () => {
-			expect(STATUTORY_CBCT_804N.code804n).toBe("A06.07.013");
-			expect(STATUTORY_CBCT_804N.basePriceRub).toBe(3500);
-			expect(STATUTORY_CBCT_804N.basePriceKopecks).toBe(350000);
+			assert.strictEqual(STATUTORY_CBCT_804N.code804n, "A06.07.013");
+			assert.strictEqual(STATUTORY_CBCT_804N.basePriceRub, 3500);
+			assert.strictEqual(STATUTORY_CBCT_804N.basePriceKopecks, 350000);
 		});
 
 		it("addCbctServiceToVisitFinanceAct возвращает копеечные поля priceKopecks и amountKopecks", () => {
 			const res = addCbctServiceToVisitFinanceAct({ toothFdi: 36 });
-			expect(res.code).toBe("A06.07.013");
-			expect(res.priceRub).toBe(3500);
-			expect(res.priceKopecks).toBe(350000);
-			expect(res.amountKopecks).toBe(350000n);
+			assert.strictEqual(res.code, "A06.07.013");
+			assert.strictEqual(res.priceRub, 3500);
+			assert.strictEqual(res.priceKopecks, 350000);
+			assert.strictEqual(res.amountKopecks, 350000n);
 		});
 
 		it("addCbctSurgicalToVisitFinance возвращает полный хирургический пакет с копейками", () => {
@@ -53,16 +54,16 @@ describe("Домен 92: Инквизиционный аудит цифрово�
 				ridgeWidthMm: 7.0,
 			});
 
-			expect(result.services.length).toBeGreaterThanOrEqual(3);
+			assert.ok(result.services.length >= 3);
 			for (const s of result.services) {
-				expect(typeof s.priceRub).toBe("number");
-				expect(typeof s.priceKopecks).toBe("number");
-				expect(typeof s.amountKopecks).toBe("bigint");
-				expect(s.amountKopecks).toBe(BigInt((s.priceKopecks ?? 0)));
+				assert.strictEqual(typeof s.priceRub, "number");
+				assert.strictEqual(typeof s.priceKopecks, "number");
+				assert.strictEqual(typeof s.amountKopecks, "bigint");
+				assert.strictEqual(s.amountKopecks, BigInt((s.priceKopecks ?? 0)));
 			}
-			expect(result.totalRub).toBeGreaterThan(0);
-			expect(typeof result.totalKopecks).toBe("bigint");
-			expect(result.totalKopecks).toBe(BigInt(result.totalRub * 100));
+			assert.ok(result.totalRub > 0);
+			assert.strictEqual(typeof result.totalKopecks, "bigint");
+			assert.strictEqual(result.totalKopecks, BigInt(result.totalRub * 100));
 		});
 	});
 
@@ -75,28 +76,28 @@ describe("Домен 92: Инквизиционный аудит цифрово�
 				clinicalNote: "Планирование имплантации",
 			};
 			const text = buildForm043ProtocolText(payload);
-			expect(text).toContain("электронной медицинской карте (ЭМК)");
-			expect(text).not.toContain("карте 043/у");
-			expect(text).toContain("--- ПРОТОКОЛ ЛУЧЕВОГО ОБСЛЕДОВАНИЯ И 3D-ПЛАНИРОВАНИЯ ---");
+			assert.ok(text.includes("электронной медицинской карте (ЭМК)"));
+			assert.ok(!text.includes("карте 043/у"));
+			assert.ok(text.includes("--- ПРОТОКОЛ ЛУЧЕВОГО ОБСЛЕДОВАНИЯ И 3D-ПЛАНИРОВАНИЯ ---"));
 		});
 	});
 
 	describe("3. Мандат 8zr: Безопасность профилирования плотности кости (HU)", () => {
 		it("classifyMischDensity корректно классифицирует шкалу D1-D5", () => {
-			expect(classifyMischDensity(1300)).toBe("D1");
-			expect(classifyMischDensity(900)).toBe("D2");
-			expect(classifyMischDensity(400)).toBe("D3");
-			expect(classifyMischDensity(200)).toBe("D4");
-			expect(classifyMischDensity(50)).toBe("D5");
+			assert.strictEqual(classifyMischDensity(1300), "D1");
+			assert.strictEqual(classifyMischDensity(900), "D2");
+			assert.strictEqual(classifyMischDensity(400), "D3");
+			assert.strictEqual(classifyMischDensity(200), "D4");
+			assert.strictEqual(classifyMischDensity(50), "D5");
 		});
 
 		it("calculateBoneDensityProfile устойчив к отсутствию canvas без падений", () => {
 			const p1 = { x: 10, y: 10 };
 			const p2 = { x: 50, y: 50 };
 			const stats = calculateBoneDensityProfile(p1, p2, 4000, 500, 0.1, 10, null);
-			expect(stats.samples.length).toBe(10);
-			expect(stats.meanHu).toBeDefined();
-			expect(["D1", "D2", "D3", "D4", "D5"]).toContain(stats.dominantClass);
+			assert.strictEqual(stats.samples.length, 10);
+			assert.notStrictEqual(stats.meanHu, undefined);
+			assert.ok(["D1", "D2", "D3", "D4", "D5"].includes(stats.dominantClass));
 		});
 	});
 
@@ -119,10 +120,10 @@ describe("Домен 92: Инквизиционный аудит цифрово�
 				},
 			];
 			const visits = buildVisiographyVisitsList(mockStudies as any);
-			expect(visits.length).toBe(1);
-			expect(visits[0]?.dateStr).toBe("2026-11-20");
-			expect(visits[0]?.teeth).toEqual(["36", "37"]);
-			expect(visits[0]?.shotCount).toBe(2);
+			assert.strictEqual(visits.length, 1);
+			assert.strictEqual(visits[0]?.dateStr, "2026-11-20");
+			assert.deepStrictEqual(visits[0]?.teeth, ["36", "37"]);
+			assert.strictEqual(visits[0]?.shotCount, 2);
 		});
 	});
 
@@ -130,12 +131,12 @@ describe("Домен 92: Инквизиционный аудит цифрово�
 		it("buildImplantProstheticSuite формирует копеечные DTO для полного хирургического пакета", () => {
 			const spec = findImplantSpec("straumann", 4.1, 10.0);
 			const suite = buildImplantProstheticSuite(spec, 36, "Плановая операция");
-			expect(suite.toothFdi).toBe(36);
-			expect(suite.totalPriceKopecks).toBeGreaterThan(0);
-			expect(suite.suiteItems.length).toBe(3);
+			assert.strictEqual(suite.toothFdi, 36);
+			assert.ok(suite.totalPriceKopecks > 0);
+			assert.strictEqual(suite.suiteItems.length, 3);
 			for (const item of suite.suiteItems) {
-				expect(item.priceKopecks).toBeGreaterThan(0);
-				expect(item.priceRub).toBe(Math.round(item.priceKopecks / 100));
+				assert.ok(item.priceKopecks > 0);
+				assert.strictEqual(item.priceRub, Math.round(item.priceKopecks / 100));
 			}
 		});
 	});

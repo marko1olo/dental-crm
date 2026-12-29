@@ -7,7 +7,8 @@
 
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
 
 import { TelegramStudioModal } from "../features/settings-onboarding/sections/integrations/TelegramStudioModal";
 import { BotOnboardingWizard } from "../components/settings/telegram/BotOnboardingWizard";
@@ -34,7 +35,7 @@ describe("BotStudioModal & Onboarding Suite", () => {
 		const html = renderToStaticMarkup(
 			<TelegramStudioModal isOpen={false} onClose={() => {}} />,
 		);
-		expect(html).toBe("");
+		assert.strictEqual(html, "");
 	});
 
 
@@ -44,37 +45,37 @@ describe("BotStudioModal & Onboarding Suite", () => {
 		);
 
 		// Check modal accessibility attributes
-		expect(html).toContain('role="dialog"');
-		expect(html).toContain('aria-modal="true"');
+		assert.ok(html.includes('role="dialog"'));
+		assert.ok(html.includes('aria-modal="true"'));
 
 		// Check canonical header and actions
-		expect(html).toContain("Настройка сценариев и внешнего вида бота");
-		expect(html).toContain("Выгрузить архив бота");
-		expect(html).toContain("bot-modal-wizard-col");
+		assert.ok(html.includes("Настройка сценариев и внешнего вида бота"));
+		assert.ok(html.includes("Выгрузить архив бота"));
+		assert.ok(html.includes("bot-modal-wizard-col"));
 	});
 
 	it("BotOnboardingWizard: renders 4-step progress stepper and channel selectors", () => {
 		const html = renderToStaticMarkup(<BotOnboardingWizard channel="telegram" />);
 
 		// Stepper stages
-		expect(html).toContain("Канал связи");
-		expect(html).toContain("Профиль клиники");
-		expect(html).toContain("Выбор плагинов");
-		expect(html).toContain("Быстрый запуск");
+		assert.ok(html.includes("Канал связи"));
+		assert.ok(html.includes("Профиль клиники"));
+		assert.ok(html.includes("Выбор плагинов"));
+		assert.ok(html.includes("Быстрый запуск"));
 
 		// 4 Channel cards
-		expect(html).toContain("Telegram Bot");
-		expect(html).toContain("ВКонтакте Сообщество");
-		expect(html).toContain("WhatsApp Business");
-		expect(html).toContain("MAX (1С:Медицина)");
+		assert.ok(html.includes("Telegram Bot"));
+		assert.ok(html.includes("ВКонтакте Сообщество"));
+		assert.ok(html.includes("WhatsApp Business"));
+		assert.ok(html.includes("MAX (1С:Медицина)"));
 
 		// Instructions and key input
-		expect(html).toContain("@BotFather");
-		expect(html).toContain("/newbot");
-		expect(html).toContain("Проверить ключ");
-		expect(html).not.toContain("HTTP API Token");
-		expect(html).not.toContain("Meta Cloud API");
-		expect(html).not.toContain("MAX by 1C");
+		assert.ok(html.includes("@BotFather"));
+		assert.ok(html.includes("/newbot"));
+		assert.ok(html.includes("Проверить ключ"));
+		assert.ok(!html.includes("HTTP API Token"));
+		assert.ok(!html.includes("Meta Cloud API"));
+		assert.ok(!html.includes("MAX by 1C"));
 	});
 
 	it("botZipGenerator: produces valid PKZIP byte headers and complete bot source package", () => {
@@ -97,45 +98,45 @@ describe("BotStudioModal & Onboarding Suite", () => {
 
 		// Check presence of essential autonomous package files
 		const fileNames = entries.map((e) => e.name);
-		expect(fileNames).toContain("package.json");
-		expect(fileNames).toContain(".env.example");
-		expect(fileNames).toContain("README.md");
-		expect(fileNames).toContain("Dockerfile");
-		expect(fileNames).toContain("index.js");
-		expect(fileNames).toContain("manifest.json");
+		assert.ok(fileNames.includes("package.json"));
+		assert.ok(fileNames.includes(".env.example"));
+		assert.ok(fileNames.includes("README.md"));
+		assert.ok(fileNames.includes("Dockerfile"));
+		assert.ok(fileNames.includes("index.js"));
+		assert.ok(fileNames.includes("manifest.json"));
 
 		// Build binary ZIP archive
 		const zipBytes = buildZipArchive(entries);
-		expect(zipBytes instanceof Uint8Array).toBe(true);
-		expect(zipBytes.length).toBeGreaterThan(500);
+		assert.strictEqual(zipBytes instanceof Uint8Array, true);
+		assert.ok(zipBytes.length > 500);
 
 		// Check standard PKZIP magic bytes PK\x03\x04 (0x50, 0x4B, 0x03, 0x04)
-		expect(zipBytes[0]).toBe(0x50);
-		expect(zipBytes[1]).toBe(0x4b);
-		expect(zipBytes[2]).toBe(0x03);
-		expect(zipBytes[3]).toBe(0x04);
+		assert.strictEqual(zipBytes[0], 0x50);
+		assert.strictEqual(zipBytes[1], 0x4b);
+		assert.strictEqual(zipBytes[2], 0x03);
+		assert.strictEqual(zipBytes[3], 0x04);
 
 		// Security & integrity invariants from canonical SSOT
 		const envContent = String(entries.find((e) => e.name === ".env.example")?.content ?? "");
-		expect(envContent).not.toContain("7123456789:AAH1bK_test_token");
-		expect(envContent).toContain("BOT_TOKEN=***SET_IN_SECRET_VAULT***");
-		expect(envContent).toMatch(/^CRM_SYNC_SECRET=dente_secret_[0-9a-f]{32}$/m);
+		assert.ok(!envContent.includes("7123456789:AAH1bK_test_token"));
+		assert.ok(envContent.includes("BOT_TOKEN=***SET_IN_SECRET_VAULT***"));
+		assert.match(envContent, /^CRM_SYNC_SECRET=dente_secret_[0-9a-f]{32}$/m);
 
 		const manifest: unknown = JSON.parse(String(entries.find((e) => e.name === "manifest.json")?.content ?? "{}"));
 		const exportedAt =
 			typeof manifest === "object" && manifest !== null && "exportedAt" in manifest && typeof manifest.exportedAt === "string"
 				? manifest.exportedAt
 				: "";
-		expect(exportedAt.length).toBeGreaterThan(0);
-		expect(exportedAt).not.toBe("2026-10-05T12:00:00Z");
+		assert.ok(exportedAt.length > 0);
+		assert.notStrictEqual(exportedAt, "2026-10-05T12:00:00Z");
 
 		const view = new DataView(zipBytes.buffer, zipBytes.byteOffset, zipBytes.byteLength);
 		const firstNameLen = view.getUint16(26, true);
 		const firstSize = view.getUint32(18, true);
 		const firstCrc = view.getUint32(14, true);
 		const firstData = zipBytes.subarray(30 + firstNameLen, 30 + firstNameLen + firstSize);
-		expect(view.getUint16(6, true)).toBe(0x0800);
-		expect(firstCrc).toBe(computeCrc32(firstData));
+		assert.strictEqual(view.getUint16(6, true), 0x0800);
+		assert.strictEqual(firstCrc, computeCrc32(firstData));
 	});
 
 	it("TelegramPhoneSimulator: correctly adapts to different channels (Telegram, VK, WhatsApp, MAX)", () => {
@@ -145,31 +146,31 @@ describe("BotStudioModal & Onboarding Suite", () => {
 		const tgHtml = renderToStaticMarkup(
 			<TelegramPhoneSimulator preset={preset} channel="telegram" clinicName="Клиника ДЕНТЕ" />,
 		);
-		expect(tgHtml).toContain('data-testid="bot-message-preview-card"');
-		expect(tgHtml).toContain("Telegram");
-		expect(tgHtml).toContain("Клиника ДЕНТЕ");
-		expect(tgHtml).toContain("Приветствие");
-		expect(tgHtml).toContain("Напоминание");
-		expect(tgHtml).toContain("Отзыв");
+		assert.ok(tgHtml.includes('data-testid="bot-message-preview-card"'));
+		assert.ok(tgHtml.includes("Telegram"));
+		assert.ok(tgHtml.includes("Клиника ДЕНТЕ"));
+		assert.ok(tgHtml.includes("Приветствие"));
+		assert.ok(tgHtml.includes("Напоминание"));
+		assert.ok(tgHtml.includes("Отзыв"));
 
 		// 2. VK
 		const vkHtml = renderToStaticMarkup(
 			<TelegramPhoneSimulator preset={preset} channel="vk" />,
 		);
-		expect(vkHtml).toContain("ВКонтакте");
+		assert.ok(vkHtml.includes("ВКонтакте"));
 
 		// 3. WhatsApp
 		const waHtml = renderToStaticMarkup(
 			<TelegramPhoneSimulator preset={preset} channel="whatsapp" />,
 		);
-		expect(waHtml).toContain("WhatsApp");
+		assert.ok(waHtml.includes("WhatsApp"));
 
 		// 4. MAX
 		const maxHtml = renderToStaticMarkup(
 			<TelegramPhoneSimulator preset={preset} channel="max" />,
 		);
-		expect(maxHtml).toContain("MAX Мессенджер");
-		expect(maxHtml).not.toContain("1С:Медицина");
+		assert.ok(maxHtml.includes("MAX Мессенджер"));
+		assert.ok(!maxHtml.includes("1С:Медицина"));
 	});
 });
 

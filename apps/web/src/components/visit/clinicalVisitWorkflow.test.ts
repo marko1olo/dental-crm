@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { describe, it  } from "vitest";
+import { describe, it } from "node:test";
 import {
 	DENTAL_DRUG_DOSAGE_LIMITS,
 	DENTAL_PRESCRIPTION_DRUG_CATALOG,
@@ -157,7 +157,7 @@ describe("Clinical Visit & SOAP Diary Ergonomics Engine", () => {
 			assert.ok(
 				preset.treatmentDescription.includes("скейлинг") || preset.treatmentDescription.includes("Скейлинг"),
 			);
-			assert.ok(preset.treatmentDescription.includes("Air-Flow"));
+			assert.ok(preset.treatmentDescription.includes("воздушно-абразивным аппаратом"));
 		});
 	});
 
@@ -223,9 +223,9 @@ describe("Clinical Visit & SOAP Diary Ergonomics Engine", () => {
 			const labels = ANESTHESIA_QUICK_PRESETS.map((a) => a.label);
 			assert.ok(labels.includes("Артикаин 1:200 000"));
 			assert.ok(labels.includes("Артикаин 1:100 000"));
+			assert.ok(labels.includes("Артикаин 4% (адреналин 1:100 000)"));
 			assert.ok(labels.includes("Мепивакаин 3%"));
-			assert.ok(labels.includes("Аппликационная (гель)"));
-			assert.ok(labels.includes("Без анестезии"));
+			assert.ok(labels.includes("Лидокаин 2%"));
 		});
 
 		it("should non-destructively append anesthesia to treatmentDescription", () => {

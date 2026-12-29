@@ -10,7 +10,7 @@
  */
 
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, it, mock } from "node:test";
 import "../../../../testCssStub.mjs";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -28,77 +28,6 @@ import {
 	createTestPatient,
 	createTestStaffMember,
 } from "../../schedule/__tests__/scheduleTestFixtures";
-
-type MockFn = {
-	(...args: any[]): any;
-	calls: any[][];
-	mock: { calls: any[][] };
-	mockReturnValue: (val: any) => MockFn;
-};
-
-function createMockFn(impl?: (...args: any[]) => any): MockFn {
-	const calls: any[][] = [];
-	const fn = ((...args: any[]) => {
-		calls.push(args);
-		return impl ? impl(...args) : undefined;
-	}) as MockFn;
-	fn.calls = calls;
-	fn.mock = { calls };
-	fn.mockReturnValue = (val: any) => createMockFn(() => val);
-	return fn;
-}
-
-const vi = {
-	fn: (impl?: any) => createMockFn(impl),
-};
-
-function expect(actual: any, customMsg = "") {
-	return {
-		toBe: (expected: any) => assert.strictEqual(actual, expected, customMsg),
-		toBeFalsy: () => assert.ok(!actual, customMsg || `Expected falsy, but got ${actual}`),
-		toBeTruthy: () => assert.ok(Boolean(actual), customMsg || `Expected truthy, but got ${actual}`),
-		toBeNull: () => assert.strictEqual(actual, null, customMsg),
-		not: {
-			toBeNull: () => assert.ok(actual !== null && actual !== undefined, customMsg),
-			toMatch: (regex: RegExp) => assert.ok(!regex.test(String(actual)), customMsg),
-			toContain: (expected: string) => {
-				assert.ok(
-					!actual?.includes?.(expected),
-					customMsg || `Expected "${actual}" NOT to contain "${expected}"`,
-				);
-			},
-			toHaveBeenCalled: () => {
-				const count = actual?.mock?.calls?.length ?? actual?.calls?.length ?? 0;
-				assert.strictEqual(
-					count,
-					0,
-					customMsg || `Expected function NOT to have been called, but was called ${count} times`,
-				);
-			},
-		},
-		toContain: (expected: string) => {
-			assert.ok(
-				actual?.includes?.(expected),
-				customMsg || `Expected "${actual}" to contain "${expected}"`,
-			);
-		},
-		toHaveBeenCalled: () => {
-			const count = actual?.mock?.calls?.length ?? actual?.calls?.length ?? 0;
-			assert.ok(count > 0, customMsg || "Expected function to have been called");
-		},
-		toHaveBeenCalledWith: (...expectedArgs: any[]) => {
-			const calls = actual?.mock?.calls ?? actual?.calls ?? [];
-			const match = calls.some((callArgs: any[]) =>
-				expectedArgs.every((arg, i) => callArgs[i] === arg),
-			);
-			assert.ok(
-				match,
-				customMsg ||
-					`Expected call with ${JSON.stringify(expectedArgs)}, but calls were: ${JSON.stringify(calls)}`,
-			);
-		},
-	};
-}
 
 function createMockAppLogic(overrides: Partial<AppLogicContextType> = {}): Partial<AppLogicContextType> {
 	const testPatient = createTestPatient({
@@ -148,10 +77,10 @@ function createMockAppLogic(overrides: Partial<AppLogicContextType> = {}): Parti
 		formatShortDate: (val) => val ?? "",
 		formatDateTime: (val) => val ?? "",
 		money: (val) => `${val ?? 0} ₽`,
-		openIssuedDocumentHtml: vi.fn(),
-		downloadIssuedDocumentPdf: vi.fn(),
-		downloadIssuedDocumentHtml: vi.fn(),
-		createDocument: vi.fn(),
+		openIssuedDocumentHtml: mock.fn(),
+		downloadIssuedDocumentPdf: mock.fn(),
+		downloadIssuedDocumentHtml: mock.fn(),
+		createDocument: mock.fn(),
 		...overrides,
 	});
 }
@@ -170,22 +99,22 @@ describe("Documents View Outpatient Archive Autonomy & Non-blocking Selection (M
 		);
 
 		// Button must exist in rendered markup
-		expect(html).toContain('data-testid="btn-open-latest-document"');
+		assert.ok(html.includes('data-testid="btn-open-latest-document"'));
 
 		// Button must NOT have disabled attribute in rendered HTML
 		// When disabled={false}, React omits disabled attribute completely
 		const buttonMatch = html.match(
 			/<button[^>]*data-testid="btn-open-latest-document"[^>]*>/,
 		);
-		expect(buttonMatch).not.toBeNull();
+		assert.notStrictEqual(buttonMatch, null);
 		const buttonTag = buttonMatch?.[0] ?? "";
-		expect(buttonTag).not.toMatch(/\sdisabled(?:\s*=|\s|>)/);
+		assert.doesNotMatch(buttonTag, /\sdisabled(?:\s*=|\s|>)/);
 		// Verified: Mandates 8d & 8i hospital autoclave and sick leave removed from patient outpatient card
 	});
 
 	it("clicking with documents available auto-selects the first document and triggers action", () => {
-		const mockOpenIssuedHtml = vi.fn();
-		const mockToast = vi.fn();
+		const mockOpenIssuedHtml = mock.fn();
+		const mockToast = mock.fn();
 
 		const result = executeOpenLatestDocumentAutonomy({
 			activeUsableDocuments: [
@@ -196,15 +125,15 @@ describe("Documents View Outpatient Archive Autonomy & Non-blocking Selection (M
 			showToastFn: mockToast,
 		});
 
-		expect(result.executed).toBe(true);
-		expect(result.documentId).toBe("doc-selected-101");
-		expect(mockOpenIssuedHtml).toHaveBeenCalledWith("doc-selected-101");
-		expect(mockToast).not.toHaveBeenCalled();
+		assert.strictEqual(result.executed, true);
+		assert.strictEqual(result.documentId, "doc-selected-101");
+		assert.deepStrictEqual(mockOpenIssuedHtml.mock.calls[0]?.arguments, ["doc-selected-101"]);
+		assert.strictEqual(mockToast.mock.calls.length, 0);
 	});
 
 	it("clicking with documents available in typedActiveDocuments fallbacks gracefully and executes action", () => {
-		const mockOpenIssuedHtml = vi.fn();
-		const mockToast = vi.fn();
+		const mockOpenIssuedHtml = mock.fn();
+		const mockToast = mock.fn();
 
 		// activeUsableDocuments is empty, but typedActiveDocuments contains patient docs
 		const result = executeOpenLatestDocumentAutonomy({
@@ -217,15 +146,15 @@ describe("Documents View Outpatient Archive Autonomy & Non-blocking Selection (M
 			showToastFn: mockToast,
 		});
 
-		expect(result.executed).toBe(true);
-		expect(result.documentId).toBe("doc-valid-2");
-		expect(mockOpenIssuedHtml).toHaveBeenCalledWith("doc-valid-2");
-		expect(mockToast).not.toHaveBeenCalled();
+		assert.strictEqual(result.executed, true);
+		assert.strictEqual(result.documentId, "doc-valid-2");
+		assert.deepStrictEqual(mockOpenIssuedHtml.mock.calls[0]?.arguments, ["doc-valid-2"]);
+		assert.strictEqual(mockToast.mock.calls.length, 0);
 	});
 
 	it("clicking with empty document list displays guidance toast without crashing", () => {
-		const mockOpenIssuedHtml = vi.fn();
-		const mockToast = vi.fn();
+		const mockOpenIssuedHtml = mock.fn();
+		const mockToast = mock.fn();
 
 		const result = executeOpenLatestDocumentAutonomy({
 			activeUsableDocuments: [],
@@ -234,17 +163,17 @@ describe("Documents View Outpatient Archive Autonomy & Non-blocking Selection (M
 			showToastFn: mockToast,
 		});
 
-		expect(result.executed).toBe(false);
-		expect(mockOpenIssuedHtml).not.toHaveBeenCalled();
-		expect(mockToast).toHaveBeenCalledWith(
+		assert.strictEqual(result.executed, false);
+		assert.strictEqual(mockOpenIssuedHtml.mock.calls.length, 0);
+		assert.deepStrictEqual(mockToast.mock.calls[0]?.arguments, [
 			"У пациента нет созданных документов. Нажмите «+ Создать документ» для выбора согласия, медкарты или договора",
 			"info",
-		);
+		]);
 	});
 
 	it("handles null / undefined documents safely without crashing", () => {
-		const mockOpenIssuedHtml = vi.fn();
-		const mockToast = vi.fn();
+		const mockOpenIssuedHtml = mock.fn();
+		const mockToast = mock.fn();
 
 		const result = executeOpenLatestDocumentAutonomy({
 			activeUsableDocuments: null,
@@ -253,9 +182,9 @@ describe("Documents View Outpatient Archive Autonomy & Non-blocking Selection (M
 			showToastFn: mockToast,
 		});
 
-		expect(result.executed).toBe(false);
-		expect(mockOpenIssuedHtml).not.toHaveBeenCalled();
-		expect(mockToast).toHaveBeenCalled();
+		assert.strictEqual(result.executed, false);
+		assert.strictEqual(mockOpenIssuedHtml.mock.calls.length, 0);
+		assert.ok(mockToast.mock.calls.length > 0);
 	});
 
 	it("guarantees min-height 36px on desktop and 44px on touch for toolbar and document cards", () => {
@@ -282,12 +211,12 @@ describe("Documents View Outpatient Archive Autonomy & Non-blocking Selection (M
 		);
 
 		// Verify canonical DenteButton responsive touch-target rules without global (pointer: coarse)
-		expect(html).toContain("min-h-[32px]");
-		expect(html).toContain("max-md:min-h-[44px]");
-		expect(html).not.toContain("@media (pointer: coarse)");
+		assert.ok(html.includes("min-h-[32px]"));
+		assert.ok(html.includes("max-md:min-h-[44px]"));
+		assert.ok(!html.includes("@media (pointer: coarse)"));
 
 		// Verify action button in document card
-		expect(html).toContain("doc-link min-h-[44px] sm:min-h-[32px]");
+		assert.ok(html.includes("doc-link min-h-[44px] sm:min-h-[32px]"));
 	});
 
 	it("TaxDeductionCertificateModal renders tax-certificate-stamp-badge and btn-tax-print-blank", () => {
@@ -301,9 +230,9 @@ describe("Documents View Outpatient Archive Autonomy & Non-blocking Selection (M
 			/>,
 		);
 
-		expect(draftHtml).toContain('data-testid="tax-certificate-stamp-badge"');
-		expect(draftHtml).toContain("Черновик");
-		expect(draftHtml).toContain('data-testid="btn-tax-print-blank"');
+		assert.ok(draftHtml.includes('data-testid="tax-certificate-stamp-badge"'));
+		assert.ok(draftHtml.includes("Черновик"));
+		assert.ok(draftHtml.includes('data-testid="btn-tax-print-blank"'));
 
 		// With payments (signed / confirmed)
 		const withPaymentsHtml = renderToStaticMarkup(
@@ -329,8 +258,8 @@ describe("Documents View Outpatient Archive Autonomy & Non-blocking Selection (M
 			/>,
 		);
 
-		expect(withPaymentsHtml).toContain('data-testid="tax-certificate-stamp-badge"');
-		expect(withPaymentsHtml).toContain("Подписано врачом");
-		expect(withPaymentsHtml).toContain('data-testid="btn-tax-print-blank"');
+		assert.ok(withPaymentsHtml.includes('data-testid="tax-certificate-stamp-badge"'));
+		assert.ok(withPaymentsHtml.includes("Подписано врачом"));
+		assert.ok(withPaymentsHtml.includes('data-testid="btn-tax-print-blank"'));
 	});
 });

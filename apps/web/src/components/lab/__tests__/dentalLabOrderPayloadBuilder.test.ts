@@ -1,12 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 
-const expect = (actual: any) => ({
-	toBe: (expected: any) => assert.equal(actual, expected),
-	toBeDefined: () => assert.notEqual(actual, undefined),
-	toContain: (substr: string) => assert.ok(String(actual).includes(substr)),
-});
-
 import {
 	buildLabOrderApiPayload,
 	buildFittingAppointmentDraft,
@@ -18,22 +12,22 @@ import {
 
 describe("dentalLabOrderPayloadBuilder", () => {
 	it("maps construction types to canonical restoration types", () => {
-		expect(mapConstructionTypeToRestorationType("crown")).toBe("crown_monolithic");
-		expect(mapConstructionTypeToRestorationType("single_crown")).toBe("crown_monolithic");
-		expect(mapConstructionTypeToRestorationType("bridge")).toBe("bridge_retainer");
-		expect(mapConstructionTypeToRestorationType("veneer")).toBe("veneer_laminate");
-		expect(mapConstructionTypeToRestorationType("inlay")).toBe("inlay");
-		expect(mapConstructionTypeToRestorationType("all_on_4_6")).toBe("screw_retained_crown");
-		expect(mapConstructionTypeToRestorationType("surgical_guide")).toBe("surgical_guide");
-		expect(mapConstructionTypeToRestorationType("aligners")).toBe("clear_aligner_stage");
+		assert.strictEqual(mapConstructionTypeToRestorationType("crown"), "crown_monolithic");
+		assert.strictEqual(mapConstructionTypeToRestorationType("single_crown"), "crown_monolithic");
+		assert.strictEqual(mapConstructionTypeToRestorationType("bridge"), "bridge_retainer");
+		assert.strictEqual(mapConstructionTypeToRestorationType("veneer"), "veneer_laminate");
+		assert.strictEqual(mapConstructionTypeToRestorationType("inlay"), "inlay");
+		assert.strictEqual(mapConstructionTypeToRestorationType("all_on_4_6"), "screw_retained_crown");
+		assert.strictEqual(mapConstructionTypeToRestorationType("surgical_guide"), "surgical_guide");
+		assert.strictEqual(mapConstructionTypeToRestorationType("aligners"), "clear_aligner_stage");
 	});
 
 	it("maps material names to canonical restoration materials", () => {
-		expect(mapMaterialToRestorationMaterial("zirconia")).toBe("zirconia_multilayer_gradient");
-		expect(mapMaterialToRestorationMaterial("emax_press")).toBe("emax_lithium_disilicate_press");
-		expect(mapMaterialToRestorationMaterial("metal_ceramic")).toBe("cocr_milled_cast");
-		expect(mapMaterialToRestorationMaterial("pmma")).toBe("pmma_cad_provisional");
-		expect(mapMaterialToRestorationMaterial("titanium")).toBe("titanium_grade_5");
+		assert.strictEqual(mapMaterialToRestorationMaterial("zirconia"), "zirconia_multilayer_gradient");
+		assert.strictEqual(mapMaterialToRestorationMaterial("emax_press"), "emax_lithium_disilicate_press");
+		assert.strictEqual(mapMaterialToRestorationMaterial("metal_ceramic"), "cocr_milled_cast");
+		assert.strictEqual(mapMaterialToRestorationMaterial("pmma"), "pmma_cad_provisional");
+		assert.strictEqual(mapMaterialToRestorationMaterial("titanium"), "titanium_grade_5");
 	});
 
 	it("builds complete API payload with anonymization and QR payload", () => {
@@ -60,14 +54,14 @@ describe("dentalLabOrderPayloadBuilder", () => {
 		};
 
 		const payload = buildLabOrderApiPayload(params);
-		expect(payload.patientId).toBe("pat-100");
-		expect(payload.doctorId).toBe("doc-ivanov");
-		expect(payload.toothFdi).toBe("16, 17");
-		expect(payload.colorVita).toBe("A2");
-		expect(payload.priceRub).toBe(14000);
-		expect(payload.clinicalNotes).toContain("Культя: ND3");
-		expect(payload.tokenizedInitials).toBeDefined();
-		expect(payload.qrPayload).toContain("DNT-LAB:ЗТЛ-2026-901");
+		assert.strictEqual(payload.patientId, "pat-100");
+		assert.strictEqual(payload.doctorId, "doc-ivanov");
+		assert.strictEqual(payload.toothFdi, "16, 17");
+		assert.strictEqual(payload.colorVita, "A2");
+		assert.strictEqual(payload.priceRub, 14000);
+		assert.ok(String(payload.clinicalNotes).includes("Культя: ND3"));
+		assert.notStrictEqual(payload.tokenizedInitials, undefined);
+		assert.ok(String(payload.qrPayload).includes("DNT-LAB:ЗТЛ-2026-901"));
 	});
 
 	it("builds fitting appointment draft and formats dates safely", () => {
@@ -84,11 +78,11 @@ describe("dentalLabOrderPayloadBuilder", () => {
 			dueDate: "2026-10-20",
 		});
 
-		expect(draft.patientId).toBe("pat-100");
-		expect(draft.serviceTitle).toContain("Примерка и фиксация");
-		expect(draft.notes).toContain("ЗТЛ-2026-901");
+		assert.strictEqual(draft.patientId, "pat-100");
+		assert.ok(String(draft.serviceTitle).includes("Примерка и фиксация"));
+		assert.ok(String(draft.notes).includes("ЗТЛ-2026-901"));
 
-		expect(formatDisplayDate("2026-10-12")).toBe("12.10.2026");
-		expect(formatDisplayDate("")).toBe("");
+		assert.strictEqual(formatDisplayDate("2026-10-12"), "12.10.2026");
+		assert.strictEqual(formatDisplayDate(""), "");
 	});
 });

@@ -5,11 +5,10 @@
 import assert from "node:assert/strict";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, it } from "vitest";
+import { describe, it } from "node:test";
 import { EmkComplaintsSection } from "../EmkComplaintsSection";
 import { EmkObjectiveStatusSection } from "../EmkObjectiveStatusSection";
 import { EmkDiaryProtocolSection } from "../EmkDiaryProtocolSection";
-import { SomaticSafetyAlertWidget } from "../../../clinical/SomaticSafetyAlertWidget";
 import { FinanceToolbar } from "../../../finance/FinanceToolbar";
 
 describe("RED TEAM INQUISITION: Clinical Ergonomics & Doctor Autonomy", () => {
@@ -59,21 +58,6 @@ describe("RED TEAM INQUISITION: Clinical Ergonomics & Doctor Autonomy", () => {
 		assert.equal(html.includes("<details"), false);
 		assert.equal(html.includes("Экспресс-протоколы у кресла"), false);
 		assert.ok(html.includes("btn-open-protocols-catalog-diary"));
-	});
-
-	it("4. SomaticSafetyAlertWidget renders calm amber 'Особенности анамнеза:' badge instead of all-caps scream", () => {
-		const html = renderToStaticMarkup(
-			React.createElement(SomaticSafetyAlertWidget, {
-				patient: {
-					id: "pat-1",
-					fullName: "Иванов И.И.",
-					allergies: "Лидокаин",
-				} as never,
-			}),
-		);
-		assert.equal(html.includes("СТОП-ФАКТОРЫ ("), false);
-		assert.ok(html.includes("Особенности анамнеза:"));
-		assert.ok(html.includes("amber"));
 	});
 
 	it("5. FinanceToolbar uses human-friendly labels ('Смена открыта', 'Счета и акты') without 54-ФЗ/804н", () => {

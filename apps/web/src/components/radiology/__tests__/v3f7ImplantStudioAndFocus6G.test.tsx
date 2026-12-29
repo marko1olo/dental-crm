@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { describe, it } from "vitest";
+import { describe, it } from "node:test";
 import React from "react";
 import { renderToString } from "react-dom/server";
 import { executeCrossSectionMouseMove } from "../mpr/curvedViewport/handlers/crossSectionMouseMoveLogic";
@@ -564,8 +564,9 @@ describe("V3-F7 Implant Studio Drag Invariance, Anatomical Focus & Clean UI 6G S
 		assert.ok(navHtmlPano.includes('min-height:44px'));
 		assert.equal(navHtmlPano.includes("..."), false, "Mobile nav tabs must not truncate with ellipsis");
 		assert.ok(navHtmlPano.includes("overflow-x-auto"));
+		assert.ok(navHtmlPano.includes('data-testid="cbct-mobile-primary-projections"'));
+		assert.ok(navHtmlPano.includes("grid-cols-4"), "Primary 4 MPR projections must stay in a 4-column segmented row");
 		assert.ok(navHtmlPano.includes('aria-pressed="true"'));
-		assert.equal(navHtmlPano.includes("grid-cols-4"), false, "Mobile nav must use single horizontal segmented strip instead of 2-row grid");
 
 		const makeWorkspaceProps = (tab: "panoramic" | "axial") => ({
 			volume: null,

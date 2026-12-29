@@ -10,7 +10,8 @@
  * 4. Closed-loop completion & Warehouse BOM soft-overdraft invariants (Mandate 8n).
  */
 
-import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import assert from "node:assert/strict";
+import { describe, it, beforeEach, afterEach } from "node:test";
 import {
 	calculateAdvanceDepositOffset,
 	calculateMultiTenderAllocation,
@@ -68,16 +69,16 @@ describe("Treatment Plan 4 End-to-End Rails Inquisition", () => {
 
 			const billingItem = formatStageItemForBilling(stageItem);
 
-			expect(billingItem.code804n).toBe("A16.07.054");
-			expect(billingItem.title).toBe("Внутрикостная дентальная имплантация");
-			expect(billingItem.toothNumber).toBe(46);
-			expect(billingItem.toothCode).toBe("46");
-			expect(billingItem.unitPriceRub).toBe(35000);
-			expect(billingItem.discountRub).toBe(3500);
-			expect(billingItem.discountPercent).toBe(10);
+			assert.strictEqual(billingItem.code804n, "A16.07.054");
+			assert.strictEqual(billingItem.title, "Внутрикостная дентальная имплантация");
+			assert.strictEqual(billingItem.toothNumber, 46);
+			assert.strictEqual(billingItem.toothCode, "46");
+			assert.strictEqual(billingItem.unitPriceRub, 35000);
+			assert.strictEqual(billingItem.discountRub, 3500);
+			assert.strictEqual(billingItem.discountPercent, 10);
 			// Net total after discount
 			const netPrice = billingItem.unitPriceRub * billingItem.quantity - billingItem.discountRub;
-			expect(netPrice).toBe(31500);
+			assert.strictEqual(netPrice, 31500);
 		});
 
 		it("formatStageItemForBilling handles priceKopecks correctly without precision loss", () => {
@@ -92,11 +93,11 @@ describe("Treatment Plan 4 End-to-End Rails Inquisition", () => {
 			};
 
 			const billingItem = formatStageItemForBilling(stageItemWithKopecks);
-			expect(billingItem.unitPriceRub).toBe(4500);
-			expect(billingItem.discountRub).toBe(500);
-			expect(billingItem.toothCode).toBe("16");
+			assert.strictEqual(billingItem.unitPriceRub, 4500);
+			assert.strictEqual(billingItem.discountRub, 500);
+			assert.strictEqual(billingItem.toothCode, "16");
 			const netPrice = billingItem.unitPriceRub * billingItem.quantity - billingItem.discountRub;
-			expect(netPrice).toBe(4000);
+			assert.strictEqual(netPrice, 4000);
 		});
 
 		it("parseSingleBillingItem never zeroes out agreed plan discounts", () => {
@@ -113,14 +114,14 @@ describe("Treatment Plan 4 End-to-End Rails Inquisition", () => {
 
 			const parsed = parseSingleBillingItem(incomingStageDetail);
 
-			expect(parsed.code804n).toBe("A16.07.004");
-			expect(parsed.title).toBe("Коронка из диоксида циркония");
-			expect(parsed.toothCode).toBe("25");
-			expect(parsed.unitPriceRub).toBe(28000);
-			expect(parsed.discountRub).toBe(2800);
-			expect(parsed.discountPercent).toBe(10);
+			assert.strictEqual(parsed.code804n, "A16.07.004");
+			assert.strictEqual(parsed.title, "Коронка из диоксида циркония");
+			assert.strictEqual(parsed.toothCode, "25");
+			assert.strictEqual(parsed.unitPriceRub, 28000);
+			assert.strictEqual(parsed.discountRub, 2800);
+			assert.strictEqual(parsed.discountPercent, 10);
 			const lineTotal = parsed.unitPriceRub * parsed.quantity - (parsed.discountRub ?? 0);
-			expect(lineTotal).toBe(25200);
+			assert.strictEqual(lineTotal, 25200);
 		});
 
 		it("groupTreatmentPlanByStages correctly marks stage status and completed flags", () => {
@@ -151,17 +152,19 @@ describe("Treatment Plan 4 End-to-End Rails Inquisition", () => {
 			};
 
 			const grouped = groupTreatmentPlanByStages(mockPlan);
-			expect(grouped.stages).toHaveLength(2);
+			assert.strictEqual(grouped.stages.length, 2);
 
-			const stage1 = grouped.stages[0]!;
-			expect(stage1.stageNumber).toBe(1);
-			expect(stage1.isCompleted).toBe(true);
-			expect(stage1.status).toBe("completed");
+			const stage1 = grouped.stages[0];
+			assert.ok(stage1);
+			assert.strictEqual(stage1.stageNumber, 1);
+			assert.strictEqual(stage1.isCompleted, true);
+			assert.strictEqual(stage1.status, "completed");
 
-			const stage2 = grouped.stages[1]!;
-			expect(stage2.stageNumber).toBe(2);
-			expect(stage2.isCompleted).toBe(false);
-			expect(stage2.status).toBe("planned");
+			const stage2 = grouped.stages[1];
+			assert.ok(stage2);
+			assert.strictEqual(stage2.stageNumber, 2);
+			assert.strictEqual(stage2.isCompleted, false);
+			assert.strictEqual(stage2.status, "planned");
 		});
 
 		it("buildStageMedicalDiaryText generates clean clinical entry with FDI teeth", () => {
@@ -179,9 +182,9 @@ describe("Treatment Plan 4 End-to-End Rails Inquisition", () => {
 			];
 
 			const diaryText = buildStageMedicalDiaryText("Этап 1: Терапия", items);
-			expect(diaryText).toContain("[Этап 1: Терапия]:");
-			expect(diaryText).toContain("Лечение кариеса (зуб #36)");
-			expect(diaryText).toContain("Шлифовка и полировка (зуб #36)");
+			assert.ok(diaryText.includes("[Этап 1: Терапия]:"));
+			assert.ok(diaryText.includes("Лечение кариеса (зуб #36)"));
+			assert.ok(diaryText.includes("Шлифовка и полировка (зуб #36)"));
 		});
 	});
 
@@ -191,17 +194,17 @@ describe("Treatment Plan 4 End-to-End Rails Inquisition", () => {
 				invoiceTotalKopecks: 5000000,
 				availableDepositKopecks: 2000000,
 			});
-			expect(partial.advanceOffsetKopecks).toBe(2000000);
-			expect(partial.remainingDueKopecks).toBe(3000000);
-			expect(partial.remainingDueRub).toBe(30000);
-			expect(partial.isFullyCoveredByDeposit).toBe(false);
+			assert.strictEqual(partial.advanceOffsetKopecks, 2000000);
+			assert.strictEqual(partial.remainingDueKopecks, 3000000);
+			assert.strictEqual(partial.remainingDueRub, 30000);
+			assert.strictEqual(partial.isFullyCoveredByDeposit, false);
 
 			const full = calculateAdvanceDepositOffset({
 				invoiceTotalKopecks: 5000000,
 				availableDepositKopecks: 5000000,
 			});
-			expect(full.remainingDueKopecks).toBe(0);
-			expect(full.isFullyCoveredByDeposit).toBe(true);
+			assert.strictEqual(full.remainingDueKopecks, 0);
+			assert.strictEqual(full.isFullyCoveredByDeposit, true);
 		});
 
 		it("validates FFD 1.2 Tag 1215 advance offset logic without over-crediting", () => {
@@ -209,16 +212,16 @@ describe("Treatment Plan 4 End-to-End Rails Inquisition", () => {
 				invoiceTotalKopecks: 4500000,
 				availableDepositKopecks: 1500000,
 			});
-			expect(offset.advanceOffsetRub).toBe(15000);
-			expect(offset.remainingDueRub).toBe(30000);
+			assert.strictEqual(offset.advanceOffsetRub, 15000);
+			assert.strictEqual(offset.remainingDueRub, 30000);
 
 			const allocation = calculateMultiTenderAllocation(4500000, {
 				advanceOffsetRub: offset.advanceOffsetRub,
 				cardRub: offset.remainingDueRub,
 			});
-			expect(allocation.isFullyAllocated).toBe(true);
-			expect(allocation.isOverallocated).toBe(false);
-			expect(allocation.remainingKopecks).toBe(0);
+			assert.strictEqual(allocation.isFullyAllocated, true);
+			assert.strictEqual(allocation.isOverallocated, false);
+			assert.strictEqual(allocation.remainingKopecks, 0);
 		});
 	});
 
@@ -249,17 +252,17 @@ describe("Treatment Plan 4 End-to-End Rails Inquisition", () => {
 			dispatchOpenLabOrderForStage(stagePayload, stagePayload.items, "plan-777", { id: "p1" });
 
 			const activeSurface = useModalOrchestratorStore.getState().active;
-			expect(activeSurface).not.toBeNull();
-			expect(activeSurface?.kind).toBe("lab_order");
+			assert.notStrictEqual(activeSurface, null);
+			assert.strictEqual(activeSurface?.kind, "lab_order");
 			if (activeSurface?.kind === "lab_order") {
 				const detail = activeSurface.payload;
-				expect(detail.stageNumber).toBe(3);
-				expect(detail.stageTitle).toBe("Ортопедический этап: циркониевые коронки");
-				expect(detail.priceRub).toBe(56000);
-				expect(detail.toothFdi).toBe("14, 15");
-				expect(detail.toothNumber).toBe(14);
-				expect(detail.selectedTeeth).toEqual([14, 15]);
-				expect(detail.items).toHaveLength(2);
+				assert.strictEqual(detail.stageNumber, 3);
+				assert.strictEqual(detail.stageTitle, "Ортопедический этап: циркониевые коронки");
+				assert.strictEqual(detail.priceRub, 56000);
+				assert.strictEqual(detail.toothFdi, "14, 15");
+				assert.strictEqual(detail.toothNumber, 14);
+				assert.deepStrictEqual(detail.selectedTeeth, [14, 15]);
+				assert.strictEqual(detail.items?.length, 2);
 			}
 			useModalOrchestratorStore.getState().closeAll();
 		});
@@ -286,14 +289,17 @@ describe("Treatment Plan 4 End-to-End Rails Inquisition", () => {
 			};
 
 			const grouped = groupTreatmentPlanByStages(expiredPlan);
-			expect(grouped.stages).toHaveLength(1);
-			const stage = grouped.stages[0]!;
+			assert.strictEqual(grouped.stages.length, 1);
+			const stage = grouped.stages[0];
+			assert.ok(stage);
+			const firstItem = stage.items[0];
+			assert.ok(firstItem);
 
 			// Stage items can still be transformed and added to visit
-			const billingItem = formatStageItemForBilling(stage.items[0]!);
-			expect(billingItem.code804n).toBe("A16.07.002");
-			expect(billingItem.unitPriceRub).toBe(4500);
-			expect(billingItem.toothCode).toBe("24");
+			const billingItem = formatStageItemForBilling(firstItem);
+			assert.strictEqual(billingItem.code804n, "A16.07.002");
+			assert.strictEqual(billingItem.unitPriceRub, 4500);
+			assert.strictEqual(billingItem.toothCode, "24");
 		});
 
 		it("completed stages can be repeated in visit without blocking disabled state (Doctor Autonomy)", () => {
@@ -315,8 +321,8 @@ describe("Treatment Plan 4 End-to-End Rails Inquisition", () => {
 
 			// Doctor has autonomy to repeat or re-execute procedure if revision is needed
 			const billing = formatStageItemForBilling(completedStage.items[0]);
-			expect(billing.unitPriceRub).toBe(5000);
-			expect(billing.toothCode).toBe("36");
+			assert.strictEqual(billing.unitPriceRub, 5000);
+			assert.strictEqual(billing.toothCode, "36");
 		});
 	});
 });

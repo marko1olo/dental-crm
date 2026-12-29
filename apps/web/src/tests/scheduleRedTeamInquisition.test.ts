@@ -11,7 +11,7 @@
  */
 
 import assert from "node:assert/strict";
-import { describe, it } from "vitest";
+import { describe, it } from "node:test";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { Appointment, Dashboard, Patient } from "@dental/shared";
@@ -139,9 +139,11 @@ describe("Red Team Inquisitor Delta — Schedule & Chair Grid Inquisition", () =
 
 			assert.ok(html.includes('data-testid="schedule-toolbar"'), "Должен присутствовать data-testid schedule-toolbar");
 			assert.ok(html.includes("role=\"toolbar\""), "Должен иметь ARIA role='toolbar'");
-			assert.ok(html.includes("flex-wrap"), "Тулбар должен переноситься без наложения чипов (flex-wrap)");
-			assert.ok(html.includes("overflow-visible"), "Тулбар не должен обрезать крайние кнопки (overflow-visible)");
-			assert.ok(!html.includes("flex-nowrap"), "Запрещён жёсткий flex-nowrap, вызывающий наложение кнопок");
+			const toolbarTag = html.match(/<section[^>]*data-testid="schedule-toolbar"[^>]*>/)?.[0] ?? "";
+			assert.ok(toolbarTag.length > 0, "Должен рендериться корневой тег <section data-testid='schedule-toolbar'>");
+			assert.ok(toolbarTag.includes("flex-wrap"), "Корневой тулбар должен переноситься без наложения чипов (flex-wrap)");
+			assert.ok(toolbarTag.includes("overflow-visible"), "Корневой тулбар не должен обрезать крайние кнопки (overflow-visible)");
+			assert.ok(!toolbarTag.includes("flex-nowrap"), "Запрещён жёсткий flex-nowrap на корневом тулбаре, вызывающий наложение кнопок");
 
 			// Strictly 1 Primary CTA button (+ Запись)
 			assert.ok(html.includes("data-testid=\"schedule-toolbar-primary-quick-booking-btn\""), "Primary CTA должна иметь testid schedule-toolbar-primary-quick-booking-btn");
@@ -274,7 +276,7 @@ describe("Red Team Inquisitor Delta — Schedule & Chair Grid Inquisition", () =
 			);
 
 			assert.ok(html.includes("data-testid=\"appointment-cito-badge\""), "Должен присутствовать CITO бейдж");
-			assert.ok(html.includes("СРОЧНО"), "Должен присутствовать четкий текст СРОЧНО");
+			assert.ok(html.includes("Срочно"), "Должен присутствовать четкий текст Срочно в sentence case");
 			assert.ok(!html.includes("⚡"), "Запрещено использовать unicode эмодзи молнии ⚡");
 			assert.ok(!html.includes("🦷"), "Запрещено использовать unicode эмодзи зуба 🦷");
 			assert.ok(!html.includes("📅"), "Запрещено использовать unicode эмодзи календаря 📅");
@@ -328,10 +330,10 @@ describe("Red Team Inquisitor Delta — Schedule & Chair Grid Inquisition", () =
 				"Мобильный вид обязан рендерить 7-дневную полосу недели в стиле Apple iOS Calendar"
 			);
 
-			// 2. Doctor and Chair horizontal chips
+			// 2. Bounded vertical scroll body (<= 2 header strips per mobile HIG, no 3rd chip strip)
 			assert.ok(
-				html.includes("schedule-mobile-chips-wrapper"),
-				"Мобильный вид обязан рендерить горизонтальный скроллер чипов врачей и кабинетов"
+				html.includes('data-testid="schedule-mobile-scroll-body"'),
+				"Мобильный вид обязан рендерить ограниченную вертикальную область прокрутки"
 			);
 
 			// 3. Dedicated agenda timeline item

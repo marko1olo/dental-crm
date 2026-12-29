@@ -1,4 +1,5 @@
-import { describe, it, expect, vi } from "vitest";
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { QuickBookingDrawerFooter } from "../QuickBookingDrawer";
@@ -13,35 +14,35 @@ describe("Schedule, Chair Grid & Quick Booking Button Primitives Inquisition (Re
         isSubmitting={false}
         hasCollision={false}
         isDirty={true}
-        onSubmit={vi.fn()}
-        onRequestClose={vi.fn()}
-        onDiscardDraft={vi.fn()}
-        onCopyConfirmation={vi.fn()}
+        onSubmit={() => {}}
+        onRequestClose={() => {}}
+        onDiscardDraft={() => {}}
+        onCopyConfirmation={() => {}}
       />
     );
 
     // Safe-area footer controls container (sticky/backdrop live on outer ModalSurface footer)
-    expect(html).toContain("env(safe-area-inset-bottom");
-    expect(html).toContain("flex-row-reverse items-center justify-between");
+    assert.ok(html.includes("env(safe-area-inset-bottom"));
+    assert.ok(html.includes("flex-row-reverse items-center justify-between"));
 
     // Primary button with «Записать на приём»
-    expect(html).toContain('data-testid="quick-drawer-save-btn"');
-    expect(html).toContain("primary-button");
-    expect(html).toContain("Записать на приём");
+    assert.ok(html.includes('data-testid="quick-drawer-save-btn"'));
+    assert.ok(html.includes("primary-button"));
+    assert.ok(html.includes("Записать на приём"));
 
     // Cancel button
-    expect(html).toContain('data-testid="quick-booking-cancel-btn"');
-    expect(html).toContain("secondary-button");
-    expect(html).toContain("Отмена");
+    assert.ok(html.includes('data-testid="quick-booking-cancel-btn"'));
+    assert.ok(html.includes("secondary-button"));
+    assert.ok(html.includes("Отмена"));
 
     // Discard button
-    expect(html).toContain('data-testid="quick-booking-discard-draft-btn"');
-    expect(html).toContain("danger-button");
+    assert.ok(html.includes('data-testid="quick-booking-discard-draft-btn"'));
+    assert.ok(html.includes("danger-button"));
 
     // Copy confirmation button
-    expect(html).toContain('data-testid="quick-booking-copy-confirmation-btn"');
-    expect(html).toContain("secondary-button");
-    expect(html.includes("var(--primary)") || html.includes("var(--teal)")).toBe(true);
+    assert.ok(html.includes('data-testid="quick-booking-copy-confirmation-btn"'));
+    assert.ok(html.includes("secondary-button"));
+    assert.strictEqual(html.includes("var(--primary)") || html.includes("var(--teal)"), true);
   });
 
   it("3. AppointmentCardContextMenu enforces .icon-button trigger and consistent menuitem density", () => {
@@ -61,18 +62,18 @@ describe("Schedule, Chair Grid & Quick Booking Button Primitives Inquisition (Re
         appointmentPatientName="Сидоров С.С."
         appointmentDoctor={{ fullName: "Д-р Иванов" }}
         isQuickStatusUpdating={false}
-        openScheduleSuggestion={vi.fn()}
-        handleShiftAppointmentTime={vi.fn()}
-        handleQuickStatusChange={vi.fn()}
-        repeatAppointment={vi.fn()}
-        openAppointmentEditor={vi.fn()}
+        openScheduleSuggestion={() => {}}
+        handleShiftAppointmentTime={() => {}}
+        handleQuickStatusChange={() => {}}
+        repeatAppointment={() => {}}
+        openAppointmentEditor={() => {}}
       />
     );
 
     // Trigger is canonical .icon-button
-    expect(html).toContain('data-testid="appointment-context-menu-btn"');
-    expect(html).toContain("icon-button");
-    expect(html).toContain("var(--teal)");
+    assert.ok(html.includes('data-testid="appointment-context-menu-btn"'));
+    assert.ok(html.includes("icon-button"));
+    assert.ok(html.includes("var(--teal)"));
   });
 
   it("4. GridAppointmentQuickActions enforces clinical design tokens without hardcoded colors", () => {
@@ -86,15 +87,15 @@ describe("Schedule, Chair Grid & Quick Booking Button Primitives Inquisition (Re
         appointment={plannedAppt}
         pName="Иванов И."
         isHovered={true}
-        onQuickStatusChange={vi.fn()}
+        onQuickStatusChange={() => {}}
       />
     );
 
-    expect(html).toContain('data-testid="dente-realtime-bar-appt-100"');
-    expect(html).toContain('data-testid="dente-quick-arrived-appt-100"');
-    expect(html).toContain('data-testid="dente-quick-start-treatment-appt-100"');
-    expect(html).toContain("var(--primary)");
-    expect(html).not.toContain("primary-button");
-    expect(html).not.toContain("animate-pulse");
+    assert.ok(html.includes('data-testid="dente-realtime-bar-appt-100"'));
+    assert.ok(html.includes('data-testid="dente-quick-arrived-appt-100"'));
+    assert.ok(html.includes('data-testid="dente-quick-start-treatment-appt-100"'));
+    assert.ok(html.includes("var(--primary)"));
+    assert.ok(!html.includes("primary-button"));
+    assert.ok(!html.includes("animate-pulse"));
   });
 });
