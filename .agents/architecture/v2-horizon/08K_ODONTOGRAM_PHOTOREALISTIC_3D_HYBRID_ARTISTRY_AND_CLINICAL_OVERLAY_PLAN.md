@@ -1,7 +1,12 @@
 # 🦷 ТОМ 08K — ОДОНТОГРАММА МИРОВОГО КЛАССА: ФОТОРЕАЛИСТИЧНАЯ АНАТОМИЯ + ПОЛНАЯ ПЕРЕКАЛИБРОВКА ВСЕХ КЛИНИЧЕСКИХ СЛОЁВ (КАНАЛЫ, АПЕКСЫ, КАРИЕС, ПЛОМБЫ, ИМПЛАНТАТЫ, КОРОНКИ, ДЕСНА)
 
 > **Эшелон XI — Волны `W57A → W57C` (от мгновенного снятия «голубого пластика» до фотореалистичного 3D-гибрида / переработанных 2.5D-форм со 100% подгонкой всей эндодонтии и патологий)**
-> **Срез синхронизации `2026-12-29 22:15Z` (`HEAD = 0cb698353b`):**
+> **Срез синхронизации `2026-12-30` (`HEAD = 6b78c07c4b`):**
+> - **✅ `f6add7b72f` (`Batch43`, `20` ф., `96/96 ×2`, `10/10 mut`):** убраны ортодонтические дефолты `2/30/1/14/24` (`AlignerCaseTracker`, `BiteClassificationCard`, `OrthodonticsTabsContent`, `OrthodonticsStudioModal`, `orthodonticsStudioPersistence`, `routes/orthodontics/*`), проброшен `clinicTimezone` в контракт `POST /api/orthodontics/:patientId/aligners/issue-set`.
+> - **✅ `f6bce888b3` (`Batch46`, `9` ф., `46/46+60/60 ×2`, `10/10 mut`):** различие `null` vs `0n` в `installationBillingAndOdontogram.ts` (имплантация и одонтограмма).
+> - **✅ `6b78c07c4b` (`Batch50`) + `bbd8b42efe` (`Batch35`):** `generateEndoCardPrintHtml.ts:52,56,74` `#115e59` WCAG AA (`:22` `toLocaleDateString` без `clinicTimezone` остаётся); `6` копий `buildGaussianKernel1D` сведены в `1` SSOT (`cephProfileFilters.ts`). **Открыто в `endo/`:** `EndodonticStudioModal.tsx:572` и `ChairsideEndoQuickBar.tsx:141` (`"(Soft Overdraft сохранён)"`).
+>
+> **Предыдущий срез синхронизации `2026-12-29 22:15Z` (`HEAD = 0cb698353b`):**
 > - **✅ `8c35109495` (`Batch38`, `6` ф., `+361/-27`, `26/26+36/36 ×2`, `7/7 mut`):** `AlignerCaseTracker` (`readPositiveStep`, честный День 1 без `|| 1/24/14`), `createDefaultOrthoProtocolState` (убраны предзаполненные `overjetMm`/`overbitePercent`, `issuedSetsCount: 0`), `ё` в `OrthodonticTimeline`/`orthodonticsCatalogData`. **Хвосты `Batch38` (ортодонтия):** `BiteClassificationCard.tsx:64-65` (`overjetMm ?? 2.0`, `overbitePercent ?? 30`), `orthodonticsStudioPersistence.ts:69-76` (`issuedSetsCount > 0 ? ... : 1`, `|| 14`, `|| 24`), `OrthodonticsTabsContent.tsx:549`, `OrthodonticsStudioModal.tsx:360`, `apps/api/src/routes/orthodontics/helpers.ts:88-104` (`currentAligner: 1`, `totalAligners: 24`, `wearDaysPerAligner: 14`, `resolveValidIanaTimeZone(undefined)` `:94`).
 > - **✅ `f954b0633b` (`Batch24`):** `BurnedInAnnotation` предупреждение (`0px` при `"NO"`, без `disabled`) + снос `patientId`/`card` суффикса при anon-экспорте (`141/141 ×2`, `12/12 mut`).
 > - **Предыдущий срез синхронизации `2026-12-29` (`HEAD = da0bf17d77`):**

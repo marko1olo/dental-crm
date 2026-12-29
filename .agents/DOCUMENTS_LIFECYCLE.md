@@ -1,6 +1,11 @@
 # 📄 Outpatient Documents, Legal Forms & PDF Lifecycle
 
-> **Срез синхронизации `2026-12-29 19:41Z` (`HEAD = da0bf17d77`):**
+> **Срез синхронизации `2026-12-30` (`HEAD = 6b78c07c4b`):**
+> - **✅ `a432ef77be` (`Batch41`) + `6b78c07c4b` (`Batch50`) — печатный HTML WCAG AA (`#115e59`):** добавлен `:root { --primary: #115e59; }` в `apps/web/src/components/lab/dentalLabWorkflowExport.ts:66` (`a432ef77be`) и в `apps/web/src/components/endo/studioModules/generateEndoCardPrintHtml.ts:52,56,74` (`6b78c07c4b`). **Хвост `clinicTimezone`:** `generateEndoCardPrintHtml.ts:22` всё ещё вызывает `new Date().toLocaleDateString("ru-RU", ...)` без `clinicTimezone`.
+> - **✅ `f6add7b72f` (`Batch43`):** контракт `POST /api/orthodontics/:patientId/aligners/issue-set` (`apps/api/src/routes/orthodontics/alignerRoutes.ts:63`) больше не подставляет дефолты `2/30/1/14/24` и пробрасывает `clinicTimezone` (`96/96 ×2`, `10/10 mut`).
+> - **✅ `f74319b59c` (`Batch42`):** SSOT RFC 5545 ICS + `clinicTimezone` (`BookingCalendarExport.tsx`, `patientCabinetAppointments.ts`, `AppointmentsTab.tsx`, `OverviewCalendarButtons.tsx`). **Остаток:** `patientCareInstructionsEngine.ts:292,299,304` (`https://dente.ru/m/` и `https://dente.ru/memo/`).
+>
+> **Предыдущий срез синхронизации `2026-12-29 19:41Z` (`HEAD = da0bf17d77`):**
 > - **✅ `cc96b2a667` (`Batch13`):** снят дубль «Закрыть» (`DocumentAuditFactsModal.tsx` / `DocumentAuditModalFooter.tsx`), `44px` кнопки дублей (`PatientPotentialDuplicatesList.tsx`), `"АКТИВЕН"` (`PatientAnonymousIntakeCard.tsx`).
 > - **✅ `bcf2b9c2fb` (`Batch14`):** сохранён полный хеш УКЭП, дебренд `leads/`+`recalls/`, `sanitizeTelHref` (`ChairsidePatientQuickBar.tsx:79`). *Остаток:* `usePatientWhatsappSend.ts:36` (`"клиника DENTE"`), `@dente.clinic` в `bookingCalendarExportUtils.ts:34`, `publicBookingCalendarUtils.ts:44`, `patientPortalEngine.ts:167`.
 > - **✅ `e9d660dc35` (`Batch17`):** убран `crypto.randomUUID()` fallback в `remdApiSubmissions.ts` + `useClinicalSemdState.ts`.

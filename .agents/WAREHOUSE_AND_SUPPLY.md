@@ -1,6 +1,11 @@
 # 📦 Warehouse, Supply Chain & Clinical Consumables Highway
 
-> **Срез синхронизации `2026-12-29 20:18Z` (`HEAD = c178900ea1`):**
+> **Срез синхронизации `2026-12-30` (`HEAD = 6b78c07c4b`):**
+> - **✅ `86cb5ea941` (`Batch44`, `17` ф., `39/39 ×2`, `7/7 mut`) + `6b78c07c4b` (`Batch50`, `25` ф., `62+74+18 ×2`, `8/8 mut`) — терминология `«списание в минус»`:** выжжены `22` пользовательские строки `"мягкий овердрафт"` в `14` файлах `apps/api/src` (+ `2` `passive_bureaucracy`) и `23` строки овердрафт / `"Soft Negative Stock"` / техперерасход в `13` файлах `apps/web/src` / `packages/shared/src` / `apps/api/src` (`fefoDeductionCore`, `fefoDeficitResolver`, `ChairsideBomChips`, `ActMaterialsTableRow`, `ActPrintActionBarButtons`, `seniorNurseTrack`, `diagnosticWarehouseComponents`, `autoVisitBomEngine`, `clinicalMaterialWriteoffEngine`, `consumableAutoDeduction`, `consumableRegistry`, `consumableSoftOverdraft`). **Остатки (на диске):** `EndodonticStudioModal.tsx:572` и `ChairsideEndoQuickBar.tsx:141` (`"(Soft Overdraft сохранён)"`). *(Ниже в исторических разделах §1–§3 описан прежний термин «мягкий овердрафт»; каноничный текст для UI и API — **«списание в минус»**.)*
+> - **✅ `f6bce888b3` (`Batch46`):** `parseSurgeryPricelistRow` (`apps/web/src/components/surgery/surgeryHubApi.ts:177`) и `fetchSurgeryPricelist` (`:199`) сохраняют явный `0 ₽` (вместо потери нулевой цены на Дне 1).
+> - **✅ `f6add7b72f` (`Batch43`) / `700174535f` (`Batch40`):** `hygieneRegistry.ts` (`A22.07.002` УЗ vs `A16.07.020` ручной метод); `batch23FiscalBranchBomEmergency6G.test.tsx` (в worktree усилена проверка `(?<!hover:)bg-[var(--bad-bg)]` на дефиците `0` остатка).
+>
+> **Предыдущий срез синхронизации `2026-12-29 20:18Z` (`HEAD = c178900ea1`):**
 > - **✅ `d7ee8a825a` (`Batch20`):** `bundleRegistry.ts` + `cbctPresets.ts` (`stripBundleTitlePrefix`), хвост: `Estelite` в `endoClinicalIntegrationBridge.ts:264`.
 > - **✅ `2ef7c116ca` (`Batch23`, `13` ф., `8/8 mut`):** `MaterialBomItemRow.tsx` (`3` дубля импортов от `Batch23` сломали Vite `HTTP 500` на `#settings/integrations`) — **починено L1 и вошло в `2ef7c116ca`** (вместе с `MaterialBomServiceCard.tsx` `null-vs-zero` и `useConsumablesBatchWriteoff.ts` org-safe `clinicId`).
 > - **✅ `9a109cafae` (`Batch22`):** demo-gate цен в `surgeryCatalogData.ts` (`calculateSurgeryFinancials` → `0/0n` в проде, `brandName` Класс A не тронут, `87/87 ×2`, `8/8 mut`).

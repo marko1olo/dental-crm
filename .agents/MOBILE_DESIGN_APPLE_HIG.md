@@ -1,6 +1,11 @@
 # 📱 DENTE MOBILE HUMAN INTERFACE GUIDELINES (iOS / iPadOS) & ANTI-DESKTOP-SQUEEZE MANIFESTO
 
-> **Срез `2026-12-29 22:18Z` (`HEAD = d7f513ded5`):**
+> **Срез `2026-12-30` (`HEAD = 6b78c07c4b`):**
+> - **🟡 Очередь 4-State PNG (`1440×900` + `390×844` Light/Dark):** `Batch40` (`StudioClinicalBundlesTab`, `QuickBookingDrawer`), `Batch42` (booking/portal calendar export), `Batch43` (ortho `AlignerCaseTracker`/`BiteClassificationCard`), `Batch46` (`VisitSurgeryProtocolTab` День 1 `0 ₽`/без цены), `Batch50` (`ChairsideBomChips`/`ActPrintActionBarButtons`/`generateEndoCardPrintHtml`).
+> - **Живой замер `max-md:` (`apps/web/src`, `2026-12-30`):** **`445` ф. / `2 276` хитов** non-test (**`516` ф. / `2 428` хитов** вкл. тесты; рост с `419/2069` в `08U` и `428/2147` в Wave 5).
+> - **✅ `a432ef77be` (`Batch39+41`) + `bbd8b42efe` (`Batch35`):** `41` dark-slate CSS + `43` teal-text CSS + `26` `botStudio*` + `photoCollage.css` (`0` dark hex); **`Batch53` (worktree):** `visit/surgery/` → `text-[var(--primary-text)]`.
+>
+> **Предыдущий срез `2026-12-29 22:18Z` (`HEAD = d7f513ded5`):**
 > - **🔴 `Batch45` (`7082c489`):** `CopilotStudioHeaderAndTabs.tsx:349` (`denta-interaction-mode-toggle` `hidden md:block` — без моб. альт.); **сняты тревоги `[ПРОВЕРЕНО: ЧИСТО]`:** `TreatmentPlansTab` / `StudioModalHeader` / `VisitHeaderActionsToolbar` (моб. альтернативы есть).
 > - **✅ `6eabe3c947` (`Batch36`, `41` ф., `9/9 ×2`, `5/5 mut`):** фикс `mobileRadiology.css` darkroom badge + `mobileLabContact.css` `color-mix`, проход 11-темных AA токенов вместо `color: var(--primary/--primary-strong/--primary-hover)` (хвост `color: var(--teal)` `224/358` non-test `apps/web/src`, в работе `Batch41`).
 > - **✅ `8c35109495` (`Batch38`) + `6649db3086` (`Batch30`):** `AlignerCaseTracker` (честный День 1) + `FinanceShiftChannelsStrip.tsx:106` (`font-sans tabular-nums`); `useDashboardLoaderLogic` (`attemptedOrgKeyRef` org-switch без retry-шторма).

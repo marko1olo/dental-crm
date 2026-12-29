@@ -1,7 +1,12 @@
 # 🎨 Web UI Standards, 3-Tier Architecture & Clinical Ergonomics
 
 
-> **Срез `2026-12-29 22:15Z` (`HEAD = 0cb698353b` — `Batch36` + `Batch38` + `Batch30` + `Batch24` + `Batch34`):**
+> **Срез `2026-12-30` (`HEAD = 6b78c07c4b` — `Batch35` + `Batch39+Batch41` + `Batch50` + `Batch53` worktree):**
+> - **✅ `bbd8b42efe` (`Batch35`, `35` ф., `73/73 ×2`, `8/8 mut`):** выжжены dark hex и `-6 !important` во всех `26` CSS `settings/telegram/styles/studio/botStudio*.css` и `photography/styles/photoCollage.css` (`0` остаточных `#1e293b|#0f172a|#334155`).
+> - **✅ `a432ef77be` (`Batch39+Batch41`, `80` ф., `+1270/-544`):** вычищены `41` dark-slate CSS (`-186` хитов, `-8 !important`, cyclic glass fix) и `43` teal-text CSS (`11`-темный WCAG AA + правило **`--palette-teal-300` для постоянных darkroom-канвасов** + `-3 !important`) + `dentalLabWorkflowExport.ts:66` (`:root { --primary: #115e59; }`).
+> - **✅ `6b78c07c4b` (`Batch50`):** `generateEndoCardPrintHtml.ts:52,56,74` (`:root { --primary: #115e59; }` WCAG AA для печати). **Живые остатки tracked non-test CSS (`HEAD = 6b78c07c4b`):** `color: var(--teal)` = **`223` ф. / `357` хитов** (`non-darkroom`: `220/353`), `#1e293b|#0f172a|#334155` = **`195` ф. / `471` хит**. **В работе (worktree `Batch53`, `15` ф.):** `apps/web/src/components/visit/surgery/` переведены с `text-[var(--primary)]` → `text-[var(--primary-text)]` (`0` остатков в non-test, `visitSurgeryContrastAndCopy.test.tsx`).
+>
+> **Предыдущий срез `2026-12-29 22:15Z` (`HEAD = 0cb698353b` — `Batch36` + `Batch38` + `Batch30` + `Batch24` + `Batch34`):**
 > - **✅ `6eabe3c947` (`Batch36`, `41` ф., `+384/-58`, `9/9 ×2`, `5/5 mut`):** в скоупе батча `color: var(--primary-strong)` `1→0`, `var(--primary-hover)` `7/10→0/0`, `var(--primary)` `38/51→4/7`, фикс `mobileRadiology.css` darkroom badge + `mobileLabContact.css` `color-mix`. **Живой скан non-test `apps/web/src` (остаток):** `color: var(--teal)` `224` ф. / `358` хитов (`Batch41` — скоуп `149` ф. / `18` AA fails), `color: var(--primary)` `90/172`, `var(--primary-strong)` `7/8`, `var(--primary-hover)` `11/13`; хвосты: `dentalLabWorkflowExport.ts:222,240,257`, `cabinetThemeOverrides.css:95-125`, `styles/modules/components/button-primitives.css:543-546`, `styles/contrast-fixes.css:208-255`.
 > - **✅ `8c35109495` (`Batch38`):** `FinanceShiftChannelsStrip.tsx:106` (`font-mono` → `font-sans tabular-nums`, убран визуально двойной пробел `"138  платежей"`), `ё` в ортодонтии. **🟡 В работе (`in-flight`):** `Batch35` + `Batch39` ждут `Batch41` (`var(--teal)` CSS).
 >

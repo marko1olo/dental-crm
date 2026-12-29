@@ -1,6 +1,12 @@
 # 🕸️ Том 05C — Топология Маршрутов, Живой `--live` Аудит Fastify, Сироты (`665 → 0`), Динамические `fetch(url)` (`314 → 14`), Клиентские Дубли (`231`) и `Wire to UI` (`H-57` / `MINE-44`)
 
-> **Срез `2026-12-29 22:18Z` (`HEAD = d7f513ded5` — `Batch45 7082c489` + `Batch33` + `Batch32` + `Batch37`):**
+> **Срез `2026-12-30` (`HEAD = 2965c01f0a`, `B47`/`B49`/`B43`/`B46`/`B42`/`B44`/`B50`):**
+> - **✅ `2965c01f0a` (`Batch47`, `9/9 mut`):** закрыты `GET /api/finance/reconciliation/integrity` (exec RBAC + SQL/keyset reconciler), не-соло врач в `routes/cashbox/*` & `expenses.ts` (`cashboxAccessGuard.ts`), `system_admin` no-PnL, `roleMatrixOverrides` в `crmCoreMetaTools`/`domainToolGuards`.
+> - **✅ `7c6129ab09` (`Batch49`, `18/18 ×2`, `7/7 mut`):** `GET/POST /api/bots/configs` и `POST /api/telegram/bot/verify` перенесены в живые `integrationsApi.ts` / `telegramApi.ts` / `MessengerBridgesSettingsCard` / `TelegramChannelPanel` / `TelegramStudioModal`; `git rm 9` сирот `BotOnboardingWizard`. *(Хвост: `omnichannelBots/botConfigs.ts:70` `waConfigs[0]`.)*
+> - **✅ `f6add7b72f` (`Batch43`):** проверены и выровнены контракты **`GET /api/max/status`** ([`apps/api/src/routes/max.ts:412`](file:///C:/Clinic_MVP/dental-crm/apps/api/src/routes/max.ts#L412), без повтора `"MAX"`) и **`POST /api/orthodontics/:patientId/aligners/issue-set`** ([`apps/api/src/routes/orthodontics/alignerRoutes.ts:63`](file:///C:/Clinic_MVP/dental-crm/apps/api/src/routes/orthodontics/alignerRoutes.ts#L63), без дефолтов `2/30/1/14/24`, с `clinicTimezone`).
+> - **✅ `f6bce888b3` (`Batch46`):** `POST /api/clinical/implants/installations` (`installationBillingAndOdontogram.ts`) различает `null` и `0n` на Дне 1.
+>
+> **Предыдущий срез `2026-12-29 22:18Z` (`HEAD = d7f513ded5` — `Batch45 7082c489` + `Batch33` + `Batch32` + `Batch37`):**
 > - **🔴 2FP `BotOnboardingWizard` (подтверждено `Batch45 7082c489`):** `useBotOnboardingState.ts:250,377,453` — **единственный UI-вызывающий** для `GET/POST /api/bots/configs` и `POST /api/telegram/bot/verify` в `apps/web/src` (до сноса переподключить или 2FP-удалить маршруты вместе!).
 > - **🔴 Утечка маршрута (`Batch45` → `Batch47`):** `GET /api/finance/reconciliation/integrity` (`financialPnl.ts:620-628`) требует только `analytics.read` (`curator`/`marketer` видят кассы!); в `routes/cashbox/` `0` `isSoloDoctor` гардов для `doctor` с `finance.write` (`POST /api/cashbox/shift/open`, `/close`, `/refund`, `POST /api/expenses`).
 > - **✅ `d7f513ded5` (`Batch33`):** `POST /api/surgery/protocols` сохраняет протокол с `0` счетов на Дне 1 без прайса (`unresolvedServices`, `overridePriceKopecks`).
@@ -238,9 +244,9 @@
 
 ## 4. Сопутствующий системный инвариант (RBAC-порядок и закрытый `PERMISSIONS`)
 
-Вскрыто в живой проверке при разборе [`signUkep.ts`](file:///C:/Clinic_MVP/dental-crm/apps/api/src/routes/documents/signUkep.ts#L141-L275) и [`logsListRoute.ts`](file:///C:/Clinic_MVP/dental-crm/apps/api/src/routes/anesthesia/logsListRoute.ts#L18):
+Вскрыто в живой проверке при разборе [`signUkep.ts`](file:///C:/Clinic_MVP/dental-crm/apps/api/src/routes/documents/signUkep.ts#L141-L275) (ранее также проверялся `routes/anesthesia/logsListRoute.ts`, позднее удалённый вместе с `routes/anesthesia.ts`):
 1. **Порядок `403` ДО криптографии / тяжёлой валидации:** проверка `404` существования документа и `403` RBAC (`evaluateClinicalAccess` / `assertRoutePermission`) обязана выполняться **до** `validateGostCmsPkcs7Signature` / `validateCertificateStatus` / парсинга вложений, чтобы бесправная роль не получала `400/422` до отсечения доступом (`403`) и не тратила CPU на подписи. Тяжёлая криптография выполняется **вне** транзакции БД.
-2. **Закрытый enum `PERMISSIONS` (`permissionMatrix.ts`):** `permission` в фабриках обязан строго совпадать с [`PERMISSIONS`](file:///C:/Clinic_MVP/dental-crm/apps/api/src/security/permissionMatrix.ts).
+2. **Закрытый enum `PERMISSIONS` (`permissionMatrix.ts`):** `permission` в фабриках обязан строго совпадать с [`PERMISSIONS`](file:///C:/Clinic_MVP/dental-crm/apps/api/src/security/permissionsModules/permissionMatrix.ts).
 
 ---
 

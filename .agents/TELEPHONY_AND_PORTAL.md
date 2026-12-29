@@ -1,6 +1,11 @@
 # 📞 Telephony Highway, Doctor Sterile Zone & Patient Self-Checkin Portal
 
-> **Срез синхронизации `2026-12-29` (`HEAD = 53503f2cf8`, Batch 11: `263b1bab8b` + `c0522137a6` + `53503f2cf8` + Batch 10):**
+> **Срез синхронизации `2026-12-30` (`HEAD = 2965c01f0a`):**
+> - **✅ `7c6129ab09` (`Batch49`, `17` ф., `+1275/-1942`, `18/18 ×2`, `7/7 mut`):** `/api/bots/configs` и `/api/telegram/bot/verify` перенесены в живые `integrationsApi.ts` / `telegramApi.ts` / `MessengerBridgesSettingsCard.tsx` / `TelegramChannelPanel.tsx` / `TelegramStudioModal.tsx` (`git rm 9` сирот `BotOnboardingWizard`). **Остатки:** `omnichannelBots/botConfigs.ts:70` (`waConfigs[0]`), `botZipGenerator.ts:18` (`clinic.example.com`), `BotMessagePreviewCard.tsx:52-55`.
+> - **✅ `f74319b59c` (`Batch42`, `15` ф., `+774/-198`, `78/78`, `10/10 mut`):** SSOT RFC 5545 ICS + `clinicTimezone` (`BookingCalendarExport.tsx`, `BookingConfirmationView.tsx`, `bookingCalendarExportUtils.ts`, `patientCabinetAppointments.ts`, `AppointmentsTab.tsx`, `OverviewCalendarButtons.tsx`, `OverviewNextAppointmentCard.tsx`, `OverviewTabView.tsx`), проброс `clinicTimezone` и удаление `@dente.ru` / `https://dente.ru/book` в `telephonyMessagingEngine.ts`. **Незакоммиченные доводки в worktree:** `overviewDates.ts:16` (`resolveClinicTimeZone`), `useDrawerConfirmationActions.ts:23,30` (`clinicTimezone`), `DentalLabReadyInClinicModal.tsx:38-48` (`clinicName` без `"DENTE"`). **Остаток:** `patientCareInstructionsEngine.ts:292,299,304` (`https://dente.ru/m/` и `https://dente.ru/memo/`).
+> - **✅ `f6add7b72f` (`Batch43`):** убран повтор `"MAX"` в `apps/api/src/routes/max.ts` (`GET /api/max/status` `:412`).
+>
+> **Предыдущий срез синхронизации `2026-12-29` (`HEAD = 53503f2cf8`, Batch 11: `263b1bab8b` + `c0522137a6` + `53503f2cf8` + Batch 10):**
 > - **✅ `53503f2cf8` (Бот/TG XSS, прайс-оверрайды филиала, дебренд):**
 >   * **`FaqZeroTokenResolver.ts`:** добавлено экранирование **`escapeHtml`** (закрыт XSS).
 >   * **`PriceFaqPlugin.ts`:** добавлен SSOT **`loadClinicServicePriceOverrideMap`** (`clinicServicePriceOverrides` с учётом филиала `clinicId` и `isActive`).

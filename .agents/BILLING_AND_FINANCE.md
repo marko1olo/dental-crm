@@ -1,6 +1,21 @@
 # 💰 Billing, 54-FZ Fiscal Cashiering & Integrations Highway
 
-> **Срез синхронизации `2026-12-29 22:18Z` (`HEAD = d7f513ded5`):**
+> **Срез синхронизации `2026-12-30` (`HEAD = 2965c01f0a`):**
+> - **✅ `2965c01f0a` (`Batch47`, `18` ф., `+1739/-571`, `9/9 mut`):** закрыты утечки `Batch45` — новый `apps/api/src/security/cashboxAccessGuard.ts` (`148L`) блокирует не-соло врача (`8n`) в `routes/cashbox/*` и `expenses.ts`; `ledgerIntegrityReconciler.ts` переведён на SQL+keyset без unbounded `SELECT *` + exec RBAC в `financialPnl.ts`; `system_admin` без `analytics.pnl`; fail-closed `staffHelpers.ts`.
+> - **✅ `f6bce888b3` (`Batch46`, `9` ф., `+952/-213`, `46/46+60/60 ×2`, `10/10 mut`):** в `installationBillingAndOdontogram.ts` и `installationRoute.ts` явно разделены `null` (цена не задана на Дне 1) и `0n` (явно бесплатно); `fetchSurgeryPricelist` / `parseSurgeryPricelistRow` (`surgeryHubApi.ts:177,199`) сохраняют `0 ₽`; цепочка `VisitSurgeryProtocolTab` → `formatInvoiceServices` опускает отсутствующий `priceRub`. **Хвост DDL:** `service_catalog_items.price_kopecks` (`apps/api/src/db/schema/clinical/treatmentPlans/treatmentPlanItemsTable.ts:50-52`) = `bigint NOT NULL DEFAULT 0n` (без отдельного признака `unpriced` на уровне столбца БД).
+> - **✅ `700174535f` (`Batch40`, `15` ф., `144/144 ×2`, `10/10 mut`):** честные цены клинических комплексов Дня 1 (`bundlePlanItemsBuilder.ts`, `StudioClinicalBundlesTab.tsx`, `VisitSummarySequentialFlow.tsx`). **Хвост:** `bundleInvoiceExporter.ts:39-44` (`inv-item-${bundle.id}-${item.toothNumber ?? "0"}`, прямой проброс `code804n`/`priceRub`).
+> - **✅ `f6add7b72f` (`Batch43`, `20` ф., `96/96 ×2`, `10/10 mut`) — сверка Приказа 804н (`order804n.ts` + `hygieneRegistry.ts` + `surgeryRegistry.ts`):**
+>   | Код | Наименование после `Batch43` | Статус в Приказе 804н | Распространение (`apps/` + `packages/`) |
+>   |---|---|---|---|
+>   | `A22.07.002` | Ультразвуковое удаление наддесневых и поддесневых зубных отложений | Федеральный код (закреплён) | Каноничен для УЗ-скейлинга (`surgeryRegistry` больше не перехватывает) |
+>   | `A16.07.020` | Удаление наддесневых и поддесневых зубных отложений (ручной метод) | Федеральный код (закреплён) | `40` ф. |
+>   | `A06.07.012` | Радиовизиография (прицельный снимок зуба) | Федеральный код (легитимный RVG) | `15` ф. |
+>   | `A16.07.051.001` | Воздушно-абразивная обработка зубов (Air-Flow) | Локальное расширение `.001` (не закреплено федерально) | `20` ф. |
+>   | `A16.07.004.002` | Изготовление и фиксация временной провизорной коронки | Локальное расширение `.002` (не закреплено федерально) | `48` ф. |
+>   | `A16.07.017` | Оперативные вмешательства хирургического контура (проверять контекст) | Проверить при сверке (`7` ф.) | `7` ф. |
+> - **✅ `f74319b59c` (`Batch42`):** `404`-only fallback и строгий `createdCount` в `onboardingStore.ts`.
+>
+> **Предыдущий срез синхронизации `2026-12-29 22:18Z` (`HEAD = d7f513ded5`):**
 > - **✅ `d7f513ded5` (`Batch33`, `21` ф., `+1182/-258`, `101/101 + 33/33 ×2`, `10/10 mut`):** **`ROT-SURG-DAY1-PRICES` осн. часть закрыта** — `POST /api/surgery/protocols` сохраняет протокол с `0` счетов на Дне 1 без прайса, `overridePriceKopecks` вкл. `0n`, `unresolvedServices`, раздельный `_demoCatalogCache`/`_prodCatalogCache`. **Хвосты (`Batch46`):** `surgeryHubApi.ts:183` (теряет явный `0 ₽`), `installationBillingAndOdontogram.ts:114` (`0n` счёт на Дне 1), `VisitSurgeryProtocolTab.tsx:140` (`?? 0`).
 > - **🔴 `Batch45` (`7082c489` → `Batch47`):** `GET /api/finance/reconciliation/integrity` (`financialPnl.ts:620-628`) открыт на `analytics.read` + unbounded `SELECT * FROM cash_operations` (`ledgerIntegrityReconciler.ts:199-211`); `ROLE_PERMISSIONS.doctor` (`permissionMatrix.ts:192-212`) выдаёт `finance.write` безусловно (`0` `isSoloDoctor` гардов в `routes/cashbox/`).
 > - **✅ `0cb698353b` (`Batch34`, `18` ф., `+796/-1034`, `123/123+117/117 ×2`, `7/7 mut`):** **`ROT-PRICELIST-SSOT-DRIFT` осн. часть закрыта** — `33` API vs `31` Web объединены в **`34` канонические услуги `@dental/shared` SSOT** (`packages/shared/src/pricelist/baselinePricelistCatalog.ts`, `648L`), устранены все дубли ID/кода в `50` канонических пресетах (`presets/index.ts:37,67-68`). **Открытые хвосты `Batch34`:** `order804n.ts:241,313` vs `prostheticsFixedCatalog.ts:39-40` (`.004.002` цирконий vs временная коронка), `hygieneRegistry.ts:20,29` (`A16.07.020` / `A16.07.051.001`), `demoPlanItemsSeeder.ts:145` (`A06.07.012`), `clinicalSoapTemplatesSync.test.ts` (`/Air-Flow.*глицин.*эритритол/i`), `therapyPresets.ts:258-262` (`A16.07.002.005` IV класс vs клиновидный дефект V класс).
@@ -157,7 +172,7 @@ const shortageKopecks = Math.max(0, requiredCashKopecks - receivedCashKopecks);
 * Вместо «Постановление 659» -> «Освобождение от НДС по медицинским услугам»
 
 ### 2.0. Канонические компоненты Единого чекаута и кассы:
-1. **`CashRegisterStudioModal.tsx` & `DirectCashboxLauncher.tsx`**: Каноническая Студия кассы, чеков и смены DENTE CRM (Cashier Studio SSOT). Sweet Spot 400–480 строк (`CashRegisterStudioModal.tsx`) + 70–90 строк (`DirectCashboxLauncher.tsx`). Полноценный тест-сьют `cashierSSOTSuite.test.tsx` на нативном `node:test` (18/18 тестов зеленые).
+1. **`CashRegisterStudioModal.tsx` (через `WorkspaceStudioOverlayHost.tsx`)**: Каноническая Студия кассы, чеков и смены DENTE CRM (Cashier Studio SSOT). Прежний `DirectCashboxLauncher.tsx` удалён в ходе консолидации 3-Shell роутера (`routeResolver.ts`). Полноценный тест-сьют `cashierSSOTSuite.test.tsx` на нативном `node:test`.
 2. **`CashReceiptPrintModal.tsx`**: Каноническое модальное окно предпросмотра и печати кассового товарного чека.
 3. **`ServiceReceiptPrintDocument.tsx`**: Товарный чек / Акт оказанных стоматологических услуг и печать фискального чека (ранее `Order804nFiscalReceiptPrint.tsx`).
 4. **`TaxExemptionBanner.tsx`**: Информационный баннер освобождения от НДС медицинских услуг и согласования манипуляций у кресла (ранее `InvoiceDecree659Banner.tsx` / `InvoiceTaxDecreeBanner.tsx`).
@@ -328,7 +343,7 @@ export function classifyTaxDeduction804n(code804n: string): "1" | "2" {
 | :--- | :--- | :--- |
 | **Печать чека / Товарный чек** | [`CashReceiptPrintModal.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/finance/CashReceiptPrintModal.tsx) | [`fiscalReceiptRoutes.ts`](file:///C:/Clinic_MVP/dental-crm/apps/api/src/routes/fiscal/fiscalReceiptRoutes.ts) |
 | **Единый SSOT Кассы (Кассовая студия)** | [`CashRegisterStudioModal.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/cashbox/CashRegisterStudioModal.tsx) | `POST /api/cashbox/payments`, `POST /api/fiscal/receipts` |
-| **Единый лаунчер кассы (Диплинки `#cashbox`, `#checkout`)** | [`DirectCashboxLauncher.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/cashbox/DirectCashboxLauncher.tsx) | Единый перехват всех алиасов `#cashbox`, `#cashbox_ssot`, `#cash_register`, `#shift_closing` |
+| **Хост оверлея кассы (Диплинки `#cashbox`, `#checkout`)** | [`WorkspaceStudioOverlayHost.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/appLayout/WorkspaceStudioOverlayHost.tsx) | Единый перехват алиасов `#cashbox`, `#cashbox_ssot`, `#cash_register`, `#shift_closing` (прежний `DirectCashboxLauncher.tsx` снесён) |
 | **Журнал счетов (UI SSOT)** | [`InvoicesView.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/billing/InvoicesView.tsx) | `GET /api/invoices`, `POST /api/invoices` (UUIDv7 в `patient_invoices`) |
 | **Канонический менеджер очереди печати ККТ** | [`FiscalReceiptQueueManager.ts`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/services/hardware/fiscalReceiptQueueManager.ts) | `fiscalReceiptQueue` в БД (PostgreSQL 18), ACID транзакции |
 | **Офлайн-очередь платежей** | [`offlinePaymentQueue.ts`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/offline/offlinePaymentQueue.ts) | Сквозная синхронизация с `/api/cashbox/payments` |
@@ -342,7 +357,7 @@ export function classifyTaxDeduction804n(code804n: string): "1" | "2" {
 | **Управленческая аналитика SSOT** | [`ExecutiveAnalyticsStudioModal.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/analytics/ExecutiveAnalyticsStudioModal.tsx) | [`reports.ts`](file:///C:/Clinic_MVP/dental-crm/apps/api/src/routes/reports.ts) |
 | **Ведомость зарплат Net Revenue** | [`DoctorPayrollReport.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/analytics/DoctorPayrollReport.tsx) | `GET /api/reports/doctor-payroll` |
 | **Загрузка кресел (Норма 65–85%)** | [`ChairOccupancyReport.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/analytics/ChairOccupancyReport.tsx) | `GET /api/reports/chairs` |
-| **Лаунчер аналитики клиники** | [`DirectAnalyticsLauncher.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/analytics/DirectAnalyticsLauncher.tsx) | Диплинки `#analytics`, `#dashboard`, `#executive-studio` |
+| **Хост оверлея аналитики клиники** | [`WorkspaceStudioOverlayHost.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/appLayout/WorkspaceStudioOverlayHost.tsx) | Диплинки `#analytics`, `#dashboard`, `#executive-studio` (прежний `DirectAnalyticsLauncher.tsx` снесён) |
 
 ---
 
