@@ -87,8 +87,7 @@ describe("Warehouse Suite: Components Rendering (Part 1)", () => {
 				referenceDate="2026-10-07"
 			/>,
 		);
-		assert.ok(cleanHtml.includes("Запасы в норме: дефицита и просроченных партий нет"));
-		assert.equal(cleanHtml.includes("Всего позиций:"), false);
+		assert.equal(cleanHtml, "", "Healthy stock must render 0px noise (Mandate 8ba)");
 	});
 
 	it("WarehouseStockTable рендерит таблицу ТМЦ и остатки", () => {
@@ -178,6 +177,41 @@ describe("Warehouse Suite: Components Rendering (Part 1)", () => {
 		assert.equal(listEmptyHtml.includes("Склад пуст"), false);
 		assert.equal(listEmptyHtml.includes("Оприходовать накладную"), false);
 		assert.equal(listEmptyHtml.includes("В боевом режиме"), false);
+
+		const listNoNumHtml = renderToStaticMarkup(
+			<WaybillsListTable
+				waybills={[
+					{
+						id: "wb-no-num",
+						waybillNumber: "   ",
+						receiptDate: "2026-12-29",
+						supplier: { id: "s1", name: "ООО Тест", inn: "" },
+						warehouseName: "",
+						status: "draft",
+						items: [],
+						totals: {
+							totalPositions: 0,
+							totalQuantity: 0,
+							subtotalKopecks: 0,
+							totalVatKopecks: 0,
+							totalCostKopecks: 0,
+							subtotalRubles: 0,
+							totalVatRubles: 0,
+							totalCostRubles: 0,
+						},
+						receiverFullName: "",
+						receiverPosition: "",
+					},
+				]}
+				totalWaybillsCount={1}
+				selectedWaybillId={null}
+				isCreatingNew={false}
+				onSelectWaybill={() => {}}
+				onStartCreateNew={() => {}}
+			/>,
+		);
+		assert.ok(listNoNumHtml.includes("Без номера"));
+		assert.equal(listNoNumHtml.includes("№ "), false);
 
 		const suppliersEmptyHtml = renderToStaticMarkup(
 			<SupplySuppliersSection

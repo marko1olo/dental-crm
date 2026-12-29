@@ -524,6 +524,11 @@ describe("Wave 134: Treatment Consumables & 804n Inventory Linkage Engine", () =
 
 			const directReport = formatConsumablesWriteOffA4Report(directExec, { clinicName: "ООО «Денте»" });
 			assert.equal(formatFromSharedRoot(directExec, { clinicName: "ООО «Денте»" }), directReport);
+
+			const blankClinicReport = formatConsumablesWriteOffA4Report(directExec);
+			assert.ok(blankClinicReport.includes("Организация: ________________"));
+			assert.equal(blankClinicReport.includes("ООО «ДЕНТЕ»"), false);
+			assert.equal(blankClinicReport.includes("СТОМАТОЛОГИЧЕСКАЯ КЛИНИКА"), false);
 		});
 	});
 });

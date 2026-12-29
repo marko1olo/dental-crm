@@ -74,7 +74,7 @@ export function useHotFolderEmrDispatcher({
 			imageUrl: activeItem.imageUrl,
 			doctorName,
 			doctorSpecialty: "Врач-стоматолог терапевт-эндодонтист",
-			clinicName: "ООО «Денте Стоматология»",
+			clinicName: "",
 			status: "completed",
 			diagnosisIcd10: "K04.0",
 			diagnosticNotes: protocolNote,

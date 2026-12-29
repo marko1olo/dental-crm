@@ -71,13 +71,37 @@ const sampleDoc: ClinicalWriteoffDocument = {
 };
 
 describe("Commercial Clean Print Forms (Акт списания материалов, Накладная прихода, CSV)", () => {
-	it("generateMaterialWriteoffActHtml формирует понятный Акт списания материалов", () => {
+	it("generateMaterialWriteoffActHtml формирует понятный Акт списания материалов без фантомных ролей и должностей", () => {
 		const html = generateMaterialWriteoffActHtml(sampleDoc);
 		assert.ok(html.includes("АКТ СПИСАНИЯ МАТЕРИАЛОВ"));
 		assert.ok(html.includes("Иванов Иван Иванович"));
 		assert.ok(html.includes("Кузнецов М.С."));
 		assert.ok(html.includes("405.00"));
 		assert.ok(html.includes("Нанокомпозит светоотверждаемый"));
+
+		const bareDoc: ClinicalWriteoffDocument = {
+			...sampleDoc,
+			doctorFullName: "",
+			doctorSpecialty: "",
+			assistantFullName: "",
+			writtenOffByRole: "",
+			isQuickCarpuleWriteoff: true,
+			clinicInfo: {
+				...DEFAULT_CLINIC_LEGAL_INFO,
+				chiefDoctorFullName: "",
+				chiefDoctorPosition: "",
+				headNurseFullName: "",
+				headNursePosition: "",
+			},
+		};
+		const bareHtml = generateMaterialWriteoffActHtml(bareDoc);
+		assert.equal(bareHtml.includes("Старшая медицинская сестра"), false);
+		assert.equal(bareHtml.includes("Врач-стоматолог"), false);
+		assert.equal(bareHtml.includes("Заведующий кабинетом"), false);
+		assert.equal(bareHtml.includes("Главная медицинская сестра"), false);
+		assert.equal(bareHtml.includes("Главный врач"), false);
+		assert.equal(bareHtml.includes("________________ /"), false);
+		assert.equal(bareHtml.includes(" ()"), false);
 	});
 
 	it("generateMaterialWaybillHtml формирует понятную Накладную прихода и перемещения без фантомных складов и должностей", () => {
@@ -107,11 +131,32 @@ describe("Commercial Clean Print Forms (Акт списания материал
 		assert.equal(bareHtml.includes("________________ /"), false);
 	});
 
-	it("generateDisposalActHtml формирует канонический Акт списания материалов", () => {
+	it("generateDisposalActHtml формирует канонический Акт списания материалов без фантомных ролей", () => {
 		const html = generateDisposalActHtml(sampleDoc);
 		assert.ok(html.includes("АКТ СПИСАНИЯ МАТЕРИАЛОВ"));
 		assert.ok(html.includes("Нанокомпозит светоотверждаемый"));
 		assert.ok(html.includes("405.00"));
+
+		const bareDoc: ClinicalWriteoffDocument = {
+			...sampleDoc,
+			doctorFullName: "",
+			doctorSpecialty: "",
+			assistantFullName: "",
+			writtenOffByRole: "",
+			clinicInfo: {
+				...DEFAULT_CLINIC_LEGAL_INFO,
+				chiefDoctorFullName: "",
+				chiefDoctorPosition: "",
+				headNurseFullName: "",
+				headNursePosition: "",
+			},
+		};
+		const bareHtml = generateDisposalActHtml(bareDoc);
+		assert.equal(bareHtml.includes("Врач-стоматолог"), false);
+		assert.equal(bareHtml.includes("Заведующий отделением"), false);
+		assert.equal(bareHtml.includes("Главный врач"), false);
+		assert.equal(bareHtml.includes("________________ /"), false);
+		assert.ok(bareHtml.includes("<strong>Ответственное лицо:</strong> ________________"));
 	});
 
 	it("exportClinicalWriteoffToCsv формирует валидный CSV RFC 4180 с UTF-8 BOM", () => {

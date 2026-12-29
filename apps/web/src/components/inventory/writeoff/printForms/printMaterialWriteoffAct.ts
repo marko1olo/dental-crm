@@ -27,16 +27,20 @@ export function generateMaterialWriteoffActHtml(
 	const safeActNumber = escapeHtmlText(doc.actNumber);
 	const safeActDate = formatInventoryPrintDate(doc.actDate);
 	const safeCabinetName = escapeHtmlText(doc.cabinetNameRu);
-	const safeDoctorFullName = escapeHtmlText(doc.doctorFullName);
-	const safeDoctorSpecialty = escapeHtmlText(doc.doctorSpecialty);
+	const safeDoctorFullName = escapeHtmlText(doc.doctorFullName?.trim() || "");
+	const safeDoctorSpecialty = escapeHtmlText(doc.doctorSpecialty?.trim() || "");
 	const safePatientName = escapeHtmlText(doc.patientName);
 	const currentYear = escapeHtmlText(getInventoryClinicTodayYmd().slice(0, 4));
 	const safeWrittenByRole = escapeHtmlText(
-		doc.writtenOffByRole || (doc.isQuickCarpuleWriteoff ? (info.headNursePosition || "Старшая медицинская сестра") : (doc.doctorSpecialty || "Врач-стоматолог")),
+		doc.writtenOffByRole?.trim() ||
+			(doc.isQuickCarpuleWriteoff ? info.headNursePosition?.trim() : doc.doctorSpecialty?.trim()) ||
+			"",
 	);
-	const safeWrittenByName = escapeHtmlText(doc.assistantFullName || doc.doctorFullName || info.headNurseFullName);
-	const safeMolRole = escapeHtmlText(doc.doctorSpecialty || "Заведующий кабинетом");
-	const safeMolName = escapeHtmlText(doc.doctorFullName || info.chiefDoctorFullName);
+	const safeWrittenByName = escapeHtmlText(
+		doc.assistantFullName?.trim() || doc.doctorFullName?.trim() || info.headNurseFullName?.trim() || "",
+	);
+	const safeMolRole = escapeHtmlText(doc.doctorSpecialty?.trim() || info.chiefDoctorPosition?.trim() || "");
+	const safeMolName = escapeHtmlText(doc.doctorFullName?.trim() || info.chiefDoctorFullName?.trim() || "");
 
 	const rowsHtml = doc.lines.map((line, index) => {
 		const reasonDef = getDiscrepancyReason(line.discrepancyReasonCode);
@@ -74,7 +78,7 @@ export function generateMaterialWriteoffActHtml(
 	.signatures-row { display: flex; justify-content: space-between; margin-top: 24px; padding-top: 12px; border-top: 1px dashed #cbd5e1; font-size: 9pt; }
 </style></head><body>
 	<div class="header-flex">
-		<div><strong>Организация:</strong> ${safeClinicName}<br><strong>Подразделение:</strong> ${safeCabinetName}<br><strong>Врач:</strong> ${safeDoctorFullName} (${safeDoctorSpecialty})<br><strong>Пациент:</strong> ${safePatientName}</div>
+		<div><strong>Организация:</strong> ${safeClinicName}<br><strong>Подразделение:</strong> ${safeCabinetName}<br><strong>Врач:</strong> ${safeDoctorFullName || "________________"}${safeDoctorSpecialty ? ` (${safeDoctorSpecialty})` : ""}<br><strong>Пациент:</strong> ${safePatientName}</div>
 		<div style="text-align: right; font-size: 8.5pt; color: #475569;">${formatWriteoffClinicHeaderBlock(info)}<br><small style="color: #64748b;">(Акт списания материалов клиники)</small></div>
 	</div>
 	<div class="act-title">АКТ СПИСАНИЯ МАТЕРИАЛОВ № ${safeActNumber}</div>
@@ -93,8 +97,8 @@ export function generateMaterialWriteoffActHtml(
 				: "Списание произведено в соответствии с клиническими протоколами приёма и стандартами клиники."
 	}</p>
 	<div class="signatures-row">
-		<div><strong>СПИСАНИЕ ПРОИЗВЕЛ (ЕДИНОЛИЧНО):</strong><br>${safeWrittenByRole}<br>________________ / ${safeWrittenByName} /<br>«____» ________________ ${currentYear} г.</div>
-		<div><strong>МАТЕРИАЛЬНО ОТВЕТСТВЕННОЕ ЛИЦО:</strong><br>${safeMolRole}<br>________________ / ${safeMolName} /</div>
+		<div><strong>СПИСАНИЕ ПРОИЗВЕЛ (ЕДИНОЛИЧНО):</strong><br>${safeWrittenByRole ? `${safeWrittenByRole}<br>` : ""}________________${safeWrittenByName ? ` / ${safeWrittenByName} /` : ""}<br>«____» ________________ ${currentYear} г.</div>
+		<div><strong>МАТЕРИАЛЬНО ОТВЕТСТВЕННОЕ ЛИЦО:</strong><br>${safeMolRole ? `${safeMolRole}<br>` : ""}________________${safeMolName ? ` / ${safeMolName} /` : ""}</div>
 	</div>
 </body></html>`;
 }

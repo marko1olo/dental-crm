@@ -382,6 +382,34 @@ describe("Wave 121: Warehouse Purchase Order & Receipt Engine", () => {
 			assert.strictEqual(po.vatAmountKopecks, 0);
 			assert.strictEqual(po.status, "DRAFT");
 		});
+
+		it("uses em-dash instead of phantom item name when reorder suggestion omits itemName", () => {
+			const po = generatePurchaseOrderFromReorderSuggestions({
+				supplierId: "sup-anon",
+				supplierName: "Поставщик Тест",
+				suggestions: [
+					{
+						inventoryItemId: "item-unnamed",
+						itemName: "",
+						dailyUsage: 1,
+						leadTimeDemand: 3,
+						reorderPoint: 5,
+						available: 0,
+						stockQuantity: 0,
+						onOrderQuantity: 0,
+						coverDays: 7,
+						cover: 7,
+						suggestedQuantity: 12,
+						status: "URGENT_OUT_OF_STOCK",
+						estimatedStockDepletionDays: 0,
+						unitPriceKopecks: 1000,
+					},
+				],
+			});
+
+			assert.strictEqual(po.lines.length, 1);
+			assert.strictEqual(po.lines[0]?.itemName, "—");
+		});
 	});
 
 	// ─── 4. Warehouse Goods Receipt Lifecycle & Overdraft Protection ──────────────

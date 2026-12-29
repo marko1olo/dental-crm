@@ -387,10 +387,10 @@ export async function renderClinicalExportBlob({
 	measurements,
 	curvedCanals,
 	calibratedMmPerPx,
-	patientName = "Пациент клиники",
+	patientName = "",
 	patientAge,
 	patientBirthDate,
-	toothFdi = "14",
+	toothFdi = "",
 	modalityLabel = "IO-СЕНСОР (ВНУТРИРОТОВОЙ СЕНСОР)",
 	studyDate,
 	clinicName = "DENTE CLINIC • ЦЕНТР СТОМАТОЛОГИИ",
@@ -457,10 +457,17 @@ export async function renderClinicalExportBlob({
 	ctx.textBaseline = "top";
 	ctx.fillText(clinicName, stampX + stampPad, stampY + stampPad);
 
+	const trimmedPatientName = patientName.trim();
+	const patientLine = [trimmedPatientName, formattedAge !== "—" ? formattedAge : ""]
+		.filter(Boolean)
+		.join(" • ") || "—";
+	const trimmedToothFdi = toothFdi.trim();
+	const toothLabel = trimmedToothFdi ? `#${trimmedToothFdi}` : "—";
+
 	ctx.fillStyle = "#f8fafc";
 	ctx.font = "bold 14px sans-serif";
 	ctx.fillText(
-		`${patientName} • ${formattedAge}`,
+		patientLine,
 		stampX + stampPad,
 		stampY + stampPad + 20,
 	);
@@ -468,7 +475,7 @@ export async function renderClinicalExportBlob({
 	ctx.fillStyle = "#94a3b8";
 	ctx.font = "11px monospace";
 	ctx.fillText(
-		`Д.Р.: ${formattedBirthDate} | Зуб FDI: #${toothFdi}`,
+		`Д.Р.: ${formattedBirthDate} | Зуб FDI: ${toothLabel}`,
 		stampX + stampPad,
 		stampY + stampPad + 40,
 	);

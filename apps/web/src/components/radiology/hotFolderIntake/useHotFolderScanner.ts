@@ -72,7 +72,7 @@ export function useHotFolderScanner({
 
 			const lowerName = file.name.toLowerCase();
 			let modality: "intraoral_rvg" | "optg_panoramic" | "cbct_3d" | "bitewing" = "intraoral_rvg";
-			let detectedTeeth = ["16"];
+			let detectedTeeth: string[] = [];
 
 			if (lowerName.includes("optg") || lowerName.includes("panoramic")) {
 				modality = "optg_panoramic";

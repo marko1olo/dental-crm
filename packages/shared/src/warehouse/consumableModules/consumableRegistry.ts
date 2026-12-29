@@ -57,7 +57,7 @@ export interface ConsumablesA4ReportMeta {
 export function formatConsumablesWriteOffA4Report(
 	result: ConsumableDeductionResult, meta?: ConsumablesA4ReportMeta,
 ): string {
-	const clinic = meta?.clinicName ?? "ООО «ДЕНТЕ» СТОМАТОЛОГИЧЕСКАЯ КЛИНИКА";
+	const clinic = meta?.clinicName?.trim() || "________________";
 	const patient = meta?.patientFullName ?? `Пациент ID: ${result.patientId}`;
 	const doctor = meta?.doctorFullName ?? `Врач ID: ${result.doctorId}`;
 	const date = meta?.visitDate ?? getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE);

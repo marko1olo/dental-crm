@@ -344,7 +344,7 @@ export function exportDirectRvgImageOrDicom({
 			dicomBytes = createDicomSecondaryCaptureFile(canvas, {
 				patientId: patientId || "PAT-001",
 				patientFullName: patientName || "UNKNOWN^PATIENT",
-				clinicName: "ООО «Денте Стоматология»",
+				clinicName: "",
 				doctorFullName: doctorName?.trim() || "",
 				modality: "IO",
 				toothCode: selectedTeeth.join(", "),

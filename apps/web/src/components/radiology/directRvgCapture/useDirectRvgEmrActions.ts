@@ -76,7 +76,7 @@ export function useDirectRvgEmrActions({
 				imageUrl: capturedImage,
 				doctorName,
 				doctorSpecialty: "Врач-стоматолог терапевт-эндодонтист",
-				clinicName: "ООО «Денте Стоматология»",
+				clinicName: "",
 				status: "completed",
 				diagnosisIcd10: "K04.0",
 				diagnosticNotes: clinicalNotes,

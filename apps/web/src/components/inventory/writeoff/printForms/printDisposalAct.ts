@@ -25,13 +25,15 @@ export function generateDisposalActHtml(
 	const totals = doc.totals;
 	const safeClinicName = escapeHtmlText(info.clinicNameRu || "Наименование клиники не указано");
 	const safeCabinetName = escapeHtmlText(doc.cabinetNameRu);
-	const safeResponsible = escapeHtmlText(doc.doctorFullName || info.chiefDoctorFullName);
+	const safeResponsible = escapeHtmlText(doc.doctorFullName?.trim() || info.chiefDoctorFullName?.trim() || "");
 	const safeActNumber = escapeHtmlText(doc.actNumber);
 	const safeActDate = formatInventoryPrintDate(doc.actDate);
 	const currentYear = escapeHtmlText(getInventoryClinicTodayYmd().slice(0, 4));
-	const safeWrittenByRole = escapeHtmlText(doc.writtenOffByRole || doc.doctorSpecialty || "Врач-стоматолог");
-	const safeWrittenByName = escapeHtmlText(doc.assistantFullName || doc.doctorFullName || info.headNurseFullName);
-	const safeMolRole = escapeHtmlText(doc.doctorSpecialty || info.chiefDoctorPosition || "Заведующий отделением");
+	const safeWrittenByRole = escapeHtmlText(doc.writtenOffByRole?.trim() || doc.doctorSpecialty?.trim() || "");
+	const safeWrittenByName = escapeHtmlText(
+		doc.assistantFullName?.trim() || doc.doctorFullName?.trim() || info.headNurseFullName?.trim() || "",
+	);
+	const safeMolRole = escapeHtmlText(doc.doctorSpecialty?.trim() || info.chiefDoctorPosition?.trim() || "");
 
 	const rowsHtml = doc.lines.map((line, index) => {
 		const unitRub = kopecksToRubles(line.unitCostKopecks);
@@ -65,7 +67,7 @@ export function generateDisposalActHtml(
 	.signatures-row { display: flex; justify-content: space-between; margin-top: 24px; padding-top: 12px; border-top: 1px dashed #cbd5e1; font-size: 9pt; }
 </style></head><body>
 	<div class="header-flex">
-		<div><strong>Организация:</strong> ${safeClinicName}<br><strong>Подразделение:</strong> ${safeCabinetName}<br><strong>Ответственное лицо:</strong> ${safeResponsible}</div>
+		<div><strong>Организация:</strong> ${safeClinicName}<br><strong>Подразделение:</strong> ${safeCabinetName}<br><strong>Ответственное лицо:</strong> ${safeResponsible || "________________"}</div>
 		<div style="text-align: right; font-size: 8.5pt; color: #475569;">${formatWriteoffClinicHeaderBlock(info)}<br><small style="color: #64748b;">(Акт списания материалов клиники)</small></div>
 	</div>
 	<div class="act-title">АКТ СПИСАНИЯ МАТЕРИАЛОВ № ${safeActNumber}</div>
@@ -79,8 +81,8 @@ export function generateDisposalActHtml(
 	</table>
 	<p style="margin: 8px 0; font-size: 8.5pt; color: #334155;">Всего к списанию ${doc.lines.length} наим. на сумму ${totals.totalCostRubles.toFixed(2)} ₽ (${escapeHtmlText(totals.totalCostFormatted)}).</p>
 	<div class="signatures-row">
-		<div><strong>Списание произведено единолично:</strong><br>${safeWrittenByRole}<br>________________ / ${safeWrittenByName} /<br>«____» ________________ ${currentYear} г.</div>
-		<div><strong>Согласовано (МОЛ):</strong><br>${safeMolRole}<br>________________ / ${safeResponsible} /</div>
+		<div><strong>Списание произведено единолично:</strong><br>${safeWrittenByRole ? `${safeWrittenByRole}<br>` : ""}________________${safeWrittenByName ? ` / ${safeWrittenByName} /` : ""}<br>«____» ________________ ${currentYear} г.</div>
+		<div><strong>Согласовано (МОЛ):</strong><br>${safeMolRole ? `${safeMolRole}<br>` : ""}________________${safeResponsible ? ` / ${safeResponsible} /` : ""}</div>
 	</div>
 </body></html>`;
 }

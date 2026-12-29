@@ -190,7 +190,7 @@ export function generatePurchaseOrderFromReorderSuggestions(
 				? crypto.randomUUID()
 				: `line-${orderId}-${lineIdx++}`;
 		const itemId = suggestion.inventoryItemId ?? `item-${lineIdx}`;
-		const itemName = suggestion.itemName ?? "Расходный стоматологический материал";
+		const itemName = suggestion.itemName?.trim() || "—";
 		const orderedQuantity = suggestion.suggestedQuantity;
 		const unitPriceKopecks = suggestion.unitPriceKopecks ?? 0;
 		const vatRate = defaultVat;

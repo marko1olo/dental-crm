@@ -23,7 +23,9 @@ describe("Helium-188: Zero prod hardcodes and delivery response validation", () 
 		assert.equal(DEFAULT_CLINIC_LEGAL_INFO.kpp, "");
 		assert.equal(DEFAULT_CLINIC_LEGAL_INFO.okpoCode, "");
 		assert.equal(DEFAULT_CLINIC_LEGAL_INFO.chiefDoctorFullName, "");
+		assert.equal(DEFAULT_CLINIC_LEGAL_INFO.chiefDoctorPosition, "");
 		assert.equal(DEFAULT_CLINIC_LEGAL_INFO.headNurseFullName, "");
+		assert.equal(DEFAULT_CLINIC_LEGAL_INFO.headNursePosition, "");
 		assert.deepEqual(getCanonicalDentalSuppliers(), []);
 
 		enableDemoShowcaseMode();

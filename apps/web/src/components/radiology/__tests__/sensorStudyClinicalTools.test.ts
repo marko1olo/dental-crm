@@ -276,5 +276,58 @@ describe('SensorStudy Clinical Tools, Multi-Brand Hardware & Gauss Lesion Engine
       calibratedMmPerPx: 0.035,
     });
     assert.equal(nullExport, null, 'renderClinicalExportBlob must return null on empty image');
+
+    const drawnTexts: string[] = [];
+    const savedDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'document');
+    const exportCanvasCtx = {
+      save: () => {},
+      restore: () => {},
+      drawImage: () => {},
+      beginPath: () => {},
+      rect: () => {},
+      moveTo: () => {},
+      lineTo: () => {},
+      stroke: () => {},
+      fill: () => {},
+      fillText: (text: string) => { drawnTexts.push(text); },
+      strokeStyle: '',
+      fillStyle: '',
+      lineWidth: 1,
+      font: '',
+      textAlign: 'left',
+      textBaseline: 'alphabetic',
+    };
+    const fakeDocument = {
+      createElement: () => ({
+        width: 0,
+        height: 0,
+        getContext: () => exportCanvasCtx,
+        toBlob: (cb: (b: Blob | null) => void) => cb(new Blob(['ok'], { type: 'image/png' })),
+      }),
+    };
+    Object.defineProperty(globalThis, 'document', {
+      value: fakeDocument,
+      configurable: true,
+      writable: true,
+    });
+    try {
+      const blob = await renderClinicalExportBlob({
+        rawImage: { width: 640, height: 480 } as HTMLImageElement,
+        filteredCanvas: null,
+        measurements: [],
+        curvedCanals: [],
+        calibratedMmPerPx: 0.035,
+      });
+      assert.ok(blob instanceof Blob);
+      assert.equal(drawnTexts.some((t) => t.includes('Пациент клиники')), false);
+      assert.equal(drawnTexts.some((t) => t.includes('#14')), false);
+      assert.ok(drawnTexts.some((t) => t.includes('Зуб FDI: —')));
+    } finally {
+      if (savedDescriptor) {
+        Object.defineProperty(globalThis, 'document', savedDescriptor);
+      } else {
+        Reflect.deleteProperty(globalThis, 'document');
+      }
+    }
   });
 });

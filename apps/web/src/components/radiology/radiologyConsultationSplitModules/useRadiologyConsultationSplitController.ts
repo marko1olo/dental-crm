@@ -40,7 +40,7 @@ import { useRadiologyExportConsultationController } from "./useRadiologyExportCo
 export function useRadiologyConsultationSplitController(props: RadiologyConsultationSplitProps) {
 	const isDemo = isDemoShowcaseMode();
 	const {
-		patientName = isDemo ? "Чухрова Лариса" : "Пациент клиники",
+		patientName = isDemo ? "Чухрова Лариса" : "",
 		patientCardNumber = isDemo ? "20190621_101042" : "—",
 		patientAge = isDemo ? "58Y" : "",
 		patientGender,

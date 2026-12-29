@@ -21,9 +21,9 @@ export const EMPTY_CLINIC_LEGAL_INFO: ClinicLegalInfo = {
 	kpp: "",
 	addressRu: "",
 	chiefDoctorFullName: "",
-	chiefDoctorPosition: "Главный врач",
+	chiefDoctorPosition: "",
 	headNurseFullName: "",
-	headNursePosition: "Главная медицинская сестра",
+	headNursePosition: "",
 };
 
 const DEMO_CLINIC_LEGAL_INFO: ClinicLegalInfo = {

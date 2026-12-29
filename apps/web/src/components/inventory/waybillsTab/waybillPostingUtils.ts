@@ -9,7 +9,6 @@ import { clientLogger } from "../../../services/logging/clientLogger.js";
 import { showToast } from "../../GlobalToast.js";
 import type { AcceptanceWaybillDocument } from "../acceptanceWaybillsEngine.js";
 import { reconcileOverdraftOnReceipt } from "../acceptanceWaybillsEngine.js";
-import { getInventoryClinicTodayYmd } from "../clinicDateHelpers.js";
 
 export function reconcileOverdraftForWaybill(
 	items: AcceptanceWaybillDocument["items"],
@@ -65,16 +64,20 @@ export async function postWaybillToApi(waybill: AcceptanceWaybillDocument, organ
 			waybillNumber: waybill.waybillNumber,
 			receiptDate: waybill.receiptDate,
 			...(isEmptyWarehouse ? {} : { warehouseName: waybill.warehouseName.trim() }),
-			items: waybill.items.map((it) => ({
-				...(it.inventoryItemId ? { inventoryItemId: it.inventoryItemId } : {}),
-				name: it.name,
-				unit: it.unit || "шт",
-				batchNumber: it.batchNumber || `LOT-${getInventoryClinicTodayYmd().slice(0, 4)}`,
-				expirationDate: it.expirationDate || "2029-12-31",
-				quantity: Number(it.quantity) || 1,
-				purchasePricePerUnit: it.unitPriceKopecks ? kopecksToRubles(it.unitPriceKopecks) : 0,
-				...(it.unitPriceKopecks !== undefined ? { purchasePriceKopecks: it.unitPriceKopecks } : {}),
-			})),
+			items: waybill.items.map((it) => {
+				const trimmedBatchNumber = it.batchNumber?.trim() ?? "";
+				const trimmedExpirationDate = it.expirationDate?.trim() ?? "";
+				return {
+					...(it.inventoryItemId ? { inventoryItemId: it.inventoryItemId } : {}),
+					name: it.name,
+					unit: it.unit || "шт",
+					...(trimmedBatchNumber ? { batchNumber: trimmedBatchNumber } : {}),
+					...(trimmedExpirationDate ? { expirationDate: trimmedExpirationDate } : {}),
+					quantity: Number(it.quantity) || 1,
+					purchasePricePerUnit: it.unitPriceKopecks ? kopecksToRubles(it.unitPriceKopecks) : 0,
+					...(it.unitPriceKopecks !== undefined ? { purchasePriceKopecks: it.unitPriceKopecks } : {}),
+				};
+			}),
 		};
 		const res = await fetch(`/api/inventory/${organizationId}/acceptance-waybill`, {
 			method: "POST",

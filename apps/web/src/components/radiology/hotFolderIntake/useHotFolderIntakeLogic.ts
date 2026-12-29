@@ -41,7 +41,7 @@ export function useHotFolderIntakeLogic({
 	// Selected Teeth in FDI formula (auto-binds to open tooth in visit formula if present)
 	const [selectedTeeth, setSelectedTeeth] = useState<string[]>(() => {
 		if (detectedOpenVisitTooth) return [detectedOpenVisitTooth];
-		return ["16"];
+		return [];
 	});
 
 	// Scanner Sub-hook
