@@ -16,23 +16,33 @@ import type { CbctVoxelVolume, Point3D } from "../../cbctMprMath";
 import {
 	DEFAULT_COMPARE_BONE_THRESHOLD_HU,
 	applyTransformToPoint,
-	computeRigidRegistrationIcp,
 	computeSignedDistanceMapSlice,
 	createIdentityMatrix4x4,
 	evaluateCompareOverlap,
-	evaluateVolumeCompareChecks,
 	invertRigidMatrix4x4,
-	refineVolumeRegistrationNccHuber,
-	sampleBoneSurfacePoints,
 	type CompareOverlapResult,
 	type CompareSlice2D,
 	type IcpRegistrationResult,
+	type MandibleKinematicsResult,
 	type RigidMatrix4x4,
 	type SignedDistanceMapSliceResult,
 	type VolumeCompareCheckWarning,
 	type VolumeCompareMeta,
 	type VolumetricRefineResult,
 } from "../cbctVolumeCompare";
+import {
+	computeJawShiftLooKabsch,
+	evaluateCompareStudyChecks,
+	filterStableSkullBonePoints,
+	selectJawBonePoints,
+	type CompareRegistrationRegion,
+	type JawRegionLandmarks,
+} from "./math/cbctCompareChecksAndJawShift";
+import {
+	refineWithPointToPlaneAndHuberNcc,
+	type CompareRegistrationMethod,
+	type SurfaceCloudWithNormals,
+} from "./math/cbctPointToPlaneAndHuberNcc";
 
 export type CompareViewMode = "overlay" | "wipe" | "side_by_side" | "flicker";
 export type CompareRegistrationState = "idle" | "running" | "done" | "aborted" | "error";
@@ -77,6 +87,9 @@ export interface CompareRegistrationOutput {
 	readonly checks: readonly VolumeCompareCheckWarning[];
 	readonly icp: IcpRegistrationResult | null;
 	readonly volumetric: VolumetricRefineResult | null;
+	readonly registrationMethod?: CompareRegistrationMethod | undefined;
+	readonly registrationRegion?: CompareRegistrationRegion | undefined;
+	readonly jawShift?: MandibleKinematicsResult | null | undefined;
 	readonly warningRu: string | null;
 }
 
@@ -181,13 +194,18 @@ export interface RunCompareRegistrationParams {
 	readonly afterMeta?: CompareStudyMetaOverride | null | undefined;
 	readonly boneThresholdHu?: number | undefined;
 	readonly skipVolumetricRefine?: boolean | undefined;
+	readonly registrationRegion?: CompareRegistrationRegion | undefined;
+	readonly beforeLandmarks?: JawRegionLandmarks | null | undefined;
+	readonly afterLandmarks?: JawRegionLandmarks | null | undefined;
 	readonly signal?: AbortSignal | undefined;
 	readonly onProgress?: ((snapshot: CompareProgressSnapshot) => void) | undefined;
 	readonly yieldBetweenSteps?: boolean | undefined;
 }
 
 /**
- * Запускает реальное жёсткое совмещение двух 3D-объёмов КЛКТ (ICP + NCC/Huber доводка + проверка перекрытия).
+ * Запускает реальное жёсткое совмещение двух 3D-объёмов КЛКТ
+ * (Point-to-Plane ICP с убывающим порогом `6.0 -> 1.5 мм` + аффинно-инвариантная доводка NCC/Huber
+ * + проверка перекрытия и опциональный расчёт сдвига нижней челюсти LOO-Kabsch).
  * На каждом шаге проверяет `AbortSignal` и считает реальное оставшееся время по `performance.now()`.
  */
 export async function runCompareRegistrationPipeline(
@@ -200,6 +218,9 @@ export async function runCompareRegistrationPipeline(
 		afterMeta,
 		boneThresholdHu = DEFAULT_COMPARE_BONE_THRESHOLD_HU,
 		skipVolumetricRefine = false,
+		registrationRegion = "skull",
+		beforeLandmarks,
+		afterLandmarks,
 		signal,
 		onProgress,
 		yieldBetweenSteps = true,
@@ -227,7 +248,7 @@ export async function runCompareRegistrationPipeline(
 		}
 	};
 
-	const checks = evaluateVolumeCompareChecks(
+	const checks = evaluateCompareStudyChecks(
 		extractVolumeCompareMeta(beforeVolume, beforeMeta),
 		extractVolumeCompareMeta(afterVolume, afterMeta),
 	);
@@ -240,72 +261,85 @@ export async function runCompareRegistrationPipeline(
 	await maybeYield();
 	if (signal?.aborted) return buildAbortedOutput(checks);
 
-	report(2, 25, "Выделяем костную поверхность первой КТ");
-	const fixedPts = sampleBoneSurfacePoints(beforeVolume, boneThresholdHu);
-	await maybeYield();
-	if (signal?.aborted) return buildAbortedOutput(checks);
+	const regionWarnings: string[] = [];
+	const filterSurface = (cloud: SurfaceCloudWithNormals, role: "fixed" | "moving"): SurfaceCloudWithNormals | null => {
+		const lm = role === "fixed" ? beforeLandmarks : afterLandmarks;
+		if (!lm) return cloud;
+		if (registrationRegion === "skull") {
+			return filterStableSkullBonePoints(cloud, lm);
+		}
+		const sel = selectJawBonePoints(cloud, registrationRegion, lm, { minNonToothPoints: 80 });
+		if (!sel.ok) {
+			if (sel.warningRu) regionWarnings.push(sel.warningRu);
+			return null;
+		}
+		return sel.cloud;
+	};
 
-	report(3, 42, "Выделяем костную поверхность второй КТ");
-	const movingPts = sampleBoneSurfacePoints(afterVolume, boneThresholdHu);
+	const hasLandmarks = Boolean(beforeLandmarks || afterLandmarks);
+	const refined = refineWithPointToPlaneAndHuberNcc(beforeVolume, afterVolume, {
+		boneThresholdHu,
+		maxVolumetricSamples: 2500,
+		skipVolumetricRefine,
+		signal,
+		...(hasLandmarks ? { filterSurface } : {}),
+		onStep: (stage) => {
+			if (stage === "surface_fixed") {
+				report(2, 25, "Выделяем костную поверхность первой КТ");
+			} else if (stage === "surface_moving") {
+				report(3, 42, "Выделяем костную поверхность второй КТ");
+			} else if (stage === "icp") {
+				report(4, 65, "Совмещаем снимки по костям черепа");
+			} else if (stage === "volumetric") {
+				report(5, 84, "Уточняем совмещение по плотности кости");
+			}
+		},
+	});
 	await maybeYield();
-	if (signal?.aborted) return buildAbortedOutput(checks);
-
-	report(4, 65, "Совмещаем снимки по костям черепа");
-	const icp = computeRigidRegistrationIcp(fixedPts, movingPts, { signal });
-	if (signal?.aborted || icp.aborted) {
-		return buildAbortedOutput(checks, icp);
+	if (signal?.aborted || refined.aborted) {
+		return buildAbortedOutput(checks, refined.icp);
 	}
-	await maybeYield();
-	if (signal?.aborted) return buildAbortedOutput(checks, icp);
 
-	if (!icp.ok) {
+	if (!refined.ok) {
+		const failWarnings = [...regionWarnings];
+		if (refined.warningRu && !failWarnings.includes(refined.warningRu)) {
+			failWarnings.push(refined.warningRu);
+		}
 		return {
 			ok: false,
 			aborted: false,
-			transform4x4: icp.transform4x4,
+			transform4x4: refined.transform4x4,
 			rmseMm: null,
 			meanErrorMm: null,
-			inlierCount: icp.inlierCount,
-			rotationDeg: icp.rotationDeg,
-			translationMm: icp.translationMm,
+			inlierCount: refined.inlierCount,
+			rotationDeg: refined.rotationDeg,
+			translationMm: refined.translationMm,
 			nccAfter: null,
 			improvedByVolumetric: false,
 			overlap: null,
 			checks,
-			icp,
-			volumetric: null,
-			warningRu: icp.warningRu ?? "Не удалось совместить две КТ. Проверьте перекрытие областей.",
+			icp: refined.icp,
+			volumetric: refined.volumetric,
+			registrationMethod: refined.registrationMethod,
+			registrationRegion,
+			jawShift: null,
+			warningRu: failWarnings.length > 0
+				? failWarnings.join(" ")
+				: "Не удалось совместить две КТ. Проверьте перекрытие областей.",
 		};
 	}
 
-	let bestTransform: RigidMatrix4x4 = icp.transform4x4;
-	let volumetric: VolumetricRefineResult | null = null;
-	let improvedByVolumetric = false;
-
-	if (!skipVolumetricRefine) {
-		report(5, 84, "Уточняем совмещение по плотности кости");
-		volumetric = refineVolumeRegistrationNccHuber(beforeVolume, afterVolume, {
-			initialTransform: icp.transform4x4,
-			boneThresholdHu,
-			maxSamples: 2000,
-			pyramidLevelsMm: [4.0, 1.5, 0.8],
-			signal,
-		});
-		if (signal?.aborted || volumetric.aborted) {
-			return buildAbortedOutput(checks, icp);
-		}
-		if (volumetric.ok && volumetric.improved) {
-			bestTransform = volumetric.transform4x4;
-			improvedByVolumetric = true;
-		}
-		await maybeYield();
-		if (signal?.aborted) return buildAbortedOutput(checks, icp);
-	}
-
 	report(totalSteps, 96, "Оцениваем перекрытие двух КТ");
-	const overlap = evaluateCompareOverlap(beforeVolume, afterVolume, bestTransform, {
+	const overlap = evaluateCompareOverlap(beforeVolume, afterVolume, refined.transform4x4, {
 		boneThresholdHu,
 	});
+	const jawShift: MandibleKinematicsResult | null =
+		beforeLandmarks && afterLandmarks
+			? computeJawShiftLooKabsch(beforeLandmarks, afterLandmarks, {
+					alignmentTransform: refined.transform4x4,
+					region: registrationRegion,
+				})
+			: null;
 	const elapsedMs = Math.max(0, nowMs() - tStart);
 	onProgress?.({
 		state: "done",
@@ -317,25 +351,31 @@ export async function runCompareRegistrationPipeline(
 		elapsedMs,
 	});
 
-	const warnings: string[] = [];
-	if (icp.warningRu) warnings.push(icp.warningRu);
+	const warnings: string[] = [...regionWarnings];
+	if (refined.warningRu) warnings.push(refined.warningRu);
 	if (overlap.warningRu) warnings.push(overlap.warningRu);
+	if (jawShift?.warningRu) warnings.push(jawShift.warningRu);
 
 	return {
 		ok: true,
 		aborted: false,
-		transform4x4: bestTransform,
-		rmseMm: Number.isFinite(icp.rmseMm) ? icp.rmseMm : null,
-		meanErrorMm: Number.isFinite(icp.meanErrorMm) ? icp.meanErrorMm : null,
-		inlierCount: icp.inlierCount,
-		rotationDeg: improvedByVolumetric && volumetric ? volumetric.rotationDeg : icp.rotationDeg,
-		translationMm: improvedByVolumetric && volumetric ? volumetric.translationMm : icp.translationMm,
-		nccAfter: volumetric && Number.isFinite(volumetric.nccAfter) ? volumetric.nccAfter : null,
-		improvedByVolumetric,
+		transform4x4: refined.transform4x4,
+		rmseMm: refined.residualRmseMm,
+		meanErrorMm: Number.isFinite(refined.icp.meanErrorMm) ? refined.icp.meanErrorMm : null,
+		inlierCount: refined.inlierCount,
+		rotationDeg: refined.rotationDeg,
+		translationMm: refined.translationMm,
+		nccAfter: refined.volumetric && Number.isFinite(refined.volumetric.nccAfter)
+			? refined.volumetric.nccAfter
+			: null,
+		improvedByVolumetric: refined.improvedByVolumetric,
 		overlap,
 		checks,
-		icp,
-		volumetric,
+		icp: refined.icp,
+		volumetric: refined.volumetric,
+		registrationMethod: refined.registrationMethod,
+		registrationRegion,
+		jawShift,
 		warningRu: warnings.length > 0 ? warnings.join(" ") : null,
 	};
 }
