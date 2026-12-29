@@ -32,8 +32,13 @@ export function WorkspaceTopBarStatusAndSearch({
 	const branchContext = useActiveBranchContext();
 	const hasBranchSelector = !branchContext.isSoloDoctor && branchContext.branches.length > 1;
 	const displayClinicName = formatDisplayClinicName(clinicName);
+	const rawShortClinicName = displayClinicName
+		.replace(/^Автономный кабинет врача\s*/i, t("nav.topbarCabinetShortPrefix"))
+		.trim();
 	const shortClinicName =
-		displayClinicName.replace(/^Автономный кабинет врача\s*/i, t("nav.topbarCabinetShortPrefix")) || "DENTE";
+		rawShortClinicName && rawShortClinicName !== t("nav.topbarCabinetShortPrefix").trim()
+			? rawShortClinicName
+			: displayClinicName;
 	const visibleClinicName = isCompactTitle ? shortClinicName : displayClinicName;
 
 	return (

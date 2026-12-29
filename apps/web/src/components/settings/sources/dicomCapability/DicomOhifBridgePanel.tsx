@@ -11,6 +11,21 @@ import { DenteButton, DenteInput } from "../../../ui";
 import { DicomServerConfigPanel } from "./DicomServerConfigPanel";
 import type { DicomOhifBridgePanelProps, TextInputChangeEvent } from "./types";
 
+export function resolveDicomBridgeEndpointUrl(cfg: {
+	readonly endpointUrl?: string | undefined;
+	readonly host: string;
+	readonly port?: number | undefined;
+}): string {
+	const explicit = cfg.endpointUrl?.trim() ?? "";
+	if (explicit) return explicit;
+	const trimmedHost = cfg.host.trim();
+	if (!trimmedHost) return "";
+	if (typeof cfg.port !== "number" || !Number.isInteger(cfg.port) || cfg.port < 1 || cfg.port > 65535) {
+		return "";
+	}
+	return `http://${trimmedHost}:${cfg.port}/dicom-web`;
+}
+
 export function DicomOhifBridgePanel({
 	dicomViewerLaunchManifest,
 	dicomViewerLaunchModeLabels = {},
@@ -201,9 +216,7 @@ export function DicomOhifBridgePanel({
 					<div style={{ marginTop: 12 }}>
 						<DicomServerConfigPanel
 							onSaveConfig={(cfg) => {
-								const explicit = cfg.endpointUrl?.trim() ?? "";
-								const trimmedHost = cfg.host.trim();
-								const nextEndpoint = explicit || (trimmedHost ? `http://${trimmedHost}:${cfg.port || 8042}/dicom-web` : "");
+								const nextEndpoint = resolveDicomBridgeEndpointUrl(cfg);
 								if (nextEndpoint) {
 									setDicomWebEndpointUrl(nextEndpoint);
 									void checkDicomWebConnector();

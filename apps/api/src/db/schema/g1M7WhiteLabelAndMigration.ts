@@ -1,3 +1,7 @@
+import {
+	DEFAULT_CLINIC_MOBILE_APP_BACKGROUND_COLOR,
+	DEFAULT_CLINIC_MOBILE_APP_THEME_COLOR,
+} from "@dental/shared";
 import { sql } from "drizzle-orm";
 import {
 	bigint,
@@ -27,8 +31,8 @@ export const clinicMobileApps = pgTable(
 		clinicSlug: text("clinic_slug").notNull(),
 		appName: text("app_name").notNull(),
 		shortName: text("short_name").notNull(),
-		themeColor: text("theme_color").notNull().default("#0D9488"),
-		backgroundColor: text("background_color").notNull().default("#F8FAFC"),
+		themeColor: text("theme_color").notNull().default(DEFAULT_CLINIC_MOBILE_APP_THEME_COLOR),
+		backgroundColor: text("background_color").notNull().default(DEFAULT_CLINIC_MOBILE_APP_BACKGROUND_COLOR),
 		iconSourceStorageKey: text("icon_source_storage_key"),
 		iconsGeneratedAt: timestamp("icons_generated_at", { withTimezone: true }),
 		manifestVersion: integer("manifest_version").notNull().default(1),

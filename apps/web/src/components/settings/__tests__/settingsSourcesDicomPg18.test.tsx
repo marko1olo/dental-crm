@@ -14,6 +14,7 @@ import {
 	evaluatePacsPingOutcome,
 	resolveInitialPacsStatus,
 } from "../sources/dicomCapability/DicomServerConfigPanel";
+import { resolveDicomBridgeEndpointUrl } from "../sources/dicomCapability/DicomOhifBridgePanel";
 
 describe("MINE-18: SettingsSourcesTab PG18 clinic_settings_v2 DICOMweb persistence", () => {
 	it("1. Registers all 4 DICOMweb/PACS keys in canonical @dental/shared SETTINGS_REGISTRY with instant_optimistic PG18 saveMode", () => {
@@ -81,6 +82,29 @@ describe("MINE-18: SettingsSourcesTab PG18 clinic_settings_v2 DICOMweb persisten
 				aeTitle: "PACS_A",
 			}),
 			"",
+		);
+		assert.equal(
+			resolveDicomBridgeEndpointUrl({
+				host: "10.0.0.5",
+				port: 0,
+			}),
+			"",
+			"DicomOhifBridgePanel must never resurrect port 8042 when port is empty/zero",
+		);
+		assert.equal(
+			resolveDicomBridgeEndpointUrl({
+				host: "10.0.0.5",
+				port: undefined,
+			}),
+			"",
+			"DicomOhifBridgePanel must never resurrect port 8042 when port is omitted",
+		);
+		assert.equal(
+			resolveDicomBridgeEndpointUrl({
+				host: "10.0.0.5",
+				port: 4242,
+			}),
+			"http://10.0.0.5:4242/dicom-web",
 		);
 
 		// Clearing AE title must persist "" and must NEVER resurrect "DENTE_PACS"

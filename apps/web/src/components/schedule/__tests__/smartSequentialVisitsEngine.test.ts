@@ -1,6 +1,7 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
 import {
+  createSmartSequentialAppointment,
   detectRecommendedProtocol,
   findSmartNextStageSlot,
   formatDateIso,
@@ -8,6 +9,8 @@ import {
   SMART_CLINICAL_PROTOCOLS,
   type SmartClinicalProtocolKey,
 } from "../smartSequentialVisitsEngine";
+import { UNSCOPED_OFFLINE_ORG_SCOPE } from "../../../lib/orgScope";
+import { clearInMemoryStorageCache } from "../../../lib/safeLocalStorage";
 import type { Appointment } from "@dental/shared";
 
 test("SMART PROTOCOLS: Definition and Intervals", () => {
@@ -169,5 +172,78 @@ test("SMART PROTOCOLS: Sunday skipping automatically selects alternative working
   assert.notEqual(result.targetDate, "2026-08-09");
   assert.equal(result.targetDate, "2026-08-10");
   assert.equal(result.isAlternativeTime, true);
+});
+
+test("SMART PROTOCOLS: createSmartSequentialAppointment resolves active orgScope instead of org-default on org switch", async () => {
+  const prevStorage = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  const prevFetch = globalThis.fetch;
+  const storageMap = new Map<string, string>();
+  Object.defineProperty(globalThis, "localStorage", {
+    value: {
+      getItem: (k: string) => storageMap.get(k) ?? null,
+      setItem: (k: string, v: string) => { storageMap.set(k, v); },
+      removeItem: (k: string) => { storageMap.delete(k); },
+      clear: () => { storageMap.clear(); },
+      key: (i: number) => [...storageMap.keys()][i] ?? null,
+      get length() { return storageMap.size; },
+    },
+    configurable: true,
+  });
+
+  globalThis.fetch = Object.assign(
+    async (): Promise<Response> =>
+      new Response(
+        JSON.stringify({
+          appointment: {
+            id: "appt-no-org-1",
+            startsAt: "2026-08-08T07:00:00.000Z",
+            endsAt: "2026-08-08T07:30:00.000Z",
+            status: "planned",
+          },
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      ),
+    { preconnect: () => {} },
+  );
+
+  try {
+    clearInMemoryStorageCache();
+    storageMap.set("dente_organization_id", "org-clinic-a");
+    const resA = await createSmartSequentialAppointment({
+      parentAppointment: { id: "p-a", patientId: "pat-a", startsAt: "2026-08-01T07:00:00.000Z" },
+      protocolKey: "interval_7d",
+    });
+    assert.equal(resA.success, true);
+    assert.equal(resA.appointment?.organizationId, "org-clinic-a");
+    assert.notEqual(resA.appointment?.organizationId, "org-default");
+
+    clearInMemoryStorageCache();
+    storageMap.set("dente_organization_id", "org-clinic-b");
+    const resB = await createSmartSequentialAppointment({
+      parentAppointment: { id: "p-b", patientId: "pat-b", startsAt: "2026-08-01T07:00:00.000Z" },
+      protocolKey: "interval_7d",
+    });
+    assert.equal(resB.success, true);
+    assert.equal(resB.appointment?.organizationId, "org-clinic-b");
+    assert.notEqual(resB.appointment?.organizationId, resA.appointment?.organizationId);
+
+    clearInMemoryStorageCache();
+    storageMap.clear();
+    const resUnscoped = await createSmartSequentialAppointment({
+      parentAppointment: { id: "p-n", patientId: "pat-n", startsAt: "2026-08-01T07:00:00.000Z" },
+      protocolKey: "interval_7d",
+    });
+    assert.equal(resUnscoped.success, true);
+    assert.equal(resUnscoped.appointment?.organizationId, UNSCOPED_OFFLINE_ORG_SCOPE);
+    assert.notEqual(resUnscoped.appointment?.organizationId, "org-default");
+  } finally {
+    clearInMemoryStorageCache();
+    globalThis.fetch = prevFetch;
+    if (prevStorage) {
+      Object.defineProperty(globalThis, "localStorage", prevStorage);
+    } else {
+      Reflect.deleteProperty(globalThis, "localStorage");
+    }
+  }
 });
 

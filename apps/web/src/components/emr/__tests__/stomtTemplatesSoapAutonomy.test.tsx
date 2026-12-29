@@ -87,7 +87,7 @@ describe("Wave 108: StomX 448 Templates & 1-Tap SOAP Integrator Suite", () => {
 		);
 
 		const mkbK04 = searchAll448Templates("K04");
-		assert.ok(mkbK04.length > 0, "Поиск по коду МКБ K04 находит шаблоны пульпита/периодонтита");
+		assert.ok(mkbK04.length > 0, "Поиск по коду МКБ K04 находит шаблоны пульпита или периодонтита");
 	});
 
 	it("5. RecordNewDiaryInlineForm renders with 1-click norm button, FDI tooth selector, and SOAP fields", () => {

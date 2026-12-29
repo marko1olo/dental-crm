@@ -232,7 +232,7 @@ export const ToothPediatricContext: React.FC<ToothPediatricContextProps> = ({
 						title="Открыть эндодонтический журнал каналов для молочного зуба"
 						leftIcon={<Activity className="w-4 h-4 shrink-0" />}
 					>
-						Каналы (Metapex/ZOE)
+						Каналы (паста для молочных зубов)
 					</DenteButton>
 				)}
 

@@ -4,6 +4,10 @@ import {
 	calculateAutoVisitConsumables,
 	performAutoVisitBomDeduction,
 } from "../autoBomDeductionEngine.js";
+import { useInventoryStore } from "../../../store/inventoryStore.js";
+import { useOfflineStore } from "../../../store/offlineStore.js";
+import { UNSCOPED_OFFLINE_ORG_SCOPE } from "../../../lib/orgScope.js";
+import { clearInMemoryStorageCache } from "../../../lib/safeLocalStorage.js";
 
 describe("CLINICAL WAREHOUSE: Overdraft Alert & Transfers", () => {
 	it("фоновый движок performAutoVisitBomDeduction отправляет alert на /overdraft-alert", async () => {
@@ -124,5 +128,109 @@ describe("CLINICAL WAREHOUSE: Overdraft Alert & Transfers", () => {
 		assert.equal(overdraftEvents.length, 0);
 		assert.equal(capturedCalls.some((c) => c.url.endsWith("/overdraft-alert")), false);
 		assert.equal(result.items.length > 0, true);
+	});
+
+	it("изолирует очереди двух клиник (org-a != org-b) и никогда не подставляет org-default", async () => {
+		const prevStorage = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+		const storageMap = new Map<string, string>();
+		const mockStorage = {
+			getItem: (k: string) => storageMap.get(k) ?? null,
+			setItem: (k: string, v: string) => { storageMap.set(k, v); },
+			removeItem: (k: string) => { storageMap.delete(k); },
+			clear: () => { storageMap.clear(); },
+			key: (i: number) => [...storageMap.keys()][i] ?? null,
+			get length() { return storageMap.size; },
+		};
+		Object.defineProperty(globalThis, "localStorage", { value: mockStorage, configurable: true });
+
+		const recordedDeductOrgs: string[] = [];
+		const recordedOfflineOrgs: string[] = [];
+		const prevDeductStock = useInventoryStore.getState().deductStock;
+		const prevEnqueue = useOfflineStore.getState().enqueue;
+		useInventoryStore.setState({
+			deductStock: async (orgId) => {
+				recordedDeductOrgs.push(orgId);
+				return { success: true, isOverdraft: true, deductedCount: 1 };
+			},
+		});
+		useOfflineStore.setState({
+			enqueue: async (entry) => {
+				recordedOfflineOrgs.push(entry.organizationId ?? "");
+				return {
+					id: "mock-q-1",
+					idempotencyKey: "mock-k-1",
+					entityType: entry.entityType,
+					entityId: entry.entityId,
+					action: entry.action,
+					payload: entry.payload,
+					timestamp: Date.now(),
+					retryCount: 0,
+					maxRetries: 3,
+					status: "pending",
+				};
+			},
+		});
+
+		const failingFetch: typeof fetch = Object.assign(
+			async (): Promise<Response> => {
+				throw new Error("offline network drop");
+			},
+			{ preconnect: () => {} },
+		);
+
+		try {
+			clearInMemoryStorageCache();
+			storageMap.set("dente_organization_id", "org-a-uuid");
+			await performAutoVisitBomDeduction({
+				visitId: "VIS-ORG-A",
+				patientId: "PAT-A",
+				doctorId: "DOC-A",
+				organizationId: "org-a-uuid",
+				renderedServices: [{ code: "B01.003.004.005", name: "Анестезия", quantity: 1 }],
+				currentStockMap: { "mat-anes-art-100k": 0 },
+				allowOverdraft: true,
+				includeStandardPpe: false,
+				fetchFn: failingFetch,
+			});
+
+			clearInMemoryStorageCache();
+			storageMap.set("dente_organization_id", "org-b-uuid");
+			await performAutoVisitBomDeduction({
+				visitId: "VIS-ORG-B",
+				patientId: "PAT-B",
+				doctorId: "DOC-B",
+				renderedServices: [{ code: "B01.003.004.005", name: "Анестезия", quantity: 1 }],
+				currentStockMap: { "mat-anes-art-100k": 0 },
+				allowOverdraft: true,
+				includeStandardPpe: false,
+			});
+
+			clearInMemoryStorageCache();
+			storageMap.clear();
+			await performAutoVisitBomDeduction({
+				visitId: "VIS-ORG-NONE",
+				patientId: "PAT-N",
+				doctorId: "DOC-N",
+				renderedServices: [{ code: "B01.003.004.005", name: "Анестезия", quantity: 1 }],
+				currentStockMap: { "mat-anes-art-100k": 0 },
+				allowOverdraft: true,
+				includeStandardPpe: false,
+			});
+
+			await new Promise((r) => setTimeout(r, 20));
+			assert.deepEqual(recordedDeductOrgs, ["org-a-uuid", "org-b-uuid", UNSCOPED_OFFLINE_ORG_SCOPE]);
+			assert.equal(recordedDeductOrgs.includes("org-default"), false);
+			assert.deepEqual(recordedOfflineOrgs, ["org-a-uuid"]);
+			assert.equal(recordedOfflineOrgs.includes("org-default"), false);
+		} finally {
+			clearInMemoryStorageCache();
+			useInventoryStore.setState({ deductStock: prevDeductStock });
+			useOfflineStore.setState({ enqueue: prevEnqueue });
+			if (prevStorage) {
+				Object.defineProperty(globalThis, "localStorage", prevStorage);
+			} else {
+				Reflect.deleteProperty(globalThis, "localStorage");
+			}
+		}
 	});
 });

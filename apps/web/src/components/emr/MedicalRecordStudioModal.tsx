@@ -108,10 +108,10 @@ export const MedicalRecordStudioModal: React.FC<MedicalRecordStudioModalProps> =
 			const dashName = dashboard?.clinicName?.trim();
 			const isGenericCabinet =
 				!base.clinicName.trim() ||
-				/^Автономный кабинет врача\s+DENTE$/i.test(base.clinicName.trim());
+				/^Автономный кабинет врача(?:\s+DENTE)?$/i.test(base.clinicName.trim());
 			const isGenericLegal =
 				!base.clinicLegalName.trim() ||
-				/^Автономный кабинет врача\s+DENTE$/i.test(base.clinicLegalName.trim()) ||
+				/^Автономный кабинет врача(?:\s+DENTE)?$/i.test(base.clinicLegalName.trim()) ||
 				base.clinicLegalName === DEFAULT_MEDICAL_CARD_DATA.clinic.clinicLegalName;
 			return {
 				...base,

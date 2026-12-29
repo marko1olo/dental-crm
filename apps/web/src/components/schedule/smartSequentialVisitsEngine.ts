@@ -26,6 +26,7 @@ import {
 } from "@dental/shared";
 import { DEFAULT_CLINIC_TIMEZONE } from "@dental/shared/time/clinicTime";
 import { isPlainRecord, unwrapApiEnvelope } from "../../lib/apiResponseHandler";
+import { resolveActiveOfflineOrgScope } from "../../lib/orgScope";
 import { toDateTimeLocalValue } from "../../utils/dateTimeUtils";
 import {
   createNextStageScheduleAppointment,
@@ -417,9 +418,13 @@ export async function createSmartSequentialAppointment(
         showToast(msg, "error");
         return { success: false, error: msg };
       }
+      const activeOrgScope = resolveActiveOfflineOrgScope();
       created = {
         id: apptCandidate.id,
-        organizationId: typeof apptCandidate.organizationId === "string" ? apptCandidate.organizationId : "org-default",
+        organizationId:
+          typeof apptCandidate.organizationId === "string" && apptCandidate.organizationId.trim().length > 0
+            ? apptCandidate.organizationId
+            : activeOrgScope,
         patientId: typeof apptCandidate.patientId === "string" || apptCandidate.patientId === null ? apptCandidate.patientId : payload.patientId,
         doctorUserId: typeof apptCandidate.doctorUserId === "string" || apptCandidate.doctorUserId === null ? apptCandidate.doctorUserId : payload.doctorUserId ?? null,
         chairId: typeof apptCandidate.chairId === "string" || apptCandidate.chairId === null ? apptCandidate.chairId : payload.chairId ?? null,
@@ -442,7 +447,7 @@ export async function createSmartSequentialAppointment(
       if (isDemoOrOffline) {
         created = {
           id: `stage-${Date.now()}`,
-          organizationId: "org-default",
+          organizationId: resolveActiveOfflineOrgScope(),
           status: "planned",
           patientId: payload.patientId,
           doctorUserId: payload.doctorUserId || null,

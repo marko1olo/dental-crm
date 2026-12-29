@@ -6,6 +6,8 @@ import sharp from "sharp";
 import {
 	CLINIC_SLUG_REGEX,
 	computeWcagContrastRatio,
+	DEFAULT_CLINIC_MOBILE_APP_BACKGROUND_COLOR,
+	DEFAULT_CLINIC_MOBILE_APP_THEME_COLOR,
 	HEX_COLOR_REGEX,
 } from "@dental/shared";
 import { BoundedTtlMap } from "../../lib/boundedTtlMap.js";
@@ -67,7 +69,7 @@ export function getWhitelabelStorageDir(): string {
 }
 
 export function pickReadableMonogramTextColor(backgroundHex: string): "#FFFFFF" | "#0F172A" {
-	const safeBg = sanitizeHexColor(backgroundHex, "#0D9488");
+	const safeBg = sanitizeHexColor(backgroundHex, DEFAULT_CLINIC_MOBILE_APP_THEME_COLOR);
 	const whiteContrast = computeWcagContrastRatio(MONOGRAM_LIGHT_TEXT_HEX, safeBg);
 	if (whiteContrast >= WCAG_AA_CONTRAST_MIN) {
 		return MONOGRAM_LIGHT_TEXT_HEX;
@@ -194,8 +196,8 @@ export function buildDefaultMonogramSvg(
 	themeColor: string,
 	backgroundColor: string,
 ): Buffer {
-	const safeBg = sanitizeHexColor(themeColor, "#0D9488");
-	const safeAccent = sanitizeHexColor(backgroundColor, "#F8FAFC");
+	const safeBg = sanitizeHexColor(themeColor, DEFAULT_CLINIC_MOBILE_APP_THEME_COLOR);
+	const safeAccent = sanitizeHexColor(backgroundColor, DEFAULT_CLINIC_MOBILE_APP_BACKGROUND_COLOR);
 	const textColor = pickReadableMonogramTextColor(safeBg);
 	const cleaned = shortName.trim().replace(/\s+/g, "");
 	const initials = escapeXml((cleaned.slice(0, 2) || "DN").toUpperCase());
@@ -281,8 +283,8 @@ export async function sliceClinicAppIcons(params: {
 	persistToDisk?: boolean | undefined;
 }): Promise<SlicedClinicIconsResult> {
 	const safeSlug = assertValidSlug(params.clinicSlug);
-	const safeTheme = sanitizeHexColor(params.themeColor, "#0D9488");
-	const safeBg = sanitizeHexColor(params.backgroundColor, "#F8FAFC");
+	const safeTheme = sanitizeHexColor(params.themeColor, DEFAULT_CLINIC_MOBILE_APP_THEME_COLOR);
+	const safeBg = sanitizeHexColor(params.backgroundColor, DEFAULT_CLINIC_MOBILE_APP_BACKGROUND_COLOR);
 	const sourceBuffer = params.sourceBuffer
 		? sanitizeIconSourceBuffer(params.sourceBuffer)
 		: buildDefaultMonogramSvg(params.shortName, safeTheme, safeBg);

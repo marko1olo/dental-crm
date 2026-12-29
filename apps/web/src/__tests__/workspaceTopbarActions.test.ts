@@ -10,6 +10,7 @@ import { formatKopecksToRub } from "@dental/shared";
 import { WorkspaceTopbar } from "../workspaceShellModules/WorkspaceTopBar";
 import {
 	WorkspaceTopBarActions,
+	WorkspaceTopBarProfileMenu,
 	resolveDoctorTodayEarningsBadge,
 } from "../workspaceShellModules/topBarModules/WorkspaceTopBarActions";
 import { fetchDoctorTodayEarnings } from "../hooks/useDoctorTodayEarnings";
@@ -374,6 +375,73 @@ test("WorkspaceTopBarStatusAndSearch рендерит один текстовы�
 	const h1Text = (h1Match?.[1] ?? "").replace(/<[^>]+>/g, "");
 	assert.equal(h1Text, "Автономный кабинет врача DENTE", "h1 must contain a single non-concatenated clinic name");
 	assert.equal(h1Text.includes("Кабинет DENTE"), false, "mobile short label must not be concatenated inside desktop h1");
+
+	const bareCabinetHtml = renderToStaticMarkup(
+		React.createElement(
+			QueryClientProvider,
+			{ client },
+			React.createElement(WorkspaceTopBarStatusAndSearch, {
+				clinicName: "Автономный кабинет врача",
+				formattedDate: "воскресенье, 27 декабря 2026 г.",
+				selectedWorkspaceRole: "owner",
+				staffRoleLabels: {
+					owner: "Владелец",
+					admin: "Администратор",
+					head_doctor: "Главный врач",
+					manager: "Управляющий",
+					accountant: "Бухгалтер",
+					senior_admin: "Старший администратор",
+					administrator: "Администратор",
+					registrar: "Регистратор",
+					doctor: "Врач",
+					senior_nurse: "Старшая медсестра",
+					assistant: "Ассистент",
+					curator: "Куратор",
+					call_center_operator: "Оператор",
+					marketer: "Маркетолог",
+					dental_technician: "Зубной техник",
+				},
+				availableRoles: ["owner"],
+				onRoleChange: () => {},
+			}),
+		),
+	);
+	const bareH1Text = (/<h1[^>]*>([\s\S]*?)<\/h1>/.exec(bareCabinetHtml)?.[1] ?? "").replace(/<[^>]+>/g, "");
+	assert.equal(bareH1Text, "Автономный кабинет врача", "Desktop bare cabinet name must not inject DENTE brand");
+	const compactBareHtml = withMockWindowWidth(768, () =>
+		renderToStaticMarkup(
+			React.createElement(
+				QueryClientProvider,
+				{ client },
+				React.createElement(WorkspaceTopBarStatusAndSearch, {
+					clinicName: "Автономный кабинет врача",
+					formattedDate: "воскресенье, 27 декабря 2026 г.",
+					selectedWorkspaceRole: "owner",
+					staffRoleLabels: {
+						owner: "Владелец",
+						admin: "Администратор",
+						head_doctor: "Главный врач",
+						manager: "Управляющий",
+						accountant: "Бухгалтер",
+						senior_admin: "Старший администратор",
+						administrator: "Администратор",
+						registrar: "Регистратор",
+						doctor: "Врач",
+						senior_nurse: "Старшая медсестра",
+						assistant: "Ассистент",
+						curator: "Куратор",
+						call_center_operator: "Оператор",
+						marketer: "Маркетолог",
+						dental_technician: "Зубной техник",
+					},
+					availableRoles: ["owner"],
+					onRoleChange: () => {},
+				}),
+			),
+		),
+	);
+	const compactBareH1Text = (/<h1[^>]*>([\s\S]*?)<\/h1>/.exec(compactBareHtml)?.[1] ?? "").replace(/<[^>]+>/g, "");
+	assert.equal(compactBareH1Text, "Автономный кабинет врача", "Compact fallback must stay brand-neutral and never fall back to DENTE");
 });
 
 function withMockWindowWidth<T>(width: number, fn: () => T): T {
@@ -551,4 +619,27 @@ test("единый брейкпоинт оболочки: useIsMobile и CSS-п�
 	assert.equal(cssContract.hasCompactCommandHub, true, "07-tablet-chairside.css must compact #topbar-command-hud-btn to 44px on <=900px portrait tablets so clinic title never clips");
 	assert.equal(cssContract.hidesVoiceOnPortraitTablet, true, "07-tablet-chairside.css must hide voice button on <=900px portrait tablets to keep full clinic title unclipped");
 	assert.equal(cssContract.hidesCmdLabelNotIcon, true, "07-tablet-chairside.css must hide only .topbar-cmd-label so the Search icon stays visible");
+});
+
+import type { I18nKey } from "../i18n/types";
+
+test("мобильное меню профиля сохраняет доступ к Ассистенту и SOS на <640px", () => {
+	const tStub: React.ComponentProps<typeof WorkspaceTopBarProfileMenu>["t"] = (key: I18nKey) => key;
+	const html = renderToStaticMarkup(
+		React.createElement(WorkspaceTopBarProfileMenu, {
+			effectiveView: "patients",
+			selectedWorkspaceRole: "doctor",
+			showAdministrationTopActions: false,
+			onOpenDoctorShiftCockpit: () => {},
+			onOpenMobileControl: () => {},
+			onOpenLanQr: () => {},
+			onOpenQuickSwitch: () => {},
+			onClose: () => {},
+			t: tStub,
+		}),
+	);
+	assert.equal(html.includes('data-testid="topbar-mobile-ai-agent-btn"'), true);
+	assert.equal(html.includes('data-testid="topbar-mobile-emergency-btn"'), true);
+	assert.equal(html.includes("max-md:min-h-[44px]"), true);
+	assert.equal(html.includes("sm:hidden"), true);
 });

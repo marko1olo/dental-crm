@@ -138,6 +138,20 @@ describe("Tier 2 Warm Context & Tooth Drawer Tools", () => {
 		assert.ok(html.includes("Шкала Франкла"), "Frankl scale badge should be present");
 		assert.ok(html.includes("Резорбция"), "Resorption section should be present");
 		assert.ok(html.includes("Печать памятки для родителей"), "Parent memo button should be available");
+		assert.equal(/Metapex|ZOE/i.test(html), false, "Must not leak Metapex or ZOE brands in pediatric button");
+		assert.ok(html.includes("Каналы (паста для молочных зубов)") || !html.includes("Каналы ("), "Pediatric endo button label must be brand-neutral when rendered");
+	});
+
+	it("ToothPediatricContext renders brand-neutral endo button when onOpenEndo is provided", () => {
+		const html = renderToString(
+			<ToothPediatricContext
+				toothNumber={54}
+				initialFrankl={3}
+				onOpenEndo={() => {}}
+			/>,
+		);
+		assert.ok(html.includes("Каналы (паста для молочных зубов)"));
+		assert.equal(/Metapex|ZOE/i.test(html), false);
 	});
 
 	it("ToothContextDrawer renders clinical INN express anesthesia presets without commercial brands or weight sliders", () => {

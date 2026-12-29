@@ -8,6 +8,21 @@ import {
 	AI_MODEL_CASCADE,
 	callLlmJson,
 } from "./neuralCommentaryCascade.js";
+import { OutboundCircuitBreakerRegistry } from "../../lib/outboundCircuitBreaker.js";
+import { runWithAiPrivacyContext } from "../privacy/index.js";
+
+const TEST_ORG_ID = "dce70000-0000-4000-8000-000000000777";
+
+function withTestOrg<T>(fn: () => Promise<T>): Promise<T> {
+	return runWithAiPrivacyContext(
+		{
+			organizationId: TEST_ORG_ID,
+			feature: "treatment_plan_commentary",
+			privacyMode: "anonymized_cloud",
+		},
+		fn,
+	);
+}
 
 describe("neuralCommentaryCascade callLlmJson", () => {
 	let originalFetch: typeof globalThis.fetch;
@@ -41,7 +56,12 @@ describe("neuralCommentaryCascade callLlmJson", () => {
 		assert.ok(primary);
 
 		await assert.rejects(
-			() => callLlmJson("sys", "usr", primary, "gsk_test_key"),
+			() =>
+				withTestOrg(() =>
+					callLlmJson("sys", "usr", primary, "gsk_test_key", undefined, {
+						circuitBreaker: new OutboundCircuitBreakerRegistry(),
+					}),
+				),
 			(err: unknown) => {
 				assert.ok(err instanceof SpeechProviderRequestError);
 				assert.equal(err.statusCode, 502);
@@ -79,7 +99,12 @@ describe("neuralCommentaryCascade callLlmJson", () => {
 		assert.ok(primary);
 
 		await assert.rejects(
-			() => callLlmJson("sys", "usr", primary, "gsk_test_key"),
+			() =>
+				withTestOrg(() =>
+					callLlmJson("sys", "usr", primary, "gsk_test_key", undefined, {
+						circuitBreaker: new OutboundCircuitBreakerRegistry(),
+					}),
+				),
 			(err: unknown) =>
 				err instanceof Error &&
 				err.message.includes("ИИ вернул пустой или некорректный ответ."),
@@ -141,7 +166,11 @@ describe("neuralCommentaryCascade callLlmJson", () => {
 		const primary = AI_MODEL_CASCADE[0];
 		assert.ok(primary);
 
-		const res = await callLlmJson("sys", "usr", primary, "gsk_test_key");
+		const res = await withTestOrg(() =>
+			callLlmJson("sys", "usr", primary, "gsk_test_key", undefined, {
+				circuitBreaker: new OutboundCircuitBreakerRegistry(),
+			}),
+		);
 		assert.deepEqual(res.clinicalValidation?.criticalWarnings, ["Предупреждение 1"]);
 		assert.equal(res.chairsideCommentary?.patientFriendlySummary, "Краткое резюме");
 		assert.equal(res.chairsideCommentary?.stageByStageExplanation?.[0]?.stageNumber, 1);

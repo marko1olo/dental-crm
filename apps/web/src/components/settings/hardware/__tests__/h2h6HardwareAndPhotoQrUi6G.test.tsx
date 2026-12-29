@@ -732,19 +732,24 @@ describe("Wave H2-Delta -> H6 Hardware, Photo QR, Payment Saga & Autoclave UI (6
 		assertCleanClinicalText(shiftHtml, "CashShiftClosingModal");
 	});
 
-	it("4. Autoclave Batch Log Import UI (Melag / W&H / Euronda) without 257/у, ПСО or per-pouch friction", () => {
+	it("4. Autoclave Batch Log Import UI without 257/у, ПСО, vendor brands or per-pouch friction", () => {
 		const cardHtml = renderToStaticMarkup(
 			React.createElement(AutoclaveLogImportCard, {
 				operatorName: "Петрова Е.В.",
 			}),
 		);
+		const cardText = stripHtmlTags(cardHtml);
 		assert.ok(cardHtml.includes("Импорт журнала с флешки автоклава"));
-		assert.ok(cardHtml.includes("Melag, W&amp;H Lisa и Euronda") || cardHtml.includes("Melag, W&H Lisa и Euronda"));
+		assert.ok(cardText.includes("Пакетная загрузка циклов за смену из файла автоклава"));
+		assert.ok(cardText.includes("Модель автоклава"));
+		assert.ok(cardText.includes("Автовыбор формата"));
+		assert.ok(cardText.includes("Выбрать файл с флешки"));
+		assert.equal(/Melag|W&H|Lisa|Euronda/i.test(cardText), false, "Must not render autoclave vendor brands in visible UI");
 		assertCleanClinicalText(cardHtml, "AutoclaveLogImportCard");
-		assert.equal(stripHtmlTags(cardHtml).includes("ПСО"), false, "Must not render ПСО in UI");
+		assert.equal(cardText.includes("ПСО"), false, "Must not render ПСО in UI");
 
 		const journalHtml = renderToStaticMarkup(React.createElement(SanPinSterilizationJournal));
-		assert.ok(journalHtml.includes("autoclave-log-import-card"));
+		assert.ok(journalHtml.includes('data-testid="btn-toggle-autoclave-import"'));
 		assertCleanClinicalText(journalHtml, "SanPinSterilizationJournal");
 
 		const modalDefaultHtml = renderToStaticMarkup(

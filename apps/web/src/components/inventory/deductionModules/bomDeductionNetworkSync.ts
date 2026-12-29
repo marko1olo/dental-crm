@@ -1,4 +1,5 @@
 import { denteClinicalMutationHeaders } from "../../../lib/denteRequestHeaders.js";
+import { resolveActiveOfflineOrgScope, UNSCOPED_OFFLINE_ORG_SCOPE } from "../../../lib/orgScope.js";
 import { denteQueryClient } from "../../../lib/queryClient.js";
 import { clientLogger } from "../../../services/logging/clientLogger.js";
 import { useInventoryStore } from "../../../store/inventoryStore.js";
@@ -32,9 +33,13 @@ export function syncAutoBomDeduction(
 	normalizedServices: readonly NormalizedServiceItem[],
 	validation: DeductionValidationSummary,
 ) {
+	const resolvedOrgScope = resolveActiveOfflineOrgScope(options.organizationId);
+	const hasSpecificOrg =
+		resolvedOrgScope !== UNSCOPED_OFFLINE_ORG_SCOPE &&
+		Boolean(options.organizationId?.trim());
 	try {
 		useInventoryStore.getState().deductStock(
-			options.organizationId || "org-default",
+			resolvedOrgScope,
 			result.items.map((i) => ({
 				inventoryItemId: i.inventoryItemId,
 				itemName: i.itemName,
@@ -61,7 +66,7 @@ export function syncAutoBomDeduction(
 		clientLogger.warn("[autoBomDeduction] Failed to perform local store deduction", err, { module: "Inventory" });
 	}
 
-	if (options.organizationId && options.fetchFn) {
+	if (options.organizationId?.trim() && options.fetchFn) {
 		const payload = {
 			visitId: options.visitId,
 			userId: options.doctorId ?? null,
@@ -80,9 +85,8 @@ export function syncAutoBomDeduction(
 		};
 
 		try {
-			const hasSpecificOrg = options.organizationId && options.organizationId !== "org-default";
 			const deductEndpoint = hasSpecificOrg
-				? `/api/inventory/${options.organizationId}/auto-bom-deduct`
+				? `/api/inventory/${resolvedOrgScope}/auto-bom-deduct`
 				: `/api/inventory/auto-bom-deduct`;
 
 			options.fetchFn(deductEndpoint, {
@@ -110,7 +114,7 @@ export function syncAutoBomDeduction(
 
 			if (validation.hasOverdraft) {
 				const alertEndpoint = hasSpecificOrg
-					? `/api/inventory/${options.organizationId}/overdraft-alert`
+					? `/api/inventory/${resolvedOrgScope}/overdraft-alert`
 					: `/api/inventory/overdraft-alert`;
 
 				const alertPayload = {
@@ -142,7 +146,7 @@ export function syncAutoBomDeduction(
 					void useOfflineStore.getState().enqueue({
 						entityType: "inventory",
 						entityId: options.visitId,
-						organizationId: options.organizationId,
+						organizationId: resolvedOrgScope,
 						action: "create",
 						payload: alertPayload,
 					}).catch((enqueueErr) => {
