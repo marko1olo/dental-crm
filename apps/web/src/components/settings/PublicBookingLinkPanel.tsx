@@ -1,9 +1,13 @@
+import { CLINIC_SLUG_REGEX } from "@dental/shared";
 import { AlertCircle, Globe, RefreshCw, Save } from "lucide-react";
 import type React from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAppLogicContext } from "../../contexts/AppLogicContext";
 import { buildPublicBookingPortalUrl } from "../../lib/publicPortalRoute";
+import { readDenteStaffToken } from "../../lib/safeLocalStorage";
 import { clientLogger } from "../../services/logging/clientLogger";
+import { fetchClinicMobileAppSettingsApi } from "../../services/settingsApi";
+import { useAppStore } from "../../store/appStore";
 import { showToast } from "../GlobalToast";
 import { DenteButton } from "../ui";
 import { BookingAntiSpamCard } from "./booking/BookingAntiSpamCard";
@@ -15,18 +19,46 @@ import {
 } from "./booking/bookingConfigTypes";
 import { BookingDoctorsAndServicesCard } from "./booking/BookingDoctorsAndServicesCard";
 import { BookingLinkShareCard } from "./booking/BookingLinkShareCard";
+import {
+	canReadMobileAppSettingsRole,
+	resolveEffectiveMobileAppRole,
+} from "./clinicTabModules/ClinicMobileAppAndLicenseCard";
+
+/**
+ * Returns the server-registered clinic slug only when the public mobile/portal app entry is active.
+ * Matches backend resolution in publicBookingHandlers.ts (disabled slugs return 404).
+ */
+export function resolveActiveBookingSlug(
+	app: { readonly clinicSlug?: string | null | undefined; readonly isEnabled?: boolean | undefined } | null | undefined,
+): string | null {
+	if (!app?.isEnabled) return null;
+	const clean = app.clinicSlug?.trim().toLowerCase() ?? "";
+	return clean && CLINIC_SLUG_REGEX.test(clean) ? clean : null;
+}
 
 export const PublicBookingLinkPanel: React.FC = () => {
 	const { dashboard } = useAppLogicContext() as {
 		dashboard?: {
 			clinicSettings?: {
-				profile?: { organizationId?: string | null; clinicName?: string } | null;
+				profile?: {
+					organizationId?: string | null;
+					clinicName?: string;
+					mode?: string | null;
+				} | null;
 			} | null;
 		} | null;
 	};
+	const storeRole = useAppStore((s) => s.selectedWorkspaceRole);
+	const storeProfileMode = useAppStore((s) => s.dashboard?.clinicSettings?.profile?.mode);
 
 	const organizationId = dashboard?.clinicSettings?.profile?.organizationId?.trim() ?? "";
 	const clinicName = dashboard?.clinicSettings?.profile?.clinicName?.trim() ?? "";
+	const profileMode = dashboard?.clinicSettings?.profile?.mode ?? storeProfileMode;
+	const effectiveRole = resolveEffectiveMobileAppRole({
+		staffToken: readDenteStaffToken(),
+		workspaceRole: storeRole,
+	});
+	const canReadMobileApp = canReadMobileAppSettingsRole(effectiveRole, profileMode);
 
 	const bookingUrl = useMemo(
 		() => buildPublicBookingPortalUrl(organizationId) ?? "",
@@ -34,6 +66,7 @@ export const PublicBookingLinkPanel: React.FC = () => {
 	);
 
 	const [config, setConfig] = useState<PublicBookingWidgetConfig>(DEFAULT_BOOKING_CONFIG);
+	const [publicSlug, setPublicSlug] = useState<string | null>(null);
 	const [isDirty, setIsDirty] = useState(false);
 	const [isLoading, setIsLoading] = useState(false);
 	const [isSaving, setIsSaving] = useState(false);
@@ -41,6 +74,29 @@ export const PublicBookingLinkPanel: React.FC = () => {
 	const [saveError, setSaveError] = useState<string | null>(null);
 	const isDirtyRef = useRef(false);
 	const loadAbortRef = useRef<AbortController | null>(null);
+
+	useEffect(() => {
+		setPublicSlug(null);
+		if (!organizationId || !canReadMobileApp || typeof fetch !== "function") {
+			return;
+		}
+		const controller = new AbortController();
+		void fetchClinicMobileAppSettingsApi({ signal: controller.signal })
+			.then((appCfg) => {
+				if (controller.signal.aborted) return;
+				setPublicSlug(resolveActiveBookingSlug(appCfg));
+			})
+			.catch((err: unknown) => {
+				if (controller.signal.aborted || (err instanceof Error && err.name === "AbortError")) {
+					return;
+				}
+				clientLogger.warn("[PublicBookingLinkPanel] Failed to load active clinic slug for booking embed", err);
+				setPublicSlug(null);
+			});
+		return () => {
+			controller.abort();
+		};
+	}, [organizationId, canReadMobileApp]);
 
 	const loadFromServer = useCallback(async () => {
 		if (!organizationId) return;
@@ -184,7 +240,7 @@ export const PublicBookingLinkPanel: React.FC = () => {
 				</div>
 			)}
 
-			<BookingLinkShareCard bookingUrl={bookingUrl} clinicName={clinicName} />
+			<BookingLinkShareCard bookingUrl={bookingUrl} clinicName={clinicName} publicSlug={publicSlug} />
 			<div className="grid grid-cols-1 md:grid-cols-2 gap-4">
 				<BookingDoctorsAndServicesCard config={config} onChange={handleChange} />
 				<BookingAntiSpamCard config={config} onChange={handleChange} />

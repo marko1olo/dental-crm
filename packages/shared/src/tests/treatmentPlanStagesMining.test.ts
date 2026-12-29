@@ -18,6 +18,8 @@ import {
 	type TreatmentPlanStage,
 	type StagedTreatmentPlan,
 } from "../finance/treatmentPlanStages.js";
+import { therapyBundles as registryTherapyBundles } from "../clinical/bundles/bundleRegistry.js";
+import { therapyBundles as presetTherapyBundles } from "../clinical/presets/therapyPresets.js";
 
 describe("Multi-Chair Clinical Schedule Collision & Emergency Reserve Engine (shiftCollisionEngine.ts)", () => {
 	const clinicId = "11111111-1111-1111-1111-111111111111";
@@ -303,6 +305,23 @@ describe("Multi-Stage Treatment Plan & Penny-Exact Payment Engine (treatmentPlan
 
 		assert.ok(STAGE_CATEGORY_META.hygiene_sanitation.typicalServicesRu.length > 0);
 		assert.ok(STAGE_CATEGORY_META.surgery_implant.descriptionRu.includes("имплантат"));
+		assert.ok(
+			STAGE_CATEGORY_META.endo_therapy.typicalServicesRu.some((s) =>
+				s.includes("пульпита или периодонтита"),
+			),
+		);
+		assert.equal(
+			STAGE_CATEGORY_META.endo_therapy.typicalServicesRu.some((s) =>
+				s.includes("пульпита/периодонтита"),
+			),
+			false,
+		);
+		const regEndo = registryTherapyBundles.find((b) => b.id === "endo_1canal_turnkey");
+		const presetEndo = presetTherapyBundles.find((b) => b.id === "endo_1canal_turnkey");
+		assert.ok(regEndo?.description.includes("пульпита или периодонтита"));
+		assert.equal(regEndo?.description.includes("пульпита/периодонтита"), false);
+		assert.ok(presetEndo?.description.includes("пульпита или периодонтита"));
+		assert.equal(presetEndo?.description.includes("пульпита/периодонтита"), false);
 	});
 
 	it("2.2 calculateStagePaymentDistribution guarantees penny-exact distribution with no rounding loss", () => {

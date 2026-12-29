@@ -129,6 +129,13 @@ describe("Shared EMR Protocol Engine — SOAP Diary Synthesis", () => {
 		assert.ok(diary.procedureProtocol.includes("апекслокатор"));
 		assert.ok(diary.procedureProtocol.includes("NaOCl"));
 		assert.ok(diary.procedureProtocol.includes("гидроксидом кальция"));
+		assert.equal(
+			/Root ZX|ProGlider|WaveOne|ProTaper|EndoActivator|Кальсепт|Metapex|Cavit/i.test(
+				diary.procedureProtocol,
+			),
+			false,
+			"Multi-visit endodontic protocol must stay vendor-neutral without commercial brands",
+		);
 	});
 
 	it("synthesizes endodontic protocol for K04.0 with apex locator and warm vertical condensation", () => {
@@ -267,6 +274,19 @@ describe("Shared EMR Protocol Engine — Order 834n & 203n Compliance Validation
 		assert.equal(report.semanticChecks.rvgControlDocumented, false);
 		assert.ok(report.issues.some((i) => i.blockKey === "isolation"));
 		assert.ok(report.issues.some((i) => i.blockKey === "radiology"));
+
+		const missingEndoDiary = {
+			subjectiveComplaints: "Острая боль в зубе 26.",
+			objectiveStatusLocalis: "Глубокая кариозная полость, зондирование болезненно.",
+			assessmentIcd10Code: "K04.0",
+			assessmentDiagnosisText: "Острый пульпит зуба 26",
+			procedureProtocol: "Осмотр полости рта и беседа по гигиене без указания вмешательства.",
+			doctorFullName: "Кузнецов Д.И.",
+		};
+		const missingEndoReport = validateForm043uCompliance(missingEndoDiary);
+		const mismatchIssue = missingEndoReport.issues.find((i) => i.blockKey === "treatment_protocol");
+		assert.ok(mismatchIssue?.message.includes("пульпита или периодонтита"));
+		assert.equal(mismatchIssue?.message.includes("пульпита/периодонтита"), false);
 	});
 
 	it("validates compliance with 100% score for synthesized valid diary", () => {

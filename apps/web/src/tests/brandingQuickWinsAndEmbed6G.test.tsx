@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import vm from "node:vm";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import {
@@ -7,9 +8,15 @@ import {
 	observeEmbedFrameHeight,
 	resolveEmbedParentOrigin,
 } from "../components/booking/engine/bookingEmbedDispatchUtils";
+import { resolveActiveBookingSlug } from "../components/settings/PublicBookingLinkPanel";
 import {
 	BookingLinkShareCard,
+	buildBookingEmbedSnippet,
+	buildEmbedResizeListenerScript,
+	EMBED_RESIZE_MAX_HEIGHT_PX,
+	EMBED_RESIZE_MIN_HEIGHT_PX,
 	formatBookingLinkPreview,
+	resolveEmbedBookingUrl,
 	resolveShareableBookingUrl,
 } from "../components/settings/booking/BookingLinkShareCard";
 import { useConsentContextBuilder } from "../components/visit/consents/hooks/useConsentContextBuilder";
@@ -183,7 +190,7 @@ describe("BL-1..BL-3 Web Quick Wins (Consents, Branding Upload, Booking Share, E
 			referenceNumber: "REF-1",
 			status: "CONFIRMED" as const,
 			isNightMode: false,
-			message: "Ок",
+			message: "Запись подтверждена",
 			doctorName: "Орлов А.В.",
 			date: "2026-12-28",
 			time: "10:00",
@@ -310,5 +317,124 @@ describe("BL-1..BL-3 Web Quick Wins (Consents, Branding Upload, Booking Share, E
 			if (prevResizeObserver === undefined) Reflect.deleteProperty(globalThis, "ResizeObserver");
 			else Reflect.set(globalThis, "ResizeObserver", prevResizeObserver);
 		}
+	});
+
+	it("5. resolveEmbedBookingUrl emits /embed/:slug/booking or /embed/booking/:orgId, and DENTE_EMBED_RESIZE enforces origin, source, type, and height clamp", () => {
+		const orgUuid = "01930000-0000-7000-8000-000000000001";
+		const hashBookingUrl = `https://app.dentecrm.ru/#/portal/booking/${orgUuid}`;
+
+		assert.equal(
+			resolveEmbedBookingUrl(hashBookingUrl, "ulybka-clinic"),
+			"https://app.dentecrm.ru/embed/ulybka-clinic/booking",
+		);
+		assert.equal(
+			resolveEmbedBookingUrl(hashBookingUrl, null),
+			`https://app.dentecrm.ru/embed/booking/${orgUuid}`,
+		);
+		assert.equal(
+			resolveEmbedBookingUrl(hashBookingUrl, "evil/../../etc"),
+			`https://app.dentecrm.ru/embed/booking/${orgUuid}`,
+		);
+		assert.equal(
+			resolveEmbedBookingUrl(hashBookingUrl, "bad</script><script>alert(1)"),
+			`https://app.dentecrm.ru/embed/booking/${orgUuid}`,
+		);
+		assert.equal(
+			resolveEmbedBookingUrl("https://clinic.dente.ru/public/booking/demo", null),
+			"https://clinic.dente.ru/embed/demo/booking",
+		);
+		assert.equal(resolveEmbedBookingUrl("https://app.dentecrm.ru/#/portal/booking", null), "");
+		assert.equal(resolveEmbedBookingUrl("https://app.dentecrm.ru/p/", null), "");
+		assert.equal(resolveEmbedBookingUrl("javascript:alert(1)", "ulybka-clinic"), "");
+		assert.equal(resolveEmbedBookingUrl("", "ulybka-clinic"), "");
+
+		// Active slug gate: disabled mobile-app rows must NOT produce a 404 slug URL
+		assert.equal(resolveActiveBookingSlug({ clinicSlug: "ulybka-clinic", isEnabled: true }), "ulybka-clinic");
+		assert.equal(resolveActiveBookingSlug({ clinicSlug: "Ulybka-Clinic", isEnabled: true }), "ulybka-clinic");
+		assert.equal(resolveActiveBookingSlug({ clinicSlug: "ulybka-clinic", isEnabled: false }), null);
+		assert.equal(resolveActiveBookingSlug({ clinicSlug: "evil/../../etc", isEnabled: true }), null);
+		assert.equal(resolveActiveBookingSlug(null), null);
+
+		const defaultSnippet = buildBookingEmbedSnippet({
+			bookingUrl: hashBookingUrl,
+			publicSlug: "ulybka-clinic",
+			includeAutoResize: false,
+		});
+		assert.equal(defaultSnippet.embedUrl, "https://app.dentecrm.ru/embed/ulybka-clinic/booking");
+		assert.equal(defaultSnippet.frameId, "dente-booking-ulybka-clinic");
+		assert.ok(defaultSnippet.html.includes('src="https://app.dentecrm.ru/embed/ulybka-clinic/booking"'));
+		assert.equal(defaultSnippet.html.includes("/#/portal/booking/"), false);
+		assert.ok(defaultSnippet.html.includes('referrerpolicy="strict-origin-when-cross-origin"'));
+		assert.equal(defaultSnippet.html.includes("<script>"), false);
+
+		const emptySnippet = buildBookingEmbedSnippet({
+			bookingUrl: "",
+			publicSlug: "ulybka-clinic",
+			includeAutoResize: true,
+		});
+		assert.deepEqual(emptySnippet, { embedUrl: "", frameId: "", html: "" });
+
+		// Optional DENTE_EMBED_RESIZE script: zero eval/XSS and real VM execution
+		const resizeSnippet = buildBookingEmbedSnippet({
+			bookingUrl: hashBookingUrl,
+			publicSlug: "ulybka-clinic",
+			includeAutoResize: true,
+		});
+		assert.equal(resizeSnippet.html.includes("eval("), false);
+		assert.equal(resizeSnippet.html.includes("innerHTML"), false);
+		assert.equal(resizeSnippet.html.includes("new Function"), false);
+
+		const scriptMatch = resizeSnippet.html.match(/<script>([\s\S]*?)<\/script>/);
+		assert.ok(scriptMatch && scriptMatch[1], "Auto-resize snippet must include executable <script> block");
+
+		// Execute the exact emitted listener script in an isolated VM
+		const listeners: Array<(event: unknown) => void> = [];
+		const fakeFrameWindow = { id: "booking-frame-win" };
+		const fakeOtherWindow = { id: "other-frame-win" };
+		const fakeFrame = {
+			contentWindow: fakeFrameWindow,
+			style: { height: "700px" },
+		};
+		vm.runInNewContext(scriptMatch[1], {
+			document: {
+				getElementById: (id: string) => (id === resizeSnippet.frameId ? fakeFrame : null),
+			},
+			window: {
+				addEventListener: (eventName: string, cb: (event: unknown) => void) => {
+					if (eventName === "message") listeners.push(cb);
+				},
+			},
+			Math,
+			Number,
+		});
+		assert.equal(listeners.length, 1);
+		const onMessage = listeners[0];
+		assert.ok(onMessage);
+
+		// Forged origin, forged source, wrong type, and non-numeric heights must all be ignored
+		onMessage({ origin: "https://evil.example", source: fakeFrameWindow, data: { type: "DENTE_EMBED_RESIZE", height: 500 } });
+		onMessage({ origin: "https://app.dentecrm.ru", source: fakeOtherWindow, data: { type: "DENTE_EMBED_RESIZE", height: 500 } });
+		onMessage({ origin: "https://app.dentecrm.ru", source: fakeFrameWindow, data: { type: "OTHER", height: 500 } });
+		onMessage({ origin: "https://app.dentecrm.ru", source: fakeFrameWindow, data: { type: "DENTE_EMBED_RESIZE", height: "500" } });
+		onMessage({ origin: "https://app.dentecrm.ru", source: fakeFrameWindow, data: { type: "DENTE_EMBED_RESIZE", height: Number.NaN } });
+		onMessage({ origin: "https://app.dentecrm.ru", source: fakeFrameWindow, data: { type: "DENTE_EMBED_RESIZE", height: Number.POSITIVE_INFINITY } });
+		onMessage({ origin: "https://app.dentecrm.ru", source: fakeFrameWindow, data: { type: "DENTE_EMBED_RESIZE", height: null } });
+		assert.equal(fakeFrame.style.height, "700px");
+
+		// Valid messages clamp cleanly to [320..4000] and round fractional pixels
+		onMessage({ origin: "https://app.dentecrm.ru", source: fakeFrameWindow, data: { type: "DENTE_EMBED_RESIZE", height: 120 } });
+		assert.equal(fakeFrame.style.height, `${EMBED_RESIZE_MIN_HEIGHT_PX}px`);
+
+		onMessage({ origin: "https://app.dentecrm.ru", source: fakeFrameWindow, data: { type: "DENTE_EMBED_RESIZE", height: 9999 } });
+		assert.equal(fakeFrame.style.height, `${EMBED_RESIZE_MAX_HEIGHT_PX}px`);
+
+		onMessage({ origin: "https://app.dentecrm.ru", source: fakeFrameWindow, data: { type: "DENTE_EMBED_RESIZE", height: 684.6 } });
+		assert.equal(fakeFrame.style.height, "685px");
+
+		// Malicious frameId/origin cannot break out of <script>
+		const escapedScript = buildEmbedResizeListenerScript('x"</script><script>alert(1)', "https://app.dentecrm.ru");
+		assert.equal(escapedScript.includes("</script><script>"), false);
+		assert.ok(escapedScript.includes("\\u003c/script\\u003e"));
+		assert.equal(buildEmbedResizeListenerScript("dente-booking-ok", "javascript:alert(1)"), "");
 	});
 });
