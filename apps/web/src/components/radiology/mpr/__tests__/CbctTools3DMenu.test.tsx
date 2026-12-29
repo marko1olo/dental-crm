@@ -21,7 +21,9 @@ import {
 	runScanMeshImport,
 	runTmjCondyleCheck,
 	runToothAxisCheck,
+	resolveStudyDentineHu,
 } from "../cbctTools3DActions";
+import { resolveAdaptiveMetalThresholdHu } from "../cbctToothAxisSegmentation";
 import { CbctTools3DMenu } from "../CbctTools3DMenu";
 import { ExportContextCard } from "../../../imaging/exportModal/ExportContextCard";
 
@@ -403,12 +405,14 @@ describe("cbctTools3DActions real engine wiring", () => {
 		if (!airSeed.ok) assert.equal(airSeed.code, "SEED_BELOW_TOOTH_HU");
 
 		// 3. Suspended pontic crown over air -> structureKind="pontic" and calm hint
+		// (3-value synthetic phantom [-950, 500, 1800] lacks soft tissue and is affinely equivalent
+		// to toothVol [-900, 1400, 3600], so pass explicit calibrated dentineHu=1400.)
 		const ponticVol = makeVolume("pontic-vol", 50, 50, 48, spacing, origin, (wx, wy, wz) => {
 			if (Math.hypot(wx, wy) <= 3.6 && wz >= 2.0 && wz <= 9.0) return 1800;
 			if (wz <= -2.0) return 500;
 			return -950;
 		});
-		const ponticCheck = runToothAxisCheck(ponticVol, { x: 0, y: 0, z: 5.5 });
+		const ponticCheck = runToothAxisCheck(ponticVol, { x: 0, y: 0, z: 5.5 }, { dentineHu: 1400 });
 		assert.equal(ponticCheck.ok, true);
 		if (ponticCheck.ok) {
 			assert.equal(ponticCheck.structureKind, "pontic");
@@ -418,6 +422,8 @@ describe("cbctTools3DActions real engine wiring", () => {
 		}
 
 		// 4. Normal natural tooth rooted in bone -> zero noise (no structureHintRu, no qualityWarningRu, no metal)
+		// (4-value synthetic phantom without soft tissue collapses soft-tissue peak onto bone=450,
+		// so pass calibrated dentineHu=1400 as in real calibrated CT studies.)
 		const naturalVol = makeVolume("natural-vol", 50, 50, 56, spacing, { x: -10, y: -10, z: -14 }, (wx, wy, wz) => {
 			const r = Math.hypot(wx, wy);
 			if (r <= 2.6 && wz >= -11.0 && wz <= 9.0) return wz >= 1.0 ? 2100 : 1400;
@@ -425,7 +431,7 @@ describe("cbctTools3DActions real engine wiring", () => {
 			if (wz <= 0.0 && r > 2.6) return 40;
 			return -950;
 		});
-		const naturalCheck = runToothAxisCheck(naturalVol, { x: 0, y: 0, z: 0 });
+		const naturalCheck = runToothAxisCheck(naturalVol, { x: 0, y: 0, z: 0 }, { dentineHu: 1400 });
 		assert.equal(naturalCheck.ok, true);
 		if (naturalCheck.ok) {
 			assert.equal(naturalCheck.structureKind, "natural");
@@ -520,6 +526,58 @@ describe("cbctTools3DActions real engine wiring", () => {
 		assert.ok(guarded.detailRu.includes("блики"));
 		assert.equal(guarded.detailRu.includes("NaN"), false);
 		assert.ok(Number.isFinite(elapsedMs) && elapsedMs < 2000, `Unexpectedly slow tooth axis check: ${elapsedMs}ms`);
+	});
+
+	it("checks degenerate volumes & affine invariance (+1024 / x2.5) on resolveStudyDentineHu", () => {
+		const makeRaw = (w: number, h: number, d: number, data: Int16Array | Float32Array): CbctVoxelVolume => ({
+			id: "deg",
+			dimensions: { width: w, height: h, depth: d },
+			spacingMm: { x: 0.5, y: 0.5, z: 0.5 },
+			originMm: { x: 0, y: 0, z: 0 },
+			physicalSizeMm: { x: w * 0.5, y: h * 0.5, z: d * 0.5 },
+			data: data as Int16Array,
+			minHU: 0,
+			maxHU: 0,
+			isDisposed: false,
+		});
+
+		// Empty, 1-voxel, flat slice, NaN, Inf -> strictly undefined adaptiveLevels (0 NaN, 0 /0)
+		for (const degVol of [
+			makeRaw(0, 0, 0, new Int16Array(0)),
+			makeRaw(1, 1, 1, new Int16Array([500])),
+			makeRaw(4, 4, 4, new Int16Array(64).fill(-1000)),
+			makeRaw(4, 4, 4, new Int16Array(64).fill(0)),
+			makeRaw(4, 4, 4, new Float32Array(64).fill(Number.NaN)),
+			makeRaw(4, 4, 4, new Float32Array(64).fill(Number.POSITIVE_INFINITY)),
+		]) {
+			const out = resolveStudyDentineHu(degVol);
+			assert.equal(out.adaptiveLevels, undefined);
+			if (out.dentineHu !== undefined) assert.ok(Number.isFinite(out.dentineHu));
+			if (out.boneThresholdHu !== undefined) assert.ok(Number.isFinite(out.boneThresholdHu));
+		}
+
+		// Affine invariance: T(v) = s * v + b on synthetic tooth + metal volume
+		const buildVol = (scale: number, shift: number) =>
+			makeVolume("aff", 30, 30, 40, { x: 0.5, y: 0.5, z: 0.5 }, { x: -7.5, y: -7.5, z: -10 }, (wx, wy, wz) => {
+				const base = Math.hypot(wx, wy) <= 2.2 && Math.abs(wz) <= 6 ? (wz >= 4.5 ? 3600 : 1400) : -900;
+				return base * scale + shift;
+			});
+
+		const baseRes = resolveStudyDentineHu(buildVol(1, 0));
+		assert.ok(baseRes.adaptiveLevels, "Expected adaptiveLevels for base volume");
+		const baseThr = resolveAdaptiveMetalThresholdHu(undefined, undefined, baseRes.adaptiveLevels);
+		assert.ok(baseThr > 1400 && baseThr < 3600, `Expected base threshold in (1400, 3600), got ${baseThr}`);
+
+		for (const [s, b] of [[1, 1024], [2.5, 0]] as const) {
+			const r = resolveStudyDentineHu(buildVol(s, b));
+			assert.ok(r.adaptiveLevels, `Expected adaptiveLevels for ${s}x+${b}`);
+			const thr = resolveAdaptiveMetalThresholdHu(undefined, undefined, r.adaptiveLevels);
+			const expected = baseThr * s + b;
+			assert.ok(
+				Math.abs(thr - expected) <= 5,
+				`Expected affine threshold ~${expected.toFixed(1)} for ${s}x+${b}, got ${thr.toFixed(1)}`,
+			);
+		}
 	});
 
 	it("returns honest TMJ_OUT_OF_FOV refusal on small FOV and handles null volume", () => {

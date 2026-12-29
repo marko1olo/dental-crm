@@ -7,8 +7,49 @@
  */
 
 import type { CbctVoxelVolume, Point2D } from "../../cbctMprMath";
-import { resolveAdaptiveMetalThresholdHu } from "../cbctToothAxisSegmentation";
+import { computeAdaptiveTissueLevels, type AdaptiveTissueLevelsResult } from "../cbctHistogramLevels";
+import { resolveAdaptiveMetalThresholdHu, type AdaptiveMetalLevelsInput } from "../cbctToothAxisSegmentation";
 import { METAL_FACTOR } from "../cbctMetalGlareMath";
+
+/** Fraction of `(p999 - soft)` below which `p99` represents dentine rather than a saturated metal cap. */
+const DENTINE_P99_SATURATION_RATIO = 0.9;
+
+/**
+ * Derives affine-invariant `{ air: baseline, dentine }` levels from `computeAdaptiveTissueLevels`.
+ * Anchors `air` at `soft` (0 HU soft-tissue water equivalent) rather than `-1000` HU air peak
+ * because Oraxis `2.2 × dentine` is measured above soft-tissue zero (`0 + 2.2 × 1400 = 3080 HU`).
+ * Returns `undefined` on degenerate flat / empty / non-finite volumes.
+ */
+export function deriveAdaptiveMetalBaselineLevels(
+	levels: AdaptiveTissueLevelsResult | null | undefined,
+): { readonly air: number; readonly dentine: number } | undefined {
+	if (
+		!levels ||
+		levels.sampleCount < 8 ||
+		!Number.isFinite(levels.min) ||
+		!Number.isFinite(levels.max) ||
+		levels.max <= levels.min ||
+		!Number.isFinite(levels.soft) ||
+		!Number.isFinite(levels.bone)
+	) {
+		return undefined;
+	}
+	const baseline = levels.soft;
+	const p99 = levels.percentiles.p99;
+	const p999 = levels.percentiles.p999;
+	const spanToPeak = p999 - baseline;
+	const useP99AsDentine =
+		Number.isFinite(p99) &&
+		Number.isFinite(p999) &&
+		spanToPeak > 0 &&
+		p99 > levels.bone &&
+		(p99 - baseline) < DENTINE_P99_SATURATION_RATIO * spanToPeak;
+	const dentine = useP99AsDentine ? p99 : levels.bone;
+	if (!Number.isFinite(dentine) || dentine <= baseline) {
+		return undefined;
+	}
+	return { air: baseline, dentine };
+}
 
 export const ARCH_FIELD_STEP_MM = 0.4;
 export const ARCH_CUT_MAX_HEIGHT_MM = 14.0;
@@ -50,6 +91,7 @@ export interface PanoramicStripOptions {
 	readonly planeZMm?: number | undefined;
 	readonly crownDirection?: "+z" | "-z" | undefined;
 	readonly dentineHu?: number | null | undefined;
+	readonly adaptiveLevels?: AdaptiveMetalLevelsInput | null | undefined;
 	readonly metalThresholdHu?: number | null | undefined;
 	readonly minToothHu?: number | undefined;
 	readonly maxStripCells?: number | undefined;
@@ -383,17 +425,43 @@ export function extractPanoramicBandStrip(
 		options?.minToothHu !== undefined && Number.isFinite(options.minToothHu)
 			? options.minToothHu
 			: 600;
-	const fallbackDentine = options?.dentineHu ?? 1350;
+	const hasExplicitDentine =
+		options?.dentineHu !== undefined &&
+		options?.dentineHu !== null &&
+		Number.isFinite(options.dentineHu) &&
+		options.dentineHu > 0;
+	const hasExplicitMetal =
+		options?.metalThresholdHu !== undefined &&
+		options?.metalThresholdHu !== null &&
+		Number.isFinite(options.metalThresholdHu);
+	const hasExplicitAdaptive =
+		options?.adaptiveLevels !== undefined &&
+		options?.adaptiveLevels !== null &&
+		Number.isFinite(options.adaptiveLevels.air) &&
+		Number.isFinite(options.adaptiveLevels.dentine) &&
+		options.adaptiveLevels.dentine > options.adaptiveLevels.air;
+
+	let effectiveAdaptiveLevels: AdaptiveMetalLevelsInput | null | undefined = hasExplicitAdaptive
+		? options?.adaptiveLevels
+		: undefined;
+	if (!hasExplicitDentine && !hasExplicitMetal && !hasExplicitAdaptive) {
+		const adaptiveTissue = computeAdaptiveTissueLevels(volume.data, {
+			dimensions: { width, height, depth },
+			maxSamples: 32_000,
+		});
+		effectiveAdaptiveLevels = deriveAdaptiveMetalBaselineLevels(adaptiveTissue);
+	}
+
+	const fallbackDentine = options?.dentineHu ?? effectiveAdaptiveLevels?.dentine ?? 1350;
 	const metalThresholdHu = resolveAdaptiveMetalThresholdHu(
 		options?.dentineHu,
 		options?.metalThresholdHu,
+		effectiveAdaptiveLevels,
 	);
-	const dentineHuUsed =
-		options?.dentineHu !== undefined &&
-		options.dentineHu !== null &&
-		Number.isFinite(options.dentineHu) &&
-		options.dentineHu > 0
-			? options.dentineHu
+	const dentineHuUsed = hasExplicitDentine
+		? (options?.dentineHu ?? fallbackDentine)
+		: effectiveAdaptiveLevels !== undefined && effectiveAdaptiveLevels !== null
+			? effectiveAdaptiveLevels.dentine
 			: Math.max(minToothHu + 250, Math.round(metalThresholdHu / METAL_FACTOR));
 
 	const totalCells = cols * rows;

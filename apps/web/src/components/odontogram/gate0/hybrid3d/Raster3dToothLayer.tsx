@@ -11,12 +11,18 @@
  * - Instant Wheeler 2.0 vector (<AnatomicalTooth>) fallback for pediatric teeth (51-85), A4 print, or failed image load
  */
 
-import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import React, { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { isMaxillaryTooth } from "@dental/shared";
 import type { ToothData } from "../../chart/types/toothRendererTypes";
 import { isLowSpecFilterDisabled } from "../../chart/types/toothRendererTypes";
 import { AnatomicalTooth } from "../AnatomicalTooth";
-import { scopeOdontogramId, ToothNumberContext, useOdontogramIdPrefix, useOdontogramSharedDefs } from "../OdontogramSharedDefsContext";
+import {
+	OdontogramIdPrefixContext,
+	scopeOdontogramId,
+	ToothNumberContext,
+	useOdontogramIdPrefix,
+	useOdontogramSharedDefs,
+} from "../OdontogramSharedDefsContext";
 import { ToothStatusBadge } from "../ToothStatusBadge";
 import type { Tooth46LayerFlags } from "../tooth46Types";
 import { hasOdontogram3dSpriteFailed, markOdontogram3dSpriteFailed } from "./preloadOdontogram3dSprites";
@@ -169,7 +175,9 @@ export const Raster3dToothLayer: React.FC<Raster3dToothLayerProps> = React.memo(
 }) => {
 	const svgRef = useRef<SVGSVGElement | null>(null);
 	const g = getTooth3dAnchor(toothNumber);
-	const prefix = useOdontogramIdPrefix();
+	const existingPrefix = useOdontogramIdPrefix();
+	const rawLocalUid = useId().replace(/[^a-zA-Z0-9_-]/g, "");
+	const prefix = existingPrefix || `r3dl-${toothNumber}-${rawLocalUid}`;
 	const hasGlobalSharedDefs = useOdontogramSharedDefs();
 	const sid = useCallback(
 		(localId: string) => {
@@ -459,7 +467,7 @@ export const Raster3dToothLayer: React.FC<Raster3dToothLayerProps> = React.memo(
 		</>
 	);
 
-	return (
+	const svgNode = (
 		<ToothNumberContext.Provider value={toothNumber}>
 			<svg
 				ref={svgRef}
@@ -646,6 +654,12 @@ export const Raster3dToothLayer: React.FC<Raster3dToothLayerProps> = React.memo(
 				)}
 			</svg>
 		</ToothNumberContext.Provider>
+	);
+
+	return existingPrefix ? svgNode : (
+		<OdontogramIdPrefixContext.Provider value={prefix}>
+			{svgNode}
+		</OdontogramIdPrefixContext.Provider>
 	);
 });
 

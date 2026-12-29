@@ -18,6 +18,7 @@ import {
 	computeToothMaskOverlapFraction,
 	resolveAdaptiveMetalThresholdHu,
 	segmentToothAndAxis,
+	type AdaptiveMetalLevelsInput,
 	type SegmentedStructureKind,
 	type ToothArchKey,
 	type ToothQualityFlag,
@@ -98,6 +99,7 @@ export interface FullArchToothSegmentationOptions {
 	readonly planeZMm?: number | undefined;
 	readonly crownDirection?: "+z" | "-z" | undefined;
 	readonly dentineHu?: number | null | undefined;
+	readonly adaptiveLevels?: AdaptiveMetalLevelsInput | null | undefined;
 	readonly metalThresholdHu?: number | null | undefined;
 	readonly minToothHu?: number | undefined;
 	readonly boneThresholdHu?: number | undefined;
@@ -212,7 +214,11 @@ export function segmentFullArchTeethEnsemble(
 		options?.boneThresholdHu !== undefined && Number.isFinite(options.boneThresholdHu)
 			? options.boneThresholdHu
 			: DEFAULT_BONE_CONTACT_HU;
-	const metalThresholdHu = resolveAdaptiveMetalThresholdHu(options?.dentineHu, options?.metalThresholdHu);
+	const metalThresholdHu = resolveAdaptiveMetalThresholdHu(
+		options?.dentineHu,
+		options?.metalThresholdHu,
+		options?.adaptiveLevels,
+	);
 	const defaultPlaneZ =
 		options?.planeZMm ??
 		options?.archCurve?.planeZMm ??
@@ -246,6 +252,7 @@ export function segmentFullArchTeethEnsemble(
 		planeZMm: defaultPlaneZ,
 		crownDirection,
 		dentineHu: options?.dentineHu,
+		adaptiveLevels: options?.adaptiveLevels,
 		metalThresholdHu: options?.metalThresholdHu,
 		minToothHu,
 		signal: options?.signal,

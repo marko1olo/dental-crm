@@ -24,6 +24,7 @@ import {
 	type FullArchToothSegmentationResult,
 	type FullArchToothSegmentationSuccess,
 } from "./toothArch/archToothSdfEnsemble";
+import { deriveAdaptiveMetalBaselineLevels } from "./toothArch/archPanoramicStrip";
 import type { DentalArchCurve } from "../archSpline/cbctArchSplineTypes";
 import { TMJ_BILATERAL_FOV_THRESHOLD_MM, analyzeTmjCondyle } from "./cbctTmjCondyleMath";
 import { alignCbctHeadMidline } from "./cbctHeadMidlineAlign";
@@ -696,33 +697,40 @@ export function runHeadMidlineCheck(
 }
 
 /**
- * Resolves study-level dentine HU and cancellous bone contact thresholds from the existing
- * Gaussian-smoothed histogram SSOT (`computeAutoCameraWindowLevel`) for Oraxis `2.2 × dentineHu`
- * metal exclusion and `classifySegmentedStructureKind`.
- * Avoids `computeAdaptiveTissueLevels().teeth` (p92 above bone), which gets pulled up to metal
- * on small or implant-dominated volumes and would blind metal detection.
+ * Resolves study-level affine-invariant `{ air, dentine }` levels and cancellous bone contact
+ * threshold via `computeAdaptiveTissueLevels` + `deriveAdaptiveMetalBaselineLevels` (0 hardcoded HU)
+ * for Oraxis `2.2×` metal exclusion and `classifySegmentedStructureKind`.
+ * Rejects empty, 1-voxel, NaN/Inf, and flat (`max <= min`) volumes without division by zero.
  */
-function resolveStudyDentineHu(volume: CbctVoxelVolume): {
+export function resolveStudyDentineHu(volume: CbctVoxelVolume): {
 	readonly dentineHu: number | undefined;
+	readonly airHu: number | undefined;
+	readonly adaptiveLevels: { readonly air: number; readonly dentine: number } | undefined;
 	readonly boneThresholdHu: number | undefined;
 } {
-	const levels = computeAutoCameraWindowLevel(volume);
-	if (!levels) {
-		return { dentineHu: undefined, boneThresholdHu: undefined };
+	if (!isValidVolumeData(volume) || !volume.data || volume.data.length === 0) {
+		return { dentineHu: undefined, airHu: undefined, adaptiveLevels: undefined, boneThresholdHu: undefined };
 	}
-	// Interpolate toward the enamel anchor (~1400-1500 HU on calibrated HU scans,
-	// yielding ~3060-3210 HU at 2.2x) so dense enamel (~2950 HU on demo_cbct) is not
-	// rejected as metal while restorations/implants (3600-4000 HU) and uncalibrated
-	// [0..4095] Carestream/Vatech metal remain cleanly separated.
-	const dentineEstimate = Math.round(
-		levels.boneThresholdHu + (levels.enamelThresholdHu - levels.boneThresholdHu) * 0.85,
-	);
-	const dentineHu = Number.isFinite(dentineEstimate) && dentineEstimate > 0 ? dentineEstimate : undefined;
-	const rawBoneThreshold = levels.isUncalibratedGreyscale
-		? levels.boneThresholdHu
-		: Math.min(levels.calibration.cancellousBoneThresholdHu, levels.boneThresholdHu);
+	const tissue = computeAdaptiveTissueLevels(volume.data, {
+		dimensions: volume.dimensions,
+		maxSamples: 32_000,
+	});
+	const adaptiveLevels = deriveAdaptiveMetalBaselineLevels(tissue);
+	if (!adaptiveLevels) {
+		return { dentineHu: undefined, airHu: undefined, adaptiveLevels: undefined, boneThresholdHu: undefined };
+	}
+	const dentineHu = Number.isFinite(adaptiveLevels.dentine) && adaptiveLevels.dentine > 0
+		? Math.round(adaptiveLevels.dentine)
+		: undefined;
+	const airHu = Number.isFinite(tissue.air) ? Math.round(tissue.air) : undefined;
+	const camLevels = computeAutoCameraWindowLevel(volume);
+	const rawBoneThreshold = camLevels
+		? camLevels.isUncalibratedGreyscale
+			? camLevels.boneThresholdHu
+			: Math.min(camLevels.calibration.cancellousBoneThresholdHu, camLevels.boneThresholdHu)
+		: tissue.bone;
 	const boneThresholdHu = Number.isFinite(rawBoneThreshold) ? rawBoneThreshold : undefined;
-	return { dentineHu, boneThresholdHu };
+	return { dentineHu, airHu, adaptiveLevels, boneThresholdHu };
 }
 
 export interface ToothAxisCheckSuccess {
@@ -750,6 +758,7 @@ export function runToothAxisCheck(
 		readonly signal?: AbortSignal | undefined;
 		readonly toothFdi?: number | string | null | undefined;
 		readonly dentineHu?: number | null | undefined;
+		readonly adaptiveLevels?: { readonly air: number; readonly dentine: number } | null | undefined;
 		readonly archNormal?: Point3D | null | undefined;
 		readonly expectedUpVector?: Point3D | null | undefined;
 		readonly crownDirection?: "+z" | "-z" | undefined;
@@ -771,24 +780,37 @@ export function runToothAxisCheck(
 	}
 
 	const target = getEffectiveCrosshairMm(volume, crosshairMm, options?.volumeKey);
-	const histogramLevels =
+	const hasExplicitDentine =
 		options?.dentineHu !== undefined &&
 		options?.dentineHu !== null &&
 		Number.isFinite(options.dentineHu) &&
-		options.dentineHu > 0
-			? { dentineHu: options.dentineHu, boneThresholdHu: undefined }
-			: resolveStudyDentineHu(volume);
+		options.dentineHu > 0;
+	const hasExplicitAdaptive =
+		options?.adaptiveLevels !== undefined &&
+		options?.adaptiveLevels !== null &&
+		Number.isFinite(options.adaptiveLevels.air) &&
+		Number.isFinite(options.adaptiveLevels.dentine) &&
+		options.adaptiveLevels.dentine > options.adaptiveLevels.air;
+	const histogramLevels = hasExplicitDentine || hasExplicitAdaptive
+		? {
+				dentineHu: hasExplicitDentine ? (options?.dentineHu ?? undefined) : undefined,
+				adaptiveLevels: hasExplicitAdaptive ? (options?.adaptiveLevels ?? undefined) : undefined,
+				boneThresholdHu: undefined,
+			}
+		: resolveStudyDentineHu(volume);
 
 	const res = segmentToothAndAxis(volume, target.point, {
 		signal: options?.signal,
 		excludeMetalGlare: true,
 		...(histogramLevels.dentineHu !== undefined ? { dentineHu: histogramLevels.dentineHu } : {}),
+		...(histogramLevels.adaptiveLevels !== undefined ? { adaptiveLevels: histogramLevels.adaptiveLevels } : {}),
 		...(options?.crownDirection !== undefined ? { crownDirection: options.crownDirection } : {}),
 	});
 	if (!res.ok) {
 		if (res.code === "SEED_IN_METAL" && !options?.signal?.aborted) {
 			const structure = classifySegmentedStructureKind(volume, target.point, {
 				...(histogramLevels.dentineHu !== undefined ? { dentineHu: histogramLevels.dentineHu } : {}),
+				...(histogramLevels.adaptiveLevels !== undefined ? { adaptiveLevels: histogramLevels.adaptiveLevels } : {}),
 				...(histogramLevels.boneThresholdHu !== undefined
 					? { boneThresholdHu: histogramLevels.boneThresholdHu }
 					: {}),
@@ -818,6 +840,7 @@ export function runToothAxisCheck(
 
 	const structure = classifySegmentedStructureKind(volume, target.point, {
 		...(histogramLevels.dentineHu !== undefined ? { dentineHu: histogramLevels.dentineHu } : {}),
+		...(histogramLevels.adaptiveLevels !== undefined ? { adaptiveLevels: histogramLevels.adaptiveLevels } : {}),
 		...(histogramLevels.boneThresholdHu !== undefined
 			? { boneThresholdHu: histogramLevels.boneThresholdHu }
 			: {}),
@@ -874,6 +897,7 @@ export interface FullArchToothMapCheckOptions {
 	readonly planeZMm?: number | undefined;
 	readonly crownDirection?: "+z" | "-z" | undefined;
 	readonly dentineHu?: number | null | undefined;
+	readonly adaptiveLevels?: { readonly air: number; readonly dentine: number } | null | undefined;
 	readonly metalThresholdHu?: number | null | undefined;
 	readonly minToothHu?: number | undefined;
 	readonly midlineArcMm?: number | undefined;
@@ -905,13 +929,24 @@ export function runFullArchToothMapCheck(
 		};
 	}
 
-	const histogramLevels =
+	const hasExplicitDentine =
 		options?.dentineHu !== undefined &&
 		options?.dentineHu !== null &&
 		Number.isFinite(options.dentineHu) &&
-		options.dentineHu > 0
-			? { dentineHu: options.dentineHu, boneThresholdHu: undefined }
-			: resolveStudyDentineHu(volume);
+		options.dentineHu > 0;
+	const hasExplicitAdaptive =
+		options?.adaptiveLevels !== undefined &&
+		options?.adaptiveLevels !== null &&
+		Number.isFinite(options.adaptiveLevels.air) &&
+		Number.isFinite(options.adaptiveLevels.dentine) &&
+		options.adaptiveLevels.dentine > options.adaptiveLevels.air;
+	const histogramLevels = hasExplicitDentine || hasExplicitAdaptive
+		? {
+				dentineHu: hasExplicitDentine ? (options?.dentineHu ?? undefined) : undefined,
+				adaptiveLevels: hasExplicitAdaptive ? (options?.adaptiveLevels ?? undefined) : undefined,
+				boneThresholdHu: undefined,
+			}
+		: resolveStudyDentineHu(volume);
 
 	const res = segmentFullArchTeethEnsemble(volume, {
 		arch: options?.arch,
@@ -920,6 +955,7 @@ export function runFullArchToothMapCheck(
 		planeZMm: options?.planeZMm,
 		crownDirection: options?.crownDirection,
 		dentineHu: histogramLevels.dentineHu,
+		adaptiveLevels: histogramLevels.adaptiveLevels,
 		metalThresholdHu: options?.metalThresholdHu,
 		minToothHu: options?.minToothHu,
 		boneThresholdHu: histogramLevels.boneThresholdHu,

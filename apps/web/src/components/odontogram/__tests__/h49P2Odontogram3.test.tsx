@@ -37,6 +37,8 @@ import { OdontogramViewModals } from "../OdontogramViewModals";
 import { buildSmartOpgCandidates } from "../SmartOpgDraftModal";
 import { ToothRadialMenu } from "../ToothRadialMenu";
 import { radialSelectStateAction } from "../containerStateHandlers";
+import { Raster3dToothLayer } from "../gate0/hybrid3d/Raster3dToothLayer";
+import { ChairsideToothQuickChips } from "../../visit/ChairsideToothQuickChips";
 import {
 	computeWcagContrastRatio,
 	MAX_CUSTOM_PALETTE_STAMPS,
@@ -288,11 +290,88 @@ describe("H-49 P2 + H-42: Odontogram 3.0 Core", () => {
 
 		const perToothSvgs = html.split('data-testid="raster3d-tooth-svg-').slice(1);
 		assert.equal(perToothSvgs.length, 32, "All 32 adult raster3d teeth rendered");
+		let totalPerToothGradients = 0;
 		for (const chunk of perToothSvgs) {
 			const svgBody = chunk.split("</svg>")[0] ?? "";
 			const gradCount = (svgBody.match(/<(linearGradient|radialGradient|filter|pattern)\b/g) ?? []).length;
+			totalPerToothGradients += gradCount;
 			assert.ok(gradCount <= 1, `Expected <=1 per-tooth gradient (gum only), got ${gradCount}`);
 		}
+		assert.equal(totalPerToothGradients, 32, "Only 1 per-tooth userSpaceOnUse gum gradient per tooth (32 total, not 384)");
+
+		// Dual-mount WheelerToothArch (raster3d + raster3d with caries/gold/endo) + ChairsideToothQuickChips:
+		// 0 DUPLICATE_SVG_IDS AND every url(#...) resolves inside its OWN instance (unmounting A never breaks B)
+		const richArchB: readonly ToothData[] = [
+			...adult.filter((t) => t.toothNumber !== 16 && t.toothNumber !== 46),
+			{ toothNumber: 16, state: "Caries", surfaces: ["O"] },
+			{ toothNumber: 46, state: "Crown", material: "gold" },
+		];
+		const dualArchAndChipsHtml = renderToStaticMarkup(
+			React.createElement(
+				React.Fragment,
+				null,
+				React.createElement(WheelerToothArch, { teethData: adult, renderMode: "raster3d", showGingivalMargin: true }),
+				React.createElement(WheelerToothArch, { teethData: richArchB, renderMode: "raster3d", showGingivalMargin: true }),
+				React.createElement(ChairsideToothQuickChips, {
+					selectedTeethList: ["16"],
+					toothStateByCode: { "16": "Caries" },
+					onClear: () => {},
+					onToothClick: () => {},
+				}),
+			),
+		);
+		const dualIds = collectAllSvgIds(dualArchAndChipsHtml);
+		assert.equal(
+			new Set(dualIds).size,
+			dualIds.length,
+			`DUPLICATE_SVG_IDS in dual WheelerToothArch + ChairsideToothQuickChips (${dualIds.length} vs ${new Set(dualIds).size})`,
+		);
+		// Simulate unmounting instance A: every url(#...) inside surviving instance B must resolve to an id inside B
+		const secondArchChunk = dualArchAndChipsHtml.split('data-testid="wheeler-tooth-arch"')[2] ?? "";
+		const survivingBHtml = secondArchChunk.split('class="flex flex-wrap items-center gap-1.5"')[0] ?? "";
+		const survivingBIds = new Set(collectAllSvgIds(survivingBHtml));
+		const urlRefsB: string[] = [];
+		const urlRe = /url\(#([^)]+)\)/g;
+		let urlMatch = urlRe.exec(survivingBHtml);
+		while (urlMatch) {
+			if (urlMatch[1]) urlRefsB.push(urlMatch[1]);
+			urlMatch = urlRe.exec(survivingBHtml);
+		}
+		assert.ok(urlRefsB.length >= 38, `Expected >=38 url(#...) refs in surviving arch B, got ${urlRefsB.length}`);
+		assert.ok(urlRefsB.some((r) => r.endsWith("r3d-caries")), "Surviving arch B must reference hoisted r3d-caries");
+		assert.ok(urlRefsB.some((r) => r.endsWith("r3d-gold")), "Surviving arch B must reference hoisted r3d-gold");
+		for (const ref of urlRefsB) {
+			assert.ok(survivingBIds.has(ref), `Dangling SVG url(#${ref}) in arch B after unmounting arch A`);
+		}
+
+		// Dual standalone Raster3dToothLayer outside WheelerToothArch: useId() fallback guarantees 0 DUPLICATE_SVG_IDS
+		const standaloneHtml = renderToStaticMarkup(
+			React.createElement(
+				React.Fragment,
+				null,
+				React.createElement(Raster3dToothLayer, {
+					toothNumber: 16,
+					toothData: { toothNumber: 16, state: "Caries", surfaces: ["O"] },
+					layers: toothDataToGate0Flags({ toothNumber: 16, state: "Caries", surfaces: ["O"] }),
+					isDark: false,
+					zoom: 0.76,
+				}),
+				React.createElement(Raster3dToothLayer, {
+					toothNumber: 16,
+					toothData: { toothNumber: 16, state: "Caries", surfaces: ["O"] },
+					layers: toothDataToGate0Flags({ toothNumber: 16, state: "Caries", surfaces: ["O"] }),
+					isDark: false,
+					zoom: 0.76,
+				}),
+			),
+		);
+		const standaloneIds = collectAllSvgIds(standaloneHtml);
+		assert.ok(standaloneIds.length >= 20, "Standalone dual Raster3dToothLayer must emit per-tooth defs & masks");
+		assert.equal(
+			new Set(standaloneIds).size,
+			standaloneIds.length,
+			`DUPLICATE_SVG_IDS in standalone dual Raster3dToothLayer (${standaloneIds.length} vs ${new Set(standaloneIds).size})`,
+		);
 
 		// Verify O(1) cell memoization when tooth 16 concurrentLayers mutates
 		const t15: ToothData = { toothNumber: 15, state: "Healthy" };

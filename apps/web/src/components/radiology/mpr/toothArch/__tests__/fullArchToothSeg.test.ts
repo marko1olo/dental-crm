@@ -5,10 +5,12 @@ import { renderToStaticMarkup } from "react-dom/server";
 import type { CbctVoxelVolume, Point2D, Point3D } from "../../../cbctMprMath";
 import { ORAXIS_TEETH_ANTHROPOMETRY_MM, TOOTH_QA_OVERLAP_THRESHOLD } from "../../cbctToothAxisSegmentation";
 import {
+	deriveAdaptiveMetalBaselineLevels,
 	extractPanoramicBandStrip,
 	findCrownSeamCutsDp,
 	sampleArchSplineUniform,
 } from "../archCrownSeamDp";
+import { resolveAdaptiveMetalThresholdHu } from "../../cbctToothAxisSegmentation";
 import {
 	buildCanonicalOraxisArchSlots,
 	computeFdiWidthMismatchCost,
@@ -152,6 +154,39 @@ describe("Helium-219: Panoramic DP crown seam separation (find_cuts)", () => {
 		assert.equal(emptyRes.ok, false);
 		if (!emptyRes.ok) assert.equal(emptyRes.code, "EMPTY_STRIP");
 		assert.ok(sampleArchSplineUniform([], 0.4).length === 0);
+
+		// Affine invariance (+1024 / x2.5) on extractPanoramicBandStrip without hardcoded HU
+		const makeAff = (scale: number, shift: number) =>
+			makeVolume(44, 24, 32, { x: 0.5, y: 0.5, z: 0.5 }, { x: -11, y: -6, z: -8 }, (wx, wy, wz) => {
+				const base = Math.hypot(wx, wy) <= 2.4 && Math.abs(wz) <= 6 ? (wz >= 4.0 ? 3600 : 1400) : -900;
+				return base * scale + shift;
+			});
+		const baseStrip = extractPanoramicBandStrip(makeAff(1, 0), [{ x: -8, y: 0 }, { x: 8, y: 0 }], {
+			stepMm: 0.5,
+			heightMm: 14,
+			planeZMm: 0,
+		});
+		const shiftedStrip = extractPanoramicBandStrip(makeAff(1, 1024), [{ x: -8, y: 0 }, { x: 8, y: 0 }], {
+			stepMm: 0.5,
+			heightMm: 14,
+			planeZMm: 0,
+		});
+		const scaledStrip = extractPanoramicBandStrip(makeAff(2.5, 0), [{ x: -8, y: 0 }, { x: 8, y: 0 }], {
+			stepMm: 0.5,
+			heightMm: 14,
+			planeZMm: 0,
+		});
+		assert.ok(baseStrip && shiftedStrip && scaledStrip);
+		assert.ok(Number.isFinite(baseStrip.metalThresholdHuUsed));
+		assert.ok(Math.abs(shiftedStrip.metalThresholdHuUsed - (baseStrip.metalThresholdHuUsed + 1024)) <= 5);
+		assert.ok(Math.abs(scaledStrip.metalThresholdHuUsed - baseStrip.metalThresholdHuUsed * 2.5) <= 10);
+
+		// Degenerate / dentine <= air guards
+		assert.equal(deriveAdaptiveMetalBaselineLevels(undefined), undefined);
+		assert.equal(
+			resolveAdaptiveMetalThresholdHu(1400, undefined, { air: 1500, dentine: 1000 }),
+			Math.round(1400 * 2.2),
+		);
 	});
 
 	it("separates a metallic implant/crown from its adjacent natural tooth via metal edge weighting", () => {
