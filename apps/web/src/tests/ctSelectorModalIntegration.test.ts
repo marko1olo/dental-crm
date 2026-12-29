@@ -88,7 +88,7 @@ describe("CtSelectorModal - Clinical Intake & Viewer Selector Integration", () =
 				studyPath: "study_fixture_123",
 			});
 			assert.equal(result.success, true);
-			assert.ok(result.viewerName?.includes("DENTE"));
+			assert.equal(result.viewerName, "3D-студия КЛКТ (веб)");
 
 			const legacyResult = await openInExternalViewer({
 				viewerId: "dente-cbct-studio",

@@ -376,7 +376,8 @@ describe("Offline PWA, Capacitor Camera & Hardware Telemetry Suite", () => {
 			];
 
 			const statement = generatePhotoProtocolAttachmentsStatement(photos);
-			assert.ok(statement.includes("ВЕДОМОСТЬ ФОТОПРОТОКОЛА И ПРИЛОЖЕНИЙ (Форма 043/у)"));
+			assert.ok(statement.includes("ВЕДОМОСТЬ ФОТОПРОТОКОЛА И ПРИЛОЖЕНИЙ:"));
+			assert.equal(statement.includes("043/у"), false);
 			assert.ok(statement.includes("1. [Зуб 16] Исходная ситуация (До лечения) (Глубокий кариес окклюзионной поверхности)"));
 			assert.ok(statement.includes("2. [Зуб 16] Этап лечения (Изоляция / Препарирование / Обтурация) (Изоляция коффердамом, некрэктомия)"));
 			assert.ok(statement.includes("3. [Зуб 16] Финальный результат (После лечения) (Анатомическая реставрация Estelite Asteria A2/Occlusal)"));

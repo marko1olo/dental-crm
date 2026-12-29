@@ -1147,6 +1147,16 @@ export class AiGatewayRouter {
 			if (parsedJsonObject) {
 				let nextBodyObj: Record<string, unknown> | null = null;
 				if (
+					kind === "audio" &&
+					parsedJsonObject.model === undefined &&
+					rfRoute.target.model.length > 0
+				) {
+					nextBodyObj = {
+						...parsedJsonObject,
+						model: rfRoute.target.model,
+					};
+				}
+				if (
 					kind !== "audio" &&
 					kind !== "embeddings" &&
 					kind !== "gemini_native" &&

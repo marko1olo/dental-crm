@@ -112,7 +112,7 @@ describe("Electron Zero-Brick Fleet Upgrade Guard & 4GB Resource/HDD Throttler",
 
 	it("4. A/B Slot Flip commits healthy upgrades and rolls back + quarantines broken boots", async () => {
 		const tmpDir = await makeTempDir("dente-zero-brick-ab-");
-		const statePath = path.join(tmpDir, "boot-state.json");
+		const statePath = path.join(tmpDir, guard.BOOT_SLOT_STATE_FILENAME);
 		const init = guard.initOrReadBootSlotState(statePath, "2.5.0");
 		assert.equal(init.activeSlot, "slot_a");
 		assert.equal(init.standbySlot, "slot_b");

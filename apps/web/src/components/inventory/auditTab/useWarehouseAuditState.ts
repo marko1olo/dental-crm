@@ -46,7 +46,7 @@ export function useWarehouseAuditState({
 	const todayYmd = getInventoryClinicTodayYmd();
 	const clinicMeta = resolveInventoryClinicPrintMeta();
 	const [docNumber, setDocNumber] = useState<string>(
-		() => initialDocument?.documentNumber || `АКТ-ИНВ-${todayYmd.slice(0, 7).replace("-", "/")}-ЧЕРНОВИК`,
+		() => initialDocument?.documentNumber || `СВЕРКА-${todayYmd.slice(0, 7).replace("-", "/")}-ЧЕРНОВИК`,
 	);
 	const [orderNumber] = useState<string>(initialDocument?.orderNumber || "");
 	const [orderDate] = useState<string>(initialDocument?.orderDate || todayYmd);

@@ -167,7 +167,7 @@ export const canonicalCashierCheckoutPayloadSchema = z
 			.enum(["physical_person", "legal_entity", "individual_entrepreneur", "physical", "individual"])
 			.optional()
 			.default("physical_person"),
-		cashierFullName: z.string().trim().min(1).max(120).default("Кассир-администратор"),
+		cashierFullName: z.string().trim().max(120).optional().default(""),
 		customerContact: z.string().trim().min(5).max(100),
 		customerName: z.string().trim().max(256).optional().nullable(),
 		customerInn: z

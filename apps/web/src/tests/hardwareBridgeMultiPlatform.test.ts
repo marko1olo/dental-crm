@@ -777,7 +777,7 @@ describe("Multi-Platform Hardware Bridge & IPC Suite", () => {
 					},
 					{
 						id: "dente-cbct-studio",
-						name: "DENTE 3D MPR Студия",
+						name: "3D-студия КЛКТ",
 						vendor: "dente",
 						exePath: "internal://cbct-studio",
 						iconKey: "dente",

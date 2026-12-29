@@ -40,6 +40,7 @@ const BLOCKED_EXECUTABLE_EXTS = new Set([
 	".com",
 	".cpl",
 	".hta",
+	".lnk",
 ]);
 
 function isUrlEncodedTraversal(candidate) {
@@ -64,7 +65,8 @@ function isUncOrDevicePath(candidate) {
 }
 
 function isBlockedExecutableName(fileName) {
-	const base = path.basename(String(fileName || "")).toLowerCase();
+	// Strip Windows NTFS trailing spaces/dots so "evil.exe " or "shortcut.lnk." cannot bypass extension filter
+	const base = path.basename(String(fileName || "")).trim().replace(/[. ]+$/, "").toLowerCase();
 	if (!base) return false;
 	if (BLOCKED_EXECUTABLE_NAMES.has(base)) return true;
 	return BLOCKED_EXECUTABLE_EXTS.has(path.extname(base));

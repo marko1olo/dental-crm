@@ -252,7 +252,7 @@ export function ScheduleOptionsMenu({
 						className="justify-start text-[var(--ink)]"
 						data-testid="schedule-options-add-chair-btn"
 					>
-						Добавить кресло (+ Кресло)
+						Добавить кресло
 					</DenteButton>
 
 					{(onOpenRecallsHub || onOpenPreventiveInspection) && (

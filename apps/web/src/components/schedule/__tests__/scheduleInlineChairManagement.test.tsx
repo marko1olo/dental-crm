@@ -68,7 +68,8 @@ describe("Schedule Inline Chair Management & Quick Add Modal (Schedule & Chair G
 		assert.ok(
 			optionsAddMatch[0].includes("max-md:min-h-[44px]") || optionsAddMatch[0].includes("min-h-[44px]"),
 		);
-		assert.ok(html.includes("Добавить кресло (+ Кресло)"));
+		assert.ok(html.includes("Добавить кресло"));
+		assert.equal(html.includes("(+ Кресло)"), false);
 	});
 
 	it("2. QuickAddChairModal omits markup when closed and renders unlocked submit CTA when open", () => {

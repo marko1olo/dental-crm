@@ -219,6 +219,11 @@ describe("Neon-13 Red-Team: Watch Folder 08P, PathGuard, ZIP Extraction, KKT, Wa
 		assert.equal(pathGuard.isBlockedExecutableName("launch.bat"), true);
 		assert.equal(pathGuard.isBlockedExecutableName("hook.dll"), true);
 		assert.equal(pathGuard.isBlockedExecutableName("autorun.inf"), true);
+		assert.equal(pathGuard.isBlockedExecutableName("autorun.inf "), true);
+		assert.equal(pathGuard.isBlockedExecutableName("shortcut.lnk"), true);
+		assert.equal(pathGuard.isBlockedExecutableName("shortcut.lnk. "), true);
+		assert.equal(pathGuard.isBlockedExecutableName("Viewer.exe "), true);
+		assert.equal(pathGuard.isBlockedExecutableName("dropper.bat."), true);
 		assert.equal(pathGuard.isBlockedExecutableName("ct_slice_001.dcm"), false);
 
 		const junctionLink = path.join(rootDir, "escaped_link");

@@ -56,8 +56,8 @@ export function createDraftAcceptanceWaybill(
 		items,
 		totals,
 		notes: options?.notes || "Оприходование материалов от стоматологического поставщика",
-		receiverFullName: options?.receiverFullName || "Васильев О.П.",
-		receiverPosition: options?.receiverPosition || "Ответственный за снабжение",
+		receiverFullName: options?.receiverFullName || "",
+		receiverPosition: options?.receiverPosition || "",
 		postedAt: options?.postedAt || undefined,
 		postedBy: options?.postedBy || undefined,
 	};
@@ -76,7 +76,7 @@ export function createSampleDentalWaybill(
 
 	return {
 		id: `wb_sample_${Date.now()}`,
-		waybillNumber: "СТ-88412",
+		waybillNumber: generateDeterministicWaybillNumber(today, 1, clinicTimezone),
 		receiptDate: today,
 		supplier,
 		warehouseId: "wh_main",
@@ -85,7 +85,7 @@ export function createSampleDentalWaybill(
 		items,
 		totals,
 		notes: "Поставка материалов по договору снабжения №СТ/2026-08 от 12.01.2026",
-		receiverFullName: "Васильев О.П.",
+		receiverFullName: "",
 		receiverPosition: "Заведующий складом",
 	};
 }

@@ -194,7 +194,7 @@ describe("Wave 4B: Inventory print requisites integrity & clinic timezone", () =
 
 		const emptyDateAuditDoc: WarehouseInventoryAuditDocument = {
 			id: "audit-1",
-			documentNumber: "АКТ-ИНВ-1",
+			documentNumber: "СВЕРКА-1",
 			orderNumber: "",
 			orderDate: "2026-12-31",
 			auditStartDate: "2026-12-31",

@@ -35,7 +35,7 @@ describe("Imaging Desktop Bridge — 1-Click External 3D CBCT Software Launch", 
 			viewerId: "dente-cbct-studio",
 			studyPath: "study_cbct_123",
 		});
-		assert.equal(res.viewerName, "DENTE 3D MPR Studio (Web)");
+		assert.equal(res.viewerName, "3D-студия КЛКТ (веб)");
 		assert.equal(typeof res.success, "boolean");
 	});
 

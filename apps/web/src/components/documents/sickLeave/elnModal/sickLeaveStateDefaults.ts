@@ -6,12 +6,7 @@ import type {
 import {
 	calculateSickLeaveDates,
 	generateElnNumber,
-	DEFAULT_CLINIC_NAME,
-	DEFAULT_CLINIC_OGRN,
-	DEFAULT_CLINIC_ADDRESS,
-	DEFAULT_CLINIC_LICENCE,
 } from "../sickLeaveElnEngine";
-import { isDemoShowcaseMode } from "../../../../lib/demoMode";
 import type { SickLeaveElnModalProps } from "./types";
 
 export function createInitialSickLeaveState(props: SickLeaveElnModalProps, todayStr: string) {
@@ -38,10 +33,10 @@ export function createInitialSickLeaveState(props: SickLeaveElnModalProps, today
 		closingCode: '31',
 		workResumeDate: initDates.workResumeDate,
 		isVkRequired: false,
-		organizationName: isDemoShowcaseMode() ? DEFAULT_CLINIC_NAME : "",
-		organizationOgrn: isDemoShowcaseMode() ? DEFAULT_CLINIC_OGRN : "",
-		organizationAddress: isDemoShowcaseMode() ? DEFAULT_CLINIC_ADDRESS : "",
-		medicalLicenceNumber: isDemoShowcaseMode() ? DEFAULT_CLINIC_LICENCE : ""
+		organizationName: "",
+		organizationOgrn: "",
+		organizationAddress: "",
+		medicalLicenceNumber: ""
 	};
 
 	const initialPatient: SickLeavePatientData = {

@@ -37,7 +37,7 @@ function parseLaunchViewerResponse(raw: unknown): {
 
 /**
  * Safely launches external CT / DICOM viewer process (Picasso, Ez3D, Romexis, OnDemand3D, Sidexis, 3Shape)
- * or opens internal DENTE 3D MPR Studio.
+ * or opens internal 3D CBCT studio.
  */
 export async function launchExternalCtViewer(params: LaunchCtViewerParams): Promise<LaunchCtViewerResult> {
 	const api = getDesktopNativeApi();
@@ -60,7 +60,7 @@ export async function launchExternalCtViewer(params: LaunchCtViewerParams): Prom
 		const popout = await openCbctPopoutWindow(popoutParams);
 		const result: LaunchCtViewerResult = {
 			success: popout.success,
-			viewerName: "DENTE 3D MPR Studio (Web)",
+			viewerName: "3D-студия КЛКТ (веб)",
 		};
 		if (popout.windowId !== undefined) result.windowId = popout.windowId;
 		if (popout.error !== undefined) result.error = popout.error;

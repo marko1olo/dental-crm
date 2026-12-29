@@ -1075,6 +1075,8 @@ describe("Smart Fallbacks, 13-Key Google Pool & Cloptima Asymmetry (6G)", () => 
 			assert.equal(disabledRes.status, 403);
 
 			// Audio request omitting `model` resolves dynamically to gemini-99-audio (non-"live" stt_live entry)
+			// AND injects that model into the outbound JSON body sent upstream.
+			const seenCountBeforeAudio = seenModels.length;
 			const audioBuf = Buffer.from(JSON.stringify({ audioSeconds: 3 }), "utf8");
 			const audioSig = signAiGatewayHttpRequest({
 				licenseId: "lic-hot",
@@ -1089,6 +1091,8 @@ describe("Smart Fallbacks, 13-Key Google Pool & Cloptima Asymmetry (6G)", () => 
 				body: audioBuf,
 			});
 			assert.equal(audioRes.status, 200);
+			assert.equal(seenModels.length, seenCountBeforeAudio + 1, "Audio upstream body must include resolved model");
+			assert.equal(seenModels.at(-1), "gemini-99-audio", "Audio upstream body must carry defaultAudioModel");
 			assert.equal(server.aiGateway.costGuard.getBillingLedger().at(-1)?.modelId, "gemini-99-audio");
 
 			// GeminiLiveProxy immediately permits hot-reloaded gemini-99-live & uses it as dynamic default

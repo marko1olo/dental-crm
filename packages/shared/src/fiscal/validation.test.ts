@@ -4,6 +4,7 @@ import {
 	fiscalReceiptItemSchema,
 	createFiscalReceiptPayloadSchema,
 	fiscalRefundPayloadSchema,
+	canonicalCashierCheckoutPayloadSchema,
 	computeFpd54Fz,
 	format54FzFtsQrString,
 	parseAndValidate54FzFtsQrString,
@@ -89,6 +90,52 @@ describe("54-FZ FFD 1.2 Fiscal Validation & Decomposition Suite", () => {
 			quantity: 1,
 			amountKopecks: 500000,
 		};
+
+		it("defaults omitted or blank cashierFullName to empty string without phantom actor across all fiscal schemas", () => {
+			const receipt = createFiscalReceiptPayloadSchema.parse({
+				patientId: "a0000000-0000-0000-0000-000000000001",
+				items: [validItem],
+				cashKopecks: 500000,
+				totalKopecks: 500000,
+			});
+			assert.equal(receipt.cashierFullName, "");
+			assert.equal(receipt.cashierFullName.includes("Кассир-администратор"), false);
+
+			const blankReceipt = createFiscalReceiptPayloadSchema.parse({
+				patientId: "a0000000-0000-0000-0000-000000000001",
+				cashierFullName: "   ",
+				items: [validItem],
+				cashKopecks: 500000,
+				totalKopecks: 500000,
+			});
+			assert.equal(blankReceipt.cashierFullName, "");
+
+			const refund = fiscalRefundPayloadSchema.parse({
+				patientId: "a0000000-0000-0000-0000-000000000001",
+				totalRefundKopecks: 500000,
+				reason: "Отказ от лечения",
+				items: [validItem],
+			});
+			assert.equal(refund.cashierFullName, "");
+
+			const checkout = canonicalCashierCheckoutPayloadSchema.parse({
+				patientId: "a0000000-0000-0000-0000-000000000001",
+				customerContact: "+79991234567",
+				totalAmountKopecks: 500000,
+				tenders: [{ tenderType: "cash", amountKopecks: 500000 }],
+			});
+			assert.equal(checkout.cashierFullName, "");
+
+			assert.throws(() =>
+				createFiscalReceiptPayloadSchema.parse({
+					patientId: "a0000000-0000-0000-0000-000000000001",
+					cashierFullName: "А".repeat(121),
+					items: [validItem],
+					cashKopecks: 500000,
+					totalKopecks: 500000,
+				}),
+			);
+		});
 
 		it("validates compliant receipt with cash tender parity", () => {
 			const payload = {

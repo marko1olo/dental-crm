@@ -34,7 +34,7 @@ export async function detectInstalledCtViewers(): Promise<InstalledCtViewerInfo[
 	return [
 		{
 			id: "dente-cbct-studio",
-			name: "DENTE 3D MPR Студия (Встроенная)",
+			name: "Встроенная 3D-студия КЛКТ",
 			vendor: "dente",
 			exePath: "internal://cbct-studio",
 			iconKey: "dente",
