@@ -96,6 +96,15 @@ export function startBackupDaemon(): void {
 		return;
 	}
 
+	const startupMode = (process.env.DENTE_BACKUP_MODE ?? "both").trim().toLowerCase();
+	if (startupMode === "off" || startupMode === "none" || startupMode === "disabled") {
+		logger.info(
+			{ mode: startupMode },
+			"Резервное копирование ОТКЛЮЧЕНО согласно DENTE_BACKUP_MODE",
+		);
+		return;
+	}
+
 	logger.info("Резервное копирование включено");
 
 	const firstRunDelayMs = Number(
