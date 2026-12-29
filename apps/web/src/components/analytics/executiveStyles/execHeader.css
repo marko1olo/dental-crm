@@ -33,7 +33,7 @@
 		border: 1px solid var(--line);
 		box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
 	}
-	:is([data-theme="dark"], [data-theme="night"], .dark) .executive-canonical-toolbar .executive-period-chips .secondary-button.active {
+	:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .executive-canonical-toolbar .executive-period-chips .secondary-button.active {
 		background: var(--paper-strong);
 		color: var(--ink);
 		border-color: var(--line);
@@ -82,7 +82,7 @@
 	font-size: 1.0625rem;
 	font-weight: 700;
 	letter-spacing: -0.01em;
-	color: var(--ink, #0f172a);
+	color: var(--ink);
 	line-height: 1.25;
 	white-space: nowrap;
 	overflow: hidden;
@@ -94,7 +94,7 @@
 	gap: 0.375rem;
 	padding: 0.2rem 0.5rem;
 	background: rgba(13, 148, 136, 0.12);
-	color: var(--teal, #0d9488);
+	color: var(--teal-text);
 	font-size: 0.6875rem;
 	font-weight: 600;
 	border-radius: 9999px;

@@ -92,5 +92,5 @@
 
 .executive-toolbar-actions .secondary-button:hover:not(:disabled) {
 	border-color: var(--teal);
-	color: var(--teal);
+	color: var(--teal-text);
 }

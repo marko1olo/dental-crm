@@ -18,7 +18,7 @@
 }
 .telemetry-val {
 	font-weight: 700;
-	color: var(--ink, #0f172a);
+	color: var(--ink);
 }
 
 @media (max-width: 640px) {
@@ -62,45 +62,45 @@
 	}
 }
 
-:is([data-theme="dark"], [data-theme="night"], .dark) .executive-header,
-:is([data-theme="dark"], [data-theme="night"], .dark) .executive-panel,
-:is([data-theme="dark"], [data-theme="night"], .dark) .executive-kpi-card,
-:is([data-theme="dark"], [data-theme="night"], .dark) .executive-telemetry-bar {
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .executive-header,
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .executive-panel,
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .executive-kpi-card,
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .executive-telemetry-bar {
 	background: var(--paper-strong);
 	border-color: var(--line);
 	color: var(--ink);
 }
-:is([data-theme="dark"], [data-theme="night"], .dark) .executive-period-toggle {
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .executive-period-toggle {
 	background: var(--paper-soft);
 	border-color: var(--line);
 }
-:is([data-theme="dark"], [data-theme="night"], .dark) .executive-period-btn {
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .executive-period-btn {
 	color: var(--muted);
 }
-:is([data-theme="dark"], [data-theme="night"], .dark) .executive-period-btn:hover {
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .executive-period-btn:hover {
 	color: var(--ink);
 	background: var(--line);
 }
-:is([data-theme="dark"], [data-theme="night"], .dark) .executive-refresh-btn {
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .executive-refresh-btn {
 	background: var(--paper-soft);
 	border-color: var(--line);
 	color: var(--ink);
 }
-:is([data-theme="dark"], [data-theme="night"], .dark) .executive-refresh-btn:hover:not(:disabled) {
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .executive-refresh-btn:hover:not(:disabled) {
 	background: var(--line);
 }
-:is([data-theme="dark"], [data-theme="night"], .dark) .dept-progress-track {
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .dept-progress-track {
 	background: var(--line);
 }
-:is([data-theme="dark"], [data-theme="night"], .dark) .executive-kpi-icon-teal {
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .executive-kpi-icon-teal {
 	background: rgba(13, 148, 136, 0.22);
 }
-:is([data-theme="dark"], [data-theme="night"], .dark) .executive-kpi-icon-accent {
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .executive-kpi-icon-accent {
 	background: rgba(99, 102, 241, 0.22);
 }
-:is([data-theme="dark"], [data-theme="night"], .dark) .executive-kpi-icon-ok {
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .executive-kpi-icon-ok {
 	background: rgba(16, 185, 129, 0.22);
 }
-:is([data-theme="dark"], [data-theme="night"], .dark) .executive-kpi-icon-warn {
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .executive-kpi-icon-warn {
 	background: rgba(245, 158, 11, 0.22);
 }

@@ -1,19 +1,19 @@
 [data-theme="light"] .auth-scale-btn.active,
 html.light:not(.dark):not([data-theme="dark"]) .auth-scale-btn.active {
 	background: rgba(13, 148, 136, 0.12);
-	border-color: #0d9488;
-	color: #0f172a;
+	border-color: var(--teal);
+	color: var(--ink);
 	box-shadow: 0 0 10px rgba(13, 148, 136, 0.18);
 }
 
 [data-theme="light"] .auth-checkbox-label,
 html.light:not(.dark):not([data-theme="dark"]) .auth-checkbox-label {
-	color: #334155;
+	color: var(--ink-2);
 }
 
 [data-theme="light"] .auth-demo-tour-title,
 html.light:not(.dark):not([data-theme="dark"]) .auth-demo-tour-title {
-	color: #0f172a;
+	color: var(--ink);
 }
 
 [data-theme="light"] .auth-demo-tour-subtitle,
@@ -25,7 +25,7 @@ html.light:not(.dark):not([data-theme="dark"]) .auth-demo-tour-subtitle {
 html.light:not(.dark):not([data-theme="dark"]) .auth-demo-role-card {
 	background: rgba(255, 255, 255, 0.85);
 	border-color: rgba(13, 148, 136, 0.18);
-	box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
+	box-shadow: 0 2px 8px rgba(11, 17, 16, 0.05);
 }
 
 [data-theme="light"] .auth-demo-role-card:hover,
@@ -38,13 +38,13 @@ html.light:not(.dark):not([data-theme="dark"]) .auth-demo-role-card:hover {
 [data-theme="light"] .auth-demo-role-card.selected,
 html.light:not(.dark):not([data-theme="dark"]) .auth-demo-role-card.selected {
 	background: rgba(13, 148, 136, 0.1);
-	border-color: #0d9488;
-	box-shadow: 0 0 0 1px #0d9488, 0 8px 20px rgba(13, 148, 136, 0.14);
+	border-color: var(--teal);
+	box-shadow: 0 0 0 1px var(--teal), 0 8px 20px rgba(13, 148, 136, 0.14);
 }
 
 [data-theme="light"] .auth-demo-role-name,
 html.light:not(.dark):not([data-theme="dark"]) .auth-demo-role-name {
-	color: #0f172a;
+	color: var(--ink);
 }
 
 [data-theme="light"] .auth-demo-role-highlight-item,
@@ -60,5 +60,5 @@ html.light:not(.dark):not([data-theme="dark"]) .auth-demo-role-footer {
 
 [data-theme="light"] .auth-demo-role-card.selected .auth-demo-role-footer,
 html.light:not(.dark):not([data-theme="dark"]) .auth-demo-role-card.selected .auth-demo-role-footer {
-	color: #0d9488;
+	color: var(--teal-text);
 }

@@ -10,7 +10,7 @@
    ========================================================================== */
 
 .warehouse-modal-backdrop {
-	background-color: rgba(15, 23, 42, 0.6);
+	background-color: var(--backdrop);
 	backdrop-filter: blur(8px);
 	-webkit-backdrop-filter: blur(8px);
 	position: fixed;
@@ -34,7 +34,7 @@
 
 .warehouse-sheet-container {
 	background-color: var(--paper-strong, var(--paper, #ffffff));
-	color: var(--ink, #0f172a);
+	color: var(--ink);
 	border: 1px solid var(--line, rgba(148, 163, 184, 0.2));
 	border-top-left-radius: 24px;
 	border-top-right-radius: 24px;
@@ -59,10 +59,10 @@
 	}
 }
 
-.dark .warehouse-sheet-container {
-	background-color: var(--paper-strong, #131722);
-	color: var(--ink, #f1f5f9);
-	border-color: var(--line, rgba(255, 255, 255, 0.12));
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .warehouse-sheet-container {
+	background-color: var(--paper-strong);
+	color: var(--ink);
+	border-color: var(--line);
 	box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.6);
 }
 
@@ -92,8 +92,8 @@
    ========================================================================== */
 
 .warehouse-primary-btn {
-	background-color: #0d9488 !important;
-	color: #ffffff !important;
+	background-color: var(--primary);
+	color: var(--on-primary);
 	border: 1px solid transparent;
 	font-weight: 600;
 	font-size: 0.8125rem;
@@ -112,7 +112,7 @@
 }
 
 .warehouse-primary-btn:hover {
-	background-color: #0f766e !important;
+	background-color: var(--primary-strong);
 	box-shadow: 0 4px 6px -1px rgba(13, 148, 136, 0.35);
 }
 
@@ -121,9 +121,9 @@
 }
 
 .warehouse-secondary-btn {
-	background-color: transparent !important;
-	color: var(--ink, #0f172a) !important;
-	border: 1px solid var(--line, rgba(148, 163, 184, 0.3)) !important;
+	background-color: transparent;
+	color: var(--ink);
+	border: 1px solid var(--line);
 	font-weight: 500;
 	font-size: 0.75rem;
 	line-height: 1rem;
@@ -138,14 +138,14 @@
 	cursor: pointer;
 }
 
-.dark .warehouse-secondary-btn {
-	color: var(--ink, #f1f5f9) !important;
-	border-color: var(--line, rgba(255, 255, 255, 0.15)) !important;
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .warehouse-secondary-btn {
+	color: var(--ink);
+	border-color: var(--line);
 }
 
 .warehouse-secondary-btn:hover {
-	background-color: var(--line, rgba(148, 163, 184, 0.12)) !important;
-	border-color: var(--line, rgba(148, 163, 184, 0.4)) !important;
+	background-color: var(--paper-soft);
+	border-color: var(--line-strong);
 }
 
 /* ==========================================================================
@@ -160,7 +160,7 @@
 	border-radius: 0.5rem;
 	font-size: 0.75rem;
 	font-weight: 500;
-	color: var(--ink, #0f172a);
+	color: var(--ink);
 	opacity: 0.75;
 	min-height: 36px;
 	min-width: 44px;
@@ -177,15 +177,15 @@
 
 .warehouse-tab-pill.warehouse-tab-active {
 	opacity: 1;
-	background-color: var(--paper, #ffffff);
-	color: #0d9488;
+	background-color: var(--paper);
+	color: var(--teal-text);
 	font-weight: 600;
 	box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
 }
 
-.dark .warehouse-tab-pill.warehouse-tab-active {
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .warehouse-tab-pill.warehouse-tab-active {
 	background-color: rgba(255, 255, 255, 0.08);
-	color: #2dd4bf;
+	color: var(--teal-text);
 	box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
 }
 
@@ -233,9 +233,9 @@
 	}
 }
 
-.dark .warehouse-bottom-actions {
-	background-color: var(--paper-strong, #131722);
-	border-color: var(--line, rgba(255, 255, 255, 0.12));
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .warehouse-bottom-actions {
+	background-color: var(--paper-strong);
+	border-color: var(--line);
 }
 
 /* ==========================================================================
@@ -286,13 +286,13 @@
 }
 
 /* Устранение белых пятен на вспомогательных кнопках в темной теме */
-.warehouse-sheet-container button:not(.warehouse-primary-btn):not(.warehouse-tab-active) {
+.warehouse-sheet-container button:not(.warehouse-primary-btn):not(.warehouse-secondary-btn):not(.warehouse-tab-active) {
 	background-color: transparent;
 }
 
-.dark .warehouse-sheet-container button:not(.warehouse-primary-btn):not(.warehouse-tab-active) {
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .warehouse-sheet-container button:not(.warehouse-primary-btn):not(.warehouse-secondary-btn):not(.warehouse-tab-active) {
 	background-color: transparent;
-	color: var(--ink, #f1f5f9);
+	color: var(--ink);
 }
 
 /* ==========================================================================

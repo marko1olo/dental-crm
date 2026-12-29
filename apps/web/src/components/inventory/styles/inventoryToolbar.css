@@ -31,7 +31,7 @@
 	background: transparent;
 	border: none;
 	outline: none;
-	color: var(--ink, #0f172a);
+	color: var(--ink);
 	font-size: 0.875rem;
 	width: 100%;
 }
@@ -62,11 +62,11 @@
 }
 
 .warehouse-inventory-tab-btn:hover {
-	color: var(--ink, #0f172a);
+	color: var(--ink);
 }
 
 .warehouse-inventory-tab-btn.active {
 	background: var(--paper, #ffffff);
-	color: var(--ink, #0f172a);
+	color: var(--ink);
 	box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
 }

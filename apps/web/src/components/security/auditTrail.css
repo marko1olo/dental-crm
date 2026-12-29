@@ -20,7 +20,7 @@
 
 .audit-modal-container {
 	background: var(--paper, #ffffff);
-	color: var(--ink, #0f172a);
+	color: var(--ink);
 	border: 1px solid var(--line, #e2e8f0);
 	border-radius: 12px;
 	width: 100%;
@@ -51,7 +51,7 @@
 .audit-title-main {
 	font-size: 1.0625rem;
 	font-weight: 700;
-	color: var(--ink, #0f172a);
+	color: var(--ink);
 }
 
 .audit-badge {
@@ -59,9 +59,9 @@
 	font-weight: 600;
 	padding: 0.1875rem 0.5rem;
 	border-radius: 6px;
-	background: var(--teal-soft, rgba(59, 130, 246, 0.1));
-	color: var(--brand-primary, var(--teal));
-	border: 1px solid var(--teal-soft, rgba(59, 130, 246, 0.3));
+	background: var(--teal-soft);
+	color: var(--teal-text);
+	border: 1px solid var(--teal-border);
 }
 
 .audit-btn-close {
@@ -81,7 +81,7 @@
 
 .audit-btn-close:hover {
 	background: var(--surface, #f1f5f9);
-	color: var(--ink, #0f172a);
+	color: var(--ink);
 }
 
 /* Integrity Banner */
@@ -118,7 +118,7 @@
 	font-size: 0.75rem;
 	background: var(--paper, #ffffff);
 	border: 1px solid var(--line, #e2e8f0);
-	color: var(--ink, #0f172a);
+	color: var(--ink);
 	cursor: pointer;
 }
 
@@ -161,8 +161,8 @@
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	background: var(--surface, #f1f5f9);
-	color: var(--brand-primary, var(--teal));
+	background: var(--surface);
+	color: var(--teal-text);
 }
 
 .audit-metric-label {
@@ -177,7 +177,7 @@
 	font-size: 1.25rem;
 	line-height: 1.15;
 	font-weight: 800;
-	color: var(--ink, #0f172a);
+	color: var(--ink);
 	font-variant-numeric: tabular-nums;
 }
 
@@ -277,15 +277,15 @@
 	pointer-events: none;
 }
 
-.audit-search-input {
+.audit-search-input-box .audit-search-input {
 	width: 100%;
 	min-height: 36px;
-	padding-left: 38px !important;
-	padding-right: 32px !important;
+	padding-left: 38px;
+	padding-right: 32px;
 	border-radius: 8px;
 	border: 1px solid var(--line, #e2e8f0);
 	background: var(--paper, #ffffff);
-	color: var(--ink, #0f172a);
+	color: var(--ink);
 	font-size: 0.8125rem;
 }
 
@@ -295,7 +295,7 @@
 	border-radius: 6px;
 	border: 1px solid var(--line, #e2e8f0);
 	background: var(--paper, #ffffff);
-	color: var(--ink, #0f172a);
+	color: var(--ink);
 	font-size: 0.8125rem;
 }
 
@@ -305,7 +305,7 @@
 	border-radius: 6px;
 	border: 1px solid var(--line, #e2e8f0);
 	background: var(--paper, #ffffff);
-	color: var(--ink, #0f172a);
+	color: var(--ink);
 	font-size: 0.8125rem;
 	font-weight: 600;
 	cursor: pointer;
@@ -350,7 +350,7 @@
 .audit-table td {
 	padding: 0.625rem 0.75rem;
 	border-bottom: 1px solid var(--line, #e2e8f0);
-	color: var(--ink, #0f172a);
+	color: var(--ink);
 	vertical-align: middle;
 }
 
@@ -483,7 +483,7 @@
 }
 
 .audit-detail-val {
-	color: var(--ink, #0f172a);
+	color: var(--ink);
 	word-break: break-all;
 }
 
@@ -522,7 +522,7 @@
 	cursor: pointer;
 	border: 1px solid var(--line, #e2e8f0);
 	background: var(--paper, #ffffff);
-	color: var(--ink, #0f172a);
+	color: var(--ink);
 	transition: all 0.15s ease;
 }
 
@@ -532,13 +532,13 @@
 }
 
 .audit-btn-primary {
-	background: var(--brand-primary, var(--teal));
-	color: #ffffff;
-	border-color: var(--brand-primary, var(--teal));
+	background: var(--primary);
+	color: var(--on-primary);
+	border-color: var(--primary);
 }
 
 .audit-btn-primary:hover {
-	background: var(--teal-dark, #0f766e);
+	background: var(--primary-strong);
 }
 
 /* Act Preview Modal */

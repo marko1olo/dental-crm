@@ -6,7 +6,7 @@
 	max-width: 1400px;
 	margin: 0 auto;
 	padding: 16px;
-	color: var(--ink, #0f172a);
+	color: var(--ink);
 }
 .curator-dashboard-header {
 	display: flex;
@@ -33,7 +33,7 @@
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	background: linear-gradient(135deg, var(--primary), var(--teal, #0d9488));
+	background: linear-gradient(135deg, var(--primary), var(--teal));
 	color: var(--on-teal);
 	flex-shrink: 0;
 }
@@ -42,7 +42,7 @@
 	font-size: 18px;
 	font-weight: 700;
 	margin: 0;
-	color: var(--ink, #0f172a);
+	color: var(--ink);
 }
 .curator-header-subtitle {
 	font-size: 13px;
@@ -61,7 +61,7 @@
 	font-size: 13px;
 	font-weight: 500;
 	background-color: var(--paper, #f8fafc);
-	color: var(--ink, #0f172a);
+	color: var(--ink);
 	border: 1px solid var(--line, rgba(0, 0, 0, 0.12));
 	border-radius: 10px;
 	cursor: pointer;
@@ -106,7 +106,7 @@
 .curator-kpi-value {
 	font-size: 26px;
 	font-weight: 800;
-	color: var(--ink, #0f172a);
+	color: var(--ink);
 	line-height: 1.2;
 }
 .curator-kpi-subtext {

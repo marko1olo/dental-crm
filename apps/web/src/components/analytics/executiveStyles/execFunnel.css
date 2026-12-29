@@ -3,7 +3,7 @@
 }
 
 .executive-funnel-step-card:hover {
-	background: var(--paper-soft, rgba(15, 23, 42, 0.03));
+	background: var(--paper-soft);
 	border-radius: 6px;
 	transform: translateX(4px);
 }
@@ -44,13 +44,13 @@
 .funnel-step-title {
 	font-weight: 600;
 	font-size: 0.9375rem;
-	color: var(--ink, #0f172a);
+	color: var(--ink);
 }
 
 .funnel-step-count {
 	font-size: 1.125rem;
 	font-weight: 700;
-	color: var(--ink, #0f172a);
+	color: var(--ink);
 }
 
 .funnel-step-progress-track {

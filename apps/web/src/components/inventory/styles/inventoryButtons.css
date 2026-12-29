@@ -57,8 +57,8 @@
 	opacity: 0.9;
 }
 .warehouse-btn-success {
-	background: var(--teal, #0d9488);
-	color: #ffffff;
+	background: var(--teal);
+	color: var(--on-teal);
 }
 .warehouse-btn-success:hover {
 	opacity: 0.9;
@@ -121,6 +121,6 @@
 	border-radius: 6px;
 	padding: 5px 10px;
 	font-size: 0.8125rem;
-	color: var(--ink, #0f172a);
+	color: var(--ink);
 	outline: none;
 }

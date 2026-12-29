@@ -67,7 +67,7 @@
 	font-size: 1.5rem;
 	font-weight: 800;
 	line-height: 1.2;
-	color: var(--ink, #0f172a);
+	color: var(--ink);
 	margin-bottom: 0.375rem;
 }
 .executive-kpi-subtext {
@@ -102,5 +102,5 @@
 }
 .executive-pill-neutral {
 	background: var(--line, #e2e8f0);
-	color: var(--ink, #334155);
+	color: var(--ink);
 }

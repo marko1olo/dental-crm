@@ -12,7 +12,7 @@ html[data-theme="light"] .pc-sheet-overlay,
 	--pc-surface-hover: #f1f5f9;
 	--pc-border: #e2e8f0;
 	--pc-border-focus: var(--primary);
-	--pc-text-main: #0f172a;
+	--pc-text-main: var(--ink);
 	--pc-text-muted: #64748b;
 	--pc-primary: var(--primary);
 	--pc-accent-text: #0f766e;
@@ -98,22 +98,28 @@ html.dark:not([data-theme="light"]) .pc-sheet-overlay,
 [data-theme="cyber_xray"] .pc-sheet-overlay,
 [data-theme="cyber-xray"] .pc-sheet-overlay,
 [data-theme="xray"] .pc-sheet-overlay {
-	--pc-bg: #030712;
-	--pc-surface: #0b1329;
-	--pc-surface-hover: #111e38;
-	--pc-border: #1e293b;
-	--pc-text-main: #38bdf8;
-	--pc-text-muted: #94a3b8;
-	--pc-primary: #00f0ff;
-	--pc-accent-text: #38bdf8;
-	--pc-primary-hover: #38bdf8;
-	--pc-primary-light: rgba(0, 240, 255, 0.18);
-	--pc-success: #10b981;
-	--pc-success-light: rgba(16, 185, 129, 0.18);
-	--pc-warning: #f59e0b;
-	--pc-warning-light: rgba(245, 158, 11, 0.18);
-	--pc-danger: #ff0055;
-	--pc-danger-light: rgba(255, 0, 85, 0.18);
+	--pc-bg: var(--bg);
+	--pc-surface: var(--paper-strong);
+	--pc-surface-hover: var(--surface-l3);
+	--pc-border: var(--line);
+	--pc-text-main: var(--ink);
+	--pc-text-muted: var(--muted);
+	--pc-primary: var(--primary);
+	--pc-accent-text: var(--teal-text);
+	--pc-primary-hover: var(--primary-hover);
+	--pc-primary-light: var(--teal-soft);
+	--pc-success: var(--ok-fg);
+	--pc-success-fg: var(--ok-fg);
+	--pc-success-light: var(--ok-bg);
+	--pc-info: var(--info-fg);
+	--pc-info-light: var(--info-bg);
+	--pc-warning: var(--warn-fg);
+	--pc-warning-fg: var(--warn-fg);
+	--pc-warning-light: var(--warn-bg);
+	--pc-danger: var(--bad-fg);
+	--pc-danger-fg: var(--bad-fg);
+	--pc-danger-light: var(--bad-bg);
+	--pc-muted-fg: var(--ink-2);
 }
 
 [data-theme="calm_teal"] .patient-cabinet-modal,

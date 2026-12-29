@@ -13,7 +13,7 @@
 	border-bottom: 1px solid var(--line, rgba(0, 0, 0, 0.06));
 }
 
-[data-theme="dark"] .acceptance-meta-bar {
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .acceptance-meta-bar {
 	background: var(--paper-soft, rgba(255, 255, 255, 0.02));
 	border-bottom-color: var(--line, rgba(255, 255, 255, 0.06));
 }
@@ -37,18 +37,18 @@
 	border-radius: 6px;
 	border: 1px solid var(--line, rgba(0, 0, 0, 0.15));
 	background: var(--paper, #ffffff);
-	color: var(--ink, #0f172a);
+	color: var(--ink);
 	font-size: 13px;
 	box-sizing: border-box;
 	outline: none;
 	transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
-[data-theme="dark"] .acceptance-input,
-[data-theme="dark"] .acceptance-select {
-	background: var(--paper-strong, #1f2937);
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .acceptance-input,
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .acceptance-select {
+	background: var(--paper-strong);
 	border-color: var(--line, rgba(255, 255, 255, 0.15));
-	color: var(--ink, #f9fafb);
+	color: var(--ink);
 }
 
 .acceptance-input:focus,
@@ -69,8 +69,8 @@
 	white-space: nowrap;
 }
 
-[data-theme="dark"] .acceptance-presets-toolbar {
-	background: var(--paper, #111827);
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .acceptance-presets-toolbar {
+	background: var(--paper);
 	border-bottom-color: var(--line, rgba(255, 255, 255, 0.06));
 }
 
@@ -80,7 +80,7 @@
 	border-radius: 6px;
 	border: 1px solid var(--line, rgba(0, 0, 0, 0.12));
 	background: var(--paper-soft, rgba(0, 0, 0, 0.03));
-	color: var(--ink, #0f172a);
+	color: var(--ink);
 	font-size: 12px;
 	font-weight: 600;
 	cursor: pointer;
@@ -91,10 +91,10 @@
 	flex-shrink: 0;
 }
 
-[data-theme="dark"] .acceptance-preset-chip {
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .acceptance-preset-chip {
 	background: var(--paper-soft, rgba(255, 255, 255, 0.05));
 	border-color: var(--line, rgba(255, 255, 255, 0.12));
-	color: var(--ink, #f9fafb);
+	color: var(--ink);
 }
 
 .acceptance-preset-chip:hover {

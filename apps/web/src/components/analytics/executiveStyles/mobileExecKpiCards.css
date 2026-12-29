@@ -57,7 +57,7 @@
 
 .kpi-card-icon-wrap.icon-teal {
 	background: rgba(13, 148, 136, 0.12);
-	color: var(--teal);
+	color: var(--teal-text);
 }
 
 .kpi-card-icon-wrap.icon-ok {

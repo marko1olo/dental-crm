@@ -17,11 +17,11 @@
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	color: #fff;
+	color: var(--on-teal);
 	font-weight: 700;
 	font-size: 15px;
 	flex-shrink: 0;
-	background: var(--teal, #0d9488);
+	background: var(--teal);
 	box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
 }
 
@@ -48,7 +48,7 @@
 }
 
 .auth-staff-check {
-	color: var(--teal, #0d9488);
+	color: var(--teal-text);
 	display: flex;
 	align-items: center;
 	justify-content: center;

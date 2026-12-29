@@ -43,14 +43,14 @@
 	justify-content: center;
 	background-color: var(--paper-soft, #e2e8f0);
 	font-weight: 700;
-	color: var(--ink, #0f172a);
+	color: var(--ink);
 	font-size: 15px;
 	flex-shrink: 0;
 }
 .curator-patient-name {
 	font-size: 15px;
 	font-weight: 700;
-	color: var(--ink, #0f172a);
+	color: var(--ink);
 	margin: 0;
 }
 .curator-patient-phone {
@@ -102,7 +102,7 @@
 .curator-fin-value {
 	font-size: 14px;
 	font-weight: 700;
-	color: var(--ink, #0f172a);
+	color: var(--ink);
 }
 .curator-patient-actions {
 	display: flex;
@@ -135,7 +135,7 @@
 }
 .curator-action-secondary {
 	background-color: var(--paper-strong, #ffffff);
-	color: var(--ink, #0f172a);
+	color: var(--ink);
 	border-color: var(--line, rgba(0, 0, 0, 0.12));
 }
 .curator-action-secondary:hover {

@@ -18,7 +18,7 @@
 
 .warehouse-inventory-modal {
 	background: var(--paper, #ffffff);
-	color: var(--ink, #0f172a);
+	color: var(--ink);
 	border: 1px solid var(--border, #e2e8f0);
 	border-radius: 12px;
 	width: 100%;
@@ -64,7 +64,7 @@
 	font-weight: 700;
 	line-height: 1.25;
 	margin: 0;
-	color: var(--ink, #0f172a);
+	color: var(--ink);
 }
 
 .warehouse-inventory-subtitle {
@@ -109,7 +109,7 @@
 	font-size: 1.15rem;
 	font-weight: 700;
 	line-height: 1.2;
-	color: var(--ink, #0f172a);
+	color: var(--ink);
 }
 .warehouse-kpi-value.surplus { color: #059669; }
 .warehouse-kpi-value.shortage { color: #dc2626; }

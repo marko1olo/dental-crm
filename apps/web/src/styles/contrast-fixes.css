@@ -208,16 +208,22 @@ html.dark .workspace-continuity-strip.offline small {
 [data-theme="dark"] .document-manual-override,
 [data-theme="night"] .document-manual-override,
 [data-theme="oled"] .document-manual-override,
+[data-theme="ocean"] .document-manual-override,
+[data-theme="emerald"] .document-manual-override,
+[data-theme="cyber_xray"] .document-manual-override,
 html.dark .document-manual-override {
-	background: var(--surface-100, #1e293b) !important;
-	border-color: var(--line, #334155) !important;
+	background: var(--surface-100);
+	border-color: var(--line);
 }
 
 [data-theme="dark"] .document-manual-override summary,
 [data-theme="night"] .document-manual-override summary,
 [data-theme="oled"] .document-manual-override summary,
+[data-theme="ocean"] .document-manual-override summary,
+[data-theme="emerald"] .document-manual-override summary,
+[data-theme="cyber_xray"] .document-manual-override summary,
 html.dark .document-manual-override summary {
-	color: var(--brand-500, #38bdf8) !important;
+	color: var(--teal-text);
 }
 
 [data-theme="dark"] .document-operator-requisites-missing,
@@ -239,46 +245,50 @@ html.dark .document-operator-requisites-missing strong {
 [data-theme="dark"] .document-package-patient-card,
 [data-theme="night"] .document-package-patient-card,
 [data-theme="ocean"] .document-package-patient-card,
+[data-theme="emerald"] .document-package-patient-card,
 [data-theme="cyber_xray"] .document-package-patient-card,
 [data-theme="oled"] .document-package-patient-card,
 html.dark .document-package-patient-card {
-	background: var(--paper-soft, #1e293b);
-	border-color: var(--line, #334155);
+	background: var(--paper-soft);
+	border-color: var(--line);
 }
 
 [data-theme="dark"] .document-package-item-card,
 [data-theme="night"] .document-package-item-card,
 [data-theme="ocean"] .document-package-item-card,
+[data-theme="emerald"] .document-package-item-card,
 [data-theme="cyber_xray"] .document-package-item-card,
 [data-theme="oled"] .document-package-item-card,
 html.dark .document-package-item-card {
-	background: var(--paper-strong, #0f172a);
-	border-color: var(--line, #334155);
+	background: var(--paper-strong);
+	border-color: var(--line);
 }
 
 [data-theme="dark"] .document-package-item-title,
 [data-theme="night"] .document-package-item-title,
 [data-theme="ocean"] .document-package-item-title,
+[data-theme="emerald"] .document-package-item-title,
 [data-theme="cyber_xray"] .document-package-item-title,
 [data-theme="oled"] .document-package-item-title,
 html.dark .document-package-item-title {
-	color: var(--ink, #f8fafc);
+	color: var(--ink);
 }
 
 [data-theme="dark"] .document-package-item-sub,
 [data-theme="night"] .document-package-item-sub,
 [data-theme="ocean"] .document-package-item-sub,
+[data-theme="emerald"] .document-package-item-sub,
 [data-theme="cyber_xray"] .document-package-item-sub,
 [data-theme="oled"] .document-package-item-sub,
 html.dark .document-package-item-sub {
-	color: var(--muted, #94a3b8);
+	color: var(--muted);
 }
 
 /* --- Контрастность плейсхолдеров в Cyber X-Ray и темных темах (WCAG AA >= 4.5:1) ---
  * Файл подключён в layer(overrides), поэтому правила побеждают tokens/base/legacy/components/utilities по порядку слоёв.
  */
-:is([data-theme="cyber_xray"], [data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"]) textarea::placeholder,
-:is([data-theme="cyber_xray"], [data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"]) input::placeholder {
+:is([data-theme="cyber_xray"], [data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"]) textarea::placeholder,
+:is([data-theme="cyber_xray"], [data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"]) input::placeholder {
 	color: #cbd5e1; /* slate-300: высокий контраст плейсхолдеров на темных фонах */
 }
 

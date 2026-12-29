@@ -31,7 +31,7 @@
 .dept-title {
 	font-size: 0.9375rem;
 	font-weight: 600;
-	color: var(--ink, #0f172a);
+	color: var(--ink);
 }
 
 .dept-financials {
@@ -45,7 +45,7 @@
 .dept-fact-val {
 	font-size: 1.125rem;
 	font-weight: 700;
-	color: var(--ink, #0f172a);
+	color: var(--ink);
 }
 
 .dept-plan-val {

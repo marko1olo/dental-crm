@@ -38,7 +38,7 @@
 	height: 100%;
 	background-color: var(--paper-strong, #ffffff);
 	border: 1px solid var(--line, #e2e8f0);
-	color: var(--ink, #0f172a);
+	color: var(--ink);
 	display: flex;
 	flex-direction: column;
 	overflow: hidden;
@@ -75,7 +75,7 @@
 	font-size: 1.05rem;
 	font-weight: 700;
 	letter-spacing: -0.02em;
-	color: var(--ink, #0f172a);
+	color: var(--ink);
 	line-height: 1.2;
 }
 
@@ -111,7 +111,7 @@
 
 .dnt-telephony-header-close-btn:hover {
 	background-color: var(--paper-secondary, #f1f5f9);
-	color: var(--ink, #0f172a);
+	color: var(--ink);
 }
 
 /* 4. Split-View Columns */
@@ -218,7 +218,7 @@
 	border-radius: 0.625rem;
 	border: 1px solid var(--line, #e2e8f0);
 	background-color: var(--paper, #f8fafc);
-	color: var(--ink, #0f172a);
+	color: var(--ink);
 	display: flex;
 	flex-direction: column;
 	align-items: center;
@@ -266,7 +266,7 @@
 	border-radius: 0.625rem;
 	border: 1px solid var(--line, #e2e8f0);
 	background-color: var(--paper-strong, #ffffff);
-	color: var(--ink, #0f172a);
+	color: var(--ink);
 	font-size: 0.8125rem;
 	line-height: 1.4;
 	resize: vertical;
@@ -294,7 +294,7 @@
 
 .dnt-telephony-preset-chip:hover {
 	background-color: var(--paper-secondary, #f1f5f9);
-	color: var(--ink, #0f172a);
+	color: var(--ink);
 }
 
 /* 8. Single Primary CTA Button (Mandate 8am & 8e) */
@@ -347,7 +347,7 @@
 
 .dnt-telephony-secondary-btn:hover {
 	background-color: var(--paper-secondary, #f1f5f9);
-	color: var(--ink, #0f172a);
+	color: var(--ink);
 }
 
 /* 9. Top Ambient Call Capsule (Apple Dynamic Island) */
@@ -369,7 +369,7 @@
 	background: color-mix(in srgb, var(--paper-strong, #ffffff) 92%, transparent);
 	backdrop-filter: blur(16px);
 	-webkit-backdrop-filter: blur(16px);
-	color: var(--ink, #0f172a);
+	color: var(--ink);
 	box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.15), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
 	animation: dntCapsuleDrop 0.25s cubic-bezier(0.16, 1, 0.3, 1);
 	max-width: calc(100vw - 1rem);

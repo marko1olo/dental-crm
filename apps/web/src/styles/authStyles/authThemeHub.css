@@ -5,7 +5,7 @@ html.light:not(.dark):not([data-theme="dark"]) .auth-glass-surface {
 	border: 1px solid rgba(255, 255, 255, 0.98);
 	box-shadow:
 		0 24px 50px -12px rgba(13, 148, 136, 0.18),
-		0 12px 24px -8px rgba(15, 23, 42, 0.1),
+		0 12px 24px -8px rgba(11, 17, 16, 0.1),
 		inset 0 1px 1px 0 rgba(255, 255, 255, 0.95),
 		inset 0 0 0 1px rgba(13, 148, 136, 0.14);
 	backdrop-filter: blur(24px) saturate(180%);
@@ -14,12 +14,12 @@ html.light:not(.dark):not([data-theme="dark"]) .auth-glass-surface {
 
 [data-theme="light"] .auth-telemetry-bar,
 html.light:not(.dark):not([data-theme="dark"]) .auth-telemetry-bar {
-	border-bottom-color: rgba(15, 23, 42, 0.08);
+	border-bottom-color: rgba(11, 17, 16, 0.08);
 }
 
 [data-theme="light"] .auth-greeting-chip,
 html.light:not(.dark):not([data-theme="dark"]) .auth-greeting-chip {
-	color: #334155;
+	color: var(--ink-2);
 }
 
 [data-theme="light"] .auth-status-chip--online,
@@ -44,7 +44,7 @@ html.light:not(.dark):not([data-theme="dark"]) .auth-quick-resume-card {
 
 [data-theme="light"] .auth-quick-resume-name,
 html.light:not(.dark):not([data-theme="dark"]) .auth-quick-resume-name {
-	color: #0f172a;
+	color: var(--ink);
 }
 
 [data-theme="light"] .auth-scale-btn,
@@ -58,5 +58,5 @@ html.light:not(.dark):not([data-theme="dark"]) .auth-scale-btn {
 html.light:not(.dark):not([data-theme="dark"]) .auth-scale-btn:hover {
 	background: #ffffff;
 	border-color: rgba(13, 148, 136, 0.35);
-	color: #0f172a;
+	color: var(--ink);
 }

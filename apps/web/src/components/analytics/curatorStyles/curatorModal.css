@@ -16,7 +16,7 @@
 	width: 100%;
 	max-width: 580px;
 	background-color: var(--paper-strong, #ffffff);
-	color: var(--ink, #0f172a);
+	color: var(--ink);
 	border: 1px solid var(--line, rgba(0, 0, 0, 0.12));
 	border-radius: 18px;
 	box-shadow: 0 20px 40px rgba(0, 0, 0, 0.3);
@@ -61,7 +61,7 @@
 .curator-form-label {
 	font-size: 13px;
 	font-weight: 600;
-	color: var(--ink, #0f172a);
+	color: var(--ink);
 }
 
 .curator-form-input {
@@ -69,7 +69,7 @@
 	padding: 10px 14px;
 	font-size: 14px;
 	background-color: var(--paper, #f8fafc);
-	color: var(--ink, #0f172a);
+	color: var(--ink);
 	border: 1px solid var(--line, rgba(0, 0, 0, 0.12));
 	border-radius: 10px;
 	outline: none;

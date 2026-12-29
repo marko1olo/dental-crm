@@ -54,7 +54,7 @@
 }
 .exec-tile-icon.icon-teal {
 	background: rgba(13, 148, 136, 0.12);
-	color: var(--teal);
+	color: var(--teal-text);
 }
 .exec-tile-icon.icon-indigo {
 	background: rgba(99, 102, 241, 0.12);

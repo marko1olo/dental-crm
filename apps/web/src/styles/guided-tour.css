@@ -22,7 +22,7 @@ html.light {
 	--tour-halo-color-bright: #38bdf8;
 	--tour-halo-rgb: 14, 165, 233;
 	--tour-halo-glow: rgba(14, 165, 233, 0.55);
-	--tour-spotlight-backdrop: rgba(15, 23, 42, 0.62);
+	--tour-spotlight-backdrop: rgba(11, 17, 16, 0.62);
 }
 
 :root[data-theme="dark"],
@@ -212,12 +212,11 @@ html.dark:not([data-theme]) {
 
 .tour-spotlight-backdrop {
 	transition: fill 0.3s ease;
-	fill: var(--tour-spotlight-backdrop, rgba(15, 23, 42, 0.62));
+	fill: var(--tour-spotlight-backdrop);
 }
 
-:root[data-theme="dark"] .tour-spotlight-backdrop,
-.dark .tour-spotlight-backdrop {
-	fill: var(--tour-spotlight-backdrop, rgba(2, 6, 23, 0.78));
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .tour-spotlight-backdrop {
+	fill: var(--tour-spotlight-backdrop);
 }
 
 /* Smooth interpolation when moving the spotlight cutout between elements */
@@ -353,9 +352,9 @@ html.dark:not([data-theme]) {
 	z-index: 190;
 	width: calc(100vw - 32px);
 	max-width: 380px;
-	background-color: var(--paper, #ffffff);
-	color: var(--ink, #0f172a);
-	border: 1px solid var(--line, #e2e8f0);
+	background-color: var(--paper);
+	color: var(--ink);
+	border: 1px solid var(--line);
 	border-radius: 12px;
 	box-shadow:
 		0 20px 25px -5px rgba(0, 0, 0, 0.22),
@@ -371,10 +370,9 @@ html.dark:not([data-theme]) {
 		left 0.32s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-:root[data-theme="dark"] .tour-coach-tooltip,
-.dark .tour-coach-tooltip {
-	background-color: var(--paper, #0f172a);
-	border-color: var(--line, #334155);
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .tour-coach-tooltip {
+	background-color: var(--paper);
+	border-color: var(--line);
 	box-shadow:
 		0 25px 35px -5px rgba(0, 0, 0, 0.65),
 		0 15px 15px -5px rgba(0, 0, 0, 0.4),
@@ -419,42 +417,35 @@ html.dark:not([data-theme]) {
 	border-top: 1px solid var(--line, #e2e8f0);
 }
 
-:root[data-theme="dark"] .tour-tooltip-arrow,
-.dark .tour-tooltip-arrow {
-	border-color: var(--line, #334155);
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .tour-tooltip-arrow {
+	border-color: var(--line);
 }
 
-:root[data-theme="dark"] .tour-tooltip-arrow-top,
-:root[data-theme="dark"] .tour-tooltip-arrow-bottom,
-.dark .tour-tooltip-arrow-top,
-.dark .tour-tooltip-arrow-bottom {
-	background: var(--paper-soft, #1e293b);
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .tour-tooltip-arrow-top,
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .tour-tooltip-arrow-bottom {
+	background: var(--paper-soft);
 }
 
-:root[data-theme="dark"] .tour-tooltip-arrow-left,
-:root[data-theme="dark"] .tour-tooltip-arrow-right,
-.dark .tour-tooltip-arrow-left,
-.dark .tour-tooltip-arrow-right {
-	background: var(--paper, #0f172a);
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .tour-tooltip-arrow-left,
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .tour-tooltip-arrow-right {
+	background: var(--paper);
 }
 
 /* Typography & Contrast Safety across Light, Dark, and Atmospheric themes */
 .tour-coach-tooltip h3 {
-	color: var(--ink, #0f172a);
+	color: var(--ink);
 }
 
-:root[data-theme="dark"] .tour-coach-tooltip h3,
-.dark .tour-coach-tooltip h3 {
-	color: #f8fafc;
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .tour-coach-tooltip h3 {
+	color: var(--ink);
 }
 
 .tour-coach-tooltip p {
-	color: var(--ink, #1e293b);
+	color: var(--ink-2);
 }
 
-:root[data-theme="dark"] .tour-coach-tooltip p,
-.dark .tour-coach-tooltip p {
-	color: #cbd5e1;
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .tour-coach-tooltip p {
+	color: var(--ink-2);
 }
 
 /* Mobile responsive constraints (Mandate 8d) */
