@@ -47,7 +47,7 @@
 
 /* Dark Theme Overrides */
 :is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .drawer-content {
-	background: var(--bg-surface, var(--paper-strong, #0f172a));
-	color: var(--text-primary, var(--ink, #f8fafc));
-	box-shadow: -8px 0 24px rgba(0, 0, 0, 0.5);
+	background: var(--bg-surface, var(--paper-strong));
+	color: var(--text-primary, var(--ink));
+	box-shadow: var(--shadow-3);
 }

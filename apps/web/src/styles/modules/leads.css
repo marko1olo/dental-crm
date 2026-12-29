@@ -91,7 +91,7 @@
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	color: var(--teal);
+	color: var(--teal-text);
 	flex-shrink: 0;
 }
 
@@ -115,7 +115,7 @@
 
 .leads-kanban-column-revenue {
 	font-size: 12px;
-	color: var(--teal);
+	color: var(--teal-text);
 	font-weight: 600;
 	display: flex;
 	align-items: center;

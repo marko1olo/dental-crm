@@ -35,59 +35,59 @@
 
 [data-theme="dark"] .selfcheckin-quick-allergies-block,
 .dark .selfcheckin-quick-allergies-block {
-	background: var(--paper, #1e293b);
-	border-color: var(--glass-border, rgba(255, 255, 255, 0.1));
+	background: var(--paper);
+	border-color: var(--line);
 }
 
 [data-theme="dark"] .selfcheckin-allergy-chip,
 .dark .selfcheckin-allergy-chip {
-	background: var(--paper-strong, #0f172a);
-	border-color: var(--glass-border, rgba(255, 255, 255, 0.15));
-	color: var(--ink, #e2e8f0);
+	background: var(--paper-strong);
+	border-color: var(--line);
+	color: var(--ink);
 }
 
 [data-theme="dark"] .selfcheckin-allergy-chip:hover,
 .dark .selfcheckin-allergy-chip:hover {
-	background: rgba(255, 255, 255, 0.05);
-	border-color: rgba(255, 255, 255, 0.3);
+	background: var(--paper-soft);
+	border-color: var(--line-strong);
 }
 
 [data-theme="dark"] .selfcheckin-allergy-chip.active,
 .dark .selfcheckin-allergy-chip.active {
-	background: rgba(239, 68, 68, 0.15);
-	border-color: #ef4444;
-	color: #f87171;
+	background: var(--bad-bg);
+	border-color: var(--bad-fg);
+	color: var(--bad-fg);
 }
 
 [data-theme="dark"] .selfcheckin-allergy-chip.active .selfcheckin-chip-icon,
 .dark .selfcheckin-allergy-chip.active .selfcheckin-chip-icon {
-	background: rgba(239, 68, 68, 0.25);
-	color: #f87171;
+	background: var(--bad-bg);
+	color: var(--bad-fg);
 }
 
 [data-theme="dark"] .selfcheckin-ticket-card,
 .dark .selfcheckin-ticket-card {
-	background: var(--paper, #1e293b);
-	border-color: #10b981;
+	background: var(--paper);
+	border-color: var(--ok-fg);
 }
 
 [data-theme="dark"] .selfcheckin-ticket-number-display,
 .dark .selfcheckin-ticket-number-display {
-	background: rgba(16, 185, 129, 0.15);
-	border-color: rgba(16, 185, 129, 0.4);
-	color: #34d399;
+	background: var(--ok-bg);
+	border-color: var(--ok-fg);
+	color: var(--ok-fg);
 }
 
 [data-theme="dark"] .selfcheckin-ticket-doctor-status,
 .dark .selfcheckin-ticket-doctor-status {
-	background: var(--paper-strong, #0f172a);
-	border-color: var(--glass-border, rgba(255, 255, 255, 0.12));
-	color: var(--ink, #f1f5f9);
+	background: var(--paper-strong);
+	border-color: var(--line);
+	color: var(--ink);
 }
 
 [data-theme="dark"] .selfcheckin-ticket-doc-text,
 .dark .selfcheckin-ticket-doc-text {
-	color: var(--ink, #f1f5f9);
+	color: var(--ink);
 }
 
 [data-theme="dark"] .selfcheckin-reception-alert-badge,

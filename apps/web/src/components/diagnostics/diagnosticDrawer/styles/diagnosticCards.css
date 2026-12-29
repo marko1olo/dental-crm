@@ -78,7 +78,7 @@
 .dente-diagnostic-pill-info { background: var(--info-bg); color: var(--info-fg); }
 .dente-diagnostic-pill-warn { background: var(--warn-bg); color: var(--warn-fg); }
 .dente-diagnostic-pill-error { background: var(--bad-bg); color: var(--bad-fg); }
-.dente-diagnostic-pill-audit { background: var(--teal-surface); color: var(--teal); }
+.dente-diagnostic-pill-audit { background: var(--teal-surface); color: var(--teal-text); }
 
 .dente-diagnostic-pill-status-ok { background: var(--ok-bg); color: var(--ok-fg); }
 .dente-diagnostic-pill-status-warn { background: var(--warn-bg); color: var(--warn-fg); }
@@ -96,7 +96,7 @@
 	padding: 8px 12px;
 	border-radius: 6px;
 	background: var(--paper-soft);
-	color: var(--teal);
+	color: var(--teal-text);
 	border: 1px solid var(--line);
 	font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 	font-size: 12px;

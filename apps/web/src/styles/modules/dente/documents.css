@@ -16,7 +16,7 @@
 
 [data-theme="dark"] .document-manual-override > summary,
 [data-theme="night"] .document-manual-override > summary {
-	color: var(--teal) !important;
+	color: var(--teal-text);
 }
 
 .document-payload-collapsed-content {
@@ -110,7 +110,7 @@
 [data-theme="cyber_xray"] .doc-nav-cat-btn.active,
 [data-theme="ocean"] .doc-nav-cat-btn.active,
 [data-theme="emerald"] .doc-nav-cat-btn.active {
-	color: var(--teal);
+	color: var(--teal-text);
 	background: var(--paper-strong);
 	border-color: var(--teal-ring);
 }
@@ -135,7 +135,7 @@
 [data-theme="cyber_xray"] .doc-nav-cat-count,
 [data-theme="ocean"] .doc-nav-cat-count,
 [data-theme="emerald"] .doc-nav-cat-count {
-	color: var(--teal);
+	color: var(--teal-text);
 	background: var(--teal-surface);
 }
 
@@ -247,7 +247,7 @@
 [data-theme="cyber_xray"] .doc-nav-action-btn:hover:not(:disabled),
 [data-theme="ocean"] .doc-nav-action-btn:hover:not(:disabled),
 [data-theme="emerald"] .doc-nav-action-btn:hover:not(:disabled) {
-	color: var(--teal);
+	color: var(--teal-text);
 }
 
 .doc-nav-action-btn:disabled {
@@ -266,7 +266,7 @@
 [data-theme="cyber_xray"] .doc-nav-action-btn--fns,
 [data-theme="ocean"] .doc-nav-action-btn--fns,
 [data-theme="emerald"] .doc-nav-action-btn--fns {
-	color: var(--teal);
+	color: var(--teal-text);
 }
 
 .doc-nav-chips-container {
@@ -333,12 +333,12 @@
 [data-theme="cyber_xray"] .doc-nav-template-chip.active,
 [data-theme="ocean"] .doc-nav-template-chip.active,
 [data-theme="emerald"] .doc-nav-template-chip.active {
-	color: var(--teal);
+	color: var(--teal-text);
 	background: var(--teal-surface);
 }
 
 .doc-nav-chip-plus {
-	color: var(--teal);
+	color: var(--teal-text);
 	flex-shrink: 0;
 }
 

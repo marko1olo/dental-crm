@@ -30,7 +30,7 @@
 [data-theme="cyber_xray"] .doc-nav-action-btn:hover:not(:disabled),
 [data-theme="ocean"] .doc-nav-action-btn:hover:not(:disabled),
 [data-theme="emerald"] .doc-nav-action-btn:hover:not(:disabled) {
-	color: var(--teal);
+	color: var(--teal-text);
 }
 
 .doc-nav-action-btn:disabled {
@@ -49,7 +49,7 @@
 [data-theme="cyber_xray"] .doc-nav-action-btn--fns,
 [data-theme="ocean"] .doc-nav-action-btn--fns,
 [data-theme="emerald"] .doc-nav-action-btn--fns {
-	color: var(--teal);
+	color: var(--teal-text);
 }
 
 .doc-nav-chips-container {

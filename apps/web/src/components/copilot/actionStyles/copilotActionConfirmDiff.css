@@ -32,7 +32,7 @@
 }
 
 .copilot-action-confirm-diff-icon {
-  color: var(--teal, #0d9488);
+  color: var(--teal-text);
   flex-shrink: 0;
 }
 
@@ -95,7 +95,7 @@
 }
 
 .copilot-action-confirm-diff-arrow {
-  color: var(--teal, #0d9488);
+  color: var(--teal-text);
   display: flex;
   align-items: center;
   justify-content: center;

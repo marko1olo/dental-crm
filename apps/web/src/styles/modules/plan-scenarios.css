@@ -112,7 +112,7 @@
 }
 
 .finance-empty-state svg {
-	color: var(--teal);
+	color: var(--teal-text);
 	height: 20px;
 	width: 20px;
 	flex-shrink: 0;
@@ -130,7 +130,7 @@
 }
 
 .finance-empty-state .text-button {
-	color: var(--teal);
+	color: var(--teal-text);
 }
 
 .clinical-rule-panel {
@@ -359,7 +359,7 @@
 }
 
 .finance-row svg {
-	color: var(--teal);
+	color: var(--teal-text);
 	height: 20px;
 	width: 20px;
 }

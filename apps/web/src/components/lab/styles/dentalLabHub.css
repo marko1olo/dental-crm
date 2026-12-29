@@ -52,7 +52,7 @@
 	height: 38px;
 	border-radius: 8px;
 	background: var(--teal-surface);
-	color: var(--teal);
+	color: var(--teal-text);
 	display: flex;
 	align-items: center;
 	justify-content: center;
@@ -95,7 +95,7 @@
 
 .ztl-stat-value {
 	font-weight: 700;
-	color: var(--teal);
+	color: var(--teal-text);
 }
 
 .ztl-stat-alert {

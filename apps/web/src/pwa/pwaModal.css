@@ -18,12 +18,12 @@
 .a2hs-modal-card {
 	width: 100%;
 	max-width: 440px;
-	background: var(--paper-strong, #0f172a);
-	border: 1px solid var(--line, rgba(255, 255, 255, 0.1));
+	background: var(--paper-strong);
+	border: 1px solid var(--line);
 	border-radius: 1.5rem;
 	padding: 1.5rem;
-	color: var(--ink, #f8fafc);
-	box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+	color: var(--ink);
+	box-shadow: var(--shadow-3);
 	position: relative;
 	overflow: hidden;
 }
@@ -77,8 +77,8 @@
 }
 
 .a2hs-close-btn:hover {
-	background: var(--paper-soft, #1e293b);
-	color: var(--ink, #ffffff);
+	background: var(--paper-soft);
+	color: var(--ink);
 }
 
 .a2hs-perks-list {
@@ -94,8 +94,8 @@
 	gap: 0.75rem;
 	padding: 0.75rem;
 	border-radius: 0.875rem;
-	background: var(--paper-soft, #1e293b);
-	border: 1px solid var(--line-subtle, rgba(255, 255, 255, 0.05));
+	background: var(--paper-soft);
+	border: 1px solid var(--line-subtle);
 }
 
 .a2hs-perk-icon-wrap {
@@ -124,8 +124,8 @@
 }
 
 .a2hs-ios-steps {
-	background: var(--paper-soft, #1e293b);
-	border: 1px solid var(--line, rgba(255, 255, 255, 0.1));
+	background: var(--paper-soft);
+	border: 1px solid var(--line);
 	border-radius: 0.875rem;
 	padding: 0.875rem;
 	margin-bottom: 1.25rem;

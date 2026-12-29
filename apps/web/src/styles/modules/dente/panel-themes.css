@@ -180,13 +180,13 @@ details.schedule-secret-collapsible summary:hover {
 [data-theme="night"]
 	[class*="bg-sky-"]:not(.primary-button):not(.secondary-button) {
 	background-color: var(--teal-surface);
-	color: var(--teal);
+	color: var(--teal-text);
 	border-color: var(--teal-ring);
 }
 
 [data-theme="dark"] [class*="text-sky-"],
 [data-theme="night"] [class*="text-sky-"] {
-	color: var(--teal);
+	color: var(--teal-text);
 }
 
 /* Единые адаптивные формы и карточки во всех видах */

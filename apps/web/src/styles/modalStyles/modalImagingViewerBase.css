@@ -18,8 +18,8 @@
 }
 
 .imaging-modal-container {
-	background: var(--paper-strong, #0f172a);
-	border: 1px solid var(--line, #334155);
+	background: var(--paper-strong);
+	border: 1px solid var(--line);
 	border-radius: 16px;
 	width: 100%;
 	max-width: 900px;
@@ -27,13 +27,13 @@
 	display: flex;
 	flex-direction: column;
 	overflow: hidden;
-	box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
-	color: var(--ink, #e2e8f0);
+	box-shadow: var(--shadow-3);
+	color: var(--ink);
 }
 
 .imaging-modal-header {
 	padding: 14px 20px;
-	border-bottom: 1px solid var(--line, #1e293b);
+	border-bottom: 1px solid var(--line);
 	display: flex;
 	justify-content: space-between;
 	align-items: center;
@@ -86,8 +86,8 @@
 }
 
 .imaging-modal-viewer-pane {
-	background: var(--paper-soft, #020617);
-	border: 1px solid var(--line, #1e293b);
+	background: #090d0c;
+	border: 1px solid var(--line);
 	border-radius: 8px;
 	display: flex;
 	align-items: center;

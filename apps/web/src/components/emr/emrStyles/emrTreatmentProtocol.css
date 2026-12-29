@@ -10,7 +10,7 @@
 }
 
 :is([data-theme="dark"], .dark) .emr-studio-soap-card {
-  background: var(--paper-strong, #1e293b);
+  background: var(--paper-strong);
   border-color: var(--line);
 }
 

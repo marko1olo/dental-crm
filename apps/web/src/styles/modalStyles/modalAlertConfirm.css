@@ -22,11 +22,11 @@
 /* Confirm Dialog Window */
 .inventory-confirm-window,
 .modal-confirm-window {
-	background: var(--paper, #ffffff);
-	border: 1px solid var(--line, #e2e8f0);
+	background: var(--paper);
+	border: 1px solid var(--line);
 	border-radius: 16px;
-	box-shadow: 0 24px 48px rgba(0, 0, 0, 0.25);
-	color: var(--ink, #0f172a);
+	box-shadow: var(--shadow-3);
+	color: var(--ink);
 	max-width: calc(100% - 32px);
 	padding: 24px 28px;
 	width: 420px;
@@ -38,14 +38,14 @@
 	font-size: 1.125rem;
 	font-weight: 700;
 	margin: 0 0 10px;
-	color: var(--ink, #0f172a);
+	color: var(--ink);
 }
 
 .inventory-confirm-window p,
 .modal-confirm-window p {
 	font-size: 0.875rem;
 	line-height: 1.5;
-	color: var(--muted, #64748b);
+	color: var(--muted);
 	margin: 0 0 20px;
 }
 
@@ -68,18 +68,18 @@
 /* Dark Theme Overrides */
 :is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .inventory-confirm-window,
 :is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .modal-confirm-window {
-	background: var(--paper-strong, #0f172a);
-	border-color: var(--line, #334155);
-	color: var(--ink, #f8fafc);
-	box-shadow: 0 24px 48px rgba(0, 0, 0, 0.6);
+	background: var(--paper-strong);
+	border-color: var(--line);
+	color: var(--ink);
+	box-shadow: var(--shadow-3);
 }
 
 :is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .inventory-confirm-window h3,
 :is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .modal-confirm-window h3 {
-	color: var(--ink, #f8fafc);
+	color: var(--ink);
 }
 
 :is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .inventory-confirm-window p,
 :is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .modal-confirm-window p {
-	color: var(--muted, #94a3b8);
+	color: var(--muted);
 }

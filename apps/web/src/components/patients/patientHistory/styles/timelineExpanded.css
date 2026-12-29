@@ -103,13 +103,13 @@
 
 .clinical-visit-compact-row:hover .clinical-row-chevron-badge {
 	border-color: var(--teal);
-	color: var(--teal);
+	color: var(--teal-text);
 	background: rgba(13, 148, 136, 0.08);
 	box-shadow: 0 1px 3px rgba(13, 148, 136, 0.15);
 }
 
 .clinical-row-chevron-badge.expanded {
 	border-color: var(--teal);
-	color: var(--teal);
+	color: var(--teal-text);
 	background: rgba(13, 148, 136, 0.12);
 }

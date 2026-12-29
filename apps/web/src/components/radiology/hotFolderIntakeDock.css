@@ -68,9 +68,9 @@
 	min-height: 32px;
 	padding: 0 0.5rem;
 	border-radius: 0.5rem;
-	background: var(--paper, #1e293b);
-	border: 1px solid var(--line, #334155);
-	color: var(--ink, #f8fafc);
+	background: var(--paper);
+	border: 1px solid var(--line);
+	color: var(--ink);
 	font-size: 0.6875rem;
 	font-weight: 600;
 	cursor: pointer;
@@ -78,15 +78,15 @@
 }
 
 .hfi-dock-btn:hover {
-	background: var(--paper-strong, #0f172a);
-	border-color: var(--teal, #14b8a6);
-	color: var(--teal, #14b8a6);
+	background: var(--paper-strong);
+	border-color: var(--primary);
+	color: var(--primary-text);
 }
 
 .hfi-dock-btn.active {
 	background: rgba(20, 184, 166, 0.25);
 	border-color: var(--teal, #14b8a6);
-	color: var(--teal, #14b8a6);
+	color: var(--palette-teal-300);
 	box-shadow: 0 0 0 1px var(--teal, #14b8a6);
 }
 
@@ -121,7 +121,7 @@
 .hfi-preset-chip.active {
 	background: rgba(20, 184, 166, 0.2);
 	border-color: var(--teal, #14b8a6);
-	color: var(--teal, #14b8a6);
+	color: var(--palette-teal-300);
 }
 
 /* ─── RIGHT PANEL: FDI FORMULA & 043/У BINDING ────────────────────────────── */
@@ -186,9 +186,9 @@
 	border-radius: 0.375rem;
 	font-size: 0.625rem;
 	font-weight: 600;
-	background: var(--paper, #1e293b);
-	border: 1px solid var(--line, #334155);
-	color: var(--muted, #94a3b8);
+	background: var(--paper);
+	border: 1px solid var(--line);
+	color: var(--muted);
 	cursor: pointer;
 	white-space: nowrap;
 	transition: all 0.15s ease;
@@ -248,8 +248,8 @@
 }
 
 .hfi-tooth-btn:hover {
-	background: var(--paper-soft, #334155);
-	border-color: var(--teal, #14b8a6);
+	background: var(--paper-soft);
+	border-color: var(--primary);
 }
 
 .hfi-tooth-btn.selected {
@@ -283,15 +283,15 @@
 	width: 100%;
 	padding: 0.5rem 0.625rem;
 	border-radius: 0.5rem;
-	background: var(--paper-strong, #0f172a);
-	border: 1px solid var(--line, #334155);
-	color: var(--ink, #f8fafc);
+	background: var(--paper-strong);
+	border: 1px solid var(--line);
+	color: var(--ink);
 	font-size: 0.75rem;
 	outline: none;
 }
 
 .hfi-select-input:focus {
-	border-color: var(--teal, #14b8a6);
+	border-color: var(--primary);
 }
 
 /* Protocol Textarea */
@@ -306,9 +306,9 @@
 	min-height: 90px;
 	padding: 0.5rem 0.625rem;
 	border-radius: 0.5rem;
-	background: var(--paper-strong, #0f172a);
-	border: 1px solid var(--line, #334155);
-	color: var(--ink, #f8fafc);
+	background: var(--paper-strong);
+	border: 1px solid var(--line);
+	color: var(--ink);
 	font-size: 0.6875rem;
 	line-height: 1.4;
 	resize: vertical;
@@ -317,15 +317,15 @@
 }
 
 .hfi-protocol-textarea:focus {
-	border-color: var(--teal, #14b8a6);
+	border-color: var(--primary);
 }
 
 /* ─── FOOTER ACTIONS & 1-CLICK ATTACH BUTTON ──────────────────────────────── */
 
 .hfi-right-footer {
 	padding: 1rem;
-	border-top: 1px solid var(--line, #334155);
-	background: var(--paper-soft, rgba(30, 41, 59, 0.7));
+	border-top: 1px solid var(--line);
+	background: var(--paper-soft);
 	display: flex;
 	flex-direction: column;
 	gap: 0.625rem;
@@ -375,9 +375,9 @@
 	min-height: 38px;
 	padding: 0.375rem 0.625rem;
 	border-radius: 0.5rem;
-	background: var(--paper, #1e293b);
-	border: 1px solid var(--line, #334155);
-	color: var(--ink, #f8fafc);
+	background: var(--paper);
+	border: 1px solid var(--line);
+	color: var(--ink);
 	font-size: 0.6875rem;
 	font-weight: 600;
 	cursor: pointer;
@@ -385,9 +385,9 @@
 }
 
 .hfi-secondary-btn:hover {
-	background: var(--paper-strong, #0f172a);
-	border-color: var(--teal, #14b8a6);
-	color: var(--teal, #14b8a6);
+	background: var(--paper-strong);
+	border-color: var(--primary);
+	color: var(--primary-text);
 }
 
 /* ─── RESPONSIVE RULES ────────────────────────────────────────────────────── */
@@ -411,7 +411,7 @@
 		max-width: none;
 		border-right: none;
 		border-left: none;
-		border-bottom: 1px solid var(--line, #334155);
+		border-bottom: 1px solid var(--line);
 	}
 
 	.hfi-center-panel {

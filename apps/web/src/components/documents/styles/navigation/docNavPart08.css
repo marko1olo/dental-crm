@@ -51,7 +51,7 @@
 }
 
 .document-nav-tab-btn.active svg {
-	color: var(--teal) !important;
+	color: var(--teal-text);
 }
 
 [data-theme="dark"] .document-nav-tab-btn:hover:not(.active),
@@ -104,7 +104,7 @@
 [data-theme="ocean"] .document-nav-tab-btn.active .document-nav-tab-badge,
 [data-theme="emerald"] .document-nav-tab-btn.active .document-nav-tab-badge {
 	background: rgba(13, 148, 136, 0.22) !important;
-	color: var(--teal) !important;
+	color: var(--teal-text);
 	border-color: rgba(13, 148, 136, 0.35) !important;
 }
 

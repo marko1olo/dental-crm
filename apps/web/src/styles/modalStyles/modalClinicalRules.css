@@ -35,15 +35,15 @@
 
 /* Dark Theme Overrides */
 :is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .clinical-rules-toggle {
-	background: var(--paper-strong, #1e293b);
-	border-color: var(--line, #334155);
+	background: var(--paper-strong);
+	border-color: var(--line);
 }
 
 :is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .clinical-rules-toggle > summary {
-	background: var(--paper-soft, #0f172a);
-	color: var(--ink, #f8fafc);
+	background: var(--paper-soft);
+	color: var(--ink);
 }
 
 :is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .clinical-rules-toggle > summary:hover {
-	background: var(--paper-strong, #1e293b);
+	background: var(--paper-strong);
 }

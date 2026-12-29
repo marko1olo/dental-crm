@@ -5,39 +5,39 @@
 :root,
 [data-theme="light"],
 .light {
-	--odontogram-paper: var(--paper, #ffffff);
-	--odontogram-surface: var(--paper-soft, #f8fafc);
-	--odontogram-surface-hover: var(--paper-strong, #f1f5f9);
-	--odontogram-border: var(--line, #e2e8f0);
-	--odontogram-border-subtle: var(--line, #e2e8f0);
-	--odontogram-border-strong: var(--line-strong, #cbd5e1);
-	--odontogram-ink: var(--ink, #0f172a);
-	--odontogram-ink-muted: var(--muted, #64748b);
-	--odontogram-ink-subtle: var(--muted, #64748b);
+	--odontogram-paper: var(--paper);
+	--odontogram-surface: var(--paper-soft);
+	--odontogram-surface-hover: var(--paper-strong);
+	--odontogram-border: var(--line);
+	--odontogram-border-subtle: var(--line);
+	--odontogram-border-strong: var(--line-strong);
+	--odontogram-ink: var(--ink);
+	--odontogram-ink-muted: var(--muted);
+	--odontogram-ink-subtle: var(--muted);
 	--tooth-enamel: #f8fafc;
 	--tooth-enamel-stroke: #94a3b8;
-	--tooth-root-fill: var(--paper-soft, #f8fafc);
-	--tooth-root-stroke: var(--tooth-enamel-stroke, #94a3b8);
-	--tooth-crown-fill: var(--paper-strong, #f1f5f9);
-	--tooth-badge-bg: var(--paper, #ffffff);
-	--tooth-badge-border: var(--line, #e2e8f0);
+	--tooth-root-fill: var(--paper-soft);
+	--tooth-root-stroke: var(--tooth-enamel-stroke);
+	--tooth-crown-fill: var(--paper-strong);
+	--tooth-badge-bg: var(--paper);
+	--tooth-badge-border: var(--line);
 }
 
 :is([data-theme="dark"], html.dark:not([data-theme="light"]):not(.light), body.dark:not([data-theme="light"]):not(.light)) {
-	--odontogram-paper: var(--paper, #0f172a);
-	--odontogram-surface: var(--paper-soft, #1e293b);
-	--odontogram-surface-hover: var(--paper-strong, #334155);
-	--odontogram-border: var(--line, rgba(255, 255, 255, 0.12));
-	--odontogram-border-subtle: var(--line, rgba(255, 255, 255, 0.08));
-	--odontogram-border-strong: var(--line-strong, rgba(255, 255, 255, 0.2));
-	--odontogram-ink: var(--ink, #f8fafc);
-	--odontogram-ink-muted: var(--muted, #94a3b8);
-	--odontogram-ink-subtle: var(--muted, #94a3b8);
-	--tooth-root-fill: var(--paper-soft, #1e293b);
-	--tooth-root-stroke: var(--muted, #94a3b8);
-	--tooth-crown-fill: var(--paper-strong, #334155);
-	--tooth-badge-bg: var(--paper, #0f172a);
-	--tooth-badge-border: var(--line, rgba(255, 255, 255, 0.12));
+	--odontogram-paper: var(--paper);
+	--odontogram-surface: var(--paper-soft);
+	--odontogram-surface-hover: var(--elev);
+	--odontogram-border: var(--line);
+	--odontogram-border-subtle: var(--line);
+	--odontogram-border-strong: var(--line-strong);
+	--odontogram-ink: var(--ink);
+	--odontogram-ink-muted: var(--muted);
+	--odontogram-ink-subtle: var(--muted);
+	--tooth-root-fill: var(--paper-soft);
+	--tooth-root-stroke: var(--muted);
+	--tooth-crown-fill: var(--elev);
+	--tooth-badge-bg: var(--paper);
+	--tooth-badge-border: var(--line);
 }
 
 [data-theme="night"],

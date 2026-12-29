@@ -26,7 +26,7 @@
 [data-theme="cyber_xray"] .document-scenario-badge,
 [data-theme="ocean"] .document-scenario-badge,
 [data-theme="emerald"] .document-scenario-badge {
-	color: var(--teal);
+	color: var(--teal-text);
 	background: var(--teal-surface);
 }
 
@@ -54,7 +54,7 @@
 [data-theme="cyber_xray"] .document-scenario-footer,
 [data-theme="ocean"] .document-scenario-footer,
 [data-theme="emerald"] .document-scenario-footer {
-	color: var(--teal);
+	color: var(--teal-text);
 }
 
 /* ─────────────────────────────────────────────────────────────────────────────

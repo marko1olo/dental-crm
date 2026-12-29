@@ -137,7 +137,7 @@ body:has(.chairside-privacy-bottom-badge) .chairside-toast-container {
 }
 
 .chairside-toast-icon-wrap.teal {
-	color: var(--teal);
+	color: var(--teal-text);
 	background: rgba(13, 148, 136, 0.08);
 	border-color: rgba(13, 148, 136, 0.2);
 }
@@ -283,7 +283,7 @@ body:has(.checkout-bottom-bar, .sticky-bottom-actions, .mobile-tab-bar, [data-te
 	font-weight: 600;
 	background: rgba(13, 148, 136, 0.12);
 	border: 1px solid rgba(13, 148, 136, 0.3);
-	color: var(--teal);
+	color: var(--teal-text);
 	cursor: pointer;
 	transition: all 0.15s ease;
 }

@@ -54,7 +54,7 @@
 .lab-quadrant-btn:hover {
 	background: var(--paper-soft);
 	border-color: var(--teal);
-	color: var(--teal);
+	color: var(--teal-text);
 }
 
 .lab-quadrant-clear-btn {
@@ -103,7 +103,7 @@
 
 .lab-modal-tab-btn.is-active {
 	background: var(--paper);
-	color: var(--teal);
+	color: var(--teal-text);
 	border-color: var(--line);
 	box-shadow: 0 2px 6px -1px rgba(0, 0, 0, 0.08);
 }

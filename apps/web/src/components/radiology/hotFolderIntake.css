@@ -73,7 +73,7 @@
 	height: 42px;
 	border-radius: 0.875rem;
 	background: linear-gradient(135deg, rgba(13, 148, 136, 0.25), rgba(16, 185, 129, 0.2));
-	color: var(--teal, #14b8a6);
+	color: var(--palette-teal-300);
 	border: 1px solid rgba(20, 184, 166, 0.35);
 	flex-shrink: 0;
 	box-shadow: 0 2px 8px rgba(20, 184, 166, 0.15);
@@ -110,7 +110,7 @@
 	font-size: 0.6875rem;
 	font-weight: 700;
 	background: rgba(20, 184, 166, 0.15);
-	color: var(--teal, #14b8a6);
+	color: var(--palette-teal-300);
 	border: 1px solid rgba(20, 184, 166, 0.3);
 }
 
@@ -142,8 +142,8 @@
 	min-height: 38px;
 	border-radius: 0.625rem;
 	background: transparent;
-	border: 1px solid var(--line, #334155);
-	color: var(--muted, #94a3b8);
+	border: 1px solid var(--line);
+	color: var(--muted);
 	cursor: pointer;
 	transition: all 0.15s ease;
 }
@@ -231,26 +231,26 @@
 	border-radius: 0.375rem;
 	font-size: 0.6875rem;
 	font-weight: 600;
-	background: var(--paper, #1e293b);
-	border: 1px solid var(--line, #334155);
-	color: var(--ink, #f8fafc);
+	background: var(--paper);
+	border: 1px solid var(--line);
+	color: var(--ink);
 	cursor: pointer;
 	transition: all 0.15s ease;
 }
 
 .hfi-rescan-btn:hover {
-	background: var(--paper-strong, #0f172a);
-	border-color: var(--teal, #14b8a6);
-	color: var(--teal, #14b8a6);
+	background: var(--paper-strong);
+	border-color: var(--primary);
+	color: var(--primary-text);
 }
 
 .hfi-source-filter-select {
 	width: 100%;
 	padding: 0.375rem 0.625rem;
 	border-radius: 0.5rem;
-	background: var(--paper-strong, #0f172a);
-	border: 1px solid var(--line, #334155);
-	color: var(--ink, #f8fafc);
+	background: var(--paper-strong);
+	border: 1px solid var(--line);
+	color: var(--ink);
 	font-size: 0.75rem;
 	outline: none;
 	cursor: pointer;
@@ -258,7 +258,7 @@
 }
 
 .hfi-source-filter-select:focus {
-	border-color: var(--teal, #14b8a6);
+	border-color: var(--primary);
 }
 
 .hfi-files-list {
@@ -276,8 +276,8 @@
 	gap: 0.375rem;
 	padding: 0.625rem 0.75rem;
 	border-radius: 0.75rem;
-	background: var(--paper-soft, rgba(15, 23, 42, 0.6));
-	border: 1px solid var(--line, #334155);
+	background: var(--paper-soft);
+	border: 1px solid var(--line);
 	cursor: pointer;
 	transition: all 0.15s ease;
 	position: relative;
@@ -286,8 +286,8 @@
 }
 
 .hfi-file-card:hover {
-	background: var(--paper-strong, #0f172a);
-	border-color: var(--teal, #14b8a6);
+	background: var(--paper-strong);
+	border-color: var(--primary);
 	transform: translateY(-1px);
 }
 
@@ -313,7 +313,7 @@
 	font-size: 0.625rem;
 	font-weight: 700;
 	background: rgba(20, 184, 166, 0.2);
-	color: var(--teal, #14b8a6);
+	color: var(--palette-teal-300);
 	border: 1px solid rgba(20, 184, 166, 0.3);
 }
 
@@ -365,8 +365,8 @@
 
 .hfi-left-dropzone {
 	padding: 0.75rem;
-	border-top: 1px solid var(--line, #334155);
-	background: var(--paper-soft, rgba(30, 41, 59, 0.5));
+	border-top: 1px solid var(--line);
+	background: var(--paper-soft);
 	flex-shrink: 0;
 }
 
@@ -376,10 +376,10 @@
 	align-items: center;
 	justify-content: center;
 	padding: 0.875rem 0.5rem;
-	border: 1.5px dashed var(--line, #334155);
+	border: 1.5px dashed var(--line);
 	border-radius: 0.75rem;
-	background: var(--paper-strong, #0f172a);
-	color: var(--muted, #94a3b8);
+	background: var(--paper-strong);
+	color: var(--muted);
 	cursor: pointer;
 	transition: all 0.2s ease;
 	text-align: center;
@@ -492,15 +492,15 @@
 	width: 100%;
 	padding: 0.5rem 0.625rem;
 	border-radius: 0.5rem;
-	background: var(--paper-strong, #0f172a);
-	border: 1px solid var(--line, #334155);
-	color: var(--ink, #f8fafc);
+	background: var(--paper-strong);
+	border: 1px solid var(--line);
+	color: var(--ink);
 	font-size: 0.75rem;
 	outline: none;
 	cursor: pointer;
 }
 
 .hfi-select-input:focus {
-	border-color: var(--teal, #14b8a6);
+	border-color: var(--primary);
 }
 

@@ -35,7 +35,7 @@
 	display: inline-flex; align-items: center; justify-content: center; cursor: pointer; transition: all 0.15s ease;
 }
 .pricelist-studio-container .icon-button:hover:not(:disabled) {
-	background: var(--paper-soft); color: var(--teal); border-color: var(--teal);
+	background: var(--paper-soft); color: var(--teal-text); border-color: var(--teal);
 }
 .pricelist-studio-container .icon-button.danger:hover:not(:disabled) {
 	background: rgba(239, 68, 68, 0.1); color: var(--danger-color, #ef4444); border-color: var(--danger-color, #ef4444);
@@ -53,9 +53,9 @@
 
 /* Dark Mode Hygiene */
 :is([data-theme="dark"], [data-theme="night"], [data-theme="cyber_xray"], [data-theme="contrast"]) .icon-button {
-	background: var(--paper-soft, #1e293b); color: var(--ink, #f8fafc); border-color: var(--line);
+	background: var(--paper-soft); color: var(--ink); border-color: var(--line);
 }
 
 :is([data-theme="dark"], [data-theme="night"], [data-theme="cyber_xray"], [data-theme="contrast"]) .pricelist-actions-row {
-	background: var(--paper-soft, #1e293b); border-color: var(--line);
+	background: var(--paper-soft); border-color: var(--line);
 }

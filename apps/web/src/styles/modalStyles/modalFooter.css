@@ -68,9 +68,9 @@
 	padding: 0 16px;
 	font-size: 0.875rem;
 	font-weight: 500;
-	color: var(--ink, #334155);
-	background: var(--paper, #ffffff);
-	border: 1px solid var(--line, #cbd5e1);
+	color: var(--ink);
+	background: var(--paper);
+	border: 1px solid var(--line);
 	border-radius: 8px;
 	cursor: pointer;
 	display: inline-flex;
@@ -84,30 +84,30 @@
 .modal-btn-secondary:hover,
 .modal-secondary-btn:hover,
 .modal-btn-ghost:hover {
-	background: var(--paper-soft, #f1f5f9);
-	border-color: var(--line-strong, #94a3b8);
-	color: var(--ink, #0f172a);
+	background: var(--paper-soft);
+	border-color: var(--line-strong);
+	color: var(--ink);
 }
 
 /* Dark Theme Overrides */
 :is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .modal-footer {
-	background: var(--paper-soft, #1e293b);
-	border-top-color: var(--line-strong, var(--line, #334155));
+	background: var(--paper-soft);
+	border-top-color: var(--line-strong);
 }
 
 :is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .modal-footer-hint {
-	color: var(--muted, #94a3b8);
+	color: var(--muted);
 }
 
 :is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .modal-btn-secondary,
 :is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .modal-secondary-btn {
-	background: var(--paper, #0f172a);
-	border-color: var(--line, #334155);
-	color: var(--ink, #f1f5f9);
+	background: var(--paper);
+	border-color: var(--line);
+	color: var(--ink);
 }
 
 :is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .modal-btn-secondary:hover,
 :is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .modal-secondary-btn:hover {
-	background: var(--paper-soft, #1e293b);
-	border-color: var(--line-strong, #475569);
+	background: var(--paper-soft);
+	border-color: var(--line-strong);
 }

@@ -139,7 +139,7 @@
 	height: 38px;
 	border-radius: 12px;
 	background: var(--teal-surface);
-	color: var(--teal);
+	color: var(--teal-text);
 	display: flex;
 	align-items: center;
 	justify-content: center;
@@ -225,7 +225,7 @@
 
 .create-patient-smart-parse-btn:hover {
 	border-color: var(--teal);
-	color: var(--teal);
+	color: var(--teal-text);
 }
 
 .create-patient-input {
@@ -268,7 +268,7 @@
 .create-patient-doc-toggle-btn {
 	font-size: 12px;
 	font-weight: 700;
-	color: var(--teal);
+	color: var(--teal-text);
 	background: transparent;
 	border: none;
 	cursor: pointer;

@@ -46,7 +46,7 @@
 .clinical-btn-print:hover {
 	background: var(--paper-strong, var(--paper));
 	border-color: var(--teal);
-	color: var(--teal);
+	color: var(--teal-text);
 	box-shadow: 0 2px 6px rgba(13, 148, 136, 0.15);
 }
 
@@ -77,7 +77,7 @@
 .clinical-btn-plan:hover {
 	background: var(--paper-strong, var(--paper));
 	border-color: var(--teal);
-	color: var(--teal);
+	color: var(--teal-text);
 	box-shadow: 0 2px 6px rgba(13, 148, 136, 0.15);
 }
 

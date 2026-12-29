@@ -43,7 +43,7 @@
 .ztl-btn-card-action:hover {
 	background: var(--teal-surface);
 	border-color: var(--teal);
-	color: var(--teal);
+	color: var(--teal-text);
 }
 
 .ztl-btn-advance {
@@ -94,7 +94,7 @@
 	height: 64px;
 	border-radius: 16px;
 	background: var(--teal-surface);
-	color: var(--teal);
+	color: var(--teal-text);
 	display: flex;
 	align-items: center;
 	justify-content: center;

@@ -62,26 +62,26 @@
 	background: transparent;
 }
 .odontogram-toolbar__segment-btn:hover {
-	color: var(--ink, #0f172a);
-	background: var(--surface-hover, rgba(0, 0, 0, 0.04));
+	color: var(--ink);
+	background: var(--surface-hover);
 }
 .odontogram-toolbar__segment-btn:focus,
 .odontogram-toolbar__segment-btn:focus-visible {
 	outline: none !important;
-	box-shadow: inset 0 0 0 1px var(--line-strong, #cbd5e1);
+	box-shadow: inset 0 0 0 1px var(--line-strong);
 }
 .odontogram-toolbar__segment-btn--active {
-	background: var(--paper, #ffffff) !important;
-	color: var(--ink, #0f172a) !important;
+	background: var(--paper);
+	color: var(--ink);
 	font-weight: 700;
-	border: 1px solid var(--line-strong, #cbd5e1) !important;
+	border: 1px solid var(--line-strong);
 	box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
 }
 .odontogram-toolbar__segment-btn--teal-active {
-	background: var(--paper, #ffffff) !important;
-	color: var(--ink, #0f172a) !important;
+	background: var(--paper);
+	color: var(--ink);
 	font-weight: 700;
-	border: 1px solid var(--line-strong, #cbd5e1) !important;
+	border: 1px solid var(--line-strong);
 	box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
 }
 .odontogram-toolbar__btn--primary-cta {

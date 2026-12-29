@@ -128,7 +128,7 @@
 .topbar .topbar-copilot-button:hover {
 	background-color: var(--paper-soft);
 	border-color: var(--line-strong);
-	color: var(--teal);
+	color: var(--teal-text);
 }
 
 #topbar-copilot-btn .animate-pulse {
@@ -240,7 +240,7 @@
 .topbar .notification-bell-btn:hover {
 	background: var(--paper-soft);
 	border-color: var(--line-strong);
-	color: var(--teal);
+	color: var(--teal-text);
 }
 
 /* -------------------------------------------------------------------------
@@ -487,7 +487,7 @@
 .topbar .top-actions .compact-top-button:hover:not(:disabled) {
 	background: var(--paper-soft);
 	border-color: var(--line-strong);
-	color: var(--teal);
+	color: var(--teal-text);
 }
 
 @media (max-width: 1680px) {

@@ -14,7 +14,7 @@
 .sick-leave-presets-label {
 	font-size: 0.75rem;
 	font-weight: 700;
-	color: var(--teal);
+	color: var(--teal-text);
 	white-space: nowrap;
 	display: flex;
 	align-items: center;
@@ -42,7 +42,7 @@
 
 .sick-leave-preset-chip:hover {
 	border-color: var(--teal);
-	color: var(--teal);
+	color: var(--teal-text);
 	background: var(--teal-soft);
 	transform: translateY(-1px);
 }

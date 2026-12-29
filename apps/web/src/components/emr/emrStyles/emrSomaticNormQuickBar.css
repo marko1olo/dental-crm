@@ -23,13 +23,13 @@
   html.dark,
   .dark
 ) .emr-studio-completeness {
-  background: var(--paper-strong, #1e293b);
+  background: var(--paper-strong);
 }
 
 .emr-studio-progress-track {
   flex: 1;
   height: 8px;
-  background: var(--paper-soft, #e2e8f0);
+  background: var(--line);
   border-radius: 4px;
   overflow: hidden;
 }
@@ -44,7 +44,7 @@
   html.dark,
   .dark
 ) .emr-studio-progress-track {
-  background: var(--paper-soft, #334155);
+  background: var(--line);
 }
 
 .emr-studio-progress-fill {

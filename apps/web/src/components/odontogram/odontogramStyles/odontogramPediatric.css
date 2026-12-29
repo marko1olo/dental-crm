@@ -26,9 +26,9 @@
 	font-weight: 700;
 	padding: 2px 6px;
 	border-radius: 6px;
-	border: 1px solid var(--line, #e2e8f0);
-	background: var(--paper, #ffffff);
-	color: var(--ink, #0f172a);
+	border: 1px solid var(--line);
+	background: var(--paper);
+	color: var(--ink);
 }
 
 .pediatric-tooth-badge {
@@ -65,14 +65,14 @@
 }
 
 :is([data-theme="dark"], html.dark) .pediatric-resorption-strip {
-	background: var(--paper-soft, #1e293b);
-	border-color: rgba(255, 255, 255, 0.12);
+	background: var(--paper-soft);
+	border-color: var(--line);
 }
 
 :is([data-theme="dark"], html.dark) .pediatric-resorption-stage-chip {
-	background: var(--paper, #0f172a);
-	border-color: rgba(255, 255, 255, 0.15);
-	color: var(--ink, #f8fafc);
+	background: var(--paper);
+	border-color: var(--line);
+	color: var(--ink);
 }
 
 :is([data-theme="dark"], html.dark) .pediatric-tooth-badge {

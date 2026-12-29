@@ -31,7 +31,7 @@
 	height: 44px;
 	border-radius: 12px;
 	background: rgba(13, 148, 136, 0.08);
-	color: var(--teal);
+	color: var(--teal-text);
 	display: flex;
 	align-items: center;
 	justify-content: center;
@@ -143,7 +143,7 @@
 .rules-chip.active {
 	background: rgba(13, 148, 136, 0.1);
 	border-color: var(--teal);
-	color: var(--teal);
+	color: var(--teal-text);
 }
 
 /* Service Selector Grid */
@@ -166,7 +166,7 @@
 .rules-service-item span {
 	font-size: 12px;
 	font-weight: 600;
-	color: var(--teal);
+	color: var(--teal-text);
 }
 
 /* Rule Library Cards */
@@ -254,7 +254,7 @@
 	padding: 2px 8px;
 	border-radius: 4px;
 	background: rgba(13, 148, 136, 0.08);
-	color: var(--teal);
+	color: var(--teal-text);
 }
 
 .premium-rule-conditions span.blocked {

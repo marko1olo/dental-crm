@@ -17,21 +17,21 @@
 	max-width: 900px;
 	max-height: 85vh;
 	animation: modal-scale-up 0.2s cubic-bezier(0.16, 1, 0.3, 1);
-	background: var(--paper, #ffffff);
-	border: 1px solid var(--line, #e2e8f0);
+	background: var(--paper);
+	border: 1px solid var(--line);
 	border-radius: 16px;
-	box-shadow: var(--shadow-lg, 0 25px 50px -12px rgba(0, 0, 0, 0.35));
-	color: var(--ink, #0f172a);
+	box-shadow: var(--shadow-lg);
+	color: var(--ink);
 	overflow: hidden;
 }
 
 /* Modal Dialog Alternative Container */
 .modal-dialog {
-	background: var(--paper, #ffffff);
-	border: 1px solid var(--line, #e2e8f0);
+	background: var(--paper);
+	border: 1px solid var(--line);
 	border-radius: 16px;
-	box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.35);
-	color: var(--ink, #0f172a);
+	box-shadow: var(--shadow-3);
+	color: var(--ink);
 	display: flex;
 	flex-direction: column;
 	overflow: hidden;
@@ -72,8 +72,8 @@
 /* Dark Theme Overrides */
 :is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .modal-content,
 :is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .modal-dialog {
-	background: var(--paper-strong, #0f172a);
-	border-color: var(--line, #334155);
-	color: var(--ink, #f8fafc);
-	box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.7);
+	background: var(--paper-strong);
+	border-color: var(--line);
+	color: var(--ink);
+	box-shadow: var(--shadow-3);
 }

@@ -39,7 +39,7 @@
 .protocol-settings-head span {
 	font-size: 11px;
 	font-weight: 700;
-	color: var(--teal);
+	color: var(--teal-text);
 }
 
 .protocol-settings-head strong {
@@ -84,7 +84,7 @@
 }
 
 .protocol-settings-card ul li::marker {
-	color: var(--teal);
+	color: var(--teal-text);
 }
 
 .settings-form-grid {

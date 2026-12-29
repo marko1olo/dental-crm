@@ -241,7 +241,7 @@
 .ops-row > svg,
 .ops-empty > svg,
 .audit-panel .panel-heading svg {
-	color: var(--teal);
+	color: var(--teal-text);
 	height: 20px;
 	width: 20px;
 }
@@ -329,7 +329,7 @@
 }
 
 .compliance-bar svg {
-	color: var(--teal);
+	color: var(--teal-text);
 	height: 22px;
 	width: 22px;
 }

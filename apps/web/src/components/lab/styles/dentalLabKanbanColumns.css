@@ -59,7 +59,7 @@
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
-	color: var(--teal);
+	color: var(--teal-text);
 	flex-shrink: 0;
 }
 
@@ -85,7 +85,7 @@
 
 .ztl-column-count.has-items {
 	background: var(--teal-surface);
-	color: var(--teal);
+	color: var(--teal-text);
 }
 
 .ztl-column-cards {

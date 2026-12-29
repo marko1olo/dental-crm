@@ -35,9 +35,9 @@
   html.dark,
   .dark
 ) .emr-studio-tooth-cell {
-  background: var(--paper, #0f172a);
-  border-color: var(--line, #334155);
-  color: var(--ink, #f8fafc);
+  background: var(--paper);
+  border-color: var(--line);
+  color: var(--ink);
 }
 
 .emr-studio-tooth-cell.pathology {
@@ -91,5 +91,5 @@
 }
 
 :is([data-theme="dark"], .dark) .emr-studio-objective-status-row {
-  background: var(--paper, #1e293b);
+  background: var(--paper-soft);
 }

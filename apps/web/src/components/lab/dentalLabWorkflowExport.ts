@@ -63,6 +63,7 @@ export function generateQrCodeSvg(content: string, size = 90): string {
 
 // ─── 2. A4 PRINT STYLESHEET ───────────────────────────────────────────────────
 export const A4_PRINT_BLANK_CSS = `
+	:root { --primary: #115e59; }
 	@page { size: A4 portrait; margin: 8mm 12mm; }
 	body {
 		font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
@@ -162,7 +163,7 @@ export function renderTechStagesSection(order: DentalLabWorkflowOrder, sectionNu
 					const isCurrent = order.techStage === stageKey;
 					const isDone = (sDef.stepNumber < (LAB_TECHNOLOGICAL_STAGES[order.techStage || "impression_scan"]?.stepNumber ?? 1));
 					const statusText = isDone ? "ВЫПОЛНЕНО" : isCurrent ? "В РАБОТЕ" : "ОЖИДАНИЕ";
-					const statusColor = isDone ? "#059669" : isCurrent ? "var(--primary)" : "#94a3b8";
+					const statusColor = isDone ? "#065f46" : isCurrent ? "var(--primary)" : "#475569";
 					return `<tr style="background: ${isCurrent ? "#f0fdfa" : "transparent"}; border-bottom: 1px solid #f1f5f9;">
 						<td style="padding: 2px 4px; font-weight: 700; color: #64748b;">${escapeHtml(sDef.stepNumber)}</td>
 						<td style="padding: 2px 4px; font-weight: ${isCurrent ? "700" : "500"}; color: ${isCurrent ? "#0f766e" : "#0f172a"};">${escapeHtml(sDef.nameRu)}</td>
@@ -247,7 +248,7 @@ export function generateDentalLabOrderA4PrintBlank(order: DentalLabWorkflowOrder
 	${renderImplantComponentsSection(order)}
 	${renderTechStagesSection(order, hasImplants ? 4 : 3)}
 	<div class="section-title">${hasImplants ? "5" : "4"}. Клинические указания врачу и лаборатории</div>
-	<div class="box" style="min-height: 32px;">${order.clinicalNotes ? `<p style="margin: 0; font-size: 11.5px;">${escapeHtml(order.clinicalNotes)}</p>` : '<p style="margin: 0; color: #94a3b8; font-style: italic; font-size: 11.5px;">Изготовление строго по анатомическим нормам и силиконовому ключу.</p>'}</div>
+	<div class="box" style="min-height: 32px;">${order.clinicalNotes ? `<p style="margin: 0; font-size: 11.5px;">${escapeHtml(order.clinicalNotes)}</p>` : '<p style="margin: 0; color: #475569; font-style: italic; font-size: 11.5px;">Изготовление строго по анатомическим нормам и силиконовому ключу.</p>'}</div>
 	<div class="section-title">${hasImplants ? "6" : "5"}. Взаиморасчеты и финансовый контроль</div>
 	<div class="grid-2">
 		<div class="col">

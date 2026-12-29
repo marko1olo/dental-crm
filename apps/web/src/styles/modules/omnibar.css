@@ -139,7 +139,7 @@
 
 .omnibar-item-icon-selected {
 	background-color: rgba(15, 118, 110, 0.1);
-	color: var(--teal);
+	color: var(--teal-text);
 }
 
 .omnibar-item-title {
@@ -149,7 +149,7 @@
 .omnibar-item-hint {
 	margin-left: auto;
 	font-size: 0.75rem;
-	color: var(--teal);
+	color: var(--teal-text);
 	font-weight: 500;
 }
 

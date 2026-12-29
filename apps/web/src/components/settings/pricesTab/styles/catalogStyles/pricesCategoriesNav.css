@@ -107,10 +107,10 @@
 
 /* Dark Mode Hygiene */
 :is([data-theme="dark"], [data-theme="night"], [data-theme="cyber_xray"], [data-theme="contrast"]) .catalog-group-count {
-	background: var(--paper-soft, #1e293b);
-	color: var(--ink-2, #cbd5e1);
+	background: var(--paper-soft);
+	color: var(--ink-2);
 }
 
 :is([data-theme="dark"], [data-theme="night"], [data-theme="cyber_xray"], [data-theme="contrast"]) .pricelist-taxonomy-row {
-	background: var(--paper-soft, #1e293b);
+	background: var(--paper-soft);
 }

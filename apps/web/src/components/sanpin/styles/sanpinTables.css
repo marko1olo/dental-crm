@@ -37,8 +37,8 @@
 
 .sanpin-table td {
 	padding: 0.5rem 0.75rem;
-	border-bottom: 1px solid var(--line-subtle, #f1f5f9);
-	color: var(--ink, #1e293b);
+	border-bottom: 1px solid var(--line-subtle);
+	color: var(--ink);
 	vertical-align: middle;
 	font-size: 0.8125rem;
 }

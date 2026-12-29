@@ -51,7 +51,7 @@
     background: var(--paper-strong, #ffffff);
   }
   :is([data-theme="dark"], .dark) :is(.emr-studio-modal, .emr-studio-window) {
-    background: var(--paper-strong, #0f172a);
+    background: var(--paper-strong);
   }
 
   .emr-studio-header {
@@ -134,7 +134,7 @@
     box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.08);
   }
   :is([data-theme="dark"], .dark) .emr-studio-bottom-bar {
-    background: var(--paper-strong, #0f172a);
+    background: var(--paper-strong);
     border-top-color: var(--line);
     box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.35);
   }

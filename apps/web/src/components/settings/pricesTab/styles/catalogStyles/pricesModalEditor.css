@@ -71,17 +71,17 @@
 
 /* Dark Mode Hygiene — WCAG AAA, ноль белых пятен */
 :is(html.dark, [data-theme="dark"], [data-theme="night"], [data-theme="cyber_xray"], [data-theme="contrast"]) .premium-modal-content {
-	background: var(--paper, #0f172a); border-color: var(--line, #334155);
+	background: var(--paper); border-color: var(--line);
 }
 :is(html.dark, [data-theme="dark"], [data-theme="night"], [data-theme="cyber_xray"], [data-theme="contrast"]) .premium-modal-header,
 :is(html.dark, [data-theme="dark"], [data-theme="night"], [data-theme="cyber_xray"], [data-theme="contrast"]) .premium-modal-footer {
-	background: var(--paper-soft, #1e293b); border-color: var(--line, #334155);
+	background: var(--paper-soft); border-color: var(--line);
 }
 :is(html.dark, [data-theme="dark"], [data-theme="night"], [data-theme="cyber_xray"], [data-theme="contrast"]) .staff-form-group input,
 :is(html.dark, [data-theme="dark"], [data-theme="night"], [data-theme="cyber_xray"], [data-theme="contrast"]) .staff-form-group select,
 :is(html.dark, [data-theme="dark"], [data-theme="night"], [data-theme="cyber_xray"], [data-theme="contrast"]) .staff-form-group select option {
-	background: var(--paper-soft, #1e293b); color: var(--ink, #f8fafc); border-color: var(--line, #334155);
+	background: var(--paper-soft); color: var(--ink); border-color: var(--line);
 }
 :is(html.dark, [data-theme="dark"], [data-theme="night"], [data-theme="cyber_xray"], [data-theme="contrast"]) .premium-modal-close {
-	color: var(--ink-muted, #94a3b8);
+	color: var(--muted);
 }

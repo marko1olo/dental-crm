@@ -19,12 +19,12 @@
 [data-theme="cyber_xray"] .doc-nav-template-chip.active,
 [data-theme="ocean"] .doc-nav-template-chip.active,
 [data-theme="emerald"] .doc-nav-template-chip.active {
-	color: var(--teal);
+	color: var(--teal-text);
 	background: var(--teal-surface);
 }
 
 .doc-nav-chip-plus {
-	color: var(--teal);
+	color: var(--teal-text);
 	flex-shrink: 0;
 }
 

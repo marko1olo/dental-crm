@@ -28,7 +28,7 @@
 	margin: 0;
 	font-size: 1rem;
 	font-weight: 700;
-	color: var(--ink, #0f172a);
+	color: var(--ink);
 	line-height: 1.3;
 	white-space: nowrap;
 	overflow: hidden;
@@ -66,9 +66,9 @@
 .modal-close-btn:hover,
 .modal-close:hover,
 .modal-close-button:hover {
-	background: var(--paper, rgba(0, 0, 0, 0.05));
-	color: var(--ink, #0f172a);
-	border-color: var(--line, #cbd5e1);
+	background: var(--paper-soft);
+	color: var(--ink);
+	border-color: var(--line);
 }
 
 .modal-close-btn:active,
@@ -79,24 +79,24 @@
 
 /* Dark Theme Overrides */
 :is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .modal-header {
-	background: var(--paper-soft, #1e293b);
-	border-bottom-color: var(--line, #334155);
+	background: var(--paper-soft);
+	border-bottom-color: var(--line);
 }
 
 :is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .modal-header h2,
 :is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .modal-header h3,
 :is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .modal-title {
-	color: var(--ink, #f8fafc);
+	color: var(--ink);
 }
 
 :is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .modal-close-btn,
 :is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .modal-close {
-	color: var(--muted, #94a3b8);
+	color: var(--muted);
 }
 
 :is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .modal-close-btn:hover,
 :is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .modal-close:hover {
-	background: rgba(255, 255, 255, 0.08);
-	color: var(--ink, #ffffff);
-	border-color: var(--line, #475569);
+	background: var(--elev);
+	color: var(--ink);
+	border-color: var(--line-strong);
 }

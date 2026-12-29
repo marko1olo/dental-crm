@@ -30,8 +30,8 @@
 	font-size: 11px; padding: 2px 8px; border-radius: 12px; background: var(--background);
 	color: var(--muted-dark); font-weight: 500;
 }
-.catalog-item-badges .badge-tax { background: rgba(16, 185, 129, 0.1); color: rgb(5, 150, 105); }
-.catalog-item-badges .badge-inactive { background: rgba(239, 68, 68, 0.1); color: rgb(220, 38, 38); }
+.catalog-item-badges .badge-tax { background: var(--ok-bg); color: var(--ok-fg); }
+.catalog-item-badges .badge-inactive { background: var(--bad-bg); color: var(--bad-fg); }
 
 .catalog-item-price {
 	display: flex; flex-direction: column; align-items: flex-end; font-weight: 700;
@@ -47,17 +47,17 @@
 }
 
 .pricelist-item-info strong { font-size: 14px; color: var(--ink); display: block; }
-.pricelist-item-price span { font-size: 15px; font-weight: 700; color: var(--teal); display: block; text-align: right; }
+.pricelist-item-price span { font-size: 15px; font-weight: 700; color: var(--teal-text); display: block; text-align: right; }
 
 /* Dark Mode Hygiene */
 :is([data-theme="dark"], [data-theme="night"], [data-theme="cyber_xray"], [data-theme="contrast"]) .catalog-item-card {
-	background: var(--paper, #0f172a); border-color: var(--line, #334155);
+	background: var(--paper); border-color: var(--line);
 }
 
 :is([data-theme="dark"], [data-theme="night"], [data-theme="cyber_xray"], [data-theme="contrast"]) .catalog-item-code {
-	background: var(--paper-soft, #1e293b); color: var(--ink-2, #cbd5e1); border-color: var(--line, #334155);
+	background: var(--paper-soft); color: var(--ink-2); border-color: var(--line);
 }
 
 :is([data-theme="dark"], [data-theme="night"], [data-theme="cyber_xray"], [data-theme="contrast"]) .pricelist-item-row {
-	background: var(--paper-soft, #1e293b); border-color: var(--line, #334155);
+	background: var(--paper-soft); border-color: var(--line);
 }

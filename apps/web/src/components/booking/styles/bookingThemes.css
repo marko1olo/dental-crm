@@ -6,25 +6,23 @@
 .dark .dente-booking-widget,
 .dente-booking-widget[data-theme="dark"],
 [data-theme="dark"] .dente-booking-widget {
-	--dbw-primary: var(--primary, #2dd4bf);
-	--dbw-primary-hover: var(--primary-hover, #14b8a6);
-	--dbw-primary-light: rgba(45, 212, 191, 0.15);
-	--dbw-primary-glow: rgba(45, 212, 191, 0.3);
-	--dbw-success: var(--success, #4ade80);
-	--dbw-success-hover: #22c55e;
-	--dbw-success-light: rgba(74, 222, 128, 0.15);
-	--dbw-bg: var(--paper, #090d16);
-	--dbw-surface: var(--paper-soft, #0f172a);
-	--dbw-surface-hover: var(--paper-strong, #1e293b);
-	--dbw-border: var(--line, #1e293b);
-	--dbw-border-hover: var(--line-strong, #334155);
-	--dbw-text-main: var(--ink, #f8fafc);
-	--dbw-text-muted: var(--ink-muted, #94a3b8);
-	--dbw-text-subtle: var(--ink-subtle, #64748b);
-	--dbw-shadow-xl: 0 20px 25px -5px rgba(0, 0, 0, 0.7), 0 8px 10px -6px rgba(0, 0, 0, 0.7);
-	--dbw-focus-ring: 0 0 0 3px rgba(45, 212, 191, 0.35);
-	--glass-panel: rgba(15, 23, 42, 0.85);
-	--glass-border: rgba(51, 65, 85, 0.6);
+	--dbw-primary: var(--primary-text);
+	--dbw-primary-hover: var(--primary-hover);
+	--dbw-primary-light: var(--teal-soft);
+	--dbw-primary-glow: var(--teal-glow);
+	--dbw-success: var(--ok-fg);
+	--dbw-success-hover: var(--ok-fg);
+	--dbw-success-light: var(--ok-bg);
+	--dbw-bg: var(--paper);
+	--dbw-surface: var(--paper-soft);
+	--dbw-surface-hover: var(--paper-strong);
+	--dbw-border: var(--line);
+	--dbw-border-hover: var(--line-strong);
+	--dbw-text-main: var(--ink);
+	--dbw-text-muted: var(--ink-muted);
+	--dbw-text-subtle: var(--muted);
+	--dbw-shadow-xl: var(--shadow-lg);
+	--dbw-focus-ring: 0 0 0 3px var(--teal-ring);
 }
 
 /* Night / OLED Mode */
@@ -75,16 +73,16 @@
 /* Contrast Mode */
 .dente-booking-widget[data-theme="contrast"],
 [data-theme="contrast"] .dente-booking-widget {
-	--dbw-primary: #000000;
-	--dbw-primary-hover: #1e293b;
-	--dbw-primary-light: #e2e8f0;
-	--dbw-success: #000000;
-	--dbw-bg: #ffffff;
-	--dbw-surface: #ffffff;
-	--dbw-surface-hover: #f1f5f9;
-	--dbw-border: #000000;
-	--dbw-text-main: #000000;
-	--dbw-text-muted: #1e293b;
+	--dbw-primary: var(--ink);
+	--dbw-primary-hover: var(--muted);
+	--dbw-primary-light: var(--paper-soft);
+	--dbw-success: var(--ink);
+	--dbw-bg: var(--paper);
+	--dbw-surface: var(--paper);
+	--dbw-surface-hover: var(--paper-soft);
+	--dbw-border: var(--line-strong);
+	--dbw-text-main: var(--ink);
+	--dbw-text-muted: var(--ink-2);
 }
 
 /* Telegram WebApp Embed Mode */

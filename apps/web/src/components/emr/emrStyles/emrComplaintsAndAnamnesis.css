@@ -5,8 +5,8 @@
 
 .emr-studio-card,
 .emr-studio-section-card {
-  background: var(--paper-strong, #ffffff);
-  border: 1px solid var(--glass-border, #e2e8f0);
+  background: var(--paper-strong);
+  border: 1px solid var(--glass-border);
   border-radius: 10px;
   padding: 18px 20px;
   margin-bottom: 16px;
@@ -22,15 +22,15 @@
   html.dark,
   .dark
 ) :is(.emr-studio-card, .emr-studio-section-card) {
-  background: var(--paper-strong, #1e293b);
-  border-color: var(--line, #334155);
+  background: var(--paper-strong);
+  border-color: var(--line);
 }
 
 .emr-studio-card-title,
 .emr-studio-section-card-title {
   font-size: 15px;
   font-weight: 700;
-  color: var(--ink, #0f172a);
+  color: var(--ink);
   margin-top: 0;
   margin-bottom: 14px;
   display: flex;
@@ -48,7 +48,7 @@
   html.dark,
   .dark
 ) :is(.emr-studio-card-title, .emr-studio-section-card-title) {
-  color: var(--ink, #f8fafc);
+  color: var(--ink);
 }
 
 .emr-studio-grid-2 {
@@ -74,7 +74,7 @@
 .emr-studio-field-value {
   font-size: 13.5px;
   font-weight: 500;
-  color: var(--ink, #0f172a);
+  color: var(--ink);
   line-height: 1.4;
 }
 
@@ -88,13 +88,13 @@
   html.dark,
   .dark
 ) :is(.emr-studio-field-value) {
-  color: var(--ink, #f8fafc);
+  color: var(--ink);
 }
 
 .emr-studio-field-value mark,
 .emr-studio-field-value .emr-highlight-chip {
-  background: rgba(245, 158, 11, 0.15);
-  color: var(--ink, #0f172a);
+  background: var(--warn-bg);
+  color: var(--warn-fg);
   padding: 1px 6px;
   border-radius: 4px;
   font-weight: 600;

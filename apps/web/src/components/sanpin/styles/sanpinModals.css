@@ -46,7 +46,7 @@
 	margin: 0;
 	font-size: 1.1rem;
 	font-weight: 700;
-	color: var(--ink, #0f172a);
+	color: var(--ink);
 }
 
 .sanpin-modal-body {
@@ -95,9 +95,9 @@
 }
 
 .sanpin-btn-secondary {
-	background: var(--paper, #ffffff);
-	color: var(--ink, #334155);
-	border-color: var(--line, #cbd5e1);
+	background: var(--paper);
+	color: var(--ink);
+	border-color: var(--line);
 }
 
 .sanpin-btn-secondary:hover {
