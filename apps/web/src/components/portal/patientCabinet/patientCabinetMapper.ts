@@ -1,4 +1,4 @@
-import { kopecksMul, kopecksSub, kopecksToRubles, rublesToKopecks, toExactKopecks } from "@dental/shared";
+import { formatShortEntityCode, kopecksMul, kopecksSub, kopecksToRubles, rublesToKopecks, toExactKopecks } from "@dental/shared";
 import type { Kopecks } from "@dental/shared";
 import { isPlainRecord } from "../../../lib/apiResponseHandler";
 import { formatBookingDoctorSpecialtyRu } from "../../../lib/doctorSpecialtyLabels";
@@ -416,9 +416,12 @@ export function mapServerPortalMeToCabinetData(
 		const invTitle = getStr(inv, "titleRu");
 		const invPlanId = getStr(inv, "treatmentPlanId", "planId");
 
+		const invCodeSource = typeof inv.id === "string" || typeof inv.id === "number" ? String(inv.id) : String(index);
+		const shortInvCode = formatShortEntityCode(invCodeSource, 8) || String(index);
+
 		return {
 			id: invId,
-			invoiceNumber: getStr(inv, "number") || `СЧ-${String(inv.id || index).slice(0, 8).toUpperCase()}`,
+			invoiceNumber: getStr(inv, "number") || `СЧ-${shortInvCode}`,
 			dateIso,
 			issueDateIso: getStr(inv, "dateIso", "issueDateIso") || new Date().toISOString(),
 			titleRu: invTitle || "Стоматологические услуги",
@@ -483,9 +486,12 @@ export function mapServerPortalMeToCabinetData(
 		const progress = totalKop > 0 ? Math.min(100, Math.round((Number(paidKop) / Number(totalKop)) * 100)) : 0;
 		const plDate = parseDateSafe(Reflect.get(pl, "createdAt"));
 
+		const planCodeSource = typeof pl.id === "string" || typeof pl.id === "number" ? String(pl.id) : String(index);
+		const shortPlanCode = formatShortEntityCode(planCodeSource, 6) || String(index);
+
 		return {
 			id: getStr(pl, "id") || `plan-${index}`,
-			planNumber: getStr(pl, "planNumber") || `ПЛ-${String(pl.id || index).slice(0, 6).toUpperCase()}`,
+			planNumber: getStr(pl, "planNumber") || `ПЛ-${shortPlanCode}`,
 			titleRu: getStr(pl, "title", "titleRu") || "План комплексного лечения",
 			curatingDoctor: getStr(pl, "curatingDoctor") || getStr(adminProfile, "curatorFullName") || "",
 			createdAtIso: !Number.isNaN(plDate.getTime())
@@ -628,7 +634,11 @@ export function mapServerPortalMeToCabinetData(
 				: String(p.birthDate).slice(0, 10)
 			: undefined,
 		inn: getStr(p, "inn") || getStr(adminProfile, "taxpayerInn"),
-		cardNumber: getStr(p, "cardNumber") || (p.id ? `КРТ-${String(p.id).slice(0, 6).toUpperCase()}` : "КРТ-001"),
+		cardNumber: getStr(p, "cardNumber") || (() => {
+			const patientCodeSource = typeof p.id === "string" || typeof p.id === "number" ? String(p.id) : "";
+			const shortCardCode = formatShortEntityCode(patientCodeSource, 6);
+			return shortCardCode ? `КРТ-${shortCardCode}` : "КРТ-001";
+		})(),
 		curatingDoctor: getStr(adminProfile, "curatorFullName") || (appointments[0]?.doctorName) || "",
 		loyaltyBonusBalance: bonusPoints,
 		loyaltyTierRu,

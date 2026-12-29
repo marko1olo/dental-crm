@@ -5,7 +5,7 @@
  * Layer 4: Patient Balance Hero Card, Invoices List, POS Tender Trigger.
  */
 
-import { formatKopecksHumanRu, kopecksToRubles, rublesToKopecks, type Patient } from "@dental/shared";
+import { formatKopecksHumanRu, formatShortEntityCode, kopecksToRubles, rublesToKopecks, type Patient } from "@dental/shared";
 import { DEFAULT_CLINIC_TIMEZONE, formatInClinicTz, isValidIanaTimeZone } from "@dental/shared/time/clinicTime";
 import { Wallet } from "lucide-react";
 import React, { useMemo, useState } from "react";
@@ -229,7 +229,7 @@ export const MobilePatientFinanceTab: React.FC<MobilePatientFinanceTabProps> = (
 									className="p-3 rounded-xl bg-[var(--paper)] border border-[var(--line)] flex items-center justify-between text-xs"
 								>
 									<div>
-										<div className="font-bold text-[var(--ink)]">Счёт № {inv.number || inv.id?.slice(0, 8)}</div>
+										<div className="font-bold text-[var(--ink)]">Счёт № {inv.number || formatShortEntityCode(inv.id, 8)}</div>
 										<div className="text-xs text-[var(--muted)]">
 											{dateLabel}
 										</div>

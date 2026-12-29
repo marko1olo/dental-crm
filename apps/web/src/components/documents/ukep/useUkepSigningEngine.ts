@@ -4,6 +4,7 @@
  */
 
 import { useState, useEffect, useCallback } from "react";
+import { formatShortEntityCode } from "@dental/shared";
 import { readApiErrorMessage } from "../../../lib/apiResponseHandler";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import {
@@ -109,7 +110,7 @@ export function useUkepSigningEngine(options?: UseUkepSigningEngineOptions | rea
 						type: mapDocKindToType(d.kind || undefined),
 						patientFullName: patientFullName?.trim() || "",
 						date: d.createdAt ? new Date(d.createdAt).toLocaleDateString("ru-RU") : new Date().toLocaleDateString("ru-RU"),
-						documentNumber: d.id.slice(0, 8),
+						documentNumber: formatShortEntityCode(d.id, 8),
 						hashHex: d.issuedSnapshotSha256 || "",
 						status,
 						signedAt: d.doctorSignedAt || d.issuedAt || undefined,

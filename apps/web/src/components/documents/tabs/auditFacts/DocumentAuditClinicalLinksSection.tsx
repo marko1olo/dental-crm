@@ -1,5 +1,5 @@
 import React from "react";
-import type { DocumentAuditFacts } from "@dental/shared";
+import { formatShortEntityCode, type DocumentAuditFacts } from "@dental/shared";
 import { AlertCircle, Calendar, FileCheck } from "lucide-react";
 import { humanizeDocumentAuditText } from "../../documentAutonomy";
 import { isoDateLabel } from "../../../../AppHelpers";
@@ -24,7 +24,7 @@ export const DocumentAuditClinicalLinksSection: React.FC<DocumentAuditClinicalLi
 							<span>Привязанный клинический приём</span>
 						</div>
 						<strong className="text-xs text-[var(--ink)]">
-							{facts.visitId ? `Клинический приём № ${facts.visitId.slice(0, 8)}` : "Общеклинический документ пациента"}
+							{facts.visitId ? `Клинический приём № ${formatShortEntityCode(facts.visitId, 8)}` : "Общеклинический документ пациента"}
 						</strong>
 					</div>
 					<div className="p-2.5 px-3 rounded-lg bg-[var(--paper-soft)] border border-[var(--line)] flex flex-col gap-1">
@@ -34,7 +34,7 @@ export const DocumentAuditClinicalLinksSection: React.FC<DocumentAuditClinicalLi
 						</div>
 						<strong className="text-xs text-[var(--ink)]">
 							{"treatmentPlanId" in facts && typeof facts.treatmentPlanId === "string"
-								? `План лечения № ${facts.treatmentPlanId.slice(0, 8)}`
+								? `План лечения № ${formatShortEntityCode(facts.treatmentPlanId, 8)}`
 								: "Общеклинический документ"}
 						</strong>
 					</div>

@@ -1,4 +1,5 @@
 import {
+	formatShortEntityCode,
 	generateFnsNdflPrintHtml,
 	type FnsFiscalReceiptItem,
 	type FnsTaxPayload,
@@ -83,7 +84,7 @@ export function generatePatientTaxCertificate1151156(
 			: undefined;
 
 	const payload: FnsTaxPayload = {
-		documentNumber: data.cardNumber || data.cardNumberRu || data.patientId?.slice(0, 8).toUpperCase() || "1",
+		documentNumber: data.cardNumber || data.cardNumberRu || formatShortEntityCode(data.patientId, 8) || "1",
 		documentDate: new Date(),
 		taxYear,
 		clinic: {

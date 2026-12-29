@@ -2,6 +2,7 @@ import { useState, useCallback } from "react";
 import type { DentalLabOrderData } from "../../labMath";
 import type { LabPromptDialogState } from "../../LabActionPromptModal";
 import type { ReadyInClinicLabOrder } from "../../DentalLabReadyInClinicModal";
+import { formatLabOrderCode } from "../constants";
 
 export type ActiveLabModalType =
 	| "none"
@@ -58,7 +59,7 @@ export function useLabOrdersModals() {
 		setOpenMenuOrderId(null);
 		setReadyInClinicOrder({
 			id: order.id || "ztl-order",
-			orderNumber: String(order.orderNumber || (order.id ? order.id.slice(0, 8) : "ЗТЛ-1")),
+			orderNumber: formatLabOrderCode(order, { prefix: "", length: 8, emptyLabel: "ЗТЛ-1" }),
 			patientId: order.patientId ?? undefined,
 			patientName: order.patientName?.trim() || "—",
 			doctorName: order.doctorName ?? undefined,

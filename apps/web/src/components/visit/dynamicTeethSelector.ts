@@ -226,8 +226,9 @@ export function getDynamicPatientTeeth(params: {
 				: existing?.state || "treatment";
 
 			let label = existing?.label;
-			if (record.diagnosis) {
-				label = record.diagnosis.length > 15 ? record.diagnosis.slice(0, 15) + "…" : record.diagnosis;
+			const trimmedDiagnosis = record.diagnosis?.trim();
+			if (trimmedDiagnosis) {
+				label = trimmedDiagnosis;
 			} else if (!label) {
 				label = TOOTH_UI_STATE_LABELS[normState] || "Лечение";
 			}

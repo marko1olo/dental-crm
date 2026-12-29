@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { formatShortEntityCode } from "@dental/shared";
 import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd } from "@dental/shared/time/clinicTime";
 import { useAppStore } from "../../../../store/appStore";
 import {
@@ -66,7 +67,8 @@ export function useWarrantyCertificateBuild({
 
 	const certificateData: WarrantyCertificateData = useMemo(() => {
 		const pName = patient?.fullName || "Пациент стоматологической клиники";
-		const pCard = patient?.cardNumber || (patient?.id ? `МК-${patient.id.slice(0, 6).toUpperCase()}` : "МК-2026");
+		const shortPatientCardCode = formatShortEntityCode(patient?.id, 6);
+		const pCard = patient?.cardNumber || (shortPatientCardCode ? `МК-${shortPatientCardCode}` : "МК-2026");
 		const vUrl = clinicWebsite
 			? `${clinicWebsite}/portal/warranty?cert=${certificateId}&card=${encodeURIComponent(pCard)}`
 			: `/portal/warranty?cert=${certificateId}&card=${encodeURIComponent(pCard)}`;

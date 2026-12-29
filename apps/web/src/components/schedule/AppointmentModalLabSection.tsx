@@ -2,6 +2,8 @@ import type { Appointment, MinimalLabOrderForSchedule } from "@dental/shared";
 import {
   evaluateAppointmentLabStatus,
   formatDateKeyInTimeZone,
+  formatShortEntityCode,
+  generateUuidV7,
   getVitaShadeHex,
   resolveValidIanaTimeZone,
 } from "@dental/shared";
@@ -75,9 +77,11 @@ export function normalizeAppointmentLabItems(
       const rawDue = lo.dueDate ?? lo.expectedDeliveryDate ?? lo.expectedDate ?? null;
       const dueDateIso = rawDue ? (typeof rawDue === "string" ? rawDue : rawDue.toISOString()) : null;
 
+      const rawOrderId = lo.id != null ? String(lo.id) : "";
+      const shortOrderCode = formatShortEntityCode(rawOrderId, 8);
       items.push({
-        id: String(lo.id || Math.random()),
-        orderNumber: lo.orderNumber || (lo.id ? String(lo.id).slice(0, 8) : "ЗТЛ"),
+        id: rawOrderId || generateUuidV7(),
+        orderNumber: lo.orderNumber || shortOrderCode || "ЗТЛ",
         statusInfo,
         construction:
           lo.workTypeRu ||

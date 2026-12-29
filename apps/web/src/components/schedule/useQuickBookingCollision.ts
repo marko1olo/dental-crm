@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import {
   type Dashboard,
   formatDateKeyInTimeZone,
+  formatShortEntityCode,
   getPatientActiveLabStatus,
   type MinimalLabOrderForSchedule,
   resolveValidIanaTimeZone,
@@ -197,7 +198,8 @@ export function useQuickBookingCollision({
           const [dueY = "", dueM = "", dueD = ""] = dueYmd.split("-");
           const dueDayMonthRu =
             dueY && dueM && dueD ? `${dueD}.${dueM}.${dueY}` : dueYmd;
-          const orderNum = activeLabStatus.orderNumber || (activeLabStatus.orderId ? `ЗТЛ-${activeLabStatus.orderId.slice(0, 6).toUpperCase()}` : "ЗТЛ");
+          const shortLabOrderCode = formatShortEntityCode(activeLabStatus.orderId, 6);
+          const orderNum = activeLabStatus.orderNumber || (shortLabOrderCode ? `ЗТЛ-${shortLabOrderCode}` : "ЗТЛ");
           const workTypeStr = activeLabStatus.workTypeRu ? ` (${activeLabStatus.workTypeRu})` : "";
           labCollision = {
             hasCollision: true,

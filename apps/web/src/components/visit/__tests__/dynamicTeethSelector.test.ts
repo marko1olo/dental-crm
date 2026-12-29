@@ -219,4 +219,34 @@ describe("Dynamic Patient Teeth Selector (Red Team Mandate 8k & 8n)", () => {
 			);
 		}
 	});
+
+	it("9. ROT-044: Preserves full clinical diagnosis without JS slice(0, 15) ellipsis truncation", () => {
+		const longDiagnosis = "K02.1 Кариес дентина медиально-окклюзионный";
+		const result = getDynamicPatientTeeth({
+			toothStates: { "16": "caries" },
+			toothRecords: {
+				"15": {
+					toothNumber: 15,
+					state: "caries",
+					diagnosis: longDiagnosis,
+				},
+				"26": {
+					toothNumber: 26,
+					state: "pulpitis",
+					diagnosis: "   ",
+				},
+			},
+			activeTooth: null,
+		});
+
+		const tooth15 = result.teeth.find((t) => t.tooth === 15);
+		assert.ok(tooth15);
+		assert.strictEqual(tooth15.label, longDiagnosis);
+		assert.strictEqual(tooth15.badgeText, `15 ${longDiagnosis}`);
+		assert.strictEqual(tooth15.label.includes("…"), false);
+
+		const tooth26 = result.teeth.find((t) => t.tooth === 26);
+		assert.ok(tooth26);
+		assert.strictEqual(tooth26.label, "Пульпит");
+	});
 });

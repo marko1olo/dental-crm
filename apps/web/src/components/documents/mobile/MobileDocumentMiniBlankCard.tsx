@@ -1,5 +1,5 @@
 import React from "react";
-import type { GeneratedDocument } from "@dental/shared";
+import { formatShortEntityCode, type GeneratedDocument } from "@dental/shared";
 import { Shield } from "lucide-react";
 import { readOptionalStringProp } from "../../../utils/typeGuards";
 
@@ -34,7 +34,7 @@ export function MobileDocumentMiniBlankCard({
 					</div>
 				</div>
 				<span className="text-[11px] font-mono text-[var(--muted)] bg-[var(--paper-soft)] px-2 py-1 rounded-md">
-					№ {document.id.slice(0, 8)}
+					№ {formatShortEntityCode(document.id, 8)}
 				</span>
 			</div>
 

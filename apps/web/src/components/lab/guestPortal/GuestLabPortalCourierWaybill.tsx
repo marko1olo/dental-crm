@@ -1,6 +1,6 @@
 import React from "react";
 import { FileText, Printer, Truck } from "lucide-react";
-import { sanitizeSignatureSvg } from "@dental/shared";
+import { formatShortEntityCode, sanitizeSignatureSvg } from "@dental/shared";
 import { DenteButton } from "../../ui/index.js";
 import type { LabOrderData } from "./guestPortalTypes.js";
 import { getLabPortalStatusLabel } from "./guestPortalTypes.js";
@@ -70,7 +70,7 @@ export function GuestLabPortalCourierWaybill({
 							</div>
 							<h4 className="m-0 mt-1 text-lg font-bold text-[var(--ink)] tracking-tight">{orderNumberDisplay}</h4>
 							<p className="m-0 mt-0.5 text-xs text-[var(--ink-muted)]">
-								{order.orderNumber ? `Наряд ${order.orderNumber}` : `Заказ № ${(order.id ?? "").substring(0, 8).toUpperCase()}`} · Пациент: <strong className="text-[var(--ink)]">{order.patientInitials || order.patientFullName || "Пациент не указан"}</strong>
+								{order.orderNumber ? `Наряд ${order.orderNumber}` : `Заказ № ${formatShortEntityCode(order.id, 8)}`} · Пациент: <strong className="text-[var(--ink)]">{order.patientInitials || order.patientFullName || "Пациент не указан"}</strong>
 							</p>
 						</div>
 						<span className="px-2.5 py-1 rounded-lg bg-[var(--paper-soft)] border border-[var(--line)] text-[var(--primary)] font-bold text-[11px]">

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { formatShortEntityCode } from "@dental/shared";
 import type {
 	HistoricalWarrantyCertificate,
 	PatientReclamationResponse,
@@ -264,9 +265,11 @@ export function useWarrantyPassportState(props: WarrantyPassportModalProps) {
 
 							const defectType = toWarrantyDefectType(rec.defectType);
 
+							const shortRecCode = formatShortEntityCode(rec.id, 6);
+
 							return {
 								id: rec.id,
-								orderNumber: `Р-${rec.id.slice(0, 6)}`,
+								orderNumber: shortRecCode ? `Р-${shortRecCode}` : "Р",
 								certificateId: rec.warrantyCertificateId || certBuild.certificateId,
 								toothNumber: formattedTooth,
 								originalWorkTitle: "Ранее выполненная работа",

@@ -1,12 +1,14 @@
 import type { DentalLabOrderData } from "../../labMath";
+import { formatLabOrderCode } from "../constants";
 
 export function createTechnicianCommentPrompt(
 	order: DentalLabOrderData,
 	onSubmit: (comment: string) => Promise<void> | void,
 ) {
 	const patientLabel = order.patientName?.trim();
+	const orderLabel = formatLabOrderCode(order, { prefix: "#", length: 8, emptyLabel: "ЗТЛ" });
 	return {
-		title: `Комментарий зубному технику · ${order.orderNumber || (order.id ? `#${order.id.slice(0, 8)}` : "ЗТЛ")}`,
+		title: `Комментарий зубному технику · ${orderLabel}`,
 		description: patientLabel
 			? `Сообщение для техника ЗТЛ по наряду пациента ${patientLabel}:`
 			: "Сообщение для техника ЗТЛ по наряду:",
@@ -28,8 +30,9 @@ export function createRepeatFittingPrompt(
 	order: DentalLabOrderData,
 	onSubmit: (reason: string) => Promise<void> | void,
 ) {
+	const orderLabel = formatLabOrderCode(order, { prefix: "#", length: 8, emptyLabel: "ЗТЛ" });
 	return {
-		title: `Повторная примерка · ${order.orderNumber || (order.id ? `#${order.id.slice(0, 8)}` : "ЗТЛ")}`,
+		title: `Повторная примерка · ${orderLabel}`,
 		description: "Укажите клинические замечания для повторной примерки конструкции:",
 		submitLabel: "Назначить примерку",
 		submitVariant: "teal" as const,
@@ -49,8 +52,9 @@ export function createReclamationPrompt(
 	order: DentalLabOrderData,
 	onSubmit: (reason: string) => Promise<void> | void,
 ) {
+	const orderLabel = formatLabOrderCode(order, { prefix: "#", length: 8, emptyLabel: "ЗТЛ" });
 	return {
-		title: `Рекламация / Гарантийная переделка (0 ₽) · ${order.orderNumber || (order.id ? `#${order.id.slice(0, 8)}` : "ЗТЛ")}`,
+		title: `Рекламация / Гарантийная переделка (0 ₽) · ${orderLabel}`,
 		description: "Укажите причину рекламации. Для пациента переделка бесплатна (0 ₽). Наряд передается технику без создания дубликата пациента.",
 		submitLabel: "Оформить рекламацию (0 ₽)",
 		submitVariant: "danger" as const,

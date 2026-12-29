@@ -3,6 +3,7 @@ import { useIsMobile } from "../../hooks/useIsMobile";
 import { MobileLabOrdersTimeline } from "./mobile/MobileLabOrdersTimeline";
 import type { DentalLabOrdersViewProps } from "./ordersView/types";
 import { useDentalLabOrders } from "./ordersView/useDentalLabOrders";
+import { formatLabOrderCode } from "./ordersView/constants";
 import { DentalLabOrdersMainContent } from "./ordersView/DentalLabOrdersMainContent";
 import { DentalLabPriceMatrixModal } from "./DentalLabPriceMatrixModal";
 import { IntraoralScan3DViewerModal } from "../radiology/IntraoralScan3DViewerModal";
@@ -94,7 +95,7 @@ export function DentalLabOrdersView({
 					modelUrl={logic.view3DScanOrder.attachedImageUrl || undefined}
 					modelFormat={scanModelFormat}
 					patientName={logic.view3DScanOrder.patientName}
-					scanTitle={`3D-скан челюсти: ${logic.view3DScanOrder.orderNumber || (logic.view3DScanOrder.id ? `ЗТЛ-${logic.view3DScanOrder.id.slice(0, 8).toUpperCase()}` : "Наряд")} (${logic.view3DScanOrder.toothFdi ? `зуб ${logic.view3DScanOrder.toothFdi}` : "челюсть"})`}
+					scanTitle={`3D-скан челюсти: ${formatLabOrderCode(logic.view3DScanOrder, { prefix: "ЗТЛ-", length: 8, emptyLabel: "Наряд" })} (${logic.view3DScanOrder.toothFdi ? `зуб ${logic.view3DScanOrder.toothFdi}` : "челюсть"})`}
 					toothCode={logic.view3DScanOrder.toothFdi ?? undefined}
 					orderId={logic.view3DScanOrder.id}
 				/>

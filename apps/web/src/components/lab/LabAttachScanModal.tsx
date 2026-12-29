@@ -3,6 +3,7 @@ import { Box, Camera, CheckCircle2, Loader2 } from "lucide-react";
 import { DenteButton, DenteFileDropzone, DenteInput, ResponsiveModalSurface } from "../ui/index.js";
 import { is3DScanUrl } from "./attachScanModules/labScanUrlUtils";
 import { useLabAttachScanState } from "./attachScanModules/useLabAttachScanState";
+import { formatLabOrderCode } from "./ordersView/constants";
 import type { DentalLabOrderData } from "./labMath";
 
 export { is3DScanUrl };
@@ -15,6 +16,7 @@ export interface LabAttachHeaderProps {
 export function LabAttachHeader({
 	order,
 }: LabAttachHeaderProps) {
+	const labOrderCode = formatLabOrderCode(order, { prefix: "#", length: 8, emptyLabel: "" });
 	return (
 		<div className="flex items-center gap-2.5 min-w-0 mb-3">
 			<div className="w-8 h-8 rounded-xl flex items-center justify-center shrink-0 border bg-[var(--primary)]/10 border-[var(--primary)]/25 text-[var(--primary)]">
@@ -22,7 +24,7 @@ export function LabAttachHeader({
 			</div>
 			<div className="min-w-0">
 				<p className="text-[11px] text-[var(--ink-muted)] m-0 truncate">
-					Наряд #{order.id ? order.id.slice(0, 8) : ""} ·{" "}
+					{labOrderCode ? `Наряд ${labOrderCode}` : "Наряд"} ·{" "}
 					{order.patientName?.trim() || "—"} (зуб {order.toothFdi || "—"})
 				</p>
 			</div>
@@ -208,13 +210,14 @@ export function LabAttachScanModal({
 		? order.patientName.replace(/\s+/g, "_")
 		: "patient";
 	const toothTag = order.toothFdi || "arch";
+	const labOrderCode = formatLabOrderCode(order, { prefix: "#", length: 8, emptyLabel: "" });
 
 	return (
 		<ResponsiveModalSurface
 			open={isOpen}
 			onClose={onClose}
 			title="Прикрепление 3D-скана и фото (ЗТЛ)"
-			subtitle={`Наряд #${order.id ? order.id.slice(0, 8) : ""} · ${order.patientName?.trim() || "—"} (зуб ${order.toothFdi || "—"})`}
+			subtitle={`${labOrderCode ? `Наряд ${labOrderCode}` : "Наряд"} · ${order.patientName?.trim() || "—"} (зуб ${order.toothFdi || "—"})`}
 			size="md"
 			testId="lab-attach-scan-modal"
 		>

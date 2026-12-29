@@ -317,4 +317,31 @@ describe("patientCabinetMapper (6G Runtime Boundary Validation)", () => {
 			t.mock.timers.reset();
 		}
 	});
+
+	it("generates distinct card, invoice, and plan codes for UUIDv7 IDs sharing the 48-bit timestamp prefix", () => {
+		const idA = "01a21400-0000-7000-8000-00000000aa11";
+		const idB = "01a21400-0000-7000-8000-00000000bb22";
+
+		const mappedA = mapServerPortalMeToCabinetData({
+			patient: { id: idA, fullName: "Тест Первый" },
+			invoices: [{ id: idA, totalAmountKopecks: 100000, status: "unpaid" }],
+			plans: [{ id: idA, totalPriceKopecks: 200000, status: "in_progress", stages: [] }],
+		});
+		const mappedB = mapServerPortalMeToCabinetData({
+			patient: { id: idB, fullName: "Тест Второй" },
+			invoices: [{ id: idB, totalAmountKopecks: 100000, status: "unpaid" }],
+			plans: [{ id: idB, totalPriceKopecks: 200000, status: "in_progress", stages: [] }],
+		});
+
+		assert.notEqual(mappedA.cardNumber, mappedB.cardNumber);
+		assert.notEqual(mappedA.invoices[0]?.invoiceNumber, mappedB.invoices[0]?.invoiceNumber);
+		assert.notEqual(mappedA.treatmentPlans[0]?.planNumber, mappedB.treatmentPlans[0]?.planNumber);
+
+		assert.equal(mappedA.cardNumber, "КРТ-00AA11");
+		assert.equal(mappedB.cardNumber, "КРТ-00BB22");
+		assert.equal(mappedA.invoices[0]?.invoiceNumber, "СЧ-0000AA11");
+		assert.equal(mappedB.invoices[0]?.invoiceNumber, "СЧ-0000BB22");
+		assert.equal(mappedA.treatmentPlans[0]?.planNumber, "ПЛ-00AA11");
+		assert.equal(mappedB.treatmentPlans[0]?.planNumber, "ПЛ-00BB22");
+	});
 });

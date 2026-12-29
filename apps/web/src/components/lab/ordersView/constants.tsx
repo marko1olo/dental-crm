@@ -1,4 +1,5 @@
 import React from "react";
+import { formatShortEntityCode, isValidUuid, isValidUuidV7 } from "@dental/shared";
 import { DenteBadge } from "../../ui/DenteBadge";
 import type { CanonicalStageFilter, DentalLabDetailedStageKey } from "./types";
 import { CANONICAL_DEMO_LAB_ORDERS } from "./canonicalDemoLabOrders";
@@ -47,17 +48,52 @@ export const DENTAL_LAB_DETAILED_STAGE_KEYS: readonly DentalLabDetailedStageKey[
 	{ id: "patient_fixation", label: "Зафиксировано" },
 ];
 
+function isLegacyCollidingLabOrderNumber(orderId: string, explicit: string): boolean {
+	if (!orderId || !explicit || !isValidUuidV7(orderId)) return false;
+	// Legacy rows previously stored UUIDv7 timestamp prefixes (`ЗТЛ-01A214` / `ЗТЛ-01A21400`)
+	// that collide across 4.66h / 65.5s windows; match them to substitute trailing rand_b entropy.
+	if (!explicit.startsWith("ЗТЛ-")) return false;
+	const suffix = explicit.slice(4);
+	return (suffix.length === 6 || suffix.length === 8) && orderId.toUpperCase().startsWith(suffix);
+}
+
+export function formatLabOrderCode(
+	order: {
+		readonly id?: string | null | undefined;
+		readonly orderNumber?: string | number | null | undefined;
+	},
+	options?: {
+		readonly prefix?: string | undefined;
+		readonly length?: number | undefined;
+		readonly emptyLabel?: string | undefined;
+	},
+): string {
+	const orderId = typeof order.id === "string" ? order.id.trim() : "";
+	const explicit = order.orderNumber != null ? String(order.orderNumber).trim() : "";
+	if (explicit && !isLegacyCollidingLabOrderNumber(orderId, explicit)) {
+		return explicit;
+	}
+	const shortCode = formatShortEntityCode(orderId, options?.length ?? 8);
+	if (!shortCode) {
+		return options?.emptyLabel ?? "ЗТЛ";
+	}
+	const prefix = options?.prefix ?? "ЗТЛ-";
+	return `${prefix}${shortCode}`;
+}
+
 export function formatLabOrderDisplayNumber(order: {
 	readonly id?: string | null | undefined;
 	readonly orderNumber?: string | number | null | undefined;
 }): string {
-	const orderId = order.id ?? "";
-	const rawIdClean = orderId.replace(/^lab-?/i, "").replace(/[^a-zA-Z0-9]/g, "").toUpperCase();
-	const uuidV7AutoPrefix = orderId ? `ЗТЛ-${orderId.slice(0, 6).toUpperCase()}` : "";
+	const orderId = typeof order.id === "string" ? order.id.trim() : "";
 	const explicit = order.orderNumber != null ? String(order.orderNumber).trim() : "";
-	if (explicit && explicit !== uuidV7AutoPrefix) {
+	if (explicit && !isLegacyCollidingLabOrderNumber(orderId, explicit)) {
 		return explicit;
 	}
+	if (isValidUuid(orderId)) {
+		return `ЗТЛ-${formatShortEntityCode(orderId, 4)}`;
+	}
+	const rawIdClean = orderId.replace(/^lab-?/i, "").replace(/[^a-zA-Z0-9]/g, "").toUpperCase();
 	return rawIdClean ? `ЗТЛ-${rawIdClean.slice(-4)}` : "ЗТЛ";
 }
 

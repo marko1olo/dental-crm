@@ -1,5 +1,5 @@
 import React from "react";
-import type { DocumentKind, GeneratedDocument, Patient } from "@dental/shared";
+import { formatShortEntityCode, type DocumentKind, type GeneratedDocument, type Patient } from "@dental/shared";
 import type { DocumentClinicProfileRequisites } from "../tabs/formSwitch/documentFormSwitchTypes";
 import { DocumentsStudioModal } from "../DocumentsStudioModal";
 import { MedicalRecordStudioModal } from "../../emr/MedicalRecordStudioModal";
@@ -62,7 +62,10 @@ export function CatalogPrimaryModals({
 						passport: {
 							patientFullName: patient?.fullName || "",
 							patientBirthDate: patient?.birthDate || "",
-							medicalCardNumber: patient?.id ? `K-${patient.id.slice(0, 6)}` : "",
+							medicalCardNumber: (() => {
+								const shortPatientCode = formatShortEntityCode(patient?.id, 6);
+								return shortPatientCode ? `K-${shortPatientCode}` : "";
+							})(),
 							attendingDoctorFullName: doctorName || "",
 						},
 					}}

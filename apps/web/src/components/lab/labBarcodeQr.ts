@@ -3,7 +3,7 @@
  * for Dental Lab Orders & Statutory Form ZTL-1.
  */
 
-import { escapeHtml, generateQrCodeSvg as sharedGenerateQrCodeSvg, type QrSvgOptions } from "@dental/shared";
+import { escapeHtml, formatShortEntityCode, generateQrCodeSvg as sharedGenerateQrCodeSvg, isValidUuid, type QrSvgOptions } from "@dental/shared";
 import { DEFAULT_CLINIC_TIMEZONE, formatDateIsoInTimeZone, isValidIanaTimeZone } from "@dental/shared/time/clinicTime";
 
 // Canonical Code 128 (ISO/IEC 15417) Patterns for Symbol Indexes 0 to 106
@@ -110,6 +110,19 @@ export function formatGostOrderNumber(
 	const ymd = formatDateIsoInTimeZone(d, tz);
 	const year = ymd.slice(2, 4);
 	const month = ymd.slice(5, 7);
-	const shortToken = (token || "00000000").slice(0, 6).toUpperCase();
+	const rawToken = (token ?? "").trim();
+	let shortToken: string;
+	if (!rawToken) {
+		shortToken = "000000";
+	} else if (isValidUuid(rawToken)) {
+		shortToken = formatShortEntityCode(rawToken, 6);
+	} else if (rawToken.length > 32 && rawToken.split(".").length === 2) {
+		// HMAC-SHA256 guest portal tokens (`base64url(payload).base64url(sig)`) share the same JSON header
+		// (`eyJvcm...`), so derive the short display code from trailing signature entropy instead of the prefix.
+		const sigPart = rawToken.slice(rawToken.lastIndexOf(".") + 1).replace(/[^a-zA-Z0-9]/g, "");
+		shortToken = (sigPart || rawToken.replace(/[^a-zA-Z0-9]/g, "")).slice(-6).toUpperCase();
+	} else {
+		shortToken = rawToken.slice(0, 6).toUpperCase();
+	}
 	return `ЗТЛ-${year}${month}-${shortToken}`;
 }

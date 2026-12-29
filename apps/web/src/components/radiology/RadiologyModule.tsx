@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { applyRadiologyProtocolToForm043, type RadiologyProtocolPreset, RADIOLOGY_STANDARD_PROTOCOLS } from "./radiologyProtocols.js";
 import { RadiologyStudiesArchive } from "./archive/RadiologyStudiesArchive.js";
-import type { ImagingStudy } from "@dental/shared";
+import { formatShortEntityCode, type ImagingStudy } from "@dental/shared";
 import { DEFAULT_TACTILE_FILTERS, type RadiologyTactileFilterState } from "./RadiologyPatientSearchModal.js";
 import { RadiologyProtocolsBar, RadiologyHubCards, RadiologyModuleToolbar, RadiologyModuleModals } from "./radiologyModule/index.js";
 import { warmRadiologyPriceCache } from "./radiologyPriceSource";
@@ -49,7 +49,8 @@ export const RadiologyModule: React.FC<RadiologyModuleProps> = ({
 	const [selectedStudyForSensorViewer, setSelectedStudyForSensorViewer] = useState<ImagingStudy | null>(null);
 
 	const patientName = patient?.fullName?.trim() || "";
-	const cardNum = patient?.medicalCardNumber || patient?.cardNumber || (patient?.id ? `МК-${patient.id.slice(0, 8).toUpperCase()}` : "");
+	const shortPatientCardCode = formatShortEntityCode(patient?.id, 8);
+	const cardNum = patient?.medicalCardNumber || patient?.cardNumber || (shortPatientCardCode ? `МК-${shortPatientCardCode}` : "");
 	const docName = doctorName?.trim() || "";
 
 	const handleInsertStandardProtocol = (preset: RadiologyProtocolPreset) => {

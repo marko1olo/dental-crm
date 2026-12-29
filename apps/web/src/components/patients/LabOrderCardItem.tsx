@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import {
 	formatKopecksToRub,
+	formatShortEntityCode,
 	mapTo5StageLabStatus,
 	CANONICAL_5_CLINICAL_LAB_STATUSES,
 	type Canonical5LabStatus,
@@ -126,7 +127,8 @@ export const LabOrderCardItem: React.FC<LabOrderCardItemProps> = ({
 	onStatusTransition,
 }) => {
 	const statusMeta = getStatusMeta(order.status);
-	const orderNum = order.orderNumber || order.gostOrderNumber || (order.id ? `#${order.id.slice(0, 6)}` : "ЗТЛ");
+	const shortOrderCode = formatShortEntityCode(order.id, 6);
+	const orderNum = order.orderNumber || order.gostOrderNumber || (shortOrderCode ? `#${shortOrderCode}` : "ЗТЛ");
 	const toothDisplay = order.toothFdi ? `Зуб ${order.toothFdi}` : "Ортопедическая конструкция";
 	const formattedDue = order.dueDate ? new Date(order.dueDate).toLocaleDateString("ru-RU") : null;
 	const formattedCreated = order.createdAt ? new Date(order.createdAt).toLocaleDateString("ru-RU") : null;

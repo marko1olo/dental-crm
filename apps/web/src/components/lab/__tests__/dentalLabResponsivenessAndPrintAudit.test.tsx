@@ -6,7 +6,7 @@ import { DentalLabOrdersView } from "../DentalLabOrdersView";
 import { LabOrderCard } from "../LabOrderCard";
 import { LabTrackingDrawer } from "../LabTrackingDrawer";
 import { LabOrdersTable, generateBatchRegistryPrintHtml } from "../ordersView/LabOrdersTable";
-import { formatLabOrderDisplayNumber } from "../ordersView/constants";
+import { formatLabOrderCode, formatLabOrderDisplayNumber } from "../ordersView/constants";
 import { MobileLabOrderCard } from "../mobile/MobileLabOrderCard";
 import { MobileLabTimelineHeader } from "../mobile/MobileLabTimelineHeader";
 import { generateDentalLabOrderA4PrintBlank, A4_PRINT_BLANK_CSS } from "../dentalLabWorkflowExport";
@@ -279,5 +279,27 @@ describe("Dental Lab Responsiveness, 32px Dense Registry, XSS Escaping & Print A
 			false,
 			"Filter chips must collapse into BottomSheet instead of stacking below topbar",
 		);
+	});
+
+	it("7. formatLabOrderCode and formatLabOrderDisplayNumber distinguish same-ms UUIDv7 IDs and heal legacy prefixes", () => {
+		const idA = "01a21400-0000-7000-8000-00000000aa11";
+		const idB = "01a21400-0000-7000-8000-00000000bb22";
+
+		const codeA = formatLabOrderCode({ id: idA });
+		const codeB = formatLabOrderCode({ id: idB });
+		assert.notEqual(codeA, codeB);
+		assert.equal(codeA, "ЗТЛ-0000AA11");
+		assert.equal(codeB, "ЗТЛ-0000BB22");
+		assert.equal(codeA.includes("01A214"), false);
+
+		assert.equal(formatLabOrderCode({ id: idA, orderNumber: "ЗТЛ-01A214" }), "ЗТЛ-0000AA11");
+		assert.equal(formatLabOrderCode({ id: idB, orderNumber: "ЗТЛ-01A21400" }), "ЗТЛ-0000BB22");
+		assert.equal(formatLabOrderCode({ id: idA, orderNumber: "ЛАБ-2612-ABCDEF12" }), "ЛАБ-2612-ABCDEF12");
+		assert.equal(formatLabOrderCode({ id: "123456", orderNumber: "ЗТЛ-123456" }), "ЗТЛ-123456");
+		assert.equal(formatLabOrderCode({}, { prefix: "#", emptyLabel: "" }), "");
+
+		assert.equal(formatLabOrderDisplayNumber({ id: idA, orderNumber: "ЗТЛ-01A21400" }), "ЗТЛ-AA11");
+		assert.equal(formatLabOrderDisplayNumber({ id: idB, orderNumber: "ЗТЛ-01A21400" }), "ЗТЛ-BB22");
+		assert.equal(formatLabOrderDisplayNumber({ id: "123456", orderNumber: "ЗТЛ-123456" }), "ЗТЛ-123456");
 	});
 });

@@ -1,6 +1,7 @@
 import React from "react";
 import { X } from "lucide-react";
 import { DenteButton } from "../../../ui/index.js";
+import { formatLabOrderCode } from "../../ordersView/constants";
 import type { DentalLabOrderData } from "../../labMath";
 
 export interface MobileSheetHeaderProps {
@@ -9,7 +10,7 @@ export interface MobileSheetHeaderProps {
 }
 
 export function MobileSheetHeader({ order, onClose }: MobileSheetHeaderProps): React.JSX.Element {
-	const orderNumDisplay = order.orderNumber || (order.id ? `#${order.id.slice(0, 8)}` : "ЗТЛ");
+	const orderNumDisplay = formatLabOrderCode(order, { prefix: "#", length: 8, emptyLabel: "ЗТЛ" });
 	const toothDisplay = order.toothFdi
 		? `Зуб ${order.toothFdi}`
 		: order.selectedTeeth?.length

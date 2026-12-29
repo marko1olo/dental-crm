@@ -1,4 +1,5 @@
 import React from "react";
+import { formatShortEntityCode } from "@dental/shared";
 import { Beaker, User } from "lucide-react";
 import type { LabOrderData } from "./guestPortalTypes.js";
 import { getLabPortalStatusLabel, renderLabPortalStatusIcon } from "./guestPortalTypes.js";
@@ -9,7 +10,7 @@ export interface GuestLabPortalHeaderProps {
 
 export function GuestLabPortalHeader({ order }: GuestLabPortalHeaderProps): React.JSX.Element {
 	const statusLabel = getLabPortalStatusLabel(order.status);
-	const orderShortId = (order.id ?? "").substring(0, 8).toUpperCase();
+	const orderShortId = formatShortEntityCode(order.id, 8);
 	const orderHeading = order.orderNumber ? `Наряд ${order.orderNumber}` : `Заказ № ${orderShortId}`;
 	const anonymizedPatientLabel =
 		order.patientInitials || order.patientFullName || `Пациент № ${orderShortId}`;

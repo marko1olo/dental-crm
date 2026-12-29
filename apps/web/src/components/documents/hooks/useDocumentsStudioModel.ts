@@ -10,6 +10,7 @@ import type { Patient } from "@dental/shared";
 import {
 	DEFAULT_CLINIC_TIMEZONE,
 	calculateTaxDeductionSummary,
+	formatShortEntityCode,
 	kopecksToRubles,
 	rublesToKopecks,
 } from "@dental/shared";
@@ -423,7 +424,10 @@ export function useDocumentsStudioModel(options: UseDocumentsStudioModelOptions)
 		doctor: { fullName: effectiveDoctorName, specialty: "Врач-стоматолог терапевт" },
 		documentNumber: isDemo
 			? `КЛ-${currentYear}/894`
-			: (effectivePatientId ? `Д-${currentYear}/${effectivePatientId.slice(0, 6)}` : `БЛ-${currentYear}/001`),
+			: (() => {
+					const shortPatientCode = formatShortEntityCode(effectivePatientId, 6);
+					return shortPatientCode ? `Д-${currentYear}/${shortPatientCode}` : `БЛ-${currentYear}/001`;
+				})(),
 		documentDate: currentDate,
 		taxYear,
 		clinicTimezone: resolvedClinicTz,

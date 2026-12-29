@@ -3,6 +3,7 @@ import { AlertTriangle, Clock, Layers, X } from "lucide-react";
 import { DenteButton } from "../../ui/index.js";
 import type { DentalLabOrderData } from "../labMath";
 import { formatRuDate } from "../orderEngine/labDateUtils";
+import { formatLabOrderCode } from "../ordersView/constants";
 
 import { CANONICAL_5_CLINICAL_LAB_STATUSES } from "../clinicalStages/canonical5Stages";
 
@@ -14,7 +15,7 @@ export interface TimelineHeaderProps {
 }
 
 export function TimelineHeader({ order, collision, clinicTimezone, onClose }: TimelineHeaderProps): React.JSX.Element {
-	const orderNum = order.orderNumber ? String(order.orderNumber) : (order.id ? `#${order.id.slice(0, 8)}` : "ЗТЛ");
+	const orderNum = formatLabOrderCode(order, { prefix: "#", length: 8, emptyLabel: "ЗТЛ" });
 
 	return (
 		<>

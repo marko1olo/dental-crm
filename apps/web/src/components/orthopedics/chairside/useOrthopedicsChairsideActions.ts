@@ -1,5 +1,5 @@
 import { useCallback, useRef } from "react";
-import { toExactKopecks } from "@dental/shared";
+import { formatShortEntityCode, toExactKopecks } from "@dental/shared";
 import { showToast } from "../../GlobalToast";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import {
@@ -131,12 +131,13 @@ export function useOrthopedicsChairsideActions(
 				const unwrapped = unwrapApiEnvelope(rawJson);
 				const payload = isPlainRecord(unwrapped) ? unwrapped : null;
 				const serverOrderId = typeof payload?.id === "string" ? payload.id : undefined;
+				const shortServerOrderCode = formatShortEntityCode(serverOrderId, 6);
 				const serverOrderNumber =
 					(typeof payload?.orderNumber === "string" && payload.orderNumber ? payload.orderNumber : undefined)
-					|| (serverOrderId ? `ЗТЛ-${serverOrderId.slice(0, 6).toUpperCase()}` : "ЗТЛ");
+					|| (shortServerOrderCode ? `ЗТЛ-${shortServerOrderCode}` : "ЗТЛ");
 				if (serverOrderId) state.setActiveOrderId(serverOrderId);
 				state.setLabOrderSentNumber(serverOrderNumber);
-				showToast(`Наряд ${serverOrderNumber} в ЗТЛ успешно отправлен!`, "success", 3000);
+				showToast(`Наряд ${serverOrderNumber} отправлен в ЗТЛ`, "success", 3000);
 			} else {
 				showToast(`Ошибка отправки наряда на сервере (${res.status})`, "error", 4000);
 			}

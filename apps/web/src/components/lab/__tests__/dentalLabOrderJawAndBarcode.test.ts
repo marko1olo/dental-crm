@@ -42,6 +42,30 @@ describe("DentalLabOrderModal — Printable Blank Vector Barcode & QR Code Engin
 		const formatted = formatGostOrderNumber("ABCDEF123456", date);
 		assert.equal(formatted, "ЗТЛ-2608-ABCDEF");
 	});
+	test("formatGostOrderNumber различает UUIDv7 с общим префиксом времени и HMAC-токены с общим заголовком eyJvcm", () => {
+		const date = new Date(2026, 7, 22);
+		const idA = "01a21400-0000-7000-8000-00000000aa11";
+		const idB = "01a21400-0000-7000-8000-00000000bb22";
+		const gostA = formatGostOrderNumber(idA, date);
+		const gostB = formatGostOrderNumber(idB, date);
+		assert.notEqual(gostA, gostB);
+		assert.equal(gostA, "ЗТЛ-2608-00AA11");
+		assert.equal(gostB, "ЗТЛ-2608-00BB22");
+
+		const hmacA = "eyJvcmRlcklkIjoiMDFhMjE0MDAtMDAwMC03MDAwLTgwMDAtMDAwMDAwMDBhYTExIn0.abcdef1234567890AAAA11";
+		const hmacB = "eyJvcmRlcklkIjoiMDFhMjE0MDAtMDAwMC03MDAwLTgwMDAtMDAwMDAwMDBiYjIyIn0.abcdef1234567890BBBB22";
+		const hmacCodeA = formatGostOrderNumber(hmacA, date);
+		const hmacCodeB = formatGostOrderNumber(hmacB, date);
+		assert.notEqual(hmacCodeA, hmacCodeB);
+		assert.equal(hmacCodeA.includes("EYJVCM"), false);
+		assert.equal(hmacCodeB.includes("EYJVCM"), false);
+		assert.equal(hmacCodeA, "ЗТЛ-2608-AAAA11");
+		assert.equal(hmacCodeB, "ЗТЛ-2608-BBBB22");
+
+		// Short dotted custom tokens keep prefix compatibility
+		assert.equal(formatGostOrderNumber("ORD.12", date), "ЗТЛ-2608-ORD.12");
+		assert.equal(formatGostOrderNumber("", date), "ЗТЛ-2608-000000");
+	});
 });
 describe("DentalLabOrderModal — Full-Jaw Orders & Mandate 8e Unblocker", () => {
 	test("isJawWideConstruction корректно определяет общечелюстные конструкции", () => {

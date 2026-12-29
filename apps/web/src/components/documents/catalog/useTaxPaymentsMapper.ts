@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { classifyNdflServiceCode, kopecksToRubles } from "@dental/shared";
+import { classifyNdflServiceCode, formatShortEntityCode, kopecksToRubles } from "@dental/shared";
 import { parseStrictRublesToKopecks } from "../../../utils/strictNumberParsing";
 import type { TaxPaymentRecord } from "../taxCertificateEngine";
 import type { DocumentsCatalogViewProps } from "./types";
@@ -33,6 +33,10 @@ export function useTaxPaymentsMapper(
 			const taxCode = isExplicitlyExpensive
 				? ("2" as const)
 				: classifyNdflServiceCode(serviceName, rawCode804n);
+			const shortPaymentId = formatShortEntityCode(
+				typeof p.id === "string" || typeof p.id === "number" ? String(p.id) : "",
+				8,
+			);
 			return {
 				id: String(p.id || `pay-${idx}`),
 				dateIso: String(
@@ -44,7 +48,7 @@ export function useTaxPaymentsMapper(
 				serviceName,
 				code804n:
 					rawCode804n || (taxCode === "2" ? "A16.07.054" : "A16.07.002"),
-				receiptNumber: p.receiptNumber?.trim() || (p.id ? `ПЛ-${String(p.id).slice(0, 8)}` : "—"),
+				receiptNumber: p.receiptNumber?.trim() || (shortPaymentId ? `ПЛ-${shortPaymentId}` : "—"),
 				fiscalDocumentNumber: p.fiscalDocumentNumber?.trim() || "—",
 				fiscalSign: p.fiscalSign?.trim() || "—",
 				isRefund: Boolean(p.status === "refunded" || p.isRefund),
