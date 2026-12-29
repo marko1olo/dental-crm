@@ -197,7 +197,9 @@ SPDX-License-Identifier: MIT | Copyright (c) 2026 Vladislav Fisenko, Yuri Ponyk 
 
 ---
 
-## 5. Сопоставление с DENTE CRM (`apps/web/src/components/radiology/mpr/cbctVolumeCompare.ts`)
+## 5. Сопоставление с DENTE CRM (`apps/web/src/components/radiology/mpr/cbctVolumeCompare.ts` + `compare/math/`)
+
+> **✅ СТАТУС ПОРТА (`2026-12-29`, `5fb804e305`, `6/6 ×2`, `7/7 mut`, `SCOPED_TSC_ERRORS=0`):** все доказанные дыры ниже перенесены в боевые модули [`cbctPointToPlaneAndHuberNcc.ts`](../../../apps/web/src/components/radiology/mpr/compare/math/cbctPointToPlaneAndHuberNcc.ts) и [`cbctCompareChecksAndJawShift.ts`](../../../apps/web/src/components/radiology/mpr/compare/math/cbctCompareChecksAndJawShift.ts) и подключены в `cbctCompareEngine.ts` (с переиспользованием SSOT `cbctVolumeCompare.ts` без дублей): scheduled P2P ICP `6.0→1.5 мм` (`dot>0.3`, MAD `2.5`, `diag*1e-3 + I*1e-9`, `det(R)=+1`), weighted affine Huber-NCC (`bone_lims`/`tooth_lims`), `in_field(1.2)` + 6D KDTree `SIDE=2.0` + `_hidden < 1.5 мм`, `STABLE` (11 точек), `jaw_bone`/`chin`, `CROWN`/`BOOK`/`BACK`, Shepperd quaternion `move()`, `localToothShiftIcp`, обезличенные `checks()` (152-ФЗ). *Остаток:* прокинуть выбор `registrationRegion` (`skull`/`upper`/`lower`) из UI после `/decomposer` `CbctCompareWorkspace.tsx` (`994L`) и `cbctVolumeCompare.ts` (`3559L`).
 
 | Возможность | Oraxis CT (`cmp3d`/`compare`/`cmpteeth`/`register`) | DENTE CRM (`cbctVolumeCompare.ts`) | Оценка дыры |
 |---|---|---|---|

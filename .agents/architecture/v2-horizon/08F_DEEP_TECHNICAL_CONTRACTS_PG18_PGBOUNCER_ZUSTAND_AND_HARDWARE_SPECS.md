@@ -1,6 +1,10 @@
 # ⚙️ Том 08F — Глубокие Технические Контракты, Низкоуровневые Протоколы, Броня Масштабирования PG18/PgBouncer, Карта Распила Zustand v5 и Железо Клиники 2026/2027
 
-> **Срез `2026-12-29` (`HEAD = ccb6a03272`, Batch 8: `79999bd408` + `9310636db2` + `5d29405c8f` + `4ee938317f` + `527ca08adc` + `ccb6a03272`):**
+> **Срез `2026-12-29 18:25Z` (`HEAD = b9701d7ffe`):**
+> - **✅ `9682e8801c` (`Day-1 P0`):** единый SSOT `queryKey` `["clinic", orgId, "network", "branches"]` + `networkBranchesResponseSchema`, `/api/v1/speech/` в `OPTIONAL_SUBSYSTEM_API_PREFIXES`, `recordFailure` ДО ретраев (10 параллельных `503` = 10 запросов вместо 40), `NotificationBell` через `resolveClinicWsUrl`.
+> - **🔴 P0 `DENTETB2` restore `42P10` (`f10d919e`):** `schemaBackupRegistry.ts:421-424,785-801` строит `ON CONFLICT ("id")` из Drizzle PK, но на `17` таблицах из `0176`/`0000` в живой PG18 нет PK (`10` непустых / `1 351` строка) + нет `UNIQUE` на `egisz_outbox(organization_id, dedupe_key)` (`outboxQueueProcessor.ts:173`). Черновик `scratch/proposed_restore_missing_pks.sql` готов, ждёт ОК владельца на `DDL 0365`; расширение `scripts/check-migration-drift.mjs` на `PK/UQ/FK` в работе `95f32f34`.
+>
+> **Предыдущий срез `2026-12-29` (`HEAD = ccb6a03272`, Batch 8: `79999bd408` + `9310636db2` + `5d29405c8f` + `4ee938317f` + `527ca08adc` + `ccb6a03272`):**
 > - **✅ `79999bd408` (P0 152-ФЗ + DTO):** очистка IDB `clinical_cache` при staff logout (`chairsideSessionBarrier.ts`, `wave13 6/6`); добавлен **`ExecutiveTopDoctorItem.rebookingPercent`** (`executiveDoctorsQuery.ts:475,508`, `payrollTypesAndQueries.ts`); SSOT `doctorSpecialtyLabels.ts`; demo-gate `LOT-` в имплантах.
 > - **✅ `5d29405c8f` + `9310636db2`:** **все 3 API тест-шарда `tsconfig.tests.{routes,domains,rest}.json` = `0 / 0 / 0`** (`routes 1→0`, `rest 32→0`).
 > - **✅ `4ee938317f` + `527ca08adc`:** nullable `finance.fiscal.ofd_provider` (`defaultValue: null`, разворот `ZodNullable`), SSOT `orgScope`, единый ключ темы `dente_theme_mode`/`dente_theme` (переживает reload/logout).

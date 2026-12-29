@@ -197,7 +197,7 @@ SPDX-License-Identifier: MIT | Copyright (c) 2026 Vladislav Fisenko, Yuri Ponyk 
 
 ## Итоговый приоритетный список внедрения в DENTE CRM
 
-1. **[P1 — Безопасность 152-ФЗ]** В `packages/shared/src/logging/sanitizer.ts` добавить `_MAIL` (`[почта]`), `_PATH`+`_EXT` (`[путь].<ext>`) и опциональный фильтр известных токенов (ФИО/ДР в 3 форматах/транслит).
+1. **[P1 — Безопасность 152-ФЗ — ✅ DONE `b9701d7ffe`]** В `packages/shared/src/logging/sanitizer.ts` добавлены email (`[ПОЧТА_СКРЫТА]`), пути ФС вкл. `.nii.gz`/POSIX с мед./архивными расширениями (`[ПУТЬ_СКРЫТ].<ext>`), и динамические токены `registerKnownPatientScrubTokens`/`scrubKnownPatientText` (ФИО, транслит через SSOT `transliterateRuToLatin` в `utils/strings.ts`, 5 форматов ДР, стоп-слова; `49/49 ×2`, `8/8 mut`).
 2. **[P1 — Реальный баг DICOM]** В `apps/web/src/components/radiology/dicomLoader/realDicomJpegDecoder.ts`: исправить `new Uint16Array(decoded.buffer, decoded.byteOffset, decoded.byteLength / 2)`, убрать хардкод `2` байт/сэмпл, добавить preflight `SOF3` / `nc === 1` / `RST0..RST7` и полный поиск `EOI`.
 3. **[P2 — Качество КЛКТ]** В `apps/web/src/components/radiology/mpr/cbctFovAwareness.ts`: добавить проверку анизотропии (`dz > 1.5 * inplane && dz > 0.5`), предупреждение на `Modality === "MR"` и `w / h > 1.7` (ОПТГ вместо боковой ТРГ).
 4. **[P2 — Сегментация очага]** В `apps/web/src/components/radiology/mpr/cbctLesionVolume3D.ts`: `3×3×3` усреднение в клике, порог незамкнутости **`> 3%`** по граням локального окна `r = 15 мм`, компактный `3×3` PCA для ориентированных размеров очага.

@@ -163,6 +163,16 @@
 
 ## 4. ДОРОЖНАЯ КАРТА ВОЛН X-RAY UI & ПРЕВОСХОДСТВА (`08AA-W0 .. W8`)
 
+> **Живой статус на `2026-12-29 18:25Z` (`HEAD = b9701d7ffe`):**
+> - **`W0` (`9398a825`):** 🟡 в работе (`CT1..CT11`, разделение `M2 vs M3` spacing, `#38` и `clipHighPct` на `sharpen 2.00`).
+> - **`W1` (`145e016a`):** 🟡 в работе (`CbctPanoramicCurvePanel`, 6 контролов, `Я/Щ`, динамический `20 мм`).
+> - **`W2` ВНЧС:** ✅ код в `origin/main` **`bb59fd0858`** (`SLIT=0.9`, `arch.condyles`, `9+9` косых `0,00/2,00 мм` + `0.4.12` 3 ракурса `posterior`, `24/24 ×2`, `8/8 mut`; ждёт 4-State PNG).
+> - **`W3` Сравнение КТ + Wheeler 2.5D:** ✅ код в `origin/main` **`e00f0dcc50`** (`compare/`, 4 режима, `spread < 0.5mm`, `152-ФЗ`, CSV guard, `5/5 ×2`, `6/6 mut`; доводка `cmp3d`/`Huber NCC`/`LOO Kabsch` в `363af859`; `CbctCompareWorkspace.tsx` `994L` кандидат `/decomposer`; ждёт 4-State PNG).
+> - **`W4` Окно/Гистограмма/8 пресетов:** ✅ ядро в `origin/main` **`fcfe4dc631`** (`windowPanel/`, `13/13 ×2`, `6/6 mut`). *`W4b` ПК-проводка (`CbctLeftToolDock` + `CbctSettingsDrawer volume` + `handleSelectPreset`) в работе `95f32f34`.*
+> - **`W5` ViewCube/Измерения/Файл/StatusBar:** ✅ код в `origin/main` **`adefae83b0`** (`10/10 ×2`, `6/6 mut`; `R`/`T` хендлеры в бэклоге `W5b`; ждёт 4-State PNG).
+> - **`W6/W7/W8` Багрепорт/Перф/Обновлятор:** ✅ код в `origin/main` **`0407f7f18a`** (`CbctProblemReportModal`, скреббер ПДн + perf-тайминги с игнором сна `>5s`, 100-цикловой leak guard, HTTP `Range 206/416/ETag`, `slowFirstLaunchNotice >= 5s`; `--disable-gpu-process-crash-limit` осознанно выключен — есть `gpu-crash-state.json`; ждёт 4-State PNG).
+> - **Прямой порт незашифрованного MIT-ядра Oraxis (`SHA-256: af71f999...`, без обхода `oxguard`/`web.oxs`):** в работе `1cf95e4a` (`teethaxes`/`teethseg`), `363af859` (`cmp3d`/`compare`/`cmpteeth`/`register`), `c479c3c7` (`mandible`/`align`/`nerve`/`lesion`/`ljpeg`/`inputcheck`), `f1faea63` (`cephoutline`/`classic`/`plus`/`sdi`/`doubt`), `12eb809a` (аудит `airway`/`server`/`anon`/`exchange`/`pdfimg`/`mesh`/`oxupdates`/`progress`).
+
 *Принцип: не копировать вслепую, а **сравняться по чистоте и скорости + превзойти за счёт связки с CRM** (Wheeler 2.5D одонтограмма, PG18 история КТ пациента, план лечения, смета, AI-ассистент, мобильный `390×844`).*
 
 ### `W0` — Довскрытие MIT-ядра Oraxis + 1-факторный A/B (`ablation_oraxis_arch_pano/`)
