@@ -1,5 +1,10 @@
 # 🕸️ Том 05C — Топология Маршрутов, Живой `--live` Аудит Fastify, Сироты (`665 → 0`), Динамические `fetch(url)` (`314 → 14`), Клиентские Дубли (`231`) и `Wire to UI` (`H-57` / `MINE-44`)
 
+> **Срез `2026-12-29 21:00Z` (`HEAD = 2d89e376a4` — `Batch32` + `Batch37 f57bc3ca`):**
+> - **✅ `#egisz-certificates` — `[ПРОВЕРЕНО: ЧИСТО]` (`Batch37 f57bc3ca`, перепроверено по диску):** смонтирован в `packages/shared/src/navigation/workspaceRoutes.ts:130` (`kind: "egisz_certificates"`), `apps/web/src/router/routeResolver.ts:647,650,942`, `DocumentHeaderSection.tsx:128,219`, `MobileDocumentsHeader.tsx:119,125`, `EgiszCertificatesHubModal.tsx:347`.
+> - **🔴 `ROT-ORPHAN-BOT-WIZARD` (2FP-гейт до `git rm`):** `apps/web/src/components/settings/telegram/onboarding/useBotOnboardingState.ts:64-104` содержит фейковый `DEFAULT_LEADS` (`Волкова Екатерина С.`, `+7 (916) ...`); это **единственный UI-вызывающий** для `GET/POST /api/bots/configs` (`:250,453`) и `POST /api/telegram/bot/verify` (`:377`) — перед сносом `BotOnboardingWizard` проверить маршруты!
+> - **✅ Не-REST Electron IPC (`Batch32 2d89e376a4`):** default-on `requireTrustedSender = true` на **87/88 `dente:*` + 5/5 `stt:*`** (`6` хвостов см. `08N`).
+>
 > **Срез `2026-12-29 19:41Z` (`HEAD = da0bf17d77` — `d48ea49c9b`, `cc96b2a667`, `e9d660dc35`, `bcf2b9c2fb`):**
 > - **✅ `d48ea49c9b`:** потоковый `>32 MB` `Range 206/416` в `GET /api/imaging/studies/:id/file` (`studiesFileStreamHandler.ts:540,590,636`), раздельный экспорт `Anon copy` DICOM (`fetchAnonymizedStudyDicomApi` в `imagingApi.ts` → `CbctHeaderBar.tsx:189-214`) vs `NIfTI` (`:180`).
 > - **✅ `cc96b2a667` (`Batch13`):** org-проверенный `clinicId` ветки в `quickWriteoffSurgery` (`writeOffBatchDeduction.ts`, `visitConsumablesRoutes.ts`, `surgeryWriteoffService.ts`, `visitConsumablesClinicIdStack6G.test.ts`).

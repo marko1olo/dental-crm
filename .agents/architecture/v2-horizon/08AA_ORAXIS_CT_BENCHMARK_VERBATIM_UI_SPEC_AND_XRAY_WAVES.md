@@ -163,7 +163,12 @@
 
 ## 4. ДОРОЖНАЯ КАРТА ВОЛН X-RAY UI & ПРЕВОСХОДСТВА (`08AA-W0 .. W8`)
 
-> **Живой статус на `2026-12-29 20:18Z` (`HEAD = c178900ea1`):**
+> **Живой статус на `2026-12-29 21:00Z` (`HEAD = 2d89e376a4`):**
+> - **`Batch29` ✅ `bfe27a51ac` (`8` ф., `5/5+6/6 ×2`, `8/8 mut`):** `CbctMprGridWorkspaceRenderer.tsx` `WeakMap` `volume3d` `key`, орто `«—»`/`«Не измерено»` при `trgValues===null` (сохранён `0°`), `exactOptionalPropertyTypes`.
+> - **`Batch32` ✅ `2d89e376a4`:** `electron/src/ctViewerBridge.cjs` `KNOWN_CT_VIEWER_CANDIDATES` + `lstatSync` + default-on `requireTrustedSender` на `87/88` `dente:*`.
+> - **`08AA-W0b-R2` слепой критик `42399dad`:** **`H4b_135 = 8.5/10`** (победитель против `H4_080 6.5`, `H4b_160 7.5`, `H3 3.5` ringing!), **`H5 = 8.0/10`** (`foldCount=0` `11/11` `±3.25`/`±7.0 мм`; ложная база `H2` в старом `manifest_w0b.json` шла с `w0_sharpen_2`). **В работе `W0b-R3`:** `linear` vs `evalClinicalCrispDejTone` vs `adaptive_midtone_lift` + `C11 >=12–15 мм` + `C08` ramus.
+>
+> **Предыдущий статус (`2026-12-29 20:18Z`, `HEAD = c178900ea1`):**
 > - **`Batch20` ✅ `d7ee8a825a`:** полный `seriesInstanceUid` без `...` в `dicomLabels.ts` / `DicomSeriesLabPanel.tsx` + `cbctPresets.ts` `stripBundleTitlePrefix`.
 > - **`W0` (`9398a825`) → `W0b` (критик `e67e0427` = `BORDERLINE`, в работе `H4b/H5` у `cda7184d`):** папка `cbct_v4_ab_lab/ablation_oraxis_arch_pano/` (`6` `1:1` коллажей, `11/11` КТ, `globalMaxRssMb=848.5 MB`, `152-ФЗ` `0` хитов).
 >   * **Оценки `W0` (`4b92a241`):** `M0 4.8`, `M1 6.2`, `M2 5.9` (ringing `sharpen 2.00`), `M3_arch 6.25`, `M4 6.3`, `M4_p99 6.4`. **`W0b` (`e67e0427` = `BORDERLINE`):** `M0 4.8`, `M4_p99 6.4`, **`H3 7.8`**, **`H4 7.7`** (`u<-10=0%`, `cH=0%`, но `lapR` ниже нешарпленного `H2` + перелёт `C08` в воздух + край ветви `C01` + S-перегиб `C06`) → в работе **`H4b/H5`**.

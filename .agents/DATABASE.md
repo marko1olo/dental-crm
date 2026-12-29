@@ -30,22 +30,31 @@ This document details the database architecture, migration mechanism, and table 
 
 <!-- DOCS_DRIFT_METRICS: measured_at=2026-12-20 schema_files=105 pg_tables=324 pg_enums=49 columns=5091 ddl_top_sql=31 ddl_archive_sql=302 ddl_total_sql=333 ddl_parsed_tables=325 ddl_max=0348 -->
 
+> **Срез синхронизации БД `2026-12-29 21:00Z` (`HEAD = 2d89e376a4` — сверка `Batch37 f57bc3ca`):**
+> - **Схема ролей (`auth.ts:160,323`):** `users.role` и `user_invitations.role` = свободный **`text("role").notNull()`** (нет `pgEnum` и нет `CHECK`-ограничения в PG18); валидация держится только в прикладном слое.
+> - **Расхождение нормализаторов:** `system_admin → null` в `normalizeStaffRoleStrict` (`packages/shared/src/security/rbacMatrix.ts:642-708`) vs `"unknown"` в `normalizeStaffRoleToCanonical` (`rbacMatrix.ts:861-924`).
+> - **`totipotencyAndIdempotencyStress.test.ts:119` (`P2`):** синтетический локальный stub Fastify для `idempotencyPlugin` (`0` прод-ссылок).
+>
 > **Срез синхронизации БД `2026-12-29 20:18Z` (`HEAD = c178900ea1` — `Batch27` + `Batch23` + `R4` + `Batch20/28`):**
 > - **✅ `cd5f0fd617` (`Batch27`):** `apps/web/src/components/onboarding/roleOnboardingCatalog.ts:358` очищен от захардкоженной цифры `"12"` (`"Настройте роли и права сотрудников: …"`, подтверждено `git show cd5f0fd617`).
 > - **✅ `2ef7c116ca` (`Batch23`):** org-безопасный `clinicId` ветки в `useConsumablesBatchWriteoff.ts` / `visitConsumablesWriteoffIdempotency.test.ts` + RU fiscal errors в `v3F1F2FiscalAndFleetRoutes.ts`.
 > - **🔴 `ROT-PRICELIST-SSOT-DRIFT`:** `pricelistSeedAndReprice.ts:27` всё ещё пишет `"30 услуг"` при `33` API vs `31` Web (`Batch30` в очереди коммита L1).
 >
 > **Предыдущий срез синхронизации БД `2026-12-29 19:41Z` (`HEAD = da0bf17d77` — `Batch18` дрейф ролей, `Batch13` `clinicId`, `Oraxis P0`):**
-> - **Таблица расхождения `6` enum/списков ролей (`Batch18` `da0bf17d77`, проверено на диске):**
+> - **Таблица расхождения источников/списков ролей (`Batch18` `da0bf17d77` + сверка `Batch37` `f57bc3ca`, проверено на диске):**
 >
 >   | Источник `[ФАЙЛ:СТРОКА]` | Кол-во | Состав / примечание |
 >   |---|---:|---|
 >   | `packages/shared/src/schemas/aiAndEgiszSchemas.ts:91-110` (`staffRoleSchema`) | **16** | Полный API/shared enum (вкл. `admin`, `system_admin`, `manager`, `administrator`) |
 >   | `packages/shared/src/security/staffValidation.ts:17-35` (`staffRoleEnumValues`) | **16** | Дубль `staffRoleSchema` |
 >   | `packages/shared/src/staff/staffTasksEngine.ts:609-617` (`staffRoleSchema`) | **7** | Legacy enum задач (`doctor/administrator/assistant/nurse/coordinator/technician/management`) |
->   | `packages/shared/src/security/rbacMatrix.ts:29-42` (`GRANULAR_STAFF_ROLES`) | **12** | Каноническая RBAC-матрица (`8n`, без `admin/system_admin/manager/administrator`) |
+>   | `packages/shared/src/security/rbacMatrix.ts:17-24` (`CANONICAL_STAFF_ROLES`) | **6** | `owner`, `doctor`, `administrator`, `assistant`, `manager`, `curator` (`normalizeStaffRoleToCanonical` `:861-924` возвращает `"unknown"` для `system_admin`) |
+>   | `packages/shared/src/security/rbacMatrix.ts:29-42` (`GRANULAR_STAFF_ROLES`) | **12** | Каноническая RBAC-матрица (`8n`, без `admin/system_admin/manager/administrator`; `normalizeStaffRoleStrict` `:642-708` возвращает `null` для `system_admin`) |
 >   | `apps/web/src/components/settings/roleMatrix/roleMatrixConstants.ts:17-31` (`ALL_TWELVE_ROLES`) | **13** | `12` ролей + `system_admin` (UI переведён на `.length`: `13/5/8` в `da0bf17d77`) |
->   | `apps/web/src/workspaceShellModules/` (`sidebarNavigationData.ts`, `roleOnboardingCatalog.ts:358`) | **12** | Оболочка и текст `"Настройте 12 ролей"` (в `roleOnboardingCatalog.ts:358` захардкожено `"12"`) |
+>   | `apps/web/src/components/settings/roleMatrix/roleMatrixTypes.ts:4-8` (`MatrixRoleId`) | **14** | `GranularStaffRole` (`12`) + `lab_technician` + `system_admin` (`marketer` дублируется) |
+>   | `apps/web/src/lib/clinicCapabilities.ts:269-304` (`ROLES_BY_MODE`) | **2/4/14/16** | По режиму клиники: `solo_doctor=2`, `one_chair=4`, `small_clinic=14`, `network_clinic=16` |
+>   | `apps/web/src/workspaceShellModules/sidebarNavigationData.ts:68-73` → `apps/web/src/utils/routeUtils.ts:80-260` | **16** | Делегирует в `getFilteredAppViews`; текст `roleOnboardingCatalog.ts:358` уже очищен от `"12"` в `cd5f0fd617` |
+>   | `apps/api/src/db/schema/auth.ts:160,323` (`users.role`, `user_invitations.role`) | **text** | Свободный `text("role").notNull()` (нет `pgEnum` и нет `CHECK` в БД) |
 >
 > - **✅ `cc96b2a667` (`Batch13`):** org-проверенный `clinicId` ветки в `quickWriteoffSurgery` (`writeOffBatchDeduction.ts`, `visitConsumablesRoutes.ts`, `surgeryWriteoffService.ts`).
 > - **✅ `d48ea49c9b` (`Oraxis P0`):** потоковый `>32 MB` `Range 206/416` в `studiesFileStreamHandler.ts:540,590,636`.
