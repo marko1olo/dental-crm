@@ -19,6 +19,7 @@ import {
 	doctorCommissions,
 } from "../../db/schema.js";
 import { registerPayrollRoutes } from "../../routes/payroll.js";
+import { fetchActiveDoctorProfiles } from "../../routes/payrollModules/payrollTypesAndQueries.js";
 import { authTokenSecret } from "../../security/authSecret.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 import {
@@ -291,6 +292,38 @@ describe("Canonical Doctor Payroll & Wallet Real DB Suite", () => {
 					.update(users)
 					.set({ fullName: "Доктор Терапевт Тестовый" })
 					.where(eq(users.id, DOCTOR_1_ID));
+			});
+		}
+	});
+
+	it("7. fetchActiveDoctorProfiles resolves Russian CDA fallback label and strips unknown English specialty slugs", async () => {
+		try {
+			await withFixtureTenant(ORG_ID, async (tx) => {
+				await tx.update(users).set({ specialties: ["surgeon"] }).where(eq(users.id, DOCTOR_1_ID));
+			});
+			const surgeonProfiles = await fetchActiveDoctorProfiles(ORG_ID);
+			const surgeon = surgeonProfiles.find((p) => p.id === DOCTOR_1_ID);
+			assert.ok(surgeon);
+			assert.equal(surgeon.specialtyTitleRu, "Врач-стоматолог-хирург");
+
+			await withFixtureTenant(ORG_ID, async (tx) => {
+				await tx.update(users).set({ specialties: ["custom_unknown_role"] }).where(eq(users.id, DOCTOR_1_ID));
+			});
+			const unknownProfiles = await fetchActiveDoctorProfiles(ORG_ID);
+			const unknown = unknownProfiles.find((p) => p.id === DOCTOR_1_ID);
+			assert.ok(unknown);
+			assert.equal(unknown.specialtyTitleRu, "");
+
+			await withFixtureTenant(ORG_ID, async (tx) => {
+				await tx.update(users).set({ specialties: [] }).where(eq(users.id, DOCTOR_1_ID));
+			});
+			const emptyProfiles = await fetchActiveDoctorProfiles(ORG_ID);
+			const empty = emptyProfiles.find((p) => p.id === DOCTOR_1_ID);
+			assert.ok(empty);
+			assert.equal(empty.specialtyTitleRu, "");
+		} finally {
+			await withFixtureTenant(ORG_ID, async (tx) => {
+				await tx.update(users).set({ specialties: ["therapy"] }).where(eq(users.id, DOCTOR_1_ID));
 			});
 		}
 	});

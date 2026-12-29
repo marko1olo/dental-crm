@@ -19,12 +19,17 @@ import { ExecutiveDashboard } from "../components/analytics/ExecutiveDashboard";
 import { DoctorPayrollStudioModal } from "../components/payroll/DoctorPayrollStudioModal";
 import { Billing1CExportModal } from "../components/finance/Billing1CExportModal";
 import { StudioCuratorAssignmentTab } from "../components/treatment-plans/studioTabs/StudioCuratorAssignmentTab";
+import {
+	normalizeToPipelineStage,
+	UNIFIED_PIPELINE_STAGE_OPTIONS,
+} from "../components/treatment-plans/curatorStageMapping";
 
 const ALL_STAFF_ROLES: readonly StaffRole[] = staffRoleSchema.options;
 
-describe("15 Clinic Roles RBAC & Accountant / Admin E2E Contracts", () => {
-	it("covers all 15 StaffRole values in routeUtils, roleFocusOrder, clinicCapabilities, and DemoTourSelector", () => {
-		assert.equal(ALL_STAFF_ROLES.length, 15);
+describe("16 Clinic Roles RBAC & Accountant / Admin E2E Contracts", () => {
+	it("covers all 16 StaffRole values in routeUtils, roleFocusOrder, clinicCapabilities, and DemoTourSelector", () => {
+		assert.equal(ALL_STAFF_ROLES.length, 16);
+		assert.ok(ALL_STAFF_ROLES.includes("system_admin"));
 
 		for (const role of ALL_STAFF_ROLES) {
 			const views = getFilteredAppViews(role);
@@ -74,13 +79,15 @@ describe("15 Clinic Roles RBAC & Accountant / Admin E2E Contracts", () => {
 		assert.ok(!getFilteredAppViews("registrar").includes("scanner"), "registrar must NOT see sterilization scanner");
 		assert.ok(getFilteredAppViews("senior_admin").includes("scanner"), "senior_admin keeps sterilization oversight");
 
-		// Future/specialized roles: call_center_operator, marketer, dental_technician
+		// Future/specialized roles: call_center_operator, marketer, dental_technician, system_admin
 		assert.deepEqual(getFilteredAppViews("call_center_operator"), ["shift", "leads", "schedule", "communications", "patients"]);
 		assert.deepEqual(getFilteredAppViews("marketer"), ["marketing", "leads", "analytics"]);
 		assert.deepEqual(getFilteredAppViews("dental_technician"), ["lab"]);
+		assert.deepEqual(getFilteredAppViews("system_admin"), ["settings", "shift"]);
 
-		// Network clinic exposes all 15 roles, solo_doctor remains restricted
-		assert.equal(visibleStaffRoles(roleFocusOrder, "network_clinic").length, 15);
+		// Network clinic exposes all 16 roles; small_clinic hides admin/system_admin; solo_doctor remains restricted
+		assert.equal(visibleStaffRoles(roleFocusOrder, "network_clinic").length, 16);
+		assert.ok(!visibleStaffRoles(roleFocusOrder, "small_clinic").includes("system_admin"));
 		assert.deepEqual(visibleStaffRoles(roleFocusOrder, "solo_doctor"), ["doctor", "owner"]);
 
 		// DemoTourSelector includes accountant, senior_nurse, curator
@@ -178,18 +185,42 @@ describe("15 Clinic Roles RBAC & Accountant / Admin E2E Contracts", () => {
 		assert.ok(oneCHtml.includes('data-testid="btn-load-server-1c-commerceml"'));
 		assert.ok(oneCHtml.includes("Период выгрузки"));
 
-		const curatorHtml = renderToString(
+		// DenteSelect renders listbox options via portal only when opened; verify canonical stage registry + legacy mapping + live trigger label
+		const stageValues: readonly string[] = UNIFIED_PIPELINE_STAGE_OPTIONS.map((opt) => opt.stage);
+		assert.deepEqual(stageValues, [
+			"requires_budget",
+			"awaiting_decision",
+			"no_appointment",
+			"in_progress_abandoned",
+			"completed",
+		]);
+		assert.equal(normalizeToPipelineStage("consultation"), "requires_budget");
+		assert.equal(normalizeToPipelineStage("decision_making"), "awaiting_decision");
+		assert.ok(!stageValues.includes("decision_making"));
+
+		const curatorConsultationHtml = renderToString(
 			React.createElement(StudioCuratorAssignmentTab, {
 				doctorFullName: "Д-р Соколов А. В.",
 				initialFunnelStage: "consultation",
 			}),
 		);
-		assert.ok(curatorHtml.includes('value="requires_budget"'));
-		assert.ok(curatorHtml.includes('value="awaiting_decision"'));
-		assert.ok(curatorHtml.includes('value="no_appointment"'));
-		assert.ok(curatorHtml.includes('value="in_progress_abandoned"'));
-		assert.ok(curatorHtml.includes('value="completed"'));
-		assert.ok(!curatorHtml.includes('value="decision_making"'));
+		assert.ok(curatorConsultationHtml.includes("Требуется смета (первичная консультация и диагностика)"));
+
+		const curatorDecisionHtml = renderToString(
+			React.createElement(StudioCuratorAssignmentTab, {
+				doctorFullName: "Д-р Соколов А. В.",
+				initialFunnelStage: "decision_making",
+			}),
+		);
+		assert.ok(curatorDecisionHtml.includes("Ожидает решения (план презентован пациенту)"));
+
+		const curatorCompletedHtml = renderToString(
+			React.createElement(StudioCuratorAssignmentTab, {
+				doctorFullName: "Д-р Соколов А. В.",
+				initialFunnelStage: "completed",
+			}),
+		);
+		assert.ok(curatorCompletedHtml.includes("Завершено (план лечения выполнен)"));
 	});
 
 	it("fetchClinicAnalyticsSSOT sends clinical read headers and computes rebookingRatePercent from repeatPatientsCount", async () => {

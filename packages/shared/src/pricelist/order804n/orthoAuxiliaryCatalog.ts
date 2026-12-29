@@ -52,7 +52,7 @@ export const ORTHO_AUXILIARY_804N_CATALOG: readonly StatutoryNomenclatureEntry[]
 	},
 	{
 		code: "A16.07.053",
-		title: "Снятие несъемной ортопедической конструкции (коронки)",
+		title: "Снятие несъёмной ортопедической конструкции (коронки)",
 		category: "prosthetics",
 		specialty: "orthopedist",
 		primaryKeywords: [

@@ -67,6 +67,7 @@ export interface DoctorPayrollCalculationInput {
 	readonly specialtyId: string;
 	readonly periodStartIso: string;
 	readonly periodEndIso: string;
+	readonly clinicTimezone?: string | undefined;
 	readonly services: readonly DoctorCompletedServiceItem[];
 	readonly customBasePercentage?: number | undefined;
 	readonly categoryRates?: Partial<Record<"therapy" | "orthopedics" | "surgery" | "orthodontics" | "hygiene" | "retail_hygiene" | "pediatric", number>> | undefined;

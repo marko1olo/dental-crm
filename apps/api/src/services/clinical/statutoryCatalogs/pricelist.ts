@@ -199,7 +199,7 @@ export const BASELINE_804N_PRICELIST_SERVICES: readonly Baseline804nServiceDefin
 	},
 	{
 		code: "A16.07.053",
-		title: "Снятие несъемной ортопедической конструкции",
+		title: "Снятие несъёмной ортопедической конструкции",
 		category: "prosthetics",
 		specialty: "orthopedist",
 		basePriceRub: 1800,

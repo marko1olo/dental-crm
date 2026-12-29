@@ -767,4 +767,60 @@ describe("Doctor & Staff Piece-Rate Payroll Engine", () => {
 		assert.equal(m2.negativeCarryOverKop, 0);
 		assert.equal(m2.mainPayoutKop, 200000);
 	});
+
+	it("1.16 Deducts positive labCostKop even for therapist preset (deductsLabCosts=false) and ignores negative labCostKop", () => {
+		const resPositive = calculateDoctorPeriodPayroll({
+			doctorId: "doc-ther-lab",
+			doctorName: "Д-р Терапевт Вкладка",
+			specialtyId: "therapist",
+			periodStartIso: "2026-10-01",
+			periodEndIso: "2026-10-31",
+			taxRegime: "self_employed",
+			customBasePercentage: 30,
+			services: [
+				{
+					id: "srv-ther-lab-1",
+					dateIso: "2026-10-12",
+					patientName: "Пациент Керамики",
+					medicalCardNumber: "043-950",
+					serviceNameRu: "Керамическая вкладка",
+					category: "therapy",
+					grossRevenueKop: 1_000_000,
+					labCostKop: 50_000,
+					materialCostKop: 0,
+					doctorId: "doc-ther-lab",
+				},
+			],
+		});
+		assert.equal(resPositive.totalLabDeductionsKop, 50_000);
+		assert.equal(resPositive.totalNetBaseKop, 950_000);
+		assert.equal(resPositive.earnedBaseCommissionKop, 285_000);
+
+		const resNegative = calculateDoctorPeriodPayroll({
+			doctorId: "doc-ther-lab",
+			doctorName: "Д-р Терапевт Вкладка",
+			specialtyId: "therapist",
+			periodStartIso: "2026-10-01",
+			periodEndIso: "2026-10-31",
+			taxRegime: "self_employed",
+			customBasePercentage: 30,
+			services: [
+				{
+					id: "srv-ther-lab-2",
+					dateIso: "2026-10-12",
+					patientName: "Пациент Отрицательный",
+					medicalCardNumber: "043-951",
+					serviceNameRu: "Осмотр",
+					category: "therapy",
+					grossRevenueKop: 1_000_000,
+					labCostKop: -10_000,
+					materialCostKop: 0,
+					doctorId: "doc-ther-lab",
+				},
+			],
+		});
+		assert.equal(resNegative.totalLabDeductionsKop, 0);
+		assert.equal(resNegative.totalNetBaseKop, 1_000_000);
+		assert.equal(resNegative.earnedBaseCommissionKop, 300_000);
+	});
 });

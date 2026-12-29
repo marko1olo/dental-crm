@@ -301,6 +301,7 @@ const ROLES_BY_MODE: Readonly<Record<ClinicMode, readonly StaffRole[]>> = {
 		"dental_technician",
 		"owner",
 		"admin",
+		"system_admin",
 	],
 };
 

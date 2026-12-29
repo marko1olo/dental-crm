@@ -114,7 +114,7 @@ export const StudioCuratorAssignmentTab: React.FC<StudioCuratorAssignmentTabProp
 			{saveSuccess && (
 				<div className="p-3 rounded-xl bg-[var(--teal-soft,rgba(13,148,136,0.12))] border border-[var(--teal,#0d9488)] text-[var(--teal,#0d9488)] text-xs font-bold flex items-center gap-2 animate-in fade-in">
 					<CheckCircle2 className="w-4 h-4 shrink-0" />
-					<span>Настройки куратора плана успешно сохранены в базе данных!</span>
+					<span>Настройки куратора плана сохранены</span>
 				</div>
 			)}
 

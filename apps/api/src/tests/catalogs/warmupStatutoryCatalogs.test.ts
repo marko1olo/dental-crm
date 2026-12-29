@@ -78,7 +78,7 @@ test("Statutory Catalogs Warmup & Offline Snapshot Suite (Order 804n, Pharmacolo
 		const tempRemove = all804n.find((i) => i.code === "A16.07.091");
 		assert.ok(tempRemove && /снятие временн/i.test(tempRemove.name), "A16.07.091 must be temporary filling removal");
 		const crownRemove = all804n.find((i) => i.code === "A16.07.053");
-		assert.ok(crownRemove && /снятие несъемн/i.test(crownRemove.name), "A16.07.053 must be fixed prosthesis removal");
+		assert.ok(crownRemove && /снятие несъёмн/i.test(crownRemove.name), "A16.07.053 must be fixed prosthesis removal");
 
 		// Check consultation codes (B01.066.001 = orthopedist, B01.067.001 = surgeon, B01.064.003 = pediatric)
 		const orthoConsult = all804n.find((i) => i.code === "B01.066.001");

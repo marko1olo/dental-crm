@@ -1,7 +1,14 @@
 import React from "react";
+import { type Dashboard, staffRoleSchema } from "@dental/shared";
 import { lazyWithRetry } from "../../lib/lazyWithRetry.js";
-import { createOfflineFallbackDashboard, getCachedClinicDashboard } from "../../services/offline/offlineStorage.js";
+import { resolveClinicMode } from "../../lib/clinicCapabilities.js";
+import {
+	createOfflineFallbackDashboard,
+	getCachedClinicDashboard,
+	getCachedClinicProfile,
+} from "../../services/offline/offlineStorage.js";
 import { useAppStore } from "../../store/appStore.js";
+import { useSettingsStore } from "../../store/settingsStore.js";
 import { ResponsiveModalSurface } from "../../components/ui/ResponsiveModalSurface";
 import { buildDoctorPayrollDetailProps } from "../modalOrchestratorHelpers.js";
 import { specialtyLabels } from "../../workspaceUiLabels.js";
@@ -69,6 +76,48 @@ function formatLocalTodayIso(): string {
 		month: "2-digit",
 		day: "2-digit",
 	}).format(new Date());
+}
+
+export function resolveTomorrowRemindersDashboard(
+	ctx: Pick<
+		ModalOrchestratorRenderContext,
+		| "dashboard"
+		| "bridgedClinicMode"
+		| "clinicName"
+		| "bridgedStaffUserId"
+		| "bridgedStaffFullName"
+		| "bridgedStaffRole"
+	>,
+): Dashboard {
+	if (ctx.dashboard) return ctx.dashboard;
+	const cached = getCachedClinicDashboard();
+	if (cached) return cached;
+	const cachedProfile = getCachedClinicProfile();
+	const baseProfile =
+		cachedProfile && typeof cachedProfile === "object" ? cachedProfile : {};
+	const resolvedMode =
+		ctx.bridgedClinicMode ??
+		resolveClinicMode(Reflect.get(baseProfile, "mode")) ??
+		useSettingsStore.getState().clinicMode ??
+		undefined;
+	const fallbackProfile = {
+		...baseProfile,
+		...(ctx.clinicName ? { clinicName: ctx.clinicName } : {}),
+		...(resolvedMode ? { mode: resolvedMode } : {}),
+	};
+	const parsedRole = staffRoleSchema.safeParse(ctx.bridgedStaffRole);
+	const activeStaffUser =
+		ctx.bridgedStaffUserId && ctx.bridgedStaffFullName && parsedRole.success
+			? {
+					id: ctx.bridgedStaffUserId,
+					fullName: ctx.bridgedStaffFullName,
+					role: parsedRole.data,
+				}
+			: undefined;
+	return createOfflineFallbackDashboard(fallbackProfile, {
+		withDemoData: false,
+		...(activeStaffUser ? { activeStaffUser } : {}),
+	});
 }
 
 export function renderFinanceAndScheduleSurface(
@@ -220,11 +269,7 @@ export function renderFinanceAndScheduleSurface(
 			return (
 				<TomorrowRemindersModal
 					key={remountKey}
-					dashboard={
-						dashboard ||
-						getCachedClinicDashboard() ||
-						createOfflineFallbackDashboard({ scale: "solo", hasDemoData: false })
-					}
+					dashboard={resolveTomorrowRemindersDashboard(ctx)}
 					isOpen={true}
 					onClose={handleClose}
 				/>

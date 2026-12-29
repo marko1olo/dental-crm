@@ -3,6 +3,8 @@ import { describe, it } from "node:test";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { TomorrowRemindersModal } from "../TomorrowRemindersModal.js";
+import { resolveTomorrowRemindersDashboard } from "../../../app/orchestratorModules/renderFinanceAndScheduleSurface.js";
+import { useSettingsStore } from "../../../store/settingsStore.js";
 import {
 	compileTomorrowReminders,
 	dispatchBatchReminders,
@@ -190,6 +192,47 @@ describe("TomorrowRemindersModal Component Suite", () => {
 			assert.equal(detailsBatch.results[0]?.error, "SMS-провайдер отклонил номер");
 		} finally {
 			globalThis.fetch = originalFetch;
+		}
+	});
+
+	it("resolveTomorrowRemindersDashboard respects bridgedClinicMode instead of forcing solo scale", () => {
+		const prevMode = useSettingsStore.getState().clinicMode;
+		try {
+			useSettingsStore.setState({ clinicMode: null });
+
+			const direct = resolveTomorrowRemindersDashboard({
+				dashboard: mockDashboard,
+				bridgedClinicMode: "solo_doctor",
+				clinicName: "Ignored",
+				bridgedStaffUserId: null,
+				bridgedStaffFullName: undefined,
+				bridgedStaffRole: undefined,
+			});
+			assert.equal(direct, mockDashboard);
+
+			const clinicFallback = resolveTomorrowRemindersDashboard({
+				dashboard: null,
+				bridgedClinicMode: "small_clinic",
+				clinicName: "Клиника Семья",
+				bridgedStaffUserId: "u-admin-1",
+				bridgedStaffFullName: "Администратор Тест",
+				bridgedStaffRole: "administrator",
+			});
+			assert.equal(clinicFallback.clinicSettings.profile.mode, "small_clinic");
+			assert.equal(clinicFallback.clinicName, "Клиника Семья");
+			assert.equal(clinicFallback.clinicSettings.staff[0]?.role, "administrator");
+
+			const soloFallback = resolveTomorrowRemindersDashboard({
+				dashboard: null,
+				bridgedClinicMode: "solo_doctor",
+				clinicName: "Кабинет",
+				bridgedStaffUserId: null,
+				bridgedStaffFullName: undefined,
+				bridgedStaffRole: undefined,
+			});
+			assert.equal(soloFallback.clinicSettings.profile.mode, "solo_doctor");
+		} finally {
+			useSettingsStore.setState({ clinicMode: prevMode });
 		}
 	});
 });

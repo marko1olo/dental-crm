@@ -226,4 +226,5 @@ export const roleFocusOrder: StaffRole[] = [
 	"dental_technician",
 	"owner",
 	"admin",
+	"system_admin",
 ];

@@ -256,4 +256,96 @@ describe("Payroll 6G — Labor Code RF Art. 137/138 20% deduction cap & dismisse
 			"28 of 29 leap-year Feb days must be strictly prorated below full month",
 		);
 	});
+
+	it("computes guarantee days ratio using clinicTimezone across year rollover and month boundaries (Asia/Vladivostok vs Europe/Moscow)", () => {
+		const service = {
+			id: "srv-tz-rollover",
+			dateIso: "2027-01-01",
+			patientName: "Тест Т.Т.",
+			medicalCardNumber: "002",
+			serviceNameRu: "Осмотр",
+			category: "therapy" as const,
+			grossRevenueKop: 0,
+			labCostKop: 0,
+			materialCostKop: 0,
+			doctorId: "doc-tz-2",
+		};
+		const fullMonthRef = calculateDoctorPeriodPayroll({
+			doctorId: "doc-tz-2",
+			doctorName: "Тест",
+			specialtyId: "therapist",
+			periodStartIso: "2027-01-01",
+			periodEndIso: "2027-01-31",
+			taxRegime: "employee",
+			applyMinimumGuarantee: true,
+			services: [service],
+		});
+		// 2026-12-31T14:00:00.000Z = 2027-01-01 00:00 in Asia/Vladivostok (+10) vs 2026-12-31 17:00 in Europe/Moscow (+03)
+		// 2027-01-01T13:59:59.999Z = 2027-01-01 23:59 in Asia/Vladivostok (1 day) vs 2027-01-01 16:59 in Europe/Moscow (2 days)
+		const vldRollover = calculateDoctorPeriodPayroll({
+			doctorId: "doc-tz-2",
+			doctorName: "Тест",
+			specialtyId: "therapist",
+			periodStartIso: "2026-12-31T14:00:00.000Z",
+			periodEndIso: "2027-01-01T13:59:59.999Z",
+			clinicTimezone: "Asia/Vladivostok",
+			taxRegime: "employee",
+			applyMinimumGuarantee: true,
+			services: [service],
+		});
+		const mskRollover = calculateDoctorPeriodPayroll({
+			doctorId: "doc-tz-2",
+			doctorName: "Тест",
+			specialtyId: "therapist",
+			periodStartIso: "2026-12-31T14:00:00.000Z",
+			periodEndIso: "2027-01-01T13:59:59.999Z",
+			clinicTimezone: "Europe/Moscow",
+			taxRegime: "employee",
+			applyMinimumGuarantee: true,
+			services: [service],
+		});
+		assert.equal(
+			vldRollover.grossPayoutBeforeTaxKop,
+			Math.round(fullMonthRef.grossPayoutBeforeTaxKop * (1 / 31)),
+			"Vladivostok year rollover covers only 2027-01-01 (1/31)",
+		);
+		assert.equal(
+			mskRollover.grossPayoutBeforeTaxKop,
+			Math.round(fullMonthRef.grossPayoutBeforeTaxKop * (2 / 31)),
+			"Moscow spans 2026-12-31 and 2027-01-01 (2/31)",
+		);
+		// Full Feb 2027 in Asia/Vladivostok: 2027-01-31T14:00Z .. 2027-02-28T13:59:59.999Z (28/28 = 1.0, not 29/31)
+		const vldFullFeb2027 = calculateDoctorPeriodPayroll({
+			doctorId: "doc-tz-2",
+			doctorName: "Тест",
+			specialtyId: "therapist",
+			periodStartIso: "2027-01-31T14:00:00.000Z",
+			periodEndIso: "2027-02-28T13:59:59.999Z",
+			clinicTimezone: "Asia/Vladivostok",
+			taxRegime: "employee",
+			applyMinimumGuarantee: true,
+			services: [{ ...service, dateIso: "2027-02-10" }],
+		});
+		const mskCrossJanFeb2027 = calculateDoctorPeriodPayroll({
+			doctorId: "doc-tz-2",
+			doctorName: "Тест",
+			specialtyId: "therapist",
+			periodStartIso: "2027-01-31T14:00:00.000Z",
+			periodEndIso: "2027-02-28T13:59:59.999Z",
+			clinicTimezone: "Europe/Moscow",
+			taxRegime: "employee",
+			applyMinimumGuarantee: true,
+			services: [{ ...service, dateIso: "2027-02-10" }],
+		});
+		assert.equal(
+			vldFullFeb2027.grossPayoutBeforeTaxKop,
+			fullMonthRef.grossPayoutBeforeTaxKop,
+			"Full Feb 2027 in Asia/Vladivostok must yield 100% guarantee",
+		);
+		assert.equal(
+			mskCrossJanFeb2027.grossPayoutBeforeTaxKop,
+			Math.round(fullMonthRef.grossPayoutBeforeTaxKop * (29 / 31)),
+			"Same UTC instants in Europe/Moscow span 29 days starting in 31-day Jan",
+		);
+	});
 });

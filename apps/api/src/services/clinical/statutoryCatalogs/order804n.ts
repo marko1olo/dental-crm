@@ -381,7 +381,7 @@ export const STATUTORY_804N_CATALOG: readonly Statutory804nItem[] = [
 	},
 	{
 		code: "A16.07.053",
-		name: "Снятие несъемной ортопедической конструкции",
+		name: "Снятие несъёмной ортопедической конструкции",
 		category: "orthopedics",
 		defaultPriceRub: 1800,
 		defaultPriceKopecks: 180000,

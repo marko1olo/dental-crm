@@ -168,6 +168,7 @@ export async function handleGetDoctorMyEarnings(
 		return {
 			fromStr: resolvedFromStr,
 			toStr: resolvedToStr,
+			clinicTimeZone,
 			docUser: u,
 			commissionCtx,
 			dataset,
@@ -177,6 +178,7 @@ export async function handleGetDoctorMyEarnings(
 	const {
 		fromStr,
 		toStr,
+		clinicTimeZone,
 		docUser,
 		commissionCtx,
 		dataset: { shiftsCount, orders, completedServices, refundDeductions, unallocatedLabKop, priorDebtCarryOverKop },
@@ -223,6 +225,7 @@ export async function handleGetDoctorMyEarnings(
 		specialtyId: specId,
 		periodStartIso: fromStr.slice(0, 10),
 		periodEndIso: toStr.slice(0, 10),
+		clinicTimezone: clinicTimeZone,
 		services: enrichedCompletedServices,
 		customBasePercentage: basePercent,
 		categoryRates: categoryRatesMap,

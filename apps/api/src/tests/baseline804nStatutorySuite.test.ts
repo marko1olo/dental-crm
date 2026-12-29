@@ -49,7 +49,7 @@ describe("Серверный каталог базовых услуг 804н и �
 		const byCode = new Map(BASELINE_804N_PRICELIST_SERVICES.map((s) => [s.code, s]));
 		const removeFixed = byCode.get("A16.07.053");
 		assert.ok(removeFixed);
-		assert.match(removeFixed.title, /снятие несъемной/i);
+		assert.match(removeFixed.title, /снятие несъёмной/i);
 		assert.doesNotMatch(removeFixed.title, /фиксация/i);
 
 		const refix = byCode.get("A16.07.049");

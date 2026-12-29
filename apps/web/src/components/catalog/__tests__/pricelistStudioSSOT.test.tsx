@@ -95,7 +95,7 @@ describe("Канонический SSOT прейскуранта DENTE CRM", () 
 			assert.ok(titles.includes("Удаление зуба мудрости (сложное)"));
 			assert.ok(titles.includes("Металлокерамическая коронка"));
 			assert.ok(titles.includes("Коронка из диоксида циркония"));
-			assert.ok(titles.includes("Имплантат под ключ"));
+			assert.ok(titles.includes("Установка дентального имплантата (этап 1)"));
 		});
 
 		it("содержит готовые клинические комплексы (Мандаты 8e, 8n)", () => {
@@ -141,7 +141,7 @@ describe("Канонический SSOT прейскуранта DENTE CRM", () 
 		it("выполняет поиск по коду артикула", () => {
 			const found = filterPricelist(CANONICAL_PRICELIST_PRESETS, "all", "ИМПЛ-01");
 			assert.equal(found.length, 1);
-			assert.equal(found[0]?.title, "Имплантат под ключ");
+			assert.equal(found[0]?.title, "Установка дентального имплантата (этап 1)");
 
 			const foundSurg = filterPricelist(CANONICAL_PRICELIST_PRESETS, "all", "ХИР-03");
 			assert.equal(foundSurg.length, 1);
@@ -168,7 +168,7 @@ describe("Канонический SSOT прейскуранта DENTE CRM", () 
 			assert.ok(html.includes("Печать A4"));
 			assert.ok(html.includes("Экспорт"));
 			assert.ok(html.includes("Лечение кариеса (световая пломба)"));
-			assert.ok(html.includes("Имплантат под ключ"));
+			assert.ok(html.includes("Установка дентального имплантата (этап 1)"));
 		});
 
 		it("рендерит нативный Bottom Sheet формы добавления (Apple HIG, Мандат 8e)", () => {

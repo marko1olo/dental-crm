@@ -11,6 +11,7 @@ import { processExplicitRefundDeductions } from "./doctorRefundProcessor.js";
 import { applyMinimumGuarantee, computeChairRental, computeKpiBonus } from "./doctorRentalAndBonusEngine.js";
 import { calculateProgressiveNdflTax } from "./progressiveNdflCalculator.js";
 import { percentageOfKopecks, toExactKopecks } from "../../money.js";
+import { getClinicWallClockParts, resolveClinicTimeZone } from "../../time/clinicTime.js";
 
 export function calculateDoctorPeriodPayroll(
 	input: DoctorPayrollCalculationInput
@@ -57,17 +58,39 @@ export function calculateDoctorPeriodPayroll(
 		const startMs = Date.parse(input.periodStartIso);
 		const endMs = Date.parse(input.periodEndIso);
 		if (!Number.isNaN(startMs) && !Number.isNaN(endMs) && endMs >= startMs) {
-			const startDate = new Date(startMs);
-			const diffDays = Math.max(1, Math.round((endMs - startMs) / (1000 * 60 * 60 * 24)) + 1);
-			const ymdMatch = /^(\d{4})-(\d{2})-(\d{2})/.exec(input.periodStartIso.trim());
-			const periodYear = ymdMatch
-				? Number.parseInt(ymdMatch[1] ?? "", 10)
-				: startDate.getUTCFullYear();
-			const periodMonthIndex = ymdMatch
-				? Number.parseInt(ymdMatch[2] ?? "", 10) - 1
-				: startDate.getUTCMonth();
+			const hasTimePart = (iso: string): boolean => /T\d{2}:\d{2}/.test(iso);
+			const hasExplicitOffset = (iso: string): boolean => /(?:Z|[+-]\d{2}:\d{2})$/i.test(iso);
+			const resolveCalendarParts = (
+				iso: string,
+				ms: number,
+			): { year: number; month: number; day: number } => {
+				const trimmed = iso.trim();
+				if (input.clinicTimezone && hasTimePart(trimmed)) {
+					const parts = getClinicWallClockParts(ms, resolveClinicTimeZone(input.clinicTimezone));
+					return { year: parts.year, month: parts.month, day: parts.day };
+				}
+				const ymdMatch = /^(\d{4})-(\d{2})-(\d{2})/.exec(trimmed);
+				if (ymdMatch && (!hasTimePart(trimmed) || hasExplicitOffset(trimmed))) {
+					return {
+						year: Number.parseInt(ymdMatch[1] ?? "", 10),
+						month: Number.parseInt(ymdMatch[2] ?? "", 10),
+						day: Number.parseInt(ymdMatch[3] ?? "", 10),
+					};
+				}
+				const utcDate = new Date(ms);
+				return {
+					year: utcDate.getUTCFullYear(),
+					month: utcDate.getUTCMonth() + 1,
+					day: utcDate.getUTCDate(),
+				};
+			};
+			const startParts = resolveCalendarParts(input.periodStartIso, startMs);
+			const endParts = resolveCalendarParts(input.periodEndIso, endMs);
+			const startDayUtc = Date.UTC(startParts.year, startParts.month - 1, startParts.day);
+			const endDayUtc = Date.UTC(endParts.year, endParts.month - 1, endParts.day);
+			const diffDays = Math.max(1, Math.round((endDayUtc - startDayUtc) / 86_400_000) + 1);
 			const daysInMonth =
-				new Date(Date.UTC(periodYear, periodMonthIndex + 1, 0)).getUTCDate() || 30;
+				new Date(Date.UTC(startParts.year, startParts.month, 0)).getUTCDate() || 30;
 			if (diffDays < daysInMonth) {
 				guaranteeRatio = diffDays / daysInMonth;
 			}
