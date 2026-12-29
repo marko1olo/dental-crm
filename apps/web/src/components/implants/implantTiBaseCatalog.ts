@@ -3,8 +3,9 @@
  * Декомпозирован из implantCatalogData.ts по Мандатам 8b и 8zi.
  */
 
+import { isDemoShowcaseMode } from "../../lib/demoMode";
 import type { ConnectionEngagement } from "./implantTorqueSpecs";
-import type { ImplantBrand, ImplantTorqueBrand, NormalizedBrandId } from "./implantBrandTypes";
+import type { ImplantBrand, NormalizedBrandId } from "./implantBrandTypes";
 
 export interface TiBaseItemSSOT {
 	readonly id: string;
@@ -33,7 +34,11 @@ export interface TiBaseCatalogItem {
 	readonly screwdriverType: string;
 	readonly recommendedTorqueNcm: number;
 	readonly scanBodyArticle: string;
-	readonly priceKopecks: number;
+	readonly priceKopecks: number | null;
+}
+
+function demoTiBasePriceOrNull(priceKopecks: number): number | null {
+	return isDemoShowcaseMode() ? priceKopecks : null;
 }
 
 export const TI_BASE_CATALOG: readonly TiBaseCatalogItem[] = [
@@ -51,7 +56,9 @@ export const TI_BASE_CATALOG: readonly TiBaseCatalogItem[] = [
 		screwdriverType: "SCS",
 		recommendedTorqueNcm: 35,
 		scanBodyArticle: "025.0001",
-		priceKopecks: 850000,
+		get priceKopecks(): number | null {
+			return demoTiBasePriceOrNull(850000);
+		},
 	},
 	{
 		id: "st-tb-rc-01",
@@ -67,7 +74,9 @@ export const TI_BASE_CATALOG: readonly TiBaseCatalogItem[] = [
 		screwdriverType: "SCS",
 		recommendedTorqueNcm: 35,
 		scanBodyArticle: "025.0002",
-		priceKopecks: 850000,
+		get priceKopecks(): number | null {
+			return demoTiBasePriceOrNull(850000);
+		},
 	},
 	{
 		id: "nb-tb-np-01",
@@ -83,7 +92,9 @@ export const TI_BASE_CATALOG: readonly TiBaseCatalogItem[] = [
 		screwdriverType: "Unigrip",
 		recommendedTorqueNcm: 35,
 		scanBodyArticle: "36850",
-		priceKopecks: 900000,
+		get priceKopecks(): number | null {
+			return demoTiBasePriceOrNull(900000);
+		},
 	},
 	{
 		id: "nb-tb-rp-01",
@@ -99,7 +110,9 @@ export const TI_BASE_CATALOG: readonly TiBaseCatalogItem[] = [
 		screwdriverType: "Unigrip",
 		recommendedTorqueNcm: 35,
 		scanBodyArticle: "36851",
-		priceKopecks: 900000,
+		get priceKopecks(): number | null {
+			return demoTiBasePriceOrNull(900000);
+		},
 	},
 	{
 		id: "oss-tb-m-01",
@@ -115,7 +128,9 @@ export const TI_BASE_CATALOG: readonly TiBaseCatalogItem[] = [
 		screwdriverType: "Hex 1.2 mm",
 		recommendedTorqueNcm: 30,
 		scanBodyArticle: "SB-OSS-M",
-		priceKopecks: 450000,
+		get priceKopecks(): number | null {
+			return demoTiBasePriceOrNull(450000);
+		},
 	},
 	{
 		id: "oss-tb-r-01",
@@ -131,7 +146,9 @@ export const TI_BASE_CATALOG: readonly TiBaseCatalogItem[] = [
 		screwdriverType: "Hex 1.2 mm",
 		recommendedTorqueNcm: 30,
 		scanBodyArticle: "SB-OSS-R",
-		priceKopecks: 450000,
+		get priceKopecks(): number | null {
+			return demoTiBasePriceOrNull(450000);
+		},
 	},
 	{
 		id: "dt-tb-reg-01",
@@ -147,7 +164,9 @@ export const TI_BASE_CATALOG: readonly TiBaseCatalogItem[] = [
 		screwdriverType: "Hex 1.27 mm",
 		recommendedTorqueNcm: 30,
 		scanBodyArticle: "SB-DENT-STD",
-		priceKopecks: 480000,
+		get priceKopecks(): number | null {
+			return demoTiBasePriceOrNull(480000);
+		},
 	},
 	{
 		id: "as-tb-ev-01",
@@ -163,7 +182,9 @@ export const TI_BASE_CATALOG: readonly TiBaseCatalogItem[] = [
 		screwdriverType: "Hex 1.25 mm",
 		recommendedTorqueNcm: 25,
 		scanBodyArticle: "SB-AST-EV42",
-		priceKopecks: 820000,
+		get priceKopecks(): number | null {
+			return demoTiBasePriceOrNull(820000);
+		},
 	},
 	{
 		id: "ar-tb-reg-01",
@@ -179,7 +200,9 @@ export const TI_BASE_CATALOG: readonly TiBaseCatalogItem[] = [
 		screwdriverType: "Hex 1.2 mm",
 		recommendedTorqueNcm: 35,
 		scanBodyArticle: "SB-AR-40",
-		priceKopecks: 520000,
+		get priceKopecks(): number | null {
+			return demoTiBasePriceOrNull(520000);
+		},
 	},
 	{
 		id: "ank-tb-c-01",
@@ -195,7 +218,9 @@ export const TI_BASE_CATALOG: readonly TiBaseCatalogItem[] = [
 		screwdriverType: "Hex 1.0 mm",
 		recommendedTorqueNcm: 15,
 		scanBodyArticle: "SB-ANK-BB",
-		priceKopecks: 870000,
+		get priceKopecks(): number | null {
+			return demoTiBasePriceOrNull(870000);
+		},
 	},
 ];
 

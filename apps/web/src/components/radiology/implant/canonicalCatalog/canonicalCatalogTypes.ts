@@ -67,7 +67,7 @@ export interface CanonicalImplantFixture {
 	readonly platformColorHex: string;
 	readonly isTapered: boolean;
 	readonly guidedKit: GuidedSurgeryKitSpec;
-	readonly priceKopecks: number;
+	readonly priceKopecks: number | null;
 	readonly articleNumber: string;
 	readonly clinicalIndicationRu: string;
 }

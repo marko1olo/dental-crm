@@ -2,6 +2,7 @@
  * canonicalCatalogFixturesA.ts — Фикстуры имплантатов брендов Osstem, Straumann, Nobel, Dentium, MIS (Мандат 8b <= 120 строк).
  */
 
+import { isDemoShowcaseMode } from "../../../../lib/demoMode";
 import type { CanonicalImplantFixture, GuidedSurgeryKitSpec, ImplantConnectionHexType } from "./canonicalCatalogTypes";
 import { BRAND_METAS, SURGICAL_KITS } from "./canonicalSurgicalKits";
 
@@ -18,11 +19,15 @@ export function createFixture(
 	const modelName = `${modelPrefix}${dCode}${lCode}`;
 	const id = `${brandKey}-${lineName.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${dCode}-${lCode}`;
 
+	const demoPriceKopecks = priceKopecks;
 	return {
 		id, brandKey, brandName: brandMeta.name, brandCountry: brandMeta.country,
 		lineName, modelName, diameterMm, lengthMm, platformDiameterMm, apexDiameterMm,
 		coneAngleDeg, hexType, platformCode, platformColorHex, isTapered, guidedKit,
-		priceKopecks, articleNumber: modelName, clinicalIndicationRu,
+		get priceKopecks(): number | null {
+			return isDemoShowcaseMode() ? demoPriceKopecks : null;
+		},
+		articleNumber: modelName, clinicalIndicationRu,
 	};
 }
 

@@ -70,8 +70,17 @@ const DEMO_PROSTHETIC_ABUTMENT_PRICES_KOPECKS: Readonly<Record<ImplantBrandKey, 
 	mis: 700000,
 };
 
-function demoPriceOrNull(amount: number): number | null {
-	return isDemoShowcaseMode() ? amount : null;
+function demoPriceOrNull(amount: number | undefined): number | null {
+	return isDemoShowcaseMode() && typeof amount === "number" && Number.isFinite(amount)
+		? amount
+		: null;
+}
+
+function readBrandPrice(
+	prices: Readonly<Record<ImplantBrandKey, number>>,
+	brand: ImplantBrandKey,
+): number | null {
+	return demoPriceOrNull(Object.hasOwn(prices, brand) ? prices[brand] : undefined);
 }
 
 export function getFallbackCbctRub(): number | null {
@@ -83,11 +92,11 @@ export function getFallbackRvgRub(): number | null {
 }
 
 export function getFallbackImplantPriceRub(brand: ImplantBrandKey): number | null {
-	return demoPriceOrNull(DEMO_IMPLANT_PRICES_RUB[brand]);
+	return readBrandPrice(DEMO_IMPLANT_PRICES_RUB, brand);
 }
 
 export function getFallbackImplantFixturePriceKopecks(brand: ImplantBrandKey): number | null {
-	return demoPriceOrNull(DEMO_IMPLANT_FIXTURE_PRICES_KOPECKS[brand]);
+	return readBrandPrice(DEMO_IMPLANT_FIXTURE_PRICES_KOPECKS, brand);
 }
 
 export function getFallbackImplantGenericRub(): number | null {
@@ -145,11 +154,11 @@ export function getFallbackSurgicalGuideLabRub(): number | null {
 }
 
 export function getFallbackHealingAbutmentPriceKopecks(brand: ImplantBrandKey): number | null {
-	return demoPriceOrNull(DEMO_HEALING_ABUTMENT_PRICES_KOPECKS[brand]);
+	return readBrandPrice(DEMO_HEALING_ABUTMENT_PRICES_KOPECKS, brand);
 }
 
 export function getFallbackProstheticAbutmentPriceKopecks(brand: ImplantBrandKey): number | null {
-	return demoPriceOrNull(DEMO_PROSTHETIC_ABUTMENT_PRICES_KOPECKS[brand]);
+	return readBrandPrice(DEMO_PROSTHETIC_ABUTMENT_PRICES_KOPECKS, brand);
 }
 
 /** Целочисленные копейки из рублей (ROT-030: без float-умножений). */

@@ -150,6 +150,33 @@ const ROLE_SLIDE_DECKS: Readonly<Record<CanonicalOnboardingRoleKey, readonly Wel
 			summary: "Сверяйте приходы, списания по техкартам и акты расхождений перед закрытием месяца.",
 		}),
 	],
+	curator: [
+		slideFromArticle("odontogram_plans", {
+			id: "slide_curator_pipeline",
+			title: "Воронка и согласование планов",
+			summary: "Ведите пациентов по этапам от первой консультации до согласованного плана и фиксируйте следующий шаг.",
+		}),
+		slideFromArticle("odontogram_plans", {
+			id: "slide_curator_tiers",
+			title: "Сравнение трёх вариантов сметы",
+			summary: "Показывайте пациенту Эконом, Оптимум и Премиум со сроками и этапами, чтобы выбор был понятным.",
+		}),
+		slideFromArticle("schedule", {
+			id: "slide_curator_schedule",
+			title: "Координация записей и этапов",
+			summary: "Подбирайте удобные окна между этапами лечения и отмечайте подтверждение визитов заранее.",
+		}),
+		slideFromArticle("quick_start", {
+			id: "slide_curator_comms",
+			title: "Переписка, памятки и обращения",
+			summary: "Отправляйте сметы и напоминания, а заявки с сайта и звонков сразу переводите в расписание.",
+		}),
+		slideFromArticle("ai_copilot", {
+			id: "slide_curator_helper",
+			title: "Поиск пациентов и помощник",
+			summary: "Находите нужную карту через Ctrl+K и собирайте сводки по планам сопровождения с помощником.",
+		}),
+	],
 	marketer: [
 		slideFromArticle("schedule", {
 			title: "Входящие обращения и запись",

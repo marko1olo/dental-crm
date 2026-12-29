@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { setRuntimeDemoMode } from "../../../lib/demoMode";
 
 import {
 	CANONICAL_IMPLANT_CATALOG,
@@ -254,8 +255,19 @@ describe("Layer 2: Vatech Ez3D CBCT Implant Library & Clinical Safety Engine", (
 			assert.equal(ts3.apexDiameterMm, 2.8);
 			assert.equal(ts3.guidedKit.kitName, "Osstem OneGuide");
 			assert.equal(ts3.articleNumber, "TS3S40100");
-			assert.ok(Number.isInteger(ts3.priceKopecks), "Price must be integer kopecks");
-			assert.ok(ts3.priceKopecks > 0);
+			setRuntimeDemoMode(false);
+			try {
+				assert.equal(ts3.priceKopecks, null, "Prod Day-1 fixture price must be null");
+			} finally {
+				setRuntimeDemoMode(null);
+			}
+			setRuntimeDemoMode(true);
+			try {
+				assert.ok(Number.isInteger(ts3.priceKopecks), "Demo price must be integer kopecks");
+				assert.ok((ts3.priceKopecks ?? 0) > 0);
+			} finally {
+				setRuntimeDemoMode(null);
+			}
 		});
 
 		it("verifies Straumann fixtures (BLX TorcFit, BLT CrossFit NC/RC, Tissue Level SynOcta)", () => {
@@ -347,10 +359,23 @@ describe("Layer 2: Vatech Ez3D CBCT Implant Library & Clinical Safety Engine", (
 			assert.ok(ankylos.apexDiameterMm < 3.5);
 		});
 
-		it("verifies all prices are strict integer kopecks (Financial Invariant Mandate 8b)", () => {
-			for (const f of CANONICAL_IMPLANT_CATALOG) {
-				assert.ok(Number.isInteger(f.priceKopecks), `Fixture ${f.id} price ${f.priceKopecks} must be integer`);
-				assert.ok(f.priceKopecks > 0, `Fixture ${f.id} price must be > 0`);
+		it("verifies prices are null in prod and strict integer kopecks in demo mode (Mandates 8b, 8bi)", () => {
+			setRuntimeDemoMode(false);
+			try {
+				for (const f of CANONICAL_IMPLANT_CATALOG) {
+					assert.equal(f.priceKopecks, null, `Fixture ${f.id} price must be null in prod`);
+				}
+			} finally {
+				setRuntimeDemoMode(null);
+			}
+			setRuntimeDemoMode(true);
+			try {
+				for (const f of CANONICAL_IMPLANT_CATALOG) {
+					assert.ok(Number.isInteger(f.priceKopecks), `Fixture ${f.id} price ${String(f.priceKopecks)} must be integer`);
+					assert.ok((f.priceKopecks ?? 0) > 0, `Fixture ${f.id} price must be > 0`);
+				}
+			} finally {
+				setRuntimeDemoMode(null);
 			}
 		});
 

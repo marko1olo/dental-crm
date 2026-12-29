@@ -57,7 +57,9 @@ const MAPPED_CANONICAL_CATALOG: readonly VirtualImplantSpec[] = CANONICAL_IMPLAN
 	lengthMm: f.lengthMm,
 	platformDiameterMm: f.platformDiameterMm,
 	apexDiameterMm: f.apexDiameterMm,
-	priceKopecks: f.priceKopecks,
+	get priceKopecks(): number | null {
+		return f.priceKopecks;
+	},
 	articleNumber: f.articleNumber,
 }));
 
@@ -141,17 +143,16 @@ export const STANDARD_IMPLANT_CATALOG: readonly VirtualImplantSpec[] = RAW_STAND
 	const neutralBrandName = NEUTRAL_SYSTEM_LABEL_MAP.get(item.brand);
 	const neutralLineName = NEUTRAL_LINE_NAME_MAP[item.lineName] ?? item.lineName;
 	const lineDelta = CORE_FIXTURE_PRICE_DELTAS[item.id] ?? 0;
-	const fallbackNonCorePrice = item.priceKopecks;
 	return {
 		...item,
 		brandName: neutralBrandName ?? item.brandName,
 		lineName: neutralLineName,
 		get priceKopecks(): number | null {
 			const corePrice = getFallbackImplantFixturePriceKopecks(item.brand);
-			if (corePrice !== null) {
+			if (typeof corePrice === "number" && Number.isFinite(corePrice)) {
 				return corePrice + lineDelta;
 			}
-			return isDemoShowcaseMode() ? fallbackNonCorePrice : null;
+			return isDemoShowcaseMode() ? item.priceKopecks : null;
 		},
 	};
 });

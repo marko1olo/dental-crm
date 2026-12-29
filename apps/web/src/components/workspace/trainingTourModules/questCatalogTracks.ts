@@ -188,13 +188,24 @@ export function resolveQuestTrackForRole(
 		case "chief_doctor":
 			return "head_doctor";
 		case "accountant":
+		case "financier":
+		case "finance":
+		case "bookkeeper":
 			return "accountant";
 		case "curator":
 			return "curator";
 		case "marketer":
+		case "marketing":
+		case "smm":
 			return "marketer";
 		case "lab_technician":
+		case "dental_technician":
+		case "technician":
+		case "ztl":
 			return "lab_technician";
+		case "call_center":
+		case "call_center_operator":
+			return "reception_admin";
 		case "senior_nurse":
 			return "senior_nurse";
 		case "system_admin":

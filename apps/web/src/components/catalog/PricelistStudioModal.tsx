@@ -96,6 +96,7 @@ export const PricelistStudioModal: React.FC<PricelistStudioModalProps> = ({
 		handleInlinePriceSave,
 		handleToggleActive,
 		handleApplyQuickBundle,
+		handleLoadPresetCatalog,
 		handleExportCsv,
 		handleImportFileChange,
 		handlePrintA4,
@@ -353,6 +354,8 @@ export const PricelistStudioModal: React.FC<PricelistStudioModalProps> = ({
 								selectedIds={selectedIds}
 								onToggleSelectItem={handleToggleSelectItem}
 								onToggleSelectAll={handleToggleSelectAll}
+								totalCatalogCount={items.length}
+								onLoadPresetCatalog={handleLoadPresetCatalog}
 							/>
 						)}
 					</main>

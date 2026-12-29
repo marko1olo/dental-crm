@@ -9,6 +9,7 @@
  * - assistant (5 шагов): точный переход в журнал автоклавирования (#scanner?subTab=sterilization).
  * - owner (7 шагов): канонические subTab (#settings/prices, #settings/staff, #settings/backup).
  * - accountant (5 шагов): кассовые смены, возвраты, вычет 13%, отчёты, зарплаты и сверка склада.
+ * - curator (5 шагов): воронка планов лечения, 3 варианта сметы, координация записей, переписка и обращения (без кассы, P&L и удаления).
  * - marketer (5 шагов): обращения, кампании, приглашения на повторный приём и аналитика каналов.
  * - dental_technician (5 шагов): наряды лаборатории, этапы, файлы, коррекции и сдача в клинику.
  * - Каждый шаг связан с валидным targetView (buildAppViewHashUrl), articleId, хоткеем и targetSelector маячка.
@@ -24,6 +25,7 @@ export type CanonicalOnboardingRoleKey =
 	| "admin"
 	| "assistant"
 	| "accountant"
+	| "curator"
 	| "marketer"
 	| "dental_technician"
 	| "owner";
@@ -470,6 +472,59 @@ export const ROLE_ONBOARDING_TRACKS: Readonly<
 			},
 		],
 	},
+	curator: {
+		key: "curator",
+		roleLabel: "Куратор лечения",
+		headline: "Освоение программы для сопровождения пациентов",
+		steps: [
+			{
+				id: "curator_pipeline",
+				title: "Воронка планов лечения",
+				description: "Отслеживайте этапы согласования комплексных планов и отмечайте пациентов, которые ждут решения.",
+				targetView: "pipeline",
+				targetSelector: 'main',
+				beaconText: "Открывайте карточку плана прямо из воронки, чтобы уточнить статус и следующий контакт.",
+				articleId: "odontogram_plans",
+			},
+			{
+				id: "curator_present_plans",
+				title: "Картотека и три варианта сметы",
+				description: "Показывайте пациенту сравнение вариантов Эконом, Оптимум и Премиум со сроками и этапами из его карты.",
+				targetView: "patients",
+				targetSelector: 'main',
+				beaconText: "Откройте нужную карту пациента, чтобы сравнить три варианта лечения и обсудить план.",
+				articleId: "odontogram_plans",
+			},
+			{
+				id: "curator_schedule_coord",
+				title: "Координация записей и этапов",
+				description: "Подбирайте удобные окна между этапами лечения, переносите визиты и отмечайте подтверждение прихода.",
+				hotkey: "Space",
+				targetView: "schedule",
+				targetSelector: '[data-testid="schedule-view"], main',
+				beaconText: "Выберите свободное время для следующего этапа лечения и отметьте подтверждение визита.",
+				articleId: "schedule",
+			},
+			{
+				id: "curator_communications",
+				title: "Сообщения, памятки и напоминания",
+				description: "Отправляйте согласованную смету, памятки после приёма и напоминания в одном окне переписки.",
+				targetView: "communications",
+				targetSelector: 'main',
+				beaconText: "Вся история сообщений хранится рядом с картой пациента — договорённости не теряются.",
+				articleId: "quick_start",
+			},
+			{
+				id: "curator_leads_intake",
+				title: "Обращения и запись на консультацию",
+				description: "Разбирайте заявки с сайта и звонков, фиксируйте запрос пациента и переводите его в расписание.",
+				targetView: "leads",
+				targetSelector: 'main',
+				beaconText: "Отметьте источник обращения и сразу передайте пациента на первичную консультацию.",
+				articleId: "quick_start",
+			},
+		],
+	},
 	marketer: {
 		key: "marketer",
 		roleLabel: "Маркетолог",
@@ -609,10 +664,12 @@ export function resolveOnboardingRoleKey(
 		normalizedRole === "administrator" ||
 		normalizedRole === "senior_admin" ||
 		normalizedRole === "call_center" ||
-		normalizedRole === "call_center_operator" ||
-		normalizedRole === "curator"
+		normalizedRole === "call_center_operator"
 	) {
 		return "admin";
+	}
+	if (normalizedRole === "curator") {
+		return "curator";
 	}
 	if (normalizedRole === "assistant" || normalizedRole === "senior_nurse") {
 		return "assistant";

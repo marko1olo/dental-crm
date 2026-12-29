@@ -218,7 +218,9 @@ function buildActiveSurfaceSnapshot(
 				? surface.section
 				: "mode" in surface && typeof surface.mode === "string"
 					? surface.mode
-					: undefined;
+					: "initialDocType" in surface && typeof surface.initialDocType === "string"
+						? surface.initialDocType
+						: undefined;
 	const studyUid =
 		"studyId" in surface && typeof surface.studyId === "string"
 			? surface.studyId
@@ -229,20 +231,75 @@ function buildActiveSurfaceSnapshot(
 				  typeof surface.payload.studyId === "string"
 				? surface.payload.studyId
 				: undefined;
-	const entityId =
-		("invoiceId" in surface && typeof surface.invoiceId === "string" && surface.invoiceId) ||
-		("planId" in surface && typeof surface.planId === "string" && surface.planId) ||
-		("patientId" in surface && typeof surface.patientId === "string" && surface.patientId) ||
-		boundPatientId ||
+	const orderId =
+		"payload" in surface &&
+		surface.payload &&
+		typeof surface.payload === "object" &&
+		"orderId" in surface.payload &&
+		typeof surface.payload.orderId === "string" &&
+		surface.payload.orderId.trim()
+			? surface.payload.orderId.trim()
+			: "orderId" in surface && typeof surface.orderId === "string" && surface.orderId.trim()
+				? surface.orderId.trim()
+				: undefined;
+	const toothNumber =
+		"toothNumber" in surface &&
+		typeof surface.toothNumber === "number" &&
+		Number.isInteger(surface.toothNumber) &&
+		((surface.toothNumber >= 11 && surface.toothNumber <= 48) ||
+			(surface.toothNumber >= 51 && surface.toothNumber <= 85))
+			? String(surface.toothNumber)
+			: undefined;
+	const doctorId =
+		"detail" in surface &&
+		surface.detail &&
+		typeof surface.detail === "object" &&
+		"doctorId" in surface.detail &&
+		typeof surface.detail.doctorId === "string" &&
+		surface.detail.doctorId.trim()
+			? surface.detail.doctorId.trim()
+			: "doctorId" in surface && typeof surface.doctorId === "string" && surface.doctorId.trim()
+				? surface.doctorId.trim()
+				: undefined;
+	const invoiceId =
+		"invoiceId" in surface && typeof surface.invoiceId === "string" && surface.invoiceId.trim()
+			? surface.invoiceId.trim()
+			: undefined;
+	const planId =
+		"planId" in surface && typeof surface.planId === "string" && surface.planId.trim()
+			? surface.planId.trim()
+			: undefined;
+	const patientId =
+		("patientId" in surface && typeof surface.patientId === "string" && surface.patientId.trim()) ||
+		("payload" in surface &&
+			surface.payload &&
+			typeof surface.payload === "object" &&
+			"patientId" in surface.payload &&
+			typeof surface.payload.patientId === "string" &&
+			surface.payload.patientId.trim()) ||
+		boundPatientId?.trim() ||
 		undefined;
-	const entityType =
-		"invoiceId" in surface && typeof surface.invoiceId === "string"
-			? "invoice"
-			: "planId" in surface && typeof surface.planId === "string"
-				? "treatment_plan"
-				: entityId
-					? "patient"
-					: undefined;
+	let entityId: string | undefined;
+	let entityType: string | undefined;
+	if (invoiceId) {
+		entityId = invoiceId;
+		entityType = "invoice";
+	} else if (planId) {
+		entityId = planId;
+		entityType = "treatment_plan";
+	} else if (orderId) {
+		entityId = orderId;
+		entityType = "lab_order";
+	} else if (toothNumber) {
+		entityId = toothNumber;
+		entityType = "tooth";
+	} else if (doctorId) {
+		entityId = doctorId;
+		entityType = "doctor_payroll";
+	} else if (patientId) {
+		entityId = patientId;
+		entityType = "patient";
+	}
 	return {
 		studioKind: surface.kind,
 		...(subTab ? { subTab } : {}),

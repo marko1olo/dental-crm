@@ -60,6 +60,8 @@ export interface PricelistStudioTableViewProps {
 	readonly selectedIds?: ReadonlySet<string> | undefined;
 	readonly onToggleSelectItem?: ((itemId: string) => void) | undefined;
 	readonly onToggleSelectAll?: ((selectAll: boolean) => void) | undefined;
+	readonly totalCatalogCount?: number | undefined;
+	readonly onLoadPresetCatalog?: (() => void) | undefined;
 }
 
 const HighlightMatch: React.FC<{ readonly text: string; readonly query: string }> = ({
@@ -100,6 +102,8 @@ export const PricelistStudioTableView: React.FC<PricelistStudioTableViewProps> =
 	selectedIds,
 	onToggleSelectItem,
 	onToggleSelectAll,
+	totalCatalogCount,
+	onLoadPresetCatalog,
 }) => {
 	const allVisibleSelected = Boolean(
 		onToggleSelectAll && items.length > 0 && selectedIds && items.every((it) => selectedIds.has(it.id)),
@@ -301,11 +305,22 @@ export const PricelistStudioTableView: React.FC<PricelistStudioTableViewProps> =
 				overscan={6}
 				ariaLabel="Прейскурант услуг клиники"
 			emptyState={
-				<DenteEmptyState
-					icon={<Layers className="w-8 h-8" />}
-					title="Услуги не найдены"
-					description="Попробуйте изменить категорию или поисковый запрос"
-				/>
+				totalCatalogCount === 0 && !searchQuery.trim() && onLoadPresetCatalog ? (
+					<DenteEmptyState
+						icon={<Layers className="w-8 h-8" />}
+						testId="pricelist-empty-state"
+						title="Прайс-лист пуст"
+						description="Добавьте услуги вручную, импортируйте CSV или загрузите типовой прайс, чтобы сразу считать сметы."
+						actionLabel="Загрузить типовой прайс"
+						onAction={onLoadPresetCatalog}
+					/>
+				) : (
+					<DenteEmptyState
+						icon={<Layers className="w-8 h-8" />}
+						title="Услуги не найдены"
+						description="Попробуйте изменить категорию или поисковый запрос"
+					/>
+				)
 			}
 			renderMobileCard={(item) => {
 				const marginInfo = resolveServiceMarginDisplay(item.priceKopecks, item.costKopecks);

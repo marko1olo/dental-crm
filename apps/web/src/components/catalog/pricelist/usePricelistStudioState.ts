@@ -7,6 +7,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
+	CANONICAL_PRICELIST_PRESETS,
 	type PricelistCategoryKey,
 	type PricelistClinicalBundle,
 	type PricelistStudioItem,
@@ -31,6 +32,7 @@ import {
 	type ServiceBomDetails,
 } from "../../../services/pricelistApi";
 import { showToast as showGlobalToast } from "../../GlobalToast";
+import { countLabel } from "../../../lib/russianPlural";
 import { isDemoShowcaseMode } from "../../../utils/demoModeEngine";
 import { escapeCsvCell, kopecksToRubles, resolveClinicDisplayName, rublesToKopecks, type DentalSpecialty } from "@dental/shared";
 import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd, isValidIanaTimeZone } from "@dental/shared/time/clinicTime";
@@ -299,7 +301,7 @@ export function usePricelistStudioState({
 	useEffect(() => {
 		if (isOpen && (!initialItems || initialItems.length === 0)) {
 			fetchPricelistFromBackend().then((backendItems) => {
-				if (backendItems && backendItems.length > 0) {
+				if (backendItems) {
 					setItems(backendItems);
 				}
 			}).catch((err) => {
@@ -583,6 +585,29 @@ export function usePricelistStudioState({
 		if (onAddServiceToInvoice) onAddServiceToInvoice(newBundleItem);
 	};
 
+	const handleLoadPresetCatalog = () => {
+		const presets = [...CANONICAL_PRICELIST_PRESETS];
+		commitItemsUpdate(presets);
+		if (typeof window !== "undefined") {
+			batchSyncPricelistToBackend(presets)
+				.then((ok) => {
+					if (!ok) {
+						clientLogger.warn("[PricelistStudioModal] Preset batch sync returned unsuccessful status", undefined, {
+							module: "usePricelistStudioState",
+						});
+						showGlobalToast("Типовой прайс сохранён локально, сервер недоступен", "warning");
+					}
+				})
+				.catch((err) => {
+					clientLogger.warn("[PricelistStudioModal] Failed to batch sync preset catalog", err, {
+						module: "usePricelistStudioState",
+					});
+					showGlobalToast("Не удалось отправить типовой прайс на сервер", "warning");
+				});
+		}
+		showToast(`Загружен типовой прайс (${countLabel(presets.length, "позиция", "позиции", "позиций")})`);
+	};
+
 	const handleExportCsv = () => {
 		const rowLine = (cells: readonly (string | number | undefined | null)[]): string =>
 			cells.map((c) => escapeCsvCell(c)).join(";");
@@ -750,6 +775,7 @@ export function usePricelistStudioState({
 		handleInlinePriceSave,
 		handleToggleActive,
 		handleApplyQuickBundle,
+		handleLoadPresetCatalog,
 		handleExportCsv,
 		handleImportFileChange,
 		handlePrintA4,

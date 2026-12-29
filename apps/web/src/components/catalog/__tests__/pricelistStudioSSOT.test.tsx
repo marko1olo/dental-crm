@@ -34,6 +34,7 @@ import {
 import { PriceItemEditModal } from "../../settings/pricesTab/PriceItemEditModal";
 import { WorkspaceStudioOverlayHost } from "../../appLayout/WorkspaceStudioOverlayHost";
 import { resolveClinicRoute } from "../../../router/routeResolver";
+import { setRuntimeDemoMode } from "../../../lib/demoMode";
 
 describe("Канонический SSOT прейскуранта DENTE CRM", () => {
 	describe("1. Финансовая целочисленная математика (0 float-ошибок)", () => {
@@ -157,18 +158,36 @@ describe("Канонический SSOT прейскуранта DENTE CRM", () 
 			assert.equal(html, "");
 		});
 
-		it("рендерит прейскурант при isOpen=true со всеми позициями и категориями", () => {
-			const html = renderToString(
-				<PricelistStudioModal isOpen={true} onClose={() => {}} />,
-			);
-			assert.ok(html.includes("Прейскурант услуг"));
-			assert.ok(html.includes("Поиск по названию, коду или процедуре..."));
-			assert.ok(html.includes("Добавить услугу"));
-			assert.ok(html.includes("Все категории"));
-			assert.ok(html.includes("Печать A4"));
-			assert.ok(html.includes("Экспорт"));
-			assert.ok(html.includes("Лечение кариеса (световая пломба)"));
-			assert.ok(html.includes("Установка дентального имплантата (этап 1)"));
+		it("рендерит честное пустое состояние Дня 1 в боевом режиме и типовой пресет только в демо-режиме", () => {
+			setRuntimeDemoMode(false);
+			try {
+				const prodHtml = renderToString(
+					<PricelistStudioModal isOpen={true} onClose={() => {}} />,
+				);
+				assert.ok(prodHtml.includes("Прейскурант услуг"));
+				assert.ok(prodHtml.includes("Поиск по названию, коду или процедуре..."));
+				assert.ok(prodHtml.includes("Добавить услугу"));
+				assert.ok(prodHtml.includes("Все категории"));
+				assert.ok(prodHtml.includes("Печать A4"));
+				assert.ok(prodHtml.includes("Экспорт"));
+				assert.ok(prodHtml.includes("Прайс-лист пуст"));
+				assert.ok(prodHtml.includes("Загрузить типовой прайс"));
+				assert.equal(prodHtml.includes("Лечение кариеса (световая пломба)"), false);
+				assert.equal(prodHtml.includes("Установка дентального имплантата (этап 1)"), false);
+			} finally {
+				setRuntimeDemoMode(null);
+			}
+
+			setRuntimeDemoMode(true);
+			try {
+				const demoHtml = renderToString(
+					<PricelistStudioModal isOpen={true} onClose={() => {}} />,
+				);
+				assert.ok(demoHtml.includes("Лечение кариеса (световая пломба)"));
+				assert.ok(demoHtml.includes("Установка дентального имплантата (этап 1)"));
+			} finally {
+				setRuntimeDemoMode(null);
+			}
 		});
 
 		it("рендерит нативный Bottom Sheet формы добавления (Apple HIG, Мандат 8e)", () => {

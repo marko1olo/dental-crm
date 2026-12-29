@@ -8,6 +8,7 @@
 
 import { generateUuidV7, kopecksToRubles, rublesToKopecks } from "@dental/shared";
 import { isPlainRecord, unwrapApiEnvelope } from "../../../lib/apiResponseHandler";
+import { isDemoShowcaseMode } from "../../../lib/demoMode";
 import {
 	denteClinicalMutationHeaders,
 	denteClinicalReadHeaders,
@@ -66,13 +67,15 @@ export function loadStoredCanonicalPricelist(
 }
 
 /**
- * Загрузка сохраненного прейскуранта или возврат базового пресета
+ * Загрузка сохранённого прейскуранта. В боевом режиме при пустом хранилище возвращает []
+ * (пресеты подставляются строго в демо-режиме или по явному нажатию «Загрузить типовой прайс»).
  */
 export function loadCanonicalPricelist(
 	organizationId?: string | null,
 ): readonly PricelistStudioItem[] {
 	const stored = loadStoredCanonicalPricelist(organizationId);
-	return stored.length > 0 ? stored : CANONICAL_PRICELIST_PRESETS;
+	if (stored.length > 0) return stored;
+	return isDemoShowcaseMode() ? CANONICAL_PRICELIST_PRESETS : [];
 }
 
 /**
@@ -160,7 +163,9 @@ function parseRawBackendItem(raw: unknown): RawBackendPricelistItem | null {
 export async function fetchPricelistFromBackend(
 	headers?: Record<string, string>,
 ): Promise<readonly PricelistStudioItem[]> {
-	if (typeof window === "undefined") return CANONICAL_PRICELIST_PRESETS;
+	if (typeof window === "undefined") {
+		return isDemoShowcaseMode() ? CANONICAL_PRICELIST_PRESETS : [];
+	}
 	try {
 		const res = await fetch("/api/pricelist", {
 			method: "GET",
@@ -193,7 +198,7 @@ export async function fetchPricelistFromBackend(
 			if (parsedItem) rawItems.push(parsedItem);
 		}
 		if (rawItems.length === 0) {
-			return loadCanonicalPricelist();
+			return isDemoShowcaseMode() ? CANONICAL_PRICELIST_PRESETS : [];
 		}
 		const mapped: PricelistStudioItem[] = rawItems.map((item, idx) => {
 			const rawPrice = item.basePriceRub ?? item.priceRub ?? 0;
