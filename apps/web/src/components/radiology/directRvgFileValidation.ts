@@ -342,8 +342,8 @@ export function exportDirectRvgImageOrDicom({
 	if (canvas && canvas.width > 0 && canvas.height > 0) {
 		try {
 			dicomBytes = createDicomSecondaryCaptureFile(canvas, {
-				patientId: patientId || "PAT-001",
-				patientFullName: patientName || "UNKNOWN^PATIENT",
+				patientId: patientId?.trim() || "",
+				patientFullName: patientName?.trim() || "",
 				clinicName: "",
 				doctorFullName: doctorName?.trim() || "",
 				modality: "IO",

@@ -393,7 +393,7 @@ export async function renderClinicalExportBlob({
 	toothFdi = "",
 	modalityLabel = "IO-СЕНСОР (ВНУТРИРОТОВОЙ СЕНСОР)",
 	studyDate,
-	clinicName = "DENTE CLINIC • ЦЕНТР СТОМАТОЛОГИИ",
+	clinicName = "",
 }: ClinicalExportOptions): Promise<Blob | null> {
 	if (!rawImage || rawImage.width === 0 || rawImage.height === 0) return null;
 
@@ -437,12 +437,14 @@ export async function renderClinicalExportBlob({
 	const humanDate = formatHumanStudyDate(studyDate);
 	const pitchMicrons = (calibratedMmPerPx * 1000).toFixed(1);
 
+	const trimmedClinicName = clinicName.trim();
+	const headerOffset = trimmedClinicName ? 20 : 0;
 	ctx.save();
 	const stampPad = 14;
 	const stampX = 16;
 	const stampY = 16;
 	const stampW = Math.min(380, canvas.width - 32);
-	const stampH = 100;
+	const stampH = trimmedClinicName ? 100 : 82;
 
 	ctx.fillStyle = "rgba(2, 6, 23, 0.88)";
 	ctx.strokeStyle = "#334155";
@@ -452,10 +454,12 @@ export async function renderClinicalExportBlob({
 	ctx.fill();
 	ctx.stroke();
 
-	ctx.fillStyle = "#00C853";
-	ctx.font = "bold 13px sans-serif";
 	ctx.textBaseline = "top";
-	ctx.fillText(clinicName, stampX + stampPad, stampY + stampPad);
+	if (trimmedClinicName) {
+		ctx.fillStyle = "#00C853";
+		ctx.font = "bold 13px sans-serif";
+		ctx.fillText(trimmedClinicName, stampX + stampPad, stampY + stampPad);
+	}
 
 	const trimmedPatientName = patientName.trim();
 	const patientLine = [trimmedPatientName, formattedAge !== "—" ? formattedAge : ""]
@@ -469,7 +473,7 @@ export async function renderClinicalExportBlob({
 	ctx.fillText(
 		patientLine,
 		stampX + stampPad,
-		stampY + stampPad + 20,
+		stampY + stampPad + headerOffset,
 	);
 
 	ctx.fillStyle = "#94a3b8";
@@ -477,17 +481,17 @@ export async function renderClinicalExportBlob({
 	ctx.fillText(
 		`Д.Р.: ${formattedBirthDate} | Зуб FDI: ${toothLabel}`,
 		stampX + stampPad,
-		stampY + stampPad + 40,
+		stampY + stampPad + headerOffset + 20,
 	);
 	ctx.fillText(
 		`${humanDate} | ${modalityLabel}`,
 		stampX + stampPad,
-		stampY + stampPad + 56,
+		stampY + stampPad + headerOffset + 36,
 	);
 	ctx.fillText(
-		`Калибровка: ${pitchMicrons} µm/px (Vatech EzSensor)`,
+		`Калибровка: ${pitchMicrons} µm/px (Радиовизиограф)`,
 		stampX + stampPad,
-		stampY + stampPad + 72,
+		stampY + stampPad + headerOffset + 52,
 	);
 	ctx.restore();
 

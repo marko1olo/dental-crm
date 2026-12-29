@@ -13,7 +13,7 @@ import {
 	getCanonicalDentalSuppliers,
 	reconcileOverdraftOnReceipt,
 } from "../acceptanceWaybillsEngine.js";
-import { getInventoryClinicTodayYmd, shiftInventoryCalendarDay } from "../clinicDateHelpers.js";
+import { getInventoryClinicTodayYmd } from "../clinicDateHelpers.js";
 import type { InventoryItem } from "../useInventoryLogic.js";
 
 export function resolveExpressWaybillWarehouseName(
@@ -55,11 +55,11 @@ export function useExpressWaybillState(
 	const [expressSupplierId, setExpressSupplierId] = useState(
 		initialSuppliers[0]?.id || "",
 	);
-	const [expressWaybillNum, setExpressWaybillNum] = useState("ПРХ-2026/10-091");
+	const [expressWaybillNum, setExpressWaybillNum] = useState("");
 	const [expressDate, setExpressDate] = useState(() =>
 		getInventoryClinicTodayYmd(),
 	);
-	const [expressAmountRub, setExpressAmountRubState] = useState("45000");
+	const [expressAmountRub, setExpressAmountRubState] = useState("");
 	const [expressAmountError, setExpressAmountError] = useState<string | null>(null);
 	const inFlightRef = useRef(false);
 
@@ -100,8 +100,8 @@ export function useExpressWaybillState(
 				quantity: 1,
 				unitPriceKopecks,
 				vatRate: 0,
-				batchNumber: `LOT-${Date.now().toString().slice(-6)}`,
-				expirationDate: shiftInventoryCalendarDay(getInventoryClinicTodayYmd(), 365),
+				batchNumber: "",
+				expirationDate: "",
 			});
 
 			const items = [defaultItem];

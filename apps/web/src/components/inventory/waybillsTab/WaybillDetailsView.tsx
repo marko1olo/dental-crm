@@ -22,6 +22,8 @@ export const WaybillDetailsView: React.FC<WaybillDetailsViewProps> = ({
 	};
 
 	const isPosted = waybill.status === "posted";
+	const trimmedWaybillNumber = waybill.waybillNumber.trim();
+	const trimmedSupplierInn = waybill.supplier.inn.trim();
 
 	return (
 		<div
@@ -32,15 +34,18 @@ export const WaybillDetailsView: React.FC<WaybillDetailsViewProps> = ({
 				<div>
 					<div className="flex items-center gap-2">
 						<h4 className="text-sm font-semibold text-[var(--ink)]">
-							Накладная № {waybill.waybillNumber}
+							{trimmedWaybillNumber
+								? `Накладная № ${trimmedWaybillNumber}`
+								: "Без номера"}
 						</h4>
 						<DenteBadge tone={isPosted ? "success" : "warning"}>
 							{isPosted ? "Проведена" : "Черновик"}
 						</DenteBadge>
 					</div>
 					<p className="text-xs text-[var(--ink-muted)]">
-						Поставщик: <strong>{waybill.supplier.name}</strong> • ИНН{" "}
-						{waybill.supplier.inn} • Дата: {waybill.receiptDate}
+						Поставщик: <strong>{waybill.supplier.name}</strong>
+						{trimmedSupplierInn ? <> • ИНН {trimmedSupplierInn}</> : null} • Дата:{" "}
+						{waybill.receiptDate}
 					</p>
 				</div>
 

@@ -146,9 +146,9 @@ export function resolveWriteoffClinicLegalInfo(
 			kpp: meta.kpp,
 			addressRu: meta.address,
 			chiefDoctorFullName: "",
-			chiefDoctorPosition: "Главный врач",
+			chiefDoctorPosition: "",
 			headNurseFullName: "",
-			headNursePosition: "Главная медицинская сестра",
+			headNursePosition: "",
 		};
 	}
 	if (meta.isDemo) {
@@ -162,9 +162,9 @@ export function resolveWriteoffClinicLegalInfo(
 		kpp: "",
 		addressRu: "",
 		chiefDoctorFullName: "",
-		chiefDoctorPosition: "Главный врач",
+		chiefDoctorPosition: "",
 		headNurseFullName: "",
-		headNursePosition: "Главная медицинская сестра",
+		headNursePosition: "",
 	};
 }
 

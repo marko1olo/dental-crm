@@ -5,6 +5,7 @@
  */
 
 import { useCallback, useState } from "react";
+import { useAppStore } from "../../../store/appStore.js";
 import { applyRadiologyProtocolToForm043 } from "../radiologyProtocols.js";
 import { showToast } from "../../GlobalToast.js";
 import {
@@ -34,6 +35,26 @@ export interface UseRadiologyExportConsultationControllerProps {
 	readonly activeToothFdi?: string | number | undefined;
 	readonly onInsertProtocol?: ((note: string) => void) | undefined;
 	readonly onSaveSnapshot?: ((dataUrl: string) => void) | undefined;
+}
+
+export function buildConsiliumNoteItem(
+	text: string,
+	activeToothFdi?: string | number | undefined,
+	nowMs: number = Date.now(),
+): ConsultationNoteItem {
+	const trimmedTooth =
+		activeToothFdi !== undefined && String(activeToothFdi).trim() !== ""
+			? String(activeToothFdi).trim()
+			: undefined;
+	const authorName = useAppStore.getState().activeDoctorName?.trim() || "";
+	return {
+		id: `note-${nowMs}`,
+		authorRole: "surgeon",
+		authorName,
+		text: text.trim(),
+		timestamp: formatConsultationTimestamp(new Date(nowMs)),
+		...(trimmedTooth ? { targetTooth: trimmedTooth } : {}),
+	};
 }
 
 export function useRadiologyExportConsultationController({
@@ -113,18 +134,7 @@ export function useRadiologyExportConsultationController({
 	const handleAddNote = useCallback(
 		(text: string) => {
 			if (!text.trim()) return;
-			const trimmedTooth =
-				activeToothFdi !== undefined && String(activeToothFdi).trim() !== ""
-					? String(activeToothFdi).trim()
-					: undefined;
-			const newNote: ConsultationNoteItem = {
-				id: `note-${Date.now()}`,
-				authorRole: "surgeon",
-				authorName: "Д-р Романенко А. И.",
-				text: text.trim(),
-				timestamp: formatConsultationTimestamp(),
-				...(trimmedTooth ? { targetTooth: trimmedTooth } : {}),
-			};
+			const newNote = buildConsiliumNoteItem(text, activeToothFdi);
 			setNotes((prev) => [...prev, newNote]);
 			showToast("Заметка консилиума добавлена", "success");
 		},

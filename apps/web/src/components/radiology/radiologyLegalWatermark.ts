@@ -212,6 +212,7 @@ export function renderDoctorStampBadge(
 	cx: number,
 	cy: number,
 	doctor: LegalDoctorSignature,
+	clinicName?: string | undefined,
 ): void {
 	ctx.save();
 	const radius = 46;
@@ -247,7 +248,10 @@ export function renderDoctorStampBadge(
 	ctx.font = "7px sans-serif";
 	ctx.fillText(hasVerifiedSig ? "ПОДПИСАНО ВРАЧОМ" : "SHA-256 ЦЕЛОСТНОСТЬ", cx, cy + 6);
 	ctx.fillText(hasVerifiedSig ? "ПРОВЕРЕНО" : "БЕЗ ЭЦП", cx, cy + 18);
-	ctx.fillText("DENTE CLINIC", cx, cy + 28);
+	const trimmedClinicName = clinicName?.trim() || "";
+	if (trimmedClinicName) {
+		ctx.fillText(trimmedClinicName, cx, cy + 28);
+	}
 	ctx.restore();
 }
 
@@ -317,7 +321,7 @@ export function renderLegalWatermarkBanners(
 	);
 
 	// Штамп ЭЦП врача
-	renderDoctorStampBadge(ctx, width - 50, footerY + footerHeight / 2, doctor);
+	renderDoctorStampBadge(ctx, width - 50, footerY + footerHeight / 2, doctor, options.clinic?.clinicName);
 	ctx.restore();
 
 	// Отрисовка оверлеев измерений

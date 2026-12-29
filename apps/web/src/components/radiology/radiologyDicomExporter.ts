@@ -270,9 +270,10 @@ export function createDicomSecondaryCaptureFile(
 	const studyTimeStr = meta.studyTime || `${String(wall.hour).padStart(2, "0")}${String(wall.minute).padStart(2, "0")}${String(wall.second).padStart(2, "0")}`;
 
 	const isAnon = Boolean(meta.anonymize);
-	const patientNameLatin = isAnon ? "ANONYMIZED^PATIENT" : transliterateCyrillicToLatin(meta.patientFullName || "UNKNOWN^PATIENT");
-	const patientId = isAnon ? "ANON-0000" : (meta.patientId || "PATIENT-001");
+	const patientNameLatin = isAnon ? "ANONYMIZED^PATIENT" : transliterateCyrillicToLatin(meta.patientFullName?.trim() || "");
+	const patientId = isAnon ? "ANON-0000" : (meta.patientId?.trim() || "");
 	const doctorNameLatin = isAnon ? "" : transliterateCyrillicToLatin(meta.doctorFullName?.trim() || "");
+	const institutionName = isAnon ? "" : (meta.clinicName?.trim() || "");
 
 	builder.appendBytes(buildFileMetaInformationBlock(sopClassUid, sopUid));
 
@@ -285,7 +286,9 @@ export function createDicomSecondaryCaptureFile(
 	builder.appendString(0x0008, 0x0030, "TM", studyTimeStr);
 	builder.appendString(0x0008, 0x0060, "CS", meta.modality || "IO");
 	builder.appendString(0x0008, 0x0070, "LO", "DENTE DENTAL PACS");
-	builder.appendString(0x0008, 0x0080, "LO", isAnon ? "DENTE CLINIC" : (meta.clinicName || "DENTE CLINIC"));
+	if (institutionName) {
+		builder.appendString(0x0008, 0x0080, "LO", institutionName);
+	}
 	if (!isAnon && doctorNameLatin) {
 		builder.appendString(0x0008, 0x0090, "PN", doctorNameLatin);
 	}

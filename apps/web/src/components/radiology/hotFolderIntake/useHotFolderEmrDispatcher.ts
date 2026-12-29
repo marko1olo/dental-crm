@@ -73,10 +73,9 @@ export function useHotFolderEmrDispatcher({
 			effectiveDoseMsv: doseMicrosv / 1000,
 			imageUrl: activeItem.imageUrl,
 			doctorName,
-			doctorSpecialty: "Врач-стоматолог терапевт-эндодонтист",
+			doctorSpecialty: "",
 			clinicName: "",
 			status: "completed",
-			diagnosisIcd10: "K04.0",
 			diagnosticNotes: protocolNote,
 			metadata: {
 				kv: activeItem.metadata.kv,
