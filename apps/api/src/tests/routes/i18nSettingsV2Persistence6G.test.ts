@@ -491,4 +491,41 @@ describe("ROT-060 / I2-0: PG18 SettingsV2 localization persistence, DDL 0343 mir
 			await purgeFixtureOrganizations([ORG_OTHER_ID]);
 		}
 	});
+
+	test("6. Nullable finance.payroll.default_doctor_commission_percent defaults to null and persists null/25/0/null in PG18 without 23502", async () => {
+		const KEY = "finance.payroll.default_doctor_commission_percent";
+
+		const initialRes = await app.inject({
+			method: "GET",
+			url: `/api/settings/v2/resolved?keys=${KEY}`,
+			headers: bearerHeaders(ownerToken),
+		});
+		assert.equal(initialRes.statusCode, 200, initialRes.body);
+		const initialParsed = resolvedResponseSchema.parse(initialRes.json());
+		assert.equal(initialParsed.resolved[KEY]?.value, null);
+		assert.equal(initialParsed.resolved[KEY]?.effectiveScope, "default");
+
+		for (const nextValue of [25, 0, null] as const) {
+			const saveRes = await app.inject({
+				method: "PUT",
+				url: "/api/settings/v2/batch",
+				headers: bearerHeaders(ownerToken, crypto.randomUUID()),
+				payload: {
+					items: [{ scopeType: "org", key: KEY, value: nextValue }],
+					changeSource: "ui",
+				},
+			});
+			assert.equal(saveRes.statusCode, 200, `Save ${String(nextValue)} failed: ${saveRes.body}`);
+
+			const checkRes = await app.inject({
+				method: "GET",
+				url: `/api/settings/v2/resolved?keys=${KEY}`,
+				headers: bearerHeaders(ownerToken),
+			});
+			assert.equal(checkRes.statusCode, 200, checkRes.body);
+			const checkParsed = resolvedResponseSchema.parse(checkRes.json());
+			assert.equal(checkParsed.resolved[KEY]?.value, nextValue);
+			assert.equal(checkParsed.resolved[KEY]?.effectiveScope, "org");
+		}
+	});
 });

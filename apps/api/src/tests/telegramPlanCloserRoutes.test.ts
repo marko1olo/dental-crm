@@ -289,6 +289,55 @@ describe("Telegram Treatment Plan Closer: Routes, Webhooks & Leads Integration",
 			}
 		});
 
+		it("stores empty string instead of phantom '+7 000 000-00-00' when patient phone is missing", async () => {
+			assert.ok(isDbAvailable, "PostgreSQL 18 (127.0.0.1:5432) обязателен для проверки пустого телефона лида");
+			const createdLeadIds: string[] = [];
+			try {
+				await withFixtureTenant(TEST_ORG_ID, async (tx) => {
+					await tx
+						.update(patients)
+						.set({ phone: null })
+						.where(eq(patients.id, PATIENT_ID));
+				});
+
+				const instRes = await TelegramTreatmentPlanCloserService.createInstallmentLead({
+					planId: PLAN_ID,
+					monthsCount: 6,
+					organizationId: TEST_ORG_ID,
+				});
+				createdLeadIds.push(instRes.leadId);
+
+				const callRes = await TelegramTreatmentPlanCloserService.createCuratorCallRequest({
+					planId: PLAN_ID,
+					organizationId: TEST_ORG_ID,
+				});
+				createdLeadIds.push(callRes.leadId);
+
+				await withFixtureTenant(TEST_ORG_ID, async (tx) => {
+					for (const id of createdLeadIds) {
+						const [lead] = await tx
+							.select({ phone: crmLeads.phone })
+							.from(crmLeads)
+							.where(eq(crmLeads.id, id))
+							.limit(1);
+						assert.ok(lead);
+						assert.strictEqual(lead.phone, "");
+						assert.notStrictEqual(lead.phone, "+7 000 000-00-00");
+					}
+				});
+			} finally {
+				await withFixtureTenant(TEST_ORG_ID, async (tx) => {
+					await tx
+						.update(patients)
+						.set({ phone: "+7 999 111-22-33" })
+						.where(eq(patients.id, PATIENT_ID));
+					for (const id of createdLeadIds) {
+						await tx.delete(crmLeads).where(eq(crmLeads.id, id));
+					}
+				});
+			}
+		});
+
 		it("finds follow-up candidates that are >= 48 hours old and linked to Telegram", async () => {
 			const candidates = await TelegramTreatmentPlanCloserService.findFollowUpCandidates(TEST_ORG_ID, 48);
 

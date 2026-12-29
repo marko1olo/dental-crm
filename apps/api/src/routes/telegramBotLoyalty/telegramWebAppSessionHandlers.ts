@@ -1,14 +1,16 @@
-import { and, desc, eq, gte, isNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, isNull, sql } from "drizzle-orm";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
-import { shiftCalendarDay, todayDateKeyInTimeZone } from "@dental/shared";
+import { resolveValidIanaTimeZone, shiftCalendarDay, todayDateKeyInTimeZone } from "@dental/shared";
 import { z } from "zod";
 import { authTokenSecret } from "../../security/authSecret.js";
 import { definePublicRoute } from "../../core/routeFactories.js";
 import { withSavepoint, withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import {
 	appointments,
+	clinics,
 	denteTelegramBotConfigs,
 	denteTelegramChatLinks,
+	organizations,
 	patients,
 	portalOtpCodes,
 	users,
@@ -42,14 +44,18 @@ const webAppSlotsQuerySchema = z
 	})
 	.strict();
 
-async function resolveWebAppBotToken(
+async function resolveWebAppBotConfig(
 	organizationId: string,
 	resolveFallbackBotToken?: () => string | null,
-): Promise<string | null> {
+): Promise<{ botToken: string | null; clinicId: string | null }> {
+	let clinicId: string | null = null;
 	try {
 		const [botConfig] = await withTenantReadCtx(organizationId, async (tx) =>
 			tx
-				.select({ tokenSecretRef: denteTelegramBotConfigs.tokenSecretRef })
+				.select({
+					tokenSecretRef: denteTelegramBotConfigs.tokenSecretRef,
+					clinicId: denteTelegramBotConfigs.clinicId,
+				})
 				.from(denteTelegramBotConfigs)
 				.where(
 					and(
@@ -60,11 +66,12 @@ async function resolveWebAppBotToken(
 				.orderBy(desc(denteTelegramBotConfigs.updatedAt))
 				.limit(1),
 		);
+		clinicId = botConfig?.clinicId ?? null;
 		const dbToken = TelegramTokenVault.resolveOperationalToken(
 			botConfig?.tokenSecretRef,
 			organizationId,
 		);
-		if (dbToken) return dbToken;
+		if (dbToken) return { botToken: dbToken, clinicId };
 	} catch (err) {
 		if (!isDbConnectionError(err)) {
 			throw err;
@@ -72,8 +79,8 @@ async function resolveWebAppBotToken(
 	}
 
 	const envToken = process.env.TELEGRAM_BOT_TOKEN || process.env.DENTE_TELEGRAM_BOT_TOKEN;
-	if (envToken) return envToken;
-	return resolveFallbackBotToken?.() ?? null;
+	if (envToken) return { botToken: envToken, clinicId };
+	return { botToken: resolveFallbackBotToken?.() ?? null, clinicId };
 }
 
 async function authorizeWebAppPatientAction(
@@ -113,7 +120,7 @@ async function authorizeWebAppPatientAction(
 			return null;
 		}
 
-		const botToken = await resolveWebAppBotToken(
+		const { botToken } = await resolveWebAppBotConfig(
 			params.organizationId,
 			deps?.resolveFallbackBotToken,
 		);
@@ -250,7 +257,10 @@ export async function registerTelegramWebAppSessionRoutes(
 		}
 
 		const { initData, organizationId, patientId, phone, verificationCode } = parsed.data;
-		const botToken = await resolveWebAppBotToken(organizationId, deps?.resolveFallbackBotToken);
+		const { botToken, clinicId: botClinicId } = await resolveWebAppBotConfig(
+			organizationId,
+			deps?.resolveFallbackBotToken,
+		);
 
 		if (!botToken) {
 			return reply.status(503).send({
@@ -505,7 +515,7 @@ export async function registerTelegramWebAppSessionRoutes(
 						id: visits.id,
 						startTime: visits.createdAt,
 						status: visits.status,
-						doctorName: sql<string>`COALESCE(${users.fullName}, 'Лечащий врач')`,
+						doctorName: users.fullName,
 						doctorSpecialty: sql<string>`'Врач-стоматолог'`,
 						diagnosis: visits.diagnosis,
 					})
@@ -515,6 +525,51 @@ export async function registerTelegramWebAppSessionRoutes(
 					.where(and(eq(visits.organizationId, organizationId), eq(visits.patientId, targetPatient.id)))
 					.orderBy(sql`${visits.createdAt} DESC`)
 					.limit(10);
+
+				const [orgRow] = await tx
+					.select({
+						name: organizations.name,
+						legalAddress: organizations.legalAddress,
+					})
+					.from(organizations)
+					.where(eq(organizations.id, organizationId))
+					.limit(1);
+
+				let clinicRow:
+					| {
+							name: string;
+							address: string | null;
+							phone: string | null;
+							timezone: string;
+					  }
+					| undefined;
+				if (botClinicId) {
+					const [matchedClinic] = await tx
+						.select({
+							name: clinics.name,
+							address: clinics.address,
+							phone: clinics.phone,
+							timezone: clinics.timezone,
+						})
+						.from(clinics)
+						.where(and(eq(clinics.organizationId, organizationId), eq(clinics.id, botClinicId)))
+						.limit(1);
+					clinicRow = matchedClinic;
+				}
+				if (!clinicRow) {
+					const [primaryClinic] = await tx
+						.select({
+							name: clinics.name,
+							address: clinics.address,
+							phone: clinics.phone,
+							timezone: clinics.timezone,
+						})
+						.from(clinics)
+						.where(eq(clinics.organizationId, organizationId))
+						.orderBy(asc(clinics.createdAt), asc(clinics.id))
+						.limit(1);
+					clinicRow = primaryClinic;
+				}
 
 				const portalToken = signToken(
 					{
@@ -530,6 +585,12 @@ export async function registerTelegramWebAppSessionRoutes(
 					success: true,
 					authenticated: true,
 					token: portalToken,
+					clinic: {
+						name: clinicRow?.name?.trim() || orgRow?.name?.trim() || null,
+						phone: clinicRow?.phone?.trim() || null,
+						address: clinicRow?.address?.trim() || orgRow?.legalAddress?.trim() || null,
+						timezone: resolveValidIanaTimeZone(clinicRow?.timezone, DEFAULT_CLINIC_TIME_ZONE),
+					},
 					patient: {
 						id: targetPatient.id,
 						fullName: targetPatient.fullName,

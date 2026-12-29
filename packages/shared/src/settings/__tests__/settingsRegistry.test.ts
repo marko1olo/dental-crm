@@ -460,5 +460,16 @@ describe("Declarative Settings Registry (@dental/shared/settings)", () => {
 		assert.equal(getSettingDefinition("hardware.imaging.dicomweb_endpoint")?.defaultValue, "");
 		assert.equal(getSettingDefinition("hardware.imaging.pacs_host")?.defaultValue, "");
 		assert.equal(getSettingDefinition("hardware.imaging.pacs_ae_title")?.defaultValue, "");
+		const defaultCommission = getSettingDefinition("finance.payroll.default_doctor_commission_percent");
+		assert.ok(defaultCommission);
+		assert.equal(defaultCommission.defaultValue, null);
+		assert.equal(defaultCommission.schema.safeParse(null).success, true);
+		assert.equal(defaultCommission.schema.safeParse(0).success, true);
+		assert.equal(defaultCommission.schema.safeParse(25).success, true);
+		assert.equal(defaultCommission.schema.safeParse(100).success, true);
+		assert.equal(defaultCommission.schema.safeParse(-1).success, false);
+		assert.equal(defaultCommission.schema.safeParse(101).success, false);
+		assert.equal(defaultCommission.schema.safeParse(12.5).success, false);
+		assert.equal(defaultCommission.schema.safeParse("30").success, false);
 	});
 });

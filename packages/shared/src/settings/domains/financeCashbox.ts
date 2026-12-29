@@ -88,7 +88,7 @@ export const financeCashboxSettings: readonly SettingDefinition[] = [
 		titleRu: "Базовый процент оплаты врача от выручки",
 		descriptionRu: "Процент по умолчанию для новых врачей до настройки индивидуальных ставок.",
 		keywordsRu: ["зарплата", "процент врача", "ставка", "сдельщина", "выплата"],
-		schema: z.number().int().min(0).max(100), defaultValue: 30, allowedScopes: ["org", "branch"],
+		schema: z.number().int().min(0).max(100).nullable(), defaultValue: null, allowedScopes: ["org", "branch"],
 		tier: "guided", saveMode: "dirty_save_bar", minRole: "accountant",
 		readPermission: "payroll.read", writePermission: "settings.write",
 		hiddenInModes: ["solo_doctor"], exportableInBranchClone: true,

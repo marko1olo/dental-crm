@@ -242,6 +242,50 @@ describe("Wave S3-A: Поиск по синонимам и маршрутиза�
 		);
 	});
 
+	it("SettingsRegistryFieldList рендерит nullable finance.payroll.default_doctor_commission_percent без 'null' и сохраняет 0% и 25%", () => {
+		const qc = new QueryClient({
+			defaultOptions: { queries: { retry: false } },
+		});
+		const renderCommission = (overrideValue: number | null) =>
+			renderToStaticMarkup(
+				React.createElement(
+					QueryClientProvider,
+					{ client: qc },
+					React.createElement(SettingsRegistryFieldList, {
+						sectionId: "finance",
+						visibility: { role: "owner", clinicMode: "small_clinic" },
+						scopeType: "org",
+						highlightedKey: "finance.payroll.default_doctor_commission_percent",
+						getEffectiveEntry: (key) => ({
+							key,
+							value:
+								key === "finance.payroll.default_doctor_commission_percent"
+									? overrideValue
+									: (SETTINGS_BY_KEY.get(key)?.defaultValue ?? null),
+							effectiveScope: overrideValue === null ? "default" : "org",
+							effectiveScopeId: null,
+							valueVersion: 0,
+							updatedAt: null,
+						}),
+						onChangeValue: () => {},
+						onResetToInherited: () => {},
+					}),
+				),
+			);
+
+		const nullHtml = renderCommission(null);
+		assert.match(nullHtml, /type="number"[^>]*data-testid="setting-control-finance\.payroll\.default_doctor_commission_percent"/);
+		assert.equal(nullHtml.includes('value="null"'), false);
+		assert.equal(nullHtml.includes('value="30"'), false);
+		assert.equal(nullHtml.includes('placeholder="Не задан"'), true);
+
+		const zeroHtml = renderCommission(0);
+		assert.match(zeroHtml, /data-testid="setting-control-finance\.payroll\.default_doctor_commission_percent"[^>]*value="0"/);
+
+		const explicitHtml = renderCommission(25);
+		assert.match(explicitHtml, /data-testid="setting-control-finance\.payroll\.default_doctor_commission_percent"[^>]*value="25"/);
+	});
+
 	it("SettingsSearchBar рендерится с доступным input и без ошибок", () => {
 		const html = renderToStaticMarkup(
 			React.createElement(SettingsSearchBar, {

@@ -452,6 +452,9 @@ export async function applySettingsBatchUpdate(input: {
 				)
 				.limit(1);
 
+			const valueJsonToStore =
+				item.normalizedValue === null ? sql`'null'::jsonb` : item.normalizedValue;
+
 			await tx
 				.insert(clinicSettingsV2)
 				.values({
@@ -459,7 +462,7 @@ export async function applySettingsBatchUpdate(input: {
 					scopeType: item.scopeType,
 					scopeId: item.scopeId,
 					settingKey: item.key,
-					valueJson: item.normalizedValue,
+					valueJson: valueJsonToStore,
 					valueVersion: (existing?.valueVersion ?? 0) + 1,
 					updatedByUserId: input.actorUserId ?? null,
 					createdAt: now,
@@ -473,7 +476,7 @@ export async function applySettingsBatchUpdate(input: {
 						clinicSettingsV2.settingKey,
 					],
 					set: {
-						valueJson: item.normalizedValue,
+						valueJson: valueJsonToStore,
 						valueVersion: (existing?.valueVersion ?? 0) + 1,
 						updatedByUserId: input.actorUserId ?? null,
 						updatedAt: now,

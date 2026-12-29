@@ -60,6 +60,19 @@ function extractEnumOptions(schema: z.ZodTypeAny): readonly string[] | null {
 	return null;
 }
 
+function unwrapNumberSchema(schema: z.ZodTypeAny): {
+	readonly isNumber: boolean;
+	readonly isNullable: boolean;
+} {
+	if (schema instanceof z.ZodNumber) {
+		return { isNumber: true, isNullable: false };
+	}
+	if (schema instanceof z.ZodNullable && schema.unwrap() instanceof z.ZodNumber) {
+		return { isNumber: true, isNullable: true };
+	}
+	return { isNumber: false, isNullable: false };
+}
+
 export interface SettingsRegistryFieldListProps {
 	readonly sectionId: SettingsSectionId;
 	readonly visibility: SettingsVisibilityContext;
@@ -132,6 +145,7 @@ export const SettingsRegistryFieldList: React.FC<SettingsRegistryFieldListProps>
 		const entry = getEffectiveEntry(def.key);
 		const isHighlighted = highlightedKey === def.key;
 		const enumValues = extractEnumOptions(def.schema);
+		const numberSchemaMeta = unwrapNumberSchema(def.schema);
 		const isNumberLiteralEnum =
 			enumValues !== null &&
 			def.schema instanceof z.ZodUnion;
@@ -289,16 +303,30 @@ export const SettingsRegistryFieldList: React.FC<SettingsRegistryFieldListProps>
 									}))}
 								/>
 							)
-						) : def.schema instanceof z.ZodNumber ? (
+						) : numberSchemaMeta.isNumber ? (
 							<div className="w-full sm:w-40">
 								<DenteInput
 									type="number"
 									aria-label={def.titleRu}
 									data-testid={`setting-control-${def.key}`}
 									error={fieldErrors?.[def.key]}
-									value={String(typeof currentVal === "number" ? currentVal : def.defaultValue)}
+									placeholder={numberSchemaMeta.isNullable ? "Не задан" : undefined}
+									value={
+										typeof currentVal === "number"
+											? String(currentVal)
+											: typeof def.defaultValue === "number"
+												? String(def.defaultValue)
+												: ""
+									}
 									onChange={(e) => {
-										const parsed = Number(e.target.value);
+										const raw = e.target.value.trim();
+										if (raw === "") {
+											if (numberSchemaMeta.isNullable) {
+												onChangeValue(def.key, null);
+											}
+											return;
+										}
+										const parsed = Number(raw);
 										if (Number.isFinite(parsed)) {
 											onChangeValue(def.key, Math.trunc(parsed));
 										}

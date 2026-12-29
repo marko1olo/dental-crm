@@ -486,7 +486,7 @@ describe("Telegram WebApp Mini-App & Referral Retention Suite", () => {
 				assert.equal(defaultClinicProfile.legalName, "");
 				assert.equal(defaultClinicProfile.signatoryName, "");
 				assert.equal(defaultClinicProfile.inn, "");
-				assert.equal(getDefaultClinicProfile(false).legalName.includes("Иванова"), false);
+				assert.equal((getDefaultClinicProfile(false).legalName ?? "").includes("Иванова"), false);
 				assert.equal(getDefaultClinicProfile(true).legalName, "ИП Иванова М.С.");
 			} finally {
 				if (prevDemo === undefined) delete process.env.DENTE_DEMO_MODE;
@@ -1179,6 +1179,88 @@ describe("Telegram WebApp Mini-App & Referral Retention Suite", () => {
 			assert.equal(body.authenticated, true);
 			assert.ok(body.patient);
 			assert.equal(body.patient.id, REFERRER_PATIENT_ID);
+			assert.ok(body.clinic, "Session response must include clinic metadata");
+			assert.equal(body.clinic.name, "Клиника ДЕНТЕ Лояльность");
+			assert.equal(body.clinic.address, "ул. Стоматологов, 10");
+			assert.equal(body.clinic.phone, null);
+			assert.equal("inn" in body.clinic, false);
+			assert.equal("kpp" in body.clinic, false);
+			assert.equal("license" in body.clinic, false);
+		});
+
+		it("POST /api/telegram/webapp/session returns real clinic phone/address and null doctorName when past visit has no doctor", async () => {
+			assert.ok(isDbAvailable, "PostgreSQL 18 (127.0.0.1:5432) обязателен для проверки clinic/doctorName");
+			const VISIT_NO_DOC_ID = fixtureUuid("tg-referral-loyalty-test", 88);
+			const REAL_PHONE = "+7 (812) 555-01-42";
+			const REAL_ADDRESS = "Санкт-Петербург, Литейный пр., 15";
+			const authDate = Math.floor(Date.now() / 1000).toString();
+			const initData = makeInitDataString(
+				{
+					auth_date: authDate,
+					user: JSON.stringify({ id: 999111, first_name: "Иван" }),
+				},
+				BOT_TOKEN,
+			);
+
+			let origPhone: string | null = null;
+			let origAddress: string | null = null;
+			try {
+				await withFixtureTenant(TEST_ORG_ID, async (tx) => {
+					const [existingClinic] = await tx
+						.select({ phone: clinics.phone, address: clinics.address })
+						.from(clinics)
+						.where(eq(clinics.id, CLINIC_ID))
+						.limit(1);
+					origPhone = existingClinic?.phone ?? null;
+					origAddress = existingClinic?.address ?? null;
+
+					await tx
+						.update(clinics)
+						.set({ phone: REAL_PHONE, address: REAL_ADDRESS })
+						.where(eq(clinics.id, CLINIC_ID));
+
+					await tx
+						.insert(visits)
+						.values({
+							id: VISIT_NO_DOC_ID,
+							organizationId: TEST_ORG_ID,
+							patientId: REFERRER_PATIENT_ID,
+							appointmentId: null,
+							status: "signed",
+							diagnosis: "Осмотр без назначенного врача",
+						})
+						.onConflictDoNothing();
+				});
+
+				const resp = await app.inject({
+					method: "POST",
+					url: "/api/telegram/webapp/session",
+					payload: {
+						organizationId: TEST_ORG_ID,
+						patientId: REFERRER_PATIENT_ID,
+						initData,
+					},
+				});
+
+				assert.equal(resp.statusCode, 200);
+				const body = JSON.parse(resp.body);
+				assert.equal(body.clinic.name, "Клиника ДЕНТЕ Лояльность");
+				assert.equal(body.clinic.phone, REAL_PHONE);
+				assert.equal(body.clinic.address, REAL_ADDRESS);
+				assert.equal(typeof body.clinic.timezone, "string");
+				const targetVisit = body.pastVisits.find((v: { id: string }) => v.id === VISIT_NO_DOC_ID);
+				assert.ok(targetVisit, "Expected past visit without doctor to be returned");
+				assert.equal(targetVisit.doctorName, null);
+				assert.notEqual(targetVisit.doctorName, "Лечащий врач");
+			} finally {
+				await withFixtureTenant(TEST_ORG_ID, async (tx) => {
+					await tx.delete(visits).where(eq(visits.id, VISIT_NO_DOC_ID));
+					await tx
+						.update(clinics)
+						.set({ phone: origPhone, address: origAddress })
+						.where(eq(clinics.id, CLINIC_ID));
+				});
+			}
 		});
 
 		it("GET /api/telegram/loyalty/referral-link/:patientId returns link", async () => {
