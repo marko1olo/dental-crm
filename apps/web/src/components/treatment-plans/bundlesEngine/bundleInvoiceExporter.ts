@@ -13,7 +13,6 @@ import {
 	type CreateBundlePlanItemsOptions,
 	createBundlePlanItems,
 } from "./bundlePlanItemsBuilder";
-import { calculateBundlePrice } from "./bundlePriceCalculator";
 import { getClinicalBundleById } from "./bundleRegistry";
 
 export function createBundleInvoiceItems(
@@ -25,45 +24,30 @@ export function createBundleInvoiceItems(
 		throw new Error(`[treatmentPlanBundlesEngine] Пакет не найден: ${bundleId}`);
 	}
 
-	const { toothNumber, selectedItemIds, customPriceMap } = options;
-	const effectiveTooth = bundle.requiresTooth
-		? toothNumber && toothNumber > 0
-			? toothNumber
-			: bundle.defaultTooth
-		: undefined;
-
-	const breakdown = calculateBundlePrice(bundleId, selectedItemIds);
+	const planItems = createBundlePlanItems(bundleId, options);
 	const now = Date.now();
+	const mappedCategory: InvoiceServiceItem["category"] =
+		bundle.category === "therapy"
+			? "therapy"
+			: bundle.category === "surgery"
+				? "surgery"
+				: bundle.category === "hygiene"
+					? "hygiene"
+					: "orthopedics";
 
-	return breakdown.selectedItems.map((item, idx) => {
-		const customPrice = customPriceMap?.[item.id];
-		const priceRub =
-			typeof customPrice === "number"
-				? Math.max(0, customPrice)
-				: item.defaultPriceRub;
-
-		const toothPrefix = effectiveTooth ? `[Зуб ${effectiveTooth}] ` : "";
-
-		const mappedCategory: InvoiceServiceItem["category"] =
-			bundle.category === "therapy"
-				? "therapy"
-				: bundle.category === "surgery"
-					? "surgery"
-					: bundle.category === "hygiene"
-						? "hygiene"
-						: "orthopedics";
-
-		return {
-			id: `inv-item-${bundle.id}-${effectiveTooth ?? "0"}-${now}-${idx + 1}`,
-			name: `${toothPrefix}${item.name}`,
-			code804n: item.code804n,
-			toothNumber: effectiveTooth,
-			quantity: 1,
-			priceRub,
-			discountRub: 0,
-			category: mappedCategory,
-		};
-	});
+	return planItems.map((item, idx) => ({
+		id: `inv-item-${bundle.id}-${item.toothNumber ?? "0"}-${now}-${idx + 1}`,
+		name: item.name,
+		code804n: item.code804n,
+		toothNumber: item.toothNumber,
+		quantity: item.quantity,
+		priceRub: item.priceRub,
+		discountRub: item.discountRub,
+		category: mappedCategory,
+		fromCatalog: item.fromCatalog,
+		isDraft: item.isDraft,
+		requiresManualPricing: item.requiresManualPricing,
+	}));
 }
 
 export interface CreateBundleInvoiceExportOptions extends CreateBundlePlanItemsOptions {

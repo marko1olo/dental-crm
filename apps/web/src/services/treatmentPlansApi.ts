@@ -404,6 +404,7 @@ const appliedClinicalBundleItemSchema = z
 	.object({
 		id: z.string(),
 		bundleId: z.string().optional(),
+		priceId: z.string().optional(),
 		serviceCode: z.string(),
 		code804n: z.string().optional(),
 		name: z.string(),
@@ -420,6 +421,17 @@ const appliedClinicalBundleItemSchema = z
 		stageKind: z.string().optional(),
 		materials: z.string().optional(),
 		clinicalRationale: z.string().optional(),
+		fromCatalog: z.boolean().optional(),
+		isDraft: z.boolean().optional(),
+		requiresManualPricing: z.boolean().optional(),
+	})
+	.passthrough();
+
+const unresolvedClinicalBundleServiceSchema = z
+	.object({
+		serviceCode: z.string(),
+		code804n: z.string().optional(),
+		name: z.string(),
 	})
 	.passthrough();
 
@@ -433,6 +445,9 @@ const applyClinicalBundleResponseSchema = z
 		totalRub: z.number().optional(),
 		itemsCount: z.number(),
 		items: z.array(appliedClinicalBundleItemSchema),
+		requiresManualPricing: z.boolean().optional(),
+		unresolvedServices: z.array(unresolvedClinicalBundleServiceSchema).optional(),
+		messageRu: z.string().optional(),
 	})
 	.passthrough();
 

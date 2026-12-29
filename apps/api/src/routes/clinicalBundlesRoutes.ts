@@ -7,16 +7,19 @@
  */
 
 import { randomUUID } from "node:crypto";
-import { kopecksToNumericString, kopecksToRubles } from "@dental/shared";
-import { and, eq, sql } from "drizzle-orm";
+import { isDemoOrganizationId, kopecksToNumericString, kopecksToRubles } from "@dental/shared";
+import { and, asc, eq, inArray, or, sql, type SQL } from "drizzle-orm";
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 import { defineTenantMutation, type VerifiedPrincipal } from "../core/routeFactories.js";
+import type { TenantDb } from "../db/rls.js";
 import {
+	serviceCatalogItems,
 	treatmentPlanItemsNew,
 	treatmentPlans,
 	users,
 } from "../db/schema.js";
+import { isDemoShowcaseMode } from "../security/bypass.js";
 import { evaluateClinicalAccess } from "../security/medicalSecrecyWarden.js";
 
 import {
@@ -27,6 +30,149 @@ import {
 
 export type { ApiBundleItemTemplate, ApiClinicalBundle };
 export { CANONICAL_CLINICAL_BUNDLES };
+
+const DAY1_BUNDLE_UNRESOLVED_ALL_MESSAGE =
+	"Позиции пакета добавлены без цен — укажите их в прейскуранте или прямо в плане лечения.";
+const DAY1_BUNDLE_UNRESOLVED_PARTIAL_MESSAGE =
+	"Часть позиций пакета добавлена без цен — укажите их в прейскуранте или прямо в плане лечения.";
+
+export interface BundleCatalogPriceRow {
+	readonly id: string;
+	readonly code: string;
+	readonly order804nCode: string | null;
+	readonly title: string;
+	readonly priceKopecks: bigint;
+}
+
+export interface BundleCatalogLookup {
+	readonly byCode: ReadonlyMap<string, BundleCatalogPriceRow>;
+	readonly byOrder804n: ReadonlyMap<string, BundleCatalogPriceRow>;
+	readonly byTitle: ReadonlyMap<string, BundleCatalogPriceRow>;
+}
+
+const normalizeCodeKey = (raw: string | null | undefined): string =>
+	typeof raw === "string" ? raw.trim().toUpperCase() : "";
+
+const normalizeTitleKey = (raw: string | null | undefined): string =>
+	typeof raw === "string" ? raw.trim().toLowerCase().replace(/ё/g, "е") : "";
+
+function buildBundleCatalogLookup(rows: readonly BundleCatalogPriceRow[]): BundleCatalogLookup {
+	const byCode = new Map<string, BundleCatalogPriceRow>();
+	const byOrder804n = new Map<string, BundleCatalogPriceRow>();
+	const byTitle = new Map<string, BundleCatalogPriceRow>();
+	for (const row of rows) {
+		if (row.priceKopecks <= 0n) continue;
+		const codeKey = normalizeCodeKey(row.code);
+		if (codeKey && !byCode.has(codeKey)) byCode.set(codeKey, row);
+		const orderKey = normalizeCodeKey(row.order804nCode);
+		if (orderKey && !byOrder804n.has(orderKey)) byOrder804n.set(orderKey, row);
+		const titleKey = normalizeTitleKey(row.title);
+		if (titleKey && !byTitle.has(titleKey)) byTitle.set(titleKey, row);
+	}
+	return { byCode, byOrder804n, byTitle };
+}
+
+export function resolveBundleItemPricing(
+	item: ApiBundleItemTemplate,
+	lookup: BundleCatalogLookup,
+	isDemo: boolean,
+): {
+	readonly priceId: string;
+	readonly priceKopecks: bigint;
+	readonly fromCatalog: boolean;
+	readonly isDraft: boolean;
+	readonly requiresManualPricing: boolean;
+} {
+	const serviceCodeKey = normalizeCodeKey(item.serviceCode);
+	const code804nKey = normalizeCodeKey(item.code804n);
+	const titleKey = normalizeTitleKey(item.name);
+
+	const matched =
+		(serviceCodeKey ? lookup.byCode.get(serviceCodeKey) : undefined) ??
+		(code804nKey ? lookup.byCode.get(code804nKey) : undefined) ??
+		(code804nKey ? lookup.byOrder804n.get(code804nKey) : undefined) ??
+		(serviceCodeKey ? lookup.byOrder804n.get(serviceCodeKey) : undefined) ??
+		(titleKey ? lookup.byTitle.get(titleKey) : undefined);
+
+	if (matched && matched.priceKopecks > 0n) {
+		return {
+			priceId: matched.id,
+			priceKopecks: matched.priceKopecks,
+			fromCatalog: true,
+			isDraft: false,
+			requiresManualPricing: false,
+		};
+	}
+
+	if (isDemo) {
+		return {
+			priceId: item.serviceCode,
+			priceKopecks: BigInt(Math.round(item.defaultPriceKopecks)),
+			fromCatalog: false,
+			isDraft: false,
+			requiresManualPricing: false,
+		};
+	}
+
+	return {
+		priceId: item.serviceCode,
+		priceKopecks: 0n,
+		fromCatalog: false,
+		isDraft: true,
+		requiresManualPricing: true,
+	};
+}
+
+async function loadCatalogMatchesForBundle(
+	tx: TenantDb,
+	organizationId: string,
+	selectedItems: readonly ApiBundleItemTemplate[],
+): Promise<BundleCatalogLookup> {
+	const codeKeys = Array.from(
+		new Set(
+			selectedItems
+				.flatMap((it) => [normalizeCodeKey(it.serviceCode), normalizeCodeKey(it.code804n)])
+				.filter((k) => k.length > 0),
+		),
+	);
+	const titleKeys = Array.from(
+		new Set(selectedItems.map((it) => normalizeTitleKey(it.name)).filter((t) => t.length > 0)),
+	);
+
+	const orConditions: SQL<unknown>[] = [];
+	if (codeKeys.length > 0) {
+		orConditions.push(inArray(sql`upper(btrim(${serviceCatalogItems.code}))`, codeKeys));
+		orConditions.push(inArray(sql`upper(btrim(${serviceCatalogItems.order804nCode}))`, codeKeys));
+	}
+	if (titleKeys.length > 0) {
+		orConditions.push(
+			inArray(sql`lower(replace(btrim(${serviceCatalogItems.title}), 'ё', 'е'))`, titleKeys),
+		);
+	}
+	if (orConditions.length === 0) {
+		return { byCode: new Map(), byOrder804n: new Map(), byTitle: new Map() };
+	}
+
+	const rows = await tx
+		.select({
+			id: serviceCatalogItems.id,
+			code: serviceCatalogItems.code,
+			order804nCode: serviceCatalogItems.order804nCode,
+			title: serviceCatalogItems.title,
+			priceKopecks: serviceCatalogItems.priceKopecks,
+		})
+		.from(serviceCatalogItems)
+		.where(
+			and(
+				eq(serviceCatalogItems.organizationId, organizationId),
+				eq(serviceCatalogItems.isActive, true),
+				or(...orConditions),
+			),
+		)
+		.orderBy(asc(serviceCatalogItems.code), asc(serviceCatalogItems.id));
+
+	return buildBundleCatalogLookup(rows);
+}
 
 const applyBundleBodySchema = z
 	.object({
@@ -107,22 +253,45 @@ export const clinicalBundlesRoutes: FastifyPluginAsync = async (server) => {
 					};
 				}
 
-				let totalKopecks = 0;
+				const isDemo = isDemoShowcaseMode() && isDemoOrganizationId(principal.organizationId);
+				const catalogLookup = await loadCatalogMatchesForBundle(
+					tx,
+					principal.organizationId,
+					selectedItems,
+				);
+
+				let totalKopecksBigInt = 0n;
+				const unresolvedServices: Array<{
+					serviceCode: string;
+					code804n: string;
+					name: string;
+				}> = [];
 				const constructedItems = selectedItems.map((it) => {
-					const itemKopecks = Math.round(it.defaultPriceKopecks);
-					totalKopecks += itemKopecks;
+					const resolvedPricing = resolveBundleItemPricing(it, catalogLookup, isDemo);
+					totalKopecksBigInt += resolvedPricing.priceKopecks;
+					const itemKopecks = Number(resolvedPricing.priceKopecks);
 					const toothPrefix = effectiveTooth ? `[Зуб ${effectiveTooth}] ` : "";
-					const itemRub = kopecksToRubles(itemKopecks);
+					const itemRub = kopecksToRubles(resolvedPricing.priceKopecks);
+					const code804n = it.code804n || it.serviceCode;
+					if (resolvedPricing.requiresManualPricing) {
+						unresolvedServices.push({
+							serviceCode: it.serviceCode,
+							code804n,
+							name: it.name,
+						});
+					}
 					return {
 						id: randomUUID(),
 						bundleId: targetBundle.id,
+						priceId: resolvedPricing.priceId,
 						serviceCode: it.serviceCode,
-						code804n: it.code804n || it.serviceCode,
+						code804n,
 						name: `${toothPrefix}${it.name}`,
 						category: it.category,
 						toothNumber: effectiveTooth ?? null,
 						priceKopecks: itemKopecks,
 						unitPriceKopecks: itemKopecks,
+						priceKopecksBigInt: resolvedPricing.priceKopecks,
 						discountKopecks: 0,
 						priceRub: itemRub,
 						unitPriceRub: itemRub,
@@ -132,9 +301,13 @@ export const clinicalBundlesRoutes: FastifyPluginAsync = async (server) => {
 						stageKind: targetBundle.stageKind,
 						materials: it.materials,
 						clinicalRationale: it.clinicalRationale,
+						fromCatalog: resolvedPricing.fromCatalog,
+						isDraft: resolvedPricing.isDraft,
+						requiresManualPricing: resolvedPricing.requiresManualPricing,
 					};
 				});
-				const totalRub = kopecksToRubles(totalKopecks);
+				const totalKopecks = Number(totalKopecksBigInt);
+				const totalRub = kopecksToRubles(totalKopecksBigInt);
 
 				const targetPlanId = data.planId;
 				if (targetPlanId) {
@@ -191,11 +364,11 @@ export const clinicalBundlesRoutes: FastifyPluginAsync = async (server) => {
 							organizationId: principal.organizationId,
 							planId: targetPlanId,
 							toothNumber: item.toothNumber,
-							priceId: item.serviceCode,
+							priceId: item.priceId,
 							name: item.name,
 							quantity: item.quantity,
-							price: kopecksToNumericString(item.priceKopecks),
-							priceKopecks: BigInt(item.priceKopecks),
+							price: kopecksToNumericString(item.priceKopecksBigInt),
+							priceKopecks: item.priceKopecksBigInt,
 							discount: kopecksToNumericString(0),
 							discountKopecks: 0n,
 							commissionKopecks: 0n,
@@ -220,7 +393,7 @@ export const clinicalBundlesRoutes: FastifyPluginAsync = async (server) => {
 						);
 					let recalculatedPlanTotalKop = 0n;
 					for (const pi of allPlanItems) {
-						const qty = BigInt(Math.max(1, Math.trunc(Number(pi.quantity) || 1)));
+						const qty = BigInt(pi.quantity > 0 ? Math.trunc(pi.quantity) : 1);
 						const lineGross = (pi.priceKopecks ?? 0n) * qty;
 						const lineDisc = pi.discountKopecks ?? 0n;
 						recalculatedPlanTotalKop += lineGross > lineDisc ? lineGross - lineDisc : 0n;
@@ -241,6 +414,10 @@ export const clinicalBundlesRoutes: FastifyPluginAsync = async (server) => {
 						);
 				}
 
+				const hasUnresolvedServices = unresolvedServices.length > 0;
+				const responseItems = constructedItems.map(
+					({ priceKopecksBigInt: _dropBigInt, ...rest }) => rest,
+				);
 				return {
 					success: true,
 					bundleId: targetBundle.id,
@@ -248,8 +425,18 @@ export const clinicalBundlesRoutes: FastifyPluginAsync = async (server) => {
 					toothNumber: effectiveTooth ?? null,
 					totalKopecks,
 					totalRub,
-					itemsCount: constructedItems.length,
-					items: constructedItems,
+					itemsCount: responseItems.length,
+					items: responseItems,
+					requiresManualPricing: hasUnresolvedServices,
+					unresolvedServices,
+					...(hasUnresolvedServices
+						? {
+								messageRu:
+									unresolvedServices.length === responseItems.length
+										? DAY1_BUNDLE_UNRESOLVED_ALL_MESSAGE
+										: DAY1_BUNDLE_UNRESOLVED_PARTIAL_MESSAGE,
+							}
+						: {}),
 				};
 			},
 		});

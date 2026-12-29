@@ -141,6 +141,14 @@ describe("Batch23: Branch surgery writeoff, BOM SSOT metrics, Emergency card, Sa
 		assert.equal(corruptMetrics.isDeficit, false);
 		assert.equal(corruptMetrics.isLow, false);
 
+		const hasNonHoverBadgeBg = (html: string, token: "--bad-bg" | "--warn-bg"): boolean =>
+			new RegExp(`(?<!hover:)bg-\\[var\\(${token}\\)\\]`).test(html);
+		assert.equal(
+			hasNonHoverBadgeBg(zeroRowHtml, "--bad-bg"),
+			true,
+			"explicit 0 stock with qty 0.5 must render danger deficit badge (distinguished from destructive-ghost hover)",
+		);
+
 		const corruptRowHtml = renderToStaticMarkup(
 			<table>
 				<tbody>
@@ -149,9 +157,21 @@ describe("Batch23: Branch surgery writeoff, BOM SSOT metrics, Emergency card, Sa
 			</table>,
 		);
 		assert.ok(corruptRowHtml.includes(">—<"), "corrupt row must render em-dash placeholder");
+		assert.ok(
+			corruptRowHtml.includes("bg-[var(--paper-soft)] text-[var(--ink-2)] border-[var(--line)]"),
+			"corrupt row stock must render neutral badge",
+		);
 		assert.equal(corruptRowHtml.includes("0,00"), false, "corrupt unit/line cost must not render 0,00");
-		assert.equal(corruptRowHtml.includes("--bad-bg"), false, "corrupt stock must not render danger deficit badge");
-		assert.equal(corruptRowHtml.includes("--warn-bg"), false, "corrupt stock must not render warning badge");
+		assert.equal(
+			hasNonHoverBadgeBg(corruptRowHtml, "--bad-bg"),
+			false,
+			"corrupt stock must not render danger deficit badge",
+		);
+		assert.equal(
+			hasNonHoverBadgeBg(corruptRowHtml, "--warn-bg"),
+			false,
+			"corrupt stock must not render warning badge",
+		);
 
 		const corruptCardHtml = renderToStaticMarkup(
 			<MaterialBomServiceCard
@@ -171,8 +191,20 @@ describe("Batch23: Branch surgery writeoff, BOM SSOT metrics, Emergency card, Sa
 			/>,
 		);
 		assert.ok(corruptCardHtml.includes(">—<"), "corrupt card must render em-dash placeholder");
-		assert.equal(corruptCardHtml.includes("--bad-bg"), false, "corrupt card must not render false deficit badge");
-		assert.equal(corruptCardHtml.includes("--warn-bg"), false, "corrupt card must not render false warning badge");
+		assert.ok(
+			corruptCardHtml.includes("bg-[var(--paper-soft)] text-[var(--ink-2)] border-[var(--line)]"),
+			"corrupt card stock must render neutral badge",
+		);
+		assert.equal(
+			hasNonHoverBadgeBg(corruptCardHtml, "--bad-bg"),
+			false,
+			"corrupt card must not render false deficit badge",
+		);
+		assert.equal(
+			hasNonHoverBadgeBg(corruptCardHtml, "--warn-bg"),
+			false,
+			"corrupt card must not render false warning badge",
+		);
 	});
 
 	it("3. PatientEmergencyIntakeCard renders sentence-case Активен badge and Lucide Zap icon without emoji", () => {

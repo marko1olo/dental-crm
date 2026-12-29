@@ -1205,6 +1205,7 @@ export function useStudioPlanLifecycle({
 
 			let serverItems: TreatmentPlanItem[] | null = null;
 			let resolvedTitle = bundle.title;
+			let serverUnresolvedMessage: string | null = null;
 			const validPlanId =
 				currentPlanId && PLAN_UUID_REGEX.test(currentPlanId) ? currentPlanId : null;
 			const validPatientId =
@@ -1219,6 +1220,12 @@ export function useStudioPlanLifecycle({
 						...(validPlanId ? { planId: validPlanId } : {}),
 					});
 					resolvedTitle = applied.bundleTitle || bundle.title;
+					if (
+						(applied.requiresManualPricing || (applied.unresolvedServices?.length ?? 0) > 0) &&
+						applied.messageRu?.trim()
+					) {
+						serverUnresolvedMessage = applied.messageRu.trim();
+					}
 					serverItems = applied.items.map((it, idx) => {
 						const priceRub = kopecksToRubles(it.priceKopecks);
 						const unitPriceRub =
@@ -1233,7 +1240,7 @@ export function useStudioPlanLifecycle({
 							) ?? bundle.items[idx];
 						return {
 							id: it.id,
-							priceId: it.serviceCode || it.code804n,
+							priceId: it.priceId ?? (it.serviceCode || it.code804n),
 							name: it.name,
 							category: it.category || "Общие",
 							code804n: it.code804n || it.serviceCode,
@@ -1249,6 +1256,11 @@ export function useStudioPlanLifecycle({
 							stageKind: "stage_custom",
 							toothNumber: it.toothNumber ?? toothNumber,
 							...(matchedBundleItem?.materials ? { materials: matchedBundleItem.materials } : {}),
+							...(it.fromCatalog !== undefined ? { fromCatalog: it.fromCatalog } : {}),
+							...(it.isDraft !== undefined ? { isDraft: it.isDraft } : {}),
+							...(it.requiresManualPricing !== undefined
+								? { requiresManualPricing: it.requiresManualPricing }
+								: {}),
 							isCompleted: false,
 						};
 					});
@@ -1285,13 +1297,16 @@ export function useStudioPlanLifecycle({
 					category: it.category || "Общие",
 					code804n: it.code804n || "",
 					serviceCode: it.serviceCode || it.code804n || "",
-					priceRub: it.priceRub ?? it.defaultPriceRub ?? 0,
-					unitPriceRub: it.unitPriceRub ?? it.defaultPriceRub ?? 0,
+					priceRub: isDemo ? (it.priceRub ?? it.defaultPriceRub ?? 0) : 0,
+					unitPriceRub: isDemo ? (it.unitPriceRub ?? it.defaultPriceRub ?? 0) : 0,
 					discountRub: 0,
 					quantity: 1,
 					stageKind: "stage_custom",
 					toothNumber: toothNumber || it.toothNumber,
 					...(it.materials ? { materials: it.materials } : {}),
+					fromCatalog: false,
+					isDraft: !isDemo,
+					requiresManualPricing: !isDemo,
 					isCompleted: false,
 				}));
 
@@ -1325,9 +1340,9 @@ export function useStudioPlanLifecycle({
 				return [...prevStages, newStage];
 			});
 			setActiveTab("tiers");
-			const addedNotice = formatBundleAddedNotice(displayTitle);
+			const addedNotice = serverUnresolvedMessage ?? formatBundleAddedNotice(displayTitle);
 			setApprovedSuccessMessage(addedNotice);
-			showToast(addedNotice, "success", 3000);
+			showToast(addedNotice, serverUnresolvedMessage ? "info" : "success", serverUnresolvedMessage ? 4500 : 3000);
 		},
 		[currentPlanId, patientId, isDemo],
 	);

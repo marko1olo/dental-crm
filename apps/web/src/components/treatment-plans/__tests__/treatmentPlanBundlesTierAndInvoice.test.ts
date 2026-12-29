@@ -48,14 +48,26 @@ describe("treatmentPlanBundlesEngine — Применение к тарифу и
 		assert.equal(sched.totalKopecks, updatedTier.totalKopecks);
 	});
 
-	test("createBundleInvoiceItems формирует валидные элементы счета с категориями", () => {
-		const items = createBundleInvoiceItems("extraction_turnkey", { toothNumber: 38 });
-		assert.equal(items.length, 5);
-		for (const it of items) {
+	test("createBundleInvoiceItems на Дне 1 без прайса возвращает 0 ₽ и requiresManualPricing, а в демо/прайсе — реальные цены", () => {
+		const day1Items = createBundleInvoiceItems("extraction_turnkey", { toothNumber: 38 });
+		assert.equal(day1Items.length, 5);
+		for (const it of day1Items) {
 			assert.equal(it.category, "surgery");
 			assert.equal(it.toothNumber, 38);
-			assert.ok(it.priceRub > 0);
+			assert.equal(it.priceRub, 0);
+			assert.equal(it.fromCatalog, false);
+			assert.equal(it.isDraft, true);
+			assert.equal(it.requiresManualPricing, true);
 			assert.match(it.code804n ?? "", ORDER_804N_CODE_RE);
+		}
+
+		const demoItems = createBundleInvoiceItems("extraction_turnkey", { toothNumber: 38, isDemoMode: true });
+		assert.equal(demoItems.length, 5);
+		for (const it of demoItems) {
+			assert.ok(it.priceRub > 0);
+			assert.equal(it.fromCatalog, false);
+			assert.equal(it.isDraft, false);
+			assert.equal(it.requiresManualPricing, false);
 		}
 	});
 

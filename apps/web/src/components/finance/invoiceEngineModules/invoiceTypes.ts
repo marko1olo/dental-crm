@@ -14,6 +14,9 @@ export interface InvoiceServiceItem {
 	readonly isRefund?: boolean | undefined;
 	readonly isReturned?: boolean | undefined;
 	readonly status?: "active" | "refunded" | "cancelled" | "returned" | string | undefined;
+	readonly fromCatalog?: boolean | undefined;
+	readonly isDraft?: boolean | undefined;
+	readonly requiresManualPricing?: boolean | undefined;
 }
 
 export interface WarrantyObligationTerm {

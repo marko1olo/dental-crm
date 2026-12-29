@@ -7,7 +7,7 @@ import type { ManipulationRule } from "../types";
 export const KNOWN_MANIPULATIONS_804N: readonly ManipulationRule[] = [
 	{
 		code804n: "CLINIC.COFFERDAM", // 804N_LOCAL_CLINIC_CODE
-		name: "Наложение коффердама (раббердама) / Оптрагейт",
+		name: "Наложение коффердама (раббердама), изоляция мягких тканей (ретрактор)",
 		category: "isolation",
 		priceRub: 850,
 		patterns: [
@@ -88,7 +88,7 @@ export const KNOWN_MANIPULATIONS_804N: readonly ManipulationRule[] = [
 	},
 	{
 		code804n: "A16.07.020",
-		name: "Ультразвуковое удаление зубных отложений и Air-Flow",
+		name: "Ультразвуковое удаление зубных отложений и воздушно-абразивная обработка зубов",
 		category: "hygiene",
 		priceRub: 5000,
 		patterns: [
