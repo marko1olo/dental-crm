@@ -42,6 +42,7 @@ export interface Dental3dMobileToolbarProps {
 	readonly onOpenFilePicker: () => void;
 	readonly onOpenLabOrder?: (() => void) | undefined;
 	readonly onClose?: (() => void) | undefined;
+	readonly isFullscreen?: boolean | undefined;
 	readonly hasModelsLoaded?: boolean | undefined;
 }
 
@@ -60,6 +61,7 @@ export const Dental3dMobileToolbar: React.FC<Dental3dMobileToolbarProps> = ({
 	onOpenFilePicker,
 	onOpenLabOrder,
 	onClose,
+	isFullscreen = false,
 	hasModelsLoaded = true,
 }) => {
 	const layerItems: ReadonlyArray<{ readonly id: DentalArchLayer; readonly label: string; readonly shortLabel: string }> = [
@@ -160,7 +162,11 @@ export const Dental3dMobileToolbar: React.FC<Dental3dMobileToolbarProps> = ({
 
 			{hasModelsLoaded ? (
 				<div
-					className="flex md:hidden fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] md:bottom-6 left-2 right-2 z-30 pointer-events-auto flex-col gap-1.5 p-2 rounded-2xl backdrop-blur-lg border shadow-xl"
+					className={`flex md:hidden ${
+						isFullscreen
+							? "fixed bottom-[max(0.5rem,env(safe-area-inset-bottom))]"
+							: "absolute bottom-2"
+					} left-2 right-2 z-30 pointer-events-auto flex-col gap-1.5 p-2 rounded-2xl backdrop-blur-lg border shadow-xl`}
 					style={{
 						backgroundColor: "var(--paper-strong)",
 						borderColor: "var(--line)",

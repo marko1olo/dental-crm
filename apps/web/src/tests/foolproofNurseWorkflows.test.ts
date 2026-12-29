@@ -22,12 +22,6 @@ import {
 	type DangerousActionType,
 } from "../components/common/foolproofDangerGuard";
 import { humanizeRussianError } from "../components/common/humanizeRussianError";
-import {
-	calculatePackageExpiration,
-	createStandardTrayKraftPackageRecord,
-	formatKraftDataMatrixPayload,
-	generateThermalStickerHtml,
-} from "../components/sanpin/kraft/kraftPackageEngine";
 import { QUICK_APPOINTMENT_REASONS } from "../components/schedule/scheduleCatalogData";
 import { checkAppointmentResourceCollision } from "../utils/scheduleCollisionUtils";
 import {
@@ -38,51 +32,8 @@ import {
 } from "../components/cashbox/cashRegisterCatalogData.js";
 
 describe("FOOLPROOF & SENIOR NURSE UX SIMPLIFIER («БАБУШКА-PROOF»)", () => {
-	// ========================================================================
-	// 1. KRAFT STERILITY MATH & SANPIN 3.3686-21 (ZERO AUDIO BLOAT)
-	// ========================================================================
-	describe("1. Стерильность крафт-пакетов автоклава без симуляторов (СанПиН 3.3686-21)", () => {
-		it("Корректно определяет стерильный и валидный крафт-пакет", () => {
-			const today = new Date();
-			const packDate = today.toISOString().slice(0, 10);
-			const expResult = calculatePackageExpiration(today, "paper_self_seal_single");
-
-			assert.equal(expResult.status, "sterile_valid");
-			assert.equal(expResult.daysLifespan, 50);
-			assert.equal(expResult.daysRemaining, 50);
-			assert.ok(expResult.expDateFormatted.length === 10);
-		});
-
-		it("Блокирует просроченный крафт-пакет и запрещает использование", () => {
-			const pastDate = new Date(Date.now() - 60 * 86400000); // 60 days ago
-			const expResult = calculatePackageExpiration(pastDate, "paper_self_seal_single");
-
-			assert.equal(expResult.status, "expired");
-			assert.ok(expResult.daysRemaining < 0);
-		});
-
-		it("Выполняет чистый расчет стерильности крафт-пакета без звуковых эффектов и симуляторов (Мандаты 8k, 8s)", () => {
-			const today = new Date();
-			const expResult = calculatePackageExpiration(today, "paper_plastic_pouch");
-
-			assert.equal(expResult.status, "sterile_valid");
-			assert.equal(expResult.daysLifespan, 180);
-			assert.equal(expResult.daysRemaining, 180);
-			assert.ok(expResult.expDateFormatted.length === 10);
-		});
-
-		it("Формирует нормативную запись крафт-пакета и этикетку стерилизации", () => {
-			const record = createStandardTrayKraftPackageRecord("therapy", "Смирнова А.В.");
-			assert.equal(record.status, "sterile_valid");
-			assert.equal(record.daysLifespan, 50);
-			assert.equal(record.operatorName, "Смирнова А.В.");
-			const dmPayload = formatKraftDataMatrixPayload(record);
-			assert.equal(dmPayload.includes(record.batchId), true);
-			const stickerHtml = generateThermalStickerHtml(record);
-			assert.equal(stickerHtml.includes(record.barcode128), true);
-			assert.equal(stickerHtml.includes(record.toolSetNameRu), true);
-		});
-	});
+	// [TEST REMOVAL] Removed dead kraftPackageEngine suite (per-pouch simulator purged in 875a8a1f18 / ROT-059 per Mandates 8y/8aa).
+	// Suites 2–5 cover live booking wizard, cash desk, danger guard, and Russian error humanizer.
 
 	// ========================================================================
 	// 2. STEP-BY-STEP PATIENT BOOKING WIZARD

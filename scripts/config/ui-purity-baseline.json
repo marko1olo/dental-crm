@@ -1,7 +1,7 @@
 {
   "version": 1,
   "description": "DENTE Frontend UI Purity & UI Kit Migration Ratchet (purity stays 0; UI Kit migration ceilings only fall; web_tailwind_max_768_trap=0, web_font_mono_money_slashed_zero=0).",
-  "updatedAt": "2026-12-27T22:16:00.000Z",
+  "updatedAt": "2026-12-29T02:11:37.607Z",
   "limits": {
     "circus_or_neon_button": 0,
     "table_row_primary_fence": 0,
@@ -47,7 +47,7 @@
     "web_blind_json_parse_as": 0,
     "css_monster_zindex": 0,
     "css_uppercase": 2,
-    "css_important": 1878,
+    "css_important": 1873,
     "hidden_money_label_mobile": 0,
     "web_font_mono_money_slashed_zero": 0,
     "web_tailwind_max_768_trap": 0

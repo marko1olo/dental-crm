@@ -213,7 +213,7 @@ export const DirectRvgCaptureModal: React.FC<DirectRvgCaptureModalProps> = (prop
 							<h2 style="margin:0 0 8px 0;">Протокол прицельной рентгенографии (RVG)</h2>
 							${props.patientName?.trim() ? `<p style="margin:4px 0;"><strong>Пациент:</strong> ${escapeHtml(props.patientName.trim())}</p>` : ""}
 							${doctorLine}
-							<p style="margin:4px 0;"><strong>Зубы (FDI):</strong> ${escapeHtml(logic.selectedTeeth.join(", ") || "—")} | <strong>Доза:</strong> ${logic.calculatedDoseMicrosv} мкЗв</p>
+							<p style="margin:4px 0;"><strong>Зубы:</strong> ${escapeHtml(logic.selectedTeeth.join(", ") || "—")} | <strong>Доза:</strong> ${logic.calculatedDoseMicrosv} мкЗв</p>
 							${logic.clinicalNotes ? `<p style="margin:8px 0;"><strong>Примечание:</strong> ${escapeHtml(logic.clinicalNotes)}</p>` : ""}
 							${safeImageUrl ? `<div style="margin-top:16px;"><img src="${escapeHtml(safeImageUrl)}" alt="Рентген-снимок" style="max-width:100%;max-height:480px;border:1px solid #ccc;border-radius:8px;" /></div>` : ""}
 						</div>`;

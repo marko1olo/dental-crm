@@ -110,7 +110,7 @@ export const ClinicalTasksToolbar: React.FC<ClinicalTasksToolbarProps> = ({
 				/>
 
 				<DenteButton
-					variant="primary"
+					variant="secondary"
 					size="md"
 					className="max-sm:flex-1"
 					data-testid="btn-add-quick-task"

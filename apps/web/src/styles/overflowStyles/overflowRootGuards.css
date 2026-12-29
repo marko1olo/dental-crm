@@ -95,7 +95,7 @@ body,
 	border-color: var(--line) !important;
 }
 
-:is([data-theme="dark"], [data-theme="night"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], [data-theme="contrast"], html.dark) :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) {
+:is([data-theme="dark"], [data-theme="night"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], [data-theme="contrast"], html.dark) :is(input:not([type="checkbox"]):not([type="radio"]):not(.romi-inline-input), select, textarea) {
 	background-color: var(--paper) !important;
 	color: var(--ink) !important;
 	border-color: var(--line) !important;

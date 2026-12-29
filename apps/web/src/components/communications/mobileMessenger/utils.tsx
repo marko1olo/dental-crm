@@ -7,6 +7,23 @@ import {
 } from "@dental/shared/time/clinicTime";
 import { clientLogger } from "../../../services/logging/clientLogger";
 
+export function resolveSafeDialogInitials(name: string | null | undefined): string | null {
+	if (!name) return null;
+	const parts = name
+		.trim()
+		.split(/\s+/)
+		.map((part) => part.replace(/[^A-Za-zА-Яа-яЁё]/g, ""))
+		.filter(Boolean);
+	if (parts.length === 0) return null;
+	if (parts.length === 1) {
+		const single = parts[0] ?? "";
+		return single.slice(0, 2).toUpperCase() || null;
+	}
+	const first = parts[0]?.[0] ?? "";
+	const second = parts[1]?.[0] ?? "";
+	return `${first}${second}`.toUpperCase() || null;
+}
+
 export function formatLastMessageTime(
 	dateIso: string,
 	clinicTimezone?: string | null,

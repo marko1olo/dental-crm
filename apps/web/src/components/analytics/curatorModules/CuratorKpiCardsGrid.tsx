@@ -1,6 +1,6 @@
 import React from "react";
 import type { CuratorConversionMetrics } from "@dental/shared";
-import { Coins, DollarSign, TrendingUp, Users } from "lucide-react";
+import { Coins, RussianRuble, TrendingUp, Users } from "lucide-react";
 import { DenteMoney } from "../../ui";
 
 export interface CuratorKpiCardsGridProps {
@@ -36,7 +36,7 @@ export const CuratorKpiCardsGrid: React.FC<CuratorKpiCardsGridProps> = ({ metric
 				<div className="curator-kpi-header">
 					<span className="curator-kpi-label">Общая сумма смет</span>
 					<span className="curator-kpi-badge curator-badge-purple">
-						<DollarSign className="w-3 h-3" /> Портфель
+						<RussianRuble className="w-3 h-3" /> Портфель
 					</span>
 				</div>
 				<div className="curator-kpi-value">

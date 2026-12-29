@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
-import type { ClinicalTaskCallType, RecallReport } from "@dental/shared";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { ClinicalTaskCallType } from "@dental/shared";
 import { mapRecallCandidateToRecord } from "./recallCandidateAdapter";
 import {
 	filterAndSortRecallCandidates,
@@ -58,6 +58,116 @@ function mapRawRecallCandidate(rawItem: unknown): PatientRecallRecord | null {
 	});
 }
 
+export interface RecallCandidatesLoadParams {
+	readonly scopeKey: string;
+	readonly force?: boolean | undefined;
+	readonly buildHeaders: () => Record<string, string>;
+	readonly fetchImpl?: typeof fetch | undefined;
+}
+
+export type RecallCandidatesLoadResult =
+	| { readonly status: "loaded"; readonly candidates: readonly PatientRecallRecord[] }
+	| { readonly status: "skipped" }
+	| { readonly status: "aborted" }
+	| { readonly status: "error"; readonly errorMessage: string };
+
+export interface RecallCandidatesLoader {
+	load: (params: RecallCandidatesLoadParams) => Promise<RecallCandidatesLoadResult>;
+	abortPending: () => void;
+}
+
+function humanizeRecallLoadError(status: number): string {
+	if (status === 429) {
+		return "Слишком много запросов к списку пациентов. Подождите несколько секунд и нажмите «Повторить».";
+	}
+	if (status === 401 || status === 403) {
+		return "Нужно обновить вход в систему, чтобы открыть список пациентов. После входа нажмите «Повторить».";
+	}
+	return "Не удалось загрузить список пациентов. Карты пациентов в порядке — нажмите «Повторить».";
+}
+
+function isAbortError(err: unknown, signal: AbortSignal): boolean {
+	if (signal.aborted) return true;
+	return err instanceof Error && err.name === "AbortError";
+}
+
+export function createRecallCandidatesLoader(): RecallCandidatesLoader {
+	let activeController: AbortController | null = null;
+	let inFlightScopeKey: string | null = null;
+	let loadedScopeKey: string | null = null;
+	let failedScopeKey: string | null = null;
+
+	const abortPending = () => {
+		if (activeController) {
+			activeController.abort();
+			activeController = null;
+		}
+		inFlightScopeKey = null;
+	};
+
+	const load = async (params: RecallCandidatesLoadParams): Promise<RecallCandidatesLoadResult> => {
+		const { scopeKey, force = false, buildHeaders, fetchImpl = fetch } = params;
+		if (!force && (scopeKey === inFlightScopeKey || scopeKey === loadedScopeKey || scopeKey === failedScopeKey)) {
+			return { status: "skipped" };
+		}
+
+		abortPending();
+		const controller = new AbortController();
+		activeController = controller;
+		inFlightScopeKey = scopeKey;
+
+		try {
+			const headers = buildHeaders();
+			const res = await fetchImpl("/api/recalls/candidates?minMonths=1&limit=200", {
+				headers: { ...headers, Accept: "application/json" },
+				signal: controller.signal,
+			});
+			if (controller.signal.aborted) {
+				return { status: "aborted" };
+			}
+			if (!res.ok) {
+				failedScopeKey = scopeKey;
+				loadedScopeKey = null;
+				return {
+					status: "error",
+					errorMessage: humanizeRecallLoadError(res.status),
+				};
+			}
+			const raw: unknown = await res.json();
+			if (controller.signal.aborted) {
+				return { status: "aborted" };
+			}
+			const unwrapped = unwrapApiEnvelope(raw);
+			const rawList = isPlainRecord(unwrapped) && Array.isArray(unwrapped.candidates)
+				? unwrapped.candidates
+				: [];
+			const candidates = rawList
+				.map(mapRawRecallCandidate)
+				.filter((item): item is PatientRecallRecord => item !== null);
+			loadedScopeKey = scopeKey;
+			failedScopeKey = null;
+			return { status: "loaded", candidates };
+		} catch (err) {
+			if (isAbortError(err, controller.signal)) {
+				return { status: "aborted" };
+			}
+			failedScopeKey = scopeKey;
+			loadedScopeKey = null;
+			return {
+				status: "error",
+				errorMessage: "Не удалось связаться с сервером. Карты пациентов в порядке — проверьте сеть и нажмите «Повторить».",
+			};
+		} finally {
+			if (activeController === controller) {
+				activeController = null;
+				inFlightScopeKey = null;
+			}
+		}
+	};
+
+	return { load, abortPending };
+}
+
 export function useRecallHubState(
 	isOpen: boolean,
 	initialCandidates?: readonly PatientRecallRecord[] | undefined,
@@ -66,6 +176,32 @@ export function useRecallHubState(
 ) {
 	const appLogic = useOptionalAppLogicContext();
 	const auth = appLogic?.auth;
+	const authRef = useRef(auth);
+	authRef.current = auth;
+	const initialCandidatesRef = useRef(initialCandidates);
+	initialCandidatesRef.current = initialCandidates;
+	const hasInitialCandidates = Boolean(initialCandidates && initialCandidates.length > 0);
+	const initialCandidatesKey = useMemo(
+		() => (initialCandidates && initialCandidates.length > 0 ? initialCandidates.map((c) => c.id).join(",") : ""),
+		[initialCandidates],
+	);
+	const loaderRef = useRef<RecallCandidatesLoader | null>(null);
+	if (!loaderRef.current) {
+		loaderRef.current = createRecallCandidatesLoader();
+	}
+	const orgScope = appLogic?.dashboard?.clinicSettings?.profile?.organizationId ?? "";
+	const headersBuilder = () => {
+		const currentAuth = authRef.current;
+		if (!currentAuth || typeof currentAuth.denteClinicalReadHeaders !== "function") {
+			return {};
+		}
+		return currentAuth.denteClinicalReadHeaders();
+	};
+	const authHeaderPreview = (() => {
+		const h = headersBuilder();
+		return `${h.Authorization ?? ""}|${h["x-clinic-id"] ?? ""}`;
+	})();
+	const scopeKey = `${orgScope}|${authHeaderPreview}`;
 	const [candidates, setCandidates] = useState<readonly PatientRecallRecord[]>(initialCandidates ?? []);
 	const [isLoading, setIsLoading] = useState(false);
 	const [fetchError, setFetchError] = useState<string | null>(null);
@@ -82,40 +218,54 @@ export function useRecallHubState(
 	const [activePreviewCandidate, setActivePreviewCandidate] = useState<PatientRecallRecord | null>(null);
 	const [bookingSlot, setBookingSlot] = useState<QuickBookingSlotInfo | null>(null);
 
-	const loadCandidates = useCallback(async () => {
-		if (initialCandidates && initialCandidates.length > 0) {
-			setCandidates(initialCandidates);
+	const loadCandidates = useCallback(async (force = false) => {
+		if (hasInitialCandidates) {
+			setCandidates(initialCandidatesRef.current ?? []);
 			return;
 		}
+		const loader = loaderRef.current;
+		if (!loader) return;
 		setIsLoading(true);
 		setFetchError(null);
-		try {
-			const denteClinicalReadHeaders = auth ? auth.denteClinicalReadHeaders() : {};
-			const res = await fetch("/api/recalls/candidates?minMonths=1&limit=200", {
-				headers: { ...denteClinicalReadHeaders, Accept: "application/json" },
-			});
-			if (!res.ok) throw new Error(`Сервер ответил ${res.status}`);
-			const raw: unknown = await res.json();
-			const unwrapped = unwrapApiEnvelope(raw);
-			const rawList = isPlainRecord(unwrapped) && Array.isArray(unwrapped.candidates)
-				? unwrapped.candidates
-				: [];
-			setCandidates(
-				rawList
-					.map(mapRawRecallCandidate)
-					.filter((item): item is PatientRecallRecord => item !== null),
-			);
-		} catch (err) {
-			setCandidates([]);
-			setFetchError(err instanceof Error ? err.message : "Не удалось загрузить пациентов.");
-		} finally {
+		const result = await loader.load({
+			scopeKey,
+			force,
+			buildHeaders: () => {
+				const currentAuth = authRef.current;
+				if (!currentAuth || typeof currentAuth.denteClinicalReadHeaders !== "function") {
+					return {};
+				}
+				return currentAuth.denteClinicalReadHeaders();
+			},
+		});
+		if (result.status === "aborted" || result.status === "skipped") {
 			setIsLoading(false);
+			return;
 		}
-	}, [auth, initialCandidates]);
+		if (result.status === "loaded") {
+			setCandidates(result.candidates);
+			setFetchError(null);
+		} else {
+			setCandidates([]);
+			setFetchError(result.errorMessage);
+		}
+		setIsLoading(false);
+	}, [hasInitialCandidates, scopeKey]);
 
 	useEffect(() => {
-		if (isOpen) void loadCandidates();
-	}, [isOpen, loadCandidates]);
+		if (!isOpen) {
+			loaderRef.current?.abortPending();
+			return;
+		}
+		if (hasInitialCandidates) {
+			setCandidates(initialCandidatesRef.current ?? []);
+			return;
+		}
+		void loadCandidates(false);
+		return () => {
+			loaderRef.current?.abortPending();
+		};
+	}, [isOpen, hasInitialCandidates, initialCandidatesKey, loadCandidates]);
 
 	const uniqueDoctors = useMemo(() => extractUniqueDoctors(candidates), [candidates]);
 	const statusCounts = useMemo(() => calculateRecallStatusCounts(candidates), [candidates]);

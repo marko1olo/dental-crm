@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useAppStore } from "../../../store/appStore";
+import { useUiSurfaceStore } from "../../../store/uiSurfaceStore";
 import {
 	CLINICAL_QUEST_TRACKS,
 	type QuestProgressState,
@@ -85,6 +86,13 @@ export function useDoctorTourState({
 	useEffect(() => {
 		if (typeof forceOpen === "boolean") setIsOpen(forceOpen);
 	}, [forceOpen]);
+
+	useEffect(() => {
+		useUiSurfaceStore.getState().setTrainingTourActive(isOpen);
+		return () => {
+			useUiSurfaceStore.getState().setTrainingTourActive(false);
+		};
+	}, [isOpen]);
 
 	const { targetRect } = useTargetMeasurement(isOpen, currentStep, setCurrentView);
 

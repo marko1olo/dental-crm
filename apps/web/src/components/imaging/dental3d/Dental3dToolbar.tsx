@@ -362,6 +362,7 @@ export const Dental3dToolbar: React.FC<Dental3dToolbarProps> = ({
 				onOpenFilePicker={onOpenFilePicker}
 				onOpenLabOrder={onOpenLabOrder}
 				onClose={onClose}
+				isFullscreen={isFullscreen}
 				hasModelsLoaded={hasModelsLoaded}
 			/>
 

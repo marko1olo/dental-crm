@@ -92,7 +92,7 @@ export function OnlineBookingKpiCards({
 						<span>Ошибка загрузки выручки</span>
 					) : (
 						<>
-							<span>Ср. чек:</span>
+							<span>Средний чек:</span>
 							<DenteMoney kopecks={onlineSummary.avgCheckKopecks} size="xs" align="left" />
 							<span>· Окупаемость:{" "}
 							{onlineSummary.romiPercent !== null

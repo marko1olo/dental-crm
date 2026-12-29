@@ -136,7 +136,7 @@ export const PipelineCardItem: React.FC<PipelineCardItemProps> = ({
 							<a
 								href={`tel:${card.patientPhone}`}
 								onClick={(e) => e.stopPropagation()}
-								className="min-h-[44px] sm:min-h-0 py-1 sm:py-0 text-xs text-[var(--muted)] hover:text-[var(--teal,#0d9488)] transition inline-flex items-center gap-1 whitespace-nowrap shrink-0 touch-manipulation font-mono tabular-nums"
+								className="min-h-[28px] max-md:min-h-[44px] py-1 md:py-0 text-xs text-[var(--muted)] hover:text-[var(--teal,#0d9488)] transition inline-flex items-center gap-1 whitespace-nowrap shrink-0 touch-manipulation font-mono tabular-nums"
 								title="Позвонить пациенту"
 							>
 								<Phone className="w-3.5 h-3.5 text-[var(--teal,#0d9488)] shrink-0" />
@@ -292,7 +292,7 @@ export const PipelineCardItem: React.FC<PipelineCardItemProps> = ({
 						title="Открыть студию презентации плана лечения и сметы"
 						leftIcon={<Tablet className="w-4 h-4 shrink-0" />}
 					>
-						Презентация
+						{isHorizontal ? "Презентация" : "План"}
 					</DenteButton>
 
 					<DenteButton

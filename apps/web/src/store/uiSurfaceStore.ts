@@ -159,6 +159,12 @@ export interface UiSurfaceStore {
 	/** Проверить, активна ли полноэкранная студия (опционально конкретная). */
 	readonly isStudioActive: (id?: PrimaryModalId) => boolean;
 
+	/** Индикатор: активен ли сейчас интерактивный тур обучения (для понижения дубля Primary CTA). */
+	readonly isTrainingTourActive: boolean;
+
+	/** Установить активность интерактивного тура обучения. */
+	readonly setTrainingTourActive: (active: boolean) => void;
+
 	/** Проверить, активен ли КТ-просмотрщик или КЛКТ-студия */
 	readonly isCtRunning: () => boolean;
 }
@@ -171,6 +177,8 @@ export const useUiSurfaceStore = create<UiSurfaceStore>((set, get) => ({
 	isSurfaceOccupied: false,
 	isFullScreenStudioActive: false,
 	isCtActive: false,
+	isTrainingTourActive: false,
+	setTrainingTourActive: (active) => set({ isTrainingTourActive: active }),
 
 	openPrimaryModal: (id, payload, options) => {
 		const isStudio = FULLSCREEN_STUDIO_MODAL_IDS.has(id);

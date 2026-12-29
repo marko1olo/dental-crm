@@ -87,7 +87,7 @@ export function exportFunnelReportCsv(result: FunnelAnalysisResult): string {
 	// 3. Маркетинговые каналы
 	lines.push("3. ЭФФЕКТИВНОСТЬ РЕКЛАМНЫХ КАНАЛОВ");
 	lines.push(
-		"Рекламный канал;Расход (руб);Лидов;Записей;Дошли;Оплатили;Конверсия (%);Выручка (руб);Ср. чек (руб);CPL (руб);CAC (руб);ROMI (%);Оценка;Рекомендация",
+		"Рекламный канал;Расход (руб);Лидов;Записей;Дошли;Оплатили;Конверсия (%);Выручка (руб);Средний чек (руб);Цена лида (руб);Цена пациента (руб);Окупаемость (%);Оценка;Рекомендация",
 	);
 	for (const ch of result.channels) {
 		lines.push(
@@ -130,7 +130,7 @@ export function exportFunnelReportSummaryText(
 		`Расходы на рекламу: ${s.totalMarketingSpendRub.toLocaleString("ru-RU")} ₽`,
 		`Выручка: ${s.totalRevenueRub.toLocaleString("ru-RU")} ₽`,
 		`ROMI: ${s.romiPercent}% | Чистая выгода: ${s.netMarketingProfitRub.toLocaleString("ru-RU")} ₽`,
-		`Ср. чек: ${s.avgBillRub.toLocaleString("ru-RU")} ₽ | CAC: ${s.cacRub.toLocaleString("ru-RU")} ₽ | CPL: ${s.cplRub.toLocaleString("ru-RU")} ₽`,
+		`Средний чек: ${s.avgBillRub.toLocaleString("ru-RU")} ₽ | Цена пациента: ${s.cacRub.toLocaleString("ru-RU")} ₽ | Цена лида: ${s.cplRub.toLocaleString("ru-RU")} ₽`,
 		`Фактический LTV: ${s.ltvEstimatedRub.toLocaleString("ru-RU")} ₽ (LTV/CAC: ${s.ltvToCacRatio}x)`,
 		"--------------------------------------------------",
 	].join("\n");

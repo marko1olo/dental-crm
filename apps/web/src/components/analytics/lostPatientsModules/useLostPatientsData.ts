@@ -54,6 +54,44 @@ export function resolveRecallCohortMonthParts(
 	return { ym, monthLabel };
 }
 
+function resolveCohortMonthPartsFromDate(
+	date: Date,
+	clinicTimezone?: string | null,
+): {
+	readonly ym: string;
+	readonly monthLabel: string;
+} {
+	const candidate = typeof clinicTimezone === "string" ? clinicTimezone.trim() : "";
+	const tz = candidate && isValidIanaTimeZone(candidate) ? candidate : DEFAULT_CLINIC_TIMEZONE;
+	const parts = getClinicWallClockParts(date, tz);
+	const targetMonthIndex = Math.max(0, Math.min(11, parts.month - 1));
+	const ym = `${parts.year}-${String(targetMonthIndex + 1).padStart(2, "0")}`;
+	const monthLabel = `${RU_MONTH_NAMES[targetMonthIndex] ?? "январь"} ${parts.year} г.`;
+	return { ym, monthLabel };
+}
+
+function resolveCategoryCohortMonthParts(
+	patients: readonly LostPatientRow[],
+	fallback: { readonly ym: string; readonly monthLabel: string },
+	clinicTimezone?: string | null,
+): {
+	readonly ym: string;
+	readonly monthLabel: string;
+} {
+	let latestMs = Number.NEGATIVE_INFINITY;
+	for (const p of patients) {
+		if (!p.createdAt) continue;
+		const parsed = Date.parse(p.createdAt);
+		if (Number.isFinite(parsed) && parsed > latestMs) {
+			latestMs = parsed;
+		}
+	}
+	if (!Number.isFinite(latestMs)) {
+		return fallback;
+	}
+	return resolveCohortMonthPartsFromDate(new Date(latestMs), clinicTimezone);
+}
+
 export function deriveRecallCohorts(
 	patients: readonly LostPatientRow[],
 	options?: {
@@ -69,10 +107,11 @@ export function deriveRecallCohorts(
 	];
 	const isDemo = isDemoShowcaseMode();
 
-	const { ym: prev6mYm, monthLabel: prev6mName } = resolveRecallCohortMonthParts(
+	const fallbackMonth = resolveRecallCohortMonthParts(
 		options?.now,
 		options?.clinicTimezone,
 	);
+	const { ym: prev6mYm, monthLabel: prev6mName } = fallbackMonth;
 
 	const cohorts: RecallCohortData[] = [];
 
@@ -97,6 +136,11 @@ export function deriveRecallCohorts(
 			continue;
 		}
 
+		const cohortMonthParts = resolveCategoryCohortMonthParts(
+			catPatients,
+			fallbackMonth,
+			options?.clinicTimezone,
+		);
 		const returned6m = catPatients.filter(
 			(p) => p.daysSinceLastVisit <= 180 || p.hasFutureAppointment,
 		).length;
@@ -106,9 +150,9 @@ export function deriveRecallCohorts(
 
 		const rates = calculateRecallRates(total, returned6m, returned12m);
 		cohorts.push({
-			cohortKey: `${prev6mYm}-${cat.key}`,
-			cohortLabel: `${prev6mName} (${cat.label})`,
-			cohortMonth: prev6mName,
+			cohortKey: `${cohortMonthParts.ym}-${cat.key}`,
+			cohortLabel: `${cohortMonthParts.monthLabel} (${cat.label})`,
+			cohortMonth: cohortMonthParts.monthLabel,
 			category: cat.key,
 			categoryLabel: cat.label,
 			totalPatients: total,

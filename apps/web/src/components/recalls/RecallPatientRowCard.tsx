@@ -1,5 +1,6 @@
 import type React from "react";
 import { Phone } from "lucide-react";
+import { formatPhoneDisplay } from "../../AppHelpers";
 import {
 	RECALL_CYCLE_CATALOG,
 	formatHumanRecallBadge,
@@ -83,11 +84,11 @@ export const RecallPatientRowCard: React.FC<RecallPatientRowCardProps> = ({
 					{candidate.phone ? (
 						<a
 							href={`tel:${candidate.phone}`}
-							className="recall-patient-card__phone"
+							className="recall-patient-card__phone inline-flex items-center gap-1 min-h-[28px] max-md:min-h-[44px]"
 							title="Позвонить пациенту"
 						>
 							<Phone size={13} />
-							<span>{candidate.phone}</span>
+							<span>{formatPhoneDisplay(candidate.phone)}</span>
 						</a>
 					) : (
 						<span className="recall-patient-card__no-phone">телефон не указан</span>

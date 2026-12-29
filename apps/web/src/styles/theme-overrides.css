@@ -236,7 +236,7 @@
 	[data-theme="cyber_xray"],
 	html.dark
 ) :is(
-	input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+	input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not(.romi-inline-input),
 	select,
 	textarea
 ) {

@@ -227,16 +227,18 @@ describe("ClinicalAiImageAnalysisWidget — dedupe, LRU cache, actor/branch isol
 		globalThis.fetch = (async () => {
 			fetchCalls += 1;
 			if (fetchCalls <= 2) {
-				// Primary + legacy fallback both 403
+				// 403 must fail immediately without hitting legacy fallback
 				return makeJsonResponse({ message: "Нет доступа" }, 403);
 			}
 			if (fetchCalls <= 4) {
+				// 404 hits primary + legacy fallback once
 				return makeJsonResponse({ message: "Не найдено" }, 404);
 			}
-			if (fetchCalls <= 6) {
+			if (fetchCalls === 5) {
+				// 500 must fail immediately without hitting legacy fallback
 				return makeJsonResponse({ message: "Сбой сервера" }, 500);
 			}
-			if (fetchCalls === 7) {
+			if (fetchCalls === 6) {
 				throw new TypeError("Сеть недоступна");
 			}
 			return makeJsonResponse(
@@ -249,20 +251,23 @@ describe("ClinicalAiImageAnalysisWidget — dedupe, LRU cache, actor/branch isol
 		}) as typeof fetch;
 
 		await assert.rejects(() => fetchClinicalAiReportsCached(PATIENT_A));
-		assert.equal(fetchCalls, 2);
+		assert.equal(fetchCalls, 1, "403 must trigger only 1 request");
 
 		await assert.rejects(() => fetchClinicalAiReportsCached(PATIENT_A));
-		assert.equal(fetchCalls, 4, "403 must not be cached");
+		assert.equal(fetchCalls, 2, "403 must not be cached");
 
 		await assert.rejects(() => fetchClinicalAiReportsCached(PATIENT_A));
-		assert.equal(fetchCalls, 6, "404 must not be cached");
+		assert.equal(fetchCalls, 4, "404 must fall back once and not be cached");
+
+		await assert.rejects(() => fetchClinicalAiReportsCached(PATIENT_A));
+		assert.equal(fetchCalls, 5, "500 must trigger only 1 request and not be cached");
 
 		await assert.rejects(() => fetchClinicalAiReportsCached(PATIENT_A), /Сеть недоступна/);
-		assert.equal(fetchCalls, 7, "500 must not be cached");
+		assert.equal(fetchCalls, 6, "Network failure must not be cached");
 
 		const recovered = await fetchClinicalAiReportsCached(PATIENT_A);
 		assert.equal(recovered[0]?.id, "recovered");
-		assert.equal(fetchCalls, 8, "Network failure must not be cached");
+		assert.equal(fetchCalls, 7, "Recovered response must succeed after prior errors");
 	});
 
 	it("5. bounds LRU cache to 50 entries and evicts oldest patient entries", async () => {

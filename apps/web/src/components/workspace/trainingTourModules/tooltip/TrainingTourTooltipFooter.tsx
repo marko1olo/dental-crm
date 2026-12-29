@@ -21,7 +21,7 @@ export function TrainingTourTooltipFooter({
 	onStepAccomplished,
 }: TrainingTourTooltipFooterProps) {
 	return (
-		<div className="px-3.5 py-2.5 bg-[var(--paper-soft,#f8fafc)] border-t border-[var(--line,#e2e8f0)] flex items-center justify-between gap-2">
+		<div className="px-3.5 py-2.5 bg-[var(--paper-soft,#f8fafc)] border-t border-[var(--line,#e2e8f0)] flex flex-wrap items-center justify-between gap-2">
 			<DenteButton
 				type="button"
 				variant="ghost"

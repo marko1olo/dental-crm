@@ -18,11 +18,12 @@
  * - Zero hardcoded hex colors, 100% design tokens (var(--paper), var(--ink), var(--line), var(--teal))
  */
 
-import React, { useRef, useState, useEffect, useMemo, type ReactElement } from "react";
+import React, { useRef, useState, useEffect, useMemo, useSyncExternalStore, type ReactElement } from "react";
 import { appointmentStatusSchema, shiftCalendarDay, todayDateKeyInTimeZone, type Appointment } from "@dental/shared";
 import { Plus } from "lucide-react";
 import { DenteButton } from "../ui";
 import { useScheduleStore } from "../../store/scheduleStore";
+import { useUiSurfaceStore } from "../../store/uiSurfaceStore";
 import { QuickAddChairModal } from "./QuickAddChairModal";
 import { DEFAULT_CLINIC_CHAIRS } from "./toolbarModules/toolbarConstants";
 import type { ScheduleFilterStripProps, ScheduleChair } from "./toolbarModules/toolbarTypes";
@@ -46,6 +47,11 @@ export interface ScheduleUnifiedToolbarProps extends Partial<ScheduleFilterStrip
 export function ScheduleUnifiedToolbar(props: ScheduleUnifiedToolbarProps): ReactElement {
 	// 1. Direct integration with useScheduleStore for SSOT state (eliminates prop-drilling)
 	const store = useScheduleStore(useShallow((s) => s));
+	const isTrainingTourActive = useSyncExternalStore(
+		useUiSurfaceStore.subscribe,
+		() => useUiSurfaceStore.getState().isTrainingTourActive,
+		() => useUiSurfaceStore.getState().isTrainingTourActive,
+	);
 
 	const dateFilter = props.scheduleDateFilter !== undefined ? props.scheduleDateFilter : (store.scheduleDateFilter ?? "");
 	const setDateFilter = props.setScheduleDateFilter ?? store.setScheduleDateFilter;
@@ -302,11 +308,20 @@ export function ScheduleUnifiedToolbar(props: ScheduleUnifiedToolbarProps): Reac
 					{props.onQuickBooking && (
 						<DenteButton
 							type="button"
-							variant="primary"
+							variant={isTrainingTourActive ? "secondary" : "primary"}
 							size="md"
 							onClick={props.onQuickBooking}
-							leftIcon={<Plus className="w-4 h-4 shrink-0 text-white" aria-hidden="true" />}
-							className="schedule-toolbar-primary-quick-booking-btn h-9 min-h-[36px] px-3.5 rounded-lg text-sm font-medium bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white border border-transparent"
+							leftIcon={
+								<Plus
+									className={`w-4 h-4 shrink-0 ${isTrainingTourActive ? "text-[var(--primary-text)]" : "text-white"}`}
+									aria-hidden="true"
+								/>
+							}
+							className={
+								isTrainingTourActive
+									? "schedule-toolbar-primary-quick-booking-btn h-9 min-h-[36px] px-3.5 rounded-lg text-sm font-medium border border-[var(--primary)] text-[var(--primary-text)] ring-2 ring-[var(--primary)]/50"
+									: "schedule-toolbar-primary-quick-booking-btn h-9 min-h-[36px] px-3.5 rounded-lg text-sm font-medium"
+							}
 							data-testid="schedule-toolbar-primary-quick-booking-btn"
 							data-tour="schedule-booking"
 							title="Новая запись на прием (+ Запись)"

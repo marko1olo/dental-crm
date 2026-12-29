@@ -53,7 +53,7 @@ export const ClinicRequisitesCard: React.FC<ClinicRequisitesCardProps> = ({
 							Юридические и банковские реквизиты
 						</h4>
 						<p className="text-xs text-[var(--muted)] m-0 mt-0.5">
-							Данные для автоматической генерации договоров, актов, счетов и фискальных чеков
+							Данные для подготовки договоров, актов, счетов и кассовых чеков
 						</p>
 					</div>
 				</div>

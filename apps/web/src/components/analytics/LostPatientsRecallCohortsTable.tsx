@@ -11,22 +11,45 @@ import {
 	DenteVirtualTable,
 	type DenteVirtualColumn,
 } from "../ui";
+import { isDemoShowcaseMode } from "../../lib/demoMode";
 import {
 	calculateRecallRates,
+	type CohortTreatmentCategory,
 	type RecallCohortData,
 } from "./analyticsWidgetData.js";
+
+const CATEGORY_LABELS: Readonly<Record<CohortTreatmentCategory, string>> = {
+	sanitation: "Санация полости рта",
+	implantation: "Имплантация",
+	orthodontics: "Ортодонтия",
+	general_therapy: "Терапия и эндодонтия",
+};
+
+function resolveCategoryLabel(cohort: RecallCohortData): string {
+	return cohort.categoryLabel || CATEGORY_LABELS[cohort.category] || cohort.category;
+}
 
 export interface LostPatientsRecallCohortsTableProps {
 	readonly recallCohorts: RecallCohortData[];
 }
 
-function getToneBadge(tone: "ok" | "warn" | "bad" | string): {
-	readonly tone: "success" | "warning" | "danger";
+function getToneBadge(
+	tone: "ok" | "warn" | "bad" | string,
+	totalPatients: number,
+): {
+	readonly tone: "neutral" | "success" | "warning" | "danger";
 	readonly label: string;
 } {
+	if (totalPatients <= 0) return { tone: "neutral", label: "Нет записей" };
 	if (tone === "ok") return { tone: "success", label: "В норме" };
 	if (tone === "warn") return { tone: "warning", label: "Внимание" };
 	return { tone: "danger", label: "Отток" };
+}
+
+function resolveDisplayRevenueKopecks(cohort: RecallCohortData): number | null {
+	if (cohort.totalPatients <= 0) return null;
+	if (!isDemoShowcaseMode() && cohort.recallRevenueKopecks === 0) return null;
+	return cohort.recallRevenueKopecks;
 }
 
 export const LostPatientsRecallCohortsTable: React.FC<
@@ -48,7 +71,7 @@ export const LostPatientsRecallCohortsTable: React.FC<
 				header: "Профиль лечения",
 				render: (cohort) => (
 					<DenteBadge tone="neutral">
-						{cohort.category === "sanitation" ? "Санация полости рта" : "Имплантация"}
+						{resolveCategoryLabel(cohort)}
 					</DenteBadge>
 				),
 			},
@@ -108,7 +131,7 @@ export const LostPatientsRecallCohortsTable: React.FC<
 				align: "right",
 				render: (cohort) => (
 					<DenteMoney
-						kopecks={cohort.recallRevenueKopecks}
+						kopecks={resolveDisplayRevenueKopecks(cohort)}
 						size="sm"
 						emphasize="positive"
 					/>
@@ -120,9 +143,9 @@ export const LostPatientsRecallCohortsTable: React.FC<
 				align: "center",
 				render: (cohort) => {
 					const rates = calculateRecallRates(cohort);
-					const badge = getToneBadge(rates.healthTone);
+					const badge = getToneBadge(rates.healthTone, cohort.totalPatients);
 					return (
-						<DenteBadge tone={badge.tone} dot>
+						<DenteBadge tone={badge.tone} dot={cohort.totalPatients > 0}>
 							{badge.label}
 						</DenteBadge>
 					);
@@ -151,7 +174,7 @@ export const LostPatientsRecallCohortsTable: React.FC<
 			}
 			renderMobileCard={(cohort) => {
 				const rates = calculateRecallRates(cohort);
-				const badge = getToneBadge(rates.healthTone);
+				const badge = getToneBadge(rates.healthTone, cohort.totalPatients);
 				return (
 					<div className="space-y-2 min-w-0">
 						<div className="flex items-center justify-between gap-2">
@@ -160,10 +183,10 @@ export const LostPatientsRecallCohortsTable: React.FC<
 									{cohort.cohortMonth || cohort.cohortLabel || cohort.cohortKey}
 								</div>
 								<div className="text-xs text-[var(--ink-muted)]">
-									{cohort.category === "sanitation" ? "Санация полости рта" : "Имплантация"} · {cohort.totalPatients} пац.
+									{resolveCategoryLabel(cohort)} · {cohort.totalPatients} пац.
 								</div>
 							</div>
-							<DenteBadge tone={badge.tone} dot>
+							<DenteBadge tone={badge.tone} dot={cohort.totalPatients > 0}>
 								{badge.label}
 							</DenteBadge>
 						</div>
@@ -183,7 +206,7 @@ export const LostPatientsRecallCohortsTable: React.FC<
 							<div className="text-right">
 								<span className="text-[11px] text-[var(--ink-muted)] block">Выручка</span>
 								<DenteMoney
-									kopecks={cohort.recallRevenueKopecks}
+									kopecks={resolveDisplayRevenueKopecks(cohort)}
 									size="xs"
 									emphasize="positive"
 								/>

@@ -69,7 +69,7 @@ export function CommunicationOutcomeSelector({
 				))}
 			</div>
 			<DenteButton
-				aria-label={`Закрыть задачу связи: ${taskTitle}`}
+				aria-label={`Завершить задачу связи: ${taskTitle}`}
 				aria-busy={isTaskSaving || undefined}
 				aria-describedby={isTaskSaving ? `${completionNoteDescriptionId} ${savingStatusId}` : completionNoteDescriptionId}
 				variant="secondary"
@@ -83,7 +83,7 @@ export function CommunicationOutcomeSelector({
 				className="max-md:min-h-[44px]"
 				leftIcon={<CheckCircle2 aria-hidden="true" className="w-4 h-4 shrink-0" />}
 			>
-				{isTaskSaving ? "Закрываю" : "Закрыть"}
+				{isTaskSaving ? "Завершаю" : "Завершить"}
 			</DenteButton>
 		</div>
 	);

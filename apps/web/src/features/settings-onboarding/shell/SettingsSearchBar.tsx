@@ -8,7 +8,6 @@ import {
 	type SettingsSectionId,
 } from "@dental/shared/settings";
 import { DenteBadge, DenteButton, DenteInput } from "../../../components/ui/index.js";
-import { useIsMobile } from "../../../hooks/useIsMobile";
 import {
 	isSoloClinicContext,
 	normalizeStaffRoleForShell,
@@ -39,7 +38,6 @@ export const SettingsSearchBar: React.FC<SettingsSearchBarProps> = ({
 	onSelectSetting,
 	className = "",
 }) => {
-	const isMobile = useIsMobile(768);
 	const [query, setQuery] = useState("");
 	const [isFocused, setIsFocused] = useState(false);
 	const [activeIndex, setActiveIndex] = useState(0);
@@ -149,8 +147,8 @@ export const SettingsSearchBar: React.FC<SettingsSearchBarProps> = ({
 					setQuery("");
 					inputRef.current?.focus();
 				}}
-				placeholder="Поиск по настройкам"
-				aria-label="Поиск по настройкам"
+				placeholder="Поиск настроек"
+				aria-label="Поиск настроек"
 				data-testid="settings-search-input"
 				leftIcon={<Search className="w-4 h-4 shrink-0" aria-hidden="true" />}
 				rightSlot={

@@ -54,7 +54,7 @@ export const CONTEXTUAL_SCREEN_HINTS: Readonly<Partial<Record<AppView, Contextua
 	inventory: {
 		view: "inventory",
 		title: "Тихое списание по техкарте",
-		body: "Расходники списываются в фоне после приёма. Минусовой остаток не мешает врачу — внесите приход в конце смены.",
+		body: "Расходники списываются автоматически после приёма. Минусовой остаток не мешает врачу — внесите приход в конце смены.",
 		articleId: "warehouse_sanpin",
 	},
 	scanner: {

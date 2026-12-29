@@ -122,7 +122,7 @@ export const LeadsKanbanBoardGrid: React.FC<LeadsKanbanBoardGridProps> = ({
 			getItemAmountKopecks={(lead) => parseLeadExpectedRevenueKopecks(lead.expectedRevenue, lead.id) ?? 0}
 			draggedItemId={draggedLeadId}
 			emptyColumnText="Перетащите сюда"
-			desktopMinColumnWidthPx={activeColumns.length <= 4 ? 240 : 220}
+			desktopMinColumnWidthPx={290}
 			testId="leads-kanban-board"
 			className="mt-3.5"
 			onMoveItem={handleMoveItem}

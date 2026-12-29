@@ -28,7 +28,7 @@ export const BookingDoctorsAndServicesCard: React.FC<Props> = ({ config, onChang
 				<DenteCheckbox
 					checked={config.showDoctorExperience}
 					onCheckedChange={(checked) => update({ showDoctorExperience: checked })}
-					label="Отображать стаж и специализацию врача"
+					label="Показывать стаж и специализацию врача"
 				/>
 
 				<DenteCheckbox
@@ -54,13 +54,13 @@ export const BookingDoctorsAndServicesCard: React.FC<Props> = ({ config, onChang
 					/>
 
 					<DenteSelect
-						label="Длительность слота визита"
+						label="Шаг записи"
 						value={String(config.slotDurationMinutes)}
 						onChange={(val) => update({ slotDurationMinutes: Number(val) })}
 						options={[
 							{ value: "30", label: "30 минут" },
 							{ value: "45", label: "45 минут" },
-							{ value: "60", label: "60 минут (1 час)" },
+							{ value: "60", label: "60 минут" },
 						]}
 					/>
 				</div>

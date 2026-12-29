@@ -16,28 +16,30 @@ export function computeCardPosition(targetRect: DOMRect | null): React.CSSProper
 	}
 
 	const margin = 14;
-	const cardW = 390;
 	const cardH = 280;
 	const vw = typeof window !== "undefined" ? window.innerWidth : 1366;
 	const vh = typeof window !== "undefined" ? window.innerHeight : 768;
+	const edgePadding = vw <= 480 ? 12 : 16;
+	const cardW = Math.max(240, Math.min(390, vw - edgePadding * 2));
 
 	const top =
 		targetRect.bottom + cardH + margin <= vh
 			? targetRect.bottom + margin
 			: targetRect.top - cardH - margin >= 0
 				? targetRect.top - cardH - margin
-				: Math.max(16, vh - cardH - 16);
+				: Math.max(edgePadding, vh - cardH - edgePadding);
 
 	const left =
-		targetRect.left + cardW <= vw - 16
-			? Math.max(16, targetRect.left)
-			: Math.max(16, vw - cardW - 16);
+		targetRect.left + cardW <= vw - edgePadding
+			? Math.max(edgePadding, targetRect.left)
+			: Math.max(edgePadding, vw - cardW - edgePadding);
 
 	return {
 		position: "fixed",
 		top: Math.round(top),
 		left: Math.round(left),
-		maxWidth: "min(390px, calc(100vw - 32px))",
+		width: Math.round(cardW),
+		maxWidth: `calc(100vw - ${edgePadding * 2}px)`,
 		zIndex: TOUR_CARD_Z_INDEX,
 	};
 }

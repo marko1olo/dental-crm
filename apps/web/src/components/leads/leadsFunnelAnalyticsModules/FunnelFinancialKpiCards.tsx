@@ -37,7 +37,7 @@ export function FunnelFinancialKpiCards({ summary }: { summary: FunnelSummaryMet
 					<DenteMoney kopecks={rublesToKopecks(summary.totalRevenueRub)} size="md" align="left" />
 				</div>
 				<div style={{ fontSize: 11, color: "var(--muted)", marginTop: 2 }} className="flex items-center gap-1">
-					<span>Ср. чек:</span>
+					<span>Средний чек:</span>
 					<DenteMoney kopecks={rublesToKopecks(summary.avgBillRub)} size="xs" align="left" />
 				</div>
 			</div>

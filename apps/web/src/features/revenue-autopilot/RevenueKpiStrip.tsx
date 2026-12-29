@@ -33,7 +33,7 @@ export const RevenueKpiStrip: React.FC<RevenueKpiStripProps> = ({
 				<div className="flex items-center justify-between gap-2">
 					<span className="text-xs font-medium text-[var(--ink-muted)] inline-flex items-center gap-1.5">
 						<Receipt className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" aria-hidden="true" />
-						<span>Заработано в кассе</span>
+						<span>В кассе</span>
 					</span>
 					<DenteButton
 						variant="ghost"

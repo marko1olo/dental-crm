@@ -271,9 +271,7 @@ export async function fetchDoctorMyEarnings(
 		lastRes = res;
 		if (
 			res.ok ||
-			res.status === 401 ||
-			res.status === 403 ||
-			res.status === 404
+			(res.status >= 400 && res.status < 500 && res.status !== 408)
 		) {
 			break;
 		}

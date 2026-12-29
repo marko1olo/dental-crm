@@ -311,7 +311,10 @@ describe("cashShiftClosingEngine — 54-FZ Shift Closing & Encashment", () => {
 			assert.ok(html.includes("Квитанция об оплате медицинских услуг") || html.includes("Внесение наличных"));
 			assert.ok(html.includes("ПКО-42"));
 			assert.ok(html.replace(/[\s\u00a0\u202f]+/g, " ").includes("5 000"));
-			assert.ok(html.includes(DEFAULT_CLINIC_FISCAL_DETAILS.legalName));
+			assert.equal(DEFAULT_CLINIC_FISCAL_DETAILS.legalName, "");
+			assert.ok(html.includes("Стоматологическая клиника"));
+			assert.equal(html.includes("ДЕНТЕ СТОМАТОЛОГИЯ"), false);
+			assert.equal(html.includes("CRM DENTE"), false);
 		});
 
 		it("generates valid KO-2 Cash Outflow Voucher and HTML", () => {
