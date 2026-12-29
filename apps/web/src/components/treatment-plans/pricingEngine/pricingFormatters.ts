@@ -1,4 +1,11 @@
-import { type Kopecks, parseKopecks, toExactKopecks } from "@dental/shared";
+import {
+	type Kopecks,
+	formatKopecksWholeRubRu,
+	parseKopecks,
+	parseStrictFiniteNumber,
+	rublesToKopecks,
+	toExactKopecks,
+} from "@dental/shared";
 import { clientLogger } from "../../../services/logging/clientLogger.js";
 
 /**
@@ -28,6 +35,8 @@ export const parseSafeKopecks = safeKopecks;
  * Форматирование суммы в рублях на понятном русском языке.
  * Запрет на сырые «NULL», «NaN ₽», «404 Not Found» или машинный мусор в UI.
  */
+const MAX_SAFE_RUB_ABS = 90_071_992_547_409;
+
 export function formatPlanPriceRub(
 	amountRub: number | string | null | undefined,
 	fallbackText = "Цена не указана",
@@ -35,25 +44,24 @@ export function formatPlanPriceRub(
 	if (amountRub === null || amountRub === undefined || amountRub === "") {
 		return fallbackText;
 	}
-	const num =
-		typeof amountRub === "string"
-			? Number(amountRub.replace(/\s+/g, "").replace(",", "."))
-			: amountRub;
-	if (!Number.isFinite(num)) {
+	const parsed = parseStrictFiniteNumber(amountRub);
+	if (parsed === null || Math.abs(parsed) > MAX_SAFE_RUB_ABS) {
 		return fallbackText;
 	}
-	const formatted = Math.round(num)
-		.toLocaleString("ru-RU")
-		.replace(/[\u00A0\u202F]/g, " ");
-	return `${formatted} ₽`;
+	return formatKopecksWholeRubRu(rublesToKopecks(parsed)).replace(/[\u00A0\u202F]/g, " ");
 }
 
 /**
  * Форматирует сумму в рублях для отображения пациенту у кресла.
  */
 export function formatChairsidePrice(amountRub: number | undefined | null): string {
-	const safe = typeof amountRub === "number" && !Number.isNaN(amountRub) ? Math.round(amountRub) : 0;
-	return `${safe.toLocaleString("ru-RU")} ₽`;
+	const safe =
+		typeof amountRub === "number" &&
+		Number.isFinite(amountRub) &&
+		Math.abs(amountRub) <= MAX_SAFE_RUB_ABS
+			? amountRub
+			: 0;
+	return formatKopecksWholeRubRu(rublesToKopecks(safe));
 }
 
 /**

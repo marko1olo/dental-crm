@@ -210,6 +210,8 @@ function buildDeterministicInitialScoutFallback(
 			"Подтвердите положение зубной дуги и необходимость детальной нарезки поперечных срезов в зоне интереса.",
 		],
 		clinicalSummaryRu: summaryRu,
+		verificationStatus: "deterministic_analytics_draft",
+		requiresClientHuSnap: true,
 		isAdvisoryOnly: true,
 		clinicalDisclaimerRu: DEFAULT_CBCT_SCOUT_DISCLAIMER_RU,
 	});
@@ -238,6 +240,9 @@ function sanitizeVerdictTexts(v: CbctOneShotScoutVerdictV1): CbctOneShotScoutVer
 		})),
 		uncertainQuestionsRu: v.uncertainQuestionsRu.map((q) => sanitizeVisionClinicalText(q)),
 		clinicalSummaryRu: sanitizeVisionClinicalText(v.clinicalSummaryRu),
+		// Server has no CBCT voxel buffer; raw 2D VLM 0..1000 points are never HU-verified server-side.
+		verificationStatus: "unverified_2d_vlm",
+		requiresClientHuSnap: true,
 		isAdvisoryOnly: true,
 		clinicalDisclaimerRu: DEFAULT_CBCT_SCOUT_DISCLAIMER_RU,
 	};
@@ -446,6 +451,8 @@ export async function runCbctInitialScout(
 						const jsonObj = extractJson(rawText);
 						const checked = cbctOneShotScoutVerdictSchema.safeParse({
 							...jsonObj,
+							verificationStatus: "unverified_2d_vlm",
+							requiresClientHuSnap: true,
 							isAdvisoryOnly: true,
 							clinicalDisclaimerRu: DEFAULT_CBCT_SCOUT_DISCLAIMER_RU,
 						});
@@ -471,6 +478,16 @@ export async function runCbctInitialScout(
 		}
 	}
 
+	const scoutVerificationStatus = degradedFallback
+		? "deterministic_analytics_draft"
+		: "unverified_2d_vlm";
+	const requiresClientHuSnap = true;
+	const persistedVerdict: CbctOneShotScoutVerdictV1 = {
+		...verdict,
+		verificationStatus: scoutVerificationStatus,
+		requiresClientHuSnap,
+	};
+
 	const findingId = await withTenantWriteCtx(input.organizationId, async (tx) => {
 		const [row] = await tx
 			.insert(radiologyAiFindings)
@@ -480,7 +497,9 @@ export async function runCbctInitialScout(
 				patientId: parsed.patientId ?? studyPatientId,
 				findingsJson: {
 					kind: "cbct_initial_scout_v1",
-					verdict,
+					verificationStatus: scoutVerificationStatus,
+					requiresClientHuSnap,
+					verdict: persistedVerdict,
 					degradedFallback,
 				},
 				confidenceScore: degradedFallback ? "0.620" : "0.880",
@@ -500,7 +519,7 @@ export async function runCbctInitialScout(
 		privacyMode: policy.privacyMode,
 		degradedFallback,
 		degradedReasonRu,
-		verdict,
+		verdict: persistedVerdict,
 	});
 }
 

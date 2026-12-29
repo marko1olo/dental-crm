@@ -21,9 +21,12 @@ import {
 	analyzeRadiographBuffer,
 	type RadiographAnalysisResult,
 } from "./visionAnalyzer.js";
-import { AiQuotaOrganizationRequiredError } from "./privacy/index.js";
+import {
+	AiQuotaOrganizationRequiredError,
+	runWithAiPrivacyContext,
+} from "./privacy/index.js";
 import { withSuperuserBypass, withTenantReadCtx } from "../db/rls.js";
-import { aiUsageLedger, organizations, users } from "../db/schema.js";
+import { aiUsageLedger, clinicSettingsV2, organizations, users } from "../db/schema.js";
 import {
 	fixtureUuid,
 	purgeFixtureOrganizations,
@@ -248,6 +251,98 @@ describe("visionAnalyzerCore explicit organizationId/userId without ALS", () => 
 			else process.env.DENTE_AI_ALLOW_DIRECT_FALLBACK = prevDirect;
 			if (prevGemini === undefined) delete process.env.GEMINI_API_KEY;
 			else process.env.GEMINI_API_KEY = prevGemini;
+		}
+	});
+
+	it("restores masked PII tokens and strips model jargon when Pass 1 returns non-JSON fallback near 2000 chars", async () => {
+		const prevDirect = process.env.DENTE_AI_ALLOW_DIRECT_FALLBACK;
+		const prevGemini = process.env.GEMINI_API_KEY;
+		const prevEnvVision = process.env.GEMINI_VISION_MODEL;
+		process.env.DENTE_AI_ALLOW_DIRECT_FALLBACK = "1";
+		process.env.GEMINI_API_KEY = "AIza-test-nonjson-restore-key-9999";
+
+		await withSuperuserBypass(async (tx) => {
+			await tx
+				.insert(clinicSettingsV2)
+				.values({
+					organizationId: orgId,
+					scopeType: "org",
+					scopeId: orgId,
+					settingKey: "ai.privacy.mask_patient_phi",
+					valueJson: true,
+				})
+				.onConflictDoUpdate({
+					target: [
+						clinicSettingsV2.organizationId,
+						clinicSettingsV2.scopeType,
+						clinicSettingsV2.scopeId,
+						clinicSettingsV2.settingKey,
+					],
+					set: { valueJson: true },
+				});
+		});
+
+		let outboundPrompt = "";
+		const fetchMock = mock.method(globalThis, "fetch", async (_url: string | URL | Request, init?: RequestInit) => {
+			outboundPrompt = typeof init?.body === "string" ? init.body : "";
+			const prefix = "Выявлено просветление в области зуба 36. ".padEnd(1955, "а");
+			const trailing = " Рекомендован очный осмотр и контрольный снимок.".repeat(3);
+			return new Response(
+				JSON.stringify({
+					choices: [
+						{
+							message: {
+								content: `${prefix} Gemini Vision для [ФИО_1].${trailing}`,
+							},
+						},
+					],
+					usage: { prompt_tokens: 90, completion_tokens: 45 },
+				}),
+				{ status: 200, headers: { "Content-Type": "application/json" } },
+			);
+		});
+
+		try {
+			const res = await runWithAiPrivacyContext(
+				{
+					organizationId: orgId,
+					userId,
+					knownPiiNames: ["Иванов Сергей Петрович"],
+				},
+				() =>
+					analyzeImagingStudy(tinyPng, {
+						organizationId: orgId,
+						userId,
+						toothCode: "36",
+						clinicalQuestion: "Пациент Иванов Сергей Петрович, проверить зуб 36",
+					}),
+			);
+
+			assert.equal(outboundPrompt.includes("Иванов Сергей Петрович"), false, "Patient name must be masked before outbound call");
+			assert.equal(res.toothUpdates.length, 0);
+			assert.equal(res._meta?.pass2Model, null);
+			assert.equal(res.summary.includes("[ФИО_1]"), false, "Raw mask token must never leak on non-JSON fallback");
+			assert.equal(res.summary.includes("Gemini Vision"), false, "Model brand jargon must be sanitized on non-JSON fallback");
+			assert.ok(res.summary.includes("Иванов Сергей Петрович"), "Masked token must be restored before slicing to 2000 chars");
+			assert.ok(res.summary.length <= 2000);
+		} finally {
+			fetchMock.mock.restore();
+			await withSuperuserBypass(async (tx) => {
+				await tx
+					.delete(clinicSettingsV2)
+					.where(
+						and(
+							eq(clinicSettingsV2.organizationId, orgId),
+							eq(clinicSettingsV2.settingKey, "ai.privacy.mask_patient_phi"),
+						),
+					);
+			});
+			if (prevDirect === undefined) delete process.env.DENTE_AI_ALLOW_DIRECT_FALLBACK;
+			else process.env.DENTE_AI_ALLOW_DIRECT_FALLBACK = prevDirect;
+			if (prevGemini === undefined) delete process.env.GEMINI_API_KEY;
+			else process.env.GEMINI_API_KEY = prevGemini;
+			if (prevEnvVision === undefined) delete process.env.GEMINI_VISION_MODEL;
+			else process.env.GEMINI_VISION_MODEL = prevEnvVision;
 		}
 	});
 });

@@ -1,5 +1,11 @@
 import React from "react";
-import type { DocumentKind, DocumentStatus, GeneratedDocument } from "@dental/shared";
+import {
+	type DocumentKind,
+	type DocumentStatus,
+	type GeneratedDocument,
+	formatKopecksHumanRu,
+	rublesToKopecks,
+} from "@dental/shared";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { showToast } from "../../GlobalToast";
 import { ResponsiveModalSurface } from "../../ui/index.js";
@@ -43,7 +49,12 @@ export function MobileDocumentPreviewSheet({
 }: MobileDocumentPreviewSheetProps): React.JSX.Element | null {
 	if (!isOpen || !document) return null;
 
-	const formatRub = (val: number | null | undefined) => (typeof money === "function" ? money(val) : val == null ? "0 ₽" : `${val.toLocaleString("ru-RU")} ₽`);
+	const formatRub = (val: number | null | undefined) =>
+		typeof money === "function"
+			? money(val)
+			: val == null || !Number.isFinite(val) || Math.abs(val) > 90_071_992_547_409
+				? "0 ₽"
+				: formatKopecksHumanRu(rublesToKopecks(val));
 	const formatDate = (val: string | null | undefined) => (typeof formatShortDate === "function" ? formatShortDate(val) : !val ? "—" : new Date(val).toLocaleDateString("ru-RU", { day: "numeric", month: "short", year: "numeric" }));
 
 	const isEds = Boolean(document.doctorSignedAt || document.cryptoSignaturePkcs7);

@@ -603,6 +603,9 @@ describe("formatPlanPriceRub — чистое русское отображен�
 	it("корректно парсит строковые суммы", () => {
 		assert.equal(formatPlanPriceRub("15000"), "15 000 ₽");
 		assert.equal(formatPlanPriceRub("15 000"), "15 000 ₽");
+		assert.equal(formatPlanPriceRub("15\u00A0000,50"), "15 001 ₽");
+		assert.equal(formatPlanPriceRub("15px"), "Цена не указана");
+		assert.equal(formatPlanPriceRub(Number.POSITIVE_INFINITY), "Цена не указана");
 	});
 
 	it("никогда не выводит 'NaN ₽', 'null ₽' или 'NULL' при испорченных данных", () => {

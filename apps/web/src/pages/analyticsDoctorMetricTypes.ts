@@ -4,6 +4,13 @@
  * Cell formatting and type definitions for «Эффективность врачей» on the analytics dashboard.
  */
 
+import {
+	RU_MONEY_MINUS,
+	formatKopecksHumanRu,
+	formatKopecksWholeRubRu,
+	rublesToKopecks,
+} from "@dental/shared";
+
 /** Тон ячейки. В цвет превращается только здесь — см. `metricToneClass`. */
 export type MetricTone = "neutral" | "positive" | "warning" | "negative";
 
@@ -48,25 +55,33 @@ export function metricToneClass(tone: MetricTone): string {
 	return TONE_CLASS[tone];
 }
 
+function formatScaledTenthsRu(absKopecks: bigint, divisorKopecks: bigint): string {
+	const half = divisorKopecks / 2n;
+	const tenths = (absKopecks + half) / divisorKopecks;
+	const whole = tenths / 10n;
+	const frac = tenths % 10n;
+	const groupedWhole = formatKopecksWholeRubRu(whole * 100n).replace(/\s*₽$/, "");
+	return `${groupedWhole},${frac.toString(10)}`;
+}
+
 /**
  * Денежная сумма для дашборда: коротко, но без вранья.
  */
+const MAX_SAFE_RUB_ABS = 90_071_992_547_409;
+
 export function formatRub(value: number): string {
 	if (typeof value !== "number" || !Number.isFinite(value)) return UNKNOWN_METRIC_TEXT;
-	const sign = value < 0 ? "−" : "";
-	const abs = Math.abs(value);
-	const short = (divided: number) =>
-		divided.toLocaleString("ru-RU", {
-			minimumFractionDigits: 1,
-			maximumFractionDigits: 1,
-		});
-	if (abs >= 1_000_000) return `${sign}${short(abs / 1_000_000)} млн ₽`;
-	if (abs >= 1_000) return `${sign}${short(abs / 1_000)} тыс. ₽`;
-	const kopecks = Math.round(abs * 100) % 100;
-	return `${sign}${abs.toLocaleString("ru-RU", {
-		minimumFractionDigits: kopecks === 0 ? 0 : 2,
-		maximumFractionDigits: kopecks === 0 ? 0 : 2,
-	})} ₽`;
+	if (Math.abs(value) > MAX_SAFE_RUB_ABS) return UNKNOWN_METRIC_TEXT;
+	const totalKopecks = BigInt(rublesToKopecks(value));
+	const sign = totalKopecks < 0n ? RU_MONEY_MINUS : "";
+	const absKopecks = totalKopecks < 0n ? -totalKopecks : totalKopecks;
+	if (absKopecks >= 100_000_000n) {
+		return `${sign}${formatScaledTenthsRu(absKopecks, 10_000_000n)} млн ₽`;
+	}
+	if (absKopecks >= 100_000n) {
+		return `${sign}${formatScaledTenthsRu(absKopecks, 10_000n)} тыс. ₽`;
+	}
+	return formatKopecksHumanRu(totalKopecks);
 }
 
 /** Значение, пригодное для показа как число: не null, не undefined, не NaN/Infinity. */

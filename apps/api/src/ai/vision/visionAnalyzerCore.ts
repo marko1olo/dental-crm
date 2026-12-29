@@ -56,7 +56,7 @@ export async function analyzeImagingStudy(
 	const resolvedUserId =
 		options?.userId ?? getActiveAiPrivacyContext()?.userId ?? null;
 
-	const groqKeys = GROQ_VISION_MODEL ? getProviderKeyCandidates(GROQ_PROVIDER_ID) : [];
+	const groqKeys = getProviderKeyCandidates(GROQ_PROVIDER_ID);
 	const geminiKeys = getProviderKeyCandidates(GEMINI_PROVIDER_ID);
 	const cloptimaKeys = getCloptimaApiKeyCandidates();
 
@@ -93,7 +93,7 @@ export async function analyzeImagingStudy(
 			? `Контекст клинического запроса:\n${contextLines.join("\n")}`
 			: undefined;
 
-	// 2. PASS 1: Primary analysis from active server ModelManifestV2 (optional env overrides first/last)
+	// 2. PASS 1: Primary analysis from active server ModelManifestV2 (optional env overrides as fallback only)
 	const manifestSlots = resolveGeminiGroqManifestCascade([
 		"clinical_vision",
 		"flagship_vision_critic",
@@ -113,13 +113,13 @@ export async function analyzeImagingStudy(
 			...(resolvedUserId ? { userId: resolvedUserId } : {}),
 		});
 	};
-	if (GEMINI_VISION_MODEL) {
-		pushUniqueSlot({ provider: "gemini", model: GEMINI_VISION_MODEL });
-	}
 	for (const entry of manifestSlots) {
 		if (entry.provider === "gemini") {
 			pushUniqueSlot(entry);
 		}
+	}
+	if (GEMINI_VISION_MODEL) {
+		pushUniqueSlot({ provider: "gemini", model: GEMINI_VISION_MODEL });
 	}
 	for (const entry of manifestSlots) {
 		if (entry.provider === "groq") {
@@ -152,14 +152,20 @@ export async function analyzeImagingStudy(
 	try {
 		pass1Parsed = extractJson(pass1.text);
 	} catch {
-		return {
-			summary: pass1.text.slice(0, 2000),
+		const pass1ModelName = pass1Slots[pass1.slotIdx]?.model ?? "unknown";
+		logger.warn(
+			{ pass1Model: pass1ModelName },
+			"Pass 1 JSON parse failed, returning sanitized raw text fallback",
+		);
+		const restoredRaw = guard.session.restoreText(pass1.text);
+		return guard.session.restoreUnknownValue({
+			summary: sanitizeVisionClinicalText(restoredRaw).slice(0, 2000),
 			toothUpdates: [],
 			_meta: {
-				pass1Model: pass1Slots[pass1.slotIdx]?.model ?? "unknown",
+				pass1Model: pass1ModelName,
 				pass2Model: null,
 			},
-		};
+		});
 	}
 
 	const pass1ModelName = pass1Slots[pass1.slotIdx]?.model;

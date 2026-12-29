@@ -1,5 +1,10 @@
 import React from "react";
-import type { DocumentKind, GeneratedDocument } from "@dental/shared";
+import {
+	type DocumentKind,
+	type GeneratedDocument,
+	formatKopecksHumanRu,
+	rublesToKopecks,
+} from "@dental/shared";
 import { ChevronRight } from "lucide-react";
 import { readOptionalStringProp } from "../../../utils/typeGuards";
 import { MobileDocumentItemIcon } from "./MobileDocumentItemIcon";
@@ -24,8 +29,10 @@ export function MobileDocumentItemCard({
 
 	const formatRub = (val: number | null | undefined) => {
 		if (typeof money === "function") return money(val);
-		if (val == null) return "0 ₽";
-		return `${val.toLocaleString("ru-RU")} ₽`;
+		if (val == null || !Number.isFinite(val) || Math.abs(val) > 90_071_992_547_409) {
+			return "0 ₽";
+		}
+		return formatKopecksHumanRu(rublesToKopecks(val));
 	};
 
 	const formatDate = (val: string | null | undefined) => {

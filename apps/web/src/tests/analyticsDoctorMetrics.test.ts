@@ -114,8 +114,12 @@ test("формат суммы: округление до целых тысяч �
 	 * ошибка до половины суммы в плитке «Выручка».
 	 */
 	assert.equal(plainMoney(formatRub(1_400)), "1,4 тыс. ₽");
+	assert.equal(plainMoney(formatRub(1_450)), "1,5 тыс. ₽");
 	assert.equal(plainMoney(formatRub(1_500)), "1,5 тыс. ₽");
 	assert.equal(plainMoney(formatRub(9_900)), "9,9 тыс. ₽");
+	assert.equal(plainMoney(formatRub(999.999)), "1,0 тыс. ₽");
+	assert.equal(formatRub(1_000_000_000), "1\u00A0000,0 млн ₽");
+	assert.equal(formatRub(Number.MAX_SAFE_INTEGER), UNKNOWN_METRIC_TEXT);
 });
 
 test("формат суммы: копейки видны, латиницы нет", () => {

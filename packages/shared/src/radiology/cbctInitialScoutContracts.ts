@@ -275,6 +275,13 @@ export const analyticsGuardAuditSchema = z.object({
 });
 export type AnalyticsGuardAudit = z.infer<typeof analyticsGuardAuditSchema>;
 
+export const cbctScoutVerificationStatusSchema = z.enum([
+	"unverified_2d_vlm",
+	"deterministic_analytics_draft",
+	"client_hu_snapped",
+]);
+export type CbctScoutVerificationStatus = z.infer<typeof cbctScoutVerificationStatusSchema>;
+
 export const cbctOneShotScoutVerdictSchema = z.object({
 	jawTopologyDetected: cbctJawGeometryClassSchema,
 	isEdentulousMaxilla: z.boolean(),
@@ -294,6 +301,8 @@ export const cbctOneShotScoutVerdictSchema = z.object({
 	uncertainQuestionsRu: z.array(z.string()).max(12).default([]),
 	clinicalSummaryRu: z.string().min(1).max(1200),
 	analyticsGuardAudit: analyticsGuardAuditSchema.optional(),
+	verificationStatus: cbctScoutVerificationStatusSchema.optional(),
+	requiresClientHuSnap: z.boolean().optional(),
 	isAdvisoryOnly: z.literal(true).default(true),
 	clinicalDisclaimerRu: z.string().default(DEFAULT_CBCT_SCOUT_DISCLAIMER_RU),
 });

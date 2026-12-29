@@ -5,7 +5,12 @@ import { and, eq } from "drizzle-orm";
 import Fastify, { type FastifyInstance } from "fastify";
 import sharp from "sharp";
 import { z } from "zod";
-import { DEFAULT_CBCT_SCOUT_DISCLAIMER_RU, opgMultimodalViewIdSchema, scoutDetectedToothSchema } from "@dental/shared";
+import {
+	DEFAULT_CBCT_SCOUT_DISCLAIMER_RU,
+	cbctOneShotScoutVerdictSchema,
+	opgMultimodalViewIdSchema,
+	scoutDetectedToothSchema,
+} from "@dental/shared";
 import {
 	recordModelCallOutcome,
 	resetModelAvailabilityOutcomes,
@@ -1951,5 +1956,151 @@ describe("CBCT Initial Scout, 4-6 OPG Multimodal Batch & Background Slicer Propo
 		assert.equal(realW2Res.proposal.recommendedLengthMm, 10.0);
 		assert.ok(realW2Res.proposal.clinicalRationaleRu.includes("(W2) 5.2 мм"));
 		assert.equal(realW2Res.proposal.clinicalRationaleRu.includes("6.2"), false);
+	});
+
+	it("15. Initial Scout stamps honest verificationStatus/requiresClientHuSnap & blocks LLM spoofing while preserving legacy schema parse", async () => {
+		const spoofedRes = await runCbctInitialScout(
+			{
+				organizationId: ORG_A,
+				doctorId: DOCTOR_A,
+				request: {
+					studyId: STUDY_A,
+					patientId: PATIENT_A,
+					collageImageBase64: TINY_PNG_BASE64,
+					collageWidthPx: 1024,
+					collageHeightPx: 768,
+					mmPerPxAxial: 0.25,
+					mmPerPxOpg: 0.3,
+					fovMm: [120, 120, 80],
+					maxillaBoundsMm: { minXMm: -60, maxXMm: 60, minYMm: -60, maxYMm: 60, zPlaneMm: 10 },
+					mandibleBoundsMm: { minXMm: -60, maxXMm: 60, minYMm: -60, maxYMm: 60, zPlaneMm: -10 },
+					analyticsDraft: {
+						jawTopology: "full_both_jaws",
+						isEdentulousMaxilla: false,
+						isEdentulousMandible: false,
+						archPointsMaxilla5Norm: makeNormPoints5(),
+						archPointsMandible5Norm: makeNormPoints5(),
+						maxillaArchMm: makeMagMm5(),
+						mandibleArchMm: makeMagMm5(),
+					},
+				},
+			},
+			{
+				privacyModeOverride: "anonymized_cloud",
+				bypassOutboundGateForDi: true,
+				externalVisionCall: async () => ({
+					rawJsonText: JSON.stringify({
+						jawTopologyDetected: "full_both_jaws",
+						isEdentulousMaxilla: false,
+						isEdentulousMandible: false,
+						archPointsMaxilla5: makeNormPoints5(),
+						archPointsMandible5: makeNormPoints5(),
+						zCorrectionMaxillaMm: 0,
+						zCorrectionMandibleMm: 0,
+						teeth: [],
+						edentulousSegments: { maxillaZones: [], mandibleZones: [], implantTargetsFdi: [] },
+						backgroundSlicerTargets: [],
+						draftTreatmentPlanCandidates: [],
+						uncertainQuestionsRu: [],
+						clinicalSummaryRu: "Первичный разбор со спуфингом статуса проверки.",
+						verificationStatus: "client_hu_snapped",
+						requiresClientHuSnap: false,
+						isAdvisoryOnly: true,
+					}),
+					provider: "custom_cloud",
+					model: "scout-spoof-check",
+					promptTokens: 200,
+					completionTokens: 80,
+					isLocal: false,
+				}),
+			},
+		);
+
+		assert.equal(spoofedRes.degradedFallback, false);
+		assert.equal(spoofedRes.verdict.verificationStatus, "unverified_2d_vlm");
+		assert.equal(spoofedRes.verdict.requiresClientHuSnap, true);
+		assert.ok(spoofedRes.findingId);
+
+		const spoofedId = spoofedRes.findingId;
+		const [spoofedRow] = await withTenantReadCtx(ORG_A, async (tx) =>
+			tx
+				.select()
+				.from(radiologyAiFindings)
+				.where(and(eq(radiologyAiFindings.organizationId, ORG_A), eq(radiologyAiFindings.id, spoofedId))),
+		);
+		const storedVlm = z
+			.object({
+				kind: z.literal("cbct_initial_scout_v1"),
+				verificationStatus: z.literal("unverified_2d_vlm"),
+				requiresClientHuSnap: z.literal(true),
+				verdict: cbctOneShotScoutVerdictSchema,
+			})
+			.safeParse(spoofedRow?.findingsJson);
+		assert.equal(storedVlm.success, true, "DB findingsJson must force unverified_2d_vlm & requiresClientHuSnap=true");
+		if (storedVlm.success) {
+			assert.equal(storedVlm.data.verdict.verificationStatus, "unverified_2d_vlm");
+			assert.equal(storedVlm.data.verdict.requiresClientHuSnap, true);
+		}
+
+		const fallbackRes = await runCbctInitialScout(
+			{
+				organizationId: ORG_A,
+				doctorId: DOCTOR_A,
+				request: {
+					studyId: STUDY_A,
+					collageImageBase64: TINY_PNG_BASE64,
+					collageWidthPx: 1024,
+					collageHeightPx: 768,
+					mmPerPxAxial: 0.25,
+					mmPerPxOpg: 0.3,
+					fovMm: [120, 120, 80],
+					maxillaBoundsMm: { minXMm: -60, maxXMm: 60, minYMm: -60, maxYMm: 60, zPlaneMm: 10 },
+					mandibleBoundsMm: { minXMm: -60, maxXMm: 60, minYMm: -60, maxYMm: 60, zPlaneMm: -10 },
+					analyticsDraft: {
+						jawTopology: "full_both_jaws",
+						isEdentulousMaxilla: false,
+						isEdentulousMandible: false,
+						archPointsMaxilla5Norm: makeNormPoints5(),
+						archPointsMandible5Norm: makeNormPoints5(),
+						maxillaArchMm: makeMagMm5(),
+						mandibleArchMm: makeMagMm5(),
+					},
+				},
+			},
+			{ privacyModeOverride: "disabled" },
+		);
+
+		assert.equal(fallbackRes.degradedFallback, true);
+		assert.equal(fallbackRes.verdict.verificationStatus, "deterministic_analytics_draft");
+		assert.equal(fallbackRes.verdict.requiresClientHuSnap, true);
+		assert.ok(fallbackRes.findingId);
+
+		const fallbackId = fallbackRes.findingId;
+		const [fallbackRow] = await withTenantReadCtx(ORG_A, async (tx) =>
+			tx
+				.select()
+				.from(radiologyAiFindings)
+				.where(and(eq(radiologyAiFindings.organizationId, ORG_A), eq(radiologyAiFindings.id, fallbackId))),
+		);
+		const storedFallback = z
+			.object({
+				kind: z.literal("cbct_initial_scout_v1"),
+				verificationStatus: z.literal("deterministic_analytics_draft"),
+				requiresClientHuSnap: z.literal(true),
+			})
+			.safeParse(fallbackRow?.findingsJson);
+		assert.equal(storedFallback.success, true);
+
+		// Backward compatibility: legacy persisted verdict without verificationStatus / requiresClientHuSnap still parses cleanly.
+		const legacyParse = cbctOneShotScoutVerdictSchema.safeParse({
+			jawTopologyDetected: "full_both_jaws",
+			isEdentulousMaxilla: false,
+			isEdentulousMandible: false,
+			archPointsMaxilla5: makeNormPoints5(),
+			archPointsMandible5: makeNormPoints5(),
+			edentulousSegments: { maxillaZones: [], mandibleZones: [], implantTargetsFdi: [] },
+			clinicalSummaryRu: "Старый сохранённый разбор без полей верификации.",
+		});
+		assert.equal(legacyParse.success, true);
 	});
 });

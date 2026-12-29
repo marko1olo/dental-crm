@@ -1,3 +1,4 @@
+import { formatKopecksToRublesDisplay, rublesToKopecks } from "@dental/shared";
 import type { OneCExportItem } from "../OneCExportButton";
 
 export interface Billing1CExportModalProps {
@@ -22,11 +23,13 @@ export interface Billing1CExportModalProps {
 	readonly totalRub?: number | undefined;
 }
 
+const MAX_SAFE_RUB_ABS = 90_071_992_547_409;
+
 export function formatMoney(amount: number): string {
-	return `${amount.toLocaleString("ru-RU", {
-		minimumFractionDigits: 2,
-		maximumFractionDigits: 2,
-	})} ₽`;
+	if (!Number.isFinite(amount) || Math.abs(amount) > MAX_SAFE_RUB_ABS) {
+		return formatKopecksToRublesDisplay(0);
+	}
+	return formatKopecksToRublesDisplay(rublesToKopecks(amount));
 }
 
 export function triggerXmlDownload(xmlContent: string, filename: string) {

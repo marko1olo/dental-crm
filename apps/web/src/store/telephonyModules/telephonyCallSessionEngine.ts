@@ -16,6 +16,8 @@ import type {
 	TelephonyCallerCard,
 } from "./telephonyClinicalTypes";
 import {
+	formatKopecksWholeRubRu,
+	rublesToKopecks,
 	resolvePatientCategory,
 	resolvePatientSomaticAlerts,
 	resolvePatientLastVisit,
@@ -31,6 +33,15 @@ import {
 	parseStrictFiniteNumber,
 	parseStrictRublesInput,
 } from "../../utils/strictNumberParsing";
+
+const MAX_SAFE_RUB_ABS = 90_071_992_547_409;
+
+function formatWholeRub(amount: number): string {
+	if (!Number.isFinite(amount) || Math.abs(amount) > MAX_SAFE_RUB_ABS) {
+		return formatKopecksWholeRubRu(0);
+	}
+	return formatKopecksWholeRubRu(rublesToKopecks(amount));
+}
 
 function parseTelephonyMoneyRub(
 	raw: unknown,
@@ -102,16 +113,9 @@ export function calculatePatientFinancialStatus(
 		balanceRub < 0 ? Math.abs(balanceRub) : insightDue > 0 ? insightDue : 0;
 	const hasDebt = balanceRub < 0 || insightDue > 0;
 
-	const formatRub = (amount: number) =>
-		new Intl.NumberFormat("ru-RU", {
-			style: "currency",
-			currency: "RUB",
-			maximumFractionDigits: 0,
-		}).format(amount);
-
 	const formattedBalance =
-		balanceRub > 0 ? `+${formatRub(balanceRub)}` : formatRub(balanceRub);
-	const formattedDebt = formatRub(debtRub);
+		balanceRub > 0 ? `+${formatWholeRub(balanceRub)}` : formatWholeRub(balanceRub);
+	const formattedDebt = formatWholeRub(debtRub);
 
 	const adminProfile = "administrativeProfile" in patient ? patient.administrativeProfile : undefined;
 	const policyNumber =
@@ -221,11 +225,7 @@ export function resolvePatientActiveTreatmentPlan(
 	);
 	const nextService = firstPending ? firstPending.snapshotServiceName : null;
 
-	const formattedTotalCost = new Intl.NumberFormat("ru-RU", {
-		style: "currency",
-		currency: "RUB",
-		maximumFractionDigits: 0,
-	}).format(totalCostRub);
+	const formattedTotalCost = formatWholeRub(totalCostRub);
 
 	return {
 		hasActivePlan: true,
