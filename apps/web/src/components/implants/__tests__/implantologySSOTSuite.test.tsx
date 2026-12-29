@@ -360,4 +360,76 @@ describe("🏛️ Canonical Implantology & Surgical SSOT Suite (DENTE CRM)", () 
 			RangeError,
 		);
 	});
+
+	it("10. Gates hardcoded implant prices out of generateWarrantyPassportRecord in production and validates explicit kopecks", () => {
+		setRuntimeDemoMode(false);
+		try {
+			const prodDefault = generateWarrantyPassportRecord({ toothFdi: 46, systemId: "osstem" });
+			assert.equal(prodDefault.implantCostKopecks, 0n, "Prod warranty passport must not leak reference implantCostKopecks");
+			assert.equal(prodDefault.patientPriceKopecks, 0n, "Prod warranty passport must not leak reference patientPriceKopecks");
+
+			const prodExplicitBigInt = generateWarrantyPassportRecord({
+				toothFdi: 46,
+				systemId: "straumann",
+				implantCostKopecks: 2950000n,
+				patientPriceKopecks: 6100000n,
+			});
+			assert.equal(prodExplicitBigInt.implantCostKopecks, 2950000n);
+			assert.equal(prodExplicitBigInt.patientPriceKopecks, 6100000n);
+
+			const prodExplicitNumber = generateWarrantyPassportRecord({
+				toothFdi: 46,
+				systemId: "dentium",
+				implantCostKopecks: 1500000,
+				patientPriceKopecks: 4000000,
+			});
+			assert.equal(prodExplicitNumber.implantCostKopecks, 1500000n);
+			assert.equal(prodExplicitNumber.patientPriceKopecks, 4000000n);
+
+			assert.throws(
+				() => generateWarrantyPassportRecord({ toothFdi: 46, systemId: "osstem", implantCostKopecks: -1n }),
+				RangeError,
+			);
+			assert.throws(
+				() => generateWarrantyPassportRecord({ toothFdi: 46, systemId: "osstem", patientPriceKopecks: -100 }),
+				RangeError,
+			);
+			assert.throws(
+				() => generateWarrantyPassportRecord({ toothFdi: 46, systemId: "osstem", implantCostKopecks: 12.5 }),
+				RangeError,
+			);
+			assert.throws(
+				() => generateWarrantyPassportRecord({ toothFdi: 46, systemId: "osstem", patientPriceKopecks: Number.NaN }),
+				RangeError,
+			);
+			assert.throws(
+				() => generateWarrantyPassportRecord({ toothFdi: 46, systemId: "osstem", patientPriceKopecks: Number.POSITIVE_INFINITY }),
+				RangeError,
+			);
+			assert.throws(
+				() => generateWarrantyPassportRecord({ toothFdi: 46, systemId: "osstem", implantCostKopecks: Number.MAX_SAFE_INTEGER + 2 }),
+				RangeError,
+			);
+		} finally {
+			setRuntimeDemoMode(null);
+		}
+
+		setRuntimeDemoMode(true);
+		try {
+			const demoDefault = generateWarrantyPassportRecord({ toothFdi: 46, systemId: "straumann" });
+			assert.equal(demoDefault.implantCostKopecks, CANONICAL_IMPLANT_SYSTEMS.straumann.implantCostKopecks);
+			assert.equal(demoDefault.patientPriceKopecks, CANONICAL_IMPLANT_SYSTEMS.straumann.patientPriceKopecks);
+
+			const demoExplicitZero = generateWarrantyPassportRecord({
+				toothFdi: 46,
+				systemId: "straumann",
+				implantCostKopecks: 0n,
+				patientPriceKopecks: 0,
+			});
+			assert.equal(demoExplicitZero.implantCostKopecks, 0n, "Explicit 0n must not be replaced by demo fallback");
+			assert.equal(demoExplicitZero.patientPriceKopecks, 0n, "Explicit 0 must not be replaced by demo fallback");
+		} finally {
+			setRuntimeDemoMode(null);
+		}
+	});
 });

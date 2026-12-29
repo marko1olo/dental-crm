@@ -258,6 +258,9 @@ describe("Orthopedic Protocols & Dental Lab Chairside Engine (Mandate 8e, 8i, 8k
 		assert.ok(cementCodes.includes("A16.07.004"), "Восстановление зуба коронкой A16.07.004 обязательно");
 		assert.ok(cementCodes.includes("A16.07.004.002"), "Постоянная фиксация A16.07.004.002 обязательна");
 		assert.ok(cementCodes.includes("A06.07.007"), "Рентген-контроль A06.07.007 обязателен");
+		const cementFixationService = cementProto.order804nServices.find((s) => s.code === "A16.07.004.002");
+		assert.ok(cementFixationService?.nameRu.includes("несъёмной"), "A16.07.004.002 должен использовать орфографию «несъёмной»");
+		assert.equal(/несъемн/i.test(cementFixationService?.nameRu ?? ""), false, "A16.07.004.002 не должен содержать «несъемн»");
 
 		// Съемное протезирование (A16.07.035, A16.07.023, A02.07.010)
 		const removableCodes = removableProto.order804nServices.map((s) => s.code);

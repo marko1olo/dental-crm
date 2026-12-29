@@ -711,6 +711,24 @@ export interface ImplantWarrantyPassportData {
 	readonly verificationQrPayload: string;
 }
 
+function resolveOptionalKopecks(
+	value: bigint | number | undefined,
+	fallback: bigint,
+	fieldName: string,
+): bigint {
+	if (value === undefined) return fallback;
+	if (typeof value === "bigint") {
+		if (value < 0n) {
+			throw new RangeError(`Поле ${fieldName} не может быть отрицательным: ${String(value)}`);
+		}
+		return value;
+	}
+	if (!Number.isFinite(value) || !Number.isSafeInteger(value) || value < 0) {
+		throw new RangeError(`Поле ${fieldName} должно быть неотрицательным целым числом копеек: ${String(value)}`);
+	}
+	return BigInt(value);
+}
+
 export function generateWarrantyPassportRecord(params: {
 	toothFdi?: number | null | undefined;
 	systemId: CanonicalImplantSystemId;
@@ -727,6 +745,8 @@ export function generateWarrantyPassportRecord(params: {
 	lotNumber?: string | undefined;
 	serialNumber?: string | undefined;
 	surgeryDateIso?: string | undefined;
+	implantCostKopecks?: bigint | number | undefined;
+	patientPriceKopecks?: bigint | number | undefined;
 	clinicTimezone?: string | undefined;
 	referenceDate?: Date | string | number | undefined;
 }): ImplantWarrantyPassportData {
@@ -791,6 +811,18 @@ export function generateWarrantyPassportRecord(params: {
 		verificationUrl,
 	});
 
+	const isDemo = isDemoShowcaseMode();
+	const implantCostKopecks = resolveOptionalKopecks(
+		params.implantCostKopecks,
+		isDemo ? sys.implantCostKopecks : 0n,
+		"implantCostKopecks",
+	);
+	const patientPriceKopecks = resolveOptionalKopecks(
+		params.patientPriceKopecks,
+		isDemo ? sys.patientPriceKopecks : 0n,
+		"patientPriceKopecks",
+	);
+
 	return {
 		passportId,
 		toothFdi,
@@ -812,8 +844,8 @@ export function generateWarrantyPassportRecord(params: {
 		doctorId: params.doctorId?.trim() || "",
 		surgeryDateIso,
 		expectedOsteointegrationDateIso: expectedDateIso,
-		implantCostKopecks: sys.implantCostKopecks,
-		patientPriceKopecks: sys.patientPriceKopecks,
+		implantCostKopecks,
+		patientPriceKopecks,
 		verificationQrPayload,
 	};
 }

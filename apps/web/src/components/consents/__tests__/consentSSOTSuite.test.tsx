@@ -224,9 +224,12 @@ describe("Red Team Inquisition: Consents & Legal Documents SSOT", () => {
 
 	it("3.2. XSS safety & blank underscores in consent HTML/text generators and zero '804н' in questionnaire", async () => {
 		const { generateInformedConsentTemplate } = await import("../consentCatalogData.js");
-		const { CONSENT_HEALTH_QUESTIONNAIRE } = await import("../consentTemplates.js");
+		const { CONSENT_HEALTH_QUESTIONNAIRE, CONSENT_ORTHODONTICS } = await import("../consentTemplates.js");
 
 		assert.ok(!CONSENT_HEALTH_QUESTIONNAIRE.statutoryBasis.includes("804н"), "UI template must not display 804н");
+		const orthoRetentionText = CONSENT_ORTHODONTICS.sections.map((s) => s.content).join(" ");
+		assert.ok(orthoRetentionText.includes("несъёмных"), "Orthodontics consent must use proper Russian 'несъёмных'");
+		assert.equal(/несъемн/i.test(orthoRetentionText), false, "Orthodontics consent must not contain 'несъемн'");
 
 		const blankText = generateInformedConsentTemplate(
 			{

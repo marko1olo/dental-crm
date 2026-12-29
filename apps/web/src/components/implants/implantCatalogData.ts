@@ -59,6 +59,14 @@ export interface CanonicalImplantSystem {
 	readonly defaultArticlePrefix: string;
 }
 
+/**
+ * Каталог реальных имплантационных систем (Class A в scripts/check-copy-slop.mjs):
+ * хирург фиксирует фактически установленное медизделие (тип соединения, отвёртку, лимит торка),
+ * а `brandName` уходит в гарантийный паспорт пациента и QR-пейлоад — поэтому коммерческие имена
+ * здесь сохраняются намеренно (в отличие от нейтральных меток КЛКТ в `CLINICAL_IMPLANT_BRANDS`).
+ * ВАЖНО: `implantCostKopecks` и `patientPriceKopecks` — справочно-демо ориентиры, НЕ боевой прайс.
+ * В продакшене (`!isDemoShowcaseMode()`) используйте живой прайс клиники (`service_catalog_items`) или `0n`.
+ */
 export const CANONICAL_IMPLANT_SYSTEMS: Record<CanonicalImplantSystemId, CanonicalImplantSystem> = {
 	osstem: {
 		id: "osstem",

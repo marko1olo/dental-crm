@@ -10,7 +10,7 @@ const TRY_IN_SERVICES: readonly OrthopedicServiceItem[] = [
 
 const CEMENTATION_SERVICES: readonly OrthopedicServiceItem[] = [
 	{ code: "A16.07.004", nameRu: "Восстановление зуба коронкой (постоянная ортопедическая конструкция из ЗТЛ)", stageKind: "stage_3_orthopedics", suggestedPriceRub: 22000, priceRub: 22000 },
-	{ code: "A16.07.004.002", nameRu: "Постоянная фиксация несъемной ортопедической конструкции", stageKind: "stage_3_orthopedics", suggestedPriceRub: 3000, priceRub: 3000 },
+	{ code: "A16.07.004.002", nameRu: "Постоянная фиксация несъёмной ортопедической конструкции", stageKind: "stage_3_orthopedics", suggestedPriceRub: 3000, priceRub: 3000 },
 	{ code: "A06.07.007", nameRu: "Внутриротовой прицельный радиовизиографический снимок (контроль краевого прилегания и цемента)", stageKind: "stage_3_orthopedics", suggestedPriceRub: 750, priceRub: 750 },
 ];
 
