@@ -5,6 +5,7 @@
 
 import React, { useState, useMemo } from "react";
 import { Package, Plus, Check, ChevronDown, ChevronUp, Sparkles } from "lucide-react";
+import { kopecksToRubles, rublesToKopecks, sumKopecks } from "@dental/shared";
 import { formatPlural } from "@dental/shared/intl";
 import type { EffectiveClinicMaterialStack } from "@dental/shared/settings";
 import {
@@ -13,6 +14,11 @@ import {
 	type ClinicalBundleDefinition,
 	type ClinicalBundleCategory,
 } from "../bundlesEngine";
+import {
+	type CatalogServiceLookupItem,
+	matchCatalogService,
+} from "../treatmentPlanPricingEngine";
+import { isDemoShowcaseMode } from "../../../lib/demoMode";
 import {
 	getPreferredImplantBrandFromStack,
 	useEffectiveMaterialStack,
@@ -28,6 +34,104 @@ export interface StudioClinicalBundlesTabProps {
 	readonly organizationId?: string | undefined;
 	readonly branchId?: string | null | undefined;
 	readonly materialStack?: EffectiveClinicMaterialStack | undefined;
+	readonly catalogPricelist?: readonly CatalogServiceLookupItem[] | undefined;
+	readonly isDemoMode?: boolean | undefined;
+}
+
+export interface ResolvedBundleItemPrice {
+	readonly priceRub: number | null;
+	readonly fromCatalog: boolean;
+	readonly requiresManualPricing: boolean;
+}
+
+export interface ResolvedBundlePriceSummary {
+	readonly isDemo: boolean;
+	readonly totalRub: number | null;
+	readonly matchedCount: number;
+	readonly missingCount: number;
+	readonly matchedTotalRub: number;
+	readonly hasCompleteCatalogPrice: boolean;
+	readonly itemPrices: Readonly<Record<string, ResolvedBundleItemPrice>>;
+}
+
+export function resolveBundleDisplayPricing(
+	bundle: ClinicalBundleDefinition,
+	catalogPricelist: readonly CatalogServiceLookupItem[] | undefined,
+	explicitDemoMode?: boolean | undefined,
+): ResolvedBundlePriceSummary {
+	const isDemo = isDemoShowcaseMode(explicitDemoMode);
+	const hasCatalog = Boolean(catalogPricelist && catalogPricelist.length > 0);
+	const itemPrices: Record<string, ResolvedBundleItemPrice> = {};
+	const matchedKopecks: number[] = [];
+	let matchedCount = 0;
+	let missingCount = 0;
+
+	for (const it of bundle.items) {
+		if (!hasCatalog) {
+			if (isDemo) {
+				const demoPrice = it.priceRub ?? it.unitPriceRub ?? it.defaultPriceRub ?? 0;
+				itemPrices[it.id] = { priceRub: demoPrice, fromCatalog: false, requiresManualPricing: false };
+				matchedKopecks.push(rublesToKopecks(demoPrice));
+			} else {
+				itemPrices[it.id] = { priceRub: null, fromCatalog: false, requiresManualPricing: true };
+				missingCount += 1;
+			}
+			continue;
+		}
+
+		const code = (it.serviceCode || it.code804n || "").trim();
+		const keywords = [it.name, ...(code ? [code] : [])];
+		const matched = matchCatalogService(
+			catalogPricelist,
+			it.category,
+			keywords,
+			it.defaultPriceRub,
+			code || undefined,
+			{
+				isDemoMode: isDemo,
+				...(code ? { serviceCode: code } : {}),
+			},
+		);
+
+		if (matched.fromCatalog) {
+			itemPrices[it.id] = { priceRub: matched.priceRub, fromCatalog: true, requiresManualPricing: false };
+			matchedKopecks.push(rublesToKopecks(matched.priceRub));
+			matchedCount += 1;
+		} else if (isDemo) {
+			const demoPrice = matched.priceRub;
+			itemPrices[it.id] = { priceRub: demoPrice, fromCatalog: false, requiresManualPricing: false };
+			matchedKopecks.push(rublesToKopecks(demoPrice));
+		} else {
+			itemPrices[it.id] = { priceRub: null, fromCatalog: false, requiresManualPricing: true };
+			missingCount += 1;
+		}
+	}
+
+	const matchedTotalRub = matchedKopecks.length > 0 ? kopecksToRubles(sumKopecks(matchedKopecks)) : 0;
+	if (isDemo) {
+		const fallbackDemoTotal = bundle.totalRub ?? bundle.totalPriceRub ?? matchedTotalRub;
+		return {
+			isDemo: true,
+			totalRub: matchedKopecks.length > 0 ? matchedTotalRub : fallbackDemoTotal,
+			matchedCount,
+			missingCount: 0,
+			matchedTotalRub,
+			hasCompleteCatalogPrice: bundle.items.length > 0 && matchedCount === bundle.items.length,
+			itemPrices,
+		};
+	}
+
+	const hasCompleteCatalogPrice =
+		bundle.items.length > 0 && missingCount === 0 && matchedCount === bundle.items.length;
+	return {
+		isDemo: false,
+		totalRub: hasCompleteCatalogPrice ? matchedTotalRub : null,
+		matchedCount,
+		missingCount,
+		matchedTotalRub,
+		hasCompleteCatalogPrice,
+		itemPrices,
+	};
 }
 
 function uniqueNonEmptyStrings(values: readonly (string | null | undefined)[]): string[] {
@@ -157,6 +261,8 @@ export const StudioClinicalBundlesTab: React.FC<StudioClinicalBundlesTabProps> =
 	organizationId,
 	branchId,
 	materialStack: overrideMaterialStack,
+	catalogPricelist,
+	isDemoMode: explicitDemoMode,
 }) => {
 	const { stack: effectiveMaterialStack } = useEffectiveMaterialStack({
 		organizationId,
@@ -266,6 +372,7 @@ export const StudioClinicalBundlesTab: React.FC<StudioClinicalBundlesTabProps> =
 					const isRecent = recentlyAddedId === bundle.id;
 					const categoryTitle = CATEGORY_LABELS[bundle.category] || bundle.categoryLabel || "Комплекс";
 					const stackHint = getBundleMaterialStackHint(bundle, effectiveMaterialStack);
+					const pricing = resolveBundleDisplayPricing(bundle, catalogPricelist, explicitDemoMode);
 					return (
 						<div
 							key={bundle.id}
@@ -296,7 +403,21 @@ export const StudioClinicalBundlesTab: React.FC<StudioClinicalBundlesTabProps> =
 									</div>
 								</div>
 								<div className="text-right shrink-0">
-									<div className="text-xs sm:text-sm font-bold text-[var(--ink)]">{formatRubles(bundle.totalRub || 0)}</div>
+									<div
+										className={`dente-money text-xs sm:text-sm font-bold ${
+											pricing.totalRub !== null ? "text-[var(--ink)]" : "text-[var(--muted)]"
+										}`}
+										data-testid={`bundle-price-${bundle.id}`}
+										aria-label={
+											pricing.totalRub !== null
+												? undefined
+												: pricing.matchedCount === 0
+													? "Цена из прейскуранта не задана"
+													: `Не заданы цены для ${pricing.missingCount} из ${bundle.items.length} процедур`
+										}
+									>
+										{pricing.totalRub !== null ? formatRubles(pricing.totalRub) : "—"}
+									</div>
 									<div className="text-xs text-[var(--muted)]">{formatVisitsCount(bundle.estimatedVisits ?? 1)}</div>
 								</div>
 							</div>
@@ -304,6 +425,22 @@ export const StudioClinicalBundlesTab: React.FC<StudioClinicalBundlesTabProps> =
 							<p className="text-xs text-[var(--muted)] mt-1.5 mb-2 leading-snug">
 								{sanitizeClinicalBundleCopy(bundle.description)}
 							</p>
+
+							{!pricing.isDemo && !pricing.hasCompleteCatalogPrice ? (
+								<div
+									className="mb-2 inline-flex self-start items-center rounded-md border border-[var(--line-subtle)] bg-[var(--paper-soft)] px-2 py-0.5 text-[11px] font-medium text-[var(--muted)]"
+									data-testid={`bundle-price-missing-${bundle.id}`}
+									title={
+										pricing.matchedCount > 0
+											? `Найдено в прейскуранте на ${formatRubles(pricing.matchedTotalRub)}. Недостающие цены можно указать в плане.`
+											: "Услуги пакета ещё не сопоставлены с прейскурантом клиники — пакет можно добавить и указать цены в плане."
+									}
+								>
+									{pricing.matchedCount === 0
+										? "Цена из прейскуранта не задана"
+										: `Без цены: ${pricing.missingCount} из ${bundle.items.length}`}
+								</div>
+							) : null}
 
 							{stackHint ? (
 								<div
@@ -318,12 +455,17 @@ export const StudioClinicalBundlesTab: React.FC<StudioClinicalBundlesTabProps> =
 							{/* Раскрываемый список процедур */}
 							{isExpanded && (
 								<div className="mt-1 mb-3 pt-2 border-t border-[var(--line-subtle)] space-y-1.5 text-xs">
-									{bundle.items.map((item) => (
-										<div key={item.id} className="flex items-center justify-between gap-2 text-[11px]">
-											<span className="text-[var(--ink)] min-w-0">· {sanitizeClinicalBundleCopy(item.name)}</span>
-											<span className="font-semibold text-[var(--muted)] shrink-0">{formatRubles(item.priceRub || item.unitPriceRub || 0)}</span>
-										</div>
-									))}
+									{bundle.items.map((item) => {
+										const itemPrice = pricing.itemPrices[item.id];
+										return (
+											<div key={item.id} className="flex items-center justify-between gap-2 text-[11px]">
+												<span className="text-[var(--ink)] min-w-0">· {sanitizeClinicalBundleCopy(item.name)}</span>
+												<span className="dente-money font-semibold text-[var(--muted)] shrink-0">
+													{itemPrice && itemPrice.priceRub !== null ? formatRubles(itemPrice.priceRub) : "—"}
+												</span>
+											</div>
+										);
+									})}
 								</div>
 							)}
 

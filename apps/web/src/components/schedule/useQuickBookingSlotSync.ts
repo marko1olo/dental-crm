@@ -2,10 +2,51 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { Appointment, DentalSpecialty } from "@dental/shared";
 import { DEFAULT_SOLO_CHAIR } from "./grid/gridConstants";
 import { resolveChairDutyDoctor } from "./chairRosterMath";
+import type { QuickBookingAppointmentType } from "./patientReliabilityScore";
 import type { QuickBookingSlotConflictData, QuickBookingSlotInfo } from "./QuickBookingDrawerTypes";
 import { resolveQuickBookingInitialValues } from "./quickBookingSlotMath";
 import { extractTeethList } from "./appointmentCard/nameFormatters";
 import type { ChairDoctorShiftAssignment } from "./grid/gridTypes";
+
+export function resolveQuickBookingAppointmentType(
+  initialSlot: QuickBookingSlotInfo | null | undefined,
+): QuickBookingAppointmentType {
+  if (
+    initialSlot?.isCitoEmergency ||
+    initialSlot?.reason?.includes("CITO") ||
+    initialSlot?.reason?.includes("Острая боль")
+  ) {
+    return "emergency";
+  }
+  if (
+    initialSlot?.reason?.includes("Первичн") ||
+    initialSlot?.reason?.includes("Консультация")
+  ) {
+    return "primary";
+  }
+  return initialSlot?.reason ? "secondary" : "primary";
+}
+
+export function buildQuickBookingSlotSessionKey(
+  isOpen: boolean,
+  editingAppt: Appointment | null,
+  initialSlot: QuickBookingSlotInfo | null | undefined,
+): string | null {
+  if (!isOpen) return null;
+  return JSON.stringify([
+    editingAppt?.id ?? "",
+    initialSlot?.appointmentId ?? "",
+    initialSlot?.dateKey ?? "",
+    initialSlot?.startTime ?? "",
+    initialSlot?.chairId ?? "",
+    initialSlot?.doctorUserId ?? "",
+    initialSlot?.patientId ?? "",
+    initialSlot?.patientName ?? "",
+    initialSlot?.patientPhone ?? "",
+    initialSlot?.isCitoEmergency ? "1" : "0",
+    initialSlot?.reason ?? "",
+  ]);
+}
 
 export interface UseQuickBookingSlotSyncParams {
   isOpen: boolean;
@@ -40,6 +81,9 @@ export function useQuickBookingSlotSync({
     });
   }, [initialSlot, editingAppt, doctors, chairs, chairDoctorAssignments, isSoloClinic, toLocal]);
 
+  const [appointmentType, setAppointmentType] = useState<QuickBookingAppointmentType>(() =>
+    resolveQuickBookingAppointmentType(initialSlot),
+  );
   const [doctorUserId, setDoctorUserId] = useState<string>(() => initialValues.initDoctor);
   const [assistantUserId, setAssistantUserId] = useState<string | null>(null);
   const [chairId, setChairId] = useState<string>(() => initialValues.initChair);
@@ -86,19 +130,12 @@ export function useQuickBookingSlotSync({
   const lastSyncedSessionKeyRef = useRef<string | null>(null);
   const latestInitialValuesRef = useRef(initialValues);
   latestInitialValuesRef.current = initialValues;
+  const latestInitialSlotRef = useRef(initialSlot);
+  latestInitialSlotRef.current = initialSlot;
+  const latestEditingApptRef = useRef(editingAppt);
+  latestEditingApptRef.current = editingAppt;
 
-  const slotSessionKey = isOpen
-    ? [
-        editingAppt?.id ?? "",
-        initialSlot?.appointmentId ?? "",
-        initialSlot?.dateKey ?? "",
-        initialSlot?.startTime ?? "",
-        initialSlot?.chairId ?? "",
-        initialSlot?.doctorUserId ?? "",
-        initialSlot?.patientId ?? "",
-        initialSlot?.reason ?? "",
-      ].join("|")
-    : null;
+  const slotSessionKey = buildQuickBookingSlotSessionKey(isOpen, editingAppt, initialSlot);
 
   useEffect(() => {
     if (!isOpen || !slotSessionKey) {
@@ -110,6 +147,7 @@ export function useQuickBookingSlotSync({
     }
     lastSyncedSessionKeyRef.current = slotSessionKey;
     const vals = latestInitialValuesRef.current;
+    setAppointmentType(resolveQuickBookingAppointmentType(latestInitialSlotRef.current));
     setDoctorUserId(vals.initDoctor);
     setAssistantUserId(null);
     setChairId(vals.initChair);
@@ -117,7 +155,7 @@ export function useQuickBookingSlotSync({
     setDurationMinutes(vals.initDuration);
     setReason(vals.initReason);
     setTeethInput(
-      extractTeethList(editingAppt ?? (vals.initReason ? { reason: vals.initReason } : null)).join(", "),
+      extractTeethList(latestEditingApptRef.current ?? (vals.initReason ? { reason: vals.initReason } : null)).join(", "),
     );
     setComment(vals.initComment);
     setStatus(vals.initStatus);
@@ -126,6 +164,7 @@ export function useQuickBookingSlotSync({
   }, [isOpen, slotSessionKey]);
 
   return {
+    appointmentType, setAppointmentType,
     doctorUserId, setDoctorUserId, assistantUserId, setAssistantUserId, chairId, setChairId,
     startsAtLocal, setStartsAtLocal, durationMinutes, setDurationMinutes, status, setStatus,
     reason, setReason, teethInput, setTeethInput, comment, setComment, submitError, setSlotConflict, setSubmitError, slotConflict,

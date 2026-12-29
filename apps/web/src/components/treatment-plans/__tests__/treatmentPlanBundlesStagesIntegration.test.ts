@@ -12,7 +12,7 @@ import type { TreatmentPlanStage } from "../types";
 describe("treatmentPlanBundlesEngine — Применение пакета к этапам", () => {
 	test("создает новый этап, если в плане еще нет этапа нужного типа", () => {
 		const initialStages: TreatmentPlanStage[] = [];
-		const updatedStages = applyClinicalBundleToStages(initialStages, "caries_turnkey", 36);
+		const updatedStages = applyClinicalBundleToStages(initialStages, "caries_turnkey", { toothNumber: 36, isDemoMode: true });
 
 		assert.equal(updatedStages.length, 1);
 		const stage = updatedStages[0]!;
@@ -58,7 +58,7 @@ describe("treatmentPlanBundlesEngine — Применение пакета к э
 			},
 		];
 
-		const updatedStages = applyClinicalBundleToStages(initialStages, "caries_turnkey", 11);
+		const updatedStages = applyClinicalBundleToStages(initialStages, "caries_turnkey", { toothNumber: 11, isDemoMode: true });
 		assert.equal(updatedStages.length, 1);
 		const stage = updatedStages[0]!;
 		assert.equal(stage.items.length, 5);
@@ -84,7 +84,7 @@ describe("treatmentPlanBundlesEngine — Применение пакета к э
 			},
 		];
 
-		const updated = applyClinicalBundleToStages(initialStages, "crown_zirconia_turnkey", 16);
+		const updated = applyClinicalBundleToStages(initialStages, "crown_zirconia_turnkey", { toothNumber: 16, isDemoMode: true });
 		assert.equal(updated.length, 2);
 		assert.equal(updated[0]?.stageNumber, 2);
 		assert.equal(updated[1]?.stageNumber, 3);

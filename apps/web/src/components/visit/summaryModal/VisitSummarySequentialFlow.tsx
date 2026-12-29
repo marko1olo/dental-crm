@@ -69,8 +69,17 @@ export function VisitSummarySequentialFlow({
 	}
 
 	if (isNextStageModalOpen) {
+		const nextVisitPatientKey =
+			state.nextVisitDraft?.patientId || props.patient?.id || appLogic?.activePatientId || "none";
+		const nextVisitIdKey =
+			(typeof appLogic?.activeVisitId === "string" && appLogic.activeVisitId.trim()
+				? appLogic.activeVisitId.trim()
+				: "") ||
+			state.nextVisitDraft?.startsAt ||
+			"none";
 		return (
 			<QuickBookingDrawer
+				key={`${nextVisitPatientKey}:${nextVisitIdKey}`}
 				isOpen={true}
 				onClose={() => state.setIsNextStageModalOpen(false)}
 				initialSlot={

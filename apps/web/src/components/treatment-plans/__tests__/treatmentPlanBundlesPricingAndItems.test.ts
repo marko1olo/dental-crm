@@ -37,14 +37,28 @@ describe("treatmentPlanBundlesEngine — Расчет цен и создание
 	});
 
 	test("создает массив TreatmentPlanItem с префиксом зуба для зубозависимых пакетов", () => {
-		const items = createBundlePlanItems("caries_turnkey", 26);
+		const items = createBundlePlanItems("caries_turnkey", { toothNumber: 26, isDemoMode: true });
 		assert.equal(items.length, 4);
 		for (const it of items) {
 			assert.equal(it.toothNumber, 26);
 			assert.ok(it.name.startsWith("[Зуб 26] "));
 			assert.equal(it.isDraft, false);
+			assert.equal(it.fromCatalog, false);
 			assert.equal(it.quantity, 1);
 			assert.equal(it.priceRub, it.unitPriceRub);
+		}
+	});
+
+	test("в прод-режиме без прайс-листа (День 1) честно ставит fromCatalog=false, isDraft=true, requiresManualPricing=true и priceRub=0", () => {
+		const items = createBundlePlanItems("caries_turnkey", 26);
+		assert.equal(items.length, 4);
+		for (const it of items) {
+			assert.equal(it.toothNumber, 26);
+			assert.equal(it.priceRub, 0);
+			assert.equal(it.unitPriceRub, 0);
+			assert.equal(it.fromCatalog, false);
+			assert.equal(it.isDraft, true);
+			assert.equal(it.requiresManualPricing, true);
 		}
 	});
 
@@ -58,6 +72,12 @@ describe("treatmentPlanBundlesEngine — Расчет цен и создание
 		const sutureItem = items.find((it) => it.code804n === "A16.07.097");
 		assert.equal(sutureItem?.priceRub, 1500);
 		assert.equal(sutureItem?.toothNumber, 48);
+		assert.equal(sutureItem?.fromCatalog, false);
+		assert.equal(sutureItem?.requiresManualPricing, false);
+		const separationItem = items.find((it) => it.code804n !== "A16.07.097");
+		assert.ok(separationItem);
+		assert.equal(separationItem.fromCatalog, false);
+		assert.equal(separationItem.requiresManualPricing, true);
 	});
 
 	test("использует defaultTooth, если номер зуба не передан для зубозависимого пакета", () => {

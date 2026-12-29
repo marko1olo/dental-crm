@@ -60,7 +60,7 @@ export function checkProcedureSafety(
 	check(
 		Boolean(profile.hasIodineAllergy && (pLower.includes("йод") || pLower.includes("бетадин") || pLower.includes("метапекс") || pLower.includes("альвожил") || pLower.includes("йодинол") || pLower.includes("йодоформ"))),
 		"Препараты йода, йодоформные пасты и антисептические альвеолярные повязки противопоказаны при аллергии на йод.",
-		"Использовать Хлоргексидин 0.05–0.2%, Мирамистин 0.01%, чистый гидроксид кальция (UltraCal XS) без йодоформа.",
+		"Использовать Хлоргексидин 0.05–0.2%, Мирамистин 0.01%, чистый гидроксид кальция без йодоформа.",
 	);
 	check(
 		Boolean(profile.hasPheochromocytoma && (pLower.includes("адреналин") || pLower.includes("эпинефрин") || pLower.includes("1:100") || pLower.includes("1:200") || pLower.includes("ультракаин д-с") || pLower.includes("ретракцион"))),

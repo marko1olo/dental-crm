@@ -9,7 +9,7 @@
  * Apple HIG: Сенсорная зона >= 44x44px, Drag Handle 36x5px, нативный Segmented Switcher на смартфонах (390x844).
  */
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
 	BarChart3, Package, UserCheck,
 	ShieldCheck, Camera, Save, CreditCard, AlertCircle,
@@ -30,6 +30,7 @@ import { useAppStore } from "../../store/appStore";
 import { StudioTiersAndStagesTab } from "./studioTabs/StudioTiersAndStagesTab";
 import { StudioInstallmentTab } from "./studioTabs/StudioInstallmentTab";
 import { StudioClinicalBundlesTab } from "./studioTabs/StudioClinicalBundlesTab";
+import type { CatalogServiceLookupItem } from "./treatmentPlanPricingEngine";
 import { StudioCuratorAssignmentTab } from "./studioTabs/StudioCuratorAssignmentTab";
 import { StudioWarrantyPassportTab } from "./studioTabs/StudioWarrantyPassportTab";
 import { StudioPhotoProtocolTab } from "./studioTabs/StudioPhotoProtocolTab";
@@ -56,6 +57,31 @@ if (typeof window !== "undefined") {
 }
 
 export type { StudioDepthMode, StudioTab };
+
+export function mapDashboardServiceCatalogToLookup(
+	serviceCatalog: readonly {
+		readonly id: string;
+		readonly title: string;
+		readonly category: string;
+		readonly basePriceRub: number;
+		readonly active?: boolean | undefined;
+		readonly code?: string | undefined;
+		readonly standardCode?: string | null | undefined;
+		readonly order804nCode?: string | null | undefined;
+	}[] | null | undefined,
+): readonly CatalogServiceLookupItem[] | undefined {
+	if (!serviceCatalog || serviceCatalog.length === 0) return undefined;
+	return serviceCatalog.map((item) => ({
+		id: item.id,
+		title: item.title,
+		category: item.category,
+		basePriceRub: item.basePriceRub,
+		...(item.active !== undefined ? { active: item.active } : {}),
+		...(item.code ? { code: item.code } : {}),
+		...(item.standardCode ? { serviceCode: item.standardCode } : {}),
+		...(item.order804nCode ? { order804nCode: item.order804nCode, code804n: item.order804nCode } : {}),
+	}));
+}
 
 export interface TreatmentPlanStudioModalProps {
 	readonly isOpen: boolean;
@@ -85,6 +111,7 @@ export interface TreatmentPlanStudioModalProps {
 	readonly clinicName?: string | null | undefined;
 	readonly clinicAddress?: string | null | undefined;
 	readonly patientBirthDate?: string | null | undefined;
+	readonly catalogPricelist?: readonly CatalogServiceLookupItem[] | undefined;
 }
 
 export const TreatmentPlanStudioModal: React.FC<TreatmentPlanStudioModalProps> = ({
@@ -107,6 +134,7 @@ export const TreatmentPlanStudioModal: React.FC<TreatmentPlanStudioModalProps> =
 	isDemoMode: explicitDemoMode,
 	planId: propPlanId,
 	clinicName: propClinicName,
+	catalogPricelist: propCatalogPricelist,
 }) => {
 	const isDemo = explicitDemoMode ?? isDemoShowcaseMode();
 	const { branding } = useClinicBranding();
@@ -123,6 +151,11 @@ export const TreatmentPlanStudioModal: React.FC<TreatmentPlanStudioModalProps> =
 	);
 	const doctorFullName = propDoctorFullName ?? storeDoctorFullName ?? (isDemo ? "Дежурный врач" : "");
 	const storeClinicName = useAppStore((s) => s.dashboard?.clinicSettings?.profile?.clinicName ?? null);
+	const storeServiceCatalog = useAppStore((s) => s.dashboard?.serviceCatalog);
+	const catalogPricelist = useMemo<readonly CatalogServiceLookupItem[] | undefined>(() => {
+		if (propCatalogPricelist !== undefined) return propCatalogPricelist;
+		return mapDashboardServiceCatalogToLookup(storeServiceCatalog);
+	}, [propCatalogPricelist, storeServiceCatalog]);
 	const effectiveClinicName = propClinicName ?? storeClinicName ?? branding.clinicName;
 	const tabsScrollRef = useRef<HTMLDivElement | null>(null);
 	const mainRef = useRef<HTMLElement | null>(null);
@@ -588,7 +621,11 @@ export const TreatmentPlanStudioModal: React.FC<TreatmentPlanStudioModalProps> =
 
 					{/* Вкладка: Клинические пакеты */}
 					{activeTab === "bundles" && (
-						<StudioClinicalBundlesTab onAddBundleToStages={handleAddBundleToStages} />
+						<StudioClinicalBundlesTab
+							onAddBundleToStages={handleAddBundleToStages}
+							catalogPricelist={catalogPricelist}
+							isDemoMode={isDemo}
+						/>
 					)}
 
 					{/* Вкладка: Куратор плана */}

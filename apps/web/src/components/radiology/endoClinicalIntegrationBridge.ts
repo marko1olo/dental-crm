@@ -122,10 +122,10 @@ export function mapComputedCanalsToEndoCanalData(
 		// Method of obturation: severe curves require continuous wave or gutta-percha with epoxy/bioceramics
 		const obtTech =
 			c.riskTier === "severe"
-				? "Вертикальная конденсация разогретой гуттаперчи (System B)"
+				? "Вертикальная конденсация разогретой гуттаперчи"
 				: "Латеральная компакция холодной гуттаперчи";
 
-		const sealer = c.riskTier === "severe" ? "BioRoot RCS (Биокерамика)" : "AH Plus";
+		const sealer = c.riskTier === "severe" ? "Биокерамический силер" : "Эпоксидный силер";
 
 		return {
 			id: c.id,
@@ -155,10 +155,10 @@ export function buildEndoTreatmentPlanSuite(
 
 	// Ni-Ti instrumentation notes
 	const fileBrand = isSevere
-		? "Reciproc Blue / CM-Wire (термообработанный Ni-Ti)"
+		? "термообработанная реципрокная никель-титановая система"
 		: isModerate
-			? "ProTaper Gold / WaveOne Gold"
-			: "ProTaper Ultimate (машинная ротация)";
+			? "ротационная или реципрокная никель-титановая система"
+			: "ротационная никель-титановая система";
 
 	const clinicalRationale =
 		`3D КЛКТ-эндодонтия (зуб #${toothFdi}): обнаружено каналов — ${canalCount}. ` +
@@ -168,7 +168,7 @@ export function buildEndoTreatmentPlanSuite(
 		`Кривизна по Шнейдеру: ` +
 		`${clinicalData.canals.map((c) => `${c.name} ${c.schneiderAngleDeg.toFixed(1)}° (${c.riskTier.toUpperCase()})`).join(", ")}. ` +
 		`Инструментальный протокол: ${fileBrand}, конусность ${clinicalData.recommendedTaper}. ` +
-		`Обтурация: гуттаперча + ${isSevere ? "BioRoot RCS" : "AH Plus"}.`;
+		`Обтурация: гуттаперча + ${isSevere ? "биокерамический силер" : "эпоксидный силер"}.`;
 
 	const timestamp = Date.now();
 	const items: TreatmentPlanItem[] = [];
@@ -190,7 +190,7 @@ export function buildEndoTreatmentPlanSuite(
 		phase: 1,
 		stageKind: "stage_1_therapy",
 		isAuto: false,
-		materials: "Латексный платок Sanctuary / Nic Tone, кламп Sanctuary",
+		materials: "Латексный платок и кламп для изоляции рабочего поля",
 		clinicalRationale: `Герметичная изоляция зуба #${toothFdi} от ротовой жидкости и антисептическая защита`,
 	});
 
@@ -240,7 +240,7 @@ export function buildEndoTreatmentPlanSuite(
 		phase: 1,
 		stageKind: "stage_1_therapy",
 		isAuto: false,
-		materials: `Гуттаперчевые штифты, ${isSevere ? "BioRoot RCS" : "AH Plus (Dentsply)"}`,
+		materials: `Гуттаперчевые штифты, ${isSevere ? "биокерамический силер" : "эпоксидный силер"}`,
 		clinicalRationale: `Трехмерная герметичная обтурация ${canalCount} каналов до физиологического апекса по Кюттлеру`,
 	});
 
@@ -261,7 +261,7 @@ export function buildEndoTreatmentPlanSuite(
 		phase: 1,
 		stageKind: "stage_1_therapy",
 		isAuto: false,
-		materials: "Светоотверждаемый композит Filtek Ultimate / Estelite, адгезив Single Bond Universal",
+		materials: "Светоотверждаемый нанокомпозит, универсальная адгезивная система",
 		clinicalRationale: `Восстановление коронковой герметичности зуба #${toothFdi} после эндодонтического доступа`,
 	});
 
@@ -312,7 +312,7 @@ export function buildEndoDiarySoapEntry(
 			.join("\n") +
 		`\n• Общий риск эндодонтии: ${clinicalData.overallRiskTier.toUpperCase()}.\n` +
 		`• Рекомендованный протокол: конусность Ni-Ti ${clinicalData.recommendedTaper}, ${
-			clinicalData.reciprocatingMotion ? "реципрокное препарирование (WaveOne/Reciproc)" : "ротационная обработка (ProTaper Gold)"
+			clinicalData.reciprocatingMotion ? "реципрокное препарирование" : "ротационная обработка"
 		}.`;
 
 	const formal043Protocol = generateEndoProtocol043({
@@ -321,8 +321,8 @@ export function buildEndoDiarySoapEntry(
 		canals: endoCanals,
 		irrigation: "3% NaOCl + 17% EDTA с ультразвуковой активацией (активный протокол ирригации)",
 		rotarySystem: clinicalData.reciprocatingMotion
-			? "Машинная обработка Ni-Ti WaveOne Gold / Reciproc Blue с реципрокным движением"
-			: "Машинная ротационная обработка Ni-Ti ProTaper Gold / Ultimate до MAF",
+			? "Машинная обработка никель-титановыми инструментами с реципрокным движением"
+			: "Машинная ротационная обработка никель-титановыми инструментами до мастер-файла",
 		apexLocator: "Электронный апекслокатор (Apex 0.0) + КЛКТ 3D верификация",
 		radiologyControl:
 			"Контрольная радиовизиография: корневые каналы обтурированы плотно, гомогенно до физиологического апекса, без выведения материала за верхушку.",
@@ -452,7 +452,7 @@ export function exportEndoToDiary(
 						masterFile: c.masterApicalFile || "",
 						masterCone: "",
 						taper: c.taper || ".04",
-						sealer: c.sealer || "AH Plus",
+						sealer: c.sealer || "Эпоксидный силер",
 						obturationTechnique: c.obturationTechnique || "Латеральная компакция",
 					}));
 					void saveToothEndoProtocolApi(

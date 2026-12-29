@@ -230,6 +230,7 @@ export function OmnichannelOperatorDeskView({
 
 			{/* ════════════ CANONICAL SSOT: QUICK APPOINTMENT BOOKING DRAWER (MANDATE 8e / 8aq) ════════════ */}
 			<QuickBookingDrawer
+				key={activeConv?.key ?? "none"}
 				isOpen={isQuickBookingOpen}
 				onClose={() => setIsQuickBookingOpen(false)}
 				dashboard={clinicDashboard}

@@ -27,12 +27,6 @@ export function useQuickBookingDrawerState(props: QuickBookingDrawerProps) {
   const { toLocal, fromLocal } = useQuickBookingDateTime(timezone, toDateTimeLocalValue, fromDateTimeLocalValue);
   const { staff, doctors, assistants, chairs, isSoloClinic } = useQuickBookingStaff(dashboard);
 
-  const [appointmentType, setAppointmentType] = useState<QuickBookingAppointmentType>(() => {
-    if (initialSlot?.isCitoEmergency || initialSlot?.reason?.includes("CITO") || initialSlot?.reason?.includes("Острая боль")) return "emergency";
-    if (initialSlot?.reason?.includes("Первичн") || initialSlot?.reason?.includes("Консультация")) return "primary";
-    return initialSlot?.reason ? "secondary" : "primary";
-  });
-
   const initialMatchedPatient = useMemo(() => {
     const targetPatientId = editingAppt?.patientId || initialSlot?.patientId;
     if (targetPatientId && dashboard?.patients) return dashboard.patients.find((p) => p.id === targetPatientId) || null;
@@ -53,6 +47,7 @@ export function useQuickBookingDrawerState(props: QuickBookingDrawerProps) {
     onQuickCreatePatient,
   });
   const slotSync = useQuickBookingSlotSync({ isOpen, initialSlot, editingAppt, doctors, chairs, chairDoctorAssignments, isSoloClinic, toLocal });
+  const { appointmentType, setAppointmentType } = slotSync;
 
   const collision = useQuickBookingCollision({
     startsAtLocal: slotSync.startsAtLocal, durationMinutes: slotSync.durationMinutes, doctorUserId: slotSync.doctorUserId,

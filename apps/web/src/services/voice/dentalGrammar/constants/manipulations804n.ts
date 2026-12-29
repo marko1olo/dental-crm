@@ -35,7 +35,7 @@ export const KNOWN_MANIPULATIONS_804N: readonly ManipulationRule[] = [
 	},
 	{
 		code804n: "A16.07.002.010",
-		name: "Восстановление зуба пломбой светоотверждаемым композитом (Esthet-X / Estelite / Filtek)",
+		name: "Восстановление зуба пломбой из светоотверждаемого композита",
 		category: "therapy",
 		priceRub: 4500,
 		patterns: [

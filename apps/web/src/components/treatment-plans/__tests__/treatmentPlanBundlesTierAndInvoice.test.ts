@@ -15,7 +15,10 @@ import { initialTestTier } from "./helpers/bundlesTestHelpers";
 
 describe("treatmentPlanBundlesEngine — Применение к тарифу и кассовые чеки", () => {
 	test("пересчитывает общие суммы тарифа, вычет НДФЛ 13% и рассрочку 0%", () => {
-		const updatedTier = applyClinicalBundleToTier(initialTestTier, "implant_turnkey", 36);
+		const updatedTier = applyClinicalBundleToTier(initialTestTier, "implant_turnkey", {
+			toothNumber: 36,
+			isDemoMode: true,
+		});
 
 		assert.equal(updatedTier.totalRub, 41500);
 		assert.equal(updatedTier.totalKopecks, parseKopecks(41500));
@@ -62,6 +65,7 @@ describe("treatmentPlanBundlesEngine — Применение к тарифу и
 			patientId: "pat-123",
 			patientName: "Сидоров С.С.",
 			discountPercent: 10,
+			isDemoMode: true,
 		});
 
 		assert.equal(invoice.patientId, "pat-123");
@@ -78,6 +82,7 @@ describe("treatmentPlanBundlesEngine — Применение к тарифу и
 		const invoice = createBundleInvoiceExport("caries_turnkey", {
 			toothNumber: 16,
 			discountPercent: 19.99,
+			isDemoMode: true,
 		});
 		// 7500 руб = 750_000 коп; 19.99% = 1999 б.п. -> скидка 149925 коп (1499.25 ₽ -> round 1499), нетто 600075 коп (6000.75 ₽ -> round 6001)
 		assert.equal(invoice.grossTotalRub, 7500);

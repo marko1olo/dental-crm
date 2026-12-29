@@ -93,7 +93,7 @@ describe("cbctAutoPlanIntegrationBridge — Находки КЛКТ и клин�
 		const updatedStages = applyClinicalBundleToStages(
 			initialStages,
 			"sinus_lift_open_turnkey",
-			{ toothNumber: 16 },
+			{ toothNumber: 16, isDemoMode: true },
 		);
 
 		assert.equal(updatedStages.length, 2);

@@ -57,31 +57,29 @@ export function createBundlePlanItems(
 		let requiresManualPricing = false;
 
 		const customPrice = customPriceMap?.[item.id];
-		if (typeof customPrice === "number") {
+		if (typeof customPrice === "number" && Number.isFinite(customPrice)) {
 			finalPriceRub = Math.max(0, customPrice);
 			priceId = `custom-${bundle.id}-${item.id}`;
 			fromCatalog = false;
-		} else if (catalogPricelist && catalogPricelist.length > 0) {
-			const itemServiceCode = item.serviceCode || item.code804n || "";
+		} else {
+			const itemServiceCode = (item.serviceCode || item.code804n || "").trim();
+			const keywords = [item.name, ...(itemServiceCode ? [itemServiceCode] : [])];
 			const matched = matchCatalogService(
 				catalogPricelist,
 				item.category,
-				[item.name, itemServiceCode],
+				keywords,
 				item.defaultPriceRub,
-				itemServiceCode,
-				isDemoMode !== undefined ? { isDemoMode } : undefined,
+				itemServiceCode || undefined,
+				{
+					...(isDemoMode !== undefined ? { isDemoMode } : {}),
+					...(itemServiceCode ? { serviceCode: itemServiceCode } : {}),
+				},
 			);
 			finalPriceRub = matched.priceRub;
 			priceId = matched.priceId || `bundle-${bundle.id}-${item.id}`;
 			fromCatalog = matched.fromCatalog;
 			isDraft = matched.isDraft;
 			requiresManualPricing = matched.requiresManualPricing;
-		} else {
-			finalPriceRub = item.defaultPriceRub;
-			priceId = `bundle-${bundle.id}-${item.id}`;
-			fromCatalog = true;
-			isDraft = false;
-			requiresManualPricing = false;
 		}
 
 		const toothPrefix = effectiveTooth ? `[Зуб ${effectiveTooth}] ` : "";
