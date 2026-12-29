@@ -57,7 +57,11 @@ import {
 	generateTreatmentPlanFromDiagnosis,
 	buildPresenterTiersFromTeeth,
 } from "../treatmentPlanCatalogData";
-import { type ClinicalBundleDefinition } from "../bundlesEngine";
+import {
+	formatBundleAddedNotice,
+	stripBundleTitlePrefix,
+	type ClinicalBundleDefinition,
+} from "../bundlesEngine";
 import { showToast } from "../../GlobalToast";
 import { emitClinicEvent, onClinicEvent } from "../../../lib/clinicEventBus";
 import {
@@ -1300,8 +1304,9 @@ export function useStudioPlanLifecycle({
 				0,
 			);
 
+			const displayTitle = stripBundleTitlePrefix(resolvedTitle);
 			setStages((prevStages) => {
-				const stageTitle = `${resolvedTitle}${toothNumber ? ` (зуб ${toothNumber})` : ""}`;
+				const stageTitle = `${displayTitle || "Клинический пакет"}${toothNumber ? ` (зуб ${toothNumber})` : ""}`;
 				const newStage: TreatmentPlanStage = {
 					id: `stage-bundle-${Date.now()}`,
 					stageNumber: prevStages.length + 1,
@@ -1320,8 +1325,9 @@ export function useStudioPlanLifecycle({
 				return [...prevStages, newStage];
 			});
 			setActiveTab("tiers");
-			setApprovedSuccessMessage(`Пакет «${resolvedTitle}» добавлен в план лечения.`);
-			showToast(`Пакет «${resolvedTitle}» добавлен в план лечения.`, "success", 3000);
+			const addedNotice = formatBundleAddedNotice(displayTitle);
+			setApprovedSuccessMessage(addedNotice);
+			showToast(addedNotice, "success", 3000);
 		},
 		[currentPlanId, patientId, isDemo],
 	);

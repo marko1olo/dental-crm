@@ -26,7 +26,8 @@ export const localBridgeEndpointSummary = (bridge: LocalBridgeReadinessResponse[
 export const shortDicomSeriesCode = (value: string | null | undefined) => {
 	if (!value) return "код серии не указан";
 	const trimmed = value.trim();
-	return `код серии ${trimmed.length > 18 ? `${trimmed.slice(0, 18)}...` : trimmed}`;
+	if (!trimmed) return "код серии не указан";
+	return `код серии ${trimmed}`;
 };
 
 export const dicomSeriesDisplayText = (series: DicomSeriesPreviewGroup) =>

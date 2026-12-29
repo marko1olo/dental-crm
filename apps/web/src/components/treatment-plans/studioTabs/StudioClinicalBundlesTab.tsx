@@ -7,7 +7,12 @@ import React, { useState, useMemo } from "react";
 import { Package, Plus, Check, ChevronDown, ChevronUp, Sparkles } from "lucide-react";
 import { formatPlural } from "@dental/shared/intl";
 import type { EffectiveClinicMaterialStack } from "@dental/shared/settings";
-import { CLINICAL_BUNDLES, type ClinicalBundleDefinition, type ClinicalBundleCategory } from "../bundlesEngine";
+import {
+	CLINICAL_BUNDLES,
+	stripBundleTitlePrefix,
+	type ClinicalBundleDefinition,
+	type ClinicalBundleCategory,
+} from "../bundlesEngine";
 import {
 	getPreferredImplantBrandFromStack,
 	useEffectiveMaterialStack,
@@ -113,8 +118,7 @@ export function sanitizeClinicalBundleCopy(text: string): string {
 }
 
 function formatConciseBundleTitle(cleanTitle: string): string {
-	return cleanTitle
-		.replace(/^Пакет:\s*/i, "")
+	return stripBundleTitlePrefix(cleanTitle)
 		.replace(/\s*\([^)]*\)\s*$/g, "")
 		.trim();
 }
@@ -279,7 +283,7 @@ export const StudioClinicalBundlesTab: React.FC<StudioClinicalBundlesTabProps> =
 									</div>
 									<div className="min-w-0">
 										{(() => {
-											const cleanTitle = sanitizeClinicalBundleCopy(bundle.title);
+											const cleanTitle = stripBundleTitlePrefix(sanitizeClinicalBundleCopy(bundle.title));
 											const conciseTitle = formatConciseBundleTitle(cleanTitle);
 											return (
 												<h4 className="text-xs sm:text-sm font-bold text-[var(--ink)] leading-snug m-0" title={cleanTitle}>

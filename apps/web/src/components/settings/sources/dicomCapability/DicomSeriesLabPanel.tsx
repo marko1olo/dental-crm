@@ -88,7 +88,11 @@ export function DicomSeriesLabPanel({
 											]
 										}
 									</small>
-									<small>{dicomSeriesDisplayText(series)}</small>
+									<small
+										title={series.seriesInstanceUid?.trim() || dicomSeriesDisplayText(series)}
+									>
+										{dicomSeriesDisplayText(series)}
+									</small>
 								</div>
 								<p>{dicomSeriesWarningText(series.warnings)}</p>
 							</article>

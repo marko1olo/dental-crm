@@ -124,6 +124,7 @@ export const TreatmentPlanStudioModal: React.FC<TreatmentPlanStudioModalProps> =
 	const doctorFullName = propDoctorFullName ?? storeDoctorFullName ?? (isDemo ? "Дежурный врач" : "");
 	const storeClinicName = useAppStore((s) => s.dashboard?.clinicSettings?.profile?.clinicName ?? null);
 	const effectiveClinicName = propClinicName ?? storeClinicName ?? branding.clinicName;
+	const tabsScrollRef = useRef<HTMLDivElement | null>(null);
 	const mainRef = useRef<HTMLElement | null>(null);
 	const [isCompactMobileFooter, setIsCompactMobileFooter] = useState(false);
 	const [isSignatureModalOpen, setIsSignatureModalOpen] = useState(false);
@@ -242,6 +243,16 @@ export const TreatmentPlanStudioModal: React.FC<TreatmentPlanStudioModalProps> =
 		return () => controller.abort();
 	}, [activeTab, isOpen, patientId]);
 
+	useEffect(() => {
+		if (!isOpen) return;
+		const scroller = tabsScrollRef.current;
+		if (!scroller) return;
+		const activeBtn = scroller.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]');
+		if (activeBtn && typeof activeBtn.scrollIntoView === "function") {
+			activeBtn.scrollIntoView({ behavior: "auto", block: "nearest", inline: "nearest" });
+		}
+	}, [isOpen, activeTab, depthMode]);
+
 	if (!isOpen) return null;
 
 	const handleSendTelegramFollowup = async () => {
@@ -356,7 +367,10 @@ export const TreatmentPlanStudioModal: React.FC<TreatmentPlanStudioModalProps> =
 
 				{/* 1.1. Вкладки студии: 5 вкладок Экспресс помещаются целиком на 390px без среза; мягкий fade только в Эксперт-режиме (7 вкладок) */}
 				<div className="relative shrink-0 overflow-x-clip">
-					<div className={`overflow-x-auto no-scrollbar ${depthMode === "expert" ? "pr-6 xl:pr-0" : ""}`}>
+					<div
+						ref={tabsScrollRef}
+						className={`overflow-x-auto no-scrollbar ${depthMode === "expert" ? "scroll-px-3 pr-7 xl:pr-0" : ""}`}
+					>
 						<DenteSegmented<StudioTab>
 							size="sm"
 							fullWidth={depthMode !== "expert"}
@@ -366,7 +380,7 @@ export const TreatmentPlanStudioModal: React.FC<TreatmentPlanStudioModalProps> =
 							className={
 								depthMode === "expert"
 									? "w-max min-w-full"
-									: "w-full max-sm:gap-0.5 max-sm:[&_button]:!px-1.5 max-sm:[&_button]:!min-w-0"
+									: "w-full max-sm:gap-0.5 max-sm:[&_button]:!px-1.5 max-sm:[&_button]:!min-w-0 max-sm:[&_button]:whitespace-nowrap"
 							}
 							options={([
 								{

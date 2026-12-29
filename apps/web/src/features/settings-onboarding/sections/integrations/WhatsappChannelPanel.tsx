@@ -314,7 +314,8 @@ export const WhatsappChannelPanel: React.FC<WhatsappChannelPanelProps> = ({
 
 	const rawWebhookUrl = buildWhatsappWebhookUrl(publicWebhookBaseUrl);
 	const isLocalWebhookUrl = /^https?:\/\/(localhost|127\.0\.0\.1|\[\:\:1\])(:\d+)?(\/|$)/i.test(rawWebhookUrl);
-	const webhookUrl = isLocalWebhookUrl ? "" : rawWebhookUrl;
+	const isEmptyBaseWebhookUrl = rawWebhookUrl.startsWith("/api/");
+	const webhookUrl = isLocalWebhookUrl || isEmptyBaseWebhookUrl ? "" : rawWebhookUrl;
 
 	const handleCopyWebhook = () => {
 		if (!webhookUrl) return;
@@ -551,7 +552,7 @@ export const WhatsappChannelPanel: React.FC<WhatsappChannelPanelProps> = ({
 									</div>
 								) : (
 									<div className="text-xs text-[var(--warn-fg)] mt-0.5" data-testid="whatsapp-webhook-missing">
-										Укажите внешний защищённый адрес клиники в разделе настроек связи — локальный адрес с этого компьютера не подойдёт.
+										Укажите внешний защищённый адрес клиники на вкладке «Параметры каналов» — локальный адрес с этого компьютера не подойдёт.
 									</div>
 								)}
 							</div>
