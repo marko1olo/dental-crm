@@ -6,12 +6,14 @@
 import React from "react";
 import { Check, Printer } from "lucide-react";
 import { DenteButton } from "../../ui/DenteButton";
+import { isDemoShowcaseMode } from "../../../lib/demoMode";
 import type { SurgeryScenarioConfig } from "../surgeryCatalogData";
 
 export interface SurgeryHubFooterProps {
 	readonly scenarioConfig: SurgeryScenarioConfig;
 	readonly selectedTeeth: readonly number[];
 	readonly toothFdi: number | null;
+	readonly livePriceRub?: number | null | undefined;
 	readonly activeTab?: "protocol" | "diary" | "passport" | "memo" | undefined;
 	readonly isReadyToRecord?: boolean | undefined;
 	readonly onPrint: () => void;
@@ -22,6 +24,7 @@ export const SurgeryHubFooter: React.FC<SurgeryHubFooterProps> = ({
 	scenarioConfig,
 	selectedTeeth,
 	toothFdi,
+	livePriceRub,
 	activeTab,
 	isReadyToRecord = true,
 	onPrint,
@@ -37,7 +40,16 @@ export const SurgeryHubFooter: React.FC<SurgeryHubFooterProps> = ({
 				: toothFdi !== null && toothFdi > 0
 					? ` #${toothFdi}`
 					: "";
-	const totalPriceFormatted = (scenarioConfig.defaultPriceRub * teethCount).toLocaleString("ru-RU");
+	const resolvedUnitPriceRub =
+		typeof livePriceRub === "number" && Number.isFinite(livePriceRub)
+			? livePriceRub
+			: isDemoShowcaseMode()
+				? scenarioConfig.defaultPriceRub
+				: null;
+	const totalPriceFormatted =
+		resolvedUnitPriceRub !== null
+			? `${(resolvedUnitPriceRub * teethCount).toLocaleString("ru-RU")} ₽`
+			: "—";
 	const printLabelDesktop =
 		activeTab === "memo"
 			? "Печать памятки"
@@ -54,7 +66,7 @@ export const SurgeryHubFooter: React.FC<SurgeryHubFooterProps> = ({
 					{teethSuffix}
 				</span>
 				<span aria-hidden="true">·</span>
-				<span>{totalPriceFormatted} ₽</span>
+				<span>{totalPriceFormatted}</span>
 				<span aria-hidden="true">·</span>
 				{isReadyToRecord ? (
 					<span className="text-[var(--primary)] font-medium">Протокол готов к записи</span>

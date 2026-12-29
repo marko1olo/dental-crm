@@ -36,6 +36,7 @@ import {
 	buildSurgeryDiaryText, buildSurgeryPassportData,
 	type ChairsideSurgerySavedProtocolData, type UseSurgeryHubStateParams,
 } from "./surgeryProtocolHelpers";
+import { isDemoShowcaseMode } from "../../lib/demoMode";
 import { emitClinicEvent } from "../../lib/clinicEventBus";
 import { getErrorStatus } from "../../lib/apiResponseHandler";
 
@@ -596,6 +597,7 @@ export function useSurgeryHubState(params: UseSurgeryHubStateParams) {
 		const dateIso = new Date().toISOString();
 		const baseLot = lotNumber.trim();
 		try {
+			let unresolvedMessageRu: string | null = null;
 			if (typeof fetch === "function") {
 				const targetId = await resolveEffectiveSurgeryPatientId(effectivePatient.id, effectivePatient.name);
 				if (!targetId) { showToast("Пациент не выбран. Выберите пациента из списка для сохранения протокола.", "error"); return; }
@@ -612,18 +614,39 @@ export function useSurgeryHubState(params: UseSurgeryHubStateParams) {
 				});
 				if (!apiRes.ok) { showToast(apiRes.errorMessage || "Ошибка сохранения операции", "error"); return; }
 				if (apiRes.deductDeferred) showToast("Протокол сохранён, но списание материалов по техкарте отложено", "warning");
+				if (apiRes.unresolvedServicesCount && apiRes.unresolvedServicesCount > 0) {
+					unresolvedMessageRu =
+						apiRes.messageRu ||
+						"Протокол операции сохранён. Для выставления счёта укажите цены в прайсе или в счёте вручную.";
+				}
 			}
 			onSaveProtocol?.({ activeScenario, toothFdi, passportData, diaryText, selectedTeeth: teethToProcess });
 			onInsertIntoDiary?.(diaryText);
 			if (typeof window !== "undefined") {
+				const resolvedEventPriceRub =
+					liveScenarioEntry?.priceRub ?? (isDemoShowcaseMode() ? scenarioConfig.defaultPriceRub : undefined);
 				const items = teethToProcess.length > 0
-					? teethToProcess.map((t) => ({ code: scenarioConfig.serviceCode, name: `${scenarioConfig.serviceNameRu} (#${t})`, priceRub: liveScenarioEntry?.priceRub ?? scenarioConfig.defaultPriceRub, quantity: 1 }))
-					: [{ code: scenarioConfig.serviceCode, name: scenarioConfig.serviceNameRu, priceRub: liveScenarioEntry?.priceRub ?? scenarioConfig.defaultPriceRub, quantity: 1 }];
+					? teethToProcess.map((t) => ({
+						code: scenarioConfig.serviceCode,
+						name: `${scenarioConfig.serviceNameRu} (#${t})`,
+						quantity: 1,
+						...(resolvedEventPriceRub !== undefined ? { priceRub: resolvedEventPriceRub } : {}),
+					}))
+					: [{
+						code: scenarioConfig.serviceCode,
+						name: scenarioConfig.serviceNameRu,
+						quantity: 1,
+						...(resolvedEventPriceRub !== undefined ? { priceRub: resolvedEventPriceRub } : {}),
+					}];
 				emitClinicEvent("cart:add-items", { items });
 				emitClinicEvent("soap:apply-protocol", { soap: { treatmentDescription: diaryText }, text: diaryText, protocolText: diaryText, mode: "smart_append", ...(toothFdi !== null ? { tooth: toothFdi } : {}), teeth: teethToProcess, scenario: activeScenario });
 			}
-			const teethSuffix = teethToProcess.length > 0 ? ` #${teethToProcess.join(", #")}` : "";
-			showToast(`✓ Операция «${scenarioConfig.titleRu}${teethSuffix}» зафиксирована в карте приёма`, "success");
+			if (unresolvedMessageRu) {
+				showToast(unresolvedMessageRu, "info");
+			} else {
+				const teethSuffix = teethToProcess.length > 0 ? ` #${teethToProcess.join(", #")}` : "";
+				showToast(`✓ Операция «${scenarioConfig.titleRu}${teethSuffix}» зафиксирована в карте приёма`, "success");
+			}
 			handleClose();
 		} catch (err: unknown) {
 			showToast(err instanceof Error ? err.message : "Ошибка связи с сервером при фиксации операции", "error");
@@ -691,7 +714,7 @@ export function useSurgeryHubState(params: UseSurgeryHubStateParams) {
 	return {
 		effectivePatient, effectiveDoctor, livePatients, liveDoctors, isLoadingPatients, isLoadingDoctors, apiLoadError,
 		patientSearchQuery, setPatientSearchQuery, selectPatient: setManualPatient, selectDoctor: setManualDoctor,
-		activeScenario, scenarioConfig, activeTab, setActiveTab, toothFdi, selectedTeeth, activeEditingTooth, toothValidationHint,
+		activeScenario, scenarioConfig, livePricelistMap, liveScenarioPriceRub: liveScenarioEntry?.priceRub ?? null, activeTab, setActiveTab, toothFdi, selectedTeeth, activeEditingTooth, toothValidationHint,
 		perToothSpecs, getToothSpec, isOverdraftNoticeDismissed, dismissOverdraftNotice: () => setIsOverdraftNoticeDismissed(true),
 		materialsOverdraftStatus,
 		selectedBrand, diameterMm, lengthMm, torqueNcm, boneDensity, setBoneDensity,

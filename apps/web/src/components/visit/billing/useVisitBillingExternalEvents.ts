@@ -14,6 +14,7 @@ import {
 	syncBillingItemsToVisitStore,
 } from "../visitBillingTypes.js";
 import {
+	hasExplicitBillingPrice,
 	parseBillingServicesList,
 	parseSingleBillingItem,
 	type RawBillingEventItem,
@@ -92,8 +93,19 @@ export function useVisitBillingExternalEvents({
 					}
 				});
 			}
+			const hasUnpricedItem = rawList.some((raw) => !hasExplicitBillingPrice(raw));
 			const totalSum = newItems.reduce((acc, it) => acc + it.unitPriceRub * it.quantity, 0);
-			showToast(`Услуги (${newItems.length}) на сумму ${totalSum.toLocaleString("ru-RU")} ₽ добавлены в счёт`, "success", 3000);
+			if (hasUnpricedItem && totalSum === 0) {
+				showToast(`Услуги (${newItems.length}) добавлены в счёт — цена не указана`, "info", 3000);
+			} else if (hasUnpricedItem) {
+				showToast(
+					`Услуги (${newItems.length}) добавлены в счёт: ${totalSum.toLocaleString("ru-RU")} ₽, часть позиций без цены`,
+					"info",
+					3000,
+				);
+			} else {
+				showToast(`Услуги (${newItems.length}) на сумму ${totalSum.toLocaleString("ru-RU")} ₽ добавлены в счёт`, "success", 3000);
+			}
 		};
 
 		const handleAddBillingEvent = (rawDetail: unknown) => {

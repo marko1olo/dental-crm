@@ -175,4 +175,77 @@ describe("Implant Torque Specifications & Warehouse Stock Catalog", () => {
 		assert.ok(ankylosAlias);
 		assert.equal(ankylosAlias.torqueFinalScrewNcm, 15);
 	});
+
+	it("39. Batch33: implantFixtureDrillCatalog isolates _demoCatalogCache vs _prodCatalogCache and returns null/'—' in prod", async () => {
+		const { IMPLANT_CATALOG, getImplantCatalog, getFixturesByBrand, calculateKitPriceKopecks } =
+			await import("../implantFixtureDrillCatalog");
+
+		// 1. Enter DEMO first and populate _demoCatalogCache
+		setRuntimeDemoMode(true);
+		try {
+			const demoCatalog = getImplantCatalog();
+			assert.ok(demoCatalog.length > 0);
+			const demoOsstem = demoCatalog.find((f) => f.brand === "osstem");
+			assert.ok(demoOsstem);
+			assert.equal(demoOsstem.fixturePriceKopecks, 1250000);
+			assert.equal(demoOsstem.healingCapPriceKopecks, 220000);
+			assert.equal(demoOsstem.transferPriceKopecks, 200000);
+			assert.equal(demoOsstem.standardAbutmentPriceKopecks, 450000);
+			assert.equal(demoOsstem.guidedSleevePriceKopecks, 180000);
+			const demoKit = calculateKitPriceKopecks(demoOsstem);
+			assert.equal(demoKit.totalKitKopecks, 2300000);
+			assert.ok(demoKit.totalRublesFormatted.includes("₽"));
+		} finally {
+			setRuntimeDemoMode(null);
+		}
+
+		// 2. Switch to PROD -> demo cache MUST NOT poison prod catalog or IMPLANT_CATALOG Proxy
+		setRuntimeDemoMode(false);
+		try {
+			const prodCatalog = getImplantCatalog();
+			assert.ok(prodCatalog.length > 0);
+			for (const f of prodCatalog) {
+				assert.equal(f.fixturePriceKopecks, null, `${f.id} fixturePriceKopecks must be null in prod`);
+				assert.equal(f.healingCapPriceKopecks, null, `${f.id} healingCapPriceKopecks must be null in prod`);
+				assert.equal(f.transferPriceKopecks, null, `${f.id} transferPriceKopecks must be null in prod`);
+				assert.equal(f.standardAbutmentPriceKopecks, null, `${f.id} standardAbutmentPriceKopecks must be null in prod`);
+				assert.equal(f.guidedSleevePriceKopecks, null, `${f.id} guidedSleevePriceKopecks must be null in prod`);
+				// Class A catalog metadata must remain intact
+				assert.ok(f.brandName.length > 0);
+				assert.ok(f.line.length > 0);
+				assert.ok(f.drillSequence.length >= 2);
+				assert.ok(f.guidedSleeve.sleeveDiameterMm > 0);
+			}
+
+			const prodStraumann = getFixturesByBrand("straumann")[0];
+			assert.ok(prodStraumann);
+			assert.equal(prodStraumann.brandName, "Straumann");
+			assert.equal(IMPLANT_CATALOG[0]?.fixturePriceKopecks, null);
+
+			const prodKit = calculateKitPriceKopecks(prodStraumann);
+			assert.equal(prodKit.totalKitKopecks, null);
+			assert.equal(prodKit.totalRublesFormatted, "—");
+
+			const prodKitFixtureOnly = calculateKitPriceKopecks(prodStraumann, {
+				includeHealingCap: false,
+				includeTransfer: false,
+				includeAbutment: false,
+				includeGuidedSleeve: false,
+			});
+			assert.equal(prodKitFixtureOnly.totalKitKopecks, null);
+			assert.equal(prodKitFixtureOnly.totalRublesFormatted, "—");
+		} finally {
+			setRuntimeDemoMode(null);
+		}
+
+		// 3. Switch back to DEMO -> _demoCatalogCache still cleanly serves demo prices
+		setRuntimeDemoMode(true);
+		try {
+			const demoAgain = getFixturesByBrand("straumann")[0];
+			assert.ok(demoAgain);
+			assert.equal(demoAgain.fixturePriceKopecks, 3200000);
+		} finally {
+			setRuntimeDemoMode(null);
+		}
+	});
 });

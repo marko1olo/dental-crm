@@ -15,7 +15,6 @@ import {
 	createSurgicalProtocolSchema,
 	surgicalQuickDeductSchema,
 	evaluateWarehouseOverdraft,
-	rublesToKopecks,
 	kopecksToRubles,
 } from "@dental/shared";
 import { and, asc, desc, eq, inArray, notInArray, sql } from "drizzle-orm";
@@ -36,6 +35,24 @@ import { auditMedicalAccessFromRequest } from "../../security/medicalAuditTrail.
 import { wsBroker } from "../../services/websocketBroker.js";
 import { TreatmentConsumablesService, type UnifiedStockDeductionResult } from "../../services/treatmentConsumablesService.js";
 import { chunkBatchRows } from "../treatmentPlan/handlers/mutations/treatmentPlanBatchUpdate.js";
+import { isDemoShowcaseMode } from "../../security/bypass.js";
+
+const DAY1_UNRESOLVED_SERVICES_MESSAGE =
+	"Протокол операции сохранён. Для выставления счёта укажите цены в прайсе или в счёте вручную.";
+
+function parseExplicitOverrideKopecks(raw: bigint | number | string | undefined): bigint | null {
+	if (raw === undefined) return null;
+	if (typeof raw === "bigint") return raw >= 0n ? raw : null;
+	if (typeof raw === "number") {
+		if (!Number.isFinite(raw) || !Number.isInteger(raw) || !Number.isSafeInteger(raw) || raw < 0) {
+			return null;
+		}
+		return BigInt(raw);
+	}
+	const trimmed = raw.trim();
+	if (!/^\d+$/.test(trimmed)) return null;
+	return BigInt(trimmed);
+}
 
 async function loadCatalogServicePricesByCode(
 	tx: TenantDb,
@@ -60,8 +77,8 @@ async function loadCatalogServicePricesByCode(
 				),
 			);
 		for (const row of rows) {
-			if (row.code && !priceMap.has(row.code)) {
-				priceMap.set(row.code, BigInt(row.priceKopecks ?? 0));
+			if (row.code && row.priceKopecks !== null && row.priceKopecks !== undefined && !priceMap.has(row.code)) {
+				priceMap.set(row.code, BigInt(row.priceKopecks));
 			}
 		}
 	}
@@ -176,7 +193,12 @@ export async function registerSurgeryRoutes(app: FastifyInstance): Promise<void>
 				};
 			}
 
-			// Разрешение услуг и цен ДО любых мутаций БД (никаких фейковых A16.07.001 / 3500 ₽!)
+			// Разрешение услуг и цен ДО любых мутаций БД (никаких фейковых A16.07.001 / 3500 ₽ / 4500 ₽ / 35000 ₽ на Дне 1!)
+			// Приоритет: (1) серверный прайс service_catalog_items (BIGINT *Kopecks),
+			// (2) явный overridePriceKopecks от врача (вкл. 0n для гарантийного приёма/осмотра),
+			// (3) в замкнутом демо-режиме — справочные цены из @dental/shared;
+			// (4) в бою без прайса и без явного ввода — сохраняем клинический протокол БЕЗ фейкового счёта!
+			const isDemo = isDemoShowcaseMode();
 			const candidateServices: Array<{
 				code: string;
 				nameRu: string;
@@ -184,6 +206,11 @@ export async function registerSurgeryRoutes(app: FastifyInstance): Promise<void>
 				quantity: number;
 				toothNumber?: number | undefined;
 				isPrimary?: boolean | undefined;
+			}> = [];
+			const unresolvedServices: Array<{
+				code: string;
+				nameRu: string;
+				toothNumber?: number | undefined;
 			}> = [];
 
 			const incomingServices =
@@ -199,19 +226,28 @@ export async function registerSurgeryRoutes(app: FastifyInstance): Promise<void>
 					orgId,
 					incomingServices.map((s) => s.code),
 				);
-				for (const s of incomingServices) {
-					const fallbackKopecks =
-						s.priceKopecks != null
-							? BigInt(s.priceKopecks)
-							: BigInt(rublesToKopecks(Number(s.priceRub ?? s.suggestedPriceRub ?? 0)));
-					const unitPriceKopecks = catalogPrices.get(s.code) ?? fallbackKopecks;
+				for (let incomingIdx = 0; incomingIdx < incomingServices.length; incomingIdx++) {
+					const s = incomingServices[incomingIdx];
+					if (!s) continue;
+					const serverPriceKopecks = catalogPrices.get(s.code);
+					const explicitOverrideKopecks = parseExplicitOverrideKopecks(s.overridePriceKopecks);
+					const unitPriceKopecks = serverPriceKopecks ?? explicitOverrideKopecks;
+					const resolvedNameRu = s.nameRu ?? s.name ?? norm?.title ?? "Хирургическая манипуляция";
+					if (unitPriceKopecks === null) {
+						unresolvedServices.push({
+							code: s.code,
+							nameRu: resolvedNameRu,
+							...(s.toothNumber != null ? { toothNumber: s.toothNumber } : {}),
+						});
+						continue;
+					}
 					candidateServices.push({
 						code: s.code,
-						nameRu: s.nameRu ?? s.name ?? norm?.title ?? "Хирургическая манипуляция",
+						nameRu: resolvedNameRu,
 						priceKopecks: unitPriceKopecks,
 						quantity: s.quantity && s.quantity > 0 ? s.quantity : 1,
 						toothNumber: s.toothNumber ?? undefined,
-						isPrimary: s.isPrimary,
+						isPrimary: s.isPrimary ?? (incomingIdx === 0),
 					});
 				}
 			} else {
@@ -228,19 +264,30 @@ export async function registerSurgeryRoutes(app: FastifyInstance): Promise<void>
 						orgId,
 						fallbackCatalog.map((s) => s.code),
 					);
-					for (const s of fallbackCatalog) {
-						const fallbackKopecks =
-							s.priceKopecks != null
-								? BigInt(s.priceKopecks)
-								: BigInt(rublesToKopecks(Number(s.priceRub ?? s.suggestedPriceRub ?? 0)));
-						const unitPriceKopecks = catalogPrices.get(s.code) ?? fallbackKopecks;
+					for (let fallbackIdx = 0; fallbackIdx < fallbackCatalog.length; fallbackIdx++) {
+						const s = fallbackCatalog[fallbackIdx];
+						if (!s) continue;
+						const serverPriceKopecks = catalogPrices.get(s.code);
+						const resolvedNameRu = s.nameRu ?? s.name ?? norm?.title ?? "Хирургическая манипуляция";
+						const demoPriceKopecks = isDemo && s.priceKopecks != null
+							? BigInt(s.priceKopecks)
+							: null;
+						const unitPriceKopecks = serverPriceKopecks ?? demoPriceKopecks;
+						if (unitPriceKopecks === null) {
+							unresolvedServices.push({
+								code: s.code,
+								nameRu: resolvedNameRu,
+								...(s.toothNumber != null ? { toothNumber: s.toothNumber } : {}),
+							});
+							continue;
+						}
 						candidateServices.push({
 							code: s.code,
-							nameRu: s.nameRu ?? s.name ?? norm?.title ?? "Хирургическая манипуляция",
+							nameRu: resolvedNameRu,
 							priceKopecks: unitPriceKopecks,
 							quantity: s.quantity && s.quantity > 0 ? s.quantity : 1,
 							toothNumber: s.toothNumber ?? undefined,
-							isPrimary: s.isPrimary,
+							isPrimary: s.isPrimary ?? (fallbackIdx === 0),
 						});
 					}
 				} else {
@@ -255,27 +302,25 @@ export async function registerSurgeryRoutes(app: FastifyInstance): Promise<void>
 					}
 					const catalogPrices = await loadCatalogServicePricesByCode(tx, orgId, [targetCode]);
 					const catalogPriceKopecks = catalogPrices.get(targetCode);
-					const normFallbackKopecks =
-						norm?.priceKopecks != null
+					const demoNormKopecks =
+						isDemo && norm?.priceKopecks != null
 							? BigInt(norm.priceKopecks)
-							: norm?.defaultPriceRub != null
-								? BigInt(rublesToKopecks(norm.defaultPriceRub))
-								: undefined;
-					const resolvedCatalogKopecks = catalogPriceKopecks ?? normFallbackKopecks;
+							: undefined;
+					const resolvedCatalogKopecks = catalogPriceKopecks ?? demoNormKopecks;
 					if (resolvedCatalogKopecks === undefined) {
-						reply.code(422);
-						return {
-							error: "SurgicalServiceNotResolved",
-							message: `Для услуги ${targetCode} не найдена цена в прайс-листе клиники. Передайте услуги и цену явно.`,
-						};
+						unresolvedServices.push({
+							code: targetCode,
+							nameRu: norm?.title ?? "Амбулаторная хирургическая операция",
+						});
+					} else {
+						candidateServices.push({
+							code: targetCode,
+							nameRu: norm?.title ?? "Амбулаторная хирургическая операция",
+							priceKopecks: resolvedCatalogKopecks,
+							quantity: 1,
+							isPrimary: true,
+						});
 					}
-					candidateServices.push({
-						code: targetCode,
-						nameRu: norm?.title ?? "Амбулаторная хирургическая операция",
-						priceKopecks: resolvedCatalogKopecks,
-						quantity: 1,
-						isPrimary: true,
-					});
 				}
 			}
 
@@ -472,50 +517,50 @@ export async function registerSurgeryRoutes(app: FastifyInstance): Promise<void>
 			const operationPriceRub = kopecksToRubles(operationPriceKopecks);
 
 			let linkedInvoiceId: string | null = null;
-			if (targetVisitId) {
-				const [existingInvoice] = await tx
-					.select()
-					.from(patientInvoices)
-					.where(
-						and(
-							eq(patientInvoices.organizationId, orgId),
-							eq(patientInvoices.visitId, targetVisitId),
-							eq(patientInvoices.patientId, targetPatientId),
-							notInArray(patientInvoices.status, ["voided", "paid"]),
-						),
-					)
-					.orderBy(asc(patientInvoices.id))
-					.for("update")
-					.limit(1);
-				if (existingInvoice) {
-					linkedInvoiceId = existingInvoice.id;
-					const currentTotalKopecks = BigInt(existingInvoice.totalPriceKopecks ?? 0);
-					const newTotalKopecks = currentTotalKopecks + operationPriceKopecks;
-					await tx
-						.update(patientInvoices)
-						.set({
-							totalPriceKopecks: newTotalKopecks,
-						})
-						.where(and(eq(patientInvoices.id, existingInvoice.id), eq(patientInvoices.organizationId, orgId)));
-				}
-			}
-
-			if (!linkedInvoiceId) {
-				const [newInvoice] = await tx
-					.insert(patientInvoices)
-					.values({
-						organizationId: orgId,
-						patientId: targetPatientId,
-						visitId: targetVisitId ?? null,
-						totalPriceKopecks: operationPriceKopecks,
-						status: "issued",
-						issuedAt: new Date(),
-					})
-					.returning({ id: patientInvoices.id });
-				linkedInvoiceId = newInvoice?.id ?? null;
-			}
-
 			if (itemsToInsert.length > 0) {
+				if (targetVisitId) {
+					const [existingInvoice] = await tx
+						.select()
+						.from(patientInvoices)
+						.where(
+							and(
+								eq(patientInvoices.organizationId, orgId),
+								eq(patientInvoices.visitId, targetVisitId),
+								eq(patientInvoices.patientId, targetPatientId),
+								notInArray(patientInvoices.status, ["voided", "paid"]),
+							),
+						)
+						.orderBy(asc(patientInvoices.id))
+						.for("update")
+						.limit(1);
+					if (existingInvoice) {
+						linkedInvoiceId = existingInvoice.id;
+						const currentTotalKopecks = BigInt(existingInvoice.totalPriceKopecks ?? 0);
+						const newTotalKopecks = currentTotalKopecks + operationPriceKopecks;
+						await tx
+							.update(patientInvoices)
+							.set({
+								totalPriceKopecks: newTotalKopecks,
+							})
+							.where(and(eq(patientInvoices.id, existingInvoice.id), eq(patientInvoices.organizationId, orgId)));
+					}
+				}
+
+				if (!linkedInvoiceId) {
+					const [newInvoice] = await tx
+						.insert(patientInvoices)
+						.values({
+							organizationId: orgId,
+							patientId: targetPatientId,
+							visitId: targetVisitId ?? null,
+							totalPriceKopecks: operationPriceKopecks,
+							status: "issued",
+							issuedAt: new Date(),
+						})
+						.returning({ id: patientInvoices.id });
+					linkedInvoiceId = newInvoice?.id ?? null;
+				}
+
 				const treatmentRowsToInsert: Array<typeof treatmentItems.$inferInsert> = itemsToInsert.map((item) => ({
 					organizationId: orgId,
 					patientId: targetPatientId,
@@ -552,6 +597,7 @@ export async function registerSurgeryRoutes(app: FastifyInstance): Promise<void>
 				});
 			}
 
+			const hasUnresolvedServices = unresolvedServices.length > 0;
 			const protocolResult = {
 				patientId: targetPatientId,
 				visitId: targetVisitId,
@@ -565,12 +611,16 @@ export async function registerSurgeryRoutes(app: FastifyInstance): Promise<void>
 				protocolText: input.protocolText,
 				visitUpdated,
 				isOverdraftActive: input.isOverdraftActive,
+				unresolvedServices,
+				...(hasUnresolvedServices ? { messageRu: DAY1_UNRESOLVED_SERVICES_MESSAGE } : {}),
 				savedAt: new Date().toISOString(),
 			};
 
 			const responsePayload = {
 				success: true,
 				protocol: protocolResult,
+				unresolvedServices,
+				...(hasUnresolvedServices ? { messageRu: DAY1_UNRESOLVED_SERVICES_MESSAGE } : {}),
 				...(deductionResult ? { deduction: deductionResult } : {}),
 			};
 

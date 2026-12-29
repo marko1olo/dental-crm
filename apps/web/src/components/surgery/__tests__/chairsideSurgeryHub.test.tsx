@@ -26,6 +26,8 @@ import {
 	fetchSurgeryPricelist,
 } from "../surgeryHubApi";
 import { ChairsideSurgeryHubModal } from "../ChairsideSurgeryHubModal";
+import { SurgeryHubNavigation } from "../modules/SurgeryHubNavigation";
+import { SurgeryHubFooter } from "../modules/SurgeryHubFooter";
 
 describe("Chairside Surgery Hub & Implant Passports SSOT (Mandates 8e, 8n, 8x, 8am)", () => {
 	it("1. surgeryCatalogData contains all 4 canonical outpatient scenarios without Soviet order codes", () => {
@@ -302,6 +304,97 @@ describe("Chairside Surgery Hub & Implant Passports SSOT (Mandates 8e, 8n, 8x, 8
 			assert.equal(missingContext, null);
 		} finally {
 			globalThis.fetch = origFetch;
+		}
+	});
+
+	it("14. Batch33: SurgeryHubNavigation & SurgeryHubFooter render '—' (never '0 ₽' or fake default prices) in prod without live pricelist", () => {
+		setRuntimeDemoMode(false);
+		try {
+			const navProdHtml = renderToString(
+				<SurgeryHubNavigation
+					activeScenario="implant"
+					onSelectScenario={() => {}}
+					activeTab="protocol"
+					onSelectTab={() => {}}
+				/>,
+			);
+			assert.ok(navProdHtml.includes("—"), "Navigation must render '—' when live price is absent in prod");
+			assert.equal(navProdHtml.includes("0 ₽"), false, "Navigation must NEVER render '0 ₽' when price is absent");
+			assert.equal(navProdHtml.includes("0\u00a0₽"), false, "Navigation must NEVER render '0\\u00a0₽' when price is absent");
+			for (const fake of ["3\u00a0500", "4\u00a0500", "7\u00a0500", "35\u00a0000", "45\u00a0000", "3500 ₽", "4500 ₽"]) {
+				assert.equal(navProdHtml.includes(fake), false, `Navigation must not leak fake price ${fake} in prod`);
+			}
+
+			const footerProdHtml = renderToString(
+				<SurgeryHubFooter
+					scenarioConfig={SURGERY_SCENARIOS.implant}
+					selectedTeeth={[46]}
+					toothFdi={46}
+					livePriceRub={null}
+					onPrint={() => {}}
+					onSave={() => {}}
+				/>,
+			);
+			assert.ok(footerProdHtml.includes("—"), "Footer must render '—' when livePriceRub is null in prod");
+			assert.equal(footerProdHtml.includes("0 ₽"), false, "Footer must NEVER render '0 ₽' when livePriceRub is null");
+			assert.equal(footerProdHtml.includes("0\u00a0₽"), false, "Footer must NEVER render '0\\u00a0₽' when livePriceRub is null");
+			assert.equal(footerProdHtml.includes("45\u00a0000"), false, "Footer must not leak fake 45 000 in prod");
+			assert.equal(footerProdHtml.includes("35\u00a0000"), false, "Footer must not leak fake 35 000 in prod");
+
+			const liveMap = new Map([
+				[SURGERY_SCENARIOS.implant.serviceCode, { code: SURGERY_SCENARIOS.implant.serviceCode, priceRub: 52000, priceKopecks: 5200000 }],
+			]);
+			const navLiveHtml = renderToString(
+				<SurgeryHubNavigation
+					activeScenario="implant"
+					onSelectScenario={() => {}}
+					activeTab="protocol"
+					onSelectTab={() => {}}
+					livePricelistMap={liveMap}
+				/>,
+			);
+			assert.ok(navLiveHtml.includes("52\u00a0000 ₽") || navLiveHtml.includes("52 000 ₽"), "Navigation must render live pricelist price");
+
+			const footerLiveHtml = renderToString(
+				<SurgeryHubFooter
+					scenarioConfig={SURGERY_SCENARIOS.implant}
+					selectedTeeth={[36, 46]}
+					toothFdi={36}
+					livePriceRub={52000}
+					onPrint={() => {}}
+					onSave={() => {}}
+				/>,
+			);
+			assert.ok(footerLiveHtml.includes("104\u00a0000 ₽") || footerLiveHtml.includes("104 000 ₽"), "Footer must multiply live price by teeth count");
+
+			const footerFreeExplicitHtml = renderToString(
+				<SurgeryHubFooter
+					scenarioConfig={SURGERY_SCENARIOS.extraction}
+					selectedTeeth={[36]}
+					toothFdi={36}
+					livePriceRub={0}
+					onPrint={() => {}}
+					onSave={() => {}}
+				/>,
+			);
+			assert.ok(footerFreeExplicitHtml.includes("0 ₽"), "Footer must render explicit 0 ₽ when server pricelist explicitly sets 0");
+		} finally {
+			setRuntimeDemoMode(null);
+		}
+
+		setRuntimeDemoMode(true);
+		try {
+			const navDemoHtml = renderToString(
+				<SurgeryHubNavigation
+					activeScenario="implant"
+					onSelectScenario={() => {}}
+					activeTab="protocol"
+					onSelectTab={() => {}}
+				/>,
+			);
+			assert.ok(navDemoHtml.includes("₽"), "Demo mode may show reference prices");
+		} finally {
+			setRuntimeDemoMode(null);
 		}
 	});
 });

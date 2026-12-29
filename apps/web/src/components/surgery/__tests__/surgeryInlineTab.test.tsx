@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, it } from "node:test";
 import React from "react";
 import { renderToString } from "react-dom/server";
 import { ChairsideSurgeryHubModal } from "../ChairsideSurgeryHubModal.js";
-import { buildImplantBatchPayload } from "../surgeryHubApi.js";
+import { buildImplantBatchPayload, submitSurgeryToApi } from "../surgeryHubApi.js";
 import { calculateSurgeryFinancials, SURGERY_SCENARIOS } from "../surgeryCatalogData.js";
 import { useSurgeryHubState } from "../useSurgeryHubState.js";
 import { setRuntimeDemoMode } from "../../../lib/demoMode.js";
@@ -148,6 +148,96 @@ describe("Surgery Hub Inline & Clinical Contracts (Zero-Bloat, Graft/Price Hones
 			assert.equal(finExtraction.operationPriceKopecks, 0);
 			assert.equal(finExtraction.consumablesCostKopecks, 0);
 			assert.equal(finExtraction.doctorGrossMarginKopecks, 0);
+		} finally {
+			setRuntimeDemoMode(null);
+		}
+	});
+
+	it("5. Batch33: submitSurgeryToApi omits defaultPriceRub in prod and parses unresolvedServices/messageRu", async () => {
+		const capturedBodies: Array<Record<string, unknown>> = [];
+		globalThis.fetch = (async (_input: RequestInfo | URL, init?: RequestInit) => {
+			const parsed = JSON.parse(typeof init?.body === "string" ? init.body : "{}") as Record<string, unknown>;
+			capturedBodies.push(parsed);
+			return new Response(
+				JSON.stringify({
+					success: true,
+					unresolvedServices: [{ code: SURGERY_SCENARIOS.extraction.serviceCode, nameRu: "Удаление" }],
+					messageRu: "Протокол операции сохранён. Для выставления счёта укажите цены в прайсе или в счёте вручную.",
+				}),
+				{ status: 201, headers: { "Content-Type": "application/json" } },
+			);
+		}) as typeof fetch;
+
+		const emptySpec = () => ({
+			diameterMm: 0,
+			lengthMm: 0,
+			torqueNcm: 0,
+			isqValue: 0,
+			capType: "" as const,
+			lotNumber: "",
+			serialNumber: "",
+			catalogArticle: "",
+		});
+
+		setRuntimeDemoMode(false);
+		try {
+			const resProd = await submitSurgeryToApi({
+				targetId: "11111111-1111-4111-8111-111111111111",
+				activeScenario: "extraction",
+				scenarioConfig: SURGERY_SCENARIOS.extraction,
+				toothFdi: 36,
+				teethToProcess: [36],
+				getToothSpec: emptySpec,
+				implantBrandId: "",
+				effectiveInventoryItemId: undefined,
+				isGuidedSurgery: false,
+				guidedSleeveDiameterMm: 5,
+				guidedSleeveOffsetMm: 2,
+				surgicalGuideTemplateId: "",
+				selectedGraft: "",
+				selectedMembrane: "",
+				selectedSuture: "",
+				diaryText: "Протокол удаления на Дне 1 без прайса.",
+				baseLot: "",
+				dateIso: "2026-05-01T10:00:00.000Z",
+				inventoryOverdraftActive: false,
+			});
+			assert.equal(resProd.ok, true);
+			assert.equal(resProd.unresolvedServicesCount, 1);
+			assert.ok(resProd.messageRu?.includes("Протокол операции сохранён"));
+			const prodServices = capturedBodies[0]?.services as Array<{ priceRub?: number }>;
+			assert.equal(prodServices[0]?.priceRub, 0, "Prod must NOT send defaultPriceRub");
+			assert.notEqual(prodServices[0]?.priceRub, SURGERY_SCENARIOS.extraction.defaultPriceRub);
+		} finally {
+			setRuntimeDemoMode(null);
+		}
+
+		setRuntimeDemoMode(true);
+		try {
+			const resDemo = await submitSurgeryToApi({
+				targetId: "11111111-1111-4111-8111-111111111111",
+				activeScenario: "extraction",
+				scenarioConfig: SURGERY_SCENARIOS.extraction,
+				toothFdi: 36,
+				teethToProcess: [36],
+				getToothSpec: emptySpec,
+				implantBrandId: "",
+				effectiveInventoryItemId: undefined,
+				isGuidedSurgery: false,
+				guidedSleeveDiameterMm: 5,
+				guidedSleeveOffsetMm: 2,
+				surgicalGuideTemplateId: "",
+				selectedGraft: "",
+				selectedMembrane: "",
+				selectedSuture: "",
+				diaryText: "Демо-протокол удаления.",
+				baseLot: "",
+				dateIso: "2026-05-01T10:00:00.000Z",
+				inventoryOverdraftActive: false,
+			});
+			assert.equal(resDemo.ok, true);
+			const demoServices = capturedBodies[1]?.services as Array<{ priceRub?: number }>;
+			assert.equal(demoServices[0]?.priceRub, SURGERY_SCENARIOS.extraction.defaultPriceRub);
 		} finally {
 			setRuntimeDemoMode(null);
 		}

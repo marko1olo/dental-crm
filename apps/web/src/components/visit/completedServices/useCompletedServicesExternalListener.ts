@@ -1,5 +1,6 @@
 import React from "react";
 import { formatCompletedServiceLine } from "../completedServicesPlan";
+import { parseRubAmount } from "../completedServicesPricing";
 import { onClinicEvent } from "../../../lib/clinicEventBus";
 
 interface ExternalListenerParams {
@@ -64,10 +65,12 @@ export function useCompletedServicesExternalListener({
 					item.toothNumber ??
 					detail.toothCode ??
 					detail.toothNumber;
+				const rawPrice = item.priceRub ?? item.unitPriceRub ?? item.price;
+				const parsedPrice = parseRubAmount(rawPrice);
 				const formatted = formatCompletedServiceLine({
 					code804n: String(item.code804n || item.code || "").trim(),
 					title: String(item.title || item.name || item.nameRu || "Стоматологическая услуга"),
-					priceRub: Number(item.priceRub ?? item.unitPriceRub ?? item.price ?? 0),
+					priceRub: parsedPrice,
 					toothCode: tooth ? String(tooth) : null,
 				});
 				if (!planLines.includes(formatted)) {

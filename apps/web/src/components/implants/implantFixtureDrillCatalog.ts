@@ -4,6 +4,7 @@
  */
 
 import { formatKopecksToRub } from "@dental/shared";
+import { isDemoShowcaseMode } from "../../lib/demoMode";
 import type { ImplantBrand, PlatformType } from "./implantBrandTypes";
 import { BRAND_KEY_MAP } from "./implantBrandTypes";
 import {
@@ -49,20 +50,20 @@ export interface ImplantFixture {
 	readonly articleNumber: string;
 	readonly guidedSleeve: GuidedSleeveSpec;
 	readonly drillSequence: readonly DrillStep[];
-	readonly fixturePriceKopecks: number;
-	readonly healingCapPriceKopecks: number;
-	readonly transferPriceKopecks: number;
-	readonly standardAbutmentPriceKopecks: number;
-	readonly guidedSleevePriceKopecks: number;
+	readonly fixturePriceKopecks: number | null;
+	readonly healingCapPriceKopecks: number | null;
+	readonly transferPriceKopecks: number | null;
+	readonly standardAbutmentPriceKopecks: number | null;
+	readonly guidedSleevePriceKopecks: number | null;
 }
 
 export interface ImplantKitCost {
-	readonly fixtureKopecks: number;
-	readonly healingCapKopecks: number;
-	readonly transferKopecks: number;
-	readonly abutmentKopecks: number;
-	readonly guidedSleeveKopecks: number;
-	readonly totalKitKopecks: number;
+	readonly fixtureKopecks: number | null;
+	readonly healingCapKopecks: number | null;
+	readonly transferKopecks: number | null;
+	readonly abutmentKopecks: number | null;
+	readonly guidedSleeveKopecks: number | null;
+	readonly totalKitKopecks: number | null;
 	readonly totalRublesFormatted: string;
 }
 
@@ -114,13 +115,13 @@ export function buildDrillSequence(sizeDiameter: number, len: number): DrillStep
 	return drillSequence;
 }
 
-export function createFixtures(): ImplantFixture[] {
+export function createFixtures(isDemo: boolean = isDemoShowcaseMode()): ImplantFixture[] {
 	const catalog: ImplantFixture[] = [];
 	const systems = CANONICAL_IMPLANT_SYSTEMS || {};
 
 	for (const sys of Object.values(systems)) {
 		const brandKey: ImplantBrand = BRAND_KEY_MAP[sys.brandName] ?? (sys.id as ImplantBrand);
-		const prices = BASE_PRICES[brandKey] ?? BASE_PRICES.osstem;
+		const prices = isDemo ? (BASE_PRICES[brandKey] ?? null) : null;
 		const platformType: PlatformType = sys.connectionType === "conical" ? "conical" : "internal_hex";
 
 		for (const diam of sys.diametersMm) {
@@ -153,11 +154,11 @@ export function createFixtures(): ImplantFixture[] {
 						sleeveArticle: article ? `SLV-${article}` : "",
 					},
 					drillSequence: buildDrillSequence(diam, len),
-					fixturePriceKopecks: prices.fixture,
-					healingCapPriceKopecks: prices.cap,
-					transferPriceKopecks: prices.transfer,
-					standardAbutmentPriceKopecks: prices.abutment,
-					guidedSleevePriceKopecks: prices.sleeve,
+					fixturePriceKopecks: prices ? prices.fixture : null,
+					healingCapPriceKopecks: prices ? prices.cap : null,
+					transferPriceKopecks: prices ? prices.transfer : null,
+					standardAbutmentPriceKopecks: prices ? prices.abutment : null,
+					guidedSleevePriceKopecks: prices ? prices.sleeve : null,
 				});
 			}
 		}
@@ -166,18 +167,26 @@ export function createFixtures(): ImplantFixture[] {
 	return catalog;
 }
 
-let _catalogCache: readonly ImplantFixture[] | null = null;
+let _demoCatalogCache: readonly ImplantFixture[] | null = null;
+let _prodCatalogCache: readonly ImplantFixture[] | null = null;
 
 export function getImplantCatalog(): readonly ImplantFixture[] {
-	if (!_catalogCache || _catalogCache.length === 0) {
-		const fixtures = createFixtures();
+	const isDemo = isDemoShowcaseMode();
+	const currentCache = isDemo ? _demoCatalogCache : _prodCatalogCache;
+	if (!currentCache || currentCache.length === 0) {
+		const fixtures = createFixtures(isDemo);
 		if (fixtures.length > 0) {
-			_catalogCache = Object.freeze(fixtures);
-		} else {
-			return fixtures;
+			const frozen = Object.freeze(fixtures);
+			if (isDemo) {
+				_demoCatalogCache = frozen;
+			} else {
+				_prodCatalogCache = frozen;
+			}
+			return frozen;
 		}
+		return fixtures;
 	}
-	return _catalogCache;
+	return currentCache;
 }
 
 export const IMPLANT_CATALOG: readonly ImplantFixture[] = new Proxy([] as ImplantFixture[], {
@@ -274,6 +283,24 @@ export function calculateKitPriceKopecks(
 	const transferKopecks = includeTransfer ? fixture.transferPriceKopecks : 0;
 	const abutmentKopecks = includeAbutment ? fixture.standardAbutmentPriceKopecks : 0;
 	const guidedSleeveKopecks = includeSleeve ? fixture.guidedSleevePriceKopecks : 0;
+
+	if (
+		fixtureKopecks === null ||
+		healingCapKopecks === null ||
+		transferKopecks === null ||
+		abutmentKopecks === null ||
+		guidedSleeveKopecks === null
+	) {
+		return {
+			fixtureKopecks,
+			healingCapKopecks,
+			transferKopecks,
+			abutmentKopecks,
+			guidedSleeveKopecks,
+			totalKitKopecks: null,
+			totalRublesFormatted: "—",
+		};
+	}
 
 	const totalKitKopecks =
 		fixtureKopecks + healingCapKopecks + transferKopecks + abutmentKopecks + guidedSleeveKopecks;

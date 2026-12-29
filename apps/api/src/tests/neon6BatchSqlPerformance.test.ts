@@ -33,6 +33,7 @@ import {
 	patientImplantInstallations,
 	patientRelationships,
 	patients,
+	serviceCatalogItems,
 	sterilizationLogs,
 	stockBatches,
 	toothStateHistory,
@@ -899,6 +900,32 @@ describe("Neon-6 PG18 Set-Based Batch SQL Performance & Correctness Suite", { co
 	});
 
 	test("6. Surgery multi-tooth protocol & diary save/sign reduce SQL round-trips while keeping exact BIGINT kopecks", async (t) => {
+		await withFixtureTenant(ORG_A, async (tx) => {
+			await tx.insert(serviceCatalogItems).values([
+				{
+					organizationId: ORG_A,
+					code: "A16.07.001.002",
+					title: "Удаление постоянного зуба (простое)",
+					priceKopecks: 350000n,
+					basePriceKopecks: 350000n,
+				},
+				{
+					organizationId: ORG_A,
+					code: "A16.07.013",
+					title: "Кюретаж лунки удаленного зуба",
+					priceKopecks: 120000n,
+					basePriceKopecks: 120000n,
+				},
+				{
+					organizationId: ORG_A,
+					code: "B01.003.004.005",
+					title: "Инфильтрационная анестезия (Артикаин)",
+					priceKopecks: 90000n,
+					basePriceKopecks: 90000n,
+				},
+			]);
+		});
+
 		// Surgery on 4 teeth (previously 3*4 tooth queries + 4 treatment_items inserts = 16+ SQL -> now 3 tooth SQL + 1 batch insert = 4 SQL!)
 		const surgeryRun = await measurePgQueries(() =>
 			app.inject({

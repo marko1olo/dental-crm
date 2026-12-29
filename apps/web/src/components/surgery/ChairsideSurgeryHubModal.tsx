@@ -173,6 +173,7 @@ export const ChairsideSurgeryHubModal: React.FC<ChairsideSurgeryHubModalProps> =
 					onSelectScenario={state.handleSelectScenario}
 					activeTab={state.activeTab}
 					onSelectTab={state.setActiveTab}
+					livePricelistMap={state.livePricelistMap}
 				/>
 
 				<div className="surgery-hub-content">
@@ -309,6 +310,7 @@ export const ChairsideSurgeryHubModal: React.FC<ChairsideSurgeryHubModalProps> =
 					scenarioConfig={state.scenarioConfig}
 					selectedTeeth={state.selectedTeeth}
 					toothFdi={state.toothFdi}
+					livePriceRub={state.liveScenarioPriceRub}
 					activeTab={state.activeTab}
 					isReadyToRecord={
 						state.effectivePatient.isBound &&

@@ -6,10 +6,12 @@
 import React from "react";
 import { Award, FileText, MessageSquare, Stethoscope } from "lucide-react";
 import { DenteButton } from "../../ui/DenteButton";
+import { isDemoShowcaseMode } from "../../../lib/demoMode";
 import {
 	SURGERY_SCENARIOS,
 	type SurgeryScenarioType,
 } from "../surgeryCatalogData";
+import type { SurgeryPricelistEntry } from "../surgeryHubApi";
 
 export type SurgeryHubTab = "protocol" | "diary" | "passport" | "memo";
 
@@ -18,6 +20,7 @@ export interface SurgeryHubNavigationProps {
 	readonly onSelectScenario: (scen: SurgeryScenarioType) => void;
 	readonly activeTab: SurgeryHubTab;
 	readonly onSelectTab: (tab: SurgeryHubTab) => void;
+	readonly livePricelistMap?: ReadonlyMap<string, SurgeryPricelistEntry> | undefined;
 }
 
 const SURGERY_SCENARIO_ORDER: readonly SurgeryScenarioType[] = [
@@ -32,14 +35,23 @@ export const SurgeryHubNavigation: React.FC<SurgeryHubNavigationProps> = ({
 	onSelectScenario,
 	activeTab,
 	onSelectTab,
+	livePricelistMap,
 }) => {
 	const scenarioKeys = SURGERY_SCENARIO_ORDER;
+	const isDemo = isDemoShowcaseMode();
 
 	return (
 		<>
 			<nav className="surgery-hub-scenarios-nav" role="region" aria-label="Хирургические сценарии">
 				{scenarioKeys.map((scenKey) => {
 					const sc = SURGERY_SCENARIOS[scenKey];
+					const livePrice = livePricelistMap?.get(sc.serviceCode)?.priceRub;
+					const displayPrice =
+						typeof livePrice === "number" && Number.isFinite(livePrice)
+							? livePrice
+							: isDemo
+								? sc.defaultPriceRub
+								: null;
 					return (
 						<DenteButton
 							key={scenKey}
@@ -51,7 +63,7 @@ export const SurgeryHubNavigation: React.FC<SurgeryHubNavigationProps> = ({
 						>
 							<span className="block text-xs font-bold leading-tight w-full">{sc.titleRu}</span>
 							<span className="block text-[11px] text-[var(--muted)] leading-tight w-full">
-								{sc.defaultPriceRub.toLocaleString("ru-RU")} ₽
+								{displayPrice !== null ? `${displayPrice.toLocaleString("ru-RU")} ₽` : "—"}
 							</span>
 						</DenteButton>
 					);

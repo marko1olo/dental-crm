@@ -599,6 +599,7 @@ export function buildStandardImplantationProtocolText(params: StandardImplantati
 export function getExtractionSurgicalServices(params: {
 	complexity: ExtractionComplexity; toothFdi?: number; hemostasis?: readonly SurgicalHemostasisMethod[]; sutureMaterial?: string;
 }): readonly SurgicalServiceItem[] {
+	const isDemo = isDemoShowcaseMode();
 	const tooth = params.toothFdi; const comp = params.complexity; const hemo = params.hemostasis || [];
 	let primaryCode: string = EXTRACTION_SURGICAL_CODES.SIMPLE;
 	let primaryName = "Удаление постоянного зуба (простое)";
@@ -626,65 +627,67 @@ export function getExtractionSurgicalServices(params: {
 		primaryPrice = 2500;
 	}
 
-	const primaryPriceKopecks = BigInt(rublesToKopecks(primaryPrice));
+	const toServiceItem = (
+		code: string,
+		nameRu: string,
+		demoPriceRub: number,
+		isPrimary?: boolean,
+	): SurgicalServiceItem => ({
+		code,
+		nameRu,
+		name: nameRu,
+		priceRub: isDemo ? demoPriceRub : 0,
+		...(isDemo
+			? { priceKopecks: BigInt(rublesToKopecks(demoPriceRub)), suggestedPriceRub: demoPriceRub }
+			: {}),
+		quantity: 1,
+		toothNumber: tooth,
+		stageKind: "stage_2_surgery" as const,
+		...(isPrimary ? { isPrimary: true } : {}),
+	});
+
 	const items: SurgicalServiceItem[] = [
-		{ code: primaryCode, nameRu: primaryName, name: primaryName, priceRub: primaryPrice, priceKopecks: primaryPriceKopecks, quantity: 1, suggestedPriceRub: primaryPrice, toothNumber: tooth, stageKind: "stage_2_surgery" as const, isPrimary: true },
+		toServiceItem(primaryCode, primaryName, primaryPrice, true),
 	];
 
 	if (comp === "socket_preservation") {
-		items.push({
-			code: EXTRACTION_SURGICAL_CODES.SOCKET_PRESERVATION,
-			nameRu: "Консервация лунки остеопластическим коллагеновым конусом",
-			name: "Консервация лунки остеопластическим коллагеновым конусом",
-			priceRub: 6000,
-			priceKopecks: 600000n,
-			quantity: 1,
-			suggestedPriceRub: 6000,
-			toothNumber: tooth,
-			stageKind: "stage_2_surgery" as const,
-		});
+		items.push(
+			toServiceItem(
+				EXTRACTION_SURGICAL_CODES.SOCKET_PRESERVATION,
+				"Консервация лунки остеопластическим коллагеновым конусом",
+				6000,
+			),
+		);
 	} else if (comp !== "alveolitis") {
-		items.push({
-			code: EXTRACTION_SURGICAL_CODES.CURETTAGE,
-			nameRu: "Кюретаж лунки удаленного зуба (ревизия и гемостаз)",
-			name: "Кюретаж лунки удаленного зуба (ревизия и гемостаз)",
-			priceRub: 1200,
-			priceKopecks: 120000n,
-			quantity: 1,
-			suggestedPriceRub: 1200,
-			toothNumber: tooth,
-			stageKind: "stage_2_surgery" as const,
-		});
+		items.push(
+			toServiceItem(
+				EXTRACTION_SURGICAL_CODES.CURETTAGE,
+				"Кюретаж лунки удаленного зуба (ревизия и гемостаз)",
+				1200,
+			),
+		);
 	}
 
 	if (comp === "complex" || comp === "impacted_dystopic" || comp === "socket_preservation" || hemo.includes("vicryl_suture")) {
 		const sutName = params.sutureMaterial || "ПГА 4-0";
-		items.push({
-			code: EXTRACTION_SURGICAL_CODES.SUTURE_VICRYL,
-			nameRu: `Наложение шва на слизистую оболочку рта (${sutName})`,
-			name: `Наложение шва на слизистую оболочку рта (${sutName})`,
-			priceRub: 1500,
-			priceKopecks: 150000n,
-			quantity: 1,
-			suggestedPriceRub: 1500,
-			toothNumber: tooth,
-			stageKind: "stage_2_surgery" as const,
-		});
+		items.push(
+			toServiceItem(
+				EXTRACTION_SURGICAL_CODES.SUTURE_VICRYL,
+				`Наложение шва на слизистую оболочку рта (${sutName})`,
+				1500,
+			),
+		);
 	}
 
 	const isCond = comp === "impacted_dystopic";
 	const anesthPrice = isCond ? 1200 : 900;
-	items.push({
-		code: isCond ? EXTRACTION_SURGICAL_CODES.ANESTHESIA_CONDUCTION : EXTRACTION_SURGICAL_CODES.ANESTHESIA_INFILTRATION,
-		nameRu: isCond ? "Проводниковая (торусальная) анестезия (Артикаин)" : "Инфильтрационная анестезия (Артикаин 1:100 000)",
-		name: isCond ? "Проводниковая (торусальная) анестезия (Артикаин)" : "Инфильтрационная анестезия (Артикаин 1:100 000)",
-		priceRub: anesthPrice,
-		priceKopecks: BigInt(rublesToKopecks(anesthPrice)),
-		quantity: 1,
-		suggestedPriceRub: anesthPrice,
-		toothNumber: tooth,
-		stageKind: "stage_2_surgery" as const,
-	});
+	items.push(
+		toServiceItem(
+			isCond ? EXTRACTION_SURGICAL_CODES.ANESTHESIA_CONDUCTION : EXTRACTION_SURGICAL_CODES.ANESTHESIA_INFILTRATION,
+			isCond ? "Проводниковая (торусальная) анестезия (Артикаин)" : "Инфильтрационная анестезия (Артикаин 1:100 000)",
+			anesthPrice,
+		),
+	);
 	return items;
 }
 export const getExtractionServices = getExtractionSurgicalServices;
@@ -692,34 +695,32 @@ export const getExtractionServices = getExtractionSurgicalServices;
 export const getExtractionServices804n = getExtractionSurgicalServices;
 
 export function getSinusGbrSurgicalServices(params: { isClosedSinus: boolean; toothFdi?: number; membrane?: string; hasPins?: boolean }): readonly SurgicalServiceItem[] {
+	const isDemo = isDemoShowcaseMode();
 	const tooth = params.toothFdi;
 	const isClosed = params.isClosedSinus;
+	const toServiceItem = (
+		code: string,
+		nameRu: string,
+		demoPriceRub: number,
+		isPrimary?: boolean,
+	): SurgicalServiceItem => ({
+		code,
+		nameRu,
+		name: nameRu,
+		priceRub: isDemo ? demoPriceRub : 0,
+		...(isDemo
+			? { priceKopecks: BigInt(rublesToKopecks(demoPriceRub)), suggestedPriceRub: demoPriceRub }
+			: {}),
+		quantity: 1,
+		toothNumber: tooth,
+		stageKind: "stage_2_surgery" as const,
+		...(isPrimary ? { isPrimary: true } : {}),
+	});
+
 	const items: SurgicalServiceItem[] = [
 		isClosed
-			? {
-				code: EXTRACTION_SURGICAL_CODES.SINUS_LIFT,
-				nameRu: "Синус-лифтинг закрытый",
-				name: "Синус-лифтинг закрытый",
-				priceRub: 18000,
-				priceKopecks: 1800000n,
-				quantity: 1,
-				suggestedPriceRub: 18000,
-				toothNumber: tooth,
-				stageKind: "stage_2_surgery" as const,
-				isPrimary: true,
-			}
-			: {
-				code: EXTRACTION_SURGICAL_CODES.BONE_GRAFT,
-				nameRu: "Костная пластика (синус-лифтинг и НКР)",
-				name: "Костная пластика (синус-лифтинг и НКР)",
-				priceRub: 35000,
-				priceKopecks: 3500000n,
-				quantity: 1,
-				suggestedPriceRub: 35000,
-				toothNumber: tooth,
-				stageKind: "stage_2_surgery" as const,
-				isPrimary: true,
-			},
+			? toServiceItem(EXTRACTION_SURGICAL_CODES.SINUS_LIFT, "Синус-лифтинг закрытый", 18000, true)
+			: toServiceItem(EXTRACTION_SURGICAL_CODES.BONE_GRAFT, "Костная пластика (синус-лифтинг и НКР)", 35000, true),
 	];
 
 	const membraneLower = params.membrane?.toLowerCase() || "";
@@ -731,42 +732,12 @@ export function getSinusGbrSurgicalServices(params: { isClosedSinus: boolean; to
 
 	if (hasMembrane) {
 		const membName = params.membrane || "Коллагеновая мембрана 25×25 мм";
-		items.push({
-			code: "A16.07.041.002",
-			nameRu: `Фиксация барьерной мембраны (${membName})`,
-			name: `Фиксация барьерной мембраны (${membName})`,
-			priceRub: 25000,
-			priceKopecks: 2500000n,
-			quantity: 1,
-			suggestedPriceRub: 25000,
-			toothNumber: tooth,
-			stageKind: "stage_2_surgery" as const,
-		});
+		items.push(toServiceItem("A16.07.041.002", `Фиксация барьерной мембраны (${membName})`, 25000));
 	}
 
 	items.push(
-		{
-			code: EXTRACTION_SURGICAL_CODES.SUTURE_VICRYL,
-			nameRu: "Шовный материал ПГА 4-0",
-			name: "Шовный материал ПГА 4-0",
-			priceRub: 1500,
-			priceKopecks: 150000n,
-			quantity: 1,
-			suggestedPriceRub: 1500,
-			toothNumber: tooth,
-			stageKind: "stage_2_surgery" as const,
-		},
-		{
-			code: EXTRACTION_SURGICAL_CODES.ANESTHESIA_INFILTRATION,
-			nameRu: "Инфильтрационная анестезия",
-			name: "Инфильтрационная анестезия",
-			priceRub: 900,
-			priceKopecks: 90000n,
-			quantity: 1,
-			suggestedPriceRub: 900,
-			toothNumber: tooth,
-			stageKind: "stage_2_surgery" as const,
-		},
+		toServiceItem(EXTRACTION_SURGICAL_CODES.SUTURE_VICRYL, "Шовный материал ПГА 4-0", 1500),
+		toServiceItem(EXTRACTION_SURGICAL_CODES.ANESTHESIA_INFILTRATION, "Инфильтрационная анестезия", 900),
 	);
 
 	return items;
@@ -954,12 +925,35 @@ export function buildSurgicalDiaryEntry(params: {
 }
 
 export function getSurgicalCatalogServices(norm: SurgicalOperationNorm, toothFdi?: number | null): readonly SurgicalServiceItem[] {
+	const isDemo = isDemoShowcaseMode();
 	const effectiveTooth = toothFdi ?? undefined;
 	const catalog = norm.catalogServices || norm.order804nServices;
-	if (catalog && catalog.length > 0) return catalog.map((s) => ({ ...s, toothNumber: effectiveTooth }));
+	if (catalog && catalog.length > 0) {
+		return catalog.map((s) => {
+			if (isDemo) return { ...s, toothNumber: effectiveTooth };
+			const { priceKopecks: _pk, suggestedPriceRub: _sp, ...rest } = s;
+			return {
+				...rest,
+				priceRub: 0,
+				toothNumber: effectiveTooth,
+			};
+		});
+	}
 	const code = norm.serviceCode || norm.code804n;
 	const title = norm.serviceTitle || norm.service804nTitle || norm.title;
-	return code ? [{ code, nameRu: title, name: title, priceRub: 3500, quantity: 1, suggestedPriceRub: 3500, toothNumber: effectiveTooth, stageKind: "stage_2_surgery", isPrimary: true }] : [];
+	return code
+		? [{
+			code,
+			nameRu: title,
+			name: title,
+			priceRub: isDemo ? 3500 : 0,
+			...(isDemo ? { suggestedPriceRub: 3500 } : {}),
+			quantity: 1,
+			toothNumber: effectiveTooth,
+			stageKind: "stage_2_surgery",
+			isPrimary: true,
+		}]
+		: [];
 }
 /** @deprecated Use getSurgicalCatalogServices instead (Mandate 8x) */
 export const getSurgicalServices804n = getSurgicalCatalogServices;
@@ -970,15 +964,42 @@ export function dispatchSurgicalServicesToInvoice(params: {
 	customServices?: readonly SurgicalServiceItem[] | undefined;
 	onAddToInvoice?: ((services: readonly SurgicalServiceItem[]) => void) | undefined;
 }): readonly SurgicalServiceItem[] {
+	const isDemo = isDemoShowcaseMode();
 	const effectiveTooth = params.toothFdi ?? undefined;
+	const hasExplicitPrice = (s: SurgicalServiceItem): boolean =>
+		s.priceKopecks !== undefined ||
+		s.suggestedPriceRub !== undefined ||
+		(typeof s.priceRub === "number" && Number.isFinite(s.priceRub) && s.priceRub > 0);
 	const services = params.customServices && params.customServices.length > 0
-		? params.customServices.map((s) => ({ ...s, toothNumber: s.toothNumber ?? effectiveTooth }))
+		? params.customServices.map((s) => {
+			if (isDemo) return { ...s, toothNumber: s.toothNumber ?? effectiveTooth };
+			const safePrice = typeof s.priceRub === "number" && Number.isFinite(s.priceRub) ? s.priceRub : 0;
+			if (hasExplicitPrice(s)) {
+				return { ...s, priceRub: safePrice, toothNumber: s.toothNumber ?? effectiveTooth };
+			}
+			const { priceKopecks: _pk, suggestedPriceRub: _sp, ...rest } = s;
+			return { ...rest, priceRub: 0, toothNumber: s.toothNumber ?? effectiveTooth };
+		})
 		: params.norm ? getSurgicalCatalogServices(params.norm, effectiveTooth) : [];
 	params.onAddToInvoice?.(services);
 	if (typeof window !== "undefined" && services.length > 0) {
 		const idempotencyKey = crypto.randomUUID();
-		emitClinicEvent("billing:add-services-to-invoice", { services, toothFdi: effectiveTooth, idempotencyKey });
-		emitClinicEvent("cart:add-items", { items: services.map((s) => ({ code: s.code, name: s.nameRu || s.name, priceRub: s.priceRub, quantity: s.quantity || 1, toothNumber: effectiveTooth })), idempotencyKey });
+		const eventServices = services.map((s) => {
+			if (isDemo || hasExplicitPrice(s)) return s;
+			const { priceRub: _pr, priceKopecks: _pk, suggestedPriceRub: _sp, ...rest } = s;
+			return rest;
+		});
+		emitClinicEvent("billing:add-services-to-invoice", { services: eventServices, toothFdi: effectiveTooth, idempotencyKey });
+		emitClinicEvent("cart:add-items", {
+			items: services.map((s) => ({
+				code: s.code,
+				name: s.nameRu || s.name,
+				...(isDemo || hasExplicitPrice(s) ? { priceRub: s.priceRub } : {}),
+				quantity: s.quantity || 1,
+				toothNumber: effectiveTooth,
+			})),
+			idempotencyKey,
+		});
 	}
 	return services;
 }

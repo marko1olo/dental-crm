@@ -94,6 +94,13 @@ function isPresentRawValue(raw: number | string | undefined): raw is number | st
 	return raw !== undefined && raw !== null && !(typeof raw === "string" && raw.trim() === "");
 }
 
+export function hasExplicitBillingPrice(item: RawBillingEventItem): boolean {
+	if (item.priceKopecks !== undefined && item.priceKopecks !== null) {
+		return true;
+	}
+	return [item.unitPriceRub, item.priceRub, item.price].some(isPresentRawValue);
+}
+
 function resolveUnitPriceRub(
 	item: RawBillingEventItem,
 	itemId: string,

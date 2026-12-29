@@ -75,7 +75,19 @@ export function useExtractionBarState({
 			complexity, ...(effectiveTooth !== null ? { toothFdi: effectiveTooth } : {}), hemostasis: selectedHemostasis, sutureMaterial,
 		});
 		dispatchSurgicalServicesToInvoice({ toothFdi: effectiveTooth, customServices: services, onAddToInvoice });
+		const hasAnyPrice = services.some(
+			(s) => s.priceKopecks !== undefined || s.suggestedPriceRub !== undefined || (s.priceRub || 0) > 0,
+		);
 		const totalRub = services.reduce((acc, s) => acc + (s.priceRub || 0) * (s.quantity || 1), 0);
+		if (!hasAnyPrice) {
+			showToast(
+				effectiveTooth !== null
+					? `Услуги удаления (#${effectiveTooth}) добавлены в смету — укажите цены вручную`
+					: "Услуги удаления добавлены в смету — укажите цены вручную",
+				"info",
+			);
+			return;
+		}
 		showToast(
 			effectiveTooth !== null
 				? `Услуги удаления (#${effectiveTooth}) на сумму ${totalRub.toLocaleString("ru-RU")} ₽ начислены в смету`

@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import Fastify from "fastify";
@@ -9,8 +10,15 @@ import { linkBillingAndOdontogram } from "../routes/clinicalImplants/installatio
 import { registerPassportRoute } from "../routes/clinicalImplants/passportRoute.js";
 import { registerInstallationRoute } from "../routes/clinicalImplants/installationRoute.js";
 import { registerSurgeryRoutes } from "../routes/surgery/index.js";
-import { patientInvoices, patients, treatmentItems } from "../db/schema.js";
-import { eq } from "drizzle-orm";
+import {
+	patientInvoices,
+	patients,
+	serviceCatalogItems,
+	toothStates,
+	treatmentItems,
+	visits,
+} from "../db/schema.js";
+import { and, eq } from "drizzle-orm";
 import type { DbExecutor } from "../services/treatmentConsumables/types.js";
 import { organizations, users } from "../db/schema.js";
 import { issueStaffSession } from "../security/staffSessionService.js";
@@ -419,6 +427,308 @@ describe("surgeryFixerSurgeon — Red Team Invariants & DoD Gates", () => {
 			} finally {
 				await app.close();
 				await purgeFixtureOrganizations([testOrgId]);
+			}
+		});
+	});
+
+	describe("5. Batch33 Day-1 Surgery Pricing (Mandate 8e, zero fake PG18 invoices)", () => {
+		test("surgicalServiceItemSchema validates overridePriceKopecks as non-negative bigint, int number, or digit string", async () => {
+			const { surgicalServiceItemSchema } = await import("@dental/shared");
+			const base = { code: "A16.07.001.002", nameRu: "Удаление", priceRub: 0, quantity: 1 };
+			assert.equal(surgicalServiceItemSchema.safeParse({ ...base, overridePriceKopecks: 0n }).success, true);
+			assert.equal(surgicalServiceItemSchema.safeParse({ ...base, overridePriceKopecks: 0 }).success, true);
+			assert.equal(surgicalServiceItemSchema.safeParse({ ...base, overridePriceKopecks: "0" }).success, true);
+			assert.equal(surgicalServiceItemSchema.safeParse({ ...base, overridePriceKopecks: 450000 }).success, true);
+			assert.equal(surgicalServiceItemSchema.safeParse({ ...base, overridePriceKopecks: "450000" }).success, true);
+			assert.equal(surgicalServiceItemSchema.safeParse({ ...base, overridePriceKopecks: -1n }).success, false);
+			assert.equal(surgicalServiceItemSchema.safeParse({ ...base, overridePriceKopecks: -10 }).success, false);
+			assert.equal(surgicalServiceItemSchema.safeParse({ ...base, overridePriceKopecks: 12.5 }).success, false);
+			assert.equal(surgicalServiceItemSchema.safeParse({ ...base, overridePriceKopecks: "abc" }).success, false);
+		});
+
+		test("Day-1 empty pricelist in prod saves protocol/diary/tooth_states (201) with 0 fake invoices or treatment_items", async () => {
+			const prevDemo = process.env.DENTE_DEMO_MODE;
+			const prevShowcase = process.env.DENTE_DEMO_SHOWCASE;
+			const prevAllowDemo = process.env.DENTE_ALLOW_DEMO_LOGIN;
+			const prevNodeEnv = process.env.NODE_ENV;
+			process.env.NODE_ENV = "test";
+			delete process.env.DENTE_DEMO_MODE;
+			delete process.env.DENTE_DEMO_SHOWCASE;
+			delete process.env.DENTE_ALLOW_DEMO_LOGIN;
+
+			const nsDay1 = `surgeryDay1EmptyCatalog-${randomUUID()}`;
+			const testOrgId = fixtureUuid(nsDay1, 1);
+			const doctorUserId = fixtureUuid(nsDay1, 2);
+			const patientId = fixtureUuid(nsDay1, 3);
+			const visitId = fixtureUuid(nsDay1, 4);
+			await purgeFixtureOrganizations([testOrgId]);
+
+			const app = createTenantTestApp();
+			await registerSurgeryRoutes(app);
+			await app.ready();
+
+			try {
+				await withFixtureTenant(testOrgId, async (tx) => {
+					await tx.insert(organizations).values({ id: testOrgId, name: "Клиника День 1" });
+					await tx.insert(users).values({
+						id: doctorUserId,
+						organizationId: testOrgId,
+						fullName: "Хирург День Первый",
+						role: "doctor",
+						isActive: true,
+						isMedicalWorker: true,
+						canSignMedicalRecords: true,
+					});
+					await tx.insert(patients).values({
+						id: patientId,
+						organizationId: testOrgId,
+						fullName: "Пациент День Первый",
+					});
+					await tx.insert(visits).values({
+						id: visitId,
+						organizationId: testOrgId,
+						patientId,
+						status: "draft",
+						revision: 1,
+					});
+				});
+
+				const doctorSession = await issueStaffSession({
+					organizationId: testOrgId,
+					user: {
+						id: doctorUserId,
+						fullName: "Хирург День Первый",
+						role: "doctor",
+						isMedicalWorker: true,
+						canSignMedicalRecords: true,
+					},
+				});
+				const { generateUuidV7 } = await import("@dental/shared");
+				const reqHeaders = {
+					"x-dente-clinic-token": signToken({ organizationId: testOrgId }, secret),
+					"x-dente-staff-token": doctorSession.staffToken,
+				};
+
+				// (a) No services[] passed -> must NOT fallback to norm prices (3500 / 4500 / 35000 / 45000)
+				const resNoServices = await app.inject({
+					method: "POST",
+					url: "/api/surgery/protocols",
+					headers: { ...reqHeaders, "idempotency-key": generateUuidV7() },
+					payload: {
+						patientId,
+						visitId,
+						normId: "surgery_implant_standard",
+						toothNumberFdi: 46,
+						protocolText: "Операция имплантации на Дне 1 без заполненного прайса.",
+					},
+				});
+				assert.strictEqual(resNoServices.statusCode, 201, resNoServices.body);
+				const bodyNoServices = resNoServices.json();
+				assert.strictEqual(bodyNoServices.protocol.invoiceId, null);
+				assert.strictEqual(bodyNoServices.protocol.operationPriceKopecks, "0");
+				assert.strictEqual(bodyNoServices.protocol.visitUpdated, true);
+				assert.ok(Array.isArray(bodyNoServices.unresolvedServices) && bodyNoServices.unresolvedServices.length >= 1);
+				assert.ok(typeof bodyNoServices.messageRu === "string" && bodyNoServices.messageRu.includes("Протокол операции сохранён"));
+				for (const fake of ["3500000", "35000", "45000", "4500", "3500"]) {
+					assert.equal(resNoServices.body.includes(fake), false, `Must not leak fake price ${fake}`);
+				}
+
+				// (b) Incoming services[] with untrusted client priceRub/priceKopecks and NO overridePriceKopecks -> still 0 fake invoices
+				const resUntrustedClientPrice = await app.inject({
+					method: "POST",
+					url: "/api/surgery/protocols",
+					headers: { ...reqHeaders, "idempotency-key": generateUuidV7() },
+					payload: {
+						patientId,
+						visitId,
+						normId: "surgery_extraction_simple",
+						toothNumberFdi: 36,
+						protocolText: "Простое удаление с фейковой клиентской ценой на Дне 1.",
+						services: [
+							{
+								code: "A16.07.001.002",
+								nameRu: "Удаление зуба",
+								priceRub: 4500,
+								priceKopecks: 450000,
+								quantity: 1,
+							},
+						],
+					},
+				});
+				assert.strictEqual(resUntrustedClientPrice.statusCode, 201, resUntrustedClientPrice.body);
+				const bodyUntrusted = resUntrustedClientPrice.json();
+				assert.strictEqual(bodyUntrusted.protocol.invoiceId, null);
+				assert.strictEqual(bodyUntrusted.protocol.operationPriceKopecks, "0");
+				assert.strictEqual(bodyUntrusted.unresolvedServices.length, 1);
+
+				await withFixtureTenant(testOrgId, async (tx) => {
+					const invs = await tx.select({ id: patientInvoices.id }).from(patientInvoices).where(eq(patientInvoices.organizationId, testOrgId));
+					const tItems = await tx.select({ id: treatmentItems.id }).from(treatmentItems).where(eq(treatmentItems.organizationId, testOrgId));
+					const [visitRow] = await tx.select({ objectiveStatus: visits.objectiveStatus }).from(visits).where(eq(visits.id, visitId));
+					const teeth = await tx.select({ toothNumber: toothStates.toothNumber, state: toothStates.state }).from(toothStates).where(and(eq(toothStates.organizationId, testOrgId), eq(toothStates.patientId, patientId)));
+					assert.strictEqual(invs.length, 0, "Day-1 empty pricelist must create 0 patient_invoices");
+					assert.strictEqual(tItems.length, 0, "Day-1 empty pricelist must create 0 treatment_items");
+					assert.ok(visitRow?.objectiveStatus?.includes("Операция имплантации на Дне 1"), "Visit diary must still be saved (Mandate 8e)");
+					assert.ok(teeth.some((t) => t.toothNumber === 46 && t.state === "Implant"));
+					assert.ok(teeth.some((t) => t.toothNumber === 36 && t.state === "Extracted"));
+				});
+			} finally {
+				await app.close();
+				await purgeFixtureOrganizations([testOrgId]);
+				if (prevDemo === undefined) delete process.env.DENTE_DEMO_MODE; else process.env.DENTE_DEMO_MODE = prevDemo;
+				if (prevShowcase === undefined) delete process.env.DENTE_DEMO_SHOWCASE; else process.env.DENTE_DEMO_SHOWCASE = prevShowcase;
+				if (prevAllowDemo === undefined) delete process.env.DENTE_ALLOW_DEMO_LOGIN; else process.env.DENTE_ALLOW_DEMO_LOGIN = prevAllowDemo;
+				if (prevNodeEnv === undefined) delete process.env.NODE_ENV; else process.env.NODE_ENV = prevNodeEnv;
+			}
+		});
+
+		test("Server catalog wins over client price/override; explicit overridePriceKopecks (incl. 0) and mixed primary index work accurately", async () => {
+			const prevDemo = process.env.DENTE_DEMO_MODE;
+			const prevNodeEnv = process.env.NODE_ENV;
+			process.env.NODE_ENV = "test";
+			delete process.env.DENTE_DEMO_MODE;
+
+			const nsOverride = `surgeryDay1Override-${randomUUID()}`;
+			const testOrgId = fixtureUuid(nsOverride, 1);
+			const doctorUserId = fixtureUuid(nsOverride, 2);
+			const patientId = fixtureUuid(nsOverride, 3);
+			const visitId = fixtureUuid(nsOverride, 4);
+			await purgeFixtureOrganizations([testOrgId]);
+
+			const app = createTenantTestApp();
+			await registerSurgeryRoutes(app);
+			await app.ready();
+
+			try {
+				await withFixtureTenant(testOrgId, async (tx) => {
+					await tx.insert(organizations).values({ id: testOrgId, name: "Клиника Прайс-Приоритет" });
+					await tx.insert(users).values({
+						id: doctorUserId,
+						organizationId: testOrgId,
+						fullName: "Хирург Прайс",
+						role: "doctor",
+						isActive: true,
+						isMedicalWorker: true,
+						canSignMedicalRecords: true,
+					});
+					await tx.insert(patients).values({
+						id: patientId,
+						organizationId: testOrgId,
+						fullName: "Пациент Прайс",
+					});
+					await tx.insert(visits).values({
+						id: visitId,
+						organizationId: testOrgId,
+						patientId,
+						status: "draft",
+						revision: 1,
+					});
+					await tx.insert(serviceCatalogItems).values({
+						organizationId: testOrgId,
+						code: "A16.07.001.002",
+						title: "Серверное удаление",
+						priceKopecks: 777700n,
+						basePriceKopecks: 777700n,
+					});
+				});
+
+				const doctorSession = await issueStaffSession({
+					organizationId: testOrgId,
+					user: {
+						id: doctorUserId,
+						fullName: "Хирург Прайс",
+						role: "doctor",
+						isMedicalWorker: true,
+						canSignMedicalRecords: true,
+					},
+				});
+				const { generateUuidV7 } = await import("@dental/shared");
+				const reqHeaders = {
+					"x-dente-clinic-token": signToken({ organizationId: testOrgId }, secret),
+					"x-dente-staff-token": doctorSession.staffToken,
+				};
+
+				// 1. Server catalog 777700n beats client priceRub 999 & overridePriceKopecks 12300;
+				//    explicit overridePriceKopecks "0" for free/warranty uncatalogued code is preserved (0n).
+				const resCatalogAndZero = await app.inject({
+					method: "POST",
+					url: "/api/surgery/protocols",
+					headers: { ...reqHeaders, "idempotency-key": generateUuidV7() },
+					payload: {
+						patientId,
+						visitId,
+						normId: "surgery_extraction_simple",
+						toothNumberFdi: 36,
+						protocolText: "Удаление по серверному прайсу плюс гарантийный шов 0 коп.",
+						services: [
+							{ code: "A16.07.001.002", nameRu: "Удаление", priceRub: 999, overridePriceKopecks: 12300, quantity: 1 },
+							{ code: "A16.07.097", nameRu: "Шов гарантийный", priceRub: 0, overridePriceKopecks: "0", quantity: 1 },
+						],
+					},
+				});
+				assert.strictEqual(resCatalogAndZero.statusCode, 201, resCatalogAndZero.body);
+				const body1 = resCatalogAndZero.json();
+				assert.strictEqual(body1.protocol.operationPriceKopecks, "777700");
+				assert.strictEqual(body1.unresolvedServices.length, 0);
+
+				// 2. Mixed: first item unresolved (no override), second item explicit override 150000 with 2 teeth and NO isPrimary
+				//    -> second item must NOT shift to idx 0 and multiply across both teeth!
+				const resMixed = await app.inject({
+					method: "POST",
+					url: "/api/surgery/protocols",
+					headers: { ...reqHeaders, "idempotency-key": generateUuidV7() },
+					payload: {
+						patientId,
+						visitId,
+						normId: "surgery_extraction_simple",
+						teeth: [18, 28],
+						protocolText: "Смешанные позиции без первичного флага.",
+						services: [
+							{ code: "UNCAT.PRIMARY", nameRu: "Неуказанная операция", priceRub: 0, quantity: 1 },
+							{ code: "UNCAT.SUTURE", nameRu: "Явно оценённый шов", priceRub: 0, overridePriceKopecks: 150000, quantity: 1 },
+						],
+					},
+				});
+				assert.strictEqual(resMixed.statusCode, 201, resMixed.body);
+				const body2 = resMixed.json();
+				assert.strictEqual(body2.unresolvedServices.length, 1);
+				assert.strictEqual(body2.unresolvedServices[0].code, "UNCAT.PRIMARY");
+				assert.strictEqual(body2.protocol.operationPriceKopecks, "150000");
+
+				await withFixtureTenant(testOrgId, async (tx) => {
+					const items = await tx
+						.select({ title: treatmentItems.title, unitPriceKopecks: treatmentItems.unitPriceKopecks })
+						.from(treatmentItems)
+						.where(and(eq(treatmentItems.organizationId, testOrgId), eq(treatmentItems.visitId, visitId)));
+					assert.strictEqual(items.length, 3, "Expected 2 rows from first call + 1 unmultiplied row from second call");
+					assert.ok(items.some((i) => i.title.includes("Удаление") && i.unitPriceKopecks === 777700n));
+					assert.ok(items.some((i) => i.title.includes("Шов гарантийный") && i.unitPriceKopecks === 0n));
+					assert.strictEqual(items.filter((i) => i.title.includes("Явно оценённый шов") && i.unitPriceKopecks === 150000n).length, 1);
+				});
+
+				// 3. Demo mode (DENTE_DEMO_MODE=1) still resolves norm reference prices when catalog is empty
+				process.env.DENTE_DEMO_MODE = "1";
+				const resDemo = await app.inject({
+					method: "POST",
+					url: "/api/surgery/protocols",
+					headers: { ...reqHeaders, "idempotency-key": generateUuidV7() },
+					payload: {
+						patientId,
+						visitId,
+						normId: "surgery_implant_standard",
+						toothNumberFdi: 46,
+						protocolText: "Демо-режим сохраняет справочные цены витрины.",
+					},
+				});
+				assert.strictEqual(resDemo.statusCode, 201, resDemo.body);
+				const bodyDemo = resDemo.json();
+				assert.strictEqual(bodyDemo.unresolvedServices.length, 0);
+				assert.ok(BigInt(bodyDemo.protocol.operationPriceKopecks) > 0n);
+			} finally {
+				await app.close();
+				await purgeFixtureOrganizations([testOrgId]);
+				if (prevDemo === undefined) delete process.env.DENTE_DEMO_MODE; else process.env.DENTE_DEMO_MODE = prevDemo;
+				if (prevNodeEnv === undefined) delete process.env.NODE_ENV; else process.env.NODE_ENV = prevNodeEnv;
 			}
 		});
 	});

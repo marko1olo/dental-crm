@@ -24,6 +24,7 @@ export interface SurgicalServiceItem {
 	readonly stageKind?: string | undefined;
 	readonly isPrimary?: boolean | undefined;
 	readonly priceKopecks?: bigint | number | undefined;
+	readonly overridePriceKopecks?: bigint | number | string | undefined;
 }
 
 export type SurgicalService804n = SurgicalServiceItem;
@@ -40,6 +41,13 @@ export const surgicalServiceItemSchema = z
 		stageKind: z.string().optional(),
 		isPrimary: z.boolean().optional(),
 		priceKopecks: z.union([z.bigint(), z.number()]).optional(),
+		overridePriceKopecks: z
+			.union([
+				z.bigint().nonnegative(),
+				z.number().int().nonnegative(),
+				z.string().regex(/^\d+$/),
+			])
+			.optional(),
 	})
 	.strict()
 	.transform((val) => ({

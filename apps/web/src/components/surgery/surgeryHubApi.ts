@@ -5,6 +5,7 @@
  */
 
 import { generateUuidV7, kopecksToRubles, type ImplantBatchToothSpec } from "@dental/shared";
+import { isDemoShowcaseMode } from "../../lib/demoMode";
 import {
 	denteClinicalMutationHeaders,
 	denteClinicalReadHeaders,
@@ -333,6 +334,8 @@ export interface SubmitSurgeryApiResult {
 	readonly ok: boolean;
 	readonly errorMessage?: string | undefined;
 	readonly deductDeferred?: boolean | undefined;
+	readonly unresolvedServicesCount?: number | undefined;
+	readonly messageRu?: string | undefined;
 }
 
 function unwrapEnvelopeData(raw: unknown): unknown {
@@ -493,10 +496,14 @@ export async function submitSurgeryToApi(params: {
 		return { ok: true };
 	}
 
-	const servicePriceRub =
+	const isDemo = isDemoShowcaseMode();
+	const livePriceRub =
 		typeof params.operationPriceRub === "number" && Number.isFinite(params.operationPriceRub)
 			? params.operationPriceRub
-			: params.scenarioConfig.defaultPriceRub;
+			: isDemo
+				? params.scenarioConfig.defaultPriceRub
+				: undefined;
+	const servicePriceRub = livePriceRub !== undefined ? livePriceRub : 0;
 
 	const protoRes = await fetch("/api/surgery/protocols", {
 		method: "POST",
@@ -541,7 +548,22 @@ export async function submitSurgeryToApi(params: {
 			? protoRaw.deduction
 			: null;
 	const deductOk = typeof deductionObj?.success === "boolean" ? deductionObj.success : true;
-	return { ok: true, deductDeferred: !deductOk };
+	const unresolvedArr = isRecord(protoPayload) && Array.isArray(protoPayload.unresolvedServices)
+		? protoPayload.unresolvedServices
+		: isRecord(protoRaw) && Array.isArray(protoRaw.unresolvedServices)
+			? protoRaw.unresolvedServices
+			: [];
+	const messageRu = isRecord(protoPayload) && typeof protoPayload.messageRu === "string"
+		? protoPayload.messageRu
+		: isRecord(protoRaw) && typeof protoRaw.messageRu === "string"
+			? protoRaw.messageRu
+			: undefined;
+	return {
+		ok: true,
+		deductDeferred: !deductOk,
+		...(unresolvedArr.length > 0 ? { unresolvedServicesCount: unresolvedArr.length } : {}),
+		...(messageRu ? { messageRu } : {}),
+	};
 }
 
 export {

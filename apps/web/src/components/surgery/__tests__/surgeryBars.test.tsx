@@ -13,6 +13,7 @@ import { VisitSurgeryImplantBar } from "../../visit/surgery/VisitSurgeryImplantB
 import { VisitSurgeryPerioBar } from "../../visit/surgery/VisitSurgeryPerioBar";
 import { VisitSurgeryCategoryCockpit } from "../../visit/surgery/modules/VisitSurgeryCategoryCockpit";
 import { getSinusGbrSurgicalServices } from "../surgeryCatalogData";
+import { setRuntimeDemoMode } from "../../../lib/demoMode";
 
 describe("Surgery Clinical Bars (Extraction, Sinus/GBR, Implants, Perio/Emergency)", () => {
 	it("1. renders VisitSurgeryExtractionBar with 1-click uncomplicated norm and chips", { timeout: 20000 }, () => {
@@ -179,40 +180,63 @@ describe("Surgery Clinical Bars (Extraction, Sinus/GBR, Implants, Perio/Emergenc
 		assert.equal(htmlEmergency.includes("btn-preset-standard-implant-tab"), false, "Emergency must NOT fall back to implant bar");
 	});
 
-	it("6. getSinusGbrSurgicalServices returns integer priceKopecks (SEV-3, Mandate 8bm)", () => {
-		const closedServices = getSinusGbrSurgicalServices({
-			isClosedSinus: true,
-			toothFdi: 16,
-		});
+	it("6. getSinusGbrSurgicalServices returns integer priceKopecks in demo and zero unpriced fallback in prod (SEV-3, Batch33)", () => {
+		setRuntimeDemoMode(false);
+		try {
+			const prodClosed = getSinusGbrSurgicalServices({ isClosedSinus: true, toothFdi: 16 });
+			for (const s of prodClosed) {
+				assert.equal(s.priceRub, 0, `Prod closed sinus service ${s.code} must not leak fake ruble price`);
+				assert.equal(s.priceKopecks, undefined, `Prod closed sinus service ${s.code} must omit priceKopecks`);
+				assert.equal(s.suggestedPriceRub, undefined, `Prod closed sinus service ${s.code} must omit suggestedPriceRub`);
+			}
+			const prodOpen = getSinusGbrSurgicalServices({ isClosedSinus: false, toothFdi: 16, membrane: "Membrane 25x25 мм" });
+			for (const s of prodOpen) {
+				assert.equal(s.priceRub, 0, `Prod open sinus service ${s.code} must not leak fake ruble price`);
+				assert.equal(s.priceKopecks, undefined);
+				assert.equal(s.suggestedPriceRub, undefined);
+			}
+		} finally {
+			setRuntimeDemoMode(null);
+		}
 
-		const sinusClosed = closedServices.find((s) => s.code.includes("SINUS_LIFT") || s.nameRu.includes("закрытый"));
-		assert.ok(sinusClosed);
-		assert.equal(sinusClosed?.priceRub, 18000);
-		assert.equal(sinusClosed?.priceKopecks, 1800000n, "Closed sinus lift priceKopecks must be 1800000n");
+		setRuntimeDemoMode(true);
+		try {
+			const closedServices = getSinusGbrSurgicalServices({
+				isClosedSinus: true,
+				toothFdi: 16,
+			});
 
-		const suture = closedServices.find((s) => s.nameRu.includes("Шов"));
-		assert.ok(suture);
-		assert.equal(suture?.priceKopecks, 150000n);
+			const sinusClosed = closedServices.find((s) => s.code.includes("SINUS_LIFT") || s.nameRu.includes("закрытый"));
+			assert.ok(sinusClosed);
+			assert.equal(sinusClosed?.priceRub, 18000);
+			assert.equal(sinusClosed?.priceKopecks, 1800000n, "Closed sinus lift priceKopecks must be 1800000n");
 
-		const anesth = closedServices.find((s) => s.nameRu.includes("анестезия"));
-		assert.ok(anesth);
-		assert.equal(anesth?.priceKopecks, 90000n);
+			const suture = closedServices.find((s) => s.nameRu.includes("Шов"));
+			assert.ok(suture);
+			assert.equal(suture?.priceKopecks, 150000n);
 
-		const openWithMembrane = getSinusGbrSurgicalServices({
-			isClosedSinus: false,
-			toothFdi: 16,
-			membrane: "Bio-Gide 25x25 мм",
-		});
+			const anesth = closedServices.find((s) => s.nameRu.includes("анестезия"));
+			assert.ok(anesth);
+			assert.equal(anesth?.priceKopecks, 90000n);
 
-		const boneGraft = openWithMembrane.find((s) => s.nameRu.includes("Костная пластика"));
-		assert.ok(boneGraft);
-		assert.equal(boneGraft?.priceRub, 35000);
-		assert.equal(boneGraft?.priceKopecks, 3500000n, "Open sinus / GBR priceKopecks must be 3500000n");
+			const openWithMembrane = getSinusGbrSurgicalServices({
+				isClosedSinus: false,
+				toothFdi: 16,
+				membrane: "Bio-Gide 25x25 мм",
+			});
 
-		const membraneService = openWithMembrane.find((s) => s.nameRu.includes("Фиксация барьерной мембраны"));
-		assert.ok(membraneService);
-		assert.equal(membraneService?.priceRub, 25000);
-		assert.equal(membraneService?.priceKopecks, 2500000n, "Barrier membrane fixation priceKopecks must be 2500000n");
+			const boneGraft = openWithMembrane.find((s) => s.nameRu.includes("Костная пластика"));
+			assert.ok(boneGraft);
+			assert.equal(boneGraft?.priceRub, 35000);
+			assert.equal(boneGraft?.priceKopecks, 3500000n, "Open sinus / GBR priceKopecks must be 3500000n");
+
+			const membraneService = openWithMembrane.find((s) => s.nameRu.includes("Фиксация барьерной мембраны"));
+			assert.ok(membraneService);
+			assert.equal(membraneService?.priceRub, 25000);
+			assert.equal(membraneService?.priceKopecks, 2500000n, "Barrier membrane fixation priceKopecks must be 2500000n");
+		} finally {
+			setRuntimeDemoMode(null);
+		}
 	});
 });
 
