@@ -128,11 +128,7 @@ export function registerCreateCertificateRoute(app: FastifyInstance) {
 					lotNumber: lot,
 					batchCode: lot,
 					restorationType: it.restorationType || title,
-					laboratoryName:
-						it.laboratoryName ??
-						(requiresLabAndCementation
-							? "Цифровая зуботехническая лаборатория CAD/CAM"
-							: null),
+					laboratoryName: it.laboratoryName?.trim() || null,
 					cementationProtocol:
 						it.cementationProtocol ??
 						(requiresLabAndCementation

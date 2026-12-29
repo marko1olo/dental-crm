@@ -73,7 +73,7 @@ export function useInventoryViewAudit(
 			return computeAuditLineItem({
 				itemId: it.id, sku: it.sku || `SKU-${String(idx + 1).padStart(4, "0")}`, nameRu: it.name,
 				category: it.category || "Расходные материалы", unitRu: it.unit || "шт.", okeiCode: "796",
-				batchNumber: it.lotNumber || `ПАРТИЯ-${it.id.slice(0, 6)}`, expiryDate: it.expirationDate || "2027-12-31",
+				batchNumber: it.lotNumber || "", expiryDate: it.expirationDate || "",
 				storageLocationRu: "Основной стеллаж", bookQuantity: stockQty, actualQuantity: Math.max(0, stockQty),
 				unitCostKopecks: parsedCostKop !== null && parsedCostKop >= 0 ? parsedCostKop : 0,
 			}, auditDate);

@@ -33,7 +33,7 @@ export interface EnrichedBatch {
 	readonly lotNumber: string;
 	readonly expirationDate: string;
 	readonly daysLeft: number;
-	readonly fefoStatus: FefoTrafficStatus;
+	readonly fefoStatus: FefoTrafficStatus | "unknown";
 	readonly fefoBadge: string;
 	readonly quantity: number;
 }

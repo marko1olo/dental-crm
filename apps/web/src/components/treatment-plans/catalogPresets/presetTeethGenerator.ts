@@ -97,7 +97,7 @@ export function buildPresenterTiersFromTeeth(teeth?: readonly ToothData[] | unde
 	const stdTherapyItems: TreatmentPlanItem[] = [];
 	for (const tooth of cariesTeeth) {
 		stdTherapyItems.push(
-			mkItem(`dyn-std-c-${tooth}`, tooth, "A16.07.002.001", `Восстановление зуба ${tooth} нанокомпозитом световой полимеризации`, 4800, 4800, 1, "stage_1_therapy", "Терапия"),
+			mkItem(`dyn-std-c-${tooth}`, tooth, "A16.07.002.010", `Восстановление зуба ${tooth} нанокомпозитом световой полимеризации`, 4800, 4800, 1, "stage_1_therapy", "Терапия"),
 		);
 	}
 	for (const tooth of pulpitisTeeth) {

@@ -767,7 +767,9 @@ export function generateWarrantyPassportRecord(params: {
 			: "");
 	const serialNumber =
 		params.serialNumber?.trim() ||
-		(serialTag ? ["SN", ...(toothFdi !== null ? [String(toothFdi)] : []), serialTag].join("-") : "");
+		(isDemoShowcaseMode() && serialTag
+			? ["SN", ...(toothFdi !== null ? [String(toothFdi)] : []), serialTag].join("-")
+			: "");
 	const passportId =
 		params.passportId?.trim() ||
 		["PASS-IMP", ...(toothFdi !== null ? [String(toothFdi)] : []), ...(passportIdTag ? [passportIdTag] : [])].join("-");
@@ -785,7 +787,7 @@ export function generateWarrantyPassportRecord(params: {
 		sn: serialNumber,
 		date: surgeryDateIso,
 		osteoDate: expectedDateIso,
-		warranty: "Пожизненная гарантия производителя на остеоинтеграцию",
+		warranty: "Гарантия производителя и клиники по договору",
 		verificationUrl,
 	});
 

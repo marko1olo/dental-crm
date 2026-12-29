@@ -123,11 +123,11 @@ export function useWarehouseBatchData(
 				const expDate = row.expirationDate || "";
 				const fefoInfo = expDate
 					? getFefoTrafficLight(expDate)
-					: { daysLeft: 9999, status: "green" as const, badgeText: "Срок не указан" };
+					: { daysLeft: Number.MAX_SAFE_INTEGER, status: "unknown" as const, badgeText: "Срок не указан" };
 				return {
 					item: syntheticItem,
 					lotNumber: row.batchNumber,
-					expirationDate: expDate || "Не указан",
+					expirationDate: expDate,
 					daysLeft: fefoInfo.daysLeft,
 					fefoStatus: fefoInfo.status,
 					fefoBadge: fefoInfo.badgeText,
@@ -140,7 +140,7 @@ export function useWarehouseBatchData(
 			const expDate = item.expirationDate || "";
 			const fefoInfo = expDate
 				? getFefoTrafficLight(expDate)
-				: { daysLeft: 9999, status: "green" as const, badgeText: "Срок не указан" };
+				: { daysLeft: Number.MAX_SAFE_INTEGER, status: "unknown" as const, badgeText: "Срок не указан" };
 			const parsedQty = parseStrictFiniteNumber(item.stockQuantity);
 			if (
 				parsedQty === null &&
@@ -155,8 +155,8 @@ export function useWarehouseBatchData(
 			}
 			return {
 				item,
-				lotNumber: item.lotNumber || `ПАРТИЯ-${item.id.slice(0, 6)}`,
-				expirationDate: expDate || "Не указан",
+				lotNumber: item.lotNumber || "",
+				expirationDate: expDate,
 				daysLeft: fefoInfo.daysLeft,
 				fefoStatus: fefoInfo.status,
 				fefoBadge: fefoInfo.badgeText,
@@ -196,7 +196,7 @@ export function useWarehouseBatchData(
 		for (const b of enrichedBatches) {
 			if (b.fefoStatus === "red") expired++;
 			else if (b.fefoStatus === "yellow") warning++;
-			else good++;
+			else if (b.fefoStatus === "green") good++;
 		}
 		return {
 			total: enrichedBatches.length,

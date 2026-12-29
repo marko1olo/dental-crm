@@ -572,4 +572,69 @@ describe("RED TEAM FIXER: GUIDED SURGERY, IMPLANT PASSPORT & IDEMPOTENCY VERIFIC
 		assert.equal(passportRes.json().passport.boneDensityClass, null);
 		assert.equal(passportRes.json().passport.connectionType, null);
 	});
+
+	it("7. Гарантийный сертификат имплантата сохраняет lotNumber: null вместо 'б/н' при пустой партии", async () => {
+		assert.ok(dbAvailable, "PostgreSQL 18 недоступен");
+
+		const noLotInvId = fixtureUuid(FIXTURE, 41);
+		await withFixtureTenant(ORG_ID, async (tx) => {
+			await tx
+				.insert(inventoryItems)
+				.values({
+					id: noLotInvId,
+					organizationId: ORG_ID,
+					name: "Дентальный имплантат БезПартии Ø4.0 L10",
+					sku: "NOLOT4010",
+					category: "implant_screw",
+					stockQuantity: "3.000",
+					pricePerUnitKopecks: 1_200_000n,
+					unitCostKopecks: 1_200_000n,
+					lotNumber: null,
+					expirationDate: null,
+					unit: "шт",
+				})
+				.onConflictDoNothing();
+		});
+
+		const installNoLotRes = await app.inject({
+			method: "POST",
+			url: "/api/clinical/implants/installations",
+			headers: {
+				"x-dente-clinic-token": tokenDoctor,
+				"x-dente-staff-token": tokenDoctor,
+				"Idempotency-Key": generateUuidV7(),
+			},
+			body: {
+				patientId: PATIENT_ID,
+				visitId: VISIT_ID,
+				toothNumberFdi: 45,
+				implantBrand: "straumann",
+				inventoryItemId: noLotInvId,
+				implantDiameterMm: 4.0,
+				implantLengthMm: 10.0,
+				finalInsertionTorqueNcm: 35,
+			},
+		});
+		assert.equal(installNoLotRes.statusCode, 201, installNoLotRes.body);
+		const instId = String(installNoLotRes.json().installation?.id ?? "");
+		assert.ok(instId);
+
+		const certNum = `IMP-PASSPORT-45-${instId.slice(0, 8).toUpperCase()}`;
+		const [cert] = await withFixtureTenant(ORG_ID, (tx) =>
+			tx
+				.select({ itemsJson: warrantyCertificates.itemsJson })
+				.from(warrantyCertificates)
+				.where(
+					and(
+						eq(warrantyCertificates.organizationId, ORG_ID),
+						eq(warrantyCertificates.certificateNumber, certNum),
+					),
+				)
+				.limit(1),
+		);
+		assert.ok(cert, "Гарантийный сертификат должен быть создан");
+		const items = Array.isArray(cert.itemsJson) ? (cert.itemsJson as Array<{ lotNumber?: string | null }>) : [];
+		assert.equal(items[0]?.lotNumber, null);
+		assert.notEqual(items[0]?.lotNumber, "б/н");
+	});
 });

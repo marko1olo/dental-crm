@@ -18,6 +18,7 @@ import { withSuperuserBypass } from "../../db/rls.js";
 import { labItems, organizations, patientImplantInstallations, patients, users } from "../../db/schema.js";
 import { registerLabRoutes } from "../../routes/lab/index.js";
 import { executeLabOrderMarkInstalled } from "../../routes/lab/paymentModules/labOrderMarkInstalledDb.js";
+import { buildWarrantyPassportSnapshotInTx } from "../../routes/lab/pipelineModules/warrantyPassportHandler.js";
 import { registerReadCertificateRoutes } from "../../routes/warranty/readCertificateRoutes.js";
 import { authTokenSecret } from "../../security/authSecret.js";
 import { signToken } from "../../utils/cryptoHelper.js";
@@ -777,5 +778,41 @@ describe("цена заказа ЗТЛ — деньги с точностью д
 			certificate: { items: Array<{ manufacturer?: string | null }> };
 		};
 		assert.equal(labWarrantyWithItemsJson.certificate.items[0]?.manufacturer, null);
+
+		const passportSnapNoItems = await withFixtureTenant(ORGANIZATION_ID, (tx) =>
+			buildWarrantyPassportSnapshotInTx(tx, ORGANIZATION_ID, uninstalledOrderId),
+		);
+		assert.equal(passportSnapNoItems.kind, "ok");
+		assert.equal(passportSnapNoItems.itemsPayload[0]?.laboratoryName, null);
+		assert.equal(passportSnapNoItems.passport.technicianLabName, "Не указана");
+		assert.notEqual(
+			passportSnapNoItems.passport.technicianLabName,
+			"Цифровая зуботехническая лаборатория CAD/CAM",
+		);
+
+		const passportSnapWithItems = await withFixtureTenant(ORGANIZATION_ID, (tx) =>
+			buildWarrantyPassportSnapshotInTx(tx, ORGANIZATION_ID, uninstalledWithItemsId),
+		);
+		assert.equal(passportSnapWithItems.kind, "ok");
+		assert.equal(passportSnapWithItems.itemsPayload[0]?.laboratoryName, null);
+		assert.equal(passportSnapWithItems.passport.technicianLabName, "Не указана");
+
+		const nullLabPassportRes = await app.inject({
+			method: "GET",
+			url: `/api/lab/orders/${uninstalledOrderId}/warranty-passport`,
+			headers: {
+				"x-dente-clinic-token": staffToken,
+				"x-dente-staff-token": staffToken,
+			},
+		});
+		assert.equal(nullLabPassportRes.statusCode, 200, nullLabPassportRes.body);
+		const nullLabPassportJson = JSON.parse(nullLabPassportRes.body) as {
+			passport: { technicianLabName: string };
+		};
+		assert.equal(nullLabPassportJson.passport.technicianLabName, "Не указана");
+		assert.notEqual(
+			nullLabPassportJson.passport.technicianLabName,
+			"Цифровая зуботехническая лаборатория CAD/CAM",
+		);
 	});
 });

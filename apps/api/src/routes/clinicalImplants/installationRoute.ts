@@ -753,7 +753,7 @@ export function registerInstallationRoute(app: FastifyInstance) {
 							materialName: `Медицинский титан (${installation.implantBrand})`,
 							manufacturer: installation.implantBrand,
 							vitaShade: "—",
-							lotNumber: installation.lotNumber || "б/н",
+							lotNumber: installation.lotNumber?.trim() || null,
 							serviceCode804n: "A16.07.054",
 						},
 					];

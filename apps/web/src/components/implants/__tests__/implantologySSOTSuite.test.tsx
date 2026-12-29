@@ -168,7 +168,7 @@ describe("🏛️ Canonical Implantology & Surgical SSOT Suite (DENTE CRM)", () 
 			assert.equal(passport.insertionTorqueNcm, 35);
 			assert.equal(passport.isqValue, 74);
 			assert.equal(passport.lotNumber, "", "Production mode must not fabricate LOT- number");
-			assert.ok(passport.serialNumber.length > 5, "Must generate valid serial number");
+			assert.equal(passport.serialNumber, "", "Production mode must not fabricate SN- number");
 			assert.ok(passport.expectedOsteointegrationDateIso.length === 10, "Osteointegration date must be ISO date");
 
 			// Валидация QR-пейлоада
@@ -176,14 +176,16 @@ describe("🏛️ Canonical Implantology & Surgical SSOT Suite (DENTE CRM)", () 
 			assert.equal(qrData.brand, "Osstem");
 			assert.equal(qrData.toothFdi, 46);
 			assert.equal(qrData.lot, "");
-			assert.equal(qrData.sn, passport.serialNumber);
+			assert.equal(qrData.sn, "");
 
 			const explicitLot = generateWarrantyPassportRecord({
 				toothFdi: 46,
 				systemId: "osstem",
 				lotNumber: "LOT-24C1208",
+				serialNumber: "SN-REAL-123",
 			});
 			assert.equal(explicitLot.lotNumber, "LOT-24C1208");
+			assert.equal(explicitLot.serialNumber, "SN-REAL-123");
 		} finally {
 			setRuntimeDemoMode(null);
 		}
@@ -196,6 +198,7 @@ describe("🏛️ Canonical Implantology & Surgical SSOT Suite (DENTE CRM)", () 
 				surgeryDateIso: "2026-12-29",
 			});
 			assert.equal(demoPassport.lotNumber, "LOT-OSS-20261229");
+			assert.equal(demoPassport.serialNumber, "SN-46-20261229");
 		} finally {
 			setRuntimeDemoMode(null);
 		}
@@ -302,11 +305,18 @@ describe("🏛️ Canonical Implantology & Surgical SSOT Suite (DENTE CRM)", () 
 			setRuntimeDemoMode(null);
 		}
 
-		// Two UUIDv7 IDs generated in the exact same millisecond share timestamp prefix
+		// Two UUIDv7 IDs generated in the exact same millisecond share timestamp prefix in demo mode
 		const uuidA = "01960f00-1234-7000-8000-000000000001";
 		const uuidB = "01960f00-1234-7000-8000-000000000002";
-		const wA = generateWarrantyPassportRecord({ toothFdi: 46, systemId: "osstem", patientId: uuidA, surgeryDateIso: "2026-11-30" });
-		const wB = generateWarrantyPassportRecord({ toothFdi: 46, systemId: "osstem", patientId: uuidB, surgeryDateIso: "2026-11-30" });
+		setRuntimeDemoMode(true);
+		let wA;
+		let wB;
+		try {
+			wA = generateWarrantyPassportRecord({ toothFdi: 46, systemId: "osstem", patientId: uuidA, surgeryDateIso: "2026-11-30" });
+			wB = generateWarrantyPassportRecord({ toothFdi: 46, systemId: "osstem", patientId: uuidB, surgeryDateIso: "2026-11-30" });
+		} finally {
+			setRuntimeDemoMode(null);
+		}
 		assert.notEqual(wA.passportId, wB.passportId);
 		assert.notEqual(wA.serialNumber, wB.serialNumber);
 		assert.equal(wA.expectedOsteointegrationDateIso, "2027-02-28");
@@ -341,7 +351,8 @@ describe("🏛️ Canonical Implantology & Surgical SSOT Suite (DENTE CRM)", () 
 		assert.ok(osteoMsk.includes("31 марта 2027"), `Expected 31 марта 2027, got ${osteoMsk}`);
 
 		const qrData = JSON.parse(wVvo.verificationQrPayload) as { warranty: string };
-		assert.equal(qrData.warranty, "Пожизненная гарантия производителя на остеоинтеграцию");
+		assert.equal(qrData.warranty, "Гарантия производителя и клиники по договору");
+		assert.equal(wVvo.verificationQrPayload.includes("Пожизненная"), false);
 		assert.equal(wVvo.verificationQrPayload.includes("Lifetime Manufacturer"), false);
 
 		assert.throws(

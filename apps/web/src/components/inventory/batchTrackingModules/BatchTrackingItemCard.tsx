@@ -18,8 +18,12 @@ export const BatchTrackingItemCard: React.FC<BatchTrackingItemCardProps> = ({
 }) => {
 	const isExpired = batch.fefoStatus === "red";
 	const isWarning = batch.fefoStatus === "yellow";
+	const hasExpiration = Boolean(batch.expirationDate && batch.expirationDate !== "Не указан");
+	const formattedExpiration = hasExpiration ? formatClinicDateRu(batch.expirationDate, clinicTimezone) : "";
+	const hasFormattedExpiration = hasExpiration && formattedExpiration !== "—";
+	const isUnknownExpiry = batch.fefoStatus === "unknown" || !hasFormattedExpiration;
 	const isOverdraft = batch.quantity < 0;
-	const formattedExpiration = formatClinicDateRu(batch.expirationDate, clinicTimezone);
+	const displayLot = batch.lotNumber.trim();
 
 	return (
 		<div
@@ -36,7 +40,7 @@ export const BatchTrackingItemCard: React.FC<BatchTrackingItemCardProps> = ({
 				<div className="flex items-center gap-2 flex-wrap mb-1">
 					<span className="font-bold text-xs text-[var(--ink)] truncate">{batch.item.name}</span>
 					<span className="text-xs font-mono px-2 py-0.5 rounded bg-[var(--paper-soft)] border border-[var(--line)] text-[var(--ink-muted)]">
-						Серия: {batch.lotNumber}
+						{displayLot ? `Серия: ${displayLot}` : "Серия не указана"}
 					</span>
 					{batch.item.sku && <span className="text-xs text-[var(--ink-muted)]">{batch.item.sku}</span>}
 				</div>
@@ -50,12 +54,14 @@ export const BatchTrackingItemCard: React.FC<BatchTrackingItemCardProps> = ({
 									? "text-[var(--bad-fg)]"
 									: isWarning
 										? "text-[var(--warn-fg)]"
-										: "text-[var(--primary)]"
+										: isUnknownExpiry
+											? "text-[var(--ink-muted)]"
+											: "text-[var(--primary)]"
 							}
 						/>
-						Годен до <strong>{formattedExpiration}</strong>
+						{hasFormattedExpiration ? <>Годен до <strong>{formattedExpiration}</strong></> : "Срок не указан"}
 					</span>
-					<DenteBadge tone={isExpired ? "danger" : isWarning ? "warning" : "success"}>
+					<DenteBadge tone={isExpired ? "danger" : isWarning ? "warning" : isUnknownExpiry ? "neutral" : "success"}>
 						{batch.fefoBadge}
 					</DenteBadge>
 					{isOverdraft ? (
@@ -97,7 +103,7 @@ export const BatchTrackingItemCard: React.FC<BatchTrackingItemCardProps> = ({
 							variant="secondary"
 							size="sm"
 							leftIcon={<ArrowUpFromLine strokeWidth={1.75} />}
-							onClick={() => onReceiveBatch?.(batch.item, 10, batch.lotNumber, batch.expirationDate)}
+							onClick={() => onReceiveBatch?.(batch.item, 10, batch.lotNumber, hasExpiration ? batch.expirationDate : "")}
 							data-testid={`btn-receive-batch-${batch.item.id}`}
 							title="Оприходовать партию (+10 ед.)"
 						>

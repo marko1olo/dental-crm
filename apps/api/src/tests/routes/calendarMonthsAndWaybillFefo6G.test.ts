@@ -385,9 +385,44 @@ describe("Calendar Months SSOT & Honest Waybill FEFO (6G PG18 Regression Suite)"
 				},
 			});
 			assert.equal(res.statusCode, 201, `${c.certNumber}: ${res.body}`);
-			const parsed = res.json<{ certificate?: { expiresAt: string } }>();
+			const parsed = res.json<{
+				certificate?: { expiresAt: string; itemsJson?: Array<{ laboratoryName?: string | null }> };
+			}>();
 			assert.equal(parsed.certificate?.expiresAt, c.expectedExpiresIso, c.certNumber);
+			assert.equal(parsed.certificate?.itemsJson?.[0]?.laboratoryName, null, c.certNumber);
+			assert.notEqual(
+				parsed.certificate?.itemsJson?.[0]?.laboratoryName,
+				"Цифровая зуботехническая лаборатория CAD/CAM",
+				c.certNumber,
+			);
 		}
+
+		const explicitLabRes = await app.inject({
+			method: "POST",
+			url: "/api/warranty/certificates",
+			headers: headers(tokenMsk, { "Idempotency-Key": generateUuidV7() }),
+			payload: {
+				patientId: PATIENT_MSK,
+				certificateNumber: "WAR-EXPLICIT-LAB",
+				status: "active",
+				items: [
+					{
+						toothNumber: "36",
+						clinicalWorkTitle: "Коронка цирконий",
+						laboratoryName: "Лаборатория Клиники",
+					},
+				],
+				warrantyMonths: 24,
+				serviceLifeMonths: 120,
+				issuedAt: "2026-06-01T10:00:00.000Z",
+				integritySha256: "b".repeat(64),
+			},
+		});
+		assert.equal(explicitLabRes.statusCode, 201, explicitLabRes.body);
+		const explicitLabParsed = explicitLabRes.json<{
+			certificate?: { itemsJson?: Array<{ laboratoryName?: string | null }> };
+		}>();
+		assert.equal(explicitLabParsed.certificate?.itemsJson?.[0]?.laboratoryName, "Лаборатория Клиники");
 	});
 
 	it("4. manage_documents_and_consents create_warranty_passport uses clinicTimezone calendar math (2026-01-30T15:00Z +1m VLAT vs MSK)", async (t) => {
