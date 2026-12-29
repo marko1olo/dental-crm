@@ -1,6 +1,12 @@
 # 📦 Warehouse, Supply Chain & Clinical Consumables Highway
 
-> **Срез синхронизации `2026-12-29 19:41Z` (`HEAD = da0bf17d77`):**
+> **Срез синхронизации `2026-12-29 20:18Z` (`HEAD = c178900ea1`):**
+> - **✅ `d7ee8a825a` (`Batch20`):** `bundleRegistry.ts` + `cbctPresets.ts` (`stripBundleTitlePrefix`), хвост: `Estelite` в `endoClinicalIntegrationBridge.ts:264`.
+> - **✅ `2ef7c116ca` (`Batch23`, `13` ф., `8/8 mut`):** `MaterialBomItemRow.tsx` (`3` дубля импортов от `Batch23` сломали Vite `HTTP 500` на `#settings/integrations`) — **починено L1 и вошло в `2ef7c116ca`** (вместе с `MaterialBomServiceCard.tsx` `null-vs-zero` и `useConsumablesBatchWriteoff.ts` org-safe `clinicId`).
+> - **✅ `9a109cafae` (`Batch22`):** demo-gate цен в `surgeryCatalogData.ts` (`calculateSurgeryFinancials` → `0/0n` в проде, `brandName` Класс A не тронут, `87/87 ×2`, `8/8 mut`).
+> - **🔴 `ROT-SURG-DAY1-PRICES` (хвост каталогов имплантов):** `apps/web/src/components/implants/implantFixtureDrillCatalog.ts` (`_catalogCache` не разделён на demo/prod!) и `apps/web/src/components/implants/implantCatalogData.ts` (`defaultKitPriceKopecks`).
+>
+> **Предыдущий срез синхронизации `2026-12-29 19:41Z` (`HEAD = da0bf17d77`):**
 > - **✅ `cc96b2a667` (`Batch13`):** строгий BOM парсинг + `inputMode="decimal"` (`MaterialBomsQuantityGroup.tsx`, `useMaterialBomsComputations.ts`), org-проверенный `clinicId` ветки в `quickWriteoffSurgery` (`writeOffBatchDeduction.ts`, `visitConsumablesRoutes.ts`, `surgeryWriteoffService.ts`, `visitConsumablesClinicIdStack6G.test.ts`), дебренд `"Альвожил"` (`VisitSurgeryExtractionBar.tsx`).
 > - **✅ `e9d660dc35` (`Batch17`):** дебренд `emrSaviorDaemon.ts` (Викрил/Bio-Oss/Bio-Gide/Альвостаз/Filtek → нейтральные материалы) + тест `daemons.test.ts`.
 >

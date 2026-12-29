@@ -163,7 +163,15 @@
 
 ## 4. ДОРОЖНАЯ КАРТА ВОЛН X-RAY UI & ПРЕВОСХОДСТВА (`08AA-W0 .. W8`)
 
-> **Живой статус на `2026-12-29 19:00Z` (`HEAD = 7cbdac8ec5`):**
+> **Живой статус на `2026-12-29 20:18Z` (`HEAD = c178900ea1`):**
+> - **`Batch20` ✅ `d7ee8a825a`:** полный `seriesInstanceUid` без `...` в `dicomLabels.ts` / `DicomSeriesLabPanel.tsx` + `cbctPresets.ts` `stripBundleTitlePrefix`.
+> - **`W0` (`9398a825`) → `W0b` (критик `e67e0427` = `BORDERLINE`, в работе `H4b/H5` у `cda7184d`):** папка `cbct_v4_ab_lab/ablation_oraxis_arch_pano/` (`6` `1:1` коллажей, `11/11` КТ, `globalMaxRssMb=848.5 MB`, `152-ФЗ` `0` хитов).
+>   * **Оценки `W0` (`4b92a241`):** `M0 4.8`, `M1 6.2`, `M2 5.9` (ringing `sharpen 2.00`), `M3_arch 6.25`, `M4 6.3`, `M4_p99 6.4`. **`W0b` (`e67e0427` = `BORDERLINE`):** `M0 4.8`, `M4_p99 6.4`, **`H3 7.8`**, **`H4 7.7`** (`u<-10=0%`, `cH=0%`, но `lapR` ниже нешарпленного `H2` + перелёт `C08` в воздух + край ветви `C01` + S-перегиб `C06`) → в работе **`H4b/H5`**.
+> - **`Batch25` ✅ `47fc187ccb` (`9` ф., `71/71 ×2`, `10/10 mut`):** `computeAutoCameraWindowLevel` flat/NaN/Inf/overflow→`null`, единый frozen SSOT `getCachedAdaptiveTissueLevels` (`cbctHistogramLevels.ts` → `CbctContrastPopover.tsx`, `cbctPanoramicCurvePanelMath.ts`), `NaN` guards в `cbctDensityPresets.ts`. **Точный хвост (сверено по диску):** **`5` копий `buildGaussianKernel1D`** (`cephProfileFilters.ts:81`, `cbctHistogramLevels.ts:286` [`sigma=0→NaN`!], `cbctNerveAutoPath.ts:141`, `cbctTmjCondyleMath.ts:621` [`sigma=0→NaN`!], `archPanoramicStrip.ts:274` [не `:232`!]).
+> - **`Batch21` ✅ `249bfa4752`:** стабилизирован `compare` key в `CbctMprGridWorkspaceRenderer.tsx` + `useDicomPreviewLifecycle.ts`.
+> - **`V11.5f` (`9c9e8a25`, вердикт `c888acc8` = `BORDERLINE`):** `fold=0` на `11/11` и `flips=0`, НО системный долг: **«срезание и хуёвые ОПТГ так и не решены, местами регресси, размыто — смотри исторически»** (`C01 len=132.7 vs W0b 178.3`, `C11 174.2 vs 209.6/Oraxis 210.3`, стойкий `velv=1.014/1.202`, `sigma=4` хуже `2.0`, пережим резцов `C01 x≈463..535`, мыльный верх `C09`). Готовится исторический рентген-аудит **`V11.1..V11.5f` vs `W0b`**!
+>
+> **Предыдущий срез (`2026-12-29 19:00Z`, `HEAD = 7cbdac8ec5`):**
 > - **`W0` (`9398a825`) → вердикт слепого `flash`-критика `4b92a241` → запущен `W0b`:** папка `cbct_v4_ab_lab/ablation_oraxis_arch_pano/` (`6` `1:1` коллажей, `11/11` КТ, `globalMaxRssMb=848.5 MB`, `152-ФЗ` `0` хитов).
 >   * **Оценки критика `4b92a241`:** `M0 4.8`, `M1 6.2`, `M2 5.9` (ringing `sharpen 2.00`), `M3_arch 6.25` (`C03` получелюсть `-45%`, `C07`/`C04` левый крюк `90°`, `C09 -32 мм`, `C10 -25 мм`), `M4 6.3` (tilt почти косметический), `M4_p99 6.4` (лучший `CT11 #38` на `6.5 мм`, `10.0 мм` хуже — мылит фолликул/канал). **`M4_p99` в прод «как есть» ЗАПРЕЩЁН** → запущен гибрид **`W0b`** (`H1 hemi guard → H2 anti-hook tail → H3 soft knee roll-off → H4 halo-free USM 0.70–0.85`).
 >   * **Конфаунд `M3b_018`:** `Math.max(0.18, nativePx)` фейково раздувал `lapR` в **`2.49–8.54×`**. На совмещённом `nativePx`: `M0` (`lapR=25.57, p50=81.73, clipHi=0%`) vs `M2` (`11.45, 43.09, halo=3.74%`) vs `M3_arch` (`11.06, 46.00, clipLo=11.18% vs 15.17%, halo=4.00%`) vs `M4` (`10.71, 48.09`) vs `M4_p99` (`14.58, 61.82, clipHi=0.83%`).

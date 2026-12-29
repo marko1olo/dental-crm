@@ -30,7 +30,12 @@ This document details the database architecture, migration mechanism, and table 
 
 <!-- DOCS_DRIFT_METRICS: measured_at=2026-12-20 schema_files=105 pg_tables=324 pg_enums=49 columns=5091 ddl_top_sql=31 ddl_archive_sql=302 ddl_total_sql=333 ddl_parsed_tables=325 ddl_max=0348 -->
 
-> **Срез синхронизации БД `2026-12-29 19:41Z` (`HEAD = da0bf17d77` — `Batch18` дрейф ролей, `Batch13` `clinicId`, `Oraxis P0`):**
+> **Срез синхронизации БД `2026-12-29 20:18Z` (`HEAD = c178900ea1` — `Batch27` + `Batch23` + `R4` + `Batch20/28`):**
+> - **✅ `cd5f0fd617` (`Batch27`):** `apps/web/src/components/onboarding/roleOnboardingCatalog.ts:358` очищен от захардкоженной цифры `"12"` (`"Настройте роли и права сотрудников: …"`, подтверждено `git show cd5f0fd617`).
+> - **✅ `2ef7c116ca` (`Batch23`):** org-безопасный `clinicId` ветки в `useConsumablesBatchWriteoff.ts` / `visitConsumablesWriteoffIdempotency.test.ts` + RU fiscal errors в `v3F1F2FiscalAndFleetRoutes.ts`.
+> - **🔴 `ROT-PRICELIST-SSOT-DRIFT`:** `pricelistSeedAndReprice.ts:27` всё ещё пишет `"30 услуг"` при `33` API vs `31` Web (`Batch30` в очереди коммита L1).
+>
+> **Предыдущий срез синхронизации БД `2026-12-29 19:41Z` (`HEAD = da0bf17d77` — `Batch18` дрейф ролей, `Batch13` `clinicId`, `Oraxis P0`):**
 > - **Таблица расхождения `6` enum/списков ролей (`Batch18` `da0bf17d77`, проверено на диске):**
 >
 >   | Источник `[ФАЙЛ:СТРОКА]` | Кол-во | Состав / примечание |

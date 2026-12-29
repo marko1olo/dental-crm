@@ -1,6 +1,13 @@
 # 🩺 Clinical Rules Engine, EHR & Protocols Highway
 
-> **Срез синхронизации `2026-12-29` (`HEAD = 2da1607bd0`, Batch 10: `ed6573c577` + `bdce8fc346` + `478619d26f`):**
+> **Срез синхронизации `2026-12-29 20:18Z` (`HEAD = c178900ea1`):**
+> - **✅ `d7ee8a825a` (`Batch20`):** `stripBundleTitlePrefix` / `formatBundleAddedNotice` (`cbctPresets.ts`, `bundleRegistry.ts`, `StudioClinicalBundlesTab.tsx`, `useStudioPlanLifecycle.ts`), полный `seriesInstanceUid` (`dicomLabels.ts`, `DicomSeriesLabPanel.tsx`). *(Хвосты: `10` `"Пакет: ..."` в `packages/shared/src/clinical/bundles/`, `Estelite` в `endoClinicalIntegrationBridge.ts:264`, Day-1 цены `StudioClinicalBundlesTab.tsx:299,324`.)*
+> - **✅ `2ef7c116ca` (`Batch23`) + `47fc187ccb` (`Batch25`):** дебренд `safetyEvaluation/` (`procedureSafetyChecker.ts`, `safetyDiaryFormatter.ts`) + `PatientEmergencyIntakeCard.tsx`, `getCachedAdaptiveTissueLevels` SSOT + `computeAutoCameraWindowLevel` flat/NaN/overflow→`null`.
+> - **✅ `9a109cafae` (`Batch22`, `12` ф., `87/87 ×2`, `8/8 mut`):** demo-gate справочных цен `surgeryCatalogData.ts` (`getAnkylosSurgerySpec()`, `getSurgeryImplantSystems()`, `calculateSurgeryFinancials()` → `0/0n` в проде; `brandName` Класс A сохранён), комментарий `31` услуга (`presets/index.ts:75-76`), **`21` правка `несъемн→несъёмн` в `7` файлах** (`dentalLabCatalogData`, `dentalLabWorkflowEngine`, `orthopedicCatalogData`, `autoGenAllOn4`, `treatmentPlanProcedures`, `warrantyPresets`, `treatmentPlanAllOn4`).
+> - **✅ `249bfa4752` (`Batch21`, `9` ф., `4/4 ×2`, `8/8 mut`):** ortho null handling, `SomaticQuickNormBar.tsx`, `VisitNoteDraftPanel.tsx`, `useVisitSpeechGateway.ts`, `useVisitSpeechTranscription.ts`.
+> - **🔴 Открытые клинические хвосты (`Batch31`):** **`ROT-SURG-DAY1-PRICES`** (Layer-0 `packages/shared/src/types/surgeryModules/surgeryNormsCatalog{ImplantAndExtraction,PerioAndEmergency}.ts`, `surgeryCatalogData.ts` `1000L`, `surgeryHubApi.ts:487-506` + `routes/surgery/index.ts:182-265`, `SurgeryHubNavigation.tsx:54` / `SurgeryHubFooter.tsx:40,57`), **`ROT-PRICELIST-SSOT-DRIFT`** (`A16.07.053` конфликт `baselinePricelistCatalogSuite.test.ts:39` vs `baseline804nStatutorySuite.test.ts:48-53`, дубли `A16.07.006.004` / `A16.07.051.001`), **`ROT-COPY-NESEMNY`** (живой скан `53` ф. / `104` стр.: `api 9/21`, `web 23/30`, `shared 21/53`, вкл. `stomtAuthenticRawTemplates.ts: 11` строк и `3` shared-теста).
+>
+> **Предыдущий срез синхронизации `2026-12-29` (`HEAD = 2da1607bd0`, Batch 10: `ed6573c577` + `bdce8fc346` + `478619d26f`):**
 > - **✅ Радиационная безопасность (действующий норматив):** `СанПиН 2.6.1.1192-03` отменён с `01.09.2025` → во всём прод-коде (`0` хитов) действует **`СанПиН 2.6.4115-25`**, **`Приложение № 11`** (вместо Прил. № 4); **`НРБ-99/2009`** продолжает действовать.
 >
 > **Предыдущий срез синхронизации `2026-12-27 (16:16)` (`826dbb3d` W9 + `83dc6e08` W9):**

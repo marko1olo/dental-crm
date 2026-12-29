@@ -1,7 +1,13 @@
 # 🎨 Web UI Standards, 3-Tier Architecture & Clinical Ergonomics
 
 
-> **Срез `2026-12-29 19:41Z` (`HEAD = da0bf17d77` — `Batch18` + `Batch14` + `Batch13`):**
+> **Срез `2026-12-29 20:18Z` (`HEAD = c178900ea1` — `Batch20` + `Batch27` + `R4 ACCEPT 9.7/10` + `Batch25`):**
+> - **✅ `d7ee8a825a` (`Batch20`, `9` ф., `9/9 mut`):** `tab-clinical-bundles` `scrollIntoView`, `stripBundleTitlePrefix`, `WhatsappChannelPanel` `"Параметры каналов"`, полный `seriesInstanceUid` без `...`.
+> - **✅ `cd5f0fd617` (`Batch27`, `30` ф., `5/5 ×2`, `8/8 mut`):** `11`-темный WCAG AA (`sanpin-badge-gov` `3.37→4.57:1` light / `3.76→4.82:1` emerald, `datamatrix-indicator` `3.87→4.82:1`), `staffMessengerContainer.css` (`-6 !important`, `var(--primary-fg)`), `roleOnboardingCatalog.ts:358` без `"12"`, CSS `#1e293b` **`84/127→76/115`**, `color: var(--primary)` в скоупе `Batch27` `63/86→38/51` (весь `apps/web/src` = `88` CSS / `175` хитов; `contrast-fixes.css:307` = `--primary-strong`), `color: var(--teal-dark)` (`1→0` в скоупе Batch27; на диске `5` прод CSS + `1` тест), `ui-purity 1850/1873`.
+> - **✅ `c5c38617d8` (`R4`, `21` ф., `ACCEPT 9.7/10` | `Текст 9.6/10`):** `tourShortcutTruncated:false`, меню `Ещё` (`pointerdown`/`Escape`/фокус/`aria-haspopup="menu"`), `shiftDotToTextGapPx:6`, `MaxChannelPanel` (`"Команда и права"`/`"Параметры каналов"`, `17/17 ×2`, `3/3 mut`; миноры: двойной пробел `"138  платежей"`, повтор MAX, `Прием→Приём`).
+> - **✅ `47fc187ccb` (`Batch25`, `9` ф.):** выжжены `#1e293b`/`#0f172a`/`#334155`/`!important` в `botStudioModal.css` + `photoCamera.css` + `PhotoCalibrationDrawer.tsx` (`29` CSS в `settings/telegram/styles/studio/` + `18` строк в `photoCollage.css` остаются в очереди).
+>
+> **Предыдущий срез `2026-12-29 19:41Z` (`HEAD = da0bf17d77` — `Batch18` + `Batch14` + `Batch13`):**
 > - **✅ `da0bf17d77` (`Batch18`):** закрыты **`10` WCAG AA alpha падений → `0`** в `6` тёмных темах (`01-tokens.css`, `emerald`: `--teal-2: #6ee7b7`, `--teal-text/--accent-text/--primary-text: #a7f3d0`, `--ok-fg: #6ee7b7`, `--warn-fg: #fcd34d`, `--bad-fg: #fca5a5`, сохранён `--primary + #fff`), динамические `.length` счётчики ролей (`13/5/8`), `SignatureModalFooter.tsx`, чистка `checkoutFiscalFeedback.css`/`list-redesign.css`/`cards-chips.css` (`57/57 + 7/7 ×2`, `8/8 mut`). *Остатки (`Batch27` берёт первые `20`):* `sanpin` `3.37/3.76:1`, `color: var(--primary/--teal-dark)` (`40+/27` ф.), `27+` `#1e293b` fallback, `roleOnboardingCatalog.ts:358` (`"12"`).
 > - **✅ `bcf2b9c2fb` (`Batch14`):** `34` CSS + `7` TSX модалки ужаты до `<=88dvh` (`flex min-h-0/shrink-0`), `sanitizeTelHref` (`ChairsidePatientQuickBar.tsx:79`), скрыт фейковый `+7800`.
 > - **✅ `cc96b2a667` (`Batch13`):** снят дубль «Закрыть» (`DocumentAuditModalFooter.tsx`), `44px` кнопки дублей (`PatientPotentialDuplicatesList.tsx`), `inputMode="decimal"`.
