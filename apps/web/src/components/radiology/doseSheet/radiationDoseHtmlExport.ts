@@ -64,7 +64,7 @@ th { background: #f8fafc; font-weight: 600; }
 		patientName ? `Пациент: ${escapeHtml(patientName)}${options.patientBirthDate ? ` (${escapeHtml(options.patientBirthDate)})` : ""}` : "",
 		`Год: ${reportingYear}`,
 	].filter(Boolean).join(" | ")}</p>
-	<p>Норматив: СанПиН 2.6.1.1192-03 (предел 1.0 мЗв/год). Автономия врача: без стационарных комиссий.</p>
+	<p>Норматив: СанПиН 2.6.4115-25 (профилактический порог 1,0 мЗв/год). Автономия врача: без стационарных комиссий.</p>
 </div>
 <table>
 <thead>

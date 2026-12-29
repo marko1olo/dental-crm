@@ -16,8 +16,8 @@ import {
 } from "../doseSheet/radiationDoseEngine";
 import { RADIOLOGY_MODALITIES } from "../types";
 
-describe("SanPiN 2.6.1.1192-03 Radiation Dose Limits & Doctor Autonomy (Mandates 8e, 8i)", () => {
-	it("1. Прицельный визиограф строго соответствует диапазону 1–3 мкЗв (СанПиН 2.6.1.1192-03)", () => {
+describe("SanPiN 2.6.4115-25 Radiation Dose Limits & Doctor Autonomy (Mandates 8e, 8i)", () => {
+	it("1. Прицельный визиограф строго соответствует диапазону 1–3 мкЗв (СанПиН 2.6.4115-25)", () => {
 		const rvg = getStatutoryDosePreset("visiography_intraoral");
 		assert.ok(rvg, "Пресет прицельного визиографа должен существовать");
 		assert.equal(rvg.id, "visiography_intraoral");
@@ -32,7 +32,7 @@ describe("SanPiN 2.6.1.1192-03 Radiation Dose Limits & Doctor Autonomy (Mandates
 		assert.equal(rvg.typicalDoseMsv, Number((rvg.typicalDoseMicrosv / 1000).toFixed(4)));
 	});
 
-	it("2. Цифровая ОПТГ строго соответствует диапазону 10–15 мкЗв (СанПиН 2.6.1.1192-03)", () => {
+	it("2. Цифровая ОПТГ строго соответствует диапазону 10–15 мкЗв (СанПиН 2.6.4115-25)", () => {
 		const optg = getStatutoryDosePreset("optg_panoramic");
 		assert.ok(optg, "Пресет ОПТГ должен существовать");
 		assert.equal(optg.id, "optg_panoramic");
@@ -54,7 +54,7 @@ describe("SanPiN 2.6.1.1192-03 Radiation Dose Limits & Doctor Autonomy (Mandates
 		);
 	});
 
-	it("3. Дентальная КЛКТ строго соответствует диапазону 30–60 мкЗв (СанПиН 2.6.1.1192-03)", () => {
+	it("3. Дентальная КЛКТ строго соответствует диапазону 30–60 мкЗв (СанПиН 2.6.4115-25)", () => {
 		const cbctSegmental = getStatutoryDosePreset("cbct_segmental");
 		assert.ok(cbctSegmental, "Пресет сегментарной КЛКТ 5х5 должен существовать");
 		assert.ok(
@@ -171,7 +171,8 @@ describe("SanPiN 2.6.1.1192-03 Radiation Dose Limits & Doctor Autonomy (Mandates
 			reportingYear: 2026,
 		});
 
-		assert.ok(html.includes("СанПиН 2.6.1.1192-03"), "Должна быть ссылка на СанПиН 2.6.1.1192-03");
+		assert.ok(html.includes("СанПиН 2.6.4115-25"), "Должна быть ссылка на СанПиН 2.6.4115-25");
+		assert.equal(html.includes("2.6.1.1192-03"), false, "Отменённый СанПиН 2.6.1.1192-03 не должен попадать в печать");
 		assert.ok(html.includes("ЛИСТ УЧЕТА ДОЗОВЫХ НАГРУЗОК"), "Должен быть заголовок листа 043/у");
 		assert.ok(html.includes("без стационарных комиссий"), "Должно быть примечание об автономии врача");
 		assert.ok(html.includes("13.0"), "Доза 13 мкЗв должна отображаться в таблице");

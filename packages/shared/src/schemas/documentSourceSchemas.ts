@@ -250,7 +250,7 @@ export const documentKindSourceMetadata = {
 		sourceStatus: "official_form",
 		sourceAuthority: "Роспотребнадзор / Минздрав России",
 		sourceReference:
-			"СанПиН 2.6.1.1192-03, СанПиН 2.6.1.2523-09 (НРБ-99/2009)",
+			"СанПиН 2.6.4115-25 (Приложение № 11), СанПиН 2.6.1.2523-09 (НРБ-99/2009)",
 		sourceNote:
 			"DENTE ведет индивидуальный радиационный паспорт пациента и рассчитывает суммарную эффективную дозу облучения с контролем безопасных порогов.",
 		sourceCheckedAt: documentSourceCheckedAt,
@@ -356,6 +356,9 @@ export const minzdravAmbulatoryFormsSourceUrl =
 export const minzdravRadiologyRulesSourceUrl =
 	"https://publication.pravo.gov.ru/Document/View/0001202009140035";
 
+export const sanpinRadiationSafetySourceUrl =
+	"https://publication.pravo.gov.ru/document/0001202504220013";
+
 export const documentKindSourceUrls = {
 	paid_medical_services_contract: [paidMedicalServicesRulesSourceUrl],
 	completed_works_act: [paidMedicalServicesRulesSourceUrl],
@@ -406,8 +409,8 @@ export const documentKindSourceUrls = {
 	],
 	medical_record_copy_request: [minzdravMedicalDocumentReleaseSourceUrl],
 	medical_document_release_receipt: [minzdravMedicalDocumentReleaseSourceUrl],
-	xray_cbct_referral: [minzdravRadiologyRulesSourceUrl],
-	radiation_dose_sheet: [minzdravRadiologyRulesSourceUrl],
+	xray_cbct_referral: [minzdravRadiologyRulesSourceUrl, sanpinRadiationSafetySourceUrl],
+	radiation_dose_sheet: [minzdravRadiologyRulesSourceUrl, sanpinRadiationSafetySourceUrl],
 	lab_work_order: [],
 	visit_attendance_certificate: [],
 	warranty_service_memo: [],

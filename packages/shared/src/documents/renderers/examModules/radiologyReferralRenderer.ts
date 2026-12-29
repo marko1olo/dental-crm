@@ -160,7 +160,7 @@ ${CLINICAL_DOCUMENT_PRINT_STYLES}
   <div style="border:1px solid #cbd5e1; border-radius:4px; padding:4px 6px; margin:6px 0; font-size:7.5pt; color:#475569; display:flex; justify-content:space-between;">
     <span>[${payload.isPregnancyExcluded ? "X" : " "}] Беременность исключена</span>
     <span>[${payload.hasMetallicArtifacts ? "X" : " "}] Металлоконструкции / коронки</span>
-    <span>Принцип ALARA / СанПиН 2.6.1.1192-03 соблюдён</span>
+    <span>Принцип ALARA / СанПиН 2.6.4115-25 соблюдён</span>
   </div>
 
   <div class="signature-row" style="margin-top:14px;">

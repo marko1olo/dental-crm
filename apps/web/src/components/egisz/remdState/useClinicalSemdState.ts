@@ -40,6 +40,19 @@ const EMPTY_EGISZ_PATIENT: EgiszPatientInfo = {
 	patientGender: "male",
 };
 
+export function createEmptySemdDiagnosis(
+	isPrimary: boolean,
+	tooth?: number | undefined,
+): EgiszDiagnosisItem {
+	return {
+		icd10Code: "",
+		icd10Name: "",
+		isPrimary,
+		...(tooth !== undefined ? { tooth } : {}),
+		surfaces: [],
+	};
+}
+
 function resolveInitialSemdCode(code: string | undefined): EgiszDentalSemdCode {
 	if (code === "101" || code === "102" || code === "303" || code === "302" || code === "105") {
 		return code;
@@ -102,7 +115,7 @@ export function useClinicalSemdState(
 	const cdaPreflightReport = useMemo(() => runEgisz043uPreflight(semdPayload), [semdPayload]);
 
 	const handleUpdateToothStatus = (toothNum: number, statusKey: string) => setToothStates((prev) => ({ ...prev, [toothNum]: statusKey }));
-	const handleAddDiagnosis = () => setDiagnoses((prev) => [...prev, { icd10Code: "K02.1", icd10Name: "Кариес дентина", isPrimary: prev.length === 0, tooth: selectedTooth, surfaces: ["O"] }]);
+	const handleAddDiagnosis = () => setDiagnoses((prev) => [...prev, createEmptySemdDiagnosis(prev.length === 0, selectedTooth)]);
 	const handleRemoveDiagnosis = (index: number) => setDiagnoses((prev) => prev.filter((_, i) => i !== index));
 	const handleAddProcedure = () => setProcedures((prev) => [...prev, { code: "B01.065.001", name: "Прием (осмотр, консультация) врача-стоматолога-терапевта первичный", tooth: selectedTooth, quantity: 1 }]);
 	const handleRemoveProcedure = (index: number) => setProcedures((prev) => prev.filter((_, i) => i !== index));

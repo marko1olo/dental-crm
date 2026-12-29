@@ -85,6 +85,7 @@ describe("Dental Radiology Referral Engine (КЛКТ / ОПТГ / ТРГ / Ви�
 		assert.ok(html.includes("Зубная формула (FDI)"));
 		assert.ok(html.includes("Отмеченные целевые зубы: 16, 36"));
 		assert.ok(html.includes("Компьютерная томография (КЛКТ 3D)"));
-		assert.ok(html.includes("Принцип ALARA / СанПиН 2.6.1.1192-03"));
+		assert.ok(html.includes("Принцип ALARA / СанПиН 2.6.4115-25"));
+		assert.equal(html.includes("2.6.1.1192-03"), false, "Cancelled SanPiN 2.6.1.1192-03 must not appear");
 	});
 });

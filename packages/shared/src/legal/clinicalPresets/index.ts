@@ -83,7 +83,7 @@ export const CLINICAL_SPECIALIZED_CONSENT_PRESETS: Record<
 	medical_intervention_refusal: ANESTHESIA_AND_GENERAL_CONSENT_PRESETS.medical_intervention_refusal,
 	// 20. Положение о гарантийных обязательствах и сроках службы
 	warranty_policy: ANESTHESIA_AND_GENERAL_CONSENT_PRESETS.warranty_policy,
-	// 21. Лист учета дозовых нагрузок пациента (СанПиН 2.6.1.1192-03)
+	// 21. Лист учета дозовых нагрузок пациента (СанПиН 2.6.4115-25)
 	xray_dose_load_sheet: ANESTHESIA_AND_GENERAL_CONSENT_PRESETS.xray_dose_load_sheet,
 	// 22. Гарантийный паспорт стоматологического пациента
 	warranty_passport: ANESTHESIA_AND_GENERAL_CONSENT_PRESETS.warranty_passport,

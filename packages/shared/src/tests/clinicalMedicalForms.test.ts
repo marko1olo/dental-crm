@@ -20,6 +20,8 @@ import {
 	type RadiationDoseSheetPayload,
 	type RadiationExposureEntry,
 } from "../index.js";
+import { CLINICAL_CONSENT_XRAY_DOSE_SHEET, DENTE_ALL_49_DOCUMENTS_REGISTRY } from "../legal/clinicalConsents/specializedAndRefusalConsents.js";
+import { ANESTHESIA_AND_GENERAL_CONSENT_PRESETS } from "../legal/clinicalPresets/anesthesiaAndGeneralConsents.js";
 
 test("Form 043/u: DMFT / КПУ calculation from FDI odontogram", () => {
 	const odontogram = {
@@ -215,7 +217,7 @@ test("Form 043-1/u: Zod schema rejects phantom clinical defaults and invalid ang
 	assert.equal(emptyHtml.includes("Не проводилось"), true, "Must show honest unmeasured state");
 });
 
-test("Radiation Dose Sheet: SanPiN 2.6.1.1192-03 cumulative dose calculation & thresholds", () => {
+test("Radiation Dose Sheet: SanPiN 2.6.4115-25 cumulative dose calculation & thresholds", () => {
 	const exposures: RadiationExposureEntry[] = [
 		{
 			id: "00000000-0000-0000-0000-000000000001",
@@ -515,7 +517,8 @@ test("Clinical HTML Renderers: Generates print-ready HTML for all 6 forms", () =
 
 	const htmlDose = renderRadiationDoseSheetHtml(doseSheetPayload);
 	assert.equal(htmlDose.includes("ЛИСТ УЧЕТА ДОЗОВЫХ НАГРУЗОК"), true);
-	assert.equal(htmlDose.includes("СанПиН 2.6.1.1192-03"), true);
+	assert.equal(htmlDose.includes("СанПиН 2.6.4115-25"), true);
+	assert.equal(htmlDose.includes("2.6.1.1192-03"), false, "Cancelled SanPiN 2.6.1.1192-03 must not appear");
 });
 
 test("Form 003-В/у Redesign: Formal medical extract with angular clinic stamp, ICD-10 chronologic stages, recommendations, Chief Physician signature and seal", () => {
@@ -607,7 +610,7 @@ test("Form 003-В/у Redesign: Formal medical extract with angular clinic stamp,
 	assert.ok(html.includes("stamp-seal"), "Must render clinic seal (M.P.)");
 });
 
-test("Radiation Dose Sheet Redesign: SanPiN 2.6.1.1192-03 progress gauge, 1.0 mSv annual limit safety threshold, X-ray equipment log, and modality breakdown", () => {
+test("Radiation Dose Sheet Redesign: SanPiN 2.6.4115-25 progress gauge, 1.0 mSv annual limit safety threshold, X-ray equipment log, and modality breakdown", () => {
 	const payload: RadiationDoseSheetPayload = {
 		formNumber: "Лист дозовых нагрузок",
 		clinicLegalName: 'ООО "ДЕНТЕ РЕНТГЕН-ЦЕНТР"',
@@ -668,7 +671,7 @@ test("Radiation Dose Sheet Redesign: SanPiN 2.6.1.1192-03 progress gauge, 1.0 mS
 			totalDoseYearMicrosieverts: 76.0,
 			safetyZone: "green_optimal",
 			safetyZoneLabel: "Зеленая зона (< 0.5 мЗв/год) — Оптимальный безопасный уровень.",
-			safetyRecommendation: "Накопленная доза составляет 7.6% от допустимого годового предела СанПиН 2.6.1.1192-03.",
+			safetyRecommendation: "Накопленная доза составляет 7.6% от допустимого годового профилактического порога СанПиН 2.6.4115-25.",
 		},
 		responsibleOfficerFullName: "Д-р Смирнов А.П. (Ответственный за РБ)",
 	};
@@ -676,7 +679,8 @@ test("Radiation Dose Sheet Redesign: SanPiN 2.6.1.1192-03 progress gauge, 1.0 mS
 	const html = renderRadiationDoseSheetHtml(payload);
 
 	// SanPiN Header
-	assert.ok(html.includes("САНПИН 2.6.1.1192-03"), "Must cite SanPiN 2.6.1.1192-03");
+	assert.ok(html.includes("САНПИН 2.6.4115-25"), "Must cite SanPiN 2.6.4115-25");
+	assert.equal(html.includes("2.6.1.1192-03"), false, "Cancelled SanPiN 2.6.1.1192-03 must not appear");
 	assert.ok(html.includes("НРБ-99/2009 (СанПиН 2.6.1.2523-09)"), "Must cite NRB-99/2009");
 	assert.ok(html.includes("Николаев Дмитрий Игоревич"), "Must render patient name");
 	assert.ok(html.includes("2026 г."), "Must render reporting year");
@@ -705,4 +709,11 @@ test("Radiation Dose Sheet Redesign: SanPiN 2.6.1.1192-03 progress gauge, 1.0 mS
 	assert.equal(blankDoseHtml.includes("ЛО-77-01-012345"), false, "Must not leak fake Moscow X-ray license");
 	assert.equal(blankDoseHtml.includes("Д-р Смирнов А.П."), false, "Must not leak phantom safety officer");
 	assert.ok(blankDoseHtml.includes("Лицензия: ________________"));
+	assert.ok(CLINICAL_CONSENT_XRAY_DOSE_SHEET.statutoryBasis.includes("Приложение № 11 к СанПиН 2.6.4115-25"));
+	assert.equal(CLINICAL_CONSENT_XRAY_DOSE_SHEET.statutoryBasis.includes("Приложение № 4"), false);
+	const doseRegistryItem = DENTE_ALL_49_DOCUMENTS_REGISTRY.find((item) => item.id === 15);
+	assert.ok(doseRegistryItem?.statutoryBasis.includes("Приложение № 11 к СанПиН 2.6.4115-25"));
+	assert.equal(doseRegistryItem?.statutoryBasis.includes("2.6.1.1192-03"), false);
+	assert.ok(ANESTHESIA_AND_GENERAL_CONSENT_PRESETS.xray_dose_load_sheet.procedureName.includes("Приложение № 11 к СанПиН 2.6.4115-25"));
+	assert.equal(ANESTHESIA_AND_GENERAL_CONSENT_PRESETS.xray_dose_load_sheet.procedureName.includes("Приложение № 4"), false);
 });

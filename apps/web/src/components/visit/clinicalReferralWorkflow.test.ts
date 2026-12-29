@@ -137,7 +137,8 @@ describe("Clinical Visit Integration — Form 107-1/u & Radiology Referrals", ()
 			assert.ok(html.includes("Сидорова Елена Васильевна"));
 			assert.ok(html.includes("Зубная формула (FDI)"));
 			assert.ok(html.includes("Отмеченные целевые зубы: 24, 25"));
-			assert.ok(html.includes("СанПиН 2.6.1.1192-03"));
+			assert.ok(html.includes("СанПиН 2.6.4115-25"));
+			assert.equal(html.includes("2.6.1.1192-03"), false, "Cancelled SanPiN 2.6.1.1192-03 must not appear");
 			assert.ok(html.includes("Врач-рентгенолог / Рентгенолаборант"));
 		});
 	});

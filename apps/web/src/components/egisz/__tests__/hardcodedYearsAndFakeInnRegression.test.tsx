@@ -12,7 +12,8 @@ import { mapOutboxRowToRemdRecord } from "../journalData/outboxRowMapper";
 import { EgiszXmlPreviewTab } from "../tabs/EgiszXmlPreviewTab";
 import { generateFnsTaxXmlFilename } from "../engine/egiszFilenames";
 import { submitCdaPackageToRemd } from "../packageSender/remdApiSubmissions";
-import { useClinicalSemdState } from "../remdState/useClinicalSemdState";
+import { createEmptySemdDiagnosis, useClinicalSemdState } from "../remdState/useClinicalSemdState";
+import { runEgisz043uPreflight } from "../egiszRemdEngine";
 import { useFnsTaxState } from "../remdState/useFnsTaxState";
 import { useRosterComputations } from "../../schedule/roster/rosterOperations/useRosterComputations";
 import { copyToClinicClipboard } from "../../ui/CopyableValue";
@@ -314,6 +315,55 @@ describe("Dynamic Clinic Year, Timezone Rollover & Zero Fake INN/Patient Regress
 			capturedTaxYear,
 			Number.parseInt(getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE).slice(0, 4), 10),
 		);
+	});
+
+	it("createEmptySemdDiagnosis returns honest empty fields without phantom K02.1 and fails preflight check", () => {
+		const emptyPrimary = createEmptySemdDiagnosis(true, 16);
+		assert.equal(emptyPrimary.icd10Code, "");
+		assert.equal(emptyPrimary.icd10Name, "");
+		assert.equal(emptyPrimary.isPrimary, true);
+		assert.equal(emptyPrimary.tooth, 16);
+		assert.deepEqual(emptyPrimary.surfaces, []);
+
+		const emptySecondary = createEmptySemdDiagnosis(false);
+		assert.equal(emptySecondary.icd10Code, "");
+		assert.equal(emptySecondary.isPrimary, false);
+		assert.equal(emptySecondary.tooth, undefined);
+
+		const report = runEgisz043uPreflight({
+			docTypeCode: "105",
+			documentUuid: "00000000-0000-4000-8000-000000000099",
+			documentVersion: 1,
+			encounterDate: "2026-12-29T10:00:00Z",
+			clinic: {
+				clinicName: "ООО «Тестовая клиника»",
+				clinicOid: "1.2.643.5.1.13.13.12.2.77.99999",
+				clinicOgrn: "1027700132195",
+				clinicInn: "7707083893",
+				clinicAddress: "",
+				clinicPhone: "",
+			},
+			doctor: {
+				doctorFullName: "Петрова Мария Олеговна",
+				doctorSnils: "",
+				doctorPosition: "Врач-стоматолог",
+				doctorPositionCode: "71",
+			},
+			patient: {
+				patientId: "p-1",
+				cardNumber: "1",
+				patientFullName: "Тестов А.Б.",
+				patientBirthDate: "1990-01-01",
+				patientGender: "male",
+			},
+			complaints: "",
+			toothStates: {},
+			diagnoses: [emptyPrimary],
+			procedures: [],
+			recommendations: "",
+		});
+		const diagCheck = report.checks.find((c) => c.id === "diag_missing");
+		assert.equal(diagCheck?.status, "failed", "Empty diagnosis must fail ICD-10 preflight honestly");
 	});
 
 	it("copyToClinicClipboard returns false honestly when clipboard and document are unavailable", async () => {

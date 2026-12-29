@@ -19,7 +19,7 @@ export type GenerateStomxConsentOptions = GenerateClinicalConsentOptions;
 
 /**
  * Генерирует регламентный HTML-документ A4 для любого из 21 шаблонов DENTE.
- * Полностью соответствует стандартам Минздрава РФ (1051н, 323-ФЗ, СанПиН 2.6.1.1192-03)
+ * Полностью соответствует стандартам Минздрава РФ (1051н, 323-ФЗ, СанПиН 2.6.4115-25)
  * и правилу нулевых эмодзи (Мандат 8d, п. 7).
  */
 export function generateClinicalConsentHtml(

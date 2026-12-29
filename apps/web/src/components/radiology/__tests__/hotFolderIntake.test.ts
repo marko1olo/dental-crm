@@ -126,7 +126,7 @@ describe("Hot-Folder Intake & Radiology Integration Suite", () => {
 		assert.equal(FDI_TOOTH_NAMES["48"], "Нижний правый 3-й моляр (зуб мудрости)");
 	});
 
-	it("verifies radiation dose calculation for RVG and OPTG adheres to SanPiN 2.6.1.1192-03", () => {
+	it("verifies radiation dose calculation for RVG and OPTG adheres to SanPiN 2.6.4115-25", () => {
 		// RVG typical dose: 3.0 µSv
 		const rvgDose = formatRadiationDose(3.0);
 		assert.equal(rvgDose.microsvText, "3 мкЗв");

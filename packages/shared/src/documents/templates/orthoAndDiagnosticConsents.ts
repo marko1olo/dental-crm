@@ -387,12 +387,12 @@ export const ORTHO_AND_DIAGNOSTIC_TEMPLATES_HTML: Record<string, string> = {
 <head><meta charset="utf-8"/><title>ИДС Рентгенологическое исследование</title>${SHARED_DOCUMENT_CSS}</head>
 <body>
 <div class="doc-wrapper">
-  ${renderDocHeader("СанПиН 2.6.1.1192-03")}
+  ${renderDocHeader("СанПиН 2.6.4115-25")}
   <div class="doc-title">ИНФОРМИРОВАННОЕ ДОБРОВОЛЬНОЕ СОГЛАСИЕ<br/>НА ПРОВЕДЕНИЕ РЕНТГЕНОЛОГИЧЕСКОГО ИССЛЕДОВАНИЯ</div>
   ${renderPatientInfoBlock()}
   <p class="doc-paragraph">
     Даю согласие на лучевое диагностическое исследование (цифровая радиовизиография, ОПТГ, конусно-лучевая компьютерная томография КЛКТ). 
-    Осведомлен(а), что лучевая нагрузка при современных цифровых датчиках минимальна и полностью соответствует нормам СанПиН 2.6.1.1192-03.
+    Осведомлен(а), что лучевая нагрузка при современных цифровых датчиках минимальна и соответствует требованиям СанПиН 2.6.4115-25 и НРБ-99/2009.
   </p>
   ${renderSignaturesBlock("Пациент", "Рентгенолаборант / Врач")}
 </div>
@@ -422,7 +422,7 @@ export const ORTHO_AND_DIAGNOSTIC_TEMPLATES_HTML: Record<string, string> = {
 <head><meta charset="utf-8"/><title>Лист лучевых нагрузок</title>${SHARED_DOCUMENT_CSS}</head>
 <body>
 <div class="doc-wrapper">
-  ${renderDocHeader("СанПиН 2.6.1.1192-03")}
+  ${renderDocHeader("СанПиН 2.6.4115-25")}
   <div class="doc-title">ЛИСТ УЧЕТА ДОЗОВЫХ НАГРУЗОК ПАЦИЕНТА ПРИ РЕНТГЕНОЛОГИЧЕСКИХ ИССЛЕДОВАНИЯХ</div>
   ${renderPatientInfoBlock()}
   <table class="doc-table">

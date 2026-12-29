@@ -46,7 +46,7 @@ export * from "./variableResolver.js";
  * DENTE CLINICAL SPECIALIZED, REFUSAL & STATUTORY CONSENTS (LAYER 2)
  *
  * Специализированные ИДС DENTE: ортодонтия, элайнеры, детская стоматология,
- * рентгенодиагностика/КЛКТ, лист дозовых нагрузок (СанПиН 2.6.1.1192-03),
+ * рентгенодиагностика/КЛКТ, лист дозовых нагрузок (СанПиН 2.6.4115-25),
  * фотопротокол, отказ от ЕГИСЗ (323-ФЗ ст. 13), отказ от мед. вмешательства (323-ФЗ ст. 20),
  * гарантийная политика и гарантийный паспорт пациента.
  * Также объединяет мастер-каталог CLINICAL_LEGAL_CONSENTS_CATALOG и реестр всех 49 документов.
@@ -115,7 +115,7 @@ export const CLINICAL_CONSENT_XRAY_CBCT: ClinicalLegalConsentTemplateMetadata = 
 	procedureType: "xray_cbct",
 	category: "radiology",
 	categoryLabel: "Рентгенодиагностика",
-	statutoryBasis: "ФЗ № 323-ФЗ (ст. 19-23), СанПиН 2.6.1.1192-03, НРБ-99/2009",
+	statutoryBasis: "ФЗ № 323-ФЗ (ст. 19-23), СанПиН 2.6.4115-25, НРБ-99/2009",
 	isEgisz: false,
 	esiaRequired: false,
 	isXrayIds: true,
@@ -211,7 +211,7 @@ export const CLINICAL_CONSENT_XRAY_DOSE_SHEET: ClinicalLegalConsentTemplateMetad
 	procedureType: "xray_dose_load_sheet",
 	category: "radiology",
 	categoryLabel: "Радиационная безопасность СанПиН",
-	statutoryBasis: "Приложение № 4 к СанПиН 2.6.1.1192-03, СанПиН 2.6.1.2523-09 (НРБ-99/2009)",
+	statutoryBasis: "Приложение № 11 к СанПиН 2.6.4115-25, СанПиН 2.6.1.2523-09 (НРБ-99/2009)",
 	isEgisz: false,
 	esiaRequired: false,
 	isXrayIds: true,
@@ -414,7 +414,7 @@ export const DENTE_ALL_49_DOCUMENTS_REGISTRY: readonly ClinicalDocumentRegistryI
 		name: "Протокол рентген исследования",
 		category: "radiology",
 		categoryLabel: "Рентгенодиагностика",
-		statutoryBasis: "СанПиН 2.6.1.1192-03, Приказ МЗ РФ № 560н",
+		statutoryBasis: "СанПиН 2.6.4115-25, Приказ МЗ РФ № 560н",
 		targetDenteModule: "radiology",
 		isConsentOrLegalContract: true,
 		inSharedCatalog: false,
@@ -484,7 +484,7 @@ export const DENTE_ALL_49_DOCUMENTS_REGISTRY: readonly ClinicalDocumentRegistryI
 		name: "Лист учета дозовых нагрузок пациента при рентгенологических исследованиях",
 		category: "radiology",
 		categoryLabel: "Радиационная безопасность СанПиН",
-		statutoryBasis: "Приложение № 4 к СанПиН 2.6.1.1192-03, СанПиН 2.6.1.2523-09 (НРБ-99/2009)",
+		statutoryBasis: "Приложение № 11 к СанПиН 2.6.4115-25, СанПиН 2.6.1.2523-09 (НРБ-99/2009)",
 		targetDenteModule: "radiology",
 		isConsentOrLegalContract: true,
 		inSharedCatalog: true,
@@ -724,7 +724,7 @@ export const DENTE_ALL_49_DOCUMENTS_REGISTRY: readonly ClinicalDocumentRegistryI
 		name: "ИДС Рентгенологическое исследование и КЛКТ",
 		category: "radiology",
 		categoryLabel: "Рентгенодиагностика",
-		statutoryBasis: "ФЗ № 323-ФЗ (ст. 19-23), СанПиН 2.6.1.1192-03, НРБ-99/2009",
+		statutoryBasis: "ФЗ № 323-ФЗ (ст. 19-23), СанПиН 2.6.4115-25, НРБ-99/2009",
 		targetDenteModule: "radiology",
 		isConsentOrLegalContract: true,
 		inSharedCatalog: true,

@@ -52,7 +52,7 @@ export interface RadiationDoseSheetRenderPayload {
 
 /**
  * 6. Рендерер Листа учета дозовых нагрузок пациента при рентгенологических исследованиях
- * СанПиН 2.6.1.1192-03 / СанПиН 2.6.1.2523-09 (НРБ-99/2009)
+ * СанПиН 2.6.4115-25 / СанПиН 2.6.1.2523-09 (НРБ-99/2009)
  * Annual safety limit 1.0 mSv progress gauge + X-ray equipment log + modality breakdown + ALARA safety note
  */
 export function renderRadiationDoseSheetHtml(payload: RadiationDoseSheetRenderPayload): string {
@@ -131,7 +131,7 @@ export function renderRadiationDoseSheetHtml(payload: RadiationDoseSheetRenderPa
 		const rawType = ex.studyType || ex.procedureName || "intraoral_radiovisiography";
 		const typeLabel = studyLabels[rawType] || rawType;
 		const area = ex.anatomicalArea || ex.toothNumber || "—";
-		const apparat = ex.apparatusModel || ex.xrayApparatus || "Vatech Pax-i / Planmeca ProX";
+		const apparat = ex.apparatusModel || ex.xrayApparatus || "Дентальный цифровой аппарат";
 		const params = `${ex.tubeVoltageKv ?? 65} кВ / ${ex.tubeCurrentMa ?? 7} мА / ${ex.exposureTimeSeconds ?? 0.1} с`;
 		const dMsv = Number(ex.effectiveDoseMsv ?? 0.003).toFixed(4);
 		const dMksv = Number((ex.effectiveDoseMsv ? ex.effectiveDoseMsv * 1000 : (ex.effectiveDoseMicrosieverts ?? 3.0))).toFixed(1);
@@ -186,7 +186,7 @@ export function renderRadiationDoseSheetHtml(payload: RadiationDoseSheetRenderPa
       <div>${clinicAddress ? `${escapeHtml(clinicAddress)} | ` : ""}${licenseHeaderHtml}</div>
     </div>
     <div class="doc-requisites">
-      <div class="form-badge">САНПИН 2.6.1.1192-03</div>
+      <div class="form-badge">САНПИН 2.6.4115-25</div>
       <div>Радиационная безопасность</div>
       <div><strong>ЛИСТ УЧЕТА ДОЗОВЫХ НАГРУЗОК</strong></div>
       <div>НРБ-99/2009 (СанПиН 2.6.1.2523-09)</div>
@@ -246,7 +246,7 @@ export function renderRadiationDoseSheetHtml(payload: RadiationDoseSheetRenderPa
     <div class="dose-gauge-scale">
       <span>0.00 мЗв (Фон)</span>
       <span>0.50 мЗв (Порог умеренной нагрузки)</span>
-      <span>1.00 мЗв (Предел СанПиН 2.6.1.1192-03)</span>
+      <span>1.00 мЗв (Проф. порог, СанПиН 2.6.4115-25)</span>
     </div>
 
     <div style="font-size:7.5pt; color:#475569; margin-top:6px; line-height:1.25;">
@@ -284,7 +284,7 @@ export function renderRadiationDoseSheetHtml(payload: RadiationDoseSheetRenderPa
         <td class="right"><strong>ИТОГО ДОЗА:</strong></td>
         <td class="right"><strong>${totalDoseMsv.toFixed(4)}</strong></td>
         <td class="right"><strong>${totalDoseMksv.toFixed(1)}</strong></td>
-        <td colspan="2" class="center" style="font-size:6.5pt; color:#475569;">СанПиН 2.6.1.1192-03</td>
+        <td colspan="2" class="center" style="font-size:6.5pt; color:#475569;">СанПиН 2.6.4115-25</td>
       </tr>
     </tfoot>
   </table>

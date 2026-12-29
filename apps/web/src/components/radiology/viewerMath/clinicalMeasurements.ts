@@ -75,7 +75,7 @@ export const TOOTH_ANATOMICAL_NAMES: Record<string, string> = {
 };
 
 /**
- * Calculates Dose Area Product (DAP) in dGy*cm² per SanPiN 2.6.1.1192-03 and EzDent-i standard.
+ * Calculates Dose Area Product (DAP) in dGy*cm² per SanPiN 2.6.4115-25 and EzDent-i standard.
  * Standard dental cone field area ~12.5 cm² (circular cone diameter ~4 cm).
  */
 export function calculateDapDose(

@@ -377,7 +377,7 @@ export function parseDicomIngestBuffer(
 		columns,
 	);
 
-	// Расчет оценочной эффективной дозы по СанПиН 2.6.1.1192-03
+	// Расчет оценочной эффективной дозы по СанПиН 2.6.4115-25
 	let estimatedEffectiveDoseMsv: number | null = null;
 	if (doseAreaProductDap !== null && doseAreaProductDap > 0) {
 		if (doseAreaProductDap > 100) {

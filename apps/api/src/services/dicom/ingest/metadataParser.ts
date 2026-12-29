@@ -1,6 +1,6 @@
 /**
  * metadataParser.ts — Извлечение тегов DICOM, классификация модальности,
- * нормализация параметров исследования и учет дозовой нагрузки по СанПиН 2.6.1.1192-03.
+ * нормализация параметров исследования и учет дозовой нагрузки по СанПиН 2.6.4115-25.
  */
 
 import crypto from "node:crypto";
@@ -63,7 +63,7 @@ export function mapModalityKindToStudyKind(modalityKind: IngestModalityKind): Im
 }
 
 /**
- * Преобразование модальности DICOM в тип исследования СанПиН 2.6.1.1192-03.
+ * Преобразование модальности DICOM в тип исследования СанПиН 2.6.4115-25.
  */
 export function mapDicomToSanpinStudyType(modalityKind: IngestModalityKind): DentalRadiologyStudyType {
 	switch (modalityKind) {
@@ -159,7 +159,7 @@ export function parseUniqueDicomSlices(buffers: Buffer[]): Map<string, ParsedSli
 export type SanpinDoseMetadataInput = Partial<DicomIngestMetadata> & Pick<DicomIngestMetadata, "studyInstanceUid" | "sopInstanceUid" | "modalityKind">;
 
 /**
- * Регистрация дозовой нагрузки исследования в официальном листе радиационного контроля (СанПиН 2.6.1.1192-03)
+ * Регистрация дозовой нагрузки исследования в официальном листе радиационного контроля (СанПиН 2.6.4115-25)
  */
 export async function recordSanpinRadiationDose(
 	organizationId: string,

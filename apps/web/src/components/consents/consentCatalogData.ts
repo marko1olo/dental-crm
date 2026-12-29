@@ -229,7 +229,7 @@ export const CANONICAL_CONSENT_CATALOG: readonly ConsentDocumentItem[] = [
 		title: "Согласие на рентген и компьютерную томографию",
 		subtitle: "Прицельная визиография, ОПТГ и 3D КЛКТ челюстей",
 		category: "diag",
-		statutoryBasis: "Нормы радиационной безопасности СанПиН 2.6.1.1192-03",
+		statutoryBasis: "Нормы радиационной безопасности СанПиН 2.6.4115-25",
 		defaultStatus: "pending",
 		sections: [
 			{ id: "s1", title: "1. Радиационный контроль", content: "Исследование на цифровом аппарате с минимальной дозой облучения и защитным фартуком." },
