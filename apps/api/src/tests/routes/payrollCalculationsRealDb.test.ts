@@ -11,6 +11,7 @@
 import assert from "node:assert/strict";
 import { describe, it, before, after } from "node:test";
 import type { FastifyInstance } from "fastify";
+import { eq } from "drizzle-orm";
 import { db } from "../../db/client.js";
 import {
 	organizations,
@@ -133,11 +134,39 @@ describe("Canonical Doctor Payroll & Wallet Real DB Suite", () => {
 		const data = JSON.parse(res.body);
 		assert.equal(data.doctorId, DOCTOR_1_ID);
 		assert.equal(data.doctorName, "Доктор Терапевт Тестовый");
+		assert.equal(data.doctorSpecialty, "Врач-стоматолог-терапевт");
 		assert.ok(data.summary, "Must contain summary object");
 		assert.ok(Array.isArray(data.appointments), "Must contain appointments array");
 		assert.ok(Array.isArray(data.specialtyBreakdown), "Must contain specialtyBreakdown");
 		assert.equal(typeof data.summary.totalGrossRevenueKop, "number");
 		assert.equal(typeof data.summary.totalDoctorEarnedKop, "number");
+
+		// Empty DB specialties must return "" rather than fabricated "Врач-стоматолог"
+		await withFixtureTenant(ORG_ID, async (tx) => {
+			await tx
+				.update(users)
+				.set({ specialties: [] })
+				.where(eq(users.id, DOCTOR_1_ID));
+		});
+		try {
+			const emptyRes = await app.inject({
+				method: "GET",
+				url: `/api/doctor/my-earnings?doctorId=${DOCTOR_1_ID}&date=2026-11-15`,
+				headers: {
+					Authorization: `Bearer ${token}`,
+				},
+			});
+			assert.equal(emptyRes.statusCode, 200);
+			const emptyData = JSON.parse(emptyRes.body);
+			assert.equal(emptyData.doctorSpecialty, "");
+		} finally {
+			await withFixtureTenant(ORG_ID, async (tx) => {
+				await tx
+					.update(users)
+					.set({ specialties: ["therapy"] })
+					.where(eq(users.id, DOCTOR_1_ID));
+			});
+		}
 	});
 
 	it("2. GET /api/v1/doctor/my-earnings duplicate alias is removed (404) while canonical route keeps integer kopecks", async () => {

@@ -511,7 +511,7 @@ export async function registerRebookingRoutes(app: FastifyInstance) {
 							staffId: rec.doctorId ?? null,
 							staffName: rec.rebookedBy || rec.doctorName || "Врач у кресла",
 							role: "doctor",
-							specialty: rec.specialty || "Стоматолог общей практики",
+							specialty: rec.specialty ?? "",
 							completedVisitsCount: 0,
 							doctorRebookingsCount: 1,
 							adminRebookingsCount: 0,

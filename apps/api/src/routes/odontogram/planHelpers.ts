@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { and, desc, eq, inArray, or, sql, type SQL } from "drizzle-orm";
 import { generateUuidV7, kopecksToRubles, parseStrictFiniteNumber, rublesToKopecks } from "@dental/shared";
 import { withTenantReadCtx, type TenantDb } from "../../db/rls.js";
+import { formatDoctorSpecialtyLabelForCda } from "../egisz/helpers.js";
 import {
 	patients,
 	serviceCatalogItems,
@@ -341,14 +342,12 @@ export async function loadTreatmentPlansForPatient(
 					),
 				);
 			for (const doc of docRows) {
-				const specList = Array.isArray(doc.specialties)
-					? doc.specialties.join(", ")
-					: null;
+				const formattedSpec = formatDoctorSpecialtyLabelForCda(doc.specialties);
 				doctorsById.set(doc.id, {
 					fullName: doc.fullName,
-					specialty:
-						specList ||
-						(doc.role === "doctor" ? "Врач-стоматолог" : doc.role),
+					specialty: formattedSpec
+						? formattedSpec.charAt(0).toUpperCase() + formattedSpec.slice(1)
+						: null,
 				});
 			}
 		}

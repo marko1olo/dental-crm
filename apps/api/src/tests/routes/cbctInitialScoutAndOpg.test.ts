@@ -22,6 +22,8 @@ import {
 } from "../../ai/vision/cbctInitialScoutService.js";
 import { runOpgMultimodalBatchAnalysis } from "../../ai/vision/opgMultimodalBatchService.js";
 import { runCascade } from "../../ai/vision/visionCascadeClient.js";
+import type { PrepareAiOutboundGuardInput, PreparedAiOutboundGuard } from "../../ai/privacy/aiQuotaService.js";
+import { AiPrivacySession } from "../../ai/privacy/aiPrivacyFirewall.js";
 import { pool } from "../../db/client.js";
 import { withTenantReadCtx } from "../../db/rls.js";
 import { aiUsageLedger, radiologyAiFindings } from "../../db/schema.js";
@@ -581,26 +583,27 @@ describe("CBCT Initial Scout, 4-6 OPG Multimodal Batch & Background Slicer Propo
 					capturedSlotsModels = slots.map((s) => s.model);
 					const diSlots = slots.map((slot) => ({
 						...slot,
-						prepareGuardFn: async (gInput: { provider: string; model: string; baseUrl?: string | undefined; feature: string }) => ({
+						prepareGuardFn: async (gInput: PrepareAiOutboundGuardInput): Promise<PreparedAiOutboundGuard> => ({
 							organizationId: ORG_A,
 							userId: DOCTOR_A,
-							provider: gInput.provider,
-							model: gInput.model,
+							feature: gInput.feature ?? "opg_multimodal_batch",
+							provider: gInput.provider ?? slot.provider,
 							policy: {
-								privacyMode: "anonymized_cloud" as const,
-								routingMode: "custom_byok" as const,
+								privacyMode: "anonymized_cloud",
 								maskPatientPhi: false,
-								allowCloudFallback: true,
-								dailyTokenLimit: 100_000,
-								monthlyTokenLimit: 1_000_000,
-								updatedAt: null,
+								routingMode: "custom_byok",
+								preferredSttProvider: "gemini_live",
 							},
-							session: {
-								sanitizeText: (t: string) => t,
-								restoreText: (t: string) => t,
-							},
+							session: new AiPrivacySession("anonymized_cloud", false),
 							isByok: true,
-							quota: { reservationId: null },
+							quota: {
+								allowed: true,
+								isByok: true,
+								usedTokens: 0,
+								budgetTokens: 1_000_000,
+								remainingTokens: null,
+							},
+							releaseReservation: async () => undefined,
 						}),
 						recordUsageFn: async () => undefined,
 						fetchFn: async (_url: string | URL | Request, init?: RequestInit) => {

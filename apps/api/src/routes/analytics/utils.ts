@@ -1,3 +1,5 @@
+import { formatDoctorSpecialtyLabelForCda } from "../egisz/helpers.js";
+
 /**
  * Pure Utility Functions for Analytics Module (Layer 1)
  * Preserves 100% verbatim logic from legacy analytics.ts
@@ -165,15 +167,7 @@ export function applyRebookingPeriodBounds(
 }
 
 export function formatDoctorSpecialty(specialties: unknown): string {
-	if (!specialties) return "Стоматолог общей практики";
-	if (Array.isArray(specialties)) {
-		const str = specialties
-			.filter((s) => typeof s === "string" && s.trim())
-			.join(", ");
-		return str || "Стоматолог общей практики";
-	}
-	if (typeof specialties === "string" && specialties.trim()) {
-		return specialties.trim();
-	}
-	return "Стоматолог общей практики";
+	const formatted = formatDoctorSpecialtyLabelForCda(specialties);
+	if (!formatted) return "";
+	return formatted.charAt(0).toUpperCase() + formatted.slice(1);
 }

@@ -11,6 +11,7 @@ import {
 	treatmentPlans,
 	users,
 } from "../../../db/schema.js";
+import { formatDoctorSpecialtyLabelForCda } from "../../egisz/helpers.js";
 import { getRequestIdentity } from "../../../security/identity.js";
 import {
 	ensurePatientInOrganization,
@@ -147,14 +148,12 @@ export async function handleGetTreatmentPlanById(
 					),
 				);
 			for (const doc of docRows) {
-				const specList = Array.isArray(doc.specialties)
-					? doc.specialties.join(", ")
-					: null;
+				const formattedSpec = formatDoctorSpecialtyLabelForCda(doc.specialties);
 				doctorsById.set(doc.id, {
 					fullName: doc.fullName,
-					specialty:
-						specList ||
-						(doc.role === "doctor" ? "Врач-стоматолог" : doc.role),
+					specialty: formattedSpec
+						? formattedSpec.charAt(0).toUpperCase() + formattedSpec.slice(1)
+						: null,
 				});
 			}
 		}

@@ -22,10 +22,8 @@ import {
 } from "@dental/shared";
 import { requirePayoutAccess } from "./billingRoutes/payoutAccessService.js";
 import { resolveDoctorUserUuid } from "./payrollSettlementDbQueries.js";
-import {
-	fetchDoctorPayrollDataset,
-	SPECIALTY_TITLES,
-} from "./doctorPayrollDbQueries.js";
+import { fetchDoctorPayrollDataset } from "./doctorPayrollDbQueries.js";
+import { formatDoctorSpecialtyLabelForCda } from "./egisz/helpers.js";
 import {
 	formatDateIsoInTimeZone,
 	resolveClinicTimeZone,
@@ -186,11 +184,15 @@ export async function handleGetDoctorMyEarnings(
 		? await loadEarnings(externalTx)
 		: await withTenantReadCtx(orgId, loadEarnings);
 
-	const doctorName = docUser?.fullName || "Врач-стоматолог";
-	const specId = Array.isArray(docUser?.specialties) && docUser.specialties[0]
+	const doctorName = docUser?.fullName?.trim() || "";
+	const rawSpec = Array.isArray(docUser?.specialties) && docUser.specialties[0]
 		? String(docUser.specialties[0])
-		: "therapy";
-	const doctorSpecialty = SPECIALTY_TITLES[specId] || "Врач-стоматолог";
+		: "";
+	const specId = rawSpec || "therapy";
+	const formattedSpecialty = formatDoctorSpecialtyLabelForCda(docUser?.specialties);
+	const doctorSpecialty = formattedSpecialty
+		? formattedSpecialty.charAt(0).toUpperCase() + formattedSpecialty.slice(1)
+		: "";
 
 	const { basePercent, categoryRatesMap, resolveServiceCommissionPercent } = commissionCtx;
 

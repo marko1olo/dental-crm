@@ -13,6 +13,7 @@ import {
 import {
 	TelegramMiniAppBooking,
 	SPECIALIST_CATEGORIES,
+	formatBookingDoctorSpecialtyRu,
 } from "../TelegramMiniAppBooking";
 import { TelegramMiniAppView } from "../TelegramMiniAppView";
 import { TelegramEmrTab } from "../TelegramEmrTab";
@@ -204,5 +205,20 @@ describe("Telegram WebApp Mini-App & Interactive Tooth Formula Flow", () => {
 		assert.ok(populatedHtml.includes("Подтверждён"));
 		assert.ok(populatedHtml.includes("Кабинет 2"));
 		assert.ok(populatedHtml.includes("text-[var(--primary-text)]"));
+	});
+
+	it("translates booking specialty codes to Russian labels without leaking raw English codes or phantom defaults", () => {
+		assert.equal(formatBookingDoctorSpecialtyRu("therapist"), "Стоматолог-терапевт");
+		assert.equal(formatBookingDoctorSpecialtyRu("therapy"), "Стоматолог-терапевт");
+		assert.equal(formatBookingDoctorSpecialtyRu("surgeon"), "Стоматолог-хирург / имплантолог");
+		assert.equal(formatBookingDoctorSpecialtyRu("surgery"), "Стоматолог-хирург / имплантолог");
+		assert.equal(formatBookingDoctorSpecialtyRu("periodontist"), "Стоматолог-пародонтолог");
+		assert.equal(formatBookingDoctorSpecialtyRu("implantologist"), "Хирург-имплантолог");
+		assert.equal(formatBookingDoctorSpecialtyRu("universal"), "Врач общей практики / универсал");
+		assert.equal(formatBookingDoctorSpecialtyRu("general_dentist"), "Врач общей практики / универсал");
+		assert.equal(formatBookingDoctorSpecialtyRu("unknown_code"), "");
+		assert.equal(formatBookingDoctorSpecialtyRu(""), "");
+		assert.equal(formatBookingDoctorSpecialtyRu(null), "");
+		assert.equal(formatBookingDoctorSpecialtyRu("Ортопед"), "Ортопед");
 	});
 });

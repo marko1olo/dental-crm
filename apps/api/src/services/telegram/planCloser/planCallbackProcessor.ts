@@ -23,6 +23,7 @@ import {
 } from "../../../telegramTransport.js";
 import { decryptTelegramChatId } from "../../../utils/telegramChatRef.js";
 import { wsBroker } from "../../websocketBroker.js";
+import { formatDoctorSpecialtyLabelForCda } from "../../../routes/egisz/helpers.js";
 import { createApiLogger, safeLogError } from "../../../observability/logger.js";
 import { BANK_PROVIDERS } from "./constants.js";
 
@@ -147,10 +148,15 @@ export async function getPendingTreatmentPlansForPatient(
 				new Set(rawPlans.map((p) => p.doctorId).filter((id): id is string => Boolean(id))),
 			);
 
-			const docRows: Array<{ id: string; fullName: string; role: string }> =
+			const docRows: Array<{ id: string; fullName: string; role: string; specialties: unknown }> =
 				doctorIds.length > 0
 					? await tx
-							.select({ id: users.id, fullName: users.fullName, role: users.role })
+							.select({
+								id: users.id,
+								fullName: users.fullName,
+								role: users.role,
+								specialties: users.specialties,
+							})
 							.from(users)
 							.where(and(eq(users.organizationId, resolvedOrgId), inArray(users.id, doctorIds)))
 					: [];
@@ -208,11 +214,12 @@ export async function getPendingTreatmentPlansForPatient(
 			for (const plan of rawPlans) {
 				const docUser = plan.doctorId ? doctorMap.get(plan.doctorId) : undefined;
 				const doctorName = docUser?.fullName?.trim() || "";
-				const doctorTitle = docUser
-					? docUser.role === "doctor"
-						? "Врач-стоматолог"
-						: "Специалист клиники"
-					: "Стоматологическая клиника";
+				const formattedSpec = docUser
+					? formatDoctorSpecialtyLabelForCda(docUser.specialties)
+					: null;
+				const doctorTitle = formattedSpec
+					? formattedSpec.charAt(0).toUpperCase() + formattedSpec.slice(1)
+					: "";
 
 				const items = itemsByPlan.get(plan.id) ?? [];
 				const teeth = parseTeethNumbers(items);

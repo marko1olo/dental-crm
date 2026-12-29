@@ -16,6 +16,7 @@ import {
 	users,
 	visitDiaries,
 } from "../../../db/schema.js";
+import { formatDoctorSpecialtyLabelForCda } from "../../egisz/helpers.js";
 import type { HealthQuestionnaireBody } from "../types.js";
 
 /**
@@ -83,11 +84,10 @@ export async function fetchPatientMedicalRecords(
 
 		const visits = rawVisits.map((v) => {
 			const doc = v.doctorId ? doctorMap.get(v.doctorId) : undefined;
-			const docSpecialty = Array.isArray(doc?.specialties)
-				? doc.specialties[0]
-				: typeof doc?.specialties === "string"
-					? doc.specialties
-					: "Стоматолог";
+			const formattedSpec = formatDoctorSpecialtyLabelForCda(doc?.specialties);
+			const docSpecialty = formattedSpec
+				? formattedSpec.charAt(0).toUpperCase() + formattedSpec.slice(1)
+				: null;
 			return {
 				id: v.id,
 				visitId: v.visitId,

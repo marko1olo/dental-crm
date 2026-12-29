@@ -217,6 +217,24 @@ describe("DoctorPieceRateWalletView & Doctor Mobile Shift Integration (6G Live S
 		assert.equal(html.includes('data-testid="dpr-date-ru-label"'), false, "Duplicate RU date overlay must be removed");
 	});
 
+	it("DoctorWalletHeader omits dangling separator dot when doctorSpecialty is empty", () => {
+		const html = renderToString(
+			<DoctorWalletHeader
+				doctorName="Д-р Соколов А. В."
+				doctorSpecialty=""
+				selectedDate="2026-12-26"
+				activePeriodFilter="today"
+				isLoading={false}
+				onSelectToday={() => {}}
+				onSelectYesterday={() => {}}
+				onDateChange={() => {}}
+				onRefresh={() => {}}
+			/>,
+		);
+		assert.ok(html.includes("Д-р Соколов А. В."));
+		assert.equal(html.includes("·"), false, "Must not render dangling · separator when specialty is empty");
+	});
+
 	it("resolveEffectiveWalletDoctorId forces doctor's own staffToken userId (prevents 403 on foreign doctorId) while owners keep requested doctorId", () => {
 		const selfDoctorId = "01945000-0000-7000-8000-000000000001";
 		const otherDoctorId = "01945000-0000-7000-8000-000000000004";

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
+import { eq } from "drizzle-orm";
 import {
 	organizations,
 	patients,
@@ -164,5 +165,17 @@ describe("Portal fetchPatientMedicalRecords — curatingDoctor batch resolution 
 
 		assert.equal(result.visits.length, 1);
 		assert.equal(result.visits[0]?.doctorName, "Д-р Волкова Анна Сергеевна");
+		assert.equal(result.visits[0]?.specialty, "Терапия");
+
+		await withFixtureTenant(ORG_A, async (tx) => {
+			await tx
+				.update(users)
+				.set({ specialties: [] })
+				.where(eq(users.id, DOC_A));
+		});
+		const emptySpecResult = await withFixtureTenant(ORG_A, async (tx) =>
+			fetchPatientMedicalRecords(PATIENT_A, ORG_A, tx),
+		);
+		assert.equal(emptySpecResult.visits[0]?.specialty, null);
 	});
 });

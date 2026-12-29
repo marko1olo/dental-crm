@@ -6,6 +6,7 @@
 import { and, desc, eq } from "drizzle-orm";
 import { withTenantReadCtx, type TenantDb } from "../../../db/rls.js";
 import { appointments, organizations, users } from "../../../db/schema.js";
+import { formatDoctorSpecialtyLabelForCda } from "../../egisz/helpers.js";
 import { isBookableClinician } from "../../publicBooking/slotAvailabilityEngine.js";
 
 export interface EnrichedPortalAppointment {
@@ -91,16 +92,13 @@ export async function fetchPatientAppointmentsAndDoctors(
 
 		const enrichedAppointments: EnrichedPortalAppointment[] = patientAppointments.map((apt) => {
 			const doc = apt.doctorUserId ? doctorMap.get(apt.doctorUserId) : null;
-			const firstSpecialty = Array.isArray(doc?.specialties)
-				? doc.specialties.find(
-						(item): item is string =>
-							typeof item === "string" && item.trim().length > 0,
-					)
-				: undefined;
+			const formattedSpec = formatDoctorSpecialtyLabelForCda(doc?.specialties);
 			return {
 				...apt,
 				doctorName: doc?.fullName?.trim() || "",
-				doctorSpecialtyRu: firstSpecialty ?? "Стоматолог",
+				doctorSpecialtyRu: formattedSpec
+					? formattedSpec.charAt(0).toUpperCase() + formattedSpec.slice(1)
+					: "",
 			};
 		});
 

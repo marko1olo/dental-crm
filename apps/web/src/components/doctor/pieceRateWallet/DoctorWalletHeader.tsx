@@ -77,7 +77,7 @@ export const DoctorWalletHeader: React.FC<DoctorWalletHeaderProps> = ({
 									: "Сдельная оплата и вычеты ЗТЛ"}
 							</h2>
 							<div className="dpr-subtitle">
-								{doctorName} · {doctorSpecialty}
+								{[doctorName.trim(), doctorSpecialty.trim()].filter(Boolean).join(" · ")}
 							</div>
 						</div>
 					</div>

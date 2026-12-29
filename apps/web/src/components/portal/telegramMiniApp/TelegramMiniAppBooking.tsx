@@ -5,6 +5,7 @@
  */
 
 import React, { memo } from "react";
+import { SPECIALTY_LABELS } from "../../catalog/pricelist/presets/constants";
 import { DenteButton } from "../../ui/DenteButton";
 import { PublicBookingWidget } from "../../booking/PublicBookingWidget";
 import type { ToothComplaint } from "./TelegramInteractiveToothPicker";
@@ -19,6 +20,42 @@ export interface DoctorProfile {
 	experience: string;
 	initials: string;
 	rating: number;
+}
+
+export function formatBookingDoctorSpecialtyRu(
+	raw: string | null | undefined,
+): string {
+	const trimmed = raw?.trim() ?? "";
+	if (!trimmed) return "";
+	const normalized = trimmed.toLowerCase();
+	if (normalized in SPECIALTY_LABELS) {
+		return SPECIALTY_LABELS[normalized as keyof typeof SPECIALTY_LABELS];
+	}
+	switch (normalized) {
+		case "therapy":
+			return SPECIALTY_LABELS.therapist;
+		case "surgery":
+			return SPECIALTY_LABELS.surgeon;
+		case "orthopedics":
+			return SPECIALTY_LABELS.orthopedist;
+		case "orthodontics":
+			return SPECIALTY_LABELS.orthodontist;
+		case "hygiene":
+			return SPECIALTY_LABELS.hygienist;
+		case "pediatrics":
+			return SPECIALTY_LABELS.pediatric;
+		case "periodontist":
+		case "periodontology":
+			return "Стоматолог-пародонтолог";
+		case "implantologist":
+		case "implantology":
+			return "Хирург-имплантолог";
+		case "universal":
+		case "general_dentist":
+			return "Врач общей практики / универсал";
+		default:
+			return /^[a-z0-9_-]+$/.test(normalized) ? "" : trimmed;
+	}
 }
 
 export const SPECIALIST_CATEGORIES: Array<{
@@ -128,7 +165,7 @@ export const TelegramMiniAppBooking: React.FC<TelegramMiniAppBookingProps> = mem
 						dateStr: booking.date,
 						timeStr: booking.time,
 						doctorName: booking.doctor?.fullName?.trim() || "",
-						doctorRole: booking.doctor?.specialties?.[0] || "Врач-стоматолог",
+						doctorRole: formatBookingDoctorSpecialtyRu(booking.doctor?.specialties?.[0]),
 						cabinet: booking.cabinetNumber || "Кабинет клиники",
 						procedureTitle: booking.service?.title || booking.category?.title || "Стоматологический приём",
 						durationMinutes: booking.service?.durationMinutes || booking.category?.popularServices?.[0]?.durationMinutes || 30,

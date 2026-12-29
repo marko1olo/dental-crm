@@ -12,6 +12,20 @@ export const EGISZ_DENTAL_SPECIALTY_LABELS: Record<string, string> = {
 	radiologist: "врач-рентгенолог", universal: "врач-стоматолог",
 };
 
+const EGISZ_DENTAL_SPECIALTY_ALIASES: Record<string, string> = {
+	therapy: "therapist",
+	orthopedics: "orthopedist",
+	surgery: "surgeon",
+	orthodontics: "orthodontist",
+	periodontology: "periodontist",
+	hygiene: "hygienist",
+	pediatrics: "pediatric",
+	implantology: "implantologist",
+	radiology: "radiologist",
+	general: "universal",
+	general_dentist: "universal",
+};
+
 export const EGISZ_DENTAL_SPECIALTY_NSI_CODES: Record<string, string> = {
 	therapist: "18", orthopedist: "17", surgeon: "19", orthodontist: "93",
 	periodontist: "18", hygienist: "281", pediatric: "16", implantologist: "19",
@@ -23,9 +37,13 @@ export function formatDoctorSpecialtyLabelForCda(raw: unknown): string | null {
 		? raw.map((x) => (typeof x === "string" ? x.trim() : "")).filter(Boolean)
 		: typeof raw === "string" && raw.trim() ? [raw.trim()] : [];
 	if (codes.length === 0) return null;
-	const meaningful = codes.filter((c) => c !== "universal");
+	const normalizeCode = (code: string): string => {
+		const lower = code.toLowerCase();
+		return EGISZ_DENTAL_SPECIALTY_ALIASES[lower] ?? lower;
+	};
+	const meaningful = codes.filter((c) => normalizeCode(c) !== "universal");
 	const list = meaningful.length > 0 ? meaningful : codes;
-	const labels = list.map((c) => EGISZ_DENTAL_SPECIALTY_LABELS[c] ?? c);
+	const labels = list.map((c) => EGISZ_DENTAL_SPECIALTY_LABELS[normalizeCode(c)] ?? c);
 	const joined = labels.join(", ").trim();
 	return joined.length > 0 ? joined : null;
 }
@@ -35,9 +53,13 @@ export function formatDoctorSpecialtyNsiCodeForCda(raw: unknown): string | null 
 		? raw.map((x) => (typeof x === "string" ? x.trim() : "")).filter(Boolean)
 		: typeof raw === "string" && raw.trim() ? [raw.trim()] : [];
 	if (codes.length === 0) return null;
-	const meaningful = codes.filter((c) => c !== "universal");
+	const normalizeCode = (code: string): string => {
+		const lower = code.toLowerCase();
+		return EGISZ_DENTAL_SPECIALTY_ALIASES[lower] ?? lower;
+	};
+	const meaningful = codes.filter((c) => normalizeCode(c) !== "universal");
 	const primary = meaningful[0] ?? codes[0];
-	return primary ? (EGISZ_DENTAL_SPECIALTY_NSI_CODES[primary] ?? null) : null;
+	return primary ? (EGISZ_DENTAL_SPECIALTY_NSI_CODES[normalizeCode(primary)] ?? null) : null;
 }
 
 /** «Иванов Иван Иванович» → { last, first, middle }. */
