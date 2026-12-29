@@ -350,6 +350,7 @@ describe("Pediatric API Routes — PostgreSQL 18 & Data Integrity", () => {
 		const body = JSON.parse(res.body);
 		assert.equal(body.success, true);
 		assert.equal(body.diploma.patientName, "Смирнов Михаил Александрович");
+		assert.equal(body.diploma.doctorName, "");
 		assert.ok(typeof body.diploma.patientAgeYears === "number", "Возраст должен быть вычислен из birthDate");
 		assert.ok(body.diploma.patientAgeYears >= 7, "Пациент с birthDate 2018 должен быть не моложе 7 лет");
 	});
@@ -412,6 +413,7 @@ describe("Pediatric API Routes — PostgreSQL 18 & Data Integrity", () => {
 			const badMemo = memoBody.memos.find((m: { id: string }) => m.id === badMemoId);
 			assert.ok(badMemo, "Broken JSON memo row must still be safely mapped with defaults");
 			assert.equal(badMemo.patientName, "Юный пациент");
+			assert.equal(badMemo.doctorName, "");
 			assert.equal(badMemo.memoText, "");
 		} finally {
 			await withFixtureTenant(ORG_ID, async (tx) => {

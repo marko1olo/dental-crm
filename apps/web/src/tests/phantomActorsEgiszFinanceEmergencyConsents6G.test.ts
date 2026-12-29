@@ -22,6 +22,7 @@ import {
 	SAMPLE_043U_PATIENT_PRESET,
 } from "../components/egisz/__tests__/egiszTestFixtures";
 import { mapOutboxRowToRemdRecord } from "../components/egisz/journalData/outboxRowMapper";
+import { JournalTableRow } from "../components/egisz/tabs/journal/JournalTableRow";
 import { generateForm043uPrintHtml } from "../components/egisz/printTemplates/print043uTemplate";
 import { EgiszBackgroundQueueTable } from "../components/egisz/EgiszBackgroundQueueTable";
 import {
@@ -123,7 +124,20 @@ describe("6G Zero Phantom Actors: EGISZ CDA / REMD / FNS", () => {
 		});
 		assert.equal(emptyRecord.patient.fullName, "");
 		assert.equal(emptyRecord.doctor.fullName, "");
+		assert.equal(emptyRecord.doctor.position, "");
 		assert.equal(emptyRecord.moSignature?.certificateSubject, "");
+
+		const emptyRowHtml = renderToStaticMarkup(
+			React.createElement(JournalTableRow, {
+				rec: emptyRecord,
+				isSelected: false,
+				onSelectJournalId: () => {},
+				onSingleZipExport: () => {},
+				onSwitchToSignatureTab: () => {},
+			}),
+		);
+		assert.ok(emptyRowHtml.includes("СЭМД 108"));
+		assert.equal(emptyRowHtml.includes(" • "), false);
 
 		const populated = mapOutboxRowToRemdRecord(
 			{
@@ -131,13 +145,26 @@ describe("6G Zero Phantom Actors: EGISZ CDA / REMD / FNS", () => {
 				status: "signed",
 				patientFullName: "Волкова Ирина Сергеевна",
 				doctorFullName: "Орлов Денис Игоревич",
+				doctorRole: "Стоматолог-терапевт",
 				moSignaturePkcs7: "SIG_BASE64",
 			},
 			{ clinicName: "ООО «Северная Стоматология»" },
 		);
 		assert.equal(populated.patient.fullName, "Волкова Ирина Сергеевна");
 		assert.equal(populated.doctor.fullName, "Орлов Денис Игоревич");
+		assert.equal(populated.doctor.position, "Стоматолог-терапевт");
 		assert.equal(populated.moSignature?.certificateSubject, "ООО «Северная Стоматология»");
+
+		const populatedRowHtml = renderToStaticMarkup(
+			React.createElement(JournalTableRow, {
+				rec: populated,
+				isSelected: false,
+				onSelectJournalId: () => {},
+				onSingleZipExport: () => {},
+				onSwitchToSignatureTab: () => {},
+			}),
+		);
+		assert.ok(populatedRowHtml.includes("СЭМД 108 • Орлов Денис Игоревич"));
 	});
 
 	it("print043uTemplate, EgiszBackgroundQueueTable, and EgiszCertificatesHubModal render clean dashes without phantom strings", () => {

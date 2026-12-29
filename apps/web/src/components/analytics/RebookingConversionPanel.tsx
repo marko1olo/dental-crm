@@ -224,7 +224,7 @@ export const RebookingConversionPanel: React.FC<RebookingConversionPanelProps> =
 				render: (staff) => (
 					<div>
 						<div className="font-medium text-[var(--ink)]">
-							{staff.staffName.trim() || "Без назначенного врача"}
+							{staff.staffName.trim() || (staff.role === "administrator" ? "Администратор и ресепшен" : "Без назначенного врача")}
 						</div>
 						{staff.specialty && (
 							<div className="text-[11px] text-[var(--ink-muted)]">{staff.specialty}</div>
@@ -515,7 +515,7 @@ export const RebookingConversionPanel: React.FC<RebookingConversionPanelProps> =
 								<div className="flex items-start justify-between gap-2">
 									<div className="min-w-0">
 										<div className="font-semibold text-sm text-[var(--ink)] truncate">
-											{staff.staffName.trim() || "Без назначенного врача"}
+											{staff.staffName.trim() || (staff.role === "administrator" ? "Администратор и ресепшен" : "Без назначенного врача")}
 										</div>
 										{staff.specialty && (
 											<div className="text-xs text-[var(--ink-muted)] truncate">

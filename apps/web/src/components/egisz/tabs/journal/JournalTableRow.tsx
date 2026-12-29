@@ -107,7 +107,8 @@ export const JournalTableRow: React.FC<JournalTableRowProps> = ({
 				<div className="min-w-0">
 					<div className="text-sm font-semibold text-[var(--ink)] truncate">{rec.patient.fullName}</div>
 					<div className="text-xs text-[var(--ink-muted)] mt-0.5 truncate">
-						СЭМД {rec.docTypeCode} • {rec.doctor.fullName}
+						СЭМД {rec.docTypeCode}
+						{rec.doctor.fullName.trim() ? ` • ${rec.doctor.fullName}` : ""}
 					</div>
 				</div>
 				<JournalRecordStatusBadge status={rec.status} />

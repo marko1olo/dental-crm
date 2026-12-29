@@ -86,8 +86,8 @@ export function registerStaffChatIntercomRoutes(app: FastifyInstance): void {
 			if (resolvedDocName) formatParams.doctorName = resolvedDocName;
 
 			const messageText = preset.formatMessage(formatParams);
-			const senderName = principal.fullName || "Интерком клиники";
-			const senderRole = principal.role || "doctor";
+			const senderName = principal.fullName?.trim() || "";
+			const senderRole = principal.role?.trim() || "";
 			let urgency = parsed.data.urgency || preset.defaultUrgency;
 			if (parsed.data.targetAudience === "doctor_sos") {
 				urgency = "critical";

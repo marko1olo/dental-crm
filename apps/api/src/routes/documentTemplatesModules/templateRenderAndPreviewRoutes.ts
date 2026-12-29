@@ -645,7 +645,7 @@ export async function registerTemplateRenderAndPreviewRoutes(
 					if (adminUser) {
 						administratorContextData = {
 							fullName: adminUser.fullName,
-							position: adminUser.role ?? "Администратор",
+							position: adminUser.role?.trim() || "",
 							specialty: "Администрация",
 						};
 					}
@@ -667,7 +667,7 @@ export async function registerTemplateRenderAndPreviewRoutes(
 					if (sessionUserFullName) {
 						currentUserContextData = {
 							fullName: sessionUserFullName,
-							position: sessionUserRole ?? "Сотрудник клиники",
+							position: sessionUserRole?.trim() || "",
 							specialty: "Стоматология",
 						};
 					} else if (

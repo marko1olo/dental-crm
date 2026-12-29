@@ -30,7 +30,9 @@ export const StaffChatMessageItem: React.FC<StaffChatMessageItemProps> = ({
 		>
 			<div className="flex items-center justify-between mb-1.5">
 				<div className="flex items-center gap-2 flex-wrap">
-					<span className="text-xs font-bold text-[var(--ink)]">{m.senderName}</span>
+					{m.senderName.trim() ? (
+						<span className="text-xs font-bold text-[var(--ink)]">{m.senderName}</span>
+					) : null}
 					{m.senderRole.trim() ? (
 						<span className="text-[10px] text-[var(--ink-muted)] bg-[var(--paper-soft)] border border-[var(--line)] px-1.5 py-0.5 rounded font-medium">
 							{m.senderRole}

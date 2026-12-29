@@ -90,9 +90,11 @@ export const JournalRecordsTable: React.FC<JournalRecordsTableProps> = ({
 					<div className="truncate text-[var(--ink)]" title={rec.doctor.fullName || "—"}>
 						{rec.doctor.fullName || "—"}
 					</div>
-					<div className="truncate text-xs text-[var(--ink-muted)]" title={rec.doctor.position}>
-						{rec.doctor.position}
-					</div>
+					{rec.doctor.position.trim() ? (
+						<div className="truncate text-xs text-[var(--ink-muted)]" title={rec.doctor.position}>
+							{rec.doctor.position}
+						</div>
+					) : null}
 				</div>
 			),
 		},

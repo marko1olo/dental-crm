@@ -687,5 +687,19 @@ describe("Document UKEP / UNEP & GOST Digital Signature Rigor", () => {
 		);
 		assert.strictEqual(emptySubjectStamp.includes("Врач-стоматолог клиники"), false);
 		assert.strictEqual(emptySubjectStamp, emptySubjectHtml);
+
+		for (const [kind, forbidden] of [
+			["tax_deduction_certificate", "Главный врач / Уполномоченное лицо клиники"],
+			["legacy_tax_deduction_certificate", "Главный врач / Уполномоченное лицо клиники"],
+			["paid_medical_services_contract", "Руководитель медицинской организации / Главный врач"],
+		] as const) {
+			const res = applySignatureStampIfSigned(
+				{ ...unsignedSubjectDoc, kind },
+				emptySubjectHtml,
+				"Asia/Vladivostok",
+			);
+			assert.strictEqual(res.includes(forbidden), false, `${kind} must not fabricate "${forbidden}"`);
+			assert.strictEqual(res, emptySubjectHtml, `${kind} without signer subject must stay unstamped`);
+		}
 	});
 });

@@ -45,15 +45,38 @@ function derSet(items) {
 	return derWrap(0x31, items);
 }
 
-function derInt(numOrBuf) {
+export function derInt(numOrBuf) {
 	let buf = Buffer.isBuffer(numOrBuf)
-		? numOrBuf
-		: Buffer.from(numOrBuf.toString(16).padStart(2, "0"), "hex");
+		? Buffer.from(numOrBuf)
+		: Buffer.from(
+				(() => {
+					const hex = numOrBuf.toString(16);
+					return hex.length % 2 === 0 ? hex : `0${hex}`;
+				})(),
+				"hex",
+			);
 	if (buf.length === 0) buf = Buffer.from([0]);
+	// X.690 §8.3.2: minimal two's-complement INTEGER encoding — strip redundant leading 0x00
+	// while preserving the single sign-pad 0x00 when the next byte has MSB set.
+	let offset = 0;
+	while (offset < buf.length - 1 && buf[offset] === 0x00 && (buf[offset + 1] & 0x80) === 0) {
+		offset += 1;
+	}
+	if (offset > 0) buf = buf.subarray(offset);
 	if ((buf[0] & 0x80) !== 0) {
 		buf = Buffer.concat([Buffer.from([0x00]), buf]);
 	}
 	return derWrap(0x02, buf);
+}
+
+export function generatePositiveSerialBuffer(byteLength = 12) {
+	const serialBuf = crypto.randomBytes(byteLength);
+	serialBuf[0] &= 0x7f;
+	// RFC 5280 §4.1.2.2: certificate serialNumber MUST be a positive integer (> 0).
+	if (serialBuf.every((b) => b === 0)) {
+		serialBuf[serialBuf.length - 1] = 0x01;
+	}
+	return serialBuf;
 }
 
 function derOid(oidStr) {
@@ -151,8 +174,7 @@ function buildSignedX509Cert({
 	ipAddresses = [],
 	validDays = 365,
 }) {
-	const serialBuf = crypto.randomBytes(12);
-	serialBuf[0] &= 0x7f;
+	const serialBuf = generatePositiveSerialBuffer(12);
 	const now = new Date(Date.now() - 60_000);
 	const expires = new Date(now.getTime() + validDays * 24 * 60 * 60 * 1000);
 	const ecdsaWithSha256Alg = derSeq([derOid("1.2.840.10045.4.3.2")]);

@@ -375,8 +375,7 @@ export async function registerRebookingRoutes(app: FastifyInstance) {
 					}
 
 					const doctorName = visit.doctorName?.trim() || candidateAppt.doctorName?.trim() || "";
-					const rebookedBy =
-						creditedRole === "doctor" ? doctorName : "Администратор / Ресепшен";
+					const rebookedBy = creditedRole === "doctor" ? doctorName : "";
 
 					computedEvents.push({
 						id: candidateAppt.id,
@@ -584,7 +583,7 @@ export async function registerRebookingRoutes(app: FastifyInstance) {
 			// Добавляем администраторов отдельной строкой
 			byStaff.push({
 				staffId: null,
-				staffName: "Администратор / Ресепшен",
+				staffName: "",
 				role: "administrator" as const,
 				specialty: "Регистратура / Колл-центр",
 				completedVisitsCount: 0,

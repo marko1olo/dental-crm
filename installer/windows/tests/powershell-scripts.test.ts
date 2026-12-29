@@ -22,7 +22,13 @@ import os from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
-import { ensureClinicLanTlsFiles } from "../lan-tls-bootstrap.mjs";
+import {
+	derInt,
+	ensureClinicLanTlsFiles,
+	generateLocalClinicCa,
+	generatePositiveSerialBuffer,
+	issueLanLeafCertificate,
+} from "../lan-tls-bootstrap.mjs";
 import {
 	buildPreflightArgs,
 	createPostgresWatchdog,
@@ -859,5 +865,50 @@ describe("Windows Zero-IT Installer & Service Suite (H-59)", () => {
 		assert.strictEqual(out.StoppedText, "Остановлена");
 		assert.strictEqual(out.StoppedSvc, "DenteClinicServerSvc");
 		assert.strictEqual(out.PausedText, "Ошибка запуска");
+	});
+
+	it("encodes minimal X.690 derInt, positive RFC 5280 serials, and passes 1000x CA+Leaf X509 verify stress test", () => {
+		assert.deepStrictEqual(derInt(0), Buffer.from([0x02, 0x01, 0x00]));
+		assert.deepStrictEqual(derInt(0x7f), Buffer.from([0x02, 0x01, 0x7f]));
+		assert.deepStrictEqual(derInt(0x80), Buffer.from([0x02, 0x02, 0x00, 0x80]));
+		assert.deepStrictEqual(derInt(0x123), Buffer.from([0x02, 0x02, 0x01, 0x23]));
+		assert.deepStrictEqual(derInt(Buffer.from([])), Buffer.from([0x02, 0x01, 0x00]));
+		assert.deepStrictEqual(derInt(Buffer.from([0x00, 0x42])), Buffer.from([0x02, 0x01, 0x42]));
+		assert.deepStrictEqual(derInt(Buffer.from([0x00, 0x00, 0x01])), Buffer.from([0x02, 0x01, 0x01]));
+		assert.deepStrictEqual(derInt(Buffer.from([0x00, 0x00, 0x00])), Buffer.from([0x02, 0x01, 0x00]));
+		assert.deepStrictEqual(derInt(Buffer.from([0x00, 0x80])), Buffer.from([0x02, 0x02, 0x00, 0x80]));
+		assert.deepStrictEqual(derInt(Buffer.from([0x00, 0x00, 0x80])), Buffer.from([0x02, 0x02, 0x00, 0x80]));
+		assert.deepStrictEqual(derInt(Buffer.from([0x80])), Buffer.from([0x02, 0x02, 0x00, 0x80]));
+		assert.deepStrictEqual(derInt(Buffer.from([0xff, 0x01])), Buffer.from([0x02, 0x03, 0x00, 0xff, 0x01]));
+
+		const callerBuf = Buffer.from([0x00, 0x42]);
+		assert.deepStrictEqual(derInt(callerBuf), Buffer.from([0x02, 0x01, 0x42]));
+		assert.deepStrictEqual(callerBuf, Buffer.from([0x00, 0x42]));
+
+		const origRandomBytes = crypto.randomBytes;
+		try {
+			crypto.randomBytes = () => Buffer.alloc(12, 0);
+			const zeroFallback = generatePositiveSerialBuffer(12);
+			assert.strictEqual(zeroFallback.every((b) => b === 0), false);
+			assert.strictEqual(zeroFallback[zeroFallback.length - 1], 1);
+		} finally {
+			crypto.randomBytes = origRandomBytes;
+		}
+
+		for (let i = 0; i < 1000; i += 1) {
+			const ca = generateLocalClinicCa();
+			const leaf = issueLanLeafCertificate({
+				...ca,
+				clinicHex: "stress01",
+				lanIps: ["127.0.0.1"],
+			});
+			const caCert = new crypto.X509Certificate(ca.caCertPem);
+			const leafCert = new crypto.X509Certificate(leaf.certPem);
+			assert.strictEqual(caCert.ca, true);
+			assert.strictEqual(leafCert.ca, false);
+			assert.ok(BigInt(`0x${caCert.serialNumber}`) > 0n);
+			assert.ok(BigInt(`0x${leafCert.serialNumber}`) > 0n);
+			assert.strictEqual(leafCert.verify(caCert.publicKey), true);
+		}
 	});
 });

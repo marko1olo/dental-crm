@@ -281,22 +281,10 @@ export function applySignatureStampIfSigned(
 	if (!certSerial) {
 		return html;
 	}
-	const isTaxCert =
-		document.kind === "tax_deduction_certificate" ||
-		document.kind === "legacy_tax_deduction_certificate";
-	const isContract =
-		document.kind === "paid_medical_services_contract";
-	const defaultSubject = isTaxCert
-		? document.signatureAttestation?.staffFullName ||
-			"Главный врач / Уполномоченное лицо клиники"
-		: isContract
-			? document.signatureAttestation?.staffFullName ||
-				"Руководитель медицинской организации / Главный врач"
-			: "";
 	const certSubject =
 		document.doctorCertSubject?.trim() ||
 		document.signatureAttestation?.staffFullName?.trim() ||
-		defaultSubject;
+		"";
 	if (!certSubject) {
 		return html;
 	}
