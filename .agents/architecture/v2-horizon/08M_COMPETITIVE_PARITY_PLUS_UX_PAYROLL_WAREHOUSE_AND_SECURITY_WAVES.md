@@ -1,6 +1,11 @@
 # 📦 Том `08M` — Эшелон XIII (`W61 → W65`): Безопасность экспортов, Клинический UI/Доступность, Расписание 2.0 + Перерывы, Склад `⇄ У кресел`, Зарплата/Налоги клиники & Усиление Одонтограммы/Карты
 
-> **Срез `2026-12-29` (`HEAD = ccb6a03272`, Batch 8: `adbc3f6d1a` + `4ee938317f` + `59b53248f0` + `79999bd408` + `303b7ae31e` + `2f50e5b1b7`):**
+> **Срез `2026-12-29` (`HEAD = 733a39daaf`, Batch 9: `b76ae1869b` + `47187a5c14` + `2005eec6cc` + `733a39daaf` + `Day-1 UX CLOSED`):**
+> - **✅ `b76ae1869b` (`804н`):** выровнены `assistantPayrollReports.ts` (`A16.07.031/.032/.033`), `therapyRegistry`, `order804n`, `prostheticsFixedCatalog`, `therapyCariesCatalog`.
+> - **✅ `47187a5c14` + `2005eec6cc` (ЗП `specId = ""` parity):** `payrollCalculationsHandler.ts`, `payrollSettlementHandlers.ts`, `doctorMyEarningsHandler.ts`, `doctorProfitabilityCalculator.ts` (`payrollMissingSpecialtyParity.test.ts`). **Честно открыто:** `doctorServiceCostHelper.ts:146` + `payrollTypesAndQueries.ts:528-547` (`M5/M6 SURVIVED`), `doctorPayrollCalculator.ts:57-62` (локальный `new Date().getFullYear()` вместо `clinicTimezone`).
+> - **✅ `Day-1 UX` ПОЛНОСТЬЮ ПРИНЯТА:** `Inventory + Schedule` **`r3 ACCEPT 9.5/10 UI, 9.6/10 Copy`** (`9bb5b4c8`, `docs/proofs/day1-ux-wave-r3/`); `Cashbox + PricelistStudio` **`r5 ACCEPT 9.7/10 UI, 9.7/10 Copy`** (`733a39daaf`, `14790989`, `docs/proofs/day1-ux-wave-r5/`).
+>
+> **Предыдущий срез `2026-12-29` (`HEAD = ccb6a03272`, Batch 8: `adbc3f6d1a` + `4ee938317f` + `59b53248f0` + `79999bd408` + `303b7ae31e` + `2f50e5b1b7`):**
 > - **✅ `adbc3f6d1a` + `2f50e5b1b7`:** Day-1 Schedule/Inventory (`90m/122px` бюджет карточки расписания, непрозрачные backdrop, `Inventory 503` + `WaybillsListTable`, скрытие ложного `Все 0` при `503`, баг `nameFormatters.ts:232` `"Гигиена и зубов"`, `<DentalToothIcon>`, right/bottom fades, `useMobileInventoryLogic.ts` без `ПАРТИЯ-`/`2027-12-31`, `todayIso + 2` = пустой день). **`day1-ux-wave-r2` `flash`-критики:** `Inv/Sched REJECT 8.2/10` (исправлено в `2f50e5b1b7`, ждёт пересъёмки `r3`), `Cash/Pricelist REJECT 6.5/10` (в работе `8984e748`).
 > - **✅ `4ee938317f` + `303b7ae31e` + `79999bd408` + `59b53248f0`:** `FefoStatus: "unknown"`, очистка `ПАРТИЯ-`/`"б/н"`/`CAD/CAM` (`labOrderMarkInstalledDb`, `readCertificateRoutes`, `useWarehouseInventoryState`), `rebookingPercent` + `payrollTypesAndQueries.ts`, `planGeneratorAutopilot.test.ts:101` (`A16.07.002.010` фотополимер по 804н). В работе: **`40b91796`** (`Layer-0 SN-/ПАРТИЯ-/CAD-CAM/804н`) и **`8984e748`** (`Cash/Pricelist`).
 >

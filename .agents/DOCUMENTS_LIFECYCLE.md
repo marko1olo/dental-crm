@@ -1,6 +1,11 @@
 # 📄 Outpatient Documents, Legal Forms & PDF Lifecycle
 
-> **Срез синхронизации `2026-12-29` (`HEAD = ccb6a03272`, Batch 8: `5d29405c8f` + `bdc04628d0` + `527ca08adc` + `59b53248f0` + `303b7ae31e`):**
+> **Срез синхронизации `2026-12-29` (`HEAD = 733a39daaf`, Batch 9: `94957bad96` + `9cc4802f56` + `47187a5c14` + `13b02412ea`):**
+> - **✅ `94957bad96`:** в `ReportA4PrintableSheet.tsx:34-38` убран фантом `0.024` DAP и висящие `·` (пустая строка → `"— dGy*cm² [DAP]"`), `clinicTimezone` в смену/кошелёк. **Открыто:** `useReportStudioState.ts:81,95,128,136,144,152,160` (незакоммиченный diff `221a7ee5` по `dapDoseDgyCm2: 0.024`).
+> - **✅ `47187a5c14` + `9cc4802f56`:** `OrthopedicPassportSpecsTable.tsx` очищен от `100% биосовместимо`/Chamfer (`OrthopedicPassportSpecsTable.test.tsx`); nullable lab batch/name (`labWarrantyAndA4Formatter.ts`) и `null` cert lot (`createCertificateRoute.ts`).
+> - **✅ `13b02412ea`:** актуализированы коды `emrOrder804nProtocols.ts` (`.002/.008/B01`, `emrProtocolEngine.test.ts`).
+>
+> **Предыдущий срез синхронизации `2026-12-29` (`HEAD = ccb6a03272`, Batch 8: `5d29405c8f` + `bdc04628d0` + `527ca08adc` + `59b53248f0` + `303b7ae31e`):**
 > - **✅ `bdc04628d0` + `59b53248f0`:** договорные гарантии — убраны безусловные обещания «пожизненной гарантии» и `DENTE VIP` across `shared`/`api`/`web`, динамический `2 года (клиника)`, поправлена мёртвая кнопка `WarrantyServiceMemoForm.tsx`.
 > - **✅ `303b7ae31e` + `5d29405c8f` + `527ca08adc`:** nullable лаборатория/серия (убраны `ПАРТИЯ-`/`"б/н"`/`CAD/CAM` в `labOrderMarkInstalledDb`, `readCertificateRoutes`); SSOT `formatDoctorSpecialtyLabelForCda` + `SPECIALTY_LABELS`; 5-й срез печати (`МК-2026`/`DENTE`). **Открыто:** рассинхрон гарантии клиники на импланты (`10 лет` vs `5 лет` vs `24 мес` в `6` файлах incl. `contractClauses.ts`, `labWarrantyAndA4Formatter.ts`, `anesthesiaAndGeneralConsents.ts`, `WarrantyModalFooter.tsx`).
 >

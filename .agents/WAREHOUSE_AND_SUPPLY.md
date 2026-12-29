@@ -1,6 +1,11 @@
 # 📦 Warehouse, Supply Chain & Clinical Consumables Highway
 
-> **Срез синхронизации `2026-12-29` (`HEAD = ccb6a03272`, Batch 8: `4ee938317f` + `adbc3f6d1a` + `303b7ae31e` + `2f50e5b1b7`):**
+> **Срез синхронизации `2026-12-29` (`HEAD = 733a39daaf`, Batch 9: `2b56e06fab` + `9cc4802f56` + `47187a5c14` + `2005eec6cc` + `Inventory r3 ACCEPT 9.5/9.6`):**
+> - **✅ `Inventory r3 ACCEPT 9.5/10 UI, 9.6/10 Copy` (`9bb5b4c8`, `docs/proofs/day1-ux-wave-r3/`):** `22` PNG, `0` non-503 ошибок, `0` xOverflow, `allMd5PairsDistinct: true`.
+> - **✅ `47187a5c14`:** `ServiceConsumableNormsDrawer.tsx`, восстановлен живой тест `autoBomAndFefo.mandate8dZeroEmoji.test.ts`.
+> - **✅ `2005eec6cc` + `9cc4802f56` + `2b56e06fab`:** удалён мёртвый `bomDeductionTypes.ts`, нейтральный lot placeholder в `InventoryItemFormModal.tsx`, `FefoStatus: "unknown"` в batch tracking/audit (`warehouseBatchUnknownPurity.test.tsx`). **Открыто (`3a078cf3`):** 2FP-снос `autoBomShiftCloseDisposal.test.ts` и сверка `wave134AutoVisitBomEngine.test.ts`.
+>
+> **Предыдущий срез синхронизации `2026-12-29` (`HEAD = ccb6a03272`, Batch 8: `4ee938317f` + `adbc3f6d1a` + `303b7ae31e` + `2f50e5b1b7`):**
 > - **✅ `4ee938317f`:** `FefoStatus: "unknown"` для пустого срока годности, чистка `LOT-`/`2028-12-31`.
 > - **✅ `adbc3f6d1a` + `303b7ae31e`:** `Inventory 503` + `WaybillsListTable`; убраны фолбэки `ПАРТИЯ-`/`"б/н"`/`CAD/CAM` (`useWarehouseInventoryState`, `labOrderMarkInstalledDb`, `readCertificateRoutes`).
 > - **✅ `2f50e5b1b7`:** скрыт ложный чип `Все 0` при `503`, добавлен right-fade в `MobileInventoryCategoryChips`, очищен `useMobileInventoryLogic.ts` от `ПАРТИЯ-`/`2027-12-31`. `day1-ux-wave-r2`: `Inv/Sched REJECT 8.2/10` (исправлено, ждёт пересъёмки `r3`). **В работе:** `40b91796` (`Layer-0 SN-/ПАРТИЯ-/CAD-CAM/804н`).

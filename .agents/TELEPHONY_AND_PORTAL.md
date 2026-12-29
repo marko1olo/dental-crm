@@ -1,6 +1,10 @@
 # 📞 Telephony Highway, Doctor Sterile Zone & Patient Self-Checkin Portal
 
-> **Срез синхронизации `2026-12-29` (`HEAD = ccb6a03272`, Batch 8: `7a1a1fe36b` + `5d29405c8f` + `bdc04628d0` + `59b53248f0` + `79999bd408`):**
+> **Срез синхронизации `2026-12-29` (`HEAD = 733a39daaf`, Batch 9: `52168e2282` + `47187a5c14` + `2005eec6cc` + `fa2cdf3c`/`237997da` in worktree):**
+> - **✅ `52168e2282` + `47187a5c14` + `2005eec6cc`:** из `specialtyBotScenarios.ts` и `clinicalFaqPresets.ts` вычищены `15%` скидка, `24h`, OTC-бренды и `100%` безболезненность; из `triageService/presets.ts` и `triageScreenPresenter.ts` убраны страны и `DentElite`.
+> - **🟡 Открыто / незакоммичено на диске:** `triageScreenPresenter.ts:47,240,258,276,472` (бренд `DENTE`), статические цены в `triageService/presets.ts`, `BotTokenStep.tsx:87,90,216,218` (на диске уже `"MAX Мессенджер"`, uncommitted diff `237997da`), `patientDualNamingEngine.ts` (uncommitted diff `fa2cdf3c`).
+>
+> **Предыдущий срез синхронизации `2026-12-29` (`HEAD = ccb6a03272`, Batch 8: `7a1a1fe36b` + `5d29405c8f` + `bdc04628d0` + `59b53248f0` + `79999bd408`):**
 > - **✅ `7a1a1fe36b`:** `dente:location → dente:map`, очистка фейковых метрик `BotSourceExporter`/`clinicalFaqPresets`, унификация `2` TG-форматтеров.
 > - **✅ `5d29405c8f` + `79999bd408`:** SSOT специальностей **`doctorSpecialtyLabels.ts`** + `formatDoctorSpecialtyLabelForCda`/`SPECIALTY_LABELS`; `BookingConfirmationView.tsx` → `"Запись создана"`.
 > - **✅ `bdc04628d0` + `59b53248f0`:** вычищены фейковые TG-биографии/`DENTE`/`iTero`/`DENTE VIP` и обещания «пожизненной гарантии» в портале/пресетах/смете. **Открыто:** `specialtyBotScenarios.ts:301,321,463` (`Нурофен`/`Асепта`/`Скидка 15%`), `portalOdontogramRoutes.ts` (рассинхрон гарантии имплантов `10 лет` vs `5 лет` vs `24 мес`).

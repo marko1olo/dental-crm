@@ -1,6 +1,12 @@
 # 🎨 Том 08E — Поэкранная UI/UX Библия Идеальной Стоматологической CRM, Реестр Текущих Косяков и Дополнительные Волны Совершенства (`W43 → W48`)
 
-> **Срез `2026-12-29` (`HEAD = d40cf95168`, `7` коммитов локально ждут TLS `schannel`/`openssl`; архив `2026-12-27`, `§4` и `§5` → [`_archive/08E_UI_UX_SCREEN_BY_SCREEN_DESIGN_BIBLE_AND_SCALING_PLAYBOOK_ARCHIVE.md`](./_archive/08E_UI_UX_SCREEN_BY_SCREEN_DESIGN_BIBLE_AND_SCALING_PLAYBOOK_ARCHIVE.md)):**
+> **Срез `2026-12-29` (`HEAD = 733a39daaf`, Batch 9 — `Day-1 UX` ПОЛНОСТЬЮ ПРИНЯТА + `6d9fd84c71`!):**
+> - **✅ `Inventory + Schedule` — `r3 ACCEPT 9.5/10 UI, 9.6/10 Copy`** (`9bb5b4c8`, `docs/proofs/day1-ux-wave-r3/`, `22` PNG, `0` non-503 ошибок, `0` xOverflow, `allMd5PairsDistinct: true`).
+> - **✅ `Cashbox + PricelistStudio` — `r5 ACCEPT 9.7/10 UI, 9.7/10 Copy`** (`14790989` / **`733a39daaf`**, `docs/proofs/day1-ux-wave-r5/`, `10` PNG, `0` console/page/HTTP/xOverflow ошибок, `coldMobilePricelist: true`, `A16.07.049` `несъёмных`, `Детский комплекс 4 200 ₽`, `Плательщик: Пациент`, `SlidersHorizontal` + fade; после `r4 REJECT 8.6/8.8`).
+> - **✅ `6d9fd84c71` (`39` ф., `+2375/-270`):** выделен `TopBarNotices`, `tour pCTA=1`, `dental3d` safe-area, `ClinicInnSearchBlock`, `recalls` safe fetch, `doctorWorkbenchApi` no-4xx-retry, `css_important 1878 → 1873`. **Восстановлены `docs/proofs/`:** `print-locale-kpi-presets` (`9` ф.), `i2-i18n-rtl` (`6` ф.).
+> - **Открыто (UI/мобильные хвосты):** `GlobalToast` / `ScheduleMobileFilterChips.tsx` (2FP, `237997da`), `CbctMprGridMobileNav.tsx` (`237997da`), `VisitBillingHeader.tsx:59` (`221a7ee5`).
+>
+> **Предыдущий срез `2026-12-29` (`HEAD = d40cf95168`, `7` коммитов локально ждут TLS `schannel`/`openssl`; архив `2026-12-27`, `§4` и `§5` → [`_archive/08E_UI_UX_SCREEN_BY_SCREEN_DESIGN_BIBLE_AND_SCALING_PLAYBOOK_ARCHIVE.md`](./_archive/08E_UI_UX_SCREEN_BY_SCREEN_DESIGN_BIBLE_AND_SCALING_PLAYBOOK_ARCHIVE.md)):**
 > - **В работе на `2026-12-29` (НЕ `✅ DONE`!):** `47c3a68d` (`V11.2 M0..M3 + 92 мм + zero-stretch 1:1`), `d48a7dd5`, `fc9c4595` (`12` PNG на ревью критика), `ClinicMaterialStack UiWiring`, `V11.2 VLM Blind`, `f4c4d118`, `d52d2d98`.
 > - **UI-долг из `Scout 843faefb`:** `hidden md/sm:block 75/102` (`[ПРОВЕРЕНО: ЧИСТО]`: `TreatmentPlansTab`, `HygieneStudioModal`, `GnathoTmjStudioModal`, `DoctorPayrollReport`, `OnlineBookingHeader`); `CbctMprGridMobileNav:51-54,76,154`, `CuratorQueueFiltersBar:64` (`pCTA=2`), `DicomServerConfigPanel:39` (fake connected), `DentalLabStudioModal:113-115` (`ROT-037`).
 > - **Недавний закрытый срез `2026-12-28` (`HEAD = 98bbb7a64d`, `ACCEPT 9.5/9.5` по 3 UI-волнам):**

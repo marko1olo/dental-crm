@@ -1,6 +1,13 @@
 # 💻 CLI Commands, Smoke Tests & Test Suite Architecture
 
-> **Срез синхронизации `2026-12-29` (`HEAD = 8aa72932a5`, Batch 7 `ef7e386bff..8aa72932a5` + Batch 6 `0ad2fed5cf..327eea15e6`, `DDL 0364 APPLIED`, next free `0365`):**
+> **Срез синхронизации `2026-12-29` (`HEAD = 733a39daaf`, Batch 9: `719d3ef625` + `74d840c084` + `6d9fd84c71` + `13b02412ea` + `2005eec6cc`):**
+> - **✅ `apps/web/src` — 100% `node:test` (`0` `from "vitest"`!):** `719d3ef625` (`39 → 21`, `129/129 ×2 PASS`) + **`74d840c084` (`21 → 0` + `3` шима `vi`/`expect`, `163/163 ×2 PASS`; сверено `git grep`: `0` файлов `from "vitest"`!)**. `apps/api/src` динамический `import("vitest")` = **`0`**.
+> - **✅ `API_TSC_EXIT=0 @ 4096 MB` + 3 API TS-шарда `0 / 0 / 0`:** `tsconfig.tests.{routes,domains,rest}.json` = `0 / 0 / 0` (`5d29405c8f`, `9310636db2`).
+> - **✅ `scripts/check-scripts-budget = 205/205` (`missing=0, disposable=0`):** в `6d9fd84c71` учтены `scripts/art/{align,bake}-odontogram-*`, `css_important 1878 → 1873`.
+> - **✅ `13b02412ea`:** `pricelistScannerRealWorldBenchmark.test.ts` **`12/12 ×2 PASS`**.
+> - **Открытые тестовые/TS хвосты:** `apps/web/src/types/vitest.d.ts` (ждёт `WEB_TSC_EXIT=0` перед `git rm`), `apps/api/src/env/requiredEnv.ts:188,194` (`env.VITEST` / `/vitest/`), `modules.d.ts`, `NotificationBell` Zustand v5 SSR `callHistory`, `14` скрытых `vi`/`expect`-шимов (`237997da`), 2FP `autoBomShiftCloseDisposal.test.ts` + `wave134AutoVisitBomEngine.test.ts` (`3a078cf3`), `coreflowR3Fixes6G`/`coreflowR4FinalFixes6G`/`trainingTourHeaderAndTracks` (`FAIL 4/6, 3/5, 3/4`) + `cbctCurvedViewportHandlersDecomposition.test.ts` (`221a7ee5`), `baseline804nStatutorySuite.test.ts:52` (`"несъемной"`).
+>
+> **Предыдущий срез синхронизации `2026-12-29` (`HEAD = 8aa72932a5`, Batch 7 `ef7e386bff..8aa72932a5` + Batch 6 `0ad2fed5cf..327eea15e6`, `DDL 0364 APPLIED`, next free `0365`):**
 > - **✅ `3b788aa9ba` + `173acb0f5d` + `ef7e386bff` — прогресс 3 шардов `apps/api/tsconfig.tests.{routes,domains,rest}.json` (ОБЯЗАТЕЛЬНО `--max-old-space-size=4096`!):**
 >   * **`tsconfig.tests.domains.json`: `145 → 73 → 0` ✅** (`290ce5875a` + `3b788aa9ba`, **`36/37 ×2 PG18 pass`**; `ea7d79606e` закрыл `helium210 #4`!).
 >   * **`tsconfig.tests.routes.json`: `89 → 27 → 1`** (`6d2da36985` + `173acb0f5d`, **`23/23 ×2 PG18 pass`**; осталась `1` стоп-зона `apps/api/src/tests/routes/cbctInitialScoutAndOpg.test.ts` у `3b35664a`).

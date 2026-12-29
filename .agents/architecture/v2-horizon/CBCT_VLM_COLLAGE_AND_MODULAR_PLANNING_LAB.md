@@ -363,3 +363,29 @@ flowchart LR
 #### Г. Прод-посадка `CBCT Wave P3` (`5852bf8217`) и смежные чистки (`a04a261fe5`, `527ca08adc`)
 - **`5852bf8217` (`20` ф., `+898/-67`, `WEB_TSC_EXIT=0`):** 4-аргументная проекция `curved + tilt` (`< 0.5 мм` на `±10°`), сняты `4` жёстких `12.0` override в `autoDetectDentalArch`, синхронизирован выход из `"variable"` в `handleResetAll` / `CbctContrastPopover`, переименованы `CBCT_CONTRAST_PRESETS`. В работе в соседнем слоте: **`CBCT Wave P3b` (`95e3f443`)**.
 - **`a04a261fe5` (`23` ф.) + `527ca08adc` (`18` ф.):** вычищены `K08.1`/`PATIENT-001`/`Vatech`/`DENTE CLINIC`/`МК-2026`/`vatech`/`Hot Folder`→`"Папка снимков"`/`DENTE` в радиологии и фотопротоколе.
+
+### 13.17. `V11.3e fullpack`, `V11.3f` tilted root-island, `V11.3g` (`ACCEPT_V11_3G 19/20 PASS`!) и запуск `Wave P4` (`2026-12-29`)
+
+> **Источники на диске (проверено):** [`midroot_pack_summary.json`](file:///C:/Users/Admin/.gemini/antigravity/brain/6bd0dfea-1fd1-4c42-9070-37c803a505ef/cbct_v4_ab_lab/ablation_v11_3e_midroot_pack/midroot_pack_summary.json) (`2026-12-29T09:59:19.402Z`), [`tilted_summary.json`](file:///C:/Users/Admin/.gemini/antigravity/brain/6bd0dfea-1fd1-4c42-9070-37c803a505ef/cbct_v4_ab_lab/ablation_v11_3f_tilted_pack/tilted_summary.json) (`2026-12-29T10:07:55.738Z`), [`ablation_v11_3g_pack/summary.json`](file:///C:/Users/Admin/.gemini/antigravity/brain/6bd0dfea-1fd1-4c42-9070-37c803a505ef/cbct_v4_ab_lab/ablation_v11_3g_pack/summary.json) (`2026-12-29T11:10:12.576Z`).
+
+- **`CBCT Wave P3b` (`abea719556`, `12` ф., `+922/-86`) + `P3c` (`322a834fa7`, `7` ф., `+260/-52`):** SSOT `resolvePanoProjectionContext` во всех 2D-оверлеях (`nerve/implant/ticks/worldPass`), сохранение `enableVariableTrough`, SSOT `projectWorldMmToPanoSlicePx` / `projectPanoSlicePxToWorldMm`, снос `043/У` из `nerveProtocolFormatter`, HTML и `cprPanoramicEngine.ts`.
+- **`V11.3e fullpack`:** `10/10` уникальных томов (`CT1..CT10`), `allAffinePass = true`, `maxPeakRssMb = 634.4 MB` (`< 850 MB`).
+- **`V11.3f` (tilted root-island A/B + `Exp B` metal):** `10/10` томов, `allAffinePass = true`, `dAff = 0/0°`, `maxPeakRssMb = 704.1 MB`. **`Exp B` (`C05/C03 ax_mand`) — победитель `baseline AVG 2.0mm`** (`C05`: `mean 77.8`, `std 53.5`, `satPct235 0%`, `darkPct5 2.01%`) против `wide_window` (`mean 56.6`, `satPct235 0.24%`, `darkPct5 12.18%`!) и `clamped_peak_avg` (`mean 76.6`, `std 51.6`).
+- **`V11.3g` (`cleanRefPeakMod` + `metalPenalty`, `bone_enclosed_metal_free`, `C10 #18/#28`!):** `10/10` томов, `v' = 3.7*v -420`, **`allAffinePass = true` (`dAff = 0/0°` на 20/20 срезах)**, **`maxPeakRssMb = 640.2 MB`** (`< 850 MB`):
+
+| Код (`ID`) | `span` | `axMax` offset (`3e → 3f → 3g`, `p°/r°`) | `axMand` offset (`3e → 3f → 3g`, `p°/r°`) | `dAff` | `RSS (MB)` |
+|---|---|---|---|---|---|
+| **`C08` (`CT1`)** | `full_arch` | `5.5 → 4.5 → 3.5` (`-0.81/-0.12`) | `7 → 4 → 8` (`2.31/-0.37`) | `0/0` | `587.1` |
+| **`C02` (`CT2`)** | `full_arch` | `5 → 7.5 → 6` (`-1.22/0.8`) | `4.5 → 3.5 → 3` (`1.62/-1.29`) | `0/0` | `580.8` |
+| **`C10` (`CT3`)** | `full_arch` | `7 → 9 → 8.5` (`0.23/0.37`) | `8.5 → 8.5 → 9` (`3.91/0.1`) | `0/0` | `620.2` |
+| **`C05` (`CT4`)** | `full_arch` | `9.5 → 5.5 → 10` (`-0.96/0.42`) | `9.5 → 7.5 → 9.5` (`1.87/0.22`) | `0/0` | `619.9` |
+| **`C01` (`CT5`)** | `full_arch` | `4.5 → 13.5 → 15` (`-1.79/-0.24`) | `7.5 → 6.5 → 6.5` (`1.96/-1.33`) | `0/0` | **`640.2`** |
+| **`C09` (`CT6`)** | `full_arch` | `9.5 → 6.5 → 7` (`-0.35/0.52`) | `8 → 8 → 8.5` (`3.7/-0.31`) | `0/0` | `626.7` |
+| **`C04` (`CT7`)** | `full_arch` | `8.5 → 7.5 → 7.5` (`-0.62/0.06`) | `9.5 → 14 → 9` (`4.01/0.59`) | `0/0` | `623.0` |
+| **`C07` (`CT8`)** | `full_arch` | `9.5 → 7 → 9` (`-1.87/0.53`) | `9.5 → 11.5 → 11` (`3.34/0.19`) | `0/0` | `630.4` |
+| **`C03` (`CT9`)** | `hemi_right` | `8.5 → 7 → 7.5` (`-1.32/0.75`) | `9.5 → 14 → 13.5` (`2.32/-0.94`) | `0/0` | `534.8` |
+| **`C06` (`CT10`)** | `full_arch` | `5 → 4 → 4.5` (`-1.4/1.33`) | `6.5 → 5.5 → 5.5` (`1.97/-0.34`) | `0/0` | `638.0` |
+
+- **✅ Вердикт слепого врача (`ACCEPT_V11_3G`, `5bee5254`, без JSON!):** **`19/20 PASS`**, **`1/20 BORDERLINE` (`C07 max 6.5/10`, сдвиг `+7.0 → +9.0 мм` к дну пазухи)**, **`0/20 FAIL`**! Ключевые спасения: `C04 mand 5.5→9.5`, `C08 mand 6.5→9.0`, `C05 max 5.0→8.5`, `C10 max 6.5→9.0` (подтверждены ретинированные `#18/#28`, не пазухи!).
+- **🟡 Следующий шаг:** запущен **`Wave P4` prod-порт** в `packages/shared/src/radiology/`.
+- **⛔ `DeepSeek 4.1` (AgentRouter):** **СТРОГО ЗАЛОЧЕН** до прохождения `BOTH flash AND flash_lite` (`>=95% P0`, `0` дисквалификаторов, `2` независимых слепых прогона подряд)!
