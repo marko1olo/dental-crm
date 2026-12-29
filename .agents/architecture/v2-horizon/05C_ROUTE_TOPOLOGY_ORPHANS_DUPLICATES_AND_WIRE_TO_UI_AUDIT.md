@@ -1,6 +1,11 @@
 # 🕸️ Том 05C — Топология Маршрутов, Живой `--live` Аудит Fastify, Сироты (`665 → 0`), Динамические `fetch(url)` (`314 → 14`), Клиентские Дубли (`231`) и `Wire to UI` (`H-57` / `MINE-44`)
 
-> **Срез `2026-12-29 21:00Z` (`HEAD = 2d89e376a4` — `Batch32` + `Batch37 f57bc3ca`):**
+> **Срез `2026-12-29 22:18Z` (`HEAD = d7f513ded5` — `Batch45 7082c489` + `Batch33` + `Batch32` + `Batch37`):**
+> - **🔴 2FP `BotOnboardingWizard` (подтверждено `Batch45 7082c489`):** `useBotOnboardingState.ts:250,377,453` — **единственный UI-вызывающий** для `GET/POST /api/bots/configs` и `POST /api/telegram/bot/verify` в `apps/web/src` (до сноса переподключить или 2FP-удалить маршруты вместе!).
+> - **🔴 Утечка маршрута (`Batch45` → `Batch47`):** `GET /api/finance/reconciliation/integrity` (`financialPnl.ts:620-628`) требует только `analytics.read` (`curator`/`marketer` видят кассы!); в `routes/cashbox/` `0` `isSoloDoctor` гардов для `doctor` с `finance.write` (`POST /api/cashbox/shift/open`, `/close`, `/refund`, `POST /api/expenses`).
+> - **✅ `d7f513ded5` (`Batch33`):** `POST /api/surgery/protocols` сохраняет протокол с `0` счетов на Дне 1 без прайса (`unresolvedServices`, `overridePriceKopecks`).
+>
+> **Предыдущий срез `2026-12-29 21:00Z` (`HEAD = 2d89e376a4` — `Batch32` + `Batch37 f57bc3ca`):**
 > - **✅ `#egisz-certificates` — `[ПРОВЕРЕНО: ЧИСТО]` (`Batch37 f57bc3ca`, перепроверено по диску):** смонтирован в `packages/shared/src/navigation/workspaceRoutes.ts:130` (`kind: "egisz_certificates"`), `apps/web/src/router/routeResolver.ts:647,650,942`, `DocumentHeaderSection.tsx:128,219`, `MobileDocumentsHeader.tsx:119,125`, `EgiszCertificatesHubModal.tsx:347`.
 > - **🔴 `ROT-ORPHAN-BOT-WIZARD` (2FP-гейт до `git rm`):** `apps/web/src/components/settings/telegram/onboarding/useBotOnboardingState.ts:64-104` содержит фейковый `DEFAULT_LEADS` (`Волкова Екатерина С.`, `+7 (916) ...`); это **единственный UI-вызывающий** для `GET/POST /api/bots/configs` (`:250,453`) и `POST /api/telegram/bot/verify` (`:377`) — перед сносом `BotOnboardingWizard` проверить маршруты!
 > - **✅ Не-REST Electron IPC (`Batch32 2d89e376a4`):** default-on `requireTrustedSender = true` на **87/88 `dente:*` + 5/5 `stt:*`** (`6` хвостов см. `08N`).

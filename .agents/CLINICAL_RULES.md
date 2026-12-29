@@ -1,6 +1,11 @@
 # 🩺 Clinical Rules Engine, EHR & Protocols Highway
 
-> **Срез синхронизации `2026-12-29 20:18Z` (`HEAD = c178900ea1`):**
+> **Срез синхронизации `2026-12-29 22:18Z` (`HEAD = d7f513ded5` — `Batch33` + `Batch34` + `Batch38`):**
+> - **✅ `d7f513ded5` (`Batch33`, `21` ф., `+1182/-258`, `101/101 + 33/33 ×2`, `10/10 mut`):** `POST /api/surgery/protocols` сохраняет протокол с `0` счетов на Дне 1 без прайса (`8e`), `overridePriceKopecks` вкл. `0n`, `unresolvedServices`, раздельный `_demoCatalogCache`/`_prodCatalogCache` в `implantFixtureDrillCatalog.ts`. **Хвосты (`Batch46`):** `surgeryHubApi.ts:183` (теряет явный `0 ₽`), `installationBillingAndOdontogram.ts:114` (`0n` счёт на Дне 1), `VisitSurgeryProtocolTab.tsx:140` (`?? 0`).
+> - **✅ `0cb698353b` (`Batch34`):** `33` API + `31` Web → **`34` SSOT услуги `@dental/shared`** (`baselinePricelistCatalog.ts`), `0` дублей в `50` пресетах; хвост `therapyPresets.ts:258-262` (`A16.07.002.005` IV vs V класс), `order804n.ts:241,313` vs `prostheticsFixedCatalog.ts:39-40`.
+> - **✅ `8c35109495` (`Batch38`):** `AlignerCaseTracker` (честный День 1), `createDefaultOrthoProtocolState` (без предзаполненных `overjetMm`/`overbitePercent`, `issuedSetsCount: 0`), `ё` в ортодонтии.
+>
+> **Предыдущий срез синхронизации `2026-12-29 20:18Z` (`HEAD = c178900ea1`):**
 > - **✅ `d7ee8a825a` (`Batch20`):** `stripBundleTitlePrefix` / `formatBundleAddedNotice` (`cbctPresets.ts`, `bundleRegistry.ts`, `StudioClinicalBundlesTab.tsx`, `useStudioPlanLifecycle.ts`), полный `seriesInstanceUid` (`dicomLabels.ts`, `DicomSeriesLabPanel.tsx`). *(Хвосты: `10` `"Пакет: ..."` в `packages/shared/src/clinical/bundles/`, `Estelite` в `endoClinicalIntegrationBridge.ts:264`, Day-1 цены `StudioClinicalBundlesTab.tsx:299,324`.)*
 > - **✅ `2ef7c116ca` (`Batch23`) + `47fc187ccb` (`Batch25`):** дебренд `safetyEvaluation/` (`procedureSafetyChecker.ts`, `safetyDiaryFormatter.ts`) + `PatientEmergencyIntakeCard.tsx`, `getCachedAdaptiveTissueLevels` SSOT + `computeAutoCameraWindowLevel` flat/NaN/overflow→`null`.
 > - **✅ `9a109cafae` (`Batch22`, `12` ф., `87/87 ×2`, `8/8 mut`):** demo-gate справочных цен `surgeryCatalogData.ts` (`getAnkylosSurgerySpec()`, `getSurgeryImplantSystems()`, `calculateSurgeryFinancials()` → `0/0n` в проде; `brandName` Класс A сохранён), комментарий `31` услуга (`presets/index.ts:75-76`), **`21` правка `несъемн→несъёмн` в `7` файлах** (`dentalLabCatalogData`, `dentalLabWorkflowEngine`, `orthopedicCatalogData`, `autoGenAllOn4`, `treatmentPlanProcedures`, `warrantyPresets`, `treatmentPlanAllOn4`).

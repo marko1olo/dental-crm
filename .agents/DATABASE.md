@@ -30,7 +30,11 @@ This document details the database architecture, migration mechanism, and table 
 
 <!-- DOCS_DRIFT_METRICS: measured_at=2026-12-20 schema_files=105 pg_tables=324 pg_enums=49 columns=5091 ddl_top_sql=31 ddl_archive_sql=302 ddl_total_sql=333 ddl_parsed_tables=325 ddl_max=0348 -->
 
-> **Срез синхронизации БД `2026-12-29 21:00Z` (`HEAD = 2d89e376a4` — сверка `Batch37 f57bc3ca`):**
+> **Срез синхронизации БД `2026-12-29 22:18Z` (`HEAD = d7f513ded5` — `Batch45 7082c489`):**
+> - **`ROT-ROLES-SSOT-6WAY` (`P1`, `Zero-DDL` — `users.role`/`user_invitations.role` = `text NOT NULL`):** подтверждены **6+ расхождений списков ролей**: `aiAndEgisz:91 (16)`, `staffValidation:18 (16)`, `staffTasksEngine:609 (7, конфликт имени StaffRole!)`, `rbacMatrix:31 (12)`, `roleMatrixConstants:17 (13)`, `MatrixRoleId:4 (14)`, `CANONICAL (6)`, `ROLE_PERMISSIONS (18)`, `routeUtils (16)`, `INVITABLE/CREATABLE (14/12)`, `4` словаря русских подписей.
+> - **Опасные утечки (в работе `Batch47`):** `ledgerIntegrityReconciler.ts:199-211` unbounded `SELECT * FROM cash_operations` + `financialPnl.ts:620-628` (`analytics.read`); `ROLE_PERMISSIONS.doctor` (`permissionMatrix.ts:192-212`) выдаёт `finance.write` безусловно (`0` `isSoloDoctor` гардов в `routes/cashbox/`); `chief_doctor` split-brain (`isExecutiveRole=true` vs `roleHasPermission("analytics.pnl")=false`), `NON_EXECUTIVE_ROLES_NO_PNL` без `system_admin`, `staffHelpers.ts:196-198` fail-open `"doctor"`; `ADMIN_ROLES` (`identityTypes.ts:57`) без `senior_admin`. **Снято `[ПРОВЕРЕНО: ЧИСТО]`:** `idbClinicDashboard.ts:209-390`, `escapeLikePattern` (`1` файл), `stripForbiddenAdminSecret` (SSOT), `refundExecutionEngine.ts:59,80`.
+>
+> **Предыдущий срез синхронизации БД `2026-12-29 21:00Z` (`HEAD = 2d89e376a4` — сверка `Batch37 f57bc3ca`):**
 > - **Схема ролей (`auth.ts:160,323`):** `users.role` и `user_invitations.role` = свободный **`text("role").notNull()`** (нет `pgEnum` и нет `CHECK`-ограничения в PG18); валидация держится только в прикладном слое.
 > - **Расхождение нормализаторов:** `system_admin → null` в `normalizeStaffRoleStrict` (`packages/shared/src/security/rbacMatrix.ts:642-708`) vs `"unknown"` в `normalizeStaffRoleToCanonical` (`rbacMatrix.ts:861-924`).
 > - **`totipotencyAndIdempotencyStress.test.ts:119` (`P2`):** синтетический локальный stub Fastify для `idempotencyPlugin` (`0` прод-ссылок).

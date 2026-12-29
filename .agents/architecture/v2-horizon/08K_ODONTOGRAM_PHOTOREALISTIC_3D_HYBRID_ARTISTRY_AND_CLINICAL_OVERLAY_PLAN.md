@@ -1,7 +1,10 @@
 # 🦷 ТОМ 08K — ОДОНТОГРАММА МИРОВОГО КЛАССА: ФОТОРЕАЛИСТИЧНАЯ АНАТОМИЯ + ПОЛНАЯ ПЕРЕКАЛИБРОВКА ВСЕХ КЛИНИЧЕСКИХ СЛОЁВ (КАНАЛЫ, АПЕКСЫ, КАРИЕС, ПЛОМБЫ, ИМПЛАНТАТЫ, КОРОНКИ, ДЕСНА)
 
 > **Эшелон XI — Волны `W57A → W57C` (от мгновенного снятия «голубого пластика» до фотореалистичного 3D-гибрида / переработанных 2.5D-форм со 100% подгонкой всей эндодонтии и патологий)**
-> **Срез синхронизации `2026-12-29` (`HEAD = da0bf17d77`):**
+> **Срез синхронизации `2026-12-29 22:15Z` (`HEAD = 0cb698353b`):**
+> - **✅ `8c35109495` (`Batch38`, `6` ф., `+361/-27`, `26/26+36/36 ×2`, `7/7 mut`):** `AlignerCaseTracker` (`readPositiveStep`, честный День 1 без `|| 1/24/14`), `createDefaultOrthoProtocolState` (убраны предзаполненные `overjetMm`/`overbitePercent`, `issuedSetsCount: 0`), `ё` в `OrthodonticTimeline`/`orthodonticsCatalogData`. **Хвосты `Batch38` (ортодонтия):** `BiteClassificationCard.tsx:64-65` (`overjetMm ?? 2.0`, `overbitePercent ?? 30`), `orthodonticsStudioPersistence.ts:69-76` (`issuedSetsCount > 0 ? ... : 1`, `|| 14`, `|| 24`), `OrthodonticsTabsContent.tsx:549`, `OrthodonticsStudioModal.tsx:360`, `apps/api/src/routes/orthodontics/helpers.ts:88-104` (`currentAligner: 1`, `totalAligners: 24`, `wearDaysPerAligner: 14`, `resolveValidIanaTimeZone(undefined)` `:94`).
+> - **✅ `f954b0633b` (`Batch24`):** `BurnedInAnnotation` предупреждение (`0px` при `"NO"`, без `disabled`) + снос `patientId`/`card` суффикса при anon-экспорте (`141/141 ×2`, `12/12 mut`).
+> - **Предыдущий срез синхронизации `2026-12-29` (`HEAD = da0bf17d77`):**
 > - **Wheeler 2.5D bridge в КЛКТ-сравнении:** ✅ **`e00f0dcc50`** + **`a9fcaa40e2`** (`Batch15`: `CbctCompareWorkspace.tsx` **`994L → 446L`** + `5` модулей, `21/21` testids, сброс `registrationRegion`, очистка `checks` баннера).
 > - **Кросс-секции панорамы `Щ`/`Я`:** ✅ **`7cbdac8ec5`** (`08AA-W1`: `CbctPanoramicCurvePanel` + `5` карточек кросс-секций с анатомическим переворотом `Щ`/`Я` и динамической SVG-линейкой `20 мм`).
 > - **`<OdontogramGlobalSharedDefs>` + `Raster3dToothLayer` standalone `useId()` (`§7.2.5`):** ✅ **`e5e703532f`** (`Batch16`, `apps/web/src/components/odontogram/gate0/hybrid3d/Raster3dToothLayer.tsx:178-180,659-663` + тест двойного маунта/размонтирования `h49P2Odontogram3.test.tsx`: **`32` градиента вместо `384`**, `80/80 ×2`, `7/7 mut`).

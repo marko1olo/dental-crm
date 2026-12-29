@@ -1,7 +1,11 @@
 # 🎨 Web UI Standards, 3-Tier Architecture & Clinical Ergonomics
 
 
-> **Срез `2026-12-29 20:18Z` (`HEAD = c178900ea1` — `Batch20` + `Batch27` + `R4 ACCEPT 9.7/10` + `Batch25`):**
+> **Срез `2026-12-29 22:15Z` (`HEAD = 0cb698353b` — `Batch36` + `Batch38` + `Batch30` + `Batch24` + `Batch34`):**
+> - **✅ `6eabe3c947` (`Batch36`, `41` ф., `+384/-58`, `9/9 ×2`, `5/5 mut`):** в скоупе батча `color: var(--primary-strong)` `1→0`, `var(--primary-hover)` `7/10→0/0`, `var(--primary)` `38/51→4/7`, фикс `mobileRadiology.css` darkroom badge + `mobileLabContact.css` `color-mix`. **Живой скан non-test `apps/web/src` (остаток):** `color: var(--teal)` `224` ф. / `358` хитов (`Batch41` — скоуп `149` ф. / `18` AA fails), `color: var(--primary)` `90/172`, `var(--primary-strong)` `7/8`, `var(--primary-hover)` `11/13`; хвосты: `dentalLabWorkflowExport.ts:222,240,257`, `cabinetThemeOverrides.css:95-125`, `styles/modules/components/button-primitives.css:543-546`, `styles/contrast-fixes.css:208-255`.
+> - **✅ `8c35109495` (`Batch38`):** `FinanceShiftChannelsStrip.tsx:106` (`font-mono` → `font-sans tabular-nums`, убран визуально двойной пробел `"138  платежей"`), `ё` в ортодонтии. **🟡 В работе (`in-flight`):** `Batch35` + `Batch39` ждут `Batch41` (`var(--teal)` CSS).
+>
+> **Предыдущий срез `2026-12-29 20:18Z` (`HEAD = c178900ea1` — `Batch20` + `Batch27` + `R4 ACCEPT 9.7/10` + `Batch25`):**
 > - **✅ `d7ee8a825a` (`Batch20`, `9` ф., `9/9 mut`):** `tab-clinical-bundles` `scrollIntoView`, `stripBundleTitlePrefix`, `WhatsappChannelPanel` `"Параметры каналов"`, полный `seriesInstanceUid` без `...`.
 > - **✅ `cd5f0fd617` (`Batch27`, `30` ф., `5/5 ×2`, `8/8 mut`):** `11`-темный WCAG AA (`sanpin-badge-gov` `3.37→4.57:1` light / `3.76→4.82:1` emerald, `datamatrix-indicator` `3.87→4.82:1`), `staffMessengerContainer.css` (`-6 !important`, `var(--primary-fg)`), `roleOnboardingCatalog.ts:358` без `"12"`, CSS `#1e293b` **`84/127→76/115`**, `color: var(--primary)` в скоупе `Batch27` `63/86→38/51` (весь `apps/web/src` = `88` CSS / `175` хитов; `contrast-fixes.css:307` = `--primary-strong`), `color: var(--teal-dark)` (`1→0` в скоупе Batch27; на диске `5` прод CSS + `1` тест), `ui-purity 1850/1873`.
 > - **✅ `c5c38617d8` (`R4`, `21` ф., `ACCEPT 9.7/10` | `Текст 9.6/10`):** `tourShortcutTruncated:false`, меню `Ещё` (`pointerdown`/`Escape`/фокус/`aria-haspopup="menu"`), `shiftDotToTextGapPx:6`, `MaxChannelPanel` (`"Команда и права"`/`"Параметры каналов"`, `17/17 ×2`, `3/3 mut`; миноры: двойной пробел `"138  платежей"`, повтор MAX, `Прием→Приём`).

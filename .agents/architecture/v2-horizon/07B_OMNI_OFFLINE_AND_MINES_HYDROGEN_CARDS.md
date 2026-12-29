@@ -1,6 +1,6 @@
 # `07B_OMNI_OFFLINE_AND_MINES_HYDROGEN_CARDS.md` — Zero-Guessing Task Cards (`H-65 .. H-77`, Omni-Offline, DI/URL/08K & Эшелон XVII)
 
-> **Синхронизация шапки `2026-12-27` (`HEAD = 63b015aa4e`):** актуальная вершина `DDL 0359 APPLIED`; по актуальному статусу `onDeviceStt` vs `DEFAULT_RELAY_STT_PACKAGES` (`0/13`), `D-08` (`domainStoresBridge.ts` живой мост `82c103c3a6`) и открытым карточкам см. [`00_MASTER_EXECUTION_ORDER.md`](./00_MASTER_EXECUTION_ORDER.md) и [`SYSTEMIC_ROT_RATCHET.md`](../../../SYSTEMIC_ROT_RATCHET.md).
+> **Синхронизация шапки `2026-12-29 22:18Z` (`HEAD = d7f513ded5`):** актуальная вершина **`DDL 0364 APPLIED`** (next free `0365`, прежняя запись `DDL 0359` устарела); по актуальному статусу `onDeviceStt` vs `DEFAULT_RELAY_STT_PACKAGES` (`0/13`), `D-08` (`domainStoresBridge.ts` живой мост `82c103c3a6`) и открытым карточкам см. [`00_MASTER_EXECUTION_ORDER.md`](./00_MASTER_EXECUTION_ORDER.md) и [`SYSTEMIC_ROT_RATCHET.md`](../../../SYSTEMIC_ROT_RATCHET.md).
 > **Анти-коллизия (`MINE-47`, `2026-12-15`):** Исторические номера `H-47..H-52` в этом файле конфликтовали с `07_HYDROGEN_READY_TASK_CARDS.md` (`08P` КТ/Задачи, Одонтограмма 3.0, `MINE-42`, `FE-01`, `S3 proofs`).
 > - Старые `07B H-49` (унификация `indexedDB.open()`) и `07B H-50` (единый HTTPS `:4443` + Local Root CA) **✅ УЖЕ ЗАКРЫТЫ** в `origin/main` как **`H-62`** (`acfec3fdcf`) и **`H-61`** (`fb47388487`) + `H-59` (на диске).
 > - Оставшиеся 4 открытые карточки перенумерованы в канонический диапазон **`H-65 .. H-68`**.

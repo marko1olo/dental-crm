@@ -1,6 +1,11 @@
 # 📱 DENTE MOBILE HUMAN INTERFACE GUIDELINES (iOS / iPadOS) & ANTI-DESKTOP-SQUEEZE MANIFESTO
 
-> **Срез `2026-12-29 19:41Z` (`HEAD = da0bf17d77`):**
+> **Срез `2026-12-29 22:18Z` (`HEAD = d7f513ded5`):**
+> - **🔴 `Batch45` (`7082c489`):** `CopilotStudioHeaderAndTabs.tsx:349` (`denta-interaction-mode-toggle` `hidden md:block` — без моб. альт.); **сняты тревоги `[ПРОВЕРЕНО: ЧИСТО]`:** `TreatmentPlansTab` / `StudioModalHeader` / `VisitHeaderActionsToolbar` (моб. альтернативы есть).
+> - **✅ `6eabe3c947` (`Batch36`, `41` ф., `9/9 ×2`, `5/5 mut`):** фикс `mobileRadiology.css` darkroom badge + `mobileLabContact.css` `color-mix`, проход 11-темных AA токенов вместо `color: var(--primary/--primary-strong/--primary-hover)` (хвост `color: var(--teal)` `224/358` non-test `apps/web/src`, в работе `Batch41`).
+> - **✅ `8c35109495` (`Batch38`) + `6649db3086` (`Batch30`):** `AlignerCaseTracker` (честный День 1) + `FinanceShiftChannelsStrip.tsx:106` (`font-sans tabular-nums`); `useDashboardLoaderLogic` (`attemptedOrgKeyRef` org-switch без retry-шторма).
+>
+> **Предыдущий срез `2026-12-29 19:41Z` (`HEAD = da0bf17d77`):**
 > - **✅ `bcf2b9c2fb` (`Batch14`, `59` ф.):** `34` CSS + `7` TSX модалки/шторки ограничены `<=88dvh` (`flex min-h-0/shrink-0`), `sanitizeTelHref` в `ChairsidePatientQuickBar.tsx:79`, скрыт фейковый `+7800` (`BookingSlotsErrorFallback.tsx`).
 > - **✅ `cc96b2a667` (`Batch13`):** `44px` тач-цели кнопок дублей (`PatientPotentialDuplicatesList.tsx`), снят дубль «Закрыть» (`DocumentAuditModalFooter.tsx`), `inputMode="decimal"` (`MaterialBomsQuantityGroup.tsx`), TS-гарды `sanitizeTelHref` (`ScheduleMobileGridMode.tsx`, `GridAppointmentPatientActions.tsx`).
 > - **✅ `da0bf17d77` (`Batch18`):** `10` WCAG AA alpha падений → `0` в `6` тёмных темах (`01-tokens.css`, `emerald`, сохранён `--primary + #fff`), `checkoutFiscalFeedback.css`/`list-redesign.css`/`cards-chips.css`. *Остаток (`Batch27` берёт первые `20`):* `sanpin` `3.37/3.76:1`, `color: var(--primary/--teal-dark)` (`40+/27` ф.), `27+` `#1e293b` fallback.

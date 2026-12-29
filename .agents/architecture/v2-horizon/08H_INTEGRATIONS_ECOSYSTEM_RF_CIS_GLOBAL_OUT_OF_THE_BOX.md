@@ -1,6 +1,9 @@
 # 🔌 Том 08H — Библия Интеграций «Из Коробки»: РФ + СНГ + Мир (6 Универсальных Адаптерных Шин + Волны `W49–W52`)
 
-> **Срез `2026-12-29` (`HEAD = 2da1607bd0`, Batch 10: `49657c08fe` + `743b2c0786` + `b1f49443f6` + `ca40026d48` + `ffc0a91cc7` + `2da1607bd0`):**
+> **Срез `2026-12-29 22:18Z` (`HEAD = d7f513ded5` — `Batch24` + `Batch38` + `Batch10`):**
+> - **✅ `f954b0633b` (`Batch24`, `141/141 ×2`, `12/12 mut`):** честный WA бренд, EGISZ `DRAFT-PREVIEW`, `OneC` test sync; **✅ `8c35109495` (`Batch38`):** `useMaxSettings.ts:106` (убран повтор `"MAX"`). **Открытые хвосты:** `apps/api/src/routes/max.ts:429` (повтор `"MAX"`), `apps/web/src/store/telephonyModules/telephonyMessagingEngine.ts:24,55,58` (`"клинике DENTE"`, `"DENTE"`, `"https://dente.ru/book"`).
+>
+> **Предыдущий срез `2026-12-29` (`HEAD = 2da1607bd0`, Batch 10: `49657c08fe` + `743b2c0786` + `b1f49443f6` + `ca40026d48` + `ffc0a91cc7` + `2da1607bd0`):**
 > - **✅ `b1f49443f6` + `ffc0a91cc7` + `2da1607bd0`:** `escapeHtml` в 8 bot/TG-сервисах, `PriceFaqPlugin` (intent/discount/Day1), живые цены PG18 804н в TG triage + `ORDER BY` в `pickExactServiceByCodes`, SSOT `resolveTelegramClinicLabel`, снос `DENTE:` в 8 TG-модулях, `MAX Мессенджер` (`channelOverview.ts`; `BotOnboardingWizard`/`BotTokenStep` = `0` прод-вызывающих!). **Открыто:** `FaqZeroTokenResolver.ts:375-391`, `PriceFaqPlugin` без `clinicServicePriceOverrides`, `TelegramVoiceIntakeService.ts` (`588L`/`627L`).
 >
 > **Предыдущий срез `2026-12-29` (`HEAD = ccb6a03272`, Batch 8: `7a1a1fe36b` + `bdc04628d0` + `59b53248f0` + `79999bd408`):**
