@@ -16,7 +16,7 @@
  */
 
 import type React from "react";
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { Check } from "lucide-react";
 import { operatorReadableErrorDetail } from "./AppHelpers";
 import { showToast } from "./components/GlobalToast";
@@ -29,6 +29,7 @@ import {
 import { clientLogger } from "./utils/logger";
 import { useAppLogicContext } from "./contexts/AppLogicContext";
 import { actionFailureToast, requestFailureCause } from "./lib/panelStateText";
+import { readDenteClinicToken, readDenteStaffToken } from "./lib/safeLocalStorage";
 import { logger } from "./utils/logger";
 
 const SOMATIC_NORM_DRAFT: VisitNoteDraftResult = {
@@ -147,6 +148,10 @@ export const VisitNoteDraftPanel: React.FC<VisitNoteDraftPanelProps> = ({
 }) => {
 	const appLogic = useAppLogicContext();
 	const auth = appLogic?.auth;
+	const authRef = useRef(auth);
+	authRef.current = auth;
+	const staffToken = readDenteStaffToken();
+	const clinicToken = readDenteClinicToken();
 
 	const [transcript, setTranscript] = useState(initialTranscript ?? "");
 	const [specialty, setSpecialty] = useState<Specialty>("universal");
@@ -178,10 +183,11 @@ export const VisitNoteDraftPanel: React.FC<VisitNoteDraftPanelProps> = ({
 		setBusy(true);
 		setError(null);
 		try {
+			const currentAuth = authRef.current;
 			const headers =
-				auth && typeof auth.denteClinicalReadHeaders === "function"
+				currentAuth && typeof currentAuth.denteClinicalReadHeaders === "function"
 					? {
-							...auth.denteClinicalReadHeaders(),
+							...currentAuth.denteClinicalReadHeaders(),
 							"Content-Type": "application/json",
 						}
 					: { "Content-Type": "application/json" };
@@ -248,7 +254,7 @@ export const VisitNoteDraftPanel: React.FC<VisitNoteDraftPanelProps> = ({
 		} finally {
 			setBusy(false);
 		}
-	}, [auth, patientId, specialty, transcript]);
+	}, [patientId, specialty, transcript, staffToken, clinicToken]);
 
 	const applyDraft = useCallback(() => {
 		if (!draft) return;

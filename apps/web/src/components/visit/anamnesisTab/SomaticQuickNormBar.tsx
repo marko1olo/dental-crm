@@ -84,11 +84,11 @@ export const SomaticQuickNormBar: React.FC<SomaticQuickNormBarProps> = ({
 						onClick={openTemplates}
 						className="anamnesis-top-btn anamnesis-top-btn--teal"
 						data-testid="btn-open-stomt-templates-anamnesis"
-						title="Открыть каталог клинических шаблонов (Терапия, Ортопедия, Хирургия, Имплантология, Пародонтология)"
+						title="Открыть каталог клинических шаблонов (терапия, ортопедия, хирургия, имплантология, пародонтология)"
 						data-catalog-source="Клинические шаблоны DENTE"
 						leftIcon={<Sparkles className="w-3.5 h-3.5 shrink-0 text-teal-600 dark:text-teal-400" />}
 					>
-						<span>Клинические шаблоны (448)</span>
+						<span>Шаблоны (448)</span>
 					</DenteButton>
 
 					<DenteButton
@@ -105,7 +105,7 @@ export const SomaticQuickNormBar: React.FC<SomaticQuickNormBarProps> = ({
 						}
 						leftIcon={<ShieldCheck className="w-4 h-4 shrink-0" />}
 					>
-						<span>Соматически здоров / Норма</span>
+						<span>Норма</span>
 					</DenteButton>
 
 					<DenteButton

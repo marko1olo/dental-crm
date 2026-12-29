@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useMemo } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import type {
 	LocalBridgeReadinessResponse,
 	LocalBridgeUsePlansResponse,
 } from "@dental/shared";
 import { useAppStore } from "../../store/appStore";
 import { getErrorStatus, isPlainRecord, unwrapApiEnvelope } from "../../lib/apiResponseHandler";
+import { readDenteClinicToken, readDenteStaffToken } from "../../lib/safeLocalStorage";
 
 function isPersistenceIntegrityPayload(
 	value: unknown,
@@ -134,6 +135,10 @@ export function useOfflineSyncLogic({
 	auth,
 	setError,
 }: UseOfflineSyncLogicProps): OfflineSyncLogicSlice {
+		const authRef = useRef(auth);
+		authRef.current = auth;
+		const staffToken = readDenteStaffToken();
+		const clinicToken = readDenteClinicToken();
 		const {
 			isOnline,
 			setIsOnline: setRealtimeIsOnline,
@@ -204,10 +209,11 @@ export function useOfflineSyncLogic({
 			options: { silent?: boolean } = {},
 		) {
 			try {
+				const currentAuth = authRef.current;
 				const response = await fetchWithTimeout("/api/system/persistence/verify", {
 					cache: "no-store",
-					headers: auth?.denteClinicalReadHeaders
-						? auth.denteClinicalReadHeaders({})
+					headers: currentAuth?.denteClinicalReadHeaders
+						? currentAuth.denteClinicalReadHeaders({})
 						: {},
 				});
 				if (!response.ok)
@@ -242,16 +248,17 @@ export function useOfflineSyncLogic({
 				}
 			}
 		},
-		[auth, setError, setPersistenceIntegrity, setPersistenceHealth],
+		[staffToken, clinicToken, setError, setPersistenceIntegrity, setPersistenceHealth],
 	);
 
 	const loadPersistenceIntegrity = useCallback(
 		async function loadPersistenceIntegrity(options: { silent?: boolean } = {}) {
 			try {
+				const currentAuth = authRef.current;
 				const response = await fetchWithTimeout("/api/system/persistence/verify", {
 					cache: "no-store",
-					headers: auth?.denteClinicalReadHeaders
-						? auth.denteClinicalReadHeaders()
+					headers: currentAuth?.denteClinicalReadHeaders
+						? currentAuth.denteClinicalReadHeaders()
 						: {},
 				});
 				if (!response.ok)
@@ -286,7 +293,7 @@ export function useOfflineSyncLogic({
 				}
 			}
 		},
-		[auth, setError, setPersistenceIntegrity, setPersistenceHealth],
+		[staffToken, clinicToken, setError, setPersistenceIntegrity, setPersistenceHealth],
 	);
 
 	const downloadPersistenceExport = useCallback(async function downloadPersistenceExport() {
@@ -296,10 +303,11 @@ export function useOfflineSyncLogic({
 		}
 		setIsPersistenceExporting(true);
 		try {
+			const currentAuth = authRef.current;
 			const response = await fetchWithTimeout("/api/system/persistence/export", {
 				cache: "no-store",
-				headers: auth?.denteClinicalReadHeaders
-					? auth.denteClinicalReadHeaders()
+				headers: currentAuth?.denteClinicalReadHeaders
+					? currentAuth.denteClinicalReadHeaders()
 					: {},
 			});
 			if (!response.ok)
@@ -342,7 +350,7 @@ export function useOfflineSyncLogic({
 		} finally {
 			setIsPersistenceExporting(false);
 		}
-	}, [auth, loadPersistenceIntegrity, setError, setIsPersistenceExporting]);
+	}, [staffToken, clinicToken, loadPersistenceIntegrity, setError, setIsPersistenceExporting]);
 
 	const refreshBrowserContinuity = useCallback(
 		async function refreshBrowserContinuity(
@@ -374,10 +382,11 @@ export function useOfflineSyncLogic({
 	const loadLocalBridgeUsePlans = useCallback(
 		async function loadLocalBridgeUsePlans(options: { silent?: boolean } = {}) {
 			try {
+				const currentAuth = authRef.current;
 				const response = await fetchWithTimeout("/api/system/local-bridges/use-plans", {
 					cache: "no-store",
-					headers: auth?.denteClinicalReadHeaders
-						? auth.denteClinicalReadHeaders()
+					headers: currentAuth?.denteClinicalReadHeaders
+						? currentAuth.denteClinicalReadHeaders()
 						: {},
 				});
 				if (!response.ok)
@@ -412,7 +421,7 @@ export function useOfflineSyncLogic({
 				}
 			}
 		},
-		[auth, setLocalBridgeUsePlans, setLocalBridgeReadiness, setError],
+		[staffToken, clinicToken, setLocalBridgeUsePlans, setLocalBridgeReadiness, setError],
 	);
 
 	const requestBrowserStoragePersistence = useCallback(async function requestBrowserStoragePersistence() {

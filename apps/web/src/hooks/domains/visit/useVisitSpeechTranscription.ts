@@ -4,6 +4,7 @@ import { loadPendingSpeechChunks, operatorReadableErrorDetail, operatorWorkflowF
 import { showToast } from "../../../components/GlobalToast";
 import { HttpResponseError, isPlainRecord } from "../../../lib/apiResponseHandler";
 import { actionFailureToast } from "../../../lib/panelStateText";
+import { readDenteClinicToken, readDenteStaffToken } from "../../../lib/safeLocalStorage";
 import { postSpeechTranscribeChunkRaw } from "../../../services/voice/offlineQueue/offlineQueueNetworkSync";
 import { useAppStore } from "../../../store/appStore";
 import { useVisitStore } from "../../../store/visitStore";
@@ -18,11 +19,15 @@ export function useVisitSpeechTranscription({
 }: UseVisitSpeechTranscriptionParams) {
 	const { setTranscript, visitDraftUserEditedRef } = useVisitStore(useShallow((s) => ({ setTranscript: s.setTranscript, visitDraftUserEditedRef: s.visitDraftUserEditedRef })));
 	const { speechGatewayStatus, setSpeechStatusNote } = useAppStore(useShallow((s) => ({ speechGatewayStatus: s.speechGatewayStatus, setSpeechStatusNote: s.setSpeechStatusNote })));
+	const authRef = useRef(auth);
+	authRef.current = auth;
+	const staffToken = readDenteStaffToken();
+	const clinicToken = readDenteClinicToken();
 	const speechUploadPromisesRef = useRef<Set<Promise<void>>>(new Set());
 
 	const submitSpeechChunk = useCallback(async (input: SpeechChunkUploadInput): Promise<SpeechTranscriptionResponse> => {
 		const res = await postSpeechTranscribeChunkRaw(JSON.stringify(input), {
-			headers: auth.denteClinicalMutationHeaders(),
+			headers: authRef.current.denteClinicalMutationHeaders(),
 		});
 		if (!res.ok) {
 			let rawDetail: string | null = null;
@@ -52,7 +57,7 @@ export function useVisitSpeechTranscription({
 			);
 		}
 		return payload;
-	}, [auth.denteClinicalMutationHeaders]);
+	}, [staffToken, clinicToken]);
 
 	const assembleSpeechRecording = useCallback(async (recordingId: string, options: { silent?: boolean } = {}) => {
 		try {
@@ -60,7 +65,7 @@ export function useVisitSpeechTranscription({
 			if (dashboard?.activeVisit?.id) params.set("visitId", dashboard.activeVisit.id);
 			if (dashboard?.activeVisit?.patientId) params.set("patientId", dashboard.activeVisit.patientId);
 			const url = `/api/speech/recordings/${encodeURIComponent(recordingId)}/assemble${params.toString() ? `?${params.toString()}` : ""}`;
-			const res = await fetchWithHandling(url, { cache: "no-store", headers: auth.denteClinicalReadHeaders() });
+			const res = await fetchWithHandling(url, { cache: "no-store", headers: authRef.current.denteClinicalReadHeaders() });
 			if (!res.ok) throw new Error(await responseErrorMessage(res, "Запись распознавания не собрана"));
 			const assembly = (await res.json()) as SpeechRecordingAssembly;
 			const text = assembly.transcript.trim();
@@ -84,7 +89,7 @@ export function useVisitSpeechTranscription({
 			}
 			return null;
 		}
-	}, [auth.denteClinicalReadHeaders, dashboard?.activeVisit?.id, dashboard?.activeVisit?.patientId, loadSpeechRecordingRecovery, setError, setSpeechStatusNote, setTranscript, visitDraftUserEditedRef]);
+	}, [staffToken, clinicToken, dashboard?.activeVisit?.id, dashboard?.activeVisit?.patientId, loadSpeechRecordingRecovery, setError, setSpeechStatusNote, setTranscript, visitDraftUserEditedRef]);
 
 	const trackSpeechUpload = useCallback((upload: Promise<void>) => {
 		speechUploadPromisesRef.current.add(upload);

@@ -242,9 +242,15 @@ export const CbctMprGridWorkspaceRenderer: React.FC<CbctMprViewportsGridProps> =
 		implantAxisProControls: props.implantAxisProControls,
 	};
 
+	const workspaceIdentityKey =
+		`${props.patientId ?? ""}:${props.studyId ?? ""}:${volume?.id ?? ""}` === "::"
+			? "anon"
+			: `${props.patientId ?? ""}:${props.studyId ?? ""}`;
+
 	if (studioMode === "panoramic") {
 		return (
 			<PanoramicWorkspace
+				key={workspaceIdentityKey}
 				{...commonProps}
 				onChangeWindowWidth={props.onChangeWindowWidth}
 				onChangeWindowLevel={props.onChangeWindowLevel}
@@ -272,6 +278,7 @@ export const CbctMprGridWorkspaceRenderer: React.FC<CbctMprViewportsGridProps> =
 	if (studioMode === "trg") {
 		return (
 			<CbctTrgFromCtWorkspace
+				key={workspaceIdentityKey}
 				volume={volume}
 				patientDisplayName={patientDisplayName}
 				patientId={props.patientId}
@@ -282,6 +289,7 @@ export const CbctMprGridWorkspaceRenderer: React.FC<CbctMprViewportsGridProps> =
 	if (studioMode === "tmj") {
 		return (
 			<CbctTmjWorkspace
+				key={workspaceIdentityKey}
 				volume={volume}
 				windowWidth={windowWidth}
 				windowLevel={windowLevel}
@@ -292,6 +300,7 @@ export const CbctMprGridWorkspaceRenderer: React.FC<CbctMprViewportsGridProps> =
 	if (studioMode === "compare") {
 		return (
 			<CbctCompareWorkspace
+				key={workspaceIdentityKey}
 				beforeVolume={volume}
 				patientId={props.patientId ?? null}
 				patientDisplayName={patientDisplayName}
@@ -302,7 +311,7 @@ export const CbctMprGridWorkspaceRenderer: React.FC<CbctMprViewportsGridProps> =
 			/>
 		);
 	}
-	if (studioMode === "endo") return <EndoWorkspace {...commonProps} activeToothFdi={props.activeToothFdi} />;
-	if (studioMode === "implant") return <ImplantWorkspace {...commonProps} />;
-	return <MprQuadWorkspace {...commonProps} viewLayout={viewLayout} />;
+	if (studioMode === "endo") return <EndoWorkspace key={workspaceIdentityKey} {...commonProps} activeToothFdi={props.activeToothFdi} />;
+	if (studioMode === "implant") return <ImplantWorkspace key={workspaceIdentityKey} {...commonProps} />;
+	return <MprQuadWorkspace key={workspaceIdentityKey} {...commonProps} viewLayout={viewLayout} />;
 };

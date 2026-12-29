@@ -75,7 +75,10 @@ export const DenteTextarea = React.forwardRef<HTMLTextAreaElement, DenteTextarea
 			});
 		};
 
-		const wrapperWidthClass = hasExplicitBaseWidth(containerClassName) ? "" : "w-full";
+		const wrapperWidthClass =
+			hasExplicitBaseWidth(containerClassName) || hasExplicitBaseWidth(className)
+				? ""
+				: "w-full";
 
 		return (
 			<div className={`flex flex-col gap-1.5 min-w-0 ${wrapperWidthClass} ${containerClassName}`.replace(/\s+/g, " ").trim()}>

@@ -21,9 +21,7 @@ export function useDicomPreviewLifecycle(
 	>({});
 
 	const authRef = useRef(auth);
-	useEffect(() => {
-		authRef.current = auth;
-	}, [auth]);
+	authRef.current = auth;
 
 	useEffect(() => {
 		if (typeof window === "undefined") return undefined;
