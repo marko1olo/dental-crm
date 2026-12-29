@@ -74,7 +74,7 @@ export const VisitSurgeryExtractionBar: React.FC<VisitSurgeryExtractionBarProps>
 						onClick={state.handleApplyUncomplicatedNorm}
 						className="max-md:min-h-[44px]"
 						data-testid="btn-uncomplicated-extraction-norm"
-						title="Физиологическая норма: лунка ушита, Альвожил, гемостаз полный"
+						title="Физиологическая норма: лунка ушита, антисептическая альвеолярная повязка, гемостаз полный"
 						leftIcon={<Zap className="w-3.5 h-3.5 text-amber-300 shrink-0" />}
 					>
 						<span>Протокол без осложнений: лунка ушита, гемостаз полный</span>

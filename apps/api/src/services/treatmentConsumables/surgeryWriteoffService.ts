@@ -3,6 +3,9 @@
  * Decomposed in accordance with Mandate 8b (<= 120 lines SSOT).
  */
 
+import { isValidUuid } from "@dental/shared";
+import { and, eq } from "drizzle-orm";
+import { appointments, chairs, visits } from "../../db/schema.js";
 import type { DbExecutor } from "./types.js";
 import { readClinicMaterialStack } from "../settings/clinicMaterialStackService.js";
 import { executeUnifiedStockDeduction } from "./unifiedStockDeductionEngine.js";
@@ -10,6 +13,38 @@ import {
 	buildSurgeryMaterials,
 	type BuildSurgeryMaterialsOptions,
 } from "./surgeryWriteoff/surgeryMaterialBuilder.js";
+
+/**
+ * Resolves the real branch clinicId from a visit via `visits -> appointments -> chairs.clinicId`
+ * strictly within `organizationId`. Returns `null` when visit/appointment/chair is absent.
+ */
+export async function resolveVisitBranchClinicId(
+	tx: DbExecutor,
+	organizationId: string,
+	visitId: string | null | undefined,
+): Promise<string | null> {
+	if (typeof visitId !== "string" || !isValidUuid(visitId)) return null;
+	const [row] = await tx
+		.select({ clinicId: chairs.clinicId })
+		.from(visits)
+		.leftJoin(
+			appointments,
+			and(
+				eq(appointments.id, visits.appointmentId),
+				eq(appointments.organizationId, organizationId),
+			),
+		)
+		.leftJoin(
+			chairs,
+			and(
+				eq(chairs.id, appointments.chairId),
+				eq(chairs.organizationId, organizationId),
+			),
+		)
+		.where(and(eq(visits.id, visitId), eq(visits.organizationId, organizationId)))
+		.limit(1);
+	return row?.clinicId ?? null;
+}
 
 export interface QuickWriteoffSurgeryParams extends BuildSurgeryMaterialsOptions {
 	organizationId: string;

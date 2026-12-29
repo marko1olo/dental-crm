@@ -150,6 +150,65 @@ function isTerminalConfirmedState(state: string): boolean {
 	return state === "FISCAL_CONFIRMED" || state === "SELF_CORRECTION_ISSUED";
 }
 
+export type FiscalSagaErrorContext = "send_receipt" | "probe_receipt" | "correction_receipt";
+
+function classifyFiscalTransportError(err: unknown): "timeout" | "connection" | "other" {
+	const name = err instanceof Error ? err.name : "";
+	const raw = err instanceof Error ? err.message : String(err);
+	const lower = raw.toLowerCase();
+
+	if (
+		name === "AbortError" ||
+		name === "TimeoutError" ||
+		/abort|timeout|timed out|etimedout/i.test(lower)
+	) {
+		return "timeout";
+	}
+	if (
+		/econnrefused|ehostunreach|enetunreach|enotfound|econnreset|socket hang up|fetch failed/i.test(
+			lower,
+		)
+	) {
+		return "connection";
+	}
+	return "other";
+}
+
+export function mapFiscalTransportErrorToRussian(
+	err: unknown,
+	context: FiscalSagaErrorContext,
+): string {
+	const kind = classifyFiscalTransportError(err);
+
+	if (context === "send_receipt") {
+		if (kind === "timeout") {
+			return "Касса не успела ответить вовремя — статус чека неизвестен. Не отправляйте чек повторно: сначала проверьте его в фискальном накопителе.";
+		}
+		if (kind === "connection") {
+			return "Не удалось связаться с кассой при отправке чека — статус операции неизвестен. Проверьте питание и сеть, затем выполните проверку по накопителю.";
+		}
+		return "Сбой обмена с кассой при отправке чека — статус операции неизвестен. Не пробивайте чек повторно до проверки по накопителю.";
+	}
+
+	if (context === "probe_receipt") {
+		if (kind === "timeout") {
+			return "Касса не успела ответить на проверку чека. Подождите несколько секунд и повторите проверку.";
+		}
+		if (kind === "connection") {
+			return "Нет связи с кассой при проверке статуса чека. Проверьте питание и сеть, затем повторите запрос.";
+		}
+		return "Не удалось получить статус чека с кассы. Повторите проверку чуть позже или сверьте документ на аппарате.";
+	}
+
+	if (kind === "timeout") {
+		return "Касса не успела ответить при отправке чека коррекции — проверьте его статус в накопителе перед повтором.";
+	}
+	if (kind === "connection") {
+		return "Нет связи с кассой при отправке чека коррекции. Проверьте питание и сеть, затем сверьте статус по накопителю.";
+	}
+	return "Сбой обмена с кассой при отправке чека коррекции. Сверьте статус документа на аппарате перед повтором.";
+}
+
 /**
  * 3-Phase PaymentFiscalSaga eliminating phantom receipts and long-held DB locks:
  * Phase 1 (short write TX): advisory lock + reserve saga + write line allocations
@@ -342,10 +401,11 @@ export async function executePaymentFiscalSaga(
 		);
 		sendResult = {
 			status: "unknown_timeout",
-			errorCode: err instanceof Error && err.name === "AbortError"
-				? "KKT_ABORT_TIMEOUT"
-				: "KKT_TRANSPORT_AMBIGUOUS",
-			errorMessage: err instanceof Error ? err.message : String(err),
+			errorCode:
+				classifyFiscalTransportError(err) === "timeout"
+					? "KKT_ABORT_TIMEOUT"
+					: "KKT_TRANSPORT_AMBIGUOUS",
+			errorMessage: mapFiscalTransportErrorToRussian(err, "send_receipt"),
 		};
 	} finally {
 		clearTimeout(timer);
@@ -523,7 +583,7 @@ export async function probeUnknownFiscalSaga(params: {
 			);
 			probeOutcome = {
 				outcome: "still_pending_ambiguous",
-				errorMessage: err instanceof Error ? err.message : String(err),
+				errorMessage: mapFiscalTransportErrorToRussian(err, "probe_receipt"),
 			};
 		} finally {
 			clearTimeout(timer);
@@ -682,8 +742,11 @@ export async function issueCorrectionReceiptForSaga(params: {
 		);
 		sendResult = {
 			status: "unknown_timeout",
-			errorCode: "CORRECTION_TIMEOUT",
-			errorMessage: err instanceof Error ? err.message : String(err),
+			errorCode:
+				classifyFiscalTransportError(err) === "timeout"
+					? "CORRECTION_TIMEOUT"
+					: "CORRECTION_TRANSPORT_ERROR",
+			errorMessage: mapFiscalTransportErrorToRussian(err, "correction_receipt"),
 		};
 	} finally {
 		clearTimeout(timer);

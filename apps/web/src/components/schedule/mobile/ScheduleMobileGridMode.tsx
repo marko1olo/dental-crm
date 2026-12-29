@@ -1,6 +1,6 @@
 import React from "react";
 import { Armchair, ChevronRight, CreditCard, Phone, Plus, Stethoscope, User, UserCheck } from "lucide-react";
-import type { Appointment, Dashboard } from "@dental/shared";
+import { sanitizeTelHref, type Appointment, type Dashboard } from "@dental/shared";
 import { emitClinicEvent } from "../../../lib/clinicEventBus";
 import { playIntercomChime } from "../../../lib/intercomSound";
 import { usePatientStore } from "../../../store/patientStore";
@@ -168,6 +168,8 @@ export const ScheduleMobileGridMode: React.FC<ScheduleMobileGridModeProps> = ({
 										const patObj = a.patientId
 											? dashboard?.patients?.find((p) => p.id === a.patientId)
 											: undefined;
+										const patPhone = typeof patObj?.phone === "string" ? patObj.phone : null;
+										const patTelHref = sanitizeTelHref(patPhone);
 										const quickAction = getCanonicalScheduleQuickAction(a.status, true);
 										return (
 											<div
@@ -221,12 +223,12 @@ export const ScheduleMobileGridMode: React.FC<ScheduleMobileGridModeProps> = ({
 														) : null}
 													</div>
 													<div className="flex items-center gap-1.5 shrink-0">
-														{patObj?.phone ? (
+														{patTelHref && patPhone ? (
 															<a
-																href={`tel:${patObj.phone.replace(/[^\d+]/g, "")}`}
+																href={patTelHref}
 																onClick={(e) => e.stopPropagation()}
 																className="min-h-[44px] min-w-[44px] w-11 h-11 shrink-0 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] text-[var(--ink)] flex items-center justify-center hover:bg-[var(--paper-hover)] active:scale-95 transition-all"
-																title={`Позвонить пациенту: ${patObj.phone}`}
+																title={`Позвонить пациенту: ${patPhone}`}
 																aria-label={`Позвонить пациенту ${formattedPatName}`}
 															>
 																<Phone size={15} className="text-[var(--teal,#0d9488)]" />

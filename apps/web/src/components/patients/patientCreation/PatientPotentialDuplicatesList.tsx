@@ -94,7 +94,7 @@ export function PatientPotentialDuplicatesList({
 									variant="secondary"
 									size="sm"
 									onClick={() => onSelectExistingPatient(p.id)}
-									className="px-2.5 h-7.5 min-h-[30px] rounded-md text-xs font-semibold text-[var(--primary)] shadow-sm"
+									className="px-2.5 h-7.5 min-h-[30px] max-md:min-h-[44px] max-md:h-11 rounded-md text-xs font-semibold text-[var(--primary)] shadow-sm"
 									data-testid="select-existing-patient-btn"
 									title="Выбрать эту карту и закрыть форму создания"
 								>
@@ -107,7 +107,7 @@ export function PatientPotentialDuplicatesList({
 									onClick={() => {
 										window.open(`/patients?id=${p.id}`, "_blank", "noopener,noreferrer");
 									}}
-									className="p-0 rounded-md text-[var(--muted)] hover:text-[var(--ink)] min-h-[30px] min-w-[30px] h-7.5 w-7.5"
+									className="p-0 rounded-md text-[var(--muted)] hover:text-[var(--ink)] min-h-[30px] min-w-[30px] h-7.5 w-7.5 max-md:min-h-[44px] max-md:h-11 max-md:min-w-[44px] max-md:w-11"
 									title="Открыть карту в новом окне"
 									aria-label="Открыть карту в новом окне"
 								>

@@ -3,14 +3,17 @@
  * Реализует Mandate 8e, 8n (1 клик на батч -> списание без блокирования врача).
  */
 
+import { and, eq } from "drizzle-orm";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import type { TenantDb } from "../../../db/client.js";
+import { clinics } from "../../../db/schema.js";
 import { defineTenantMutation, defineTenantQuery } from "../../../core/routeFactories.js";
 import { getRequestIdentity } from "../../../security/identity.js";
 import {
 	TreatmentConsumablesService,
 } from "../../../services/treatmentConsumablesService.js";
+import { resolveVisitBranchClinicId } from "../../../services/treatmentConsumables/surgeryWriteoffService.js";
 import { executeQuickPackageWriteOff } from "./writeOffVisitBundleExecution.js";
 
 const orgParamsSchema = z.object({
@@ -86,6 +89,7 @@ const surgeryBodySchema = z.object({
 	category: z.enum(["extraction", "implant", "sinus_lift", "bone_graft", "periodontal"]).optional(),
 	operationTitle: z.string().optional(),
 	toothNumber: z.union([z.string(), z.number()]).optional(),
+	clinicId: z.string().uuid().nullable().optional(),
 	visitId: z.string().nullable().optional(),
 	notes: z.string().nullable().optional(),
 }).strict();
@@ -377,8 +381,23 @@ export async function registerBatchDeductionRoutes(server: FastifyInstance): Pro
 		const b = parsed.data;
 		const uid = getRequestIdentity(req).userId ?? req.user?.id ?? null;
 		const idempotencyKey = readHeaderIdempotencyKey(req);
+		const visitClinicId = b.visitId
+			? await resolveVisitBranchClinicId(tx, org, b.visitId)
+			: null;
+		let resolvedClinicId: string | null = visitClinicId;
+		if (!resolvedClinicId && b.clinicId) {
+			const [ownClinic] = await tx
+				.select({ id: clinics.id })
+				.from(clinics)
+				.where(and(eq(clinics.id, b.clinicId), eq(clinics.organizationId, org)))
+				.limit(1);
+			if (ownClinic) {
+				resolvedClinicId = ownClinic.id;
+			}
+		}
 		return TreatmentConsumablesService.quickWriteoffSurgery(tx, {
 			organizationId: org,
+			clinicId: resolvedClinicId,
 			userId: uid,
 			category: b.category || "extraction",
 			operationTitle: b.operationTitle,

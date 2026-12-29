@@ -1,6 +1,7 @@
 import React from "react";
 import { DenteButton, DenteInput } from "../../ui/index.js";
 import type { ProcedureRuleModalState } from "../MaterialBomsRuleModal.js";
+import { parseStrictPositiveQuantity } from "./useMaterialBomsMutations.js";
 
 const QUICK_CHIPS: readonly { readonly label: string; readonly val: string }[] = [
 	{ label: "0.1 г/мл", val: "0.1" },
@@ -21,6 +22,12 @@ export const MaterialBomsQuantityGroup: React.FC<MaterialBomsQuantityGroupProps>
 	modalState,
 	onChangeModalState,
 }) => {
+	const quantityError =
+		modalState.quantityToDeduct.trim().length > 0 &&
+		parseStrictPositiveQuantity(modalState.quantityToDeduct) === null
+			? "Укажите положительное число, например 0,35 или 1,5"
+			: undefined;
+
 	return (
 		<div className="material-boms-form-group space-y-2">
 			<label
@@ -31,17 +38,18 @@ export const MaterialBomsQuantityGroup: React.FC<MaterialBomsQuantityGroupProps>
 			</label>
 			<DenteInput
 				id="material-bom-quantity-input"
-				type="number"
-				step="0.0001"
-				min="0.0001"
+				type="text"
+				inputMode="decimal"
+				autoComplete="off"
 				value={modalState.quantityToDeduct}
+				error={quantityError}
 				onChange={(e) =>
 					onChangeModalState({
 						...modalState,
 						quantityToDeduct: e.target.value,
 					})
 				}
-				placeholder="например: 0.35"
+				placeholder="Например: 0,35"
 				className="font-mono"
 				required
 			/>

@@ -27,6 +27,8 @@ import {
 } from "../../core/routeFactories.js";
 import { onTenantTxCommit, type TenantDb } from "../../db/rls.js";
 import {
+	appointments,
+	chairs,
 	inventoryTransactions,
 	treatmentConsumableDeductions,
 	visits,
@@ -189,8 +191,25 @@ async function handlePostVisitConsumables(
 		}
 
 			const [visit] = await tx
-				.select({ id: visits.id })
+				.select({
+					id: visits.id,
+					clinicId: chairs.clinicId,
+				})
 				.from(visits)
+				.leftJoin(
+					appointments,
+					and(
+						eq(appointments.id, visits.appointmentId),
+						eq(appointments.organizationId, orgId),
+					),
+				)
+				.leftJoin(
+					chairs,
+					and(
+						eq(chairs.id, appointments.chairId),
+						eq(chairs.organizationId, orgId),
+					),
+				)
 				.where(and(eq(visits.id, targetVisitId), eq(visits.organizationId, orgId)))
 				.limit(1);
 
@@ -206,6 +225,7 @@ async function handlePostVisitConsumables(
 			if (body.bundleType === "surgery") {
 				innerResult = await TreatmentConsumablesService.quickWriteoffSurgery(tx, {
 					organizationId: orgId,
+					clinicId: visit.clinicId ?? null,
 					visitId: targetVisitId,
 					userId: doctorUserId,
 					notes: body.notes ?? null,

@@ -51,7 +51,7 @@ export function PatientAnonymousIntakeCard({
 									color: "var(--paper-strong, #ffffff)",
 								}}
 							>
-								АКТИВЕН
+								Активен
 							</span>
 						)}
 					</div>

@@ -1,6 +1,6 @@
 import React from "react";
 import { CalendarCheck, CreditCard, Phone, User } from "lucide-react";
-import type { Appointment } from "@dental/shared";
+import { sanitizeTelHref, type Appointment } from "@dental/shared";
 import { useAppStore } from "../../../store/appStore";
 import { usePatientStore } from "../../../store/patientStore";
 import { showToast } from "../../GlobalToast";
@@ -21,6 +21,8 @@ export const GridAppointmentPatientActions: React.FC<Props> = ({
 	onAppointmentClick,
 	onCloseMenu,
 }) => {
+	const patPhone = typeof patObj?.phone === "string" ? patObj.phone : null;
+	const telHref = sanitizeTelHref(patPhone);
 	const handleCheckout = () => {
 		onCloseMenu();
 		if (patObj?.id) {
@@ -77,17 +79,17 @@ export const GridAppointmentPatientActions: React.FC<Props> = ({
 			>
 				Оплата на кассе
 			</DenteButton>
-			{patObj?.phone && (
+			{telHref && patPhone && (
 				<a
-					href={`tel:${patObj.phone}`}
+					href={telHref}
 					onClick={() => onCloseMenu()}
 					className="w-full text-left min-h-[44px] min-w-[44px] px-2.5 py-1.5 rounded-lg flex items-center gap-2 hover:bg-[var(--paper-soft)] text-[var(--ink)] font-medium transition-colors cursor-pointer"
-					title={`Позвонить ${pName}: ${patObj.phone}`}
+					title={`Позвонить ${pName}: ${patPhone}`}
 					aria-label={`Позвонить ${pName}`}
 					data-testid={`menu-call-btn-${a.id}`}
 				>
 					<Phone size={14} className="text-[var(--ink-muted)] shrink-0" />
-					<span className="truncate">Позвонить ({patObj.phone})</span>
+					<span className="truncate">Позвонить ({patPhone})</span>
 				</a>
 			)}
 		</div>

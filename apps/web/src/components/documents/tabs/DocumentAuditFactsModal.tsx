@@ -70,7 +70,6 @@ export const DocumentAuditFactsModalContent: React.FC<DocumentAuditFactsModalPro
 					<DocumentAuditModalFooter
 						documentId={documentAuditFacts.documentId}
 						hasHtmlDownloadUrl={Boolean(documentAuditFacts.htmlDownloadUrl)}
-						onClose={() => setDocumentAuditFacts(null)}
 						onOpenHtml={openIssuedDocumentHtml}
 						onDownloadHtml={downloadIssuedDocumentHtml}
 						onDownloadPdf={downloadIssuedDocumentPdf}
