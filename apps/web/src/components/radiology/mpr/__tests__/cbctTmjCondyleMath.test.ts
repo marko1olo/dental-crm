@@ -3,8 +3,17 @@ import assert from "node:assert/strict";
 import type { CbctVoxelVolume, Point3D } from "../../cbctMprMath";
 import {
 	ORAXIS_CONDHEAD_PARAMS,
+	TMJ_OBLIQUE_DEFAULTS,
 	analyzeTmjCondyle,
+	autoDetectTmjCondyles,
+	buildObliqueSliceFrame,
+	computeObliqueCondyleCutLines,
 	computeTmjBilateralAsymmetry,
+	computeYawFromAxialGuidePointer,
+	extractObliqueCondyleSlice,
+	extractTmjAxialGuideSlice,
+	mapObliquePointerToWorldMm,
+	projectWorldMmToObliqueUv,
 } from "../cbctTmjCondyleMath";
 
 function createAnisotropicJointVolume(options: {
@@ -1176,5 +1185,401 @@ describe("CBCT-W3C: TMJ condyle isolation & AJS/SJS/PJS measurements (condhead.p
 				assert.ok(Math.abs(det - 1.0) <= 0.01, `Mirrored basis det must be +1, got ${det}`);
 			}
 		}
+	});
+
+	it("preserves a 0.9 mm soft-tissue articular slit against Gaussian blur closure", () => {
+		const center = { x: 14.0, y: 14.0, z: 11.0 };
+		const radius = { x: 4.5, y: 4.0, z: 3.5 };
+		const expectedVolumeMm3 = (4 / 3) * Math.PI * radius.x * radius.y * radius.z;
+		const slitMm = ORAXIS_CONDHEAD_PARAMS.slitMinMm; // 0.9 mm
+		const roofBottomZ = center.z + radius.z + slitMm;
+		const roofTopZ = roofBottomZ + 3.0;
+		const spacing = { x: 0.25, y: 0.25, z: 0.3 };
+		const width = 112;
+		const height = 112;
+		const depth = 90;
+		const sliceSize = width * height;
+		// Dense soft-tissue joint fluid/disc background (220 HU), NOT air (-1000 HU)!
+		// At 0.4 mm Gaussian blur, 220 HU between 1180 HU walls blurs above 320 HU bone threshold,
+		// so only the unblurred slit trough guard preserves the 0.9 mm gap directly.
+		const data = new Int16Array(width * height * depth).fill(220);
+
+		for (let z = 0; z < depth; z++) {
+			const wz = z * spacing.z;
+			for (let y = 0; y < height; y++) {
+				const wy = y * spacing.y;
+				for (let x = 0; x < width; x++) {
+					const wx = x * spacing.x;
+					const ell =
+						((wx - center.x) / radius.x) ** 2 +
+						((wy - center.y) / radius.y) ** 2 +
+						((wz - center.z) / radius.z) ** 2;
+					if (ell <= 1.0) {
+						data[z * sliceSize + y * width + x] = ell >= 0.72 ? 1180 : 650;
+						continue;
+					}
+					if (
+						Math.abs(wx - center.x) <= 8.0 &&
+						Math.abs(wy - center.y) <= 8.0 &&
+						wz >= roofBottomZ &&
+						wz <= roofTopZ
+					) {
+						data[z * sliceSize + y * width + x] = 1180;
+					}
+				}
+			}
+		}
+
+		const vol: CbctVoxelVolume = {
+			id: "test-tmj-soft-tissue-slit-09",
+			dimensions: { width, height, depth },
+			spacingMm: spacing,
+			originMm: { x: 0, y: 0, z: 0 },
+			physicalSizeMm: { x: 100, y: 80, z: 60 },
+			data,
+			minHU: 220,
+			maxHU: 1180,
+			isCalibrated: true,
+			isDisposed: false,
+		};
+
+		const res = analyzeTmjCondyle({
+			volume: vol,
+			seedMm: center,
+			side: "right",
+			boneThresholdHu: 320,
+		});
+		assert.equal(res.ok, true);
+		if (res.ok) {
+			assert.ok(
+				res.boundsMm.maxZ <= center.z + radius.z + 0.65,
+				`0.9 mm soft-tissue slit blurred shut into fossa roof! maxZ=${res.boundsMm.maxZ} vs condyleTop=${center.z + radius.z}`,
+			);
+			// With 220 HU soft-tissue fluid only 100 HU below the 320 HU bone threshold,
+			// the 0.4 mm Gaussian blur adds a symmetric ~0.45 mm outer shell (~1.42x ellipsoid volume),
+			// whereas leaking into the 16x16x3 mm fossa roof would exceed 1,000 mm³.
+			assert.ok(
+				res.condyleVolumeMm3 <= expectedVolumeMm3 * 1.45,
+				`Volume leaked across 0.9 mm soft-tissue slit: ${res.condyleVolumeMm3} vs ${expectedVolumeMm3.toFixed(1)}`,
+			);
+			assert.ok(
+				Math.abs(res.boundsMm.maxX - (center.x + radius.x)) <= 0.65,
+				`X bound over-expanded: ${res.boundsMm.maxX} vs ${center.x + radius.x}`,
+			);
+			assert.ok(res.sjsMm !== null && Math.abs(res.sjsMm - slitMm) <= 0.45, `SJS=${res.sjsMm}, expected ~${slitMm}`);
+			assert.equal(res.quality?.possibleAnkylosis, false);
+			assert.equal(
+				res.quality?.separatedFromFossaByWatershed,
+				false,
+				"0.9 mm soft-tissue slit must stay open in bone mask before watershed (no blur-induced fusion)",
+			);
+		}
+	});
+
+	it("flags wide bony fusion (ankylosis) honestly with warning instead of faking a normal joint space", () => {
+		const center = { x: 14.0, y: 14.0, z: 11.0 };
+		const radius = { x: 4.5, y: 4.0, z: 3.5 };
+		const spacing = { x: 0.25, y: 0.25, z: 0.4 };
+		const width = 112;
+		const height = 112;
+		const depth = 70;
+		const sliceSize = width * height;
+		const data = new Int16Array(width * height * depth).fill(-1000);
+
+		// Completely fuse condyle superiorly into a massive temporal skull block (no articular space)
+		for (let z = 0; z < depth; z++) {
+			const wz = z * spacing.z;
+			for (let y = 0; y < height; y++) {
+				const wy = y * spacing.y;
+				for (let x = 0; x < width; x++) {
+					const wx = x * spacing.x;
+					const ell =
+						((wx - center.x) / radius.x) ** 2 +
+						((wy - center.y) / radius.y) ** 2 +
+						((wz - center.z) / radius.z) ** 2;
+					const inFusionBlock =
+						Math.abs(wx - center.x) <= 6.5 &&
+						Math.abs(wy - center.y) <= 6.0 &&
+						wz >= center.z &&
+						wz <= 27.6;
+					if (ell <= 1.0 || inFusionBlock) {
+						data[z * sliceSize + y * width + x] = 1080;
+					}
+				}
+			}
+		}
+
+		const ankylosisVol: CbctVoxelVolume = {
+			id: "test-tmj-ankylosis",
+			dimensions: { width, height, depth },
+			spacingMm: spacing,
+			originMm: { x: 0, y: 0, z: 0 },
+			physicalSizeMm: { x: 100, y: 80, z: 60 },
+			data,
+			minHU: -1000,
+			maxHU: 1080,
+			isCalibrated: true,
+			isDisposed: false,
+		};
+
+		const res = analyzeTmjCondyle({
+			volume: ankylosisVol,
+			seedMm: center,
+			side: "left",
+		});
+		assert.equal(res.ok, true);
+		if (res.ok) {
+			assert.equal(res.sjsMm, null, "Fused joint must never report a fake normal SJS");
+			assert.equal(res.superiorSpaceSjs.status, "unbounded");
+			assert.equal(res.quality?.possibleAnkylosis, true);
+			assert.ok(res.warningRu !== null && res.warningRu.includes("костное сращение"));
+		}
+	});
+
+	it("autoDetectTmjCondyles locates bilateral yaw-rotated condyles, handles unilateral mirror fallback, shifted HU, FOV, disposed, and abort", () => {
+		const buildBilateral = (opts: { includeRight: boolean; includeLeft: boolean; huShift?: number; isCalibrated?: boolean }): CbctVoxelVolume => {
+			const w = 100;
+			const h = 70;
+			const d = 60;
+			const ox = -50;
+			const oy = -35;
+			const oz = -30;
+			const shift = opts.huShift ?? 0;
+			const data = new Int16Array(w * h * d).fill(-1000 + shift);
+			const slice = w * h;
+			const placeEll = (cx: number, cy: number, cz: number, yawDeg: number) => {
+				const rad = (yawDeg * Math.PI) / 180;
+				const cosY = Math.cos(rad);
+				const sinY = Math.sin(rad);
+				for (let z = 0; z < d; z++) {
+					const dz = oz + z - cz;
+					for (let y = 0; y < h; y++) {
+						const dy = oy + y - cy;
+						for (let x = 0; x < w; x++) {
+							const dx = ox + x - cx;
+							const lx = dx * cosY + dy * sinY;
+							const ly = -dx * sinY + dy * cosY;
+							if ((lx / 7.5) ** 2 + (ly / 4.2) ** 2 + (dz / 4.2) ** 2 <= 1.0) {
+								data[z * slice + y * w + x] = 950 + shift;
+							}
+						}
+					}
+				}
+			};
+			if (opts.includeRight) placeEll(-30, 12, 8, 22);
+			if (opts.includeLeft) placeEll(30, 12, 8, -22);
+			return {
+				id: `autodetect-${opts.includeRight}-${opts.includeLeft}-${shift}`,
+				dimensions: { width: w, height: h, depth: d },
+				spacingMm: { x: 1, y: 1, z: 1 },
+				originMm: { x: ox, y: oy, z: oz },
+				physicalSizeMm: { x: w, y: h, z: d },
+				data,
+				minHU: -1000 + shift,
+				maxHU: 950 + shift,
+				isCalibrated: opts.isCalibrated ?? true,
+				isDisposed: false,
+			};
+		};
+
+		const bothVol = buildBilateral({ includeRight: true, includeLeft: true });
+		const bothRes = autoDetectTmjCondyles(bothVol);
+		assert.equal(bothRes.ok, true);
+		if (bothRes.ok) {
+			assert.equal(bothRes.hasMirrored, false);
+			assert.ok(bothRes.right && Math.hypot(bothRes.right.centerMm.x + 30, bothRes.right.centerMm.y - 12, bothRes.right.centerMm.z - 8) <= 2.2);
+			assert.ok(bothRes.left && Math.hypot(bothRes.left.centerMm.x - 30, bothRes.left.centerMm.y - 12, bothRes.left.centerMm.z - 8) <= 2.2);
+			assert.ok((bothRes.right?.axisYawDeg ?? 0) > 8, `Expected right yaw > 8, got ${bothRes.right?.axisYawDeg}`);
+			assert.ok((bothRes.left?.axisYawDeg ?? 0) < -8, `Expected left yaw < -8, got ${bothRes.left?.axisYawDeg}`);
+		}
+
+		// Unilateral right only -> honest mirror fallback for left
+		const uniVol = buildBilateral({ includeRight: true, includeLeft: false });
+		const uniRes = autoDetectTmjCondyles(uniVol);
+		assert.equal(uniRes.ok, true);
+		if (uniRes.ok) {
+			assert.equal(uniRes.hasMirrored, true);
+			assert.equal(uniRes.right?.isMirrored, false);
+			assert.equal(uniRes.left?.isMirrored, true);
+			assert.ok(uniRes.left && Math.abs(uniRes.left.centerMm.x - 30) <= 3.0);
+			assert.ok(uniRes.detectionMessageRu.includes("зеркально от другого, проверьте"));
+		}
+
+		// Shifted uncalibrated [0..4095] scan
+		const shiftedVol = buildBilateral({ includeRight: true, includeLeft: true, huShift: 1000, isCalibrated: false });
+		const shiftedRes = autoDetectTmjCondyles(shiftedVol);
+		assert.equal(shiftedRes.ok, true);
+		if (shiftedRes.ok) {
+			assert.ok(shiftedRes.right && Math.abs(shiftedRes.right.centerMm.x + 30) <= 2.5);
+			assert.ok(shiftedRes.left && Math.abs(shiftedRes.left.centerMm.x - 30) <= 2.5);
+		}
+
+		// Empty air volume -> CONDYLES_NOT_FOUND
+		const emptyRes = autoDetectTmjCondyles(buildBilateral({ includeRight: false, includeLeft: false }));
+		assert.equal(emptyRes.ok, false);
+		if (!emptyRes.ok) assert.equal(emptyRes.code, "CONDYLES_NOT_FOUND");
+
+		// Small FOV Carestream 41x50x51 -> TMJ_OUT_OF_FOV
+		const smallFov = { ...bothVol, physicalSizeMm: { x: 41, y: 50, z: 51 } };
+		const fovRes = autoDetectTmjCondyles(smallFov);
+		assert.equal(fovRes.ok, false);
+		if (!fovRes.ok) assert.equal(fovRes.code, "TMJ_OUT_OF_FOV");
+
+		// Disposed (with non-null stale buffer!) & AbortSignal
+		const dispRes = autoDetectTmjCondyles({ ...bothVol, isDisposed: true });
+		assert.equal(dispRes.ok, false);
+		if (!dispRes.ok) assert.equal(dispRes.code, "INVALID_VOLUME");
+
+		const ctrl = new AbortController();
+		ctrl.abort();
+		const abRes = autoDetectTmjCondyles(bothVol, { signal: ctrl.signal });
+		assert.equal(abRes.ok, false);
+		if (!abRes.ok) assert.equal(abRes.code, "ABORTED");
+	});
+
+	it("extractObliqueCondyleSlice gives razor-sharp 0.00 mm slices, dorsal posterior difference, 9 cutlines, and opposite X click sign", () => {
+		const w = 64;
+		const h = 64;
+		const d = 64;
+		const ox = -32;
+		const oy = -32;
+		const oz = -32;
+		const data = new Int16Array(w * h * d).fill(-1000);
+		const slice = w * h;
+		// Place thin sharp cortical bone plate at y=0 (x in [-10..10], z in [-10..10])
+		// AND an asymmetric dorsal osteophyte at x=+6, y=+6, z=+3 (ONLY behind seed y=0!)
+		for (let z = 0; z < d; z++) {
+			const wz = oz + z;
+			for (let y = 0; y < h; y++) {
+				const wy = oy + y;
+				for (let x = 0; x < w; x++) {
+					const wx = ox + x;
+					if (Math.abs(wy) <= 0.6 && Math.abs(wx) <= 10 && Math.abs(wz) <= 10) {
+						data[z * slice + y * w + x] = 1600;
+					}
+					if (Math.hypot(wx - 6, wy - 6, wz - 3) <= 2.5) {
+						data[z * slice + y * w + x] = 1800;
+					}
+				}
+			}
+		}
+		const vol: CbctVoxelVolume = {
+			id: "test-oblique-asymmetric",
+			dimensions: { width: w, height: h, depth: d },
+			spacingMm: { x: 1, y: 1, z: 1 },
+			originMm: { x: ox, y: oy, z: oz },
+			physicalSizeMm: { x: w, y: h, z: d },
+			data,
+			minHU: -1000,
+			maxHU: 1800,
+			isCalibrated: true,
+			isDisposed: false,
+		};
+
+		const seed: Point3D = { x: 0, y: 0, z: 0 };
+
+		// 1. Cut lines geometry: exactly 9 parallel oblique lines (1..9), center at index 4
+		const lines0 = computeObliqueCondyleCutLines({ side: "right", axisYawDeg: 0, sliceStepMm: 2.0 });
+		const lines25 = computeObliqueCondyleCutLines({ side: "right", axisYawDeg: 25, sliceStepMm: 2.0 });
+		assert.equal(lines0.lines.length, 9);
+		assert.equal(lines25.lines[4]?.isCenter, true);
+		assert.equal(lines25.lines[4]?.sliceNumber, 5);
+		assert.ok(Math.abs((lines25.lines[4]?.x1Norm ?? 0.5) - (lines0.lines[4]?.x1Norm ?? 0.5)) > 0.1);
+		assert.ok(Math.abs(computeYawFromAxialGuidePointer(0.5, 0.2)) <= 1.0);
+		assert.ok(computeYawFromAxialGuidePointer(0.7, 0.2) > 15);
+
+		// 2. Thickness 0.00 mm (1 sample, sharper) vs 2.50 mm (slab averaging)
+		const sharp = extractObliqueCondyleSlice(vol, {
+			side: "right",
+			centerMm: seed,
+			axisYawDeg: 0,
+			mode: "coronal",
+			sliceIndex: 4,
+			sliceThicknessMm: TMJ_OBLIQUE_DEFAULTS.sliceThicknessMm,
+			outputSizePx: 96,
+			windowWidth: 2600,
+			windowLevel: 720,
+		});
+		const thick = extractObliqueCondyleSlice(vol, {
+			side: "right",
+			centerMm: seed,
+			axisYawDeg: 0,
+			mode: "coronal",
+			sliceIndex: 4,
+			sliceThicknessMm: 3.0,
+			outputSizePx: 96,
+			windowWidth: 2600,
+			windowLevel: 720,
+		});
+		assert.equal(sharp.samplesPerPixel, 1);
+		assert.ok(thick.samplesPerPixel >= 3);
+		assert.ok(sharp.maxHu > thick.maxHu + 200, `Sharp 0.00 mm peak=${sharp.maxHu} must beat thick 3.0 mm peak=${thick.maxHu}`);
+
+		// 3. Coronal (front) vs Posterior (dorsal slab) pixel difference + mirrored X labels
+		const cor = extractObliqueCondyleSlice(vol, {
+			side: "right",
+			centerMm: seed,
+			axisYawDeg: 0,
+			mode: "coronal",
+			sliceIndex: 4,
+			outputSizePx: 96,
+			windowWidth: 2600,
+			windowLevel: 720,
+		});
+		const post = extractObliqueCondyleSlice(vol, {
+			side: "right",
+			centerMm: seed,
+			axisYawDeg: 0,
+			mode: "posterior",
+			sliceIndex: 4,
+			outputSizePx: 96,
+			windowWidth: 2600,
+			windowLevel: 720,
+		});
+		let diffPixels = 0;
+		for (let i = 0; i < cor.data.length; i += 4) {
+			if (cor.data[i] !== post.data[i]) diffPixels++;
+		}
+		assert.ok(diffPixels > 50, `Posterior dorsal view must differ from coronal on posterior osteophyte, diffPixels=${diffPixels}`);
+		assert.equal(cor.frame.leftLabelRu, "П");
+		assert.equal(cor.frame.rightLabelRu, "Л");
+		assert.equal(post.frame.leftLabelRu, "Л");
+		assert.equal(post.frame.rightLabelRu, "П");
+		assert.equal(post.frame.isMirroredX, true);
+
+		// 4. Right vs Left sagittal A/P mirroring
+		const sagR = buildObliqueSliceFrame({ side: "right", centerMm: seed, axisYawDeg: 0, mode: "sagittal", sliceIndex: 4 });
+		const sagL = buildObliqueSliceFrame({ side: "left", centerMm: seed, axisYawDeg: 0, mode: "sagittal", sliceIndex: 4 });
+		assert.equal(sagR.leftLabelRu, "A");
+		assert.equal(sagR.rightLabelRu, "P");
+		assert.equal(sagL.leftLabelRu, "P");
+		assert.equal(sagL.rightLabelRu, "A");
+
+		// 5. Inverted X click sign on posterior vs coronal + roundtrip projection
+		const corFrame = buildObliqueSliceFrame({ side: "right", centerMm: seed, axisYawDeg: 0, mode: "coronal", sliceIndex: 4, fovWidthMm: 24, fovHeightMm: 24 });
+		const postFrame = buildObliqueSliceFrame({ side: "right", centerMm: seed, axisYawDeg: 0, mode: "posterior", sliceIndex: 4, fovWidthMm: 24, fovHeightMm: 24 });
+		const ptCor = mapObliquePointerToWorldMm(0.25, 0.5, corFrame, vol);
+		const ptPost = mapObliquePointerToWorldMm(0.25, 0.5, postFrame, vol);
+		assert.equal(ptCor.x, -6);
+		assert.equal(ptPost.x, 6);
+		const uvPost = projectWorldMmToObliqueUv(ptPost, postFrame);
+		assert.ok(Math.abs(uvPost.nx - 0.25) < 1e-3 && Math.abs(uvPost.ny - 0.5) < 1e-3);
+
+		// 6. Axial guide slice & AbortSignal / disposed guards
+		const guide = extractTmjAxialGuideSlice(vol, { side: "right", centerMm: seed, windowWidth: 2600, windowLevel: 720, outputSizePx: 64 });
+		assert.equal(guide.widthPx, 64);
+		assert.equal(guide.data.length, 64 * 64 * 4);
+
+		const disposedSlice = extractObliqueCondyleSlice({ ...vol, isDisposed: true }, {
+			side: "right", centerMm: seed, axisYawDeg: 0, mode: "posterior", windowWidth: 2600, windowLevel: 720,
+		});
+		assert.equal(disposedSlice.samplesPerPixel, 0);
+
+		const abCtrl = new AbortController();
+		abCtrl.abort();
+		const abSlice = extractObliqueCondyleSlice(vol, {
+			side: "right", centerMm: seed, axisYawDeg: 0, mode: "sagittal", windowWidth: 2600, windowLevel: 720, signal: abCtrl.signal,
+		});
+		assert.equal(abSlice.aborted, true);
 	});
 });

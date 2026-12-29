@@ -100,6 +100,7 @@ export interface TmjCondyleQualityMetrics {
 	readonly hasSubchondralDefect: boolean;
 	readonly separatedFromFossaByWatershed: boolean;
 	readonly usedMorphologicalOpening: boolean;
+	readonly possibleAnkylosis?: boolean | undefined;
 	readonly method: "condhead_watershed";
 }
 
@@ -196,7 +197,6 @@ const DEFAULT_MAX_SPACE_SEARCH_MM = 10.0;
 const SYMMETRY_THRESHOLD_MM = 0.5;
 const INF_DIST_SQ = 1e20;
 const MIN_CORTICAL_COVERAGE = 0.75;
-const MIN_SUBCHONDRAL_VOID_MM3 = 0.75;
 const WATERSHED_BUCKETS = 512;
 const MIN_PCA_VOXELS = 24;
 /** Minimum eigenvalue ratio (~1.07x semi-axis ratio) required to trust a PCA principal direction. */
@@ -1584,7 +1584,7 @@ function evaluateCorticalAndSubchondralIntegrity(
 	const corticalCoverage =
 		surfaceCount > 0 ? roundMm(denseCorticalCount / surfaceCount, 3) : 0;
 	const subchondralVoidMm3 = roundMm(internalVoidCount * stepX * stepY * stepZ, 2);
-	const hasSubchondralDefect = subchondralVoidMm3 >= MIN_SUBCHONDRAL_VOID_MM3;
+	const hasSubchondralDefect = subchondralVoidMm3 >= ORAXIS_CONDHEAD_PARAMS.holeThresholdMm;
 	const hasThinCortex =
 		corticalCoverage < MIN_CORTICAL_COVERAGE ||
 		maxThicknessMm < ORAXIS_CONDHEAD_PARAMS.thinCortexMm;
@@ -2037,10 +2037,52 @@ export function analyzeTmjCondyle(
 
 	if (signal?.aborted) return abortedResult();
 
-	// 3. Bone mask & enclosed-hole filling (`HOLE = 0.75 mm`).
+	// 3. Bone mask with narrow articular slit protection (SLIT = 0.9 mm) & enclosed-hole filling (HOLE = 0.75 mm).
+	// Prevents Gaussian blur (BLUR = 0.4 mm) from fusing a thin soft-tissue joint slit (~0.9 mm) shut.
 	const rawBone = new Uint8Array(totalGrid);
-	for (let i = 0; i < totalGrid; i++) {
-		rawBone[i] = (blurHu[i] ?? -1000) >= boneThresholdHu ? 1 : 0;
+	const slitGuardDropHu = Math.max(80, noiseSigmaHu * 1.5);
+	const slitLowThresholdHu = boneThresholdHu - slitGuardDropHu;
+	const slitHalfSpanVoxels = Math.max(1, Math.min(3, Math.ceil((ORAXIS_CONDHEAD_PARAMS.slitMinMm * 0.9) / avgStepMm)));
+	for (let z = 0; z < gz; z++) {
+		const zOff = z * gSlice;
+		for (let y = 0; y < gy; y++) {
+			const rowOff = zOff + y * gx;
+			for (let x = 0; x < gx; x++) {
+				const i = rowOff + x;
+				const blurred = blurHu[i] ?? -1000;
+				if (blurred < boneThresholdHu) continue;
+				const unblurred = isoHu[i] ?? -1000;
+				if (unblurred < slitLowThresholdHu) {
+					let isNarrowSlitTrough = false;
+					for (let d = 1; d <= slitHalfSpanVoxels && !isNarrowSlitTrough; d++) {
+						if (
+							z >= d &&
+							z + d < gz &&
+							(isoHu[i - d * gSlice] ?? -1000) >= boneThresholdHu &&
+							(isoHu[i + d * gSlice] ?? -1000) >= boneThresholdHu
+						) {
+							isNarrowSlitTrough = true;
+						} else if (
+							y >= d &&
+							y + d < gy &&
+							(isoHu[i - d * gx] ?? -1000) >= boneThresholdHu &&
+							(isoHu[i + d * gx] ?? -1000) >= boneThresholdHu
+						) {
+							isNarrowSlitTrough = true;
+						} else if (
+							x >= d &&
+							x + d < gx &&
+							(isoHu[i - d] ?? -1000) >= boneThresholdHu &&
+							(isoHu[i + d] ?? -1000) >= boneThresholdHu
+						) {
+							isNarrowSlitTrough = true;
+						}
+					}
+					if (isNarrowSlitTrough) continue;
+				}
+				rawBone[i] = 1;
+			}
+		}
 	}
 	const filledBone = fillEnclosedHoles3D(rawBone, gx, gy, gz);
 
@@ -2284,8 +2326,16 @@ export function analyzeTmjCondyle(
 			: null;
 
 	const warnings: string[] = [];
+	const isCompact = seg.roundness >= ORAXIS_CONDHEAD_PARAMS.roundnessMin;
+	const possibleAnkylosis =
+		(!superiorSpaceSjs.foundFossaWall && superiorSpaceSjs.condylePointMm === null) ||
+		(seg.truncatedByCap && superiorSpaceSjs.distanceMm === null) ||
+		(!isCompact && !seg.separatedByWatershed && !seg.usedOpening && superiorSpaceSjs.distanceMm === null);
 	if (seg.truncatedByCap) {
 		warnings.push("Достигнут лимит сегментации — уточните радиус области головки");
+	}
+	if (possibleAnkylosis) {
+		warnings.push("Возможна выраженная деформация или костное сращение головки с суставной ямкой — проверьте границу на косых срезах");
 	}
 	if (ajsMm === null || sjsMm === null || pjsMm === null) {
 		warnings.push("Не все стенки суставной ямки видны в поле КТ");
@@ -2296,7 +2346,6 @@ export function analyzeTmjCondyle(
 	if (integrity.hasSubchondralDefect) {
 		warnings.push("Участок пониженной плотности в субхондральной зоне головки мыщелка — рекомендуется проверить на срезах");
 	}
-	const isCompact = seg.roundness >= ORAXIS_CONDHEAD_PARAMS.roundnessMin;
 	if (!isCompact) {
 		warnings.push("Вытянутый контур головки мыщелка — рекомендуется проверить границу с суставной ямкой на срезах");
 	}
@@ -2355,6 +2404,7 @@ export function analyzeTmjCondyle(
 			hasSubchondralDefect: integrity.hasSubchondralDefect,
 			separatedFromFossaByWatershed: seg.separatedByWatershed,
 			usedMorphologicalOpening: seg.usedOpening,
+			possibleAnkylosis,
 			method: "condhead_watershed",
 		},
 	};
@@ -2419,3 +2469,33 @@ export function computeTmjBilateralAsymmetry(
 		summaryRu,
 	};
 }
+
+export {
+	TMJ_OBLIQUE_DEFAULTS,
+	autoDetectTmjCondyles,
+	buildObliqueSliceFrame,
+	computeObliqueCondyleCutLines,
+	computeYawFromAxialGuidePointer,
+	extractObliqueCondyleSlice,
+	extractTmjAxialGuideSlice,
+	mapObliquePointerToWorldMm,
+	projectWorldMmToObliqueUv,
+	resolveTmjObliqueBasis,
+	type TmjAutoDetectErrorCode,
+	type TmjAutoDetectFailure,
+	type TmjAutoDetectOptions,
+	type TmjAutoDetectResult,
+	type TmjAutoDetectSuccess,
+	type TmjAxialGuideSliceParams,
+	type TmjAxialGuideSliceResult,
+	type TmjCutLinesGeometry,
+	type TmjDetectedCondyleSide,
+	type TmjObliqueBasis,
+	type TmjObliqueCutLine2D,
+	type TmjObliqueSide,
+	type TmjObliqueSliceFrame,
+	type TmjObliqueSliceMode,
+	type TmjObliqueSliceParams,
+	type TmjObliqueSliceResult,
+	type TmjObliqueViewMode,
+} from "./cbctTmjObliqueMath";

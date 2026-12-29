@@ -1,28 +1,45 @@
 /**
- * CbctTmjWorkspace.tsx — Рабочее пространство ВНЧС (2×2: правый и левый мыщелки в сагиттальной и корональной плоскостях).
+ * CbctTmjWorkspace.tsx — Клиническое рабочее пространство ВНЧС (Oraxis CT 0.4.9 + 0.4.12).
+ *
+ * Верхний ряд: 2 аксиальных окна мыщелков с 9 косыми секущими линиями (1..9, лат..мед.),
+ * ручкой поворота угла оси и контролем высоты.
+ * Нижний ряд: переключатель «9+9 срезов» (толщина по умолчанию 0,00 мм, шаг 2,00 мм,
+ * свитчер «сагитт. | корон.») ↔ «3 ракурса» (2×3: «Сбоку | Спереди | Сзади» сразу для П и Л).
  *
  * Переиспользует:
- * - `analyzeTmjCondyle`, `computeTmjBilateralAsymmetry` из `../cbctTmjCondyleMath`
- * - `extractMprSlice` из `../../cbctOrthogonalSliceMath`
+ * - `analyzeTmjCondyle`, `computeTmjBilateralAsymmetry`, `autoDetectTmjCondyles` из `../cbctTmjCondyleMath`
  * - `evaluateCbctFov` из `../cbctFovAwareness`
- * - `DenteBadge`, `DenteButton`, `DenteSlider` из `../../../ui`
+ * - `DenteBadge`, `DenteButton`, `DenteSegmented`, `DenteSlider` из `../../../ui`
  *
  * Без выдуманных чисел: при ошибке сегментации или малом поле показывает честную причину без блокировки просмотра.
  */
 
-import React, { useEffect, useMemo, useRef, useState } from "react";
-import { AlertCircle, RotateCcw } from "lucide-react";
+import React, { useMemo, useRef, useState, useEffect } from "react";
+import { AlertCircle, RotateCcw, Search } from "lucide-react";
 import type { CbctVoxelVolume, Point3D } from "../../cbctMprMath";
-import { extractMprSlice } from "../../cbctOrthogonalSliceMath";
 import { evaluateCbctFov } from "../cbctFovAwareness";
 import {
+	TMJ_OBLIQUE_DEFAULTS,
 	analyzeTmjCondyle,
+	autoDetectTmjCondyles,
 	computeTmjBilateralAsymmetry,
 	type TmjCondyleAnalysisResult,
 	type TmjJointSpaceMeasurement,
+	type TmjObliqueSliceMode,
 	type TmjSide,
 } from "../cbctTmjCondyleMath";
-import { DenteBadge, DenteButton, DenteSlider, type DenteBadgeTone } from "../../../ui";
+import {
+	DenteBadge,
+	DenteButton,
+	DenteSegmented,
+	DenteSlider,
+	type DenteBadgeTone,
+	type DenteSegmentedOption,
+} from "../../../ui";
+import { TmjAxialGuideCard } from "./tmj/TmjAxialGuideCard";
+import { TmjObliqueGrid } from "./tmj/TmjObliqueGrid";
+
+export type TmjBottomViewMode = "slices9" | "three_views";
 
 export interface CbctTmjWorkspaceProps {
 	readonly volume: CbctVoxelVolume | null;
@@ -31,16 +48,33 @@ export interface CbctTmjWorkspaceProps {
 	readonly patientDisplayName?: string | undefined;
 	readonly initialRightSeedMm?: Point3D | null | undefined;
 	readonly initialLeftSeedMm?: Point3D | null | undefined;
+	readonly initialRightYawDeg?: number | undefined;
+	readonly initialLeftYawDeg?: number | undefined;
+	readonly initialBottomViewMode?: TmjBottomViewMode | undefined;
+	readonly initialSliceMode?: TmjObliqueSliceMode | undefined;
+	readonly initialSliceStepMm?: number | undefined;
+	readonly initialSliceThicknessMm?: number | undefined;
 	readonly boneThresholdHu?: number | undefined;
 }
+
+const BOTTOM_VIEW_OPTIONS: readonly DenteSegmentedOption<TmjBottomViewMode>[] = [
+	{ value: "slices9", label: "9+9 срезов", testId: "cbct-tmj-mode-slices9" },
+	{ value: "three_views", label: "3 ракурса", testId: "cbct-tmj-mode-three-views" },
+];
+
+const SLICE_MODE_OPTIONS: readonly DenteSegmentedOption<TmjObliqueSliceMode>[] = [
+	{ value: "sagittal", label: "Сагитт.", testId: "cbct-tmj-slice-mode-sagittal" },
+	{ value: "coronal", label: "Корон.", testId: "cbct-tmj-slice-mode-coronal" },
+];
+
+const SIDE_OPTIONS: readonly DenteSegmentedOption<TmjSide>[] = [
+	{ value: "right", label: "Правый", testId: "cbct-tmj-select-right" },
+	{ value: "left", label: "Левый", testId: "cbct-tmj-select-left" },
+];
 
 function fmtMm(value: number | null | undefined, digits = 2): string {
 	if (typeof value !== "number" || !Number.isFinite(value)) return "—";
 	return `${value.toFixed(digits).replace(".", ",")} мм`;
-}
-
-function clamp(v: number, min: number, max: number): number {
-	return v < min ? min : v > max ? max : v;
 }
 
 function getVolumeBoundsMm(volume: CbctVoxelVolume): {
@@ -80,114 +114,6 @@ function statusTone(status: TmjJointSpaceMeasurement["status"]): DenteBadgeTone 
 	if (status === "narrowed" || status === "widened") return "warning";
 	return "neutral";
 }
-
-interface TmjSliceCanvasProps {
-	readonly volume: CbctVoxelVolume;
-	readonly plane: "sagittal" | "coronal";
-	readonly seedMm: Point3D;
-	readonly windowWidth: number;
-	readonly windowLevel: number;
-	readonly label: string;
-	readonly testId: string;
-	readonly onPickPoint?: ((next: Point3D) => void) | undefined;
-}
-
-const TmjSliceCanvas: React.FC<TmjSliceCanvasProps> = ({
-	volume,
-	plane,
-	seedMm,
-	windowWidth,
-	windowLevel,
-	label,
-	testId,
-	onPickPoint,
-}) => {
-	const canvasRef = useRef<HTMLCanvasElement | null>(null);
-
-	useEffect(() => {
-		const canvas = canvasRef.current;
-		if (!canvas || !volume.data || volume.isDisposed) return;
-		const ctx = canvas.getContext("2d");
-		if (!ctx) return;
-
-		const sliceIdx =
-			plane === "sagittal"
-				? clamp(Math.round((seedMm.x - volume.originMm.x) / volume.spacingMm.x), 0, volume.dimensions.width - 1)
-				: clamp(Math.round((seedMm.y - volume.originMm.y) / volume.spacingMm.y), 0, volume.dimensions.height - 1);
-
-		const result = extractMprSlice(volume, plane, sliceIdx, {
-			windowWidth,
-			windowLevel,
-			slabMode: "average",
-			slabThicknessMm: 1.5,
-		});
-		const w = result.metadata.widthPx;
-		const h = result.metadata.heightPx;
-		if (w <= 0 || h <= 0) return;
-
-		if (canvas.width !== w || canvas.height !== h) {
-			canvas.width = w;
-			canvas.height = h;
-		}
-		const imgData = ctx.createImageData(w, h);
-		imgData.data.set(result.data);
-		ctx.putImageData(imgData, 0, 0);
-
-		// Draw subtle crosshair at active condyle seed
-		const crossX =
-			plane === "sagittal"
-				? clamp((seedMm.y - volume.originMm.y) / volume.spacingMm.y, 0, w - 1)
-				: clamp((seedMm.x - volume.originMm.x) / volume.spacingMm.x, 0, w - 1);
-		const crossY = clamp(h - 1 - (seedMm.z - volume.originMm.z) / volume.spacingMm.z, 0, h - 1);
-
-		ctx.strokeStyle = "rgba(13, 148, 136, 0.85)";
-		ctx.lineWidth = Math.max(1, Math.min(w, h) / 220);
-		ctx.beginPath();
-		ctx.moveTo(crossX, 0);
-		ctx.lineTo(crossX, h);
-		ctx.moveTo(0, crossY);
-		ctx.lineTo(w, crossY);
-		ctx.stroke();
-
-		ctx.beginPath();
-		ctx.arc(crossX, crossY, Math.max(3, Math.min(w, h) / 60), 0, Math.PI * 2);
-		ctx.stroke();
-	}, [volume, plane, seedMm, windowWidth, windowLevel]);
-
-	const handleClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
-		if (!onPickPoint) return;
-		const rect = e.currentTarget.getBoundingClientRect();
-		if (rect.width <= 0 || rect.height <= 0) return;
-		const nx = clamp((e.clientX - rect.left) / rect.width, 0, 1);
-		const ny = clamp((e.clientY - rect.top) / rect.height, 0, 1);
-		const b = getVolumeBoundsMm(volume);
-		const zMm = Number((b.maxZ - ny * (b.maxZ - b.minZ)).toFixed(1));
-		if (plane === "sagittal") {
-			const yMm = Number((b.minY + nx * (b.maxY - b.minY)).toFixed(1));
-			onPickPoint({ x: seedMm.x, y: yMm, z: zMm });
-		} else {
-			const xMm = Number((b.minX + nx * (b.maxX - b.minX)).toFixed(1));
-			onPickPoint({ x: xMm, y: seedMm.y, z: zMm });
-		}
-	};
-
-	return (
-		<div
-			className="relative bg-black rounded-lg border border-[var(--line)] overflow-hidden min-h-[160px] flex items-center justify-center"
-			data-testid={testId}
-		>
-			<canvas
-				ref={canvasRef}
-				onClick={handleClick}
-				className="w-full h-full object-contain cursor-crosshair block"
-				aria-label={label}
-			/>
-			<span className="pointer-events-none absolute top-2 left-2 rounded-md bg-black/75 border border-white/15 px-2 py-0.5 text-[11px] font-medium text-slate-100">
-				{label}
-			</span>
-		</div>
-	);
-};
 
 interface TmjJointCardProps {
 	readonly sideLabel: string;
@@ -278,6 +204,12 @@ export const CbctTmjWorkspace: React.FC<CbctTmjWorkspaceProps> = ({
 	patientDisplayName,
 	initialRightSeedMm,
 	initialLeftSeedMm,
+	initialRightYawDeg = 0,
+	initialLeftYawDeg = 0,
+	initialBottomViewMode = "slices9",
+	initialSliceMode = "sagittal",
+	initialSliceStepMm = TMJ_OBLIQUE_DEFAULTS.sliceStepMm,
+	initialSliceThicknessMm = TMJ_OBLIQUE_DEFAULTS.sliceThicknessMm,
 	boneThresholdHu,
 }) => {
 	const hasValidVolume = Boolean(
@@ -292,6 +224,7 @@ export const CbctTmjWorkspace: React.FC<CbctTmjWorkspaceProps> = ({
 			volume.spacingMm.z > 0,
 	);
 	const volumeId = volume?.id ?? "";
+	const detectAbortRef = useRef<AbortController | null>(null);
 
 	const [rightSeed, setRightSeed] = useState<Point3D>(() =>
 		initialRightSeedMm ?? (volume ? defaultSeedForSide(volume, "right") : { x: 0, y: 0, z: 0 }),
@@ -299,13 +232,35 @@ export const CbctTmjWorkspace: React.FC<CbctTmjWorkspaceProps> = ({
 	const [leftSeed, setLeftSeed] = useState<Point3D>(() =>
 		initialLeftSeedMm ?? (volume ? defaultSeedForSide(volume, "left") : { x: 0, y: 0, z: 0 }),
 	);
+	const [rightYawDeg, setRightYawDeg] = useState<number>(initialRightYawDeg);
+	const [leftYawDeg, setLeftYawDeg] = useState<number>(initialLeftYawDeg);
+	const [rightMirrored, setRightMirrored] = useState<boolean>(false);
+	const [leftMirrored, setLeftMirrored] = useState<boolean>(false);
+	const [rightSliceIndex, setRightSliceIndex] = useState<number>(4);
+	const [leftSliceIndex, setLeftSliceIndex] = useState<number>(4);
 	const [activeSide, setActiveSide] = useState<TmjSide>("right");
+	const [bottomViewMode, setBottomViewMode] = useState<TmjBottomViewMode>(initialBottomViewMode);
+	const [sliceMode, setSliceMode] = useState<TmjObliqueSliceMode>(initialSliceMode);
+	const [sliceStepMm, setSliceStepMm] = useState<number>(initialSliceStepMm);
+	const [sliceThicknessMm, setSliceThicknessMm] = useState<number>(initialSliceThicknessMm);
+	const [detectMessage, setDetectMessage] = useState<string | null>(null);
 
 	useEffect(() => {
 		if (!volume) return;
 		setRightSeed(initialRightSeedMm ?? defaultSeedForSide(volume, "right"));
 		setLeftSeed(initialLeftSeedMm ?? defaultSeedForSide(volume, "left"));
+		setRightYawDeg(initialRightYawDeg);
+		setLeftYawDeg(initialLeftYawDeg);
+		setRightMirrored(false);
+		setLeftMirrored(false);
+		setDetectMessage(null);
 	}, [volumeId]);
+
+	useEffect(() => {
+		return () => {
+			detectAbortRef.current?.abort();
+		};
+	}, []);
 
 	const fovReport = useMemo(() => (volume ? evaluateCbctFov(volume) : null), [volume]);
 
@@ -342,6 +297,36 @@ export const CbctTmjWorkspace: React.FC<CbctTmjWorkspaceProps> = ({
 		return null;
 	}, [leftResult, rightResult]);
 
+	const handleAutoDetect = () => {
+		if (!volume || !hasValidVolume) return;
+		detectAbortRef.current?.abort();
+		const controller = new AbortController();
+		detectAbortRef.current = controller;
+
+		const res = autoDetectTmjCondyles(volume, {
+			allowUnilateralFov: true,
+			boneThresholdHu,
+			signal: controller.signal,
+		});
+		if (!res.ok) {
+			setDetectMessage(res.reasonRu);
+			return;
+		}
+		if (res.right) {
+			setRightSeed(res.right.centerMm);
+			setRightYawDeg(res.right.axisYawDeg);
+			setRightMirrored(res.right.isMirrored);
+		}
+		if (res.left) {
+			setLeftSeed(res.left.centerMm);
+			setLeftYawDeg(res.left.axisYawDeg);
+			setLeftMirrored(res.left.isMirrored);
+		}
+		setRightSliceIndex(4);
+		setLeftSliceIndex(4);
+		setDetectMessage(res.detectionMessageRu);
+	};
+
 	if (!volume || !hasValidVolume) {
 		return (
 			<div
@@ -350,7 +335,7 @@ export const CbctTmjWorkspace: React.FC<CbctTmjWorkspaceProps> = ({
 			>
 				<h3 className="m-0 text-sm font-semibold text-[var(--ink)]">Нет загруженного объёма КЛКТ</h3>
 				<p className="m-0 mt-1 text-xs text-[var(--ink-muted)] max-w-sm">
-					Загрузите исследование, чтобы открыть сагиттальные и корональные срезы правого и левого ВНЧС.
+					Загрузите исследование, чтобы открыть косые срезы и три ракурса правого и левого ВНЧС.
 				</p>
 			</div>
 		);
@@ -359,13 +344,15 @@ export const CbctTmjWorkspace: React.FC<CbctTmjWorkspaceProps> = ({
 	const bounds = getVolumeBoundsMm(volume);
 	const activeSeed = activeSide === "right" ? rightSeed : leftSeed;
 	const setActiveSeed = activeSide === "right" ? setRightSeed : setLeftSeed;
+	const activeYaw = activeSide === "right" ? rightYawDeg : leftYawDeg;
+	const setActiveYaw = activeSide === "right" ? setRightYawDeg : setLeftYawDeg;
 
 	return (
 		<div
-			className="flex-1 flex flex-col lg:flex-row min-h-0 min-w-0 w-full h-full bg-[var(--paper)] overflow-hidden"
+			className="flex-1 flex flex-col lg:flex-row min-h-0 min-w-0 w-full h-full bg-[var(--paper)] overflow-x-clip overflow-y-hidden"
 			data-testid="cbct-workspace-tmj-root"
 		>
-			<div className="flex-1 flex flex-col min-h-0 min-w-0 p-2 gap-2 overflow-y-auto">
+			<div className="flex-1 flex flex-col min-h-0 min-w-0 p-2 gap-2.5 overflow-y-auto overflow-x-clip">
 				{fovReport?.modules.tmj.isSmallFov && fovReport.modules.tmj.warningRu && (
 					<div
 						role="status"
@@ -377,66 +364,110 @@ export const CbctTmjWorkspace: React.FC<CbctTmjWorkspaceProps> = ({
 					</div>
 				)}
 
-				<div className="flex-1 grid grid-cols-1 md:grid-cols-2 gap-2 min-h-[340px]">
-					<TmjSliceCanvas
+				{/* Top row: bilateral axial condyle guides with 9 yellow oblique cutting lines (1..9) */}
+				<div className="grid grid-cols-1 md:grid-cols-2 gap-2 min-w-0 shrink-0">
+					<TmjAxialGuideCard
 						volume={volume}
-						plane="sagittal"
+						side="right"
 						seedMm={rightSeed}
+						axisYawDeg={rightYawDeg}
+						sliceStepMm={sliceStepMm}
+						activeSliceIndex={rightSliceIndex}
 						windowWidth={windowWidth}
 						windowLevel={windowLevel}
-						label="Правый ВНЧС · Сагиттальный"
-						testId="cbct-tmj-viewport-right-sagittal"
+						isMirrored={rightMirrored}
+						minZMm={bounds.minZ}
+						maxZMm={bounds.maxZ}
+						onFocusSide={() => setActiveSide("right")}
 						onPickPoint={(pt) => {
-							setActiveSide("right");
+							setRightMirrored(false);
 							setRightSeed(pt);
 						}}
+						onChangeYawDeg={setRightYawDeg}
+						onSelectSliceIndex={setRightSliceIndex}
 					/>
-					<TmjSliceCanvas
+					<TmjAxialGuideCard
 						volume={volume}
-						plane="coronal"
-						seedMm={rightSeed}
-						windowWidth={windowWidth}
-						windowLevel={windowLevel}
-						label="Правый ВНЧС · Корональный"
-						testId="cbct-tmj-viewport-right-coronal"
-						onPickPoint={(pt) => {
-							setActiveSide("right");
-							setRightSeed(pt);
-						}}
-					/>
-					<TmjSliceCanvas
-						volume={volume}
-						plane="sagittal"
+						side="left"
 						seedMm={leftSeed}
+						axisYawDeg={leftYawDeg}
+						sliceStepMm={sliceStepMm}
+						activeSliceIndex={leftSliceIndex}
 						windowWidth={windowWidth}
 						windowLevel={windowLevel}
-						label="Левый ВНЧС · Сагиттальный"
-						testId="cbct-tmj-viewport-left-sagittal"
+						isMirrored={leftMirrored}
+						minZMm={bounds.minZ}
+						maxZMm={bounds.maxZ}
+						onFocusSide={() => setActiveSide("left")}
 						onPickPoint={(pt) => {
-							setActiveSide("left");
+							setLeftMirrored(false);
 							setLeftSeed(pt);
 						}}
-					/>
-					<TmjSliceCanvas
-						volume={volume}
-						plane="coronal"
-						seedMm={leftSeed}
-						windowWidth={windowWidth}
-						windowLevel={windowLevel}
-						label="Левый ВНЧС · Корональный"
-						testId="cbct-tmj-viewport-left-coronal"
-						onPickPoint={(pt) => {
-							setActiveSide("left");
-							setLeftSeed(pt);
-						}}
+						onChangeYawDeg={setLeftYawDeg}
+						onSelectSliceIndex={setLeftSliceIndex}
 					/>
 				</div>
+
+				{/* Compact view switcher bar between axial guides and oblique views */}
+				<div className="flex flex-wrap items-center justify-between gap-2 px-0.5 shrink-0">
+					<DenteSegmented<TmjBottomViewMode>
+						options={BOTTOM_VIEW_OPTIONS}
+						value={bottomViewMode}
+						onChange={setBottomViewMode}
+						size="sm"
+						ariaLabel="Режим просмотра ВНЧС"
+					/>
+					{bottomViewMode === "slices9" ? (
+						<DenteSegmented<TmjObliqueSliceMode>
+							options={SLICE_MODE_OPTIONS}
+							value={sliceMode}
+							onChange={setSliceMode}
+							size="sm"
+							ariaLabel="Плоскость серии срезов ВНЧС"
+						/>
+					) : (
+						<span className="text-[11px] text-[var(--ink-muted)]">
+							Одновременно для обоих суставов: сбоку, спереди и сзади
+						</span>
+					)}
+				</div>
+
+				{/* Bottom row: 9+9 razor-sharp oblique slices OR 2×3 bilateral 3-view projections */}
+				<TmjObliqueGrid
+					volume={volume}
+					bottomViewMode={bottomViewMode}
+					sliceMode={sliceMode}
+					sliceStepMm={sliceStepMm}
+					sliceThicknessMm={sliceThicknessMm}
+					rightSeedMm={rightSeed}
+					leftSeedMm={leftSeed}
+					rightYawDeg={rightYawDeg}
+					leftYawDeg={leftYawDeg}
+					rightActiveSliceIndex={rightSliceIndex}
+					leftActiveSliceIndex={leftSliceIndex}
+					rightResult={rightResult}
+					leftResult={leftResult}
+					windowWidth={windowWidth}
+					windowLevel={windowLevel}
+					onPickRightPoint={(pt) => {
+						setActiveSide("right");
+						setRightMirrored(false);
+						setRightSeed(pt);
+					}}
+					onPickLeftPoint={(pt) => {
+						setActiveSide("left");
+						setLeftMirrored(false);
+						setLeftSeed(pt);
+					}}
+					onSelectRightSliceIndex={setRightSliceIndex}
+					onSelectLeftSliceIndex={setLeftSliceIndex}
+				/>
 			</div>
 
-			<aside className="w-full lg:w-[320px] shrink-0 border-t lg:border-t-0 lg:border-l border-[var(--line)] bg-[var(--paper-strong)] p-3 overflow-y-auto flex flex-col gap-3">
+			<aside className="w-full lg:w-[320px] shrink-0 border-t lg:border-t-0 lg:border-l border-[var(--line)] bg-[var(--paper-strong)] p-3 overflow-y-auto overflow-x-clip flex flex-col gap-3">
 				<div className="flex items-center justify-between gap-2">
 					<div className="min-w-0">
-						<h3 className="m-0 text-sm font-semibold text-[var(--ink)]">Анализ ВНЧС</h3>
+						<h3 className="m-0 text-sm font-semibold text-[var(--ink)]">Суставы ВНЧС</h3>
 						{patientDisplayName && (
 							<p className="m-0 text-[11px] text-[var(--ink-muted)] truncate">{patientDisplayName}</p>
 						)}
@@ -448,52 +479,90 @@ export const CbctTmjWorkspace: React.FC<CbctTmjWorkspaceProps> = ({
 						onClick={() => {
 							setRightSeed(defaultSeedForSide(volume, "right"));
 							setLeftSeed(defaultSeedForSide(volume, "left"));
+							setRightYawDeg(0);
+							setLeftYawDeg(0);
+							setRightMirrored(false);
+							setLeftMirrored(false);
+							setSliceStepMm(TMJ_OBLIQUE_DEFAULTS.sliceStepMm);
+							setSliceThicknessMm(TMJ_OBLIQUE_DEFAULTS.sliceThicknessMm);
+							setDetectMessage(null);
 						}}
-						title="Вернуть точки головок суставов в исходные позиции"
+						title="Вернуть точки и углы суставов в исходные значения"
 						leftIcon={<RotateCcw className="w-3.5 h-3.5" />}
 					>
 						Сброс
 					</DenteButton>
 				</div>
 
-				<p className="m-0 text-[11px] text-[var(--ink-muted)] leading-snug">
-					Щёлкните по центру головки мыщелка на срезе или уточните координаты ниже.
-				</p>
+				{/* Single Primary CTA on the entire TMJ workspace */}
+				<DenteButton
+					type="button"
+					variant="primary"
+					size="md"
+					fullWidth
+					data-testid="cbct-tmj-autodetect-btn"
+					onClick={handleAutoDetect}
+					leftIcon={<Search className="w-4 h-4" />}
+				>
+					Найти суставы автоматически
+				</DenteButton>
 
-				<div className="grid grid-cols-2 gap-1 p-1 bg-[var(--paper-soft)] rounded-xl border border-[var(--line)]">
-					<DenteButton
-						type="button"
-						variant="ghost"
-						size="sm"
-						aria-pressed={activeSide === "right"}
-						onClick={() => setActiveSide("right")}
-						data-testid="cbct-tmj-select-right"
-						className={`h-7 min-h-0 rounded-lg text-xs border ${
-							activeSide === "right"
-								? "[&.dente-ui-btn]:bg-[var(--paper)] [&.dente-ui-btn]:text-[var(--primary)] [&.dente-ui-btn]:border-[var(--primary)]/50 font-semibold"
-								: "[&.dente-ui-btn]:border-transparent [&.dente-ui-btn]:text-[var(--ink-muted)]"
-						}`}
+				{detectMessage ? (
+					<p
+						className="m-0 text-[11px] leading-snug rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] px-2.5 py-2 text-[var(--ink-2)]"
+						data-testid="cbct-tmj-detect-status"
 					>
-						Правый
-					</DenteButton>
-					<DenteButton
-						type="button"
-						variant="ghost"
-						size="sm"
-						aria-pressed={activeSide === "left"}
-						onClick={() => setActiveSide("left")}
-						data-testid="cbct-tmj-select-left"
-						className={`h-7 min-h-0 rounded-lg text-xs border ${
-							activeSide === "left"
-								? "[&.dente-ui-btn]:bg-[var(--paper)] [&.dente-ui-btn]:text-[var(--primary)] [&.dente-ui-btn]:border-[var(--primary)]/50 font-semibold"
-								: "[&.dente-ui-btn]:border-transparent [&.dente-ui-btn]:text-[var(--ink-muted)]"
-						}`}
-					>
-						Левый
-					</DenteButton>
+						{detectMessage}
+					</p>
+				) : (
+					<p className="m-0 text-[11px] text-[var(--ink-muted)] leading-snug">
+						Перетащите кольцо на аксиальном срезе для поворота линий или щёлкните по центру головки мыщелка.
+					</p>
+				)}
+
+				<div className="flex flex-col gap-2 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] p-2.5">
+					<DenteSlider
+						label="Шаг срезов (мм)"
+						min={0.5}
+						max={5.0}
+						step={0.25}
+						value={sliceStepMm}
+						formatValue={(v) => `${v.toFixed(2).replace(".", ",")} мм`}
+						onChange={setSliceStepMm}
+						testId="cbct-tmj-slider-step"
+					/>
+					<DenteSlider
+						label="Толщина среза (мм)"
+						min={0.0}
+						max={5.0}
+						step={0.25}
+						value={sliceThicknessMm}
+						formatValue={(v) => `${v.toFixed(2).replace(".", ",")} мм`}
+						onChange={setSliceThicknessMm}
+						testId="cbct-tmj-slider-thickness"
+					/>
 				</div>
 
+				<DenteSegmented<TmjSide>
+					options={SIDE_OPTIONS}
+					value={activeSide}
+					onChange={setActiveSide}
+					fullWidth
+					size="sm"
+					ariaLabel="Активная сторона ВНЧС"
+				/>
+
 				<div className="flex flex-col gap-2">
+					<DenteSlider
+						label="Угол оси (°)"
+						min={TMJ_OBLIQUE_DEFAULTS.minYawDeg}
+						max={TMJ_OBLIQUE_DEFAULTS.maxYawDeg}
+						step={1}
+						value={activeYaw}
+						formatValue={(v) => `${v.toFixed(0)}°`}
+						onChange={setActiveYaw}
+						testId="cbct-tmj-slider-yaw"
+					/>
 					<DenteSlider
 						label="Позиция X (мм)"
 						min={bounds.minX}

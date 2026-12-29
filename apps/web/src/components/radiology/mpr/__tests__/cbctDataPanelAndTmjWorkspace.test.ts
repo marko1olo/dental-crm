@@ -18,6 +18,11 @@ import type { CbctMprViewportsGridProps } from "../viewportsGrid/CbctMprGridProp
 import { CBCT_WORKSPACE_TABS } from "../cbctStudioTypes";
 import { CbctDataPanel, estimateCbctBufferSizeMb } from "../data/CbctDataPanel";
 import { CbctTmjWorkspace } from "../workspaces/CbctTmjWorkspace";
+import {
+	buildObliqueSliceFrame,
+	extractObliqueCondyleSlice,
+	mapObliquePointerToWorldMm,
+} from "../cbctTmjObliqueMath";
 import { DEFAULT_OBLIQUE_ROTATION } from "../../cbctObliqueMatrixMath";
 import { imagingViewerPlans } from "../../../../appHelpers/imagingModules/imagingViewerHelpers";
 
@@ -151,7 +156,7 @@ describe("Package A — Airway UI Purge, Compact Header, TMJ Workspace & Data Pa
 
 	it("2. CBCT header keeps 1-line 44px geometry with short tabs, ВНЧС, compare button, single right-panel toggle, and mobile overflow menu items", () => {
 		const tabLabels = CBCT_WORKSPACE_TABS.map((t) => t.shortLabel);
-		assert.deepEqual(tabLabels, ["MPR 3D", "Панорама", "Эндо", "Имплант", "3D", "ВНЧС", "ТРГ"]);
+		assert.deepEqual(tabLabels, ["MPR 3D", "Панорама", "Эндо", "Имплант", "3D", "ВНЧС", "ТРГ", "Сравнение"]);
 
 		const html = renderToStaticMarkup(
 			React.createElement(CbctHeaderBar, {
@@ -340,7 +345,7 @@ describe("Package A — Airway UI Purge, Compact Header, TMJ Workspace & Data Pa
 		assert.ok(utcHtml.includes("01.01.2026 22:00"), "Expected UTC timezone date 01.01.2026 22:00");
 	});
 
-	it("4. CbctTmjWorkspace handles empty volume, non-blocking small FOV, real condyle math, and grid routing", () => {
+	it("4. CbctTmjWorkspace renders 9+9 oblique slices (default) + 0.4.12 2×3 views, mirrored A/P, dorsal difference, inverted X click, and grid routing", () => {
 		const emptyHtml = renderToStaticMarkup(
 			React.createElement(CbctTmjWorkspace, { volume: null }),
 		);
@@ -356,7 +361,7 @@ describe("Package A — Airway UI Purge, Compact Header, TMJ Workspace & Data Pa
 		);
 		assert.ok(zeroSpacingHtml.includes('data-testid="cbct-workspace-tmj-empty"'));
 
-		// Small FOV (60x60x40 mm) must show quiet warning banner WITHOUT blocking viewports
+		// Default 9+9 layout on small FOV (60x60x40 mm): quiet warning, 2 axial guides, 9+9 cutlines & 18 tiles
 		const smallVol = makeCondylePhantom({ width: 60, height: 60, depth: 40, spacing: 1.0, withCondyles: false });
 		const smallHtml = renderToStaticMarkup(
 			React.createElement(CbctTmjWorkspace, {
@@ -366,29 +371,127 @@ describe("Package A — Airway UI Purge, Compact Header, TMJ Workspace & Data Pa
 			}),
 		);
 		assert.ok(smallHtml.includes('data-testid="cbct-tmj-fov-warning"'));
-		assert.ok(smallHtml.includes('data-testid="cbct-tmj-viewport-right-sagittal"'));
-		assert.ok(smallHtml.includes('data-testid="cbct-tmj-viewport-right-coronal"'));
-		assert.ok(smallHtml.includes('data-testid="cbct-tmj-viewport-left-sagittal"'));
-		assert.ok(smallHtml.includes('data-testid="cbct-tmj-viewport-left-coronal"'));
+		assert.ok(smallHtml.includes('data-testid="cbct-tmj-axial-right"'));
+		assert.ok(smallHtml.includes('data-testid="cbct-tmj-axial-left"'));
+		assert.ok(smallHtml.includes('data-testid="cbct-tmj-rotate-handle-right"'));
+		assert.ok(smallHtml.includes('data-testid="cbct-tmj-rotate-handle-left"'));
+		assert.ok(smallHtml.includes('data-testid="cbct-tmj-autodetect-btn"'));
+		assert.ok(smallHtml.includes("Найти суставы автоматически"));
+		assert.ok(smallHtml.includes("2,00 мм"));
+		assert.ok(smallHtml.includes("0,00 мм"));
+		for (let n = 1; n <= 9; n++) {
+			assert.ok(smallHtml.includes(`data-testid="cbct-tmj-cutline-right-${n}"`), `missing right cutline ${n}`);
+			assert.ok(smallHtml.includes(`data-testid="cbct-tmj-cutline-left-${n}"`), `missing left cutline ${n}`);
+			assert.ok(smallHtml.includes(`data-testid="cbct-tmj-tile-right-${n}"`), `missing right tile ${n}`);
+			assert.ok(smallHtml.includes(`data-testid="cbct-tmj-tile-left-${n}"`), `missing left tile ${n}`);
+		}
+		// Right vs Left sagittal A/P mirroring inside 9+9 tiles
+		const rightTile1 = smallHtml.slice(
+			smallHtml.indexOf('data-testid="cbct-tmj-tile-right-1"'),
+			smallHtml.indexOf('data-testid="cbct-tmj-tile-right-2"'),
+		);
+		const leftTile1 = smallHtml.slice(
+			smallHtml.indexOf('data-testid="cbct-tmj-tile-left-1"'),
+			smallHtml.indexOf('data-testid="cbct-tmj-tile-left-2"'),
+		);
+		assert.equal(rightTile1.includes('data-mirrored-x="false"'), true);
+		assert.equal(leftTile1.includes('data-mirrored-x="true"'), true);
 		assert.ok(smallHtml.includes('data-testid="cbct-tmj-error-right"'));
 		assert.ok(smallHtml.includes('data-testid="cbct-tmj-asymmetry-pending"'));
 
-		// Bilateral condyle phantom produces real AJS/SJS/PJS and asymmetry card
+		// Exactly 1 Primary CTA button on the whole workspace
+		const primaryBtnMatches = smallHtml.match(/bg-\[var\(--primary\)\] hover:bg-\[var\(--primary-hover\)\]/g) ?? [];
+		assert.equal(primaryBtnMatches.length, 1, `Expected exactly 1 primary CTA, got ${primaryBtnMatches.length}`);
+
+		// 0.4.12 3-view mode (2×3: right/left × sagittal/coronal/posterior)
 		const condyleVol = makeCondylePhantom({ withCondyles: true });
-		const fullHtml = renderToStaticMarkup(
+		const threeViewHtml = renderToStaticMarkup(
 			React.createElement(CbctTmjWorkspace, {
 				volume: condyleVol,
 				initialRightSeedMm: { x: -30, y: 12, z: 8 },
 				initialLeftSeedMm: { x: 30, y: 12, z: 8 },
+				initialBottomViewMode: "three_views",
 				boneThresholdHu: 300,
 			}),
 		);
-		assert.equal(fullHtml.includes('data-testid="cbct-tmj-fov-warning"'), false);
-		assert.ok(fullHtml.includes("Передняя щель"));
-		assert.ok(fullHtml.includes("Верхняя щель"));
-		assert.ok(fullHtml.includes("Задняя щель"));
-		assert.ok(fullHtml.includes('data-testid="cbct-tmj-asymmetry-card"'));
-		assert.ok(fullHtml.includes("Симметрия"));
+		assert.equal(threeViewHtml.includes('data-testid="cbct-tmj-fov-warning"'), false);
+		assert.ok(threeViewHtml.includes('data-testid="cbct-tmj-three-views-grid"'));
+		for (const side of ["right", "left"] as const) {
+			for (const view of ["sagittal", "coronal", "posterior"] as const) {
+				assert.ok(
+					threeViewHtml.includes(`data-testid="cbct-tmj-viewport-${side}-${view}"`),
+					`missing viewport ${side}-${view}`,
+				);
+			}
+		}
+		assert.ok(threeViewHtml.includes("Сбоку"));
+		assert.ok(threeViewHtml.includes("Спереди"));
+		assert.ok(threeViewHtml.includes("Сзади"));
+		assert.ok(threeViewHtml.includes("Передняя щель"));
+		assert.ok(threeViewHtml.includes("Верхняя щель"));
+		assert.ok(threeViewHtml.includes("Задняя щель"));
+		assert.ok(threeViewHtml.includes('data-testid="cbct-tmj-asymmetry-card"'));
+		assert.ok(threeViewHtml.includes("Симметрия"));
+
+		// Verify copy hygiene (no ellipsis, dev jargon, or AI slop)
+		for (const html of [smallHtml, threeViewHtml]) {
+			assert.equal(html.includes("..."), false, "Forbidden ellipsis found in TMJ HTML");
+			for (const banned of ["успешно", "1 клик", "watershed", "orb", "pca"]) {
+				assert.equal(html.toLowerCase().includes(banned), false, `Forbidden token "${banned}" in TMJ HTML`);
+			}
+		}
+
+		// Pixel-level proof that coronal vs posterior differ on an asymmetric volume AND X click sign inverts
+		const asymVol = makeCondylePhantom({ withCondyles: true });
+		if (asymVol.data) {
+			const { width: w, height: h, depth: d } = asymVol.dimensions;
+			// Add a posterior-only lateral osteophyte behind the right condyle (-30, 12, 8)
+			for (let z = 0; z < d; z++) {
+				const wz = asymVol.originMm.z + z;
+				for (let y = 0; y < h; y++) {
+					const wy = asymVol.originMm.y + y;
+					for (let x = 0; x < w; x++) {
+						const wx = asymVol.originMm.x + x;
+						if (Math.hypot(wx + 24, wy - 19, wz - 10) <= 3.0) {
+							asymVol.data[z * w * h + y * w + x] = 1750;
+						}
+					}
+				}
+			}
+		}
+		const seed = { x: -30, y: 12, z: 8 };
+		const corSlice = extractObliqueCondyleSlice(asymVol, {
+			side: "right",
+			centerMm: seed,
+			axisYawDeg: 0,
+			mode: "coronal",
+			sliceIndex: 4,
+			outputSizePx: 96,
+			windowWidth: 2600,
+			windowLevel: 720,
+		});
+		const postSlice = extractObliqueCondyleSlice(asymVol, {
+			side: "right",
+			centerMm: seed,
+			axisYawDeg: 0,
+			mode: "posterior",
+			sliceIndex: 4,
+			outputSizePx: 96,
+			windowWidth: 2600,
+			windowLevel: 720,
+		});
+		let diffCount = 0;
+		for (let i = 0; i < corSlice.data.length; i += 4) {
+			if (corSlice.data[i] !== postSlice.data[i]) diffCount++;
+		}
+		assert.ok(diffCount > 50, `Expected posterior view to differ from coronal on asymmetric volume, diffCount=${diffCount}`);
+
+		const corFrame = buildObliqueSliceFrame({ side: "right", centerMm: seed, axisYawDeg: 0, mode: "coronal", sliceIndex: 4, fovWidthMm: 24, fovHeightMm: 24 });
+		const postFrame = buildObliqueSliceFrame({ side: "right", centerMm: seed, axisYawDeg: 0, mode: "posterior", sliceIndex: 4, fovWidthMm: 24, fovHeightMm: 24 });
+		const corClick = mapObliquePointerToWorldMm(0.25, 0.5, corFrame, asymVol);
+		const postClick = mapObliquePointerToWorldMm(0.25, 0.5, postFrame, asymVol);
+		assert.ok(corClick.x < seed.x, `Expected coronal left click < seed.x (${seed.x}), got ${corClick.x}`);
+		assert.ok(postClick.x > seed.x, `Expected posterior left click > seed.x (${seed.x}), got ${postClick.x}`);
 
 		// Wired in CbctMprGridWorkspaceRenderer
 		const dummyRef = { current: null };
