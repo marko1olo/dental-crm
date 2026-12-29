@@ -247,7 +247,7 @@ describe("Demo Treatment Plan Items Seeder (PG18 + loadTreatmentPlansForPatient)
 				}
 
 				// Verify via canonical reader loadTreatmentPlansForPatient for all 4 patients (sequential on single tx)
-				const allLoadedPlans = [];
+				const allLoadedPlans: Awaited<ReturnType<typeof loadTreatmentPlansForPatient>> = [];
 				for (const pid of [p0Id, p1Id, p2Id, p3Id]) {
 					const patientPlans = await loadTreatmentPlansForPatient(pid, orgId, tx);
 					allLoadedPlans.push(...patientPlans);

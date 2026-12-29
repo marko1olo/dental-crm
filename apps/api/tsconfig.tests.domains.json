@@ -1,6 +1,6 @@
 {
 	// Shard 2/3 for apps/api test typechecking: src/tests/** excluding src/tests/routes/**
 	"extends": "./tsconfig.tests.json",
-	"include": ["src/tests"],
+	"include": ["src/types/**/*.d.ts", "src/tests"],
 	"exclude": ["src/tests/routes"]
 }

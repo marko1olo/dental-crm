@@ -116,13 +116,16 @@ function installIframeDomHarness(options?: {
 describe("printEncashmentStatement (DentePrintEngine iframe SSOT + XSS defense)", () => {
 	it("prints sanitized HTML via hidden iframe and neutralizes XSS payloads in all fields", () => {
 		const xssImg = "<img src=x onerror=alert(1)>";
+		const xssSvg = "<svg onload=alert(1)>";
+		const xssAttr = '" onfocus="alert(1)';
+		const xssJs = '<a href="javascript:alert(1)">Клиника</a>';
 		const xssScript = "</title><script>alert(1)</script>";
 		const harness = installIframeDomHarness();
 		try {
 			printEncashmentStatement(
 				baseOptions({
-					doctorFullName: `${xssScript} ${xssImg}`,
-					clinicName: `${xssImg} Клиника`,
+					doctorFullName: `${xssScript} ${xssImg} ${xssAttr}`,
+					clinicName: `${xssImg} ${xssSvg} ${xssJs}`,
 				}),
 			);
 			assert.equal(harness.writtenFrames.length, 1);
@@ -131,9 +134,13 @@ describe("printEncashmentStatement (DentePrintEngine iframe SSOT + XSS defense)"
 			assert.equal(frame.id, "dente-encashment-statement-print-iframe");
 			assert.ok(frame.html.includes("ВЕДОМОСТЬ ИНКАССАЦИИ"));
 			assert.equal(/<script\b/i.test(frame.html), false, "Must contain ZERO <script> tags");
-			assert.equal(/<img\b/i.test(frame.html), false, "Must contain ZERO injected <img> tags");
-			assert.equal(/\bonerror\s*=/i.test(frame.html), false, "Must contain ZERO inline onerror handlers");
-			assert.ok(frame.html.includes("&lt;img src=x"), "Escaped img tag text must remain safe");
+			assert.equal(/<[a-z][^>]*\son[a-z]+\s*=/i.test(frame.html), false, "Must contain ZERO inline on*= attributes");
+			assert.equal(/<(?:img|iframe|object|embed|svg)\b/i.test(frame.html), false, "Must contain ZERO injected elements");
+			assert.equal(/(?:href|src|action)\s*=\s*["']?\s*javascript:/i.test(frame.html), false, "Must contain ZERO javascript: URIs");
+			assert.equal(frame.html.includes('" onfocus="alert(1)'), false, "Raw attribute breakout leaked");
+			assert.ok(frame.html.includes("&lt;img src=x onerror=alert(1)&gt;"), "Escaped img tag text must remain safe");
+			assert.ok(frame.html.includes("&lt;svg onload=alert(1)&gt;"), "Escaped svg tag text must remain safe");
+			assert.ok(frame.html.includes("&quot; onfocus=&quot;alert(1)"), "Escaped quote breakout must remain safe");
 			assert.ok(frame.html.includes("&lt;/title&gt;&lt;script&gt;alert(1)&lt;/script&gt;"));
 		} finally {
 			harness.restore();

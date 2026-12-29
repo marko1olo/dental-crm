@@ -74,6 +74,7 @@ describe("renderDoctorShiftStatementHtml", () => {
 
 	it("contains zero inline <script>, on*= handlers, or javascript: URIs and blocks XSS in all fields", () => {
 		const xssImg = "<img src=x onerror=alert(1)>";
+		const xssSvg = "<svg onload=alert(1)>";
 		const xssAttr = '" onclick="x';
 		const xssTitle = "</title><script>alert(1)</script>";
 		const xssJs = "javascript:alert(1)";
@@ -81,7 +82,7 @@ describe("renderDoctorShiftStatementHtml", () => {
 			baseParams({
 				doctorFullName: `${xssTitle} ${xssImg}`,
 				doctorSpecialtyRu: `${xssAttr} ${xssJs}`,
-				clinicName: `${xssImg} ${xssAttr}`,
+				clinicName: `${xssImg} ${xssSvg} ${xssAttr}`,
 				todayLabel: xssImg,
 				cashboxName: `${xssAttr} ${xssImg}`,
 				fiscalDocNumber: xssImg,
@@ -101,6 +102,7 @@ describe("renderDoctorShiftStatementHtml", () => {
 		assert.equal(html.includes('" onclick="x'), false, "Raw attribute breakout leaked");
 		assert.equal(html.includes("</title><script>"), false, "Title breakout leaked");
 		assert.ok(html.includes("&lt;img src=x onerror=alert(1)&gt;"));
+		assert.ok(html.includes("&lt;svg onload=alert(1)&gt;"));
 		assert.ok(html.includes("&quot; onclick=&quot;x"));
 		assert.equal(html.includes("&amp;lt;img"), false, "Double escaping detected");
 		assert.equal(html.includes("&amp;quot; onclick="), false, "Double escaping of quote detected");
@@ -295,8 +297,8 @@ describe("printDoctorShiftStatement (DentePrintEngine iframe SSOT + XSS strip)",
 		try {
 			printDoctorShiftStatement(
 				baseParams({
-					doctorFullName: 'Д-р Тест <img src=x onerror=alert(1)>',
-					clinicName: '<script>alert(1)</script> Клиника',
+					doctorFullName: 'Д-р Тест <img src=x onerror=alert(1)> " onfocus="alert(1)',
+					clinicName: '<script>alert(1)</script> <svg onload=alert(1)> <a href="javascript:alert(1)">Клиника</a>',
 				}),
 			);
 			assert.equal(harness.writtenFrames.length, 1);
@@ -305,9 +307,13 @@ describe("printDoctorShiftStatement (DentePrintEngine iframe SSOT + XSS strip)",
 			assert.equal(frame.id, "dente-doctor-shift-statement-print-iframe");
 			assert.ok(frame.html.includes("СВОДКА СМЕНЫ ВРАЧА-СТОМАТОЛОГА"));
 			assert.equal(/<script\b/i.test(frame.html), false, "Must contain ZERO <script> tags");
-			assert.equal(/<img\b/i.test(frame.html), false, "Must contain ZERO injected <img> tags");
-			assert.equal(/\bonerror\s*=/i.test(frame.html), false, "Must contain ZERO inline onerror handlers");
-			assert.ok(frame.html.includes("&lt;img src=x"), "Escaped img tag text must remain safe");
+			assert.equal(/<[a-z][^>]*\son[a-z]+\s*=/i.test(frame.html), false, "Must contain ZERO inline on*= attributes");
+			assert.equal(/<(?:img|iframe|object|embed|svg)\b/i.test(frame.html), false, "Must contain ZERO injected elements");
+			assert.equal(/(?:href|src|action)\s*=\s*["']?\s*javascript:/i.test(frame.html), false, "Must contain ZERO javascript: URIs");
+			assert.equal(frame.html.includes('" onfocus="alert(1)'), false, "Raw attribute breakout leaked");
+			assert.ok(frame.html.includes("&lt;img src=x onerror=alert(1)&gt;"), "Escaped img tag text must remain safe");
+			assert.ok(frame.html.includes("&lt;svg onload=alert(1)&gt;"), "Escaped svg tag text must remain safe");
+			assert.ok(frame.html.includes("&quot; onfocus=&quot;alert(1)"), "Escaped quote breakout must remain safe");
 			assert.ok(frame.html.includes("&lt;script&gt;alert(1)&lt;/script&gt;"));
 		} finally {
 			harness.restore();

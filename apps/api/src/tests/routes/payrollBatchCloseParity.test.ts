@@ -41,6 +41,8 @@ import {
 	PayrollDatasetTooLargeError,
 } from "../../routes/payrollModules/payrollDatasetBatchQuery.js";
 import {
+	type DoctorCommissionResolutionContext,
+	type DoctorPayrollDatasetResult,
 	resolveDoctorCommissionContext,
 	resolvePeriodDateBoundsInTimeZone,
 } from "../../routes/payrollModules/payrollTypesAndQueries.js";
@@ -394,7 +396,11 @@ describe("PR #819: payroll batch close parity & N+1 elimination (PostgreSQL 18)"
 			const batchSelects = batchCounter.getCount();
 
 			const singleCounter = countSelectQueries(tx);
-			const singleEntries = [];
+			const singleEntries: Array<{
+				docId: string;
+				ds: DoctorPayrollDatasetResult;
+				commCtx: DoctorCommissionResolutionContext;
+			}> = [];
 			for (const docId of [DOC_A_ID, DOC_B_ID]) {
 				const ds = await fetchDoctorPayrollDataset({
 					orgId: ORG_ID,

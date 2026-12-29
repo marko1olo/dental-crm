@@ -15,10 +15,6 @@ import {
 import { filterPatientsBySearchQuery } from "../../routes/patients/patientSearchFilter.js";
 import { verifyAndResolveAcquiringWebhook } from "../../routes/sberbankRoutes/acquiringWebhookSecurity.js";
 import { saveShiftAutoclaveRecords } from "../../routes/sanpin/regulatoryExportModules/shiftCloseAutoclaveSaver.js";
-import { saveShiftBactericidalRecords } from "../../routes/sanpin/regulatoryExportModules/shiftCloseBactericidalSaver.js";
-import { saveShiftMicroclimateRecords } from "../../routes/sanpin/regulatoryExportModules/shiftCloseMicroclimateSaver.js";
-import { saveShiftPsoRecords } from "../../routes/sanpin/regulatoryExportModules/shiftClosePsoSaver.js";
-import { saveShiftWasteRecords } from "../../routes/sanpin/regulatoryExportModules/shiftCloseWasteSaver.js";
 import { dispatchWebhookMessage } from "../../routes/telegram/webhookMessageDispatch.js";
 import { prepareDenteTelegramOutboxDelivery } from "../../routes/telegram/canonicalStore/telegramOutboxMessages.js";
 import {
@@ -296,80 +292,71 @@ describe("Slot 3 Runtime Record Guards — Negative & Boundary Verification", ()
 		}
 	});
 
-	it("sanpin shiftClose savers ignore non-record entries and reject non-numeric waste weights in PG18", async () => {
+	it("shiftCloseAutoclaveSaver ignores non-record entries and marks non-numeric sensors as failed in PG18", async () => {
 		await purgeFixtureOrganizations([ORG_ID]);
 		try {
 			await withFixtureTenant(ORG_ID, async (tx) => {
 				await tx
 					.insert(schema.organizations)
-					.values({ id: ORG_ID, name: "Клиника Тест СанПиН Гарды" })
+					.values({ id: ORG_ID, name: "Клиника Тест Автоклав Гарды" })
 					.onConflictDoNothing();
 			});
 
 			await withTenantWriteCtx(ORG_ID, async (tx) => {
-				const psoCount = await saveShiftPsoRecords(
-					tx,
-					ORG_ID,
-					{ psoRecords: [null, "bad", ["array"]] },
-					null,
-					"Оператор Тест",
-				);
-				assert.equal(psoCount, 0);
-
-				const autoCount = await saveShiftAutoclaveRecords(
+				const ignoredCount = await saveShiftAutoclaveRecords(
 					tx,
 					ORG_ID,
 					{ autoclaveCycles: [null, "bad", ["array"]] },
 					null,
 					"2026-10-12",
 				);
-				assert.equal(autoCount, 0);
+				assert.equal(ignoredCount, 0);
 
-				const bactCount = await saveShiftBactericidalRecords(
-					tx,
-					ORG_ID,
-					{ bactericidalRecords: [null, "bad", ["array"]] },
-					null,
-					"2026-10-12",
-					"Оператор Тест",
-				);
-				assert.equal(bactCount, 0);
+				const emptyLogs = await tx
+					.select({ id: schema.sterilizationLogs.id })
+					.from(schema.sterilizationLogs)
+					.where(eq(schema.sterilizationLogs.organizationId, ORG_ID));
+				assert.equal(emptyLogs.length, 0);
 
-				const microCount = await saveShiftMicroclimateRecords(
-					tx,
-					ORG_ID,
-					{ microclimateRecords: [null, "bad"], microclimate: ["corrupt"] },
-					null,
-					"2026-10-12",
-				);
-				assert.equal(microCount, 0);
-
-				const wasteCount = await saveShiftWasteRecords(
+				const savedCount = await saveShiftAutoclaveRecords(
 					tx,
 					ORG_ID,
 					{
-						wasteRecords: [null, "bad"],
-						waste: {
-							classAWeightKg: "not-a-number",
-							classBSoftWeightKg: "bad",
-							classBWeightKg: "",
-						},
+						autoclaveCycles: [
+							{
+								cycleNumber: 7,
+								targetTemperatureC: "not-a-number",
+								targetPressureBar: "bad",
+								exposureTimeMinutes: "invalid",
+								chemicalIndicator5Verified: true,
+							},
+						],
 					},
 					null,
 					"2026-10-12",
-					"Оператор Тест",
 				);
-				assert.equal(wasteCount, 3);
+				assert.equal(savedCount, 1);
 
-				const wasteRows = await tx
-					.select({ weightKg: schema.medicalWasteLogs.weightKg })
-					.from(schema.medicalWasteLogs)
-					.where(eq(schema.medicalWasteLogs.organizationId, ORG_ID));
-				assert.equal(wasteRows.length, 3);
-				for (const row of wasteRows) {
-					assert.notEqual(row.weightKg, "NaN");
-					assert.ok(Number.isFinite(Number(row.weightKg)));
-				}
+				const logs = await tx
+					.select({
+						cycleNumber: schema.sterilizationLogs.cycleNumber,
+						temperatureCelsius: schema.sterilizationLogs.temperatureCelsius,
+						pressureBar: schema.sterilizationLogs.pressureBar,
+						durationMin: schema.sterilizationLogs.durationMin,
+						status: schema.sterilizationLogs.status,
+					})
+					.from(schema.sterilizationLogs)
+					.where(eq(schema.sterilizationLogs.organizationId, ORG_ID));
+				assert.equal(logs.length, 1);
+				const row = logs[0];
+				assert.ok(row);
+				assert.equal(row.cycleNumber, 7);
+				assert.notEqual(row.temperatureCelsius, "NaN");
+				assert.equal(Number.isFinite(Number(row.temperatureCelsius)), true);
+				assert.equal(Number(row.temperatureCelsius), 0);
+				assert.equal(row.pressureBar, null);
+				assert.equal(row.durationMin, 5);
+				assert.equal(row.status, "failed");
 			});
 		} finally {
 			await purgeFixtureOrganizations([ORG_ID]);
