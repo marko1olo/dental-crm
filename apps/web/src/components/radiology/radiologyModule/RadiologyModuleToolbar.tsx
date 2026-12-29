@@ -171,7 +171,7 @@ export function RadiologyModuleToolbar({
 								<span>Архив доз</span>
 							</DenteButton>
 							<DenteButton variant="ghost" size="sm" onClick={() => { onOpenHotFolder(); setIsToolsOpen(false); }} className="w-full justify-start text-left px-2.5 py-1.5 text-xs rounded-lg gap-2" data-testid="btn-open-hot-folder" leftIcon={<FolderInput className="w-3.5 h-3.5 text-[var(--muted)] shrink-0" />}>
-								<span>Hot Folder</span>
+								<span>Папка снимков</span>
 							</DenteButton>
 							<DenteButton variant="ghost" size="sm" onClick={() => { onOpenImplant(); setIsToolsOpen(false); }} className="w-full justify-start text-left px-2.5 py-1.5 text-xs rounded-lg gap-2" data-testid="btn-open-implant-modal" leftIcon={<Compass className="w-3.5 h-3.5 text-[var(--muted)] shrink-0" />}>
 								<span>Имплантаты</span>

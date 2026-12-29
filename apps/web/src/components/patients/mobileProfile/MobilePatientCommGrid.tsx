@@ -9,9 +9,20 @@ export interface MobilePatientCommGridProps {
 	readonly phone: string;
 	readonly cleanPhone: string;
 	readonly fullName: string;
+	readonly clinicName?: string | undefined;
 }
 
-export function MobilePatientCommGrid({ phone, cleanPhone, fullName }: MobilePatientCommGridProps) {
+export function buildPatientWhatsAppGreeting(
+	fullName: string,
+	clinicName?: string | undefined,
+): string {
+	const trimmedClinic = clinicName?.trim() || "";
+	return trimmedClinic
+		? `Здравствуйте, ${fullName}! ${trimmedClinic} приветствует вас.`
+		: `Здравствуйте, ${fullName}!`;
+}
+
+export function MobilePatientCommGrid({ phone, cleanPhone, fullName, clinicName }: MobilePatientCommGridProps) {
 	const handleCopyPhone = useCallback(async () => {
 		if (!phone) {
 			showToast("Телефон не указан", "info");
@@ -31,8 +42,8 @@ export function MobilePatientCommGrid({ phone, cleanPhone, fullName }: MobilePat
 			showToast("Телефон не указан для WhatsApp", "error");
 			return;
 		}
-		openWhatsAppChat(phone, `Здравствуйте, ${fullName}! Стоматологическая клиника DENTE приветствует вас.`);
-	}, [phone, fullName]);
+		openWhatsAppChat(phone, buildPatientWhatsAppGreeting(fullName, clinicName));
+	}, [phone, fullName, clinicName]);
 
 	const handleOpenTelegram = useCallback(() => {
 		if (!cleanPhone) {

@@ -9,6 +9,7 @@ import type { PatientHeaderRecord } from "./patientHeaderTypes";
 import { emitClinicEvent } from "../../../lib/clinicEventBus";
 import { useUiSurfaceStore } from "../../../store/uiSurfaceStore";
 import { DenteButton } from "../../ui";
+import { buildPatientWhatsAppGreeting } from "../mobileProfile/MobilePatientCommGrid";
 
 export interface PatientHeaderActionsMenuProps {
 	readonly resolvedPatient: PatientHeaderRecord | Patient | null | undefined;
@@ -36,7 +37,10 @@ export const PatientHeaderActionsMenu: React.FC<PatientHeaderActionsMenuProps> =
 		onClose();
 		emitClinicEvent("patient:open-archive-panel", { patientId: pid });
 	};
-	const sendWhatsApp = () => { onClose(); openWhatsAppChat(phone, `Здравствуйте, ${fullName}! Стоматологическая клиника DENTE приветствует вас.`); };
+	const sendWhatsApp = () => {
+		onClose();
+		openWhatsAppChat(phone, buildPatientWhatsAppGreeting(fullName, clinicLegalName));
+	};
 
 	const items = [
 		{ testId: "header-treatment-plan-btn", Icon: Sparkles, cls: "text-teal-600 dark:text-teal-400", label: "План лечения", action: openPlan },

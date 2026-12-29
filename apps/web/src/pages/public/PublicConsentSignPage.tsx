@@ -228,14 +228,16 @@ export const PublicConsentSignPage: React.FC<PublicConsentSignPageProps> = ({
 						<CheckCircle2 className="w-9 h-9" />
 					</div>
 					<h1 className="text-xl font-semibold text-[var(--ink,#0f172a)]">
-						Согласие успешно подписано
+						Согласие подписано
 					</h1>
 					<p className="text-sm text-[var(--ink-muted,#64748b)] leading-relaxed">
 						Электронная подпись зарегистрирована. Документ сохранён в медицинской карте и доступен лечащему врачу клиники.
 					</p>
-					<div className="pt-2 text-xs text-[var(--ink-muted,#94a3b8)]">
-						{info?.clinicName || "Стоматологическая клиника DENTE"}
-					</div>
+					{info?.clinicName?.trim() ? (
+						<div className="pt-2 text-xs text-[var(--ink-muted,#94a3b8)]">
+							{info.clinicName.trim()}
+						</div>
+					) : null}
 				</div>
 			</div>
 		);

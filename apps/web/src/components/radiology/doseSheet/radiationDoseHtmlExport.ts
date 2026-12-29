@@ -19,7 +19,7 @@ export function generateDoseSheetHtml(
 ): string {
 	const clinicName = options.clinicName?.trim() || "";
 	const patientName = options.patientFullName?.trim() || "";
-	const cardNum = options.medicalCardNumber || "МК-0001";
+	const cardNum = options.medicalCardNumber?.trim() || "";
 	const reportingYear = options.reportingYear || resolveDoseYearInClinicTz();
 
 	const normalized = records.map((r, i) => normalizeDoseRecord(r, i));
@@ -60,7 +60,7 @@ th { background: #f8fafc; font-weight: 600; }
 	<h2>ЛИСТ УЧЕТА ДОЗОВЫХ НАГРУЗОК ПАЦИЕНТА</h2>
 	<p>${[
 		clinicName ? `Клиника: ${escapeHtml(clinicName)}` : "",
-		`Карта: ${escapeHtml(cardNum)}`,
+		cardNum ? `Карта: ${escapeHtml(cardNum)}` : "",
 		patientName ? `Пациент: ${escapeHtml(patientName)}${options.patientBirthDate ? ` (${escapeHtml(options.patientBirthDate)})` : ""}` : "",
 		`Год: ${reportingYear}`,
 	].filter(Boolean).join(" | ")}</p>

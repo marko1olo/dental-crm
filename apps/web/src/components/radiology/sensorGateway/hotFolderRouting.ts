@@ -44,12 +44,12 @@ export function routeIncomingHotFolder(inputPath: string): HotFolderRouteMatch {
 		}
 	}
 
-	// Default fallback to Vatech EzSensor HD
+	// Unknown vendor path: stay brand-neutral with empty defaultModelId and zero confidence
 	return {
 		matchedFolder: "C:\\DentalImages\\Incoming",
-		brand: "vatech",
-		defaultModelId: "vatech_ezsensor_hd",
-		confidence: 0.6,
+		brand: "generic",
+		defaultModelId: "",
+		confidence: 0,
 	};
 }
 

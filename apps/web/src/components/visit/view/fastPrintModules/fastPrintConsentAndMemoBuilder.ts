@@ -103,6 +103,7 @@ export function buildFastPrintPatientMemoHtml(params: FastPrintPatientMemoParams
 		];
 	}
 
+	const clinicTitle = params.clinicName?.trim() || "";
 	return `<!DOCTYPE html>
 <html lang="ru">
 <head>
@@ -121,7 +122,7 @@ export function buildFastPrintPatientMemoHtml(params: FastPrintPatientMemoParams
 </head>
 <body>
 	<div class="header">
-		<div class="title">${escapeHtml(params.clinicName || "Стоматологическая клиника DENTE")}</div>
+		${clinicTitle ? `<div class="title">${escapeHtml(clinicTitle)}</div>` : ""}
 		<div class="sub">${escapeHtml(memoTitle)}</div>
 	</div>
 	<div style="margin-bottom: 6px;">${patientName ? `<strong>${escapeHtml(patientName)},</strong> рекомендации для спокойного восстановления:` : "Рекомендации для спокойного восстановления:"}</div>

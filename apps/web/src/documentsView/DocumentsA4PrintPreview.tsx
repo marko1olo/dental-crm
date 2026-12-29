@@ -60,10 +60,10 @@ export function DocumentsA4PrintPreview({
 			? clinicProfileDraft.legalName
 			: "";
 	const resolvedClinicName: string =
-		clinicName ||
-		draftClinicName ||
-		draftLegalName ||
-		"Стоматологическая клиника DENTE";
+		clinicName?.trim() ||
+		draftClinicName.trim() ||
+		draftLegalName.trim() ||
+		"";
 
 	const {
 		clinicDefaultLocale,
@@ -207,9 +207,11 @@ export function DocumentsA4PrintPreview({
 						<CheckCircle2 size={16} aria-hidden="true" />
 					</div>
 					<div>
-						<div className="text-xs font-bold text-[var(--ink,#0f172a)]">
-							{resolvedClinicName}
-						</div>
+						{resolvedClinicName ? (
+							<div className="text-xs font-bold text-[var(--ink,#0f172a)]">
+								{resolvedClinicName}
+							</div>
+						) : null}
 						<div className="text-[11px] text-[var(--muted,#64748b)]">
 							{patientFieldLabel}:{" "}
 							<strong className="text-[var(--ink,#0f172a)]">

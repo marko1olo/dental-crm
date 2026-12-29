@@ -1,8 +1,10 @@
 import { create } from "zustand";
 import {
 	safeLocalStorageGetItem,
+	safeLocalStorageRemoveItem,
 	safeLocalStorageSetItem,
 } from "../lib/safeLocalStorage";
+import { logger } from "../utils/logger";
 
 export type ThemeMode =
 	| "auto"
@@ -19,10 +21,11 @@ export type ThemeMode =
 
 export type A11yFontSize = "normal" | "large" | "x-large" | "xx-large";
 
-const THEME_STORAGE_KEY = "dente_theme_mode";
-const THEME_PREV_STORAGE_KEY = "dente_theme_mode_prev";
-const A11Y_MODE_STORAGE_KEY = "dente_a11y_mode";
-const A11Y_FONT_STORAGE_KEY = "dente_a11y_font_size";
+export const THEME_STORAGE_KEY = "dente_theme_mode";
+export const LEGACY_THEME_STORAGE_KEY = "dente_theme";
+export const THEME_PREV_STORAGE_KEY = "dente_theme_mode_prev";
+export const A11Y_MODE_STORAGE_KEY = "dente_a11y_mode";
+export const A11Y_FONT_STORAGE_KEY = "dente_a11y_font_size";
 
 function isThemeMode(value: unknown): value is ThemeMode {
 	return (
@@ -51,7 +54,17 @@ function isA11yFontSize(value: unknown): value is A11yFontSize {
 
 function readThemeMode(): ThemeMode {
 	const stored = safeLocalStorageGetItem(THEME_STORAGE_KEY);
-	return isThemeMode(stored) ? stored : "auto";
+	if (isThemeMode(stored)) return stored;
+	const legacy = safeLocalStorageGetItem(LEGACY_THEME_STORAGE_KEY);
+	return isThemeMode(legacy) ? legacy : "auto";
+}
+
+function persistThemeKey(key: string, value: string): boolean {
+	const persisted = safeLocalStorageSetItem(key, value, true);
+	if (!persisted && typeof localStorage !== "undefined") {
+		logger.warn("[themeStore] Failed to persist theme preference", { key, value });
+	}
+	return persisted;
 }
 
 function readPrevThemeMode(): ThemeMode {
@@ -90,13 +103,16 @@ export const useThemeStore = create<ThemeState>((set, get) => {
 		isAccessibilityMode: initialA11y,
 		a11yFontSize: initialFontSize,
 		setThemeMode: (mode) => {
-			safeLocalStorageSetItem(THEME_STORAGE_KEY, mode);
+			const persisted = persistThemeKey(THEME_STORAGE_KEY, mode);
+			if (persisted && safeLocalStorageGetItem(LEGACY_THEME_STORAGE_KEY) !== null) {
+				safeLocalStorageRemoveItem(LEGACY_THEME_STORAGE_KEY);
+			}
 			const isA11y = mode === "contrast";
 			if (!isA11y) {
-				safeLocalStorageSetItem(THEME_PREV_STORAGE_KEY, mode);
-				safeLocalStorageSetItem(A11Y_MODE_STORAGE_KEY, "false");
+				persistThemeKey(THEME_PREV_STORAGE_KEY, mode);
+				persistThemeKey(A11Y_MODE_STORAGE_KEY, "false");
 			} else {
-				safeLocalStorageSetItem(A11Y_MODE_STORAGE_KEY, "true");
+				persistThemeKey(A11Y_MODE_STORAGE_KEY, "true");
 			}
 			set({
 				themeMode: mode,
@@ -110,16 +126,22 @@ export const useThemeStore = create<ThemeState>((set, get) => {
 			if (isCurrentA11y) {
 				const prev = readPrevThemeMode();
 				const target = prev === "contrast" ? "auto" : prev;
-				safeLocalStorageSetItem(THEME_STORAGE_KEY, target);
-				safeLocalStorageSetItem(A11Y_MODE_STORAGE_KEY, "false");
+				const persisted = persistThemeKey(THEME_STORAGE_KEY, target);
+				if (persisted && safeLocalStorageGetItem(LEGACY_THEME_STORAGE_KEY) !== null) {
+					safeLocalStorageRemoveItem(LEGACY_THEME_STORAGE_KEY);
+				}
+				persistThemeKey(A11Y_MODE_STORAGE_KEY, "false");
 				set({
 					themeMode: target,
 					isAccessibilityMode: false,
 				});
 			} else {
-				safeLocalStorageSetItem(THEME_PREV_STORAGE_KEY, currentMode);
-				safeLocalStorageSetItem(THEME_STORAGE_KEY, "contrast");
-				safeLocalStorageSetItem(A11Y_MODE_STORAGE_KEY, "true");
+				persistThemeKey(THEME_PREV_STORAGE_KEY, currentMode);
+				const persisted = persistThemeKey(THEME_STORAGE_KEY, "contrast");
+				if (persisted && safeLocalStorageGetItem(LEGACY_THEME_STORAGE_KEY) !== null) {
+					safeLocalStorageRemoveItem(LEGACY_THEME_STORAGE_KEY);
+				}
+				persistThemeKey(A11Y_MODE_STORAGE_KEY, "true");
 				set({
 					themeMode: "contrast",
 					isAccessibilityMode: true,
@@ -127,7 +149,7 @@ export const useThemeStore = create<ThemeState>((set, get) => {
 			}
 		},
 		setA11yFontSize: (size) => {
-			safeLocalStorageSetItem(A11Y_FONT_STORAGE_KEY, size);
+			persistThemeKey(A11Y_FONT_STORAGE_KEY, size);
 			set({ a11yFontSize: size });
 		},
 		reset: () => {

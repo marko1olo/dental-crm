@@ -35,9 +35,10 @@ export function exportRadiationDoseCsv(
 	const url = URL.createObjectURL(blob);
 	const link = document.createElement("a");
 	link.href = url;
+	const cardPart = patientCardNumber.trim() ? `${patientCardNumber.trim()}_` : "";
 	link.setAttribute(
 		"download",
-		`radiation_dose_${patientCardNumber}_${currentYear}.csv`,
+		`radiation_dose_${cardPart}${currentYear}.csv`,
 	);
 	document.body.appendChild(link);
 	link.click();

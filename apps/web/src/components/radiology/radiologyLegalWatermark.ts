@@ -56,7 +56,7 @@ export interface LegalWatermarkOptions {
 }
 
 export const DEFAULT_CLINIC_CREDENTIALS: LegalClinicCredentials = {
-	clinicName: "Стоматологическая клиника",
+	clinicName: "",
 	ogrn: "",
 	inn: "",
 	licenseNumber: "",
@@ -65,8 +65,8 @@ export const DEFAULT_CLINIC_CREDENTIALS: LegalClinicCredentials = {
 };
 
 export const DEFAULT_DOCTOR_SIGNATURE: LegalDoctorSignature = {
-	doctorFullName: "Врач-стоматолог-рентгенолог",
-	speciality: "Стоматология общей практики / Лучевая диагностика",
+	doctorFullName: "",
+	speciality: "",
 	certificateOrSnils: "",
 };
 
@@ -241,8 +241,10 @@ export function renderDoctorStampBadge(
 
 	ctx.fillStyle = "#ffffff";
 	ctx.font = "bold 8px sans-serif";
-	const surname = doctor.doctorFullName.split(" ")[0] || "ВРАЧ";
-	ctx.fillText(`ВРАЧ: ${surname}`, cx, cy - 8);
+	const surname = doctor.doctorFullName.trim().split(/\s+/)[0] || "";
+	if (surname) {
+		ctx.fillText(`ВРАЧ: ${surname}`, cx, cy - 8);
+	}
 
 	ctx.fillStyle = "#a0aec0";
 	ctx.font = "7px sans-serif";
@@ -280,7 +282,12 @@ export function renderLegalWatermarkBanners(
 	ctx.textBaseline = "middle";
 	ctx.textAlign = "left";
 	const toothStr = study?.toothCode ? ` | Зуб FDI № ${study.toothCode}` : "";
-	ctx.fillText(`${clinic.clinicName} (Лиц. ${clinic.licenseNumber || "№ ЛО-01"})`, 12, headerHeight / 2);
+	const headerClinicParts: string[] = [];
+	if (clinic.clinicName.trim()) headerClinicParts.push(clinic.clinicName.trim());
+	if (clinic.licenseNumber?.trim()) headerClinicParts.push(`Лиц. ${clinic.licenseNumber.trim()}`);
+	if (headerClinicParts.length > 0) {
+		ctx.fillText(headerClinicParts.join(" · "), 12, headerHeight / 2);
+	}
 	ctx.textAlign = "right";
 	ctx.fillText(`Пациент: ${patient.fullName}${patient.id ? ` (ID: ${patient.id})` : ""}${toothStr} · ${capturedAt}`, width - 12, headerHeight / 2);
 
@@ -309,7 +316,15 @@ export function renderLegalWatermarkBanners(
 
 	ctx.fillStyle = "#ffffff";
 	ctx.textAlign = "right";
-	ctx.fillText(`Врач: ${doctor.doctorFullName} (${doctor.speciality || "Стоматолог"})`, width - 100, footerY + 12);
+	const doctorNameTrimmed = doctor.doctorFullName.trim();
+	const doctorSpecTrimmed = doctor.speciality?.trim() || "";
+	if (doctorNameTrimmed) {
+		ctx.fillText(
+			doctorSpecTrimmed ? `Врач: ${doctorNameTrimmed} (${doctorSpecTrimmed})` : `Врач: ${doctorNameTrimmed}`,
+			width - 100,
+			footerY + 12,
+		);
+	}
 	ctx.fillStyle = "#a0aec0";
 	ctx.font = "9px sans-serif";
 	ctx.fillText(

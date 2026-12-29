@@ -1,14 +1,34 @@
 /**
- * themeToggleHelper — Переключение светлой/тёмной темы оформления.
+ * themeToggleHelper — Переключение светлой/тёмной темы оформления через единый SSOT themeStore.
  */
 
-import { logger } from "../../../utils/logger";
+import { resolveTheme, type ThemeMode as RootThemeMode } from "../../../lib/themeClasses";
+import { useThemeStore } from "../../../store/themeStore";
+
+function isRootThemeMode(value: string): value is RootThemeMode {
+	return (
+		value === "auto" ||
+		value === "light" ||
+		value === "dark" ||
+		value === "night" ||
+		value === "oled" ||
+		value === "calm_teal" ||
+		value === "contrast" ||
+		value === "sakura" ||
+		value === "ocean" ||
+		value === "emerald" ||
+		value === "cyber_xray" ||
+		value === "warm_sand"
+	);
+}
 
 export function toggleTheme(): void {
 	if (typeof document === "undefined") return;
+	const attrTheme = document.documentElement.getAttribute("data-theme");
 	const isDark =
-		document.documentElement.classList.contains("dark") ||
-		document.documentElement.getAttribute("data-theme") === "dark";
+		attrTheme && attrTheme !== "auto" && isRootThemeMode(attrTheme)
+			? resolveTheme(attrTheme, false).darkClass
+			: document.documentElement.classList.contains("dark");
 	const next = isDark ? "light" : "dark";
 	document.documentElement.setAttribute("data-theme", next);
 	document.body.setAttribute("data-theme", next);
@@ -23,9 +43,5 @@ export function toggleTheme(): void {
 		document.body.classList.remove("dark");
 		document.body.classList.add("light");
 	}
-	try {
-		localStorage.setItem("dente_theme", next);
-	} catch (err: unknown) {
-		logger.warn("[themeToggleHelper] Failed to persist theme preference", err);
-	}
+	useThemeStore.getState().setThemeMode(next);
 }

@@ -212,6 +212,7 @@ export function buildFastPrintDiarySheetHtml(params: FastPrintDiarySheetParams):
 	const treatmentPlan = params.visitNoteForm?.treatmentPlan || "Проведена профессиональная гигиена и санация полости рта.";
 	const recommendations = params.visitNoteForm?.recommendations || "Плановый осмотр через 6 месяцев. Щадящая диета 24 ч.";
 
+	const clinicTitle = params.clinicName?.trim() || "";
 	return `<!DOCTYPE html>
 <html lang="ru">
 <head>
@@ -238,7 +239,7 @@ export function buildFastPrintDiarySheetHtml(params: FastPrintDiarySheetParams):
 <body>
 	${!params.isSigned ? `<div class="watermark">ЧЕРНОВИК</div>` : `<div class="watermark signed" style="color: rgba(13, 148, 136, 0.12);">ПОДПИСАНО ВРАЧОМ</div>`}
 	<div class="header">
-		<div class="clinic-title">${escapeHtml(params.clinicName || "Стоматологическая клиника DENTE")}</div>
+		${clinicTitle ? `<div class="clinic-title">${escapeHtml(clinicTitle)}</div>` : ""}
 		<div class="doc-sub">Дневник приёма стоматологического пациента<!-- Вкладыш в медицинскую карту стоматологического пациента № 043/у --></div>
 	</div>
 	<div class="meta-grid">

@@ -49,6 +49,10 @@ export const MobilePatientHeaderCard: React.FC<MobilePatientHeaderCardProps> = (
 	const clinicTimezone =
 		dashboard?.clinicSettings?.profile?.timezone ??
 		appLogic?.clinicProfileDraft?.timezone;
+	const clinicName =
+		dashboard?.clinicSettings?.profile?.clinicName?.trim() ||
+		dashboard?.clinicSettings?.profile?.legalName?.trim() ||
+		"";
 	const phone = patient.phone || "";
 	const cleanPhone = phone.replace(/\D/g, "");
 	const birthDateStr = formatPatientBirthAndAge(patient.birthDate, clinicTimezone);
@@ -96,7 +100,7 @@ export const MobilePatientHeaderCard: React.FC<MobilePatientHeaderCardProps> = (
 					money={money}
 				/>
 
-				<MobilePatientCommGrid phone={phone} cleanPhone={cleanPhone} fullName={fullName} />
+				<MobilePatientCommGrid phone={phone} cleanPhone={cleanPhone} fullName={fullName} clinicName={clinicName} />
 			</section>
 
 			<MobilePatientSafetyAlertsSection
