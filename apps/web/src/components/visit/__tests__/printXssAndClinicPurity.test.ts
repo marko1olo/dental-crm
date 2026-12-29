@@ -153,6 +153,35 @@ describe("P0 Print XSS, Honest Empty Clinic Profile, Timezone & 2FP Regression S
 		assert.equal(emptyModalHtml.includes("ДЕНТЕ"), false);
 		assert.equal(emptyModalHtml.includes("+7 (495)"), false);
 		assert.ok(emptyModalHtml.includes("21.12.2026"));
+
+		const emptyDoctorHtml = renderPatientMemoPrintHtml("anesthesia_caries", {
+			doctorFullName: "",
+			doctorSpecialty: "",
+			clinicTimezone: "UTC",
+			referenceDate: MIDNIGHT_UTC,
+		});
+		assert.equal(emptyDoctorHtml.includes("Врач-стоматолог ("), false);
+		assert.equal(emptyDoctorHtml.includes("Стоматолог-терапевт / хирург"), false);
+		assert.equal(emptyDoctorHtml.includes("()"), false);
+		assert.match(
+			emptyDoctorHtml,
+			/Врач-стоматолог:<\/div>\s*<div[^>]*>_________________________ \/ _{20,}<\/div>/,
+		);
+		assert.match(
+			emptyDoctorHtml,
+			/Лечащий врач:<\/td>\s*<td[^>]*>_{20,}<\/td>/,
+		);
+
+		const xssDoctorMemo = renderPatientMemoPrintHtml("endodontics", {
+			doctorFullName: XSS_PAYLOAD,
+			doctorSpecialty: "",
+			clinicTimezone: "UTC",
+			referenceDate: MIDNIGHT_UTC,
+		});
+		assert.equal(xssDoctorMemo.includes("<script>"), false);
+		assert.ok(xssDoctorMemo.includes("&lt;script&gt;alert(1)&lt;/script&gt;"));
+		assert.equal(xssDoctorMemo.includes("()"), false);
+		assert.equal(xssDoctorMemo.includes("Стоматолог-терапевт / хирург"), false);
 	});
 
 	it("4. auditComplianceExporter isolates demo preset, escapes XSS in HTML, and honors clinicTimezone", () => {

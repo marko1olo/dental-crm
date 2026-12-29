@@ -10,7 +10,12 @@ import {
 	findCrownPreset,
 	findImplantPreset,
 } from "./presets.js";
-import { calculateImplantBudget, formatRubles } from "./triageCostCalculator.js";
+import {
+	calculateImplantBudget,
+	calculateResolvedImplantBudget,
+	formatNullableRubles,
+	formatRubles,
+} from "./triageCostCalculator.js";
 import {
 	buildAestheticColorKeyboard,
 	buildAestheticKeyboard,
@@ -38,7 +43,7 @@ import {
 	buildRootTriageKeyboard,
 	buildWhiteningCalculatorKeyboard,
 } from "./triageKeyboardBuilder.js";
-import type { TriageScreenResult } from "./types.js";
+import type { TriageLivePriceOverrides, TriageScreenResult } from "./types.js";
 
 function formatClinicNameSuffix(clinicName?: string | null): string {
 	const safe = escapeHtml(typeof clinicName === "string" ? clinicName.trim() : "");
@@ -297,7 +302,9 @@ export function presentCalculatorRootScreen(clinicName?: string | null): TriageS
 /**
  * Шаг 1 Имплантации: Выбор системы импланта.
  */
-export function presentImplantSystemSelectionScreen(): TriageScreenResult {
+export function presentImplantSystemSelectionScreen(
+	overrides?: TriageLivePriceOverrides,
+): TriageScreenResult {
 	const text = [
 		"🔩 <b>Калькулятор имплантации (Шаг 1 из 2)</b>",
 		"",
@@ -306,28 +313,41 @@ export function presentImplantSystemSelectionScreen(): TriageScreenResult {
 
 	return {
 		text,
-		replyMarkup: buildImplantSelectionKeyboard(),
+		replyMarkup: buildImplantSelectionKeyboard(overrides),
 	};
 }
 
 /**
  * Шаг 2 Имплантации: Выбор коронки.
  */
-export function presentImplantCrownSelectionScreen(implantCode: string): TriageScreenResult {
-	const imp = findImplantPreset(implantCode);
-	const impCountrySuffix = imp.country?.trim() ? ` (${imp.country.trim()})` : "";
+export function presentImplantCrownSelectionScreen(
+	implantCode: string,
+	overrides?: TriageLivePriceOverrides,
+): TriageScreenResult {
+	const imp =
+		overrides !== undefined
+			? calculateResolvedImplantBudget(implantCode, "zirconia", overrides).implant
+			: findImplantPreset(implantCode);
+	const impCountrySuffix = imp.country?.trim()
+		? ` (${escapeHtml(imp.country.trim())})`
+		: "";
+	const safeImpBrand = escapeHtml(imp.brand);
+	const safeImpPrice =
+		overrides !== undefined
+			? formatNullableRubles(imp.priceRub)
+			: formatRubles(imp.priceRub ?? 0);
 
 	const text = [
 		"🔩 <b>Калькулятор имплантации (Шаг 2 из 2)</b>",
 		"",
-		`Выбран имплантат: <b>${imp.brand}${impCountrySuffix}</b> — ${formatRubles(imp.priceRub)}`,
+		`Выбран имплантат: <b>${safeImpBrand}${impCountrySuffix}</b> — ${safeImpPrice}`,
 		"",
 		"Теперь выберите тип постоянной коронки на имплант:",
 	].join("\n");
 
 	return {
 		text,
-		replyMarkup: buildImplantCrownSelectionKeyboard(implantCode),
+		replyMarkup: buildImplantCrownSelectionKeyboard(implantCode, overrides),
 	};
 }
 
@@ -337,32 +357,51 @@ export function presentImplantCrownSelectionScreen(implantCode: string): TriageS
 export function presentImplantResultScreen(
 	implantCode: string,
 	crownCode: string,
+	overrides?: TriageLivePriceOverrides,
 ): TriageScreenResult {
-	const budget = calculateImplantBudget(implantCode, crownCode);
+	const budget =
+		overrides !== undefined
+			? calculateResolvedImplantBudget(implantCode, crownCode, overrides)
+			: calculateImplantBudget(implantCode, crownCode);
 	const impCountrySuffix = budget.implant.country?.trim()
-		? ` (${budget.implant.country.trim()})`
+		? ` (${escapeHtml(budget.implant.country.trim())})`
 		: "";
+	const safeImpBrand = escapeHtml(budget.implant.brand);
+	const safeCrownName = escapeHtml(budget.crown.name);
+	const safeWarranty = escapeHtml(String(budget.warrantyYears));
+	const surgicalLabel =
+		overrides !== undefined
+			? formatNullableRubles(budget.surgicalRub)
+			: formatRubles(budget.surgicalRub ?? 0);
+	const orthopedicLabel =
+		overrides !== undefined
+			? formatNullableRubles(budget.orthopedicRub)
+			: formatRubles(budget.orthopedicRub ?? 0);
+	const totalLabel =
+		overrides !== undefined
+			? formatNullableRubles(budget.totalRub)
+			: formatRubles(budget.totalRub ?? 0);
 
 	const text = [
 		"📋 <b>Итоговая смета имплантации «ПОД КЛЮЧ»</b>",
 		"",
 		`1. <b>Хирургический этап:</b>`,
-		`   • Имплантат ${budget.implant.brand}${impCountrySuffix}`,
+		`   • Имплантат ${safeImpBrand}${impCountrySuffix}`,
 		`   • Установка имплантата и анестезия`,
 		`   • Формирователь десны и снятие швов`,
-		`   • <i>Стоимость: ${formatRubles(budget.surgicalRub)}</i>`,
+		`   • <i>Стоимость: ${surgicalLabel}</i>`,
 		"",
 		`2. <b>Ортопедический этап:</b>`,
 		`   • Индивидуальный титановый абатмент`,
-		`   • Коронка: ${budget.crown.name}`,
+		`   • Коронка: ${safeCrownName}`,
 		`   • Винтовая фиксация в прикусе`,
-		`   • <i>Стоимость: ${formatRubles(budget.orthopedicRub)}</i>`,
+		`   • <i>Стоимость: ${orthopedicLabel}</i>`,
 		"",
 		`━━━━━━━━━━━━━━━━━━━━`,
-		`💰 <b>Итоговый бюджет: ${formatRubles(budget.totalRub)}</b>`,
-		`🛡️ <b>Гарантия: ${budget.warrantyYears}</b>`,
+		`💰 <b>Итоговый бюджет: ${totalLabel}</b>`,
+		`🛡️ <b>Гарантия: ${safeWarranty}</b>`,
 		"",
-		"💡 <i>Вы можете зафиксировать этот расчет прямо сейчас и забронировать время консультации хирурга-имплантолога:</i>",
+		"💡 <i>Вы можете передать этот расчёт администратору и выбрать время консультации хирурга-имплантолога:</i>",
 	].join("\n");
 
 	return {
@@ -372,16 +411,27 @@ export function presentImplantResultScreen(
 }
 
 /**
- * Экран успешной фиксации расчета имплантации.
+ * Экран результата выбора имплантации (честный статус без ложного обещания сохранения).
  */
-export function presentImplantLockSuccessScreen(): TriageScreenResult {
-	const text = [
-		"✅ <b>Расчет имплантации зафиксирован!</b>",
-		"",
-		"Мы сохранили расчёт за вашим номером. Администратор учтёт его, когда вы придёте на осмотр.",
-		"",
-		"Выберите удобный день для диагностического осмотра:",
-	].join("\n");
+export function presentImplantLockSuccessScreen(options?: {
+	persisted?: boolean | undefined;
+}): TriageScreenResult {
+	const persisted = options?.persisted === true;
+	const text = persisted
+		? [
+				"✅ <b>Заявка с расчётом имплантации передана</b>",
+				"",
+				"Администратор клиники увидит выбранный вариант и уточнит итоговую стоимость на очном осмотре.",
+				"",
+				"Выберите удобный день для диагностического осмотра:",
+			].join("\n")
+		: [
+				"📋 <b>Расчёт имплантации готов</b>",
+				"",
+				"Покажите это сообщение администратору на приёме или запишитесь на осмотр — точную стоимость врач уточнит после снимка.",
+				"",
+				"Выберите удобный день для диагностического осмотра:",
+			].join("\n");
 
 	return {
 		text,
@@ -392,7 +442,9 @@ export function presentImplantLockSuccessScreen(): TriageScreenResult {
 /**
  * Калькулятор коронок на зубы.
  */
-export function presentCrownCalculatorScreen(): TriageScreenResult {
+export function presentCrownCalculatorScreen(
+	overrides?: TriageLivePriceOverrides,
+): TriageScreenResult {
 	const text = [
 		"👑 <b>Коронки на зубы (протезирование)</b>",
 		"",
@@ -401,14 +453,16 @@ export function presentCrownCalculatorScreen(): TriageScreenResult {
 
 	return {
 		text,
-		replyMarkup: buildCrownCalculatorKeyboard(),
+		replyMarkup: buildCrownCalculatorKeyboard(overrides),
 	};
 }
 
 /**
  * Калькулятор лечения кариеса.
  */
-export function presentCariesCalculatorScreen(): TriageScreenResult {
+export function presentCariesCalculatorScreen(
+	overrides?: TriageLivePriceOverrides,
+): TriageScreenResult {
 	const text = [
 		"🦷 <b>Лечение кариеса и реставрация зубов</b>",
 		"",
@@ -417,14 +471,16 @@ export function presentCariesCalculatorScreen(): TriageScreenResult {
 
 	return {
 		text,
-		replyMarkup: buildCariesCalculatorKeyboard(),
+		replyMarkup: buildCariesCalculatorKeyboard(overrides),
 	};
 }
 
 /**
  * Калькулятор отбеливания.
  */
-export function presentWhiteningCalculatorScreen(): TriageScreenResult {
+export function presentWhiteningCalculatorScreen(
+	overrides?: TriageLivePriceOverrides,
+): TriageScreenResult {
 	const text = [
 		"✨ <b>Профессиональное отбеливание зубов</b>",
 		"",
@@ -433,19 +489,28 @@ export function presentWhiteningCalculatorScreen(): TriageScreenResult {
 
 	return {
 		text,
-		replyMarkup: buildWhiteningCalculatorKeyboard(),
+		replyMarkup: buildWhiteningCalculatorKeyboard(overrides),
 	};
 }
 
 /**
- * Экран фиксации общих расчетов калькулятора.
+ * Экран результата выбора услуги в калькуляторе (честный статус без ложного обещания сохранения).
  */
-export function presentGeneralLockSuccessScreen(): TriageScreenResult {
-	const text = [
-		"✅ <b>Стоимость зафиксирована!</b>",
-		"",
-		"Предварительный расчёт сохранён. Запишитесь на осмотр — врач уточнит его после снимка:",
-	].join("\n");
+export function presentGeneralLockSuccessScreen(options?: {
+	persisted?: boolean | undefined;
+}): TriageScreenResult {
+	const persisted = options?.persisted === true;
+	const text = persisted
+		? [
+				"✅ <b>Предварительный расчёт передан администратору</b>",
+				"",
+				"Запишитесь на осмотр — врач уточнит итоговую стоимость после диагностики и снимка:",
+			].join("\n")
+		: [
+				"📋 <b>Предварительный расчёт готов</b>",
+				"",
+				"Покажите это сообщение администратору на приёме или запишитесь на осмотр — врач уточнит стоимость после снимка:",
+			].join("\n");
 
 	return {
 		text,

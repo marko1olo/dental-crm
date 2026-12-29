@@ -75,7 +75,7 @@ export function useConsentBackendSync({
 							next[consentKey] = {
 								isSigned: true, signedAt: signedDateStr,
 								method: doc.signatureAttestation?.mode === "ukep" ? "tablet" : "paper",
-								doctorName: doc.signatureAttestation?.staffFullName || substitutionContext.doctorName || "Врач-стоматолог",
+								doctorName: doc.signatureAttestation?.staffFullName?.trim() || substitutionContext.doctorName?.trim() || "",
 								notes: doc.signatureAttestation?.note || "Подписано и зафиксировано в реестре документов клиники",
 								integrityHash: doc.hash || generateSha256(`${consentKey}_${patientId}_${signedDateStr}`),
 							};
@@ -129,7 +129,7 @@ export function useConsentBackendSync({
 				signedAt: new Date().toISOString(),
 				signatureType,
 				verificationMethod,
-				doctorFullName: record.doctorName || substitutionContext.doctorName || "Врач-стоматолог",
+				doctorFullName: record.doctorName?.trim() || substitutionContext.doctorName?.trim() || "",
 				visitId: realVisitId,
 				integrityHash: record.integrityHash,
 				notes: record.notes || "Подписано и зафиксировано в медицинской карте",

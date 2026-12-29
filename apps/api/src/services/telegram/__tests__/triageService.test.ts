@@ -5,13 +5,16 @@ import {
 	CARIES_PRESETS,
 	CROWN_PRESETS,
 	IMPLANT_PRESETS,
+	PRICE_ON_REQUEST_LABEL,
 	TelegramInteractiveTriageService,
 	WHITENING_PRESETS,
 	calculateImplantBudget,
+	calculateResolvedImplantBudget,
 	findCariesPreset,
 	findCrownPreset,
 	findImplantPreset,
 	findWhiteningPreset,
+	formatNullableRubles,
 	formatRubles,
 	presentAestheticScreen,
 	presentBrokenToothScreen,
@@ -20,8 +23,10 @@ import {
 	presentCitoBookScreen,
 	presentCrownCalculatorScreen,
 	presentEmergencyScreen,
+	presentGeneralLockSuccessScreen,
 	presentGumsScreen,
 	presentImplantCrownSelectionScreen,
+	presentImplantLockSuccessScreen,
 	presentImplantResultScreen,
 	presentImplantSystemSelectionScreen,
 	presentKidsScreen,
@@ -240,6 +245,100 @@ describe("Triage Service Modular DAG Suite", () => {
 
 			const impRes = TelegramInteractiveTriageService.getImplantResultScreen("osstem", "zirconia");
 			assert.equal(impRes.text, presentImplantResultScreen("osstem", "zirconia").text);
+		});
+
+		it("shows honest 'Уточняется по прайсу клиники' on Day 1 empty pricelist, applies live overrides, escapes HTML XSS, and never lies about persistence on lock screens", async () => {
+			const day1ImplantStep1 = presentImplantSystemSelectionScreen({});
+			const day1ImplantTexts = day1ImplantStep1.replyMarkup.inline_keyboard.flat().map((b) => b.text).join("\n");
+			assert.ok(day1ImplantTexts.includes(PRICE_ON_REQUEST_LABEL));
+			assert.doesNotMatch(day1ImplantTexts, /35\s*000|38\s*000|65\s*000/);
+
+			const day1Result = presentImplantResultScreen("straumann", "emax", {});
+			assert.ok(day1Result.text.includes(PRICE_ON_REQUEST_LABEL));
+			assert.doesNotMatch(day1Result.text, /65\s*000|35\s*000|100\s*000/);
+			assert.equal(formatNullableRubles(null), PRICE_ON_REQUEST_LABEL);
+			assert.equal(formatNullableRubles(0), PRICE_ON_REQUEST_LABEL);
+			assert.equal(formatNullableRubles(42000), formatRubles(42000));
+
+			const liveOverrides = {
+				implants: {
+					straumann: { priceKopecks: 7100000, title: "Установка имплантата", order804nCode: "A16.07.054.001" },
+				},
+				crowns: {
+					emax: { priceKopecks: 2950000, title: "Коронка безметалловая", order804nCode: "A16.07.004.002" },
+				},
+			};
+			const liveBudget = calculateResolvedImplantBudget("straumann", "emax", liveOverrides);
+			assert.equal(liveBudget.surgicalRub, 71000);
+			assert.equal(liveBudget.orthopedicRub, 29500);
+			assert.equal(liveBudget.totalRub, 100500);
+
+			const liveScreen = presentImplantResultScreen("straumann", "emax", liveOverrides);
+			assert.ok(liveScreen.text.includes(formatRubles(71000)));
+			assert.ok(liveScreen.text.includes(formatRubles(29500)));
+			assert.ok(liveScreen.text.includes(formatRubles(100500)));
+
+			const firstImplant = IMPLANT_PRESETS[0];
+			const firstCrown = CROWN_PRESETS[0];
+			assert.ok(firstImplant && firstCrown);
+			const origBrand = firstImplant.brand;
+			const origCountry = firstImplant.country;
+			const origCrown = firstCrown.name;
+			try {
+				firstImplant.brand = '<script>alert("imp")</script>';
+				firstImplant.country = '<b>X</b>';
+				firstCrown.name = '<img src=x onerror=alert(1)>';
+				const step2Xss = presentImplantCrownSelectionScreen("osstem", {});
+				assert.equal(step2Xss.text.includes("<script>"), false);
+				assert.equal(step2Xss.text.includes("<b>X</b>"), false);
+				assert.ok(step2Xss.text.includes("&lt;script&gt;alert(&quot;imp&quot;)&lt;/script&gt;"));
+				const resXss = presentImplantResultScreen("osstem", "zirconia", {});
+				assert.equal(resXss.text.includes("<img"), false);
+				assert.ok(resXss.text.includes("&lt;img src=x onerror=alert(1)&gt;"));
+			} finally {
+				firstImplant.brand = origBrand;
+				firstImplant.country = origCountry;
+				firstCrown.name = origCrown;
+			}
+
+			const impNotPersisted = presentImplantLockSuccessScreen({ persisted: false });
+			assert.doesNotMatch(impNotPersisted.text, /сохранили расчёт за вашим номером|зафиксирован/i);
+			assert.ok(impNotPersisted.text.includes("Расчёт имплантации готов"));
+			const genNotPersisted = presentGeneralLockSuccessScreen({ persisted: false });
+			assert.doesNotMatch(genNotPersisted.text, /Стоимость зафиксирована|сохранён/i);
+			assert.ok(genNotPersisted.text.includes("Предварительный расчёт готов"));
+
+			const impPersisted = presentImplantLockSuccessScreen({ persisted: true });
+			assert.ok(impPersisted.text.includes("Заявка с расчётом имплантации передана"));
+			const genPersisted = presentGeneralLockSuccessScreen({ persisted: true });
+			assert.ok(genPersisted.text.includes("Предварительный расчёт передан администратору"));
+
+			const callbackDay1 = await TelegramInteractiveTriageService.handleCallbackQuery({
+				callbackData: "triage:calc:res:imp:straumann:emax",
+				callbackQueryId: null,
+				chatFingerprint: "day1_cb",
+				chatId: "",
+				messageId: null,
+				botToken: "",
+				organizationId: "00000000-0000-4000-8000-000000000001",
+				skipLivePriceLookup: true,
+			});
+			assert.equal(callbackDay1.handled, true);
+			assert.ok(callbackDay1.screen?.text.includes(PRICE_ON_REQUEST_LABEL));
+			assert.doesNotMatch(callbackDay1.screen?.text ?? "", /65\s*000|35\s*000|100\s*000/);
+
+			const callbackLockUnpersisted = await TelegramInteractiveTriageService.handleCallbackQuery({
+				callbackData: "triage:calc:lock:imp:straumann:emax",
+				callbackQueryId: null,
+				chatFingerprint: "day1_lock",
+				chatId: "",
+				messageId: null,
+				botToken: "",
+				organizationId: "00000000-0000-4000-8000-000000000001",
+				skipLivePriceLookup: true,
+			});
+			assert.equal(callbackLockUnpersisted.handled, true);
+			assert.doesNotMatch(callbackLockUnpersisted.screen?.text ?? "", /сохранили расчёт за вашим номером/i);
 		});
 	});
 });

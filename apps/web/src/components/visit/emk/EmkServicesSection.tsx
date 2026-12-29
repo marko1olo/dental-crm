@@ -70,7 +70,7 @@ export function EmkServicesSection({
 				if (c?.active === false) return false;
 				const cCode = String(c?.code || c?.code804n || "").trim().toUpperCase();
 				if (cCode === codeUpper) return true;
-				if (srv.id === "srv-caries" && (cCode === "A16.07.002.010" || cCode === "A16.07.002.001")) {
+				if (srv.id === "srv-caries" && (cCode === "A16.07.002.010" || cCode === "A16.07.002.011")) {
 					return true;
 				}
 				return false;

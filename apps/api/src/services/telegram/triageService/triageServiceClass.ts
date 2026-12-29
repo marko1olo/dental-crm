@@ -59,8 +59,18 @@ import type {
 	HandleCallbackQueryResult,
 	HandlePhotoIntakeParams,
 	HandlePhotoIntakeResult,
+	TriageLivePriceOverrides,
 	TriageScreenResult,
 } from "./types.js";
+import { loadTriageLivePriceOverrides } from "./presets.js";
+
+const ALLOWED_TELEGRAM_PHOTO_EXTENSIONS = new Set([".jpg", ".jpeg", ".png", ".webp"]);
+
+function resolveSafeTelegramImageExt(filePath: string): string {
+	const base = path.basename(filePath);
+	const ext = path.extname(base).toLowerCase();
+	return ALLOWED_TELEGRAM_PHOTO_EXTENSIONS.has(ext) ? ext : ".jpg";
+}
 
 /**
  * Сервис интерактивного триажа симптомов, калькулятора стоимости,
@@ -125,43 +135,58 @@ export class TelegramInteractiveTriageService {
 	/**
 	 * Шаг 1 Имплантации: Выбор системы импланта.
 	 */
-	static getImplantSystemSelectionScreen(): TriageScreenResult {
-		return presentImplantSystemSelectionScreen();
+	static getImplantSystemSelectionScreen(
+		overrides?: TriageLivePriceOverrides,
+	): TriageScreenResult {
+		return presentImplantSystemSelectionScreen(overrides);
 	}
 
 	/**
 	 * Шаг 2 Имплантации: Выбор коронки.
 	 */
-	static getImplantCrownSelectionScreen(implantCode: string): TriageScreenResult {
-		return presentImplantCrownSelectionScreen(implantCode);
+	static getImplantCrownSelectionScreen(
+		implantCode: string,
+		overrides?: TriageLivePriceOverrides,
+	): TriageScreenResult {
+		return presentImplantCrownSelectionScreen(implantCode, overrides);
 	}
 
 	/**
 	 * Итоговый расчет имплантации «под ключ».
 	 */
-	static getImplantResultScreen(implantCode: string, crownCode: string): TriageScreenResult {
-		return presentImplantResultScreen(implantCode, crownCode);
+	static getImplantResultScreen(
+		implantCode: string,
+		crownCode: string,
+		overrides?: TriageLivePriceOverrides,
+	): TriageScreenResult {
+		return presentImplantResultScreen(implantCode, crownCode, overrides);
 	}
 
 	/**
 	 * Калькулятор коронок на зубы.
 	 */
-	static getCrownCalculatorScreen(): TriageScreenResult {
-		return presentCrownCalculatorScreen();
+	static getCrownCalculatorScreen(
+		overrides?: TriageLivePriceOverrides,
+	): TriageScreenResult {
+		return presentCrownCalculatorScreen(overrides);
 	}
 
 	/**
 	 * Калькулятор лечения кариеса.
 	 */
-	static getCariesCalculatorScreen(): TriageScreenResult {
-		return presentCariesCalculatorScreen();
+	static getCariesCalculatorScreen(
+		overrides?: TriageLivePriceOverrides,
+	): TriageScreenResult {
+		return presentCariesCalculatorScreen(overrides);
 	}
 
 	/**
 	 * Калькулятор отбеливания.
 	 */
-	static getWhiteningCalculatorScreen(): TriageScreenResult {
-		return presentWhiteningCalculatorScreen();
+	static getWhiteningCalculatorScreen(
+		overrides?: TriageLivePriceOverrides,
+	): TriageScreenResult {
+		return presentWhiteningCalculatorScreen(overrides);
 	}
 
 	// ========================================================================
@@ -327,23 +352,36 @@ export class TelegramInteractiveTriageService {
 		let savedLocalPath: string | undefined;
 
 		if (downloadResult.ok) {
+			let candidatePath: string | undefined;
 			try {
-				const uploadsBase =
+				const uploadsBase = path.resolve(
 					params.storageDir ||
-					path.resolve(process.cwd(), "apps/api/uploads/telegram_media");
-				if (!fs.existsSync(uploadsBase)) {
-					fs.mkdirSync(uploadsBase, { recursive: true });
-				}
+						path.resolve(process.cwd(), "apps/api/uploads/telegram_media"),
+				);
+				await fs.promises.mkdir(uploadsBase, { recursive: true });
 
-				const ext = path.extname(fileInfo.filePath) || ".jpg";
+				const ext = resolveSafeTelegramImageExt(fileInfo.filePath);
 				const fileHash = createHash("sha256")
 					.update(downloadResult.buffer)
 					.digest("hex")
 					.slice(0, 16);
 				const fileName = `intake_${Date.now()}_${fileHash}${ext}`;
-				savedLocalPath = path.join(uploadsBase, fileName);
-				fs.writeFileSync(savedLocalPath, downloadResult.buffer);
+				const resolvedTarget = path.resolve(uploadsBase, path.basename(fileName));
+				if (!resolvedTarget.startsWith(uploadsBase + path.sep)) {
+					throw new Error("Unsafe upload destination path rejected");
+				}
+				candidatePath = resolvedTarget;
+				await fs.promises.writeFile(resolvedTarget, downloadResult.buffer);
+				savedLocalPath = resolvedTarget;
 			} catch (writeErr) {
+				if (candidatePath) {
+					await fs.promises.unlink(candidatePath).catch((unlinkErr: unknown) => {
+						logger.warn(
+							{ err: safeLogError(unlinkErr), organizationId, chatId },
+							"Не удалось удалить частично записанное фото после сбоя",
+						);
+					});
+				}
 				logger.warn({ err: safeLogError(writeErr), organizationId, chatId }, "Ошибка записи фото на диск");
 			}
 		}
@@ -400,6 +438,59 @@ export class TelegramInteractiveTriageService {
 	// ДИСПЕТЧЕР IN-PLACE ОБРАБОТКИ CALLBACK QUERY (ZERO CHAT LANDFILL)
 	// ========================================================================
 
+	private static async recordCalcEstimateLead(params: {
+		organizationId: string;
+		clinicId?: string | null;
+		chatFingerprint: string;
+		chatId: string;
+		callbackData: string;
+		callbackQueryId: string | null;
+	}): Promise<boolean> {
+		const { organizationId, clinicId, chatFingerprint, chatId, callbackData, callbackQueryId } = params;
+		if (!organizationId || !chatId || process.env.DENTAL_STATE_PERSISTENCE === "off") {
+			return false;
+		}
+		const externalId = `tg_calc_${chatFingerprint || "anon"}_${callbackData}`;
+		try {
+			await withTenantWriteCtx(organizationId, async (tx) => {
+				const [existing] = await tx
+					.select({ id: messengerInboundEvents.id })
+					.from(messengerInboundEvents)
+					.where(
+						and(
+							eq(messengerInboundEvents.organizationId, organizationId),
+							eq(messengerInboundEvents.channel, "telegram"),
+							eq(messengerInboundEvents.externalId, externalId),
+						),
+					)
+					.limit(1);
+				if (!existing) {
+					await tx.insert(messengerInboundEvents).values({
+						organizationId,
+						channel: "telegram" as const,
+						externalId,
+						externalChatId: chatId,
+						messageText: `Запрос предварительного расчёта (${callbackData})`,
+						eventKind: "command",
+						rawPayload: {
+							callbackData,
+							callbackQueryId,
+							clinicId: clinicId ?? null,
+							chatFingerprint,
+						},
+					});
+				}
+			});
+			return true;
+		} catch (err) {
+			logger.warn(
+				{ err: safeLogError(err), organizationId, chatFingerprint, callbackData },
+				"Не удалось сохранить запрос расчёта Telegram в messenger_inbound_events",
+			);
+			return false;
+		}
+	}
+
 	/**
 	 * Главный обработчик интерактивных кнопок триажа, калькулятора и перехвата.
 	 * Обновляет существующее сообщение через editMessageText (In-Place UI).
@@ -418,7 +509,25 @@ export class TelegramInteractiveTriageService {
 			clinicId,
 			clinicName,
 			botConfigId,
+			priceOverrides,
+			skipLivePriceLookup,
 		} = params;
+
+		const isCalculatorPricingScreen =
+			callbackData === "triage:calc:cat:implant" ||
+			callbackData.startsWith("triage:calc:imp:") ||
+			callbackData.startsWith("triage:calc:res:imp:") ||
+			callbackData === "triage:calc:cat:crown" ||
+			callbackData === "triage:calc:cat:caries" ||
+			callbackData === "triage:calc:cat:whitening";
+
+		const resolvedOverrides: TriageLivePriceOverrides | undefined = isCalculatorPricingScreen
+			? priceOverrides !== undefined
+				? priceOverrides
+				: skipLivePriceLookup
+					? {}
+					: await loadTriageLivePriceOverrides(organizationId)
+			: undefined;
 
 		let targetScreen: TriageScreenResult | null = null;
 
@@ -466,33 +575,49 @@ export class TelegramInteractiveTriageService {
 		}
 		// 8. Калькулятор имплантации
 		else if (callbackData === "triage:calc:cat:implant") {
-			targetScreen = this.getImplantSystemSelectionScreen();
+			targetScreen = this.getImplantSystemSelectionScreen(resolvedOverrides);
 		} else if (callbackData.startsWith("triage:calc:imp:")) {
 			const impCode = callbackData.replace("triage:calc:imp:", "");
-			targetScreen = this.getImplantCrownSelectionScreen(impCode);
+			targetScreen = this.getImplantCrownSelectionScreen(impCode, resolvedOverrides);
 		} else if (callbackData.startsWith("triage:calc:res:imp:")) {
 			const parts = callbackData.replace("triage:calc:res:imp:", "").split(":");
 			const impCode = parts[0] || "osstem";
 			const crwCode = parts[1] || "zirconia";
-			targetScreen = this.getImplantResultScreen(impCode, crwCode);
+			targetScreen = this.getImplantResultScreen(impCode, crwCode, resolvedOverrides);
 		} else if (callbackData.startsWith("triage:calc:lock:imp:")) {
-			targetScreen = presentImplantLockSuccessScreen();
+			const persisted = await this.recordCalcEstimateLead({
+				organizationId,
+				clinicId: clinicId ?? null,
+				chatFingerprint,
+				chatId,
+				callbackData,
+				callbackQueryId,
+			});
+			targetScreen = presentImplantLockSuccessScreen({ persisted });
 		}
 		// 9. Калькулятор коронок
 		else if (callbackData === "triage:calc:cat:crown") {
-			targetScreen = this.getCrownCalculatorScreen();
+			targetScreen = this.getCrownCalculatorScreen(resolvedOverrides);
 		}
 		// 10. Калькулятор кариеса
 		else if (callbackData === "triage:calc:cat:caries") {
-			targetScreen = this.getCariesCalculatorScreen();
+			targetScreen = this.getCariesCalculatorScreen(resolvedOverrides);
 		}
 		// 11. Калькулятор отбеливания
 		else if (callbackData === "triage:calc:cat:whitening") {
-			targetScreen = this.getWhiteningCalculatorScreen();
+			targetScreen = this.getWhiteningCalculatorScreen(resolvedOverrides);
 		}
 		// 12. Фиксация общих расчетов калькулятора
 		else if (callbackData.startsWith("triage:calc:lock:")) {
-			targetScreen = presentGeneralLockSuccessScreen();
+			const persisted = await this.recordCalcEstimateLead({
+				organizationId,
+				clinicId: clinicId ?? null,
+				chatFingerprint,
+				chatId,
+				callbackData,
+				callbackQueryId,
+			});
+			targetScreen = presentGeneralLockSuccessScreen({ persisted });
 		}
 		// 13. Режим перехвата человеком (Human Live Chat Takeover)
 		else if (callbackData === "triage:human_request") {

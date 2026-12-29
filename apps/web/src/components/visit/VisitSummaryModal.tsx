@@ -69,7 +69,7 @@ export const VisitSummaryModal: React.FC<VisitSummaryModalProps> = (props) => {
 						: null
 				}
 				doctorName={props.doctorName}
-				doctorSpecialty={props.doctorSpecialty || "Врач-стоматолог"}
+				doctorSpecialty={props.doctorSpecialty ?? ""}
 				clinicName={props.clinicName ?? appLogic?.dashboard?.clinicSettings?.profile?.clinicName ?? null}
 				clinicAddress={props.clinicAddress ?? appLogic?.dashboard?.clinicSettings?.profile?.address ?? null}
 				clinicPhone={props.clinicPhone ?? appLogic?.dashboard?.clinicSettings?.profile?.phone ?? null}

@@ -251,7 +251,10 @@ function ConsentItemRowPreview({
 					Текст информированного добровольного согласия ({item.statutoryBasis})
 				</div>
 				<span style={{ fontSize: "11px", color: "var(--muted)" }}>
-					Пациент: {substitutionContext.patientName} • Врач: {substitutionContext.doctorName}
+					{[
+						substitutionContext.patientName?.trim() ? `Пациент: ${substitutionContext.patientName.trim()}` : "",
+						substitutionContext.doctorName?.trim() ? `Врач: ${substitutionContext.doctorName.trim()}` : "",
+					].filter(Boolean).join(" • ")}
 				</span>
 			</div>
 

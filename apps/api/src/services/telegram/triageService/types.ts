@@ -31,8 +31,14 @@ export type ImplantSystemPreset = {
 	code: string;
 	brand: string;
 	country?: string | undefined;
+	/** @deprecated Static fallback removed from live bot runtime; nullable in live overrides. */
 	priceRub: number;
 	warrantyYears: number | string;
+};
+
+export type ResolvedImplantSystemPreset = Omit<ImplantSystemPreset, "priceRub"> & {
+	priceRub: number | null;
+	matchedServiceTitle?: string | undefined;
 };
 
 export type CrownTypePreset = {
@@ -42,16 +48,44 @@ export type CrownTypePreset = {
 	aestheticRating: number; // 1-5
 };
 
+export type ResolvedCrownTypePreset = Omit<CrownTypePreset, "priceRub"> & {
+	priceRub: number | null;
+	matchedServiceTitle?: string | undefined;
+};
+
 export type CariesPreset = {
 	code: string;
 	label: string;
 	priceRub: number;
 };
 
+export type ResolvedCariesPreset = Omit<CariesPreset, "priceRub"> & {
+	priceRub: number | null;
+	matchedServiceTitle?: string | undefined;
+};
+
 export type WhiteningPreset = {
 	code: string;
 	label: string;
 	priceRub: number;
+};
+
+export type ResolvedWhiteningPreset = Omit<WhiteningPreset, "priceRub"> & {
+	priceRub: number | null;
+	matchedServiceTitle?: string | undefined;
+};
+
+export type TriageLivePriceEntry = {
+	priceKopecks: number;
+	title?: string | undefined;
+	order804nCode?: string | undefined;
+};
+
+export type TriageLivePriceOverrides = {
+	implants?: Partial<Record<string, TriageLivePriceEntry>> | undefined;
+	crowns?: Partial<Record<string, TriageLivePriceEntry>> | undefined;
+	caries?: Partial<Record<string, TriageLivePriceEntry>> | undefined;
+	whitening?: Partial<Record<string, TriageLivePriceEntry>> | undefined;
 };
 
 export type EnableHumanModeParams = {
@@ -93,6 +127,10 @@ export type HandleCallbackQueryParams = {
 	clinicId?: string | null;
 	clinicName?: string | null | undefined;
 	botConfigId?: string | null;
+	/** Optional preloaded live PG18 price overrides (used in tests / callers with ready snapshot). */
+	priceOverrides?: TriageLivePriceOverrides | undefined;
+	/** Disable automatic PG18 lookup (default: false — live bot always loads PG18 pricelist). */
+	skipLivePriceLookup?: boolean | undefined;
 };
 
 export type HandleCallbackQueryResult = {

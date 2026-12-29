@@ -41,7 +41,7 @@ export function useConsentActions({
 		} else {
 			const nowStr = `${new Date().toLocaleDateString("ru-RU")}, ${new Date().toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" })}`;
 			const rec: ConsentRecordState = {
-				isSigned: true, signedAt: nowStr, method: "paper", doctorName: substitutionContext.doctorName || "Врач-стоматолог",
+				isSigned: true, signedAt: nowStr, method: "paper", doctorName: substitutionContext.doctorName?.trim() || "",
 				notes: "Оригинал подписан на бумаге и подшит в медицинскую карту", integrityHash: generateSha256(`${key}_${patientId}_${nowStr}_paper`),
 			};
 			const next = { ...consentRecords, [key]: rec };
@@ -60,7 +60,7 @@ export function useConsentActions({
 		const next = { ...consentRecords };
 		for (const item of unsignedRequiredItems) {
 			const rec: ConsentRecordState = {
-				isSigned: true, signedAt: nowStr, method: "paper", doctorName: substitutionContext.doctorName || "Врач-стоматолог",
+				isSigned: true, signedAt: nowStr, method: "paper", doctorName: substitutionContext.doctorName?.trim() || "",
 				notes: "Оригинал подписан на бумаге (пакет на сегодня)", integrityHash: generateSha256(`${item.key}_${patientId}_${nowStr}_paper`),
 			};
 			next[item.key] = rec;

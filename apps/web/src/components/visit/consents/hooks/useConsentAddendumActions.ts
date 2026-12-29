@@ -31,7 +31,7 @@ export function useConsentAddendumActions({
 			const conf = CLINICAL_CONSENTS_LIST.find((c) => c.key === tplKey);
 			const title = conf?.title || tplKey;
 			const rec: ConsentRecordState = {
-				isSigned: true, signedAt: nowStr, method: "paper", doctorName: doctorName || "Врач-стоматолог",
+				isSigned: true, signedAt: nowStr, method: "paper", doctorName: doctorName?.trim() || "",
 				notes: "Дополнительное информированное согласие на добавленные процедуры подписано на бумаге",
 				integrityHash: generateSha256(`ADDENDUM_${tplKey}_${patientId}_${nowStr}`),
 			};
@@ -58,7 +58,7 @@ export function useConsentAddendumActions({
 			const conf = CLINICAL_CONSENTS_LIST.find((c) => c.key === tplKey);
 			const title = conf?.title || tplKey;
 			const rec: ConsentRecordState = {
-				isSigned: true, signedAt: nowStr, method: "paper", doctorName: doctorName || "Врач-стоматолог",
+				isSigned: true, signedAt: nowStr, method: "paper", doctorName: doctorName?.trim() || "",
 				notes: "Дополнительное информированное согласие на добавленные процедуры подписано на бумаге",
 				integrityHash: generateSha256(`ADDENDUM_${tplKey}_${patientId}_${nowStr}`),
 			};

@@ -52,7 +52,7 @@ export function PatientMemoPrintModal({
 	initialMemoId = "surgery_extraction",
 	patient,
 	doctorName,
-	doctorSpecialty = "Врач-стоматолог",
+	doctorSpecialty = "",
 	clinicName,
 	clinicAddress,
 	clinicPhone,

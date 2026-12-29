@@ -422,7 +422,7 @@ describe("TelegramInteractiveTriageService & Clinical Triage Engine Suite", () =
 			assert.ok(step2.screen?.text.includes("Имплантат премиум-класса"));
 			assert.equal(/Straumann/i.test(step2.screen?.text ?? ""), false);
 
-			// Step 3: calculate result with E.max crown
+			// Step 3: calculate result with live prices override (no hardcoded Day-1 leak)
 			const step3 = await TelegramInteractiveTriageService.handleCallbackQuery({
 				callbackData: "triage:calc:res:imp:straumann:emax",
 				callbackQueryId: null,
@@ -431,22 +431,26 @@ describe("TelegramInteractiveTriageService & Clinical Triage Engine Suite", () =
 				messageId: 100,
 				botToken: "token",
 				organizationId: orgId,
+				priceOverrides: {
+					implants: { straumann: { priceKopecks: 6500000 } },
+					crowns: { emax: { priceKopecks: 3500000 } },
+				},
 			});
 			assert.strictEqual(step3.handled, true);
 			assert.ok(step3.screen?.text.includes(`${(100000).toLocaleString("ru-RU")} ₽`)); // 65000 + 35000
 
-			// Step 4: lock calculation
+			// Step 4: lock calculation (honest text when not persisted without DB/chatId)
 			const step4 = await TelegramInteractiveTriageService.handleCallbackQuery({
 				callbackData: "triage:calc:lock:imp:straumann:emax",
 				callbackQueryId: null,
 				chatFingerprint: chatHash,
-				chatId: "12345",
+				chatId: "",
 				messageId: 100,
 				botToken: "token",
 				organizationId: orgId,
 			});
 			assert.strictEqual(step4.handled, true);
-			assert.ok(step4.screen?.text.includes("Расчет имплантации зафиксирован"));
+			assert.ok(step4.screen?.text.includes("Расчёт имплантации готов"));
 		});
 
 		it("falls back to sendTelegramTextMessage when editMessageText fails irreversibly", async () => {
@@ -581,6 +585,80 @@ describe("TelegramInteractiveTriageService & Clinical Triage Engine Suite", () =
 
 			assert.strictEqual(result.ok, false);
 			assert.ok(result.responseScreen.text.includes("Не удалось загрузить снимок"));
+		});
+
+		it("blocks path traversal in downloadTelegramFile and normalizes unsafe extensions (.svg/.html/.exe) to .jpg when saving", async () => {
+			// Case 1: path traversal rejected upstream by sanitizeTelegramFilePath (never writes to disk)
+			installFetchMock(async (url: string | URL | Request) => {
+				const urlStr = String(url);
+				if (urlStr.includes("/getFile")) {
+					return new Response(
+						JSON.stringify({
+							ok: true,
+							result: {
+								file_id: "photo_file_traversal",
+								file_unique_id: "unique_trav",
+								file_size: mockJpegBuffer.length,
+								file_path: "../../evil/payload.svg",
+							},
+						}),
+						{ status: 200 },
+					);
+				}
+				throw new Error("downloadTelegramFile must not fetch traversal path");
+			});
+
+			const travResult = await TelegramInteractiveTriageService.handlePhotoIntake({
+				botToken: "fake_token",
+				organizationId: orgId,
+				chatId: "123456",
+				fileId: "photo_file_traversal",
+				updateId: 8883,
+				storageDir: tempDir,
+			});
+			assert.strictEqual(travResult.savedPath, undefined);
+			assert.deepStrictEqual(fs.readdirSync(tempDir), []);
+
+			// Case 2: valid relative path with unsafe extension (.svg) is forced to .jpg inside storageDir
+			installFetchMock(async (url: string | URL | Request) => {
+				const urlStr = String(url);
+				if (urlStr.includes("/getFile")) {
+					return new Response(
+						JSON.stringify({
+							ok: true,
+							result: {
+								file_id: "photo_file_svg",
+								file_unique_id: "unique_svg",
+								file_size: mockJpegBuffer.length,
+								file_path: "photos/payload.svg",
+							},
+						}),
+						{ status: 200 },
+					);
+				}
+				if (urlStr.includes("/file/bot")) {
+					return new Response(mockJpegBuffer, {
+						status: 200,
+						headers: { "content-type": "image/jpeg" },
+					});
+				}
+				return new Response(JSON.stringify({ ok: true }), { status: 200 });
+			});
+
+			const svgResult = await TelegramInteractiveTriageService.handlePhotoIntake({
+				botToken: "fake_token",
+				organizationId: orgId,
+				chatId: "123456",
+				fileId: "photo_file_svg",
+				updateId: 8884,
+				storageDir: tempDir,
+			});
+
+			assert.strictEqual(svgResult.ok, true);
+			assert.ok(svgResult.savedPath);
+			assert.ok(path.resolve(svgResult.savedPath).startsWith(path.resolve(tempDir) + path.sep));
+			assert.strictEqual(path.extname(svgResult.savedPath), ".jpg");
+			assertSavedIntakeBytesAndSha256(svgResult.savedPath, mockJpegBuffer);
 		});
 	});
 

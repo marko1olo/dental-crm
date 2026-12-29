@@ -15,9 +15,15 @@ export type {
 	HandlePhotoIntakeParams,
 	HandlePhotoIntakeResult,
 	ImplantSystemPreset,
+	ResolvedCariesPreset,
+	ResolvedCrownTypePreset,
+	ResolvedImplantSystemPreset,
+	ResolvedWhiteningPreset,
 	TelegramInlineButton,
 	TelegramInlineKeyboard,
 	TreatmentCostOption,
+	TriageLivePriceEntry,
+	TriageLivePriceOverrides,
 	TriageScreenResult,
 	WhiteningPreset,
 } from "./types.js";
@@ -26,12 +32,21 @@ export type {
 export {
 	CARIES_PRESETS,
 	CROWN_PRESETS,
+	EMPTY_TRIAGE_PRICE_OVERRIDES,
 	IMPLANT_PRESETS,
+	TRIAGE_804N_CODE_MAP,
 	WHITENING_PRESETS,
 	findCariesPreset,
 	findCrownPreset,
 	findImplantPreset,
+	findResolvedCrownPreset,
+	findResolvedImplantPreset,
 	findWhiteningPreset,
+	loadTriageLivePriceOverrides,
+	resolveCariesPresetsWithLivePrices,
+	resolveCrownPresetsWithLivePrices,
+	resolveImplantPresetsWithLivePrices,
+	resolveWhiteningPresetsWithLivePrices,
 } from "./presets.js";
 
 // Layer 1: Keyboard Builders
@@ -65,12 +80,16 @@ export {
 
 // Layer 2: Cost Calculator & Screen Presenters
 export {
+	PRICE_ON_REQUEST_LABEL,
 	calculateImplantBudget,
+	calculateResolvedImplantBudget,
+	formatNullableRubles,
 	formatRubles,
 	getCariesOption,
 	getCrownOption,
 	getWhiteningOption,
 	type ImplantBudgetResult,
+	type ResolvedImplantBudgetResult,
 } from "./triageCostCalculator.js";
 
 export {

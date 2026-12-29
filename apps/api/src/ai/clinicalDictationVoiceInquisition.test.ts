@@ -271,6 +271,31 @@ describe("Red Team Inquisition: Dental Clinical Voice Dictation Parser (Mandate 
 			assert.strictEqual(procs[0]?.serviceCode || procs[0]?.code804n, "A16.07.020");
 		});
 
+		it("maps targeted x-ray to A06.07.003 (never occlusal A06.07.007), polishing to A16.07.025.001 (never A16.07.002.011), and strips commercial brands from filling name while matching them in patterns[]", () => {
+			const xrayProcs = extractDentalProcedures("прицельный снимок зуба 36, rvg", 36);
+			const xray = xrayProcs.find((p) => p.name.includes("радиовизиография"));
+			assert.ok(xray, "Прицельный снимок должен распознаваться");
+			assert.strictEqual(xray.serviceCode, "A06.07.003");
+			assert.strictEqual(xray.regulatoryCode, "A06.07.003");
+			assert.strictEqual(xray.code804n, "A06.07.003");
+			assert.notStrictEqual(xray.serviceCode, "A06.07.007");
+
+			const polishProcs = extractDentalProcedures("шлифовка и полировка пломбы", 36);
+			const polish = polishProcs.find((p) => p.name.includes("Шлифовка и полировка"));
+			assert.ok(polish, "Шлифовка/полировка должна распознаваться");
+			assert.strictEqual(polish.serviceCode, "A16.07.025.001");
+			assert.strictEqual(polish.regulatoryCode, "A16.07.025.001");
+			assert.strictEqual(polish.code804n, "A16.07.025.001");
+			assert.notStrictEqual(polish.serviceCode, "A16.07.002.011");
+
+			for (const spoken of ["пломба Градиа а2", "реставрация Эстелайт а3", "пломба Filtek"]) {
+				const fillProcs = extractDentalProcedures(spoken, 16);
+				const fill = fillProcs.find((p) => (p.serviceCode || p.code804n) === "A16.07.002.010");
+				assert.ok(fill, `Должен распознаваться бренд из patterns[]: ${spoken}`);
+				assert.doesNotMatch(fill.name, /Gradia|Estelite|Filtek/i);
+			}
+		});
+
 		it("maps periostotomy to A16.07.011 (never A16.07.019 periodontal splinting)", () => {
 			const procs = extractDentalProcedures("вскрытие абсцесса, периостотомия, послабляющий разрез", 36);
 			const periostotomy = procs.find((p) => p.name.toLowerCase().includes("периостотомия"));

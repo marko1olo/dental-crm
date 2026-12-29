@@ -269,7 +269,7 @@ const CANONICAL_MANIPULATIONS: readonly ManipulationRule[] = [
 	},
 	{
 		serviceCode: "A16.07.002.010",
-		name: "Восстановление зуба пломбой светоотверждаемым композитом (Gradia Direct / Estelite / Filtek)",
+		name: "Восстановление зуба пломбой светоотверждаемым композитом",
 		category: "therapy",
 		patterns: [
 			"пломба эстет икс",
@@ -289,7 +289,9 @@ const CANONICAL_MANIPULATIONS: readonly ManipulationRule[] = [
 		],
 	},
 	{
-		serviceCode: "A16.07.002.011",
+		// Официальный приказ 804н (zdravmedinform.ru): A16.07.025.001 = «Избирательное полирование зуба»
+		// (A16.07.002.011 — это восстановление пломбой II/III класс фотополимером, а не полировка).
+		serviceCode: "A16.07.025.001",
 		name: "Шлифовка и полировка пломбы / реставрации",
 		category: "therapy",
 		patterns: [
@@ -383,7 +385,9 @@ const CANONICAL_MANIPULATIONS: readonly ManipulationRule[] = [
 		],
 	},
 	{
-		serviceCode: "A06.07.007",
+		// Официальный приказ 804н (kontur-extern.ru / zdravmedinform.ru): A06.07.003 = прицельная внутриротовая контактная рентгенография
+		// (A06.07.007 — внутриротовая рентгенография в прикус / окклюзионный снимок).
+		serviceCode: "A06.07.003",
 		name: "Внутриротовая прицельная радиовизиография",
 		category: "hygiene",
 		patterns: [

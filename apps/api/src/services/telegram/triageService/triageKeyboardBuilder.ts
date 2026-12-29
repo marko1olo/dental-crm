@@ -10,9 +10,17 @@ import {
 	CROWN_PRESETS,
 	IMPLANT_PRESETS,
 	WHITENING_PRESETS,
+	resolveCariesPresetsWithLivePrices,
+	resolveCrownPresetsWithLivePrices,
+	resolveImplantPresetsWithLivePrices,
+	resolveWhiteningPresetsWithLivePrices,
 } from "./presets.js";
-import { formatRubles } from "./triageCostCalculator.js";
-import type { TelegramInlineButton, TelegramInlineKeyboard } from "./types.js";
+import { formatNullableRubles, formatRubles } from "./triageCostCalculator.js";
+import type {
+	TelegramInlineButton,
+	TelegramInlineKeyboard,
+	TriageLivePriceOverrides,
+} from "./types.js";
 
 export function buildRootTriageKeyboard(): TelegramInlineKeyboard {
 	return {
@@ -395,12 +403,20 @@ export function buildCalculatorRootKeyboard(): TelegramInlineKeyboard {
 	};
 }
 
-export function buildImplantSelectionKeyboard(): TelegramInlineKeyboard {
-	const buttons: TelegramInlineButton[][] = IMPLANT_PRESETS.map((imp) => {
+export function buildImplantSelectionKeyboard(
+	overrides?: TriageLivePriceOverrides,
+): TelegramInlineKeyboard {
+	const items = overrides !== undefined
+		? resolveImplantPresetsWithLivePrices(overrides)
+		: IMPLANT_PRESETS;
+	const buttons: TelegramInlineButton[][] = items.map((imp) => {
 		const countrySuffix = imp.country?.trim() ? ` (${imp.country.trim()})` : "";
+		const priceLabel = overrides !== undefined
+			? formatNullableRubles(imp.priceRub)
+			: formatRubles(imp.priceRub ?? 0);
 		return [
 			{
-				text: `${imp.brand}${countrySuffix} — ${formatRubles(imp.priceRub)}`,
+				text: `${imp.brand}${countrySuffix} — ${priceLabel}`,
 				callback_data: `triage:calc:imp:${imp.code}`,
 			},
 		];
@@ -420,13 +436,24 @@ export function buildImplantSelectionKeyboard(): TelegramInlineKeyboard {
 	return { inline_keyboard: buttons };
 }
 
-export function buildImplantCrownSelectionKeyboard(implantCode: string): TelegramInlineKeyboard {
-	const buttons: TelegramInlineButton[][] = CROWN_PRESETS.map((crw) => [
-		{
-			text: `${crw.name} — ${formatRubles(crw.priceRub)}`,
-			callback_data: `triage:calc:res:imp:${implantCode}:${crw.code}`,
-		},
-	]);
+export function buildImplantCrownSelectionKeyboard(
+	implantCode: string,
+	overrides?: TriageLivePriceOverrides,
+): TelegramInlineKeyboard {
+	const items = overrides !== undefined
+		? resolveCrownPresetsWithLivePrices(overrides)
+		: CROWN_PRESETS;
+	const buttons: TelegramInlineButton[][] = items.map((crw) => {
+		const priceLabel = overrides !== undefined
+			? formatNullableRubles(crw.priceRub)
+			: formatRubles(crw.priceRub ?? 0);
+		return [
+			{
+				text: `${crw.name} — ${priceLabel}`,
+				callback_data: `triage:calc:res:imp:${implantCode}:${crw.code}`,
+			},
+		];
+	});
 
 	buttons.push([
 		{
@@ -483,13 +510,23 @@ export function buildImplantLockSuccessKeyboard(): TelegramInlineKeyboard {
 	};
 }
 
-export function buildCrownCalculatorKeyboard(): TelegramInlineKeyboard {
-	const buttons: TelegramInlineButton[][] = CROWN_PRESETS.map((crw) => [
-		{
-			text: `${crw.name}: ${formatRubles(crw.priceRub)}`,
-			callback_data: `triage:calc:lock:crown:${crw.code}`,
-		},
-	]);
+export function buildCrownCalculatorKeyboard(
+	overrides?: TriageLivePriceOverrides,
+): TelegramInlineKeyboard {
+	const items = overrides !== undefined
+		? resolveCrownPresetsWithLivePrices(overrides)
+		: CROWN_PRESETS;
+	const buttons: TelegramInlineButton[][] = items.map((crw) => {
+		const priceLabel = overrides !== undefined
+			? formatNullableRubles(crw.priceRub)
+			: formatRubles(crw.priceRub ?? 0);
+		return [
+			{
+				text: `${crw.name}: ${priceLabel}`,
+				callback_data: `triage:calc:lock:crown:${crw.code}`,
+			},
+		];
+	});
 
 	buttons.push([
 		{
@@ -505,13 +542,23 @@ export function buildCrownCalculatorKeyboard(): TelegramInlineKeyboard {
 	return { inline_keyboard: buttons };
 }
 
-export function buildCariesCalculatorKeyboard(): TelegramInlineKeyboard {
-	const buttons: TelegramInlineButton[][] = CARIES_PRESETS.map((item) => [
-		{
-			text: `${item.label} — ${formatRubles(item.priceRub)}`,
-			callback_data: `triage:calc:lock:caries:${item.code}`,
-		},
-	]);
+export function buildCariesCalculatorKeyboard(
+	overrides?: TriageLivePriceOverrides,
+): TelegramInlineKeyboard {
+	const items = overrides !== undefined
+		? resolveCariesPresetsWithLivePrices(overrides)
+		: CARIES_PRESETS;
+	const buttons: TelegramInlineButton[][] = items.map((item) => {
+		const priceLabel = overrides !== undefined
+			? formatNullableRubles(item.priceRub)
+			: formatRubles(item.priceRub ?? 0);
+		return [
+			{
+				text: `${item.label} — ${priceLabel}`,
+				callback_data: `triage:calc:lock:caries:${item.code}`,
+			},
+		];
+	});
 
 	buttons.push([
 		{
@@ -527,13 +574,23 @@ export function buildCariesCalculatorKeyboard(): TelegramInlineKeyboard {
 	return { inline_keyboard: buttons };
 }
 
-export function buildWhiteningCalculatorKeyboard(): TelegramInlineKeyboard {
-	const buttons: TelegramInlineButton[][] = WHITENING_PRESETS.map((item) => [
-		{
-			text: `${item.label} — ${formatRubles(item.priceRub)}`,
-			callback_data: `triage:calc:lock:white:${item.code}`,
-		},
-	]);
+export function buildWhiteningCalculatorKeyboard(
+	overrides?: TriageLivePriceOverrides,
+): TelegramInlineKeyboard {
+	const items = overrides !== undefined
+		? resolveWhiteningPresetsWithLivePrices(overrides)
+		: WHITENING_PRESETS;
+	const buttons: TelegramInlineButton[][] = items.map((item) => {
+		const priceLabel = overrides !== undefined
+			? formatNullableRubles(item.priceRub)
+			: formatRubles(item.priceRub ?? 0);
+		return [
+			{
+				text: `${item.label} — ${priceLabel}`,
+				callback_data: `triage:calc:lock:white:${item.code}`,
+			},
+		];
+	});
 
 	buttons.push([
 		{

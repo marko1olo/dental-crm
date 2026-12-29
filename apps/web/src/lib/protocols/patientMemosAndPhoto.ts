@@ -169,8 +169,14 @@ export function renderPatientMemoPrintHtml(
 	const phone = options?.clinicPhone?.trim() || "";
 	const address = options?.clinicAddress?.trim() || "";
 	const patient = options?.patientFullName?.trim() || "________________________________________";
-	const doctor = options?.doctorFullName?.trim() || "Врач-стоматолог";
-	const specialty = options?.doctorSpecialty?.trim() || "Стоматолог-терапевт / хирург";
+	const doctor = options?.doctorFullName?.trim() || "";
+	const specialty = options?.doctorSpecialty?.trim() || "";
+	const doctorDisplay = doctor
+		? specialty
+			? `${doctor} (${specialty})`
+			: doctor
+		: specialty || "________________________________________";
+	const doctorSignatureName = doctor || "________________________________________";
 	const toothStr = options?.toothNumber ? `Зуб ${options.toothNumber}` : "Область вмешательства";
 	const tz = resolveMemoTimezone(options?.clinicTimezone);
 	const dateStr = options?.visitDate?.trim() || formatInClinicTz(options?.referenceDate ?? new Date(), tz, "DD.MM.YYYY");
@@ -183,8 +189,8 @@ export function renderPatientMemoPrintHtml(
 	const safeSummary = escapeHtml(memo.summary);
 	const safePatient = escapeHtml(patient);
 	const safeTooth = escapeHtml(toothStr);
-	const safeDoctor = escapeHtml(doctor);
-	const safeSpecialty = escapeHtml(specialty);
+	const safeDoctor = escapeHtml(doctorDisplay);
+	const safeDoctorSignatureName = escapeHtml(doctorSignatureName);
 	const safePhone = escapeHtml(phone);
 
 	return `<div class="patient-memo-sheet" style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; color: #0f172a; background: #ffffff; padding: 24px; max-width: 210mm; margin: 0 auto; line-height: 1.45; font-size: 12px;">
@@ -218,7 +224,7 @@ export function renderPatientMemoPrintHtml(
 			</tr>
 			<tr>
 				<td style="padding: 5px 8px; font-weight: 700; background: #f8fafc; border-right: 1px solid #cbd5e1;">Лечащий врач:</td>
-				<td style="padding: 5px 8px; font-weight: 600; border-right: 1px solid #cbd5e1;" colspan="3">${safeDoctor} (${safeSpecialty})</td>
+				<td style="padding: 5px 8px; font-weight: 600; border-right: 1px solid #cbd5e1;" colspan="3">${safeDoctor}</td>
 			</tr>
 		</tbody>
 	</table>
@@ -262,7 +268,7 @@ export function renderPatientMemoPrintHtml(
 
 		<div style="text-align: right;">
 			<div style="font-weight: 700; color: #0f172a;">Врач-стоматолог:</div>
-			<div style="margin-top: 20px;">_________________________ / ${safeDoctor}</div>
+			<div style="margin-top: 20px;">_________________________ / ${safeDoctorSignatureName}</div>
 			<div style="font-size: 9px; color: #64748b; margin-top: 2px;">(подпись и личная печать)</div>
 		</div>
 	</div>
