@@ -32,6 +32,12 @@ import {
 	issueLanLeafCertificate,
 } from "../shared/lan-tls-bootstrap.mjs";
 import {
+	derInt as windowsDerInt,
+	generateLocalClinicCa as windowsGenerateLocalClinicCa,
+	generatePositiveSerialBuffer as windowsGeneratePositiveSerialBuffer,
+	issueLanLeafCertificate as windowsIssueLanLeafCertificate,
+} from "../windows/lan-tls-bootstrap.mjs";
+import {
 	parseDotEnv,
 	redactSecretsInText,
 	resolveCrossOsBootstrapConfig,
@@ -770,6 +776,90 @@ describe("08V Cross-OS Installer, Bootstrap & Electron Builder Parity", () => {
 			});
 			const caCert = new crypto.X509Certificate(ca.caCertPem);
 			const leafCert = new crypto.X509Certificate(leaf.certPem);
+			assert.strictEqual(caCert.ca, true);
+			assert.strictEqual(leafCert.ca, false);
+			assert.ok(BigInt(`0x${caCert.serialNumber}`) > 0n);
+			assert.ok(BigInt(`0x${leafCert.serialNumber}`) > 0n);
+			assert.strictEqual(leafCert.verify(caCert.publicKey), true);
+		}
+	});
+
+	it("keeps standalone windows/lan-tls-bootstrap.mjs byte-for-byte parity with shared/ on derInt, positive serials, and X.509", () => {
+		const edgeInputs: Array<number | Buffer> = [
+			0,
+			1,
+			127,
+			128,
+			255,
+			256,
+			0x123,
+			Buffer.from([0x00, 0x00, 0x80]),
+			Buffer.from([0x00, 0x00, 0x01]),
+			Buffer.from([0x00, 0x00, 0x00]),
+			Buffer.from([0x00, 0x42]),
+			Buffer.from([0x80]),
+			Buffer.from([0xff, 0x01]),
+			Buffer.from([]),
+		];
+
+		for (const input of edgeInputs) {
+			const inputSnapshot = Buffer.isBuffer(input) ? Buffer.from(input) : null;
+			const sharedOut = derInt(input);
+			const windowsOut = windowsDerInt(input);
+			assert.deepStrictEqual(
+				windowsOut,
+				sharedOut,
+				`derInt parity mismatch for input ${Buffer.isBuffer(input) ? input.toString("hex") : input}`,
+			);
+			if (inputSnapshot) {
+				assert.deepStrictEqual(input, inputSnapshot, "derInt must not mutate caller Buffer");
+			}
+		}
+
+		const origRandomBytes = crypto.randomBytes;
+		try {
+			crypto.randomBytes = () => Buffer.alloc(12, 0);
+			const sharedZero = generatePositiveSerialBuffer(12);
+			const windowsZero = windowsGeneratePositiveSerialBuffer(12);
+			assert.deepStrictEqual(windowsZero, sharedZero);
+			assert.strictEqual((sharedZero[0] ?? 0xff) & 0x80, 0);
+			assert.strictEqual(sharedZero[sharedZero.length - 1], 1);
+			assert.ok(BigInt(`0x${sharedZero.toString("hex")}`) > 0n);
+
+			crypto.randomBytes = () => Buffer.alloc(12, 0xff);
+			const sharedMax = generatePositiveSerialBuffer(12);
+			const windowsMax = windowsGeneratePositiveSerialBuffer(12);
+			assert.deepStrictEqual(windowsMax, sharedMax);
+			assert.strictEqual(sharedMax[0], 0x7f);
+			assert.strictEqual(windowsMax[0], 0x7f);
+		} finally {
+			crypto.randomBytes = origRandomBytes;
+		}
+
+		for (let i = 0; i < 100; i += 1) {
+			const sSer = generatePositiveSerialBuffer(12);
+			const wSer = windowsGeneratePositiveSerialBuffer(12);
+			assert.strictEqual(sSer.length, 12);
+			assert.strictEqual(wSer.length, 12);
+			assert.strictEqual((sSer[0] ?? 0xff) & 0x80, 0);
+			assert.strictEqual((wSer[0] ?? 0xff) & 0x80, 0);
+			assert.ok(BigInt(`0x${sSer.toString("hex")}`) > 0n);
+			assert.ok(BigInt(`0x${wSer.toString("hex")}`) > 0n);
+		}
+
+		const sharedCa = generateLocalClinicCa();
+		const windowsCa = windowsGenerateLocalClinicCa();
+		const sharedLeaf = issueLanLeafCertificate({ ...sharedCa, clinicHex: "parity01", lanIps: ["127.0.0.1"] });
+		const windowsLeaf = windowsIssueLanLeafCertificate({ ...windowsCa, clinicHex: "parity01", lanIps: ["127.0.0.1"] });
+		const crossLeaf = windowsIssueLanLeafCertificate({ ...sharedCa, clinicHex: "parity02", lanIps: ["127.0.0.1"] });
+
+		for (const [caPem, leafPem] of [
+			[sharedCa.caCertPem, sharedLeaf.certPem],
+			[windowsCa.caCertPem, windowsLeaf.certPem],
+			[sharedCa.caCertPem, crossLeaf.certPem],
+		] as const) {
+			const caCert = new crypto.X509Certificate(caPem);
+			const leafCert = new crypto.X509Certificate(leafPem);
 			assert.strictEqual(caCert.ca, true);
 			assert.strictEqual(leafCert.ca, false);
 			assert.ok(BigInt(`0x${caCert.serialNumber}`) > 0n);

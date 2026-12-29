@@ -12,7 +12,8 @@ import {
 	defineTenantMutation,
 	defineTenantQuery,
 } from "../../core/routeFactories.js";
-import { generatedDocuments, patientRelationships, patients } from "../../db/schema.js";
+import { generatedDocuments, organizations, patientRelationships, patients } from "../../db/schema.js";
+import type { TenantDb } from "../../db/rls.js";
 import { clinicTimeZone } from "../../services/reports/managerReports/timezone.js";
 import { ensurePatientInOrganization } from "../odontogram/planHelpers.js";
 import { isValidUuid } from "../../utils/httpIdempotency.js";
@@ -52,6 +53,15 @@ function formatPediatricIssueDateRu(instant: Date, clinicTz: string): string {
 		year: "numeric",
 		timeZone: safeTz,
 	});
+}
+
+async function resolveOrganizationName(tx: TenantDb, organizationId: string): Promise<string> {
+	const [orgRow] = await tx
+		.select({ name: organizations.name })
+		.from(organizations)
+		.where(eq(organizations.id, organizationId))
+		.limit(1);
+	return orgRow?.name?.trim() ?? "";
 }
 
 function readPatientIdParam(params: unknown): string {
@@ -145,7 +155,7 @@ const issueDiplomaSchema = z.object({
 	patientName: z.string().min(1).optional(),
 	patientAgeYears: z.number().int().min(1).max(18).optional(),
 	doctorName: z.string().optional().default(""),
-	clinicName: z.string().optional().default("Стоматологическая клиника DENTE"),
+	clinicName: z.string().optional().default(""),
 	awardReasonRu: z.string().optional().default("За выдающееся мужество, образцовое спокойствие в кресле стоматолога и дружбу с Зубной Феей!"),
 	awardedDateIso: z.string().optional(),
 	idempotencyKey: z.string().optional(),
@@ -156,7 +166,7 @@ const issueParentMemoSchema = z.object({
 	patientPhone: z.string().optional(),
 	patientAgeYears: z.number().int().min(1).max(18).optional(),
 	doctorName: z.string().optional().default(""),
-	clinicName: z.string().optional().default("Стоматологическая клиника DENTE"),
+	clinicName: z.string().optional().default(""),
 	clinicPhone: z.string().optional(),
 	franklRating: z.number().int().min(1).max(4).optional(),
 	hasAnesthesia: z.boolean().optional(),
@@ -213,6 +223,7 @@ export function registerPediatricDiplomaRoutes(app: FastifyInstance): void {
 				dbDocs.length > 0
 					? ((await clinicTimeZone(organizationId, tx)) ?? DEFAULT_CLINIC_TIMEZONE)
 					: DEFAULT_CLINIC_TIMEZONE;
+			const orgName = dbDocs.length > 0 ? await resolveOrganizationName(tx, organizationId) : "";
 			const mappedFromDb: BraveryDiplomaRecord[] = dbDocs.map((doc) => {
 				let payload: z.infer<typeof storedBraveryDiplomaPayloadSchema> = {};
 				if (doc.payloadJson) {
@@ -235,7 +246,7 @@ export function registerPediatricDiplomaRoutes(app: FastifyInstance): void {
 					patientName: payload.patientName ?? "Юный пациент",
 					...(payload.patientAgeYears !== undefined ? { patientAgeYears: payload.patientAgeYears } : {}),
 					doctorName: payload.doctorName?.trim() || "",
-					clinicName: payload.clinicName ?? "DENTE",
+					clinicName: payload.clinicName?.trim() || orgName,
 					awardReasonRu: payload.awardReasonRu ?? "За выдающееся мужество в кресле стоматолога!",
 					awardedDateIso: payload.awardedDateIso ?? doc.createdAt?.toISOString() ?? new Date().toISOString(),
 					issueDateRu: payload.issueDateRu ?? formatPediatricIssueDateRu(doc.createdAt ?? new Date(), orgTz),
@@ -301,6 +312,9 @@ export function registerPediatricDiplomaRoutes(app: FastifyInstance): void {
 					patientRow?.fullName ||
 					"Юный пациент";
 
+				const effectiveClinicName =
+					parsed.data.clinicName.trim() || (await resolveOrganizationName(tx, organizationId));
+
 				const diplomaRecord: BraveryDiplomaRecord = {
 					id: diplomaId,
 					patientId,
@@ -308,7 +322,7 @@ export function registerPediatricDiplomaRoutes(app: FastifyInstance): void {
 					patientName: effectivePatientName,
 					...(effectiveAge !== undefined ? { patientAgeYears: effectiveAge } : {}),
 					doctorName: parsed.data.doctorName,
-					clinicName: parsed.data.clinicName,
+					clinicName: effectiveClinicName,
 					awardReasonRu: parsed.data.awardReasonRu,
 					awardedDateIso: parsed.data.awardedDateIso ?? now.toISOString(),
 					issueDateRu,
@@ -360,6 +374,7 @@ export function registerPediatricDiplomaRoutes(app: FastifyInstance): void {
 				dbDocs.length > 0
 					? ((await clinicTimeZone(organizationId, tx)) ?? DEFAULT_CLINIC_TIMEZONE)
 					: DEFAULT_CLINIC_TIMEZONE;
+			const orgName = dbDocs.length > 0 ? await resolveOrganizationName(tx, organizationId) : "";
 			const mappedFromDb: ParentMemoRecord[] = dbDocs.map((doc) => {
 				let payload: z.infer<typeof storedParentMemoPayloadSchema> = {};
 				if (doc.payloadJson) {
@@ -383,7 +398,7 @@ export function registerPediatricDiplomaRoutes(app: FastifyInstance): void {
 					...(payload.patientPhone !== undefined ? { patientPhone: payload.patientPhone } : {}),
 					...(payload.patientAgeYears !== undefined ? { patientAgeYears: payload.patientAgeYears } : {}),
 					doctorName: payload.doctorName?.trim() || "",
-					clinicName: payload.clinicName ?? "DENTE",
+					clinicName: payload.clinicName?.trim() || orgName,
 					...(payload.clinicPhone !== undefined ? { clinicPhone: payload.clinicPhone } : {}),
 					...(payload.franklRating !== undefined ? { franklRating: payload.franklRating } : {}),
 					...(payload.hasAnesthesia !== undefined ? { hasAnesthesia: payload.hasAnesthesia } : {}),
@@ -465,6 +480,9 @@ export function registerPediatricDiplomaRoutes(app: FastifyInstance): void {
 					patientRow?.phone ||
 					undefined;
 
+				const effectiveClinicName =
+					parsed.data.clinicName.trim() || (await resolveOrganizationName(tx, organizationId));
+
 				const memoRecord: ParentMemoRecord = {
 					id: memoId,
 					patientId,
@@ -473,7 +491,7 @@ export function registerPediatricDiplomaRoutes(app: FastifyInstance): void {
 					...(effectivePatientPhone !== undefined ? { patientPhone: effectivePatientPhone } : {}),
 					...(effectiveAge !== undefined ? { patientAgeYears: effectiveAge } : {}),
 					doctorName: parsed.data.doctorName,
-					clinicName: parsed.data.clinicName,
+					clinicName: effectiveClinicName,
 					...(parsed.data.clinicPhone !== undefined ? { clinicPhone: parsed.data.clinicPhone } : {}),
 					...(parsed.data.franklRating !== undefined ? { franklRating: parsed.data.franklRating } : {}),
 					...(parsed.data.hasAnesthesia !== undefined ? { hasAnesthesia: parsed.data.hasAnesthesia } : {}),

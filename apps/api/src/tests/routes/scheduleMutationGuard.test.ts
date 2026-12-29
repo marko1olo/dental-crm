@@ -134,15 +134,80 @@ describe("периметр расписания защищён токеном к
 		}
 	});
 
-	test("клинический токен без секрета проходит шлюз (Мандат 8e, без лишних барьеров для врача)", async () => {
-		const res = await app.inject({
+	test("POST /api/appointments требует staff-токен (401 для голого clinicToken), Idempotency-Key (400) и проверяет RBAC (403 для assistant)", async () => {
+		const bareClinicRes = await app.inject({
 			method: "POST",
 			url: "/api/appointments",
 			headers: { "x-dente-clinic-token": clinicToken },
 			payload: {},
 		});
-		assert.notEqual(res.statusCode, 401);
-		assert.notEqual(res.statusCode, 403);
+		assert.equal(
+			bareClinicRes.statusCode,
+			401,
+			`голый clinicToken на POST /api/appointments вернул ${bareClinicRes.statusCode} вместо 401`,
+		);
+
+		const assistantRes = await app.inject({
+			method: "POST",
+			url: "/api/appointments",
+			headers: {
+				"x-dente-clinic-token": clinicToken,
+				"x-dente-staff-token": assistantToken,
+				"idempotency-key": randomUUID(),
+			},
+			payload: {},
+		});
+		assert.equal(
+			assistantRes.statusCode,
+			403,
+			`assistant без schedule.write на POST /api/appointments вернул ${assistantRes.statusCode} вместо 403`,
+		);
+
+		const noIdempotencyRes = await app.inject({
+			method: "POST",
+			url: "/api/appointments",
+			headers: {
+				"x-dente-clinic-token": clinicToken,
+				"x-dente-staff-token": doctorToken,
+			},
+			payload: {},
+		});
+		assert.equal(
+			noIdempotencyRes.statusCode,
+			400,
+			`POST /api/appointments без Idempotency-Key вернул ${noIdempotencyRes.statusCode} вместо 400`,
+		);
+		const noIdempotencyBody: unknown = JSON.parse(noIdempotencyRes.body);
+		assert.equal(
+			typeof noIdempotencyBody === "object" &&
+				noIdempotencyBody !== null &&
+				"error" in noIdempotencyBody
+				? noIdempotencyBody.error
+				: undefined,
+			"IdempotencyKeyRequired",
+		);
+
+		const doctorWithKeyRes = await app.inject({
+			method: "POST",
+			url: "/api/appointments",
+			headers: {
+				"x-dente-clinic-token": clinicToken,
+				"x-dente-staff-token": doctorToken,
+				"idempotency-key": randomUUID(),
+			},
+			payload: {},
+		});
+		assert.notEqual(doctorWithKeyRes.statusCode, 401);
+		assert.notEqual(doctorWithKeyRes.statusCode, 403);
+		const doctorWithKeyBody: unknown = JSON.parse(doctorWithKeyRes.body);
+		assert.notEqual(
+			typeof doctorWithKeyBody === "object" &&
+				doctorWithKeyBody !== null &&
+				"error" in doctorWithKeyBody
+				? doctorWithKeyBody.error
+				: undefined,
+			"IdempotencyKeyRequired",
+		);
 	});
 
 	test("сотрудник с ролью assistant (без schedule.write) получает 403 на маршрутах с routeFactories", async () => {

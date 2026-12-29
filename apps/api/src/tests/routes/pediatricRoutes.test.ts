@@ -351,6 +351,8 @@ describe("Pediatric API Routes — PostgreSQL 18 & Data Integrity", () => {
 		assert.equal(body.success, true);
 		assert.equal(body.diploma.patientName, "Смирнов Михаил Александрович");
 		assert.equal(body.diploma.doctorName, "");
+		assert.equal(body.diploma.clinicName, "Клиника DENTE Детство");
+		assert.notEqual(body.diploma.clinicName, "Стоматологическая клиника DENTE");
 		assert.ok(typeof body.diploma.patientAgeYears === "number", "Возраст должен быть вычислен из birthDate");
 		assert.ok(body.diploma.patientAgeYears >= 7, "Пациент с birthDate 2018 должен быть не моложе 7 лет");
 	});
@@ -401,6 +403,8 @@ describe("Pediatric API Routes — PostgreSQL 18 & Data Integrity", () => {
 			const badDip = dipBody.diplomas.find((d: { id: string }) => d.id === badDiplomaId);
 			assert.ok(badDip, "Malformed diploma row must still be safely mapped with defaults");
 			assert.equal(badDip.patientName, "Юный пациент");
+			assert.equal(badDip.clinicName, "Клиника DENTE Детство");
+			assert.notEqual(badDip.clinicName, "DENTE");
 			assert.equal(badDip.patientAgeYears, undefined);
 
 			const memoRes = await app.inject({
@@ -414,6 +418,8 @@ describe("Pediatric API Routes — PostgreSQL 18 & Data Integrity", () => {
 			assert.ok(badMemo, "Broken JSON memo row must still be safely mapped with defaults");
 			assert.equal(badMemo.patientName, "Юный пациент");
 			assert.equal(badMemo.doctorName, "");
+			assert.equal(badMemo.clinicName, "Клиника DENTE Детство");
+			assert.notEqual(badMemo.clinicName, "DENTE");
 			assert.equal(badMemo.memoText, "");
 		} finally {
 			await withFixtureTenant(ORG_ID, async (tx) => {
@@ -423,6 +429,145 @@ describe("Pediatric API Routes — PostgreSQL 18 & Data Integrity", () => {
 				await tx.delete(generatedDocuments).where(
 					and(eq(generatedDocuments.organizationId, ORG_ID), eq(generatedDocuments.id, badMemoId)),
 				);
+			});
+		}
+	});
+
+	it("9. Resolves clinicName from organizations.name without hardcoded DENTE brand fallback on diploma/memo POST and GET", async () => {
+		const neutralOrgId = fixtureUuid(FIXTURE, 501);
+		const neutralDoctorId = fixtureUuid(FIXTURE, 510);
+		const neutralPatientId = fixtureUuid(FIXTURE, 520);
+		const neutralOrgName = "Детская стоматология Улыбка";
+		const badDipId = "01950000-0000-7000-8000-0000000005d1";
+		const badMemoId = "01950000-0000-7000-8000-0000000005d2";
+		const neutralToken = signToken(
+			{ userId: neutralDoctorId, organizationId: neutralOrgId, role: "doctor" },
+			authTokenSecret(),
+			3600,
+		);
+
+		try {
+			await withFixtureTenant(neutralOrgId, async (tx) => {
+				await tx.delete(generatedDocuments).where(eq(generatedDocuments.organizationId, neutralOrgId));
+				await tx.delete(idempotencyKeys).where(eq(idempotencyKeys.clinicId, neutralOrgId));
+				await tx.delete(patients).where(eq(patients.organizationId, neutralOrgId));
+				await tx.delete(users).where(eq(users.organizationId, neutralOrgId));
+				await tx.delete(organizations).where(eq(organizations.id, neutralOrgId));
+
+				await tx.insert(organizations).values({
+					id: neutralOrgId,
+					name: neutralOrgName,
+					email: "smile-kids@test.local",
+				});
+				await tx.insert(users).values({
+					id: neutralDoctorId,
+					organizationId: neutralOrgId,
+					email: "doc-smile@test.local",
+					fullName: "Орлова И.В.",
+					role: "doctor",
+					isActive: true,
+				});
+				await tx.insert(patients).values({
+					id: neutralPatientId,
+					organizationId: neutralOrgId,
+					fullName: "Волкова Алиса",
+					birthDate: "2019-01-15",
+				});
+				await tx.insert(generatedDocuments).values([
+					{
+						id: badDipId,
+						organizationId: neutralOrgId,
+						patientId: neutralPatientId,
+						kind: "bravery_diploma",
+						status: "issued",
+						title: "Диплом за храбрость",
+						payloadJson: JSON.stringify({ patientName: "Волкова Алиса" }),
+					},
+					{
+						id: badMemoId,
+						organizationId: neutralOrgId,
+						patientId: neutralPatientId,
+						kind: "parent_memo",
+						status: "issued",
+						title: "Памятка родителям",
+						payloadJson: "{broken",
+					},
+				]);
+			});
+
+			const dipPost = await app.inject({
+				method: "POST",
+				url: `/api/patients/${neutralPatientId}/pediatric/bravery-diploma`,
+				headers: {
+					"x-dente-staff-token": neutralToken,
+					"idempotency-key": "01950000-0000-7000-8000-000000000501",
+				},
+				payload: { awardReasonRu: "За спокойный осмотр" },
+			});
+			assert.equal(dipPost.statusCode, 201);
+			assert.equal(JSON.parse(dipPost.body).diploma.clinicName, neutralOrgName);
+
+			const memoPost = await app.inject({
+				method: "POST",
+				url: `/api/patients/${neutralPatientId}/pediatric/parent-memo`,
+				headers: {
+					"x-dente-staff-token": neutralToken,
+					"idempotency-key": "01950000-0000-7000-8000-000000000502",
+				},
+				payload: { memoText: "Полоскать тёплой водой после еды", clinicName: "   " },
+			});
+			assert.equal(memoPost.statusCode, 201);
+			assert.equal(JSON.parse(memoPost.body).memo.clinicName, neutralOrgName);
+
+			const dipGet = await app.inject({
+				method: "GET",
+				url: `/api/patients/${neutralPatientId}/pediatric/bravery-diploma`,
+				headers: { "x-dente-staff-token": neutralToken },
+			});
+			assert.equal(dipGet.statusCode, 200);
+			const legacyDip = JSON.parse(dipGet.body).diplomas.find((d: { id: string }) => d.id === badDipId);
+			assert.ok(legacyDip);
+			assert.equal(legacyDip.clinicName, neutralOrgName);
+
+			const memoGet = await app.inject({
+				method: "GET",
+				url: `/api/patients/${neutralPatientId}/pediatric/parent-memo`,
+				headers: { "x-dente-staff-token": neutralToken },
+			});
+			assert.equal(memoGet.statusCode, 200);
+			const legacyMemo = JSON.parse(memoGet.body).memos.find((m: { id: string }) => m.id === badMemoId);
+			assert.ok(legacyMemo);
+			assert.equal(legacyMemo.clinicName, neutralOrgName);
+
+			// Empty organizations.name yields "" instead of hardcoded "DENTE"
+			await withFixtureTenant(neutralOrgId, async (tx) => {
+				await tx.update(organizations).set({ name: "" }).where(eq(organizations.id, neutralOrgId));
+			});
+			const emptyOrgDipPost = await app.inject({
+				method: "POST",
+				url: `/api/patients/${neutralPatientId}/pediatric/bravery-diploma`,
+				headers: {
+					"x-dente-staff-token": neutralToken,
+					"idempotency-key": "01950000-0000-7000-8000-000000000503",
+				},
+				payload: { awardReasonRu: "За храбрость" },
+			});
+			assert.equal(emptyOrgDipPost.statusCode, 201);
+			assert.equal(JSON.parse(emptyOrgDipPost.body).diploma.clinicName, "");
+			const emptyOrgDipGet = await app.inject({
+				method: "GET",
+				url: `/api/patients/${neutralPatientId}/pediatric/bravery-diploma`,
+				headers: { "x-dente-staff-token": neutralToken },
+			});
+			const emptyOrgLegacyDip = JSON.parse(emptyOrgDipGet.body).diplomas.find((d: { id: string }) => d.id === badDipId);
+			assert.equal(emptyOrgLegacyDip.clinicName, "");
+		} finally {
+			await withFixtureTenant(neutralOrgId, async (tx) => {
+				await tx.delete(generatedDocuments).where(eq(generatedDocuments.organizationId, neutralOrgId));
+				await tx.delete(idempotencyKeys).where(eq(idempotencyKeys.clinicId, neutralOrgId));
+				await tx.delete(patients).where(eq(patients.organizationId, neutralOrgId));
+				await tx.delete(users).where(eq(users.organizationId, neutralOrgId));
+				await tx.delete(organizations).where(eq(organizations.id, neutralOrgId));
 			});
 		}
 	});

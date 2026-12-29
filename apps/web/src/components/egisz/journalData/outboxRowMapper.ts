@@ -344,9 +344,9 @@ export function mapOutboxRowToRemdRecord(raw: unknown, clinicFallback?: unknown)
 			polisOms: rawPatient.polisOms ? String(rawPatient.polisOms) : undefined,
 		},
 		doctor: {
-			id: String(rawDoctor.id || item.doctorId || "doctor"), fullName: doctorName,
+			id: String(rawDoctor.id || item.doctorId || ""), fullName: doctorName,
 			snils: String(rawDoctor.snils || item.doctorSnils || ""), position: String(rawDoctor.position || item.doctorRole || ""),
-			specialty: String(rawDoctor.specialty || "Стоматология терапевтическая"),
+			specialty: String(rawDoctor.specialty || ""),
 		},
 		clinic: {
 			name: String(rawClinic.name || clinicObj.clinicName || ""),

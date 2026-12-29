@@ -123,8 +123,10 @@ describe("6G Zero Phantom Actors: EGISZ CDA / REMD / FNS", () => {
 			moSignaturePkcs7: "SIG_BASE64",
 		});
 		assert.equal(emptyRecord.patient.fullName, "");
+		assert.equal(emptyRecord.doctor.id, "");
 		assert.equal(emptyRecord.doctor.fullName, "");
 		assert.equal(emptyRecord.doctor.position, "");
+		assert.equal(emptyRecord.doctor.specialty, "");
 		assert.equal(emptyRecord.moSignature?.certificateSubject, "");
 
 		const emptyRowHtml = renderToStaticMarkup(
@@ -144,15 +146,19 @@ describe("6G Zero Phantom Actors: EGISZ CDA / REMD / FNS", () => {
 				id: "outbox-2",
 				status: "signed",
 				patientFullName: "Волкова Ирина Сергеевна",
+				doctorId: "doc-real-42",
 				doctorFullName: "Орлов Денис Игоревич",
 				doctorRole: "Стоматолог-терапевт",
+				doctor: { specialty: "Стоматология хирургическая" },
 				moSignaturePkcs7: "SIG_BASE64",
 			},
 			{ clinicName: "ООО «Северная Стоматология»" },
 		);
 		assert.equal(populated.patient.fullName, "Волкова Ирина Сергеевна");
+		assert.equal(populated.doctor.id, "doc-real-42");
 		assert.equal(populated.doctor.fullName, "Орлов Денис Игоревич");
 		assert.equal(populated.doctor.position, "Стоматолог-терапевт");
+		assert.equal(populated.doctor.specialty, "Стоматология хирургическая");
 		assert.equal(populated.moSignature?.certificateSubject, "ООО «Северная Стоматология»");
 
 		const populatedRowHtml = renderToStaticMarkup(
