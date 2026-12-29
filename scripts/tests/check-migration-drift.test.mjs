@@ -46,9 +46,114 @@ test("Migration Drift Guard: Production codebase has 100% bilateral schema-DDL p
 	assert.equal(result.missingEnumValues.length, 0);
 	assert.equal(result.extraTables.length, 0);
 	assert.equal(result.extraEnums.length, 0);
+	assert.equal(result.missingPrimaryKeys.length, 0);
+	assert.equal(result.missingUniqueConstraints.length, 0);
+	assert.equal(result.missingOnConflictTargets.length, 0);
+	assert.equal(result.legacyMissingPrimaryKeys.length, 17);
+	assert.equal(result.legacyMissingUniqueConstraints.length, 4);
 	assert.ok(result.schemaTables.size >= 210, "Expected at least 210 tables");
 	assert.ok(result.totalCheckedColumns >= 2830, "Expected at least 2830 columns");
 	assert.ok(result.schemaEnums.size >= 40, "Expected at least 40 enums");
+});
+
+test("Migration Drift Guard: catches NEW table without PK, missing UNIQUE, and unbacked ON CONFLICT target while skipping partitions", () => {
+	const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "dente-drift-pk-uq-"));
+	const schemaDir = path.join(tmpRoot, "schema");
+	const migrationsDir = path.join(tmpRoot, "drizzle");
+	const srcDir = path.join(tmpRoot, "src");
+	fs.mkdirSync(schemaDir, { recursive: true });
+	fs.mkdirSync(migrationsDir, { recursive: true });
+	fs.mkdirSync(srcDir, { recursive: true });
+
+	try {
+		fs.writeFileSync(
+			path.join(schemaDir, "tables.ts"),
+			`
+			import { pgTable, uuid, text, timestamp, unique } from "drizzle-orm/pg-core";
+			export const goodRows = pgTable("good_rows", {
+				id: uuid("id").primaryKey(),
+				createdAt: timestamp("created_at").notNull(),
+			});
+			export const noPkRows = pgTable("no_pk_rows", {
+				id: uuid("id").primaryKey(),
+				code: text("code").notNull(),
+			}, (t) => ({
+				codeUnique: unique("no_pk_rows_code_unique").on(t.code),
+			}));
+			export const legacyRows = pgTable("legacy_rows", {
+				id: uuid("id").primaryKey(),
+			});
+			`,
+		);
+		fs.writeFileSync(
+			path.join(migrationsDir, "0000_init.sql"),
+			`
+			CREATE TABLE "good_rows" (
+				"id" uuid PRIMARY KEY,
+				"created_at" timestamptz NOT NULL
+			) PARTITION BY RANGE (created_at);
+			CREATE TABLE "good_rows_y2026q1" PARTITION OF "good_rows" FOR VALUES FROM ('2026-01-01') TO ('2026-04-01');
+			CREATE TABLE "no_pk_rows" (
+				"id" uuid NOT NULL,
+				"code" text NOT NULL
+			);
+			CREATE TABLE "legacy_rows" (
+				"id" uuid NOT NULL
+			);
+			`,
+		);
+		fs.writeFileSync(
+			path.join(srcDir, "repo.ts"),
+			`
+			import { pgTable, uuid, text } from "drizzle-orm/pg-core";
+			export const noPkRows = pgTable("no_pk_rows", { id: uuid("id"), code: text("code") });
+			export async function upsert(db: { insert: (t: unknown) => { values: (v: unknown) => { onConflictDoNothing: (o: unknown) => Promise<void> } } }) {
+				await db.insert(noPkRows).values({ id: "1", code: "A" }).onConflictDoNothing({ target: [noPkRows.code] });
+			}
+			`,
+		);
+
+		const dirty = checkMigrationDrift({
+			schemaDir,
+			migrationsDir,
+			sourceDir: srcDir,
+			knownLegacyMissingPk: new Set(["legacy_rows"]),
+			knownLegacyMissingUnique: new Set(),
+		});
+		assert.equal(dirty.hasDrift, true);
+		assert.deepEqual(dirty.missingPrimaryKeys, ["no_pk_rows"]);
+		assert.deepEqual(dirty.legacyMissingPrimaryKeys, ["legacy_rows"]);
+		assert.deepEqual(dirty.missingUniqueConstraints, ["no_pk_rows:no_pk_rows_code_unique"]);
+		assert.equal(dirty.missingOnConflictTargets.length, 1);
+		assert.ok(dirty.missingOnConflictTargets[0]?.startsWith("no_pk_rows(code)"));
+
+		// Partitions must never trigger a false-positive missing PK
+		assert.equal(dirty.missingPrimaryKeys.includes("good_rows_y2026q1"), false);
+		assert.equal(dirty.missingPrimaryKeys.includes("good_rows"), false);
+
+		// Adding PK + UNIQUE index clears all new drift errors
+		fs.writeFileSync(
+			path.join(migrationsDir, "0001_fix_constraints.sql"),
+			`
+			ALTER TABLE "no_pk_rows" ADD CONSTRAINT "no_pk_rows_pkey" PRIMARY KEY ("id");
+			CREATE UNIQUE INDEX "no_pk_rows_code_idx" ON "no_pk_rows" USING btree ("code");
+			`,
+		);
+
+		const clean = checkMigrationDrift({
+			schemaDir,
+			migrationsDir,
+			sourceDir: srcDir,
+			knownLegacyMissingPk: new Set(["legacy_rows"]),
+			knownLegacyMissingUnique: new Set(),
+		});
+		assert.equal(clean.hasDrift, false);
+		assert.deepEqual(clean.missingPrimaryKeys, []);
+		assert.deepEqual(clean.missingUniqueConstraints, []);
+		assert.deepEqual(clean.missingOnConflictTargets, []);
+	} finally {
+		fs.rmSync(tmpRoot, { recursive: true, force: true });
+	}
 });
 
 test("Migration Drift Guard: detects extra DDL tables/enums and tracks DROP TABLE / DROP TYPE / PARTITION OF", () => {

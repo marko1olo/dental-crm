@@ -23,6 +23,245 @@ export const DEFAULT_SCHEMA_DIR = path.join(REPO_ROOT, "apps/api/src/db/schema")
 export const DEFAULT_MIGRATIONS_DIR = path.join(REPO_ROOT, "apps/api/drizzle");
 export const DEFAULT_SOURCE_DIR = path.join(REPO_ROOT, "apps/api/src");
 
+/**
+ * Legacy tables from 0000_canonical_baseline.sql that currently lack a PRIMARY KEY
+ * pending DDL migration 0365. Any 18th table missing a PK causes an immediate EXIT 1.
+ */
+export const KNOWN_LEGACY_MISSING_PK_TABLES = new Set([
+	"autoclave_daily_tests",
+	"bonus_transactions",
+	"egisz_audit_logs",
+	"egisz_outbox",
+	"electronic_prescription_items",
+	"electronic_prescriptions",
+	"implant_catalog_items",
+	"implant_isq_measurements",
+	"lab_items",
+	"lab_order_events",
+	"mdlp_items",
+	"patient_bonus_balances",
+	"patient_drug_allergies",
+	"patient_implant_installations",
+	"patient_referral_codes",
+	"patient_referrals",
+	"referral_campaigns",
+]);
+
+/**
+ * Legacy named UNIQUE constraints from 0000_canonical_baseline.sql currently absent
+ * in DDL pending migration 0365. Any NEW missing UNIQUE (or missing ON CONFLICT target)
+ * causes an immediate EXIT 1.
+ */
+export const KNOWN_LEGACY_MISSING_UNIQUE_CONSTRAINTS = new Set([
+	"egisz_audit_logs:egisz_audit_logs_org_hash_unique",
+	"egisz_audit_logs:egisz_audit_logs_org_seq_unique",
+	"egisz_outbox:egisz_outbox_org_dedupe_unique",
+	"electronic_prescriptions:prescriptions_org_number_unique",
+]);
+
+function normalizeIdent(raw) {
+	return raw.trim().replace(/^"?public"?\./i, "").replace(/"/g, "").toLowerCase();
+}
+
+function normalizeColExpr(raw) {
+	return raw
+		.replace(/\bCOLLATE\s+"?[a-zA-Z0-9_.-]+"?/gi, "")
+		.replace(/\bNULLS\s+(?:FIRST|LAST)\b/gi, "")
+		.replace(/\b(?:ASC|DESC)\b/gi, "")
+		.replace(/COALESCE\s*\(\s*"?([a-zA-Z0-9_]+)"?\s*,\s*[^)]+\)/gi, "$1")
+		.replace(/^"?public"?\./i, "")
+		.replace(/"/g, "")
+		.trim()
+		.toLowerCase();
+}
+
+function normalizeColList(raw) {
+	const parts = [];
+	let depth = 0;
+	let cur = "";
+	for (const ch of raw) {
+		if (ch === "(") depth++;
+		else if (ch === ")") depth--;
+		else if (ch === "," && depth === 0) {
+			parts.push(cur);
+			cur = "";
+			continue;
+		}
+		cur += ch;
+	}
+	if (cur.trim()) parts.push(cur);
+	return parts.map(normalizeColExpr).filter(Boolean).join(",");
+}
+
+function addSetValue(map, key, value) {
+	let set = map.get(key);
+	if (!set) {
+		set = new Set();
+		map.set(key, set);
+	}
+	set.add(value);
+}
+
+function parseDdlConstraintsFromTableBody(
+	tableName,
+	body,
+	ddlPkTables,
+	ddlPkCols,
+	ddlUniqueNames,
+	ddlUniqueCols,
+) {
+	let depth = 0;
+	let current = "";
+	const parts = [];
+	for (const char of body) {
+		if (char === "(") depth++;
+		else if (char === ")") depth--;
+		else if (char === "," && depth === 0) {
+			parts.push(current);
+			current = "";
+			continue;
+		}
+		current += char;
+	}
+	if (current.trim()) parts.push(current);
+
+	for (const part of parts) {
+		const line = part.trim();
+		if (!line) continue;
+		const isTableConstraint = /^(?:constraint\s+"?[a-zA-Z0-9_]+"?\s+)?(primary\s+key|unique|foreign\s+key|check)\b/i.test(line);
+		if (isTableConstraint) {
+			const pkMatch = /\bprimary\s+key\s*\(([^)]+)\)/i.exec(line);
+			if (pkMatch) {
+				ddlPkTables.add(tableName);
+				const pkColList = normalizeColList(pkMatch[1]);
+				if (pkColList) addSetValue(ddlPkCols, tableName, pkColList);
+			} else if (/\bprimary\s+key\b/i.test(line)) {
+				ddlPkTables.add(tableName);
+			}
+			const namedUq = /^(?:constraint\s+"?([a-zA-Z0-9_]+)"?\s+)?unique(?:\s+nulls\s+(?:not\s+)?distinct)?\s*\(([^)]+)\)/i.exec(line);
+			if (namedUq) {
+				if (namedUq[1]) addSetValue(ddlUniqueNames, tableName, namedUq[1].toLowerCase());
+				addSetValue(ddlUniqueCols, tableName, normalizeColList(namedUq[2]));
+			}
+			continue;
+		}
+		const colMatch = /^"?([a-zA-Z0-9_]+)"?\s+/i.exec(line);
+		if (!colMatch) continue;
+		const colName = colMatch[1].toLowerCase();
+		if (/\bprimary\s+key\b/i.test(line)) {
+			ddlPkTables.add(tableName);
+			addSetValue(ddlPkCols, tableName, colName);
+		}
+		if (/\bunique\b/i.test(line)) {
+			addSetValue(ddlUniqueCols, tableName, colName);
+		}
+	}
+}
+
+function parseDrizzleTableConstraints(tableName, colsBody, extraBody, schemaPkTables, schemaUniqueConstraints) {
+	if (/\.primaryKey\s*\(/.test(colsBody) || /\bprimaryKey\s*\(/.test(extraBody)) {
+		schemaPkTables.add(tableName);
+	}
+	const colEntries = [];
+	const colMap = new Map();
+	const colRe = /(\w+)\s*:\s*\w+\s*\(\s*["']([a-zA-Z0-9_]+)["']/g;
+	let cm;
+	while ((cm = colRe.exec(colsBody)) !== null) {
+		colMap.set(cm[1], cm[2].toLowerCase());
+		colEntries.push({ field: cm[1], sqlName: cm[2].toLowerCase(), start: cm.index });
+	}
+	for (let i = 0; i < colEntries.length; i++) {
+		const entry = colEntries[i];
+		const end = i + 1 < colEntries.length ? colEntries[i + 1].start : colsBody.length;
+		const snippet = colsBody.slice(entry.start, end);
+		if (/\.unique\s*\(/.test(snippet)) {
+			addSetValue(schemaUniqueConstraints, tableName, {
+				name: `col:${entry.sqlName}`,
+				cols: entry.sqlName,
+			});
+		}
+	}
+	const namedUqRe = /\b(unique|uniqueIndex)\s*\(\s*["']([a-zA-Z0-9_]+)["']\s*\)(?:\.on\s*\(([^)]+)\))?/g;
+	let um;
+	while ((um = namedUqRe.exec(extraBody)) !== null) {
+		const uqName = um[2].toLowerCase();
+		let cols = "";
+		if (um[3]) {
+			const mapped = [];
+			for (const ref of um[3].matchAll(/\b\w+\.(\w+)\b/g)) {
+				mapped.push(colMap.get(ref[1]) ?? ref[1].toLowerCase());
+			}
+			cols = mapped.join(",");
+		}
+		addSetValue(schemaUniqueConstraints, tableName, {
+			name: uqName,
+			cols,
+		});
+	}
+}
+
+function collectOnConflictTargets(sourceDir) {
+	const targets = [];
+	if (!sourceDir) return targets;
+	const IGNORED_DIRS = new Set(["tests", "__tests__", "__mocks__", "test", "scripts"]);
+	const tableVarMap = new Map();
+	const tsFiles = [];
+	function walk(dir) {
+		for (const entry of readdirSync(dir)) {
+			const full = path.join(dir, entry);
+			const stat = statSync(full);
+			if (stat.isDirectory()) {
+				if (IGNORED_DIRS.has(entry)) continue;
+				walk(full);
+				continue;
+			}
+			if (
+				!entry.endsWith(".ts") ||
+				entry.endsWith(".test.ts") ||
+				entry.endsWith(".spec.ts") ||
+				entry.endsWith(".d.ts")
+			) {
+				continue;
+			}
+			tsFiles.push(full);
+			const content = readFileSync(full, "utf8");
+			for (const tm of content.matchAll(/(?:export\s+)?const\s+(\w+)\s*=\s*pgTable\s*\(\s*["']([a-zA-Z0-9_]+)["']/g)) {
+				tableVarMap.set(tm[1], tm[2].toLowerCase());
+			}
+		}
+	}
+	walk(sourceDir);
+
+	for (const full of tsFiles) {
+		const rel = path.relative(REPO_ROOT, full);
+		const content = stripTsComments(readFileSync(full, "utf8"));
+		// SQL pattern: INSERT INTO <table> ... ON CONFLICT (<cols>)
+		for (const sqlMatch of content.matchAll(/INSERT\s+INTO\s+(?:"?public"?\.)?"?([a-zA-Z0-9_]+)"?[\s\S]{0,600}?ON\s+CONFLICT\s*\(([^)]+)\)/gi)) {
+			const tableName = sqlMatch[1].toLowerCase();
+			const cols = normalizeColList(sqlMatch[2]);
+			if (cols) {
+				targets.push({ tableName, cols, file: rel, kind: "sql" });
+			}
+		}
+		// Drizzle pattern: .insert(tableVar) ... .onConflictDo(Update|Nothing)({ target: ... })
+		const insertRe = /\.insert\s*\(\s*(\w+)\s*\)[\s\S]{0,600}?\.onConflictDo(?:Update|Nothing)\s*\(\s*\{([\s\S]{0,300}?)\}/g;
+		let im;
+		while ((im = insertRe.exec(content)) !== null) {
+			const tableName = tableVarMap.get(im[1]);
+			if (!tableName) continue;
+			const targetMatch = /\btarget\s*:\s*(\[[^\]]+\]|\w+\.\w+)/.exec(im[2]);
+			if (!targetMatch) continue;
+			const rawCols = [...targetMatch[1].matchAll(/\b\w+\.(\w+)\b/g)].map((m) =>
+				m[1].replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`),
+			);
+			if (rawCols.length > 0) {
+				targets.push({ tableName, cols: rawCols.join(","), file: rel, kind: "drizzle" });
+			}
+		}
+	}
+	return targets;
+}
+
 export function stripTsComments(src) {
 	return src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "");
 }
@@ -100,6 +339,8 @@ export function checkMigrationDrift(options = {}) {
 	const schemaFiles = findTsFiles(schemaDir);
 	const schemaTables = new Map();
 	const schemaEnums = new Map();
+	const schemaPkTables = new Set();
+	const schemaUniqueConstraints = new Map();
 
 	for (const file of schemaFiles) {
 		const rawContent = readFileSync(file, "utf8");
@@ -167,6 +408,17 @@ export function checkMigrationDrift(options = {}) {
 				file: path.relative(REPO_ROOT, file),
 				columns,
 			});
+
+			const extraTail = rawContent.slice(idx, idx + 4500);
+			const closeIdx = extraTail.indexOf(");");
+			const extraBody = closeIdx === -1 ? "" : stripTsComments(extraTail.slice(0, closeIdx));
+			parseDrizzleTableConstraints(
+				tableName,
+				cleanBody,
+				extraBody,
+				schemaPkTables,
+				schemaUniqueConstraints,
+			);
 		}
 	}
 
@@ -178,6 +430,10 @@ export function checkMigrationDrift(options = {}) {
 	const ddlTables = new Map();
 	const ddlEnums = new Map();
 	const ddlPartitions = new Set();
+	const ddlPkTables = new Set();
+	const ddlPkCols = new Map();
+	const ddlUniqueNames = new Map();
+	const ddlUniqueCols = new Map();
 
 	for (const mf of migrationFiles) {
 		const raw = readFileSync(path.join(migrationsDir, mf), "utf8");
@@ -243,6 +499,14 @@ export function checkMigrationDrift(options = {}) {
 				cols.set(colName, colType);
 			}
 			ddlTables.set(tableName, cols);
+			parseDdlConstraintsFromTableBody(
+				tableName,
+				body,
+				ddlPkTables,
+				ddlPkCols,
+				ddlUniqueNames,
+				ddlUniqueCols,
+			);
 		}
 
 		// 2.3c DROP TABLE
@@ -256,11 +520,15 @@ export function checkMigrationDrift(options = {}) {
 					const tbl = cleaned.toLowerCase();
 					ddlTables.delete(tbl);
 					ddlPartitions.delete(tbl);
+					ddlPkTables.delete(tbl);
+					ddlPkCols.delete(tbl);
+					ddlUniqueNames.delete(tbl);
+					ddlUniqueCols.delete(tbl);
 				}
 			}
 		}
 
-		// 2.4 ALTER TABLE ... ADD/DROP COLUMN
+		// 2.4 ALTER TABLE ... ADD/DROP COLUMN + ADD PRIMARY KEY / UNIQUE
 		const alterRe =
 			/ALTER\s+TABLE\s+(?:ONLY\s+)?(?:"?public"?\.)?"?([a-zA-Z0-9_]+)"?([\s\S]*?);/gi;
 		let am;
@@ -278,9 +546,35 @@ export function checkMigrationDrift(options = {}) {
 			)) {
 				cols.delete(dropMatch[1].toLowerCase());
 			}
+			const pkAlterMatch = /\bADD\s+(?:CONSTRAINT\s+"?[a-zA-Z0-9_]+"?\s+)?PRIMARY\s+KEY\s*\(([^)]+)\)/i.exec(am[2]);
+			if (pkAlterMatch) {
+				ddlPkTables.add(tableName);
+				const pkColList = normalizeColList(pkAlterMatch[1]);
+				if (pkColList) addSetValue(ddlPkCols, tableName, pkColList);
+			} else if (/\bADD\s+(?:CONSTRAINT\s+"?[a-zA-Z0-9_]+"?\s+)?PRIMARY\s+KEY\b/i.test(am[2])) {
+				ddlPkTables.add(tableName);
+			}
+			for (const uqMatch of am[2].matchAll(
+				/ADD\s+(?:CONSTRAINT\s+"?([a-zA-Z0-9_]+)"?\s+)?UNIQUE(?:\s+NULLS\s+(?:NOT\s+)?DISTINCT)?\s*\(([^)]+)\)/gi,
+			)) {
+				if (uqMatch[1]) addSetValue(ddlUniqueNames, tableName, uqMatch[1].toLowerCase());
+				addSetValue(ddlUniqueCols, tableName, normalizeColList(uqMatch[2]));
+			}
 			if (cols.size > 0) {
 				ddlTables.set(tableName, cols);
 			}
+		}
+
+		// 2.4b CREATE UNIQUE INDEX ... ON <table> [USING <method>] (<cols>) [WHERE ...]
+		const createUniqIdxRe =
+			/CREATE\s+UNIQUE\s+INDEX\s+(?:CONCURRENTLY\s+)?(?:IF\s+NOT\s+EXISTS\s+)?"?([a-zA-Z0-9_]+)"?\s+ON\s+(?:ONLY\s+)?(?:"?public"?\.)?"?([a-zA-Z0-9_]+)"?(?:\s+USING\s+[a-zA-Z0-9_]+)?\s*\(([^)]+)\)/gi;
+		let uim;
+		while ((uim = createUniqIdxRe.exec(sql)) !== null) {
+			const idxName = uim[1].toLowerCase();
+			const tblName = uim[2].toLowerCase();
+			const colList = normalizeColList(uim[3]);
+			addSetValue(ddlUniqueNames, tblName, idxName);
+			if (colList) addSetValue(ddlUniqueCols, tblName, colList);
 		}
 	}
 
@@ -324,6 +618,14 @@ export function checkMigrationDrift(options = {}) {
 						cols.set(colName, colType);
 					}
 					ddlTables.set(tableName, cols);
+					parseDdlConstraintsFromTableBody(
+						tableName,
+						body,
+						ddlPkTables,
+						ddlPkCols,
+						ddlUniqueNames,
+						ddlUniqueCols,
+					);
 				}
 			}
 		}
@@ -397,12 +699,72 @@ export function checkMigrationDrift(options = {}) {
 		}
 	}
 
+	// 4. Проверка PK / UNIQUE (legacy baseline -> warning, любые НОВЫЕ -> жёсткий EXIT 1)
+	const knownLegacyMissingPk = options.knownLegacyMissingPk ?? KNOWN_LEGACY_MISSING_PK_TABLES;
+	const knownLegacyMissingUnique =
+		options.knownLegacyMissingUnique ?? KNOWN_LEGACY_MISSING_UNIQUE_CONSTRAINTS;
+
+	const missingPrimaryKeys = [];
+	const legacyMissingPrimaryKeys = [];
+	for (const tableName of [...ddlTables.keys()].sort()) {
+		if (IGNORED_META_TABLES.has(tableName) || ddlPartitions.has(tableName)) continue;
+		if (ddlPkTables.has(tableName)) continue;
+		if (knownLegacyMissingPk.has(tableName)) {
+			legacyMissingPrimaryKeys.push(tableName);
+		} else {
+			missingPrimaryKeys.push(tableName);
+		}
+	}
+
+	const missingUniqueConstraints = [];
+	const legacyMissingUniqueConstraints = [];
+	for (const [tableName, uqSet] of [...schemaUniqueConstraints.entries()].sort((a, b) =>
+		a[0].localeCompare(b[0]),
+	)) {
+		if (!ddlTables.has(tableName)) continue;
+		const nameSet = ddlUniqueNames.get(tableName) ?? new Set();
+		const colSet = ddlUniqueCols.get(tableName) ?? new Set();
+		for (const uq of uqSet) {
+			const hasByName = !uq.name.startsWith("col:") && nameSet.has(uq.name);
+			const hasByCols = Boolean(uq.cols) && colSet.has(uq.cols);
+			if (hasByName || hasByCols) continue;
+			const key = `${tableName}:${uq.name}`;
+			if (knownLegacyMissingUnique.has(key)) {
+				legacyMissingUniqueConstraints.push(key);
+			} else {
+				missingUniqueConstraints.push(key);
+			}
+		}
+	}
+
+	const missingOnConflictTargets = [];
+	const onConflictTargets = collectOnConflictTargets(sourceDir);
+	for (const target of onConflictTargets) {
+		if (!ddlTables.has(target.tableName)) continue;
+		const colSet = ddlUniqueCols.get(target.tableName) ?? new Set();
+		const pkSet = ddlPkCols.get(target.tableName) ?? new Set();
+		const isPkMatch = pkSet.has(target.cols) || (target.cols === "id" && ddlPkTables.has(target.tableName));
+		const matchesUnique = colSet.has(target.cols);
+		if (isPkMatch || matchesUnique) continue;
+		// Check if covered by any legacy baseline entry for that table
+		const coveredByLegacy =
+			(target.cols === "id" && knownLegacyMissingPk.has(target.tableName)) ||
+			[...knownLegacyMissingUnique].some((entry) => entry.startsWith(`${target.tableName}:`));
+		if (coveredByLegacy) continue;
+		missingOnConflictTargets.push(
+			`${target.tableName}(${target.cols}) [${target.file}]`,
+		);
+	}
+
 	const hasDrift =
 		missingTables.length > 0 ||
 		missingColumns.length > 0 ||
 		missingEnumValues.length > 0 ||
 		extraTables.length > 0 ||
-		extraEnums.length > 0;
+		extraEnums.length > 0 ||
+		missingPrimaryKeys.length > 0 ||
+		missingUniqueConstraints.length > 0 ||
+		missingOnConflictTargets.length > 0;
 
 	return {
 		schemaFilesCount: schemaFiles.length,
@@ -413,11 +775,17 @@ export function checkMigrationDrift(options = {}) {
 		ddlTables,
 		ddlEnums,
 		ddlPartitions,
+		ddlPkTables,
 		missingTables,
 		missingColumns,
 		missingEnumValues,
 		extraTables,
 		extraEnums,
+		missingPrimaryKeys,
+		legacyMissingPrimaryKeys,
+		missingUniqueConstraints,
+		legacyMissingUniqueConstraints,
+		missingOnConflictTargets,
 		hasDrift,
 	};
 }
@@ -430,13 +798,26 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.a
 	const result = checkMigrationDrift();
 
 	console.log("================================================================================");
-	console.log("  DENTE DENTAL CRM — SQL & MIGRATION DRIFT GUARD (BILATERAL)");
+	console.log("  DENTE DENTAL CRM — SQL & MIGRATION DRIFT GUARD (BILATERAL + PK/UQ)");
 	console.log("================================================================================");
 	console.log(`  Schema sources : ${result.schemaFilesCount} files in apps/api/src/db/schema`);
 	console.log(`  Drizzle schema : ${result.schemaTables.size} tables, ${result.schemaEnums.size} enums, ${result.totalCheckedColumns} columns`);
 	console.log(`  Migrations DDL : ${result.migrationFilesCount} files in apps/api/drizzle`);
-	console.log(`  Parsed DDL     : ${result.ddlTables.size} tables (${result.ddlPartitions.size} partitions), ${result.ddlEnums.size} enums`);
+	console.log(`  Parsed DDL     : ${result.ddlTables.size} tables (${result.ddlPartitions.size} partitions, ${result.ddlPkTables.size} with PK), ${result.ddlEnums.size} enums`);
 	console.log("--------------------------------------------------------------------------------");
+
+	if (result.legacyMissingPrimaryKeys.length > 0 || result.legacyMissingUniqueConstraints.length > 0) {
+		console.warn(
+			`\x1b[33m[WARN — LEGACY BASELINE (pending DDL 0365)]: ${result.legacyMissingPrimaryKeys.length} table(s) without PK, ${result.legacyMissingUniqueConstraints.length} missing UNIQUE constraint(s).\x1b[0m`,
+		);
+		if (result.legacyMissingPrimaryKeys.length > 0) {
+			console.warn(`  Legacy missing PK (${result.legacyMissingPrimaryKeys.length}): ${result.legacyMissingPrimaryKeys.join(", ")}`);
+		}
+		if (result.legacyMissingUniqueConstraints.length > 0) {
+			console.warn(`  Legacy missing UNIQUE (${result.legacyMissingUniqueConstraints.length}): ${result.legacyMissingUniqueConstraints.join(", ")}`);
+		}
+		console.log("--------------------------------------------------------------------------------");
+	}
 
 	if (result.hasDrift) {
 		console.error("\x1b[31m[DRIFT DETECTED: SCHEMA & MIGRATIONS OUT OF SYNC]\x1b[0m\n");
@@ -481,14 +862,38 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.a
 			console.error("");
 		}
 
+		if (result.missingPrimaryKeys.length > 0) {
+			console.error(`  NEW Tables Missing PRIMARY KEY (${result.missingPrimaryKeys.length}):`);
+			for (const t of result.missingPrimaryKeys) {
+				console.error(`    - table "${t}" has no PRIMARY KEY in DDL migrations.`);
+			}
+			console.error("");
+		}
+
+		if (result.missingUniqueConstraints.length > 0) {
+			console.error(`  NEW Missing UNIQUE Constraints (${result.missingUniqueConstraints.length}):`);
+			for (const uq of result.missingUniqueConstraints) {
+				console.error(`    - "${uq}" is declared in Drizzle schema but missing from DDL migrations.`);
+			}
+			console.error("");
+		}
+
+		if (result.missingOnConflictTargets.length > 0) {
+			console.error(`  Missing UNIQUE/PK Target for ON CONFLICT (${result.missingOnConflictTargets.length}):`);
+			for (const target of result.missingOnConflictTargets) {
+				console.error(`    - ${target}`);
+			}
+			console.error("");
+		}
+
 		printFailureManifesto("MIGRATION_DRIFT", {
-			details: `Двусторонний рассинхрон Drizzle и SQL: ${result.missingTables.length} отсутствующих таблиц, ${result.missingColumns.length} отсутствующих колонок, ${result.missingEnumValues.length} отсутствующих enum значений, ${result.extraTables.length} лишних таблиц в DDL, ${result.extraEnums.length} лишних enum в DDL.`,
+			details: `Двусторонний рассинхрон Drizzle и SQL: ${result.missingTables.length} отсутствующих таблиц, ${result.missingColumns.length} отсутствующих колонок, ${result.missingEnumValues.length} отсутствующих enum значений, ${result.extraTables.length} лишних таблиц в DDL, ${result.extraEnums.length} лишних enum в DDL, ${result.missingPrimaryKeys.length} новых таблиц без PK, ${result.missingUniqueConstraints.length} новых отсутствующих UNIQUE, ${result.missingOnConflictTargets.length} невалидных ON CONFLICT целей.`,
 		});
 		process.exit(1);
 	}
 
-	console.log("\x1b[32m[PARITY CONFIRMED: 100% BILATERAL SYNCHRONIZATION — ZERO DRIFT]\x1b[0m");
-	console.log(`  All ${result.schemaTables.size} Drizzle tables, ${result.totalCheckedColumns} columns, and ${result.schemaEnums.size} enums match physical DDL 1:1 (0 extra tables/enums).`);
+	console.log("\x1b[32m[PARITY CONFIRMED: 100% BILATERAL SYNCHRONIZATION — ZERO NEW DRIFT]\x1b[0m");
+	console.log(`  All ${result.schemaTables.size} Drizzle tables, ${result.totalCheckedColumns} columns, and ${result.schemaEnums.size} enums match physical DDL 1:1 (0 extra tables/enums, 0 new missing PK/UNIQUE/ON CONFLICT targets).`);
 	console.log("================================================================================\n");
 	process.exit(0);
 }
