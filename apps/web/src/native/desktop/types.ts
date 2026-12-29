@@ -282,8 +282,12 @@ export interface DesktopUpdateInfo {
 	updateAvailable: boolean;
 	currentVersion: string;
 	latestVersion?: string | undefined;
+	skippedVersion?: string | undefined;
+	skipVersion?: string | null | undefined;
+	installOnQuit?: boolean | undefined;
 	releaseNotes?: string | undefined;
 	downloadUrl?: string | undefined;
+	errorCode?: string | undefined;
 	error?: string | undefined;
 }
 

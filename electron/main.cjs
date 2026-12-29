@@ -67,6 +67,7 @@ const {
 	triggerOffsiteBackupAndDeltaPush, isMasterOffsiteBackupRole,
 } = require("./src/autoBackupVaultRunner.cjs");
 const { registerIpcHandlers } = require("./src/ipcHandlers.cjs");
+const { collectHttpOrigins } = require("./src/ipcValidation.cjs");
 const {
 	detectLocalLegacyCrms,
 	exportRecoveryKeySheet,
@@ -105,6 +106,8 @@ let branchLeaseDaemon = null;
 let diskSentinel = null;
 let diagnosticJournal = null;
 let lastGraphicsDiagnostics = null;
+let pendingDesktopUpdateVersion = null;
+let deferredUpdateReady = false;
 
 function initializeDesktopPidGuard({ userDataDir, jobGuard = sharedProcessJobGuard, log = logger } = {}) {
 	if (!userDataDir || !jobGuard || typeof jobGuard.cleanupStalePidFiles !== "function") {
@@ -384,20 +387,167 @@ function broadcastToRenderer(channel, payload) {
 	}
 }
 
-const checkForDesktopUpdates = () => lifecycle.checkForDesktopUpdates(app);
-const installDesktopUpdate = () => {
+const checkForDesktopUpdates = async () => {
+	const info = await lifecycle.checkForDesktopUpdates(app);
+	if (info?.updateAvailable && typeof info.latestVersion === "string" && info.latestVersion.trim()) {
+		pendingDesktopUpdateVersion = info.latestVersion.trim();
+	} else if (info && !info.error && !info.updateAvailable) {
+		pendingDesktopUpdateVersion = null;
+		deferredUpdateReady = false;
+	}
+	return info;
+};
+
+const installDesktopUpdate = async (options = {}) => {
 	const userDataDir = getUserDataDir();
+	const prefs = lifecycle.readUpdatePrefs(userDataDir);
 	const secrets = getCachedDesktopSecrets(userDataDir);
 	const localStatus = getLoopbackBaseUrl();
-	return lifecycle.installDesktopUpdate({
+	const effectiveInstallOnQuit =
+		typeof options.installOnQuit === "boolean" ? options.installOnQuit : prefs.installOnQuit;
+	const targetVersion =
+		typeof options.targetVersion === "string" && options.targetVersion.trim()
+			? options.targetVersion.trim()
+			: pendingDesktopUpdateVersion || "next";
+	const result = await lifecycle.installDesktopUpdate({
 		app,
 		userDataDir,
+		targetVersion,
+		installOnQuit: effectiveInstallOnQuit,
 		apiBaseUrl: process.env.DENTE_API_URL || (localStatus ? `${localStatus}` : undefined),
 		authToken: process.env.DENTE_VAULT_AUTH_TOKEN || process.env.DENTE_STAFF_TOKEN || secrets?.vaultServiceToken || "",
 		encryptionKey: secrets?.clinicEncryptionKey || process.env.CLINIC_ENCRYPTION_KEY,
 		pgPassword: secrets?.pgPassword || process.env.DENTE_PG_PASSWORD,
 	});
+	if (result?.success && result.installOnQuit === true) {
+		deferredUpdateReady = true;
+	} else if (result?.success && result.quitAndInstallTriggered === true) {
+		deferredUpdateReady = false;
+		pendingDesktopUpdateVersion = null;
+	}
+	return result;
 };
+
+/**
+ * Idempotent `before-quit` handler that executes a deferred update only when
+ * `installOnQuit` is enabled and a non-skipped update is pending/prepared.
+ * Never shows modal dialogs or UAC prompts on failure and never blocks `app.quit()`.
+ */
+function createBeforeQuitUpdateHandler({
+	appRef = app,
+	getUserDataDirFn = getUserDataDir,
+	readUpdatePrefsFn = lifecycle.readUpdatePrefs,
+	getPendingUpdateVersionFn = () => pendingDesktopUpdateVersion,
+	isDeferredUpdateReadyFn = () => deferredUpdateReady,
+	installNowFn = (targetVersion) => installDesktopUpdate({ installOnQuit: false, targetVersion }),
+	onFinalizeQuitFn = () => {},
+	recordJournalFn = recordJournalEvent,
+	log = logger,
+} = {}) {
+	let installAttempted = false;
+	let finalized = false;
+
+	const finalizeOnce = () => {
+		if (finalized) return;
+		finalized = true;
+		onFinalizeQuitFn();
+	};
+
+	return (event) => {
+		if (installAttempted) {
+			finalizeOnce();
+			return { action: "finalize_after_attempt" };
+		}
+
+		let prefs = { skipVersion: null, installOnQuit: false };
+		try {
+			const userDataDir = typeof getUserDataDirFn === "function" ? getUserDataDirFn() : null;
+			if (userDataDir && typeof readUpdatePrefsFn === "function") {
+				const loaded = readUpdatePrefsFn(userDataDir);
+				if (loaded && typeof loaded === "object") {
+					prefs = {
+						skipVersion: typeof loaded.skipVersion === "string" ? loaded.skipVersion : null,
+						installOnQuit: loaded.installOnQuit === true,
+					};
+				}
+			}
+		} catch (err) {
+			log.warn("Failed to read update prefs during before-quit; proceeding with normal quit", {
+				error: err instanceof Error ? err.message : String(err),
+			});
+			finalizeOnce();
+			return { action: "normal_quit_prefs_error" };
+		}
+
+		const pendingVersion = typeof getPendingUpdateVersionFn === "function" ? getPendingUpdateVersionFn() : null;
+		const deferredReady = typeof isDeferredUpdateReadyFn === "function" ? Boolean(isDeferredUpdateReadyFn()) : false;
+		if (!prefs.installOnQuit || (!pendingVersion && !deferredReady)) {
+			finalizeOnce();
+			return { action: "normal_quit" };
+		}
+
+		if (pendingVersion && prefs.skipVersion && prefs.skipVersion === pendingVersion) {
+			log.info("Skipping deferred update on quit because version is skipped", {
+				version: pendingVersion,
+			});
+			finalizeOnce();
+			return { action: "normal_quit_skipped_version" };
+		}
+
+		installAttempted = true;
+		if (event && typeof event.preventDefault === "function") {
+			event.preventDefault();
+		}
+		const targetVersion = pendingVersion || "next";
+		recordJournalFn(
+			"update",
+			"Запуск отложенной установки обновления при закрытии программы",
+			{ targetVersion },
+			{ sync: true },
+		);
+
+		const promise = Promise.resolve()
+			.then(() => installNowFn(targetVersion))
+			.then((res) => {
+				const quitAndInstallTriggered = Boolean(res?.quitAndInstallTriggered);
+				if (!res?.success) {
+					log.warn("Deferred update on quit did not complete; exiting normally", {
+						stage: res?.stage || null,
+						errorCode: res?.errorCode || null,
+						error: res?.error || null,
+					});
+					recordJournalFn(
+						"update",
+						"Отложенная установка обновления при выходе пропущена",
+						{ stage: res?.stage || null, errorCode: res?.errorCode || null },
+						{ sync: true },
+					);
+				}
+				return { result: res, quitAndInstallTriggered };
+			})
+			.catch((err) => {
+				log.warn("Deferred update on quit threw unexpectedly; exiting normally", {
+					error: err instanceof Error ? err.message : String(err),
+				});
+				recordJournalFn(
+					"update",
+					"Ошибка отложенной установки обновления при выходе",
+					{ error: err instanceof Error ? err.message : String(err) },
+					{ sync: true },
+				);
+				return { result: { success: false, stage: "before_quit_exception" }, quitAndInstallTriggered: false };
+			})
+			.then(({ result, quitAndInstallTriggered }) => {
+				finalizeOnce();
+				if (!quitAndInstallTriggered && appRef && typeof appRef.quit === "function") {
+					appRef.quit();
+				}
+				return result;
+			});
+
+		return { action: "deferred_install_started", promise };
+	};
+}
 const toggleFullScreen = (flag) => lifecycle.toggleFullScreen(mainWindow, flag);
 const toggleKioskMode = (flag) => lifecycle.toggleKioskMode(mainWindow, flag);
 const getWindowState = () => lifecycle.getWindowState(mainWindow);
@@ -467,7 +617,7 @@ function buildStartupSplashDataUrl(initialProgress) {
 </style></head><body><div class="card"><div class="brand">DENTE</div><div id="msg" class="msg">${msg}</div><div id="slow" class="slow">${slowMsg}</div><div class="track"><div id="bar" class="bar"></div></div></div><script>
 (function(){var msgEl=document.getElementById("msg"),slowEl=document.getElementById("slow"),barEl=document.getElementById("bar");
 function apply(p){if(!p||typeof p!=="object")return;if(typeof p.message==="string"&&p.message)msgEl.textContent=p.message;if(typeof p.slowFirstLaunchNotice==="string"&&p.slowFirstLaunchNotice){slowEl.textContent=p.slowFirstLaunchNotice;slowEl.style.display="block";}else if(p.slowFirstLaunchNotice===null){slowEl.textContent="";slowEl.style.display="none";}if(typeof p.progress==="number"&&isFinite(p.progress))barEl.style.width=Math.max(0,Math.min(100,Math.round(p.progress)))+"%";}
-var api=window.denteDesktop;if(api){if(typeof api.onStartupProgress==="function")api.onStartupProgress(apply);if(typeof api.getStartupProgress==="function")api.getStartupProgress().then(apply).catch(function(err){if(window.console&&typeof window.console.warn==="function")window.console.warn("[splash] progress unavailable:",err);});}})();
+var api=window.denteDesktopNative;if(api){if(typeof api.onStartupProgress==="function")api.onStartupProgress(apply);if(typeof api.getStartupProgress==="function")api.getStartupProgress().then(apply).catch(function(err){if(window.console&&typeof window.console.warn==="function")window.console.warn("[splash] progress unavailable:",err);});}})();
 </script></body></html>`;
 	return `data:text/html;charset=utf-8,${encodeURIComponent(html)}`;
 }
@@ -483,22 +633,7 @@ function isImmutableAssetUrl(rawUrl) {
 }
 
 function getAllowedAppOrigins(extraOrigins = []) {
-	const origins = new Set();
-	const candidates = [getLoopbackBaseUrl(), process.env.DENTE_WEB_URL, ...extraOrigins];
-	for (const candidate of candidates) {
-		if (!candidate || typeof candidate !== "string") continue;
-		try {
-			const parsed = new URL(candidate);
-			if (parsed.protocol === "http:" || parsed.protocol === "https:") {
-				origins.add(parsed.origin);
-			}
-		} catch (err) {
-			logger.debug("Ignored malformed app origin candidate", {
-				error: err instanceof Error ? err.message : String(err),
-			});
-		}
-	}
-	return origins;
+	return collectHttpOrigins([getLoopbackBaseUrl(), process.env.DENTE_WEB_URL, ...extraOrigins]);
 }
 
 function isAppOriginUrl(rawUrl, allowedOrigins) {
@@ -508,6 +643,7 @@ function isAppOriginUrl(rawUrl, allowedOrigins) {
 	try {
 		const parsed = new URL(rawUrl);
 		if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return false;
+		if (parsed.username || parsed.password) return false;
 		return allowedOrigins.has(parsed.origin);
 	} catch (err) {
 		logger.debug("Ignored non-parseable URL in header isolation check", {
@@ -875,15 +1011,21 @@ if (app && app.whenReady) {
 			branchLeaseDaemon = handles.branchLeaseDaemon;
 		};
 
-		app.on("before-quit", () => {
-			recordJournalEvent("lifecycle", "Завершение работы приложения", undefined, { sync: true });
-			stopAllBackgroundHandles();
-			void cleanupStaleCtTempDirs({ includeActiveClosed: true }).catch((err) => {
-				logger.debug("CT temp dir cleanup on quit skipped", {
-					error: err instanceof Error ? err.message : String(err),
+		const beforeQuitUpdateHandler = createBeforeQuitUpdateHandler({
+			onFinalizeQuitFn: () => {
+				recordJournalEvent("lifecycle", "Завершение работы приложения", undefined, { sync: true });
+				stopAllBackgroundHandles();
+				void cleanupStaleCtTempDirs({ includeActiveClosed: true }).catch((err) => {
+					logger.debug("CT temp dir cleanup on quit skipped", {
+						error: err instanceof Error ? err.message : String(err),
+					});
 				});
-			});
-			if (diagnosticJournal) diagnosticJournal.dispose();
+				if (diagnosticJournal) diagnosticJournal.dispose();
+			},
+		});
+
+		app.on("before-quit", (event) => {
+			beforeQuitUpdateHandler(event);
 		});
 
 		app.on("window-all-closed", async () => {
@@ -928,6 +1070,7 @@ module.exports = {
 	getLoopbackBaseUrl,
 	checkForDesktopUpdates,
 	installDesktopUpdate,
+	createBeforeQuitUpdateHandler,
 	setupAutoHardwareWatchers,
 	handleProtocolUrl,
 	DENTAL_HARDWARE_PRESETS,

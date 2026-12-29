@@ -334,6 +334,7 @@ async function checkForDesktopUpdates(app, options = {}) {
 		const autoUpdater = resolveAutoUpdater(options.autoUpdater);
 		if (autoUpdater) {
 			autoUpdater.autoDownload = true;
+			autoUpdater.autoInstallOnAppQuit = false;
 			const updateCheck = await autoUpdater.checkForUpdates();
 			const latestVersion = updateCheck?.updateInfo?.version || currentVersion;
 			const hasUpdate = Boolean(updateCheck?.updateInfo && updateCheck.updateInfo.version !== currentVersion);
@@ -666,6 +667,7 @@ async function installDesktopUpdate(options = {}) {
 			autoUpdater.quitAndInstall(false, true);
 			return {
 				success: true,
+				quitAndInstallTriggered: true,
 				flagPath,
 				backupFilePath: backupResult.filePath || null,
 				pgDataSnapshotDir,
@@ -675,6 +677,7 @@ async function installDesktopUpdate(options = {}) {
 
 		return {
 			success: true,
+			quitAndInstallTriggered: false,
 			flagPath,
 			backupFilePath: backupResult.filePath || null,
 			pgDataSnapshotDir,

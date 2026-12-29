@@ -4,6 +4,8 @@ import Module, { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
+import vm from "node:vm";
+import desktopMain from "../main.cjs";
 import { registerIpcHandlers } from "../src/ipcHandlers.cjs";
 import {
 	IPC_UNTRUSTED_SENDER_CODE,
@@ -406,5 +408,367 @@ test("updater prefs IPC fails closed when userDataDir is unavailable", async () 
 		}
 	} finally {
 		fs.rmSync(tmpDir, { recursive: true, force: true });
+	}
+});
+
+test("checkForDesktopUpdates disables autoInstallOnAppQuit and installDesktopUpdate reports quitAndInstallTriggered", async () => {
+	const tmpDir = makeTmpDir("dente-upd-autoquit-");
+	try {
+		const fakeApp = { getVersion: () => "2.4.0", getPath: () => tmpDir };
+		const fakeUpdater = {
+			autoDownload: false,
+			autoInstallOnAppQuit: true,
+			checkForUpdates: async () => ({ updateInfo: { version: "2.5.0", releaseNotes: "ok" } }),
+		};
+		const info = await updater.checkForDesktopUpdates(fakeApp, {
+			userDataDir: tmpDir,
+			autoUpdater: fakeUpdater,
+		});
+		assert.equal(info.updateAvailable, true);
+		assert.equal(fakeUpdater.autoDownload, true);
+		assert.equal(fakeUpdater.autoInstallOnAppQuit, false);
+
+		const withQuit = await updater.installDesktopUpdate({
+			userDataDir: tmpDir,
+			currentVersion: "2.4.0",
+			targetVersion: "2.5.0",
+			runPreUpdateBackup: async () => ({ success: true, mode: "online", filePath: path.join(tmpDir, "b.dt2") }),
+			stopManagedServices: async () => {},
+			autoUpdater: { quitAndInstall: () => {} },
+		});
+		assert.equal(withQuit.success, true);
+		assert.equal(withQuit.quitAndInstallTriggered, true);
+
+		const withoutUpdater = await updater.installDesktopUpdate({
+			userDataDir: tmpDir,
+			currentVersion: "2.4.0",
+			targetVersion: "2.5.0",
+			runPreUpdateBackup: async () => ({ success: true, mode: "online", filePath: path.join(tmpDir, "b.dt2") }),
+			stopManagedServices: async () => {},
+			autoUpdater: null,
+		});
+		assert.equal(withoutUpdater.success, true);
+		assert.equal(withoutUpdater.quitAndInstallTriggered, false);
+	} finally {
+		fs.rmSync(tmpDir, { recursive: true, force: true });
+	}
+});
+
+test("electron/main.cjs installDesktopUpdate forwards persisted installOnQuit and createBeforeQuitUpdateHandler handles all quit branches", async () => {
+	const tmpDir = makeTmpDir("dente-main-quit-upd-");
+	const origUserDataEnv = process.env.DENTE_USER_DATA_DIR;
+	const origInstall = updater.installDesktopUpdate;
+	const origCheck = updater.checkForDesktopUpdates;
+	process.env.DENTE_USER_DATA_DIR = tmpDir;
+
+	try {
+		updater.setInstallUpdateOnQuit(tmpDir, true);
+		const capturedInstallArgs = [];
+		updater.installDesktopUpdate = async (opts) => {
+			capturedInstallArgs.push(opts);
+			return {
+				success: true,
+				installOnQuit: opts.installOnQuit,
+				quitAndInstallTriggered: opts.installOnQuit !== true,
+			};
+		};
+		updater.checkForDesktopUpdates = async () => ({
+			updateAvailable: true,
+			currentVersion: "2.4.0",
+			latestVersion: "2.6.0",
+		});
+
+		const mainPath = require.resolve("../main.cjs");
+		delete require.cache[mainPath];
+		const mainMod = require(mainPath);
+
+		const checkRes = await mainMod.checkForDesktopUpdates();
+		assert.equal(checkRes.updateAvailable, true);
+
+		const ipcInstallRes = await mainMod.installDesktopUpdate();
+		assert.equal(ipcInstallRes.success, true);
+		assert.equal(capturedInstallArgs.length, 1);
+		assert.equal(capturedInstallArgs[0].installOnQuit, true);
+		assert.equal(capturedInstallArgs[0].targetVersion, "2.6.0");
+
+		// Explicit false override bypasses persisted installOnQuit
+		await mainMod.installDesktopUpdate({ installOnQuit: false, targetVersion: "2.6.0" });
+		assert.equal(capturedInstallArgs[1].installOnQuit, false);
+
+		// 1. installOnQuit=false -> normal quit, zero preventDefault, zero install calls
+		{
+			let prevented = 0;
+			let finalized = 0;
+			let installed = 0;
+			const handler = mainMod.createBeforeQuitUpdateHandler({
+				appRef: { quit: () => {} },
+				getUserDataDirFn: () => tmpDir,
+				readUpdatePrefsFn: () => ({ skipVersion: null, installOnQuit: false }),
+				getPendingUpdateVersionFn: () => "2.6.0",
+				isDeferredUpdateReadyFn: () => true,
+				installNowFn: async () => { installed += 1; return { success: true }; },
+				onFinalizeQuitFn: () => { finalized += 1; },
+			});
+			const res = handler({ preventDefault: () => { prevented += 1; } });
+			assert.equal(res.action, "normal_quit");
+			assert.equal(prevented, 0);
+			assert.equal(finalized, 1);
+			assert.equal(installed, 0);
+		}
+
+		// 2. installOnQuit=true, NO pending/deferred update -> normal quit, zero delay
+		{
+			let prevented = 0;
+			let finalized = 0;
+			let installed = 0;
+			const handler = mainMod.createBeforeQuitUpdateHandler({
+				appRef: { quit: () => {} },
+				getUserDataDirFn: () => tmpDir,
+				readUpdatePrefsFn: () => ({ skipVersion: null, installOnQuit: true }),
+				getPendingUpdateVersionFn: () => null,
+				isDeferredUpdateReadyFn: () => false,
+				installNowFn: async () => { installed += 1; return { success: true }; },
+				onFinalizeQuitFn: () => { finalized += 1; },
+			});
+			const res = handler({ preventDefault: () => { prevented += 1; } });
+			assert.equal(res.action, "normal_quit");
+			assert.equal(prevented, 0);
+			assert.equal(finalized, 1);
+			assert.equal(installed, 0);
+		}
+
+		// 3. installOnQuit=true, pending matches skipVersion -> normal quit
+		{
+			let prevented = 0;
+			let installed = 0;
+			const handler = mainMod.createBeforeQuitUpdateHandler({
+				appRef: { quit: () => {} },
+				getUserDataDirFn: () => tmpDir,
+				readUpdatePrefsFn: () => ({ skipVersion: "2.6.0", installOnQuit: true }),
+				getPendingUpdateVersionFn: () => "2.6.0",
+				isDeferredUpdateReadyFn: () => true,
+				installNowFn: async () => { installed += 1; return { success: true }; },
+			});
+			const res = handler({ preventDefault: () => { prevented += 1; } });
+			assert.equal(res.action, "normal_quit_skipped_version");
+			assert.equal(prevented, 0);
+			assert.equal(installed, 0);
+		}
+
+		// 4. installOnQuit=true + pending update + quitAndInstallTriggered=true -> no redundant app.quit(), idempotent re-entry
+		{
+			let prevented = 0;
+			let finalized = 0;
+			let appQuitCalls = 0;
+			const versions = [];
+			const handler = mainMod.createBeforeQuitUpdateHandler({
+				appRef: { quit: () => { appQuitCalls += 1; } },
+				getUserDataDirFn: () => tmpDir,
+				readUpdatePrefsFn: () => ({ skipVersion: null, installOnQuit: true }),
+				getPendingUpdateVersionFn: () => "2.6.0",
+				isDeferredUpdateReadyFn: () => false,
+				installNowFn: async (targetVersion) => {
+					versions.push(targetVersion);
+					return { success: true, quitAndInstallTriggered: true };
+				},
+				onFinalizeQuitFn: () => { finalized += 1; },
+				recordJournalFn: () => {},
+			});
+			const res1 = handler({ preventDefault: () => { prevented += 1; } });
+			assert.equal(res1.action, "deferred_install_started");
+			assert.equal(prevented, 1);
+			// Re-entrant before-quit emitted by quitAndInstall does not loop or preventDefault again
+			const res2 = handler({ preventDefault: () => { prevented += 1; } });
+			assert.equal(res2.action, "finalize_after_attempt");
+			assert.equal(prevented, 1);
+			await res1.promise;
+			assert.deepEqual(versions, ["2.6.0"]);
+			assert.equal(finalized, 1);
+			assert.equal(appQuitCalls, 0);
+		}
+
+		// 5. installNowFn returns failure -> logs journal, finalizes, calls app.quit() cleanly (never hangs)
+		{
+			let appQuitCalls = 0;
+			let finalized = 0;
+			const journalKinds = [];
+			const handler = mainMod.createBeforeQuitUpdateHandler({
+				appRef: { quit: () => { appQuitCalls += 1; } },
+				getUserDataDirFn: () => tmpDir,
+				readUpdatePrefsFn: () => ({ skipVersion: null, installOnQuit: true }),
+				getPendingUpdateVersionFn: () => "2.6.0",
+				isDeferredUpdateReadyFn: () => true,
+				installNowFn: async () => ({ success: false, stage: "pre_update_backup", error: "disk full" }),
+				onFinalizeQuitFn: () => { finalized += 1; },
+				recordJournalFn: (kind, msg) => { journalKinds.push(`${kind}:${msg}`); },
+			});
+			const res = handler({ preventDefault: () => {} });
+			await res.promise;
+			assert.equal(finalized, 1);
+			assert.equal(appQuitCalls, 1);
+			assert.equal(journalKinds.length, 2);
+		}
+
+		// 5b. Win32 ERROR_CANCELLED (1223) inside before-quit logs UAC_CANCELLED, finalizes, and exits cleanly without hanging
+		{
+			let appQuitCalls = 0;
+			let finalized = 0;
+			const journalMeta = [];
+			const handler = mainMod.createBeforeQuitUpdateHandler({
+				appRef: { quit: () => { appQuitCalls += 1; } },
+				getUserDataDirFn: () => tmpDir,
+				readUpdatePrefsFn: () => ({ skipVersion: null, installOnQuit: true }),
+				getPendingUpdateVersionFn: () => "2.6.0",
+				isDeferredUpdateReadyFn: () => true,
+				installNowFn: async () => ({
+					success: false,
+					stage: "install_prepare",
+					errorCode: "UAC_CANCELLED",
+					error: "Windows не получил разрешение на установку обновления.",
+				}),
+				onFinalizeQuitFn: () => { finalized += 1; },
+				recordJournalFn: (_kind, _msg, meta) => { journalMeta.push(meta); },
+			});
+			const res = handler({ preventDefault: () => {} });
+			await res.promise;
+			assert.equal(finalized, 1);
+			assert.equal(appQuitCalls, 1);
+			assert.equal(journalMeta[1]?.errorCode, "UAC_CANCELLED");
+		}
+
+		// 6. installNowFn throws -> caught, finalizes, calls app.quit() cleanly
+		{
+			let appQuitCalls = 0;
+			let finalized = 0;
+			const handler = mainMod.createBeforeQuitUpdateHandler({
+				appRef: { quit: () => { appQuitCalls += 1; } },
+				getUserDataDirFn: () => tmpDir,
+				readUpdatePrefsFn: () => ({ skipVersion: null, installOnQuit: true }),
+				getPendingUpdateVersionFn: () => null,
+				isDeferredUpdateReadyFn: () => true,
+				installNowFn: async () => { throw new Error("boom"); },
+				onFinalizeQuitFn: () => { finalized += 1; },
+				recordJournalFn: () => {},
+			});
+			const res = handler({ preventDefault: () => {} });
+			await res.promise;
+			assert.equal(finalized, 1);
+			assert.equal(appQuitCalls, 1);
+		}
+
+		// 7. readUpdatePrefs throws -> fails open to normal quit without hanging
+		{
+			let prevented = 0;
+			let finalized = 0;
+			const handler = mainMod.createBeforeQuitUpdateHandler({
+				appRef: { quit: () => {} },
+				getUserDataDirFn: () => tmpDir,
+				readUpdatePrefsFn: () => { throw new Error("corrupt"); },
+				getPendingUpdateVersionFn: () => "2.6.0",
+				isDeferredUpdateReadyFn: () => true,
+				onFinalizeQuitFn: () => { finalized += 1; },
+			});
+			const res = handler({ preventDefault: () => { prevented += 1; } });
+			assert.equal(res.action, "normal_quit_prefs_error");
+			assert.equal(prevented, 0);
+			assert.equal(finalized, 1);
+		}
+	} finally {
+		updater.installDesktopUpdate = origInstall;
+		updater.checkForDesktopUpdates = origCheck;
+		if (origUserDataEnv === undefined) {
+			delete process.env.DENTE_USER_DATA_DIR;
+		} else {
+			process.env.DENTE_USER_DATA_DIR = origUserDataEnv;
+		}
+		fs.rmSync(tmpDir, { recursive: true, force: true });
+	}
+});
+
+test("electron/main.cjs startup splash binds window.denteDesktopNative and origin checks reject URL credentials", async () => {
+	const origWebUrl = process.env.DENTE_WEB_URL;
+	try {
+		const splashUrl = desktopMain.buildStartupSplashDataUrl({ progress: 25, message: "Запуск" });
+		assert.ok(splashUrl.startsWith("data:text/html;charset=utf-8,"));
+		const splashHtml = decodeURIComponent(splashUrl.slice("data:text/html;charset=utf-8,".length));
+		const scriptMatch = /<script>([\s\S]*?)<\/script>/.exec(splashHtml);
+		assert.ok(scriptMatch?.[1], "Splash HTML must embed startup progress script");
+
+		const runSplashScript = async (windowObj) => {
+			const msgEl = { textContent: "Запуск" };
+			const slowEl = { textContent: "", style: { display: "none" } };
+			const barEl = { style: { width: "25%" } };
+			const elements = { msg: msgEl, slow: slowEl, bar: barEl };
+			const context = {
+				window: windowObj,
+				document: { getElementById: (id) => elements[id] || null },
+			};
+			vm.runInNewContext(scriptMatch[1], context);
+			await Promise.resolve();
+			await Promise.resolve();
+			return { msgEl, slowEl, barEl };
+		};
+
+		// Live namespace `window.denteDesktopNative` receives initial + pushed progress updates
+		let progressListener = null;
+		const domNative = await runSplashScript({
+			denteDesktopNative: {
+				onStartupProgress: (cb) => {
+					progressListener = cb;
+				},
+				getStartupProgress: async () => ({
+					progress: 60,
+					message: "Подключение к базе",
+					slowFirstLaunchNotice: "Проверка файлов",
+				}),
+			},
+		});
+		assert.equal(domNative.msgEl.textContent, "Подключение к базе");
+		assert.equal(domNative.barEl.style.width, "60%");
+		assert.equal(domNative.slowEl.style.display, "block");
+		assert.equal(domNative.slowEl.textContent, "Проверка файлов");
+		assert.equal(typeof progressListener, "function");
+		progressListener({ progress: 100, message: "Готово", slowFirstLaunchNotice: null });
+		assert.equal(domNative.msgEl.textContent, "Готово");
+		assert.equal(domNative.barEl.style.width, "100%");
+		assert.equal(domNative.slowEl.style.display, "none");
+
+		// Legacy wrong namespace `window.denteDesktop` is ignored (proves fix matches preload.cjs)
+		const domLegacy = await runSplashScript({
+			denteDesktop: {
+				onStartupProgress: () => {
+					throw new Error("should not subscribe to legacy namespace");
+				},
+				getStartupProgress: async () => ({ progress: 99, message: "Не должно примениться" }),
+			},
+		});
+		assert.equal(domLegacy.msgEl.textContent, "Запуск");
+		assert.equal(domLegacy.barEl.style.width, "25%");
+
+		process.env.DENTE_WEB_URL = "https://user:pass@127.0.0.1:4100";
+		const origins = desktopMain.getAllowedAppOrigins([
+			"http://admin:secret@127.0.0.1:4200",
+			"https://clinic.example/app",
+			"*",
+		]);
+		assert.equal(origins.has("https://127.0.0.1:4100"), false);
+		assert.equal(origins.has("http://127.0.0.1:4200"), false);
+		assert.equal(origins.has("https://clinic.example"), true);
+
+		assert.equal(desktopMain.isAppOriginUrl("https://clinic.example/app", origins), true);
+		assert.equal(desktopMain.isAppOriginUrl("https://user:pass@clinic.example/app", origins), false);
+		const isolatedHeaders = desktopMain.applyAppOriginIsolationHeaders(
+			"https://user:pass@clinic.example/app",
+			{},
+			origins,
+		);
+		assert.equal(isolatedHeaders["Cross-Origin-Opener-Policy"], undefined);
+		assert.equal(isolatedHeaders["Cross-Origin-Embedder-Policy"], undefined);
+	} finally {
+		if (origWebUrl === undefined) {
+			delete process.env.DENTE_WEB_URL;
+		} else {
+			process.env.DENTE_WEB_URL = origWebUrl;
+		}
 	}
 });
