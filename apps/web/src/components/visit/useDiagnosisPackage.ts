@@ -18,7 +18,9 @@ import {
 	type CanonicalDiagnosisBundle,
 	type Cashier54FzBundleExport,
 } from "@dental/shared";
+import { isDemoShowcaseMode } from "../../lib/demoMode";
 import { emitClinicEvent } from "../../lib/clinicEventBus";
+import { PRICE_UNKNOWN_TEXT } from "./completedServicesPricing";
 
 export interface DiagnosisPackageCatalogItem {
 	id?: string | null | undefined;
@@ -45,6 +47,7 @@ export interface DiagnosisPackageInvoiceService {
 	quantity: number;
 	toothCode?: string | undefined;
 	toothNumber?: number | undefined;
+	requiresManualPricing?: boolean | undefined;
 }
 
 export interface DiagnosisPackageInvoicePayload {
@@ -74,6 +77,7 @@ export function useDiagnosisPackage(
 	catalog: readonly DiagnosisPackageCatalogItem[] = [],
 	onApplyPackageToPlan?: ((formattedLines: string[], invoicePayload: DiagnosisPackageInvoicePayload) => void) | undefined,
 	onExportDirectToCashier?: ((exportData: Cashier54FzBundleExport) => void) | undefined,
+	explicitDemoMode?: boolean | undefined,
 ) {
 	const appLogic = useOptionalAppLogicContext() as AppLogicDashboardWithCatalog | null;
 	const clinicalBundlesQuery = useCatalogQuery("clinical-bundles", {
@@ -126,13 +130,29 @@ export function useDiagnosisPackage(
 		});
 	};
 
-	const customized = useMemo(() => createCustomizedBundle(activeBundle, { toothCode: selectedTooth, checkedServiceCodes: Array.from(checkedCodes), catalog: effectiveCatalog }), [activeBundle, selectedTooth, checkedCodes, effectiveCatalog]);
+	const isDemoMode = isDemoShowcaseMode(explicitDemoMode);
+	const customized = useMemo(
+		() =>
+			createCustomizedBundle(activeBundle, {
+				toothCode: selectedTooth,
+				checkedServiceCodes: Array.from(checkedCodes),
+				catalog: effectiveCatalog,
+				isDemoMode,
+			}),
+		[activeBundle, selectedTooth, checkedCodes, effectiveCatalog, isDemoMode],
+	);
 
 	const handleApplyToPlan = () => {
 		const activeItems = customized.items.filter((it) => it.checked);
 		if (activeItems.length === 0) { showToast("Выберите хотя бы одну услугу из пакета", "warning", 2500); return; }
 		const toothSuffix = selectedTooth ? ` (зуб ${selectedTooth})` : "";
-		const lines = activeItems.map((it) => `Выполнено: [${it.code804n}] ${it.title}${toothSuffix} — ${money(it.priceRub)}`);
+		const missingCount = activeItems.filter((it) => it.requiresManualPricing === true).length;
+		const lines = activeItems.map(
+			(it) =>
+				`Выполнено: [${it.code804n}] ${it.title}${toothSuffix} — ${
+					it.requiresManualPricing ? PRICE_UNKNOWN_TEXT : money(it.priceRub)
+				}`,
+		);
 		const invoicePayload: DiagnosisPackageInvoicePayload = {
 			bundleId: activeBundle.id, bundleTitle: activeBundle.title, diagnosisIcd10: activeBundle.diagnosisIcd10,
 			toothNumber: toothNumber ?? undefined, toothCode: selectedTooth ?? undefined, patientId: patientId ?? undefined, visitId: visitId ?? undefined,
@@ -140,20 +160,35 @@ export function useDiagnosisPackage(
 			services: activeItems.map((it, idx) => ({
 				id: `srv_${patientId || "pat"}_tooth_${selectedTooth || "no"}_${activeBundle.id}_${it.code804n}_${idx}`,
 				code: it.code804n, code804n: it.code804n, title: it.title, price: it.priceRub, priceRub: it.priceRub, unitPriceRub: it.priceRub, priceKopecks: it.priceKopecks, quantity: 1, toothCode: selectedTooth ?? undefined, toothNumber: toothNumber ?? undefined,
+				...(it.requiresManualPricing ? { requiresManualPricing: true } : {}),
 			})),
 		};
 		if (onApplyPackageToPlan) onApplyPackageToPlan(lines, invoicePayload);
 		else if (typeof window !== "undefined") emitClinicEvent("billing:add-services-to-invoice", invoicePayload);
 		const toothMsg = selectedTooth ? ` для зуба ${selectedTooth}` : "";
-		showToast(`Пакет «${activeBundle.title}»${toothMsg} (${countLabel(activeItems.length, "услуга", "услуги", "услуг")} на ${money(customized.totalRub)}) внесен в карту и счёт`, "success", 3500);
+		const servicesLabel = countLabel(activeItems.length, "услуга", "услуги", "услуг");
+		if (missingCount === activeItems.length) {
+			showToast(`Пакет «${activeBundle.title}»${toothMsg} (${servicesLabel}) внесён в карту и счёт — цены не заданы`, "info", 3500);
+		} else if (missingCount > 0) {
+			showToast(`Пакет «${activeBundle.title}»${toothMsg} (${servicesLabel}) внесён в карту и счёт: ${money(customized.totalRub)}, без цены: ${missingCount}`, "info", 3500);
+		} else {
+			showToast(`Пакет «${activeBundle.title}»${toothMsg} (${servicesLabel} на ${money(customized.totalRub)}) внесён в карту и счёт`, "success", 3500);
+		}
 	};
 
 	const handleExportToCashier = () => {
 		const activeItems = customized.items.filter((it) => it.checked);
 		if (activeItems.length === 0) { showToast("Нет выбранных услуг для передачи в кассу", "warning", 2500); return; }
+		const missingCount = activeItems.filter((it) => it.requiresManualPricing === true).length;
 		const exportPayload = exportCustomizedBundleToCashier54Fz(customized, { patientId: patientId ?? undefined, visitId: visitId ?? undefined, toothNumber: selectedTooth ?? undefined });
 		if (onExportDirectToCashier) onExportDirectToCashier(exportPayload);
-		showToast(`Счёт «${activeBundle.title}» (${money(customized.totalRub)}) передан в кассу`, "success", 3500);
+		if (missingCount === activeItems.length) {
+			showToast(`Пакет «${activeBundle.title}» передан в кассу — цены не заданы`, "info", 3500);
+		} else if (missingCount > 0) {
+			showToast(`Пакет «${activeBundle.title}» (${money(customized.totalRub)}) передан в кассу — без цены: ${missingCount}`, "info", 3500);
+		} else {
+			showToast(`Счёт «${activeBundle.title}» (${money(customized.totalRub)}) передан в кассу`, "success", 3500);
+		}
 	};
 
 	return { activeBundle, setActiveBundle, setCheckedCodes, handleToggleCode, customized, handleApplyToPlan, handleExportToCashier };

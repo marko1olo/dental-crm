@@ -14,6 +14,8 @@
 
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import {
 	CANONICAL_DIAGNOSIS_BUNDLES,
 	CARIES_DIAGNOSIS_BUNDLE,
@@ -28,6 +30,13 @@ import {
 	ORDER_804N_CODE_RE,
 } from "@dental/shared";
 import { useVisitStore } from "../../../store/visitStore";
+import { AppLogicProvider } from "../../../contexts/AppLogicContext";
+import { hasExplicitBillingPrice } from "../billing/billingEventItemParser";
+import { ChairsideDiagnosisPackageCard } from "../ChairsideDiagnosisPackageCard";
+import { resolveClinicalServiceBundlesAgainstCatalog } from "../clinicalServiceBundles";
+import { buildBundlePayload } from "../completedServices/completedServicesPayloadEngine";
+import { QuickServiceBundlesSection } from "../completedServices/QuickServiceBundlesSection";
+import { EmkServicesSection } from "../emk/EmkServicesSection";
 
 // Cartoon emoji detector per Mandate 8d
 const CARTOON_EMOJI_REGEX =
@@ -68,9 +77,10 @@ describe("Canonical Clinical Treatment Packages & Tooth Billing Integration", ()
 		assert.equal(pulpitisByIcd?.diagnosisIcd10, "K04.0");
 	});
 
-	it("creates customized bundle with tooth binding and exact kopecks calculation", () => {
+	it("creates customized bundle with tooth binding and exact kopecks calculation in demo mode", () => {
 		const customized = createCustomizedBundle(CARIES_DIAGNOSIS_BUNDLE, {
 			toothCode: "16",
+			isDemoMode: true,
 		});
 
 		assert.equal(customized.bundleId, CARIES_DIAGNOSIS_BUNDLE.id);
@@ -85,9 +95,10 @@ describe("Canonical Clinical Treatment Packages & Tooth Billing Integration", ()
 		}
 	});
 
-	it("exports customized bundle to cashier payload with valid 54-FZ data structures", () => {
+	it("exports customized bundle to cashier payload with valid 54-FZ data structures in demo mode", () => {
 		const customized = createCustomizedBundle(PULPITIS_DIAGNOSIS_BUNDLE, {
 			toothCode: "46",
+			isDemoMode: true,
 		});
 
 		const cashierExport = exportCustomizedBundleToCashier54Fz(customized, {
@@ -132,6 +143,7 @@ describe("Canonical Clinical Treatment Packages & Tooth Billing Integration", ()
 		const toothNum = 46;
 		const customized = createCustomizedBundle(PULPITIS_DIAGNOSIS_BUNDLE, {
 			toothCode,
+			isDemoMode: true,
 		});
 
 		for (const item of customized.items) {
@@ -173,5 +185,163 @@ describe("Canonical Clinical Treatment Packages & Tooth Billing Integration", ()
 
 		const totalSumKopecks = updatedServices.reduce((sum, s) => sum + s.priceKopecks, 0);
 		assert.equal(totalSumKopecks, customized.totalKopecks, "Total sum matches customized bundle kopecks");
+	});
+
+	it("Day-1 prod: createCustomizedBundle and resolveClinicalServiceBundlesAgainstCatalog never fabricate showcase prices", () => {
+		const day1Customized = createCustomizedBundle(CARIES_DIAGNOSIS_BUNDLE, {
+			toothCode: "16",
+		});
+		assert.equal(day1Customized.totalKopecks, 0);
+		assert.equal(day1Customized.totalRub, 0);
+		assert.equal(day1Customized.checkedCount, CARIES_DIAGNOSIS_BUNDLE.services.length);
+		for (const item of day1Customized.items) {
+			assert.equal(item.fromCatalog, false);
+			assert.equal(item.isDraft, true);
+			assert.equal(item.requiresManualPricing, true);
+			assert.equal(item.priceKopecks, 0);
+			assert.equal(item.priceRub, 0);
+		}
+
+		const day1Bundles = resolveClinicalServiceBundlesAgainstCatalog([]);
+		assert.ok(day1Bundles.length > 0);
+		const day1Caries = day1Bundles.find((b) => b.id === "caries");
+		assert.ok(day1Caries);
+		assert.equal(day1Caries.totalPriceRub, 0);
+		assert.equal(day1Caries.totalPriceKopecks, 0);
+		assert.equal(day1Caries.requiresManualPricing, true);
+		assert.equal(day1Caries.missingPriceCount, day1Caries.services.length);
+		assert.ok(day1Caries.services.every((s) => s.requiresManualPricing === true && s.fromCatalog === false && s.priceKopecks === 0));
+
+		const demoBundles = resolveClinicalServiceBundlesAgainstCatalog([], { isDemoMode: true });
+		const demoCaries = demoBundles.find((b) => b.id === "caries");
+		assert.ok(demoCaries);
+		assert.equal(demoCaries.totalPriceRub, 7500);
+		assert.equal(demoCaries.totalPriceKopecks, 750000);
+		assert.notEqual(demoCaries.requiresManualPricing, true);
+
+		const partialBundles = resolveClinicalServiceBundlesAgainstCatalog([
+			{
+				id: "cat-hyg-order",
+				code: "CLINIC-HYG",
+				order804nCode: " a16.07.020 ",
+				title: "УЗ-снятие отложений",
+				basePriceRub: 2900,
+				active: true,
+			},
+			{
+				id: "cat-air-zero",
+				code: "A16.07.051",
+				title: "Чистка без цены",
+				basePriceRub: 0,
+				priceKopecks: 0n,
+				active: true,
+			},
+		]);
+		const partialHygiene = partialBundles.find((b) => b.id === "hygiene");
+		assert.ok(partialHygiene);
+		assert.equal(partialHygiene.totalPriceRub, 2900);
+		assert.equal(partialHygiene.totalPriceKopecks, 290000);
+		assert.equal(partialHygiene.requiresManualPricing, true);
+		assert.equal(partialHygiene.missingPriceCount, 3);
+		assert.equal(partialHygiene.services[0]?.fromCatalog, true);
+		assert.equal(partialHygiene.services[0]?.requiresManualPricing, false);
+		assert.equal(partialHygiene.services[1]?.fromCatalog, false);
+		assert.equal(partialHygiene.services[1]?.requiresManualPricing, true);
+
+		const bundlePayload = buildBundlePayload(partialHygiene, "24");
+		const firstSvc = bundlePayload.services[0];
+		const secondSvc = bundlePayload.services[1];
+		assert.ok(firstSvc);
+		assert.ok(secondSvc);
+		assert.equal(firstSvc.priceRub, 2900);
+		assert.equal(hasExplicitBillingPrice(firstSvc), true);
+		assert.equal(secondSvc.priceRub, undefined);
+		assert.equal(hasExplicitBillingPrice(secondSvc), false);
+		assert.equal(
+			hasExplicitBillingPrice({ priceKopecks: 0, priceRub: 0, requiresManualPricing: true }),
+			false,
+			"Explicit requiresManualPricing flag must suppress deceptive 0 RUB billing toast",
+		);
+	});
+
+	it("ChairsideDiagnosisPackageCard renders honest Day-1 dashes without disabling Primary CTA", () => {
+		const day1Html = renderToStaticMarkup(
+			React.createElement(ChairsideDiagnosisPackageCard, {
+				selectedTooth: "16",
+				catalog: [],
+				isDemoMode: false,
+			}),
+		);
+		assert.ok(day1Html.includes('data-testid="diagnosis-bundle-manual-price-hint"'));
+		assert.ok(day1Html.includes("Цена не задана — укажите вручную в счёте"));
+		assert.ok(day1Html.includes("Цена не задана"));
+		assert.match(
+			day1Html,
+			/data-testid="diagnosis-bundle-total"[^>]*>—<\/strong>/,
+			"Summary total element must render '—' instead of deceptive 0 RUB on Day-1",
+		);
+		assert.equal(day1Html.includes("7\u00a0500"), false, "Must never leak showcase 7 500 RUB in prod");
+		assert.equal(day1Html.includes("7 500"), false, "Must never leak showcase 7 500 RUB in prod");
+		assert.equal(day1Html.includes("(0\u00a0₽)"), false, "CTA must not show deceptive (0 RUB)");
+		assert.equal(day1Html.includes("(0 ₽)"), false, "CTA must not show deceptive (0 RUB)");
+		assert.equal(day1Html.includes("text-[var(--primary)]"), false, "Must not use --primary as text color");
+		assert.equal(/<button[^>]*\sdisabled(?==|[\s>])/i.test(day1Html), false, "Mandate 8e: buttons must stay enabled");
+
+		const partialHtml = renderToStaticMarkup(
+			React.createElement(ChairsideDiagnosisPackageCard, {
+				selectedTooth: "16",
+				catalog: [
+					{
+						id: "cat-anes",
+						code: "B01.003.004.005",
+						title: "Анестезия клиники",
+						basePriceRub: 1100,
+						active: true,
+					},
+				],
+				isDemoMode: false,
+			}),
+		);
+		assert.ok(partialHtml.includes("1\u00a0100") || partialHtml.includes("1 100"));
+		assert.ok(partialHtml.includes("Без цены: 3 из 4 — укажите вручную"));
+		assert.ok(partialHtml.includes('data-testid="package-service-unpriced-A16.07.002"'));
+		assert.equal(/<button[^>]*\sdisabled(?==|[\s>])/i.test(partialHtml), false);
+
+		const demoHtml = renderToStaticMarkup(
+			React.createElement(ChairsideDiagnosisPackageCard, {
+				selectedTooth: "16",
+				catalog: [],
+				isDemoMode: true,
+			}),
+		);
+		assert.equal(demoHtml.includes('data-testid="diagnosis-bundle-manual-price-hint"'), false, "Zero noise when all prices are resolved");
+		assert.ok(demoHtml.includes("7\u00a0500") || demoHtml.includes("7 500"));
+
+		const quickDay1Html = renderToStaticMarkup(
+			React.createElement(QuickServiceBundlesSection, {
+				resolvedBundles: resolveClinicalServiceBundlesAgainstCatalog([], { isDemoMode: false }),
+				bundlesExpanded: false,
+				onToggleBundlesExpanded: () => {},
+				onAddBundle: () => {},
+				selectedTooth: "16",
+			}),
+		);
+		assert.equal(quickDay1Html.includes("7\u00a0500"), false);
+		assert.equal(quickDay1Html.includes("7 500"), false);
+		assert.ok(quickDay1Html.includes(">—<"));
+
+		const emkDay1Html = renderToStaticMarkup(
+			React.createElement(
+				AppLogicProvider,
+				{ value: {} },
+				React.createElement(EmkServicesSection, {
+					visitNoteForm: { treatmentPlan: "" },
+				}),
+			),
+		);
+		assert.equal(emkDay1Html.includes("7\u00a0500"), false, "EmkServicesSection bundles must not leak 7 500 RUB on Day-1");
+		assert.equal(emkDay1Html.includes("7 500"), false);
+		assert.ok(emkDay1Html.includes('data-testid="clinical-bundle-btn-caries"'));
+		assert.ok(emkDay1Html.includes(">—<"));
 	});
 });

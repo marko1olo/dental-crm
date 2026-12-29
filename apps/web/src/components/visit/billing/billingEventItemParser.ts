@@ -40,6 +40,7 @@ export interface RawBillingEventItem {
 	material?: string | undefined;
 	warrantyPassport?: string | undefined;
 	fittingConfirmed?: boolean | undefined;
+	requiresManualPricing?: boolean | undefined;
 	[key: string]: unknown;
 }
 
@@ -95,6 +96,9 @@ function isPresentRawValue(raw: number | string | undefined): raw is number | st
 }
 
 export function hasExplicitBillingPrice(item: RawBillingEventItem): boolean {
+	if (item.requiresManualPricing === true) {
+		return false;
+	}
 	if (item.priceKopecks !== undefined && item.priceKopecks !== null) {
 		return true;
 	}

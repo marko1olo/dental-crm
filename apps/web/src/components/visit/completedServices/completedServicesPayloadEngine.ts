@@ -60,9 +60,13 @@ export function buildBundlePayload(
 			code: s.code804n,
 			code804n: s.code804n,
 			title: s.title,
-			price: s.priceRub,
-			priceRub: s.priceRub,
-			unitPriceRub: s.priceRub,
+			...(s.requiresManualPricing
+				? { requiresManualPricing: true }
+				: {
+						price: s.priceRub,
+						priceRub: s.priceRub,
+						unitPriceRub: s.priceRub,
+					}),
 			quantity: 1,
 			toothCode: selectedTooth || undefined,
 		})),

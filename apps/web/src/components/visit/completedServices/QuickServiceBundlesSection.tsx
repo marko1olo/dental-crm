@@ -55,17 +55,23 @@ export const QuickServiceBundlesSection: React.FC<
 						title={b.services
 							.map(
 								(s) =>
-									`• ${s.title} (${money(s.priceRub)})`,
+									`• ${s.title} (${s.requiresManualPricing ? "цена не задана" : money(s.priceRub)})`,
 							)
 							.join("\n")}
 					>
 						<div className="w-full flex items-center justify-between gap-1">
-							<span className="text-xs font-medium text-[var(--ink)] group-hover:text-[var(--primary)]">
+							<span className="text-xs font-medium text-[var(--ink)] group-hover:text-[var(--primary-text)]">
 								{b.shortLabel}
 								{selectedTooth ? ` (зуб ${selectedTooth})` : ""}
 							</span>
-							<span className="text-xs font-semibold text-[var(--ink)] font-mono">
-								{money(b.totalPriceRub)}
+							<span
+								className={`dente-money text-xs font-semibold font-sans tabular-nums shrink-0 ${
+									b.requiresManualPricing ? "text-[var(--muted)]" : "text-[var(--ink)]"
+								}`}
+								title={b.requiresManualPricing ? "Не все услуги найдены в прейскуранте — цены можно указать вручную" : undefined}
+								aria-label={b.requiresManualPricing ? "Цена не задана" : undefined}
+							>
+								{b.requiresManualPricing ? "—" : money(b.totalPriceRub)}
 							</span>
 						</div>
 						<span className="text-[10px] text-[var(--ink-muted)] truncate max-w-full mt-0.5">

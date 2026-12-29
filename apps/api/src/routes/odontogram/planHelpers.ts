@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { and, desc, eq, inArray, or, sql, type SQL } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, or, sql, type SQL } from "drizzle-orm";
 import { generateUuidV7, kopecksToRubles, parseStrictFiniteNumber, rublesToKopecks } from "@dental/shared";
 import { withTenantReadCtx, type TenantDb } from "../../db/rls.js";
 import { formatDoctorSpecialtyLabelForCda } from "../egisz/helpers.js";
@@ -114,9 +114,17 @@ export async function loadCatalogCodesByPriceId(
 		matchPredicates.push(inArray(serviceCatalogItems.id, Array.from(uuidKeys)));
 	}
 	if (codeKeys.size > 0) {
-		matchPredicates.push(
-			inArray(sql`upper(btrim(${serviceCatalogItems.code}))`, Array.from(codeKeys)),
+		const codeList = Array.from(codeKeys);
+		const codeMatch = or(
+			inArray(sql`upper(btrim(${serviceCatalogItems.code}))`, codeList),
+			and(
+				isNotNull(serviceCatalogItems.order804nCode),
+				inArray(sql`upper(btrim(${serviceCatalogItems.order804nCode}))`, codeList),
+			),
 		);
+		if (codeMatch) {
+			matchPredicates.push(codeMatch);
+		}
 	}
 	if (matchPredicates.length === 0) {
 		return result;
@@ -134,7 +142,14 @@ export async function loadCatalogCodesByPriceId(
 		.from(serviceCatalogItems)
 		.where(and(eq(serviceCatalogItems.organizationId, organizationId), matchClause));
 
-	const activeCodeKeys = new Set<string>();
+	const keyRank = new Map<string, number>();
+	const setByKey = (key: string, entry: CatalogServiceCodeEntry, rank: number) => {
+		const currentRank = keyRank.get(key) ?? 0;
+		if (rank > currentRank) {
+			result.set(key, entry);
+			keyRank.set(key, rank);
+		}
+	};
 	for (const row of rows) {
 		const rawCode = row.code.trim();
 		const rawOrder804n = row.order804nCode?.trim() ?? "";
@@ -148,14 +163,13 @@ export async function loadCatalogCodesByPriceId(
 		};
 		result.set(row.id.toLowerCase(), entry);
 
-		if (rawCode) {
-			const codeKey = rawCode.toUpperCase();
-			if (row.isActive || (!result.has(codeKey) && !activeCodeKeys.has(codeKey))) {
-				result.set(codeKey, entry);
-				if (row.isActive) {
-					activeCodeKeys.add(codeKey);
-				}
-			}
+		const codeKey = rawCode ? rawCode.toUpperCase() : "";
+		if (codeKey) {
+			setByKey(codeKey, entry, row.isActive ? 4 : 2);
+		}
+		const orderKey = rawOrder804n ? rawOrder804n.toUpperCase() : "";
+		if (orderKey && orderKey !== codeKey) {
+			setByKey(orderKey, entry, row.isActive ? 3 : 1);
 		}
 	}
 

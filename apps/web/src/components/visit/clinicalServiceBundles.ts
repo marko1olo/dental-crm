@@ -1,14 +1,10 @@
 /**
  * apps/web/src/components/visit/clinicalServiceBundles.ts
- * DENTE Dental CRM — Clinical Service Packages & 804n Nomenclature Mapping.
- */
-
-/**
- * apps/web/src/components/visit/clinicalServiceBundles.ts
  * DENTE Dental CRM — Clinical Service Packages & Nomenclature Mapping.
  * SSOT based on @dental/shared/clinical/bundles (Mandates 8b, 8e, 8n).
  */
 
+import { isDemoShowcaseMode } from "../../lib/demoMode";
 import {
 	CARIES_DIAGNOSIS_BUNDLE,
 	PULPITIS_DIAGNOSIS_BUNDLE,
@@ -66,11 +62,16 @@ export interface ClinicalServiceBundle {
 	badge: string;
 	totalPriceRub: number;
 	totalPriceKopecks: number;
+	requiresManualPricing?: boolean | undefined;
+	missingPriceCount?: number | undefined;
 	services: Array<{
 		code804n: string;
 		title: string;
 		priceRub: number;
 		priceKopecks: number;
+		fromCatalog?: boolean | undefined;
+		isDraft?: boolean | undefined;
+		requiresManualPricing?: boolean | undefined;
 	}>;
 }
 
@@ -263,15 +264,23 @@ export const CLINICAL_SERVICE_BUNDLES: readonly ClinicalServiceBundle[] = [
 	),
 ];
 
+export interface ResolveClinicalBundlesOptions {
+	readonly isDemoMode?: boolean | undefined;
+}
+
 export function resolveClinicalServiceBundlesAgainstCatalog(
 	catalog: readonly CatalogItemLike[] = [],
+	options?: ResolveClinicalBundlesOptions,
 ): readonly ClinicalServiceBundle[] {
-	if (!Array.isArray(catalog) || catalog.length === 0) {
+	const isDemo = isDemoShowcaseMode(options?.isDemoMode);
+	const hasCatalog = Array.isArray(catalog) && catalog.length > 0;
+	if (!hasCatalog && isDemo) {
 		return CLINICAL_SERVICE_BUNDLES;
 	}
 
 	return CLINICAL_SERVICE_BUNDLES.map((bundle) => {
 		let totalKopecks = 0;
+		let missingPriceCount = 0;
 		const resolvedServices = bundle.services.map((svc) => {
 			const resolved = resolveServicePriceAgainstCatalog(
 				createCanonicalService({
@@ -284,14 +293,21 @@ export function resolveClinicalServiceBundlesAgainstCatalog(
 					requiredByDefault: true,
 					category: "Терапия",
 				}),
-				catalog,
+				hasCatalog ? catalog : [],
+				{ isDemoMode: isDemo },
 			);
 			totalKopecks += resolved.priceKopecks;
+			if (resolved.requiresManualPricing) {
+				missingPriceCount += 1;
+			}
 			return {
 				code804n: svc.code804n,
 				title: resolved.fromCatalog ? resolved.title : svc.title,
 				priceRub: resolved.priceRub,
 				priceKopecks: resolved.priceKopecks,
+				fromCatalog: resolved.fromCatalog,
+				isDraft: resolved.isDraft,
+				requiresManualPricing: resolved.requiresManualPricing,
 			};
 		});
 
@@ -299,6 +315,8 @@ export function resolveClinicalServiceBundlesAgainstCatalog(
 			...bundle,
 			totalPriceRub: kopecksToRubles(totalKopecks),
 			totalPriceKopecks: Math.round(totalKopecks),
+			requiresManualPricing: missingPriceCount > 0,
+			missingPriceCount,
 			services: resolvedServices,
 		};
 	});

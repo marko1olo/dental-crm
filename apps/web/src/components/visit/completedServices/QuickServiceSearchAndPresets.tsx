@@ -2,10 +2,7 @@ import React from "react";
 import { ChairsideDiagnosisPackageCard } from "../ChairsideDiagnosisPackageCard";
 import { ChairsideExpressGrid } from "../ChairsideExpressGrid";
 import { ChairsideToothSelector } from "../ChairsideToothSelector";
-import {
-	CLINICAL_SERVICE_BUNDLES,
-	resolveClinicalServiceBundlesAgainstCatalog,
-} from "../clinicalServiceBundles";
+import { resolveClinicalServiceBundlesAgainstCatalog } from "../clinicalServiceBundles";
 import { QuickServiceBundlesSection } from "./QuickServiceBundlesSection";
 import { QuickServiceCatalogSearchBar } from "./QuickServiceCatalogSearchBar";
 import type { QuickServiceSearchAndPresetsProps } from "./types";
@@ -31,10 +28,7 @@ export const QuickServiceSearchAndPresets: React.FC<
 	onAddBundle,
 }) => {
 	const resolvedBundles = React.useMemo(
-		() =>
-			Array.isArray(effectiveCatalog) && effectiveCatalog.length > 0
-				? resolveClinicalServiceBundlesAgainstCatalog(effectiveCatalog)
-				: CLINICAL_SERVICE_BUNDLES,
+		() => resolveClinicalServiceBundlesAgainstCatalog(effectiveCatalog),
 		[effectiveCatalog],
 	);
 

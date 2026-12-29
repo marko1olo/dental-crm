@@ -7,6 +7,7 @@ import type {
 	PatientRow,
 	TreatmentPlanItemRow,
 } from "../types.js";
+import { findCatalogRowByServiceOrCode } from "./invoiceItemsDbBuilder.js";
 
 export function evaluateOmsCompliance(
 	data: GenerateInvoiceFromPlanBody,
@@ -75,12 +76,15 @@ export function findDiscountLimitViolation(
 	targetPlanDbItems: TreatmentPlanItemRow[],
 ): { nameRu: string; discountRub: number; lineGrossRub: number } | null {
 	for (const it of items) {
-		const matchingCatalog = catalogRows.find(
-			(c) =>
-				(it.serviceId && c.id === it.serviceId) ||
-				(it.code804n && c.code === it.code804n) ||
-				c.title.toLowerCase() === it.nameRu.toLowerCase(),
-		);
+		const normalizedTitle = it.nameRu.trim().toLowerCase();
+		const matchingCatalog =
+			findCatalogRowByServiceOrCode(catalogRows, {
+				serviceId: it.serviceId,
+				code804n: it.code804n,
+			}) ??
+			(normalizedTitle.length > 0
+				? catalogRows.find((c) => c.title.trim().toLowerCase() === normalizedTitle)
+				: undefined);
 		const matchingDbPlanItem = targetPlanDbItems.find(
 			(pi) => pi.id === it.itemId || pi.priceId === it.serviceId,
 		);

@@ -27,7 +27,7 @@ export function useCompletedServicesBundleActions({
 			formatCompletedServiceLine({
 				code804n: s.code804n,
 				title: s.title,
-				priceRub: s.priceRub,
+				priceRub: s.requiresManualPricing ? null : s.priceRub,
 				toothCode: selectedTooth,
 			}),
 		);
@@ -53,11 +53,20 @@ export function useCompletedServicesBundleActions({
 		dispatchAddServicesToInvoice(bundlePayload);
 
 		const toothMsg = formatToothBadgeMsg(selectedTooth);
-		showToast(
-			`Пакет «${bundle.title}»${toothMsg} (${countLabel(bundle.services.length, "услуга", "услуги", "услуг")} на ${money(bundle.totalPriceRub)}) внесен в карту и счет`,
-			"success",
-			3500,
-		);
+		const servicesLabel = countLabel(bundle.services.length, "услуга", "услуги", "услуг");
+		if (bundle.requiresManualPricing) {
+			showToast(
+				`Пакет «${bundle.title}»${toothMsg} (${servicesLabel}) внесён в карту и счёт — часть цен не задана`,
+				"info",
+				3500,
+			);
+		} else {
+			showToast(
+				`Пакет «${bundle.title}»${toothMsg} (${servicesLabel} на ${money(bundle.totalPriceRub)}) внесён в карту и счёт`,
+				"success",
+				3500,
+			);
+		}
 	};
 
 	const handleApplyDiagnosisPackage = (newLines: string[], invoicePayload: unknown) => {

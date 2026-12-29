@@ -3,7 +3,6 @@ import { Boxes, ChevronDown, Search, Tag, Zap } from "lucide-react";
 import type { ServiceCatalogItem } from "@dental/shared";
 import { useOptionalAppLogicContext } from "../../../contexts/AppLogicContext";
 import {
-	CLINICAL_SERVICE_BUNDLES,
 	type ClinicalServiceBundle,
 	CompletedServicesChecklist,
 } from "../CompletedServicesChecklist";
@@ -92,10 +91,7 @@ export function EmkServicesSection({
 	}, [liveCatalog]);
 
 	const resolvedClinicalBundles = React.useMemo(
-		() =>
-			liveCatalog.length > 0
-				? resolveClinicalServiceBundlesAgainstCatalog(liveCatalog)
-				: CLINICAL_SERVICE_BUNDLES,
+		() => resolveClinicalServiceBundlesAgainstCatalog(liveCatalog),
 		[liveCatalog],
 	);
 
@@ -128,7 +124,12 @@ export function EmkServicesSection({
 		const curr = String(visitNoteForm?.treatmentPlan || "");
 		const targetTooth = activeTooth ? ` (зуб ${activeTooth})` : "";
 		const lines = bundle.services
-			.map((s) => `• [${s.code804n}] ${s.title}${targetTooth} — 1 усл. (${s.priceRub} ₽)`)
+			.map(
+				(s) =>
+					`• [${s.code804n}] ${s.title}${targetTooth} — 1 усл. (${
+						s.requiresManualPricing ? "цена не указана" : `${s.priceRub} ₽`
+					})`,
+			)
 			.join("\n");
 		updateVisitNoteField?.("treatmentPlan", appendClinicalText(curr, `\nПакет «${bundle.title}»:\n${lines}`, "\n"));
 
@@ -138,7 +139,9 @@ export function EmkServicesSection({
 						services: bundle.services.map((s) => ({
 							serviceId: s.code804n,
 							title: s.title,
-							unitPriceRub: s.priceRub,
+							...(s.requiresManualPricing
+								? { requiresManualPricing: true }
+								: { unitPriceRub: s.priceRub }),
 							quantity: 1,
 							code804n: s.code804n,
 							toothCode: activeTooth ? String(activeTooth) : undefined,
@@ -146,7 +149,13 @@ export function EmkServicesSection({
 					});
 		}
 
-		showToast(`Пакет «${bundle.shortLabel}» добавлен в протокол и счёт`, "success", 2000);
+		showToast(
+			bundle.requiresManualPricing
+				? `Пакет «${bundle.shortLabel}» добавлен в протокол и счёт — цены не заданы`
+				: `Пакет «${bundle.shortLabel}» добавлен в протокол и счёт`,
+			bundle.requiresManualPricing ? "info" : "success",
+			2000,
+		);
 	};
 
 	return (
@@ -225,8 +234,16 @@ export function EmkServicesSection({
 										</span>
 										<span className="text-[10px] text-[var(--ink-muted)] truncate">{bundle.badge}</span>
 									</div>
-									<span className="dente-money text-xs font-bold font-sans tabular-nums px-2 py-0.5 rounded bg-[var(--teal-soft)] text-[var(--primary-text)] dark:text-[var(--teal)] shrink-0">
-										{bundle.totalPriceRub.toLocaleString("ru-RU")} ₽
+									<span
+										className={`dente-money text-xs font-bold font-sans tabular-nums px-2 py-0.5 rounded shrink-0 ${
+											bundle.requiresManualPricing
+												? "bg-[var(--paper-soft)] text-[var(--muted)]"
+												: "bg-[var(--teal-soft)] text-[var(--primary-text)] dark:text-[var(--teal)]"
+										}`}
+										title={bundle.requiresManualPricing ? "Цена не задана в прейскуранте — можно указать в счёте" : undefined}
+										aria-label={bundle.requiresManualPricing ? "Цена не задана" : undefined}
+									>
+										{bundle.requiresManualPricing ? "—" : `${bundle.totalPriceRub.toLocaleString("ru-RU")} ₽`}
 									</span>
 								</DenteButton>
 							))}

@@ -12,6 +12,7 @@ interface ServiceItem {
 	title: string;
 	priceRub: number;
 	checked: boolean;
+	requiresManualPricing?: boolean | undefined;
 }
 
 interface ChairsidePackageServiceListProps {
@@ -51,9 +52,24 @@ export const ChairsidePackageServiceList: React.FC<ChairsidePackageServiceListPr
 							</span>
 						}
 					/>
-					<span className="font-mono text-xs font-bold text-[var(--ink)] shrink-0 mt-1 whitespace-nowrap">
-						{money(svc.priceRub)}
-					</span>
+					{svc.requiresManualPricing ? (
+						<span
+							className="inline-flex flex-col items-end shrink-0 mt-0.5 whitespace-nowrap"
+							title="Услуга не найдена в прейскуранте — цену можно указать вручную в счёте"
+							data-testid={`package-service-unpriced-${svc.code804n}`}
+						>
+							<span className="dente-money font-sans tabular-nums text-xs font-semibold text-[var(--muted)]" aria-label="Цена не задана">
+								—
+							</span>
+							<span className="text-[11px] leading-tight text-[var(--warn-fg)]">
+								Цена не задана
+							</span>
+						</span>
+					) : (
+						<span className="dente-money font-sans tabular-nums text-xs font-bold text-[var(--ink)] shrink-0 mt-1 whitespace-nowrap">
+							{money(svc.priceRub)}
+						</span>
+					)}
 				</div>
 			))}
 		</div>
