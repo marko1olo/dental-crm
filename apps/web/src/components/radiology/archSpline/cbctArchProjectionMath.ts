@@ -44,6 +44,7 @@ export interface BuildDentalArchCurveExtras {
 	readonly archConfidence?: number | undefined;
 	readonly metalOccludedFraction?: number | undefined;
 	readonly archAbstainReasonsRu?: readonly string[] | undefined;
+	readonly isManual?: boolean | undefined;
 }
 
 function preserveArchMetadata(
@@ -73,6 +74,7 @@ function preserveArchMetadata(
 		archConfidence: archCurve.archConfidence,
 		metalOccludedFraction: archCurve.metalOccludedFraction,
 		archAbstainReasonsRu: archCurve.archAbstainReasonsRu,
+		isManual: archCurve.isManual,
 	};
 }
 
@@ -189,6 +191,7 @@ export function buildDentalArchCurve(
 		...(v2Extras?.archAbstainReasonsRu && v2Extras.archAbstainReasonsRu.length > 0
 			? { archAbstainReasonsRu: v2Extras.archAbstainReasonsRu }
 			: {}),
+		...(v2Extras?.isManual !== undefined ? { isManual: v2Extras.isManual } : {}),
 	};
 }
 
@@ -238,7 +241,7 @@ export function updateDentalArchAnchorPosition(
 		0,
 		undefined,
 		undefined,
-		preserveArchMetadata(archCurve, undefined),
+		{ ...preserveArchMetadata(archCurve, undefined), isManual: true },
 	);
 }
 
@@ -295,6 +298,6 @@ export function updateMagneticArchControlPoint(
 		0,
 		undefined,
 		undefined,
-		preserveArchMetadata(archCurve, updatedHandles),
+		{ ...preserveArchMetadata(archCurve, updatedHandles), isManual: true },
 	);
 }

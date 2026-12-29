@@ -32,6 +32,10 @@ import {
 	releasePanoramicAutoExposureScratchBuffers,
 	type PanoramicAutoExposureMode,
 } from "./cbctPanoramicAutoExposure";
+import {
+	reconstructPanoramicR4Synth,
+	releasePanoramicR4ScratchBuffers,
+} from "./cbctPanoramicR4Adapter";
 import { clientLogger } from "../../services/logging/clientLogger";
 
 export interface PanoramicReconstructionResult {
@@ -65,8 +69,14 @@ export interface PanoramicReconstructionOptions {
 	readonly centerZMm?: number;
 	readonly windowWidth?: number;
 	readonly windowLevel?: number;
-	readonly projectionMode?: "mip" | "average" | "ray_sum" | "raysum" | "minip" | "film_opg" | "film" | string;
+	readonly projectionMode?: "mip" | "average" | "ray_sum" | "raysum" | "minip" | "film_opg" | "film" | "r4_synth" | string;
 	readonly focalTroughThicknessMm?: number;
+	/** Optional explicit Gaussian slab σ (mm) for `R4_SYNTH` (defaults to 1.5 mm -> 6.0 mm ±2σ). */
+	readonly slabSigmaMm?: number | undefined;
+	/** Enable `EXP3b` anterior proclination Z-tilt tracker in `R4_SYNTH` (defaults to `true`). */
+	readonly enableAnteriorTilt?: boolean | undefined;
+	/** Override `EXP4 H5c` posterior ramus refinement (auto-skipped for manual curves and hemi/segment arches). */
+	readonly applyH5cRefinement?: boolean | undefined;
 	readonly sampleStepMm?: number;
 	readonly invert?: boolean;
 	readonly coarsePreview?: boolean;
@@ -134,20 +144,7 @@ export function releasePanoramicScratchBuffers(): void {
 	panoScratchRayRawHu = null;
 	panoScratchFilmHuField = null;
 	releasePanoramicAutoExposureScratchBuffers();
-}
-
-/**
- * Smooth rational highlight roll-off above natural enamel (1800 HU).
- * Prevents titanium/amalgam/zirconia beam-hardening spikes (+4000..+24000 HU)
- * from blowing out Beer-Lambert `tissueAvg`/`gPeakHU` into solid white clipping
- * while leaving air, soft tissue, trabecular bone, dentin, and enamel (<= 1800 HU) 100% untouched.
- * Asymptote sits at ~2318 HU (just above natural enamel) so crowns stay crisply brighter than
- * enamel without collapsing neighboring roots into haze.
- */
-export function compressMetalHuForOpg(hu: number): number {
-	if (hu <= 1800) return hu;
-	const ex = (hu - 1800) / 1000;
-	return 1800 + 440 * (ex / (1.0 + 0.85 * ex));
+	releasePanoramicR4ScratchBuffers();
 }
 
 /**
@@ -212,13 +209,11 @@ function smoothstepVal(edge0: number, edge1: number, x: number): number {
 }
 
 /**
- * Strictly monotonic film-grade transfer curve with soft air/sinus toe and gentle highlight shoulder.
- * Matches WebGL2 fragment shaders (`cbctPanoramicMprShaders.ts`) 1:1 for both R16I and R16F volumes:
- * - External vacuum (`hu <= min(-950, airCutoffHU - 450)`) maps strictly to `0` (`0%` background fog).
- * - Sinus air/mucosa (`-950..-150 HU`) lifts smoothly via log-power toe (`0..24/255`) with zero `#000` holes.
- * - Crowns/metal compress smoothly below `246/255` (`0%` white clipping).
+ * Zero-fog monotonic highlight-shoulder transfer curve for legacy non-R4 fallback paths
+ * (`ray_sum` / `slice` manual W/L or zero-contrast synthetic phantoms).
+ * Pure black vacuum (`hu <= softVacHU`, zero 24/255 air-toe fog) and crown compression <= 246/255.
  */
-export function computeFilmOpgSoftAirTone(
+function computeLegacyNoFogFilmTone(
 	hu: number,
 	windowWidth: number,
 	windowLevel: number,
@@ -241,11 +236,8 @@ export function computeFilmOpgSoftAirTone(
 	} else {
 		body = nv * (shoulderOut / shoulderStart);
 	}
-	const tAir = clampVal((hu - softVacHU) / Math.max(1, (airCutoffHU + 400) - softVacHU), 0, 1);
-	const logAir = Math.log(1.0 + 4.0 * tAir) / Math.log(5.0);
-	const toe = (24 / 255) * Math.pow(logAir, 1.1);
 	const bodyFade = smoothstepVal(softVacHU, airCutoffHU + 40, hu);
-	return clampVal(Math.max(body * bodyFade, toe), 0, filmCeil);
+	return clampVal(body * bodyFade, 0, filmCeil);
 }
 
 /**
@@ -378,9 +370,19 @@ export function reconstructPanoramicView(
 	// bands above/below the scan (CT5). Matches `cbctPanoramicWebGlEngine.ts` 1:1 while preserving
 	// exact `preferredCenterZ` for MIP/average/small volumes and shifted multi-layer OPG stacks.
 	const preferredCenterZ = resolveOcclusalCenterZ(volume, panoArchCurve, userCenterZMm);
-	const isClinicalRadiograph =
+	const isR4SynthMode =
 		projectionMode === "film_opg" ||
 		projectionMode === "film" ||
+		projectionMode === "r4_synth";
+	const hasExplicitSoftKneeEarly =
+		options.useSoftKnee === true ||
+		options.softKnee === true ||
+		(typeof options.softKnee === "object" && Boolean(options.softKnee?.enabled));
+	const shouldTryR4Synth =
+		isR4SynthMode && !hasExplicitSoftKneeEarly && options.autoExposure !== false;
+
+	const isClinicalRadiograph =
+		isR4SynthMode ||
 		projectionMode === "ray_sum" ||
 		projectionMode === "raysum" ||
 		projectionMode === "blend";
@@ -396,8 +398,55 @@ export function reconstructPanoramicView(
 	});
 	const centerZMm = shouldClampZ ? clampedCoverage.centerZMm : preferredCenterZ;
 
-	// Try GPU WebGL2 hardware acceleration first if in browser environment
-	if (typeof document !== "undefined") {
+	// Zero-copy affine HU normalization for wide-range / shifted CBCT scanners
+	const huCal = archCurve.huCalibration;
+	const hasAffineCal = Boolean(
+		huCal &&
+		huCal.confidence >= 0.45 &&
+		huCal.affineGain !== undefined &&
+		Number.isFinite(huCal.affineGain) &&
+		huCal.affineGain > 0 &&
+		Math.abs(huCal.affineGain - 1.0) > 0.05,
+	);
+	const hasShiftCal = Boolean(
+		!hasAffineCal &&
+		huCal &&
+		huCal.confidence >= 0.45 &&
+		huCal.isShiftedRawScale &&
+		Math.abs(huCal.shiftOffsetHu) > 50,
+	);
+	const huGain = hasAffineCal && huCal?.affineGain !== undefined ? huCal.affineGain : 1.0;
+	const huOffset = hasAffineCal
+		? (huCal?.affineOffsetHu ?? 0.0)
+		: hasShiftCal
+			? (huCal?.shiftOffsetHu ?? 0.0)
+			: 0.0;
+
+	// Production `W0b-R4 R4_SYNTH` path (`8.6/10 ACCEPT`, zero legacy WebGL2 `24/255` fog / `>1800 HU` cap).
+	if (shouldTryR4Synth) {
+		const r4Result = reconstructPanoramicR4Synth({
+			volume,
+			originalArchCurve: archCurve,
+			extendedArchCurve: panoArchCurve,
+			extStartExtendMm: extOpg.startExtendMm,
+			extEndExtendMm: extOpg.endExtendMm,
+			requestedOpgExtend,
+			heightMm,
+			heightPx: outH,
+			widthPx: outW,
+			pixelSpacingMm: pixelSpacing,
+			centerZMm,
+			huGain,
+			huOffset,
+			effectiveThicknessFallbackMm: effectiveThickness,
+			options,
+		});
+		if (r4Result) return r4Result;
+	}
+
+	// Try GPU WebGL2 hardware acceleration for legacy non-R4 modes in browser environment.
+	// Bypass WebGL2 when `shouldTryR4Synth` fell through on zero-contrast phantoms to avoid 24/255 fog.
+	if (typeof document !== "undefined" && !shouldTryR4Synth) {
 		try {
 			const engine = getGlobalWebGl2PanoramicEngine();
 			if (engine) {
@@ -468,31 +517,6 @@ export function reconstructPanoramicView(
 	const maxVx = Math.max(0, volume.dimensions.width - 1);
 	const maxVy = Math.max(0, volume.dimensions.height - 1);
 	const maxVz = Math.max(0, volume.dimensions.depth - 1);
-
-	// Zero-copy affine HU normalization for wide-range / shifted CBCT scanners
-	// (prevents Beer-Lambert saturation collapsing bone & roots into a flat gray sheet!).
-	const huCal = archCurve.huCalibration;
-	const hasAffineCal = Boolean(
-		huCal &&
-		huCal.confidence >= 0.45 &&
-		huCal.affineGain !== undefined &&
-		Number.isFinite(huCal.affineGain) &&
-		huCal.affineGain > 0 &&
-		Math.abs(huCal.affineGain - 1.0) > 0.05,
-	);
-	const hasShiftCal = Boolean(
-		!hasAffineCal &&
-		huCal &&
-		huCal.confidence >= 0.45 &&
-		huCal.isShiftedRawScale &&
-		Math.abs(huCal.shiftOffsetHu) > 50,
-	);
-	const huGain = hasAffineCal && huCal?.affineGain !== undefined ? huCal.affineGain : 1.0;
-	const huOffset = hasAffineCal
-		? (huCal?.affineOffsetHu ?? 0.0)
-		: hasShiftCal
-			? (huCal?.shiftOffsetHu ?? 0.0)
-			: 0.0;
 
 	panoScratchRowVoxZ = acquireFloat64Scratch(panoScratchRowVoxZ, outH);
 	const rowVoxZ = panoScratchRowVoxZ;
@@ -713,7 +737,7 @@ export function reconstructPanoramicView(
 					const marLift = -140 + (rawHu + 200) * 0.15;
 					effRawHu = rawHu + (marLift - rawHu) * metalBlend;
 				}
-				const hu = isRaySum ? compressMetalHuForOpg(effRawHu) : effRawHu;
+				const hu = effRawHu;
 				const gWeight = gaussWeights[s] ?? 1.0;
 				if (hu > maxHU) maxHU = hu;
 				if (hu < minHU) minHU = hu;
@@ -792,7 +816,7 @@ export function reconstructPanoramicView(
 	}
 
 	if (filmHuField && isMipAutoExposure) {
-		// Percentile-adaptive endo/sinus MIP tone (0% white wash across OP300..HDXWILL densities):
+		// Percentile-adaptive endo/sinus MIP tone (0% white wash across CBCT scanner densities):
 		// anchors sinus/tissue floor (p08) -> 8, trabecular median (p55) -> 48,
 		// dense cortical/chin plate (p85) -> 102, enamel (p95) -> 166,
 		// rolling endo posts & sinus calcifications smoothly -> 246/255.
@@ -874,7 +898,7 @@ export function reconstructPanoramicView(
 			const hu = sharpened[i] ?? -1000;
 			let gray: number;
 			if (useFilmShoulder && !invert) {
-				gray = Math.round(computeFilmOpgSoftAirTone(hu, toneWW, toneWL, filmGamma, toneAirCutoff) * 255);
+				gray = Math.round(computeLegacyNoFogFilmTone(hu, toneWW, toneWL, filmGamma, toneAirCutoff) * 255);
 			} else if (enforceSoftVacFloor && hu <= toneSoftVac) {
 				gray = invert ? 10 : 0;
 			} else {

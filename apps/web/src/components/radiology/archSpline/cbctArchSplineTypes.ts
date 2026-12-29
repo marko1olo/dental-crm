@@ -70,6 +70,8 @@ export interface DentalArchCurve {
 	readonly archConfidence?: number | undefined;
 	readonly metalOccludedFraction?: number | undefined;
 	readonly archAbstainReasonsRu?: readonly string[] | undefined;
+	/** True after a clinician manually edits or draws the arch curve (prevents auto H5c recentering). */
+	readonly isManual?: boolean | undefined;
 }
 
 // ─── DEFAULT ANATOMICAL DENTAL ARCH ANCHORS (ADULT DENTITION) ───────────────

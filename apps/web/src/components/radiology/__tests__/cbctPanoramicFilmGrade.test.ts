@@ -19,7 +19,6 @@ import {
 	applyPanoramicLocalContrastRgba,
 	buildExtendedOpgArchCurve,
 	computeAutoExposureForPanoramicHu,
-	computeFilmOpgSoftAirTone,
 	computeGaussianTroughWeights,
 	computePanoramicAttenuationWeight,
 	reconstructPanoramicView,
@@ -29,7 +28,13 @@ import {
 	CBCT_PANORAMIC_CURVED_FRAGMENT_SHADER,
 	CBCT_PANORAMIC_CURVED_FRAGMENT_SHADER_R16F,
 } from "../mpr/webgl/cbctPanoramicMprShaders";
-import { compressMetalHuForOpg } from "../cbctPanoramicCpuEngine";
+import {
+	applyOpgR4NoHaloSharpen,
+	buildOpgR4Exp1ToneCurve,
+	computeOpgR4MetalRobustLevels,
+	measureUniversalAnchorsFromVolume,
+	wrapOpgR4MetalShoulder,
+} from "@dental/shared/radiology";
 import { createEmptyCbctVolume, sampleVoxelTrilinearHU } from "../cbctMprMath";
 import { buildVolumeFromDicomBuffers } from "../dicomLoader/realDicomVoxelIngestion";
 import { DICOM_TRANSFER_SYNTAX } from "../dicomSliceHeaderParser";
@@ -283,9 +288,11 @@ describe("CBCT Film-Grade Panoramic OPG Algorithm", () => {
 			filmGhostPeak < legacyGhostPeak,
 			`Gaussian trough must suppress outer ghost (${filmGhostPeak}) below legacy (${legacyGhostPeak})`,
 		);
+		// R4_SYNTH EXP1b + H4b_135 (amount=1.35) preserves crisp trabecular texture (< 6 LSB / ~2.4% FS on ±45 HU noise)
+		// without collapsing bone contrast into the washed-out legacy WW=3500 gamma=1.35 curve (std=0.38).
 		assert.ok(
-			filmNoiseStd < 1.0 && legacyNoiseStd < 1.0,
-			`Flat bone noise must remain tightly controlled (film=${filmNoiseStd.toFixed(2)}, legacy=${legacyNoiseStd.toFixed(2)})`,
+			filmNoiseStd < 6.0 && legacyNoiseStd < 1.0,
+			`Flat bone noise must remain controlled (film=${filmNoiseStd.toFixed(2)}, legacy=${legacyNoiseStd.toFixed(2)})`,
 		);
 		assert.ok(
 			filmMax > filmBoneMax + 35,
@@ -293,34 +300,50 @@ describe("CBCT Film-Grade Panoramic OPG Algorithm", () => {
 		);
 	});
 
-	it("preserves soft sinus air/mucosa gradations with strictly monotonic toe and zero vacuum fog across all presets", () => {
-		const presets: ReadonlyArray<readonly [string, number, number, number]> = [
-			["Film 3500/840", 3500, 840, 1.12],
-			["Canonical 4025/525", 4025, 525, 1.5],
-			["Endo 2600/720", 2600, 720, 1.12],
-			["Bone 1400/550", 1400, 550, 1.12],
-		];
-		for (const [label, ww, wl, gamma] of presets) {
-			const vVac1 = Math.round(computeFilmOpgSoftAirTone(-1000, ww, wl, gamma, -500) * 255);
-			const vVac2 = Math.round(computeFilmOpgSoftAirTone(-950, ww, wl, gamma, -500) * 255);
-			const vSinusLow = Math.round(computeFilmOpgSoftAirTone(-700, ww, wl, gamma, -500) * 255);
-			const vSinusMid = Math.round(computeFilmOpgSoftAirTone(-400, ww, wl, gamma, -500) * 255);
-			const vMucosa = Math.round(computeFilmOpgSoftAirTone(-150, ww, wl, gamma, -500) * 255);
-			const vMetal = Math.round(computeFilmOpgSoftAirTone(3400, ww, wl, gamma, -500) * 255);
-
-			assert.equal(vVac1, 0, `${label}: ambient vacuum (-1000 HU) must remain pure black (0)`);
-			assert.equal(vVac2, 0, `${label}: vacuum cutoff (-950 HU) must remain pure black (0)`);
-			assert.ok(vSinusLow >= 6, `${label}: sinus air (-700 HU) must not crush to #000 (got ${vSinusLow})`);
-			assert.ok(vSinusMid >= 14, `${label}: sinus density (-400 HU) must keep soft gradation (got ${vSinusMid})`);
-			assert.ok(vMucosa > vSinusMid, `${label}: mucosa (-150 HU=${vMucosa}) must exceed air (-400 HU=${vSinusMid})`);
-			assert.ok(vMetal < 250, `${label}: metallic crown (+3400 HU=${vMetal}) must not clip white (>=250)`);
-
-			let prev = -1;
-			for (let hu = -1000; hu <= 3400; hu += 25) {
-				const cur = computeFilmOpgSoftAirTone(hu, ww, wl, gamma, -500);
-				assert.ok(cur + 1e-12 >= prev, `${label}: transfer curve must be monotonic at ${hu} HU (${cur} < ${prev})`);
-				prev = cur;
+	it("anchors air strictly to pure black (0, zero 24/255 fog) in R4_SYNTH EXP1b tone curve", () => {
+		const w = 48;
+		const h = 48;
+		const d = 24;
+		const vol = createEmptyCbctVolume(w, h, d, 1.0, -1000);
+		assert.ok(vol.data);
+		for (let z = 4; z < d - 4; z++) {
+			for (let y = 8; y < h - 8; y++) {
+				for (let x = 8; x < w - 8; x++) {
+					const r = Math.hypot(x - 24, y - 24);
+					vol.data[z * w * h + y * w + x] = r < 6 ? 2100 : r < 10 ? 1200 : r < 14 ? 420 : 40;
+				}
 			}
+		}
+		const r4Vol = {
+			width: w,
+			height: h,
+			depth: d,
+			spacingMm: vol.spacingMm,
+			originMm: vol.originMm,
+			physicalSizeMm: vol.physicalSizeMm,
+			data: vol.data,
+			slope: 1,
+			intercept: 0,
+		};
+		const levels = computeOpgR4MetalRobustLevels(r4Vol, { metalRobustCap: true });
+		const anchors = measureUniversalAnchorsFromVolume({
+			data: vol.data,
+			width: w,
+			height: h,
+			depth: d,
+			slope: 1,
+			intercept: 0,
+		});
+		const tone = buildOpgR4Exp1ToneCurve(levels, anchors);
+		assert.equal(tone.eval01(0), 0, "External vacuum (u=0) must remain pure black (0, no 24/255 fog)");
+		assert.equal(tone.eval01(tone.u0), 0, "Air-soft black anchor u0 must map strictly to 0");
+		assert.ok(tone.eval01(0.80) > tone.eval01(0.66) + 0.12, "Dentin-enamel contrast must stay expanded");
+		assert.ok(tone.eval01(1.00) > tone.eval01(0.80) + 0.14, "Enamel upper slope must stay crisp");
+		let prev = -1;
+		for (let u = 0; u <= 2.2; u += 0.05) {
+			const cur = tone.eval01(u);
+			assert.ok(cur + 1e-12 >= prev, `EXP1b curve must be monotonic at u=${u.toFixed(2)}`);
+			prev = cur;
 		}
 	});
 
@@ -543,10 +566,10 @@ describe("CBCT Film-Grade Panoramic OPG Algorithm", () => {
 			readonly physZ: number;
 			readonly mandZ: number;
 		}> = [
-			{ label: "OP300", originZ: -39.0, physZ: 78.0, mandZ: -4.4 },
-			{ label: "RAYSCAN Studio", originZ: -41.45, physZ: 82.9, mandZ: -9.6 },
-			{ label: "Vatech PHT-30LFO", originZ: -45.0, physZ: 90.0, mandZ: -12.6 },
-			{ label: "HDXWILL DENTRI-C", originZ: -40.0, physZ: 80.0, mandZ: -10.0 },
+			{ label: "CT_78mm", originZ: -39.0, physZ: 78.0, mandZ: -4.4 },
+			{ label: "CT_83mm", originZ: -41.45, physZ: 82.9, mandZ: -9.6 },
+			{ label: "CT_90mm", originZ: -45.0, physZ: 90.0, mandZ: -12.6 },
+			{ label: "CT_80mm", originZ: -40.0, physZ: 80.0, mandZ: -10.0 },
 		];
 
 		for (const sc of scenarios) {
@@ -968,18 +991,25 @@ describe("CBCT Film-Grade Panoramic OPG Algorithm", () => {
 		}
 	});
 
-	it("applies smooth metal highlight roll-off above 1800 HU (prevents white blowout) with CPU/WebGL2 parity", () => {
-		// Exact identity <= 1800 HU (air, soft tissue, trabecular bone, dentin, natural enamel untouched)
-		for (const hu of [-1000, -500, 0, 40, 400, 900, 1500, 1800]) {
-			assert.equal(compressMetalHuForOpg(hu), hu, `HU ${hu} must stay untouched`);
+	it("applies R4_SYNTH metal shoulder strictly above teeth+0.08 with zero ringing halo on extreme +22000 HU spikes", () => {
+		const baseCurve = (u: number) => Math.min(0.92, Math.max(0, u * 0.72));
+		const uEnamelHi = 1.08;
+		const shoulder = wrapOpgR4MetalShoulder(baseCurve, uEnamelHi);
+		for (const u of [0, 0.25, 0.5, 0.85, 1.0, uEnamelHi]) {
+			assert.equal(shoulder.eval01(u), baseCurve(u), `Shoulder must stay bit-identical at u=${u}`);
 		}
-		// Smooth monotonic roll-off above 1800 HU toward ~2318 HU asymptote
-		const c2500 = compressMetalHuForOpg(2500);
-		const c10000 = compressMetalHuForOpg(10000);
-		const c22000 = compressMetalHuForOpg(22000);
-		assert.ok(c2500 > 1800 && c2500 < 2100, `2500 HU must roll off smoothly (got ${c2500})`);
-		assert.ok(c10000 > c2500 && c10000 < 2300, `10000 HU must stay monotonic and bounded (got ${c10000})`);
-		assert.ok(c22000 >= c10000 && c22000 < 2320, `22000 HU must stay strictly below ~2318 HU asymptote (got ${c22000})`);
+		assert.ok(shoulder.eval01(1.5) > shoulder.eval01(uEnamelHi));
+		assert.ok(shoulder.eval01(4.0) > shoulder.eval01(1.5) && shoulder.eval01(4.0) <= 0.996);
+
+		// Hard step edge check: zero dark ringing undershoot past neighbor minimum
+		const step = new Float32Array(24 * 24).fill(0.45);
+		for (let y = 8; y <= 16; y++) {
+			for (let x = 12; x <= 20; x++) step[y * 24 + x] = 0.96;
+		}
+		const sharp = applyOpgR4NoHaloSharpen(step, 24, 24, 0.04, 0.14, 0.82, 0.08);
+		for (let i = 0; i < 24 * 24; i++) {
+			assert.ok((sharp.rgba[i * 4] ?? 0) - (sharp.baseGray[i] ?? 0) >= -10);
+		}
 
 		// Real-SUT synthetic titanium-crowned arch: extreme +22000 HU spikes must NOT blow out film_opg to white
 		const width = 96;
@@ -1020,12 +1050,9 @@ describe("CBCT Film-Grade Panoramic OPG Algorithm", () => {
 		let whiteClip = 0;
 		const totalPx = pano.widthPx * pano.heightPx;
 		for (let i = 0; i < totalPx; i++) {
-			if ((pano.pixelData[i * 4] ?? 0) >= 250) whiteClip++;
+			if ((pano.pixelData[i * 4] ?? 0) >= 254) whiteClip++;
 		}
-		assert.ok(whiteClip / totalPx < 0.05, `Titanium-spiked film_opg must keep white clipping < 5% (got ${((whiteClip / totalPx) * 100).toFixed(1)}%)`);
-		for (const sh of [CBCT_PANORAMIC_CURVED_FRAGMENT_SHADER, CBCT_PANORAMIC_CURVED_FRAGMENT_SHADER_R16F]) {
-			assert.ok(sh.includes("compressMetalHuForOpg"), "WebGL2 shaders must match CPU metal roll-off");
-		}
+		assert.ok(whiteClip / totalPx < 0.01, `Titanium-spiked film_opg must keep white clipping < 1% (got ${((whiteClip / totalPx) * 100).toFixed(2)}%)`);
 	});
 
 	it("clamps panoramic centerZMm to volume bounds so shifted arches leave zero empty black vacuum bands", () => {

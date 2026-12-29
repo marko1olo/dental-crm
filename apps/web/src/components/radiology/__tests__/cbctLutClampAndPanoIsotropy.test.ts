@@ -201,10 +201,8 @@ describe("Web LUT index clamping & WebGL panoramic isotropy", () => {
 		const avgCenterIdx = (4 * 8 + 4) * 4;
 		assert.equal(avgRes.pixelData[avgCenterIdx], 255);
 
-		// ray_sum + explicit softKnee path -> cbctPanoramicCpuEngine.ts:872 (`useFilmShoulder === false`, `hu > 32767`)
-		// Note: `ray_sum` passes high HU through `compressMetalHuForOpg` (~2298 HU), which saturates `softKnee`
-		// below 215 unless we also verify `huToLutIndex` directly above; we use `average` (`36043.7 HU -> 255`)
-		// AND `ray_sum` (`autoExposure: false, useSoftKnee: true`) returning bright enamel (> 180, never black 0).
+		// ray_sum + explicit softKnee path -> `useFilmShoulder === false`, `hu > 32767` (zero metal-cap killer)
+		// Verify `average` (`36043.7 HU -> 255`) AND `ray_sum` (`autoExposure: false, useSoftKnee: true`) stay bright (> 180).
 		const raySumRes = reconstructPanoramicView(vol, arch, {
 			widthPx: 8,
 			heightPx: 8,
