@@ -486,7 +486,7 @@ html.dark:not([data-theme]) {
 	--warn-bg: rgba(251, 191, 36, 0.14);
 	--warn-fg: #fbbf24;
 	--bad-bg: rgba(248, 113, 113, 0.15);
-	--bad-fg: #f87171;
+	--bad-fg: #fca5a5;
 	--info-bg: rgba(56, 189, 248, 0.14);
 	--info-fg: #38bdf8;
 	--glass-panel: rgba(17, 25, 24, 0.84);
@@ -870,7 +870,7 @@ html.dark:not([data-theme]) {
 	--warn-bg: rgba(251, 191, 36, 0.15);
 	--warn-fg: #fbbf24;
 	--bad-bg: rgba(248, 113, 113, 0.15);
-	--bad-fg: #f87171;
+	--bad-fg: #fca5a5;
 	--info-bg: rgba(56, 189, 248, 0.18);
 	--info-fg: #38bdf8;
 	--glass-panel: rgba(12, 30, 61, 0.9);
@@ -929,10 +929,10 @@ html.dark:not([data-theme]) {
 	--line-strong: rgba(52, 211, 153, 0.4);
 	--teal: #34d399;
 	--teal-dark: #10b981;
-	--teal-2: #10b981;
-	--teal-text: #34d399;
-	--accent-text: #34d399;
-	--primary-text: #34d399;
+	--teal-2: #6ee7b7;
+	--teal-text: #a7f3d0;
+	--accent-text: #a7f3d0;
+	--primary-text: #a7f3d0;
 	--on-teal: #01140b;
 	--teal-fill: #34d399;
 	--teal-soft: rgba(52, 211, 153, 0.2);
@@ -944,11 +944,11 @@ html.dark:not([data-theme]) {
 	--primary-hover: #065f46;
 	--primary-fg: #ffffff;
 	--ok-bg: rgba(52, 211, 153, 0.15);
-	--ok-fg: #34d399;
+	--ok-fg: #6ee7b7;
 	--warn-bg: rgba(251, 191, 36, 0.15);
-	--warn-fg: #fbbf24;
+	--warn-fg: #fcd34d;
 	--bad-bg: rgba(248, 113, 113, 0.15);
-	--bad-fg: #f87171;
+	--bad-fg: #fca5a5;
 	--info-bg: rgba(110, 231, 183, 0.15);
 	--info-fg: #6ee7b7;
 	--glass-panel: rgba(6, 78, 59, 0.9);

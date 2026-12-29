@@ -26,18 +26,26 @@
 html.dark .payment-tax-defaults,
 [data-theme="dark"] .payment-tax-defaults,
 [data-theme="night"] .payment-tax-defaults,
+[data-theme="oled"] .payment-tax-defaults,
+[data-theme="ocean"] .payment-tax-defaults,
+[data-theme="emerald"] .payment-tax-defaults,
+[data-theme="cyber_xray"] .payment-tax-defaults,
 .dark .payment-tax-defaults,
 body.dark-mode .payment-tax-defaults {
-	background: var(--surface-alt, #1e293b);
-	border-color: var(--glass-border, rgba(255, 255, 255, 0.1));
+	background: var(--paper-soft);
+	border-color: var(--line);
 }
 
 html.dark .payment-tax-defaults small,
 [data-theme="dark"] .payment-tax-defaults small,
 [data-theme="night"] .payment-tax-defaults small,
+[data-theme="oled"] .payment-tax-defaults small,
+[data-theme="ocean"] .payment-tax-defaults small,
+[data-theme="emerald"] .payment-tax-defaults small,
+[data-theme="cyber_xray"] .payment-tax-defaults small,
 .dark .payment-tax-defaults small,
 body.dark-mode .payment-tax-defaults small {
-	color: var(--muted, #94a3b8);
+	color: var(--muted);
 }
 
 .payment-capture-feedback {
@@ -55,11 +63,15 @@ body.dark-mode .payment-tax-defaults small {
 html.dark .payment-capture-feedback,
 [data-theme="dark"] .payment-capture-feedback,
 [data-theme="night"] .payment-capture-feedback,
+[data-theme="oled"] .payment-capture-feedback,
+[data-theme="ocean"] .payment-capture-feedback,
+[data-theme="emerald"] .payment-capture-feedback,
+[data-theme="cyber_xray"] .payment-capture-feedback,
 .dark .payment-capture-feedback,
 body.dark-mode .payment-capture-feedback {
-	background: rgba(16, 185, 129, 0.12);
-	border: 1px solid rgba(16, 185, 129, 0.3);
-	color: #6ee7b7;
+	background: var(--ok-bg);
+	border: 1px solid var(--line-strong);
+	color: var(--ok-fg);
 }
 
 .payment-capture-missing {
@@ -87,22 +99,34 @@ body.dark-mode .payment-capture-feedback {
 html.dark .payment-capture-missing,
 [data-theme="dark"] .payment-capture-missing,
 [data-theme="night"] .payment-capture-missing,
+[data-theme="oled"] .payment-capture-missing,
+[data-theme="ocean"] .payment-capture-missing,
+[data-theme="emerald"] .payment-capture-missing,
+[data-theme="cyber_xray"] .payment-capture-missing,
 .dark .payment-capture-missing,
 body.dark-mode .payment-capture-missing {
-	background: rgba(245, 158, 11, 0.12);
-	border: 1px solid rgba(245, 158, 11, 0.3);
-	color: #fcd34d;
+	background: var(--warn-bg);
+	border: 1px solid var(--warn-border);
+	color: var(--warn-fg);
 }
 
 html.dark .payment-capture-missing strong,
 [data-theme="dark"] .payment-capture-missing strong,
 [data-theme="night"] .payment-capture-missing strong,
+[data-theme="oled"] .payment-capture-missing strong,
+[data-theme="ocean"] .payment-capture-missing strong,
+[data-theme="emerald"] .payment-capture-missing strong,
+[data-theme="cyber_xray"] .payment-capture-missing strong,
 .dark .payment-capture-missing strong,
 body.dark-mode .payment-capture-missing strong,
 html.dark .payment-capture-missing ul,
 [data-theme="dark"] .payment-capture-missing ul,
 [data-theme="night"] .payment-capture-missing ul,
+[data-theme="oled"] .payment-capture-missing ul,
+[data-theme="ocean"] .payment-capture-missing ul,
+[data-theme="emerald"] .payment-capture-missing ul,
+[data-theme="cyber_xray"] .payment-capture-missing ul,
 .dark .payment-capture-missing ul,
 body.dark-mode .payment-capture-missing ul {
-	color: #fcd34d;
+	color: var(--warn-fg);
 }

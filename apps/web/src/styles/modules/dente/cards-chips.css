@@ -195,7 +195,7 @@
 	background: var(--warn-bg);
 	color: var(--ink);
 }
-/* Сервер не принял данные — введённое на сервер не попало. 5.30 / 5.26 / 4.92. */
+/* Сервер не принял данные — введённое на сервер не попало. 5.30 / 7.62 / 6.02. */
 .save-pill.save-pill-error {
 	background: var(--bad-bg);
 	color: var(--bad-fg);

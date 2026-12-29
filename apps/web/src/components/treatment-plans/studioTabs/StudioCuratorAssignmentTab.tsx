@@ -3,13 +3,14 @@
  * Мандаты 8b, 8e, 8n: Простота соло-врача (самокурация), 0 disabled кнопок, тихий бэк-офис.
  */
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { shiftCalendarDay } from "@dental/shared";
 import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd } from "@dental/shared/time/clinicTime";
 import { UserCheck, Calendar, FileText, CheckCircle2, AlertCircle } from "lucide-react";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { patchTreatmentPlanCuratorApi } from "../../../services/treatmentPlansApi";
 import { useAppStore } from "../../../store/appStore";
+import { ROLE_DISPLAY_NAMES } from "../../settings/roleMatrix/roleMatrixConstants";
 import {
 	normalizeToPipelineStage,
 	UNIFIED_PIPELINE_STAGE_OPTIONS,
@@ -18,6 +19,71 @@ import { DenteButton } from "../../ui/DenteButton";
 import { DenteDateInput } from "../../ui/DenteDateInput";
 import { DenteSelect } from "../../ui/DenteSelect";
 import { DenteTextarea } from "../../ui/DenteTextarea";
+
+export interface CuratorStaffSelectOption {
+	readonly value: string;
+	readonly label: string;
+}
+
+export function formatCuratorRoleLabel(role: string): string {
+	const trimmed = role.trim();
+	if (!trimmed) return "";
+	const matched = Object.entries(ROLE_DISPLAY_NAMES).find(([key]) => key === trimmed);
+	if (matched) return matched[1];
+	if (trimmed === "administrator") return "Администратор";
+	if (trimmed === "admin") return "Администратор системы";
+	if (trimmed === "manager") return "Управляющий";
+	return "";
+}
+
+export function buildCuratorStaffOptions(
+	staff: readonly { id: string; role?: string | null | undefined; fullName?: string | null | undefined }[],
+	doctorFullName = "",
+): CuratorStaffSelectOption[] {
+	const selfLabel = doctorFullName.trim() ? `Веду сам (${doctorFullName.trim()})` : "Веду сам";
+	return [
+		{ value: "doctor_self", label: selfLabel },
+		...staff.map((member) => {
+			const name = readStaffDisplayName(member);
+			const roleLabel = formatCuratorRoleLabel(typeof member.role === "string" ? member.role : "");
+			return {
+				value: member.id,
+				label: roleLabel ? `${name} (${roleLabel})` : name,
+			};
+		}),
+	];
+}
+
+export function readStaffDisplayName(staff: { fullName?: string | null | undefined }): string {
+	const full = typeof staff.fullName === "string" ? staff.fullName.trim() : "";
+	if (full.length > 0) return full;
+	const alt: unknown = "name" in staff ? Reflect.get(staff, "name") : undefined;
+	if (typeof alt === "string" && alt.trim().length > 0) return alt.trim();
+	return "Сотрудник";
+}
+
+export function scheduleCuratorSuccessBannerClear(
+	timerRef: { current: ReturnType<typeof setTimeout> | null },
+	onClear: () => void,
+	delayMs = 2500,
+): void {
+	if (timerRef.current !== null) {
+		clearTimeout(timerRef.current);
+	}
+	timerRef.current = setTimeout(() => {
+		timerRef.current = null;
+		onClear();
+	}, delayMs);
+}
+
+export function clearCuratorSuccessBannerTimer(
+	timerRef: { current: ReturnType<typeof setTimeout> | null },
+): void {
+	if (timerRef.current !== null) {
+		clearTimeout(timerRef.current);
+		timerRef.current = null;
+	}
+}
 
 export interface StudioCuratorAssignmentTabProps {
 	readonly doctorFullName?: string | undefined;
@@ -45,11 +111,10 @@ export const StudioCuratorAssignmentTab: React.FC<StudioCuratorAssignmentTabProp
 	onSaveCuratorSettings,
 }) => {
 	const dashboard = useAppStore((s) => s.dashboard);
-	const staffList = (dashboard?.clinicSettings?.staff ?? []).map((s) => ({
-		id: s.id,
-		name: s.fullName || (s as { name?: string }).name || "Сотрудник",
-		role: s.role,
-	}));
+	const curatorOptions = buildCuratorStaffOptions(
+		dashboard?.clinicSettings?.staff ?? [],
+		doctorFullName,
+	);
 
 	const [selectedCuratorId, setSelectedCuratorId] = useState<string>(initialCuratorId || "doctor_self");
 	const [funnelStage, setFunnelStage] = useState<string>(() => normalizeToPipelineStage(initialFunnelStage));
@@ -61,11 +126,22 @@ export const StudioCuratorAssignmentTab: React.FC<StudioCuratorAssignmentTabProp
 	const [saveSuccess, setSaveSuccess] = useState<boolean>(false);
 	const [saveError, setSaveError] = useState<string | null>(null);
 	const [isSaving, setIsSaving] = useState<boolean>(false);
+	const saveSuccessTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+	useEffect(() => {
+		return () => clearCuratorSuccessBannerTimer(saveSuccessTimerRef);
+	}, []);
 
 	const handleSave = async () => {
 		setSaveError(null);
-		const curatorObj = staffList.find((s) => s.id === selectedCuratorId);
-		const curatorName = selectedCuratorId === "doctor_self" ? doctorFullName : curatorObj?.name || doctorFullName;
+		const curatorObj = curatorOptions.find((opt) => opt.value === selectedCuratorId);
+		const staffEntry = (dashboard?.clinicSettings?.staff ?? []).find((s) => s.id === selectedCuratorId);
+		const curatorName =
+			selectedCuratorId === "doctor_self"
+				? doctorFullName
+				: staffEntry
+					? readStaffDisplayName(staffEntry)
+					: curatorObj?.label || doctorFullName;
 		const actualCuratorId = selectedCuratorId === "doctor_self" ? null : (selectedCuratorId || null);
 
 		const isValidUuid = typeof planId === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(planId);
@@ -105,7 +181,7 @@ export const StudioCuratorAssignmentTab: React.FC<StudioCuratorAssignmentTabProp
 		}
 
 		setSaveSuccess(true);
-		setTimeout(() => setSaveSuccess(false), 2500);
+		scheduleCuratorSuccessBannerClear(saveSuccessTimerRef, () => setSaveSuccess(false));
 	};
 
 	return (
@@ -138,13 +214,7 @@ export const StudioCuratorAssignmentTab: React.FC<StudioCuratorAssignmentTabProp
 							id="curator-select"
 							ariaLabel="Ответственный куратор плана"
 							value={selectedCuratorId}
-							options={[
-								{ value: "doctor_self", label: doctorFullName.trim() ? `Веду сам (${doctorFullName.trim()})` : "Веду сам" },
-								...staffList.map((member) => ({
-									value: member.id,
-									label: `${member.name} (${member.role})`,
-								})),
-							]}
+							options={curatorOptions}
 							onChange={setSelectedCuratorId}
 						/>
 					</div>
@@ -198,13 +268,13 @@ export const StudioCuratorAssignmentTab: React.FC<StudioCuratorAssignmentTabProp
 							aria-busy={isSaving}
 							className="max-md:min-h-[44px]"
 						>
-							{isSaving ? "Сохранение..." : "Обновить параметры"}
+							{isSaving ? "Сохраняю…" : "Обновить параметры"}
 						</DenteButton>
 					</div>
 					<DenteTextarea
 						id="curator-notes"
 						rows={4}
-						placeholder="Приоритеты пациента, финансовые договоренности, соображения по рассрочке..."
+						placeholder="Приоритеты пациента, финансовые договорённости, условия рассрочки"
 						value={notes}
 						onChange={(e) => setNotes(e.target.value)}
 						className="text-xs resize-none"

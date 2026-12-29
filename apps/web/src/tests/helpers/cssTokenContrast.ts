@@ -176,13 +176,16 @@ export function collectWcagFailures(
 	parsed: ParsedTokens,
 	themeName: string | null,
 	pairs: readonly (readonly [string, string])[] = WCAG_AA_PAIRS,
+	backdropTokens: readonly string[] = ["--paper"],
 ): string[] {
 	const label = themeName ?? ":root";
-	const paperEntry = resolveToken(parsed, "--paper", themeName);
-	if (!paperEntry) {
-		throw new Error(`Missing --paper token for ${label}`);
-	}
-	const paper = parseColor(paperEntry.value);
+	const backdrops = backdropTokens.map((backdropTok) => {
+		const entry = resolveToken(parsed, backdropTok, themeName);
+		if (!entry) {
+			throw new Error(`Missing ${backdropTok} token for ${label}`);
+		}
+		return { name: backdropTok, color: parseColor(entry.value) };
+	});
 
 	const failures: string[] = [];
 	for (const [fgTok, bgTok] of pairs) {
@@ -197,9 +200,22 @@ export function collectWcagFailures(
 
 		const rawFg = parseColor(fgEntry.value);
 		const rawBg = parseColor(bgEntry.value);
-		const bg = rawBg[3] < 1 ? alphaOver(rawBg, paper) : rawBg;
-		const fg = rawFg[3] < 1 ? alphaOver(rawFg, bg) : rawFg;
-		const ratio = contrastRatio(fg, bg);
+		if (rawBg[3] < 1) {
+			for (const backdrop of backdrops) {
+				const bg = alphaOver(rawBg, backdrop.color);
+				const fg = rawFg[3] < 1 ? alphaOver(rawFg, bg) : rawFg;
+				const ratio = contrastRatio(fg, bg);
+				if (ratio < 4.5) {
+					const via = backdrops.length > 1 ? ` over ${backdrop.name}` : "";
+					failures.push(
+						`${label}: ${fgTok} (${fgEntry.value} L${fgEntry.line}) on ${bgTok} (${bgEntry.value} L${bgEntry.line})${via} = ${ratio.toFixed(2)}:1 < 4.5:1`,
+					);
+				}
+			}
+			continue;
+		}
+		const fg = rawFg[3] < 1 ? alphaOver(rawFg, rawBg) : rawFg;
+		const ratio = contrastRatio(fg, rawBg);
 		if (ratio < 4.5) {
 			failures.push(
 				`${label}: ${fgTok} (${fgEntry.value} L${fgEntry.line}) on ${bgTok} (${bgEntry.value} L${bgEntry.line}) = ${ratio.toFixed(2)}:1 < 4.5:1`,

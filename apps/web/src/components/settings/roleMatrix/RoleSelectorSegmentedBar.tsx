@@ -48,7 +48,9 @@ export const RoleSelectorSegmentedBar: React.FC<RoleSelectorSegmentedBarProps> =
 					leftIcon={<SlidersHorizontal className="w-3.5 h-3.5 shrink-0" />}
 					data-testid="toggle-all-12-roles-btn"
 				>
-					{showAdvanced ? "Скрыть список всех 12 ролей" : "Все 12 ролей (расширенно)"}
+					{showAdvanced
+						? `Скрыть список всех ${ALL_TWELVE_ROLES.length} ролей`
+						: `Все ${ALL_TWELVE_ROLES.length} ролей (расширенно)`}
 				</DenteButton>
 			</div>
 
@@ -118,9 +120,9 @@ export const RoleSelectorSegmentedBar: React.FC<RoleSelectorSegmentedBarProps> =
 					>
 						{(
 							[
-								{ id: "all", label: "Все роли (12)" },
-								{ id: "clinical", label: "Клиника (5)" },
-								{ id: "administrative", label: "Администрация и ИТ (7)" },
+								{ id: "all", label: `Все роли (${ALL_TWELVE_ROLES.length})` },
+								{ id: "clinical", label: `Клиника (${CLINICAL_ROLES.length})` },
+								{ id: "administrative", label: `Администрация и ИТ (${ADMINISTRATIVE_ROLES.length})` },
 							] as const
 						).map((cat) => {
 							const active = activeCategory === cat.id;

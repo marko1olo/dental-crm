@@ -341,7 +341,7 @@ const MEASURED = [
 	{
 		fg: ".save-pill.save-pill-error",
 		bg: ".save-pill.save-pill-error",
-		ratios: [5.3, 5.23, 6.02],
+		ratios: [5.3, 7.62, 6.02],
 	},
 	{
 		fg: ".save-pill.save-pill-saved",

@@ -66,7 +66,7 @@ export const SignatureModalFooter: React.FC<SignatureModalFooterProps> = ({
 				data-testid="confirm-sign-plan-btn"
 				leftIcon={<Lock className="w-4 h-4 shrink-0" />}
 			>
-				{isSubmitting ? "Сохранение..." : signMethod === "sms" && smsSent ? "Подтвердить СМС-код и утвердить" : "Утвердить и подписать"}
+				{isSubmitting ? "Сохраняю…" : signMethod === "sms" && smsSent ? "Подтвердить СМС-код и утвердить" : "Утвердить и подписать"}
 			</DenteButton>
 		</div>
 	);

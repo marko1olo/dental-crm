@@ -8,6 +8,7 @@ import { RoleSelectorSegmentedBar } from "./roleMatrix/RoleSelectorSegmentedBar"
 import { RoleSummaryHeroCard } from "./roleMatrix/RoleSummaryHeroCard";
 import { CATEGORY_METAS } from "./roleMatrix/roleMatrixCategories";
 import {
+	ALL_TWELVE_ROLES,
 	RBAC_PRESET_DEFINITIONS,
 	SUPER_PERMISSIONS_MAP,
 } from "./roleMatrix/roleMatrixConstants";
@@ -52,7 +53,7 @@ export const GranularRoleMatrixView: React.FC<GranularRoleMatrixViewProps> = ({
 							Матрица прав доступа
 						</h2>
 						<span className="text-xs px-2 py-0.5 rounded-full bg-[var(--primary-soft)] text-[var(--primary-text)] font-semibold border border-[var(--line)]">
-							12 ролей клиники
+							{ALL_TWELVE_ROLES.length} ролей клиники
 						</span>
 					</div>
 					<p className="text-xs text-[var(--ink-muted)] m-0">
