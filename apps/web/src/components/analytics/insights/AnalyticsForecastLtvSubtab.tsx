@@ -209,7 +209,7 @@ export const AnalyticsForecastLtvSubtab: React.FC<AnalyticsForecastLtvSubtabProp
 				<DenteCard padding="md">
 					<div className="flex items-center justify-between text-xs text-[var(--ink-muted)]">
 						<span>Остаток на старте</span>
-						<Wallet className="w-4 h-4 text-[var(--primary)] shrink-0" />
+						<Wallet className="w-4 h-4 text-[var(--primary-text)] shrink-0" />
 					</div>
 					<div className="mt-2">
 						{loading ? (
@@ -266,7 +266,7 @@ export const AnalyticsForecastLtvSubtab: React.FC<AnalyticsForecastLtvSubtabProp
 				<DenteCard padding="md">
 					<div className="flex items-center justify-between text-xs text-[var(--ink-muted)]">
 						<span>Прогноз на конец периода</span>
-						<Wallet className="w-4 h-4 text-[var(--primary)] shrink-0" />
+						<Wallet className="w-4 h-4 text-[var(--primary-text)] shrink-0" />
 					</div>
 					<div className="mt-2">
 						{loading ? (

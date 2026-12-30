@@ -75,7 +75,7 @@ export function MarketingAttributionDashboard() {
 						className="min-h-[44px] h-11 min-w-[44px] w-11 px-0 shrink-0"
 						aria-label="Автопилот по базе"
 						title="Автопилот по базе"
-						leftIcon={<Zap className="w-4 h-4 text-[var(--primary)]" aria-hidden="true" />}
+						leftIcon={<Zap className="w-4 h-4 text-[var(--primary-text)]" aria-hidden="true" />}
 						onClick={() => setShowAutopilotCockpit(true)}
 					/>
 				}
@@ -116,7 +116,7 @@ export function MarketingAttributionDashboard() {
 							variant="secondary"
 							size="sm"
 							type="button"
-							leftIcon={<Zap className="w-3.5 h-3.5 text-[var(--primary)]" aria-hidden="true" />}
+							leftIcon={<Zap className="w-3.5 h-3.5 text-[var(--primary-text)]" aria-hidden="true" />}
 							onClick={() => setShowAutopilotCockpit(true)}
 							data-testid="open-autopilot-from-marketing-btn"
 						>

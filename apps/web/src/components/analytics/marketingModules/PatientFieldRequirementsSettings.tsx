@@ -80,7 +80,7 @@ export function PatientFieldRequirementsSettings() {
 			<div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[var(--line)]">
 				<div className="space-y-1">
 					<h3 className="text-base font-bold text-[var(--ink)] m-0 flex items-center gap-2">
-						<Settings size={18} className="text-[var(--primary)]" />
+						<Settings size={18} className="text-[var(--primary-text)]" />
 						Настройка обязательности полей при создании карточки пациента
 					</h3>
 					<p className="text-xs text-[var(--ink-muted)] m-0">

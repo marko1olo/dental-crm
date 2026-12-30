@@ -69,7 +69,7 @@ export const CuratorQueueFiltersBar: React.FC<CuratorQueueFiltersBarProps> = ({
 				clinicalAutonomy
 				className={
 					onlyAttentionFlags
-						? "border-[var(--primary)] bg-[var(--primary-soft,var(--paper-soft))] text-[var(--primary)] font-semibold"
+						? "border-[var(--primary)] bg-[var(--primary-soft,var(--paper-soft))] text-[var(--primary-text)] font-semibold"
 						: ""
 				}
 				leftIcon={<AlertTriangle className="w-3.5 h-3.5" aria-hidden="true" />}

@@ -625,7 +625,7 @@ export const ChairOccupancyReport: React.FC<ChairOccupancyReportProps> = ({
 				header: "Кресло клиники",
 				render: (chair) => (
 					<div className="flex items-center gap-2 font-semibold text-[var(--ink)]">
-						<Armchair className="w-4 h-4 text-[var(--primary)] shrink-0" strokeWidth={1.75} />
+						<Armchair className="w-4 h-4 text-[var(--primary-text)] shrink-0" strokeWidth={1.75} />
 						<span>{chair.chairName}</span>
 					</div>
 				),
@@ -680,7 +680,7 @@ export const ChairOccupancyReport: React.FC<ChairOccupancyReportProps> = ({
 									variant="secondary"
 									size="sm"
 									clinicalAutonomy
-									leftIcon={<CalendarClock className="w-3.5 h-3.5 text-[var(--primary)]" />}
+									leftIcon={<CalendarClock className="w-3.5 h-3.5 text-[var(--primary-text)]" />}
 									onClick={() => {
 										navigateToScheduleFreeSlots({
 											chairId: chair.chairId,
@@ -957,7 +957,7 @@ export const ChairOccupancyReport: React.FC<ChairOccupancyReportProps> = ({
 						<div className="space-y-2.5 min-w-0">
 							<div className="flex flex-wrap items-start justify-between gap-2">
 								<div className="font-semibold text-sm text-[var(--ink)] flex items-start gap-1.5 min-w-0 flex-1">
-									<Armchair className="w-4 h-4 text-[var(--primary)] shrink-0 mt-0.5" strokeWidth={1.75} />
+									<Armchair className="w-4 h-4 text-[var(--primary-text)] shrink-0 mt-0.5" strokeWidth={1.75} />
 									<span className="min-w-0 break-words leading-snug">{chair.chairName}</span>
 								</div>
 								<div className="flex items-center gap-1.5 shrink-0">
@@ -995,7 +995,7 @@ export const ChairOccupancyReport: React.FC<ChairOccupancyReportProps> = ({
 									size="sm"
 									fullWidth
 									clinicalAutonomy
-									leftIcon={<CalendarClock className="w-4 h-4 text-[var(--primary)]" />}
+									leftIcon={<CalendarClock className="w-4 h-4 text-[var(--primary-text)]" />}
 									onClick={() => {
 										navigateToScheduleFreeSlots({
 											chairId: chair.chairId,

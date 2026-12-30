@@ -40,7 +40,7 @@ export function OnlineBookingFunnelView({
 				)}
 				<div className="flex flex-wrap items-center gap-2">
 					{selectedChannelName && (
-						<span className="text-xs font-medium text-[var(--primary)] bg-[var(--primary-soft)] px-2.5 py-1 rounded-lg">
+						<span className="text-xs font-medium text-[var(--primary-text)] bg-[var(--primary-soft)] px-2.5 py-1 rounded-lg">
 							Канал: {selectedChannelName}
 						</span>
 					)}
@@ -139,7 +139,7 @@ export function OnlineBookingFunnelView({
 								<DenteMoney kopecks={onlineSummary.avgCheckKopecks || (0 as Kopecks)} size="xs" align="left" />
 							</span>
 						),
-						color: "bg-[var(--teal)]/10 text-[var(--teal)] font-bold border-[var(--teal)]/30",
+						color: "bg-[var(--teal)]/10 text-[var(--teal-text)] font-bold border-[var(--teal)]/30",
 					},
 				].map((item) => (
 					<div
@@ -153,7 +153,7 @@ export function OnlineBookingFunnelView({
 						<span className="text-xs text-[var(--muted)] block truncate" title={item.label}>
 							{item.label}
 						</span>
-						<span className="text-xs font-semibold text-[var(--teal)] block mt-0.5 truncate">
+						<span className="text-xs font-semibold text-[var(--teal-text)] block mt-0.5 truncate">
 							{"dropoffNode" in item ? item.dropoffNode : item.dropoff}
 						</span>
 					</div>

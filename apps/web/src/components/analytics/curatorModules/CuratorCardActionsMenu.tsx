@@ -148,7 +148,7 @@ export const CuratorCardActionsMenu: React.FC<CuratorCardActionsMenuProps> = ({
 								clinicalAutonomy
 								className="w-full justify-start min-h-[44px]"
 								data-testid={`curator-action-book-${item.treatmentPlanId}`}
-								leftIcon={<CalendarPlus className="w-4 h-4 text-[var(--primary)]" />}
+								leftIcon={<CalendarPlus className="w-4 h-4 text-[var(--primary-text)]" />}
 							>
 								Записать на приём
 							</DenteButton>
@@ -164,7 +164,7 @@ export const CuratorCardActionsMenu: React.FC<CuratorCardActionsMenuProps> = ({
 								clinicalAutonomy
 								className="w-full justify-start min-h-[44px]"
 								data-testid={`curator-action-note-${item.treatmentPlanId}`}
-								leftIcon={<StickyNote className="w-4 h-4 text-[var(--primary)]" />}
+								leftIcon={<StickyNote className="w-4 h-4 text-[var(--primary-text)]" />}
 							>
 								{item.notes?.trim() ? "Изменить заметку" : "Заметка контакта"}
 							</DenteButton>
@@ -177,7 +177,7 @@ export const CuratorCardActionsMenu: React.FC<CuratorCardActionsMenuProps> = ({
 									resetAndClose(close);
 								}}
 							>
-								<Phone className="w-4 h-4 text-[var(--primary)]" />
+								<Phone className="w-4 h-4 text-[var(--primary-text)]" />
 								<span>Позвонить</span>
 							</a>
 						)}
@@ -197,7 +197,7 @@ export const CuratorCardActionsMenu: React.FC<CuratorCardActionsMenuProps> = ({
 								}}
 								clinicalAutonomy
 								className="w-full justify-start min-h-[44px]"
-								leftIcon={<UserPlus className="w-4 h-4 text-[var(--primary)]" />}
+								leftIcon={<UserPlus className="w-4 h-4 text-[var(--primary-text)]" />}
 							>
 								Сменить куратора
 							</DenteButton>

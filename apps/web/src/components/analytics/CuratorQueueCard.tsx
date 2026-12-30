@@ -92,7 +92,7 @@ export const CuratorQueueCard: React.FC<CuratorQueueCardProps> = ({
 					className="flex items-start gap-2 rounded-lg bg-[var(--paper-soft)] px-3 py-2 text-xs text-[var(--ink)] border border-[var(--line)]"
 					data-testid={`curator-card-note-${item.treatmentPlanId}`}
 				>
-					<StickyNote className="w-3.5 h-3.5 text-[var(--primary)] shrink-0 mt-0.5" aria-hidden="true" />
+					<StickyNote className="w-3.5 h-3.5 text-[var(--primary-text)] shrink-0 mt-0.5" aria-hidden="true" />
 					<span className="min-w-0 break-words">{item.notes.trim()}</span>
 				</div>
 			) : null}
@@ -106,7 +106,7 @@ export const CuratorQueueCard: React.FC<CuratorQueueCardProps> = ({
 							onClick={() => onAdvanceStage(item)}
 							clinicalAutonomy
 							className="curator-stage-action-btn"
-							leftIcon={<CheckCircle2 className="w-4 h-4 text-[var(--primary)]" />}
+							leftIcon={<CheckCircle2 className="w-4 h-4 text-[var(--primary-text)]" />}
 						>
 							{stageDef.targetActionLabel}
 						</DenteButton>
@@ -149,7 +149,7 @@ export const CuratorQueueCard: React.FC<CuratorQueueCardProps> = ({
 						onClick={() => onOpenBrief(item)}
 						clinicalAutonomy
 						data-testid={`curator-brief-btn-${item.treatmentPlanId}`}
-						leftIcon={<Sparkles className="w-3.5 h-3.5 text-[var(--primary)]" />}
+						leftIcon={<Sparkles className="w-3.5 h-3.5 text-[var(--primary-text)]" />}
 					>
 						Шпаргалка перед звонком
 					</DenteButton>

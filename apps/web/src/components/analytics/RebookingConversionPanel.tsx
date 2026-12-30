@@ -371,7 +371,7 @@ export const RebookingConversionPanel: React.FC<RebookingConversionPanelProps> =
 			)}
 
 			<div className="p-3.5 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] text-xs text-[var(--ink-muted)] flex items-start gap-2.5">
-				<ShieldCheck className="w-4 h-4 text-[var(--primary)] shrink-0 mt-0.5" />
+				<ShieldCheck className="w-4 h-4 text-[var(--primary-text)] shrink-0 mt-0.5" />
 				<div className="space-y-0.5">
 					<div className="font-semibold text-[var(--ink)]">
 						Справедливое разделение конверсии повторной записи (15-минутный порог)
@@ -380,7 +380,7 @@ export const RebookingConversionPanel: React.FC<RebookingConversionPanelProps> =
 						Запись у кресла (во время приёма или в течение 15 минут после завершения) атрибутируется{" "}
 						<strong className="text-[var(--ink)]">врачу</strong>. Запись позже 15 минут или
 						выполненная ресепшеном — <strong className="text-[var(--ink)]">администратору</strong>.
-						Норматив удержания клиники: <strong className="text-[var(--primary)]">≥ 70%</strong>.
+						Норматив удержания клиники: <strong className="text-[var(--primary-text)]">≥ 70%</strong>.
 					</div>
 				</div>
 			</div>
@@ -389,7 +389,7 @@ export const RebookingConversionPanel: React.FC<RebookingConversionPanelProps> =
 				<DenteCard padding="md" className="flex flex-col justify-between">
 					<div className="flex items-center justify-between text-xs text-[var(--ink-muted)]">
 						<span>Общая конверсия</span>
-						<Repeat className="w-3.5 h-3.5 text-[var(--primary)]" />
+						<Repeat className="w-3.5 h-3.5 text-[var(--primary-text)]" />
 					</div>
 					<div className="mt-2 flex items-baseline justify-between">
 						<span className="text-2xl font-bold font-mono tabular-nums tracking-tight text-[var(--ink)]">
@@ -430,7 +430,7 @@ export const RebookingConversionPanel: React.FC<RebookingConversionPanelProps> =
 				<DenteCard padding="md" className="flex flex-col justify-between">
 					<div className="flex items-center justify-between text-xs text-[var(--ink-muted)]">
 						<span>Ресепшен и администратор</span>
-						<Clock className="w-3.5 h-3.5 text-[var(--primary)]" />
+						<Clock className="w-3.5 h-3.5 text-[var(--primary-text)]" />
 					</div>
 					<div className="mt-2 flex items-baseline justify-between">
 						<span className="text-2xl font-bold font-mono tabular-nums tracking-tight text-[var(--ink)]">

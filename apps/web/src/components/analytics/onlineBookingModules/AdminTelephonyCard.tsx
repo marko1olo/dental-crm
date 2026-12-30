@@ -25,7 +25,7 @@ export function AdminTelephonyCard({
 		<div className="p-4 rounded-xl bg-[var(--paper)] border border-[var(--line)] space-y-3">
 			<div className="flex items-center justify-between">
 				<div className="flex items-center gap-2">
-					<div className="p-1.5 rounded-lg bg-[var(--teal)]/10 text-[var(--teal)]">
+					<div className="p-1.5 rounded-lg bg-[var(--teal)]/10 text-[var(--teal-text)]">
 						<PhoneCall size={18} />
 					</div>
 					<div>
@@ -37,7 +37,7 @@ export function AdminTelephonyCard({
 						</p>
 					</div>
 				</div>
-				<span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-[var(--teal)]/15 text-[var(--teal)]">
+				<span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-[var(--teal)]/15 text-[var(--teal-text)]">
 					{comparison.adminSharePercent}% потока
 				</span>
 			</div>
@@ -71,7 +71,7 @@ export function AdminTelephonyCard({
 				</div>
 				<div className="flex justify-between py-1.5">
 					<span className="text-[var(--muted)]">Конверсия звонок → запись:</span>
-					<span className="font-bold text-[var(--teal)]">
+					<span className="font-bold text-[var(--teal-text)]">
 						{callToBookingConversion}%
 					</span>
 				</div>

@@ -14,7 +14,7 @@ export function LostPatientsKpiGrid({ kpis }: LostPatientsKpiGridProps) {
 			<div className="p-3 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)]">
 				<div className="flex items-center justify-between text-xs text-[var(--muted)] mb-1">
 					<span className="flex items-center gap-1.5">
-						<Users className="w-3.5 h-3.5 text-[var(--teal)]" />
+						<Users className="w-3.5 h-3.5 text-[var(--teal-text)]" />
 						В зоне риска
 					</span>
 					<span className="font-semibold text-[var(--warn-fg)]">
@@ -77,7 +77,7 @@ export function LostPatientsKpiGrid({ kpis }: LostPatientsKpiGridProps) {
 			<div className="p-3 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)]">
 				<div className="flex items-center justify-between text-xs text-[var(--muted)] mb-1">
 					<span className="flex items-center gap-1.5">
-						<TrendingUp className="w-3.5 h-3.5 text-[var(--teal)]" />
+						<TrendingUp className="w-3.5 h-3.5 text-[var(--teal-text)]" />
 						Потенциал возврата
 					</span>
 					<span className="font-semibold text-[var(--ok-fg)]">

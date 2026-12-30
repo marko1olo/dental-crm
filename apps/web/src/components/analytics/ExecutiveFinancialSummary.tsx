@@ -862,7 +862,7 @@ export const ExecutiveFinancialSummary: React.FC<ExecutiveFinancialSummaryProps>
 			<DenteCard padding="md">
 				<div className="flex flex-wrap items-center justify-between gap-2 mb-3">
 					<h3 className="text-sm font-semibold text-[var(--ink)] flex items-center gap-2 m-0">
-						<Wallet className="w-4 h-4 text-[var(--primary)]" />
+						<Wallet className="w-4 h-4 text-[var(--primary-text)]" />
 						<span>Способы оплаты</span>
 					</h3>
 					<div className="text-xs font-medium text-[var(--ink-muted)] flex items-center gap-1">

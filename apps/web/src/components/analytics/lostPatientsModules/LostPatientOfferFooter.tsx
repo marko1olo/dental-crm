@@ -39,7 +39,7 @@ export function LostPatientOfferFooter({
 						href={telHref}
 						className="inline-flex items-center justify-center gap-1.5 h-8 px-3 rounded-md text-xs font-medium bg-[var(--paper)] text-[var(--ink)] border border-[var(--line)] hover:bg-[var(--paper-soft)] shadow-xs"
 					>
-						<Phone className="w-3.5 h-3.5 text-[var(--primary)]" />
+						<Phone className="w-3.5 h-3.5 text-[var(--primary-text)]" />
 						<span>Позвонить</span>
 					</a>
 				) : null}
@@ -53,7 +53,7 @@ export function LostPatientOfferFooter({
 					clinicalAutonomy
 					leftIcon={
 						copiedText ? (
-							<Check className="w-3.5 h-3.5 text-[var(--primary)]" />
+							<Check className="w-3.5 h-3.5 text-[var(--primary-text)]" />
 						) : (
 							<Copy className="w-3.5 h-3.5" />
 						)

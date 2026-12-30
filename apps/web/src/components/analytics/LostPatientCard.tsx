@@ -52,7 +52,7 @@ export const LostPatientCard: React.FC<LostPatientCardProps> = ({
 						size="sm"
 						multiline
 						onClick={() => onOpenCard(patient.id)}
-						className="justify-start text-left font-semibold text-[var(--ink)] hover:text-[var(--primary)] text-sm px-1.5 -mx-1.5 py-1 underline-offset-2 hover:underline"
+						className="justify-start text-left font-semibold text-[var(--ink)] hover:text-[var(--primary-text)] text-sm px-1.5 -mx-1.5 py-1 underline-offset-2 hover:underline"
 						title="Открыть медицинскую карту пациента"
 					>
 						{patient?.patientName?.trim() && patient.patientName.trim() !== "Пациент"
@@ -69,13 +69,13 @@ export const LostPatientCard: React.FC<LostPatientCardProps> = ({
 
 				<div className="flex items-center gap-3 text-[var(--muted)] text-xs mt-1 flex-wrap">
 					<span className="flex items-center gap-1">
-						<Phone className="w-3.5 h-3.5 text-[var(--teal)]" />
+						<Phone className="w-3.5 h-3.5 text-[var(--teal-text)]" />
 						{formatPhoneNumber(patient?.phone)}
 					</span>
 					<span>·</span>
 					<span>{days <= 0 ? "Визит сегодня или нет записей" : `Без приёма ${days} дн.`}</span>
 					<span>·</span>
-					<span className="text-[var(--teal)] font-medium">{risk.recommendedService}</span>
+					<span className="text-[var(--teal-text)] font-medium">{risk.recommendedService}</span>
 				</div>
 			</div>
 
@@ -86,7 +86,7 @@ export const LostPatientCard: React.FC<LostPatientCardProps> = ({
 						className="secondary-button h-8 px-3 rounded-lg text-[13px] font-medium transition-colors inline-flex items-center gap-1.5 shadow-xs touch-manipulation"
 						title="Позвонить пациенту"
 					>
-						<Phone className="w-3.5 h-3.5 text-[var(--teal)]" />
+						<Phone className="w-3.5 h-3.5 text-[var(--teal-text)]" />
 						<span>Позвонить</span>
 					</a>
 				) : (

@@ -23,7 +23,7 @@ export function OnlineBookingKpiCards({
 			<div className="p-2 sm:p-2.5 rounded-xl bg-[var(--paper)] border border-[var(--line)] space-y-0.5">
 				<div className="flex items-center justify-between text-xs text-[var(--ink-muted)]">
 					<span>Доля самозаписи</span>
-					<CalendarCheck size={15} className="text-[var(--primary)] shrink-0" />
+					<CalendarCheck size={15} className="text-[var(--primary-text)] shrink-0" />
 				</div>
 				<div className="text-base sm:text-xl leading-tight font-extrabold text-[var(--ink)] tabular-nums">
 					{hasError ? "—" : `${comparison.onlineSharePercent}%`}
@@ -38,9 +38,9 @@ export function OnlineBookingKpiCards({
 			<div className="p-2 sm:p-2.5 rounded-xl bg-[var(--paper)] border border-[var(--line)] space-y-0.5">
 				<div className="flex items-center justify-between text-xs text-[var(--ink-muted)]">
 					<span>Конверсия виджета</span>
-					<TrendingUp size={15} className="text-[var(--primary)] shrink-0" />
+					<TrendingUp size={15} className="text-[var(--primary-text)] shrink-0" />
 				</div>
-				<div className="text-base sm:text-xl leading-tight font-extrabold text-[var(--primary)] tabular-nums">
+				<div className="text-base sm:text-xl leading-tight font-extrabold text-[var(--primary-text)] tabular-nums">
 					{hasError
 						? "—"
 						: `${Number.isFinite(onlineSummary.conversionRatePercent)
@@ -57,7 +57,7 @@ export function OnlineBookingKpiCards({
 			<div className="p-2 sm:p-2.5 rounded-xl bg-[var(--paper)] border border-[var(--line)] space-y-0.5">
 				<div className="flex items-center justify-between text-xs text-[var(--ink-muted)]">
 					<span>Явка пациентов</span>
-					<UserCheck size={15} className="text-[var(--primary)] shrink-0" />
+					<UserCheck size={15} className="text-[var(--primary-text)] shrink-0" />
 				</div>
 				<div className="text-base sm:text-xl leading-tight font-extrabold text-[var(--ink)] tabular-nums">
 					{hasError
@@ -78,7 +78,7 @@ export function OnlineBookingKpiCards({
 			<div className="p-2 sm:p-2.5 rounded-xl bg-[var(--paper)] border border-[var(--line)] space-y-0.5">
 				<div className="flex items-center justify-between text-xs text-[var(--ink-muted)]">
 					<span>Выручка от самозаписи</span>
-					<Banknote size={15} className="text-[var(--primary)] shrink-0" />
+					<Banknote size={15} className="text-[var(--primary-text)] shrink-0" />
 				</div>
 				<div className="text-base sm:text-xl leading-tight font-extrabold text-[var(--ink)] tabular-nums">
 					{hasError ? (

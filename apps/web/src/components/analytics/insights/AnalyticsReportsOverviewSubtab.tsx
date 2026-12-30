@@ -317,7 +317,7 @@ export const AnalyticsReportsOverviewSubtab: React.FC<AnalyticsReportsOverviewSu
 				<DenteCard padding="md">
 					<div className="flex items-center justify-between text-xs text-[var(--ink-muted)]">
 						<span>Воронка записей</span>
-						<CalendarCheck className="w-4 h-4 text-[var(--primary)] shrink-0" />
+						<CalendarCheck className="w-4 h-4 text-[var(--primary-text)] shrink-0" />
 					</div>
 					<div className="mt-2 text-2xl font-bold font-mono tabular-nums text-[var(--ink)]">
 						{loading ? "—" : (state.appointments?.total ?? 0).toLocaleString("ru-RU")}
@@ -331,7 +331,7 @@ export const AnalyticsReportsOverviewSubtab: React.FC<AnalyticsReportsOverviewSu
 				<DenteCard padding="md">
 					<div className="flex items-center justify-between text-xs text-[var(--ink-muted)]">
 						<span>Поток пациентов</span>
-						<Users className="w-4 h-4 text-[var(--primary)] shrink-0" />
+						<Users className="w-4 h-4 text-[var(--primary-text)] shrink-0" />
 					</div>
 					<div className="mt-2 text-2xl font-bold font-mono tabular-nums text-[var(--ink)]">
 						{loading
@@ -350,7 +350,7 @@ export const AnalyticsReportsOverviewSubtab: React.FC<AnalyticsReportsOverviewSu
 				<DenteCard padding="md">
 					<div className="flex items-center justify-between text-xs text-[var(--ink-muted)]">
 						<span>Пик загрузки расписания</span>
-						<Clock className="w-4 h-4 text-[var(--primary)] shrink-0" />
+						<Clock className="w-4 h-4 text-[var(--primary-text)] shrink-0" />
 					</div>
 					<div className="mt-2 text-base font-semibold text-[var(--ink)]">
 						{loading ? "—" : busiestLabel}
@@ -363,7 +363,7 @@ export const AnalyticsReportsOverviewSubtab: React.FC<AnalyticsReportsOverviewSu
 				<DenteCard padding="md">
 					<div className="flex items-center justify-between text-xs text-[var(--ink-muted)]">
 						<span>Анализ снимков</span>
-						<ScanLine className="w-4 h-4 text-[var(--primary)] shrink-0" />
+						<ScanLine className="w-4 h-4 text-[var(--primary-text)] shrink-0" />
 					</div>
 					<div className="mt-2 text-2xl font-bold font-mono tabular-nums text-[var(--ink)]">
 						{loading ? "—" : (state.aiDiagnostics?.aiExaminedCount ?? 0).toLocaleString("ru-RU")}
@@ -380,7 +380,7 @@ export const AnalyticsReportsOverviewSubtab: React.FC<AnalyticsReportsOverviewSu
 					<DenteCard padding="md">
 						<div className="flex items-center justify-between text-xs text-[var(--ink-muted)]">
 							<span>Поступления и выручка</span>
-							<TrendingUp className="w-4 h-4 text-[var(--primary)] shrink-0" />
+							<TrendingUp className="w-4 h-4 text-[var(--primary-text)] shrink-0" />
 						</div>
 						<div className="mt-2">
 							{loading ? (
@@ -410,7 +410,7 @@ export const AnalyticsReportsOverviewSubtab: React.FC<AnalyticsReportsOverviewSu
 					<DenteCard padding="md">
 						<div className="flex items-center justify-between text-xs text-[var(--ink-muted)]">
 							<span>Себестоимость часа кресла</span>
-							<Armchair className="w-4 h-4 text-[var(--primary)] shrink-0" />
+							<Armchair className="w-4 h-4 text-[var(--primary-text)] shrink-0" />
 						</div>
 						<div className="mt-2">
 							{loading ? (
@@ -437,7 +437,7 @@ export const AnalyticsReportsOverviewSubtab: React.FC<AnalyticsReportsOverviewSu
 					<DenteCard padding="md">
 						<div className="flex items-center justify-between text-xs text-[var(--ink-muted)]">
 							<span>Принятие планов лечения</span>
-							<Activity className="w-4 h-4 text-[var(--primary)] shrink-0" />
+							<Activity className="w-4 h-4 text-[var(--primary-text)] shrink-0" />
 						</div>
 						<div className="mt-2 text-2xl font-bold font-mono tabular-nums text-[var(--ink)]">
 							{loading
@@ -461,7 +461,7 @@ export const AnalyticsReportsOverviewSubtab: React.FC<AnalyticsReportsOverviewSu
 			<DenteCard padding="md">
 				<div className="flex flex-wrap items-center justify-between gap-2 mb-3">
 					<div className="flex items-center gap-2">
-						<Bell className="w-4 h-4 text-[var(--primary)] shrink-0" />
+						<Bell className="w-4 h-4 text-[var(--primary-text)] shrink-0" />
 						<h4 className="text-sm font-semibold text-[var(--ink)] m-0">
 							Эффект напоминаний о приёме
 						</h4>

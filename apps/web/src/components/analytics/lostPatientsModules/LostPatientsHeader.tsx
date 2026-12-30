@@ -23,7 +23,7 @@ export function LostPatientsHeader({
 	return (
 		<div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 mb-4 border-b border-[var(--line)]">
 			<div className="flex items-center gap-3">
-				<div className="p-2 rounded-lg bg-[var(--paper-soft)] text-[var(--primary)] border border-[var(--line)]">
+				<div className="p-2 rounded-lg bg-[var(--paper-soft)] text-[var(--primary-text)] border border-[var(--line)]">
 					<HeartHandshake className="w-5 h-5" />
 				</div>
 				<div>
@@ -58,7 +58,7 @@ export function LostPatientsHeader({
 					title="Обновить аналитику"
 					aria-label="Обновить аналитику"
 					data-testid="lost-patients-refresh-btn"
-					leftIcon={<RefreshCw className={`w-4 h-4 ${loading ? "animate-spin text-[var(--primary)]" : ""}`} />}
+					leftIcon={<RefreshCw className={`w-4 h-4 ${loading ? "animate-spin text-[var(--primary-text)]" : ""}`} />}
 				/>
 			</div>
 		</div>

@@ -178,6 +178,7 @@ const requiredModules = [
 	"src/dentalHardwareCatalog.cjs",
 	"src/dentalHardwarePresets.cjs",
 	"src/imagingExchangeProtocols.cjs",
+	"src/imagingFilenameParser.cjs",
 	"src/ctDownloadsScanner.cjs",
 	"src/ctViewerBridge.cjs",
 	"src/lanBeaconDesktopBridge.cjs",

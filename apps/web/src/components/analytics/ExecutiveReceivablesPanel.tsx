@@ -307,7 +307,7 @@ export const ExecutiveReceivablesPanel: React.FC<ExecutiveReceivablesPanelProps>
 						kopecks={p.prepaidKopecks ?? rublesToKopecks(p.prepaidRub)}
 						size="sm"
 						emphasize="positive"
-						className="text-[var(--primary)]"
+						className="text-[var(--primary-text)]"
 					/>
 				),
 			},
@@ -394,7 +394,7 @@ export const ExecutiveReceivablesPanel: React.FC<ExecutiveReceivablesPanelProps>
 								size="md"
 								emphasize="positive"
 								align="left"
-								className="text-[var(--primary)]"
+								className="text-[var(--primary-text)]"
 							/>
 						)}
 					</div>
@@ -420,7 +420,7 @@ export const ExecutiveReceivablesPanel: React.FC<ExecutiveReceivablesPanelProps>
 					<DenteCard padding="none" className="overflow-hidden">
 						<div className="h-12 px-4 border-b border-[var(--line)] flex items-center justify-between">
 							<span className="text-sm font-semibold text-[var(--ink)] flex items-center gap-2">
-								<Users className="w-4 h-4 text-[var(--primary)]" />
+								<Users className="w-4 h-4 text-[var(--primary-text)]" />
 								Пациенты с задолженностью ({rows.length})
 							</span>
 						</div>
@@ -467,7 +467,7 @@ export const ExecutiveReceivablesPanel: React.FC<ExecutiveReceivablesPanelProps>
 					<DenteCard padding="none" className="overflow-hidden">
 						<div className="h-12 px-4 border-b border-[var(--line)] flex items-center justify-between">
 							<span className="text-sm font-semibold text-[var(--ink)] flex items-center gap-2">
-								<Wallet className="w-4 h-4 text-[var(--primary)]" />
+								<Wallet className="w-4 h-4 text-[var(--primary-text)]" />
 								Авансовые депозиты ({prepayments.length})
 							</span>
 						</div>
@@ -495,7 +495,7 @@ export const ExecutiveReceivablesPanel: React.FC<ExecutiveReceivablesPanelProps>
 										kopecks={p.prepaidKopecks ?? rublesToKopecks(p.prepaidRub)}
 										size="sm"
 										emphasize="positive"
-										className="text-[var(--primary)]"
+										className="text-[var(--primary-text)]"
 									/>
 								</div>
 							)}

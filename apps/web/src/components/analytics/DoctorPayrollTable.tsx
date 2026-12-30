@@ -108,7 +108,7 @@ export const DoctorPayrollTable: React.FC<DoctorPayrollTableProps> = ({
 							kopecks={row.payoutKopecks ?? rublesToKopecks(row.payoutRub)}
 							size="xs"
 							emphasize="positive"
-							className="font-bold text-[var(--primary)]"
+							className="font-bold text-[var(--primary-text)]"
 						/>
 						{(row.priorDebtDeductedKopecks ?? 0) > 0 && (
 							<div className="text-[11px] font-normal text-[var(--danger)] flex items-center gap-1">
@@ -202,7 +202,7 @@ export const DoctorPayrollTable: React.FC<DoctorPayrollTableProps> = ({
 								kopecks={row.payoutKopecks ?? rublesToKopecks(row.payoutRub)}
 								size="sm"
 								emphasize="positive"
-								className="font-bold text-[var(--primary)]"
+								className="font-bold text-[var(--primary-text)]"
 							/>
 							{(row.priorDebtDeductedKopecks ?? 0) > 0 && (
 								<div className="text-[11px] text-[var(--danger)] flex items-center justify-end gap-1">

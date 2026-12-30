@@ -586,7 +586,7 @@ export const DoctorPayrollReport: React.FC<DoctorPayrollReportProps> = ({
 
 					<DenteCard padding="sm">
 						<div className="text-xs text-[var(--ink-muted)] mb-1">Итого к выплате (ФОТ)</div>
-						<div className="text-xl font-bold text-[var(--primary)]">
+						<div className="text-xl font-bold text-[var(--primary-text)]">
 							{loading ? (
 								"..."
 							) : (
@@ -597,7 +597,7 @@ export const DoctorPayrollReport: React.FC<DoctorPayrollReportProps> = ({
 									size="md"
 									emphasize="positive"
 									align="left"
-									className="text-[var(--primary)]"
+									className="text-[var(--primary-text)]"
 								/>
 							)}
 						</div>
@@ -648,7 +648,7 @@ export const DoctorPayrollReport: React.FC<DoctorPayrollReportProps> = ({
 
 					<DenteCard padding="sm">
 						<div className="text-xs text-[var(--ink-muted)] mb-1">К выплате на руки</div>
-						<div className="text-xl font-bold text-[var(--primary)]">
+						<div className="text-xl font-bold text-[var(--primary-text)]">
 							{loading ? (
 								"..."
 							) : (
@@ -657,7 +657,7 @@ export const DoctorPayrollReport: React.FC<DoctorPayrollReportProps> = ({
 									size="md"
 									emphasize="positive"
 									align="left"
-									className="text-[var(--primary)]"
+									className="text-[var(--primary-text)]"
 								/>
 							)}
 						</div>

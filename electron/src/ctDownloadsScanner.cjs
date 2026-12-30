@@ -12,6 +12,11 @@ const {
 	isBlockedExecutableName,
 	validateEntryInsideRoot,
 } = require("./pathGuard.cjs");
+const {
+	extractImagingFilenameHints,
+	isGenericPlaceholderPatientName,
+	isValidCalendarYmd,
+} = require("./imagingFilenameParser.cjs");
 
 const logger = createDesktopLogger("CtDownloadsScanner");
 
@@ -123,17 +128,8 @@ const KNOWN_CT_VIEWER_CANDIDATES = [
 
 function extractPatientHint(name) {
 	if (!name || typeof name !== "string") return undefined;
-	let cleaned = name.replace(/\.(zip|7z|rar|dcm|dicom|ima)$/i, "");
-	cleaned = cleaned.replace(/^(?:(?:ct|cbct|dicom|picasso|кт|пикассо|study)[_\-\s]+)+/i, "");
-	cleaned = cleaned.replace(/[_\-\s]+(ct|cbct|dicom|picasso|кт|пикассо|study|3d|volume|\d{4}-\d{2}-\d{2}|\d{8})$/i, "");
-
-	const rusFioMatch = cleaned.match(/([А-ЯЁ][а-яё]+(?:(?:[_\s]+[А-ЯЁ][а-яё]+){1,2}|(?:[_\s]+[А-ЯЁ]\.?){1,2})?)/);
-	if (rusFioMatch) return rusFioMatch[1].replace(/_/g, " ").trim();
-
-	const latFioMatch = cleaned.match(/([A-Z][a-z]+(?:(?:[_\s]+[A-Z][a-z]+){1,2}|(?:[_\s]+[A-Z]\.?){1,2})?)/);
-	if (latFioMatch) return latFioMatch[1].replace(/_/g, " ").trim();
-
-	return undefined;
+	const hints = extractImagingFilenameHints(name);
+	return hints.parsedFullName ?? undefined;
 }
 
 function detectCtModality(name, isDirectory) {
@@ -364,6 +360,9 @@ async function scanExternalCtMediaDirectory(rootDir, options = {}) {
 module.exports = {
 	KNOWN_CT_VIEWER_CANDIDATES,
 	extractPatientHint,
+	extractImagingFilenameHints,
+	isGenericPlaceholderPatientName,
+	isValidCalendarYmd,
 	detectCtModality,
 	scanDownloadsForCt,
 	scanExternalCtMediaDirectory,

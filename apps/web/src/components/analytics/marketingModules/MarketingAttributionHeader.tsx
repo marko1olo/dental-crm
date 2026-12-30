@@ -38,19 +38,19 @@ export const MarketingAttributionHeader: React.FC<MarketingAttributionHeaderProp
 		{
 			value: "attribution",
 			label: "Онлайн-запись",
-			icon: <CalendarCheck className="hidden sm:inline-block w-3.5 h-3.5 text-[var(--primary)]" />,
+			icon: <CalendarCheck className="hidden sm:inline-block w-3.5 h-3.5 text-[var(--primary-text)]" />,
 			testId: "tab-online-vs-admin",
 		},
 		{
 			value: "romi",
 			label: "Окупаемость",
-			icon: <Banknote className="hidden sm:inline-block w-3.5 h-3.5 text-[var(--primary)]" />,
+			icon: <Banknote className="hidden sm:inline-block w-3.5 h-3.5 text-[var(--primary-text)]" />,
 			testId: "tab-romi-table",
 		},
 		{
 			value: "field_settings",
 			label: "Поля записи",
-			icon: <Settings className="hidden sm:inline-block w-3.5 h-3.5 text-[var(--primary)]" />,
+			icon: <Settings className="hidden sm:inline-block w-3.5 h-3.5 text-[var(--primary-text)]" />,
 			testId: "tab-field-requirements",
 		},
 	];

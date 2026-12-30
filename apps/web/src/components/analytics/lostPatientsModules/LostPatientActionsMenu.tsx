@@ -53,7 +53,7 @@ export function LostPatientActionsMenu({
 						}}
 						clinicalAutonomy
 						className="w-full justify-start"
-						leftIcon={<Sparkles className="w-3.5 h-3.5 text-[var(--primary)]" />}
+						leftIcon={<Sparkles className="w-3.5 h-3.5 text-[var(--primary-text)]" />}
 					>
 						Спецпредложение
 					</DenteButton>
@@ -67,7 +67,7 @@ export function LostPatientActionsMenu({
 						}}
 						clinicalAutonomy
 						className="w-full justify-start"
-						leftIcon={<UserCheck className="w-3.5 h-3.5 text-[var(--primary)]" />}
+						leftIcon={<UserCheck className="w-3.5 h-3.5 text-[var(--primary-text)]" />}
 					>
 						Открыть медкарту
 					</DenteButton>
@@ -85,7 +85,7 @@ export function LostPatientActionsMenu({
 						}}
 						clinicalAutonomy
 						className="w-full justify-start"
-						leftIcon={<Calendar className="w-3.5 h-3.5 text-[var(--primary)]" />}
+						leftIcon={<Calendar className="w-3.5 h-3.5 text-[var(--primary-text)]" />}
 					>
 						Записать на приём
 					</DenteButton>

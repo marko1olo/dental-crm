@@ -37,7 +37,7 @@ export const ExecutiveAnalyticsStudioHeader: React.FC<ExecutiveAnalyticsStudioHe
 			{/* 1. Единая шапка экрана (Мандат 8am: ровно 1 строка, 48-56px) */}
 			<header className="studio-header">
 				<div className="flex items-center gap-2 sm:gap-3 min-w-0">
-					<div className="w-8 h-8 rounded-lg bg-[var(--primary)]/10 text-[var(--primary)] flex items-center justify-center shrink-0">
+					<div className="w-8 h-8 rounded-lg bg-[var(--primary)]/10 text-[var(--primary-text)] flex items-center justify-center shrink-0">
 						<TrendingUp className="w-4 h-4" aria-hidden="true" />
 					</div>
 					<div className="flex items-center gap-2 min-w-0">

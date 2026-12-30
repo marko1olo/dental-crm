@@ -65,7 +65,7 @@ export function OnlineBookingChannelsTable({
 					<DenteButton
 						variant="ghost"
 						size="sm"
-						className="h-auto py-1 px-1.5 -ml-1.5 justify-start text-left font-semibold text-[var(--ink)] hover:text-[var(--primary)] max-w-full"
+						className="h-auto py-1 px-1.5 -ml-1.5 justify-start text-left font-semibold text-[var(--ink)] hover:text-[var(--primary-text)] max-w-full"
 						onClick={() => {
 							if (onOpenChannelFunnel) onOpenChannelFunnel(ch.key);
 							else onSelectChannelKey(ch.key);
@@ -100,7 +100,7 @@ export function OnlineBookingChannelsTable({
 				header: "Записи",
 				align: "right",
 				render: (ch) => (
-					<span className="font-semibold text-[var(--primary)] tabular-nums">
+					<span className="font-semibold text-[var(--primary-text)] tabular-nums">
 						{ch.bookingsCount}
 					</span>
 				),
@@ -112,7 +112,7 @@ export function OnlineBookingChannelsTable({
 				render: (ch) => {
 					const conv = ch.viewsCount > 0 ? (ch.bookingsCount / ch.viewsCount) * 100 : 0;
 					return (
-						<span className="font-semibold text-[var(--primary)] tabular-nums">
+						<span className="font-semibold text-[var(--primary-text)] tabular-nums">
 							{conv.toFixed(1)}%
 						</span>
 					);
@@ -155,7 +155,7 @@ export function OnlineBookingChannelsTable({
 				render: (ch) => {
 					const romi = calcChannelRomi(ch.revenueKopecks, ch.spentKopecks);
 					return (
-						<span className="font-semibold text-[var(--primary)] tabular-nums">
+						<span className="font-semibold text-[var(--primary-text)] tabular-nums">
 							{romi === null ? "—" : romi > 0 ? `+${romi}%` : `${romi}%`}
 						</span>
 					);
@@ -238,7 +238,7 @@ export function OnlineBookingChannelsTable({
 									</div>
 									<div className="text-right">
 										<span className="text-[11px] text-[var(--ink-muted)] block">Окупаемость</span>
-										<span className="font-semibold text-[var(--primary)] tabular-nums">
+										<span className="font-semibold text-[var(--primary-text)] tabular-nums">
 											{romi === null ? "—" : romi > 0 ? `+${romi}%` : `${romi}%`}
 										</span>
 									</div>
@@ -267,7 +267,7 @@ export function OnlineBookingChannelsTable({
 								Просмотры: <strong className="text-[var(--ink)]">{onlineSummary.totalViews.toLocaleString("ru-RU")}</strong>
 							</span>
 							<span className="text-[var(--ink-muted)]">
-								Записи: <strong className="text-[var(--primary)]">{onlineSummary.totalBookings}</strong> ({onlineSummary.conversionRatePercent.toFixed(1)}%)
+								Записи: <strong className="text-[var(--primary-text)]">{onlineSummary.totalBookings}</strong> ({onlineSummary.conversionRatePercent.toFixed(1)}%)
 							</span>
 							<span className="text-[var(--ink-muted)]">
 								Явка: <strong className="text-[var(--ink)]">{onlineSummary.totalAttended} ({onlineSummary.attendanceRatePercent.toFixed(0)}%)</strong>
@@ -277,7 +277,7 @@ export function OnlineBookingChannelsTable({
 							</span>
 							<span className="text-[var(--ink-muted)]">
 								Окупаемость:{" "}
-								<strong className="text-[var(--primary)]">
+								<strong className="text-[var(--primary-text)]">
 									{onlineSummary.romiPercent !== null
 										? onlineSummary.romiPercent > 0
 											? `+${onlineSummary.romiPercent}%`
