@@ -96,6 +96,45 @@ export async function processOutboxRow(
 			return { policyResult: policy, patientRow: p, doctorRow: d, diaryLocks };
 		});
 
+		if (!policyResult.allowed) {
+			await withTenantWriteCtx(row.organizationId, async (tx) => {
+				await tx
+					.update(egiszOutbox)
+					.set({
+						status: "skipped_patient_opt_out",
+						lastErrorClass: policyResult.error,
+						lastErrorMessage: policyResult.message,
+						lockedAt: null,
+						lockedBy: null,
+						updatedAt: new Date(),
+					})
+					.where(and(eq(egiszOutbox.id, row.id), eq(egiszOutbox.organizationId, row.organizationId)));
+
+				await appendEgiszAuditLog(tx, {
+					organizationId: row.organizationId,
+					eventType: "REMD_SKIPPED_PATIENT_OPT_OUT",
+					entityType: "egisz_outbox",
+					entityId: row.id,
+					patientId: row.patientId,
+					payload: {
+						outboxId: row.id,
+						visitId: row.visitId,
+						reason: policyResult.error,
+					},
+				});
+			});
+
+			return {
+				success: false,
+				resultItem: {
+					outboxId: row.id,
+					visitId: row.visitId,
+					status: "skipped_patient_opt_out",
+					error: policyResult.message,
+				},
+			};
+		}
+
 		const missingRequiredDiary =
 			row.visitId !== null &&
 			!NON_DIARY_OUTBOX_DOC_TYPES.has(row.docTypeNsiCode) &&
@@ -143,45 +182,6 @@ export async function processOutboxRow(
 					visitId: row.visitId,
 					status: "rejected_by_remd",
 					error: errorText,
-				},
-			};
-		}
-
-		if (!policyResult.allowed) {
-			await withTenantWriteCtx(row.organizationId, async (tx) => {
-				await tx
-					.update(egiszOutbox)
-					.set({
-						status: "skipped_patient_opt_out",
-						lastErrorClass: policyResult.error,
-						lastErrorMessage: policyResult.message,
-						lockedAt: null,
-						lockedBy: null,
-						updatedAt: new Date(),
-					})
-					.where(and(eq(egiszOutbox.id, row.id), eq(egiszOutbox.organizationId, row.organizationId)));
-
-				await appendEgiszAuditLog(tx, {
-					organizationId: row.organizationId,
-					eventType: "REMD_SKIPPED_PATIENT_OPT_OUT",
-					entityType: "egisz_outbox",
-					entityId: row.id,
-					patientId: row.patientId,
-					payload: {
-						outboxId: row.id,
-						visitId: row.visitId,
-						reason: policyResult.error,
-					},
-				});
-			});
-
-			return {
-				success: false,
-				resultItem: {
-					outboxId: row.id,
-					visitId: row.visitId,
-					status: "skipped_patient_opt_out",
-					error: policyResult.message,
 				},
 			};
 		}
