@@ -22,6 +22,7 @@ export type ImagingIoErrorCode =
 	| "UNREADABLE_MEDIA"
 	| "WRONG_PATH_TYPE"
 	| "OUT_OF_MEMORY"
+	| "SIZE_LIMIT_EXCEEDED"
 	| "INSUFFICIENT_SLICES"
 	| "UNKNOWN_IO_ERROR";
 
@@ -109,11 +110,42 @@ export function describeInsufficientSlicesRu(
 	};
 }
 
+function findResponseSizeLimitError(err: unknown): Error | null {
+	let current: unknown = err;
+	for (let depth = 0; depth < 4; depth++) {
+		if (current === null || current === undefined || typeof current !== "object") {
+			return null;
+		}
+		if (current instanceof Error && current.name === "ResponseSizeLimitError") {
+			return current;
+		}
+		if ("cause" in current) {
+			const descriptor = Object.getOwnPropertyDescriptor(current, "cause");
+			current = descriptor ? descriptor.value : undefined;
+		} else {
+			return null;
+		}
+	}
+	return null;
+}
+
 /**
  * Converts an arbitrary filesystem, archive, media, or network error into calm Russian clinical guidance.
  * Never leaks raw error codes, stack traces, or developer jargon into `titleRu` or `hintRu`.
  */
 export function describeImagingIoErrorRu(err: unknown): ImagingIoErrorDescription {
+	const sizeLimitErr = findResponseSizeLimitError(err);
+	if (sizeLimitErr) {
+		const messageRu = sizeLimitErr.message.trim();
+		return {
+			code: "SIZE_LIMIT_EXCEEDED",
+			titleRu: messageRu || "Файл исследования превышает допустимый размер.",
+			hintRu: messageRu
+				? ""
+				: "Выберите серию из отдельных срезов или архив меньшего размера.",
+		};
+	}
+
 	const { code, name, message } = extractErrorChain(err);
 	const codeUpper = code.toUpperCase();
 	const nameLower = name.toLowerCase();

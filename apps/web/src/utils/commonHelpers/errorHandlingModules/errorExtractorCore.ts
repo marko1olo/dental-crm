@@ -210,7 +210,7 @@ export function extractErrorMessage(
  * Форматирует ошибку API с сохранением контекста для логирования и отображения.
  */
 export function formatApiError(error: unknown): string {
-	return extractErrorMessage(error, "Ошибка выполнения API-запроса");
+	return extractErrorMessage(error, "Не удалось выполнить запрос к серверу");
 }
 
 /**
@@ -218,7 +218,7 @@ export function formatApiError(error: unknown): string {
  */
 export function getUserFriendlyErrorText(
 	error: unknown,
-	fallback = "Ошибка выполнения операции",
+	fallback = "Не удалось выполнить действие",
 ): string {
 	return operatorWorkflowFailureMessage(fallback, error);
 }

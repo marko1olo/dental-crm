@@ -2,6 +2,7 @@ import "../../testCssStub.mjs";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, it } from "node:test";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -36,8 +37,10 @@ function withStoreTimezone<T>(timezone: string, fn: () => T): T {
 	}
 }
 
+const WEB_ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+
 function getCssDeclValues(relPath: string, selectorText: string, prop: string): string[] {
-	const fullPath = path.resolve(process.cwd(), relPath);
+	const fullPath = path.resolve(WEB_ROOT_DIR, relPath);
 	const root = postcss.parse(fs.readFileSync(fullPath, "utf8"), { from: fullPath });
 	const values: string[] = [];
 	root.walkRules((rule) => {

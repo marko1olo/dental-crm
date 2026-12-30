@@ -265,7 +265,7 @@ export function useAuthLogic({
 				.catch((loadError: unknown) => {
 					showToast(
 						actionFailureToast(
-							"Операция завершилась ошибкой",
+							"Не удалось открыть доступ и загрузить данные клиники",
 							readErrorStatus(loadError),
 						),
 						"error",
@@ -305,7 +305,7 @@ export function useAuthLogic({
 			void loadDashboardRef.current().catch((loadError: unknown) => {
 				showToast(
 					actionFailureToast(
-						"Операция завершилась ошибкой",
+						"Доступ закрыт, но не удалось обновить данные клиники",
 						readErrorStatus(loadError),
 					),
 					"error",

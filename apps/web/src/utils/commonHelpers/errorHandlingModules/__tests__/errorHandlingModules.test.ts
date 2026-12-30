@@ -244,6 +244,9 @@ describe("errorHandlingModules decomposition (Wave 25)", () => {
 				formatApiError("Карта пациента заблокирована"),
 				"Карта пациента заблокирована",
 			);
+			const apiFallback = formatApiError(null);
+			assert.strictEqual(apiFallback, "Не удалось выполнить запрос к серверу");
+			assert.equal(/\bAPI\b/i.test(apiFallback), false);
 			assert.strictEqual(
 				getUserFriendlyErrorText(
 					new Error("Смена кассы закрыта"),
@@ -251,6 +254,10 @@ describe("errorHandlingModules decomposition (Wave 25)", () => {
 				),
 				"Смена кассы закрыта",
 			);
+			const friendlyFallback = getUserFriendlyErrorText(new Error("TypeError: fetch failed"));
+			assert.ok(friendlyFallback.startsWith("Не удалось выполнить действие:"));
+			assert.equal(friendlyFallback.includes("Ошибка выполнения операции"), false);
+			assert.equal(friendlyFallback.includes("повторите попытку"), false);
 		});
 
 		it("provides browser capability and source failure messages", () => {

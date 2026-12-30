@@ -9,6 +9,7 @@ import type { CbctVoxelVolume } from "../cbctMprMath";
 import type { CbctWorkerBridge } from "../mpr/cbctWorkerBridge";
 import type { DicomStreamingUploadTarget, DicomVolumeIngestionOptions } from "./realDicomTypes";
 import {
+	cancelResponseBodyQuietly,
 	createDicomAbortError,
 	formatLoadedMegabytesRu,
 	readResponseArrayBufferWithProgress,
@@ -16,6 +17,7 @@ import {
 	throwIfDicomAborted,
 } from "./realDicomTypes";
 import { buildVolumeFromDicomBuffers } from "./realDicomVoxelIngestion";
+import { MAX_SINGLE_DICOM_FILE_BYTES } from "./realDicomZipLoader";
 
 function getViteApiUrl(): string {
 	try {
@@ -82,7 +84,10 @@ export async function buildVolumeFromDicomweb(
 		headers: { Accept: "application/dicom+json", ...headers },
 		...(callerSignal ? { signal: callerSignal } : {}),
 	});
-	if (!metaRes.ok) throw new Error(`Не удалось получить данные исследования (HTTP ${metaRes.status})`);
+	if (!metaRes.ok) {
+		await cancelResponseBodyQuietly(metaRes, `metadata HTTP ${metaRes.status}`, "realDicomWebClient");
+		throw new Error(`Не удалось получить данные исследования (HTTP ${metaRes.status})`);
+	}
 
 	const rawMetaJson: unknown = unwrapApiEnvelope(await metaRes.json());
 	if (!Array.isArray(rawMetaJson) || rawMetaJson.length === 0) throw new Error("В исследовании не найдено снимков КЛКТ");
@@ -139,10 +144,17 @@ export async function buildVolumeFromDicomweb(
 					loadedSuccessCount++;
 				} else {
 					if (!frameRes.ok) {
+						await cancelResponseBodyQuietly(frameRes, `slice HTTP ${frameRes.status}`, "realDicomWebClient");
 						throw new Error(`Ошибка загрузки среза (${entry.sopUid}): HTTP ${frameRes.status}`);
+					}
+					if (poolController.signal.aborted) {
+						await cancelResponseBodyQuietly(frameRes, "slice aborted", "realDicomWebClient");
+						throwIfDicomAborted(poolController.signal);
 					}
 					const buf = await readResponseArrayBufferWithProgress(frameRes, {
 						signal: poolController.signal,
+						maxBytes: MAX_SINGLE_DICOM_FILE_BYTES,
+						limitLabel: total === 1 ? "Снимок КЛКТ" : `Срез КЛКТ №${taskIndex + 1}`,
 						...(total === 1
 							? {
 									onBytesProgress: (loadedBytes, totalBytes) => {
