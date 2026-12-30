@@ -35,9 +35,11 @@ export const BRACES_FIXATION_DIAGNOSIS_BUNDLE: CanonicalDiagnosisBundle = {
 	defaultTotalPriceKopecks: 4500000,
 	defaultTotalPriceRub: 45000,
 	services: [
-		createCanonicalService({ id: "braces_prep", serviceCode: "A16.07.047.001", title: "Профессиональная подготовка эмали перед фиксацией аппаратуры", defaultPriceKopecks: 300000, defaultPriceRub: 3000, requiredByDefault: true, category: "Ортодонтия" }),
-		createCanonicalService({ id: "braces_bonding", serviceCode: "A16.07.047", title: "Фиксация несъемного ортодонтического аппарата (брекет-система на 1 челюсть)", defaultPriceKopecks: 3700000, defaultPriceRub: 37000, requiredByDefault: true, category: "Ортодонтия" }),
-		createCanonicalService({ id: "braces_archwire", serviceCode: "A16.07.048", title: "Установка и активация начальной никель-титановой дуги (Ni-Ti)", defaultPriceKopecks: 500000, defaultPriceRub: 5000, requiredByDefault: true, category: "Ортодонтия" }),
+		// По Приказу Минздрава № 804н: A16.07.047 — съёмный аппарат, A16.07.046 — несъёмный аппарат,
+		// A16.07.048 — коррекция с применением брекет-систем (.001/.002 — локальные подкоды клиники).
+		createCanonicalService({ id: "braces_prep", serviceCode: "A16.07.048.001", title: "Профессиональная подготовка эмали перед фиксацией аппаратуры", defaultPriceKopecks: 300000, defaultPriceRub: 3000, requiredByDefault: true, category: "Ортодонтия" }),
+		createCanonicalService({ id: "braces_bonding", serviceCode: "A16.07.048", title: "Фиксация несъёмного ортодонтического аппарата (брекет-система на 1 челюсть)", defaultPriceKopecks: 3700000, defaultPriceRub: 37000, requiredByDefault: true, category: "Ортодонтия" }),
+		createCanonicalService({ id: "braces_archwire", serviceCode: "A16.07.048.002", title: "Установка и активация начальной никель-титановой дуги (Ni-Ti)", defaultPriceKopecks: 500000, defaultPriceRub: 5000, requiredByDefault: true, category: "Ортодонтия" }),
 	],
 };
 
