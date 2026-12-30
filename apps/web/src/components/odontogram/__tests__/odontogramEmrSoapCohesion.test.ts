@@ -178,11 +178,15 @@ describe("Red Team Inquisition: EMR & Odontogram Cohesion", () => {
 		];
 
 		for (const tc of testCases) {
-			const srv = inferProcedureServiceFromStamp(tc.stamp, 24);
-			assert.ok(srv, `inferProcedureServiceFromStamp must return service for stamp '${tc.stamp}'`);
-			assert.equal(srv.code804n, tc.expectedCode);
-			assert.notEqual(srv.code804n, "A16.07.050.001");
-			assert.ok(srv.priceRub > 0, `Price for '${tc.stamp}' must be positive`);
+			const prodSrv = inferProcedureServiceFromStamp(tc.stamp, 24, [], { isDemoMode: false });
+			assert.ok(prodSrv, `inferProcedureServiceFromStamp must return service for stamp '${tc.stamp}'`);
+			assert.equal(prodSrv.code804n, tc.expectedCode);
+			assert.notEqual(prodSrv.code804n, "A16.07.050.001");
+			assert.equal(prodSrv.priceRub, null, `Day-1 prod price for '${tc.stamp}' must be null`);
+			assert.equal(prodSrv.requiresManualPricing, true, `Day-1 prod '${tc.stamp}' must require manual pricing`);
+
+			const demoSrv = inferProcedureServiceFromStamp(tc.stamp, 24, null, { isDemoMode: true });
+			assert.ok(demoSrv && demoSrv.priceRub !== null && demoSrv.priceRub > 0, `Demo price for '${tc.stamp}' must be positive`);
 		}
 	});
 

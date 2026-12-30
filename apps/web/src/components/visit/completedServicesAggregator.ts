@@ -6,7 +6,8 @@
  * визита и расчет итогового кассового счета для карты приёма и 54-ФЗ.
  */
 
-import { normalize804nCode, ORDER_804N_CODE_PATTERN } from "@dental/shared";
+import { kopecksToRubles, normalize804nCode, ORDER_804N_CODE_PATTERN } from "@dental/shared";
+import { isDemoShowcaseMode } from "../../lib/demoMode";
 import { money } from "../../utils/financeUtils";
 import { isPlainRecord } from "../../utils/typeGuards";
 import {
@@ -24,7 +25,8 @@ export interface ChairsideExpressService {
 	id: string;
 	code804n: string;
 	title: string;
-	priceRub: number;
+	priceRub: number | null;
+	requiresManualPricing?: boolean | undefined;
 }
 
 export const CHAIRSIDE_EXPRESS_SERVICES: readonly ChairsideExpressService[] = [
@@ -88,42 +90,80 @@ export interface RawCatalogItem {
 	active?: boolean | undefined;
 	code?: string | undefined;
 	code804n?: string | undefined;
+	order804nCode?: string | undefined;
+	serviceCode?: string | undefined;
 	basePriceRub?: number | string | null | undefined;
 	priceRub?: number | string | null | undefined;
+	priceKopecks?: bigint | number | string | null | undefined;
 	price?: number | string | null | undefined;
 	id?: string | number | undefined;
 	title?: string | undefined;
 	category?: string | undefined;
 }
 
+export interface ResolveExpressServicesOptions {
+	readonly isDemoMode?: boolean | undefined;
+}
+
 /**
  * Разрешает 9 экспресс-услуг у кресла против живого прейскуранта клиники (service_catalog_items).
+ * В боевом режиме при отсутствии цены возвращает priceRub: null и requiresManualPricing: true
+ * (демо-тарифы подставляются строго при включённом демо-режиме).
  */
 export function resolveExpressServicesAgainstCatalog(
 	catalog: readonly RawCatalogItem[] = [],
+	options?: ResolveExpressServicesOptions,
 ): readonly ChairsideExpressService[] {
-	if (!Array.isArray(catalog) || catalog.length === 0) {
+	const isDemo = isDemoShowcaseMode(options?.isDemoMode);
+	const hasCatalog = Array.isArray(catalog) && catalog.length > 0;
+	if (!hasCatalog && isDemo) {
 		return CHAIRSIDE_EXPRESS_SERVICES;
 	}
 
 	return CHAIRSIDE_EXPRESS_SERVICES.map((svc) => {
 		const targetCode = svc.code804n.trim().toUpperCase();
-		const byCode = catalog.find((c) => {
-			if (!c || c.active === false) return false;
-			const cCode = String(c.code || c.code804n || "").trim().toUpperCase();
-			return cCode === targetCode;
-		});
+		const byCode = hasCatalog
+			? catalog.find((c) => {
+					if (!c || c.active === false) return false;
+					const codes = [c.code, c.code804n, c.order804nCode, c.serviceCode]
+						.map((x) => String(x || "").trim().toUpperCase())
+						.filter(Boolean);
+					return codes.includes(targetCode);
+				})
+			: undefined;
 		if (byCode) {
-			const parsedPrice = parseRubAmount(byCode.basePriceRub ?? byCode.priceRub);
-			if (parsedPrice !== null && parsedPrice > 0) {
+			const parsedRub = parseRubAmount(byCode.basePriceRub ?? byCode.priceRub);
+			if (parsedRub !== null && parsedRub > 0) {
 				return {
 					...svc,
 					title: svc.title,
-					priceRub: parsedPrice,
+					priceRub: parsedRub,
+					requiresManualPricing: false,
+				};
+			}
+			const parsedKop =
+				typeof byCode.priceKopecks === "bigint"
+					? byCode.priceKopecks > 0n
+						? Number(byCode.priceKopecks)
+						: null
+					: parseRubAmount(byCode.priceKopecks);
+			if (parsedKop !== null && parsedKop > 0) {
+				return {
+					...svc,
+					title: svc.title,
+					priceRub: kopecksToRubles(Math.round(parsedKop)),
+					requiresManualPricing: false,
 				};
 			}
 		}
-		return svc;
+		if (isDemo) {
+			return { ...svc, requiresManualPricing: false };
+		}
+		return {
+			...svc,
+			priceRub: null,
+			requiresManualPricing: true,
+		};
 	});
 }
 

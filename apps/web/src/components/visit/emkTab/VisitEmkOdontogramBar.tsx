@@ -227,6 +227,9 @@ export function VisitEmkOdontogramBar({
 				// 3. Автоматическая привязка услуг прейскуранта к зубу и счёту визита
 				const matchingService = infer804nServiceFromStamp(stamp, num);
 				if (matchingService) {
+					const isUnpriced =
+						matchingService.requiresManualPricing === true ||
+						matchingService.priceRub === null;
 					useVisitStore.getState().addCompletedService({
 						serviceId: matchingService.id,
 						serviceCode: matchingService.code804n,
@@ -234,24 +237,28 @@ export function VisitEmkOdontogramBar({
 						toothNumber: num,
 						toothCode: code,
 						name: matchingService.title,
-						priceRub: matchingService.priceRub,
+						...(isUnpriced
+							? { requiresManualPricing: true }
+							: { priceRub: matchingService.priceRub }),
 						quantity: 1,
 					});
 
 					// Dispatch to billing widget
 					emitClinicEvent("billing:add-services-to-invoice", {
-								services: [
-									{
-										serviceId: matchingService.id,
-										title: matchingService.title,
-										unitPriceRub: matchingService.priceRub,
-										quantity: 1,
-										serviceCode: matchingService.code804n,
-										code804n: matchingService.code804n,
-										toothCode: code,
-									},
-								],
-							});
+						services: [
+							{
+								serviceId: matchingService.id,
+								title: matchingService.title,
+								...(isUnpriced
+									? { requiresManualPricing: true }
+									: { unitPriceRub: matchingService.priceRub }),
+								quantity: 1,
+								serviceCode: matchingService.code804n,
+								code804n: matchingService.code804n,
+								toothCode: code,
+							},
+						],
+					});
 				}
 
 				const stampObj = PATHOLOGY_STAMPS.find((s) => s.id === stamp);

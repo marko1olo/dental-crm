@@ -117,6 +117,15 @@ export const ChairsideBillingItemRow: React.FC<ChairsideBillingItemRowProps> = (
 					<div className="w-20 sm:w-24 text-right">
 						{item.isWarranty || isWarranty100 ? (
 							<div className="dente-money text-xs font-bold font-sans tabular-nums text-emerald-600 dark:text-emerald-400">0 ₽<div className="text-xs font-normal text-emerald-700 dark:text-emerald-500">Гарантия</div></div>
+						) : item.requiresManualPricing && rowDueRub === 0 ? (
+							<div
+								className="dente-money text-xs font-semibold font-sans tabular-nums text-[var(--muted)]"
+								title="Цена не задана в прейскуранте — укажите вручную"
+								aria-label="Цена не задана"
+							>
+								—
+								<div className="text-[11px] font-normal text-[var(--warn-fg)]">Цена не задана</div>
+							</div>
 						) : <div className="dente-money text-xs font-bold font-sans tabular-nums text-[var(--ink)]">{rowDueRub.toLocaleString("ru-RU")} ₽</div>}
 					</div>
 					{!readOnly && (

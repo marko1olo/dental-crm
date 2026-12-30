@@ -16,7 +16,7 @@ function makeServiceItem(overrides: Partial<ServiceCatalogItem> & { code: string
 	};
 }
 
-function renderCarieChip(catalog: ServiceCatalogItem[]): string {
+function renderCarieChip(catalog: ServiceCatalogItem[], isDemoMode?: boolean): string {
 	const html = renderToStaticMarkup(
 		React.createElement(
 			AppLogicProvider,
@@ -30,6 +30,7 @@ function renderCarieChip(catalog: ServiceCatalogItem[]): string {
 			React.createElement(EmkServicesSection, {
 				visitNoteForm: { treatmentPlan: "" },
 				updateVisitNoteField: () => {},
+				...(isDemoMode !== undefined ? { isDemoMode } : {}),
 			}),
 		),
 	);
@@ -45,18 +46,25 @@ function renderCarieChip(catalog: ServiceCatalogItem[]): string {
 }
 
 describe("EmkServicesSection srv-caries 804n matching", () => {
-	it("does NOT match A16.07.002.001 (cement filling) for srv-caries", () => {
-		const chipHtml = renderCarieChip([
+	it("does NOT match A16.07.002.001 (cement filling) for srv-caries and hides fallback price in prod", () => {
+		const catalog = [
 			makeServiceItem({
 				id: "cement-001",
 				code: "A16.07.002.001",
 				title: "Пломба цементная",
 				basePriceRub: 900,
 			}),
-		]);
-		assert.ok(chipHtml.includes("Кариес (пломба)"), `Missing caries chip: ${chipHtml}`);
-		assert.equal(chipHtml.includes("900"), false, `srv-caries must NOT match A16.07.002.001: ${chipHtml}`);
-		assert.ok(chipHtml.replace(/\u00a0/g, " ").includes("4 500 ₽"), `Expected fallback 4 500 ₽: ${chipHtml}`);
+		];
+		const prodChip = renderCarieChip(catalog, false);
+		assert.ok(prodChip.includes("Кариес (пломба)"), `Missing caries chip: ${prodChip}`);
+		assert.equal(prodChip.includes("900"), false, `srv-caries must NOT match A16.07.002.001: ${prodChip}`);
+		assert.equal(prodChip.replace(/\u00a0/g, " ").includes("4 500 ₽"), false, `Prod must not leak 4 500 ₽ fallback: ${prodChip}`);
+		assert.ok(prodChip.includes('aria-label="Цена не задана"'), `Expected unpriced dash aria-label: ${prodChip}`);
+		assert.ok(prodChip.includes(">—<"), `Expected '—' placeholder in prod: ${prodChip}`);
+
+		const demoChip = renderCarieChip(catalog, true);
+		assert.equal(demoChip.includes("900"), false, `Demo srv-caries must NOT match A16.07.002.001: ${demoChip}`);
+		assert.ok(demoChip.replace(/\u00a0/g, " ").includes("4 500 ₽"), `Expected demo fallback 4 500 ₽: ${demoChip}`);
 	});
 
 	it("matches A16.07.002.010 and skips A16.07.002.001 when both exist", () => {

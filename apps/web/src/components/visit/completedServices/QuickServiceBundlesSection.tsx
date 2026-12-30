@@ -25,7 +25,7 @@ export const QuickServiceBundlesSection: React.FC<
 		<div className="mb-3 p-2.5 rounded-lg bg-[var(--paper-soft)] border border-[var(--line)]">
 			<div className="flex items-center justify-between gap-2 mb-2">
 				<span className="text-xs font-semibold text-[var(--ink)] flex items-center gap-1.5">
-					<Zap className="w-3.5 h-3.5 text-[var(--primary)]" />
+					<Zap className="w-3.5 h-3.5 text-[var(--primary-text)]" />
 					Комплексные клинические пакеты:
 				</span>
 				<DenteButton
@@ -33,10 +33,10 @@ export const QuickServiceBundlesSection: React.FC<
 					variant="ghost"
 					size="sm"
 					onClick={onToggleBundlesExpanded}
-					className="h-6 min-h-[24px] px-1.5 text-[11px] text-[var(--primary)] hover:underline gap-0.5"
+					className="h-6 min-h-[24px] px-1.5 text-[11px] text-[var(--primary-text)] hover:underline gap-0.5"
 					rightIcon={bundlesExpanded ? <ChevronUp className="w-3 h-3 shrink-0" /> : <ChevronDown className="w-3 h-3 shrink-0" />}
 				>
-					<span>{bundlesExpanded ? "Свернуть" : "Показать все 4 пакета"}</span>
+					<span>{bundlesExpanded ? "Свернуть" : `Показать все (${resolvedBundles.length})`}</span>
 				</DenteButton>
 			</div>
 			<div

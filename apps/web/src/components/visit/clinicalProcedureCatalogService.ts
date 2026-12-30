@@ -10,6 +10,7 @@
  */
 
 import { kopecksToRubles } from "@dental/shared";
+import { isDemoShowcaseMode } from "../../lib/demoMode";
 import {
 	loadCanonicalPricelist,
 	type PricelistStudioItem,
@@ -22,7 +23,12 @@ export interface ClinicalProcedureService {
 	code: string;
 	/** Алиас обратной совместимости для старых тестов и внутренних модулей */
 	code804n: string;
-	priceRub: number;
+	priceRub: number | null;
+	requiresManualPricing?: boolean | undefined;
+}
+
+export interface InferProcedureServiceOptions {
+	readonly isDemoMode?: boolean | undefined;
 }
 
 // Для обратной совместимости типов
@@ -32,15 +38,17 @@ export interface CatalogLookupItem {
 	readonly id?: string | undefined;
 	readonly code?: string | undefined;
 	readonly code804n?: string | undefined;
+	readonly order804nCode?: string | undefined;
 	readonly standardCode?: string | undefined;
 	readonly statutoryCode?: string | undefined;
 	readonly serviceCode?: string | undefined;
 	readonly title?: string | undefined;
 	readonly name?: string | undefined;
 	readonly commercialTitle?: string | undefined;
-	readonly basePriceRub?: number | undefined;
-	readonly priceRub?: number | undefined;
-	readonly priceKopecks?: number | undefined;
+	readonly basePriceRub?: number | string | null | undefined;
+	readonly priceRub?: number | string | null | undefined;
+	readonly priceKopecks?: number | bigint | string | null | undefined;
+	readonly active?: boolean | undefined;
 }
 
 interface ProcedureDefinition {
@@ -204,15 +212,30 @@ function resolveDefinitionKey(stamp: string): string | null {
 	}
 }
 
+function parsePositiveFinite(value: unknown): number | null {
+	if (typeof value === "number") {
+		return Number.isFinite(value) && value > 0 ? value : null;
+	}
+	if (typeof value === "bigint") {
+		return value > 0n ? Number(value) : null;
+	}
+	if (typeof value === "string") {
+		const trimmed = value.replace(",", ".").trim();
+		if (!trimmed) return null;
+		const parsed = Number(trimmed);
+		return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+	}
+	return null;
+}
+
 function extractPriceFromLookupItem(item: CatalogLookupItem): number | null {
-	if (typeof item.basePriceRub === "number" && item.basePriceRub > 0) {
-		return item.basePriceRub;
-	}
-	if (typeof item.priceRub === "number" && item.priceRub > 0) {
-		return item.priceRub;
-	}
-	if (typeof item.priceKopecks === "number" && item.priceKopecks > 0) {
-		return Math.round(kopecksToRubles(item.priceKopecks));
+	const baseRub = parsePositiveFinite(item.basePriceRub);
+	if (baseRub !== null) return baseRub;
+	const priceRub = parsePositiveFinite(item.priceRub);
+	if (priceRub !== null) return priceRub;
+	const priceKopecks = parsePositiveFinite(item.priceKopecks);
+	if (priceKopecks !== null) {
+		return Math.round(kopecksToRubles(priceKopecks));
 	}
 	return null;
 }
@@ -221,38 +244,38 @@ function findMatchingCatalogPrice(
 	def: ProcedureDefinition,
 	catalog: readonly CatalogLookupItem[],
 ): number | null {
-	// 1. Поиск по точному совпадению кода услуги
-	for (const item of catalog) {
-		const codes = [
+	const activeCatalog = catalog.filter((item) => item.active !== false);
+	const collectCodes = (item: CatalogLookupItem): string[] =>
+		[
 			item.code,
 			item.code804n,
+			item.order804nCode,
 			item.standardCode,
 			item.statutoryCode,
 			item.serviceCode,
-		].filter(Boolean);
-		if (codes.includes(def.code)) {
+		].filter((c): c is string => typeof c === "string" && c.trim().length > 0)
+			.map((c) => c.trim().toUpperCase());
+	const defCodeUpper = def.code.trim().toUpperCase();
+
+	// 1. Поиск по точному совпадению кода услуги
+	for (const item of activeCatalog) {
+		if (collectCodes(item).includes(defCodeUpper)) {
 			const price = extractPriceFromLookupItem(item);
 			if (price !== null && price > 0) return price;
 		}
 	}
 
 	// 2. Поиск по префиксу кода (например A16.07.002 совпадает с A16.07.002.001)
-	for (const item of catalog) {
-		const codes = [
-			item.code,
-			item.code804n,
-			item.standardCode,
-			item.statutoryCode,
-			item.serviceCode,
-		].filter((c): c is string => typeof c === "string" && Boolean(c));
-		if (codes.some((c) => c.startsWith(def.code) || def.code.startsWith(c))) {
+	for (const item of activeCatalog) {
+		const codes = collectCodes(item);
+		if (codes.some((c) => c.startsWith(defCodeUpper) || defCodeUpper.startsWith(c))) {
 			const price = extractPriceFromLookupItem(item);
 			if (price !== null && price > 0) return price;
 		}
 	}
 
 	// 3. Поиск по ключевым словам в названии
-	for (const item of catalog) {
+	for (const item of activeCatalog) {
 		const title = (item.title || item.name || item.commercialTitle || "").toLowerCase();
 		if (!title) continue;
 		if (def.keywords.some((kw) => title.includes(kw))) {
@@ -266,13 +289,15 @@ function findMatchingCatalogPrice(
 
 /**
  * Сопоставляет клиническую отметку (штамп зуба) с процедурой из каталога услуг клиники.
- * Если передан каталог или доступен сохраненный прейскурант, цена берется из актуальной базы.
- * При отсутствии базы используется клинически выверенный эталонный дефолт.
+ * Если передан каталог или доступен сохранённый прейскурант, цена берётся из актуальной базы.
+ * В боевом режиме при отсутствии цены возвращает priceRub: null и requiresManualPricing: true
+ * (эталонные цены подставляются только в явно включённом демо-режиме).
  */
 export function inferProcedureServiceFromStamp(
 	stamp: string,
 	toothNumber: number,
 	catalog?: readonly CatalogLookupItem[] | null,
+	options?: InferProcedureServiceOptions,
 ): ClinicalProcedureService | null {
 	const key = resolveDefinitionKey(stamp);
 	if (!key) return null;
@@ -280,13 +305,15 @@ export function inferProcedureServiceFromStamp(
 	const def = PROCEDURE_DEFINITIONS[key];
 	if (!def) return null;
 
-	let resolvedPrice = def.defaultPriceRub;
+	let resolvedPrice: number | null = null;
 
-	// Проверяем переданный каталог
-	if (catalog && catalog.length > 0) {
-		const matchedPrice = findMatchingCatalogPrice(def, catalog);
-		if (matchedPrice !== null && matchedPrice > 0) {
-			resolvedPrice = matchedPrice;
+	// Проверяем явно переданный каталог (пустой массив [] означает пустой прайс Дня 1)
+	if (Array.isArray(catalog)) {
+		if (catalog.length > 0) {
+			const matchedPrice = findMatchingCatalogPrice(def, catalog);
+			if (matchedPrice !== null && matchedPrice > 0) {
+				resolvedPrice = matchedPrice;
+			}
 		}
 	} else if (typeof window !== "undefined") {
 		// При отсутствии переданного каталога пробуем подтянуть из локального хранилища клиники
@@ -300,6 +327,7 @@ export function inferProcedureServiceFromStamp(
 					statutoryCode: it.regulatoryCode,
 					title: it.title,
 					priceKopecks: it.priceKopecks,
+					active: it.isActive,
 				}));
 				const matchedPrice = findMatchingCatalogPrice(def, lookupItems);
 				if (matchedPrice !== null && matchedPrice > 0) {
@@ -307,8 +335,12 @@ export function inferProcedureServiceFromStamp(
 				}
 			}
 		} catch (err) {
-			clientLogger.warn("[clinicalProcedureCatalogService] Failed to read local pricelist, using default price", err);
+			clientLogger.warn("[clinicalProcedureCatalogService] Failed to read local pricelist", err);
 		}
+	}
+
+	if (resolvedPrice === null && isDemoShowcaseMode(options?.isDemoMode)) {
+		resolvedPrice = def.defaultPriceRub;
 	}
 
 	return {
@@ -317,6 +349,7 @@ export function inferProcedureServiceFromStamp(
 		code: def.code,
 		code804n: def.code,
 		priceRub: resolvedPrice,
+		requiresManualPricing: resolvedPrice === null,
 	};
 }
 

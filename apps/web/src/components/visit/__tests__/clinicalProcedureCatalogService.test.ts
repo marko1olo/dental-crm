@@ -6,15 +6,30 @@ import {
 } from "../clinicalProcedureCatalogService";
 
 describe("clinicalProcedureCatalogService (DEF-PRICE-03)", () => {
-	it("uses default clinical price when catalog is empty or null", () => {
-		const caries = inferProcedureServiceFromStamp("caries", 16);
+	it("returns null price and requiresManualPricing in Day-1 prod when catalog is empty", () => {
+		const caries = inferProcedureServiceFromStamp("caries", 16, [], { isDemoMode: false });
+		assert.notStrictEqual(caries, null);
+		assert.strictEqual(caries?.code, "A16.07.002");
+		assert.strictEqual(caries?.priceRub, null);
+		assert.strictEqual(caries?.requiresManualPricing, true);
+
+		const crown = inferProcedureServiceFromStamp("crown", 21, undefined, { isDemoMode: false });
+		assert.notStrictEqual(crown, null);
+		assert.strictEqual(crown?.priceRub, null);
+		assert.strictEqual(crown?.requiresManualPricing, true);
+	});
+
+	it("uses default clinical price only in demo mode when catalog is empty or null", () => {
+		const caries = inferProcedureServiceFromStamp("caries", 16, null, { isDemoMode: true });
 		assert.notStrictEqual(caries, null);
 		assert.strictEqual(caries?.code, "A16.07.002");
 		assert.strictEqual(caries?.priceRub, 4500);
+		assert.strictEqual(caries?.requiresManualPricing, false);
 
-		const crown = inferProcedureServiceFromStamp("crown", 21);
+		const crown = inferProcedureServiceFromStamp("crown", 21, [], { isDemoMode: true });
 		assert.notStrictEqual(crown, null);
 		assert.strictEqual(crown?.priceRub, 18000);
+		assert.strictEqual(crown?.requiresManualPricing, false);
 	});
 
 	it("dynamically resolves price from custom catalog when provided by code match", () => {
@@ -57,7 +72,7 @@ describe("clinicalProcedureCatalogService (DEF-PRICE-03)", () => {
 		assert.strictEqual(pulpitis?.priceRub, 8200);
 	});
 
-	it("falls back to default price if catalog item has invalid or zero price", () => {
+	it("does not fabricate fallback price in prod when catalog item has invalid or zero price, and falls back only in demo", () => {
 		const customCatalog: CatalogLookupItem[] = [
 			{
 				id: "zero-caries",
@@ -65,11 +80,36 @@ describe("clinicalProcedureCatalogService (DEF-PRICE-03)", () => {
 				title: "Кариес 0 руб",
 				basePriceRub: 0,
 			},
+			{
+				id: "inf-pulpitis",
+				code: "A16.07.030",
+				title: "Пульпит Infinity",
+				basePriceRub: Number.POSITIVE_INFINITY,
+			},
+			{
+				id: "inactive-crown",
+				code: "A16.07.004",
+				title: "Коронка архив",
+				basePriceRub: 19900,
+				active: false,
+			},
 		];
 
-		const caries = inferProcedureServiceFromStamp("caries", 16, customCatalog);
-		assert.notStrictEqual(caries, null);
-		assert.strictEqual(caries?.priceRub, 4500);
+		const cariesProd = inferProcedureServiceFromStamp("caries", 16, customCatalog, { isDemoMode: false });
+		assert.strictEqual(cariesProd?.priceRub, null);
+		assert.strictEqual(cariesProd?.requiresManualPricing, true);
+
+		const pulpitisProd = inferProcedureServiceFromStamp("pulpitis", 36, customCatalog, { isDemoMode: false });
+		assert.strictEqual(pulpitisProd?.priceRub, null);
+		assert.strictEqual(pulpitisProd?.requiresManualPricing, true);
+
+		const crownProd = inferProcedureServiceFromStamp("crown", 21, customCatalog, { isDemoMode: false });
+		assert.strictEqual(crownProd?.priceRub, null);
+		assert.strictEqual(crownProd?.requiresManualPricing, true);
+
+		const cariesDemo = inferProcedureServiceFromStamp("caries", 16, customCatalog, { isDemoMode: true });
+		assert.strictEqual(cariesDemo?.priceRub, 4500);
+		assert.strictEqual(cariesDemo?.requiresManualPricing, false);
 	});
 
 	it("returns null for unknown stamps", () => {

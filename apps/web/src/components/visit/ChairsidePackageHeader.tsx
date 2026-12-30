@@ -22,7 +22,7 @@ export const ChairsidePackageHeader: React.FC<ChairsidePackageHeaderProps> = ({
 	return (
 		<div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
 			<div className="flex items-center gap-2">
-				<div className="w-6 h-6 rounded-md bg-teal-600 dark:bg-teal-500 text-white flex items-center justify-center shrink-0">
+				<div className="w-6 h-6 rounded-md bg-[var(--primary)] text-white flex items-center justify-center shrink-0">
 					<Zap className="w-3.5 h-3.5" />
 				</div>
 				<div>
@@ -30,7 +30,7 @@ export const ChairsidePackageHeader: React.FC<ChairsidePackageHeaderProps> = ({
 						<span className="text-xs font-bold text-[var(--ink)]">
 							Готовый чек-лист клинических услуг
 						</span>
-						<span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-teal-100 dark:bg-teal-900/60 text-teal-800 dark:text-teal-200 border border-teal-300 dark:border-teal-700">
+						<span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-[var(--teal-soft)] text-[var(--teal-text)] border border-[var(--line)]">
 							{activeBundle.diagnosisIcd10}
 						</span>
 						{selectedTooth && (
@@ -45,18 +45,25 @@ export const ChairsidePackageHeader: React.FC<ChairsidePackageHeaderProps> = ({
 				</div>
 			</div>
 
-			<div className="flex items-center gap-1 overflow-x-auto py-0.5 max-w-full">
+			<div
+				role="group"
+				aria-label="Выбор клинического пакета"
+				className="inline-flex items-center gap-1 overflow-x-auto p-1 bg-[var(--paper-soft)] rounded-xl border border-[var(--line)] max-w-full"
+			>
 				{CANONICAL_DIAGNOSIS_BUNDLES.map((b) => {
 					const isSelected = b.id === activeBundle.id;
 					return (
 						<DenteButton
 							key={b.id}
 							type="button"
-							variant={isSelected ? "primary" : "secondary"}
+							variant={isSelected ? "secondary" : "ghost"}
 							size="sm"
+							aria-pressed={isSelected}
 							onClick={() => onSelectBundle(b)}
-							className={`px-2 py-1 text-[11px] shrink-0 h-7 ${
-								isSelected ? "font-semibold shadow-2xs" : "hover:border-[var(--primary)]"
+							className={`px-2.5 text-xs shrink-0 max-md:min-h-[44px] max-md:h-11 ${
+								isSelected
+									? "bg-[var(--paper)] text-[var(--ink)] border-[var(--line)] font-semibold shadow-2xs"
+									: "text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper)]/60"
 							}`}
 						>
 							{b.diagnosisTitle.split(" ")[0]} ({b.diagnosisIcd10})

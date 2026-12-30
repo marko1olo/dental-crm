@@ -522,6 +522,7 @@ export function exportCustomizedBundleToCashier54Fz(
 		name: `${item.title}${toothCodeStr ? ` (зуб ${toothCodeStr})` : ""}`,
 		code804n: item.code804n, serviceCode: item.serviceCode, priceKopecks: item.priceKopecks, quantity: 1, sumKopecks: item.priceKopecks,
 		taxRate: "none", paymentSubject: 4, paymentMethod: 4, toothNumber: toothNum, toothCode: toothCodeStr,
+		...(item.requiresManualPricing ? { requiresManualPricing: true } : {}),
 	}));
 	const totalKopecks = receiptItems.reduce((acc, it) => acc + it.sumKopecks, 0);
 	return {

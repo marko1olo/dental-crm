@@ -212,6 +212,7 @@ export function parseBillingServicesList(
 			materialName: s.materialName || s.material || detail?.material,
 			warrantyPassport: s.warrantyPassport || detail?.warrantyPassport,
 			fittingConfirmed: Boolean(s.fittingConfirmed),
+			...(s.requiresManualPricing === true ? { requiresManualPricing: true } : {}),
 		};
 	});
 }
@@ -261,5 +262,6 @@ export function parseSingleBillingItem(item: RawBillingEventItem): VisitBillingS
 		materialName: item.materialName || item.material,
 		warrantyPassport: item.warrantyPassport,
 		fittingConfirmed: Boolean(item.fittingConfirmed),
+		...(item.requiresManualPricing === true ? { requiresManualPricing: true } : {}),
 	};
 }

@@ -82,6 +82,7 @@ export interface Cashier54FzItemPayload {
 	readonly paymentMethod: 4; // Полный расчет
 	readonly toothNumber?: number | undefined;
 	readonly toothCode?: string | undefined;
+	readonly requiresManualPricing?: boolean | undefined;
 }
 
 export interface Cashier54FzBundleExport {
@@ -120,6 +121,7 @@ export interface ToothClinicalServicePayload {
 	readonly labOrderId?: string | undefined;
 	readonly labCostRub?: number | undefined;
 	readonly labCostKopecks?: number | undefined;
+	readonly requiresManualPricing?: boolean | undefined;
 }
 
 export type ClinicalBundleId =

@@ -5,6 +5,7 @@ export function buildExpressServicePayload(
 	service: ChairsideExpressService,
 	selectedTooth: string | null,
 ) {
+	const isUnpriced = service.requiresManualPricing || service.priceRub === null;
 	return {
 		toothNumber: selectedTooth ? Number(selectedTooth) || selectedTooth : undefined,
 		toothCode: selectedTooth || undefined,
@@ -13,9 +14,13 @@ export function buildExpressServicePayload(
 				code: service.code804n,
 				code804n: service.code804n,
 				title: service.title,
-				price: service.priceRub,
-				priceRub: service.priceRub,
-				unitPriceRub: service.priceRub,
+				...(isUnpriced
+					? { requiresManualPricing: true }
+					: {
+							price: service.priceRub,
+							priceRub: service.priceRub,
+							unitPriceRub: service.priceRub,
+						}),
 				quantity: 1,
 				toothCode: selectedTooth || undefined,
 			},

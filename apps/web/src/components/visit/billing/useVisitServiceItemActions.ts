@@ -30,13 +30,13 @@ export function useVisitServiceItemActions({
 }: UseVisitServiceItemActionsParams) {
 	const handleStepPrice = useCallback((serviceId: string, deltaRub: number) => {
 		if (readOnly) return;
-		updateServices(services.map((s) => (s.id === serviceId ? { ...s, unitPriceRub: Math.max(0, s.unitPriceRub + deltaRub) } : s)));
+		updateServices(services.map((s) => (s.id === serviceId ? { ...s, unitPriceRub: Math.max(0, s.unitPriceRub + deltaRub), requiresManualPricing: false } : s)));
 	}, [readOnly, services, updateServices]);
 
 	const handlePriceChange = useCallback((serviceId: string, newPriceRub: number) => {
 		if (readOnly) return;
 		const sanitized = Math.max(0, Number.isFinite(newPriceRub) ? newPriceRub : 0);
-		updateServices(services.map((s) => (s.id === serviceId ? { ...s, unitPriceRub: sanitized } : s)));
+		updateServices(services.map((s) => (s.id === serviceId ? { ...s, unitPriceRub: sanitized, requiresManualPricing: false } : s)));
 	}, [readOnly, services, updateServices]);
 
 	const handleQuantityChange = useCallback((serviceId: string, delta: number) => {

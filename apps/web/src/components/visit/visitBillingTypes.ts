@@ -28,6 +28,7 @@ export interface VisitBillingServiceItem {
 	fittingConfirmed?: boolean | undefined;
 	isOverdraft?: boolean | undefined;
 	hasOverdraft?: boolean | undefined;
+	requiresManualPricing?: boolean | undefined;
 }
 
 export interface VisitBillingTotals {
@@ -81,6 +82,7 @@ export function syncBillingItemsToVisitStore(items: VisitBillingServiceItem[]) {
 				...(Number.isFinite(toothNum) ? { toothNumber: toothNum } : {}),
 				...(it.toothCode ? { toothCode: String(it.toothCode) } : {}),
 				...(it.labCostRub ? { labCostRub: it.labCostRub, labCostKopecks: rublesToKopecks(it.labCostRub) } : {}),
+				...(it.requiresManualPricing ? { requiresManualPricing: true } : {}),
 			};
 		}),
 	);

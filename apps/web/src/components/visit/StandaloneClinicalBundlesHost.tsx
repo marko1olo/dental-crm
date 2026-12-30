@@ -70,6 +70,7 @@ export function applyDiagnosisBundleToVisit(
 	});
 
 	for (const svc of freshServices) {
+		const requiresManual = svc.requiresManualPricing === true;
 		store.addCompletedService({
 			serviceId: svc.id,
 			code: svc.code,
@@ -77,10 +78,14 @@ export function applyDiagnosisBundleToVisit(
 			code804n: svc.code804n,
 			name: svc.title,
 			title: svc.title,
-			price: svc.priceRub,
-			priceRub: svc.priceRub,
-			priceKopecks: svc.priceKopecks,
-			amountKopecks: svc.priceKopecks * svc.quantity,
+			...(requiresManual
+				? { requiresManualPricing: true }
+				: {
+						price: svc.priceRub,
+						priceRub: svc.priceRub,
+						priceKopecks: svc.priceKopecks,
+						amountKopecks: svc.priceKopecks * svc.quantity,
+					}),
 			quantity: svc.quantity,
 			...(svc.toothCode !== undefined ? { toothCode: svc.toothCode } : {}),
 			...(svc.toothNumber !== undefined ? { toothNumber: svc.toothNumber } : {}),
@@ -124,15 +129,20 @@ export function exportDiagnosisBundleToCashier(
 	const billingServices = freshItems.map((item, idx) => {
 		const priceRub = kopecksToRubles(item.priceKopecks);
 		const code = item.code804n || item.serviceCode || "";
+		const requiresManual = item.requiresManualPricing === true;
 		return {
 			id: `srv_${resolvedPatientId || "pat"}_${exportData.bundleId}_${code || idx}_${idx}`,
 			code,
 			code804n: code,
 			title: item.name,
-			price: priceRub,
-			priceRub,
-			unitPriceRub: priceRub,
-			priceKopecks: item.priceKopecks,
+			...(requiresManual
+				? { requiresManualPricing: true }
+				: {
+						price: priceRub,
+						priceRub,
+						unitPriceRub: priceRub,
+						priceKopecks: item.priceKopecks,
+					}),
 			quantity: item.quantity,
 			...(item.toothCode !== undefined ? { toothCode: item.toothCode } : {}),
 			...(item.toothNumber !== undefined ? { toothNumber: item.toothNumber } : {}),
@@ -140,6 +150,7 @@ export function exportDiagnosisBundleToCashier(
 	});
 
 	for (const svc of billingServices) {
+		const requiresManual = svc.requiresManualPricing === true;
 		store.addCompletedService({
 			serviceId: svc.id,
 			code: svc.code,
@@ -147,10 +158,14 @@ export function exportDiagnosisBundleToCashier(
 			code804n: svc.code804n,
 			name: svc.title,
 			title: svc.title,
-			price: svc.priceRub,
-			priceRub: svc.priceRub,
-			priceKopecks: svc.priceKopecks,
-			amountKopecks: svc.priceKopecks * svc.quantity,
+			...(requiresManual
+				? { requiresManualPricing: true }
+				: {
+						price: svc.priceRub,
+						priceRub: svc.priceRub,
+						priceKopecks: svc.priceKopecks,
+						amountKopecks: (svc.priceKopecks ?? 0) * svc.quantity,
+					}),
 			quantity: svc.quantity,
 			...(svc.toothCode !== undefined ? { toothCode: svc.toothCode } : {}),
 			...(svc.toothNumber !== undefined ? { toothNumber: svc.toothNumber } : {}),

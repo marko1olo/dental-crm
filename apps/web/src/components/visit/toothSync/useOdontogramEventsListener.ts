@@ -70,14 +70,19 @@ export function useOdontogramEventsListener(patientId: string | null | undefined
 				if (detail.isTreatmentPerformedToday) {
 					const matching = inferProcedureServiceFromStamp(detail.state, num);
 					if (matching) {
+						const isUnpriced =
+							matching.requiresManualPricing === true ||
+							matching.priceRub === null;
 						emitClinicEvent("billing:add-services-to-invoice", {
-									services: [{
-										id: matching.id, name: matching.title, title: matching.title,
-										code: matching.code804n, code804n: matching.code804n,
-										price: matching.priceRub, priceRub: matching.priceRub,
-										toothNumber: num, toothCode: String(num),
-									}],
-								});
+							services: [{
+								id: matching.id, name: matching.title, title: matching.title,
+								code: matching.code804n, code804n: matching.code804n,
+								...(isUnpriced
+									? { requiresManualPricing: true }
+									: { price: matching.priceRub, priceRub: matching.priceRub }),
+								toothNumber: num, toothCode: String(num),
+							}],
+						});
 					}
 				}
 			} else {

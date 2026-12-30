@@ -1,11 +1,13 @@
 import React from "react";
 import { Boxes, ChevronDown, Search, Tag, Zap } from "lucide-react";
-import type { ServiceCatalogItem } from "@dental/shared";
+import { kopecksToRubles, type ServiceCatalogItem } from "@dental/shared";
 import { useOptionalAppLogicContext } from "../../../contexts/AppLogicContext";
+import { isDemoShowcaseMode } from "../../../lib/demoMode";
 import {
 	type ClinicalServiceBundle,
 	CompletedServicesChecklist,
 } from "../CompletedServicesChecklist";
+import { PRICE_UNKNOWN_TEXT } from "../completedServicesPricing";
 import { resolveClinicalServiceBundlesAgainstCatalog } from "../clinicalServiceBundles";
 import { VisitServiceBillingWidget } from "../VisitServiceBillingWidget";
 import { appendClinicalText, type EmkSectionProps } from "./EmkTypes";
@@ -15,12 +17,16 @@ import { DenteButton } from "../../ui";
 
 type LiveCatalogItemLike = ServiceCatalogItem & {
 	code804n?: string;
+	order804nCode?: string;
+	serviceCode?: string;
 	priceRub?: number;
+	priceKopecks?: bigint | number | string | null;
 };
 
 export interface EmkServicesSectionProps extends EmkSectionProps {
 	visitId?: string | undefined;
 	onOpenPriceSearchModal?: (() => void) | undefined;
+	isDemoMode?: boolean | undefined;
 	activePatient?: {
 		id?: string | undefined;
 		fullName?: string | undefined;
@@ -48,10 +54,12 @@ export function EmkServicesSection({
 	isLocked,
 	activeTooth,
 	onOpenPriceSearchModal = () => {},
+	isDemoMode: explicitDemoMode,
 	activePatient,
 	activeDoctorName,
 	clinicLegalName,
 }: EmkServicesSectionProps) {
+	const isDemo = isDemoShowcaseMode(explicitDemoMode);
 	const appLogic = useOptionalAppLogicContext();
 	const liveCatalog = React.useMemo(
 		() =>
@@ -63,42 +71,76 @@ export function EmkServicesSection({
 
 	const defaultPriceServices = React.useMemo(() => {
 		return BASE_QUICK_PRICE_SERVICES.map((srv) => {
-			if (liveCatalog.length === 0) return { ...srv };
 			const codeUpper = srv.code804n.toUpperCase();
-			const match = liveCatalog.find((c) => {
-				if (c?.active === false) return false;
-				const cCode = String(c?.code || c?.code804n || "").trim().toUpperCase();
-				if (cCode === codeUpper) return true;
-				if (srv.id === "srv-caries" && (cCode === "A16.07.002.010" || cCode === "A16.07.002.011")) {
-					return true;
-				}
-				return false;
-			});
+			const match =
+				liveCatalog.length > 0
+					? liveCatalog.find((c) => {
+							if (c?.active === false) return false;
+							const codes = [c?.code, c?.code804n, c?.order804nCode, c?.serviceCode]
+								.map((x) => String(x || "").trim().toUpperCase())
+								.filter(Boolean);
+							if (codes.includes(codeUpper)) return true;
+							if (
+								srv.id === "srv-caries" &&
+								codes.some((code) => code === "A16.07.002.010" || code === "A16.07.002.011")
+							) {
+								return true;
+							}
+							return false;
+						})
+					: undefined;
 			if (match) {
-				const liveRub = Number(match.basePriceRub ?? match.priceRub);
-				if (Number.isFinite(liveRub) && liveRub > 0) {
+				const rawRub = Number(match.basePriceRub ?? match.priceRub);
+				const liveRub =
+					Number.isFinite(rawRub) && rawRub > 0
+						? rawRub
+						: typeof match.priceKopecks === "bigint"
+							? match.priceKopecks > 0n
+								? kopecksToRubles(Number(match.priceKopecks))
+								: null
+							: typeof match.priceKopecks === "number" &&
+								  Number.isFinite(match.priceKopecks) &&
+								  match.priceKopecks > 0
+								? kopecksToRubles(Math.round(match.priceKopecks))
+								: null;
+				if (liveRub !== null && liveRub > 0) {
 					return {
 						...srv,
 						id: String(match.id || srv.id),
 						title: String(match.title || srv.title),
-						basePriceRub: liveRub,
-						code804n: String(match.code || match.code804n || srv.code804n),
+						basePriceRub: liveRub as number | null,
+						code804n: String(match.code || match.code804n || match.order804nCode || srv.code804n),
+						requiresManualPricing: false,
 					};
 				}
 			}
-			return { ...srv };
+			if (isDemo) {
+				return {
+					...srv,
+					basePriceRub: srv.basePriceRub as number | null,
+					requiresManualPricing: false,
+				};
+			}
+			return {
+				...srv,
+				basePriceRub: null as number | null,
+				requiresManualPricing: true,
+			};
 		});
-	}, [liveCatalog]);
+	}, [liveCatalog, isDemo]);
 
 	const resolvedClinicalBundles = React.useMemo(
-		() => resolveClinicalServiceBundlesAgainstCatalog(liveCatalog),
-		[liveCatalog],
+		() => resolveClinicalServiceBundlesAgainstCatalog(liveCatalog, { isDemoMode: isDemo }),
+		[liveCatalog, isDemo],
 	);
 
 	const handleAddServiceToPlan = (srv: typeof defaultPriceServices[0]) => {
 		const curr = String(visitNoteForm?.treatmentPlan || "");
 		const targetTooth = activeTooth ? ` (зуб ${activeTooth})` : "";
-		const line = `• [${srv.code804n}] ${srv.title}${targetTooth} — 1 усл. (${srv.basePriceRub} ₽)`;
+		const isUnpriced = srv.requiresManualPricing || srv.basePriceRub === null;
+		const line = `• [${srv.code804n}] ${srv.title}${targetTooth} — 1 усл. (${
+			isUnpriced ? PRICE_UNKNOWN_TEXT : `${srv.basePriceRub} ₽`
+		})`;
 		updateVisitNoteField?.("treatmentPlan", appendClinicalText(curr, line, "\n"));
 
 		// Мгновенная передача в кассовый счёт визита без блокирующих диалогов (Мандаты 8e, 8n, 8v)
@@ -108,7 +150,9 @@ export function EmkServicesSection({
 							{
 								serviceId: srv.id,
 								title: srv.title,
-								unitPriceRub: srv.basePriceRub,
+								...(isUnpriced
+									? { requiresManualPricing: true }
+									: { unitPriceRub: srv.basePriceRub }),
 								quantity: 1,
 								code804n: srv.code804n,
 								toothCode: activeTooth ? String(activeTooth) : undefined,
@@ -117,7 +161,13 @@ export function EmkServicesSection({
 					});
 		}
 
-		showToast(`Услуга «${srv.shortLabel}» добавлена в протокол и счёт`, "success", 2000);
+		showToast(
+			isUnpriced
+				? `Услуга «${srv.shortLabel}» добавлена в протокол и счёт — цена не задана`
+				: `Услуга «${srv.shortLabel}» добавлена в протокол и счёт`,
+			isUnpriced ? "info" : "success",
+			2000,
+		);
 	};
 
 	const handleAddBundleToPlan = (bundle: ClinicalServiceBundle) => {
@@ -164,7 +214,7 @@ export function EmkServicesSection({
 				<summary className="flex items-center justify-between py-2 px-1 cursor-pointer font-bold text-xs sm:text-sm select-none list-none text-[var(--ink)] hover:bg-[var(--paper-soft)] rounded-lg transition-colors">
 					<div className="flex items-center gap-2">
 						<Tag className="w-4 h-4 text-[var(--teal)]" />
-						<span>Подбор услуг из прайса клиники (в протокол и счет)</span>
+						<span>Подбор услуг из прайса клиники (в протокол и счёт)</span>
 					</div>
 					<ChevronDown
 						size={16}
@@ -188,24 +238,35 @@ export function EmkServicesSection({
 					</div>
 
 					<div className="dente-filter-chips">
-						{defaultPriceServices.map((srv) => (
-							<DenteButton
-								key={srv.id}
-								type="button"
-								variant="secondary"
-								size="sm"
-								onClick={() => handleAddServiceToPlan(srv)}
-								className="dente-filter-chip"
-								title={`Добавить «${srv.title}» (${srv.basePriceRub.toLocaleString("ru-RU")} ₽) в протокол`}
-								data-testid={`fast-price-chip-${srv.id}`}
-							>
-								<span className="text-[var(--teal)] font-extrabold">+</span>
-								<span>{srv.shortLabel}</span>
-								<span className="dente-money text-[10px] font-sans tabular-nums px-1.5 py-0.2 rounded bg-[var(--ok-bg)] text-[var(--ok-fg)] font-bold">
-									{srv.basePriceRub.toLocaleString("ru-RU")} ₽
-								</span>
-							</DenteButton>
-						))}
+						{defaultPriceServices.map((srv) => {
+							const isUnpriced = srv.requiresManualPricing || srv.basePriceRub === null;
+							return (
+								<DenteButton
+									key={srv.id}
+									type="button"
+									variant="secondary"
+									size="sm"
+									onClick={() => handleAddServiceToPlan(srv)}
+									className="dente-filter-chip"
+									title={`Добавить «${srv.title}» (${isUnpriced ? PRICE_UNKNOWN_TEXT : `${srv.basePriceRub.toLocaleString("ru-RU")} ₽`}) в протокол`}
+									data-testid={`fast-price-chip-${srv.id}`}
+								>
+									<span className="text-[var(--teal-text)] font-extrabold">+</span>
+									<span>{srv.shortLabel}</span>
+									<span
+										className={`dente-money text-[10px] font-sans tabular-nums px-1.5 py-0.2 rounded font-bold ${
+											isUnpriced
+												? "bg-[var(--paper-soft)] text-[var(--muted)]"
+												: "bg-[var(--ok-bg)] text-[var(--ok-fg)]"
+										}`}
+										aria-label={isUnpriced ? "Цена не задана" : undefined}
+										title={isUnpriced ? "Цена не задана в прейскуранте — можно указать в счёте" : undefined}
+									>
+										{isUnpriced ? "—" : `${srv.basePriceRub.toLocaleString("ru-RU")} ₽`}
+									</span>
+								</DenteButton>
+							);
+						})}
 					</div>
 
 					{/* Быстрые клинические пакеты */}
@@ -229,7 +290,7 @@ export function EmkServicesSection({
 									data-testid={`clinical-bundle-btn-${bundle.id}`}
 								>
 									<div className="flex flex-col min-w-0 pr-1">
-										<span className="text-xs font-bold text-[var(--ink)] group-hover:text-[var(--primary-text)] dark:group-hover:text-[var(--teal)] truncate">
+										<span className="text-xs font-bold text-[var(--ink)] group-hover:text-[var(--teal-text)] truncate">
 											{bundle.shortLabel}
 										</span>
 										<span className="text-[10px] text-[var(--ink-muted)] truncate">{bundle.badge}</span>
@@ -238,7 +299,7 @@ export function EmkServicesSection({
 										className={`dente-money text-xs font-bold font-sans tabular-nums px-2 py-0.5 rounded shrink-0 ${
 											bundle.requiresManualPricing
 												? "bg-[var(--paper-soft)] text-[var(--muted)]"
-												: "bg-[var(--teal-soft)] text-[var(--primary-text)] dark:text-[var(--teal)]"
+												: "bg-[var(--teal-soft)] text-[var(--teal-text)]"
 										}`}
 										title={bundle.requiresManualPricing ? "Цена не задана в прейскуранте — можно указать в счёте" : undefined}
 										aria-label={bundle.requiresManualPricing ? "Цена не задана" : undefined}

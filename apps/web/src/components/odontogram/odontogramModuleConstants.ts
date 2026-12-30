@@ -1,4 +1,4 @@
-import { rublesToKopecks } from "@dental/shared";
+import { rublesToKopecks, type CatalogItemLike } from "@dental/shared";
 import type { ToothState, ToothData } from "./ToothChart";
 import {
 	ALL_ADULT_TEETH_NUMBERS,
@@ -9,7 +9,7 @@ import {
 import type { PanelSubject } from "../../lib/panelStateText";
 import { DEMO_SHOWCASE_TEETH } from "../treatment-plans/treatmentPlanStagesEngine";
 import {
-	CLINICAL_SERVICE_BUNDLES,
+	resolveClinicalServiceBundlesAgainstCatalog,
 	type ClinicalServiceBundle,
 } from "../visit/clinicalServiceBundles";
 import {
@@ -23,24 +23,34 @@ import { logger } from "../../utils/logger";
 import { emitClinicEvent } from "../../lib/clinicEventBus";
 import { buildOrgScopedStorageKey } from "../../lib/orgScope";
 
+export interface GetClinicalBundleOptions {
+	readonly catalog?: readonly CatalogItemLike[] | null | undefined;
+	readonly isDemoMode?: boolean | undefined;
+}
+
 export function getClinicalBundleForToothState(
 	state: ToothState,
 	toothNumber?: number,
+	options?: GetClinicalBundleOptions,
 ): ClinicalServiceBundle | null {
+	const bundles = resolveClinicalServiceBundlesAgainstCatalog(
+		options?.catalog ?? [],
+		options?.isDemoMode !== undefined ? { isDemoMode: options.isDemoMode } : undefined,
+	);
 	if (state === "Caries") {
-		return CLINICAL_SERVICE_BUNDLES.find((b) => b.id === "caries") ?? null;
+		return bundles.find((b) => b.id === "caries") ?? null;
 	}
 	if (state === "Defective_Restoration") {
 		return (
-			CLINICAL_SERVICE_BUNDLES.find((b) => b.id === "defective_restoration") ??
-			CLINICAL_SERVICE_BUNDLES.find((b) => b.id === "caries") ??
+			bundles.find((b) => b.id === "defective_restoration") ??
+			bundles.find((b) => b.id === "caries") ??
 			null
 		);
 	}
 	if (state === "Calculus") {
 		return (
-			CLINICAL_SERVICE_BUNDLES.find((b) => b.id === "hygiene") ??
-			CLINICAL_SERVICE_BUNDLES.find((b) => b.id === "caries") ??
+			bundles.find((b) => b.id === "hygiene") ??
+			bundles.find((b) => b.id === "caries") ??
 			null
 		);
 	}
@@ -51,8 +61,8 @@ export function getClinicalBundleForToothState(
 		state === "Periodontitis_Severe"
 	) {
 		return (
-			CLINICAL_SERVICE_BUNDLES.find((b) => b.id === "periodontitis") ??
-			CLINICAL_SERVICE_BUNDLES.find((b) => b.id === "endo_1") ??
+			bundles.find((b) => b.id === "periodontitis") ??
+			bundles.find((b) => b.id === "endo_1") ??
 			null
 		);
 	}
@@ -61,10 +71,10 @@ export function getClinicalBundleForToothState(
 			toothNumber !== undefined &&
 			[16, 17, 18, 26, 27, 28, 36, 37, 38, 46, 47, 48].includes(toothNumber);
 		if (isMolar) {
-			const mBundle = CLINICAL_SERVICE_BUNDLES.find((b) => b.id === "endo_3");
+			const mBundle = bundles.find((b) => b.id === "endo_3");
 			if (mBundle) return mBundle;
 		}
-		return CLINICAL_SERVICE_BUNDLES.find((b) => b.id === "endo_1") ?? null;
+		return bundles.find((b) => b.id === "endo_1") ?? null;
 	}
 	if (
 		state === "Missing" ||
@@ -72,20 +82,20 @@ export function getClinicalBundleForToothState(
 		state === "Extracted"
 	) {
 		return (
-			CLINICAL_SERVICE_BUNDLES.find((b) => b.id === "surgery_extraction") ?? null
+			bundles.find((b) => b.id === "surgery_extraction") ?? null
 		);
 	}
 	if (state === "Veneer") {
 		return (
-			CLINICAL_SERVICE_BUNDLES.find((b) => b.id === "veneer") ??
-			CLINICAL_SERVICE_BUNDLES.find((b) => b.id === "crown") ??
+			bundles.find((b) => b.id === "veneer") ??
+			bundles.find((b) => b.id === "crown") ??
 			null
 		);
 	}
 	if (state === "Inlay") {
 		return (
-			CLINICAL_SERVICE_BUNDLES.find((b) => b.id === "inlay") ??
-			CLINICAL_SERVICE_BUNDLES.find((b) => b.id === "crown") ??
+			bundles.find((b) => b.id === "inlay") ??
+			bundles.find((b) => b.id === "crown") ??
 			null
 		);
 	}
@@ -95,7 +105,7 @@ export function getClinicalBundleForToothState(
 		state === "Bridge_Abutment" ||
 		state === "Planned_Crown"
 	) {
-		return CLINICAL_SERVICE_BUNDLES.find((b) => b.id === "crown") ?? null;
+		return bundles.find((b) => b.id === "crown") ?? null;
 	}
 	return null;
 }
@@ -106,8 +116,10 @@ export function dispatchOdontogramSoapAndBundle(params: {
 	findings: Array<{ toothNumber: number; state: ToothState; surfaces?: readonly string[] }>;
 	patientId: string;
 	isTreatmentPerformedToday?: boolean;
+	catalog?: readonly CatalogItemLike[] | null | undefined;
+	isDemoMode?: boolean | undefined;
 }): void {
-	const { targets, state, findings, patientId, isTreatmentPerformedToday } = params;
+	const { targets, state, findings, patientId, isTreatmentPerformedToday, catalog, isDemoMode } = params;
 	if (findings.length === 0) return;
 	try {
 		// 1. Вся зубная формула санирована / интактна (Мандат 8e / 8k)
@@ -169,8 +181,12 @@ export function dispatchOdontogramSoapAndBundle(params: {
 
 		// 2. Предварительная смета услуг по номенклатуре 804н (СТРОГО ПРИ ЛЕЧЕНИИ СЕГОДНЯ)
 		if (shouldAddToInvoice) {
+			const bundleOptions: GetClinicalBundleOptions = {
+				...(catalog !== undefined ? { catalog } : {}),
+				...(isDemoMode !== undefined ? { isDemoMode } : {}),
+			};
 			targets.forEach((tNum) => {
-				const bundle = getClinicalBundleForToothState(state, tNum);
+				const bundle = getClinicalBundleForToothState(state, tNum, bundleOptions);
 				if (bundle) {
 					emitClinicEvent("billing:add-services-to-invoice", {
 								bundleId: bundle.id,
@@ -184,11 +200,15 @@ export function dispatchOdontogramSoapAndBundle(params: {
 									code: s.code804n,
 									code804n: s.code804n,
 									title: s.title,
-									price: s.priceRub,
-									priceRub: s.priceRub,
-									priceKopecks: s.priceKopecks ?? rublesToKopecks(s.priceRub),
-									unitPriceRub: s.priceRub,
-									unitPriceKopecks: s.priceKopecks ?? rublesToKopecks(s.priceRub),
+									...(s.requiresManualPricing
+										? { requiresManualPricing: true }
+										: {
+												price: s.priceRub,
+												priceRub: s.priceRub,
+												priceKopecks: s.priceKopecks ?? rublesToKopecks(s.priceRub),
+												unitPriceRub: s.priceRub,
+												unitPriceKopecks: s.priceKopecks ?? rublesToKopecks(s.priceRub),
+											}),
 									quantity: 1,
 									toothCode: String(tNum),
 									toothNumber: tNum,

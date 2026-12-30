@@ -3,7 +3,6 @@ import assert from "node:assert/strict";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { EmkToolbar } from "../emk/EmkToolbar";
-import { EmkAnesthesiaSection } from "../emk/EmkAnesthesiaSection";
 import { VisitEmkSomaticSummaryBar } from "../emkTab/canvasModules/VisitEmkSomaticSummaryBar";
 import { VisitEmkOdontogramBar } from "../emkTab/VisitEmkOdontogramBar";
 import { VisitEmkTab } from "../VisitEmkTab";
@@ -60,7 +59,7 @@ describe("Subagent 3: Visit Stepper, EMK Toolbar & Clinical Integrity Proof", ()
 		assert.equal(html.includes('data-testid="tooth-chart-container"'), false, "Embedded odontogram must default to collapsed state");
 	});
 
-	it("4. VisitEmkTab and EmkAnesthesiaSection mount cleanly alongside clinical tabs", () => {
+	it("4. VisitEmkTab mounts cleanly without purged EmkAnesthesiaSection simulator (ROT-061)", () => {
 		const tabHtml = renderToStaticMarkup(
 			React.createElement(VisitEmkTab, {
 				openVisitId: "visit-1",
@@ -69,41 +68,40 @@ describe("Subagent 3: Visit Stepper, EMK Toolbar & Clinical Integrity Proof", ()
 				updateVisitNoteField: () => {},
 			}),
 		);
-		const anesHtml = renderToStaticMarkup(
-			React.createElement(EmkAnesthesiaSection, {
-				visitNoteForm: {},
-				updateVisitNoteField: () => {},
-				isLocked: false,
-			}),
-		);
 
 		assert.ok(tabHtml.includes('data-testid="visit-emk-tab"'), "VisitEmkTab root must mount cleanly");
-		assert.ok(anesHtml.includes('data-testid="btn-anes-ultracain-ds"'), "Anesthesia quick presets must be preserved");
+		assert.equal(tabHtml.includes('data-testid="btn-anes-ultracain-ds"'), false, "Purged anesthesia simulator button must remain absent");
 	});
 
 	it("5. Clinical data integrity: infer804nServiceFromStamp accurately maps pathology to Order 804n nomenclature", () => {
-		const cariesService = infer804nServiceFromStamp("caries", 16);
+		const cariesDay1 = infer804nServiceFromStamp("caries", 16, [], { isDemoMode: false });
+		assert.ok(cariesDay1);
+		assert.equal(cariesDay1.code804n, "A16.07.002");
+		assert.equal(cariesDay1.priceRub, null);
+		assert.equal(cariesDay1.requiresManualPricing, true);
+
+		const cariesService = infer804nServiceFromStamp("caries", 16, null, { isDemoMode: true });
 		assert.ok(cariesService);
 		assert.equal(cariesService.code804n, "A16.07.002");
 		assert.equal(cariesService.priceRub, 4500);
 		assert.ok(cariesService.title.includes("16"));
 
-		const pulpitisService = infer804nServiceFromStamp("pulpitis", 24);
+		const pulpitisService = infer804nServiceFromStamp("pulpitis", 24, null, { isDemoMode: true });
 		assert.ok(pulpitisService);
 		assert.equal(pulpitisService.code804n, "A16.07.030");
 		assert.equal(pulpitisService.priceRub, 6500);
 
-		const perioService = infer804nServiceFromStamp("treatment", 36);
+		const perioService = infer804nServiceFromStamp("treatment", 36, null, { isDemoMode: true });
 		assert.ok(perioService);
 		assert.equal(perioService.code804n, "A16.07.008");
 		assert.equal(perioService.priceRub, 7500);
 
-		const fillService = infer804nServiceFromStamp("fill", 11);
+		const fillService = infer804nServiceFromStamp("fill", 11, null, { isDemoMode: true });
 		assert.ok(fillService);
 		assert.equal(fillService.code804n, "A16.07.002.011");
 		assert.equal(fillService.priceRub, 4000);
 
-		const implantService = infer804nServiceFromStamp("implant", 46);
+		const implantService = infer804nServiceFromStamp("implant", 46, null, { isDemoMode: true });
 		assert.ok(implantService);
 		assert.equal(implantService.code804n, "A16.07.054");
 

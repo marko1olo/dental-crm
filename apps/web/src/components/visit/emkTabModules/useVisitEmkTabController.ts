@@ -117,15 +117,33 @@ export function useVisitEmkTabController(props: VisitEmkTabProps) {
 				...prev,
 				[String(toothNum)]: stamp,
 			}));
-			const serviceFromCatalog = inferProcedureServiceFromStamp(stamp, toothNum);
+			const liveCatalog = Array.isArray(dashboard?.serviceCatalog)
+				? dashboard.serviceCatalog
+				: undefined;
+			const serviceFromCatalog = inferProcedureServiceFromStamp(
+				stamp,
+				toothNum,
+				liveCatalog,
+			);
 			if (serviceFromCatalog && typeof window !== "undefined") {
+				const isUnpriced =
+					serviceFromCatalog.requiresManualPricing === true ||
+					serviceFromCatalog.priceRub === null;
 				emitClinicEvent("billing:add-services-to-invoice", {
-							service: serviceFromCatalog,
-							toothNumber: toothNum,
-						});
+					service: isUnpriced
+						? {
+								id: serviceFromCatalog.id,
+								title: serviceFromCatalog.title,
+								code: serviceFromCatalog.code,
+								code804n: serviceFromCatalog.code804n,
+								requiresManualPricing: true,
+							}
+						: serviceFromCatalog,
+					toothNumber: toothNum,
+				});
 			}
 		},
-		[],
+		[dashboard?.serviceCatalog],
 	);
 
 	const matchedActiveVisitId =

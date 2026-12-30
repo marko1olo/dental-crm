@@ -85,6 +85,7 @@ export const VisitServiceBillingWidget: React.FC<VisitServiceBillingWidgetProps>
 				title: s.name || "Стоматологическая услуга",
 				toothCode: s.toothCode ?? (s.toothNumber ? String(s.toothNumber) : undefined),
 				quantity: s.quantity || 1, unitPriceRub: s.priceRub || 0, discountPercent: 0, discountRub: 0, isWarranty: false,
+				...(s.requiresManualPricing === true ? { requiresManualPricing: true } : {}),
 			}));
 		}
 		if (isDemoShowcaseMode() || isDemoPatientId(patientId)) return [...DEFAULT_CHAIRSIDE_SERVICES];

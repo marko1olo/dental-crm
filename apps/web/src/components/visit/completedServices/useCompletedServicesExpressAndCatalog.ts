@@ -30,10 +30,11 @@ export function useCompletedServicesExpressAndCatalog({
 }: ExpressAndCatalogParams) {
 	const handleAddExpressService = (service: ChairsideExpressService) => {
 		if (!updateVisitNoteField) return;
+		const isUnpriced = service.requiresManualPricing || service.priceRub === null;
 		const line = formatCompletedServiceLine({
 			code804n: service.code804n,
 			title: service.title,
-			priceRub: service.priceRub,
+			priceRub: isUnpriced ? null : service.priceRub,
 			toothCode: selectedTooth,
 		});
 		const base = (planText ?? "").replace(/\s+$/, "");
@@ -44,7 +45,7 @@ export function useCompletedServicesExpressAndCatalog({
 			serviceId: service.id,
 			code804n: service.code804n,
 			name: service.title,
-			priceRub: service.priceRub,
+			...(isUnpriced ? { requiresManualPricing: true } : { priceRub: service.priceRub }),
 			toothNumber: toothNum ? Number(toothNum) : undefined,
 			toothCode: selectedTooth ? String(selectedTooth) : undefined,
 			quantity: 1,
@@ -55,11 +56,19 @@ export function useCompletedServicesExpressAndCatalog({
 		dispatchAddServicesToInvoice(expressPayload);
 
 		const toothMsg = formatToothBadgeMsg(selectedTooth);
-		showToast(
-			`Услуга «${service.title}»${toothMsg} (${money(service.priceRub)}) внесена в карту и счёт`,
-			"success",
-			3500,
-		);
+		if (isUnpriced) {
+			showToast(
+				`Услуга «${service.title}»${toothMsg} внесена в карту и счёт — цена не задана`,
+				"info",
+				3500,
+			);
+		} else {
+			showToast(
+				`Услуга «${service.title}»${toothMsg} (${money(service.priceRub)}) внесена в карту и счёт`,
+				"success",
+				3500,
+			);
+		}
 	};
 
 	const handleAddCatalogService = (item: FilteredCatalogService) => {
