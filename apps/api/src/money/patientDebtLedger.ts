@@ -169,6 +169,16 @@ export function buildPatientLedgers(
 		) {
 			return toExactKopecks(0);
 		}
+		if (
+			flow.signedKopecks > BigInt(Number.MAX_SAFE_INTEGER) ||
+			flow.signedKopecks < BigInt(Number.MIN_SAFE_INTEGER)
+		) {
+			throw new MoneyPrecisionError(
+				"сумма платежа",
+				flow.signedKopecks,
+				"сумма в копейках превышает безопасный диапазон целых чисел",
+			);
+		}
 		return toExactKopecks(flow.signedKopecks);
 	};
 

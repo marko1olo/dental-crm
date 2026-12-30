@@ -398,11 +398,20 @@ export function registerPatientAdministrativeRoutes(app: FastifyInstance) {
 		authOptions: PATIENT_CLINIC_AUTH_OPTIONS,
 		onHandlerError: async (e, reply) => {
 			const {
+				PatientArchiveBalanceUnverifiedError,
 				PatientArchiveNotFoundError,
 				PatientArchivePreconditionError,
 			} = await import(
 				"../../services/patients/PatientArchiveReasonService.js"
 			);
+			if (e instanceof PatientArchiveBalanceUnverifiedError) {
+				await reply.code(409).send({
+					error: e.code,
+					message: e.message,
+					canForceArchive: false,
+				});
+				return true;
+			}
 			if (e instanceof PatientArchivePreconditionError) {
 				await reply.code(409).send({
 					error: e.code,

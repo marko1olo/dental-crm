@@ -130,10 +130,18 @@ export async function incrementDailySmsQuota(
 	now: Date = new Date(),
 ) {
 	const today = await resolveClinicQuotaDateKey(tx, organizationId, now);
-	const safeCostKopecks =
-		Number.isFinite(smsCostKopecks) && smsCostKopecks > 0
-			? Math.round(smsCostKopecks)
-			: 0;
+	if (
+		typeof smsCostKopecks !== "number" ||
+		!Number.isFinite(smsCostKopecks) ||
+		!Number.isInteger(smsCostKopecks) ||
+		!Number.isSafeInteger(smsCostKopecks) ||
+		smsCostKopecks < 0
+	) {
+		throw new RangeError(
+			`Invalid smsCostKopecks value (must be non-negative safe integer): ${String(smsCostKopecks)}`,
+		);
+	}
+	const safeCostKopecks = BigInt(smsCostKopecks);
 
 	await tx
 		.insert(uisSmsChatQuotas)
@@ -142,15 +150,15 @@ export async function incrementDailySmsQuota(
 			monthYear: today,
 			smsSentCount: 1,
 			smsQuotaLimit: 300,
-			costKopecks: BigInt(safeCostKopecks),
+			costKopecks: safeCostKopecks,
 		})
 		.onConflictDoUpdate({
 			target: [uisSmsChatQuotas.organizationId, uisSmsChatQuotas.monthYear],
 			set: {
 				smsSentCount: sql`${uisSmsChatQuotas.smsSentCount} + 1`,
-				...(safeCostKopecks > 0
+				...(safeCostKopecks > 0n
 					? {
-							costKopecks: sql`${uisSmsChatQuotas.costKopecks} + ${safeCostKopecks}`,
+							costKopecks: sql`${uisSmsChatQuotas.costKopecks} + ${safeCostKopecks}::bigint`,
 						}
 					: {}),
 			},

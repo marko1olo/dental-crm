@@ -1,10 +1,11 @@
 import {
 	kopecksToRubles,
 	multiplyKopecksFractional,
+	parseStrictFiniteNumber,
 	parseStrictRublesToKopecks,
-	rublesToKopecks,
+	toExactKopecks,
 } from "@dental/shared";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { toSafeKopecksNumber } from "../../core/safeJson.js";
 import { withTenantReadCtx, withTenantWriteCtx, type TenantDb } from "../rls.js";
 import * as schema from "../schema.js";
@@ -51,18 +52,52 @@ export interface UpsertServiceBomInput {
 	}>;
 }
 
+function parseStrictPositiveQuantity(value: unknown, field: string): number {
+	const parsed = parseStrictFiniteNumber(value);
+	if (parsed === null || parsed <= 0) {
+		throw new RangeError(
+			`Invalid ${field} value (must be finite number > 0): ${String(value)}`,
+		);
+	}
+	return parsed;
+}
+
+function computeLineCostKopecksBigInt(
+	unitCostKopecks: bigint,
+	quantity: number,
+	rawQuantity?: string | number | null | undefined,
+): bigint {
+	if (unitCostKopecks === 0n) return 0n;
+	if (Number.isInteger(quantity)) {
+		return unitCostKopecks * BigInt(quantity);
+	}
+	const qtyText =
+		typeof rawQuantity === "string"
+			? rawQuantity.trim().replace(",", ".")
+			: quantity.toString();
+	const match = /^(\d+)(?:\.(\d+))?$/.exec(qtyText);
+	if (match) {
+		const wholeStr = match[1] ?? "0";
+		const fracStr = match[2] ?? "";
+		const scale = 10n ** BigInt(fracStr.length);
+		const scaledQty = BigInt(`${wholeStr}${fracStr}`);
+		return (unitCostKopecks * scaledQty + scale / 2n) / scale;
+	}
+	return BigInt(multiplyKopecksFractional(toExactKopecks(unitCostKopecks), quantity));
+}
+
 function resolveInventoryUnitCostKopecks(inv: {
 	pricePerUnit?: string | number | null | undefined;
 	pricePerUnitKopecks?: bigint | number | null | undefined;
 	unitCostKopecks?: bigint | number | null | undefined;
-}): number {
+}): bigint {
 	if (inv.pricePerUnitKopecks !== null && inv.pricePerUnitKopecks !== undefined) {
 		const priceKopecks = toSafeKopecksNumber(inv.pricePerUnitKopecks, Number.NaN);
 		if (!Number.isFinite(priceKopecks)) {
 			throw new RangeError(`Invalid pricePerUnitKopecks value: ${String(inv.pricePerUnitKopecks)}`);
 		}
 		if (priceKopecks > 0) {
-			return priceKopecks;
+			return BigInt(priceKopecks);
 		}
 	}
 	if (inv.unitCostKopecks !== null && inv.unitCostKopecks !== undefined) {
@@ -71,10 +106,10 @@ function resolveInventoryUnitCostKopecks(inv: {
 			throw new RangeError(`Invalid unitCostKopecks value: ${String(inv.unitCostKopecks)}`);
 		}
 		if (unitKopecks > 0) {
-			return unitKopecks;
+			return BigInt(unitKopecks);
 		}
 	}
-	return parseStrictRublesToKopecks(inv.pricePerUnit) ?? 0;
+	return BigInt(parseStrictRublesToKopecks(inv.pricePerUnit) ?? 0);
 }
 
 export async function getServiceBomFromDb(
@@ -129,11 +164,18 @@ export async function getServiceBomFromDb(
 				)
 				.where(eq(schema.procedureTechCardItems.techCardId, techCard.id));
 
-			let totalCostKopecks = 0;
+			let totalCostKopecks = 0n;
 			const items: ServiceBomItemPayload[] = cardItems.map((ci) => {
-				const qty = Number(ci.quantity) || 1;
+				const qty = parseStrictPositiveQuantity(
+					ci.quantity,
+					"procedureTechCardItems.quantity",
+				);
 				const unitCostKopecks = resolveInventoryUnitCostKopecks(ci);
-				const lineCostKopecks = multiplyKopecksFractional(unitCostKopecks, qty);
+				const lineCostKopecks = computeLineCostKopecksBigInt(
+					unitCostKopecks,
+					qty,
+					ci.quantity,
+				);
 				totalCostKopecks += lineCostKopecks;
 				return {
 					id: ci.id,
@@ -159,8 +201,31 @@ export async function getServiceBomFromDb(
 		}
 
 		const rules = await tx
-			.select()
+			.select({
+				id: schema.procedureMaterialRules.id,
+				inventoryItemId: schema.procedureMaterialRules.inventoryItemId,
+				materialItemId: schema.procedureMaterialRules.materialItemId,
+				materialName: schema.procedureMaterialRules.materialName,
+				quantityToDeduct: schema.procedureMaterialRules.quantityToDeduct,
+				requiredQty: schema.procedureMaterialRules.requiredQty,
+				unit: schema.procedureMaterialRules.unit,
+				isMdlpRequired: schema.procedureMaterialRules.isMdlpRequired,
+				itemName: schema.inventoryItems.name,
+				pricePerUnit: schema.inventoryItems.pricePerUnit,
+				pricePerUnitKopecks: schema.inventoryItems.pricePerUnitKopecks,
+				unitCostKopecks: schema.inventoryItems.unitCostKopecks,
+			})
 			.from(schema.procedureMaterialRules)
+			.leftJoin(
+				schema.inventoryItems,
+				and(
+					eq(
+						schema.inventoryItems.id,
+						sql`COALESCE(${schema.procedureMaterialRules.inventoryItemId}, ${schema.procedureMaterialRules.materialItemId})`,
+					),
+					eq(schema.inventoryItems.organizationId, organizationId),
+				),
+			)
 			.where(
 				and(
 					eq(schema.procedureMaterialRules.organizationId, organizationId),
@@ -168,15 +233,34 @@ export async function getServiceBomFromDb(
 				),
 			);
 
-		const items: ServiceBomItemPayload[] = rules.map((r) => ({
-			id: r.id,
-			inventoryItemId: r.inventoryItemId || r.materialItemId || serviceId,
-			materialName: r.materialName || undefined,
-			quantity: Number(r.quantityToDeduct || r.requiredQty || 1),
-			unit: r.unit || "шт",
-			isMdlpRequired: Boolean(r.isMdlpRequired),
-			costRub: 0,
-		}));
+		let rulesTotalCostKopecks = 0n;
+		const items: ServiceBomItemPayload[] = rules.map((r) => {
+			const hasDeductQty =
+				r.quantityToDeduct !== null &&
+				r.quantityToDeduct !== undefined &&
+				String(r.quantityToDeduct).trim().length > 0;
+			const rawQty = hasDeductQty ? r.quantityToDeduct : r.requiredQty;
+			const qty = parseStrictPositiveQuantity(
+				rawQty,
+				"procedureMaterialRules.quantity",
+			);
+			const unitCostKopecks = resolveInventoryUnitCostKopecks(r);
+			const lineCostKopecks = computeLineCostKopecksBigInt(
+				unitCostKopecks,
+				qty,
+				rawQty,
+			);
+			rulesTotalCostKopecks += lineCostKopecks;
+			return {
+				id: r.id,
+				inventoryItemId: r.inventoryItemId || r.materialItemId || serviceId,
+				materialName: r.materialName || r.itemName || undefined,
+				quantity: qty,
+				unit: r.unit || "шт",
+				isMdlpRequired: Boolean(r.isMdlpRequired),
+				costRub: kopecksToRubles(lineCostKopecks),
+			};
+		});
 
 		return {
 			serviceId,
@@ -187,7 +271,7 @@ export async function getServiceBomFromDb(
 					? "Автоматическая спецификация по правилам списания"
 					: null,
 			items,
-			totalMaterialsCostRub: 0,
+			totalMaterialsCostRub: kopecksToRubles(rulesTotalCostKopecks),
 		};
 	};
 	return externalTx ? await runQuery(externalTx) : await withTenantReadCtx(organizationId, runQuery);
@@ -272,11 +356,14 @@ export async function upsertServiceBomInDb(
 			techCard = inserted;
 		}
 
-		let totalCostKopecks = 0;
+		let totalCostKopecks = 0n;
 		const insertedItems: ServiceBomItemPayload[] = [];
 
 		for (const item of input.items) {
-			const qty = Number(item.quantity) > 0 ? Number(item.quantity) : 1;
+			const qty = parseStrictPositiveQuantity(
+				item.quantity,
+				"upsertServiceBomInDb.items.quantity",
+			);
 			const unit = item.unit || "шт";
 			const isMdlpRequired = Boolean(item.isMdlpRequired);
 			const notes = item.notes || null;
@@ -313,8 +400,12 @@ export async function upsertServiceBomInDb(
 				)
 				.limit(1);
 
-			const unitKopecks = inv ? resolveInventoryUnitCostKopecks(inv) : 0;
-			const lineCostKopecks = multiplyKopecksFractional(unitKopecks, qty);
+			const unitKopecks = inv ? resolveInventoryUnitCostKopecks(inv) : 0n;
+			const lineCostKopecks = computeLineCostKopecksBigInt(
+				unitKopecks,
+				qty,
+				qty,
+			);
 			totalCostKopecks += lineCostKopecks;
 
 			insertedItems.push({
@@ -332,7 +423,7 @@ export async function upsertServiceBomInDb(
 		await tx
 			.update(schema.serviceCatalogItems)
 			.set({
-				materialsCostKopecks: BigInt(totalCostKopecks),
+				materialsCostKopecks: totalCostKopecks,
 			})
 			.where(
 				and(

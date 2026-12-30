@@ -18,6 +18,7 @@
  */
 
 import { and, desc, eq, ilike, or, sql, type SQL } from "drizzle-orm";
+import { toSafeKopecksNumber } from "../../core/safeJson.js";
 import type { TenantDb } from "../../db/client.js";
 import { withSavepoint, withTenantReadCtx } from "../../db/rls.js";
 import {
@@ -40,6 +41,7 @@ import {
 	formatKopecksToRub,
 	kopecksToRubles,
 	type Kopecks,
+	parseStrictFiniteNumber,
 	resolveClinicTimeZone,
 	resolvePatientCategory,
 	resolvePatientLastVisit,
@@ -91,6 +93,20 @@ const defaultStructuredLogger = {
 	},
 };
 
+export interface CallerLookupFinancialSummary
+	extends Omit<PatientFinancialSummary, "balanceRub" | "debtRub"> {
+	balanceRub: number | null;
+	debtRub: number | null;
+}
+
+function requireSafeKopecks(value: bigint | number, field: string): number {
+	const safe = toSafeKopecksNumber(value, Number.NaN);
+	if (!Number.isFinite(safe)) {
+		throw new RangeError(`Invalid ${field} kopecks value: ${String(value)}`);
+	}
+	return safe;
+}
+
 export interface CallerLookupResult {
 	found: boolean;
 	patient: {
@@ -110,7 +126,7 @@ export interface CallerLookupResult {
 		status: string;
 		source: string | null;
 	} | null;
-	financialSummary: PatientFinancialSummary;
+	financialSummary: CallerLookupFinancialSummary;
 	upcomingAppointment: PatientUpcomingAppointmentSummary | null;
 	lastVisitSummary: PatientLastVisitSummary | null;
 	somaticAlerts: PatientSomaticAlert[];
@@ -291,7 +307,7 @@ export class CallerLookupService {
 		}
 
 		// 3. Resolve Financial Balance & Debt from real ledger
-		let balanceRub = 0;
+		let balanceRub: number | null = null;
 		try {
 			balanceRub = await withSavepoint(tx, async (spTx) => {
 				const balances = await patientAccountBalancesRub(
@@ -299,22 +315,34 @@ export class CallerLookupService {
 					[matchedPatient.id],
 					spTx,
 				);
-				return balances.get(matchedPatient.id) ?? 0;
+				const resolved = balances.get(matchedPatient.id);
+				return typeof resolved === "number" && Number.isFinite(resolved)
+					? resolved
+					: null;
 			});
+			if (balanceRub === null) {
+				const activeLogger = params.logger || defaultStructuredLogger;
+				activeLogger.warn(
+					{ organizationId, patientId: matchedPatient.id },
+					"[CallerLookupService] Patient balance is unavailable (precision or quantity error)",
+				);
+			}
 		} catch (err) {
 			const activeLogger = params.logger || defaultStructuredLogger;
 			activeLogger.warn({ err, organizationId, patientId: matchedPatient.id }, "[CallerLookupService] Balance calculation warning");
 		}
 
-		const debtRub = Math.max(0, -balanceRub);
-		const formattedBalance = `${balanceRub.toLocaleString("ru-RU")} ₽`;
-		const formattedDebt = `${debtRub.toLocaleString("ru-RU")} ₽`;
+		const debtRub: number | null = balanceRub !== null ? Math.max(0, -balanceRub) : null;
+		const formattedBalance =
+			balanceRub !== null ? `${balanceRub.toLocaleString("ru-RU")} ₽` : "Не рассчитан";
+		const formattedDebt =
+			debtRub !== null ? `${debtRub.toLocaleString("ru-RU")} ₽` : "Не рассчитан";
 
 		const matchedAdminProfile = matchedPatient.administrativeProfile;
-		const financialSummary: PatientFinancialSummary = {
+		const financialSummary: CallerLookupFinancialSummary = {
 			balanceRub,
 			formattedBalance,
-			hasDebt: debtRub > 0,
+			hasDebt: debtRub !== null && debtRub > 0,
 			debtRub,
 			formattedDebt,
 			hasInsurance: Boolean(matchedAdminProfile?.insurancePolicyNumber),
@@ -445,11 +473,23 @@ export class CallerLookupService {
 					)
 					.orderBy(treatmentPlanStages.stageOrder);
 
-				let totalCostKopecks: Kopecks = plan.totalPriceKopecks != null && Number(plan.totalPriceKopecks) > 0
-					? toExactKopecks(Number(plan.totalPriceKopecks))
-					: plan.totalPrice
-						? rublesToKopecks(Number(plan.totalPrice))
-						: toExactKopecks(0);
+				const rawPlanTotalKop =
+					plan.totalPriceKopecks != null
+						? requireSafeKopecks(
+								plan.totalPriceKopecks,
+								"treatmentPlans.totalPriceKopecks",
+							)
+						: null;
+				const parsedPlanTotalRub =
+					plan.totalPrice != null
+						? parseStrictFiniteNumber(plan.totalPrice)
+						: null;
+				let totalCostKopecks: Kopecks =
+					rawPlanTotalKop !== null && rawPlanTotalKop > 0
+						? toExactKopecks(rawPlanTotalKop)
+						: parsedPlanTotalRub !== null && parsedPlanTotalRub > 0
+							? rublesToKopecks(parsedPlanTotalRub)
+							: toExactKopecks(0);
 
 				if (totalCostKopecks === 0) {
 					const items = await spTx
@@ -470,15 +510,48 @@ export class CallerLookupService {
 
 					if (items.length > 0) {
 						const itemCostsKopecks = items.map((it) => {
-							const priceKop = it.priceKopecks != null && Number(it.priceKopecks) > 0
-								? Number(it.priceKopecks)
-								: rublesToKopecks(Number(it.price || 0));
-							const qty = Math.max(1, Number(it.quantity || 1));
-							const discKop = it.discountKopecks != null && Number(it.discountKopecks) > 0
-								? Number(it.discountKopecks)
-								: rublesToKopecks(Number(it.discount || 0));
-							const costKop = Math.max(0, priceKop * qty - discKop);
-							return toExactKopecks(costKop);
+							const rawPriceKop =
+								it.priceKopecks != null
+									? requireSafeKopecks(
+											it.priceKopecks,
+											"treatmentPlanItems.priceKopecks",
+										)
+									: null;
+							const parsedPriceRub =
+								it.price != null ? parseStrictFiniteNumber(it.price) : null;
+							const priceKop =
+								rawPriceKop !== null && rawPriceKop > 0
+									? rawPriceKop
+									: rublesToKopecks(parsedPriceRub ?? 0);
+							const parsedQty =
+								it.quantity != null
+									? parseStrictFiniteNumber(it.quantity)
+									: null;
+							const qty = parsedQty !== null && parsedQty > 0 ? parsedQty : 1;
+							const rawDiscKop =
+								it.discountKopecks != null
+									? requireSafeKopecks(
+											it.discountKopecks,
+											"treatmentPlanItems.discountKopecks",
+										)
+									: null;
+							const parsedDiscRub =
+								it.discount != null ? parseStrictFiniteNumber(it.discount) : null;
+							const discKop =
+								rawDiscKop !== null && rawDiscKop > 0
+									? rawDiscKop
+									: rublesToKopecks(parsedDiscRub ?? 0);
+							const grossKop = Number.isInteger(qty)
+								? BigInt(priceKop) * BigInt(qty)
+								: BigInt(Math.round(priceKop * qty));
+							const netKop = grossKop - BigInt(discKop);
+							const clampedKop = netKop > 0n ? netKop : 0n;
+							return toExactKopecks(
+								requireSafeKopecks(
+									clampedKop,
+									"treatmentPlanItems.lineTotalKopecks",
+								),
+							);
 						});
 						totalCostKopecks = sumKopecks(itemCostsKopecks);
 					}
@@ -518,6 +591,9 @@ export class CallerLookupService {
 				activeTreatmentPlan = resolvedPlan;
 			}
 		} catch (planErr) {
+			if (planErr instanceof RangeError) {
+				throw planErr;
+			}
 			const activeLogger = params.logger || defaultStructuredLogger;
 			activeLogger.warn({ planErr, organizationId, patientId: matchedPatient.id }, "[CallerLookupService] Treatment plan query warning");
 		}

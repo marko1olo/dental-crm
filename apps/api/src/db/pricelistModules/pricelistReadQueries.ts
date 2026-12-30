@@ -8,12 +8,9 @@ import {
 import { and, asc, eq, gt } from "drizzle-orm";
 import { toSafeKopecksNumber } from "../../core/safeJson.js";
 import { isPlainRecord } from "../../lib/safeHttpJson.js";
-import { createApiLogger, safeLogError } from "../../observability/logger.js";
 import { schemaIssueWords } from "../../utils/schemaRefusalWords.js";
 import { type TenantDb, withTenantReadCtx } from "../rls.js";
 import * as schema from "../schema.js";
-
-const logger = createApiLogger("pricelistQuery");
 
 /** Строка прайса ровно в той форме, в которой её отдаёт база. */
 export type ServiceCatalogRow = typeof schema.serviceCatalogItems.$inferSelect;

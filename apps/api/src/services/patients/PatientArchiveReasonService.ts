@@ -1,5 +1,6 @@
 import { formatKopecksToRub, rublesToKopecks } from "@dental/shared";
 import { and, asc, eq, gte, inArray, isNull, ne, sql } from "drizzle-orm";
+import { toSafeKopecksNumber } from "../../core/safeJson.js";
 import { inMemoryBlacklist } from "../../db/patientArchiveReasonsAndBlacklistsQuery.js";
 import { patientAccountBalancesRub } from "../../db/patientsQueryModules/patientBalanceAndDebtsQuery.js";
 import {
@@ -54,6 +55,28 @@ export class PatientArchiveNotFoundError extends Error {
 		super(message);
 		this.name = "PatientArchiveNotFoundError";
 	}
+}
+
+export class PatientArchiveBalanceUnverifiedError extends Error {
+	readonly code = "PatientArchiveBalanceUnverified" as const;
+
+	constructor(
+		message = "Не удалось проверить баланс пациента — карту не отправили в архив. Проверьте начисления и оплаты в карточке пациента, затем повторите попытку.",
+	) {
+		super(message);
+		this.name = "PatientArchiveBalanceUnverifiedError";
+	}
+}
+
+function requireSafeKopecks(
+	value: bigint | number | null | undefined,
+	field: string,
+): number {
+	const safe = toSafeKopecksNumber(value ?? 0n, Number.NaN);
+	if (!Number.isFinite(safe)) {
+		throw new RangeError(`Invalid ${field} kopecks value: ${String(value)}`);
+	}
+	return safe;
 }
 
 function formatArchivePreconditionsMessage(preconditions: PatientArchivePreconditions): string {
@@ -126,7 +149,7 @@ export const DEFAULT_323_FZ_ARCHIVE_REASONS = [
 		code: "DECEASED",
 		name: "Смерть пациента",
 		description:
-			"Фиксация факта смерти пациента со сдачей амбулаторной карты 043/у в постоянный архив на 25 лет",
+			"Фиксация факта смерти пациента со сдачей медицинской карты приёма в постоянный архив на 25 лет",
 		legalBasis:
 			"Федеральный закон от 21.11.2011 № 323-ФЗ, ст. 67; Приказ Минздрава России от 15.12.2014 № 834н",
 		isBookingBlocked: true,
@@ -137,7 +160,7 @@ export const DEFAULT_323_FZ_ARCHIVE_REASONS = [
 		code: "RETENTION_PERIOD_EXPIRED",
 		name: "Истечение установленного срока хранения медицинской карты",
 		description:
-			"Истечение нормативного 25-летнего срока архивного хранения медицинской карты стоматологического пациента (форма 043/у)",
+			"Истечение нормативного 25-летнего срока архивного хранения медицинской карты приёма",
 		legalBasis:
 			"Приказ Минздрава СССР от 04.10.1980 № 1030 / Письмо Минздрава России от 07.12.2015 № 13-2/1538",
 		isBookingBlocked: true,
@@ -423,11 +446,16 @@ export class PatientArchiveReasonService {
 			: null;
 
 		const balances = await patientAccountBalancesRub(organizationId, [patientId], tx);
-		const balanceRub = balances.get(patientId) ?? 0;
-		const accountBalanceKopecks =
-			typeof balanceRub === "number" && Number.isFinite(balanceRub)
-				? rublesToKopecks(balanceRub)
-				: 0;
+		const balanceRub = balances.get(patientId);
+		if (
+			balanceRub === null ||
+			balanceRub === undefined ||
+			typeof balanceRub !== "number" ||
+			!Number.isFinite(balanceRub)
+		) {
+			throw new PatientArchiveBalanceUnverifiedError();
+		}
+		const accountBalanceKopecks = rublesToKopecks(balanceRub);
 		const unpaidDebtKopecks = accountBalanceKopecks < 0 ? -accountBalanceKopecks : 0;
 		const depositKopecks = accountBalanceKopecks > 0 ? accountBalanceKopecks : 0;
 
@@ -445,7 +473,10 @@ export class PatientArchiveReasonService {
 					),
 				)
 				.limit(1);
-			const groupBalanceKop = group?.balanceKopecks ? BigInt(group.balanceKopecks) : 0n;
+			const groupBalanceKop = group?.balanceKopecks ?? 0n;
+			const safeGroupBalanceKop = group
+				? requireSafeKopecks(groupBalanceKop, "familyGroups.balanceKopecks")
+				: 0;
 			if (groupBalanceKop > 0n) {
 				const [otherActiveMember] = await tx
 					.select({ id: patients.id })
@@ -461,7 +492,7 @@ export class PatientArchiveReasonService {
 					)
 					.limit(1);
 				if (!otherActiveMember) {
-					familyWalletKopecks = Number(groupBalanceKop);
+					familyWalletKopecks = safeGroupBalanceKop;
 				}
 			}
 		}
@@ -479,9 +510,19 @@ export class PatientArchiveReasonService {
 				),
 			);
 		const openInstallmentsCount = installmentRows.length;
-		const openInstallmentsRemainingKopecks = installmentRows.reduce(
-			(acc, row) => acc + Number(row.remainingAmountKopecks ?? 0n),
-			0,
+		let openInstallmentsRemainingKopBig = 0n;
+		for (const row of installmentRows) {
+			const rowKop = row.remainingAmountKopecks ?? 0n;
+			const rowSafe = requireSafeKopecks(
+				rowKop,
+				"installmentContracts.remainingAmountKopecks",
+			);
+			openInstallmentsRemainingKopBig +=
+				typeof rowKop === "bigint" ? rowKop : BigInt(rowSafe);
+		}
+		const openInstallmentsRemainingKopecks = requireSafeKopecks(
+			openInstallmentsRemainingKopBig,
+			"installmentContracts.remainingAmountKopecks.total",
 		);
 
 		const hasBlockers =
@@ -734,7 +775,7 @@ export class PatientArchiveReasonService {
 					isBlocked: true,
 					reason: "Карта пациента находится в архиве",
 					legalBasis:
-						"Приказ Минздрава России от 15.12.2014 № 834н (архивный статус формы 043/у)",
+						"Приказ Минздрава России от 15.12.2014 № 834н (архивный статус медицинской карты приёма)",
 				};
 			}
 
