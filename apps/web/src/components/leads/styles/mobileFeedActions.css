@@ -66,11 +66,11 @@
 	gap: 4px;
 	font-size: 11px;
 	font-weight: 600;
-	color: var(--ok-fg, #10b981);
+	color: var(--ok-fg);
 	background: var(--ok-bg, rgba(16, 185, 129, 0.1));
 	padding: 2px 6px;
 	border-radius: 6px;
-	border: 1px solid var(--ok-fg, #10b981);
+	border: 1px solid var(--ok-fg);
 }
 
 .leads-mobile-notes-snippet {

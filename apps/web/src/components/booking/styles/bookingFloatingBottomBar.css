@@ -28,7 +28,7 @@
 		left: 0;
 		right: 0;
 		margin: 20px -20px -24px -20px;
-		padding: 10px 16px max(12px, env(safe-area-inset-bottom)) 16px;
+		padding: 10px 16px calc(12px + env(safe-area-inset-bottom, 0px)) 16px;
 		border-radius: 0 0 var(--dbw-radius-lg) var(--dbw-radius-lg);
 		border-left: none;
 		border-right: none;

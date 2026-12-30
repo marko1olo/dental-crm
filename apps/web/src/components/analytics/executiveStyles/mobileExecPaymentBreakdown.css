@@ -41,7 +41,7 @@
 }
 
 .segment-sbp {
-	background: var(--ok-fg, #10b981);
+	background: var(--ok-fg);
 }
 
 .segment-deposit {
@@ -83,7 +83,7 @@
 }
 
 .dot-sbp {
-	background: var(--ok-fg, #10b981);
+	background: var(--ok-fg);
 }
 
 .dot-deposit {

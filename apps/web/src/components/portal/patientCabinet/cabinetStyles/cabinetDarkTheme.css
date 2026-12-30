@@ -11,6 +11,7 @@
 	--pc-hover: rgba(255, 255, 255, 0.06);
 	--pc-chip-bg: rgba(255, 255, 255, 0.05);
 	--pc-primary: var(--primary);
+	--pc-primary-fg: var(--primary-fg);
 	--pc-accent-text: #5eead4;
 	--pc-primary-soft: rgba(13, 148, 136, 0.14);
 	--pc-primary-line: rgba(13, 148, 136, 0.28);

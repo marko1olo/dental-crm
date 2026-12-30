@@ -15,6 +15,7 @@ html[data-theme="light"] .pc-sheet-overlay,
 	--pc-text-main: var(--ink);
 	--pc-text-muted: #64748b;
 	--pc-primary: var(--primary);
+	--pc-primary-fg: var(--primary-fg);
 	--pc-accent-text: #0f766e;
 	--pc-primary-hover: var(--primary-hover, var(--primary));
 	--pc-primary-light: rgba(13, 148, 136, 0.1);
@@ -53,6 +54,7 @@ html.dark:not([data-theme]) .pc-sheet-overlay,
 	--pc-text-main: var(--ink, #f4f4f5);
 	--pc-text-muted: var(--ink-muted, #a1a1aa);
 	--pc-primary: var(--primary);
+	--pc-primary-fg: var(--primary-fg);
 	--pc-accent-text: #5eead4;
 	--pc-primary-hover: var(--primary-hover, #0f766e);
 	--pc-primary-light: rgba(13, 148, 136, 0.14);
@@ -81,6 +83,7 @@ html.dark:not([data-theme]) .pc-sheet-overlay,
 	--pc-text-main: var(--ink);
 	--pc-text-muted: var(--ink-muted);
 	--pc-primary: var(--primary);
+	--pc-primary-fg: var(--primary-fg);
 	--pc-accent-text: #5eead4;
 	--pc-primary-hover: var(--primary-hover, #0f766e);
 	--pc-primary-light: rgba(13, 148, 136, 0.16);
@@ -105,6 +108,7 @@ html.dark:not([data-theme]) .pc-sheet-overlay,
 	--pc-text-main: var(--ink);
 	--pc-text-muted: var(--muted);
 	--pc-primary: var(--primary);
+	--pc-primary-fg: var(--primary-fg);
 	--pc-accent-text: var(--teal-text);
 	--pc-primary-hover: var(--primary-hover);
 	--pc-primary-light: var(--teal-soft);
@@ -134,6 +138,7 @@ html.dark:not([data-theme]) .pc-sheet-overlay,
 	--pc-text-main: #134e4a;
 	--pc-text-muted: #0f766e;
 	--pc-primary: #0f766e;
+	--pc-primary-fg: var(--primary-fg);
 	--pc-accent-text: #0f766e;
 	--pc-primary-hover: #115e59;
 	--pc-primary-light: rgba(15, 118, 110, 0.12);
@@ -156,6 +161,7 @@ html.dark:not([data-theme]) .pc-sheet-overlay,
 	--pc-text-main: var(--ink);
 	--pc-text-muted: var(--muted);
 	--pc-primary: var(--primary);
+	--pc-primary-fg: var(--primary-fg);
 	--pc-accent-text: var(--teal-text);
 	--pc-primary-hover: var(--primary-hover);
 	--pc-primary-light: var(--teal-soft);

@@ -876,11 +876,24 @@ describe("Batch 82: Copilot WCAG 11-theme AA, zero dark-slate & zero #0d9488", (
 			);
 		}
 
-		// Verify solid Primary CTA button fills remain intact in rendered DOM
+		// Verify solid Primary CTA button fills and theme-aware --primary-fg ink remain intact in rendered DOM
 		for (const key of ["CopilotMessageFeed", "CopilotVoiceDock", "CopilotSettingsTrustTab"]) {
 			const html = byName.get(key) ?? "";
 			assert.equal(html.includes("bg-[var(--primary)]"), true, `${key} lost bg-[var(--primary)] CTA fill`);
-			assert.equal(html.includes("text-white"), true, `${key} lost text-white CTA ink`);
+			assert.equal(html.includes("text-[var(--primary-fg)]"), true, `${key} lost text-[var(--primary-fg)] CTA ink`);
+		}
+		for (const theme of ALL_11_THEMES) {
+			const fg = resolveThemeColor("--primary-fg", theme);
+			const bg = resolveThemeColor("--primary", theme);
+			const hoverBg = resolveThemeColor("--primary-hover", theme);
+			assert.ok(
+				contrastRatio(fg, bg) >= 4.5,
+				`${theme}: --primary-fg on --primary = ${contrastRatio(fg, bg).toFixed(2)}:1 < 4.5:1`,
+			);
+			assert.ok(
+				contrastRatio(fg, hoverBg) >= 4.5,
+				`${theme}: --primary-fg on --primary-hover = ${contrastRatio(fg, hoverBg).toFixed(2)}:1 < 4.5:1`,
+			);
 		}
 
 		// Verify Batch48 mobile hooks in rendered header DOM

@@ -93,7 +93,7 @@
 }
 
 .sanpin-progress-fill.normal {
-	background: var(--ok-fg, #10b981);
+	background: var(--ok-fg);
 }
 
 .sanpin-progress-fill.warning {

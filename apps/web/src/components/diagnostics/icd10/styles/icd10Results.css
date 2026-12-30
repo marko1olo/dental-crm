@@ -113,7 +113,7 @@
 
 .icd10-severity-badge.low {
 	background: var(--ok-bg, rgba(16, 185, 129, 0.15));
-	color: var(--ok-fg, #10b981);
-	border: 1px solid var(--ok-fg, #10b981);
+	color: var(--ok-fg);
+	border: 1px solid var(--ok-fg);
 }
 

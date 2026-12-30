@@ -163,7 +163,7 @@ function resolveCabinetVar(
 		}
 	}
 	assert.ok(raw, `Missing cabinet variable ${prop} for theme ${theme}`);
-	const varMatch = /^var\(\s*(--[\w-]+)(?:\s*,\s*([^)]+))?\s*\)$/.exec(raw.trim());
+	const varMatch = /^var\(\s*(--[\w-]+)(?:\s*,\s*(.+))?\s*\)$/.exec(raw.trim());
 	if (varMatch) {
 		const target = varMatch[1];
 		const fallback = varMatch[2]?.trim();
@@ -174,7 +174,16 @@ function resolveCabinetVar(
 			const resolved = resolveToken(PARSED_TOKENS, target, theme);
 			if (resolved) return parseColor(resolved.value);
 		}
-		if (fallback) return parseColor(fallback);
+		if (fallback) {
+			if (fallback.startsWith("var(")) {
+				const innerMatch = /^var\(\s*(--[\w-]+)(?:\s*,\s*(.+))?\s*\)$/.exec(fallback);
+				if (innerMatch?.[1]) {
+					const innerResolved = resolveToken(PARSED_TOKENS, innerMatch[1], theme);
+					if (innerResolved) return parseColor(innerResolved.value);
+				}
+			}
+			return parseColor(fallback);
+		}
 	}
 	return parseColor(raw);
 }
@@ -215,7 +224,7 @@ describe("Batch74: cabinetStyles WCAG 11-theme AA, zero --primary-rgb, implant t
 		});
 		assert.equal(accentColor, "var(--pc-accent-text)");
 		assert.equal(accentHoverBg, "var(--pc-primary)");
-		assert.equal(accentHoverColor, "#ffffff");
+		assert.equal(accentHoverColor, "var(--pc-primary-fg)");
 
 		let chipColor = "";
 		let chipBorder = "";
@@ -294,9 +303,28 @@ describe("Batch74: cabinetStyles WCAG 11-theme AA, zero --primary-rgb, implant t
 				sheetMap.has("--pc-accent-text"),
 				`cabinetThemeOverrides.css missing --pc-accent-text for [data-theme="${theme}"] .pc-sheet-overlay`,
 			);
+			assert.ok(
+				themeMap.has("--pc-primary-fg"),
+				`cabinetThemeOverrides.css missing --pc-primary-fg for [data-theme="${theme}"] .patient-cabinet-modal`,
+			);
+			assert.ok(
+				sheetMap.has("--pc-primary-fg"),
+				`cabinetThemeOverrides.css missing --pc-primary-fg for [data-theme="${theme}"] .pc-sheet-overlay`,
+			);
 
 			const layers = [baseMap, themeMap];
 			const accent = resolveCabinetVar(layers, "--pc-accent-text", theme);
+			const primaryFg = resolveCabinetVar(layers, "--pc-primary-fg", theme);
+			const primaryBg = resolveCabinetVar(layers, "--pc-primary", theme);
+			const primaryHoverBg = resolveCabinetVar(layers, "--pc-primary-hover", theme);
+			assert.ok(
+				contrastRatio(primaryFg, primaryBg) >= 4.5,
+				`${theme}: --pc-primary-fg on --pc-primary = ${contrastRatio(primaryFg, primaryBg).toFixed(2)}:1 < 4.5:1`,
+			);
+			assert.ok(
+				contrastRatio(primaryFg, primaryHoverBg) >= 4.5,
+				`${theme}: --pc-primary-fg on --pc-primary-hover = ${contrastRatio(primaryFg, primaryHoverBg).toFixed(2)}:1 < 4.5:1`,
+			);
 			const bg = resolveCabinetVar(layers, "--pc-bg", theme);
 			const surface = resolveCabinetVar(layers, "--pc-surface", theme);
 			const primaryLightRaw = resolveCabinetVar(layers, "--pc-primary-light", theme);

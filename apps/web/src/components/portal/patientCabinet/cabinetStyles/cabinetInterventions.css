@@ -36,7 +36,7 @@
 .pc-chip-btn.active {
 	background: var(--pc-primary);
 	border-color: var(--pc-primary);
-	color: var(--paper-strong, #ffffff);
+	color: var(--pc-primary-fg);
 	box-shadow: 0 3px 10px rgba(13, 148, 136, 0.3);
 }
 

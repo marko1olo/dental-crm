@@ -49,10 +49,7 @@
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 11px; font-weight: 600;
   padding: 4px 8px; border-radius: 6px;
-  background: rgba(13, 148, 136, 0.12); color: #0f766e; border: 1px solid rgba(13, 148, 136, 0.3);
-}
-:is([data-theme="dark"], .dark) .emr-studio-badge {
-  background: rgba(13, 148, 136, 0.2); color: #2dd4bf; border-color: rgba(45, 212, 191, 0.4);
+  background: var(--teal-soft); color: var(--teal-text); border: 1px solid var(--teal-ring);
 }
 .emr-studio-title { margin: 0; font-size: 16px; font-weight: 700; line-height: 1.25; }
 .emr-studio-actions { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; flex-shrink: 0; }

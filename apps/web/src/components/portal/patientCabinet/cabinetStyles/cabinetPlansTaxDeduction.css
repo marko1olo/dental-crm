@@ -42,7 +42,7 @@
 
 .pc-year-btn.active {
 	background: var(--pc-primary);
-	color: #ffffff;
+	color: var(--pc-primary-fg);
 	border-color: var(--pc-primary);
 }
 

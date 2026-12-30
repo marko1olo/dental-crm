@@ -40,11 +40,11 @@
 	width: 3rem;
 	height: 3rem;
 	border-radius: 0.875rem;
-	background: linear-gradient(135deg, var(--brand, #0d9488), #0284c7);
+	background: var(--primary);
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	color: #ffffff;
+	color: var(--primary-fg);
 	box-shadow: 0 4px 12px rgba(13, 148, 136, 0.3);
 	flex-shrink: 0;
 }
@@ -146,8 +146,8 @@
 	width: 1.375rem;
 	height: 1.375rem;
 	border-radius: 9999px;
-	background: var(--brand, #0d9488);
-	color: #ffffff;
+	background: var(--primary);
+	color: var(--primary-fg);
 	font-size: 0.75rem;
 	font-weight: 700;
 	display: flex;
@@ -165,8 +165,8 @@
 .a2hs-install-btn {
 	width: 100%;
 	height: 2.75rem;
-	background: var(--brand, #0d9488);
-	color: #ffffff;
+	background: var(--primary);
+	color: var(--primary-fg);
 	font-size: 0.875rem;
 	font-weight: 600;
 	border-radius: 0.75rem;

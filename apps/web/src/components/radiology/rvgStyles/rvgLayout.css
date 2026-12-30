@@ -46,7 +46,7 @@
 .rvg-sensor-icon-box {
 	display: flex; align-items: center; justify-content: center; width: 34px; height: 34px;
 	border-radius: 0.625rem; background: rgba(13, 148, 136, 0.16);
-	color: #2dd4bf; border: 1px solid rgba(45, 212, 191, 0.28); flex-shrink: 0;
+	color: var(--palette-teal-300); border: 1px solid rgba(94, 234, 212, 0.28); flex-shrink: 0;
 }
 .rvg-header-titles { display: flex; flex-direction: column; gap: 0.125rem; min-width: 0; flex: 1 1 auto; }
 .rvg-header-title {

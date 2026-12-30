@@ -30,7 +30,7 @@
 [data-theme="cyber_xray"] .patient-safety-banner--safe .safety-btn--outline {
 	background: rgba(16, 185, 129, 0.15);
 	border-color: rgba(16, 185, 129, 0.4);
-	color: var(--ok-fg, #10b981);
+	color: var(--ok-fg);
 }
 
 .safety-btn--primary-red {

@@ -29,6 +29,7 @@
 	--pc-text-main: var(--ink);
 	--pc-text-muted: var(--ink-muted, #64748b);
 	--pc-primary: var(--primary);
+	--pc-primary-fg: var(--primary-fg);
 	--pc-accent-text: #0f766e;
 	--pc-primary-hover: var(--primary-hover, #0f766e);
 	--pc-primary-light: var(--primary-light, rgba(13, 148, 136, 0.1));
