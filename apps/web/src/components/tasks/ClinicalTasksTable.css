@@ -67,9 +67,9 @@
 }
 
 .deadline-chip--overdue-active {
-	background: var(--danger);
-	color: #ffffff;
-	border-color: var(--danger);
+	background: var(--bad-bg);
+	color: var(--bad-fg);
+	border-color: var(--bad-line);
 	font-weight: 600;
 }
 
@@ -83,13 +83,13 @@
 }
 
 .deadline-chip--active .deadline-chip-count {
-	background: rgba(255, 255, 255, 0.25);
-	color: #ffffff;
+	background: var(--paper);
+	color: var(--ink);
 }
 
 .deadline-chip--overdue-active .deadline-chip-count {
-	background: rgba(255, 255, 255, 0.25);
-	color: #ffffff;
+	background: var(--paper);
+	color: var(--bad-fg);
 }
 
 .tasks-add-btn {
@@ -227,7 +227,7 @@
 	border-radius: 8px;
 	border: 2px solid var(--teal);
 	background: transparent;
-	color: #ffffff;
+	color: var(--ok-fg);
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
@@ -239,8 +239,9 @@
 }
 
 .task-complete-toggle--completed {
-	border-color: var(--success, #10b981);
-	background: var(--success, #10b981);
+	border-color: var(--ok-fg);
+	background: var(--ok-bg);
+	color: var(--ok-fg);
 	cursor: default;
 }
 
@@ -267,14 +268,14 @@
 }
 
 .task-deadline-badge--danger {
-	background: var(--paper-soft);
-	color: var(--danger);
-	border: 1px solid var(--danger);
+	background: var(--bad-bg);
+	color: var(--bad-fg);
+	border: 1px solid var(--bad-line);
 }
 
 .task-deadline-badge--warning {
-	background: var(--paper-soft);
-	color: #b45309;
+	background: var(--warn-bg);
+	color: var(--warn-fg);
 }
 
 .task-deadline-badge--info {
@@ -327,7 +328,7 @@
 	border-radius: 12px;
 	border: 2px solid var(--teal);
 	background: var(--paper-soft);
-	color: #ffffff;
+	color: var(--ok-fg);
 	display: flex;
 	align-items: center;
 	justify-content: center;
@@ -338,8 +339,9 @@
 }
 
 .mobile-checkbox--completed {
-	border-color: var(--success, #10b981);
-	background: var(--success, #10b981);
+	border-color: var(--ok-fg);
+	background: var(--ok-bg);
+	color: var(--ok-fg);
 	cursor: default;
 }
 

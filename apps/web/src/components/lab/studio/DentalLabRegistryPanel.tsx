@@ -25,6 +25,7 @@ export interface DentalLabRegistryPanelProps {
 	readonly onPrintOrder: (order: DentalLabOrderEntry) => void;
 	readonly onAdvanceStage: (id: string, targetStage?: DentalLabStage) => void;
 	readonly onView3DScan: (order: DentalLabOrderEntry) => void;
+	readonly clinicTimezone?: string | null | undefined;
 }
 
 const FILTER_LABELS: Readonly<
@@ -50,6 +51,7 @@ export const DentalLabRegistryPanel: React.FC<DentalLabRegistryPanelProps> = ({
 	onPrintOrder,
 	onAdvanceStage,
 	onView3DScan,
+	clinicTimezone,
 }) => (
 	<section className={sectionClassName} data-testid="lab-orders-registry-panel">
 		<div className={`flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-2${activeMainTab === "registry" ? " mb-3" : ""}`}>
@@ -103,6 +105,7 @@ export const DentalLabRegistryPanel: React.FC<DentalLabRegistryPanelProps> = ({
 						onPrintOrder={onPrintOrder}
 						onAdvanceStage={onAdvanceStage}
 						onView3DScan={onView3DScan}
+						clinicTimezone={clinicTimezone}
 					/>
 				))
 			)}

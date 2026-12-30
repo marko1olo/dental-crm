@@ -85,9 +85,9 @@ export const CLINICAL_STATUSES_SSOT: readonly OdontogramClinicalStatus[] = Objec
 		labelRu: "Пульпит",
 		shortLabel: "Пульпит",
 		colorHex: "#ef4444",
-		bgToken: "var(--rose-surface, rgba(239, 68, 68, 0.14))",
-		borderToken: "var(--rose, #ef4444)",
-		textToken: "var(--rose-ink, #991b1b)",
+		bgToken: "var(--bad-bg)",
+		borderToken: "var(--bad-line)",
+		textToken: "var(--bad-fg)",
 		isPathology: true,
 		recommendedEstimate: {
 			code804n: "A16.07.030.001",

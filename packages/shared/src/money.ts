@@ -108,7 +108,7 @@ export type Kopecks = number & { readonly [KopecksBrand]?: "Kopecks" };
 export function assertIntegerKopecks(val: number | bigint): asserts val is Kopecks {
 	if (typeof val === "bigint") {
 		if (val > BigInt(Number.MAX_SAFE_INTEGER) || val < BigInt(Number.MIN_SAFE_INTEGER)) {
-			throw new Error(`Сумма ${val} копеек выходит за пределы безопасного диапазона целых чисел (Number.isSafeInteger).`);
+			throw new RangeError(`Сумма ${val} копеек выходит за пределы безопасного диапазона целых чисел (Number.isSafeInteger).`);
 		}
 		return;
 	}
@@ -118,7 +118,7 @@ export function assertIntegerKopecks(val: number | bigint): asserts val is Kopec
 		);
 	}
 	if (!Number.isSafeInteger(val)) {
-		throw new Error(`Сумма ${val} копеек выходит за пределы безопасного диапазона целых чисел (Number.isSafeInteger).`);
+		throw new RangeError(`Сумма ${val} копеек выходит за пределы безопасного диапазона целых чисел (Number.isSafeInteger).`);
 	}
 }
 

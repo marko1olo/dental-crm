@@ -8,7 +8,14 @@
 
 import React from "react";
 if (typeof document !== "undefined") { void import("./styles/dentalLabStudio.css"); }
-import { formatShortEntityCode, resolveClinicDisplayName, shiftCalendarDay, todayDateKeyInTimeZone, type DsdAnalysisData } from "@dental/shared";
+import {
+	addCalendarMonthsYmd,
+	calculateWarrantyTerms,
+	formatShortEntityCode,
+	resolveClinicDisplayName,
+	todayDateKeyInTimeZone,
+	type DsdAnalysisData,
+} from "@dental/shared";
 import { SEED_LAB_ORDERS, type DentalLabOrderEntry } from "./dentalLabCatalogData";
 import { DentalLabStudioPrintTab } from "./printBlankModules/DentalLabStudioPrintTab";
 import { DentalLabCreateOrderSection } from "./DentalLabCreateOrderSection";
@@ -83,6 +90,7 @@ export function buildFallbackDentalLabPassport(params: {
 }): ProstheticWarrantyPassportWithNullableProtocol {
 	const fallbackCodes = buildFallbackLabPassportCodes(params.orderId, params.fixationDateKey);
 	const resolvedMaterialTitle = params.materialTitle?.trim() || "Материал не выбран";
+	const warrantyTerms = calculateWarrantyTerms(resolvedMaterialTitle, resolvedMaterialTitle);
 	return {
 		orderNumber: String(params.orderNumber || fallbackCodes.orderNumber),
 		batchCode: fallbackCodes.batchCode,
@@ -96,9 +104,10 @@ export function buildFallbackDentalLabPassport(params: {
 		shade: params.shade,
 		shadeStump: null,
 		cementationProtocol: null,
-		warrantyYears: 2,
+		warrantyYears: warrantyTerms.warrantyYears,
+		warrantyMonths: warrantyTerms.warrantyMonths,
 		fixationDate: params.fixationDateKey,
-		expirationDate: shiftCalendarDay(params.fixationDateKey, 730),
+		expirationDate: addCalendarMonthsYmd(params.fixationDateKey, warrantyTerms.warrantyMonths),
 		gostStandard: "ГОСТ Р 51087-97 / ГОСТ 31576-2012 / Клинические рекомендации СтАР",
 		sanpinDisinfectionMark: "СанПиН 3.3686-21: Оттиски, прикусные блоки и конструкции дезинфицированы",
 	};
@@ -193,6 +202,7 @@ export const DentalLabStudioModal: React.FC<DentalLabStudioModalProps> = (props)
 			filteredOrders={state.filteredOrders} onMarkInClinic={state.handleMarkInClinic}
 			onCallPatient={state.handleCallPatient} onPrintOrder={state.handlePrintOrder}
 			onAdvanceStage={state.handleAdvanceStage} onView3DScan={state.handleView3DScan}
+			clinicTimezone={state.clinicTimezone}
 		/>
 	);
 

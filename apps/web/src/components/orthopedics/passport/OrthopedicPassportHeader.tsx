@@ -28,10 +28,12 @@ export function OrthopedicPassportHeader({
 	return (
 		<div className="border-b-2 border-[var(--teal-border)] pb-3.5 mb-4 flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
 			<div className="min-w-0 flex-1">
-				<div className="flex items-center gap-1.5 text-[var(--primary-text)] font-bold text-xs tracking-wider mb-1">
-					<Building2 size={14} />
-					<span>{clinicName}</span>
-				</div>
+				{clinicName.trim() ? (
+					<div className="flex items-center gap-1.5 text-[var(--primary-text)] font-bold text-xs tracking-wider mb-1">
+						<Building2 size={14} />
+						<span>{clinicName.trim()}</span>
+					</div>
+				) : null}
 				<h1 className="text-base sm:text-xl font-extrabold text-[var(--ink)] leading-tight">
 					Паспорт ортопедической конструкции
 				</h1>

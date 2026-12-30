@@ -47,6 +47,8 @@ export const serviceBomItemSchema = z
 		isMdlpRequired: z.boolean().optional(),
 		notes: z.string().nullable().optional(),
 		costRub: z.number().optional(),
+		costKopecks: z.string().optional(),
+		isSafeExactRub: z.boolean().optional(),
 	})
 	.passthrough();
 
@@ -59,6 +61,8 @@ export const serviceBomDetailsSchema = z
 		description: z.string().nullable().optional(),
 		items: z.array(serviceBomItemSchema),
 		totalMaterialsCostRub: z.number(),
+		totalMaterialsCostKopecks: z.string().optional(),
+		isSafeExactRub: z.boolean().optional(),
 	})
 	.passthrough();
 

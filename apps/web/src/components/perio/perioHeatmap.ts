@@ -15,7 +15,7 @@ export const TONE_TO_CLASS: Record<HeatmapTone, string> = {
 	neutral: "bg-[var(--paper-soft,#f1f5f9)] ring-[var(--line,#e2e8f0)] text-[var(--muted,#64748b)] border-[var(--line,#e2e8f0)]",
 	success: "bg-[var(--teal-soft)] ring-[var(--teal-ring)] text-[var(--primary-text)] border-[var(--teal-border)]",
 	"warning-low": "bg-[var(--warning-soft)] ring-[var(--warning)] text-[var(--warning)] border-[var(--warning)]/30",
-	"warning-high": "bg-[var(--warning-soft)] ring-[var(--warning-strong,#d97706)] text-[var(--warning-strong,#d97706)] border-[var(--warning-strong,#d97706)]/40",
+	"warning-high": "bg-[var(--warning-soft)] ring-[var(--warning)] text-[var(--warning)] border-[var(--warning)]/60 font-semibold",
 	error: "bg-[var(--danger-soft)] ring-[var(--danger)] text-[var(--danger)] border-[var(--danger)]/30",
 	critical: "bg-[var(--danger-soft)] ring-[var(--danger)] text-[var(--danger)] border-[var(--danger)] font-bold shadow-xs",
 };
@@ -24,7 +24,7 @@ export const TONE_TO_HEX: Record<HeatmapTone, string> = {
 	neutral: "var(--muted, #94a3b8)",
 	success: "var(--teal-text)",
 	"warning-low": "var(--warning)",
-	"warning-high": "var(--warning-strong, #d97706)",
+	"warning-high": "var(--warning)",
 	error: "var(--danger)",
 	critical: "var(--danger)",
 };

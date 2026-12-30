@@ -46,7 +46,7 @@ export function SelectedPatientCard({
   }, [selectedPatient]);
   const financialBadge = patientReliability?.financialBadge;
   const hasDebt = Boolean(financialBadge?.isDebt);
-  const hasDeposit = Boolean(financialBadge && !financialBadge.isDebt && financialBadge.label !== "Баланс: 0 ₽");
+  const hasDeposit = Boolean(financialBadge?.isDeposit);
   const debtAmount = financialBadge?.formattedAmount ?? "";
   return (
     <div className="p-2.5 rounded-xl bg-[var(--paper)] space-y-1.5" data-testid="selected-patient-card">

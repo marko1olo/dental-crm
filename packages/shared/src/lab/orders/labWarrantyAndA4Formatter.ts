@@ -151,7 +151,7 @@ export const prostheticWarrantyPassportSchema = z.object({
 	frameworkMaterial: z.string().min(1),
 	shade: z.string().min(1),
 	shadeStump: z.string().optional().nullable(),
-	cementationProtocol: z.string().min(1),
+	cementationProtocol: z.string().min(1).nullable(),
 	warrantyYears: z.number().int().min(1).max(10).default(2),
 	warrantyMonths: z.number().int().min(1).max(120).optional(),
 	fixationDate: z.string(), // YYYY-MM-DD
@@ -177,7 +177,7 @@ export function generateProstheticWarrantyPassport(params: {
 	frameworkMaterial: string;
 	shade: string;
 	shadeStump?: string | null | undefined;
-	cementationProtocol?: string | undefined;
+	cementationProtocol?: string | null | undefined;
 	warrantyYears?: number | undefined;
 	warrantyMonths?: number | undefined;
 	fixationDate?: string | undefined;
@@ -206,6 +206,11 @@ export function generateProstheticWarrantyPassport(params: {
 		trimmedTechnicianLabName && trimmedTechnicianLabName.length > 0
 			? trimmedTechnicianLabName
 			: null;
+	const trimmedCementationProtocol = params.cementationProtocol?.trim();
+	const cementationProtocol =
+		trimmedCementationProtocol && trimmedCementationProtocol.length > 0
+			? trimmedCementationProtocol
+			: null;
 
 	return {
 		orderNumber: params.orderNumber,
@@ -219,7 +224,7 @@ export function generateProstheticWarrantyPassport(params: {
 		frameworkMaterial: params.frameworkMaterial,
 		shade: params.shade,
 		shadeStump: params.shadeStump ?? null,
-		cementationProtocol: params.cementationProtocol || "Адгезивный протокол двойного отверждения (композитный цемент)",
+		cementationProtocol,
 		warrantyYears: years,
 		...(months !== undefined ? { warrantyMonths: months } : {}),
 		fixationDate,

@@ -51,12 +51,18 @@ export function normalizeToOrthopedicPassportData(
 ): OrthopedicPassportData {
 	if (isCanonicalWarrantyPassport(input)) {
 		const p = input;
+		const resolvedWarrantyMonths = p.warrantyMonths ?? p.warrantyYears * 12;
+		const warrantyYearsWhole = resolvedWarrantyMonths / 12;
+		const warrantyLabelRu =
+			resolvedWarrantyMonths < 12 || resolvedWarrantyMonths % 12 !== 0
+				? `${resolvedWarrantyMonths} мес.`
+				: `${warrantyYearsWhole} ${warrantyYearsWhole === 1 ? "год" : warrantyYearsWhole < 5 ? "года" : "лет"}`;
 		return {
 			orderNumber: p.orderNumber,
 			passportNumber: p.certificateNumber ? `ГП-${p.certificateNumber}` : `ГП-${p.orderNumber}`,
 			patientName: p.patientFullName,
 			doctorName: p.doctorFullName,
-			clinicName: resolveClinicDisplayName(p.clinicName),
+			clinicName: resolveClinicDisplayName(p.clinicName, { fallback: "" }),
 			technicianName: p.technicianLabName ?? undefined,
 			labName: p.technicianLabName ?? undefined,
 			toothFdi: p.toothFdi,
@@ -65,8 +71,8 @@ export function normalizeToOrthopedicPassportData(
 			colorVita: p.shade,
 			stumpShade: p.shadeStump ?? undefined,
 			fixationTypeLabel: p.cementationProtocol ?? undefined,
-			warrantyMonths: p.warrantyYears * 12,
-			warrantyLabelRu: `${p.warrantyYears} ${p.warrantyYears === 1 ? "год" : p.warrantyYears < 5 ? "года" : "лет"}`,
+			warrantyMonths: resolvedWarrantyMonths,
+			warrantyLabelRu,
 			batchLotNumber: p.batchCode ?? undefined,
 			standardsCompliance: `${p.gostStandard} · ${p.sanpinDisinfectionMark}`,
 			issueDate: p.fixationDate,

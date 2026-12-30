@@ -225,8 +225,9 @@ describe("Batch299 — ImplantPassportCard QR target & DentalLabStudioModal ceme
 
 		assert.equal(fallbackPassport.cementationProtocol, null);
 		assert.equal(fallbackPassport.clinicName, "Наименование клиники не указано");
-		assert.equal(fallbackPassport.warrantyYears, 2, "warrantyYears policy must remain unchanged pending review");
-		assert.equal(fallbackPassport.expirationDate, "2028-12-29");
+		assert.equal(fallbackPassport.warrantyYears, 5, "Zirconia must follow SSOT calculateWarrantyTerms (5 years)");
+		assert.equal(fallbackPassport.warrantyMonths, 60, "Zirconia must follow SSOT calculateWarrantyTerms (60 months)");
+		assert.equal(fallbackPassport.expirationDate, "2031-12-30", "Must use addCalendarMonthsYmd instead of +730 days");
 
 		const normalized = normalizeToOrthopedicPassportData(fallbackPassport);
 		assert.equal(normalized.fixationTypeLabel, undefined);
