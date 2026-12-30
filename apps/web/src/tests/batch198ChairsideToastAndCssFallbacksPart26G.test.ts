@@ -2,9 +2,11 @@
  * batch198ChairsideToastAndCssFallbacksPart26G.test.ts
  *
  * PostCSS AST + 11-theme WCAG 2.1 AA verification for Batch 198:
- * 1. `chairside-ergonomics.css` global-toast offset drops `!important`, scopes out modal/darkroom states,
- *    applies `env(safe-area-inset-bottom, 0px)`, and uses `max-width: 767.98px` matching
- *    `shadowAnalystMobile.css` (`calc(max(118px, 4.75rem + 82px) + env(safe-area-inset-bottom, 0px))`).
+ * 1. `chairside-ergonomics.css` is purified to the live Privacy Shield rule (0 dead toast/badge rules,
+ *    0 `!important`, wired in `styles/index.css` `layer(overrides)`), masks `.dente-money` /
+ *    `mobile-patient-balance-value` / `[data-privacy-auto-masked="true"]`, excludes privacy exit buttons
+ *    and `[data-testid="global-toast"]`, and provides a GPU-free `.low-spec-mode` fallback;
+ *    `shadowAnalystMobile.css` preserves the 158px sticky-CTA clearance contract.
  * 2. `fastPrintPart01..04.css` drop all 19 legacy fallbacks for `--line`, `--muted`, `--paper-soft`,
  *    and `--slate-100`; every bare token resolves in `:root` and all 11 live themes.
  * 3. All 9 semantic fallback cluster CSS files (`curatorFiltersAndQueue.css`, `executiveDashboardTables.css`,
@@ -22,7 +24,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
-import postcss, { type ChildNode, type Root, type Rule } from "postcss";
+import postcss, { type Root, type Rule } from "postcss";
 import type { ThemeMode } from "../lib/themeClasses.js";
 import {
 	collectWcagFailures,
@@ -70,15 +72,29 @@ const CLUSTER_9_FILES = [
 
 const FAST_PRINT_LEGACY_FALLBACK_RE = /var\(\s*--(?:line|muted|paper-soft|slate-100)\s*,/i;
 const STALE_SEMANTIC_FALLBACK_RE = /var\(\s*--(?:warn-fg|bad-fg|info-fg|ok-bg|ok-border)\s*,/i;
-const GLOBAL_TOAST_SEL_RE = /\[data-testid=["']global-toast["']\]/;
-const REQUIRED_MODAL_DARKROOM_GUARDS = [
-	'[role="dialog"]',
-	'[aria-modal="true"]',
-	".payment-modal-backdrop",
-	".payment-modal",
-	'[data-radiology-darkroom="true"]',
-	'[data-testid="cbct-studio-modal"]',
-	".sa-toast--modal-active",
+const PRIVACY_MASK_REQUIRED_TARGETS = [
+	".dente-money",
+	'[data-testid="mobile-patient-balance-value"]',
+	'[data-testid="patient-financial-balance"]',
+	'[data-testid="doctor-salary-card"]',
+	'[data-privacy-auto-masked="true"]',
+	'[data-privacy-sensitive="true"]',
+] as const;
+const PRIVACY_EXEMPT_REQUIRED_GUARDS = [
+	"#topbar-patient-privacy-btn",
+	'[data-testid="topbar-patient-privacy-btn"]',
+	'[data-testid="privacy-shield-active-indicator"]',
+	'[data-testid="global-toast"]',
+	".sa-toast",
+] as const;
+const DEAD_CHAIRSIDE_SELECTORS = [
+	".chairside-toast-container",
+	".chairside-toast-card",
+	".chairside-privacy-bottom-badge",
+	".chairside-privacy-pill",
+	"chairside-ergonomics-host",
+	"chairsideToastSlideUp",
+	"chairsidePulse",
 ] as const;
 
 function parseCss(relPath: string): Root {
@@ -111,15 +127,6 @@ function collectDeclHits(files: readonly { readonly relPath: string; readonly ro
 	return hits;
 }
 
-function getMediaParent(node: ChildNode): string {
-	let cur = node.parent;
-	while (cur) {
-		if (cur.type === "atrule" && cur.name === "media") return cur.params.trim();
-		cur = cur.parent;
-	}
-	return "";
-}
-
 function getDeclMap(rule: Rule): Map<string, string> {
 	const map = new Map<string, string>();
 	rule.each((node) => {
@@ -128,54 +135,53 @@ function getDeclMap(rule: Rule): Map<string, string> {
 	return map;
 }
 
-function findGlobalToastIssues(root: Root, label: string): string[] {
+function findPrivacyShieldIssues(root: Root, label: string): string[] {
 	const issues: string[] = [];
-	const matched: Rule[] = [];
-	root.walkRules((rule) => {
-		if (GLOBAL_TOAST_SEL_RE.test(rule.selector)) matched.push(rule);
+	const rules: Rule[] = [];
+	root.walkRules((rule) => rules.push(rule));
+	const blurRule = rules.find((r) => getDeclMap(r).get("filter") === "blur(8px)");
+	if (!blurRule) {
+		issues.push(`${label}: missing Privacy Shield filter: blur(8px) rule`);
+	} else {
+		const normSel = blurRule.selector.replace(/\s+/g, " ").trim();
+		for (const target of PRIVACY_MASK_REQUIRED_TARGETS) {
+			if (!normSel.includes(target)) {
+				issues.push(`${label}: blur rule missing target ${target}`);
+			}
+		}
+		for (const guard of PRIVACY_EXEMPT_REQUIRED_GUARDS) {
+			if (!normSel.includes(`:not(${guard})`)) {
+				issues.push(`${label}: blur rule missing :not(${guard}) exemption`);
+			}
+		}
+	}
+	const lowSpecRule = rules.find(
+		(r) =>
+			r.selector.includes(".low-spec-mode") &&
+			getDeclMap(r).get("filter") === "none" &&
+			getDeclMap(r).get("color") === "transparent",
+	);
+	if (!lowSpecRule) {
+		issues.push(`${label}: missing GPU-free .low-spec-mode privacy mask fallback`);
+	}
+	root.walkDecls((decl) => {
+		if (decl.important) {
+			issues.push(`${label}: forbidden !important on ${decl.prop}: ${decl.value}`);
+		}
 	});
-	if (matched.length === 0) {
-		issues.push(`${label}: missing [data-testid="global-toast"] rule`);
-		return issues;
-	}
-	let sawMobileRule = false;
-	for (const rule of matched) {
-		const normSel = rule.selector.replace(/\s+/g, " ").trim();
-		const media = getMediaParent(rule);
-		if (media.includes("768px")) {
-			issues.push(`${label}: uses 768px 1px-trap media query (${media})`);
+	const raw = root.toString();
+	for (const dead of DEAD_CHAIRSIDE_SELECTORS) {
+		if (raw.includes(dead)) {
+			issues.push(`${label}: dead selector remains: ${dead}`);
 		}
-		for (const guard of REQUIRED_MODAL_DARKROOM_GUARDS) {
-			if (!normSel.includes(guard)) {
-				issues.push(`${label}: rule missing guard ${guard}`);
-			}
-		}
-		rule.walkDecls((decl) => {
-			if (decl.important) {
-				issues.push(`${label}: forbidden !important on ${decl.prop}: ${decl.value}`);
-			}
-		});
-		const bottomVal = getDeclMap(rule).get("bottom") ?? "";
-		if (!bottomVal.includes("env(safe-area-inset-bottom")) {
-			issues.push(`${label}: bottom missing env(safe-area-inset-bottom): "${bottomVal}"`);
-		}
-		if (media === "(max-width: 767.98px)") {
-			sawMobileRule = true;
-			if (bottomVal !== "calc(max(118px, 4.75rem + 82px) + env(safe-area-inset-bottom, 0px))") {
-				issues.push(`${label}: mobile bottom does not clear 158px sticky CTA: "${bottomVal}"`);
-			}
-		}
-	}
-	if (!sawMobileRule) {
-		issues.push(`${label}: missing @media (max-width: 767.98px) rule for global-toast`);
 	}
 	return issues;
 }
 
-describe("Batch 198: Chairside toast offset, fastPrintPart01..04 legacy zero & 9-file semantic cluster (6G)", () => {
-	it("1. chairside-ergonomics.css global-toast rule removes !important, guards modals/darkroom, and clears mobile sticky CTA", () => {
+describe("Batch 198 (updated Batch 211): Live Privacy Shield CSS, fastPrintPart01..04 legacy zero & 9-file semantic cluster (6G)", () => {
+	it("1. chairside-ergonomics.css ships live Privacy Shield without !important or dead toast rules, and shadowAnalystMobile keeps 158px sticky-CTA clearance", () => {
 		const chairsideRoot = parseCss("styles/modules/chairside-ergonomics.css");
-		assert.deepEqual(findGlobalToastIssues(chairsideRoot, "chairside-ergonomics.css"), []);
+		assert.deepEqual(findPrivacyShieldIssues(chairsideRoot, "chairside-ergonomics.css"), []);
 
 		// Confirm mobile sticky CTA height stays aligned with shadowAnalystMobile.css SSOT
 		const mobileSaRoot = parseCss("styles/shadowAnalystStyles/shadowAnalystMobile.css");
@@ -331,15 +337,16 @@ describe("Batch 198: Chairside toast offset, fastPrintPart01..04 legacy zero & 9
 		}
 	});
 
-	it("5. Synthetic negative AST guards catch !important toast, 768px trap, missing safe-area & stale fallbacks", () => {
-		const badToast = postcss.parse(
-			'@media (max-width: 768px) { body:has([data-testid="chairside-ergonomics-host"]) [data-testid="global-toast"] { bottom: 118px !important; } }',
+	it("5. Synthetic negative AST guards catch !important privacy mask, dead selectors, missing exemptions & stale fallbacks", () => {
+		const badPrivacy = postcss.parse(
+			'[data-dente-privacy-shield="active"] .dente-money { filter: blur(8px) !important; } .chairside-toast-card { color: var(--ink); }',
 		);
-		const toastIssues = findGlobalToastIssues(badToast, "bad.css");
-		assert.ok(toastIssues.some((i) => i.includes("!important")));
-		assert.ok(toastIssues.some((i) => i.includes("768px")));
-		assert.ok(toastIssues.some((i) => i.includes("safe-area-inset-bottom")));
-		assert.ok(toastIssues.some((i) => i.includes('[role="dialog"]')));
+		const privacyIssues = findPrivacyShieldIssues(badPrivacy, "bad.css");
+		assert.ok(privacyIssues.some((i) => i.includes("!important")));
+		assert.ok(privacyIssues.some((i) => i.includes('[data-testid="global-toast"]')));
+		assert.ok(privacyIssues.some((i) => i.includes("#topbar-patient-privacy-btn")));
+		assert.ok(privacyIssues.some((i) => i.includes(".low-spec-mode")));
+		assert.ok(privacyIssues.some((i) => i.includes(".chairside-toast-card")));
 
 		const badFastPrint = [
 			{

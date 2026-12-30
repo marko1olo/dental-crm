@@ -61,3 +61,4 @@
 @import "./layers/07-tablet-chairside.css" layer(overrides);
 @import "../components/pediatric/diploma/diplomaSheet.css" layer(overrides);
 @import "./shadowAnalystStyles/shadowAnalystMobile.css" layer(overrides);
+@import "./modules/chairside-ergonomics.css" layer(overrides);

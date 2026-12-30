@@ -16,6 +16,7 @@ import {
 	setupClipboardImagePaste,
 	setupHardwareBarcodeSniffer,
 	setupPrivacyShieldHotkey,
+	syncPatientPrivacyShieldDom,
 	togglePatientPrivacyShield,
 	isPatientPrivacyShieldActive,
 	type PastedImageDetail,
@@ -23,6 +24,7 @@ import {
 } from "../lib/chairsideErgonomics";
 import { emitClinicEvent, onClinicEvent } from "../lib/clinicEventBus";
 import { copyToClinicClipboard } from "../components/ui/CopyableValue";
+import { showToast } from "../components/GlobalToast";
 
 export interface UseChairsideErgonomicsReturn {
 	readonly lastPastedImage: PastedImageDetail | null;
@@ -95,6 +97,10 @@ export function useChairsideErgonomics(): UseChairsideErgonomicsReturn {
 	}, [lastPastedImage]);
 
 	useEffect(() => {
+		if (isPatientPrivacyShieldActive()) {
+			syncPatientPrivacyShieldDom(true);
+		}
+
 		const handlePastedDetail = (detail: PastedImageDetail) => {
 			setLastPastedImage(detail);
 			setIsPastedToastOpen(true);
@@ -144,6 +150,21 @@ export function useChairsideErgonomics(): UseChairsideErgonomicsReturn {
 			if (detail && typeof detail === "object" && "active" in detail && typeof detail.active === "boolean") {
 				setIsPrivacyActive(detail.active);
 				setIsPrivacyToastOpen(true);
+				if (detail.active) {
+					showToast(
+						"Экран пациента включён — суммы скрыты (Alt+H)",
+						"info",
+						4000,
+						{
+							label: "Вернуть суммы",
+							onAction: () => {
+								togglePatientPrivacyShield(false);
+							},
+						},
+					);
+				} else {
+					showToast("Экран пациента выключен — суммы снова видны", "info", 2500);
+				}
 				if (privacyToastTimerRef.current) clearTimeout(privacyToastTimerRef.current);
 				privacyToastTimerRef.current = setTimeout(() => {
 					setIsPrivacyToastOpen(false);

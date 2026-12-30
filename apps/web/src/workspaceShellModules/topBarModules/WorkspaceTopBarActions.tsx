@@ -5,7 +5,7 @@
  * Mandate 8n (1-3 Chairs Sovereignty).
  */
 
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
 	Activity,
 	AlertCircle,
@@ -32,12 +32,12 @@ import { NotificationBell } from "../../components/notifications/NotificationBel
 import { useDoctorTodayEarnings } from "../../hooks/useDoctorTodayEarnings";
 import type { DoctorTodayEarningsSummary, StaffRole } from "@dental/shared";
 import { useClinicLocale } from "../../i18n";
-import { togglePatientPrivacyShield } from "../../lib/chairsideErgonomics";
+import { isPatientPrivacyShieldActive, togglePatientPrivacyShield } from "../../lib/chairsideErgonomics";
 import type { WorkspaceTopBarActionsProps } from "./workspaceTopBarTypes";
 import { useTelephonyStore } from "../../store/telephonyStore";
 import { TelephonyHeaderCapsule } from "../../components/telephony/headerCapsule";
 import { ChairsideQuickSwitchModal } from "../../components/auth/ChairsideQuickSwitchModal";
-import { emitClinicEvent } from "../../lib/clinicEventBus";
+import { emitClinicEvent, onClinicEvent } from "../../lib/clinicEventBus";
 import { useModalOrchestratorStore } from "../../store/modalOrchestratorStore";
 
 function MobileClinicControlCenterSheet({
@@ -80,6 +80,7 @@ export interface WorkspaceTopBarProfileMenuProps {
 	readonly onReopenOnboarding?: (() => void) | undefined;
 	readonly onOpenQuickSwitch: () => void;
 	readonly onLockSession?: (() => void) | undefined;
+	readonly isPrivacyShieldActive?: boolean | undefined;
 	readonly onClose: () => void;
 	readonly t: ReturnType<typeof useClinicLocale>["t"];
 }
@@ -94,6 +95,7 @@ export function WorkspaceTopBarProfileMenu({
 	onReopenOnboarding,
 	onOpenQuickSwitch,
 	onLockSession,
+	isPrivacyShieldActive = false,
 	onClose,
 	t,
 }: WorkspaceTopBarProfileMenuProps) {
@@ -176,10 +178,11 @@ export function WorkspaceTopBarProfileMenu({
 				variant="ghost"
 				size="sm"
 				fullWidth
-				className="justify-start text-start"
+				className={`justify-start text-start ${isPrivacyShieldActive ? "bg-[var(--teal-surface)] text-[var(--primary-text)] font-semibold" : ""}`}
 				type="button"
 				id="topbar-patient-privacy-btn"
 				data-testid="topbar-patient-privacy-btn"
+				aria-pressed={isPrivacyShieldActive}
 				title={t("nav.topbarPatientScreenTitle")}
 				onClick={() => {
 					onClose();
@@ -349,6 +352,15 @@ export function WorkspaceTopBarActions({
 	const [isProfileOpen, setIsProfileOpen] = useState(false);
 	const [isQuickSwitchOpen, setIsQuickSwitchOpen] = useState(false);
 	const [isMobileControlOpen, setIsMobileControlOpen] = useState(false);
+	const [isPrivacyShieldActive, setIsPrivacyShieldActive] = useState<boolean>(() => isPatientPrivacyShieldActive());
+
+	useEffect(() => {
+		return onClinicEvent("ui:privacy-shield-toggled", (detail) => {
+			if (detail && typeof detail === "object" && "active" in detail && typeof detail.active === "boolean") {
+				setIsPrivacyShieldActive(detail.active);
+			}
+		});
+	}, []);
 	const doctorTodayEarningsQuery = useDoctorTodayEarnings(
 		selectedWorkspaceRole === "doctor",
 	);
@@ -495,7 +507,24 @@ export function WorkspaceTopBarActions({
 			{/* 3. Тихий статус уведомлений */}
 			<NotificationBell staffRole={selectedWorkspaceRole} />
 
-			{/* 3.5. Контекстная База знаний с иллюстрациями (F1): на <640px доступна в меню профиля, чтобы не резать заголовок клиники */}
+			{/* 3.5. Индикатор активного режима «Экран пациента» (0px в обычном режиме, никогда не размывается) */}
+			{isPrivacyShieldActive ? (
+				<DenteButton
+					variant="secondary"
+					size="sm"
+					className="max-sm:hidden w-8 min-w-[32px] px-0 gap-0 border-[var(--teal-border)] bg-[var(--teal-surface)] text-[var(--primary-text)]"
+					type="button"
+					id="privacy-shield-active-indicator"
+					data-testid="privacy-shield-active-indicator"
+					aria-pressed={true}
+					aria-label={t("nav.topbarPatientScreenTitle")}
+					title={t("nav.topbarPatientScreenTitle")}
+					onClick={() => togglePatientPrivacyShield(false)}
+					leftIcon={<Shield className="w-3.5 h-3.5 text-current shrink-0" aria-hidden="true" />}
+				/>
+			) : null}
+
+			{/* 3.6. Контекстная База знаний с иллюстрациями (F1): на <640px доступна в меню профиля, чтобы не резать заголовок клиники */}
 			<DenteButton
 				variant="ghost"
 				size="sm"
@@ -552,6 +581,7 @@ export function WorkspaceTopBarActions({
 						onReopenOnboarding={onReopenOnboarding}
 						onOpenQuickSwitch={() => setIsQuickSwitchOpen(true)}
 						onLockSession={onLockSession}
+						isPrivacyShieldActive={isPrivacyShieldActive}
 						onClose={() => setIsProfileOpen(false)}
 						t={t}
 					/>

@@ -9,8 +9,9 @@
  *    `sakura`, `warm_sand`, `contrast`) with zero new `!important` added in migrated files.
  * 3. Verifies darkroom surfaces (`shadowAnalystActions.css`, `shadowAnalystFindings.css`)
  *    use `--palette-graphite-950` + `--palette-teal-300` (>= 4.5:1 AA across all 11 themes).
- * 4. Verifies `chairside-ergonomics.css` dark/oled cards use `var(--paper-strong)` and
- *    `var(--ink)` (>= 4.5:1 AA across all 6 dark themes including `oled`).
+ * 4. Verifies live `chairside-ergonomics.css` (imported in `styles/index.css` `layer(overrides)`)
+ *    uses `var(--ink)` (no `#0f172a`, no `!important`) with AA >= 4.5:1 on `--paper-strong` across
+ *    all 6 dark themes including `oled`.
  * 5. Proves the PostCSS `#0f172a` auditor catches injected violations while sparing
  *    legitimate A4 white-paper print rules.
  */
@@ -147,38 +148,29 @@ describe("Batch124: Zero non-print #0f172a across styles/** & 11-theme darkroom/
 		}
 	});
 
-	it("3. chairside-ergonomics dark/oled cards use var(--paper-strong)/var(--ink) with AA >=4.5:1 across 6 dark themes", () => {
-		const ast = loadAst("modules/chairside-ergonomics.css");
-		let toastDarkBg = "";
-		let privacyDarkBg = "";
-		let privacyDarkFg = "";
-		let hasOledToast = false;
-		let hasOledPrivacy = false;
-
-		ast.walkRules((rule) => {
-			const sel = rule.selector.replace(/\s+/g, " ").trim();
-			if (sel.includes(".chairside-toast-card") && sel.includes('[data-theme="dark"]')) {
-				hasOledToast = sel.includes('[data-theme="oled"]');
-				rule.walkDecls("background", (d) => {
-					toastDarkBg = d.value.trim();
-				});
-			}
-			if (sel.includes(".chairside-privacy-bottom-badge") && sel.includes('[data-theme="dark"]')) {
-				hasOledPrivacy = sel.includes('[data-theme="oled"]');
-				rule.walkDecls("background", (d) => {
-					privacyDarkBg = d.value.trim();
-				});
-				rule.walkDecls("color", (d) => {
-					privacyDarkFg = d.value.trim();
-				});
+	it("3. Live chairside-ergonomics.css is wired in layer(overrides), has 0 #0f172a/!important, and low-spec var(--ink) passes AA >=4.5:1 across 6 dark themes", () => {
+		const indexAst = loadAst("index.css");
+		let wiredLayer = "";
+		indexAst.walkAtRules("import", (at) => {
+			if (at.params.includes("modules/chairside-ergonomics.css")) {
+				const m = /layer\(([^)]+)\)/.exec(at.params);
+				wiredLayer = m?.[1]?.trim() ?? "";
 			}
 		});
+		assert.equal(wiredLayer, "overrides");
 
-		assert.equal(hasOledToast, true);
-		assert.equal(hasOledPrivacy, true);
-		assert.equal(toastDarkBg, "var(--paper-strong)");
-		assert.equal(privacyDarkBg, "var(--paper-strong)");
-		assert.equal(privacyDarkFg, "var(--ink)");
+		const ast = loadAst("modules/chairside-ergonomics.css");
+		assert.deepEqual(findRaw0f172aDecls(ast, "modules/chairside-ergonomics.css"), []);
+		let lowSpecTextShadow = "";
+		let importantCount = 0;
+		ast.walkDecls((d) => {
+			if (d.important) importantCount += 1;
+			if (d.prop === "text-shadow" && d.parent && "selector" in d.parent && d.parent.selector.includes(".low-spec-mode")) {
+				lowSpecTextShadow = d.value.trim();
+			}
+		});
+		assert.equal(importantCount, 0);
+		assert.equal(lowSpecTextShadow, "0 0 10px var(--ink)");
 
 		for (const theme of DARK_THEMES) {
 			const bg = parseColor(resolveToken(PARSED_TOKENS, "--paper-strong", theme)?.value ?? "");

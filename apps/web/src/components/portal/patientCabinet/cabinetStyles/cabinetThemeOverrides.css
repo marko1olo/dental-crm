@@ -96,10 +96,8 @@ html.dark:not([data-theme]) .pc-sheet-overlay,
 }
 
 [data-theme="cyber_xray"] .patient-cabinet-modal,
-[data-theme="cyber-xray"] .patient-cabinet-modal,
 [data-theme="xray"] .patient-cabinet-modal,
 [data-theme="cyber_xray"] .pc-sheet-overlay,
-[data-theme="cyber-xray"] .pc-sheet-overlay,
 [data-theme="xray"] .pc-sheet-overlay {
 	--pc-bg: var(--bg);
 	--pc-surface: var(--paper-strong);

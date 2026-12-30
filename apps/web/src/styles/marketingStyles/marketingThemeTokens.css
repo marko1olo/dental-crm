@@ -23,7 +23,7 @@
 [data-theme="oled"],
 [data-theme="night"],
 [data-theme="ocean"],
-[data-theme="cyber-xray"],
+[data-theme="cyber_xray"],
 [data-theme="emerald"] {
 	--mkt-line-subtle: var(--line, rgba(255, 255, 255, 0.1));
 	--mkt-paper-card: var(--paper);

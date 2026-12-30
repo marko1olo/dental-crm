@@ -30,6 +30,53 @@ export { playTactileEarcon, type TactileEarconType };
 export const DENTE_PRIVACY_SHIELD_STORAGE_KEY = "dente_patient_privacy_active";
 export const DENTE_PRIVACY_SHIELD_LOCKED_KEY = "dente_privacy_shield_locked";
 export const DENTE_PRIVACY_SHIELD_ATTR = "data-dente-privacy-shield";
+export const PRIVACY_SHIELD_EXEMPT_SELECTOR =
+	'button, input, textarea, select, #topbar-patient-privacy-btn, [data-testid="topbar-patient-privacy-btn"], [data-testid="privacy-shield-active-indicator"], [data-testid="global-toast"], .sa-toast';
+
+/**
+ * Matches concrete currency amounts (₽, $, €, ₸, £, руб./рублей/рубль, UZS, KZT, USD, EUR, RUB, BYN)
+ * while avoiding clinical false positives like «рубец», «трубка», «грубый», bare column headers,
+ * and JS/template variables like `$price`.
+ */
+export const CURRENCY_AMOUNT_RE =
+	/(?:[₽$€₸£]\s*-?\d|\d[\s\u00a0\u202f]*[₽$€₸£](?![\p{L}_])|\d[\d\s.,\u00a0\u202f]*(?:руб(?:л(?:ь|я|ей|ю|ём|ями|ях)|\.?)|UZS|KZT|USD|EUR|RUB|BYN)(?![\p{L}\p{N}_])|(?<![\p{L}\p{N}_])(?:UZS|KZT|USD|EUR|RUB|BYN)\s+-?\d)/iu;
+
+export function isSensitiveCurrencyText(text: string): boolean {
+	return CURRENCY_AMOUNT_RE.test(text);
+}
+
+/**
+ * Synchronizes DOM privacy attributes and auto-masked currency leaf nodes
+ * without touching storage or playing audio (safe for mount hydration).
+ */
+export function syncPatientPrivacyShieldDom(active: boolean): void {
+	if (typeof document === "undefined") return;
+
+	if (active) {
+		document.documentElement.setAttribute(DENTE_PRIVACY_SHIELD_ATTR, "active");
+		document.documentElement.setAttribute("data-patient-privacy", "true");
+		if (typeof document.querySelectorAll !== "function") return;
+		const candidateNodes = document.querySelectorAll("span, td, div, strong, b, p");
+		candidateNodes.forEach((node) => {
+			if (
+				node.children.length === 0 &&
+				node.textContent &&
+				isSensitiveCurrencyText(node.textContent) &&
+				!node.closest(PRIVACY_SHIELD_EXEMPT_SELECTOR)
+			) {
+				node.setAttribute("data-privacy-auto-masked", "true");
+			}
+		});
+		return;
+	}
+
+	document.documentElement.removeAttribute(DENTE_PRIVACY_SHIELD_ATTR);
+	document.documentElement.removeAttribute("data-patient-privacy");
+	if (typeof document.querySelectorAll !== "function") return;
+	document.querySelectorAll('[data-privacy-auto-masked="true"]').forEach((node) => {
+		node.removeAttribute("data-privacy-auto-masked");
+	});
+}
 
 /**
  * Checks whether Patient Privacy Shield is currently active.
@@ -61,36 +108,20 @@ export function togglePatientPrivacyShield(forceState?: boolean): boolean {
 	const nextState = typeof forceState === "boolean" ? forceState : !currentState;
 
 	if (nextState) {
-		document.documentElement.setAttribute(DENTE_PRIVACY_SHIELD_ATTR, "active");
-		document.documentElement.setAttribute("data-patient-privacy", "true");
+		syncPatientPrivacyShieldDom(true);
 		try {
 			localStorage.setItem(DENTE_PRIVACY_SHIELD_LOCKED_KEY, "true");
 			sessionStorage.setItem(DENTE_PRIVACY_SHIELD_STORAGE_KEY, "true");
-			const candidateNodes = document.querySelectorAll("span, td, div, strong, b, p");
-			candidateNodes.forEach((node) => {
-				if (
-					node.children.length === 0 &&
-					node.textContent &&
-					/[₽]|руб/i.test(node.textContent) &&
-					!node.closest("button, input, textarea, .chairside-toast-card, .chairside-privacy-bottom-badge")
-				) {
-					node.setAttribute("data-privacy-auto-masked", "true");
-				}
-			});
 		} catch (err: unknown) {
 			clientLogger.warn("chairsideErgonomics", "Failed to persist privacy shield active state", {
 				error: err instanceof Error ? err.message : String(err),
 			});
 		}
 	} else {
-		document.documentElement.removeAttribute(DENTE_PRIVACY_SHIELD_ATTR);
-		document.documentElement.removeAttribute("data-patient-privacy");
+		syncPatientPrivacyShieldDom(false);
 		try {
 			localStorage.removeItem(DENTE_PRIVACY_SHIELD_LOCKED_KEY);
 			sessionStorage.removeItem(DENTE_PRIVACY_SHIELD_STORAGE_KEY);
-			document.querySelectorAll('[data-privacy-auto-masked="true"]').forEach((node) => {
-				node.removeAttribute("data-privacy-auto-masked");
-			});
 		} catch (err: unknown) {
 			clientLogger.warn("chairsideErgonomics", "Failed to clear privacy shield storage state", {
 				error: err instanceof Error ? err.message : String(err),
