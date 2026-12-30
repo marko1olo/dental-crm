@@ -79,9 +79,9 @@ export function generateZReportTape(
 	};
 
 	const clinicName = options.clinicLegalName?.trim() || "";
-	const clinicInn = options.clinicInn || "";
-	const kktReg = options.kktRegNumber || "0005423891047123";
-	const fnSerial = options.fnSerial || "9960440301849210";
+	const clinicInn = options.clinicInn?.trim() || "";
+	const kktReg = options.kktRegNumber?.trim() || "";
+	const fnSerial = options.fnSerial?.trim() || "";
 
 	const lines: string[] = [
 		divider,
@@ -113,8 +113,8 @@ export function generateZReportTape(
 		padJustify("ЧИСТАЯ ВЫРУЧКА:", `${zReport.netRevenueRub.toFixed(2)} ₽`),
 		padJustify("В ЯЩИКЕ НАЛИЧНЫХ:", `${zReport.cashInDrawerRub.toFixed(2)} ₽`),
 		subDivider,
-		padJustify("ЗН ККТ:", kktReg),
-		padJustify("ФН:", fnSerial),
+		...(kktReg ? [padJustify("ЗН ККТ:", kktReg)] : []),
+		...(fnSerial ? [padJustify("ФН:", fnSerial)] : []),
 		padJustify("ФД:", String(zReport.zReportDocNumber)),
 		padJustify("ФПД:", zReport.zReportFiscalSign),
 		divider,

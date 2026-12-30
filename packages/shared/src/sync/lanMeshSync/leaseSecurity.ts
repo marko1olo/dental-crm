@@ -33,6 +33,24 @@ export function getLeaseSigningPayload(params: {
 	return `${params.leaseId}:${params.clinicId}:${params.masterNodeId}:${params.term}:${params.issuedAt}:${params.expiresAt}:${normalizedSchema}:${params.appVersion}`;
 }
 
+export class MissingMeshLeaseSecretError extends Error {
+	readonly code = "MISSING_MESH_LEASE_SECRET" as const;
+	constructor(
+		message = "Не задан секрет подписи LAN mesh lease. Передайте непустой secret (например из DENTE_MESH_SECRET или CSPRNG/vault).",
+	) {
+		super(message);
+		this.name = "MissingMeshLeaseSecretError";
+	}
+}
+
+function resolveRequiredLeaseSecret(secret?: string | undefined): string {
+	const trimmed = typeof secret === "string" ? secret.trim() : "";
+	if (!trimmed) {
+		throw new MissingMeshLeaseSecretError();
+	}
+	return trimmed;
+}
+
 export function createMasterLeaseHeartbeat(params: {
 	masterNodeId: string;
 	clinicId: string;
@@ -48,7 +66,7 @@ export function createMasterLeaseHeartbeat(params: {
 	const issuedAt = params.issuedAt ?? Date.now();
 	const leaseDurationMs = params.leaseDurationMs ?? DEFAULT_LEASE_HEARTBEAT_INTERVAL_MS;
 	const expiresAt = issuedAt + leaseDurationMs;
-	const secret = params.secret || `dente-mesh-secret-${params.clinicId}`;
+	const secret = resolveRequiredLeaseSecret(params.secret);
 
 	const signingPayload = getLeaseSigningPayload({
 		leaseId,
@@ -100,7 +118,13 @@ export function verifyMasterLeaseHeartbeat(
 		};
 	}
 
-	const secret = options.secret || `dente-mesh-secret-${data.clinicId}`;
+	const secret = typeof options.secret === "string" ? options.secret.trim() : "";
+	if (!secret) {
+		return {
+			valid: false,
+			reason: "Missing lease signing secret (fail-closed)",
+		};
+	}
 	const expectedPayload = getLeaseSigningPayload(data);
 	const expectedSignature = hmacSha256Hex(secret, expectedPayload);
 

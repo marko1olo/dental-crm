@@ -190,4 +190,35 @@ describe("lanMeshModules 6G: pure envelope/crypto & HTTP handshake/queue flush i
 		assert.ok(receivedAuthHeader.length > 20);
 		assert.equal(service.getStatusBadge().queuedMutationsCount, 0);
 	});
+
+	test("LanMeshService signs and verifies master lease heartbeats without predictable clinicId secret", () => {
+		const prevMeshSecret = process.env.DENTE_MESH_SECRET;
+		delete process.env.DENTE_MESH_SECRET;
+		try {
+			const master = new LanMeshService({
+				nodeId: "master-lease-1",
+				clinicId: "clinic-mesh-secret-test",
+				role: "master",
+				appVersion: "2.4.0",
+				schemaVersion: 364,
+				apiPort: 4191,
+			});
+			const lease = master.getTopology().createLeaseHeartbeat(1_767_000_000_000);
+			assert.ok(lease.signature.length >= 32);
+
+			const satellite = new LanMeshService({
+				nodeId: "sat-lease-1",
+				clinicId: "clinic-mesh-secret-test",
+				role: "doctor",
+				appVersion: "2.4.0",
+				schemaVersion: 364,
+				apiPort: 4192,
+			});
+			const verified = satellite.getTopology().processMasterLeaseHeartbeat(lease, undefined, 1_767_000_001_000);
+			assert.equal(verified.accepted, true);
+		} finally {
+			if (prevMeshSecret === undefined) delete process.env.DENTE_MESH_SECRET;
+			else process.env.DENTE_MESH_SECRET = prevMeshSecret;
+		}
+	});
 });

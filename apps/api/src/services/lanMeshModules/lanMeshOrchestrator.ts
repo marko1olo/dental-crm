@@ -14,6 +14,7 @@ import {
 } from "@dental/shared";
 import { getPrimaryLanIp } from "../lanDiscoveryService.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
+import { authTokenSecret } from "../../security/authSecret.js";
 import type {
 	LanMeshIncomingHandshakeResult,
 	LanMeshLeaseHealthResult,
@@ -109,7 +110,10 @@ export class LanMeshService {
 		this.enableLeaseFailover =
 			config.enableLeaseFailover ??
 			process.env.DENTE_MESH_ENABLE_LEASE_FAILOVER === "true";
-		this.leaseSecret = config.leaseSecret;
+		this.leaseSecret =
+			config.leaseSecret?.trim() ||
+			process.env.DENTE_MESH_SECRET?.trim() ||
+			authTokenSecret();
 		this.leaseHeartbeatIntervalMs =
 			config.leaseHeartbeatIntervalMs || DEFAULT_LEASE_HEARTBEAT_INTERVAL_MS;
 		this.leaseFailoverCheckIntervalMs = config.leaseFailoverCheckIntervalMs || 2500;

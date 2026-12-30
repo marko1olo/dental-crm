@@ -160,7 +160,7 @@ test("2. Tri-Environment Trust Levels: Cautious, Supervised & Autonomous Gates",
 		assert.ok(events.includes("confirmation_required"));
 	});
 
-	await t.test("2.2 Supervised Mode (balanced - Recommended Default): Auto-executes read, guards destructive", async () => {
+	await t.test("2.2 Supervised Mode (balanced - Recommended Default): Auto-executes read and reversible draft, guards extraction and cancellation", async () => {
 		const events: string[] = [];
 		const dispatcher = new ToolDispatcher(
 			baseContext,
@@ -175,11 +175,45 @@ test("2. Tri-Environment Trust Levels: Cautious, Supervised & Autonomous Gates",
 		const readRes = await dispatcher.dispatchToolCall(searchCall);
 		assert.equal(readRes.isConfirmationRequired, false);
 
-		// Destructive tool triggers 2-Phase Confirmation Guard
-		const writeRes = await dispatcher.dispatchToolCall(toothCall);
-		assert.equal(writeRes.isConfirmationRequired, true);
+		// Reversible tooth status draft (caries) is allowed in balanced mode (e7332388e5, AI_ASSISTANT_RULES.md §I.4)
+		const draftWriteRes = await dispatcher.dispatchToolCall(toothCall);
+		assert.equal(draftWriteRes.isConfirmationRequired, false);
+
+		// Irreversible tooth extraction MUST still trigger 2-Phase Confirmation Guard in balanced mode
+		const extractionCall: AgentRouterToolCall = {
+			id: "call-tooth-extract-1",
+			type: "function",
+			function: {
+				name: "update_tooth_status",
+				arguments: JSON.stringify({
+					toothNumber: 36,
+					state: "extracted",
+				}),
+			},
+		};
+		const extractRes = await dispatcher.dispatchToolCall(extractionCall);
+		assert.equal(extractRes.isConfirmationRequired, true);
 		assert.equal(
-			(writeRes.result as { status?: string })?.status,
+			(extractRes.result as { status?: string })?.status,
+			"confirmation_required",
+		);
+
+		// Appointment cancellation MUST still trigger 2-Phase Confirmation Guard in balanced mode
+		const cancelCall: AgentRouterToolCall = {
+			id: "call-appt-cancel-1",
+			type: "function",
+			function: {
+				name: "update_appointment_status_or_reschedule",
+				arguments: JSON.stringify({
+					appointmentId: TEST_PATIENT_ID,
+					status: "cancelled",
+				}),
+			},
+		};
+		const cancelRes = await dispatcher.dispatchToolCall(cancelCall);
+		assert.equal(cancelRes.isConfirmationRequired, true);
+		assert.equal(
+			(cancelRes.result as { status?: string })?.status,
 			"confirmation_required",
 		);
 		assert.ok(events.includes("confirmation_required"));

@@ -87,13 +87,10 @@ export const omnichannelAppointmentContextSchema = z.object({
 	appointmentDateFormatted: z.string().optional(), // "29 августа 2026"
 	appointmentTimeFormatted: z.string().optional(), // "14:30"
 	clinicName: z.string().default(""),
-	clinicAddress: z.string().default("г. Москва, ул. Арбат, д. 24, стр. 1"),
+	clinicAddress: z.string().default(""),
 	clinicFloorOffice: z.string().optional(), // "2 этаж, каб. 4"
 	clinicPhone: z.string().default(""),
-	clinicCoordinates: clinicCoordinatesSchema.default({
-		latitude: 55.751244,
-		longitude: 37.618423,
-	}),
+	clinicCoordinates: clinicCoordinatesSchema.optional().nullable().default(null),
 	yandexMapsUrl: z.string().optional(),
 	twoGisUrl: z.string().optional(),
 	parkingDirections: z.string().optional(),

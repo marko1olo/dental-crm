@@ -45,7 +45,7 @@ export function extractFirstNameRu(fullName: string): string {
 /**
  * Builds standard maps URL links for clinic coordinates if not explicitly provided.
  */
-export function buildClinicMapLinks(coordinates?: ClinicCoordinates): {
+export function buildClinicMapLinks(coordinates?: ClinicCoordinates | null): {
 	yandexMapsUrl: string;
 	twoGisUrl: string;
 } {
@@ -173,32 +173,33 @@ export function buildAppointmentReminder24h(
 	};
 
 	// Telegram Bot API Inline Keyboard Payload
+	const clinicAddress = context.clinicAddress.trim();
 	const telegramPayload: TelegramSendMessagePayload = {
 		chat_id: context.telegramChatId || context.patientPhone,
 		text:
-			`🦷 <b>Напоминание о визите к стоматологу</b>\n\n` +
+			`<b>Напоминание о визите к стоматологу</b>\n\n` +
 			`Здравствуйте, <b>${firstName}</b>!\n` +
-			`Ждем вас завтра, <b>${dateFormatted} в ${timeFormatted}</b>\n` +
-			`👨‍⚕️ <b>Врач:</b> ${context.doctorFullName} (${context.doctorSpecialty})\n` +
-			(clinicName ? `🏥 <b>Клиника:</b> ${clinicName}\n` : "") +
-			`📍 <b>Адрес:</b> ${context.clinicAddress}\n\n` +
-			`Пожалуйста, подтвердите ваш визит:`,
+			`Ждём вас завтра, <b>${dateFormatted} в ${timeFormatted}</b>\n` +
+			`<b>Врач:</b> ${context.doctorFullName} (${context.doctorSpecialty})\n` +
+			(clinicName ? `<b>Клиника:</b> ${clinicName}\n` : "") +
+			(clinicAddress ? `<b>Адрес:</b> ${clinicAddress}\n` : "") +
+			`\nПожалуйста, подтвердите ваш визит:`,
 		parse_mode: "HTML",
 		reply_markup: {
 			inline_keyboard: [
 				[
 					{
-						text: "✅ Подтверждаю визит",
+						text: "Подтверждаю визит",
 						callback_data: `appt:confirm:${appointmentId}`,
 					},
 					{
-						text: "🔄 Перенести прием",
+						text: "Перенести приём",
 						callback_data: `appt:reschedule:${appointmentId}`,
 					},
 				],
 				[
 					{
-						text: "❌ Отменить запись",
+						text: "Отменить запись",
 						callback_data: `appt:cancel:${appointmentId}`,
 					},
 				],
@@ -252,22 +253,28 @@ export function buildAppointmentReminder2h(
 		? { timeFormatted: context.appointmentTimeFormatted }
 		: formatAppointmentDateTimeRu(context.appointmentDateTime);
 
-	const defaultMaps = buildClinicMapLinks(context.clinicCoordinates);
-	const yandexUrl = context.yandexMapsUrl || defaultMaps.yandexMapsUrl;
-	const twoGisUrl = context.twoGisUrl || defaultMaps.twoGisUrl;
+	const defaultMaps = context.clinicCoordinates ? buildClinicMapLinks(context.clinicCoordinates) : null;
+	const yandexUrl = context.yandexMapsUrl || defaultMaps?.yandexMapsUrl || "";
+	const twoGisUrl = context.twoGisUrl || defaultMaps?.twoGisUrl || "";
+	const clinicAddress = context.clinicAddress.trim();
 	const floorInfo = context.clinicFloorOffice ? `, ${context.clinicFloorOffice}` : "";
-	const parkingInfo = context.parkingDirections || "У клиники доступна парковка для пациентов.";
+	const parkingInfo = context.parkingDirections?.trim() || "";
+	const clinicPhone = context.clinicPhone.trim();
 
 	const clinicName = context.clinicName.trim();
-	const bodyText =
-		`Здравствуйте, ${firstName}!\n` +
-		`Ждем вас сегодня в ${timeFormatted} ${clinicName ? `в клинике ${clinicName}` : "в нашей клинике"}.\n\n` +
-		`📍 Адрес: ${context.clinicAddress}${floorInfo}\n` +
-		`🚗 Схема проезда и парковка: ${parkingInfo}\n` +
-		`🗺️ Яндекс.Карты: ${yandexUrl}\n` +
-		`🗺️ 2ГИС: ${twoGisUrl}\n` +
-		`📞 Телефон для связи: ${context.clinicPhone}\n\n` +
-		`Если вы опаздываете или не можете найти вход, пожалуйста, позвоните нам. До скорой встречи!`;
+	const bodyLines = [
+		`Здравствуйте, ${firstName}!`,
+		`Ждём вас сегодня в ${timeFormatted} ${clinicName ? `в клинике ${clinicName}` : "в нашей клинике"}.`,
+		"",
+		...(clinicAddress ? [`Адрес: ${clinicAddress}${floorInfo}`] : []),
+		...(parkingInfo ? [`Схема проезда и парковка: ${parkingInfo}`] : []),
+		...(yandexUrl ? [`Яндекс.Карты: ${yandexUrl}`] : []),
+		...(twoGisUrl ? [`2ГИС: ${twoGisUrl}`] : []),
+		...(clinicPhone ? [`Телефон для связи: ${clinicPhone}`] : []),
+		"",
+		"Если вы опаздываете или не можете найти вход, пожалуйста, позвоните нам. До скорой встречи!",
+	];
+	const bodyText = bodyLines.join("\n");
 
 	const appointmentId = context.appointmentId;
 
@@ -281,13 +288,13 @@ export function buildAppointmentReminder2h(
 			type: "button",
 			header: {
 				type: "text",
-				text: clinicName ? `📍 Как добраться в ${clinicName}` : "📍 Как добраться",
+				text: clinicName ? `Как добраться в ${clinicName}` : "Как добраться",
 			},
 			body: {
 				text: bodyText,
 			},
 			footer: {
-				text: "Ждем вас на приеме",
+				text: "Ждём вас на приёме",
 			},
 			action: {
 				buttons: [
@@ -311,33 +318,40 @@ export function buildAppointmentReminder2h(
 	};
 
 	// Telegram Payload with Map Buttons
+	const mapButtonRow = [
+		...(yandexUrl ? [{ text: "Открыть Яндекс.Карты", url: yandexUrl }] : []),
+		...(twoGisUrl ? [{ text: "Открыть 2ГИС", url: twoGisUrl }] : []),
+	];
 	const telegramPayload: TelegramSendMessagePayload = {
 		chat_id: context.telegramChatId || context.patientPhone,
 		text:
-			`📍 <b>Скоро прием в клинике${clinicName ? ` ${clinicName}` : ""}</b>\n\n` +
-			`Здравствуйте, <b>${firstName}</b>! Ждем вас сегодня в <b>${timeFormatted}</b>.\n\n` +
-			`🏥 <b>Адрес:</b> ${context.clinicAddress}${floorInfo}\n` +
-			`🚗 <b>Парковка:</b> ${parkingInfo}\n` +
-			`📞 <b>Телефон клиники:</b> ${context.clinicPhone}\n\n` +
-			`<i>Если вы задерживаетесь, пожалуйста, предупредите нас кнопкой ниже.</i>`,
+			`<b>Скоро приём в клинике${clinicName ? ` ${clinicName}` : ""}</b>\n\n` +
+			`Здравствуйте, <b>${firstName}</b>! Ждём вас сегодня в <b>${timeFormatted}</b>.\n\n` +
+			(clinicAddress ? `<b>Адрес:</b> ${clinicAddress}${floorInfo}\n` : "") +
+			(parkingInfo ? `<b>Парковка:</b> ${parkingInfo}\n` : "") +
+			(clinicPhone ? `<b>Телефон клиники:</b> ${clinicPhone}\n` : "") +
+			`\n<i>Если вы задерживаетесь, пожалуйста, предупредите нас кнопкой ниже.</i>`,
 		parse_mode: "HTML",
 		reply_markup: {
 			inline_keyboard: [
+				...(mapButtonRow.length > 0 ? [mapButtonRow] : []),
 				[
-					{ text: "🗺️ Открыть Яндекс.Карты", url: yandexUrl },
-					{ text: "🗺️ Открыть 2ГИС", url: twoGisUrl },
-				],
-				[
-					{ text: "🚗 Я уже в пути", callback_data: `appt:on_the_way:${appointmentId}` },
-					{ text: "⏳ Опаздываю на 10 минут", callback_data: `appt:late_10m:${appointmentId}` },
+					{ text: "Я уже в пути", callback_data: `appt:on_the_way:${appointmentId}` },
+					{ text: "Опаздываю на 10 минут", callback_data: `appt:late_10m:${appointmentId}` },
 				],
 			],
 		},
 	};
 
+	const smsParts = [
+		`${clinicName ? `${clinicName}: ` : ""}Ждём вас сегодня в ${timeFormatted}.`,
+		...(clinicAddress ? [`Адрес: ${clinicAddress}.`] : []),
+		...(yandexUrl ? [`Карты: ${yandexUrl}.`] : []),
+		...(clinicPhone ? [`Тел: ${clinicPhone}`] : []),
+	];
 	const smsPayload: SmsDispatchPayload = {
 		to: context.patientPhone,
-		text: `${clinicName ? `${clinicName}: ` : ""}Ждем вас сегодня в ${timeFormatted}. Адрес: ${context.clinicAddress}. Карты: ${yandexUrl}. Тел: ${context.clinicPhone}`,
+		text: smsParts.join(" "),
 	};
 
 	const provider: OmnichannelProvider =
@@ -382,10 +396,10 @@ export function buildBirthdayGreeting(
 	const clinicName = context.clinicName.trim();
 	const bodyText =
 		`Здравствуйте, ${firstName}!\n` +
-		`${clinicName ? `Команда клиники ${clinicName}` : "Наша команда"} от всей души поздравляет вас с днем рождения! 🎂🎉\n\n` +
+		`${clinicName ? `Команда клиники ${clinicName}` : "Наша команда"} от всей души поздравляет вас с днём рождения!\n\n` +
 		`Желаем вам крепкого здоровья, сияющей улыбки и отличного настроения! ` +
 		`В честь праздника дарим вам бонус ${bonus} ₽ (промокод: ${promoCode}) на любые стоматологические процедуры или комплексную профгигиену.\n\n` +
-		`Подарок действует в течение ${validDays} дней. Будем рады видеть вас на приеме!`;
+		`Подарок действует в течение ${validDays} дней. Будем рады видеть вас на приёме!`;
 
 	const appointmentId = context.appointmentId;
 
@@ -412,7 +426,7 @@ export function buildBirthdayGreeting(
 						type: "reply",
 						reply: {
 							id: `btn_bday_book_${appointmentId}`,
-							title: "Записаться на прием",
+							title: "Записаться на приём",
 						},
 					},
 					{
@@ -430,22 +444,22 @@ export function buildBirthdayGreeting(
 	const telegramPayload: TelegramSendMessagePayload = {
 		chat_id: context.telegramChatId || context.patientPhone,
 		text:
-			`🎂 <b>Поздравляем с днем рождения!</b>\n\n` +
+			`<b>Поздравляем с днём рождения!</b>\n\n` +
 			`Здравствуйте, <b>${firstName}</b>!\n` +
 			`${clinicName ? `Команда стоматологической клиники <b>${clinicName}</b>` : "Команда нашей клиники"} желает вам крепкого здоровья, радости и прекрасной улыбки!\n\n` +
-			`🎁 <b>Ваш праздничный подарок:</b> сертификат на <b>${bonus} ₽</b> (промокод: <code>${promoCode}</code>).\n` +
-			`⏳ Сертификат действителен ${validDays} дней.\n\n` +
-			`Ждем вас в гости!`,
+			`<b>Ваш праздничный подарок:</b> сертификат на <b>${bonus} ₽</b> (промокод: <code>${promoCode}</code>).\n` +
+			`Сертификат действителен ${validDays} дней.\n\n` +
+			`Ждём вас в гости!`,
 		parse_mode: "HTML",
 		reply_markup: {
 			inline_keyboard: [
 				[
 					{
-						text: "🎁 Записаться на прием",
+						text: "Записаться на приём",
 						callback_data: `appt:bday_book:${appointmentId}`,
 					},
 					{
-						text: "📞 Связаться с клиникой",
+						text: "Связаться с клиникой",
 						callback_data: `appt:bday_call:${appointmentId}`,
 					},
 				],
@@ -545,21 +559,21 @@ export function buildHygieneRecall6m(
 	const telegramPayload: TelegramSendMessagePayload = {
 		chat_id: context.telegramChatId || context.patientPhone,
 		text:
-			`🦷 <b>Плановый профилактический осмотр и профгигиена</b>\n\n` +
+			`<b>Плановый профилактический осмотр и профгигиена</b>\n\n` +
 			`Здравствуйте, <b>${firstName}</b>!\n` +
-			`Прошло ${months} месяцев с вашего предыдущего приема у доктора ${doctor}.\n\n` +
-			`✨ <i>Регулярная гигиена раз в полгода — лучший способ сохранить улыбку здоровой и избежать сложного лечения.</i>\n\n` +
-			`Подберем удобное время?`,
+			`Прошло ${months} месяцев с вашего предыдущего приёма у доктора ${doctor}.\n\n` +
+			`<i>Регулярная гигиена раз в полгода — лучший способ сохранить улыбку здоровой и избежать сложного лечения.</i>\n\n` +
+			`Подберём удобное время?`,
 		parse_mode: "HTML",
 		reply_markup: {
 			inline_keyboard: [
 				[
 					{
-						text: "✨ Записаться на гигиену",
+						text: "Записаться на гигиену",
 						callback_data: `appt:hygiene_book:${appointmentId}`,
 					},
 					{
-						text: "⏳ Напомнить через 2 недели",
+						text: "Напомнить через 2 недели",
 						callback_data: `appt:hygiene_snooze:${appointmentId}`,
 					},
 				],
@@ -641,8 +655,8 @@ export function findAvailableOmnichannelSlots(
 			messageText: "К сожалению, на выбранное время нет свободных окон. Хотите посмотреть другие дни или связаться с администратором?",
 			suggestedButtons: [
 				[
-					{ text: "📅 Ближайшие свободные окна", callbackData: "slot:nearest" },
-					{ text: "📞 Позвать администратора", callbackData: "handover:request" },
+					{ text: "Ближайшие свободные окна", callbackData: "slot:nearest" },
+					{ text: "Позвать администратора", callbackData: "handover:request" },
 				],
 			],
 		};
@@ -650,14 +664,14 @@ export function findAvailableOmnichannelSlots(
 
 	const buttonRows: BotKeyboardButton[][] = matches.map((slot) => [
 		{
-			text: `🕒 ${slot.dateFormatted} в ${slot.timeFormatted} (${slot.doctorName})`,
+			text: `${slot.dateFormatted} в ${slot.timeFormatted} (${slot.doctorName})`,
 			callbackData: `book:slot:${slot.slotId}`,
 		},
 	]);
 
 	buttonRows.push([
-		{ text: "🔄 Другое время", callbackData: "slot:more" },
-		{ text: "📞 Позвать администратора", callbackData: "handover:request" },
+		{ text: "Другое время", callbackData: "slot:more" },
+		{ text: "Позвать администратора", callbackData: "handover:request" },
 	]);
 
 	const lines = [

@@ -773,11 +773,15 @@ export function generateSbpPaymentQrModel(params: {
 	const expiresAtIso = new Date(Date.now() + ttl * 60 * 1000).toISOString();
 
 	const recipientLegalName = params.clinicLegalName?.trim() || "";
-	const recipientInn = params.clinicInn || "";
-	const recipientAccount = params.clinicAccount || (params.strictProductionMode ? "" : "40702810938000123456");
-	const bankBic = params.bankBic || (params.strictProductionMode ? "" : "044525225");
+	const recipientInn = params.clinicInn?.trim() || "";
+	const recipientAccount = params.clinicAccount?.trim() || "";
+	const bankBic = params.bankBic?.trim() || "";
 	const bankMemberId = params.bankMemberId?.trim() || "100000000111";
-	const paymentPurpose = params.purpose || `Оплата стоматологических услуг по заказу №${orderId} (ИНН ${recipientInn})`;
+	const paymentPurpose =
+		params.purpose ||
+		(recipientInn
+			? `Оплата стоматологических услуг по заказу №${orderId} (ИНН ${recipientInn})`
+			: `Оплата стоматологических услуг по заказу №${orderId}`);
 
 	let nspkUrl: string;
 	let crc16Hex: string;

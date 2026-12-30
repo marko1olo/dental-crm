@@ -61,9 +61,12 @@ export function generateAccountantExecutiveSummary(pkg: OneCCommerceMlPackage): 
 
 	const tenderSum = (t: string) => formatKopToRubLocale(pkg.retailSalesDocument.payments.filter((p) => p.tenderType === t).reduce((s, p) => s + p.amountKopecks, 0));
 
+	const clinicHeaderName = pkg.clinic.fullName.trim() || pkg.clinic.name.trim() || "—";
+	const clinicInn = pkg.clinic.inn.trim() || "—";
+
 	return `================================================================================
 ПАКЕТ ВЫГРУЗКИ В 1С:ПРЕДПРИЯТИЕ 8.3 (CommerceML 2.09)
-Организация: ${pkg.clinic.fullName} (ИНН: ${pkg.clinic.inn}, КПП: ${pkg.clinic.kpp || "—"})
+Организация: ${clinicHeaderName} (ИНН: ${clinicInn}, КПП: ${pkg.clinic.kpp || "—"})
 Период: ${pkg.exportPeriodStartIso} — ${pkg.exportPeriodEndIso}
 Дата и время формирования: ${pkg.generatedAtIso}
 Контрольный хэш пакета (SHA-256): ${computeCommerceMlSha256(pkg)}

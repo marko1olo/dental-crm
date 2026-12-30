@@ -150,17 +150,17 @@ export function buildTelegramNpsSurveyPayload(contextInput: NpsSurveyContext) {
 		reply_markup: {
 			inline_keyboard: [
 				[
-					{ text: "1 😡", callback_data: `nps:rate:${visitId}:1` },
-					{ text: "2 😠", callback_data: `nps:rate:${visitId}:2` },
-					{ text: "3 🙁", callback_data: `nps:rate:${visitId}:3` },
-					{ text: "4 😐", callback_data: `nps:rate:${visitId}:4` },
-					{ text: "5 😐", callback_data: `nps:rate:${visitId}:5` },
+					{ text: "1", callback_data: `nps:rate:${visitId}:1` },
+					{ text: "2", callback_data: `nps:rate:${visitId}:2` },
+					{ text: "3", callback_data: `nps:rate:${visitId}:3` },
+					{ text: "4", callback_data: `nps:rate:${visitId}:4` },
+					{ text: "5", callback_data: `nps:rate:${visitId}:5` },
 				],
 				[
-					{ text: "6 😐", callback_data: `nps:rate:${visitId}:6` },
-					{ text: "7 🙂", callback_data: `nps:rate:${visitId}:7` },
-					{ text: "8 😊", callback_data: `nps:rate:${visitId}:8` },
-					{ text: "9 😃", callback_data: `nps:rate:${visitId}:9` },
+					{ text: "6", callback_data: `nps:rate:${visitId}:6` },
+					{ text: "7", callback_data: `nps:rate:${visitId}:7` },
+					{ text: "8", callback_data: `nps:rate:${visitId}:8` },
+					{ text: "9", callback_data: `nps:rate:${visitId}:9` },
 					{ text: "10", callback_data: `nps:rate:${visitId}:10` },
 				],
 			],
@@ -208,21 +208,21 @@ export function buildWhatsappNpsSurveyPayload(contextInput: NpsSurveyContext) {
 						type: "reply" as const,
 						reply: {
 							id: `nps_${visitId}_10`,
-							title: "10 — Отлично! 🌟",
+							title: "10 — Отлично",
 						},
 					},
 					{
 						type: "reply" as const,
 						reply: {
 							id: `nps_${visitId}_8`,
-							title: "8 — Хорошо 😊",
+							title: "8 — Хорошо",
 						},
 					},
 					{
 						type: "reply" as const,
 						reply: {
 							id: `nps_${visitId}_5`,
-							title: "1-6 — Есть замечания 🙁",
+							title: "1–6 — Есть замечания",
 						},
 					},
 				],
@@ -426,12 +426,12 @@ export function createNpsDetractorAlert(params: {
 
 	const telegramAlertText =
 		`<b>ТРЕВОГА NPS: НЕГАТИВНЫЙ ОТЗЫВ (${score}/10)</b>\n\n` +
-		`👤 <b>Пациент:</b> ${escapeHtml(patientFullName)}\n` +
-		`📞 <b>Телефон:</b> ${phoneLineHtml}\n` +
-		`👨‍⚕️ <b>Лечащий врач:</b> ${escapeHtml(doctorFullName)} (${escapeHtml(doctorSpecialty)})\n` +
-		`💬 <b>Отзыв:</b> «<i>${escapeHtml(commentText)}</i>»\n\n` +
-		`⏱️ <b>SLA реагирования:</b> <b>${slaMinutes} минут</b> (до <b>${escapeHtml(deadlineFormatted)}</b>)\n` +
-		`🎯 <b>Целевые роли:</b> Главный врач, Управляющий клиники\n\n` +
+		`<b>Пациент:</b> ${escapeHtml(patientFullName)}\n` +
+		`<b>Телефон:</b> ${phoneLineHtml}\n` +
+		`<b>Лечащий врач:</b> ${escapeHtml(doctorFullName)} (${escapeHtml(doctorSpecialty)})\n` +
+		`<b>Отзыв:</b> «<i>${escapeHtml(commentText)}</i>»\n\n` +
+		`<b>SLA реагирования:</b> <b>${slaMinutes} минут</b> (до <b>${escapeHtml(deadlineFormatted)}</b>)\n` +
+		`<b>Целевые роли:</b> Главный врач, Управляющий клиники\n\n` +
 		`<i>Задача автоматически создана в CRM. Пожалуйста, оперативно свяжитесь с пациентом.</i>`;
 
 	return {

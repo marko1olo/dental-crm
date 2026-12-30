@@ -125,7 +125,7 @@ describe("Clinic LAN Zero-Conf Mesh: Version & Schema Compatibility", () => {
 		assert.ok(result.warningBadge);
 		assert.equal(result.warningBadge?.code, "INCOMPATIBLE_SCHEMA");
 		assert.equal(result.warningBadge?.level, "warning");
-		assert.match(result.warningBadge?.message || "", /повреждения базы данных/i);
+		assert.match(result.warningBadge?.message || "", /не повредить данные/i);
 	});
 
 	test("isolates distinct clinics and rejects syncing across tenants", () => {
