@@ -12,11 +12,16 @@
 
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
-import Fastify, { type FastifyInstance } from "fastify";
+import type { FastifyInstance } from "fastify";
 import { eq, and, sql } from "drizzle-orm";
-import { dbRaw } from "../../db/client.js";
 import { withTenantWriteCtx } from "../../db/rls.js";
+import {
+	fixtureUuid,
+	purgeFixtureOrganizations,
+	withFixtureTenant,
+} from "../support/fixtureOrganizations.js";
 import { withTxLocalRlsTesterRole } from "../support/rlsTesterRole.js";
+import { createTenantTestApp } from "../support/tenantTestApp.js";
 import {
 	appointments,
 	organizations,
@@ -26,63 +31,54 @@ import {
 	visits,
 } from "../../db/schema.js";
 import { registerPatientRecordsRoutes } from "../../routes/patients/patientRecordsRoutes.js";
-import {
-	authTokenSecret,
-	resetAuthSecretCacheForTests,
-} from "../../security/authSecret.js";
+import { resetAuthSecretCacheForTests } from "../../security/authSecret.js";
 import {
 	CLINIC_TOKEN_HEADER,
 	STAFF_TOKEN_HEADER,
+	invalidateStaffSessionCache,
 } from "../../security/identity.js";
+import { issueStaffSession } from "../../security/staffSessionService.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 
-const ORG_A = "b1110000-0000-4000-8000-000000000001";
-const ORG_B = "b1110000-0000-4000-8000-000000000002";
+const FIXTURE_NS = "batch111PatientRecordsDoctorJoinAndAdminLabel6G";
+const ORG_A = fixtureUuid(FIXTURE_NS, 1);
+const ORG_B = fixtureUuid(FIXTURE_NS, 2);
 
-const USER_A_DOC_1 = "b1110000-0000-4000-8000-000000000011";
-const USER_A_DOC_2 = "b1110000-0000-4000-8000-000000000012";
-const USER_A_BLANK = "b1110000-0000-4000-8000-000000000013";
-const USER_B_DOC = "b1110000-0000-4000-8000-000000000021";
+const USER_A_DOC_1 = fixtureUuid(FIXTURE_NS, 11);
+const USER_A_DOC_2 = fixtureUuid(FIXTURE_NS, 12);
+const USER_A_BLANK = fixtureUuid(FIXTURE_NS, 13);
+const USER_B_DOC = fixtureUuid(FIXTURE_NS, 21);
 
-const PATIENT_A = "b1110000-0000-4000-8000-000000000031";
-const PATIENT_B = "b1110000-0000-4000-8000-000000000032";
+const PATIENT_A = fixtureUuid(FIXTURE_NS, 31);
+const PATIENT_B = fixtureUuid(FIXTURE_NS, 32);
 
-const APPT_A_DOC_1 = "b1110000-0000-4000-8000-000000000041";
-const APPT_A_BLANK = "b1110000-0000-4000-8000-000000000042";
-const APPT_A_FOREIGN = "b1110000-0000-4000-8000-000000000043";
+const APPT_A_DOC_1 = fixtureUuid(FIXTURE_NS, 41);
+const APPT_A_BLANK = fixtureUuid(FIXTURE_NS, 42);
+const APPT_A_FOREIGN = fixtureUuid(FIXTURE_NS, 43);
 
-const VISIT_A_WITH_DOC = "b1110000-0000-4000-8000-000000000051";
-const VISIT_A_NO_APPT = "b1110000-0000-4000-8000-000000000052";
-const VISIT_A_BLANK_DOC = "b1110000-0000-4000-8000-000000000053";
-const VISIT_A_FOREIGN_DOC = "b1110000-0000-4000-8000-000000000054";
-const VISIT_B = "b1110000-0000-4000-8000-000000000055";
+const VISIT_A_WITH_DOC = fixtureUuid(FIXTURE_NS, 51);
+const VISIT_A_NO_APPT = fixtureUuid(FIXTURE_NS, 52);
+const VISIT_A_BLANK_DOC = fixtureUuid(FIXTURE_NS, 53);
+const VISIT_A_FOREIGN_DOC = fixtureUuid(FIXTURE_NS, 54);
+const VISIT_B = fixtureUuid(FIXTURE_NS, 55);
 
-const DIARY_DOC_PRIORITY = "b1110000-0000-4000-8000-000000000061";
-const DIARY_LOCKED_FALLBACK = "b1110000-0000-4000-8000-000000000062";
-const DIARY_AUTHOR_FALLBACK = "b1110000-0000-4000-8000-000000000063";
-const DIARY_DRAFT_AUTHOR_FALLBACK = "b1110000-0000-4000-8000-000000000064";
-const DIARY_FOREIGN_NO_MISATTR = "b1110000-0000-4000-8000-000000000065";
-const DIARY_NO_DOC = "b1110000-0000-4000-8000-000000000066";
+const DIARY_DOC_PRIORITY = fixtureUuid(FIXTURE_NS, 61);
+const DIARY_LOCKED_FALLBACK = fixtureUuid(FIXTURE_NS, 62);
+const DIARY_AUTHOR_FALLBACK = fixtureUuid(FIXTURE_NS, 63);
+const DIARY_DRAFT_AUTHOR_FALLBACK = fixtureUuid(FIXTURE_NS, 64);
+const DIARY_FOREIGN_NO_MISATTR = fixtureUuid(FIXTURE_NS, 65);
+const DIARY_NO_DOC = fixtureUuid(FIXTURE_NS, 66);
 
 const TEST_SECRET = "batch111-patient-records-secret-32".padEnd(48, "z");
 
-function makeHeaders(orgId: string, userId: string, role = "doctor"): Record<string, string> {
-	const secret = authTokenSecret();
-	return {
-		[CLINIC_TOKEN_HEADER]: signToken({ organizationId: orgId }, secret, 3600),
-		[STAFF_TOKEN_HEADER]: signToken(
-			{
-				organizationId: orgId,
-				userId,
-				role,
-				type: "staff",
-				isMedicalWorker: true,
-				canSignMedicalRecords: true,
-			},
-			secret,
-			3600,
-		),
-	};
+function restoreEnv(saved: Record<string, string | undefined>): void {
+	for (const [key, value] of Object.entries(saved)) {
+		if (value === undefined) {
+			Reflect.deleteProperty(process.env, key);
+		} else {
+			process.env[key] = value;
+		}
+	}
 }
 
 interface RecordsPayload {
@@ -93,17 +89,31 @@ interface RecordsPayload {
 }
 
 describe("Batch111 — GET /api/patients/:patientId/records doctorName join & FORCE RLS (6G)", () => {
-	const originalEnv = { ...process.env };
+	const savedEnv = {
+		NODE_ENV: process.env.NODE_ENV,
+		AUTH_TOKEN_SECRET: process.env.AUTH_TOKEN_SECRET,
+		DENTE_DEV_ALLOW_HEADER_ORG: process.env.DENTE_DEV_ALLOW_HEADER_ORG,
+		DENTE_CLINICAL_ALLOW_UNGUARDED_READS:
+			process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS,
+		DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS:
+			process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS,
+		DENTE_CLINICAL_ADMIN_SECRET: process.env.DENTE_CLINICAL_ADMIN_SECRET,
+	};
 	let app: FastifyInstance;
+	let headersOrgA: Record<string, string> = {};
+	let headersOrgB: Record<string, string> = {};
 
 	before(async () => {
-		process.env.NODE_ENV = "development";
+		process.env.NODE_ENV = "test";
 		process.env.AUTH_TOKEN_SECRET = TEST_SECRET;
-		delete process.env.DENTE_DEV_ALLOW_HEADER_ORG;
-		delete process.env.DENTE_CLINICAL_ADMIN_SECRET;
+		process.env.DENTE_DEV_ALLOW_HEADER_ORG = "0";
+		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS = "0";
+		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS = "0";
+		Reflect.deleteProperty(process.env, "DENTE_CLINICAL_ADMIN_SECRET");
 		resetAuthSecretCacheForTests();
 
-		// Clean any leftovers from an interrupted prior run
+		// Clean any leftovers from an interrupted prior run (audit-referenced orgs stay safely intact)
+		await purgeFixtureOrganizations([ORG_A, ORG_B]);
 		await withTenantWriteCtx(ORG_A, async (tx) => {
 			await tx.delete(visitDiaries).where(eq(visitDiaries.organizationId, ORG_A));
 			await tx.delete(visits).where(eq(visits.organizationId, ORG_A));
@@ -113,15 +123,11 @@ describe("Batch111 — GET /api/patients/:patientId/records doctorName join & FO
 			await tx.delete(visits).where(eq(visits.organizationId, ORG_B));
 		});
 
-		await dbRaw
-			.insert(organizations)
-			.values([
-				{ id: ORG_A, name: "Batch111 Clinic A" },
-				{ id: ORG_B, name: "Batch111 Clinic B" },
-			])
-			.onConflictDoNothing();
-
-		await withTenantWriteCtx(ORG_A, async (tx) => {
+		await withFixtureTenant(ORG_A, async (tx) => {
+			await tx
+				.insert(organizations)
+				.values({ id: ORG_A, name: "Batch111 Clinic A" })
+				.onConflictDoNothing();
 			await tx.insert(users).values([
 				{
 					id: USER_A_DOC_1,
@@ -165,7 +171,11 @@ describe("Batch111 — GET /api/patients/:patientId/records doctorName join & FO
 			}).onConflictDoNothing();
 		});
 
-		await withTenantWriteCtx(ORG_B, async (tx) => {
+		await withFixtureTenant(ORG_B, async (tx) => {
+			await tx
+				.insert(organizations)
+				.values({ id: ORG_B, name: "Batch111 Clinic B" })
+				.onConflictDoNothing();
 			await tx.insert(users).values({
 				id: USER_B_DOC,
 				organizationId: ORG_B,
@@ -327,34 +337,50 @@ describe("Batch111 — GET /api/patients/:patientId/records doctorName join & FO
 			]).onConflictDoNothing();
 		});
 
-		app = Fastify({ logger: false });
+		const docASession = await issueStaffSession({
+			organizationId: ORG_A,
+			user: {
+				id: USER_A_DOC_1,
+				fullName: "Д-р Орлова М.И.",
+				role: "doctor",
+				isMedicalWorker: true,
+				canSignMedicalRecords: true,
+			},
+		});
+		const docBSession = await issueStaffSession({
+			organizationId: ORG_B,
+			user: {
+				id: USER_B_DOC,
+				fullName: "Чужой Врач Б",
+				role: "doctor",
+				isMedicalWorker: true,
+				canSignMedicalRecords: true,
+			},
+		});
+		headersOrgA = {
+			[CLINIC_TOKEN_HEADER]: signToken({ organizationId: ORG_A }, TEST_SECRET, 3600),
+			[STAFF_TOKEN_HEADER]: docASession.staffToken,
+		};
+		headersOrgB = {
+			[CLINIC_TOKEN_HEADER]: signToken({ organizationId: ORG_B }, TEST_SECRET, 3600),
+			[STAFF_TOKEN_HEADER]: docBSession.staffToken,
+		};
+
+		app = createTenantTestApp();
 		registerPatientRecordsRoutes(app);
 		await app.ready();
 	});
 
 	after(async () => {
+		invalidateStaffSessionCache(USER_A_DOC_1, ORG_A);
+		invalidateStaffSessionCache(USER_B_DOC, ORG_B);
 		if (app) {
 			await app.close();
 		}
-		// audit_events is append-only (FSTEC #21 trigger blocks DELETE), so clean mutable
-		// clinical fixtures and leave synthetic users/organizations when referenced by audit rows.
-		await withTenantWriteCtx(ORG_A, async (tx) => {
-			await tx.delete(visitDiaries).where(eq(visitDiaries.organizationId, ORG_A));
-			await tx.delete(visits).where(eq(visits.organizationId, ORG_A));
-			await tx.delete(appointments).where(eq(appointments.organizationId, ORG_A));
-			await tx.delete(patients).where(eq(patients.organizationId, ORG_A));
-		});
-		await withTenantWriteCtx(ORG_B, async (tx) => {
-			await tx.delete(visits).where(eq(visits.organizationId, ORG_B));
-			await tx.delete(patients).where(eq(patients.organizationId, ORG_B));
-		});
-
-		for (const key of Object.keys(process.env)) {
-			if (!(key in originalEnv)) {
-				delete process.env[key];
-			}
-		}
-		Object.assign(process.env, originalEnv);
+		// audit_events is append-only (FSTEC #21 trigger blocks DELETE); purgeFixtureOrganizations
+		// removes all mutable fixtures and leaves org/users safely intact when referenced by audit rows.
+		await purgeFixtureOrganizations([ORG_A, ORG_B]);
+		restoreEnv(savedEnv);
 		resetAuthSecretCacheForTests();
 	});
 
@@ -404,13 +430,33 @@ describe("Batch111 — GET /api/patients/:patientId/records doctorName join & FO
 				assert.equal(ownUserRows.length, 1);
 			},
 		);
+
+		await withTxLocalRlsTesterRole(
+			{
+				tenantId: ORG_B,
+				selectTables: ["visits", "visit_diaries", "patients"],
+			},
+			async (tx) => {
+				const leakedDiaries = await tx
+					.select({ id: visitDiaries.id })
+					.from(visitDiaries)
+					.where(eq(visitDiaries.id, DIARY_DOC_PRIORITY));
+				assert.equal(leakedDiaries.length, 0);
+
+				const leakedPatients = await tx
+					.select({ id: patients.id })
+					.from(patients)
+					.where(eq(patients.id, PATIENT_A));
+				assert.equal(leakedPatients.length, 0);
+			},
+		);
 	});
 
 	test("returns trimmed same-org doctorName on visits & diaries, fails closed on foreign org and blank names", async () => {
 		const res = await app.inject({
 			method: "GET",
 			url: `/api/patients/${PATIENT_A}/records`,
-			headers: makeHeaders(ORG_A, USER_A_DOC_1),
+			headers: headersOrgA,
 		});
 
 		assert.equal(res.statusCode, 200, res.body);
@@ -442,15 +488,37 @@ describe("Batch111 — GET /api/patients/:patientId/records doctorName join & FO
 		}
 	});
 
-	test("cross-tenant patient records lookup returns 404 under FORCE RLS", async () => {
+	test("cross-tenant patient records lookup and spoofed x-organization-id return 401/404 under FORCE RLS", async () => {
+		const spoofHeaders = {
+			"x-organization-id": ORG_A,
+			organizationid: ORG_A,
+		};
+
+		const unauthRes = await app.inject({
+			method: "GET",
+			url: `/api/patients/${PATIENT_A}/records`,
+			headers: spoofHeaders,
+		});
+		assert.equal(unauthRes.statusCode, 401, unauthRes.body);
+
 		const res = await app.inject({
 			method: "GET",
 			url: `/api/patients/${PATIENT_B}/records`,
-			headers: makeHeaders(ORG_A, USER_A_DOC_1),
+			headers: headersOrgA,
 		});
 
 		assert.equal(res.statusCode, 404);
 		assert.equal(res.body.includes("Чужой Пациент Б"), false);
 		assert.equal(res.body.includes("Чужой Врач Б"), false);
+
+		const spoofedForeign = await app.inject({
+			method: "GET",
+			url: `/api/patients/${PATIENT_A}/records`,
+			headers: { ...headersOrgB, ...spoofHeaders },
+		});
+		assert.equal(spoofedForeign.statusCode, 404, spoofedForeign.body);
+		assert.equal(spoofedForeign.body.includes("Тестовый Пациент А"), false);
+		assert.equal(spoofedForeign.body.includes("Д-р Орлова М.И."), false);
+		assert.equal(spoofedForeign.body.includes(DIARY_DOC_PRIORITY), false);
 	});
 });

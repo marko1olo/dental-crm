@@ -26,7 +26,7 @@ import { randomUUID } from "node:crypto";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { after, before, describe, test } from "node:test";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import type { ImagingStudy } from "@dental/shared";
 import {
@@ -46,8 +46,10 @@ import {
 	sberPosTransactionHandler,
 	voidSberPosHandler,
 } from "../../routes/payments/sberWebhook/idempotencyHandler.js";
-import { authTokenSecret } from "../../security/authSecret.js";
+import { resetAuthSecretCacheForTests } from "../../security/authSecret.js";
+import { invalidateStaffSessionCache } from "../../security/identity.js";
 import { invalidateRoleMatrixCache } from "../../security/permissions.js";
+import { issueStaffSession } from "../../security/staffSessionService.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 import {
 	fixtureUuid,
@@ -58,6 +60,7 @@ import { withTxLocalRlsTesterRole } from "../support/rlsTesterRole.js";
 import { createTenantTestApp } from "../support/tenantTestApp.js";
 
 const NS = "batch160EgiszSingleRetryAndSberFallback6G";
+const TEST_SECRET = "batch160-egisz-sber-fallback-secret-".padEnd(48, "e");
 
 const ORG_A = fixtureUuid(NS, 1);
 const ORG_B = fixtureUuid(NS, 2);
@@ -172,10 +175,13 @@ describe("Batch160 — EGISZ single-item retry, Sber direct fallback guard & pre
 	let doctorAToken = "";
 	let ownerBToken = "";
 	let clinicAToken = "";
+	let clinicBToken = "";
 	let soloDoctorToken = "";
 	let ownerNoVipnetToken = "";
 
 	const prevEnv = {
+		NODE_ENV: process.env.NODE_ENV,
+		AUTH_TOKEN_SECRET: process.env.AUTH_TOKEN_SECRET,
 		EGISZ_N3_BASE_URL: process.env.EGISZ_N3_BASE_URL,
 		EGISZ_N3_AUTH_GUID: process.env.EGISZ_N3_AUTH_GUID,
 		EGISZ_N3_GUID: process.env.EGISZ_N3_GUID,
@@ -193,9 +199,12 @@ describe("Batch160 — EGISZ single-item retry, Sber direct fallback guard & pre
 	const neighborFrozenUpdatedAt = new Date("2026-12-10T08:15:00.000Z");
 
 	before(async () => {
+		process.env.NODE_ENV = "test";
+		process.env.AUTH_TOKEN_SECRET = TEST_SECRET;
 		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS = "0";
 		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS = "0";
 		process.env.DENTE_DEV_ALLOW_HEADER_ORG = "0";
+		resetAuthSecretCacheForTests();
 		delete process.env.EGISZ_N3_AUTH_GUID;
 		delete process.env.EGISZ_N3_GUID;
 		delete process.env.EGISZ_N3_ID_LPU;
@@ -482,16 +491,34 @@ describe("Batch160 — EGISZ single-item retry, Sber direct fallback guard & pre
 			);
 		});
 
-		const secret = authTokenSecret();
-		ownerAToken = signToken({ organizationId: ORG_A, userId: OWNER_A, role: "owner" }, secret);
-		doctorAToken = signToken({ organizationId: ORG_A, userId: DOCTOR_A, role: "doctor" }, secret);
-		ownerBToken = signToken({ organizationId: ORG_B, userId: OWNER_B, role: "owner" }, secret);
-		clinicAToken = signToken({ organizationId: ORG_A }, secret);
-		soloDoctorToken = signToken({ organizationId: ORG_SOLO, userId: SOLO_DOCTOR, role: "doctor" }, secret);
-		ownerNoVipnetToken = signToken(
-			{ organizationId: ORG_NO_VIPNET, userId: OWNER_NO_VIPNET, role: "owner" },
-			secret,
-		);
+		const ownerASession = await issueStaffSession({
+			organizationId: ORG_A,
+			user: { id: OWNER_A, fullName: "Владелец А", role: "owner" },
+		});
+		const doctorASession = await issueStaffSession({
+			organizationId: ORG_A,
+			user: { id: DOCTOR_A, fullName: "Врач Командный А", role: "doctor" },
+		});
+		const ownerBSession = await issueStaffSession({
+			organizationId: ORG_B,
+			user: { id: OWNER_B, fullName: "Владелец Б", role: "owner" },
+		});
+		const soloDoctorSession = await issueStaffSession({
+			organizationId: ORG_SOLO,
+			user: { id: SOLO_DOCTOR, fullName: "Соло Врач", role: "doctor" },
+		});
+		const ownerNoVipnetSession = await issueStaffSession({
+			organizationId: ORG_NO_VIPNET,
+			user: { id: OWNER_NO_VIPNET, fullName: "Владелец Без Шлюза", role: "owner" },
+		});
+
+		ownerAToken = ownerASession.staffToken;
+		doctorAToken = doctorASession.staffToken;
+		ownerBToken = ownerBSession.staffToken;
+		clinicAToken = signToken({ organizationId: ORG_A }, TEST_SECRET, 3600);
+		clinicBToken = signToken({ organizationId: ORG_B }, TEST_SECRET, 3600);
+		soloDoctorToken = soloDoctorSession.staffToken;
+		ownerNoVipnetToken = ownerNoVipnetSession.staffToken;
 
 		app = createTenantTestApp();
 		registerEgiszOutboxRoutes(app);
@@ -507,27 +534,39 @@ describe("Batch160 — EGISZ single-item retry, Sber direct fallback guard & pre
 	});
 
 	after(async () => {
+		invalidateStaffSessionCache(OWNER_A, ORG_A);
+		invalidateStaffSessionCache(DOCTOR_A, ORG_A);
+		invalidateStaffSessionCache(OWNER_B, ORG_B);
+		invalidateStaffSessionCache(SOLO_DOCTOR, ORG_SOLO);
+		invalidateStaffSessionCache(OWNER_NO_VIPNET, ORG_NO_VIPNET);
 		invalidateRoleMatrixCache();
 		await app?.close();
 		await new Promise<void>((resolve) => mockGatewayServer.close(() => resolve()));
 		await purgeFixtureOrganizations([ORG_A, ORG_B, ORG_SOLO, ORG_NO_VIPNET]);
 		for (const [key, val] of Object.entries(prevEnv)) {
 			if (val === undefined) {
-				delete process.env[key];
+				Reflect.deleteProperty(process.env, key);
 			} else {
 				process.env[key] = val;
 			}
 		}
+		resetAuthSecretCacheForTests();
 	});
 
 	test("1. FORCE RLS isolates egisz_outbox under NOSUPERUSER NOBYPASSRLS role", async () => {
 		const orgBRows = await withTxLocalRlsTesterRole(
 			{ tenantId: ORG_B, selectTables: ["egisz_outbox"] },
-			async (tx) =>
-				tx
+			async (tx) => {
+				const roleCheck = await tx.execute<{ rolsuper: boolean; rolbypassrls: boolean }>(
+					sql`SELECT r.rolsuper, r.rolbypassrls FROM pg_roles r WHERE r.rolname = current_user`,
+				);
+				assert.equal(roleCheck.rows[0]?.rolsuper, false);
+				assert.equal(roleCheck.rows[0]?.rolbypassrls, false);
+				return tx
 					.select({ id: egiszOutbox.id })
 					.from(egiszOutbox)
-					.where(eq(egiszOutbox.id, OUTBOX_TARGET_A)),
+					.where(eq(egiszOutbox.id, OUTBOX_TARGET_A));
+			},
 		);
 		assert.equal(orgBRows.length, 0);
 
@@ -575,12 +614,61 @@ describe("Batch160 — EGISZ single-item retry, Sber direct fallback guard & pre
 			method: "POST",
 			url: `/api/egisz/outbox/${OUTBOX_TARGET_A}/retry`,
 			headers: {
+				"x-dente-clinic-token": clinicBToken,
 				"x-dente-staff-token": ownerBToken,
+				"x-organization-id": ORG_A,
+				organizationid: ORG_A,
 				"idempotency-key": randomUUID(),
 			},
 		});
 		assert.equal(crossTenantRes.statusCode, 404);
 		assert.equal(receivedRemdDocumentIds.length, 0);
+
+		const unauthSpoofRetry = await app.inject({
+			method: "POST",
+			url: `/api/egisz/outbox/${OUTBOX_TARGET_A}/retry`,
+			headers: {
+				"x-organization-id": ORG_A,
+				organizationid: ORG_A,
+				"idempotency-key": randomUUID(),
+			},
+		});
+		assert.equal(unauthSpoofRetry.statusCode, 401);
+
+		const unauthSpoofList = await app.inject({
+			method: "GET",
+			url: "/api/egisz/outbox?limit=50",
+			headers: {
+				"x-organization-id": ORG_A,
+				organizationid: ORG_A,
+			},
+		});
+		assert.equal(unauthSpoofList.statusCode, 401);
+
+		const foreignSpoofList = await app.inject({
+			method: "GET",
+			url: "/api/egisz/outbox?limit=50",
+			headers: {
+				"x-dente-clinic-token": clinicBToken,
+				"x-dente-staff-token": ownerBToken,
+				"x-organization-id": ORG_A,
+				organizationid: ORG_A,
+			},
+		});
+		assert.equal(foreignSpoofList.statusCode, 200, foreignSpoofList.body);
+		assert.equal(foreignSpoofList.body.includes(OUTBOX_TARGET_A), false);
+		assert.equal(foreignSpoofList.body.includes("b160-target-a"), false);
+		assert.equal(foreignSpoofList.body.includes(ORG_A), false);
+
+		const unauthSpoofDirectSber = await app.inject({
+			method: "GET",
+			url: "/__test/direct/sber/status/nonexistent-b160-order",
+			headers: {
+				"x-organization-id": ORG_A,
+				organizationid: ORG_A,
+			},
+		});
+		assert.equal(unauthSpoofDirectSber.statusCode, 401);
 
 		const missingRes = await app.inject({
 			method: "POST",

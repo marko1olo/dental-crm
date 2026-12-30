@@ -15,7 +15,13 @@ import {
 	users,
 } from "../../db/schema.js";
 import { registerCommunicationOutboxRoutes } from "../../routes/communicationsOutbox.js";
-import { authTokenSecret } from "../../security/authSecret.js";
+import { resetAuthSecretCacheForTests } from "../../security/authSecret.js";
+import {
+	CLINIC_TOKEN_HEADER,
+	STAFF_TOKEN_HEADER,
+	invalidateStaffSessionCache,
+} from "../../security/identity.js";
+import { issueStaffSession } from "../../security/staffSessionService.js";
 import {
 	addressableName,
 	buildAppointmentReminderDedupeKey,
@@ -23,7 +29,13 @@ import {
 	shortDoctorName,
 } from "../../services/communications/appointmentReminders.js";
 import { signToken } from "../../utils/cryptoHelper.js";
-import { withFixtureTenant } from "../support/fixtureOrganizations.js";
+import {
+	fixtureUuid,
+	isDatabaseUnavailable,
+	purgeFixtureOrganizations,
+	withFixtureTenant,
+} from "../support/fixtureOrganizations.js";
+import { withTxLocalRlsTesterRole } from "../support/rlsTesterRole.js";
 import { createTenantTestApp } from "../support/tenantTestApp.js";
 
 /**
@@ -37,107 +49,60 @@ import { createTenantTestApp } from "../support/tenantTestApp.js";
  * клиники.
  */
 
-const ORG_ID = "dce70000-0000-4000-8000-000000000101";
-const CLINIC_ID = "dce70000-0000-4000-8000-000000000102";
-const PATIENT_ID = "dce70000-0000-4000-8000-000000000103";
-const DOCTOR_ID = "dce70000-0000-4000-8000-000000000104";
-const APPOINTMENT_ID = "dce70000-0000-4000-8000-000000000105";
-const ADMIN_ID = "dce70000-0000-4000-8000-000000000106";
+const FIXTURE_NS = "appointmentReminders";
+const ORG_ID = fixtureUuid(FIXTURE_NS, 1);
+const ORG_OTHER_ID = fixtureUuid(FIXTURE_NS, 2);
+const CLINIC_ID = fixtureUuid(FIXTURE_NS, 10);
+const PATIENT_ID = fixtureUuid(FIXTURE_NS, 11);
+const DOCTOR_ID = fixtureUuid(FIXTURE_NS, 12);
+const APPOINTMENT_ID = fixtureUuid(FIXTURE_NS, 13);
+const ADMIN_ID = fixtureUuid(FIXTURE_NS, 14);
+const OTHER_OWNER_ID = fixtureUuid(FIXTURE_NS, 20);
+const TEST_SECRET = "appointment-reminders-rls-test-secret-".padEnd(48, "r");
 
-function buildOrgHeaders(): Record<string, string> {
-	const secret = authTokenSecret();
-	const clinicToken = signToken({ organizationId: ORG_ID }, secret);
-	const staffToken = signToken(
-		{
-			organizationId: ORG_ID,
-			userId: ADMIN_ID,
-			role: "administrator",
-			fullName: "Петрова Анна Сергеевна",
-		},
-		secret,
-	);
-	return {
-		"x-organization-id": ORG_ID,
-		"x-dente-clinic-token": clinicToken,
-		"x-dente-staff-token": staffToken,
-		authorization: `Bearer ${staffToken}`,
-	};
-}
+let ORG_HEADERS: Record<string, string> = {};
+let OTHER_ORG_HEADERS: Record<string, string> = {};
 
-let ORG_HEADERS: Record<string, string> = { "x-organization-id": ORG_ID };
-
-function isMissingDatabase(error: unknown): boolean {
-	const message = error instanceof Error ? error.message : String(error);
-	return /ECONNREFUSED|ENOTFOUND|password authentication|does not exist|getaddrinfo|Connection terminated/i.test(
-		message,
-	);
-}
-
-/**
- * Одна и та же уборка ДО засева и после прогона — иначе она не уборка.
- *
- * ЧТО ЛОМАЛОСЬ. Уборка стояла только в `after`. Прогон, оборванный до него,
- * оставлял фикстуру в живой базе, и `onConflictDoNothing` на засеве следующего
- * прогона молча оставлял старые строки вместо своих. Здесь это бьёт по самому
- * смыслу файла: проверка «напоминание встаёт в очередь РОВНО ОДИН РАЗ» считает
- * строки в `communication_outbox`, а `startsAt` приёма отсчитывается от «сейчас»
- * в момент прогона. Остаток от прошлого прогона несёт ЧУЖОЕ время приёма и своё
- * напоминание: приём в окно уже не попадает, зато напоминание в очереди есть —
- * и проверка либо краснеет на верном коде, либо зеленеет на чужом напоминании.
- *
- * Порядок удаления — от зависимых строк к организации.
- */
-async function purgeFixtures(): Promise<void> {
-	/*
-	 * Уборка идёт под тенант-контекстом клиники: под FORCE RLS DELETE без
-	 * `app.current_tenant` не видит ни одной строки и снимает НОЛЬ, ошибкой это
-	 * не считается — приём прошлого прогона со своим временем пережил бы уборку.
-	 */
-	await withFixtureTenant(ORG_ID, async () => {
-		await db
-			.delete(communicationOutbox)
-			.where(eq(communicationOutbox.organizationId, ORG_ID));
-		await db
-			.delete(patientCommunicationConsents)
-			.where(eq(patientCommunicationConsents.organizationId, ORG_ID));
-		await db
-			.delete(appointments)
-			.where(eq(appointments.organizationId, ORG_ID));
-		await db
-			.delete(communicationTemplates)
-			.where(eq(communicationTemplates.organizationId, ORG_ID));
-		await db
-			.delete(communicationSettings)
-			.where(eq(communicationSettings.organizationId, ORG_ID));
-		await db.delete(patients).where(eq(patients.organizationId, ORG_ID));
-		await db.delete(users).where(eq(users.organizationId, ORG_ID));
-		await db.delete(clinics).where(eq(clinics.organizationId, ORG_ID));
-		await db.delete(organizations).where(eq(organizations.id, ORG_ID));
-	});
+function restoreEnv(saved: Record<string, string | undefined>): void {
+	for (const [key, value] of Object.entries(saved)) {
+		if (value === undefined) {
+			Reflect.deleteProperty(process.env, key);
+		} else {
+			process.env[key] = value;
+		}
+	}
 }
 
 describe("автоматические напоминания о приёме", () => {
 	let app: FastifyInstance;
 	let databaseAvailable = true;
-	const originalEnv = { ...process.env };
+	const savedEnv = {
+		NODE_ENV: process.env.NODE_ENV,
+		AUTH_TOKEN_SECRET: process.env.AUTH_TOKEN_SECRET,
+		DENTE_DEV_ALLOW_HEADER_ORG: process.env.DENTE_DEV_ALLOW_HEADER_ORG,
+		DENTE_CLINICAL_ALLOW_UNGUARDED_READS:
+			process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS,
+		DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS:
+			process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS,
+	};
 	// Приём ровно через 24 часа от «сейчас» в тесте.
 	const now = new Date();
 	const appointmentStart = new Date(now.getTime() + 24 * 60 * 60 * 1000);
 
 	before(async () => {
-		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS = "1";
-		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS = "1";
-		process.env.DENTE_DEV_ALLOW_HEADER_ORG = "1";
-		process.env.NODE_ENV = "development";
-
-		ORG_HEADERS = buildOrgHeaders();
+		process.env.NODE_ENV = "test";
+		process.env.AUTH_TOKEN_SECRET = TEST_SECRET;
+		process.env.DENTE_DEV_ALLOW_HEADER_ORG = "0";
+		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS = "0";
+		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS = "0";
+		resetAuthSecretCacheForTests();
 
 		app = createTenantTestApp();
 		await registerCommunicationOutboxRoutes(app);
 
 		try {
 			// Сначала расчистить место за оборванным прогоном, потом сеять.
-			await purgeFixtures();
+			await purgeFixtureOrganizations([ORG_ID, ORG_OTHER_ID]);
 
 			/*
 			 * Сев под тенант-контекстом. В WITH CHECK тенант-таблиц стоит только
@@ -161,12 +126,14 @@ describe("автоматические напоминания о приёме", 
 						organizationId: ORG_ID,
 						fullName: "Иванов Иван Иванович",
 						role: "doctor",
+						isActive: true,
 					},
 					{
 						id: ADMIN_ID,
 						organizationId: ORG_ID,
 						fullName: "Петрова Анна Сергеевна",
 						role: "administrator",
+						isActive: true,
 					},
 				]);
 				await db.insert(patients).values({
@@ -188,18 +155,60 @@ describe("автоматические напоминания о приёме", 
 					endsAt: new Date(appointmentStart.getTime() + 60 * 60 * 1000),
 				});
 			});
+
+			await withFixtureTenant(ORG_OTHER_ID, async (tx) => {
+				await tx
+					.insert(organizations)
+					.values({ id: ORG_OTHER_ID, name: "Чужая клиника напоминаний" });
+				await tx.insert(users).values({
+					id: OTHER_OWNER_ID,
+					organizationId: ORG_OTHER_ID,
+					fullName: "Соколов Игорь Павлович",
+					role: "owner",
+					isActive: true,
+				});
+			});
+
+			const adminSession = await issueStaffSession({
+				organizationId: ORG_ID,
+				user: {
+					id: ADMIN_ID,
+					fullName: "Петрова Анна Сергеевна",
+					role: "administrator",
+				},
+			});
+			const otherOwnerSession = await issueStaffSession({
+				organizationId: ORG_OTHER_ID,
+				user: {
+					id: OTHER_OWNER_ID,
+					fullName: "Соколов Игорь Павлович",
+					role: "owner",
+				},
+			});
+
+			ORG_HEADERS = {
+				[CLINIC_TOKEN_HEADER]: signToken({ organizationId: ORG_ID }, TEST_SECRET, 3600),
+				[STAFF_TOKEN_HEADER]: adminSession.staffToken,
+			};
+			OTHER_ORG_HEADERS = {
+				[CLINIC_TOKEN_HEADER]: signToken({ organizationId: ORG_OTHER_ID }, TEST_SECRET, 3600),
+				[STAFF_TOKEN_HEADER]: otherOwnerSession.staffToken,
+			};
 		} catch (error) {
-			if (!isMissingDatabase(error)) throw error;
+			if (!isDatabaseUnavailable(error)) throw error;
 			databaseAvailable = false;
 		}
 	});
 
 	after(async () => {
-		if (databaseAvailable) {
-			await purgeFixtures();
-		}
+		invalidateStaffSessionCache(ADMIN_ID, ORG_ID);
+		invalidateStaffSessionCache(OTHER_OWNER_ID, ORG_OTHER_ID);
 		await app.close();
-		process.env = originalEnv;
+		if (databaseAvailable) {
+			await purgeFixtureOrganizations([ORG_ID, ORG_OTHER_ID]);
+		}
+		restoreEnv(savedEnv);
+		resetAuthSecretCacheForTests();
 	});
 
 	test("обращение к пациенту по имени и отчеству", () => {
@@ -447,5 +456,150 @@ describe("автоматические напоминания о приёме", 
 		assert.equal(response.statusCode, 200, response.body);
 		const report = JSON.parse(response.body).report;
 		assert.equal(report.organizations, 1, JSON.stringify(report));
+	});
+
+	test("подмена x-organization-id не обходит 401/RLS и не раскрывает шаблоны или очередь", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
+
+		const spoofHeaders = {
+			"x-organization-id": ORG_ID,
+			organizationid: ORG_ID,
+		};
+
+		for (const req of [
+			{ method: "GET" as const, url: "/api/communications/settings" },
+			{
+				method: "PUT" as const,
+				url: "/api/communications/settings",
+				payload: { appointmentReminderEnabled: false },
+			},
+			{
+				method: "POST" as const,
+				url: "/api/communications/templates",
+				payload: {
+					title: "Неавторизованный шаблон",
+					channel: "sms",
+					intent: "appointment_confirmation",
+					body: "{patient}, тест",
+				},
+			},
+			{ method: "POST" as const, url: "/api/communications/reminders/run" },
+		]) {
+			const unauth = await app.inject({
+				method: req.method,
+				url: req.url,
+				headers: spoofHeaders,
+				...(req.payload ? { payload: req.payload } : {}),
+			});
+			assert.equal(unauth.statusCode, 401, `${req.method} ${req.url}: ${unauth.body}`);
+		}
+
+		const foreignSettings = await app.inject({
+			method: "GET",
+			url: "/api/communications/settings",
+			headers: { ...OTHER_ORG_HEADERS, ...spoofHeaders },
+		});
+		assert.equal(foreignSettings.statusCode, 200, foreignSettings.body);
+		assert.equal(
+			JSON.parse(foreignSettings.body).settings.appointmentReminderEnabled,
+			false,
+		);
+
+		const foreignTemplates = await app.inject({
+			method: "GET",
+			url: "/api/communications/templates",
+			headers: { ...OTHER_ORG_HEADERS, ...spoofHeaders },
+		});
+		assert.equal(foreignTemplates.statusCode, 200, foreignTemplates.body);
+		assert.equal(JSON.parse(foreignTemplates.body).templates.length, 0);
+
+		const foreignOutbox = await app.inject({
+			method: "GET",
+			url: "/api/communications/outbox",
+			headers: { ...OTHER_ORG_HEADERS, ...spoofHeaders },
+		});
+		assert.equal(foreignOutbox.statusCode, 200, foreignOutbox.body);
+		assert.equal(foreignOutbox.body.includes(PATIENT_ID), false);
+		assert.equal(foreignOutbox.body.includes("79160000002"), false);
+		assert.equal(foreignOutbox.body.includes(ORG_ID), false);
+
+		const foreignRun = await app.inject({
+			method: "POST",
+			url: "/api/communications/reminders/run",
+			headers: { ...OTHER_ORG_HEADERS, ...spoofHeaders },
+		});
+		assert.equal(foreignRun.statusCode, 200, foreignRun.body);
+		assert.equal(JSON.parse(foreignRun.body).report.queued, 0);
+
+		const spoofTitle = "Шаблон чужой клиники";
+		const spoofCreate = await app.inject({
+			method: "POST",
+			url: "/api/communications/templates",
+			headers: { ...OTHER_ORG_HEADERS, ...spoofHeaders },
+			payload: {
+				title: spoofTitle,
+				channel: "sms",
+				intent: "appointment_confirmation",
+				body: "{patient}, напоминаем о визите {date}",
+			},
+		});
+		assert.equal(spoofCreate.statusCode, 201, spoofCreate.body);
+
+		await withTxLocalRlsTesterRole(
+			{
+				tenantId: ORG_OTHER_ID,
+				selectTables: [
+					"appointments",
+					"communication_outbox",
+					"communication_templates",
+				],
+			},
+			async (tx) => {
+				const leakedAppointments = await tx
+					.select({ id: appointments.id })
+					.from(appointments)
+					.where(eq(appointments.id, APPOINTMENT_ID));
+				assert.equal(leakedAppointments.length, 0);
+
+				const leakedOutbox = await tx
+					.select({ id: communicationOutbox.id })
+					.from(communicationOutbox)
+					.where(eq(communicationOutbox.organizationId, ORG_ID));
+				assert.equal(leakedOutbox.length, 0);
+
+				const leakedTemplates = await tx
+					.select({ id: communicationTemplates.id })
+					.from(communicationTemplates)
+					.where(eq(communicationTemplates.organizationId, ORG_ID));
+				assert.equal(leakedTemplates.length, 0);
+
+				const ownSpoofed = await tx
+					.select({ organizationId: communicationTemplates.organizationId })
+					.from(communicationTemplates)
+					.where(eq(communicationTemplates.title, spoofTitle));
+				assert.equal(ownSpoofed.length, 1);
+				assert.equal(ownSpoofed[0]?.organizationId, ORG_OTHER_ID);
+			},
+		);
+
+		await withTxLocalRlsTesterRole(
+			{
+				tenantId: ORG_ID,
+				selectTables: ["appointments", "communication_templates"],
+			},
+			async (tx) => {
+				const ownAppointment = await tx
+					.select({ id: appointments.id })
+					.from(appointments)
+					.where(eq(appointments.id, APPOINTMENT_ID));
+				assert.equal(ownAppointment.length, 1);
+
+				const crossTemplates = await tx
+					.select({ id: communicationTemplates.id })
+					.from(communicationTemplates)
+					.where(eq(communicationTemplates.title, spoofTitle));
+				assert.equal(crossTemplates.length, 0);
+			},
+		);
 	});
 });

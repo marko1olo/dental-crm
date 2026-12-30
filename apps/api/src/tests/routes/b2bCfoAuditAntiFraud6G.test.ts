@@ -36,15 +36,19 @@ import {
 	users,
 } from "../../db/schema.js";
 import { registerAuditRoutes } from "../../routes/audit.js";
-import { authTokenSecret, resetAuthSecretCacheForTests } from "../../security/authSecret.js";
+import { resetAuthSecretCacheForTests } from "../../security/authSecret.js";
 import {
 	CLINIC_TOKEN_HEADER,
 	STAFF_TOKEN_HEADER,
 	invalidateStaffSessionCache,
 } from "../../security/identity.js";
+import { issueStaffSession } from "../../security/staffSessionService.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 import { fixtureUuid, purgeFixtureOrganizations } from "../support/fixtureOrganizations.js";
+import { withTxLocalRlsTesterRole } from "../support/rlsTesterRole.js";
 import { createTenantTestApp } from "../support/tenantTestApp.js";
+
+const TEST_SECRET = "b2b-cfo-audit-6g-secret-minimum-32-chars!".padEnd(48, "a");
 
 const NS = `b2b-cfo-audit-6g-${randomUUID()}`;
 const ORG_MULTI = fixtureUuid(NS, 1);
@@ -73,21 +77,35 @@ const SESS_ASSISTANT = fixtureUuid(NS, 37);
 const SESS_SOLO_DOCTOR = fixtureUuid(NS, 38);
 const SESS_FOREIGN_OWNER = fixtureUuid(NS, 39);
 
-function authHeaders(
+async function issueAuthHeaders(
 	orgId: string,
 	userId: string,
 	role: string,
 	sessionId: string,
-): Record<string, string> {
-	const secret = authTokenSecret();
+): Promise<Record<string, string>> {
+	const issued = await issueStaffSession({
+		organizationId: orgId,
+		sessionId,
+		user: {
+			id: userId,
+			role,
+			fullName: `CFO ${role}`,
+		},
+	});
 	return {
-		[CLINIC_TOKEN_HEADER]: signToken({ organizationId: orgId, type: "clinic" }, secret, 3600),
-		[STAFF_TOKEN_HEADER]: signToken(
-			{ organizationId: orgId, userId, role, sessionId, fullName: `CFO ${role}` },
-			secret,
-			3600,
-		),
+		[CLINIC_TOKEN_HEADER]: signToken({ organizationId: orgId, type: "clinic" }, TEST_SECRET, 3600),
+		[STAFF_TOKEN_HEADER]: issued.staffToken,
 	};
+}
+
+function restoreEnv(saved: Record<string, string | undefined>): void {
+	for (const [key, value] of Object.entries(saved)) {
+		if (value === undefined) {
+			Reflect.deleteProperty(process.env, key);
+		} else {
+			process.env[key] = value;
+		}
+	}
 }
 
 interface AuditLogDto {
@@ -118,12 +136,23 @@ describe("B2B CFO Anti-Fraud Audit Trail (6G)", { concurrency: 1 }, () => {
 	let assistantHeaders: Record<string, string>;
 	let soloDoctorHeaders: Record<string, string>;
 	let foreignOwnerHeaders: Record<string, string>;
-	const origEnv = { ...process.env };
+	const savedEnv = {
+		AUTH_TOKEN_SECRET: process.env.AUTH_TOKEN_SECRET,
+		AUTH_SECRET: process.env.AUTH_SECRET,
+		NODE_ENV: process.env.NODE_ENV,
+		DENTE_DEV_ALLOW_HEADER_ORG: process.env.DENTE_DEV_ALLOW_HEADER_ORG,
+		DENTE_CLINICAL_ALLOW_UNGUARDED_READS:
+			process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS,
+		DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS:
+			process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS,
+	};
 
 	before(async () => {
-		process.env.AUTH_SECRET = "b2b-cfo-audit-6g-secret-minimum-32-chars!";
+		process.env.AUTH_TOKEN_SECRET = TEST_SECRET;
 		process.env.NODE_ENV = "test";
 		process.env.DENTE_DEV_ALLOW_HEADER_ORG = "0";
+		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS = "0";
+		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS = "0";
 		resetAuthSecretCacheForTests();
 		invalidateStaffSessionCache();
 
@@ -188,16 +217,16 @@ describe("B2B CFO Anti-Fraud Audit Trail (6G)", { concurrency: 1 }, () => {
 			});
 		});
 
-		ownerHeaders = authHeaders(ORG_MULTI, OWNER_ID, "owner", SESS_OWNER);
-		headDoctorHeaders = authHeaders(ORG_MULTI, HEAD_DOCTOR_ID, "head_doctor", SESS_HEAD_DOCTOR);
-		accountantHeaders = authHeaders(ORG_MULTI, ACCOUNTANT_ID, "accountant", SESS_ACCOUNTANT);
-		adminHeaders = authHeaders(ORG_MULTI, ADMIN_ID, "admin", SESS_ADMIN);
-		registrarHeaders = authHeaders(ORG_MULTI, REGISTRAR_ID, "registrar", SESS_REGISTRAR);
-		curatorHeaders = authHeaders(ORG_MULTI, CURATOR_ID, "curator", SESS_CURATOR);
-		doctorMultiHeaders = authHeaders(ORG_MULTI, DOCTOR_MULTI_ID, "doctor", SESS_DOCTOR_MULTI);
-		assistantHeaders = authHeaders(ORG_MULTI, ASSISTANT_ID, "assistant", SESS_ASSISTANT);
-		soloDoctorHeaders = authHeaders(ORG_SOLO, SOLO_DOCTOR_ID, "doctor", SESS_SOLO_DOCTOR);
-		foreignOwnerHeaders = authHeaders(ORG_FOREIGN, FOREIGN_OWNER_ID, "owner", SESS_FOREIGN_OWNER);
+		ownerHeaders = await issueAuthHeaders(ORG_MULTI, OWNER_ID, "owner", SESS_OWNER);
+		headDoctorHeaders = await issueAuthHeaders(ORG_MULTI, HEAD_DOCTOR_ID, "head_doctor", SESS_HEAD_DOCTOR);
+		accountantHeaders = await issueAuthHeaders(ORG_MULTI, ACCOUNTANT_ID, "accountant", SESS_ACCOUNTANT);
+		adminHeaders = await issueAuthHeaders(ORG_MULTI, ADMIN_ID, "admin", SESS_ADMIN);
+		registrarHeaders = await issueAuthHeaders(ORG_MULTI, REGISTRAR_ID, "registrar", SESS_REGISTRAR);
+		curatorHeaders = await issueAuthHeaders(ORG_MULTI, CURATOR_ID, "curator", SESS_CURATOR);
+		doctorMultiHeaders = await issueAuthHeaders(ORG_MULTI, DOCTOR_MULTI_ID, "doctor", SESS_DOCTOR_MULTI);
+		assistantHeaders = await issueAuthHeaders(ORG_MULTI, ASSISTANT_ID, "assistant", SESS_ASSISTANT);
+		soloDoctorHeaders = await issueAuthHeaders(ORG_SOLO, SOLO_DOCTOR_ID, "doctor", SESS_SOLO_DOCTOR);
+		foreignOwnerHeaders = await issueAuthHeaders(ORG_FOREIGN, FOREIGN_OWNER_ID, "owner", SESS_FOREIGN_OWNER);
 
 		app = createTenantTestApp();
 		await registerAuditRoutes(app);
@@ -205,10 +234,23 @@ describe("B2B CFO Anti-Fraud Audit Trail (6G)", { concurrency: 1 }, () => {
 	});
 
 	after(async () => {
+		for (const [userId, orgId] of [
+			[OWNER_ID, ORG_MULTI],
+			[HEAD_DOCTOR_ID, ORG_MULTI],
+			[ACCOUNTANT_ID, ORG_MULTI],
+			[ADMIN_ID, ORG_MULTI],
+			[REGISTRAR_ID, ORG_MULTI],
+			[CURATOR_ID, ORG_MULTI],
+			[DOCTOR_MULTI_ID, ORG_MULTI],
+			[ASSISTANT_ID, ORG_MULTI],
+			[SOLO_DOCTOR_ID, ORG_SOLO],
+			[FOREIGN_OWNER_ID, ORG_FOREIGN],
+		] as const) {
+			invalidateStaffSessionCache(userId, orgId);
+		}
 		if (app) await app.close();
-		invalidateStaffSessionCache();
 		await purgeFixtureOrganizations([ORG_MULTI, ORG_SOLO, ORG_FOREIGN]);
-		process.env = origEnv;
+		restoreEnv(savedEnv);
 		resetAuthSecretCacheForTests();
 	});
 
@@ -472,5 +514,107 @@ describe("B2B CFO Anti-Fraud Audit Trail (6G)", { concurrency: 1 }, () => {
 				.where(and(eq(clinicalAuditLogs.organizationId, ORG_MULTI), eq(clinicalAuditLogs.id, rateRow.id))),
 		);
 		assert.ok(ae && cal, "Both audit_events and clinical_audit_logs must share identical id in TX");
+	});
+
+	test("5. Unauth/foreign spoofed x-organization-id and direct FORCE RLS isolate audit_events and clinical_audit_logs", async () => {
+		const spoofHeaders = {
+			"x-organization-id": ORG_MULTI,
+			organizationid: ORG_MULTI,
+		};
+
+		const unauthGet = await app.inject({
+			method: "GET",
+			url: "/api/audit/logs?limit=50",
+			headers: spoofHeaders,
+		});
+		assert.equal(unauthGet.statusCode, 401, unauthGet.body);
+
+		const unauthPost = await app.inject({
+			method: "POST",
+			url: "/api/audit/events",
+			headers: { ...spoofHeaders, "content-type": "application/json" },
+			payload: {
+				actionType: "price_edit",
+				entityType: "service",
+				entityId: "svc-unauth-spoof",
+			},
+		});
+		assert.equal(unauthPost.statusCode, 401, unauthPost.body);
+
+		const foreignGetSpoof = await app.inject({
+			method: "GET",
+			url: "/api/audit/logs?limit=100",
+			headers: { ...foreignOwnerHeaders, ...spoofHeaders },
+		});
+		assert.equal(foreignGetSpoof.statusCode, 200, foreignGetSpoof.body);
+		assert.equal(foreignGetSpoof.body.includes(ORG_MULTI), false);
+		assert.equal(foreignGetSpoof.body.includes("pay-meta-65"), false);
+		assert.equal(
+			(foreignGetSpoof.json().logs as AuditLogDto[]).every(
+				(row) => row.entityId !== "pay-meta-65" && row.entityId !== DOCTOR_MULTI_ID,
+			),
+			true,
+		);
+
+		const spoofEntityId = "svc-foreign-spoof-b222";
+		const foreignPostSpoof = await app.inject({
+			method: "POST",
+			url: "/api/audit/events",
+			headers: { ...foreignOwnerHeaders, ...spoofHeaders, "content-type": "application/json" },
+			payload: {
+				actionType: "price_edit",
+				entityType: "service",
+				entityId: spoofEntityId,
+				reason: "Попытка записи в чужой аудит",
+			},
+		});
+		assert.equal(foreignPostSpoof.statusCode, 201, foreignPostSpoof.body);
+
+		await withTxLocalRlsTesterRole(
+			{
+				tenantId: ORG_FOREIGN,
+				selectTables: ["audit_events", "clinical_audit_logs"],
+			},
+			async (tx) => {
+				const leakedAudit = await tx
+					.select({ id: auditEvents.id })
+					.from(auditEvents)
+					.where(eq(auditEvents.entityId, "pay-meta-65"));
+				assert.equal(leakedAudit.length, 0);
+
+				const leakedClinical = await tx
+					.select({ id: clinicalAuditLogs.id })
+					.from(clinicalAuditLogs)
+					.where(eq(clinicalAuditLogs.entityId, "pay-meta-65"));
+				assert.equal(leakedClinical.length, 0);
+
+				const ownSpoof = await tx
+					.select({ organizationId: auditEvents.organizationId })
+					.from(auditEvents)
+					.where(eq(auditEvents.entityId, spoofEntityId));
+				assert.equal(ownSpoof.length, 1);
+				assert.equal(ownSpoof[0]?.organizationId, ORG_FOREIGN);
+			},
+		);
+
+		await withTxLocalRlsTesterRole(
+			{
+				tenantId: ORG_MULTI,
+				selectTables: ["audit_events", "clinical_audit_logs"],
+			},
+			async (tx) => {
+				const ownMeta65 = await tx
+					.select({ id: clinicalAuditLogs.id })
+					.from(clinicalAuditLogs)
+					.where(eq(clinicalAuditLogs.entityId, "pay-meta-65"));
+				assert.equal(ownMeta65.length, 1);
+
+				const crossSpoof = await tx
+					.select({ id: auditEvents.id })
+					.from(auditEvents)
+					.where(eq(auditEvents.entityId, spoofEntityId));
+				assert.equal(crossSpoof.length, 0);
+			},
+		);
 	});
 });

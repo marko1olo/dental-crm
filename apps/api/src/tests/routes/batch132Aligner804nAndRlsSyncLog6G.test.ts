@@ -29,9 +29,14 @@ import {
 	users,
 	visits,
 } from "../../db/schema.js";
-import { idempotencyPlugin } from "../../plugins/idempotencyPlugin.js";
 import { registerAlignerRoutes } from "../../routes/orthodontics/alignerRoutes.js";
-import { authTokenSecret } from "../../security/authSecret.js";
+import { resetAuthSecretCacheForTests } from "../../security/authSecret.js";
+import {
+	CLINIC_TOKEN_HEADER,
+	STAFF_TOKEN_HEADER,
+	invalidateStaffSessionCache,
+} from "../../security/identity.js";
+import { issueStaffSession } from "../../security/staffSessionService.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 import {
 	fixtureUuid,
@@ -40,14 +45,16 @@ import {
 	withFixtureTenant,
 } from "../support/fixtureOrganizations.js";
 import { withTxLocalRlsTesterRole } from "../support/rlsTesterRole.js";
-import { createTenantTestApp } from "../support/tenantTestApp.js";
+import { createIdempotentTenantTestApp } from "../support/tenantTestApp.js";
 
 const NS = "batch132AlignerRls";
+const TEST_SECRET = "batch132-aligner-rls-test-secret-key-".padEnd(48, "s");
 const ORG_DAY1 = fixtureUuid(NS, 1);
 const ORG_PRICED = fixtureUuid(NS, 2);
 const ORG_FOREIGN = fixtureUuid(NS, 3);
 const DOC_DAY1 = fixtureUuid(NS, 11);
 const DOC_PRICED = fixtureUuid(NS, 12);
+const DOC_FOREIGN = fixtureUuid(NS, 13);
 const PAT_DAY1 = fixtureUuid(NS, 21);
 const PAT_PRICED = fixtureUuid(NS, 22);
 const VISIT_PRICED = fixtureUuid(NS, 31);
@@ -58,21 +65,41 @@ const SVC_FIXED_046 = fixtureUuid(NS, 61);
 const SVC_REMOVABLE_047 = fixtureUuid(NS, 62);
 const SESSION_DAY1 = fixtureUuid(NS, 71);
 const SESSION_PRICED = fixtureUuid(NS, 72);
+const SESSION_FOREIGN = fixtureUuid(NS, 73);
 
 const ALL_ORGS = [ORG_DAY1, ORG_PRICED, ORG_FOREIGN] as const;
 
-function makeHeaders(orgId: string, userId: string, sessionId: string): Record<string, string> {
-	const token = signToken(
-		{ organizationId: orgId, userId, role: "doctor", sessionId },
-		authTokenSecret(),
-		3600,
-	);
+async function issueHeaders(
+	orgId: string,
+	userId: string,
+	sessionId: string,
+	fullName: string,
+): Promise<Record<string, string>> {
+	const issued = await issueStaffSession({
+		organizationId: orgId,
+		sessionId,
+		user: {
+			id: userId,
+			fullName,
+			role: "doctor",
+			isMedicalWorker: true,
+			canSignMedicalRecords: true,
+		},
+	});
 	return {
-		authorization: `Bearer ${token}`,
-		"x-dente-clinic-token": token,
-		"x-dente-staff-token": token,
-		"x-dente-organization-id": orgId,
+		[CLINIC_TOKEN_HEADER]: signToken({ organizationId: orgId }, TEST_SECRET, 3600),
+		[STAFF_TOKEN_HEADER]: issued.staffToken,
 	};
+}
+
+function restoreEnv(saved: Record<string, string | undefined>): void {
+	for (const [key, value] of Object.entries(saved)) {
+		if (value === undefined) {
+			Reflect.deleteProperty(process.env, key);
+		} else {
+			process.env[key] = value;
+		}
+	}
 }
 
 function extractPgCode(err: unknown): string | undefined {
@@ -88,16 +115,28 @@ function extractPgCode(err: unknown): string | undefined {
 }
 
 describe("Batch132: Aligner A16.07.047 & rlsTesterRole grantSyncLog/grantSequences (PG18 6G)", () => {
+	const savedEnv = {
+		NODE_ENV: process.env.NODE_ENV,
+		AUTH_TOKEN_SECRET: process.env.AUTH_TOKEN_SECRET,
+		DENTE_DEV_ALLOW_HEADER_ORG: process.env.DENTE_DEV_ALLOW_HEADER_ORG,
+		DENTE_CLINICAL_ALLOW_UNGUARDED_READS:
+			process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS,
+		DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS:
+			process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS,
+	};
 	let dbReady = true;
 	let app: FastifyInstance;
 	let day1Headers: Record<string, string>;
 	let pricedHeaders: Record<string, string>;
+	let foreignHeaders: Record<string, string>;
 
 	before(async () => {
-		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS = "1";
-		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS = "1";
-		process.env.DENTE_DEV_ALLOW_HEADER_ORG = "1";
-		process.env.NODE_ENV = "development";
+		process.env.NODE_ENV = "test";
+		process.env.AUTH_TOKEN_SECRET = TEST_SECRET;
+		process.env.DENTE_DEV_ALLOW_HEADER_ORG = "0";
+		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS = "0";
+		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS = "0";
+		resetAuthSecretCacheForTests();
 
 		try {
 			await purgeFixtureOrganizations([...ALL_ORGS]);
@@ -190,6 +229,16 @@ describe("Batch132: Aligner A16.07.047 & rlsTesterRole grantSyncLog/grantSequenc
 
 		await withFixtureTenant(ORG_FOREIGN, async (tx) => {
 			await tx.insert(organizations).values({ id: ORG_FOREIGN, name: "Batch132 Foreign Clinic" });
+			await tx.insert(users).values({
+				id: DOC_FOREIGN,
+				organizationId: ORG_FOREIGN,
+				fullName: "Врач Чужая Клиника",
+				role: "doctor",
+				currentSessionId: SESSION_FOREIGN,
+				isMedicalWorker: true,
+				canSignMedicalRecords: true,
+				isActive: true,
+			});
 			await tx.insert(patients).values({
 				id: fixtureUuid(NS, 23),
 				organizationId: ORG_FOREIGN,
@@ -206,18 +255,23 @@ describe("Batch132: Aligner A16.07.047 & rlsTesterRole grantSyncLog/grantSequenc
 			});
 		});
 
-		day1Headers = makeHeaders(ORG_DAY1, DOC_DAY1, SESSION_DAY1);
-		pricedHeaders = makeHeaders(ORG_PRICED, DOC_PRICED, SESSION_PRICED);
+		day1Headers = await issueHeaders(ORG_DAY1, DOC_DAY1, SESSION_DAY1, "Ортодонт День1");
+		pricedHeaders = await issueHeaders(ORG_PRICED, DOC_PRICED, SESSION_PRICED, "Ортодонт Прайс");
+		foreignHeaders = await issueHeaders(ORG_FOREIGN, DOC_FOREIGN, SESSION_FOREIGN, "Врач Чужая Клиника");
 
-		app = createTenantTestApp();
-		await app.register(idempotencyPlugin);
+		app = await createIdempotentTenantTestApp();
 		registerAlignerRoutes(app);
 		await app.ready();
 	});
 
 	after(async () => {
+		invalidateStaffSessionCache(DOC_DAY1, ORG_DAY1);
+		invalidateStaffSessionCache(DOC_PRICED, ORG_PRICED);
+		invalidateStaffSessionCache(DOC_FOREIGN, ORG_FOREIGN);
 		if (app) await app.close();
 		if (dbReady) await purgeFixtureOrganizations([...ALL_ORGS]);
+		restoreEnv(savedEnv);
+		resetAuthSecretCacheForTests();
 	});
 
 	it("1. aligners/issue-set resolves A16.07.047 (NOT A16.07.046) on Day-1 empty catalog and bills A16.07.047 row from live catalog", async () => {
@@ -388,5 +442,68 @@ describe("Batch132: Aligner A16.07.047 & rlsTesterRole grantSyncLog/grantSequenc
 			missingSyncLogCode = extractPgCode(err);
 		}
 		assert.equal(missingSyncLogCode, "42501", "Omitting grantSyncLog must fail with 42501 on sync_change_log trigger");
+	});
+
+	it("3. unauth and cross-tenant spoofed x-organization-id are blocked on aligners endpoints", async () => {
+		assert.ok(dbReady, "PostgreSQL 18 must be available");
+
+		const spoofHeaders = {
+			"x-organization-id": ORG_PRICED,
+			organizationid: ORG_PRICED,
+		};
+
+		const unauthGet = await app.inject({
+			method: "GET",
+			url: `/api/orthodontics/${PAT_PRICED}/progress`,
+			headers: spoofHeaders,
+		});
+		assert.equal(unauthGet.statusCode, 401, unauthGet.body);
+
+		const unauthPost = await app.inject({
+			method: "POST",
+			url: `/api/orthodontics/${PAT_PRICED}/aligners/issue-set`,
+			headers: { ...spoofHeaders, "idempotency-key": generateUuidV7() },
+			payload: { alignerCount: 1, wearDaysPerAligner: 14, totalAligners: 10 },
+		});
+		assert.equal(unauthPost.statusCode, 401, unauthPost.body);
+
+		const foreignGet = await app.inject({
+			method: "GET",
+			url: `/api/orthodontics/${PAT_PRICED}/progress`,
+			headers: { ...foreignHeaders, ...spoofHeaders },
+		});
+		assert.equal(foreignGet.statusCode, 404, foreignGet.body);
+		assert.equal(foreignGet.body.includes("Пациент Элайнеры Прайс"), false);
+		assert.equal(foreignGet.body.includes(ORG_PRICED), false);
+
+		const foreignPost = await app.inject({
+			method: "POST",
+			url: `/api/orthodontics/${PAT_PRICED}/aligners/issue-set`,
+			headers: {
+				...foreignHeaders,
+				...spoofHeaders,
+				"idempotency-key": generateUuidV7(),
+			},
+			payload: { alignerCount: 1, wearDaysPerAligner: 14, totalAligners: 10 },
+		});
+		assert.equal(foreignPost.statusCode, 404, foreignPost.body);
+		assert.equal(foreignPost.body.includes("420000"), false);
+
+		await withTxLocalRlsTesterRole(
+			{ tenantId: ORG_FOREIGN, selectTables: ["patients", "service_catalog_items"] },
+			async (tx) => {
+				const leakedPatients = await tx
+					.select({ id: patients.id })
+					.from(patients)
+					.where(eq(patients.id, PAT_PRICED));
+				assert.equal(leakedPatients.length, 0);
+
+				const leakedServices = await tx
+					.select({ id: serviceCatalogItems.id })
+					.from(serviceCatalogItems)
+					.where(eq(serviceCatalogItems.id, SVC_REMOVABLE_047));
+				assert.equal(leakedServices.length, 0);
+			},
+		);
 	});
 });
