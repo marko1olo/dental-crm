@@ -32,6 +32,8 @@ import { hitTestPanoramicHandles } from "../mpr/curvedViewport/panoramicMeasurem
 import { drawPanoramicScreenPass } from "../mpr/curvedOverlay/panoramicScreenPass";
 import * as cbctLutMath from "../cbctLutMath";
 import { CbctContrastPopover } from "../mpr/CbctContrastPopover";
+import { computeAdaptiveTissueLevels } from "../mpr/cbctHistogramLevels";
+import { computeOraxisDensityPresets } from "../mpr/windowPanel/cbctDensityPresets";
 import { resolveFixedPanoTroughPreset } from "../studioModal/useCbctStudioModalState";
 import { resolvePanoTroughPresetFromThickness } from "../studioModal/useCbctStudioViewerPersistence";
 import {
@@ -437,13 +439,15 @@ describe("CBCT Wave P3: 2D↔3D tilted/extended projection, adaptive trough & LU
 		}
 
 		assert.equal(resolveFixedPanoTroughPreset(1.0), "1mm");
-		assert.equal(resolveFixedPanoTroughPreset(8.5), "12mm");
+		assert.equal(resolveFixedPanoTroughPreset(6.5), "6.5mm");
+		assert.equal(resolveFixedPanoTroughPreset(8.5), "6.5mm");
 		assert.equal(resolveFixedPanoTroughPreset(12.0), "12mm");
 		assert.equal(resolveFixedPanoTroughPreset(25.0), "25mm");
+		assert.equal(resolvePanoTroughPresetFromThickness(6.5), "6.5mm");
 		assert.equal(resolvePanoTroughPresetFromThickness(12.0), "12mm");
 	});
 
-	it("5. CbctContrastPopover exits variable trough honestly on manual drag and resets to 12.0 mm", () => {
+	it("5. CbctContrastPopover exits variable trough honestly on manual drag, resets to 6.5 mm, and preserves 6.5 mm on density preset click", () => {
 		const varHtml = renderToStaticMarkup(
 			React.createElement(CbctContrastPopover, {
 				isOpen: true,
@@ -466,8 +470,8 @@ describe("CBCT Wave P3: 2D↔3D tilted/extended projection, adaptive trough & LU
 				windowLevel: 720,
 				slabThicknessMm: 1.0,
 				slabMode: "single",
-				panoThicknessMm: 12.0,
-				panoTroughPreset: "12mm",
+				panoThicknessMm: 6.5,
+				panoTroughPreset: "6.5mm",
 				onChangePanoThicknessMm: () => {},
 				onSelectPanoTroughPreset: () => {},
 			}),
@@ -493,7 +497,11 @@ describe("CBCT Wave P3: 2D↔3D tilted/extended projection, adaptive trough & LU
 		assert.equal(sliders.length, 1);
 		const sliderOnChange = (sliders[0]?.props as { onChange: (v: number) => void }).onChange;
 		sliderOnChange(8.5);
-		assert.deepEqual(events, ["preset:12mm", "mm:8.5"]);
+		assert.deepEqual(events, ["preset:6.5mm", "mm:8.5"]);
+
+		events.length = 0;
+		sliderOnChange(12.0);
+		assert.deepEqual(events, ["preset:12mm", "mm:12"]);
 
 		events.length = 0;
 		sliderOnChange(1.0);
@@ -511,11 +519,51 @@ describe("CBCT Wave P3: 2D↔3D tilted/extended projection, adaptive trough & LU
 		assert.ok(resetBtns.length >= 1);
 		const resetClick = (resetBtns[0]?.props as { onClick: () => void }).onClick;
 		resetClick();
-		assert.ok(events.includes("preset:12mm"), `Expected reset to exit variable mode, got ${events.join(",")}`);
-		assert.ok(events.includes("mm:12"), `Expected reset to set 12.0 mm, got ${events.join(",")}`);
+		assert.ok(events.includes("preset:6.5mm"), `Expected reset to exit variable mode to 6.5mm, got ${events.join(",")}`);
+		assert.ok(events.includes("mm:6.5"), `Expected reset to set 6.5 mm, got ${events.join(",")}`);
+
+		// Legacy "12mm" preset must also reset cleanly back to "6.5mm" / 6.5 mm
+		const legacyEvents: Array<string> = [];
+		const legacyTree = CbctContrastPopover({
+			isOpen: true,
+			windowWidth: 2600,
+			windowLevel: 720,
+			slabThicknessMm: 1.0,
+			slabMode: "single",
+			panoThicknessMm: 12.0,
+			panoTroughPreset: "12mm",
+			onSelectPanoTroughPreset: (p) => legacyEvents.push(`preset:${p}`),
+			onChangePanoThicknessMm: (mm) => legacyEvents.push(`mm:${mm}`),
+		});
+		const legacyResetBtns = collectElements(
+			legacyTree,
+			(el) => el.type === DenteButton && String((el.props as { children?: unknown }).children).includes("Сбросить"),
+		);
+		assert.ok(legacyResetBtns.length >= 1);
+		(legacyResetBtns[0]?.props as { onClick: () => void }).onClick();
+		assert.ok(legacyEvents.includes("preset:6.5mm"), `Expected reset from 12mm to set 6.5mm, got ${legacyEvents.join(",")}`);
+		assert.ok(legacyEvents.includes("mm:6.5"), `Expected reset from 12mm to set 6.5 mm, got ${legacyEvents.join(",")}`);
+
+		// Density preset click must preserve 6.5 mm instead of resetting back to 12.0 mm
+		const presetEvents: Array<number> = [];
+		const presetTree = CbctContrastPopover({
+			isOpen: true,
+			windowWidth: 2600,
+			windowLevel: 720,
+			slabThicknessMm: 1.0,
+			slabMode: "single",
+			onChangePanoThicknessMm: (mm) => presetEvents.push(mm),
+		});
+		const teethBtn = collectElements(
+			presetTree,
+			(el) => el.type === DenteButton && (el.props as { "data-testid"?: string })["data-testid"] === "cbct-preset-teeth",
+		);
+		assert.equal(teethBtn.length, 1);
+		(teethBtn[0]?.props as { onClick: () => void }).onClick();
+		assert.deepEqual(presetEvents, [6.5]);
 	});
 
-	it("6. applyCbctStudioResetAll (used by handleResetAll) synchronizes panoTroughPreset with panoThicknessMm (12.0 mm / '12mm')", () => {
+	it("6. applyCbctStudioResetAll (used by handleResetAll) synchronizes panoTroughPreset with panoThicknessMm (6.5 mm / '6.5mm')", () => {
 		const recorded: Record<string, unknown> = {};
 		const noop = () => {};
 		const resetSlice: CbctResetAllStateSlice = {
@@ -545,8 +593,8 @@ describe("CBCT Wave P3: 2D↔3D tilted/extended projection, adaptive trough & LU
 		};
 
 		applyCbctStudioResetAll(resetSlice);
-		assert.equal(recorded.panoThicknessMm, 12.0);
-		assert.equal(recorded.panoTroughPreset, "12mm");
+		assert.equal(recorded.panoThicknessMm, 6.5);
+		assert.equal(recorded.panoTroughPreset, "6.5mm");
 		assert.equal(recorded.panoProjectionMode, "film_opg");
 		assert.equal(recorded.slabMode, "single");
 		assert.equal(recorded.slabThicknessMm, 1.0);
@@ -564,5 +612,45 @@ describe("CBCT Wave P3: 2D↔3D tilted/extended projection, adaptive trough & LU
 			assert.ok(Number.isFinite(preset.airCutoffHU));
 		}
 		assert.equal("DENTE_CONTRAST_PRESETS" in cbctLutMath, false);
+	});
+
+	it("8. Defaults standard LUT/density presets to 6.5 mm while keeping endo=4.0 mm and mip=16.0 mm", () => {
+		assert.equal(cbctLutMath.CANONICAL_CBCT_SETTINGS.panoThicknessMm, 6.5);
+		for (const preset of cbctLutMath.CLINICAL_RADIOLOGY_PRESETS) {
+			if (preset.id === "endo") {
+				assert.equal(preset.panoThicknessMm, 4.0);
+			} else if (preset.id === "mip") {
+				assert.equal(preset.panoThicknessMm, 16.0);
+			} else {
+				assert.equal(
+					preset.panoThicknessMm,
+					6.5,
+					`Expected CLINICAL_RADIOLOGY_PRESETS[${preset.id}].panoThicknessMm === 6.5, got ${preset.panoThicknessMm}`,
+				);
+			}
+		}
+
+		const fallbackPresets = computeOraxisDensityPresets(null);
+		assert.equal(fallbackPresets.length, 8);
+		for (const p of fallbackPresets) {
+			assert.equal(p.panoThicknessMm, 6.5, `Fallback preset ${p.id} must use 6.5 mm`);
+		}
+
+		const samples = new Int16Array(4000);
+		for (let i = 0; i < samples.length; i++) {
+			const f = i / samples.length;
+			if (f < 0.45) samples[i] = -960 + (i % 40);
+			else if (f < 0.75) samples[i] = 30 + (i % 40);
+			else if (f < 0.92) samples[i] = 700 + (i % 120);
+			else if (f < 0.985) samples[i] = 1850 + (i % 180);
+			else samples[i] = 2900 + (i % 120);
+		}
+		const levels = computeAdaptiveTissueLevels(samples);
+		const adaptivePresets = computeOraxisDensityPresets(levels);
+		assert.equal(adaptivePresets.length, 8);
+		for (const p of adaptivePresets) {
+			assert.equal(p.isAdaptive, true);
+			assert.equal(p.panoThicknessMm, 6.5, `Adaptive preset ${p.id} must use 6.5 mm`);
+		}
 	});
 });

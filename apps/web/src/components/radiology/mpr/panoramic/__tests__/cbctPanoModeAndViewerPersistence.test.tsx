@@ -4,8 +4,10 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import {
 	CbctPanoProjectionModeSwitch,
+	PANO_TROUGH_PRESET_OPTIONS,
 	PanoramicWorkspace,
 	PANO_PROJECTION_MODE_OPTIONS,
+	isPanoTroughPresetValue,
 	normalizePanoProjectionUiMode,
 	type PanoramicWorkspaceProps,
 } from "../../workspaces/PanoramicWorkspace";
@@ -449,13 +451,25 @@ describe("cbctViewerStateStorage persistence, isolation, LRU, and recovery", () 
 		assert.equal(sanitized.windowLevel, 6000);
 		assert.equal(sanitized.gamma, 2.4);
 
+		// Non-finite thickness falls back to 6.5 mm; valid legacy 12.0 mm stays untouched
+		assert.equal(
+			sanitizePersistedCbctViewerState({ ...sanitized, panoThicknessMm: Number.NaN }).panoThicknessMm,
+			6.5,
+		);
+		assert.equal(
+			sanitizePersistedCbctViewerState({ ...sanitized, panoThicknessMm: 12.0 }).panoThicknessMm,
+			12,
+		);
+
 		const defaults = buildDefaultCbctViewerState(CANONICAL_CBCT_SETTINGS);
 		assert.equal(defaults.panoProjectionMode, "film_opg");
+		assert.equal(defaults.panoThicknessMm, 6.5);
 		assert.equal(defaults.activeTab, "diagnostic");
 		assert.equal(mapStudioModeToMobileTab("implant"), "planner");
 		assert.equal(mapStudioModeToMobileTab("panoramic"), "panoramic");
 		assert.equal(mapStudioModeToMobileTab("diagnostic"), "axial");
 		assert.equal(resolvePanoTroughPresetFromThickness(1), "1mm");
+		assert.equal(resolvePanoTroughPresetFromThickness(6.5), "6.5mm");
 		assert.equal(resolvePanoTroughPresetFromThickness(12), "12mm");
 		assert.equal(resolvePanoTroughPresetFromThickness(25), "25mm");
 		assert.equal(resolvePanoTroughPresetFromThickness(15), "variable");
@@ -510,11 +524,81 @@ describe("cbctViewerStateStorage persistence, isolation, LRU, and recovery", () 
 		);
 		assert.match(html, /aria-selected="true"[^>]*data-testid="cbct-pano-mode-ray-sum"/);
 		assert.ok(html.includes("Обе дуги 9–20 мм"));
+		assert.equal(resolveVariableTroughThicknessMm(6.5), 14.0);
 		assert.equal(resolveVariableTroughThicknessMm(12), 14.0);
 		assert.equal(resolveVariableTroughThicknessMm(1), 14.0);
 		assert.equal(resolveVariableTroughThicknessMm(25), 14.0);
 		assert.equal(resolveVariableTroughThicknessMm(undefined), 14.0);
 		assert.equal(resolveVariableTroughThicknessMm(16.5), 16.5);
+		assert.equal(resolvePanoTroughPresetFromThickness(resolveVariableTroughThicknessMm(6.5)), "variable");
 		assert.equal(resolvePanoTroughPresetFromThickness(resolveVariableTroughThicknessMm(12)), "variable");
+	});
+
+	it("defaults PanoramicWorkspace to 6.5mm (Стандарт 6,5 мм) and keeps legacy 12mm sidecars selectable & honest", () => {
+		const defaultHtml = renderToStaticMarkup(
+			React.createElement(PanoramicWorkspace, makePanoramicWorkspaceProps()),
+		);
+		assert.ok(defaultHtml.includes("Стандарт 6,5 мм"));
+
+		const noPresetSelectHtml = renderToStaticMarkup(
+			React.createElement(
+				PanoramicWorkspace,
+				makePanoramicWorkspaceProps({ onSelectPanoTroughPreset: undefined, panoThicknessMm: undefined }),
+			),
+		);
+		assert.ok(noPresetSelectHtml.includes("6.5 мм"));
+
+		const legacyStorage = createMemoryStorage();
+		const geom = makeGeometry("1.2.840.10008.legacy-12mm");
+		saveCbctViewerStateSidecar({
+			organizationId: "org-legacy",
+			geometry: geom,
+			state: {
+				panoProjectionMode: "film_opg",
+				panoThicknessMm: 12.0,
+				enableVariableTrough: false,
+				slabThicknessMm: 1.0,
+				windowWidth: 2600,
+				windowLevel: 720,
+				invertColors: false,
+				gamma: 1.05,
+				isUnsharpActive: false,
+				activeTab: "panoramic",
+			},
+			storage: legacyStorage,
+		});
+		const loaded = loadCbctViewerStateSidecar({
+			organizationId: "org-legacy",
+			currentGeometry: geom,
+			storage: legacyStorage,
+		});
+		assert.equal(loaded.status, "loaded");
+		assert.equal(loaded.state?.panoThicknessMm, 12.0);
+		const legacyPreset = resolvePanoTroughPresetFromThickness(
+			loaded.state?.panoThicknessMm ?? 6.5,
+			loaded.state?.enableVariableTrough,
+		);
+		assert.equal(legacyPreset, "12mm");
+
+		const legacyHtml = renderToStaticMarkup(
+			React.createElement(
+				PanoramicWorkspace,
+				makePanoramicWorkspaceProps({
+					panoThicknessMm: loaded.state?.panoThicknessMm,
+					panoTroughPreset: legacyPreset,
+				}),
+			),
+		);
+		assert.ok(legacyHtml.includes("Слой 12 мм"));
+
+		assert.deepEqual(
+			PANO_TROUGH_PRESET_OPTIONS.map((o) => o.value),
+			["1mm", "6.5mm", "12mm", "variable", "25mm"],
+		);
+		assert.ok(PANO_TROUGH_PRESET_OPTIONS.some((o) => o.value === "6.5mm" && o.label === "Стандарт 6,5 мм"));
+		assert.ok(PANO_TROUGH_PRESET_OPTIONS.some((o) => o.value === "12mm" && o.label === "Слой 12 мм"));
+		assert.equal(isPanoTroughPresetValue("6.5mm"), true);
+		assert.equal(isPanoTroughPresetValue("12mm"), true);
+		assert.equal(isPanoTroughPresetValue("bogus"), false);
 	});
 });

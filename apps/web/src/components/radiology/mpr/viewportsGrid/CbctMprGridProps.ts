@@ -121,8 +121,8 @@ export interface CbctMprViewportsGridProps {
 	readonly archControlMode?: "magnetic_5" | "full_16" | undefined;
 	readonly onToggleArchControlMode?: (() => void) | undefined;
 	readonly onAlignOcclusalHorizon?: (() => void) | undefined;
-	readonly panoTroughPreset?: "1mm" | "12mm" | "variable" | "25mm" | undefined;
-	readonly onSelectPanoTroughPreset?: ((preset: "1mm" | "12mm" | "variable" | "25mm") => void) | undefined;
+	readonly panoTroughPreset?: "1mm" | "6.5mm" | "12mm" | "variable" | "25mm" | undefined;
+	readonly onSelectPanoTroughPreset?: ((preset: "1mm" | "6.5mm" | "12mm" | "variable" | "25mm") => void) | undefined;
 	readonly onAutoDetectArch?: (() => void) | undefined;
 	readonly onDrawArch?: (() => void) | undefined;
 	readonly isDrawingArch?: boolean | undefined;

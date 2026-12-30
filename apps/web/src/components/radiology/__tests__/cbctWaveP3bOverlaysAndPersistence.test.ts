@@ -432,11 +432,12 @@ describe("CBCT Wave P3b: Overlays extended-arch sync, enableVariableTrough persi
 		assert.equal(flatLine.points[0]!.y, flatLine.points[1]!.y);
 	});
 
-	it("5. Persists enableVariableTrough honestly (8.5 mm fixed vs 12.0 mm variable) and keeps legacy records backward-compatible", () => {
+	it("5. Persists enableVariableTrough honestly (8.5 mm fixed, legacy 12.0 mm & 12.0 mm variable) and keeps legacy records backward-compatible", () => {
 		const storage = makeMemoryStorage();
 		const geom = makeGeometry("1.2.840.10008.wave-p3b");
 		const defaults = buildDefaultCbctViewerState(CANONICAL_CBCT_SETTINGS);
 		assert.equal(defaults.enableVariableTrough, false);
+		assert.equal(defaults.panoThicknessMm, 6.5);
 
 		// Case A: Manual thickness 8.5 mm with enableVariableTrough: false MUST NOT become "variable" on reload
 		saveCbctViewerStateSidecar({
@@ -459,8 +460,35 @@ describe("CBCT Wave P3b: Overlays extended-arch sync, enableVariableTrough persi
 		assert.equal(loadedFixed.state?.enableVariableTrough, false);
 		assert.equal(
 			resolvePanoTroughPresetFromThickness(
-				loadedFixed.state?.panoThicknessMm ?? 12.0,
+				loadedFixed.state?.panoThicknessMm ?? 6.5,
 				loadedFixed.state?.enableVariableTrough,
+			),
+			"6.5mm",
+		);
+
+		// Case A2: Explicit legacy 12.0 mm sidecar with enableVariableTrough: false MUST reload honestly as 12.0 / "12mm"
+		saveCbctViewerStateSidecar({
+			organizationId: "org-p3b",
+			geometry: geom,
+			state: {
+				...defaults,
+				panoThicknessMm: 12.0,
+				enableVariableTrough: false,
+			},
+			storage,
+		});
+		const loadedLegacy12 = loadCbctViewerStateSidecar({
+			organizationId: "org-p3b",
+			currentGeometry: geom,
+			storage,
+		});
+		assert.equal(loadedLegacy12.status, "loaded");
+		assert.equal(loadedLegacy12.state?.panoThicknessMm, 12.0);
+		assert.equal(loadedLegacy12.state?.enableVariableTrough, false);
+		assert.equal(
+			resolvePanoTroughPresetFromThickness(
+				loadedLegacy12.state?.panoThicknessMm ?? 6.5,
+				loadedLegacy12.state?.enableVariableTrough,
 			),
 			"12mm",
 		);
@@ -518,9 +546,10 @@ describe("CBCT Wave P3b: Overlays extended-arch sync, enableVariableTrough persi
 		assert.equal(loadedLegacy.status, "loaded");
 		assert.equal(loadedLegacy.state?.enableVariableTrough, undefined);
 		assert.equal(
-			resolvePanoTroughPresetFromThickness(loadedLegacy.state?.panoThicknessMm ?? 12.0, loadedLegacy.state?.enableVariableTrough),
+			resolvePanoTroughPresetFromThickness(loadedLegacy.state?.panoThicknessMm ?? 6.5, loadedLegacy.state?.enableVariableTrough),
 			"variable",
 		);
+		assert.equal(resolvePanoTroughPresetFromThickness(6.5, undefined), "6.5mm");
 		assert.equal(resolvePanoTroughPresetFromThickness(12.0, undefined), "12mm");
 		assert.equal(resolvePanoTroughPresetFromThickness(1.0, undefined), "1mm");
 		assert.equal(resolvePanoTroughPresetFromThickness(25.0, undefined), "25mm");

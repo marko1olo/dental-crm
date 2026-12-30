@@ -45,8 +45,8 @@ export interface CbctContrastPopoverProps {
 	readonly onChangeSlabMode?: ((mode: SlabProjectionMode) => void) | undefined;
 	readonly panoThicknessMm?: number | undefined;
 	readonly onChangePanoThicknessMm?: ((th: number) => void) | undefined;
-	readonly panoTroughPreset?: "1mm" | "12mm" | "variable" | "25mm" | undefined;
-	readonly onSelectPanoTroughPreset?: ((preset: "1mm" | "12mm" | "variable" | "25mm") => void) | undefined;
+	readonly panoTroughPreset?: "1mm" | "6.5mm" | "12mm" | "variable" | "25mm" | undefined;
+	readonly onSelectPanoTroughPreset?: ((preset: "1mm" | "6.5mm" | "12mm" | "variable" | "25mm") => void) | undefined;
 	readonly isUnsharpActive?: boolean | undefined;
 	readonly onToggleUnsharp?: (() => void) | undefined;
 	readonly gamma?: number | undefined;
@@ -131,7 +131,7 @@ export const CbctContrastPopover: React.FC<CbctContrastPopoverProps> = ({
 	onChangeSlabThicknessMm,
 	slabMode,
 	onChangeSlabMode,
-	panoThicknessMm = 12.0,
+	panoThicknessMm = 6.5,
 	onChangePanoThicknessMm,
 	panoTroughPreset,
 	onSelectPanoTroughPreset,
@@ -184,7 +184,9 @@ export const CbctContrastPopover: React.FC<CbctContrastPopoverProps> = ({
 					? "1mm"
 					: Math.abs(nextMm - 25.0) <= 0.5
 						? "25mm"
-						: "12mm";
+						: Math.abs(nextMm - 12.0) <= 0.25
+							? "12mm"
+							: "6.5mm";
 			onSelectPanoTroughPreset?.(fixedPreset);
 		}
 		onChangePanoThicknessMm?.(nextMm);
@@ -200,10 +202,10 @@ export const CbctContrastPopover: React.FC<CbctContrastPopoverProps> = ({
 		}
 		onChangeSlabThicknessMm?.(1.0);
 		onChangeSlabMode?.("single");
-		if (isVariableTrough) {
-			onSelectPanoTroughPreset?.("12mm");
+		if (panoTroughPreset !== "6.5mm") {
+			onSelectPanoTroughPreset?.("6.5mm");
 		}
-		onChangePanoThicknessMm?.(12.0);
+		onChangePanoThicknessMm?.(6.5);
 		onChangeGamma?.(1.0);
 		onChangeDenoiseAmount?.(0);
 		onChangeSharpenAmount?.(0);
@@ -499,7 +501,7 @@ export const CbctContrastPopover: React.FC<CbctContrastPopoverProps> = ({
 							min={1.0}
 							max={25.0}
 							step={0.5}
-							value={panoThicknessMm ?? 12.0}
+							value={panoThicknessMm ?? 6.5}
 							unit="мм"
 							formatValue={(val) => val.toFixed(1).replace(".", ",")}
 							onChange={handlePanoThicknessSliderChange}

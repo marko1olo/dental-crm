@@ -54,6 +54,7 @@ export function resolvePanoTroughPresetFromThickness(
 	if (enableVariableTrough === true) return "variable";
 	if (enableVariableTrough === false) return resolveFixedPanoTroughPreset(thicknessMm);
 	if (Math.abs(thicknessMm - 1.0) <= 0.15) return "1mm";
+	if (Math.abs(thicknessMm - 6.5) <= 0.25) return "6.5mm";
 	if (Math.abs(thicknessMm - 12.0) <= 0.25) return "12mm";
 	if (Math.abs(thicknessMm - 25.0) <= 0.5) return "25mm";
 	return "variable";

@@ -39,7 +39,7 @@ export interface CbctPanoramicCurvePanelProps {
 	readonly onChangePanoTiltMode?: ((mode: PanoTiltMode) => void) | undefined;
 	readonly panoThicknessMm?: number | undefined;
 	readonly onChangePanoThicknessMm?: ((thicknessMm: number) => void) | undefined;
-	readonly panoTroughPreset?: "1mm" | "12mm" | "variable" | "25mm" | undefined;
+	readonly panoTroughPreset?: "1mm" | "6.5mm" | "12mm" | "variable" | "25mm" | undefined;
 	readonly sharpnessAmount?: number | undefined;
 	readonly onChangeSharpnessAmount?: ((amount: number) => void) | undefined;
 	readonly isUnsharpActive?: boolean | undefined;
@@ -78,7 +78,7 @@ const TILT_MODE_OPTIONS = [
 
 export const CbctPanoramicCurvePanel: React.FC<CbctPanoramicCurvePanelProps> = ({
 	volume, archCurve, onAutoDetectArch, onDrawArch, isDrawingArch = false, onClearArch,
-	panoTiltMode = "teeth", onChangePanoTiltMode, panoThicknessMm = 12.0, onChangePanoThicknessMm,
+	panoTiltMode = "teeth", onChangePanoTiltMode, panoThicknessMm = 6.5, onChangePanoThicknessMm,
 	panoTroughPreset, sharpnessAmount = 0, onChangeSharpnessAmount, isUnsharpActive = false, onToggleUnsharp,
 	projectionModeSlot, panoHeightMm, onChangePanoHeightMm, panoLayerOffsetMm = 0, onChangePanoLayerOffsetMm,
 	windowWidth, windowLevel, onChangeWindowWidth, onChangeWindowLevel,

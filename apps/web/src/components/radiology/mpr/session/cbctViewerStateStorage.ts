@@ -226,7 +226,7 @@ export function sanitizePersistedCbctViewerState(raw: PersistedCbctViewerState):
 		: "film_opg";
 	return {
 		panoProjectionMode: safeProjectionMode,
-		panoThicknessMm: Number(clampRange(raw.panoThicknessMm, 0.5, 30, 12).toFixed(1)),
+		panoThicknessMm: Number(clampRange(raw.panoThicknessMm, 0.5, 30, 6.5).toFixed(1)),
 		...(typeof raw.enableVariableTrough === "boolean"
 			? { enableVariableTrough: raw.enableVariableTrough }
 			: {}),

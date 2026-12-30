@@ -102,7 +102,7 @@ export function applyCbctStudioResetAll(state: CbctResetAllStateSlice): void {
 	state.setViewportWindowOverrides(null);
 	state.setSlabMode("single");
 	state.setSlabThicknessMm(1.0);
-	const resetPanoThicknessMm = 12.0;
+	const resetPanoThicknessMm = 6.5;
 	state.setPanoThicknessMm(resetPanoThicknessMm);
 	state.setPanoTroughPreset(resolvePanoTroughPresetFromThickness(resetPanoThicknessMm));
 	state.setPanoProjectionMode("film_opg");

@@ -65,6 +65,29 @@ export const CbctPanoProjectionModeSwitch: React.FC<CbctPanoProjectionModeSwitch
 	</div>
 );
 
+export type PanoTroughPresetValue = "1mm" | "6.5mm" | "12mm" | "variable" | "25mm";
+
+export const PANO_TROUGH_PRESET_OPTIONS: ReadonlyArray<{
+	readonly value: PanoTroughPresetValue;
+	readonly label: string;
+}> = [
+	{ value: "1mm", label: "Тонкий 1 мм" },
+	{ value: "6.5mm", label: "Стандарт 6,5 мм" },
+	{ value: "12mm", label: "Слой 12 мм" },
+	{ value: "variable", label: "Обе дуги 9–20 мм" },
+	{ value: "25mm", label: "Широкий 25 мм" },
+];
+
+export function isPanoTroughPresetValue(value: string): value is PanoTroughPresetValue {
+	return (
+		value === "1mm" ||
+		value === "6.5mm" ||
+		value === "12mm" ||
+		value === "variable" ||
+		value === "25mm"
+	);
+}
+
 export interface PanoramicWorkspaceProps extends WorkspaceCommonProps {
 	readonly jawType?: "mandible" | "maxilla" | undefined;
 	readonly onSwitchJaw?: ((jaw: "mandible" | "maxilla") => void) | undefined;
@@ -83,8 +106,8 @@ export interface PanoramicWorkspaceProps extends WorkspaceCommonProps {
 	readonly archControlMode?: "magnetic_5" | "full_16" | undefined;
 	readonly onToggleArchControlMode?: (() => void) | undefined;
 	readonly onAlignOcclusalHorizon?: (() => void) | undefined;
-	readonly panoTroughPreset?: "1mm" | "12mm" | "variable" | "25mm" | undefined;
-	readonly onSelectPanoTroughPreset?: ((preset: "1mm" | "12mm" | "variable" | "25mm") => void) | undefined;
+	readonly panoTroughPreset?: "1mm" | "6.5mm" | "12mm" | "variable" | "25mm" | undefined;
+	readonly onSelectPanoTroughPreset?: ((preset: "1mm" | "6.5mm" | "12mm" | "variable" | "25mm") => void) | undefined;
 	readonly onAutoDetectArch?: (() => void) | undefined;
 	readonly onDrawArch?: (() => void) | undefined;
 	readonly isDrawingArch?: boolean | undefined;
@@ -124,11 +147,11 @@ export const PanoramicWorkspace: React.FC<PanoramicWorkspaceProps> = ({
 	onChangeWindowWidth,
 	windowLevel = 525,
 	onChangeWindowLevel,
-	panoThicknessMm = 12.0,
+	panoThicknessMm = 6.5,
 	onChangePanoThicknessMm,
 	panoProjectionMode = "film_opg",
 	onChangePanoProjectionMode,
-	panoTroughPreset = "12mm",
+	panoTroughPreset = "6.5mm",
 	onSelectPanoTroughPreset,
 	onAutoDetectArch,
 	onDrawArch,
@@ -267,7 +290,7 @@ export const PanoramicWorkspace: React.FC<PanoramicWorkspaceProps> = ({
 						<span className="font-semibold text-[var(--ink)] text-[11px] whitespace-nowrap">Панорама ОПТГ</span>
 						{!onSelectPanoTroughPreset && (
 							<span className="font-mono text-[var(--ink-muted)] text-[11px] whitespace-nowrap">
-								{(panoThicknessMm ?? 12.0).toFixed(1)} мм
+								{(panoThicknessMm ?? 6.5).toFixed(1)} мм
 							</span>
 						)}
 					</div>
@@ -330,17 +353,12 @@ export const PanoramicWorkspace: React.FC<PanoramicWorkspaceProps> = ({
 								testId="cbct-pano-trough-select"
 								value={panoTroughPreset}
 								onChange={(next) => {
-									if (next === "1mm" || next === "12mm" || next === "variable" || next === "25mm") {
+									if (isPanoTroughPresetValue(next)) {
 										onSelectPanoTroughPreset(next);
 									}
 								}}
 								className="[&>button]:h-7 [&>button]:min-h-[28px] max-md:[&>button]:h-11 max-md:[&>button]:min-h-[44px] [&>button]:px-2 [&>button]:text-[11px]"
-								options={[
-									{ value: "1mm", label: "Тонкий 1 мм" },
-									{ value: "12mm", label: "Слой 12 мм" },
-									{ value: "variable", label: "Обе дуги 9–20 мм" },
-									{ value: "25mm", label: "Широкий 25 мм" },
-								]}
+								options={PANO_TROUGH_PRESET_OPTIONS}
 							/>
 						</div>
 					)}

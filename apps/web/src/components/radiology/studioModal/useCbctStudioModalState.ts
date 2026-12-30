@@ -81,23 +81,25 @@ import type {
 	CbctRoiCircleMeasurement,
 } from "../mpr/measurements/cbctMeasurementRegistryAdapter";
 
-export type PanoTroughPreset = "1mm" | "12mm" | "variable" | "25mm";
+export type PanoTroughPreset = "1mm" | "6.5mm" | "12mm" | "variable" | "25mm";
 
 export function resolveFixedPanoTroughPreset(
 	thicknessMm: number,
 ): Exclude<PanoTroughPreset, "variable"> {
 	if (Math.abs(thicknessMm - 1.0) <= 0.15) return "1mm";
+	if (Math.abs(thicknessMm - 12.0) <= 0.25) return "12mm";
 	if (Math.abs(thicknessMm - 25.0) <= 0.5) return "25mm";
-	return "12mm";
+	return "6.5mm";
 }
 
-/** Avoids colliding with fixed 1/12/25 mm presets so "variable" round-trips cleanly in localStorage. */
+/** Avoids colliding with fixed 1/6.5/12/25 mm presets so "variable" round-trips cleanly in localStorage. */
 export function resolveVariableTroughThicknessMm(optimalThicknessMm?: number | null | undefined): number {
 	if (
 		optimalThicknessMm === undefined ||
 		optimalThicknessMm === null ||
 		!Number.isFinite(optimalThicknessMm) ||
 		Math.abs(optimalThicknessMm - 1.0) <= 0.15 ||
+		Math.abs(optimalThicknessMm - 6.5) <= 0.25 ||
 		Math.abs(optimalThicknessMm - 12.0) <= 0.25 ||
 		Math.abs(optimalThicknessMm - 25.0) <= 0.5
 	) {
@@ -276,7 +278,7 @@ export function useCbctStudioModalState({
 	const [showDentalArch, setShowDentalArch] = useState<boolean>(initialStudioMode === "panoramic");
 	const [archControlMode, setArchControlMode] = useState<ArchControlDisplayMode>("magnetic_5");
 	const [isDraggingArchCurve, setIsDraggingArchCurve] = useState<boolean>(false);
-	const [panoTroughPreset, setPanoTroughPreset] = useState<PanoTroughPreset>("12mm");
+	const [panoTroughPreset, setPanoTroughPreset] = useState<PanoTroughPreset>("6.5mm");
 	const [showEdgeRulers, setShowEdgeRulers] = useState<boolean>(false);
 	const [hoveredViewport, setHoveredViewport] = useState<CbctViewportType | null>(null);
 	const [archCurve, setArchCurve] = useState<DentalArchCurve>(() =>
@@ -573,6 +575,7 @@ export function useCbctStudioModalState({
 	const selectPanoTroughPreset = useCallback((preset: PanoTroughPreset) => {
 		setPanoTroughPreset(preset);
 		if (preset === "1mm") setPanoThicknessMm(1.0);
+		else if (preset === "6.5mm") setPanoThicknessMm(6.5);
 		else if (preset === "12mm") setPanoThicknessMm(12.0);
 		else if (preset === "25mm") setPanoThicknessMm(25.0);
 		else setPanoThicknessMm(resolveVariableTroughThicknessMm(archCurve.optimalTroughThicknessMm));
