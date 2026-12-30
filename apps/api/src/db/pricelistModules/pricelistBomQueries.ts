@@ -5,6 +5,7 @@ import {
 	rublesToKopecks,
 } from "@dental/shared";
 import { and, eq } from "drizzle-orm";
+import { toSafeKopecksNumber } from "../../core/safeJson.js";
 import { withTenantReadCtx, withTenantWriteCtx, type TenantDb } from "../rls.js";
 import * as schema from "../schema.js";
 import {
@@ -55,13 +56,23 @@ function resolveInventoryUnitCostKopecks(inv: {
 	pricePerUnitKopecks?: bigint | number | null | undefined;
 	unitCostKopecks?: bigint | number | null | undefined;
 }): number {
-	const priceKopecks = Number(inv.pricePerUnitKopecks ?? 0);
-	if (Number.isFinite(priceKopecks) && priceKopecks > 0) {
-		return priceKopecks;
+	if (inv.pricePerUnitKopecks !== null && inv.pricePerUnitKopecks !== undefined) {
+		const priceKopecks = toSafeKopecksNumber(inv.pricePerUnitKopecks, Number.NaN);
+		if (!Number.isFinite(priceKopecks)) {
+			throw new RangeError(`Invalid pricePerUnitKopecks value: ${String(inv.pricePerUnitKopecks)}`);
+		}
+		if (priceKopecks > 0) {
+			return priceKopecks;
+		}
 	}
-	const unitKopecks = Number(inv.unitCostKopecks ?? 0);
-	if (Number.isFinite(unitKopecks) && unitKopecks > 0) {
-		return unitKopecks;
+	if (inv.unitCostKopecks !== null && inv.unitCostKopecks !== undefined) {
+		const unitKopecks = toSafeKopecksNumber(inv.unitCostKopecks, Number.NaN);
+		if (!Number.isFinite(unitKopecks)) {
+			throw new RangeError(`Invalid unitCostKopecks value: ${String(inv.unitCostKopecks)}`);
+		}
+		if (unitKopecks > 0) {
+			return unitKopecks;
+		}
 	}
 	return parseStrictRublesToKopecks(inv.pricePerUnit) ?? 0;
 }

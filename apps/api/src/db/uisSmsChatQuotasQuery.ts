@@ -4,6 +4,7 @@ import {
 	resolveValidIanaTimeZone,
 } from "@dental/shared";
 import { and, asc, eq, sql } from "drizzle-orm";
+import { toSafeKopecksNumber } from "../core/safeJson.js";
 import { db } from "./client.js";
 import type { TenantDb } from "./rls.js";
 import { clinics, uisSmsChatQuotas } from "./schema.js";
@@ -20,6 +21,15 @@ async function resolveClinicQuotaDateKey(
 		.limit(1);
 	const effectiveTz = resolveValidIanaTimeZone(clinicRow?.timezone);
 	return formatDateKeyInTimeZone(moment, effectiveTz);
+}
+
+function toSafeQuotaCostKopecks(value: bigint | number | null | undefined): number {
+	if (value === null || value === undefined) return 0;
+	const safe = toSafeKopecksNumber(value, Number.NaN);
+	if (!Number.isFinite(safe)) {
+		throw new RangeError(`Invalid SMS quota costKopecks value: ${String(value)}`);
+	}
+	return safe;
 }
 
 export async function getDailySmsQuota(
@@ -41,7 +51,7 @@ export async function getDailySmsQuota(
 		.limit(1);
 
 	if (quota) {
-		const costKopecks = Number(quota.costKopecks ?? 0n);
+		const costKopecks = toSafeQuotaCostKopecks(quota.costKopecks);
 		return {
 			smsSentCount: quota.smsSentCount,
 			smsQuotaLimit: quota.smsQuotaLimit,
@@ -103,7 +113,7 @@ export async function ensureAndLockDailySmsQuota(
 
 	const smsSentCount = quota?.smsSentCount ?? 0;
 	const smsQuotaLimit = quota?.smsQuotaLimit ?? 300;
-	const costKopecks = Number(quota?.costKopecks ?? 0n);
+	const costKopecks = toSafeQuotaCostKopecks(quota?.costKopecks);
 	return {
 		smsSentCount,
 		smsQuotaLimit,

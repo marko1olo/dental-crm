@@ -23,6 +23,7 @@ import {
 	type ReceiveBatchInput,
 } from "../services/inventory/fefoStockService.js";
 import { formatDateIsoInTimeZone, resolveClinicTimeZone } from "../routes/payrollModules/payrollTypesAndQueries.js";
+import { toSafeKopecksNumber } from "../core/safeJson.js";
 import { withTenantReadCtx } from "./rls.js";
 import {
 	inventoryItems,
@@ -215,6 +216,15 @@ export interface SerializedInventoryItem
 	unitCostKopecks: number | null;
 }
 
+function toSafeNullableKopecks(value: bigint | number | null | undefined): number | null {
+	if (value === null || value === undefined) return null;
+	const safe = toSafeKopecksNumber(value, Number.NaN);
+	if (!Number.isFinite(safe)) {
+		throw new RangeError(`Invalid non-finite kopecks value: ${String(value)}`);
+	}
+	return safe;
+}
+
 export function serializeInventoryItem<T extends typeof inventoryItems.$inferSelect>(
 	item: T,
 ): Omit<T, "pricePerUnitKopecks" | "unitCostKopecks"> & {
@@ -223,10 +233,8 @@ export function serializeInventoryItem<T extends typeof inventoryItems.$inferSel
 } {
 	return {
 		...item,
-		pricePerUnitKopecks:
-			item.pricePerUnitKopecks != null ? Number(item.pricePerUnitKopecks) : null,
-		unitCostKopecks:
-			item.unitCostKopecks != null ? Number(item.unitCostKopecks) : null,
+		pricePerUnitKopecks: toSafeNullableKopecks(item.pricePerUnitKopecks),
+		unitCostKopecks: toSafeNullableKopecks(item.unitCostKopecks),
 	};
 }
 

@@ -6,6 +6,7 @@ import {
 	serviceCategorySchema,
 } from "@dental/shared";
 import { and, asc, eq, gt } from "drizzle-orm";
+import { toSafeKopecksNumber } from "../../core/safeJson.js";
 import { isPlainRecord } from "../../lib/safeHttpJson.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
 import { schemaIssueWords } from "../../utils/schemaRefusalWords.js";
@@ -50,8 +51,41 @@ function readMoneyRub(value: unknown): number | null {
 
 function readKopecksValue(value: unknown): number | null {
 	if (value === null || value === undefined) return null;
-	const parsed = typeof value === "bigint" ? Number(value) : typeof value === "number" ? value : Number(value);
-	return Number.isFinite(parsed) ? Math.round(parsed) : null;
+	if (typeof value === "bigint") {
+		return toSafeKopecksNumber(value);
+	}
+	if (typeof value === "number") {
+		if (!Number.isFinite(value)) return null;
+		const rounded = Math.round(value);
+		if (!Number.isSafeInteger(rounded)) {
+			throw new RangeError(`Kopecks number out of safe integer range: ${String(value)}`);
+		}
+		return rounded;
+	}
+	if (typeof value === "string") {
+		const trimmed = value.trim();
+		if (trimmed.length === 0) return null;
+		if (/^-?\d+$/.test(trimmed)) {
+			return toSafeKopecksNumber(BigInt(trimmed));
+		}
+		const parsed = Number(trimmed);
+		if (!Number.isFinite(parsed)) return null;
+		const rounded = Math.round(parsed);
+		if (!Number.isSafeInteger(rounded)) {
+			throw new RangeError(`Kopecks string out of safe integer range: ${trimmed}`);
+		}
+		return rounded;
+	}
+	return null;
+}
+
+function toSafeNullableSalaryKopecks(value: bigint | number | null | undefined): number | null {
+	if (value === null || value === undefined) return null;
+	const safe = toSafeKopecksNumber(value, Number.NaN);
+	if (!Number.isFinite(safe)) {
+		throw new RangeError(`Invalid salaryPriceKopecks value: ${String(value)}`);
+	}
+	return safe;
 }
 
 function resolvePrimaryKopecks(
@@ -168,10 +202,7 @@ export function projectServiceCatalogRows(
 			basePriceKopecks: resolvedPriceKopecks,
 			materialsCostKopecks: resolvedMaterialsCostKopecks,
 			labCostKopecks: resolvedLabCostKopecks,
-			salaryPriceKopecks:
-				row.salaryPriceKopecks !== null && row.salaryPriceKopecks !== undefined
-					? Number(row.salaryPriceKopecks)
-					: null,
+			salaryPriceKopecks: toSafeNullableSalaryKopecks(row.salaryPriceKopecks),
 			tierPrices: parseTierPrices(row.tierPrices),
 			priceKopecks: resolvedPriceKopecks,
 		});

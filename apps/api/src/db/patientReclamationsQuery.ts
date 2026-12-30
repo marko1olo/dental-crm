@@ -16,6 +16,7 @@
  * ложь из возможных на этом экране.
  */
 import { and, desc, eq } from "drizzle-orm";
+import { toSafeKopecksNumber } from "../core/safeJson.js";
 import { withTenantReadCtx, withTenantWriteCtx, type TenantDb } from "./rls.js";
 import * as schema from "./schema.js";
 
@@ -48,6 +49,15 @@ export type PatientReclamation = {
  * после JSON.stringify всё равно станет строкой — но тогда тип ответа зависел бы
  * от способа сериализации, а не от контракта.
  */
+function toSafeReclamationKopecks(value: bigint | number | null | undefined): number {
+	if (value === null || value === undefined) return 0;
+	const safe = toSafeKopecksNumber(value, Number.NaN);
+	if (!Number.isFinite(safe)) {
+		throw new RangeError(`Invalid refundApprovedKopecks value: ${String(value)}`);
+	}
+	return safe;
+}
+
 function toReclamation(
 	row: typeof schema.patientReclamations.$inferSelect,
 ): PatientReclamation {
@@ -68,7 +78,7 @@ function toReclamation(
 		zozppDeadlineAt: row.zozppDeadlineAt ? row.zozppDeadlineAt.toISOString() : null,
 		vkkScheduledAt: row.vkkScheduledAt ? row.vkkScheduledAt.toISOString() : null,
 		formalResponseDecision: row.formalResponseDecision ?? null,
-		refundApprovedKopecks: Number(row.refundApprovedKopecks ?? 0),
+		refundApprovedKopecks: toSafeReclamationKopecks(row.refundApprovedKopecks),
 		resolvedAt: row.resolvedAt ? row.resolvedAt.toISOString() : null,
 		createdAt: row.createdAt.toISOString(),
 	};
