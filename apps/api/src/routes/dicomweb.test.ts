@@ -82,6 +82,8 @@ type SelectRow = Record<string, unknown>;
 interface DbFixture {
 	/** Строки organizations. Пустой массив = организации с таким id не существует. */
 	organizations?: SelectRow[];
+	/** Строки clinics (часовой пояс для QIDO-RS). */
+	clinics?: SelectRow[];
 	/** Строки ветки imaging_series (серии снимков). */
 	series?: SelectRow[];
 	/** Строки ветки imaging_instances (индекс объектов). */
@@ -118,6 +120,7 @@ function mockDb(t: TestContext, fixture: DbFixture): { calls: number } {
 		let table: unknown = null;
 		const resolveRows = () => {
 			if (table === schema.organizations) return fixture.organizations ?? [];
+			if (table === schema.clinics) return fixture.clinics ?? [];
 			if (table === schema.imagingSeries) return fixture.series ?? [];
 			if (table === schema.imagingInstances) return fixture.instances ?? [];
 			if (table === schema.imagingStudies) return fixture.studies ?? [];
@@ -141,7 +144,28 @@ function mockDb(t: TestContext, fixture: DbFixture): { calls: number } {
 		) => Promise.resolve(resolveRows()).then(onfulfilled, onrejected);
 		return node;
 	};
+	const insert = () => {
+		let isReturning = false;
+		const node: Record<string, unknown> = {};
+		node.values = () => node;
+		node.onConflictDoNothing = () => node;
+		node.returning = () => {
+			isReturning = true;
+			return node;
+		};
+		node.then = (
+			onfulfilled?: ((value: unknown) => unknown) | null,
+			onrejected?: ((reason: unknown) => unknown) | null,
+		) =>
+			Promise.resolve(
+				isReturning
+					? [{ id: "audit-fixture-id", createdAt: new Date("2026-08-01T10:00:00.000Z") }]
+					: [],
+			).then(onfulfilled, onrejected);
+		return node;
+	};
 	t.mock.method(db, "select", select);
+	t.mock.method(db, "insert", insert);
 	/*
 	 * ЗАЧЕМ ЗАГЛУШКА dbRaw.transaction, А НЕ ТОЛЬКО db.select.
 	 *
@@ -161,7 +185,7 @@ function mockDb(t: TestContext, fixture: DbFixture): { calls: number } {
 		dbRaw,
 		"transaction",
 		async (callback: (tx: unknown) => Promise<unknown>) =>
-			callback({ execute: async () => ({ rows: [] }), select }),
+			callback({ execute: async () => ({ rows: [] }), select, insert }),
 	);
 	return counter;
 }
@@ -394,7 +418,9 @@ test("гейт клинического чтения отказывает ток
 	await app.close();
 });
 
-test("гейт клинического чтения с верным секретом администратора отдаёт снимок владельцу", async (t) => {
+test("гейт клинического чтения блокирует clinic_token даже с секретом администратора (Helium-217)", async (t) => {
+	// Helium-217 (747996496c) убрал allowAdminSecretBypass и ветку authMode === "admin_secret"
+	// в dicomwebRegistration.ts: доступ к КТ/DICOM требует подписанного staff_token клинической роли.
 	enableClinicalReadGate(t);
 	mockDb(t, { organizations: existingOrganization() });
 	const app = await buildApp();
@@ -405,13 +431,34 @@ test("гейт клинического чтения с верным секре�
 		headers: { ...clinicOnlyHeaders(), [denteAdminSecretHeader]: ADMIN_GATE_PROBE },
 	});
 
-	assert.strictEqual(response.statusCode, 200);
-	assert.strictEqual(response.headers["content-type"], "application/dicom");
-	assert.strictEqual(response.rawPayload.length, SAMPLE_BYTES);
-	assert.strictEqual(
-		response.rawPayload.subarray(128, 132).toString("latin1"),
-		"DICM",
-	);
+	assert.strictEqual(response.statusCode, 403);
+	assert.strictEqual(response.json().error, "ClinicalReadSecretRequired");
+	assert.strictEqual(response.json().protectedArea, "dicom instance read");
+	assertNoDicomBytes(response);
+
+	await app.close();
+});
+
+test("гейт клинического чтения с подписанным staffToken врача или владельца отдаёт снимок владельцу", async (t) => {
+	enableClinicalReadGate(t);
+	mockDb(t, { organizations: existingOrganization() });
+	const app = await buildApp();
+
+	for (const role of ["doctor", "owner"] as const) {
+		const response = await app.inject({
+			method: "GET",
+			url: instanceUrl(SAMPLE_STUDY_UID, SAMPLE_SERIES_UID, SAMPLE_SOP_UID),
+			headers: clinicHeaders(ORGANIZATION_ID, role),
+		});
+
+		assert.strictEqual(response.statusCode, 200, `role=${role}`);
+		assert.strictEqual(response.headers["content-type"], "application/dicom");
+		assert.strictEqual(response.rawPayload.length, SAMPLE_BYTES);
+		assert.strictEqual(
+			response.rawPayload.subarray(128, 132).toString("latin1"),
+			"DICM",
+		);
+	}
 
 	await app.close();
 });

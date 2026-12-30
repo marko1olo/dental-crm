@@ -15,11 +15,13 @@ import {
 	verifyFiscalCompositeIdempotencyKey,
 	type CreateFiscalReceiptPayloadOutput as CreateFiscalReceiptPayload,
 } from "@dental/shared";
+import { getClinicWallClockParts, resolveClinicTimeZone } from "@dental/shared/time/clinicTime";
 import { and, eq, or, sql } from "drizzle-orm";
 import { fiscalReceiptQueue, payments } from "../../../db/schema.js";
 import { toPlainRecord } from "../../../lib/safeHttpJson.js";
 import { LanKktDriverService } from "../../../services/hardware/index.js";
 import { FiscalReceiptFactory, type Ffd12ReceiptPayload } from "../../../services/kkt/FiscalReceiptFactory.js";
+import { clinicTimeZone } from "../../../services/reports/managerReports/timezone.js";
 import { applyCashBoxFiscalReceipt } from "./receiptCashBoxLedger.js";
 import type { DbClientOrTransaction, PrintResultMetadata } from "./types.js";
 
@@ -54,22 +56,14 @@ export function generateFnQrCodeString(params: {
 	readonly fiscalDocumentNumber: string | number;
 	readonly fiscalSign: string;
 	readonly operationType?: number | string | undefined;
-	/** Клиника/ККТ в РФ: FNS QR t= обязателен в локальном времени (Europe/Moscow), не в UTC сервера. */
-	readonly timeZone?: string | undefined;
+	/** Клиника/ККТ в РФ: FNS QR t= обязателен в локальном времени клиники, не в UTC сервера. */
+	readonly timeZone?: string | null | undefined;
 }): string {
 	const dt = new Date(params.issuedAt);
-	const parts = new Intl.DateTimeFormat("en-GB", {
-		timeZone: params.timeZone ?? "Europe/Moscow",
-		year: "numeric",
-		month: "2-digit",
-		day: "2-digit",
-		hour: "2-digit",
-		minute: "2-digit",
-		hour12: false,
-	}).formatToParts(dt);
-	const part = (type: Intl.DateTimeFormatPartTypes): string =>
-		parts.find((p) => p.type === type)?.value ?? "00";
-	const timeStr = `${part("year")}${part("month")}${part("day")}T${part("hour") === "24" ? "00" : part("hour")}${part("minute")}`;
+	const resolvedTimeZone = resolveClinicTimeZone(params.timeZone);
+	const wall = getClinicWallClockParts(dt, resolvedTimeZone);
+	const pad2 = (value: number): string => String(value).padStart(2, "0");
+	const timeStr = `${String(wall.year).padStart(4, "0")}${pad2(wall.month)}${pad2(wall.day)}T${pad2(wall.hour)}${pad2(wall.minute)}`;
 
 	const sumStr = kopecksToNumericString(params.totalKopecks);
 	const nType = params.operationType ? String(params.operationType) : "1";
@@ -222,6 +216,7 @@ export async function finalizeKktPrintAndBuffer(
 	data: CreateFiscalReceiptPayload,
 	compiled: Ffd12ReceiptPayload,
 	printResult: PrintResultMetadata,
+	options?: { readonly timeZone?: string | null | undefined },
 ): Promise<Record<string, unknown>> {
 	const isOffline = printResult.status === "hardware_offline";
 	const now = new Date();
@@ -271,18 +266,21 @@ export async function finalizeKktPrintAndBuffer(
 		}
 	}
 
-	const effectiveQrString =
-		printResult.qrString ||
-		(printResult.fnSerial && printResult.fiscalDocumentNumber && printResult.fiscalSign
-			? generateFnQrCodeString({
-					issuedAt: printResult.receiptIssuedAt || now,
-					totalKopecks: data.totalKopecks,
-					fnSerial: printResult.fnSerial,
-					fiscalDocumentNumber: printResult.fiscalDocumentNumber,
-					fiscalSign: printResult.fiscalSign,
-					operationType: FiscalReceiptFactory.resolveTag1054(data.operationType),
-				})
-			: null);
+	let effectiveQrString: string | null = printResult.qrString || null;
+	if (!effectiveQrString && printResult.fnSerial && printResult.fiscalDocumentNumber && printResult.fiscalSign) {
+		const resolvedTz = resolveClinicTimeZone(
+			options?.timeZone !== undefined ? options.timeZone : await clinicTimeZone(orgId, tx),
+		);
+		effectiveQrString = generateFnQrCodeString({
+			issuedAt: printResult.receiptIssuedAt || now,
+			totalKopecks: data.totalKopecks,
+			fnSerial: printResult.fnSerial,
+			fiscalDocumentNumber: printResult.fiscalDocumentNumber,
+			fiscalSign: printResult.fiscalSign,
+			operationType: FiscalReceiptFactory.resolveTag1054(data.operationType),
+			timeZone: resolvedTz,
+		});
+	}
 
 	const payloadToStore: Record<string, unknown> = {
 		...compiled,

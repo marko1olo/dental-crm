@@ -222,40 +222,71 @@ describe("54-FZ FFD 1.2 Fiscal Routes Suite (/api/fiscal/*)", () => {
 			],
 		};
 
-		const res = await app.inject({
-			method: "POST",
-			url: "/api/fiscal/receipts",
-			headers: {
-				[CLINIC_TOKEN_HEADER]: clinicToken,
-				[STAFF_TOKEN_HEADER]: staffToken,
-				"idempotency-key": randomUUID(),
-			},
-			payload,
-		});
+		const prevFnSerial = process.env.KKT_FN_SERIAL;
+		delete process.env.KKT_FN_SERIAL;
+		try {
+			const resNoFn = await app.inject({
+				method: "POST",
+				url: "/api/fiscal/receipts",
+				headers: {
+					[CLINIC_TOKEN_HEADER]: clinicToken,
+					[STAFF_TOKEN_HEADER]: staffToken,
+					"idempotency-key": randomUUID(),
+				},
+				payload,
+			});
 
-		assert.equal(res.statusCode, 201);
-		const body = JSON.parse(res.body);
-		assert.equal(body.success, true);
-		assert.ok(body.queueId);
-		assert.ok(body.fiscalDocumentNumber);
-		assert.ok(body.fiscalSign);
-		assert.ok(body.ofdVerificationUrl.includes("fn="));
-		assert.ok(body.qrString.startsWith("t="));
+			assert.equal(resNoFn.statusCode, 201);
+			const bodyNoFn = JSON.parse(resNoFn.body);
+			assert.equal(bodyNoFn.success, true);
+			assert.ok(bodyNoFn.queueId);
+			assert.ok(bodyNoFn.fiscalDocumentNumber);
+			assert.ok(bodyNoFn.fiscalSign);
+			assert.equal(bodyNoFn.fnSerial, "");
+			assert.equal(bodyNoFn.ofdVerificationUrl, "");
+			assert.equal(bodyNoFn.qrString, null);
 
-		// Verify database queue item
-		const [queueItem] = await withFixtureTenant(ORG_ID, async (tx) =>
-			tx
-				.select()
-				.from(fiscalReceiptQueue)
-				.where(
-					and(
-						eq(fiscalReceiptQueue.id, body.queueId),
-						eq(fiscalReceiptQueue.organizationId, ORG_ID),
+			process.env.KKT_FN_SERIAL = "0000000000000001";
+			const res = await app.inject({
+				method: "POST",
+				url: "/api/fiscal/receipts",
+				headers: {
+					[CLINIC_TOKEN_HEADER]: clinicToken,
+					[STAFF_TOKEN_HEADER]: staffToken,
+					"idempotency-key": randomUUID(),
+				},
+				payload,
+			});
+
+			assert.equal(res.statusCode, 201);
+			const body = JSON.parse(res.body);
+			assert.equal(body.success, true);
+			assert.ok(body.queueId);
+			assert.ok(body.fiscalDocumentNumber);
+			assert.ok(body.fiscalSign);
+			assert.equal(body.fnSerial, "0000000000000001");
+			assert.ok(body.ofdVerificationUrl.includes("fn=0000000000000001"));
+			assert.ok(body.qrString.startsWith("t="));
+			assert.ok(body.qrString.includes("fn=0000000000000001"));
+
+			// Verify database queue item
+			const [queueItem] = await withFixtureTenant(ORG_ID, async (tx) =>
+				tx
+					.select()
+					.from(fiscalReceiptQueue)
+					.where(
+						and(
+							eq(fiscalReceiptQueue.id, body.queueId),
+							eq(fiscalReceiptQueue.organizationId, ORG_ID),
+						),
 					),
-				),
-		);
-		assert.ok(queueItem);
-		assert.equal(queueItem.receiptType, "income");
+			);
+			assert.ok(queueItem);
+			assert.equal(queueItem.receiptType, "income");
+		} finally {
+			if (prevFnSerial === undefined) delete process.env.KKT_FN_SERIAL;
+			else process.env.KKT_FN_SERIAL = prevFnSerial;
+		}
 	});
 
 	it("1.4 POST /api/fiscal/receipts — Issues Final Settlement with Advance Offset (Зачет аванса, признак 4)", async () => {

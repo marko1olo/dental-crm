@@ -26,6 +26,8 @@ export interface KktLanConfig {
 	readonly externalRequestId?: string | undefined;
 	readonly companyInn?: string | undefined;
 	readonly useShtrikhFfd12Tlv?: boolean | undefined;
+	/** Canonical IANA clinic timezone for 54-FZ QR Tag 1196 (t=). */
+	readonly timeZone?: string | undefined;
 }
 
 export interface KktDeviceStatus {

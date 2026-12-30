@@ -167,7 +167,8 @@ export async function handleFiscalReceipt(
 		}
 
 		const queueRow = await bufferPendingFiscalReceipt(tx, orgId, data, compiled);
-		return { isExisting: false, queueRow };
+		const timeZone = await clinicTimeZone(orgId, tx);
+		return { isExisting: false, queueRow, timeZone };
 	});
 
 	if ("isSandboxBlocked" in preflight && preflight.isSandboxBlocked) {
@@ -190,7 +191,10 @@ export async function handleFiscalReceipt(
 	}
 
 	// Phase 2: Network I/O OUTSIDE of database transaction (Outbox Pattern)
-	const printResult = await LanKktDriverService.printFiscalReceipt(compiled);
+	const printResult = await LanKktDriverService.printFiscalReceipt(
+		compiled,
+		preflight.timeZone ? { timeZone: preflight.timeZone } : undefined,
+	);
 
 	// Phase 3: Fast Transaction (Finalize Queue Item + Cashbox Ledger)
 	const finalResult = await withTenantWriteCtx(orgId, async (tx) => {
@@ -201,6 +205,7 @@ export async function handleFiscalReceipt(
 			data,
 			compiled,
 			printResult,
+			{ timeZone: preflight.timeZone },
 		);
 	});
 

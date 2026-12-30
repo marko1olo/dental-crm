@@ -228,6 +228,7 @@ async function printViaShtrikhMTcp(
 			fiscalDocNumber,
 			fiscalSign,
 			operationType: receipt.tag1054_operationType,
+			...(cfg.timeZone ? { timeZone: cfg.timeZone } : {}),
 		}),
 		receiptIssuedAt: now.toISOString(),
 	};
@@ -332,6 +333,7 @@ export async function printKktFiscalReceipt(
 				fiscalDocNumber,
 				fiscalSign,
 				operationType: receipt.tag1054_operationType,
+				...(cfg.timeZone ? { timeZone: cfg.timeZone } : {}),
 			});
 
 			return {
@@ -388,6 +390,7 @@ export async function printKktFiscalReceipt(
 								fiscalDocNumber,
 								fiscalSign,
 								operationType: receipt.tag1054_operationType,
+								...(cfg.timeZone ? { timeZone: cfg.timeZone } : {}),
 							}),
 						}
 					: {}),

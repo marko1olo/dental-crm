@@ -460,6 +460,15 @@ describe("V3-F7 Implant Studio Drag Invariance, Anatomical Focus & Clean UI 6G S
 		assert.equal(implantHeaderHtml.includes("В карту"), false, "Header must omit duplicate В карту in implant mode");
 		assert.ok(implantHeaderHtml.includes("Отчёт А4"));
 
+		const countPrimaryButtons = (html: string): number => {
+			const buttonTags = html.match(/<button\b[^>]*>/g) ?? [];
+			return buttonTags.filter(
+				(tag) =>
+					tag.includes("bg-[var(--primary)]") &&
+					tag.includes("text-[var(--primary-fg)]"),
+			).length;
+		};
+
 		const panoHeaderHtml = renderToString(
 			React.createElement(CbctHeaderExportActions, {
 				studioMode: "panoramic",
@@ -470,8 +479,7 @@ describe("V3-F7 Implant Studio Drag Invariance, Anatomical Focus & Clean UI 6G S
 			}),
 		);
 		assert.equal(
-			(panoHeaderHtml.match(/data-variant="primary"/g) ?? []).length ||
-				(panoHeaderHtml.match(/bg-\[var\(--primary\)\] hover:bg-\[var\(--primary-hover\)\] text-white/g) ?? []).length,
+			countPrimaryButtons(panoHeaderHtml),
 			1,
 			"Desktop header must expose strictly 1 Primary CTA when sidebar is closed",
 		);
@@ -486,8 +494,7 @@ describe("V3-F7 Implant Studio Drag Invariance, Anatomical Focus & Clean UI 6G S
 			}),
 		);
 		assert.equal(
-			(panoWithoutFinanceHtml.match(/data-variant="primary"/g) ?? []).length ||
-				(panoWithoutFinanceHtml.match(/bg-\[var\(--primary\)\] hover:bg-\[var\(--primary-hover\)\] text-white/g) ?? []).length,
+			countPrimaryButtons(panoWithoutFinanceHtml),
 			1,
 			"Fallback primary action must stay strictly 1 (В карту) when finance callback is absent",
 		);
@@ -502,7 +509,7 @@ describe("V3-F7 Implant Studio Drag Invariance, Anatomical Focus & Clean UI 6G S
 			}),
 		);
 		assert.equal(
-			(emptyVolumeHeaderHtml.match(/data-variant="primary"/g) ?? []).length,
+			countPrimaryButtons(emptyVolumeHeaderHtml),
 			0,
 			"Header must keep export actions secondary when no volume is loaded so empty dropzone stays the sole Primary CTA",
 		);
@@ -516,7 +523,7 @@ describe("V3-F7 Implant Studio Drag Invariance, Anatomical Focus & Clean UI 6G S
 			}),
 		);
 		assert.equal(
-			(emptyVolumeNoFinanceHtml.match(/data-variant="primary"/g) ?? []).length,
+			countPrimaryButtons(emptyVolumeNoFinanceHtml),
 			0,
 			"Fallback В карту action must also stay secondary when no volume is loaded",
 		);
@@ -606,7 +613,10 @@ describe("V3-F7 Implant Studio Drag Invariance, Anatomical Focus & Clean UI 6G S
 		assert.ok(!panoVisibleHtml.includes('data-testid="cbct-panoramic-dominant-container"') || !panoVisibleHtml.match(/class="[^"]*hidden lg:flex[^"]*" data-testid="cbct-panoramic-dominant-container"/));
 		assert.ok(panoVisibleHtml.includes('data-testid="cbct-pano-quiet-hud-chip"'));
 		assert.ok(panoVisibleHtml.includes("Панорама ОПТГ"));
-		assert.ok(panoVisibleHtml.replace(/<!--\s*-->/g, "").includes("12.0 мм"));
+		const strippedPanoHtml = panoVisibleHtml.replace(/<!--\s*-->/g, "");
+		assert.ok(strippedPanoHtml.includes("6,5 мм"));
+		assert.equal(strippedPanoHtml.includes("12.0 мм"), false);
+		assert.equal(strippedPanoHtml.includes("6.5 мм"), false);
 		assert.match(panoVisibleHtml, /class="[^"]*hidden lg:flex[^"]*" data-testid="cbct-panoramic-axial-quadrant"/);
 
 		const axialActiveHtml = renderToString(
