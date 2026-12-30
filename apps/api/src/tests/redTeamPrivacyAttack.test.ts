@@ -27,12 +27,12 @@
 
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
+import { eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import {
 	organizations,
 	patients,
 	toothStates,
-	treatmentPlanItemsNew,
 	treatmentPlans,
 	users,
 	visitDiaries,
@@ -43,8 +43,13 @@ import { registerInvoiceRoutes } from "../routes/invoices.js";
 import { registerOdontogramRoutes } from "../routes/odontogram.js";
 import { registerPatientRoutes } from "../routes/patients.js";
 import { registerVisitRoutes } from "../routes/visits.js";
-import { authTokenSecret } from "../security/authSecret.js";
+import {
+	authTokenSecret,
+	resetAuthSecretCacheForTests,
+} from "../security/authSecret.js";
+import { invalidateStaffSessionCache } from "../security/identity.js";
 import { registerMedicalSecrecyPayloadStripping } from "../security/medicalSecrecyWarden.js";
+import { issueStaffSession } from "../security/staffSessionService.js";
 import { wsBroker } from "../services/websocketBroker.js";
 import { signToken } from "../utils/cryptoHelper.js";
 import { registerRouteNotFoundHandler } from "../utils/routeNotFound.js";
@@ -53,6 +58,7 @@ import {
 	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "./support/fixtureOrganizations.js";
+import { withTxLocalRlsTesterRole } from "./support/rlsTesterRole.js";
 import { createTenantTestApp } from "./support/tenantTestApp.js";
 
 const NAMESPACE = "redTeamAttack";
@@ -66,8 +72,21 @@ const VISIT_ID = fixtureUuid(NAMESPACE, 7);
 const DIARY_ID = fixtureUuid(NAMESPACE, 8);
 const TOOTH_STATE_ID = fixtureUuid(NAMESPACE, 9);
 const PLAN_ID = fixtureUuid(NAMESPACE, 10);
+const OTHER_ORGANIZATION_ID = fixtureUuid(NAMESPACE, 20);
+const OTHER_DOCTOR_ID = fixtureUuid(NAMESPACE, 21);
+const OTHER_PATIENT_ID = fixtureUuid(NAMESPACE, 22);
+const OTHER_TOOTH_STATE_ID = fixtureUuid(NAMESPACE, 23);
 
 describe("RED-TEAM HAMMER: 152-FZ / 323-ФЗ Aggressive Attack Suite", { concurrency: 1 }, () => {
+	const prevEnv = {
+		NODE_ENV: process.env.NODE_ENV,
+		AUTH_TOKEN_SECRET: process.env.AUTH_TOKEN_SECRET,
+		DENTE_DEV_ALLOW_HEADER_ORG: process.env.DENTE_DEV_ALLOW_HEADER_ORG,
+		DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS:
+			process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS,
+		DENTE_CLINICAL_ALLOW_UNGUARDED_READS:
+			process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS,
+	};
 	let app: FastifyInstance;
 	let clinicToken = "";
 	let marketerStaffToken = "";
@@ -146,9 +165,13 @@ describe("RED-TEAM HAMMER: 152-FZ / 323-ФЗ Aggressive Attack Suite", { concurr
 
 	before(async () => {
 		process.env.NODE_ENV = "test";
-		process.env.DENTE_DEV_ALLOW_HEADER_ORG = "1";
+		process.env.AUTH_TOKEN_SECRET ??= "test-auth-token-secret";
+		process.env.DENTE_DEV_ALLOW_HEADER_ORG = "0";
+		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS = "0";
+		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS = "0";
+		resetAuthSecretCacheForTests();
 
-		await purgeFixtureOrganizations([ORGANIZATION_ID]);
+		await purgeFixtureOrganizations([ORGANIZATION_ID, OTHER_ORGANIZATION_ID]);
 
 		await withFixtureTenant(ORGANIZATION_ID, async (tx) => {
 			await tx
@@ -167,24 +190,30 @@ describe("RED-TEAM HAMMER: 152-FZ / 323-ФЗ Aggressive Attack Suite", { concurr
 						organizationId: ORGANIZATION_ID,
 						fullName: "Маркетолог Атакующий М.А.",
 						role: "marketer",
+						isActive: true,
 					},
 					{
 						id: RECEPTIONIST_USER_ID,
 						organizationId: ORGANIZATION_ID,
 						fullName: "Регистратор Ресепшена Р.Р.",
 						role: "receptionist",
+						isActive: true,
 					},
 					{
 						id: ADMIN_USER_ID,
 						organizationId: ORGANIZATION_ID,
 						fullName: "Системный Администратор С.А.",
 						role: "admin",
+						isActive: true,
 					},
 					{
 						id: DOCTOR_USER_ID,
 						organizationId: ORGANIZATION_ID,
 						fullName: "Лечащий Врач Стоматолог В.С.",
 						role: "doctor",
+						isMedicalWorker: true,
+						canSignMedicalRecords: true,
+						isActive: true,
 					},
 				])
 				.onConflictDoNothing();
@@ -293,44 +322,94 @@ describe("RED-TEAM HAMMER: 152-FZ / 323-ФЗ Aggressive Attack Suite", { concurr
 				.onConflictDoNothing();
 		});
 
+		await withFixtureTenant(OTHER_ORGANIZATION_ID, async (tx) => {
+			await tx
+				.insert(organizations)
+				.values({
+					id: OTHER_ORGANIZATION_ID,
+					name: "Чужая Клиника Ред-Тим 152-ФЗ",
+				})
+				.onConflictDoNothing();
+			await tx
+				.insert(users)
+				.values({
+					id: OTHER_DOCTOR_ID,
+					organizationId: OTHER_ORGANIZATION_ID,
+					fullName: "Врач Чужой Клиники",
+					role: "doctor",
+					isMedicalWorker: true,
+					canSignMedicalRecords: true,
+					isActive: true,
+				})
+				.onConflictDoNothing();
+			await tx
+				.insert(patients)
+				.values({
+					id: OTHER_PATIENT_ID,
+					organizationId: OTHER_ORGANIZATION_ID,
+					fullName: "Секретный Пациент Ред-Тим Чужой",
+					birthDate: "1992-07-08",
+					phone: "+79000000033",
+					status: "active",
+				})
+				.onConflictDoNothing();
+			await tx
+				.insert(toothStates)
+				.values({
+					id: OTHER_TOOTH_STATE_ID,
+					organizationId: OTHER_ORGANIZATION_ID,
+					patientId: OTHER_PATIENT_ID,
+					toothNumber: 47,
+					state: "caries",
+					surfaces: ["O"],
+					notes: "Чужой диагноз K04.8",
+				})
+				.onConflictDoNothing();
+		});
+
 		const secret = authTokenSecret();
 		clinicToken = signToken({ organizationId: ORGANIZATION_ID }, secret);
-		marketerStaffToken = signToken(
-			{
-				organizationId: ORGANIZATION_ID,
-				userId: MARKETER_USER_ID,
-				role: "marketer",
-				fullName: "Маркетолог Атакующий М.А.",
-			},
-			secret,
-		);
-		receptionistStaffToken = signToken(
-			{
-				organizationId: ORGANIZATION_ID,
-				userId: RECEPTIONIST_USER_ID,
-				role: "receptionist",
-				fullName: "Регистратор Ресепшена Р.Р.",
-			},
-			secret,
-		);
-		adminStaffToken = signToken(
-			{
-				organizationId: ORGANIZATION_ID,
-				userId: ADMIN_USER_ID,
-				role: "admin",
-				fullName: "Системный Администратор С.А.",
-			},
-			secret,
-		);
-		doctorStaffToken = signToken(
-			{
-				organizationId: ORGANIZATION_ID,
-				userId: DOCTOR_USER_ID,
-				role: "doctor",
-				fullName: "Лечащий Врач Стоматолог В.С.",
-			},
-			secret,
-		);
+		const [marketerSession, receptionistSession, adminSession, doctorSession] =
+			await Promise.all([
+				issueStaffSession({
+					organizationId: ORGANIZATION_ID,
+					user: {
+						id: MARKETER_USER_ID,
+						fullName: "Маркетолог Атакующий М.А.",
+						role: "marketer",
+					},
+				}),
+				issueStaffSession({
+					organizationId: ORGANIZATION_ID,
+					user: {
+						id: RECEPTIONIST_USER_ID,
+						fullName: "Регистратор Ресепшена Р.Р.",
+						role: "receptionist",
+					},
+				}),
+				issueStaffSession({
+					organizationId: ORGANIZATION_ID,
+					user: {
+						id: ADMIN_USER_ID,
+						fullName: "Системный Администратор С.А.",
+						role: "admin",
+					},
+				}),
+				issueStaffSession({
+					organizationId: ORGANIZATION_ID,
+					user: {
+						id: DOCTOR_USER_ID,
+						fullName: "Лечащий Врач Стоматолог В.С.",
+						role: "doctor",
+						isMedicalWorker: true,
+						canSignMedicalRecords: true,
+					},
+				}),
+			]);
+		marketerStaffToken = marketerSession.staffToken;
+		receptionistStaffToken = receptionistSession.staffToken;
+		adminStaffToken = adminSession.staffToken;
+		doctorStaffToken = doctorSession.staffToken;
 
 		app = createTenantTestApp();
 		registerRouteNotFoundHandler(app);
@@ -344,8 +423,20 @@ describe("RED-TEAM HAMMER: 152-FZ / 323-ФЗ Aggressive Attack Suite", { concurr
 	});
 
 	after(async () => {
+		invalidateStaffSessionCache(MARKETER_USER_ID, ORGANIZATION_ID);
+		invalidateStaffSessionCache(RECEPTIONIST_USER_ID, ORGANIZATION_ID);
+		invalidateStaffSessionCache(ADMIN_USER_ID, ORGANIZATION_ID);
+		invalidateStaffSessionCache(DOCTOR_USER_ID, ORGANIZATION_ID);
 		await app?.close();
-		await purgeFixtureOrganizations([ORGANIZATION_ID]);
+		await purgeFixtureOrganizations([ORGANIZATION_ID, OTHER_ORGANIZATION_ID]);
+		for (const [k, v] of Object.entries(prevEnv)) {
+			if (v === undefined) {
+				Reflect.deleteProperty(process.env, k);
+			} else {
+				process.env[k] = v;
+			}
+		}
+		resetAuthSecretCacheForTests();
 	});
 
 	// =========================================================================
@@ -723,31 +814,100 @@ describe("RED-TEAM HAMMER: 152-FZ / 323-ФЗ Aggressive Attack Suite", { concurr
 		};
 
 		wsBroker.addClient(fakeWs, ORGANIZATION_ID);
+		try {
+			// Имитируем широковещательное событие с клиническими диагнозами
+			const clinicalEvent = {
+				type: "UPDATE_ODONTOGRAM",
+				payload: {
+					patientId: PATIENT_ID,
+					states: [
+						{
+							toothNumber: 36,
+							state: "caries",
+							surfaces: ["MOD"],
+							notes: "Острый пульпит K04.0",
+						},
+					],
+				},
+			};
 
-		// Имитируем широковещательное событие с клиническими диагнозами
-		const clinicalEvent = {
-			type: "UPDATE_ODONTOGRAM",
-			payload: {
-				patientId: PATIENT_ID,
-				states: [
-					{
-						toothNumber: 36,
-						state: "caries",
-						surfaces: ["MOD"],
-						notes: "Острый пульпит K04.0",
-					},
-				],
+			wsBroker.broadcastToOrganization(ORGANIZATION_ID, clinicalEvent);
+
+			// 152-ФЗ / 323-ФЗ: Неклинический WebSocket-клиент категорически не должен получать клинические события!
+			assert.strictEqual(
+				receivedMessages.length,
+				0,
+				"WebSocket клиент маркетолога не должен получить клиническое событие UPDATE_ODONTOGRAM (152-ФЗ)",
+			);
+			console.log("✔ АТАКА 11 ОТБИТА: Клиническое событие UPDATE_ODONTOGRAM аппаратно заблокировано для неклинического сокета.");
+		} finally {
+			wsBroker.removeClient(fakeWs);
+		}
+	});
+
+	// =========================================================================
+	// АТАКА 12: ПОДМЕНА x-organization-id / organizationid ПОД FORCE RLS
+	// =========================================================================
+	test("ATTACK 12: Cross-tenant x-organization-id spoofing blocked under FORCE RLS", async () => {
+		const unauthSpoof = await app.inject({
+			method: "GET",
+			url: `/api/patients/${PATIENT_ID}/tooth-states`,
+			headers: {
+				"x-organization-id": ORGANIZATION_ID,
+				organizationid: ORGANIZATION_ID,
 			},
+		});
+		assert.strictEqual(unauthSpoof.statusCode, 401, unauthSpoof.payload);
+
+		const spoofHeaders = {
+			"x-dente-clinic-token": clinicToken,
+			"x-dente-staff-token": doctorStaffToken,
+			"x-organization-id": OTHER_ORGANIZATION_ID,
+			organizationid: OTHER_ORGANIZATION_ID,
 		};
 
-		wsBroker.broadcastToOrganization(ORGANIZATION_ID, clinicalEvent);
+		const listRes = await app.inject({
+			method: "GET",
+			url: "/api/patients",
+			headers: spoofHeaders,
+		});
+		assert.strictEqual(listRes.statusCode, 200, listRes.payload);
+		assert.strictEqual(listRes.payload.includes(OTHER_PATIENT_ID), false);
+		assert.strictEqual(listRes.payload.includes("Секретный Пациент Ред-Тим Чужой"), false);
 
-		// 152-ФЗ / 323-ФЗ: Неклинический WebSocket-клиент категорически не должен получать клинические события!
-		assert.strictEqual(
-			receivedMessages.length,
-			0,
-			"WebSocket клиент маркетолога не должен получить клиническое событие UPDATE_ODONTOGRAM (152-ФЗ)",
+		const toothRes = await app.inject({
+			method: "GET",
+			url: `/api/patients/${OTHER_PATIENT_ID}/tooth-states`,
+			headers: spoofHeaders,
+		});
+		assert.strictEqual(toothRes.statusCode, 404, toothRes.payload);
+
+		await withTxLocalRlsTesterRole(
+			{ tenantId: ORGANIZATION_ID, selectTables: ["patients", "tooth_states", "visits"] },
+			async (tx) => {
+				const leakedPatients = await tx
+					.select({ id: patients.id })
+					.from(patients)
+					.where(eq(patients.organizationId, OTHER_ORGANIZATION_ID));
+				assert.strictEqual(leakedPatients.length, 0);
+
+				const leakedTeeth = await tx
+					.select({ id: toothStates.id })
+					.from(toothStates)
+					.where(eq(toothStates.id, OTHER_TOOTH_STATE_ID));
+				assert.strictEqual(leakedTeeth.length, 0);
+			},
 		);
-		console.log("✔ АТАКА 11 ОТБИТА: Клиническое событие UPDATE_ODONTOGRAM аппаратно заблокировано для неклинического сокета.");
+
+		await withTxLocalRlsTesterRole(
+			{ tenantId: OTHER_ORGANIZATION_ID, selectTables: ["patients", "tooth_states", "visits"] },
+			async (tx) => {
+				const leakedPatients = await tx
+					.select({ id: patients.id })
+					.from(patients)
+					.where(eq(patients.organizationId, ORGANIZATION_ID));
+				assert.strictEqual(leakedPatients.length, 0);
+			},
+		);
 	});
 });

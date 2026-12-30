@@ -20,17 +20,23 @@ import { crmLeads, organizations, patientCommunicationConsents, patients, users 
 import { DEMO_SHOWCASE_SEED_LEADS } from "../routes/leadsModules/demoSeedLeads.js";
 import { calculateLeadPipelineMetrics } from "../routes/leadsMetrics.js";
 import { registerLeadsRoutes } from "../routes/leads.js";
-import { authTokenSecret } from "../security/authSecret.js";
+import {
+	authTokenSecret,
+	resetAuthSecretCacheForTests,
+} from "../security/authSecret.js";
 import {
 	CLINIC_TOKEN_HEADER,
+	invalidateStaffSessionCache,
 	STAFF_TOKEN_HEADER,
 } from "../security/identity.js";
+import { issueStaffSession } from "../security/staffSessionService.js";
 import { signToken } from "../utils/cryptoHelper.js";
 import {
 	fixtureUuid,
 	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "./support/fixtureOrganizations.js";
+import { withTxLocalRlsTesterRole } from "./support/rlsTesterRole.js";
 import { createTenantTestApp } from "./support/tenantTestApp.js";
 
 const NAMESPACE = "redteamFixerDomain31";
@@ -40,23 +46,35 @@ const DOCTOR_USER_ID = fixtureUuid(NAMESPACE, 3);
 const LEAD_RACE_ID = fixtureUuid(NAMESPACE, 10);
 const LEAD_METRICS_ID = fixtureUuid(NAMESPACE, 20);
 const LEAD_CONSENT_ID = fixtureUuid(NAMESPACE, 30);
+const OTHER_ORG_ID = fixtureUuid(NAMESPACE, 40);
+const OTHER_USER_ID = fixtureUuid(NAMESPACE, 41);
+const OTHER_LEAD_ID = fixtureUuid(NAMESPACE, 42);
 
 describe("RED TEAM FIXER SURGEON — DOMAIN 31 LEADS & CONVERSION", () => {
+	const prevEnv = {
+		NODE_ENV: process.env.NODE_ENV,
+		AUTH_TOKEN_SECRET: process.env.AUTH_TOKEN_SECRET,
+		DENTE_DEV_ALLOW_HEADER_ORG: process.env.DENTE_DEV_ALLOW_HEADER_ORG,
+		DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS:
+			process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS,
+		DENTE_CLINICAL_ALLOW_UNGUARDED_READS:
+			process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS,
+	};
 	let app: FastifyInstance;
 	let clinicToken: string;
 	let staffToken: string;
+	let otherClinicToken: string;
+	let otherStaffToken: string;
 
 	before(async () => {
-		process.env.NODE_ENV = "development";
-		process.env.DENTE_DEV_ALLOW_HEADER_ORG = "1";
-		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS = "1";
-		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS = "1";
+		process.env.NODE_ENV = "test";
+		process.env.AUTH_TOKEN_SECRET ??= "test-auth-token-secret";
+		process.env.DENTE_DEV_ALLOW_HEADER_ORG = "0";
+		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS = "0";
+		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS = "0";
+		resetAuthSecretCacheForTests();
 
-		try {
-			await purgeFixtureOrganizations([ORG_ID]);
-		} catch (e) {
-			console.warn("[RedTeamFixerDomain31 Before] Purge warning:", e);
-		}
+		await purgeFixtureOrganizations([ORG_ID, OTHER_ORG_ID]);
 
 		app = createTenantTestApp();
 		await registerLeadsRoutes(app);
@@ -68,14 +86,8 @@ describe("RED TEAM FIXER SURGEON — DOMAIN 31 LEADS & CONVERSION", () => {
 			secret,
 			3600,
 		);
-		staffToken = signToken(
-			{
-				organizationId: ORG_ID,
-				userId: DOCTOR_USER_ID,
-				role: "doctor",
-				clinicalRole: "dentist",
-				canSignMedicalRecords: true,
-			},
+		otherClinicToken = signToken(
+			{ organizationId: OTHER_ORG_ID, type: "clinic" },
 			secret,
 			3600,
 		);
@@ -91,6 +103,8 @@ describe("RED TEAM FIXER SURGEON — DOMAIN 31 LEADS & CONVERSION", () => {
 				organizationId: ORG_ID,
 				fullName: "Доктор Редтим",
 				role: "doctor",
+				isMedicalWorker: true,
+				canSignMedicalRecords: true,
 				isActive: true,
 			});
 
@@ -125,15 +139,65 @@ describe("RED TEAM FIXER SURGEON — DOMAIN 31 LEADS & CONVERSION", () => {
 				notes: "Консультация",
 			});
 		});
+
+		await withFixtureTenant(OTHER_ORG_ID, async (tx) => {
+			await tx.insert(organizations).values({
+				id: OTHER_ORG_ID,
+				name: "Чужая Клиника Домен 31",
+			});
+			await tx.insert(users).values({
+				id: OTHER_USER_ID,
+				organizationId: OTHER_ORG_ID,
+				fullName: "Админ Чужой Клиники",
+				role: "owner",
+				isActive: true,
+			});
+			await tx.insert(crmLeads).values({
+				id: OTHER_LEAD_ID,
+				organizationId: OTHER_ORG_ID,
+				name: "Чужой Лид Тест",
+				phone: "+79000000042",
+				source: "yandex",
+				status: "new",
+				notes: "Консультация",
+			});
+		});
+
+		const sessionA = await issueStaffSession({
+			organizationId: ORG_ID,
+			user: {
+				id: DOCTOR_USER_ID,
+				fullName: "Доктор Редтим",
+				role: "doctor",
+				isMedicalWorker: true,
+				canSignMedicalRecords: true,
+			},
+		});
+		const sessionB = await issueStaffSession({
+			organizationId: OTHER_ORG_ID,
+			user: {
+				id: OTHER_USER_ID,
+				fullName: "Админ Чужой Клиники",
+				role: "owner",
+			},
+		});
+		staffToken = sessionA.staffToken;
+		otherStaffToken = sessionB.staffToken;
 	});
 
 	after(async () => {
+		invalidateStaffSessionCache(DOCTOR_USER_ID, ORG_ID);
+		invalidateStaffSessionCache(OTHER_USER_ID, OTHER_ORG_ID);
 		if (app) await app.close();
-		try {
-			await purgeFixtureOrganizations([ORG_ID]);
-		} catch (e) {
-			console.warn("[RedTeamFixerDomain31 Cleanup] Purge warning:", e);
+		await purgeFixtureOrganizations([ORG_ID, OTHER_ORG_ID]);
+		for (const [k, v] of Object.entries(prevEnv)) {
+			if (v === undefined) {
+				Reflect.deleteProperty(process.env, k);
+			} else {
+				process.env[k] = v;
+			}
 		}
+		resetAuthSecretCacheForTests();
 	});
 
 	it("1. Idempotency-Key replay and safe deduplication: same key replays 201, new key deduplicates with 200", async () => {
@@ -280,5 +344,62 @@ describe("RED TEAM FIXER SURGEON — DOMAIN 31 LEADS & CONVERSION", () => {
 			assert.equal(/Straumann/i.test(text), false, `Found Straumann trademark in seed lead: ${lead.name}`);
 			assert.equal(/AirFlow/i.test(text), false, `Found AirFlow trademark in seed lead: ${lead.name}`);
 		}
+	});
+
+	it("5. FORCE RLS & spoofed x-organization-id cannot access or convert another tenant's leads", async () => {
+		const unauthSpoof = await app.inject({
+			method: "POST",
+			url: `/api/leads/${LEAD_METRICS_ID}/create-patient`,
+			headers: {
+				"content-type": "application/json",
+				"x-organization-id": ORG_ID,
+				organizationid: ORG_ID,
+			},
+			payload: {},
+		});
+		assert.equal(unauthSpoof.statusCode, 401, unauthSpoof.body);
+
+		const spoofRes = await app.inject({
+			method: "POST",
+			url: `/api/leads/${LEAD_METRICS_ID}/create-patient`,
+			headers: {
+				"content-type": "application/json",
+				"idempotency-key": "018d40a0-7212-7890-a123-456789abcdf2",
+				[CLINIC_TOKEN_HEADER]: otherClinicToken,
+				[STAFF_TOKEN_HEADER]: otherStaffToken,
+				"x-organization-id": ORG_ID,
+				organizationid: ORG_ID,
+			},
+			payload: {},
+		});
+		assert.equal(spoofRes.statusCode, 404, spoofRes.body);
+
+		await withTxLocalRlsTesterRole(
+			{ tenantId: OTHER_ORG_ID, selectTables: ["crm_leads", "patients"] },
+			async (tx) => {
+				const leakedLeads = await tx
+					.select({ id: crmLeads.id })
+					.from(crmLeads)
+					.where(eq(crmLeads.organizationId, ORG_ID));
+				assert.equal(leakedLeads.length, 0);
+
+				const leakedPatients = await tx
+					.select({ id: patients.id })
+					.from(patients)
+					.where(eq(patients.phone, "+79998887766"));
+				assert.equal(leakedPatients.length, 0);
+			},
+		);
+
+		await withTxLocalRlsTesterRole(
+			{ tenantId: ORG_ID, selectTables: ["crm_leads"] },
+			async (tx) => {
+				const leakedOtherLeads = await tx
+					.select({ id: crmLeads.id })
+					.from(crmLeads)
+					.where(eq(crmLeads.id, OTHER_LEAD_ID));
+				assert.equal(leakedOtherLeads.length, 0);
+			},
+		);
 	});
 });

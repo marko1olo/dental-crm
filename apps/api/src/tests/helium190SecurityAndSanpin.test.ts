@@ -22,7 +22,7 @@ import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 import { createDemonstrationGostCmsSignature } from "@dental/shared";
 import { eq, sql } from "drizzle-orm";
-import Fastify, { type FastifyInstance } from "fastify";
+import type { FastifyInstance } from "fastify";
 import { withTenantReadCtx, withTenantWriteCtx } from "../db/rls.js";
 import * as schema from "../db/schema.js";
 import { generateConsentShareLink } from "../routes/consents/shareLink.js";
@@ -36,13 +36,20 @@ import { registerSanpinSterilizationRoutes } from "../routes/sanpin/sterilizatio
 import { handleGetSterilizerEquipments } from "../routes/sanpin/sterilizationModules/sterilizerEquipmentModules/getSterilizerEquipmentsHandler.js";
 import { collectSanpinSummary } from "../routes/sanpin/summaryModules/sanpinSummaryCollector.js";
 import { resetAuthSecretCacheForTests } from "../security/authSecret.js";
-import { CLINIC_TOKEN_HEADER, STAFF_TOKEN_HEADER } from "../security/identity.js";
+import {
+	CLINIC_TOKEN_HEADER,
+	invalidateStaffSessionCache,
+	STAFF_TOKEN_HEADER,
+} from "../security/identity.js";
+import { issueStaffSession } from "../security/staffSessionService.js";
 import { signToken } from "../utils/cryptoHelper.js";
 import {
 	fixtureUuid,
 	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "./support/fixtureOrganizations.js";
+import { withTxLocalRlsTesterRole } from "./support/rlsTesterRole.js";
+import { createTenantTestApp } from "./support/tenantTestApp.js";
 
 const NS = `h190-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
 const ORG_ID = fixtureUuid(NS, 1);
@@ -56,17 +63,37 @@ const BACT_EQUIP_ID = fixtureUuid(NS, 8);
 const OUTBOX_ID = fixtureUuid(NS, 9);
 const CLINIC_ID = fixtureUuid(NS, 10);
 const VISIT_ID = fixtureUuid(NS, 11);
+const OTHER_ORG_ID = fixtureUuid(NS, 20);
+const OTHER_DOCTOR_ID = fixtureUuid(NS, 21);
+const OTHER_PATIENT_ID = fixtureUuid(NS, 22);
+const OTHER_DOC_UKEP_ID = fixtureUuid(NS, 23);
+const OTHER_EQUIP_ID = fixtureUuid(NS, 24);
 const TEST_SECRET = "h190-test-secret-key-with-sufficient-entropy-48ch";
 
 describe("Helium-190 Security & SanPiN Fixes (Live PG18)", () => {
-	const originalEnv = { ...process.env };
+	const prevEnv = {
+		NODE_ENV: process.env.NODE_ENV,
+		DENTE_DEV_ALLOW_HEADER_ORG: process.env.DENTE_DEV_ALLOW_HEADER_ORG,
+		DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS:
+			process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS,
+		DENTE_CLINICAL_ALLOW_UNGUARDED_READS:
+			process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS,
+		AUTH_TOKEN_SECRET: process.env.AUTH_TOKEN_SECRET,
+		EGISZ_N3_AUTH_GUID: process.env.EGISZ_N3_AUTH_GUID,
+		EGISZ_N3_ID_LPU: process.env.EGISZ_N3_ID_LPU,
+		EGISZ_N3_VIPNET_ACTIVE: process.env.EGISZ_N3_VIPNET_ACTIVE,
+		EGISZ_CLINIC_OID: process.env.EGISZ_CLINIC_OID,
+		EGISZ_N3_EVENTLOG_TOKEN: process.env.EGISZ_N3_EVENTLOG_TOKEN,
+	};
 	let app: FastifyInstance;
 	let clinicToken = "";
 	let doctorStaffToken = "";
 
 	before(async () => {
-		process.env.NODE_ENV = "development";
-		process.env.DENTE_DEV_ALLOW_HEADER_ORG = "1";
+		process.env.NODE_ENV = "test";
+		process.env.DENTE_DEV_ALLOW_HEADER_ORG = "0";
+		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS = "0";
+		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS = "0";
 		process.env.AUTH_TOKEN_SECRET = TEST_SECRET;
 		process.env.EGISZ_N3_AUTH_GUID = "11111111-2222-3333-4444-555555555555";
 		process.env.EGISZ_N3_ID_LPU = "22222222-3333-4444-5555-666666666666";
@@ -76,13 +103,8 @@ describe("Helium-190 Security & SanPiN Fixes (Live PG18)", () => {
 		resetAuthSecretCacheForTests();
 
 		clinicToken = signToken({ organizationId: ORG_ID }, TEST_SECRET, 3600);
-		doctorStaffToken = signToken(
-			{ organizationId: ORG_ID, userId: DOCTOR_ID, role: "doctor", type: "staff" },
-			TEST_SECRET,
-			3600,
-		);
 
-		await purgeFixtureOrganizations([ORG_ID]);
+		await purgeFixtureOrganizations([ORG_ID, OTHER_ORG_ID]);
 		await withFixtureTenant(ORG_ID, async (tx) => {
 			await tx.insert(schema.organizations).values({
 				id: ORG_ID,
@@ -173,7 +195,63 @@ describe("Helium-190 Security & SanPiN Fixes (Live PG18)", () => {
 			});
 	});
 
-		app = Fastify({ logger: false });
+		await withFixtureTenant(OTHER_ORG_ID, async (tx) => {
+			await tx.insert(schema.organizations).values({
+				id: OTHER_ORG_ID,
+				name: "Helium-190 Alien Clinic",
+			});
+			await tx.insert(schema.users).values({
+				id: OTHER_DOCTOR_ID,
+				organizationId: OTHER_ORG_ID,
+				fullName: "Врач Чужой Клиники",
+				role: "doctor",
+				isMedicalWorker: true,
+				canSignMedicalRecords: true,
+				isActive: true,
+			});
+			await tx.insert(schema.patients).values({
+				id: OTHER_PATIENT_ID,
+				organizationId: OTHER_ORG_ID,
+				fullName: "Чужой Пациент Стодевяносто",
+				phone: "+79000000090",
+				birthDate: "1990-01-01",
+				status: "active",
+			});
+			await tx.insert(schema.generatedDocuments).values({
+				id: OTHER_DOC_UKEP_ID,
+				organizationId: OTHER_ORG_ID,
+				patientId: OTHER_PATIENT_ID,
+				kind: "medical_intervention_refusal",
+				status: "issued",
+				title: "Чужой отказ",
+				issuedAt: new Date(),
+				issuedSnapshotSha256: "d".repeat(64),
+				issuedSnapshotCreatedAt: new Date(),
+				issuedByUserId: OTHER_DOCTOR_ID,
+			});
+			await tx.insert(schema.sterilizerEquipments).values({
+				id: OTHER_EQUIP_ID,
+				organizationId: OTHER_ORG_ID,
+				name: "Стерилизатор Чужой Клиники",
+				brandModel: "Тестовый автоклав",
+				serialNumber: "ALIEN-SN-190",
+				chamberVolumeLiters: "18.0",
+			});
+		});
+
+		const doctorSession = await issueStaffSession({
+			organizationId: ORG_ID,
+			user: {
+				id: DOCTOR_ID,
+				fullName: "Доктор Хелиум",
+				role: "doctor",
+				isMedicalWorker: true,
+				canSignMedicalRecords: true,
+			},
+		});
+		doctorStaffToken = doctorSession.staffToken;
+
+		app = createTenantTestApp();
 		await registerN3HealthRoutes(app);
 		await registerDocumentsSignUkep(app);
 		await registerDocumentsSignature(app);
@@ -182,9 +260,16 @@ describe("Helium-190 Security & SanPiN Fixes (Live PG18)", () => {
 	});
 
 	after(async () => {
+		invalidateStaffSessionCache(DOCTOR_ID, ORG_ID);
 		await app?.close();
-		await purgeFixtureOrganizations([ORG_ID]);
-		process.env = { ...originalEnv };
+		await purgeFixtureOrganizations([ORG_ID, OTHER_ORG_ID]);
+		for (const [k, v] of Object.entries(prevEnv)) {
+			if (v === undefined) {
+				Reflect.deleteProperty(process.env, k);
+			} else {
+				process.env[k] = v;
+			}
+		}
 		resetAuthSecretCacheForTests();
 	});
 
@@ -526,5 +611,70 @@ describe("Helium-190 Security & SanPiN Fixes (Live PG18)", () => {
 			tx.execute(sql`SELECT 1 AS ok`),
 		);
 		assert.equal(checkTable.rows.length, 1);
+	});
+
+	it("13. FORCE RLS & spoofed x-organization-id cannot read alien sterilizers or sign alien documents", async () => {
+		const unauthRes = await app.inject({
+			method: "GET",
+			url: "/api/sanpin/sterilization/equipments",
+			headers: {
+				"x-organization-id": OTHER_ORG_ID,
+				organizationid: OTHER_ORG_ID,
+			},
+		});
+		assert.equal(unauthRes.statusCode, 401, unauthRes.body);
+
+		const spoofHeaders = {
+			[CLINIC_TOKEN_HEADER]: clinicToken,
+			[STAFF_TOKEN_HEADER]: doctorStaffToken,
+			"x-organization-id": OTHER_ORG_ID,
+			organizationid: OTHER_ORG_ID,
+			"content-type": "application/json",
+		};
+
+		const equipRes = await app.inject({
+			method: "GET",
+			url: "/api/sanpin/sterilization/equipments",
+			headers: spoofHeaders,
+		});
+		assert.equal(equipRes.statusCode, 200, equipRes.body);
+		assert.equal(equipRes.body.includes(OTHER_EQUIP_ID), false);
+		assert.equal(equipRes.body.includes("ALIEN-SN-190"), false);
+
+		const alienSig = createDemonstrationGostCmsSignature({
+			documentId: "h190-spoof-alien",
+			documentKind: "medical_intervention_refusal",
+			documentHashHex: "d".repeat(64),
+			doctorFullName: "Доктор Хелиум",
+		}).signatureBase64;
+		const signAlienRes = await app.inject({
+			method: "POST",
+			url: `/api/documents/${OTHER_DOC_UKEP_ID}/sign-ukep`,
+			headers: spoofHeaders,
+			payload: { pkcs7Signature: alienSig },
+		});
+		assert.equal(signAlienRes.statusCode, 404, signAlienRes.body);
+
+		await withTxLocalRlsTesterRole(
+			{ tenantId: ORG_ID, selectTables: ["sterilizer_equipments", "generated_documents"] },
+			async (tx) => {
+				const leakedEquip = await tx
+					.select({ id: schema.sterilizerEquipments.id })
+					.from(schema.sterilizerEquipments)
+					.where(eq(schema.sterilizerEquipments.id, OTHER_EQUIP_ID));
+				assert.equal(leakedEquip.length, 0);
+			},
+		);
+
+		await withTxLocalRlsTesterRole(
+			{ tenantId: OTHER_ORG_ID, selectTables: ["generated_documents"] },
+			async (tx) => {
+				const [alienDoc] = await tx
+					.select({ sig: schema.generatedDocuments.cryptoSignaturePkcs7 })
+					.from(schema.generatedDocuments)
+					.where(eq(schema.generatedDocuments.id, OTHER_DOC_UKEP_ID));
+				assert.equal(alienDoc?.sig, null);
+			},
+		);
 	});
 });
