@@ -172,15 +172,21 @@ export function buildEscPosFiscalReceiptCommandBuffer(
 	// 3. Center Align (ESC a 1)
 	appendBytes([0x1b, 0x61, 0x01]);
 
-	// 4. Double Height Bold Header
-	appendBytes([0x1b, 0x21, 0x20]); // Double height
-	appendLine(payload.clinicName || "Стоматологическая клиника");
-	appendBytes([0x1b, 0x21, 0x00]); // Normal
-
-	if (payload.cashierInn) {
-		appendLine(`ИНН: ${payload.cashierInn}`);
+	// 4. Double Height Bold Header (skip blank header when clinicName is absent)
+	const trimmedClinicName = payload.clinicName.trim();
+	const trimmedCashierInn = payload.cashierInn?.trim() ?? "";
+	if (trimmedClinicName) {
+		appendBytes([0x1b, 0x21, 0x20]); // Double height
+		appendLine(trimmedClinicName);
+		appendBytes([0x1b, 0x21, 0x00]); // Normal
 	}
-	appendLine("--------------------------------");
+
+	if (trimmedCashierInn) {
+		appendLine(`ИНН: ${trimmedCashierInn}`);
+	}
+	if (trimmedClinicName || trimmedCashierInn) {
+		appendLine("--------------------------------");
+	}
 
 	// Operation Title
 	const parsedIssuedAt = payload.issuedAt ? new Date(payload.issuedAt) : new Date();
@@ -300,6 +306,9 @@ export function generatePrintableReceiptDocumentHtml(
 	const taxLabel = payload.taxationSystem ? TAXATION_SYSTEM_LABELS[payload.taxationSystem] : "";
 	const vatSummary = resolveReceiptVatSummary(payload.items);
 
+	const trimmedClinicName = payload.clinicName.trim();
+	const trimmedCashierInn = payload.cashierInn?.trim() ?? "";
+
 	const itemsHtml = payload.items
 		.map(
 			(item, idx) => `
@@ -321,7 +330,7 @@ export function generatePrintableReceiptDocumentHtml(
 <head>
 	<meta charset="utf-8">
 	<meta name="description" content="${fiscalRequisites ? "Кассовый чек" : "Предварительный нефискальный слип"}">
-	<title>${fiscalRequisites ? "Кассовый чек" : "Предварительный чек"} - ${escapeHtml(payload.clinicName || "Стоматологическая клиника")}</title>
+	<title>${fiscalRequisites ? "Кассовый чек" : "Предварительный чек"}${trimmedClinicName ? ` - ${escapeHtml(trimmedClinicName)}` : ""}</title>
 	<style>
 		@page { size: ${config.paperWidthMm === 80 ? "80mm auto" : "58mm auto"}; margin: 0; }
 		* { box-sizing: border-box; }
@@ -347,9 +356,9 @@ export function generatePrintableReceiptDocumentHtml(
 	</style>
 </head>
 <body>
-	<div class="center bold" style="font-size: 13px;">${escapeHtml(payload.clinicName || "Стоматологическая клиника")}</div>
-	${payload.cashierInn ? `<div class="center" style="font-size: 10px;">ИНН: ${escapeHtml(payload.cashierInn)}</div>` : ""}
-	<div class="divider"></div>
+	${trimmedClinicName ? `<div class="center bold" style="font-size: 13px;">${escapeHtml(trimmedClinicName)}</div>` : ""}
+	${trimmedCashierInn ? `<div class="center" style="font-size: 10px;">ИНН: ${escapeHtml(trimmedCashierInn)}</div>` : ""}
+	${trimmedClinicName || trimmedCashierInn ? `<div class="divider"></div>` : ""}
 	<div class="center bold" style="font-size: 12px;">
 		${!fiscalRequisites
 			? isReturn
@@ -453,15 +462,16 @@ export function buildEscPosBankSlipCommandBuffer(
 export function generatePrintableBankSlipDocumentHtml(
 	slipText: string,
 	config: HardwarePrinterConfig,
-	clinicName = "Стоматологическая клиника",
+	clinicName = "",
 ): string {
 	const escapedSlip = escapeHtml(slipText);
+	const trimmedClinicName = clinicName.trim();
 
 	return `<!DOCTYPE html>
 <html lang="ru">
 <head>
 	<meta charset="utf-8">
-	<title>Банковский слип - ${escapeHtml(clinicName)}</title>
+	<title>Банковский слип${trimmedClinicName ? ` - ${escapeHtml(trimmedClinicName)}` : ""}</title>
 	<style>
 		@page { size: ${config.paperWidthMm === 80 ? "80mm auto" : "58mm auto"}; margin: 0; }
 		* { box-sizing: border-box; }

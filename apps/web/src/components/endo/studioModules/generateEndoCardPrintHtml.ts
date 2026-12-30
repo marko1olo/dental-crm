@@ -27,9 +27,11 @@ export function generateEndoCardPrintHtml(params: {
 		resolveClinicTimeZone(params.clinicTimezone),
 		"DD.MM.YYYY",
 	);
-	const clinicNameSafe = escapeHtml(params.clinicName.trim()) || "Стоматологическая клиника";
+	const clinicNameSafe = escapeHtml(params.clinicName.trim());
 	const clinicPhoneSafe = escapeHtml(params.clinicPhone.trim());
-	const clinicHeaderText = clinicPhoneSafe ? `${clinicNameSafe} • Тел: ${clinicPhoneSafe}` : clinicNameSafe;
+	const clinicHeaderText = [clinicNameSafe, clinicPhoneSafe ? `Тел: ${clinicPhoneSafe}` : ""]
+		.filter(Boolean)
+		.join(" • ");
 	const patientNameSafe = escapeHtml(params.patientName.trim()) || "—";
 	const doctorNameSafe = escapeHtml(params.doctorName.trim()) || "—";
 	const stageLabel = params.stageStamp === "COMPLETED"
@@ -76,7 +78,7 @@ export function generateEndoCardPrintHtml(params: {
 </head>
 <body>
 	<div class="header">
-		<div class="clinic">${clinicHeaderText}</div>
+		${clinicHeaderText ? `<div class="clinic">${clinicHeaderText}</div>` : ""}
 		<h1>Эндодонтическая карта лечения корневых каналов</h1>
 		<div style="font-weight: 600; color: var(--primary, #115e59);">Зуб FDI: #${params.toothNumber} (${escapeHtml(params.toothAnatomicalName)})</div>
 	</div>

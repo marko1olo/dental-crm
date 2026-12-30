@@ -93,7 +93,7 @@ export function useRadiologyReferralController(p: RadiologyReferralModalProps) {
 
 	const handlePrint = () => {
 		const html = generateRadiologyReferralHtml({
-			clinic: p.clinicName || "Стоматологическая клиника", license: p.clinicLicense || "",
+			clinic: p.clinicName?.trim() || "", license: p.clinicLicense || "",
 			address: p.clinicAddress || "", phone: p.clinicPhone || "", referralNumber,
 			partner: currentPartner, barcodeSvg, qrCodeSvg, patientFullName: p.patient?.fullName?.trim() || "",
 			patientBirth: p.patient?.birthDate || "", patientCard: p.patient?.medicalCardNumber || p.patient?.cardNumber || "",

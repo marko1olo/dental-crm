@@ -81,7 +81,9 @@ describe("🏛️ Documents SSOT Suite: Catalog Data, Legal Templates & Integer 
 
 		const text = generateContractTemplate(ctx);
 		assert.ok(text.includes("ДОГОВОР НА ОКАЗАНИЕ ПЛАТНЫХ МЕДИЦИНСКИХ УСЛУГ № ДОГ-2026/001"));
-		assert.ok(text.includes(DEFAULT_CLINIC_REQUISITES.name));
+		assert.equal(DEFAULT_CLINIC_REQUISITES.name, "");
+		assert.ok(text.includes("Исполнитель: ________________________________________"));
+		assert.equal(text.includes("Стоматологическая клиника"), false);
 		assert.ok(text.includes("Кузнецов Дмитрий Сергеевич"));
 		assert.ok(text.includes("12 000 ₽"));
 		assert.ok(text.includes("Смирнова Елена Сергеевна"));

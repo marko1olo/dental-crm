@@ -361,6 +361,7 @@ export function buildFinancialReportPdfBytes(input: FinancialPdfReportInput): Ui
 			minute: "2-digit",
 		});
 
+	const trimmedClinicName = input.clinicName.trim();
 	const drawHeaderBanner = (isContinuation: boolean): number => {
 		currentOps.push({
 			type: "rect",
@@ -383,18 +384,20 @@ export function buildFinancialReportPdfBytes(input: FinancialPdfReportInput): Ui
 			g: 0.09,
 			b: 0.16,
 		});
-		currentOps.push({
-			type: "text",
-			x: CONTENT_RIGHT_X,
-			y: A4_HEIGHT - 30,
-			font: "F1",
-			size: 9,
-			align: "right",
-			text: truncatePdfText(input.clinicName, 40),
-			r: 0.32,
-			g: 0.37,
-			b: 0.45,
-		});
+		if (trimmedClinicName) {
+			currentOps.push({
+				type: "text",
+				x: CONTENT_RIGHT_X,
+				y: A4_HEIGHT - 30,
+				font: "F1",
+				size: 9,
+				align: "right",
+				text: truncatePdfText(trimmedClinicName, 40),
+				r: 0.32,
+				g: 0.37,
+				b: 0.45,
+			});
+		}
 		currentOps.push({
 			type: "text",
 			x: MARGIN_X,
@@ -644,7 +647,9 @@ export function buildFinancialReportPdfBytes(input: FinancialPdfReportInput): Ui
 			y: 20,
 			font: "F1",
 			size: 8,
-			text: `${truncatePdfText(input.clinicName, 45)} • Финансовый отчет`,
+			text: trimmedClinicName
+				? `${truncatePdfText(trimmedClinicName, 45)} • Финансовый отчет`
+				: "Финансовый отчет",
 			r: 0.45,
 			g: 0.5,
 			b: 0.56,
@@ -709,7 +714,7 @@ function moneyRubPdf(rub: number | null | undefined): string {
 
 export function exportExecutiveAnalyticsPdf(
 	data: ClinicAnalyticsSSOT,
-	clinicName = "Стоматологическая клиника",
+	clinicName = "",
 	clinicTimezone?: string | null,
 ): Uint8Array {
 	const rows: FinancialPdfTableRow[] = [
@@ -787,7 +792,7 @@ export function exportManagerialPnlPdf(
 	return downloadFinancialReportPdf({
 		title: "Отчет о прибылях и убытках (P&L)",
 		subtitle: "Управленческий баланс доходов, себестоимости и операционных расходов",
-		clinicName: report.clinicName || "Стоматологическая клиника",
+		clinicName: report.clinicName || "",
 		periodLabel: resolvedPeriod,
 		filename: `PnL_Отчет_${report.period.from}_${report.period.to}.pdf`,
 		kpis: [
@@ -811,7 +816,7 @@ export function exportDoctorPayrollReportPdf(
 	assistants: readonly AssistantPayrollItem[],
 	roleTab: "doctors" | "assistants",
 	periodLabel: string,
-	clinicName = "Стоматологическая клиника",
+	clinicName = "",
 	clinicTimezone?: string | null,
 ): Uint8Array {
 	if (roleTab === "assistants") {
@@ -990,7 +995,7 @@ export function exportExecutiveSummaryReportPdf(input: ExecutiveSummaryPdfSectio
 	return downloadFinancialReportPdf({
 		title: "Финансовая сводка клиники",
 		subtitle: "Кассовая выручка, динамика поступлений и выработка врачей",
-		clinicName: input.clinicName || "Стоматологическая клиника",
+		clinicName: input.clinicName || "",
 		periodLabel: input.periodLabel,
 		filename: `Финансы_${resolvePdfTodayYmd(input.clinicTimezone)}.pdf`,
 		kpis: [

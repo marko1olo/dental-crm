@@ -63,7 +63,7 @@ export function performCbctPlanningAudit(params: PerformCbctPlanningAuditParams)
 		"ПРОТОКОЛ ОПЕРАЦИИ ДЕНТАЛЬНОЙ ИМПЛАНТАЦИИ (МЕДИЦИНСКАЯ КАРТА ПРИЁМА)",
 		[
 			params.patientName?.trim() ? `Пациент: ${params.patientName.trim()}` : "",
-			`Клиника: ${params.clinicName?.trim() || "Стоматологическая клиника"}`,
+			params.clinicName?.trim() ? `Клиника: ${params.clinicName.trim()}` : "",
 			`Зуб: FDI #${params.toothFdi}`,
 		].filter(Boolean).join(" | "),
 		"============================================================",

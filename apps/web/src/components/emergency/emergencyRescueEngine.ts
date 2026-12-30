@@ -102,7 +102,7 @@ function formatClinicStamp(generatedAt?: Date | string, timeZone?: string | null
 
 export function formatEmergencyRelativeNotice(params: EmergencyRelativeNoticeParams): string {
 	const clinicName = cleanText(params.clinicName);
-	const clinicHeader = clinicName ? `клиника «${clinicName}»` : 'Стоматологическая клиника';
+	const clinicHeader = clinicName ? ` (клиника «${clinicName}»)` : '';
 	const address = cleanText(params.clinicAddress) || '[укажите адрес клиники]';
 	const cabinet = cleanText(params.cabinetNumber);
 	const cabinetPart = cabinet ? `, кабинет ${cabinet}` : '';
@@ -111,7 +111,7 @@ export function formatEmergencyRelativeNotice(params: EmergencyRelativeNoticePar
 	const doctor = cleanText(params.doctorFullName);
 
 	return (
-		`Экстренное сообщение (${clinicHeader}):\n` +
+		`Экстренное сообщение${clinicHeader}:\n` +
 		`Пациент: ${patient}\n` +
 		`Состояние: ${params.scenarioTitleRu}\n` +
 		`В клинике оказываем неотложную помощь и вызвали скорую (103 / 112).\n` +
@@ -314,7 +314,7 @@ export function generateEmergencyWallMemoHtml(params: {
 	readonly entranceNumber?: string | number | null | undefined;
 	readonly intercomCode?: string | null | undefined;
 }): string {
-	const clinicName = cleanText(params.clinicName) || 'Стоматологическая клиника';
+	const clinicName = cleanText(params.clinicName);
 	const address = cleanText(params.clinicAddress) || '[укажите адрес клиники]';
 	const accessDetails = buildEmergencyAccessDetails(params);
 	const cabinet = cleanText(params.cabinetNumber) || '—';
@@ -334,7 +334,7 @@ export function generateEmergencyWallMemoHtml(params: {
 
 	const rawHtml = `<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><title>Памятка А4 на стену — Экстренная помощь (103 / 112)</title><style>${PRINT_BASE_CSS}</style></head><body>` +
 		`<h1>Экстренная помощь — памятка на стену (103 / 112)</h1>` +
-		`<div class="card"><strong>${escapeHtml(clinicName)}</strong><br>` +
+		`<div class="card">${clinicName ? `<strong>${escapeHtml(clinicName)}</strong><br>` : ''}` +
 		`Адрес для скорой: ${escapeHtml(address)}${accessDetails ? ` (${escapeHtml(accessDetails)})` : ''}<br>` +
 		`Кабинет: ${escapeHtml(cabinet)} | Телефон клиники: ${escapeHtml(phone)}</div>` +
 		scenariosHtml +

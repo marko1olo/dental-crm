@@ -537,7 +537,7 @@ export function extractCityFromAddress(address?: string | null): string {
 }
 
 export const DEFAULT_CLINIC_REQUISITES: ClinicRequisites = {
-	name: "Стоматологическая клиника",
+	name: "",
 	inn: "",
 	ogrn: "",
 	address: "",
@@ -614,6 +614,7 @@ export function generateContractTemplate(ctx: DocumentLegalContext): string {
 	const patientPhone = ctx.patient.phone.trim() || "+7 (___) ___-__-__";
 	const patientAddress = ctx.patient.address.trim() || "________________________________________________";
 	const city = extractCityFromAddress(ctx.clinic.address);
+	const clinicName = ctx.clinic.name.trim() || "________________________________________";
 	const clinicLicense = ctx.clinic.license?.trim() || "________________";
 	const capacity = resolveMinorLegalCapacity(
 		ctx.patient.birthDate,
@@ -644,7 +645,7 @@ export function generateContractTemplate(ctx: DocumentLegalContext): string {
 ${city ? `${city}                                                              ` : ""}Дата: ${ctx.documentDate}
 
 1. СТОРОНЫ ДОГОВОРА
-Исполнитель: ${ctx.clinic.name}${ctx.clinic.ogrn ? `, ОГРН ${ctx.clinic.ogrn}` : ""}${ctx.clinic.inn ? `, ИНН ${ctx.clinic.inn}` : ""}${ctx.clinic.address ? `, адрес: ${ctx.clinic.address}` : ""}${ctx.clinic.license?.trim() ? `, лицензия: ${clinicLicense}` : ""}.
+Исполнитель: ${clinicName}${ctx.clinic.ogrn ? `, ОГРН ${ctx.clinic.ogrn}` : ""}${ctx.clinic.inn ? `, ИНН ${ctx.clinic.inn}` : ""}${ctx.clinic.address ? `, адрес: ${ctx.clinic.address}` : ""}${ctx.clinic.license?.trim() ? `, лицензия: ${clinicLicense}` : ""}.
 ${partyLine}
 
 2. ПРЕДМЕТ ДОГОВОРА
@@ -736,7 +737,7 @@ export function generateIntakePackageTemplate(ctx: DocumentLegalContext): string
 		: `Подпись пациента: _________________ / ${patientName} /`;
 
 	return `ПАКЕТ ДОКУМЕНТОВ ПЕРВИЧНОГО ПРИЁМА ПАЦИЕНТА
-Клиника: ${ctx.clinic.name}
+Клиника: ${ctx.clinic.name.trim() || "________________________________________"}
 Пациент: ${patientName}${ctx.patient.birthDate ? ` (${ctx.patient.birthDate} г.р.)` : ""}${requiresRep ? `\nЗаконный представитель (Заказчик): ${repName}` : ""}
 Дата оформления: ${ctx.documentDate}
 
@@ -766,7 +767,7 @@ export function generateStandalonePdnConsentTemplate(
 	return `Согласие на обработку персональных данных (отдельный документ)
 Оформляется отдельно от договора на оказание платных медицинских услуг (152-ФЗ в ред. 420-ФЗ)
 
-Оператор: ${ctx.clinic.name}, ИНН ${ctx.clinic.inn || "______________"}, адрес: ${ctx.clinic.address || "____________________________________"}
+Оператор: ${ctx.clinic.name.trim() || "________________________________________"}, ИНН ${ctx.clinic.inn || "______________"}, адрес: ${ctx.clinic.address || "____________________________________"}
 Субъект персональных данных: ${patientName}, дата рождения: ${birthDate}
 Документ, удостоверяющий личность: ${passport}
 Адрес: ${address} · Телефон: ${phone}
@@ -787,7 +788,7 @@ export function generateEgiszRefusalTemplate(ctx: DocumentLegalContext): string 
 	const phone = ctx.patient.phone.trim() || "+7 (___) ___-__-__";
 
 	return `Официальный отказ пациента от передачи данных в ЕГИСЗ
-Руководителю медицинской организации: ${ctx.clinic.name}
+Руководителю медицинской организации: ${ctx.clinic.name.trim() || "________________________________________"}
 От пациента: ${patientName}, дата рождения: ${birthDate}
 Документ: ${passport} · Телефон: ${phone}
 
@@ -811,7 +812,7 @@ export function generateActTemplate(ctx: DocumentLegalContext): string {
 
 ${city ? `${city}                                                              ` : ""}Дата: ${ctx.documentDate}
 
-Исполнитель: ${ctx.clinic.name}
+Исполнитель: ${ctx.clinic.name.trim() || "________________________________________"}
 Пациент: ${ctx.patient.fullName} (паспорт: ${ctx.patient.passport})
 Лечащий врач: ${ctx.doctor.fullName}
 
@@ -853,7 +854,7 @@ export function generateTaxCertificateTemplate(ctx: DocumentLegalContext): strin
 	const clinicPhoneDisplay = ctx.clinic.phone.trim() || "________________";
 	const clinicLicense = ctx.clinic.license?.trim() || "________________";
 	const clinicOrgParts = [
-		`Наименование: ${ctx.clinic.name}`,
+		`Наименование: ${ctx.clinic.name.trim() || "________________________________________"}`,
 		ctx.clinic.inn.trim() ? `ИНН: ${ctx.clinic.inn.trim()}` : "",
 		ctx.clinic.ogrn.trim() ? `ОГРН: ${ctx.clinic.ogrn.trim()}` : "",
 	].filter(Boolean);
@@ -903,7 +904,7 @@ export function generateCardExtractTemplate(ctx: DocumentLegalContext): string {
 Выписка № ${ctx.documentNumber} к карте пациента
 
 1. Пациент: ${ctx.patient.fullName}, ${ctx.patient.birthDate} г.р.
-2. Лечебное учреждение: ${ctx.clinic.name}
+2. Лечебное учреждение: ${ctx.clinic.name.trim() || "________________________________________"}
 3. Лечащий врач: ${ctx.doctor.fullName} (${ctx.doctor.specialty})
 4. Клинический диагноз: ${diagnosis}
 5. Анамнез заболевания: ${anamnesis}

@@ -7,12 +7,13 @@ import { formatKopecksToRublesDisplay, percentageOfKopecks, toExactKopecks } fro
  */
 export function generateDoctorPayslipMessengerText(
 	payrollResult: DoctorPayrollResult,
-	clinicName: string = "Стоматологическая клиника",
+	clinicName: string = "",
 	options?: {
 		readonly commissionRateMissing?: boolean | undefined;
 		readonly clinicTimezone?: string | null | undefined;
 	},
 ): string {
+	const trimmedClinicName = clinicName.trim();
 	const isChairRental = payrollResult.payoutModel === "chair_rental";
 	const commissionRateMissing = Boolean(options?.commissionRateMissing);
 	const grossRub = formatKopecksToRublesDisplay(payrollResult.totalGrossRevenueKop);
@@ -26,7 +27,7 @@ export function generateDoctorPayslipMessengerText(
 		`[Расчетный листок]`,
 		`РАСЧЕТНЫЙ ЛИСТОК ВРАЧА`,
 		`Расчетный листок врача: ${payrollResult.doctorName}`,
-		`Клиника: ${clinicName}`,
+		...(trimmedClinicName ? [`Клиника: ${trimmedClinicName}`] : []),
 		`Сотрудник: ${payrollResult.doctorName}`,
 		`Специальность: ${payrollResult.specialtyTitleRu}`,
 		`Период: ${payrollResult.periodLabelRu}`,

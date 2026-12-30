@@ -45,7 +45,9 @@ export function runPlanningAuditAndPrintPdfTests() {
 			huSampling: mockHuSampling,
 		});
 
-		assert.ok(defaultAudit.form043DiaryText.includes("Клиника: Стоматологическая клиника | Зуб: FDI #46"));
+		assert.ok(defaultAudit.form043DiaryText.includes("Зуб: FDI #46"));
+		assert.equal(defaultAudit.form043DiaryText.includes("Клиника:"), false);
+		assert.equal(defaultAudit.form043DiaryText.includes("Стоматологическая клиника"), false);
 		assert.equal(defaultAudit.form043DiaryText.includes("Пациент:"), false);
 		assert.equal(defaultAudit.form043DiaryText.includes("Стоматологический центр DENTE"), false);
 		assert.ok(!defaultAudit.form043DiaryText.includes("Барабаш клиники"));

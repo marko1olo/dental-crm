@@ -127,8 +127,9 @@ export function runExportSnapshotsTests() {
 
 		assert.ok(html.includes("Смирнова Е.А."));
 		assert.ok(html.includes("ЗУБ FDI #36"));
-		assert.ok(html.includes("Стоматологическая клиника"));
 		assert.equal(html.includes("Стоматологический центр DENTE"), false);
+		assert.equal(html.includes("Стоматологическая клиника"), false);
+		assert.equal(html.includes('<div class="clinic-title">'), false);
 
 		assert.ok(html.includes("data:image/png;base64,axial_123"));
 		assert.ok(html.includes("data:image/png;base64,pano_123"));

@@ -59,7 +59,7 @@ export const CashShiftClosingModal: React.FC<CashShiftClosingModalProps> = ({
 	shiftNumber: shiftNumberProp,
 	cashierFullName: cashierFullNameProp,
 	cashierName,
-	clinicLegalName = "Стоматологическая клиника",
+	clinicLegalName = "",
 	initialChangeFundRub: initialChangeFundRubProp,
 	cashInDrawerRub: cashInDrawerRubProp,
 	incomeCashRub: incomeCashRubProp,
@@ -280,10 +280,10 @@ export const CashShiftClosingModal: React.FC<CashShiftClosingModalProps> = ({
 			title="Закрытие смены и Z-отчёт"
 			subtitle={
 				shiftLoadError
-					? `Данные смены не загружены • ${cashierFullName} • ${clinicLegalName}`
+					? ["Данные смены не загружены", cashierFullName.trim(), clinicLegalName.trim()].filter(Boolean).join(" • ")
 					: isShiftLoading
-						? `Загрузка смены... • ${cashierFullName} • ${clinicLegalName}`
-						: `Смена №${shiftNumber} • ${cashierFullName} • ${clinicLegalName}`
+						? ["Загрузка смены...", cashierFullName.trim(), clinicLegalName.trim()].filter(Boolean).join(" • ")
+						: [`Смена №${shiftNumber}`, cashierFullName.trim(), clinicLegalName.trim()].filter(Boolean).join(" • ")
 			}
 			size="lg"
 			testId="cash-shift-closing-modal"

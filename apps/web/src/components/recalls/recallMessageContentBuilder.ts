@@ -19,8 +19,11 @@ export function buildRecallMessageContent(
 	const smsLead = firstName ? `${firstName}, ` : "";
 	const smsClinicPart = normalizedClinicName ? ` в ${normalizedClinicName}` : "";
 	const smsBookingPart = bookingUrl ? ` Запись: ${bookingUrl}` : "";
-	const clinicLabel = normalizedClinicName ? `Стоматология «${normalizedClinicName}»` : "Стоматологическая клиника";
-	const shortClinicLabel = normalizedClinicName ? `Клиника «${normalizedClinicName}»` : "Стоматологическая клиника";
+	const clinicLabel = normalizedClinicName ? `Стоматология «${normalizedClinicName}»` : "";
+	const shortClinicLabel = normalizedClinicName ? `Клиника «${normalizedClinicName}»` : "";
+	const clinicIntroBlock = clinicLabel ? `${clinicLabel}.\n` : "";
+	const clinicSentencePrefix = clinicLabel ? `${clinicLabel}. ` : "";
+	const shortClinicPrefix = shortClinicLabel ? `${shortClinicLabel}. ` : "";
 	const visitClinicPart = normalizedClinicName ? ` в «${normalizedClinicName}»` : "";
 	const bookingBlock = (label: string): string => (bookingUrl ? `\n\n${label}:\n${bookingUrl}` : "");
 
@@ -43,7 +46,7 @@ export function buildRecallMessageContent(
 			case "implants":
 				return (
 					`${hello}\n\n` +
-					`${clinicLabel}.\n` +
+					`${clinicIntroBlock}` +
 					`Прошел год с момента установки имплантатов. ${doctor ? `Доктор ${doctor} приглашает` : "Приглашаем"} вас на плановый рентген-контроль и гарантийный осмотр.` +
 					bookingBlock("Записаться на приём") +
 					`\n\nИли просто напишите нам ответное сообщение.`
@@ -51,14 +54,14 @@ export function buildRecallMessageContent(
 			case "orthodontics":
 				return (
 					`${goodDay}\n\n` +
-					`${shortClinicLabel}. ${doctor ? `Ваш ортодонт ${doctor} ждет вас` : "Ждем вас"} на плановый контроль ретейнеров и капп.\n` +
+					`${shortClinicPrefix}${doctor ? `Ваш ортодонт ${doctor} ждет вас` : "Ждем вас"} на плановый контроль ретейнеров и капп.\n` +
 					`Это нужно, чтобы сохранить ровное положение зубов.` +
 					bookingBlock("Выбрать удобное время")
 				);
 			case "endodontics":
 				return (
 					`${hello}\n\n` +
-					`${clinicLabel}. Подошел срок контрольного осмотра после лечения каналов${doctor ? ` у доктора ${doctor}` : ""}.` +
+					`${clinicSentencePrefix}Подошел срок контрольного осмотра после лечения каналов${doctor ? ` у доктора ${doctor}` : ""}.` +
 					bookingBlock("Онлайн-запись")
 				);
 			case "hygiene":
@@ -77,7 +80,7 @@ export function buildRecallMessageContent(
 		case "implants":
 			return (
 				`${hello}\n\n` +
-				`${clinicLabel}.\n` +
+				`${clinicIntroBlock}` +
 				`Прошел год с момента установки коронок на имплантатах. ${doctor ? `Доктор ${doctor} ждет вас` : "Ждем вас"} на контрольный рентген-осмотр и профессиональную гигиену для сохранения гарантии.` +
 				bookingBlock("Запись к доктору") +
 				`\n\nИли ответьте на это сообщение — администратор подберет время.`
@@ -85,21 +88,21 @@ export function buildRecallMessageContent(
 		case "orthodontics":
 			return (
 				`${hello}\n\n` +
-				`${shortClinicLabel}. ${doctor ? `Ваш ортодонт ${doctor} приглашает` : "Приглашаем"} на плановый контроль ретейнеров и капп.\n` +
+				`${shortClinicPrefix}${doctor ? `Ваш ортодонт ${doctor} приглашает` : "Приглашаем"} на плановый контроль ретейнеров и капп.\n` +
 				`Регулярный осмотр помогает сохранить ровное положение зубов.` +
 				bookingBlock("Записаться онлайн")
 			);
 		case "endodontics":
 			return (
 				`${goodDay}\n\n` +
-				`${clinicLabel}. Напоминаем о плановом контрольном снимке зуба после лечения${doctor ? ` у доктора ${doctor}` : ""}.` +
+				`${clinicSentencePrefix}Напоминаем о плановом контрольном снимке зуба после лечения${doctor ? ` у доктора ${doctor}` : ""}.` +
 				bookingBlock("Выбрать время")
 			);
 		case "hygiene":
 		default:
 			return (
 				`${hello}\n\n` +
-				`${shortClinicLabel}. Напоминаем, что прошло 6 месяцев с последней профгигиены${doctor ? ` у доктора ${doctor}` : ""}.\n\n` +
+				`${shortClinicPrefix}Напоминаем, что прошло 6 месяцев с последней профгигиены${doctor ? ` у доктора ${doctor}` : ""}.\n\n` +
 				`Регулярная гигиена сохраняет гарантию на лечение и защищает десны.` +
 				bookingBlock("Записаться онлайн")
 			);

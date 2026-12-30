@@ -64,7 +64,7 @@ export const PediatricParentMemoModal: React.FC<PediatricParentMemoModalProps> =
 	onApplyFrankl,
 }) => {
 	const clinicBrandingCtx = useOptionalClinicBranding();
-	const effectiveClinicName = clinicName || clinicBrandingCtx?.branding.clinicName || "Стоматологическая клиника";
+	const effectiveClinicName = (clinicName || clinicBrandingCtx?.branding.clinicName || "").trim();
 	const effectiveClinicPhone = clinicPhone ?? (clinicBrandingCtx?.branding.clinicPhone || undefined);
 	const [frankl, setFrankl] = useState<FranklRating>(initialFrankl);
 	const [hasAnesthesia, setHasAnesthesia] = useState<boolean>(true);

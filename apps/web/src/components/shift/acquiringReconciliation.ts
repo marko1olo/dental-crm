@@ -276,10 +276,16 @@ export function generateAcquiringReconciliationPrintHtml(
 	const date =
 		clinicInfo.reconciliationDate ||
 		getClinicTodayYmd(resolvedTz, clinicInfo.referenceDate);
-	const clinic = clinicInfo.clinicName?.trim() || "Стоматологическая клиника";
+	const clinic = clinicInfo.clinicName?.trim() || "";
 	const cashier = clinicInfo.cashierName?.trim() || "______________";
 	const shift = clinicInfo.shiftNumber ?? 1;
 	const terminal = clinicInfo.terminalId?.trim() || "—";
+	const subtitleParts = [
+		clinic ? escapeHtml(clinic) : "",
+		`Смена № ${escapeHtml(shift)}`,
+		`Терминал: ${escapeHtml(terminal)}`,
+		`Дата: ${escapeHtml(date)}`,
+	].filter(Boolean);
 
 	const rowsHtml = report.reconciledItems
 		.map((item, idx) => {
@@ -340,7 +346,7 @@ export function generateAcquiringReconciliationPrintHtml(
 </head>
 <body>
 	<h1>АКТ СВЕРКИ ОПЕРАЦИЙ ЭКВАЙРИНГА С КАССОВЫМИ ЧЕКАМИ ККТ</h1>
-	<div class="subtitle">${escapeHtml(clinic)} | Смена № ${escapeHtml(shift)} | Терминал: ${escapeHtml(terminal)} | Дата: ${escapeHtml(date)}</div>
+	<div class="subtitle">${subtitleParts.join(" | ")}</div>
 
 	<div class="kpi-box">
 		<div class="kpi-card">

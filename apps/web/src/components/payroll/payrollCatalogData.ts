@@ -422,7 +422,7 @@ function toResult(c: DoctorPayrollCalculation, d?: PayrollDoctorProfile): Doctor
 }
 
 /** Printable Payslip A4 / A5 delegated to canonical HTML exporter (Mandate 8x) */
-export function generateDoctorPayslipA5Html(calc: DoctorPayrollCalculation, doctor: PayrollDoctorProfile, clinicName: string = "Стоматологическая клиника"): string {
+export function generateDoctorPayslipA5Html(calc: DoctorPayrollCalculation, doctor: PayrollDoctorProfile, clinicName: string = ""): string {
 	const isRental = calc.isChairRental || doctor.payoutModel === "chair_rental";
 	const commissionRateMissing = !isRental && calc.commissionPercent === null;
 	return generateDoctorPayslipHtml(toResult(calc, doctor), clinicName, undefined, { commissionRateMissing });
@@ -430,7 +430,7 @@ export function generateDoctorPayslipA5Html(calc: DoctorPayrollCalculation, doct
 
 export const generateDoctorPayslipA4Html = generateDoctorPayslipA5Html;
 /** Plaintext format for Messenger sharing delegated to canonical exporter */
-export function generateDoctorPayslipMessengerText(calc: DoctorPayrollCalculation, doctor: PayrollDoctorProfile, clinicName: string = "Стоматологическая клиника"): string {
+export function generateDoctorPayslipMessengerText(calc: DoctorPayrollCalculation, doctor: PayrollDoctorProfile, clinicName: string = ""): string {
 	const isRental = calc.isChairRental || doctor.payoutModel === "chair_rental";
 	const commissionRateMissing = !isRental && calc.commissionPercent === null;
 	return exportMessengerText(toResult(calc, doctor), clinicName, { commissionRateMissing });

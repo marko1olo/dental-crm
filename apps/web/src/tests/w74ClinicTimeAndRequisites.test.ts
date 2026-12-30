@@ -170,7 +170,8 @@ describe("W74 clinicTimezone midnight rollover & fake-requisites guard", () => {
 		});
 		assert.ok(html.includes("2027-01-01"), "Reconciliation report must print Vladivostok local date");
 		assert.equal(html.includes("ДЕНТЕ СТОМАТОЛОГИЯ"), false, "Must not substitute fake brand name");
-		assert.ok(html.includes("Стоматологическая клиника"));
+		assert.equal(html.includes("Стоматологическая клиника"), false, "Must not substitute phantom clinic name");
+		assert.ok(html.includes('<div class="subtitle">Смена № 1 |'), "Empty clinic name must not leave leading pipe");
 	});
 
 	it("formatPatientPrescriptionMemo resolves clinicTimezone dynamically without UTC slice fallback", () => {

@@ -13,7 +13,7 @@ import { useRosterBulkOperations } from "./rosterOperations/useRosterBulkOperati
 export type { EmployeeInfo, UseDoctorShiftRosterOperationsParams };
 
 export function useDoctorShiftRosterOperations(params: UseDoctorShiftRosterOperationsParams) {
-	const { appointments = [], clinicName = "Стоматологическая клиника", onSave, onClose, initialEditingShift } = params;
+	const { appointments = [], clinicName = "", onSave, onClose, initialEditingShift } = params;
 
 	const {
 		staffList, cabinets, weekStartDateIso, setWeekStartDateIso,

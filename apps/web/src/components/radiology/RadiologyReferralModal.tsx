@@ -27,7 +27,7 @@ export const RadiologyReferralModal: React.FC<RadiologyReferralModalProps> = (pr
 	const patientBirth = patient?.birthDate || "";
 	const patientCard = patient?.medicalCardNumber || patient?.cardNumber || "";
 	const docName = doctorName?.trim() || "";
-	const clinic = clinicName || "Стоматологическая клиника";
+	const clinic = clinicName?.trim() || "";
 
 	const handleCopyText = async () => {
 		const copied = await copyToClinicClipboard(ctrl.referralSummary);

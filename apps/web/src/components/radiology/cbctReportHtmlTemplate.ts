@@ -279,6 +279,7 @@ export function renderCbctReportHtml(data: CbctReportData, options: CbctReportRe
 	};
 	const surgeonSigner = formatSurgeonSigner(patient.doctorName);
 
+	const headerClinicTitle = options.customClinicTitle?.trim() || patient.clinicName?.trim() || "";
 	return `<!DOCTYPE html>
 <html lang="ru">
 <head>
@@ -379,7 +380,7 @@ export function renderCbctReportHtml(data: CbctReportData, options: CbctReportRe
         ${clinicLogo}
       </td>
       <td style="vertical-align: middle; padding-left: 8px;">
-        <div class="clinic-title">${escapeHtml(options.customClinicTitle?.trim() || patient.clinicName?.trim() || "Стоматологическая клиника")}</div>
+        ${headerClinicTitle ? `<div class="clinic-title">${escapeHtml(headerClinicTitle)}</div>` : ""}
         <div class="clinic-sub">Отделение цифровой имплантологии и челюстно-лицевой рентгенодиагностики</div>
       </td>
       <td style="vertical-align: middle; text-align: right;">

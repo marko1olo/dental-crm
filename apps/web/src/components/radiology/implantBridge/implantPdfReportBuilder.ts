@@ -67,7 +67,7 @@ export function exportPdfImplantReport(params: ExportPdfReportParams): void {
 		? auditAlveolarBoneContainment(params.currentImplantPose, derivedEnvelope)
 		: undefined;
 
-	const resolvedClinicName = params.clinicName?.trim() || "Стоматологическая клиника";
+	const resolvedClinicName = params.clinicName?.trim() || "";
 
 	const diaryText = generateForm043CbctDiary({
 		toothFdi: params.targetTooth,

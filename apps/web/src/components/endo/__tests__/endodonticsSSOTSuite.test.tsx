@@ -315,8 +315,9 @@ describe("🏛️ DENTE Endodontics Canonical SSOT & Root Canal Protocols Suite"
 			});
 			assert.equal(html.includes("+7 (495) 123-45-67"), false);
 			assert.equal(html.includes("Стоматологическая клиника DENTE"), false);
+			assert.equal(html.includes("Стоматологическая клиника"), false);
 			assert.equal(html.includes("• Тел:"), false);
-			assert.ok(html.includes("Стоматологическая клиника"));
+			assert.equal(html.includes('<div class="clinic">'), false);
 			assert.ok(html.includes("Пациент &lt;Тест&gt;"));
 			assert.equal(html.includes("<script>alert(1)</script>"), false);
 			assert.equal(html.includes("<img src=x onerror=alert(2)>"), false);
