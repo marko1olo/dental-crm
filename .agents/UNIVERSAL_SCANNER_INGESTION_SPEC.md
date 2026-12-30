@@ -2,6 +2,7 @@
 
 > ДОКУМЕНТ: Архитектурная спецификация универсального приёма, нормализации и 3D-визуализации интраоральных сканов любых мировых производителей: 3Shape TRIOS, Medit (i500/i600/i700/i900), iTero (Align), Dentsply Sirona (CEREC/Primescan), Carestream/DEXIS (CS 3600/3700/3800), Shining 3D (Aoralscan), Panda, Runyes, Eighteeth и произвольных STL/PLY/OBJ файлов.  
 > СТАТУС: Канонический стандарт реализован в `@dental/shared/hardware` (`intraoralScannerTypes.ts`, `intraoralScannerClassifier.ts`) и `@dental/shared/geometry` (`dentalMeshMath.ts`), бэкенд-пайплайна `@dental/api` и вьюера `@dental/web`.
+> **Сверка путей (`2026-12-30`, `HEAD = 1f9a74d5df`, `DocsSync-Wave23`):** живой Fastify-роут — `apps/api/src/routes/intraoralScansRoutes.ts` (подключён в `serverModules/routeRegistrar.ts`, покрыт `intraoralScansLifecycle.test.ts` — файла `routes/universalScanIngest.ts` и `universalScannerService` в репо нет), потоковая обработка LOD — `apps/api/src/services/scanner/scannerLodGenerator.ts`; по abort-cleanup и парсерам смежно закрыты `B223` (`createImagingRequestAbortScope` в `imagingHelpers.ts:134-155`) и `B220` (`pdfEmbeddedImageExtractor.ts` `1255L → 32L`).
 
 ---
 

@@ -1,6 +1,11 @@
 # 🎨 Том 08E — Поэкранная UI/UX Библия Идеальной Стоматологической CRM, Реестр Текущих Косяков и Дополнительные Волны Совершенства (`W43 → W48`)
 
-> **Срез `2026-12-30` (`DocsSync-Wave22`, `HEAD = 59f8aefa34` — `B189` + `B205` + `B208` + `B196` + `B199` ✅):**
+> **Срез `2026-12-30` (`DocsSync-Wave23`, `HEAD = 1f9a74d5df` — `B211`, `B213`, `B214`, `B221`, `B224` ✅):**
+> - **✅ `1824a20daf` (`B211`, `11/11 mut`, `67/67 PASS`):** подключён Privacy Shield CSS (`chairside-ergonomics.css`, `0 !important`, `.dente-money` и мобильный баланс), исправлен `cyber-xray → cyber_xray`.
+> - **✅ `3c59e743d5` (`B221`, `8/8 mut`) · `3ad5356a25` (`B214`, `8/8 mut`) · `7e1590c177` (`B224`, `12/12 mut`) · `bf768ff0d6` (`B213`, `11/11 mut`):** `var(--info-bg,)` `0/0` CSS/TSX и `var(--ok-bg,)` `0/0` TSX, **2FP удалён `DicomImportHeader.tsx`**, `0` local-TZ в `imaging/`, `patientTimeline/`, `visit/`, `mobileShiftModal/`.
+> - **🟡 Открыто / `WT`:** `HEAD` `warn-bg/bad-bg` TSX `3`/`5`, `--bad-border` (`UrgentScheduleRequestsWidget.tsx:143`), `calm-teal` (`3` CSS ф.), `--mkt-badge-*` (`marketingThemeTokens.css:32-37`); **в `WT` (`B228`/`B231`, НЕ в `HEAD`)**: TSX `warn-bg/bad-bg → 0/0`, `--bad-border → 0`, `calm-teal → 0`, метки `unmatched_imaging`/`duplicate_payment_conflict` в `patientReplyAlerts.ts:109-110`; общий ключ `DENTE_PRIVACY_SHIELD_LOCKED_KEY` (`Alt+H` и PIN-лок).
+>
+> *Предыдущий срез `2026-12-30` (`DocsSync-Wave22`, `HEAD = 59f8aefa34` — `B189` + `B205` + `B208` + `B196` + `B199` ✅):*
 > - **✅ `1764d1b833` (`B189`, `10/10 mut`, `8/8 ×2`):** `FreedSlotsPanel` и `ScheduleClipboardPanel` возвращены в `ScheduleOptionsMenu.tsx` (`[X]`/`Esc`/`AbortController`), A4 print `#0f766e` без `!important`, прод `var(--ok-fg, ...)` = `0/0`.
 > - **✅ `6cba656f25` (`B208`, `8/8 mut`, `5/5 ×2`) · `a48df13491` (`B205`, `8/8 mut`, `5/5 ×2`):** семантические CSS-фолбэки `fg/ok` **`58/23 → 19/5 → 0/0`**, `fastPrintPart*` **`3/2 → 0/0`**, `5` `warn-bg/bad-bg` сняты (`24` CSS ф. / `36` хитов осталось).
 > - **✅ `908614c0da` (`B196`, `8/8 mut`) · `3f71e01f04` (`B199`, `8/8 mut`):** `DeliveryQueueList.tsx` `line-clamp-2`, сняты многоточия скана/импорта, `12` ф. `visit/` на `effectiveClinicTimezone`.

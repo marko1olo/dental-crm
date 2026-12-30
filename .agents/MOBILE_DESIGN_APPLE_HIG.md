@@ -1,6 +1,11 @@
 # 📱 DENTE MOBILE HUMAN INTERFACE GUIDELINES (iOS / iPadOS) & ANTI-DESKTOP-SQUEEZE MANIFESTO
 
-> **Срез `2026-12-30` (`HEAD = 59f8aefa34`, `DocsSync-Wave22` — `B205` + `B208` + `B196` + `B189` ✅):**
+> **Срез `2026-12-30` (`HEAD = 1f9a74d5df`, `DocsSync-Wave23` — `B211`, `B213`, `B214`, `B221`, `B224` ✅):**
+> - **✅ `1824a20daf` (`B211`, `11/11 mut`, `67/67 PASS`):** подключён Privacy Shield CSS (`chairside-ergonomics.css`, мобильный баланс `.dente-money` и отступ тоста, `0 !important`, low-spec fallback), исправлен `cyber-xray → cyber_xray`.
+> - **✅ `bf768ff0d6` (`B213`, `11/11 mut`) · `7e1590c177` (`B224`, `12/12 mut`) · `3c59e743d5` (`B221`, `8/8 mut`) · `3ad5356a25` (`B214`, `8/8 mut`):** `mobileShiftModal`, `patientTimeline`, `visit`, `ScanHistoryRow` и `DicomViewerModal` → `clinicTimezone` (`0` local-TZ); `var(--ok-bg,)` / `var(--info-bg,)` прод = **`0/0`**.
+> - **🟡 Открыто / `WT`:** `HEAD` `calm-teal` (`3` CSS ф., в т.ч. `cabinetThemeOverrides.css`), в `WT` (`B231`) → `0`; `HEAD` `warn-bg/bad-bg` TSX `3`/`5` (`WT` `B228` → `0/0`); общий `DENTE_PRIVACY_SHIELD_LOCKED_KEY` (`Alt+H` и PIN-лок).
+>
+> *Предыдущий срез `2026-12-30` (`HEAD = 59f8aefa34`, `DocsSync-Wave22` — `B205` + `B208` + `B196` + `B189` ✅):*
 > - **✅ `a48df13491` (`B205`, `8/8 mut`) · `6cba656f25` (`B208`, `8/8 mut`):** семантические CSS-фолбэки `fg/ok` **`58/23 → 19/5 → 0/0`** (`mobileFeedActions.css`, `mobile-patients-list.css`, `guestPortalShell.css` и др.), `fastPrintPart*` **`3/2 → 0/0`**.
 > - **✅ `908614c0da` (`B196`, `8/8 mut`) · `1764d1b833` (`B189`, `10/10 mut`):** последние `2` `toTimeString().slice(0,5) → 0` (`shiftApiUtils.ts`), `matchesDatePreset` TZ (`timelineFilterUtils.ts`, `radiologyStudyFilters.ts`), `FreedSlotsPanel` + `ScheduleClipboardPanel` в `ScheduleOptionsMenu.tsx`.
 > - **🟡 Открытый мобильный дефект `B211`:** `apps/web/src/styles/modules/chairside-ergonomics.css` не импортируется в прод-сборке (**не работает Privacy Shield и мобильный сдвиг тоста `158px`**), а селектор `.patient-balance-value` (`:27-28`) **не совпадает** с `data-testid="mobile-patient-balance-value"` (`MobilePatientFinanceTab.tsx:154`); опечатка `[data-theme="cyber-xray"]` в `cabinetThemeOverrides.css:99,102`.

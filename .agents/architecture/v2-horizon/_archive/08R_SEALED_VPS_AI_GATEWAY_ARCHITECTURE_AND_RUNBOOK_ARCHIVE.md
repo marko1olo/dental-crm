@@ -5,6 +5,22 @@
 
 ---
 
+<!-- ARCHIVED_FROM: 08R_SEALED_VPS_AI_GATEWAY_ARCHITECTURE_AND_RUNBOOK.md:3-14 -->
+> **Архивный фрагмент:** `08R_SEALED_VPS_AI_GATEWAY_ARCHITECTURE_AND_RUNBOOK.md`, строки `3–14` — Заголовки `Wave22` (`59f8aefa34`), `Wave21` (`d134816f1d`) и `ce76e653cc`
+
+> **Срез `2026-12-30` (`HEAD = 59f8aefa34`, `DocsSync-Wave22` — `B210` + `B202` ✅ поверх `B192` + `B195`):**
+> - **✅ `06829fa3b2` (`B210`, `9/9 mut`, `relay tsc OK`):** единый SSOT `RELAY_RF_CLOUD_PROVIDERS` (`rfPolicyRouter.ts`, `manifestSigner.ts`, `sber → gigachat`), `clearTimeout` + `scrubValidationErrorText` (`modelAdapters.ts`), `removeEventListener` (`agentRouterCore.ts`), fallback `AbortSignal.any` (`outboundCircuitBreaker.ts`). *Хвост:* проверить порядок `fallbackRoutes` в `manifestSigner.ts:912-945`.
+> - **✅ `e804716e80` (`B202`, `6/6 mut`):** `resolveSealedAiGatewayRoute` фильтрует `deprecatedModels`/`recordedUnavailable` (`rf_only` text/vision parity, пустая строка вместо `"yandexgpt-lite"`).
+>
+> *Предыдущий срез `2026-12-30` (`HEAD = d134816f1d`, `DocsSync-Wave21` — `B192` + `B195` ✅):*
+> - **✅ `d134816f1d` (`B192`, `8/8 mut`, `relay tsc OK`, `HEAD`):** динамический `resolveSlotDescriptor` в `apps/cloud-relay/src/services/manifestSigner.ts` (`RF_SAFE_SLOT_PROVIDERS` + `FOREIGN_CLOUD_MODEL_RE` по границе слова — фикс ложного `"gpt"` в `"yandexgpt-lite"`), честный `AI_VOICE_PROBE_UNSUPPORTED` в `networkIntegrationTesters.ts` (+ фикс утечки `groq` BYOK в Google). *В работе `B202`:* `apps/api/src/ai/modelManifestV2.ts:1170` (`rf_only`).
+> - **✅ `d81bec34c4` (`B195`, `9/9 mut`, `7/7 suites PASS`):** WebTruth Anthropic BYOK (`/v1/messages` + OpenAI-compat `/v1/chat/completions`, `maskKeysInText` + `clearTimeout` в `validateUniversalApiKeyLive`). *Хвосты:* `modelAdapters.ts:855-914`, `anthropic-workspace-id` / нативный `/v1/messages` SSE.
+>
+> *Предыдущий срез `2026-12-30` (`HEAD = 6b78c07c4b`, сверка `ce76e653cc`):*
+> - **✅ `ce76e653cc` (hot-reload allowlist в `apps/cloud-relay`):** добавлен `refreshAllowedModels()` (`apps/cloud-relay/src/routes/aiGateway.ts:574,605,626`) — список разрешённых моделей перечитывается на лету при обновлении `ModelManifestV2` без перезапуска процесса (`smartFallbacksAndGoogle13KeyPool6G.test.ts`).
+> - **🟡 Хвост `defaultAudioModel` (`aiGateway.ts:1018-1020,1093` → `manifestSigner.ts:605`):** при отсутствии `stt_live`-маршрута `getDefaultAudioModelId() ?? ""` отдаёт пустую строку `""` (проверить fail-closed ответ с явным кодом ошибки вместо пустого `model`).
+
+---
 <!-- ARCHIVED_FROM: 08R_SEALED_VPS_AI_GATEWAY_ARCHITECTURE_AND_RUNBOOK.md:40-66 -->
 > **Архивный фрагмент:** `08R_SEALED_VPS_AI_GATEWAY_ARCHITECTURE_AND_RUNBOOK.md`, строки `40–66` — Раздел 1.2. Историческая карта прямых обходов Sealed Relay (снимок 2026-12-21)
 

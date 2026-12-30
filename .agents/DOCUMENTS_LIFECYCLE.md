@@ -1,6 +1,11 @@
 # 📄 Outpatient Documents, Legal Forms & PDF Lifecycle
 
-> **Срез синхронизации `2026-12-30` (`HEAD = 59f8aefa34`, `DocsSync-Wave22` — `B207` + `B204` + `B193` + `B189` + `B199` + `B196` ✅):**
+> **Срез синхронизации `2026-12-30` (`HEAD = 1f9a74d5df`, `DocsSync-Wave23` — `B216`, `B220`, `B224`, `B213` ✅):**
+> - **✅ `3d630a8d9b` (`B216`, `12/12 mut`, `FORCE RLS 5/5 ×2`):** сняты фантомные фолбэки клиники и руководителя в `taxDeductionXmlBuilder` (`409` при пустом юрлице), `3` клона кода вычета сведены на `normalizeTaxDeductionCode`.
+> - **✅ `240b5891a9` (`B220`, `9/9 mut`, `29/29 PASS`) · `7e1590c177` (`B224`, `12/12 mut`, `64/64 PASS`) · `bf768ff0d6` (`B213`, `11/11 mut`):** `/decomposer` `pdfEmbeddedImageExtractor.ts` (`1255L → 32L` + `4` DAG, фикс `/Encrypt`, DoS-бюджет); XSS-санитизация `imagingPrintTemplate.ts` без фантомного заголовка клиники + `clinicTimezone` в `ScanHistoryRow`/`DicomViewerModal`; календарная валидность `DD.MM.YYYY`.
+> - **🟡 В работе `WT` (`B230`, НЕ в `HEAD`!):** `pdnComplianceAndLnaService.ts` (`409 PdnClinicNameRequired`, `dpoLabel ?? "не указан"` вместо `"Руководитель клиники"` / `"Стоматологическая клиника"`), `FiscalReceiptFactory.ts:493`; открыт тест `waveL4L6TaxEgiszMdlpAndPdnVkk.test.ts:1326` (`L5.1` EGISZ opt-out retry).
+>
+> *Предыдущий срез синхронизации `2026-12-30` (`HEAD = 59f8aefa34`, `DocsSync-Wave22` — `B207` + `B204` + `B193` + `B189` + `B199` + `B196` ✅):*
 > - **✅ `59f8aefa34` (`B207`, `10/10 mut`, `shared rebuilt`, `FORCE RLS 3/3 ×2`) · `1fe619fd4d` (`B193`, `10/10 mut`, `FORCE RLS 3/3 ×2`) · `fdd70630ba` (`B204`, `7/7 mut`, `FORCE RLS 3/3 ×2`):** не-семейный `ndflTaxService.ts` и семейный `familyFnsTaxService.ts` читают `payment_fiscal_line_allocations` (код `2`, дедуп возвратов, `normalizeTaxDeductionCode`/`bigIntKopecksToSafeNumber`); убраны фантомные org/signatory фолбэки `portalTaxCertRoutes.ts`. *Хвост `B212`:* `taxDeductionXmlBuilder.pure.ts:44-51`.
 > - **✅ `1764d1b833` (`B189`, `10/10 mut`, `8/8 ×2`) · `3f71e01f04` (`B199`, `8/8 mut`) · `908614c0da` (`B196`, `8/8 mut`):** `06-print-a4.css` teal `#0f766e` без `!important`, очищены гарантийные фантомы (`useWarrantyCertificateBuild.ts`, `useWarrantyRemediationState.ts`, `useWarrantyPassportState.ts`), `rot037:675`; `12` ф. `visit/` на `effectiveClinicTimezone`; `DeliveryQueueList.tsx` `line-clamp-2`.
 >
