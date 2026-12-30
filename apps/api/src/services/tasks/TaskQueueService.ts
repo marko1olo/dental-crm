@@ -112,6 +112,7 @@ export interface FailJobOptions {
 export interface RecoverStaleOptions {
 	staleThresholdMs?: number | undefined;
 	organizationId?: string | null | undefined;
+	maxOrgs?: number | undefined;
 	logger?: WorkerOptions["logger"] | undefined;
 	tx?: TenantDb | undefined;
 }
@@ -671,18 +672,29 @@ export class TaskQueueService {
 		if (targetOrgId === null) {
 			return withCrossTenantInfra((tx) => recoverForScope(tx, null));
 		}
-		// Lightweight 1-query peek across all stale processing jobs (matches dequeueNextFromQueues:361)
-		// so restarts and idle sweeps avoid O(N_orgs) empty READ WRITE transactions.
+		// Lightweight 1-query grouped fair peek across all stale processing jobs (matches dequeueNextFromQueues)
+		// so restarts and idle sweeps avoid O(N_orgs) empty READ WRITE transactions and never starve oldest clinics.
+		const effectiveMaxOrgs =
+			options.maxOrgs !== undefined && Number.isFinite(options.maxOrgs)
+				? Math.max(1, Math.min(500, Math.trunc(options.maxOrgs)))
+				: MAX_DISTINCT_CANDIDATE_ORGS_PER_DEQUEUE;
 		const candidateOrgIds = await withCrossTenantInfra(async (tx) => {
+			const minStartedAtExpr = sql`MIN(${systemBackgroundJobs.startedAt})`;
 			const staleRows = await tx
-				.selectDistinct({ organizationId: systemBackgroundJobs.organizationId })
+				.select({ organizationId: systemBackgroundJobs.organizationId })
 				.from(systemBackgroundJobs)
 				.where(
 					and(
 						eq(systemBackgroundJobs.status, "processing"),
 						lte(systemBackgroundJobs.startedAt, cutoffTime),
 					),
-				);
+				)
+				.groupBy(systemBackgroundJobs.organizationId)
+				.orderBy(
+					asc(minStartedAtExpr),
+					sql`${systemBackgroundJobs.organizationId} ASC NULLS FIRST`,
+				)
+				.limit(effectiveMaxOrgs);
 			return staleRows.map((row) => row.organizationId ?? null);
 		});
 

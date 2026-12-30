@@ -11,7 +11,7 @@ import {
 	type AutopilotSequenceKind,
 	type AutopilotSequenceStatus,
 } from "@dental/shared";
-import { and, desc, eq, gte, inArray, isNull, lte, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNull, lte, or, sql } from "drizzle-orm";
 import { type TenantDb, withTenantReadCtx, withTenantWriteCtx } from "../../../db/rls.js";
 import { withCrossTenantInfra } from "../../../security/publicTokenResolver.js";
 import {
@@ -299,12 +299,30 @@ export async function enrollOrAdvancePlanHunterSequences(
 	return { enrolled };
 }
 
+function clampPlanHunterSweepLimit(value: number | undefined, fallback = 50): number {
+	if (typeof value !== "number" || !Number.isFinite(value)) return fallback;
+	return Math.max(1, Math.min(200, Math.trunc(value)));
+}
+
+function clampPlanHunterMaxScannedOrgs(value: number | undefined, maxOrgs: number): number {
+	const defaultMax = Math.max(maxOrgs, 500);
+	if (typeof value !== "number" || !Number.isFinite(value)) return defaultMax;
+	return Math.max(maxOrgs, Math.min(2000, Math.trunc(value)));
+}
+
 export async function tickDueAutopilotSequences(
 	organizationId?: string | undefined,
-	options?: { readonly now?: Date | undefined; readonly limit?: number | undefined },
+	options?: {
+		readonly now?: Date | undefined;
+		readonly limit?: number | undefined;
+		readonly maxOrgs?: number | undefined;
+		readonly maxScannedOrgs?: number | undefined;
+	},
 ): Promise<PlanHunterTickReport> {
 	const now = options?.now ?? new Date();
 	const limit = Math.max(1, Math.min(100, options?.limit ?? 30));
+	const maxOrgs = clampPlanHunterSweepLimit(options?.maxOrgs, 50);
+	const maxScannedOrgs = clampPlanHunterMaxScannedOrgs(options?.maxScannedOrgs, maxOrgs);
 
 	const report = {
 		enrolled: 0,
@@ -315,11 +333,11 @@ export async function tickDueAutopilotSequences(
 		skipped: 0,
 	};
 
-	const processOrg = async (orgId: string) => {
+	const processOrg = async (orgId: string): Promise<boolean> => {
 		const masterOn = await isAutopilotMasterEnabled(orgId);
 		if (!masterOn) {
 			report.skipped += 1;
-			return;
+			return true;
 		}
 
 		const [eff, tzRaw] = await Promise.all([
@@ -334,7 +352,7 @@ export async function tickDueAutopilotSequences(
 		]);
 		if (eff["autopilot.plan_hunter.enabled"]?.value === false) {
 			report.skipped += 1;
-			return;
+			return true;
 		}
 
 		const installmentEnabled =
@@ -692,37 +710,73 @@ export async function tickDueAutopilotSequences(
 				report.advanced += 1;
 			});
 		}
+		return false;
 	};
 
 	if (organizationId) {
 		await processOrg(organizationId);
 	} else {
-		const dueOrgs = await withCrossTenantInfra((tx) =>
-			tx
-				.selectDistinct({ organizationId: autopilotSequences.organizationId })
-				.from(autopilotSequences)
-				.where(
-					or(
-						and(
-							eq(autopilotSequences.status, "active"),
-							lte(autopilotSequences.nextStepAt, now),
-						),
-						and(
-							eq(autopilotSequences.status, "snoozed"),
-							lte(autopilotSequences.snoozeUntil, now),
-						),
-					),
-				),
+		// Keyset-paged fair cross-tenant peek using exact PG timestamptz microsecond UTC strings:
+		// oldest due sequence (active next_step_at / snoozed snooze_until) runs first with
+		// tie-break organization_id ASC, preventing disabled clinics from head-of-line blocking active ones.
+		const dueWhere = or(
+			and(
+				eq(autopilotSequences.status, "active"),
+				lte(autopilotSequences.nextStepAt, now),
+			),
+			and(
+				eq(autopilotSequences.status, "snoozed"),
+				lte(autopilotSequences.snoozeUntil, now),
+			),
 		);
-		for (const { organizationId: orgId } of dueOrgs) {
-			try {
-				await processOrg(orgId);
-			} catch (err: unknown) {
-				logger.warn(
-					{ err: safeLogError(err), orgId },
-					"[PlanHunterEngine] Tick failed for organization",
-				);
+		const minDueAtExpr = sql`MIN(CASE WHEN ${autopilotSequences.status} = 'snoozed' THEN ${autopilotSequences.snoozeUntil} ELSE ${autopilotSequences.nextStepAt} END)`;
+		let activeProcessed = 0;
+		let scannedOrgs = 0;
+		let cursor: { readonly minDueAtText: string; readonly organizationId: string } | null = null;
+
+		while (activeProcessed < maxOrgs && scannedOrgs < maxScannedOrgs) {
+			const pageLimit = Math.min(maxOrgs, maxScannedOrgs - scannedOrgs);
+			const currentCursor = cursor;
+			const pageRows = await withCrossTenantInfra(async (tx) => {
+				const baseQuery = tx
+					.select({
+						organizationId: autopilotSequences.organizationId,
+						minDueAtText: sql<string>`to_char(${minDueAtExpr} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`,
+					})
+					.from(autopilotSequences)
+					.where(dueWhere)
+					.groupBy(autopilotSequences.organizationId);
+				const filteredQuery = currentCursor
+					? baseQuery.having(
+							sql`(${minDueAtExpr} > ${currentCursor.minDueAtText}::timestamptz OR (${minDueAtExpr} = ${currentCursor.minDueAtText}::timestamptz AND ${autopilotSequences.organizationId} > ${currentCursor.organizationId}::uuid))`,
+						)
+					: baseQuery;
+				return filteredQuery
+					.orderBy(asc(minDueAtExpr), asc(autopilotSequences.organizationId))
+					.limit(pageLimit);
+			});
+			if (pageRows.length === 0) break;
+			scannedOrgs += pageRows.length;
+			const lastRow = pageRows[pageRows.length - 1];
+			if (!lastRow) break;
+			cursor = {
+				minDueAtText: lastRow.minDueAtText,
+				organizationId: lastRow.organizationId,
+			};
+			for (const { organizationId: orgId } of pageRows) {
+				if (activeProcessed >= maxOrgs) break;
+				try {
+					const skipped = await processOrg(orgId);
+					if (!skipped) activeProcessed += 1;
+				} catch (err: unknown) {
+					activeProcessed += 1;
+					logger.warn(
+						{ err: safeLogError(err), orgId },
+						"[PlanHunterEngine] Tick failed for organization",
+					);
+				}
 			}
+			if (pageRows.length < pageLimit) break;
 		}
 	}
 

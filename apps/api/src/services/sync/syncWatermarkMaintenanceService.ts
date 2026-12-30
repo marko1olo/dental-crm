@@ -124,6 +124,26 @@ function clampPositiveInt(value: number | undefined, fallback: number, min: numb
 	return Math.max(min, Math.min(max, Math.trunc(value)));
 }
 
+const ISO_UTC_MICROS_RE = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})\.(\d{6})Z$/;
+
+function parseIsoUtcMicrosToBigInt(isoUtc: string): bigint {
+	const match = ISO_UTC_MICROS_RE.exec(isoUtc);
+	if (!match) {
+		throw new Error(`Invalid UTC microsecond timestamp from PostgreSQL: ${isoUtc}`);
+	}
+	const year = Number(match[1]);
+	const month = Number(match[2]);
+	const day = Number(match[3]);
+	const hour = Number(match[4]);
+	const minute = Number(match[5]);
+	const second = Number(match[6]);
+	const micros = Number(match[7]);
+	const dt = new Date(0);
+	dt.setUTCFullYear(year, month - 1, day);
+	dt.setUTCHours(hour, minute, second, 0);
+	return BigInt(dt.getTime()) * 1000n + BigInt(micros);
+}
+
 /**
  * Performs watermark-safe keyset batch cleanup of `sync_change_log` and `sync_idempotency_records`
  * for a single organization strictly inside an active `TenantDb` (`FORCE RLS`) transaction.
@@ -513,12 +533,20 @@ export async function discoverOrganizationsNeedingSyncMaintenance(
 	);
 
 	// Execute sequentially inside the single PG transaction (avoids pg@9 parallel-query deprecation).
-	// Interleave / prioritize staleWatermarkOrgs and expiredIdempotencyOrgs before agedChangeLogOrgs
-	// so large multi-tenant deployments (1000+ orgs in sync_change_log) never starve watermark resets
-	// or idempotency cleanups behind an arbitrary alphabetical slice.
+	// Each table selects oldest-first (`GROUP BY organization_id ORDER BY MIN(<age_col>) ASC, organization_id ASC`)
+	// with exact PG microsecond UTC strings; cross-table merge prioritizes largest overdue age past each
+	// table's own TTL (`cutoff - MIN(age)`) so 180d tombstones never starve 7d change_log or 30d watermarks.
 	return withCrossTenantInfra(async (tx) => {
+		const minLastPullAtExpr = sql`MIN(${syncDeviceWatermarks.lastPullAt})`;
+		const minIdempotencyCreatedAtExpr = sql`MIN(${syncIdempotencyRecords.createdAt})`;
+		const minChangeLogChangedAtExpr = sql`MIN(${syncChangeLog.changedAt})`;
+		const minTombstoneDeletedAtExpr = sql`MIN(${syncTombstones.deletedAt})`;
+
 		const staleWatermarkOrgs = await tx
-			.selectDistinct({ organizationId: syncDeviceWatermarks.organizationId })
+			.select({
+				organizationId: syncDeviceWatermarks.organizationId,
+				oldestIso: sql<string>`to_char(${minLastPullAtExpr} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`,
+			})
 			.from(syncDeviceWatermarks)
 			.where(
 				and(
@@ -526,55 +554,83 @@ export async function discoverOrganizationsNeedingSyncMaintenance(
 					gt(syncDeviceWatermarks.lastSyncedSeqId, 0n),
 				),
 			)
-			.orderBy(asc(syncDeviceWatermarks.organizationId))
+			.groupBy(syncDeviceWatermarks.organizationId)
+			.orderBy(asc(minLastPullAtExpr), asc(syncDeviceWatermarks.organizationId))
 			.limit(maxOrgsPerCycle);
 
 		const expiredIdempotencyOrgs = await tx
-			.selectDistinct({ organizationId: syncIdempotencyRecords.organizationId })
+			.select({
+				organizationId: syncIdempotencyRecords.organizationId,
+				oldestIso: sql<string>`to_char(${minIdempotencyCreatedAtExpr} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`,
+			})
 			.from(syncIdempotencyRecords)
 			.where(lt(syncIdempotencyRecords.createdAt, idempotencyCutoff))
-			.orderBy(asc(syncIdempotencyRecords.organizationId))
+			.groupBy(syncIdempotencyRecords.organizationId)
+			.orderBy(asc(minIdempotencyCreatedAtExpr), asc(syncIdempotencyRecords.organizationId))
 			.limit(maxOrgsPerCycle);
 
 		const agedChangeLogOrgs = await tx
-			.selectDistinct({ organizationId: syncChangeLog.organizationId })
+			.select({
+				organizationId: syncChangeLog.organizationId,
+				oldestIso: sql<string>`to_char(${minChangeLogChangedAtExpr} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`,
+			})
 			.from(syncChangeLog)
 			.where(lt(syncChangeLog.changedAt, changeLogCutoff))
-			.orderBy(asc(syncChangeLog.organizationId))
+			.groupBy(syncChangeLog.organizationId)
+			.orderBy(asc(minChangeLogChangedAtExpr), asc(syncChangeLog.organizationId))
 			.limit(maxOrgsPerCycle);
 
 		// Uses PG18 B-tree Skip Scan on `sync_tombstones_org_deleted_id_idx (organization_id, deleted_at, id)`.
 		const agedTombstoneOrgs = await tx
-			.selectDistinct({ organizationId: syncTombstones.organizationId })
+			.select({
+				organizationId: syncTombstones.organizationId,
+				oldestIso: sql<string>`to_char(${minTombstoneDeletedAtExpr} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`,
+			})
 			.from(syncTombstones)
 			.where(lt(syncTombstones.deletedAt, tombstoneCutoff))
-			.orderBy(asc(syncTombstones.organizationId))
+			.groupBy(syncTombstones.organizationId)
+			.orderBy(asc(minTombstoneDeletedAtExpr), asc(syncTombstones.organizationId))
 			.limit(maxOrgsPerCycle);
 
-		const result: string[] = [];
-		const seen = new Set<string>();
-		const sources = [
-			staleWatermarkOrgs,
-			expiredIdempotencyOrgs,
-			agedChangeLogOrgs,
-			agedTombstoneOrgs,
+		const bestByOrg = new Map<
+			string,
+			{ readonly overdueMicros: bigint; readonly oldestIso: string }
+		>();
+		const sources: ReadonlyArray<{
+			readonly rows: ReadonlyArray<{ readonly organizationId: string; readonly oldestIso: string }>;
+			readonly cutoffMicros: bigint;
+		}> = [
+			{ rows: staleWatermarkOrgs, cutoffMicros: BigInt(staleDeviceCutoff.getTime()) * 1000n },
+			{ rows: expiredIdempotencyOrgs, cutoffMicros: BigInt(idempotencyCutoff.getTime()) * 1000n },
+			{ rows: agedChangeLogOrgs, cutoffMicros: BigInt(changeLogCutoff.getTime()) * 1000n },
+			{ rows: agedTombstoneOrgs, cutoffMicros: BigInt(tombstoneCutoff.getTime()) * 1000n },
 		];
-		const maxLen = Math.max(
-			staleWatermarkOrgs.length,
-			expiredIdempotencyOrgs.length,
-			agedChangeLogOrgs.length,
-			agedTombstoneOrgs.length,
-		);
-		for (let i = 0; i < maxLen && result.length < maxOrgsPerCycle; i += 1) {
-			for (const src of sources) {
-				const row = src[i];
-				if (!row || seen.has(row.organizationId)) continue;
-				seen.add(row.organizationId);
-				result.push(row.organizationId);
-				if (result.length >= maxOrgsPerCycle) break;
+		for (const source of sources) {
+			for (const row of source.rows) {
+				const overdueMicros = source.cutoffMicros - parseIsoUtcMicrosToBigInt(row.oldestIso);
+				const prev = bestByOrg.get(row.organizationId);
+				if (
+					prev === undefined ||
+					overdueMicros > prev.overdueMicros ||
+					(overdueMicros === prev.overdueMicros && row.oldestIso < prev.oldestIso)
+				) {
+					bestByOrg.set(row.organizationId, { overdueMicros, oldestIso: row.oldestIso });
+				}
 			}
 		}
-		return result;
+
+		return Array.from(bestByOrg.entries())
+			.sort((a, b) => {
+				if (a[1].overdueMicros > b[1].overdueMicros) return -1;
+				if (a[1].overdueMicros < b[1].overdueMicros) return 1;
+				if (a[1].oldestIso < b[1].oldestIso) return -1;
+				if (a[1].oldestIso > b[1].oldestIso) return 1;
+				if (a[0] < b[0]) return -1;
+				if (a[0] > b[0]) return 1;
+				return 0;
+			})
+			.slice(0, maxOrgsPerCycle)
+			.map(([organizationId]) => organizationId);
 	});
 }
 

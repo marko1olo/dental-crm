@@ -32,6 +32,16 @@ import type {
 import type { ConsentRecord } from "../deliveryPolicy.js";
 import type { OutboxRow } from "./types.js";
 
+export const DEFAULT_MAX_OUTBOX_SWEEP_ORGS = 200;
+
+function clampMaxOutboxSweepOrgs(
+	value: number | undefined,
+	fallback = DEFAULT_MAX_OUTBOX_SWEEP_ORGS,
+): number {
+	if (typeof value !== "number" || !Number.isFinite(value)) return fallback;
+	return Math.max(1, Math.min(1000, Math.trunc(value)));
+}
+
 /**
  * Возврат зависших захватов. Процесс мог упасть между «пометил sending» и
  * «записал результат»; без этого такие строки не отправятся никогда.
@@ -40,6 +50,7 @@ export async function releaseStuckLocks(
 	now: Date,
 	stuckLockMinutes: number,
 	organizationId: string | null,
+	maxOrgs?: number | undefined,
 ): Promise<number> {
 	const threshold = new Date(now.getTime() - stuckLockMinutes * 60_000);
 	const stuckFilter = and(
@@ -73,11 +84,19 @@ export async function releaseStuckLocks(
 	if (organizationId) {
 		return withTenantWriteCtx(organizationId, (tx) => run(tx, organizationId));
 	}
+	const effectiveMaxOrgs = clampMaxOutboxSweepOrgs(maxOrgs);
+	const minStuckAtExpr = sql`MIN(COALESCE(${communicationOutbox.lockedAt}, ${communicationOutbox.updatedAt}))`;
 	const orgRows = await withCrossTenantInfra((tx) =>
 		tx
-			.selectDistinct({ organizationId: communicationOutbox.organizationId })
+			.select({ organizationId: communicationOutbox.organizationId })
 			.from(communicationOutbox)
-			.where(stuckFilter),
+			.where(stuckFilter)
+			.groupBy(communicationOutbox.organizationId)
+			.orderBy(
+				sql`${minStuckAtExpr} ASC NULLS FIRST`,
+				asc(communicationOutbox.organizationId),
+			)
+			.limit(effectiveMaxOrgs),
 	);
 	let releasedTotal = 0;
 	for (const entry of orgRows) {
@@ -97,6 +116,7 @@ export async function claimBatch(
 	batchSize: number,
 	workerId: string,
 	organizationId: string | null,
+	maxOrgs?: number | undefined,
 ): Promise<OutboxRow[]> {
 	const runForOrg = async (tx: TenantDb, scopeOrgId: string, limit: number) => {
 		const scope = [
@@ -144,6 +164,7 @@ export async function claimBatch(
 		return withTenantWriteCtx(organizationId, (tx) => runForOrg(tx, organizationId, batchSize));
 	}
 
+	const effectiveMaxOrgs = clampMaxOutboxSweepOrgs(maxOrgs);
 	const orgRows = await withCrossTenantInfra((tx) =>
 		tx
 			.select({
@@ -158,7 +179,11 @@ export async function claimBatch(
 				),
 			)
 			.groupBy(communicationOutbox.organizationId)
-			.orderBy(sql`min(${communicationOutbox.nextAttemptAt}) ASC NULLS FIRST`),
+			.orderBy(
+				sql`min(${communicationOutbox.nextAttemptAt}) ASC NULLS FIRST`,
+				asc(communicationOutbox.organizationId),
+			)
+			.limit(effectiveMaxOrgs),
 	);
 
 	const collected: OutboxRow[] = [];
@@ -213,22 +238,21 @@ export async function countQueueRemainder(
 	if (organizationId) {
 		return withTenantReadCtx(organizationId, (tx) => run(tx, organizationId));
 	}
-	const orgRows = await withCrossTenantInfra((tx) =>
-		tx
-			.selectDistinct({ organizationId: communicationOutbox.organizationId })
+	// Single cross-tenant aggregate query (only two integer counters, zero PII):
+	// avoids N+1 tenant transactions and avoids silently truncating totals behind a LIMIT.
+	return withCrossTenantInfra(async (tx) => {
+		const [row] = await tx
+			.select({
+				awaitingRetry: sql<number>`(count(*) filter (where ${communicationOutbox.attempts} > 0))::int`,
+				awaitingSchedule: sql<number>`(count(*) filter (where ${communicationOutbox.attempts} = 0))::int`,
+			})
 			.from(communicationOutbox)
-			.where(and(...baseFilter)),
-	);
-	let awaitingRetry = 0;
-	let awaitingSchedule = 0;
-	for (const entry of orgRows) {
-		const res = await withTenantReadCtx(entry.organizationId, (tx) =>
-			run(tx, entry.organizationId),
-		);
-		awaitingRetry += res.awaitingRetry;
-		awaitingSchedule += res.awaitingSchedule;
-	}
-	return { awaitingRetry, awaitingSchedule };
+			.where(and(...baseFilter));
+		return {
+			awaitingRetry: Number(row?.awaitingRetry ?? 0),
+			awaitingSchedule: Number(row?.awaitingSchedule ?? 0),
+		};
+	});
 }
 
 export async function loadConsents(
