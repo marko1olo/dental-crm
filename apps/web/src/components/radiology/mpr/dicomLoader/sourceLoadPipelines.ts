@@ -2,6 +2,7 @@ import type { CbctVoxelVolume } from "../../cbctMprMath";
 import { calibrateWlFromVolumeData } from "../../cbctLutMath";
 import type { DentalArchCurve } from "../../dentalCurveEngine";
 import {
+	DicomFileLimitError,
 	buildVolumeFromDicomBuffers,
 	buildVolumeFromDicomFiles,
 	buildVolumeFromDicomZip,
@@ -77,12 +78,19 @@ export async function executeLocalFilesCbctLoad(
 	const { loadId, signal, resolvedPatientName, isCurrentLoad } = deps;
 	const zipFile = fileArray.find((f) => f.name.toLowerCase().endsWith(".zip"));
 	if (zipFile) {
-		deps.setDicomLoadingStatus("Читаем архив исследования…");
+		if (signal.aborted || !isCurrentLoad()) return;
+		if (!Number.isFinite(zipFile.size) || zipFile.size <= 0) {
+			deps.setDicomLoadingStatus(null);
+			deps.setDicomProgress(0);
+			deps.setDicomLoadError(
+				"Архив исследования пуст. Выберите другой ZIP-архив или папку со срезами .dcm.",
+			);
+			return;
+		}
+		deps.setDicomLoadingStatus("Читаем архив исследования");
 		deps.setDicomProgress(5);
 		try {
-			const buf = await zipFile.arrayBuffer();
-			if (signal.aborted || !isCurrentLoad()) return;
-			const vol = await buildVolumeFromDicomZip(buf, {
+			const vol = await buildVolumeFromDicomZip(zipFile, {
 				onProgress: (pct, msg) => {
 					if (!isCurrentLoad()) return;
 					deps.setDicomProgress(pct);
@@ -110,7 +118,9 @@ export async function executeLocalFilesCbctLoad(
 			clientLogger.warn("[useCbctDicomLoader] Archive CBCT load failed", err, {
 				module: "useCbctDicomLoader",
 			});
-			deps.setDicomLoadError(formatCbctLoadErrorRu(err));
+			deps.setDicomLoadError(
+				err instanceof DicomFileLimitError ? err.message : formatCbctLoadErrorRu(err),
+			);
 		}
 		return;
 	}
@@ -197,7 +207,9 @@ export async function executeLocalFilesCbctLoad(
 		clientLogger.warn("[useCbctDicomLoader] Local files CBCT load failed", err, {
 			module: "useCbctDicomLoader",
 		});
-		deps.setDicomLoadError(formatCbctLoadErrorRu(err));
+		deps.setDicomLoadError(
+			err instanceof DicomFileLimitError ? err.message : formatCbctLoadErrorRu(err),
+		);
 	}
 }
 

@@ -21,8 +21,12 @@ import {
 	parseDicomSliceHeader,
 	resolveEffectiveBitsMask,
 } from "./realDicomVolumeLoader";
+import { formatBytesRu } from "./mpr/tools3dActions/tools3dGeometryAndFormat";
 import type { RadiologyStudy } from "./types";
 import { UNIVERSAL_SENSOR_CATALOG } from "./sensorGateway/sensorCatalogs.js";
+
+/** Max size for a single 2D radiograph / RVG / OPG / TRG file (64 MB) to protect 4 GB RAM hosts. */
+export const MAX_SINGLE_RVG_FILE_BYTES = 64 * 1024 * 1024;
 
 export interface SensorModelSpec {
 	id: string;
@@ -423,17 +427,33 @@ export async function persistRvgScanToServer({
 	try {
 		let imageBase64 = capturedImage;
 		if (capturedImage.startsWith("blob:")) {
-			const blob = await fetch(capturedImage).then((r) => r.blob());
+			const blobRes = await fetch(capturedImage);
+			if (!blobRes.ok) {
+				return { success: false, error: "Не удалось прочитать файл снимка." };
+			}
+			const blob = await blobRes.blob();
+			if (!Number.isFinite(blob.size) || blob.size <= 0) {
+				return { success: false, error: "Файл снимка пуст. Повторите захват или загрузку." };
+			}
+			if (blob.size > MAX_SINGLE_RVG_FILE_BYTES) {
+				const sizeLabel = formatBytesRu(blob.size).replace(",00", "");
+				const limitLabel = formatBytesRu(MAX_SINGLE_RVG_FILE_BYTES).replace(",00", "");
+				const sizeDetail = sizeLabel !== limitLabel ? ` (${sizeLabel})` : "";
+				return {
+					success: false,
+					error: `Файл снимка превышает лимит ${limitLabel}${sizeDetail}.`,
+				};
+			}
 			imageBase64 = await new Promise<string>((resolve, reject) => {
 				const reader = new FileReader();
 				reader.onloadend = () => {
 					if (typeof reader.result === "string") {
 						resolve(reader.result);
 					} else {
-						reject(new Error("Не удалось преобразовать снимок в base64"));
+						reject(new Error("Не удалось преобразовать снимок в подходящий формат."));
 					}
 				};
-				reader.onerror = () => reject(reader.error || new Error("Ошибка чтения blob"));
+				reader.onerror = () => reject(reader.error || new Error("Не удалось прочитать файл снимка."));
 				reader.readAsDataURL(blob);
 			});
 		}
@@ -476,6 +496,18 @@ export interface ProcessRadiologyFileResult {
  * automatically extracting detected sensor brand, FDI tooth numbers, and image data URL.
  */
 export async function readRadiologyFileForCapture(file: File): Promise<ProcessRadiologyFileResult> {
+	if (!Number.isFinite(file.size) || file.size <= 0) {
+		throw new Error(`Файл «${file.name}» пуст. Выберите другой снимок.`);
+	}
+	if (file.size > MAX_SINGLE_RVG_FILE_BYTES) {
+		const sizeLabel = formatBytesRu(file.size).replace(",00", "");
+		const limitLabel = formatBytesRu(MAX_SINGLE_RVG_FILE_BYTES).replace(",00", "");
+		const sizeDetail = sizeLabel !== limitLabel ? ` (${sizeLabel})` : "";
+		throw new Error(
+			`Файл «${file.name}» превышает лимит ${limitLabel}${sizeDetail}. Для серии 3D-снимков откройте КЛКТ-просмотрщик.`,
+		);
+	}
+
 	const detectedSensor = detectRadiologySensorBrand(file.name);
 	const matchedSensor = POPULAR_RVG_SENSORS.find((s) => s.name === detectedSensor);
 	const detectedTeeth = extractTeethFromRadiologyFilename(file.name);
@@ -510,9 +542,9 @@ export async function readRadiologyFileForCapture(file: File): Promise<ProcessRa
 		const reader = new FileReader();
 		reader.onload = () => {
 			if (typeof reader.result === "string") resolve(reader.result);
-			else reject(new Error("Failed to read file as Data URL"));
+			else reject(new Error("Не удалось прочитать файл снимка."));
 		};
-		reader.onerror = () => reject(reader.error || new Error("File read error"));
+		reader.onerror = () => reject(reader.error || new Error("Не удалось прочитать файл снимка."));
 		reader.readAsDataURL(file);
 	});
 

@@ -5,6 +5,7 @@
 import * as fflate from "fflate";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import type { CbctVoxelVolume } from "../cbctMprMath";
+import { formatBytesRu } from "../mpr/tools3dActions/tools3dGeometryAndFormat";
 import {
 	createDicomAbortError,
 	type DicomVolumeIngestionOptions,
@@ -14,6 +15,24 @@ import {
 } from "./realDicomTypes";
 import { buildVolumeFromDicomBuffers } from "./realDicomVoxelIngestion";
 
+/**
+ * Per-file DICOM read cap (256 MB): matches `DICOM_ZIP_LIMITS.MAX_ENTRY_UNCOMPRESSED_BYTES`
+ * and keeps single-file multi-frame CBCT studies (e.g. 560x560x311 ~186 MB) loadable.
+ */
+export const MAX_SINGLE_DICOM_FILE_BYTES = 256 * 1024 * 1024;
+/**
+ * Total cumulative DICOM read cap (1024 MB): matches `DICOM_ZIP_LIMITS.MAX_TOTAL_UNCOMPRESSED_BYTES`
+ * to protect 4 GB RAM hosts from oversized folders or zip bombs.
+ */
+export const MAX_TOTAL_DICOM_FILES_BYTES = 1024 * 1024 * 1024;
+
+export class DicomFileLimitError extends Error {
+	constructor(message: string) {
+		super(message);
+		this.name = "DicomFileLimitError";
+	}
+}
+
 export async function buildVolumeFromDicomFiles(
 	files: File[],
 	options?: ((percent: number, message: string) => void) | DicomVolumeIngestionOptions,
@@ -22,6 +41,35 @@ export async function buildVolumeFromDicomFiles(
 	const onProgress = typeof options === "function" ? options : options?.onProgress;
 	const signal = typeof options === "object" ? options?.signal : undefined;
 	throwIfDicomAborted(signal);
+
+	const maxSingleLabel = formatBytesRu(MAX_SINGLE_DICOM_FILE_BYTES).replace(",00", "");
+	const maxTotalLabel = formatBytesRu(MAX_TOTAL_DICOM_FILES_BYTES).replace(",00", "");
+	let cumulativeBytes = 0;
+	for (const fileItem of files) {
+		if (!fileItem) continue;
+		const size = fileItem.size;
+		if (!Number.isFinite(size) || size < 0) {
+			throw new DicomFileLimitError(
+				`Не удалось определить размер файла «${fileItem.name}». Проверьте файл и попробуйте снова.`,
+			);
+		}
+		if (size > MAX_SINGLE_DICOM_FILE_BYTES) {
+			const sizeLabel = formatBytesRu(size).replace(",00", "");
+			const sizeDetail = sizeLabel !== maxSingleLabel ? ` (${sizeLabel})` : "";
+			throw new DicomFileLimitError(
+				`Файл «${fileItem.name}» превышает лимит ${maxSingleLabel}${sizeDetail}. Выберите серию из отдельных срезов.`,
+			);
+		}
+		cumulativeBytes += size;
+		if (cumulativeBytes > MAX_TOTAL_DICOM_FILES_BYTES) {
+			const totalLabel = formatBytesRu(cumulativeBytes).replace(",00", "");
+			const totalDetail = totalLabel !== maxTotalLabel ? ` (${totalLabel})` : "";
+			throw new DicomFileLimitError(
+				`Выбранные файлы превышают лимит ${maxTotalLabel}${totalDetail}. Уберите лишние файлы из папки и попробуйте снова.`,
+			);
+		}
+	}
+
 	const concurrency = resolveAdaptiveDicomConcurrency(
 		typeof options === "object" ? options?.concurrency : undefined,
 	);
@@ -50,7 +98,12 @@ export async function buildVolumeFromDicomFiles(
 			}
 		}
 	});
-	await Promise.all(workers);
+	try {
+		await Promise.all(workers);
+	} catch (err: unknown) {
+		items.fill(null);
+		throw err;
+	}
 	const chainedOptions: DicomVolumeIngestionOptions = {};
 	if (typeof options === "object" && options !== null) {
 		if (options.onSliceDecoded !== undefined) chainedOptions.onSliceDecoded = options.onSliceDecoded;
@@ -83,6 +136,8 @@ export interface StreamUnzipDicomZipOptions {
 	readonly onProgress?: ((loadedBytes: number, totalBytes: number, entryCount: number) => void) | undefined;
 	readonly signal?: AbortSignal | undefined;
 	readonly chunkSizeBytes?: number | undefined;
+	readonly maxEntryBytes?: number | undefined;
+	readonly maxTotalBytes?: number | undefined;
 }
 
 function isDicomEntry(name: string): boolean {
@@ -158,13 +213,14 @@ export async function streamUnzipDicomZip(
 	source: ArrayBuffer | Blob,
 	options: StreamUnzipDicomZipOptions,
 ): Promise<{ readonly totalEntries: number; readonly processedEntries: number }> {
-	const { shouldIncludeEntry, onEntry, onProgress, signal } = options;
+	const { shouldIncludeEntry, onEntry, onProgress, signal, maxEntryBytes, maxTotalBytes } = options;
 	const chunkSize = Math.max(64 * 1024, options.chunkSizeBytes ?? DEFAULT_ZIP_CHUNK_SIZE);
 	const totalBytes = source instanceof Blob ? source.size : source.byteLength;
 	throwIfDicomAborted(signal);
 
 	let totalEntries = 0;
 	let processedEntries = 0;
+	let unpackedTotalBytes = 0;
 
 	await new Promise<void>((resolve, reject) => {
 		const unzipper = new fflate.Unzip();
@@ -229,24 +285,54 @@ export async function streamUnzipDicomZip(
 			}
 			activeTasks += 1;
 			let chunks: Uint8Array[] = [];
+			let entryBytes = 0;
 			file.ondata = (err: fflate.FlateError | null, chunk: Uint8Array, final: boolean) => {
 				if (settled) {
 					chunks = [];
+					file.terminate();
 					return;
 				}
 				if (signal?.aborted) {
 					chunks = [];
+					file.terminate();
 					activeTasks -= 1;
 					fail(createDicomAbortError());
 					return;
 				}
 				if (err) {
 					chunks = [];
+					file.terminate();
 					activeTasks -= 1;
 					fail(err);
 					return;
 				}
 				if (chunk && chunk.length > 0) {
+					entryBytes += chunk.length;
+					unpackedTotalBytes += chunk.length;
+					if (maxEntryBytes !== undefined && entryBytes > maxEntryBytes) {
+						chunks = [];
+						file.terminate();
+						activeTasks -= 1;
+						const limitLabel = formatBytesRu(maxEntryBytes).replace(",00", "");
+						fail(
+							new DicomFileLimitError(
+								`Файл «${file.name}» в архиве превышает лимит ${limitLabel}. Выберите серию из отдельных срезов.`,
+							),
+						);
+						return;
+					}
+					if (maxTotalBytes !== undefined && unpackedTotalBytes > maxTotalBytes) {
+						chunks = [];
+						file.terminate();
+						activeTasks -= 1;
+						const limitLabel = formatBytesRu(maxTotalBytes).replace(",00", "");
+						fail(
+							new DicomFileLimitError(
+								`Распакованный архив превышает лимит ${limitLabel}. Уберите лишние файлы из архива и попробуйте снова.`,
+							),
+						);
+						return;
+					}
 					chunks.push(chunk);
 				}
 				if (final) {
@@ -362,6 +448,14 @@ export async function buildVolumeFromDicomZip(
 	const onProgress = typeof options === "function" ? options : options?.onProgress;
 	const signal = typeof options === "object" ? options?.signal : undefined;
 	throwIfDicomAborted(signal);
+	if (zipSource instanceof Blob && zipSource.size > MAX_TOTAL_DICOM_FILES_BYTES) {
+		const sizeLabel = formatBytesRu(zipSource.size).replace(",00", "");
+		const limitLabel = formatBytesRu(MAX_TOTAL_DICOM_FILES_BYTES).replace(",00", "");
+		const sizeDetail = sizeLabel !== limitLabel ? ` (${sizeLabel})` : "";
+		throw new DicomFileLimitError(
+			`Архив превышает лимит ${limitLabel}${sizeDetail}. Выберите папку со срезами .dcm.`,
+		);
+	}
 	onProgress?.(2, "Распаковка архива КТ…");
 
 	const items: Array<{ buffer: ArrayBuffer; fileName: string }> = [];
@@ -369,6 +463,8 @@ export async function buildVolumeFromDicomZip(
 		await streamUnzipDicomZip(zipSource, {
 			shouldIncludeEntry: isDicomEntry,
 			signal,
+			maxEntryBytes: MAX_SINGLE_DICOM_FILE_BYTES,
+			maxTotalBytes: MAX_TOTAL_DICOM_FILES_BYTES,
 			onEntry: (fileName, data) => {
 				items.push({ buffer: toStandaloneArrayBuffer(data), fileName });
 			},

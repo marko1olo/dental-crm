@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { showToast } from "../../GlobalToast";
+import { clientLogger } from "../../../services/logging/clientLogger";
 import { SAMPLE_PATIENT_RVG_URL } from "../types";
 import {
 	SENSOR_MODELS,
@@ -229,8 +230,15 @@ export function useDirectRvgSensorAcquisition({
 				}
 				showToast(`Снимок ${file.name} загружен`, "success");
 				return true;
-			} catch {
-				showToast(`Ошибка чтения файла: ${file.name}`, "error");
+			} catch (err: unknown) {
+				clientLogger.warn("[useDirectRvgSensorAcquisition] Failed to read radiology file", err, {
+					module: "useDirectRvgSensorAcquisition",
+				});
+				const message =
+					err instanceof Error && /[а-яё]/i.test(err.message)
+						? err.message
+						: `Не удалось прочитать файл «${file.name}». Проверьте файл и попробуйте снова.`;
+				showToast(message, "error");
 				return false;
 			}
 		},

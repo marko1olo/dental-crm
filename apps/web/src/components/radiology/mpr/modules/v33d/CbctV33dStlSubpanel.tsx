@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import type { Vec3 } from "@dental/shared/radiology";
 import { CheckCircle2, Layers } from "lucide-react";
 import { DenteButton, DenteFileDropzone, DenteSegmented } from "../../../../ui";
@@ -8,6 +8,11 @@ import {
 	runStlIcpRegistrationInWorkerOrFallback,
 	type RegisteredStlMeshOverlay,
 } from "../../../stlRegistrationWorkerBridge";
+import {
+	MAX_SCAN_MESH_BYTES,
+	isSupportedScanMeshFileName,
+} from "../../cbctScanMeshLoader";
+import { formatBytesRu } from "../../tools3dActions/tools3dGeometryAndFormat";
 import { radiology3dApiClient } from "./radiology3dApiClient";
 
 export interface StlRegistrationSummary {
@@ -62,17 +67,68 @@ export const CbctV33dStlSubpanel: React.FC<CbctV33dStlSubpanelProps> = ({
 	const [errorMsg, setErrorMsg] = useState<string | null>(null);
 	const [summary, setSummary] = useState<StlRegistrationSummary | null>(null);
 	const [landmarks, setLandmarks] = useState<Vec3[]>([]);
+	const activeRunRef = useRef(0);
+
+	useEffect(() => {
+		return () => {
+			activeRunRef.current += 1;
+		};
+	}, []);
+
+	const handleCancelRun = () => {
+		activeRunRef.current += 1;
+		setIsRunning(false);
+		setStatusMsg("Совмещение отменено.");
+		setErrorMsg(null);
+	};
+
+	const handleScanFileRejected = (reason: string) => {
+		activeRunRef.current += 1;
+		setIsRunning(false);
+		const limitLabel = formatBytesRu(MAX_SCAN_MESH_BYTES).replace(",00", "");
+		setErrorMsg(
+			`${reason} Выберите файл скана челюсти (.stl или .ply) до ${limitLabel}.`,
+		);
+		setStatusMsg(null);
+	};
 
 	const processSelectedStlFile = async (file: File) => {
-		if (!volume?.data) {
-			setErrorMsg("Сначала загрузите КЛКТ-объём исследования.");
+		if (!Number.isFinite(file.size) || file.size <= 0) {
+			setErrorMsg(
+				"Выбранный файл скана пуст. Выгрузите скан челюсти ещё раз в формате .stl или .ply.",
+			);
+			setStatusMsg(null);
 			return;
 		}
+		if (file.size > MAX_SCAN_MESH_BYTES) {
+			const sizeLabel = formatBytesRu(file.size).replace(",00", "");
+			const limitLabel = formatBytesRu(MAX_SCAN_MESH_BYTES).replace(",00", "");
+			const sizeDetail = sizeLabel !== limitLabel ? ` (${sizeLabel})` : "";
+			setErrorMsg(
+				`Файл «${file.name}» превышает лимит ${limitLabel}${sizeDetail}. Упростите модель или сохраните её в более компактном файле .stl или .ply.`,
+			);
+			setStatusMsg(null);
+			return;
+		}
+		if (!isSupportedScanMeshFileName(file.name)) {
+			setErrorMsg(
+				`Формат файла «${file.name}» не поддерживается. Выберите файл скана челюсти (.stl или .ply).`,
+			);
+			setStatusMsg(null);
+			return;
+		}
+		if (!volume?.data) {
+			setErrorMsg("Сначала загрузите КЛКТ-объём исследования.");
+			setStatusMsg(null);
+			return;
+		}
+		const runId = ++activeRunRef.current;
 		setErrorMsg(null);
-		setStatusMsg("Обезличивание заголовка и совмещение поверхностей...");
+		setStatusMsg("Обезличиваем заголовок и совмещаем поверхности");
 		setIsRunning(true);
 		try {
 			const buf = await file.arrayBuffer();
+			if (activeRunRef.current !== runId) return;
 			const defaultLandmarks: Vec3[] =
 				landmarks.length >= 3
 					? landmarks.slice(0, 3)
@@ -93,6 +149,7 @@ export const CbctV33dStlSubpanel: React.FC<CbctV33dStlSubpanelProps> = ({
 				landmarksSrc: defaultLandmarks,
 				landmarksTgt: defaultLandmarks,
 			});
+			if (activeRunRef.current !== runId) return;
 
 			const nextSummary: StlRegistrationSummary = {
 				jaw,
@@ -117,6 +174,7 @@ export const CbctV33dStlSubpanel: React.FC<CbctV33dStlSubpanelProps> = ({
 				`Скан совмещён: точность ${workerRes.icpResult.rmsErrorMm.toFixed(2)} мм`,
 			);
 		} catch (err: unknown) {
+			if (activeRunRef.current !== runId) return;
 			setErrorMsg(
 				err instanceof Error
 					? err.message
@@ -124,7 +182,9 @@ export const CbctV33dStlSubpanel: React.FC<CbctV33dStlSubpanelProps> = ({
 			);
 			setStatusMsg(null);
 		} finally {
-			setIsRunning(false);
+			if (activeRunRef.current === runId) {
+				setIsRunning(false);
+			}
 		}
 	};
 
@@ -215,9 +275,11 @@ export const CbctV33dStlSubpanel: React.FC<CbctV33dStlSubpanelProps> = ({
 				<DenteFileDropzone
 					compact
 					accept=".stl,.ply"
+					maxBytes={MAX_SCAN_MESH_BYTES}
 					disabled={isRunning}
-					selectLabel={isRunning ? "Обработка..." : "Загрузить скан (.STL / .PLY)"}
+					selectLabel={isRunning ? "Совмещаем скан" : "Загрузить скан (.stl / .ply)"}
 					testId="cbct-v33d-upload-stl-btn"
+					onReject={handleScanFileRejected}
 					onFilesSelected={(files) => {
 						const file = files[0];
 						if (file) void processSelectedStlFile(file);
@@ -297,9 +359,30 @@ export const CbctV33dStlSubpanel: React.FC<CbctV33dStlSubpanelProps> = ({
 			)}
 
 			{statusMsg && (
-				<div className="flex items-center gap-1.5 text-xs text-[var(--success)] bg-[var(--success-soft)] border border-[var(--success)]/30 px-2.5 py-1.5 rounded-lg">
-					<CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-					<span>{statusMsg}</span>
+				<div
+					role="status"
+					className={`flex items-center justify-between gap-2 text-xs px-2.5 py-1.5 rounded-lg border ${
+						isRunning
+							? "text-[var(--ink)] bg-[var(--paper-soft)] border-[var(--line)]"
+							: "text-[var(--success)] bg-[var(--success-soft)] border-[var(--success)]/30"
+					}`}
+				>
+					<span className="flex items-center gap-1.5 min-w-0">
+						{!isRunning && <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />}
+						<span>{statusMsg}</span>
+					</span>
+					{isRunning && (
+						<DenteButton
+							type="button"
+							variant="ghost"
+							size="sm"
+							onClick={handleCancelRun}
+							className="h-7 min-h-0 max-md:min-h-[44px] px-2 text-xs shrink-0"
+							data-testid="cbct-v33d-cancel-stl-btn"
+						>
+							<span>Отменить</span>
+						</DenteButton>
+					)}
 				</div>
 			)}
 			{errorMsg && (

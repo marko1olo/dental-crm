@@ -1,6 +1,8 @@
 import React from "react";
 import { DirectRvgSensorTelemetryHeader } from "../DirectRvgSensorTelemetryHeader";
+import { MAX_SINGLE_RVG_FILE_BYTES } from "../directRvgFileValidation";
 import type { DirectRvgDeviceSelectorProps } from "./types";
+import { showToast } from "../../GlobalToast";
 import { DenteFileDropzone } from "../../ui";
 
 export const DirectRvgDeviceSelector: React.FC<
@@ -35,9 +37,11 @@ export const DirectRvgDeviceSelector: React.FC<
 				compact={hasImage}
 				headless={!hasImage}
 				accept=".dcm,.dicom,.tif,.tiff,.png,.jpg,.jpeg,.webp,image/*"
+				maxBytes={MAX_SINGLE_RVG_FILE_BYTES}
 				selectLabel="Загрузить"
 				testId="rvg-file-input"
 				className="w-auto"
+				onReject={(reason) => showToast(reason, "error")}
 				onFilesSelected={(files) => {
 					const file = files[0];
 					if (file) void onProcessFile?.(file);
