@@ -598,10 +598,17 @@ describe("ChairsideCopilotHUD Component Tests", () => {
     assert.ok(ttsTag.includes("max-md:min-w-[44px]"), "TTS toggle must have >=44px mobile width");
 
     // Empty HUD must NOT show glowing Primary CTA (calm Secondary while unlocked per Mandate 8e)
-    const emptyPrimaryBgMatches = html.match(/bg-\[var\(--primary\)\][^"]*text-white/g) ?? [];
-    assert.strictEqual(emptyPrimaryBgMatches.length, 0, `Empty HUD should use Secondary CTA, found ${emptyPrimaryBgMatches.length} Primary`);
+    const emptyButtonTags = findButtonTags(html);
+    const emptyPrimaryTags = emptyButtonTags.filter(
+      (tag) => tag.includes("bg-[var(--primary)]") && tag.includes("text-[var(--primary-fg)]"),
+    );
+    const emptyLegacyWhitePrimary = emptyButtonTags.filter(
+      (tag) => tag.includes("bg-[var(--primary)]") && tag.includes("text-white"),
+    );
+    assert.strictEqual(emptyPrimaryTags.length, 0, `Empty HUD should use Secondary CTA, found ${emptyPrimaryTags.length} Primary`);
+    assert.strictEqual(emptyLegacyWhitePrimary.length, 0, "Empty HUD must not regress to unreadable bg-[var(--primary)] + text-white");
 
-    // When a proposal IS active, strictly 1 Primary CTA renders (footer apply-all is Primary; TTS toggle is Secondary)
+    // When a proposal IS active, strictly 1 Primary CTA renders using --primary-fg (footer apply-all is Primary; TTS toggle is Secondary)
     const populatedHtml = renderToString(
       <ChairsideCopilotHUD
         initialOpen={true}
@@ -611,8 +618,16 @@ describe("ChairsideCopilotHUD Component Tests", () => {
       />
     );
     assert.ok(populatedHtml.includes('data-testid="chairside-btn-apply-all"'));
-    const primaryBgMatches = populatedHtml.match(/bg-\[var\(--primary\)\][^"]*text-white/g) ?? [];
-    assert.strictEqual(primaryBgMatches.length, 1, `Expected strictly 1 Primary CTA in populated HUD, found ${primaryBgMatches.length}`);
+    const populatedButtonTags = findButtonTags(populatedHtml);
+    const populatedPrimaryTags = populatedButtonTags.filter(
+      (tag) => tag.includes("bg-[var(--primary)]") && tag.includes("text-[var(--primary-fg)]"),
+    );
+    const populatedLegacyWhitePrimary = populatedButtonTags.filter(
+      (tag) => tag.includes("bg-[var(--primary)]") && tag.includes("text-white"),
+    );
+    assert.strictEqual(populatedPrimaryTags.length, 1, `Expected strictly 1 Primary CTA in populated HUD, found ${populatedPrimaryTags.length}`);
+    assert.ok(populatedPrimaryTags[0]?.includes('data-testid="chairside-btn-apply-all"'), "Single Primary CTA must be chairside-btn-apply-all");
+    assert.strictEqual(populatedLegacyWhitePrimary.length, 0, "Populated HUD must not regress to legacy bg-[var(--primary)] + text-white");
 
     // Zero banned dev jargon / regulatory codes in visible text
     const visibleText = html.replace(/<[^>]+>/g, " ");

@@ -117,12 +117,17 @@ function getClassAttr(attrs: string): string {
 	return match ? match[1] : "";
 }
 
+const BARE_TEAL_BG_RE =
+	/(?:^|[\s:!])bg-\[var\(--teal(?:\s*,(?:[^()[\]]|\([^()]*\))*)?\)\](?!\/)/;
+const RESTING_BARE_TEAL_BG_RE =
+	/(?:^|[\s!])bg-\[var\(--teal(?:\s*,(?:[^()[\]]|\([^()]*\))*)?\)\](?!\/)/;
+
 function isPrimaryClass(cls: string): boolean {
 	return (
 		/(?:^|\s)bg-\[var\(--primary\)\](?:\s|$)/.test(cls) ||
 		cls.includes("primary-button") ||
 		cls.includes("dente-btn-primary") ||
-		(/\bbg-\[var\(--teal\b/.test(cls) && !cls.includes("var(--teal)/"))
+		RESTING_BARE_TEAL_BG_RE.test(cls)
 	);
 }
 
@@ -209,13 +214,13 @@ function assertCleanRenderedUiHtml(
 	let primaryCount = 0;
 	for (const btn of buttons) {
 		const cls = getClassAttr(btn.attrs);
-		if (/\bbg-\[var\(--teal\b/.test(cls) && !cls.includes("var(--teal)/")) {
+		if (BARE_TEAL_BG_RE.test(cls)) {
 			assert.fail(
 				formatDiagnostic(
 					`контраст Primary-кнопки «${btn.text}» в «${contextName}»`,
 					"--teal в тёмной теме превращается в кислотный #2dd4bf",
 					`обнаружен bg-[var(--teal)] в «${cls}»`,
-					"перевести кнопку на bg-[var(--primary)] text-white",
+					"перевести кнопку на bg-[var(--primary)] text-[var(--primary-fg)]",
 				),
 			);
 		}

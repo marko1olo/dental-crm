@@ -3,7 +3,11 @@ import { describe, it } from "node:test";
 import React from "react";
 import { renderToString } from "react-dom/server";
 import type { Appointment } from "@dental/shared";
-import { hasDisabledButtonAttr } from "../../tests/helpers/htmlButtonAssertions.js";
+import {
+	findButtonTags,
+	hasDisabledAttrOnTag,
+	hasDisabledButtonAttr,
+} from "../../tests/helpers/htmlButtonAssertions.js";
 import {
 	AppointmentQuickActions,
 } from "./AppointmentQuickActions";
@@ -48,8 +52,8 @@ describe("AppointmentQuickActions", () => {
 		assert.ok(html.includes('aria-pressed="true"'), "активный статус должен иметь aria-pressed=true");
 	});
 
-	it("disables buttons when disabled prop is true", () => {
-		const html = renderToString(
+	it("keeps status buttons unlocked with aria-busy when disabled prop is true (Mandate 8e)", () => {
+		const busyHtml = renderToString(
 			React.createElement(AppointmentQuickActions, {
 				appointmentId: "appt-789",
 				currentStatus: "planned",
@@ -59,10 +63,35 @@ describe("AppointmentQuickActions", () => {
 			}),
 		);
 
-		assert.equal(hasDisabledButtonAttr(html), true, "кнопки должны быть заблокированы при disabled=true");
+		assert.equal(hasDisabledButtonAttr(busyHtml), false, "кнопки статуса не должны иметь HTML disabled (Мандат 8e)");
+		const busyStatusTags = findButtonTags(busyHtml).filter((tag) =>
+			tag.includes("quick-action-pill"),
+		);
+		assert.equal(busyStatusTags.length, 7, "должны отрендериться 7 кнопок статуса");
+		for (const tag of busyStatusTags) {
+			assert.equal(hasDisabledAttrOnTag(tag), false, "HTML disabled запрещён на кнопке статуса (Мандат 8e)");
+			assert.ok(tag.includes('aria-busy="true"'), "при disabled=true кнопка должна отмечать aria-busy=\"true\"");
+		}
+
+		const idleHtml = renderToString(
+			React.createElement(AppointmentQuickActions, {
+				appointmentId: "appt-790",
+				currentStatus: "planned",
+				patientName: "Сидоров Алексей",
+				disabled: false,
+				onStatusChange: () => {},
+			}),
+		);
+		const idleStatusTags = findButtonTags(idleHtml).filter((tag) =>
+			tag.includes("quick-action-pill"),
+		);
+		assert.equal(idleStatusTags.length, 7, "должны отрендериться 7 кнопок статуса");
+		for (const tag of idleStatusTags) {
+			assert.equal(tag.includes("aria-busy="), false, "при disabled=false атрибут aria-busy должен отсутствовать");
+		}
 	});
 
-	it("locks closed visit statuses when appointment has active open visit", () => {
+	it("locks closed visit statuses via aria-disabled when appointment has active open visit", () => {
 		const lockedStatuses = new Set<Appointment["status"]>(["completed", "no_show"]);
 		const html = renderToString(
 			React.createElement(AppointmentQuickActions, {
@@ -76,6 +105,11 @@ describe("AppointmentQuickActions", () => {
 		);
 
 		assert.ok(html.includes("Статус заблокирован"), "подсказка должна указывать на блокировку открытым визитом");
+		assert.equal(hasDisabledButtonAttr(html), false, "заблокированные статусы используют aria-disabled без HTML disabled");
+		const lockedTags = findButtonTags(html).filter(
+			(tag) => tag.includes("quick-action-pill") && tag.includes('aria-disabled="true"'),
+		);
+		assert.equal(lockedTags.length, 2, "при открытом визите no_show и late должны иметь aria-disabled=\"true\"");
 	});
 
 	it("renders WhatsApp 1-click trigger button when patientPhone and startsAt are provided", () => {

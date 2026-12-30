@@ -166,11 +166,13 @@ describe("CommunicationsView Autonomy & Button Accessibility (Mandate 8e, 8n)", 
 		// Verify task is rendered
 		assert.ok(html.includes("Подтвердить приём: Барабаш С.В."));
 
-		// Verify close button exists and is NOT disabled
-		const closeButtonTags = findButtonTags(html).filter((tag) =>
-			tag.includes('aria-label="Закрыть задачу связи: Подтвердить приём: Барабаш С.В."'),
+		// Verify complete button exists and is NOT disabled
+		const closeButtonTags = findButtonTags(html).filter(
+			(tag) =>
+				tag.includes('data-testid="communication-task-complete-btn"') &&
+				tag.includes('aria-label="Завершить задачу связи: Подтвердить приём: Барабаш С.В."'),
 		);
-		assert.equal(closeButtonTags.length, 1, "Close task button must exist in markup");
+		assert.equal(closeButtonTags.length, 1, "Complete task button must exist in markup");
 		const closeButtonOpenTag = closeButtonTags[0] ?? "";
 		assert.equal(
 			hasDisabledAttrOnTag(closeButtonOpenTag),
@@ -301,10 +303,23 @@ describe("CampaignPanel Autonomy & 1-Click Defaults (Mandates 8e, 8n)", () => {
 			"Create campaign button must NOT have HTML disabled attribute when not busy (Mandate 8e)",
 		);
 
-		// Verify desktop primary button styling via DenteButton variant="primary"
+		// CampaignPanel mounts under MessageDeliveryConsole (DeliveryEnqueueForm owns the single Primary CTA -> pCTA=1).
 		assert.ok(
+			btnTag.includes("bg-[var(--paper)]") && btnTag.includes("border-[var(--line)]"),
+			"Create campaign button must use secondary button styling (bg-[var(--paper)] border-[var(--line)])",
+		);
+		assert.equal(
 			btnTag.includes("bg-[var(--primary)]"),
-			"Create campaign button must use primary button styling (bg-[var(--primary)])",
+			false,
+			"Create campaign button must NOT compete with MessageDeliveryConsole's single Primary CTA (pCTA=1)",
+		);
+		const panelPrimaryButtons = findButtonTags(html).filter((tag) =>
+			tag.includes("bg-[var(--primary)]"),
+		);
+		assert.equal(
+			panelPrimaryButtons.length,
+			0,
+			`CampaignPanel must render 0 Primary CTAs beneath MessageDeliveryConsole, found ${panelPrimaryButtons.length}`,
 		);
 	});
 });
