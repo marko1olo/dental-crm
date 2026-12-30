@@ -1,7 +1,7 @@
 import React from "react";
 import { CheckCheck } from "lucide-react";
-import { formatInClinicTz, resolveClinicTimeZone } from "@dental/shared/time/clinicTime";
-import { useAppStore } from "../../../store/appStore";
+import { formatInClinicTz } from "@dental/shared/time/clinicTime";
+import { useEffectiveClinicTimezone } from "../../../lib/effectiveClinicTimezone";
 import { openSettingsSection } from "../../settings/settingsDeepLink";
 import { DenteButton, DenteEmptyState } from "../../ui";
 import { CommunicationTaskCard } from "../CommunicationTaskCard";
@@ -56,10 +56,7 @@ const defaultIntentLabels: Record<CommunicationTask["intent"], string> = {
 };
 
 export const MobileTasksSection: React.FC<MobileTasksSectionProps> = ({ tasks, props }) => {
-	const clinicTimezone = useAppStore(
-		(s) => s.clinicProfileDraft?.timezone ?? s.dashboard?.clinicSettings?.profile?.timezone,
-	);
-	const resolvedClinicTz = resolveClinicTimeZone(clinicTimezone);
+	const resolvedClinicTz = useEffectiveClinicTimezone();
 	const {
 		dashboard, completeCommunicationTask, communicationSavingTaskId = null,
 		openCommunicationTaskDocumentWorkflow, communicationChannelLabels = defaultChannelLabels,

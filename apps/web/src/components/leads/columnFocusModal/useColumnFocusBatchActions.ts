@@ -4,8 +4,8 @@
  */
 
 import { useState } from "react";
-import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd, isValidIanaTimeZone } from "@dental/shared/time/clinicTime";
-import { useAppStore } from "../../../store/appStore";
+import { getClinicTodayYmd } from "@dental/shared/time/clinicTime";
+import { getEffectiveClinicTimezoneFromStore } from "../../../lib/effectiveClinicTimezone";
 import type { Lead, LeadStatus } from "../../../store/leadsStore";
 import { exportLeadsToCsv } from "../leadsKanbanTypes";
 import type { NextStageInfo } from "./types";
@@ -90,13 +90,7 @@ export function useColumnFocusBatchActions(
 		const csvContent = exportLeadsToCsv(targetLeads, columnLabel);
 		const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
 		const url = URL.createObjectURL(blob);
-		const storeState = useAppStore.getState();
-		const rawTz =
-			storeState.clinicProfileDraft?.timezone ?? storeState.dashboard?.clinicSettings?.profile?.timezone;
-		const clinicTz =
-			typeof rawTz === "string" && isValidIanaTimeZone(rawTz.trim())
-				? rawTz.trim()
-				: DEFAULT_CLINIC_TIMEZONE;
+		const clinicTz = getEffectiveClinicTimezoneFromStore();
 		const link = document.createElement("a");
 		link.href = url;
 		link.download = `leads_${columnId}_${getClinicTodayYmd(clinicTz)}.csv`;

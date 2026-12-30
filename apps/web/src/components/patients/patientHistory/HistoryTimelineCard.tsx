@@ -1,4 +1,5 @@
 import React from "react";
+import { useEffectiveClinicTimezone } from "../../../lib/effectiveClinicTimezone";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import type { ClinicalVisitItem } from "./types";
 import { HistoryTimelineDesktopRow } from "./HistoryTimelineDesktopRow";
@@ -27,11 +28,12 @@ export const HistoryTimelineCard: React.FC<HistoryTimelineCardProps> = React.mem
 		onNavigateToVisit,
 		onOpenDetailDrawer,
 	}) {
+		const clinicTimezone = useEffectiveClinicTimezone();
 		const formattedDateStr = (() => {
 			try {
 				const d = new Date(visit.date);
 				if (!Number.isNaN(d.getTime())) {
-					return `${d.toLocaleDateString("ru-RU")}${visit.time ? ` ${visit.time}` : ""}`;
+					return `${d.toLocaleDateString("ru-RU", { timeZone: clinicTimezone })}${visit.time ? ` ${visit.time}` : ""}`;
 				}
 			} catch (err) {
 				clientLogger.warn("[HistoryTimelineCard] Date formatting failed:", err);

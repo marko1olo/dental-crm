@@ -11,7 +11,7 @@ import {
 	RefreshCw,
 	RotateCw,
 } from "lucide-react";
-import { useAppStore } from "../../../../store/appStore";
+import { useEffectiveClinicTimezone } from "../../../../lib/effectiveClinicTimezone";
 import { showToast } from "../../../../components/GlobalToast";
 import {
 	DenteBadge,
@@ -75,9 +75,7 @@ function toReconcileEntityKind(rawEntityType: MutationEntityType): SyncReconcile
 }
 
 export const ItAdminSyncControlCard: React.FC = () => {
-	const clinicTimeZone = useAppStore(
-		(s) => s.clinicProfileDraft?.timezone ?? s.dashboard?.clinicSettings?.profile?.timezone ?? DEFAULT_CLINIC_TIMEZONE,
-	);
+	const clinicTimeZone = useEffectiveClinicTimezone();
 	const [showVectorsAudit, setShowVectorsAudit] = useState(false);
 	const [replayingJobId, setReplayingJobId] = useState<string | null>(null);
 	const [isReconciling, setIsReconciling] = useState(false);

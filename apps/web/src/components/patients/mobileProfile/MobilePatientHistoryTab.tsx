@@ -6,6 +6,7 @@
 import type { Appointment } from "@dental/shared";
 import { Calendar, ChevronRight, Clock, Plus } from "lucide-react";
 import React from "react";
+import { useEffectiveClinicTimezone } from "../../../lib/effectiveClinicTimezone";
 import { DenteButton } from "../../ui";
 
 export interface MobileHistoryAppointment extends Appointment {
@@ -25,6 +26,7 @@ export const MobilePatientHistoryTab: React.FC<MobilePatientHistoryTabProps> = (
 	onOpenVisit,
 	onStartVisit,
 }) => {
+	const clinicTimezone = useEffectiveClinicTimezone();
 	return (
 		<div className="flex flex-col gap-3" data-testid="mobile-panel-visits">
 			<div className="flex items-center justify-between">
@@ -60,8 +62,13 @@ export const MobilePatientHistoryTab: React.FC<MobilePatientHistoryTabProps> = (
 				<div className="flex flex-col gap-2">
 					{patientAppointments.map((appt) => {
 						const date = new Date(appt.startsAt || 0);
-						const dateStr = date.toLocaleDateString("ru-RU", { day: "numeric", month: "short", year: "numeric" });
-						const timeStr = date.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
+						const isValidDate = !Number.isNaN(date.getTime());
+						const dateStr = isValidDate
+							? date.toLocaleDateString("ru-RU", { day: "numeric", month: "short", year: "numeric", timeZone: clinicTimezone })
+							: "—";
+						const timeStr = isValidDate
+							? date.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit", timeZone: clinicTimezone })
+							: "—";
 						const statusRu = appt.status === "completed" ? "Завершён" : appt.status === "in_treatment" ? "На приёме" : appt.status === "cancelled" ? "Отменён" : "Запланирован";
 
 						return (

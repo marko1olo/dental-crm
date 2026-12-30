@@ -4,7 +4,7 @@ import { escapeHtml, parseKopecks, rublesToKopecks, toExactKopecks } from "@dent
 import { DenteButton, DenteCard, DenteCheckbox, DenteEmptyState, DenteMoney, DenteVirtualTable, type DenteVirtualColumn } from "../../ui/index.js";
 import { DentePrintEngine } from "../../print/DentePrintEngine.js";
 import { formatLabConstructionTitle, formatLabMaterial } from "../../../pages/LabOrdersPage";
-import { useAppStore } from "../../../store/appStore";
+import { useEffectiveClinicTimezone } from "../../../lib/effectiveClinicTimezone";
 import { SHADE_SWATCH_MAP, type DentalLabOrderData } from "../labMath";
 import { formatRuDate } from "../orderEngine/labDateUtils";
 import { formatLabOrderDisplayNumber } from "./constants";
@@ -109,9 +109,7 @@ export function generateBatchRegistryPrintHtml(
 
 export function LabOrdersTable(props: LabOrdersTableProps): React.JSX.Element {
 	const { orders, onBatchStatusChange, initialSelectedIds, ...rowProps } = props;
-	const clinicTimezone = useAppStore(
-		(s) => s.clinicProfileDraft?.timezone ?? s.dashboard?.clinicSettings?.profile?.timezone,
-	);
+	const clinicTimezone = useEffectiveClinicTimezone();
 	const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set(initialSelectedIds ?? []));
 	const [isSubmittingBatch, setIsSubmittingBatch] = useState(false);
 

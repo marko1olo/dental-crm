@@ -45,7 +45,7 @@ import {
 	type PerioToothDto,
 } from "../../services/perioApi";
 import { clientLogger } from "../../services/logging/clientLogger";
-import { useAppStore } from "../../store/appStore";
+import { useEffectiveClinicTimezone } from "../../lib/effectiveClinicTimezone";
 import { showToast } from "../GlobalToast";
 import { DenteBadge, DenteButton } from "../ui";
 import { normalizePerioDentition, type SiteKey } from "./perioCatalogData";
@@ -154,12 +154,7 @@ export const PerioSnapshotsHistorySection: React.FC<PerioSnapshotsHistorySection
 	onLoadSnapshotTeeth,
 	onSnapshotsChanged,
 }) => {
-	const clinicTimezone = useAppStore(
-		(s) =>
-			s.clinicProfileDraft?.timezone ??
-			s.dashboard?.clinicSettings?.profile?.timezone ??
-			DEFAULT_CLINIC_TIMEZONE,
-	);
+	const clinicTimezone = useEffectiveClinicTimezone();
 
 	const [draft, setDraft] = useState<PerioSnapshotDto | null>(null);
 	const [snapshots, setSnapshots] = useState<readonly PerioSnapshotDto[]>([]);

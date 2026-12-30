@@ -7,7 +7,7 @@
  */
 
 import React from "react";
-import { useAppStore } from "../../store/appStore";
+import { useEffectiveClinicTimezone } from "../../lib/effectiveClinicTimezone";
 if (typeof window !== "undefined") {
 	void import("./radiologyReport.css");
 }
@@ -52,10 +52,7 @@ export const RadiologyReportStudioModal: React.FC<RadiologyReportStudioModalProp
 	clinicTimezone,
 	initialImages = [],
 }) => {
-	const storeTimezone = useAppStore(
-		(s) => s.clinicProfileDraft?.timezone ?? s.dashboard?.clinicSettings?.profile?.timezone,
-	);
-	const resolvedClinicTimezone = clinicTimezone ?? storeTimezone;
+	const resolvedClinicTimezone = useEffectiveClinicTimezone(clinicTimezone);
 	const {
 		settings,
 		setSettings,

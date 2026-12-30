@@ -19,7 +19,7 @@ import {
 } from "@dental/shared/time/clinicTime";
 import { isDemoPatientId, isDemoShowcaseMode } from "../../../lib/demoMode";
 import { submitPortalSelfCheckinApi } from "../../../services/portalApi";
-import { useAppStore } from "../../../store/appStore";
+import { getEffectiveClinicTimezoneFromStore } from "../../../lib/effectiveClinicTimezone";
 import {
 	type StatutoryConsentItem,
 	DEFAULT_CONSENTS,
@@ -45,10 +45,7 @@ export function buildSelfCheckinSomaticProfile(
 }
 
 function resolveActiveClinicTimeZone(): string {
-	const storeTz = useAppStore.getState();
-	const rawTz =
-		storeTz.clinicProfileDraft?.timezone ?? storeTz.dashboard?.clinicSettings?.profile?.timezone;
-	return resolveClinicTimeZone(rawTz);
+	return getEffectiveClinicTimezoneFromStore();
 }
 
 export function buildSelfCheckinElectronicStampSvg(

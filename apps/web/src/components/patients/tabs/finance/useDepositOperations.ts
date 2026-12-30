@@ -18,7 +18,7 @@ import {
 	topupFamilyWalletApi,
 } from "../../../../services/patientsApi";
 import { clientLogger } from "../../../../services/logging/clientLogger";
-import { useAppStore } from "../../../../store/appStore";
+import { useEffectiveClinicTimezone } from "../../../../lib/effectiveClinicTimezone";
 import { useOfflineStore } from "../../../../store/offlineStore";
 import { parseStrictRublesToKopecks } from "../../../../utils/strictNumberParsing";
 import type { DepositOperationRecord, OperationMode, PaymentMethod, TargetWallet } from "./types";
@@ -311,11 +311,7 @@ export function useDepositOperations(
 	onUpdateBalance?: (newBalanceRub: number) => void,
 	disabled: boolean = false,
 ) {
-	const clinicTimezone = useAppStore((s) =>
-		resolveClinicTimeZone(
-			s.clinicProfileDraft?.timezone ?? s.dashboard?.clinicSettings?.profile?.timezone,
-		),
-	);
+	const clinicTimezone = useEffectiveClinicTimezone();
 	const [personalBalance, setPersonalBalance] = useState<number>(initialPersonalBalance);
 	const [familyBalance, setFamilyBalance] = useState<number>(initialFamilyBalance);
 	const [operationsLog, setOperationsLog] = useState<DepositOperationRecord[]>([]);

@@ -1,6 +1,7 @@
 import type { AppointmentScheduleDraft } from "../../../AppHelpers";
 import { navigateClinicHash } from "../../../router/hashRouteBus";
 import { HttpResponseError } from "../../../lib/apiResponseHandler";
+import { getEffectiveClinicTimezoneFromStore } from "../../../lib/effectiveClinicTimezone";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import {
 	deleteLabOrderApi,
@@ -78,7 +79,12 @@ export function scheduleLabAppointment(
 		if (appLogic.setShowCreateForm) appLogic.setShowCreateForm(true);
 	}
 	navigateClinicHash({ view: "schedule", patientId: order.patientId, preserveParams: true });
-	showToast(`Визит запланирован на дату готовности: ${new Date(draft.targetDateIso).toLocaleDateString("ru-RU")}`, "success");
+	const clinicTimezone = getEffectiveClinicTimezoneFromStore();
+	const targetDate = new Date(draft.targetDateIso);
+	const formattedDate = Number.isNaN(targetDate.getTime())
+		? "—"
+		: targetDate.toLocaleDateString("ru-RU", { timeZone: clinicTimezone });
+	showToast(`Визит запланирован на дату готовности: ${formattedDate}`, "success");
 }
 
 export async function copyLabOrderPortalLink(token: string): Promise<boolean> {

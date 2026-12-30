@@ -1,5 +1,6 @@
 import React from "react";
 import { Check } from "lucide-react";
+import { useEffectiveClinicTimezone } from "../../../lib/effectiveClinicTimezone";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { DenteDrawer } from "../../ui";
 import { ToothMolar } from "../../icons/DentalIcons";
@@ -22,13 +23,14 @@ export const HistoryDetailDrawer: React.FC<HistoryDetailDrawerProps> = React.mem
 	function HistoryDetailDrawer({
 		visit, isOpen, onClose, onExtractRecord, onExtract043, onAddToTreatmentPlan, onNavigateToVisit,
 	}) {
+		const clinicTimezone = useEffectiveClinicTimezone();
 		if (!isOpen || !visit) return null;
 
 		const formattedDateStr = (() => {
 			try {
 				const d = new Date(visit.date);
 				if (!Number.isNaN(d.getTime())) {
-					return `${d.toLocaleDateString("ru-RU")}${visit.time ? ` ${visit.time}` : ""}`;
+					return `${d.toLocaleDateString("ru-RU", { timeZone: clinicTimezone })}${visit.time ? ` ${visit.time}` : ""}`;
 				}
 			} catch (err) {
 				clientLogger.warn("[HistoryDetailDrawer] Date formatting failed:", err);

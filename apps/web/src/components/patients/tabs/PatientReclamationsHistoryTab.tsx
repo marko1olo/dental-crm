@@ -8,7 +8,7 @@ import { generateUuidV7, resolveClinicTimeZone } from "@dental/shared";
 import { AlertCircle, AlertTriangle, CheckCircle2, FileText, Plus, RefreshCw, RotateCcw, ShieldAlert, ShieldCheck, Trash2, Wrench, X } from "lucide-react";
 import { isPlainRecord } from "../../../lib/apiResponseHandler";
 import { clientLogger } from "../../../services/logging/clientLogger";
-import { useAppStore } from "../../../store/appStore";
+import { useEffectiveClinicTimezone } from "../../../lib/effectiveClinicTimezone";
 import {
 	createPatientReclamationApi,
 	deletePatientReclamationApi,
@@ -113,10 +113,7 @@ export const PatientReclamationsHistoryTab: React.FC<PatientReclamationsHistoryT
 		onOpenWarrantyPassport,
 		ctaVariant = "primary",
 	}) {
-		const storeClinicTimezone = useAppStore(
-			(s) => s.clinicProfileDraft?.timezone ?? s.dashboard?.clinicSettings?.profile?.timezone,
-		);
-		const resolvedClinicTimezone = resolveClinicTimeZone(propClinicTimezone ?? storeClinicTimezone);
+		const resolvedClinicTimezone = useEffectiveClinicTimezone(propClinicTimezone);
 		const [reclamations, setReclamations] = useState<PatientReclamationRecord[]>([]);
 		const [isLoading, setIsLoading] = useState<boolean>(false);
 		const [loadError, setLoadError] = useState<string | null>(null);

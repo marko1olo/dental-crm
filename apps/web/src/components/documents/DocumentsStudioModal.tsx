@@ -17,6 +17,7 @@ import { isDemoShowcaseMode } from "../../lib/demoMode";
 import { fetchDocumentByIdApi } from "../../services/documentsApi";
 import { clientLogger } from "../../services/logging/clientLogger";
 import { fetchPatientRecordById } from "./services/documentsApiClient";
+import { useEffectiveClinicTimezone } from "../../lib/effectiveClinicTimezone";
 import { useAppStore } from "../../store/appStore";
 import { navigateClinicHash } from "../../router/hashRouteBus";
 import { getCurrentClinicTaxYear } from "./ndflXml/fnsNdflXmlPresets";
@@ -153,9 +154,7 @@ const DocumentsStudioModalContent: React.FC<DocumentsStudioModalProps> = ({
 		return PACKAGE_KEY_SET.has(initialTemplate) ? parseDocumentPackageKey(initialTemplate) : "intake";
 	}, [initialTemplate, initialDocId]);
 
-	const clinicTimezone = useAppStore(
-		(s) => s.clinicProfileDraft?.timezone ?? s.dashboard?.clinicSettings?.profile?.timezone,
-	);
+	const clinicTimezone = useEffectiveClinicTimezone();
 	const defaultClinicTaxYear = getCurrentClinicTaxYear(clinicTimezone);
 	const [activePackage, setActivePackage] = useState<DocumentPackageKey>(resolvedInitialPackage);
 	const [activeConsentSubKind, setActiveConsentSubKind] = useState<ConsentSubKind>(

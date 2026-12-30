@@ -8,6 +8,7 @@
 import { Camera } from "lucide-react";
 import React from "react";
 import { emitClinicEvent } from "../../../lib/clinicEventBus";
+import { useEffectiveClinicTimezone } from "../../../lib/effectiveClinicTimezone";
 import { DenteButton } from "../../ui";
 
 export interface PatientStudyItem {
@@ -25,6 +26,7 @@ export interface MobilePatientScansTabProps {
 export const MobilePatientScansTab: React.FC<MobilePatientScansTabProps> = ({
 	patientStudies,
 }) => {
+	const clinicTimezone = useEffectiveClinicTimezone();
 	return (
 		<div className="flex flex-col gap-3" data-testid="mobile-panel-scans">
 			<div className="flex items-center justify-between gap-2">
@@ -82,7 +84,12 @@ export const MobilePatientScansTab: React.FC<MobilePatientScansTabProps> = ({
 							</h4>
 							<p className="text-[10px] text-[var(--muted)] m-0">
 								{study.capturedAt
-									? new Date(study.capturedAt).toLocaleDateString("ru-RU")
+									? (() => {
+											const parsed = new Date(study.capturedAt);
+											return Number.isNaN(parsed.getTime())
+												? "Дата неизвестна"
+												: parsed.toLocaleDateString("ru-RU", { timeZone: clinicTimezone });
+										})()
 									: "Дата неизвестна"}
 							</p>
 						</div>

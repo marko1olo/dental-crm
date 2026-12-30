@@ -8,11 +8,11 @@ import {
 	resolveClinicDisplayName,
 	rublesToKopecks,
 } from "@dental/shared";
-import { DEFAULT_CLINIC_TIMEZONE, formatDateIsoInTimeZone, getClinicWallClockParts, isValidIanaTimeZone } from "@dental/shared/time/clinicTime";
+import { formatDateIsoInTimeZone, getClinicWallClockParts, isValidIanaTimeZone } from "@dental/shared/time/clinicTime";
 import { isDemoShowcaseMode } from "../../../../lib/demoMode";
 import { isPlainRecord } from "../../../../lib/apiResponseHandler";
+import { getEffectiveClinicTimezoneFromStore } from "../../../../lib/effectiveClinicTimezone";
 import { clientLogger } from "../../../../services/logging/clientLogger";
-import { useAppStore } from "../../../../store/appStore";
 import {
 	confirmTelegramFamilyAppointmentApi,
 	createTelegramWebAppSessionApi,
@@ -91,14 +91,9 @@ export function useTelegramPortalCabinet(options: UseTelegramPortalCabinetOption
 	const [activeTab, setActiveTab] = useState<TelegramCabinetTab>(initialTab);
 
 	// Семейный профиль
-	const [clinicTimezone, setClinicTimezone] = useState<string>(() => {
-		const storeState = useAppStore.getState();
-		const rawTz =
-			storeState.clinicProfileDraft?.timezone ?? storeState.dashboard?.clinicSettings?.profile?.timezone;
-		return typeof rawTz === "string" && isValidIanaTimeZone(rawTz.trim())
-			? rawTz.trim()
-			: DEFAULT_CLINIC_TIMEZONE;
-	});
+	const [clinicTimezone, setClinicTimezone] = useState<string>(() =>
+		getEffectiveClinicTimezoneFromStore(),
+	);
 	const [sessionLoadError, setSessionLoadError] = useState<string | null>(null);
 	const [sessionRetryNonce, setSessionRetryNonce] = useState<number>(0);
 	const retryLoadSession = useCallback(() => {

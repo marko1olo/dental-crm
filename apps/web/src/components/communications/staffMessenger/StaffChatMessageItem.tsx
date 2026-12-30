@@ -1,8 +1,8 @@
 import type { StaffChatMessage } from "@dental/shared";
-import { formatInClinicTz, resolveClinicTimeZone } from "@dental/shared/time/clinicTime";
+import { formatInClinicTz } from "@dental/shared/time/clinicTime";
 import { AlertTriangle, CheckCheck, Clock, ShieldAlert, User } from "lucide-react";
 import type React from "react";
-import { useAppStore } from "../../../store/appStore";
+import { useEffectiveClinicTimezone } from "../../../lib/effectiveClinicTimezone";
 import { DenteButton } from "../../ui";
 import type { IntercomAckType } from "./types";
 
@@ -15,10 +15,7 @@ export interface StaffChatMessageItemProps {
 export const StaffChatMessageItem: React.FC<StaffChatMessageItemProps> = ({
 	message: m, onOpenPatientCard, onIntercomAck,
 }) => {
-	const clinicTimezone = useAppStore(
-		(s) => s.clinicProfileDraft?.timezone ?? s.dashboard?.clinicSettings?.profile?.timezone,
-	);
-	const resolvedClinicTz = resolveClinicTimeZone(clinicTimezone);
+	const resolvedClinicTz = useEffectiveClinicTimezone();
 	const isPing = m.messageType === "intercom_ping";
 	const isUrgent = m.urgency === "urgent";
 	const isCritical = m.urgency === "critical";

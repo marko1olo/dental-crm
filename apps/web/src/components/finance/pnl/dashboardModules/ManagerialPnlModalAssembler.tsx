@@ -7,6 +7,7 @@ import {
 	type LedgerIntegrityReport,
 } from "../../../../lib/managerialPnlApi";
 import { clientLogger } from "../../../../services/logging/clientLogger";
+import { useEffectiveClinicTimezone } from "../../../../lib/effectiveClinicTimezone";
 import { useAppStore } from "../../../../store/appStore";
 import { useSettingsStore } from "../../../../store/settingsStore";
 import { DenteEmptyState } from "../../../ui";
@@ -45,9 +46,7 @@ export const ManagerialPnlModalAssembler: React.FC<ManagerialPnlDashboardModalPr
 	const [journalRefreshKey, setJournalRefreshKey] = useState<number>(0);
 	const [integrityReport, setIntegrityReport] = useState<LedgerIntegrityReport | null>(null);
 	const storeRole = useAppStore((s) => s.selectedWorkspaceRole);
-	const clinicTimezone = useAppStore(
-		(s) => s.clinicProfileDraft?.timezone ?? s.dashboard?.clinicSettings?.profile?.timezone,
-	);
+	const clinicTimezone = useEffectiveClinicTimezone();
 	const storeClinicMode = useSettingsStore((s) => s.clinicMode);
 	const selectedWorkspaceRole = workspaceRole ?? storeRole;
 	const clinicMode = clinicModeProp ?? storeClinicMode;

@@ -1,8 +1,8 @@
 import React, { useState } from "react";
 import { Printer } from "lucide-react";
 import { escapeHtml } from "@dental/shared";
-import { formatInClinicTz, resolveClinicTimeZone } from "@dental/shared/time/clinicTime";
-import { useAppStore } from "../../../store/appStore.js";
+import { formatInClinicTz } from "@dental/shared/time/clinicTime";
+import { useEffectiveClinicTimezone } from "../../../lib/effectiveClinicTimezone.js";
 import { HardwarePrinter } from "../../../services/hardware/HardwarePrinter.js";
 import { DenteButton } from "../../ui";
 import { showToast } from "../../GlobalToast.js";
@@ -14,10 +14,7 @@ import { PrinterPrpForm } from "./printer/PrinterPrpForm.js";
 import { PrinterPreviewAndActions } from "./printer/PrinterPreviewAndActions.js";
 
 export function HardwareLabelPrinterSection() {
-	const rawClinicTimezone = useAppStore(
-		(s) => s.clinicProfileDraft?.timezone ?? s.dashboard?.clinicSettings?.profile?.timezone,
-	);
-	const clinicTimezone = resolveClinicTimeZone(rawClinicTimezone);
+	const clinicTimezone = useEffectiveClinicTimezone();
 	const [activePreset, setActivePreset] = useState<LabelPresetType>("kraft_sanpin");
 	const [printerModel, setPrinterModel] = useState("xprinter_365");
 	const [labelSize, setLabelSize] = useState("58x40");

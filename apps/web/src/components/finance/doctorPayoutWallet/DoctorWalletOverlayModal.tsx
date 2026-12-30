@@ -11,7 +11,7 @@ import { isDemoShowcaseMode } from "../../../lib/demoMode.js";
 import { lazyWithRetry } from "../../../lib/lazyWithRetry.js";
 import { parseJsonEnvelope } from "../../../lib/apiResponseHandler.js";
 import { fetchPayrollCalculationsRawRequest } from "../../payroll/fetchDoctorEarningsApi.js";
-import { useAppStore } from "../../../store/appStore.js";
+import { useEffectiveClinicTimezone } from "../../../lib/effectiveClinicTimezone.js";
 import { showToast } from "../../GlobalToast.js";
 import { DenteSkeleton, ResponsiveModalSurface } from "../../ui/index.js";
 import {
@@ -59,10 +59,7 @@ export const DoctorWalletOverlayModal: React.FC<DoctorWalletOverlayModalProps> =
 	onClose,
 }) => {
 	const isDemo = isDemoShowcaseMode();
-	const clinicTimezone = useAppStore(
-		(s) => s.clinicProfileDraft?.timezone ?? s.dashboard?.clinicSettings?.profile?.timezone,
-	);
-	const resolvedTz = resolveValidIanaTimeZone(clinicTimezone, "Europe/Moscow");
+	const resolvedTz = useEffectiveClinicTimezone();
 	const [month, setMonth] = useState<string>(() =>
 		isDemo ? "2026-10" : todayDateKeyInTimeZone(resolvedTz).slice(0, 7),
 	);

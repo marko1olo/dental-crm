@@ -5,7 +5,7 @@ import {
 	resolveClinicTimeZone,
 } from "@dental/shared/time/clinicTime";
 import { Activity, RefreshCw, RotateCw, Webhook } from "lucide-react";
-import { useAppStore } from "../../../../store/appStore";
+import { useEffectiveClinicTimezone } from "../../../../lib/effectiveClinicTimezone";
 import { showToast } from "../../../../components/GlobalToast";
 import {
 	DenteBadge,
@@ -42,9 +42,7 @@ function formatShortTime(
 }
 
 export const ItAdminQueuesTab: React.FC = () => {
-	const clinicTimeZone = useAppStore(
-		(s) => s.clinicProfileDraft?.timezone ?? s.dashboard?.clinicSettings?.profile?.timezone ?? DEFAULT_CLINIC_TIMEZONE,
-	);
+	const clinicTimeZone = useEffectiveClinicTimezone();
 	const [domainFilter, setDomainFilter] = useState<"all" | OpsQueueDomain>("all");
 	const [retryingId, setRetryingId] = useState<string | null>(null);
 	const [testingWebhookId, setTestingWebhookId] = useState<string | null>(null);

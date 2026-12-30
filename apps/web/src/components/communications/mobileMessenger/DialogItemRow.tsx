@@ -1,5 +1,5 @@
 import React from "react";
-import { useAppStore } from "../../../store/appStore";
+import { useEffectiveClinicTimezone } from "../../../lib/effectiveClinicTimezone";
 import { getAvatarColor } from "../../../store/telephonyStore";
 import type { MobilePatientDialogSummary } from "./types";
 import { formatLastMessageTime, renderChannelIcon, resolveSafeDialogInitials } from "./utils";
@@ -11,9 +11,7 @@ export interface DialogItemRowProps {
 }
 
 export const DialogItemRow: React.FC<DialogItemRowProps> = ({ dialog, onSelectDialog }) => {
-	const clinicTimezone = useAppStore(
-		(s) => s.clinicProfileDraft?.timezone ?? s.dashboard?.clinicSettings?.profile?.timezone,
-	);
+	const clinicTimezone = useEffectiveClinicTimezone();
 	const initials = resolveSafeDialogInitials(dialog.patientName) ?? "•";
 	const avatarColor = getAvatarColor(dialog.patientName);
 	const isCallSummary = isCallEventSummaryText(dialog.lastMessage);

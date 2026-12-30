@@ -3,7 +3,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { resolveClinicTimeZone } from "@dental/shared/time/clinicTime";
 import { isPlainRecord } from "../../lib/apiResponseHandler";
 import { sanitizeCommunicationDisplayText } from "./communicationsTextSanitizer";
-import { useAppStore } from "../../store/appStore";
+import { useEffectiveClinicTimezone } from "../../lib/effectiveClinicTimezone";
 import {
 	fetchMissedCallsApi,
 	saveTelephonyCallTranscriptApi,
@@ -95,10 +95,7 @@ export function parseMissedCallsPayload(raw: unknown, clinicTimezone?: string | 
 }
 
 export const MissedCallsQuickPanel: React.FC = () => {
-	const clinicTimezone = useAppStore(
-		(s) => s.clinicProfileDraft?.timezone ?? s.dashboard?.clinicSettings?.profile?.timezone,
-	);
-	const resolvedClinicTz = resolveClinicTimeZone(clinicTimezone);
+	const resolvedClinicTz = useEffectiveClinicTimezone();
 	const [calls, setCalls] = useState<readonly MissedCallItem[]>([]);
 	const [loading, setLoading] = useState(false);
 	const [errorText, setErrorText] = useState<string | null>(null);

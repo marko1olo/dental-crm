@@ -3,11 +3,10 @@ import {
 	DEFAULT_EFFECTIVE_DOSES_MSV,
 	type DentalRadiologyStudyType,
 	formatDateKeyInTimeZone,
-	resolveValidIanaTimeZone,
 	todayDateKeyInTimeZone,
 } from "@dental/shared";
 import { useEffect, useMemo, useState } from "react";
-import { useAppStore } from "../../store/appStore.js";
+import { useEffectiveClinicTimezone } from "../../lib/effectiveClinicTimezone.js";
 import type { RadiationSafetyRecord } from "./radiationSafetyTypes.js";
 import { readOptionalStringProp } from "../../utils/typeGuards.js";
 import { fetchImagingStudiesApi } from "../../services/imagingApi.js";
@@ -17,10 +16,7 @@ export function useRadiationSafetyRegistry(
 	initialRecords: RadiationSafetyRecord[] = [],
 	patientId?: string | undefined,
 ) {
-	const clinicTimezone = useAppStore(
-		(s) => s.clinicProfileDraft?.timezone ?? s.dashboard?.clinicSettings?.profile?.timezone,
-	);
-	const resolvedTz = resolveValidIanaTimeZone(clinicTimezone, "Europe/Moscow");
+	const resolvedTz = useEffectiveClinicTimezone();
 	const todayYmd = todayDateKeyInTimeZone(resolvedTz);
 	const currentYear = Number(todayYmd.slice(0, 4));
 	const [records, setRecords] = useState<RadiationSafetyRecord[]>(() => initialRecords);

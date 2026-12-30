@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { Film, ShieldCheck } from "lucide-react";
 import { formatClinicDate } from "@dental/shared";
-import { useAppStore } from "../../store/appStore";
+import { useEffectiveClinicTimezone } from "../../lib/effectiveClinicTimezone";
 import { clientLogger } from "../../services/logging/clientLogger";
 import {
 	exportOrthoTimelapseApi,
@@ -50,9 +50,7 @@ export const OrthoPhotoTimelapseStudio: React.FC<OrthoPhotoTimelapseStudioProps>
 	const [errorMessage, setErrorMessage] = useState<string | null>(null);
 	const [savedExports, setSavedExports] = useState<readonly OrthoTimelapseExportRecord[]>([]);
 	const [historyError, setHistoryError] = useState<string | null>(null);
-	const clinicTimezone = useAppStore(
-		(s) => s.clinicProfileDraft?.timezone ?? s.dashboard?.clinicSettings?.profile?.timezone ?? null,
-	);
+	const clinicTimezone = useEffectiveClinicTimezone();
 
 	const loadSavedTimelapses = useCallback(
 		async (signal?: AbortSignal) => {

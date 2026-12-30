@@ -1,20 +1,13 @@
 import {
 	formatDateKeyInTimeZone,
-	resolveValidIanaTimeZone,
 	todayDateKeyInTimeZone,
 } from "@dental/shared";
-import { useAppStore } from "../../../store/appStore.js";
+import { getEffectiveClinicTimezoneFromStore } from "../../../lib/effectiveClinicTimezone.js";
 import { getStatutoryDosePreset } from "./radiationDosePresets.js";
 import type { DoseRecord } from "./types.js";
 
 function resolveRadiologyDoseTz(clinicTimezone?: string | null): string {
-	const storeState = useAppStore.getState();
-	return resolveValidIanaTimeZone(
-		clinicTimezone ??
-			storeState.clinicProfileDraft?.timezone ??
-			storeState.dashboard?.clinicSettings?.profile?.timezone,
-		"Europe/Moscow",
-	);
+	return getEffectiveClinicTimezoneFromStore({ explicitTimezone: clinicTimezone });
 }
 
 export function resolveDoseYearInClinicTz(

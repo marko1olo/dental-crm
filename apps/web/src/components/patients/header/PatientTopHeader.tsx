@@ -3,7 +3,7 @@ import type { PatientCoreDraft } from "../../../AppConstants";
 import { PatientTopHeaderIdentity } from "./PatientTopHeaderIdentity";
 import { PatientTopHeaderActions } from "./PatientTopHeaderActions";
 import { formatKopecksHumanRu, rublesToKopecks, type Patient } from "@dental/shared";
-import { useAppStore } from "../../../store/appStore";
+import { useEffectiveClinicTimezone } from "../../../lib/effectiveClinicTimezone";
 import { formatPatientBirthAndAge, type PatientHeaderRecord } from "../headerModules/patientHeaderTypes";
 
 export interface PatientTopHeaderProps {
@@ -35,9 +35,7 @@ export function PatientTopHeader({
 	onExecuteSomaticNorm,
 	savePillNode,
 }: PatientTopHeaderProps) {
-	const clinicTimezone = useAppStore(
-		(s) => s.clinicProfileDraft?.timezone ?? s.dashboard?.clinicSettings?.profile?.timezone,
-	);
+	const clinicTimezone = useEffectiveClinicTimezone();
 
 	const allergyText = useMemo(() => {
 		if (!selectedPatient) return null;

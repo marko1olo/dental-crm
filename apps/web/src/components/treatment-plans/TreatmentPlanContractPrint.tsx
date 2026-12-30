@@ -16,12 +16,11 @@ import {
 	formatShortEntityCode,
 	parseKopecks,
 	kopecksToRubles,
-	resolveValidIanaTimeZone,
 	splitKopecks,
 	todayDateKeyInTimeZone,
 } from "@dental/shared";
 import { formatPlural } from "@dental/shared/intl";
-import { useAppStore } from "../../store/appStore";
+import { useEffectiveClinicTimezone } from "../../lib/effectiveClinicTimezone";
 import { showToast } from "../GlobalToast";
 import { copyToClinicClipboard } from "../ui/CopyableValue";
 import { generatePlanVerificationQrPayload } from "./qr/treatmentPlanQrEngine";
@@ -131,10 +130,7 @@ export const TreatmentPlanContractPrint: React.FC<TreatmentPlanContractPrintProp
 	const tierTotalKopecks = tier.totalKopecks || parseKopecks(tier.totalRub);
 	const finalTotalKopecks = Math.max(0, tierTotalKopecks - bonusPointsKopecks) as Kopecks;
 	const finalTotalRub = Math.round(kopecksToRubles(finalTotalKopecks));
-	const clinicTimezone = useAppStore(
-		(s) => s.clinicProfileDraft?.timezone ?? s.dashboard?.clinicSettings?.profile?.timezone,
-	);
-	const resolvedTz = resolveValidIanaTimeZone(clinicTimezone, "Europe/Moscow");
+	const resolvedTz = useEffectiveClinicTimezone();
 	const todayYmd = todayDateKeyInTimeZone(resolvedTz);
 	const todayRu = new Intl.DateTimeFormat("ru-RU", {
 		timeZone: resolvedTz,

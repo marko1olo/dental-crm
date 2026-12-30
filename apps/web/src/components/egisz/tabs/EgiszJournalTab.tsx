@@ -10,7 +10,7 @@ import React from "react";
 import { Info } from "lucide-react";
 import { DenteButton } from "../../ui";
 import { DentePrintEngine } from "../../print/DentePrintEngine";
-import { useAppStore } from "../../../store/appStore";
+import { useEffectiveClinicTimezone } from "../../../lib/effectiveClinicTimezone";
 import { generateEgiszSnilsRefusalPrintHtml } from "../egiszRemdPrintTemplates";
 import { JournalHeaderActions } from "./journal/JournalHeaderActions";
 import { JournalReceiptCard } from "./journal/JournalReceiptCard";
@@ -46,9 +46,7 @@ export const EgiszJournalTab: React.FC<EgiszJournalTabProps> = ({
 	isLoadingReceipt,
 	receiptError,
 }) => {
-	const clinicTimezone = useAppStore(
-		(s) => s.clinicProfileDraft?.timezone || s.dashboard?.clinicSettings?.profile?.timezone || undefined,
-	);
+	const clinicTimezone = useEffectiveClinicTimezone();
 	const selectedRecord = records.find((r) => r.id === selectedJournalId);
 	const receiptRecord = receiptRecordId ? records.find((r) => r.id === receiptRecordId) : undefined;
 

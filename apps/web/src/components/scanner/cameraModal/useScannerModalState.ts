@@ -7,13 +7,9 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { generateUuidV7 } from "@dental/shared";
-import {
-	DEFAULT_CLINIC_TIMEZONE,
-	getClinicTodayYmd,
-	isValidIanaTimeZone,
-} from "@dental/shared/time/clinicTime";
+import { getClinicTodayYmd } from "@dental/shared/time/clinicTime";
 import { denteClinicalMutationHeaders } from "../../../lib/denteRequestHeaders";
-import { useAppStore } from "../../../store/appStore";
+import { useEffectiveClinicTimezone } from "../../../lib/effectiveClinicTimezone";
 import { showToast } from "../../GlobalToast";
 import { useCameraStream } from "../hooks/useCameraStream";
 import { useDocumentPresets } from "../hooks/useDocumentPresets";
@@ -80,20 +76,13 @@ export function useScannerModalState(
 		[processFile],
 	);
 
-	const clinicTimezone = useAppStore(
-		(s) => s.clinicProfileDraft?.timezone ?? s.dashboard?.clinicSettings?.profile?.timezone,
-	);
+	const clinicTimezone = useEffectiveClinicTimezone();
 	const handleSaveAttachment = useCallback(async () => {
 		if (!capture.capturedBlob || !patientId) return;
 		setIsUploading(true);
 		try {
 			const ext = capture.capturedBlob.type === "application/pdf" ? "pdf" : "jpg";
-			const candidateTz = clinicTimezone?.trim();
-			const resolvedTz =
-				candidateTz && isValidIanaTimeZone(candidateTz)
-					? candidateTz
-					: DEFAULT_CLINIC_TIMEZONE;
-			const fileName = `${presets.preset.shortTitle}_${getClinicTodayYmd(resolvedTz)}.${ext}`;
+			const fileName = `${presets.preset.shortTitle}_${getClinicTodayYmd(clinicTimezone)}.${ext}`;
 			const formData = new FormData();
 			formData.append("file", capture.capturedBlob, fileName);
 			const res = await fetch(`/api/patients/${encodeURIComponent(patientId)}/attachments`, {

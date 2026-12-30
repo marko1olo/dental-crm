@@ -28,10 +28,10 @@ import {
 	generateBilateralAcceptanceActHtml,
 	generateUuidV7,
 	kopecksToRubles,
-	resolveValidIanaTimeZone,
 	rublesToKopecks,
 	todayDateKeyInTimeZone,
 } from "@dental/shared";
+import { useEffectiveClinicTimezone } from "../../../lib/effectiveClinicTimezone.js";
 import { useAppStore } from "../../../store/appStore.js";
 import {
 	isPlainRecord,
@@ -157,7 +157,7 @@ export function useDmsStudioState({
 	const storeClinicProfile = useAppStore(
 		(s) => s.clinicProfileDraft ?? s.dashboard?.clinicSettings?.profile,
 	);
-	const resolvedTz = resolveValidIanaTimeZone(storeClinicProfile?.timezone, "Europe/Moscow");
+	const resolvedTz = useEffectiveClinicTimezone();
 	const todayYmd = todayDateKeyInTimeZone(resolvedTz);
 	const currentYear = todayYmd.slice(0, 4);
 	const currentMonth = todayYmd.slice(5, 7);

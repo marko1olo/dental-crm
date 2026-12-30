@@ -11,7 +11,7 @@ import {
 	isValidIanaTimeZone,
 } from "@dental/shared/time/clinicTime";
 import { build24hTimeOptions } from "../../../ui/timeOptions";
-import { useAppStore } from "../../../../store/appStore";
+import { useEffectiveClinicTimezone } from "../../../../lib/effectiveClinicTimezone";
 
 function formatRescheduleDateRu(dateIso: string, clinicTimezone?: string | null): string {
 	const raw = dateIso.trim();
@@ -58,9 +58,7 @@ export const RescheduleSheet: React.FC<RescheduleSheetProps> = ({
 	appointment,
 	onSubmit,
 }) => {
-	const clinicTimezone = useAppStore(
-		(s) => s.clinicProfileDraft?.timezone ?? s.dashboard?.clinicSettings?.profile?.timezone,
-	);
+	const clinicTimezone = useEffectiveClinicTimezone();
 	const [newDate, setNewDate] = useState("");
 	const [newTime, setNewTime] = useState("");
 	const [reason, setReason] = useState("");

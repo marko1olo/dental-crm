@@ -7,6 +7,7 @@
 
 import React from "react";
 import type { ClinicMode } from "@dental/shared";
+import { resolveEffectiveClinicTimezone } from "../../../lib/effectiveClinicTimezone";
 import { SovereignScalePresetsCard } from "../../onboarding/SovereignScalePresetsCard";
 import type { ClinicCapabilities } from "../../../hooks/useClinicCapabilities";
 
@@ -81,12 +82,13 @@ export const ClinicGeneralInfoSection: React.FC<ClinicGeneralInfoSectionProps> =
 		clinicDraftAddress.trim() ||
 		"Адрес не указан";
 
-	const rawTimezone =
-		dashboard?.clinicSettings?.profile?.timezone ||
-		clinicDraftTimezone;
+	const rawTimezone = resolveEffectiveClinicTimezone({
+		dashboardProfileTimezone: dashboard?.clinicSettings?.profile?.timezone,
+		draftProfileTimezone: clinicDraftTimezone,
+	});
 
 	const displayedTimezone =
-		rawTimezone === "Europe/Moscow" || !rawTimezone
+		rawTimezone === "Europe/Moscow"
 			? "Москва (МСК, UTC+3)"
 			: rawTimezone;
 

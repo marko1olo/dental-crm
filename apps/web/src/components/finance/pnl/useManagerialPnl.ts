@@ -2,11 +2,13 @@ import { useCallback, useEffect, useState } from "react";
 import {
 	formatDateKeyInTimeZone,
 	type ManagerialPnlReport,
-	resolveValidIanaTimeZone,
 } from "@dental/shared";
+import {
+	getEffectiveClinicTimezoneFromStore,
+	useEffectiveClinicTimezone,
+} from "../../../lib/effectiveClinicTimezone";
 import { fetchManagerialPnl } from "../../../lib/managerialPnlApi";
 import { denteClinicalReadHeaders } from "../../../lib/denteRequestHeaders";
-import { useAppStore } from "../../../store/appStore";
 import { showToast } from "../../GlobalToast";
 
 export type ManagerialPnlPeriodPreset =
@@ -47,13 +49,9 @@ export function getDatesForPnlPreset(
 	referenceDate: Date = new Date(),
 	clinicTimezone?: string | null,
 ): { from: string; to: string } {
-	const storeState = useAppStore.getState();
-	const resolvedTz = resolveValidIanaTimeZone(
-		clinicTimezone ??
-			storeState.clinicProfileDraft?.timezone ??
-			storeState.dashboard?.clinicSettings?.profile?.timezone,
-		"Europe/Moscow",
-	);
+	const resolvedTz = getEffectiveClinicTimezoneFromStore({
+		explicitTimezone: clinicTimezone,
+	});
 	const refYmd = formatDateKeyInTimeZone(referenceDate, resolvedTz);
 	const y = Number(refYmd.slice(0, 4));
 	const m = Number(refYmd.slice(5, 7)) - 1;
@@ -81,9 +79,7 @@ export function useManagerialPnl(
 	options: UseManagerialPnlOptions = {},
 ): UseManagerialPnlResult {
 	const { initialPreset = "current_month", enabled = true } = options;
-	const clinicTimezone = useAppStore(
-		(s) => s.clinicProfileDraft?.timezone ?? s.dashboard?.clinicSettings?.profile?.timezone,
-	);
+	const clinicTimezone = useEffectiveClinicTimezone();
 
 	const [report, setReport] = useState<ManagerialPnlReport | null>(null);
 	const [loading, setLoading] = useState<boolean>(false);

@@ -14,7 +14,7 @@ import {
 	revokeInviteApi,
 } from "../../../services/invitationsApi";
 import { settingsRequestRawResult } from "../../../services/settingsApi";
-import { useAppStore } from "../../../store/appStore";
+import { useEffectiveClinicTimezone } from "../../../lib/effectiveClinicTimezone";
 import { logger } from "../../../utils/logger";
 import { showToast } from "../../GlobalToast";
 import { copyToClinicClipboard } from "../../ui";
@@ -47,14 +47,7 @@ export function formatInviteExpiryInClinicTz(
 }
 
 export function useInviteStaffForm(options?: UseInviteStaffFormOptions) {
-	const storeClinicTz = useAppStore(
-		(state) =>
-			state.clinicProfileDraft?.timezone ??
-			state.dashboard?.clinicSettings?.profile?.timezone,
-	);
-	const resolvedClinicTz = resolveClinicTimeZone(
-		options?.clinicTimezone ?? storeClinicTz,
-	);
+	const resolvedClinicTz = useEffectiveClinicTimezone(options?.clinicTimezone);
 
 	const [inviteEmail, setInviteEmail] = useState("");
 	const [inviteRole, setInviteRole] = useState<StaffRole>("doctor");

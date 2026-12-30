@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { resolveValidIanaTimeZone, todayDateKeyInTimeZone } from "@dental/shared";
-import { useAppStore } from "../../../store/appStore.js";
+import { todayDateKeyInTimeZone } from "@dental/shared";
+import { useEffectiveClinicTimezone } from "../../../lib/effectiveClinicTimezone.js";
 import { showToast } from "../../GlobalToast.js";
 import { formatRadiationDose } from "../radiologyMath.js";
 import {
@@ -44,10 +44,7 @@ export function useRadiologyReferralController(p: RadiologyReferralModalProps) {
 	const currentGoal: CbctDiagnosticGoal = resolveRequiredProtocol(CBCT_DIAGNOSTIC_GOALS, selectedGoalId, "Цели диагностики");
 	const currentPartner: CbctReferralPartner = resolveRequiredProtocol(CBCT_REFERRAL_PARTNERS, selectedPartnerId, "Партнеры КЛКТ");
 
-	const clinicTimezone = useAppStore(
-		(s) => s.clinicProfileDraft?.timezone ?? s.dashboard?.clinicSettings?.profile?.timezone,
-	);
-	const resolvedTz = resolveValidIanaTimeZone(clinicTimezone, "Europe/Moscow");
+	const resolvedTz = useEffectiveClinicTimezone();
 	const todayYmd = todayDateKeyInTimeZone(resolvedTz);
 	const currentYear = todayYmd.slice(0, 4);
 

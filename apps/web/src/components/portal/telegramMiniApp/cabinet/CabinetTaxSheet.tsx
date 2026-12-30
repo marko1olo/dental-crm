@@ -8,8 +8,8 @@ import {
 	X,
 } from "lucide-react";
 import { generateQrCodeSvg, sanitizeSignatureSvg } from "@dental/shared";
-import { DEFAULT_CLINIC_TIMEZONE, getClinicWallClockParts, isValidIanaTimeZone } from "@dental/shared/time/clinicTime";
-import { useAppStore } from "../../../../store/appStore";
+import { getClinicWallClockParts } from "@dental/shared/time/clinicTime";
+import { useEffectiveClinicTimezone } from "../../../../lib/effectiveClinicTimezone";
 import { DenteButton } from "../../../ui/DenteButton";
 import { DenteInput } from "../../../ui/DenteInput";
 import { DenteRadioGroup } from "../../../ui/DenteRadioGroup";
@@ -86,14 +86,7 @@ export const CabinetTaxSheet: React.FC<CabinetTaxSheetProps> = memo(({
 	onDownloadTaxCert,
 	onTriggerHaptic,
 }) => {
-	const storeTz = useAppStore(
-		(s) => s.clinicProfileDraft?.timezone ?? s.dashboard?.clinicSettings?.profile?.timezone,
-	);
-	const rawTz = clinicTimezone ?? storeTz;
-	const clinicTz =
-		typeof rawTz === "string" && isValidIanaTimeZone(rawTz.trim())
-			? rawTz.trim()
-			: DEFAULT_CLINIC_TIMEZONE;
+	const clinicTz = useEffectiveClinicTimezone(clinicTimezone);
 	const certNum = certificateNumber || `СПР-${taxYear}/${payerInn ? payerInn.slice(-4) : "001"}`;
 	const certDate = issueDate || new Date().toLocaleDateString("ru-RU", { timeZone: clinicTz });
 	const availableTaxYears = useMemo(() => {

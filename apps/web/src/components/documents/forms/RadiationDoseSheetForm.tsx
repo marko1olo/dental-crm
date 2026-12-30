@@ -1,8 +1,8 @@
 import React, { useState, useMemo } from "react";
 import { generateUuidV7 } from "@dental/shared";
 import { getClinicTodayYmd } from "@dental/shared/time/clinicTime";
-import { useAppStore } from "../../../store/appStore";
-import { getCurrentClinicTaxYear, resolveClinicTimeZone } from "../ndflXml/fnsNdflXmlPresets";
+import { useEffectiveClinicTimezone } from "../../../lib/effectiveClinicTimezone";
+import { getCurrentClinicTaxYear } from "../ndflXml/fnsNdflXmlPresets";
 import { DenteButton } from "../../ui/index.js";
 import { DocumentPayloadCard } from "../DocumentPayloadCard";
 import {
@@ -32,10 +32,7 @@ function isExposureRecord(value: unknown): value is PatientRadiationExposureReco
 
 export const RadiationDoseSheetForm: React.FC<RadiationDoseSheetFormProps> = React.memo(
 	function RadiationDoseSheetForm({ initialPayload, onChange, disabled }) {
-		const clinicTimezone = useAppStore(
-			(s) => s.clinicProfileDraft?.timezone ?? s.dashboard?.clinicSettings?.profile?.timezone,
-		);
-		const resolvedClinicTz = resolveClinicTimeZone(clinicTimezone);
+		const resolvedClinicTz = useEffectiveClinicTimezone();
 		const rawPayload = initialPayload;
 		const summaryAnnualDose = isPlainRecord(rawPayload) && isPlainRecord(rawPayload["summaryAnnualDose"])
 			? rawPayload["summaryAnnualDose"]

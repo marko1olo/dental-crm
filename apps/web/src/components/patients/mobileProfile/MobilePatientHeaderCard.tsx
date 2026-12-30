@@ -6,6 +6,7 @@
 import type { Appointment, Dashboard, Patient } from "@dental/shared";
 import React, { useMemo } from "react";
 import type { PatientCoreDraft } from "../../../AppConstants";
+import { resolveEffectiveClinicTimezone } from "../../../lib/effectiveClinicTimezone";
 import { useOptionalAppLogicContext } from "../../../contexts/AppLogicContext";
 import { MobilePatientCommGrid } from "./MobilePatientCommGrid";
 import { MobilePatientHeroInfo } from "./MobilePatientHeroInfo";
@@ -46,9 +47,10 @@ export const MobilePatientHeaderCard: React.FC<MobilePatientHeaderCardProps> = (
 		return fullName.split(" ").map((n) => n[0]).filter(Boolean).slice(0, 2).join("").toUpperCase() || "П";
 	}, [fullName]);
 
-	const clinicTimezone =
-		dashboard?.clinicSettings?.profile?.timezone ??
-		appLogic?.clinicProfileDraft?.timezone;
+	const clinicTimezone = resolveEffectiveClinicTimezone({
+		dashboardProfileTimezone: dashboard?.clinicSettings?.profile?.timezone,
+		draftProfileTimezone: appLogic?.clinicProfileDraft?.timezone,
+	});
 	const clinicName =
 		dashboard?.clinicSettings?.profile?.clinicName?.trim() ||
 		dashboard?.clinicSettings?.profile?.legalName?.trim() ||

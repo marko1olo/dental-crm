@@ -9,7 +9,6 @@ import {
 	formatDateKeyInTimeZone,
 	generateUuidV7,
 	kopecksToRubles,
-	resolveValidIanaTimeZone,
 	rublesToKopecks,
 	todayDateKeyInTimeZone,
 	type CashAdvanceAllocationPolicy,
@@ -17,7 +16,7 @@ import {
 } from "@dental/shared";
 import { isPlainRecord, readApiErrorMessage, sanitizeServerErrorMessage } from "../../lib/apiResponseHandler";
 import { denteClinicalMutationHeaders } from "../../lib/denteRequestHeaders";
-import { useAppStore } from "../../store/appStore";
+import { getEffectiveClinicTimezoneFromStore } from "../../lib/effectiveClinicTimezone";
 import {
 	DenteBadge,
 	DenteButton,
@@ -86,13 +85,7 @@ export function resolvePayrollExpenseDate(
 	clinicTimezone?: string | null,
 	now: Date = new Date(),
 ): string {
-	const storeState = useAppStore.getState();
-	const candidate =
-		(typeof clinicTimezone === "string" && clinicTimezone.trim()) ||
-		storeState.clinicProfileDraft?.timezone ||
-		storeState.dashboard?.clinicSettings?.profile?.timezone ||
-		"Europe/Moscow";
-	const tz = resolveValidIanaTimeZone(candidate, "Europe/Moscow");
+	const tz = getEffectiveClinicTimezoneFromStore({ explicitTimezone: clinicTimezone });
 	return formatDateKeyInTimeZone(now, tz) || todayDateKeyInTimeZone(tz, now);
 }
 

@@ -13,7 +13,7 @@ import {
 	useClinicQuery,
 } from "../../../lib/query";
 import { readDenteStaffToken } from "../../../lib/safeLocalStorage";
-import { useAppStore } from "../../../store/appStore";
+import { useEffectiveClinicTimezone } from "../../../lib/effectiveClinicTimezone";
 import type { DenteSparklinePoint } from "../../ui/charts/DenteSparkline";
 
 export interface DoctorEarningsTimeseriesPoint {
@@ -221,6 +221,7 @@ export function useDoctorShiftEarnings30d({
 	initialTimeseries,
 	clinicTimezone,
 }: UseDoctorShiftEarnings30dOptions): UseDoctorShiftEarnings30dResult {
+	const effectiveClinicTz = useEffectiveClinicTimezone(clinicTimezone);
 	const orgId = resolveActiveClinicQueryOrgId();
 	const isDemo = isDemoShowcaseMode();
 	const hasStaffSession =
@@ -276,13 +277,8 @@ export function useDoctorShiftEarnings30d({
 	}
 
 	if (isDemo && (query.isError || !queryEnabled)) {
-		const storeState = useAppStore.getState();
-		const effectiveTz =
-			clinicTimezone ??
-			storeState.clinicProfileDraft?.timezone ??
-			storeState.dashboard?.clinicSettings?.profile?.timezone;
 		return {
-			stats: buildDoctor30dSparklineStats(buildDemoDoctor30dTimeseries(effectiveTz)),
+			stats: buildDoctor30dSparklineStats(buildDemoDoctor30dTimeseries(effectiveClinicTz)),
 			hasLoadedServerData: false,
 			isLoading: false,
 			error: null,

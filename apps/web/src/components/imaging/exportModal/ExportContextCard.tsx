@@ -3,8 +3,8 @@
  */
 
 import React from "react";
-import { formatInClinicTz, resolveClinicTimeZone } from "@dental/shared/time/clinicTime";
-import { useAppStore } from "../../../store/appStore";
+import { formatInClinicTz } from "@dental/shared/time/clinicTime";
+import { useEffectiveClinicTimezone } from "../../../lib/effectiveClinicTimezone";
 import type { ImagingStudy } from "../types";
 import type { RulerMeasurement, AngleMeasurement, PeriapicalLesion } from "../../radiology/radiologyMeasurementMath.js";
 import { isVerifiedDigitalSignature } from "../../radiology/radiologyLegalWatermark.js";
@@ -34,10 +34,7 @@ export const ExportContextCard: React.FC<ExportContextCardProps> = ({
 	angles,
 	lesions,
 }) => {
-	const storeTimezone = useAppStore(
-		(s) => s.clinicProfileDraft?.timezone ?? s.dashboard?.clinicSettings?.profile?.timezone,
-	);
-	const resolvedTz = resolveClinicTimeZone(clinicTimezone ?? storeTimezone);
+	const resolvedTz = useEffectiveClinicTimezone(clinicTimezone);
 	const capturedDate = effectiveStudy.capturedAt ? new Date(effectiveStudy.capturedAt) : new Date();
 	const capturedDateLabel = Number.isNaN(capturedDate.getTime())
 		? "—"

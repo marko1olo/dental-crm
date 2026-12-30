@@ -10,7 +10,7 @@ import {
 	getClinicWallClockParts,
 	isValidIanaTimeZone,
 } from "@dental/shared/time/clinicTime";
-import { useAppStore } from "../../store/appStore";
+import { useEffectiveClinicTimezone } from "../../lib/effectiveClinicTimezone";
 import { showToast } from "../GlobalToast";
 import { StrictNumericDraftInput } from "../settings/StrictNumericDraftInput";
 import type { MarketingPromo } from "./marketingTypes";
@@ -38,12 +38,8 @@ export const MarketingNewPromoForm: React.FC<MarketingNewPromoFormProps> = ({
 	onSave,
 	onClose,
 }) => {
-	const clinicTimezone = useAppStore(
-		(s) => s.clinicProfileDraft?.timezone ?? s.dashboard?.clinicSettings?.profile?.timezone,
-	);
-	const defaultValidUntil = resolveDefaultPromoValidUntil(
-		typeof clinicTimezone === "string" ? clinicTimezone : undefined,
-	);
+	const clinicTimezone = useEffectiveClinicTimezone();
+	const defaultValidUntil = resolveDefaultPromoValidUntil(clinicTimezone);
 	const [title, setTitle] = useState("");
 	const [promoCode, setPromoCode] = useState("");
 	const [category, setCategory] = useState("Профилактика и гигиена");

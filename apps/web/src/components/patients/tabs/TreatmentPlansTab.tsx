@@ -45,6 +45,7 @@ import { ThreeTierComparisonPanel, synthesizeThreeTierPlanApi } from "../../trea
 import { StageMaterialsSummarySection } from "../../treatment-plans/StageMaterialsAccordionSection";
 import type { InventoryItemLookup } from "../../treatment-plans/materialEngine/inventoryMatching";
 import { useClinicBranding } from "../../../providers/ClinicBrandingProvider";
+import { useEffectiveClinicTimezone } from "../../../lib/effectiveClinicTimezone";
 import { useAppStore } from "../../../store/appStore";
 import { TreatmentPlanContractPrint } from "../../treatment-plans/TreatmentPlanContractPrint";
 import { TreatmentPlanCompletedActPrint } from "../../treatment-plans/completedActPrint";
@@ -126,11 +127,7 @@ export const TreatmentPlansTab: React.FC<TreatmentPlansTabProps> = React.memo(
 		className = "",
 	}) {
 		const { branding } = useClinicBranding();
-		const clinicTimezone = useAppStore((s) =>
-			resolveClinicTimeZone(
-				s.clinicProfileDraft?.timezone ?? s.dashboard?.clinicSettings?.profile?.timezone,
-			),
-		);
+		const clinicTimezone = useEffectiveClinicTimezone();
 		const clinicDisplayName = branding.clinicName;
 		const {
 			effectivePatientId,

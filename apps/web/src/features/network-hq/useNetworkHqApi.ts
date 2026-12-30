@@ -4,6 +4,7 @@
  */
 
 import { useMemo } from "react";
+import { resolveEffectiveClinicTimezone } from "../../lib/effectiveClinicTimezone.js";
 import { useAppStore } from "../../store/appStore.js";
 import { useClinicCapabilities } from "../../hooks/useClinicCapabilities.js";
 import { emitClinicEvent } from "../../lib/clinicEventBus.js";
@@ -89,13 +90,7 @@ export function resolveActiveBranchTimeZone(params: {
 	readonly dashboardProfileTimezone?: string | null | undefined;
 	readonly draftProfileTimezone?: string | null | undefined;
 }): string | null {
-	return (
-		params.explicitTimezone?.trim() ||
-		params.activeBranchTimezone?.trim() ||
-		params.dashboardProfileTimezone?.trim() ||
-		params.draftProfileTimezone?.trim() ||
-		null
-	);
+	return resolveEffectiveClinicTimezone(params);
 }
 
 export function useActiveBranchContext(): ActiveBranchContextResult {

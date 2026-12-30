@@ -35,8 +35,8 @@ import {
 } from "@dental/shared";
 import { parseStrictRublesToKopecks } from "../../../utils/strictNumberParsing";
 import { getClinicTodayYmd } from "@dental/shared/time/clinicTime";
-import { useAppStore } from "../../../store/appStore";
-import { getCurrentClinicTaxYear, resolveClinicTimeZone } from "../ndflXml/fnsNdflXmlPresets";
+import { getEffectiveClinicTimezoneFromStore } from "../../../lib/effectiveClinicTimezone";
+import { getCurrentClinicTaxYear } from "../ndflXml/fnsNdflXmlPresets";
 import {
 	buildPatientConsentsEndpoint,
 	createPatientConsentMutationApi,
@@ -186,10 +186,7 @@ export async function executeDocumentIssueAndSign(
 	options: UseDocumentStudioSignAndIssueOptions,
 ): Promise<IssueAndSignResult> {
 	const now = new Date();
-	const clinicState = useAppStore.getState();
-	const resolvedClinicTz = resolveClinicTimeZone(
-		clinicState.clinicProfileDraft?.timezone ?? clinicState.dashboard?.clinicSettings?.profile?.timezone,
-	);
+	const resolvedClinicTz = getEffectiveClinicTimezoneFromStore();
 	const clinicTodayYmd = getClinicTodayYmd(resolvedClinicTz, now);
 	const clinicYear = getCurrentClinicTaxYear(resolvedClinicTz, now);
 	const nowStr = now.toLocaleTimeString("ru-RU", { timeZone: resolvedClinicTz, hour: "2-digit", minute: "2-digit" });
@@ -340,7 +337,7 @@ export async function executeDocumentIssueAndSign(
 						"При возникновении боли или дискомфорта незамедлительно обратиться к лечащему врачу",
 					],
 					doctorFullName: effectiveDoctor,
-					consentConfirmedAt: nowIso.slice(0, 10),
+					consentConfirmedAt: clinicTodayYmd,
 					patientQuestionsAnswered: true,
 					patientUnderstandsRisks: true,
 					patientMayWithdrawBeforeIntervention: true,

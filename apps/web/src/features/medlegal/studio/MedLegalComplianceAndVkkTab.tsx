@@ -45,7 +45,7 @@ import {
 	formatShortLegalFormLabel,
 } from "../medlegalCopyHelpers";
 import { resolveClinicQuarterKey } from "../medlegalW40bHelpers";
-import { useAppStore } from "../../../store/appStore";
+import { useEffectiveClinicTimezone } from "../../../lib/effectiveClinicTimezone";
 import type {
 	DmsPreflightResponse,
 	DmsRegistrySummary,
@@ -63,10 +63,7 @@ export interface MedLegalComplianceAndVkkTabProps {
 export const MedLegalComplianceAndVkkTab: React.FC<MedLegalComplianceAndVkkTabProps> = ({
 	clinicTimezone: explicitClinicTimezone,
 }) => {
-	const storeClinicTimezone = useAppStore(
-		(s) => s.clinicProfileDraft?.timezone ?? s.dashboard?.clinicSettings?.profile?.timezone ?? null,
-	);
-	const clinicTimezone = explicitClinicTimezone ?? storeClinicTimezone;
+	const clinicTimezone = useEffectiveClinicTimezone(explicitClinicTimezone);
 	const [subMode, setSubMode] = useState<SubMode>("privacy");
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState<string | null>(null);

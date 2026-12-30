@@ -6,9 +6,9 @@
  */
 import React from "react";
 import { resolveMinorLegalCapacity } from "@dental/shared";
-import { DEFAULT_CLINIC_TIMEZONE } from "@dental/shared/time/clinicTime";
 import { useClinicLocale } from "../../../i18n/ClinicLocaleContext.js";
 import type { SupportedUiLocale } from "../../../i18n/types.js";
+import { useEffectiveClinicTimezone } from "../../../lib/effectiveClinicTimezone.js";
 import { useAppSessionBridgeStore } from "../../../store/appSessionBridgeStore.js";
 import { useAppStore } from "../../../store/appStore.js";
 import { DentePatientLocaleQuickSwitcher } from "../../print/DentePatientLocaleQuickSwitcher.js";
@@ -199,14 +199,15 @@ export const DocumentsA4Preview: React.FC<DocumentsA4PreviewProps> = ({
 	const clinicPhone = resolvedClinic.phone;
 	const clinicLicenseLine = resolvedClinic.license;
 
+	const resolvedClinicTimezone = useEffectiveClinicTimezone(clinicTimezone);
 	const minorCapacity = React.useMemo(
 		() =>
 			resolveMinorLegalCapacity(
 				patient.birthDate,
-				clinicTimezone ?? clinicProfileDraft.timezone ?? DEFAULT_CLINIC_TIMEZONE,
+				resolvedClinicTimezone,
 				currentDate || new Date(),
 			),
-		[patient.birthDate, clinicTimezone, clinicProfileDraft.timezone, currentDate],
+		[patient.birthDate, resolvedClinicTimezone, currentDate],
 	);
 	const requiresLegalRepSignature =
 		activePackage === "informed_consent"

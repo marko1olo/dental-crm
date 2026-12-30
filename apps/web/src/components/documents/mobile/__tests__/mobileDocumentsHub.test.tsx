@@ -253,16 +253,23 @@ describe("MobileDocumentsHub & Share Sheet (Apple HIG 390x844)", () => {
 				{ timezone: " Asia/Vladivostok " },
 				{ clinicSettings: { profile: { timezone: "UTC" } } },
 			),
+			"UTC",
+		);
+		assert.equal(
+			resolveDocumentsClinicTimezone(
+				{ timezone: " Asia/Vladivostok " },
+				{ clinicSettings: { profile: { timezone: "   " } } },
+			),
 			"Asia/Vladivostok",
 		);
 		assert.equal(
 			resolveDocumentsClinicTimezone(
-				{ timezone: "   " },
-				{ clinicSettings: { profile: { timezone: "UTC" } } },
+				{ timezone: "Mars/Olympus" },
+				undefined,
 			),
-			"UTC",
+			"Europe/Moscow",
 		);
-		assert.equal(resolveDocumentsClinicTimezone(undefined, undefined), undefined);
+		assert.equal(resolveDocumentsClinicTimezone(undefined, undefined), "Europe/Moscow");
 
 		assert.equal(formatDocumentsShortDate("2026-03-24T22:00:00.000Z", "UTC"), "24.03.26");
 		assert.equal(formatDocumentsShortDate("2026-03-24T22:00:00.000Z", "Europe/Samara"), "25.03.26");

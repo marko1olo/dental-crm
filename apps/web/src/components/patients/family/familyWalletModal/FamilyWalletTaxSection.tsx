@@ -17,6 +17,7 @@ import { AlertCircle, Download, FileText, Loader2, Printer, RefreshCw, Users } f
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { money } from "../../../../AppHelpers";
 import { isPlainRecord } from "../../../../lib/apiResponseHandler";
+import { useEffectiveClinicTimezone } from "../../../../lib/effectiveClinicTimezone";
 import { fetchFamilyTaxCertificatesApi } from "../../../../services/patientsApi";
 import { clientLogger } from "../../../../services/logging/clientLogger";
 import { useAppStore } from "../../../../store/appStore";
@@ -228,10 +229,7 @@ export const FamilyWalletTaxSummaryCard: React.FC<FamilyWalletTaxSummaryCardProp
 export const FamilyWalletTaxSection: React.FC<FamilyWalletTaxSectionProps> =
 	React.memo(function FamilyWalletTaxSection({ familyData }) {
 		const clinicProfile = useAppStore((s) => s.clinicProfileDraft);
-		const dashboardTimezone = useAppStore(
-			(s) => s.dashboard?.clinicSettings?.profile?.timezone,
-		);
-		const effectiveTimezone = clinicProfile?.timezone ?? dashboardTimezone;
+		const effectiveTimezone = useEffectiveClinicTimezone();
 		const availableTaxYears = useMemo(
 			() => getAvailableTaxYearsInClinicTz(effectiveTimezone),
 			[effectiveTimezone],

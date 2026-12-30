@@ -1,5 +1,5 @@
 import { Megaphone } from "lucide-react";
-import { useAppStore } from "../../../store/appStore.js";
+import { useEffectiveClinicTimezone } from "../../../lib/effectiveClinicTimezone.js";
 import { DenteBadge, DenteEmptyState, DenteVirtualTable, type DenteVirtualColumn } from "../../ui";
 import { formatMoment, type Notice } from "../deliveryReportNotice.js";
 import { CampaignRow } from "./CampaignRow.js";
@@ -17,9 +17,7 @@ export type CampaignListProps = {
 export function CampaignList({
 	campaigns, busy, notice, openPreview, loadProgress, campaignAction,
 }: CampaignListProps) {
-	const clinicTimezone = useAppStore(
-		(s) => s.clinicProfileDraft?.timezone ?? s.dashboard?.clinicSettings?.profile?.timezone,
-	);
+	const clinicTimezone = useEffectiveClinicTimezone();
 	const rows = campaigns || [];
 	const columns: readonly DenteVirtualColumn<CampaignItem>[] = [
 		{

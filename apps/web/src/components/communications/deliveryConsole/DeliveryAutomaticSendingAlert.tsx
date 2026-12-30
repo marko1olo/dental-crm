@@ -1,6 +1,6 @@
 import React from "react";
-import { formatInClinicTz, resolveClinicTimeZone } from "@dental/shared/time/clinicTime";
-import { useAppStore } from "../../../store/appStore";
+import { formatInClinicTz } from "@dental/shared/time/clinicTime";
+import { useEffectiveClinicTimezone } from "../../../lib/effectiveClinicTimezone";
 import type { ChannelCode, GatewayStatus } from "./types";
 
 export function DeliveryAutomaticSendingAlert({
@@ -10,10 +10,7 @@ export function DeliveryAutomaticSendingAlert({
 	gateways: GatewayStatus | null;
 	configuredChannels: ChannelCode[];
 }) {
-	const clinicTimezone = useAppStore(
-		(s) => s.clinicProfileDraft?.timezone ?? s.dashboard?.clinicSettings?.profile?.timezone,
-	);
-	const resolvedClinicTz = resolveClinicTimeZone(clinicTimezone);
+	const resolvedClinicTz = useEffectiveClinicTimezone();
 
 	if (!gateways || configuredChannels.length === 0 || gateways?.automaticSending?.enabled || (gateways?.automaticSending?.waiting ?? 0) <= 0) {
 		return null;

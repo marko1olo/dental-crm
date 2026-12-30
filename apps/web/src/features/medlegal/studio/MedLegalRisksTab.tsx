@@ -18,7 +18,7 @@ import type {
 	DailyEvidenceDigest,
 } from "../medlegalSchemas";
 import type { StudioPatientOption } from "./MedLegalClaimsAndVaultTab";
-import { useAppStore } from "../../../store/appStore";
+import { useEffectiveClinicTimezone } from "../../../lib/effectiveClinicTimezone";
 import { resolveClinicTodayDateKey } from "../medlegalW40bHelpers";
 
 function formatProfileLabelRu(profile: string): string {
@@ -49,10 +49,7 @@ export const MedLegalRisksTab: React.FC<MedLegalRisksTabProps> = ({
 	onOpenPatientCard,
 	clinicTimezone: explicitClinicTimezone,
 }) => {
-	const storeClinicTimezone = useAppStore(
-		(s) => s.clinicProfileDraft?.timezone ?? s.dashboard?.clinicSettings?.profile?.timezone ?? null,
-	);
-	const clinicTimezone = explicitClinicTimezone ?? storeClinicTimezone;
+	const clinicTimezone = useEffectiveClinicTimezone(explicitClinicTimezone);
 	const patientNameById = useMemo(
 		() => new Map(patients.map((p) => [p.id, p.fullName])),
 		[patients],

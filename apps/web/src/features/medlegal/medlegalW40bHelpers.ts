@@ -3,14 +3,13 @@ import {
 	isValidDateParts,
 	isValidTimeParts,
 	parseStrictNonNegativeRublesToKopecks,
-	resolveValidIanaTimeZone,
 } from "@dental/shared";
 import {
 	DEFAULT_CLINIC_TIMEZONE,
 	formatInClinicTz,
 	getClinicWallClockParts,
 } from "@dental/shared/time/clinicTime";
-import { useAppStore } from "../../store/appStore";
+import { getEffectiveClinicTimezoneFromStore } from "../../lib/effectiveClinicTimezone";
 
 export const DEFAULT_MEDLEGAL_CLINIC_TIMEZONE = DEFAULT_CLINIC_TIMEZONE;
 
@@ -20,15 +19,7 @@ export const DEFAULT_MEDLEGAL_CLINIC_TIMEZONE = DEFAULT_CLINIC_TIMEZONE;
 export function resolveMedLegalClinicTimeZone(
 	explicitTimezone?: string | null | undefined,
 ): string {
-	const storeState = useAppStore.getState();
-	const draftTz = storeState.clinicProfileDraft?.timezone;
-	const dashboardTz = storeState.dashboard?.clinicSettings?.profile?.timezone;
-	const candidate =
-		(typeof explicitTimezone === "string" && explicitTimezone.trim()) ||
-		(typeof draftTz === "string" && draftTz.trim()) ||
-		(typeof dashboardTz === "string" && dashboardTz.trim()) ||
-		DEFAULT_MEDLEGAL_CLINIC_TIMEZONE;
-	return resolveValidIanaTimeZone(candidate, DEFAULT_MEDLEGAL_CLINIC_TIMEZONE);
+	return getEffectiveClinicTimezoneFromStore({ explicitTimezone });
 }
 
 /**

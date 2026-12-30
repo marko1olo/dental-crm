@@ -4,15 +4,11 @@
  */
 
 import { generateUuidV7, rublesToKopecks, kopecksToRubles } from "@dental/shared";
-import {
-	DEFAULT_CLINIC_TIMEZONE,
-	formatInClinicTz,
-	resolveClinicTimeZone,
-} from "@dental/shared/time/clinicTime";
+import { formatInClinicTz } from "@dental/shared/time/clinicTime";
 import { denteClinicalMutationHeaders } from "../../lib/denteRequestHeaders";
+import { getEffectiveClinicTimezoneFromStore } from "../../lib/effectiveClinicTimezone";
 import { clientLogger } from "../../services/logging/clientLogger";
 import { getCachedActiveStaffUser } from "../../services/offline/offlineStorage";
-import { useAppStore } from "../../store/appStore";
 import {
 	parseStrictFiniteNumber,
 	parseStrictKopecksBigInt,
@@ -66,11 +62,7 @@ export function resolveLoyaltyTransactionStaffName(
 }
 
 export function resolveLoyaltyClinicTimezone(): string {
-	const storeState = useAppStore.getState();
-	const rawTz =
-		storeState.clinicProfileDraft?.timezone ??
-		storeState.dashboard?.clinicSettings?.profile?.timezone;
-	return resolveClinicTimeZone(rawTz ?? DEFAULT_CLINIC_TIMEZONE);
+	return getEffectiveClinicTimezoneFromStore();
 }
 
 export function formatLoyaltyTimestampInClinicTz(
@@ -667,9 +659,7 @@ export async function actionVerifyCertificate(params: {
 					setVerifiedCertificate(null);
 					return;
 				}
-				const storeState = useAppStore.getState();
-				const clinicTimezone =
-					storeState.clinicProfileDraft?.timezone ?? storeState.dashboard?.clinicSettings?.profile?.timezone;
+				const clinicTimezone = resolveLoyaltyClinicTimezone();
 				const moneyState = resolveCertificateMoneyState(cert);
 				if (!moneyState) {
 					clientLogger.warn("[LoyaltyStudioActions] Сертификат без валидного номинала или баланса", {

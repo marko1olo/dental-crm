@@ -3,7 +3,7 @@ import { AlertTriangle, Camera, RefreshCw, Sparkles, ExternalLink } from "lucide
 import { resolveClinicTimeZone } from "@dental/shared";
 import { isPlainRecord } from "../../../lib/apiResponseHandler";
 import { fetchPatientPhotosApi } from "../../../services/patientsApi";
-import { useAppStore } from "../../../store/appStore";
+import { useEffectiveClinicTimezone } from "../../../lib/effectiveClinicTimezone";
 import { DenteButton } from "../../ui";
 
 export function formatPatientPhotoDate(
@@ -44,10 +44,7 @@ export const PatientPhotosTab: React.FC<PatientPhotosTabProps> = ({
 	clinicTimezone: propClinicTimezone,
 	onOpenPhotoStudio,
 }) => {
-	const storeClinicTimezone = useAppStore(
-		(s) => s.clinicProfileDraft?.timezone ?? s.dashboard?.clinicSettings?.profile?.timezone,
-	);
-	const resolvedClinicTimezone = resolveClinicTimeZone(propClinicTimezone ?? storeClinicTimezone);
+	const resolvedClinicTimezone = useEffectiveClinicTimezone(propClinicTimezone);
 	const [isLoading, setIsLoading] = useState<boolean>(false);
 	const [error, setError] = useState<string | null>(null);
 	const [photos, setPhotos] = useState<readonly PatientPhotoItem[]>([]);

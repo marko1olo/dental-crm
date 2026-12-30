@@ -13,6 +13,7 @@ import {
 	subscribeClinicHashRoute,
 	type ClinicHashRouteSnapshot,
 } from "../../router/hashRouteBus";
+import { useEffectiveClinicTimezone } from "../../lib/effectiveClinicTimezone";
 import { useAppStore } from "../../store/appStore";
 import { useSettingsStore } from "../../store/settingsStore";
 import { AnalyticsHeaderBar, resolveAnalyticsHeaderVisibility } from "./AnalyticsHeaderBar";
@@ -56,9 +57,7 @@ export function AnalyticsDashboardView() {
 	const [branchFilter, setBranchFilter] = useState<string>("all");
 	const { hasLeadsKanban, hasMarketingModule, hasMultipleChairs } = useWorkspaceProfile();
 	const selectedWorkspaceRole = useAppStore((s) => s.selectedWorkspaceRole);
-	const clinicTimezone = useAppStore(
-		(s) => s.clinicProfileDraft?.timezone ?? s.dashboard?.clinicSettings?.profile?.timezone,
-	);
+	const clinicTimezone = useEffectiveClinicTimezone();
 	const clinicMode = useSettingsStore((s) => s.clinicMode);
 	const { showPnl } = resolveAnalyticsHeaderVisibility({
 		clinicMode,

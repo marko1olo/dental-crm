@@ -1,7 +1,7 @@
 import React from "react";
 import { FileText } from "lucide-react";
-import { formatInClinicTz, resolveClinicTimeZone } from "@dental/shared/time/clinicTime";
-import { useAppStore } from "../../../store/appStore";
+import { formatInClinicTz } from "@dental/shared/time/clinicTime";
+import { useEffectiveClinicTimezone } from "../../../lib/effectiveClinicTimezone";
 import { DenteEmptyState } from "../../ui";
 import { CommunicationEventRow } from "../CommunicationEventRow";
 import type { CommunicationEvent, MobileCommunicationsMessengerProps } from "./types";
@@ -34,10 +34,7 @@ const defaultStatusLabels: Record<"queued" | "sent" | "delivered" | "failed" | "
 };
 
 export const MobileJournalSection: React.FC<MobileJournalSectionProps> = ({ events, props }) => {
-	const clinicTimezone = useAppStore(
-		(s) => s.clinicProfileDraft?.timezone ?? s.dashboard?.clinicSettings?.profile?.timezone,
-	);
-	const resolvedClinicTz = resolveClinicTimeZone(clinicTimezone);
+	const resolvedClinicTz = useEffectiveClinicTimezone();
 	const {
 		communicationChannelLabels = defaultChannelLabels,
 		communicationStatusLabels = defaultStatusLabels,

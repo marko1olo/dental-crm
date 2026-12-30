@@ -11,8 +11,25 @@ import {
 	Receipt,
 } from "lucide-react";
 import React from "react";
+import { formatInClinicTz } from "@dental/shared/time/clinicTime";
 import { money } from "../../../../AppHelpers";
+import { useEffectiveClinicTimezone } from "../../../../lib/effectiveClinicTimezone";
 import type { FamilyTransactionItem } from "./types";
+
+const ISO_DATE_PREFIX_RE = /^\d{4}-\d{2}-\d{2}(?:[T\s]|$)/;
+
+export function formatFamilyTransactionDate(
+	rawDate: string,
+	clinicTimezone: string,
+): string {
+	const trimmed = rawDate.trim();
+	if (!trimmed) return "—";
+	if (!ISO_DATE_PREFIX_RE.test(trimmed)) return trimmed;
+	const parsed = new Date(trimmed);
+	if (Number.isNaN(parsed.getTime())) return trimmed;
+	const hasTime = /[T\s]\d{2}:\d{2}/.test(trimmed);
+	return formatInClinicTz(parsed, clinicTimezone, hasTime ? "DD.MM.YYYY HH:mm" : "DD.MM.YYYY");
+}
 
 export interface FamilyWalletHistoryRowProps {
 	readonly tx: FamilyTransactionItem;
@@ -20,9 +37,11 @@ export interface FamilyWalletHistoryRowProps {
 
 export const FamilyWalletHistoryRow: React.FC<FamilyWalletHistoryRowProps> =
 	React.memo(function FamilyWalletHistoryRow({ tx }) {
+		const clinicTimezone = useEffectiveClinicTimezone();
 		const isTopup = tx.operationType === "topup";
 		const isSpend = tx.operationType === "spend";
 		const isTransfer = tx.operationType === "transfer";
+		const formattedDate = formatFamilyTransactionDate(tx.date, clinicTimezone);
 
 		return (
 			<div className="p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 hover:bg-[var(--paper-soft)] transition-colors">
@@ -51,7 +70,7 @@ export const FamilyWalletHistoryRow: React.FC<FamilyWalletHistoryRowProps> =
 								{isSpend && "Оплата стоматологического лечения"}
 								{isTransfer && "Внутрисемейный перевод"}
 							</span>
-							<span className="text-[10px] text-[var(--muted)]">{tx.date}</span>
+							<span className="text-[10px] text-[var(--muted)]">{formattedDate}</span>
 						</div>
 						<p className="text-[11px] text-[var(--muted)] m-0 truncate">
 							{tx.payerName && `Плательщик: ${tx.payerName}`}

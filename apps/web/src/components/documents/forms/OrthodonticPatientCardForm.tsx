@@ -1,8 +1,7 @@
 import React, { useState, useMemo, useEffect, useRef, useCallback } from "react";
 import { RefreshCw, CheckCircle2 } from "lucide-react";
 import { getClinicTodayYmd } from "@dental/shared/time/clinicTime";
-import { useAppStore } from "../../../store/appStore";
-import { resolveClinicTimeZone } from "../ndflXml/fnsNdflXmlPresets";
+import { useEffectiveClinicTimezone } from "../../../lib/effectiveClinicTimezone";
 import { DenteButton, DenteInput, DenteSelect } from "../../ui/index.js";
 import { DocumentPayloadCard } from "../DocumentPayloadCard";
 import {
@@ -193,10 +192,7 @@ export function extractCephAngles(source: unknown): { sna?: number | undefined; 
 
 export const OrthodonticPatientCardForm: React.FC<OrthodonticPatientCardFormProps> = React.memo(
 	function OrthodonticPatientCardForm({ initialPayload, onChange, disabled, patient }) {
-		const clinicTimezone = useAppStore(
-			(s) => s.clinicProfileDraft?.timezone ?? s.dashboard?.clinicSettings?.profile?.timezone,
-		);
-		const resolvedClinicTz = resolveClinicTimeZone(clinicTimezone);
+		const resolvedClinicTz = useEffectiveClinicTimezone();
 		const [activeSection, setActiveSection] = useState<"indices" | "cephalometry" | "anthropometry" | "plan">("indices");
 
 		// Tooth crown width inputs (in mm) — empty until clinician enters real measurements

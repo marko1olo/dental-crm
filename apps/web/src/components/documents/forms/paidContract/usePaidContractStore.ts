@@ -1,9 +1,9 @@
 import { useMemo } from "react";
 import { kopecksToRubles, rublesToKopecks } from "@dental/shared";
 import { getClinicTodayYmd } from "@dental/shared/time/clinicTime";
-import { useAppStore } from "../../../../store/appStore";
+import { useEffectiveClinicTimezone } from "../../../../lib/effectiveClinicTimezone";
 import { useDocumentStore } from "../../../../store/documentStore";
-import { getCurrentClinicTaxYear, resolveClinicTimeZone } from "../../ndflXml/fnsNdflXmlPresets";
+import { getCurrentClinicTaxYear } from "../../ndflXml/fnsNdflXmlPresets";
 import { parseStrictFiniteNumber } from "../../../../utils/strictNumberParsing";
 import { parseRublesToKopecks, createDefaultPaidContract, generatePaidContractNumber, generatePaidContractText, printPaidContract736 } from "../../paidContractEngine";
 import { type PaidContractRequiredFieldsReview, paidContractRequiredFieldsReview } from "../../paidContractRequiredFields";
@@ -26,10 +26,7 @@ export function usePaidContractStore(props: {
 	totalRubValue?: number | undefined;
 }) {
 	const store = useDocumentStore(useShallow((s) => s));
-	const clinicTimezone = useAppStore(
-		(s) => s.clinicProfileDraft?.timezone ?? s.dashboard?.clinicSettings?.profile?.timezone,
-	);
-	const resolvedClinicTz = resolveClinicTimeZone(clinicTimezone);
+	const resolvedClinicTz = useEffectiveClinicTimezone();
 	const totalRubVal = props.totalRubValue ?? 0;
 
 	const effectiveTotalRub = useMemo(() => {

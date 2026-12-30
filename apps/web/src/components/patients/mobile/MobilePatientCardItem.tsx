@@ -3,7 +3,7 @@ import { ChevronRight, MessageCircle, Phone } from "lucide-react";
 import React from "react";
 import { triggerHaptic } from "../../../native/mobileBridge";
 import { formatPhoneNumber, sanitizeTelHref } from "../../../utils/inputSanitation";
-import { useAppStore } from "../../../store/appStore";
+import { useEffectiveClinicTimezone } from "../../../lib/effectiveClinicTimezone";
 import { PatientAvatar } from "../../PatientAvatar";
 import { calculateAge, extractAllergy, extractSomaticNote, formatAgeRu } from "./patientFormatters";
 import type { PatientInsight } from "./types";
@@ -23,9 +23,7 @@ export function MobilePatientCardItem({
 	money,
 	onSelectPatient,
 }: MobilePatientCardItemProps) {
-	const clinicTimezone = useAppStore(
-		(s) => s.clinicProfileDraft?.timezone ?? s.dashboard?.clinicSettings?.profile?.timezone,
-	);
+	const clinicTimezone = useEffectiveClinicTimezone();
 	const age = calculateAge(patient.birthDate, clinicTimezone);
 	const allergen = extractAllergy(patient.notes);
 	const somatic = extractSomaticNote(patient.notes);

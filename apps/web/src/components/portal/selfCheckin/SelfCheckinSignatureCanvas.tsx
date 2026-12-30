@@ -4,7 +4,7 @@ import { formatInClinicTz, resolveClinicTimeZone } from "@dental/shared/time/cli
 import { CheckCircle2, FileSignature, RotateCcw } from "lucide-react";
 import { DenteButton } from "../../ui/DenteButton";
 import { triggerHaptic } from "../../../native/mobileBridge";
-import { useAppStore } from "../../../store/appStore";
+import { getEffectiveClinicTimezoneFromStore } from "../../../lib/effectiveClinicTimezone";
 
 const STRICT_PNG_DATA_URL_RE = /^data:image\/png;base64,[A-Za-z0-9+/=]+$/i;
 const MAX_SIGNATURE_PNG_DATA_URL_CHARS = 512 * 1024; // 512 KB cap for 4 GB RAM safety
@@ -206,9 +206,7 @@ export const SelfCheckinSignatureCanvas: React.FC<SelfCheckinSignatureCanvasProp
 
 		triggerHaptic("success");
 		const signaturePng = canvasRef.current.toDataURL("image/png");
-		const storeTz = useAppStore.getState();
-		const clinicTz =
-			storeTz.clinicProfileDraft?.timezone ?? storeTz.dashboard?.clinicSettings?.profile?.timezone;
+		const clinicTz = getEffectiveClinicTimezoneFromStore();
 		const signatureSvg = buildSelfCheckinTouchSignatureSvg({
 			signaturePng,
 			signerPhone,

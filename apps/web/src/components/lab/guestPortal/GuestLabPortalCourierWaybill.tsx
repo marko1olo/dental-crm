@@ -7,7 +7,7 @@ import { getLabPortalStatusLabel } from "./guestPortalTypes.js";
 import { formatGostOrderNumber, generateBarcodeSvg, generateQrCodeSvg } from "../labMath.js";
 import { MATERIAL_LABELS } from "../guestLabPortalHelpers.js";
 import { formatRuDate } from "../orderEngine/labDateUtils.js";
-import { useAppStore } from "../../../store/appStore.js";
+import { useEffectiveClinicTimezone } from "../../../lib/effectiveClinicTimezone.js";
 
 export interface GuestLabPortalCourierWaybillProps {
 	readonly order: LabOrderData;
@@ -22,10 +22,7 @@ export function GuestLabPortalCourierWaybill({
 	onToggleWaybill,
 	clinicTimezone,
 }: GuestLabPortalCourierWaybillProps): React.JSX.Element {
-	const storeClinicTimezone = useAppStore(
-		(s) => s.clinicProfileDraft?.timezone ?? s.dashboard?.clinicSettings?.profile?.timezone,
-	);
-	const effectiveTimezone = clinicTimezone ?? order.clinicTimezone ?? storeClinicTimezone;
+	const effectiveTimezone = useEffectiveClinicTimezone(clinicTimezone ?? order.clinicTimezone);
 	const statusLabel = getLabPortalStatusLabel(order.status);
 	const orderNumberDisplay = formatGostOrderNumber(order.id);
 	const materialDisplay = order.material ? (MATERIAL_LABELS[order.material] ?? order.material) : "—";

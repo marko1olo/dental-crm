@@ -20,6 +20,7 @@ import {
 	CANONICAL_5_CLINICAL_LAB_STATUSES,
 	type Canonical5LabStatus,
 } from "@dental/shared";
+import { useEffectiveClinicTimezone } from "../../lib/effectiveClinicTimezone";
 import { mapDbStatusToStage, getStageMeta } from "../lab/dentalLabCatalogData";
 import { DenteButton } from "../ui";
 import type { LabOrder } from "./labOrdersTypes";
@@ -126,12 +127,19 @@ export const LabOrderCardItem: React.FC<LabOrderCardItemProps> = ({
 	onCopyPortalLink,
 	onStatusTransition,
 }) => {
+	const clinicTimezone = useEffectiveClinicTimezone();
 	const statusMeta = getStatusMeta(order.status);
 	const shortOrderCode = formatShortEntityCode(order.id, 6);
 	const orderNum = order.orderNumber || order.gostOrderNumber || (shortOrderCode ? `#${shortOrderCode}` : "ЗТЛ");
 	const toothDisplay = order.toothFdi ? `Зуб ${order.toothFdi}` : "Ортопедическая конструкция";
-	const formattedDue = order.dueDate ? new Date(order.dueDate).toLocaleDateString("ru-RU") : null;
-	const formattedCreated = order.createdAt ? new Date(order.createdAt).toLocaleDateString("ru-RU") : null;
+	const dueDateObj = order.dueDate ? new Date(order.dueDate) : null;
+	const createdDateObj = order.createdAt ? new Date(order.createdAt) : null;
+	const formattedDue = dueDateObj && !Number.isNaN(dueDateObj.getTime())
+		? dueDateObj.toLocaleDateString("ru-RU", { timeZone: clinicTimezone })
+		: null;
+	const formattedCreated = createdDateObj && !Number.isNaN(createdDateObj.getTime())
+		? createdDateObj.toLocaleDateString("ru-RU", { timeZone: clinicTimezone })
+		: null;
 	const priceKop = order.priceKopecks ?? order.amountKopecks;
 	const priceDisplay = priceKop != null
 		? formatKopecksToRub(priceKop)

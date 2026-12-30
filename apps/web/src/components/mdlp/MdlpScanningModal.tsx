@@ -11,11 +11,8 @@ import {
 	kopecksToRubles,
 	rublesToKopecks,
 } from "@dental/shared";
-import {
-	DEFAULT_CLINIC_TIMEZONE,
-	getClinicTodayYmd,
-	isValidIanaTimeZone,
-} from "@dental/shared/time/clinicTime";
+import { getClinicTodayYmd } from "@dental/shared/time/clinicTime";
+import { useEffectiveClinicTimezone } from "../../lib/effectiveClinicTimezone.js";
 import {
 	Check,
 	Copy,
@@ -29,7 +26,6 @@ import {
 	Trash2,
 } from "lucide-react";
 import { isPlainRecord, unwrapApiEnvelope } from "../../lib/apiResponseHandler.js";
-import { useAppStore } from "../../store/appStore.js";
 import { logger } from "../../utils/logger.js";
 import { showToast } from "../GlobalToast.js";
 import { copyToClinicClipboard } from "../ui/CopyableValue.js";
@@ -95,13 +91,7 @@ export const MdlpScanningModal: React.FC<MdlpScanningModalProps> = ({
 	const inputRef = useRef<HTMLInputElement>(null);
 	const disposalIdempotencyKeyRef = useRef<string | null>(null);
 
-	const storeTz = useAppStore(
-		(s) => s.clinicProfileDraft?.timezone ?? s.dashboard?.clinicSettings?.profile?.timezone,
-	);
-	const clinicTz =
-		typeof storeTz === "string" && isValidIanaTimeZone(storeTz.trim())
-			? storeTz.trim()
-			: DEFAULT_CLINIC_TIMEZONE;
+	const clinicTz = useEffectiveClinicTimezone();
 
 	const [mode, setMode] = useState<"warehouse_acceptance" | "care_dispense" | "spoilage_disposal">(() =>
 		normalizeMode(initialMode),

@@ -1,6 +1,6 @@
 import React from "react";
 import { Send } from "lucide-react";
-import { useAppStore } from "../../../store/appStore";
+import { useEffectiveClinicTimezone } from "../../../lib/effectiveClinicTimezone";
 import { DenteEmptyState, DenteSegmented, DenteVirtualTable, type DenteVirtualColumn } from "../../ui";
 import { formatMoment } from "../deliveryReportNotice.js";
 import { channelLabels } from "./constants";
@@ -20,9 +20,7 @@ export interface DeliveryQueueListProps {
 export function DeliveryQueueList({
 	outbox, summary, statusFilter, setStatusFilter, busy, outboxAction,
 }: DeliveryQueueListProps) {
-	const clinicTimezone = useAppStore(
-		(s) => s.clinicProfileDraft?.timezone ?? s.dashboard?.clinicSettings?.profile?.timezone,
-	);
+	const clinicTimezone = useEffectiveClinicTimezone();
 	const rows = outbox ?? [];
 	const columns: readonly DenteVirtualColumn<OutboxItem>[] = [
 		{

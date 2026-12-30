@@ -21,7 +21,7 @@ import { buildSwissPrintHtml, printHtmlViaDenteEngine } from "../print/DentePrin
 import { DenteButton } from "../ui/DenteButton";
 import { DenteInput } from "../ui/DenteInput";
 import { DenteSegmented } from "../ui/DenteSegmented";
-import { useAppStore } from "../../store/appStore";
+import { useEffectiveClinicTimezone } from "../../lib/effectiveClinicTimezone";
 
 export interface CephCollageStudioPanelProps {
 	readonly patientId: string;
@@ -104,9 +104,7 @@ export const CephCollageStudioPanel: React.FC<CephCollageStudioPanelProps> = ({
 	const snaVal = toFiniteAngle(snaDeg);
 	const snbVal = toFiniteAngle(snbDeg);
 	const anbVal = toFiniteAngle(anbDeg);
-	const clinicTimezone = useAppStore(
-		(s) => s.clinicProfileDraft?.timezone ?? s.dashboard?.clinicSettings?.profile?.timezone ?? null,
-	);
+	const clinicTimezone = useEffectiveClinicTimezone();
 	const [method, setMethod] = useState<CephMethod>("steiner");
 	const [rulerMmPerPx, setRulerMmPerPx] = useState<number>(0.125);
 	const [showCalibration, setShowCalibration] = useState(false);

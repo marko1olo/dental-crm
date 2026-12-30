@@ -30,6 +30,7 @@ import { CANONICAL_TEMPLATES } from "./templateGridModules/canonicalTemplatesDat
 import { useAppLogicContext } from "../contexts/AppLogicContext";
 import { useDocumentStore } from "../store/documentStore";
 import { openOrthodonticStudioFromDocument } from "../components/documents/catalog/CatalogCard";
+import { resolveEffectiveClinicTimezone } from "../lib/effectiveClinicTimezone";
 import { isPlainRecord } from "../utils/typeGuards";
 import type { Egisz043uPayload } from "../components/egisz/egiszRemdEngine";
 import type { DocumentModalsContainerProps } from "../components/documents/tabs/modals/types";
@@ -42,22 +43,19 @@ export const _catalogComponentReference = DocumentsTemplateGridContainer;
 export function resolveDocumentsClinicTimezone(
 	clinicProfileDraft: Record<string, unknown> | null | undefined,
 	dashboard: unknown,
-): string | undefined {
-	const draftTz = clinicProfileDraft?.timezone;
-	if (typeof draftTz === "string" && draftTz.trim()) {
-		return draftTz.trim();
-	}
+): string {
+	const draftTz = typeof clinicProfileDraft?.timezone === "string" ? clinicProfileDraft.timezone : null;
+	let dashboardTz: string | null = null;
 	if (isPlainRecord(dashboard) && isPlainRecord(dashboard.clinicSettings)) {
 		const profile = dashboard.clinicSettings.profile;
-		if (
-			isPlainRecord(profile) &&
-			typeof profile.timezone === "string" &&
-			profile.timezone.trim()
-		) {
-			return profile.timezone.trim();
+		if (isPlainRecord(profile) && typeof profile.timezone === "string") {
+			dashboardTz = profile.timezone;
 		}
 	}
-	return undefined;
+	return resolveEffectiveClinicTimezone({
+		dashboardProfileTimezone: dashboardTz,
+		draftProfileTimezone: draftTz,
+	});
 }
 
 export function formatDocumentsShortDate(

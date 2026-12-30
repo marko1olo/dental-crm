@@ -1,6 +1,6 @@
 import { PEDIATRIC_MINOR_CONSENT_PRESET } from "@dental/shared";
-import { DEFAULT_CLINIC_TIMEZONE, formatInClinicTz, resolveClinicTimeZone } from "@dental/shared/time/clinicTime";
-import { useAppStore } from "../../../../store/appStore";
+import { formatInClinicTz } from "@dental/shared/time/clinicTime";
+import { useEffectiveClinicTimezone } from "../../../../lib/effectiveClinicTimezone";
 import { useDocumentStore } from "../../../../store/documentStore";
 import { usePatientStore } from "../../../../store/patientStore";
 import { readOptionalStringProp } from "../../../../utils/typeGuards";
@@ -48,9 +48,7 @@ export function useMinorConsentState(props: MinorLegalRepresentativeConsentFormP
 
 	const patientCoreDraft = usePatientStore((s) => s.patientCoreDraft);
 	const patientAdministrativeProfileDraft = usePatientStore((s) => s.patientAdministrativeProfileDraft);
-	const clinicTimezone = useAppStore(
-		(s) => s.clinicProfileDraft?.timezone ?? s.dashboard?.clinicSettings?.profile?.timezone ?? DEFAULT_CLINIC_TIMEZONE,
-	);
+	const clinicTimezone = useEffectiveClinicTimezone();
 
 	const applyPediatricPreset = () => {
 		setMinorConsentInterventionScope(PEDIATRIC_MINOR_CONSENT_PRESET.interventionScope);
@@ -74,7 +72,7 @@ export function useMinorConsentState(props: MinorLegalRepresentativeConsentFormP
 			diagnosisOrIndication: minorConsentDiagnosisOrIndication || resolveValue(props.minorConsentDiagnosisOrIndicationValue) || "Санация полости рта ребенка, профилактика и лечение кариеса",
 			risks: minorConsentRisks,
 			alternatives: minorConsentAlternatives,
-			date: minorConsentSignedAt || formatInClinicTz(new Date(), resolveClinicTimeZone(clinicTimezone), "DD.MM.YYYY"),
+			date: minorConsentSignedAt || formatInClinicTz(new Date(), clinicTimezone, "DD.MM.YYYY"),
 		});
 	};
 

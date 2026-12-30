@@ -4,10 +4,10 @@ import {
 	formatInClinicTz,
 	formatKopecksHumanRu,
 	formatShortEntityCode,
-	resolveClinicTimeZone,
 	rublesToKopecks,
 	sumKopecks,
 } from "@dental/shared";
+import { useEffectiveClinicTimezone } from "../../../../lib/effectiveClinicTimezone";
 import { extractInvoicesFromResponse, fetchInvoicesKeysetPage } from "../../../../lib/query/useInvoicesQuery";
 import { isPlainRecord } from "../../../../lib/apiResponseHandler";
 import { onClinicEvent } from "../../../../lib/clinicEventBus";
@@ -146,11 +146,7 @@ export const PatientOpenInvoicesCard: React.FC<PatientOpenInvoicesCardProps> = (
 	ctaVariant = "secondary",
 	onInvoicesLoaded,
 }) => {
-	const clinicTimezone = useAppStore((s) =>
-		resolveClinicTimeZone(
-			s.clinicProfileDraft?.timezone ?? s.dashboard?.clinicSettings?.profile?.timezone,
-		),
-	);
+	const clinicTimezone = useEffectiveClinicTimezone();
 	const [invoices, setInvoices] = useState<PatientInvoiceRow[]>(() =>
 		initialInvoices ? [...initialInvoices] : [],
 	);

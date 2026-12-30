@@ -8,14 +8,14 @@
 import { useMemo } from "react";
 import type { Patient } from "@dental/shared";
 import {
-	DEFAULT_CLINIC_TIMEZONE,
 	calculateTaxDeductionSummary,
 	formatShortEntityCode,
 	kopecksToRubles,
 	rublesToKopecks,
 } from "@dental/shared";
 import { parseStrictRublesToKopecks } from "../../../utils/strictNumberParsing";
-import { formatInClinicTz, isValidIanaTimeZone } from "@dental/shared/time/clinicTime";
+import { formatInClinicTz } from "@dental/shared/time/clinicTime";
+import { useEffectiveClinicTimezone } from "../../../lib/effectiveClinicTimezone";
 import { getCurrentClinicTaxYear } from "../ndflXml/fnsNdflXmlPresets";
 import { useAppSessionBridgeStore } from "../../../store/appSessionBridgeStore";
 import { useAppStore } from "../../../store/appStore";
@@ -156,13 +156,7 @@ export function useDocumentsStudioModel(options: UseDocumentsStudioModelOptions)
 	const storeClinicProfile = useAppStore((s) => s.clinicProfileDraft);
 	const storeDoctorName = useAppStore((s) => s.activeDoctorName);
 	const dashboardClinicSettings = useAppStore((s) => s.dashboard?.clinicSettings);
-	const clinicTimezoneRaw = useAppStore(
-		(s) => s.clinicProfileDraft?.timezone ?? s.dashboard?.clinicSettings?.profile?.timezone,
-	);
-	const resolvedClinicTz =
-		typeof clinicTimezoneRaw === "string" && clinicTimezoneRaw.trim() && isValidIanaTimeZone(clinicTimezoneRaw.trim())
-			? clinicTimezoneRaw.trim()
-			: DEFAULT_CLINIC_TIMEZONE;
+	const resolvedClinicTz = useEffectiveClinicTimezone();
 	const bridgedDoctorName = useAppSessionBridgeStore(
 		(s) => s.session?.sessionAuth?.activeStaffUser?.fullName,
 	);

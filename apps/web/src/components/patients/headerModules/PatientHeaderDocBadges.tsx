@@ -6,6 +6,7 @@ import {
 	ShieldCheck,
 } from "lucide-react";
 import React from "react";
+import { useEffectiveClinicTimezone } from "../../../lib/effectiveClinicTimezone";
 
 export interface PatientHeaderDocBadgesProps {
 	readonly contractStatus: "issued" | "draft" | "none";
@@ -62,9 +63,11 @@ export const PatientHeaderDocBadges: React.FC<PatientHeaderDocBadgesProps> = ({
 	nextAppointment,
 	diagnosisText,
 }) => {
+	const clinicTimezone = useEffectiveClinicTimezone();
 	const c = CONTRACT_CONFIG[contractStatus] || CONTRACT_CONFIG.none;
 	const s = CONSENT_CONFIG[consentStatus] || CONSENT_CONFIG.none;
-	const nextDate = nextAppointment?.startsAt ? new Date(nextAppointment.startsAt) : null;
+	const rawNextDate = nextAppointment?.startsAt ? new Date(nextAppointment.startsAt) : null;
+	const nextDate = rawNextDate && !Number.isNaN(rawNextDate.getTime()) ? rawNextDate : null;
 
 	return (
 		<>
@@ -87,12 +90,12 @@ export const PatientHeaderDocBadges: React.FC<PatientHeaderDocBadgesProps> = ({
 			{nextDate && (
 				<span
 					className="px-1.5 py-0.5 rounded-md bg-[var(--teal-soft)] text-[var(--primary-text)] border border-[var(--teal)]/30 text-[10px] font-bold inline-flex items-center gap-1 shrink-0"
-					title={`Следующий приём: ${nextDate.toLocaleString("ru-RU", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })}`}
+					title={`Следующий приём: ${nextDate.toLocaleString("ru-RU", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", timeZone: clinicTimezone })}`}
 					data-testid="header-next-appointment-badge"
 				>
 					<Clock size={10} className="shrink-0" />
 					<span className="truncate max-w-[170px] sm:max-w-[240px]">
-						Приём: {nextDate.toLocaleDateString("ru-RU", { day: "numeric", month: "short" })} {nextDate.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" })}
+						Приём: {nextDate.toLocaleDateString("ru-RU", { day: "numeric", month: "short", timeZone: clinicTimezone })} {nextDate.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit", timeZone: clinicTimezone })}
 					</span>
 				</span>
 			)}

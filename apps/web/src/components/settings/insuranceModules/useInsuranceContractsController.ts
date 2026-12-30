@@ -5,10 +5,10 @@
  * Handles data fetching, payload validation, modal form state, registry export, and mutations.
  */
 
-import { formatDateKeyInTimeZone, resolveValidIanaTimeZone } from "@dental/shared";
+import { formatDateKeyInTimeZone } from "@dental/shared";
 import { useCallback, useEffect, useState } from "react";
 import { useWorkspaceProfile } from "../../../hooks/useWorkspaceProfile";
-import { useAppStore } from "../../../store/appStore";
+import { useEffectiveClinicTimezone } from "../../../lib/effectiveClinicTimezone";
 import { HttpResponseError, isPlainRecord } from "../../../lib/apiResponseHandler";
 import { actionFailureToast } from "../../../lib/panelStateText";
 import {
@@ -35,9 +35,7 @@ import {
 
 export function useInsuranceContractsController() {
 	const flags = useWorkspaceProfile();
-	const clinicTimezoneRaw = useAppStore(
-		(s) => s.clinicProfileDraft?.timezone ?? s.dashboard?.clinicSettings?.profile?.timezone,
-	);
+	const clinicTimezone = useEffectiveClinicTimezone();
 	const insuranceEnabled = flags.hasInsuranceCoPay;
 
 	const [contracts, setContracts] = useState<InsuranceContract[]>([]);
@@ -139,13 +137,7 @@ export function useInsuranceContractsController() {
 		async (format: "xml" | "csv") => {
 			try {
 				const { blob } = await downloadInsuranceRegistryBlobApi(format);
-				const registryDateYmd = formatDateKeyInTimeZone(
-					new Date(),
-					resolveValidIanaTimeZone(
-						typeof clinicTimezoneRaw === "string" ? clinicTimezoneRaw : undefined,
-						"Europe/Moscow",
-					),
-				);
+				const registryDateYmd = formatDateKeyInTimeZone(new Date(), clinicTimezone);
 				await triggerBrowserBlobDownload(
 					blob,
 					`dms-registry-${registryDateYmd}.${format}`,
@@ -159,7 +151,7 @@ export function useInsuranceContractsController() {
 				showToast("Ошибка при выгрузке реестра счетов ДМС", "error");
 			}
 		},
-		[],
+		[clinicTimezone],
 	);
 
 	useEffect(() => {

@@ -45,7 +45,7 @@ import type {
 	TaxDeductionSubmissionRecord,
 } from "../medlegalSchemas";
 import type { StudioPatientOption } from "./MedLegalClaimsAndVaultTab";
-import { useAppStore } from "../../../store/appStore";
+import { useEffectiveClinicTimezone } from "../../../lib/effectiveClinicTimezone";
 import {
 	resolveClinicCalendarYear,
 	validateTaxCorrectionAmounts,
@@ -69,10 +69,7 @@ export const MedLegalTaxAndGatewaysTab: React.FC<MedLegalTaxAndGatewaysTabProps>
 	const [error, setError] = useState<string | null>(null);
 
 	// Tax deduction state
-	const storeClinicTimezone = useAppStore(
-		(s) => s.clinicProfileDraft?.timezone ?? s.dashboard?.clinicSettings?.profile?.timezone ?? null,
-	);
-	const clinicTimezone = explicitClinicTimezone ?? storeClinicTimezone;
+	const clinicTimezone = useEffectiveClinicTimezone(explicitClinicTimezone);
 	const currentYear = resolveClinicCalendarYear(new Date(), clinicTimezone);
 	const [taxYear, setTaxYear] = useState(String(currentYear));
 	const [selectedPatientId, setSelectedPatientId] = useState(
