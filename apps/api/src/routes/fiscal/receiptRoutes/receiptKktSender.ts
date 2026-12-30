@@ -133,10 +133,10 @@ export async function checkExistingIdempotentReceipt(
 				: null,
 			ofdVerificationUrl: isZeroAct
 				? ""
-				: (readOptionalString(storedPayload["ofdVerificationUrl"]) ?? null),
+				: (readOptionalString(storedPayload["ofdVerificationUrl"]) ?? ""),
 			qrString: isZeroAct ? null : (readOptionalString(storedPayload["qrString"]) ?? null),
 			compiledReceipt: storedPayload,
-			hardwareWarning: existingRow.lastError,
+			hardwareWarning: existingRow.lastError ?? null,
 		};
 
 		if (isZeroAct) {
@@ -282,13 +282,18 @@ export async function finalizeKktPrintAndBuffer(
 		});
 	}
 
+	const effectiveOfdVerificationUrl = printResult.ofdVerificationUrl ?? "";
+	const effectiveLastError = isOffline
+		? printResult.errorMessage || "KKT hardware offline or out of paper"
+		: null;
+
 	const payloadToStore: Record<string, unknown> = {
 		...compiled,
 		clientMutationId: data.clientMutationId ?? null,
 		fnSerial: printResult.fnSerial,
 		fiscalDocumentNumber: printResult.fiscalDocumentNumber,
 		fiscalSign: printResult.fiscalSign,
-		ofdVerificationUrl: printResult.ofdVerificationUrl,
+		ofdVerificationUrl: effectiveOfdVerificationUrl,
 		qrString: effectiveQrString,
 		receiptIssuedAt: printResult.receiptIssuedAt,
 	};
@@ -299,9 +304,7 @@ export async function finalizeKktPrintAndBuffer(
 			paymentId: paymentId ?? undefined,
 			status: resolveFiscalQueueStatus(printResult.status),
 			payloadJson: payloadToStore,
-			lastError: isOffline
-				? printResult.errorMessage || "KKT hardware offline or out of paper"
-				: null,
+			lastError: effectiveLastError,
 			retryCount: isOffline ? 1 : 0,
 			printedAt: isOffline ? null : now,
 			updatedAt: now,
@@ -328,9 +331,9 @@ export async function finalizeKktPrintAndBuffer(
 		fiscalDocumentNumber: printResult.fiscalDocumentNumber,
 		fiscalSign: printResult.fiscalSign,
 		receiptIssuedAt: printResult.receiptIssuedAt,
-		ofdVerificationUrl: printResult.ofdVerificationUrl,
+		ofdVerificationUrl: effectiveOfdVerificationUrl,
 		qrString: effectiveQrString,
 		compiledReceipt: compiled,
-		hardwareWarning: isOffline ? printResult.errorMessage : null,
+		hardwareWarning: effectiveLastError,
 	};
 }

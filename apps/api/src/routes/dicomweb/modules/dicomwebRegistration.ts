@@ -57,7 +57,7 @@ function createDicomReadCheck(protectedArea: string) {
 					reply.code(503).send({
 						error: "ClinicalReadSecretMissing",
 						message:
-							"На сервере не задан секрет администратора клиники для просмотра защищенных данных.",
+							"Просмотр снимков временно недоступен: требуется личный вход сотрудника с клинической ролью. Войдите в кабинет врача и повторите попытку.",
 						protectedArea,
 					});
 					return false;
@@ -65,7 +65,7 @@ function createDicomReadCheck(protectedArea: string) {
 				reply.code(403).send({
 					error: "ClinicalReadSecretRequired",
 					message:
-						"Нужен действующий секрет администратора клиники для просмотра защищенных данных.",
+						"Для просмотра снимков нужен личный вход сотрудника с клинической ролью. Войдите под учётной записью врача или главного врача.",
 					protectedArea,
 				});
 				return false;
@@ -82,7 +82,7 @@ function createDicomReadCheck(protectedArea: string) {
 				permission: "clinical.dicom.read",
 				role: principal.role,
 				message:
-					"Доступ к КТ / DICOM исследованиям разрешен только клиническому персоналу.",
+					"Доступ к снимкам и КЛКТ открыт только клиническому персоналу.",
 			});
 			return false;
 		}

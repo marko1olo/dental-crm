@@ -273,6 +273,7 @@ export function registerCreateCertificateRoute(app: FastifyInstance) {
 								notes: data.notes || null,
 								updatedAt: new Date(),
 							},
+							setWhere: eq(warrantyCertificates.patientId, data.patientId),
 						})
 						.returning();
 

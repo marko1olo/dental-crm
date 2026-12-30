@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, asc, eq, inArray } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { defineStreamRoute, defineTenantMutation, defineTenantQuery } from "../../core/routeFactories.js";
@@ -32,6 +32,7 @@ import {
 import { dispatchPackageToVimis } from "./egiszVimisSender.js";
 import { checkEgiszBlankPermissionsAndOptOut } from "../../services/egisz/egiszOptOutPolicy.js";
 import { checkDoctorVisitOwnershipInTx, MEDLEGAL_PERMISSIONS } from "../medlegal/medlegalRbac.js";
+import { evaluateClinicalAccess } from "../../security/medicalSecrecyWarden.js";
 
 function normalizeBlankLabel(code: string, title: string): { formCode: string; fieldName: string } {
 	if (code.includes("043") || title.includes("043") || title.toLowerCase().includes("медицинская карта")) {
@@ -111,6 +112,163 @@ async function resolveEgiszDoctorIdInTx(
 		return params.principal.userId;
 	}
 	return null;
+}
+
+function readStringSpecialties(raw: unknown): string[] | null {
+	return Array.isArray(raw)
+		? raw.filter((item): item is string => typeof item === "string")
+		: null;
+}
+
+const BLANK_PERMISSION_DOCTOR_ROLES = ["head_doctor", "chief_doctor", "doctor", "owner"] as const;
+
+const BLANK_PERMISSION_DOCTOR_ROLE_PRIORITY: Readonly<Record<string, number>> = {
+	head_doctor: 0,
+	chief_doctor: 0,
+	doctor: 1,
+	owner: 2,
+};
+
+/**
+ * Resolves a deterministic active clinical doctor for seeding clinic-wide
+ * EGISZ blank permissions. Rejects inactive, non-medical, and non-doctor staff
+ * instead of selecting an arbitrary `users LIMIT 1` row.
+ */
+async function resolveDefaultBlankPermissionsDoctorIdInTx(
+	tx: TenantDb,
+	organizationId: string,
+	principal:
+		| {
+				readonly userId?: string | null | undefined;
+				readonly isMedicalWorker?: boolean | undefined;
+		  }
+		| null
+		| undefined,
+): Promise<string | null> {
+	if (principal?.userId && isValidUuid(principal.userId)) {
+		const [actor] = await tx
+			.select({
+				id: schema.users.id,
+				role: schema.users.role,
+				isActive: schema.users.isActive,
+				isMedicalWorker: schema.users.isMedicalWorker,
+				canSignMedicalRecords: schema.users.canSignMedicalRecords,
+				specialties: schema.users.specialties,
+			})
+			.from(schema.users)
+			.where(
+				and(
+					eq(schema.users.id, principal.userId),
+					eq(schema.users.organizationId, organizationId),
+				),
+			)
+			.limit(1);
+		if (
+			actor &&
+			actor.isActive &&
+			actor.isMedicalWorker === true &&
+			Object.prototype.hasOwnProperty.call(BLANK_PERMISSION_DOCTOR_ROLE_PRIORITY, actor.role) &&
+			evaluateClinicalAccess(actor.role, {
+				canSignMedicalRecords: actor.canSignMedicalRecords,
+				specialties: readStringSpecialties(actor.specialties),
+				isMedicalWorker: actor.isMedicalWorker,
+			}).hasClinicalAccess
+		) {
+			return actor.id;
+		}
+	}
+
+	const candidates = await tx
+		.select({
+			id: schema.users.id,
+			role: schema.users.role,
+			isMedicalWorker: schema.users.isMedicalWorker,
+			canSignMedicalRecords: schema.users.canSignMedicalRecords,
+			specialties: schema.users.specialties,
+			createdAt: schema.users.createdAt,
+		})
+		.from(schema.users)
+		.where(
+			and(
+				eq(schema.users.organizationId, organizationId),
+				eq(schema.users.isActive, true),
+				eq(schema.users.isMedicalWorker, true),
+				inArray(schema.users.role, [...BLANK_PERMISSION_DOCTOR_ROLES]),
+			),
+		)
+		.orderBy(asc(schema.users.createdAt), asc(schema.users.id))
+		.limit(50);
+
+	const eligible = candidates
+		.filter((u) => {
+			if (!Object.prototype.hasOwnProperty.call(BLANK_PERMISSION_DOCTOR_ROLE_PRIORITY, u.role)) {
+				return false;
+			}
+			return evaluateClinicalAccess(u.role, {
+				canSignMedicalRecords: u.canSignMedicalRecords,
+				specialties: readStringSpecialties(u.specialties),
+				isMedicalWorker: u.isMedicalWorker,
+			}).hasClinicalAccess;
+		})
+		.sort((a, b) => {
+			const prioA = BLANK_PERMISSION_DOCTOR_ROLE_PRIORITY[a.role] ?? 99;
+			const prioB = BLANK_PERMISSION_DOCTOR_ROLE_PRIORITY[b.role] ?? 99;
+			if (prioA !== prioB) return prioA - prioB;
+			const timeDiff = a.createdAt.getTime() - b.createdAt.getTime();
+			if (timeDiff !== 0) return timeDiff;
+			return a.id.localeCompare(b.id);
+		});
+
+	return eligible[0]?.id ?? null;
+}
+
+/**
+ * Resolves clinic address and phone for a visit: prefers the branch clinic linked
+ * to `appointment.chairId -> chairs.clinicId`, and falls back deterministically
+ * to the earliest clinic in the organization.
+ */
+export async function resolveVisitClinicContactInTx(
+	tx: TenantDb,
+	organizationId: string,
+	appointmentId: string | null | undefined,
+): Promise<{ address: string | null; phone: string | null } | undefined> {
+	if (appointmentId) {
+		const [branchClinic] = await tx
+			.select({ address: schema.clinics.address, phone: schema.clinics.phone })
+			.from(schema.appointments)
+			.innerJoin(
+				schema.chairs,
+				and(
+					eq(schema.chairs.id, schema.appointments.chairId),
+					eq(schema.chairs.organizationId, organizationId),
+				),
+			)
+			.innerJoin(
+				schema.clinics,
+				and(
+					eq(schema.clinics.id, schema.chairs.clinicId),
+					eq(schema.clinics.organizationId, organizationId),
+				),
+			)
+			.where(
+				and(
+					eq(schema.appointments.id, appointmentId),
+					eq(schema.appointments.organizationId, organizationId),
+				),
+			)
+			.limit(1);
+		if (branchClinic) {
+			return branchClinic;
+		}
+	}
+
+	const [primaryClinic] = await tx
+		.select({ address: schema.clinics.address, phone: schema.clinics.phone })
+		.from(schema.clinics)
+		.where(eq(schema.clinics.organizationId, organizationId))
+		.orderBy(asc(schema.clinics.createdAt), asc(schema.clinics.id))
+		.limit(1);
+	return primaryClinic;
 }
 
 const EGISZ_AUTH_OPTIONS = {
@@ -203,12 +361,13 @@ export async function registerEgiszModularRoutes(app: FastifyInstance) {
 		path: "/api/integrations/egisz-blank-permissions",
 		permission: MEDLEGAL_PERMISSIONS.egiszSettingsRead,
 		authOptions: EGISZ_AUTH_OPTIONS,
-		handler: async ({ organizationId, runReadTx, runWriteTx, reply }) => {
+		handler: async ({ principal, organizationId, runReadTx, runWriteTx, reply }) => {
 			let rows = await runReadTx((tx) =>
 				tx
 					.select()
 					.from(schema.egiszBlankPermissions)
-					.where(eq(schema.egiszBlankPermissions.organizationId, organizationId)),
+					.where(eq(schema.egiszBlankPermissions.organizationId, organizationId))
+					.orderBy(asc(schema.egiszBlankPermissions.createdAt), asc(schema.egiszBlankPermissions.id)),
 			);
 
 			if (rows.length === 0) {
@@ -216,7 +375,8 @@ export async function registerEgiszModularRoutes(app: FastifyInstance) {
 					const existing = await tx
 						.select()
 						.from(schema.egiszBlankPermissions)
-						.where(eq(schema.egiszBlankPermissions.organizationId, organizationId));
+						.where(eq(schema.egiszBlankPermissions.organizationId, organizationId))
+						.orderBy(asc(schema.egiszBlankPermissions.createdAt), asc(schema.egiszBlankPermissions.id));
 					if (existing.length > 0) return existing;
 
 					const [org] = await tx
@@ -226,13 +386,11 @@ export async function registerEgiszModularRoutes(app: FastifyInstance) {
 						.limit(1);
 
 					if (org) {
-						const [doc] = await tx
-							.select({ id: schema.users.id })
-							.from(schema.users)
-							.where(eq(schema.users.organizationId, organizationId))
-							.limit(1);
-
-						const doctorId = doc?.id;
+						const doctorId = await resolveDefaultBlankPermissionsDoctorIdInTx(
+							tx,
+							organizationId,
+							principal,
+						);
 						if (doctorId) {
 							const defaults = [
 								{ organizationId, doctorId, blankCode: "Медицинская карта приёма", blankTitle: "Анамнез, дневник приёма и зубная формула", isAllowed: true, patientOptOutRespect: true },
@@ -250,7 +408,8 @@ export async function registerEgiszModularRoutes(app: FastifyInstance) {
 							return tx
 								.select()
 								.from(schema.egiszBlankPermissions)
-								.where(eq(schema.egiszBlankPermissions.organizationId, organizationId));
+								.where(eq(schema.egiszBlankPermissions.organizationId, organizationId))
+								.orderBy(asc(schema.egiszBlankPermissions.createdAt), asc(schema.egiszBlankPermissions.id));
 						}
 					}
 					return existing;
@@ -463,9 +622,9 @@ export async function registerEgiszModularRoutes(app: FastifyInstance) {
 				}
 
 				const n3Res = body.pkg ? null : await resolveN3HealthConfig(organizationId, tx);
-				const [clinicRow] = body.pkg
-					? [undefined]
-					: await tx.select({ address: schema.clinics.address, phone: schema.clinics.phone }).from(schema.clinics).where(eq(schema.clinics.organizationId, organizationId)).limit(1);
+				const clinicRow = body.pkg
+					? undefined
+					: await resolveVisitClinicContactInTx(tx, organizationId, row.visit.appointmentId);
 
 				return { kind: "ok" as const, row, diaryRow, doctorRes, doctorId, n3Res, clinicRow };
 			});
