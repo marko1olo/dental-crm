@@ -94,10 +94,7 @@ export function loadLocalImagingViewerDraft(
 		};
 	} catch (error) {
 		showToast(
-			actionFailureToast(
-				"Ошибка выполнения операции",
-				getErrorStatus(error),
-			),
+			"Не удалось прочитать локальный черновик просмотрщика снимков. Снимок откроется с последними сохранёнными данными.",
 			"error",
 		);
 		logger.warn("Failed to load local imaging viewer draft", error);
@@ -246,10 +243,7 @@ export function loadLocalDicomWorkbenchDraftFromLocalStorage(
 		return parsed;
 	} catch (error) {
 		showToast(
-			actionFailureToast(
-				"Ошибка выполнения операции",
-				getErrorStatus(error),
-			),
+			"Не удалось прочитать локальный черновик рабочей папки снимков. Откройте папку заново при необходимости.",
 			"error",
 		);
 		logger.warn(
@@ -339,10 +333,7 @@ export function loadLocalMprWorkbenchDraftFromLocalStorage(
 			: null;
 	} catch (error) {
 		showToast(
-			actionFailureToast(
-				"Ошибка выполнения операции",
-				getErrorStatus(error),
-			),
+			"Не удалось прочитать локальный черновик реконструкции КЛКТ. Параметры откроются по умолчанию.",
 			"error",
 		);
 		logger.warn(error);

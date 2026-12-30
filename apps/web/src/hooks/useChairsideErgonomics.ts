@@ -9,9 +9,6 @@
  */
 
 import { useEffect, useState, useCallback, useRef } from "react";
-import { generateUuidV7 } from "@dental/shared";
-import { denteClinicalMutationHeaders } from "../lib/denteRequestHeaders.js";
-import { logger } from "../utils/logger.js";
 import {
 	setupClipboardImagePaste,
 	setupHardwareBarcodeSniffer,
@@ -39,6 +36,16 @@ export interface UseChairsideErgonomicsReturn {
 	readonly togglePrivacyShield: (force?: boolean) => void;
 	readonly attachPastedImageToVisit: () => void;
 	readonly copyPastedImageDataUrl: () => Promise<boolean>;
+}
+
+export function notifyMdlpDataMatrixBatchHint(rawBarcode: string): boolean {
+	if (!rawBarcode.trim()) return false;
+	showToast(
+		"Код маркировки считан. Чтобы списать упаковки партией, откройте «Склад → Списание маркированных препаратов».",
+		"info",
+		5000,
+	);
+	return true;
 }
 
 export function useChairsideErgonomics(): UseChairsideErgonomicsReturn {
@@ -112,11 +119,10 @@ export function useChairsideErgonomics(): UseChairsideErgonomicsReturn {
 
 		const handleScannedDetail = (detail: ScannedBarcodeDetail) => {
 			setLastScannedBarcode(detail);
-			// Mandate 8e, 8n, 8v: Chairside doctor isolation.
-			// DataMatrix medication codes must be 100% invisible to the doctor at chairside.
-			// They route automatically in the background to the senior nurse disposal queue without popups.
+			// Mandate 8e, 8n, 8v: Chairside doctor isolation — never open a blocking popup
+			// or call removed /api/mdlp/queue* routes; point staff to batch back-office marking.
 			if (detail.type === "datamatrix") {
-				emitClinicEvent("mdlp:background-disposal-queued", detail);
+				notifyMdlpDataMatrixBatchHint(detail.raw);
 				return;
 			}
 			setIsBarcodeToastOpen(true);
@@ -172,33 +178,6 @@ export function useChairsideErgonomics(): UseChairsideErgonomicsReturn {
 			}
 		});
 
-		// Mandate 8v: Silent background disposal queueing for MDLP DataMatrix scans
-		const unsubMdlp = onClinicEvent("mdlp:background-disposal-queued", (detail) => {
-			const rawBarcode =
-				detail && typeof detail === "object" && "raw" in detail && typeof detail.raw === "string"
-					? detail.raw
-					: undefined;
-			if (!rawBarcode || !rawBarcode.trim()) return;
-
-			void (async () => {
-				try {
-					const res = await fetch("/api/mdlp/queue/add", {
-						method: "POST",
-						headers: denteClinicalMutationHeaders({
-							"Content-Type": "application/json",
-							"Idempotency-Key": generateUuidV7(),
-						}),
-						body: JSON.stringify({ rawBarcode: rawBarcode.trim() }),
-					});
-					if (!res.ok) {
-						logger.warn("[Chairside] Background MDLP queueing returned HTTP", res.status);
-					}
-				} catch (err: unknown) {
-					logger.warn("[Chairside] Background MDLP queueing failed:", err);
-				}
-			})();
-		});
-
 		return () => {
 			cleanupPaste();
 			cleanupBarcode();
@@ -206,7 +185,6 @@ export function useChairsideErgonomics(): UseChairsideErgonomicsReturn {
 			unsubPaste();
 			unsubBarcode();
 			unsubPrivacy();
-			unsubMdlp();
 			if (pasteToastTimerRef.current) clearTimeout(pasteToastTimerRef.current);
 			if (barcodeToastTimerRef.current) clearTimeout(barcodeToastTimerRef.current);
 			if (privacyToastTimerRef.current) clearTimeout(privacyToastTimerRef.current);

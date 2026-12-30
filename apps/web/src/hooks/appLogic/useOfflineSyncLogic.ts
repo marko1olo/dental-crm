@@ -361,10 +361,7 @@ export function useOfflineSyncLogic({
 			} catch (continuityError) {
 				if (!options.silent) {
 					showToast(
-						actionFailureToast(
-							"Ошибка выполнения операции",
-							getErrorStatus(continuityError),
-						),
+						"Не удалось проверить сохранность данных в браузере. Локальные черновики не изменились — попробуйте обновить страницу.",
 						"error",
 					);
 					setError(
@@ -443,10 +440,7 @@ export function useOfflineSyncLogic({
 			}
 		} catch (storageError) {
 			showToast(
-				actionFailureToast(
-					"Ошибка выполнения операции",
-					getErrorStatus(storageError),
-				),
+				"Не удалось закрепить постоянное хранилище в браузере. Черновики продолжают работать локально — повторите позже или освободите место на устройстве.",
 				"error",
 			);
 			setError(

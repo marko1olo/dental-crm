@@ -213,7 +213,7 @@ export function PriceImportModal({
 								rows={4}
 								value={scannerText}
 								onChange={(e) => setScannerText(e.target.value)}
-								placeholder="Вставьте сюда строки прейскуранта клиники (например: 'Пломба световая 4500' или 'Удаление зуба сложное 6000')..."
+								placeholder="Например: «Пломба световая 4500» или «Удаление зуба сложное 6000»"
 								className="font-mono text-xs placeholder:font-sans"
 							/>
 							<div className="flex items-center justify-end gap-2">

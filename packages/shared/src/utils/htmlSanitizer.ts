@@ -174,26 +174,35 @@ export function isDangerousPrintUri(rawValue: string): boolean {
 	return false;
 }
 
+export interface SanitizePrintImageUrlOptions {
+	readonly allowBlob?: boolean | undefined;
+}
+
 /**
  * Validates an image URL for printable HTML documents, reports, and previews.
  * Allows raster base64/base64url `data:image/*`, `https://`, `http://`, single-slash
- * relative paths (rejecting protocol-relative `//`), and safe `blob:` URLs.
- * Rejects control characters, whitespace, quotes, angle brackets, backslashes,
- * HTML-entity-obfuscated schemes, `javascript:`, `vbscript:`, `data:image/svg+xml`,
- * and `data:text/html`. Returns the validated unescaped URL (or `null`); callers
- * MUST wrap it with `escapeHtml(...)` when interpolating into HTML attributes.
+ * relative paths (rejecting protocol-relative `//`), and (unless `allowBlob: false`)
+ * safe `blob:` URLs. Rejects control characters, whitespace, quotes, angle brackets,
+ * backslashes, HTML-entity-obfuscated schemes, `javascript:`, `vbscript:`,
+ * `data:image/svg+xml`, and `data:text/html`. Returns the validated unescaped URL
+ * (or `null`); callers MUST wrap it with `escapeHtml(...)` when interpolating into
+ * HTML attributes.
  */
-export function sanitizePrintImageUrl(rawUrl: string | null | undefined): string | null {
+export function sanitizePrintImageUrl(
+	rawUrl: string | null | undefined,
+	options?: SanitizePrintImageUrlOptions,
+): string | null {
 	if (typeof rawUrl !== "string") return null;
 	const trimmed = rawUrl.trim();
 	if (!trimmed || /[\x00-\x20\x7F"'<>\\]/.test(trimmed) || isDangerousPrintUri(trimmed)) {
 		return null;
 	}
+	const allowBlob = options?.allowBlob !== false;
 	if (
 		SAFE_RASTER_DATA_URI_RE.test(trimmed) ||
 		SAFE_HTTP_IMAGE_URL_RE.test(trimmed) ||
 		SAFE_RELATIVE_IMAGE_URL_RE.test(trimmed) ||
-		SAFE_BLOB_IMAGE_URL_RE.test(trimmed)
+		(allowBlob && SAFE_BLOB_IMAGE_URL_RE.test(trimmed))
 	) {
 		return trimmed;
 	}

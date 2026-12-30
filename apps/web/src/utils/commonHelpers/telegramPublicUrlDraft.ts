@@ -10,8 +10,6 @@
 
 import { isValidUuid } from "@dental/shared";
 import { showToast } from "../../components/GlobalToast";
-import { actionFailureToast } from "../../lib/panelStateText";
-import { getErrorStatus } from "../../lib/apiResponseHandler";
 import { isBrowserMigrationScanAbortError } from "../browserScanUtils";
 import {
 	telegramPublicUrlSensitivePathSegments,
@@ -45,14 +43,11 @@ export function normalizeTelegramPublicHttpsUrlDraft(
 			try {
 				return decodeURIComponent(segment).trim().toLowerCase();
 			} catch (scanError) {
+				if (isBrowserMigrationScanAbortError(scanError)) throw scanError;
 				showToast(
-					actionFailureToast(
-						"Ошибка выполнения операции",
-						getErrorStatus(scanError),
-					),
+					"Не удалось разобрать ссылку для Telegram: в пути есть некорректные символы. Исправьте адрес и повторите.",
 					"error",
 				);
-				if (isBrowserMigrationScanAbortError(scanError)) throw scanError;
 				throw new Error(`${fieldLabel}: исправьте кодировку пути в ссылке.`);
 			}
 		})

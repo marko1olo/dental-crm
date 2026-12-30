@@ -378,7 +378,7 @@ export function useMaxSettings() {
 		} catch (err) {
 			showToast(
 				actionFailureToast(
-					"Ошибка выполнения операции",
+					"Настройки MAX не загружены",
 					extractHttpStatus(err),
 				),
 				"error",
@@ -478,7 +478,7 @@ export function useMaxSettings() {
 		} catch (err) {
 			showToast(
 				actionFailureToast(
-					"Ошибка выполнения операции",
+					"Настройки MAX не сохранены",
 					extractHttpStatus(err),
 				),
 				"error",

@@ -303,7 +303,7 @@ export async function applyWorkspacePreset(
 	} catch (error) {
 		showToast(
 			actionFailureToast(
-				"Ошибка выполнения операции",
+				"Пресет рабочего места не сохранён на сервере — взят локальный набор",
 				getErrorStatus(error),
 			),
 			"error",

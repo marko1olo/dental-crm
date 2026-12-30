@@ -170,7 +170,6 @@ export interface ClinicEventMap {
 
 	readonly "inventory:reload": ClinicEventDetail;
 	readonly "inventory:updated": ClinicEventDetail;
-	readonly "mdlp:background-disposal-queued": ClinicEventDetail;
 
 	readonly "radiology:xray-updated": ClinicEventDetail;
 	readonly "radiology:rvg-scan-saved": ClinicEventDetail;

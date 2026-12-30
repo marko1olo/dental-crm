@@ -1,6 +1,6 @@
 import { isValidSnils } from "./snils.js";
 import { validateRussianInn } from "../finance/taxDeduction.js";
-import { isDangerousPrintUri } from "./htmlSanitizer.js";
+import { sanitizePrintImageUrl } from "./htmlSanitizer.js";
 
 export function splitLine(line: string, delimiter: string) {
 	const values: string[] = [];
@@ -72,29 +72,19 @@ export {
 	sanitizePrintHtml,
 	sanitizePrintImageUrl,
 	sanitizeSignatureSvg,
+	type SanitizePrintImageUrlOptions,
 } from "./htmlSanitizer.js";
 
 /**
  * Валидация и HTML-атрибутное экранирование логотипа клиники для <img>.
- * Переиспользует `isDangerousPrintUri` (блокирует `javascript:`, `vbscript:`,
- * `data:text/html`, `data:image/svg+xml`, HTML-сущности и управляющие символы)
- * и отклоняет кавычки/пробелы/угловые скобки/protocol-relative `//`.
+ * Делегирует проверку `sanitizePrintImageUrl(..., { allowBlob: false })`
+ * (блокирует `blob:`, `javascript:`, `vbscript:`, `data:text/html`,
+ * `data:image/svg+xml`, HTML-сущности, управляющие символы, кавычки, пробелы,
+ * угловые скобки, `\` и protocol-relative `//`) и экранирует результат через `escapeHtml`.
  */
 export function sanitizeClinicLogoUrl(rawUrl: string | null | undefined): string {
-	if (rawUrl === null || rawUrl === undefined) return "";
-	const trimmed = String(rawUrl).trim();
-	if (!trimmed || /[\s"'<>\\]/.test(trimmed)) return "";
-	if (isDangerousPrintUri(trimmed)) return "";
-	if (/^data:image\/(?:png|jpe?g|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(trimmed)) {
-		return escapeHtml(trimmed);
-	}
-	if (/^https?:\/\/[^\s"'<>\\]+$/i.test(trimmed)) {
-		return escapeHtml(trimmed);
-	}
-	if (/^\/(?!\/)[^\s"'<>\\]*$/.test(trimmed)) {
-		return escapeHtml(trimmed);
-	}
-	return "";
+	const safe = sanitizePrintImageUrl(rawUrl, { allowBlob: false });
+	return safe ? escapeHtml(safe) : "";
 }
 
 /**

@@ -1,6 +1,5 @@
 import type { DicomWorkstationClientFacts } from "@dental/shared";
 import { showToast } from "../../components/GlobalToast";
-import { actionFailureToast } from "../../lib/panelStateText";
 import {
 	safeLocalStorageGetItem,
 	safeLocalStorageRemoveItem,
@@ -107,12 +106,8 @@ export function saveBrowserPickedImagingFolderPreview(
 			JSON.stringify(preview),
 		);
 	} catch (error: unknown) {
-		const rawStatus = typeof error === "object" && error !== null ? Reflect.get(error, "status") : null;
 		showToast(
-			actionFailureToast(
-				"Ошибка выполнения операции",
-				typeof rawStatus === "number" ? rawStatus : null,
-			),
+			"Не удалось сохранить сводку выбранной папки снимков в браузере. Сами файлы не затронуты — освободите место или повторите выбор.",
 			"error",
 		);
 		logger.error("Failed to save browser picked imaging folder preview", error);
@@ -195,16 +190,12 @@ export function loadBrowserPickedImagingFolderPreview(
 			warnings: parsed.warnings,
 		};
 	} catch (error: unknown) {
-		const rawStatus = typeof error === "object" && error !== null ? Reflect.get(error, "status") : null;
 		showToast(
-			actionFailureToast(
-				"Ошибка выполнения операции",
-				typeof rawStatus === "number" ? rawStatus : null,
-			),
+			"Не удалось прочитать сохранённую сводку папки снимков в браузере. Выберите папку заново.",
 			"error",
 		);
 		logger.error(
-			"Failed to remove browser picked imaging folder preview",
+			"Failed to load browser picked imaging folder preview",
 			error,
 		);
 		return null;

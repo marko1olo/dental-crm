@@ -10,7 +10,6 @@ import {
 	getRutokenCertificates,
 	signDataWithRutoken,
 } from "../utils/rutoken";
-import { actionFailureToast } from "./panelStateText";
 
 export interface CertificateInfo {
 	thumbprint: string; // For rutoken, this will be the cert id
@@ -22,12 +21,6 @@ export interface CertificateInfo {
 	deviceId?: number; // Only for Rutoken
 	serialNumber?: string | undefined;
 	algorithmOid?: string | undefined;
-}
-
-function extractHttpStatus(err: unknown): number | null {
-	return typeof err === "object" && err !== null && "status" in err && typeof err.status === "number"
-		? err.status
-		: null;
 }
 
 export class DigitalSignatureService {
@@ -102,10 +95,7 @@ export class DigitalSignatureService {
 				);
 			} catch (error) {
 				showToast(
-					actionFailureToast(
-						"Ошибка выполнения операции",
-						extractHttpStatus(error),
-					),
+					"Не удалось получить сертификаты электронной подписи. Проверьте, что плагин подписи запущен, и повторите.",
 					"error",
 				);
 				logger.error("Failed to fetch CryptoPro certificates:", error);
@@ -129,10 +119,7 @@ export class DigitalSignatureService {
 				);
 			} catch (error) {
 				showToast(
-					actionFailureToast(
-						"Ошибка выполнения операции",
-						extractHttpStatus(error),
-					),
+					"Не удалось получить сертификаты с носителя токена. Проверьте, что носитель подключён, и повторите.",
 					"error",
 				);
 				logger.error("Failed to fetch Rutoken certificates:", error);

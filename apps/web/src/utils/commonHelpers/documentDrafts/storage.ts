@@ -1,6 +1,4 @@
 import { showToast } from "../../../components/GlobalToast";
-import { actionFailureToast } from "../../../lib/panelStateText";
-import { getErrorStatus } from "../../../lib/apiResponseHandler";
 import { safeLocalStorageSetItem } from "../../../lib/safeLocalStorage";
 import { normalizedLocalOrganizationId } from "../../AuthOnboardingHelpers";
 import {
@@ -82,10 +80,7 @@ export function saveMedicalRecordExtractDocumentDraft(
 		);
 	} catch (error) {
 		showToast(
-			actionFailureToast(
-				"Ошибка выполнения операции",
-				getErrorStatus(error),
-			),
+			"Не удалось сохранить локальный черновик выписки в браузере. Данные приёма на сервере не затронуты — освободите место или повторите.",
 			"error",
 		);
 		logger.error("Failed to save medical record extract document draft", error);

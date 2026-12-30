@@ -118,6 +118,7 @@ export {
 	sanitizePrintCssText,
 	sanitizePrintHtml,
 	sanitizePrintImageUrl,
+	type SanitizePrintImageUrlOptions,
 	sanitizeSignatureSvg,
 	sanitizeClinicLogoUrl,
 	sanitizeImageDataUrl,

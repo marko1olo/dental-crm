@@ -276,16 +276,13 @@ export function useTelegramSettings(options: {
 				staffEscalationChannel: telegramStaffEscalationChannelDraft,
 			});
 		} catch (urlError) {
+			const message =
+				operatorReadableErrorDetailFromUnknown(urlError) ?? "Проверьте настройки Telegram перед сохранением.";
 			if (!options.silent) {
-				showToast(
-					actionFailureToast("Ошибка выполнения операции", (urlError as { status?: number })?.status ?? null),
-					"error",
-				);
+				showToast(message, "error");
 			} else {
 				logger.warn("[TelegramSettings] Background URL validation failed:", urlError);
 			}
-			const message =
-				operatorReadableErrorDetailFromUnknown(urlError) ?? "Проверьте Telegram-настройки перед сохранением.";
 			setTelegramSettingsSaveState("error");
 			setTelegramSettingsSaveError(message);
 			if (!options.silent) setError(message);

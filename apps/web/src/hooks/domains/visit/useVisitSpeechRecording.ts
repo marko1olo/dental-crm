@@ -10,6 +10,7 @@ import {
 	speechGatewayCanUpload,
 } from "../../../AppHelpers";
 import { showToast } from "../../../components/GlobalToast";
+import { getErrorStatus } from "../../../lib/apiResponseHandler";
 import { actionFailureToast } from "../../../lib/panelStateText";
 import { UnifiedAudioClient } from "../../../services/voice/UnifiedAudioClient";
 import { useAppStore } from "../../../store/appStore";
@@ -250,7 +251,7 @@ export function useVisitSpeechRecording({
 				module: "useVisitSpeechRecording",
 			});
 			showToast(
-				actionFailureToast("Операция завершилась ошибкой", null),
+				"Не удалось запустить микрофон для диктовки. Проверьте доступ к микрофону или введите запись вручную.",
 				"error",
 			);
 			setIsVisitDictating(false);
@@ -331,8 +332,8 @@ export function useVisitSpeechRecording({
 			} catch (speechError) {
 				showToast(
 					actionFailureToast(
-						"Ошибка выполнения операции",
-						(speechError as { status?: number })?.status ?? null,
+						"Фрагмент диктовки не отправлен",
+						getErrorStatus(speechError),
 					),
 					"error",
 				);
@@ -408,7 +409,7 @@ export function useVisitSpeechRecording({
 				module: "useVisitSpeechRecording",
 			});
 			showToast(
-				actionFailureToast("Операция завершилась ошибкой", null),
+				"Не удалось запустить микрофон для диктовки импорта. Проверьте доступ к микрофону или вставьте текст вручную.",
 				"error",
 			);
 			setIsImportDictating(false);
