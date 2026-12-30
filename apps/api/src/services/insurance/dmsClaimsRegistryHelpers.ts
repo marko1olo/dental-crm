@@ -254,8 +254,17 @@ export async function renderDmsRegistryExport(
 		);
 	}
 
+	const clinicName = orgRow?.name?.trim() || clinicRow?.name?.trim() || "";
+	if (!clinicName) {
+		throw new DmsClaimsRegistryError(
+			409,
+			"ClinicNameRequired",
+			"Укажите наименование клиники в настройках организации.",
+		);
+	}
+
 	const clinicInfo: DmsRegistryClinicInfo = {
-		nameRu: orgRow?.name || clinicRow?.name || "Стоматологическая клиника",
+		nameRu: clinicName,
 		inn: clinicInn,
 		kpp: orgRow?.kpp || clinicRow?.kpp || "",
 		ogrn: clinicOgrn,

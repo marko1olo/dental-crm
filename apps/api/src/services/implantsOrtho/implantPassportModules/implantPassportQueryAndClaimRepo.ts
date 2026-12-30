@@ -308,7 +308,7 @@ export async function loadPublicPassportBundleInTx(
 
 	return serializePublicImplantPassport({
 		passport,
-		clinicDisplayName: orgRow?.name ?? "Стоматологическая клиника",
+		clinicDisplayName: orgRow?.name?.trim() ?? "",
 		checkpoints,
 	});
 }

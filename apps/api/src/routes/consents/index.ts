@@ -16,7 +16,11 @@ import {
 	PatientNotFoundError,
 	recordPatientConsentEntry,
 } from "./queries.js";
-import { computeCanonicalConsentHash, isConsentHashFormat } from "./hash.js";
+import {
+	computeCanonicalConsentHash,
+	ConsentClinicNameRequiredError,
+	isConsentHashFormat,
+} from "./hash.js";
 import { generateConsentShareLink } from "./shareLink.js";
 import { sanitizeConsentSignatureSvg } from "../../utils/signatureSvgSanitize.js";
 import {
@@ -85,6 +89,13 @@ async function handleConsentMutationError(
 	if (error instanceof ConsentDocumentAlreadySignedError) {
 		await reply.code(409).send({
 			error: "DocumentAlreadySigned",
+			message: error.message,
+		});
+		return true;
+	}
+	if (error instanceof ConsentClinicNameRequiredError) {
+		await reply.code(error.statusCode).send({
+			error: error.code,
 			message: error.message,
 		});
 		return true;
@@ -497,16 +508,27 @@ export async function register(app: FastifyInstance) {
 			// попадает: единственный источник истины — серверный SHA-256
 			// канонического текста согласия. Расхождение фиксируется в журнале.
 			const clientHash = parsed.data.integrityHash;
-			const effectiveHash = await withTenantReadCtx(orgId, (tx) =>
-				computeCanonicalConsentHash({
-					organizationId: orgId,
-					patientId,
-					consentKind,
-					consentTitle,
-					visitId: visitId ?? null,
-					executor: tx,
-				}),
-			);
+			let effectiveHash: string;
+			try {
+				effectiveHash = await withTenantReadCtx(orgId, (tx) =>
+					computeCanonicalConsentHash({
+						organizationId: orgId,
+						patientId,
+						consentKind,
+						consentTitle,
+						visitId: visitId ?? null,
+						executor: tx,
+					}),
+				);
+			} catch (error) {
+				if (error instanceof ConsentClinicNameRequiredError) {
+					return reply.code(error.statusCode).send({
+						error: error.code,
+						message: error.message,
+					});
+				}
+				throw error;
+			}
 			if (clientHash && isConsentHashFormat(clientHash) && clientHash.toLowerCase() !== effectiveHash) {
 				request.log.warn(
 					{ patientId, consentKind },

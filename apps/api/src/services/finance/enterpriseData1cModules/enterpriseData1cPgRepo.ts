@@ -64,6 +64,15 @@ export async function exportEnterpriseData1cInTx(
 		);
 	}
 
+	const organizationName = orgRow?.name?.trim();
+	if (!organizationName) {
+		throw new EnterpriseData1cError(
+			"ClinicNameRequired",
+			"Укажите наименование клиники в настройках организации.",
+			409,
+		);
+	}
+
 	const [clinicRow] = await tx
 		.select({ timezone: clinics.timezone })
 		.from(clinics)
@@ -198,7 +207,7 @@ export async function exportEnterpriseData1cInTx(
 
 	const pkg = buildEnterpriseDataPackageFromRows({
 		organizationId,
-		organizationName: orgRow?.name ?? "Стоматологическая клиника",
+		organizationName,
 		organizationInn,
 		organizationKpp: orgRow?.kpp,
 		tz,

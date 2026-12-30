@@ -146,6 +146,17 @@ export async function handleGenerateInvoiceFromPlan(request: FastifyRequest, rep
 		});
 	}
 
+	const changedItems = validationReport.items.filter((item) => item.unitPriceDeltaKopecks !== 0);
+	const needsSupplementaryAgreement = validationReport.supplementaryAgreementNeeded || changedItems.length > 0;
+	const clinicLegalName = org?.name?.trim() || clinic?.name?.trim() || "";
+	const clinicBrandName = clinic?.name?.trim() || org?.name?.trim() || "";
+	if (needsSupplementaryAgreement && !clinicLegalName) {
+		return reply.code(409).send({
+			error: "ClinicNameRequired",
+			message: "Укажите наименование клиники в настройках организации.",
+		});
+	}
+
 	const invoiceNumber = formatInvoiceNumber(data.documentType, patient.id);
 	const totalNetRub = kopecksToRubles(validationReport.effectiveInvoiceNetKopecks);
 
@@ -159,11 +170,8 @@ export async function handleGenerateInvoiceFromPlan(request: FastifyRequest, rep
 		targetPlanDbItems,
 	});
 
-	const changedItems = validationReport.items.filter((item) => item.unitPriceDeltaKopecks !== 0);
 	let supplementaryAgreementHtml: string | null = null;
-	if (validationReport.supplementaryAgreementNeeded || changedItems.length > 0) {
-		const clinicLegalName = org?.name?.trim() || clinic?.name?.trim() || "Стоматологическая клиника";
-		const clinicBrandName = clinic?.name?.trim() || org?.name?.trim() || "Стоматологическая клиника";
+	if (needsSupplementaryAgreement) {
 		const clinicAddress = org?.legalAddress?.trim() || clinic?.address?.trim() || "Адрес не указан в профиле";
 		const clinicInn = org?.inn?.trim() || clinic?.legalInn?.trim() || "—";
 		const clinicOgrn = org?.ogrn?.trim() || "—";

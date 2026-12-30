@@ -139,6 +139,8 @@ export async function buildWarrantyPassportSnapshotInTx(
 				.limit(1);
 
 			if (!order) return { kind: "not_found" as const };
+			const clinicName = order.orgName?.trim() ?? "";
+			if (!clinicName) return { kind: "clinic_name_required" as const };
 
 			// Мандат 8e (Автономия врача): если наряд еще в производстве или примерке, формируем паспорт в режиме черновика (isDraft)
 			const ELIGIBLE_STATUSES = new Set(["completed", "fitted", "ready_in_clinic", "received"]);
@@ -293,7 +295,7 @@ export async function buildWarrantyPassportSnapshotInTx(
 				orderNumber: formattedOrderNum,
 				batchCode,
 				patientFullName: order.patientName?.trim() || "",
-				clinicName: order.orgName || "Стоматологическая клиника",
+				clinicName,
 				doctorFullName: order.doctorName?.trim() || "",
 				technicianLabName: order.laboratoryName?.trim() || null,
 				toothFdi: order.toothFdi || (primaryItem ? String(primaryItem.toothFdi) : "—"),
@@ -387,6 +389,12 @@ export async function handleGetWarrantyPassport(
 			return reply.code(404).send({
 				error: "LabOrderNotFound",
 				message: "Заказ-наряд лаборатории не найден.",
+			});
+		}
+		if (txResult.kind === "clinic_name_required") {
+			return reply.code(409).send({
+				error: "ClinicNameRequired",
+				message: "Укажите наименование клиники в настройках организации.",
 			});
 		}
 

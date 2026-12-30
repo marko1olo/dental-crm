@@ -25,6 +25,16 @@ import { mapConsentKindToDocumentKind } from "./queries.js";
  */
 export const CONSENT_HASH_FORMAT = /^[0-9a-f]{64}$/i;
 
+export class ConsentClinicNameRequiredError extends Error {
+	readonly statusCode = 409;
+	readonly code = "ClinicNameRequired";
+
+	constructor() {
+		super("Укажите наименование клиники в настройках организации.");
+		this.name = "ConsentClinicNameRequiredError";
+	}
+}
+
 export function isConsentHashFormat(value: string | null | undefined): value is string {
 	return typeof value === "string" && CONSENT_HASH_FORMAT.test(value);
 }
@@ -64,7 +74,10 @@ export async function computeCanonicalConsentHash(params: {
 		.from(organizations)
 		.where(eq(organizations.id, orgId))
 		.limit(1);
-	const clinicName = orgRow?.name || "Стоматологическая клиника";
+	const clinicName = orgRow?.name?.trim() ?? "";
+	if (!clinicName) {
+		throw new ConsentClinicNameRequiredError();
+	}
 
 	const syntheticPatient: Patient = {
 		id: patientId,

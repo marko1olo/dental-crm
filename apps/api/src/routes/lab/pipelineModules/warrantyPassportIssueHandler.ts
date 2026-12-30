@@ -45,7 +45,7 @@ export async function handleIssueWarrantyPassport(
 
 	const runIssueTx = async (tx: TenantDb) => {
 		const snapshot = await buildWarrantyPassportSnapshotInTx(tx, orgId, id);
-		if (snapshot.kind === "not_found") {
+		if (snapshot.kind === "not_found" || snapshot.kind === "clinic_name_required") {
 			return snapshot;
 		}
 
@@ -120,6 +120,12 @@ export async function handleIssueWarrantyPassport(
 			return reply.code(404).send({
 				error: "LabOrderNotFound",
 				message: "Заказ-наряд лаборатории не найден.",
+			});
+		}
+		if (txResult.kind === "clinic_name_required") {
+			return reply.code(409).send({
+				error: "ClinicNameRequired",
+				message: "Укажите наименование клиники в настройках организации.",
 			});
 		}
 
