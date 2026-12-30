@@ -144,7 +144,7 @@ describe("Wave 41: Doctor Autonomy & Eradication of Locked Disabled States (Mand
 			);
 			assert.ok(match, "Тег кнопки применения находок ИИ должен быть найден");
 			assert.ok(
-				!match[0].includes("disabled"),
+				!/\sdisabled(?:=""|=|\s|>)/i.test(match[0]),
 				"Кнопка применения находок ИИ НЕ должна иметь атрибут disabled (Мандат 8e)",
 			);
 		});

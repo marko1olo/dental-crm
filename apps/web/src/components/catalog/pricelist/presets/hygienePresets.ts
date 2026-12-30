@@ -12,9 +12,9 @@ import type { ServicePricelistItem } from "./types";
 export const HYGIENE_STATUTORY_PRESETS: readonly ServicePricelistItem[] = [
 	{
 		id: "srv-a16-07-051-001",
-		code804n: "A16.07.051.001",
+		code804n: "A16.07.051",
 		statutoryTitle804n:
-			"Профессиональная гигиена полости рта и зубов (комплекс)",
+			"Профессиональная гигиена полости рта и зубов",
 		commercialTitle:
 			"Комплексная гигиена полости рта (УЗ-скейлинг, воздушно-абразивная чистка, полировка и фторирование)",
 		category: "hygiene",

@@ -175,6 +175,29 @@ describe("Canonical DENTE Pricelist & 804n Harmonizer Catalog", () => {
 			}
 		});
 
+		test("aligns therapy procedures with statutory Order 804n (A16.30.032 vs salivary fistula A16.07.088), Latin code prefixes, and fixed OCR typos", () => {
+			const benignTumor = findClinicalProcedureByCode(574);
+			assert.ok(benignTumor);
+			assert.equal(benignTumor.code, "A16.30.032");
+			assert.equal(benignTumor.code804n, "A16.30.032");
+			assert.equal(findClinicalProcedureByCode("A16.07.088.001"), undefined);
+
+			const manualScaling = findClinicalProcedureByCode(494);
+			assert.ok(manualScaling);
+			assert.equal(manualScaling.code, "A16.07.020.001");
+			assert.equal(manualScaling.code804n, "A16.07.020.001");
+
+			for (const proc of CLINICAL_THERAPY_PROCEDURES) {
+				assert.match(proc.code, /^[AB]\d{2}\.\d{2,3}\.\d{3}/, `Therapy procedure ${proc.id} code must be normalized Latin without spaces: ${proc.code}`);
+				assert.equal(/[А-Яа-яЁё]/.test(proc.code), false, `Therapy procedure ${proc.id} code must not contain Cyrillic letters: ${proc.code}`);
+			}
+			for (const typo of [/слизисгой/i, /фнесуры/i, /контакгного/i, /стеклонономерных/i, /ГУ класс/i, /фотополнмеров/i, /внниров/i, /резорцнн/i, /Апликация/i]) {
+				for (const proc of CLINICAL_THERAPY_PROCEDURES) {
+					assert.equal(typo.test(proc.name), false, `Therapy procedure ${proc.id} contains typo ${typo}: ${proc.name}`);
+				}
+			}
+		});
+
 		test("searches procedures by free-text with filter support", () => {
 			const cariesList = searchClinicalProcedures("кариес");
 			assert.ok(cariesList.length > 0);

@@ -5,6 +5,8 @@ import type { OrthopedicServiceItem, Order804nServiceItem } from "../orthopedicP
 export type { OrthopedicServiceItem };
 
 export interface OrthopedicsChairsidePanelProps {
+	readonly organizationId?: string | undefined;
+	readonly visitId?: string | undefined;
 	readonly patientId?: string | undefined;
 	readonly patientName?: string | undefined;
 	readonly patientPhone?: string | undefined;

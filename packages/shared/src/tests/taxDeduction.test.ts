@@ -136,7 +136,7 @@ describe("Tax Deduction & FNS Registry Engine (Order EA-7-11/824@, КНД 115115
 		assert.equal(resolveTaxDeductionCategoryShared("A16.07.054.001"), "2"); // Внутрикостная имплантация
 		assert.equal(resolveTaxDeductionCategoryShared("A16.07.041.002"), "2"); // Синус-лифтинг
 		assert.equal(resolveTaxDeductionCategoryShared("A16.07.041"), "2");     // Костная пластика
-		assert.equal(resolveTaxDeductionCategoryShared("A16.07.055"), "2");     // Реконструктивные операции
+		assert.equal(resolveTaxDeductionCategoryShared("A16.07.055"), "2");     // Синус-лифтинг (костная пластика, остеопластика)
 		assert.equal(resolveTaxDeductionCategoryShared("A16.07.096"), "2");     // Расщепление альвеолярного гребня
 
 		// Code 02 by clinical keywords
@@ -560,7 +560,7 @@ describe("Tax Deduction & FNS Registry Engine (Order EA-7-11/824@, КНД 115115
 		assert.equal(resolveTaxDeductionCategoryShared("A16.07.041.002"), "2"); // Синус-лифтинг закрытый
 		assert.equal(resolveTaxDeductionCategoryShared("A16.07.041.003"), "2"); // Синус-лифтинг открытый
 		assert.equal(resolveTaxDeductionCategoryShared("A16.07.040.001"), "2"); // Аугментация альвеолярного гребня
-		assert.equal(resolveTaxDeductionCategoryShared("A16.07.055.001"), "2"); // Остеотомия челюсти
+		assert.equal(resolveTaxDeductionCategoryShared("A16.07.055.001"), "2"); // Закрытый синус-лифтинг (расширение A16.07.055)
 		assert.equal(resolveTaxDeductionCategoryShared("A16.07.096"), "2");     // Расщепление гребня split-crest
 		assert.equal(resolveTaxDeductionCategoryShared("A16.07.006.002"), "2"); // Протезирование на имплантатах
 

@@ -1,5 +1,5 @@
 import { useCallback, useRef } from "react";
-import { formatShortEntityCode, toExactKopecks } from "@dental/shared";
+import { formatShortEntityCode, generateUuidV7, toExactKopecks } from "@dental/shared";
 import { showToast } from "../../GlobalToast";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import {
@@ -15,6 +15,121 @@ import { denteClinicalMutationHeaders } from "../../../lib/denteRequestHeaders";
 import { isPlainRecord, unwrapApiEnvelope } from "../../../lib/apiResponseHandler";
 import { PARTNER_LABS, getPartnerLaboratories } from "../../lab/dentalLabCatalogData";
 import { emitClinicEvent } from "../../../lib/clinicEventBus";
+import { denteQueryClient } from "../../../lib/queryClient";
+import { resolveActiveOfflineOrgScope, UNSCOPED_OFFLINE_ORG_SCOPE } from "../../../lib/orgScope";
+import { apiQuickWriteoffVisitBundle } from "../../inventory/quickWriteoff/quickWriteoffApiClient";
+
+function resolveBrowserOrigin(): string {
+	if (typeof window === "undefined") return "";
+	const origin = window.location?.origin;
+	return origin && origin !== "null" ? origin : "";
+}
+
+export function resolveOrthopedicsOrganizationId(overrideOrgId?: string | undefined): string | null {
+	const scoped = resolveActiveOfflineOrgScope(overrideOrgId);
+	return scoped !== UNSCOPED_OFFLINE_ORG_SCOPE ? scoped : null;
+}
+
+export interface DispatchOrthopedicsWriteoffParams {
+	readonly protocol: OrthopedicProtocolPreset;
+	readonly organizationId?: string | undefined;
+	readonly visitId?: string | undefined;
+	readonly teethParts?: readonly string[] | undefined;
+	readonly baseUrl?: string | undefined;
+	readonly idempotencyKey?: string | undefined;
+}
+
+/**
+ * Списывает ортопедический комплект материалов в фоне через SSOT quickWriteoffApiClient
+ * (бэкенд writeOffBatchDeduction всегда ведёт «списание в минус» без блокировки врача)
+ * и отправляет `inventory:reload` + инвалидацию React Query строго после ответа 2xx.
+ */
+export function dispatchOrthopedicsWriteoffInBackground(
+	params: DispatchOrthopedicsWriteoffParams,
+): Promise<boolean> | null {
+	const bundleType = params.protocol.warehouseBundleType;
+	if (!bundleType) return null;
+
+	const orgId = resolveOrthopedicsOrganizationId(params.organizationId);
+	if (!orgId) {
+		clientLogger.warn("Skipped orthopedics warehouse deduction: organizationId is missing", undefined, { module: "useOrthopedicsChairsideActions" });
+		return null;
+	}
+
+	const baseUrl = params.baseUrl ?? resolveBrowserOrigin();
+	if (!baseUrl || baseUrl === "null") {
+		clientLogger.warn("Skipped orthopedics warehouse deduction: origin baseUrl is missing", undefined, { module: "useOrthopedicsChairsideActions" });
+		return null;
+	}
+
+	const teethSuffix = params.teethParts && params.teethParts.length > 0
+		? ` (зуб(ы): ${params.teethParts.join(", ")})`
+		: "";
+	const idempotencyKey = params.idempotencyKey ?? generateUuidV7();
+
+	return apiQuickWriteoffVisitBundle(
+		{
+			organizationId: orgId,
+			getHeaders: (extra) => denteClinicalMutationHeaders(extra),
+		},
+		bundleType,
+		{
+			...(params.visitId !== undefined ? { visitId: params.visitId } : {}),
+			notes: `Ортопедия: ${params.protocol.shortLabel}${teethSuffix}`,
+			idempotencyKey,
+			baseUrl,
+		},
+	)
+		.then(async (res) => {
+			if (!res.ok) {
+				clientLogger.warn("Orthopedics warehouse writeoff failed", { status: res.status, bundleType }, { module: "useOrthopedicsChairsideActions" });
+				showToast(
+					`Склад: не удалось списать материалы ортопедии (${res.status}) — приём продолжается, проверьте остатки и повторите на складе`,
+					"error",
+					4000,
+				);
+				return false;
+			}
+			let isOverdraft = false;
+			let deductedCount: number | null = null;
+			try {
+				const rawJson: unknown = await res.json();
+				const unwrapped = unwrapApiEnvelope(rawJson);
+				const record = isPlainRecord(unwrapped) ? unwrapped : null;
+				if (record) {
+					isOverdraft = record.isOverdraft === true;
+					deductedCount = Array.isArray(record.deductedItems) ? record.deductedItems.length : null;
+				}
+			} catch (parseErr) {
+				clientLogger.warn("Orthopedics writeoff response JSON parse failed", parseErr, { module: "useOrthopedicsChairsideActions" });
+			}
+			emitClinicEvent("inventory:reload", {
+				source: "orthopedics-protocol-writeoff",
+				bundleType,
+				protocolId: params.protocol.id,
+			});
+			void denteQueryClient.invalidateQueries({ queryKey: ["inventory"] });
+			void denteQueryClient.invalidateQueries({ queryKey: ["warehouse"] });
+			if (isOverdraft) {
+				const countSuffix = deductedCount !== null ? ` (${deductedCount} поз.)` : "";
+				showToast(
+					`Склад: комплект ортопедии${countSuffix} списан в минус — приём можно продолжать, оформите приход накладной`,
+					"warning",
+					3500,
+				);
+			}
+			return true;
+		})
+		.catch((err: unknown) => {
+			clientLogger.error("Network error during orthopedics warehouse writeoff", err, { module: "useOrthopedicsChairsideActions" });
+			showToast(
+				"Склад: нет связи с сервером — материалы ортопедии не списались. Приём продолжается, повторите списание позже",
+				"error",
+				4000,
+			);
+			return false;
+		});
+}
 
 export function useOrthopedicsChairsideActions(
 	state: OrthopedicsChairsideState,
@@ -162,6 +277,12 @@ export function useOrthopedicsChairsideActions(
 		};
 		const result = applyOrthopedicProtocolToVisit({ protocol, options, copyToClipboard: true, showNotification: true });
 		if (result.services && props.onAddToInvoice) props.onAddToInvoice(result.services);
+		void dispatchOrthopedicsWriteoffInBackground({
+			protocol,
+			organizationId: props.organizationId,
+			visitId: props.visitId,
+			teethParts,
+		});
 		state.setAppliedProtocolId(protocol.id);
 	}, [state, props]);
 

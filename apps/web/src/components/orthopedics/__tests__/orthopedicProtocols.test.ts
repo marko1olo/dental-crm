@@ -1,6 +1,8 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { onAnyClinicEvent, onClinicEvent } from "../../../lib/clinicEventBus.js";
+import { denteQueryClient } from "../../../lib/queryClient.js";
+import { dispatchOrthopedicsWriteoffInBackground } from "../chairside/useOrthopedicsChairsideActions.js";
 import {
 	ORTHOPEDIC_CANONICAL_PROTOCOLS,
 	formatOrthopedicProtocolStatement,
@@ -377,5 +379,150 @@ describe("Orthopedic Protocols & Dental Lab Chairside Engine (Mandate 8e, 8i, 8k
 		assert.equal(fallback.grossPriceKopecks, 2400000n);
 
 		assert.equal(CATALOG_VITA_CLASSIC_SHADES.length, 20);
+	});
+
+	test("dispatchOrthopedicsWriteoffInBackground: 200 (вкл. isOverdraft) отправляет UUIDv7 Idempotency-Key, inventory:reload и инвалидирует RQ", async () => {
+		const originalFetch = globalThis.fetch;
+		const captured: { url: string; method: string; idempotencyKey: string; body: string } = {
+			url: "", method: "", idempotencyKey: "", body: "",
+		};
+		const reloadEvents: unknown[] = [];
+		const toasts: Array<{ text: string; type: string }> = [];
+		const invalidatedKeys: string[] = [];
+		const origInvalidate = denteQueryClient.invalidateQueries.bind(denteQueryClient);
+		denteQueryClient.invalidateQueries = (async (filters?: { queryKey?: readonly unknown[] }) => {
+			if (Array.isArray(filters?.queryKey) && filters.queryKey.length > 0) {
+				invalidatedKeys.push(String(filters.queryKey[0]));
+			}
+		}) as typeof denteQueryClient.invalidateQueries;
+		const unsubReload = onClinicEvent("inventory:reload", (detail) => reloadEvents.push(detail));
+		const unsubToast = onClinicEvent("toast:show", (detail) => toasts.push({ text: detail.text, type: detail.type }));
+
+		globalThis.fetch = (async (input, init) => {
+			captured.url = String(input);
+			captured.method = String(init?.method ?? "");
+			const headers = new Headers(init?.headers);
+			captured.idempotencyKey = headers.get("Idempotency-Key") ?? "";
+			captured.body = typeof init?.body === "string" ? init.body : "";
+			return new Response(
+				JSON.stringify({ success: true, data: { isOverdraft: true, deductedItems: [{ id: "1" }, { id: "2" }] } }),
+				{ status: 200, headers: { "Content-Type": "application/json" } },
+			);
+		}) as typeof fetch;
+
+		try {
+			const cementProto = ORTHOPEDIC_CANONICAL_PROTOCOLS.find((p) => p.id === "ortho_permanent_cementation")!;
+			const ok = await dispatchOrthopedicsWriteoffInBackground({
+				protocol: cementProto,
+				organizationId: "org-ortho-1",
+				visitId: "visit-42",
+				teethParts: ["16", "26"],
+				baseUrl: "http://127.0.0.1:4100",
+			});
+
+			assert.equal(ok, true);
+			assert.equal(captured.method, "POST");
+			assert.equal(captured.url, "http://127.0.0.1:4100/api/inventory/org-ortho-1/quick-writeoff-visit-bundle");
+			assert.match(captured.idempotencyKey, /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i);
+			const parsedBody = JSON.parse(captured.body) as Record<string, unknown>;
+			assert.equal(parsedBody.visitType, "orthopedics_cementation");
+			assert.equal(parsedBody.visitId, "visit-42");
+			assert.equal("allowOverdraft" in parsedBody, false, ".strict() body on backend forbids unknown keys");
+			assert.equal(reloadEvents.length, 1);
+			assert.deepEqual(invalidatedKeys.sort(), ["inventory", "warehouse"]);
+			assert.ok(toasts.some((t) => t.type === "warning" && t.text.includes("в минус")));
+		} finally {
+			unsubReload();
+			unsubToast();
+			denteQueryClient.invalidateQueries = origInvalidate;
+			globalThis.fetch = originalFetch;
+		}
+	});
+
+	test("dispatchOrthopedicsWriteoffInBackground: 500 и сетевой сбой показывают честный error-тост и НЕ шлют inventory:reload", async () => {
+		const originalFetch = globalThis.fetch;
+		const reloadEvents: unknown[] = [];
+		const toasts: Array<{ text: string; type: string }> = [];
+		const invalidatedKeys: string[] = [];
+		const origInvalidate = denteQueryClient.invalidateQueries.bind(denteQueryClient);
+		denteQueryClient.invalidateQueries = (async (filters?: { queryKey?: readonly unknown[] }) => {
+			if (Array.isArray(filters?.queryKey) && filters.queryKey.length > 0) {
+				invalidatedKeys.push(String(filters.queryKey[0]));
+			}
+		}) as typeof denteQueryClient.invalidateQueries;
+		const unsubReload = onClinicEvent("inventory:reload", (detail) => reloadEvents.push(detail));
+		const unsubToast = onClinicEvent("toast:show", (detail) => toasts.push({ text: detail.text, type: detail.type }));
+		const prepProto = ORTHOPEDIC_CANONICAL_PROTOCOLS.find((p) => p.id === "ortho_prep_zirconia_emax")!;
+
+		try {
+			globalThis.fetch = (async () => new Response(JSON.stringify({ error: "boom" }), { status: 500 })) as typeof fetch;
+			const ok500 = await dispatchOrthopedicsWriteoffInBackground({
+				protocol: prepProto,
+				organizationId: "org-ortho-2",
+				baseUrl: "http://127.0.0.1:4100",
+			});
+			assert.equal(ok500, false);
+			assert.equal(reloadEvents.length, 0);
+			assert.equal(invalidatedKeys.length, 0);
+			assert.ok(toasts.some((t) => t.type === "error" && t.text.includes("500")));
+
+			toasts.length = 0;
+			globalThis.fetch = (async () => {
+				throw new TypeError("Failed to fetch");
+			}) as typeof fetch;
+			const okNet = await dispatchOrthopedicsWriteoffInBackground({
+				protocol: prepProto,
+				organizationId: "org-ortho-2",
+				baseUrl: "http://127.0.0.1:4100",
+			});
+			assert.equal(okNet, false);
+			assert.equal(reloadEvents.length, 0);
+			assert.equal(invalidatedKeys.length, 0);
+			assert.ok(toasts.some((t) => t.type === "error" && t.text.includes("нет связи с сервером")));
+		} finally {
+			unsubReload();
+			unsubToast();
+			denteQueryClient.invalidateQueries = origInvalidate;
+			globalThis.fetch = originalFetch;
+		}
+	});
+
+	test("dispatchOrthopedicsWriteoffInBackground: при пустом orgId, пустом baseUrl или отсутствии warehouseBundleType — 0 fetch и 0 reload", async () => {
+		const originalFetch = globalThis.fetch;
+		let fetchCalls = 0;
+		const reloadEvents: unknown[] = [];
+		const unsubReload = onClinicEvent("inventory:reload", (detail) => reloadEvents.push(detail));
+		globalThis.fetch = (async () => {
+			fetchCalls += 1;
+			return new Response("{}", { status: 200 });
+		}) as typeof fetch;
+		const prepProto = ORTHOPEDIC_CANONICAL_PROTOCOLS.find((p) => p.id === "ortho_prep_zirconia_emax")!;
+		const tryInProto = ORTHOPEDIC_CANONICAL_PROTOCOLS.find((p) => p.id === "ortho_try_in_framework_crown")!;
+
+		try {
+			const resNoOrg = dispatchOrthopedicsWriteoffInBackground({
+				protocol: prepProto,
+				organizationId: "",
+				baseUrl: "http://127.0.0.1:4100",
+			});
+			const resNoBase = dispatchOrthopedicsWriteoffInBackground({
+				protocol: prepProto,
+				organizationId: "org-ortho-3",
+				baseUrl: "",
+			});
+			const resNoBundle = dispatchOrthopedicsWriteoffInBackground({
+				protocol: tryInProto,
+				organizationId: "org-ortho-3",
+				baseUrl: "http://127.0.0.1:4100",
+			});
+			assert.equal(resNoOrg, null);
+			assert.equal(resNoBase, null);
+			assert.equal(resNoBundle, null);
+			assert.equal(fetchCalls, 0);
+			assert.equal(reloadEvents.length, 0);
+		} finally {
+			unsubReload();
+			globalThis.fetch = originalFetch;
+		}
 	});
 });

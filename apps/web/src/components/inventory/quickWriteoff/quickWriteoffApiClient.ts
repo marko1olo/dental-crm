@@ -77,28 +77,42 @@ export async function apiQuickWriteoffShiftBundle(
 	});
 }
 
+export type QuickWriteoffVisitBundleType =
+	| "therapy"
+	| "surgery"
+	| "hygiene"
+	| "orthopedics_prep"
+	| "orthopedics_impression"
+	| "orthopedics_temporary"
+	| "orthopedics_cementation";
+
 export async function apiQuickWriteoffVisitBundle(
 	ctx: QuickWriteoffApiContext,
-	visitType: "therapy" | "surgery" | "hygiene",
+	visitType: QuickWriteoffVisitBundleType,
 	options?: {
 		visitId?: string | undefined;
 		cabinetId?: string | undefined;
 		chairId?: string | undefined;
 		notes?: string | undefined;
 		idempotencyKey?: string | undefined;
+		allowOverdraft?: boolean | undefined;
+		baseUrl?: string | undefined;
 	},
 ) {
 	const headers = {
 		...ctx.getHeaders({ "Content-Type": "application/json" }),
 		"Idempotency-Key": options?.idempotencyKey ?? generateUuidV7(),
 	};
-	return fetch(`/api/inventory/${encodeURIComponent(ctx.organizationId)}/quick-writeoff-visit-bundle`, {
+	const originPrefix = options?.baseUrl ? options.baseUrl.replace(/\/+$/, "") : "";
+	const endpoint = `${originPrefix}/api/inventory/${encodeURIComponent(ctx.organizationId)}/quick-writeoff-visit-bundle`;
+	return fetch(endpoint, {
 		method: "POST",
 		headers,
 		body: JSON.stringify({
 			visitType,
 			...(options?.visitId !== undefined ? { visitId: options.visitId } : {}),
 			...(options?.notes !== undefined ? { notes: options.notes } : {}),
+			// Backend always applies Soft Negative Stock in executeUnifiedStockDeduction; omit unknown keys from .strict() body.
 		}),
 	});
 }

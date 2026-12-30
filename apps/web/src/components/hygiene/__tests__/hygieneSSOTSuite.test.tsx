@@ -87,14 +87,14 @@ describe("Red Team Hygiene SSOT Suite — Professional Hygiene & OHI-S Studio", 
 
 			const perio = CLEANING_PROTOCOLS.find((p) => p.id === "perio");
 			assert.ok(perio);
-			assert.equal(perio.primaryService.code, "A16.07.051.001");
+			assert.equal(perio.primaryService.code, "A16.07.051");
 			assert.equal(perio.primaryService.priceRub, 6200);
 			assert.equal(perio.additionalServices?.[0]?.code, "A11.07.010");
 			assert.notEqual(perio.additionalServices?.[0]?.code, "A16.07.027", "A16.07.027 — остеотомия челюсти, не обработка карманов");
 
 			const pediatric = CLEANING_PROTOCOLS.find((p) => p.id === "pediatric");
 			assert.ok(pediatric);
-			assert.equal(pediatric.primaryService.code, "A16.07.051.002");
+			assert.equal(pediatric.primaryService.code, "A16.07.051");
 
 			const fluoridation = CLEANING_PROTOCOLS.find((p) => p.id === "fluoridation");
 			assert.ok(fluoridation);
