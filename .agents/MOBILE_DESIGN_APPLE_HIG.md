@@ -1,6 +1,8 @@
 # 📱 DENTE MOBILE HUMAN INTERFACE GUIDELINES (iOS / iPadOS) & ANTI-DESKTOP-SQUEEZE MANIFESTO
 
-> **Срез `2026-12-30` (`HEAD = 8ad597dfd3`):**
+> **Срез `2026-12-30` (`HEAD = 9664fc8c80`):**
+> - **✅ `b9877fc08e` (`Batch99`, `101` ф., `12/12 mut`) + `c9a26f6607` (`Batch108`, `22` ф., `10/10 mut`) + `b6c923aee8` (`Batch94`, `20` ф., `10/10 mut`) + `d09fcf79e3` (`B104+105`):** **`>=44px` mobile & safe-area & `overflow-x: clip`** в `portal/selfCheckin/tgMiniApp/A4` (`--tg-accent-fg` 11 тем+`oled`); **`max-md:min-h-[44px]`** в `ChairsideQuickSwitchModal.tsx` и `ForgotPasswordHelpPanel.tsx`; восстановлен **`390px` `copilot-history-trigger`**; `escapePriority+2` (`CbctProblemReportModal`).
+> - **Живой замер `max-width: 768px` в CSS (`apps/web/src`, non-test, `2026-12-30`):** **`159` ф. / `182` хита** (по правилам `ui-purity`: `181 mobile_breakpoint_768_1px_trap`, `133 duplicate_responsive_span_text`).
 > - **✅ `a4e4ff45bf` (`Batch88`, `225` ф., `+1036/-469`, `9/9 mut`):** `patients/**` + `schedule/**` — `0` `primary`/`teal` fg, bg-тинтов и dark-slate, `-5 !important`, `touch 44px` мобильный паритет.
 > - **✅ `65970f5231` (`Batch82`, `82` ф., `8/8 mut`) + `710aa92bee` (`Batch87`, `148` ф., `10/10 mut`) + `a608a51b95` (`Batch85`, `76` ф., `12/12 mut`):** 11-темный WCAG AA в `copilot/**`, `settings/**`, `documents/**`+`surgery/**` (плюс тема `oled`), `-23 !important` суммарно.
 > - **✅ `1c05d90889` (`Batch89`, `14` ф., `9/9 mut`):** `multiline` в `QuickServiceBundlesSection`, проброс `orgId`/`visitId` в `OrthopedicsChairsidePanel`.

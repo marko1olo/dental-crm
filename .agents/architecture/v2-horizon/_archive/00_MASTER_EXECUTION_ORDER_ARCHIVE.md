@@ -450,3 +450,22 @@
 > - **✅ `38008589d4` (`Batch66`, `15` ф., `+759/-74`, `9/9 mut`):** Day-1 пакеты визита с `«—»` и неблокируемой кнопкой, SSOT `findCatalogRowByServiceOrCode` в `invoiceComplianceChecks`, `order804nCode` в `planHelpers` под `RLS`.
 > - **✅ `7fb2d3d58c` (`Batch64`, `11` ф., `+535/-61`, `9/9 mut`, `css_important 1786/1873`):** `ImplantPassportCard` (`11` `primary-text`, `--primary-rgb`, SVG `fill="var(--primary-fg)"`), `-15 !important` в `layer(legacy)`, `documentsPayloadCard`/`AuditTrailMetricsGrid`/`cabinetButtons` AA 11 тем, `ё`.
 > - **✅ `a0ed963427` (`Batch55`, `13` ф., `+3132/-114`, `12/12 mut`, `RSS=367MB`, `SHARED_TSC_EXIT=0`):** 1:1 прод-порт **`W0b-R4 R4_SYNTH (8.6/10 ACCEPT)`**, снесены `compressMetalHuForOpg` и `24/255` air fog из CPU/shared.
+
+
+---
+
+## 📦 Архив среза `2026-12-30` (`HEAD = 413804c5ab`, перенесено 1:1 из `00_MASTER_EXECUTION_ORDER.md` в `DocsSync-Wave11`)
+
+- **`413804c5ab` (`Batch95`, `81` ф., `+1005/-225`, `HEAD` до `Wave11`, `9/9 mut`):** дедуп `quick-writeoff-package` SSOT (`check:route-callers PASS`), `0` accent fg/тинтов/dark-only CSS в `81` файле billing/inventory/cashbox/split, честная пометка `0n` счёта и изоляция `orgId`.
+- **`17f0abef24` (`Batch92`, `141` ф., `+930/-308`, `9/9 mut`):** `0` accent fg и тинтов в `141` файле shell/omnibar/leads/comms/diag/imaging, честный Day-1/offline статус кассы и телефонии + 7-локальный ключ, Leads Empty State и `multiline`.
+- **`8ad597dfd3` (`Batch91`, `40` ф., `+942/-187`, `12/12 mut`):** дебренд `24` shared-модулей + `appointmentSlotMatcher`, общий `isAbortError` в `@dental/shared`, сняты `volumeMl ?? 1.7` и фейк-дефолты протокола, поправлены `OnlineSelfBookingCard`/`AdminTelephonyCard` (`DENTE` non-comment в `packages/shared/src`: `33 → 18` ф.).
+- **`e9c5e7ed5c` (`Batch93`, `14` ф., `+532/-212`, `10/10 mut`):** роли Commit 3A — `ROLE_REGISTRY`, `taskAssigneeRoleSchema`, fail-closed `normalizeStaffRole*`/`canViewManagementNotes`, чистка актёра ЗТЛ и панели консультаций.
+- **`a4e4ff45bf` (`Batch88`, `225` ф., `+1036/-469`, `9/9 mut`):** `patients/**` + `schedule/**` — `0` `primary`/`teal` fg/tint/dark-slate, `-5 !important`, `touch 44px`.
+- **`710aa92bee` (`Batch87`, `148` ф., `+1075/-305`, `10/10 mut`):** `settings-onboarding/**` + `settings/**` — `0` `primary`/`teal` fg/tint, нейтральный бейдж `ClinicSecretVaultInput`, `THEME_OPTIONS`.
+- **`a608a51b95` (`Batch85`, `76` ф., `+854/-261`, `12/12 mut`):** `documents/**` + `surgery/**` + `DentePatientLocaleQuickSwitcher` — тема `oled`, `-7 !important`, A4 чёрный-на-белом, `Плетёный`.
+- **`1065f28663` (`Batch86`, `10` ф., `+723/-61`, `9/9 mut`):** WebGL2 `cbctPanoramicMprShaders.ts` C¹ shoulder + вакуум, фикс `softVacHU=-1450`, `Escape`-стек КТ через `modalBackStack`, `v3f7:269`.
+- **`e8f1d555e4` (`Batch84`, `5` ф., `+1244/-267`, `9/9 mut`):** `-2X` + `COALESCE` + `isNotSandboxPaymentSql`, 1-pass SQL `marketingCohortService`, фикс PG `42702` `k.resolved_clinic_id`, MCP `solo_doctor`-only.
+- **`1c05d90889` (`Batch89`, `14` ф., `+320/-70`, `9/9 mut`):** снят дефолт `1500 ₽`, выровнены коды `804н` и `55` орто-строк, `orgId`/`visitId` в `OrthopedicsChairsidePanel`, `multiline` в `QuickServiceBundlesSection`.
+- **`65970f5231` (`Batch82`, `82` ф., `+1245/-317`, `8/8 mut`):** `copilot/**` — `0` `primary`/`teal`/dark-slate/`#0d9488`, `-16 !important`, bg-тинты 11 тем, PostCSS AST + SSR тест.
+- **`260ad594c4` (`Batch81`, `19` ф., `9/9 mut`) + `258f62e18a` (`Batch77`, `13` ф., `8/8 assert-killed`):** `safeReadJsonRecord` SSOT, VK `isEnabled`/`isActive`, Vault сброс, `6` строк крафт-пакетов; `OWNER_ADMIN_ROLES` vs `CLINIC_ADMIN_ROLES` и селектор WhatsApp.
+- **`W0c` КЛКТ (`manifest_w0c.json`, `RSS=693.1 MB`, `clamp16=0`):** `12.0 → 6.5 мм` — `lapRoots 5.53 → 7.55 (+36.5%)`, `wallMs 1401 → 944 ms`, слепой `flash 1/19 → 18/19 (94.7%)`, `flash_lite 7/19 → 12/19 (63.2%)`. **`4` прод-бага:** `panoThicknessMm: 12.0`, `minHeightMm: 55.0`, `adaptiveBoneTails:47,87,97` (`-9.7..-70.9 мм`), `cbctAutoArchV2Contracts:439` (`affineGain=0.15`).

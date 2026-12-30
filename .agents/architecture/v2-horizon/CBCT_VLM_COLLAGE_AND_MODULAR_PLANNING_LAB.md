@@ -1,7 +1,7 @@
 # Живая лаборатория: КЛКТ-коллажи, оптимальность ОПТГ и модульный VLM-пайплайн (`OPEN / NEVER AUTO-CLOSE`)
 
 > **Статус темы:** `🔬 АКТИВНОЕ ИССЛЕДОВАНИЕ — НЕ ЗАКРЫВАТЬ!` К этому документу возвращаемся итеративно на каждой радиологической и AI-волне.  
-> **Дата создания:** `2026-12-28` (`HEAD = e6d81b4b5b`) · **Обновлено:** `2026-12-30` (`HEAD = 8ad597dfd3`, `Batch55 = a0ed963427`, `Batch73 = 59fb037712`, `Batch76 = f5a7c9e210`, `Batch83 = 5588bf7d75`, `Batch86 = 1065f28663`, `Batch91 = 8ad597dfd3`, **`W0c`: `flash 18/19`**)  
+> **Дата создания:** `2026-12-28` (`HEAD = e6d81b4b5b`) · **Обновлено:** `2026-12-30` (`HEAD = 9664fc8c80`, `B90 2eefd41dfc`, `f00a376668`, `B104+105 / W0c-2a d09fcf79e3` **PASS**, `B107 65f19ec286`, `W0c-2b B117` / `W0c-2c + W0c-1b B119` в очереди/в работе, **`DeepSeek 4.1 LOCKED`**)  
 > **Связанные SSOT:** [`08J_AI_EVAL_FLYWHEEL_VOICE_CLINICAL_BENCHMARK_AND_ZERO_HALLUCINATION_ARCHITECTURE.md`](./08J_AI_EVAL_FLYWHEEL_VOICE_CLINICAL_BENCHMARK_AND_ZERO_HALLUCINATION_ARCHITECTURE.md) · [`CLINICAL_AI_BRAIN_AND_DENTAL_VISION_BLUEPRINT.md`](./CLINICAL_AI_BRAIN_AND_DENTAL_VISION_BLUEPRINT.md) · [`08P_AUTO_IMAGING_INGEST_AND_ROLE_ACTION_TASKS_BLUEPRINT.md`](./08P_AUTO_IMAGING_INGEST_AND_ROLE_ACTION_TASKS_BLUEPRINT.md) · [`SYSTEMIC_ROT_RATCHET.md`](../../../SYSTEMIC_ROT_RATCHET.md) · [`00_MASTER_EXECUTION_ORDER.md`](./00_MASTER_EXECUTION_ORDER.md)  
 > **Архивные ревью V2 / V3.1:** `docs/proofs/cbct-collage-v3-lab/` (`98bbb7a64d`, `ACCEPT 9.5/10` по визуальной чистоте — **НЕ** доказывает, что ОПТГ-раскладка оптимальна для диагностической точности слабой/быстрой VLM!).
 
@@ -127,3 +127,16 @@
   3. **`autoArch/adaptiveBoneTails.ts:47,87,97` (`18°`, `32.8 мм`):** режет дугу на **`-9.7 .. -70.9 мм` на всех `11/11` сканах** (`C01: -9.7`, `C02: -37.3`, `C03: -24.5`, `C04: -40.4`, `C05: -28.7`, `C06: -29.5`, `C07: -33.3`, `C08: 171.1 vs 242.0 = -70.9 мм`, `C09: -12.6`, `C10: -28.3`, `C11: -45.3 мм`).
   4. **`packages/shared/src/radiology/cbctAutoArchV2Contracts.ts:439` (`affineGain` clamp `0.15`):** в тесте `v'=3.7*v-420` `int16ClampedCount=2 514 098`, `huCalOrig.affineGain=0.29848 → huCalAff=0.15`, `arcDeltaMm=11.3`, `maxAbsDiff12/65=255`.
 - **⛔ Замок `DeepSeek 4.1` (AgentRouter):** остаётся **СТРОГО ЗАКРЫТ** до `PASS flash` на `F1/F2/F6/C08` после `W0c-2`.
+
+### 13.29. `W0c-1` (`B90`) + `W0c-2a` (`B104+105`) ✅ `d09fcf79e3` (`2026-12-30`, слепой `flash 614563e9` PASS)
+- **✅ `2eefd41dfc` (`Batch90 / W0c-1`, `15` ф., `+298/-73`, `13/13 mut`):** дефолт, сброс и `16` пресетов плотности (`cbctDensityPresets.ts`, `cbctLutMath.ts`, `PanoramicWorkspace.tsx` и др.) переведены `12.0 → 6.5 мм` (`+36.5% lapRoots`, `18/19` blind `flash`, `1.48×` быстрее); сохранены `endo 4.0`, `mip 16.0` и legacy `12mm` sidecars.
+- **✅ `f00a376668` (`1` ф.):** исправлен относительный импорт `CbctLeftToolDock.tsx:8` (`../hooks → ../../hooks`).
+- **✅ `d09fcf79e3` (`Batch104+105 / W0c-2a`, `14` ф., `+781/-153`, `20/21 mut`):**
+  - Адаптивный `minHeightMm` + `shouldClampZ > 0` в `cbctPanoramicCpuEngine.ts`/`cbctPanoramicGeometry.ts`/`cbctPanoramicWebGlEngine.ts` — слепой `flash`-критик **`614563e9`**: **`F1 9/10`, `F2 8.5/10`, `F6 8.5/10`**, **`blkRows 35–42% → 0–0.64%`**, **`C01/C04/C11 maxAbsDiff=0`**.
+  - Русская десятичная запятая `6,5 мм` (`PanoramicWorkspace.tsx`), `resolvePanoramicSoftVacHU`, `escapePriority+2` (`CbctProblemReportModal.tsx`).
+- **✅ `65f19ec286` (`Batch107`):** darkroom-палитра `--palette-graphite-*` и фикс hover leak в `DoctorCbctPreviewCanvas.tsx` + честный template-режим ТРГ и изоляция drag (`CephCollageStudioPanel.tsx`).
+- **🔴 Открытые досье `W0c-2` (НЕ `✅ DONE`!):**
+  - **`W0c-2b` (`B117` — в работе):** обрезка дуги `autoArch/adaptiveBoneTails.ts:47,87,97` (`-9.7..-70.9 мм` на `11/11`, `C08`: `171.1 vs 242.0 мм`).
+  - **`W0c-2c` + `W0c-1b` (`B119` — в работе):** `cbctAutoArchV2Contracts.ts:439` (`affineGain` clamp `0.15`) + остатки `cbctArchProjectionMath.ts:143,208,221`.
+  - **Насыщение `Int16Array`:** `C01 calMax = 29548 / 32767` (держать на контроле запаса перед любым масштабированием!).
+- **⛔ Замок `DeepSeek 4.1` (AgentRouter):** остаётся **СТРОГО ЗАКРЫТ** до закрытия `W0c-2b` (`B117`) и повторного слепого `P0→P3` (`flash` + `flash_lite`).

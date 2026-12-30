@@ -30,7 +30,12 @@ This document details the database architecture, migration mechanism, and table 
 
 <!-- DOCS_DRIFT_METRICS: measured_at=2026-12-20 schema_files=105 pg_tables=324 pg_enums=49 columns=5091 ddl_top_sql=31 ddl_archive_sql=302 ddl_total_sql=333 ddl_parsed_tables=325 ddl_max=0348 -->
 
-> **Срез синхронизации БД `2026-12-30` (`HEAD = 413804c5ab` — `B95/92/84/77/93` + `B68/71/76/80` + `DDL 0364 → 0365`):**
+> **Срез синхронизации БД `2026-12-30` (`HEAD = 9664fc8c80` — `B109/97/102` + `B95/92/84/77/93` + `B68/71/76/80` + `DDL 0364 → 0365`):**
+> - **✅ `e291377a5b` (`Batch109`, `4` ф., `12/12 mut`) + `3f5f053bc1` (`Batch97`, `15` ф., `11/11 mut`) — аудит PG18 `pg_indexes` и `EXPLAIN`:**
+>   * **Дрейф индексов (ждёт ОК владельца на `DDL 0365`, см. `scratch/proposed_0365_indexes_note.sql`):** в живой PG18 **ОТСУТСТВУЮТ** `payments_document_id_idx` (`billingPaymentsAndFiscalSchema.ts:119`) и **`3` индекса `patient_invoices`** (`patient_invoices_org_status_idx`, `idx_patient_invoices_org_created_desc`, `patient_invoices_org_patient_created_idx`; `billingInvoicesSchema.ts:62-73`), а также `(organization_id, id)` для keyset pagination `payments`.
+>   * **Распределение связей `payments` (`1396` строк):** `inv=NULL doc=NULL = 665 (47.6%)`, `inv=doc = 360 (25.8%)`, **`inv-only = 275 (19.7%)`**, **`inv!=doc = 50 (3.6%)`**, `doc-only = 46 (3.3%)`; `patient_invoices` = `758 rows / 1928 kB`.
+>   * **Правило `isNotVoidedOrCancelledInvoicePaymentSql(orgId)`:** **всегда передавать `orgId`** — без него SubPlan 2 делает Seq Scan `patient_invoices` всех тенантов (`cost=0.00..34.48`); с `orgId` — `1.533 ms` (`SubPlan 2 = 0.231 ms`). *Хвост:* `marketingCampaignCrudHandlers.ts:210-216` (`crmLeads` без `LIMIT`).
+> - **✅ `c8e1a499bf` (`Batch102`, `10` ф., `9/9 mut`):** Roles Commit 3B — унифицированы `StaffRole`/`ROLE_DISPLAY_NAMES`/`staffRoleLabels` из `ROLE_REGISTRY`, переименован `PayrollStaffRole`, сняты фантомный `doctorName` и `Выполнить`.
 > - **✅ `413804c5ab` (`Batch95`, `81` ф., `+1005/-225`, `9/9 mut`):** дедуп `quick-writeoff-package` SSOT (`check:route-callers PASS`), честная пометка `0n` счёта и изоляция `orgId`.
 > - **✅ `17f0abef24` (`Batch92`, `141` ф., `+930/-308`, `9/9 mut`):** честный Day-1/offline статус кассы и телефонии + 7-локальный ключ.
 > - **✅ `e8f1d555e4` (`Batch84`, `5` ф., `+1244/-267`, `9/9 mut`):** `dailyFactsWarehouseService` (фикс PG `42702` `k.resolved_clinic_id`), `marketingCohortService` (1-pass SQL agg O(1) RAM), `-2X` + `COALESCE(invoice_id, document_id)` + `isNotSandboxPaymentSql`, `agentC1C4Routes.ts:118-123` осознанно `solo_doctor`-only.

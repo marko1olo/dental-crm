@@ -2,7 +2,9 @@
 # (БИБЛИЯ ХУДОЖЕСТВЕННОЙ И АНАТОМИЧЕСКОЙ ОЦИФРОВКИ ОДОНТОГРАММЫ DENTE)
 
 > ⚠️ СТАТУС ДОКУМЕНТА: ВЫСШИЙ КАНОНИЧЕСКИЙ СТАНДАРТ ДЛЯ ОДОНТОГРАММЫ DENTE.
-> - **Срез `2026-12-30` (`HEAD = 8ad597dfd3`, `B85/89/64/66/67`):**
+> - **Срез `2026-12-30` (`HEAD = 9664fc8c80`, `B110/96/107/94/85/89/64/66/67`):**
+>   * **✅ `2af5f7f9cb` (`Batch110`, `11` ф., `10/10 mut`) + `e46d43edec` (`Batch96`, `42` ф., `9/10 mut`):** **все 3 боевых вызова `dispatchOdontogramSoapAndBundle` пробрасывают `serviceCatalog`** (`useOdontogramApplyToothState`, `OdontogramRadialMenuSlot`, `useVisitToothHandlers`); общий `resolveVisitOrthoContext`, `0` accent fg/тинтов в `radialMenu`/`VoiceDictationOverlay`.
+>   * **✅ `65f19ec286` (`Batch107`, `8` ф., `10/10 mut`) + `b6c923aee8` (`Batch94`, `20` ф., `10/10 mut`):** честный template-режим ТРГ (сняты тихие нормы `DEFAULT_LANDMARKS` и `220000`, изолирован ceph drag в `CephCollageStudioPanel`), `0` ortho accent/dark-slate/SVG hex.
 >   * **✅ `a608a51b95` (`Batch85`, `76` ф., `12/12 mut`) + `1c05d90889` (`Batch89`, `14` ф., `9/9 mut`):** `surgery/**` `0` fg/tint/dark-slate + тема `oled` + `Плетёный`; `multiline` в `QuickServiceBundlesSection`, проброс `orgId`/`visitId` в `OrthopedicsChairsidePanel`.
 >   * **✅ `7fb2d3d58c` (`Batch64`, `9/9 mut`):** в `ImplantPassportCard.tsx` исправлены `11` `primary-text`, `--primary-rgb` и **SVG `fill="var(--primary-fg)"`** (завершено в `B74 5b984f34a8`).
 >   * **✅ `20f3f583d8` (`Batch67`, `8/8 mut`):** demo-gate `TI_BASE_CATALOG` (`implantTiBaseCatalog.ts`) и `canonicalCatalogFixturesA/B` + **фикс `NaN`** в `STANDARD_IMPLANT_CATALOG` (`implantSafetyEngine.ts`).

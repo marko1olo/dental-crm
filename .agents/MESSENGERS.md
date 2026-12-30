@@ -11,7 +11,10 @@
 
 > 🧭 **Navigation:** [🗺️ Master Documentation Index (.agents/INDEX.md)](file:///C:/Clinic_MVP/dental-crm/.agents/INDEX.md) | [📚 Documentation Knowledge Hub (docs/README.md)](file:///C:/Clinic_MVP/dental-crm/docs/README.md)
 > Status: IMPLEMENTED & VERIFIED (SEV-1/SEV-2 resolved, AES-256-GCM token encryption, dead duplicates purged, 4-state visual proofs verified).
-> **Срез синхронизации `2026-12-30` (`HEAD = 8ad597dfd3` — `B77/81/65/80`):**
+> **Срез синхронизации `2026-12-30` (`HEAD = 9664fc8c80` — `B101/102/106/108/113` + `B77/81/65/80`):**
+> - **✅ `216b985d79` (`Batch113`, `6` ф., `12/12 mut`) + `6371a71c6f` (`Batch101`, `12` ф., `12/12 mut`):** `OperatorHandoverService` (`packages/shared/src/messaging/omnichannel/operatorHandoverService.ts`) — убраны `Math.random`/emoji/ALL-CAPS/`ё`; очищены `messageTemplates.ts`, `npsSurveyEngine.ts`, `appointmentSlotMatcher.ts`, `sbpPaymentEngine.ts`.
+> - **✅ `c8e1a499bf` (`Batch102`, `10` ф., `9/9 mut`) + `9664fc8c80` (`Batch106`, `64` ф., `10/10 mut`) + `c9a26f6607` (`Batch108`, `22` ф., `10/10 mut`):** исправлен `WhatsappStatusHeader.tsx`, сняты фейковые chat online-бейджи (`components/chat/`), TG/VK WCAG 11-тем (`TelegramStudioModal.tsx`, `VkChannelPanel.tsx`).
+> - **Открытые хвосты мессенджеров:** `packages/shared/src/messaging/omnichannel/botDialogManager.ts`; **`channel.toUpperCase()`** = **`13` ф. / `26` хитов** (`4` web + `9` api); `TelegramStudioModal.tsx:625` placeholder `"г. ..., ул. ..., д. ..."`.
 > - **✅ `258f62e18a` (`Batch77`, `13` ф., `8/8 assert-killed`):** унифицирован селектор провайдера WhatsApp; **✅ `260ad594c4` (`Batch81`, `19` ф., `9/9 mut`):** VK connect возвращает `isEnabled`/`isActive` и сбрасывает stale `lastVerify*` в Vault.
 > - **✅ `0ae91d9a5e` (`Batch65`):** **`9 → 0`** `dente_whatsapp_bot_configs` `.limit(1)` заменены на SSOT **`apps/api/src/services/messaging/whatsappBotConfigSelector.ts`** (`updated_at DESC NULLS LAST, id ASC`, вкл. `connectWaba` в `whatsappConnectionHub.ts`), сохранён **`422 MarketingConsentRequired`** (`waveB2RouteFactoriesBatch2.test.ts:471`, `+201 service`, `7/7 mut`). *Остатки (`DDL 0365`):* `UNIQUE (organization_id, provider)`. *`[ПРОВЕРЕНО: ЧИСТО]`*: `mediaHandlerRoutes:142`, `messageSenderRoutes:107,211` (`patients`/`communicationEvents`).
 > Telegram remains in its own `telegram` settings tab — NOT touched here.

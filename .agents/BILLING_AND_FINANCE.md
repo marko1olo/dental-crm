@@ -1,6 +1,18 @@
 # 💰 Billing, 54-FZ Fiscal Cashiering & Integrations Highway
 
-> **Срез синхронизации `2026-12-30` (`HEAD = 413804c5ab` — `B95/92/84/89/91` + `B71/75/76/79`):**
+> **Срез синхронизации `2026-12-30` (`HEAD = 9664fc8c80` — `B109/97/106/113/110/96/107` + `B95/92/84/89/91` + `B71/75/76/79`):**
+> - **✅ `3f5f053bc1` (`Batch97`, `15` ф., `11/11 mut`) + `e291377a5b` (`Batch109`, `4` ф., `12/12 mut`):** SSOT `isNotVoidedOrCancelledInvoicePaymentSql(orgId)` + `paymentRefundSql` + `isNotSandboxPaymentSql` в `15` модулях аналитики/отчётов/PnL/маркетинга/`cronAnalyticsWorker.ts`, signed refunds в `biAnalyticsCohorts`, keyset `LIMIT 1000` в `financialPnl`/`timeseries`. (`payments` `inv-only = 19.7%`, `inv!=doc = 3.6%`; `DDL 0365` индексы — в `scratch/proposed_0365_indexes_note.sql`.)
+> - **✅ `9664fc8c80` (`Batch106`, `64` ф., `10/10 mut`) + `216b985d79` (`Batch113`, `6` ф., `12/12 mut`) + `65f19ec286` (`Batch107`):** `0` accent fg/тинтов в catalog/payroll/chat/finance (A4 `#0f766e`); убраны фейковый ФН `9960440301849210` и пустой `fn=&` (`offlineBatch/{batchProcessor,zReportExtractor}.ts`); снят хардкод `220000` в ортодонтии.
+> - **✅ `e46d43edec` (`Batch96`, `42` ф., `9/10 mut`) + `2af5f7f9cb` (`Batch110`, `11` ф., `10/10 mut`):** нормализованы `17` кириллических кодов хирургии (`plasmolifting → A11.07.011`), выжжены `Air-Flow`/`Woodpecker`/`Kerr`/`Bifluorid`/`Skandonest` в `visit/`.
+> - **⚠️ Таблица конфликтов Приказа `804н` (`packages/shared/src/clinical/clinicalPricelistOrthopedicsData.ts:45,93-102`, ждёт юриста/владельца!):**
+>   | № (`id`) | Код в файле | Наименование | Причина проверки |
+>   |---:|---|---|---|
+>   | `#667` | `A23.07.002.050` | Коррекция протеза | Сверить локальное `.050` расширение с `804н` |
+>   | `#668` | `A16.07.049.001` | Фиксация коронки, вкладки | Локальное `.001` (база `A16.07.049`) |
+>   | `#703` | `A16.07.046.001` | Фиксация металлической брекет-системы | Локальное `.001` под `A16.07.046` |
+>   | `#704` | `A16.07.046.002` | Фиксация керамической брекет-системы | Локальное `.002` под `A16.07.046` |
+>   | `#706` | `A16.07.047.001` | Снятие брекет-системы | Локальное `.001` под `A16.07.047` |
+>   | `#707` | `A16.07.049.002` | Установка несъёмного ретейнера | Локальное `.002` под `A16.07.049` (ортодонтия vs ортопедия) |
 > - **✅ `413804c5ab` (`Batch95`, `81` ф., `+1005/-225`, `9/9 mut`):** `0` accent fg/тинтов/dark-only CSS в `billing`/`inventory`/`cashbox`/`split`, честная пометка `0n` счёта и изоляция `orgId`, `check:route-callers PASS`.
 > - **✅ `17f0abef24` (`Batch92`, `141` ф., `+930/-308`, `9/9 mut`):** честный Day-1/offline статус кассы.
 > - **✅ `e8f1d555e4` (`Batch84`, `5` ф., `+1244/-267`, `9/9 mut`):** `-2X` + `COALESCE(invoice_id, document_id)` + `isNotSandboxPaymentSql` в `marketingCohortService` (1-pass SQL agg O(1) RAM), `dailyFactsWarehouseService` (PG `42702` `k.resolved_clinic_id`), `fraudDetectionEngine`.

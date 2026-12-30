@@ -3,7 +3,7 @@
 ## Архитектурный обзор и статус инквизиции
 - **Мандат 8b (Декомпозиция монолитов $\le 120$ строк):**
   - Все монолиты стилей и логики распилены на компактные независимые модули:
-    - `ToothContextDrawer.css` (1602L -> 42L фасад + 21 модуль в `toothDrawer/styles/`, все $\le 108$ строк).
+    - `ToothContextDrawer.css` (1602L -> 36L фасад + 15 модулей в `toothDrawer/styles/`, все $\le 108$ строк; *`2026-12-30`, `d09fcf79e3` `B104+105`: удалён неиспользуемый `toothDrawerDosageGauge.css`, `0` ссылок в коде/CSS/доках*).
     - `photoProtocol.css` (920L -> 18L фасад + 12 модулей в `orthoModal/styles/`, все $\le 108$ строк).
     - `icd10Selector.css` (586L -> 8L фасад + 6 модулей в `icd10/styles/`, все $\le 108$ строк).
     - `DiagnosticDrawer.css` (441L -> 24L фасад + 5 модулей в `diagnosticDrawer/styles/`, все $\le 101$ строк).
@@ -49,3 +49,4 @@
 - Vitest Suites: `apps/web/src/components/diagnostics/__tests__/` (4 тест-сьюта, 31 тест, 100% pass).
 - CSS Tokens & Syntactic Audit: `scripts/check-css-tokens.mjs` — 0 неразрешенных токенов во всех темах.
 - Line Count Compliance: `apps/web/src/components/diagnostics` — 0 производственных файлов > 120 строк.
+- **Синхронизация `2026-12-30` (`HEAD = 9664fc8c80`, `d09fcf79e3` `B104+105`):** физически удалён `apps/web/src/components/diagnostics/toothDrawer/styles/toothDrawerDosageGauge.css` (осталось `15` `@import`-модулей в `ToothContextDrawer.css`); в `CbctProblemReportModal.tsx` поднято `escapePriority+2`. *4-State PNG (`ToothContextDrawer`, `CbctProblemReportModal`) — в очереди пересъёмки.*

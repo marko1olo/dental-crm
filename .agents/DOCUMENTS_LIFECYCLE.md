@@ -1,7 +1,9 @@
 # 📄 Outpatient Documents, Legal Forms & PDF Lifecycle
 
-> **Срез синхронизации `2026-12-30` (`HEAD = 8ad597dfd3` — `B85/91/83/80/74`):**
-> - **✅ `a608a51b95` (`Batch85`, `76` ф., `+854/-261`, `12/12 mut`):** `documents/**` + `surgery/**` + `DentePatientLocaleQuickSwitcher` — `0` fg/tint/dark-slate, тема `oled`, `-7 !important`, сохранён A4 чёрный-на-белом, `Плетёный`. *Заметка `B99`:* `surgicalOperationProtocol/css.ts` использует `#0f766e` (не `#0d9488`!).
+> **Срез синхронизации `2026-12-30` (`HEAD = 9664fc8c80` — `B99/103/106/108/113` + `B85/91/83/80/74`):**
+> - **✅ `b9877fc08e` (`Batch99`, `101` ф., `12/12 mut`) + `b5b8e8634e` (`Batch103`, `78` ф., `9/9 mut`) + `9664fc8c80` (`Batch106`, `64` ф., `10/10 mut`) + `c9a26f6607` (`Batch108`, `22` ф., `10/10 mut`) + `216b985d79` (`Batch113`, `6` ф., `12/12 mut`):** A4 print `#0f766e` (`B99` + `B103` warranty + `B106` `ServiceReceipt`/`CashReceiptA4`), `clinicTimezone` в согласиях (`B108`), убраны примеры «Арбат» из `packages/shared/src/documents/templateVariables/representativeVariables.ts` и `messageTemplates.ts` (`B113`).
+> - **Открытые хвосты документов:** прочие `exampleValue` в `representativeVariables.ts`; `apps/web/src/components/documents/paidContract/contractDefaultParties.ts:68-69,88` (`Arbat` за `isDemo`); `packages/shared/src/insurance/catalogs/dmsInsurersCatalog.ts:229-236` (`DEFAULT_CLINIC_PROFILE`).
+> - **✅ `a608a51b95` (`Batch85`, `76` ф., `+854/-261`, `12/12 mut`):** `documents/**` + `surgery/**` + `DentePatientLocaleQuickSwitcher` — `0` fg/tint/dark-slate, тема `oled`, `-7 !important`, сохранён A4 чёрный-на-белом, `Плетёный`. *Уточнено:* `surgicalOperationProtocol/css.ts` использует `#0f766e` (не `#0d9488`).
 > - **✅ `8ad597dfd3` (`Batch91`, `40` ф., `12/12 mut`):** снят дефолт `volumeMl ?? 1.7` (`soapDiaryRenderer.ts`) и фейк-дефолты `clinicalProtocolTool.ts`, дебренд `cadespluginFacade` / `patientTimelineEngine` / `exocadProjectGenerator` (`DENTE` non-comment в `packages/shared/src`: `33 → 18` ф.).
 > - **✅ `5588bf7d75` (`Batch83`, `36` ф., `8/8 mut`):** в `apps/api/src/ai/clinicalNotes/soapDiaryRenderer.ts` фантомные фолбэки заменены на `"—"`.
 > - **✅ `6fc1b8c8f4` (`Batch80`, `15` ф., `8/8 mut`):** `generateCareMemo` и `patientCareInstructionsEngine.ts` очищены от `dente.ru` QR-фолбэка, `7` локалей напоминаний дебрендированы.
