@@ -197,6 +197,111 @@ function validateParsedPayload<TResponse>(
 	);
 }
 
+export interface CombinedRequestAbortSignal {
+	readonly signal: AbortSignal;
+	readonly cleanup: () => void;
+}
+
+function createTimeoutAbortReason(): Error {
+	if (typeof DOMException === "function") {
+		return new DOMException("The operation timed out.", "TimeoutError");
+	}
+	const err = new Error("The operation timed out.");
+	err.name = "TimeoutError";
+	return err;
+}
+
+/**
+ * Safely combines a request timeout with an optional external AbortSignal.
+ * Falls back cleanly on runtimes without `AbortSignal.timeout` / `AbortSignal.any`,
+ * short-circuits pre-aborted signals with 0 timers/listeners, skips timers for
+ * non-positive timeouts, calls `.unref?.()` when available, and exposes an
+ * idempotent `cleanup()` to release timers and abort listeners in `finally`.
+ */
+export function combineRequestAbortSignal(
+	timeoutMs: number | undefined,
+	externalSignal?: AbortSignal | undefined,
+): CombinedRequestAbortSignal {
+	if (externalSignal?.aborted) {
+		return { signal: externalSignal, cleanup: () => {} };
+	}
+
+	const hasValidTimeout =
+		typeof timeoutMs === "number" && Number.isFinite(timeoutMs) && timeoutMs > 0;
+	const safeTimeoutMs = hasValidTimeout ? Math.max(1, Math.floor(timeoutMs)) : 0;
+
+	if (!hasValidTimeout) {
+		return {
+			signal: externalSignal ?? new AbortController().signal,
+			cleanup: () => {},
+		};
+	}
+
+	const hasNativeTimeout =
+		typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function";
+	const hasNativeAny =
+		typeof AbortSignal !== "undefined" && typeof AbortSignal.any === "function";
+
+	if (!externalSignal && hasNativeTimeout) {
+		return {
+			signal: AbortSignal.timeout(safeTimeoutMs),
+			cleanup: () => {},
+		};
+	}
+
+	if (externalSignal && hasNativeAny && hasNativeTimeout) {
+		return {
+			signal: AbortSignal.any([externalSignal, AbortSignal.timeout(safeTimeoutMs)]),
+			cleanup: () => {},
+		};
+	}
+
+	const controller = new AbortController();
+	let cleaned = false;
+	let timer: ReturnType<typeof setTimeout> | null = null;
+	let onAbort: (() => void) | null = null;
+
+	const cleanup = (): void => {
+		if (cleaned) return;
+		cleaned = true;
+		if (timer !== null) {
+			clearTimeout(timer);
+			timer = null;
+		}
+		if (externalSignal && onAbort) {
+			externalSignal.removeEventListener("abort", onAbort);
+			onAbort = null;
+		}
+	};
+
+	if (externalSignal) {
+		onAbort = (): void => {
+			cleanup();
+			controller.abort(externalSignal.reason);
+		};
+		externalSignal.addEventListener("abort", onAbort, { once: true });
+	}
+
+	timer = setTimeout(() => {
+		timer = null;
+		cleanup();
+		controller.abort(createTimeoutAbortReason());
+	}, safeTimeoutMs);
+	if (
+		typeof timer === "object" &&
+		timer !== null &&
+		"unref" in timer &&
+		typeof timer.unref === "function"
+	) {
+		timer.unref();
+	}
+
+	return {
+		signal: controller.signal,
+		cleanup,
+	};
+}
+
 const MUTATION_METHODS = new Set<HttpMethod>(["POST", "PUT", "PATCH", "DELETE"]);
 
 export class DenteApiClient {
@@ -264,48 +369,54 @@ export class DenteApiClient {
 			hasBody,
 		});
 
-		const timeoutMs = options.timeoutMs ?? this.config.defaultTimeoutMs ?? 30_000;
-		const timeoutSignal = AbortSignal.timeout(timeoutMs);
-		const combinedSignal = options.signal
-			? AbortSignal.any([options.signal, timeoutSignal])
-			: timeoutSignal;
-
 		let serializedBody: string | undefined;
 		if (hasBody) {
 			serializedBody = typeof options.body === "string" ? options.body : JSON.stringify(options.body);
 		}
 
-		const res = await fetchImpl(url, {
-			method: options.method,
-			headers,
-			signal: combinedSignal,
-			...(serializedBody !== undefined ? { body: serializedBody } : {}),
-		});
+		const timeoutMs = options.timeoutMs ?? this.config.defaultTimeoutMs ?? 30_000;
+		const { signal: combinedSignal, cleanup: cleanupAbort } = combineRequestAbortSignal(
+			timeoutMs,
+			options.signal,
+		);
 
-		if (!res.ok) {
-			let rawErrorText = "";
-			let parsedErrorPayload: unknown = null;
-			try {
-				rawErrorText = await res.text();
-				if (rawErrorText.trim().length > 0) {
-					parsedErrorPayload = JSON.parse(rawErrorText);
+		let res: Response;
+		let rawText: string;
+		try {
+			res = await fetchImpl(url, {
+				method: options.method,
+				headers,
+				signal: combinedSignal,
+				...(serializedBody !== undefined ? { body: serializedBody } : {}),
+			});
+
+			if (!res.ok) {
+				let rawErrorText = "";
+				let parsedErrorPayload: unknown = null;
+				try {
+					rawErrorText = await res.text();
+					if (rawErrorText.trim().length > 0) {
+						parsedErrorPayload = JSON.parse(rawErrorText);
+					}
+				} catch (err: unknown) {
+					this.config.onWarning?.("Failed to parse HTTP error body as JSON", {
+						status: res.status,
+						url,
+						err: err instanceof Error ? err.message : String(err),
+					});
 				}
-			} catch (err: unknown) {
-				this.config.onWarning?.("Failed to parse HTTP error body as JSON", {
-					status: res.status,
-					url,
-					err: err instanceof Error ? err.message : String(err),
-				});
+				const info = extractErrorDetails(parsedErrorPayload, rawErrorText, res.status);
+				throw new DenteApiError(info.message, res.status, info.code, info.details);
 			}
-			const info = extractErrorDetails(parsedErrorPayload, rawErrorText, res.status);
-			throw new DenteApiError(info.message, res.status, info.code, info.details);
-		}
 
-		if (res.status === 204) {
-			return undefined;
-		}
+			if (res.status === 204) {
+				return undefined;
+			}
 
-		const rawText = await res.text();
+			rawText = await res.text();
+		} finally {
+			cleanupAbort();
+		}
 		if (!rawText.trim()) {
 			return undefined;
 		}

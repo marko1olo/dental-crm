@@ -24,9 +24,14 @@ import {
 	getActiveModelManifestV2,
 	isRecordedModelUnavailable,
 	recordModelCallOutcome,
+	resolveModelProviderFromManifest,
 	resolveSealedAiGatewayRoute,
 	SEED_MODEL_MANIFEST_V2,
 } from "../modelManifestV2.js";
+import {
+	normalizeRfOrLocalChatProvider,
+	type RfOrLocalChatProviderKind,
+} from "../router/rfProviderAdapters.js";
 import {
 	AiPrivacyBlockedError,
 	prepareAiOutboundGuard,
@@ -231,6 +236,68 @@ interface TriageVisionCandidateSlot {
 	readonly baseUrl: string | undefined;
 }
 
+function canonicalizeRfTriageProvider(
+	raw: string | null | undefined,
+): RfOrLocalChatProviderKind | null {
+	const norm = (raw ?? "").trim().toLowerCase();
+	if (!norm) return null;
+	if (norm === "salutespeech" || norm === "salute_speech") return "gigachat";
+	if (norm === "yandex_speechkit") return "yandexgpt";
+	return normalizeRfOrLocalChatProvider(norm);
+}
+
+function resolveRfVisionProvider(
+	model: string,
+	decisionProvider: string | undefined,
+	slotProvider: string | undefined,
+	manifest: ReturnType<typeof getActiveModelManifestV2>,
+	slotLeadModel: string | undefined,
+): RfOrLocalChatProviderKind {
+	// 1. Explicit per-model override declared in manifest.modelProviders wins first.
+	const modelDeclaredProvider = canonicalizeRfTriageProvider(
+		resolveModelProviderFromManifest(model, manifest),
+	);
+	if (modelDeclaredProvider) {
+		return modelDeclaredProvider;
+	}
+
+	const lower = model.trim().toLowerCase();
+	// 2. Unambiguous model prefixes / vendor families keep mixed-vendor slots safe
+	//    (e.g. `rf_vision = { provider: "gigachat", models: ["GigaChat-2-Max", "yandexgpt"] }`).
+	if (/^(?:ollama|local|vllm|lmstudio|llamacpp)\//.test(lower)) {
+		return "ollama";
+	}
+	if (lower.startsWith("gpt://") || lower.includes("yandexgpt")) {
+		return "yandexgpt";
+	}
+	if (lower.includes("gigachat")) {
+		return "gigachat";
+	}
+
+	// 3. Explicit slot/decision provider wins over ambiguous substrings (e.g. cloud Qwen
+	//    hosted on YandexGPT/GigaChat must NOT fall back to 127.0.0.1 Ollama).
+	//    Preserve seed fallback for secondary local Ollama tags like `qwen2.5-vl:7b`.
+	const isSecondarySlotEntry =
+		slotLeadModel !== undefined && model.trim() !== slotLeadModel.trim();
+	const looksLikeOllamaTag =
+		lower.includes("ollama") || (lower.includes("qwen") && /:\d+(?:\.\d+)?b\b/.test(lower));
+	if (isSecondarySlotEntry && looksLikeOllamaTag) {
+		return "ollama";
+	}
+
+	const explicitSlotOrDecision = canonicalizeRfTriageProvider(
+		decisionProvider || slotProvider,
+	);
+	if (explicitSlotOrDecision) {
+		return explicitSlotOrDecision;
+	}
+
+	// 4. Last-resort heuristic only when manifest/decision supplied no provider.
+	if (lower.includes("qwen")) return "ollama";
+	if (lower.includes("yandex")) return "yandexgpt";
+	return "gigachat";
+}
+
 function buildVisionCandidateSlots(input: {
 	readonly privacyMode: AiPrivacyMode;
 	readonly routingMode: "server_managed" | "custom_byok";
@@ -276,11 +343,13 @@ function buildVisionCandidateSlots(input: {
 	for (const model of candidateModels) {
 		const lower = model.toLowerCase();
 		if (input.privacyMode === "rf_only") {
-			const rfProvider: TriageVisionCandidateSlot["provider"] = lower.includes("qwen")
-				? "ollama"
-				: lower.includes("yandex")
-					? "yandexgpt"
-					: "gigachat";
+			const rfProvider = resolveRfVisionProvider(
+				model,
+				decision.provider,
+				slotDef?.provider,
+				manifest,
+				slotDef?.models[0],
+			);
 			const rfBaseUrl =
 				rfProvider === "ollama"
 					? process.env.OLLAMA_BASE_URL?.trim() || "http://127.0.0.1:11434/v1"
@@ -311,16 +380,31 @@ function buildVisionCandidateSlots(input: {
 	}
 
 	if (slots.length === 0 && decision.model) {
-		const fallbackProvider = input.privacyMode === "rf_only" ? "gigachat" : "gemini";
-		const resolvedFallback = resolveOutboundAiBaseUrl({
-			provider: fallbackProvider,
-			requestedBaseUrl:
-				input.privacyMode === "rf_only"
-					? decision.baseUrl
-					: decision.baseUrl ?? GEMINI_BASE_URL,
-			privacyMode: input.privacyMode,
-			isByok: input.routingMode === "custom_byok",
-		});
+		const fallbackProvider =
+			input.privacyMode === "rf_only"
+				? resolveRfVisionProvider(
+						decision.model,
+						decision.provider,
+						slotDef?.provider,
+						manifest,
+						slotDef?.models[0],
+					)
+				: "gemini";
+		const resolvedFallback =
+			fallbackProvider === "ollama"
+				? {
+						baseUrl:
+							process.env.OLLAMA_BASE_URL?.trim() || "http://127.0.0.1:11434/v1",
+					}
+				: resolveOutboundAiBaseUrl({
+						provider: fallbackProvider,
+						requestedBaseUrl:
+							input.privacyMode === "rf_only"
+								? decision.baseUrl
+								: decision.baseUrl ?? GEMINI_BASE_URL,
+						privacyMode: input.privacyMode,
+						isByok: input.routingMode === "custom_byok",
+					});
 		slots.push({
 			provider: fallbackProvider,
 			model: decision.model,

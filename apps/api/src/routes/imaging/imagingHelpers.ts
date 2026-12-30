@@ -126,9 +126,16 @@ export function createApiDicomScanYieldState(): ApiDicomScanYieldState {
 	return { units: 0, lastYieldAtMs: Date.now() };
 }
 
-export function createImagingRequestAbortSignal(request: FastifyRequest): AbortSignal {
+export interface ImagingRequestAbortScope {
+	readonly signal: AbortSignal;
+	readonly cleanup: () => void;
+}
+
+export function createImagingRequestAbortScope(
+	request: FastifyRequest,
+): ImagingRequestAbortScope {
 	const controller = new AbortController();
-	request.raw.once("close", () => {
+	const onClose = (): void => {
 		if (
 			request.raw.destroyed ||
 			request.raw.errored ||
@@ -136,8 +143,19 @@ export function createImagingRequestAbortSignal(request: FastifyRequest): AbortS
 		) {
 			controller.abort();
 		}
-	});
-	return controller.signal;
+	};
+	request.raw.once("close", onClose);
+	let cleaned = false;
+	const cleanup = (): void => {
+		if (cleaned) return;
+		cleaned = true;
+		request.raw.removeListener("close", onClose);
+	};
+	return { signal: controller.signal, cleanup };
+}
+
+export function createImagingRequestAbortSignal(request: FastifyRequest): AbortSignal {
+	return createImagingRequestAbortScope(request).signal;
 }
 
 export function throwIfApiDicomScanAborted(signal?: AbortSignal) {
@@ -185,8 +203,8 @@ export async function runAbortableImagingScan<T>(
 	reply: FastifyReply,
 	operation: (options: ApiDicomScanOptions) => Promise<T>,
 ) {
-	const requestSignal = createImagingRequestAbortSignal(request);
-	const { signal, cleanup: cleanupAbort } = combineAbortSignals(300_000, requestSignal);
+	const requestAbort = createImagingRequestAbortScope(request);
+	const { signal, cleanup: cleanupAbort } = combineAbortSignals(300_000, requestAbort.signal);
 
 	try {
 		return await operation({ signal });
@@ -195,6 +213,7 @@ export async function runAbortableImagingScan<T>(
 		throw error;
 	} finally {
 		cleanupAbort();
+		requestAbort.cleanup();
 	}
 }
 

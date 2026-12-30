@@ -979,7 +979,9 @@ export class ManifestSignerService {
 			? (canonicalizeRelayRfCloudProvider(rawProvider) ?? spec.defaultProvider)
 			: rawProvider;
 		const keptDefaultLead =
-			primaryModel === spec.defaultModels[0] && provider === spec.defaultProvider;
+			candidateRoutes === primaryRoutes &&
+			primaryModel === spec.defaultModels[0] &&
+			provider === spec.defaultProvider;
 		const maxOutputTokens = keptDefaultLead
 			? spec.defaultMaxOutputTokens
 			: clampSlotMaxOutputTokens(ownerRoute?.maxOutputTokens ?? spec.defaultMaxOutputTokens);
