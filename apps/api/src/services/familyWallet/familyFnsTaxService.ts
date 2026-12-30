@@ -12,19 +12,31 @@ import {
 	ANNUAL_TAX_DEDUCTION_LIMIT_RUB_PRE2024,
 	classifyNdflServiceCode,
 	classifyTaxDeduction804n,
+	computeKnd1151156MedicalBaseFromAllocations,
 	extractTaxYearFromDate,
 	formatShortEntityCode,
 	isNonMedicalGood,
 	kopecksToRubles,
 	rublesToKopecks,
 	normalizePaymentsForTaxCertificate,
+	type KndAllocationProjection,
 	type TaxDeductionPaymentItem,
 } from "@dental/shared";
 import { and, eq, inArray, or } from "drizzle-orm";
+import { toSafeKopecksNumber } from "../../core/safeJson.js";
 import { withTenantReadCtx, type TenantDb } from "../../db/rls.js";
 import { NON_MEDICAL_CALCULATION_SUBJECTS } from "../../documents/taxPaymentSnapshot.js";
 import { isPlainRecord } from "../../lib/safeHttpJson.js";
-import { familyGroups, invoiceItems, patientRelationships, patients, payments } from "../../db/schema.js";
+import {
+	familyGroups,
+	invoiceItems,
+	patientRelationships,
+	patients,
+	payments,
+	type PaymentFiscalLineAllocationRow,
+} from "../../db/schema.js";
+import { isReturnOrRefundedReceipt } from "../medlegal/taxDeductionModules/taxDeductionCalculator.pure.js";
+import { loadFiscalLineAllocationsByPaymentIdsInTx } from "../medlegal/taxDeductionModules/taxDeductionRepo.js";
 import { clinicTimeZone } from "../reports/managerReports/timezone.js";
 import {
 	buildFnsKnd1151156Xml,
@@ -72,6 +84,91 @@ interface NormalizedTaxLineInput {
 	readonly taxDeductionCode?: string | undefined;
 	readonly code804n?: string | undefined;
 	readonly amountKopecks: bigint;
+}
+
+function normalizePflaTaxCode(rawCode: string | null | undefined): "01" | "02" | null {
+	if (rawCode === "2" || rawCode === "02" || rawCode === "code_2_expensive_treatment") return "02";
+	if (rawCode === "1" || rawCode === "01" || rawCode === "code_1_standard") return "01";
+	return null;
+}
+
+function readRefundParentPaymentId(payment: {
+	readonly parentPaymentId: string | null;
+	readonly note: string | null;
+}): string | null {
+	const directParent = payment.parentPaymentId?.trim();
+	if (directParent) return directParent;
+	const noteMatch = /\[ref:([^\]]+)\]/.exec(payment.note ?? "");
+	return noteMatch?.[1]?.trim() || null;
+}
+
+function isPflaRowNonMedical(row: PaymentFiscalLineAllocationRow): boolean {
+	if (!row.isMedicalTaxDeductible) return true;
+	const fiscalCatNorm = row.fiscalCategory.trim().toLowerCase().replaceAll("ё", "е");
+	if (fiscalCatNorm && NON_MEDICAL_FISCAL_CATEGORIES.has(fiscalCatNorm)) return true;
+	return isNonMedicalGood(row.itemName, row.fiscalCategory);
+}
+
+function resolvePflaRowTaxCode(
+	row: PaymentFiscalLineAllocationRow,
+	explicitPaymentCode: "1" | "2" | null,
+): "01" | "02" {
+	const explicitRowCode = normalizePflaTaxCode(row.taxDeductionCode);
+	if (explicitRowCode !== null) return explicitRowCode;
+	if (explicitPaymentCode === "2") return "02";
+	if (explicitPaymentCode === "1") return "01";
+	return classifyTaxDeduction804n(undefined, row.itemName).categoryCode === "2" ||
+		classifyNdflServiceCode(row.itemName) === "2"
+		? "02"
+		: "01";
+}
+
+function computeSellPflaSplit(
+	sellRows: readonly PaymentFiscalLineAllocationRow[],
+	explicitPaymentCode: "1" | "2" | null,
+): { readonly standardCode01Kopecks: number; readonly expensiveCode02Kopecks: number } {
+	const projections: KndAllocationProjection[] = sellRows.map((row) => {
+		const nonMed = isPflaRowNonMedical(row);
+		return {
+			receiptRole: row.receiptRole,
+			fiscalCategory: row.fiscalCategory,
+			isMedicalTaxDeductible: !nonMed,
+			taxDeductionCode: nonMed ? null : resolvePflaRowTaxCode(row, explicitPaymentCode),
+			lineNetKopecks: toSafeKopecksNumber(row.lineNetKopecks),
+			refundedCashKopecks: toSafeKopecksNumber(row.refundedCashKopecks),
+			refundedCardKopecks: toSafeKopecksNumber(row.refundedCardKopecks),
+			refundedSbpKopecks: toSafeKopecksNumber(row.refundedSbpKopecks),
+			refundedAdvanceKopecks: toSafeKopecksNumber(row.refundedAdvanceKopecks),
+			refundedCreditKopecks: toSafeKopecksNumber(row.refundedCreditKopecks),
+		};
+	});
+	const result = computeKnd1151156MedicalBaseFromAllocations(projections);
+	return {
+		standardCode01Kopecks: result.standardCode01Kopecks,
+		expensiveCode02Kopecks: result.expensiveCode02Kopecks,
+	};
+}
+
+function computeOrphanSellReturnPflaSplit(
+	sellReturnRows: readonly PaymentFiscalLineAllocationRow[],
+	explicitPaymentCode: "1" | "2" | null,
+): { readonly standardCode01Kopecks: number; readonly expensiveCode02Kopecks: number } {
+	let code1Bi = 0n;
+	let code2Bi = 0n;
+	for (const row of sellReturnRows) {
+		if (isPflaRowNonMedical(row)) continue;
+		const lineKopBi = row.lineNetKopecks > 0n ? row.lineNetKopecks : 0n;
+		if (lineKopBi <= 0n) continue;
+		if (resolvePflaRowTaxCode(row, explicitPaymentCode) === "02") {
+			code2Bi += lineKopBi;
+		} else {
+			code1Bi += lineKopBi;
+		}
+	}
+	return {
+		standardCode01Kopecks: toSafeKopecksNumber(code1Bi),
+		expensiveCode02Kopecks: toSafeKopecksNumber(code2Bi),
+	};
 }
 
 function isNormalizedLineNonMedical(line: NormalizedTaxLineInput): boolean {
@@ -295,6 +392,7 @@ export async function generateFnsTaxCertificatesForFamilyLogic(params: {
 			const emptyPayments: Array<typeof payments.$inferSelect> = [];
 			const emptyRelationships: Array<typeof patientRelationships.$inferSelect> = [];
 			const emptyInvoiceItems: FamilyTaxInvoiceItemRow[] = [];
+			const emptyPflaMap = new Map<string, PaymentFiscalLineAllocationRow[]>();
 			return {
 				family: familyRow,
 				payerPatient: payerRow,
@@ -302,6 +400,7 @@ export async function generateFnsTaxCertificatesForFamilyLogic(params: {
 				allPayments: emptyPayments,
 				relationships: emptyRelationships,
 				invoiceItemRows: emptyInvoiceItems,
+				pflaByPaymentId: emptyPflaMap,
 				payerId: resolvedPayerId,
 			};
 		}
@@ -365,6 +464,12 @@ export async function generateFnsTaxCertificatesForFamilyLogic(params: {
 				),
 			);
 
+		const allPaymentIds = paymentRows.map((p) => p.id);
+		const pflaByPaymentId: Map<string, PaymentFiscalLineAllocationRow[]> =
+			allPaymentIds.length > 0
+				? await loadFiscalLineAllocationsByPaymentIdsInTx(tx, organizationId, allPaymentIds)
+				: new Map<string, PaymentFiscalLineAllocationRow[]>();
+
 		const resolvedTz = await clinicTimeZone(organizationId, tx);
 		return {
 			family: familyRow,
@@ -373,6 +478,7 @@ export async function generateFnsTaxCertificatesForFamilyLogic(params: {
 			allPayments: paymentRows,
 			relationships: relationshipRows,
 			invoiceItemRows,
+			pflaByPaymentId,
 			payerId: resolvedPayerId,
 			clinicTz: resolvedTz,
 		};
@@ -384,6 +490,7 @@ export async function generateFnsTaxCertificatesForFamilyLogic(params: {
 		allPayments,
 		relationships,
 		invoiceItemRows,
+		pflaByPaymentId,
 		payerId,
 		clinicTz,
 	} = txClient
@@ -404,6 +511,24 @@ export async function generateFnsTaxCertificatesForFamilyLogic(params: {
 	const memberIds = members.map((m) => m.id);
 	if (memberIds.length === 0) {
 		return [];
+	}
+
+	const refundedParentIds = new Set<string>();
+	for (const p of allPayments) {
+		const amtBi =
+			typeof p.amountKopecks === "bigint"
+				? p.amountKopecks
+				: BigInt(toSafeKopecksNumber(p.amountKopecks));
+		if (amtBi > 0n && (p.status === "refunded" || isReturnOrRefundedReceipt(p.fiscalReceipt))) {
+			refundedParentIds.add(p.id);
+		}
+	}
+
+	const sellPflaPaymentIds = new Set<string>();
+	for (const [paymentId, rows] of pflaByPaymentId.entries()) {
+		if (rows.some((r) => r.receiptRole === "sell" || r.receiptRole === "sell_correction")) {
+			sellPflaPaymentIds.add(paymentId);
+		}
 	}
 
 	const familyPayments = allPayments.filter((p) => {
@@ -478,16 +603,23 @@ export async function generateFnsTaxCertificatesForFamilyLogic(params: {
 			const amountKopecks =
 				typeof p.amountKopecks === "bigint"
 					? p.amountKopecks
-					: BigInt(Number(p.amountKopecks ?? 0));
-			const rawAmtKop = Number(amountKopecks);
-			// In-place voided/refunded card/SBP payments store status="refunded" with positive amountKopecks
-			// and no separate negative row; skip them so they neither count as taxable nor offset unrelated paid receipts.
-			if (p.status === "refunded" && rawAmtKop >= 0) {
+					: BigInt(toSafeKopecksNumber(p.amountKopecks));
+			const rawAmtKop = toSafeKopecksNumber(amountKopecks);
+			const rawReceipt = isPlainRecord(p.fiscalReceipt) ? p.fiscalReceipt : null;
+			// In-place voided/refunded card/SBP payments store status="refunded" (or refundedInPlace=true)
+			// with positive amountKopecks; skip them so they neither count as taxable nor offset unrelated paid receipts.
+			if ((p.status === "refunded" || isReturnOrRefundedReceipt(rawReceipt)) && rawAmtKop >= 0) {
 				continue;
 			}
 			const amtKop = rawAmtKop;
 
-			const explicitCode = p.taxDeductionCode === "2" ? "2" : p.taxDeductionCode === "1" ? "1" : null;
+			const normalizedExplicitCode = normalizePflaTaxCode(p.taxDeductionCode);
+			const explicitCode =
+				normalizedExplicitCode === "02"
+					? "2"
+					: normalizedExplicitCode === "01"
+						? "1"
+						: null;
 			const rawNote = p.note?.trim() || undefined;
 			const isExpensive =
 				explicitCode !== null
@@ -498,7 +630,6 @@ export async function generateFnsTaxCertificatesForFamilyLogic(params: {
 						);
 			const paymentDateIso = (p.paidAt ? p.paidAt : p.createdAt ? p.createdAt : new Date()).toISOString();
 			const docNum = p.fiscalReceiptNumber ? p.fiscalReceiptNumber.replace(/\D/g, "") : formatShortEntityCode(p.id, 8);
-			const rawReceipt = isPlainRecord(p.fiscalReceipt) ? p.fiscalReceipt : null;
 			if (rawReceipt) {
 				if (Reflect.get(rawReceipt, "isRetailSale") === true) continue;
 				const calcSubject = Reflect.get(rawReceipt, "calculationSubject");
@@ -522,8 +653,96 @@ export async function generateFnsTaxCertificatesForFamilyLogic(params: {
 			const baseReceiptNum = p.fiscalReceiptNumber || `ФД-${docNum}`;
 			const isRefundRow = amtKop < 0;
 
+			// Приоритет №1 (ст. 219 НК РФ): атомарные построчные аллокации payment_fiscal_line_allocations (PFLA).
+			// Для sell/sell_correction используем SSOT computeKnd1151156MedicalBaseFromAllocations (уже вычтены
+			// монотонные частичные/полные возвраты по каждой позиции — без смешивания товаров и медуслуг).
+			const paymentPflaRows = pflaByPaymentId.get(p.id) ?? [];
+			if (isRefundRow) {
+				const parentId = readRefundParentPaymentId(p);
+				if (parentId !== null && refundedParentIds.has(parentId)) {
+					continue;
+				}
+				const sellReturnRows = paymentPflaRows.filter((r) => r.receiptRole === "sell_return");
+				if (sellReturnRows.length > 0) {
+					// Родительский sell-платёж уже несёт обновлённые refunded* счётчики в своих PFLA-строках.
+					if (parentId !== null && sellPflaPaymentIds.has(parentId)) {
+						continue;
+					}
+					const orphanReturnSplit = computeOrphanSellReturnPflaSplit(sellReturnRows, explicitCode);
+					if (orphanReturnSplit.standardCode01Kopecks > 0) {
+						mappedItems.push({
+							id: `${p.id}-ret-c1`,
+							dateIso: paymentDateIso,
+							receiptNumber: `${baseReceiptNum}/1`,
+							fiscalDocumentNumber: docNum || "0",
+							fiscalSign,
+							serviceName: p.note || "Возврат: терапевтическая стоматология (Код 01)",
+							amountRub: kopecksToRubles(-orphanReturnSplit.standardCode01Kopecks),
+							amountKopecks: -orphanReturnSplit.standardCode01Kopecks,
+							taxCode: "1",
+							status: "refunded",
+							isRefund: true,
+						});
+					}
+					if (orphanReturnSplit.expensiveCode02Kopecks > 0) {
+						mappedItems.push({
+							id: `${p.id}-ret-c2`,
+							dateIso: paymentDateIso,
+							receiptNumber: `${baseReceiptNum}/2`,
+							fiscalDocumentNumber: docNum || "0",
+							fiscalSign,
+							serviceName: p.note || "Возврат: хирургическое стоматологическое лечение (Код 02)",
+							amountRub: kopecksToRubles(-orphanReturnSplit.expensiveCode02Kopecks),
+							amountKopecks: -orphanReturnSplit.expensiveCode02Kopecks,
+							taxCode: "2",
+							status: "refunded",
+							isRefund: true,
+						});
+					}
+					continue;
+				}
+			} else if (rawAmtKop > 0) {
+				const sellRows = paymentPflaRows.filter(
+					(r) => r.receiptRole === "sell" || r.receiptRole === "sell_correction",
+				);
+				if (sellRows.length > 0) {
+					const kndSplit = computeSellPflaSplit(sellRows, explicitCode);
+					if (kndSplit.standardCode01Kopecks > 0) {
+						mappedItems.push({
+							id: `${p.id}-pfla-c1`,
+							dateIso: paymentDateIso,
+							receiptNumber: `${baseReceiptNum}/1`,
+							fiscalDocumentNumber: docNum || "0",
+							fiscalSign,
+							serviceName: p.note || "Терапевтическая стоматология (Код 01)",
+							amountRub: kopecksToRubles(kndSplit.standardCode01Kopecks),
+							amountKopecks: kndSplit.standardCode01Kopecks,
+							taxCode: "1",
+							status: "paid",
+							isRefund: false,
+						});
+					}
+					if (kndSplit.expensiveCode02Kopecks > 0) {
+						mappedItems.push({
+							id: `${p.id}-pfla-c2`,
+							dateIso: paymentDateIso,
+							receiptNumber: `${baseReceiptNum}/2`,
+							fiscalDocumentNumber: docNum || "0",
+							fiscalSign,
+							serviceName: p.note || "Хирургическое стоматологическое лечение (Код 02)",
+							amountRub: kopecksToRubles(kndSplit.expensiveCode02Kopecks),
+							amountKopecks: kndSplit.expensiveCode02Kopecks,
+							taxCode: "2",
+							status: "paid",
+							isRefund: false,
+						});
+					}
+					continue;
+				}
+			}
+
 			// Ст. 219 НК РФ: исключаем сопутствующие товары (зубные щётки, пасты, ирригаторы)
-			// с приоритетом: позиции фискального чека -> строки счёта invoice_items -> комментарий платежа.
+			// с приоритетом: PFLA -> позиции фискального чека -> строки счёта invoice_items -> комментарий платежа.
 			const receiptLines = extractReceiptLines(rawReceipt);
 			const linkedInvoiceRows =
 				receiptLines.length === 0
@@ -545,8 +764,8 @@ export async function generateFnsTaxCertificatesForFamilyLogic(params: {
 					explicitCode,
 				);
 				if (split.hasNonMedical) {
-					const splitCode1Kop = Number(split.code1KopecksBi);
-					const splitCode2Kop = Number(split.code2KopecksBi);
+					const splitCode1Kop = toSafeKopecksNumber(split.code1KopecksBi);
+					const splitCode2Kop = toSafeKopecksNumber(split.code2KopecksBi);
 					if (splitCode1Kop === 0 && splitCode2Kop === 0) {
 						continue;
 					}
@@ -618,9 +837,9 @@ export async function generateFnsTaxCertificatesForFamilyLogic(params: {
 		}
 		const totalKopecksBi = code1KopecksBi + code2KopecksBi;
 		if (totalKopecksBi <= 0n) continue;
-		const code1Kopecks = Number(code1KopecksBi);
-		const code2Kopecks = Number(code2KopecksBi);
-		const totalKopecks = Number(totalKopecksBi);
+		const code1Kopecks = toSafeKopecksNumber(code1KopecksBi);
+		const code2Kopecks = toSafeKopecksNumber(code2KopecksBi);
+		const totalKopecks = toSafeKopecksNumber(totalKopecksBi);
 
 		// Kinship code: 1 = Self, 2 = Spouse, 3 = Parent, 4 = Child, 5 = Ward
 		let kinshipCode: "1" | "2" | "3" | "4" | "5" = "1";
@@ -732,7 +951,7 @@ export async function generateFnsTaxCertificatesForFamilyLogic(params: {
 		const statutoryLimitKopecks = rublesToKopecks(statutoryLimitRub);
 		const code01EligibleKopecks = Math.min(code1Kopecks, statutoryLimitKopecks);
 		const totalEligibleKopecks = code01EligibleKopecks + code2Kopecks;
-		const estimatedRefundKopecks = Number((BigInt(totalEligibleKopecks) * 13n) / 100n);
+		const estimatedRefundKopecks = toSafeKopecksNumber((BigInt(totalEligibleKopecks) * 13n) / 100n);
 		const estimated13PercentRefundRub = kopecksToRubles(estimatedRefundKopecks);
 
 		const signatoryFullName = signatory?.fullName
