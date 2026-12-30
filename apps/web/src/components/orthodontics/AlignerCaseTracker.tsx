@@ -471,7 +471,7 @@ export const AlignerCaseTracker: React.FC<AlignerCaseTrackerProps> = ({
 									const nextContacts = curContacts.map((c) => ({ ...c, completed: true }));
 									onChange((prev) => ({ ...prev, iprCompleted: true, iprContacts: nextContacts }));
 								}}
-								className="h-auto min-h-0 px-2 py-1 text-[10px] font-semibold rounded bg-[var(--teal-soft)] text-[var(--primary-text)] hover:bg-[var(--primary)] hover:text-white border-0"
+								className="h-auto min-h-0 px-2 py-1 text-[10px] font-semibold rounded bg-[var(--teal-soft)] text-[var(--primary-text)] hover:bg-[var(--primary)] hover:text-[var(--primary-fg)] border-0"
 							>
 								✓ Выполнить все
 							</DenteButton>
@@ -518,7 +518,7 @@ export const AlignerCaseTracker: React.FC<AlignerCaseTrackerProps> = ({
 												}}
 												className="h-auto min-h-0 px-0 py-0 font-bold gap-1 hover:underline bg-transparent hover:bg-transparent border-0"
 											>
-												<span className={`w-3.5 h-3.5 rounded-sm border flex items-center justify-center text-[9px] ${item.completed ? "bg-[var(--primary)] text-white border-[var(--primary)]" : "border-[var(--line)] bg-[var(--paper-soft)]"}`}>
+												<span className={`w-3.5 h-3.5 rounded-sm border flex items-center justify-center text-[9px] ${item.completed ? "bg-[var(--primary)] text-[var(--primary-fg)] border-[var(--primary)]" : "border-[var(--line)] bg-[var(--paper-soft)]"}`}>
 													{item.completed && "✓"}
 												</span>
 												<span>{item.contact}</span>
@@ -576,7 +576,7 @@ export const AlignerCaseTracker: React.FC<AlignerCaseTrackerProps> = ({
 												}}
 												className="h-auto min-h-0 px-0 py-0 font-bold gap-1 hover:underline bg-transparent hover:bg-transparent border-0"
 											>
-												<span className={`w-3.5 h-3.5 rounded-sm border flex items-center justify-center text-[9px] ${item.completed ? "bg-[var(--primary)] text-white border-[var(--primary)]" : "border-[var(--line)] bg-[var(--paper-soft)]"}`}>
+												<span className={`w-3.5 h-3.5 rounded-sm border flex items-center justify-center text-[9px] ${item.completed ? "bg-[var(--primary)] text-[var(--primary-fg)] border-[var(--primary)]" : "border-[var(--line)] bg-[var(--paper-soft)]"}`}>
 													{item.completed && "✓"}
 												</span>
 												<span>{item.contact}</span>

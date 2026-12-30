@@ -438,7 +438,7 @@ export const RadiologyReferralPreviewDetails: React.FC<RadiologyReferralPreviewD
 				<span className="font-black text-[var(--ink)] text-xs md:text-sm">
 					Зона: {currentFov.titleRu}
 				</span>
-				<span className="px-2 py-0.5 rounded bg-[var(--primary)] text-white font-bold text-[10px]">
+				<span className="px-2 py-0.5 rounded bg-[var(--primary)] text-[var(--primary-fg)] font-bold text-[10px]">
 					{currentFov.fovDimensions} · ~{currentFov.typicalDoseMicrosv} мкЗв
 				</span>
 			</div>

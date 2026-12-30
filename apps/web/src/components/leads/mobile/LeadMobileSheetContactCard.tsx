@@ -53,7 +53,7 @@ export const LeadMobileSheetContactCard: React.FC<
 					{telHref ? (
 						<a
 							href={telHref}
-							className="min-h-[44px] px-3 rounded-[12px] bg-[var(--primary)] text-white font-semibold text-[14px] flex items-center justify-center gap-2 shadow-xs active:scale-[0.98] transition-transform no-underline"
+							className="min-h-[44px] px-3 rounded-[12px] bg-[var(--primary)] text-[var(--primary-fg)] font-semibold text-[14px] flex items-center justify-center gap-2 shadow-xs active:scale-[0.98] transition-transform no-underline"
 							data-testid="bottom-sheet-call-btn"
 						>
 							<Phone size={16} />

@@ -39,7 +39,7 @@ export const SurgeryHubHeader: React.FC<SurgeryHubHeaderProps> = ({
 						<h2 id={titleId}>
 							<span>Хирургический хаб и Паспорт имплантации</span>
 							{toothBadge ? (
-								<span className="text-xs px-2 py-0.5 rounded-lg font-mono font-bold bg-[var(--primary)] text-white shrink-0">
+								<span className="text-xs px-2 py-0.5 rounded-lg font-mono font-bold bg-[var(--primary)] text-[var(--primary-fg)] shrink-0">
 									{toothBadge}
 								</span>
 							) : null}

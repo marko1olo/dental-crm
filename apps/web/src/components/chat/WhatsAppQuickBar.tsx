@@ -107,7 +107,7 @@ export function WhatsAppQuickBar({
 						key={tmpl.id}
 						className={`min-h-[44px] rounded-xl border text-xs font-semibold whitespace-nowrap transition-all inline-flex items-stretch flex-shrink-0 shadow-xs overflow-hidden ${
 							selectedChipTemplate === tmpl.id
-								? "bg-[var(--primary)] text-white border-[var(--primary)] shadow-md ring-2 ring-[var(--primary)]/30"
+								? "bg-[var(--primary)] text-[var(--primary-fg)] border-[var(--primary)] shadow-md ring-2 ring-[var(--primary)]/30"
 								: "bg-[var(--paper-soft)] text-[var(--ink)] border-[var(--line)] hover:border-[var(--primary)]/50"
 						}`}
 					>
@@ -128,7 +128,7 @@ export function WhatsAppQuickBar({
 							type="button"
 							onClick={() => onDirectSendTemplate(tmpl)}
 							disabled={isSending}
-							className="min-h-[44px] min-w-[36px] h-auto px-2 rounded-none border-l border-[var(--line)] bg-transparent hover:bg-[var(--primary)] text-[var(--primary-text)] hover:text-white"
+							className="min-h-[44px] min-w-[36px] h-auto px-2 rounded-none border-l border-[var(--line)] bg-transparent hover:bg-[var(--primary)] text-[var(--primary-text)] hover:text-[var(--primary-fg)]"
 							title={`Отправить сразу: ${tmpl.label}`}
 							aria-label={`Отправить сразу: ${tmpl.label}`}
 							data-testid={`quick-send-${tmpl.id}`}

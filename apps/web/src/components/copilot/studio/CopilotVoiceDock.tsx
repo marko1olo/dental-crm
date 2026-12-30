@@ -239,12 +239,12 @@ export const CopilotVoiceDock: React.FC<CopilotVoiceDockProps> = ({
             onClick={() => onSendMessage()}
             className={
               isSendPrimary
-                ? "dente-btn-primary copilot-send-btn h-9 px-3.5 max-md:h-12 max-md:min-h-[48px] max-md:w-12 max-md:min-w-[48px] max-md:px-0 bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white border border-transparent shrink-0"
+                ? "dente-btn-primary copilot-send-btn h-9 px-3.5 max-md:h-12 max-md:min-h-[48px] max-md:w-12 max-md:min-w-[48px] max-md:px-0 bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--primary-fg)] border border-transparent shrink-0"
                 : "copilot-send-btn copilot-send-btn--secondary h-9 px-3.5 max-md:h-12 max-md:min-h-[48px] max-md:w-12 max-md:min-w-[48px] max-md:px-0 shrink-0"
             }
             data-testid="assistant-send-btn"
             aria-label="Отправить запрос"
-            leftIcon={<Send size={16} className={isSendPrimary ? "text-white shrink-0" : "shrink-0"} />}
+            leftIcon={<Send size={16} className={isSendPrimary ? "text-[var(--primary-fg)] shrink-0" : "shrink-0"} />}
           >
             <span className="max-md:hidden">Отправить</span>
           </DenteButton>

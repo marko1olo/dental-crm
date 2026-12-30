@@ -9,7 +9,7 @@ export interface ExpressWaybillHeaderProps {
 export const ExpressWaybillHeader: React.FC<ExpressWaybillHeaderProps> = ({ onClose }) => (
 	<div className="px-4 py-3 border-b border-[var(--line)] bg-[var(--paper-soft)] flex items-center justify-between">
 		<div className="flex items-center gap-2">
-			<div className="w-7 h-7 rounded-lg bg-[var(--primary)] text-white flex items-center justify-center">
+			<div className="w-7 h-7 rounded-lg bg-[var(--primary)] text-[var(--primary-fg)] flex items-center justify-center">
 				<Zap className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} />
 			</div>
 			<div>

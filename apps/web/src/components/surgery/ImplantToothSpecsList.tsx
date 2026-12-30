@@ -103,7 +103,7 @@ export const ImplantToothSpecsList: React.FC<ImplantToothSpecsListProps> = ({
 									data-testid={`implant-spec-card-${tooth}`}
 								>
 									<span className="flex items-center gap-2 min-w-0">
-										<span className="h-6 px-2 rounded-full text-xs font-mono font-semibold bg-[var(--primary)] text-white inline-flex items-center shrink-0">
+										<span className="h-6 px-2 rounded-full text-xs font-mono font-semibold bg-[var(--primary)] text-[var(--primary-fg)] inline-flex items-center shrink-0">
 											#{tooth}
 										</span>
 										<span className="text-xs font-medium text-[var(--ink)] font-mono tabular-nums truncate">

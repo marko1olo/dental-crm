@@ -840,7 +840,7 @@ export const CbctRightSidebar: React.FC<CbctRightSidebarProps> = (props) => {
 						variant="primary"
 						size="md"
 						onClick={isEndoMode || isMeasurementsTab ? handleExportToEmr : primaryFinanceAction}
-						className="w-full min-h-[48px] bg-[var(--primary)] text-white rounded-xl font-semibold shadow-md"
+						className="w-full min-h-[48px] bg-[var(--primary)] text-[var(--primary-fg)] rounded-xl font-semibold shadow-md"
 						data-testid="cbct-mobile-sheet-sticky-cta"
 					>
 						<span>{primaryDesktopCtaLabel}</span>

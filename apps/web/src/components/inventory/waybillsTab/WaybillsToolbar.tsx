@@ -18,7 +18,7 @@ export const WaybillsToolbar: React.FC<WaybillsToolbarProps> = ({
 	return (
 		<div className="min-h-[44px] py-1.5 px-3 bg-[var(--paper)] border border-[var(--line)] rounded-xl flex flex-wrap items-center justify-between gap-2 shrink-0">
 			<div className="flex items-center gap-2 min-w-0">
-				<div className="w-7 h-7 rounded-lg bg-[var(--primary)] text-white flex items-center justify-center shrink-0">
+				<div className="w-7 h-7 rounded-lg bg-[var(--primary)] text-[var(--primary-fg)] flex items-center justify-center shrink-0">
 					<Truck size={14} strokeWidth={1.75} />
 				</div>
 				<h3 className="text-xs font-bold text-[var(--ink)] leading-tight truncate">

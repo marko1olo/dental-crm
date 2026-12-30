@@ -3,7 +3,7 @@
  * Authority: rules/frontend.md (Section 17) & DESIGNER_VISUAL_INQUISITION_BIBLE.md
  *
  * Unified matrix of 5 button tiers:
- * 1. Primary CTA:      h-10 px-4 rounded-xl bg-[var(--teal,#0d9488)] text-white hover:bg-[var(--teal-hover,#0f766e)] font-medium text-sm transition-all shadow-sm active:scale-[0.98]
+ * 1. Primary CTA:      h-10 px-4 rounded-xl bg-[var(--primary)] text-[var(--primary-fg)] hover:bg-[var(--primary-hover)] font-medium text-sm transition-all shadow-sm active:scale-[0.98]
  * 2. Secondary Button: h-10 px-4 rounded-xl border border-[var(--line,#e2e8f0)] dark:border-[var(--line-dark,#1e293b)] bg-[var(--paper,#ffffff)] dark:bg-[var(--paper-dark,#0f172a)] text-[var(--foreground,#0f172a)] dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-800 font-medium text-sm transition-all
  * 3. Ghost / Sub:      h-9 px-3 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 font-medium text-xs transition-all
  * 4. Pills / Presets:  h-8 px-3 rounded-lg text-xs font-medium with clear active accent state
@@ -13,7 +13,7 @@
 export const BUTTON_CLASSES = {
 	/** 1. Primary CTA — Single dominant action per screen (h-10 / 40px, rounded-xl) */
 	primary:
-		"h-10 px-4 rounded-xl bg-[var(--teal,#0d9488)] text-white hover:bg-[var(--teal-hover,#0f766e)] font-medium text-sm transition-all shadow-sm active:scale-[0.98] inline-flex items-center justify-center gap-2 select-none cursor-pointer disabled:opacity-50 disabled:pointer-events-none",
+		"h-10 px-4 rounded-xl bg-[var(--primary)] text-[var(--primary-fg)] hover:bg-[var(--primary-hover)] font-medium text-sm transition-all shadow-sm active:scale-[0.98] inline-flex items-center justify-center gap-2 select-none cursor-pointer disabled:opacity-50 disabled:pointer-events-none",
 
 	/** 2. Secondary Button — Neutral noble framed action (h-10 / 40px, rounded-xl) */
 	secondary:

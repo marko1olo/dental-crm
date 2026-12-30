@@ -109,7 +109,7 @@ export const HygieneStudioOhisSection: React.FC<HygieneStudioOhisSectionProps> =
 												return { ...p, [t.toothNumber]: { ...prevEntry, debris: val } };
 											})}
 											className={`h-11 sm:h-7 min-h-[44px] sm:min-h-[28px] min-w-[28px] px-0 text-xs sm:text-[11px] font-bold rounded ${
-												current.debris === val ? "bg-[var(--primary-strong)] hover:bg-[var(--primary-strong)] text-white border-[var(--primary-strong)]" : "hover:bg-[var(--paper-soft)]"
+												current.debris === val ? "bg-[var(--primary-strong)] hover:bg-[var(--primary-strong)] text-[var(--primary-fg)] border-[var(--primary-strong)]" : "hover:bg-[var(--paper-soft)]"
 											}`}
 											aria-label={`${t.surfaceLabelRu} налет ${val}`}
 										>

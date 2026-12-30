@@ -21,7 +21,7 @@ export const DicomQuickAccessTabs: React.FC<DicomQuickAccessTabsProps> = ({
 }) => {
 	return (
 		<div className="flex items-center gap-1.5 shrink-0">
-			<span className="bg-[var(--primary)] text-white font-bold text-xs px-2.5 py-1 rounded-md tracking-wider shrink-0">
+			<span className="bg-[var(--primary)] text-[var(--primary-fg)] font-bold text-xs px-2.5 py-1 rounded-md tracking-wider shrink-0">
 				DENTE КТ
 			</span>
 			<DenteSegmented

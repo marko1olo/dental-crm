@@ -614,7 +614,7 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 											className={`min-h-[44px] !h-auto !justify-start px-2.5 py-1.5 text-xs font-medium rounded-lg border text-left ${isChecked ? "border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--ink)] font-semibold" : "border-[var(--line)] bg-[var(--paper)] text-[var(--ink)]"}`}
 										>
 											<span className="flex items-center gap-2 w-full text-left">
-												<span className={`w-3.5 h-3.5 shrink-0 rounded inline-flex items-center justify-center border ${isChecked ? "bg-[var(--primary)] border-[var(--primary)] text-white" : "border-[var(--line)] bg-[var(--paper)]"}`}>
+												<span className={`w-3.5 h-3.5 shrink-0 rounded inline-flex items-center justify-center border ${isChecked ? "bg-[var(--primary)] border-[var(--primary)] text-[var(--primary-fg)]" : "border-[var(--line)] bg-[var(--paper)]"}`}>
 													{isChecked && <Check className="w-2.5 h-2.5" />}
 												</span>
 												<span className="leading-tight min-w-0 flex-1">{action.label}</span>
@@ -754,7 +754,7 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 											fullWidth
 											onClick={() => handleTogglePhotoSlot(slot.id)}
 											leftIcon={
-												<span className={`w-3.5 h-3.5 rounded inline-flex items-center justify-center border shrink-0 ${isVerified ? "bg-[var(--primary)] border-[var(--primary)] text-white" : "border-[var(--line)] bg-[var(--paper)]"}`}>
+												<span className={`w-3.5 h-3.5 rounded inline-flex items-center justify-center border shrink-0 ${isVerified ? "bg-[var(--primary)] border-[var(--primary)] text-[var(--primary-fg)]" : "border-[var(--line)] bg-[var(--paper)]"}`}>
 													{isVerified ? <Check className="w-2.5 h-2.5" /> : null}
 												</span>
 											}

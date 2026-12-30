@@ -227,10 +227,10 @@ export const CopilotMessageFeed: React.FC<CopilotMessageFeedProps> = ({
                         aria-busy={isConfirmingBatch || undefined}
                         className={
                           isBatchPrimary
-                            ? "dente-btn-primary h-9 px-3.5 max-md:w-full max-md:min-h-[44px] max-md:h-11 max-md:px-4 rounded-lg max-md:rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white border border-transparent font-semibold shrink-0"
+                            ? "dente-btn-primary h-9 px-3.5 max-md:w-full max-md:min-h-[44px] max-md:h-11 max-md:px-4 rounded-lg max-md:rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--primary-fg)] border border-transparent font-semibold shrink-0"
                             : "h-9 px-3.5 max-md:w-full max-md:min-h-[44px] max-md:h-11 max-md:px-4 rounded-lg max-md:rounded-xl font-semibold shrink-0"
                         }
-                        leftIcon={<CheckCheck size={15} className={isBatchPrimary ? "shrink-0 text-white" : "shrink-0"} aria-hidden="true" />}
+                        leftIcon={<CheckCheck size={15} className={isBatchPrimary ? "shrink-0 text-[var(--primary-fg)]" : "shrink-0"} aria-hidden="true" />}
                         data-testid="copilot-confirm-all-btn"
                       >
                         {isConfirmingBatch && batchConfirmProgress

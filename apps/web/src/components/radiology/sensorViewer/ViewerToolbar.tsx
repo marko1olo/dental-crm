@@ -85,7 +85,7 @@ export const ViewerToolbar: React.FC<ViewerToolbarProps> = ({ state, props }) =>
 				style={{ paddingTop: "max(8px, env(safe-area-inset-top, 8px))" }}
 			>
 				<div className="flex items-center gap-2 min-w-0">
-					<span className="px-2 py-0.5 rounded font-semibold text-[10px] bg-[var(--primary)] text-white shrink-0">
+					<span className="px-2 py-0.5 rounded font-semibold text-[10px] bg-[var(--primary)] text-[var(--primary-fg)] shrink-0">
 						Рентген
 					</span>
 					<div className="flex flex-col min-w-0">
@@ -146,7 +146,7 @@ export const ViewerToolbar: React.FC<ViewerToolbarProps> = ({ state, props }) =>
 		>
 			{/* Left: Brand Badge & Interactive Tools */}
 			<div className="flex items-center gap-2">
-				<span className="px-2 py-0.5 rounded font-semibold text-[11px] bg-[var(--primary)] text-white">
+				<span className="px-2 py-0.5 rounded font-semibold text-[11px] bg-[var(--primary)] text-[var(--primary-fg)]">
 					Рентген
 				</span>
 

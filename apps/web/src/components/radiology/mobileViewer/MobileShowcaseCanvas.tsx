@@ -53,7 +53,7 @@ export const MobileShowcaseCanvas: React.FC<MobileShowcaseCanvasProps> = ({
 						)}
 					</div>
 					<div className="relative flex flex-col items-center justify-center bg-[var(--paper-soft)] rounded-2xl overflow-hidden border border-[rgba(94,234,212,0.45)]">
-						<div className="absolute top-2 left-2 px-2 py-0.5 rounded-md bg-[var(--primary)] text-[10px] font-bold text-white font-mono">
+						<div className="absolute top-2 left-2 px-2 py-0.5 rounded-md bg-[var(--primary)] text-[10px] font-bold text-[var(--primary-fg)] font-mono">
 							Сегодня
 						</div>
 						{effectivePreviewUrl ? (

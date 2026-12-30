@@ -117,7 +117,7 @@ export const CashRegisterStudioFooter: React.FC<CashRegisterStudioFooterProps> =
 								<ShieldCheck className="w-4 h-4 shrink-0" />
 							)
 						}
-						style={{ backgroundColor: "var(--primary)", color: "#ffffff" }}
+						style={{ backgroundColor: "var(--primary)", color: "var(--primary-fg)" }}
 						className="cashier-primary-cta flex-1 sm:flex-none px-4 sm:px-6 max-[769px]:min-h-[44px] max-[769px]:h-11 rounded-xl font-semibold text-xs sm:text-sm shadow-md dente-btn-primary"
 					>
 						{activeTab === "checkout" ? (

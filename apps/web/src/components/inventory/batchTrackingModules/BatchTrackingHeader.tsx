@@ -11,7 +11,7 @@ export const BatchTrackingHeader: React.FC<BatchTrackingHeaderProps> = ({
 }) => (
 	<header className="flex items-center justify-between px-5 py-3.5 border-b border-[var(--line)] bg-[var(--paper-soft)] shrink-0">
 		<div className="flex items-center gap-3 min-w-0">
-			<div className="w-9 h-9 rounded-xl bg-[var(--primary)] text-white flex items-center justify-center shrink-0 shadow-xs">
+			<div className="w-9 h-9 rounded-xl bg-[var(--primary)] text-[var(--primary-fg)] flex items-center justify-center shrink-0 shadow-xs">
 				<Layers className="w-4 h-4 shrink-0" strokeWidth={1.75} />
 			</div>
 			<div className="min-w-0">

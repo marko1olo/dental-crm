@@ -30,7 +30,7 @@ export function DentalLabTranslucencyPicker({
 						data-testid={`translucency-${t.id}`}
 						className={`min-h-[30px] max-sm:min-h-[44px] max-sm:min-w-[44px] text-[11px] font-bold ${
 							translucency === t.id
-								? "border-[var(--primary)] bg-[var(--primary)] text-white"
+								? "border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-fg)]"
 								: ""
 						}`}
 					>

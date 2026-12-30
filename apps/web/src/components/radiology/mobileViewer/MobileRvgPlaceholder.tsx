@@ -19,7 +19,7 @@ export const MobileRvgPlaceholder: React.FC<{
 				{isEmptyState ? (
 					<>
 						<Film size={26} aria-hidden="true" />
-						<div className="absolute -bottom-1 -right-1 p-0.5 rounded-full bg-[var(--primary)] text-white">
+						<div className="absolute -bottom-1 -right-1 p-0.5 rounded-full bg-[var(--primary)] text-[var(--primary-fg)]">
 							<Scan size={10} aria-hidden="true" />
 						</div>
 					</>

@@ -28,7 +28,7 @@ export function LostPatientOfferFooter({
 					href={`https://wa.me/${patient.phone?.replace(/\D/g, "")}?text=${encodeURIComponent(activeOffer.messageText)}`}
 					target="_blank"
 					rel="noopener noreferrer"
-					className="inline-flex items-center justify-center gap-1.5 h-8 px-3 rounded-md text-xs font-semibold bg-[var(--primary)] text-white hover:bg-[var(--primary-hover)] shadow-xs"
+					className="inline-flex items-center justify-center gap-1.5 h-8 px-3 rounded-md text-xs font-semibold bg-[var(--primary)] text-[var(--primary-fg)] hover:bg-[var(--primary-hover)] shadow-xs"
 				>
 					<MessageSquare className="w-3.5 h-3.5" />
 					<span>WhatsApp</span>

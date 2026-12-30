@@ -122,14 +122,14 @@ export const DentalLabStudioHeader: React.FC<DentalLabStudioHeaderProps> = ({
 			</div>
 		</header>
 		{feedbackToast && (
-			<div className="bg-[var(--primary)] text-white px-4 py-2 text-xs font-semibold flex items-center justify-between shadow-sm">
+			<div className="bg-[var(--primary)] text-[var(--primary-fg)] px-4 py-2 text-xs font-semibold flex items-center justify-between shadow-sm">
 				<span>✓ {feedbackToast}</span>
 				<DenteButton
 					type="button"
 					variant="ghost"
 					size="sm"
 					onClick={onDismissToast}
-					className="text-white hover:bg-white/15 px-1.5 h-7"
+					className="text-[var(--primary-fg)] hover:bg-white/15 px-1.5 h-7"
 					aria-label="Скрыть уведомление"
 					leftIcon={<X className="w-3.5 h-3.5" />}
 				/>

@@ -62,7 +62,7 @@ export function ToothPickerBottomSheet({
 							return (
 								<DenteButton key={item.id} variant="secondary" size="md" fullWidth className={`tg-symptom-card h-auto justify-between text-left ${isSelected ? "selected" : ""}`} onClick={() => onSelectComplaintType(item.id)}>
 									<div className="flex items-start gap-2.5 min-w-0">
-										<div className={`w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0 mt-0.5 ${isSelected ? "bg-[var(--primary)] text-white" : "bg-[var(--tg-border)] text-[var(--tg-text)]"}`}>
+										<div className={`w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0 mt-0.5 ${isSelected ? "bg-[var(--primary)] text-[var(--primary-fg)]" : "bg-[var(--tg-border)] text-[var(--tg-text)]"}`}>
 											<Icon size={16} />
 										</div>
 										<div className="text-left min-w-0">
@@ -73,7 +73,7 @@ export function ToothPickerBottomSheet({
 											<div className="text-[11px] text-[var(--tg-text-muted)] leading-tight mt-0.5">{item.description}</div>
 										</div>
 									</div>
-									{isSelected && <div className="w-5 h-5 rounded-full bg-[var(--primary)] text-white flex items-center justify-center flex-shrink-0"><Check size={13} strokeWidth={3} /></div>}
+									{isSelected && <div className="w-5 h-5 rounded-full bg-[var(--primary)] text-[var(--primary-fg)] flex items-center justify-center flex-shrink-0"><Check size={13} strokeWidth={3} /></div>}
 								</DenteButton>
 							);
 						})}

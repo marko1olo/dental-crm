@@ -44,7 +44,7 @@ export const DicomViewerModalHeader: React.FC<DicomViewerModalHeaderProps> = ({
 	return (
 		<div className="h-12 min-h-[48px] bg-[#0f151b] border-b border-[#1e2933] flex items-center justify-between px-3 gap-2 select-none flex-nowrap shrink-0 overflow-hidden text-slate-100">
 			<div className="flex items-center gap-2 min-w-0">
-				<span className="bg-[var(--primary)] text-white font-bold text-[11px] px-2 py-0.5 rounded shrink-0">RVG / DICOM</span>
+				<span className="bg-[var(--primary)] text-[var(--primary-fg)] font-bold text-[11px] px-2 py-0.5 rounded shrink-0">RVG / DICOM</span>
 				<DenteSegmented
 					size="sm"
 					ariaLabel="Режим просмотра"

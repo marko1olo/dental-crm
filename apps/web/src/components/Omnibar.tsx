@@ -852,7 +852,7 @@ export function Omnibar({ initialQuery, openOverride }: OmnibarProps = {}) {
 											>
 												<span className="flex items-center gap-3 w-full min-w-0">
 													<span
-														className={`flex items-center justify-center w-8 h-8 rounded-lg shrink-0 ${idx === selectedIndex ? "bg-[var(--primary)] text-white" : "bg-[var(--paper-soft)] text-[var(--muted)]"}`}
+														className={`flex items-center justify-center w-8 h-8 rounded-lg shrink-0 ${idx === selectedIndex ? "bg-[var(--primary)] text-[var(--primary-fg)]" : "bg-[var(--paper-soft)] text-[var(--muted)]"}`}
 													>
 														{React.isValidElement<{ size?: number; className?: string }>(cmd.icon)
 															? React.cloneElement(cmd.icon, {

@@ -62,7 +62,7 @@ export const BookingCategoryCard: React.FC<BookingCategoryCardProps> = ({
 						isEmergency
 							? "bg-rose-100 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400"
 							: isSelected
-								? "bg-[var(--primary)] text-white shadow-sm"
+								? "bg-[var(--primary)] text-[var(--primary-fg)] shadow-sm"
 								: "bg-[var(--paper-soft)] text-[var(--ink-2)] group-hover:text-[var(--primary-text)]"
 					}`}
 				>
@@ -79,7 +79,7 @@ export const BookingCategoryCard: React.FC<BookingCategoryCardProps> = ({
 								className={`text-[11px] font-semibold px-2 py-0.5 rounded-full shrink-0 ${
 									isEmergency
 										? "bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300"
-										: "bg-[var(--primary)] text-white"
+										: "bg-[var(--primary)] text-[var(--primary-fg)]"
 								}`}
 							>
 								{category.badge}
@@ -104,7 +104,7 @@ export const BookingCategoryCard: React.FC<BookingCategoryCardProps> = ({
 
 			<div className="shrink-0 pl-1">
 				{isSelected ? (
-					<div className="w-6 h-6 rounded-full bg-[var(--primary)] text-white flex items-center justify-center shadow-sm">
+					<div className="w-6 h-6 rounded-full bg-[var(--primary)] text-[var(--primary-fg)] flex items-center justify-center shadow-sm">
 						<Check size={14} strokeWidth={3} />
 					</div>
 				) : (

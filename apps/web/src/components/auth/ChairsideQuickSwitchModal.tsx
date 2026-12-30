@@ -307,7 +307,7 @@ export function ChairsideQuickSwitchModal({
 												<div
 													className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-medium shrink-0 ${
 														isSelected
-															? "bg-[var(--primary)] text-white"
+															? "bg-[var(--primary)] text-[var(--primary-fg)]"
 															: "bg-[var(--paper-soft)] text-[var(--ink-muted)]"
 													}`}
 												>
@@ -325,7 +325,7 @@ export function ChairsideQuickSwitchModal({
 											<span
 												className={`w-5 h-5 rounded-full flex items-center justify-center shrink-0 border ${
 													isSelected
-														? "bg-[var(--primary)] border-[var(--primary)] text-white"
+														? "bg-[var(--primary)] border-[var(--primary)] text-[var(--primary-fg)]"
 														: "border-[var(--line-strong)] bg-[var(--paper)]"
 												}`}
 												aria-hidden="true"

@@ -8,8 +8,10 @@ import { BUTTON_CLASSES, getButtonClassName } from "../lib/buttonTokens";
 import { SidebarNavList } from "../workspaceShellModules/SidebarNavList";
 
 test("canonical button system design code compliance (Mandates 8am, 8ze)", () => {
-	assert.equal(BUTTON_CLASSES.primary.includes("bg-[var(--teal,#0d9488)]"), true);
-	assert.equal(BUTTON_CLASSES.primary.includes("text-white"), true);
+	assert.equal(BUTTON_CLASSES.primary.includes("bg-[var(--primary)]"), true);
+	assert.equal(BUTTON_CLASSES.primary.includes("text-[var(--primary-fg)]"), true);
+	assert.equal(BUTTON_CLASSES.primary.includes("text-white"), false);
+	assert.equal(BUTTON_CLASSES.primary.includes("#0d9488"), false);
 	assert.equal(BUTTON_CLASSES.secondary.includes("bg-[var(--paper,#ffffff)]"), true);
 	assert.equal(BUTTON_CLASSES.secondary.includes("border-[var(--line,#e2e8f0)]"), true);
 	assert.equal(BUTTON_CLASSES.ghost.includes("hover:bg-slate-100"), true);

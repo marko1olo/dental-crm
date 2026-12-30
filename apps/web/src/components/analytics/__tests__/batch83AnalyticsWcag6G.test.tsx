@@ -261,7 +261,7 @@ describe("Batch83 Analytics WCAG AA text tokens & Primary CTA preservation", () 
 		assert.equal(html.includes("text-[var(--teal-text)]"), true);
 	});
 
-	it("3. preserves Primary CTA bg-[var(--primary)] text-white, progress fill bg-[var(--primary)], and active filter border", () => {
+	it("3. preserves Primary CTA bg-[var(--primary)] text-[var(--primary-fg)], progress fill bg-[var(--primary)], and active filter border", () => {
 		const footerHtml = renderToStaticMarkup(
 			React.createElement(LostPatientOfferFooter, {
 				patient: {
@@ -282,7 +282,8 @@ describe("Batch83 Analytics WCAG AA text tokens & Primary CTA preservation", () 
 				onClose: () => undefined,
 			}),
 		);
-		assert.equal(footerHtml.includes("bg-[var(--primary)] text-white"), true, "Primary CTA must keep bg-[var(--primary)] text-white");
+		assert.equal(footerHtml.includes("bg-[var(--primary)] text-[var(--primary-fg)]"), true, "Primary CTA must use bg-[var(--primary)] text-[var(--primary-fg)]");
+		assert.equal(footerHtml.includes("text-white"), false, "Primary CTA must not hardcode text-white");
 		assert.equal(footerHtml.includes("text-[var(--primary)]"), false);
 		assert.equal(footerHtml.includes("text-[var(--primary-text)]"), true);
 

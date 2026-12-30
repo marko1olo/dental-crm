@@ -74,7 +74,7 @@ export function RadiologyReferralFovSection({
 							>
 								<div className="flex items-center justify-between w-full mb-1">
 									<span className="text-xs font-bold text-[var(--ink)]">{fov.badge}</span>
-									<div className={`flex items-center justify-center w-5 h-5 rounded-md border ${isSelected ? "bg-[var(--primary)] border-[var(--primary)] text-white" : "border-[var(--line)]"}`}>
+									<div className={`flex items-center justify-center w-5 h-5 rounded-md border ${isSelected ? "bg-[var(--primary)] border-[var(--primary)] text-[var(--primary-fg)]" : "border-[var(--line)]"}`}>
 										{isSelected && <Check className="w-3.5 h-3.5" />}
 									</div>
 								</div>

@@ -69,7 +69,7 @@ export function MobileSegmentedControl<T extends string = string>({
                 <span
                   className={`ml-1 text-[11px] px-1.5 py-0.5 rounded-full ${
                     isActive
-                      ? "bg-[var(--teal,#0d9488)] text-white"
+                      ? "bg-[var(--teal,#0f766e)] text-[var(--on-teal)]"
                       : "bg-[var(--line,#e2e8f0)] text-[var(--muted,#64748b)]"
                   }`}
                 >

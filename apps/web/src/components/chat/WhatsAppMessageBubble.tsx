@@ -27,7 +27,7 @@ export function WhatsAppMessageBubble({ msg, clinicTimezone: propClinicTimezone 
 			<div
 				className={`min-w-0 break-words max-w-[85%] sm:max-w-[75%] px-4 py-2.5 rounded-2xl shadow-sm text-xs sm:text-sm font-normal leading-relaxed ${
 					isClinic
-						? "bg-[var(--primary)] text-white rounded-tr-sm border border-[var(--primary-strong,var(--primary))]"
+						? "bg-[var(--primary)] text-[var(--primary-fg)] rounded-tr-sm border border-[var(--primary-strong,var(--primary))]"
 						: "bg-[var(--paper-soft)] text-[var(--ink)] rounded-tl-sm border border-[var(--line)]"
 				}`}
 			>

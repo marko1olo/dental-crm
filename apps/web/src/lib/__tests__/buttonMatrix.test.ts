@@ -9,11 +9,14 @@ import { BUTTON_CLASSES, getButtonClassName } from "../buttonTokens";
 
 describe("Unified Button Design Token Matrix (Section 17 frontend.md)", () => {
 	it("1. exports all 5 core tiers in BUTTON_CLASSES with valid geometry", () => {
-		// 1. Primary CTA: h-10 px-4 rounded-xl bg-[var(--teal,#0d9488)]
+		// 1. Primary CTA: h-10 px-4 rounded-xl bg-[var(--primary)] text-[var(--primary-fg)]
 		assert.ok(BUTTON_CLASSES.primary.includes("h-10"), "primary must have h-10");
 		assert.ok(BUTTON_CLASSES.primary.includes("rounded-xl"), "primary must have rounded-xl");
 		assert.ok(BUTTON_CLASSES.primary.includes("px-4"), "primary must have px-4");
-		assert.ok(BUTTON_CLASSES.primary.includes("bg-[var(--teal,#0d9488)]"), "primary must have teal background");
+		assert.ok(BUTTON_CLASSES.primary.includes("bg-[var(--primary)]"), "primary must use var(--primary) background");
+		assert.ok(BUTTON_CLASSES.primary.includes("text-[var(--primary-fg)]"), "primary must use var(--primary-fg) foreground");
+		assert.equal(BUTTON_CLASSES.primary.includes("text-white"), false, "primary must not hardcode text-white");
+		assert.equal(BUTTON_CLASSES.primary.includes("#0d9488"), false, "primary must not fall back to #0d9488");
 
 		// 2. Secondary: h-10 px-4 rounded-xl border
 		assert.ok(BUTTON_CLASSES.secondary.includes("h-10"), "secondary must have h-10");
@@ -48,8 +51,9 @@ describe("Unified Button Design Token Matrix (Section 17 frontend.md)", () => {
 		const pillActive = getButtonClassName("pillActive");
 		const icon = getButtonClassName("icon");
 
-		assert.ok(primary.includes("bg-[var(--teal,#0d9488)]") && primary.includes("text-white"));
-		assert.ok(secondary.includes("border") && !secondary.includes("bg-[var(--teal,#0d9488)]"));
+		assert.ok(primary.includes("bg-[var(--primary)]") && primary.includes("text-[var(--primary-fg)]"));
+		assert.equal(primary.includes("text-white"), false);
+		assert.ok(secondary.includes("border") && !secondary.includes("bg-[var(--primary)]"));
 		assert.ok(ghost.includes("h-9") && !ghost.includes("h-10"));
 		assert.notEqual(pill, pillActive);
 		assert.ok(pillActive.includes("shadow-xs"));

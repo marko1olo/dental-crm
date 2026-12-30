@@ -65,7 +65,7 @@ export const CtSelectorLaunchModes: React.FC<CtSelectorLaunchModesProps> = ({
 					<div
 						className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
 							launchMode === "crm_window"
-								? "bg-[var(--primary)] text-white"
+								? "bg-[var(--primary)] text-[var(--primary-fg)]"
 								: "bg-[var(--paper)] text-[var(--muted)] border border-[var(--line)]"
 						}`}
 					>

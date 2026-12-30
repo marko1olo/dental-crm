@@ -39,7 +39,7 @@ export function KanbanMobileStageSelector({
 						onClick={() => onSelectStage(col.id)}
 						className={`shrink-0 min-h-[44px] px-3.5 py-2 text-xs font-semibold whitespace-nowrap ${
 							isActive
-								? "bg-[var(--primary)] text-white border-transparent shadow-xs"
+								? "bg-[var(--primary)] text-[var(--primary-fg)] border-transparent shadow-xs"
 								: ""
 						}`}
 						data-testid={`mobile-stage-chip-${col.id}`}
@@ -50,7 +50,7 @@ export function KanbanMobileStageSelector({
 						<span
 							className={`min-w-[20px] h-5 px-1.5 rounded-full inline-flex items-center justify-center text-[11px] font-bold ${
 								isActive
-									? "bg-white/25 text-white"
+									? "bg-white/25 text-[var(--primary-fg)]"
 									: "bg-[var(--paper-soft)] text-[var(--ink-muted)]"
 							}`}
 						>

@@ -108,7 +108,7 @@ export const CbctNerveSidebarSection: React.FC<CbctNerveSidebarSectionProps> = (
 					onClick={() => onSwitchSide("right")}
 					className={`flex-1 h-7 min-h-0 py-1 rounded-md text-[11px] font-medium ${
 						activeSide === "right"
-							? "bg-[var(--primary)] text-white font-semibold shadow-xs"
+							? "bg-[var(--primary)] text-[var(--primary-fg)] font-semibold shadow-xs"
 							: "text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-soft)]"
 					}`}
 					data-testid="cbct-nerve-side-right"
@@ -121,7 +121,7 @@ export const CbctNerveSidebarSection: React.FC<CbctNerveSidebarSectionProps> = (
 					onClick={() => onSwitchSide("left")}
 					className={`flex-1 h-7 min-h-0 py-1 rounded-md text-[11px] font-medium ${
 						activeSide === "left"
-							? "bg-[var(--primary)] text-white font-semibold shadow-xs"
+							? "bg-[var(--primary)] text-[var(--primary-fg)] font-semibold shadow-xs"
 							: "text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-soft)]"
 					}`}
 					data-testid="cbct-nerve-side-left"

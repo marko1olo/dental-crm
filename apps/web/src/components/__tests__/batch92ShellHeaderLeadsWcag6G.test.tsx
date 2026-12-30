@@ -278,8 +278,9 @@ describe("Batch92 — Shell/Omnibar/Header/Leads/Comms/Diagnostics/Imaging WCAG 
 			assert.equal(html.includes("омнибар"), false, "Omnibar aria-label must not leak dev-word 'омнибар'");
 			assert.ok(html.includes('aria-label="Закрыть поиск"'), "Omnibar close button must use plain Russian label");
 			assert.ok(html.includes("text-[var(--primary-text)]"), "Omnibar selected hint must use --primary-text");
-			assert.ok(html.includes("bg-[var(--primary)] text-white"), "Omnibar selected icon wrapper keeps white on --primary");
-			const selectedIconChunk = html.split("bg-[var(--primary)] text-white")[1]?.split("</svg>")[0] ?? "";
+			assert.ok(html.includes("bg-[var(--primary)] text-[var(--primary-fg)]"), "Omnibar selected icon wrapper uses --primary-fg on --primary");
+			assert.equal(html.includes("bg-[var(--primary)] text-white"), false, "Omnibar selected icon wrapper must not hardcode text-white");
+			const selectedIconChunk = html.split("bg-[var(--primary)] text-[var(--primary-fg)]")[1]?.split("</svg>")[0] ?? "";
 			assert.equal(selectedIconChunk.includes("text-[var(--teal-text)]"), false, "Selected icon SVG must inherit text-current instead of teal override");
 			assert.ok(selectedIconChunk.includes("text-current"), "Selected icon SVG must explicitly inherit text-current");
 		} finally {

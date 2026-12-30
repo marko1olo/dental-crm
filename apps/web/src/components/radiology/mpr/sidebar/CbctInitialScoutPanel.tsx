@@ -140,7 +140,7 @@ export const CbctInitialScoutPanel: React.FC<CbctInitialScoutPanelProps> = ({
 				onClick={() => { void handleRunInitialScout(); }}
 				className={`w-full h-9 max-md:h-11 rounded-lg max-md:rounded-xl font-semibold text-sm gap-2 shadow-xs ${
 					isPrimaryAction
-						? "bg-[var(--primary)] text-white"
+						? "bg-[var(--primary)] text-[var(--primary-fg)]"
 						: "bg-[var(--paper-soft)] hover:bg-[var(--paper-strong)] text-[var(--primary-text)] border border-[rgba(94,234,212,0.45)]"
 				}`}
 				data-testid="cbct-run-initial-scout-btn"

@@ -16,7 +16,7 @@ export function PrivacyShieldCardHeader({ doctor }: PrivacyShieldCardHeaderProps
 	return (
 		<>
 			{/* Аватар текущего врача */}
-			<div className="relative w-[72px] h-[72px] rounded-full bg-[var(--primary)] text-white flex items-center justify-center text-2xl font-bold shadow-lg border-2 border-[var(--line)] mb-3 shrink-0">
+			<div className="relative w-[72px] h-[72px] rounded-full bg-[var(--primary)] text-[var(--primary-fg)] flex items-center justify-center text-2xl font-bold shadow-lg border-2 border-[var(--line)] mb-3 shrink-0">
 				<span>{doctorInitials}</span>
 				<div
 					className="absolute -bottom-0.5 -right-0.5 w-6 h-6 rounded-full bg-[var(--ok-fg)] text-white border-2 border-[var(--paper)] flex items-center justify-center"

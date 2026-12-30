@@ -62,7 +62,7 @@ export function ImagingEmptyStateStage({
 			<div className="flex flex-col items-center max-w-xl text-center gap-4">
 				<div className="relative flex items-center justify-center w-16 h-16 rounded-2xl bg-[var(--teal-surface)] text-[var(--primary-text)]">
 					<Film className="w-8 h-8 text-[var(--primary-text)]" aria-hidden="true" />
-					<div className="absolute -bottom-1 -right-1 p-1 rounded-full bg-[var(--primary)] text-white shadow-xs">
+					<div className="absolute -bottom-1 -right-1 p-1 rounded-full bg-[var(--primary)] text-[var(--primary-fg)] shadow-xs">
 						<Scan size={12} aria-hidden="true" />
 					</div>
 				</div>

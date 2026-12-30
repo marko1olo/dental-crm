@@ -88,7 +88,7 @@ export const CtSelectorRecentStudiesSection: React.FC<CtSelectorRecentStudiesSec
 								variant="secondary"
 								size="sm"
 								onClick={() => launchStudy(study)}
-								className="px-3 hover:bg-[var(--primary-hover)] hover:text-white hover:border-[var(--primary-hover)] font-semibold gap-1 shadow-2xs"
+								className="px-3 hover:bg-[var(--primary-hover)] hover:text-[var(--primary-fg)] hover:border-[var(--primary-hover)] font-semibold gap-1 shadow-2xs"
 								data-testid={`btn-open-recent-study-${study.id}`}
 								title="Открыть в выбранном режиме"
 								leftIcon={<ChevronRight size={14} />}

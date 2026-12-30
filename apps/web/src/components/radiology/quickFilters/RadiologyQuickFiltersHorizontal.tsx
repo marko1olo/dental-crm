@@ -13,7 +13,7 @@ export interface RadiologyQuickFiltersHorizontalProps {
 }
 
 const FILTER_ITEMS = [
-	{ key: "sharpness" as const, label: "Резкость", testId: "sharpness", active: "bg-[var(--teal,#0d9488)] border-[var(--teal,#0d9488)] text-white", accent: "accent-[var(--teal,#0d9488)]" },
+	{ key: "sharpness" as const, label: "Резкость", testId: "sharpness", active: "bg-[var(--teal,#0f766e)] border-[var(--teal,#0f766e)] text-[var(--on-teal)]", accent: "accent-[var(--teal,#0f766e)]" },
 	{ key: "maxSharpness" as const, label: "Макс. резкость", testId: "max-sharpness", active: "bg-[#00C853]/25 border-[#00C853] text-[#00C853]", accent: "accent-[#00C853]" },
 	{ key: "invert" as const, label: "Инверсия", testId: "invert", active: "bg-[#e11d48]/30 border-[#f43f5e] text-[#fb7185]", accent: "accent-[#e11d48]" },
 	{ key: "pseudoRelief" as const, label: "Псевдо-рельеф", testId: "emboss", active: "bg-[#d97706]/30 border-[#f59e0b] text-[#fbbf24]", accent: "accent-[#d97706]" },

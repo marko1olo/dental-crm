@@ -256,7 +256,7 @@ export const AnnotatedScreenIllustration: React.FC<AnnotatedScreenIllustrationPr
 											>
 												<span className="flex w-full flex-col items-start gap-1.5 text-left">
 													<span className="flex items-center gap-2">
-														<span className="w-6 h-6 rounded-full bg-[var(--primary)] text-white inline-flex items-center justify-center text-xs font-bold shrink-0">
+														<span className="w-6 h-6 rounded-full bg-[var(--primary)] text-[var(--primary-fg)] inline-flex items-center justify-center text-xs font-bold shrink-0">
 															{card.number}
 														</span>
 														<span className="text-sm font-semibold text-[var(--ink)] leading-snug">
@@ -352,7 +352,7 @@ export const AnnotatedScreenIllustration: React.FC<AnnotatedScreenIllustrationPr
 											className={[
 												"w-6 h-6 sm:w-7 sm:h-7 rounded-full inline-flex items-center justify-center text-xs font-bold leading-none shadow-md transition-transform duration-150",
 												isActive
-													? "bg-[var(--primary)] text-white border-2 border-[var(--paper)] scale-110 ring-4 ring-[var(--primary)]/30"
+													? "bg-[var(--primary)] text-[var(--primary-fg)] border-2 border-[var(--paper)] scale-110 ring-4 ring-[var(--primary)]/30"
 													: "bg-[var(--paper)] text-[var(--primary-text)] border-2 border-[var(--primary)] hover:scale-105",
 											].join(" ")}
 										>
@@ -371,7 +371,7 @@ export const AnnotatedScreenIllustration: React.FC<AnnotatedScreenIllustrationPr
 					className="rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] px-3 py-2 flex items-start gap-2 text-xs"
 					data-testid={`kb-screen-caption-${screenId}`}
 				>
-					<span className="w-5 h-5 rounded-full bg-[var(--primary)] text-white inline-flex items-center justify-center text-[11px] font-bold shrink-0 mt-0.5">
+					<span className="w-5 h-5 rounded-full bg-[var(--primary)] text-[var(--primary-fg)] inline-flex items-center justify-center text-[11px] font-bold shrink-0 mt-0.5">
 						{activeCallout.number}
 					</span>
 					<div className="min-w-0 flex-1">

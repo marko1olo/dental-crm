@@ -98,7 +98,7 @@ export function DentalLabShadeHeader({
 				<span className="text-xs text-[var(--muted,#64748b)] font-medium">
 					Выбранный оттенок:
 				</span>
-				<span className="text-xs font-mono font-bold px-2.5 py-1 rounded-md bg-[var(--primary)] text-white shadow-xs inline-flex items-center gap-1.5">
+				<span className="text-xs font-mono font-bold px-2.5 py-1 rounded-md bg-[var(--primary)] text-[var(--primary-fg)] shadow-xs inline-flex items-center gap-1.5">
 					{currentSwatch && (
 						<span
 							className="w-2.5 h-2.5 rounded-full border border-white/60 shrink-0"

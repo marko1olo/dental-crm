@@ -523,7 +523,7 @@ export const GnathoTmjStudioModal: React.FC<GnathoTmjStudioModalProps> = ({
 										<span
 											className={`w-4 h-4 rounded border inline-flex items-center justify-center shrink-0 ${
 												noises[key]
-													? "bg-[var(--primary)] border-[var(--primary)] text-white"
+													? "bg-[var(--primary)] border-[var(--primary)] text-[var(--primary-fg)]"
 													: "border-[var(--line)] bg-[var(--paper)]"
 											}`}
 										>
@@ -731,7 +731,7 @@ export const GnathoTmjStudioModal: React.FC<GnathoTmjStudioModalProps> = ({
 														: "border-[var(--line)] bg-[var(--paper)]"
 												}`}
 											>
-												{selected ? <span className="w-1.5 h-1.5 rounded-full bg-white" /> : null}
+												{selected ? <span className="w-1.5 h-1.5 rounded-full bg-[var(--primary-fg)]" /> : null}
 											</span>
 										}
 										className={`justify-start text-left border ${

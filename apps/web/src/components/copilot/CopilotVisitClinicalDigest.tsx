@@ -318,7 +318,7 @@ export const CopilotVisitClinicalDigest: React.FC<CopilotVisitClinicalDigestProp
 			<div className="copilot-visit-digest-single p-4 rounded-2xl bg-[var(--paper-soft,#f4f7f6)] border border-[var(--primary)]/25 space-y-3" data-testid="copilot-single-tooth-digest">
 				<div className="flex items-center justify-between gap-2">
 					<div className="flex items-center gap-2">
-						<div className="w-8 h-8 rounded-xl bg-[var(--primary)] text-white font-bold text-sm flex items-center justify-center shrink-0">
+						<div className="w-8 h-8 rounded-xl bg-[var(--primary)] text-[var(--primary-fg)] font-bold text-sm flex items-center justify-center shrink-0">
 							{f.tooth}
 						</div>
 						<div>

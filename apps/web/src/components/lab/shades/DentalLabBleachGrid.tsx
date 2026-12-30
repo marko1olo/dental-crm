@@ -37,7 +37,7 @@ export function DentalLabBleachGrid({
 								}
 								className={`min-h-[44px] min-w-[56px] sm:min-w-[64px] px-2.5 text-xs font-bold font-mono ${
 									isSelected
-										? "bg-[var(--primary)] text-white border-[var(--primary)] ring-2 ring-[var(--primary)] ring-offset-1 font-extrabold"
+										? "bg-[var(--primary)] text-[var(--primary-fg)] border-[var(--primary)] ring-2 ring-[var(--primary)] ring-offset-1 font-extrabold"
 										: ""
 								}`}
 								data-testid={`vita-shade-${shade}`}
@@ -81,7 +81,7 @@ export function DentalLabBleachGrid({
 								}
 								className={`min-h-[44px] min-w-[56px] sm:min-w-[64px] px-2.5 text-xs font-bold font-mono ${
 									isSelected
-										? "bg-[var(--primary)] text-white border-[var(--primary)] ring-2 ring-[var(--primary)] ring-offset-1 font-extrabold"
+										? "bg-[var(--primary)] text-[var(--primary-fg)] border-[var(--primary)] ring-2 ring-[var(--primary)] ring-offset-1 font-extrabold"
 										: ""
 								}`}
 								data-testid={`vita-shade-${shade}`}

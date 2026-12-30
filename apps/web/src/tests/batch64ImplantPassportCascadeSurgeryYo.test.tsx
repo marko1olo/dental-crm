@@ -140,7 +140,8 @@ describe("Batch64: ImplantPassport WCAG AA, CSS Cascade, Audit/Cabinet tokens, a
 		assert.equal(filledHtml.includes("border-[var(--teal-border)]"), true);
 		assert.equal(filledHtml.includes('fill="var(--primary-fg)"'), true);
 		assert.equal(/<text[^>]*fill="var\(--paper\)"/.test(filledHtml), false, "Active SVG tooth <text> must not use fill=var(--paper)");
-		assert.equal(filledHtml.includes("bg-[var(--primary)] border-[var(--primary)] text-white"), true);
+		assert.equal(filledHtml.includes("bg-[var(--primary)] border-[var(--primary)] text-[var(--primary-fg)]"), true);
+		assert.equal(filledHtml.includes("bg-[var(--primary)] border-[var(--primary)] text-white"), false);
 
 		for (const theme of ALL_11_THEMES) {
 			const failures = collectWcagFailures(

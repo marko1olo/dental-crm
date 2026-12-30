@@ -654,7 +654,7 @@ export const Dsd2StudioModal: React.FC<Dsd2StudioModalProps> = ({
 									<span className="absolute top-2 left-2 px-2 py-0.5 rounded-full bg-black/65 text-white text-[11px] font-medium pointer-events-none">
 										До
 									</span>
-									<span className="absolute top-2 right-2 px-2 py-0.5 rounded-full bg-[var(--primary)] text-white text-[11px] font-medium pointer-events-none">
+									<span className="absolute top-2 right-2 px-2 py-0.5 rounded-full bg-[var(--primary)] text-[var(--primary-fg)] text-[11px] font-medium pointer-events-none">
 										После
 									</span>
 								</>

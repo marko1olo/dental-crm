@@ -381,7 +381,7 @@ export const BeforeAfterSplitSlider: React.FC<BeforeAfterSplitSliderProps> = ({
 						}}
 					>
 						<div
-							className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-[var(--primary)] border-2 border-white flex items-center justify-center text-white shadow-lg"
+							className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-[var(--primary)] border-2 border-white flex items-center justify-center text-[var(--primary-fg)] shadow-lg"
 							style={{ touchAction: 'none' }}
 						>
 							{orientation === 'vertical' ? <MoveHorizontal size={14} /> : <MoveVertical size={14} />}

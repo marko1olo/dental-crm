@@ -44,7 +44,7 @@ export function LabTrackingPipelineStages({
 								}}
 								className={`p-2 sm:p-1.5 min-h-[44px] sm:min-h-[38px] h-auto flex-col justify-center ${
 									item.step === 5 ? "col-span-2 sm:col-span-1" : ""
-								} ${isCurrent ? "bg-[var(--primary)] text-white border-[var(--primary)] font-bold ring-1 ring-[var(--primary)]" : isPassed ? "bg-[var(--teal-soft)] border-[var(--primary)]/30 text-[var(--primary-text)] font-semibold" : ""}`}
+								} ${isCurrent ? "bg-[var(--primary)] text-[var(--primary-fg)] border-[var(--primary)] font-bold ring-1 ring-[var(--primary)]" : isPassed ? "bg-[var(--teal-soft)] border-[var(--primary)]/30 text-[var(--primary-text)] font-semibold" : ""}`}
 								data-testid={`drawer-5stage-step-${item.id}`}
 								title={item.descRu}
 							>
@@ -74,7 +74,7 @@ export function LabTrackingPipelineStages({
 							}`}
 						>
 							<div className="flex items-center gap-3 min-w-0 flex-1">
-								<div className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold shrink-0 ${isPassed || isCurrent ? "bg-[var(--primary)] text-white" : "bg-[var(--line)] text-[var(--ink-muted)]"}`}>
+								<div className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold shrink-0 ${isPassed || isCurrent ? "bg-[var(--primary)] text-[var(--primary-fg)]" : "bg-[var(--line)] text-[var(--ink-muted)]"}`}>
 									{isPassed ? <Check className="w-4 h-4" /> : stage.step}
 								</div>
 								<div className="min-w-0 flex-1 whitespace-normal">
@@ -82,7 +82,7 @@ export function LabTrackingPipelineStages({
 									<div className="text-xs text-[var(--ink-muted)] whitespace-normal break-words">{stage.desc}</div>
 								</div>
 							</div>
-							{isCurrent && <span className="px-2.5 py-1 text-xs font-bold rounded-lg bg-[var(--primary)] text-white shadow-sm flex-shrink-0">Текущий</span>}
+							{isCurrent && <span className="px-2.5 py-1 text-xs font-bold rounded-lg bg-[var(--primary)] text-[var(--primary-fg)] shadow-sm flex-shrink-0">Текущий</span>}
 						</DenteButton>
 					);
 				})}

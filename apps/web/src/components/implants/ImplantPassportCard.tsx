@@ -89,7 +89,7 @@ export const AnatomicalJawArchSchema: React.FC<{
 							key={`mob-${tooth}`}
 							className={`h-7 rounded-md text-[11px] font-semibold font-sans tabular-nums inline-flex items-center justify-center border ${
 								isTarget
-									? "bg-[var(--primary)] border-[var(--primary)] text-white"
+									? "bg-[var(--primary)] border-[var(--primary)] text-[var(--primary-fg)]"
 									: "bg-[var(--paper)] border-[var(--line)] text-[var(--ink-muted)]"
 							}`}
 						>

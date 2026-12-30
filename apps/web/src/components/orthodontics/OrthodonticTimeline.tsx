@@ -275,7 +275,7 @@ export const OrthodonticTimeline: React.FC<OrthodonticTimelineProps> = ({
 								<div
 									className={`w-6 h-6 rounded-full flex items-center justify-center shrink-0 text-[10px] font-bold ${
 										isDone
-											? "bg-[var(--primary)] text-white"
+											? "bg-[var(--primary)] text-[var(--primary-fg)]"
 											: isNow
 											? "border-2 border-[var(--primary)] text-[var(--primary-text)] bg-[var(--paper-strong)]"
 											: "border border-[var(--line)] text-[var(--ink-muted)] bg-[var(--paper-strong)]"
@@ -290,7 +290,7 @@ export const OrthodonticTimeline: React.FC<OrthodonticTimelineProps> = ({
 											Месяц {stage.month}: {stage.title}
 										</span>
 										{isNow && (
-											<span className="text-[10px] px-1.5 py-0.5 rounded bg-[var(--primary)] text-white font-bold">
+											<span className="text-[10px] px-1.5 py-0.5 rounded bg-[var(--primary)] text-[var(--primary-fg)] font-bold">
 												Текущий
 											</span>
 										)}

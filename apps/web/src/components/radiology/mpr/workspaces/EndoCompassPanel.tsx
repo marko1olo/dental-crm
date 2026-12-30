@@ -267,7 +267,7 @@ export const EndoCompassPanel: React.FC<EndoCompassPanelProps> = ({
 						variant="primary"
 						size="sm"
 						onClick={onExportToEmr}
-						className="h-7 min-h-0 px-2.5 py-1 text-[11px] font-medium gap-1 bg-[var(--primary)] text-white"
+						className="h-7 min-h-0 px-2.5 py-1 text-[11px] font-medium gap-1 bg-[var(--primary)] text-[var(--primary-fg)]"
 						title="Перенести данные в медицинскую карту приёма"
 						data-testid="endo-compass-export-emr-btn"
 						leftIcon={<Activity className="w-3 h-3 shrink-0" />}
