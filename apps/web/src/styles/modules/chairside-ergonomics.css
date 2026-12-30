@@ -99,7 +99,7 @@ body:has(.chairside-privacy-bottom-badge) .chairside-toast-container {
 [data-theme="dark"] .chairside-toast-card,
 .dark .chairside-toast-card,
 [data-theme="oled"] .chairside-toast-card {
-	background: #0f172a;
+	background: var(--paper-strong);
 	border-color: rgba(148, 163, 184, 0.22);
 	box-shadow: 0 14px 36px -4px rgba(0, 0, 0, 0.65), 0 0 1px rgba(20, 184, 166, 0.35);
 }
@@ -254,9 +254,9 @@ body:has(.checkout-bottom-bar, .sticky-bottom-actions, .mobile-tab-bar, [data-te
 [data-theme="dark"] .chairside-privacy-bottom-badge,
 .dark .chairside-privacy-bottom-badge,
 [data-theme="oled"] .chairside-privacy-bottom-badge {
-	background: #0f172a;
+	background: var(--paper-strong);
 	border-color: rgba(20, 184, 166, 0.45);
-	color: #f8fafc;
+	color: var(--ink);
 }
 
 .chairside-privacy-bottom-badge:hover {

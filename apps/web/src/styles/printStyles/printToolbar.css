@@ -10,7 +10,7 @@
 	width: 100%;
 	min-height: 100%;
 	background-color: var(--paper-soft, #f6faf8);
-	color: var(--ink, #0f172a);
+	color: var(--ink);
 	box-sizing: border-box;
 }
 
@@ -78,12 +78,12 @@
 }
 
 .pro-a4-tab-btn:hover {
-	color: var(--ink, #0f172a);
+	color: var(--ink);
 	background-color: var(--paper-hover, rgba(0, 0, 0, 0.04));
 }
 
 .pro-a4-tab-btn.active {
-	color: var(--ink, #0f172a);
+	color: var(--ink);
 	background-color: var(--paper, #ffffff);
 	border-color: var(--line-subtle, #cbd5e1);
 	font-weight: 600;

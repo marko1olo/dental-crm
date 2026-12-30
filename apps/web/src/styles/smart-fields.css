@@ -80,7 +80,7 @@
 [data-theme="night"] .smart-details,
 .dark .smart-details,
 [data-theme="oled"] .smart-details {
-	background: var(--paper-soft, #0f172a);
+	background: var(--paper-soft);
 	border-color: var(--slate-800);
 }
 .smart-details[open] {
@@ -133,7 +133,7 @@
 [data-theme="night"] .smart-details[open] > summary,
 .dark .smart-details[open] > summary,
 [data-theme="oled"] .smart-details[open] > summary {
-	background: var(--paper, #0f172a);
+	background: var(--paper);
 	color: var(--text-primary, #f8fafc);
 	border-bottom-color: var(--slate-800);
 }

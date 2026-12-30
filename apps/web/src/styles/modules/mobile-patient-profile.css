@@ -209,6 +209,6 @@
 [data-theme="dark"] .mobile-profile-floating-bar,
 .dark .mobile-profile-floating-bar,
 [data-theme="oled"] .mobile-profile-floating-bar {
-	background: var(--paper-strong, var(--paper, #0f172a));
+	background: var(--paper-strong, var(--paper));
 	border-top-color: var(--line);
 }

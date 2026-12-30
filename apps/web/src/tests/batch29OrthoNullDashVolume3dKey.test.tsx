@@ -1,15 +1,8 @@
 import "../../testCssStub.mjs";
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
-import React, { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
+import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import {
-	clickNode,
-	findNodeByTestId,
-	setupMockDom,
-	type MockDomNode,
-} from "../components/booking/__tests__/bookingErgonomics/bookingTestDomHarness";
 import { OrthodonticsTabsContent } from "../components/orthodontics/OrthodonticsTabsContent";
 import { OrthodonticsStudioModal, formatOrthodonticPatientMemo } from "../components/orthodontics/OrthodonticsStudioModal";
 import { CephCollageStudioPanel } from "../components/orthodontics/CephCollageStudioPanel";
@@ -22,34 +15,7 @@ import {
 } from "../components/radiology/mpr/viewportsGrid/CbctMprGridWorkspaceRenderer";
 import type { CbctMprViewportsGridProps } from "../components/radiology/mpr/viewportsGrid/CbctMprGridProps";
 import type { CbctVoxelVolume } from "../components/radiology/cbctMprMath";
-
-function getReactProps(node: MockDomNode): Record<string, unknown> | null {
-	const key = Object.keys(node).find((k) => k.startsWith("__reactProps$"));
-	if (!key) return null;
-	const props: unknown = Reflect.get(node, key);
-	return typeof props === "object" && props !== null ? (props as Record<string, unknown>) : null;
-}
-
-function findNodeByText(node: MockDomNode, text: string): MockDomNode | null {
-	const ownText = node.textContent ?? "";
-	if (node.tagName === "BUTTON" && ownText.includes(text)) {
-		return node;
-	}
-	for (const child of node.children || []) {
-		const hit = findNodeByText(child, text);
-		if (hit) return hit;
-	}
-	return null;
-}
-
-function findInputById(node: MockDomNode, id: string): MockDomNode | null {
-	if (node.tagName === "INPUT" && node.getAttribute?.("id") === id) return node;
-	for (const child of node.children || []) {
-		const hit = findInputById(child, id);
-		if (hit) return hit;
-	}
-	return null;
-}
+import { createComponentRunner, renderElementIdentity } from "./helpers/reactHookTestRunner";
 
 function createTestVolume(id: string, patientName: string): CbctVoxelVolume {
 	const width = 4;
@@ -174,46 +140,14 @@ function makeBaseTabsProps(overrides: Partial<React.ComponentProps<typeof Orthod
 	};
 }
 
-describe("Batch29: Ortho TRG null -> '—' & CBCT volume3d key isolation", () => {
+describe("Batch29: Ortho TRG null -> '—' & CBCT volume3d key isolation (zero-DOM 8wx)", () => {
 	let origFetch: typeof globalThis.fetch;
-	let container: HTMLElement;
-	let mockContainer: MockDomNode;
-	let root: Root;
 
 	beforeEach(() => {
 		origFetch = globalThis.fetch;
-		const { doc } = setupMockDom();
-		const patchMockElement = (el: MockDomNode) => {
-			if (typeof el.style.setProperty !== "function") {
-				Object.defineProperty(el.style, "setProperty", {
-					value: (prop: string, val: string) => {
-						el.style[prop] = val;
-					},
-					enumerable: false,
-					configurable: true,
-				});
-			}
-			if (el.tagName === "CANVAS" && typeof el.getContext !== "function") {
-				el.getContext = () => null;
-			}
-			return el;
-		};
-		const origCreate = doc.createElement.bind(doc);
-		doc.createElement = (tag?: string) => patchMockElement(origCreate(tag));
-		const origCreateNs = doc.createElementNS.bind(doc);
-		doc.createElementNS = (ns: string, tag: string) => patchMockElement(origCreateNs(ns, tag));
-		const el = document.createElement("div");
-		document.body.appendChild(el);
-		container = el;
-		mockContainer = doc.body.children[doc.body.children.length - 1] ?? doc.body;
-		root = createRoot(container);
 	});
 
-	afterEach(async () => {
-		await act(async () => {
-			root.unmount();
-		});
-		container.parentNode?.removeChild(container);
+	afterEach(() => {
 		globalThis.fetch = origFetch;
 	});
 
@@ -221,57 +155,58 @@ describe("Batch29: Ortho TRG null -> '—' & CBCT volume3d key isolation", () =>
 		const emptyProtocol = createDefaultOrthoProtocolState();
 		assert.equal(emptyProtocol.trgValues, null);
 
-		await act(async () => {
-			root.render(React.createElement(OrthodonticsTabsContent, makeBaseTabsProps({ protocol: emptyProtocol })));
-		});
-		const collapsedText = container.textContent ?? "";
-		assert.equal(collapsedText.includes("82.0°"), false, "CephCollageStudioPanel must not receive fake 82°");
-		assert.equal(collapsedText.includes("80.0°"), false, "CephCollageStudioPanel must not receive fake 80°");
-		assert.equal(collapsedText.includes("2.0°"), false, "CephCollageStudioPanel must not receive fake 2°");
-		assert.ok(collapsedText.includes("— / — / —"), "CephCollageStudioPanel must render '— / — / —' for null angles");
-		assert.equal(collapsedText.includes("SNA82°"), false, "TRG strip must not fake SNA 82°");
-		assert.equal(collapsedText.includes("ANB2°"), false, "TRG strip must not fake ANB 2°");
-
-		const normsBtn = findNodeByText(mockContainer, "Справочник норм");
-		assert.ok(normsBtn, "Missing 'Справочник норм' toggle button");
-		await clickNode(normsBtn);
-		const expandedText = container.textContent ?? "";
-		const unmeasuredMatches = expandedText.match(/Не измерено/g) ?? [];
-		assert.equal(unmeasuredMatches.length, 6, "All 6 unmeasured TRG angles must show neutral 'Не измерено'");
-		assert.equal(expandedText.includes("В норме"), false, "Null TRG angles must never render green 'В норме'");
-
-		// Boundary: anb === 0 is a valid clinical measurement (Class I), while missing angles stay unmeasured
-		const zeroAnbProtocol = {
-			...createDefaultOrthoProtocolState(),
-			trgValues: { sna: 82, snb: 82, anb: 0 },
-		};
-		await act(async () => {
-			root.render(React.createElement(OrthodonticsTabsContent, makeBaseTabsProps({ protocol: zeroAnbProtocol })));
-		});
-		const zeroHtml = renderToStaticMarkup(
-			React.createElement(OrthodonticsTabsContent, makeBaseTabsProps({ protocol: zeroAnbProtocol })),
+		const runner = createComponentRunner((props: React.ComponentProps<typeof OrthodonticsTabsContent>) =>
+			React.createElement(OrthodonticsTabsContent, props),
 		);
-		assert.ok(zeroHtml.includes("82.0° / 82.0° / 0.0°"), "Zero ANB must render as 0.0°, never '—'");
-		const zeroText = container.textContent ?? "";
-		assert.equal((zeroText.match(/В норме/g) ?? []).length, 3, "Measured SNA/SNB/ANB (0°) must evaluate as 'В норме'");
-		assert.equal((zeroText.match(/Не измерено/g) ?? []).length, 3, "Missing 1-NA/1-NB/FMA must stay 'Не измерено'");
+		try {
+			runner.render(makeBaseTabsProps({ protocol: emptyProtocol }));
+			const collapsedText = runner.getText();
+			assert.equal(collapsedText.includes("82.0°"), false, "CephCollageStudioPanel must not receive fake 82°");
+			assert.equal(collapsedText.includes("80.0°"), false, "CephCollageStudioPanel must not receive fake 80°");
+			assert.equal(collapsedText.includes("2.0°"), false, "CephCollageStudioPanel must not receive fake 2°");
+			assert.ok(collapsedText.includes("— / — / —"), "CephCollageStudioPanel must render '— / — / —' for null angles");
+			assert.equal(collapsedText.includes("SNA82°"), false, "TRG strip must not fake SNA 82°");
+			assert.equal(collapsedText.includes("ANB2°"), false, "TRG strip must not fake ANB 2°");
 
-		// Non-finite numbers are treated as unmeasured without leaking NaN/Infinity
-		const badProtocol = {
-			...createDefaultOrthoProtocolState(),
-			trgValues: { sna: Number.NaN, snb: Number.POSITIVE_INFINITY, anb: Number.NaN },
-		};
-		await act(async () => {
-			root.render(React.createElement(OrthodonticsTabsContent, makeBaseTabsProps({ protocol: badProtocol })));
-		});
-		const badHtml = renderToStaticMarkup(
-			React.createElement(OrthodonticsTabsContent, makeBaseTabsProps({ protocol: badProtocol })),
-		);
-		const badText = container.textContent ?? "";
-		assert.equal(badText.includes("NaN"), false);
-		assert.equal(badText.includes("Infinity"), false);
-		assert.ok(badHtml.includes("— / — / —"));
-		assert.equal((badText.match(/Не измерено/g) ?? []).length, 6);
+			const normsBtn = runner.findButtonByText("Справочник норм");
+			assert.ok(normsBtn, "Missing 'Справочник норм' toggle button");
+			await runner.click(normsBtn);
+			const expandedText = runner.getText();
+			const unmeasuredMatches = expandedText.match(/Не измерено/g) ?? [];
+			assert.equal(unmeasuredMatches.length, 6, "All 6 unmeasured TRG angles must show neutral 'Не измерено'");
+			assert.equal(expandedText.includes("В норме"), false, "Null TRG angles must never render green 'В норме'");
+
+			// Boundary: anb === 0 is a valid clinical measurement (Class I), while missing angles stay unmeasured
+			const zeroAnbProtocol = {
+				...createDefaultOrthoProtocolState(),
+				trgValues: { sna: 82, snb: 82, anb: 0 },
+			};
+			runner.render(makeBaseTabsProps({ protocol: zeroAnbProtocol }));
+			const zeroHtml = renderToStaticMarkup(
+				React.createElement(OrthodonticsTabsContent, makeBaseTabsProps({ protocol: zeroAnbProtocol })),
+			);
+			assert.ok(zeroHtml.includes("82.0° / 82.0° / 0.0°"), "Zero ANB must render as 0.0°, never '—'");
+			const zeroText = runner.getText();
+			assert.equal((zeroText.match(/В норме/g) ?? []).length, 3, "Measured SNA/SNB/ANB (0°) must evaluate as 'В норме'");
+			assert.equal((zeroText.match(/Не измерено/g) ?? []).length, 3, "Missing 1-NA/1-NB/FMA must stay 'Не измерено'");
+
+			// Non-finite numbers are treated as unmeasured without leaking NaN/Infinity
+			const badProtocol = {
+				...createDefaultOrthoProtocolState(),
+				trgValues: { sna: Number.NaN, snb: Number.POSITIVE_INFINITY, anb: Number.NaN },
+			};
+			runner.render(makeBaseTabsProps({ protocol: badProtocol }));
+			const badHtml = renderToStaticMarkup(
+				React.createElement(OrthodonticsTabsContent, makeBaseTabsProps({ protocol: badProtocol })),
+			);
+			const badText = runner.getText();
+			assert.equal(badText.includes("NaN"), false);
+			assert.equal(badText.includes("Infinity"), false);
+			assert.ok(badHtml.includes("— / — / —"));
+			assert.equal((badText.match(/Не измерено/g) ?? []).length, 6);
+		} finally {
+			runner.unmount();
+		}
 	});
 
 	it("BiteClassificationCard handles null, 0, Class II, Class III, and clearing input without fake 'I класс'", async () => {
@@ -314,69 +249,65 @@ describe("Batch29: Ortho TRG null -> '—' & CBCT volume3d key isolation", () =>
 		);
 		assert.ok(c3Html.includes("Скелетный класс III"));
 
-		// Aligners tab passes null ANB cleanly when trgValues is null
 		const tabHtml = renderToStaticMarkup(
 			React.createElement(OrthodonticsTabsContent, makeBaseTabsProps({ activeTab: "aligners" })),
 		);
 		assert.ok(tabHtml.includes("ТРГ не заполнена"));
 		assert.equal(tabHtml.includes("Скелетный класс I"), false);
 
-		// Clearing ANB emits null instead of sticking on previous number or yelling error
 		const emitted: Array<number | null> = [];
-		await act(async () => {
-			root.render(
-				React.createElement(BiteClassificationCard, {
-					angleClass: "class_1",
-					onAngleClassChange: () => {},
-					anbDeg: 3,
-					onAnbDegChange: (v) => emitted.push(v),
-				}),
-			);
-		});
-		const input = findInputById(mockContainer, "anb-angle-input");
-		assert.ok(input, "Missing anb-angle-input");
-		await act(async () => {
-			const onChange = getReactProps(input)?.onChange as ((e: { target: { value: string } }) => void) | undefined;
-			assert.equal(typeof onChange, "function");
-			onChange?.({ target: { value: "" } });
-		});
-		assert.deepEqual(emitted, [null]);
-		assert.equal((container.textContent ?? "").includes("Укажите угол ANB"), false);
+		const runner = createComponentRunner(() =>
+			React.createElement(BiteClassificationCard, {
+				angleClass: "class_1",
+				onAngleClassChange: () => {},
+				anbDeg: 3,
+				onAnbDegChange: (v) => emitted.push(v),
+			}),
+		);
+		try {
+			runner.render(undefined);
+			const input = runner.findById("anb-angle-input");
+			assert.ok(input, "Missing anb-angle-input");
+			await runner.change(input, "");
+			assert.deepEqual(emitted, [null]);
+			assert.equal(runner.getText().includes("Укажите угол ANB"), false);
+		} finally {
+			runner.unmount();
+		}
 	});
 
 	it("CephCollageStudioPanel accepts null/undefined angles, renders '—', and omits nulls while preserving 0 in API payload", async () => {
-		await act(async () => {
-			root.render(
-				React.createElement(CephCollageStudioPanel, {
-					patientId: "demo-patient",
-					snaDeg: null,
-					snbDeg: undefined,
-					anbDeg: null,
-				}),
-			);
-		});
-		assert.ok((container.textContent ?? "").includes("— / — / —"));
-
-		const criticBtn = findNodeByText(mockContainer, "Проверить разметку ориентиров");
-		assert.ok(criticBtn);
-		await clickNode(criticBtn);
-		assert.ok(
-			(container.textContent ?? "").includes("SNA —, SNB —, ANB —."),
-			"Demo critic draft must format null angles as '—' without throwing toFixed error",
+		const demoRunner = createComponentRunner(() =>
+			React.createElement(CephCollageStudioPanel, {
+				patientId: "demo-patient",
+				snaDeg: null,
+				snbDeg: undefined,
+				anbDeg: null,
+			}),
 		);
+		try {
+			demoRunner.render(undefined);
+			assert.ok(demoRunner.getText().includes("— / — / —"));
+			const criticBtn = demoRunner.findButtonByText("Проверить разметку ориентиров");
+			assert.ok(criticBtn);
+			await demoRunner.click(criticBtn);
+			assert.ok(
+				demoRunner.getText().includes("SNA —, SNB —, ANB —."),
+				"Demo critic draft must format null angles as '—' without throwing toFixed error",
+			);
+		} finally {
+			demoRunner.unmount();
+		}
 
 		const capturedBodies: Array<Record<string, unknown>> = [];
 		globalThis.fetch = (async (_input: RequestInfo | URL, init?: RequestInit) => {
 			if (typeof init?.body === "string") {
 				capturedBodies.push(JSON.parse(init.body) as Record<string, unknown>);
 			}
-			return new Response(
-				JSON.stringify({
-					ok: true,
-					data: [],
-				}),
-				{ status: 200, headers: { "Content-Type": "application/json" } },
-			);
+			return new Response(JSON.stringify({ ok: true, data: [] }), {
+				status: 200,
+				headers: { "Content-Type": "application/json" },
+			});
 		}) as typeof fetch;
 
 		const mixedHtml = renderToStaticMarkup(
@@ -389,84 +320,78 @@ describe("Batch29: Ortho TRG null -> '—' & CBCT volume3d key isolation", () =>
 		);
 		assert.ok(mixedHtml.includes("81.5° / — / 0.0°"));
 
-		await act(async () => {
-			root.render(
-				React.createElement(CephCollageStudioPanel, {
-					patientId: "01a00000-0000-4000-8000-000000000999",
-					snaDeg: 81.5,
-					snbDeg: null,
-					anbDeg: 0,
-				}),
-			);
-		});
-
-		const saveCriticBtn = findNodeByText(mockContainer, "Проверить разметку ориентиров");
-		assert.ok(saveCriticBtn);
-		await clickNode(saveCriticBtn);
-		assert.equal(capturedBodies.length, 1);
-		assert.deepEqual(
-			capturedBodies[0]?.measurementsJson,
-			{ snaDeg: 81.5, anbDeg: 0 },
-			"API payload must omit null angles and preserve numeric 0",
+		const apiRunner = createComponentRunner(() =>
+			React.createElement(CephCollageStudioPanel, {
+				patientId: "01a00000-0000-4000-8000-000000000999",
+				snaDeg: 81.5,
+				snbDeg: null,
+				anbDeg: 0,
+			}),
 		);
+		try {
+			apiRunner.render(undefined);
+			const saveCriticBtn = apiRunner.findButtonByText("Проверить разметку ориентиров");
+			assert.ok(saveCriticBtn);
+			await apiRunner.click(saveCriticBtn);
+			assert.equal(capturedBodies.length, 1);
+			assert.deepEqual(
+				capturedBodies[0]?.measurementsJson,
+				{ snaDeg: 81.5, anbDeg: 0 },
+				"API payload must omit null angles and preserve numeric 0",
+			);
+		} finally {
+			apiRunner.unmount();
+		}
 	});
 
 	it("OrthodonticsStudioModal drops fake 'I класс' (2.1) and fake 'Каппа №1 из 24' when TRG/aligners are unset, and persistence omits empty skeletalClass", async () => {
-		const origDocument = Reflect.get(globalThis, "document");
-		Reflect.deleteProperty(globalThis, "document");
-		try {
-			const emptyModalHtml = renderToStaticMarkup(
-				React.createElement(OrthodonticsStudioModal, {
-					isOpen: true,
-					onClose: () => {},
-					patientName: "Тестовый Пациент",
-				}),
-			);
-			assert.ok(emptyModalHtml.includes("ТРГ не заполнена"));
-			assert.equal(emptyModalHtml.includes("I класс"), false, "Header must never fabricate I класс when trgValues is null");
+		const emptyModalHtml = renderToStaticMarkup(
+			React.createElement(OrthodonticsStudioModal, {
+				isOpen: true,
+				onClose: () => {},
+				patientName: "Тестовый Пациент",
+			}),
+		);
+		assert.ok(emptyModalHtml.includes("ТРГ не заполнена"));
+		assert.equal(emptyModalHtml.includes("I класс"), false, "Header must never fabricate I класс when trgValues is null");
 
-			const zeroAnbModalHtml = renderToStaticMarkup(
-				React.createElement(OrthodonticsStudioModal, {
-					isOpen: true,
-					onClose: () => {},
-					patientName: "Тестовый Пациент",
-					initialProtocol: { ...createDefaultOrthoProtocolState(), trgValues: { anb: 0 } },
-				}),
-			);
-			assert.ok(zeroAnbModalHtml.includes("I класс"), "ANB=0 must resolve to skeletal I класс");
+		const zeroAnbModalHtml = renderToStaticMarkup(
+			React.createElement(OrthodonticsStudioModal, {
+				isOpen: true,
+				onClose: () => {},
+				patientName: "Тестовый Пациент",
+				initialProtocol: { ...createDefaultOrthoProtocolState(), trgValues: { anb: 0 } },
+			}),
+		);
+		assert.ok(zeroAnbModalHtml.includes("I класс"), "ANB=0 must resolve to skeletal I класс");
 
-			const nanAnbModalHtml = renderToStaticMarkup(
-				React.createElement(OrthodonticsStudioModal, {
-					isOpen: true,
-					onClose: () => {},
-					patientName: "Тестовый Пациент",
-					initialProtocol: { ...createDefaultOrthoProtocolState(), trgValues: { anb: Number.NaN } },
-				}),
-			);
-			assert.ok(nanAnbModalHtml.includes("ТРГ не заполнена"), "NaN ANB must render ТРГ не заполнена");
+		const nanAnbModalHtml = renderToStaticMarkup(
+			React.createElement(OrthodonticsStudioModal, {
+				isOpen: true,
+				onClose: () => {},
+				patientName: "Тестовый Пациент",
+				initialProtocol: { ...createDefaultOrthoProtocolState(), trgValues: { anb: Number.NaN } },
+			}),
+		);
+		assert.ok(nanAnbModalHtml.includes("ТРГ не заполнена"), "NaN ANB must render ТРГ не заполнена");
 
-			// Unstarted aligners memo & diary must NOT fabricate "Каппа №1 из 24"
-			const alignerDiaryHtml = renderToStaticMarkup(
-				React.createElement(OrthodonticsStudioModal, {
-					isOpen: true,
-					onClose: () => {},
-					patientName: "Тестовый Пациент",
-					initialTab: "diary",
-					initialProtocol: {
-						...createDefaultOrthoProtocolState(),
-						applianceCategory: "aligners",
-						applianceName: "Элайнеры (ортодонтические каппы)",
-						alignerTracking: { ...createDefaultOrthoProtocolState().alignerTracking, currentStep: 0, totalSteps: 24 },
-					},
-				}),
-			);
-			assert.equal(alignerDiaryHtml.includes("Каппа №1 из 24"), false, "Unstarted aligners must not fabricate Каппа №1 из 24");
-			assert.ok(alignerDiaryHtml.includes("выдача кап не зафиксирована"));
-		} finally {
-			Reflect.set(globalThis, "document", origDocument);
-		}
+		const alignerDiaryHtml = renderToStaticMarkup(
+			React.createElement(OrthodonticsStudioModal, {
+				isOpen: true,
+				onClose: () => {},
+				patientName: "Тестовый Пациент",
+				initialTab: "diary",
+				initialProtocol: {
+					...createDefaultOrthoProtocolState(),
+					applianceCategory: "aligners",
+					applianceName: "Элайнеры (ортодонтические каппы)",
+					alignerTracking: { ...createDefaultOrthoProtocolState().alignerTracking, currentStep: 0, totalSteps: 24 },
+				},
+			}),
+		);
+		assert.equal(alignerDiaryHtml.includes("Каппа №1 из 24"), false, "Unstarted aligners must not fabricate Каппа №1 из 24");
+		assert.ok(alignerDiaryHtml.includes("выдача кап не зафиксирована"));
 
-		// Brackets memo must NOT mention aligners 1/24
 		const bracketsMemo = formatOrthodonticPatientMemo({
 			clinicName: "Клиника",
 			doctorName: "Врач",
@@ -526,7 +451,7 @@ describe("Batch29: Ortho TRG null -> '—' & CBCT volume3d key isolation", () =>
 		);
 	});
 
-	it("CbctMprGridWorkspaceRenderer isolates volume3d keys and avoids ':' / 'anon' collisions for anonymous volumes", async () => {
+	it("CbctMprGridWorkspaceRenderer isolates volume3d keys and avoids ':' / 'anon' collisions for anonymous volumes", () => {
 		const anonA = createTestVolume("", "Аноним А");
 		const anonB = createTestVolume("", "Аноним Б");
 		const localA = createTestVolume("local-1", "Локальный 1");
@@ -550,69 +475,26 @@ describe("Batch29: Ortho TRG null -> '—' & CBCT volume3d key isolation", () =>
 		assert.notEqual(keyStudyOnlyA, keyStudyOnlyB, "Empty patientId must include volume token to prevent collision");
 		assert.equal(keyFull, "pat-A:study-A");
 
-		// Mounted volume3d DOM remount checks
-		await act(async () => {
-			root.render(React.createElement(CbctMprGridWorkspaceRenderer, createVolume3dGridProps(localA, "pat-A", "study-A")));
-		});
-		const node1 = findNodeByTestId(mockContainer, "cbct-workspace-volume3d-root");
-		assert.ok(node1);
+		const el1 = renderElementIdentity(CbctMprGridWorkspaceRenderer(createVolume3dGridProps(localA, "pat-A", "study-A")));
+		const el2 = renderElementIdentity(CbctMprGridWorkspaceRenderer(createVolume3dGridProps(localA, "pat-A", "study-A")));
+		assert.equal(el1.key, el2.key, "Stable patient/study keeps volume3d key");
 
-		await act(async () => {
-			root.render(React.createElement(CbctMprGridWorkspaceRenderer, createVolume3dGridProps(localA, "pat-A", "study-A")));
-		});
-		assert.equal(findNodeByTestId(mockContainer, "cbct-workspace-volume3d-root"), node1, "Stable patient/study keeps volume3d instance");
-
-		// Same volume with changed windowLevel/windowWidth MUST keep the exact same key (no WebGL context thrash!)
-		await act(async () => {
-			root.render(
-				React.createElement(CbctMprGridWorkspaceRenderer, {
-					...createVolume3dGridProps(localA, "pat-A", "study-A"),
-					windowLevel: 1500,
-					windowWidth: 4200,
-				}),
-			);
-		});
-		assert.equal(
-			findNodeByTestId(mockContainer, "cbct-workspace-volume3d-root"),
-			node1,
-			"Changing windowLevel/windowWidth must keep the same volume3d key and WebGL instance",
+		const elWindowChange = renderElementIdentity(
+			CbctMprGridWorkspaceRenderer({ ...createVolume3dGridProps(localA, "pat-A", "study-A"), windowLevel: 1500, windowWidth: 4200 }),
 		);
+		assert.equal(elWindowChange.key, el1.key, "Changing windowLevel/windowWidth must keep the same volume3d key and WebGL instance");
 
-		await act(async () => {
-			root.render(React.createElement(CbctMprGridWorkspaceRenderer, createVolume3dGridProps(localB, "pat-B", "study-B")));
-		});
-		const node2 = findNodeByTestId(mockContainer, "cbct-workspace-volume3d-root");
-		assert.ok(node2);
-		assert.notEqual(node2, node1, "Changing patient/study must remount volume3d viewport");
+		const elPatB = renderElementIdentity(CbctMprGridWorkspaceRenderer(createVolume3dGridProps(localB, "pat-B", "study-B")));
+		assert.notEqual(elPatB.key, el1.key, "Changing patient/study must remount volume3d viewport");
 
-		// Two anonymous volumes with empty patientId, studyId, and volume.id
-		await act(async () => {
-			root.render(React.createElement(CbctMprGridWorkspaceRenderer, createVolume3dGridProps(anonA, "", "")));
-		});
-		const anonNodeA1 = findNodeByTestId(mockContainer, "cbct-workspace-volume3d-root");
-		assert.ok(anonNodeA1);
+		const elAnonA1 = renderElementIdentity(CbctMprGridWorkspaceRenderer(createVolume3dGridProps(anonA, "", "")));
+		const elAnonA2 = renderElementIdentity(CbctMprGridWorkspaceRenderer(createVolume3dGridProps(anonA, "", "")));
+		const elAnonB = renderElementIdentity(CbctMprGridWorkspaceRenderer(createVolume3dGridProps(anonB, "", "")));
+		assert.equal(elAnonA1.key, elAnonA2.key, "Same anonymous volume object must not spuriously remount");
+		assert.notEqual(elAnonB.key, elAnonA1.key, "Switching to another anonymous volume must remount volume3d viewport");
 
-		await act(async () => {
-			root.render(React.createElement(CbctMprGridWorkspaceRenderer, createVolume3dGridProps(anonA, "", "")));
-		});
-		assert.equal(findNodeByTestId(mockContainer, "cbct-workspace-volume3d-root"), anonNodeA1, "Same anonymous volume object must not spuriously remount");
-
-		await act(async () => {
-			root.render(React.createElement(CbctMprGridWorkspaceRenderer, createVolume3dGridProps(anonB, "", "")));
-		});
-		const anonNodeB = findNodeByTestId(mockContainer, "cbct-workspace-volume3d-root");
-		assert.ok(anonNodeB);
-		assert.notEqual(anonNodeB, anonNodeA1, "Switching to another anonymous volume must remount volume3d viewport");
-
-		// Two anonymous volumes with distinct volume.id and empty patientId/studyId
-		await act(async () => {
-			root.render(React.createElement(CbctMprGridWorkspaceRenderer, createVolume3dGridProps(localA, "", "")));
-		});
-		const localNodeA = findNodeByTestId(mockContainer, "cbct-workspace-volume3d-root");
-		await act(async () => {
-			root.render(React.createElement(CbctMprGridWorkspaceRenderer, createVolume3dGridProps(localB, "", "")));
-		});
-		const localNodeB = findNodeByTestId(mockContainer, "cbct-workspace-volume3d-root");
-		assert.notEqual(localNodeB, localNodeA, "Switching anonymous volumes with distinct volume.id must remount volume3d viewport");
+		const elLocalA = renderElementIdentity(CbctMprGridWorkspaceRenderer(createVolume3dGridProps(localA, "", "")));
+		const elLocalB = renderElementIdentity(CbctMprGridWorkspaceRenderer(createVolume3dGridProps(localB, "", "")));
+		assert.notEqual(elLocalB.key, elLocalA.key, "Switching anonymous volumes with distinct volume.id must remount volume3d viewport");
 	});
 });

@@ -68,6 +68,6 @@
 
 ._ccm-close-btn-icon:hover {
 	background: var(--paper-soft, #f1f5f9);
-	color: var(--ink, #0f172a);
+	color: var(--ink);
 	border-color: var(--line, #cbd5e1);
 }

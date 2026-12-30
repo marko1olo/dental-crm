@@ -31,7 +31,7 @@
 .finance-list,
 .service-catalog-strip article {
 	background: var(--paper, #fbfefd);
-	color: var(--ink, #0f172a);
+	color: var(--ink);
 	border: 1px solid var(--line);
 	border-radius: 8px;
 	min-width: 0;
@@ -41,7 +41,7 @@
 .plan-scenarios h3,
 .payment-capture h2,
 .payment-capture h3 {
-	color: var(--ink, #0f172a);
+	color: var(--ink);
 }
 
 html.dark:not([data-theme]) .plan-scenarios h2,

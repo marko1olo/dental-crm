@@ -105,7 +105,7 @@
 .workspace-continuity-text {
 	font-size: 11px;
 	font-weight: 600;
-	color: var(--ink, #0f172a);
+	color: var(--ink);
 	white-space: nowrap;
 	overflow: hidden;
 	text-overflow: ellipsis;

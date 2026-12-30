@@ -1,10 +1,8 @@
 import "../../testCssStub.mjs";
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
-import React, { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
+import React from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { setupMockDom } from "../components/booking/__tests__/bookingErgonomics/bookingTestDomHarness";
 import { createTestDashboard } from "../components/schedule/__tests__/scheduleTestFixtures";
 import { AppLogicProvider, type AppLogicContextType } from "../contexts/AppLogicContext";
 import { AuthProvider, type AuthContextType } from "../contexts/AuthContext";
@@ -28,6 +26,7 @@ import {
 	safeLocalStorageRemoveItem,
 	safeLocalStorageSetItem,
 } from "../lib/safeLocalStorage";
+import { createComponentRunner, type ComponentRunnerHandle } from "./helpers/reactHookTestRunner";
 
 function createTestAuth(label: string): AuthContextType {
 	return {
@@ -75,37 +74,28 @@ function createAbortRejectingPromise(signal: AbortSignal | null | undefined): Pr
 	});
 }
 
-async function flushMicrotasks(): Promise<void> {
-	await act(async () => {
-		await Promise.resolve();
-		await Promise.resolve();
-		await Promise.resolve();
-	});
-}
-
-describe("Auth dependency stability & AbortController lifecycle (6G regression)", () => {
+describe("Auth dependency stability & AbortController lifecycle (6G regression, zero-DOM 8wx)", () => {
 	let origFetch: typeof globalThis.fetch;
-	let container: HTMLElement;
-	let root: Root;
+	let activeRunners: Array<{ unmount(): void }>;
+
+	const track = <P,>(runner: ComponentRunnerHandle<P>): ComponentRunnerHandle<P> => {
+		activeRunners.push(runner);
+		return runner;
+	};
 
 	beforeEach(() => {
 		origFetch = globalThis.fetch;
-		setupMockDom();
+		activeRunners = [];
 		resetInMemoryAuthTokens();
 		safeLocalStorageRemoveItem(DENTE_STAFF_TOKEN_KEY);
 		safeLocalStorageRemoveItem(DENTE_CLINIC_TOKEN_KEY);
 		safeLocalStorageSetItem(DENTE_STAFF_TOKEN_KEY, "tok-1");
-		const el = document.createElement("div");
-		document.body.appendChild(el);
-		container = el;
-		root = createRoot(container);
 	});
 
-	afterEach(async () => {
-		await act(async () => {
-			root.unmount();
-		});
-		container.parentNode?.removeChild(container);
+	afterEach(() => {
+		while (activeRunners.length > 0) {
+			activeRunners.pop()?.unmount();
+		}
 		globalThis.fetch = origFetch;
 		resetInMemoryAuthTokens();
 		safeLocalStorageRemoveItem(DENTE_STAFF_TOKEN_KEY);
@@ -131,44 +121,51 @@ describe("Auth dependency stability & AbortController lifecycle (6G regression)"
 			return null;
 		}
 
-		const renderWith = async (authLabel: string, patientId: string) => {
-			const ctxValue: Partial<AppLogicContextType> = {
-				auth: createTestAuth(authLabel),
-				dashboard: createTestDashboard({
-					clinicSettings: { profile: { organizationId: "org-1" } },
-				}),
-			};
-			await act(async () => {
-				root.render(
+		const runner = track(
+			createComponentRunner(({ authLabel, patientId }: { authLabel: string; patientId: string }) => {
+				const ctxValue: Partial<AppLogicContextType> = {
+					auth: createTestAuth(authLabel),
+					dashboard: createTestDashboard({
+						clinicSettings: { profile: { organizationId: "org-1" } },
+					}),
+				};
+				return (
 					<AppLogicProvider value={ctxValue}>
 						<Probe patientId={patientId} />
-					</AppLogicProvider>,
+					</AppLogicProvider>
 				);
-			});
-			await flushMicrotasks();
+			}),
+		);
+
+		const renderWith = async (authLabel: string, patientId: string) => {
+			runner.render({ authLabel, patientId });
+			await runner.flushAll();
 		};
 
 		await renderWith("tok-1", "pat-1");
 		assert.equal(calls.length, 2, "Initial mount fetches tasks + custom task types once");
 		assert.equal(calls[0]?.authHeader, "Bearer tok-1");
 
-		// Fresh auth object identity with same token/org must NOT trigger refetch storm
 		await renderWith("tok-1", "pat-1");
 		await renderWith("tok-1", "pat-1");
 		assert.equal(calls.length, 2, "Auth object churn must trigger 0 extra fetches");
 
-		// Real token switch refetches with fresh authRef headers
 		safeLocalStorageSetItem(DENTE_STAFF_TOKEN_KEY, "tok-2");
 		await renderWith("tok-2", "pat-1");
 		assert.equal(calls.length, 4, "Token change must refetch cleanly");
 		assert.equal(calls[2]?.authHeader, "Bearer tok-2");
 
-		// In-flight request aborts on patient switch and unmount
 		await renderWith("tok-2", "patient-hang");
 		const hangSignal = calls[calls.length - 1]?.signal;
 		assert.equal(hangSignal?.aborted, false);
 		await renderWith("tok-2", "pat-2");
 		assert.equal(hangSignal?.aborted, true, "Switching patient must abort previous in-flight fetch");
+
+		await renderWith("tok-2", "patient-hang");
+		const unmountSignal = calls[calls.length - 1]?.signal;
+		assert.equal(unmountSignal?.aborted, false);
+		runner.unmount();
+		assert.equal(unmountSignal?.aborted, true, "Unmount must abort in-flight tasks fetch");
 	});
 
 	it("useScheduleRosterData: ignores auth churn, keeps handleSaveDoctorShifts stable, uses latest authRef headers, aborts on unmount", async () => {
@@ -184,42 +181,32 @@ describe("Auth dependency stability & AbortController lifecycle (6G regression)"
 			return createAbortRejectingPromise(init?.signal);
 		};
 
-		let latestSave: ((shifts: never[]) => Promise<void>) | null = null;
+		const dashboard = createTestDashboard({
+			clinicSettings: { profile: { organizationId: "org-1" }, staff: [], chairs: [] },
+			appointments: [],
+		});
+		const latestSaveBox: { current: ((shifts: never[]) => Promise<void>) | null } = { current: null };
+
 		function Probe({ auth }: { auth: AuthContextType }) {
-			const res = useScheduleRosterData({
-				dashboard: createTestDashboard({
-					clinicSettings: { profile: { organizationId: "org-1" }, staff: [], chairs: [] },
-					appointments: [],
-				}),
-				auth,
-				currentDateKey: "2026-12-29",
-			});
-			latestSave = res.handleSaveDoctorShifts;
+			const res = useScheduleRosterData({ dashboard, auth, currentDateKey: "2026-12-29" });
+			latestSaveBox.current = res.handleSaveDoctorShifts;
 			return null;
 		}
 
-		await act(async () => {
-			root.render(<Probe auth={createTestAuth("tok-a")} />);
-		});
-		const firstSave = latestSave;
+		const runner = track(createComponentRunner((auth: AuthContextType) => <Probe auth={auth} />));
+		runner.render(createTestAuth("tok-a"));
+		const firstSave = latestSaveBox.current;
 		assert.equal(getCalls.length, 1);
 
-		await act(async () => {
-			root.render(<Probe auth={createTestAuth("tok-b")} />);
-		});
+		runner.render(createTestAuth("tok-b"));
 		assert.equal(getCalls.length, 1, "Fresh auth object must not refetch /api/schedule/shifts");
-		assert.equal(latestSave, firstSave, "handleSaveDoctorShifts must remain referentially stable");
+		assert.equal(latestSaveBox.current, firstSave, "handleSaveDoctorShifts must remain referentially stable");
 
-		await act(async () => {
-			await latestSave?.([]);
-		});
+		await latestSaveBox.current?.([]);
 		assert.equal(postAuthHeaders[0], "Bearer tok-b", "Save must use fresh authRef headers, never stale tok-a");
 
-		await act(async () => {
-			root.unmount();
-		});
+		runner.unmount();
 		assert.equal(getCalls[0]?.aborted, true, "Unmount must abort in-flight shifts fetch");
-		root = createRoot(container);
 	});
 
 	it("useClinicFiscalSettings: ignores auth object churn and aborts in-flight fetch on unmount", async () => {
@@ -234,36 +221,31 @@ describe("Auth dependency stability & AbortController lifecycle (6G regression)"
 			return null;
 		}
 
-		const renderWith = async (label: string) => {
-			const auth = createTestAuth(label);
-			await act(async () => {
-				root.render(
+		const runner = track(
+			createComponentRunner((label: string) => {
+				const auth = createTestAuth(label);
+				return (
 					<AppLogicProvider
 						value={{
 							auth,
-							dashboard: createTestDashboard({
-								clinicSettings: { profile: { organizationId: "org-1" } },
-							}),
+							dashboard: createTestDashboard({ clinicSettings: { profile: { organizationId: "org-1" } } }),
 						}}
 					>
 						<AuthProvider value={auth}>
 							<Probe />
 						</AuthProvider>
-					</AppLogicProvider>,
+					</AppLogicProvider>
 				);
-			});
-		};
+			}),
+		);
 
-		await renderWith("tok-1");
-		await renderWith("tok-1");
-		await renderWith("tok-1");
+		runner.render("tok-1");
+		runner.render("tok-1");
+		runner.render("tok-1");
 		assert.equal(calls.length, 1, "Auth object churn must not trigger repeated /api/settings/clinic/fiscal calls");
 
-		await act(async () => {
-			root.unmount();
-		});
+		runner.unmount();
 		assert.equal(calls[0]?.aborted, true, "Unmount must abort in-flight fiscal settings fetch");
-		root = createRoot(container);
 	});
 
 	it("usePatientInstallmentsState: fetches active contract & cashboxes once (no isLoading/auth/onPlanUpdate loop)", async () => {
@@ -299,28 +281,23 @@ describe("Auth dependency stability & AbortController lifecycle (6G regression)"
 			return null;
 		}
 
-		const renderWith = async (label: string) => {
-			await act(async () => {
-				root.render(
-					<AppLogicProvider
-						value={{
-							auth: createTestAuth(label),
-							dashboard: createTestDashboard({
-								clinicSettings: { profile: { organizationId: "org-1" } },
-							}),
-						}}
-					>
-						<Probe />
-					</AppLogicProvider>,
-				);
-			});
-			await flushMicrotasks();
-		};
+		const runner = track(
+			createComponentRunner((label: string) => (
+				<AppLogicProvider
+					value={{
+						auth: createTestAuth(label),
+						dashboard: createTestDashboard({ clinicSettings: { profile: { organizationId: "org-1" } } }),
+					}}
+				>
+					<Probe />
+				</AppLogicProvider>
+			)),
+		);
 
-		await renderWith("tok-1");
-		await flushMicrotasks();
-		await renderWith("tok-1");
-		await flushMicrotasks();
+		runner.render("tok-1");
+		await runner.flushAll();
+		runner.render("tok-1");
+		await runner.flushAll();
 		assert.equal(contractCalls.length, 1, "Must fetch active installment contract exactly once (no isLoading loop)");
 		assert.equal(cashboxCalls.length, 1, "Must fetch cashboxes exactly once despite auth churn");
 	});
@@ -337,9 +314,7 @@ describe("Auth dependency stability & AbortController lifecycle (6G regression)"
 			useWaitlistState({
 				isOpen: true,
 				auth,
-				dashboard: createTestDashboard({
-					clinicSettings: { profile: { organizationId: "org-1" } },
-				}),
+				dashboard: createTestDashboard({ clinicSettings: { profile: { organizationId: "org-1" } } }),
 			});
 			return null;
 		}
@@ -378,32 +353,40 @@ describe("Auth dependency stability & AbortController lifecycle (6G regression)"
 			return null;
 		}
 
-		await act(async () => {
-			root.render(
-				<>
-					<WaitlistProbe auth={createTestAuth("tok-1")} />
-					<ShortcutsProbe auth={createTestAuth("tok-1")} />
-				</>,
+		const target = new EventTarget();
+		const prevWinDesc = Object.getOwnPropertyDescriptor(globalThis, "window");
+		Object.defineProperty(globalThis, "window", {
+			configurable: true,
+			value: {
+				addEventListener: target.addEventListener.bind(target),
+				removeEventListener: target.removeEventListener.bind(target),
+				dispatchEvent: target.dispatchEvent.bind(target),
+				location: { href: "http://127.0.0.1:5173", search: "", hash: "" },
+			},
+		});
+		try {
+			const runner = track(
+				createComponentRunner((auth: AuthContextType) => (
+					<>
+						<WaitlistProbe auth={auth} />
+						<ShortcutsProbe auth={auth} />
+					</>
+				)),
 			);
-		});
-		assert.equal(calls.length, 2);
 
-		await act(async () => {
-			root.render(
-				<>
-					<WaitlistProbe auth={createTestAuth("tok-1-fresh")} />
-					<ShortcutsProbe auth={createTestAuth("tok-1-fresh")} />
-				</>,
-			);
-		});
-		assert.equal(calls.length, 2, "Fresh auth objects must not refetch /api/waitlist");
+			runner.render(createTestAuth("tok-1"));
+			assert.equal(calls.length, 2);
 
-		await act(async () => {
-			root.unmount();
-		});
-		assert.equal(calls[0]?.signal?.aborted, true, "useWaitlistState must abort on unmount");
-		assert.equal(calls[1]?.signal?.aborted, true, "useScheduleShortcuts must abort on unmount");
-		root = createRoot(container);
+			runner.render(createTestAuth("tok-1-fresh"));
+			assert.equal(calls.length, 2, "Fresh auth objects must not refetch /api/waitlist");
+
+			runner.unmount();
+			assert.equal(calls[0]?.signal?.aborted, true, "useWaitlistState must abort on unmount");
+			assert.equal(calls[1]?.signal?.aborted, true, "useScheduleShortcuts must abort on unmount");
+		} finally {
+			if (prevWinDesc) Object.defineProperty(globalThis, "window", prevWinDesc);
+			else Reflect.deleteProperty(globalThis, "window");
+		}
 	});
 
 	it("usePatientDuplicates: ignores auth churn, refetches on token switch, aborts on patient switch & unmount", async () => {
@@ -416,10 +399,7 @@ describe("Auth dependency stability & AbortController lifecycle (6G regression)"
 				return createAbortRejectingPromise(init?.signal);
 			}
 			return new Response(
-				JSON.stringify({
-					patientId: "pat-1",
-					candidates: [],
-				}),
+				JSON.stringify({ patientId: "pat-1", candidates: [] }),
 				{ status: 200, headers: { "Content-Type": "application/json" } },
 			);
 		};
@@ -429,24 +409,24 @@ describe("Auth dependency stability & AbortController lifecycle (6G regression)"
 			return null;
 		}
 
+		const runner = track(
+			createComponentRunner(({ authLabel, patientId }: { authLabel: string; patientId: string }) => (
+				<QueryClientProvider client={queryClient}>
+					<AppLogicProvider
+						value={{
+							auth: createTestAuth(authLabel),
+							dashboard: createTestDashboard({ clinicSettings: { profile: { organizationId: "org-1" } } }),
+						}}
+					>
+						<Probe patientId={patientId} />
+					</AppLogicProvider>
+				</QueryClientProvider>
+			)),
+		);
+
 		const renderWith = async (authLabel: string, patientId: string) => {
-			await act(async () => {
-				root.render(
-					<QueryClientProvider client={queryClient}>
-						<AppLogicProvider
-							value={{
-								auth: createTestAuth(authLabel),
-								dashboard: createTestDashboard({
-									clinicSettings: { profile: { organizationId: "org-1" } },
-								}),
-							}}
-						>
-							<Probe patientId={patientId} />
-						</AppLogicProvider>
-					</QueryClientProvider>,
-				);
-			});
-			await flushMicrotasks();
+			runner.render({ authLabel, patientId });
+			await runner.flushAll();
 		};
 
 		await renderWith("tok-1", "pat-1");
@@ -468,6 +448,7 @@ describe("Auth dependency stability & AbortController lifecycle (6G regression)"
 		await renderWith("tok-2", "pat-2");
 		assert.equal(hangSignal?.aborted, true, "Switching patient must abort stale duplicates request");
 
+		runner.unmount();
 		queryClient.clear();
 	});
 
@@ -495,31 +476,30 @@ describe("Auth dependency stability & AbortController lifecycle (6G regression)"
 			return null;
 		}
 
+		const runner = track(
+			createComponentRunner(({ authLabel, patientId }: { authLabel: string; patientId: string }) => (
+				<AppLogicProvider
+					value={{
+						auth: createTestAuth(authLabel),
+						dashboard: createTestDashboard({ clinicSettings: { profile: { organizationId: "org-1" } } }),
+					}}
+				>
+					<Probe patientId={patientId} />
+				</AppLogicProvider>
+			)),
+		);
+
 		const renderWith = async (authLabel: string, patientId: string) => {
-			await act(async () => {
-				root.render(
-					<AppLogicProvider
-						value={{
-							auth: createTestAuth(authLabel),
-							dashboard: createTestDashboard({
-								clinicSettings: { profile: { organizationId: "org-1" } },
-							}),
-						}}
-					>
-						<Probe patientId={patientId} />
-					</AppLogicProvider>,
-				);
-			});
-			await flushMicrotasks();
+			runner.render({ authLabel, patientId });
+			await runner.flushAll();
 		};
 
 		await renderWith("tok-1", "pat-1");
 		assert.equal(calls.length, 1);
 		assert.equal(latestHookBox.current?.loaded, true);
 
-		await act(async () => {
-			latestHookBox.current?.toggle("sms", "marketing");
-		});
+		latestHookBox.current?.toggle("sms", "marketing");
+		await runner.flushAll();
 		assert.equal(latestHookBox.current?.dirty, true);
 
 		await renderWith("tok-1", "pat-1");
@@ -534,11 +514,8 @@ describe("Auth dependency stability & AbortController lifecycle (6G regression)"
 		await renderWith("tok-2", "pat-hang");
 		const hangSignal = calls[2]?.signal;
 		assert.equal(hangSignal?.aborted, false);
-		await act(async () => {
-			root.unmount();
-		});
+		runner.unmount();
 		assert.equal(hangSignal?.aborted, true, "Unmount must abort in-flight consents fetch");
-		root = createRoot(container);
 	});
 
 	it("MaterialBomsSettingsPanel & useInventoryLogic: keep getHeaders stable across auth churn and abort stale BOM fetches", async () => {
@@ -564,23 +541,23 @@ describe("Auth dependency stability & AbortController lifecycle (6G regression)"
 			return null;
 		}
 
+		const runner = track(
+			createComponentRunner(({ authLabel, orgId }: { authLabel: string; orgId: string }) => (
+				<AppLogicProvider
+					value={{
+						auth: createTestAuth(authLabel),
+						dashboard: createTestDashboard({ clinicSettings: { profile: { organizationId: orgId } } }),
+					}}
+				>
+					<MaterialBomsSettingsPanel organizationId={orgId} />
+					<InventoryProbe />
+				</AppLogicProvider>
+			)),
+		);
+
 		const renderWith = async (authLabel: string, orgId: string) => {
-			await act(async () => {
-				root.render(
-					<AppLogicProvider
-						value={{
-							auth: createTestAuth(authLabel),
-							dashboard: createTestDashboard({
-								clinicSettings: { profile: { organizationId: orgId } },
-							}),
-						}}
-					>
-						<MaterialBomsSettingsPanel organizationId={orgId} />
-						<InventoryProbe />
-					</AppLogicProvider>,
-				);
-			});
-			await flushMicrotasks();
+			runner.render({ authLabel, orgId });
+			await runner.flushAll();
 		};
 
 		await renderWith("tok-1", "org-1");
@@ -601,11 +578,8 @@ describe("Auth dependency stability & AbortController lifecycle (6G regression)"
 		await renderWith("tok-2", "org-hang");
 		const hangSignals = bomCalls.filter((c) => c.url.includes("org-hang")).map((c) => c.signal);
 		assert.ok(hangSignals.length >= 2);
-		await act(async () => {
-			root.unmount();
-		});
+		runner.unmount();
 		assert.ok(hangSignals.every((s) => s?.aborted === true), "Unmount must abort all in-flight BOM fetches");
-		root = createRoot(container);
 	});
 
 	it("useLostPatientsData: ignores unrelated dashboard churn and aborts in-flight fetch on unmount", async () => {
@@ -630,35 +604,29 @@ describe("Auth dependency stability & AbortController lifecycle (6G regression)"
 			return null;
 		}
 
-		await act(async () => {
-			root.render(<Probe />);
-		});
-		await flushMicrotasks();
+		const runner = track(createComponentRunner(() => <Probe />));
+		runner.render(undefined);
+		await runner.flushAll();
 		assert.equal(calls.length, 1);
 
-		await act(async () => {
-			useAppStore.getState().setDashboard(
-				createTestDashboard({
-					clinicSettings: { profile: { organizationId: "org-1", clinicName: "Обновлённое имя" } },
-				}),
-			);
-		});
-		await flushMicrotasks();
+		useAppStore.getState().setDashboard(
+			createTestDashboard({
+				clinicSettings: { profile: { organizationId: "org-1", clinicName: "Обновлённое имя" } },
+			}),
+		);
+		runner.rerender();
+		await runner.flushAll();
 		assert.equal(calls.length, 1, "Unrelated dashboard update must not refetch lost patients");
 
-		await act(async () => {
-			useAppStore.getState().setDashboard(
-				createTestDashboard({ clinicSettings: { profile: { organizationId: "org-2" } } }),
-			);
-		});
-		await flushMicrotasks();
+		useAppStore.getState().setDashboard(
+			createTestDashboard({ clinicSettings: { profile: { organizationId: "org-2" } } }),
+		);
+		runner.rerender();
+		await runner.flushAll();
 		assert.equal(calls.length, 2, "Organization change must refetch lost patients");
 
-		await act(async () => {
-			root.unmount();
-		});
+		runner.unmount();
 		assert.equal(calls[1]?.aborted, true, "Unmount must abort in-flight lost patients fetch");
-		root = createRoot(container);
 	});
 
 	it("usePatientInstallmentsState.handleExecutePayment: rejects invalid/negative/blank amounts via parseStrictRublesToKopecks and parses 100,50 exactly", async () => {
@@ -727,51 +695,41 @@ describe("Auth dependency stability & AbortController lifecycle (6G regression)"
 			return null;
 		}
 
-		await act(async () => {
-			root.render(
+		const runner = track(
+			createComponentRunner(() => (
 				<AppLogicProvider
 					value={{
 						auth: createTestAuth("tok-1"),
-						dashboard: createTestDashboard({
-							clinicSettings: { profile: { organizationId: "org-1" } },
-						}),
+						dashboard: createTestDashboard({ clinicSettings: { profile: { organizationId: "org-1" } } }),
 					}}
 				>
 					<Probe />
-				</AppLogicProvider>,
-			);
-		});
-		await flushMicrotasks();
+				</AppLogicProvider>
+			)),
+		);
 
-		await act(async () => {
-			latestStateBox.current?.setSelectedPaymentItemId(trancheUuid);
-		});
+		runner.render(undefined);
+		await runner.flushAll();
+
+		latestStateBox.current?.setSelectedPaymentItemId(trancheUuid);
+		runner.rerender();
 
 		for (const invalid of ["abc", "-100", "NaN", "", "   ", "0", "100.123"]) {
-			await act(async () => {
-				latestStateBox.current?.setCustomPayAmountRub(invalid);
-			});
-			await act(async () => {
-				await latestStateBox.current?.handleExecutePayment();
-			});
+			latestStateBox.current?.setCustomPayAmountRub(invalid);
+			runner.rerender();
+			await latestStateBox.current?.handleExecutePayment();
 		}
 		assert.equal(payBodies.length, 0, "Invalid/negative/blank amounts must trigger 0 payTranche requests");
 
-		await act(async () => {
-			latestStateBox.current?.setCustomPayAmountRub("100,50");
-		});
-		await act(async () => {
-			await latestStateBox.current?.handleExecutePayment();
-		});
+		latestStateBox.current?.setCustomPayAmountRub("100,50");
+		runner.rerender();
+		await latestStateBox.current?.handleExecutePayment();
 		assert.equal(payBodies.length, 1);
 		assert.equal(payBodies[0]?.amountPaidKopecks, 10_050, "100,50 must parse cleanly to 10050 kopecks");
 
-		await act(async () => {
-			latestStateBox.current?.setCustomPayAmountRub("15 000,50");
-		});
-		await act(async () => {
-			await latestStateBox.current?.handleExecutePayment();
-		});
+		latestStateBox.current?.setCustomPayAmountRub("15 000,50");
+		runner.rerender();
+		await latestStateBox.current?.handleExecutePayment();
 		assert.equal(payBodies.length, 2);
 		assert.equal(payBodies[1]?.amountPaidKopecks, 1_500_050, "15 000,50 must parse cleanly to 1500050 kopecks");
 	});

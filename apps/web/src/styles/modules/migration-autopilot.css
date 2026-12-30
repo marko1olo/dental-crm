@@ -234,7 +234,7 @@
 	background: var(--paper, #ffffff);
 	border: 1px solid var(--line, #e2e8f0);
 	border-radius: 14px;
-	color: var(--ink, #0f172a);
+	color: var(--ink);
 	display: grid;
 	gap: 14px;
 	padding: 16px;
@@ -251,7 +251,7 @@
 .migration-autopilot-result .migration-lane-card strong,
 .migration-autopilot-result .migration-checklist-card strong,
 .migration-autopilot-result .migration-source-card strong {
-	color: var(--ink, #0f172a);
+	color: var(--ink);
 	font-size: 14px;
 	font-weight: 700;
 }
@@ -297,7 +297,7 @@
 .migration-autopilot-result .migration-source-artifact-list span {
 	background: var(--paper-soft, #f8fafc);
 	border: 1px solid var(--line, #e2e8f0);
-	color: var(--ink, #0f172a);
+	color: var(--ink);
 	font-weight: 600;
 }
 
@@ -313,7 +313,7 @@
 	cursor: pointer;
 	font-size: 12px;
 	font-weight: 600;
-	color: var(--ink, #0f172a);
+	color: var(--ink);
 }
 
 .migration-operator-action-bar {

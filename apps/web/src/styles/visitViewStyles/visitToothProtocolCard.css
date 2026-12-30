@@ -21,7 +21,7 @@
 ._ccm-protocol-title {
 	font-size: 0.75rem;
 	font-weight: 700;
-	color: var(--ink, #0f172a);
+	color: var(--ink);
 	display: flex;
 	align-items: center;
 	gap: 0.35rem;
@@ -65,7 +65,7 @@
 }
 
 ._ccm-protocol-seg-btn:hover {
-	color: var(--ink, #0f172a);
+	color: var(--ink);
 	background: var(--paper-soft, #f1f5f9);
 }
 

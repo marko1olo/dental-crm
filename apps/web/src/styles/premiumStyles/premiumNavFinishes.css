@@ -52,14 +52,14 @@ html.light .nav-item.active,
 [data-theme="light"] .nav-item.active {
 	background: var(--primary-soft, var(--teal-soft, rgba(13, 148, 136, 0.12)));
 	border: 1px solid var(--primary);
-	color: var(--ink, #0f172a);
+	color: var(--ink);
 	text-shadow: none;
 }
 
 :root[data-theme="light"] .nav-item.active .nav-label,
 html.light .nav-item.active .nav-label,
 [data-theme="light"] .nav-item.active .nav-label {
-	color: var(--ink, #0f172a);
+	color: var(--ink);
 	font-weight: 800;
 }
 

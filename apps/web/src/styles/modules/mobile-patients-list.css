@@ -445,7 +445,7 @@
 [data-theme="contrast"] .mobile-patients-header-bar,
 [data-theme="cyber_xray"] .mobile-patients-header-bar,
 [data-theme="oled"] .mobile-patients-header-bar {
-	background: var(--paper, #0f172a);
+	background: var(--paper);
 	border-color: var(--line, rgba(255, 255, 255, 0.12));
 }
 
@@ -454,7 +454,7 @@
 [data-theme="contrast"] .mobile-grouped-inset-card,
 [data-theme="cyber_xray"] .mobile-grouped-inset-card,
 [data-theme="oled"] .mobile-grouped-inset-card {
-	background: var(--paper, #0f172a);
+	background: var(--paper);
 	border-color: var(--line, rgba(255, 255, 255, 0.15));
 }
 
@@ -463,7 +463,7 @@
 [data-theme="contrast"] .mobile-patient-item,
 [data-theme="cyber_xray"] .mobile-patient-item,
 [data-theme="oled"] .mobile-patient-item {
-	background: var(--paper, #0f172a);
+	background: var(--paper);
 }
 
 [data-theme="dark"] .mobile-patient-item:active,

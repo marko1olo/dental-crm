@@ -1,14 +1,8 @@
 import "../../testCssStub.mjs";
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
-import React, { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
+import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import {
-	findNodeByTestId,
-	setupMockDom,
-	type MockDomNode,
-} from "../components/booking/__tests__/bookingErgonomics/bookingTestDomHarness";
 import { AlignerCaseTracker } from "../components/orthodontics/AlignerCaseTracker";
 import { OrthodonticTimeline } from "../components/orthodontics/OrthodonticTimeline";
 import {
@@ -25,13 +19,7 @@ import {
 	type ShiftChannelPaymentInput,
 } from "../views/financeView/FinanceShiftChannelsStrip";
 import { MAX_SETTINGS_PANEL_SUBJECT } from "../hooks/useMaxSettings";
-
-function getReactProps(node: MockDomNode): Record<string, unknown> | null {
-	const key = Object.keys(node).find((k) => k.startsWith("__reactProps$"));
-	if (!key) return null;
-	const props: unknown = Reflect.get(node, key);
-	return typeof props === "object" && props !== null ? (props as Record<string, unknown>) : null;
-}
+import { createComponentRunner } from "./helpers/reactHookTestRunner";
 
 function makeTracking(overrides: Partial<Record<keyof AlignerTrackingState, unknown>>): AlignerTrackingState {
 	return {
@@ -40,27 +28,14 @@ function makeTracking(overrides: Partial<Record<keyof AlignerTrackingState, unkn
 	};
 }
 
-describe("Batch38: Aligner null/0 honesty, Ortho yo spelling, R4 copy polish", () => {
+describe("Batch38: Aligner null/0 honesty, Ortho yo spelling, R4 copy polish (zero-DOM 8wx)", () => {
 	let origFetch: typeof globalThis.fetch;
-	let container: HTMLElement;
-	let mockContainer: MockDomNode;
-	let root: Root;
 
 	beforeEach(() => {
 		origFetch = globalThis.fetch;
-		const { doc } = setupMockDom();
-		const el = document.createElement("div");
-		document.body.appendChild(el);
-		container = el;
-		mockContainer = doc.body.children[doc.body.children.length - 1] ?? doc.body;
-		root = createRoot(container);
 	});
 
-	afterEach(async () => {
-		await act(async () => {
-			root.unmount();
-		});
-		container.parentNode?.removeChild(container);
+	afterEach(() => {
 		globalThis.fetch = origFetch;
 	});
 
@@ -96,7 +71,6 @@ describe("Batch38: Aligner null/0 honesty, Ortho yo spelling, R4 copy polish", (
 			assert.equal(inputMatch[0].includes('max="0"'), false, "Must never emit invalid max=0");
 		}
 
-		// totalSteps set, currentStep unset -> pending schedule, no fake step 1 or paid tranche
 		const plannedOnlyHtml = renderToStaticMarkup(
 			React.createElement(AlignerCaseTracker, {
 				tracking: makeTracking({ currentStep: 0, totalSteps: 24, wearDaysPerStep: 14, issuedSetsCount: 0 }),
@@ -106,11 +80,10 @@ describe("Batch38: Aligner null/0 honesty, Ortho yo spelling, R4 copy polish", (
 		);
 		assert.ok(plannedOnlyHtml.includes("План: 24 каппы · шаги ещё не выданы · смена раз в 14 дней"));
 		assert.ok(plannedOnlyHtml.includes('data-testid="aligner-progress-percent">—</span>'));
-		assert.equal(plannedOnlyHtml.includes("Оплачено"), true); // header "Оплачено: 0 ₽ из ..."
+		assert.equal(plannedOnlyHtml.includes("Оплачено"), true);
 		assert.equal(plannedOnlyHtml.includes("К оплате"), false, "Unstarted course must not mark tranche as due_today");
 		assert.equal(plannedOnlyHtml.includes("Шаг 1 из 24"), false);
 
-		// currentStep set, totalSteps unset -> honest missing total
 		const stepOnlyHtml = renderToStaticMarkup(
 			React.createElement(AlignerCaseTracker, {
 				tracking: makeTracking({ currentStep: 3, totalSteps: 0, wearDaysPerStep: 1, issuedSetsCount: 2 }),
@@ -121,7 +94,6 @@ describe("Batch38: Aligner null/0 honesty, Ortho yo spelling, R4 copy polish", (
 		assert.ok(stepOnlyHtml.includes('data-testid="aligner-progress-percent">—</span>'));
 		assert.equal(stepOnlyHtml.includes("из 24"), false);
 
-		// Valid active plan computes exact progress and displays real issuedSetsCount
 		const activeHtml = renderToStaticMarkup(
 			React.createElement(AlignerCaseTracker, {
 				tracking: makeTracking({ currentStep: 6, totalSteps: 24, wearDaysPerStep: 14, issuedSetsCount: 2 }),
@@ -137,32 +109,27 @@ describe("Batch38: Aligner null/0 honesty, Ortho yo spelling, R4 copy polish", (
 	it("AlignerCaseTracker input allows clearing to 0, clamps to totalSteps, and ignores invalid strings", async () => {
 		const updates: AlignerTrackingState[] = [];
 		const base = makeTracking({ currentStep: 2, totalSteps: 10, issuedSetsCount: 2 });
-
-		await act(async () => {
-			root.render(
-				React.createElement(AlignerCaseTracker, {
-					tracking: base,
-					onChange: (updater) => updates.push(updater(base)),
-				}),
-			);
-		});
-
-		const input = findNodeByTestId(mockContainer, "aligner-issued-sets-input");
-		assert.ok(input);
-		const onChange = getReactProps(input)?.onChange as ((e: { target: { value: string } }) => void) | undefined;
-		assert.equal(typeof onChange, "function");
-
-		await act(async () => {
-			onChange?.({ target: { value: "" } });
-			onChange?.({ target: { value: "abc" } });
-			onChange?.({ target: { value: "-2" } });
-			onChange?.({ target: { value: "15" } });
-		});
-
-		assert.deepEqual(
-			updates.map((u) => u.issuedSetsCount),
-			[0, 10],
+		const runner = createComponentRunner(() =>
+			React.createElement(AlignerCaseTracker, {
+				tracking: base,
+				onChange: (updater) => updates.push(updater(base)),
+			}),
 		);
+		try {
+			runner.render(undefined);
+			const input = runner.findByTestId("aligner-issued-sets-input");
+			assert.ok(input);
+			await runner.change(input, "");
+			await runner.change(input, "abc");
+			await runner.change(input, "-2");
+			await runner.change(input, "15");
+			assert.deepEqual(
+				updates.map((u) => u.issuedSetsCount),
+				[0, 10],
+			);
+		} finally {
+			runner.unmount();
+		}
 	});
 
 	it("createDefaultOrthoProtocolState leaves overjetMm, overbitePercent and issuedSetsCount empty and persistence omits unset values", async () => {

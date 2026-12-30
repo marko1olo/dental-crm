@@ -440,7 +440,7 @@
 [data-theme="contrast"] .create-patient-modal-card,
 [data-theme="cyber_xray"] .create-patient-modal-card,
 [data-theme="oled"] .create-patient-modal-card {
-	background: var(--paper, #0f172a);
+	background: var(--paper);
 	border-color: var(--line, rgba(255, 255, 255, 0.12));
 }
 
@@ -472,7 +472,7 @@
 [data-theme="contrast"] .create-patient-input,
 [data-theme="cyber_xray"] .create-patient-input,
 [data-theme="oled"] .create-patient-input {
-	background: var(--paper, #0f172a);
+	background: var(--paper);
 	border-color: var(--line, rgba(255, 255, 255, 0.15));
 	color: #f8fafc;
 }

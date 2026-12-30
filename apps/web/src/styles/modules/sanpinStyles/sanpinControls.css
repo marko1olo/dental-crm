@@ -51,7 +51,7 @@
 }
 
 .sanpin-period-btn:hover {
-	color: var(--ink, #0f172a);
+	color: var(--ink);
 }
 
 [data-theme="dark"] .sanpin-period-btn:hover,

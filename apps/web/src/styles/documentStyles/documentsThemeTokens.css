@@ -12,7 +12,7 @@
 	--doc-border: var(--line, #e2e8f0);
 	--doc-bg-card: var(--paper, #ffffff);
 	--doc-bg-subtle: var(--paper-soft, #f8fafc);
-	--doc-text-main: var(--ink, #0f172a);
+	--doc-text-main: var(--ink);
 	--doc-text-muted: var(--muted, #64748b);
 	--doc-accent: var(--teal);
 	--doc-accent-hover: var(--teal-dark, #0f766e);
@@ -31,7 +31,7 @@
 [data-theme="oled"] {
 	--doc-border: var(--line, rgba(255, 255, 255, 0.1));
 	--doc-bg-card: var(--paper);
-	--doc-bg-subtle: var(--paper-soft, #0f172a);
+	--doc-bg-subtle: var(--paper-soft);
 	--doc-text-main: var(--ink, #f8fafc);
 	--doc-text-muted: var(--muted, #94a3b8);
 	--doc-accent-surface: rgba(13, 148, 136, 0.2);

@@ -47,7 +47,7 @@
 [data-theme="dark"] .sanpin-mobile-card,
 .dark .sanpin-mobile-card,
 [data-theme="oled"] .sanpin-mobile-card {
-	background: var(--paper-strong, #0f172a);
+	background: var(--paper-strong);
 	border-color: var(--line);
 	box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
 }

@@ -1,15 +1,8 @@
 import "../../testCssStub.mjs";
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
-import React, { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
+import React from "react";
 import { renderToString } from "react-dom/server";
-import {
-	clickNode,
-	findNodeByTestId,
-	setupMockDom,
-	type MockDomNode,
-} from "../components/booking/__tests__/bookingErgonomics/bookingTestDomHarness";
 import { CbctMprGridWorkspaceRenderer } from "../components/radiology/mpr/viewportsGrid/CbctMprGridWorkspaceRenderer";
 import type { CbctMprViewportsGridProps } from "../components/radiology/mpr/viewportsGrid/CbctMprGridProps";
 import type { CbctVoxelVolume } from "../components/radiology/cbctMprMath";
@@ -32,6 +25,7 @@ import {
 	safeLocalStorageRemoveItem,
 	safeLocalStorageSetItem,
 } from "../lib/safeLocalStorage";
+import { createComponentRunner, createHookRunner, renderElementIdentity } from "./helpers/reactHookTestRunner";
 
 function createTestVolume(id: string, patientName: string): CbctVoxelVolume {
 	const width = 4;
@@ -134,153 +128,50 @@ function createGridProps(
 	};
 }
 
-describe("Batch21: CBCT workspace isolation key, ortho null -> '—', DenteTextarea width, SomaticQuickNormBar & auth deps stability", () => {
+describe("Batch21: CBCT workspace isolation key, ortho null -> '—', DenteTextarea width, SomaticQuickNormBar & auth deps stability (zero-DOM 8wx)", () => {
 	let origFetch: typeof globalThis.fetch;
-	let container: HTMLElement;
-	let mockContainer: MockDomNode;
-	let root: Root;
 
 	beforeEach(() => {
 		origFetch = globalThis.fetch;
-		const { doc } = setupMockDom();
-		const patchMockElement = (el: MockDomNode) => {
-			if (typeof el.style.setProperty !== "function") {
-				Object.defineProperty(el.style, "setProperty", {
-					value: (prop: string, val: string) => {
-						el.style[prop] = val;
-					},
-					enumerable: false,
-					configurable: true,
-				});
-			}
-			if (el.tagName === "CANVAS" && typeof el.getContext !== "function") {
-				el.getContext = () => null;
-			}
-			return el;
-		};
-		const origCreate = doc.createElement.bind(doc);
-		doc.createElement = (tag?: string) => patchMockElement(origCreate(tag));
-		const origCreateNs = doc.createElementNS.bind(doc);
-		doc.createElementNS = (ns: string, tag: string) => patchMockElement(origCreateNs(ns, tag));
 		resetInMemoryAuthTokens();
 		safeLocalStorageRemoveItem(DENTE_STAFF_TOKEN_KEY);
 		safeLocalStorageRemoveItem(DENTE_CLINIC_TOKEN_KEY);
 		safeLocalStorageSetItem(DENTE_STAFF_TOKEN_KEY, "staff-tok-1");
 		safeLocalStorageSetItem(DENTE_CLINIC_TOKEN_KEY, "clinic-tok-1");
-		const el = document.createElement("div");
-		document.body.appendChild(el);
-		container = el;
-		mockContainer = doc.body.children[doc.body.children.length - 1] ?? doc.body;
-		root = createRoot(container);
 	});
 
-	afterEach(async () => {
-		await act(async () => {
-			root.unmount();
-		});
-		container.parentNode?.removeChild(container);
+	afterEach(() => {
 		globalThis.fetch = origFetch;
 		resetInMemoryAuthTokens();
 		safeLocalStorageRemoveItem(DENTE_STAFF_TOKEN_KEY);
 		safeLocalStorageRemoveItem(DENTE_CLINIC_TOKEN_KEY);
 	});
 
-	it("CbctMprGridWorkspaceRenderer remounts CbctCompareWorkspace (and sibling workspaces) when patientId/studyId changes", async () => {
+	it("CbctMprGridWorkspaceRenderer assigns isolated React keys across CbctCompareWorkspace, TMJ, TRG, and MPR Quad on patientId/studyId changes", () => {
 		const volA = createTestVolume("study-A", "Пациент А");
 		const volB = createTestVolume("study-B", "Пациент Б");
+		const cmpA1 = renderElementIdentity(CbctMprGridWorkspaceRenderer(createGridProps(volA, "pat-A", "study-A")));
+		const cmpA2 = renderElementIdentity(CbctMprGridWorkspaceRenderer(createGridProps(volA, "pat-A", "study-A")));
+		assert.equal(cmpA1.key, cmpA2.key, "Same patientId/studyId must preserve Compare key");
 
-		await act(async () => {
-			root.render(React.createElement(CbctMprGridWorkspaceRenderer, createGridProps(volA, "pat-A", "study-A")));
-		});
-		const firstNode = findNodeByTestId(mockContainer, "cbct-compare-workspace");
-		assert.ok(firstNode, "Compare workspace must mount for patient A");
+		const cmpB = renderElementIdentity(CbctMprGridWorkspaceRenderer(createGridProps(volB, "pat-B", "")));
+		assert.ok(cmpB.key, "Compare workspace must carry a non-empty key for patient B");
+		assert.notEqual(cmpB.key, cmpA1.key, "Switching patientId while studyId is empty must change React key");
 
-		await act(async () => {
-			root.render(React.createElement(CbctMprGridWorkspaceRenderer, createGridProps(volA, "pat-A", "study-A")));
-		});
-		assert.equal(
-			findNodeByTestId(mockContainer, "cbct-compare-workspace"),
-			firstNode,
-			"Same patientId/studyId must keep the mounted instance",
-		);
+		const tmjA = renderElementIdentity(CbctMprGridWorkspaceRenderer({ ...createGridProps(volA, "pat-A", "study-A"), studioMode: "tmj" }));
+		const tmjB = renderElementIdentity(CbctMprGridWorkspaceRenderer({ ...createGridProps(volB, "pat-B", "study-B"), studioMode: "tmj" }));
+		assert.ok(tmjA.key && tmjB.key);
+		assert.notEqual(tmjB.key, tmjA.key, "Changing patientId/studyId must remount TMJ workspace");
 
-		// Switching patientId while studyId is empty must remount
-		await act(async () => {
-			root.render(React.createElement(CbctMprGridWorkspaceRenderer, createGridProps(volB, "pat-B", "")));
-		});
-		const secondNode = findNodeByTestId(mockContainer, "cbct-compare-workspace");
-		assert.ok(secondNode, "Compare workspace must mount for patient B");
-		assert.notEqual(secondNode, firstNode, "Changing patientId/studyId must force remount and clear stale second CT");
+		const trgA = renderElementIdentity(CbctMprGridWorkspaceRenderer({ ...createGridProps(volA, "pat-A", "study-A"), studioMode: "trg" }));
+		const trgB = renderElementIdentity(CbctMprGridWorkspaceRenderer({ ...createGridProps(volB, "pat-A", "study-B"), studioMode: "trg" }));
+		assert.ok(trgA.key && trgB.key);
+		assert.notEqual(trgB.key, trgA.key, "Changing studyId must remount TRG workspace");
 
-		// Sibling workspace (TMJ) also remounts on patientId/studyId change
-		await act(async () => {
-			root.render(
-				React.createElement(CbctMprGridWorkspaceRenderer, {
-					...createGridProps(volA, "pat-A", "study-A"),
-					studioMode: "tmj",
-				}),
-			);
-		});
-		const tmjA = findNodeByTestId(mockContainer, "cbct-workspace-tmj-root");
-		assert.ok(tmjA);
-
-		await act(async () => {
-			root.render(
-				React.createElement(CbctMprGridWorkspaceRenderer, {
-					...createGridProps(volB, "pat-B", "study-B"),
-					studioMode: "tmj",
-				}),
-			);
-		});
-		const tmjB = findNodeByTestId(mockContainer, "cbct-workspace-tmj-root");
-		assert.ok(tmjB);
-		assert.notEqual(tmjB, tmjA, "Changing patientId/studyId must remount TMJ workspace");
-
-		// Same patient with a new studyId also remounts TRG workspace
-		await act(async () => {
-			root.render(
-				React.createElement(CbctMprGridWorkspaceRenderer, {
-					...createGridProps(volA, "pat-A", "study-A"),
-					studioMode: "trg",
-				}),
-			);
-		});
-		const trgA = findNodeByTestId(mockContainer, "cbct-workspace-trg-root");
-		assert.ok(trgA);
-		await act(async () => {
-			root.render(
-				React.createElement(CbctMprGridWorkspaceRenderer, {
-					...createGridProps(volB, "pat-A", "study-B"),
-					studioMode: "trg",
-				}),
-			);
-		});
-		const trgB = findNodeByTestId(mockContainer, "cbct-workspace-trg-root");
-		assert.ok(trgB);
-		assert.notEqual(trgB, trgA, "Changing studyId must remount TRG workspace");
-
-		// MPR Quad workspace also remounts on patientId/studyId change
-		await act(async () => {
-			root.render(
-				React.createElement(CbctMprGridWorkspaceRenderer, {
-					...createGridProps(volA, "pat-A", "study-A"),
-					studioMode: "diagnostic",
-				}),
-			);
-		});
-		const mprA = findNodeByTestId(mockContainer, "cbct-mpr-quad-grid");
-		assert.ok(mprA);
-		await act(async () => {
-			root.render(
-				React.createElement(CbctMprGridWorkspaceRenderer, {
-					...createGridProps(volB, "pat-B", "study-B"),
-					studioMode: "diagnostic",
-				}),
-			);
-		});
-		const mprB = findNodeByTestId(mockContainer, "cbct-mpr-quad-grid");
-		assert.ok(mprB);
-		assert.notEqual(mprB, mprA, "Changing patientId/studyId must remount MPR Quad workspace");
+		const mprA = renderElementIdentity(CbctMprGridWorkspaceRenderer({ ...createGridProps(volA, "pat-A", "study-A"), studioMode: "diagnostic" }));
+		const mprB = renderElementIdentity(CbctMprGridWorkspaceRenderer({ ...createGridProps(volB, "pat-B", "study-B"), studioMode: "diagnostic" }));
+		assert.ok(mprA.key && mprB.key);
+		assert.notEqual(mprB.key, mprA.key, "Changing patientId/studyId must remount MPR Quad workspace");
 	});
 
 	it("calculateCephalometrics invalid scale returns null and all UI tables render '—' without '0 мм', 'NaN', or false 'Класс I'", () => {
@@ -383,29 +274,25 @@ describe("Batch21: CBCT workspace isolation key, ortho null -> '—', DenteTexta
 	});
 
 	it("useOfflineSyncLogic, useVisitSpeechGateway, useVisitSpeechTranscription keep callback references stable when auth wrapper object changes with same tokens", async () => {
-		let offlineSnap: ReturnType<typeof useOfflineSyncLogic> | null = null;
-		let gatewaySnap: ReturnType<typeof useVisitSpeechGateway> | null = null;
-		let transSnap: ReturnType<typeof useVisitSpeechTranscription> | null = null;
-
 		const noopSetError = () => {};
 		const noopApply = () => {};
 		const noopRefresh = async () => {};
 		const noopLoadStatus = async () => null;
 		const noopLoadRecovery = async () => {};
 
-		function Harness(props: { readonly authTick: number }) {
+		const hookRunner = createHookRunner((authTick: number) => {
 			const freshAuth = {
 				denteClinicalReadHeaders: (extra?: Record<string, string>) => ({
-					Authorization: `Bearer tok-${props.authTick}`,
+					Authorization: `Bearer tok-${authTick}`,
 					...(extra ?? {}),
 				}),
 				denteClinicalMutationHeaders: (extra?: Record<string, string>) => ({
-					Authorization: `Bearer tok-${props.authTick}`,
+					Authorization: `Bearer tok-${authTick}`,
 					...(extra ?? {}),
 				}),
 			};
-			offlineSnap = useOfflineSyncLogic({ auth: freshAuth, setError: noopSetError });
-			gatewaySnap = useVisitSpeechGateway({
+			const offlineSnap = useOfflineSyncLogic({ auth: freshAuth, setError: noopSetError });
+			const gatewaySnap = useVisitSpeechGateway({
 				auth: freshAuth,
 				setError: noopSetError,
 				dashboard: null,
@@ -413,7 +300,7 @@ describe("Batch21: CBCT workspace isolation key, ortho null -> '—', DenteTexta
 				isOnline: true,
 				selectedSpecialty: "therapist",
 			});
-			transSnap = useVisitSpeechTranscription({
+			const transSnap = useVisitSpeechTranscription({
 				auth: freshAuth,
 				setError: noopSetError,
 				dashboard: null,
@@ -424,34 +311,32 @@ describe("Batch21: CBCT workspace isolation key, ortho null -> '—', DenteTexta
 				applySpeechTranscription: noopApply,
 				refreshPendingSpeechChunkState: noopRefresh,
 			});
-			return null;
+			return { offlineSnap, gatewaySnap, transSnap };
+		});
+
+		try {
+			const snap1 = hookRunner.render(1);
+			const off1 = snap1.offlineSnap.loadPersistenceHealth;
+			const gw1 = snap1.gatewaySnap.loadSpeechGatewayStatus;
+			const tr1 = snap1.transSnap.submitSpeechChunk;
+			const trAsm1 = snap1.transSnap.assembleSpeechRecording;
+			assert.ok(off1 && gw1 && tr1 && trAsm1);
+
+			const snap2 = hookRunner.render(2);
+			assert.equal(snap2.offlineSnap.loadPersistenceHealth, off1, "useOfflineSyncLogic callback must remain stable across auth wrapper churn");
+			assert.equal(snap2.gatewaySnap.loadSpeechGatewayStatus, gw1, "useVisitSpeechGateway callback must remain stable across auth wrapper churn");
+			assert.equal(snap2.transSnap.submitSpeechChunk, tr1, "useVisitSpeechTranscription submitSpeechChunk must remain stable");
+			assert.equal(snap2.transSnap.assembleSpeechRecording, trAsm1, "useVisitSpeechTranscription assembleSpeechRecording must remain stable");
+
+			// Token change MUST invalidate callback references so fresh headers are guaranteed
+			safeLocalStorageSetItem(DENTE_STAFF_TOKEN_KEY, "staff-tok-2");
+			const snap3 = hookRunner.render(3);
+			assert.notEqual(snap3.offlineSnap.loadPersistenceHealth, off1, "Token change must refresh useOfflineSyncLogic callback");
+			assert.notEqual(snap3.gatewaySnap.loadSpeechGatewayStatus, gw1, "Token change must refresh useVisitSpeechGateway callback");
+			assert.notEqual(snap3.transSnap.submitSpeechChunk, tr1, "Token change must refresh useVisitSpeechTranscription callback");
+		} finally {
+			hookRunner.unmount();
 		}
-
-		await act(async () => {
-			root.render(React.createElement(Harness, { authTick: 1 }));
-		});
-		const off1 = offlineSnap?.loadPersistenceHealth;
-		const gw1 = gatewaySnap?.loadSpeechGatewayStatus;
-		const tr1 = transSnap?.submitSpeechChunk;
-		const trAsm1 = transSnap?.assembleSpeechRecording;
-		assert.ok(off1 && gw1 && tr1 && trAsm1);
-
-		await act(async () => {
-			root.render(React.createElement(Harness, { authTick: 2 }));
-		});
-		assert.equal(offlineSnap?.loadPersistenceHealth, off1, "useOfflineSyncLogic callback must remain stable across auth wrapper churn");
-		assert.equal(gatewaySnap?.loadSpeechGatewayStatus, gw1, "useVisitSpeechGateway callback must remain stable across auth wrapper churn");
-		assert.equal(transSnap?.submitSpeechChunk, tr1, "useVisitSpeechTranscription submitSpeechChunk must remain stable");
-		assert.equal(transSnap?.assembleSpeechRecording, trAsm1, "useVisitSpeechTranscription assembleSpeechRecording must remain stable");
-
-		// Token change MUST invalidate callback references so fresh headers are guaranteed
-		safeLocalStorageSetItem(DENTE_STAFF_TOKEN_KEY, "staff-tok-2");
-		await act(async () => {
-			root.render(React.createElement(Harness, { authTick: 3 }));
-		});
-		assert.notEqual(offlineSnap?.loadPersistenceHealth, off1, "Token change must refresh useOfflineSyncLogic callback");
-		assert.notEqual(gatewaySnap?.loadSpeechGatewayStatus, gw1, "Token change must refresh useVisitSpeechGateway callback");
-		assert.notEqual(transSnap?.submitSpeechChunk, tr1, "Token change must refresh useVisitSpeechTranscription callback");
 
 		// Confirm fresh ref header is read inside VisitNoteDraftPanel without auth in deps
 		const capturedHeaders: string[] = [];
@@ -463,39 +348,33 @@ describe("Batch21: CBCT workspace isolation key, ortho null -> '—', DenteTexta
 				headers: { "Content-Type": "application/json" },
 			});
 		}) as typeof fetch;
+
 		const makeCtx = (tok: string): AppLogicContextType =>
 			({
 				auth: {
 					denteClinicalReadHeaders: () => ({ Authorization: `Bearer ${tok}` }),
 				},
 			}) as AppLogicContextType;
-		await act(async () => {
-			root.render(
-				React.createElement(
-					AppLogicProvider,
-					{ value: makeCtx("ctx-tok-old") },
-					React.createElement(VisitNoteDraftPanel, {
-						patientId: "pat-1",
-						initialTranscript: "Плановый осмотр пациента без жалоб",
-					}),
-				),
-			);
-		});
-		await act(async () => {
-			root.render(
-				React.createElement(
-					AppLogicProvider,
-					{ value: makeCtx("ctx-tok-fresh") },
-					React.createElement(VisitNoteDraftPanel, {
-						patientId: "pat-1",
-						initialTranscript: "Плановый осмотр пациента без жалоб",
-					}),
-				),
-			);
-		});
-		const runBtn = findNodeByTestId(mockContainer, "visit-note-draft-run");
-		assert.ok(runBtn, "visit-note-draft-run button must exist");
-		await clickNode(runBtn);
-		assert.equal(capturedHeaders[0], "Bearer ctx-tok-fresh", "VisitNoteDraftPanel must read latest authRef header");
+
+		const compRunner = createComponentRunner((tok: string) =>
+			React.createElement(
+				AppLogicProvider,
+				{ value: makeCtx(tok) },
+				React.createElement(VisitNoteDraftPanel, {
+					patientId: "pat-1",
+					initialTranscript: "Плановый осмотр пациента без жалоб",
+				}),
+			),
+		);
+		try {
+			compRunner.render("ctx-tok-old");
+			compRunner.render("ctx-tok-fresh");
+			const runBtn = compRunner.findByTestId("visit-note-draft-run");
+			assert.ok(runBtn, "visit-note-draft-run button must exist");
+			await compRunner.click(runBtn);
+			assert.equal(capturedHeaders[0], "Bearer ctx-tok-fresh", "VisitNoteDraftPanel must read latest authRef header");
+		} finally {
+			compRunner.unmount();
+		}
 	});
 });

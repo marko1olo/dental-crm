@@ -129,7 +129,7 @@ button.btn-secondary-action {
 .dark .btn-secondary-action:hover:not(:disabled),
 [data-theme="oled"] .btn-secondary:hover:not(:disabled),
 [data-theme="oled"] .btn-secondary-action:hover:not(:disabled) {
-	background: var(--paper, #0f172a);
+	background: var(--paper);
 	border-color: var(--line-strong, var(--line));
 	color: var(--ink);
 	box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);

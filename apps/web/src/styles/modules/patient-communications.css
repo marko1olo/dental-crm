@@ -22,7 +22,7 @@
 .communication-side section,
 .template-list article {
 	background: var(--paper, #fbfefd);
-	color: var(--ink, #0f172a);
+	color: var(--ink);
 	border: 1px solid var(--line);
 	border-radius: 8px;
 	min-width: 0;
@@ -237,7 +237,7 @@
 
 .communication-side section h3,
 .communication-side .panel-heading h3 {
-	color: var(--ink, #0f172a);
+	color: var(--ink);
 	font-size: 16px;
 	margin: 0;
 }

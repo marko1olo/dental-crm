@@ -18,7 +18,7 @@
 [data-theme="dark"] .sanpin-container,
 .dark .sanpin-container,
 [data-theme="oled"] .sanpin-container {
-	background: var(--paper-strong, #0f172a);
+	background: var(--paper-strong);
 	color: var(--ink, #f8fafc);
 }
 
@@ -48,7 +48,7 @@
 	display: flex;
 	align-items: center;
 	gap: 0.45rem;
-	color: var(--ink, #0f172a);
+	color: var(--ink);
 }
 
 [data-theme="dark"] .sanpin-title-block h1,

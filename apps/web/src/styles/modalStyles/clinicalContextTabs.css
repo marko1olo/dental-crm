@@ -33,7 +33,7 @@
 }
 
 ._ccm-tab-btn:hover {
-	color: var(--ink, #0f172a);
+	color: var(--ink);
 	background: rgba(0, 0, 0, 0.03);
 }
 
