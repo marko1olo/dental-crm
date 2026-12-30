@@ -45,7 +45,7 @@ export function registerStageAndMaterialRoutes(app: FastifyInstance, prefix = "/
 				return { error: deductLinksCheck.error, message: deductLinksCheck.message };
 			}
 
-			const resolved = await resolveMaterialParams(body, orgId, tx);
+			const resolved = await resolveMaterialParams(body, orgId, tx, request.log);
 			const deduction = await deductOrthoMaterialSafely({
 				organizationId: orgId,
 				patientId,

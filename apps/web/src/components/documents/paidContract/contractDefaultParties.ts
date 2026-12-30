@@ -3,7 +3,7 @@
  * Requisite resolvers for default contract parties (Mandate 8b <= 120 lines)
  */
 
-import { isDemoShowcaseMode } from "../../../utils/demoModeEngine";
+import { isDemoShowcaseMode, isDemoTenant } from "../../../utils/demoModeEngine";
 import type {
 	PaidContractClinicRequisites,
 	PaidContractCustomerRequisites,
@@ -12,8 +12,18 @@ import type {
 } from "./contractDataTypes";
 import type { CreateDefaultPaidContractParams } from "./contractDefaultParams";
 
-export function resolveDefaultClinic(p: CreateDefaultPaidContractParams): PaidContractClinicRequisites {
-	const isDemo = isDemoShowcaseMode();
+export function isPaidContractDemoAllowed(organizationId?: string | null): boolean {
+	if (!isDemoShowcaseMode()) return false;
+	if (typeof organizationId === "string" && organizationId.trim().length > 0) {
+		return isDemoTenant(organizationId);
+	}
+	return true;
+}
+
+export function resolveDefaultClinic(
+	p: CreateDefaultPaidContractParams & { organizationId?: string | null | undefined },
+): PaidContractClinicRequisites {
+	const isDemo = isPaidContractDemoAllowed(p.organizationId);
 	return {
 		fullName: p.clinicFullName || (isDemo ? "ООО «Денте Стоматология»" : ""),
 		shortName: p.clinicShortName || (isDemo ? "ООО «Денте»" : ""),
@@ -39,9 +49,12 @@ export function resolveDefaultClinic(p: CreateDefaultPaidContractParams): PaidCo
 	};
 }
 
-export function parsePassportSeriesNumber(passport?: string): { series: string; number: string } {
+export function parsePassportSeriesNumber(
+	passport?: string,
+	organizationId?: string | null,
+): { series: string; number: string } {
 	if (!passport) {
-		const isDemo = isDemoShowcaseMode();
+		const isDemo = isPaidContractDemoAllowed(organizationId);
 		return { series: isDemo ? "4510" : "", number: isDemo ? "123456" : "" };
 	}
 	const clean = passport.trim().replace(/\s+/g, " ");
@@ -53,8 +66,11 @@ export function parsePassportSeriesNumber(passport?: string): { series: string; 
 	};
 }
 
-export function resolveDefaultPatient(p: CreateDefaultPaidContractParams, ps: { series: string; number: string }): PaidContractPatientRequisites {
-	const isDemo = isDemoShowcaseMode();
+export function resolveDefaultPatient(
+	p: CreateDefaultPaidContractParams & { organizationId?: string | null | undefined },
+	ps: { series: string; number: string },
+): PaidContractPatientRequisites {
+	const isDemo = isPaidContractDemoAllowed(p.organizationId);
 	return {
 		fullName: p.patientFullName || (isDemo ? "Иванов Иван Иванович" : ""),
 		birthDate: p.patientBirthDate || (isDemo ? "1985-05-15" : ""),
@@ -73,8 +89,11 @@ export function resolveDefaultPatient(p: CreateDefaultPaidContractParams, ps: { 
 	};
 }
 
-export function resolveDefaultCustomer(p: CreateDefaultPaidContractParams, ps: { series: string; number: string }): PaidContractCustomerRequisites {
-	const isDemo = isDemoShowcaseMode();
+export function resolveDefaultCustomer(
+	p: CreateDefaultPaidContractParams & { organizationId?: string | null | undefined },
+	ps: { series: string; number: string },
+): PaidContractCustomerRequisites {
+	const isDemo = isPaidContractDemoAllowed(p.organizationId);
 	const isDiff = Boolean(p.customer?.isDifferentFromPatient);
 	return {
 		isDifferentFromPatient: isDiff,

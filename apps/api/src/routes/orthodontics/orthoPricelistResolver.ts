@@ -1,5 +1,5 @@
 import type { FastifyBaseLogger } from "fastify";
-import { and, eq, ilike, or } from "drizzle-orm";
+import { and, asc, eq, ilike, or, sql } from "drizzle-orm";
 import { isDemoOrganizationId, kopecksToRubles, rublesToKopecks } from "@dental/shared";
 import { withTenantReadCtx, type TenantDb } from "../../db/rls.js";
 import { inventoryItems, serviceCatalogItems } from "../../db/schema.js";
@@ -96,7 +96,22 @@ export async function resolveOrthoServicePrice(params: {
 			: BigInt(rublesToKopecks(fallbackPriceRub))
 		: null;
 
+	const normalizedCode = serviceCode.trim().toUpperCase();
+	if (!normalizedCode) {
+		return {
+			serviceCode,
+			serviceName: defaultServiceName,
+			priceKopecks: defaultKopecks,
+			amountKopecks: defaultKopecks,
+			priceRub: defaultKopecks !== null ? kopecksToRubles(defaultKopecks) : null,
+			isPricelistMatch: false,
+			requiresManualPricing: defaultKopecks === null,
+		};
+	}
+
 	try {
+		const normalizedCodeExpr = sql`upper(btrim(${serviceCatalogItems.code}))`;
+		const normalizedOrder804nExpr = sql`upper(btrim(${serviceCatalogItems.order804nCode}))`;
 		const runQuery = async (client: TenantDb) =>
 			client
 				.select({
@@ -113,10 +128,16 @@ export async function resolveOrthoServicePrice(params: {
 						eq(serviceCatalogItems.organizationId, organizationId),
 						eq(serviceCatalogItems.isActive, true),
 						or(
-							eq(serviceCatalogItems.code, serviceCode),
-							eq(serviceCatalogItems.order804nCode, serviceCode),
+							eq(normalizedCodeExpr, normalizedCode),
+							eq(normalizedOrder804nExpr, normalizedCode),
 						),
 					),
+				)
+				.orderBy(
+					sql`case when ${serviceCatalogItems.priceKopecks} > 0 then 0 else 1 end asc`,
+					sql`case when ${normalizedCodeExpr} = ${normalizedCode} then 0 else 1 end asc`,
+					asc(serviceCatalogItems.code),
+					asc(serviceCatalogItems.id),
 				)
 				.limit(1);
 
@@ -236,7 +257,10 @@ export async function resolveOrthoMaterialCost(params: {
 						ilike(inventoryItems.name, `%${escapedPattern}%`),
 					),
 				)
-				.orderBy(inventoryItems.id)
+				.orderBy(
+					sql`case when coalesce(${inventoryItems.unitCostKopecks}, 0) > 0 or coalesce(${inventoryItems.pricePerUnitKopecks}, 0) > 0 then 0 else 1 end asc`,
+					asc(inventoryItems.id),
+				)
 				.limit(1);
 
 		const [found] = tx ? await runQuery(tx) : await withTenantReadCtx(organizationId, runQuery);

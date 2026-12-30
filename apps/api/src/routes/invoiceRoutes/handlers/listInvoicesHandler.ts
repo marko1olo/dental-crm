@@ -151,14 +151,17 @@ export async function handleListInvoices(
 						),
 					);
 
+		const linkTargetInvoiceIdExpr = sql<string | null>`coalesce(${payments.invoiceId}, ${payments.documentId})`;
+		const linkVisitIdExpr = sql<string | null>`case when coalesce(${payments.invoiceId}, ${payments.documentId}) is null then ${payments.visitId} else null end`;
+		const linkPatientIdExpr = sql<string | null>`case when coalesce(${payments.invoiceId}, ${payments.documentId}) is null then ${payments.patientId} else null end`;
+
 		const invPaymentAggRows =
 			invoiceIds.length > 0
 				? await tx
 						.select({
-							invoiceId: payments.invoiceId,
-							documentId: payments.documentId,
-							visitId: payments.visitId,
-							patientId: payments.patientId,
+							invoiceId: linkTargetInvoiceIdExpr,
+							visitId: linkVisitIdExpr,
+							patientId: linkPatientIdExpr,
 							signedFlowKopecks: sql<string>`coalesce(sum(${paymentSignedFlowKopecksSql()}), 0)::bigint`,
 							paymentCount: sql<number>`count(*)::int`,
 						})
@@ -173,10 +176,9 @@ export async function handleListInvoices(
 							),
 						)
 						.groupBy(
-							payments.invoiceId,
-							payments.documentId,
-							payments.visitId,
-							payments.patientId,
+							linkTargetInvoiceIdExpr,
+							linkVisitIdExpr,
+							linkPatientIdExpr,
 						)
 				: [];
 
@@ -184,17 +186,19 @@ export async function handleListInvoices(
 		const invPrimaryPayments =
 			invoiceIds.length > 0
 				? await tx
-						.select({
-							id: payments.id,
-							invoiceId: payments.invoiceId,
-							documentId: payments.documentId,
-							visitId: payments.visitId,
-							patientId: payments.patientId,
-							method: payments.method,
-							status: payments.status,
-							paidAt: payments.paidAt,
-							signedFlowKopecks: signedFlowExpr,
-						})
+						.selectDistinctOn(
+							[linkTargetInvoiceIdExpr, linkVisitIdExpr, linkPatientIdExpr],
+							{
+								id: payments.id,
+								invoiceId: linkTargetInvoiceIdExpr,
+								visitId: linkVisitIdExpr,
+								patientId: linkPatientIdExpr,
+								method: payments.method,
+								status: payments.status,
+								paidAt: payments.paidAt,
+								signedFlowKopecks: signedFlowExpr,
+							},
+						)
 						.from(payments)
 						.where(
 							and(
@@ -206,11 +210,14 @@ export async function handleListInvoices(
 							),
 						)
 						.orderBy(
+							linkTargetInvoiceIdExpr,
+							linkVisitIdExpr,
+							linkPatientIdExpr,
 							sql`case when ${payments.status} = 'paid' and ${signedFlowExpr} > 0 then 0 when ${signedFlowExpr} > 0 then 1 else 2 end`,
 							desc(payments.paidAt),
 							desc(payments.createdAt),
+							desc(payments.id),
 						)
-						.limit(Math.max(500, invoiceIds.length * 10))
 				: [];
 
 		const opsRows =
@@ -323,27 +330,38 @@ export async function handleListInvoices(
 		lineItemsByInvoiceId.set(rawItem.invoiceId, bucket);
 	}
 
+	const aggByInvoiceId = new Map<string, typeof paidAggRows[number]>();
+	const aggByVisitPatient = new Map<string, typeof paidAggRows[number]>();
+	for (const row of paidAggRows) {
+		if (row.invoiceId !== null) {
+			aggByInvoiceId.set(row.invoiceId, row);
+		} else if (row.visitId !== null && row.patientId !== null) {
+			aggByVisitPatient.set(`${row.visitId}:${row.patientId}`, row);
+		}
+	}
+
+	const primaryByInvoiceId = new Map<string, typeof primaryPaymentRows[number]>();
+	const primaryByVisitPatient = new Map<string, typeof primaryPaymentRows[number]>();
+	for (const row of primaryPaymentRows) {
+		if (row.invoiceId !== null) {
+			primaryByInvoiceId.set(row.invoiceId, row);
+		} else if (row.visitId !== null && row.patientId !== null) {
+			primaryByVisitPatient.set(`${row.visitId}:${row.patientId}`, row);
+		}
+	}
+
 	const pageInvoiceRows = rawFetchedRows.slice(0, limit);
 	const invoices = pageInvoiceRows.map((inv) => {
 		const totalAmountKopecks = Number(inv.totalPriceKopecks ?? 0);
-		const matchesInvoice = (p: {
-			invoiceId: string | null;
-			documentId: string | null;
-			visitId: string | null;
-			patientId: string;
-		}) => {
-			const targetInvId = p.invoiceId ?? p.documentId;
-			if (targetInvId !== null) {
-				return targetInvId === inv.id;
-			}
-			return (
-				inv.visitId !== null &&
-				p.visitId === inv.visitId &&
-				p.patientId === inv.patientId
-			);
-		};
-		const matchingAggRows = paidAggRows.filter(matchesInvoice);
-		const matchingPrimaryCandidates = primaryPaymentRows.filter(matchesInvoice);
+		const directAgg = aggByInvoiceId.get(inv.id);
+		const legacyAgg =
+			inv.visitId !== null ? aggByVisitPatient.get(`${inv.visitId}:${inv.patientId}`) : undefined;
+		const matchingPrimaryCandidates = [
+			primaryByInvoiceId.get(inv.id),
+			inv.visitId !== null
+				? primaryByVisitPatient.get(`${inv.visitId}:${inv.patientId}`)
+				: undefined,
+		].filter((p): p is typeof primaryPaymentRows[number] => p !== undefined);
 		const primaryPayment =
 			matchingPrimaryCandidates.find(
 				(p) => p.status === "paid" && BigInt(p.signedFlowKopecks ?? 0) > 0n,
@@ -359,14 +377,11 @@ export async function handleListInvoices(
 					: primaryPayment?.method === "cash"
 						? cashBoxByType.get("main")
 						: undefined);
-		const matchingPaymentCount = matchingAggRows.reduce(
-			(sum, p) => sum + Number(p.paymentCount ?? 0),
-			0,
-		);
-		const netPaidKopBig = matchingAggRows.reduce(
-			(sum, p) => sum + BigInt(p.signedFlowKopecks ?? 0),
-			0n,
-		);
+		const matchingPaymentCount =
+			Number(directAgg?.paymentCount ?? 0) + Number(legacyAgg?.paymentCount ?? 0);
+		const netPaidKopBig =
+			BigInt(directAgg?.signedFlowKopecks ?? 0) +
+			BigInt(legacyAgg?.signedFlowKopecks ?? 0);
 		const paidAmountKopecks =
 			matchingPaymentCount > 0
 				? bigintToSafeKopecks(netPaidKopBig > 0n ? netPaidKopBig : 0n)

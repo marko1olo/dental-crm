@@ -62,11 +62,14 @@ export function generatePaidContractHtml(contract: PaidContractData): string {
 				? `<strong>${custNameHtml}</strong>, именуемый(ая) «Заказчик», в интересах Пациента <strong>${ptNameHtml}</strong>${hasRep ? `, с участием законного представителя <strong>${repNameHtml}</strong>` : ""}`
 				: `<strong>${custNameHtml}</strong>, именуемый(ая) «Пациент» (Заказчик)${hasRep ? `, в лице представителя <strong>${repNameHtml}</strong>` : ""}`;
 
+	const contractNumberText = contract.contractNumber.trim();
+	const contractNumberTitleHtml = contractNumberText ? `№ ${escapeHtml(contractNumberText)}` : "№ ____________";
+
 	return `<!DOCTYPE html>
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<title>Договор № ${escapeHtml(contract.contractNumber)} на оказание платных медицинских услуг</title>
+<title>Договор ${contractNumberTitleHtml} на оказание платных медицинских услуг</title>
 <style>${getContractPrintStyles()}</style>
 </head>
 <body>
@@ -82,7 +85,7 @@ export function generatePaidContractHtml(contract: PaidContractData): string {
     </tr>
   </table>
 
-  <div class="contract-title">ДОГОВОР № ${escapeHtml(contract.contractNumber)}</div>
+  <div class="contract-title">ДОГОВОР ${contractNumberTitleHtml}</div>
   <div class="contract-subtitle">на оказание платных медицинских стоматологических услуг</div>
 
   <div class="city-date-row">

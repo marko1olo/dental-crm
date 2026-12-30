@@ -51,7 +51,7 @@ describe("Clinical Stenographer — Real Engine, Formatting & EMK Components", (
 		assert.equal(res.changed, true);
 		assert.equal(
 			res.nextText,
-			"Изоляция операционного поля системой коффердам (платок Sanctuary, кламп Tor VM).",
+			"Изоляция операционного поля системой коффердам (латексный платок, металлический кламп).",
 		);
 		assert.equal(res.nextCursorPosition, res.nextText.length);
 	});
@@ -66,8 +66,8 @@ describe("Clinical Stenographer — Real Engine, Formatting & EMK Components", (
 		});
 
 		assert.equal(res.changed, true);
-		assert.ok(res.nextText.includes("Апекслокация (Raypex)"));
-		assert.ok(res.nextText.includes("Metapex"));
+		assert.ok(res.nextText.includes("Апекслокация, механическая обработка"));
+		assert.ok(res.nextText.includes("гидроксид кальция"));
 		assert.equal(res.nextCursorPosition, res.nextText.length);
 	});
 
@@ -83,7 +83,7 @@ describe("Clinical Stenographer — Real Engine, Formatting & EMK Components", (
 		assert.equal(res.changed, true);
 		assert.ok(
 			res.nextText.includes(
-				"Анестезия инфильтрационная sol. Ultracaini D-S 1:200 000 — 1.7 мл.",
+				"Анестезия инфильтрационная: артикаин 4% (1:200 000) — 1.7 мл.",
 			),
 		);
 		assert.equal(res.nextCursorPosition, res.nextText.length);

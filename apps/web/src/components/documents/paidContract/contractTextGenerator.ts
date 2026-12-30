@@ -61,7 +61,9 @@ export function generatePaidContractText(contract: PaidContractData): string {
 			? `Законный представитель ${repNameText}, действующий(ая) в качестве «Заказчика» в интересах несовершеннолетнего Пациента ${ptNameText}`
 			: `Гражданин(ка) ${custNameText}, ${contract.customer.isDifferentFromPatient ? `именуемый(ая) в дальнейшем «Заказчик», в интересах Пациента ${ptNameText}` : "именуемый(ая) в дальнейшем «Пациент» (Заказчик)"}`;
 
-	return `ДОГОВОР № ${contract.contractNumber}
+	const contractNumberText = contract.contractNumber.trim() ? `№ ${contract.contractNumber.trim()}` : "№ ____________";
+
+	return `ДОГОВОР ${contractNumberText}
 НА ОКАЗАНИЕ ПЛАТНЫХ МЕДИЦИНСКИХ УСЛУГ
 (в соответствии с Постановлением Правительства РФ от 11.05.2023 № 736)
 

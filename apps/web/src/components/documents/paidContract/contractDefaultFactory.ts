@@ -7,10 +7,10 @@ import { DEFAULT_CLINIC_TIMEZONE } from "@dental/shared";
 import { getClinicTodayYmd, isValidIanaTimeZone } from "@dental/shared/time/clinicTime";
 import { calculatePaidContractGrandTotalKopecks } from "./money";
 import { DEFAULT_LEGAL_CLAUSES } from "./contractLegalClauses";
-import { isDemoShowcaseMode } from "../../../utils/demoModeEngine";
 import type { PaidContractData, PaidContractServiceItem } from "./contractDataTypes";
 import type { CreateDefaultPaidContractParams } from "./contractDefaultParams";
 import {
+	isPaidContractDemoAllowed,
 	parsePassportSeriesNumber,
 	resolveDefaultClinic,
 	resolveDefaultCustomer,
@@ -32,7 +32,9 @@ const DEFAULT_SERVICES: PaidContractServiceItem[] = [
 	},
 ];
 
-export function createDefaultPaidContract(params: CreateDefaultPaidContractParams): PaidContractData {
+export function createDefaultPaidContract(
+	params: CreateDefaultPaidContractParams & { organizationId?: string | null | undefined },
+): PaidContractData {
 	const trimmedTz = typeof params.clinicTimezone === "string" ? params.clinicTimezone.trim() : "";
 	const resolvedTz = trimmedTz && isValidIanaTimeZone(trimmedTz) ? trimmedTz : DEFAULT_CLINIC_TIMEZONE;
 	const clinicTodayYmd = getClinicTodayYmd(resolvedTz);
@@ -41,15 +43,15 @@ export function createDefaultPaidContract(params: CreateDefaultPaidContractParam
 	const formattedDate = year && month && day ? `${day}.${month}.${year}` : today;
 	const fallbackYear = clinicTodayYmd.slice(0, 4);
 
-	const isDemo = isDemoShowcaseMode();
-	const passport = parsePassportSeriesNumber(params.patientPassport);
+	const isDemo = isPaidContractDemoAllowed(params.organizationId);
+	const passport = parsePassportSeriesNumber(params.patientPassport, params.organizationId);
 	const resolvedServices = params.services ?? (isDemo ? DEFAULT_SERVICES : []);
 	const resolvedTotal = params.totalAmountKopecks !== undefined
 		? params.totalAmountKopecks
 		: calculatePaidContractGrandTotalKopecks(resolvedServices);
 
 	return {
-		contractNumber: params.contractNumber || `ДПМУ-${year || fallbackYear}-001`,
+		contractNumber: params.contractNumber || (isDemo ? `ДПМУ-${year || fallbackYear}-001` : ""),
 		contractDate: formattedDate,
 		city: params.city || (isDemo ? "г. Москва" : ""),
 		clinicTimezone: resolvedTz,

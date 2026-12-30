@@ -1,3 +1,4 @@
+import type { FastifyBaseLogger } from "fastify";
 import type { TenantDb } from "../../db/rls.js";
 import type { deductOrthoMaterialsSchema } from "./types.js";
 import { resolveOrthoMaterialCost } from "./orthoPricelistResolver.js";
@@ -10,6 +11,7 @@ export async function resolveMaterialParams(
 	body: import("zod").infer<typeof deductOrthoMaterialsSchema>,
 	organizationId?: string,
 	tx?: TenantDb | undefined,
+	logger?: FastifyBaseLogger | undefined,
 ) {
 	let defaultName = body.materialName || "Расходный ортодонтический материал";
 	let pattern = body.materialName || "";
@@ -67,6 +69,7 @@ export async function resolveMaterialParams(
 			itemNamePattern: pattern,
 			fallbackCostRub,
 			tx,
+			logger,
 		});
 		unitCostRub = resolved.unitCostRub;
 		unitCostKopecks = resolved.unitCostKopecks;
