@@ -21,6 +21,12 @@ import {
 	waitlistSlotOfferClaims,
 	waitlistSlotOffers,
 } from "../../../db/schema.js";
+import {
+	assertNonBannedSecret,
+	deriveAuthTokenEnvDomainSecret,
+	registerAuthSecretResetHook,
+} from "../../../security/authSecret.js";
+import { explicitProductionModeActive } from "../../../security/bypass.js";
 import { resolvePublicRouteIndex } from "../../../security/publicRouteIndex.js";
 import { executeBookingTransaction } from "../../../routes/publicBooking/bookingMutationService.js";
 import { localWallTimeToUtc } from "../../../routes/publicBooking/slotAvailabilityEngine.js";
@@ -34,13 +40,57 @@ import { wsBroker } from "../../websocketBroker.js";
 
 const CSRF_NONCE_TTL_MS = 30 * 60_000;
 
-function readNonceSecret(): string {
-	return (
-		process.env.DENTE_CSRF_SECRET ||
-		process.env.DENTE_JWT_SECRET ||
-		process.env.DENTE_ENCRYPTION_KEY ||
-		"dente-gap-offer-local-nonce-secret"
+export interface GapOfferCsrfSecretOptions {
+	readonly allowEphemeralSecret?: boolean | undefined;
+}
+
+let ephemeralGapOfferCsrfSecret: string | null = null;
+registerAuthSecretResetHook(() => {
+	ephemeralGapOfferCsrfSecret = null;
+});
+
+function readNonceSecret(options?: GapOfferCsrfSecretOptions): string {
+	const allowEphemeral =
+		options?.allowEphemeralSecret ?? !explicitProductionModeActive();
+	const strictMinLength = !allowEphemeral;
+
+	const dedicated = process.env.DENTE_CSRF_SECRET?.trim();
+	if (dedicated) {
+		return assertNonBannedSecret(dedicated, "DENTE_CSRF_SECRET", strictMinLength);
+	}
+
+	const derivedFromAuthToken = deriveAuthTokenEnvDomainSecret(
+		"dente-gap-offer-csrf-v1",
+		{ strictMinLength },
 	);
+	if (derivedFromAuthToken) {
+		return derivedFromAuthToken;
+	}
+
+	const legacyJwt = process.env.DENTE_JWT_SECRET?.trim();
+	if (legacyJwt) {
+		return assertNonBannedSecret(legacyJwt, "DENTE_JWT_SECRET", strictMinLength);
+	}
+
+	const legacyEnc = process.env.DENTE_ENCRYPTION_KEY?.trim();
+	if (legacyEnc) {
+		return assertNonBannedSecret(
+			legacyEnc,
+			"DENTE_ENCRYPTION_KEY",
+			strictMinLength,
+		);
+	}
+
+	if (!allowEphemeral) {
+		throw new Error(
+			"FATAL_SECURITY_ERROR: DENTE_CSRF_SECRET, AUTH_TOKEN_SECRET, DENTE_JWT_SECRET, or DENTE_ENCRYPTION_KEY must be explicitly configured in production environment!",
+		);
+	}
+
+	if (!ephemeralGapOfferCsrfSecret) {
+		ephemeralGapOfferCsrfSecret = crypto.randomBytes(32).toString("hex");
+	}
+	return ephemeralGapOfferCsrfSecret;
 }
 
 export function issueGapOfferCsrfNonce(

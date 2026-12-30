@@ -22,6 +22,7 @@
  * НИЧЕГО НЕ ЧИНИТ. Скрипт только измеряет и печатает фактические ответы.
  */
 
+import { generateUuidV7 } from "@dental/shared";
 import { and, eq, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { pool } from "../../db/client.js";
@@ -285,7 +286,7 @@ async function attemptCrossTenant(app: FastifyInstance): Promise<void> {
 			label: "POST /api/waitlist с чужим пациентом в теле",
 			method: "POST",
 			url: "/api/waitlist",
-			payload: { patientId: PATIENT_B, priorityLevel: 1 },
+			payload: { patientId: PATIENT_B, priorityLevel: "high" },
 			expectRejected: true,
 		},
 		{
@@ -319,10 +320,14 @@ async function attemptCrossTenant(app: FastifyInstance): Promise<void> {
 	];
 
 	for (const testCase of cases) {
+		const headers =
+			testCase.method === "POST"
+				? { ...headersA, "idempotency-key": generateUuidV7() }
+				: headersA;
 		const response = await app.inject({
 			method: testCase.method,
 			url: testCase.url,
-			headers: headersA,
+			headers,
 			...(testCase.payload === undefined ? {} : { payload: testCase.payload }),
 		});
 		const body = response.body ?? "";

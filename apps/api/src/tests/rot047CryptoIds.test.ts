@@ -94,8 +94,8 @@ describe("ROT-047: crypto-random IDs in prod API modules", () => {
 	it("scansLocalStorageHandlers writes and renames uploaded payload without leftover .tmp files", async () => {
 		const prevCwd = process.cwd();
 		const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "dente-lab-upload-"));
-		const prevSecret = process.env.DENTE_LAB_STORAGE_SECRET;
-		process.env.DENTE_LAB_STORAGE_SECRET = "synthetic-rot047-secret-key-for-unit-test";
+		const prevSecret = process.env.STORAGE_SIGNING_SECRET;
+		process.env.STORAGE_SIGNING_SECRET = "synthetic-rot047-secret-key-for-unit-test";
 		process.chdir(tmpRoot);
 		const app = Fastify();
 		try {
@@ -124,8 +124,8 @@ describe("ROT-047: crypto-random IDs in prod API modules", () => {
 			await app.close();
 			process.chdir(prevCwd);
 			fs.rmSync(tmpRoot, { recursive: true, force: true });
-			if (prevSecret !== undefined) process.env.DENTE_LAB_STORAGE_SECRET = prevSecret;
-			else delete process.env.DENTE_LAB_STORAGE_SECRET;
+			if (prevSecret !== undefined) process.env.STORAGE_SIGNING_SECRET = prevSecret;
+			else delete process.env.STORAGE_SIGNING_SECRET;
 		}
 	});
 });

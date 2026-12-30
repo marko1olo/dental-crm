@@ -36,7 +36,8 @@ describe("W23-B / H-17: Photo Bridge Crypto & Helpers Pure 6G", () => {
 		assert.equal(verifyPhotoBridgeLanOrigin(origin, token, sig), true);
 		assert.equal(verifyPhotoBridgeLanOrigin(origin, "other-token", sig), false);
 		assert.equal(verifyPhotoBridgeLanOrigin("https://192.168.10.23:4100", token, sig), false);
-		assert.equal(verifyPhotoBridgeLanOrigin(origin, token, `${sig.slice(0, -1)}0`), false);
+		const tamperedSig = `${sig.slice(0, -1)}${sig.endsWith("0") ? "1" : "0"}`;
+		assert.equal(verifyPhotoBridgeLanOrigin(origin, token, tamperedSig), false);
 		assert.equal(verifyPhotoBridgeLanOrigin("https://127.0.0.1:4100", token, sig), false);
 	});
 
@@ -44,7 +45,7 @@ describe("W23-B / H-17: Photo Bridge Crypto & Helpers Pure 6G", () => {
 		assert.equal(getPatientInitials("Иванов Сергей Петрович"), "Иванов С. П.");
 		assert.equal(getPatientInitials("Петрова Анна"), "Петрова А.");
 		assert.equal(getPatientInitials("Сидоров"), "Сидоров");
-		assert.equal(getPatientInitials("   "), "Пациент");
-		assert.equal(getPatientInitials(null), "Пациент");
+		assert.equal(getPatientInitials("   "), "");
+		assert.equal(getPatientInitials(null), "");
 	});
 });

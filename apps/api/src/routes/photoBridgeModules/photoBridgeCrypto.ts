@@ -1,14 +1,57 @@
 import crypto from "node:crypto";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
+import {
+	assertNonBannedSecret,
+	deriveAuthTokenEnvDomainSecret,
+	registerAuthSecretResetHook,
+} from "../../security/authSecret.js";
+import { explicitProductionModeActive } from "../../security/bypass.js";
 
 const logger = createApiLogger("photoBridge");
 
-function resolvePhotoBridgeHmacSecret(): string {
-	return (
-		process.env.DENTE_PHOTO_BRIDGE_HMAC_SECRET ||
-		process.env.AUTH_TOKEN_SECRET ||
-		"dente-photo-bridge-local-hmac-dev"
+export interface PhotoBridgeSecretOptions {
+	readonly allowEphemeralSecret?: boolean | undefined;
+}
+
+let ephemeralPhotoBridgeSecret: string | null = null;
+registerAuthSecretResetHook(() => {
+	ephemeralPhotoBridgeSecret = null;
+});
+
+export function resolvePhotoBridgeHmacSecret(
+	options?: PhotoBridgeSecretOptions,
+): string {
+	const allowEphemeral =
+		options?.allowEphemeralSecret ?? !explicitProductionModeActive();
+	const strictMinLength = !allowEphemeral;
+
+	const dedicated = process.env.DENTE_PHOTO_BRIDGE_HMAC_SECRET?.trim();
+	if (dedicated) {
+		return assertNonBannedSecret(
+			dedicated,
+			"DENTE_PHOTO_BRIDGE_HMAC_SECRET",
+			strictMinLength,
+		);
+	}
+
+	const derivedFromAuthToken = deriveAuthTokenEnvDomainSecret(
+		"dente-photo-bridge-v1",
+		{ strictMinLength },
 	);
+	if (derivedFromAuthToken) {
+		return derivedFromAuthToken;
+	}
+
+	if (!allowEphemeral) {
+		throw new Error(
+			"FATAL_SECURITY_ERROR: DENTE_PHOTO_BRIDGE_HMAC_SECRET or AUTH_TOKEN_SECRET must be explicitly configured in production environment!",
+		);
+	}
+
+	if (!ephemeralPhotoBridgeSecret) {
+		ephemeralPhotoBridgeSecret = crypto.randomBytes(32).toString("hex");
+	}
+	return ephemeralPhotoBridgeSecret;
 }
 
 export function isValidLanProbeOrigin(rawOrigin: string | null | undefined): boolean {

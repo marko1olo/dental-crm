@@ -253,7 +253,11 @@ async function fetchPublicClinicInfo(organizationId: string) {
 			.from(clinics)
 			.where(eq(clinics.organizationId, organizationId))
 			.limit(1);
-		return { clinicOrg, clinicRow };
+		const resolvedClinicTimezone = resolveValidIanaTimeZone(
+			await clinicTimeZone(organizationId, tx),
+			DEFAULT_CLINIC_TIMEZONE,
+		);
+		return { clinicOrg, clinicRow, clinicTimezone: resolvedClinicTimezone };
 	});
 }
 
@@ -343,7 +347,7 @@ export function registerReadCertificateRoutes(app: FastifyInstance) {
 				});
 			}
 
-			const { clinicOrg, clinicRow } = await fetchPublicClinicInfo(cert.organizationId);
+			const { clinicOrg, clinicRow, clinicTimezone } = await fetchPublicClinicInfo(cert.organizationId);
 
 			return reply.code(200).send({
 				success: true,
@@ -356,6 +360,7 @@ export function registerReadCertificateRoutes(app: FastifyInstance) {
 					clinicAddress: clinicOrg?.legalAddress || "",
 					clinicWebsite: clinicOrg?.website || "",
 					clinicLicenseNumber: clinicOrg?.medicalLicenseNumber || "",
+					clinicTimezone,
 					warrantyMonths: cert.warrantyMonths,
 					serviceLifeMonths: cert.serviceLifeMonths,
 					issuedAt: cert.issuedAt,
@@ -403,7 +408,7 @@ export function registerReadCertificateRoutes(app: FastifyInstance) {
 				});
 			}
 
-			const { clinicOrg, clinicRow } = await fetchPublicClinicInfo(cert.organizationId);
+			const { clinicOrg, clinicRow, clinicTimezone } = await fetchPublicClinicInfo(cert.organizationId);
 
 			return reply.code(200).send({
 				success: true,
@@ -416,6 +421,7 @@ export function registerReadCertificateRoutes(app: FastifyInstance) {
 					clinicAddress: clinicOrg?.legalAddress || "",
 					clinicWebsite: clinicOrg?.website || "",
 					clinicLicenseNumber: clinicOrg?.medicalLicenseNumber || "",
+					clinicTimezone,
 					warrantyMonths: cert.warrantyMonths,
 					serviceLifeMonths: cert.serviceLifeMonths,
 					issuedAt: cert.issuedAt,

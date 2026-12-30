@@ -135,8 +135,10 @@ describe("Lab auth, UUID guards, scan traversal, GET side-effects & unverified h
 	let ownerEmptyOrgHeaders: Record<string, string>;
 
 	before(async () => {
-		// AUTH_SECRET is required by labPortalTokenSecurity.ts:37 / labScanDirectUpload.ts:83;
-		// AUTH_TOKEN_SECRET signs clinic/staff tokens in authSecret.ts.
+		// AUTH_TOKEN_SECRET signs clinic/staff tokens in authSecret.ts and derives
+		// domain subkeys for labPortalTokenSecurity / labScanDirectUpload when
+		// LAB_PORTAL_SECRET / STORAGE_SIGNING_SECRET are unset; legacy AUTH_SECRET
+		// is kept here explicitly to verify backward compatibility alongside AUTH_TOKEN_SECRET.
 		process.env.AUTH_SECRET = TEST_LAB_AUTH_SECRET;
 		process.env.AUTH_TOKEN_SECRET = TEST_AUTH_TOKEN_SECRET;
 		process.env.NODE_ENV = "test";
