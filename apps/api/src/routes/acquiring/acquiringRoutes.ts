@@ -19,6 +19,7 @@ import {
 	defineWebhookRoute,
 } from "../../core/routeFactories.js";
 import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
+import { parseSafeHttpUrl } from "../../lib/publicOrigin.js";
 import { createApiLogger, safeLogError } from "../../observability/index.js";
 import { extractIdempotencyKey } from "../../plugins/idempotencyModules/idempotencyHeaderParser.js";
 import { FINANCE_CASHBOX_WRITE_PERMISSION } from "../../security/financeWriteGuard.js";
@@ -191,6 +192,32 @@ export async function registerAcquiringRoutes(
 			}
 			reply.header("Idempotency-Key", idempotencyKey);
 
+			const safeOptionalRedirectUrl = (label: "returnUrl" | "failUrl" | "notificationUrl", raw: string | undefined) => {
+				if (!raw) return { ok: true as const, value: undefined };
+				const parsed = parseSafeHttpUrl(raw);
+				if (!parsed) {
+					return { ok: false as const, label };
+				}
+				return { ok: true as const, value: parsed };
+			};
+
+			const checkedReturnUrl = safeOptionalRedirectUrl("returnUrl", body.returnUrl);
+			const checkedFailUrl = safeOptionalRedirectUrl("failUrl", body.failUrl);
+			const checkedNotificationUrl = safeOptionalRedirectUrl("notificationUrl", body.notificationUrl);
+			const invalidUrlField = !checkedReturnUrl.ok
+				? checkedReturnUrl.label
+				: !checkedFailUrl.ok
+					? checkedFailUrl.label
+					: !checkedNotificationUrl.ok
+						? checkedNotificationUrl.label
+						: null;
+			if (invalidUrlField) {
+				return reply.status(400).send({
+					error: "ACQUIRING_FISCAL_INVARIANT_ERROR",
+					message: `Укажите корректный адрес ${invalidUrlField} с протоколом http:// или https:// без логина и пароля в ссылке.`,
+				});
+			}
+
 			try {
 				const result = await createAcquiringPaymentLinkService(
 					{
@@ -208,9 +235,9 @@ export async function registerAcquiringRoutes(
 						description: body.description,
 						customerEmail: body.customerEmail,
 						customerPhone: body.customerPhone,
-						returnUrl: body.returnUrl,
-						failUrl: body.failUrl,
-						notificationUrl: body.notificationUrl,
+						returnUrl: checkedReturnUrl.value,
+						failUrl: checkedFailUrl.value,
+						notificationUrl: checkedNotificationUrl.value,
 						preferSbpQr: body.preferSbpQr,
 						isAdvanceDeposit: body.isAdvanceDeposit,
 						fiscalizationOwnerOverride: body.fiscalizationOwner,

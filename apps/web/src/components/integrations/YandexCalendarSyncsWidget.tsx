@@ -44,9 +44,46 @@ import { copyToClinicClipboard, DenteButton, DenteSegmented } from "../ui";
 export const YANDEX_NOT_CONFIGURED_DETAIL_RU =
 	"Работает подписка по ссылке: новые записи и переносы сразу попадают в файл расписания, а Яндекс Календарь обновляет его по своему графику (обычно от 15 минут до нескольких часов). Данные о лечении не передаются.";
 
+export function resolveYandexExternalSubscriptionUrl(
+	icsFeedUrl: string | null | undefined,
+	serverWebcalUrl: string | null | undefined,
+	browserOrigin: string,
+): string | null {
+	const rawFeed = sanitizeCalendarUrl(icsFeedUrl);
+	if (!rawFeed) return null;
+	if (/^https?:\/\//i.test(rawFeed)) {
+		return buildYandexCalendarSubscriptionUrl(rawFeed);
+	}
+	if (typeof serverWebcalUrl === "string" && /^webcal:\/\/[^/\s]+/i.test(serverWebcalUrl.trim())) {
+		const httpsFeed = serverWebcalUrl.trim().replace(/^webcal:\/\//i, "https://");
+		return buildYandexCalendarSubscriptionUrl(httpsFeed);
+	}
+	const cleanOrigin = browserOrigin.trim().replace(/\/+$/, "");
+	if (/^https:\/\/[^/\s]+$/i.test(cleanOrigin)) {
+		if (!URL.canParse(cleanOrigin)) {
+			return null;
+		}
+		const parsed = new URL(cleanOrigin);
+		const host = parsed.hostname.toLowerCase();
+		if (
+			host === "localhost" ||
+			host === "127.0.0.1" ||
+			host === "::1" ||
+			host === "[::1]" ||
+			host.endsWith(".localhost") ||
+			/^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(host)
+		) {
+			return null;
+		}
+		return buildYandexCalendarSubscriptionUrl(rawFeed, cleanOrigin);
+	}
+	return null;
+}
+
 export interface YandexNotConfiguredInfo {
 	readonly icsFeedAvailable: boolean;
 	readonly icsFeedUrl: string | null;
+	readonly webcalUrl: string | null;
 	readonly message: string;
 }
 
@@ -97,6 +134,7 @@ export function parseYandexNotConfiguredPayload(
 		record?.configured === false;
 	if (!isNotConfigured) return null;
 	const icsFeedUrl = sanitizeCalendarUrl(record?.icsFeedUrl ?? record?.feedUrl);
+	const webcalUrl = sanitizeCalendarUrl(record?.webcalUrl);
 	const icsFeedAvailable =
 		record?.icsFeedAvailable === true ||
 		Boolean(icsFeedUrl) ||
@@ -105,6 +143,7 @@ export function parseYandexNotConfiguredPayload(
 	return {
 		icsFeedAvailable,
 		icsFeedUrl,
+		webcalUrl: webcalUrl && /^webcal:\/\//i.test(webcalUrl) ? webcalUrl : null,
 		message: sanitizeNotConfiguredMessage(record?.message),
 	};
 }
@@ -117,6 +156,7 @@ export type YandexLoadState =
 			kind: "not_configured";
 			icsFeedAvailable: boolean;
 			icsFeedUrl?: string | null | undefined;
+			webcalUrl?: string | null | undefined;
 			message?: string | null | undefined;
 	  }
 	| { kind: "server_error"; status: number }
@@ -510,6 +550,9 @@ export const YandexCalendarSyncsWidget: React.FC<YandexCalendarSyncsWidgetProps>
 	const [resolvedIcsFeedUrl, setResolvedIcsFeedUrl] = useState<string | null>(
 		initialState?.kind === "not_configured" ? sanitizeCalendarUrl(initialState.icsFeedUrl) : null,
 	);
+	const [resolvedWebcalUrl, setResolvedWebcalUrl] = useState<string | null>(
+		initialState?.kind === "not_configured" ? sanitizeCalendarUrl(initialState.webcalUrl) : null,
+	);
 	const [icsCopied, setIcsCopied] = useState<boolean>(false);
 	const [collisionGuardEnabled, setCollisionGuardEnabled] = useState<boolean>(true);
 
@@ -540,10 +583,12 @@ export const YandexCalendarSyncsWidget: React.FC<YandexCalendarSyncsWidgetProps>
 					const info = parseYandexNotConfiguredPayload(res.status, raw501);
 					if (info) {
 						setResolvedIcsFeedUrl(info.icsFeedUrl);
+						setResolvedWebcalUrl(info.webcalUrl);
 						setState({
 							kind: "not_configured",
 							icsFeedAvailable: info.icsFeedAvailable,
 							icsFeedUrl: info.icsFeedUrl,
+							webcalUrl: info.webcalUrl,
 							message: info.message,
 						});
 						return;
@@ -631,8 +676,17 @@ export const YandexCalendarSyncsWidget: React.FC<YandexCalendarSyncsWidgetProps>
 				isPlainRecord(feedPayload)
 					? sanitizeCalendarUrl(feedPayload.feedUrl ?? feedPayload.icsFeedUrl)
 					: null;
+			const safeServerWebcal =
+				isPlainRecord(feedPayload)
+					? sanitizeCalendarUrl(feedPayload.webcalUrl)
+					: null;
 			if (url) {
 				setResolvedIcsFeedUrl(url);
+				setResolvedWebcalUrl(
+					safeServerWebcal && /^webcal:\/\//i.test(safeServerWebcal)
+						? safeServerWebcal
+						: null,
+				);
 				showToast("Ссылка подписки .ics готова.", "info");
 			} else {
 				showToast(
@@ -695,11 +749,13 @@ export const YandexCalendarSyncsWidget: React.FC<YandexCalendarSyncsWidgetProps>
 					if (notConfigured) {
 						if (notConfigured.icsFeedUrl) {
 							setResolvedIcsFeedUrl(notConfigured.icsFeedUrl);
+							setResolvedWebcalUrl(notConfigured.webcalUrl);
 						}
 						setState({
 							kind: "not_configured",
 							icsFeedAvailable: notConfigured.icsFeedAvailable,
 							icsFeedUrl: notConfigured.icsFeedUrl,
+							webcalUrl: notConfigured.webcalUrl,
 							message: notConfigured.message,
 						});
 						showToast(
@@ -846,11 +902,15 @@ export const YandexCalendarSyncsWidget: React.FC<YandexCalendarSyncsWidgetProps>
 	const activeIcsFeedUrl =
 		resolvedIcsFeedUrl ??
 		(state.kind === "not_configured" ? sanitizeCalendarUrl(state.icsFeedUrl) : null);
+	const activeWebcalUrl =
+		resolvedWebcalUrl ??
+		(state.kind === "not_configured" ? sanitizeCalendarUrl(state.webcalUrl) : null);
 	const browserOrigin = typeof window !== "undefined" ? window.location.origin : "";
-	const yandexSubUrl =
-		activeIcsFeedUrl && browserOrigin
-			? buildYandexCalendarSubscriptionUrl(activeIcsFeedUrl, browserOrigin)
-			: activeIcsFeedUrl;
+	const yandexSubUrl = resolveYandexExternalSubscriptionUrl(
+		activeIcsFeedUrl,
+		activeWebcalUrl,
+		browserOrigin,
+	);
 	const isLoading = state.kind === "loading";
 	const StateIcon =
 		state.kind === "missing"

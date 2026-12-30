@@ -69,6 +69,9 @@ export function resolveSberReturnUrl(
 ): string | null {
 	const configuredRaw =
 		options?.configuredBaseUrl?.trim() ||
+		process.env.DENTE_PUBLIC_ORIGIN?.trim() ||
+		process.env.PUBLIC_APP_ORIGIN?.trim() ||
+		process.env.PUBLIC_APP_URL?.trim() ||
 		process.env.APP_URL?.trim() ||
 		process.env.PUBLIC_WEB_URL?.trim() ||
 		process.env.FRONTEND_URL?.trim();

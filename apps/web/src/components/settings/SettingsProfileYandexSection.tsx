@@ -1,4 +1,3 @@
-import { buildYandexCalendarSubscriptionUrl } from "@dental/shared";
 import type React from "react";
 import { useCallback, useEffect, useState } from "react";
 import { Calendar, Check, Copy, Download, ExternalLink, Info } from "lucide-react";
@@ -8,6 +7,7 @@ import { logger } from "../../utils/logger";
 import { showToast } from "../GlobalToast";
 import {
 	parseYandexNotConfiguredPayload,
+	resolveYandexExternalSubscriptionUrl,
 	sanitizeCalendarUrl,
 	YANDEX_NOT_CONFIGURED_DETAIL_RU,
 } from "../integrations/YandexCalendarSyncsWidget";
@@ -17,6 +17,7 @@ import type { StaffProfile } from "./settingsProfileLoad";
 interface NotConfiguredState {
 	readonly message: string;
 	readonly icsFeedUrl: string | null;
+	readonly webcalUrl?: string | null | undefined;
 }
 
 interface SettingsProfileYandexSectionProps {
@@ -99,10 +100,17 @@ export function SettingsProfileYandexSection({
 			const url = isPlainRecord(res.data)
 				? sanitizeCalendarUrl(res.data.feedUrl ?? res.data.icsFeedUrl)
 				: null;
+			const safeServerWebcal = isPlainRecord(res.data)
+				? sanitizeCalendarUrl(res.data.webcalUrl)
+				: null;
 			if (url) {
 				setNotConfigured((prev) => ({
 					message: prev?.message ?? YANDEX_NOT_CONFIGURED_DETAIL_RU,
 					icsFeedUrl: url,
+					webcalUrl:
+						safeServerWebcal && /^webcal:\/\//i.test(safeServerWebcal)
+							? safeServerWebcal
+							: null,
 				}));
 			}
 			return url;
@@ -127,6 +135,7 @@ export function SettingsProfileYandexSection({
 				setNotConfigured({
 					message: info.message,
 					icsFeedUrl: info.icsFeedUrl,
+					webcalUrl: info.webcalUrl,
 				});
 				if (!info.icsFeedUrl && profile?.id) {
 					void loadDoctorIcsFeed();
@@ -168,6 +177,7 @@ export function SettingsProfileYandexSection({
 				setNotConfigured({
 					message: info.message,
 					icsFeedUrl: info.icsFeedUrl,
+					webcalUrl: info.webcalUrl,
 				});
 				if (!info.icsFeedUrl && profile?.id) {
 					void loadDoctorIcsFeed();
@@ -224,10 +234,11 @@ export function SettingsProfileYandexSection({
 
 	const icsFeedUrl = notConfigured?.icsFeedUrl ?? null;
 	const browserOrigin = typeof window !== "undefined" ? window.location.origin : "";
-	const yandexSubUrl =
-		icsFeedUrl && browserOrigin
-			? buildYandexCalendarSubscriptionUrl(icsFeedUrl, browserOrigin)
-			: icsFeedUrl;
+	const yandexSubUrl = resolveYandexExternalSubscriptionUrl(
+		icsFeedUrl,
+		notConfigured?.webcalUrl,
+		browserOrigin,
+	);
 
 	return (
 		<section

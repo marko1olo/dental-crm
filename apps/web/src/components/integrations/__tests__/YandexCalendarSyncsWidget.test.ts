@@ -6,12 +6,17 @@ import {
 	classifyHttp,
 	parseYandexNotConfiguredPayload,
 	readSyncItems,
+	resolveYandexExternalSubscriptionUrl,
 	sanitizeCalendarUrl,
 	stateCopy,
 	syncStatusBadge,
 	YandexCalendarSyncsWidget,
 	type YandexLoadState,
 } from "../YandexCalendarSyncsWidget";
+import {
+	DoctorCalendarSyncLinks,
+	resolveSafeCalendarSubscriptionLinks,
+} from "../../schedule/calendarSync/DoctorCalendarSyncLinks";
 import { SettingsProfileYandexSection } from "../../settings/SettingsProfileYandexSection";
 
 test("YandexCalendarSyncsWidget — classifyHttp accurately resolves status codes including 501", () => {
@@ -222,4 +227,90 @@ test("YandexCalendarSyncsWidget — stateCopy delivers accurate Russian text wit
 		// Check that headline has Russian characters
 		assert.ok(/[А-Яа-яЁё]/.test(copy.headline));
 	}
+});
+
+test("Batch330 — DoctorCalendarSyncLinks & YandexCalendarSyncsWidget handle webcalUrl: null without bogus webcal://", () => {
+	// 1. Server returned webcalUrl: null -> no webcal:// / external deep-links minted from localhost or spoofed origin
+	const nullLinks = resolveSafeCalendarSubscriptionLinks(
+		{
+			feedUrl: "/api/schedule/ical/doctor/tok-330.ics",
+			webcalUrl: null,
+		},
+		"http://localhost:5173",
+	);
+	assert.equal(nullLinks.webcalUrl, null);
+	assert.equal(nullLinks.yandexUrl, null);
+	assert.equal(nullLinks.googleUrl, null);
+	assert.equal(nullLinks.usesRelativeFallback, true);
+	assert.equal(nullLinks.fullFeedUrl, "http://localhost:5173/api/schedule/ical/doctor/tok-330.ics");
+
+	const nullHtml = renderToStaticMarkup(
+		React.createElement(DoctorCalendarSyncLinks, {
+			feedData: {
+				doctorId: "doc-330",
+				doctorName: "Тестовый врач",
+				feedUrl: "/api/schedule/ical/doctor/tok-330.ics",
+				webcalUrl: null,
+				tokenVersion: 2,
+			},
+			copiedKey: null,
+			onCopy: () => {},
+		}),
+	);
+	assert.equal(nullHtml.includes("webcal://"), false);
+	assert.equal(nullHtml.includes("calendar.yandex.ru"), false);
+	assert.equal(nullHtml.includes("calendar.google.com"), false);
+	assert.ok(nullHtml.includes("calendar-public-origin-hint"));
+	assert.ok(nullHtml.includes("copy-calendar-link-btn"));
+
+	// 2. Server returned trusted webcalUrl -> deep-links derive from server origin (NOT browserOrigin)
+	const trustedLinks = resolveSafeCalendarSubscriptionLinks(
+		{
+			feedUrl: "/api/schedule/ical/doctor/tok-330.ics",
+			webcalUrl: "webcal://official.clinic.example/api/schedule/ical/doctor/tok-330.ics",
+		},
+		"https://spoofed.evil.example",
+	);
+	assert.equal(
+		trustedLinks.webcalUrl,
+		"webcal://official.clinic.example/api/schedule/ical/doctor/tok-330.ics",
+	);
+	assert.equal(
+		trustedLinks.yandexUrl?.includes("official.clinic.example"),
+		true,
+	);
+	assert.equal(trustedLinks.yandexUrl?.includes("evil.example"), false);
+	assert.equal(
+		trustedLinks.googleUrl?.includes("official.clinic.example"),
+		true,
+	);
+	assert.equal(trustedLinks.usesRelativeFallback, false);
+
+	// 3. Yandex external link rejects localhost/http browserOrigin when serverWebcalUrl is null
+	assert.equal(
+		resolveYandexExternalSubscriptionUrl("/api/schedule/ical/doctor/t.ics", null, "http://localhost:5173"),
+		null,
+	);
+	assert.equal(
+		resolveYandexExternalSubscriptionUrl("/api/schedule/ical/doctor/t.ics", null, "https://127.0.0.1:5173"),
+		null,
+	);
+	assert.equal(
+		resolveYandexExternalSubscriptionUrl("/api/schedule/ical/doctor/t.ics", null, "http://clinic.example"),
+		null,
+	);
+	assert.ok(
+		resolveYandexExternalSubscriptionUrl(
+			"/api/schedule/ical/doctor/t.ics",
+			"webcal://official.clinic.example/api/schedule/ical/doctor/t.ics",
+			"http://localhost:5173",
+		)?.includes("https%3A%2F%2Fofficial.clinic.example"),
+	);
+	assert.ok(
+		resolveYandexExternalSubscriptionUrl(
+			"/api/schedule/ical/doctor/t.ics",
+			null,
+			"https://clinic.example",
+		)?.includes("https%3A%2F%2Fclinic.example"),
+	);
 });
