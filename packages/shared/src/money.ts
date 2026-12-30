@@ -516,6 +516,34 @@ export function basisPointsFromPercent(percent: number): number {
 }
 
 /**
+ * BigInt-вариант расчёта процентной скидки (half-up округление в базисных пунктах)
+ * без промежуточного `Number(...)` и потерь точности IEEE-754 выше `Number.MAX_SAFE_INTEGER`.
+ *
+ * Доменная семантика совпадает с `calculatePercentDiscountKopecks` (round half-up),
+ * сохраняя осознанную 1-копеечную разницу с `percentageOfKopecksBigInt` (trunc).
+ */
+export function calculatePercentDiscountKopecksBigInt(
+	amountKopecks: bigint,
+	percent: number,
+): bigint {
+	if (amountKopecks <= 0n || !Number.isFinite(percent) || percent <= 0) {
+		return 0n;
+	}
+	const safePercent = Math.min(100, percent);
+	if (safePercent >= 100) {
+		return amountKopecks;
+	}
+	const basisPoints = BigInt(basisPointsFromPercent(safePercent));
+	if (basisPoints <= 0n) {
+		return 0n;
+	}
+	if (basisPoints >= 10_000n) {
+		return amountKopecks;
+	}
+	return (amountKopecks * basisPoints + 5_000n) / 10_000n;
+}
+
+/**
  * Вычисляет точную процентную скидку от суммы в копейках.
  *
  * ПРОЦЕНТНЫЙ КОНТРАКТ (осознанное решение, не баг):
@@ -529,36 +557,80 @@ export function basisPointsFromPercent(percent: number): number {
  * потребители каждого семантического домена рассчитаны на свою функцию.
  *
  * Принимает процент от 0 до 100, исключая операции `* 0.01` с float-дрейфом IEEE-754.
+ * Для `bigint` и целых безопасных `number` считает через `BigInt` и проверяет результат
+ * через `assertIntegerKopecks` (`RangeError` при выходе за пределы `Number.isSafeInteger`).
  */
 export function calculatePercentDiscountKopecks(
 	amountKopecks: number | bigint,
 	percent: number,
 ): number {
-	const amt = typeof amountKopecks === "bigint" ? Number(amountKopecks) : amountKopecks;
-	if (!Number.isFinite(amt) || amt <= 0 || !Number.isFinite(percent) || percent <= 0) {
+	if (!Number.isFinite(percent) || percent <= 0) {
 		return 0;
 	}
+	if (typeof amountKopecks === "bigint") {
+		const discount = calculatePercentDiscountKopecksBigInt(amountKopecks, percent);
+		assertIntegerKopecks(discount);
+		return Number(discount);
+	}
+	if (!Number.isFinite(amountKopecks) || amountKopecks <= 0) {
+		return 0;
+	}
+	if (Number.isSafeInteger(amountKopecks)) {
+		const discount = calculatePercentDiscountKopecksBigInt(BigInt(amountKopecks), percent);
+		assertIntegerKopecks(discount);
+		return Number(discount);
+	}
+	if (Number.isInteger(amountKopecks)) {
+		throw new RangeError(
+			`Сумма ${amountKopecks} копеек выходит за пределы безопасного диапазона целых чисел (Number.isSafeInteger).`,
+		);
+	}
 	const safePercent = Math.min(100, Math.max(0, percent));
-	const basisPoints = Math.round(safePercent * 100);
-	return Math.round((amt * basisPoints) / 10_000);
+	const basisPoints = basisPointsFromPercent(safePercent);
+	return Math.round((amountKopecks * basisPoints) / 10_000);
+}
+
+function toExactBigIntIfInteger(value: number | bigint): bigint | null {
+	if (typeof value === "bigint") return value;
+	if (typeof value === "number" && Number.isSafeInteger(value)) return BigInt(value);
+	return null;
 }
 
 /**
  * Вычисляет процент скидки в виде форматированной строки (например, "15.00" или "0.00")
  * по валовой сумме и размеру скидки в копейках, предотвращая потерю точности IEEE-754 float.
+ * Для `bigint` и целых безопасных `number` выполняется строго в `BigInt` (без `Number(bigint)`).
  */
 export function formatDiscountPercent(
 	grossKopecks: number | bigint,
 	discountKopecks: number | bigint,
 ): string {
+	if (
+		(typeof grossKopecks === "number" && (!Number.isFinite(grossKopecks) || grossKopecks <= 0)) ||
+		(typeof discountKopecks === "number" && (!Number.isFinite(discountKopecks) || discountKopecks <= 0))
+	) {
+		return "0.00";
+	}
+	const grossBig = toExactBigIntIfInteger(grossKopecks);
+	const discBig = toExactBigIntIfInteger(discountKopecks);
+	if (grossBig !== null && discBig !== null) {
+		if (grossBig <= 0n || discBig <= 0n) {
+			return "0.00";
+		}
+		const safeDisc = discBig > grossBig ? grossBig : discBig;
+		const bp = (safeDisc * 10_000n + grossBig / 2n) / grossBig;
+		const clampedBp = bp > 10_000n ? 10_000n : bp;
+		const whole = Number(clampedBp / 100n);
+		const fraction = Number(clampedBp % 100n);
+		return `${whole}.${fraction.toString().padStart(2, "0")}`;
+	}
 	const gross = typeof grossKopecks === "bigint" ? Number(grossKopecks) : grossKopecks;
 	const disc = typeof discountKopecks === "bigint" ? Number(discountKopecks) : discountKopecks;
 	if (!Number.isFinite(gross) || gross <= 0 || !Number.isFinite(disc) || disc <= 0) {
 		return "0.00";
 	}
-	const safeGross = Math.max(0, gross);
-	const safeDisc = Math.min(safeGross, Math.max(0, disc));
-	const bp = Math.round((safeDisc * 10_000) / safeGross);
+	const safeDisc = Math.min(gross, disc);
+	const bp = Math.round((safeDisc * 10_000) / gross);
 	const clampedBp = Math.min(10_000, Math.max(0, bp));
 	const whole = Math.floor(clampedBp / 100);
 	const fraction = clampedBp % 100;
@@ -867,7 +939,7 @@ export function assertWholeKopecks(value: unknown): asserts value is Kopecks | b
 		);
 	}
 	if (!Number.isSafeInteger(value)) {
-		throw new Error(`Сумма ${value} копеек выходит за пределы точного целого`);
+		throw new RangeError(`Сумма ${value} копеек выходит за пределы точного целого`);
 	}
 }
 

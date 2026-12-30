@@ -41,8 +41,11 @@ describe("Wave 8: packages/shared zero fake requisites, SNILS, addresses & phant
 		assert.notEqual(parsed.clinicKpp, "770101001");
 	});
 
-	it("clinicProfileOnboardingSchema defaults phone to empty string (no +7 999 000-00-00)", () => {
-		const parsed = clinicProfileOnboardingSchema.parse({});
+	it("clinicProfileOnboardingSchema requires non-empty clinicName and defaults phone to empty string", () => {
+		assert.equal(clinicProfileOnboardingSchema.safeParse({}).success, false);
+		assert.equal(clinicProfileOnboardingSchema.safeParse({ clinicName: "   " }).success, false);
+		const parsed = clinicProfileOnboardingSchema.parse({ clinicName: "  Клиника Тест  " });
+		assert.equal(parsed.clinicName, "Клиника Тест");
 		assert.equal(parsed.phone, "");
 		assert.notEqual(parsed.phone, "+7 (999) 000-00-00");
 	});

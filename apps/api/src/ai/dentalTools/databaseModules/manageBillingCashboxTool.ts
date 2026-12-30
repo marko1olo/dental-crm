@@ -11,7 +11,7 @@
  * - Payment, refund, shift close, and expense recording are HARD_LOCK actions (2-phase confirm).
  */
 
-import { basisPointsFromPercent, kopecksToRubles } from "@dental/shared";
+import { calculatePercentDiscountKopecksBigInt, kopecksToRubles } from "@dental/shared";
 import { and, asc, desc, eq, inArray, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { requireSafeKopecksNumber } from "../../../core/safeJson.js";
@@ -176,27 +176,6 @@ export const manageBillingCashboxSchema = z.discriminatedUnion("action", [
 ]);
 
 export type ManageBillingCashboxInput = z.infer<typeof manageBillingCashboxSchema>;
-
-function calculatePercentDiscountKopecksBigInt(
-	amountKopecks: bigint,
-	percent: number,
-): bigint {
-	if (amountKopecks <= 0n || !Number.isFinite(percent) || percent <= 0) {
-		return 0n;
-	}
-	const safePercent = Math.min(100, percent);
-	if (safePercent >= 100) {
-		return amountKopecks;
-	}
-	const basisPoints = BigInt(basisPointsFromPercent(safePercent));
-	if (basisPoints <= 0n) {
-		return 0n;
-	}
-	if (basisPoints >= 10_000n) {
-		return amountKopecks;
-	}
-	return (amountKopecks * basisPoints + 5_000n) / 10_000n;
-}
 
 export async function handleManageBillingCashbox(
 	args: ManageBillingCashboxInput,
