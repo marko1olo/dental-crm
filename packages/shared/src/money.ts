@@ -640,6 +640,7 @@ export function formatDiscountPercent(
 /**
  * Вычисляет процентную долю или маржинальность по суммам в копейках
  * с округлением до заданного числа знаков после запятой (по умолчанию 1).
+ * Для `bigint` и безопасных целых `number` расчёт идёт строго в `BigInt` без потери точности IEEE-754.
  * Если знаменатель <= 0 или входные значения некорректны, возвращает 0.
  * Поддерживает отрицательные числители (например, отрицательную маржу).
  */
@@ -648,14 +649,39 @@ export function calculateKopecksSharePercent(
 	totalKopecks: number | bigint,
 	decimals = 1,
 ): number {
-	const numerator = typeof partKopecks === "bigint" ? Number(partKopecks) : partKopecks;
-	const denominator = typeof totalKopecks === "bigint" ? Number(totalKopecks) : totalKopecks;
-	if (!Number.isFinite(numerator) || !Number.isFinite(denominator) || denominator <= 0) {
+	if (
+		(typeof partKopecks === "number" && !Number.isFinite(partKopecks)) ||
+		(typeof totalKopecks === "number" && !Number.isFinite(totalKopecks))
+	) {
 		return 0;
 	}
 	const safeDecimals =
 		Number.isInteger(decimals) && decimals >= 0 && decimals <= 4 ? decimals : 1;
 	const scale = 10 ** safeDecimals;
+	const partBig = toExactBigIntIfInteger(partKopecks);
+	const totalBig = toExactBigIntIfInteger(totalKopecks);
+	if (partBig !== null && totalBig !== null) {
+		if (totalBig <= 0n || partBig === 0n) {
+			return 0;
+		}
+		const negative = partBig < 0n;
+		const absPart = negative ? -partBig : partBig;
+		const basisMultiplier = 10n ** BigInt(safeDecimals + 2);
+		const scaledNumerator = absPart * basisMultiplier;
+		const quotient = scaledNumerator / totalBig;
+		const remainder = scaledNumerator % totalBig;
+		const rounded = remainder * 2n >= totalBig ? quotient + 1n : quotient;
+		if (rounded === 0n) {
+			return 0;
+		}
+		const signedUnits = negative ? -Number(rounded) : Number(rounded);
+		return signedUnits / scale;
+	}
+	const numerator = typeof partKopecks === "bigint" ? Number(partKopecks) : partKopecks;
+	const denominator = typeof totalKopecks === "bigint" ? Number(totalKopecks) : totalKopecks;
+	if (!Number.isFinite(numerator) || !Number.isFinite(denominator) || denominator <= 0) {
+		return 0;
+	}
 	const basisMultiplier = 10 ** (safeDecimals + 2);
 	const sign = numerator < 0 ? -1 : 1;
 	const scaledUnits =

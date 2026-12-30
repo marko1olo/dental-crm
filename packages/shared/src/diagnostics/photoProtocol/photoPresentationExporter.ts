@@ -22,7 +22,7 @@ import {
 	calculateOrthodonticProtocolCompleteness,
 } from "./shotAngleClassifier.js";
 import { buildOrthodonticComparisonSeries } from "./beforeAfterComparator.js";
-import { escapeHtml } from "../../utils/strings.js";
+import { escapeHtml, sanitizePrintImageUrl } from "../../utils/strings.js";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 1. REPORT BUILDER & HTML ESCAPING
@@ -80,8 +80,12 @@ export function renderOrthodonticPresentationHtml(
 		const rowsHtml = series.pairs
 			.filter((p) => p.beforePhoto?.imageUrl || p.afterPhoto?.imageUrl)
 			.map((p) => {
-				const beforeSrc = p.beforePhoto?.imageUrl || "";
-				const afterSrc = p.afterPhoto?.imageUrl || "";
+				const safeBeforeSrc = p.beforePhoto?.imageUrl
+					? sanitizePrintImageUrl(p.beforePhoto.imageUrl)
+					: null;
+				const safeAfterSrc = p.afterPhoto?.imageUrl
+					? sanitizePrintImageUrl(p.afterPhoto.imageUrl)
+					: null;
 
 				return `
 					<div class="comp-card">
@@ -90,16 +94,16 @@ export function renderOrthodonticPresentationHtml(
 							<div class="comp-photo-box">
 								<div class="comp-badge comp-badge-before">${escapeHtml(compBeforeMeta.shortLabelRu)}</div>
 								${
-									beforeSrc
-										? `<img src="${beforeSrc}" alt="До: ${escapeHtml(p.angleDefinition.titleRu)}" class="comp-img" />`
+									safeBeforeSrc
+										? `<img src="${escapeHtml(safeBeforeSrc)}" alt="До: ${escapeHtml(p.angleDefinition.titleRu)}" class="comp-img" />`
 										: `<div class="comp-empty">Нет снимка</div>`
 								}
 							</div>
 							<div class="comp-photo-box">
 								<div class="comp-badge comp-badge-after">${escapeHtml(compAfterMeta.shortLabelRu)}</div>
 								${
-									afterSrc
-										? `<img src="${afterSrc}" alt="После: ${escapeHtml(p.angleDefinition.titleRu)}" class="comp-img" />`
+									safeAfterSrc
+										? `<img src="${escapeHtml(safeAfterSrc)}" alt="После: ${escapeHtml(p.angleDefinition.titleRu)}" class="comp-img" />`
 										: `<div class="comp-empty">Нет снимка</div>`
 								}
 							</div>
@@ -121,7 +125,7 @@ export function renderOrthodonticPresentationHtml(
 
 	const gridSlotsHtml = ORTHODONTIC_8_ANGLES.map((angle) => {
 		const slot = session.slots[angle.id];
-		const imgUrl = slot?.imageUrl;
+		const safeImgUrl = slot?.imageUrl ? sanitizePrintImageUrl(slot.imageUrl) : null;
 
 		return `
 			<div class="photo-card">
@@ -131,8 +135,8 @@ export function renderOrthodonticPresentationHtml(
 				</div>
 				<div class="photo-viewport">
 					${
-						imgUrl
-							? `<img src="${imgUrl}" alt="${escapeHtml(angle.titleRu)}" class="photo-img" style="transform: rotate(${slot.rotationDegrees || 0}deg) scale(${slot.zoom || 1}) ${slot.flipHorizontal ? "scaleX(-1)" : ""} ${slot.flipVertical ? "scaleY(-1)" : ""}; filter: brightness(${(slot.brightness || 0) + 100}%) contrast(${(slot.contrast || 0) + 100}%);" />`
+						safeImgUrl && slot
+							? `<img src="${escapeHtml(safeImgUrl)}" alt="${escapeHtml(angle.titleRu)}" class="photo-img" style="transform: rotate(${slot.rotationDegrees || 0}deg) scale(${slot.zoom || 1}) ${slot.flipHorizontal ? "scaleX(-1)" : ""} ${slot.flipVertical ? "scaleY(-1)" : ""}; filter: brightness(${(slot.brightness || 0) + 100}%) contrast(${(slot.contrast || 0) + 100}%);" />`
 							: `<div class="photo-placeholder">
 									<svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="${angle.svgPath}"></path></svg>
 									<span class="placeholder-text">${escapeHtml(angle.shortLabelRu)}</span>
@@ -148,6 +152,7 @@ export function renderOrthodonticPresentationHtml(
 		`;
 	}).join("\n");
 
+	const safeClinicName = session.clinicName.trim();
 	return `<!DOCTYPE html>
 <html lang="ru">
 <head>
@@ -398,7 +403,7 @@ export function renderOrthodonticPresentationHtml(
 	<div class="container">
 		<header class="header-banner">
 			<div>
-				<div class="clinic-title">${escapeHtml(session.clinicName)}</div>
+				${safeClinicName ? `<div class="clinic-title">${escapeHtml(safeClinicName)}</div>` : ""}
 				<div class="doc-title">Ортодонтический диагностический фотопротокол (8 ракурсов)</div>
 			</div>
 			<div>

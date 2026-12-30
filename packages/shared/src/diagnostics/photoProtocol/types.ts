@@ -112,7 +112,7 @@ export const orthodonticPhotoSessionSchema = z.object({
 	patientId: z.string().min(1),
 	patientName: z.string().min(1),
 	doctorName: z.string().min(1),
-	clinicName: z.string().min(1),
+	clinicName: z.string(),
 	stage: orthodonticSessionStageSchema,
 	sessionDate: z.string(),
 	treatmentPlanId: z.string().optional(),

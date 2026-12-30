@@ -73,7 +73,7 @@ function createEmptyPhotoSlot(angleId: OrthodonticAngleId): OrthodonticPhotoSlot
 		patientId: params.patientId,
 		patientName: params.patientName,
 		doctorName: params.doctorName,
-		clinicName: params.clinicName || "ООО «Денте Стоматология»",
+		clinicName: params.clinicName?.trim() || "",
 		stage: params.stage || "pre_treatment",
 		sessionDate: params.sessionDate || nowIso,
 		treatmentPlanId: params.treatmentPlanId,

@@ -216,7 +216,7 @@ describe("ROT-034 Wave 2B — Settings, Documents, Pricelist, Schedule & Imaging
 				patientId: "pat-1",
 			}),
 		);
-		assert.ok(tplHtml.includes("Шаблон и поля подстановки"));
+		assert.ok(tplHtml.includes("Реквизиты и текст бланка"));
 	});
 
 	it("renders ServiceBomEditorSection without 804n or 1-click jargon", () => {
@@ -284,7 +284,7 @@ describe("ROT-034 Wave 2B — Settings, Documents, Pricelist, Schedule & Imaging
 				onRunInitialClinicSetup: () => {},
 			}),
 		);
-		assert.ok(html.includes("Первичная инициализация учётной записи клиники"));
+		assert.ok(html.includes("Первый вход и пароль администратора"));
 		assert.ok(html.includes("clinic-launch-toggle-setup-init-btn"));
 	});
 
