@@ -6,7 +6,6 @@
 import { useState, useMemo, useEffect } from "react";
 import { money } from "../../AppHelpers";
 import { useOptionalAppLogicContext } from "../../contexts/AppLogicContext";
-import { extractCatalogItems, useCatalogQuery } from "../../lib/query/index";
 import { countLabel } from "../../lib/russianPlural";
 import { showToast } from "../GlobalToast";
 import { loadStoredTeethData } from "../odontogram/odontogramStorage";
@@ -80,16 +79,15 @@ export function useDiagnosisPackage(
 	explicitDemoMode?: boolean | undefined,
 ) {
 	const appLogic = useOptionalAppLogicContext() as AppLogicDashboardWithCatalog | null;
-	const clinicalBundlesQuery = useCatalogQuery("clinical-bundles", {
-		enabled: typeof window !== "undefined",
-	});
+	// Live clinic price catalog ONLY — static clinical-bundles templates carry no clinic pricing,
+	// so Day-1 empty pricelists must keep requiresManualPricing: true instead of falling back to templates.
 	const effectiveCatalog = useMemo(() => {
 		if (Array.isArray(catalog) && catalog.length > 0) return catalog;
 		if (Array.isArray(appLogic?.dashboard?.serviceCatalog) && appLogic.dashboard.serviceCatalog.length > 0) {
 			return appLogic.dashboard.serviceCatalog;
 		}
-		return extractCatalogItems<DiagnosisPackageCatalogItem>(clinicalBundlesQuery.data);
-	}, [catalog, appLogic?.dashboard?.serviceCatalog, clinicalBundlesQuery.data]);
+		return [];
+	}, [catalog, appLogic?.dashboard?.serviceCatalog]);
 	const toothNumber = selectedTooth ? Number(selectedTooth) : null;
 
 	const detectedToothState = useMemo(() => {

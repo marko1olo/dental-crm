@@ -16,6 +16,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
 	CANONICAL_DIAGNOSIS_BUNDLES,
 	CARIES_DIAGNOSIS_BUNDLE,
@@ -36,6 +37,7 @@ import { ChairsideDiagnosisPackageCard } from "../ChairsideDiagnosisPackageCard"
 import { resolveClinicalServiceBundlesAgainstCatalog } from "../clinicalServiceBundles";
 import { buildBundlePayload } from "../completedServices/completedServicesPayloadEngine";
 import { QuickServiceBundlesSection } from "../completedServices/QuickServiceBundlesSection";
+import { useDiagnosisPackage } from "../useDiagnosisPackage";
 import { EmkServicesSection } from "../emk/EmkServicesSection";
 
 // Cartoon emoji detector per Mandate 8d
@@ -343,5 +345,89 @@ describe("Canonical Clinical Treatment Packages & Tooth Billing Integration", ()
 		assert.equal(emkDay1Html.includes("7 500"), false);
 		assert.ok(emkDay1Html.includes('data-testid="clinical-bundle-btn-caries"'));
 		assert.ok(emkDay1Html.includes(">—<"));
+	});
+
+	it("useDiagnosisPackage separates static clinical-bundles cache from live serviceCatalog on Day-1", () => {
+		const qc = new QueryClient({
+			defaultOptions: { queries: { retry: false, staleTime: Infinity } },
+		});
+		// Seed React Query cache with static clinical-bundles payload carrying fake template prices
+		qc.setQueryData(["catalogs", "clinical-bundles"], {
+			ok: true,
+			catalogKind: "clinical-bundles",
+			count: 1,
+			etag: '"dente-clinical-bundles-test"',
+			items: [
+				{
+					id: "tpl-caries",
+					code: "A16.07.002",
+					code804n: "A16.07.002",
+					title: "Статический шаблон (не живой прайс)",
+					basePriceRub: 99999,
+					priceKopecks: 9999900,
+					active: true,
+				},
+			],
+		});
+
+		let day1HookResult: ReturnType<typeof useDiagnosisPackage> | null = null;
+		const Probe = () => {
+			day1HookResult = useDiagnosisPackage("16", null, null, [], undefined, undefined, false);
+			return null;
+		};
+		renderToStaticMarkup(
+			React.createElement(
+				QueryClientProvider,
+				{ client: qc },
+				React.createElement(
+					AppLogicProvider,
+					{ value: { dashboard: { serviceCatalog: [] } } },
+					React.createElement(Probe),
+				),
+			),
+		);
+		assert.ok(day1HookResult, "useDiagnosisPackage must execute");
+		assert.equal(day1HookResult.customized.totalKopecks, 0, "Static template cache must never leak prices into Day-1 catalog");
+		assert.ok(
+			day1HookResult.customized.items.every((it) => it.requiresManualPricing === true && it.fromCatalog === false),
+			"Every Day-1 item must stay requiresManualPricing: true",
+		);
+
+		let liveHookResult: ReturnType<typeof useDiagnosisPackage> | null = null;
+		const LiveProbe = () => {
+			liveHookResult = useDiagnosisPackage("16", null, null, [], undefined, undefined, false);
+			return null;
+		};
+		renderToStaticMarkup(
+			React.createElement(
+				QueryClientProvider,
+				{ client: qc },
+				React.createElement(
+					AppLogicProvider,
+					{
+						value: {
+							dashboard: {
+								serviceCatalog: [
+									{
+										id: "live-b01",
+										code: "B01.003.004.005",
+										title: "Анестезия клиники",
+										basePriceRub: 1200,
+										active: true,
+									},
+								],
+							},
+						},
+					},
+					React.createElement(LiveProbe),
+				),
+			),
+		);
+		assert.ok(liveHookResult);
+		assert.equal(liveHookResult.customized.totalRub, 1200, "Live dashboard.serviceCatalog must still price matching service");
+		const matchedAnes = liveHookResult.customized.items.find((it) => it.code804n === "B01.003.004.005");
+		assert.equal(matchedAnes?.fromCatalog, true);
+		assert.equal(matchedAnes?.requiresManualPricing, false);
+		qc.clear();
 	});
 });

@@ -19,6 +19,10 @@ export interface TxLocalRlsRoleOptions {
 	readonly insertTables?: readonly string[] | undefined;
 	/** Tables granted `UPDATE` so PG18 evaluates `FORCE RLS USING/WITH CHECK` instead of failing on table ACL `42501`. */
 	readonly updateTables?: readonly string[] | undefined;
+	/** Grants `SELECT, INSERT` on `sync_change_log` (and sequence usage) so `dente_sync_record_change()` triggers succeed under `NOSUPERUSER NOBYPASSRLS`. */
+	readonly grantSyncLog?: boolean | undefined;
+	/** Grants `USAGE, SELECT` on all sequences in `public` so serial/identity columns & sync triggers execute under `NOSUPERUSER NOBYPASSRLS`. */
+	readonly grantSequences?: boolean | undefined;
 }
 
 function assertSafeIdentifiers(tables: readonly string[], optionName: string): void {
@@ -82,9 +86,28 @@ export async function withTxLocalRlsTesterRole<T>(
 				);
 				await tx.execute(sql`GRANT UPDATE ON TABLE ${list} TO ${roleIdent}`);
 			}
+			if (options.grantSyncLog) {
+				await tx.execute(sql`GRANT SELECT, INSERT ON TABLE ${sql.identifier("sync_change_log")} TO ${roleIdent}`);
+			}
+			if (options.grantSyncLog || options.grantSequences) {
+				await tx.execute(sql`GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO ${roleIdent}`);
+			}
 			await tx.execute(sql`SELECT set_config('app.current_tenant', ${options.tenantId}, true)`);
 			await tx.execute(sql`SELECT set_config('app.superuser_bypass', 'off', true)`);
 			await tx.execute(sql`SET LOCAL ROLE ${roleIdent}`);
+			const roleCheck = await tx.execute(
+				sql`SELECT rolsuper, rolbypassrls FROM pg_roles WHERE rolname = current_user`,
+			);
+			const roleRow = roleCheck.rows[0];
+			const isSuper =
+				typeof roleRow === "object" && roleRow !== null ? Reflect.get(roleRow, "rolsuper") : undefined;
+			const isBypass =
+				typeof roleRow === "object" && roleRow !== null ? Reflect.get(roleRow, "rolbypassrls") : undefined;
+			if (isSuper !== false || isBypass !== false) {
+				throw new Error(
+					`withTxLocalRlsTesterRole: unsafe role flags rolsuper=${String(isSuper)} rolbypassrls=${String(isBypass)}`,
+				);
+			}
 			const value = await fn(tx);
 			throw new RollbackSentinel(value);
 		});

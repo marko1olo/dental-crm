@@ -293,11 +293,32 @@ describe("Batch 39: Dark slate hex sweep (#1e293b/#0f172a/#334155) & 7-theme WCA
 		assert.equal(bookingThemes.includes("rgba(15, 23, 42"), false, "Legacy rgba(15,23,42) glass-panel left in bookingThemes");
 		assert.equal(bookingThemes.includes("rgba(51, 65, 85"), false, "Legacy rgba(51,65,85) glass-border left in bookingThemes");
 		const bookingDarkBody = extractRuleBody(bookingThemes, "[data-theme=\"dark\"] .dente-booking-widget");
-		assert.match(bookingDarkBody, /--dbw-primary\s*:\s*var\(\s*--primary-text\s*\)/);
+		assert.match(bookingDarkBody, /--dbw-primary\s*:\s*var\(\s*--primary\s*\)/);
+		assert.match(bookingDarkBody, /--dbw-primary-text\s*:\s*var\(\s*--primary-text\s*\)/);
 		assert.match(bookingDarkBody, /--dbw-surface\s*:\s*var\(\s*--paper-soft\s*\)/);
 		assert.match(bookingDarkBody, /--dbw-border\s*:\s*var\(\s*--line\s*\)/);
 		assert.equal(/--glass-panel\s*:\s*var\(\s*--glass-panel\s*\)/.test(bookingDarkBody), false, "Cyclic --glass-panel declaration forbidden");
 		assert.equal(/--glass-border\s*:\s*var\(\s*--glass-border\s*\)/.test(bookingDarkBody), false, "Cyclic --glass-border declaration forbidden");
+
+		// Verify BOTH --dbw-primary (solid button fill vs --primary-fg) AND --dbw-primary-text (foreground vs surfaces) >= 4.5:1 across light + 6 dark themes
+		const bookingPairs: ReadonlyArray<readonly [string, string]> = [
+			["--primary-fg", "--primary"],
+			["--primary-text", "--paper"],
+			["--primary-text", "--paper-soft"],
+			["--primary-text", "--paper-strong"],
+			["--primary-text", "--teal-soft"],
+		];
+		const bookingContrastFailures: string[] = [];
+		for (const theme of ALL_CHECKED_THEMES) {
+			bookingContrastFailures.push(
+				...collectWcagFailures(PARSED_TOKENS, theme, bookingPairs, SURFACE_BACKDROPS),
+			);
+		}
+		assert.deepEqual(
+			bookingContrastFailures,
+			[],
+			`Booking --dbw-primary / --dbw-primary-text WCAG AA failures:\n${bookingContrastFailures.join("\n")}`,
+		);
 
 		const regressed = parseTokensCss(`
 			:root[data-theme="emerald"] {

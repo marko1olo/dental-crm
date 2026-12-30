@@ -138,7 +138,7 @@ export function registerAlignerRoutes(app: FastifyInstance, prefix = "/api/ortho
 
 			const resolvedPrice = await resolveOrthoServicePrice({
 				organizationId: orgId,
-				serviceCode: "A16.07.046",
+				serviceCode: "A16.07.047",
 				defaultServiceName: `Ортодонтическая коррекция с применением элайнеров (выдача сета №${fromAligner}–${toAligner})`,
 				fallbackPriceRub: 3000,
 				tx,

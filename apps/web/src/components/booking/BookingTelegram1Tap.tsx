@@ -20,7 +20,7 @@ export const BookingTelegram1Tap: React.FC<BookingTelegram1TapProps> = ({
 					</div>
 					<div className="min-w-0">
 						<div className="text-xs font-bold text-[var(--ink)] flex items-center gap-1.5">
-							<span>Telegram 1-тап запись</span>
+							<span>Быстрая запись через Telegram</span>
 							<span className="text-[10px] bg-[var(--teal-soft)] text-[var(--primary-text)] px-1.5 py-0.5 rounded font-semibold">
 								Без ввода
 							</span>

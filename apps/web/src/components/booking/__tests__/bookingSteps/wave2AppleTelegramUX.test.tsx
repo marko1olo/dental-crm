@@ -62,11 +62,12 @@ describe("Booking Steps: Apple & Telegram Mini-App UX (Mandates 8c, 8e, 8n)", ()
 		assert.ok(html.includes("smirnova.jpg"));
 	});
 
-	it("renders Telegram 1-tap booking card and 'Поделиться номером в Telegram' button", () => {
+	it("renders Telegram quick booking card and 'Поделиться номером в Telegram' button without '1-тап' jargon", () => {
 		const html = renderToStaticMarkup(createElement(PublicOnlineBookingWidget, { embedMode: "telegram" }));
 		assert.ok(html.includes("dbw-tg-1tap-card"));
 		assert.ok(html.includes("Поделиться номером в Telegram"));
-		assert.ok(html.includes("Telegram 1-тап запись"));
+		assert.ok(html.includes("Быстрая запись через Telegram"));
+		assert.equal(html.includes("1-тап"), false);
 	});
 
 	it("renders Electronic Boarding Pass with barcode, QR section, Yandex Maps and WhatsApp links", () => {
