@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
+import { and, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import {
 	ORDER_804N_STATUTORY_REGISTRY,
@@ -19,6 +20,12 @@ import {
 } from "../routes/orthodontics/helpers.js";
 import { authTokenSecret } from "../security/authSecret.js";
 import {
+	CLINIC_TOKEN_HEADER,
+	invalidateStaffSessionCache,
+	STAFF_TOKEN_HEADER,
+} from "../security/identity.js";
+import { issueStaffSession } from "../security/staffSessionService.js";
+import {
 	HYGIENE_STATUTORY_REGISTRY,
 	ORTHOPEDIC_STATUTORY_REGISTRY,
 	matchOrder804nNomenclature,
@@ -32,39 +39,37 @@ import {
 	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "./support/fixtureOrganizations.js";
+import { withTxLocalRlsTesterRole } from "./support/rlsTesterRole.js";
 import { createTenantTestApp } from "./support/tenantTestApp.js";
 
 const NS = "batch43OrthoMax804n";
 const ORG_ID = fixtureUuid(NS, 1);
 const OWNER_ID = fixtureUuid(NS, 2);
-const OWNER_SESSION_ID = fixtureUuid(NS, 3);
 const PATIENT_ID = fixtureUuid(NS, 4);
+const OTHER_ORG_ID = fixtureUuid(NS, 5);
+const OTHER_OWNER_ID = fixtureUuid(NS, 6);
 
 describe("Batch43: MAX copy, Ortho helpers/aligners honesty & Order 804n three-way sync", () => {
 	let app: FastifyInstance;
 	let headers: Record<string, string> = {};
+	let otherHeaders: Record<string, string> = {};
 	let databaseAvailable = true;
+	const savedEnv = {
+		AUTH_TOKEN_SECRET: process.env.AUTH_TOKEN_SECRET,
+		DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS:
+			process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS,
+		DENTE_CLINICAL_ALLOW_UNGUARDED_READS:
+			process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS,
+		DENTE_DEV_ALLOW_HEADER_ORG: process.env.DENTE_DEV_ALLOW_HEADER_ORG,
+		NODE_ENV: process.env.NODE_ENV,
+	};
 
 	before(async () => {
-		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS = "1";
-		process.env.DENTE_DEV_ALLOW_HEADER_ORG = "1";
-		process.env.NODE_ENV = "development";
-
-		const token = signToken(
-			{
-				organizationId: ORG_ID,
-				userId: OWNER_ID,
-				role: "owner",
-				sessionId: OWNER_SESSION_ID,
-			},
-			authTokenSecret(),
-			3600,
-		);
-		headers = {
-			authorization: `Bearer ${token}`,
-			"x-dente-clinic-token": token,
-			"x-dente-staff-token": token,
-		};
+		process.env.NODE_ENV = "test";
+		process.env.DENTE_DEV_ALLOW_HEADER_ORG = "0";
+		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS = "0";
+		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS = "0";
+		process.env.AUTH_TOKEN_SECRET ??= "test-auth-token-secret";
 
 		app = createTenantTestApp();
 		await app.register(idempotencyPlugin);
@@ -72,7 +77,7 @@ describe("Batch43: MAX copy, Ortho helpers/aligners honesty & Order 804n three-w
 		await registerOrthodonticsRoutes(app);
 
 		try {
-			await purgeFixtureOrganizations([ORG_ID]);
+			await purgeFixtureOrganizations([ORG_ID, OTHER_ORG_ID]);
 			await withFixtureTenant(ORG_ID, async () => {
 				await db.insert(organizations).values({
 					id: ORG_ID,
@@ -83,7 +88,6 @@ describe("Batch43: MAX copy, Ortho helpers/aligners honesty & Order 804n three-w
 					organizationId: ORG_ID,
 					fullName: "Владелец Тестовой Клиники",
 					role: "owner",
-					currentSessionId: OWNER_SESSION_ID,
 					isActive: true,
 				});
 				await db.insert(patients).values({
@@ -92,6 +96,45 @@ describe("Batch43: MAX copy, Ortho helpers/aligners honesty & Order 804n three-w
 					fullName: "Пациент Ортодонтии",
 				});
 			});
+			await withFixtureTenant(OTHER_ORG_ID, async () => {
+				await db.insert(organizations).values({
+					id: OTHER_ORG_ID,
+					name: "Соседняя клиника Batch43",
+				});
+				await db.insert(users).values({
+					id: OTHER_OWNER_ID,
+					organizationId: OTHER_ORG_ID,
+					fullName: "Владелец Соседней Клиники",
+					role: "owner",
+					isActive: true,
+				});
+			});
+
+			const secret = authTokenSecret();
+			const sessionA = await issueStaffSession({
+				organizationId: ORG_ID,
+				user: {
+					id: OWNER_ID,
+					fullName: "Владелец Тестовой Клиники",
+					role: "owner",
+				},
+			});
+			const sessionB = await issueStaffSession({
+				organizationId: OTHER_ORG_ID,
+				user: {
+					id: OTHER_OWNER_ID,
+					fullName: "Владелец Соседней Клиники",
+					role: "owner",
+				},
+			});
+			headers = {
+				[CLINIC_TOKEN_HEADER]: signToken({ organizationId: ORG_ID }, secret, 3600),
+				[STAFF_TOKEN_HEADER]: sessionA.staffToken,
+			};
+			otherHeaders = {
+				[CLINIC_TOKEN_HEADER]: signToken({ organizationId: OTHER_ORG_ID }, secret, 3600),
+				[STAFF_TOKEN_HEADER]: sessionB.staffToken,
+			};
 		} catch (err) {
 			if (isDatabaseUnavailable(err)) {
 				databaseAvailable = false;
@@ -102,10 +145,16 @@ describe("Batch43: MAX copy, Ortho helpers/aligners honesty & Order 804n three-w
 	});
 
 	after(async () => {
+		invalidateStaffSessionCache(OWNER_ID, ORG_ID);
+		invalidateStaffSessionCache(OTHER_OWNER_ID, OTHER_ORG_ID);
 		if (databaseAvailable) {
-			await purgeFixtureOrganizations([ORG_ID]);
+			await purgeFixtureOrganizations([ORG_ID, OTHER_ORG_ID]);
 		}
 		await app.close();
+		for (const [k, v] of Object.entries(savedEnv)) {
+			if (v === undefined) Reflect.deleteProperty(process.env, k);
+			else process.env[k] = v;
+		}
 	});
 
 	it("1. GET /api/max/status removes duplicate 'MAX' and 'бота' words", async () => {
@@ -285,5 +334,79 @@ describe("Batch43: MAX copy, Ortho helpers/aligners honesty & Order 804n three-w
 		assert.equal(allDemoItems.find((i) => i.seq === 22)?.serviceCode, "A06.07.006");
 		assert.equal(allDemoItems.find((i) => i.seq === 27)?.serviceCode, "A11.07.012");
 		assert.equal(allDemoItems.find((i) => i.seq === 34)?.serviceCode, "A11.07.012");
+	});
+
+	it("5. FORCE RLS & spoofed x-organization-id header cannot read or mutate another tenant's ortho patient", async () => {
+		assert.ok(databaseAvailable, "Database is unavailable");
+
+		const unauthMax = await app.inject({
+			method: "GET",
+			url: "/api/max/status",
+			headers: { "x-organization-id": ORG_ID, organizationid: ORG_ID },
+		});
+		assert.equal(unauthMax.statusCode, 401, unauthMax.body);
+
+		const unauthIssue = await app.inject({
+			method: "POST",
+			url: `/api/orthodontics/${PATIENT_ID}/aligners/issue-set`,
+			headers: {
+				"x-organization-id": ORG_ID,
+				organizationid: ORG_ID,
+				"idempotency-key": generateUuidV7(),
+			},
+			payload: { alignerCount: 9, wearDaysPerAligner: 7 },
+		});
+		assert.equal(unauthIssue.statusCode, 401, unauthIssue.body);
+
+		const [beforeRow] = await withTxLocalRlsTesterRole(
+			{ tenantId: ORG_ID, selectTables: ["patients"] },
+			async (tx) =>
+				tx
+					.select({ administrativeProfile: patients.administrativeProfile })
+					.from(patients)
+					.where(and(eq(patients.organizationId, ORG_ID), eq(patients.id, PATIENT_ID))),
+		);
+
+		const spoofHeaders = {
+			...otherHeaders,
+			"x-organization-id": ORG_ID,
+			organizationid: ORG_ID,
+		};
+
+		const spoofProgress = await app.inject({
+			method: "GET",
+			url: `/api/orthodontics/${PATIENT_ID}/progress`,
+			headers: spoofHeaders,
+		});
+		assert.equal(spoofProgress.statusCode, 404, spoofProgress.body);
+
+		const spoofIssue = await app.inject({
+			method: "POST",
+			url: `/api/orthodontics/${PATIENT_ID}/aligners/issue-set`,
+			headers: { ...spoofHeaders, "idempotency-key": generateUuidV7() },
+			payload: { alignerCount: 9, wearDaysPerAligner: 7 },
+		});
+		assert.equal(spoofIssue.statusCode, 404, spoofIssue.body);
+
+		await withTxLocalRlsTesterRole(
+			{ tenantId: OTHER_ORG_ID, selectTables: ["patients"] },
+			async (tx) => {
+				const leaked = await tx
+					.select({ id: patients.id })
+					.from(patients)
+					.where(eq(patients.organizationId, ORG_ID));
+				assert.equal(leaked.length, 0);
+			},
+		);
+
+		const [afterRow] = await withTxLocalRlsTesterRole(
+			{ tenantId: ORG_ID, selectTables: ["patients"] },
+			async (tx) =>
+				tx
+					.select({ administrativeProfile: patients.administrativeProfile })
+					.from(patients)
+					.where(and(eq(patients.organizationId, ORG_ID), eq(patients.id, PATIENT_ID))),
+		);
+		assert.deepEqual(afterRow?.administrativeProfile, beforeRow?.administrativeProfile);
 	});
 });

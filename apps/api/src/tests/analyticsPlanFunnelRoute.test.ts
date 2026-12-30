@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { db } from "../db/client.js";
 import {
@@ -25,6 +25,7 @@ import {
 	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "./support/fixtureOrganizations.js";
+import { withTxLocalRlsTesterRole } from "./support/rlsTesterRole.js";
 import { createTenantTestApp } from "./support/tenantTestApp.js";
 
 /**
@@ -86,20 +87,8 @@ const OTHER_PATIENT_ID = fixtureUuid(NAMESPACE, 4);
 const OWNER_ID = fixtureUuid(NAMESPACE, 5);
 const OTHER_OWNER_ID = fixtureUuid(NAMESPACE, 6);
 
-let ORG_HEADERS: Record<string, string> = {
-	[CLINIC_TOKEN_HEADER]: signToken(
-		{ organizationId: ORG_ID },
-		authTokenSecret(),
-		3600,
-	),
-};
-let OTHER_ORG_HEADERS: Record<string, string> = {
-	[CLINIC_TOKEN_HEADER]: signToken(
-		{ organizationId: OTHER_ORG_ID },
-		authTokenSecret(),
-		3600,
-	),
-};
+let ORG_HEADERS: Record<string, string> = {};
+let OTHER_ORG_HEADERS: Record<string, string> = {};
 
 /**
  * Планы, посеянные текущей датой. Ключи — значения `treatment_plan_status`
@@ -202,7 +191,11 @@ async function countPlansInDatabase(organizationId: string): Promise<number> {
 describe("воронка планов лечения на экране аналитики считает планы, а не приёмы", () => {
 	let app: FastifyInstance;
 	const savedEnv = {
-		DENTE_CLINICAL_ALLOW_UNGUARDED_READS: process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS,
+		AUTH_TOKEN_SECRET: process.env.AUTH_TOKEN_SECRET,
+		DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS:
+			process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS,
+		DENTE_CLINICAL_ALLOW_UNGUARDED_READS:
+			process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS,
 		DENTE_DEV_ALLOW_HEADER_ORG: process.env.DENTE_DEV_ALLOW_HEADER_ORG,
 		NODE_ENV: process.env.NODE_ENV,
 	};
@@ -212,9 +205,11 @@ describe("воронка планов лечения на экране анал�
 	);
 
 	before(async () => {
-		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS = "1";
-		process.env.DENTE_DEV_ALLOW_HEADER_ORG = "1";
-		process.env.NODE_ENV = "development";
+		process.env.NODE_ENV = "test";
+		process.env.DENTE_DEV_ALLOW_HEADER_ORG = "0";
+		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS = "0";
+		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS = "0";
+		process.env.AUTH_TOKEN_SECRET ??= "test-auth-token-secret";
 
 		// Те же два хука, что боевой `server.ts` вешает на настоящее приложение:
 		// без них маршрут идёт в базу без `app.current_tenant`, читает НОЛЬ строк и
@@ -326,23 +321,22 @@ describe("воронка планов лечения на экране анал�
 					fullName: "Владелец Соседней Клиники",
 				},
 			});
+			const secret = authTokenSecret();
 			ORG_HEADERS = {
 				[CLINIC_TOKEN_HEADER]: signToken(
 					{ organizationId: ORG_ID },
-					authTokenSecret(),
+					secret,
 					3600,
 				),
 				[STAFF_TOKEN_HEADER]: ownerSession.staffToken,
-				authorization: `Bearer ${ownerSession.staffToken}`,
 			};
 			OTHER_ORG_HEADERS = {
 				[CLINIC_TOKEN_HEADER]: signToken(
 					{ organizationId: OTHER_ORG_ID },
-					authTokenSecret(),
+					secret,
 					3600,
 				),
 				[STAFF_TOKEN_HEADER]: otherOwnerSession.staffToken,
-				authorization: `Bearer ${otherOwnerSession.staffToken}`,
 			};
 	});
 
@@ -352,7 +346,7 @@ describe("воронка планов лечения на экране анал�
 		if (app) await app.close();
 		await purgeFixtureOrganizations([ORG_ID, OTHER_ORG_ID]);
 		for (const [k, v] of Object.entries(savedEnv)) {
-			if (v === undefined) delete process.env[k];
+			if (v === undefined) Reflect.deleteProperty(process.env, k);
 			else process.env[k] = v;
 		}
 	});
@@ -524,6 +518,47 @@ describe("воронка планов лечения на экране анал�
 			totalOf(EXPECTED_LAST_MONTH),
 			`Воронка обязана слушаться переключателя периода: план возрастом ${OLD_PLAN_AGE_DAYS} дней в ` +
 				`«последний месяц» не входит — ${JSON.stringify(lastMonth)}`,
+		);
+	});
+
+	test("FORCE RLS и подмена x-organization-id не раскрывают воронку планов чужой клиники", async () => {
+		const unauthRes = await app.inject({
+			method: "GET",
+			url: "/api/analytics/dashboard",
+			headers: {
+				"x-organization-id": ORG_ID,
+				organizationid: ORG_ID,
+			},
+		});
+		assert.equal(unauthRes.statusCode, 401, unauthRes.body);
+
+		const spoofFunnel = await funnelOf({
+			...OTHER_ORG_HEADERS,
+			"x-organization-id": ORG_ID,
+			organizationid: ORG_ID,
+		});
+		assert.deepEqual(spoofFunnel, []);
+
+		await withTxLocalRlsTesterRole(
+			{ tenantId: OTHER_ORG_ID, selectTables: ["treatment_plans"] },
+			async (tx) => {
+				const leaked = await tx
+					.select({ id: treatmentPlans.id })
+					.from(treatmentPlans)
+					.where(eq(treatmentPlans.organizationId, ORG_ID));
+				assert.equal(leaked.length, 0);
+			},
+		);
+
+		await withTxLocalRlsTesterRole(
+			{ tenantId: ORG_ID, selectTables: ["treatment_plans"] },
+			async (tx) => {
+				const own = await tx
+					.select({ id: treatmentPlans.id })
+					.from(treatmentPlans)
+					.where(eq(treatmentPlans.organizationId, ORG_ID));
+				assert.equal(own.length, totalOf(EXPECTED_ALL_TIME));
+			},
 		);
 	});
 });

@@ -32,6 +32,12 @@ import {
 } from "../../db/schema.js";
 import { registerCommunicationRoutes } from "../../routes/communications.js";
 import { authTokenSecret } from "../../security/authSecret.js";
+import {
+	CLINIC_TOKEN_HEADER,
+	invalidateStaffSessionCache,
+	STAFF_TOKEN_HEADER,
+} from "../../security/identity.js";
+import { issueStaffSession } from "../../security/staffSessionService.js";
 import { MessageTemplateEngine } from "../../services/communications/MessageTemplateEngine.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 import { registerRouteNotFoundHandler } from "../../utils/routeNotFound.js";
@@ -40,6 +46,7 @@ import {
 	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "../support/fixtureOrganizations.js";
+import { withTxLocalRlsTesterRole } from "../support/rlsTesterRole.js";
 import { createTenantTestApp } from "../support/tenantTestApp.js";
 
 const NAMESPACE = "msgTplEngine";
@@ -49,21 +56,32 @@ const DOCTOR_USER_ID = fixtureUuid(NAMESPACE, 3);
 const PATIENT_ID = fixtureUuid(NAMESPACE, 4);
 const CHAIR_ID = fixtureUuid(NAMESPACE, 5);
 const APPOINTMENT_ID = fixtureUuid(NAMESPACE, 6);
+const OTHER_ORGANIZATION_ID = fixtureUuid(NAMESPACE, 7);
+const OTHER_DOCTOR_USER_ID = fixtureUuid(NAMESPACE, 8);
 
 describe("MessageTemplateEngine & 152-FZ Medical Secrecy Perimeter", () => {
 	let app: FastifyInstance;
 	let clinicToken: string;
 	let doctorStaffToken: string;
+	let otherClinicHeaders: Record<string, string>;
 	const savedEnv = {
-		NODE_ENV: process.env.NODE_ENV,
+		AUTH_TOKEN_SECRET: process.env.AUTH_TOKEN_SECRET,
+		DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS:
+			process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS,
+		DENTE_CLINICAL_ALLOW_UNGUARDED_READS:
+			process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS,
 		DENTE_DEV_ALLOW_HEADER_ORG: process.env.DENTE_DEV_ALLOW_HEADER_ORG,
+		NODE_ENV: process.env.NODE_ENV,
 	};
 
 	before(async () => {
 		process.env.NODE_ENV = "test";
-		process.env.DENTE_DEV_ALLOW_HEADER_ORG = "1";
+		process.env.DENTE_DEV_ALLOW_HEADER_ORG = "0";
+		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS = "0";
+		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS = "0";
+		process.env.AUTH_TOKEN_SECRET ??= "test-auth-token-secret";
 
-		await purgeFixtureOrganizations([ORGANIZATION_ID]);
+		await purgeFixtureOrganizations([ORGANIZATION_ID, OTHER_ORGANIZATION_ID]);
 
 		await withFixtureTenant(ORGANIZATION_ID, async () => {
 			await db
@@ -132,17 +150,50 @@ describe("MessageTemplateEngine & 152-FZ Medical Secrecy Perimeter", () => {
 				.onConflictDoNothing();
 		});
 
+		await withFixtureTenant(OTHER_ORGANIZATION_ID, async () => {
+			await db
+				.insert(organizations)
+				.values({
+					id: OTHER_ORGANIZATION_ID,
+					name: "Соседняя клиника шаблонов",
+				})
+				.onConflictDoNothing();
+
+			await db
+				.insert(users)
+				.values({
+					id: OTHER_DOCTOR_USER_ID,
+					organizationId: OTHER_ORGANIZATION_ID,
+					fullName: "Врач Соседней Клиники",
+					role: "doctor",
+					isActive: true,
+				})
+				.onConflictDoNothing();
+		});
+
 		const secret = authTokenSecret();
-		clinicToken = signToken({ organizationId: ORGANIZATION_ID }, secret);
-		doctorStaffToken = signToken(
-			{
-				organizationId: ORGANIZATION_ID,
-				userId: DOCTOR_USER_ID,
+		const sessionA = await issueStaffSession({
+			organizationId: ORGANIZATION_ID,
+			user: {
+				id: DOCTOR_USER_ID,
 				role: "doctor",
 				fullName: "Соколов Дмитрий Андреевич",
 			},
-			secret,
-		);
+		});
+		const sessionB = await issueStaffSession({
+			organizationId: OTHER_ORGANIZATION_ID,
+			user: {
+				id: OTHER_DOCTOR_USER_ID,
+				role: "doctor",
+				fullName: "Врач Соседней Клиники",
+			},
+		});
+		clinicToken = signToken({ organizationId: ORGANIZATION_ID }, secret, 3600);
+		doctorStaffToken = sessionA.staffToken;
+		otherClinicHeaders = {
+			[CLINIC_TOKEN_HEADER]: signToken({ organizationId: OTHER_ORGANIZATION_ID }, secret, 3600),
+			[STAFF_TOKEN_HEADER]: sessionB.staffToken,
+		};
 
 		app = createTenantTestApp();
 		registerRouteNotFoundHandler(app);
@@ -151,10 +202,12 @@ describe("MessageTemplateEngine & 152-FZ Medical Secrecy Perimeter", () => {
 	});
 
 	after(async () => {
+		invalidateStaffSessionCache(DOCTOR_USER_ID, ORGANIZATION_ID);
+		invalidateStaffSessionCache(OTHER_DOCTOR_USER_ID, OTHER_ORGANIZATION_ID);
 		await app?.close();
-		await purgeFixtureOrganizations([ORGANIZATION_ID]);
+		await purgeFixtureOrganizations([ORGANIZATION_ID, OTHER_ORGANIZATION_ID]);
 		for (const [k, v] of Object.entries(savedEnv)) {
-			if (v === undefined) delete process.env[k];
+			if (v === undefined) Reflect.deleteProperty(process.env, k);
 			else process.env[k] = v;
 		}
 	});
@@ -230,7 +283,7 @@ describe("MessageTemplateEngine & 152-FZ Medical Secrecy Perimeter", () => {
 
 		// Длинная кириллица: > 70 знаков
 		const longRuText =
-			"Здравствуйте, уважаемый пациент! Напоминаем о вашем визите в стоматологическую клинику ДЕНТЕ на консультацию завтра в 14:30. Пожалуйста, подтвердите визит по телефону клиники.";
+			"Здравствуйте! Напоминаем о вашем визите в стоматологическую клинику ДЕНТЕ на консультацию завтра в 14:30. Пожалуйста, подтвердите визит по телефону клиники.";
 		const longRes = MessageTemplateEngine.calculateSmsSegments(longRuText);
 		assert.strictEqual(longRes.encoding, "ucs2");
 		assert.ok(longRes.segments >= 2, "Длинное кириллическое SMS должно разбиваться на >= 2 сегментов");
@@ -381,5 +434,80 @@ describe("MessageTemplateEngine & 152-FZ Medical Secrecy Perimeter", () => {
 		assert.strictEqual(okBody.success, true);
 		assert.strictEqual(okBody.result.ok, true);
 		assert.ok(okBody.result.renderedText.includes("Алексеев Алексей Алексеевич"));
+	});
+
+	test("12. FORCE RLS & spoofed x-organization-id cannot leak patient/clinic data through template render", async () => {
+		const unauthRes = await app.inject({
+			method: "POST",
+			url: "/api/communications/templates/render",
+			headers: {
+				"x-organization-id": ORGANIZATION_ID,
+				organizationid: ORGANIZATION_ID,
+			},
+			payload: {
+				templateText: "Здравствуйте, {patient_name}!",
+				channel: "sms",
+				patientId: PATIENT_ID,
+				appointmentId: APPOINTMENT_ID,
+			},
+		});
+		assert.strictEqual(unauthRes.statusCode, 401, unauthRes.body);
+
+		const spoofRes = await app.inject({
+			method: "POST",
+			url: "/api/communications/templates/render",
+			headers: {
+				...otherClinicHeaders,
+				"x-organization-id": ORGANIZATION_ID,
+				organizationid: ORGANIZATION_ID,
+			},
+			payload: {
+				templateText:
+					"Пациент: {patient_name}, врач: {doctor_name}, клиника: {clinic_name}, тел: {clinic_phone}.",
+				channel: "sms",
+				patientId: PATIENT_ID,
+				appointmentId: APPOINTMENT_ID,
+			},
+		});
+		assert.strictEqual(spoofRes.statusCode, 200, spoofRes.body);
+		assert.strictEqual(spoofRes.body.includes("Алексеев Алексей Алексеевич"), false);
+		assert.strictEqual(spoofRes.body.includes("Соколов Дмитрий Андреевич"), false);
+		assert.strictEqual(spoofRes.body.includes("Стоматологический центр ДЕНТЕ"), false);
+		assert.strictEqual(spoofRes.body.includes("+7 (495) 777-88-99"), false);
+
+		await withTxLocalRlsTesterRole(
+			{
+				tenantId: OTHER_ORGANIZATION_ID,
+				selectTables: ["patients", "appointments", "clinics"],
+			},
+			async (tx) => {
+				const leakedPatients = await tx
+					.select({ id: patients.id })
+					.from(patients)
+					.where(eq(patients.organizationId, ORGANIZATION_ID));
+				const leakedAppointments = await tx
+					.select({ id: appointments.id })
+					.from(appointments)
+					.where(eq(appointments.organizationId, ORGANIZATION_ID));
+				const leakedClinics = await tx
+					.select({ id: clinics.id })
+					.from(clinics)
+					.where(eq(clinics.organizationId, ORGANIZATION_ID));
+				assert.strictEqual(leakedPatients.length, 0);
+				assert.strictEqual(leakedAppointments.length, 0);
+				assert.strictEqual(leakedClinics.length, 0);
+			},
+		);
+
+		await withTxLocalRlsTesterRole(
+			{ tenantId: ORGANIZATION_ID, selectTables: ["patients"] },
+			async (tx) => {
+				const own = await tx
+					.select({ id: patients.id })
+					.from(patients)
+					.where(and(eq(patients.organizationId, ORGANIZATION_ID), eq(patients.id, PATIENT_ID)));
+				assert.strictEqual(own.length, 1);
+			},
+		);
 	});
 });

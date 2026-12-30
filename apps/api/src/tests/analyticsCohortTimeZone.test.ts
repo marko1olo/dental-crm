@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
-import { eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { db } from "../db/client.js";
 import { clinics, organizations, patients, payments, users } from "../db/schema.js";
@@ -16,7 +16,12 @@ import { runBiAnalyticsAggregation } from "../scripts/cronAnalyticsWorker.js";
 import { computeBiAnalyticsSnapshots } from "../services/biAnalyticsWorker.js";
 import { currentMonthPeriod } from "../services/reports/managerReports.js";
 import { signToken } from "../utils/cryptoHelper.js";
-import { withFixtureTenant } from "./support/fixtureOrganizations.js";
+import {
+	fixtureUuid,
+	purgeFixtureOrganizations,
+	withFixtureTenant,
+} from "./support/fixtureOrganizations.js";
+import { withTxLocalRlsTesterRole } from "./support/rlsTesterRole.js";
 import { createTenantTestApp } from "./support/tenantTestApp.js";
 
 /**
@@ -53,6 +58,8 @@ const ORG_ID = "dce70000-0000-4000-8000-0000000006a1";
 const CLINIC_ID = "dce70000-0000-4000-8000-0000000006a2";
 const PATIENT_ID = "dce70000-0000-4000-8000-0000000006a3";
 const OWNER_ID = "dce70000-0000-4000-8000-0000000006a4";
+const OTHER_ORG_ID = fixtureUuid("analyticsCohortTimeZone", 1);
+const OTHER_OWNER_ID = fixtureUuid("analyticsCohortTimeZone", 2);
 
 /** Пояс +12: западнее его любой пояс сессии на этом хосте. */
 const FAR_ZONE = "Asia/Kamchatka";
@@ -61,13 +68,8 @@ const UNKNOWN_ZONE = "Europe/Nowhereland";
 /** Пояс, к которому фикстура возвращается: тот же, что у фикстур отчётов. */
 const RESTORED_ZONE = "Europe/Moscow";
 
-let ORG_HEADERS: Record<string, string> = {
-	[CLINIC_TOKEN_HEADER]: signToken(
-		{ organizationId: ORG_ID },
-		authTokenSecret(),
-		3600,
-	),
-};
+let ORG_HEADERS: Record<string, string> = {};
+let OTHER_ORG_HEADERS: Record<string, string> = {};
 const REVENUE_RUB = 12_345;
 
 /** Номер месяца (1..12), который показывает календарь пояса. */
@@ -186,7 +188,11 @@ async function captureSqlTexts(run: () => Promise<void>): Promise<string[]> {
 describe("месяц когорты берётся в поясе клиники", () => {
 	let app: FastifyInstance;
 	const savedEnv = {
-		DENTE_CLINICAL_ALLOW_UNGUARDED_READS: process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS,
+		AUTH_TOKEN_SECRET: process.env.AUTH_TOKEN_SECRET,
+		DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS:
+			process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS,
+		DENTE_CLINICAL_ALLOW_UNGUARDED_READS:
+			process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS,
 		DENTE_DEV_ALLOW_HEADER_ORG: process.env.DENTE_DEV_ALLOW_HEADER_ORG,
 		NODE_ENV: process.env.NODE_ENV,
 	};
@@ -207,9 +213,11 @@ describe("месяц когорты берётся в поясе клиники"
 	const previousMonthKey = monthKeyIn(FAR_ZONE, beforeBoundary);
 
 	before(async () => {
-		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS = "1";
-		process.env.DENTE_DEV_ALLOW_HEADER_ORG = "1";
-		process.env.NODE_ENV = "development";
+		process.env.NODE_ENV = "test";
+		process.env.DENTE_DEV_ALLOW_HEADER_ORG = "0";
+		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS = "0";
+		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS = "0";
+		process.env.AUTH_TOKEN_SECRET ??= "test-auth-token-secret";
 
 		// Те же два хука, что боевой `server.ts` вешает на настоящее приложение:
 		// без них дашборд идёт в базу без `app.current_tenant`, читает НОЛЬ строк и
@@ -220,6 +228,7 @@ describe("месяц когорты берётся в поясе клиники"
 		// Подчистить за упавшим прогоном ДО засева: иначе к своему платежу
 		// добавится вчерашний и сумма когорты перестанет сходиться.
 		await removeFixtureRows();
+		await purgeFixtureOrganizations([OTHER_ORG_ID]);
 			// Сев под тенант-контекстом: `WITH CHECK` тенант-таблиц сверяет
 			// `organization_id` с `app.current_tenant` и дизъюнкта обхода не имеет,
 			// поэтому вставка без контекста отвергается кодом 42501.
@@ -256,6 +265,20 @@ describe("месяц когорты берётся в поясе клиники"
 					createdAt: boundary,
 				});
 			});
+			await withFixtureTenant(OTHER_ORG_ID, async () => {
+				await db
+					.insert(organizations)
+					.values({ id: OTHER_ORG_ID, name: "Соседняя клиника когорт" });
+				await db.insert(users).values({
+					id: OTHER_OWNER_ID,
+					organizationId: OTHER_ORG_ID,
+					email: "other-owner-cohort@dente.local",
+					fullName: "Владелец Соседних Когорт",
+					role: "owner",
+					isActive: true,
+				});
+			});
+			const secret = authTokenSecret();
 			const session = await issueStaffSession({
 				organizationId: ORG_ID,
 				user: {
@@ -264,19 +287,35 @@ describe("месяц когорты берётся в поясе клиники"
 					fullName: "Владелец Когорт",
 				},
 			});
+			const otherSession = await issueStaffSession({
+				organizationId: OTHER_ORG_ID,
+				user: {
+					id: OTHER_OWNER_ID,
+					role: "owner",
+					fullName: "Владелец Соседних Когорт",
+				},
+			});
 			ORG_HEADERS = {
 				[CLINIC_TOKEN_HEADER]: signToken(
 					{ organizationId: ORG_ID },
-					authTokenSecret(),
+					secret,
 					3600,
 				),
 				[STAFF_TOKEN_HEADER]: session.staffToken,
-				authorization: `Bearer ${session.staffToken}`,
+			};
+			OTHER_ORG_HEADERS = {
+				[CLINIC_TOKEN_HEADER]: signToken(
+					{ organizationId: OTHER_ORG_ID },
+					secret,
+					3600,
+				),
+				[STAFF_TOKEN_HEADER]: otherSession.staffToken,
 			};
 	});
 
 	after(async () => {
 		invalidateStaffSessionCache(OWNER_ID, ORG_ID);
+		invalidateStaffSessionCache(OTHER_OWNER_ID, OTHER_ORG_ID);
 		if (app) await app.close();
 		// Пояс фикстуры возвращается обязательно: он ставится в +12, а остальные
 		// тесты считают период по умолчанию в поясе клиники. `UPDATE` без
@@ -288,8 +327,9 @@ describe("месяц когорты берётся в поясе клиники"
 				.where(eq(clinics.id, CLINIC_ID));
 		});
 		await removeFixtureRows();
+		await purgeFixtureOrganizations([OTHER_ORG_ID]);
 		for (const [k, v] of Object.entries(savedEnv)) {
-			if (v === undefined) delete process.env[k];
+			if (v === undefined) Reflect.deleteProperty(process.env, k);
 			else process.env[k] = v;
 		}
 	});
@@ -525,5 +565,59 @@ describe("месяц когорты берётся в поясе клиники"
 					.where(eq(clinics.id, CLINIC_ID));
 			});
 		}
+	});
+
+	test("FORCE RLS и подмена x-organization-id не раскрывают когорты и платежи чужой клиники", async () => {
+		const unauthRes = await app.inject({
+			method: "GET",
+			url: "/api/analytics/dashboard",
+			headers: {
+				"x-organization-id": ORG_ID,
+				organizationid: ORG_ID,
+			},
+		});
+		assert.equal(unauthRes.statusCode, 401, unauthRes.body);
+
+		const spoofRes = await app.inject({
+			method: "GET",
+			url: "/api/analytics/dashboard",
+			headers: {
+				...OTHER_ORG_HEADERS,
+				"x-organization-id": ORG_ID,
+				organizationid: ORG_ID,
+			},
+		});
+		assert.equal(spoofRes.statusCode, 200, spoofRes.body);
+		const spoofBody = JSON.parse(spoofRes.body);
+		assert.deepEqual(spoofBody?.data?.cohortLtvJson ?? [], []);
+		assert.equal(spoofBody?.data?.kpis?.totalRevenueKopecks ?? 0, 0);
+		assert.equal(spoofRes.body.includes(ORG_ID), false);
+
+		await withTxLocalRlsTesterRole(
+			{ tenantId: OTHER_ORG_ID, selectTables: ["patients", "payments"] },
+			async (tx) => {
+				const leakedPatients = await tx
+					.select({ id: patients.id })
+					.from(patients)
+					.where(eq(patients.organizationId, ORG_ID));
+				const leakedPayments = await tx
+					.select({ id: payments.id })
+					.from(payments)
+					.where(eq(payments.organizationId, ORG_ID));
+				assert.equal(leakedPatients.length, 0);
+				assert.equal(leakedPayments.length, 0);
+			},
+		);
+
+		await withTxLocalRlsTesterRole(
+			{ tenantId: ORG_ID, selectTables: ["patients", "payments"] },
+			async (tx) => {
+				const ownPatients = await tx
+					.select({ id: patients.id })
+					.from(patients)
+					.where(and(eq(patients.organizationId, ORG_ID), eq(patients.id, PATIENT_ID)));
+				assert.equal(ownPatients.length, 1);
+			},
+		);
 	});
 });
