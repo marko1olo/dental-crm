@@ -2,26 +2,86 @@ import { isNegativeAllergyStatement } from "../../../utils/somaticNorm";
 import { DEFAULT_SOMATIC_HEALTHY_NORM } from "./somaticDefaults";
 import type { PatientClinicalSafetyProfile, PregnancyTrimester } from "./types";
 
-const KNOWN_ALLERGEN_CLAUSE_RE =
-	/(?:^|[\s,.;:!(])(?:лидокаин\S*|ксилокаин\S*|артикаин\S*|ультракаин\S*|септанест\S*|мепивакаин\S*|скандонест\S*|новокаин\S*|прокаин\S*|анестезин\S*|сульфит\S*|метабисульфит\S*|пенициллин\S*|амоксициллин\S*|амоксиклав\S*|аугментин\S*|латекс\S*|нпвп|нпвс|аспирин\S*|кеторол\S*|ибупрофен\S*|диклофенак\S*|йод\S*|йодоформ\S*|бетадин\S*)(?:$|[\s,.;:!)])/i;
+const KNOWN_ALLERGEN_SOURCE =
+	"(?:лидокаин\\p{L}*|ксилокаин\\p{L}*|артикаин\\p{L}*|ультракаин\\p{L}*|септанест\\p{L}*|мепивакаин\\p{L}*|скандонест\\p{L}*|новокаин\\p{L}*|прокаин\\p{L}*|анестезин\\p{L}*|сульфит\\p{L}*|метабисульфит\\p{L}*|пенициллин\\p{L}*|амоксициллин\\p{L}*|амоксиклав\\p{L}*|аугментин\\p{L}*|латекс\\p{L}*|нпвп|нпвс|аспирин\\p{L}*|кеторол\\p{L}*|ибупрофен\\p{L}*|диклофенак\\p{L}*|йод\\p{L}*|йодоформ\\p{L}*|бетадин\\p{L}*)";
+
+const KNOWN_ALLERGEN_CLAUSE_RE = new RegExp(
+	`(?<![\\p{L}\\p{N}_])${KNOWN_ALLERGEN_SOURCE}(?![\\p{L}\\p{N}_])`,
+	"iu",
+);
+
+const KNOWN_ALLERGEN_STRIP_RE = new RegExp(
+	`(?<![\\p{L}\\p{N}_])(?:на|и|к|аллергия|внимание|препараты?|анестетики?|${KNOWN_ALLERGEN_SOURCE})(?![\\p{L}\\p{N}_])`,
+	"giu",
+);
 
 const ALLERGY_SENTENCE_RE = /(?:аллерги\S*|непереносимост\S*)/i;
 
+const ALLERGY_CLAUSE_TRIGGER_RE =
+	/(?<![\p{L}\p{N}_])(?:аллерги(?:я|и|ю|ей)|аллергическ(?:ая|ий|ое|ие)\s+(?:реакци(?:я|и)|шок)|непереносимост(?:ь|и))(?:\s+(?:на|к)|\s*[:—–-]|(?=\s+[\p{L}]))\s*(.+)$/iu;
+
+const PRE_TRIGGER_NEGATION_RE =
+	/(?<![\p{L}\p{N}_])(?:без|нет|отрицает|отсутствует|отсутствуют|не\s+было|не\s+выявлен\p{L}*|не\s+отмечен\p{L}*)\s*$/iu;
+
+const VALUE_NEGATION_RE =
+	/(?<![\p{L}\p{N}_])(?:отрицает|отсутствует|отсутствуют|не\s+отягощ[её]н\p{L}*|не\s+выявлен\p{L}*|не\s+отмечен\p{L}*|без\s+особенностей|нет)(?![\p{L}\p{N}_])/iu;
+
+const NESTED_ALLERGY_PREFIX_RE =
+	/^(?:(?:аллерги(?:я|и|ю|ей)|аллергическ(?:ая|ий|ое|ие)\s+(?:реакци(?:я|и)|шок)|непереносимост(?:ь|и))(?:\s+(?:на|к)|\s*[:—–-]|(?=\s+[\p{L}]))\s*|(?:на|к|препараты?|анестетики?)\s+)/iu;
+
+const ITEM_SPLIT_RE = /,|(?<![\p{L}\p{N}_])и(?![\p{L}\p{N}_])/iu;
+
+const PACEMAKER_EXS_RE = /(?<![\p{L}\p{N}_])экс(?![\p{L}\p{N}_])/iu;
+const PACEMAKER_NEGATION_RE =
+	/(?<![\p{L}\p{N}_])(?:нет|отрицает|без|не\s+установлен\p{L}*)\s*(?:кардиостимулятор\p{L}*|экс|пейсмейкер\p{L}*)(?![\p{L}\p{N}_])/iu;
+
+function trimPunctuation(value: string): string {
+	return value.replace(/^[.,;:!—–\-\s]+|[.,;:!—–\-\s]+$/g, "").trim();
+}
+
 function isAllergenOnlySegment(segment: string): boolean {
-	const cleaned = segment
-		.replace(/^(?:внимание\s*:\s*)+/i, "")
-		.replace(/^[.,;:!—–\-\s]+|[.,;:!—–\-\s]+$/g, "")
-		.trim();
+	const cleaned = trimPunctuation(segment.replace(/^(?:внимание\s*:\s*)+/i, ""));
 	if (!cleaned) return true;
 	if (ALLERGY_SENTENCE_RE.test(cleaned)) return true;
-	const withoutAllergens = cleaned
-		.replace(
-			/(?:^|[\s,.;:!(])(?:на|и|к|аллергия|внимание|препараты?|анестетики?|лидокаин\S*|ксилокаин\S*|артикаин\S*|ультракаин\S*|септанест\S*|мепивакаин\S*|скандонест\S*|новокаин\S*|прокаин\S*|анестезин\S*|сульфит\S*|метабисульфит\S*|пенициллин\S*|амоксициллин\S*|амоксиклав\S*|аугментин\S*|латекс\S*|нпвп|нпвс|аспирин\S*|кеторол\S*|ибупрофен\S*|диклофенак\S*|йод\S*|йодоформ\S*|бетадин\S*)(?=$|[\s,.;:!)])/gi,
-			" ",
-		)
-		.replace(/^[.,;:!—–\-\s]+|[.,;:!—–\-\s]+$/g, "")
-		.trim();
+	const withoutAllergens = trimPunctuation(cleaned.replace(KNOWN_ALLERGEN_STRIP_RE, " "));
 	return withoutAllergens.length === 0 && KNOWN_ALLERGEN_CLAUSE_RE.test(cleaned);
+}
+
+export function extractCustomAllergyNotes(text?: string | null): string | undefined {
+	if (!text || !text.trim()) return undefined;
+	const sentences = text.split(/[.;!\n]+/);
+	const customItems: string[] = [];
+	const seen = new Set<string>();
+
+	for (const sentence of sentences) {
+		const trimmed = trimPunctuation(sentence.replace(/^(?:внимание\s*:\s*)+/i, ""));
+		if (!trimmed) continue;
+		const match = ALLERGY_CLAUSE_TRIGGER_RE.exec(trimmed);
+		if (!match || match.index === undefined) continue;
+
+		const beforeTrigger = trimmed.slice(0, match.index);
+		if (PRE_TRIGGER_NEGATION_RE.test(beforeTrigger)) continue;
+
+		const rawPayload = trimPunctuation(match[1] ?? "");
+		if (!rawPayload || VALUE_NEGATION_RE.test(rawPayload)) continue;
+
+		for (const rawPart of rawPayload.split(ITEM_SPLIT_RE)) {
+			let part = trimPunctuation(rawPart);
+			while (NESTED_ALLERGY_PREFIX_RE.test(part)) {
+				part = trimPunctuation(part.replace(NESTED_ALLERGY_PREFIX_RE, ""));
+			}
+			if (!part || VALUE_NEGATION_RE.test(part)) continue;
+			if (KNOWN_ALLERGEN_CLAUSE_RE.test(part)) continue;
+
+			const key = part.toLowerCase();
+			if (!seen.has(key)) {
+				seen.add(key);
+				customItems.push(part);
+			}
+		}
+	}
+
+	return customItems.length > 0 ? customItems.join(", ") : undefined;
 }
 
 export function stripAllergyClausesFromChronicText(text?: string | null): string | undefined {
@@ -52,7 +112,7 @@ export function stripAllergyClausesFromChronicText(text?: string | null): string
 export function parseSafetyProfileFromText(text?: string | null | undefined): PatientClinicalSafetyProfile {
 	const raw = (text ?? "").toLowerCase();
 	if (!raw.trim() || isNegativeAllergyStatement(raw)) {
-		return { ...DEFAULT_SOMATIC_HEALTHY_NORM, pregnancyTrimester: "none" };
+		return { ...DEFAULT_SOMATIC_HEALTHY_NORM, customAllergyNotes: undefined, pregnancyTrimester: "none" };
 	}
 
 	let pregnancyTrimester: PregnancyTrimester = "none";
@@ -80,9 +140,9 @@ export function parseSafetyProfileFromText(text?: string | null | undefined): Pa
 		hasPacemakerExs:
 			(raw.includes("кардиостимулятор") ||
 				raw.includes("электрокардиостимулятор") ||
-				/(^|[\s,.;])экс([\s,.;]|$)/i.test(raw) ||
+				PACEMAKER_EXS_RE.test(raw) ||
 				raw.includes("пейсмейкер")) &&
-			!/(?:нет|отрицает|без|не\s+установлен)\s*(?:кардиостимулятор|экс|пейсмейкер)/i.test(raw),
+			!PACEMAKER_NEGATION_RE.test(raw),
 		takesBisphosphonates: raw.includes("бисфосфонат") || raw.includes("акласта") || raw.includes("зомета") || raw.includes("бонвива") || raw.includes("пролиа") || raw.includes("mronj") || raw.includes("бонч"),
 		takesAnticoagulants: raw.includes("варфарин") || raw.includes("ксарелто") || raw.includes("эликвис") || raw.includes("прадакса") || raw.includes("плавикс") || raw.includes("тромбо асс") || raw.includes("антикоагулянт"),
 		pregnancyTrimester,
@@ -102,6 +162,7 @@ export function parseSafetyProfileFromText(text?: string | null | undefined): Pa
 		hasLatexAllergy: raw.includes("латекс"),
 		hasNsaidAllergy: raw.includes("нпвп") || raw.includes("нпвс") || raw.includes("аспирин") || raw.includes("кеторол") || raw.includes("ибупрофен") || raw.includes("диклофенак") || raw.includes("аспириновая астма"),
 		hasIodineAllergy: raw.includes("йод") || raw.includes("йодоформ") || raw.includes("бетадин"),
+		customAllergyNotes: extractCustomAllergyNotes(text),
 		customChronicNotes: stripAllergyClausesFromChronicText(text),
 	};
 }

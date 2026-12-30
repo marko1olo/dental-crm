@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import React from "react";
 import { renderToString } from "react-dom/server";
 import { describe, it } from "node:test";
+import { findButtonTags, hasDisabledAttrOnTag } from "../../../../tests/helpers/htmlButtonAssertions.js";
 import { PublicOnlineBookingWidget } from "../../PublicBookingWidget.js";
 
 describe("Booking Ergonomics: Step 4 Confirm Button & Touch Targets (Mandates 8e, 8ze)", () => {
@@ -9,9 +10,12 @@ describe("Booking Ergonomics: Step 4 Confirm Button & Touch Targets (Mandates 8e
 		const html = renderToString(<PublicOnlineBookingWidget initialStep={4} />);
 		assert.ok(html.includes("dbw-btn-confirm"));
 		assert.ok(html.includes("Записаться на приём"));
-		assert.equal(/class="[^"]*dbw-btn-confirm[^"]*"[^>]*disabled/.test(html), false);
-		assert.ok(html.includes('data-testid="step4-confirm-btn"'));
-		assert.equal(/data-testid="step4-confirm-btn"[^>]*\sdisabled(?:=""|\s|>)/.test(html), false);
+		const confirmClassTags = findButtonTags(html).filter((tag) => tag.includes("dbw-btn-confirm"));
+		assert.ok(confirmClassTags.length >= 1, "Expected dbw-btn-confirm button");
+		assert.equal(confirmClassTags.some(hasDisabledAttrOnTag), false);
+		const step4Tags = findButtonTags(html).filter((tag) => tag.includes('data-testid="step4-confirm-btn"'));
+		assert.equal(step4Tags.length, 1);
+		assert.equal(hasDisabledAttrOnTag(step4Tags[0] ?? ""), false);
 	});
 
 	it("Touch targets on all action buttons meet or exceed the 44px threshold", () => {

@@ -4,6 +4,7 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { AppLogicProvider } from "../../../contexts/AppLogicContext";
 import { MessageDeliveryConsole } from "../MessageDeliveryConsole";
+import { findButtonTags, hasDisabledAttrOnTag } from "../../../tests/helpers/htmlButtonAssertions.js";
 import { mockAppContext } from "./messageDeliveryTestFixtures";
 
 describe("MessageDeliveryConsole Markup Autonomy (Mandates 8e & 8n)", () => {
@@ -68,7 +69,8 @@ describe("MessageDeliveryConsole Markup Autonomy (Mandates 8e & 8n)", () => {
 				<MessageDeliveryConsole initialEnqueueChannel="whatsapp" initialUisQuota={{ remaining: 10, smsQuotaLimit: 100 }} />
 			</AppLogicProvider>,
 		);
-		assert.ok(html.includes('data-testid="outbox-enqueue-submit"'));
-		assert.doesNotMatch(html, /<button[^>]*data-testid="outbox-enqueue-submit"[^>]*disabled/);
+		const submitTags = findButtonTags(html).filter((tag) => tag.includes('data-testid="outbox-enqueue-submit"'));
+		assert.equal(submitTags.length, 1);
+		assert.equal(hasDisabledAttrOnTag(submitTags[0] ?? ""), false);
 	});
 });

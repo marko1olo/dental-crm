@@ -11,6 +11,7 @@ import {
 import { BookingSlotsSection } from "../../BookingSlotsSection.js";
 import type { BookingSlotItem } from "../../contracts/bookingContracts.js";
 import { advanceFromBookingSlotsStep } from "../../engine/bookingWorkflowHelpers.js";
+import { findButtonTags, hasDisabledAttrOnTag } from "../../../../tests/helpers/htmlButtonAssertions.js";
 import { assertCalledWith, createSpyFn } from "./testAssertUtils.js";
 
 describe("Booking Ergonomics: Step 3 Next Button Autonomy (Mandates 8e, 8k)", () => {
@@ -18,7 +19,9 @@ describe("Booking Ergonomics: Step 3 Next Button Autonomy (Mandates 8e, 8k)", ()
 		const html = renderToString(<PublicOnlineBookingWidget initialStep={3} />);
 		assert.ok(html.includes("dbw-btn-next"));
 		assert.ok(html.includes("Перейти к контактам"));
-		assert.equal(/class="[^"]*dbw-btn-next[^"]*"[^>]*disabled/.test(html), false);
+		const nextBtnTags = findButtonTags(html).filter((tag) => tag.includes("dbw-btn-next"));
+		assert.ok(nextBtnTags.length >= 1, "Expected dbw-btn-next button");
+		assert.equal(nextBtnTags.some(hasDisabledAttrOnTag), false);
 	});
 
 	it("Step 3 next button in SSR markup with full catalogs has no disabled attribute", () => {
@@ -31,8 +34,9 @@ describe("Booking Ergonomics: Step 3 Next Button Autonomy (Mandates 8e, 8k)", ()
 			/>,
 		);
 
-		assert.ok(html.includes('data-testid="step3-next-btn"'));
-		assert.equal(/data-testid="step3-next-btn"[^>]*\sdisabled(?:=""|\s|>)/.test(html), false);
+		const step3Tags = findButtonTags(html).filter((tag) => tag.includes('data-testid="step3-next-btn"'));
+		assert.equal(step3Tags.length, 1);
+		assert.equal(hasDisabledAttrOnTag(step3Tags[0] ?? ""), false);
 	});
 
 	it("advanceFromBookingSlotsStep auto-selects first available slot and advances to step 4", () => {
@@ -80,7 +84,8 @@ describe("Booking Ergonomics: Step 3 Next Button Autonomy (Mandates 8e, 8k)", ()
 			/>,
 		);
 
-		assert.ok(html.includes('data-testid="step3-next-btn"'));
-		assert.equal(/data-testid="step3-next-btn"[^>]*\sdisabled(?:=""|\s|>)/.test(html), false);
+		const step3Tags = findButtonTags(html).filter((tag) => tag.includes('data-testid="step3-next-btn"'));
+		assert.equal(step3Tags.length, 1);
+		assert.equal(hasDisabledAttrOnTag(step3Tags[0] ?? ""), false);
 	});
 });

@@ -15,6 +15,7 @@ import React from "react";
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { renderToString } from "react-dom/server";
+import { hasDisabledButtonAttr } from "../../../tests/helpers/htmlButtonAssertions.js";
 import { TelephonyPopoverDialer } from "../../telephony/headerCapsule/TelephonyPopoverDialer.js";
 import { validate54FzBuyerInn } from "../cashboxInnValidation.js";
 import {
@@ -40,7 +41,7 @@ describe("Solo Doctor & Friction Killer Autonomy Suite (Wave 40 / Mandates 8e, 8
 
 			assert.ok(html.includes('data-testid="btn-start-outgoing-call"'));
 			assert.ok(html.includes('aria-label="Номер телефона для набора"'));
-			assert.ok(!html.includes("disabled"), "Outgoing call button must never be disabled on empty number");
+			assert.equal(hasDisabledButtonAttr(html), false, "Outgoing call button must never be disabled on empty number");
 		});
 	});
 

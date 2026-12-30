@@ -3,6 +3,7 @@ import { AlertTriangle, FileText, History, Info, RefreshCcw, ShieldCheck, Shield
 import React, { useCallback, useEffect, useState } from "react";
 import { auth } from "../../../AppConstants";
 import { isPlainRecord, unwrapApiEnvelope } from "../../../lib/apiResponseHandler";
+import { useEffectiveClinicTimezone } from "../../../lib/effectiveClinicTimezone";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { showToast } from "../../GlobalToast";
 import { DenteButton } from "../../ui";
@@ -16,6 +17,7 @@ export const EgiszBlankPermissionsWidget: React.FC = () => {
 	const [outcome, setOutcome] = useState<EgiszEndpointOutcome<readonly EgiszPermissionItem[]> | null>(null);
 	const [updatingId, setUpdatingId] = useState<string | null>(null);
 	const [isAuditDrawerOpen, setIsAuditDrawerOpen] = useState(false);
+	const clinicTimezone = useEffectiveClinicTimezone();
 
 	const load = useCallback(async (signal?: AbortSignal) => {
 		setOutcome(null);
@@ -179,7 +181,11 @@ export const EgiszBlankPermissionsWidget: React.FC = () => {
 			<EgiszRolePermissionsTable items={rows} updatingId={updatingId} onTogglePermission={togglePermission} />
 
 			{/* Шторка аудита квитанций ЕГИСЗ */}
-			<EgiszAuditLogDrawer isOpen={isAuditDrawerOpen} onClose={() => setIsAuditDrawerOpen(false)} />
+			<EgiszAuditLogDrawer
+				isOpen={isAuditDrawerOpen}
+				onClose={() => setIsAuditDrawerOpen(false)}
+				clinicTimezone={clinicTimezone}
+			/>
 		</div>
 	);
 };

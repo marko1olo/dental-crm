@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { findButtonTags, hasDisabledAttrOnTag } from "./helpers/htmlButtonAssertions.js";
 import { useVisitStore } from "../store/visitStore";
 import { applyClinicalPresetToVisitNote } from "../components/visit/clinicalSoapFormat";
 import type { ClinicalSoapPreset } from "../components/visit/clinicalSoapTypes";
@@ -296,8 +297,12 @@ describe("Zero Phantom Clinical Defaults 6G (visit, store, shift, anesthesia, od
 		assert.equal(htmlEmpty.includes("#16"), false, "Widget must NOT render phantom #16");
 		assert.ok(htmlEmpty.includes("зуб не выбран"));
 		// Primary CTA must NEVER be disabled (Mandate 8e)
+		const applyTags = findButtonTags(htmlEmpty).filter((tag) =>
+			tag.includes('data-testid="therapy-btn-apply-diary"'),
+		);
+		assert.equal(applyTags.length, 1, "Expected therapy-btn-apply-diary button");
 		assert.equal(
-			/data-testid="therapy-btn-apply-diary"[^>]*disabled/.test(htmlEmpty),
+			hasDisabledAttrOnTag(applyTags[0] ?? ""),
 			false,
 			"Primary CTA must never be disabled",
 		);

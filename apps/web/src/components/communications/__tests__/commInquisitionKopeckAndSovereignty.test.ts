@@ -10,6 +10,7 @@ import {
 import { CampaignPanel, useCampaignPanel } from "../CampaignPanel";
 import { CampaignAudienceFilter, CampaignQuickPresets } from "../campaignPanel/CampaignAudienceFilter";
 import { MessageDeliveryConsole } from "../MessageDeliveryConsole";
+import { findButtonTags, hasDisabledAttrOnTag } from "../../../tests/helpers/htmlButtonAssertions.js";
 import { mockAppContext } from "./communicationsInquisitionFixtures";
 
 (globalThis as { React?: typeof React }).React = React;
@@ -72,8 +73,9 @@ describe("Red Team Inquisition: Mandate 8s — Solo Doctor & Small Clinic Sovere
 		const html = renderToStaticMarkup(
 			React.createElement(AppLogicProvider, { value: mockAppContext }, React.createElement(MessageDeliveryConsole)),
 		);
-		assert.match(html, /data-testid="outbox-enqueue-submit"/);
-		assert.equal(/<button[^>]*data-testid="outbox-enqueue-submit"[^>]*disabled/i.test(html), false);
+		const submitTags = findButtonTags(html).filter((tag) => tag.includes('data-testid="outbox-enqueue-submit"'));
+		assert.equal(submitTags.length, 1);
+		assert.equal(hasDisabledAttrOnTag(submitTags[0] ?? ""), false);
 	});
 
 	it("2. Solo doctor sovereignty: empty templates view provides 1-click button to fill default reminder", () => {

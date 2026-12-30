@@ -22,6 +22,7 @@ import path from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 import React from "react";
+import { findDisabledButtonTags } from "./helpers/htmlButtonAssertions.js";
 import { renderToStaticMarkup } from "react-dom/server";
 
 import {
@@ -142,7 +143,7 @@ describe("Red Team Inquisitor: Стерилизация и пакетное ав
 			assert.ok(html.includes("drawer-preset-btn-standard_134_5"), "Кнопка выбора стандартного режима");
 			assert.ok(html.includes("drawer-preset-btn-delicate_121_20"), "Кнопка выбора бережного режима");
 
-			const disabledBtns = html.match(/<button\b[^>]*\bdisabled\b[^>]*>/gi) ?? [];
+			const disabledBtns = findDisabledButtonTags(html);
 			assert.equal(disabledBtns.length, 0, "Никаких заблокированных кнопок (Мандат 8e)");
 		});
 

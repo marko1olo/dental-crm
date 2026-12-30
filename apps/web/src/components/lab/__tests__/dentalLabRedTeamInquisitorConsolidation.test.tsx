@@ -2,6 +2,7 @@ import React from "react";
 import { renderToString } from "react-dom/server";
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { hasDisabledButtonAttr } from "../../../tests/helpers/htmlButtonAssertions.js";
 import { DentalLabStudioModal, CANONICAL_LAB_MATERIALS, addWorkingDaysRu, calcNetRevenueKopecks } from "../DentalLabStudioModal";
 import { DentalLabCreateOrderSection } from "../DentalLabCreateOrderSection";
 import { DentalLabFinancialGate } from "../DentalLabFinancialGate";
@@ -29,7 +30,7 @@ describe("RED TEAM INQUISITOR — Dental Lab & ZTL Orders Consolidation & Mandat
 			"Баннер финансового контроля рендерится как информационный индикатор",
 		);
 		// Verify no disabled buttons are generated for the gate
-		assert.equal(bannerHtml.includes("disabled"), false, "Баннер никогда не должен блокировать элементы");
+		assert.equal(hasDisabledButtonAttr(bannerHtml), false, "Баннер никогда не должен блокировать элементы");
 	});
 
 	it("2. Mandate 8e & 8n: DentalLabStudioModal служит единым каноническим SSOT и содержит все ключевые секции", () => {

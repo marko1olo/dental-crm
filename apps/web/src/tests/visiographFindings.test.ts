@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import React from "react";
+import { hasDisabledButtonAttr } from "./helpers/htmlButtonAssertions.js";
 import { renderToStaticMarkup } from "react-dom/server";
 import { CLINICAL_TOOTH_STATE_VALUES } from "@dental/shared";
 import {
@@ -196,7 +197,7 @@ test("Мандат 8e / 8x: DicomViewerModalHeader, Dropzone и Footer ренд�
 		}),
 	);
 	assert.ok(footerHtml.includes('data-testid="btn-dicom-apply-findings"'));
-	assert.equal(footerHtml.includes("disabled"), false);
+	assert.equal(hasDisabledButtonAttr(footerHtml), false);
 });
 
 test("Мандат 8e: DirectRvgCaptureModal экспортирует .dcm, а IncomingCallPopup не прерывает приём врача", () => {

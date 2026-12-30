@@ -10,6 +10,7 @@ import {
   applyChairsideToothProposal,
 } from "../chairside/chairsideProposalActions";
 import { ToothContextDrawer } from "../../diagnostics/ToothContextDrawer";
+import { findButtonTags, hasDisabledAttrOnTag } from "../../../tests/helpers/htmlButtonAssertions.js";
 import {
   DENTE_CLINIC_TOKEN_KEY,
   DENTE_STAFF_TOKEN_KEY,
@@ -112,14 +113,49 @@ describe("ChairsideCopilotHUD End-to-End Wiring (Live 6G SUT)", () => {
       <ChairsideCopilotHUD
         initialOpen={true}
         activeTooth={36}
+        initialToothProposal={{
+          toothNumber: 36,
+          state: "C2",
+          stateLabel: "Кариес дентина (C2)",
+          surfaces: ["O"],
+          applied: false,
+        }}
+        initialServicesProposal={[
+          {
+            id: "srv-1",
+            serviceCode: "A16.07.002.010",
+            code804n: "A16.07.002.010",
+            title: "Препарирование полости",
+            toothNumber: 36,
+            quantity: 1,
+            priceKopecks: 250000,
+            priceRub: 2500,
+            applied: false,
+          },
+        ]}
+        initialSoapProposal={{
+          complaint: "Боль от сладкого",
+          anamnesis: "Ранее не лечен",
+          objectiveStatus: "Полость 36",
+          diagnosis: "K02.1",
+          treatmentPlan: "Пломба",
+          applied: false,
+        }}
       />,
     );
 
-    assert.equal(/btn-chairside-send[^>]*disabled/.test(html), false);
-    assert.equal(/btn-apply-tooth[^>]*disabled/.test(html), false);
-    assert.equal(/btn-apply-services[^>]*disabled/.test(html), false);
-    assert.equal(/btn-apply-soap[^>]*disabled/.test(html), false);
-    assert.equal(/btn-chairside-apply-all[^>]*disabled/.test(html), false);
+    const buttonTags = findButtonTags(html);
+    for (const className of [
+      "btn-chairside-send",
+      "btn-apply-tooth",
+      "btn-apply-services",
+      "btn-apply-soap",
+      "btn-chairside-apply-all",
+    ]) {
+      const matches = buttonTags.filter((tag) => tag.includes(className));
+      assert.ok(matches.length >= 1, `Expected button with class ${className} in rendered HUD`);
+      assert.equal(matches.some(hasDisabledAttrOnTag), false, `Button ${className} must not be disabled`);
+    }
   });
 
   it("4. executeCopilotAgentRequest sends POST /api/agent/chat with staffToken priority in Authorization and Idempotency-Key", async () => {
@@ -234,8 +270,11 @@ describe("ChairsideCopilotHUD End-to-End Wiring (Live 6G SUT)", () => {
     assert.ok(html.includes('data-testid="chairside-btn-apply-soap"'));
     assert.ok(html.includes('data-testid="chairside-btn-apply-carpule"'));
     assert.ok(html.includes('data-testid="chairside-btn-apply-consent"'));
-    assert.equal(/chairside-btn-apply-tooth"[^>]*disabled/.test(html), false);
-    assert.equal(/chairside-btn-apply-soap"[^>]*disabled/.test(html), false);
+    const toothTags = findButtonTags(html).filter((tag) => tag.includes('data-testid="chairside-btn-apply-tooth"'));
+    const soapTags = findButtonTags(html).filter((tag) => tag.includes('data-testid="chairside-btn-apply-soap"'));
+    assert.ok(toothTags.length >= 1 && soapTags.length >= 1);
+    assert.equal(toothTags.some(hasDisabledAttrOnTag), false);
+    assert.equal(soapTags.some(hasDisabledAttrOnTag), false);
 
     const soapCalls: Array<Record<string, string>> = [];
     const toothCalls: Array<[number, string, string[] | undefined]> = [];
@@ -349,9 +388,12 @@ describe("ChairsideCopilotHUD End-to-End Wiring (Live 6G SUT)", () => {
     assert.equal(html.includes("IDS-02-THERAPY"), false, "Raw IDS template code must not leak into visible UI");
     assert.ok(html.includes("Перед лечением"));
 
-    assert.equal(/btn-apply-carpule[^>]*disabled/.test(html), false);
-    assert.equal(/btn-apply-consent[^>]*disabled/.test(html), false);
-    assert.equal(/btn-apply-soap[^>]*disabled/.test(html), false);
+    const buttonTags = findButtonTags(html);
+    for (const className of ["btn-apply-carpule", "btn-apply-consent", "btn-apply-soap"]) {
+      const matches = buttonTags.filter((tag) => tag.includes(className));
+      assert.ok(matches.length >= 1, `Expected button with class ${className} in rendered HUD`);
+      assert.equal(matches.some(hasDisabledAttrOnTag), false, `Button ${className} must not be disabled`);
+    }
   });
 
   it("11. SSE client ignores removed calculate_anesthesia tool events and omits toxicity fields (Mandate 8y)", async () => {
