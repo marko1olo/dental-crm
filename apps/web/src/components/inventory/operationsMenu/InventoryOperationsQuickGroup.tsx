@@ -56,7 +56,7 @@ export const InventoryOperationsQuickGroup: React.FC<InventoryOperationsQuickGro
 						onClose();
 					}}
 					role="menuitem"
-					title="Цикл автоклавирования: списание крафт-пакетов и индикаторов со склада"
+					title="Цикл автоклавирования: пакетное списание упаковок и индикаторов со склада"
 				>
 					Стерилизация в автоклаве
 				</DenteButton>
@@ -91,7 +91,7 @@ export const InventoryOperationsQuickGroup: React.FC<InventoryOperationsQuickGro
 					onClose();
 				}}
 				role="menuitem"
-				title="Быстрое списание набора стерилизации: 1 лоток в крафт-пакете + перчатки"
+				title="Быстрое списание набора стерилизации: 1 лоток в упаковке + перчатки"
 			>
 				Набор стерилизации (1 лоток + перчатки)
 			</DenteButton>

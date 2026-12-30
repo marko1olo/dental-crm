@@ -82,11 +82,11 @@ export const PrinterSanpinForm: React.FC<Props> = ({
 						},
 						{
 							value: "paper_double",
-							label: "Двойной крафт-пакет · 50 сут.",
+							label: "Двойная бумажная упаковка · 50 сут.",
 						},
 						{
 							value: "paper_single",
-							label: "Одинарный крафт-пакет · 20 сут.",
+							label: "Одинарная бумажная упаковка · 20 сут.",
 						},
 					]}
 				/>

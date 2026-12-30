@@ -15,6 +15,7 @@ import {
 	ClinicSecretVaultInput,
 	ConnectionTesterCard,
 	useClinicSecretVault,
+	useConnectionTestersStatus,
 } from "../../shared";
 import {
 	connectVkBotCommunity,
@@ -59,6 +60,30 @@ function renderUrlWithCleanBreaks(url: string): React.ReactNode {
 	));
 }
 
+export function resolveVkConnectionBadgeState(params: {
+	readonly configured: boolean;
+	readonly isLoadingSettings: boolean;
+	readonly hasVerifiedProbe: boolean;
+	readonly probeFailed: boolean;
+}): {
+	readonly label: string;
+	readonly tone: "success" | "neutral" | "danger";
+} {
+	if (params.probeFailed) {
+		return { label: "Ошибка проверки", tone: "danger" };
+	}
+	if (params.hasVerifiedProbe) {
+		return { label: "Подключено", tone: "success" };
+	}
+	if (params.configured) {
+		return { label: "Сохранено (не проверено)", tone: "neutral" };
+	}
+	if (params.isLoadingSettings) {
+		return { label: "Загружаем", tone: "neutral" };
+	}
+	return { label: "Не подключено", tone: "neutral" };
+}
+
 export const VkChannelPanel: React.FC<VkChannelPanelProps> = ({
 	publicWebhookBaseUrl = "",
 }) => {
@@ -67,6 +92,7 @@ export const VkChannelPanel: React.FC<VkChannelPanelProps> = ({
 	const [secretKeyDraft, setSecretKeyDraft] = useState("");
 	const [serverWebhookUrl, setServerWebhookUrl] = useState<string | null>(null);
 	const [configured, setConfigured] = useState(false);
+	const [probeStatus, setProbeStatus] = useState<"unknown" | "verified" | "failed">("unknown");
 	const [hasStoredSecretKey, setHasStoredSecretKey] = useState(false);
 	const [secretKeyMasked, setSecretKeyMasked] = useState<string | null>(null);
 	const [hasStoredConfirmationCode, setHasStoredConfirmationCode] = useState(false);
@@ -83,11 +109,27 @@ export const VkChannelPanel: React.FC<VkChannelPanelProps> = ({
 	const [isSending, setIsSending] = useState(false);
 
 	const { secrets } = useClinicSecretVault("messengers");
-	const hasVaultGroupToken = secrets.some(
+	const { data: testerOverview } = useConnectionTestersStatus();
+	const vkTokenSecret = secrets.find(
 		(item) =>
 			item.secretKey === VK_GROUP_TOKEN_SECRET_KEY ||
 			item.secretKey === "integrations.vk.community_token",
 	);
+	const hasVaultGroupToken = Boolean(vkTokenSecret);
+	const vkTesterOverview =
+		testerOverview?.find((item) => item.target === "messenger_vk") ?? null;
+	const badgeState = resolveVkConnectionBadgeState({
+		configured,
+		isLoadingSettings,
+		hasVerifiedProbe:
+			probeStatus === "verified" ||
+			(probeStatus === "unknown" &&
+				(vkTesterOverview?.lastVerifyOk === true || vkTokenSecret?.lastVerifyOk === true)),
+		probeFailed:
+			probeStatus === "failed" ||
+			(probeStatus === "unknown" &&
+				(vkTesterOverview?.lastVerifyOk === false || vkTokenSecret?.lastVerifyOk === false)),
+	});
 
 	const loadSettings = useCallback(async (preserveDraft = false) => {
 		setIsLoadingSettings(true);
@@ -168,6 +210,7 @@ export const VkChannelPanel: React.FC<VkChannelPanelProps> = ({
 				isEnabled: true,
 			});
 			setConfigured(true);
+			setProbeStatus("verified");
 			setSecretKeyDraft("");
 			if (result.webhookUrl) {
 				setServerWebhookUrl(result.webhookUrl);
@@ -235,8 +278,8 @@ export const VkChannelPanel: React.FC<VkChannelPanelProps> = ({
 							<h4 className="text-base font-semibold text-[var(--ink)] m-0">
 								Сообщество ВКонтакте
 							</h4>
-							<DenteBadge tone={configured ? "success" : "neutral"}>
-								{configured ? "Подключено" : isLoadingSettings ? "Загружаем" : "Не подключено"}
+							<DenteBadge tone={badgeState.tone} data-testid="vk-connection-status-badge">
+								{badgeState.label}
 							</DenteBadge>
 						</div>
 						<p className="text-xs leading-relaxed text-[var(--ink-muted)] m-0">
@@ -350,7 +393,10 @@ export const VkChannelPanel: React.FC<VkChannelPanelProps> = ({
 					saveButtonLabel="Сохранить ключ"
 					updateButtonLabel="Обновить ключ"
 					centerSaveButton={true}
-					onSaved={() => void loadSettings(true)}
+					onSaved={() => {
+						setProbeStatus("unknown");
+						void loadSettings(true);
+					}}
 				/>
 
 				<div className="p-3 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
@@ -435,6 +481,8 @@ export const VkChannelPanel: React.FC<VkChannelPanelProps> = ({
 				title="Проверка подключения ВКонтакте"
 				description="Проверяет ключ доступа и отправку сообщений в сообщество."
 				buildRequestBody={() => ({ channel: "vk" })}
+				onTestSuccess={(result) => setProbeStatus(result.ok ? "verified" : "failed")}
+				onTestError={() => setProbeStatus("failed")}
 				compact
 			/>
 		</div>

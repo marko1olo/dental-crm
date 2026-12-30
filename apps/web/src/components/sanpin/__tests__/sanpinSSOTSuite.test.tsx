@@ -86,7 +86,7 @@ describe("SANPIN & STERILIZATION CANONICAL SSOT SUITE", () => {
 			const stock = calculateBatchStockDeduction(16);
 			assert.equal(stock.length, 2);
 			assert.equal(stock.find((s) => s.sku === "KRAFT-100X200")?.quantity, 16);
-			assert.equal(stock.find((s) => s.sku === "IND-CLASS5-MEDIS")?.quantity, 4);
+			assert.equal(stock.find((s) => s.sku === "IND-CLASS5")?.quantity, 4);
 
 			const batch = createOneClickShiftBatch({ packagesCount: 14 });
 			assert.equal(batch.sterilizationCycle.temperatureCelsius, 134);

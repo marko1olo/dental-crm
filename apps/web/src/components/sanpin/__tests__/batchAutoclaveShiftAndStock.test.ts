@@ -39,7 +39,7 @@ describe("Пакетная стерилизация смены и автомат
 		it("автоматически рассчитывает списание пакетов и индикаторов 5 класса на цикл", () => {
 			const deductionSpec = calculateBatchStockDeduction(27);
 			const kraft = deductionSpec.find((d) => d.sku === "KRAFT-100X200");
-			const indicator = deductionSpec.find((d) => d.sku === "IND-CLASS5-MEDIS");
+			const indicator = deductionSpec.find((d) => d.sku === "IND-CLASS5");
 
 			assert.equal(kraft?.quantity, 27);
 			assert.equal(indicator?.quantity, 7);

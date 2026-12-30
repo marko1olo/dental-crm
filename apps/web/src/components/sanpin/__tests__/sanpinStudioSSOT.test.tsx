@@ -72,7 +72,7 @@ describe("SANPIN STUDIO CANONICAL SSOT SUITE (FIRST PRINCIPLES РФ 1–5 КРЕ
 
 			const stock = calculateBatchStockDeduction(18);
 			assert.equal(stock.find((s) => s.sku === "KRAFT-100X200")?.quantity, 18);
-			assert.equal(stock.find((s) => s.sku === "IND-CLASS5-MEDIS")?.quantity, 5);
+			assert.equal(stock.find((s) => s.sku === "IND-CLASS5")?.quantity, 5);
 		});
 
 		it("изолирует моки и генерирует чистые печатные бланки и термоэтикетки", () => {

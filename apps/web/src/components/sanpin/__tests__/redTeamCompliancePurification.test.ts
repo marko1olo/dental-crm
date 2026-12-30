@@ -81,7 +81,7 @@ describe("Red Team Compliance: Пакетное проведение смены 
 		assert.ok(kraftPacks, "Крафт-пакеты должны быть списаны");
 		assert.equal(kraftPacks.quantity, 16);
 
-		const indicators = batch.deductedStock.find((i) => i.sku === "IND-CLASS5-MEDIS");
+		const indicators = batch.deductedStock.find((i) => i.sku === "IND-CLASS5");
 		assert.ok(indicators, "Индикаторы 5 класса должны быть списаны");
 		assert.ok(indicators.quantity >= 2);
 	});

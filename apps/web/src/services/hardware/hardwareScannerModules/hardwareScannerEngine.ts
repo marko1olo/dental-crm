@@ -630,7 +630,7 @@ export class HardwareScanner {
 			format: "unknown",
 			timestamp: Date.now(),
 			source: "camera_webrtc",
-			error: "Откройте окно видеопотока камеры или введите код крафт-пакета вручную.",
+			error: "Откройте окно видеопотока камеры или введите код маркировки вручную.",
 		};
 	}
 

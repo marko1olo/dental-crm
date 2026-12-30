@@ -129,8 +129,8 @@ export const PSO_QUALITY_STANDARD: PsoQualityParameters = {
 export function calculateBatchStockDeduction(packagesCount: number): StockDeductionItem[] {
 	const count = Math.max(1, packagesCount);
 	return [
-		{ sku: "KRAFT-100X200", title: "Крафт-пакеты самоклеящиеся 100×200 мм", quantity: count, unit: "шт", purpose: "Герметичная упаковка лотков с инструментами" },
-		{ sku: "IND-CLASS5-MEDIS", title: "Химический индикатор стерилизации 5 класса", quantity: Math.max(2, Math.ceil(count / 4)), unit: "полосок", purpose: "Контроль критических параметров цикла" },
+		{ sku: "KRAFT-100X200", title: "Пакеты для стерилизации самоклеящиеся 100×200 мм", quantity: count, unit: "шт", purpose: "Герметичная упаковка лотков с инструментами" },
+		{ sku: "IND-CLASS5", title: "Химический индикатор стерилизации 5 класса", quantity: Math.max(2, Math.ceil(count / 4)), unit: "полосок", purpose: "Контроль критических параметров цикла" },
 	];
 }
 

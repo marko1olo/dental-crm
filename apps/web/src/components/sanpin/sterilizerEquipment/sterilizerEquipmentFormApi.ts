@@ -8,7 +8,7 @@ import { showToast } from "../../GlobalToast.js";
 import {
 	HttpResponseError,
 	isPlainRecord,
-	readApiErrorMessage,
+	readJsonPayloadStrict,
 	unwrapApiEnvelope,
 } from "../../../lib/apiResponseHandler.js";
 import {
@@ -66,25 +66,6 @@ function extractSterilizerList(raw: unknown): SterilizerEquipment[] {
 	return [];
 }
 
-async function readSterilizerJsonStrict(
-	res: Response,
-	fallbackMessage: string,
-): Promise<unknown> {
-	const text = await res.text();
-	if (!text.trim()) return null;
-	try {
-		return JSON.parse(text);
-	} catch (err: unknown) {
-		clientLogger.warn("[sterilizerEquipmentFormApi] Invalid JSON response", err, {
-			status: res.status,
-		});
-		throw new HttpResponseError(
-			`${fallbackMessage}: некорректный JSON-ответ сервера`,
-			res.status,
-		);
-	}
-}
-
 export async function fetchSterilizerEquipmentsApi(
 	options?: SterilizerApiRequestOptions,
 ): Promise<SterilizerEquipment[]> {
@@ -93,11 +74,9 @@ export async function fetchSterilizerEquipmentsApi(
 		headers: getSterilizerReadHeaders(options?.headers),
 		...(options?.signal ? { signal: options.signal } : {}),
 	});
-	if (!res.ok) {
-		const message = await readApiErrorMessage(res, "Ошибка загрузки оборудования стерилизации");
-		throw new HttpResponseError(message, res.status);
-	}
-	const raw = await readSterilizerJsonStrict(res, "Ошибка загрузки оборудования стерилизации");
+	const raw = await readJsonPayloadStrict(res, "Ошибка загрузки оборудования стерилизации", {
+		logModule: "sterilizerEquipmentFormApi",
+	});
 	return extractSterilizerList(raw);
 }
 
@@ -111,11 +90,9 @@ export async function createSterilizerEquipmentApi(
 		body: JSON.stringify(payload),
 		...(options?.signal ? { signal: options.signal } : {}),
 	});
-	if (!res.ok) {
-		const message = await readApiErrorMessage(res, "Ошибка сохранения аппарата");
-		throw new HttpResponseError(message, res.status);
-	}
-	const raw = await readSterilizerJsonStrict(res, "Ошибка сохранения аппарата");
+	const raw = await readJsonPayloadStrict(res, "Ошибка сохранения аппарата", {
+		logModule: "sterilizerEquipmentFormApi",
+	});
 	const unwrapped = unwrapApiEnvelope(raw);
 	return isPlainRecord(unwrapped) ? unwrapped : null;
 }
@@ -134,11 +111,9 @@ export async function updateSterilizerEquipmentApi(
 			...(options?.signal ? { signal: options.signal } : {}),
 		},
 	);
-	if (!res.ok) {
-		const message = await readApiErrorMessage(res, "Ошибка обновления данных аппарата");
-		throw new HttpResponseError(message, res.status);
-	}
-	const raw = await readSterilizerJsonStrict(res, "Ошибка обновления данных аппарата");
+	const raw = await readJsonPayloadStrict(res, "Ошибка обновления данных аппарата", {
+		logModule: "sterilizerEquipmentFormApi",
+	});
 	const unwrapped = unwrapApiEnvelope(raw);
 	return isPlainRecord(unwrapped) ? unwrapped : null;
 }
