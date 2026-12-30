@@ -7,8 +7,7 @@ import { defineStreamRoute } from "../../core/routeFactories.js";
 import { attachments, patients } from "../../db/schema.js";
 import { isValidUuid } from "../../plugins/idempotencyModules/idempotencyHeaderParser.js";
 import { auditMedicalAccessFromRequest } from "../../security/medicalAuditTrail.js";
-import { evaluateClinicalAccess } from "../../security/medicalSecrecyWarden.js";
-import { resolveSafeUploadPath } from "./common.js";
+import { resolveAttachmentStaffAccess, resolveSafeUploadPath } from "./common.js";
 
 const attachmentDownloadParamsSchema = z.object({
 	attachmentId: z.string(),
@@ -67,25 +66,21 @@ export function registerFileUploadRoutes(app: FastifyInstance) {
 			}
 
 			// 152-ФЗ / 323-ФЗ ст. 13: Защита при скачивании вложений
-			const staffRole = principal?.userId ? principal.role : (request.user?.role ?? null);
-			const evalAccess = evaluateClinicalAccess(staffRole, {
-				clinicalRole: principal?.clinicalRole ?? null,
-				canSignMedicalRecords: principal?.canSignMedicalRecords ?? false,
-				isMedicalWorker: principal?.isMedicalWorker,
-			});
+			const access = resolveAttachmentStaffAccess(principal, request);
 
 			// Если вложение привязано к приёму — это медицинские фото/снимки лечебного процесса
-			if (attachment.visitId && !evalAccess.hasClinicalAccess) {
+			if (attachment.visitId && !access.hasClinicalAccess) {
 				return reply.code(403).send({
 					error: "PermissionDenied",
 					permission: "clinical.attachment.download",
-					role: staffRole,
+					role: access.role,
 					message:
 						"Отказ в доступе к клиническому снимку приёма (152-ФЗ / 323-ФЗ ст. 13): скачивание файлов лечебного процесса неклиническим персоналом запрещено.",
 				});
 			}
 
 			// Если вложение привязано к пациенту, проверяем архивный статус пациента
+			let isArchivedPatient = false;
 			if (attachment.patientId) {
 				const attachmentPatientId = attachment.patientId;
 				const [patient] = await runReadTx((tx) =>
@@ -101,28 +96,48 @@ export function registerFileUploadRoutes(app: FastifyInstance) {
 						.limit(1),
 				);
 
-				if (patient?.status === "archived" && !evalAccess.hasClinicalAccess) {
+				isArchivedPatient = patient?.status === "archived";
+				if (isArchivedPatient && !access.hasClinicalAccess) {
 					return reply.code(403).send({
 						error: "PermissionDenied",
 						permission: "patients.archived.attachment.download",
-						role: staffRole,
+						role: access.role,
 						message:
 							"Отказ в доступе к вложению архивированного пациента (152-ФЗ / 323-ФЗ ст. 13): скачивание файлов списанного в архив пациента неклиническим персоналом запрещено.",
 					});
 				}
+			}
 
-				if (attachment.visitId || patient?.status === "archived") {
-					await auditMedicalAccessFromRequest(request, {
-						organizationId,
-						patientId: attachment.patientId,
-						action: "DOWNLOAD_MEDICAL_ATTACHMENT",
-						metadata: {
-							attachmentId: attachment.id,
-							fileName: attachment.fileName,
-							visitId: attachment.visitId,
-						},
-					});
-				}
+			if (!attachment.visitId && !access.canAccessActivePatientDocs) {
+				return reply.code(403).send({
+					error: "PermissionDenied",
+					permission: "patients.attachments.download",
+					role: access.role,
+					message:
+						"Отказ в доступе к вложению пациента (152-ФЗ / 323-ФЗ ст. 13): скачивание документов карты недоступно для вашей роли.",
+				});
+			}
+
+			if (attachment.patientId) {
+				const isMedicalFile = Boolean(attachment.visitId || isArchivedPatient);
+				await auditMedicalAccessFromRequest(request, {
+					organizationId,
+					patientId: attachment.patientId,
+					action: isMedicalFile
+						? "DOWNLOAD_MEDICAL_ATTACHMENT"
+						: "DOWNLOAD_PATIENT_ATTACHMENT",
+					...(isMedicalFile
+						? {}
+						: {
+								diagnosis:
+									"Документ карточки пациента (без доступа к клиническим данным)",
+							}),
+					metadata: {
+						attachmentId: attachment.id,
+						fileName: attachment.fileName,
+						visitId: attachment.visitId,
+					},
+				});
 			}
 
 			const filePath = resolveSafeUploadPath(attachment.storagePath);

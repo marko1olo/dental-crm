@@ -9,8 +9,8 @@ import { z } from "zod";
 import { defineStreamRoute } from "../../core/routeFactories.js";
 import { attachments, visitDiaries, visits } from "../../db/schema.js";
 import { auditMedicalAccessFromRequest } from "../../security/medicalAuditTrail.js";
-import { evaluateClinicalAccess } from "../../security/medicalSecrecyWarden.js";
 import {
+	resolveAttachmentStaffAccess,
 	resolveSafeUploadPath,
 	sanitizeUploadFilename,
 	UPLOADS_DIR,
@@ -79,17 +79,12 @@ export function registerVisitAttachmentsRoutes(app: FastifyInstance) {
 				}
 
 				// 152-ФЗ / 323-ФЗ ст. 13: Вложения приёма (снимки, фото зубов) доступны только клиническому персоналу
-				const staffRole = principal?.userId ? principal.role : (request.user?.role ?? null);
-				const evalAccess = evaluateClinicalAccess(staffRole, {
-					clinicalRole: principal?.clinicalRole ?? null,
-					canSignMedicalRecords: principal?.canSignMedicalRecords ?? false,
-					isMedicalWorker: principal?.isMedicalWorker,
-				});
-				if (!evalAccess.hasClinicalAccess) {
+				const access = resolveAttachmentStaffAccess(principal, request);
+				if (!access.hasClinicalAccess) {
 					return reply.code(403).send({
 						error: "PermissionDenied",
 						permission: "clinical.visit.attachments.read",
-						role: staffRole,
+						role: access.role,
 						message:
 							"Доступ к клиническим фото и снимкам приёма ограничен 152-ФЗ и 323-ФЗ ст. 13: требуются права клинического персонала.",
 					});
@@ -142,7 +137,7 @@ export function registerVisitAttachmentsRoutes(app: FastifyInstance) {
 			allowClinicTokenWithoutStaff: true,
 		},
 		paramsSchema: visitAttachmentParamsSchema,
-		handler: async ({ organizationId, runReadTx, runWriteTx, params, request, reply }) => {
+		handler: async ({ organizationId, principal, runReadTx, runWriteTx, params, request, reply }) => {
 			if (!organizationId) {
 				return reply.code(401).send({
 					error: "AuthRequired",
@@ -158,6 +153,19 @@ export function registerVisitAttachmentsRoutes(app: FastifyInstance) {
 					return reply.code(404).send({
 						error: "VisitNotFound",
 						message: "Приём не найден в этой клинике.",
+					});
+				}
+
+				// 152-ФЗ / 323-ФЗ ст. 13: Загрузка снимков/фото визита доступна только медперсоналу
+				// (блокирует в т.ч. owner с isMedicalWorker: false).
+				const access = resolveAttachmentStaffAccess(principal, request);
+				if (!access.hasClinicalAccess) {
+					return reply.code(403).send({
+						error: "PermissionDenied",
+						permission: "clinical.visit.attachments.write",
+						role: access.role,
+						message:
+							"Загрузка клинических фото и снимков приёма ограничена 152-ФЗ и 323-ФЗ ст. 13: требуются права клинического персонала.",
 					});
 				}
 
@@ -279,6 +287,19 @@ export function registerVisitAttachmentsRoutes(app: FastifyInstance) {
 						error: "AttachmentNotSaved",
 						message:
 							"Файл не сохранён: сервер не записал вложение. Повторите загрузку; если снова не выйдет — сообщите администратору клиники.",
+					});
+				}
+
+				if (visitRow.patientId) {
+					await auditMedicalAccessFromRequest(request, {
+						organizationId,
+						patientId: visitRow.patientId,
+						action: "UPLOAD_VISIT_ATTACHMENT",
+						metadata: {
+							attachmentId: attachment.id,
+							fileName: attachment.fileName,
+							visitId,
+						},
 					});
 				}
 

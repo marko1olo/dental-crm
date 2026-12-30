@@ -1,6 +1,73 @@
 import path from "node:path";
+import type { FastifyRequest } from "fastify";
+import { getRequestIdentity } from "../../security/identity.js";
+import { evaluateClinicalAccess } from "../../security/medicalSecrecyWarden.js";
+import type { VerifiedPrincipal } from "../../security/unifiedAuthPerimeter.js";
 
 export const UPLOADS_DIR = path.resolve(process.cwd(), "uploads");
+
+/**
+ * Roles permitted to list, upload, and download non-visit administrative documents
+ * (passports, contracts, informed consent scans) on ACTIVE patient cards.
+ * Clinical roles pass separately via `evaluateClinicalAccess`.
+ * Excludes marketer, call_center_operator, network_callcenter, accountant,
+ * lab_technician, dental_technician, and system_admin (152-FZ / 323-FZ art. 13).
+ * `owner` with `isMedicalWorker: false` keeps access to active admin docs while
+ * remaining blocked from archived cards and visit-linked clinical attachments.
+ */
+export const ACTIVE_PATIENT_DOC_OPS_ROLES: ReadonlySet<string> = new Set([
+	"owner",
+	"director",
+	"admin",
+	"manager",
+	"senior_admin",
+	"administrator",
+	"registrar",
+	"receptionist",
+	"curator",
+]);
+
+export interface AttachmentStaffAccess {
+	readonly role: string | null;
+	readonly normalizedRole: string | null;
+	readonly hasClinicalAccess: boolean;
+	readonly canAccessActivePatientDocs: boolean;
+}
+
+export function resolveAttachmentStaffAccess(
+	principal: VerifiedPrincipal | null,
+	request: FastifyRequest,
+): AttachmentStaffAccess {
+	const role = principal?.userId ? principal.role : (request.user?.role ?? null);
+	const normalizedRole = role ? role.trim().toLowerCase() : null;
+	const reqIdentity = getRequestIdentity(request);
+	const evalAccess = evaluateClinicalAccess(role, {
+		clinicalRole: principal?.userId
+			? (principal.clinicalRole ?? null)
+			: (reqIdentity.clinicalRole ??
+				(typeof request.user?.clinicalRole === "string" ? request.user.clinicalRole : null)),
+		canSignMedicalRecords: principal?.userId
+			? (principal.canSignMedicalRecords ?? false)
+			: Boolean(reqIdentity.canSignMedicalRecords ?? request.user?.canSignMedicalRecords),
+		specialties: reqIdentity.specialties ?? null,
+		isMedicalWorker: principal?.userId
+			? principal.isMedicalWorker
+			: (typeof reqIdentity.isMedicalWorker === "boolean"
+				? reqIdentity.isMedicalWorker
+				: (typeof request.user?.isMedicalWorker === "boolean"
+					? request.user.isMedicalWorker
+					: undefined)),
+	});
+	const canAccessActivePatientDocs =
+		evalAccess.hasClinicalAccess ||
+		(normalizedRole !== null && ACTIVE_PATIENT_DOC_OPS_ROLES.has(normalizedRole));
+	return {
+		role,
+		normalizedRole,
+		hasClinicalAccess: evalAccess.hasClinicalAccess,
+		canAccessActivePatientDocs,
+	};
+}
 
 export function sanitizeUploadFilename(rawName: string): string {
 	const base = path.basename(rawName || "file");

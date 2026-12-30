@@ -1,14 +1,13 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { generateUuidV7, shiftCalendarDay } from "@dental/shared";
-import {
-	getClinicTodayYmd,
-	resolveClinicTimeZone,
-} from "@dental/shared/time/clinicTime";
+import { getClinicTodayYmd } from "@dental/shared/time/clinicTime";
 import { useOptionalAppLogicContext } from "../../../contexts/AppLogicContext";
 import { useWebsocket } from "../../../hooks/useWebsocket";
 import { isPlainRecord } from "../../../lib/apiResponseHandler";
 import { isBotChannelPlaceholderName } from "../../../lib/channelLabels";
 import { getDenteAuthHeaders } from "../../../lib/denteRequestHeaders";
+import { useEffectiveClinicTimezone } from "../../../lib/effectiveClinicTimezone";
+import { resolveClinicWsUrl } from "../../../lib/wsUrlResolver";
 import { showToast } from "../../GlobalToast";
 import {
 	linkOmnichannelChatPatientApi,
@@ -43,9 +42,7 @@ export function useOmnichannelOperatorDesk({
 
 	// Быстрая запись на прием из чата (Мандат 8e)
 	const appLogic = useOptionalAppLogicContext();
-	const clinicTimezone = resolveClinicTimeZone(
-		appLogic?.dashboard?.clinicSettings?.profile?.timezone,
-	);
+	const clinicTimezone = useEffectiveClinicTimezone();
 	const [isQuickBookingOpen, setIsQuickBookingOpen] = useState(false);
 	const [bookingDate, setBookingDate] = useState(() =>
 		shiftCalendarDay(getClinicTodayYmd(clinicTimezone), 1),
@@ -151,11 +148,7 @@ export function useOmnichannelOperatorDesk({
 		}
 	}, []);
 
-	const wsUrl = useMemo(() => {
-		const protocol = typeof window !== "undefined" && window.location.protocol === "https:" ? "wss:" : "ws:";
-		const host = typeof window !== "undefined" ? window.location.host : "localhost:4100";
-		return (import.meta.env?.VITE_WS_URL as string | undefined) ?? `${protocol}//${host}/api/ws/schedule`;
-	}, []);
+	const wsUrl = useMemo(() => resolveClinicWsUrl("/api/ws/schedule"), []);
 	const { lastMessage } = useWebsocket(wsUrl);
 
 	// ─── 2. Fetch Messages for Selected Conversation ───

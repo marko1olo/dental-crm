@@ -355,10 +355,29 @@ function resolveIcsUidDomain(domainOrOrigin?: string | null): string {
 			: "");
 	let host = rawCandidate.trim().toLowerCase();
 	if (host.includes("://")) {
-		try {
-			host = new URL(host).hostname.toLowerCase();
-		} catch {
-			host = "";
+		if (typeof URL.canParse === "function") {
+			if (URL.canParse(host)) {
+				const parsed = new URL(host);
+				host =
+					parsed.protocol === "http:" || parsed.protocol === "https:"
+						? parsed.hostname.toLowerCase()
+						: "";
+			} else {
+				host = "";
+			}
+		} else {
+			const schemeEnd = host.indexOf("://");
+			const scheme = host.slice(0, schemeEnd);
+			if (scheme === "http" || scheme === "https") {
+				const afterScheme = host.slice(schemeEnd + 3);
+				const authority = afterScheme.split(/[/?#]/)[0] ?? "";
+				const atIdx = authority.lastIndexOf("@");
+				const hostPort = atIdx >= 0 ? authority.slice(atIdx + 1) : authority;
+				const match = /^([a-z0-9.-]+)(?::\d{1,5})?$/i.exec(hostPort);
+				host = match?.[1] ?? "";
+			} else {
+				host = "";
+			}
 		}
 	}
 	host = host.replace(/:\d+$/, "").replace(/[^a-z0-9.-]/g, "").replace(/^\.+|\.+$/g, "");

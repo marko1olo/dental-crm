@@ -3,15 +3,16 @@ import { safeLogError } from "../../observability/logger.js";
 import { createWriteStream } from "node:fs";
 import fs from "node:fs/promises";
 import { pipeline } from "node:stream/promises";
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { defineStreamRoute, defineTenantQuery } from "../../core/routeFactories.js";
 import type { TenantDb } from "../../db/client.js";
 import { attachments, patients } from "../../db/schema.js";
-import { evaluateClinicalAccess } from "../../security/medicalSecrecyWarden.js";
+import { auditMedicalAccessFromRequest } from "../../security/medicalAuditTrail.js";
 import type { VerifiedPrincipal } from "../../security/unifiedAuthPerimeter.js";
 import {
+	resolveAttachmentStaffAccess,
 	resolveSafeUploadPath,
 	sanitizeUploadFilename,
 	UPLOADS_DIR,
@@ -31,8 +32,9 @@ async function handleGetPatientAttachments(ctx: {
 	params: { patientId: string };
 	request: FastifyRequest;
 	reply: FastifyReply;
+	afterRead: (fn: () => Promise<void>) => void;
 }) {
-	const { tx, organizationId, principal, params, request, reply } = ctx;
+	const { tx, organizationId, principal, params, request, reply, afterRead } = ctx;
 	try {
 		const { patientId } = params;
 		if (!UUID_PATTERN.test(patientId)) {
@@ -57,34 +59,81 @@ async function handleGetPatientAttachments(ctx: {
 			});
 		}
 
+		const access = resolveAttachmentStaffAccess(principal, request);
+
 		// 152-ФЗ / 323-ФЗ ст. 13: Защита вложений архивированного пациента
-		if (patient.status === "archived") {
-			const staffRole = principal?.userId ? principal.role : (request.user?.role ?? null);
-			const evalAccess = evaluateClinicalAccess(staffRole, {
-				clinicalRole: principal?.clinicalRole ?? null,
-				canSignMedicalRecords: principal?.canSignMedicalRecords ?? false,
-				isMedicalWorker: principal?.isMedicalWorker,
-			});
-			if (!evalAccess.hasClinicalAccess) {
-				return reply.code(403).send({
-					error: "PermissionDenied",
-					permission: "patients.archived.attachments",
-					role: staffRole,
-					message:
-						"Отказ в доступе к вложениям архивированного пациента (152-ФЗ / 323-ФЗ ст. 13): извлечение файлов списанного в архив пациента неклиническим персоналом запрещено.",
+		if (patient.status === "archived" && !access.hasClinicalAccess) {
+			afterRead(async () => {
+				await auditMedicalAccessFromRequest(request, {
+					organizationId,
+					patientId,
+					action: "ACCESS_DENIED_ARCHIVED_PATIENT_ATTACHMENTS",
+					diagnosis:
+						"Отказ в доступе к вложениям архивированного пациента (152-ФЗ / 323-ФЗ ст. 13)",
 				});
-			}
+			});
+			return reply.code(403).send({
+				error: "PermissionDenied",
+				permission: "patients.archived.attachments",
+				role: access.role,
+				message:
+					"Отказ в доступе к вложениям архивированного пациента (152-ФЗ / 323-ФЗ ст. 13): извлечение файлов списанного в архив пациента неклиническим персоналом запрещено.",
+			});
+		}
+
+		// 152-ФЗ / 323-ФЗ ст. 13: Вложения активной карты доступны клиницистам и приёмной/координаторам,
+		// но закрыты для маркетинга, колл-центра, бухгалтерии и зуботехнической лаборатории.
+		if (!access.canAccessActivePatientDocs) {
+			afterRead(async () => {
+				await auditMedicalAccessFromRequest(request, {
+					organizationId,
+					patientId,
+					action: "ACCESS_DENIED_PATIENT_ATTACHMENTS",
+					diagnosis:
+						"Отказ в доступе к вложениям активного пациента (152-ФЗ / 323-ФЗ ст. 13)",
+				});
+			});
+			return reply.code(403).send({
+				error: "PermissionDenied",
+				permission: "patients.attachments.read",
+				role: access.role,
+				message:
+					"Отказ в доступе к вложениям пациента (152-ФЗ / 323-ФЗ ст. 13): просмотр документов карты недоступен для вашей роли.",
+			});
 		}
 
 		const rows = await tx
 			.select()
 			.from(attachments)
 			.where(
-				and(
-					eq(attachments.patientId, patientId),
-					eq(attachments.organizationId, organizationId),
-				),
+				access.hasClinicalAccess
+					? and(
+							eq(attachments.patientId, patientId),
+							eq(attachments.organizationId, organizationId),
+						)
+					: and(
+							eq(attachments.patientId, patientId),
+							eq(attachments.organizationId, organizationId),
+							isNull(attachments.visitId),
+						),
 			);
+
+		if (
+			access.hasClinicalAccess &&
+			(patient.status === "archived" || rows.some((a) => a.visitId !== null))
+		) {
+			afterRead(async () => {
+				await auditMedicalAccessFromRequest(request, {
+					organizationId,
+					patientId,
+					action: "VIEW_PATIENT_ATTACHMENTS",
+					metadata: {
+						count: rows.length,
+						archived: patient.status === "archived",
+					},
+				});
+			});
+		}
 
 		return reply.send({
 			files: rows.map((a) => ({
@@ -162,23 +211,41 @@ async function handlePostPatientAttachments(ctx: {
 			});
 		}
 
+		const access = resolveAttachmentStaffAccess(principal, request);
+
 		// 152-ФЗ / 323-ФЗ: Защита от модификации вложений архивированного пациента
-		if (patient.status === "archived") {
-			const staffRole = principal?.userId ? principal.role : (request.user?.role ?? null);
-			const evalAccess = evaluateClinicalAccess(staffRole, {
-				clinicalRole: principal?.clinicalRole ?? null,
-				canSignMedicalRecords: principal?.canSignMedicalRecords ?? false,
-				isMedicalWorker: principal?.isMedicalWorker,
+		if (patient.status === "archived" && !access.hasClinicalAccess) {
+			await auditMedicalAccessFromRequest(request, {
+				organizationId,
+				patientId,
+				action: "ACCESS_DENIED_ARCHIVED_PATIENT_ATTACHMENTS",
+				diagnosis:
+					"Отказ в загрузке вложений архивированному пациенту (152-ФЗ / 323-ФЗ ст. 13)",
 			});
-			if (!evalAccess.hasClinicalAccess) {
-				return reply.code(403).send({
-					error: "PermissionDenied",
-					permission: "patients.archived.attachments",
-					role: staffRole,
-					message:
-						"Отказ в загрузке вложений архивированному пациенту (152-ФЗ / 323-ФЗ ст. 13): модификация файлов списанного в архив пациента неклиническим персоналом запрещена.",
-				});
-			}
+			return reply.code(403).send({
+				error: "PermissionDenied",
+				permission: "patients.archived.attachments",
+				role: access.role,
+				message:
+					"Отказ в загрузке вложений архивированному пациенту (152-ФЗ / 323-ФЗ ст. 13): модификация файлов списанного в архив пациента неклиническим персоналом запрещена.",
+			});
+		}
+
+		if (!access.canAccessActivePatientDocs) {
+			await auditMedicalAccessFromRequest(request, {
+				organizationId,
+				patientId,
+				action: "ACCESS_DENIED_PATIENT_ATTACHMENTS",
+				diagnosis:
+					"Отказ в загрузке вложений активного пациента (152-ФЗ / 323-ФЗ ст. 13)",
+			});
+			return reply.code(403).send({
+				error: "PermissionDenied",
+				permission: "patients.attachments.write",
+				role: access.role,
+				message:
+					"Отказ в загрузке вложений пациента (152-ФЗ / 323-ФЗ ст. 13): добавление документов карты недоступно для вашей роли.",
+			});
 		}
 
 		if (typeof request.file !== "function") {
@@ -260,6 +327,18 @@ async function handlePostPatientAttachments(ctx: {
 				error: "AttachmentNotSaved",
 				message:
 					"Файл не сохранён: сервер не записал вложение. Повторите загрузку; если снова не выйдет — сообщите администратору клиники.",
+			});
+		}
+
+		if (patient.status === "archived") {
+			await auditMedicalAccessFromRequest(request, {
+				organizationId,
+				patientId,
+				action: "UPLOAD_ARCHIVED_PATIENT_ATTACHMENT",
+				metadata: {
+					attachmentId: attachment.id,
+					fileName: attachment.fileName,
+				},
 			});
 		}
 
