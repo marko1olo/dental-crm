@@ -5,8 +5,6 @@
 
 import React from "react";
 import {
-	Calendar,
-	CheckCircle2,
 	Download,
 	FileText,
 	PlusSquare,
@@ -22,18 +20,19 @@ import { useA2hsPrompt } from "./useA2hsPrompt";
 import "./pwaModal.css";
 
 export interface A2hsPromptModalProps {
-	isOpen?: boolean;
-	onClose?: () => void;
+	isOpen?: boolean | undefined;
+	onClose?: (() => void) | undefined;
+	isIos?: boolean | undefined;
 }
 
 export const A2hsPromptModal: React.FC<A2hsPromptModalProps> = ({
 	isOpen: controlledIsOpen,
 	onClose: controlledOnClose,
+	isIos: controlledIsIos,
 }) => {
 	const {
-		isInstallable,
 		isInstalled,
-		isIos,
+		isIos: hookIsIos,
 		isPromptOpen,
 		closePrompt,
 		dismissForCooldown,
@@ -41,6 +40,7 @@ export const A2hsPromptModal: React.FC<A2hsPromptModalProps> = ({
 	} = useA2hsPrompt();
 
 	const isOpen = controlledIsOpen !== undefined ? controlledIsOpen : isPromptOpen;
+	const isIos = controlledIsIos !== undefined ? controlledIsIos : hookIsIos;
 	const handleClose = controlledOnClose || closePrompt;
 
 	if (!isOpen || isInstalled) {
@@ -61,7 +61,7 @@ export const A2hsPromptModal: React.FC<A2hsPromptModalProps> = ({
 				<div className="a2hs-header">
 					<div className="flex items-center gap-3">
 						<div className="a2hs-app-badge">
-							<Smartphone className="w-6 h-6 text-white" />
+							<Smartphone className="w-6 h-6 text-[var(--primary-fg)]" aria-hidden="true" />
 						</div>
 						<div>
 							<div id="a2hs-title" className="a2hs-title">
@@ -88,7 +88,7 @@ export const A2hsPromptModal: React.FC<A2hsPromptModalProps> = ({
 				<div className="a2hs-perks-list">
 					<div className="a2hs-perk-item">
 						<div className="a2hs-perk-icon-wrap">
-							<Zap className="w-4 h-4" />
+							<Zap className="w-4 h-4" aria-hidden="true" />
 						</div>
 						<div>
 							<div className="a2hs-perk-title">Мгновенный запуск</div>
@@ -100,19 +100,19 @@ export const A2hsPromptModal: React.FC<A2hsPromptModalProps> = ({
 
 					<div className="a2hs-perk-item">
 						<div className="a2hs-perk-icon-wrap">
-							<ShieldCheck className="w-4 h-4 text-emerald-400" />
+							<ShieldCheck className="w-4 h-4" aria-hidden="true" />
 						</div>
 						<div>
 							<div className="a2hs-perk-title">Работа в метро без интернета</div>
 							<div className="a2hs-perk-desc">
-								Дата, время приёма, врач, адрес и схема проезда сохранены оффлайн
+								Дата, время приёма, врач, адрес и схема проезда сохранены офлайн
 							</div>
 						</div>
 					</div>
 
 					<div className="a2hs-perk-item">
 						<div className="a2hs-perk-icon-wrap">
-							<FileText className="w-4 h-4 text-cyan-400" />
+							<FileText className="w-4 h-4" aria-hidden="true" />
 						</div>
 						<div>
 							<div className="a2hs-perk-title">План лечения и чеки</div>
@@ -126,22 +126,30 @@ export const A2hsPromptModal: React.FC<A2hsPromptModalProps> = ({
 				{/* Instructions or Action */}
 				{isIos ? (
 					<div className="a2hs-ios-steps" data-testid="a2hs-ios-instructions">
-						<div className="text-xs font-semibold text-white mb-1 flex items-center gap-1.5">
-							<Sparkles className="w-3.5 h-3.5 text-amber-400" />
-							Инструкция по установке в Safari на iOS:
+						<div className="text-xs font-semibold text-[var(--ink)] mb-1 flex items-center gap-1.5">
+							<Sparkles className="w-3.5 h-3.5 text-[var(--warn-fg)] shrink-0" aria-hidden="true" />
+							Как установить в Safari на iOS:
 						</div>
 						<div className="a2hs-step-row">
 							<div className="a2hs-step-num">1</div>
-							<div className="flex items-center gap-1.5">
-								Нажмите кнопку <Share2 className="w-4 h-4 text-sky-400 inline" /> «Поделиться» внизу
-								Safari
+							<div>
+								Нажмите кнопку{" "}
+								<Share2
+									className="w-4 h-4 text-[var(--info-fg)] inline-block align-text-bottom mx-0.5"
+									aria-hidden="true"
+								/>{" "}
+								«Поделиться» внизу Safari
 							</div>
 						</div>
 						<div className="a2hs-step-row">
 							<div className="a2hs-step-num">2</div>
-							<div className="flex items-center gap-1.5">
-								Выберите пункт <PlusSquare className="w-4 h-4 text-sky-400 inline" /> «На экран
-								«Домой»»
+							<div>
+								Выберите пункт{" "}
+								<PlusSquare
+									className="w-4 h-4 text-[var(--info-fg)] inline-block align-text-bottom mx-0.5"
+									aria-hidden="true"
+								/>{" "}
+								«На экран „Домой“»
 							</div>
 						</div>
 						<div className="a2hs-step-row">

@@ -8,8 +8,9 @@
  *    zero legacy `rgba(15,23,42|30,41,59|51,65,85,...)`, zero foreground `color: var(--teal[,)])`
  *    or `color: #0d9488`, zero cyclic `--x: var(--x)`, zero removed `!important` in
  *    `auditTrail.css`, preserved `border-color: var(--teal)`).
- * 2. Executes `resolveTheme()` for all 11 themes to prove `authTheme*.css` (`html.light`) covers
- *    all 5 light themes and expanded `:is(..., html.dark, .dark)` covers all 6 dark themes.
+ * 2. Executes `resolveTheme()` for all 11 themes to prove `authTheme*.css` covers all 5 light
+ *    themes (`:is([data-theme=...], html.light:not([data-theme]))`) and expanded
+ *    `:is(..., html.dark, .dark)` covers all 6 dark themes.
  * 3. Extracts actual `(color, background)` token declarations directly from migrated CSS rules
  *    and evaluates WCAG 2.1 AA (>= 4.5:1) via `parseTokensCss` + `collectWcagFailures` +
  *    alpha-compositing over all 5 surface backdrops (`--bg`, `--paper`, `--paper-soft`,
@@ -24,6 +25,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
+import postcss, { type Root } from "postcss";
 import { resolveTheme } from "../lib/themeClasses.js";
 import {
 	collectWcagFailures,
@@ -131,12 +133,64 @@ function assertBalancedBraces(css: string, relPath: string): void {
 	assert.equal(depth, 0, `Unbalanced braces (depth=${depth}) in ${relPath}`);
 }
 
+function parseCssRoot(css: string, relPath: string): Root {
+	return postcss.parse(css, { from: relPath });
+}
+
+function normalizeSelector(selector: string): string {
+	return selector.replace(/\s+/g, " ").trim();
+}
+
+function ruleToBody(rule: { each: (cb: (node: { type: string; prop?: string; value?: string }) => void) => void }): string {
+	const decls: string[] = [];
+	rule.each((node) => {
+		if (node.type === "decl" && node.prop && node.value !== undefined) {
+			decls.push(`${node.prop.trim()}: ${node.value.trim()};`);
+		}
+	});
+	return decls.join(" ");
+}
+
 function extractRuleBody(css: string, selector: string): string {
-	const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-	const re = new RegExp(`(?:^|[}\\s,])${escaped}\\s*\\{([^}]*)\\}`, "m");
-	const match = re.exec(css);
-	assert.ok(match?.[1], `Expected CSS rule body for selector "${selector}"`);
-	return match[1];
+	const root = parseCssRoot(css, "inline.css");
+	const target = normalizeSelector(selector);
+	let matchedBody: string | null = null;
+	root.walkRules((rule) => {
+		if (matchedBody !== null) return;
+		const members = rule.selector.split(",").map(normalizeSelector);
+		if (normalizeSelector(rule.selector) === target || members.includes(target)) {
+			matchedBody = ruleToBody(rule);
+		}
+	});
+	assert.ok(matchedBody, `Expected CSS rule body for selector "${selector}"`);
+	return matchedBody;
+}
+
+function extractAuthLightRuleBody(css: string, suffix: string, relPath: string): string {
+	const root = parseCssRoot(css, relPath);
+	const normalizedSuffix = normalizeSelector(suffix);
+	let matchedSelector: string | null = null;
+	let matchedBody: string | null = null;
+	root.walkRules((rule) => {
+		if (matchedBody !== null) return;
+		const sel = normalizeSelector(rule.selector);
+		if (sel.startsWith(":is(") && sel.endsWith(`) ${normalizedSuffix}`)) {
+			matchedSelector = sel;
+			matchedBody = ruleToBody(rule);
+		}
+	});
+	assert.ok(matchedSelector && matchedBody, `Expected :is(...) ${normalizedSuffix} rule in ${relPath}`);
+	for (const theme of LIGHT_THEMES) {
+		assert.ok(
+			matchedSelector.includes(`[data-theme="${theme}"]`),
+			`Expected ${relPath} rule for ${normalizedSuffix} to cover [data-theme="${theme}"]`,
+		);
+	}
+	assert.ok(
+		matchedSelector.includes("html.light:not([data-theme])"),
+		`Expected ${relPath} rule for ${normalizedSuffix} to cover html.light:not([data-theme])`,
+	);
+	return matchedBody;
 }
 
 function extractVar(
@@ -317,27 +371,44 @@ describe("Batch 61: Dark-slate hex sweep & 11-theme --teal-text contrast across 
 			}
 		}
 
-		// Light-theme authStyles rules across all 5 light themes
+		// Light-theme authStyles rules across all 5 light themes (PostCSS AST)
 		const authPinCss = readCss("styles/authStyles/authThemePinPad.css");
-		const authSubmitRule = extractRuleBody(authPinCss, 'html.light:not(.dark):not([data-theme="dark"]) .auth-submit-btn');
+		const authSubmitRule = extractAuthLightRuleBody(
+			authPinCss,
+			".auth-submit-btn",
+			"styles/authStyles/authThemePinPad.css",
+		);
 		const authSubmitFg = extractVar(authSubmitRule, "color");
 		const authSubmitBg = extractVar(authSubmitRule, "background");
 		const authSubmitHoverBg = extractVar(
-			extractRuleBody(authPinCss, 'html.light:not(.dark):not([data-theme="dark"]) .auth-submit-btn:hover:not(:disabled)'),
+			extractAuthLightRuleBody(
+				authPinCss,
+				".auth-submit-btn:hover:not(:disabled)",
+				"styles/authStyles/authThemePinPad.css",
+			),
 			"background",
 		);
 		const authLogoFg = extractVar(
-			extractRuleBody(authPinCss, 'html.light:not(.dark):not([data-theme="dark"]) .auth-logo-box'),
+			extractAuthLightRuleBody(
+				authPinCss,
+				".auth-logo-box",
+				"styles/authStyles/authThemePinPad.css",
+			),
 			"color",
 		);
 		const authRoleBadgeFg = extractVar(
-			extractRuleBody(authPinCss, 'html.light:not(.dark):not([data-theme="dark"]) .auth-role-badge'),
+			extractAuthLightRuleBody(
+				authPinCss,
+				".auth-role-badge",
+				"styles/authStyles/authThemePinPad.css",
+			),
 			"color",
 		);
 		const authTourFooterFg = extractVar(
-			extractRuleBody(
+			extractAuthLightRuleBody(
 				readCss("styles/authStyles/authThemeTour.css"),
-				'html.light:not(.dark):not([data-theme="dark"]) .auth-demo-role-card.selected .auth-demo-role-footer',
+				".auth-demo-role-card.selected .auth-demo-role-footer",
+				"styles/authStyles/authThemeTour.css",
 			),
 			"color",
 		);

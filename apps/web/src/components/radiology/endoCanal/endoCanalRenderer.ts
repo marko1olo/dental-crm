@@ -83,7 +83,8 @@ export function drawEndoCanalMeasurement(
 		ctx.stroke();
 	}
 
-	ctx.fillStyle = "#2dd4bf";
+	// --palette-teal-300: Canvas 2D cannot resolve var(...); 3.35:1 on #707070 mid-gray, 14.20:1 on black
+	ctx.fillStyle = "#5eead4";
 	ctx.strokeStyle = "#134e4a";
 	ctx.lineWidth = 1.0;
 	ctx.beginPath();

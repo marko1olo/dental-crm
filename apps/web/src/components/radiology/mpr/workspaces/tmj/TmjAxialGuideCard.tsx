@@ -184,7 +184,7 @@ export const TmjAxialGuideCard: React.FC<TmjAxialGuideCardProps> = ({
 									y1={ln.y1Norm * 100}
 									x2={ln.x2Norm * 100}
 									y2={ln.y2Norm * 100}
-									stroke={isActive ? "#2dd4bf" : "#facc15"}
+									stroke={isActive ? "var(--palette-teal-300)" : "#facc15"}
 									strokeWidth={ln.isCenter || isActive ? 0.9 : 0.55}
 									strokeDasharray={ln.isCenter ? undefined : "2.2 1.8"}
 									strokeOpacity={ln.isCenter || isActive ? 0.95 : 0.8}
@@ -233,7 +233,7 @@ export const TmjAxialGuideCard: React.FC<TmjAxialGuideCardProps> = ({
 					</text>
 
 					{/* Center crosshair dot */}
-					<circle cx="50" cy="50" r="1.2" fill="#2dd4bf" />
+					<circle cx="50" cy="50" r="1.2" fill="var(--palette-teal-300)" />
 
 					{/* Draggable rotation handle ring */}
 					<circle

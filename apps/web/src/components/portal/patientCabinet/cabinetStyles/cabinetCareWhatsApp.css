@@ -47,7 +47,7 @@
 	border-radius: var(--pc-radius-md);
 	font-size: 0.9375rem;
 	font-weight: 800;
-	background: #25d366;
+	background: #15803d;
 	color: #ffffff;
 	border: none;
 	cursor: pointer;
@@ -57,11 +57,11 @@
 	gap: 8px;
 	text-decoration: none;
 	touch-action: manipulation;
-	box-shadow: 0 4px 14px rgba(37, 211, 102, 0.35);
+	box-shadow: 0 4px 14px rgba(21, 128, 61, 0.28);
 	transition: all 0.15s ease;
 }
 
 .pc-whatsapp-btn:hover {
-	background: #20ba59;
+	background: #166534;
 	transform: scale(1.02);
 }

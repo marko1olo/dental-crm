@@ -203,10 +203,10 @@ export const IntraoralScan3DViewerModal: React.FC<IntraoralScan3DViewerModalProp
 										style={{
 											fontSize: "11px",
 											padding: "2px 8px",
-											background: "rgba(13, 148, 136, 0.15)",
-											color: "#2dd4bf",
+											background: "var(--teal-soft)",
+											color: "var(--teal-text)",
 											borderRadius: "4px",
-											border: "1px solid rgba(13, 148, 136, 0.3)",
+											border: "1px solid var(--teal-ring)",
 											fontWeight: 600,
 										}}
 									>
