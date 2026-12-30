@@ -337,7 +337,7 @@ export const REPRESENTATIVE_DOCUMENT_TEMPLATE_VARIABLES: readonly DocumentTempla
 		domain: "representative",
 		name: "Адрес регистрации представителя",
 		description: "Адрес постоянной регистрации представителя",
-		exampleValue: "г. Москва, ул. Арбат, д. 10, кв. 25",
+		exampleValue: "ул. Центральная, д. 1, кв. 1",
 		resolverPath: "representative.address",
 	},
 	{

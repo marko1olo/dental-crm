@@ -44,7 +44,10 @@ export function buildFnsQrString(params: {
 	const minutes = String(dateObj.getMinutes()).padStart(2, "0");
 	const t = `${year}${month}${day}T${hours}${minutes}`;
 	const s = params.totalRubFormatted;
-	const fn = params.fnSerial;
+	const fn = params.fnSerial.trim();
+	if (!fn) {
+		return "";
+	}
 	const i = String(params.fiscalDocNumber);
 	const fp = params.fiscalSign;
 	const n = params.operationType === "income_return" ? "2" : "1";

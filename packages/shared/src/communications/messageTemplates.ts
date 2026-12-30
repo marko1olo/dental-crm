@@ -111,7 +111,7 @@ export const DYNAMIC_MESSAGE_MACROS: readonly DynamicMacroMetadata[] = [
 		label: "Адрес клиники",
 		category: "clinic",
 		description: "Фактический адрес клиники для навигации",
-		example: "г. Москва, ул. Арбат, д. 24",
+		example: "ул. Центральная, д. 1",
 		aliases: ["address"],
 	},
 	{

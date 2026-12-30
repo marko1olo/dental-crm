@@ -172,7 +172,7 @@ export function processOfflineFiscalBatch(
 	// Step 3: Shift Partitioning and Receipt Generation
 	let currentShiftNumber = options.startingShiftNumber ?? 1;
 	let currentFiscalDocNumber = options.startingFiscalDocNumber ?? 1001;
-	const fnSerial = options.fnSerial ?? "9960440301849210";
+	const fnSerial = options.fnSerial?.trim() ?? "";
 
 	const batchShifts: BatchShiftContainer[] = [];
 	const allProcessedReceipts: ProcessedFiscalReceiptRecord[] = [];

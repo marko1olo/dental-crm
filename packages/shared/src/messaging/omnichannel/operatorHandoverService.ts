@@ -8,6 +8,7 @@
  * 4. Operator takeover and bot release lifecycle.
  */
 
+import { generateSecureAlphanumericId } from "../../utils/idGenerators.js";
 import type {
 	BotDialogContext,
 	OperatorHandoverRequest,
@@ -30,7 +31,7 @@ export class OperatorHandoverService {
 				? "high"
 				: "normal";
 
-		const handoverId = `ho_${Date.now()}_${Math.random().toString(36).substring(2, 8)}`;
+		const handoverId = `ho_${Date.now()}_${generateSecureAlphanumericId(6)}`;
 
 		// History snippet (last 3 entries)
 		const recentHistory = context.history
@@ -40,12 +41,12 @@ export class OperatorHandoverService {
 
 		const urgencyLabel =
 			urgency === "critical"
-				? "🚨 ЭКСТРЕННО (ОСТРАЯ БОЛЬ / CITO)"
+				? "Экстренно: острая боль"
 				: urgency === "high"
-				? "⚠️ ВЫСОКИЙ ПРИОРИТЕТ"
-				: "ℹ️ Стандартное обращение";
+				? "Высокий приоритет"
+				: "Обычное обращение";
 
-		const title = `${urgencyLabel}: Обращение в ${context.channel.toUpperCase()}`;
+		const title = `${urgencyLabel} — обращение в ${OperatorHandoverService.formatChannelLabel(context.channel)}`;
 		const body =
 			`Пациент: ${context.patientName || "Не указано"} (${context.patientPhone})\n` +
 			`Причина: ${this.formatReasonRu(reason)}\n` +
@@ -54,8 +55,8 @@ export class OperatorHandoverService {
 
 		const autoReply =
 			urgency === "critical"
-				? "🚨 Передали ваш запрос дежурному администратору с высшим приоритетом! Администратор подключается к чату и сейчас ответит вам."
-				: "Переключаю вас на администратора клиники. Специалист ответит вам в течение нескольких минут. Пожалуйста, оставайтесь на связи!";
+				? "Передали ваш запрос дежурному администратору с высшим приоритетом — он подключается к чату и ответит в ближайшее время."
+				: "Переключаю вас на администратора клиники. Он ответит в течение нескольких минут — оставайтесь, пожалуйста, на связи.";
 
 		// Mutate context handover state
 		context.handoverActive = true;
@@ -100,8 +101,8 @@ export class OperatorHandoverService {
 		return {
 			success: true,
 			message: trimmedOperator
-				? `Оператор ${trimmedOperator} подключился к диалогу. Бот временно отключен.`
-				: "Оператор подключился к диалогу. Бот временно отключен.",
+				? `Оператор ${trimmedOperator} подключился к диалогу. Бот временно отключён.`
+				: "Оператор подключился к диалогу. Бот временно отключён.",
 		};
 	}
 
@@ -118,13 +119,13 @@ export class OperatorHandoverService {
 
 		context.history.push({
 			role: "operator",
-			text: "[Диалог возвращен под управление бота]",
+			text: "[Диалог возвращён под управление бота]",
 			timestamp: Date.now(),
 		});
 
 		return {
 			success: true,
-			message: "Диалог переведен обратно в режим авто-бота.",
+			message: "Диалог переведён обратно в режим автоматических ответов.",
 		};
 	}
 
@@ -133,6 +134,21 @@ export class OperatorHandoverService {
 	 */
 	static isHandoverActive(context: BotDialogContext): boolean {
 		return context.handoverActive;
+	}
+
+	private static formatChannelLabel(channel: BotDialogContext["channel"]): string {
+		switch (channel) {
+			case "whatsapp":
+				return "WhatsApp";
+			case "telegram":
+				return "Telegram";
+			case "sms":
+				return "SMS";
+			case "maxibot":
+				return "MAX";
+			case "vk":
+				return "ВКонтакте";
+		}
 	}
 
 	private static formatReasonRu(reason: OperatorHandoverRequest["reason"]): string {
