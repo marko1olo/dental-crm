@@ -147,7 +147,12 @@ describe("Copilot Studio SSOT & Voice Suite", () => {
     assert.ok(CLINICAL_QUICK_PRESETS.length >= 6);
     const phrases = CLINICAL_QUICK_PRESETS.map((p) => p.label);
     assert.ok(phrases.includes("Кариес 16"));
-    assert.ok(phrases.includes("Анестезия септанест"));
+    assert.ok(phrases.includes("Местная анестезия"));
+    assert.equal(phrases.some((p) => /септанест/i.test(p)), false);
+    const anesthesiaPreset = CLINICAL_QUICK_PRESETS.find((p) => p.label === "Местная анестезия");
+    assert.ok(anesthesiaPreset);
+    assert.match(anesthesiaPreset.prompt, /артикаин/i);
+    assert.equal(/септанест/i.test(anesthesiaPreset.prompt), false);
     assert.ok(phrases.includes("Коффердам"));
     assert.ok(phrases.includes("Запиши на завтра в 14:00"));
   });

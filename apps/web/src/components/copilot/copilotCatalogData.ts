@@ -102,7 +102,7 @@ export const CLINICAL_QUICK_PRESETS: ClinicalQuickPreset[] = [
     prompt: "Протокол операции: атипичное удаление ретинированного дистопированного зуба 38" },
   { id: "preset-implant-turnkey", label: "Смета на имплантацию под ключ", actionBadge: "Касса и сметы", category: "billing",
     prompt: "Сформируй комплексную смету на дентальную имплантацию под ключ с коронкой" },
-  { id: "preset-septanest", label: "Анестезия септанест", prompt: "Инфильтрационная анестезия: Септанест 1:100 000, 1.7 мл, без осложнений", actionBadge: "Анестезия", category: "pharmacology" },
+  { id: "preset-septanest", label: "Местная анестезия", prompt: "Инфильтрационная анестезия: артикаин 4% с эпинефрином 1:100 000, 1.7 мл, без осложнений", actionBadge: "Анестезия", category: "pharmacology" },
   { id: "preset-cofferdam", label: "Коффердам", prompt: "Изоляция операционного поля коффердамом с клампом, фиксация надежная", actionBadge: "Изоляция", category: "soap" },
   { id: "preset-book-tomorrow", label: "Запиши на завтра в 14:00", prompt: "Запиши пациента на завтра в 14:00 на контрольный осмотр и полировку", actionBadge: "Расписание", category: "schedule" },
 ];

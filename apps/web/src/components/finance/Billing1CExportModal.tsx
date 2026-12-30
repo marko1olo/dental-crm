@@ -103,7 +103,24 @@ export function Billing1CExportModal(props: Billing1CExportModalProps): React.Re
 								</DenteButton>
 							</div>
 							{state.serverExportError && (
-								<div className="w-full text-[var(--danger)]">{state.serverExportError}</div>
+								<div
+									role="alert"
+									data-testid="server-1c-export-error"
+									className="w-full flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--bad-fg)]/30 bg-[var(--bad-bg)] px-3 py-2 text-xs text-[var(--bad-fg)]"
+								>
+									<span>{state.serverExportError}</span>
+									<DenteButton
+										type="button"
+										variant="secondary"
+										size="sm"
+										className="shrink-0"
+										onClick={() => void state.loadServerCommerceMl(state.startDateIso, state.endDateIso)}
+										aria-busy={state.serverExportLoading}
+										data-testid="btn-retry-server-1c-commerceml"
+									>
+										{state.serverExportLoading ? "Загрузка" : "Повторить"}
+									</DenteButton>
+								</div>
 							)}
 						</div>
 					)}

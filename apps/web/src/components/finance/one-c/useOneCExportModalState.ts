@@ -91,23 +91,41 @@ export function useOneCExportModalState(p: UseOneCExportModalStateParams) {
 	const [serverSha256, setServerSha256] = useState<string | null>(null);
 	const [serverItems, setServerItems] = useState<readonly OneCExportItem[]>([]);
 	const [serverTotalKop, setServerTotalKop] = useState<number>(0);
+	const requestSeqRef = useRef(0);
+	const loadedPeriodRef = useRef<string | null>(null);
 
 	const loadServerCommerceMl = useCallback(
 		async (fromIso = startDateIso, toIso = endDateIso) => {
+			const reqId = requestSeqRef.current + 1;
+			requestSeqRef.current = reqId;
+			const periodKey = `${fromIso}|${toIso}`;
 			setServerExportLoading(true);
 			setServerExportError(null);
 			try {
 				const url = `/api/v1/integrations/1c/commerceml/export?startDateIso=${encodeURIComponent(fromIso)}&endDateIso=${encodeURIComponent(toIso)}&format=json`;
 				const res = await fetch(url, { headers: denteClinicalReadHeaders() });
+				if (requestSeqRef.current !== reqId) return;
 				if (!res.ok) {
-					const msg = await readApiErrorMessage(
-						res,
-						`Ошибка выгрузки CommerceML 1С (HTTP ${res.status})`,
-					);
+					const fallbackMessage =
+						res.status === 401
+							? "Сессия истекла. Выбранный период сохранён — войдите снова и нажмите «Повторить»."
+							: res.status === 403
+								? "Недостаточно прав для выгрузки в 1С. Выбранный период сохранён — обратитесь к руководителю клиники."
+								: "Не удалось загрузить выгрузку для 1С. Выбранный период сохранён — нажмите «Повторить».";
+					const msg = await readApiErrorMessage(res, fallbackMessage);
+					if (requestSeqRef.current !== reqId) return;
+					if (loadedPeriodRef.current !== periodKey) {
+						setServerXml(null);
+						setServerSha256(null);
+						setServerItems([]);
+						setServerTotalKop(0);
+						loadedPeriodRef.current = null;
+					}
 					setServerExportError(msg);
 					return;
 				}
 				const rawJson: unknown = await res.json();
+				if (requestSeqRef.current !== reqId) return;
 				const payload = unwrapApiEnvelope(rawJson);
 				const rec = isPlainRecord(payload) ? payload : {};
 				const xml = typeof rec.xml === "string" ? rec.xml : null;
@@ -144,6 +162,7 @@ export function useOneCExportModalState(p: UseOneCExportModalStateParams) {
 					"retailSalesDocument.totalKopecks",
 				);
 
+				loadedPeriodRef.current = periodKey;
 				setServerXml(xml);
 				setServerSha256(sha256);
 				setServerItems(extractedItems);
@@ -155,10 +174,22 @@ export function useOneCExportModalState(p: UseOneCExportModalStateParams) {
 							: 0,
 				);
 			} catch (err: unknown) {
+				if (requestSeqRef.current !== reqId) return;
 				clientLogger.warn("useOneCExportModalState export failed", err);
-				setServerExportError(err instanceof Error ? err.message : "Сетевая ошибка при выгрузке CommerceML 1С");
+				if (loadedPeriodRef.current !== periodKey) {
+					setServerXml(null);
+					setServerSha256(null);
+					setServerItems([]);
+					setServerTotalKop(0);
+					loadedPeriodRef.current = null;
+				}
+				setServerExportError(
+					"Нет связи с сервером — не удалось загрузить выгрузку для 1С. Выбранный период сохранён, нажмите «Повторить».",
+				);
 			} finally {
-				setServerExportLoading(false);
+				if (requestSeqRef.current === reqId) {
+					setServerExportLoading(false);
+				}
 			}
 		},
 		[endDateIso, startDateIso],

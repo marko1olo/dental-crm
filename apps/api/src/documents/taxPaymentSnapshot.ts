@@ -101,7 +101,7 @@ function selectedPaymentIdsForTaxDocument(
 	);
 }
 
-const NON_MEDICAL_CALCULATION_SUBJECTS = new Set<string>([
+export const NON_MEDICAL_CALCULATION_SUBJECTS = new Set<string>([
 	"commodity",
 	"goods",
 	"goods_with_marking",

@@ -305,6 +305,16 @@ function resolveCompositeTree(
 			resolveCompositeTree(child, contextMap, componentHooks, `${keyPath}.${idx}`, depth + 1),
 		);
 	}
+	if (typeof node === "object" && Reflect.get(node, "$$typeof") === Symbol.for("react.portal")) {
+		const portalChildren = resolveCompositeTree(
+			Reflect.get(node, "children") as ReactNode,
+			contextMap,
+			componentHooks,
+			`${keyPath}:portal`,
+			depth + 1,
+		);
+		return React.createElement(React.Fragment, null, portalChildren);
+	}
 	if (!React.isValidElement<Record<string, unknown>>(node)) {
 		return node;
 	}
@@ -407,6 +417,8 @@ function collectElements(
 	if (React.isValidElement<Record<string, unknown>>(node)) {
 		if (predicate(node)) out.push(node);
 		collectElements(node.props.children as ReactNode, predicate, out);
+	} else if (typeof node === "object" && Reflect.get(node, "$$typeof") === Symbol.for("react.portal")) {
+		collectElements(Reflect.get(node, "children") as ReactNode, predicate, out);
 	}
 }
 
@@ -416,6 +428,9 @@ export function extractReactTreeText(node: ReactNode): string {
 	if (Array.isArray(node)) return node.map(extractReactTreeText).join("");
 	if (React.isValidElement<Record<string, unknown>>(node)) {
 		return extractReactTreeText(node.props.children as ReactNode);
+	}
+	if (typeof node === "object" && Reflect.get(node, "$$typeof") === Symbol.for("react.portal")) {
+		return extractReactTreeText(Reflect.get(node, "children") as ReactNode);
 	}
 	return "";
 }

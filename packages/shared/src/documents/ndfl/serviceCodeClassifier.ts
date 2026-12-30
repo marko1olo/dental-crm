@@ -23,13 +23,16 @@ export function classifyNdflServiceCode(serviceName?: string, code804n?: string)
 	return resolveTaxDeductionCategoryShared(code804n, serviceName);
 }
 
+const RETAIL_FLOSS_THREAD_RE =
+	/(?<![\p{L}\p{N}])нит(?:ь|и|ью|ей|ям|ями|ях)(?![\p{L}\p{N}])/u;
+
 /**
  * Проверка, является ли позиция сопутствующим товаром (зубные щетки, пасты, ирригаторы).
  * По ст. 219 НК РФ вычет предоставляется ТОЛЬКО на медицинские услуги.
  * Сопутствующие товары исключаются из справки.
  */
 export function isNonMedicalGood(name?: string, category?: string): boolean {
-	const catNorm = (category || "").toLowerCase();
+	const catNorm = (category || "").toLowerCase().replaceAll("ё", "е");
 	if (
 		[
 			"goods",
@@ -45,16 +48,18 @@ export function isNonMedicalGood(name?: string, category?: string): boolean {
 		return true;
 	}
 
-	const nameNorm = (name || "").toLowerCase();
+	const nameNorm = (name || "").toLowerCase().replaceAll("ё", "е");
+	if (RETAIL_FLOSS_THREAD_RE.test(nameNorm)) {
+		return true;
+	}
+
 	const retailKeywords = [
 		"щетк",
 		"паст",
 		"ирригатор",
-		"нить",
 		"флосс",
 		"ополаскивател",
 		"ершик",
-		"ёршик",
 		"косметик",
 		"набор гигиен",
 		"набор для отбеливан",
