@@ -1,4 +1,4 @@
-import { formatShortEntityCode } from "@dental/shared";
+import { ROLE_REGISTRY, formatShortEntityCode } from "@dental/shared";
 import type {
 	AiRecognitionTarget,
 	Appointment,
@@ -411,22 +411,22 @@ export const clinicModeLabels: Record<
 };
 
 export const staffRoleLabels: Record<StaffRole, string> = {
-	owner: "Владелец",
-	admin: "Администратор системы",
-	system_admin: "Системный администратор",
-	head_doctor: "Главный врач",
-	manager: "Управляющий",
-	accountant: "Бухгалтер",
-	senior_admin: "Старший администратор",
-	administrator: "Администратор",
-	registrar: "Регистратор",
-	doctor: "Врач",
-	senior_nurse: "Старшая медсестра",
-	assistant: "Ассистент",
-	curator: "Куратор",
-	call_center_operator: "Оператор колл-центра",
-	marketer: "Маркетолог",
-	dental_technician: "Зубной техник",
+	owner: ROLE_REGISTRY.owner.shortLabelRu,
+	admin: ROLE_REGISTRY.admin.labelRu,
+	system_admin: ROLE_REGISTRY.system_admin.labelRu,
+	head_doctor: ROLE_REGISTRY.head_doctor.labelRu,
+	manager: ROLE_REGISTRY.manager.labelRu,
+	accountant: ROLE_REGISTRY.accountant.labelRu,
+	senior_admin: ROLE_REGISTRY.senior_admin.labelRu,
+	administrator: ROLE_REGISTRY.administrator.shortLabelRu,
+	registrar: ROLE_REGISTRY.registrar.labelRu,
+	doctor: ROLE_REGISTRY.doctor.shortLabelRu,
+	senior_nurse: ROLE_REGISTRY.senior_nurse.labelRu,
+	assistant: ROLE_REGISTRY.assistant.shortLabelRu,
+	curator: ROLE_REGISTRY.curator.shortLabelRu,
+	call_center_operator: ROLE_REGISTRY.call_center_operator.labelRu,
+	marketer: ROLE_REGISTRY.marketer.labelRu,
+	dental_technician: ROLE_REGISTRY.dental_technician.labelRu,
 };
 
 /**

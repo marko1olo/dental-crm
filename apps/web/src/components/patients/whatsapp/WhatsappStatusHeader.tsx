@@ -25,7 +25,7 @@ export function WhatsappStatusHeader({
 			<div className="mb-2.5 pb-2 border-b border-[var(--line-subtle)]">
 				<div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-2">
 					<h3 className="text-sm font-semibold text-[var(--ink)] flex items-center gap-1.5 min-w-0 m-0">
-						<MessageSquare size={15} className="text-[var(--primary)] shrink-0" aria-hidden="true" />
+						<MessageSquare size={15} className="text-[var(--primary-text)] shrink-0" aria-hidden="true" />
 						<span className="whitespace-nowrap">Сообщение пациенту</span>
 					</h3>
 					<div className="flex items-center gap-2 shrink-0">

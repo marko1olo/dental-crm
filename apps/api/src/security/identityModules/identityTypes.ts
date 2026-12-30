@@ -1,17 +1,17 @@
+import type { StaffRole as CanonicalStaffRole } from "@dental/shared";
 import type { FastifyRequest } from "fastify";
 
 export const CLINIC_TOKEN_HEADER = "x-dente-clinic-token";
 export const STAFF_TOKEN_HEADER = "x-dente-staff-token";
 export const ORGANIZATION_HEADER = "x-organization-id";
 
-export type StaffRole =
-	| "owner"
-	| "admin"
-	| "administrator"
-	| "doctor"
-	| "assistant"
-	| "manager"
-	| string;
+/**
+ * Роль в HTTP-контексте аутентификации API.
+ * Включает канонический SSOT `StaffRole` из `@dental/shared` плюс открытый `string`
+ * для обратной совместимости с неразобранными строками в заголовках/токенах/БД.
+ * (Проверка прав всегда остаётся fail-closed через `resolveRoleStrict` / `normalizeStaffRoleStrict`.)
+ */
+export type StaffRole = CanonicalStaffRole | (string & {});
 
 export interface RequestIdentity {
 	organizationId: string | null;

@@ -17,6 +17,7 @@ export interface ApiVisitRow {
 	objectiveStatus?: string | null | undefined;
 	diagnosis?: string | null | undefined;
 	treatmentPlan?: string | null | undefined;
+	doctorName?: string | null | undefined;
 	status: string;
 	createdAt: string;
 }
@@ -26,6 +27,7 @@ export interface ApiDiaryRow {
 	visitId: string;
 	patientId?: string | null | undefined;
 	doctorId?: string | null | undefined;
+	doctorName?: string | null | undefined;
 	anamnesis?: string | null | undefined;
 	statusLocalis?: string | null | undefined;
 	diagnosisIcd10?: string | null | undefined;
@@ -69,6 +71,11 @@ export function mapApiRecordsToClinicalVisits(
 		const diagnosisCode = diary?.diagnosisIcd10 || v.diagnosis || "K00";
 		const diagnosisTitle = v.diagnosis || (diary?.diagnosisIcd10 ? `Диагноз ${diary.diagnosisIcd10}` : "Клинический приём");
 
+		const resolvedDoctorName =
+			(typeof v.doctorName === "string" && v.doctorName.trim()) ||
+			(typeof diary?.doctorName === "string" && diary.doctorName.trim()) ||
+			"—";
+
 		items.push({
 			id: v.id,
 			date: v.createdAt || validDate.toISOString(),
@@ -79,7 +86,7 @@ export function mapApiRecordsToClinicalVisits(
 			toothNumber,
 			diagnosisCode,
 			diagnosisTitle,
-			doctorName: "Врач-стоматолог",
+			doctorName: resolvedDoctorName,
 			specialty: "therapy",
 			specialtyLabelRu: "Терапия",
 			amountRub: 0,
@@ -104,6 +111,9 @@ export function mapApiRecordsToClinicalVisits(
 		const monthNameRu = `${MONTH_NAMES[validDate.getMonth()] || "Январь"} ${year}`;
 		const time = validDate.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
 
+		const resolvedDiaryDoctorName =
+			(typeof d.doctorName === "string" && d.doctorName.trim()) || "—";
+
 		items.push({
 			id: d.id,
 			date: d.createdAt || validDate.toISOString(),
@@ -114,7 +124,7 @@ export function mapApiRecordsToClinicalVisits(
 			toothNumber: d.diagnosisTooth || null,
 			diagnosisCode: d.diagnosisIcd10 || "K00",
 			diagnosisTitle: d.diagnosisIcd10 ? `Диагноз ${d.diagnosisIcd10}` : "Дневник приёма",
-			doctorName: "Врач-стоматолог",
+			doctorName: resolvedDiaryDoctorName,
 			specialty: "therapy",
 			specialtyLabelRu: "Терапия",
 			amountRub: 0,

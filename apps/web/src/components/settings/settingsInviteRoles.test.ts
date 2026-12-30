@@ -10,7 +10,7 @@
 
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { staffRoleSchema } from "@dental/shared";
+import { ROLE_REGISTRY, staffRoleSchema } from "@dental/shared";
 
 import { getFilteredAppViews } from "../../workspaceShell";
 import { staffRoleLabels } from "../../workspaceUiLabels";
@@ -132,7 +132,7 @@ describe("подпись должности сотрудника", () => {
 	});
 
 	test("роль вне схемы не оставляет место должности пустым", () => {
-		assert.equal(staffRoleTitle("admin"), "Администратор системы");
+		assert.equal(staffRoleTitle("admin"), ROLE_REGISTRY.admin.labelRu);
 		const unknownTitle = staffRoleTitle("legacy_unknown_role");
 		assert.ok(unknownTitle.length > 0);
 		assert.match(unknownTitle, /^Должность не распознана/);

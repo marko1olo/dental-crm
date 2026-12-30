@@ -12,6 +12,10 @@ import { DenteButton } from "../../ui";
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+export function patientTicketToggleLabel(status: PatientTaskTicketDto["status"]): string {
+	return status === "completed" ? "Вернуть в работу" : "Завершить задачу";
+}
+
 export interface PatientCardTicketsSectionProps {
 	readonly patientId?: string | null | undefined;
 }
@@ -228,7 +232,7 @@ export const PatientCardTicketsSection: React.FC<PatientCardTicketsSectionProps>
 												)
 											}
 										>
-											<span>{isCompleted ? "Вернуть в работу" : "Выполнить"}</span>
+											<span>{patientTicketToggleLabel(ticket.status)}</span>
 										</DenteButton>
 
 										{confirmDeleteId === ticket.id ? (

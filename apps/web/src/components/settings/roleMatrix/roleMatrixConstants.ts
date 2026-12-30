@@ -2,6 +2,7 @@ import {
 	GRANULAR_ROLE_MATRIX,
 	GRANULAR_STAFF_ROLES,
 	PERMISSION_DEFINITIONS,
+	ROLE_REGISTRY,
 	type GranularStaffRole,
 } from "@dental/shared";
 import { HeartPulse, Shield, Stethoscope, UserCheck } from "lucide-react";
@@ -31,20 +32,20 @@ export const ALL_TWELVE_ROLES: readonly MatrixRoleId[] = [
 ];
 
 export const ROLE_DISPLAY_NAMES: Record<MatrixRoleId, string> = {
-	owner: "Главный врач / Владелец",
-	head_doctor: "Главный врач",
-	doctor: "Врач-стоматолог",
-	assistant: "Ассистент врача",
-	senior_nurse: "Старшая медсестра",
-	senior_admin: "Старший администратор",
-	registrar: "Администратор / Ресепшен",
-	accountant: "Бухгалтер",
-	curator: "Куратор лечения",
-	call_center_operator: "Оператор колл-центра",
-	marketer: "Маркетолог",
-	dental_technician: "Зубной техник (ЗТЛ)",
-	lab_technician: "Зубной техник (ЗТЛ)",
-	system_admin: "Системный администратор",
+	owner: ROLE_REGISTRY.owner.labelRu,
+	head_doctor: ROLE_REGISTRY.head_doctor.labelRu,
+	doctor: ROLE_REGISTRY.doctor.labelRu,
+	assistant: ROLE_REGISTRY.assistant.labelRu,
+	senior_nurse: ROLE_REGISTRY.senior_nurse.labelRu,
+	senior_admin: ROLE_REGISTRY.senior_admin.labelRu,
+	registrar: ROLE_REGISTRY.registrar.labelRu,
+	accountant: ROLE_REGISTRY.accountant.labelRu,
+	curator: ROLE_REGISTRY.curator.labelRu,
+	call_center_operator: ROLE_REGISTRY.call_center_operator.labelRu,
+	marketer: ROLE_REGISTRY.marketer.labelRu,
+	dental_technician: ROLE_REGISTRY.dental_technician.labelRu,
+	lab_technician: ROLE_REGISTRY.lab_technician.labelRu,
+	system_admin: ROLE_REGISTRY.system_admin.labelRu,
 };
 
 export const CLINICAL_ROLES: readonly MatrixRoleId[] = [

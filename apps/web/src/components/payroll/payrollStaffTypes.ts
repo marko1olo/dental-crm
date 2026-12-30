@@ -8,7 +8,7 @@ import type {
 	DoctorSpecialtyCommissionRule,
 } from "@dental/shared/payroll";
 
-export type StaffRole = "doctor" | "assistant" | "administrator";
+export type PayrollStaffRole = "doctor" | "assistant" | "administrator";
 
 export type DoctorSpecialtyId =
 	| "therapist"
@@ -202,7 +202,7 @@ export type StaffPayrollRecord =
 	| AdministratorStaffPayrollResult;
 
 export interface RoleSummary {
-	readonly role: StaffRole;
+	readonly role: PayrollStaffRole;
 	readonly roleTitleRu: string;
 	readonly employeesCount: number;
 	readonly grossRevenueKop: number;
@@ -224,7 +224,7 @@ export interface ConsolidatedStaffPayrollSummary {
 	readonly totalMaterialDeductionsKop: number;
 	readonly totalNetBaseKop: number;
 	readonly totalGrossPayoutKop: number;
-	readonly roleSummaries: Record<StaffRole, RoleSummary>;
+	readonly roleSummaries: Record<PayrollStaffRole, RoleSummary>;
 }
 
 export interface ConsolidatedPayrollCalculationParams {

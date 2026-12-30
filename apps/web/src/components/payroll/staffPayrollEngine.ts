@@ -49,7 +49,7 @@ function parsePayrollNumber(
 }
 
 import type {
-	StaffRole,
+	PayrollStaffRole,
 	DoctorSpecialtyId,
 	AssistantCategoryId,
 	DoctorSpecialtyConfig,
@@ -72,7 +72,7 @@ import type {
 } from "./payrollStaffTypes.js";
 
 export type {
-	StaffRole,
+	PayrollStaffRole,
 	DoctorSpecialtyId,
 	AssistantCategoryId,
 	DoctorSpecialtyConfig,
@@ -401,7 +401,7 @@ export function calculateAssistantStaffPayroll(input: AssistantStaffPayrollInput
 		employeeFullName: input.employeeFullName,
 		role: "assistant",
 		positionRu: "Ассистент врача-стоматолога",
-		departmentRu: "Сестринская служба / ЦСО",
+		departmentRu: "Сестринская служба / Стерилизационная",
 		periodLabelRu: `${input.periodStartIso} — ${input.periodEndIso}`,
 		category: input.category,
 		categoryBonusPercent,
@@ -511,7 +511,7 @@ export function calculateConsolidatedStaffPayroll(params: ConsolidatedPayrollCal
 		}
 	}
 
-	const roleSummaries: Record<StaffRole, RoleSummary> = {
+	const roleSummaries: Record<PayrollStaffRole, RoleSummary> = {
 		doctor: {
 			role: "doctor",
 			roleTitleRu: "Врачи-стоматологи",
@@ -556,8 +556,8 @@ export function calculateConsolidatedStaffPayroll(params: ConsolidatedPayrollCal
 
 export function validateStaffPayrollInput(params: ConsolidatedPayrollCalculationParams): { isValid: boolean; errors: string[] } {
 	const errors: string[] = [];
-	if (!params.periodStartIso) errors.push("Не указана начальная дата расчетного периода");
-	if (!params.periodEndIso) errors.push("Не указана конечная дата расчетного периода");
+	if (!params.periodStartIso) errors.push("Не указана начальная дата расчётного периода");
+	if (!params.periodEndIso) errors.push("Не указана конечная дата расчётного периода");
 	return { isValid: errors.length === 0, errors };
 }
 
