@@ -16,21 +16,21 @@ export function getKktConnectionStatusView(state: CircuitBreakerState): KktConne
 	if (state === "CLOSED") {
 		return {
 			label: "Подключение активно",
-			background: "rgba(16, 185, 129, 0.1)",
-			color: "var(--success, green)",
+			background: "var(--ok-bg)",
+			color: "var(--ok-fg)",
 		};
 	}
 	if (state === "HALF_OPEN") {
 		return {
 			label: "Проверка связи",
-			background: "rgba(245, 158, 11, 0.12)",
-			color: "var(--warning, #d97706)",
+			background: "var(--warn-bg)",
+			color: "var(--warn-fg)",
 		};
 	}
 	return {
 		label: "Подключение приостановлено",
-		background: "rgba(239, 68, 68, 0.1)",
-		color: "var(--danger, red)",
+		background: "var(--bad-bg)",
+		color: "var(--bad-fg)",
 	};
 }
 
@@ -110,7 +110,7 @@ export const KktActionToolbar: React.FC<Props> = ({
 						variant="secondary"
 						size="sm"
 						className="hw-btn-compact"
-						style={{ color: "var(--amber, orange)", borderColor: "rgba(245, 158, 11, 0.4)" }}
+						style={{ color: "var(--warn-fg)", borderColor: "var(--warn-line)" }}
 						onClick={onResetCircuitBreaker}
 						data-testid="kkt-btn-reset-connection"
 						title="Сбросить паузу после сбоя и повторить обращение к кассе"

@@ -1,7 +1,7 @@
 /* selfCheckinSignaturePreview.css - Signed signature preview badge (Mandate 8b: <= 120 lines) */
 .selfcheckin-signed-badge-box {
-	background: rgba(22, 163, 74, 0.08);
-	border: 1px solid rgba(22, 163, 74, 0.3);
+	background: var(--ok-bg);
+	border: 1px solid color-mix(in srgb, var(--ok-fg) 30%, transparent);
 	border-radius: 10px;
 	padding: 1rem;
 	text-align: center;
@@ -9,13 +9,13 @@
 
 .selfcheckin-signed-success {
 	font-weight: 700;
-	color: var(--success, #16a34a);
+	color: var(--ok-fg);
 	font-size: 0.9375rem;
 }
 
 .selfcheckin-signed-meta {
 	font-size: 0.75rem;
-	color: var(--muted, #166534);
+	color: var(--ink-2);
 	margin-top: 0.25rem;
 }
 

@@ -76,7 +76,7 @@ export const HygieneStudioProtocolSection: React.FC<HygieneStudioProtocolSection
 			<div className="p-2 sm:p-2.5 bg-[var(--paper)] border border-[var(--line)] rounded-xl text-xs space-y-1">
 				<div className="font-semibold text-[var(--ink)] flex items-center justify-between">
 					<span>Пакетное списание расходников:</span>
-					<span className="text-[var(--success,#10b981)] font-medium">100% автономия</span>
+					<span className="text-[var(--ok-fg)] font-medium">100% автономия</span>
 				</div>
 				<div className="flex flex-wrap gap-1.5 pt-1">
 					{selectedProtocol.consumables.map((item, idx) => (

@@ -149,7 +149,7 @@
 }
 
 .pc-icon-success {
-	color: var(--success, var(--pc-success));
+	color: var(--ok-fg);
 	flex-shrink: 0;
 	margin-top: 2px;
 }

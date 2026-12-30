@@ -176,7 +176,7 @@
 
 .communication-empty-state {
 	align-items: center;
-	background: var(--success-soft, var(--paper-soft));
+	background: var(--ok-bg);
 	border: 1px solid var(--line);
 	border-left: 5px solid var(--green);
 	border-radius: 8px;

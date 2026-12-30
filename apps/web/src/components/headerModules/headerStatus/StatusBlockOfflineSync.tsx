@@ -45,7 +45,7 @@ export function StatusBlockOfflineSync({ status, onClose }: StatusBlockOfflineSy
 				<span
 					className={`flex items-center gap-1 text-[10px] font-semibold ${
 						isOnline
-							? "text-[var(--success,var(--primary-text))]"
+							? "text-[var(--ok-fg)]"
 							: isReconnecting
 								? "text-[var(--warning)]"
 								: "text-[var(--danger)]"
@@ -80,7 +80,7 @@ export function StatusBlockOfflineSync({ status, onClose }: StatusBlockOfflineSy
 						className={
 							pendingMutationCount > 0
 								? "text-[var(--warning)] font-mono tabular-nums"
-								: "text-[var(--success,var(--primary-text))] font-mono tabular-nums"
+								: "text-[var(--ok-fg)] font-mono tabular-nums"
 						}
 					>
 						{t("nav.ccQueueCount", { count: pendingMutationCount })}

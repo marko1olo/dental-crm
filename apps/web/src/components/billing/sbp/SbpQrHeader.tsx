@@ -53,7 +53,7 @@ export const SbpQrHeader: React.FC<SbpQrHeaderProps> = ({ status, secondsLeft })
 			)}
 
 			{status === "paid" && (
-				<span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-[var(--success-soft,var(--emerald-soft,#dcfce7))] text-[var(--success,#15803d)] border border-[var(--success,#22c55e)]/30 flex items-center gap-1">
+				<span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-[var(--ok-bg)] text-[var(--ok-fg)] border border-[var(--ok-fg)]/30 flex items-center gap-1">
 					<CheckCircle2 size={12} />
 					<span>Оплачено</span>
 				</span>

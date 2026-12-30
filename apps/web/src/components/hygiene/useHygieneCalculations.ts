@@ -72,7 +72,7 @@ export function useHygieneCalculations() {
 		const avg = count > 0 ? Math.round((totalScore / count) * 10) / 10 : 0;
 		let evaluation: "excellent" | "good" | "moderate" | "poor" = "excellent";
 		let ratingText = "Отличная гигиена (налет отсутствует)";
-		let badgeClass = "bg-[var(--success-soft,rgba(16,185,129,0.15))] text-[var(--success,#10b981)] border border-[var(--success,#10b981)]/30";
+		let badgeClass = "bg-[var(--ok-bg)] text-[var(--ok-fg)] border border-[var(--ok-fg)]/30";
 
 		if (avg === 0) {
 			evaluation = "excellent";

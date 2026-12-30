@@ -74,7 +74,7 @@ export const PerioIndicesPanel: React.FC<PerioIndicesPanelProps> = React.memo(({
 						<span
 							className={`font-extrabold text-sm ${
 								olearySummary.pcrPercent <= 15
-									? "text-[var(--success,#10b981)]"
+									? "text-[var(--ok-fg)]"
 									: olearySummary.pcrPercent <= 30
 										? "text-[var(--warning)]"
 										: "text-[var(--danger)]"
@@ -88,7 +88,7 @@ export const PerioIndicesPanel: React.FC<PerioIndicesPanelProps> = React.memo(({
 					</div>
 					<div className="text-[10px] font-semibold mt-1 pt-1 border-t border-[var(--line)] flex items-center justify-between">
 						<span className="text-[var(--muted)]">Хирургический допуск:</span>
-						<span className={olearySummary.isSurgicalClearanceMet ? "text-[var(--success,#10b981)]" : "text-[var(--danger)]"}>
+						<span className={olearySummary.isSurgicalClearanceMet ? "text-[var(--ok-fg)]" : "text-[var(--danger)]"}>
 							{olearySummary.isSurgicalClearanceMet ? "Допущен (<=15%)" : "Требуется профгигиена"}
 						</span>
 					</div>
@@ -101,7 +101,7 @@ export const PerioIndicesPanel: React.FC<PerioIndicesPanelProps> = React.memo(({
 						<span
 							className={`font-extrabold text-sm ${
 								ohiResult.totalScore <= 0.6
-									? "text-[var(--success,#10b981)]"
+									? "text-[var(--ok-fg)]"
 									: ohiResult.totalScore <= 1.6
 										? "text-[var(--warning)]"
 										: "text-[var(--danger)]"
@@ -126,7 +126,7 @@ export const PerioIndicesPanel: React.FC<PerioIndicesPanelProps> = React.memo(({
 						<span
 							className={`font-extrabold text-sm ${
 								pmaResult.pmaPercent === 0
-									? "text-[var(--success,#10b981)]"
+									? "text-[var(--ok-fg)]"
 									: pmaResult.pmaPercent <= 25
 										? "text-[var(--warning)]"
 										: "text-[var(--danger)]"
@@ -159,7 +159,7 @@ export const PerioIndicesPanel: React.FC<PerioIndicesPanelProps> = React.memo(({
 							className={`font-bold ${
 								summary.deepPocketsCount > 0
 									? "text-[var(--danger)]"
-									: "text-[var(--success,#10b981)]"
+									: "text-[var(--ok-fg)]"
 							}`}
 						>
 							{summary.deepPocketsCount}

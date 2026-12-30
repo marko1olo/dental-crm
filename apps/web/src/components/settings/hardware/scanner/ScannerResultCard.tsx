@@ -20,13 +20,13 @@ export const ScannerResultCard: React.FC<Props> = ({ scanResult }) => {
 				gap: "8px",
 				padding: "12px",
 				background: "var(--paper-soft)",
-				border: "1px solid rgba(16, 185, 129, 0.3)",
+				border: "1px solid color-mix(in srgb, var(--ok-fg) 30%, transparent)",
 				borderRadius: "8px",
 				fontSize: "12px",
 			}}
 		>
 			<div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-				<div style={{ display: "flex", alignItems: "center", gap: "6px", color: "var(--success, green)", fontWeight: 600 }}>
+				<div style={{ display: "flex", alignItems: "center", gap: "6px", color: "var(--ok-fg)", fontWeight: 600 }}>
 					<CheckCircle2 size={14} />
 					<span>Код классифицирован ({scanResult.barcodeType.toUpperCase()})</span>
 				</div>
@@ -63,7 +63,7 @@ export const ScannerResultCard: React.FC<Props> = ({ scanResult }) => {
 					</div>
 					<div>
 						<span style={{ color: "var(--muted)", fontSize: "11px" }}>Статус Честный ЗНАК:</span>
-						<div style={{ fontWeight: 600, color: "var(--success, green)" }}>
+						<div style={{ fontWeight: 600, color: "var(--ok-fg)" }}>
 							{scanResult.parsedGs1.isValid ? "Валидный КИЗ (МДЛП)" : "Внутренний штрихкод"}
 						</div>
 					</div>

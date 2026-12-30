@@ -21,7 +21,7 @@ export const FranklManagementStrategiesAccordion: React.FC<FranklManagementStrat
 				className="justify-between px-1 text-xs sm:text-sm font-bold [&>span]:w-full [&>span]:flex [&>span]:items-center [&>span]:justify-between"
 			>
 				<span className="flex items-center gap-1.5 min-w-0">
-					<Sparkles className="w-4 h-4 text-[var(--warning,#f59e0b)] shrink-0" />
+					<Sparkles className="w-4 h-4 text-[var(--warn-fg)] shrink-0" />
 					<span className="truncate">Рекомендованные техники психологической адаптации ({strategies.length})</span>
 				</span>
 				{expanded ? <ChevronUp className="w-4 h-4 shrink-0 ml-2" /> : <ChevronDown className="w-4 h-4 shrink-0 ml-2" />}
@@ -34,7 +34,7 @@ export const FranklManagementStrategiesAccordion: React.FC<FranklManagementStrat
 							key={idx}
 							className="p-3 rounded-xl bg-[var(--paper)] border border-[var(--line)] flex items-start gap-2 text-xs sm:text-sm text-[var(--ink)] font-medium shadow-xs"
 						>
-							<Check className="w-4 h-4 text-[var(--success,#10b981)] shrink-0 mt-0.5" />
+							<Check className="w-4 h-4 text-[var(--ok-fg)] shrink-0 mt-0.5" />
 							<span>{strat}</span>
 						</div>
 					))}

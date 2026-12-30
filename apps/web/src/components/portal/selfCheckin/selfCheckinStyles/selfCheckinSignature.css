@@ -69,13 +69,13 @@
 }
 
 .signature-pad-btn-outline {
-	border: 1px solid rgba(239, 68, 68, 0.35);
-	background: rgba(239, 68, 68, 0.08);
-	color: var(--danger, #ef4444);
+	border: 1px solid var(--bad-line);
+	background: var(--bad-bg);
+	color: var(--bad-fg);
 }
 
 .signature-pad-btn-outline:hover:not(:disabled) {
-	background: rgba(239, 68, 68, 0.15);
+	background: color-mix(in srgb, var(--bad-fg) 18%, transparent);
 }
 
 .signature-pad-status {
@@ -89,5 +89,5 @@
 }
 
 .signature-status-valid {
-	color: var(--success, #16a34a);
+	color: var(--ok-fg);
 }

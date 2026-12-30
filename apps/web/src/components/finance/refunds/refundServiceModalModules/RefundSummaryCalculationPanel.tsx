@@ -41,7 +41,7 @@ export const RefundSummaryCalculationPanel: React.FC<RefundSummaryCalculationPan
 			<div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
 				<div className="bg-[var(--paper,#ffffff)] p-3 rounded-xl border border-[var(--line,#e2e8f0)] shadow-xs">
 					<div className="text-xs text-[var(--ink-muted,#64748b)]">Возврат пациенту</div>
-					<div className="text-lg font-bold tracking-tight text-[var(--danger,#dc2626)] mt-0.5 text-left">
+					<div className="text-lg font-bold tracking-tight text-[var(--bad-fg)] mt-0.5 text-left">
 						<DenteMoney
 							kopecks={calculation.totalRefundKop}
 							showKopecks
@@ -54,7 +54,7 @@ export const RefundSummaryCalculationPanel: React.FC<RefundSummaryCalculationPan
 
 				<div className="bg-[var(--paper,#ffffff)] p-3 rounded-xl border border-[var(--line,#e2e8f0)] shadow-xs">
 					<div className="text-xs text-[var(--ink-muted,#64748b)]">Вычет из з/п врача</div>
-					<div className="text-lg font-bold tracking-tight text-[var(--warning,#d97706)] mt-0.5 text-left">
+					<div className="text-lg font-bold tracking-tight text-[var(--warn-fg)] mt-0.5 text-left">
 						<DenteMoney
 							kopecks={calculation.totalDoctorClawbackKop > 0 ? -calculation.totalDoctorClawbackKop : 0}
 							showKopecks
@@ -69,7 +69,7 @@ export const RefundSummaryCalculationPanel: React.FC<RefundSummaryCalculationPan
 
 				<div className="bg-[var(--paper,#ffffff)] p-3 rounded-xl border border-[var(--line,#e2e8f0)] shadow-xs">
 					<div className="text-xs text-[var(--ink-muted,#64748b)]">Остаток по счёту</div>
-					<div className="text-lg font-bold tracking-tight text-[var(--success,#16a34a)] mt-0.5 text-left">
+					<div className="text-lg font-bold tracking-tight text-[var(--ok-fg)] mt-0.5 text-left">
 						<DenteMoney
 							kopecks={calculation.totalRemainingInvoiceKop}
 							showKopecks

@@ -9,9 +9,9 @@
 	--dbw-primary-hover: var(--primary-hover, #0f766e);
 	--dbw-primary-light: var(--primary-soft, #ccfbf1);
 	--dbw-primary-glow: rgba(13, 148, 136, 0.25);
-	--dbw-success: var(--success, #15803d);
-	--dbw-success-hover: #166534;
-	--dbw-success-light: #dcfce7;
+	--dbw-success: var(--ok-fg);
+	--dbw-success-hover: var(--ok-fg);
+	--dbw-success-light: var(--ok-bg);
 	--dbw-warning: var(--warning);
 	--dbw-warning-light: var(--warn-bg);
 	--dbw-danger: var(--danger);

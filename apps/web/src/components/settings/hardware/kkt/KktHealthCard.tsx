@@ -30,13 +30,13 @@ export const KktHealthCard: React.FC<Props> = ({ healthStatus }) => {
 			</div>
 			<div>
 				<span style={{ color: "var(--muted)" }}>Бумага в принтере:</span>
-				<div style={{ fontWeight: 600, color: healthStatus.paperOk ? "var(--success, green)" : "var(--danger, red)" }}>
+				<div style={{ fontWeight: 600, color: healthStatus.paperOk ? "var(--ok-fg)" : "var(--bad-fg)" }}>
 					{healthStatus.paperOk ? "В норме (рулон OK)" : "Закончилась бумага"}
 				</div>
 			</div>
 			<div>
 				<span style={{ color: "var(--muted)" }}>ФН и фискализация:</span>
-				<div style={{ fontWeight: 600, color: healthStatus.fnFiscalized ? "var(--success, green)" : "var(--amber, orange)" }}>
+				<div style={{ fontWeight: 600, color: healthStatus.fnFiscalized ? "var(--ok-fg)" : "var(--warn-fg)" }}>
 					{healthStatus.fnFiscalized ? `ФН активен (${healthStatus.fnSerial})` : "Не фискализирован"}
 				</div>
 			</div>

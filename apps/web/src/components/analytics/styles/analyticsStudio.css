@@ -188,9 +188,9 @@
 
 /* 6. СТОМАТОЛОГИЧЕСКАЯ НОРМА ЗАГРУЗКИ КРЕСЕЛ (65–85%) */
 .studio-badge-norm-optimal {
-	background: var(--success-soft, rgba(16, 185, 129, 0.12));
-	color: var(--success-ink, var(--success));
-	border: 1px solid var(--success-line, rgba(16, 185, 129, 0.25));
+	background: var(--ok-bg);
+	color: var(--ok-fg);
+	border: 1px solid color-mix(in srgb, var(--ok-fg) 25%, transparent);
 	font-size: 0.6875rem;
 	font-weight: 600;
 	padding: 0.125rem 0.5rem;
@@ -199,8 +199,8 @@
 
 .studio-badge-norm-reserve {
 	background: var(--warning-soft);
-	color: var(--warning-ink, var(--warning));
-	border: 1px solid var(--warning-line, rgba(217, 119, 6, 0.25));
+	color: var(--warn-fg);
+	border: 1px solid var(--warn-line);
 	font-size: 0.6875rem;
 	font-weight: 600;
 	padding: 0.125rem 0.5rem;
@@ -209,8 +209,8 @@
 
 .studio-badge-norm-overload {
 	background: var(--danger-soft);
-	color: var(--danger-ink, var(--danger));
-	border: 1px solid var(--danger-line, rgba(225, 29, 72, 0.25));
+	color: var(--bad-fg);
+	border: 1px solid var(--bad-line);
 	font-size: 0.6875rem;
 	font-weight: 600;
 	padding: 0.125rem 0.5rem;
@@ -225,7 +225,7 @@
 	height: 4rem;
 	padding: 0 1.25rem;
 	border-top: 1px solid var(--line);
-	background-color: var(--paper-strong, #ffffff);
+	background-color: var(--paper-strong);
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
@@ -303,21 +303,21 @@
 
 /* 8. ТЁМНЫЕ ТЕМЫ (6 тем) БЕЗ БЕЛЫХ ПЯТЕН */
 :is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .studio-badge-norm-optimal {
-	background: var(--success-soft, rgba(16, 185, 129, 0.18));
-	color: var(--success-ink, var(--success));
-	border-color: var(--success-line, rgba(16, 185, 129, 0.3));
+	background: var(--ok-bg);
+	color: var(--ok-fg);
+	border-color: color-mix(in srgb, var(--ok-fg) 30%, transparent);
 }
 
 :is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .studio-badge-norm-reserve {
 	background: var(--warning-soft);
-	color: var(--warning-ink, var(--warning));
-	border-color: var(--warning-line, rgba(217, 119, 6, 0.3));
+	color: var(--warn-fg);
+	border-color: var(--warn-line);
 }
 
 :is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .studio-badge-norm-overload {
 	background: var(--danger-soft);
-	color: var(--danger-ink, var(--danger));
-	border-color: var(--danger-line, rgba(225, 29, 72, 0.3));
+	color: var(--bad-fg);
+	border-color: var(--bad-line);
 }
 
 /* 9. ПЕЧАТНАЯ ВЕРСИЯ A4 print stylesheet */

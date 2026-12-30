@@ -16,8 +16,8 @@
 	width: 80px;
 	height: 80px;
 	border-radius: 50%;
-	background: rgba(16, 185, 129, 0.12);
-	border: 3px solid var(--teal, var(--success, #10b981));
+	background: var(--ok-bg);
+	border: 3px solid var(--ok-fg);
 	display: flex;
 	align-items: center;
 	justify-content: center;
@@ -102,9 +102,9 @@
 	letter-spacing: 0.05em;
 	font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 	padding: 0.5rem 1.25rem;
-	background: rgba(16, 185, 129, 0.08);
+	background: var(--ok-bg);
 	border-radius: 12px;
-	border: 1.5px solid rgba(16, 185, 129, 0.25);
+	border: 1.5px solid color-mix(in srgb, var(--ok-fg) 25%, transparent);
 	text-align: center;
 	width: 100%;
 }

@@ -21,7 +21,7 @@ export function GuestLabPortalHeader({ order }: GuestLabPortalHeaderProps): Reac
 				className="guest-portal-icon-wrapper"
 				style={{
 					background: "var(--primary-soft)",
-					color: "var(--primary)",
+					color: "var(--primary-text)",
 					borderColor: "transparent",
 				}}
 			>
@@ -72,9 +72,9 @@ export function GuestLabPortalHeader({ order }: GuestLabPortalHeaderProps): Reac
 								fontWeight: 600,
 								padding: "2px 8px",
 								borderRadius: "9999px",
-								background: "var(--success-soft, rgba(16, 185, 129, 0.12))",
-								color: "var(--success-ink, var(--primary))",
-								border: "1px solid var(--line)",
+								background: "var(--ok-bg)",
+								color: "var(--ok-fg)",
+								border: "1px solid color-mix(in srgb, var(--ok-fg) 30%, transparent)",
 							}}
 						>
 							Данные пациента обезличены

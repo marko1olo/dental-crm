@@ -26,8 +26,8 @@ export const KktReceiptFeedbackCard: React.FC<Props> = ({ lastReceipt }) => {
 				padding: "12px",
 				background: "var(--paper-soft)",
 				border: isFiscalMissing
-					? "1px solid rgba(245, 158, 11, 0.45)"
-					: "1px solid rgba(16, 185, 129, 0.3)",
+					? "1px solid var(--warn-line)"
+					: "1px solid color-mix(in srgb, var(--ok-fg) 30%, transparent)",
 				borderRadius: "8px",
 				fontSize: "12px",
 			}}
@@ -37,7 +37,7 @@ export const KktReceiptFeedbackCard: React.FC<Props> = ({ lastReceipt }) => {
 					display: "flex",
 					alignItems: "center",
 					gap: "6px",
-					color: isFiscalMissing ? "var(--warning, #d97706)" : "var(--success, green)",
+					color: isFiscalMissing ? "var(--warn-fg)" : "var(--ok-fg)",
 					fontWeight: 600,
 				}}
 			>

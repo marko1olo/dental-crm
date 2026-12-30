@@ -34,15 +34,15 @@
 	--pc-primary-hover: var(--primary-hover, #0f766e);
 	--pc-primary-light: var(--primary-light, rgba(13, 148, 136, 0.1));
 	--pc-surface-muted: var(--pc-primary-light, rgba(13, 148, 136, 0.1));
-	--pc-success: var(--success, #10b981);
+	--pc-success: var(--ok-fg);
 	--pc-success-fg: #047857;
 	--pc-success-light: rgba(16, 185, 129, 0.12);
 	--pc-info: #0369a1;
 	--pc-info-light: rgba(2, 132, 199, 0.12);
-	--pc-warning: var(--warning, #f59e0b);
+	--pc-warning: var(--warn-fg);
 	--pc-warning-fg: #b45309;
 	--pc-warning-light: rgba(245, 158, 11, 0.12);
-	--pc-danger: var(--danger, #ef4444);
+	--pc-danger: var(--bad-fg);
 	--pc-danger-fg: #b91c1c;
 	--pc-danger-light: rgba(239, 68, 68, 0.12);
 	--pc-muted-fg: #475569;

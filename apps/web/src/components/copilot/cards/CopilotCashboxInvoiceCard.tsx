@@ -61,7 +61,7 @@ export const CopilotCashboxInvoiceCard: React.FC<CopilotCashboxInvoiceCardProps>
 		<div
 			className={`p-3.5 rounded-xl border transition-all text-xs shadow-xs ${
 				paid
-					? "border-[var(--success-line,rgba(16,185,129,0.3))] bg-[var(--success-soft,rgba(16,185,129,0.1))]"
+					? "border-[var(--ok-fg)]/30 bg-[var(--ok-bg)]"
 					: "border-[var(--teal)]/30 bg-[var(--paper)]"
 			}`}
 			data-testid="copilot-cashbox-invoice-card"
@@ -81,7 +81,7 @@ export const CopilotCashboxInvoiceCard: React.FC<CopilotCashboxInvoiceCardProps>
 				<span
 					className={`px-2 py-0.5 rounded-full text-[10px] font-bold flex items-center gap-1 ${
 						paid
-							? "bg-[var(--success-soft,rgba(16,185,129,0.12))] text-[var(--success-ink,#047857)]"
+							? "bg-[var(--ok-bg)] text-[var(--ok-fg)]"
 							: "bg-[var(--teal-soft)] text-[var(--teal-text)]"
 					}`}
 				>
@@ -113,7 +113,7 @@ export const CopilotCashboxInvoiceCard: React.FC<CopilotCashboxInvoiceCardProps>
 						<DenteMoney kopecks={data.totalKopecks} size="md" />
 					</div>
 					{data.doctorDiscountPercent && data.doctorDiscountPercent > 0 && (
-						<div className="text-xs font-bold text-[var(--warning-ink,#b45309)] flex items-center gap-1">
+						<div className="text-xs font-bold text-[var(--warn-fg)] flex items-center gap-1">
 							<ShieldCheck size={11} />
 							<span>Скидка врача {data.doctorDiscountPercent}% (Гарантия)</span>
 						</div>
