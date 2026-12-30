@@ -1,13 +1,19 @@
 import assert from "node:assert/strict";
-import { randomUUID } from "node:crypto";
 import { after, before, describe, it } from "node:test";
+import { generateUuidV7 } from "@dental/shared";
+import { eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
-import { db } from "../../db/client.js";
-import { organizations, patients, users, visits } from "../../db/schema.js";
+import { imagingStudies, organizations, patients, users, visits } from "../../db/schema.js";
 import { idempotencyPlugin } from "../../plugins/idempotencyPlugin.js";
 import { registerOrthodonticsRoutes } from "../../routes/orthodontics/index.js";
 import { linkOrthoServiceToBillingSafely } from "../../routes/orthodontics/orthoBillingService.js";
-import { authTokenSecret } from "../../security/authSecret.js";
+import { resetAuthSecretCacheForTests } from "../../security/authSecret.js";
+import {
+	CLINIC_TOKEN_HEADER,
+	STAFF_TOKEN_HEADER,
+	invalidateStaffSessionCache,
+} from "../../security/identity.js";
+import { issueStaffSession } from "../../security/staffSessionService.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 import {
 	fixtureUuid,
@@ -15,6 +21,7 @@ import {
 	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "../support/fixtureOrganizations.js";
+import { withTxLocalRlsTesterRole } from "../support/rlsTesterRole.js";
 import { createTenantTestApp } from "../support/tenantTestApp.js";
 
 const NAMESPACE = "orthodonticsRoutes";
@@ -25,64 +32,52 @@ const OTHER_PATIENT_ID = fixtureUuid(NAMESPACE, 4);
 const DOCTOR_ID = fixtureUuid(NAMESPACE, 5);
 const OTHER_DOCTOR_ID = fixtureUuid(NAMESPACE, 6);
 const MARKETER_ID = fixtureUuid(NAMESPACE, 7);
-const DOCTOR_SESSION_ID = fixtureUuid(NAMESPACE, 101);
-const OTHER_DOCTOR_SESSION_ID = fixtureUuid(NAMESPACE, 102);
-const MARKETER_SESSION_ID = fixtureUuid(NAMESPACE, 103);
+const TEST_SECRET = "orthodontics-routes-rls-secret-".padEnd(48, "o");
 
 let ORG_HEADERS: Record<string, string> = {};
 let OTHER_ORG_HEADERS: Record<string, string> = {};
 let MARKETER_HEADERS: Record<string, string> = {};
 
-function postHeaders(base: Record<string, string> = ORG_HEADERS, idemKey = randomUUID()): Record<string, string> {
+function restoreEnv(saved: Record<string, string | undefined>): void {
+	for (const [key, value] of Object.entries(saved)) {
+		if (value === undefined) {
+			Reflect.deleteProperty(process.env, key);
+		} else {
+			process.env[key] = value;
+		}
+	}
+}
+
+function postHeaders(base: Record<string, string> = ORG_HEADERS, idemKey = generateUuidV7()): Record<string, string> {
 	return {
 		...base,
 		"idempotency-key": idemKey,
 	};
 }
 
-describe("Orthodontics Routes & 1-Click Autonomy API (Mandates 8e, 8k, 8s)", () => {
+describe("Orthodontics Routes & Autonomy API (Mandates 8e, 8k, 8s)", { concurrency: 1 }, () => {
 	let app: FastifyInstance;
 	let databaseAvailable = true;
+	const savedEnv = {
+		NODE_ENV: process.env.NODE_ENV,
+		AUTH_TOKEN_SECRET: process.env.AUTH_TOKEN_SECRET,
+		DENTE_DEV_ALLOW_HEADER_ORG: process.env.DENTE_DEV_ALLOW_HEADER_ORG,
+		DENTE_CLINICAL_ALLOW_UNGUARDED_READS:
+			process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS,
+		DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS:
+			process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS,
+	};
 
 	before(async () => {
-		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS = "1";
-		process.env.DENTE_DEV_ALLOW_HEADER_ORG = "1";
-		process.env.NODE_ENV = "development";
+		process.env.NODE_ENV = "test";
+		process.env.AUTH_TOKEN_SECRET = TEST_SECRET;
+		process.env.DENTE_DEV_ALLOW_HEADER_ORG = "0";
+		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS = "0";
+		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS = "0";
+		resetAuthSecretCacheForTests();
 
-		const secret = authTokenSecret();
-		const tokenDoctor = signToken(
-			{
-				organizationId: ORG_ID,
-				userId: DOCTOR_ID,
-				role: "doctor",
-				sessionId: DOCTOR_SESSION_ID,
-			},
-			secret,
-			3600,
-		);
-		const tokenOtherDoctor = signToken(
-			{
-				organizationId: OTHER_ORG_ID,
-				userId: OTHER_DOCTOR_ID,
-				role: "doctor",
-				sessionId: OTHER_DOCTOR_SESSION_ID,
-			},
-			secret,
-			3600,
-		);
-		const tokenMarketer = signToken(
-			{
-				organizationId: ORG_ID,
-				userId: MARKETER_ID,
-				role: "marketer",
-				sessionId: MARKETER_SESSION_ID,
-			},
-			secret,
-			3600,
-		);
-		ORG_HEADERS = { "x-dente-clinic-token": tokenDoctor, "x-dente-staff-token": tokenDoctor };
-		OTHER_ORG_HEADERS = { "x-dente-clinic-token": tokenOtherDoctor, "x-dente-staff-token": tokenOtherDoctor };
-		MARKETER_HEADERS = { "x-dente-clinic-token": tokenMarketer, "x-dente-staff-token": tokenMarketer };
+		const clinicTokenOrg = signToken({ organizationId: ORG_ID }, TEST_SECRET, 3600);
+		const clinicTokenOther = signToken({ organizationId: OTHER_ORG_ID }, TEST_SECRET, 3600);
 
 		app = createTenantTestApp();
 		await app.register(idempotencyPlugin);
@@ -91,38 +86,36 @@ describe("Orthodontics Routes & 1-Click Autonomy API (Mandates 8e, 8k, 8s)", () 
 		try {
 			await purgeFixtureOrganizations([ORG_ID, OTHER_ORG_ID]);
 
-			await withFixtureTenant(OTHER_ORG_ID, async () => {
-				await db.insert(organizations).values({
+			await withFixtureTenant(OTHER_ORG_ID, async (tx) => {
+				await tx.insert(organizations).values({
 					id: OTHER_ORG_ID,
 					name: "Соседняя ортодонтическая клиника",
 				});
-				await db.insert(users).values({
+				await tx.insert(users).values({
 					id: OTHER_DOCTOR_ID,
 					organizationId: OTHER_ORG_ID,
 					fullName: "Ортодонт Соседней Клиники",
 					role: "doctor",
-					currentSessionId: OTHER_DOCTOR_SESSION_ID,
 					isActive: true,
 				});
-				await db.insert(patients).values({
+				await tx.insert(patients).values({
 					id: OTHER_PATIENT_ID,
 					organizationId: OTHER_ORG_ID,
 					fullName: "Соседов Ортодонт Чужович",
 				});
 			});
 
-			await withFixtureTenant(ORG_ID, async () => {
-				await db.insert(organizations).values({
+			await withFixtureTenant(ORG_ID, async (tx) => {
+				await tx.insert(organizations).values({
 					id: ORG_ID,
 					name: "Тестовая ортодонтическая клиника",
 				});
-				await db.insert(users).values([
+				await tx.insert(users).values([
 					{
 						id: DOCTOR_ID,
 						organizationId: ORG_ID,
 						fullName: "Ортодонт Основной Клиники",
 						role: "doctor",
-						currentSessionId: DOCTOR_SESSION_ID,
 						isActive: true,
 					},
 					{
@@ -130,16 +123,40 @@ describe("Orthodontics Routes & 1-Click Autonomy API (Mandates 8e, 8k, 8s)", () 
 						organizationId: ORG_ID,
 						fullName: "Маркетолог Тестовой Клиники",
 						role: "marketer",
-						currentSessionId: MARKETER_SESSION_ID,
 						isActive: true,
 					},
 				]);
-				await db.insert(patients).values({
+				await tx.insert(patients).values({
 					id: PATIENT_ID,
 					organizationId: ORG_ID,
-					fullName: "Смирнова Екатерина Васильевна",
+					fullName: "Крылова Екатерина Васильевна",
 				});
 			});
+
+			const doctorSession = await issueStaffSession({
+				organizationId: ORG_ID,
+				user: { id: DOCTOR_ID, fullName: "Ортодонт Основной Клиники", role: "doctor" },
+			});
+			const otherDoctorSession = await issueStaffSession({
+				organizationId: OTHER_ORG_ID,
+				user: { id: OTHER_DOCTOR_ID, fullName: "Ортодонт Соседней Клиники", role: "doctor" },
+			});
+			const marketerSession = await issueStaffSession({
+				organizationId: ORG_ID,
+				user: { id: MARKETER_ID, fullName: "Маркетолог Тестовой Клиники", role: "marketer" },
+			});
+			ORG_HEADERS = {
+				[CLINIC_TOKEN_HEADER]: clinicTokenOrg,
+				[STAFF_TOKEN_HEADER]: doctorSession.staffToken,
+			};
+			OTHER_ORG_HEADERS = {
+				[CLINIC_TOKEN_HEADER]: clinicTokenOther,
+				[STAFF_TOKEN_HEADER]: otherDoctorSession.staffToken,
+			};
+			MARKETER_HEADERS = {
+				[CLINIC_TOKEN_HEADER]: clinicTokenOrg,
+				[STAFF_TOKEN_HEADER]: marketerSession.staffToken,
+			};
 		} catch (error) {
 			if (isDatabaseUnavailable(error)) {
 				databaseAvailable = false;
@@ -150,10 +167,15 @@ describe("Orthodontics Routes & 1-Click Autonomy API (Mandates 8e, 8k, 8s)", () 
 	});
 
 	after(async () => {
+		invalidateStaffSessionCache(DOCTOR_ID, ORG_ID);
+		invalidateStaffSessionCache(MARKETER_ID, ORG_ID);
+		invalidateStaffSessionCache(OTHER_DOCTOR_ID, OTHER_ORG_ID);
+		await app.close();
 		if (databaseAvailable) {
 			await purgeFixtureOrganizations([ORG_ID, OTHER_ORG_ID]);
 		}
-		await app.close();
+		restoreEnv(savedEnv);
+		resetAuthSecretCacheForTests();
 	});
 
 	it("1. GET /api/orthodontics/:patientId/progress returns 200 with hasActiveTreatment: false when no active ortho treatment exists (DEF-ORTHO-02 / Мандат 8aj)", async () => {
@@ -204,7 +226,7 @@ describe("Orthodontics Routes & 1-Click Autonomy API (Mandates 8e, 8k, 8s)", () 
 		assert.equal(progressRes.statusCode, 200);
 		const progressBody = JSON.parse(progressRes.body);
 		assert.equal(progressBody.patientId, PATIENT_ID);
-		assert.equal(progressBody.patientName, "Смирнова Екатерина Васильевна");
+		assert.equal(progressBody.patientName, "Крылова Екатерина Васильевна");
 		assert.equal(progressBody.currentAligner, 2);
 	});
 
@@ -409,7 +431,7 @@ describe("Orthodontics Routes & 1-Click Autonomy API (Mandates 8e, 8k, 8s)", () 
 			url: `/api/orthodontics/${PATIENT_ID}/ceph-analysis`,
 			headers: postHeaders(),
 			payload: {
-				patientName: "Смирнова Екатерина Васильевна",
+				patientName: "Крылова Екатерина Васильевна",
 				imageUrl: "/uploads/imaging/ceph-test.jpg",
 				landmarks: {
 					S: { x: 280, y: 190 },
@@ -847,5 +869,100 @@ describe("Orthodontics Routes & 1-Click Autonomy API (Mandates 8e, 8k, 8s)", () 
 			headers: ORG_HEADERS,
 		});
 		assert.equal(badUuidRes.statusCode, 400);
+	});
+
+	it("15. Spoofed x-organization-id cannot bypass 401/404 or FORCE RLS across patients, visits, and imaging_studies", async () => {
+		assert.ok(databaseAvailable, "Database is unavailable");
+
+		const spoofHeaders = {
+			"x-organization-id": ORG_ID,
+			organizationid: ORG_ID,
+		};
+
+		for (const req of [
+			{ method: "GET" as const, url: `/api/orthodontics/${PATIENT_ID}/progress` },
+			{ method: "GET" as const, url: `/api/orthodontics/${PATIENT_ID}/ceph-analysis` },
+			{
+				method: "POST" as const,
+				url: `/api/orthodontics/${PATIENT_ID}/aligners/issue-set`,
+				payload: { alignerCount: 2, wearDaysPerAligner: 14 },
+			},
+		]) {
+			const unauth = await app.inject({
+				method: req.method,
+				url: req.url,
+				headers: { ...spoofHeaders, "idempotency-key": generateUuidV7() },
+				...(req.payload ? { payload: req.payload } : {}),
+			});
+			assert.equal(unauth.statusCode, 401, `${req.method} ${req.url}: ${unauth.body}`);
+		}
+
+		const spoofGet = await app.inject({
+			method: "GET",
+			url: `/api/orthodontics/${PATIENT_ID}/progress`,
+			headers: { ...OTHER_ORG_HEADERS, ...spoofHeaders },
+		});
+		assert.equal(spoofGet.statusCode, 404, spoofGet.body);
+
+		const spoofCeph = await app.inject({
+			method: "GET",
+			url: `/api/orthodontics/${PATIENT_ID}/ceph-analysis`,
+			headers: { ...OTHER_ORG_HEADERS, ...spoofHeaders },
+		});
+		assert.equal(spoofCeph.statusCode, 404, spoofCeph.body);
+
+		const spoofPost = await app.inject({
+			method: "POST",
+			url: `/api/orthodontics/${PATIENT_ID}/aligners/issue-set`,
+			headers: postHeaders({ ...OTHER_ORG_HEADERS, ...spoofHeaders }),
+			payload: { alignerCount: 2, wearDaysPerAligner: 14 },
+		});
+		assert.equal(spoofPost.statusCode, 404, spoofPost.body);
+
+		await withTxLocalRlsTesterRole(
+			{
+				tenantId: OTHER_ORG_ID,
+				selectTables: ["patients", "visits", "imaging_studies"],
+			},
+			async (tx) => {
+				assert.equal(
+					(await tx.select({ id: patients.id }).from(patients).where(eq(patients.organizationId, ORG_ID))).length,
+					0,
+				);
+				assert.equal(
+					(await tx.select({ id: visits.id }).from(visits).where(eq(visits.organizationId, ORG_ID))).length,
+					0,
+				);
+				assert.equal(
+					(await tx.select({ id: imagingStudies.id }).from(imagingStudies).where(eq(imagingStudies.organizationId, ORG_ID))).length,
+					0,
+				);
+			},
+		);
+
+		await withTxLocalRlsTesterRole(
+			{
+				tenantId: ORG_ID,
+				selectTables: ["patients", "visits", "imaging_studies"],
+			},
+			async (tx) => {
+				assert.equal(
+					(await tx.select({ id: patients.id }).from(patients).where(eq(patients.id, PATIENT_ID))).length,
+					1,
+				);
+				assert.equal(
+					(await tx.select({ id: visits.id }).from(visits).where(eq(visits.organizationId, ORG_ID))).length,
+					1,
+				);
+				assert.equal(
+					(await tx.select({ id: visits.id }).from(visits).where(eq(visits.organizationId, OTHER_ORG_ID))).length,
+					0,
+				);
+				assert.equal(
+					(await tx.select({ id: imagingStudies.id }).from(imagingStudies).where(eq(imagingStudies.organizationId, OTHER_ORG_ID))).length,
+					0,
+				);
+			},
+		);
 	});
 });

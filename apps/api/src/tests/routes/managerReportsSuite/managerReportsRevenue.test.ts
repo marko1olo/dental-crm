@@ -2,21 +2,12 @@ import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
 import { eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
-import { db } from "../../../db/client.js";
-import { appointments, clinics, organizations, patients, users } from "../../../db/schema.js";
+import { appointments, clinics, patients, payments, visits } from "../../../db/schema.js";
+import { withFixtureTenant } from "../../support/fixtureOrganizations.js";
+import { withTxLocalRlsTesterRole } from "../../support/rlsTesterRole.js";
 import {
-	purgeFixtureOrganizations,
-	withFixtureTenant,
-} from "../../support/fixtureOrganizations.js";
-import { authTokenSecret } from "../../../security/authSecret.js";
-import { invalidateStaffSessionCache } from "../../../security/identity.js";
-import { issueStaffSession } from "../../../security/staffSessionService.js";
-import { signToken } from "../../../utils/cryptoHelper.js";
-import {
-	CLINIC_ID,
 	ManagerReportsTestContext,
-	ORG_HEADERS,
-	ORG_ID,
+	createOtherOrgReportsSession,
 	setupReportsContext,
 	teardownReportsContext,
 } from "./fixture.js";
@@ -40,7 +31,7 @@ describe("отчёты руководителю: выручка и валида�
 		const response = await app.inject({
 			method: "GET",
 			url: "/api/reports/revenue",
-			headers: ORG_HEADERS,
+			headers: ctx.headers,
 		});
 		assert.equal(response.statusCode, 200, response.body);
 		const body = JSON.parse(response.body);
@@ -60,7 +51,7 @@ describe("отчёты руководителю: выручка и валида�
 		const response = await app.inject({
 			method: "GET",
 			url: "/api/reports/revenue?granularity=month",
-			headers: ORG_HEADERS,
+			headers: ctx.headers,
 		});
 		assert.equal(response.statusCode, 200, response.body);
 		const body = JSON.parse(response.body);
@@ -84,23 +75,23 @@ describe("отчёты руководителю: выручка и валида�
 		const firstShift = new Date("2026-04-30T12:30:00.000Z");
 
 		const { shiftPatient, shiftAppointment } = await withFixtureTenant(
-			ORG_ID,
-			async () => {
-				await db
+			ctx.orgId,
+			async (tx) => {
+				await tx
 					.update(clinics)
 					.set({ timezone: FAR_ZONE })
-					.where(eq(clinics.id, CLINIC_ID));
-				const [seededPatient] = await db
+					.where(eq(clinics.id, ctx.clinicId));
+				const [seededPatient] = await tx
 					.insert(patients)
 					.values({
-						organizationId: ORG_ID,
+						organizationId: ctx.orgId,
 						fullName: "Первая Смена Месяцевна",
 					})
 					.returning({ id: patients.id });
-				const [seededAppointment] = await db
+				const [seededAppointment] = await tx
 					.insert(appointments)
 					.values({
-						organizationId: ORG_ID,
+						organizationId: ctx.orgId,
 						patientId: seededPatient?.id ?? "",
 						status: "completed",
 						startsAt: firstShift,
@@ -118,7 +109,7 @@ describe("отчёты руководителю: выручка и валида�
 			const byCalendarDate = await app.inject({
 				method: "GET",
 				url: `/api/reports/appointments?from=${CALENDAR_DAY}&to=${CALENDAR_DAY}`,
-				headers: ORG_HEADERS,
+				headers: ctx.headers,
 			});
 			assert.equal(byCalendarDate.statusCode, 200, byCalendarDate.body);
 			const calendarBody = JSON.parse(byCalendarDate.body);
@@ -142,7 +133,7 @@ describe("отчёты руководителю: выручка и валида�
 			const asMoscowBrowserSent = await app.inject({
 				method: "GET",
 				url: "/api/reports/appointments?from=2026-04-30T21%3A00%3A00.000Z&to=2026-05-01T20%3A59%3A59.000Z",
-				headers: ORG_HEADERS,
+				headers: ctx.headers,
 			});
 			assert.equal(asMoscowBrowserSent.statusCode, 200, asMoscowBrowserSent.body);
 			const moscowBody = JSON.parse(asMoscowBrowserSent.body);
@@ -153,17 +144,17 @@ describe("отчёты руководителю: выручка и валида�
 				"московская граница внезапно захватила камчатскую первую смену: проверка перестала показывать дефект",
 			);
 		} finally {
-			await withFixtureTenant(ORG_ID, async () => {
-				await db
+			await withFixtureTenant(ctx.orgId, async (tx) => {
+				await tx
 					.delete(appointments)
 					.where(eq(appointments.id, shiftAppointment?.id ?? ""));
-				await db
+				await tx
 					.delete(patients)
 					.where(eq(patients.id, shiftPatient?.id ?? ""));
-				await db
+				await tx
 					.update(clinics)
 					.set({ timezone: "Europe/Moscow" })
-					.where(eq(clinics.id, CLINIC_ID));
+					.where(eq(clinics.id, ctx.clinicId));
 			});
 		}
 	});
@@ -174,7 +165,7 @@ describe("отчёты руководителю: выручка и валида�
 		const response = await app.inject({
 			method: "GET",
 			url: "/api/reports/appointments?from=2026-05-01T00%3A00%3A00%2B12%3A00&to=2026-05-01T23%3A59%3A59%2B12%3A00",
-			headers: ORG_HEADERS,
+			headers: ctx.headers,
 		});
 		assert.equal(response.statusCode, 200, response.body);
 		const body = JSON.parse(response.body);
@@ -197,7 +188,7 @@ describe("отчёты руководителю: выручка и валида�
 			const response = await app.inject({
 				method: "GET",
 				url: `/api/reports/appointments?from=${broken}&to=2026-05-31`,
-				headers: ORG_HEADERS,
+				headers: ctx.headers,
 			});
 			assert.equal(response.statusCode, 400, `${broken} принят: ${response.body}`);
 		}
@@ -209,7 +200,7 @@ describe("отчёты руководителю: выручка и валида�
 		const response = await app.inject({
 			method: "GET",
 			url: "/api/reports/revenue?from=2000-01-01T00:00:00Z&to=2030-01-01T00:00:00Z",
-			headers: ORG_HEADERS,
+			headers: ctx.headers,
 		});
 		assert.equal(response.statusCode, 400, response.body);
 		assert.ok(JSON.parse(response.body).message.includes("длиннее"));
@@ -221,65 +212,79 @@ describe("отчёты руководителю: выручка и валида�
 		const response = await app.inject({
 			method: "GET",
 			url: "/api/reports/revenue?from=2026-07-20T00:00:00Z&to=2026-07-01T00:00:00Z",
-			headers: ORG_HEADERS,
+			headers: ctx.headers,
 		});
 		assert.equal(response.statusCode, 400, response.body);
 		assert.ok(JSON.parse(response.body).message.includes("позже"));
 	});
 
-	test("данные чужой организации в отчёт не попадают", async () => {
+	test("данные чужой организации в отчёт не попадают и подмена x-organization-id не обходит 401/RLS", async () => {
 		assert.ok(ctx.databaseAvailable, "PostgreSQL 18 недоступен для теста отчётов");
 
-		const otherOrgId = "dce70000-0000-4000-8000-0000000004ff";
-		const otherOwnerId = "dce70000-0000-4000-8000-0000000004ee";
-		const otherSecret = authTokenSecret();
-		const otherClinicToken = signToken({ organizationId: otherOrgId }, otherSecret);
-
-		await purgeFixtureOrganizations([otherOrgId]);
-		await withFixtureTenant(otherOrgId, async (tx) => {
-			await tx
-				.insert(organizations)
-				.values({ id: otherOrgId, name: "Чужая клиника отчётов" })
-				.onConflictDoNothing();
-			await tx
-				.insert(users)
-				.values({
-					id: otherOwnerId,
-					organizationId: otherOrgId,
-					fullName: "Чужой Руководитель",
-					role: "owner",
-					isActive: true,
-				})
-				.onConflictDoNothing();
+		const spoofHeaders = {
+			"x-organization-id": ctx.orgId,
+			organizationid: ctx.orgId,
+		};
+		const unauth = await app.inject({
+			method: "GET",
+			url: "/api/reports/revenue",
+			headers: spoofHeaders,
 		});
+		assert.equal(unauth.statusCode, 401, unauth.body);
 
+		const other = await createOtherOrgReportsSession("0401");
 		try {
-			const otherStaffToken = (
-				await issueStaffSession({
-					organizationId: otherOrgId,
-					user: {
-						id: otherOwnerId,
-						fullName: "Чужой Руководитель",
-						role: "owner",
-					},
-				})
-			).staffToken;
 			const response = await app.inject({
 				method: "GET",
 				url: "/api/reports/revenue",
 				headers: {
-					"x-organization-id": otherOrgId,
-					"x-dente-clinic-token": otherClinicToken,
-					"x-dente-staff-token": otherStaffToken,
+					...other.otherHeaders,
+					...spoofHeaders,
 				},
 			});
 			assert.equal(response.statusCode, 200, response.body);
 			const body = JSON.parse(response.body);
 			assert.equal(body.totalRub, 0);
 			assert.equal(body.isEmpty, true);
+
+			await withTxLocalRlsTesterRole(
+				{
+					tenantId: other.otherOrgId,
+					selectTables: ["payments", "visits", "appointments", "patients"],
+				},
+				async (tx) => {
+					assert.equal(
+						(await tx.select({ id: payments.id }).from(payments).where(eq(payments.organizationId, ctx.orgId))).length,
+						0,
+					);
+					assert.equal(
+						(await tx.select({ id: visits.id }).from(visits).where(eq(visits.organizationId, ctx.orgId))).length,
+						0,
+					);
+					assert.equal(
+						(await tx.select({ id: appointments.id }).from(appointments).where(eq(appointments.organizationId, ctx.orgId))).length,
+						0,
+					);
+				},
+			);
+
+			await withTxLocalRlsTesterRole(
+				{
+					tenantId: ctx.orgId,
+					selectTables: ["payments", "visits"],
+				},
+				async (tx) => {
+					assert.ok(
+						(await tx.select({ id: payments.id }).from(payments).where(eq(payments.organizationId, ctx.orgId))).length >= 1,
+					);
+					assert.equal(
+						(await tx.select({ id: visits.id }).from(visits).where(eq(visits.organizationId, other.otherOrgId))).length,
+						0,
+					);
+				},
+			);
 		} finally {
-			invalidateStaffSessionCache(otherOwnerId, otherOrgId);
-			await purgeFixtureOrganizations([otherOrgId]);
+			await other.cleanup();
 		}
 	});
 });

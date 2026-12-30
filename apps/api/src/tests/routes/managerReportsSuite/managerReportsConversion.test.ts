@@ -2,15 +2,13 @@ import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
 import { eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
-import { db } from "../../../db/client.js";
 import { appointments, clinics, patients } from "../../../db/schema.js";
 import { currentMonthPeriod } from "../../../services/reports/managerReports.js";
 import { withFixtureTenant } from "../../support/fixtureOrganizations.js";
+import { withTxLocalRlsTesterRole } from "../../support/rlsTesterRole.js";
 import {
-	CLINIC_ID,
 	ManagerReportsTestContext,
-	ORG_HEADERS,
-	ORG_ID,
+	createOtherOrgReportsSession,
 	setupReportsContext,
 	teardownReportsContext,
 } from "./fixture.js";
@@ -98,19 +96,19 @@ describe("отчёты руководителю: воронка приемов, 
 
 		const { boundaryPatient, boundaryAppointment } = await withFixtureTenant(
 			ctx.orgId,
-			async () => {
-				await db
+			async (tx) => {
+				await tx
 					.update(clinics)
 					.set({ timezone: FAR_ZONE })
 					.where(eq(clinics.id, ctx.clinicId));
-				const [seededPatient] = await db
+				const [seededPatient] = await tx
 					.insert(patients)
 					.values({
 						organizationId: ctx.orgId,
 						fullName: "Ночной Пациент Границевич",
 					})
 					.returning({ id: patients.id });
-				const [seededAppointment] = await db
+				const [seededAppointment] = await tx
 					.insert(appointments)
 					.values({
 						organizationId: ctx.orgId,
@@ -151,14 +149,14 @@ describe("отчёты руководителю: воронка приемов, 
 				`приём попал в предыдущий месяц ${previousMonth}: месяц снова считается в поясе сессии — ${JSON.stringify(buckets)}`,
 			);
 		} finally {
-			await withFixtureTenant(ctx.orgId, async () => {
-				await db
+			await withFixtureTenant(ctx.orgId, async (tx) => {
+				await tx
 					.delete(appointments)
 					.where(eq(appointments.id, boundaryAppointment?.id ?? ""));
-				await db
+				await tx
 					.delete(patients)
 					.where(eq(patients.id, boundaryPatient?.id ?? ""));
-				await db
+				await tx
 					.update(clinics)
 					.set({ timezone: "Europe/Moscow" })
 					.where(eq(clinics.id, ctx.clinicId));
@@ -198,19 +196,19 @@ describe("отчёты руководителю: воронка приемов, 
 
 		const { boundaryPatient, boundaryAppointment } = await withFixtureTenant(
 			ctx.orgId,
-			async () => {
-				await db
+			async (tx) => {
+				await tx
 					.update(clinics)
 					.set({ timezone: FAR_ZONE })
 					.where(eq(clinics.id, ctx.clinicId));
-				const [seededPatient] = await db
+				const [seededPatient] = await tx
 					.insert(patients)
 					.values({
 						organizationId: ctx.orgId,
 						fullName: "Панельный Пациент Границевич",
 					})
 					.returning({ id: patients.id });
-				const [seededAppointment] = await db
+				const [seededAppointment] = await tx
 					.insert(appointments)
 					.values({
 						organizationId: ctx.orgId,
@@ -254,14 +252,14 @@ describe("отчёты руководителю: воронка приемов, 
 				`приём попал в предыдущий месяц ${previousMonth}: с обеими границами месяц считается в поясе сессии — ${JSON.stringify(buckets)}`,
 			);
 		} finally {
-			await withFixtureTenant(ctx.orgId, async () => {
-				await db
+			await withFixtureTenant(ctx.orgId, async (tx) => {
+				await tx
 					.delete(appointments)
 					.where(eq(appointments.id, boundaryAppointment?.id ?? ""));
-				await db
+				await tx
 					.delete(patients)
 					.where(eq(patients.id, boundaryPatient?.id ?? ""));
-				await db
+				await tx
 					.update(clinics)
 					.set({ timezone: "Europe/Moscow" })
 					.where(eq(clinics.id, ctx.clinicId));
@@ -300,6 +298,49 @@ describe("отчёты руководителю: воронка приемов, 
 					"доля потерь без приёмов должна быть прочерком, а не нулём",
 				);
 			}
+		}
+	});
+
+	test("подмена x-organization-id не обходит 401/RLS для воронки приёмов и потока пациентов", async () => {
+		assert.ok(ctx.databaseAvailable, "PostgreSQL 18 недоступен для теста отчётов");
+		const spoofHeaders = {
+			"x-organization-id": ctx.orgId,
+			organizationid: ctx.orgId,
+		};
+		for (const url of [
+			"/api/reports/appointments",
+			"/api/reports/patient-flow",
+			"/api/reports/reminder-effect",
+		]) {
+			const unauth = await app.inject({ method: "GET", url, headers: spoofHeaders });
+			assert.equal(unauth.statusCode, 401, `${url}: ${unauth.body}`);
+		}
+
+		const other = await createOtherOrgReportsSession("0421");
+		try {
+			const spoofed = await app.inject({
+				method: "GET",
+				url: "/api/reports/appointments",
+				headers: { ...other.otherHeaders, ...spoofHeaders },
+			});
+			assert.equal(spoofed.statusCode, 200, spoofed.body);
+			assert.equal(JSON.parse(spoofed.body).total, 0);
+
+			await withTxLocalRlsTesterRole(
+				{ tenantId: other.otherOrgId, selectTables: ["appointments", "patients"] },
+				async (tx) => {
+					assert.equal(
+						(await tx.select({ id: appointments.id }).from(appointments).where(eq(appointments.organizationId, ctx.orgId))).length,
+						0,
+					);
+					assert.equal(
+						(await tx.select({ id: patients.id }).from(patients).where(eq(patients.organizationId, ctx.orgId))).length,
+						0,
+					);
+				},
+			);
+		} finally {
+			await other.cleanup();
 		}
 	});
 });

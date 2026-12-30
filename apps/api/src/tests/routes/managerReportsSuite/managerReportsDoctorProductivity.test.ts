@@ -2,15 +2,12 @@ import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
 import { eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
-import { db } from "../../../db/client.js";
-import { payments } from "../../../db/schema.js";
+import { payments, treatmentItems } from "../../../db/schema.js";
 import { withFixtureTenant } from "../../support/fixtureOrganizations.js";
+import { withTxLocalRlsTesterRole } from "../../support/rlsTesterRole.js";
 import {
-	DOCTOR_ID,
 	ManagerReportsTestContext,
-	ORG_HEADERS,
-	ORG_ID,
-	PATIENT_NEW,
+	createOtherOrgReportsSession,
 	getReportDates,
 	setupReportsContext,
 	teardownReportsContext,
@@ -61,8 +58,8 @@ describe("отчёты руководителю: продуктивность в
 	test("платёж без приёма не размазывается по врачам, а называется отдельно", async () => {
 		assert.ok(ctx.databaseAvailable, "PostgreSQL 18 недоступен для теста отчётов");
 
-		const [orphanPayment] = await withFixtureTenant(ctx.orgId, async () =>
-			db
+		const [orphanPayment] = await withFixtureTenant(ctx.orgId, async (tx) =>
+			tx
 				.insert(payments)
 				.values({
 					organizationId: ctx.orgId,
@@ -93,8 +90,8 @@ describe("отчёты руководителю: продуктивность в
 		// Врачу чужие 3 000 не приписаны.
 		assert.equal(doctor.revenueRub, 10_000);
 
-		await withFixtureTenant(ctx.orgId, async () => {
-			await db.delete(payments).where(eq(payments.id, orphanPayment?.id ?? ""));
+		await withFixtureTenant(ctx.orgId, async (tx) => {
+			await tx.delete(payments).where(eq(payments.id, orphanPayment?.id ?? ""));
 		});
 	});
 
@@ -159,5 +156,49 @@ describe("отчёты руководителю: продуктивность в
 		assert.ok(body.totals);
 		assert.ok(typeof body.totals.totalNetRevenueKopecks === "number");
 		assert.ok(typeof body.totals.totalPayoutKopecks === "number");
+	});
+
+	test("подмена x-organization-id не обходит 401/RLS для выработки врачей, услуг и зарплат", async () => {
+		assert.ok(ctx.databaseAvailable, "PostgreSQL 18 недоступен для теста отчётов");
+		const spoofHeaders = {
+			"x-organization-id": ctx.orgId,
+			organizationid: ctx.orgId,
+		};
+		for (const url of [
+			"/api/reports/doctors",
+			"/api/reports/services",
+			"/api/reports/financial-summary",
+			"/api/reports/doctor-payroll",
+		]) {
+			const unauth = await app.inject({ method: "GET", url, headers: spoofHeaders });
+			assert.equal(unauth.statusCode, 401, `${url}: ${unauth.body}`);
+		}
+
+		const other = await createOtherOrgReportsSession("0411");
+		try {
+			const spoofed = await app.inject({
+				method: "GET",
+				url: "/api/reports/doctors",
+				headers: { ...other.otherHeaders, ...spoofHeaders },
+			});
+			assert.equal(spoofed.statusCode, 200, spoofed.body);
+			assert.equal(JSON.parse(spoofed.body).rows.length, 0);
+
+			await withTxLocalRlsTesterRole(
+				{ tenantId: other.otherOrgId, selectTables: ["payments", "treatment_items"] },
+				async (tx) => {
+					assert.equal(
+						(await tx.select({ id: payments.id }).from(payments).where(eq(payments.organizationId, ctx.orgId))).length,
+						0,
+					);
+					assert.equal(
+						(await tx.select({ id: treatmentItems.id }).from(treatmentItems).where(eq(treatmentItems.organizationId, ctx.orgId))).length,
+						0,
+					);
+				},
+			);
+		} finally {
+			await other.cleanup();
+		}
 	});
 });

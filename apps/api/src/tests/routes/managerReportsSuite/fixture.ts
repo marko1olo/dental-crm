@@ -1,6 +1,4 @@
-import { eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
-import { db } from "../../../db/client.js";
 import {
 	appointments,
 	chairs,
@@ -13,33 +11,35 @@ import {
 	visits,
 } from "../../../db/schema.js";
 import { registerReportRoutes } from "../../../routes/reports.js";
-import { currentMonthPeriod } from "../../../services/reports/managerReports.js";
+import { resetAuthSecretCacheForTests } from "../../../security/authSecret.js";
 import {
+	CLINIC_TOKEN_HEADER,
+	STAFF_TOKEN_HEADER,
+	invalidateStaffSessionCache,
+} from "../../../security/identity.js";
+import { issueStaffSession } from "../../../security/staffSessionService.js";
+import { currentMonthPeriod } from "../../../services/reports/managerReports.js";
+import { signToken } from "../../../utils/cryptoHelper.js";
+import {
+	fixtureUuid,
 	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "../../support/fixtureOrganizations.js";
 import { createTenantTestApp } from "../../support/tenantTestApp.js";
-import { authTokenSecret } from "../../../security/authSecret.js";
-import { signToken } from "../../../utils/cryptoHelper.js";
+
+const FIXTURE_SECRET = "manager-reports-suite-rls-secret-".padEnd(48, "m");
 
 export function getTenantConfig(suffix = "0401") {
-	const orgId = `dce70000-0000-4000-8000-00000000${suffix}`;
-	const clinicId = `dce70000-0000-4000-8000-00000000${suffix.slice(0, 3)}2`;
-	const doctorId = `dce70000-0000-4000-8000-00000000${suffix.slice(0, 3)}3`;
-	const chairId = `dce70000-0000-4000-8000-00000000${suffix.slice(0, 3)}4`;
-	const patientOld = `dce70000-0000-4000-8000-00000000${suffix.slice(0, 3)}5`;
-	const patientNew = `dce70000-0000-4000-8000-00000000${suffix.slice(0, 3)}6`;
-	const visitId = `dce70000-0000-4000-8000-00000000${suffix.slice(0, 3)}7`;
-	const appointmentId = `dce70000-0000-4000-8000-00000000${suffix.slice(0, 3)}8`;
+	const ns = `managerReportsSuite:${suffix}`;
 	return {
-		orgId,
-		clinicId,
-		doctorId,
-		chairId,
-		patientOld,
-		patientNew,
-		visitId,
-		appointmentId,
+		orgId: fixtureUuid(ns, 1),
+		clinicId: fixtureUuid(ns, 2),
+		doctorId: fixtureUuid(ns, 3),
+		chairId: fixtureUuid(ns, 4),
+		patientOld: fixtureUuid(ns, 5),
+		patientNew: fixtureUuid(ns, 6),
+		visitId: fixtureUuid(ns, 7),
+		appointmentId: fixtureUuid(ns, 8),
 	};
 }
 
@@ -52,7 +52,17 @@ export const PATIENT_OLD = defaultCfg.patientOld;
 export const PATIENT_NEW = defaultCfg.patientNew;
 export const VISIT_ID = defaultCfg.visitId;
 export const APPOINTMENT_ID = defaultCfg.appointmentId;
-export let ORG_HEADERS: Record<string, string> = { "x-organization-id": ORG_ID };
+export let ORG_HEADERS: Record<string, string> = {};
+
+function restoreEnv(saved: Record<string, string | undefined>): void {
+	for (const [key, value] of Object.entries(saved)) {
+		if (value === undefined) {
+			Reflect.deleteProperty(process.env, key);
+		} else {
+			process.env[key] = value;
+		}
+	}
+}
 
 export function isMissingDatabase(error: unknown): boolean {
 	const message = error instanceof Error ? error.message : String(error);
@@ -78,12 +88,12 @@ export async function seedFixtureRows(
 	cfg = defaultCfg,
 	options?: { skipUnlinkedRefund?: boolean },
 ): Promise<void> {
-	await withFixtureTenant(cfg.orgId, async () => {
-		await db
+	await withFixtureTenant(cfg.orgId, async (tx) => {
+		await tx
 			.insert(organizations)
 			.values({ id: cfg.orgId, name: `Клиника отчётов ${cfg.orgId.slice(-4)}` })
 			.onConflictDoNothing();
-		await db
+		await tx
 			.insert(clinics)
 			.values({
 				id: cfg.clinicId,
@@ -92,7 +102,7 @@ export async function seedFixtureRows(
 				timezone: "Europe/Moscow",
 			})
 			.onConflictDoNothing();
-		await db
+		await tx
 			.insert(chairs)
 			.values({
 				id: cfg.chairId,
@@ -101,16 +111,17 @@ export async function seedFixtureRows(
 				name: "Кресло 1",
 			})
 			.onConflictDoNothing();
-		await db
+		await tx
 			.insert(users)
 			.values({
 				id: cfg.doctorId,
 				organizationId: cfg.orgId,
 				fullName: "Петров Пётр Петрович",
 				role: "owner",
+				isActive: true,
 			})
 			.onConflictDoNothing();
-		await db
+		await tx
 			.insert(patients)
 			.values([
 				{ id: cfg.patientOld, organizationId: cfg.orgId, fullName: "Старый Пациент Иванович" },
@@ -118,7 +129,7 @@ export async function seedFixtureRows(
 			])
 			.onConflictDoNothing();
 
-		await db
+		await tx
 			.insert(appointments)
 			.values([
 				{
@@ -170,7 +181,7 @@ export async function seedFixtureRows(
 			])
 			.onConflictDoNothing();
 
-		await db
+		await tx
 			.insert(visits)
 			.values({
 				id: cfg.visitId,
@@ -219,9 +230,9 @@ export async function seedFixtureRows(
 			});
 		}
 
-		await db.insert(payments).values(paymentRows).onConflictDoNothing();
+		await tx.insert(payments).values(paymentRows).onConflictDoNothing();
 
-		await db
+		await tx
 			.insert(treatmentItems)
 			.values([
 				{
@@ -251,10 +262,66 @@ export async function seedFixtureRows(
 	});
 }
 
+export interface OtherOrgReportsSession {
+	otherOrgId: string;
+	otherOwnerId: string;
+	otherHeaders: Record<string, string>;
+	cleanup: () => Promise<void>;
+}
+
+export async function createOtherOrgReportsSession(
+	suffix: string,
+): Promise<OtherOrgReportsSession> {
+	const ns = `managerReportsSuiteOther:${suffix}`;
+	const otherOrgId = fixtureUuid(ns, 1);
+	const otherOwnerId = fixtureUuid(ns, 2);
+
+	await purgeFixtureOrganizations([otherOrgId]);
+	await withFixtureTenant(otherOrgId, async (tx) => {
+		await tx
+			.insert(organizations)
+			.values({ id: otherOrgId, name: `Чужая клиника отчётов ${suffix}` })
+			.onConflictDoNothing();
+		await tx
+			.insert(users)
+			.values({
+				id: otherOwnerId,
+				organizationId: otherOrgId,
+				fullName: "Чужой Руководитель",
+				role: "owner",
+				isActive: true,
+			})
+			.onConflictDoNothing();
+	});
+
+	const clinicToken = signToken({ organizationId: otherOrgId }, FIXTURE_SECRET, 3600);
+	const issued = await issueStaffSession({
+		organizationId: otherOrgId,
+		user: {
+			id: otherOwnerId,
+			fullName: "Чужой Руководитель",
+			role: "owner",
+		},
+	});
+
+	return {
+		otherOrgId,
+		otherOwnerId,
+		otherHeaders: {
+			[CLINIC_TOKEN_HEADER]: clinicToken,
+			[STAFF_TOKEN_HEADER]: issued.staffToken,
+		},
+		cleanup: async () => {
+			invalidateStaffSessionCache(otherOwnerId, otherOrgId);
+			await purgeFixtureOrganizations([otherOrgId]);
+		},
+	};
+}
+
 export interface ManagerReportsTestContext {
 	app: FastifyInstance;
 	databaseAvailable: boolean;
-	originalEnv: NodeJS.ProcessEnv;
+	savedEnv: Record<string, string | undefined>;
 	orgId: string;
 	clinicId: string;
 	doctorId: string;
@@ -271,34 +338,49 @@ export async function setupReportsContext(
 	options?: { skipUnlinkedRefund?: boolean },
 ): Promise<ManagerReportsTestContext> {
 	const cfg = getTenantConfig(suffix);
-	const originalEnv = { ...process.env };
-	process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS = "1";
-	process.env.DENTE_DEV_ALLOW_HEADER_ORG = "1";
-	process.env.NODE_ENV = "development";
-	process.env.AUTH_TOKEN_SECRET = process.env.AUTH_TOKEN_SECRET || "fixture_test_secret_32_bytes_long_string_12345";
-
-	const secret = authTokenSecret();
-	const clinicToken = signToken({ organizationId: cfg.orgId }, secret);
-	const staffToken = signToken(
-		{ organizationId: cfg.orgId, userId: cfg.doctorId, role: "owner" },
-		secret,
-	);
-	const headers = {
-		"x-organization-id": cfg.orgId,
-		"x-dente-clinic-token": clinicToken,
-		"x-dente-staff-token": staffToken,
+	const savedEnv = {
+		NODE_ENV: process.env.NODE_ENV,
+		AUTH_TOKEN_SECRET: process.env.AUTH_TOKEN_SECRET,
+		DENTE_DEV_ALLOW_HEADER_ORG: process.env.DENTE_DEV_ALLOW_HEADER_ORG,
+		DENTE_CLINICAL_ALLOW_UNGUARDED_READS:
+			process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS,
+		DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS:
+			process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS,
+		DENTE_CLINICAL_ADMIN_SECRET: process.env.DENTE_CLINICAL_ADMIN_SECRET,
 	};
-	ORG_HEADERS = headers;
+	process.env.NODE_ENV = "test";
+	process.env.AUTH_TOKEN_SECRET = FIXTURE_SECRET;
+	process.env.DENTE_DEV_ALLOW_HEADER_ORG = "0";
+	process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS = "0";
+	process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS = "0";
+	Reflect.deleteProperty(process.env, "DENTE_CLINICAL_ADMIN_SECRET");
+	resetAuthSecretCacheForTests();
 
 	const app = createTenantTestApp();
 	await registerReportRoutes(app);
 
 	const { inPeriod, longAgo } = getReportDates();
 	let databaseAvailable = true;
+	let headers: Record<string, string> = {};
 
 	try {
 		await removeFixtureRows(cfg);
 		await seedFixtureRows(inPeriod, longAgo, cfg, options);
+
+		const clinicToken = signToken({ organizationId: cfg.orgId }, FIXTURE_SECRET, 3600);
+		const issued = await issueStaffSession({
+			organizationId: cfg.orgId,
+			user: {
+				id: cfg.doctorId,
+				fullName: "Петров Пётр Петрович",
+				role: "owner",
+			},
+		});
+		headers = {
+			[CLINIC_TOKEN_HEADER]: clinicToken,
+			[STAFF_TOKEN_HEADER]: issued.staffToken,
+		};
+		ORG_HEADERS = headers;
 	} catch (error) {
 		if (!isMissingDatabase(error)) throw error;
 		databaseAvailable = false;
@@ -307,7 +389,7 @@ export async function setupReportsContext(
 	return {
 		app,
 		databaseAvailable,
-		originalEnv,
+		savedEnv,
 		orgId: cfg.orgId,
 		clinicId: cfg.clinicId,
 		doctorId: cfg.doctorId,
@@ -321,10 +403,11 @@ export async function setupReportsContext(
 }
 
 export async function teardownReportsContext(ctx: ManagerReportsTestContext): Promise<void> {
-	if (ctx.databaseAvailable) {
-		const cfg = getTenantConfig(ctx.orgId.slice(-4));
-		await removeFixtureRows(cfg);
-	}
+	invalidateStaffSessionCache(ctx.doctorId, ctx.orgId);
 	await ctx.app.close();
-	process.env = ctx.originalEnv;
+	if (ctx.databaseAvailable) {
+		await purgeFixtureOrganizations([ctx.orgId]);
+	}
+	restoreEnv(ctx.savedEnv);
+	resetAuthSecretCacheForTests();
 }
