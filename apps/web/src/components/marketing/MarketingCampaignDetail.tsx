@@ -8,6 +8,7 @@ import { generateUuidV7 } from "@dental/shared";
 import type { MarketingPromo, MessageChannel } from "./marketingTypes";
 import { showToast } from "../GlobalToast";
 import { useOptionalAppLogicContext } from "../../contexts/AppLogicContext.js";
+import { formatBotChannelLabel } from "../../lib/channelLabels";
 import { denteClinicalMutationHeaders } from "../../lib/denteRequestHeaders.js";
 import { sendMarketingOutboxTestApi } from "../../services/marketingApi";
 import { useCampaignSegments } from "./useCampaignSegments";
@@ -113,7 +114,7 @@ export const MarketingCampaignDetail: React.FC<MarketingCampaignDetailProps> = (
 			);
 			testSendKeyRef.current = null;
 			setTestSent(true);
-			showToast(`Тестовое сообщение (${channel.toUpperCase()}) отправлено на ${targetRecipient}`, "info");
+			showToast(`Тестовое сообщение (${formatBotChannelLabel(channel)}) отправлено на ${targetRecipient}`, "info");
 		} catch (err) {
 			setTestSent(false);
 			showToast(
@@ -144,7 +145,7 @@ export const MarketingCampaignDetail: React.FC<MarketingCampaignDetailProps> = (
 			});
 			launchKeysRef.current = null;
 			if (result.queued > 0) {
-				showToast(`Рассылка «${promo.title}» запущена! В очереди: ${result.queued} (${channel.toUpperCase()}).`, "info");
+				showToast(`Рассылка «${promo.title}» запущена! В очереди: ${result.queued} (${formatBotChannelLabel(channel)}).`, "info");
 			} else if (result.alreadyQueued > 0) {
 				showToast(`Рассылка «${promo.title}»: ${result.alreadyQueued} сообщений уже стоят в очереди.`, "info");
 			} else {

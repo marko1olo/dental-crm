@@ -44,7 +44,7 @@ export const FamilyWalletSpendSection: React.FC<FamilyWalletSpendSectionProps> =
 					<span className="text-xs text-[var(--muted)]">
 						Доступный семейный остаток:
 					</span>
-					<span className="text-base font-bold text-[var(--primary-text)] font-mono">
+					<span className="dente-money text-base font-bold text-[var(--primary-text)] font-sans tabular-nums">
 						{money(familyBalanceNumeric)}
 					</span>
 				</div>
@@ -69,7 +69,7 @@ export const FamilyWalletSpendSection: React.FC<FamilyWalletSpendSectionProps> =
 					placeholder="Сумма по плану лечения или чеку"
 					value={spendAmount}
 					onChange={(e) => setSpendAmount(e.target.value)}
-					className="font-semibold font-mono"
+					className="dente-money font-semibold font-sans tabular-nums"
 				/>
 
 				<DenteButton

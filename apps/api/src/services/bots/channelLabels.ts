@@ -1,10 +1,10 @@
 /**
- * Человекочитаемые названия каналов мессенджеров для видимых RU-сообщений и комментариев в API.
- * Локально в apps/api/src/services/bots/ до промоушена в @dental/shared SSOT
- * (совместимо с OperatorHandoverService.formatChannelLabel).
+ * Человекочитаемые названия каналов мессенджеров и fallback-имена для видимых RU-сообщений и триажа в API.
+ * Локально в apps/api/src/services/bots/ до выноса в @dental/shared SSOT
+ * (синхронно с apps/web/src/lib/channelLabels.ts).
  *
  * Внутренние ключи поиска в patients.notes (например, `MAX:<id>`, `TELEGRAM:<id>`)
- * и sentinel-строки `${channel.toUpperCase()} Пациент` здесь НЕ подменяются.
+ * здесь НЕ подменяются.
  */
 export function formatBotChannelLabel(channel: string): string {
 	switch (channel.trim().toLowerCase()) {
@@ -24,4 +24,12 @@ export function formatBotChannelLabel(channel: string): string {
 		default:
 			return channel;
 	}
+}
+
+/**
+ * Fallback-подпись отправителя, когда имя контакта не передано и пациент ещё не привязан.
+ * В UI распознаётся вместе с легаси-вариантом `${channel.toUpperCase()} Пациент`.
+ */
+export function formatBotChannelPlaceholderName(channel: string): string {
+	return `${formatBotChannelLabel(channel)} Пациент`;
 }

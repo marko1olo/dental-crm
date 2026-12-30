@@ -11,7 +11,7 @@ import {
 } from "../../../db/schema.js";
 import { createApiLogger, safeLogError } from "../../../observability/logger.js";
 import { wsBroker } from "../../websocketBroker.js";
-import { formatBotChannelLabel } from "../channelLabels.js";
+import { formatBotChannelLabel, formatBotChannelPlaceholderName } from "../channelLabels.js";
 import type { BotInboundMessage } from "../types.js";
 
 const botLogger = createApiLogger("botPatientStateStorage");
@@ -33,7 +33,7 @@ export class BotPatientStateStorage {
 		isIntercepted: boolean,
 	): Promise<SyncPatientStateResult> {
 		let savedPatientId: string | null = null;
-		let savedPatientName = msg.senderName || `${msg.channel.toUpperCase()} Пациент`;
+		let savedPatientName = msg.senderName || formatBotChannelPlaceholderName(msg.channel);
 
 		try {
 			await withTenantWriteCtx(msg.organizationId, async (tx) => {

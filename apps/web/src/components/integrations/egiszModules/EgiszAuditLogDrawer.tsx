@@ -6,7 +6,7 @@ import {
 	RefreshCcw,
 	X,
 } from "lucide-react";
-import React, { useEffect, useState } from "react";
+import React, { useEffect } from "react";
 import { showToast } from "../../GlobalToast";
 import { DenteButton } from "../../ui";
 import type { EgiszAuditLogItem } from "./egiszWidgetTypes";
@@ -14,53 +14,14 @@ import type { EgiszAuditLogItem } from "./egiszWidgetTypes";
 export interface EgiszAuditLogDrawerProps {
 	readonly isOpen: boolean;
 	readonly onClose: () => void;
+	readonly logs?: readonly EgiszAuditLogItem[] | undefined;
 }
-
-const DEMO_AUDIT_LOGS: readonly EgiszAuditLogItem[] = [
-	{
-		id: "log-1",
-		timestamp: "12.10.2026 14:30",
-		formTitle: "Электронная медицинская карта стоматологического пациента (ЭМК)",
-		patientName: "Смирнов Алексей Петрович",
-		doctorName: "Кузнецова А. С.",
-		status: "Registered",
-		regNumber: "РЭМД-77-2026-88A41BC9",
-	},
-	{
-		id: "log-2",
-		timestamp: "12.10.2026 11:15",
-		formTitle: "Протокол консультации и осмотра (СЭМД-101)",
-		patientName: "Волкова Мария Ивановна",
-		doctorName: "Кузнецова А. С.",
-		status: "Registered",
-		regNumber: "РЭМД-77-2026-72D19FE2",
-	},
-	{
-		id: "log-3",
-		timestamp: "11.10.2026 17:40",
-		formTitle: "Протокол КЛКТ 3D и рентген-снимков (СЭМД-103)",
-		patientName: "Николаев Дмитрий Сергеевич",
-		doctorName: "Соколов П. В.",
-		status: "Pending",
-		regNumber: "РЭМД-77-2026-44B081A0",
-	},
-	{
-		id: "log-4",
-		timestamp: "10.10.2026 16:05",
-		formTitle: "Электронная медицинская карта стоматологического пациента (ЭМК)",
-		patientName: "Козлов Иван Михайлович",
-		doctorName: "Кузнецова А. С.",
-		status: "Error",
-		flkError: "FLK-001: Некорректный СНИЛС пациента (ошибка контрольной суммы)",
-	},
-];
 
 export const EgiszAuditLogDrawer: React.FC<EgiszAuditLogDrawerProps> = ({
 	isOpen,
 	onClose,
+	logs = [],
 }) => {
-	const [logs] = useState<readonly EgiszAuditLogItem[]>(DEMO_AUDIT_LOGS);
-	const [selectedLog, setSelectedLog] = useState<EgiszAuditLogItem | null>(null);
 
 	useEffect(() => {
 		const handleEsc = (e: KeyboardEvent) => {
@@ -142,7 +103,23 @@ export const EgiszAuditLogDrawer: React.FC<EgiszAuditLogDrawerProps> = ({
 						История отправленных электронных медицинских документов (СЭМД) и квитанций форматно-логического контроля.
 					</p>
 
-					<div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+					{logs.length === 0 ? (
+						<div
+							data-testid="egisz-audit-log-empty"
+							style={{
+								padding: "24px 16px",
+								borderRadius: 10,
+								border: "1px solid var(--line)",
+								background: "var(--paper-soft)",
+								textAlign: "center",
+								fontSize: 12,
+								color: "var(--muted)",
+							}}
+						>
+							Квитанции выгрузки появятся здесь после отправки документов в РЭМД ЕГИСЗ.
+						</div>
+					) : (
+						<div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
 						{logs.map((item) => {
 							const isSuccess = item.status === "Registered";
 							const isPending = item.status === "Pending";
@@ -231,7 +208,7 @@ export const EgiszAuditLogDrawer: React.FC<EgiszAuditLogDrawerProps> = ({
 											size="sm"
 											className="mt-1.5 self-start"
 											onClick={() => {
-												showToast("Повторная отправка пакета СЭМД в ЕГИСЗ инициирована", "info");
+												showToast("Запустили повторную отправку пакета СЭМД в ЕГИСЗ", "info");
 											}}
 											leftIcon={<RefreshCcw className="w-4 h-4 shrink-0" />}
 										>
@@ -241,7 +218,8 @@ export const EgiszAuditLogDrawer: React.FC<EgiszAuditLogDrawerProps> = ({
 								</div>
 							);
 						})}
-					</div>
+						</div>
+					)}
 				</div>
 
 				{/* Подвал */}

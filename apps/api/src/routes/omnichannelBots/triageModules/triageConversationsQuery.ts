@@ -7,6 +7,7 @@ import {
 	patients,
 } from "../../../db/schema.js";
 import { denteTelegramChatLinks } from "../../../db/schema/communications/channelsSchema.js";
+import { formatBotChannelPlaceholderName } from "../../../services/bots/channelLabels.js";
 import { omnichannelBotEngine } from "../../../services/bots/OmnichannelBotEngine.js";
 import type { BotChannel } from "../../../services/bots/types.js";
 import type { InboxConversation } from "../types.js";
@@ -321,9 +322,9 @@ export async function fetchInboxConversations(
 				key,
 				channel,
 				senderId,
-				senderName: senderName || matchedPatient?.fullName || `${channel.toUpperCase()} Пациент`,
+				senderName: senderName || matchedPatient?.fullName || formatBotChannelPlaceholderName(channel),
 				patientId: matchedPatient?.id || null,
-				patientName: matchedPatient?.fullName || senderName || `${channel.toUpperCase()} Пациент`,
+				patientName: matchedPatient?.fullName || senderName || formatBotChannelPlaceholderName(channel),
 				phone: matchedPatient?.phone || matchedLead?.phone || null,
 				lastMessage: evt.messageText || "[Сообщение]",
 				lastMessageAt: (evt.createdAt || new Date()).toISOString(),

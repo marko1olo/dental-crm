@@ -5,6 +5,7 @@
  */
 
 import { generateUuidV7 } from "@dental/shared";
+import { formatBotChannelLabel } from "../../lib/channelLabels";
 import { clientLogger } from "../../services/logging/clientLogger";
 import {
 	createMarketingCampaignApi,
@@ -88,7 +89,7 @@ export async function launchMarketingCampaign(params: {
 	// 2. Create communication campaign record
 	const campaignId = await createMarketingCampaignApi(
 		{
-			title: `${promo.title} · ${channel.toUpperCase()}`,
+			title: `${promo.title} · ${formatBotChannelLabel(channel)}`,
 			templateId,
 			scope: "marketing",
 			criteria: {

@@ -43,7 +43,8 @@ describe("EgiszBlankPermissionsWidget Component Rendering Tests", () => {
 			/>,
 		);
 
-		assert.ok(html.includes("Медицинская карта стоматологического больного (043/у)"));
+		assert.ok(html.includes("Медицинская карта стоматологического пациента"));
+		assert.equal(html.includes("043/у"), false);
 		assert.ok(html.includes("Выгрузка разрешена"));
 		assert.ok(html.includes("Выгрузка отключена"));
 		assert.ok(html.includes("Отказ пациента:"));
@@ -51,15 +52,39 @@ describe("EgiszBlankPermissionsWidget Component Rendering Tests", () => {
 		assert.ok(html.includes("не учитывается"));
 	});
 
-	it("renders EgiszAuditLogDrawer with statutory receipts and reg numbers", () => {
-		const html = renderToString(
+	it("renders EgiszAuditLogDrawer with honest empty state and provided synthetic entries", () => {
+		const emptyHtml = renderToString(
 			<EgiszAuditLogDrawer isOpen={true} onClose={() => {}} />,
+		);
+		assert.ok(emptyHtml.includes("Журнал выгрузки в РЭМД ЕГИСЗ"));
+		assert.ok(emptyHtml.includes('data-testid="egisz-audit-log-empty"'));
+		assert.equal(emptyHtml.includes("РЭМД-77-2026-"), false);
+		assert.equal(emptyHtml.includes("Смирнов Алексей Петрович"), false);
+
+		const html = renderToString(
+			<EgiszAuditLogDrawer
+				isOpen={true}
+				onClose={() => {}}
+				logs={[
+					{
+						id: "synth-log-1",
+						timestamp: "12.10.2026 14:30",
+						formTitle: "Медицинская карта стоматологического пациента",
+						patientName: "Тестовый Пациент Один",
+						doctorName: "Тестовый Врач",
+						status: "Registered",
+						regNumber: "SYNTH-REG-0001",
+					},
+				]}
+			/>,
 		);
 
 		assert.ok(html.includes("Журнал выгрузки в РЭМД ЕГИСЗ"));
-		assert.ok(html.includes("РЭМД-77-2026-"));
+		assert.ok(html.includes("SYNTH-REG-0001"));
 		assert.ok(html.includes("Зарегистрирован"));
-		assert.ok(html.includes("Смирнов Алексей Петрович"));
+		assert.ok(html.includes("Тестовый Пациент Один"));
+		assert.equal(html.includes("РЭМД-77-2026-"), false);
+		assert.equal(html.includes("Смирнов Алексей Петрович"), false);
 	});
 
 	it("renders EgiszBlankPermissionsWidget root container and header", () => {

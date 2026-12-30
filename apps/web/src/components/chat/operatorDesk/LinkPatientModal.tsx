@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { Check, RefreshCw, Search, UserPlus } from "lucide-react";
+import { formatBotChannelLabel } from "../../../lib/channelLabels";
 import { searchCommunicationPatientsApi } from "../../../services/communicationsApi";
 import { formatPhoneDisplay } from "../../../store/telephonyStore";
 import { DenteButton } from "../../ui/DenteButton";
@@ -127,7 +128,7 @@ export function LinkPatientModal({
 			open={isOpen}
 			onClose={handleClose}
 			title="Привязать диалог к карте"
-			subtitle={`${activeConv.channel.toUpperCase()} · ${activeConv.senderName}`}
+			subtitle={`${formatBotChannelLabel(activeConv.channel)} · ${activeConv.senderName}`}
 			size="sm"
 			testId="link-patient-modal"
 		>

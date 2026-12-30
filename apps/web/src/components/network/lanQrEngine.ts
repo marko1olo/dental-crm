@@ -6,7 +6,7 @@
  *   http://<REAL_LAN_IP>:4000/?pair=<PAIRING_TOKEN>&role=<ROLE>
  * - ISO/IEC 18004 SVG QR code rendering via canonical @dental/shared engine
  * - Network topology parsing & physical interface ranking
- * - Router AP Isolation (Client Isolation) diagnostics & 1-click Windows Hotspot guide
+ * - Router AP Isolation (Client Isolation) diagnostics & step-by-step Windows Hotspot guide
  */
 
 import {
@@ -238,7 +238,7 @@ export function formatAdapterDisplayName(
 
 /**
  * Provides comprehensive technical diagnostics for router AP Isolation (Client Isolation),
- * with 1-click Windows Mobile Hotspot bypass steps.
+ * with quick Windows Mobile Hotspot setup steps.
  */
 export function getApIsolationDiagnostics(): ApIsolationDiagnostic {
 	return {

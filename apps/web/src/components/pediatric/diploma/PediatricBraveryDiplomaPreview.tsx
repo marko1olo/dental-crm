@@ -303,7 +303,7 @@ export const PediatricBraveryDiplomaPreview: React.FC<PediatricBraveryDiplomaPre
 					<path d={SPARK_STAR_PATH} transform="translate(97 -1) scale(0.66)" fill={theme.gold} />
 				</svg>
 
-				<p className="dente-diploma-lead">Настоящим дипломом награждается</p>
+				<p className="dente-diploma-lead">Этим дипломом награждается</p>
 
 				<div className="dente-diploma-recipient-ribbon">
 					<span className="dente-diploma-recipient-name">

@@ -7,6 +7,7 @@ import {
 import { useOptionalAppLogicContext } from "../../../contexts/AppLogicContext";
 import { useWebsocket } from "../../../hooks/useWebsocket";
 import { isPlainRecord } from "../../../lib/apiResponseHandler";
+import { isBotChannelPlaceholderName } from "../../../lib/channelLabels";
 import { getDenteAuthHeaders } from "../../../lib/denteRequestHeaders";
 import { showToast } from "../../GlobalToast";
 import {
@@ -583,7 +584,7 @@ export function useOmnichannelOperatorDesk({
 		if (!activeConv) return;
 		if (!activeConv.patientId) {
 			setNewPatientFullName(
-				activeConv.senderName !== `${activeConv.channel.toUpperCase()} Пациент`
+				!isBotChannelPlaceholderName(activeConv.senderName, activeConv.channel)
 					? activeConv.senderName
 					: "",
 			);
@@ -597,7 +598,7 @@ export function useOmnichannelOperatorDesk({
 	const handleOpenLinkPatient = useCallback(() => {
 		if (!activeConv) return;
 		setNewPatientFullName(
-			activeConv.senderName !== `${activeConv.channel.toUpperCase()} Пациент`
+			!isBotChannelPlaceholderName(activeConv.senderName, activeConv.channel)
 				? activeConv.senderName
 				: "",
 		);

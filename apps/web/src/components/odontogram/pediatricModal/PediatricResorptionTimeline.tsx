@@ -122,7 +122,7 @@ export const PediatricResorptionTimeline: React.FC<PediatricResorptionTimelinePr
 														]);
 													}
 													showToast(
-														`Пресет «${preset.labelRu}» (${preset.ageRangeRu}) успешно применен к одонтограмме!`,
+														`Пресет «${preset.labelRu}» (${preset.ageRangeRu}) применён к зубной формуле`,
 														"success",
 														3000,
 													);
