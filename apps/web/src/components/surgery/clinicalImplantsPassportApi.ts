@@ -39,6 +39,10 @@ import {
 	denteClinicalReadHeaders,
 	stripForbiddenAdminSecret,
 } from "../../lib/denteRequestHeaders";
+import {
+	isValidPublicImplantPassportToken,
+	PUBLIC_IMPLANT_PASSPORT_API_PREFIX,
+} from "../../lib/publicPortalRoute";
 import { clientLogger } from "../../services/logging/clientLogger";
 
 export interface ImplantApiRequestOptions {
@@ -569,6 +573,78 @@ export type ClinicImplantRegistryResponse = z.infer<
 
 export const genericImplantMutationResponseSchema = z
 	.record(z.string(), z.unknown());
+
+export const publicImplantCheckpointDtoSchema = z.object({
+	milestoneType: osseointegrationMilestoneTypeSchema,
+	dueDate: z.string().min(1),
+	completedAt: z.string().nullable(),
+	status: osseointegrationCheckpointStatusSchema,
+});
+
+export const publicImplantPassportDtoSchema = z.object({
+	passportId: z.string().min(1),
+	toothNumber: z.number().int(),
+	gtin: z.string().min(1),
+	lotNumber: z.string().min(1),
+	serialNumber: z.string().nullable(),
+	catalogArticle: z.string().nullable(),
+	expiryDate: z.string().nullable(),
+	manufacturerName: z.string().nullable(),
+	systemName: z.string().nullable(),
+	diameterMm: numericOrStringNumberSchema.nullable(),
+	lengthMm: numericOrStringNumberSchema.nullable(),
+	installedAt: z.string().min(1),
+	expectedLoadingDate: z.string().nullable(),
+	loadedAt: z.string().nullable(),
+	explantedAt: z.string().nullable(),
+	status: implantPassportStatusSchema,
+	clinicDisplayName: z.string(),
+	checkpoints: z.array(publicImplantCheckpointDtoSchema),
+});
+
+export type PublicImplantPassportViewDto = z.infer<typeof publicImplantPassportDtoSchema>;
+
+export const publicImplantPassportResponseSchema = z.object({
+	passport: publicImplantPassportDtoSchema,
+});
+
+/**
+ * GET /api/public/implant-passport/:token
+ * Публичный запрос паспорта имплантата без служебных заголовков клиники и без ПДн пациента.
+ */
+export async function fetchPublicImplantPassportApi(
+	token: string,
+	options?: { readonly signal?: AbortSignal | undefined },
+): Promise<PublicImplantPassportViewDto> {
+	const trimmed = typeof token === "string" ? token.trim() : "";
+	if (!isValidPublicImplantPassportToken(trimmed)) {
+		throw new HttpResponseError(
+			"Паспорт имплантата не найден. Проверьте ссылку паспорта или отсканируйте код на бланке ещё раз.",
+			404,
+			{ code: "ImplantPassportNotFound", retryable: false },
+		);
+	}
+	const res = await fetch(
+		`${PUBLIC_IMPLANT_PASSPORT_API_PREFIX}${encodeURIComponent(trimmed)}`,
+		{
+			method: "GET",
+			...(options?.signal !== undefined ? { signal: options.signal } : {}),
+		},
+	);
+	if (res.status === 404) {
+		throw new HttpResponseError(
+			"Паспорт имплантата не найден. Проверьте ссылку паспорта или отсканируйте код на бланке ещё раз.",
+			404,
+			{ code: "ImplantPassportNotFound", retryable: false },
+		);
+	}
+	const data = await parseValidatedJson(
+		res,
+		publicImplantPassportResponseSchema,
+		"загрузить паспорт имплантата",
+	);
+	return data.passport;
+}
 
 /**
  * GET /api/clinical/implants

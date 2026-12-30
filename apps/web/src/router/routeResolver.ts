@@ -13,7 +13,10 @@ import {
 	type TopLevelSurface,
 	type WorkspaceOverlayStudio,
 } from "@dental/shared";
-import { publicPortalRouteFromHash } from "../lib/publicPortalRoute.js";
+import {
+	publicPortalRouteFromHash,
+	resolvePublicPortalCandidateHash,
+} from "../lib/publicPortalRoute.js";
 import { clientLogger } from "../services/logging/clientLogger.js";
 import type { AppView } from "../utils/routeUtils.js";
 
@@ -746,23 +749,7 @@ export function parseTopLevelSurface(location: LocationInput = {}): TopLevelSurf
 	const search = location.search ?? (typeof window !== "undefined" ? window.location.search : "");
 	const hash = location.hash ?? (typeof window !== "undefined" ? window.location.hash : "");
 
-	const candidateHash =
-		hash.startsWith("#/portal") ||
-		hash.startsWith("#/tgapp") ||
-		hash === "#/p" ||
-		hash.startsWith("#/p/") ||
-		hash === "#/embed" ||
-		hash.startsWith("#/embed/")
-			? hash
-			: pathname === "/p" ||
-				  pathname.startsWith("/p/") ||
-				  pathname === "/embed" ||
-				  pathname.startsWith("/embed/") ||
-				  pathname.startsWith("/portal") ||
-				  pathname.startsWith("/booking/") ||
-				  pathname.startsWith("/consent-sign/")
-				? `#${pathname}${search}`
-				: hash;
+	const candidateHash = resolvePublicPortalCandidateHash({ pathname, search, hash });
 
 	const publicPortal = publicPortalRouteFromHash(candidateHash);
 	if (publicPortal) {
@@ -786,7 +773,12 @@ export function parseTopLevelSurface(location: LocationInput = {}): TopLevelSurf
 				slug: publicPortal.organizationId ?? undefined,
 			};
 		}
-		if (publicPortal.kind === "lab-order" || publicPortal.kind === "budget" || publicPortal.kind === "photo-bridge") {
+		if (
+			publicPortal.kind === "lab-order" ||
+			publicPortal.kind === "budget" ||
+			publicPortal.kind === "photo-bridge" ||
+			publicPortal.kind === "implant-passport"
+		) {
 			return {
 				surface: "public_portal",
 				kind: "patient_portal",

@@ -7,7 +7,10 @@ import { installApiAuthFetch } from "./lib/apiAuthFetch";
 import { shouldRegisterPwaServiceWorker } from "./lib/omniPlatform/pwaServiceWorkerManager";
 import { ensureBrowserOnlineManifestSyncWatcher } from "./services/ai/modelManifestClient";
 import { lazyWithRetry } from "./lib/lazyWithRetry";
-import { publicPortalRouteFromHash } from "./lib/publicPortalRoute";
+import {
+	publicPortalRouteFromHash,
+	resolvePublicPortalCandidateHash,
+} from "./lib/publicPortalRoute";
 import { DenteQueryClientProvider } from "./lib/queryClient";
 import { applyThemeToRoot, resolveTheme } from "./lib/themeClasses";
 import { initHardwareCapabilities } from "./lib/hardwareCapabilities";
@@ -40,7 +43,9 @@ const hash = typeof window !== "undefined" ? window.location.hash : "";
 const search = typeof window !== "undefined" ? window.location.search : "";
 const pathname = typeof window !== "undefined" ? window.location.pathname : "/";
 
-const publicPortalRoute = publicPortalRouteFromHash(hash);
+const publicPortalRoute = publicPortalRouteFromHash(
+	resolvePublicPortalCandidateHash({ pathname, search, hash }),
+);
 
 function resolveAuxDisplay(): AuxDisplayMode | null {
 	if (typeof window === "undefined") return null;

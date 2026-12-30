@@ -37,6 +37,11 @@ const PublicWarrantyVerificationPage = lazyWithRetry(() =>
 		default: m.PublicWarrantyVerificationPage,
 	})),
 );
+const PublicImplantPassportPage = lazyWithRetry(() =>
+	import("../pages/PublicImplantPassportPage.js").then((m) => ({
+		default: m.PublicImplantPassportPage,
+	})),
+);
 const MobileSelfCheckinModal = lazyWithRetry(() =>
 	import("../components/portal/selfCheckin/MobileSelfCheckinModal.js").then((m) => ({
 		default: m.MobileSelfCheckinModal,
@@ -311,6 +316,8 @@ export const PublicPortalSurfaceContainer: React.FC<{ readonly route: PublicPort
 			/>
 		) : route.kind === "warranty" ? (
 			<PublicWarrantyVerificationPage certificateNumber={route.certificateNumber} />
+		) : route.kind === "implant-passport" ? (
+			<PublicImplantPassportPage token={route.token} />
 		) : route.kind === "lab-order" ? (
 			<GuestLabPortal token={route.token} />
 		) : (

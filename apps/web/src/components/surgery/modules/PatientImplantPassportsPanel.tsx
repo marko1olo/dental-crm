@@ -22,6 +22,10 @@ import { DenteInput } from "../../ui/DenteInput";
 import { DenteSegmented } from "../../ui/DenteSegmented";
 import { DenteSelect } from "../../ui/DenteSelect";
 import { clientLogger } from "../../../services/logging/clientLogger";
+import {
+	buildPublicImplantPassportUrl,
+	extractTokenFromQrPublicPath,
+} from "../../../lib/publicPortalRoute";
 import { isUuid } from "../resolveSurgeryPatient";
 import {
 	computeDaysPostOp,
@@ -361,31 +365,41 @@ export const PatientImplantPassportsView: React.FC<PatientImplantPassportsViewPr
 								</div>
 							)}
 
-							{scanSuccess && (
-								<div
-									className="text-xs p-2.5 rounded-lg border border-[var(--success)]/30 bg-[var(--success-soft)] text-[var(--ink)] flex items-center justify-between gap-2 flex-wrap"
-									data-testid="scan-install-success"
-								>
-									<span className="inline-flex items-center gap-1.5">
-										<CheckCircle2 className="w-4 h-4 shrink-0 text-[var(--success)]" />
-										<span>
-											Паспорт зуба #{scanSuccess.passport.toothNumber} сохранён (партия {scanSuccess.passport.lotNumber}).{" "}
-											{scanSuccess.stockDeducted ? "Списано со склада." : "Без списания со склада."}
-										</span>
-									</span>
-									<a
-										href={scanSuccess.qrPublicPath}
-										target="_blank"
-										rel="noopener noreferrer"
-										className="inline-flex items-center gap-1 font-medium text-[var(--primary-text)] hover:underline"
-										data-testid="scan-install-qr-link"
+							{scanSuccess && (() => {
+								const publicPassportToken =
+									extractTokenFromQrPublicPath(scanSuccess.qrPublicPath) ??
+									(scanSuccess.qrToken ? scanSuccess.qrToken.trim() : null);
+								const publicPassportUrl = publicPassportToken
+									? buildPublicImplantPassportUrl(publicPassportToken)
+									: null;
+								return (
+									<div
+										className="text-xs p-2.5 rounded-lg border border-[var(--success)]/30 bg-[var(--success-soft)] text-[var(--ink)] flex items-center justify-between gap-2 flex-wrap"
+										data-testid="scan-install-success"
 									>
-										<QrCode className="w-3.5 h-3.5 shrink-0" />
-										<span>Паспорт по QR</span>
-										<ExternalLink className="w-3 h-3 shrink-0" />
-									</a>
-								</div>
-							)}
+										<span className="inline-flex items-center gap-1.5">
+											<CheckCircle2 className="w-4 h-4 shrink-0 text-[var(--success)]" />
+											<span>
+												Паспорт зуба #{scanSuccess.passport.toothNumber} сохранён (партия {scanSuccess.passport.lotNumber}).{" "}
+												{scanSuccess.stockDeducted ? "Списано со склада." : "Без списания со склада."}
+											</span>
+										</span>
+										{publicPassportUrl && (
+											<a
+												href={publicPassportUrl}
+												target="_blank"
+												rel="noopener noreferrer"
+												className="inline-flex items-center gap-1 font-medium text-[var(--primary-text)] hover:underline max-md:min-h-[44px]"
+												data-testid="scan-install-qr-link"
+											>
+												<QrCode className="w-3.5 h-3.5 shrink-0" />
+												<span>Открыть паспорт</span>
+												<ExternalLink className="w-3 h-3 shrink-0" />
+											</a>
+										)}
+									</div>
+								);
+							})()}
 
 							<div className="flex justify-end">
 								<DenteButton

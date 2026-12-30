@@ -7,7 +7,11 @@
  */
 
 import React, { Suspense } from "react";
-import { publicPortalRouteFromHash, type PublicPortalRoute } from "../lib/publicPortalRoute.js";
+import {
+	publicPortalRouteFromHash,
+	resolvePublicPortalCandidateHash,
+	type PublicPortalRoute,
+} from "../lib/publicPortalRoute.js";
 import { lazyWithRetry } from "../lib/lazyWithRetry.js";
 import { navigateClinicHash } from "./hashRouteBus.js";
 import type { parseCbctStudioRoute, parseCephStudioRoute } from "../utils/runtimeRouter.js";
@@ -87,6 +91,7 @@ function buildPublicPortalShellKey(route: PublicPortalRoute): string {
 		case "budget":
 		case "photo-bridge":
 		case "consent-sign":
+		case "implant-passport":
 			return `public:${route.kind}:${route.token}`;
 		case "booking":
 		case "embed-booking":
@@ -103,26 +108,7 @@ export function resolveTopLevelShellState(
 	location: { readonly pathname?: string | undefined; readonly search?: string | undefined; readonly hash?: string | undefined },
 	resolveAuxMode: () => AuxDisplayMode | null,
 ): TopLevelShellState {
-	const pathname = location.pathname ?? "";
-	const search = location.search ?? "";
-	const hash = location.hash ?? "";
-	const candidateHash =
-		hash.startsWith("#/portal") ||
-		hash.startsWith("#/tgapp") ||
-		hash === "#/p" ||
-		hash.startsWith("#/p/") ||
-		hash === "#/embed" ||
-		hash.startsWith("#/embed/")
-			? hash
-			: pathname === "/p" ||
-				  pathname.startsWith("/p/") ||
-				  pathname === "/embed" ||
-				  pathname.startsWith("/embed/") ||
-				  pathname.startsWith("/portal") ||
-				  pathname.startsWith("/booking/") ||
-				  pathname.startsWith("/consent-sign/")
-				? `#${pathname}${search}`
-				: hash;
+	const candidateHash = resolvePublicPortalCandidateHash(location);
 	const publicRoute = publicPortalRouteFromHash(candidateHash);
 	if (publicRoute) {
 		return {

@@ -24,6 +24,8 @@
  * внешнего участника, до которого некому дойти.
  */
 
+import { clientLogger } from "../services/logging/clientLogger.js";
+
 /** Публичный адрес: страница, которую открывает не клиника, а внешний участник. */
 export type PublicPortalRoute =
 	| {
@@ -91,6 +93,11 @@ export type PublicPortalRoute =
 			readonly patientId?: string | null | undefined;
 			readonly consentKind?: string | null | undefined;
 			readonly visitId?: string | null | undefined;
+	  }
+	| {
+			/** Публичный цифровой паспорт имплантата по QR-коду (без персональных данных пациента). */
+			readonly kind: "implant-passport";
+			readonly token: string;
 	  };
 
 /**
@@ -150,6 +157,85 @@ export const WARRANTY_PORTAL_PATH = "/portal/warranty/";
  * `#/portal/consents/sign?token=<токен>`.
  */
 export const CONSENT_SIGN_PORTAL_PATH = "/portal/consents/sign";
+
+/**
+ * Путь публичного цифрового паспорта имплантата (QR):
+ * `#/portal/implant-passport/<код>` или `/implant-passport/<код>`.
+ * Старый API-маршрут `/api/public/implant-passport/<код>` сохраняется без конфликта.
+ */
+export const IMPLANT_PASSPORT_PORTAL_PATH = "/portal/implant-passport/";
+export const IMPLANT_PASSPORT_SHORT_PORTAL_PATH = "/implant-passport/";
+export const PUBLIC_IMPLANT_PASSPORT_API_PREFIX = "/api/public/implant-passport/";
+
+const UNSAFE_PASSPORT_TOKEN_CHARS_RE = /[\x00-\x1f\x7f\s<>'"`\\/?.#&]/;
+
+function sanitizePublicImplantPassportSegment(rawSegment: string): string | null {
+	if (!rawSegment) return null;
+	if (/%(?:00|2e%2e|5c|2f|3c|3e|22|27)/i.test(rawSegment)) {
+		return null;
+	}
+	let decoded: string;
+	try {
+		decoded = decodeURIComponent(rawSegment);
+	} catch (err: unknown) {
+		clientLogger.warn("[publicPortalRoute] Malformed URI encoding in implant passport segment", {
+			error: err instanceof Error ? err.message : String(err),
+		});
+		return null;
+	}
+	const trimmed = decoded.trim();
+	if (!trimmed || trimmed.length > 256) return null;
+	if (trimmed === "." || trimmed === ".." || trimmed.includes("..")) return null;
+	if (UNSAFE_PASSPORT_TOKEN_CHARS_RE.test(trimmed)) return null;
+	return trimmed;
+}
+
+/**
+ * Проверяет, соответствует ли код публичного паспорта имплантата серверному контракту (12..256 символов, без XSS/traversal).
+ */
+export function isValidPublicImplantPassportToken(rawToken: string): boolean {
+	if (typeof rawToken !== "string") return false;
+	const clean = sanitizePublicImplantPassportSegment(rawToken);
+	return clean !== null && clean.length >= 12 && clean.length <= 256;
+}
+
+/**
+ * Единый SSOT выбора hash-кандидата для публичных порталов из location.
+ * Не перехватывает `#implant-passport` (внутренний экран хирургии) и `/api/public/...`.
+ */
+export function resolvePublicPortalCandidateHash(location: {
+	readonly pathname?: string | undefined;
+	readonly search?: string | undefined;
+	readonly hash?: string | undefined;
+}): string {
+	const pathname = location.pathname ?? "";
+	const search = location.search ?? "";
+	const hash = location.hash ?? "";
+	if (
+		hash.startsWith("#/portal") ||
+		hash.startsWith("#/tgapp") ||
+		hash === "#/p" ||
+		hash.startsWith("#/p/") ||
+		hash === "#/embed" ||
+		hash.startsWith("#/embed/") ||
+		hash.startsWith("#/implant-passport/")
+	) {
+		return hash;
+	}
+	if (
+		pathname === "/p" ||
+		pathname.startsWith("/p/") ||
+		pathname === "/embed" ||
+		pathname.startsWith("/embed/") ||
+		pathname.startsWith("/portal") ||
+		pathname.startsWith("/implant-passport/") ||
+		pathname.startsWith("/booking/") ||
+		pathname.startsWith("/consent-sign/")
+	) {
+		return `#${pathname}${search}`;
+	}
+	return hash;
+}
 
 /**
  * Снимает процентное кодирование с одного сегмента адреса.
@@ -428,6 +514,15 @@ export function publicPortalRouteFromHash(
 		}
 	}
 
+	for (const impPath of [IMPLANT_PASSPORT_PORTAL_PATH, IMPLANT_PASSPORT_SHORT_PORTAL_PATH]) {
+		if (pathNoQuery.startsWith(impPath)) {
+			const rest = pathNoQuery.slice(impPath.length);
+			const rawToken = rest.split("/", 1)[0] ?? "";
+			const token = sanitizePublicImplantPassportSegment(rawToken);
+			return token ? { kind: "implant-passport", token } : null;
+		}
+	}
+
 	if (!path.startsWith(LAB_ORDER_PORTAL_PATH)) return null;
 
 	// Хвост после токена отбрасывается: ссылку копируют в мессенджер, и он умеет
@@ -536,5 +631,60 @@ export function buildConsentSignPortalUrl(
 	if (patientId) params.set("patientId", patientId);
 	if (consentKind) params.set("kind", consentKind);
 	const path = `${CONSENT_SIGN_PORTAL_PATH}?${params.toString()}`;
+	return base ? `${base}/#${path}` : `/#${path}`;
+}
+
+/**
+ * Извлекает код паспорта имплантата из API-пути `qrPublicPath` (`/api/public/implant-passport/<код>`)
+ * или из пути публичной страницы (`/portal/implant-passport/<код>`, `/implant-passport/<код>`).
+ */
+export function extractTokenFromQrPublicPath(qrPublicPath: string | null | undefined): string | null {
+	if (typeof qrPublicPath !== "string") return null;
+	const trimmed = qrPublicPath.trim();
+	if (!trimmed) return null;
+
+	let pathname = trimmed;
+	if (/^https?:\/\//i.test(trimmed)) {
+		try {
+			pathname = new URL(trimmed).pathname;
+		} catch (err: unknown) {
+			clientLogger.warn("[publicPortalRoute] Malformed URL in qrPublicPath", {
+				error: err instanceof Error ? err.message : String(err),
+			});
+			return null;
+		}
+	} else if (/^[a-z][a-z0-9+.-]*:/i.test(trimmed) || trimmed.startsWith("//")) {
+		return null;
+	} else {
+		pathname = trimmed.split(/[?#]/, 1)[0] ?? "";
+	}
+
+	for (const prefix of [
+		PUBLIC_IMPLANT_PASSPORT_API_PREFIX,
+		IMPLANT_PASSPORT_PORTAL_PATH,
+		IMPLANT_PASSPORT_SHORT_PORTAL_PATH,
+	]) {
+		if (pathname.startsWith(prefix)) {
+			const rawToken = pathname.slice(prefix.length).split("/", 1)[0] ?? "";
+			return sanitizePublicImplantPassportSegment(rawToken);
+		}
+	}
+	return null;
+}
+
+/**
+ * Полный URL публичной страницы паспорта имплантата по QR-коду.
+ * Возвращает null для пустого или небезопасного кода.
+ */
+export function buildPublicImplantPassportUrl(
+	token: string,
+	origin: string = typeof window !== "undefined" ? window.location.origin : "",
+): string | null {
+	if (typeof token !== "string") return null;
+	const cleanToken = sanitizePublicImplantPassportSegment(token);
+	if (!cleanToken) return null;
+	const cleanOrigin = origin.trim().replace(/\/$/, "");
+	const base = cleanOrigin === "null" ? "" : cleanOrigin;
+	const path = `${IMPLANT_PASSPORT_PORTAL_PATH}${encodeURIComponent(cleanToken)}`;
 	return base ? `${base}/#${path}` : `/#${path}`;
 }
