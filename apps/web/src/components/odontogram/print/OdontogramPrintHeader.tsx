@@ -44,7 +44,7 @@ export const OdontogramPrintHeader: React.FC<OdontogramPrintHeaderProps> = ({
 		formatShortEntityCode(activePatient?.id, 8) ||
 		"—";
 
-	const clinicTitle = clinic?.clinicName?.trim() || clinic?.legalName?.trim() || "Стоматологическая клиника";
+	const clinicTitle = clinic?.clinicName?.trim() || clinic?.legalName?.trim() || "";
 	const legalParts = [
 		clinic?.legalName?.trim() && clinic.legalName.trim() !== clinicTitle ? clinic.legalName.trim() : "",
 		clinic?.medicalLicenseNumber?.trim()
@@ -62,9 +62,11 @@ export const OdontogramPrintHeader: React.FC<OdontogramPrintHeaderProps> = ({
 	return (
 		<div className="border-b-2 border-[var(--line)] print:border-slate-900 pb-3 mb-4 flex items-start justify-between gap-4">
 			<div>
-				<div className="text-base font-black text-[var(--ink)] print:text-slate-900 tracking-tight">
-					{clinicTitle}
-				</div>
+				{clinicTitle && (
+					<div className="text-base font-black text-[var(--ink)] print:text-slate-900 tracking-tight">
+						{clinicTitle}
+					</div>
+				)}
 				{legalParts.length > 0 && (
 					<div className="text-xs font-semibold text-[var(--ink-2)] print:text-slate-700">
 						{legalParts.join(" • ")}
@@ -75,7 +77,7 @@ export const OdontogramPrintHeader: React.FC<OdontogramPrintHeaderProps> = ({
 						{contactParts.join(" • ")}
 					</div>
 				)}
-				<h1 className="text-lg font-black tracking-tight text-[var(--ink)] print:text-slate-950 mt-2">
+				<h1 className={`text-lg font-black tracking-tight text-[var(--ink)] print:text-slate-950 ${clinicTitle || legalParts.length > 0 || contactParts.length > 0 ? "mt-2" : ""}`}>
 					Клиническая зубная формула (Медицинская карта приёма)
 				</h1>
 				<p className="text-xs font-semibold text-[var(--ink-muted)] print:text-slate-600">

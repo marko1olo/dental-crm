@@ -63,6 +63,7 @@ export function buildStudioWarrantyPassportHtml(input: StudioWarrantyPassportPri
 		)
 		.join("");
 
+	const trimmedClinicName = input.effectiveClinicName.trim();
 	const trimmedPatient = input.patientName.trim();
 	const trimmedDoctor = input.doctorFullName.trim();
 	const warrantyUnit = input.warrantyYears === 1 ? "год" : input.warrantyYears === 3 ? "года" : "лет";
@@ -102,7 +103,7 @@ export function buildStudioWarrantyPassportHtml(input: StudioWarrantyPassportPri
 <body>
   <div class="header">
     <div>
-      <div class="clinic-name">${escapeHtml(input.effectiveClinicName)}</div>
+      ${trimmedClinicName ? `<div class="clinic-name">${escapeHtml(trimmedClinicName)}</div>` : ""}
       <div class="doc-title">Гарантийный паспорт и сертификат качества</div>
       <div class="cert-badge">№ ${escapeHtml(input.certificateNumber)} · Реестр гарантий DENTE CRM</div>
     </div>
@@ -188,6 +189,10 @@ export function buildStudioWarrantyPassportHtml(input: StudioWarrantyPassportPri
 </html>`;
 }
 
+export function resolveEffectiveWarrantyClinicName(clinicName?: string | null): string {
+	return clinicName?.trim() ?? "";
+}
+
 export const StudioWarrantyPassportTab: React.FC<StudioWarrantyPassportTabProps> = ({
 	activeTier,
 	patientName = "",
@@ -196,7 +201,7 @@ export const StudioWarrantyPassportTab: React.FC<StudioWarrantyPassportTabProps>
 	clinicName,
 	onOpenWarrantyPassportStudio,
 }) => {
-	const effectiveClinicName = clinicName || "Стоматологическая клиника";
+	const effectiveClinicName = resolveEffectiveWarrantyClinicName(clinicName);
 	const sanitizedTitle = activeTier.title.replace(/^[^a-zA-Zа-яА-Я0-9]+/, "");
 
 	// Определение сервисных сроков по тарифу
@@ -483,9 +488,13 @@ export const StudioWarrantyPassportTab: React.FC<StudioWarrantyPassportTabProps>
 				expiresAt: expiresAtDate.toISOString(),
 				nextRecallDate: nextRecallDate.toISOString(),
 				integritySha256,
-				notes: doctorFullName.trim()
-					? `Оформлен гарантийный паспорт по тарифу «${sanitizedTitle}». Врач: ${doctorFullName.trim()}. Клиника: ${effectiveClinicName}.`
-					: `Оформлен гарантийный паспорт по тарифу «${sanitizedTitle}». Клиника: ${effectiveClinicName}.`,
+				notes: [
+					`Оформлен гарантийный паспорт по тарифу «${sanitizedTitle}».`,
+					doctorFullName.trim() ? `Врач: ${doctorFullName.trim()}.` : "",
+					effectiveClinicName ? `Клиника: ${effectiveClinicName}.` : "",
+				]
+					.filter(Boolean)
+					.join(" "),
 			});
 			const result = {
 				certificateNumber: certNumber,

@@ -138,11 +138,12 @@ export function useVisitCompletion(options?: UseVisitCompletionOptions): UseVisi
 					options?.doctorSpecialty ||
 					"";
 
-				const effectiveClinicName =
+				const effectiveClinicName = (
 					overrideInput?.clinicName ||
 					options?.clinicName ||
 					dashboard?.clinicSettings?.profile?.clinicName ||
-					"Стоматологическая клиника «DENTE»";
+					""
+				).trim();
 
 				const rawDiary: unknown = overrideInput?.diary || options?.diary || {};
 				const diaryRec = isPlainRecord(rawDiary) ? rawDiary : undefined;

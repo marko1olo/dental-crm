@@ -1,7 +1,12 @@
 import { createHash } from "node:crypto";
 import type { FastifyBaseLogger } from "fastify";
-import { formatInClinicTz, getClinicWallClockParts } from "@dental/shared/time/clinicTime";
 import {
+	addCalendarMonthsInClinicTz,
+	formatInClinicTz,
+	getClinicWallClockParts,
+} from "@dental/shared/time/clinicTime";
+import {
+	calculateWarrantyTerms,
 	formatShortEntityCode,
 	generateUuidV7,
 	resolveValidIanaTimeZone,
@@ -26,6 +31,7 @@ export interface LabOrderMarkInstalledInput {
 	readonly actorId?: string | null | undefined;
 	readonly actorName?: string | null | undefined;
 	readonly idempotencyKey?: string | undefined;
+	readonly referenceDate?: Date | undefined;
 	readonly logger?: FastifyBaseLogger | { warn: (obj: unknown, msg?: string) => void } | undefined;
 }
 
@@ -52,7 +58,7 @@ export async function executeLabOrderMarkInstalled(
 		if (!order) return { kind: "order_not_found" as const };
 		if (order.isLockedInstalled) return { kind: "already_locked" as const };
 
-		const now = new Date();
+		const now = input.referenceDate ?? new Date();
 		const tz = resolveValidIanaTimeZone(await clinicTimeZone(orgId, tx));
 		const dateStr = formatInClinicTz(now, tz, "DD.MM.YYYY");
 		const noteSuffix = input.clinicalNotes ? ` ${input.clinicalNotes}` : "";
@@ -127,6 +133,7 @@ export async function executeLabOrderMarkInstalled(
 			const restorationType = items[0]?.restorationType?.trim() || "Не указано";
 			const frameworkMaterial = items[0]?.material?.trim() || order.material?.trim() || "Не указан";
 			const shade = items[0]?.shadeFinal?.trim() || order.colorVita?.trim() || "Не указан";
+			const generalTerms = calculateWarrantyTerms(frameworkMaterial, restorationType);
 
 			const itemsPayload = items.length > 0
 				? items.map((it) => {
@@ -134,6 +141,7 @@ export async function executeLabOrderMarkInstalled(
 						const matVal = it.material || frameworkMaterial;
 						const shadeVal = it.shadeFinal || shade;
 						const workType = it.restorationType || restorationType;
+						const itTerms = calculateWarrantyTerms(matVal, workType);
 						return {
 							id: it.id || generateUuidV7(),
 							name: workType,
@@ -154,8 +162,8 @@ export async function executeLabOrderMarkInstalled(
 							restorationType: workType,
 							laboratoryName: order.laboratoryName || null,
 							cementationProtocol: null,
-							warrantyMonths: 24,
-							serviceLifeMonths: 60,
+							warrantyMonths: itTerms.warrantyMonths,
+							serviceLifeMonths: itTerms.serviceLifeMonths,
 						};
 					})
 				: [
@@ -179,16 +187,17 @@ export async function executeLabOrderMarkInstalled(
 							restorationType,
 							laboratoryName: order.laboratoryName || null,
 							cementationProtocol: null,
-							warrantyMonths: 24,
-							serviceLifeMonths: 60,
+							warrantyMonths: generalTerms.warrantyMonths,
+							serviceLifeMonths: generalTerms.serviceLifeMonths,
 						},
 					];
 
-			const nowWall = getClinicWallClockParts(now, tz);
-			const expirationDate = new Date(
-				Date.UTC(nowWall.year + 2, nowWall.month - 1, nowWall.day, nowWall.hour, nowWall.minute, nowWall.second),
+			const expirationDate = addCalendarMonthsInClinicTz(
+				now,
+				generalTerms.warrantyMonths,
+				tz,
 			);
-			const nextRecallDate = new Date(now.getTime() + 180 * 24 * 60 * 60 * 1000);
+			const nextRecallDate = addCalendarMonthsInClinicTz(now, 6, tz);
 			const dateFmt = new Intl.DateTimeFormat("en-CA", {
 				timeZone: tz,
 				year: "numeric",
@@ -216,8 +225,8 @@ export async function executeLabOrderMarkInstalled(
 					certificateNumber,
 					status: "active",
 					itemsJson: itemsPayload,
-					warrantyMonths: 24,
-					serviceLifeMonths: 60,
+					warrantyMonths: generalTerms.warrantyMonths,
+					serviceLifeMonths: generalTerms.serviceLifeMonths,
 					issuedAt: now,
 					expiresAt: expirationDate,
 					nextRecallDate,
@@ -235,8 +244,8 @@ export async function executeLabOrderMarkInstalled(
 						visitId: resolvedVisitId,
 						status: "active",
 						itemsJson: itemsPayload,
-						warrantyMonths: 24,
-						serviceLifeMonths: 60,
+						warrantyMonths: generalTerms.warrantyMonths,
+						serviceLifeMonths: generalTerms.serviceLifeMonths,
 						expiresAt: expirationDate,
 						nextRecallDate,
 						integritySha256,

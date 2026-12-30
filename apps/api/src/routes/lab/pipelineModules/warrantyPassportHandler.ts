@@ -1,5 +1,8 @@
 import { createHash } from "node:crypto";
-import { getClinicWallClockParts } from "@dental/shared/time/clinicTime";
+import {
+	addCalendarMonthsYmd,
+	getClinicWallClockParts,
+} from "@dental/shared/time/clinicTime";
 import {
 	calculateWarrantyTerms,
 	formatDateKeyInTimeZone,
@@ -273,11 +276,12 @@ export async function buildWarrantyPassportSnapshotInTx(
 				order.completedAt ?? order.createdAt,
 				resolvedClinicTimeZone,
 			);
-			const fixationDateObj = new Date(`${fixationDateIso}T00:00:00.000Z`);
-			const expirationDateObj = new Date(fixationDateObj.getTime());
-			expirationDateObj.setUTCMonth(
-				expirationDateObj.getUTCMonth() + generalTerms.warrantyMonths,
+			const expirationDateIso = addCalendarMonthsYmd(
+				fixationDateIso,
+				generalTerms.warrantyMonths,
 			);
+			const fixationDateObj = new Date(`${fixationDateIso}T00:00:00.000Z`);
+			const expirationDateObj = new Date(`${expirationDateIso}T00:00:00.000Z`);
 			const nextRecallDateObj = new Date(fixationDateObj.getTime() + 180 * 24 * 60 * 60 * 1000);
 
 			const integrityHashPayload = JSON.stringify({
@@ -286,7 +290,7 @@ export async function buildWarrantyPassportSnapshotInTx(
 				certificateNumber,
 				items: itemsPayload,
 				issuedAt: fixationDateIso,
-				expiresAt: formatDateKeyInTimeZone(expirationDateObj, "UTC"),
+				expiresAt: expirationDateIso,
 				batchCode,
 			});
 			const integritySha256 = createHash("sha256").update(integrityHashPayload).digest("hex");

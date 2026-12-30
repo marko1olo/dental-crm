@@ -329,7 +329,8 @@ describe("Wave 3: Reactive DemoModeBanner Exit & Settings Chrome Consistency", (
 				},
 			}),
 		);
-		assert.ok(soloLegacyHtml.includes("Частный кабинет врача"), "Legacy solo preset must map to neutral title");
+		assert.ok(soloLegacyHtml.includes("Частный кабинет"), "Legacy solo preset must map to neutral title");
+		assert.equal(soloLegacyHtml.includes("Частный кабинет врача"), false);
 		assert.equal(soloLegacyHtml.includes("DENTE"), false, "Default clinic header must not expose DENTE brand");
 
 		const emptyStandardHtml = renderToStaticMarkup(
@@ -349,7 +350,9 @@ describe("Wave 3: Reactive DemoModeBanner Exit & Settings Chrome Consistency", (
 				},
 			}),
 		);
-		assert.ok(emptyStandardHtml.includes("Стоматологическая клиника (1–3 кресла)"));
+		assert.ok(emptyStandardHtml.includes("Клиника (1–3 кресла)"));
+		assert.equal(emptyStandardHtml.includes("Стоматологическая клиника"), false);
+		assert.equal(emptyStandardHtml.includes("ИП Врач-стоматолог"), false);
 		assert.equal(emptyStandardHtml.includes("DENTE"), false);
 	});
 });

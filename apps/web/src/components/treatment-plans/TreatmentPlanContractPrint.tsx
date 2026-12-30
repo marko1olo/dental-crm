@@ -64,7 +64,7 @@ export interface TreatmentPlanContractPrintProps {
 }
 
 export const TreatmentPlanContractPrint: React.FC<TreatmentPlanContractPrintProps> = (props) => {
-	const { isOpen, tier, stages, teethData: propTeethData, patientName, patientId, patientPhone = "+7 (___) ___-__-__", patientBirthDate, doctorFullName, clinicName, clinicLegalName = "Стоматологическая клиника", clinicInn = "", clinicOgrn = "", clinicAddress = "", clinicLicense = "", contractNumber, signedAgreement, discountPercent = 0, bonusPointsDeductedRub = 0, installmentMonths = 12, planAgeDays, onClose } = props;
+	const { isOpen, tier, stages, teethData: propTeethData, patientName, patientId, patientPhone = "+7 (___) ___-__-__", patientBirthDate, doctorFullName, clinicName, clinicLegalName = "", clinicInn = "", clinicOgrn = "", clinicAddress = "", clinicLicense = "", contractNumber, signedAgreement, discountPercent = 0, bonusPointsDeductedRub = 0, installmentMonths = 12, planAgeDays, onClose } = props;
 	const [showMicroConsumables, setShowMicroConsumables] = useState(false);
 	const [viewMode, setViewMode] = useState<"patient_friendly" | "official_appendix">("patient_friendly");
 	const [isCopiedMessenger, setIsCopiedMessenger] = useState(false);

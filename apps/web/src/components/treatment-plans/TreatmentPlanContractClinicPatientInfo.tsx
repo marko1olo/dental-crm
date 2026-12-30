@@ -77,14 +77,23 @@ export const TreatmentPlanContractClinicPatientInfo: React.FC<TreatmentPlanContr
 			String(t.state).toLowerCase() !== "sound",
 	);
 
+	const trimmedClinicName = clinicName.trim();
+	const trimmedClinicLegalName = clinicLegalName?.trim() ?? "";
+	const executorDisplay =
+		trimmedClinicLegalName && trimmedClinicName && trimmedClinicLegalName !== trimmedClinicName
+			? `${trimmedClinicLegalName} (${trimmedClinicName})`
+			: trimmedClinicLegalName || trimmedClinicName;
+
 	return (
 		<>
 			{/* Top Header: Clinic & Patient Info */}
 			<div className="flex items-start justify-between border-b pb-4 border-[var(--line)] print:border-slate-300 gap-4">
 				<div className="space-y-1 max-w-sm">
-					<h1 className="text-base sm:text-lg font-bold tracking-tight text-[var(--ink)] print:text-slate-900">{clinicName}</h1>
+					{trimmedClinicName && (
+						<h1 className="text-base sm:text-lg font-bold tracking-tight text-[var(--ink)] print:text-slate-900">{trimmedClinicName}</h1>
+					)}
 					<div className="text-[10px] text-[var(--ink-muted)] print:text-slate-600 space-y-0.5">
-						{clinicLegalName && <div className="font-semibold text-[var(--ink)] print:text-slate-800">{clinicLegalName}</div>}
+						{trimmedClinicLegalName && <div className="font-semibold text-[var(--ink)] print:text-slate-800">{trimmedClinicLegalName}</div>}
 						{(clinicInn || clinicOgrn) && (
 							<div>
 								{clinicInn && <span>ИНН: {clinicInn}</span>}
@@ -129,7 +138,7 @@ export const TreatmentPlanContractClinicPatientInfo: React.FC<TreatmentPlanContr
 				<div>
 					<strong className="text-[var(--ink)] print:text-slate-900 block mb-1">Исполнитель (Клиника):</strong>
 					<p className="text-[var(--ink-2)] print:text-slate-700 m-0 leading-relaxed">
-						{clinicLegalName} ({clinicName})<br />
+						{executorDisplay && <>{executorDisplay}<br /></>}
 						{clinicAddress && <>Адрес: {clinicAddress}<br /></>}
 						Лечащий врач: <strong>{doctorFullName}</strong>
 					</p>

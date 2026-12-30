@@ -164,12 +164,13 @@ export function extractClinicRequisites(dashboard: FastPrintDashboardContext | n
 	const profile = isPlainRecord(clinicSettings?.profile) ? clinicSettings.profile : undefined;
 	const organization = isPlainRecord(dashboardRec?.organization) ? dashboardRec.organization : undefined;
 
-	const clinicName =
+	const clinicName = (
 		readOptionalStringProp(organization, "name") ||
 		readOptionalStringProp(dashboardRec, "organizationName") ||
 		readOptionalStringProp(clinicSettings, "clinicName") ||
 		readOptionalStringProp(profile, "brandName") ||
-		"Стоматологическая клиника";
+		""
+	).trim();
 	const clinicAddress =
 		readOptionalStringProp(organization, "address") ||
 		readOptionalStringProp(clinicSettings, "address") ||
@@ -515,7 +516,7 @@ export function executeFastPrintClinicalDiary({
 	${!isClosed ? `<div class="watermark">${escapeHtml(watermarkText || "ЧЕРНОВИК")}</div>` : `<div class="watermark signed" style="color: rgba(13, 148, 136, 0.12);">ПОДПИСАНО ВРАЧОМ</div>`}
 
 	<div class="header">
-		<div class="clinic-name">${escapeHtml(req.clinicName)}</div>
+		${req.clinicName ? `<div class="clinic-name">${escapeHtml(req.clinicName)}</div>` : ""}
 		<div class="clinic-info">Адрес: ${escapeHtml(req.clinicAddress)} | Тел: ${escapeHtml(req.clinicPhone)} | Лицензия: ${escapeHtml(req.license)}</div>
 		<div class="form-title">Медицинская карта приёма стоматологического пациента</div>
 		<div class="clinic-info">Официальный клинический дневник стоматологического осмотра и лечения</div>

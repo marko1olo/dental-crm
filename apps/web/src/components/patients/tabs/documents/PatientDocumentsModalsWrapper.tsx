@@ -182,7 +182,7 @@ export const PatientDocumentsModalsWrapper: React.FC<PatientDocumentsModalsWrapp
 					onClose={() => setTabletSignDoc(null)}
 					patient={patient}
 					doctorFullName={appLogic?.activeDoctor?.fullName ?? undefined}
-					clinicName={clinicProfile?.clinicName || "Стоматологическая клиника"}
+					clinicName={clinicProfile?.clinicName?.trim() || ""}
 					onConsentSigned={() => {
 						void onTabletSignatureConfirm({
 							signatureSvg: "",

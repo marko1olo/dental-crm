@@ -27,8 +27,8 @@ export function useSignatureModalLogic({
 	patientPhone = "",
 	planId,
 	initialSignMethod = "paper",
-	doctorFullName = "Лечащий врач стоматолог",
-	clinicName = "Стоматологическая клиника ДЕНТЕ",
+	doctorFullName = "",
+	clinicName = "",
 	onSignedSuccess,
 }: UseSignatureModalLogicParams) {
 	const [signMethod, setSignMethod] = useState<TreatmentPlanSignMethod>(initialSignMethod);

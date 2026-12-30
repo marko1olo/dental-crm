@@ -20,6 +20,9 @@ export const SignatureLegalAndConflicts: React.FC<SignatureLegalAndConflictsProp
 	setTermsAccepted,
 	errorText,
 }) => {
+	const trimmedClinicName = clinicName.trim();
+	const trimmedDoctorName = doctorFullName.trim();
+
 	return (
 		<>
 			<div className="p-3.5 rounded-2xl bg-[var(--paper-soft)] border border-[var(--border)] text-xs text-[var(--muted)] space-y-2 leading-relaxed max-h-36 overflow-y-auto">
@@ -31,10 +34,14 @@ export const SignatureLegalAndConflicts: React.FC<SignatureLegalAndConflictsProp
 					1. Я подтверждаю, что ознакомлен(а) с диагнозом, перечнем этапов лечения, используемыми материалами, ожидаемыми сроками и общей стоимостью.
 				</p>
 				<p className="m-0">
-					2. Мне разъяснены альтернативные методы лечения, возможные риски и гарантийные обязательства клиники «{clinicName}».
+					{trimmedClinicName
+						? `2. Мне разъяснены альтернативные методы лечения, возможные риски и гарантийные обязательства клиники «${trimmedClinicName}».`
+						: "2. Мне разъяснены альтернативные методы лечения, возможные риски и гарантийные обязательства клиники."}
 				</p>
 				<p className="m-0">
-					3. Я даю свое информированное добровольное согласие на проведение запланированных медицинских вмешательств лечащим врачом ({doctorFullName}).
+					{trimmedDoctorName
+						? `3. Я даю свое информированное добровольное согласие на проведение запланированных медицинских вмешательств лечащим врачом (${trimmedDoctorName}).`
+						: "3. Я даю свое информированное добровольное согласие на проведение запланированных медицинских вмешательств."}
 				</p>
 			</div>
 

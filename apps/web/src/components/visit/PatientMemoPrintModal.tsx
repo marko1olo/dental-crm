@@ -71,7 +71,7 @@ export function PatientMemoPrintModal({
 		);
 	}, [selectedMemoId]);
 
-	const resolvedClinicName = clinicName?.trim() || "Стоматологическая клиника";
+	const resolvedClinicName = clinicName?.trim() || "";
 	const resolvedClinicAddress = clinicAddress?.trim() || "";
 	const resolvedClinicPhone = clinicPhone?.trim() || "";
 	const resolvedTz = useEffectiveClinicTimezone(clinicTimezone);
@@ -281,20 +281,24 @@ export function PatientMemoPrintModal({
 					>
 						{/* Form Official Header */}
 						<div className="border-b-2 border-[var(--line)] print:border-slate-900 pb-2 text-[10px] text-[var(--ink-muted)] print:text-slate-700 flex justify-between items-start gap-4">
-							<div>
-								<div
-									className="font-extrabold text-[12px] text-[var(--ink)] print:text-slate-950 tracking-normal leading-tight"
-									style={{ wordBreak: "normal", overflowWrap: "break-word", hyphens: "none" }}
-								>
-									{resolvedClinicName}
+							{(resolvedClinicName || resolvedClinicAddress || resolvedClinicPhone) ? (
+								<div>
+									{resolvedClinicName && (
+										<div
+											className="font-extrabold text-[12px] text-[var(--ink)] print:text-slate-950 tracking-normal leading-tight"
+											style={{ wordBreak: "normal", overflowWrap: "break-word", hyphens: "none" }}
+										>
+											{resolvedClinicName}
+										</div>
+									)}
+									{(resolvedClinicAddress || resolvedClinicPhone) && (
+										<div className={`text-[10px] text-[var(--ink-muted)] print:text-slate-600 font-medium ${resolvedClinicName ? "mt-0.5" : ""}`}>
+											{[resolvedClinicAddress, resolvedClinicPhone].filter(Boolean).join(" · ")}
+										</div>
+									)}
 								</div>
-								{(resolvedClinicAddress || resolvedClinicPhone) && (
-									<div className="text-[10px] text-[var(--ink-muted)] print:text-slate-600 font-medium mt-0.5">
-										{[resolvedClinicAddress, resolvedClinicPhone].filter(Boolean).join(" · ")}
-									</div>
-								)}
-							</div>
-							<div className="text-right text-[10px] text-[var(--ink-muted)] print:text-slate-600 shrink-0 font-medium">
+							) : null}
+							<div className={`${(resolvedClinicName || resolvedClinicAddress || resolvedClinicPhone) ? "text-right" : ""} text-[10px] text-[var(--ink-muted)] print:text-slate-600 shrink-0 font-medium`}>
 								{toothNumber ? `Зуб ${toothNumber}` : "Область вмешательства"} · {formattedVisitDate}
 							</div>
 						</div>

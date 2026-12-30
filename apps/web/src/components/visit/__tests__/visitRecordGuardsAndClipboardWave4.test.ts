@@ -85,7 +85,7 @@ describe("Slot 3 Wave 4: visit record guards, clinic timezone, and honest clipbo
 					[input],
 				),
 			);
-			assert.equal(req.clinicName, "Стоматологическая клиника");
+			assert.equal(req.clinicName, "");
 			assert.equal(req.clinicAddress, "—");
 			assert.equal(req.clinicPhone, "—");
 			assert.equal(req.clinicOgrn, "—");

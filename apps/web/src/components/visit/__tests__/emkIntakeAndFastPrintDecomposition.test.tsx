@@ -132,9 +132,9 @@ describe("Visit EMK, Intake Cockpit & Fast Print Decomposition Verification", ()
 			assert.strictEqual(dmft.total, 5, "Total DMFT = 5");
 		});
 
-		it("extracts clinic requisites with fallback defaults", () => {
+		it("extracts clinic requisites with honest empty name default", () => {
 			const req = extractClinicRequisites(null);
-			assert.ok(req.clinicName.includes("клиника") || req.clinicName.includes("DENTE"));
+			assert.strictEqual(req.clinicName, "");
 			assert.strictEqual(req.clinicInn, "—");
 			assert.strictEqual(req.license, "—");
 			assert.strictEqual(req.clinicAddress, "—");

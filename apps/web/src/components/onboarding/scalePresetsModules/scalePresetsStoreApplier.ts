@@ -35,12 +35,14 @@ export async function applyScalePresetStores(
 		},
 	];
 
+	const trimmedClinicName = clinicName?.trim() ?? "";
+	const nextClinicNamePatch = trimmedClinicName ? { clinicName: trimmedClinicName } : {};
+
 	if (presetId === "solo_doctor") {
 		useSettingsStore.getState().setClinicMode("solo_doctor");
 		setOperationalMode("solo_doctor");
-		const fallback = clinicName?.trim() || "Кабинет доктора";
 		updateProfile({
-			clinicName: fallback,
+			...nextClinicNamePatch,
 			mode: "solo_doctor",
 		});
 		updateSchedule({
@@ -91,9 +93,8 @@ export async function applyScalePresetStores(
 	} else if (presetId === "standard_clinic") {
 		useSettingsStore.getState().setClinicMode("small_clinic");
 		setOperationalMode("small_clinic");
-		const fallback = clinicName?.trim() || "Стоматологическая клиника";
 		updateProfile({
-			clinicName: fallback,
+			...nextClinicNamePatch,
 			mode: "small_clinic",
 		});
 		updateSchedule({
@@ -138,9 +139,8 @@ export async function applyScalePresetStores(
 	} else {
 		useSettingsStore.getState().setClinicMode("network_clinic");
 		setOperationalMode("network_clinic");
-		const fallback = clinicName?.trim() || "Стоматологический центр";
 		updateProfile({
-			clinicName: fallback,
+			...nextClinicNamePatch,
 			mode: "network_clinic",
 		});
 		updateSchedule({

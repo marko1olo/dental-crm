@@ -14,7 +14,7 @@ import { useSignatureModalLogic } from "./useSignatureModalLogic";
 import { clientLogger } from "../../../services/logging/clientLogger";
 
 export const TreatmentPlanSignatureModalView: React.FC<TreatmentPlanSignatureModalProps> = (props) => {
-	const { isOpen, tier, patientName, patientId, planId, onClose, doctorFullName = "Лечащий врач стоматолог", clinicName = "Стоматологическая клиника ДЕНТЕ" } = props;
+	const { isOpen, tier, patientName, patientId, planId, onClose, doctorFullName = "", clinicName = "" } = props;
 
 	const logic = useSignatureModalLogic(props);
 

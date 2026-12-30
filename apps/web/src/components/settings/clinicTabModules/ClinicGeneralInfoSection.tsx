@@ -39,10 +39,10 @@ export const ClinicGeneralInfoSection: React.FC<ClinicGeneralInfoSectionProps> =
 }) => {
 	const presetDefaultClinicName =
 		capabilities.scalePreset === "solo_doctor"
-			? "Частный кабинет врача"
+			? "Частный кабинет"
 			: capabilities.scalePreset === "network_center"
-				? "Многопрофильный центр и сеть"
-				: "Стоматологическая клиника (1–3 кресла)";
+				? "Сеть филиалов"
+				: "Клиника (1–3 кресла)";
 
 	const clinicDraftName = typeof clinicProfileDraft?.clinicName === "string" ? clinicProfileDraft.clinicName : "";
 	const clinicDraftLegal = typeof clinicProfileDraft?.legalName === "string" ? clinicProfileDraft.legalName : "";
@@ -50,9 +50,7 @@ export const ClinicGeneralInfoSection: React.FC<ClinicGeneralInfoSectionProps> =
 	const clinicDraftTimezone = typeof clinicProfileDraft?.timezone === "string" ? clinicProfileDraft.timezone : "";
 
 	const rawClinicName =
-		dashboard?.clinicSettings?.profile?.clinicName ||
-		clinicDraftName ||
-		"";
+		(dashboard?.clinicSettings?.profile?.clinicName ?? clinicDraftName).trim();
 
 	const isDefaultPresetName =
 		!rawClinicName ||
@@ -73,9 +71,7 @@ export const ClinicGeneralInfoSection: React.FC<ClinicGeneralInfoSectionProps> =
 	const displayedLegalName =
 		dashboard?.clinicSettings?.profile?.legalName?.trim() ||
 		clinicDraftLegal.trim() ||
-		(capabilities.scalePreset === "solo_doctor"
-			? "ИП Врач-стоматолог"
-			: "Юрлицо не указано");
+		"";
 
 	const displayedAddress =
 		dashboard?.clinicSettings?.profile?.address?.trim() ||
@@ -121,7 +117,7 @@ export const ClinicGeneralInfoSection: React.FC<ClinicGeneralInfoSectionProps> =
 						{synchronizedClinicName}
 					</h2>
 					<p className="text-xs sm:text-sm text-[var(--muted)] leading-normal break-words mt-1 m-0">
-						{displayedLegalName} · {displayedAddress} · {displayedTimezone}
+						{[displayedLegalName, displayedAddress, displayedTimezone].filter(Boolean).join(" · ")}
 					</p>
 				</div>
 				<div className="flex items-center gap-2 shrink-0">
