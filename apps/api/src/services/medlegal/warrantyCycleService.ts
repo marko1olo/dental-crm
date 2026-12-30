@@ -4,7 +4,7 @@ import {
 	type CheckupCycleNoticeBody,
 	type CreateWarrantyClaimBody,
 } from "@dental/shared";
-import { and, asc, desc, eq, inArray } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, or } from "drizzle-orm";
 import { recordAuditEventInDb } from "../../db/auditQuery.js";
 import type { TenantDb } from "../../db/rls.js";
 import {
@@ -39,6 +39,7 @@ export async function ensureInitialWarrantyCheckupCycleInTx(
 		patientRecallId?: string | null | undefined;
 		nextRecallDate: Date;
 		cycleNumber?: number | undefined;
+		syncWindowIfScheduled?: boolean | undefined;
 	},
 ) {
 	const cycleNum = params.cycleNumber ?? 1;
@@ -58,11 +59,22 @@ export async function ensureInitialWarrantyCheckupCycleInTx(
 		.limit(1);
 
 	if (existing) {
-		if (params.patientRecallId && !existing.patientRecallId) {
-			await tx
+		const shouldSyncWindow =
+			params.syncWindowIfScheduled === true &&
+			existing.status === "scheduled" &&
+			existing.completedAt === null;
+		const shouldAttachRecall = Boolean(
+			params.patientRecallId && !existing.patientRecallId,
+		);
+		let updatedExisting = existing;
+		if (shouldSyncWindow || shouldAttachRecall) {
+			const [saved] = await tx
 				.update(warrantyCheckupCycles)
 				.set({
-					patientRecallId: params.patientRecallId,
+					...(shouldAttachRecall
+						? { patientRecallId: params.patientRecallId }
+						: {}),
+					...(shouldSyncWindow ? { windowStartDate, windowEndDate } : {}),
 					updatedAt: new Date(),
 				})
 				.where(
@@ -70,9 +82,30 @@ export async function ensureInitialWarrantyCheckupCycleInTx(
 						eq(warrantyCheckupCycles.organizationId, params.organizationId),
 						eq(warrantyCheckupCycles.id, existing.id),
 					),
+				)
+				.returning();
+			if (saved) updatedExisting = saved;
+		}
+		if (params.patientRecallId) {
+			await tx
+				.update(patientRecalls)
+				.set({
+					warrantyCertificateId: params.certificateId,
+					warrantyCheckupCycleId: updatedExisting.id,
+					updatedAt: new Date(),
+				})
+				.where(
+					and(
+						eq(patientRecalls.organizationId, params.organizationId),
+						eq(patientRecalls.id, params.patientRecallId),
+						or(
+							isNull(patientRecalls.warrantyCertificateId),
+							isNull(patientRecalls.warrantyCheckupCycleId),
+						),
+					),
 				);
 		}
-		return existing;
+		return updatedExisting;
 	}
 
 	const [created] = await tx

@@ -12,6 +12,13 @@ import {
 	resolvePassportRequestParams,
 } from "./warrantyPassportHandler.js";
 
+export class WarrantyCertificateConflictError extends Error {
+	constructor() {
+		super("CertificateNumberConflict");
+		this.name = "WarrantyCertificateConflictError";
+	}
+}
+
 /**
  * POST /api/lab/orders/:id/warranty-passport
  * Идемпотентная регистрация гарантийного сертификата в PG18 в рамках единой write-транзакции.
@@ -89,11 +96,13 @@ export async function handleIssueWarrantyPassport(
 						integritySha256: snapshot.integritySha256,
 						updatedAt: new Date(),
 					},
+					setWhere: eq(warrantyCertificates.patientId, snapshot.patientId),
 				})
 				.returning({ id: warrantyCertificates.id });
-			if (registered?.id) {
-				certificateId = registered.id;
+			if (!registered?.id) {
+				throw new WarrantyCertificateConflictError();
 			}
+			certificateId = registered.id;
 		}
 
 		await auditMedicalAccessFromRequest(request, {
@@ -138,6 +147,9 @@ export async function handleIssueWarrantyPassport(
 			integritySha256: txResult.integritySha256,
 		});
 	} catch (err: unknown) {
+		if (err instanceof WarrantyCertificateConflictError) {
+			throw err;
+		}
 		request.log.error(
 			{ err, id, orgId },
 			"Failed to issue prosthetic warranty passport in handleIssueWarrantyPassport",

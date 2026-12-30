@@ -165,14 +165,14 @@ async function resolvePublicCertificate(certNum: string): Promise<PublicCertific
 			const restorationType = items[0]?.restorationType
 				? resolveLabWorkTypeLabel(items[0].restorationType)
 				: "Анатомическая коронка / мостовидный протез";
-			const frameworkMaterial = order.material || "Конструкционный стоматологический материал";
-			const shade = order.colorVita || "По прейскуранту";
+			const frameworkMaterial = order.material?.trim() || null;
+			const shade = order.colorVita?.trim() || null;
 
 			const itemsPayload = items.length > 0
 				? items.map((it) => {
 						const toothVal = it.toothFdi ? String(it.toothFdi) : (order.toothFdi || "—");
-						const matVal = it.material || frameworkMaterial;
-						const shadeVal = it.shadeFinal || shade;
+						const matVal = it.material?.trim() || frameworkMaterial;
+						const shadeVal = it.shadeFinal?.trim() || shade;
 						const workType = it.restorationType
 							? resolveLabWorkTypeLabel(it.restorationType)
 							: restorationType;

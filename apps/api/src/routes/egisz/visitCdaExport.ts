@@ -3,12 +3,11 @@
  * Mandate 8b compliant (<= 120 lines). Decomposed into ./visitCda/
  */
 
-import { eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { defineTenantQuery } from "../../core/routeFactories.js";
-import * as schema from "../../db/schema.js";
 import { evaluateClinicalAccess } from "../../security/medicalSecrecyWarden.js";
+import { resolveVisitClinicContactInTx } from "../egiszModules/egiszRoutes.js";
 import { isTrainingSandboxRecordInTx } from "../../services/finance/trainingSandboxIsolation.js";
 import { generateDentalCdaXml } from "../../services/egiszCdaGenerator.js";
 import { extractIcd10, readGatewayConfig, readGenderFromProfile, readSnilsFromProfile, splitFullName } from "./helpers.js";
@@ -59,11 +58,11 @@ export function registerVisitCdaExportRoute(app: FastifyInstance): void {
 				});
 			}
 			const doctorRes = await resolveDoctorFromAppointmentOrDiary(row.visit.appointmentId, diaryRow, organizationId, tx);
-			const [clinicRow] = await tx
-				.select({ address: schema.clinics.address, phone: schema.clinics.phone })
-				.from(schema.clinics)
-				.where(eq(schema.clinics.organizationId, organizationId))
-				.limit(1);
+			const clinicRow = await resolveVisitClinicContactInTx(
+				tx,
+				organizationId,
+				row.visit.appointmentId,
+			);
 			if (row.visit.isTrainingSandbox || row.patient.isTrainingSandbox) {
 				return reply.status(403).send({
 					ok: false,

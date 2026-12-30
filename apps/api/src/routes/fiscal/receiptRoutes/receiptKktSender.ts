@@ -284,7 +284,7 @@ export async function finalizeKktPrintAndBuffer(
 
 	const effectiveOfdVerificationUrl = printResult.ofdVerificationUrl ?? "";
 	const effectiveLastError = isOffline
-		? printResult.errorMessage || "KKT hardware offline or out of paper"
+		? printResult.errorMessage || "Касса не отвечает или закончилась чековая лента — чек поставлен в очередь"
 		: null;
 
 	const payloadToStore: Record<string, unknown> = {

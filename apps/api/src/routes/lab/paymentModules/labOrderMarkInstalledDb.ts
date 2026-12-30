@@ -18,6 +18,7 @@ import {
 } from "../../../db/schema.js";
 import { quickWriteoffOrthopedicProtocol } from "../../../services/treatmentConsumables/bundleWriteoffService.js";
 import { clinicTimeZone } from "../../../services/reports/managerReports/timezone.js";
+import { WarrantyCertificateConflictError } from "../pipelineModules/warrantyPassportIssueHandler.js";
 
 export interface LabOrderMarkInstalledInput {
 	readonly clinicalNotes?: string | undefined;
@@ -152,7 +153,7 @@ export async function executeLabOrderMarkInstalled(
 							labOrderNumber: formattedOrderNum,
 							restorationType: workType,
 							laboratoryName: order.laboratoryName || null,
-							cementationProtocol: "Адгезивный протокол двойного отверждения (композитный цемент)",
+							cementationProtocol: null,
 							warrantyMonths: 24,
 							serviceLifeMonths: 60,
 						};
@@ -177,7 +178,7 @@ export async function executeLabOrderMarkInstalled(
 							labOrderNumber: formattedOrderNum,
 							restorationType,
 							laboratoryName: order.laboratoryName || null,
-							cementationProtocol: "Адгезивный протокол двойного отверждения (композитный цемент)",
+							cementationProtocol: null,
 							warrantyMonths: 24,
 							serviceLifeMonths: 60,
 						},
@@ -206,7 +207,7 @@ export async function executeLabOrderMarkInstalled(
 			});
 			const integritySha256 = createHash("sha256").update(hashPayload).digest("hex");
 
-			await tx
+			const [upsertedCert] = await tx
 				.insert(warrantyCertificates)
 				.values({
 					organizationId: orgId,
@@ -242,7 +243,12 @@ export async function executeLabOrderMarkInstalled(
 						notes: `Гарантийный паспорт ортопедической конструкции ${certificateNumber}. Наряд ЗТЛ: ${order.id}. Зафиксирован в полости рта.`,
 						updatedAt: now,
 					},
-				});
+					setWhere: eq(warrantyCertificates.patientId, order.patientId),
+				})
+				.returning({ id: warrantyCertificates.id });
+			if (!upsertedCert?.id) {
+				throw new WarrantyCertificateConflictError();
+			}
 		}
 
 		if (!updated) {

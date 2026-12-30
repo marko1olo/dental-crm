@@ -239,7 +239,7 @@ export async function buildWarrantyPassportSnapshotInTx(
 							batchCode: batchCode,
 							restorationType: workType,
 							laboratoryName: order.laboratoryName?.trim() || null,
-							cementationProtocol: "Адгезивный протокол двойного отверждения (композитный цемент)",
+							cementationProtocol: null,
 							warrantyMonths: itTerms.warrantyMonths,
 							serviceLifeMonths: itTerms.serviceLifeMonths,
 						};
@@ -263,7 +263,7 @@ export async function buildWarrantyPassportSnapshotInTx(
 							batchCode: batchCode,
 							restorationType,
 							laboratoryName: order.laboratoryName?.trim() || null,
-							cementationProtocol: "Адгезивный протокол двойного отверждения (композитный цемент)",
+							cementationProtocol: null,
 							warrantyMonths: generalTerms.warrantyMonths,
 							serviceLifeMonths: generalTerms.serviceLifeMonths,
 						},
@@ -320,6 +320,7 @@ export async function buildWarrantyPassportSnapshotInTx(
 					.where(
 						and(
 							eq(warrantyCertificates.organizationId, orgId),
+							eq(warrantyCertificates.patientId, order.patientId),
 							or(
 								eq(warrantyCertificates.certificateNumber, certificateNumber),
 								eq(warrantyCertificates.certificateNumber, formattedOrderNum),

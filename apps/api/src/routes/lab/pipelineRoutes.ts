@@ -1,5 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { defineTenantMutation, defineTenantQuery } from "../../core/routeFactories.js";
+import { getPgErrorCode } from "../../db/resilientTransaction.js";
 import { LAB_WRITE_AUTH, labClinicalPermission } from "./ordersCrudRoutes.js";
 import {
 	handleCreateLabOrderEvent,
@@ -7,7 +8,10 @@ import {
 } from "./pipelineModules/labOrderEventsHandlers.js";
 import { handleUpdatePipelineStage } from "./pipelineModules/pipelineStageHandler.js";
 import { handleGetWarrantyPassport } from "./pipelineModules/warrantyPassportHandler.js";
-import { handleIssueWarrantyPassport } from "./pipelineModules/warrantyPassportIssueHandler.js";
+import {
+	handleIssueWarrantyPassport,
+	WarrantyCertificateConflictError,
+} from "./pipelineModules/warrantyPassportIssueHandler.js";
 
 const LAB_PIPELINE_AUTH = {
 	allowClinicTokenWithoutStaff: true,
@@ -81,6 +85,19 @@ export async function registerLabPipelineRoutes(app: FastifyInstance) {
 		authOptions: LAB_WRITE_AUTH,
 		idempotency: "optional_header",
 		schema: issueWarrantyPassportSchema,
+		onHandlerError: (err, reply) => {
+			if (
+				err instanceof WarrantyCertificateConflictError ||
+				getPgErrorCode(err) === "23505"
+			) {
+				reply.code(409).send({
+					error: "CertificateNumberConflict",
+					message: "Гарантийный сертификат с таким номером уже зарегистрирован для другого пациента.",
+				});
+				return true;
+			}
+			return false;
+		},
 		handler: async ({ tx, organizationId, request, reply }) =>
 			handleIssueWarrantyPassport(request, reply, { organizationId, tx }),
 	});

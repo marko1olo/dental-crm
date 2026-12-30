@@ -1,5 +1,5 @@
 import type { FastifyInstance } from "fastify";
-import { and, eq } from "drizzle-orm";
+import { and, desc, eq, isNull, or } from "drizzle-orm";
 import { generateUuidV7 } from "@dental/shared";
 import {
 	addCalendarMonthsInClinicTz,
@@ -188,18 +188,17 @@ export function registerCreateCertificateRoute(app: FastifyInstance) {
 						: isTherapyTitle
 							? "therapy"
 							: "therapy");
-				const requiresLabAndCementation =
-					effectiveCategory === "orthopedics" ||
-					effectiveCategory === "prosthetics" ||
-					effectiveCategory === "implantology" ||
-					isOrthopedicOrImplantTitle;
 
 				const tooth = it.toothNumber !== undefined ? String(it.toothNumber) : (it.tooth !== undefined ? String(it.tooth) : "—");
 				const mat =
-					it.material ||
-					it.materialName ||
-					(requiresLabAndCementation ? "Конструкционный материал" : "Композитный / пломбировочный материал");
-				const shade = it.color || it.shade || it.vitaShade || "По прейскуранту";
+					it.material?.trim() ||
+					it.materialName?.trim() ||
+					null;
+				const shade =
+					it.color?.trim() ||
+					it.shade?.trim() ||
+					it.vitaShade?.trim() ||
+					null;
 				const lot = it.lot?.trim() || it.lotNumber?.trim() || it.batchCode?.trim() || null;
 				return {
 					id: it.id || generateUuidV7(),
@@ -220,11 +219,7 @@ export function registerCreateCertificateRoute(app: FastifyInstance) {
 					batchCode: lot,
 					restorationType: it.restorationType || title,
 					laboratoryName: it.laboratoryName?.trim() || null,
-					cementationProtocol:
-						it.cementationProtocol ??
-						(requiresLabAndCementation
-							? "Адгезивный протокол двойного отверждения (композитный цемент)"
-							: null),
+					cementationProtocol: it.cementationProtocol?.trim() || null,
 					warrantyMonths: it.warrantyMonths ?? data.warrantyMonths,
 					serviceLifeMonths: it.serviceLifeMonths ?? data.serviceLifeMonths,
 					notes: it.notes,
@@ -281,21 +276,77 @@ export function registerCreateCertificateRoute(app: FastifyInstance) {
 						throw new CrossTenantCertificateConflictError();
 					}
 
-					const [rec] = await tx
-						.insert(patientRecalls)
-						.values({
-							organizationId,
-							patientId: data.patientId,
-							doctorId: principal.userId || null,
-							reason: `Контрольный осмотр по гарантийному паспорту ${data.certificateNumber}`,
-							cohortType: hasLabItems ? "orthopedic_warranty" : "clinical_warranty",
-							status: "pending",
-							dueDate: nextRecallDate,
-							notes: `Автоматически запланирован при выдаче гарантийного паспорта ${data.certificateNumber}`,
-							createdAt: new Date(),
-							updatedAt: new Date(),
-						})
-						.returning();
+					const recallReason = `Контрольный осмотр по гарантийному паспорту ${data.certificateNumber}`;
+					const recallCohortType = hasLabItems ? "orthopedic_warranty" : "clinical_warranty";
+					const existingRecalls = await tx
+						.select()
+						.from(patientRecalls)
+						.where(
+							and(
+								eq(patientRecalls.organizationId, organizationId),
+								eq(patientRecalls.patientId, data.patientId),
+								or(
+									eq(patientRecalls.warrantyCertificateId, cert.id),
+									and(
+										isNull(patientRecalls.warrantyCertificateId),
+										eq(patientRecalls.reason, recallReason),
+									),
+								),
+							),
+						)
+						.orderBy(desc(patientRecalls.createdAt), desc(patientRecalls.id));
+
+					const activeRecall =
+						existingRecalls.find((r) => r.status === "pending") ??
+						existingRecalls.find(
+							(r) =>
+								r.completedAt === null &&
+								r.status !== "completed" &&
+								r.status !== "cancelled",
+						);
+					const hasCompletedRecall = existingRecalls.some(
+						(r) => r.status === "completed" || r.completedAt !== null,
+					);
+
+					let rec: typeof patientRecalls.$inferSelect | undefined;
+					if (activeRecall) {
+						const [updatedRecall] = await tx
+							.update(patientRecalls)
+							.set({
+								doctorId: activeRecall.doctorId ?? principal.userId ?? null,
+								reason: recallReason,
+								cohortType: recallCohortType,
+								dueDate: nextRecallDate,
+								warrantyCertificateId: cert.id,
+								updatedAt: new Date(),
+							})
+							.where(
+								and(
+									eq(patientRecalls.organizationId, organizationId),
+									eq(patientRecalls.id, activeRecall.id),
+								),
+							)
+							.returning();
+						rec = updatedRecall ?? activeRecall;
+					} else if (!hasCompletedRecall) {
+						const [insertedRecall] = await tx
+							.insert(patientRecalls)
+							.values({
+								organizationId,
+								patientId: data.patientId,
+								doctorId: principal.userId || null,
+								reason: recallReason,
+								cohortType: recallCohortType,
+								status: "pending",
+								dueDate: nextRecallDate,
+								warrantyCertificateId: cert.id,
+								notes: `Автоматически запланирован при выдаче гарантийного паспорта ${data.certificateNumber}`,
+								createdAt: new Date(),
+								updatedAt: new Date(),
+							})
+							.returning();
+						rec = insertedRecall;
+					}
 
 					if (rec) {
 						await ensureInitialWarrantyCheckupCycleInTx(tx, {
@@ -304,14 +355,16 @@ export function registerCreateCertificateRoute(app: FastifyInstance) {
 							patientId: data.patientId,
 							patientRecallId: rec.id,
 							nextRecallDate,
+							syncWindowIfScheduled: Boolean(activeRecall),
 						});
+						const recallForEvent = rec;
 						onTenantTxCommit(() => {
 							wsBroker.broadcastToOrganization(organizationId, {
 								type: "PATIENT_RECALL_UPDATED",
 								payload: {
-									recallId: rec.id,
+									recallId: recallForEvent.id,
 									patientId: data.patientId,
-									status: "pending",
+									status: recallForEvent.status,
 									dueDate: nextRecallDate.toISOString(),
 									updatedAt: new Date().toISOString(),
 								},

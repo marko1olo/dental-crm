@@ -2,6 +2,7 @@ import type { FastifyInstance } from "fastify";
 import { defineTenantMutation } from "../../../core/routeFactories.js";
 import { CASHBOX_WRITE_PERMISSION } from "../../../security/cashboxAccessGuard.js";
 import { LAB_WRITE_AUTH } from "../ordersCrudRoutes.js";
+import { WarrantyCertificateConflictError } from "../pipelineModules/warrantyPassportIssueHandler.js";
 import { labOrderMarkInstalledHandler } from "./labOrderMarkInstalledHandler.js";
 import { labOrderPayHandler } from "./labOrderPayHandler.js";
 
@@ -47,6 +48,16 @@ export async function registerLabPaymentRoutes(app: FastifyInstance) {
 		authOptions: LAB_WRITE_AUTH,
 		idempotency: "domain_managed",
 		schema: markInstalledSchema,
+		onHandlerError: (err, reply) => {
+			if (err instanceof WarrantyCertificateConflictError) {
+				reply.code(409).send({
+					error: "CertificateNumberConflict",
+					message: "Гарантийный сертификат с таким номером уже зарегистрирован для другого пациента.",
+				});
+				return true;
+			}
+			return false;
+		},
 		handler: async ({ tx, organizationId, request, reply }) =>
 			labOrderMarkInstalledHandler(request, reply, organizationId, tx),
 	});

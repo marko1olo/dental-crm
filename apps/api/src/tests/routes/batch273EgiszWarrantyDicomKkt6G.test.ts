@@ -958,10 +958,10 @@ describe("Batch273 EGISZ limit(1), Warranty onConflict, DICOM message, KKT empty
 			);
 			const replay = await checkExistingIdempotentReceipt(tx, ORG_MIXED, mutOffline, payloadOffline);
 			assert.equal(first.ofdVerificationUrl, "");
-			assert.equal(first.hardwareWarning, "KKT hardware offline or out of paper");
+			assert.equal(first.hardwareWarning, "Касса не отвечает или закончилась чековая лента — чек поставлен в очередь");
 			assert.equal(replay.isReplayed, true);
 			assert.equal(replay.responseData?.ofdVerificationUrl, "");
-			assert.equal(replay.responseData?.hardwareWarning, "KKT hardware offline or out of paper");
+			assert.equal(replay.responseData?.hardwareWarning, "Касса не отвечает или закончилась чековая лента — чек поставлен в очередь");
 		});
 
 		// Case C: printed receipt with real OFD URL -> exact URL preserved on BOTH calls
