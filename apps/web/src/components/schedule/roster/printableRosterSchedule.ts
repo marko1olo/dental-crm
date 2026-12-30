@@ -13,6 +13,7 @@ import {
 	type CabinetDefinition,
 	CLINIC_CABINETS_CATALOG,
 } from "./doctorShiftRosterPresets";
+import { isDemoShowcaseMode } from "../../../lib/demoMode";
 import type { DoctorShift } from "./doctorShiftRosterEngine";
 
 /**
@@ -23,7 +24,7 @@ export function generatePrintableRosterHtml(
 	weekStartIso: string,
 	weekEndIso: string,
 	clinicName = "Стоматологическая клиника",
-	cabinets: CabinetDefinition[] = CLINIC_CABINETS_CATALOG,
+	cabinets: CabinetDefinition[] = isDemoShowcaseMode() ? CLINIC_CABINETS_CATALOG : [],
 	clinicTimezone?: string | null,
 ): string {
 	const candidateTz = typeof clinicTimezone === "string" ? clinicTimezone.trim() : "";

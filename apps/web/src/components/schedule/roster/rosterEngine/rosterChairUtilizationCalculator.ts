@@ -1,3 +1,4 @@
+import { isDemoShowcaseMode } from "../../../../lib/demoMode";
 import {
 	type CabinetDefinition,
 	CLINIC_CABINETS_CATALOG,
@@ -40,7 +41,7 @@ export function calculateChairUtilization(
 	shifts: DoctorShift[],
 	appointments: AppointmentTimeSlot[],
 	dateIso: string,
-	cabinets: CabinetDefinition[] = CLINIC_CABINETS_CATALOG,
+	cabinets: CabinetDefinition[] = isDemoShowcaseMode() ? CLINIC_CABINETS_CATALOG : [],
 ): ChairUtilizationMetric[] {
 	const allChairs = cabinets.flatMap((cab) =>
 		cab.chairs.map((chair) => ({

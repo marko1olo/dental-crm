@@ -49,7 +49,7 @@ function renderPage(
 		tone === "ok" ? "#0f766e" : tone === "warn" ? "#b45309" : "#b91c1c";
 	const formHtml = confirmForm
 		? `<form method="POST" action="${escapeHtml(confirmForm.actionPath)}" enctype="text/plain" style="margin-top: 20px;">
-<button type="submit" style="width: 100%; min-height: 48px; border: 0; border-radius: 12px; background: #0d9488; color: #fff; font-size: 16px; font-weight: 600; cursor: pointer;">${escapeHtml(confirmForm.buttonLabel)}</button>
+<button type="submit" style="width: 100%; min-height: 48px; border: 0; border-radius: 12px; background: #0f766e; color: #fff; font-size: 16px; font-weight: 600; cursor: pointer;">${escapeHtml(confirmForm.buttonLabel)}</button>
 </form>`
 		: "";
 	return `<!doctype html>

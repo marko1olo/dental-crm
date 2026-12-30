@@ -92,14 +92,32 @@ describe("Copilot Catalog Data & SSOT Architecture", () => {
     const reportOffline = inspectSpeechEngineHealth();
     assert.ok(["webspeech", "unsupported"].includes(reportOffline.engine));
 
-    const cloudReport = inspectSpeechEngineHealth({
+    const cloudNeutral = inspectSpeechEngineHealth({
       health: {
         "gemini:key1": { consecutiveFailures: 0, cooldownUntil: 0 },
       },
     });
-    assert.equal(cloudReport.engine, "gemini_cloud");
-    assert.equal(cloudReport.status, "operational");
-    assert.ok(cloudReport.label.includes("Gemini"));
+    assert.equal(cloudNeutral.engine, "cloud_stt");
+    assert.equal(cloudNeutral.providerId, "gemini");
+    assert.equal(cloudNeutral.status, "operational");
+    assert.equal(cloudNeutral.label, "Серверная транскрибация");
+    assert.equal(cloudNeutral.label.includes("Gemini"), false);
+
+    const cloudWithServerLabel = inspectSpeechEngineHealth({
+      serverTranscriptionEnabled: true,
+      providers: [
+        {
+          providerId: "yandex_speechkit",
+          providerLabel: "Yandex SpeechKit",
+          healthLevel: "ready",
+          safeToUseInVisit: true,
+          keyHealth: [{ available: true }],
+        },
+      ],
+    });
+    assert.equal(cloudWithServerLabel.engine, "cloud_stt");
+    assert.equal(cloudWithServerLabel.providerId, "yandex_speechkit");
+    assert.equal(cloudWithServerLabel.label, "Yandex SpeechKit");
   });
 
   it("корректно связывает DEFAULT_SUGGESTION_CATEGORIES с единым каталогом", () => {

@@ -18,8 +18,8 @@ export function formatReconciliationProtocolA4(
 ): string {
 	const c = clinicRequisiteInfoSchema.parse(clinic);
 	const protocolNo = options?.protocolNumber || `СВ-${result.reconciliationId.slice(-8)}`;
-	const chief = options?.chiefAccountant || "Смирнова Е.А.";
-	const cashier = options?.cashier || "Барабаш С.В.";
+	const chief = options?.chiefAccountant?.trim() || "_______________";
+	const cashier = options?.cashier?.trim() || "_______________";
 	const sum = result.summary;
 	const statusLabel = result.status === "balanced" ? "[СВЕРЕНО: БЕЗ РАСХОЖДЕНИЙ]" : "[ВНИМАНИЕ: ОБНАРУЖЕНЫ РАСХОЖДЕНИЯ]";
 

@@ -167,13 +167,14 @@ export function applyCellShiftPreset(
 		customNotes = "Весь день (08:00–20:00)";
 	}
 
-	const fallbackCab: CabinetDefinition = CLINIC_CABINETS_CATALOG[0] ?? {
-		id: "cab-1",
-		number: 1,
-		name: "Терапевтический кабинет №1",
-		specialty: "Терапия",
-		chairs: [{ id: "chair-1a", name: "Кресло 1А", equipment: "" }],
-	};
+	const fallbackCab: CabinetDefinition =
+		(isDemoShowcaseMode() ? CLINIC_CABINETS_CATALOG[0] : undefined) ?? {
+			id: "cab-1",
+			number: 1,
+			name: "Терапевтический кабинет №1",
+			specialty: "Терапия",
+			chairs: [{ id: "chair-1a", name: "Кресло 1А", equipment: "" }],
+		};
 	const targetCab =
 		cabinets.find((c) => c.id === cabinetId) ||
 		cabinets[0] ||

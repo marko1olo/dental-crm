@@ -104,20 +104,27 @@ export function DoctorShiftDrawer({
 	const staffList =
 		propStaffList && propStaffList.length > 0
 			? propStaffList
-			: DEFAULT_CLINIC_STAFF;
+			: isDemoShowcaseMode()
+				? DEFAULT_CLINIC_STAFF
+				: [];
 	const cabinets =
 		propCabinets && propCabinets.length > 0
 			? propCabinets
-			: CLINIC_CABINETS_CATALOG;
+			: isDemoShowcaseMode()
+				? CLINIC_CABINETS_CATALOG
+				: [];
 
 	const doctorOptions = useMemo(
 		() =>
 			staffList
 				.filter((s) => s.isDoctor)
-				.map((doc) => ({
-					value: doc.id,
-					label: `${doc.fullName} (${MEDICAL_STAFF_ROLES[doc.role]?.nameRu})`,
-				})),
+				.map((doc) => {
+					const roleLabel = MEDICAL_STAFF_ROLES[doc.role]?.nameRu;
+					return {
+						value: doc.id,
+						label: roleLabel ? `${doc.fullName} (${roleLabel})` : doc.fullName,
+					};
+				}),
 		[staffList],
 	);
 
@@ -136,7 +143,7 @@ export function DoctorShiftDrawer({
 		[cabinets],
 	);
 
-	const activeCabinetId = editingShift?.cabinetId || "cab-1";
+	const activeCabinetId = editingShift?.cabinetId || cabinets[0]?.id || "";
 	const chairOptions = useMemo(
 		() =>
 			(cabinets.find((c) => c.id === activeCabinetId)?.chairs ?? []).map((chair) => ({
@@ -289,6 +296,22 @@ export function DoctorShiftDrawer({
 			}
 		>
 			<div className="space-y-4">
+				{staffList.filter((s) => s.isDoctor).length === 0 && (
+					<div
+						data-testid="doctor-shift-drawer-empty-staff"
+						className="p-3 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] text-sm text-[var(--muted)]"
+					>
+						В клинике пока нет врачей. Добавьте сотрудника в разделе «Настройки → Сотрудники», чтобы назначать смены.
+					</div>
+				)}
+				{cabinets.length === 0 && (
+					<div
+						data-testid="doctor-shift-drawer-empty-cabinets"
+						className="p-3 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] text-sm text-[var(--muted)]"
+					>
+						В клинике пока нет кабинетов и кресел. Добавьте их в разделе «Настройки → Кабинеты».
+					</div>
+				)}
 				<DenteSelect
 					label="Врач"
 					value={editingShift.doctorId || ""}
@@ -332,14 +355,14 @@ export function DoctorShiftDrawer({
 							onChangeEditingShift((prev) => ({
 								...prev,
 								cabinetId: val,
-								chairId: cab?.chairs[0]?.id || "chair-1a",
+								chairId: cab?.chairs[0]?.id || "",
 							}));
 						}}
 						options={cabinetOptions}
 					/>
 					<DenteSelect
 						label="Кресло"
-						value={editingShift.chairId || "chair-1a"}
+						value={editingShift.chairId || ""}
 						onChange={(val) =>
 							onChangeEditingShift((prev) => ({
 								...prev,

@@ -8,7 +8,7 @@ import type { CopilotLiveStep } from "../components/copilot/copilotToolHumanLabe
 import type { ContextTelemetryData } from "../components/copilot/telemetry/telemetryTypes";
 
 export type AiTrustLevel = "confirm_all" | "balanced" | "autonomous";
-export type AiProvider = "gemini" | "openai" | "anthropic" | "deepseek" | "custom" | "groq";
+export type AiProvider = "gemini" | "openai" | "anthropic" | "deepseek" | "custom" | "groq" | (string & {});
 export type AiSpeedMode = "turbo" | "deep_reasoning";
 export type ModelRoutingMode = "server_managed" | "custom_byok";
 export type ClinicalSpecialization = "therapy" | "orthopedics" | "surgery" | "orthodontics" | "perio" | "pediatric";

@@ -108,13 +108,14 @@ export function useScheduleShiftDrawerController(props: ScheduleShiftDrawerContr
         rosterStaffList[0] ||
         (isDemoShowcaseMode() ? DEFAULT_CLINIC_STAFF[0] : undefined);
 
-      const fallbackCab: RosterCabinetDefinition = CLINIC_CABINETS_CATALOG[0] ?? {
-        id: "cab-1",
-        number: 1,
-        name: "Терапевтический кабинет №1",
-        specialty: "Терапия",
-        chairs: [{ id: "chair-1a", name: "Кресло 1А", equipment: "" }],
-      };
+      const fallbackCab: RosterCabinetDefinition =
+        (isDemoShowcaseMode() ? CLINIC_CABINETS_CATALOG[0] : undefined) ?? {
+          id: "cab-1",
+          number: 1,
+          name: "Терапевтический кабинет №1",
+          specialty: "Терапия",
+          chairs: [{ id: "chair-1a", name: "Кресло 1А", equipment: "" }],
+        };
       const defaultCab = rosterCabinets[0] || fallbackCab;
       const defaultChair =
         defaultCab.chairs?.[0]?.id ||

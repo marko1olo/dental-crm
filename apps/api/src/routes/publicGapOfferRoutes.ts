@@ -58,7 +58,7 @@ function renderGapOfferHtml(params: {
 	const formHtml = params.claimForm
 		? `<form method="POST" action="${escapeHtml(params.claimForm.actionPath)}" style="margin-top:20px;">
 <input type="hidden" name="nonce" value="${escapeHtml(params.claimForm.csrfNonce)}" />
-<button type="submit" style="width:100%;min-height:48px;border:0;border-radius:12px;background:#0d9488;color:#fff;font-size:16px;font-weight:600;cursor:pointer;">${escapeHtml(params.claimForm.buttonLabel)}</button>
+<button type="submit" style="width:100%;min-height:48px;border:0;border-radius:12px;background:#0f766e;color:#fff;font-size:16px;font-weight:600;cursor:pointer;">${escapeHtml(params.claimForm.buttonLabel)}</button>
 </form>`
 		: "";
 	const altHtml =

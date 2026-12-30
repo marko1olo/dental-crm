@@ -51,14 +51,71 @@ export interface CopilotSettingsModelRoutingProps {
 	skipRemoteFetch?: boolean | undefined;
 }
 
-function isAiProvider(val: string): val is AiProvider {
-	return val === "gemini" || val === "anthropic" || val === "openai" || val === "deepseek" || val === "groq" || val === "custom";
+const KNOWN_PROVIDER_LABELS: Readonly<Record<string, string>> = {
+	gemini: "Google Gemini",
+	anthropic: "Anthropic Claude",
+	openai: "OpenAI",
+	deepseek: "DeepSeek",
+	groq: "Groq",
+	yandexgpt: "YandexGPT",
+	gigachat: "GigaChat",
+	qwen: "Qwen",
+	openrouter: "OpenRouter",
+	agentrouter: "AgentRouter",
+	ollama: "Ollama (локально)",
+	local_ollama: "Ollama (локально)",
+};
+
+const BASE_PROVIDER_IDS: readonly string[] = [
+	"gemini",
+	"anthropic",
+	"openai",
+	"deepseek",
+	"groq",
+];
+
+export function formatByokProviderLabel(providerId: string): string {
+	const trimmed = providerId.trim();
+	const norm = trimmed.toLowerCase();
+	return KNOWN_PROVIDER_LABELS[norm] ?? trimmed;
 }
 
-function providerMatches(entryProvider: string, selectedProvider: AiProvider): boolean {
-	if (selectedProvider === "custom") return true;
+export function buildByokProviderOptions(
+	models: readonly LiveModelManifestOption[],
+	currentProvider: string,
+): Array<{ value: string; label: string }> {
+	const options: Array<{ value: string; label: string }> = [];
+	const seen = new Set<string>(["custom"]);
+	const pushProvider = (raw: string) => {
+		const id = raw.trim().toLowerCase();
+		if (!id || seen.has(id)) return;
+		seen.add(id);
+		options.push({
+			value: id,
+			label: formatByokProviderLabel(raw),
+		});
+	};
+	for (const id of BASE_PROVIDER_IDS) {
+		pushProvider(id);
+	}
+	for (const model of models) {
+		pushProvider(model.provider);
+	}
+	if (currentProvider.trim()) {
+		pushProvider(currentProvider);
+	}
+	options.push({
+		value: "custom",
+		label: "Свой совместимый адрес",
+	});
+	return options;
+}
+
+function providerMatches(entryProvider: string, selectedProvider: string): boolean {
+	const sel = selectedProvider.trim().toLowerCase();
+	if (sel === "custom") return true;
 	const norm = entryProvider.trim().toLowerCase();
-	if (norm === selectedProvider) return true;
+	if (norm === sel) return true;
 	// Aggregator slots expose multi-provider model IDs (e.g. "openai/...", "deepseek/...")
 	if (norm === "agentrouter" || norm === "openrouter") return true;
 	return false;
@@ -199,6 +256,11 @@ export function CopilotSettingsModelRouting({
 			activeControllerRef.current?.abort();
 		};
 	}, [modelRoutingMode, skipRemoteFetch, loadLiveModels]);
+
+	const providerOptions = useMemo(
+		() => buildByokProviderOptions(loadedModels, byokProvider),
+		[loadedModels, byokProvider],
+	);
 
 	const modelSelectOptions = useMemo(
 		() => buildByokModelSelectOptions(loadedModels, byokProvider, byokModel),
@@ -353,16 +415,10 @@ export function CopilotSettingsModelRouting({
 							label="Провайдер клиники"
 							value={byokProvider}
 							onChange={(val) => {
-								if (isAiProvider(val)) setByokProvider(val);
+								const normalized = val.trim().toLowerCase();
+								if (normalized) setByokProvider(normalized);
 							}}
-							options={[
-								{ value: "gemini", label: "Google Gemini" },
-								{ value: "anthropic", label: "Anthropic Claude" },
-								{ value: "openai", label: "OpenAI" },
-								{ value: "deepseek", label: "DeepSeek" },
-								{ value: "groq", label: "Groq" },
-								{ value: "custom", label: "Свой совместимый адрес" },
-							]}
+							options={providerOptions}
 						/>
 						<DenteSelect
 							label="Профиль анализа"

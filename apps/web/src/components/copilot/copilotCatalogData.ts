@@ -65,11 +65,12 @@ export interface ClinicalQuickPreset {
 }
 
 export interface SpeechEngineHealthReport {
-  engine: "webspeech" | "gemini_cloud" | "whisper_local" | "groq_cloud" | "unsupported";
+  engine: "webspeech" | "cloud_stt" | "whisper_local" | "unsupported";
   status: "operational" | "degraded" | "standby" | "unsupported";
   label: string;
   isCloudActive: boolean;
   activeProvider: string;
+  providerId?: string | undefined;
   details: string;
 }
 
@@ -307,30 +308,45 @@ export function inspectSpeechEngineHealth(
   const shape = typeof healthPayload === "object" && healthPayload !== null ? (healthPayload as GatewayHealthShape) : null;
   let hasCloud = false;
   let activeProvider = audioStatus.providerLabel;
+  let activeProviderId: string | undefined;
   if (shape?.providers?.length && shape.serverTranscriptionEnabled !== false) {
     const ready = shape.providers.find(
       (p) => (p.healthLevel === "ready" || p.safeToUseInVisit) && (p.keyHealth?.some((k) => k.available) ?? true),
     );
     if (ready) {
       hasCloud = true;
-      activeProvider = ready.providerLabel || (ready.providerId?.includes("gemini") ? "Google Gemini Live" : "Серверный Whisper");
+      activeProviderId = ready.providerId?.trim() || undefined;
+      activeProvider = ready.providerLabel?.trim() || "Потоковая диктовка";
     }
   } else if (shape?.serverTranscriptionCurrentlyAvailable && shape.keyConfigured) {
     hasCloud = true;
-    activeProvider = shape.providerLabel || "Google Gemini Live";
+    activeProvider =
+      shape.providerLabel?.trim() ||
+      shape.activeProviderLabel?.trim() ||
+      "Потоковая диктовка";
   } else if (shape?.health) {
     for (const [key, val] of Object.entries(shape.health)) {
       if ((val.consecutiveFailures ?? 0) === 0 && (val.cooldownUntil ?? 0) < Date.now()) {
         hasCloud = true;
-        activeProvider = key.startsWith("gemini") ? "Google Gemini Live" : "Groq Voice / Whisper";
+        const parsedId = key.split(":")[0]?.trim() || "";
+        activeProviderId = parsedId || undefined;
+        activeProvider =
+          shape.providerLabel?.trim() ||
+          shape.activeProviderLabel?.trim() ||
+          "Серверная транскрибация";
         break;
       }
     }
   }
   if (hasCloud) {
     return {
-      engine: activeProvider.includes("Gemini") ? "gemini_cloud" : "groq_cloud", status: "operational",
-      label: activeProvider, isCloudActive: true, activeProvider, details: "Облачный шлюз активен",
+      engine: "cloud_stt",
+      status: "operational",
+      label: activeProvider,
+      isCloudActive: true,
+      activeProvider,
+      ...(activeProviderId ? { providerId: activeProviderId } : {}),
+      details: "Облачный шлюз активен",
     };
   }
   return {

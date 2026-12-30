@@ -186,7 +186,9 @@ describe("Copilot Behavioral Auth, Voice Health & Chairside Context Contracts", 
       ],
     });
     assert.equal(cloudHealthy.isCloudActive, true);
-    assert.equal(cloudHealthy.engine, "gemini_cloud");
+    assert.equal(cloudHealthy.engine, "cloud_stt");
+    assert.equal(cloudHealthy.providerId, "gemini");
+    assert.equal(cloudHealthy.label, "Google Gemini Live");
 
     const noKeys = inspectSpeechEngineHealth({
       serverTranscriptionEnabled: false,

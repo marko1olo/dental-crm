@@ -67,7 +67,7 @@ export function SmartMicrophoneButton({
 	style,
 	className,
 	showInterimBadge = false,
-	title = "Диктовка (Gemini Live VAD)",
+	title = "Голосовая диктовка",
 }: SmartMicrophoneButtonProps) {
 	const [showHints, setShowHints] = useState(false);
 
