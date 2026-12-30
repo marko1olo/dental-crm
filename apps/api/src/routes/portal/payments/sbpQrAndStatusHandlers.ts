@@ -1,0 +1,359 @@
+import { formatShortEntityCode, kopecksToRubles, rublesToKopecks } from "@dental/shared";
+import { and, desc, eq, or, sql } from "drizzle-orm";
+import type { FastifyReply, FastifyRequest } from "fastify";
+import { withTenantReadCtx, withTenantWriteCtx } from "../../../db/rls.js";
+import {
+	organizations,
+	patientInvoices,
+	sberbankTransactions,
+} from "../../../db/schema.js";
+import { extractPortalPatient } from "../portalAuthStore.js";
+import { generateDeterministicQrSvg } from "../portalUtils.js";
+import {
+	buildAvailablePortalSbpBanks,
+	buildPortalSbpNspkPayload,
+	deriveDeterministicSbpOrderId,
+	extractBankRequisites,
+	readHeaderString,
+	resolveInvoiceTotalKopecks,
+} from "../portalPaymentsHelpers.js";
+import { createSbpQrBodySchema, paymentStatusQuerySchema } from "../types.js";
+import { computeInvoiceNetPaidKopecks } from "./portalPaymentQueries.js";
+
+/**
+ * 11. Create Dynamic SBP QR Code for Stage/Invoice Payment (Protected)
+ */
+export async function handleCreateSbpQr(
+	request: FastifyRequest,
+	reply: FastifyReply,
+) {
+	const auth = await extractPortalPatient(request);
+	if (!auth) {
+		reply.status(401);
+		return { error: "Unauthorized" };
+	}
+
+	const idempotencyKey =
+		readHeaderString(request.headers["idempotency-key"]) ??
+		readHeaderString(request.headers["x-idempotency-key"]);
+
+	const parsedBody = createSbpQrBodySchema.safeParse(request.body ?? {});
+	if (!parsedBody.success) {
+		reply.status(400);
+		return {
+			error: "ValidationError",
+			message: "Некорректные параметры создания СБП-платежа.",
+			details: parsedBody.error.format(),
+		};
+	}
+
+	const invoiceId = parsedBody.data.invoiceId?.trim() ?? "";
+	const stageId = parsedBody.data.stageId?.trim() ?? "";
+	const explicitAmount = parsedBody.data.amountRub;
+
+	return withTenantWriteCtx(auth.organizationId, async (tx) => {
+		let amountRub = explicitAmount || 0;
+		let resolvedInvoiceKopecks = 0;
+		let invoiceNumber = `СЧ-${Date.now().toString().slice(-6)}`;
+
+		if (invoiceId) {
+			const [inv] = await tx
+				.select()
+				.from(patientInvoices)
+				.where(
+					and(
+						eq(patientInvoices.id, invoiceId),
+						eq(patientInvoices.organizationId, auth.organizationId),
+						eq(patientInvoices.patientId, auth.patientId),
+					),
+				)
+				.limit(1);
+
+			if (!inv) {
+				reply.status(404);
+				return {
+					error: "InvoiceNotFound",
+					message: "Счёт на оплату не найден в клинике или не принадлежит пациенту.",
+				};
+			}
+
+			if (inv.status === "paid" || inv.status === "voided" || inv.status === "cancelled") {
+				reply.status(409);
+				return {
+					error: "InvoiceAlreadyPaidOrClosed",
+					message: "Счёт уже оплачен или аннулирован.",
+				};
+			}
+
+			invoiceNumber = `СЧ-${formatShortEntityCode(inv.id, 8)}`;
+			const invAmtKop = resolveInvoiceTotalKopecks(inv);
+			const alreadyPaidKop = await computeInvoiceNetPaidKopecks(tx, auth.organizationId, inv.id);
+			const remainingInvoiceKop = Math.max(0, invAmtKop - alreadyPaidKop);
+			if (remainingInvoiceKop <= 0) {
+				reply.status(409);
+				return {
+					error: "InvoiceAlreadyPaid",
+					message: "Счёт уже оплачен полностью.",
+				};
+			}
+			resolvedInvoiceKopecks = remainingInvoiceKop;
+			amountRub = explicitAmount !== undefined ? explicitAmount : kopecksToRubles(remainingInvoiceKop);
+			const requestedKop = rublesToKopecks(amountRub);
+			if (requestedKop > remainingInvoiceKop) {
+				reply.status(400);
+				return {
+					error: "OverpaymentNotAllowed",
+					message: "Сумма платежа превышает остаток по счёту.",
+				};
+			}
+		}
+
+		if (amountRub <= 0) {
+			reply.status(400);
+			return {
+				error: "InvalidAmount",
+				message: "Сумма к оплате должна быть положительным числом.",
+			};
+		}
+
+		const [org] = await tx
+			.select({
+				name: organizations.name,
+				inn: organizations.inn,
+				kpp: organizations.kpp,
+				ogrn: organizations.ogrn,
+				bankDetails: organizations.bankDetails,
+			})
+			.from(organizations)
+			.where(eq(organizations.id, auth.organizationId))
+			.limit(1);
+
+		// [DEF-PORTAL-05] Проверка реальных банковских реквизитов организации (защита от хардкодных тестовых счетов)
+		const requisites = extractBankRequisites(org?.bankDetails);
+		const recipientAccount = requisites.account;
+		const bankBic = requisites.bic;
+
+		if (!recipientAccount || !bankBic) {
+			reply.status(422);
+			return {
+				error: "PAYMENT_REQUISITES_UNAVAILABLE",
+				message: "Банковские реквизиты клиники для приёма платежей через СБП не настроены. Обратитесь к администратору клиники.",
+			};
+		}
+
+		const recipientLegalName = org?.name || "Стоматологическая клиника";
+		const recipientInn = org?.inn || "";
+
+		const amountKopecks =
+			explicitAmount === undefined && resolvedInvoiceKopecks > 0
+				? resolvedInvoiceKopecks
+				: rublesToKopecks(amountRub);
+		const deterministicQrId = idempotencyKey
+			? deriveDeterministicSbpOrderId(idempotencyKey)
+			: undefined;
+
+		// Idempotency serialization lock + lookup: reuse existing SBP QR row on retry
+		let existingTx: typeof sberbankTransactions.$inferSelect | undefined;
+		if (deterministicQrId && idempotencyKey) {
+			if (typeof tx.execute === "function") {
+				await tx.execute(
+					sql`SELECT pg_advisory_xact_lock(hashtext(${`${auth.organizationId}:portal-sbp-qr:${idempotencyKey}`}))`,
+				);
+			}
+			const [found] = await tx
+				.select()
+				.from(sberbankTransactions)
+				.where(
+					and(
+						eq(sberbankTransactions.organizationId, auth.organizationId),
+						eq(sberbankTransactions.patientId, auth.patientId),
+						or(
+							eq(sberbankTransactions.orderId, deterministicQrId),
+							eq(sberbankTransactions.orderId, idempotencyKey),
+						),
+					),
+				)
+				.limit(1);
+			existingTx = found;
+		}
+		if (!existingTx && invoiceId) {
+			const [foundByInv] = await tx
+				.select()
+				.from(sberbankTransactions)
+				.where(
+					and(
+						eq(sberbankTransactions.organizationId, auth.organizationId),
+						eq(sberbankTransactions.patientId, auth.patientId),
+						eq(sberbankTransactions.invoiceId, invoiceId),
+						eq(sberbankTransactions.status, "WAITING_FOR_CARD"),
+						eq(sberbankTransactions.amountKopecks, BigInt(amountKopecks)),
+					),
+				)
+				.orderBy(desc(sberbankTransactions.createdAt))
+				.limit(1);
+			existingTx = foundByInv;
+		}
+
+		let qrId: string;
+		if (existingTx) {
+			qrId = existingTx.orderId;
+			reply.header("idempotency-replayed", "true");
+		} else {
+			qrId =
+				deterministicQrId ??
+				`SBPA${Date.now().toString(36).toUpperCase()}${invoiceNumber.replace(/\D/g, "")}`;
+
+			await tx.insert(sberbankTransactions).values({
+				organizationId: auth.organizationId,
+				patientId: auth.patientId,
+				invoiceId: invoiceId || null,
+				orderId: qrId,
+				amountKopecks: BigInt(amountKopecks),
+				status: "WAITING_FOR_CARD",
+			});
+		}
+
+		if (idempotencyKey) {
+			reply.header("X-Idempotency-Key", idempotencyKey);
+		}
+
+		const sbpNspkPayloadString = buildPortalSbpNspkPayload({
+			qrId,
+			amountKopecks,
+			sbpBankId: requisites.sbpBankId,
+			bic: bankBic,
+		});
+		const qrSvg = generateDeterministicQrSvg(sbpNspkPayloadString, 180);
+		const expiresAt = new Date(Date.now() + 72 * 3600 * 1000).toISOString();
+
+		const sbpPayload = {
+			qrId,
+			invoiceId: invoiceId || undefined,
+			stageId: stageId || undefined,
+			invoiceNumber,
+			amountRub,
+			amountKopecks,
+			recipientLegalName,
+			recipientInn,
+			recipientAccount,
+			bankBic,
+			paymentPurpose: `Оплата стоматологических услуг по счету № ${invoiceNumber} (НДС не облагается)`,
+			sbpNspkPayloadString,
+			qrSvg,
+			expiresAtIso: expiresAt,
+			availableBanks: buildAvailablePortalSbpBanks(qrId, sbpNspkPayloadString),
+		};
+
+		return { success: true, sbpPayload };
+	});
+}
+
+/**
+ * 13. Get Payment / Invoice Status (Protected)
+ */
+export async function handleGetPaymentStatus(
+	request: FastifyRequest,
+	reply: FastifyReply,
+) {
+	const auth = await extractPortalPatient(request);
+	if (!auth) {
+		reply.status(401);
+		return { error: "Unauthorized" };
+	}
+
+	const parsedQuery = paymentStatusQuerySchema.safeParse(request.query ?? {});
+	if (!parsedQuery.success) {
+		reply.status(400);
+		return {
+			error: "ValidationError",
+			message: "Некорректные параметры запроса статуса оплаты.",
+			details: parsedQuery.error.format(),
+		};
+	}
+
+	const invoiceId = parsedQuery.data.invoiceId?.trim();
+	const invoiceNumber = parsedQuery.data.invoiceNumber?.trim();
+
+	return withTenantReadCtx(auth.organizationId, async (tx) => {
+		let inv: typeof patientInvoices.$inferSelect | undefined;
+
+		if (invoiceId && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(invoiceId)) {
+			const [found] = await tx
+				.select()
+				.from(patientInvoices)
+				.where(and(eq(patientInvoices.id, invoiceId), eq(patientInvoices.organizationId, auth.organizationId), eq(patientInvoices.patientId, auth.patientId)))
+				.limit(1);
+			inv = found;
+		}
+
+		if (!inv && invoiceNumber) {
+			const cleanId = invoiceNumber.replace(/^СЧ-/i, "").toLowerCase();
+			if (cleanId.length > 0) {
+				const isExactShortCode =
+					/^[0-9a-f]{8}$/.test(cleanId) &&
+					invoiceNumber === `СЧ-${cleanId.toUpperCase()}`;
+				const candidates = await tx
+					.select()
+					.from(patientInvoices)
+					.where(
+						and(
+							eq(patientInvoices.organizationId, auth.organizationId),
+							eq(patientInvoices.patientId, auth.patientId),
+							isExactShortCode
+								? or(
+										sql`starts_with(${patientInvoices.id}::text, ${cleanId})`,
+										sql`right(replace(${patientInvoices.id}::text, '-', ''), 8) = ${cleanId}`,
+									)
+								: sql`starts_with(${patientInvoices.id}::text, ${cleanId})`,
+						),
+					)
+					.orderBy(desc(patientInvoices.createdAt))
+					.limit(5);
+				inv = candidates.find(
+					(i) =>
+						i.id.toLowerCase() === cleanId ||
+						`СЧ-${formatShortEntityCode(i.id, 8)}` === invoiceNumber ||
+						i.id.toLowerCase().startsWith(cleanId),
+				);
+			}
+		}
+
+		if (!inv) {
+			// Also check sberbankTransactions if invoice was registered via SBP QR
+			const orderIdLookup = invoiceId || invoiceNumber;
+			if (orderIdLookup) {
+				const [txRow] = await tx
+					.select()
+					.from(sberbankTransactions)
+					.where(and(eq(sberbankTransactions.organizationId, auth.organizationId), eq(sberbankTransactions.patientId, auth.patientId), eq(sberbankTransactions.orderId, orderIdLookup)))
+					.limit(1);
+
+				if (txRow) {
+					const isSettled = txRow.status === "SETTLED" || txRow.status === "success" || txRow.status === "paid";
+					return {
+						success: true,
+						status: isSettled ? "paid" : txRow.status.toLowerCase(),
+						isPaid: isSettled,
+						paidAmountRub: isSettled ? kopecksToRubles(txRow.amountKopecks) : 0,
+						paidAtIso: txRow.updatedAt?.toISOString() || null,
+						fiscalReceiptNumber: undefined,
+					};
+				}
+			}
+
+			reply.status(404);
+			return { error: "InvoiceNotFound", message: "Счёт на оплату не найден." };
+		}
+
+		const isPaid = inv.status === "paid";
+		const totalAmountRub = kopecksToRubles(resolveInvoiceTotalKopecks(inv));
+		return {
+			success: true,
+			status: inv.status,
+			isPaid,
+			paidAmountRub: isPaid ? totalAmountRub : 0,
+			paidAtIso: inv.paidAt?.toISOString() || null,
+			fiscalReceiptNumber: undefined,
+		};
+	});
+}
