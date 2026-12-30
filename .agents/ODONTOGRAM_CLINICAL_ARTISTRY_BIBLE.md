@@ -2,7 +2,8 @@
 # (БИБЛИЯ ХУДОЖЕСТВЕННОЙ И АНАТОМИЧЕСКОЙ ОЦИФРОВКИ ОДОНТОГРАММЫ DENTE)
 
 > ⚠️ СТАТУС ДОКУМЕНТА: ВЫСШИЙ КАНОНИЧЕСКИЙ СТАНДАРТ ДЛЯ ОДОНТОГРАММЫ DENTE.
-> - **Срез `2026-12-30` (`HEAD = 9664fc8c80`, `B110/96/107/94/85/89/64/66/67`):**
+> - **Срез `2026-12-30` (`HEAD = origin/main = 642519b37e`, `B118/126/127/128/110/96/107/94/85/89/64/66/67`):**
+>   * **✅ `db88bc0c28` (`Batch118`, `70` ф., `12/12 mut`, `6/6 ×2`) + `b87121016c` (`Batch126`, `129` ф., `10/12 mut`) + `37b45109e2` (`Batch127`, `121` ф., `10/13 mut`) + `3ee9104156` (`Batch128`, `71` ф., `16/16 mut`):** `odontogram/` (`308→0` WCAG/teal/hex, сохранён SVG `#id`), `radiology/` (`135→3`, `cbctTunerStyles.css:10` `@layer components`, `0` `#0d9488`), `visit/` (`104+` ф., `15` CSS), `ortho/ped/perio` (`>=44px`, QR `data-preserve-white`, `A4 #0f766e`). Хвосты: `cbctRomexisHud.test.ts:237` (`'10 mm'` vs `'10 мм'`, правка в WT), `boneDensityMischMath.ts:485,546`, `CbctColormapFlyout.tsx:316`, `PanoramicWorkspace.tsx` (`5L`), `PediatricAnesthesiaCalculator` (2FP у `B134`).
 >   * **✅ `2af5f7f9cb` (`Batch110`, `11` ф., `10/10 mut`) + `e46d43edec` (`Batch96`, `42` ф., `9/10 mut`):** **все 3 боевых вызова `dispatchOdontogramSoapAndBundle` пробрасывают `serviceCatalog`** (`useOdontogramApplyToothState`, `OdontogramRadialMenuSlot`, `useVisitToothHandlers`); общий `resolveVisitOrthoContext`, `0` accent fg/тинтов в `radialMenu`/`VoiceDictationOverlay`.
 >   * **✅ `65f19ec286` (`Batch107`, `8` ф., `10/10 mut`) + `b6c923aee8` (`Batch94`, `20` ф., `10/10 mut`):** честный template-режим ТРГ (сняты тихие нормы `DEFAULT_LANDMARKS` и `220000`, изолирован ceph drag в `CephCollageStudioPanel`), `0` ortho accent/dark-slate/SVG hex.
 >   * **✅ `a608a51b95` (`Batch85`, `76` ф., `12/12 mut`) + `1c05d90889` (`Batch89`, `14` ф., `9/9 mut`):** `surgery/**` `0` fg/tint/dark-slate + тема `oled` + `Плетёный`; `multiline` в `QuickServiceBundlesSection`, проброс `orgId`/`visitId` в `OrthopedicsChairsidePanel`.

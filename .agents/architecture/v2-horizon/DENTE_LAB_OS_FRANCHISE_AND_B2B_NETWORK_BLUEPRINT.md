@@ -1,6 +1,6 @@
 # 🌐 DENTE Lab OS & Multi-INN Franchise Federation — Мастер-Чертёж Вирусной B2B-Экосистемы (`Horizon v3`)
 
-> **Срез `2026-12-27` (`HEAD = 837b4754ac`, ветка `main`):** длинные исторические срезы, SQL DDL и справочные листинги перенесены 1:1 без потерь в [`_archive/DENTE_LAB_OS_FRANCHISE_AND_B2B_NETWORK_BLUEPRINT_ARCHIVE.md`](./_archive/DENTE_LAB_OS_FRANCHISE_AND_B2B_NETWORK_BLUEPRINT_ARCHIVE.md). Актуальная очередь волн — [`00_MASTER_EXECUTION_ORDER.md`](./00_MASTER_EXECUTION_ORDER.md), реестр долгов — [`SYSTEMIC_ROT_RATCHET.md`](../../../SYSTEMIC_ROT_RATCHET.md).
+> **Срез `2026-12-30` (`HEAD = origin/main = 642519b37e`, `DDL 0364 → 0365`):** **архивный горизонт v3 (`V3-LAB`/`V3-FRANCHISE`)**; длинные исторические срезы, SQL DDL и справочные листинги перенесены 1:1 без потерь в [`_archive/DENTE_LAB_OS_FRANCHISE_AND_B2B_NETWORK_BLUEPRINT_ARCHIVE.md`](./_archive/DENTE_LAB_OS_FRANCHISE_AND_B2B_NETWORK_BLUEPRINT_ARCHIVE.md). Актуальная очередь волн — [`00_MASTER_EXECUTION_ORDER.md`](./00_MASTER_EXECUTION_ORDER.md), реестр долгов — [`SYSTEMIC_ROT_RATCHET.md`](../../../SYSTEMIC_ROT_RATCHET.md).
 
 
 > **Статус:** `📐 ARCHITECTURAL BLUEPRINT (READY FOR SCHEDULING)` · **Дата:** `2026-12-05`

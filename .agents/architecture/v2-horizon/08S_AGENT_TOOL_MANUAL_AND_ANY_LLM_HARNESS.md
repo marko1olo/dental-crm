@@ -1,6 +1,6 @@
 # Том 08S (Руководство Агента) — Провайдер-независимый харнесс для любой нейронки и инструкция по каждому инструменту («Что, когда и как применять»)
 
-> **Статус:** Канонический продуктовый и архитектурный контракт (`2026-12-22`; **обновлено `2026-12-27 16:55`, `HEAD = addd782fdb` (`51704ab856`, `8593eb6057`, `cf4a015c67`)**). Дополняет [`08S`](./08S_UNIVERSAL_AGENT_HARNESS_TOKEN_ECONOMICS_MCP_AND_CROSS_DEVICE_SYNC.md), [`08S-OSS`](./08S_OPENSOURCE_BENCHMARK_AND_PORT_SPEC.md), [`08S-SYNC`](./08S_CROSS_DEVICE_SYNC_AND_3ENV_RUNTIME.md) и [`.agents/rules/ai_assistant.md`](../../rules/ai_assistant.md).
+> **Статус:** Канонический продуктовый и архитектурный контракт (`2026-12-22`; **⚠️ ТРЕБУЕТ СВЕРКИ С `HEAD = 642519b37e` (`2026-12-30`)** — предыдущий срез `2026-12-27`, `HEAD = addd782fdb`). Дополняет [`08S`](./08S_UNIVERSAL_AGENT_HARNESS_TOKEN_ECONOMICS_MCP_AND_CROSS_DEVICE_SYNC.md), [`08S-OSS`](./08S_OPENSOURCE_BENCHMARK_AND_PORT_SPEC.md), [`08S-SYNC`](./08S_CROSS_DEVICE_SYNC_AND_3ENV_RUNTIME.md) и [`.agents/rules/ai_assistant.md`](../../rules/ai_assistant.md).
 > - **7 инструментов переноса данных (`settings_ops.migration_*`, вне Frozen Core `24/25/38`, актуальные `routePrefixes` в `domainCatalog.ts:2380-2470`, `51704ab856`):**
 >   1. `migration_discover_sources` (`desktop_native` only) — `POST /api/migration/discover`;
 >   2. `migration_probe_readonly` (0 сырых строк) — `GET /api/migration/bundles/{bundleId}`;

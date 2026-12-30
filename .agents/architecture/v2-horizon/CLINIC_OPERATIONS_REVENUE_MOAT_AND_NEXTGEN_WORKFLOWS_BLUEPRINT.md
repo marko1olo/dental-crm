@@ -1,6 +1,6 @@
 # 🏥 DENTE CRM 2026–2027: Операционная Нервная Система Клиники, Экономические Рвы (Moat) и Сценарии Следующего Поколения
 
-> **Срез `2026-12-27` (`HEAD = 837b4754ac`, ветка `main`):** длинные исторические срезы, SQL DDL и справочные листинги перенесены 1:1 без потерь в [`_archive/CLINIC_OPERATIONS_REVENUE_MOAT_AND_NEXTGEN_WORKFLOWS_BLUEPRINT_ARCHIVE.md`](./_archive/CLINIC_OPERATIONS_REVENUE_MOAT_AND_NEXTGEN_WORKFLOWS_BLUEPRINT_ARCHIVE.md). Актуальная очередь волн — [`00_MASTER_EXECUTION_ORDER.md`](./00_MASTER_EXECUTION_ORDER.md), реестр долгов — [`SYSTEMIC_ROT_RATCHET.md`](../../../SYSTEMIC_ROT_RATCHET.md).
+> **Срез `2026-12-30` (`HEAD = origin/main = 642519b37e`, `DDL 0364 → 0365`):** **архивный горизонт v3 (`O1–O6`)**; длинные исторические срезы, SQL DDL и справочные листинги перенесены 1:1 без потерь в [`_archive/CLINIC_OPERATIONS_REVENUE_MOAT_AND_NEXTGEN_WORKFLOWS_BLUEPRINT_ARCHIVE.md`](./_archive/CLINIC_OPERATIONS_REVENUE_MOAT_AND_NEXTGEN_WORKFLOWS_BLUEPRINT_ARCHIVE.md). Актуальная очередь волн — [`00_MASTER_EXECUTION_ORDER.md`](./00_MASTER_EXECUTION_ORDER.md), реестр долгов — [`SYSTEMIC_ROT_RATCHET.md`](../../../SYSTEMIC_ROT_RATCHET.md).
 
 
 > **Статус документа:** Мастер-чертёж продуктовых и операционных рвов (`Horizon v3+`, волны **`O1–O6`**, линейные слоты DDL **`0336..0339`** — строго без коллизий с утверждённой очередью `0315..0335` из [`00_MASTER_EXECUTION_ORDER.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/00_MASTER_EXECUTION_ORDER.md)).  

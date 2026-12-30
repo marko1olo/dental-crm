@@ -1,7 +1,8 @@
 # 🦷 ТОМ 08K — ОДОНТОГРАММА МИРОВОГО КЛАССА: ФОТОРЕАЛИСТИЧНАЯ АНАТОМИЯ + ПОЛНАЯ ПЕРЕКАЛИБРОВКА ВСЕХ КЛИНИЧЕСКИХ СЛОЁВ (КАНАЛЫ, АПЕКСЫ, КАРИЕС, ПЛОМБЫ, ИМПЛАНТАТЫ, КОРОНКИ, ДЕСНА)
 
 > **Эшелон XI — Волны `W57A → W57C` (от мгновенного снятия «голубого пластика» до фотореалистичного 3D-гибрида / переработанных 2.5D-форм со 100% подгонкой всей эндодонтии и патологий)**
-> **Срез синхронизации `2026-12-30` (`HEAD = 720592d4ef`):**
+> **Срез синхронизации `2026-12-30` (`HEAD = origin/main = 642519b37e`):**
+> - **✅ `b87121016c` (`Batch126`, `129` ф., `10/12 mut`, `6/6 ×2`) + `db88bc0c28` (`Batch118`, `70` ф., `12/12 mut`, `6/6 ×2`) + `37b45109e2` (`Batch127`, `121` ф., `10/13 mut`) + `3ee9104156` (`Batch128`, `71` ф., `16/16 mut`):** `radiology/` `135→3`, `cbctTunerStyles.css:10` `@layer components` graphite-950, `0` `#0d9488`, `MobileFilterPopover >=44px`; `odontogram/` (`308→0`, сохранён SVG `#id`); `visit/` (`104+` ф., `15` CSS); `ortho/ped/perio` (`>=44px`). Хвосты: `cbctRomexisHud.test.ts:237` (`'10 mm'` vs `'10 мм'`, правка в WT), `PanoramicWorkspace.tsx` (`5L`), `boneDensityMischMath.ts:485,546`, `CbctColormapFlyout.tsx:316`, `ZtlFixationSelector.tsx:125-128`, `PediatricAnesthesiaCalculator` (2FP у `B134`). **`W0c-2b` (`B117`) IN-FLIGHT; `DeepSeek 4.1` LOCKED до закрытия `W0c-2b`.**
 > - **✅ `7fb2d3d58c` (`Batch64`, `9/9 mut`):** в `ImplantPassportCard.tsx` исправлены `11` `primary-text`, `--primary-rgb` и **SVG `fill="var(--primary-fg)"`** (в очереди `B74`: `implantCatalogData:290` / `implantClinicalGeometry:308`).
 > - **✅ `20f3f583d8` (`Batch67`, `8/8 mut`):** demo-gate `TI_BASE_CATALOG` (`implantTiBaseCatalog.ts`) и `canonicalCatalogFixturesA/B` + **фикс `NaN`** в `STANDARD_IMPLANT_CATALOG` (`implantSafetyEngine.ts`).
 > - **✅ `38008589d4` (`Batch66`, `9/9 mut`):** очередь `B75` — `getClinicalBundleForToothState` (`odontogramModuleConstants:27-116,184-206`).

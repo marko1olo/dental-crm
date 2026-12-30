@@ -44,7 +44,7 @@
 - `HistoryFiltersBar.tsx` (107 строк), `HistorySpecialtyFilterChips.tsx` (33 строки)
 - `HistoryTimelineCard.tsx` (80 строк), `HistoryTimelineDesktopRow.tsx` (95 строк), `HistoryTimelineMobileHeader.tsx` (93 строки)
 - `HistoryTimelineExpandedPane.tsx` (55 строк), `TimelineSoapGrid.tsx` (47 строк), `TimelineAttachmentsSection.tsx` (67 строк)
-- `HistoryDetailDrawer.tsx` (96 строк), `DrawerHeader.tsx` (41 строка), `DrawerSoapSection.tsx` (61 строка), `DrawerScansAndMaterialsSection.tsx` (71 строка), `DrawerFooter.tsx` (48 строк)
+- `HistoryDetailDrawer.tsx` (96 строк), `DrawerSoapSection.tsx` (61 строка), `DrawerScansAndMaterialsSection.tsx` (71 строка), `DrawerFooter.tsx` (48 строк) — *`DrawerHeader.tsx` удалён 2FP (`git rm`, `f4616c0bbf` / `Batch123`, `2026-12-30`).*
 - `patientVisitsDashboardMapper.ts` (100 строк), `patientHistoryTimelineCalc.ts` (101 строка)
 - `PatientHistoryTab.css` -> декомпозирован на 12 модулей стилей в `patientHistory/styles/` ($\le 120$ строк).
 

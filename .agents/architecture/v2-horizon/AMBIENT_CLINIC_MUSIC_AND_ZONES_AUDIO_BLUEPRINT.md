@@ -1,12 +1,12 @@
 # 🎵 ФОНОВАЯ МУЗЫКА КЛИНИКИ И УМНОЕ АУДИО ПО ЗОНАМ (`AMBIENT CLINIC MUSIC`, `MA-1..MA-3`)
 
-> **Статус документа:** Мастер-чертёж аудио-подсистемы клиники (`MA-1..MA-3`).
+> **Статус документа:** Мастер-чертёж аудио-подсистемы клиники (`MA-1..MA-3`, **архивный горизонт v3**, слот `DDL 0374` резерв; проверено `2026-12-30`, `HEAD = 1c6a43eca6`).
 > **Идея Создателя (`07.12.2026`):** Встроить приятную фоновую музыку для ресепшена, зоны ожидания (ТВ холла) и кабинетов — на базе **юридически чистой Royalty-Free / Google Lyria (AI) коллекции** + удобного импорта/подготовки локальных MP3 Создателя и клиник, с бесшовным управлением по зонам и без раздувания `.apk` и памяти слабых ПК (`4 ГБ ОЗУ / HDD`).
 > **Статус `Lyria Realtime` (`2026-12-26`, решение владельца):** **Отложено / снято с активного приоритета** — генератор `Lyria` не строим, фокус роя на `Google Decisions API`, связке всех ключей и `cloud-relay`. Вернёмся только при явном запросе.
 > **Связанные SSOT-документы:**
 > - [00_MASTER_EXECUTION_ORDER.md](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/00_MASTER_EXECUTION_ORDER.md) — линейный слот DDL **`0374 AMBIENT-MUSIC-01`** (`MA-3`, вместе с `H-19`; `0346` занят `H-54` ✅, все таблицы `FORCE RLS`);
 > - [GLOBAL_I18N_L10N_AND_MULTI_JURISDICTION_EXPANSION_BLUEPRINT.md](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/GLOBAL_I18N_L10N_AND_MULTI_JURISDICTION_EXPANSION_BLUEPRINT.md) — нейтральные названия и адаптация под требования публичного исполнения разных стран (`РАО/ВОИС` в РФ, `GEMA/PRS/ASCAP` в ЕС/США);
-> - [DENTAL_HARDWARE_IMAGING_BRIDGES_AND_ZERO_IT_DEPLOYMENT_BLUEPRINT.md](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/DENTAL_HARDWARE_IMAGING_BRIDGES_AND_ZERO_IT_DEPLOYMENT_BLUEPRINT.md) — `workstation_profiles` (`lounge_display`, `second_monitor`) и `0`-IT локальное развёртывание.
+> - [DENTAL_HARDWARE_IMAGING_BRIDGES_AND_ZERO_IT_DEPLOYMENT_BLUEPRINT.md](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/_archive/DENTAL_HARDWARE_IMAGING_BRIDGES_AND_ZERO_IT_DEPLOYMENT_BLUEPRINT.md) — `workstation_profiles` (`lounge_display`, `second_monitor`) и `0`-IT локальное развёртывание (архив).
 
 ---
 

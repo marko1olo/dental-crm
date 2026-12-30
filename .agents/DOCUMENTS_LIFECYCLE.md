@@ -1,6 +1,8 @@
 # 📄 Outpatient Documents, Legal Forms & PDF Lifecycle
 
-> **Срез синхронизации `2026-12-30` (`HEAD = 05f63fd76e` — `B121/115/114` + `B99/103/106/108/113` + `B85/91/83/80/74`):**
+> **Срез синхронизации `2026-12-30` (`HEAD = origin/main = 642519b37e` — `B131/128/129/123/121/115/114` + `B99/103/106/108/113`):**
+> - **✅ `642519b37e` (`Batch131`, `17/17 mut`):** `clinicTimezone` в `packages/shared/src/cda/c14n.ts` и `*.example` в `representativeVariables.ts` (`batch131OfflineBatchAndC14nTz6G.test.ts`).
+> - **✅ `3ee9104156` (`B128`) + `f52be7b399` (`B129`) + `f4616c0bbf` (`B123`):** A4 `#0f766e`, QR `data-preserve-white`, убран фейковый placeholder Смирнова; **хвосты:** `PediatricBraveryDiplomaPreview.tsx:306` в `HEAD` (`"Настоящим дипломом награждается"` — правится в WT), `RadiologyReferralPreviewPane.tsx:75` (QR `data-preserve-white` — уже в WT), старые имена файлов `DoctorForm043TemplatesSection.tsx`/`DoctorPrescriptions107*` (`B130`, `0` шифров в UI).
 > - **✅ `5ee9cbadc1` (`Batch121`, `10` ф., `10/10 mut`) + `5c14a5b05f` (`Batch115`, `11/11 mut`):** `escapeHtml` и честные пустые плейсхолдеры в ДМС-актах (`dmsBilateralActPrintable.ts`, `registryActBuilder.ts`, `registryHtmlBuilder.ts`), очищен `DEFAULT_CLINIC_PROFILE` (`dmsInsurersCatalog.ts:229-236`); `fastPrintPart06.css:56` (`#0f766e`).
 > - **✅ `b9877fc08e` (`B99`) + `b5b8e8634e` (`B103`) + `9664fc8c80` (`B106`) + `c9a26f6607` (`B108`) + `216b985d79` (`B113`):** A4 print `#0f766e` (`warranty`, `ServiceReceipt`/`CashReceiptA4`), `clinicTimezone` в согласиях, убраны примеры «Арбат» из `representativeVariables.ts` и `messageTemplates.ts`.
 > - **Открытые хвосты документов:** прочие `exampleValue` в `representativeVariables.ts`; `apps/web/src/components/documents/paidContract/contractDefaultParties.ts:68-69,88` (`Arbat` за `isDemo`).
