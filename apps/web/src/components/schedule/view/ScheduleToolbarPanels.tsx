@@ -9,6 +9,7 @@ import { useClinicDomainInvalidation } from "../../../lib/query/index";
 
 export interface ScheduleToolbarPanelsProps {
   showConfirmationsPanel: boolean;
+  onCloseConfirmations?: (() => void) | undefined;
   showFreedSlotsPanel: boolean;
   showClipboardPanel: boolean;
   showShiftAnalytics: boolean;
@@ -23,6 +24,7 @@ export interface ScheduleToolbarPanelsProps {
 
 export function ScheduleToolbarPanels({
   showConfirmationsPanel,
+  onCloseConfirmations,
   showFreedSlotsPanel,
   showClipboardPanel,
   showShiftAnalytics,
@@ -36,7 +38,7 @@ export function ScheduleToolbarPanels({
   const invalidateDomains = useClinicDomainInvalidation();
   return (
     <>
-      {showConfirmationsPanel && <DayConfirmationsPanel />}
+      {showConfirmationsPanel && <DayConfirmationsPanel onClose={onCloseConfirmations} />}
       {showFreedSlotsPanel && <FreedSlotsPanel />}
       {showClipboardPanel && (
         <ScheduleClipboardPanel

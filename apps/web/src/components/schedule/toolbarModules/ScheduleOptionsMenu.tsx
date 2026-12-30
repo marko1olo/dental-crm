@@ -10,6 +10,7 @@ import {
 	AlertCircle,
 	Bell,
 	Lock,
+	PhoneCall,
 } from "lucide-react";
 import { DenteButton, DenteSegmented } from "../../ui";
 
@@ -42,6 +43,8 @@ export interface ScheduleOptionsMenuProps {
 	onOpenPatientSearch?: (() => void) | undefined;
 	onEmergencyCitoBooking?: (() => void) | undefined;
 	onOpenTomorrowReminders?: (() => void) | undefined;
+	onToggleConfirmations?: (() => void) | undefined;
+	showConfirmationsPanel?: boolean | undefined;
 	onOpenRecallsHub?: (() => void) | undefined;
 	recallsCount?: number | undefined;
 	onOpenPreventiveInspection?: (() => void) | undefined;
@@ -75,6 +78,8 @@ export function ScheduleOptionsMenu({
 	onOpenPatientSearch,
 	onEmergencyCitoBooking,
 	onOpenTomorrowReminders,
+	onToggleConfirmations,
+	showConfirmationsPanel,
 	onOpenRecallsHub,
 	recallsCount,
 	onOpenPreventiveInspection,
@@ -444,6 +449,28 @@ export function ScheduleOptionsMenu({
 							className="justify-start text-[var(--ink)]"
 						>
 							Напомнить на завтра
+						</DenteButton>
+					)}
+
+					{onToggleConfirmations && (
+						<DenteButton
+							type="button"
+							variant="ghost"
+							size="sm"
+							fullWidth
+							leftIcon={<PhoneCall size={13} className="text-[var(--muted)]" aria-hidden="true" />}
+							onClick={() => {
+								onClose();
+								onToggleConfirmations();
+							}}
+							className={`justify-start text-[var(--ink)] ${
+								showConfirmationsPanel ? "bg-[var(--paper-soft)] font-semibold" : ""
+							}`}
+							role="menuitem"
+							data-testid="schedule-options-confirmations-btn"
+							title="Список пациентов для подтверждения записи"
+						>
+							Обзвон и подтверждения
 						</DenteButton>
 					)}
 				</div>

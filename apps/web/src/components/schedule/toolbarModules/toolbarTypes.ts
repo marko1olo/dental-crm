@@ -82,6 +82,8 @@ export interface ScheduleFilterStripProps {
 	waitlistCount?: number | undefined;
 	onToggleFreedSlots?: (() => void) | undefined;
 	showFreedSlotsPanel?: boolean | undefined;
+	onToggleConfirmations?: (() => void) | undefined;
+	showConfirmationsPanel?: boolean | undefined;
 	onToggleClipboard?: (() => void) | undefined;
 	showClipboardPanel?: boolean | undefined;
 	onOpenCalendarSync?: (() => void) | undefined;

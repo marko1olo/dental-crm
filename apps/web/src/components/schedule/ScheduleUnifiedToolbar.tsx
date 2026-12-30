@@ -296,6 +296,8 @@ export function ScheduleUnifiedToolbar(props: ScheduleUnifiedToolbarProps): Reac
 						onOpenPatientSearch={props.onOpenPatientSearch}
 						onEmergencyCitoBooking={props.onEmergencyCitoBooking}
 						onOpenTomorrowReminders={props.onOpenTomorrowReminders}
+						onToggleConfirmations={props.onToggleConfirmations}
+						showConfirmationsPanel={props.showConfirmationsPanel}
 						onOpenRecallsHub={props.onOpenRecallsHub ?? props.onOpenPreventiveInspection}
 						recallsCount={props.recallsCount ?? props.preventiveInspectionCount}
 						onGridStepChange={props.onGridStepChange}

@@ -5,7 +5,7 @@
   "clinicTime": {
     "totals": {
       "utc_date_slice": 124,
-      "local_date_year_or_parts": 224,
+      "local_date_year_or_parts": 221,
       "hardcoded_year_array_or_default": 27
     },
     "files": {
@@ -193,9 +193,6 @@
         "utc_date_slice": 1
       },
       "apps/web/src/components/finance/one-c/useOneCExportModalState.ts": {
-        "local_date_year_or_parts": 3
-      },
-      "apps/web/src/components/inventory/deductionModules/classBWasteIdentifiers.ts": {
         "local_date_year_or_parts": 3
       },
       "apps/web/src/components/leads/columnFocusModal/useColumnFocusBatchActions.ts": {

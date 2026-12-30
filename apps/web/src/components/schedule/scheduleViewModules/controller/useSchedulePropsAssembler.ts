@@ -220,6 +220,7 @@ export function buildScheduleComponentProps(input: SchedulePropsAssemblerInput):
     waitlistCount: shortcuts.waitlistCount,
     showConfirmationsPanel: modalStates.showConfirmationsPanel,
     setShowConfirmationsPanel: modalStates.setShowConfirmationsPanel,
+    onToggleConfirmations: () => modalStates.setShowConfirmationsPanel((v) => !v),
     showFreedSlotsPanel: modalStates.showFreedSlotsPanel,
     setShowFreedSlotsPanel: modalStates.setShowFreedSlotsPanel,
     showClipboardPanel: modalStates.showClipboardPanel,

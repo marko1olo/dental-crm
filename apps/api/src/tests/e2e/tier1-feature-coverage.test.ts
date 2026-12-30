@@ -889,7 +889,7 @@ describe("Tier 1: Feature Coverage (Isolated Feature Validation — 15 Features)
 			assert.equal(manifest.short_name, "DENTE");
 			assert.ok(typeof manifest.name === "string" && manifest.name.includes("DENTE"));
 			assert.equal(manifest.display, "standalone");
-			assert.equal(manifest.theme_color, "#0d9488");
+			assert.equal(manifest.theme_color, "#0f766e");
 			assert.ok(Array.isArray(manifest.icons) && manifest.icons.length >= 3);
 			assert.ok(Array.isArray(manifest.shortcuts) && manifest.shortcuts.length >= 5);
 		});

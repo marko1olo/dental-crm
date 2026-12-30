@@ -311,6 +311,7 @@ export function useScheduleViewController(rawProps?: Partial<ScheduleViewProps>)
     setUseManualSelects: modalStates.setUseManualSelects,
     setShowClipboardPanel: modalStates.setShowClipboardPanel,
     setShowFreedSlotsPanel: modalStates.setShowFreedSlotsPanel,
+    showConfirmationsPanel: modalStates.showConfirmationsPanel,
     setShowConfirmationsPanel: modalStates.setShowConfirmationsPanel,
     setClipboardReloadToken: modalStates.setClipboardReloadToken,
   });

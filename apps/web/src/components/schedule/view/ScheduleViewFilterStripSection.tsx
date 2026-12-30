@@ -37,6 +37,8 @@ export function ScheduleViewFilterStripSection({ props }: { props: ScheduleViewT
     setIsRosterModalOpen,
     setWaitlistOpen,
     waitlistCount,
+    showConfirmationsPanel,
+    onToggleConfirmations,
     showFreedSlotsPanel,
     setShowFreedSlotsPanel,
     showClipboardPanel,
@@ -101,6 +103,8 @@ export function ScheduleViewFilterStripSection({ props }: { props: ScheduleViewT
       onOpenShiftRoster={() => setIsRosterModalOpen(true)}
       onOpenWaitlist={() => setWaitlistOpen(true)}
       waitlistCount={waitlistCount}
+      onToggleConfirmations={onToggleConfirmations}
+      showConfirmationsPanel={showConfirmationsPanel}
       onToggleFreedSlots={() => setShowFreedSlotsPanel((prev) => !prev)}
       showFreedSlotsPanel={showFreedSlotsPanel}
       onToggleClipboard={() => setShowClipboardPanel((prev) => !prev)}

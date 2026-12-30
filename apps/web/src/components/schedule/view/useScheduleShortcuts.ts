@@ -46,6 +46,7 @@ export interface UseScheduleShortcutsParams {
   setUseManualSelects: (use: boolean) => void;
   setShowClipboardPanel: (show: boolean) => void;
   setShowFreedSlotsPanel: (show: boolean) => void;
+  showConfirmationsPanel?: boolean | undefined;
   setShowConfirmationsPanel: (show: boolean) => void;
   setClipboardReloadToken: React.Dispatch<React.SetStateAction<number>>;
 }
@@ -76,6 +77,7 @@ export function useScheduleShortcuts({
   setUseManualSelects,
   setShowClipboardPanel,
   setShowFreedSlotsPanel,
+  showConfirmationsPanel,
   setShowConfirmationsPanel,
   setClipboardReloadToken,
 }: UseScheduleShortcutsParams) {
@@ -203,6 +205,10 @@ export function useScheduleShortcuts({
         }
         if (showCreateForm) {
           setShowCreateForm(false);
+          return true;
+        }
+        if (showConfirmationsPanel) {
+          setShowConfirmationsPanel(false);
           return true;
         }
         return false;

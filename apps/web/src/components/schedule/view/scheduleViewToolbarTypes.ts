@@ -42,6 +42,7 @@ export interface ScheduleViewToolbarProps {
   waitlistCount: number;
   showConfirmationsPanel: boolean;
   setShowConfirmationsPanel: React.Dispatch<React.SetStateAction<boolean>>;
+  onToggleConfirmations?: (() => void) | undefined;
   showFreedSlotsPanel: boolean;
   setShowFreedSlotsPanel: React.Dispatch<React.SetStateAction<boolean>>;
   showClipboardPanel: boolean;

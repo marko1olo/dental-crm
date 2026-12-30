@@ -9,6 +9,7 @@ export type { ScheduleViewToolbarProps };
 export function ScheduleViewToolbar(props: ScheduleViewToolbarProps) {
   const {
     showConfirmationsPanel,
+    setShowConfirmationsPanel,
     showFreedSlotsPanel,
     showClipboardPanel,
     showShiftAnalytics,
@@ -28,6 +29,8 @@ export function ScheduleViewToolbar(props: ScheduleViewToolbarProps) {
       <ScheduleViewFilterStripSection
         props={{
           ...props,
+          onToggleConfirmations:
+            props.onToggleConfirmations ?? (() => setShowConfirmationsPanel((v) => !v)),
           onOpenTimeReservation:
             props.onOpenTimeReservation ?? (() => setIsTimeReservationOpen(true)),
         }}
@@ -35,6 +38,7 @@ export function ScheduleViewToolbar(props: ScheduleViewToolbarProps) {
 
       <ScheduleToolbarPanels
         showConfirmationsPanel={showConfirmationsPanel}
+        onCloseConfirmations={() => setShowConfirmationsPanel(false)}
         showFreedSlotsPanel={showFreedSlotsPanel}
         showClipboardPanel={showClipboardPanel}
         showShiftAnalytics={showShiftAnalytics}
