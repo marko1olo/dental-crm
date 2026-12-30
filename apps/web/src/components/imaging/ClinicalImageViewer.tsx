@@ -1,5 +1,9 @@
-import React, { type CSSProperties, useEffect, useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useSafeObjectUrl } from "../../hooks/useMemoryLeakGuard.js";
+import {
+	DARKROOM_TOKEN_SCOPE,
+	type DarkroomTokenScope,
+} from "./darkroomTokens.js";
 import {
 	type ClinicalImageViewerProps,
 	type ViewerRulerMeasurement,
@@ -14,7 +18,7 @@ import { DenteButton } from "../ui/DenteButton.js";
 export type { ClinicalImageViewerProps, ViewerRulerMeasurement };
 export { extractTransformParams };
 
-export interface ClinicalViewerContainerStyle extends CSSProperties {
+export interface ClinicalViewerContainerStyle extends DarkroomTokenScope {
 	"--clinical-viewer-filter": string;
 	"--clinical-viewer-transform": string;
 }
@@ -79,7 +83,9 @@ export function ClinicalImageViewer({
 	const viewerFilter = typeof viewerStyle?.filter === "string" && viewerStyle.filter ? viewerStyle.filter : "none";
 	const cursorStyle = isRulerActive ? "crosshair" : isPanActive ? (isPanning ? "grabbing" : "grab") : "default";
 	const containerStyle: ClinicalViewerContainerStyle = {
-		backgroundColor: "#090d0c",
+		...DARKROOM_TOKEN_SCOPE,
+		colorScheme: "dark",
+		backgroundColor: "var(--palette-graphite-950)",
 		"--clinical-viewer-filter": viewerFilter,
 		"--clinical-viewer-transform": viewerTransform ?? "none",
 		cursor: cursorStyle,
@@ -87,7 +93,7 @@ export function ClinicalImageViewer({
 
 	return (
 		<div
-			className="clinical-image-container relative w-full h-full min-h-[240px] max-h-full flex-1 flex flex-col overflow-hidden bg-[#090d0c] text-[#f1f5f9] rounded-xl border border-[#1f2926] shadow-inner"
+			className="clinical-image-container relative w-full h-full min-h-[240px] max-h-full flex-1 flex flex-col overflow-hidden bg-[var(--palette-graphite-950)] text-[var(--palette-graphite-100)] rounded-xl border border-[var(--line)] shadow-inner"
 			data-radiology-darkroom="true"
 			ref={containerRef}
 			role={isRulerActive || isPanActive ? "region" : "img"}
@@ -97,16 +103,16 @@ export function ClinicalImageViewer({
 			style={containerStyle}
 		>
 			{(toothCode || studyTitle || isRulerActive || (studyId && attentionZones && attentionZones.length > 0)) && (
-				<div className="clinical-darkroom-passport shrink-0 flex items-center justify-between gap-2 px-3 py-1 bg-[#0e1412] border-b border-[#1f2926] text-xs">
+				<div className="clinical-darkroom-passport shrink-0 flex items-center justify-between gap-2 px-3 py-1 bg-[var(--palette-graphite-900)] border-b border-[var(--line)] text-xs">
 					<div className="flex items-center gap-2 min-w-0">
-						{toothCode && <span className="text-[#5eead4] font-mono font-bold shrink-0">Зуб #{toothCode}</span>}
+						{toothCode && <span className="text-[var(--palette-teal-300)] font-mono font-bold shrink-0">Зуб #{toothCode}</span>}
 						{(toothCode || studyTitle) && (
-							<span className="text-[#cbd5e1] truncate">{studyTitle || "Рентген-снимок"}</span>
+							<span className="text-[var(--palette-graphite-200)] truncate">{studyTitle || "Рентген-снимок"}</span>
 						)}
 					</div>
 					<div className="flex items-center gap-2 shrink-0">
 						{isRulerActive && (
-							<span className={isCalibrated === false ? "text-amber-400 font-medium" : "text-[#5eead4] font-mono font-medium"}>
+							<span className={isCalibrated === false ? "text-amber-400 font-medium" : "text-[var(--palette-teal-300)] font-mono font-medium"}>
 								{isCalibrated === false
 									? `⚠️ Требуется калибровка (${pixelSpacingMm} мм/пкс)`
 									: `Калибровка: ${pixelSpacingMm} мм/пкс`}
@@ -119,7 +125,7 @@ export function ClinicalImageViewer({
 								size="sm"
 								onClick={() => setOverlayVisible((prev) => !prev)}
 								data-testid="vision-overlay-toggle-btn"
-								className="px-2 py-0.5 rounded-md bg-[#151d1b] border border-[var(--primary)]/40 text-[#f1f5f9] text-xs font-medium hover:bg-[#1c2623]"
+								className="px-2 py-0.5 rounded-md bg-[var(--palette-graphite-850)] border border-[var(--primary)]/40 text-[var(--palette-graphite-100)] text-xs font-medium hover:bg-[var(--palette-graphite-800)]"
 							>
 								{overlayVisible
 									? `Скрыть области (${attentionZones.length})`
@@ -130,7 +136,7 @@ export function ClinicalImageViewer({
 				</div>
 			)}
 
-			<div className="relative flex-1 min-h-0 w-full flex items-center justify-center overflow-hidden bg-[#090d0c]">
+			<div className="relative flex-1 min-h-0 w-full flex items-center justify-center overflow-hidden bg-[var(--palette-graphite-950)]">
 				<img
 					ref={imageRef}
 					src={resolvedImageUrl}

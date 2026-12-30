@@ -1,11 +1,12 @@
 /**
- * ImagingDarkroomComparisonGrid.tsx — Сетка сравнения 2x1 / 2x2 в тёмной комнате (#090d0c)
+ * ImagingDarkroomComparisonGrid.tsx — Сетка сравнения 2x1 / 2x2 в тёмной комнате (--palette-graphite-950)
  * Поддерживает синхронный Zoom/Pan между всеми слотами и выбор снимка на каждый экран.
  */
 
 import React, { useEffect, useMemo, useState } from "react";
 import { DenteSelect } from "../../ui/DenteSelect.js";
 import { ClinicalImageViewer } from "../ClinicalImageViewer.js";
+import { DARKROOM_TOKEN_SCOPE } from "../darkroomTokens.js";
 import { useImagingPreviewBlob } from "../useImagingPreviewBlob.js";
 import { RvgSensorVectorVisualizer } from "../viewport/RvgSensorVectorVisualizer.js";
 import { imagingStudyHasFile } from "../types.js";
@@ -123,15 +124,16 @@ const DarkroomPane: React.FC<DarkroomPaneProps> = ({
 
 	return (
 		<div
-			className={`relative flex flex-col min-h-[260px] h-full rounded-xl overflow-hidden bg-[#090d0c] border ${
-				isPrimarySlot ? "border-[var(--palette-teal-500)]" : "border-[#1f2926]"
+			className={`relative flex flex-col min-h-[260px] h-full rounded-xl overflow-hidden bg-[var(--palette-graphite-950)] border ${
+				isPrimarySlot ? "border-[var(--palette-teal-500)]" : "border-[var(--line)]"
 			}`}
 			data-radiology-darkroom="true"
+			style={{ ...DARKROOM_TOKEN_SCOPE, colorScheme: "dark" }}
 			data-testid={`darkroom-pane-${slotIndex}`}
 			onWheel={handleWheel}
 		>
-			<div className="flex items-center justify-between gap-2 px-2.5 py-1.5 bg-[#090d0c] border-b border-white/10 text-[#f1f5f9] shrink-0">
-				<span className="text-xs font-semibold text-[#94a3b8] shrink-0">
+			<div className="flex items-center justify-between gap-2 px-2.5 py-1.5 bg-[var(--palette-graphite-950)] border-b border-[var(--line)] text-[var(--palette-graphite-100)] shrink-0">
+				<span className="text-xs font-semibold text-[var(--palette-graphite-300)] shrink-0">
 					Слот {slotIndex + 1} · {Math.round(activeZoom * 100)}%
 				</span>
 				{allStudies.length > 0 ? (
@@ -149,11 +151,11 @@ const DarkroomPane: React.FC<DarkroomPaneProps> = ({
 						})}
 					/>
 				) : (
-					<span className="text-xs text-[#94a3b8]">{studyLabel}</span>
+					<span className="text-xs text-[var(--palette-graphite-300)]">{studyLabel}</span>
 				)}
 			</div>
 
-			<div className="flex-1 min-h-0 flex flex-col bg-[#090d0c]">
+			<div className="flex-1 min-h-0 flex flex-col bg-[var(--palette-graphite-950)]">
 				{effectivePreviewUrl && !previewLoadError && study ? (
 					<ClinicalImageViewer
 						imageUrl={effectivePreviewUrl}
@@ -223,13 +225,14 @@ export const ImagingDarkroomComparisonGrid: React.FC<ImagingDarkroomComparisonGr
 
 	const gridClass =
 		layoutMode === "2x2"
-			? "grid grid-cols-1 md:grid-cols-2 grid-rows-2 gap-2.5 flex-1 min-h-[520px] p-2.5 bg-[#090d0c]"
-			: "grid grid-cols-1 md:grid-cols-2 gap-2.5 flex-1 min-h-[460px] p-2.5 bg-[#090d0c]";
+			? "grid grid-cols-1 md:grid-cols-2 grid-rows-2 gap-2.5 flex-1 min-h-[520px] p-2.5 bg-[var(--palette-graphite-950)]"
+			: "grid grid-cols-1 md:grid-cols-2 gap-2.5 flex-1 min-h-[460px] p-2.5 bg-[var(--palette-graphite-950)]";
 
 	return (
 		<div
 			className={gridClass}
 			data-radiology-darkroom="true"
+			style={{ ...DARKROOM_TOKEN_SCOPE, colorScheme: "dark" }}
 			data-testid={`darkroom-grid-${layoutMode}`}
 		>
 			{Array.from({ length: slotCount }, (_, slotIndex) => {

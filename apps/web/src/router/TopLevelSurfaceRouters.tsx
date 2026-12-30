@@ -13,6 +13,7 @@ import {
 	type PublicPortalRoute,
 } from "../lib/publicPortalRoute.js";
 import { lazyWithRetry } from "../lib/lazyWithRetry.js";
+import { DARKROOM_TOKEN_SCOPE } from "../components/imaging/darkroomTokens.js";
 import { navigateClinicHash } from "./hashRouteBus.js";
 import type { parseCbctStudioRoute, parseCephStudioRoute } from "../utils/runtimeRouter.js";
 
@@ -52,10 +53,16 @@ const SurfaceFallback: React.FC<{ readonly label: string; readonly darkroom?: bo
 	<div
 		className={`min-h-screen flex items-center justify-center text-sm font-medium ${
 			darkroom
-				? "bg-[#090d11] text-[#f1f5f9]"
+				? "bg-[var(--palette-graphite-950)] text-[var(--palette-graphite-100)]"
 				: "bg-[var(--paper,#ffffff)] text-[var(--ink,#0f1e1b)]"
 		}`}
-		{...(darkroom ? { "data-radiology-darkroom": "true", "data-theme": "dark" } : {})}
+		{...(darkroom
+			? {
+					"data-radiology-darkroom": "true",
+					"data-theme": "dark",
+					style: { ...DARKROOM_TOKEN_SCOPE, colorScheme: "dark" },
+				}
+			: {})}
 	>
 		{label}
 	</div>

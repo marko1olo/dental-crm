@@ -10,6 +10,7 @@ import type { RadiologyFeedbackCalibrationResponse } from "@dental/shared";
 import { showToast } from "../GlobalToast";
 import { submitRadiologyAiFeedback } from "../copilot/client/v2v5AiBrainApi";
 import { DenteBadge, DenteButton, DenteSelect } from "../ui/index.js";
+import { DARKROOM_TOKEN_SCOPE } from "./darkroomTokens.js";
 
 export const VISION_GOST_DISCLAIMER_RU =
 	"Вспомогательная визуальная навигация, не является диагнозом";
@@ -175,9 +176,11 @@ export const VisionOverlayLayer: React.FC<VisionOverlayLayerProps> = ({
 			<div
 				className="pointer-events-auto absolute bottom-2 left-2 right-2 flex flex-wrap items-center justify-between gap-2"
 				data-testid="vision-gost-banner"
+				data-radiology-darkroom="true"
+				style={{ ...DARKROOM_TOKEN_SCOPE, colorScheme: "dark" }}
 			>
-				<div className="px-2.5 py-1 rounded-lg bg-[#090d0c]/90 text-[11px] text-[#f1f5f9] flex items-center gap-1.5 shadow-sm">
-					<Sparkles className="w-3.5 h-3.5 text-[#5eead4] shrink-0" aria-hidden="true" />
+				<div className="px-2.5 py-1 rounded-lg bg-[var(--palette-graphite-950)]/90 text-[11px] text-[var(--palette-graphite-100)] flex items-center gap-1.5 shadow-sm">
+					<Sparkles className="w-3.5 h-3.5 text-[var(--palette-teal-300)] shrink-0" aria-hidden="true" />
 					<span>{VISION_GOST_DISCLAIMER_RU}</span>
 				</div>
 
@@ -241,7 +244,7 @@ export const VisionOverlayLayer: React.FC<VisionOverlayLayerProps> = ({
 						}}
 						className="pointer-events-auto absolute rounded-md bg-transparent cursor-pointer transition-colors hover:bg-[rgba(45,212,191,0.12)] focus:outline-none focus:ring-2 focus:ring-[var(--palette-teal-500)]"
 					>
-						<span className="absolute -top-6 left-0 px-1.5 py-0.5 rounded bg-[#090d0c]/92 text-[11px] font-medium text-[#f1f5f9] whitespace-nowrap shadow-sm">
+						<span className="absolute -top-6 left-0 px-1.5 py-0.5 rounded bg-[var(--palette-graphite-950)]/92 text-[11px] font-medium text-[var(--palette-graphite-100)] whitespace-nowrap shadow-sm">
 							{effectiveTooth ? `Зуб ${effectiveTooth}` : zone.label}
 						</span>
 					</div>
@@ -251,12 +254,14 @@ export const VisionOverlayLayer: React.FC<VisionOverlayLayerProps> = ({
 			{/* Карточка обратной связи врача по выбранной области */}
 			{selectedEntry && mode === "clinician" && (
 				<div
-					className="pointer-events-auto absolute top-11 right-2 w-[300px] max-w-[calc(100%-16px)] max-md:top-auto max-md:bottom-11 max-md:left-2 max-md:right-2 max-md:w-auto rounded-xl border border-[#26332f] bg-[#101816]/95 text-[#f1f5f9] shadow-xl p-3 space-y-2.5 text-xs"
+					className="pointer-events-auto absolute top-11 right-2 w-[300px] max-w-[calc(100%-16px)] max-md:top-auto max-md:bottom-11 max-md:left-2 max-md:right-2 max-md:w-auto rounded-xl border border-[var(--line)] bg-[var(--palette-graphite-900)]/95 text-[var(--palette-graphite-100)] shadow-xl p-3 space-y-2.5 text-xs"
 					data-testid="vision-zone-feedback-card"
+					data-radiology-darkroom="true"
+					style={{ ...DARKROOM_TOKEN_SCOPE, colorScheme: "dark" }}
 				>
 					<div className="flex items-start justify-between gap-2">
 						<div className="min-w-0">
-							<div className="font-semibold text-[#f1f5f9] flex items-center gap-1.5">
+							<div className="font-semibold text-[var(--palette-graphite-100)] flex items-center gap-1.5">
 								<span>
 									{reassignedTeeth[selectedEntry.key] ?? selectedEntry.zone.toothCode
 										? `Область внимания · Зуб ${reassignedTeeth[selectedEntry.key] ?? selectedEntry.zone.toothCode}`
@@ -266,7 +271,7 @@ export const VisionOverlayLayer: React.FC<VisionOverlayLayerProps> = ({
 									<DenteBadge tone="success">Подтверждено</DenteBadge>
 								)}
 							</div>
-							<div className="text-[11px] text-[#9eb3ad] mt-0.5">
+							<div className="text-[11px] text-[var(--palette-graphite-300)] mt-0.5">
 								{selectedEntry.zone.label}
 								{selectedEntry.conf < 0.55 ? " · требует уточнения" : ""}
 							</div>

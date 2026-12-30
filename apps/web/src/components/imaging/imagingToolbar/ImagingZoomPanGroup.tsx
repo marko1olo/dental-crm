@@ -1,6 +1,7 @@
 import React from "react";
 import { Hand, ZoomIn, ZoomOut } from "lucide-react";
 import { DenteButton } from "../../ui/DenteButton.js";
+import { DARKROOM_TOKEN_SCOPE } from "../darkroomTokens.js";
 import type { ImagingViewerState } from "../types.js";
 
 export interface ImagingZoomPanGroupProps {
@@ -22,11 +23,17 @@ export const ImagingZoomPanGroup: React.FC<ImagingZoomPanGroupProps> = ({
 	const is100Percent = Math.abs((imagingViewerState.zoom || 1) - 1.0) < 0.05;
 
 	return (
-		<div className="inline-flex items-center rounded-xl border border-[#26332f] bg-[#141c19] p-0.5 shadow-2xs shrink-0 gap-0.5" role="group" aria-label="Масштаб снимка">
+		<div
+			className="inline-flex items-center rounded-xl border border-[var(--line)] bg-[var(--palette-graphite-900)] p-0.5 shadow-2xs shrink-0 gap-0.5"
+			role="group"
+			aria-label="Масштаб снимка"
+			data-radiology-darkroom="true"
+			style={{ ...DARKROOM_TOKEN_SCOPE, colorScheme: "dark" }}
+		>
 			<DenteButton
 				variant="ghost"
 				size="sm"
-				className={`${btnBase} text-[#e2e8f0] hover:bg-[#1d2824]`}
+				className={`${btnBase} text-[var(--palette-graphite-100)] hover:bg-[var(--palette-graphite-750)]`}
 				type="button"
 				title="Уменьшить"
 				aria-label="Уменьшить снимок"
@@ -36,7 +43,7 @@ export const ImagingZoomPanGroup: React.FC<ImagingZoomPanGroupProps> = ({
 			<DenteButton
 				variant="ghost"
 				size="sm"
-				className={`${btnBase} text-[#e2e8f0] hover:bg-[#1d2824]`}
+				className={`${btnBase} text-[var(--palette-graphite-100)] hover:bg-[var(--palette-graphite-750)]`}
 				type="button"
 				title="Увеличить"
 				aria-label="Увеличить снимок"
@@ -46,7 +53,7 @@ export const ImagingZoomPanGroup: React.FC<ImagingZoomPanGroupProps> = ({
 			<DenteButton
 				variant="ghost"
 				size="sm"
-				className={`${btnBase} ${is100Percent ? "bg-[#1f2d29] border border-[#314640] text-[#f8fafc] font-bold" : "text-[#94a3b8] hover:text-[#f8fafc] hover:bg-[#1d2824]"}`}
+				className={`${btnBase} ${is100Percent ? "bg-[var(--palette-graphite-750)] border border-[var(--line-strong)] text-[var(--palette-graphite-100)] font-bold" : "text-[var(--palette-graphite-300)] hover:text-[var(--palette-graphite-100)] hover:bg-[var(--palette-graphite-750)]"}`}
 				type="button"
 				title="Сбросить масштаб (100%)"
 				aria-label="Сбросить масштаб до 100%"
@@ -57,7 +64,7 @@ export const ImagingZoomPanGroup: React.FC<ImagingZoomPanGroupProps> = ({
 			<DenteButton
 				variant="ghost"
 				size="sm"
-				className={`${btnBase} ${isPanActive ? "border border-[var(--palette-teal-500)] bg-[#143d38] text-[#ccfbf1] shadow-2xs" : "text-[#e2e8f0] hover:bg-[#1d2824]"}`}
+				className={`${btnBase} ${isPanActive ? "border border-[var(--palette-teal-500)] bg-[var(--palette-teal-900)] text-[var(--palette-teal-100)] shadow-2xs" : "text-[var(--palette-graphite-100)] hover:bg-[var(--palette-graphite-750)]"}`}
 				type="button"
 				title="Панорамирование (перетаскивание снимка)"
 				aria-label="Панорамирование снимка"

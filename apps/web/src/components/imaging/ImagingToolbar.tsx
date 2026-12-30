@@ -17,6 +17,7 @@ import {
 	ZoomOut,
 } from "lucide-react";
 import { DenteButton } from "../ui/DenteButton.js";
+import { DARKROOM_TOKEN_SCOPE } from "./darkroomTokens.js";
 import type { ImagingStudy, ImagingViewerState, ViewerRulerMeasurement } from "./types.js";
 import { ImagingOrientationGroup } from "./imagingToolbar/ImagingOrientationGroup.js";
 import { ImagingZoomPanGroup } from "./imagingToolbar/ImagingZoomPanGroup.js";
@@ -72,13 +73,19 @@ export function ImagingToolbar(props: ImagingToolbarProps) {
 
 	const previewSrc = effectivePreviewUrl || selectedImagingStudy?.previewUrl;
 	const { isCorrectionOpen = false } = props;
-	const railBtnCls = "rounded-lg justify-center text-[#e2e8f0] hover:bg-[#1d2824]";
-	const activeRailCls = "rounded-lg justify-center border border-[var(--palette-teal-500)] bg-[#143d38] text-[#ccfbf1]";
+	const railBtnCls = "rounded-lg justify-center text-[var(--palette-graphite-100)] hover:bg-[var(--palette-graphite-750)]";
+	const activeRailCls = "rounded-lg justify-center border border-[var(--palette-teal-500)] bg-[var(--palette-teal-900)] text-[var(--palette-teal-100)]";
 
 	return (
-		<div className="imaging-darkroom-rail-wrap flex h-full shrink-0" role="toolbar" aria-label="Настройки снимка">
+		<div
+			className="imaging-darkroom-rail-wrap flex h-full shrink-0"
+			role="toolbar"
+			aria-label="Настройки снимка"
+			data-radiology-darkroom="true"
+			style={{ ...DARKROOM_TOKEN_SCOPE, colorScheme: "dark" }}
+		>
 			{/* Компактная вертикальная левая рейка Darkroom (без многоэтажной стены над снимком) */}
-			<div className="imaging-darkroom-rail w-11 shrink-0 flex flex-col items-center gap-1 py-2 px-1 bg-[#0e1412] border-r border-[#1f2926] overflow-y-auto">
+			<div className="imaging-darkroom-rail w-11 shrink-0 flex flex-col items-center gap-1 py-2 px-1 bg-[var(--palette-graphite-900)] border-r border-[var(--line)] overflow-y-auto">
 				<DenteButton
 					variant="ghost"
 					size="sm"
@@ -110,7 +117,7 @@ export function ImagingToolbar(props: ImagingToolbarProps) {
 					onClick={() => setImagingViewerState((state) => ({ ...state, flipHorizontal: !state.flipHorizontal }))}
 					leftIcon={<FlipHorizontal size={14} aria-hidden="true" />}
 				/>
-				<div className="w-6 h-px bg-[#1f2926] my-0.5 shrink-0" />
+				<div className="w-6 h-px bg-[var(--line)] my-0.5 shrink-0" />
 				<DenteButton
 					variant="ghost"
 					size="sm"
@@ -145,7 +152,7 @@ export function ImagingToolbar(props: ImagingToolbarProps) {
 					}}
 					leftIcon={<Hand size={14} aria-hidden="true" />}
 				/>
-				<div className="w-6 h-px bg-[#1f2926] my-0.5 shrink-0" />
+				<div className="w-6 h-px bg-[var(--line)] my-0.5 shrink-0" />
 				<DenteButton
 					variant="ghost"
 					size="sm"
@@ -182,7 +189,7 @@ export function ImagingToolbar(props: ImagingToolbarProps) {
 					}}
 					leftIcon={<Ruler size={14} aria-hidden="true" />}
 				/>
-				<div className="w-6 h-px bg-[#1f2926] my-0.5 shrink-0" />
+				<div className="w-6 h-px bg-[var(--line)] my-0.5 shrink-0" />
 				<DenteButton
 					variant="ghost"
 					size="sm"
@@ -197,7 +204,7 @@ export function ImagingToolbar(props: ImagingToolbarProps) {
 
 			{/* Свёрнутая по умолчанию боковая панель тонкой коррекции, пресетов и привязки */}
 			{isCorrectionOpen && (
-				<div className="w-[236px] shrink-0 bg-[#0e1412] border-r border-[#1f2926] p-2.5 flex flex-col gap-3 overflow-y-auto text-[#f1f5f9]">
+				<div className="w-[236px] shrink-0 bg-[var(--palette-graphite-900)] border-r border-[var(--line)] p-2.5 flex flex-col gap-3 overflow-y-auto text-[var(--palette-graphite-100)]">
 					<ImagingBrightnessContrastSliders imagingViewerState={imagingViewerState} setImagingViewerState={setImagingViewerState} />
 					<div className="flex flex-wrap gap-1.5">
 						<ImagingOrientationGroup imagingViewerState={imagingViewerState} setImagingViewerState={setImagingViewerState} />

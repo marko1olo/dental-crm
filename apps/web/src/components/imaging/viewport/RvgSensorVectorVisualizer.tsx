@@ -6,6 +6,7 @@
 import React from "react";
 import { UploadCloud } from "lucide-react";
 import { DenteButton } from "../../ui/DenteButton";
+import { DARKROOM_TOKEN_SCOPE } from "../darkroomTokens";
 import type { ImagingStudy } from "../types";
 
 export interface RvgSensorVectorVisualizerProps {
@@ -52,36 +53,43 @@ export function RvgSensorVectorVisualizer({
 
 	return (
 		<div
-			className="rvg-sensor-visualizer rvg-clean-previewer w-full h-full flex flex-col items-center justify-center p-4 sm:p-6 select-none bg-[#090d0c] text-[#f1f5f9]"
+			className="rvg-sensor-visualizer rvg-clean-previewer w-full h-full flex flex-col items-center justify-center p-4 sm:p-6 select-none bg-[var(--palette-graphite-950)] text-[var(--palette-graphite-100)]"
 			data-radiology-darkroom="true"
-			style={{ ...viewerStyle, minHeight: "240px", backgroundColor: "#090d0c", color: "#f1f5f9" }}
+			style={{
+				...DARKROOM_TOKEN_SCOPE,
+				...viewerStyle,
+				colorScheme: "dark",
+				minHeight: "240px",
+				backgroundColor: "var(--palette-graphite-950)",
+				color: "var(--palette-graphite-100)",
+			}}
 		>
 			<div
 				className="w-full max-w-md p-5 sm:p-6 rounded-xl border border-dashed flex flex-col items-center text-center gap-3 transition-colors shadow-xs"
-				style={{ borderColor: "#24302c", background: "#111715" }}
+				style={{ borderColor: "var(--line-strong)", background: "var(--palette-graphite-900)" }}
 			>
-				<div className="w-12 h-12 rounded-xl flex items-center justify-center bg-[rgba(45,212,191,0.14)] text-[var(--palette-teal-300)] border border-[rgba(94,234,212,0.28)] shadow-inner">
+				<div className="w-12 h-12 rounded-xl flex items-center justify-center bg-[var(--teal-soft)] text-[var(--palette-teal-300)] border border-[var(--palette-teal-500)]/30 shadow-inner">
 					<UploadCloud className="w-6 h-6" />
 				</div>
 				<div className="flex flex-col gap-1">
 					<div className="flex items-center justify-center gap-2">
-						<h3 className="text-sm font-bold text-[#f1f5f9]">{kindName}</h3>
+						<h3 className="text-sm font-bold text-[var(--palette-graphite-100)]">{kindName}</h3>
 						{toothLabel && (
-							<span className="px-2 py-0.5 rounded text-xs font-mono font-bold bg-[#14b8a6]/20 text-[#5eead4] border border-[#14b8a6]/40">
+							<span className="px-2 py-0.5 rounded text-xs font-mono font-bold bg-[var(--teal-soft)] text-[var(--palette-teal-300)] border border-[var(--palette-teal-500)]/40">
 								{toothLabel}
 							</span>
 						)}
 					</div>
-					<p className="text-xs text-[#94a3b8]">
+					<p className="text-xs text-[var(--palette-graphite-300)]">
 						{hasFile ? "Исследование готово к разбору" : "Файл визиографа или DICOM ещё не прикреплён к карточке"}
 					</p>
 				</div>
 
 				{hasAcquisitionMetadata && (
-					<div className="flex flex-wrap items-center justify-center gap-2 pt-1 text-[11px] font-mono text-[#94a3b8]">
-						{resolution && <span className="px-2 py-0.5 rounded bg-[#090d0c] border border-[#24302c]">{resolution}</span>}
-						{exposure && <span className="px-2 py-0.5 rounded bg-[#090d0c] border border-[#24302c]">{exposure}</span>}
-						{dose && <span className="px-2 py-0.5 rounded bg-[#090d0c] border border-[#24302c]" title="Дозовая нагрузка">{dose}</span>}
+					<div className="flex flex-wrap items-center justify-center gap-2 pt-1 text-[11px] font-mono text-[var(--palette-graphite-300)]">
+						{resolution && <span className="px-2 py-0.5 rounded bg-[var(--palette-graphite-950)] border border-[var(--line-strong)]">{resolution}</span>}
+						{exposure && <span className="px-2 py-0.5 rounded bg-[var(--palette-graphite-950)] border border-[var(--line-strong)]">{exposure}</span>}
+						{dose && <span className="px-2 py-0.5 rounded bg-[var(--palette-graphite-950)] border border-[var(--line-strong)]" title="Дозовая нагрузка">{dose}</span>}
 					</div>
 				)}
 

@@ -12,6 +12,7 @@ import { CbctStudyActiveCard } from "./viewport/CbctStudyActiveCard";
 import type { ImagingViewportProps } from "./viewport/types";
 import type { ImagingViewerState } from "./types";
 import { emitClinicEvent } from "../../lib/clinicEventBus";
+import { DARKROOM_TOKEN_SCOPE } from "./darkroomTokens";
 
 export { RvgSensorVectorVisualizer };
 export type { RvgSensorVectorVisualizerProps } from "./viewport/RvgSensorVectorVisualizer";
@@ -61,9 +62,14 @@ export function ImagingViewport({
 
 	return (
 		<div
-			className="imaging-viewer-stage min-h-[340px] max-h-[calc(100vh-330px)] flex-1 w-full flex flex-col bg-[#090d0c] text-[#f1f5f9] rounded-xl border border-[#1f2926] overflow-hidden"
+			className="imaging-viewer-stage min-h-[340px] max-h-[calc(100vh-330px)] flex-1 w-full flex flex-col bg-[var(--palette-graphite-950)] text-[var(--palette-graphite-100)] rounded-xl border border-[var(--line)] overflow-hidden"
 			data-radiology-darkroom="true"
-			style={{ position: "relative", backgroundColor: "#090d0c" }}
+			style={{
+				...DARKROOM_TOKEN_SCOPE,
+				colorScheme: "dark",
+				position: "relative",
+				backgroundColor: "var(--palette-graphite-950)",
+			}}
 			onDragOver={(e) => { e.preventDefault(); e.stopPropagation(); }}
 			onDrop={handleDrop}
 			onWheel={handleWheel}

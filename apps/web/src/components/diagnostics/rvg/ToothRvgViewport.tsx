@@ -1,6 +1,7 @@
 import React from "react";
 import { showToast } from "../../GlobalToast";
 import { DenteFileDropzone } from "../../ui";
+import { DARKROOM_TOKEN_SCOPE } from "../../imaging/darkroomTokens";
 
 interface ToothRvgViewportProps {
 	toothNumber: number;
@@ -45,7 +46,13 @@ export const ToothRvgViewport: React.FC<ToothRvgViewportProps> = ({
 
 	return (
 		<div
-			className="dente-rvg-viewport-frame bg-[#090d11] flex items-center justify-center relative"
+			className="dente-rvg-viewport-frame bg-[var(--palette-graphite-950)] flex items-center justify-center relative"
+			data-radiology-darkroom="true"
+			style={{
+				...DARKROOM_TOKEN_SCOPE,
+				colorScheme: "dark",
+				backgroundColor: "var(--palette-graphite-950)",
+			}}
 			onDragOver={(e) => {
 				e.preventDefault();
 				e.stopPropagation();

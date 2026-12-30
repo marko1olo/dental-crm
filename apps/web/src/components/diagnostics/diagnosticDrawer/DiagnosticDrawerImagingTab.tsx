@@ -11,6 +11,7 @@ import { useVisitStore } from "../../../store/visitStore";
 import { DiagnosticImagingMetricsGrid } from "./DiagnosticImagingMetricsGrid";
 import { DiagnosticImagingSensorsList } from "./DiagnosticImagingSensorsList";
 import { ResponsiveModalSurface } from "../../ui";
+import { DARKROOM_TOKEN_SCOPE } from "../../imaging/darkroomTokens";
 
 export interface DiagnosticDrawerImagingTabProps {
 	readonly onOverlayActiveChange?: ((active: boolean) => void) | undefined;
@@ -80,7 +81,11 @@ export const DiagnosticDrawerImagingTab: React.FC<DiagnosticDrawerImagingTabProp
 				size="xl"
 				testId="modal-visiograph-study-viewer"
 			>
-				<div className="w-full h-[620px] max-h-[75vh] rounded-xl overflow-hidden bg-[#090d11]">
+				<div
+					className="w-full h-[620px] max-h-[75vh] rounded-xl overflow-hidden bg-[var(--palette-graphite-950)]"
+					data-radiology-darkroom="true"
+					style={{ ...DARKROOM_TOKEN_SCOPE, colorScheme: "dark" }}
+				>
 					<SensorStudyViewer
 						patientName={patientName ?? ""}
 						toothFdiCode={activeTooth}
