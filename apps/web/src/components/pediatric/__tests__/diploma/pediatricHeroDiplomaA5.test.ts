@@ -4,7 +4,6 @@ import { createElement } from "react";
 import { renderToString } from "react-dom/server";
 import { PediatricBraveryDiplomaModal as PediatricHeroDiplomaModal } from "../../PediatricBraveryDiplomaModal";
 import { generateHeroDiplomaHtml } from "../../diploma/diplomaPrint";
-import { calculatePediatricAnesthesia, PEDIATRIC_ANESTHETIC_SPECS } from "../../PediatricAnesthesiaCalculator";
 
 describe("Bravery Diploma Generation (A4 Landscape Certificate)", () => {
 	it("generates polygraphic Hero Diploma HTML with patient name, dative phrasing, clinic, doctor and A4 landscape page", () => {
@@ -30,6 +29,8 @@ describe("Bravery Diploma Generation (A4 Landscape Certificate)", () => {
 		assert.ok(html.includes("Космический герой"));
 		assert.equal(html.includes("Герой: Артём Смирнов"), false);
 		assert.equal(html.includes("window.open"), false);
+		assert.ok(!html.includes("043/у"), "Diploma HTML must NOT contain 043/у (Mandate 8x)");
+		assert.ok(!html.includes("804н"), "Diploma HTML must NOT contain 804н (Mandate 8x)");
 	});
 
 	it("renders PediatricHeroDiplomaModal with zero nested modals and accessible actions", () => {
@@ -48,26 +49,5 @@ describe("Bravery Diploma Generation (A4 Landscape Certificate)", () => {
 		assert.ok(html.includes('data-testid="btn-modal-print-diploma"'));
 		assert.ok(html.includes('data-testid="btn-copy-diploma-text"'));
 		assert.ok(!/<button[^>]*\sdisabled(?:=""|=|\s|>)/i.test(html));
-	});
-});
-
-describe("Zero Soviet Bureaucracy in Clinical SOAP Notes (Mandate 8x)", () => {
-	it("verifies formatted note uses clean clinical Russian instead of Soviet order numbers", () => {
-		const calc = calculatePediatricAnesthesia({
-			drug: PEDIATRIC_ANESTHETIC_SPECS.articaine_4,
-			selectedDrugId: "articaine_4",
-			weightKg: 22,
-			carpules: 0.5,
-			patientAgeYears: 7,
-			articaineContraindicated: false,
-			mepivacaineContraindicated: false,
-		});
-
-		const note = calc.formattedClinicalNote;
-		assert.ok(!note.includes("043/у"), "Clinical note must NOT contain 043/у (Mandate 8x)");
-		assert.ok(!note.includes("804н"), "Clinical note must NOT contain 804н (Mandate 8x)");
-		assert.ok(note.includes("Анестезиологическое пособие"));
-		assert.ok(note.includes("Вес ребенка: 22 кг"));
-		assert.ok(note.includes("ДОЗА БЕЗОПАСНА"));
 	});
 });

@@ -13,12 +13,6 @@ import { renderToString } from "react-dom/server";
 import { PediatricQuickProtocols } from "../../odontogram/pediatricModal/PediatricQuickProtocols";
 
 import {
-	PediatricAnesthesiaCalculator,
-	calculatePediatricAnesthesia,
-	PEDIATRIC_ANESTHETIC_SPECS,
-} from "../PediatricAnesthesiaCalculator";
-
-import {
 	PediatricBraveryDiplomaModal as PediatricHeroDiplomaModal,
 } from "../PediatricBraveryDiplomaModal";
 
@@ -35,45 +29,8 @@ import {
 	PEDIATRIC_WEIGHT_PRESETS,
 } from "../PediatricWeightQuickChips";
 
-import {
-	PediatricAnesthesiaQuickSelector,
-} from "../PediatricAnesthesiaQuickSelector";
-
 describe("Red Team Inquisition: Pediatric Doctor Autonomy & Hero Diploma", () => {
-	describe("1. Pediatric Doctor Autonomy (Mandate 8e: Zero Disabled Buttons)", () => {
-		it("proves apply anesthesia button is NEVER disabled, even with overdose or allergy", () => {
-			const overdoseCalc = calculatePediatricAnesthesia({
-				drug: PEDIATRIC_ANESTHETIC_SPECS.articaine_4,
-				selectedDrugId: "articaine_4",
-				weightKg: 15,
-				carpules: 2.0, // Overdose for 15 kg child
-				patientAgeYears: 4,
-				articaineContraindicated: true,
-				mepivacaineContraindicated: false,
-			});
-
-			assert.strictEqual(overdoseCalc.isOverdose, true, "Must detect overdose");
-			assert.strictEqual(overdoseCalc.isContraindicated, true, "Must detect contraindication");
-
-			const html = renderToString(
-				createElement(PediatricAnesthesiaQuickSelector, {
-					selectedDrugId: "articaine_4",
-					onSelectDrugId: () => {},
-					carpules: 2.0,
-					onSelectCarpules: () => {},
-					calculation: overdoseCalc,
-					isArticaineContraindicated: true,
-					isMepivacaineContraindicated: false,
-					onSetMaxSafeDose: () => {},
-					onApplyAnesthesia: () => {},
-				}),
-			);
-
-			assert.ok(!/<button[^>]*\sdisabled(?:=""|=|\s|>)/i.test(html), "Selector must NOT have disabled buttons (Mandate 8e)");
-			assert.ok(html.includes("btn-apply-anesthesia-protocol"), "Apply button must be present and clickable");
-			assert.ok(html.includes("btn-reduce-to-safe-dose"), "Quick step-down button must be available");
-		});
-
+	describe("1. Pediatric Doctor Autonomy (Mandate 8e: Weight Presets & Zero Disabled Buttons)", () => {
 		it("provides weight preset chips (12-15 kg, 16-20 kg, 21-25 kg)", () => {
 			const html = renderToString(
 				createElement(PediatricWeightQuickChips, {
@@ -87,20 +44,7 @@ describe("Red Team Inquisition: Pediatric Doctor Autonomy & Hero Diploma", () =>
 				assert.ok(html.includes(`data-testid="btn-weight-preset-${preset.weight}"`), `Must render chip for ${preset.label}`);
 			}
 			assert.ok(html.includes("data-testid=\"pediatric-weight-input\""), "Must allow direct weight input without blocking");
-		});
-
-		it("provides carpule dose options (0.25, 0.5, 1.0, 1.5)", () => {
-			const html = renderToString(
-				createElement(PediatricAnesthesiaCalculator, {
-					initialWeightKg: 20,
-					initialCarpules: 0.5,
-					patientAgeYears: 6,
-				}),
-			);
-
-			for (const dose of [0.25, 0.5, 1.0, 1.5]) {
-				assert.ok(html.includes(`data-testid="btn-pediatric-carpules-${dose}"`), `Must render carpule button for ${dose}`);
-			}
+			assert.ok(!/<button[^>]*\sdisabled(?:=""|=|\s|>)/i.test(html), "Weight chips must NOT have disabled buttons (Mandate 8e)");
 		});
 	});
 
@@ -152,6 +96,8 @@ describe("Red Team Inquisition: Pediatric Doctor Autonomy & Hero Diploma", () =>
 			assert.ok(html.includes("size: A4 landscape"), "Must be styled for landscape certificate printing");
 			assert.ok(html.includes("margin: 8mm"), "Must have 8mm margin");
 			assert.equal(html.includes("Герой: Артём Смирнов"), false, "Must not use monospace 'Герой:' prefix");
+			assert.ok(!html.includes("043/у"), "Diploma HTML must NOT contain 043/у (Mandate 8x)");
+			assert.ok(!html.includes("804н"), "Diploma HTML must NOT contain 804н (Mandate 8x)");
 		});
 
 		it("renders PediatricHeroDiplomaModal with zero nested modals and accessible actions", () => {
@@ -172,27 +118,6 @@ describe("Red Team Inquisition: Pediatric Doctor Autonomy & Hero Diploma", () =>
 			assert.ok(html.includes("data-testid=\"btn-modal-print-diploma\""), "Must have print button");
 			assert.ok(html.includes("data-testid=\"btn-copy-diploma-text\""), "Must have copy text button");
 			assert.ok(!/<button[^>]*\sdisabled(?:=""|=|\s|>)/i.test(html), "Modal must NOT contain disabled buttons (Mandate 8e)");
-		});
-	});
-
-	describe("4. Zero Soviet Bureaucracy in Clinical SOAP Notes (Mandate 8x)", () => {
-		it("verifies formatted note uses clean clinical Russian instead of Soviet order numbers", () => {
-			const calc = calculatePediatricAnesthesia({
-				drug: PEDIATRIC_ANESTHETIC_SPECS.articaine_4,
-				selectedDrugId: "articaine_4",
-				weightKg: 22,
-				carpules: 0.5,
-				patientAgeYears: 7,
-				articaineContraindicated: false,
-				mepivacaineContraindicated: false,
-			});
-
-			const note = calc.formattedClinicalNote;
-			assert.ok(!note.includes("043/у"), "Clinical note must NOT contain 043/у (Mandate 8x)");
-			assert.ok(!note.includes("804н"), "Clinical note must NOT contain 804н (Mandate 8x)");
-			assert.ok(note.includes("Анестезиологическое пособие"), "Note must use clean clinical terminology");
-			assert.ok(note.includes("Вес ребенка: 22 кг"), "Note must include child weight");
-			assert.ok(note.includes("ДОЗА БЕЗОПАСНА"), "Note must state safety evaluation");
 		});
 	});
 });

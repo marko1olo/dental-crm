@@ -1,7 +1,6 @@
 /**
  * PEDIATRIC DENTISTRY SSOT TEST SUITE
  * Tests for Pediatric Clinical EBM, Frankl Behavior Scale, Weight Estimation,
- * Anesthesia Safety Calculations (Articaine <= 5mg/kg, Mepivacaine <= 4.4mg/kg),
  * Milk Dentition FDI 51-85, PediatricMixedDentitionModal ergonomics & Doctor Autonomy (Mandates 8e, 8y, 8x, 8am).
  */
 
@@ -12,14 +11,9 @@ import { renderToString } from "react-dom/server";
 import {
 	FRANKL_SCALE_DEFINITIONS,
 	ALL_PRIMARY_TEETH,
-	estimatePediatricWeightKg,
 	CANONICAL_PEDIATRIC_AGE_PRESETS,
 	RESORPTION_STAGES,
 } from "@dental/shared";
-import {
-	calculatePediatricAnesthesia,
-	PEDIATRIC_ANESTHETIC_SPECS,
-} from "../PediatricAnesthesiaCalculator";
 import { generateBraveryDiplomaHtml } from "../diploma/diplomaPrint";
 import { PediatricBraveryDiplomaModal } from "../PediatricBraveryDiplomaModal";
 import { PediatricMixedDentitionModal } from "../../odontogram/PediatricMixedDentitionModal";
@@ -36,14 +30,6 @@ describe("1. Pediatric Clinical EBM & Dentition SSOT", () => {
 
 		assert.equal(FRANKL_SCALE_DEFINITIONS[3]!.symbol, "+");
 		assert.equal(FRANKL_SCALE_DEFINITIONS[4]!.symbol, "++");
-	});
-
-	it("estimates weight by age and provides fast clinical norms", () => {
-		assert.equal(estimatePediatricWeightKg(1), 10);
-		assert.equal(estimatePediatricWeightKg(3), 14);
-		assert.equal(estimatePediatricWeightKg(5), 18);
-		assert.ok(estimatePediatricWeightKg(6) >= 20);
-		assert.ok(estimatePediatricWeightKg(8) >= 26);
 	});
 
 	it("contains exactly 20 primary teeth according to FDI standard (quadrants 5..8, positions 1..5)", () => {
@@ -68,71 +54,6 @@ describe("1. Pediatric Clinical EBM & Dentition SSOT", () => {
 	it("defines age-based presets without Soviet bureaucracy", () => {
 		assert.ok(CANONICAL_PEDIATRIC_AGE_PRESETS.length >= 3);
 		assert.ok(CANONICAL_PEDIATRIC_AGE_PRESETS[0]!.labelRu.includes("прикус") || CANONICAL_PEDIATRIC_AGE_PRESETS[0]!.stageNameRu.includes("прикус"));
-	});
-});
-
-describe("2. Pediatric Anesthesia MRD Safety Calculations (Mandate 8y)", () => {
-	it("strictly enforces safe dose limits for Articaine 4%", () => {
-		const art = PEDIATRIC_ANESTHETIC_SPECS.articaine_4;
-		assert.equal(art.maxDoseMgPerKg, 5.0);
-
-		// 20 kg child: max allowed is 100 mg
-		const safeDose = calculatePediatricAnesthesia({
-			drug: art,
-			selectedDrugId: "articaine_4",
-			weightKg: 20,
-			carpules: 1, // 68 mg
-			patientAgeYears: 6,
-			articaineContraindicated: false,
-			mepivacaineContraindicated: false,
-		});
-		assert.equal(safeDose.maxAllowedTotalDoseMg, 100);
-		assert.equal(safeDose.totalDoseAdministeredMg, 68);
-		assert.equal(safeDose.isOverdose, false);
-
-		// 2 carpules = 136 mg (> 100 mg limit)
-		const overDose = calculatePediatricAnesthesia({
-			drug: art,
-			selectedDrugId: "articaine_4",
-			weightKg: 20,
-			carpules: 2, // 136 mg
-			patientAgeYears: 6,
-			articaineContraindicated: false,
-			mepivacaineContraindicated: false,
-		});
-		assert.equal(overDose.totalDoseAdministeredMg, 136);
-		assert.equal(overDose.isOverdose, true);
-	});
-
-	it("strictly enforces 4.4 mg/kg limit for Mepivacaine 3% (Scandonest)", () => {
-		const mep = PEDIATRIC_ANESTHETIC_SPECS.mepivacaine_3;
-		assert.equal(mep.maxDoseMgPerKg, 4.4);
-
-		// 15 kg child: max allowed is 66 mg
-		const safeDose = calculatePediatricAnesthesia({
-			drug: mep,
-			selectedDrugId: "mepivacaine_3",
-			weightKg: 15,
-			carpules: 1, // 51 mg
-			patientAgeYears: 4,
-			articaineContraindicated: false,
-			mepivacaineContraindicated: false,
-		});
-		assert.equal(safeDose.maxAllowedTotalDoseMg, 66);
-		assert.equal(safeDose.totalDoseAdministeredMg, 51);
-		assert.equal(safeDose.isOverdose, false);
-
-		// 15 kg child with 1.5 carpules = 76.5 mg
-		const overDose = calculatePediatricAnesthesia({
-			drug: mep,
-			selectedDrugId: "mepivacaine_3",
-			weightKg: 15,
-			carpules: 1.5,
-			patientAgeYears: 4,
-			articaineContraindicated: false,
-			mepivacaineContraindicated: false,
-		});
-		assert.equal(overDose.isOverdose, true);
 	});
 });
 

@@ -33,7 +33,7 @@ export function AuditTrailMetricsGrid({ metrics }: AuditTrailMetricsGridProps): 
 			</div>
 
 			<div className="audit-metric-card min-w-0">
-				<div className="audit-metric-icon-box shrink-0" style={{ color: 'var(--ok-fg, #059669)' }}>
+				<div className="audit-metric-icon-box shrink-0" style={{ color: 'var(--ok-fg)' }}>
 					<FileSpreadsheet className="w-4 h-4 sm:w-5 sm:h-5" />
 				</div>
 				<div className="min-w-0">

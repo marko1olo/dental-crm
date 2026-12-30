@@ -24,7 +24,7 @@ export const WarehouseInventoryKpisGrid: React.FC<WarehouseInventoryKpisGridProp
 				</div>
 				<div className="warehouse-kpi-sub">
 					{totals.surplusItemsCount > 0 && (
-						<span style={{ color: "var(--ok-fg, #059669)", fontWeight: 600 }}>
+						<span style={{ color: "var(--ok-fg)", fontWeight: 600 }}>
 							+{totals.surplusItemsCount} излишков
 						</span>
 					)}
@@ -79,7 +79,7 @@ export const WarehouseInventoryKpisGrid: React.FC<WarehouseInventoryKpisGridProp
 				<div
 					className="warehouse-kpi-value"
 					style={{
-						color: totals.expiredItemsCount > 0 ? "var(--bad-fg, #dc2626)" : "var(--ok-fg, #059669)",
+						color: totals.expiredItemsCount > 0 ? "var(--bad-fg, #dc2626)" : "var(--ok-fg)",
 						display: "flex",
 						alignItems: "center",
 						gap: 6,

@@ -21,18 +21,24 @@ import { resolveClinicRoute, resolvedClinicRouteToAppView } from "../../../route
 import { resolveSettingsRouteFromHash } from "../../../utils/routeUtils";
 import {
 	AnnotatedScreenIllustration,
+	CLINICAL_GUIDES,
+	GUIDE_CATEGORIES,
 	ILLUSTRATED_KB_ARTICLES,
 	KNOWLEDGE_ILLUSTRATION_IDS,
 	KNOWLEDGE_ROLE_FILTERS,
 	KnowledgeIllustration,
 	IllustratedKnowledgeArticleView,
 	buildKnowledgeScreenUrl,
+	getGuideById,
+	getGuidesByCategory,
 	getKnowledgeArticleById,
 	resolveKnowledgeArticleForView,
 	resolveKnowledgeArticleId,
+	searchClinicalGuides,
 	searchKnowledgeArticles,
 	type KnowledgeScreenAssetId,
 } from "../index";
+import { workspaceTopbarLabels } from "../../../workspaceUiLabels";
 import { KnowledgeBaseHubModal } from "../../knowledge/KnowledgeBaseHubModal";
 import { HelpDrawer } from "../../common/HelpDrawer";
 import {
@@ -688,5 +694,87 @@ describe("Wave 08T (W81) — 4-Layer Onboarding 2.0, Role Tracks, Autoclave Rout
 			assert.ok(startTourTag.length > 0);
 			assert.equal(hasDisabledAttrOnTag(startTourTag), false);
 		}
+	});
+});
+
+describe("Legacy clinicalHelpCatalog.ts Registry, Synonyms, Closed Modal & Topbar Label (ported from knowledgeBaseHub.test.ts)", () => {
+	it("1. Registers all 12 core clinical guides across 5 non-orphan categories with complete metadata", () => {
+		assert.equal(CLINICAL_GUIDES.length, 12);
+		const expectedIds: ReadonlyArray<Parameters<typeof getGuideById>[0]> = [
+			"schedule", "odontogram", "medical_record", "cashier",
+			"imaging", "treatment_plans", "dental_lab", "inventory",
+			"sanpin", "leads", "lan_mesh", "analytics",
+		];
+		for (const expectedId of expectedIds) {
+			const guide = getGuideById(expectedId);
+			assert.ok(guide, `Guide '${expectedId}' must be present in registry`);
+			assert.ok(guide.title.length > 5 && guide.shortTitle.length > 2 && guide.badge.length > 2);
+			assert.ok(guide.description.length > 10 && Array.isArray(guide.keywords) && guide.keywords.length >= 3);
+		}
+
+		assert.equal(GUIDE_CATEGORIES.length, 5);
+		const categoryIds = GUIDE_CATEGORIES.map((c) => c.id);
+		assert.deepEqual(categoryIds, ["clinical", "finance", "diagnostics", "lab_warehouse", "infrastructure"]);
+		for (const catId of categoryIds) {
+			assert.ok(getGuidesByCategory(catId).length >= 1, `Category '${catId}' must not be orphan`);
+		}
+	});
+
+	it("2. searchClinicalGuides handles Russian synonyms, ё/е normalization, and inflections without legacy jargon", () => {
+		assert.equal(searchClinicalGuides("").length, 12);
+		const cases: ReadonlyArray<readonly [string, Parameters<typeof getGuideById>[0]]> = [
+			["одонтограмма", "odontogram"],
+			["томография", "imaging"],
+			["КЛКТ", "imaging"],
+			["снимок", "imaging"],
+			["сплит", "cashier"],
+			["VITA", "dental_lab"],
+			["остатки", "inventory"],
+			["техкарта", "inventory"],
+			["mesh", "lan_mesh"],
+			["счёт", "cashier"],
+			["счет", "cashier"],
+			["оплата", "cashier"],
+			["чек", "cashier"],
+			["зубы", "odontogram"],
+			["детский", "odontogram"],
+		];
+		for (const [query, expectedId] of cases) {
+			assert.ok(
+				searchClinicalGuides(query).some((g) => g.id === expectedId),
+				`Search for '${query}' must include '${expectedId}'`,
+			);
+		}
+		assert.equal(
+			/овердрафт|крафт|азопирам|фенолфталеин/i.test(JSON.stringify(CLINICAL_GUIDES)),
+			false,
+			"CLINICAL_GUIDES must not retain banned legacy jargon removed in 30d65a6b26",
+		);
+	});
+
+	it("3. KnowledgeBaseHubModal renders empty when closed and opens schedule/cashier tabs cleanly", () => {
+		const closedHtml = renderToStaticMarkup(
+			React.createElement(KnowledgeBaseHubModal, { isOpen: false, onClose: () => {} }),
+		);
+		assert.equal(closedHtml, "");
+
+		const scheduleHtml = renderToStaticMarkup(
+			React.createElement(KnowledgeBaseHubModal, { isOpen: true, onClose: () => {}, initialTab: "schedule" }),
+		);
+		assert.ok(scheduleHtml.includes("Обучение и База знаний DENTE"));
+		assert.ok(scheduleHtml.includes("Интерактивный тренажёр"));
+		assert.ok(scheduleHtml.includes("Клавиши"));
+		assert.ok(scheduleHtml.includes("Расписание и приём пациентов"));
+
+		const cashierHtml = renderToStaticMarkup(
+			React.createElement(KnowledgeBaseHubModal, { isOpen: true, onClose: () => {}, initialTab: "cashier" }),
+		);
+		assert.ok(cashierHtml.includes("Обучение и База знаний DENTE"));
+	});
+
+	it("4. workspaceTopbarLabels provides learning button configuration", () => {
+		assert.ok(workspaceTopbarLabels.learning);
+		assert.equal(workspaceTopbarLabels.learning.label, "Обучение");
+		assert.ok(workspaceTopbarLabels.learning.title.includes("База знаний"));
 	});
 });

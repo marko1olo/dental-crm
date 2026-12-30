@@ -19,11 +19,11 @@
 .patient-safety-banner--safe .safety-btn--outline {
 	background: rgba(16, 185, 129, 0.1);
 	border: 1px solid rgba(16, 185, 129, 0.3);
-	color: var(--ok-fg, #059669);
+	color: var(--ok-fg);
 }
 .patient-safety-banner--safe .safety-btn--outline:hover {
 	background: rgba(16, 185, 129, 0.2);
-	border-color: var(--ok-fg, #059669);
+	border-color: var(--ok-fg);
 }
 [data-theme="dark"] .patient-safety-banner--safe .safety-btn--outline,
 [data-theme="night"] .patient-safety-banner--safe .safety-btn--outline,

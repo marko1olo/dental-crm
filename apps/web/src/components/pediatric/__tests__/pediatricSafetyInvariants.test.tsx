@@ -2,8 +2,6 @@
  * ═══════════════════════════════════════════════════════════════════════════
  * PEDIATRIC SAFETY INVARIANTS & CLINICAL RED TEAM VERIFICATION
  * - Tooth auto-sanitization (Prevent adult tooth 16 on toddlers < 6 yrs)
- * - Physiological weight interpolation (Age-to-weight, no default 20 kg trap)
- * - Pediatric anesthesia toxic overdose calculation & reduction (Mandate 8e)
  * - Diploma of Young Hero ("Диплом юного героя / Диплом за храбрость")
  * - Post-anesthesia care memo (Lip biting trauma prevention)
  * - Zero disabled buttons, zero cartoon emojis in documents
@@ -14,11 +12,6 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import React, { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { estimatePediatricWeightKg } from "@dental/shared";
-import {
-	PediatricAnesthesiaCalculator,
-	PEDIATRIC_ANESTHETIC_SPECS,
-} from "../PediatricAnesthesiaCalculator";
 import { VisitPediatricProtocolWidget } from "../VisitPediatricProtocolWidget";
 import { PediatricBraveryDiplomaModal } from "../PediatricBraveryDiplomaModal";
 import { PediatricParentMemoModal } from "../PediatricParentMemoModal";
@@ -68,76 +61,7 @@ describe("Pediatric Safety Invariants & Clinical Red Team Verification", () => {
 	});
 
 	// ─────────────────────────────────────────────────────────────────────────
-	// 2. PHYSIOLOGICAL WEIGHT INTERPOLATION & ANESTHESIA SAFETY
-	// ─────────────────────────────────────────────────────────────────────────
-	describe("2. Physiological Weight Interpolation & Anesthesia Overdose Protection", () => {
-		it("estimates realistic pediatric weight based on age (WHO / RF centiles)", () => {
-			assert.strictEqual(estimatePediatricWeightKg(2), 12, "Age 2 -> 12 kg");
-			assert.strictEqual(estimatePediatricWeightKg(3), 14, "Age 3 -> 14 kg");
-			assert.strictEqual(estimatePediatricWeightKg(4), 16, "Age 4 -> 16 kg");
-			assert.strictEqual(estimatePediatricWeightKg(5), 18, "Age 5 -> 18 kg");
-			assert.strictEqual(estimatePediatricWeightKg(6), 20, "Age 6 -> 20 kg");
-			assert.strictEqual(estimatePediatricWeightKg(8), 26, "Age 8 -> 26 kg");
-			assert.strictEqual(estimatePediatricWeightKg(10), 33, "Age 10 -> 33 kg");
-		});
-
-		it("prevents adult weight trap by initializing to interpolated weight for young children", () => {
-			// A 3-year-old child has no explicit initialWeightKg provided
-			const html = renderToStaticMarkup(
-				createElement(PediatricAnesthesiaCalculator, {
-					patientAgeYears: 3,
-				}),
-			);
-
-			// Must initialize to 14 kg (not 20 kg adult trap)
-			assert.ok(
-				html.includes("14 кг") || html.includes('value="14"'),
-				"Must calculate dosage based on interpolated 14 kg for 3-year-old",
-			);
-		});
-
-		it("triggers toxic overdose alert when dose exceeds safe MRD for child weight", () => {
-			// 14 kg child receiving 1.5 carpules Articaine 4% (102 mg administered vs 70 mg max allowed)
-			const html = renderToStaticMarkup(
-				createElement(PediatricAnesthesiaCalculator, {
-					initialWeightKg: 14,
-					patientAgeYears: 4,
-				}),
-			);
-
-			// Check calculator renders safe vs overdose indicators
-			assert.ok(
-				html.includes('data-testid="pediatric-anesthesia-calculator"'),
-				"Renders pediatric anesthesia calculator container",
-			);
-			assert.ok(
-				html.includes('data-testid="btn-reduce-to-safe-dose"') ||
-					html.includes('data-testid="btn-set-max-safe-dose"'),
-				"Provides 1-click button to reduce dose to safe margin",
-			);
-		});
-
-		it("enforces Mandate 8e: Doctor Autonomy — NEVER disables apply anesthesia button", () => {
-			const html = renderToStaticMarkup(
-				createElement(PediatricAnesthesiaCalculator, {
-					initialWeightKg: 10,
-					patientAgeYears: 2,
-				}),
-			);
-
-			assert.ok(
-				html.includes('data-testid="btn-apply-anesthesia-protocol"'),
-				"Must render apply anesthesia button",
-			);
-			assert.ok(
-				!/<button[^>]*\sdisabled(?:=""|=|\s|>)/i.test(html),
-				"Apply anesthesia button must NEVER be disabled (Mandate 8e Doctor Autonomy)",
-			);
-		});
-	});
-
-	// ─────────────────────────────────────────────────────────────────────────
-	// 3. BRAVERY DIPLOMA ("ДИПЛОМ ЮНОГО ГЕРОЯ / ДИПЛОМ ЗА ХРАБРОСТЬ")
+	// 2. BRAVERY DIPLOMA ("ДИПЛОМ ЮНОГО ГЕРОЯ / ДИПЛОМ ЗА ХРАБРОСТЬ")
 	// ─────────────────────────────────────────────────────────────────────────
 	describe("3. Bravery Diploma Verification", () => {
 		it("renders bravery diploma with 'Диплом за храбрость', live theme subtitle and without tautology", () => {

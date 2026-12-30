@@ -367,7 +367,7 @@
 }
 
 .dnt-pill-dot--online {
-	background: var(--ok-fg, #059669);
+	background: var(--ok-fg);
 	box-shadow: 0 0 0 2px var(--ok-bg, rgba(16, 185, 129, 0.18));
 }
 

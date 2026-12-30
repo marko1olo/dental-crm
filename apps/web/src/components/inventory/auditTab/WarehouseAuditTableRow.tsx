@@ -85,7 +85,7 @@ export const WarehouseAuditTableRow: React.FC<WarehouseAuditTableRowProps> = ({
 					textAlign: "right",
 					color:
 						it.discrepancyCostKopecks > 0
-							? "var(--ok-fg, #059669)"
+							? "var(--ok-fg)"
 							: it.discrepancyCostKopecks < 0
 								? "var(--bad-fg, #dc2626)"
 								: "var(--muted)",
