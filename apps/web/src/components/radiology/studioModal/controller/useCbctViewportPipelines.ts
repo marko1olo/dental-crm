@@ -1,0 +1,208 @@
+/**
+ * useCbctViewportPipelines.ts — связка обработчиков взаимодействия и рендерера MPR/ОПТГ срезов (Layer 3).
+ * Вызывает оба хука безусловно в фиксированном порядке (React 19 Rules of Hooks).
+ */
+
+import type { CbctViewportType } from "../../cbctMprMath";
+import type { Point2D } from "../../cbctCaliperNerveMath";
+import { useCbctInteractionHandlers } from "../../mpr/useCbctInteractionHandlers";
+import { useCbctSliceRenderer } from "../../mpr/useCbctSliceRenderer";
+import type { useCbctStudioModalState } from "../useCbctStudioModalState";
+
+export interface UseCbctViewportPipelinesParams {
+	readonly isOpen: boolean;
+	readonly state: ReturnType<typeof useCbctStudioModalState>;
+	readonly handleToggleMaximize: (type: CbctViewportType) => void;
+	readonly handleSwitchJaw: (jaw: "mandible" | "maxilla") => void;
+	readonly handleAddDrawArchPoint: (pt: Point2D) => void;
+	readonly handleFinishDrawArch: () => void;
+}
+
+export function useCbctViewportPipelines({
+	isOpen,
+	state,
+	handleToggleMaximize,
+	handleSwitchJaw,
+	handleAddDrawArchPoint,
+	handleFinishDrawArch,
+}: UseCbctViewportPipelinesParams) {
+	const interactions = useCbctInteractionHandlers({
+		volume: state.volume,
+		crosshairMm: state.crosshairMm,
+		setCrosshairMm: state.setCrosshairMm,
+		obliqueAngles: state.obliqueAngles,
+		setObliqueAngles: state.setObliqueAngles,
+		activeTool: state.activeTool,
+		studioMode: state.studioMode,
+		windowWidth: state.activeWindowWidth,
+		setWindowWidth: state.setScopedWindowWidth,
+		windowLevel: state.activeWindowLevel,
+		setWindowLevel: state.setScopedWindowLevel,
+		transforms: state.transforms,
+		setTransforms: state.setTransforms,
+		rulers: state.rulers,
+		setRulers: state.setRulers,
+		activeRuler: state.activeRuler,
+		setActiveRuler: state.setActiveRuler,
+		angles: state.angles,
+		setAngles: state.setAngles,
+		activeAngle: state.activeAngle,
+		setActiveAngle: state.setActiveAngle,
+		areaMeasurements: state.areaMeasurements,
+		setAreaMeasurements: state.setAreaMeasurements,
+		activeArea: state.activeArea,
+		setActiveArea: state.setActiveArea,
+		arrowAnnotations: state.arrowAnnotations,
+		setArrowAnnotations: state.setArrowAnnotations,
+		activeArrow: state.activeArrow,
+		setActiveArrow: state.setActiveArrow,
+		setPendingArrowDraft: state.setPendingArrowDraft,
+		probeMarkers: state.probeMarkers,
+		setProbeMarkers: state.setProbeMarkers,
+		activeProbe: state.activeProbe,
+		setActiveProbe: state.setActiveProbe,
+		selectedMeasurement: state.selectedMeasurement,
+		setSelectedMeasurement: state.setSelectedMeasurement,
+		hoveredMeasurementHandle: state.hoveredMeasurementHandle,
+		setHoveredMeasurementHandle: state.setHoveredMeasurementHandle,
+		draggingMeasurementHandle: state.draggingMeasurementHandle,
+		setDraggingMeasurementHandle: state.setDraggingMeasurementHandle,
+		nervePoints: state.nervePoints,
+		setNervePoints: state.setNervePoints,
+		selectedNerveNodeIdx: state.selectedNerveNodeIdx,
+		setSelectedNerveNodeIdx: state.setSelectedNerveNodeIdx,
+		showDentalArch: state.showDentalArch,
+		archCurve: state.archCurve,
+		setArchCurve: state.setArchCurve,
+		panoramicData: state.panoramicData,
+		crossSections: state.crossSections,
+		activeCrossSection: state.activeCrossSection,
+		activeCrossSectionIdx: state.activeCrossSectionIdx,
+		setActiveCrossSectionIdx: state.setActiveCrossSectionIdx,
+		currentImplantSpec: state.currentImplantSpec,
+		implantEntryXOffsetMm: state.implantEntryXOffsetMm,
+		setImplantEntryXOffsetMm: state.setImplantEntryXOffsetMm,
+		implantEntryDepthMm: state.implantEntryDepthMm,
+		setImplantEntryDepthMm: state.setImplantEntryDepthMm,
+		implantAngulationDeg: state.implantAngulationDeg,
+		setImplantAngulationDeg: state.setImplantAngulationDeg,
+		hoveredImplantPart: state.hoveredImplantPart,
+		setHoveredImplantPart: state.setHoveredImplantPart,
+		dragImplantPart: state.dragImplantPart,
+		setDragImplantPart: state.setDragImplantPart,
+		crossSectionDragStart: state.crossSectionDragStart,
+		setCrossSectionDragStart: state.setCrossSectionDragStart,
+		handleToggleMaximize,
+		panoCanvasRef: state.panoBaseCanvasRef,
+		crossSectionCanvasRef: state.crossSectionBaseCanvasRef,
+		axialCanvasRef: state.axialBaseCanvasRef,
+		coronalCanvasRef: state.coronalBaseCanvasRef,
+		sagittalCanvasRef: state.sagittalBaseCanvasRef,
+		jawType: state.jawType,
+		onSwitchJaw: handleSwitchJaw,
+		archControlMode: state.archControlMode,
+		setIsDraggingArchCurve: state.setIsDraggingArchCurve,
+		panoTroughPreset: state.panoTroughPreset,
+		isDrawingArch: state.isDrawingArch,
+		onAddDrawArchPoint: handleAddDrawArchPoint,
+		onFinishDrawArch: handleFinishDrawArch,
+		onCommitImplantPoseSnapshot: () => state.commitHistorySnapshot(),
+	});
+
+	const ghostCorrection =
+		state.positionCriticReport?.ghostCorrection && state.activePlannedImplant
+			? {
+					buccoLingualDeg: state.positionCriticReport.ghostCorrection.suggestedBuccoLingualDeg,
+					mesioDistalDeg: state.positionCriticReport.ghostCorrection.suggestedMesioDistalDeg,
+					abutmentAngleDeg: state.positionCriticReport.ghostCorrection.suggestedAbutmentAngleDeg,
+					dzMm:
+						state.positionCriticReport.ghostCorrection.suggestedPlatformWorldMm[2] -
+						state.activePlannedImplant.platformWorldMm[2],
+				}
+			: null;
+
+	useCbctSliceRenderer({
+		isOpen,
+		volume: state.volume,
+		crosshairMm: state.crosshairMm,
+		obliqueAngles: state.obliqueAngles,
+		windowWidth: state.windowWidth,
+		windowLevel: state.windowLevel,
+		viewportWindowOverrides: state.viewportWindowOverrides,
+		invertColors: state.invertColors,
+		colorMap: state.colorMap,
+		sharpenAmount: state.sharpenAmount,
+		quality: {
+			gamma: state.gamma,
+			denoiseAmount: state.denoiseAmount,
+			metalArtifactReduction: state.metalArtifactReduction,
+		},
+		slabMode: state.slabMode,
+		slabThicknessMm: state.slabThicknessMm,
+		transforms: state.transforms,
+		maximizedViewport: state.maximizedViewport,
+		viewLayout: state.viewLayout,
+		layoutBurstCount: 0,
+		activeTool: state.activeTool,
+		studioMode: state.studioMode,
+		mobileActiveTab: state.mobileActiveTab,
+		rulers: state.rulers,
+		activeRuler: state.activeRuler,
+		angles: state.angles,
+		activeAngle: state.activeAngle,
+		areaMeasurements: state.areaMeasurements,
+		activeArea: state.activeArea,
+		arrowAnnotations: state.arrowAnnotations,
+		activeArrow: state.activeArrow,
+		probeMarkers: state.probeMarkers,
+		activeProbe: state.activeProbe,
+		selectedMeasurement: state.selectedMeasurement,
+		hoveredMeasurementHandle: state.hoveredMeasurementHandle,
+		draggingMeasurementHandle: state.draggingMeasurementHandle,
+		implant3DWorld: state.implant3DWorld,
+		implants3DWorld: state.implants3DWorld,
+		currentImplantPose: state.currentImplantPose,
+		nerveAuditResult: state.nerveAuditResult,
+		interpolatedNerve3D: state.interpolatedNerve3D,
+		nervePoints: state.nervePoints,
+		nerveTotalLengthMm: state.nerveTotalLengthMm,
+		selectedNerveNodeIdx: state.selectedNerveNodeIdx,
+		activeRotationHandle: interactions.activeRotationHandle,
+		hoveredHandle: interactions.hoveredHandle,
+		showDentalArch: state.showDentalArch,
+		showEdgeRulers: state.showEdgeRulers,
+		hoveredViewport: state.hoveredViewport,
+		archCurve: state.archCurve,
+		activeCrossSection: state.activeCrossSection,
+		currentImplantSpec: state.currentImplantSpec,
+		selectedArchAnchorIdx: null,
+		hoveredArchAnchorIdx: interactions.hoveredArchAnchorIdx,
+		isDraggingArchAnchor: interactions.isDraggingArchAnchor,
+		panoramicData: state.panoramicData,
+		crossSections: state.crossSections,
+		activeCrossSectionIdx: state.activeCrossSectionIdx,
+		currentCanal: state.currentCanal,
+		hoveredImplantPart: state.hoveredImplantPart,
+		dragImplantPart: state.dragImplantPart,
+		archControlMode: state.archControlMode,
+		prosthetic: {
+			showVirtualCrown: state.showVirtualCrown,
+			crownHeightMm: 8.5,
+			abutmentAngleDeg: state.abutmentAngleDeg,
+			mesioDistalDeg: state.implantMesioDistalDeg,
+		},
+		ghostCorrection,
+		axialBaseCanvasRef: state.axialBaseCanvasRef,
+		axialOverlayCanvasRef: state.axialOverlayCanvasRef,
+		coronalBaseCanvasRef: state.coronalBaseCanvasRef,
+		coronalOverlayCanvasRef: state.coronalOverlayCanvasRef,
+		sagittalBaseCanvasRef: state.sagittalBaseCanvasRef,
+		sagittalOverlayCanvasRef: state.sagittalOverlayCanvasRef,
+		panoBaseCanvasRef: state.panoBaseCanvasRef,
+		panoOverlayCanvasRef: state.panoOverlayCanvasRef,
+		crossSectionBaseCanvasRef: state.crossSectionBaseCanvasRef,
+		crossSectionOverlayCanvasRef: state.crossSectionOverlayCanvasRef,
+	});
+
+	return { interactions };
+}
