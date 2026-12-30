@@ -4,6 +4,9 @@
 
 import React from "react";
 import { Loader2, ScanLine, Trash2, ZoomIn } from "lucide-react";
+import { formatInClinicTz } from "@dental/shared/time/clinicTime";
+import { useEffectiveClinicTimezone } from "../../../lib/effectiveClinicTimezone";
+import { countLabel } from "../../../lib/russianPlural";
 import { DenteButton } from "../../ui/DenteButton";
 import type { XrayHistoryItem } from "./types";
 
@@ -12,6 +15,7 @@ interface Props {
 	onLoadHistoryScan: (scan: XrayHistoryItem) => void;
 	onDeleteScan: (scan: XrayHistoryItem) => void;
 	deletingScanId: string | null;
+	clinicTimezone?: string | null | undefined;
 }
 
 export const ScanHistoryRow: React.FC<Props> = ({
@@ -19,11 +23,21 @@ export const ScanHistoryRow: React.FC<Props> = ({
 	onLoadHistoryScan,
 	onDeleteScan,
 	deletingScanId,
+	clinicTimezone,
 }) => {
 	const isDeleting = deletingScanId === scan.id;
+	const resolvedTz = useEffectiveClinicTimezone(clinicTimezone);
+	const parsedCapturedAt = scan.capturedAt ? new Date(scan.capturedAt) : null;
+	const capturedDateLabel =
+		parsedCapturedAt && !Number.isNaN(parsedCapturedAt.getTime())
+			? formatInClinicTz(parsedCapturedAt, resolvedTz, "DD.MM.YYYY")
+			: "—";
+	const teethCount = scan?.aiToothStates ? Object.keys(scan.aiToothStates).length : 0;
+	const trimmedFilename = scan.originalFilename?.trim() || "";
+	const trimmedSummary = scan.aiSummary?.trim() || "";
 
 	return (
-		<div key={scan.id} data-testid={`xray-scan-history-row-${scan.id}`} style={{ display: "flex", alignItems: "stretch", gap: "6px" }}>
+		<div data-testid={`xray-scan-history-row-${scan.id}`} style={{ display: "flex", alignItems: "stretch", gap: "6px" }}>
 			<DenteButton
 				type="button"
 				variant="secondary"
@@ -42,12 +56,12 @@ export const ScanHistoryRow: React.FC<Props> = ({
 					<ScanLine size={16} style={{ color: "var(--teal-text)" }} />
 				</div>
 				<div style={{ flex: 1, minWidth: 0 }}>
-					<div className="truncate min-w-0" style={{ fontWeight: 600, fontSize: "0.85rem", color: "var(--ink)" }} title={scan.originalFilename ?? "Снимок"}>
-						{scan.originalFilename ?? "Снимок"}
+					<div className="truncate min-w-0" style={{ fontWeight: 600, fontSize: "0.85rem", color: "var(--ink)" }} title={trimmedFilename || "Снимок"}>
+						{trimmedFilename || "Снимок"}
 					</div>
-					<div className="truncate min-w-0" style={{ fontSize: "0.78rem", color: "var(--muted)", marginTop: "2px" }}>
-						{new Date(scan.capturedAt).toLocaleDateString("ru-RU")} · {scan?.aiToothStates ? Object.keys(scan.aiToothStates).length : 0} зубов
-						{scan.aiSummary && <span title={scan.aiSummary}> · {scan.aiSummary.substring(0, 60)}…</span>}
+					<div className="flex items-center min-w-0" style={{ fontSize: "0.78rem", color: "var(--muted)", marginTop: "2px" }}>
+						<span className="shrink-0">{capturedDateLabel} · {countLabel(teethCount, "зуб", "зуба", "зубов")}</span>
+						{trimmedSummary && <span className="truncate min-w-0" title={trimmedSummary}> · {trimmedSummary}</span>}
 					</div>
 				</div>
 				<ZoomIn size={14} style={{ color: "var(--muted)", flexShrink: 0 }} />
@@ -57,7 +71,7 @@ export const ScanHistoryRow: React.FC<Props> = ({
 				variant="ghost"
 				size="sm"
 				data-testid={`xray-scan-delete-${scan.id}`}
-				aria-label={`Удалить снимок ${scan.originalFilename ?? scan.id}`}
+				aria-label={trimmedFilename ? `Удалить снимок ${trimmedFilename}` : "Удалить снимок"}
 				title="Удалить из архива"
 				disabled={isDeleting}
 				onClick={(e) => { e.preventDefault(); e.stopPropagation(); onDeleteScan(scan); }}

@@ -9,6 +9,8 @@ import { DenteButton } from "../../ui/DenteButton.js";
 import type { ImagingStudy } from "../types.js";
 import { ImagingToothVisitGroup } from "./ImagingToothVisitGroup.js";
 import { downloadStudyImageAsJpg, printStudyForPatient } from "../imagingExportPrintHelper.js";
+import { useEffectiveClinicTimezone } from "../../../lib/effectiveClinicTimezone.js";
+import { useAppStore } from "../../../store/appStore.js";
 
 interface Props {
 	selectedImagingStudy?: ImagingStudy | null | undefined;
@@ -31,6 +33,10 @@ export const ImagingToolbarRightActions: React.FC<Props> = ({
 	onAttachToVisit,
 	onReset,
 }) => {
+	const clinicTimezone = useEffectiveClinicTimezone();
+	const clinicName = useAppStore(
+		(s) => s.dashboard?.clinicSettings?.profile?.clinicName || s.dashboard?.clinicSettings?.profile?.legalName || "",
+	);
 	const handleDownloadJpg = () => {
 		if (!previewSrc) return;
 		downloadStudyImageAsJpg(
@@ -47,6 +53,8 @@ export const ImagingToolbarRightActions: React.FC<Props> = ({
 			studyTitle: selectedImagingStudy?.title,
 			toothCode: selectedImagingStudy?.toothCode,
 			patientName: activePatient?.fullName || activePatient?.name || activeAppointment?.patientName,
+			clinicName: clinicName || undefined,
+			clinicTimezone,
 			measurementsCount: rulerMeasurementsCount,
 		});
 	};

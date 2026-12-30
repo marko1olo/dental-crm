@@ -1,5 +1,7 @@
 import React, { Suspense, useMemo } from "react";
 import { createPortal } from "react-dom";
+import { formatInClinicTz } from "@dental/shared/time/clinicTime";
+import { useEffectiveClinicTimezone } from "../../lib/effectiveClinicTimezone.js";
 import { OverlayLoadingFallback } from "../../app/orchestratorModules/OverlayLoadingFallback.js";
 import type { DicomViewerModalProps } from "./dicomViewerModal/types.js";
 import { useDicomViewerModalController } from "./dicomViewerModal/useDicomViewerModalController.js";
@@ -34,7 +36,8 @@ const CbctMprImplantStudioModal = React.lazy(() => import("../radiology/CbctMprI
 export type { DicomViewerModalProps };
 
 export const DicomViewerModal: React.FC<DicomViewerModalProps> = (props) => {
-	const { isOpen, title = "Дентальный снимок (RVG / DICOM)", toothFdiCode, patientName, patientId, studyId, studyDate, studiesHistory, onInsertToProtocol, onConnectRvg, onUploadDicom, onReferToRadiology } = props;
+	const { isOpen, title = "Дентальный снимок (RVG / DICOM)", toothFdiCode, patientName, patientId, studyId, studyDate, clinicTimezone, studiesHistory, onInsertToProtocol, onConnectRvg, onUploadDicom, onReferToRadiology } = props;
+	const resolvedClinicTz = useEffectiveClinicTimezone(clinicTimezone);
 	const ctrl = useDicomViewerModalController(props);
 
 	const defaultScanSrc = props.imageSrc || (studyId ? buildImagingStudyFileUrl(studyId) : null);
@@ -52,11 +55,11 @@ export const DicomViewerModal: React.FC<DicomViewerModalProps> = (props) => {
 		if (studiesHistory && studiesHistory.length > 0) return studiesHistory;
 		const item: RadiologyFilmstripItem | null = activeImage ? {
 			id: "study-current", title: filmstripTitle, modality: "intraoral_rvg", modalityLabel: "IO-СЕНСОР",
-			studyDate: studyDate || new Date().toLocaleString("ru-RU"), teethFdi: toothFdiCode ? [toothFdiCode] : [],
+			studyDate: studyDate || formatInClinicTz(new Date(), resolvedClinicTz, "DD.MM.YYYY HH:mm"), teethFdi: toothFdiCode ? [toothFdiCode] : [],
 			imageUrl: activeImage, effectiveDoseMicrosv: 3.0,
 		} : null;
 		return item ? [item] : [];
-	}, [studiesHistory, filmstripTitle, studyDate, toothFdiCode, activeImage]);
+	}, [studiesHistory, filmstripTitle, studyDate, resolvedClinicTz, toothFdiCode, activeImage]);
 
 	const quickFilterState = useMemo(() => ({
 		sharpness: ctrl.viewportState.sharpen > 0,

@@ -10,6 +10,7 @@ export interface DicomViewerModalProps {
 	readonly patientId?: string | undefined;
 	readonly studyId?: string | undefined;
 	readonly studyDate?: string | undefined;
+	readonly clinicTimezone?: string | null | undefined;
 	readonly studiesHistory?: readonly RadiologyFilmstripItem[] | undefined;
 	readonly initialViewMode?: "2d" | "3d_mpr" | "sectioning" | undefined;
 	readonly onInsertToProtocol?: ((text: string) => void) | undefined;
