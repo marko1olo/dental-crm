@@ -14,6 +14,7 @@
  */
 
 import { z } from "zod";
+import { ROLE_REGISTRY } from "../security/roleRegistry.js";
 import { generateSecureAlphanumericId } from "../utils/idGenerators.js";
 import { DEFAULT_CLINIC_TIMEZONE, formatDateIsoInTimeZone } from "../time/clinicTime.js";
 
@@ -116,8 +117,8 @@ export const STAFF_TASK_CATEGORY_LABELS_RU: Record<StaffTaskCategory, string> = 
 };
 
 export const STAFF_TASK_ROLE_LABELS_RU: Record<StaffTaskRole, string> = {
-	doctor: "Врач-стоматолог",
-	assistant: "Ассистент врача",
+	doctor: ROLE_REGISTRY.doctor.labelRu,
+	assistant: ROLE_REGISTRY.assistant.labelRu,
 	nurse: "Медицинская сестра",
 	admin: "Администратор",
 	all: "Любой сотрудник",
@@ -606,7 +607,7 @@ export function formatStaffTasksDailyLogA4(
 // 7. LEGACY / DENTALPIN ADAPTERS & STATUS TRANSITION HELPERS
 // ============================================================================
 
-export const staffRoleSchema = z.enum([
+export const taskAssigneeRoleSchema = z.enum([
 	"doctor",
 	"administrator",
 	"assistant",
@@ -615,7 +616,7 @@ export const staffRoleSchema = z.enum([
 	"technician",
 	"management",
 ]);
-export type StaffRole = z.infer<typeof staffRoleSchema>;
+export type TaskAssigneeRole = z.infer<typeof taskAssigneeRoleSchema>;
 
 export const taskPrioritySchema = z.enum(["urgent", "normal", "low"]);
 export type TaskPriority = z.infer<typeof taskPrioritySchema>;
@@ -638,7 +639,7 @@ export interface LegacyStaffTaskItem {
 	patientFullName?: string | null | undefined;
 	assignedStaffId?: string | null | undefined;
 	assignedStaffName?: string | null | undefined;
-	assignedRole?: StaffRole | null | undefined;
+	assignedRole?: TaskAssigneeRole | null | undefined;
 	priority: TaskPriority;
 	status: TaskStatus;
 	dueDate?: string | null | undefined;
@@ -649,7 +650,7 @@ export interface LegacyStaffTaskItem {
 }
 
 export interface StaffTaskFilters {
-	readonly role?: StaffRole | undefined;
+	readonly role?: TaskAssigneeRole | undefined;
 	readonly staffId?: string | undefined;
 	readonly status?: TaskStatus | undefined;
 	readonly priority?: TaskPriority | undefined;

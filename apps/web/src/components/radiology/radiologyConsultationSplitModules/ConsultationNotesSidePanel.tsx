@@ -5,6 +5,7 @@
  * and quick addition of Form 043/u clinical notes.
  */
 
+import { ROLE_REGISTRY } from "@dental/shared";
 import React, { useState } from "react";
 import { MessageSquare, Plus, CheckCircle2, X } from "lucide-react";
 import type { ConsultationNoteItem } from "./types.js";
@@ -46,7 +47,7 @@ export const ConsultationNotesSidePanel: React.FC<ConsultationNotesSidePanelProp
 			<div className="h-10 px-3 border-b border-slate-800 flex items-center justify-between bg-slate-900/60">
 				<div className="flex items-center gap-2 text-xs font-semibold text-slate-200">
 					<MessageSquare className="w-3.5 h-3.5 text-teal-400" />
-					<span>Консилиум: Заключение</span>
+					<span>Консилиум: заключение</span>
 					{activeToothFdi && (
 						<span className="px-1.5 py-0.5 rounded text-[10px] font-mono bg-teal-950/80 text-teal-300 border border-teal-800/60">
 							№{activeToothFdi}
@@ -69,7 +70,7 @@ export const ConsultationNotesSidePanel: React.FC<ConsultationNotesSidePanelProp
 			<div className="flex-1 overflow-y-auto p-3 space-y-2.5 text-xs">
 				{notes.map((note) => {
 					const roleColor = CONSULTATION_ROLE_COLORS[note.authorRole] || "#06b6d4";
-					const roleLabel = CONSULTATION_ROLE_LABELS[note.authorRole] || "Врач";
+					const roleLabel = CONSULTATION_ROLE_LABELS[note.authorRole] || ROLE_REGISTRY.doctor.shortLabelRu;
 
 					return (
 						<div
@@ -97,7 +98,7 @@ export const ConsultationNotesSidePanel: React.FC<ConsultationNotesSidePanelProp
 
 							{note.targetTooth && (
 								<div className="mt-2 pt-1 border-t border-slate-800/60 flex items-center justify-between text-[10px] text-slate-400">
-									<span>Зуб: FDI #{note.targetTooth}</span>
+									<span>Зуб {note.targetTooth}</span>
 									<span className="flex items-center gap-1 text-emerald-400">
 										<CheckCircle2 className="w-3 h-3" /> Согласовано
 									</span>
@@ -113,7 +114,7 @@ export const ConsultationNotesSidePanel: React.FC<ConsultationNotesSidePanelProp
 				<DenteTextarea
 					value={inputText}
 					onChange={(e) => setInputText(e.target.value)}
-					placeholder="Добавить врачебное заключение..."
+					placeholder="Введите врачебное заключение"
 					rows={2}
 					className="text-xs resize-none"
 				/>

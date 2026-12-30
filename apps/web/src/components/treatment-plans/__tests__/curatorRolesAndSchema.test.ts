@@ -13,6 +13,7 @@ import {
 	CURATOR_ALLOWED_STAFF_ROLES,
 	CURATOR_ROLE_LABELS,
 } from "../treatmentPlanTypes";
+import { ROLE_REGISTRY } from "@dental/shared";
 
 describe("Curator Autonomy — Роли персонала и Zod-схема", () => {
 	test("Все 7 клинических специализаций врачей входят в CURATOR_ALLOWED_STAFF_ROLES", () => {
@@ -31,8 +32,13 @@ describe("Curator Autonomy — Роли персонала и Zod-схема", (
 		}
 	});
 
-	test("CURATOR_ROLE_LABELS предоставляет русскоязычные наименования для врачей", () => {
-		assert.strictEqual(CURATOR_ROLE_LABELS.doctor, "Врач-стоматолог");
+	test("CURATOR_ROLE_LABELS предоставляет русскоязычные наименования для врачей и SSOT из ROLE_REGISTRY", () => {
+		assert.strictEqual(CURATOR_ROLE_LABELS.doctor, ROLE_REGISTRY.doctor.labelRu);
+		assert.strictEqual(CURATOR_ROLE_LABELS.curator, ROLE_REGISTRY.curator.shortLabelRu);
+		assert.strictEqual(CURATOR_ROLE_LABELS.administrator, ROLE_REGISTRY.administrator.shortLabelRu);
+		assert.strictEqual(CURATOR_ROLE_LABELS.manager, ROLE_REGISTRY.manager.labelRu);
+		assert.strictEqual(CURATOR_ROLE_LABELS.admin, ROLE_REGISTRY.admin.labelRu);
+		assert.strictEqual(CURATOR_ROLE_LABELS.owner, ROLE_REGISTRY.owner.labelRu);
 		assert.strictEqual(CURATOR_ROLE_LABELS.therapist, "Стоматолог-терапевт");
 		assert.strictEqual(CURATOR_ROLE_LABELS.surgeon, "Стоматолог-хирург");
 		assert.strictEqual(CURATOR_ROLE_LABELS.orthopedist, "Стоматолог-ортопед");

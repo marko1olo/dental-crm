@@ -14,6 +14,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 
+import * as staffTasksEngine from "../staffTasksEngine.js";
 import {
 	staffTaskStatusSchema,
 	staffTaskPrioritySchema,
@@ -77,6 +78,16 @@ describe("Wave 137: Staff Tasks & Clinical Assignment Engine", () => {
 			assert.throws(() => staffTaskPrioritySchema.parse("critical_super_urgent"));
 			assert.throws(() => staffTaskCategorySchema.parse("space_exploration"));
 			assert.throws(() => staffTaskRoleSchema.parse("astronaut"));
+			assert.equal("staffRoleSchema" in staffTasksEngine, false);
+			assert.deepStrictEqual(staffTasksEngine.taskAssigneeRoleSchema.options, [
+				"doctor",
+				"administrator",
+				"assistant",
+				"nurse",
+				"coordinator",
+				"technician",
+				"management",
+			]);
 		});
 
 		it("provides complete Russian localization dictionaries for all enum states", () => {

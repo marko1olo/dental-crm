@@ -48,6 +48,9 @@ describe("RadiologyConsultationSplit Modular Decomposition Parity", () => {
 
 		assert.equal(DEFAULT_CONSULTATION_PARTICIPANTS.length, 0);
 		assert.ok(DEMO_CONSULTATION_PARTICIPANTS.length >= 3);
+		for (const participant of DEMO_CONSULTATION_PARTICIPANTS) {
+			assert.equal(participant.roleLabel, CONSULTATION_ROLE_LABELS[participant.role]);
+		}
 		try {
 			setRuntimeDemoMode(false);
 			assert.equal(getDefaultConsultationParticipants().length, 0);

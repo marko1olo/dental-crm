@@ -205,9 +205,10 @@ describe("Canonical Staff Roles & Fail-Closed Prevention (Mandate 8n / DEF-SEC-0
 	});
 
 	it("normalizes clinical and administrative aliases to canonical staff roles without failing closed", () => {
-		// Owner aliases
+		// Owner aliases (admin is strictly NOT escalated to owner — SSOT roleRegistry.ts)
 		assert.strictEqual(normalizeStaffRoleToCanonical("owner"), "owner");
-		assert.strictEqual(normalizeStaffRoleToCanonical("admin"), "owner");
+		assert.strictEqual(normalizeStaffRoleToCanonical("admin"), "unknown");
+		assert.strictEqual(normalizeStaffRoleToCanonical("system_admin"), "unknown");
 		assert.strictEqual(normalizeStaffRoleToCanonical("director"), "owner");
 
 		// Doctor aliases

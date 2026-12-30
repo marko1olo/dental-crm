@@ -16,6 +16,7 @@ import { isValidSnils } from "../utils/snils.js";
 
 import {
 	STAFF_ROLE_VALUES,
+	resolveRoleStrict,
 	staffRoleSchema,
 	type StaffRole,
 } from "./roleRegistry.js";
@@ -344,8 +345,8 @@ export function validateMinzdravAccreditation(
  * Права на просмотр внутренних комментариев руководства
  */
 export function canViewManagementNotes(role: string | null | undefined): boolean {
-	const r = String(role ?? "").toLowerCase();
-	return r === "owner" || r === "head_doctor" || r === "chief_doctor" || r === "director";
+	const resolved = resolveRoleStrict(role);
+	return resolved === "owner" || resolved === "head_doctor";
 }
 
 /**

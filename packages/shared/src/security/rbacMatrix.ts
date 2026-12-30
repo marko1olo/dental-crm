@@ -13,6 +13,12 @@
  */
 
 import { z } from "zod";
+import {
+	ROLE_REGISTRY,
+	resolveRoleStrict,
+	type StaffRole,
+	type StaffRoleCategory,
+} from "./roleRegistry.js";
 
 export const CANONICAL_STAFF_ROLES = [
 	"owner",
@@ -50,105 +56,105 @@ export interface RoleMetadata {
 	readonly title: string;
 	readonly shortTitle: string;
 	readonly description: string;
-	readonly category: "management" | "clinical" | "nursing" | "front_desk" | "finance" | "marketing" | "lab";
+	readonly category: StaffRoleCategory;
 	readonly colorTheme: "purple" | "blue" | "teal" | "emerald" | "amber" | "rose" | "slate" | "indigo";
 }
 
 export const ROLE_METADATA_REGISTRY: Record<GranularStaffRole, RoleMetadata> = {
 	owner: {
 		role: "owner",
-		title: "Владелец / Директор",
-		shortTitle: "Директор",
+		title: ROLE_REGISTRY.owner.labelRu,
+		shortTitle: ROLE_REGISTRY.owner.shortLabelRu,
 		description: "Полный доступ ко всей клинике, P&L отчётности, управлению ставками, зарплатам и настройкам безопасности.",
-		category: "management",
+		category: ROLE_REGISTRY.owner.category,
 		colorTheme: "purple",
 	},
 	head_doctor: {
 		role: "head_doctor",
-		title: "Главный врач",
-		shortTitle: "Главврач",
+		title: ROLE_REGISTRY.head_doctor.labelRu,
+		shortTitle: ROLE_REGISTRY.head_doctor.shortLabelRu,
 		description: "Клинический контроль качества, верификация ЭМК, протоколы лечения, аудит, передача в ЕГИСЗ и аналитика приёмов.",
-		category: "clinical",
+		category: ROLE_REGISTRY.head_doctor.category,
 		colorTheme: "blue",
 	},
 	doctor: {
 		role: "doctor",
-		title: "Врач-клиницист",
-		shortTitle: "Врач",
+		title: ROLE_REGISTRY.doctor.labelRu,
+		shortTitle: ROLE_REGISTRY.doctor.shortLabelRu,
 		description: "Ведение приёма, заполнение ЭМК, составление планов лечения, просмотр личной сдельной выработки. Финансы клиники скрыты.",
-		category: "clinical",
+		category: ROLE_REGISTRY.doctor.category,
 		colorTheme: "teal",
 	},
 	assistant: {
 		role: "assistant",
-		title: "Ассистент врача",
-		shortTitle: "Ассистент",
+		title: ROLE_REGISTRY.assistant.labelRu,
+		shortTitle: ROLE_REGISTRY.assistant.shortLabelRu,
 		description: "Помощь на приёме, списание израсходованных материалов, ведение журналов стерилизации. Доступ к ПДн маскирован.",
-		category: "nursing",
+		category: ROLE_REGISTRY.assistant.category,
 		colorTheme: "emerald",
 	},
 	senior_nurse: {
 		role: "senior_nurse",
-		title: "Старшая медсестра",
-		shortTitle: "Старшая м/с",
+		title: ROLE_REGISTRY.senior_nurse.labelRu,
+		shortTitle: ROLE_REGISTRY.senior_nurse.shortLabelRu,
 		description: "Контроль СанПиН, учёт автоклавов и азопирамовых проб, склад медикаментов, закупка расходных материалов и утилизация.",
-		category: "nursing",
+		category: ROLE_REGISTRY.senior_nurse.category,
 		colorTheme: "amber",
 	},
 	senior_admin: {
 		role: "senior_admin",
-		title: "Старший администратор",
-		shortTitle: "Ст. админ",
+		title: ROLE_REGISTRY.senior_admin.labelRu,
+		shortTitle: ROLE_REGISTRY.senior_admin.shortLabelRu,
 		description: "Управление расписанием и сменами, кассовые операции, первичный приём пациентов, маршрутизация звонков и рассылки.",
-		category: "front_desk",
+		category: ROLE_REGISTRY.senior_admin.category,
 		colorTheme: "indigo",
 	},
 	registrar: {
 		role: "registrar",
-		title: "Регистратор / Администратор",
-		shortTitle: "Регистратор",
+		title: ROLE_REGISTRY.registrar.labelRu,
+		shortTitle: ROLE_REGISTRY.registrar.shortLabelRu,
 		description: "Запись на приём, встреча пациентов, подтверждение визитов, приём базовой оплаты. Доступ к глубокой аналитике закрыт.",
-		category: "front_desk",
+		category: ROLE_REGISTRY.registrar.category,
 		colorTheme: "slate",
 	},
 	accountant: {
 		role: "accountant",
-		title: "Бухгалтер / Финансист",
-		shortTitle: "Бухгалтер",
+		title: ROLE_REGISTRY.accountant.labelRu,
+		shortTitle: ROLE_REGISTRY.accountant.shortLabelRu,
 		description: "Кассовые книги, фискализация чеков, расчёт сдельной оплаты и зарплатных ведомостей, акты сверки с ЗТЛ и поставщиками.",
-		category: "finance",
+		category: ROLE_REGISTRY.accountant.category,
 		colorTheme: "rose",
 	},
 	curator: {
 		role: "curator",
-		title: "Куратор лечения",
-		shortTitle: "Куратор",
+		title: ROLE_REGISTRY.curator.labelRu,
+		shortTitle: ROLE_REGISTRY.curator.shortLabelRu,
 		description: "Сопровождение пациентов, координация комплексных планов лечения, контроль записей и коммуникация. Без доступа к кассе.",
-		category: "front_desk",
+		category: ROLE_REGISTRY.curator.category,
 		colorTheme: "teal",
 	},
 	call_center_operator: {
 		role: "call_center_operator",
-		title: "Оператор колл-центра",
-		shortTitle: "Колл-центр",
+		title: ROLE_REGISTRY.call_center_operator.labelRu,
+		shortTitle: ROLE_REGISTRY.call_center_operator.shortLabelRu,
 		description: "Входящие лиды, запись на приём, обзвон и переписка с пациентами. Медкарты, касса и финансы закрыты.",
-		category: "front_desk",
+		category: ROLE_REGISTRY.call_center_operator.category,
 		colorTheme: "indigo",
 	},
 	marketer: {
 		role: "marketer",
-		title: "Маркетолог",
-		shortTitle: "Маркетолог",
+		title: ROLE_REGISTRY.marketer.labelRu,
+		shortTitle: ROLE_REGISTRY.marketer.shortLabelRu,
 		description: "Маркетинговые кампании, источники лидов, акции, отзывы и аналитика привлечения (без медкарт, кассы и зарплат).",
-		category: "marketing",
+		category: ROLE_REGISTRY.marketer.category,
 		colorTheme: "amber",
 	},
 	dental_technician: {
 		role: "dental_technician",
-		title: "Зубной техник",
-		shortTitle: "Зубной техник",
+		title: ROLE_REGISTRY.dental_technician.labelRu,
+		shortTitle: ROLE_REGISTRY.dental_technician.shortLabelRu,
 		description: "Зуботехнические наряды, этапы изготовления коронок и протезов, сроки и сверка заказов без доступа к кассе и ПДн.",
-		category: "lab",
+		category: ROLE_REGISTRY.dental_technician.category,
 		colorTheme: "slate",
 	},
 };
@@ -627,84 +633,32 @@ export interface HasPermissionOptions {
 	isSoloDoctor?: boolean;
 }
 
+const GRANULAR_ROLE_BY_ID = new Map<string, GranularStaffRole>(
+	GRANULAR_STAFF_ROLES.map((role) => [role, role]),
+);
+
+const LEGACY_NON_ESCALATING_GRANULAR_MAP: Partial<Record<StaffRole, GranularStaffRole>> = {
+	manager: "senior_admin",
+	administrator: "registrar",
+};
+
 /**
- * Строгая нормализация роли (S14-3): неизвестная строка — НЕ регистратор.
+ * Строгая нормализация роли (S14-3 / SSOT `roleRegistry.ts`).
  *
- * Прежде `normalizeStaffRole` возвращал "registrar" на любую незнакомую роль,
- * а строка registrar в матрице содержит `patients.pii_full: "full"`: испорченная
- * или устаревшая запись сотрудника видела неэкранированные телефоны, СНИЛС и
- * паспорта пациентов. Неизвестная роль не маппится ни на одну гранулярную роль —
- * право не выдано вовсе (fail closed).
- *
- * Возвращает null, если роль неизвестна; серверные проверки ПДн обязаны
- * трактовать null как отсутствие прав.
+ * Прежде `normalizeStaffRole` возвращал "registrar" на любую незнакомую роль
+ * и повышал `admin` до `owner`: испорченная запись видела полные ПДн, а `admin`
+ * получал права владельца. Делегирует парсинг и алиасы в `resolveRoleStrict`.
+ * - Роли `admin` и `system_admin` НЕ повышаются до `owner` (возвращают `null`).
+ * - Неизвестная, пустая, `superadmin`, `chief`, `sanitary` и prototype-ключи -> `null`.
  */
 export function normalizeStaffRoleStrict(
 	rawRole: string | null | undefined,
 ): GranularStaffRole | null {
-	if (!rawRole) return null;
-	const normalized = rawRole.trim().toLowerCase();
-	if (!normalized) return null;
-	switch (normalized) {
-		case "owner":
-		case "director":
-		case "admin":
-			return "owner";
-		case "head_doctor":
-		case "chief_medical_officer":
-		case "chief_doctor":
-			return "head_doctor";
-		case "doctor":
-		case "clinician":
-		case "therapist":
-		case "orthopedist":
-		case "surgeon":
-		case "orthodontist":
-		case "periodontist":
-		case "hygienist":
-		case "pediatric":
-		case "implantologist":
-			return "doctor";
-		case "assistant":
-			return "assistant";
-		case "senior_nurse":
-		case "head_nurse":
-		case "nurse":
-			return "senior_nurse";
-		case "senior_admin":
-		case "senior_administrator":
-		case "manager":
-			return "senior_admin";
-		case "registrar":
-		case "administrator":
-		case "receptionist":
-			return "registrar";
-		case "accountant":
-		case "financier":
-		case "finance":
-			return "accountant";
-		case "curator":
-		case "treatment_coordinator":
-		case "coordinator":
-			return "curator";
-		case "call_center_operator":
-		case "call_center":
-		case "network_callcenter":
-		case "callcenter":
-		case "operator":
-			return "call_center_operator";
-		case "marketer":
-		case "marketing":
-		case "smm":
-			return "marketer";
-		case "dental_technician":
-		case "lab_technician":
-		case "technician":
-		case "ztl":
-			return "dental_technician";
-		default:
-			return null;
-	}
+	const resolved = resolveRoleStrict(rawRole);
+	if (!resolved) return null;
+	const direct = GRANULAR_ROLE_BY_ID.get(resolved);
+	if (direct) return direct;
+	return LEGACY_NON_ESCALATING_GRANULAR_MAP[resolved] ?? null;
 }
 
 /**
@@ -851,71 +805,32 @@ export function getAccessLevelBadge(level: AccessLevel): {
 	}
 }
 
+const STAFF_ROLE_TO_CANONICAL_MAP: Partial<Record<StaffRole, CanonicalStaffRole>> = {
+	owner: "owner",
+	head_doctor: "doctor",
+	doctor: "doctor",
+	administrator: "administrator",
+	senior_admin: "administrator",
+	registrar: "administrator",
+	call_center_operator: "administrator",
+	assistant: "assistant",
+	senior_nurse: "assistant",
+	dental_technician: "assistant",
+	manager: "manager",
+	accountant: "manager",
+	marketer: "manager",
+	curator: "curator",
+};
+
 /**
- * Нормализация любой клинической или административной роли/синонима к 5 каноническим ролям клиники (Мандат 8n).
- * Канонические роли: owner, doctor, administrator, assistant, manager.
+ * Нормализация любой клинической или административной роли/синонима к 6 каноническим ролям клиники (Мандат 8n).
+ * Делегирует парсинг и алиасы в SSOT `resolveRoleStrict`.
+ * Роли `admin`, `system_admin`, `chief`, `sanitary`, `superadmin` и неизвестные строки возвращают `"unknown"` (fail-closed, без эскалации до `owner`).
  */
 export function normalizeStaffRoleToCanonical(
 	rawRole: string | null | undefined,
 ): CanonicalStaffRole | "unknown" {
-	if (!rawRole || typeof rawRole !== "string") return "unknown";
-	const normalized = rawRole.trim().toLowerCase();
-
-	switch (normalized) {
-		case "owner":
-		case "admin":
-		case "director":
-		case "chief":
-			return "owner";
-
-		case "doctor":
-		case "head_doctor":
-		case "chief_doctor":
-		case "dentist":
-		case "therapist":
-		case "orthopedist":
-		case "surgeon":
-		case "orthodontist":
-		case "periodontist":
-		case "pediatric":
-		case "hygienist":
-		case "implantologist":
-		case "radiologist":
-		case "universal":
-		case "general":
-			return "doctor";
-
-		case "administrator":
-		case "senior_admin":
-		case "registrar":
-		case "receptionist":
-		case "admin_reception":
-		case "call_center_operator":
-		case "call_center":
-		case "network_callcenter":
-			return "administrator";
-
-		case "assistant":
-		case "senior_nurse":
-		case "nurse":
-		case "sanitary":
-		case "dental_technician":
-		case "lab_technician":
-			return "assistant";
-
-		case "manager":
-		case "accountant":
-		case "finance":
-		case "bookkeeper":
-		case "marketer":
-			return "manager";
-
-		case "curator":
-		case "treatment_coordinator":
-		case "coordinator":
-			return "curator";
-
-		default:
-			return "unknown";
-	}
+	const resolved = resolveRoleStrict(rawRole);
+	if (!resolved) return "unknown";
+	return STAFF_ROLE_TO_CANONICAL_MAP[resolved] ?? "unknown";
 }

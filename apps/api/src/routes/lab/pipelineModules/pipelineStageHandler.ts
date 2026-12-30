@@ -1,11 +1,11 @@
 import {
 	CANONICAL_5STAGE_LAB_PIPELINE,
 	CANONICAL_7STAGE_LAB_PIPELINE,
-	ROLE_METADATA_REGISTRY,
+	ROLE_REGISTRY,
 	generateUuidV7,
 	isValidUuid,
 	labPipelineStageKeySchema,
-	normalizeStaffRoleStrict,
+	resolveRoleStrict,
 } from "@dental/shared";
 import { and, asc, eq } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
@@ -34,20 +34,14 @@ export interface ResolvedLabEventActor {
 export function resolveLabActorTypeForRole(
 	rawRole: string | null | undefined,
 ): ResolvedLabEventActorType {
-	const normalized = (rawRole ?? "").trim().toLowerCase();
-	if (
-		normalized === "assistant" ||
-		normalized === "senior_nurse" ||
-		normalized === "nurse" ||
-		normalized === "head_nurse"
-	) {
+	const resolved = resolveRoleStrict(rawRole);
+	if (resolved === "assistant" || resolved === "senior_nurse") {
 		return "clinic_assistant";
 	}
-	if (normalized === "dental_technician" || normalized === "lab_technician") {
+	if (resolved === "dental_technician") {
 		return "dental_technician";
 	}
-	const granular = normalizeStaffRoleStrict(normalized);
-	if (granular === "doctor" || granular === "head_doctor" || granular === "owner") {
+	if (resolved === "doctor" || resolved === "head_doctor" || resolved === "owner") {
 		return "clinic_doctor";
 	}
 	return "clinic_staff";
@@ -90,8 +84,8 @@ export async function resolveLabEventActor(
 		}
 	}
 
-	const granularRole = normalizeStaffRoleStrict(rawRole);
-	const roleTitle = granularRole ? ROLE_METADATA_REGISTRY[granularRole].title : null;
+	const resolvedRole = resolveRoleStrict(rawRole);
+	const roleTitle = resolvedRole ? ROLE_REGISTRY[resolvedRole].labelRu : null;
 	return {
 		actorId,
 		actorType,

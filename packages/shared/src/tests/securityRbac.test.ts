@@ -7,9 +7,11 @@ import assert from "node:assert/strict";
 import {
 	GRANULAR_STAFF_ROLES,
 	type GranularStaffRole,
+	ROLE_REGISTRY,
 	ROLE_METADATA_REGISTRY,
 	GRANULAR_ROLE_MATRIX,
 	normalizeStaffRole,
+	normalizeStaffRoleToCanonical,
 	hasPermission,
 	canViewFinancialReports,
 	canViewAllDoctorPayrolls,
@@ -17,6 +19,8 @@ import {
 	canAccessFullPatientPii,
 	canSignMedicalRecords,
 	canManageStaffAuthority,
+	canViewManagementNotes,
+	canEditManagementNotes,
 	getAccessLevelBadge,
 	normalizeStaffRoleStrict,
 	maskRussianPhone,
@@ -53,6 +57,9 @@ describe("Enterprise RBAC & Granular Access Matrix", () => {
 		for (const r of expectedRoles) {
 			assert.ok(GRANULAR_STAFF_ROLES.includes(r), `Role ${r} must be in GRANULAR_STAFF_ROLES`);
 			assert.ok(ROLE_METADATA_REGISTRY[r], `Role ${r} must have metadata`);
+			assert.strictEqual(ROLE_METADATA_REGISTRY[r].title, ROLE_REGISTRY[r].labelRu);
+			assert.strictEqual(ROLE_METADATA_REGISTRY[r].shortTitle, ROLE_REGISTRY[r].shortLabelRu);
+			assert.strictEqual(ROLE_METADATA_REGISTRY[r].category, ROLE_REGISTRY[r].category);
 			assert.ok(GRANULAR_ROLE_MATRIX[r], `Role ${r} must have permission matrix`);
 		}
 	});
@@ -60,11 +67,14 @@ describe("Enterprise RBAC & Granular Access Matrix", () => {
 	it("normalizes legacy and alias role strings properly", () => {
 		assert.strictEqual(normalizeStaffRole("owner"), "owner");
 		assert.strictEqual(normalizeStaffRole("Director"), "owner");
-		assert.strictEqual(normalizeStaffRole("admin"), "owner");
+		assert.strictEqual(normalizeStaffRole("admin"), null);
+		assert.strictEqual(normalizeStaffRole("system_admin"), null);
 		assert.strictEqual(normalizeStaffRole("head_doctor"), "head_doctor");
 		assert.strictEqual(normalizeStaffRole("chief_medical_officer"), "head_doctor");
 		assert.strictEqual(normalizeStaffRole("doctor"), "doctor");
 		assert.strictEqual(normalizeStaffRole("therapist"), "doctor");
+		assert.strictEqual(normalizeStaffRole("radiologist"), "doctor");
+		assert.strictEqual(normalizeStaffRole("dentist"), "doctor");
 		assert.strictEqual(normalizeStaffRole("assistant"), "assistant");
 		assert.strictEqual(normalizeStaffRole("senior_nurse"), "senior_nurse");
 		assert.strictEqual(normalizeStaffRole("nurse"), "senior_nurse");
@@ -83,18 +93,27 @@ describe("Enterprise RBAC & Granular Access Matrix", () => {
 		assert.strictEqual(normalizeStaffRole("lab_technician"), "dental_technician");
 		/*
 		 * Fail-closed: ни normalizeStaffRole, ни normalizeStaffRoleStrict больше
-		 * не маппят незнакомую/пустую роль на registrar (с полным ПДн-доступом).
+		 * не маппят незнакомую/пустую роль на registrar (с полным ПДн-доступом)
+		 * и не повышают admin/system_admin/chief/sanitary до owner или assistant.
 		 */
 		assert.strictEqual(normalizeStaffRole("unknown_role"), null);
 		assert.strictEqual(normalizeStaffRole(""), null);
 		assert.strictEqual(normalizeStaffRole(null), null);
 		assert.strictEqual(normalizeStaffRole("superadmin"), null);
+		assert.strictEqual(normalizeStaffRole("chief"), null);
+		assert.strictEqual(normalizeStaffRole("sanitary"), null);
 		assert.strictEqual(normalizeStaffRole("chief_doctor"), "head_doctor");
 		assert.strictEqual(normalizeStaffRole("nurse"), "senior_nurse");
 		assert.strictEqual(normalizeStaffRoleStrict("unknown_role"), null);
+		assert.strictEqual(normalizeStaffRoleStrict("admin"), null);
 		assert.strictEqual(normalizeStaffRoleStrict("owner"), "owner");
 		assert.strictEqual(normalizeStaffRoleStrict(null), null);
 		assert.strictEqual(normalizeStaffRoleStrict(""), null);
+		assert.strictEqual(normalizeStaffRoleToCanonical("admin"), "unknown");
+		assert.strictEqual(normalizeStaffRoleToCanonical("system_admin"), "unknown");
+		assert.strictEqual(normalizeStaffRoleToCanonical("chief"), "unknown");
+		assert.strictEqual(normalizeStaffRoleToCanonical("sanitary"), "unknown");
+		assert.strictEqual(normalizeStaffRoleToCanonical("director"), "owner");
 	});
 
 	it("S14-3: unknown role gets NO PII access (fail-closed, not registrar)", () => {
@@ -213,6 +232,17 @@ describe("Enterprise RBAC & Granular Access Matrix", () => {
 		const noneBadge = getAccessLevelBadge("none");
 		assert.strictEqual(noneBadge.label, "Заблокировано");
 		assert.ok(noneBadge.colorClass.includes("slate"));
+	});
+
+	it("enforces fail-closed resolveRoleStrict in canViewManagementNotes and canEditManagementNotes", () => {
+		for (const allowed of ["owner", "  OWNER  ", "director", "head_doctor", "chief_doctor", "chief_medical_officer"]) {
+			assert.strictEqual(canViewManagementNotes(allowed), true);
+			assert.strictEqual(canEditManagementNotes(allowed), true);
+		}
+		for (const denied of ["admin", "system_admin", "doctor", "senior_admin", "superadmin", "unknown", "", null, undefined, "__proto__"]) {
+			assert.strictEqual(canViewManagementNotes(denied), false);
+			assert.strictEqual(canEditManagementNotes(denied), false);
+		}
 	});
 });
 

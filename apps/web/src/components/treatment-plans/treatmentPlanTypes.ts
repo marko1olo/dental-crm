@@ -5,6 +5,7 @@
 
 import { z } from "zod";
 import {
+	ROLE_REGISTRY,
 	kopecksToRubles,
 	rublesToKopecks,
 	formatKopecksToRub,
@@ -145,12 +146,14 @@ export const CURATOR_ALLOWED_STAFF_ROLES = new Set([
 ]);
 
 export const CURATOR_ROLE_LABELS: Record<string, string> = {
-	curator: "Куратор",
-	administrator: "Администратор",
-	manager: "Менеджер",
-	admin: "Управляющий",
-	owner: "Главврач / Владелец",
-	doctor: "Врач-стоматолог",
+	// Штатные роли сотрудников — строго из SSOT ROLE_REGISTRY (@dental/shared)
+	curator: ROLE_REGISTRY.curator.shortLabelRu,
+	administrator: ROLE_REGISTRY.administrator.shortLabelRu,
+	manager: ROLE_REGISTRY.manager.labelRu,
+	admin: ROLE_REGISTRY.admin.labelRu,
+	owner: ROLE_REGISTRY.owner.labelRu,
+	doctor: ROLE_REGISTRY.doctor.labelRu,
+	// Узкие врачебные специализации (не StaffRole в ROLE_REGISTRY)
 	therapist: "Стоматолог-терапевт",
 	surgeon: "Стоматолог-хирург",
 	orthopedist: "Стоматолог-ортопед",
