@@ -43,12 +43,12 @@ export const PatientHeaderActionsMenu: React.FC<PatientHeaderActionsMenuProps> =
 	};
 
 	const items = [
-		{ testId: "header-treatment-plan-btn", Icon: Sparkles, cls: "text-teal-600 dark:text-teal-400", label: "План лечения", action: openPlan },
-		{ testId: "header-export-043u-btn", Icon: Printer, cls: "text-teal-600 dark:text-teal-400", label: "Печать карты", action: printCard },
+		{ testId: "header-treatment-plan-btn", Icon: Sparkles, cls: "text-[var(--teal-text)]", label: "План лечения", action: openPlan },
+		{ testId: "header-export-043u-btn", Icon: Printer, cls: "text-[var(--teal-text)]", label: "Печать карты", action: printCard },
 		{ testId: "header-finance-btn", Icon: CreditCard, cls: "text-emerald-600", label: "Принять оплату (Касса)", action: openCash },
 		{ testId: "header-family-balance-btn", Icon: UserCheck, cls: "text-indigo-600", label: "Семейный баланс", action: () => { onClose(); onOpenFamilyWallet(); } },
 		{ testId: "header-print-blank-contract-btn", Icon: FileText, cls: "text-amber-600", label: "Печать бланка договора", action: () => { onClose(); void printBlankMedicalContract(resolvedPatient, { clinicName: clinicLegalName }); } },
-		{ testId: "header-print-blank-consent-btn", Icon: FileText, cls: "text-teal-600", label: "Печать согласия на лечение", action: () => { onClose(); void printBlankMedicalConsent(resolvedPatient, { clinicName: clinicLegalName }); } },
+		{ testId: "header-print-blank-consent-btn", Icon: FileText, cls: "text-[var(--teal-text)]", label: "Печать согласия на лечение", action: () => { onClose(); void printBlankMedicalConsent(resolvedPatient, { clinicName: clinicLegalName }); } },
 		...(onOpenAnamnesis ? [{ testId: "header-anamnesis-btn", Icon: HeartPulse, cls: "text-rose-500", label: "Анамнез", action: () => { onClose(); onOpenAnamnesis(); } }] : []),
 		{ testId: "header-merge-duplicates-btn", Icon: GitMerge, cls: "text-indigo-600 dark:text-indigo-400", label: "Объединить дубликаты", action: mergeDuplicates },
 		...(phone ? [{ testId: "header-whatsapp-btn", Icon: MessageSquare, cls: "text-emerald-600 dark:text-emerald-400", label: "WhatsApp", action: sendWhatsApp }] : []),

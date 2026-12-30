@@ -30,7 +30,7 @@ export const FamilyWalletHistoryRow: React.FC<FamilyWalletHistoryRowProps> =
 					<div
 						className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${
 							isTopup
-								? "bg-teal-500/15 text-teal-700 dark:text-teal-300"
+								? "bg-[var(--teal-soft)] text-[var(--teal-text)]"
 								: isSpend
 									? "bg-rose-500/15 text-rose-700 dark:text-rose-300"
 									: "bg-blue-500/15 text-blue-700 dark:text-blue-300"
@@ -65,7 +65,7 @@ export const FamilyWalletHistoryRow: React.FC<FamilyWalletHistoryRowProps> =
 					<span
 						className={`text-sm font-bold block ${
 							isTopup
-								? "text-teal-700 dark:text-teal-300"
+								? "text-[var(--teal-text)]"
 								: isSpend
 									? "text-rose-600 dark:text-rose-400"
 									: "text-[var(--ink)]"

@@ -48,7 +48,7 @@ export const FamilyMemberRowItem: React.FC<FamilyMemberRowItemProps> =
 								</span>
 							)}
 							{isCurrent && (
-								<span className="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-teal-500/15 text-teal-800 dark:text-teal-300">
+								<span className="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-[var(--teal-soft)] text-[var(--teal-text)]">
 									Текущий
 								</span>
 							)}

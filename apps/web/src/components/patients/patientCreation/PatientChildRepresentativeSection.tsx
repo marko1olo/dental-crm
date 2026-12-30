@@ -26,7 +26,7 @@ export function PatientChildRepresentativeSection({
 }: PatientChildRepresentativeSectionProps) {
 	return (
 		<div
-			className="p-3 rounded-xl border border-teal-500/40 bg-teal-500/10 space-y-2.5 mt-2 animate-in fade-in duration-200"
+			className="p-3 rounded-xl border border-[var(--teal-border)] bg-[var(--teal-surface)] space-y-2.5 mt-2 animate-in fade-in duration-200"
 			data-testid="create-patient-child-rep-section"
 		>
 			<div className="flex items-center justify-between gap-2 flex-wrap">
@@ -49,7 +49,7 @@ export function PatientChildRepresentativeSection({
 						onClick={() => onParentRoleChange(item.role)}
 						className={`min-h-[30px] max-md:min-h-[44px] h-7.5 px-2.5 text-xs rounded-lg font-bold ${
 							parentRole === item.role
-								? "bg-[var(--primary-soft)] text-[var(--primary-text)] border-[var(--primary)] ring-1 ring-[var(--primary)]/25"
+								? "bg-[var(--primary-soft)] text-[var(--primary-text)] border-[var(--teal-border)] ring-1 ring-[var(--teal-ring)]"
 								: ""
 						}`}
 					>

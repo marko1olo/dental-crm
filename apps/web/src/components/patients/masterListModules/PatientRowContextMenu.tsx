@@ -53,7 +53,7 @@ export const PatientRowContextMenu: React.FC<PatientRowContextMenuProps> = ({
 			title={`Записать на приём в расписание: ${patient.fullName}`}
 			data-testid={`patient-row-book-btn-${patient.id}`}
 			onClick={() => { onClose(); onSelectPatient(patient.id); onBookAppointment(patient); }}
-			leftIcon={<Calendar size={14} className="text-teal-600 dark:text-teal-400 shrink-0" />}
+			leftIcon={<Calendar size={14} className="text-[var(--teal-text)] shrink-0" />}
 		>
 			<span>Записать на приём</span>
 		</DenteButton>
@@ -107,7 +107,7 @@ export const PatientRowContextMenu: React.FC<PatientRowContextMenuProps> = ({
 			role="menuitem"
 			onClick={() => { onClose(); void printBlankMedicalConsent(patient); }}
 			data-testid="row-print-blank-consent"
-			leftIcon={<ShieldCheck size={14} className="text-teal-600 dark:text-teal-400 shrink-0" />}
+			leftIcon={<ShieldCheck size={14} className="text-[var(--teal-text)] shrink-0" />}
 		>
 			<span>Печать согласия на лечение</span>
 		</DenteButton>
@@ -127,7 +127,7 @@ export const PatientRowContextMenu: React.FC<PatientRowContextMenuProps> = ({
 					}
 				}}
 				data-testid="row-call-patient-btn"
-				leftIcon={<Phone size={14} className="text-teal-600 dark:text-teal-400 shrink-0" />}
+				leftIcon={<Phone size={14} className="text-[var(--teal-text)] shrink-0" />}
 			>
 				<span>Позвонить ({patient.phone})</span>
 			</DenteButton>

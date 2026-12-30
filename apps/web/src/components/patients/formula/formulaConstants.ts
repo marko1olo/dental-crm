@@ -27,7 +27,7 @@ export const STAMP_OPTIONS: readonly StampOption[] = [
 	{ state: "Caries", label: "Кариес (C)", colorClass: "bg-rose-500 text-white" },
 	{ state: "Pulpitis", label: "Пульпит (P)", colorClass: "bg-amber-600 text-white" },
 	{ state: "Periodontitis", label: "Периодонтит (Pt)", colorClass: "bg-purple-600 text-white" },
-	{ state: "Filled", label: "Пломба (F)", colorClass: "bg-teal-600 text-white" },
+	{ state: "Filled", label: "Пломба (F)", colorClass: "bg-[var(--primary)] text-[var(--primary-fg)]" },
 	{ state: "Crown", label: "Коронка (Cr)", colorClass: "bg-blue-600 text-white" },
 	{ state: "Implant", label: "Имплант (Im)", colorClass: "bg-indigo-600 text-white" },
 	{ state: "Missing", label: "Удален (R)", colorClass: "bg-slate-600 text-white" },

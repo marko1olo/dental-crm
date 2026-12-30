@@ -19,13 +19,13 @@
 	}
 }
 
-.clinical-soap-grid {
+.clinical-diary-grid {
 	display: grid;
 	grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
 	gap: 12px;
 }
 
-.clinical-soap-card {
+.clinical-diary-card {
 	padding: 10px 12px;
 	background: var(--paper-soft);
 	border: 1px solid var(--line);
@@ -35,7 +35,7 @@
 	gap: 4px;
 }
 
-.clinical-soap-title {
+.clinical-diary-title {
 	font-size: 11px;
 	font-weight: 800;
 	letter-spacing: 0.05em;
@@ -45,7 +45,7 @@
 	gap: 6px;
 }
 
-.clinical-soap-body {
+.clinical-diary-body {
 	font-size: 12px;
 	line-height: 1.45;
 	color: var(--ink);

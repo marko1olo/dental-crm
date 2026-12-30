@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { ROLE_REGISTRY } from "../security/roleRegistry.js";
 
 export const CONFIG_AUDIT_SENSITIVE_KEY_PATTERN =
 	/(secret|token|password|passwd|api_key|apikey|private_key|webhook_secret|credential|auth_key)/i;
@@ -315,7 +316,7 @@ export function formatConfigAuditSnapshotMarkdown(
 	lines.push(`- **Источник шаблона:** ${sourceTitle}`);
 	lines.push(`- **Цель применения:** ${targetTitle}`);
 	lines.push(
-		`- **Инициатор:** ${snapshot.actorDisplayName ?? "Администратор системы"}`,
+		`- **Инициатор:** ${snapshot.actorDisplayName ?? ROLE_REGISTRY.admin.labelRu}`,
 	);
 	lines.push(`- **Применено параметров:** ${snapshot.appliedCount}`);
 	lines.push(

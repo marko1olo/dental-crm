@@ -40,7 +40,7 @@ export function PatientPassportCollapsible({
 			<summary className="settings-advanced-toggle">
 				<span className="settings-advanced-label">
 					<span className="settings-advanced-icon">
-						<FileText size={16} className="text-teal-600 dark:text-teal-400" aria-hidden="true" />
+						<FileText size={16} className="text-[var(--teal-text)]" aria-hidden="true" />
 					</span>
 					Паспортные данные и реквизиты документов
 				</span>

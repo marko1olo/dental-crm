@@ -9,51 +9,51 @@ interface DrawerSoapSectionProps {
 export const DrawerSoapSection: React.FC<DrawerSoapSectionProps> = ({ visit }) => {
 	return (
 		<div className="space-y-3">
-			<div className="clinical-soap-card">
-				<div className="clinical-soap-title">
-					<Clock className="w-3 h-3 text-amber-500" />
-					<span>Жалобы (Subjective)</span>
+			<div className="clinical-diary-card">
+				<div className="clinical-diary-title">
+					<Clock className="w-3 h-3 text-[var(--warn-fg)]" />
+					<span>Жалобы</span>
 				</div>
-				<div className="clinical-soap-body">{visit.complaints || "Активных жалоб не предъявляет."}</div>
+				<div className="clinical-diary-body">{visit.complaints || "Активных жалоб не предъявляет."}</div>
 			</div>
 
 			{visit.anamnesis && (
-				<div className="clinical-soap-card">
-					<div className="clinical-soap-title">
-						<User className="w-3 h-3 text-blue-500" />
+				<div className="clinical-diary-card">
+					<div className="clinical-diary-title">
+						<User className="w-3 h-3 text-[var(--info-fg)]" />
 						<span>Анамнез заболевания и жизни</span>
 					</div>
-					<div className="clinical-soap-body">{visit.anamnesis}</div>
+					<div className="clinical-diary-body">{visit.anamnesis}</div>
 				</div>
 			)}
 
-			<div className="clinical-soap-card">
-				<div className="clinical-soap-title">
+			<div className="clinical-diary-card">
+				<div className="clinical-diary-title">
 					<Stethoscope className="w-3 h-3 text-[var(--teal-text)]" />
-					<span>Объективно (Status Localis)</span>
+					<span>Объективно</span>
 				</div>
-				<div className="clinical-soap-body">
+				<div className="clinical-diary-body">
 					{visit.statusLocalis || "Слизистая оболочка интактна, десна без признаков воспаления."}
 				</div>
 			</div>
 
-			<div className="clinical-soap-card">
-				<div className="clinical-soap-title">
-					<Sparkles className="w-3 h-3 text-indigo-500" />
-					<span>Протокол лечения и манипуляции (Assessment & Plan)</span>
+			<div className="clinical-diary-card">
+				<div className="clinical-diary-title">
+					<Sparkles className="w-3 h-3 text-[var(--primary-text)]" />
+					<span>Лечение и манипуляции</span>
 				</div>
-				<div className="clinical-soap-body font-normal">
+				<div className="clinical-diary-body font-normal">
 					{visit.treatmentProtocol || "Проведено плановое терапевтическое лечение."}
 				</div>
 			</div>
 
 			{visit.recommendations && (
-				<div className="clinical-soap-card">
-					<div className="clinical-soap-title">
-						<CheckCircle2 className="w-3 h-3 text-emerald-500" />
+				<div className="clinical-diary-card">
+					<div className="clinical-diary-title">
+						<CheckCircle2 className="w-3 h-3 text-[var(--ok-fg)]" />
 						<span>Назначения и рекомендации</span>
 					</div>
-					<div className="clinical-soap-body">{visit.recommendations}</div>
+					<div className="clinical-diary-body">{visit.recommendations}</div>
 				</div>
 			)}
 		</div>

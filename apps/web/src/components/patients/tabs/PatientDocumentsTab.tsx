@@ -108,7 +108,7 @@ export const PatientDocumentsTab: React.FC<PatientDocumentsTabProps> = React.mem
 					</div>
 				) : (
 					<div className="p-4 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] text-center flex flex-col items-center gap-1.5">
-						<div className="w-10 h-10 rounded-full bg-teal-500/10 text-teal-600 dark:text-teal-400 flex items-center justify-center">
+						<div className="w-10 h-10 rounded-full bg-[var(--teal-surface)] text-[var(--teal-text)] flex items-center justify-center">
 							<FileCheck size={20} />
 						</div>
 						<h4 className="text-xs font-bold text-[var(--ink)] m-0">

@@ -43,7 +43,7 @@ export const PatientBlankContractBanner: React.FC<{
 				className="min-h-[44px] sm:min-h-[32px] px-3.5 rounded-xl font-semibold text-xs gap-1.5 shadow-xs"
 				data-testid="admin-form-print-blank-contract-btn"
 				title="Распечатать чистый бланк договора"
-				leftIcon={<FileText size={15} className="shrink-0 text-amber-600 dark:text-amber-400" />}
+				leftIcon={<FileText size={15} className="shrink-0 text-[var(--warn-fg)]" />}
 			>
 				<span>Печать бланка договора</span>
 			</DenteButton>
@@ -64,7 +64,7 @@ export const PatientBlankContractBanner: React.FC<{
 				className="min-h-[44px] sm:min-h-[32px] px-3.5 rounded-xl font-semibold text-xs gap-1.5 shadow-xs"
 				data-testid="admin-form-print-blank-consent-btn"
 				title="Распечатать чистый бланк согласия на лечение"
-				leftIcon={<FileText size={15} className="shrink-0 text-teal-600 dark:text-teal-400" />}
+				leftIcon={<FileText size={15} className="shrink-0 text-[var(--teal-text)]" />}
 			>
 				<span>Печать бланка согласия</span>
 			</DenteButton>

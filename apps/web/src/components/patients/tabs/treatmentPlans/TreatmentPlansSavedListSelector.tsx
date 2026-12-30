@@ -22,7 +22,7 @@ const STATUS_MAP: Record<string, { label: string; badgeClass: string }> = {
 	},
 	Active: {
 		label: "Активный",
-		badgeClass: "bg-teal-100 text-teal-800 dark:bg-teal-950/40 dark:text-teal-300",
+		badgeClass: "bg-[var(--teal-soft)] text-[var(--teal-text)]",
 	},
 	Draft: {
 		label: "Черновик",
@@ -75,7 +75,7 @@ export const TreatmentPlansSavedListSelector: React.FC<TreatmentPlansSavedListSe
 							onClick={() => onSelectPlan(pl.id)}
 							className={`min-h-[44px] h-auto px-3.5 py-2 text-xs font-semibold rounded-xl text-left shrink-0 justify-start gap-2.5 ${
 								isCurrent
-									? "border-[var(--teal,var(--brand-primary))] bg-[var(--teal-soft)] text-[var(--ink)] ring-1 ring-[var(--teal)]/40 shadow-xs"
+									? "border-[var(--teal-border)] bg-[var(--teal-soft)] text-[var(--ink)] ring-1 ring-[var(--teal-ring)] shadow-xs"
 									: "bg-[var(--paper-soft)] text-[var(--muted)] hover:text-[var(--ink)]"
 							}`}
 						>

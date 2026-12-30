@@ -68,10 +68,10 @@ export const MobilePatientHistoryTab: React.FC<MobilePatientHistoryTabProps> = (
 							<div key={appt.id} className="p-3.5 rounded-2xl bg-[var(--paper)] border border-[var(--line)] shadow-2xs flex flex-col gap-2" data-testid={`mobile-visit-card-${appt.id}`}>
 								<div className="flex items-center justify-between gap-2">
 									<div className="flex items-center gap-1.5 text-xs font-bold text-[var(--ink)]">
-										<Clock size={13} className="text-teal-600 dark:text-teal-400" />
+										<Clock size={13} className="text-[var(--teal-text)]" />
 										<span>{dateStr} в {timeStr}</span>
 									</div>
-									<span className={`text-[11px] font-bold px-2 py-0.5 rounded-md border ${appt.status === "completed" ? "bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border-emerald-500/30" : appt.status === "in_treatment" ? "bg-teal-500/15 text-teal-800 dark:text-teal-300 border-teal-500/30 animate-pulse" : "bg-[var(--paper-soft)] text-[var(--muted)] border-[var(--line)]"}`}>
+									<span className={`text-[11px] font-bold px-2 py-0.5 rounded-md border ${appt.status === "completed" ? "bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border-emerald-500/30" : appt.status === "in_treatment" ? "bg-[var(--teal-soft)] text-[var(--teal-text)] border-[var(--teal-border)] animate-pulse" : "bg-[var(--paper-soft)] text-[var(--muted)] border-[var(--line)]"}`}>
 										{statusRu}
 									</span>
 								</div>

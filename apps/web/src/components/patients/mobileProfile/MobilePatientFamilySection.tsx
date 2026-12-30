@@ -162,7 +162,7 @@ export function MobilePatientFamilySection({
 									className={`mobile-family-member-chip max-md:text-xs ${isCurrent ? "active" : ""}`}
 									data-testid={`mobile-family-member-${memberId}`}
 									title={`Переключиться на карточку: ${memberName}`}
-									leftIcon={<User size={13} className={isCurrent ? "text-teal-600" : "text-[var(--muted)]"} aria-hidden="true" />}
+									leftIcon={<User size={13} className={isCurrent ? "text-[var(--teal-text)]" : "text-[var(--muted)]"} aria-hidden="true" />}
 								>
 									<span className="font-bold">{memberName}</span>
 									<span className="text-xs px-1.5 rounded bg-[var(--paper)] text-[var(--muted)] border border-[var(--line)]">

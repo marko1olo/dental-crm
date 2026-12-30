@@ -38,8 +38,8 @@ export const PatientTimelineThumbnail: React.FC<PatientTimelineThumbnailProps> =
 				<div className="flex flex-col items-center justify-center w-full h-full text-slate-500">
 					{is3DScan ? (
 						<>
-							<Box className="w-6 h-6 mb-1 opacity-80 text-teal-400" />
-							<span className="text-[10px] font-mono text-teal-300">3D-СКАН</span>
+							<Box className="w-6 h-6 mb-1 opacity-80 text-[var(--palette-teal-300)]" />
+							<span className="text-[10px] font-mono text-[var(--palette-teal-300)]">3D-СКАН</span>
 						</>
 					) : isCbct ? (
 						<>

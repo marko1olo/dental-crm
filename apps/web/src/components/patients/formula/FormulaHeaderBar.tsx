@@ -26,7 +26,7 @@ export const FormulaHeaderBar: React.FC<FormulaHeaderBarProps> = React.memo(
 		return (
 			<div className="flex items-center justify-between gap-2 flex-wrap pb-3 border-b border-[var(--glass-border)]">
 				<div className="flex items-center gap-2 flex-wrap min-w-0 max-w-full">
-					<div className="w-8 h-8 rounded-xl bg-teal-500/10 text-teal-600 flex items-center justify-center shrink-0">
+					<div className="w-8 h-8 rounded-xl bg-[var(--teal-surface)] text-[var(--teal-text)] flex items-center justify-center shrink-0">
 						<ToothMolar className="w-4 h-4" />
 					</div>
 					<div className="min-w-0 flex-1 basis-[220px]">
@@ -86,7 +86,7 @@ export const FormulaHeaderBar: React.FC<FormulaHeaderBarProps> = React.memo(
 								<span className="text-[var(--muted)]">кп:</span>
 								<span className="font-mono text-rose-500 font-extrabold">{kpuStats.primaryC ?? kpuStats.c}к</span>
 								<span className="text-[var(--glass-border)]">•</span>
-								<span className="font-mono text-teal-600 font-extrabold">{kpuStats.primaryP ?? kpuStats.p}п</span>
+								<span className="font-mono text-[var(--teal-text)] font-extrabold">{kpuStats.primaryP ?? kpuStats.p}п</span>
 								<span className="text-[var(--glass-border)]">=</span>
 								<span className="font-mono font-black text-[var(--ink)]">{kpuStats.primaryTotal ?? (kpuStats.c + kpuStats.p)}</span>
 							</>
@@ -95,7 +95,7 @@ export const FormulaHeaderBar: React.FC<FormulaHeaderBarProps> = React.memo(
 								<span className="text-[var(--muted)]">{kpuStats.isMixed ? "КПУ+кп:" : "КПУ:"}</span>
 								<span className="font-mono text-rose-500 font-extrabold">{kpuStats.c}К</span>
 								<span className="text-[var(--glass-border)]">•</span>
-								<span className="font-mono text-teal-600 font-extrabold">{kpuStats.p}П</span>
+								<span className="font-mono text-[var(--teal-text)] font-extrabold">{kpuStats.p}П</span>
 								<span className="text-[var(--glass-border)]">•</span>
 								<span className="font-mono text-slate-500 font-extrabold">{kpuStats.u}У</span>
 								<span className="text-[var(--glass-border)]">=</span>

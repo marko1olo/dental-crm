@@ -56,7 +56,7 @@ export const PatientRepresentativeFields: React.FC<PatientRepresentativeFieldsPr
 								onClick={(e) => { e.preventDefault(); handleSelectRelationship(opt.value, opt.recipient); }}
 								className={`min-h-[44px] sm:min-h-[32px] px-3.5 text-xs font-semibold ${
 									isSelected
-										? "bg-teal-500/15 text-[var(--teal-text)] border-[var(--teal)] shadow-xs font-bold"
+										? "bg-[var(--teal-soft)] text-[var(--teal-text)] border-[var(--teal-border)] shadow-xs font-bold"
 										: "bg-[var(--paper-soft)]"
 								}`}
 								data-testid={`admin-rep-chip-${opt.value.toLowerCase()}`}

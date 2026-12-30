@@ -23,7 +23,7 @@ export const MobilePatientDocumentsTab: React.FC<MobilePatientDocumentsTabProps>
 			title: "Договор на оказание медицинских услуг",
 			desc: "Печать чистого бланка договора для зоны ожидания",
 			icon: FileText,
-			iconBg: "bg-teal-500/10 text-teal-600 dark:text-teal-400",
+			iconBg: "bg-[var(--teal-surface)] text-[var(--teal-text)]",
 			onClick: () => void printBlankMedicalContract(patient),
 			testId: "mobile-doc-contract-btn",
 		},
@@ -67,7 +67,7 @@ export const MobilePatientDocumentsTab: React.FC<MobilePatientDocumentsTabProps>
 							multiline
 							fullWidth
 							onClick={item.onClick}
-							className="min-h-[64px] p-3.5 rounded-2xl hover:border-[var(--teal)] justify-between text-left shadow-2xs"
+							className="min-h-[64px] p-3.5 rounded-2xl hover:border-[var(--teal-border)] justify-between text-left shadow-2xs"
 							data-testid={item.testId}
 							rightIcon={<ChevronRight size={16} className="text-[var(--muted)] shrink-0" />}
 						>

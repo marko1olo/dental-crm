@@ -181,6 +181,50 @@ function printTaxCertificateHtml(
 	}
 }
 
+export interface FamilyWalletTaxSummaryCardProps {
+	readonly selectedYear: number;
+	readonly totalGrand: number;
+	readonly totalCode01: number;
+	readonly totalCode02: number;
+	readonly totalRefund13: number;
+}
+
+export const FamilyWalletTaxSummaryCard: React.FC<FamilyWalletTaxSummaryCardProps> = ({
+	selectedYear,
+	totalGrand,
+	totalCode01,
+	totalCode02,
+	totalRefund13,
+}) => (
+	<div
+		className="p-4 rounded-xl bg-[var(--teal-surface)] border border-[var(--teal-border)] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-2xs"
+		data-testid="family-wallet-tax-summary-card"
+	>
+		<div className="flex flex-col gap-1">
+			<span className="text-xs font-semibold text-[var(--muted)]">
+				Расходы семьи за {selectedYear} год:
+			</span>
+			<div className="flex items-baseline gap-2 flex-wrap">
+				<span className="dente-money font-sans tabular-nums text-xl sm:text-2xl font-black text-[var(--ink)]">
+					{money(totalGrand)}
+				</span>
+				<span className="text-xs text-[var(--muted)]">
+					(Код 01: {money(totalCode01)} • Код 02: {money(totalCode02)})
+				</span>
+			</div>
+		</div>
+
+		<div className="p-2.5 px-3.5 rounded-xl bg-[var(--paper)] border border-[var(--line)] text-left sm:text-right shadow-2xs shrink-0">
+			<span className="text-xs font-medium text-[var(--ink-muted)] block">
+				Возврат 13% семьи
+			</span>
+			<span className="dente-money font-sans tabular-nums text-lg sm:text-xl font-black text-[var(--success-ink)] block mt-0.5">
+				+{money(totalRefund13)}
+			</span>
+		</div>
+	</div>
+);
+
 export const FamilyWalletTaxSection: React.FC<FamilyWalletTaxSectionProps> =
 	React.memo(function FamilyWalletTaxSection({ familyData }) {
 		const clinicProfile = useAppStore((s) => s.clinicProfileDraft);
@@ -267,30 +311,13 @@ export const FamilyWalletTaxSection: React.FC<FamilyWalletTaxSectionProps> =
 
 				{/* Summary Family Benefit Card */}
 				{certificates.length > 0 && (
-					<div className="p-4 rounded-xl bg-gradient-to-r from-teal-500/10 via-emerald-500/5 to-transparent border border-teal-500/25 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-2xs">
-						<div className="flex flex-col gap-1">
-							<span className="text-xs font-semibold text-[var(--muted)]">
-								Расходы семьи за {selectedYear} год:
-							</span>
-							<div className="flex items-baseline gap-2 flex-wrap">
-								<span className="text-xl sm:text-2xl font-black text-[var(--ink)]">
-									{money(totalGrand)}
-								</span>
-								<span className="text-xs text-[var(--muted)]">
-									(Код 01: {money(totalCode01)} • Код 02: {money(totalCode02)})
-								</span>
-							</div>
-						</div>
-
-						<div className="p-2.5 px-3.5 rounded-xl bg-[var(--paper)] border border-[var(--line)] text-left sm:text-right shadow-2xs shrink-0">
-							<span className="text-xs font-medium text-[var(--ink-muted)] block">
-								Возврат 13% семьи
-							</span>
-							<span className="text-lg sm:text-xl font-black text-[var(--success-ink)] block mt-0.5 font-mono">
-								+{money(totalRefund13)}
-							</span>
-						</div>
-					</div>
+					<FamilyWalletTaxSummaryCard
+						selectedYear={selectedYear}
+						totalGrand={totalGrand}
+						totalCode01={totalCode01}
+						totalCode02={totalCode02}
+						totalRefund13={totalRefund13}
+					/>
 				)}
 
 				{/* Loading State */}
@@ -298,7 +325,7 @@ export const FamilyWalletTaxSection: React.FC<FamilyWalletTaxSectionProps> =
 					<div className="p-8 flex flex-col items-center justify-center gap-2 bg-[var(--paper)] rounded-xl border border-[var(--line)] text-center">
 						<Loader2 className="w-6 h-6 animate-spin text-[var(--teal-text)]" />
 						<span className="text-xs text-[var(--muted)]">
-							Формирование справок ФНС за {selectedYear} год...
+							Формирование справок ФНС за {selectedYear} год…
 						</span>
 					</div>
 				)}
@@ -397,7 +424,7 @@ export const FamilyWalletTaxSection: React.FC<FamilyWalletTaxSectionProps> =
 											<span className="text-xs font-medium text-[var(--ink-muted)] block">
 												К возврату 13%
 											</span>
-											<span className="text-sm sm:text-base font-bold text-[var(--success-ink)] font-mono block">
+											<span className="dente-money font-sans tabular-nums text-sm sm:text-base font-bold text-[var(--success-ink)] block">
 												+{money(cert.estimated13PercentRefundRub)}
 											</span>
 										</div>

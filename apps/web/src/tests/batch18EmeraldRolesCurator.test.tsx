@@ -18,6 +18,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
+import { ROLE_REGISTRY } from "@dental/shared";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import {
@@ -206,7 +207,7 @@ describe("Batch 18: Dark Theme WCAG, Dynamic Role Counts, Curator Labels & CSS F
 		assert.equal(formatCuratorRoleLabel("registrar"), ROLE_DISPLAY_NAMES.registrar);
 		assert.equal(formatCuratorRoleLabel("unknown_custom_slug"), "");
 		assert.equal(formatCuratorRoleLabel("manager"), "Управляющий");
-		assert.equal(formatCuratorRoleLabel("admin"), "Администратор системы");
+		assert.equal(formatCuratorRoleLabel("admin"), ROLE_REGISTRY.admin.labelRu);
 		assert.equal(readStaffDisplayName({ fullName: "  " }), "Сотрудник");
 
 		const html = renderToStaticMarkup(

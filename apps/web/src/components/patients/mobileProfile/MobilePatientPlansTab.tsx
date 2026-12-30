@@ -136,7 +136,7 @@ export const MobilePatientPlansTab: React.FC<MobilePatientPlansTabProps> = ({
 								</div>
 
 								<div className="flex items-center justify-between text-xs pt-1 border-t border-[var(--line-subtle,#f1f5f9)]">
-									<div className="font-mono font-bold text-teal-700 dark:text-teal-400">
+									<div className="dente-money font-sans tabular-nums font-bold text-[var(--teal-text)]">
 										{money(Number(plan.totalCostRub ?? plan.totalRub ?? 0))}
 									</div>
 									<DenteButton

@@ -48,7 +48,7 @@ export const PatientDocumentItemCard: React.FC<PatientDocumentItemCardProps> = (
 
 	return (
 		<div
-			className="p-3 sm:p-3.5 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors hover:border-[var(--teal)]/40 mb-2"
+			className="p-3 sm:p-3.5 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors hover:border-[var(--teal-border)] mb-2"
 			data-testid={`patient-doc-row-${doc.id}`}
 		>
 			<div className="flex flex-col gap-1 min-w-0">
@@ -67,7 +67,7 @@ export const PatientDocumentItemCard: React.FC<PatientDocumentItemCardProps> = (
 						</span>
 					)}
 					{(isSignedSms || doc.signatureSvg || doc.signatureAttestation?.mode === "simple_electronic_signature") && (
-						<span className="text-[11px] px-2 py-0.5 rounded-md font-bold bg-teal-500/10 text-teal-700 dark:text-teal-300 border border-teal-500/20 inline-flex items-center gap-1" data-testid={`badge-signed-pep-${doc.id}`}>
+						<span className="text-[11px] px-2 py-0.5 rounded-md font-bold bg-[var(--teal-surface)] text-[var(--teal-text)] border border-[var(--teal-border)] inline-flex items-center gap-1" data-testid={`badge-signed-pep-${doc.id}`}>
 							<CheckCircle2 size={11} />
 							<span>Подписано ПЭП</span>
 						</span>
@@ -110,13 +110,13 @@ export const PatientDocumentItemCard: React.FC<PatientDocumentItemCardProps> = (
 			</div>
 
 			<div className="flex items-center gap-1.5 flex-wrap shrink-0">
-				<DenteButton type="button" variant="secondary" size="sm" onClick={() => onAuditDoc(doc.id)} className="px-2.5 hover:border-[var(--teal)] text-xs font-semibold gap-1.5 shadow-2xs" data-testid={`btn-patient-audit-doc-${doc.id}`} leftIcon={<ShieldCheck size={13} className="text-teal-600 dark:text-teal-400" />}>
+				<DenteButton type="button" variant="secondary" size="sm" onClick={() => onAuditDoc(doc.id)} className="px-2.5 hover:border-[var(--teal-border)] text-xs font-semibold gap-1.5 shadow-2xs" data-testid={`btn-patient-audit-doc-${doc.id}`} leftIcon={<ShieldCheck size={13} className="text-[var(--teal-text)]" />}>
 					<span>Аудит</span>
 				</DenteButton>
 				<DenteButton type="button" variant="secondary" size="sm" onClick={() => onOpenDocHtml(doc.id)} className="px-2.5 text-[var(--muted)] hover:text-[var(--ink)] text-xs font-semibold gap-1.5" data-testid={`btn-patient-open-doc-${doc.id}`} leftIcon={<FileText size={13} />}>
 					<span>Открыть</span>
 				</DenteButton>
-				<DenteButton type="button" variant="secondary" size="sm" onClick={() => onDownloadPdf(doc.id)} className="px-2.5 text-xs font-semibold gap-1.5" data-testid={`btn-patient-pdf-doc-${doc.id}`} leftIcon={<Printer size={13} className="text-teal-600 dark:text-teal-400" />}>
+				<DenteButton type="button" variant="secondary" size="sm" onClick={() => onDownloadPdf(doc.id)} className="px-2.5 text-xs font-semibold gap-1.5" data-testid={`btn-patient-pdf-doc-${doc.id}`} leftIcon={<Printer size={13} className="text-[var(--teal-text)]" />}>
 					<span>Печать / PDF</span>
 				</DenteButton>
 				{!effectiveFrozenSha && doc.status !== "voided" && onFreezeDoc ? (
@@ -133,7 +133,7 @@ export const PatientDocumentItemCard: React.FC<PatientDocumentItemCardProps> = (
 				) : null}
 				{isDraft && (
 					<>
-						<DenteButton type="button" variant="secondary" size="sm" onClick={() => onTabletSign?.(doc)} className="px-2.5 border-[var(--teal)] text-[var(--teal-text)] text-xs font-semibold gap-1.5 shadow-2xs" data-testid={`btn-patient-tablet-sign-${doc.id}`} leftIcon={<FileSignature size={13} />}>
+						<DenteButton type="button" variant="secondary" size="sm" onClick={() => onTabletSign?.(doc)} className="px-2.5 border-[var(--teal-border)] text-[var(--teal-text)] text-xs font-semibold gap-1.5 shadow-2xs" data-testid={`btn-patient-tablet-sign-${doc.id}`} leftIcon={<FileSignature size={13} />}>
 							<span>Подписать (ПЭП)</span>
 						</DenteButton>
 						<DenteButton type="button" variant="secondary" size="sm" onClick={() => onRequestIssue?.(doc)} className="px-3 text-xs font-semibold gap-1.5 shadow-2xs" data-testid={`btn-patient-issue-doc-${doc.id}`} leftIcon={<FileSignature size={13} />}>

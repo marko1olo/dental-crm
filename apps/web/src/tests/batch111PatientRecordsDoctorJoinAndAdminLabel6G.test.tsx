@@ -6,7 +6,7 @@
  *    `night`, `oled`, `calm_teal`, `contrast`, `sakura`, `ocean`, `emerald`, `cyber_xray`,
  *    `warm_sand`) × 5 backdrops (`--bg`, `--paper`, `--paper-soft`, `--paper-strong`, `--elev`):
  *    `--teal-text` on solid surfaces and alpha-composited `--teal-soft` / `--teal-surface` >= 4.5:1.
- * 2. Live SSR of all 14 migrated `patients/` components verifies semantic tokens are emitted
+ * 2. Live SSR of all 13 active migrated `patients/` components verifies semantic tokens are emitted
  *    and zero hardcoded `teal-*` Tailwind utilities remain in rendered markup.
  * 3. `ROLE_REGISTRY.admin.labelRu` SSOT parity across `ru-RU` + all 7 locale `nav.ts` files,
  *    `WorkspaceShell` default role labels (omitted prop fallback), and `widgetFetchUtils.roleLabel`.
@@ -24,7 +24,6 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { roleLabel } from "../components/analytics/analyticsWidgetModules/widgetFetchUtils";
 import { DrawerFooter } from "../components/patients/patientHistory/DrawerFooter";
-import { DrawerHeader } from "../components/patients/patientHistory/DrawerHeader";
 import { DrawerSoapSection } from "../components/patients/patientHistory/DrawerSoapSection";
 import { HistoryDetailDrawer } from "../components/patients/patientHistory/HistoryDetailDrawer";
 import { HistoryFiltersBar } from "../components/patients/patientHistory/HistoryFiltersBar";
@@ -201,7 +200,7 @@ describe("Batch111 — Patients Teal Tokens (PostCSS AST + 11 Themes), Admin SSO
 		assert.deepEqual(failures, [], `WCAG AA failures:\n${failures.join("\n")}`);
 	});
 
-	it("2. All 14 migrated patients/ components render zero raw teal-* classes and emit semantic CSS variables", () => {
+	it("2. All 13 active migrated patients/ components render zero raw teal-* classes and emit semantic CSS variables", () => {
 		const rendered: ReadonlyArray<readonly [string, string]> = [
 			[
 				"MarketingSourceCard",
@@ -236,16 +235,6 @@ describe("Batch111 — Patients Teal Tokens (PostCSS AST + 11 Themes), Admin SSO
 					React.createElement(DrawerFooter, {
 						visit: SAMPLE_VISIT,
 						onAddToTreatmentPlan: () => {},
-					}),
-				),
-			],
-			[
-				"DrawerHeader",
-				renderToStaticMarkup(
-					React.createElement(DrawerHeader, {
-						visit: SAMPLE_VISIT,
-						formattedDateStr: "20.12.2026 09:30",
-						onClose: () => {},
 					}),
 				),
 			],
@@ -359,9 +348,9 @@ describe("Batch111 — Patients Teal Tokens (PostCSS AST + 11 Themes), Admin SSO
 		assert.equal(identityHtml.includes("var(--teal-surface)"), true);
 		assert.equal(identityHtml.includes("var(--teal-border)"), true);
 
-		const drawerHeaderHtml = rendered[4]?.[1] ?? "";
-		assert.equal(drawerHeaderHtml.includes("Д-р Орлова М.И."), true);
-		assert.equal(drawerHeaderHtml.includes("Врач-стоматолог"), false);
+		const historyDrawerHtml = rendered.find(([name]) => name === "HistoryDetailDrawer")?.[1] ?? "";
+		assert.equal(historyDrawerHtml.includes("Д-р Орлова М.И."), true);
+		assert.equal(historyDrawerHtml.includes("Врач-стоматолог"), false);
 	});
 
 	it("3. roleAdmin matches clinic-admin SSOT across all 7 locales and stays distinct from roleSystemAdmin", () => {

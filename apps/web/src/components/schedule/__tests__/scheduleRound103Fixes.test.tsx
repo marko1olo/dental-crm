@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { ROLE_REGISTRY } from "@dental/shared";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -63,7 +64,7 @@ describe("Round 103 Schedule UI/UX Fixes (SCH-02..SCH-09)", () => {
 		const primaryBtnSlice = html.slice(primaryBtnStart, primaryBtnEnd + 1);
 		assert.ok(primaryBtnSlice.includes("h-9"), "Primary CTA must be 36px (h-9)");
 		assert.ok(primaryBtnSlice.includes("bg-[var(--primary)]"), "Primary CTA must use var(--primary)");
-		assert.ok(primaryBtnSlice.includes("text-white"), "Primary CTA must use crisp white text");
+		assert.ok(primaryBtnSlice.includes("text-[var(--primary-fg)]"), "Primary CTA must use semantic --primary-fg");
 
 		assert.ok(!html.includes('data-testid="schedule-toolbar-free-slots-btn"'));
 		assert.ok(!html.includes('data-testid="schedule-toolbar-waitlist-btn"'));
@@ -151,7 +152,7 @@ describe("Round 103 Schedule UI/UX Fixes (SCH-02..SCH-09)", () => {
 					roleFocusOrder={["owner", "doctor"]}
 					staffRoleLabels={{
 						owner: "Владелец",
-						admin: "Администратор системы",
+						admin: ROLE_REGISTRY.admin.labelRu,
 						head_doctor: "Главный врач",
 						manager: "Управляющий",
 						accountant: "Бухгалтер",
@@ -410,7 +411,8 @@ describe("Round 103 Schedule UI/UX Fixes (SCH-02..SCH-09)", () => {
 		assert.ok(html60.includes('data-testid="appointment-debt-badge-a-60"'), "Debt signal must show when balance < 0");
 		assert.ok(/\d{2}:\d{2}–\d{2}:\d{2}/.test(html60), "60m card shows full time range in header");
 		assert.equal(html60.includes("60 мин"), false, "60m card omits redundant duration when header shows time range and procedure is present");
-		assert.ok(html60.includes("bg-teal-50/65"), "In-chair status must apply subtle teal tint");
+		assert.ok(html60.includes("bg-[var(--teal-surface)]"), "In-chair status must apply subtle semantic teal surface tint");
+		assert.equal(html60.includes("bg-teal-50/65"), false, "In-chair status must not use raw bg-teal-50/65");
 
 		const html15 = renderToStaticMarkup(
 			<AppointmentGridCard

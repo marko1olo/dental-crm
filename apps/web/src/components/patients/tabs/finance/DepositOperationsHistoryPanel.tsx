@@ -31,7 +31,7 @@ export const DepositOperationsHistoryPanel: React.FC<DepositOperationsHistoryPan
 				</div>
 				<div className="flex items-center gap-2">
 					{onOpenTaxCertificate && (
-						<DenteButton type="button" variant="secondary" size="sm" onClick={onOpenTaxCertificate} data-testid="btn-finance-tax-certificate" className="px-3 border-teal-500/30 bg-teal-500/10 text-teal-800 dark:text-teal-200 text-xs font-semibold gap-1.5 hover:bg-teal-500/20" title="Оформить справку для налогового вычета" leftIcon={<FileCheck className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400 shrink-0" />}>
+						<DenteButton type="button" variant="secondary" size="sm" onClick={onOpenTaxCertificate} data-testid="btn-finance-tax-certificate" className="px-3 border-[var(--teal-border)] bg-[var(--teal-surface)] text-[var(--teal-text)] text-xs font-semibold gap-1.5 hover:bg-[var(--teal-soft)]" title="Оформить справку для налогового вычета" leftIcon={<FileCheck className="w-3.5 h-3.5 text-[var(--teal-text)] shrink-0" />}>
 							<span className="hidden sm:inline">Справка для налогового вычета</span><span className="sm:hidden">Вычет</span>
 						</DenteButton>
 					)}

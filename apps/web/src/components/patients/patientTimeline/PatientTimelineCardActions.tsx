@@ -69,7 +69,7 @@ export const PatientTimelineCardActions: React.FC<PatientTimelineCardActionsProp
 					className="flex-1 h-6 min-h-0 px-2 rounded text-[10px] font-bold gap-1"
 					data-testid={`btn-timeline-launch-scan3d-${study.id}`}
 					title="Открыть интраоральный 3D-скан (STL/PLY)"
-					leftIcon={<Box className="w-3 h-3 text-teal-200" />}
+					leftIcon={<Box className="w-3 h-3 text-current" />}
 				>
 					<span>3D-скан</span>
 				</DenteButton>

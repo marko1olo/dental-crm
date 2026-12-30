@@ -325,9 +325,9 @@ export const PatientReclamationsHistoryTab: React.FC<PatientReclamationsHistoryT
 							variant="secondary"
 							size="sm"
 							onClick={handleOpenWarranty}
-							className="max-sm:min-h-[44px] hover:border-[var(--teal)] shadow-2xs"
+							className="max-sm:min-h-[44px] hover:border-[var(--teal-border)] shadow-2xs"
 							title="Открыть студию Гарантийного паспорта и актов переделки"
-							leftIcon={<ShieldCheck className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400 shrink-0" />}
+							leftIcon={<ShieldCheck className="w-3.5 h-3.5 text-[var(--teal-text)] shrink-0" />}
 						>
 							<span>Гарантийный паспорт</span>
 						</DenteButton>
@@ -355,7 +355,7 @@ export const PatientReclamationsHistoryTab: React.FC<PatientReclamationsHistoryT
 							className="w-8 px-0 max-sm:w-11 max-sm:h-11 text-[var(--ink-muted)] hover:text-[var(--ink)]"
 							title="Обновить список рекламаций"
 							aria-label="Обновить"
-							leftIcon={<RefreshCw className={`w-3.5 h-3.5 shrink-0 ${isLoading ? "animate-spin text-teal-600" : ""}`} />}
+							leftIcon={<RefreshCw className={`w-3.5 h-3.5 shrink-0 ${isLoading ? "animate-spin text-[var(--teal-text)]" : ""}`} />}
 						/>
 					</div>
 				</div>
@@ -513,7 +513,7 @@ export const PatientReclamationsHistoryTab: React.FC<PatientReclamationsHistoryT
 				{/* Индикатор загрузки */}
 				{isLoading && reclamations.length === 0 && (
 					<div className="py-8 flex flex-col items-center justify-center gap-2 text-[var(--muted)]">
-						<RefreshCw size={24} className="animate-spin text-teal-600" />
+						<RefreshCw size={24} className="animate-spin text-[var(--teal-text)]" />
 						<span className="text-xs">Загрузка истории рекламаций пациента...</span>
 					</div>
 				)}
@@ -562,7 +562,7 @@ export const PatientReclamationsHistoryTab: React.FC<PatientReclamationsHistoryT
 														{formattedDate}
 													</span>
 													{rec.toothNumber && (
-														<span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-teal-500/10 text-teal-700 dark:text-teal-300 border border-teal-500/30">
+														<span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-[var(--teal-surface)] text-[var(--teal-text)] border border-[var(--teal-border)]">
 															Зуб {rec.toothNumber}
 														</span>
 													)}
@@ -588,7 +588,7 @@ export const PatientReclamationsHistoryTab: React.FC<PatientReclamationsHistoryT
 
 												{rec.proposedAction && (
 													<div className="mt-2 text-xs flex items-center gap-1.5 text-[var(--muted)] bg-[var(--paper-soft)] px-2.5 py-1.5 rounded-lg border border-[var(--line)]">
-														<FileText size={13} className="shrink-0 text-teal-600 dark:text-teal-400" />
+														<FileText size={13} className="shrink-0 text-[var(--teal-text)]" />
 														<span>
 															<strong>Решение:</strong> {rec.proposedAction}
 														</span>
@@ -622,9 +622,9 @@ export const PatientReclamationsHistoryTab: React.FC<PatientReclamationsHistoryT
 												variant="secondary"
 												size="sm"
 												onClick={handleOpenWarranty}
-												className="h-7 px-2.5 text-[11px] hover:border-[var(--teal)]"
+												className="h-7 px-2.5 text-[11px] hover:border-[var(--teal-border)]"
 												title="Открыть акт гарантийной переделки 0 ₽"
-												leftIcon={<Wrench className="w-3 h-3 shrink-0 text-teal-600" />}
+												leftIcon={<Wrench className="w-3 h-3 shrink-0 text-[var(--teal-text)]" />}
 											>
 												<span>Акт (0 ₽)</span>
 											</DenteButton>

@@ -4,7 +4,7 @@
  */
 
 import React, { useEffect, useRef, useState } from "react";
-import { shiftCalendarDay } from "@dental/shared";
+import { ROLE_REGISTRY, shiftCalendarDay } from "@dental/shared";
 import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd } from "@dental/shared/time/clinicTime";
 import { UserCheck, Calendar, FileText, CheckCircle2, AlertCircle } from "lucide-react";
 import { clientLogger } from "../../../services/logging/clientLogger";
@@ -31,7 +31,7 @@ export function formatCuratorRoleLabel(role: string): string {
 	const matched = Object.entries(ROLE_DISPLAY_NAMES).find(([key]) => key === trimmed);
 	if (matched) return matched[1];
 	if (trimmed === "administrator") return "Администратор";
-	if (trimmed === "admin") return "Администратор системы";
+	if (trimmed === "admin") return ROLE_REGISTRY.admin.labelRu;
 	if (trimmed === "manager") return "Управляющий";
 	return "";
 }

@@ -44,7 +44,7 @@ export const FormulaStampBar: React.FC<FormulaStampBarProps> = React.memo(
 								className={`min-h-[28px] h-7 px-2.5 text-[11px] font-bold rounded-lg gap-1 ${
 									isSelected
 										? `${opt.colorClass} shadow-xs ring-1 ring-white/50`
-										: "bg-[var(--paper)] text-[var(--ink)] border border-[var(--line)] hover:border-[var(--teal)] hover:bg-[var(--paper-soft)]"
+										: "bg-[var(--paper)] text-[var(--ink)] border border-[var(--line)] hover:border-[var(--teal-border)] hover:bg-[var(--paper-soft)]"
 								}`}
 								title={`Установить статус: ${opt.label}`}
 							>
@@ -68,7 +68,7 @@ export const FormulaStampBar: React.FC<FormulaStampBarProps> = React.memo(
 
 				<div className="flex items-center gap-2">
 					{selectedTeeth.length > 0 && (
-						<span className="text-xs font-bold text-[var(--teal-text)] bg-teal-500/10 px-2 py-0.5 rounded-md">
+						<span className="text-xs font-bold text-[var(--teal-text)] bg-[var(--teal-surface)] px-2 py-0.5 rounded-md">
 							Выбрано зубов: {selectedTeeth.join(", ")}
 						</span>
 					)}

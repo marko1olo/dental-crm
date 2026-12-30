@@ -30,8 +30,8 @@ export const FamilyDepositTopupSection: React.FC<FamilyDepositTopupSectionProps>
 
 		return (
 			<div className="flex flex-col gap-4">
-				<div className="p-3 rounded-xl bg-teal-500/10 border border-teal-500/20 text-xs text-teal-950 dark:text-teal-200 flex items-start gap-2 shadow-2xs">
-					<Info className="w-4 h-4 shrink-0 text-teal-600 dark:text-teal-400 mt-0.5" />
+				<div className="p-3 rounded-xl bg-[var(--teal-surface)] border border-[var(--teal-border)] text-xs text-[var(--ink)] flex items-start gap-2 shadow-2xs">
+					<Info className="w-4 h-4 shrink-0 text-[var(--teal-text)] mt-0.5" />
 					<span>
 						Пополнение зачисляется в общий фонд и доступно всей семье.
 					</span>
@@ -88,7 +88,7 @@ export const FamilyDepositTopupSection: React.FC<FamilyDepositTopupSectionProps>
 					leftIcon={<CheckCircle2 className="w-4 h-4 shrink-0" />}
 				>
 					<span>
-						{submitting ? "Пополнение..." : "Внести средства на счет семьи"}
+						{submitting ? "Пополняю…" : "Пополнить счёт семьи"}
 					</span>
 				</DenteButton>
 			</div>
