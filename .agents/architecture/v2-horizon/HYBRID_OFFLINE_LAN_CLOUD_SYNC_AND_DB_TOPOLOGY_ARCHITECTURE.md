@@ -1,5 +1,10 @@
 # 🌐 DENTE CRM — Единая Архитектура Гибридного Хранения, Офлайн/LAN/Cloud Синхронизации, Мастера Сети и Топологии/Веса БД PG18
 
+> **Срез синхронизации `2026-12-30` (`Wave32`, `HEAD = 4b672721c6`):**
+> - **✅ `8d73db0ca5` (`B312`, `10/10 mut`, `6/6 ×2`):** `assertNonBannedSecret` добавлен в `lanMeshAutoJoinService.ts`, `lanMeshOrchestrator.ts` и `budgetTokenManager.ts`.
+> - **🟡 Активно в WT (`не запушено`):** `B320` (тест `https://` для `lanMesh`, очистка `photoBridgeRoutes`), `B322` (`syncWatermarkMaintenanceService.ts` — `selectDistinct` уже снят в WT).
+> - **Hard Locks:** **`DDL 0365`** (`17` PK + `egisz_outbox UNIQUE` + индексы + `DENTETB2` restore), `backups/` (`118k+` ф. / `7 012` орг.), `DEFAULT_CLINIC_MODE`, `DeepSeek 4.1`, `MINE-11`, PAT rotation, `gitleaks MISSING`.
+>
 > **Срез синхронизации `2026-12-29` (`HEAD = 16f39c65ab`, Batch 3 1:1 архив `§0 AS-IS` → `91.4 → 82.5 KB`, `missingNonEmptyLines = 0`!):** вершина DDL = **`0364 APPLIED`** (следующий свободный **`0365`**); `16f39c65ab` (`backupRetentionWorker.ts` пропуск лога/таймера при `DENTE_BACKUP_MODE=off`; **`backups/` `118 438` в сессии / `118 402` на диске / `7 012` брошенных орг.**); `c239ea05d6` (сняты `x-organization-id` схемы в `lanMeshDiscoveryAndAutoJoinRoutes.ts` и `lanMeshSyncRoutes.ts`); открыты `Scout db9315d0` (`P0-1 createOfflineFallbackDashboard`, `P0-2 503 storm`, `P1` Electron `boot-slot-state.json`/temp/symlink/`recursive:false`).
 > **Срез синхронизации `2026-12-27 (HEAD = 7357a2bceb)`:** вершина DDL выросла до **`0359 APPLIED`** (следующий свободный `0360`); `hash ratchet` закрыт **`9 → 2 → 0`** (`306a92a9b3` → `866ea8bee8`), `11 ssrfSafe*Fetch -> 1 SSOT` (`306a92a9b3`), `4` HTTP-семейства клонов `-552L` (`909972f5da`), `Guard-Hardener V18` (`7357a2bceb`). Закрытие `HYB-GAP-1..6` (`syncBidirectional`, `TempIdResolver`, `:4443`, `Warm LAN Standby` демоны) остаётся в очереди.
 > **Статус:** `📐 MASTER ARCHITECTURE BLUEPRINT` | **Дата среза:** `2026-12-07` | **Базовая ветка:** `main`

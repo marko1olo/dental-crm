@@ -1,6 +1,11 @@
 # 🌍 ГЛОБАЛЬНАЯ ИНТЕРНАЦИОНАЛИЗАЦИЯ (`i18n / l10n`), МУЛЬТИ-ЮРИСДИКЦИИ И МЕЖДУНАРОДНОЕ МАСШТАБИРОВАНИЕ (`СНГ → ЕС / UK → MENA → US / GLOBAL`, `I1–I5`)
 
 > **Статус документа:** Мастер-чертёж глобального масштабирования (`I1–I5`, поверх текущей базы РФ и `V3-B4 DDL 0321` + `0343`).
+> **Живой срез `2026-12-30` (`Wave32`, `HEAD = 4b672721c6`):**
+> - **✅ `eabea4e95e` (`B310+B311`) & `cc482d558c` (`B313`):** проброс `clinicTimezone` в `DentalLabRegistryPanel.tsx` и `DentalLabStudioModal.tsx:205`; восстановлены `4` пропуска `ё` в `scheduleCatalogData.ts` (остаются `:60,63,65` `"Подтвержден/Завершен/Отменен"`).
+> - **🟡 Открыто / WT (`не запушено`):** `B315` снизил `"Стоматологическая клиника"` в `apps/web/src` prod до **`48f/58h`** (`46f/54h` non-demo); открыты TZ-хвосты `useDentalLabStudioState.ts:789` (`isOrderOverdue(ord)` без `clinicTimezone`) и `ClinicalTasksHubRedTeam.test.tsx` (`clinicalTaskDeadlines.ts:27` уже принимает `clinicTimezone`).
+> - **Hard Locks:** `DEFAULT_CLINIC_MODE`, `DDL 0365`, `DeepSeek 4.1`, `MINE-11`, `backups/`, PAT rotation, `gitleaks MISSING`.
+>
 > **Живой срез Wave 3 (`2026-12-29`, `HEAD = d40cf95168`, `7` локальных коммитов ждут TLS `schannel`/`openssl`, `Scout 843faefb` 1:1):**
 > - **Счётчики долга (+ Топ-20 продовых файлов):** `₽` **`622/2057`**, `ru-RU` **`431/896`**, `localhost` **`39/62`**, `+7` **`150/290`**, `x-dente-*` **`98/300`**, `hidden md/sm:block` **`75/102`**.
 > - **`[ПРОВЕРЕНО: ЧИСТО]` (`5` `hidden md:block` компонентов):** `TreatmentPlansTab`, `HygieneStudioModal`, `GnathoTmjStudioModal`, `DoctorPayrollReport`, `OnlineBookingHeader`.

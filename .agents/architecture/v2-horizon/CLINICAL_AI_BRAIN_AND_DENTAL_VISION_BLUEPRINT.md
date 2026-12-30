@@ -1,5 +1,11 @@
 # 🧠 DENTE CRM — Архитектурный чертёж клинического ИИ-мозга, шумостойкого Ambient Scribe и Dental Vision (`CLINICAL_AI_BRAIN_AND_DENTAL_VISION_BLUEPRINT`)
 
+> **Срез `2026-12-30` (`Wave32`, `HEAD = 4b672721c6`, ветка `main`):**
+> - **✅ `8d73db0ca5` (`B312`, `10/10 mut`, `6/6 ×2`):** точный `BigInt` half-up расчёт `%`-скидок (`calculatePercentDiscountKopecksBigInt`) и прямой `bigint` в `kopecksToNumericString` в AI-инструментах (`clinicDomainAdminTools`, `agentExcellenceTools`, `manageBillingCashboxTool`), дедуп `requireSafeKopecksNumber` и `budget getSecretKey`, `assertNonBannedSecret` в `budgetTokenManager` и `lanMesh*`.
+> - **✅ `4b672721c6` (`B317`, `10/10 mut`, `4/4 ×2`):** `radiology/` синие Darkroom hex (`#0f151b|#1e2933|#090d11`) → **`0/0`**, `DARKROOM_TOKEN_SCOPE` подключён на `6` корней / `8` порталов; вне `radiology/` осталось `3f/3h` `#090d11` (`DiagnosticDrawerImagingTab.tsx`, `ToothRvgViewport.tsx`, `TopLevelSurfaceRouters.tsx`) и тёмно-зелёные hex в `imaging/`.
+> - **🟡 Активно в WT (`не запушено`):** `B323` (`ChairsideHUDProposals.tsx:192` `var(--info, #3b82f6)` — в паре с `DentalLabOrdersKanbanBoard.tsx:41`), `B321` (`money.ts` `calculatePercentDiscountKopecksBigInt`/`formatDiscountPercent`/`assertWholeKopecks`).
+> - **Hard Locks:** `DeepSeek 4.1` (до решения владельца), `MINE-11`, `DEFAULT_CLINIC_MODE` (`"one_chair"`), `DDL 0365`, `backups/`, PAT rotation, `gitleaks MISSING`.
+>
 > **Срез `2026-12-27` (`HEAD = 837b4754ac`, ветка `main`):** длинные исторические срезы, SQL DDL и справочные листинги перенесены 1:1 без потерь в [`_archive/CLINICAL_AI_BRAIN_AND_DENTAL_VISION_BLUEPRINT_ARCHIVE.md`](./_archive/CLINICAL_AI_BRAIN_AND_DENTAL_VISION_BLUEPRINT_ARCHIVE.md). Актуальная очередь волн — [`00_MASTER_EXECUTION_ORDER.md`](./00_MASTER_EXECUTION_ORDER.md), реестр долгов — [`SYSTEMIC_ROT_RATCHET.md`](../../../SYSTEMIC_ROT_RATCHET.md).
 
 

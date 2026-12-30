@@ -1,5 +1,11 @@
 # 🎨 Том 08E — Поэкранная UI/UX Библия Идеальной Стоматологической CRM, Реестр Текущих Косяков и Дополнительные Волны Совершенства (`W43 → W48`)
 
+> **Срез `2026-12-30` (`DocsSync-Wave32`, `HEAD = 4b672721c6` — `B310+B311`, `B313`, `B317` ✅):**
+> - **✅ `4b672721c6` (`B317`, `16` ф., `10/10 mut`, `4/4 ×2`):** **`radiology/` синие Darkroom hex (`#0f151b|#1e2933|#090d11`) `14f/25h → 0/0`** (`--palette-graphite-*`), `DARKROOM_TOKEN_SCOPE` подключён на `6` корней / `8` порталов; `#090d11` вне `radiology/` = `3f/3h` (`DiagnosticDrawerImagingTab.tsx`, `ToothRvgViewport.tsx`, `TopLevelSurfaceRouters.tsx`).
+> - **✅ `cc482d558c` (`B313`, `19` ф., `11/11 mut`, `4/4 ×2`):** `4-token` CSS **`70/107 → 55/68`**, `rgba(51,65,85)` **`8/11 → 6/7`** (`sanpin.css` + `sanpinMobileCards.css` → `var(--line)`), dark-контраст `.inventory-confirm-danger` (`payloadInventoryFields.css`) и `bookingRoot.css` `--dbw-*-light`, `4` `ё` в `scheduleCatalogData.ts`.
+> - **✅ `eabea4e95e` (`B310+B311`, `19` ф., `11/11+10/10 mut`):** `--warning-strong`/`--rose-surface`/`--rose-ink → 0/0`, `ClinicalTasksTable.css` dark WCAG, `CbctSecondStudyModal.tsx:502` bare `--bad-*`, `SelectedPatientCard.tsx:49`, `DentalLabRegistryPanel` + `DentalLabStudioModal.tsx:205` `clinicTimezone`, `OrthopedicPassport*` без фантомного имени клиники.
+> - **🟡 Открыто / WT (`не запушено`):** `var(--info, #3b82f6)` (`2f/2h`: `ChairsideHUDProposals.tsx:192`, `DentalLabOrdersKanbanBoard.tsx:41`), `bookingStreamlined.css:39,53` (raw `rgba(217,119,6,0.3)`/`rgba(185,28,28,0.3)`), `scheduleCatalogData.ts:60,63,65`, `web_stomat_prod = 48f/58h` WT (`B315`). *(Добавить в тихое окно `24-screen 4-State PNG`: `B310`, `B313`, `B317`.)*
+>
 > **Срез `2026-12-30` (`DocsSync-Wave23`, `HEAD = 1f9a74d5df` — `B211`, `B213`, `B214`, `B221`, `B224` ✅):**
 > - **✅ `1824a20daf` (`B211`, `11/11 mut`, `67/67 PASS`):** подключён Privacy Shield CSS (`chairside-ergonomics.css`, `0 !important`, `.dente-money` и мобильный баланс), исправлен `cyber-xray → cyber_xray`.
 > - **✅ `3c59e743d5` (`B221`, `8/8 mut`) · `3ad5356a25` (`B214`, `8/8 mut`) · `7e1590c177` (`B224`, `12/12 mut`) · `bf768ff0d6` (`B213`, `11/11 mut`):** `var(--info-bg,)` `0/0` CSS/TSX и `var(--ok-bg,)` `0/0` TSX, **2FP удалён `DicomImportHeader.tsx`**, `0` local-TZ в `imaging/`, `patientTimeline/`, `visit/`, `mobileShiftModal/`.

@@ -1,5 +1,11 @@
 # ✨ DENTE CRM — Мастер-Чертёж: Эстетика (DSD 2.0), Ортодонтия & Бесплатный DentalMonitoring, Голосовая Пародонтология и Гнатология/ВНЧС (`Visual Case Acceptance Engine`)
 
+> **Срез `2026-12-30` (`Wave32`, `HEAD = 4b672721c6`, ветка `main`):**
+> - **✅ `eabea4e95e` (`B310+B311`, `11/11+10/10 mut`):** `perioHeatmap.ts`, `odontogramCatalogData.ts:88-90` (`--bad-bg/--bad-line/--bad-fg`, `--warning-strong/--rose-* → 0/0`), `OrthopedicPassport*` без фантомного имени клиники, `labWarrantyAndA4Formatter.ts` nullable `cementationProtocol`, `DentalLabRegistryPanel.tsx` + `DentalLabStudioModal.tsx:205` (`clinicTimezone`), `CbctSecondStudyModal.tsx:502` без alpha-сжатия.
+> - **✅ `4b672721c6` (`B317`, `10/10 mut`, `4/4 ×2`):** `radiology/` `#0f151b|#1e2933|#090d11 → 0/0`, `DARKROOM_TOKEN_SCOPE` подключён на `6` корней / `8` порталов.
+> - **🟡 Активно в WT (`не запушено`):** `B319` (`labOrderMarkInstalledDb`/`warrantyPassportHandler` SSOT), `B323` (`useDentalLabStudioState.ts:789` `isOrderOverdue(ord)` без `clinicTimezone`, `DentalLabOrdersKanbanBoard.tsx:41` `var(--info, #3b82f6)`).
+> - **Hard Locks:** `DEFAULT_CLINIC_MODE`, `DDL 0365`, `DeepSeek 4.1`, `MINE-11`, `backups/`, PAT rotation, `gitleaks MISSING`.
+>
 > **Срез `2026-12-27` (`HEAD = 5e86eafbb8`, ветка `main`):** закрытый SQL-листинг `DDL 0340` (файл `apps/api/drizzle/0340_aesthetic_ortho_perio_gnatho_studio.sql` уже присутствует в репозитории) перенесён 1:1 без потерь в [`_archive/AESTHETIC_ORTHO_PERIO_AND_VISUAL_CASE_ACCEPTANCE_BLUEPRINT_ARCHIVE.md`](./_archive/AESTHETIC_ORTHO_PERIO_AND_VISUAL_CASE_ACCEPTANCE_BLUEPRINT_ARCHIVE.md). Все 4 клинических движка, контракты `routeFactories`, Mobile HIG и дорожная карта `V3-A1..A4` сохранены в живом томе.
 
 

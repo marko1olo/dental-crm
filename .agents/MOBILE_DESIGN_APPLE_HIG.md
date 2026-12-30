@@ -1,5 +1,11 @@
 # 📱 DENTE MOBILE HUMAN INTERFACE GUIDELINES (iOS / iPadOS) & ANTI-DESKTOP-SQUEEZE MANIFESTO
 
+> **Срез `2026-12-30` (`HEAD = 4b672721c6`, `DocsSync-Wave32` — `B310`, `B313`, `B317` ✅):**
+> - **✅ `4b672721c6` (`B317`, `10/10 mut`, `4/4 ×2`):** `mobileRadiology.css` переведён на `--palette-graphite-*` (с сохранением `--bad-line: rgba(248, 113, 113, 0.5)`), `MobilePatientShowcaseOverlay.tsx` обёрнут в `DARKROOM_TOKEN_SCOPE`; **`radiology/` синие Darkroom hex → `0/0`**.
+> - **✅ `cc482d558c` (`B313`, `11/11 mut`, `4/4 ×2`):** `sanpinMobileCards.css` и `sanpin.css` (`rgba(51,65,85)` → `var(--line)`, общий срез **`8/11 → 6/7`**), dark-контраст `bookingRoot.css` `--dbw-*-light` и `payloadInventoryFields.css`, `4-token` CSS **`70/107 → 55/68`**.
+> - **✅ `eabea4e95e` (`B310`, `11/11 mut`):** `ClinicalTasksTable.css` dark WCAG, `SelectedPatientCard.tsx:49`, `--warning-strong/--rose-surface/--rose-ink → 0/0`.
+> - **🟡 Открыто / WT (`не запушено`):** `bookingStreamlined.css:39,53` (raw `rgba(217,119,6,0.3)`/`rgba(185,28,28,0.3)`), `var(--info, #3b82f6)` (`2f/2h`), `scheduleCatalogData.ts:60,63,65`, `useDentalLabStudioState.ts:789` (TZ). *(Все свежие UI-правки ждут `4-State PNG` `1440×900` + `390×844` Light/Dark.)*
+>
 > **Срез `2026-12-30` (`HEAD = 1f9a74d5df`, `DocsSync-Wave23` — `B211`, `B213`, `B214`, `B221`, `B224` ✅):**
 > - **✅ `1824a20daf` (`B211`, `11/11 mut`, `67/67 PASS`):** подключён Privacy Shield CSS (`chairside-ergonomics.css`, мобильный баланс `.dente-money` и отступ тоста, `0 !important`, low-spec fallback), исправлен `cyber-xray → cyber_xray`.
 > - **✅ `bf768ff0d6` (`B213`, `11/11 mut`) · `7e1590c177` (`B224`, `12/12 mut`) · `3c59e743d5` (`B221`, `8/8 mut`) · `3ad5356a25` (`B214`, `8/8 mut`):** `mobileShiftModal`, `patientTimeline`, `visit`, `ScanHistoryRow` и `DicomViewerModal` → `clinicTimezone` (`0` local-TZ); `var(--ok-bg,)` / `var(--info-bg,)` прод = **`0/0`**.

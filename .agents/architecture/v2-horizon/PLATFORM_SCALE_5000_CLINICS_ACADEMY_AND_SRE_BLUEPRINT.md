@@ -1,5 +1,10 @@
 # 🏗️ ПЛАТФОРМЕННОЕ МАСШТАБИРОВАНИЕ (`500 → 5 000+` КЛИНИК), `DENTE ACADEMY`, ZERO-TOUCH SRE / CHAOS И EMBEDDED FINTECH DENTE CRM
 
+> **Срез `2026-12-30` (`Wave32`, `HEAD = 4b672721c6`, ветка `main`):**
+> - **✅ `8d73db0ca5` (`B312`) & `4b672721c6` (`B317`):** `assertNonBannedSecret` в `budgetTokenManager` и `lanMesh*`, дедуп `budget getSecretKey` и `requireSafeKopecksNumber`; `radiology/` `#0f151b|#1e2933|#090d11 → 0/0`.
+> - **🟡 Очереди / БД / WT (`не запушено`):** в WT `B322` уже снял `selectDistinct` в `4/5` сервисов (`outboxRetryQueue.ts`, `planHunterEngine.ts`, `syncWatermarkMaintenanceService.ts`, `TaskQueueService.ts`; остаётся `messengerBridgeService.ts:561`); в `campaignsSchema.ts:83-92` отсутствует составной индекс `(status, due_at, organization_id)` для `communication_tasks`; в `inventoryTechCardsTable.ts:23` `organization_id` остаётся nullable.
+> - **Hard Locks:** **`DDL 0365`**, `backups/`, `DEFAULT_CLINIC_MODE`, `DeepSeek 4.1`, `MINE-11`, PAT rotation, `gitleaks MISSING`.
+>
 > **Срез `2026-12-29` (`HEAD = d40cf95168`, ветка `main`, `7` коммитов локально ждут восстановления TLS `schannel`/`openssl`; `eb1764d859`: пакетный `pruneOldBackups()` + `DENTE_BACKUP_MODE=off`, `backups/` `117 506` ф. / `7 012` брошенных орг):** SQL DDL (`5.1–5.2`), а также детальные справочные разделы `1.1`, `1.4`, `2.2`, `3.2`, `3.4`, `4.2`, `4.3`, `5.4` перенесены 1:1 без потерь в [`_archive/PLATFORM_SCALE_5000_CLINICS_ACADEMY_AND_SRE_BLUEPRINT_ARCHIVE.md`](./_archive/PLATFORM_SCALE_5000_CLINICS_ACADEMY_AND_SRE_BLUEPRINT_ARCHIVE.md). Актуальная очередь волн — [`00_MASTER_EXECUTION_ORDER.md`](./00_MASTER_EXECUTION_ORDER.md), реестр долгов — [`SYSTEMIC_ROT_RATCHET.md`](../../../SYSTEMIC_ROT_RATCHET.md).
 
 > **Статус документа:** Мастер-чертёж платформенного горизонта (`P1–P5`, поверх закрытых `B1–B8`, `S1–S6`, `G1–G4`, `O1–O6`, `V3-F1/F2-FISCAL`).

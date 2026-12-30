@@ -1,5 +1,10 @@
 # 🔐 DENTE CRM — ТОМ `08W`: Пароли, PIN-коды, «Забыл пароль», Токены, Мульти-сессии и Управление доступом
 
+> **Срез синхронизации `2026-12-30` (`Wave32`, `HEAD = 4b672721c6`):**
+> - **✅ `8d73db0ca5` (`B312`, `10/10 mut`, `6/6 ×2`):** дедуп `budget getSecretKey`, строгий `assertNonBannedSecret` в `budgetTokenManager.ts`, `lanMeshAutoJoinService.ts` и `lanMeshOrchestrator.ts`.
+> - **🟡 Открыто / WT (`не запушено`):** в WT `B318` (`batch318YandexVkHostAndWebhook6G.test.ts`) переводит `yandexCalendar.ts` и `vk/botRoutes.ts` на `resolveSafePublicOrigin` (`webcal://` → **`0/0`** в WT) и fail-closed `VK_CONFIRMATION_TOKEN`; живые остатки в `apps/api/src`: `2` legacy fallback `process.env.AUTH_SECRET` (`labPortalTokenSecurity.ts:62`, `labScanDirectUpload.ts:102`), `43f/95h` `createHmac` в прод-коде, `actorUserId: null` в `telegramCareRequestsAndCallbacks.ts:165,205`.
+> - **Hard Locks:** `senior_admin` invites, `accountant` `/accounting-periods`, `DEFAULT_CLINIC_MODE`, `clinicalWorkloadReportsRoutes`, `DDL 0365`, `DeepSeek 4.1`, `MINE-11`, `backups/`, **plaintext GitHub PAT rotation**, **`gitleaks MISSING` в `PATH`**.
+>
 > **Срез синхронизации `2026-12-29` (`HEAD = 53503f2cf8`, Batch 10–11):**
 > - **✅ Усилена защита локального TLS/хранилища и TG-авторизации:** `f2ae5688cf` + `5d421a8460` + `dc964d0838` (Electron `writeBufferDurableSync` + `0o600` + `lstatSync` в 11 писателях вкл. `desktopSecretVault`, `aiSecretsAndConnectivityBridge`, `ipcValidation 85/90`), `7fe9bc791b` + `263b1bab8b` + `c0522137a6` (X.690 `derInt` + `serial > 0` в Electron и `installer/{shared,windows}/lan-tls-bootstrap.mjs` + parity-тест), `c0522137a6` (`scheduleMutationGuard` `401/403/400/ok`), `53503f2cf8` (`FaqZeroTokenResolver` `escapeHtml`, `clinicName` в `createDenteTelegramLinkCode`).
 > - **🔐 P0 открыто (владельцу):** plaintext GitHub PAT в `.git/config` `origin` URL — вынести в Credential Manager и выполнить ротацию.
