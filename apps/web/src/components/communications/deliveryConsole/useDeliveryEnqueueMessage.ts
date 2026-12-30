@@ -34,7 +34,7 @@ export function useDeliveryEnqueueMessage(
 	async function enqueueMessage() {
 		if (enqueueBusy) return;
 		if (busy) {
-			showToast("Выполняется фоновая синхронизация, подождите завершения...", "info");
+			showToast("Обновляем журнал отправки. Подождите пару секунд и нажмите снова.", "info");
 			return;
 		}
 		const recipient = enqueueRecipient.trim();
@@ -81,7 +81,7 @@ export function useDeliveryEnqueueMessage(
 			setEnqueueSubject("");
 			await loadAll();
 		} catch (error) {
-			showToast(actionFailureToast("Ошибка выполнения операции", extractHttpStatus(error)), "error");
+			showToast(actionFailureToast("Сообщение не поставлено в очередь", extractHttpStatus(error)), "error");
 			setNotice(failNotice(error, "Сообщение не поставлено в очередь. Текст и адрес не пропали — исправьте и нажмите ещё раз."));
 		} finally {
 			setEnqueueBusy(false);

@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import type { ImagingStudy } from "@dental/shared";
+import { useEffectiveClinicTimezone } from "../../../lib/effectiveClinicTimezone";
 import { is3DScanUrl } from "../../lab/LabAttachScanModal";
 import { formatStudyDateKey, type PatientTimelineProps, type TimelineDatePreset } from "./types";
 import { filterTimelineStudies, groupStudiesByDate } from "./timelineFilterUtils";
@@ -13,7 +14,10 @@ export function usePatientTimelineLogic(props: PatientTimelineProps) {
 		onOpenScan3d,
 		onOpenViewer,
 		defaultZoomPx = 140,
+		clinicTimezone,
+		referenceDate,
 	} = props;
+	const effectiveClinicTimezone = useEffectiveClinicTimezone(clinicTimezone);
 
 	const [internalActiveId, setInternalActiveId] = useState<string | null>(studies[0]?.id || null);
 	const activeStudyId = externalActiveStudyId !== undefined ? externalActiveStudyId : internalActiveId;
@@ -29,8 +33,10 @@ export function usePatientTimelineLogic(props: PatientTimelineProps) {
 			date: selectedDateFilter,
 			datePreset: selectedDatePreset,
 			tooth: selectedToothFilter,
+			clinicTimezone: effectiveClinicTimezone,
+			referenceDate,
 		});
-	}, [studies, selectedModalityFilter, selectedDateFilter, selectedDatePreset, selectedToothFilter]);
+	}, [studies, selectedModalityFilter, selectedDateFilter, selectedDatePreset, selectedToothFilter, effectiveClinicTimezone, referenceDate]);
 
 	const groupedStudies = useMemo(() => groupStudiesByDate(filteredStudies), [filteredStudies]);
 

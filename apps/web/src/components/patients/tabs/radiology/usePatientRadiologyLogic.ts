@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { type ImagingStudy } from "@dental/shared";
 import { showToast } from "../../../GlobalToast";
 import { HttpResponseError } from "../../../../lib/apiResponseHandler";
+import { useEffectiveClinicTimezone } from "../../../../lib/effectiveClinicTimezone";
 import { fetchPatientImagingStudiesApi } from "../../../../services/patientsApi";
 import { routeOpenCbctPopout } from "../../../../utils/runtimeRouter";
 import { isDemoPatientId, isDemoShowcaseMode } from "../../../../lib/demoMode";
@@ -16,14 +17,16 @@ import { filterAndSortStudies } from "./radiologyStudyFilters";
 interface UsePatientRadiologyLogicParams {
 	patientId?: string | null | undefined;
 	patientName?: string | null | undefined;
+	clinicTimezone?: string | null | undefined;
 	onOpenStudio?: ((study: ImagingStudy) => void) | undefined;
 	onOpenViewer?: ((study: ImagingStudy) => void) | undefined;
 	onOpenScan3d?: ((study: ImagingStudy) => void) | undefined;
 }
 
 export function usePatientRadiologyLogic({
-	patientId, patientName, onOpenStudio, onOpenViewer, onOpenScan3d,
+	patientId, patientName, clinicTimezone, onOpenStudio, onOpenViewer, onOpenScan3d,
 }: UsePatientRadiologyLogicParams) {
+	const effectiveClinicTimezone = useEffectiveClinicTimezone(clinicTimezone);
 	const [studies, setStudies] = useState<ImagingStudy[]>([]);
 	const [isLoading, setIsLoading] = useState<boolean>(true);
 	const [error, setError] = useState<string | null>(null);
@@ -116,11 +119,12 @@ export function usePatientRadiologyLogic({
 	}, []);
 
 	const { sortedStudies, filteredStudies } = useMemo(
-		() => filterAndSortStudies(studies, tactileFilters),
-		[studies, tactileFilters],
+		() => filterAndSortStudies(studies, tactileFilters, { clinicTimezone: effectiveClinicTimezone }),
+		[studies, tactileFilters, effectiveClinicTimezone],
 	);
 
 	return {
+		clinicTimezone: effectiveClinicTimezone,
 		studies, sortedStudies, filteredStudies, isLoading, error, loadPatientStudies,
 		activeScan3dStudy, setActiveScan3dStudy, active2dStudy, setActive2dStudy,
 		showHotFolder, setShowHotFolder, showCtSelector, setShowCtSelector,

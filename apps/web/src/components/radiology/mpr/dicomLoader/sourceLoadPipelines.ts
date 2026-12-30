@@ -244,6 +244,20 @@ export async function executeDicomwebCbctLoad(
 	}
 }
 
+async function cancelSliceResponseBodyQuietly(res: Response, context: string): Promise<void> {
+	if (res.body && !res.bodyUsed && typeof res.body.cancel === "function") {
+		try {
+			await res.body.cancel();
+		} catch (cancelErr: unknown) {
+			clientLogger.debug(
+				`[useCbctDicomLoader] Failed to cancel ${context} slice response body`,
+				cancelErr,
+				{ module: "useCbctDicomLoader" },
+			);
+		}
+	}
+}
+
 /** Loads a CBCT study from explicit `wadouri:` or HTTP slice URLs with bounded concurrency. */
 export async function executeImageIdsCbctLoad(
 	imageIds: readonly string[],
@@ -290,7 +304,12 @@ export async function executeImageIdsCbctLoad(
 						signal: batchAbort.signal,
 					});
 					if (!res.ok) {
+						await cancelSliceResponseBodyQuietly(res, `HTTP ${res.status}`);
 						throw new Error(`HTTP ${res.status} при загрузке среза ${idx + 1}`);
+					}
+					if (signal.aborted || batchAbort.signal.aborted || !isCurrentLoad()) {
+						await cancelSliceResponseBodyQuietly(res, "aborted");
+						return;
 					}
 					const ab = await readResponseArrayBufferWithProgress(res, {
 						signal: batchAbort.signal,

@@ -1,8 +1,11 @@
 import {
 	SAMPLE_DOCTOR_SHIFT_APPOINTMENTS,
+	shiftCalendarDay,
 	todayDateKeyInTimeZone,
 	type DoctorShiftAppointment,
 } from "@dental/shared";
+import { formatInClinicTz } from "@dental/shared/time/clinicTime";
+import { getEffectiveClinicTimezoneFromStore } from "../../../lib/effectiveClinicTimezone";
 import { persistDoctorShiftBatchSigning } from "../../../services/doctorWorkbenchApi";
 
 export function getShowcaseShiftAppointments(
@@ -51,13 +54,17 @@ export function buildEmergencyAppointment(
 	doctorName: string,
 	shiftDateIso?: string | undefined,
 	commissionPercent = 0,
+	clinicTimezone?: string | null | undefined,
+	now: Date = new Date(),
 ): DoctorShiftAppointment {
-	const now = new Date();
-	const nowTimeStr = now.toTimeString().slice(0, 5);
-	const endHour = new Date(now.getTime() + 30 * 60 * 1000)
-		.toTimeString()
-		.slice(0, 5);
-	const shiftDate = shiftDateIso?.split("T")[0] || todayDateKeyInTimeZone();
+	const effectiveTz = getEffectiveClinicTimezoneFromStore({
+		explicitTimezone: clinicTimezone,
+	});
+	const nowTimeStr = formatInClinicTz(now, effectiveTz, "HH:mm");
+	const endInstant = new Date(now.getTime() + 30 * 60 * 1000);
+	const endHour = formatInClinicTz(endInstant, effectiveTz, "HH:mm");
+	const shiftDate = shiftDateIso?.split("T")[0] || todayDateKeyInTimeZone(effectiveTz, now);
+	const endDate = endHour < nowTimeStr ? shiftCalendarDay(shiftDate, 1) : shiftDate;
 
 	return {
 		id: `apt-emerg-${now.getTime()}`,
@@ -67,7 +74,7 @@ export function buildEmergencyAppointment(
 		patientFullName: "Экстренный пациент (острая боль)",
 		cardNumber: `ЭКСТР-${now.getTime().toString().slice(-4)}`,
 		startsAtIso: `${shiftDate}T${nowTimeStr}:00`,
-		endsAtIso: `${shiftDate}T${endHour}:00`,
+		endsAtIso: `${endDate}T${endHour}:00`,
 		chairName: "Кабинет врача",
 		status: "in_chair",
 		treatmentDescription: "Экстренная стоматологическая помощь (острая боль)",

@@ -14,6 +14,7 @@ export interface PatientRadiologyTabProps {
 	readonly patientName?: string | null | undefined;
 	readonly patientBirthDate?: string | null | undefined;
 	readonly cardNumber?: string | null | undefined;
+	readonly clinicTimezone?: string | null | undefined;
 	readonly onOpenStudio?: ((study: ImagingStudy) => void) | undefined;
 	readonly onOpenScan3d?: ((study: ImagingStudy) => void) | undefined;
 	readonly onOpenViewer?: ((study: ImagingStudy) => void) | undefined;
@@ -24,6 +25,7 @@ export const PatientRadiologyTab: React.FC<PatientRadiologyTabProps> = ({
 	patientName,
 	patientBirthDate,
 	cardNumber,
+	clinicTimezone,
 	onOpenStudio,
 	onOpenViewer,
 	onOpenScan3d,
@@ -31,6 +33,7 @@ export const PatientRadiologyTab: React.FC<PatientRadiologyTabProps> = ({
 	const logic = usePatientRadiologyLogic({
 		patientId,
 		patientName,
+		clinicTimezone,
 		onOpenStudio,
 		onOpenViewer,
 		onOpenScan3d,
@@ -81,6 +84,7 @@ export const PatientRadiologyTab: React.FC<PatientRadiologyTabProps> = ({
 						onOpenViewer={logic.handleOpen2d}
 						onOpenControl={(study) => logic.setActiveControlStudy(study)}
 						onOpenTactileSearch={() => logic.setShowTactileSearch(true)}
+						clinicTimezone={logic.clinicTimezone}
 					/>
 				</div>
 			)}

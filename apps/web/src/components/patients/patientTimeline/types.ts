@@ -30,6 +30,8 @@ export interface PatientTimelineProps {
 	readonly onOpenTactileSearch?: (() => void) | undefined;
 	readonly defaultZoomPx?: number | undefined;
 	readonly className?: string | undefined;
+	readonly clinicTimezone?: string | null | undefined;
+	readonly referenceDate?: Date | undefined;
 }
 
 export interface GroupedDateStudies {

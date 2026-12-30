@@ -1,4 +1,5 @@
 import type { ImagingStudy } from "@dental/shared";
+import { getEffectiveClinicTimezoneFromStore } from "../../../lib/effectiveClinicTimezone";
 import { matchesDatePreset } from "../../radiology/RadiologyPatientSearchModal";
 import { formatStudyDateKey, type GroupedDateStudies, type TimelineDatePreset } from "./types";
 
@@ -7,9 +8,14 @@ export interface TimelineFilterCriteria {
 	readonly date: string;
 	readonly datePreset: TimelineDatePreset;
 	readonly tooth: string;
+	readonly clinicTimezone?: string | null | undefined;
+	readonly referenceDate?: Date | undefined;
 }
 
 export function filterTimelineStudies(studies: readonly ImagingStudy[], criteria: TimelineFilterCriteria): ImagingStudy[] {
+	const effectiveTz = getEffectiveClinicTimezoneFromStore({
+		explicitTimezone: criteria.clinicTimezone,
+	});
 	return studies.filter((study) => {
 		if (criteria.modality !== "all") {
 			const m = (study.modality || study.kind || "").toLowerCase();
@@ -25,7 +31,18 @@ export function filterTimelineStudies(studies: readonly ImagingStudy[], criteria
 			if (info.formattedDate !== criteria.date) return false;
 		}
 		if (criteria.datePreset !== "all") {
-			if (!matchesDatePreset(study.capturedAt || study.studyDate, criteria.datePreset)) return false;
+			if (
+				!matchesDatePreset(
+					study.capturedAt || study.studyDate,
+					criteria.datePreset,
+					undefined,
+					undefined,
+					criteria.referenceDate,
+					effectiveTz,
+				)
+			) {
+				return false;
+			}
 		}
 		if (criteria.tooth !== "all" && String(study.toothCode || "") !== criteria.tooth) return false;
 		return true;

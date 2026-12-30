@@ -8,6 +8,7 @@ export interface UseShiftEmergencyVisitParams {
 	initialDoctorId: string;
 	initialDoctorName: string;
 	initialShiftDateIso: string;
+	clinicTimezone?: string | undefined;
 	commissionPercent?: number | undefined;
 	appointments: readonly DoctorShiftAppointment[];
 	setAppointments: React.Dispatch<React.SetStateAction<readonly DoctorShiftAppointment[]>>;
@@ -30,6 +31,7 @@ export function useShiftEmergencyVisit({
 	initialDoctorId,
 	initialDoctorName,
 	initialShiftDateIso,
+	clinicTimezone,
 	commissionPercent = 0,
 	appointments,
 	setAppointments,
@@ -48,6 +50,7 @@ export function useShiftEmergencyVisit({
 			initialDoctorName,
 			initialShiftDateIso,
 			commissionPercent,
+			clinicTimezone,
 		);
 		const updated = [emergencyApt, ...appointments];
 		setAppointments(updated);
@@ -58,6 +61,7 @@ export function useShiftEmergencyVisit({
 		initialDoctorId,
 		initialDoctorName,
 		initialShiftDateIso,
+		clinicTimezone,
 		commissionPercent,
 		appointments,
 		onAppointmentUpdate,

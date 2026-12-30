@@ -43,8 +43,8 @@ export function DeliveryQueueList({
 			header: "Текст",
 			widthClass: "max-w-[260px]",
 			render: (item) => (
-				<span className="block truncate" title={item?.body ?? ""}>
-					{(item?.body ?? "").length > 80 ? `${(item?.body ?? "").slice(0, 80)}…` : (item?.body ?? "")}
+				<span className="block line-clamp-2 whitespace-normal break-words leading-snug" title={item?.body ?? ""}>
+					{item?.body ?? ""}
 				</span>
 			),
 		},
@@ -117,7 +117,7 @@ export function DeliveryQueueList({
 									maxAttempts={item.maxAttempts}
 								/>
 							</div>
-							<div className="text-[var(--muted)] line-clamp-2">{item?.body ?? ""}</div>
+							<div className="text-[var(--muted)] line-clamp-2 break-words">{item?.body ?? ""}</div>
 							<div className="flex items-center justify-between gap-2 pt-1">
 								<span className="font-mono text-[var(--muted)]">{channelLabels[item.channel] ?? item.channel} · {formatMoment(item.createdAt, clinicTimezone)}</span>
 								<DeliveryQueueRow item={item} busy={busy} outboxAction={outboxAction} />
