@@ -59,13 +59,13 @@ export const EndoCompassPanel: React.FC<EndoCompassPanelProps> = ({
 				className="flex flex-col items-center justify-center p-3.5 bg-[var(--paper-strong)]/95 border border-[var(--line)] rounded-xl text-center backdrop-blur-md shadow-lg gap-2 text-[var(--ink)] w-full"
 				data-testid="endo-compass-empty-state"
 			>
-				<div className="w-8 h-8 rounded-full bg-[rgba(94,234,212,0.12)] border border-[rgba(94,234,212,0.45)] flex items-center justify-center text-[var(--palette-teal-200)]">
-					<Compass className="w-4 h-4 text-[var(--palette-teal-200)]" />
+				<div className="w-8 h-8 rounded-full bg-[var(--teal-soft)] border border-[var(--teal-border)] flex items-center justify-center text-[var(--primary-text)]">
+					<Compass className="w-4 h-4 text-[var(--primary-text)]" />
 				</div>
 				<div className="flex flex-col gap-0.5 items-center">
 					<span className="text-xs font-semibold text-[var(--ink)]">Эндодонтический Компас 3D</span>
-					<span className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full bg-[var(--paper-soft)] border border-[var(--line)] text-[var(--palette-teal-200)] font-medium my-0.5">
-						<span className="w-1.5 h-1.5 rounded-full bg-[var(--palette-teal-300)]" />
+					<span className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full bg-[var(--paper-soft)] border border-[var(--line)] text-[var(--primary-text)] font-medium my-0.5">
+						<span className="w-1.5 h-1.5 rounded-full bg-[var(--primary-text)]" />
 						Готов к трассировке каналов
 					</span>
 					<span className="text-[11px] text-[var(--ink-muted)] max-w-[280px] leading-tight">
@@ -76,7 +76,7 @@ export const EndoCompassPanel: React.FC<EndoCompassPanelProps> = ({
 					variant="secondary"
 					size="sm"
 					onClick={onRunAnalysis}
-					className="mt-1 h-8 min-h-0 px-3.5 rounded-lg text-xs font-semibold bg-[var(--paper-soft)] hover:bg-[var(--paper)] text-[var(--palette-teal-200)] border border-[rgba(94,234,212,0.45)] gap-1.5 shadow-xs"
+					className="mt-1 h-8 min-h-0 px-3.5 rounded-lg text-xs font-semibold bg-[var(--paper-soft)] hover:bg-[var(--paper)] text-[var(--primary-text)] border border-[var(--teal-border)] gap-1.5 shadow-xs"
 					data-testid="endo-compass-start-analysis-btn"
 					leftIcon={<Sparkles className="w-3.5 h-3.5 shrink-0" />}
 				>
@@ -92,9 +92,9 @@ export const EndoCompassPanel: React.FC<EndoCompassPanelProps> = ({
 				className="flex flex-col items-center justify-center p-5 bg-[var(--paper-strong)]/95 border border-[var(--line)] rounded-xl text-center backdrop-blur-md shadow-lg gap-2.5 w-full"
 				data-testid="endo-compass-loading-state"
 			>
-				<div className="w-7 h-7 rounded-full border-2 border-[var(--palette-teal-300)] border-t-transparent animate-spin" />
+				<div className="w-7 h-7 rounded-full border-2 border-[var(--primary-text)] border-t-transparent animate-spin" />
 				<div className="flex flex-col gap-0.5 items-center">
-					<span className="text-xs font-medium text-[var(--palette-teal-200)]">Выполняется трассировка каналов...</span>
+					<span className="text-xs font-medium text-[var(--primary-text)]">Идёт трассировка каналов</span>
 					<span className="text-[10px] text-[var(--ink-muted)]">Анализ анатомии корня по данным КЛКТ</span>
 				</div>
 			</div>
@@ -135,9 +135,9 @@ export const EndoCompassPanel: React.FC<EndoCompassPanelProps> = ({
 			{/* Header: Title, Tooth FDI, Vertucci Badge */}
 			<div className="flex items-center justify-between gap-1.5 pb-1.5 border-b border-[var(--line)]">
 				<div className="flex items-center gap-1.5 min-w-0">
-					<Compass className="w-4 h-4 text-[var(--palette-teal-200)] shrink-0" />
+					<Compass className="w-4 h-4 text-[var(--primary-text)] shrink-0" />
 					<span className="font-semibold text-[var(--ink)] text-xs truncate">
-						Компас 3D • Зуб {data.toothFdi}
+						Компас 3D{data.toothFdi != null && Number.isFinite(data.toothFdi) ? ` · Зуб ${data.toothFdi}` : ""}
 					</span>
 				</div>
 				<div className="flex items-center gap-1 shrink-0">
@@ -172,7 +172,7 @@ export const EndoCompassPanel: React.FC<EndoCompassPanelProps> = ({
 				</div>
 				<div className="flex items-center justify-between">
 					<span className="text-[var(--ink-muted)]">Конусность Ni-Ti:</span>
-					<span className="text-[var(--palette-teal-200)] font-mono font-semibold">
+					<span className="text-[var(--primary-text)] font-mono font-semibold">
 						{data.recommendedTaper} {data.reciprocatingMotion ? "(Реципрок)" : "(Ротация)"}
 					</span>
 				</div>
@@ -196,7 +196,7 @@ export const EndoCompassPanel: React.FC<EndoCompassPanelProps> = ({
 								onClick={() => onSelectCanal(c.id)}
 								className={`w-full h-auto min-h-0 justify-between p-1.5 rounded-lg border text-left ${
 									isSelected
-										? "bg-[rgba(94,234,212,0.12)] border-[rgba(94,234,212,0.55)] text-[var(--ink)] shadow-xs"
+										? "bg-[var(--teal-soft)] border-[var(--teal-border)] text-[var(--ink)] shadow-xs"
 										: "bg-[var(--paper-soft)] border-[var(--line)] hover:bg-[var(--paper)] text-[var(--ink)]"
 								}`}
 								data-testid={`endo-canal-row-${c.id}`}
@@ -247,7 +247,7 @@ export const EndoCompassPanel: React.FC<EndoCompassPanelProps> = ({
 					title="Пересчитать устья и каналы"
 					data-testid="endo-compass-rerun-btn"
 				>
-					Пересчет
+					Пересчитать
 				</DenteButton>
 				<div className="flex items-center gap-1.5 shrink-0">
 					{onExportToPlan && (
@@ -258,7 +258,7 @@ export const EndoCompassPanel: React.FC<EndoCompassPanelProps> = ({
 							className="h-7 min-h-0 px-2 py-1 text-[11px] font-medium bg-[var(--paper-soft)] hover:bg-[var(--paper)] text-[var(--ink)] border border-[var(--line)] gap-1"
 							title="Добавить услуги эндодонтии в план лечения пациента"
 							data-testid="endo-compass-export-plan-btn"
-							leftIcon={<FilePlus className="w-3 h-3 text-[var(--palette-teal-200)] shrink-0" />}
+							leftIcon={<FilePlus className="w-3 h-3 text-[var(--primary-text)] shrink-0" />}
 						>
 							<span>+ В план</span>
 						</DenteButton>

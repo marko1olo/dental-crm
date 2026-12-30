@@ -13,6 +13,74 @@ import type { CallAudioPlayerProps } from "./audioPlayer/types";
 // Re-export all subcomponents and types for 100% backward compatibility
 export * from "./audioPlayer";
 
+export interface LoadCallAudioStreamParams {
+	readonly recordingUrl?: string | null | undefined;
+	readonly streamEndpoint: string;
+	readonly signal: AbortSignal;
+	readonly fetchFn?: typeof fetch | undefined;
+	readonly getHeaders?: (() => HeadersInit) | undefined;
+	readonly createObjectUrl?: ((blob: Blob) => string) | undefined;
+	readonly revokeBlob: () => void;
+	readonly onActiveBlob: (url: string) => void;
+	readonly setBlobAudioSrc: (src: string) => void;
+	readonly setPlaybackError: (hasError: boolean) => void;
+}
+
+/**
+ * Loads an authorized call recording stream into a local blob URL with abort & race protection.
+ */
+export async function loadCallAudioStream({
+	recordingUrl,
+	streamEndpoint,
+	signal,
+	fetchFn = fetch,
+	getHeaders = getDenteAuthHeaders,
+	createObjectUrl = (blob) => URL.createObjectURL(blob),
+	revokeBlob,
+	onActiveBlob,
+	setBlobAudioSrc,
+	setPlaybackError,
+}: LoadCallAudioStreamParams): Promise<void> {
+	if (!recordingUrl || recordingUrl.trim() === "") {
+		revokeBlob();
+		setBlobAudioSrc("");
+		setPlaybackError(false);
+		return;
+	}
+	const trimmed = recordingUrl.trim();
+	if (trimmed.startsWith("blob:")) {
+		onActiveBlob(trimmed);
+		setBlobAudioSrc(trimmed);
+		setPlaybackError(false);
+		return;
+	}
+	if (!streamEndpoint) {
+		setPlaybackError(true);
+		revokeBlob();
+		setBlobAudioSrc("");
+		return;
+	}
+
+	setPlaybackError(false);
+	try {
+		const res = await fetchFn(streamEndpoint, { headers: getHeaders(), signal });
+		if (!res.ok) throw new Error(`HTTP ${res.status}`);
+		const blob = await res.blob();
+		if (signal.aborted) return;
+		revokeBlob();
+		const newUrl = createObjectUrl(blob);
+		onActiveBlob(newUrl);
+		setBlobAudioSrc(newUrl);
+		setPlaybackError(false);
+	} catch (err: unknown) {
+		if (signal.aborted || (err instanceof Error && err.name === "AbortError")) return;
+		clientLogger.warn("[CallAudioPlayer] Failed to load call recording stream:", err);
+		setPlaybackError(true);
+		revokeBlob();
+		setBlobAudioSrc("");
+	}
+}
+
 /**
  * CallAudioPlayer — Canonical SSOT Call Recording Player (Mandates 8b sweet spot, 8e, Apple HIG).
  * Decomposed into modular architecture under ./audioPlayer/ with <200 lines facade.
@@ -65,57 +133,29 @@ export function CallAudioPlayer({
 		return uuidMatch ? `/api/telephony/recordings/${uuidMatch[0]}/stream` : "";
 	}, [recordingUrl, eventId]);
 
-	// Authorized fetch to create local secure blob URL — prevents CORS, 401 and memory leaks
+	// Authorized fetch to create local secure blob URL — prevents CORS, 401, dangling fetches and memory leaks
 	useEffect(() => {
-		if (!recordingUrl || recordingUrl.trim() === "") {
-			revokeBlob();
-			setBlobAudioSrc("");
-			return;
-		}
-		const trimmed = recordingUrl.trim();
-		if (trimmed.startsWith("blob:")) {
-			if (activeBlobRef.current && activeBlobRef.current.startsWith("blob:") && activeBlobRef.current !== trimmed) {
-				try { URL.revokeObjectURL(activeBlobRef.current); } catch (err) { clientLogger.warn("[CallAudioPlayer] revokeBlob:", err); }
-			}
-			activeBlobRef.current = trimmed;
-			setBlobAudioSrc(trimmed);
-			return;
-		}
-		if (!streamEndpoint) {
-			p.setPlaybackError(true);
-			revokeBlob();
-			setBlobAudioSrc("");
-			return;
-		}
-
-		let active = true;
-		fetch(streamEndpoint, { headers: getDenteAuthHeaders() })
-			.then((res) => {
-				if (!res.ok) throw new Error(`HTTP ${res.status}`);
-				return res.blob();
-			})
-			.then((blob) => {
-				if (active) {
-					revokeBlob();
-					const newUrl = URL.createObjectURL(blob);
-					activeBlobRef.current = newUrl;
-					setBlobAudioSrc(newUrl);
+		const controller = new AbortController();
+		void loadCallAudioStream({
+			recordingUrl,
+			streamEndpoint,
+			signal: controller.signal,
+			revokeBlob,
+			onActiveBlob: (url) => {
+				if (activeBlobRef.current && activeBlobRef.current.startsWith("blob:") && activeBlobRef.current !== url) {
+					try { URL.revokeObjectURL(activeBlobRef.current); } catch (err) { clientLogger.warn("[CallAudioPlayer] revokeBlob:", err); }
 				}
-			})
-			.catch((err: unknown) => {
-				if (active) {
-					clientLogger.warn("[CallAudioPlayer] Failed to load call recording stream:", err);
-					p.setPlaybackError(true);
-					revokeBlob();
-					setBlobAudioSrc("");
-				}
-			});
+				activeBlobRef.current = url;
+			},
+			setBlobAudioSrc,
+			setPlaybackError: p.setPlaybackError,
+		});
 
 		return () => {
-			active = false;
+			controller.abort();
 			revokeBlob();
 		};
-	}, [recordingUrl, streamEndpoint]);
+	}, [recordingUrl, eventId, streamEndpoint]);
 
 	if (!recordingUrl || recordingUrl.trim() === "") {
 		return (
@@ -134,11 +174,11 @@ export function CallAudioPlayer({
 	return (
 		<div
 			data-testid="call-audio-player"
-			className="p-3.5 rounded-2xl bg-[var(--paper-subtle,var(--paper-soft))] border border-[var(--line)] text-[var(--ink)] text-xs flex flex-col gap-3 shadow-xs"
+			className="p-3.5 rounded-2xl bg-[var(--paper-subtle)] border border-[var(--line)] text-[var(--ink)] text-xs flex flex-col gap-3 shadow-xs"
 		>
 			<audio
 				ref={p.audioRef}
-				src={blobAudioSrc}
+				src={blobAudioSrc || undefined}
 				onTimeUpdate={p.handleTimeUpdate}
 				onLoadedMetadata={p.handleTimeUpdate}
 				onEnded={() => p.setIsPlaying(false)}
@@ -153,9 +193,9 @@ export function CallAudioPlayer({
 			{p.playbackError && (
 				<div
 					data-testid="call-audio-playback-error"
-					className="px-2.5 py-1.5 rounded-xl bg-[var(--danger-soft)] border border-[var(--danger-soft)] text-[var(--danger,#ef4444)] text-xs font-semibold"
+					className="px-2.5 py-1.5 rounded-xl bg-[var(--danger-soft)] border border-[var(--danger)]/35 text-[var(--danger)] text-xs font-semibold"
 				>
-					Запись временно недоступна или поток повреждён (404/ошибка сети)
+					Не удалось загрузить запись звонка — нет связи или файл недоступен. Попробуйте открыть звонок снова.
 				</div>
 			)}
 

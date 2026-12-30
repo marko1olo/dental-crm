@@ -58,10 +58,10 @@ function getToothSummary(tooth: PerioToothRecord | undefined) {
 
 function getToneBadgeClass(tone: HeatmapTone, depth: number): string {
 	if (depth === 0) return "bg-[var(--paper-soft)] text-[var(--muted)]";
-	if (tone === "success") return "bg-[var(--success-soft,rgba(16,185,129,0.15))] text-[var(--success,#10b981)] font-semibold";
-	if (tone === "warning-low") return "bg-[var(--warning-soft)] text-[var(--warning,#f59e0b)] font-bold";
-	if (tone === "warning-high") return "bg-[var(--warning-soft)] text-[var(--warning,#d97706)] font-bold";
-	return "bg-[var(--danger-soft)] text-[var(--danger,#e11d48)] font-black";
+	if (tone === "success") return "bg-[var(--success-soft)] text-[var(--success)] font-semibold";
+	if (tone === "warning-low") return "bg-[var(--warning-soft)] text-[var(--warning)] font-bold";
+	if (tone === "warning-high") return "bg-[var(--warning-soft)] text-[var(--warning)] font-bold";
+	return "bg-[var(--danger-soft)] text-[var(--danger)] font-black";
 }
 
 export const PerioDetailedProbeSection: React.FC<PerioDetailedProbeSectionProps> = React.memo(({
@@ -120,7 +120,7 @@ export const PerioDetailedProbeSection: React.FC<PerioDetailedProbeSectionProps>
 							size="sm"
 							onClick={() => onSelectToothNum(num)}
 							data-testid={`perio-tooth-btn-${num}`}
-							title={isMissing ? `Зуб #${num} удален. Зондирование заблокировано` : `Зуб #${num}: макс. карман ${maxDepth || 2} мм${hasBop ? ", кровоточивость BOP+" : ""}${mobility ? `, подвижность ${mobility}` : ""}`}
+							title={isMissing ? `Зуб #${num} удалён. Зондирование недоступно` : `Зуб #${num}: макс. карман ${maxDepth || 2} мм${hasBop ? ", кровоточивость BOP+" : ""}${mobility ? `, подвижность ${mobility}` : ""}`}
 							className={`touch-manipulation w-full min-h-[44px] sm:min-h-[40px] sm:min-w-[38px] h-auto px-1 py-1 rounded-xl text-center flex flex-col items-center justify-between border ${
 								isMissing
 									? "opacity-50 bg-[var(--paper-soft)] border-[var(--line)] text-[var(--muted)]"
@@ -140,13 +140,13 @@ export const PerioDetailedProbeSection: React.FC<PerioDetailedProbeSectionProps>
 										<span className={`text-[10px] px-1 py-0.5 rounded ${toneBadge}`}>
 											{maxDepth || 2}
 										</span>
-										{hasBop && <span className="w-1.5 h-1.5 rounded-full bg-[var(--danger,#e11d48)] shrink-0" title="BOP+" />}
-										{hasPlaque && !hasBop && <span className="w-1.5 h-1.5 rounded-full bg-[var(--warning,#f59e0b)] shrink-0" title="Налёт" />}
+										{hasBop && <span className="w-1.5 h-1.5 rounded-full bg-[var(--danger)] shrink-0" title="BOP+" />}
+										{hasPlaque && !hasBop && <span className="w-1.5 h-1.5 rounded-full bg-[var(--warning)] shrink-0" title="Налёт" />}
 									</>
 								)}
 							</div>
 							{!isMissing && mobility > 0 && (
-								<span className="text-[9px] font-extrabold text-[var(--danger,#e11d48)] leading-none mt-0.5">
+								<span className="text-[9px] font-extrabold text-[var(--danger)] leading-none mt-0.5">
 									M:{mobility === 1 ? "I" : mobility === 2 ? "II" : "III"}
 								</span>
 							)}
@@ -177,7 +177,7 @@ export const PerioDetailedProbeSection: React.FC<PerioDetailedProbeSectionProps>
 					{/* Анатомическая дуга челюстей: ВЧ и НЧ */}
 					<div className="flex flex-col gap-2.5 p-2.5 rounded-xl bg-[var(--paper)] border border-[var(--line)]">
 						{renderArchRow("Верхняя челюсть (ВЧ 18–28)", UPPER_TEETH, "upper")}
-						<div className="border-t border-[var(--line-subtle,var(--line))] my-0.5" />
+						<div className="border-t border-[var(--line-subtle)] my-0.5" />
 						{renderArchRow("Нижняя челюсть (НЧ 48–38)", LOWER_TEETH, "lower")}
 					</div>
 
@@ -244,7 +244,7 @@ export const PerioDetailedProbeSection: React.FC<PerioDetailedProbeSectionProps>
 
 						{activeTooth?.isMissing && (
 							<div className="p-2.5 rounded-lg bg-[var(--paper-soft)] border border-[var(--line)] text-xs text-[var(--muted)] flex items-center justify-between">
-								<span className="font-medium">Зуб #{selectedToothNum} удален. Зондирование заблокировано.</span>
+								<span className="font-medium">Зуб #{selectedToothNum} удалён. Зондирование недоступно.</span>
 								<span className="text-[10px] font-bold text-[var(--muted)]">Отсутствует</span>
 							</div>
 						)}
@@ -271,7 +271,7 @@ export const PerioDetailedProbeSection: React.FC<PerioDetailedProbeSectionProps>
 										size="sm"
 										disabled={Boolean(activeTooth?.isMissing)}
 										onClick={() => onSelectSiteKey(site.key)}
-										title={activeTooth?.isMissing ? `Зуб #${selectedToothNum} удален` : `${site.label}: глубина ${depth} мм, рецессия ${gm} мм, CAL ${cal} мм${isBop ? ", BOP+" : ""}${isSupp ? ", нагноение" : ""}`}
+										title={activeTooth?.isMissing ? `Зуб #${selectedToothNum} удалён` : `${site.label}: глубина ${depth} мм, рецессия ${gm} мм, CAL ${cal} мм${isBop ? ", BOP+" : ""}${isSupp ? ", нагноение" : ""}`}
 										className={`touch-manipulation min-h-[44px] sm:min-h-[38px] h-auto px-2 py-1.5 rounded-xl text-xs justify-between gap-1 ${
 											isSelectedSite
 												? "bg-[var(--teal-soft)] text-[var(--primary-text)] font-bold border-[var(--teal-border)] ring-1 ring-[var(--teal-ring)]"
@@ -281,9 +281,9 @@ export const PerioDetailedProbeSection: React.FC<PerioDetailedProbeSectionProps>
 										<span className="font-semibold text-[11px] truncate">{site.short}</span>
 										<div className="flex items-center gap-1 shrink-0">
 											<span className={`text-[11px] px-1 py-0.5 rounded ${toneBadge}`}>{depth}</span>
-											{isBop && <span className="w-1.5 h-1.5 rounded-full bg-[var(--danger,#e11d48)] shrink-0" title="BOP+" />}
-											{isSupp && <span className="w-1.5 h-1.5 rounded-full bg-[var(--warning,#f59e0b)] shrink-0" title="Гной+" />}
-											{isPlaque && !isBop && <span className="w-1.5 h-1.5 rounded-full bg-[var(--warning,#f59e0b)] shrink-0" title="Налёт" />}
+											{isBop && <span className="w-1.5 h-1.5 rounded-full bg-[var(--danger)] shrink-0" title="BOP+" />}
+											{isSupp && <span className="w-1.5 h-1.5 rounded-full bg-[var(--warning)] shrink-0" title="Гной+" />}
+											{isPlaque && !isBop && <span className="w-1.5 h-1.5 rounded-full bg-[var(--warning)] shrink-0" title="Налёт" />}
 										</div>
 									</DenteButton>
 								);
@@ -322,7 +322,7 @@ export const PerioDetailedProbeSection: React.FC<PerioDetailedProbeSectionProps>
 									aria-pressed={activeSiteBop}
 									className={`touch-manipulation min-h-[44px] sm:min-h-[36px] px-2.5 rounded-xl text-xs font-bold ${
 										activeSiteBop
-											? "bg-[var(--danger-soft)] text-[var(--danger,#e11d48)] border-[var(--danger,#e11d48)] ring-1 ring-[var(--danger,#e11d48)]"
+											? "bg-[var(--danger-soft)] text-[var(--danger)] border-[var(--danger)] ring-1 ring-[var(--danger)]"
 											: "hover:border-[var(--teal-border)]"
 									}`}
 								>
@@ -337,7 +337,7 @@ export const PerioDetailedProbeSection: React.FC<PerioDetailedProbeSectionProps>
 									aria-pressed={activeSitePlaque}
 									className={`touch-manipulation min-h-[44px] sm:min-h-[36px] px-2.5 rounded-xl text-xs font-bold ${
 										activeSitePlaque
-											? "bg-[var(--warning-soft)] text-[var(--warning,#f59e0b)] border-[var(--warning,#f59e0b)] ring-1 ring-[var(--warning,#f59e0b)]"
+											? "bg-[var(--warning-soft)] text-[var(--warning)] border-[var(--warning)] ring-1 ring-[var(--warning)]"
 											: "hover:border-[var(--teal-border)]"
 									}`}
 								>
@@ -352,8 +352,8 @@ export const PerioDetailedProbeSection: React.FC<PerioDetailedProbeSectionProps>
 									aria-pressed={activeSiteSuppuration}
 									className={`touch-manipulation min-h-[44px] sm:min-h-[36px] px-2.5 rounded-xl text-xs font-bold ${
 										activeSiteSuppuration
-											? "bg-[var(--danger-soft)] text-[var(--danger,#e11d48)] border-[var(--danger,#e11d48)] ring-1 ring-[var(--danger,#e11d48)]"
-											: "hover:border-[var(--danger,#e11d48)]"
+											? "bg-[var(--danger-soft)] text-[var(--danger)] border-[var(--danger)] ring-1 ring-[var(--danger)]"
+											: "hover:border-[var(--danger)]"
 									}`}
 								>
 									{activeSiteSuppuration ? "✓ Гной+" : "Гной+"}
@@ -376,7 +376,7 @@ export const PerioDetailedProbeSection: React.FC<PerioDetailedProbeSectionProps>
 										className={`touch-manipulation min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[32px] px-1 rounded-lg text-xs font-bold ${
 											activeSiteGm === gm
 												? "bg-[var(--warn-bg)] text-[var(--warn-fg)] border-[var(--warn-fg)] hover:bg-[var(--warn-bg)]"
-												: "hover:border-[var(--warning,#f59e0b)] hover:bg-[var(--paper-soft)]"
+												: "hover:border-[var(--warning)] hover:bg-[var(--paper-soft)]"
 										}`}
 									>
 										{gm > 0 ? `+${gm}` : gm}
@@ -385,7 +385,7 @@ export const PerioDetailedProbeSection: React.FC<PerioDetailedProbeSectionProps>
 							</div>
 							<div className="flex items-center gap-2 shrink-0">
 								<span className="text-[11px] font-semibold text-[var(--muted)]">CAL (PD+GM):</span>
-								<span className={`text-xs px-2.5 py-1 rounded-lg font-mono font-bold ${activeSiteCal >= 5 ? "bg-[var(--danger-soft)] text-[var(--danger,#e11d48)] border border-[var(--danger,#e11d48)]/30" : "bg-[var(--paper-soft)] text-[var(--ink)] border border-[var(--line)]"}`}>
+								<span className={`text-xs px-2.5 py-1 rounded-lg font-mono font-bold ${activeSiteCal >= 5 ? "bg-[var(--danger-soft)] text-[var(--danger)] border border-[var(--danger)]/30" : "bg-[var(--paper-soft)] text-[var(--ink)] border border-[var(--line)]"}`}>
 									{activeSiteCal} мм
 								</span>
 							</div>

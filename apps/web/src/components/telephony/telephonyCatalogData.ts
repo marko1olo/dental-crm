@@ -64,18 +64,18 @@ export const TELEPHONY_CALL_TYPES: Record<TelephonyCallType, TelephonyCallTypeCo
 	},
 	incoming_missed: {
 		id: "incoming_missed", label: "Входящий пропущенный", shortLabel: "Пропущен",
-		badgeClass: "bg-[var(--danger-soft)] text-[var(--danger,#ef4444)] border-[var(--danger,#ef4444)]/20",
-		dotClass: "bg-[var(--danger,#ef4444)]", isMissed: true, isIncoming: true,
+		badgeClass: "bg-[var(--danger-soft)] text-[var(--danger)] border-[var(--danger)]/20",
+		dotClass: "bg-[var(--danger)]", isMissed: true, isIncoming: true,
 	},
 	outgoing_success: {
 		id: "outgoing_success", label: "Исходящий успешный", shortLabel: "Исходящий",
-		badgeClass: "bg-[var(--paper-secondary,#f1f5f9)] text-[var(--ink-secondary,#475569)] border-[var(--line,#e2e8f0)]",
+		badgeClass: "bg-[var(--paper-secondary)] text-[var(--ink-secondary)] border-[var(--line)]",
 		dotClass: "bg-[var(--primary)]", isMissed: false, isIncoming: false,
 	},
 	outgoing_missed: {
 		id: "outgoing_missed", label: "Исходящий неотвеченный", shortLabel: "Не отвечен",
-		badgeClass: "bg-[var(--paper-secondary,#f1f5f9)] text-[var(--ink-muted,#94a3b8)] border-[var(--line,#e2e8f0)]",
-		dotClass: "bg-[var(--ink-muted,#94a3b8)]", isMissed: true, isIncoming: false,
+		badgeClass: "bg-[var(--paper-secondary)] text-[var(--ink-muted)] border-[var(--line)]",
+		dotClass: "bg-[var(--ink-muted)]", isMissed: true, isIncoming: false,
 	},
 };
 
@@ -140,15 +140,21 @@ export function triggerCreatePatient(phone?: string): void {
  */
 export function getWhatsAppUrl(phone: string, text?: string): string {
 	const digits = normalizePhoneRu(phone).replace(/\D/g, "");
-	const clinicTitle = useAppStore.getState().dashboard?.clinicName?.trim() || "Стоматологическая клиника";
-	const defaultText = text || `Здравствуйте! ${clinicTitle} готова ответить на ваши вопросы.`;
+	const dash = useAppStore.getState().dashboard;
+	const clinicTitle = dash?.clinicName?.trim() || dash?.clinicSettings?.profile?.clinicName?.trim() || "";
+	const defaultText =
+		text ||
+		(clinicTitle
+			? `Здравствуйте! ${clinicTitle} готова ответить на ваши вопросы.`
+			: "Здравствуйте! Готовы ответить на ваши вопросы.");
 	return `https://wa.me/${digits}?text=${encodeURIComponent(defaultText)}`;
 }
 
 export function getSmsUrl(phone: string, text?: string): string {
 	const normalized = normalizePhoneRu(phone);
-	const clinicTitle = useAppStore.getState().dashboard?.clinicName?.trim() || "Стоматологическая клиника";
-	const defaultText = text || `${clinicTitle}: подтверждение визита.`;
+	const dash = useAppStore.getState().dashboard;
+	const clinicTitle = dash?.clinicName?.trim() || dash?.clinicSettings?.profile?.clinicName?.trim() || "";
+	const defaultText = text || (clinicTitle ? `${clinicTitle}: подтверждение визита.` : "Подтверждение визита.");
 	return `sms:${normalized}?body=${encodeURIComponent(defaultText)}`;
 }
 

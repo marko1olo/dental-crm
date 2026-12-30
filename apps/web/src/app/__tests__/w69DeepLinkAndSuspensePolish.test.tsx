@@ -313,8 +313,10 @@ describe("W69 / W74: 0 фейковых названий клиник и адр�
 		const smsNoDashboard = decodeURIComponent(getSmsUrl("+7 (926) 555-11-22"));
 		assert.equal(waNoDashboard.includes("ДЕНТЕ"), false);
 		assert.equal(smsNoDashboard.includes("ДЕНТЕ"), false);
-		assert.ok(waNoDashboard.includes("Стоматологическая клиника"));
-		assert.ok(smsNoDashboard.includes("Стоматологическая клиника"));
+		assert.equal(waNoDashboard.includes("Стоматологическая клиника"), false);
+		assert.equal(smsNoDashboard.includes("Стоматологическая клиника"), false);
+		assert.ok(waNoDashboard.includes("Здравствуйте! Готовы ответить на ваши вопросы."));
+		assert.ok(smsNoDashboard.includes("Подтверждение визита."));
 
 		const namedDashboard: Dashboard = {
 			...createOfflineFallbackDashboard(),

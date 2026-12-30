@@ -8,6 +8,7 @@
 import React from "react";
 import { Box, Check, MoreHorizontal, Phone, Printer } from "lucide-react";
 import { DenteButton, DentePopover } from "../../ui/index.js";
+import { useAppStore } from "../../../store/appStore.js";
 import {
 	CANONICAL_LAB_STAGES,
 	formatKopecksToRubles,
@@ -26,6 +27,8 @@ export interface DentalLabRegistryOrderCardProps {
 	readonly onPrintOrder: (order: DentalLabOrderEntry) => void;
 	readonly onAdvanceStage: (id: string, targetStage?: DentalLabStage) => void;
 	readonly onView3DScan?: ((order: DentalLabOrderEntry) => void) | undefined;
+	readonly clinicTimezone?: string | null | undefined;
+	readonly referenceDate?: Date | string | number | undefined;
 }
 
 interface NextStageAction {
@@ -66,10 +69,14 @@ export const DentalLabRegistryOrderCard: React.FC<DentalLabRegistryOrderCardProp
 	onPrintOrder,
 	onAdvanceStage,
 	onView3DScan,
+	clinicTimezone,
+	referenceDate,
 }) => {
+	const storeClinicTimezone = useAppStore((s) => s.dashboard?.clinicSettings?.profile?.timezone);
+	const effectiveClinicTimezone = clinicTimezone ?? storeClinicTimezone;
 	const stageMeta = getStageMeta(ord.stage);
 	const matMeta = getMaterialMeta(ord.materialId);
-	const overdue = isOrderOverdue(ord);
+	const overdue = isOrderOverdue(ord, effectiveClinicTimezone, referenceDate);
 	const nextAction = resolveNextStageAction(ord, onMarkInClinic, onAdvanceStage);
 
 	const validTeeth = Array.isArray(ord.teeth)
@@ -84,12 +91,12 @@ export const DentalLabRegistryOrderCard: React.FC<DentalLabRegistryOrderCardProp
 						{ord.orderNumber}
 					</span>
 					{ord.isUrgent && (
-						<span className="text-xs font-semibold px-1.5 py-0.5 rounded-md bg-[var(--rose-surface,#fee2e2)] text-[var(--rose-ink,#991b1b)] border border-[var(--rose,#ef4444)]/40 shrink-0">
+						<span className="text-xs font-semibold px-1.5 py-0.5 rounded-md bg-[var(--bad-bg)] text-[var(--bad-fg)] border border-[var(--bad-fg)]/40 shrink-0">
 							Срочно
 						</span>
 					)}
 					{(ord.isWarranty || ord.isWarrantyRework) && (
-						<span className="text-xs font-semibold px-1.5 py-0.5 rounded-md bg-[var(--warning-soft)] text-[var(--warning-ink,#b45309)] border border-[var(--warning-line,#fde68a)] shrink-0">
+						<span className="text-xs font-semibold px-1.5 py-0.5 rounded-md bg-[var(--warning-soft)] text-[var(--warning-ink)] border border-[var(--warn-border)] shrink-0">
 							Гарантия (0 ₽)
 						</span>
 					)}
@@ -141,8 +148,8 @@ export const DentalLabRegistryOrderCard: React.FC<DentalLabRegistryOrderCardProp
 
 			<div className="flex items-center justify-between pt-2 border-t border-[var(--line)] flex-wrap gap-2 text-xs">
 				<div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 min-w-0">
-					<span className={overdue ? "font-semibold text-[var(--rose-ink,#991b1b)]" : "text-[var(--ink-muted)]"}>
-						Срок: {ord.dueDate ? formatRuDate(ord.dueDate) : "—"} {overdue && "(Просрочен)"}
+					<span className={overdue ? "font-semibold text-[var(--bad-fg)]" : "text-[var(--ink-muted)]"}>
+						Срок: {ord.dueDate ? formatRuDate(ord.dueDate, effectiveClinicTimezone) : "—"} {overdue && "(Просрочен)"}
 					</span>
 					<span className="text-[var(--ink-muted)] whitespace-nowrap">
 						Себестоимость: <strong className="text-[var(--ink)] dente-money">{formatKopecksToRubles(ord.labCostKopecks)}</strong>

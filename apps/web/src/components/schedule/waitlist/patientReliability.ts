@@ -112,7 +112,7 @@ export const APPOINTMENT_TYPE_PRESETS: readonly AppointmentTypePreset[] = [
 		type: "secondary",
 		label: "Повторный",
 		description: "Лечение по плану",
-		defaultReason: "Повторный прием (Лечение)",
+		defaultReason: "Повторный приём",
 		defaultDurationMinutes: 60,
 		defaultStatus: "planned",
 		isEmergency: false,
@@ -166,7 +166,7 @@ export function formatPatientBalanceBadge(
 			label: `Долг: ${absFormatted}`,
 			shortLabel: `-${absFormatted}`,
 			formattedAmount: absFormatted,
-			badgeClass: "bg-[var(--danger-soft)] text-[var(--danger,#ef4444)] border-[var(--danger,#ef4444)]/30",
+			badgeClass: "bg-[var(--danger-soft)] text-[var(--danger)] border-[var(--danger)]/30",
 			isDebt: true,
 			isDeposit: false,
 		};
@@ -179,7 +179,7 @@ export function formatPatientBalanceBadge(
 			label: `Депозит: ${formatted}`,
 			shortLabel: `+${formatted}`,
 			formattedAmount: formatted,
-			badgeClass: "bg-[var(--teal-soft,rgba(13,148,136,0.12))] text-[var(--teal-text)] border-[var(--teal)]/30",
+			badgeClass: "bg-[var(--teal-soft)] text-[var(--teal-text)] border-[var(--teal)]/30",
 			isDebt: false,
 			isDeposit: true,
 		};
@@ -227,9 +227,9 @@ export function classifyReliability(params: ClassifierParams): ClassifierResult 
 			badgeText: "Новый пациент (история визитов формируется)",
 			shortLabel: "Новый",
 			emoji: "new",
-			recommendation: "Первичный прием: запросить паспорт и оформить согласие на лечение.",
+			recommendation: "Первичный приём: запросить паспорт и оформить согласие на лечение.",
 			summary: "История визитов формируется",
-			badgeClass: "bg-[var(--primary-soft)] text-[var(--primary-text,var(--primary))] border-[var(--primary)]/30",
+			badgeClass: "bg-[var(--primary-soft)] text-[var(--primary-text)] border-[var(--primary)]/30",
 			requiresTwoHourConfirmation: false,
 		};
 		return {
@@ -260,7 +260,7 @@ export function classifyReliability(params: ClassifierParams): ClassifierResult 
 			emoji: "high_risk",
 			recommendation: "Рекомендуется контрольный звонок накануне (запись без блокировок)",
 			summary,
-			badgeClass: "bg-[var(--danger-soft)] text-[var(--danger,#ef4444)] border-[var(--danger,#ef4444)]/30",
+			badgeClass: "bg-[var(--danger-soft)] text-[var(--danger)] border-[var(--danger)]/30",
 			requiresTwoHourConfirmation: false,
 		};
 		return {
@@ -296,7 +296,7 @@ export function classifyReliability(params: ClassifierParams): ClassifierResult 
 			emoji: "attention",
 			recommendation: "Рекомендуется контрольный звонок накануне визита",
 			summary,
-			badgeClass: "bg-[var(--warning-soft)] text-[var(--warning,#f59e0b)] border-[var(--warning,#f59e0b)]/30",
+			badgeClass: "bg-[var(--warning-soft)] text-[var(--warning)] border-[var(--warning)]/30",
 			requiresTwoHourConfirmation: false,
 		};
 		return {
@@ -317,7 +317,7 @@ export function classifyReliability(params: ClassifierParams): ClassifierResult 
 		emoji: "reliable",
 		recommendation: "Высокая дисциплина визитов. Стандартная запись.",
 		summary: `${onTimeRatePercent}% визитов вовремя (${completedCount}/${totalFinished}), 0 срывов`,
-		badgeClass: "bg-[var(--teal-soft,rgba(13,148,136,0.12))] text-[var(--teal-text)] border-[var(--teal)]/30",
+		badgeClass: "bg-[var(--teal-soft)] text-[var(--teal-text)] border-[var(--teal)]/30",
 		requiresTwoHourConfirmation: false,
 	};
 	return { category: "reliable", status: "reliable", score: 100, badge };
@@ -494,7 +494,7 @@ export function calculatePatientReliability(
 
 	const isInsightHighRisk = options?.overrideInsight?.riskLevel === "high";
 
-	const { category, status, score, badge, receptionistAlert: baseAlert } =
+	const { category, score, badge, receptionistAlert: baseAlert } =
 		classifyReliability({
 			totalFinished: stats.totalAppointments,
 			completedCount: stats.completedCount,

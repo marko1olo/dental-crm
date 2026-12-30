@@ -10,6 +10,8 @@ import React, { useState, useMemo, useCallback, useEffect, useRef } from "react"
 import {
 	Phone, PhoneCall, X, Delete, User, MessageCircle, AlertTriangle, Calendar, Check,
 } from "lucide-react";
+import { generateUuidV7 } from "@dental/shared";
+import { resolveClinicTimeZone } from "@dental/shared/time/clinicTime";
 import {
 	type TelephonyCatalogCall, type TelephonyCallApiRecord, type TelephonyCallType, type TelephonyFilterType, TELEPHONY_CATALOG_DATA,
 	TELEPHONY_CALL_TYPES, DIALPAD_KEYS, formatPhoneRu, getWhatsAppUrl, playSafeWebAudioTone,
@@ -37,6 +39,142 @@ if (typeof document !== "undefined") {
 export const QUICK_NOTE_PRESETS = [
 	"Записан на приём", "Уточнение стоимости", "Острая боль", "Перезвонить после 18:00",
 ] as const;
+
+export interface CallNoteIdempotencyRef {
+	current: { signature: string; key: string } | null;
+}
+
+/**
+ * Formats a call timestamp in the clinic's IANA timezone without relying on OS/browser local TZ.
+ */
+export function formatTelephonyCallTimestamp(
+	rawDate: string | Date | number | null | undefined,
+	clinicTimezone?: string | null,
+): string {
+	if (rawDate == null || rawDate === "") return "";
+	const dateObj = rawDate instanceof Date ? rawDate : new Date(rawDate);
+	if (Number.isNaN(dateObj.getTime())) return "";
+	const tz = resolveClinicTimeZone(clinicTimezone);
+	return new Intl.DateTimeFormat("ru-RU", {
+		timeZone: tz,
+		day: "numeric",
+		month: "short",
+		hour: "2-digit",
+		minute: "2-digit",
+	}).format(dateObj);
+}
+
+/**
+ * Reuses a stable Idempotency-Key for repeated submissions of the same (callId, noteText) pair.
+ */
+export function resolveCallNoteIdempotencyKey(
+	ref: CallNoteIdempotencyRef,
+	callId: string,
+	noteText: string,
+	createKey: () => string = generateUuidV7,
+): string {
+	const signature = `${callId}::${noteText}`;
+	if (ref.current?.signature === signature) {
+		return ref.current.key;
+	}
+	const key = createKey();
+	ref.current = { signature, key };
+	return key;
+}
+
+export type SaveCallNoteResult =
+	| { readonly status: "empty_note" }
+	| { readonly status: "missing_call" }
+	| { readonly status: "saved"; readonly note: string; readonly idempotencyKey: string }
+	| { readonly status: "aborted" }
+	| { readonly status: "error"; readonly httpStatus?: number | undefined };
+
+export interface SubmitCallNoteParams {
+	readonly callId?: string | null | undefined;
+	readonly patientId?: string | null | undefined;
+	readonly rawNote: string;
+	readonly idempotencyRef: CallNoteIdempotencyRef;
+	readonly signal?: AbortSignal | undefined;
+	readonly fetchFn?: typeof fetch | undefined;
+	readonly buildHeaders?: ((extra?: Record<string, string>) => Record<string, string>) | undefined;
+	readonly createKey?: (() => string) | undefined;
+	readonly onSaved?: ((callId: string, note: string) => void) | undefined;
+	readonly onToast?: ((message: string, level: "warning" | "error" | "info") => void) | undefined;
+	readonly onFocusNoteInput?: (() => void) | undefined;
+}
+
+export async function submitCallNoteRequest({
+	callId,
+	patientId,
+	rawNote,
+	idempotencyRef,
+	signal,
+	fetchFn = fetch,
+	buildHeaders = denteClinicalMutationHeaders,
+	createKey = generateUuidV7,
+	onSaved,
+	onToast = showToast,
+	onFocusNoteInput,
+}: SubmitCallNoteParams): Promise<SaveCallNoteResult> {
+	const noteToSave = rawNote.trim();
+	if (!noteToSave) {
+		onToast("Введите текст заметки к звонку", "warning");
+		onFocusNoteInput?.();
+		return { status: "empty_note" };
+	}
+
+	const targetCallId = callId?.trim() ?? "";
+	if (!targetCallId) {
+		onToast("Выберите звонок из списка для сохранения заметки", "warning");
+		return { status: "missing_call" };
+	}
+
+	const trimmedPatientId = patientId?.trim() ?? "";
+	const validPatientId =
+		/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(trimmedPatientId)
+			? trimmedPatientId
+			: undefined;
+	const idempotencyKey = resolveCallNoteIdempotencyKey(idempotencyRef, targetCallId, noteToSave, createKey);
+	try {
+		const res = await fetchFn(`/api/telephony/calls/${encodeURIComponent(targetCallId)}`, {
+			method: "PATCH",
+			headers: buildHeaders({
+				"Content-Type": "application/json",
+				"Idempotency-Key": idempotencyKey,
+			}),
+			body: JSON.stringify({
+				note: noteToSave,
+				clinicalNote: noteToSave,
+				...(validPatientId ? { patientId: validPatientId } : {}),
+			}),
+			...(signal ? { signal } : {}),
+		});
+		if (signal?.aborted) return { status: "aborted" };
+		if (!res.ok) {
+			onToast(
+				res.status === 404
+					? "Звонок не найден на сервере — обновите журнал"
+					: "Не удалось сохранить заметку к звонку",
+				"error",
+			);
+			return { status: "error", httpStatus: res.status };
+		}
+		idempotencyRef.current = null;
+		onSaved?.(targetCallId, noteToSave);
+		onToast("Заметка к звонку сохранена", "info");
+		return { status: "saved", note: noteToSave, idempotencyKey };
+	} catch (err: unknown) {
+		if (signal?.aborted || (err instanceof Error && err.name === "AbortError")) {
+			return { status: "aborted" };
+		}
+		clientLogger.warn("[TelephonyStudioModal] Failed to save call note", err, {
+			module: "TelephonyStudioModal",
+			callId: targetCallId,
+		});
+		onToast("Ошибка сети при сохранении заметки", "error");
+		return { status: "error" };
+	}
+}
 
 export interface TelephonyStudioHeaderProps {
 	activeLineId?: string | number | null;
@@ -80,7 +218,7 @@ export const TelephonyStudioHeader: React.FC<TelephonyStudioHeaderProps> = ({
 			</div>
 
 			<div className="flex items-center gap-2 shrink-0">
-				<div className="flex sm:hidden bg-[var(--paper-secondary,#f1f5f9)] p-0.5 rounded-lg border border-[var(--line)]">
+				<div className="flex sm:hidden bg-[var(--paper-secondary)] p-0.5 rounded-lg border border-[var(--line)]">
 					<DenteButton variant={activeMobileTab === "journal" ? "secondary" : "ghost"} size="sm" type="button" onClick={() => onTabChange("journal")} className={`px-3 py-1.5 h-auto min-h-[44px] text-xs font-semibold rounded-md ${activeMobileTab === "journal" ? "bg-[var(--paper-strong)] text-[var(--ink)] shadow-xs border-[var(--line)]" : "bg-transparent text-[var(--ink-muted)] hover:text-[var(--ink)] border-transparent"}`}>
 						Журнал
 					</DenteButton>
@@ -188,7 +326,7 @@ export const TelephonyCallHistoryList: React.FC<TelephonyCallHistoryListProps> =
 					{onCallPatient && (
 						<DenteButton variant="secondary" size="sm" type="button" onClick={onCallPatient} data-testid="telephony-call-patient-btn" title="Позвонить" aria-label="Позвонить" leftIcon={<Phone className="w-4 h-4" />} className="h-8 w-8 min-w-0 min-h-0 px-0 rounded-lg text-[var(--ink-muted)] hover:text-[var(--primary-text)]" />
 					)}
-					<a href={getWhatsAppUrl(selectedCall.phone)} target="_blank" rel="noreferrer" className="p-2 rounded-lg bg-[var(--paper-secondary,#f1f5f9)] hover:bg-[var(--line)] text-[var(--ink-muted)] hover:text-emerald-600 transition-colors cursor-pointer" title="Написать в WhatsApp">
+					<a href={getWhatsAppUrl(selectedCall.phone)} target="_blank" rel="noreferrer" className="p-2 rounded-lg bg-[var(--paper-secondary)] hover:bg-[var(--line)] text-[var(--ink-muted)] hover:text-emerald-600 transition-colors cursor-pointer" title="Написать в WhatsApp">
 						<MessageCircle className="w-4 h-4" />
 					</a>
 					<DenteButton variant="secondary" size="sm" type="button" onClick={onOpenCard} data-testid="telephony-open-patient-card-btn" leftIcon={<User className="w-3.5 h-3.5" />} className="h-8 px-3 rounded-lg text-xs font-semibold">
@@ -198,13 +336,13 @@ export const TelephonyCallHistoryList: React.FC<TelephonyCallHistoryListProps> =
 			</div>
 
 			{selectedCall.somaticAlert && (
-				<div className="p-2.5 rounded-lg bg-[var(--danger-soft)] border border-[var(--danger,#ef4444)]/20 flex items-center gap-2 text-xs text-[var(--danger,#ef4444)] font-medium">
+				<div className="p-2.5 rounded-lg bg-[var(--danger-soft)] border border-[var(--danger)]/20 flex items-center gap-2 text-xs text-[var(--danger)] font-medium">
 					<AlertTriangle className="w-4 h-4 shrink-0" />
 					<span>Соматический стоп-фактор: {selectedCall.somaticAlert}</span>
 				</div>
 			)}
 			{selectedCall.clinicalNote && (
-				<div className="text-xs text-[var(--ink-secondary,#475569)] bg-[var(--paper-secondary,#f1f5f9)] p-2.5 rounded-lg border border-[var(--line-subtle,#e2e8f0)]">
+				<div className="text-xs text-[var(--ink-secondary)] bg-[var(--paper-secondary)] p-2.5 rounded-lg border border-[var(--line-subtle)]">
 					<span className="font-semibold text-[var(--ink)]">Анамнез / приём: </span>
 					{selectedCall.clinicalNote}
 				</div>
@@ -315,17 +453,22 @@ export const TelephonyStudioModal: React.FC<TelephonyStudioModalProps> = ({
 	const [callNote, setCallNote] = useState("");
 	const [isNoteSaved, setIsNoteSaved] = useState(false);
 	const noteTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+	const noteAbortRef = useRef<AbortController | null>(null);
+	const noteIdempotencyRef = useRef<{ signature: string; key: string } | null>(null);
 
 	const activeLineId = useTelephonyStore((s) => s.activeLineId);
 	const isWsConnected = useTelephonyStore((s) => s.isWsConnected);
 	const callHistory = useTelephonyStore((s) => s.callHistory);
 	const fetchCallHistory = useTelephonyStore((s) => s.fetchCallHistory);
+	const clinicTimezone = useAppStore((s) => s.dashboard?.clinicSettings?.profile?.timezone);
 
 	useEffect(() => {
 		return () => {
 			if (noteTimerRef.current) {
 				clearTimeout(noteTimerRef.current);
 			}
+			noteAbortRef.current?.abort();
+			noteAbortRef.current = null;
 		};
 	}, []);
 
@@ -335,10 +478,7 @@ export const TelephonyStudioModal: React.FC<TelephonyStudioModalProps> = ({
 			const callType = resolveCanonicalCallType(c.direction, c.status, c.durationSeconds);
 			const phone = c.phone || "";
 			const callerName = c.patientName || (phone ? `Абонент ${formatPhoneRu(phone)}` : "Неизвестный абонент");
-			const dateObj = c.timestamp ? new Date(c.timestamp) : (c.callStartedAt ? new Date(c.callStartedAt) : new Date());
-			const timestampText = dateObj.toLocaleDateString("ru-RU", {
-				day: "numeric", month: "short", hour: "2-digit", minute: "2-digit",
-			});
+			const timestampText = formatTelephonyCallTimestamp(c.timestamp || c.callStartedAt, clinicTimezone);
 			return {
 				id: String(c.id || c.callId || phone),
 				callType,
@@ -360,7 +500,7 @@ export const TelephonyStudioModal: React.FC<TelephonyStudioModalProps> = ({
 				aiSummary: c.aiSummary,
 			};
 		});
-	}, [callHistory]);
+	}, [callHistory, clinicTimezone]);
 
 	const isDemo = isDemoShowcaseMode();
 
@@ -405,6 +545,9 @@ export const TelephonyStudioModal: React.FC<TelephonyStudioModalProps> = ({
 	}, [baseCalls, selectedCallId, filteredCalls]);
 
 	useEffect(() => {
+		noteAbortRef.current?.abort();
+		noteAbortRef.current = null;
+		noteIdempotencyRef.current = null;
 		setIsNoteSaved(false);
 		setCallNote("");
 	}, [selectedCallId]);
@@ -461,46 +604,37 @@ export const TelephonyStudioModal: React.FC<TelephonyStudioModalProps> = ({
 			return;
 		}
 
-		const noteToSave = callNote.trim() || "Заметка звонка зафиксирована без комментариев";
-
-		if (!selectedCall?.id) {
-			showToast("Выберите звонок из списка для сохранения заметки", "warning");
-			return;
-		}
-
-		const targetCallId = selectedCall.id;
-		const targetPatientId = selectedCall.patientId;
+		noteAbortRef.current?.abort();
+		const controller = new AbortController();
+		noteAbortRef.current = controller;
 		setIsNoteSaved(false);
-		fetch(`/api/telephony/calls/${encodeURIComponent(targetCallId)}`, {
-			method: "PATCH",
-			headers: denteClinicalMutationHeaders({
-				"Content-Type": "application/json",
-				"Idempotency-Key": crypto.randomUUID(),
-			}),
-			body: JSON.stringify({ note: noteToSave, clinicalNote: noteToSave, patientId: targetPatientId }),
-		})
-			.then((res) => {
-				if (!res.ok) {
-					setIsNoteSaved(false);
-					showToast("Не удалось сохранить заметку к звонку", "error");
-					return;
-				}
-				useTelephonyStore.getState().updateCallNote(targetCallId, noteToSave);
+		void submitCallNoteRequest({
+			callId: selectedCall?.id,
+			patientId: selectedCall?.patientId,
+			rawNote: callNote,
+			idempotencyRef: noteIdempotencyRef,
+			signal: controller.signal,
+			onFocusNoteInput: () => {
+				if (typeof document === "undefined") return;
+				const input = document.querySelector('[data-testid="telephony-call-note-input"]');
+				if (input instanceof HTMLInputElement) input.focus();
+			},
+			onSaved: (savedCallId, savedNote) => {
+				useTelephonyStore.getState().updateCallNote(savedCallId, savedNote);
 				setIsNoteSaved(true);
-				showToast("Заметка к звонку сохранена", "info");
 				if (noteTimerRef.current) {
 					clearTimeout(noteTimerRef.current);
 				}
 				noteTimerRef.current = setTimeout(() => setIsNoteSaved(false), 2500);
-			})
-			.catch((err: unknown) => {
-				clientLogger.warn("[TelephonyStudioModal] Failed to save call note", err, {
-					module: "TelephonyStudioModal",
-					callId: targetCallId,
-				});
+			},
+		}).then((result) => {
+			if (noteAbortRef.current === controller) {
+				noteAbortRef.current = null;
+			}
+			if (result.status === "error") {
 				setIsNoteSaved(false);
-				showToast("Ошибка сети при сохранении заметки", "error");
-			});
+			}
+		});
 	}, [dialedNumber, selectedCall, callNote, onClose]);
 
 	if (!isOpen) return null;
