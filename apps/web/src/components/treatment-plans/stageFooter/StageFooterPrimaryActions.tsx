@@ -32,7 +32,7 @@ export const StageFooterPrimaryActions: React.FC<StageFooterPrimaryActionsProps>
 					className="max-md:min-h-[44px] shrink-0"
 					title={`Взять этап №${stage.stageNumber} «${stage.title}» в работу`}
 					data-testid={`stage-${stage.stageNumber}-start-btn`}
-					leftIcon={<Play className="w-3.5 h-3.5 text-[var(--primary)] fill-current" />}
+					leftIcon={<Play className="w-3.5 h-3.5 text-[var(--primary-text)] fill-current" />}
 				>
 					В работу
 				</DenteButton>
@@ -41,10 +41,10 @@ export const StageFooterPrimaryActions: React.FC<StageFooterPrimaryActionsProps>
 					variant="secondary"
 					size="md"
 					onClick={() => onExecuteWriteOffStage?.(stage)}
-					className="max-md:min-h-[44px] !text-[var(--primary)] !bg-[var(--primary-soft)] !border-[var(--primary)]/30 shrink-0"
+					className="max-md:min-h-[44px] !text-[var(--primary-text)] !bg-[var(--primary-soft)] !border-[var(--primary)]/30 shrink-0"
 					title="Сформировать акт выполненных работ и списать материалы со склада"
 					data-testid={`stage-${stage.stageNumber}-writeoff-btn`}
-					leftIcon={<Package className="w-3.5 h-3.5 text-[var(--primary)]" />}
+					leftIcon={<Package className="w-3.5 h-3.5 text-[var(--primary-text)]" />}
 				>
 					Акт и списание
 				</DenteButton>
@@ -56,7 +56,7 @@ export const StageFooterPrimaryActions: React.FC<StageFooterPrimaryActionsProps>
 					variant="secondary"
 					size="md"
 					onClick={() => onPayStage?.(stage)}
-					className="max-md:min-h-[44px] !text-[var(--primary)] !bg-[var(--primary-soft)] !border-[var(--primary)]/30 shrink-0"
+					className="max-md:min-h-[44px] !text-[var(--primary-text)] !bg-[var(--primary-soft)] !border-[var(--primary)]/30 shrink-0"
 					title={`Сформировать счёт в кассу за этап №${stage.stageNumber} (${(stage.totalRub || 0).toLocaleString("ru-RU")} ₽)`}
 					data-testid={`stage-${stage.stageNumber}-pay-btn`}
 					leftIcon={<CreditCard className="w-3.5 h-3.5" />}
@@ -80,10 +80,10 @@ export const StageFooterPrimaryActions: React.FC<StageFooterPrimaryActionsProps>
 					variant="secondary"
 					size="md"
 					onClick={() => onExecuteWriteOffStage?.(stage)}
-					className="max-md:min-h-[44px] !text-[var(--primary)] !bg-[var(--primary-soft)] !border-[var(--primary)]/30 shrink-0"
+					className="max-md:min-h-[44px] !text-[var(--primary-text)] !bg-[var(--primary-soft)] !border-[var(--primary)]/30 shrink-0"
 					title="Сформировать акт выполненных работ и списать материалы со склада"
 					data-testid={`stage-${stage.stageNumber}-writeoff-btn`}
-					leftIcon={<Package className="w-3.5 h-3.5 text-[var(--primary)]" />}
+					leftIcon={<Package className="w-3.5 h-3.5 text-[var(--primary-text)]" />}
 				>
 					Акт и списание
 				</DenteButton>

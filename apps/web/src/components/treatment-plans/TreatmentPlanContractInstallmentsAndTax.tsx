@@ -24,7 +24,7 @@ export const TreatmentPlanContractInstallmentsAndTax: React.FC<TreatmentPlanCont
 			<div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1 text-[10px]">
 				<div className="p-3 rounded-xl bg-[var(--paper)] border border-[var(--line)] space-y-2 shadow-2xs">
 					<div className="flex items-center justify-between flex-wrap gap-1">
-						<div className="flex items-center gap-1.5 font-bold text-[var(--primary)] text-[11px]">
+						<div className="flex items-center gap-1.5 font-bold text-[var(--primary-text)] text-[11px]">
 							<CreditCard size={13} />
 							<span>Программа беспроцентной рассрочки 0% ({installmentMonths} мес.):</span>
 						</div>

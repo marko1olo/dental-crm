@@ -86,7 +86,7 @@ export function MarketingRomiTable({ onOpenChannelFunnel }: MarketingRomiTablePr
 							variant="ghost"
 							size="sm"
 							onClick={() => onOpenChannelFunnel(m.channelKey)}
-							className="romi-channel-name px-0 py-0 h-auto text-left justify-start hover:text-[var(--primary)] hover:underline"
+							className="romi-channel-name px-0 py-0 h-auto text-left justify-start hover:text-[var(--primary-text)] hover:underline"
 							title={`Открыть воронку канала «${m.nameRu}»`}
 						>
 							{m.nameRu}
@@ -278,7 +278,7 @@ export function MarketingRomiTable({ onOpenChannelFunnel }: MarketingRomiTablePr
 
 			{syncMessage && (
 				<div className="romi-sync-banner" data-testid="romi-sync-banner">
-					<CheckCircle2 className="w-4 h-4 text-[var(--primary)] shrink-0" aria-hidden="true" />
+					<CheckCircle2 className="w-4 h-4 text-[var(--primary-text)] shrink-0" aria-hidden="true" />
 					<span>{syncMessage}</span>
 				</div>
 			)}
@@ -371,9 +371,9 @@ export function MarketingRomiTable({ onOpenChannelFunnel }: MarketingRomiTablePr
 			)}
 
 			<div className="romi-footer-hint">
-				<HelpCircle className="w-4 h-4 shrink-0 text-[var(--primary)]" aria-hidden="true" />
+				<HelpCircle className="w-4 h-4 shrink-0 text-[var(--primary-text)]" aria-hidden="true" />
 				<p>
-					<strong>Справочник каналов:</strong> Реальные каналы стоматологии (Яндекс.Карты, 2ГИС, ПроДокторов, Сарафанное радио, Сайт, Telegram). Автоматический расчет первичных, доходимости и выручки по реальным картам и чекам оплат.
+					<strong>Справочник каналов:</strong> Реальные каналы стоматологии (Яндекс.Карты, 2ГИС, ПроДокторов, Сарафанное радио, Сайт, Telegram). Автоматический расчёт первичных, доходимости и выручки по реальным картам и чекам оплат.
 				</p>
 			</div>
 		</section>

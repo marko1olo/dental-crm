@@ -477,7 +477,7 @@ export const TreatmentPlanStudioModal: React.FC<TreatmentPlanStudioModalProps> =
 				<main ref={mainRef} className="space-y-1.5 sm:space-y-2">
 					{/* Индикатор успеха утверждения */}
 					{approvedSuccessMessage && (
-						<div className="p-3 rounded-xl bg-[var(--teal-soft,rgba(13,148,136,0.15))] border border-[var(--teal,#0d9488)] text-[var(--teal,#0d9488)] text-xs font-bold flex items-center gap-2">
+						<div className="p-3 rounded-xl bg-[var(--teal-soft)] border border-[var(--primary)] text-[var(--primary-text)] text-xs font-bold flex items-center gap-2">
 							<CheckCircle2 className="w-4 h-4 shrink-0" />
 							<span>{approvedSuccessMessage}</span>
 						</div>
@@ -493,7 +493,7 @@ export const TreatmentPlanStudioModal: React.FC<TreatmentPlanStudioModalProps> =
 
 					{/* Индикатор сохранения черновика */}
 					{draftSavedNotice && (
-						<div className="p-3 rounded-xl bg-[var(--teal-soft,rgba(13,148,136,0.12))] border border-[var(--teal,#0d9488)] text-[var(--teal,#0d9488)] text-xs font-bold flex items-center gap-2">
+						<div className="p-3 rounded-xl bg-[var(--teal-soft)] border border-[var(--primary)] text-[var(--primary-text)] text-xs font-bold flex items-center gap-2">
 							<Save className="w-4 h-4 shrink-0" />
 							<span>{draftSavedNotice}</span>
 						</div>
@@ -501,7 +501,7 @@ export const TreatmentPlanStudioModal: React.FC<TreatmentPlanStudioModalProps> =
 
 					{/* Индикатор экспорта в PDF */}
 					{exportSuccessNotice && (
-						<div className="p-3 rounded-xl bg-[var(--teal-soft,rgba(13,148,136,0.15))] border border-[var(--teal,#0d9488)] text-[var(--teal,#0d9488)] text-xs font-bold flex items-center gap-2">
+						<div className="p-3 rounded-xl bg-[var(--teal-soft)] border border-[var(--primary)] text-[var(--primary-text)] text-xs font-bold flex items-center gap-2">
 							<FileText className="w-4 h-4 shrink-0" />
 							<span>{exportSuccessNotice}</span>
 						</div>

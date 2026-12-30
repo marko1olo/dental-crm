@@ -25,7 +25,7 @@ export const TreatmentPlanContractFinancialSummary: React.FC<TreatmentPlanContra
 		<div className="space-y-3.5 p-4 sm:p-5 rounded-2xl bg-[var(--paper-soft)] border border-[var(--line)] print:bg-white print:border-slate-300">
 			<div className="flex items-center justify-between flex-wrap gap-2">
 				<h3 className="font-bold text-[var(--ink)] print:text-black text-xs flex items-center gap-1.5 m-0">
-					<Percent size={14} className="text-[var(--primary-text,var(--teal))]" />
+					<Percent size={14} className="text-[var(--primary-text)]" />
 					<span>3. Стоимость лечения, порядок оплаты и финансовые программы</span>
 				</h3>
 				<span className="text-[10px] font-semibold text-[var(--muted)] print:text-slate-600">Вариант: {tier.title}</span>
@@ -47,10 +47,10 @@ export const TreatmentPlanContractFinancialSummary: React.FC<TreatmentPlanContra
 					<div className="text-[9.5px] text-[var(--muted)] print:text-slate-400">{bonusPointsDeductedRub > 0 ? `В т.ч. списано бонусов: ${bonusPointsDeductedRub} ₽` : "Персональная скидка пациента"}</div>
 				</div>
 
-				<div className="p-3 rounded-xl bg-[var(--teal-soft,rgba(13,148,136,0.12))] border border-[var(--teal,#0d9488)]/30 print:bg-slate-50 print:border-slate-300 shadow-2xs space-y-1">
+				<div className="p-3 rounded-xl bg-[var(--teal-soft)] border border-[var(--primary)]/30 print:bg-slate-50 print:border-slate-300 shadow-2xs space-y-1">
 					<span className="text-[var(--ink)] print:text-black font-bold block text-[10.5px]">Итого к оплате пациентом:</span>
-					<div className="dente-money text-lg font-sans tabular-nums font-black text-[var(--primary-text,var(--teal,#0d9488))] print:text-teal-800">{finalTotalRub.toLocaleString("ru-RU")} ₽</div>
-					<div className="text-[9.5px] text-[var(--muted)] print:text-teal-700/80">Окончательная фиксированная сумма сметы</div>
+					<div className="dente-money text-lg font-sans tabular-nums font-black text-[var(--primary-text)] print:text-teal-800">{finalTotalRub.toLocaleString("ru-RU")} ₽</div>
+					<div className="text-[9.5px] text-[var(--muted)] print:text-teal-700">Окончательная фиксированная сумма сметы</div>
 				</div>
 			</div>
 

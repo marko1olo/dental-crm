@@ -38,10 +38,10 @@ export const StageItemLabOrderButtons: React.FC<StageItemLabOrderButtonsProps> =
 						doctorName: item.assignedDoctorName ?? item.doctorName,
 					});
 				}}
-				className="sm:!h-7 max-md:min-h-[44px] !text-[var(--primary)] !bg-[var(--primary-soft)] !border-[var(--primary)]/30 shrink-0"
+				className="sm:!h-7 max-md:min-h-[44px] !text-[var(--primary-text)] !bg-[var(--primary-soft)] !border-[var(--primary)]/30 shrink-0"
 				title={`Оформить наряд-заказ в зуботехническую лабораторию для ${item.name}`}
 				data-testid={`item-lab-order-btn-${item.id}`}
-				leftIcon={<DentalLabOrder size={13} className="text-[var(--primary)] shrink-0" />}
+				leftIcon={<DentalLabOrder size={13} className="text-[var(--primary-text)] shrink-0" />}
 			>
 				Наряд в ЗТЛ
 			</DenteButton>

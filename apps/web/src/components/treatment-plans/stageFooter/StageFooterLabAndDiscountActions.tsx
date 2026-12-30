@@ -48,7 +48,7 @@ export const StageFooterLabAndDiscountActions: React.FC<StageFooterLabAndDiscoun
 					title="Применить скидку к этапу лечения"
 					data-testid={`stage-${stage.stageNumber}-discount-btn`}
 					role="menuitem"
-					leftIcon={<Percent className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />}
+					leftIcon={<Percent className="w-3.5 h-3.5 text-[var(--primary-text)] shrink-0" />}
 				>
 					Скидка на этап
 				</DenteButton>

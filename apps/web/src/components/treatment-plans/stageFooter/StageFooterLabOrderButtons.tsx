@@ -52,7 +52,7 @@ export const StageFooterLabOrderButtons: React.FC<StageFooterLabOrderButtonsProp
 					title="Оформить наряд-заказ в зуботехническую лабораторию"
 					data-testid={`stage-${stage.stageNumber}-lab-order-btn`}
 					role="menuitem"
-					leftIcon={<DentalLabOrder size={14} className="text-[var(--primary)] shrink-0" />}
+					leftIcon={<DentalLabOrder size={14} className="text-[var(--primary-text)] shrink-0" />}
 				>
 					Наряд-заказ в ЗТЛ
 				</DenteButton>

@@ -45,7 +45,7 @@ export function RecentPatientsDropdownView({
 					padding: "0 4px",
 				}}
 			>
-				<Clock size={13} aria-hidden="true" style={{ color: "var(--teal)" }} />
+				<Clock size={13} aria-hidden="true" style={{ color: "var(--primary-text)" }} />
 				<span className="hidden 2xl:inline">Недавние</span>
 				<strong className="status-pill status-confirmed" style={{ fontSize: "11px", padding: "1px 7px" }}>
 					{patients.length}
@@ -58,7 +58,7 @@ export function RecentPatientsDropdownView({
 					<span style={{ fontSize: "10px", color: "var(--muted)" }}>ТОП 10</span>
 				</div>
 				{activeLastPatient && (
-					<div style={{ padding: "8px 10px", borderBottom: "1px solid var(--line)", background: "var(--teal-surface, rgba(13, 148, 136, 0.08))" }}>
+					<div style={{ padding: "8px 10px", borderBottom: "1px solid var(--line)", background: "var(--teal-surface)" }}>
 						<DenteButton
 							type="button"
 							variant="primary"

@@ -70,13 +70,13 @@ export const TreatmentPlanStageStatusMenu: React.FC<TreatmentPlanStageStatusMenu
 								size="sm"
 								onClick={(e) => onSelectStatus(st, e)}
 								className={`!w-full !justify-start !px-2 text-xs font-semibold ${
-									isCurrent ? "!bg-[var(--primary-soft)] !text-[var(--primary)] font-bold" : ""
+									isCurrent ? "!bg-[var(--primary-soft)] !text-[var(--primary-text)] font-bold" : ""
 								}`}
 								role="menuitem"
 								leftIcon={<ItemIcon className="w-3 h-3" />}
 							>
 								<span className="flex-1 text-left">{cfg.label}</span>
-								{isCurrent && <Check size={12} className="ml-auto text-[var(--primary)] shrink-0" />}
+								{isCurrent && <Check size={12} className="ml-auto text-[var(--primary-text)] shrink-0" />}
 							</DenteButton>
 						);
 					})}

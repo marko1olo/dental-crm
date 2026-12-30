@@ -76,8 +76,8 @@ export const TreatmentPlanContractSignatures: React.FC<TreatmentPlanContractSign
 				<div className="space-y-2">
 					<strong className="text-[var(--ink)] print:text-black block">Пациент (Заказчик):</strong>
 					{signedAgreement ? (
-						<div className="p-2.5 rounded-xl bg-[var(--teal-soft)] border border-[var(--teal)] space-y-1">
-							<div className="flex items-center gap-1.5 text-[var(--teal)] font-bold text-[10px]">
+						<div className="p-2.5 rounded-xl bg-[var(--teal-soft)] border border-[var(--primary)] space-y-1">
+							<div className="flex items-center gap-1.5 text-[var(--primary-text)] font-bold text-[10px]">
 								<Check size={13} />
 								<span>Подписано вручную</span>
 							</div>

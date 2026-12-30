@@ -34,8 +34,8 @@
 	--chart-heat-0: #f1f5f4;
 	--chart-heat-1: #ccfbf1;
 	--chart-heat-2: #99f6e4;
-	--chart-heat-3: #0d9488;
-	--chart-heat-4: #0f766e;
+	--chart-heat-3: #0f766e;
+	--chart-heat-4: #115e59;
 	--chart-heat-overload: #d97706;
 	--chart-heat-fg-0: #334155;
 	--chart-heat-fg-1: #0f172a;
@@ -67,6 +67,12 @@
 [data-theme="night"],
 :root[data-theme="oled"],
 [data-theme="oled"],
+:root[data-theme="ocean"],
+[data-theme="ocean"],
+:root[data-theme="emerald"],
+[data-theme="emerald"],
+:root[data-theme="cyber_xray"],
+[data-theme="cyber_xray"],
 .dark {
 	--chart-series-1: #14b8a6;
 	--chart-series-2: #3b82f6;

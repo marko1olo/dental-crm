@@ -326,7 +326,7 @@ export const DenteSelect: React.FC<DenteSelectProps> = ({
 								</span>
 								{isSelected ? (
 									<Check
-										className="w-4 h-4 shrink-0 text-[var(--primary)]"
+										className="w-4 h-4 shrink-0 text-[var(--primary-text)]"
 										strokeWidth={1.75}
 										aria-hidden="true"
 									/>

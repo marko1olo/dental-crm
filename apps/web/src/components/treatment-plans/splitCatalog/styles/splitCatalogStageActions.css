@@ -59,8 +59,8 @@
 }
 
 .split-discount-chip:hover {
-	background: var(--teal, #0d9488);
-	color: #ffffff;
+	background: var(--primary);
+	color: var(--primary-fg);
 }
 
 .split-stages-total-plan {

@@ -359,7 +359,7 @@ export const StudioClinicalBundlesTab: React.FC<StudioClinicalBundlesTabProps> =
 
 			{/* Уведомление об успешном добавлении */}
 			{recentlyAddedId && (
-				<div className="p-3 rounded-xl bg-[var(--teal-soft,rgba(13,148,136,0.12))] border border-[var(--teal,#0d9488)] text-[var(--teal,#0d9488)] text-xs font-bold flex items-center gap-2 animate-in fade-in">
+				<div className="p-3 rounded-xl bg-[var(--teal-soft)] border border-[var(--primary)] text-[var(--primary-text)] text-xs font-bold flex items-center gap-2 animate-in fade-in">
 					<Sparkles className="w-4 h-4 shrink-0" />
 					<span>Пакет добавлен в этапы плана лечения</span>
 				</div>
@@ -378,14 +378,14 @@ export const StudioClinicalBundlesTab: React.FC<StudioClinicalBundlesTabProps> =
 							key={bundle.id}
 							className={`flex flex-col p-3 rounded-xl border transition-all ${
 								isRecent
-									? "border-[var(--teal,#0d9488)] bg-[var(--teal-soft,rgba(13,148,136,0.06))] shadow-sm"
+									? "border-[var(--primary)] bg-[var(--teal-surface)] shadow-sm"
 									: "border-[var(--line)] bg-[var(--paper)] hover:border-[var(--line-strong,#94a3b8)]"
 							}`}
 							data-testid={`bundle-card-${bundle.id}`}
 						>
 							<div className="flex items-start justify-between gap-2">
 								<div className="flex items-start gap-2 min-w-0">
-									<div className="w-8 h-8 rounded-lg bg-[var(--teal-soft,rgba(13,148,136,0.12))] text-[var(--teal,#0d9488)] flex items-center justify-center shrink-0">
+									<div className="w-8 h-8 rounded-lg bg-[var(--teal-soft)] text-[var(--primary-text)] flex items-center justify-center shrink-0">
 										<Package className="w-4 h-4" />
 									</div>
 									<div className="min-w-0">
@@ -484,7 +484,7 @@ export const StudioClinicalBundlesTab: React.FC<StudioClinicalBundlesTabProps> =
 									variant="secondary"
 									size="sm"
 									onClick={() => handleAdd(bundle)}
-									leftIcon={isRecent ? <Check className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5 text-[var(--primary)]" />}
+									leftIcon={isRecent ? <Check className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5 text-[var(--primary-text)]" />}
 									className={
 										isRecent
 											? "!bg-[var(--primary-soft)] !text-[var(--accent-text)] !border-[var(--primary)]/40 font-bold"

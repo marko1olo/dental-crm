@@ -89,7 +89,7 @@ export const MarketingRetentionRadarCard: React.FC = () => {
 		>
 			<div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
 				<div className="flex items-center gap-2 min-w-0">
-					<CalendarClock className="w-4 h-4 text-[var(--primary)] shrink-0" aria-hidden="true" />
+					<CalendarClock className="w-4 h-4 text-[var(--primary-text)] shrink-0" aria-hidden="true" />
 					<div className="min-w-0">
 						<div className="flex flex-wrap items-center gap-2">
 							<h3 className="text-sm font-semibold text-[var(--ink)] m-0">

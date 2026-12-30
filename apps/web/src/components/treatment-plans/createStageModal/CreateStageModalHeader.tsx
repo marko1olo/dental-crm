@@ -12,7 +12,7 @@ export const CreateStageModalHeader: React.FC<CreateStageModalHeaderProps> = ({
 	return (
 		<div className="flex items-center justify-between p-4 border-b border-[var(--line,var(--border,#cbd5e1))]">
 			<div className="flex items-center gap-2.5">
-				<div className="p-2 rounded-xl bg-[var(--primary-soft)] text-[var(--primary)] border border-[var(--primary)]/20">
+				<div className="p-2 rounded-xl bg-[var(--teal-soft)] text-[var(--primary-text)] border border-[var(--primary)]/20">
 					<Layers size={18} />
 				</div>
 				<div>

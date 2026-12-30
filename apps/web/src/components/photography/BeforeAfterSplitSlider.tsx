@@ -251,7 +251,7 @@ export const BeforeAfterSplitSlider: React.FC<BeforeAfterSplitSliderProps> = ({
 					data-testid="before-after-empty-state"
 					className="flex flex-col items-center justify-center gap-3 p-8 sm:p-12 text-center rounded-2xl bg-[var(--paper-soft)] border-2 border-dashed border-[var(--line)] min-h-[340px]"
 				>
-					<div className="w-14 h-14 rounded-full bg-[var(--primary)]/10 text-[var(--primary)] flex items-center justify-center">
+					<div className="w-14 h-14 rounded-full bg-[var(--teal-surface)] text-[var(--primary-text)] flex items-center justify-center">
 						<Camera size={28} />
 					</div>
 					<div className="flex flex-col gap-1 max-w-md">

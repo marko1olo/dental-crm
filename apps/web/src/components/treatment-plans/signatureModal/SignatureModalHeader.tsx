@@ -10,7 +10,7 @@ export const SignatureModalHeader: React.FC<SignatureModalHeaderProps> = ({ onCl
 	return (
 		<div className="flex items-center justify-between p-5 border-b border-[var(--border,#e2e8f0)] bg-[var(--paper-soft,#f8fafc)]">
 			<div className="flex items-center gap-3">
-				<div className="p-2.5 rounded-2xl bg-[var(--primary-soft)] text-[var(--primary)] border border-[var(--primary)]/20">
+				<div className="p-2.5 rounded-2xl bg-[var(--teal-soft)] text-[var(--primary-text)] border border-[var(--primary)]/20">
 					<FileCheck size={22} />
 				</div>
 				<div>

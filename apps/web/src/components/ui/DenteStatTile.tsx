@@ -50,7 +50,7 @@ const DELTA_CLASSES: Readonly<Record<NonNullable<DenteStatTileProps["deltaTone"]
 
 const ACCENT_ICON_CLASSES: Readonly<Record<DenteStatTileAccentTone, string>> = {
 	default: "text-[var(--ink-muted)]",
-	primary: "text-[var(--primary)]",
+	primary: "text-[var(--primary-text)]",
 	positive: "text-[var(--ok-fg)]",
 	warning: "text-[var(--warn-fg)]",
 	negative: "text-[var(--bad-fg)]",

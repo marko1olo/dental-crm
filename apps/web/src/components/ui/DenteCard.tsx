@@ -77,7 +77,7 @@ export const DenteCard: React.FC<DenteCardProps> = ({
 						{icon !== undefined ? (
 							<span
 								aria-hidden="true"
-								className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-[var(--paper-soft)] text-[var(--primary)] shrink-0 [&>svg]:w-4 [&>svg]:h-4"
+								className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-[var(--paper-soft)] text-[var(--primary-text)] shrink-0 [&>svg]:w-4 [&>svg]:h-4"
 							>
 								{icon}
 							</span>

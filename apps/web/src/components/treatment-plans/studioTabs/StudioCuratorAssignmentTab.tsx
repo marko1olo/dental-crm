@@ -188,7 +188,7 @@ export const StudioCuratorAssignmentTab: React.FC<StudioCuratorAssignmentTabProp
 		<div className="space-y-4 max-w-4xl mx-auto" data-testid="studio-curator-assignment-tab">
 			{/* Уведомление об успешном сохранении */}
 			{saveSuccess && (
-				<div className="p-3 rounded-xl bg-[var(--teal-soft,rgba(13,148,136,0.12))] border border-[var(--teal,#0d9488)] text-[var(--teal,#0d9488)] text-xs font-bold flex items-center gap-2 animate-in fade-in">
+				<div className="p-3 rounded-xl bg-[var(--teal-soft)] border border-[var(--primary)] text-[var(--primary-text)] text-xs font-bold flex items-center gap-2 animate-in fade-in">
 					<CheckCircle2 className="w-4 h-4 shrink-0" />
 					<span>Настройки куратора плана сохранены</span>
 				</div>
@@ -207,7 +207,7 @@ export const StudioCuratorAssignmentTab: React.FC<StudioCuratorAssignmentTabProp
 					{/* 1. Выбор ответственного куратора */}
 					<div>
 						<label htmlFor="curator-select" className="text-xs font-bold text-[var(--ink)] flex items-center gap-1.5 mb-1.5">
-							<UserCheck className="w-4 h-4 text-[var(--teal,#0d9488)]" />
+							<UserCheck className="w-4 h-4 text-[var(--primary-text)]" />
 							Ответственный куратор плана:
 						</label>
 						<DenteSelect
@@ -240,7 +240,7 @@ export const StudioCuratorAssignmentTab: React.FC<StudioCuratorAssignmentTabProp
 				{/* 3. Дата следующего контакта */}
 				<div>
 					<label htmlFor="next-contact-date" className="text-xs font-bold text-[var(--ink)] flex items-center gap-1.5 mb-1.5">
-						<Calendar className="w-4 h-4 text-[var(--teal,#0d9488)]" />
+						<Calendar className="w-4 h-4 text-[var(--primary-text)]" />
 						Дата следующего контакта / звонка куратора:
 					</label>
 					<DenteDateInput
@@ -256,7 +256,7 @@ export const StudioCuratorAssignmentTab: React.FC<StudioCuratorAssignmentTabProp
 				<div>
 					<div className="flex items-center justify-between gap-2 mb-1.5">
 						<label htmlFor="curator-notes" className="text-xs font-bold text-[var(--ink)] flex items-center gap-1.5 m-0">
-							<FileText className="w-4 h-4 text-[var(--teal,#0d9488)]" />
+							<FileText className="w-4 h-4 text-[var(--primary-text)]" />
 							Внутренние заметки куратора:
 						</label>
 						<DenteButton

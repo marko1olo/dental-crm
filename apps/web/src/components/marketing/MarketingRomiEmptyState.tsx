@@ -33,7 +33,7 @@ export function MarketingRomiEmptyState({
 					variant="secondary"
 					size="md"
 					onClick={onSyncWithCrm}
-					leftIcon={<Sparkles className="w-4 h-4 text-[var(--primary)]" />}
+					leftIcon={<Sparkles className="w-4 h-4 text-[var(--primary-text)]" />}
 				>
 					Загрузить из CRM
 				</DenteButton>

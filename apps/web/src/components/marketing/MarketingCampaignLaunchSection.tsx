@@ -47,7 +47,7 @@ export const MarketingCampaignLaunchSection: React.FC<MarketingCampaignLaunchSec
 		<div className="marketing-section" data-testid="marketing-launch-section">
 			<div className="marketing-section-header">
 				<div className="flex items-center gap-1.5">
-					<Send size={16} className="text-[var(--primary)]" aria-hidden="true" />
+					<Send size={16} className="text-[var(--primary-text)]" aria-hidden="true" />
 					<h4 className="marketing-section-title">Быстрый запуск сегменту пациентов</h4>
 				</div>
 				<span className="marketing-section-badge">Запуск рассылки</span>

@@ -26,7 +26,7 @@ export function MarketingSourcesCardsGrid({
 		<div className="flex flex-col gap-3 w-full" data-testid="marketing-sources-grid-section">
 			<div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
 				<div className="flex items-center gap-2 min-w-0">
-					<Compass size={16} className="text-[var(--primary)] shrink-0" />
+					<Compass size={16} className="text-[var(--primary-text)] shrink-0" />
 					<h3 className="text-sm font-bold text-[var(--ink)] m-0">
 						Источники первичных пациентов («Откуда узнали»)
 					</h3>

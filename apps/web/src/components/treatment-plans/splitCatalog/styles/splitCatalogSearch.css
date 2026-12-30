@@ -45,7 +45,7 @@
 }
 
 .split-catalog-search-input:focus {
-	border-color: var(--teal, #0d9488);
+	border-color: var(--primary);
 	background: var(--paper, #ffffff);
 }
 
@@ -94,8 +94,8 @@
 }
 
 .split-cat-chip.active {
-	background: var(--teal, #0d9488);
-	border-color: var(--teal, #0d9488);
-	color: #ffffff;
+	background: var(--primary);
+	border-color: var(--primary);
+	color: var(--primary-fg);
 	font-weight: 700;
 }

@@ -37,7 +37,7 @@ export const ActPrintServicesTable: React.FC<ActPrintServicesTableProps> = ({
 				}}
 			>
 				<div className="flex items-center gap-2">
-					<Award className="w-4 h-4 text-[var(--primary)]" />
+					<Award className="w-4 h-4 text-[var(--primary-text)]" />
 					<span>1. Оказанные медицинские услуги (Клинический протокол)</span>
 				</div>
 				<span className="text-[11px] font-semibold lowercase opacity-90">

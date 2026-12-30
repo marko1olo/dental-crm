@@ -88,7 +88,7 @@ export const TreatmentPlanContractPrintHeader: React.FC<TreatmentPlanContractPri
 	return (
 		<div className="flex items-center justify-between px-5 py-3 border-b border-[var(--line)] bg-[var(--paper-soft)] print:hidden shrink-0">
 			<div className="flex items-center gap-2.5">
-				<div className="p-1.5 rounded-lg bg-[var(--primary-soft,rgba(13,148,136,0.12))] text-[var(--primary)]">
+				<div className="p-1.5 rounded-lg bg-[var(--teal-soft)] text-[var(--primary-text)]">
 					<FileText size={18} />
 				</div>
 				<div>

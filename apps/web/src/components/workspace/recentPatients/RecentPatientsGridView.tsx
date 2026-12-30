@@ -22,18 +22,18 @@ export function RecentPatientsGridView({
 		<div data-testid="recent-patient-history-widget" className="panel" style={{ padding: "16px", margin: "16px 0" }}>
 			<div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "12px", paddingBottom: "8px", borderBottom: "1px solid var(--line)" }}>
 				<div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-					<Clock size={18} style={{ color: "var(--teal)" }} />
+					<Clock size={18} style={{ color: "var(--primary-text)" }} />
 					<h3 style={{ margin: 0, fontSize: "15px", fontWeight: 700, color: "var(--ink)" }}>Карточки, которые вы открывали недавно</h3>
 				</div>
 			</div>
 			{activeLastPatient && (
-				<div data-testid="recent-patient-1click-restore-card" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "12px 16px", marginBottom: "16px", borderRadius: "10px", border: "1px solid var(--teal, #0d9488)", background: "var(--teal-surface, rgba(13, 148, 136, 0.08))", gap: "12px", flexWrap: "wrap" }}>
+				<div data-testid="recent-patient-1click-restore-card" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "12px 16px", marginBottom: "16px", borderRadius: "10px", border: "1px solid var(--primary)", background: "var(--teal-surface)", gap: "12px", flexWrap: "wrap" }}>
 					<div style={{ minWidth: 0, display: "flex", alignItems: "center", gap: "10px" }}>
-						<div style={{ width: "36px", height: "36px", borderRadius: "8px", background: "var(--teal, #0d9488)", color: "#ffffff", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+						<div style={{ width: "36px", height: "36px", borderRadius: "8px", background: "var(--primary)", color: "var(--primary-fg)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
 							<Zap size={18} />
 						</div>
 						<div>
-							<div style={{ fontSize: "11px", fontWeight: 700, color: "var(--teal, #0d9488)", letterSpacing: "0.3px" }}>Быстрый возврат к приёму</div>
+							<div style={{ fontSize: "11px", fontWeight: 700, color: "var(--primary-text)", letterSpacing: "0.3px" }}>Быстрый возврат к приёму</div>
 							<div style={{ fontSize: "14px", fontWeight: 700, color: "var(--ink)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{activeLastPatient.patientName}</div>
 						</div>
 					</div>

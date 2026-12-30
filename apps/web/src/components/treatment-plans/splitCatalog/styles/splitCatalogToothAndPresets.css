@@ -24,7 +24,7 @@
 }
 
 .split-catalog-tooth-icon {
-	color: var(--teal, #0d9488);
+	color: var(--primary-text);
 }
 
 .split-catalog-tooth-chips {
@@ -51,13 +51,13 @@
 
 .split-tooth-chip:hover:not(.active) {
 	color: var(--ink, #0f172a);
-	border-color: var(--teal, #0d9488);
+	border-color: var(--primary);
 }
 
 .split-tooth-chip.active {
-	background: var(--teal, #0d9488);
-	border-color: var(--teal, #0d9488);
-	color: #ffffff;
+	background: var(--primary);
+	border-color: var(--primary);
+	color: var(--primary-fg);
 }
 
 .split-tooth-select {
@@ -106,6 +106,6 @@
 }
 
 .split-bundle-btn:hover {
-	background: var(--teal-soft, rgba(13, 148, 136, 0.15));
-	border-color: var(--teal, #0d9488);
+	background: var(--teal-soft);
+	border-color: var(--primary);
 }

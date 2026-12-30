@@ -25,7 +25,7 @@ export const ActMaterialsTableRow: React.FC<ActMaterialsTableRowProps> = ({ mat,
 			<td className="border border-[var(--line)] print:border-slate-300 p-2 text-center text-[11px] text-[var(--ink-2)] print:text-slate-700">
 				<div>{mat.procedureName}</div>
 				{mat.toothNumber && (
-					<span className="font-bold text-[var(--primary)]">(зуб №{mat.toothNumber})</span>
+					<span className="font-bold text-[var(--primary-text)]">(зуб №{mat.toothNumber})</span>
 				)}
 			</td>
 			<td className="border border-[var(--line)] print:border-slate-300 p-2 text-center font-mono">

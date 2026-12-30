@@ -52,9 +52,9 @@
 }
 
 .split-stage-tab-btn.active {
-	background: var(--teal, #0d9488);
-	border-color: var(--teal, #0d9488);
-	color: #ffffff;
+	background: var(--primary);
+	border-color: var(--primary);
+	color: var(--primary-fg);
 	font-weight: 700;
 	box-shadow: 0 1px 3px rgba(13, 148, 136, 0.25);
 }
@@ -94,6 +94,6 @@
 
 .split-add-stage-btn:hover {
 	background: var(--paper-soft, #f8fafc);
-	border-color: var(--teal, #0d9488);
-	color: var(--primary-text, #0f766e);
+	border-color: var(--primary);
+	color: var(--primary-text);
 }

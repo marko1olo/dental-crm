@@ -27,7 +27,7 @@ export const SignatureSmsBlock: React.FC<SignatureSmsBlockProps> = ({
 	return (
 		<div className="p-4 rounded-2xl bg-[var(--primary-soft)] border border-[var(--primary)]/20 space-y-3">
 			<div className="flex items-center gap-2 text-xs font-extrabold text-[var(--ink)]">
-				<Smartphone size={16} className="text-[var(--primary)] shrink-0" />
+				<Smartphone size={16} className="text-[var(--primary-text)] shrink-0" />
 				<span>Простая электронная подпись (ПЭП) по СМС</span>
 			</div>
 
@@ -56,7 +56,7 @@ export const SignatureSmsBlock: React.FC<SignatureSmsBlockProps> = ({
 							onRequestSmsCode();
 						}}
 						aria-busy={isRequestingSms}
-						className={`!w-full !h-10 !border-[var(--primary)]/40 !text-[var(--primary)] ${
+						className={`!w-full !h-10 !border-[var(--primary)]/40 !text-[var(--primary-text)] ${
 							countdown > 0 || isRequestingSms ? "opacity-75" : ""
 						}`}
 						data-testid="request-sms-btn"
@@ -84,7 +84,7 @@ export const SignatureSmsBlock: React.FC<SignatureSmsBlockProps> = ({
 							data-testid="sms-code-input"
 						/>
 						<span className="text-xs text-[var(--muted)] leading-tight">
-							Код отправлен на номер пациента. Для тестовых стендов код: <strong className="text-teal-600 dark:text-teal-400 font-mono">123456</strong>
+							Код отправлен на номер пациента. Для тестовых стендов код: <strong className="text-[var(--primary-text)] font-mono">123456</strong>
 						</span>
 					</div>
 				</div>

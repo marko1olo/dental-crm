@@ -89,32 +89,32 @@ export const MarketingCampaignAnalytics: React.FC<MarketingCampaignAnalyticsProp
 		<div className="marketing-section" data-testid="marketing-analytics-section">
 			<div className="marketing-section-header">
 				<div className="flex items-center gap-1.5">
-					<TrendingUp size={16} className="text-[var(--primary)]" aria-hidden="true" />
+					<TrendingUp size={16} className="text-[var(--primary-text)]" aria-hidden="true" />
 					<h4 className="marketing-section-title">Аналитика эффективности и окупаемость</h4>
 				</div>
 				<span className="marketing-section-badge">
-					{isPending ? "Ожидание активаций по промокоду" : "Автоматический учет по промокоду"}
+					{isPending ? "Ожидание активаций по промокоду" : "Автоматический учёт по промокоду"}
 				</span>
 			</div>
 
 			<div className="marketing-kpi-grid">
 				<div className="marketing-kpi-card">
 					<div className="marketing-kpi-card__top">
-						<Users size={16} className="text-[var(--primary)]" aria-hidden="true" />
+						<Users size={16} className="text-[var(--primary-text)]" aria-hidden="true" />
 						<span className="marketing-kpi-label">Охват рассылки</span>
 					</div>
 					<div className="marketing-kpi-value">{stats.reach} чел.</div>
 					<div className="marketing-kpi-sub">
-						{isPending ? "Рассылка еще не запускалась" : `Доставлено ${stats.delivered} (${stats.deliveredPercent}%)`}
+						{isPending ? "Рассылка ещё не запускалась" : `Доставлено ${stats.delivered} (${stats.deliveredPercent}%)`}
 					</div>
 				</div>
 
 				<div className="marketing-kpi-card">
 					<div className="marketing-kpi-card__top">
-						<Target size={16} className="text-[var(--primary)]" aria-hidden="true" />
+						<Target size={16} className="text-[var(--primary-text)]" aria-hidden="true" />
 						<span className="marketing-kpi-label">Конверсия в визиты</span>
 					</div>
-					<div className="marketing-kpi-value text-[var(--primary)]">
+					<div className="marketing-kpi-value text-[var(--primary-text)]">
 						{stats.conversionPercent}%
 					</div>
 					<div className="marketing-kpi-sub">
@@ -124,7 +124,7 @@ export const MarketingCampaignAnalytics: React.FC<MarketingCampaignAnalyticsProp
 
 				<div className="marketing-kpi-card">
 					<div className="marketing-kpi-card__top">
-						<DollarSign size={16} className="text-[var(--primary)]" aria-hidden="true" />
+						<DollarSign size={16} className="text-[var(--primary-text)]" aria-hidden="true" />
 						<span className="marketing-kpi-label">Выручка по промокоду</span>
 					</div>
 					<div className="marketing-kpi-value">
@@ -146,7 +146,7 @@ export const MarketingCampaignAnalytics: React.FC<MarketingCampaignAnalyticsProp
 
 				<div className="marketing-kpi-card">
 					<div className="marketing-kpi-card__top">
-						<Sparkles size={16} className="text-[var(--primary)]" aria-hidden="true" />
+						<Sparkles size={16} className="text-[var(--primary-text)]" aria-hidden="true" />
 						<span className="marketing-kpi-label">Окупаемость рекламы</span>
 					</div>
 					<div
@@ -155,7 +155,7 @@ export const MarketingCampaignAnalytics: React.FC<MarketingCampaignAnalyticsProp
 								? "text-[var(--muted)]"
 								: stats.romiPercent < 0
 									? "text-rose-600 dark:text-rose-400"
-									: "text-[var(--primary)]"
+									: "text-[var(--primary-text)]"
 						}`}
 					>
 						{isPending || (stats.budgetSpentRub === 0 && stats.revenueRub === 0)
@@ -187,7 +187,7 @@ export const MarketingCampaignAnalytics: React.FC<MarketingCampaignAnalyticsProp
 				</div>
 				<div className="marketing-funnel-arrow">→</div>
 				<div className="marketing-funnel-step">
-					<span className="marketing-funnel-num text-[var(--primary)]">{stats.visits}</span>
+					<span className="marketing-funnel-num text-[var(--primary-text)]">{stats.visits}</span>
 					<span className="marketing-funnel-name">Визиты ({stats.conversionPercent}%)</span>
 				</div>
 				<div className="marketing-funnel-arrow">→</div>
@@ -226,7 +226,7 @@ export const MarketingCampaignAnalytics: React.FC<MarketingCampaignAnalyticsProp
 						{onlineConversionPct !== null ? (
 							<span>
 								Конверсия виджета:{" "}
-								<strong className="text-[var(--primary)] font-mono tabular-nums">
+								<strong className="text-[var(--primary-text)] font-mono tabular-nums">
 									{Math.round(onlineConversionPct)}%
 								</strong>
 							</span>

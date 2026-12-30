@@ -571,7 +571,7 @@ export const StudioModalHeader: React.FC<StudioModalHeaderProps> = ({
 		<>
 			<header className="tp-studio-header flex items-center justify-between gap-2 sm:gap-3 px-3 sm:px-6 py-0.5 sm:py-2 border-b border-[var(--line)] bg-[var(--paper-soft)] shrink-0 min-h-[44px] sm:min-h-[50px]">
 				<div className="flex items-center gap-2.5 min-w-0">
-					<div className="hidden sm:flex w-9 h-9 rounded-xl bg-[var(--teal-soft,rgba(13,148,136,0.12))] text-[var(--primary-text)] items-center justify-center shrink-0">
+					<div className="hidden sm:flex w-9 h-9 rounded-xl bg-[var(--teal-soft)] text-[var(--primary-text)] items-center justify-center shrink-0">
 						<Stethoscope className="w-5 h-5" />
 					</div>
 					<div className="flex flex-col min-w-0">

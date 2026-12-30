@@ -113,7 +113,7 @@ export const TreatmentPlanContractClinicPatientInfo: React.FC<TreatmentPlanContr
 			{/* Document Title & Regulatory Compliance Strip */}
 			<div className="text-center space-y-1.5 py-1">
 				<div className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-[var(--paper-soft)] print:bg-slate-100 text-[var(--ink-2)] print:text-slate-700 text-[10px] font-medium tracking-normal">
-					<ShieldCheck size={12} className="text-[var(--primary)] print:text-teal-700" />
+					<ShieldCheck size={12} className="text-[var(--primary-text)] print:text-teal-700" />
 					<span>Клинические стандарты и протоколы СтАР</span>
 				</div>
 				<h2 className="text-sm sm:text-base font-bold text-[var(--ink)] print:text-slate-900 m-0">

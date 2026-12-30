@@ -87,7 +87,7 @@ export const MarketingCampaignHeader: React.FC<MarketingCampaignHeaderProps> = (
 							title="Скопировать промокод"
 							aria-label="Скопировать промокод"
 							data-testid="btn-copy-promo"
-							leftIcon={isCopied ? <Check className="w-3.5 h-3.5 text-[var(--primary)]" /> : <Copy className="w-3.5 h-3.5" />}
+							leftIcon={isCopied ? <Check className="w-3.5 h-3.5 text-[var(--primary-text)]" /> : <Copy className="w-3.5 h-3.5" />}
 						/>
 					</div>
 				</div>

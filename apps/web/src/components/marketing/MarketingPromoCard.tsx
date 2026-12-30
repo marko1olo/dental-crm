@@ -56,7 +56,7 @@ export const MarketingPromoCard: React.FC<MarketingPromoCardProps> = ({
 					size="sm"
 					fullWidth
 					multiline
-					className="marketing-promo-card__title justify-start text-left px-0 py-1 hover:bg-transparent hover:text-[var(--primary)]"
+					className="marketing-promo-card__title justify-start text-left px-0 py-1 hover:bg-transparent hover:text-[var(--primary-text)]"
 					onClick={(e) => {
 						e.stopPropagation();
 						onSelect(promo.id);
@@ -67,7 +67,7 @@ export const MarketingPromoCard: React.FC<MarketingPromoCardProps> = ({
 			</h4>
 
 			<div className="marketing-promo-card__discount">
-				<Sparkles size={12} className="text-[var(--primary)]" aria-hidden="true" />
+				<Sparkles size={12} className="text-[var(--primary-text)]" aria-hidden="true" />
 				<span>{promo.discountText}</span>
 			</div>
 

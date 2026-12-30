@@ -311,7 +311,7 @@ export const DenteBarChartInner: React.FC<DenteBarChartProps> = ({
 														return null;
 													}
 													return (
-														<span className="font-medium text-[var(--primary)]">
+														<span className="font-medium text-[var(--primary-text)]">
 															{underCorridorTooltipHint}
 														</span>
 													);

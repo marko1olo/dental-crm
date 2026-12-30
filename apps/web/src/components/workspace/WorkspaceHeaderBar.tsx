@@ -114,7 +114,7 @@ export const DoctorQuestHeaderChip: React.FC<DoctorQuestHeaderChipProps> = React
 				isCompleted ? (
 					<CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0" aria-hidden="true" />
 				) : (
-					<GraduationCap className="w-3.5 h-3.5 text-[var(--teal,#0d9488)] shrink-0" aria-hidden="true" />
+					<GraduationCap className="w-3.5 h-3.5 text-[var(--primary-text)] shrink-0" aria-hidden="true" />
 				)
 			}
 			onClick={handleClick}
@@ -123,15 +123,15 @@ export const DoctorQuestHeaderChip: React.FC<DoctorQuestHeaderChipProps> = React
 				isCompleted
 					? undefined
 					: {
-							backgroundColor: "var(--teal-soft,rgba(13,148,136,0.14))",
-							borderColor: "var(--teal-surface,rgba(13,148,136,0.35))",
-							color: "var(--teal,#0d9488)",
+							backgroundColor: "var(--teal-soft)",
+							borderColor: "var(--teal-border)",
+							color: "var(--primary-text)",
 							fontWeight: 600,
 						}
 			}
 			title={
 				isCompleted
-					? "Квест врача пройден (4/4). Кликните для повторного прохождения или смены трека"
+					? "Квест врача пройден (4/4). Нажмите, чтобы пройти снова или сменить трек"
 					: `Интерактивный квест врача (3 мин) — шаг ${currentStepNum}/${totalSteps}. Нажмите для запуска (Esc — пауза)`
 			}
 			aria-label="Интерактивный квест врача (3 мин)"
@@ -148,7 +148,7 @@ export const DoctorQuestHeaderChip: React.FC<DoctorQuestHeaderChipProps> = React
 				</span>
 
 				{!isCompleted && currentStepNum > 1 && (
-					<span className="px-1.5 py-0.2 rounded-full text-[9px] font-bold bg-[var(--teal,#0d9488)] text-white">
+					<span className="px-1.5 py-0.2 rounded-full text-[9px] font-bold bg-[var(--primary)] text-[var(--primary-fg)]">
 						{currentStepNum}/{totalSteps}
 					</span>
 				)}
@@ -186,13 +186,13 @@ export const ClinicLearningTopButton: React.FC<ClinicLearningTopButtonProps> = R
 			type="button"
 			variant="secondary"
 			size="sm"
-			leftIcon={<BookOpen className="w-4 h-4 text-[var(--teal,#0d9488)] shrink-0" aria-hidden="true" />}
+			leftIcon={<BookOpen className="w-4 h-4 text-[var(--primary-text)] shrink-0" aria-hidden="true" />}
 			onClick={handleClick}
 			className={`topbar-learning-button ${className}`}
 			style={{
-				backgroundColor: "var(--teal-soft,rgba(13,148,136,0.1))",
-				borderColor: "var(--teal-surface,rgba(13,148,136,0.3))",
-				color: "var(--teal,#0d9488)",
+				backgroundColor: "var(--teal-soft)",
+				borderColor: "var(--teal-border)",
+				color: "var(--primary-text)",
 				fontWeight: 600,
 			}}
 			title="База знаний и иллюстрированные руководства DENTE (F1)"

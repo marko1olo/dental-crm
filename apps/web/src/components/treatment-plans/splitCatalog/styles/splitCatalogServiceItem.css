@@ -95,9 +95,9 @@
 }
 
 .split-service-add-btn:hover {
-	background: var(--teal, #0d9488);
-	border-color: var(--teal, #0d9488);
-	color: #ffffff;
+	background: var(--primary);
+	border-color: var(--primary);
+	color: var(--primary-fg);
 }
 
 .split-catalog-empty {

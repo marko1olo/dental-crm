@@ -153,7 +153,7 @@ export const TreatmentPlanStageMaterialsAccordion: React.FC<TreatmentPlanStageMa
 				<div className="flex items-start sm:items-center justify-between gap-2 w-full min-w-0 text-left">
 					<div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 sm:gap-3 flex-1 min-w-0">
 						<div className="flex items-start sm:items-center gap-2 min-w-0">
-							<Package size={15} className="text-[var(--primary)] shrink-0 mt-0.5 sm:mt-0" />
+							<Package size={15} className="text-[var(--primary-text)] shrink-0 mt-0.5 sm:mt-0" />
 							<span className="break-normal font-semibold text-[var(--ink)] leading-snug">
 								{`Расход материалов и себестоимость (${presentationMaterials.length})`}
 							</span>

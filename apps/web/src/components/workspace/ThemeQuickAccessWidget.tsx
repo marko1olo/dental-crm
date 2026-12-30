@@ -71,7 +71,7 @@ export function ThemeQuickAccessWidget({
 		(t: ThemeMetadata) => t.id === currentMode,
 	);
 	const Icon = THEME_ICONS[currentMode] || Palette;
-	const dotColor = currentMeta?.primaryDot || "#0d9488";
+	const dotColor = currentMeta?.primaryDot || "var(--primary)";
 	const label =
 		currentMode === "light"
 			? t("common.themeLight")

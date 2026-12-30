@@ -44,7 +44,7 @@ export const TreatmentPlanStageDoctorSelector: React.FC<TreatmentPlanStageDoctor
 					data-testid={`stage-${stage.stageNumber}-doctor-badge`}
 					title={`Врач этапа: ${stage.doctorName}${stageSpecialtyLabel ? ` (${stageSpecialtyLabel})` : ""}`}
 				>
-					<UserCheck size={11} className="text-[var(--primary)] shrink-0" />
+					<UserCheck size={11} className="text-[var(--primary-text)] shrink-0" />
 					<span>{stage.doctorName}</span>
 					{stageSpecialtyLabel && <span className="text-[10px] opacity-75 hidden sm:inline">· {stageSpecialtyLabel}</span>}
 					{onAssignStageDoctor && (

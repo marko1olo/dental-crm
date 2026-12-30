@@ -428,7 +428,7 @@ export const DenteChartCard: React.FC<DenteChartCardProps> = ({
 						}
 						className={`hidden sm:inline-flex gap-2 ${
 							smooth
-								? "border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)] font-semibold"
+								? "border-[var(--primary)] bg-[var(--teal-soft)] text-[var(--primary-text)] font-semibold"
 								: "border-[var(--line)] bg-[var(--paper)] text-[var(--ink-muted)] hover:text-[var(--ink)]"
 						}`}
 					>
@@ -687,7 +687,7 @@ export const DenteChartCard: React.FC<DenteChartCardProps> = ({
 							style={brushOverlayStyle}
 							className={
 								dragSelection
-									? "pointer-events-none absolute top-2 bottom-7 z-10 rounded-md bg-[var(--primary)]/10 border-x border-[var(--primary)]/50"
+									? "pointer-events-none absolute top-2 bottom-7 z-10 rounded-md bg-[var(--teal-surface)] border-x border-[var(--primary)]/50"
 									: "pointer-events-none absolute top-0 h-[3px] z-10 rounded-full bg-[var(--primary)]/85"
 							}
 						/>

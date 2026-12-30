@@ -26,7 +26,7 @@ export const TreatmentPlanContractServicesTable: React.FC<TreatmentPlanContractS
 						variant="ghost"
 						size="sm"
 						onClick={() => setShowMicroConsumables(!showMicroConsumables)}
-						className="print:hidden !h-7 !text-[10px] font-semibold !text-[var(--primary)]"
+						className="print:hidden !h-7 !text-[10px] font-semibold !text-[var(--primary-text)]"
 					>
 						{showMicroConsumables ? "Скрыть микро-расходники" : "Детализировать микро-расходники"}
 					</DenteButton>

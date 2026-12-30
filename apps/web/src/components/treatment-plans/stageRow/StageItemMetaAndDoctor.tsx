@@ -22,7 +22,7 @@ export const StageItemMetaAndDoctor: React.FC<StageItemMetaAndDoctorProps> = ({
 		<div className="flex flex-col gap-0.5 min-w-0 flex-1">
 			<div className="flex items-center gap-1.5 flex-wrap">
 				{item.toothNumber && (
-					<span className="text-[11px] font-mono font-bold px-1.5 py-0.5 rounded bg-[var(--paper-soft)] text-[var(--primary)] border border-[var(--line)] whitespace-nowrap">
+					<span className="text-[11px] font-mono font-bold px-1.5 py-0.5 rounded bg-[var(--paper-soft)] text-[var(--primary-text)] border border-[var(--line)] whitespace-nowrap">
 						#{item.toothNumber}
 					</span>
 				)}
@@ -39,7 +39,7 @@ export const StageItemMetaAndDoctor: React.FC<StageItemMetaAndDoctorProps> = ({
 						data-testid={`item-doctor-badge-${item.id}`}
 						title={`Назначенный специалист: ${item.doctorName}${itemSpecialtyLabel ? ` (${itemSpecialtyLabel})` : ""}`}
 					>
-						<UserCheck size={11} className="text-[var(--primary)] shrink-0" />
+						<UserCheck size={11} className="text-[var(--primary-text)] shrink-0" />
 						<span className="font-semibold">{item.doctorName}</span>
 						{itemSpecialtyLabel && (
 							<span className="text-[11px] opacity-75 hidden sm:inline">

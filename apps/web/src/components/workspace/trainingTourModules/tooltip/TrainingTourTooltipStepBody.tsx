@@ -18,7 +18,7 @@ export function TrainingTourTooltipStepBody({
 		<>
 			<div className="px-3.5 pt-3 pb-1 flex items-center justify-between gap-2">
 				<div className="flex items-center gap-1.5">
-					<span className="text-[10px] font-bold text-[var(--primary)]">
+					<span className="text-[10px] font-bold text-[var(--primary-text)]">
 						Шаг {currentStep.stepNumber} из {activeTrack.steps.length}
 					</span>
 					<span className="px-1.5 py-0.2 rounded text-[9px] font-semibold bg-[var(--paper-subtle,#e2e8f0)] text-[var(--muted,#64748b)]">
@@ -43,8 +43,8 @@ export function TrainingTourTooltipStepBody({
 					{currentStep.description}
 				</p>
 
-				<div className="p-2 rounded-lg bg-[var(--teal-soft,rgba(13,148,136,0.06))] border border-[var(--teal-surface,rgba(13,148,136,0.2))] flex items-start gap-2">
-					<Zap size={13} className="text-[var(--teal,#0d9488)] shrink-0 mt-0.5" aria-hidden="true" />
+				<div className="p-2 rounded-lg bg-[var(--teal-surface)] border border-[var(--teal-border)] flex items-start gap-2">
+					<Zap size={13} className="text-[var(--primary-text)] shrink-0 mt-0.5" aria-hidden="true" />
 					<p className="text-[10px] text-[var(--muted,#64748b)] leading-normal m-0">
 						{currentStep.clinicalTip}
 					</p>
@@ -63,7 +63,7 @@ export function TrainingTourTooltipStepBody({
 					>
 						<span
 							className="inline-flex items-center gap-1 font-semibold hover:underline"
-							style={{ color: "var(--teal,#0d9488)" }}
+							style={{ color: "var(--primary-text)" }}
 						>
 							<Crosshair size={12} />
 							<span>{currentStep.actionLabel}</span>

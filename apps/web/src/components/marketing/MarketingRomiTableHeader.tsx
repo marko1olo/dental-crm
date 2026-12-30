@@ -25,7 +25,7 @@ export function MarketingRomiTableHeader({
 	return (
 		<div className="marketing-romi-header">
 			<div className="marketing-romi-title-row">
-				<BarChart3 className="text-[var(--primary)]" aria-hidden="true" />
+				<BarChart3 className="text-[var(--primary-text)]" aria-hidden="true" />
 				<h3 className="marketing-romi-title">
 					Окупаемость рекламы и каналов
 				</h3>
@@ -39,7 +39,7 @@ export function MarketingRomiTableHeader({
 					onClick={onSyncWithCrm}
 					title="Синхронизировать показатели с живой базой CRM"
 					data-testid="romi-sync-crm-btn"
-					leftIcon={<Sparkles className="w-3.5 h-3.5 text-[var(--primary)]" aria-hidden="true" />}
+					leftIcon={<Sparkles className="w-3.5 h-3.5 text-[var(--primary-text)]" aria-hidden="true" />}
 				>
 					<span className="hidden sm:inline">Обновить из записей</span>
 					<span className="sm:hidden">Из записей</span>
@@ -52,7 +52,7 @@ export function MarketingRomiTableHeader({
 						onClick={onOpenRoiModal}
 						title="Открыть подробный сквозной аудит и воронку"
 						data-testid="romi-open-roi-modal-btn"
-						leftIcon={<TrendingUp className="w-3.5 h-3.5 text-[var(--primary)]" aria-hidden="true" />}
+						leftIcon={<TrendingUp className="w-3.5 h-3.5 text-[var(--primary-text)]" aria-hidden="true" />}
 					>
 						Аудит
 					</DenteButton>

@@ -35,7 +35,7 @@ export const StageFooterAccountingActions: React.FC<StageFooterAccountingActions
 				title="Перейти в расписание для записи пациента на этот этап"
 				data-testid={`stage-${stage.stageNumber}-book-slot-btn`}
 				role="menuitem"
-				leftIcon={<CalendarPlus className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />}
+				leftIcon={<CalendarPlus className="w-3.5 h-3.5 text-[var(--primary-text)] shrink-0" />}
 			>
 				Записать на этот этап
 			</DenteButton>
@@ -48,11 +48,11 @@ export const StageFooterAccountingActions: React.FC<StageFooterAccountingActions
 						onClose();
 						onExecuteWriteOffStage?.(stage);
 					}}
-					className="!w-full !justify-start !px-2.5 text-xs font-semibold !text-[var(--primary)]"
+					className="!w-full !justify-start !px-2.5 text-xs font-semibold !text-[var(--primary-text)]"
 					title="Сформировать акт выполненных работ и списать материалы со склада"
 					data-testid={`stage-${stage.stageNumber}-writeoff-menu-btn`}
 					role="menuitem"
-					leftIcon={<Package className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />}
+					leftIcon={<Package className="w-3.5 h-3.5 text-[var(--primary-text)] shrink-0" />}
 				>
 					Акт и списание
 				</DenteButton>

@@ -79,10 +79,10 @@ export const StageItemArchivedAlert: React.FC<StageItemArchivedAlertProps> = ({
 					variant="secondary"
 					size="sm"
 					onClick={handleReplaceWithCatalog}
-					className="sm:!h-7 !text-[var(--primary)] !bg-[var(--primary-soft)] !border-[var(--primary)]/30 shrink-0"
+					className="sm:!h-7 !text-[var(--primary-text)] !bg-[var(--primary-soft)] !border-[var(--primary)]/30 shrink-0"
 					title="Заменить процедуру на актуальную услугу из прайс-листа клиники"
 					data-testid={`replace-from-catalog-btn-${item.id}`}
-					leftIcon={<RefreshCw className="w-3 h-3 text-[var(--primary)] shrink-0" />}
+					leftIcon={<RefreshCw className="w-3 h-3 text-[var(--primary-text)] shrink-0" />}
 				>
 					Заменить на актуальную из прайса
 				</DenteButton>

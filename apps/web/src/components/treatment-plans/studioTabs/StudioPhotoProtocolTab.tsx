@@ -139,13 +139,13 @@ export const StudioPhotoProtocolTab: React.FC<StudioPhotoProtocolTabProps> = ({
 			{/* 1. Верхняя информационная плашка */}
 			<div className="flex items-center justify-between flex-wrap gap-2 p-3 sm:p-4 rounded-2xl bg-[var(--paper-soft)] border border-[var(--line)]">
 				<div className="flex items-center gap-2.5">
-					<div className="w-9 h-9 rounded-xl bg-[var(--teal-soft,rgba(13,148,136,0.15))] text-[var(--teal,#0d9488)] flex items-center justify-center shrink-0">
+					<div className="w-9 h-9 rounded-xl bg-[var(--teal-soft)] text-[var(--primary-text)] flex items-center justify-center shrink-0">
 						<Camera className="w-5 h-5" />
 					</div>
 					<div>
 						<h3 className="text-sm sm:text-base font-bold text-[var(--ink)] m-0 flex items-center gap-1.5">
 							<span>Клиническое сопоставление улыбки До / После</span>
-							<span className="text-xs px-2 py-0.5 rounded-md bg-[var(--teal-soft,rgba(13,148,136,0.12))] text-[var(--teal,#0d9488)] font-bold">
+							<span className="text-xs px-2 py-0.5 rounded-md bg-[var(--teal-soft)] text-[var(--primary-text)] font-bold">
 								{sanitizedTitle}
 							</span>
 						</h3>
@@ -180,7 +180,7 @@ export const StudioPhotoProtocolTab: React.FC<StudioPhotoProtocolTabProps> = ({
 							}`}
 						>
 							<div className="flex items-center justify-between gap-2 w-full">
-								<span className={`text-xs font-bold ${isSelected ? "text-[var(--primary)]" : "text-[var(--ink)]"}`}>
+								<span className={`text-xs font-bold ${isSelected ? "text-[var(--primary-text)]" : "text-[var(--ink)]"}`}>
 									{cat.title}
 								</span>
 								<span className="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-[var(--line-subtle)] text-[var(--ink-muted)] shrink-0">
@@ -209,7 +209,7 @@ export const StudioPhotoProtocolTab: React.FC<StudioPhotoProtocolTabProps> = ({
 						<ImageIcon className="w-3.5 h-3.5" />
 						<span>Исходная клиническая ситуация</span>
 					</span>
-					<span className="flex items-center gap-1 text-[var(--teal,#0d9488)] font-semibold">
+					<span className="flex items-center gap-1 text-[var(--primary-text)] font-semibold">
 						<CheckCircle2 className="w-3.5 h-3.5" />
 						<span>Цифровой прогноз реабилитации</span>
 					</span>

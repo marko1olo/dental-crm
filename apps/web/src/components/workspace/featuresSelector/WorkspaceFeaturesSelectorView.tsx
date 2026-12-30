@@ -32,7 +32,7 @@ export function WorkspaceFeaturesSelector() {
 			useDoctorPreferencesStore.getState().applySpecialtyPreset(preset.key);
 			const result = await saveWorkspaceFlags(preset.presetFlags);
 			if (result.savedOnServer) {
-				setPresetFeedback(`Профиль «${preset.shortTitle}» успешно активирован и сохранён в базе данных`);
+				setPresetFeedback(`Профиль «${preset.shortTitle}» активирован и сохранён`);
 				setTimeout(() => setPresetFeedback(null), 3500);
 			} else {
 				setFailure({ key: "role-preset", text: result.failureText ?? "Профиль применён локально, но не сохранён на сервере клиники." });
@@ -95,7 +95,7 @@ export function WorkspaceFeaturesSelector() {
 			<details data-testid="all-system-features-details" className="group border border-[var(--line)] rounded-xl bg-[var(--paper)] overflow-hidden">
 				<summary className="flex items-center justify-between p-3.5 sm:p-4 cursor-pointer font-semibold text-xs sm:text-sm text-[var(--ink)] select-none hover:bg-[var(--paper-soft)] transition-colors min-h-[44px]">
 					<div className="flex items-center gap-2">
-						<LayoutGrid size={16} className="text-[var(--ink-muted)] group-open:text-[var(--primary)] transition-colors" />
+						<LayoutGrid size={16} className="text-[var(--ink-muted)] group-open:text-[var(--primary-text)] transition-colors" />
 						<span>Все системные модули ({FEATURE_TOGGLES.length})</span>
 					</div>
 					<div className="flex items-center gap-2 text-xs text-[var(--ink-muted)]">
@@ -111,7 +111,7 @@ export function WorkspaceFeaturesSelector() {
 			</details>
 
 			<div className="mt-1 p-2.5 px-4 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] text-xs text-[var(--ink-muted)] flex items-center gap-2">
-				<Stethoscope size={14} className="text-[var(--primary)] shrink-0" />
+				<Stethoscope size={14} className="text-[var(--primary-text)] shrink-0" />
 				<span>Изменения применяются мгновенно и сохраняются в базе данных клиники.</span>
 			</div>
 		</div>

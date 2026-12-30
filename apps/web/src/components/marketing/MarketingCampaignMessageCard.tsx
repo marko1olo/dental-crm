@@ -70,7 +70,7 @@ export const MarketingCampaignMessageCard: React.FC<MarketingCampaignMessageCard
 		<div className="marketing-section" data-testid="marketing-preview-section">
 			<div className="marketing-section-header">
 				<div className="flex items-center gap-1.5">
-					<MessageSquare size={16} className="text-[var(--primary)]" aria-hidden="true" />
+					<MessageSquare size={16} className="text-[var(--primary-text)]" aria-hidden="true" />
 					<h4 className="marketing-section-title">Текст и параметры сообщения</h4>
 				</div>
 
@@ -86,7 +86,7 @@ export const MarketingCampaignMessageCard: React.FC<MarketingCampaignMessageCard
 			<div className="marketing-message-box p-3.5 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)]">
 				<div className="flex items-center justify-between gap-2 mb-2 pb-1.5 border-b border-[var(--line-subtle)] text-xs text-[var(--muted)]">
 					<div className="flex items-center gap-1.5 font-medium text-[var(--ink)]">
-						<Info size={13} className="text-[var(--primary)]" aria-hidden="true" />
+						<Info size={13} className="text-[var(--primary-text)]" aria-hidden="true" />
 						<span>{channelRateLabel}</span>
 					</div>
 					<DenteButton
@@ -95,7 +95,7 @@ export const MarketingCampaignMessageCard: React.FC<MarketingCampaignMessageCard
 						onClick={handleCopyText}
 						title="Скопировать текст сообщения"
 						aria-label="Скопировать текст сообщения"
-						leftIcon={isCopied ? <Check className="w-3.5 h-3.5 text-[var(--primary)]" /> : <Copy className="w-3.5 h-3.5" />}
+						leftIcon={isCopied ? <Check className="w-3.5 h-3.5 text-[var(--primary-text)]" /> : <Copy className="w-3.5 h-3.5" />}
 					>
 						{isCopied ? "Скопировано" : "Копировать"}
 					</DenteButton>

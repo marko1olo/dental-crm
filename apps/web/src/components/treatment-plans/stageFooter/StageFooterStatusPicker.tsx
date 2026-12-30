@@ -43,14 +43,14 @@ export const StageFooterStatusPicker: React.FC<StageFooterStatusPickerProps> = (
 							onSelectStatus(st, e);
 						}}
 						className={`!w-full !justify-start !px-2.5 !h-7 text-xs ${
-							isCurrent ? "font-bold !text-[var(--primary)] !bg-[var(--primary-soft)]" : "font-medium"
+							isCurrent ? "font-bold !text-[var(--primary-text)] !bg-[var(--primary-soft)]" : "font-medium"
 						}`}
 						role="menuitem"
 						leftIcon={<ItemIcon className="w-3 h-3" />}
 					>
 						<span className="flex-1 text-left">{cfg.label}</span>
 						{isCurrent && (
-							<Check size={12} className="ml-auto text-[var(--primary)] shrink-0" />
+							<Check size={12} className="ml-auto text-[var(--primary-text)] shrink-0" />
 						)}
 					</DenteButton>
 				);

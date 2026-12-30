@@ -82,7 +82,7 @@ export const StageItemActionsAndPrice: React.FC<StageItemActionsAndPriceProps> =
 						data-testid={`price-drift-badge-${item.id}`}
 						title="Цены утвержденного плана зафиксированы и не меняются при обновлении каталога"
 					>
-						<Lock size={10} className="text-teal-600 dark:text-teal-400 shrink-0" />
+						<Lock size={10} className="text-[var(--primary-text)] shrink-0" />
 						<span>
 							В прайсе: {Math.round(catalogPrice).toLocaleString("ru-RU")} ₽ · В плане зафиксировано: {Math.round(itemUnitPrice).toLocaleString("ru-RU")} ₽
 						</span>

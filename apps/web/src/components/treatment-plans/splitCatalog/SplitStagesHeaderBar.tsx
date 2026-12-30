@@ -25,7 +25,7 @@ export const SplitStagesHeaderBar: React.FC<SplitStagesHeaderBarProps> = ({
 							variant="secondary"
 							size="sm"
 							onClick={() => onSelectActiveStage(st.stageNumber)}
-							className={`split-stage-tab-btn ${isActive ? "active !bg-[var(--primary-soft)] !text-[var(--primary)] !border-[var(--primary)]" : ""}`}
+							className={`split-stage-tab-btn ${isActive ? "active !bg-[var(--primary-soft)] !text-[var(--primary-text)] !border-[var(--primary)]" : ""}`}
 							data-testid={`split-stage-tab-${st.stageNumber}`}
 						>
 							<span className="split-stage-tab-num">{romanizeStageNumber(st.stageNumber)}</span>
@@ -62,7 +62,7 @@ export const SplitStagesHeaderBar: React.FC<SplitStagesHeaderBarProps> = ({
 						className="split-copilot-btn"
 						data-testid="split-copilot-btn"
 						title="ИИ-ассистент сформирует оптимальные этапы по клиническим протоколам СтАР"
-						leftIcon={<Bot className="w-3.5 h-3.5 text-[var(--primary)]" />}
+						leftIcon={<Bot className="w-3.5 h-3.5 text-[var(--primary-text)]" />}
 					>
 						{isCopilotExecuting ? "Генерация..." : "Заполнить с ИИ"}
 					</DenteButton>

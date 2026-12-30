@@ -75,20 +75,20 @@ export function buildStudioWarrantyPassportHtml(input: StudioWarrantyPassportPri
 <style>
   @page { size: A4 portrait; margin: 15mm; }
   body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #0f172a; line-height: 1.5; margin: 0; padding: 0; font-size: 13px; }
-  .header { border-bottom: 2px solid #0d9488; padding-bottom: 12px; margin-bottom: 18px; display: flex; justify-content: space-between; align-items: flex-end; }
-  .clinic-name { font-size: 16px; font-weight: 800; color: #0d9488; letter-spacing: 0.5px; }
+  .header { border-bottom: 2px solid #0f766e; padding-bottom: 12px; margin-bottom: 18px; display: flex; justify-content: space-between; align-items: flex-end; }
+  .clinic-name { font-size: 16px; font-weight: 800; color: #0f766e; letter-spacing: 0.5px; }
   .doc-title { font-size: 20px; font-weight: 800; color: #0f172a; margin-top: 4px; }
   .cert-badge { font-size: 11px; font-weight: 700; color: #0f766e; background: #f0fdfa; border: 1px solid #ccfbf1; padding: 3px 8px; border-radius: 6px; display: inline-block; margin-top: 4px; }
   .meta-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 16px; font-size: 13px; }
   .meta-box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 10px 14px; }
   .highlight-row { display: flex; gap: 16px; margin-bottom: 18px; }
-  .highlight-card { flex: 1; border: 1.5px solid #0d9488; border-radius: 8px; padding: 12px; background: #f0fdfa; text-align: center; }
+  .highlight-card { flex: 1; border: 1.5px solid #0f766e; border-radius: 8px; padding: 12px; background: #f0fdfa; text-align: center; }
   .highlight-val { font-size: 22px; font-weight: 800; color: #0f766e; }
   .highlight-lbl { font-size: 11px; color: #64748b; font-weight: 600; }
   table { width: 100%; border-collapse: collapse; margin-bottom: 18px; font-size: 12px; }
   th, td { border: 1px solid #cbd5e1; padding: 8px 10px; text-align: left; }
   th { background: #f1f5f9; font-weight: 700; color: #334155; }
-  .rules-box { border: 1px dashed #0d9488; border-radius: 8px; padding: 12px; font-size: 11px; color: #334155; margin-bottom: 20px; background: #fafafa; }
+  .rules-box { border: 1px dashed #0f766e; border-radius: 8px; padding: 12px; font-size: 11px; color: #334155; margin-bottom: 20px; background: #fafafa; }
   .rules-box ul { margin: 6px 0 0 16px; padding: 0; }
   .footer-sign { display: flex; justify-content: space-between; align-items: flex-end; margin-top: 28px; font-size: 12px; }
   .sign-col { width: 200px; }
@@ -163,7 +163,7 @@ export function buildStudioWarrantyPassportHtml(input: StudioWarrantyPassportPri
       <div class="sign-hint">подпись / личная печать врача</div>
     </div>
     <div class="qr-box">
-      <svg class="qr-svg" viewBox="0 0 24 24" fill="none" stroke="#0d9488" stroke-width="2">
+      <svg class="qr-svg" viewBox="0 0 24 24" fill="none" stroke="#0f766e" stroke-width="2">
         <rect x="3" y="3" width="7" height="7"></rect>
         <rect x="14" y="3" width="7" height="7"></rect>
         <rect x="3" y="14" width="7" height="7"></rect>
@@ -535,15 +535,15 @@ export const StudioWarrantyPassportTab: React.FC<StudioWarrantyPassportTabProps>
 			<div className="p-5 rounded-2xl border border-[var(--primary)]/40 bg-[var(--paper-soft)] shadow-xs space-y-4">
 				<div className="flex items-center justify-between flex-wrap gap-3">
 					<div className="flex items-center gap-3">
-						<div className="w-10 h-10 rounded-xl bg-[var(--primary-soft)] text-[var(--primary)] flex items-center justify-center shrink-0">
+						<div className="w-10 h-10 rounded-xl bg-[var(--primary-soft)] text-[var(--primary-text)] flex items-center justify-center shrink-0">
 							<ShieldCheck className="w-6 h-6" />
 						</div>
 						<div>
-							<span className="text-[11px] font-bold text-[var(--primary)] tracking-wider block">
+							<span className="text-[11px] font-bold text-[var(--primary-text)] tracking-wider block">
 								Гарантийный сертификат качества DENTE
 							</span>
 							<h3 className="text-base sm:text-lg font-black text-[var(--ink)] m-0 flex items-center gap-1.5">
-								{activeTier.isRecommended && <ShieldCheck className="w-4 h-4 text-[var(--primary)] shrink-0" />}
+								{activeTier.isRecommended && <ShieldCheck className="w-4 h-4 text-[var(--primary-text)] shrink-0" />}
 								<span>Тариф «{sanitizedTitle}»</span>
 							</h3>
 						</div>
@@ -603,7 +603,7 @@ export const StudioWarrantyPassportTab: React.FC<StudioWarrantyPassportTabProps>
 
 				<div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-[var(--line)]">
 					<div className="p-3 rounded-xl bg-[var(--paper)] border border-[var(--line)] flex items-center gap-3">
-						<Award className="w-5 h-5 text-[var(--primary)] shrink-0" />
+						<Award className="w-5 h-5 text-[var(--primary-text)] shrink-0" />
 						<div>
 							<div className="text-[11px] text-[var(--muted)] font-medium">Безусловная гарантия клиники</div>
 							<div className="text-base font-black text-[var(--ink)]">
@@ -613,7 +613,7 @@ export const StudioWarrantyPassportTab: React.FC<StudioWarrantyPassportTabProps>
 					</div>
 
 					<div className="p-3 rounded-xl bg-[var(--paper)] border border-[var(--line)] flex items-center gap-3">
-						<Calendar className="w-5 h-5 text-[var(--primary)] shrink-0" />
+						<Calendar className="w-5 h-5 text-[var(--primary-text)] shrink-0" />
 						<div>
 							<div className="text-[11px] text-[var(--muted)] font-medium">Прогнозируемый срок службы</div>
 							<div className="text-base font-black text-[var(--ink)]">
@@ -650,7 +650,7 @@ export const StudioWarrantyPassportTab: React.FC<StudioWarrantyPassportTabProps>
 			{/* 2. Сертификаты и спецификация материалов */}
 			<div className="p-5 rounded-2xl border border-[var(--line)] bg-[var(--paper)] space-y-3">
 				<h4 className="text-xs sm:text-sm font-bold text-[var(--ink)] m-0 flex items-center gap-2">
-					<FileText className="w-4 h-4 text-[var(--primary)]" />
+					<FileText className="w-4 h-4 text-[var(--primary-text)]" />
 					<span>Сертифицированные биосовместимые материалы тарифа</span>
 				</h4>
 
@@ -661,7 +661,7 @@ export const StudioWarrantyPassportTab: React.FC<StudioWarrantyPassportTabProps>
 								<div className="font-bold text-[var(--ink)]">{mat.name}</div>
 								<div className="text-[11px] text-[var(--muted)]">{mat.cert}</div>
 							</div>
-							<span className="text-[11px] font-bold text-[var(--primary)] bg-[var(--primary-soft)] px-2 py-0.5 rounded-md shrink-0">
+							<span className="text-[11px] font-bold text-[var(--primary-text)] bg-[var(--primary-soft)] px-2 py-0.5 rounded-md shrink-0">
 								{mat.warranty}
 							</span>
 						</div>
@@ -672,21 +672,21 @@ export const StudioWarrantyPassportTab: React.FC<StudioWarrantyPassportTabProps>
 			{/* 3. Условия сохранения и пролонгации гарантии */}
 			<div className="p-5 rounded-2xl border border-[var(--line)] bg-[var(--paper-soft)] space-y-3">
 				<h4 className="text-xs sm:text-sm font-bold text-[var(--ink)] m-0 flex items-center gap-2">
-					<CheckCircle2 className="w-4 h-4 text-[var(--primary)]" />
+					<CheckCircle2 className="w-4 h-4 text-[var(--primary-text)]" />
 					<span>Простые правила сохранения гарантии</span>
 				</h4>
 
 				<ul className="space-y-2 text-xs text-[var(--muted)] m-0 pl-0 list-none">
 					<li className="flex items-start gap-2">
-						<CheckCircle2 className="w-4 h-4 text-[var(--primary)] shrink-0 mt-0.5" />
+						<CheckCircle2 className="w-4 h-4 text-[var(--primary-text)] shrink-0 mt-0.5" />
 						<span>Контрольный осмотр и профессиональная гигиена полости рта 1 раз в 6 месяцев.</span>
 					</li>
 					<li className="flex items-start gap-2">
-						<CheckCircle2 className="w-4 h-4 text-[var(--primary)] shrink-0 mt-0.5" />
+						<CheckCircle2 className="w-4 h-4 text-[var(--primary-text)] shrink-0 mt-0.5" />
 						<span>Соблюдение индивидуальных рекомендаций лечащего врача по ежедневной домашней гигиене.</span>
 					</li>
 					<li className="flex items-start gap-2">
-						<CheckCircle2 className="w-4 h-4 text-[var(--primary)] shrink-0 mt-0.5" />
+						<CheckCircle2 className="w-4 h-4 text-[var(--primary-text)] shrink-0 mt-0.5" />
 						<span>Своевременное обращение в клинику при возникновении дискомфорта без самостоятельного вмешательства.</span>
 					</li>
 				</ul>

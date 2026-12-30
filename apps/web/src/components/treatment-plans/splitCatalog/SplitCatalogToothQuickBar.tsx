@@ -28,7 +28,7 @@ export const SplitCatalogToothQuickBar: React.FC<SplitCatalogToothQuickBarProps>
 					variant="secondary"
 					size="sm"
 					onClick={() => onSelectTooth(null)}
-					className={`split-tooth-chip sm:!h-7 ${selectedTooth === null ? "active !bg-[var(--primary-soft)] !text-[var(--primary)] !border-[var(--primary)]" : ""}`}
+					className={`split-tooth-chip sm:!h-7 ${selectedTooth === null ? "active !bg-[var(--primary-soft)] !text-[var(--primary-text)] !border-[var(--primary)]" : ""}`}
 					data-testid="tooth-chip-none"
 					title="Без привязки к конкретному зубу (общая манипуляция)"
 				>
@@ -40,7 +40,7 @@ export const SplitCatalogToothQuickBar: React.FC<SplitCatalogToothQuickBarProps>
 						variant="secondary"
 						size="sm"
 						onClick={() => onSelectTooth(selectedTooth === tooth ? null : tooth)}
-						className={`split-tooth-chip sm:!h-7 ${selectedTooth === tooth ? "active !bg-[var(--primary-soft)] !text-[var(--primary)] !border-[var(--primary)]" : ""}`}
+						className={`split-tooth-chip sm:!h-7 ${selectedTooth === tooth ? "active !bg-[var(--primary-soft)] !text-[var(--primary-text)] !border-[var(--primary)]" : ""}`}
 						data-testid={`tooth-chip-${tooth}`}
 					>
 						{tooth}

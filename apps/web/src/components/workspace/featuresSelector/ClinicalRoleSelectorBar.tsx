@@ -57,7 +57,7 @@ export function ClinicalRoleSelectorBar({
 							</span>
 							{isCurrentDoctorRole && (
 								<span
-									className="text-[10px] px-1 rounded bg-teal-500/10 text-teal-600 dark:text-teal-400 font-bold shrink-0"
+									className="text-[10px] px-1 rounded bg-[var(--teal-soft)] text-[var(--primary-text)] font-bold shrink-0"
 									title="Текущая роль в профиле врача"
 								>
 									✓

@@ -86,7 +86,7 @@ export const StudioInstallmentTab: React.FC<StudioInstallmentTabProps> = ({
 			{/* Сетка выбора срока рассрочки */}
 			<div>
 				<h4 className="text-xs font-semibold text-[var(--ink-muted)] tracking-wider mb-3 flex items-center gap-1.5">
-					<CreditCard className="w-4 h-4 text-[var(--primary)]" />
+					<CreditCard className="w-4 h-4 text-[var(--primary-text)]" />
 					<span>Срок беспроцентной рассрочки</span>
 				</h4>
 				<div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
@@ -125,7 +125,7 @@ export const StudioInstallmentTab: React.FC<StudioInstallmentTabProps> = ({
 				{/* График и целостность копеек (Мандат 8bm) */}
 				<div className="mt-3 p-3.5 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] flex items-center justify-between flex-wrap gap-2 text-xs">
 					<div className="flex items-center gap-2 text-[var(--ink-muted)]">
-						<CalendarDays className="w-4 h-4 text-[var(--primary)] shrink-0" />
+						<CalendarDays className="w-4 h-4 text-[var(--primary-text)] shrink-0" />
 						<span>
 							График ({selectedMonths} мес.):{" "}
 							{hasRemainder ? (
@@ -150,7 +150,7 @@ export const StudioInstallmentTab: React.FC<StudioInstallmentTabProps> = ({
 			<div className="p-4 sm:p-5 rounded-2xl bg-[var(--paper)] border border-[var(--line)] space-y-3 shadow-2xs">
 				<div className="flex items-center justify-between flex-wrap gap-2">
 					<div className="flex items-center gap-2">
-						<div className="w-8 h-8 rounded-lg bg-[var(--primary-soft)] text-[var(--primary)] flex items-center justify-center">
+						<div className="w-8 h-8 rounded-lg bg-[var(--primary-soft)] text-[var(--primary-text)] flex items-center justify-center">
 							<ShieldCheck className="w-5 h-5" />
 						</div>
 						<div>

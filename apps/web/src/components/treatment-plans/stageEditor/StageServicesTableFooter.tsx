@@ -65,7 +65,7 @@ export const StageServicesTableFooter: React.FC<StageServicesTableFooterProps> =
 						variant="secondary"
 						size="sm"
 						onClick={() => onPayStage(stage)}
-						className="stage-footer-pay-btn !text-[var(--primary)] !border-[var(--primary)]/40"
+						className="stage-footer-pay-btn !text-[var(--primary-text)] !border-[var(--primary)]/40"
 						title="Передать этап в кассу для оплаты"
 						data-testid="stage-footer-pay-btn"
 						leftIcon={<CreditCard className="w-3.5 h-3.5" />}

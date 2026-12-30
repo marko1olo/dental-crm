@@ -59,7 +59,7 @@ export function TrainingTourTooltipHeader({
 
 			<div className="w-full bg-[var(--line,#e2e8f0)] h-1">
 				<div
-					className="bg-[var(--primary,#0d9488)] h-1 transition-all duration-300"
+					className="bg-[var(--primary)] h-1 transition-all duration-300"
 					style={{ width: `${progressPercentage}%` }}
 				/>
 			</div>

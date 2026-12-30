@@ -231,7 +231,7 @@ export const StudioTiersAndStagesTab: React.FC<StudioTiersAndStagesTabProps> = (
 		>
 			<div className="flex flex-wrap items-center justify-between gap-2">
 				<div className="flex items-center gap-2 min-w-0">
-					<Filter className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />
+					<Filter className="w-3.5 h-3.5 text-[var(--primary-text)] shrink-0" />
 					<span className="text-xs font-semibold text-[var(--ink)]">
 						<span className="hidden sm:inline">Фильтр сметы по зубу</span>
 						<span className="sm:hidden">Фильтр по зубу</span>
@@ -263,7 +263,7 @@ export const StudioTiersAndStagesTab: React.FC<StudioTiersAndStagesTabProps> = (
 							size="sm"
 							data-testid="btn-studio-toggle-synthesizer"
 							onClick={() => setIsSynthesizerOpen((prev) => !prev)}
-							leftIcon={<Sparkles className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />}
+							leftIcon={<Sparkles className="w-3.5 h-3.5 text-[var(--primary-text)] shrink-0" />}
 						>
 							Подбор
 						</DenteButton>
@@ -357,7 +357,7 @@ export const StudioTiersAndStagesTab: React.FC<StudioTiersAndStagesTabProps> = (
 					data-testid="empty-plan-preset-chips"
 				>
 					<span className="text-[var(--muted)] font-medium shrink-0 flex items-center gap-1 mr-0.5 sm:mr-1">
-						<Sparkles className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />
+						<Sparkles className="w-3.5 h-3.5 text-[var(--primary-text)] shrink-0" />
 						<span className="hidden sm:inline">Типовые сметы:</span>
 						<span className="sm:hidden">Сметы:</span>
 					</span>
@@ -501,7 +501,7 @@ export const StudioTiersAndStagesTab: React.FC<StudioTiersAndStagesTabProps> = (
 								}}
 								className="shrink-0 max-md:min-h-[44px] max-md:!px-2"
 								data-testid="btn-generate-from-formula"
-								leftIcon={<Sparkles className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />}
+								leftIcon={<Sparkles className="w-3.5 h-3.5 text-[var(--primary-text)] shrink-0" />}
 							>
 								<span className="max-sm:hidden">Из зубной формулы</span>
 								<span className="sm:hidden">Из формулы</span>
@@ -513,7 +513,7 @@ export const StudioTiersAndStagesTab: React.FC<StudioTiersAndStagesTabProps> = (
 								onClick={onResetToCanonical}
 								className="shrink-0 max-md:min-h-[44px] max-md:!px-2"
 								data-testid="btn-canonical-protocol"
-								leftIcon={<Check className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />}
+								leftIcon={<Check className="w-3.5 h-3.5 text-[var(--primary-text)] shrink-0" />}
 							>
 								Полный курс
 							</DenteButton>
@@ -672,7 +672,7 @@ export const StudioTiersAndStagesTab: React.FC<StudioTiersAndStagesTabProps> = (
 
 												{hiddenMicroCount > 0 && (
 													<div className="px-2.5 py-1.5 rounded-lg bg-[var(--paper)] border border-[var(--line-subtle)] text-[11px] text-[var(--ink-muted)] flex items-center gap-1.5">
-														<Sparkles className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />
+														<Sparkles className="w-3.5 h-3.5 text-[var(--primary-text)] shrink-0" />
 														<span>Сопутствующие микро-расходники ({hiddenMicroCount} поз.) включены в стоимость процедур</span>
 													</div>
 												)}
@@ -779,7 +779,7 @@ export const StudioTiersAndStagesTab: React.FC<StudioTiersAndStagesTabProps> = (
 														className="max-md:min-h-[44px]"
 														title="Создать заказ-наряд в зуботехническую лабораторию для процедур этого этапа"
 														data-testid={`btn-lab-order-stage-${stage.stageNumber}`}
-														leftIcon={<Box className="w-3.5 h-3.5 text-[var(--primary)]" />}
+														leftIcon={<Box className="w-3.5 h-3.5 text-[var(--primary-text)]" />}
 													>
 														+ Наряд в ЗТЛ
 													</DenteButton>

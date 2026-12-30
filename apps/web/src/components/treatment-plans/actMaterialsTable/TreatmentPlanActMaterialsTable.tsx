@@ -39,7 +39,7 @@ export const TreatmentPlanActMaterialsTable: React.FC<TreatmentPlanActMaterialsT
 				}}
 			>
 				<div className="flex items-center gap-2">
-					<Package className="w-4 h-4 text-[var(--primary)]" />
+					<Package className="w-4 h-4 text-[var(--primary-text)]" />
 					<span>2. Накладная на списание медикаментов и расходных материалов</span>
 				</div>
 				<span className="text-[11px] font-semibold lowercase opacity-90">
