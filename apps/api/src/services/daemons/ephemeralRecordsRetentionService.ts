@@ -11,7 +11,7 @@
  * внутри `FORCE RLS` транзакций (`withTenantWriteCtx`) под `pg_try_advisory_xact_lock`.
  */
 
-import { and, isNotNull, lt, or, sql } from "drizzle-orm";
+import { and, asc, isNotNull, lt, or, sql } from "drizzle-orm";
 import { type TenantDb, withTenantWriteCtx } from "../../db/rls.js";
 import {
 	portalOtpCodes,
@@ -37,6 +37,7 @@ export interface EphemeralRetentionOptions {
 	readonly organizationId?: string | undefined;
 	readonly now?: Date | undefined;
 	readonly batchSize?: number | undefined;
+	readonly maxOrgs?: number | undefined;
 	readonly otpRetentionDays?: number | undefined;
 	readonly revokedTokenRetentionDays?: number | undefined;
 	readonly slotLeaseRetentionDays?: number | undefined;
@@ -142,7 +143,7 @@ async function pruneOrgEphemeralRecordsInTx(
 					expires_at < ${cutoffs.staffSessionCutoff}
 					OR (revoked_at IS NOT NULL AND revoked_at < ${cutoffs.staffSessionCutoff})
 				)
-			ORDER BY expires_at ASC
+			ORDER BY LEAST(expires_at, COALESCE(revoked_at, expires_at)) ASC, id ASC
 			LIMIT ${batchSize}
 			FOR UPDATE SKIP LOCKED
 		)
@@ -169,6 +170,7 @@ export async function runEphemeralRecordsRetentionBatch(
 ): Promise<EphemeralRetentionReport> {
 	const now = options.now ?? new Date();
 	const batchSize = clampInt(options.batchSize, DEFAULT_BATCH_SIZE, 1, 2000);
+	const maxOrgs = clampInt(options.maxOrgs, DEFAULT_MAX_ORGS, 1, 1000);
 	const otpDays = clampInt(options.otpRetentionDays, DEFAULT_OTP_RETENTION_DAYS, 1, 365);
 	const revokedDays = clampInt(
 		options.revokedTokenRetentionDays,
@@ -194,23 +196,46 @@ export async function runEphemeralRecordsRetentionBatch(
 	const targetOrgIds: string[] = options.organizationId
 		? [options.organizationId]
 		: await withCrossTenantInfra(async (tx) => {
+				const minOtpAgeExpr = sql`MIN(${portalOtpCodes.expiresAt})`;
+				const minRevokedAgeExpr = sql`MIN(${portalRevokedTokens.expiresAt})`;
+				const minLeaseAgeExpr = sql`MIN(${scheduleSlotLeases.expiresAt})`;
+				const minSessionAgeExpr = sql`MIN(LEAST(${staffSessions.expiresAt}, COALESCE(${staffSessions.revokedAt}, ${staffSessions.expiresAt})))`;
+
 				const otpOrgs = await tx
-					.selectDistinct({ organizationId: portalOtpCodes.organizationId })
+					.select({
+						organizationId: portalOtpCodes.organizationId,
+						oldestIso: sql<string>`to_char(${minOtpAgeExpr} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`,
+					})
 					.from(portalOtpCodes)
 					.where(lt(portalOtpCodes.expiresAt, cutoffs.otpCutoff))
-					.limit(DEFAULT_MAX_ORGS);
+					.groupBy(portalOtpCodes.organizationId)
+					.orderBy(asc(minOtpAgeExpr), asc(portalOtpCodes.organizationId))
+					.limit(maxOrgs);
 				const revokedOrgs = await tx
-					.selectDistinct({ organizationId: portalRevokedTokens.organizationId })
+					.select({
+						organizationId: portalRevokedTokens.organizationId,
+						oldestIso: sql<string>`to_char(${minRevokedAgeExpr} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`,
+					})
 					.from(portalRevokedTokens)
 					.where(lt(portalRevokedTokens.expiresAt, cutoffs.revokedTokenCutoff))
-					.limit(DEFAULT_MAX_ORGS);
+					.groupBy(portalRevokedTokens.organizationId)
+					.orderBy(asc(minRevokedAgeExpr), asc(portalRevokedTokens.organizationId))
+					.limit(maxOrgs);
 				const leaseOrgs = await tx
-					.selectDistinct({ organizationId: scheduleSlotLeases.organizationId })
+					.select({
+						organizationId: scheduleSlotLeases.organizationId,
+						oldestIso: sql<string>`to_char(${minLeaseAgeExpr} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`,
+					})
 					.from(scheduleSlotLeases)
 					.where(lt(scheduleSlotLeases.expiresAt, cutoffs.slotLeaseCutoff))
-					.limit(DEFAULT_MAX_ORGS);
+					.groupBy(scheduleSlotLeases.organizationId)
+					.orderBy(asc(minLeaseAgeExpr), asc(scheduleSlotLeases.organizationId))
+					.limit(maxOrgs);
 				const sessionOrgs = await tx
-					.selectDistinct({ organizationId: staffSessions.organizationId })
+					.select({
+						organizationId: staffSessions.organizationId,
+						oldestIso: sql<string>`to_char(${minSessionAgeExpr} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`,
+					})
 					.from(staffSessions)
 					.where(
 						or(
@@ -221,17 +246,31 @@ export async function runEphemeralRecordsRetentionBatch(
 							),
 						),
 					)
-					.limit(DEFAULT_MAX_ORGS);
+					.groupBy(staffSessions.organizationId)
+					.orderBy(asc(minSessionAgeExpr), asc(staffSessions.organizationId))
+					.limit(maxOrgs);
 
-				const unique = new Set<string>();
+				// Merge across all 4 tables by earliest expiry timestamp (microsecond UTC text)
+				// so a flooded portal_otp_codes queue cannot starve older revoked tokens, leases, or sessions.
+				const earliestByOrg = new Map<string, string>();
 				for (const list of [otpOrgs, revokedOrgs, leaseOrgs, sessionOrgs]) {
 					for (const row of list) {
-						unique.add(row.organizationId);
-						if (unique.size >= DEFAULT_MAX_ORGS) break;
+						const prev = earliestByOrg.get(row.organizationId);
+						if (prev === undefined || row.oldestIso < prev) {
+							earliestByOrg.set(row.organizationId, row.oldestIso);
+						}
 					}
-					if (unique.size >= DEFAULT_MAX_ORGS) break;
 				}
-				return Array.from(unique);
+				return Array.from(earliestByOrg.entries())
+					.sort((a, b) => {
+						if (a[1] < b[1]) return -1;
+						if (a[1] > b[1]) return 1;
+						if (a[0] < b[0]) return -1;
+						if (a[0] > b[0]) return 1;
+						return 0;
+					})
+					.slice(0, maxOrgs)
+					.map(([organizationId]) => organizationId);
 			});
 
 	let organizationsProcessed = 0;

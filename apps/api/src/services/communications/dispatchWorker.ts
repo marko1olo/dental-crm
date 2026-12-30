@@ -13,6 +13,7 @@
 
 import { and, asc, eq, inArray, lte, sql } from "drizzle-orm";
 import { withTenantWriteCtx } from "../../db/rls.js";
+import { createApiLogger } from "../../observability/logger.js";
 import { withCrossTenantInfra } from "../../security/publicTokenResolver.js";
 import { communicationTasks } from "../../db/schema.js";
 import { runEphemeralRecordsRetentionBatch } from "../daemons/ephemeralRecordsRetentionService.js";
@@ -35,6 +36,8 @@ import {
 	isAutopilotMasterEnabled,
 	isGlobalAutopilotKillSwitchActive,
 } from "./dispatcher.js";
+
+const careTaskLogger = createApiLogger("dispatchWorker");
 
 const VALID_CHANNELS: readonly CommunicationChannelCode[] = [
 	"phone",
@@ -111,15 +114,30 @@ export type AutomaticSendingState = {
 };
 
 export interface DispatchCareTasksOptions {
-	/** Максимум организаций за один проход (по умолчанию 50, в пределах 1..200). */
+	/** Максимум организаций на одну страницу выборки (по умолчанию 50, в пределах 1..200). */
 	readonly maxOrgs?: number | undefined;
 	/** Максимум задач теле-ухода за один проход (по умолчанию 50, в пределах 1..200). */
 	readonly maxTasks?: number | undefined;
+	/** Защитный потолок просмотренных организаций за один проход (по умолчанию max(maxOrgs, 500), до 2000). */
+	readonly maxScannedOrgs?: number | undefined;
 }
 
 function clampSweepLimit(value: number | undefined, fallback: number): number {
 	if (typeof value !== "number" || !Number.isFinite(value)) return fallback;
 	return Math.max(1, Math.min(200, Math.trunc(value)));
+}
+
+function clampMaxScannedOrgs(value: number | undefined, maxOrgs: number): number {
+	const defaultMax = Math.max(maxOrgs, 500);
+	if (typeof value !== "number" || !Number.isFinite(value)) return defaultMax;
+	return Math.max(maxOrgs, Math.min(2000, Math.trunc(value)));
+}
+
+export interface DispatchCareTasksResult {
+	readonly queued: number;
+	readonly problems: string[];
+	readonly scannedOrgs: number;
+	readonly scanLimitReached: boolean;
 }
 
 /**
@@ -128,139 +146,180 @@ function clampSweepLimit(value: number | undefined, fallback: number): number {
 export async function dispatchDueCareTasks(
 	now = new Date(),
 	options: DispatchCareTasksOptions = {},
-): Promise<{ queued: number; problems: string[] }> {
+): Promise<DispatchCareTasksResult> {
 	const problems: string[] = [];
 	let queued = 0;
+	let scannedOrgs = 0;
+	let scanLimitReached = false;
 	const maxOrgs = clampSweepLimit(options.maxOrgs, 50);
 	const maxTasks = clampSweepLimit(options.maxTasks, 50);
+	const maxScannedOrgs = clampMaxScannedOrgs(options.maxScannedOrgs, maxOrgs);
 
 	try {
-		// Fair cross-tenant peek: oldest due_at first (tie-break by organization_id ASC)
-		// so tail clinics never starve when more than 50 organizations have due tasks.
-		const candidateOrgIds = await withCrossTenantInfra(async (tx) => {
-			const rows = await tx
-				.select({ organizationId: communicationTasks.organizationId })
-				.from(communicationTasks)
-				.where(
-					and(
-						eq(communicationTasks.status, "scheduled"),
-						lte(communicationTasks.dueAt, now),
-					),
-				)
-				.groupBy(communicationTasks.organizationId)
-				.orderBy(
-					asc(sql`MIN(${communicationTasks.dueAt})`),
-					asc(communicationTasks.organizationId),
-				)
-				.limit(maxOrgs);
-			return rows.map((r) => r.organizationId);
-		});
-		if (candidateOrgIds.length === 0) {
-			return { queued, problems };
-		}
-
+		// Keyset-paged fair cross-tenant peek using exact PG timestamptz microsecond UTC strings:
+		// keeps settings checks strictly inside withTenantWriteCtx while preventing disabled clinics
+		// from head-of-line blocking active clinics behind page 1.
+		const minDueAtExpr = sql`MIN(${communicationTasks.dueAt})`;
 		let remainingBudget = maxTasks;
-		for (const orgId of candidateOrgIds) {
-			if (remainingBudget <= 0) break;
-			await withTenantWriteCtx(orgId, async (tx) => {
-				if (remainingBudget <= 0) return;
-				if (!(await isAutopilotMasterEnabled(orgId, { tx }))) return;
-				const due = await tx
-					.select()
+		let lastPageFull = false;
+		let cursor: { readonly minDueAtText: string; readonly organizationId: string } | null = null;
+
+		while (remainingBudget > 0 && scannedOrgs < maxScannedOrgs) {
+			const pageLimit = Math.min(maxOrgs, maxScannedOrgs - scannedOrgs);
+			const currentCursor = cursor;
+			const pageRows = await withCrossTenantInfra(async (tx) => {
+				const baseQuery = tx
+					.select({
+						organizationId: communicationTasks.organizationId,
+						minDueAtText: sql<string>`to_char(${minDueAtExpr} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`,
+					})
 					.from(communicationTasks)
 					.where(
 						and(
-							eq(communicationTasks.organizationId, orgId),
 							eq(communicationTasks.status, "scheduled"),
 							lte(communicationTasks.dueAt, now),
 						),
 					)
-					.orderBy(asc(communicationTasks.dueAt), asc(communicationTasks.id))
-					.for("update", { skipLocked: true })
-					.limit(remainingBudget);
+					.groupBy(communicationTasks.organizationId);
+				const filteredQuery = currentCursor
+					? baseQuery.having(
+							sql`(${minDueAtExpr} > ${currentCursor.minDueAtText}::timestamptz OR (${minDueAtExpr} = ${currentCursor.minDueAtText}::timestamptz AND ${communicationTasks.organizationId} > ${currentCursor.organizationId}::uuid))`,
+						)
+					: baseQuery;
+				return filteredQuery
+					.orderBy(asc(minDueAtExpr), asc(communicationTasks.organizationId))
+					.limit(pageLimit);
+			});
 
-				if (due.length === 0) {
-					return;
-				}
-				remainingBudget -= due.length;
+			if (pageRows.length === 0) {
+				break;
+			}
+			scannedOrgs += pageRows.length;
+			const lastRow = pageRows[pageRows.length - 1];
+			if (!lastRow) {
+				break;
+			}
+			cursor = {
+				minDueAtText: lastRow.minDueAtText,
+				organizationId: lastRow.organizationId,
+			};
 
-				const queuedIds: string[] = [];
-				const failedEntries: Array<{ id: string; reason: string }> = [];
-
-				// Enqueue atomically inside the same tenant TX (no network I/O) so a process crash
-				// between claim and outbox insert can never strand tasks in status='queued'.
-				for (const task of due) {
-					try {
-						const res = await enqueueMessage(
-							{
-								organizationId: task.organizationId,
-								clinicId: task.clinicId,
-								patientId: task.patientId,
-								taskId: task.id,
-								channel: toChannelCode(task.channel),
-								intent: toIntentCode(task.intent),
-								scope: "service",
-								body: task.body || task.title,
-								dedupeKey: `care_task:${task.id}`,
-								scheduledAt: now,
-							},
-							tx,
-						);
-
-						if (res.ok) {
-							queuedIds.push(task.id);
-							if (!res.duplicate) {
-								queued += 1;
-							}
-						} else {
-							problems.push(`Task ${task.id}: ${res.reason}`);
-							failedEntries.push({ id: task.id, reason: res.reason });
-						}
-					} catch (taskErr) {
-						const errMsg = taskErr instanceof Error ? taskErr.message : String(taskErr);
-						problems.push(`Task ${task.id}: ${errMsg}`);
-						failedEntries.push({ id: task.id, reason: errMsg });
-					}
-				}
-
-				if (queuedIds.length > 0) {
-					await tx
-						.update(communicationTasks)
-						.set({ status: "queued", lastEventAt: now })
+			for (const candidate of pageRows) {
+				if (remainingBudget <= 0) break;
+				const orgId = candidate.organizationId;
+				await withTenantWriteCtx(orgId, async (tx) => {
+					if (remainingBudget <= 0) return;
+					if (!(await isAutopilotMasterEnabled(orgId, { tx }))) return;
+					const due = await tx
+						.select()
+						.from(communicationTasks)
 						.where(
 							and(
 								eq(communicationTasks.organizationId, orgId),
 								eq(communicationTasks.status, "scheduled"),
-								inArray(communicationTasks.id, queuedIds),
+								lte(communicationTasks.dueAt, now),
 							),
-						);
-				}
+						)
+						.orderBy(asc(communicationTasks.dueAt), asc(communicationTasks.id))
+						.for("update", { skipLocked: true })
+						.limit(remainingBudget);
 
-				if (failedEntries.length > 0) {
-					const valuesSql = sql.join(
-						failedEntries.map(
-							(entry) => sql`(${entry.id}::uuid, ${entry.reason}::text)`,
-						),
-						sql`, `,
-					);
-					await tx.execute(sql`
-						UPDATE communication_tasks AS ct
-						SET
-							status = 'failed',
-							last_error_message = v.reason,
-							last_event_at = ${now}
-						FROM (VALUES ${valuesSql}) AS v(id, reason)
-						WHERE ct.id = v.id
-							AND ct.organization_id = ${orgId}::uuid
-					`);
-				}
-			});
+					if (due.length === 0) {
+						return;
+					}
+					remainingBudget -= due.length;
+
+					const queuedIds: string[] = [];
+					const failedEntries: Array<{ id: string; reason: string }> = [];
+
+					// Enqueue atomically inside the same tenant TX (no network I/O) so a process crash
+					// between claim and outbox insert can never strand tasks in status='queued'.
+					for (const task of due) {
+						try {
+							const res = await enqueueMessage(
+								{
+									organizationId: task.organizationId,
+									clinicId: task.clinicId,
+									patientId: task.patientId,
+									taskId: task.id,
+									channel: toChannelCode(task.channel),
+									intent: toIntentCode(task.intent),
+									scope: "service",
+									body: task.body || task.title,
+									dedupeKey: `care_task:${task.id}`,
+									scheduledAt: now,
+								},
+								tx,
+							);
+
+							if (res.ok) {
+								queuedIds.push(task.id);
+								if (!res.duplicate) {
+									queued += 1;
+								}
+							} else {
+								problems.push(`Task ${task.id}: ${res.reason}`);
+								failedEntries.push({ id: task.id, reason: res.reason });
+							}
+						} catch (taskErr) {
+							const errMsg = taskErr instanceof Error ? taskErr.message : String(taskErr);
+							problems.push(`Task ${task.id}: ${errMsg}`);
+							failedEntries.push({ id: task.id, reason: errMsg });
+						}
+					}
+
+					if (queuedIds.length > 0) {
+						await tx
+							.update(communicationTasks)
+							.set({ status: "queued", lastEventAt: now })
+							.where(
+								and(
+									eq(communicationTasks.organizationId, orgId),
+									eq(communicationTasks.status, "scheduled"),
+									inArray(communicationTasks.id, queuedIds),
+								),
+							);
+					}
+
+					if (failedEntries.length > 0) {
+						const valuesSql = sql.join(
+							failedEntries.map(
+								(entry) => sql`(${entry.id}::uuid, ${entry.reason}::text)`,
+							),
+							sql`, `,
+						);
+						await tx.execute(sql`
+							UPDATE communication_tasks AS ct
+							SET
+								status = 'failed',
+								last_error_message = v.reason,
+								last_event_at = ${now}
+							FROM (VALUES ${valuesSql}) AS v(id, reason)
+							WHERE ct.id = v.id
+								AND ct.organization_id = ${orgId}::uuid
+						`);
+					}
+				});
+			}
+
+			if (pageRows.length < pageLimit) {
+				lastPageFull = false;
+				break;
+			}
+			lastPageFull = true;
+		}
+		if (lastPageFull && remainingBudget > 0 && scannedOrgs >= maxScannedOrgs) {
+			scanLimitReached = true;
+			careTaskLogger.warn(
+				{ scannedOrgs, maxScannedOrgs, remainingBudget, queued },
+				"[dispatchDueCareTasks] Reached maxScannedOrgs ceiling before exhausting scheduled care tasks",
+			);
 		}
 	} catch (err) {
 		problems.push(err instanceof Error ? err.message : String(err));
 	}
 
-	return { queued, problems };
+	return { queued, problems, scannedOrgs, scanLimitReached };
 }
 
 /**
@@ -542,8 +601,14 @@ export function startCommunicationDispatchWorker(
 				const careTasks = await dispatchDueCareTasks();
 				if (careTasks.queued > 0) {
 					logger?.info(
-						{ queued: careTasks.queued },
+						{ queued: careTasks.queued, scannedOrgs: careTasks.scannedOrgs },
 						"Задачи теле-ухода поставлены в очередь",
+					);
+				}
+				if (careTasks.scanLimitReached) {
+					logger?.warn(
+						{ scannedOrgs: careTasks.scannedOrgs, queued: careTasks.queued },
+						"Задачи теле-ухода: достигнут лимит просмотра организаций за один проход",
 					);
 				}
 				for (const problem of careTasks.problems) {

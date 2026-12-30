@@ -92,6 +92,11 @@ export function resolveStaleLockRecoveryState(
 	return { nextAttempt, delayMs, isTerminal, nextStatus };
 }
 
+function clampMaxOrgs(value: number | undefined, fallback = 50): number {
+	if (typeof value !== "number" || !Number.isFinite(value)) return fallback;
+	return Math.max(1, Math.min(200, Math.trunc(value)));
+}
+
 export class EgiszOutboxDispatcher {
 	private readonly client: OiisGatewayClient;
 
@@ -255,6 +260,7 @@ export class EgiszOutboxDispatcher {
 	public async processPendingQueue(
 		organizationId?: string,
 		limit = 50,
+		maxOrgs = 50,
 	): Promise<OutboxProcessResult> {
 		const result: OutboxProcessResult = {
 			processedCount: 0,
@@ -266,6 +272,7 @@ export class EgiszOutboxDispatcher {
 		if (limit <= 0) {
 			return result;
 		}
+		const effectiveMaxOrgs = clampMaxOrgs(maxOrgs, 50);
 
 		// 1. Atomic stale lock recovery: recover items stuck in 'sending' without transaction ID for > 5 minutes
 		const staleThreshold = new Date(Date.now() - 5 * 60_000);
@@ -348,10 +355,12 @@ export class EgiszOutboxDispatcher {
 				recoverStaleForOrg(tx, organizationId),
 			);
 		} else {
-			// Lightweight 1-query DISTINCT peek so idle workers never open O(N_orgs) RW transactions.
+			// Fair 1-query grouped peek: oldest stuck lock first (tie-break organization_id ASC)
+			// so tail clinics never starve when more than maxOrgs organizations hold stale rows.
 			const staleOrgIds = await withCrossTenantInfra(async (tx) => {
+				const minStaleAgeExpr = sql`MIN(COALESCE(${egiszOutbox.lockedAt}, ${egiszOutbox.updatedAt}))`;
 				const rows = await tx
-					.selectDistinct({ organizationId: egiszOutbox.organizationId })
+					.select({ organizationId: egiszOutbox.organizationId })
 					.from(egiszOutbox)
 					.where(
 						and(
@@ -363,7 +372,9 @@ export class EgiszOutboxDispatcher {
 							),
 						),
 					)
-					.limit(50);
+					.groupBy(egiszOutbox.organizationId)
+					.orderBy(asc(minStaleAgeExpr), asc(egiszOutbox.organizationId))
+					.limit(effectiveMaxOrgs);
 				return rows.map((r) => r.organizationId);
 			});
 			for (const orgId of staleOrgIds) {
@@ -429,10 +440,12 @@ export class EgiszOutboxDispatcher {
 				claimBatchForOrg(tx, organizationId, limit),
 			);
 		} else {
-			// Lightweight 1-query DISTINCT peek over (status, next_attempt_at) index.
+			// Fair 1-query grouped peek over (status, next_attempt_at): oldest due row first
+			// (tie-break organization_id ASC) so tail clinics never starve.
 			const candidateOrgIds = await withCrossTenantInfra(async (tx) => {
+				const minAttemptAtExpr = sql`MIN(COALESCE(${egiszOutbox.nextAttemptAt}, ${egiszOutbox.createdAt}))`;
 				const rows = await tx
-					.selectDistinct({ organizationId: egiszOutbox.organizationId })
+					.select({ organizationId: egiszOutbox.organizationId })
 					.from(egiszOutbox)
 					.where(
 						and(
@@ -442,7 +455,9 @@ export class EgiszOutboxDispatcher {
 							isNotSandboxEgiszOutboxSql(),
 						),
 					)
-					.limit(50);
+					.groupBy(egiszOutbox.organizationId)
+					.orderBy(asc(minAttemptAtExpr), asc(egiszOutbox.organizationId))
+					.limit(effectiveMaxOrgs);
 				return rows.map((r) => r.organizationId);
 			});
 			const collected: EgiszOutboxItem[] = [];
@@ -648,14 +663,18 @@ export class EgiszOutboxDispatcher {
 	/**
 	 * Polls and synchronizes status of in-flight "Sent" / "sending" transactions from РЭМД Минздрава РФ.
 	 */
-	public async syncPendingStatuses(organizationId?: string): Promise<number> {
+	public async syncPendingStatuses(
+		organizationId?: string,
+		options?: { readonly maxOrgs?: number | undefined; readonly limit?: number | undefined },
+	): Promise<number> {
 		if (organizationId) {
 			const activeClient = await this.resolveClientForOrg(organizationId);
-			return syncPendingStatuses(activeClient, organizationId);
+			return syncPendingStatuses(activeClient, organizationId, options);
 		}
 		return syncPendingStatuses(
 			(orgId) => this.resolveClientForOrg(orgId),
 			undefined,
+			options,
 		);
 	}
 

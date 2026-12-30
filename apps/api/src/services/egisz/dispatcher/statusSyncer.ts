@@ -5,7 +5,7 @@
  */
 
 import { formatShortEntityCode } from "@dental/shared";
-import { and, eq } from "drizzle-orm";
+import { and, asc, eq, isNotNull, sql } from "drizzle-orm";
 import { withTenantReadCtx, withTenantWriteCtx } from "../../../db/rls.js";
 import { withCrossTenantInfra } from "../../../security/publicTokenResolver.js";
 import { egiszLogs, egiszOutbox } from "../../../db/schema.js";
@@ -17,6 +17,16 @@ import { createApiLogger } from "../../../observability/logger.js";
 
 const logger = createApiLogger("egisz:statusSyncer");
 
+export interface SyncPendingStatusesOptions {
+	readonly maxOrgs?: number | undefined;
+	readonly limit?: number | undefined;
+}
+
+function clampSweepLimit(value: number | undefined, fallback = 50): number {
+	if (typeof value !== "number" || !Number.isFinite(value)) return fallback;
+	return Math.max(1, Math.min(200, Math.trunc(value)));
+}
+
 /**
  * Polls and synchronizes status of in-flight "Sent" / "sending" transactions from РЭМД Минздрава РФ.
  */
@@ -25,10 +35,13 @@ export async function syncPendingStatuses(
 		| OiisGatewayClient
 		| ((orgId: string) => Promise<OiisGatewayClient>),
 	organizationId?: string,
+	options?: SyncPendingStatusesOptions,
 ): Promise<number> {
 	let updatedCount = 0;
+	const maxOrgs = clampSweepLimit(options?.maxOrgs, 50);
+	const rowLimit = clampSweepLimit(options?.limit, 50);
 
-	// 1. Sync egisz_outbox items in 'sending' state (1-query peek -> read under tenant RLS)
+	// 1. Sync egisz_outbox items in 'sending' state (fair 1-query grouped peek -> read under tenant RLS)
 	let sendingOutboxRows: Array<typeof egiszOutbox.$inferSelect>;
 	if (organizationId) {
 		sendingOutboxRows = await withTenantReadCtx(organizationId, async (tx) =>
@@ -39,22 +52,32 @@ export async function syncPendingStatuses(
 					and(
 						eq(egiszOutbox.organizationId, organizationId),
 						eq(egiszOutbox.status, "sending"),
+						isNotNull(egiszOutbox.remdTransactionId),
 					),
 				)
-				.limit(50),
+				.orderBy(asc(egiszOutbox.updatedAt), asc(egiszOutbox.id))
+				.limit(rowLimit),
 		);
 	} else {
 		const candidateOrgIds = await withCrossTenantInfra(async (tx) => {
+			const minUpdatedAtExpr = sql`MIN(${egiszOutbox.updatedAt})`;
 			const rows = await tx
-				.selectDistinct({ organizationId: egiszOutbox.organizationId })
+				.select({ organizationId: egiszOutbox.organizationId })
 				.from(egiszOutbox)
-				.where(eq(egiszOutbox.status, "sending"))
-				.limit(50);
+				.where(
+					and(
+						eq(egiszOutbox.status, "sending"),
+						isNotNull(egiszOutbox.remdTransactionId),
+					),
+				)
+				.groupBy(egiszOutbox.organizationId)
+				.orderBy(asc(minUpdatedAtExpr), asc(egiszOutbox.organizationId))
+				.limit(maxOrgs);
 			return rows.map((r) => r.organizationId);
 		});
 		const collected: Array<typeof egiszOutbox.$inferSelect> = [];
 		for (const orgId of candidateOrgIds) {
-			if (collected.length >= 50) break;
+			if (collected.length >= rowLimit) break;
 			const rows = await withTenantReadCtx(orgId, (tx) =>
 				tx
 					.select()
@@ -63,9 +86,11 @@ export async function syncPendingStatuses(
 						and(
 							eq(egiszOutbox.organizationId, orgId),
 							eq(egiszOutbox.status, "sending"),
+							isNotNull(egiszOutbox.remdTransactionId),
 						),
 					)
-					.limit(50 - collected.length),
+					.orderBy(asc(egiszOutbox.updatedAt), asc(egiszOutbox.id))
+					.limit(rowLimit - collected.length),
 			);
 			collected.push(...rows);
 		}
@@ -191,7 +216,7 @@ export async function syncPendingStatuses(
 		}
 	}
 
-	// 2. Sync legacy egisz_logs in 'Sent' state (1-query peek -> read under tenant RLS)
+	// 2. Sync legacy egisz_logs in 'Sent' state (fair 1-query grouped peek -> read under tenant RLS)
 	let sentLogs: Array<typeof egiszLogs.$inferSelect>;
 	if (organizationId) {
 		sentLogs = await withTenantReadCtx(organizationId, async (tx) =>
@@ -202,22 +227,32 @@ export async function syncPendingStatuses(
 					and(
 						eq(egiszLogs.organizationId, organizationId),
 						eq(egiszLogs.status, "Sent"),
+						isNotNull(egiszLogs.transactionId),
 					),
 				)
-				.limit(50),
+				.orderBy(asc(egiszLogs.createdAt), asc(egiszLogs.id))
+				.limit(rowLimit),
 		);
 	} else {
 		const candidateOrgIds = await withCrossTenantInfra(async (tx) => {
+			const minCreatedAtExpr = sql`MIN(${egiszLogs.createdAt})`;
 			const rows = await tx
-				.selectDistinct({ organizationId: egiszLogs.organizationId })
+				.select({ organizationId: egiszLogs.organizationId })
 				.from(egiszLogs)
-				.where(eq(egiszLogs.status, "Sent"))
-				.limit(50);
+				.where(
+					and(
+						eq(egiszLogs.status, "Sent"),
+						isNotNull(egiszLogs.transactionId),
+					),
+				)
+				.groupBy(egiszLogs.organizationId)
+				.orderBy(asc(minCreatedAtExpr), asc(egiszLogs.organizationId))
+				.limit(maxOrgs);
 			return rows.map((r) => r.organizationId);
 		});
 		const collected: Array<typeof egiszLogs.$inferSelect> = [];
 		for (const orgId of candidateOrgIds) {
-			if (collected.length >= 50) break;
+			if (collected.length >= rowLimit) break;
 			const rows = await withTenantReadCtx(orgId, (tx) =>
 				tx
 					.select()
@@ -226,9 +261,11 @@ export async function syncPendingStatuses(
 						and(
 							eq(egiszLogs.organizationId, orgId),
 							eq(egiszLogs.status, "Sent"),
+							isNotNull(egiszLogs.transactionId),
 						),
 					)
-					.limit(50 - collected.length),
+					.orderBy(asc(egiszLogs.createdAt), asc(egiszLogs.id))
+					.limit(rowLimit - collected.length),
 			);
 			collected.push(...rows);
 		}

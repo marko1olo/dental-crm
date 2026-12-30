@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { describe, it } from "node:test";
+import { fileURLToPath } from "node:url";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { CbctVoxelVolume } from "../../cbctMprMath";
@@ -25,6 +26,9 @@ import {
 	formatSmallFovSummaryBanner,
 	resolveContextualCbctFovBanner,
 } from "../cbctFovAwareness";
+
+const TEST_FILE_DIR = path.dirname(fileURLToPath(import.meta.url));
+const REPO_ROOT = path.resolve(TEST_FILE_DIR, "../../../../../../..");
 
 function countPaintedRows(
 	rgba: Uint8ClampedArray,
@@ -138,7 +142,7 @@ describe("CBCT 073 Coronal/Sagittal pixel buffer & error-state regressions", () 
 	});
 
 	it("renders real multi-row coronal and sagittal slices from apps/api/data/radiology/demo_cbct", async () => {
-		const demoDir = path.resolve(process.cwd(), "apps/api/data/radiology/demo_cbct");
+		const demoDir = path.resolve(REPO_ROOT, "apps/api/data/radiology/demo_cbct");
 		const names = fs
 			.readdirSync(demoDir)
 			.filter((n) => n.toLowerCase().endsWith(".dcm"))
@@ -311,8 +315,8 @@ function loadRealDemoCbctGeometry(): {
 	readonly heightMm: number;
 } {
 	const demoDir = [
-		path.resolve(process.cwd(), "apps/api/data/radiology/demo_cbct"),
-		path.resolve(process.cwd(), "apps/web/public/radiology/demo_cbct"),
+		path.resolve(REPO_ROOT, "apps/api/data/radiology/demo_cbct"),
+		path.resolve(REPO_ROOT, "apps/web/public/radiology/demo_cbct"),
 	].find((d) => fs.existsSync(path.join(d, "manifest.json")));
 	assert.ok(demoDir, "Real demo_cbct manifest.json must exist on disk");
 
