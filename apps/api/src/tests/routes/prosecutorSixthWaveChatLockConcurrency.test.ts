@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
+import { generateUuidV7 } from "@dental/shared";
 import { and, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { db } from "../../db/client.js";
@@ -10,8 +11,16 @@ import {
 	users,
 } from "../../db/schema.js";
 import { registerCommunicationRoutes } from "../../routes/communications.js";
-import { authTokenSecret } from "../../security/authSecret.js";
-import { invalidateStaffSessionCache } from "../../security/identity.js";
+import {
+	authTokenSecret,
+	resetAuthSecretCacheForTests,
+} from "../../security/authSecret.js";
+import {
+	CLINIC_TOKEN_HEADER,
+	invalidateStaffSessionCache,
+	ORGANIZATION_HEADER,
+	STAFF_TOKEN_HEADER,
+} from "../../security/identity.js";
 import { issueStaffSession } from "../../security/staffSessionService.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 import {
@@ -19,6 +28,7 @@ import {
 	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "../support/fixtureOrganizations.js";
+import { withTxLocalRlsTesterRole } from "../support/rlsTesterRole.js";
 import { createTenantTestApp } from "../support/tenantTestApp.js";
 
 /**
@@ -41,6 +51,7 @@ import { createTenantTestApp } from "../support/tenantTestApp.js";
  */
 
 const FIXTURE = "prosecutorWave6";
+const TEST_SECRET = "prosecutor-wave6-route-secret-".padEnd(48, "6");
 
 // Клиника А
 const ORG_A = fixtureUuid(FIXTURE, 1);
@@ -61,131 +72,187 @@ const CLINIC_B = fixtureUuid(FIXTURE, 11);
 const DOCTOR_B = fixtureUuid(FIXTURE, 12);
 
 describe("PROSECUTOR 2: ШЕСТАЯ ВОЛНА (CHAT LOCK CONCURRENCY & THEFT)", () => {
+	const savedEnv = {
+		NODE_ENV: process.env.NODE_ENV,
+		DENTE_DEV_ALLOW_HEADER_ORG: process.env.DENTE_DEV_ALLOW_HEADER_ORG,
+		DENTE_CLINICAL_ALLOW_UNGUARDED_READS:
+			process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS,
+		DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS:
+			process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS,
+		DENTE_CLINICAL_ADMIN_SECRET: process.env.DENTE_CLINICAL_ADMIN_SECRET,
+		AUTH_TOKEN_SECRET: process.env.AUTH_TOKEN_SECRET,
+	};
+
 	let app: FastifyInstance;
-	let headersClinicA: Record<string, string>;
-	let headersClinicB: Record<string, string>;
-	let headersOlga: Record<string, string>;
+	let headersClinicA: Record<string, string> = {};
+	let headersClinicB: Record<string, string> = {};
+	let headersOlga: Record<string, string> = {};
+	let winnerAgentName = "";
 	const headersByOperator = new Map<string, Record<string, string>>();
 
 	const TARGET_CHAT_ID = fixtureUuid(FIXTURE, 100);
 
+	function withIdempotency(headers: Record<string, string>): Record<string, string> {
+		return {
+			...headers,
+			"idempotency-key": generateUuidV7(),
+		};
+	}
+
+	function withSpoofOrg(
+		headers: Record<string, string>,
+		spoofOrgId: string,
+	): Record<string, string> {
+		return {
+			...headers,
+			[ORGANIZATION_HEADER]: spoofOrgId,
+			organizationid: spoofOrgId,
+		};
+	}
+
 	before(async () => {
-		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS = "1";
-		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS = "1";
-		process.env.DENTE_DEV_ALLOW_HEADER_ORG = "1";
-		process.env.NODE_ENV = "development";
+		process.env.NODE_ENV = "test";
+		process.env.DENTE_DEV_ALLOW_HEADER_ORG = "0";
+		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS = "0";
+		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS = "0";
+		Reflect.deleteProperty(process.env, "DENTE_CLINICAL_ADMIN_SECRET");
+		process.env.AUTH_TOKEN_SECRET = TEST_SECRET;
+		resetAuthSecretCacheForTests();
 
 		app = createTenantTestApp();
 		await registerCommunicationRoutes(app);
+		await app.ready();
 
+		const secret = authTokenSecret();
 		const clinicTokenA = signToken(
-			{ organizationId: ORG_A, clinicId: CLINIC_A },
-			authTokenSecret(),
+			{ organizationId: ORG_A, clinicId: CLINIC_A, type: "clinic" },
+			secret,
+			3600,
 		);
 		const clinicTokenB = signToken(
-			{ organizationId: ORG_B, clinicId: CLINIC_B },
-			authTokenSecret(),
+			{ organizationId: ORG_B, clinicId: CLINIC_B, type: "clinic" },
+			secret,
+			3600,
 		);
 
-		headersClinicA = {
-			"x-dente-clinic-token": clinicTokenA,
-			"x-organization-id": ORG_A,
-			"content-type": "application/json",
-		};
-
-		headersClinicB = {
-			"x-dente-clinic-token": clinicTokenB,
-			"x-organization-id": ORG_B,
-			"content-type": "application/json",
-		};
-
-		await withFixtureTenant(ORG_A, async () => {
-			await db
-				.delete(collaborativeChatProcessingStates)
-				.where(eq(collaborativeChatProcessingStates.organizationId, ORG_A));
-		});
-		await withFixtureTenant(ORG_B, async () => {
-			await db
-				.delete(collaborativeChatProcessingStates)
-				.where(eq(collaborativeChatProcessingStates.organizationId, ORG_B));
-		});
 		await purgeFixtureOrganizations([ORG_A, ORG_B]);
 
 		// Посев Клиники А
 		await withFixtureTenant(ORG_A, async () => {
-			await db.insert(organizations).values({
-				id: ORG_A,
-				name: "Клиника 'Альфа-Связь' (Wave 6 Org A)",
-			});
-			await db.insert(clinics).values({
-				id: CLINIC_A,
-				organizationId: ORG_A,
-				name: "Филиал Альфа",
-				timezone: "Europe/Moscow",
-			});
-			await db.insert(users).values([
-				{
-					id: DOCTOR_A,
+			await db
+				.insert(organizations)
+				.values({
+					id: ORG_A,
+					name: "Клиника 'Альфа-Связь' (Wave 6 Org A)",
+				})
+				.onConflictDoNothing();
+			await db
+				.insert(clinics)
+				.values({
+					id: CLINIC_A,
 					organizationId: ORG_A,
-					fullName: "Оператор Главный А.А.",
-					role: "admin",
-					isActive: true,
-				},
-				{
-					id: OPERATOR_OLGA,
-					organizationId: ORG_A,
-					fullName: "Оператор Новый (Ольга)",
-					role: "admin",
-					isActive: true,
-				},
-				...WAVE6_OPERATORS.map((op) => ({
-					id: op.id,
-					organizationId: ORG_A,
-					fullName: op.fullName,
-					role: "admin",
-					isActive: true,
-				})),
-			]);
+					name: "Филиал Альфа",
+					timezone: "Europe/Moscow",
+				})
+				.onConflictDoNothing();
+			await db
+				.insert(users)
+				.values([
+					{
+						id: DOCTOR_A,
+						organizationId: ORG_A,
+						fullName: "Оператор Главный А.А.",
+						role: "admin",
+						isActive: true,
+					},
+					{
+						id: OPERATOR_OLGA,
+						organizationId: ORG_A,
+						fullName: "Оператор Новый (Ольга)",
+						role: "admin",
+						isActive: true,
+					},
+					...WAVE6_OPERATORS.map((op) => ({
+						id: op.id,
+						organizationId: ORG_A,
+						fullName: op.fullName,
+						role: "admin" as const,
+						isActive: true,
+					})),
+				])
+				.onConflictDoNothing();
 		});
 
 		// Посев Клиники Б
 		await withFixtureTenant(ORG_B, async () => {
-			await db.insert(organizations).values({
-				id: ORG_B,
-				name: "Клиника 'Бета-Связь' (Wave 6 Org B)",
-			});
-			await db.insert(clinics).values({
-				id: CLINIC_B,
-				organizationId: ORG_B,
-				name: "Филиал Бета",
-				timezone: "Europe/Moscow",
-			});
-			await db.insert(users).values({
-				id: DOCTOR_B,
-				organizationId: ORG_B,
-				fullName: "Оператор Злоумышленник Б.Б.",
-				role: "admin",
-				isActive: true,
-			});
+			await db
+				.insert(organizations)
+				.values({
+					id: ORG_B,
+					name: "Клиника 'Бета-Связь' (Wave 6 Org B)",
+				})
+				.onConflictDoNothing();
+			await db
+				.insert(clinics)
+				.values({
+					id: CLINIC_B,
+					organizationId: ORG_B,
+					name: "Филиал Бета",
+					timezone: "Europe/Moscow",
+				})
+				.onConflictDoNothing();
+			await db
+				.insert(users)
+				.values({
+					id: DOCTOR_B,
+					organizationId: ORG_B,
+					fullName: "Оператор Злоумышленник Б.Б.",
+					role: "admin",
+					isActive: true,
+				})
+				.onConflictDoNothing();
 		});
 
-		const makeHeaders = async (orgId: string, clinicToken: string, userId: string, fullName: string) => {
+		const makeHeaders = async (
+			orgId: string,
+			clinicToken: string,
+			userId: string,
+			fullName: string,
+		): Promise<Record<string, string>> => {
 			const issued = await issueStaffSession({
 				organizationId: orgId,
 				user: { id: userId, fullName, role: "admin" },
 			});
 			return {
-				"x-dente-clinic-token": clinicToken,
-				"x-dente-staff-token": issued.staffToken,
-				"x-organization-id": orgId,
+				[CLINIC_TOKEN_HEADER]: clinicToken,
+				[STAFF_TOKEN_HEADER]: issued.staffToken,
 				"content-type": "application/json",
 			};
 		};
 
-		headersClinicB = await makeHeaders(ORG_B, clinicTokenB, DOCTOR_B, "Оператор Злоумышленник Б.Б.");
-		headersOlga = await makeHeaders(ORG_A, clinicTokenA, OPERATOR_OLGA, "Оператор Новый (Ольга)");
+		headersClinicA = await makeHeaders(
+			ORG_A,
+			clinicTokenA,
+			DOCTOR_A,
+			"Оператор Главный А.А.",
+		);
+		headersClinicB = await makeHeaders(
+			ORG_B,
+			clinicTokenB,
+			DOCTOR_B,
+			"Оператор Злоумышленник Б.Б.",
+		);
+		headersOlga = await makeHeaders(
+			ORG_A,
+			clinicTokenA,
+			OPERATOR_OLGA,
+			"Оператор Новый (Ольга)",
+		);
 		for (const op of WAVE6_OPERATORS) {
-			headersByOperator.set(op.fullName, await makeHeaders(ORG_A, clinicTokenA, op.id, op.fullName));
+			headersByOperator.set(
+				op.fullName,
+				await makeHeaders(ORG_A, clinicTokenA, op.id, op.fullName),
+			);
 		}
 	});
 
@@ -196,18 +263,16 @@ describe("PROSECUTOR 2: ШЕСТАЯ ВОЛНА (CHAT LOCK CONCURRENCY & THEFT)"
 		for (const op of WAVE6_OPERATORS) {
 			invalidateStaffSessionCache(op.id, ORG_A);
 		}
-		await withFixtureTenant(ORG_A, async () => {
-			await db
-				.delete(collaborativeChatProcessingStates)
-				.where(eq(collaborativeChatProcessingStates.organizationId, ORG_A));
-		});
-		await withFixtureTenant(ORG_B, async () => {
-			await db
-				.delete(collaborativeChatProcessingStates)
-				.where(eq(collaborativeChatProcessingStates.organizationId, ORG_B));
-		});
 		await purgeFixtureOrganizations([ORG_A, ORG_B]);
-		await app.close();
+		await app?.close();
+		for (const [key, value] of Object.entries(savedEnv)) {
+			if (value === undefined) {
+				Reflect.deleteProperty(process.env, key);
+			} else {
+				process.env[key] = value;
+			}
+		}
+		resetAuthSecretCacheForTests();
 	});
 
 	// =========================================================================
@@ -218,17 +283,19 @@ describe("PROSECUTOR 2: ШЕСТАЯ ВОЛНА (CHAT LOCK CONCURRENCY & THEFT)"
 		const operators = WAVE6_OPERATORS.map((op) => op.fullName);
 
 		// Запускаем 5 строго одновременных запросов на блокировку одного и того же чата
-		const requests = operators.map((op) =>
-			app.inject({
+		const requests = operators.map((op) => {
+			const opHeaders = headersByOperator.get(op);
+			assert.ok(opHeaders, `Заголовки оператора ${op} не подготовлены`);
+			return app.inject({
 				method: "POST",
 				url: `/api/communications/chats/${TARGET_CHAT_ID}/lock`,
-				headers: headersByOperator.get(op) ?? headersClinicA,
+				headers: withIdempotency(opHeaders),
 				payload: {
 					agentName: op,
 					durationMinutes: 5,
 				},
-			}),
-		);
+			});
+		});
 
 		const responses = await Promise.all(requests);
 		const statusCodes = responses.map((r) => r.statusCode);
@@ -250,8 +317,11 @@ describe("PROSECUTOR 2: ШЕСТАЯ ВОЛНА (CHAT LOCK CONCURRENCY & THEFT)"
 		);
 
 		// Победитель гонки
-		const winnerBody = JSON.parse(successResponses[0]!.body);
-		const winnerAgent = winnerBody.lockedByAgent;
+		const winnerResponse = successResponses[0];
+		assert.ok(winnerResponse, "Победитель гонки должен существовать");
+		const winnerBody = JSON.parse(winnerResponse.body);
+		const winnerAgent = String(winnerBody.lockedByAgent);
+		winnerAgentName = winnerAgent;
 		console.log(`[ПОБЕДИТЕЛЬ ГОНКИ ЗАХВАТА]: ${winnerAgent}`);
 
 		// Все 4 проигравших должны указывать на победителя
@@ -305,11 +375,11 @@ describe("PROSECUTOR 2: ШЕСТАЯ ВОЛНА (CHAT LOCK CONCURRENCY & THEFT)"
 
 	test("ВЕКТОР 6.2 [CROSS-TENANT THEFT]: Клиника Б не может перехватить или сбросить чужой чат", async () => {
 
-		// Клиника Б пытается разблокировать чужой чат Клиники А
+		// Клиника Б пытается разблокировать чужой чат Клиники А (включая подмену x-organization-id)
 		const unlockAttempt = await app.inject({
 			method: "POST",
 			url: `/api/communications/chats/${TARGET_CHAT_ID}/unlock`,
-			headers: headersClinicB,
+			headers: withSpoofOrg(withIdempotency(headersClinicB), ORG_A),
 			payload: {
 				agentName: "Хакер из Клиники Б",
 				force: true,
@@ -324,6 +394,18 @@ describe("PROSECUTOR 2: ШЕСТАЯ ВОЛНА (CHAT LOCK CONCURRENCY & THEFT)"
 			false,
 			"КРИТИЧЕСКАЯ УЯЗВИМОСТЬ: Клиника Б смогла снять блокировку чата Клиники А!",
 		);
+
+		// Клиника Б пытается продлить чужой чат (подмена x-organization-id)
+		const foreignHeartbeat = await app.inject({
+			method: "POST",
+			url: `/api/communications/chats/${TARGET_CHAT_ID}/heartbeat`,
+			headers: withSpoofOrg(withIdempotency(headersClinicB), ORG_A),
+			payload: {
+				agentName: winnerAgentName,
+				durationMinutes: 5,
+			},
+		});
+		assert.equal(foreignHeartbeat.statusCode, 409, foreignHeartbeat.body);
 
 		// Проверяем, что в Клинике А блокировка осталась нетронутой!
 		const statusInClinicA = await app.inject({
@@ -340,11 +422,11 @@ describe("PROSECUTOR 2: ШЕСТАЯ ВОЛНА (CHAT LOCK CONCURRENCY & THEFT)"
 		);
 		assert.ok(statusBodyA.lockedByAgent);
 
-		// Проверяем, видит ли Клиника Б чужого оператора в статусе блокировки
+		// Проверяем, видит ли Клиника Б чужого оператора в статусе блокировки (с подменой x-organization-id)
 		const statusInClinicB = await app.inject({
 			method: "GET",
 			url: `/api/communications/chats/${TARGET_CHAT_ID}/lock-status`,
-			headers: headersClinicB,
+			headers: withSpoofOrg(headersClinicB, ORG_A),
 		});
 		assert.equal(statusInClinicB.statusCode, 200);
 		const statusBodyB = JSON.parse(statusInClinicB.body);
@@ -386,13 +468,15 @@ describe("PROSECUTOR 2: ШЕСТАЯ ВОЛНА (CHAT LOCK CONCURRENCY & THEFT)"
 				);
 		});
 
-		// 2. Старый оператор пытается отправить heartbeat — обязан получить 409
+		// 2. Старый оператор (фактический победитель гонки) пытается отправить heartbeat — обязан получить 409
+		const winnerHeaders = headersByOperator.get(winnerAgentName);
+		assert.ok(winnerHeaders, `Заголовки победителя ${winnerAgentName} должны существовать`);
 		const heartbeatRes = await app.inject({
 			method: "POST",
 			url: `/api/communications/chats/${TARGET_CHAT_ID}/heartbeat`,
-			headers: headersByOperator.get("Оператор 1 (Анна)") ?? headersClinicA,
+			headers: withIdempotency(winnerHeaders),
 			payload: {
-				agentName: "Оператор 1 (Анна)", // Бывший владелец
+				agentName: winnerAgentName,
 				durationMinutes: 5,
 			},
 		});
@@ -403,6 +487,7 @@ describe("PROSECUTOR 2: ШЕСТАЯ ВОЛНА (CHAT LOCK CONCURRENCY & THEFT)"
 			`Ожидалось 409 при попытке heartbeat истекшей блокировки, получено: ${heartbeatRes.statusCode}`,
 		);
 		const hbBody = JSON.parse(heartbeatRes.body);
+		assert.equal(hbBody.error, "ChatLockExpiredError");
 		assert.match(
 			hbBody.message,
 			/истекла|другим оператором/i,
@@ -413,7 +498,7 @@ describe("PROSECUTOR 2: ШЕСТАЯ ВОЛНА (CHAT LOCK CONCURRENCY & THEFT)"
 		const stealRes = await app.inject({
 			method: "POST",
 			url: `/api/communications/chats/${TARGET_CHAT_ID}/lock`,
-			headers: headersOlga,
+			headers: withIdempotency(headersOlga),
 			payload: {
 				agentName: "Оператор Новый (Ольга)",
 				durationMinutes: 10,
@@ -470,7 +555,7 @@ describe("PROSECUTOR 2: ШЕСТАЯ ВОЛНА (CHAT LOCK CONCURRENCY & THEFT)"
 		const reLockRes = await app.inject({
 			method: "POST",
 			url: `/api/communications/chats/${TARGET_CHAT_ID}/lock`,
-			headers: headersOlga,
+			headers: withIdempotency(headersOlga),
 			payload: { agentName, durationMinutes: 15 },
 		});
 		assert.equal(reLockRes.statusCode, 200);
@@ -479,7 +564,7 @@ describe("PROSECUTOR 2: ШЕСТАЯ ВОЛНА (CHAT LOCK CONCURRENCY & THEFT)"
 		const hbRes = await app.inject({
 			method: "POST",
 			url: `/api/communications/chats/${TARGET_CHAT_ID}/heartbeat`,
-			headers: headersOlga,
+			headers: withIdempotency(headersOlga),
 			payload: { agentName, durationMinutes: 20 },
 		});
 		assert.equal(hbRes.statusCode, 200);
@@ -488,7 +573,7 @@ describe("PROSECUTOR 2: ШЕСТАЯ ВОЛНА (CHAT LOCK CONCURRENCY & THEFT)"
 		const unlockRes = await app.inject({
 			method: "POST",
 			url: `/api/communications/chats/${TARGET_CHAT_ID}/unlock`,
-			headers: headersOlga,
+			headers: withIdempotency(headersOlga),
 			payload: { agentName },
 		});
 		assert.equal(unlockRes.statusCode, 200);
@@ -508,6 +593,93 @@ describe("PROSECUTOR 2: ШЕСТАЯ ВОЛНА (CHAT LOCK CONCURRENCY & THEFT)"
 
 		console.log(
 			`[ВЕКТОР 6.4 ОТБИТ]: Идемпотентность, heartbeat и корректное освобождение чата верифицированы.\n`,
+		);
+	});
+
+	// =========================================================================
+	// ТЕСТ 5: FORCE RLS И ЗАПРЕТ ПОДМЕНЫ x-organization-id
+	// =========================================================================
+
+	test("ВЕКТОР 6.5 [FORCE RLS & AUTH]: unauth 401, чужой тенант изолирован, NOSUPERUSER NOBYPASSRLS", async () => {
+		for (const req of [
+			{
+				method: "GET" as const,
+				url: `/api/communications/chats/${TARGET_CHAT_ID}/lock-status`,
+			},
+			{
+				method: "POST" as const,
+				url: `/api/communications/chats/${TARGET_CHAT_ID}/lock`,
+				payload: { durationMinutes: 5 },
+			},
+			{
+				method: "POST" as const,
+				url: `/api/communications/chats/${TARGET_CHAT_ID}/heartbeat`,
+				payload: { durationMinutes: 5 },
+			},
+			{
+				method: "POST" as const,
+				url: `/api/communications/chats/${TARGET_CHAT_ID}/unlock`,
+				payload: { force: true },
+			},
+		]) {
+			const unauth = await app.inject({
+				method: req.method,
+				url: req.url,
+				headers: withSpoofOrg(
+					req.method === "POST"
+						? { "idempotency-key": generateUuidV7(), "content-type": "application/json" }
+						: {},
+					ORG_A,
+				),
+				...(req.payload ? { payload: req.payload } : {}),
+			});
+			assert.equal(
+				unauth.statusCode,
+				401,
+				`${req.method} ${req.url} без токена должен вернуть 401, получено ${unauth.statusCode}: ${unauth.body}`,
+			);
+		}
+
+		// Захватываем чат в Клинике А, чтобы проверить FORCE RLS на живой строке
+		const lockRes = await app.inject({
+			method: "POST",
+			url: `/api/communications/chats/${TARGET_CHAT_ID}/lock`,
+			headers: withIdempotency(headersOlga),
+			payload: { durationMinutes: 5 },
+		});
+		assert.equal(lockRes.statusCode, 200, lockRes.body);
+
+		const foreignStatus = await app.inject({
+			method: "GET",
+			url: `/api/communications/chats/${TARGET_CHAT_ID}/lock-status`,
+			headers: withSpoofOrg(headersClinicB, ORG_A),
+		});
+		assert.equal(foreignStatus.statusCode, 200, foreignStatus.body);
+		const foreignStatusBody = JSON.parse(foreignStatus.body);
+		assert.equal(foreignStatusBody.isLocked, false);
+		assert.equal(foreignStatusBody.lockedByAgent, null);
+
+		const tables = ["collaborative_chat_processing_states"];
+		await withTxLocalRlsTesterRole(
+			{ tenantId: ORG_B, selectTables: tables },
+			async (tx) => {
+				const rows = await tx
+					.select({ id: collaborativeChatProcessingStates.id })
+					.from(collaborativeChatProcessingStates)
+					.where(eq(collaborativeChatProcessingStates.organizationId, ORG_A));
+				assert.equal(rows.length, 0);
+			},
+		);
+
+		await withTxLocalRlsTesterRole(
+			{ tenantId: ORG_A, selectTables: tables },
+			async (tx) => {
+				const rows = await tx
+					.select({ id: collaborativeChatProcessingStates.id })
+					.from(collaborativeChatProcessingStates)
+					.where(eq(collaborativeChatProcessingStates.organizationId, ORG_A));
+				assert.equal(rows.length, 1);
+			},
 		);
 	});
 });

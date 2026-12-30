@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
-import { and, desc, eq, or, sql } from "drizzle-orm";
+import { generateUuidV7 } from "@dental/shared";
+import { and, desc, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { db } from "../../db/client.js";
 import {
@@ -16,13 +17,24 @@ import {
 } from "../../db/schema.js";
 import { registerOdontogramRoutes } from "../../routes/odontogram.js";
 import { registerPatientDuplicateRoutes } from "../../routes/patientDuplicates.js";
-import { authTokenSecret } from "../../security/authSecret.js";
+import {
+	authTokenSecret,
+	resetAuthSecretCacheForTests,
+} from "../../security/authSecret.js";
+import {
+	CLINIC_TOKEN_HEADER,
+	invalidateStaffSessionCache,
+	ORGANIZATION_HEADER,
+	STAFF_TOKEN_HEADER,
+} from "../../security/identity.js";
+import { issueStaffSession } from "../../security/staffSessionService.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 import {
 	fixtureUuid,
 	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "../support/fixtureOrganizations.js";
+import { withTxLocalRlsTesterRole } from "../support/rlsTesterRole.js";
 import { createTenantTestApp } from "../support/tenantTestApp.js";
 
 /**
@@ -60,9 +72,13 @@ import { createTenantTestApp } from "../support/tenantTestApp.js";
  */
 
 const FIXTURE = "prosecutorWave10";
+const TEST_SECRET = "prosecutor-wave10-route-secret-".padEnd(48, "0");
 const ORG_ID = fixtureUuid(FIXTURE, 1);
 const CLINIC_ID = fixtureUuid(FIXTURE, 2);
 const DOCTOR_ID = fixtureUuid(FIXTURE, 3);
+const ALIEN_ORG_ID = fixtureUuid(FIXTURE, 101);
+const ALIEN_CLINIC_ID = fixtureUuid(FIXTURE, 102);
+const ALIEN_DOCTOR_ID = fixtureUuid(FIXTURE, 103);
 
 const PATIENT_PRIMARY_ID = fixtureUuid(FIXTURE, 10);
 const PATIENT_DUPLICATE_ID = fixtureUuid(FIXTURE, 11);
@@ -75,269 +91,350 @@ const PERIO_PRIMARY_ID = fixtureUuid(FIXTURE, 30);
 const PERIO_DUPLICATE_ID = fixtureUuid(FIXTURE, 31);
 
 describe("PROSECUTOR 2: ДЕСЯТАЯ ВОЛНА (DENTAL ODONTOGRAM & CLINICAL MERGE)", () => {
+	const savedEnv = {
+		NODE_ENV: process.env.NODE_ENV,
+		DENTE_DEV_ALLOW_HEADER_ORG: process.env.DENTE_DEV_ALLOW_HEADER_ORG,
+		DENTE_CLINICAL_ALLOW_UNGUARDED_READS:
+			process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS,
+		DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS:
+			process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS,
+		DENTE_CLINICAL_ADMIN_SECRET: process.env.DENTE_CLINICAL_ADMIN_SECRET,
+		AUTH_TOKEN_SECRET: process.env.AUTH_TOKEN_SECRET,
+	};
+
 	let app: FastifyInstance;
-	let clinicHeaders: Record<string, string>;
-	let doctorHeaders: Record<string, string>;
-	const savedEnv: Record<string, string | undefined> = {};
+	let doctorHeaders: Record<string, string> = {};
+	let alienHeaders: Record<string, string> = {};
+
+	const mutationHeaders = (): Record<string, string> => ({
+		...doctorHeaders,
+		"idempotency-key": generateUuidV7(),
+	});
+
+	const alienRequestHeaders = (
+		withIdempotency = false,
+		spoofOrgId?: string,
+	): Record<string, string> => ({
+		...alienHeaders,
+		...(withIdempotency ? { "idempotency-key": generateUuidV7() } : {}),
+		...(spoofOrgId
+			? { [ORGANIZATION_HEADER]: spoofOrgId, organizationid: spoofOrgId }
+			: {}),
+	});
+
+	async function resetPatientsAndPurge(): Promise<void> {
+		await withFixtureTenant(ORG_ID, async () => {
+			await db
+				.update(patients)
+				.set({ mergedIntoPatientId: null })
+				.where(eq(patients.organizationId, ORG_ID));
+		});
+		await purgeFixtureOrganizations([ORG_ID, ALIEN_ORG_ID]);
+	}
 
 	before(async () => {
-		for (const key of [
-			"DENTE_CLINICAL_ALLOW_UNGUARDED_READS",
-			"DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS",
-			"DENTE_DEV_ALLOW_HEADER_ORG",
-			"NODE_ENV",
-		]) {
-			savedEnv[key] = process.env[key];
-		}
-		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS = "1";
-		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS = "1";
-		process.env.DENTE_DEV_ALLOW_HEADER_ORG = "1";
-		process.env.NODE_ENV = "development";
+		process.env.NODE_ENV = "test";
+		process.env.DENTE_DEV_ALLOW_HEADER_ORG = "0";
+		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS = "0";
+		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS = "0";
+		Reflect.deleteProperty(process.env, "DENTE_CLINICAL_ADMIN_SECRET");
+		process.env.AUTH_TOKEN_SECRET = TEST_SECRET;
+		resetAuthSecretCacheForTests();
 
 		app = createTenantTestApp();
 		await registerOdontogramRoutes(app);
 		await registerPatientDuplicateRoutes(app);
+		await app.ready();
 
-		clinicHeaders = {
-			"x-dente-clinic-token": signToken(
-				{ organizationId: ORG_ID, clinicId: CLINIC_ID },
-				authTokenSecret(),
-			),
-			"x-organization-id": ORG_ID,
-			"content-type": "application/json",
-		};
-
-		// Токен авторизованного врача для чтения клинических данных (152-ФЗ)
-		doctorHeaders = {
-			"x-dente-clinic-token": signToken(
-				{ organizationId: ORG_ID, clinicId: CLINIC_ID },
-				authTokenSecret(),
-			),
-			"x-dente-staff-token": signToken(
-				{
-					organizationId: ORG_ID,
-					userId: DOCTOR_ID,
-					role: "doctor",
-					clinicalRole: "dentist_general",
-					canSignMedicalRecords: true,
-				},
-				authTokenSecret(),
-			),
-			"x-organization-id": ORG_ID,
-			"content-type": "application/json",
-		};
-
-		await purgeFixtureOrganizations([ORG_ID]);
+		await resetPatientsAndPurge();
 		await withFixtureTenant(ORG_ID, async () => {
 			await db
 				.insert(organizations)
-					.values({
-						id: ORG_ID,
-						name: "Клиника стоматологии и одонтологии (Wave 10)",
-						clinicSchedule: {
-							workHours: [8, 21],
-							workingDays: [1, 2, 3, 4, 5, 6, 7],
-						},
-					})
-					.onConflictDoNothing();
-				await db
-					.insert(clinics)
-					.values({
-						id: CLINIC_ID,
-						organizationId: ORG_ID,
-						name: "Стоматологическое отделение",
-						timezone: "Europe/Moscow",
-					})
-					.onConflictDoNothing();
-				await db
-					.insert(users)
-					.values({
-						id: DOCTOR_ID,
-						organizationId: ORG_ID,
-						fullName: "Доктор Стоматолог С.С.",
-						role: "doctor",
-						isActive: true,
-					})
-					.onConflictDoNothing();
+				.values({
+					id: ORG_ID,
+					name: "Клиника стоматологии и одонтологии (Wave 10)",
+					clinicSchedule: {
+						workHours: [8, 21],
+						workingDays: [1, 2, 3, 4, 5, 6, 7],
+					},
+				})
+				.onConflictDoNothing();
+			await db
+				.insert(clinics)
+				.values({
+					id: CLINIC_ID,
+					organizationId: ORG_ID,
+					name: "Стоматологическое отделение",
+					timezone: "Europe/Moscow",
+				})
+				.onConflictDoNothing();
+			await db
+				.insert(users)
+				.values({
+					id: DOCTOR_ID,
+					organizationId: ORG_ID,
+					fullName: "Доктор Стоматолог С.С.",
+					role: "doctor",
+					isActive: true,
+				})
+				.onConflictDoNothing();
 
-				// 1. Создаем пациентов: Primary и Duplicate
-				await db.insert(patients).values([
-					{
-						id: PATIENT_PRIMARY_ID,
-						organizationId: ORG_ID,
-						fullName: "Пациент Основной О.О.",
-						phone: "+7 (926) 888-00-01",
-						status: "active",
-					},
-					{
-						id: PATIENT_DUPLICATE_ID,
-						organizationId: ORG_ID,
-						fullName: "Пациент Дубль Д.Д.",
-						phone: "+7 (926) 888-00-02",
-						status: "active",
-					},
-				]);
+			// 1. Создаем пациентов: Primary и Duplicate
+			await db.insert(patients).values([
+				{
+					id: PATIENT_PRIMARY_ID,
+					organizationId: ORG_ID,
+					fullName: "Пациент Основной О.О.",
+					phone: "+7 (926) 888-00-01",
+					status: "active",
+				},
+				{
+					id: PATIENT_DUPLICATE_ID,
+					organizationId: ORG_ID,
+					fullName: "Пациент Дубль Д.Д.",
+					phone: "+7 (926) 888-00-02",
+					status: "active",
+				},
+			]);
 
-				// 2. Заполняем tooth_states:
-				// Primary: зуб 36 ("Crown"), зуб 21 ("Healthy")
-				await db.insert(toothStates).values([
-					{
-						organizationId: ORG_ID,
-						patientId: PATIENT_PRIMARY_ID,
-						toothNumber: 36,
-						state: "Crown",
-						surfaces: ["O", "M"],
-						notes: "Коронка цирконий 2025",
-					},
-					{
-						organizationId: ORG_ID,
-						patientId: PATIENT_PRIMARY_ID,
-						toothNumber: 21,
-						state: "Healthy",
-						notes: "Здоров",
-					},
-				]);
+			// 2. Заполняем tooth_states:
+			// Primary: зуб 36 ("Crown"), зуб 21 ("Healthy")
+			await db.insert(toothStates).values([
+				{
+					organizationId: ORG_ID,
+					patientId: PATIENT_PRIMARY_ID,
+					toothNumber: 36,
+					state: "Crown",
+					surfaces: ["O", "M"],
+					notes: "Коронка цирконий 2025",
+				},
+				{
+					organizationId: ORG_ID,
+					patientId: PATIENT_PRIMARY_ID,
+					toothNumber: 21,
+					state: "Healthy",
+					notes: "Здоров",
+				},
+			]);
 
-				// Duplicate: зуб 36 ("Caries" - КОНФЛИКТ!), зуб 14 ("Filled" - уникальный)
-				await db.insert(toothStates).values([
-					{
-						organizationId: ORG_ID,
-						patientId: PATIENT_DUPLICATE_ID,
-						toothNumber: 36,
-						state: "Caries",
-						surfaces: ["O"],
-						notes: "Старый кариес из дубликата",
-					},
-					{
-						organizationId: ORG_ID,
-						patientId: PATIENT_DUPLICATE_ID,
-						toothNumber: 14,
-						state: "Filled",
-						surfaces: ["MOD"],
-						notes: "Пломба светоотверждаемая",
-					},
-				]);
-
-				// 3. Заполняем tooth_state_history:
-				// Primary: 2 записи по зубу 36
-				await db.insert(toothStateHistory).values([
-					{
-						organizationId: ORG_ID,
-						patientId: PATIENT_PRIMARY_ID,
-						toothNumber: 36,
-						previousState: "Healthy",
-						newState: "Caries",
-						changedByUserId: DOCTOR_ID,
-						reason: "Первичное обнаружение кариеса",
-						changedAt: new Date("2025-01-10T10:00:00.000Z"),
-					},
-					{
-						organizationId: ORG_ID,
-						patientId: PATIENT_PRIMARY_ID,
-						toothNumber: 36,
-						previousState: "Caries",
-						newState: "Crown",
-						changedByUserId: DOCTOR_ID,
-						reason: "Установка коронки",
-						changedAt: new Date("2025-06-15T12:00:00.000Z"),
-					},
-				]);
-
-				// Duplicate: 1 запись по зубу 36 и 1 запись по зубу 14
-				await db.insert(toothStateHistory).values([
-					{
-						organizationId: ORG_ID,
-						patientId: PATIENT_DUPLICATE_ID,
-						toothNumber: 36,
-						previousState: "Healthy",
-						newState: "Caries",
-						changedByUserId: DOCTOR_ID,
-						reason: "Зафиксирован кариес в дублирующей карте",
-						changedAt: new Date("2024-11-20T09:00:00.000Z"),
-					},
-					{
-						organizationId: ORG_ID,
-						patientId: PATIENT_DUPLICATE_ID,
-						toothNumber: 14,
-						previousState: "Caries",
-						newState: "Filled",
-						changedByUserId: DOCTOR_ID,
-						reason: "Постановка пломбы",
-						changedAt: new Date("2025-03-01T14:00:00.000Z"),
-					},
-				]);
-
-				// 4. Пародонтологические карты (Perio Snapshots):
-				await db.insert(periodontogramSnapshots).values([
-					{
-						id: PERIO_PRIMARY_ID,
-						organizationId: ORG_ID,
-						patientId: PATIENT_PRIMARY_ID,
-						recordedByUserId: DOCTOR_ID,
-						status: "closed",
-						recordedAt: new Date("2026-01-15T10:00:00.000Z"),
-						indices: { activePocketsCount: 1 },
-						notes: "Пародонтальная карта Primary",
-					},
-					{
-						id: PERIO_DUPLICATE_ID,
-						organizationId: ORG_ID,
-						patientId: PATIENT_DUPLICATE_ID,
-						recordedByUserId: DOCTOR_ID,
-						status: "closed",
-						recordedAt: new Date("2025-08-10T11:00:00.000Z"),
-						indices: { activePocketsCount: 0 },
-						notes: "Пародонтальная карта Duplicate",
-					},
-				]);
-
-				// 5. Рентген-снимки (Imaging Studies):
-				await db.insert(imagingStudies).values([
-					{
-						id: IMAGING_PRIMARY_ID,
-						organizationId: ORG_ID,
-						patientId: PATIENT_PRIMARY_ID,
-						kind: "opg",
-						title: "ОПТГ панорамный снимок",
-						capturedAt: new Date("2026-01-10T10:00:00.000Z"),
-						sourceKind: "manual_upload",
-						sourceName: "Vatech PaX-i",
-						status: "available",
-					},
-					{
-						id: IMAGING_DUPLICATE_ID,
-						organizationId: ORG_ID,
-						patientId: PATIENT_DUPLICATE_ID,
-						kind: "periapical",
-						title: "Прицельный снимок зуба 36",
-						toothCode: "36",
-						capturedAt: new Date("2025-05-12T15:30:00.000Z"),
-						sourceKind: "sensor_bridge",
-						sourceName: "EzSensor",
-						status: "available",
-					},
-				]);
-
-				// 6. Файловое вложение (Attachments):
-				await db.insert(attachments).values({
-					id: ATTACHMENT_ID,
+			// Duplicate: зуб 36 ("Caries" - КОНФЛИКТ!), зуб 14 ("Filled" - уникальный)
+			await db.insert(toothStates).values([
+				{
 					organizationId: ORG_ID,
 					patientId: PATIENT_DUPLICATE_ID,
-					fileName: "ct_scan_report.pdf",
-					mimeType: "application/pdf",
-					storagePath: "/storage/patients/ct_scan_report.pdf",
-					sha256: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-				});
+					toothNumber: 36,
+					state: "Caries",
+					surfaces: ["O"],
+					notes: "Старый кариес из дубликата",
+				},
+				{
+					organizationId: ORG_ID,
+					patientId: PATIENT_DUPLICATE_ID,
+					toothNumber: 14,
+					state: "Filled",
+					surfaces: ["MOD"],
+					notes: "Пломба светоотверждаемая",
+				},
+			]);
+
+			// 3. Заполняем tooth_state_history:
+			// Primary: 2 записи по зубу 36
+			await db.insert(toothStateHistory).values([
+				{
+					organizationId: ORG_ID,
+					patientId: PATIENT_PRIMARY_ID,
+					toothNumber: 36,
+					previousState: "Healthy",
+					newState: "Caries",
+					changedByUserId: DOCTOR_ID,
+					reason: "Первичное обнаружение кариеса",
+					changedAt: new Date("2025-01-10T10:00:00.000Z"),
+				},
+				{
+					organizationId: ORG_ID,
+					patientId: PATIENT_PRIMARY_ID,
+					toothNumber: 36,
+					previousState: "Caries",
+					newState: "Crown",
+					changedByUserId: DOCTOR_ID,
+					reason: "Установка коронки",
+					changedAt: new Date("2025-06-15T12:00:00.000Z"),
+				},
+			]);
+
+			// Duplicate: 1 запись по зубу 36 и 1 запись по зубу 14
+			await db.insert(toothStateHistory).values([
+				{
+					organizationId: ORG_ID,
+					patientId: PATIENT_DUPLICATE_ID,
+					toothNumber: 36,
+					previousState: "Healthy",
+					newState: "Caries",
+					changedByUserId: DOCTOR_ID,
+					reason: "Зафиксирован кариес в дублирующей карте",
+					changedAt: new Date("2024-11-20T09:00:00.000Z"),
+				},
+				{
+					organizationId: ORG_ID,
+					patientId: PATIENT_DUPLICATE_ID,
+					toothNumber: 14,
+					previousState: "Caries",
+					newState: "Filled",
+					changedByUserId: DOCTOR_ID,
+					reason: "Постановка пломбы",
+					changedAt: new Date("2025-03-01T14:00:00.000Z"),
+				},
+			]);
+
+			// 4. Пародонтологические карты (Perio Snapshots):
+			await db.insert(periodontogramSnapshots).values([
+				{
+					id: PERIO_PRIMARY_ID,
+					organizationId: ORG_ID,
+					patientId: PATIENT_PRIMARY_ID,
+					recordedByUserId: DOCTOR_ID,
+					status: "closed",
+					recordedAt: new Date("2026-01-15T10:00:00.000Z"),
+					indices: { activePocketsCount: 1 },
+					notes: "Пародонтальная карта Primary",
+				},
+				{
+					id: PERIO_DUPLICATE_ID,
+					organizationId: ORG_ID,
+					patientId: PATIENT_DUPLICATE_ID,
+					recordedByUserId: DOCTOR_ID,
+					status: "closed",
+					recordedAt: new Date("2025-08-10T11:00:00.000Z"),
+					indices: { activePocketsCount: 0 },
+					notes: "Пародонтальная карта Duplicate",
+				},
+			]);
+
+			// 5. Рентген-снимки (Imaging Studies):
+			await db.insert(imagingStudies).values([
+				{
+					id: IMAGING_PRIMARY_ID,
+					organizationId: ORG_ID,
+					patientId: PATIENT_PRIMARY_ID,
+					kind: "opg",
+					title: "ОПТГ панорамный снимок",
+					capturedAt: new Date("2026-01-10T10:00:00.000Z"),
+					sourceKind: "manual_upload",
+					sourceName: "Vatech PaX-i",
+					status: "available",
+				},
+				{
+					id: IMAGING_DUPLICATE_ID,
+					organizationId: ORG_ID,
+					patientId: PATIENT_DUPLICATE_ID,
+					kind: "periapical",
+					title: "Прицельный снимок зуба 36",
+					toothCode: "36",
+					capturedAt: new Date("2025-05-12T15:30:00.000Z"),
+					sourceKind: "sensor_bridge",
+					sourceName: "EzSensor",
+					status: "available",
+				},
+			]);
+
+			// 6. Файловое вложение (Attachments):
+			await db.insert(attachments).values({
+				id: ATTACHMENT_ID,
+				organizationId: ORG_ID,
+				patientId: PATIENT_DUPLICATE_ID,
+				fileName: "ct_scan_report.pdf",
+				mimeType: "application/pdf",
+				storagePath: "/storage/patients/ct_scan_report.pdf",
+				sha256: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+			});
 		});
+
+		await withFixtureTenant(ALIEN_ORG_ID, async () => {
+			await db
+				.insert(organizations)
+				.values({
+					id: ALIEN_ORG_ID,
+					name: "Чужая клиника одонтологии (Wave 10)",
+				})
+				.onConflictDoNothing();
+			await db
+				.insert(clinics)
+				.values({
+					id: ALIEN_CLINIC_ID,
+					organizationId: ALIEN_ORG_ID,
+					name: "Чужое отделение",
+					timezone: "Europe/Moscow",
+				})
+				.onConflictDoNothing();
+			await db
+				.insert(users)
+				.values({
+					id: ALIEN_DOCTOR_ID,
+					organizationId: ALIEN_ORG_ID,
+					fullName: "Чужой Доктор Стоматолог",
+					role: "doctor",
+					isActive: true,
+				})
+				.onConflictDoNothing();
+		});
+
+		const secret = authTokenSecret();
+		const clinicToken = signToken(
+			{ organizationId: ORG_ID, clinicId: CLINIC_ID, type: "clinic" },
+			secret,
+			3600,
+		);
+		const alienClinicToken = signToken(
+			{ organizationId: ALIEN_ORG_ID, clinicId: ALIEN_CLINIC_ID, type: "clinic" },
+			secret,
+			3600,
+		);
+		const staffSession = await issueStaffSession({
+			organizationId: ORG_ID,
+			user: {
+				id: DOCTOR_ID,
+				fullName: "Доктор Стоматолог С.С.",
+				role: "doctor",
+				isMedicalWorker: true,
+				canSignMedicalRecords: true,
+			},
+		});
+		const alienStaffSession = await issueStaffSession({
+			organizationId: ALIEN_ORG_ID,
+			user: {
+				id: ALIEN_DOCTOR_ID,
+				fullName: "Чужой Доктор Стоматолог",
+				role: "doctor",
+				isMedicalWorker: true,
+				canSignMedicalRecords: true,
+			},
+		});
+
+		doctorHeaders = {
+			[CLINIC_TOKEN_HEADER]: clinicToken,
+			[STAFF_TOKEN_HEADER]: staffSession.staffToken,
+			"content-type": "application/json",
+		};
+		alienHeaders = {
+			[CLINIC_TOKEN_HEADER]: alienClinicToken,
+			[STAFF_TOKEN_HEADER]: alienStaffSession.staffToken,
+			"content-type": "application/json",
+		};
 	});
 
 	after(async () => {
-		await purgeFixtureOrganizations([ORG_ID]);
+		invalidateStaffSessionCache(DOCTOR_ID, ORG_ID);
+		invalidateStaffSessionCache(ALIEN_DOCTOR_ID, ALIEN_ORG_ID);
+		await resetPatientsAndPurge();
+		await app?.close();
 		for (const [key, val] of Object.entries(savedEnv)) {
-			if (val === undefined) delete process.env[key];
-			else process.env[key] = val;
+			if (val === undefined) {
+				Reflect.deleteProperty(process.env, key);
+			} else {
+				process.env[key] = val;
+			}
 		}
-		await app.close();
+		resetAuthSecretCacheForTests();
 	});
 
 	// =========================================================================
@@ -349,7 +446,7 @@ describe("PROSECUTOR 2: ДЕСЯТАЯ ВОЛНА (DENTAL ODONTOGRAM & CLINICAL 
 		const mergeRes = await app.inject({
 			method: "POST",
 			url: "/api/patients/duplicates/merge",
-			headers: doctorHeaders,
+			headers: mutationHeaders(),
 			payload: {
 				primaryPatientId: PATIENT_PRIMARY_ID,
 				duplicatePatientId: PATIENT_DUPLICATE_ID,
@@ -620,6 +717,132 @@ describe("PROSECUTOR 2: ДЕСЯТАЯ ВОЛНА (DENTAL ODONTOGRAM & CLINICAL 
 
 		console.log(
 			`[ВЕКТОР 10.5 ОТБИТ]: Клинический API одонтограммы возвращает чистую консистентную зубную формулу с коронкой на 36 зубе.`,
+		);
+	});
+
+	// =========================================================================
+	// ТЕСТ 10.6: FORCE RLS И ЗАПРЕТ ПОДМЕНЫ x-organization-id
+	// =========================================================================
+
+	test("ВЕКТОР 10.6 [FORCE RLS & AUTH]: unauth 401, чужой тенант изолирован, NOSUPERUSER NOBYPASSRLS", async () => {
+		for (const req of [
+			{
+				method: "GET" as const,
+				url: `/api/patients/${PATIENT_PRIMARY_ID}/tooth-states`,
+			},
+			{
+				method: "POST" as const,
+				url: "/api/patients/duplicates/merge",
+				payload: {
+					primaryPatientId: PATIENT_PRIMARY_ID,
+					duplicatePatientId: PATIENT_DUPLICATE_ID,
+				},
+			},
+		]) {
+			const unauth = await app.inject({
+				method: req.method,
+				url: req.url,
+				headers: {
+					[ORGANIZATION_HEADER]: ORG_ID,
+					organizationid: ORG_ID,
+					...(req.method === "POST"
+						? { "idempotency-key": generateUuidV7(), "content-type": "application/json" }
+						: {}),
+				},
+				...(req.payload ? { payload: req.payload } : {}),
+			});
+			assert.equal(
+				unauth.statusCode,
+				401,
+				`${req.method} ${req.url} без токена должен вернуть 401, получено ${unauth.statusCode}: ${unauth.body}`,
+			);
+		}
+
+		const foreignOdontogram = await app.inject({
+			method: "GET",
+			url: `/api/patients/${PATIENT_PRIMARY_ID}/tooth-states`,
+			headers: alienRequestHeaders(false, ORG_ID),
+		});
+		assert.equal(foreignOdontogram.statusCode, 404, foreignOdontogram.body);
+
+		const foreignMerge = await app.inject({
+			method: "POST",
+			url: "/api/patients/duplicates/merge",
+			headers: alienRequestHeaders(true, ORG_ID),
+			payload: {
+				primaryPatientId: PATIENT_PRIMARY_ID,
+				duplicatePatientId: PATIENT_DUPLICATE_ID,
+			},
+		});
+		assert.equal(foreignMerge.statusCode, 409, foreignMerge.body);
+		assert.ok(JSON.parse(foreignMerge.body).message.includes("не найдена"));
+
+		const tables = [
+			"patients",
+			"tooth_states",
+			"tooth_state_history",
+			"periodontogram_snapshots",
+			"imaging_studies",
+			"attachments",
+		];
+		await withTxLocalRlsTesterRole(
+			{ tenantId: ALIEN_ORG_ID, selectTables: tables },
+			async (tx) => {
+				assert.equal(
+					(await tx.select({ id: patients.id }).from(patients).where(eq(patients.organizationId, ORG_ID))).length,
+					0,
+				);
+				assert.equal(
+					(await tx.select({ id: toothStates.id }).from(toothStates).where(eq(toothStates.organizationId, ORG_ID))).length,
+					0,
+				);
+				assert.equal(
+					(await tx.select({ id: toothStateHistory.id }).from(toothStateHistory).where(eq(toothStateHistory.organizationId, ORG_ID))).length,
+					0,
+				);
+				assert.equal(
+					(await tx.select({ id: periodontogramSnapshots.id }).from(periodontogramSnapshots).where(eq(periodontogramSnapshots.organizationId, ORG_ID))).length,
+					0,
+				);
+				assert.equal(
+					(await tx.select({ id: imagingStudies.id }).from(imagingStudies).where(eq(imagingStudies.organizationId, ORG_ID))).length,
+					0,
+				);
+				assert.equal(
+					(await tx.select({ id: attachments.id }).from(attachments).where(eq(attachments.organizationId, ORG_ID))).length,
+					0,
+				);
+			},
+		);
+
+		await withTxLocalRlsTesterRole(
+			{ tenantId: ORG_ID, selectTables: tables },
+			async (tx) => {
+				assert.equal(
+					(await tx.select({ id: patients.id }).from(patients).where(eq(patients.organizationId, ORG_ID))).length,
+					2,
+				);
+				assert.equal(
+					(await tx.select({ id: toothStates.id }).from(toothStates).where(eq(toothStates.organizationId, ORG_ID))).length,
+					3,
+				);
+				assert.equal(
+					(await tx.select({ id: toothStateHistory.id }).from(toothStateHistory).where(eq(toothStateHistory.organizationId, ORG_ID))).length,
+					4,
+				);
+				assert.equal(
+					(await tx.select({ id: periodontogramSnapshots.id }).from(periodontogramSnapshots).where(eq(periodontogramSnapshots.organizationId, ORG_ID))).length,
+					2,
+				);
+				assert.equal(
+					(await tx.select({ id: imagingStudies.id }).from(imagingStudies).where(eq(imagingStudies.organizationId, ORG_ID))).length,
+					2,
+				);
+				assert.equal(
+					(await tx.select({ id: attachments.id }).from(attachments).where(eq(attachments.organizationId, ORG_ID))).length,
+					1,
+				);
+			},
 		);
 	});
 });
