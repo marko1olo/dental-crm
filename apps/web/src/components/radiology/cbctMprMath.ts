@@ -84,6 +84,11 @@ export interface CbctVoxelVolume {
 	data: Int16Array | null; // Calibrated HU data in 1D contiguous buffer: index = z * (W * H) + y * W + x
 	readonly minHU: number;
 	readonly maxHU: number;
+	readonly clippedVoxelCount?: number | undefined;
+	readonly clippedLowCount?: number | undefined;
+	readonly clippedHighCount?: number | undefined;
+	readonly preClipMinHU?: number | undefined;
+	readonly preClipMaxHU?: number | undefined;
 	readonly rescaleSlope?: number;
 	readonly rescaleIntercept?: number;
 	readonly bitsStored?: number | undefined;

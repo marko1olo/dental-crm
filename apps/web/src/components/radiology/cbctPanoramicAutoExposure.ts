@@ -11,6 +11,7 @@
  * - Reusable scratch buffers (< 2 ms per frame, zero Int16Array volume copies).
  */
 
+import { resolvePanoramicSoftVacHU } from "./cbctLutMath";
 import { computePercentileWindowLevel } from "./mpr/session/cbctSessionSidecar";
 import { type CbctVoxelVolume, sampleVoxelTrilinearHU } from "./cbctMprMath";
 
@@ -199,7 +200,7 @@ export function computeAutoExposureForPanoramicHu(
 		: (options.baseAirCutoffHU ?? -500);
 	const softVacHU = isUncalibratedGreyscale && minVal >= 0
 		? Math.round(minVal + fullRange * 0.02)
-		: Math.min(-950, airCutoffHU - 450);
+		: resolvePanoramicSoftVacHU(airCutoffHU);
 
 	// Exclude extreme metal spikes (+17k..+21k HU on Vatech/narrow-FOV CBCT) from the tissue histogram
 	// so metallic crowns cannot collapse the trabecular/dentin dynamic range.
@@ -350,7 +351,7 @@ export function probePanoramicHuField(
 		}
 		return sampleVoxelTrilinearHU(vx, vy, vz, volume);
 	};
-	const softVacHU = Math.min(-950, airCutoffHU - 450);
+	const softVacHU = resolvePanoramicSoftVacHU(airCutoffHU);
 
 	const slabCount = mode === "slice" ? 1 : 7;
 	const invTwoSigmaSq = 1.0 / (2.0 * 0.62 * 0.62);
@@ -431,7 +432,7 @@ export function probePanoramicHuField(
 					mode === "film_opg"
 						? 0.60 * beerHU + 0.25 * tissueAvg + 0.15 * gPeakHU
 						: 0.65 * beerHU + 0.35 * tissueAvg;
-				const hb = smoothstep(softVacHU + 100, airCutoffHU + 80, gPeakHU);
+				const hb = smoothstep(softVacHU + 100, Math.max(softVacHU + 110, airCutoffHU + 80), gPeakHU);
 				out[writeIdx++] = gPeakHU + (rawHybrid - gPeakHU) * hb;
 			}
 		}

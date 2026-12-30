@@ -4,7 +4,8 @@
  * Standards: DICOM Part 3, Misch CE, Buser, Mandate 8b (<= 300 lines).
  */
 
-import { huToLutIndex } from "./cbctLutMath";
+import { huToLutIndex, resolvePanoramicSoftVacHU } from "./cbctLutMath";
+export { resolvePanoramicSoftVacHU };
 import {
 	type CbctVoxelVolume,
 	get16BitLut,
@@ -208,15 +209,6 @@ function clampVal(v: number, lo: number, hi: number): number {
 function smoothstepVal(edge0: number, edge1: number, x: number): number {
 	const t = clampVal((x - edge0) / (edge1 - edge0), 0, 1);
 	return t * t * (3 - 2 * t);
-}
-
-/**
- * Computes the soft-vacuum floor HU matching the WebGL2 panoramic shader.
- * Prevents air-cutoff values around -1000 HU from dropping `softVacHU` to
- * -1450 HU and rendering -1000 HU vacuum as gray fog (~23/255).
- */
-export function resolvePanoramicSoftVacHU(airCutoffHU: number): number {
-	return airCutoffHU <= -950 && airCutoffHU >= -1050 ? -1000 : Math.min(-950, airCutoffHU - 450);
 }
 
 /**
@@ -800,7 +792,7 @@ export function reconstructPanoramicView(
 						? beerW * beerHU + tissueW * tissueAvg + peakW * gPeakHU
 						: 0.65 * beerHU + 0.35 * tissueAvg;
 					const hybridEdge0 = softVacHU + 100;
-					const hybridEdge1 = airCutoffVal + 80;
+					const hybridEdge1 = Math.max(hybridEdge0 + 10, airCutoffVal + 80);
 					const hybridBlend = smoothstepVal(hybridEdge0, hybridEdge1, gPeakHU);
 					finalHU = gPeakHU + (rawHybrid - gPeakHU) * hybridBlend;
 				}

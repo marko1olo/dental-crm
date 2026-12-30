@@ -55,6 +55,11 @@ export interface DecodedSliceResult {
 	data: Int16Array;
 	minHU: number;
 	maxHU: number;
+	clippedVoxelCount?: number | undefined;
+	clippedLowCount?: number | undefined;
+	clippedHighCount?: number | undefined;
+	preClipMinHU?: number | undefined;
+	preClipMaxHU?: number | undefined;
 }
 
 export interface WorkerRenderSliceOptions {

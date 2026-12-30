@@ -155,11 +155,14 @@ export async function buildVolumeFromDicomBuffers(
 	const width = ref.cols; const height = ref.rows; const depth = validSlices.length;
 	const sliceVoxelCount = width * height; const voxelData = new Int16Array(sliceVoxelCount * depth);
 	let minVoxelHU = Infinity; let maxVoxelHU = -Infinity;
+	let totalClippedVoxels = 0; let totalClippedLow = 0; let totalClippedHigh = 0;
+	let preClipMinHU = Infinity; let preClipMaxHU = -Infinity;
 	const flipX = ref.imageOrientationPatient?.[0] ? ref.imageOrientationPatient[0] < 0 : false;
 	// DICOM LPS: +Y is Posterior (spine), -Y is Anterior (incisors/nose).
 	// When IOP[4] > 0, rows already go Anterior -> Posterior (teeth at top, spine at bottom).
 	const flipY = ref.imageOrientationPatient?.[4] ? ref.imageOrientationPatient[4] < 0 : false;
-	const slope = ref.rescaleSlope || 1.0; const intercept = ref.rescaleIntercept || 0.0;
+	const slope = Number.isFinite(ref.rescaleSlope) && ref.rescaleSlope !== 0 ? ref.rescaleSlope : 1.0;
+	const intercept = Number.isFinite(ref.rescaleIntercept) ? ref.rescaleIntercept : 0.0;
 	const bitsStored = ref.bitsStored || 16;
 
 	if (
@@ -192,9 +195,27 @@ export async function buildVolumeFromDicomBuffers(
 			);
 		});
 
-	const finalizeDecodedSlice = (z: number, localMin: number, localMax: number) => {
+	const finalizeDecodedSlice = (
+		z: number,
+		localMin: number,
+		localMax: number,
+		stats?: {
+			clippedVoxelCount?: number | undefined;
+			clippedLowCount?: number | undefined;
+			clippedHighCount?: number | undefined;
+			preClipMinHU?: number | undefined;
+			preClipMaxHU?: number | undefined;
+		},
+	) => {
 		if (localMin < minVoxelHU) minVoxelHU = localMin;
 		if (localMax > maxVoxelHU) maxVoxelHU = localMax;
+		if (stats) {
+			totalClippedVoxels += stats.clippedVoxelCount ?? 0;
+			totalClippedLow += stats.clippedLowCount ?? 0;
+			totalClippedHigh += stats.clippedHighCount ?? 0;
+			if (stats.preClipMinHU !== undefined && stats.preClipMinHU < preClipMinHU) preClipMinHU = stats.preClipMinHU;
+			if (stats.preClipMaxHU !== undefined && stats.preClipMaxHU > preClipMaxHU) preClipMaxHU = stats.preClipMaxHU;
+		}
 		const baseIdx = z * sliceVoxelCount;
 		const sliceView = voxelData.subarray(baseIdx, baseIdx + sliceVoxelCount);
 		if (gpuTarget?.gl && gpuTarget.texture) {
@@ -223,8 +244,8 @@ export async function buildVolumeFromDicomBuffers(
 					bitsStored: sliceHeader.bitsStored || bitsStored,
 					isSigned: sliceHeader.pixelRepresentation === 1,
 					hasEmbeddedOverlay: Boolean(sliceHeader.hasEmbeddedOverlay),
-					rescaleSlope: sliceHeader.rescaleSlope || slope,
-					rescaleIntercept: sliceHeader.rescaleIntercept ?? intercept,
+					rescaleSlope: Number.isFinite(sliceHeader.rescaleSlope) && sliceHeader.rescaleSlope !== 0 ? sliceHeader.rescaleSlope : slope,
+					rescaleIntercept: Number.isFinite(sliceHeader.rescaleIntercept) ? sliceHeader.rescaleIntercept : intercept,
 					flipX,
 					flipY,
 				});
@@ -241,7 +262,7 @@ export async function buildVolumeFromDicomBuffers(
 			}
 			for (const res of decodedBatch) {
 				voxelData.set(res.data, res.sliceIndex * sliceVoxelCount);
-				finalizeDecodedSlice(res.sliceIndex, res.minHU, res.maxHU);
+				finalizeDecodedSlice(res.sliceIndex, res.minHU, res.maxHU, res);
 				decodedCount++;
 			}
 			const pct = 45 + Math.round((Math.min(endZ, depth) / depth) * 50);
@@ -262,10 +283,10 @@ export async function buildVolumeFromDicomBuffers(
 			const sliceHeader = entry.header;
 			const sliceBitsStored = sliceHeader.bitsStored || bitsStored;
 			const sliceIsSigned = sliceHeader.pixelRepresentation === 1;
-			const sliceSlope = sliceHeader.rescaleSlope || slope;
-			const sliceIntercept = sliceHeader.rescaleIntercept ?? intercept;
+			const sliceSlope = Number.isFinite(sliceHeader.rescaleSlope) && sliceHeader.rescaleSlope !== 0 ? sliceHeader.rescaleSlope : slope;
+			const sliceIntercept = Number.isFinite(sliceHeader.rescaleIntercept) ? sliceHeader.rescaleIntercept : intercept;
 			const sliceIsLinearInt = sliceSlope === 1.0 && Number.isInteger(sliceIntercept);
-			const { minHU: localMin, maxHU: localMax } = decodeSliceVoxels({
+			const sliceStats = decodeSliceVoxels({
 				rawSlice,
 				voxelData,
 				baseIdx,
@@ -283,7 +304,7 @@ export async function buildVolumeFromDicomBuffers(
 				flipY,
 			});
 			entry.buffer = null;
-			finalizeDecodedSlice(z, localMin, localMax);
+			finalizeDecodedSlice(z, sliceStats.minHU, sliceStats.maxHU, sliceStats);
 			const nowMs = typeof performance !== "undefined" ? performance.now() : Date.now();
 			if (nowMs - lastYieldMs >= 16 || z === depth - 1) {
 				const pct = 45 + Math.round(((z + 1) / depth) * 50);
@@ -310,6 +331,19 @@ export async function buildVolumeFromDicomBuffers(
 		{ width, height, depth },
 	);
 
+	if (totalClippedVoxels > 0) {
+		clientLogger.warn("[realDicomVoxelIngestion] Int16 voxel saturation detected", {
+			clippedVoxelCount: totalClippedVoxels,
+			clippedLowCount: totalClippedLow,
+			clippedHighCount: totalClippedHigh,
+			preClipMinHU: Number.isFinite(preClipMinHU) ? preClipMinHU : minVoxelHU,
+			preClipMaxHU: Number.isFinite(preClipMaxHU) ? preClipMaxHU : maxVoxelHU,
+			rescaleSlope: slope,
+			rescaleIntercept: intercept,
+			totalVoxels: sliceVoxelCount * depth,
+		});
+	}
+
 	onProgress?.(100, "КЛКТ исследование готово к 3D MPR просмотру");
 	const pw = width * ref.pixelSpacing.x; const ph = height * ref.pixelSpacing.y; const pd = depth * computedSpacingZ;
 	return {
@@ -318,6 +352,15 @@ export async function buildVolumeFromDicomBuffers(
 		originMm: { x: -pw * 0.5, y: -ph * 0.5, z: -pd * 0.5 },
 		physicalSizeMm: { x: pw, y: ph, z: pd },
 		data: voxelData, minHU: minVoxelHU, maxHU: maxVoxelHU,
+		clippedVoxelCount: totalClippedVoxels,
+		...(totalClippedVoxels > 0
+			? {
+					clippedLowCount: totalClippedLow,
+					clippedHighCount: totalClippedHigh,
+					preClipMinHU: Number.isFinite(preClipMinHU) ? preClipMinHU : minVoxelHU,
+					preClipMaxHU: Number.isFinite(preClipMaxHU) ? preClipMaxHU : maxVoxelHU,
+				}
+			: {}),
 		rescaleSlope: ref.rescaleSlope, rescaleIntercept: ref.rescaleIntercept,
 		bitsStored: ref.bitsStored > 0 && ref.bitsStored <= 32 ? ref.bitsStored : undefined,
 		bitsAllocated: ref.bitsAllocated > 0 && ref.bitsAllocated <= 32 ? ref.bitsAllocated : undefined,

@@ -115,7 +115,21 @@ export type CbctWorkerOutboundMessage =
 	| { type: "ALL_PLANES_RENDERED"; requestId: number; volumeId: string; slices: { axial: { metadata: MprSliceMetadata; pixelBuffer: ArrayBufferLike }; coronal: { metadata: MprSliceMetadata; pixelBuffer: ArrayBufferLike }; sagittal: { metadata: MprSliceMetadata; pixelBuffer: ArrayBufferLike } } }
 	| { type: "REQUEST_ABORTED"; requestId: number; plane?: MprPlane | undefined }
 	| { type: "CROSS_SECTION_SERIES_RENDERED"; requestId: number; volumeId: string; slices: CrossSectionSliceData[] }
-	| { type: "DICOM_SLICES_DECODED"; requestId: number; results: Array<{ sliceIndex: number; pixelBuffer: ArrayBufferLike; minHU: number; maxHU: number }> }
+	| {
+		type: "DICOM_SLICES_DECODED";
+		requestId: number;
+		results: Array<{
+			sliceIndex: number;
+			pixelBuffer: ArrayBufferLike;
+			minHU: number;
+			maxHU: number;
+			clippedVoxelCount?: number | undefined;
+			clippedLowCount?: number | undefined;
+			clippedHighCount?: number | undefined;
+			preClipMinHU?: number | undefined;
+			preClipMaxHU?: number | undefined;
+		}>;
+	}
 	| { type: "PROGRESSIVE_LOD_GENERATED"; requestId: number; volume: CbctVoxelVolume }
 	| { type: "VOLUME_DISPOSED"; volumeId: string }
 	| { type: "ERROR"; requestId?: number | undefined; volumeId?: string | undefined; error: string };

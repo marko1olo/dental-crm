@@ -51,9 +51,16 @@ export function applyHuCalibration(
 ): number {
 	if (!calibration) return raw;
 	if (calibration.affineGain !== undefined && calibration.affineGain !== 1) {
-		return raw * calibration.affineGain + (calibration.affineOffsetHu ?? 0);
+		if (
+			Number.isFinite(calibration.affineGain) &&
+			calibration.affineGain > 0 &&
+			Number.isFinite(calibration.affineOffsetHu ?? 0)
+		) {
+			return raw * calibration.affineGain + (calibration.affineOffsetHu ?? 0);
+		}
+		return Number.isFinite(calibration.shiftOffsetHu) ? raw + calibration.shiftOffsetHu : raw;
 	}
-	return raw + calibration.shiftOffsetHu;
+	return Number.isFinite(calibration.shiftOffsetHu) ? raw + calibration.shiftOffsetHu : raw;
 }
 
 export const cbctOcclusalPlaneTiltSchema = z.object({
@@ -350,7 +357,7 @@ export function calibrateCbctVolumeHistogram(
 
 	// 2. Soft-tissue mode: strongest prominent peak distinctly above air (separated >= max(300, 9% span))
 	// and below the sparse high-density enamel/metal tail (<= p95).
-	const minSoftSep = Math.max(300, histSpan * 0.09);
+	const minSoftSep = Math.max(220, histSpan * 0.09);
 	let softPeakObj: { bin: number; hu: number; count: number } | undefined;
 	for (const p of interiorPeaks) {
 		if (p.hu < airPeakRaw + minSoftSep) continue;
@@ -430,27 +437,32 @@ export function calibrateCbctVolumeHistogram(
 		!hasCanonicalFloor &&
 		hasCompressionAirAnchor &&
 		hasCompressionBoneRatio &&
-		airToSoftSpan >= 280 &&
+		airToSoftSpan >= 220 &&
 		airToSoftSpan < 560 &&
 		p995 - airPeakRaw < 1850;
 
 	if (isStretchedGain || isCompressedGain) {
-		const rawGain = 1040 / airToSoftSpan;
-		const affineGain = isStretchedGain ? clamp(rawGain, 0.15, 0.85) : clamp(rawGain, 1.15, 3.5);
-		const affineOffsetHu = -1000 - airPeakRaw * affineGain;
-		return {
-			airPeakHu: -1000,
-			softTissuePeakHu: 40,
-			cancellousBoneThresholdHu: 300,
-			corticalBoneThresholdHu: 650,
-			enamelThresholdHu: 1650,
-			metalArtifactThresholdHu: 2800,
-			isShiftedRawScale: false,
-			shiftOffsetHu: 0,
-			affineGain: Number(affineGain.toFixed(5)),
-			affineOffsetHu: Number(affineOffsetHu.toFixed(2)),
-			confidence: 0.9,
-		};
+		const rawGain =
+			Number.isFinite(airToSoftSpan) && airToSoftSpan > 0 ? 1040 / airToSoftSpan : Number.NaN;
+		if (Number.isFinite(rawGain) && rawGain > 0) {
+			const affineGain = isStretchedGain ? clamp(rawGain, 0.02, 0.85) : clamp(rawGain, 1.15, 5.0);
+			const affineOffsetHu = -1000 - airPeakRaw * affineGain;
+			if (Number.isFinite(affineGain) && Number.isFinite(affineOffsetHu)) {
+				return {
+					airPeakHu: -1000,
+					softTissuePeakHu: 40,
+					cancellousBoneThresholdHu: 300,
+					corticalBoneThresholdHu: 650,
+					enamelThresholdHu: 1650,
+					metalArtifactThresholdHu: 2800,
+					isShiftedRawScale: false,
+					shiftOffsetHu: 0,
+					affineGain: Number(affineGain.toFixed(5)),
+					affineOffsetHu: Number(affineOffsetHu.toFixed(2)),
+					confidence: 0.9,
+				};
+			}
+		}
 	}
 
 	// High-floor unsigned volume without a physiological air->soft (~720..1480 HU) separation

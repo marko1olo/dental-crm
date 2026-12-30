@@ -613,11 +613,21 @@ export interface DecodeSliceVoxelsParams {
   flipY: boolean;
 }
 
+export interface DecodeSliceVoxelsResult {
+  minHU: number;
+  maxHU: number;
+  clippedVoxelCount: number;
+  clippedLowCount: number;
+  clippedHighCount: number;
+  preClipMinHU: number;
+  preClipMaxHU: number;
+}
+
 /**
  * High-performance slice voxel decoding with Hounsfield Unit calibration,
- * optional coordinate flip, and min/max calculation.
+ * optional coordinate flip, min/max calculation, and Int16 saturation telemetry.
  */
-export function decodeSliceVoxels(params: DecodeSliceVoxelsParams): { minHU: number; maxHU: number } {
+export function decodeSliceVoxels(params: DecodeSliceVoxelsParams): DecodeSliceVoxelsResult {
   const {
     rawSlice,
     voxelData,
@@ -636,18 +646,56 @@ export function decodeSliceVoxels(params: DecodeSliceVoxelsParams): { minHU: num
     flipY,
   } = params;
 
+  const safeSlope = Number.isFinite(slope) ? slope : 1.0;
+  const safeIntercept = Number.isFinite(intercept) ? intercept : 0.0;
   const maskParams = resolveEffectiveBitsMask(bitsStored, isSigned, hasEmbeddedOverlay === true);
   const { shouldMask, mask, signBit, signExt } = maskParams;
 
   let localMin = 32767;
   let localMax = -32768;
+  let clippedLowCount = 0;
+  let clippedHighCount = 0;
+  let preClipMin = Infinity;
+  let preClipMax = -Infinity;
+
+  const recordFloatHu = (rawHu: number): number => {
+    if (!Number.isFinite(rawHu)) {
+      if (rawHu === Infinity) {
+        clippedHighCount++;
+        return 32767;
+      }
+      clippedLowCount++;
+      return -32768;
+    }
+    const hu = Math.round(rawHu);
+    if (hu < preClipMin) preClipMin = hu;
+    if (hu > preClipMax) preClipMax = hu;
+    if (hu < -32768) {
+      clippedLowCount++;
+      return -32768;
+    }
+    if (hu > 32767) {
+      clippedHighCount++;
+      return 32767;
+    }
+    return hu;
+  };
 
   if (!flipX && !flipY) {
     if (!shouldMask) {
       if (isLinearInteger) {
         for (let i = 0; i < sliceVoxelCount; i++) {
           const val = ((rawSlice[i] ?? 0) + intIntercept) | 0;
-          const hu = val < -32768 ? -32768 : val > 32767 ? 32767 : val;
+          if (val < preClipMin) preClipMin = val;
+          if (val > preClipMax) preClipMax = val;
+          let hu = val;
+          if (val < -32768) {
+            clippedLowCount++;
+            hu = -32768;
+          } else if (val > 32767) {
+            clippedHighCount++;
+            hu = 32767;
+          }
           voxelData[baseIdx + i] = hu;
           if (hu < localMin) localMin = hu;
           if (hu > localMax) localMax = hu;
@@ -656,8 +704,7 @@ export function decodeSliceVoxels(params: DecodeSliceVoxelsParams): { minHU: num
         for (let i = 0; i < sliceVoxelCount; i++) {
           let val = rawSlice[i] ?? 0;
           if (isSigned) val = (val << 16) >> 16;
-          const hu = Math.round(val * slope + intercept);
-          const clamped = hu < -32768 ? -32768 : hu > 32767 ? 32767 : hu;
+          const clamped = recordFloatHu(val * safeSlope + safeIntercept);
           voxelData[baseIdx + i] = clamped;
           if (clamped < localMin) localMin = clamped;
           if (clamped > localMax) localMax = clamped;
@@ -669,7 +716,16 @@ export function decodeSliceVoxels(params: DecodeSliceVoxelsParams): { minHU: num
           let val = (rawSlice[i] ?? 0) & mask;
           if (isSigned && (val & signBit) !== 0) val -= signExt;
           const hu = (val + intIntercept) | 0;
-          const clamped = hu < -32768 ? -32768 : hu > 32767 ? 32767 : hu;
+          if (hu < preClipMin) preClipMin = hu;
+          if (hu > preClipMax) preClipMax = hu;
+          let clamped = hu;
+          if (hu < -32768) {
+            clippedLowCount++;
+            clamped = -32768;
+          } else if (hu > 32767) {
+            clippedHighCount++;
+            clamped = 32767;
+          }
           voxelData[baseIdx + i] = clamped;
           if (clamped < localMin) localMin = clamped;
           if (clamped > localMax) localMax = clamped;
@@ -678,8 +734,7 @@ export function decodeSliceVoxels(params: DecodeSliceVoxelsParams): { minHU: num
         for (let i = 0; i < sliceVoxelCount; i++) {
           let val = (rawSlice[i] ?? 0) & mask;
           if (isSigned && (val & signBit) !== 0) val -= signExt;
-          const hu = Math.round(val * slope + intercept);
-          const clamped = hu < -32768 ? -32768 : hu > 32767 ? 32767 : hu;
+          const clamped = recordFloatHu(val * safeSlope + safeIntercept);
           voxelData[baseIdx + i] = clamped;
           if (clamped < localMin) localMin = clamped;
           if (clamped > localMax) localMax = clamped;
@@ -695,8 +750,9 @@ export function decodeSliceVoxels(params: DecodeSliceVoxelsParams): { minHU: num
         const srcX = flipX ? width - 1 - x : x;
         const raw = rawSlice[srcRowOffset + srcX] ?? 0;
         const val = decodeStoredSampleValue(raw, maskParams, isSigned);
-        const hu = isLinearInteger ? ((val + intIntercept) | 0) : Math.round(val * slope + intercept);
-        const clamped = hu < -32768 ? -32768 : hu > 32767 ? 32767 : hu;
+        const clamped = isLinearInteger
+          ? recordFloatHu((val + intIntercept) | 0)
+          : recordFloatHu(val * safeSlope + safeIntercept);
         voxelData[rowOffset + x] = clamped;
         if (clamped < localMin) localMin = clamped;
         if (clamped > localMax) localMax = clamped;
@@ -704,5 +760,13 @@ export function decodeSliceVoxels(params: DecodeSliceVoxelsParams): { minHU: num
     }
   }
 
-  return { minHU: localMin, maxHU: localMax };
+  return {
+    minHU: localMin,
+    maxHU: localMax,
+    clippedVoxelCount: clippedLowCount + clippedHighCount,
+    clippedLowCount,
+    clippedHighCount,
+    preClipMinHU: Number.isFinite(preClipMin) ? preClipMin : localMin,
+    preClipMaxHU: Number.isFinite(preClipMax) ? preClipMax : localMax,
+  };
 }

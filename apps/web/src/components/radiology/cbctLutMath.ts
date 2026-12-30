@@ -439,6 +439,15 @@ export function clearLutCache(): void {
 }
 
 /**
+ * Computes the soft-vacuum floor HU matching the WebGL2 panoramic shader.
+ * Prevents air-cutoff values around -1000 HU from dropping `softVacHU` to
+ * -1450 HU and rendering -1000 HU vacuum as gray fog (~23/255).
+ */
+export function resolvePanoramicSoftVacHU(airCutoffHU: number): number {
+	return airCutoffHU <= -950 && airCutoffHU >= -1050 ? -1000 : Math.min(-950, airCutoffHU - 450);
+}
+
+/**
  * Converts a Hounsfield Unit (HU) or raw 16-bit value into a clamped 16-bit LUT index `[0..65535]`.
  * Prevents `& 0xffff` modulo wraparound (e.g. `32768 -> 0`, `33000 -> 232` black holes on metal/enamel).
  */

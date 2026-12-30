@@ -10,6 +10,7 @@ export {
 	sampleCentripetalCatmullRomArch,
 } from "./archSpline/cbctArchCatmullRomSpline";
 
+import { CANONICAL_CBCT_SETTINGS } from "./cbctLutMath";
 import type { CbctVoxelVolume } from "./cbctMprMath";
 import type { Point2D } from "./cbctCaliperNerveMath";
 import { autoDetectDentalArch } from "./cbctAutoArchEngine";
@@ -297,7 +298,7 @@ function buildCompatibilityHuReport(
 export function detectAutoArchSplineV2(
 	volume: CbctVoxelVolume,
 	jawType: "mandible" | "maxilla" = "mandible",
-	focalTroughThicknessMm = 12.0,
+	focalTroughThicknessMm = CANONICAL_CBCT_SETTINGS.panoThicknessMm,
 	extendRetromolarMm = 0,
 ): AutoArchSplineV2Result {
 	const archCurve = autoDetectDentalArch(volume, jawType, focalTroughThicknessMm, extendRetromolarMm);

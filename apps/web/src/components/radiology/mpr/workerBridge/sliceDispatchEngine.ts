@@ -584,6 +584,11 @@ export class SliceDispatchEngine {
 							data: new Int16Array(r.pixelBuffer as ArrayBuffer),
 							minHU: r.minHU,
 							maxHU: r.maxHU,
+							...(r.clippedVoxelCount !== undefined ? { clippedVoxelCount: r.clippedVoxelCount } : {}),
+							...(r.clippedLowCount !== undefined ? { clippedLowCount: r.clippedLowCount } : {}),
+							...(r.clippedHighCount !== undefined ? { clippedHighCount: r.clippedHighCount } : {}),
+							...(r.preClipMinHU !== undefined ? { preClipMinHU: r.preClipMinHU } : {}),
+							...(r.preClipMaxHU !== undefined ? { preClipMaxHU: r.preClipMaxHU } : {}),
 						})),
 					);
 				}

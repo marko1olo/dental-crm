@@ -1,3 +1,4 @@
+import { CANONICAL_CBCT_SETTINGS } from "../cbctLutMath";
 import type { Point2D } from "../cbctCaliperNerveMath";
 import type { CbctVoxelVolume } from "../cbctMprMath";
 import type {
@@ -140,7 +141,7 @@ export function projectPointOntoArchSpline(
 export function buildDentalArchCurve(
 	anchors: readonly DentalArchAnchor[],
 	jawType: "mandible" | "maxilla" = "mandible",
-	focalTroughThicknessMm = 12.0,
+	focalTroughThicknessMm = CANONICAL_CBCT_SETTINGS.panoThicknessMm,
 	planeZMm?: number,
 	extendRetromolarMm = 0,
 	extraControlPoints?: { readonly rightExt?: readonly Point2D[]; readonly leftExt?: readonly Point2D[] },
@@ -205,7 +206,7 @@ export function buildDentalArchCurve(
 export function createDentalArchCurve(
 	jawTypeOrAnchors: "mandible" | "maxilla" | readonly DentalArchAnchor[] = "mandible",
 	jawType: "mandible" | "maxilla" = "mandible",
-	focalTroughThicknessMm = 12.0,
+	focalTroughThicknessMm = CANONICAL_CBCT_SETTINGS.panoThicknessMm,
 	planeZMm?: number,
 ): DentalArchCurve {
 	if (typeof jawTypeOrAnchors === "string") {
@@ -218,7 +219,7 @@ export function createDentalArchCurve(
 /** Creates an honest cleared arch curve with zero stale measurements or cached calibration. */
 export function createEmptyDentalArchCurve(
 	jawType: "mandible" | "maxilla" = "mandible",
-	focalTroughThicknessMm = 12.0,
+	focalTroughThicknessMm = CANONICAL_CBCT_SETTINGS.panoThicknessMm,
 ): DentalArchCurve {
 	return {
 		id: `arch-empty-${jawType}-${Date.now()}`,
@@ -226,7 +227,7 @@ export function createEmptyDentalArchCurve(
 		anchors: [],
 		splinePointsMm: [],
 		totalArcLengthMm: 0,
-		focalTroughThicknessMm: Number.isFinite(focalTroughThicknessMm) && focalTroughThicknessMm > 0 ? focalTroughThicknessMm : 12.0,
+		focalTroughThicknessMm: Number.isFinite(focalTroughThicknessMm) && focalTroughThicknessMm > 0 ? focalTroughThicknessMm : CANONICAL_CBCT_SETTINGS.panoThicknessMm,
 		isManual: true,
 	};
 }
@@ -254,7 +255,7 @@ export function buildManualDentalArchCurveFromPoints(
 		Number.isFinite(options.focalTroughThicknessMm) &&
 		options.focalTroughThicknessMm > 0
 			? options.focalTroughThicknessMm
-			: 12.0;
+			: CANONICAL_CBCT_SETTINGS.panoThicknessMm;
 	if (deduped.length === 0) {
 		return createEmptyDentalArchCurve(jawType, thickness);
 	}

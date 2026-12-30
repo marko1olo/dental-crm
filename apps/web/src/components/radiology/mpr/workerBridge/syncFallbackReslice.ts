@@ -20,6 +20,7 @@ import {
 	type CrossSectionSliceData,
 } from "../../cbctCrossSectionResliceMath";
 import {
+	decodeSliceVoxels,
 	decodeStoredSampleValue,
 	resolveEffectiveBitsMask,
 } from "../../dicomSliceHeaderParser";
@@ -148,8 +149,6 @@ export function syncDecodeDicomSlices(
 		const intercept = Number.isFinite(rescaleIntercept) ? rescaleIntercept : 0.0;
 		const isLinearInteger = slope === 1.0 && Math.floor(intercept) === intercept;
 		const intIntercept = intercept | 0;
-		const maskParams = resolveEffectiveBitsMask(bitsStored, isSigned, hasEmbeddedOverlay === true);
-		const { shouldMask, mask, signBit, signExt } = maskParams;
 
 		let rawSlice: Int16Array | Uint16Array;
 		if (
@@ -171,68 +170,34 @@ export function syncDecodeDicomSlices(
 		}
 
 		const sliceData = new Int16Array(sliceVoxelCount);
-		let localMin = 32767;
-		let localMax = -32768;
-
-		if (!flipX && !flipY) {
-			if (!shouldMask) {
-				if (isLinearInteger) {
-					for (let i = 0; i < sliceVoxelCount; i++) {
-						const val = ((rawSlice[i] ?? 0) + intIntercept) | 0;
-						const hu = val < -32768 ? -32768 : val > 32767 ? 32767 : val;
-						sliceData[i] = hu;
-						if (hu < localMin) localMin = hu;
-						if (hu > localMax) localMax = hu;
-					}
-				} else {
-					for (let i = 0; i < sliceVoxelCount; i++) {
-						let val = rawSlice[i] ?? 0;
-						if (isSigned) val = (val << 16) >> 16;
-						const hu = Math.round(val * slope + intercept);
-						const clamped = hu < -32768 ? -32768 : hu > 32767 ? 32767 : hu;
-						sliceData[i] = clamped;
-						if (clamped < localMin) localMin = clamped;
-						if (clamped > localMax) localMax = clamped;
-					}
-				}
-			} else {
-				for (let i = 0; i < sliceVoxelCount; i++) {
-					let val = (rawSlice[i] ?? 0) & mask;
-					if (isSigned && (val & signBit) !== 0) val -= signExt;
-					const hu = isLinearInteger
-						? ((val + intIntercept) | 0)
-						: Math.round(val * slope + intercept);
-					const clamped = hu < -32768 ? -32768 : hu > 32767 ? 32767 : hu;
-					sliceData[i] = clamped;
-					if (clamped < localMin) localMin = clamped;
-					if (clamped > localMax) localMax = clamped;
-				}
-			}
-		} else {
-			for (let y = 0; y < height; y++) {
-				const srcY = flipY ? height - 1 - y : y;
-				const rowOffset = y * width;
-				const srcRowOffset = srcY * width;
-				for (let x = 0; x < width; x++) {
-					const srcX = flipX ? width - 1 - x : x;
-					const raw = rawSlice[srcRowOffset + srcX] ?? 0;
-					const val = decodeStoredSampleValue(raw, maskParams, isSigned);
-					const hu = isLinearInteger
-						? ((val + intIntercept) | 0)
-						: Math.round(val * slope + intercept);
-					const clamped = hu < -32768 ? -32768 : hu > 32767 ? 32767 : hu;
-					sliceData[rowOffset + x] = clamped;
-					if (clamped < localMin) localMin = clamped;
-					if (clamped > localMax) localMax = clamped;
-				}
-			}
-		}
+		const stats = decodeSliceVoxels({
+			rawSlice,
+			voxelData: sliceData,
+			baseIdx: 0,
+			sliceVoxelCount,
+			width,
+			height,
+			bitsStored,
+			isSigned,
+			isLinearInteger,
+			intIntercept,
+			slope,
+			intercept,
+			hasEmbeddedOverlay: hasEmbeddedOverlay === true,
+			flipX: Boolean(flipX),
+			flipY: Boolean(flipY),
+		});
 
 		results.push({
 			sliceIndex,
 			data: sliceData,
-			minHU: localMin === 32767 ? 0 : localMin,
-			maxHU: localMax === -32768 ? 0 : localMax,
+			minHU: sliceVoxelCount === 0 ? 0 : stats.minHU,
+			maxHU: sliceVoxelCount === 0 ? 0 : stats.maxHU,
+			clippedVoxelCount: stats.clippedVoxelCount,
+			clippedLowCount: stats.clippedLowCount,
+			clippedHighCount: stats.clippedHighCount,
+			preClipMinHU: sliceVoxelCount === 0 ? 0 : stats.preClipMinHU,
+			preClipMaxHU: sliceVoxelCount === 0 ? 0 : stats.preClipMaxHU,
 		});
 	}
 
