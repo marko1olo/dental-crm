@@ -277,10 +277,10 @@ export const SurgeryProtocolSection: React.FC<SurgeryProtocolSectionProps> = ({
 				</div>
 			) : null}
 
-			<div className="flex flex-col sm:flex-row sm:items-center justify-between p-2.5 rounded-xl bg-[var(--primary-soft,rgba(var(--primary-rgb),0.08))] border border-[var(--primary-soft,rgba(var(--primary-rgb),0.25))] gap-2">
+			<div className="flex flex-col sm:flex-row sm:items-center justify-between p-2.5 rounded-xl bg-[var(--teal-soft)] border border-[var(--teal-border)] gap-2">
 				<div className="text-xs min-w-0">
 					<div className="font-bold text-[var(--ink)] flex items-center gap-1.5">
-						<ShieldCheck className="w-4 h-4 text-[var(--primary)] shrink-0" />
+						<ShieldCheck className="w-4 h-4 text-[var(--primary-text)] shrink-0" />
 						<span>Экспресс-протокол: {scenarioConfig.titleRu}</span>
 					</div>
 					<div className="hidden sm:block text-xs text-[var(--ink-muted)] leading-tight mt-0.5">
@@ -303,7 +303,7 @@ export const SurgeryProtocolSection: React.FC<SurgeryProtocolSectionProps> = ({
 						variant="secondary"
 						size="md"
 						onClick={onApplyPhysiologicalNorm}
-						leftIcon={<Check className="w-4 h-4 text-[var(--primary)] shrink-0" />}
+						leftIcon={<Check className="w-4 h-4 text-[var(--primary-text)] shrink-0" />}
 						className="border-[var(--line-strong,var(--line))] text-xs font-semibold shrink-0"
 						data-testid="btn-standard-implant-protocol"
 						id="btn-apply-physio-norm"
@@ -370,7 +370,7 @@ export const SurgeryProtocolSection: React.FC<SurgeryProtocolSectionProps> = ({
 					</div>
 					<div className="p-2.5 rounded-xl bg-[var(--paper)] border border-[var(--line)] flex flex-col justify-between gap-1">
 						<span className="text-xs font-medium text-[var(--ink-muted)]">4. Имплантат</span>
-						<span className="font-semibold text-[var(--primary)] dark:text-[#5eead4] truncate">
+						<span className="font-semibold text-[var(--primary-text)] truncate">
 							{selectedBrand
 								? `${selectedBrand}${diameterMm > 0 && lengthMm > 0 ? ` Ø${diameterMm}×${lengthMm}` : ""}`
 								: "Система не выбрана"}
@@ -386,7 +386,7 @@ export const SurgeryProtocolSection: React.FC<SurgeryProtocolSectionProps> = ({
 								? `${torqueNcm > 0 ? `${torqueNcm} Н·см` : "—"} · ISQ ${isqValue > 0 ? isqValue : "—"}`
 								: "Не заданы"}
 						</span>
-						<span className="text-xs text-[var(--primary)] dark:text-[#5eead4]">
+						<span className="text-xs text-[var(--primary-text)]">
 							{isqValue === 0 ? "Укажите параметры ниже" : isqValue >= 70 ? "хорошая стабильность" : isqValue >= 60 ? "допустимая зона" : "низкая стабильность"}
 						</span>
 					</div>
@@ -404,11 +404,11 @@ export const SurgeryProtocolSection: React.FC<SurgeryProtocolSectionProps> = ({
 				<div className="text-xs font-bold text-[var(--ink)] flex items-center justify-between gap-2 flex-wrap">
 					<span>Зуб по формуле FDI:</span>
 					{selectedTeeth.length > 1 ? (
-						<span className="text-xs font-semibold text-[var(--primary)]">
+						<span className="text-xs font-semibold text-[var(--primary-text)]">
 							{`Выбрано: ${selectedTeeth.join(", ")}`}
 						</span>
 					) : selectedTeeth.some((t) => t >= 51 && t <= 85) ? (
-						<span className="text-xs font-semibold text-[var(--primary)]">
+						<span className="text-xs font-semibold text-[var(--primary-text)]">
 							{`Молочный зуб: #${selectedTeeth.filter((t) => t >= 51 && t <= 85).join(", #")}`}
 						</span>
 					) : null}
@@ -441,7 +441,7 @@ export const SurgeryProtocolSection: React.FC<SurgeryProtocolSectionProps> = ({
 								onClick={() => onSelectTooth(t)}
 								className={`min-h-[44px] min-w-[44px] px-2 text-xs font-mono font-bold rounded-xl ${
 									isSelected
-										? "bg-[var(--primary-soft,rgba(var(--primary-rgb),0.12))] text-[var(--primary)] border-[var(--primary)] font-semibold"
+										? "bg-[var(--teal-soft)] text-[var(--primary-text)] border-[var(--primary)] font-semibold"
 										: ""
 								}`}
 								data-testid={`tooth-fdi-${t}`}

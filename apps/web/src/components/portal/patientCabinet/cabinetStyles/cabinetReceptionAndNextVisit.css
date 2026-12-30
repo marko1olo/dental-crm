@@ -92,7 +92,7 @@
 .pc-btn-link {
 	background: none;
 	border: none;
-	color: var(--pc-primary);
+	color: var(--pc-accent-text);
 	font-size: 0.8125rem;
 	font-weight: 600;
 	cursor: pointer;
@@ -124,7 +124,7 @@
 .pc-next-visit-time {
 	font-size: 1.25rem;
 	font-weight: 800;
-	color: var(--pc-primary);
+	color: var(--pc-accent-text);
 	letter-spacing: 0.02em;
 	line-height: 1.2;
 }

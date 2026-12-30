@@ -107,8 +107,8 @@
 .pc-filter-chip.active,
 .pc-filter-chip:hover {
 	background: var(--pc-primary-soft, rgba(13, 148, 136, 0.1));
-	color: var(--pc-primary, #0d9488);
-	border-color: var(--pc-primary, #0d9488);
+	color: var(--pc-accent-text);
+	border-color: var(--pc-primary);
 }
 
 .pc-view-mode-btn {

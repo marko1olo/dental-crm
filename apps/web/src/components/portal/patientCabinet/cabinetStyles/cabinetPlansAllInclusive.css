@@ -10,7 +10,7 @@
 }
 
 .pc-ai-icon {
-	color: var(--pc-primary);
+	color: var(--pc-accent-text);
 	flex-shrink: 0;
 	margin-top: 2px;
 }
@@ -52,7 +52,7 @@
 
 .pc-tier-current-badge {
 	font-size: 0.8125rem;
-	color: var(--pc-primary);
+	color: var(--pc-accent-text);
 	background: var(--pc-primary-light);
 	padding: 4px 10px;
 	border-radius: 20px;

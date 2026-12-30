@@ -106,11 +106,11 @@ export const SurgeryImplantParametersSection: React.FC<SurgeryImplantParametersS
 		<div className="flex flex-col gap-1.5 p-2 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)]">
 			<div className="text-xs font-bold text-[var(--ink)] flex items-center justify-between gap-2 flex-wrap">
 				<div className="flex items-center gap-1.5">
-					<Wrench size={14} className="text-[var(--primary)]" />
+					<Wrench size={14} className="text-[var(--primary-text)]" />
 					<span>Имплантационная система и параметры изделия:</span>
 				</div>
 				{selectedTeeth && selectedTeeth.length > 1 && (
-					<span className="text-[11px] font-medium text-[var(--primary)]">
+					<span className="text-[11px] font-medium text-[var(--primary-text)]">
 						Настройка зуба #{activeToothFdi ?? selectedTeeth[0]}
 					</span>
 				)}
@@ -129,7 +129,7 @@ export const SurgeryImplantParametersSection: React.FC<SurgeryImplantParametersS
 								onClick={() => onSelectActiveTooth(t)}
 								className={`px-2.5 text-xs gap-1.5 ${
 									isActive
-										? "bg-[var(--primary-soft)] text-[var(--primary)] border-[var(--primary)] font-semibold ring-1 ring-[var(--primary)]/25"
+										? "bg-[var(--primary-soft)] text-[var(--primary-text)] border-[var(--primary)] font-semibold ring-1 ring-[var(--primary)]/25"
 										: ""
 								}`}
 								data-testid={`implant-tooth-tab-${t}`}
@@ -185,7 +185,7 @@ export const SurgeryImplantParametersSection: React.FC<SurgeryImplantParametersS
 								onClick={() => onSelectDiameter(d)}
 								className={`flex-1 !px-1.5 min-w-[44px] [&>span]:overflow-visible text-xs font-bold rounded-xl ${
 									diameterMm === d
-										? "bg-[var(--primary-soft)] text-[var(--primary)] border-[var(--primary)] font-semibold"
+										? "bg-[var(--primary-soft)] text-[var(--primary-text)] border-[var(--primary)] font-semibold"
 										: ""
 								}`}
 								data-testid={`diameter-${d}`}
@@ -206,7 +206,7 @@ export const SurgeryImplantParametersSection: React.FC<SurgeryImplantParametersS
 								onClick={() => onSelectLength(l)}
 								className={`flex-1 !px-1.5 min-w-[40px] [&>span]:overflow-visible text-xs font-bold rounded-xl ${
 									lengthMm === l
-										? "bg-[var(--primary-soft)] text-[var(--primary)] border-[var(--primary)] font-semibold"
+										? "bg-[var(--primary-soft)] text-[var(--primary-text)] border-[var(--primary)] font-semibold"
 										: ""
 								}`}
 								data-testid={`length-${l}`}
@@ -227,7 +227,7 @@ export const SurgeryImplantParametersSection: React.FC<SurgeryImplantParametersS
 								onClick={() => onSelectTorque(t)}
 								className={`flex-1 !px-1.5 min-w-[44px] text-xs font-bold rounded-xl [&>span]:overflow-visible ${
 									torqueNcm === t
-										? "bg-[var(--primary-soft)] text-[var(--primary)] border-[var(--primary)] font-semibold"
+										? "bg-[var(--primary-soft)] text-[var(--primary-text)] border-[var(--primary)] font-semibold"
 										: ""
 								}`}
 								data-testid={`torque-${t}`}
@@ -240,7 +240,7 @@ export const SurgeryImplantParametersSection: React.FC<SurgeryImplantParametersS
 				<div className="flex flex-col gap-1">
 					<div className="flex items-center justify-between text-[11px] font-semibold text-[var(--muted)]">
 						<span>Стабильность ISQ:</span>
-						<span className="text-[var(--primary)] font-bold">{isqValue > 0 ? isqValue : "—"}</span>
+						<span className="text-[var(--primary-text)] font-bold">{isqValue > 0 ? isqValue : "—"}</span>
 					</div>
 					<div className="flex items-center gap-1">
 						{[60, 68, 74, 78].map((val) => (
@@ -251,7 +251,7 @@ export const SurgeryImplantParametersSection: React.FC<SurgeryImplantParametersS
 								onClick={() => onSelectIsq?.(val)}
 								className={`flex-1 !px-1.5 min-w-[36px] text-xs font-bold rounded-xl [&>span]:overflow-visible ${
 									isqValue === val
-										? "bg-[var(--primary-soft)] text-[var(--primary)] border-[var(--primary)] font-semibold"
+										? "bg-[var(--primary-soft)] text-[var(--primary-text)] border-[var(--primary)] font-semibold"
 										: ""
 								}`}
 								data-testid={`isq-preset-${val}`}
@@ -317,7 +317,7 @@ export const SurgeryImplantParametersSection: React.FC<SurgeryImplantParametersS
 			<div className="flex flex-col gap-1.5 pt-1.5 border-t border-[var(--line)]" data-testid="guided-surgery-controls">
 				<div className="flex items-center justify-between">
 					<div className="text-xs font-bold text-[var(--ink)] flex items-center gap-1.5">
-						<Compass size={14} className="text-[var(--primary)]" />
+						<Compass size={14} className="text-[var(--primary-text)]" />
 						<span>Навигационная хирургия (хирургический шаблон):</span>
 					</div>
 					<DenteCheckbox
@@ -340,7 +340,7 @@ export const SurgeryImplantParametersSection: React.FC<SurgeryImplantParametersS
 										onClick={() => onSelectGuidedSleeveDiameter?.(s)}
 										className={`flex-1 !px-1.5 min-w-[44px] [&>span]:overflow-visible text-xs font-bold rounded-xl ${
 											guidedSleeveDiameterMm === s
-												? "bg-[var(--primary-soft)] text-[var(--primary)] border-[var(--primary)] font-semibold"
+												? "bg-[var(--primary-soft)] text-[var(--primary-text)] border-[var(--primary)] font-semibold"
 												: ""
 										}`}
 										data-testid={`sleeve-diameter-${s}`}
@@ -361,7 +361,7 @@ export const SurgeryImplantParametersSection: React.FC<SurgeryImplantParametersS
 										onClick={() => onSelectGuidedSleeveOffset?.(o)}
 										className={`flex-1 px-1 text-xs font-bold rounded-xl ${
 											guidedSleeveOffsetMm === o
-												? "bg-[var(--primary-soft)] text-[var(--primary)] border-[var(--primary)] font-semibold"
+												? "bg-[var(--primary-soft)] text-[var(--primary-text)] border-[var(--primary)] font-semibold"
 												: ""
 										}`}
 										data-testid={`sleeve-offset-${o}`}

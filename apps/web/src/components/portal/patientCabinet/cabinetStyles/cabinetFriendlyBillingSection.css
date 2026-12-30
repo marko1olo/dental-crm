@@ -30,7 +30,7 @@
 .pc-friendly-group-sum {
 	font-size: 1.125rem;
 	font-weight: 900;
-	color: var(--pc-primary);
+	color: var(--pc-accent-text);
 	font-family: inherit;
 }
 

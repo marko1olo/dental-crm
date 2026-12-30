@@ -146,7 +146,7 @@
 	color: var(--pc-text-muted);
 }
 
-.pc-icon-primary { color: var(--pc-primary); flex-shrink: 0; }
+.pc-icon-primary { color: var(--pc-accent-text); flex-shrink: 0; }
 .pc-icon-warning { color: var(--pc-warning-fg); flex-shrink: 0; }
 .pc-icon-danger { color: var(--pc-danger-fg); flex-shrink: 0; }
 

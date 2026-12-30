@@ -30,7 +30,7 @@
 
 .pc-header-avatar {
 	width: 40px; height: 40px; border-radius: 50%;
-	background: var(--pc-primary-soft, rgba(13, 148, 136, 0.12)); color: var(--pc-primary, #0d9488);
+	background: var(--pc-primary-soft, rgba(13, 148, 136, 0.12)); color: var(--pc-accent-text);
 	display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 1rem; flex-shrink: 0;
 }
 

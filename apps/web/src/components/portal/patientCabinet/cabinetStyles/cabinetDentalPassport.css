@@ -26,7 +26,7 @@
 	height: 42px;
 	border-radius: 10px;
 	background: var(--pc-primary-light);
-	color: var(--pc-primary);
+	color: var(--pc-accent-text);
 	font-size: 1.125rem;
 	font-weight: 900;
 	display: flex;

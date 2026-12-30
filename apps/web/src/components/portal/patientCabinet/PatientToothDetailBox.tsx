@@ -253,7 +253,7 @@ export const PatientToothDetailBox: React.FC<PatientToothDetailBoxProps> = memo(
 
 			{/* Запланированные этапы */}
 			<div className="rounded-lg border border-[var(--line,var(--pc-border))] bg-[var(--paper-soft,var(--pc-surface))] p-3 space-y-1.5 text-xs">
-				<div className="flex items-center gap-1.5 font-semibold text-[var(--primary,var(--pc-primary))]">
+				<div className="flex items-center gap-1.5 font-semibold text-[var(--primary-text)]">
 					<Zap className="w-3.5 h-3.5 shrink-0" />
 					<span>План и назначения по зубу</span>
 				</div>
@@ -336,7 +336,7 @@ export const PatientToothDetailBox: React.FC<PatientToothDetailBoxProps> = memo(
 				>
 					<div className="flex items-center justify-between gap-2">
 						<div className="flex items-center gap-1.5 font-semibold text-[var(--ink)]">
-							<Camera className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />
+							<Camera className="w-3.5 h-3.5 text-[var(--primary-text)] shrink-0" />
 							<span>Снимки зуба ({toothScans.length})</span>
 						</div>
 						{onOpenClinicalScans && (
@@ -448,7 +448,7 @@ export const PatientToothDetailBox: React.FC<PatientToothDetailBoxProps> = memo(
 			) : null}
 
 			<div className="bg-[var(--primary-soft)] border border-[var(--line)] rounded-lg px-3 py-2 text-xs text-[var(--ink-muted,var(--pc-text-muted))] flex items-center gap-2">
-				<Heart className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />
+				<Heart className="w-3.5 h-3.5 text-[var(--primary-text)] shrink-0" />
 				<span>
 					Все манипуляции выполняются под современной местной анестезией с мягкой гелевой премедикацией места укола.{" "}
 					<strong>Никакой боли.</strong>

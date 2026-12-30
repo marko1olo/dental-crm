@@ -32,7 +32,7 @@ export const SurgeryHubHeader: React.FC<SurgeryHubHeaderProps> = ({
 			<div className="surgery-hub-drag-handle" aria-hidden="true" />
 			<header className="surgery-hub-header-bar">
 				<div className="surgery-hub-header-title">
-					<div className="w-9 h-9 rounded-xl bg-[var(--primary-soft,rgba(var(--primary-rgb),0.12))] text-[var(--primary)] flex items-center justify-center shrink-0 border border-[var(--primary-soft,rgba(var(--primary-rgb),0.3))]">
+					<div className="w-9 h-9 rounded-xl bg-[var(--teal-soft)] text-[var(--primary-text)] flex items-center justify-center shrink-0 border border-[var(--teal-border)]">
 						<DentalImplant size={19} />
 					</div>
 					<div className="min-w-0 flex-1 overflow-hidden">
@@ -59,7 +59,7 @@ export const SurgeryHubHeader: React.FC<SurgeryHubHeaderProps> = ({
 								variant="secondary"
 								size="md"
 								onClick={onPrint}
-								leftIcon={<Printer size={15} className="text-[var(--primary)] shrink-0" />}
+								leftIcon={<Printer size={15} className="text-[var(--primary-text)] shrink-0" />}
 								className="secondary-button min-h-[44px] h-11 px-3.5 text-xs font-semibold rounded-xl"
 								data-testid="btn-print-surgery-hub"
 								title="Распечатать медицинскую документацию"

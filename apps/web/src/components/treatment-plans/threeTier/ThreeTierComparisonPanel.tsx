@@ -246,7 +246,7 @@ export const ThreeTierComparisonPanel: React.FC<ThreeTierComparisonPanelProps> =
 				onClick={() => handleSelectOption(variant)}
 				className={`flex flex-col justify-between rounded-2xl border p-2.5 transition-colors bg-[var(--paper)] cursor-pointer ${
 					isSelected
-						? "border-[var(--primary)] bg-[var(--primary-soft,rgba(var(--primary-rgb),0.04))]"
+						? "border-[var(--primary)] bg-[var(--teal-surface)]"
 						: isHighlightMatch
 							? "border-[var(--primary)]/60"
 							: "border-[var(--line)] hover:border-[var(--line-strong)]"
@@ -633,7 +633,7 @@ export const ThreeTierComparisonPanel: React.FC<ThreeTierComparisonPanelProps> =
 								size="sm"
 								onClick={() => setIsParamsOpen((prev) => !prev)}
 								data-testid="tp-3tier-params-btn"
-								leftIcon={<Settings className="w-3.5 h-3.5 text-[var(--primary)]" />}
+								leftIcon={<Settings className="w-3.5 h-3.5 text-[var(--primary-text)]" />}
 							>
 								Параметры сметы
 							</DenteButton>

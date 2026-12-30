@@ -72,7 +72,7 @@
 	height: 32px;
 	border-radius: 50%;
 	background: var(--pc-surface-muted, rgba(13, 148, 136, 0.1));
-	color: var(--pc-primary);
+	color: var(--pc-accent-text);
 	font-weight: 700;
 	font-size: 0.875rem;
 	display: flex;

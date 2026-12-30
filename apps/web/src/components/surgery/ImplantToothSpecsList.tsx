@@ -97,7 +97,7 @@ export const ImplantToothSpecsList: React.FC<ImplantToothSpecsListProps> = ({
 									onClick={() => onSelectActiveTooth(tooth)}
 									className={`!h-auto min-h-[44px] px-3 py-2 rounded-xl text-left justify-between gap-2 [&>span]:w-full [&>span]:flex [&>span]:items-center [&>span]:justify-between [&>span]:gap-2 ${
 										isEditing
-											? "border-[var(--primary)] bg-[var(--primary-soft,rgba(var(--primary-rgb),0.1))]"
+											? "border-[var(--primary)] bg-[var(--teal-soft)]"
 											: "bg-[var(--paper-soft)] hover:bg-[var(--paper)]"
 									}`}
 									data-testid={`implant-spec-card-${tooth}`}

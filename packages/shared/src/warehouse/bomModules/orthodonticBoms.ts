@@ -103,7 +103,7 @@ export const ORTHODONTIC_BOM_LINKS: readonly ConsumableItemLink[] = [
 		service804nCode: "A16.07.046",
 		serviceTitle: "Фиксация несъемного ретейнера",
 		inventoryItemId: "mat-ortho-retainer-wire",
-		itemName: "Ретенционная плетеная проволока 6-жильная .0175 (1 челюсть)",
+		itemName: "Ретенционная плетёная проволока 6-жильная .0175 (1 челюсть)",
 		category: "other",
 		unit: "шт",
 		quantityPerService: 1,

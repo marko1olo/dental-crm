@@ -287,7 +287,7 @@ export function getRecommendedTorqueZone(torqueNcm: number): {
 		return { status: "under_torque", labelRu: "Низкий торк (<35 Н·см) — риск микродвижений", colorClass: "text-[var(--warning)]" };
 	}
 	if (torqueNcm <= 45) {
-		return { status: "optimal_green", labelRu: "Оптимальная первичная стабильность (35–45 Н·см)", colorClass: "text-[var(--primary)]" };
+		return { status: "optimal_green", labelRu: "Оптимальная первичная стабильность (35–45 Н·см)", colorClass: "text-[var(--primary-text)]" };
 	}
 	return { status: "over_torque", labelRu: "Повышенный торк (>45 Н·см) — риск ишемии кортикала", colorClass: "text-[var(--danger)]" };
 }

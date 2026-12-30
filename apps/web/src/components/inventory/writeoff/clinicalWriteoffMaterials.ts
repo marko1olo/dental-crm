@@ -451,7 +451,7 @@ export const CLINICAL_MATERIALS_CATALOG: readonly ClinicalMaterialDefinition[] =
 		requiresLotTracking: false,
 		requiresSerialNumber: false,
 		standardPackagingRu: "пакет с нитью",
-		descriptionRu: "Плетеная синтетическая рассасывающаяся нить для ушивания слизистой",
+		descriptionRu: "Плетёная синтетическая рассасывающаяся нить для ушивания слизистой",
 	},
 	{
 		id: "mat_surg_blade_15",

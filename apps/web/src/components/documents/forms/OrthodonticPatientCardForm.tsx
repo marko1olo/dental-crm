@@ -362,7 +362,7 @@ export const OrthodonticPatientCardForm: React.FC<OrthodonticPatientCardFormProp
 							type="button"
 							variant="secondary"
 							size="sm"
-							className={activeSection === "indices" ? "bg-[var(--primary)]/15 text-[var(--primary)] border-[var(--primary)] font-semibold" : ""}
+							className={activeSection === "indices" ? "bg-[var(--teal-soft)] text-[var(--primary-text)] border-[var(--primary)] font-semibold" : ""}
 							onClick={() => setActiveSection("indices")}
 						>
 							Биометрические индексы (Тон, Пон)
@@ -371,7 +371,7 @@ export const OrthodonticPatientCardForm: React.FC<OrthodonticPatientCardFormProp
 							type="button"
 							variant="secondary"
 							size="sm"
-							className={activeSection === "cephalometry" ? "bg-[var(--primary)]/15 text-[var(--primary)] border-[var(--primary)] font-semibold" : ""}
+							className={activeSection === "cephalometry" ? "bg-[var(--teal-soft)] text-[var(--primary-text)] border-[var(--primary)] font-semibold" : ""}
 							onClick={() => setActiveSection("cephalometry")}
 						>
 							Цефалометрия ТРГ
@@ -380,7 +380,7 @@ export const OrthodonticPatientCardForm: React.FC<OrthodonticPatientCardFormProp
 							type="button"
 							variant="secondary"
 							size="sm"
-							className={activeSection === "anthropometry" ? "bg-[var(--primary)]/15 text-[var(--primary)] border-[var(--primary)] font-semibold" : ""}
+							className={activeSection === "anthropometry" ? "bg-[var(--teal-soft)] text-[var(--primary-text)] border-[var(--primary)] font-semibold" : ""}
 							onClick={() => setActiveSection("anthropometry")}
 						>
 							Антропометрия лица
@@ -389,7 +389,7 @@ export const OrthodonticPatientCardForm: React.FC<OrthodonticPatientCardFormProp
 							type="button"
 							variant="secondary"
 							size="sm"
-							className={activeSection === "plan" ? "bg-[var(--primary)]/15 text-[var(--primary)] border-[var(--primary)] font-semibold" : ""}
+							className={activeSection === "plan" ? "bg-[var(--teal-soft)] text-[var(--primary-text)] border-[var(--primary)] font-semibold" : ""}
 							onClick={() => setActiveSection("plan")}
 						>
 							Аппаратурный план
@@ -509,7 +509,7 @@ export const OrthodonticPatientCardForm: React.FC<OrthodonticPatientCardFormProp
 								<h4 style={{ margin: 0 }}>Цефалометрический анализ ТРГ в боковой проекции</h4>
 								{syncedCephStudy && (
 									<div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-										<span style={{ fontSize: "11px", display: "inline-flex", alignItems: "center", gap: "4px", padding: "3px 8px", borderRadius: "6px", background: "var(--primary-subtle, rgba(var(--primary-rgb, 13, 148, 136), 0.12))", color: "var(--primary)", fontWeight: 600 }}>
+										<span style={{ fontSize: "11px", display: "inline-flex", alignItems: "center", gap: "4px", padding: "3px 8px", borderRadius: "6px", background: "var(--teal-soft)", color: "var(--primary-text)", fontWeight: 600 }}>
 											<CheckCircle2 size={13} />
 											Синхронизировано с ТРГ {syncedCephStudy.date ? `(${new Intl.DateTimeFormat("ru-RU", { day: "2-digit", month: "2-digit", year: "numeric" }).format(new Date(syncedCephStudy.date))})` : ""}
 										</span>

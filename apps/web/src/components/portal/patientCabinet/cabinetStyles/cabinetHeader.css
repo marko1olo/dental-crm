@@ -23,7 +23,7 @@
 	min-width: 40px;
 	border-radius: 50%;
 	background: var(--pc-primary-light);
-	color: var(--pc-primary);
+	color: var(--pc-accent-text);
 	font-weight: 700;
 	font-size: 1rem;
 	display: flex;

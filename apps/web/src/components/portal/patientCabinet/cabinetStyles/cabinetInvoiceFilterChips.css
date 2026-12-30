@@ -30,7 +30,7 @@
 
 .pc-filter-chip.active {
 	background: var(--pc-primary-light);
-	color: var(--pc-primary);
+	color: var(--pc-accent-text);
 	border-color: var(--pc-primary);
 	font-weight: 700;
 }

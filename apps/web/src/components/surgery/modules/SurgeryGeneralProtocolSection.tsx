@@ -118,10 +118,10 @@ export const SurgeryGeneralProtocolSection: React.FC<SurgeryGeneralProtocolSecti
 }) => {
 	return (
 		<div className="flex flex-col gap-4 min-h-0" data-testid="surgery-protocol-content">
-			<div className="flex items-center justify-between p-3 rounded-xl bg-[var(--primary-soft,rgba(var(--primary-rgb),0.08))] border border-[var(--primary-soft,rgba(var(--primary-rgb),0.25))] gap-3">
+			<div className="flex items-center justify-between p-3 rounded-xl bg-[var(--teal-soft)] border border-[var(--teal-border)] gap-3">
 				<div className="text-xs min-w-0">
 					<div className="font-bold text-[var(--ink)] flex items-center gap-1.5">
-						<ShieldCheck size={15} className="text-[var(--primary)] shrink-0" />
+						<ShieldCheck size={15} className="text-[var(--primary-text)] shrink-0" />
 						<span>Экспресс-протокол: {scenarioConfig.titleRu}</span>
 					</div>
 					<div className="text-[11px] text-[var(--muted)] leading-tight mt-0.5">
@@ -192,7 +192,7 @@ export const SurgeryGeneralProtocolSection: React.FC<SurgeryGeneralProtocolSecti
 					</div>
 					<div className="p-2.5 rounded-xl bg-[var(--paper)] border border-[var(--line)] flex flex-col gap-0.5">
 						<span className="text-[11px] font-bold text-[var(--muted)]">4. Имплантат</span>
-						<span className="font-semibold text-[var(--primary)] truncate">
+						<span className="font-semibold text-[var(--primary-text)] truncate">
 							{selectedBrand
 								? `${selectedBrand}${diameterMm > 0 && lengthMm > 0 ? ` Ø${diameterMm}×${lengthMm}` : ""}`
 								: "Система не выбрана"}
@@ -208,7 +208,7 @@ export const SurgeryGeneralProtocolSection: React.FC<SurgeryGeneralProtocolSecti
 								? `${torqueNcm > 0 ? `${torqueNcm} Н·см` : "—"} · ISQ ${isqValue > 0 ? isqValue : "—"}`
 								: "Не заданы"}
 						</span>
-						<span className="text-[11px] text-[var(--primary)]">
+						<span className="text-[11px] text-[var(--primary-text)]">
 							{isqValue === 0 ? "Укажите параметры ниже" : isqValue >= 70 ? "хорошая стабильность" : isqValue >= 60 ? "допустимая зона" : "низкая стабильность"}
 						</span>
 					</div>
@@ -226,7 +226,7 @@ export const SurgeryGeneralProtocolSection: React.FC<SurgeryGeneralProtocolSecti
 				<div className="text-xs font-bold text-[var(--ink)] flex items-center justify-between">
 					<span>Зуб по формуле FDI:</span>
 					{selectedTeeth.length > 1 && (
-						<span className="text-[11px] font-semibold text-[var(--primary)]">
+						<span className="text-[11px] font-semibold text-[var(--primary-text)]">
 							{`Выбрано: ${selectedTeeth.join(", ")}`}
 						</span>
 					)}
@@ -242,7 +242,7 @@ export const SurgeryGeneralProtocolSection: React.FC<SurgeryGeneralProtocolSecti
 								onClick={() => onSelectTooth(t)}
 								className={`min-h-[44px] min-w-[44px] px-2 text-xs font-mono font-bold rounded-xl ${
 									isSelected
-										? "bg-[var(--primary-soft,rgba(var(--primary-rgb),0.12))] text-[var(--primary)] border-[var(--primary)] font-semibold"
+										? "bg-[var(--teal-soft)] text-[var(--primary-text)] border-[var(--primary)] font-semibold"
 										: ""
 								}`}
 								data-testid={`tooth-fdi-${t}`}

@@ -37,7 +37,7 @@ export const SURGICAL_BOM_LINKS: readonly ConsumableItemLink[] = [
 	{
 		id: "def-link-surg-suture", service804nCode: "A16.07.001",
 		serviceTitle: "Хирургическое удаление зуба",
-		inventoryItemId: "mat-suture-pga-40", itemName: "Шовный материал полигликолид / ПГА 4-0 (плетеный) с атравматической иглой",
+		inventoryItemId: "mat-suture-pga-40", itemName: "Шовный материал полигликолид / ПГА 4-0 (плетёный) с атравматической иглой",
 		category: "suture", unit: "шт", quantityPerService: 1, isMandatory: true,
 		costPriceKopecks: 48000, notes: "Ушивание лунки",
 	},
@@ -65,7 +65,7 @@ export const SURGICAL_BOM_LINKS: readonly ConsumableItemLink[] = [
 	{
 		id: "def-link-surg-complex-suture", service804nCode: "A16.07.001.003",
 		serviceTitle: "Сложное удаление зуба с разъединением корней",
-		inventoryItemId: "mat-suture-pga-40", itemName: "Шовный материал полигликолид / ПГА 4-0 (плетеный) с атравматической иглой",
+		inventoryItemId: "mat-suture-pga-40", itemName: "Шовный материал полигликолид / ПГА 4-0 (плетёный) с атравматической иглой",
 		category: "suture", unit: "шт", quantityPerService: 1, isMandatory: true,
 		costPriceKopecks: 48000, notes: "Ушивание лунки",
 	},

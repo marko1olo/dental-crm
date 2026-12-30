@@ -305,6 +305,6 @@ export function evaluateImplantObstacleClearance(
 		clearanceMm,
 		status: "safe",
 		statusLabelRu: `Безопасно: ${clearanceMm.toFixed(1)} мм до препятствия (норма >= ${safetyZoneMm} мм)`,
-		badgeColorClass: "bg-[var(--primary-subtle,var(--paper-soft))] text-[var(--primary)] border-[var(--primary)]/30",
+		badgeColorClass: "bg-[var(--teal-soft)] text-[var(--primary-text)] border-[var(--teal-border)]",
 	};
 }

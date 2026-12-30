@@ -48,7 +48,7 @@
 
 .pc-quick-action-btn.accent {
 	background: var(--pc-primary-light);
-	color: var(--pc-primary);
+	color: var(--pc-accent-text);
 	border: 1px solid var(--pc-primary);
 }
 

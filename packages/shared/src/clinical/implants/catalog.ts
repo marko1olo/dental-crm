@@ -482,7 +482,7 @@ export const SURGICAL_SERVICES_CATALOG = [
 export const SURGICAL_SERVICES_804N = SURGICAL_SERVICES_CATALOG;
 
 export const SURGERY_CONSUMABLES = [
-	{ id: "suture_vicryl_40", name: "Шовный материал полигликолид / ПГА 4-0 (плетеный)", category: "suture" },
+	{ id: "suture_vicryl_40", name: "Шовный материал полигликолид / ПГА 4-0 (плетёный)", category: "suture" },
 	{ id: "suture_prolene_50", name: "Шовный материал полипропилен 5-0 (монофиламент)", category: "suture" },
 	{ id: "suture_pga_40", name: "Шовный материал ПГА 4-0", category: "suture" },
 	{ id: "membrane_collagen", name: "Резорбируемая коллагеновая мембрана 20×30 мм", category: "membrane" },

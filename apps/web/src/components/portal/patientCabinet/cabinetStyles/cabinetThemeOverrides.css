@@ -37,14 +37,14 @@ html[data-theme="light"] .pc-sheet-overlay,
 	background: #eef2f6;
 }
 
-html.dark:not([data-theme="light"]) .patient-cabinet-backdrop,
+html.dark:not([data-theme]) .patient-cabinet-backdrop,
 [data-theme="dark"] .patient-cabinet-backdrop {
 	background: #090d12;
 }
 
-html.dark:not([data-theme="light"]) .patient-cabinet-modal,
+html.dark:not([data-theme]) .patient-cabinet-modal,
 [data-theme="dark"] .patient-cabinet-modal,
-html.dark:not([data-theme="light"]) .pc-sheet-overlay,
+html.dark:not([data-theme]) .pc-sheet-overlay,
 [data-theme="dark"] .pc-sheet-overlay {
 	--pc-bg: var(--paper, #111315);
 	--pc-surface: var(--paper-soft, #1a1b1e);
@@ -108,6 +108,7 @@ html.dark:not([data-theme="light"]) .pc-sheet-overlay,
 	--pc-accent-text: var(--teal-text);
 	--pc-primary-hover: var(--primary-hover);
 	--pc-primary-light: var(--teal-soft);
+	--pc-primary-soft: var(--teal-soft);
 	--pc-success: var(--ok-fg);
 	--pc-success-fg: var(--ok-fg);
 	--pc-success-light: var(--ok-bg);
@@ -136,4 +137,39 @@ html.dark:not([data-theme="light"]) .pc-sheet-overlay,
 	--pc-accent-text: #0f766e;
 	--pc-primary-hover: #115e59;
 	--pc-primary-light: rgba(15, 118, 110, 0.12);
+}
+
+[data-theme="ocean"] .patient-cabinet-modal,
+[data-theme="ocean"] .pc-sheet-overlay,
+[data-theme="emerald"] .patient-cabinet-modal,
+[data-theme="emerald"] .pc-sheet-overlay,
+[data-theme="contrast"] .patient-cabinet-modal,
+[data-theme="contrast"] .pc-sheet-overlay,
+[data-theme="sakura"] .patient-cabinet-modal,
+[data-theme="sakura"] .pc-sheet-overlay,
+[data-theme="warm_sand"] .patient-cabinet-modal,
+[data-theme="warm_sand"] .pc-sheet-overlay {
+	--pc-bg: var(--paper);
+	--pc-surface: var(--paper-soft);
+	--pc-surface-hover: var(--surface-l3);
+	--pc-border: var(--line);
+	--pc-text-main: var(--ink);
+	--pc-text-muted: var(--muted);
+	--pc-primary: var(--primary);
+	--pc-accent-text: var(--teal-text);
+	--pc-primary-hover: var(--primary-hover);
+	--pc-primary-light: var(--teal-soft);
+	--pc-primary-soft: var(--teal-soft);
+	--pc-success: var(--ok-fg);
+	--pc-success-fg: var(--ok-fg);
+	--pc-success-light: var(--ok-bg);
+	--pc-info: var(--info-fg);
+	--pc-info-light: var(--info-bg);
+	--pc-warning: var(--warn-fg);
+	--pc-warning-fg: var(--warn-fg);
+	--pc-warning-light: var(--warn-bg);
+	--pc-danger: var(--bad-fg);
+	--pc-danger-fg: var(--bad-fg);
+	--pc-danger-light: var(--bad-bg);
+	--pc-muted-fg: var(--ink-2);
 }

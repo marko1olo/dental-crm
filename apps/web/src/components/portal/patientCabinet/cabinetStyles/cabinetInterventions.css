@@ -30,7 +30,7 @@
 .pc-chip-btn:hover {
 	border-color: var(--pc-primary);
 	background: var(--pc-primary-light);
-	color: var(--pc-primary);
+	color: var(--pc-accent-text);
 }
 
 .pc-chip-btn.active {
