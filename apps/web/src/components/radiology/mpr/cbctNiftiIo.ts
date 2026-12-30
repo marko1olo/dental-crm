@@ -16,6 +16,7 @@ import { inspectNifti1Header } from "./niftiIo/niftiHeaderParser";
 import {
 	decompressStreamWithLimit,
 	isGzipMagicBytes,
+	setDefaultDecompressDebugLogger,
 	toOwnedArrayBuffer,
 } from "./niftiIo/streamDecompress";
 import {
@@ -37,6 +38,8 @@ import {
 	type Nifti1ParseOptions,
 	type Nifti1SupportedDatatype,
 	type NiftiFileKind,
+	type StreamDecompressCancelErrorContext,
+	type StreamDecompressCancelErrorHandler,
 	type StreamDecompressFormat,
 	type StreamDecompressOptions,
 } from "./niftiIo/types";
@@ -62,6 +65,7 @@ export {
 	isNiftiFileName,
 	parseNifti1Volume,
 	serializeVolumeToNifti1,
+	setDefaultDecompressDebugLogger,
 };
 
 export type {
@@ -69,6 +73,8 @@ export type {
 	Nifti1ParseOptions,
 	Nifti1SupportedDatatype,
 	NiftiFileKind,
+	StreamDecompressCancelErrorContext,
+	StreamDecompressCancelErrorHandler,
 	StreamDecompressFormat,
 	StreamDecompressOptions,
 };

@@ -97,10 +97,21 @@ export class Nifti1IoError extends Error {
 
 export type StreamDecompressFormat = "gzip" | "deflate";
 
+export type StreamDecompressCancelErrorContext = {
+	readonly module: string;
+	readonly format: StreamDecompressFormat;
+};
+
+export type StreamDecompressCancelErrorHandler = (
+	error: unknown,
+	context: StreamDecompressCancelErrorContext,
+) => void;
+
 export interface StreamDecompressOptions {
 	readonly maxOutputBytes?: number | undefined;
 	readonly signal?: AbortSignal | undefined;
 	readonly format?: StreamDecompressFormat | undefined;
+	readonly onCancelError?: StreamDecompressCancelErrorHandler | undefined;
 }
 
 export function isNiftiFileName(fileName: string): boolean {

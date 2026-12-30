@@ -181,6 +181,7 @@ describe("Batch200: cbctNiftiIo decomposed facade & niftiIo DAG", () => {
 			"parseNifti1Volume",
 			"parseNifti1VolumeAsync",
 			"serializeVolumeToNifti1",
+			"setDefaultDecompressDebugLogger",
 		].sort();
 		assert.deepEqual(Object.keys(facade).sort(), expectedExports);
 		assert.equal(NIFTI1_HEADER_SIZE, 348);

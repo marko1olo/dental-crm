@@ -3,15 +3,26 @@
  * with strict output byte cap against gzip/zlib bombs.
  */
 
-import { clientLogger } from "../../../../services/logging/clientLogger";
 import {
 	DEFAULT_MAX_DECOMPRESSED_BYTES,
 	Nifti1IoError,
+	type StreamDecompressCancelErrorHandler,
 	type StreamDecompressFormat,
 	type StreamDecompressOptions,
 } from "./types";
 
 const DECOMPRESS_INPUT_CHUNK_BYTES = 64 * 1024;
+let defaultCancelErrorHandler: StreamDecompressCancelErrorHandler | undefined;
+
+/**
+ * Optional DI hook for upper app layers to observe rejected `reader.cancel()` calls during abort
+ * without pulling `clientLogger` or UI stores into Layer 1 decompression code.
+ */
+export function setDefaultDecompressDebugLogger(
+	handler: StreamDecompressCancelErrorHandler | undefined,
+): void {
+	defaultCancelErrorHandler = handler;
+}
 
 export function isGzipMagicBytes(bytes: Uint8Array): boolean {
 	return bytes.byteLength >= 2 && bytes[0] === 0x1f && bytes[1] === 0x8b;
@@ -133,11 +144,15 @@ export async function decompressStreamWithLimit(
 	const chunks: Uint8Array[] = [];
 	let totalBytes = 0;
 
+	const onCancelError = options.onCancelError ?? defaultCancelErrorHandler;
 	const onAbort = () => {
 		void reader.cancel(createAbortError()).then(undefined, (cancelErr: unknown) => {
-			clientLogger.debug("[cbctNiftiIo] Reader cancel rejected during abort", cancelErr, {
-				module: "cbctNiftiIo",
-			});
+			if (onCancelError) {
+				onCancelError(cancelErr, {
+					module: "cbctNiftiIo",
+					format,
+				});
+			}
 		});
 	};
 	if (signal) {
@@ -151,6 +166,9 @@ export async function decompressStreamWithLimit(
 				throw createAbortError();
 			}
 			const step = await reader.read();
+			if (signal?.aborted) {
+				throw createAbortError();
+			}
 			if (step.done) break;
 			const chunk = step.value;
 			if (!chunk || chunk.byteLength === 0) continue;
