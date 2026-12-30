@@ -1,12 +1,15 @@
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import { after, before, describe, test } from "node:test";
 import { and, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
+import { z } from "zod";
 import { patientDuplicateDecisions } from "../../db/patientsSchema.js";
 import {
 	appointments,
 	clinics,
 	organizations,
+	patientArchiveReasonsAndBlacklists,
 	patients,
 	payments,
 	users,
@@ -14,13 +17,21 @@ import {
 } from "../../db/schema.js";
 import { registerPatientDuplicateRoutes } from "../../routes/patientDuplicates.js";
 import { registerPatientRoutes } from "../../routes/patients.js";
-import { authTokenSecret } from "../../security/authSecret.js";
+import { authTokenSecret, resetAuthSecretCacheForTests } from "../../security/authSecret.js";
+import {
+	CLINIC_TOKEN_HEADER,
+	invalidateStaffSessionCache,
+	ORGANIZATION_HEADER,
+	STAFF_TOKEN_HEADER,
+} from "../../security/identity.js";
+import { issueStaffSession } from "../../security/staffSessionService.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 import {
 	fixtureUuid,
 	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "../support/fixtureOrganizations.js";
+import { withTxLocalRlsTesterRole } from "../support/rlsTesterRole.js";
 import { createTenantTestApp } from "../support/tenantTestApp.js";
 
 /**
@@ -37,57 +48,81 @@ import { createTenantTestApp } from "../support/tenantTestApp.js";
  */
 
 const FIXTURE = "prosecutorSecondWave";
+const TEST_SECRET = "prosecutor-second-wave-secret---".padEnd(48, "s");
 const ORG_ID = fixtureUuid(FIXTURE, 1);
 const CLINIC_ID = fixtureUuid(FIXTURE, 2);
 const DOCTOR_ID = fixtureUuid(FIXTURE, 3);
+const OTHER_ORG_ID = fixtureUuid(FIXTURE, 101);
+const OTHER_CLINIC_ID = fixtureUuid(FIXTURE, 102);
+const OTHER_DOCTOR_ID = fixtureUuid(FIXTURE, 103);
 
 describe("PROSECUTOR 2: ВТОРАЯ ВОЛНА АТАКИ (THE HAMMER INQUISITION)", () => {
 	let app: FastifyInstance;
-	let clinicHeaders: Record<string, string>;
+	let clinicToken = "";
+	let staffToken = "";
+	let otherClinicToken = "";
+	let otherStaffToken = "";
+	let primaryMaminId = "";
 	const savedEnv = {
 		DENTE_CLINICAL_ALLOW_UNGUARDED_READS: process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS,
 		DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS: process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS,
 		DENTE_DEV_ALLOW_HEADER_ORG: process.env.DENTE_DEV_ALLOW_HEADER_ORG,
+		DENTE_CLINICAL_ADMIN_SECRET: process.env.DENTE_CLINICAL_ADMIN_SECRET,
+		AUTH_TOKEN_SECRET: process.env.AUTH_TOKEN_SECRET,
 		NODE_ENV: process.env.NODE_ENV,
 	};
 
+	function orgHeaders(withIdempotency = false): Record<string, string> {
+		return {
+			[CLINIC_TOKEN_HEADER]: clinicToken,
+			[STAFF_TOKEN_HEADER]: staffToken,
+			"content-type": "application/json",
+			...(withIdempotency ? { "idempotency-key": randomUUID() } : {}),
+		};
+	}
+
+	function otherHeaders(
+		withIdempotency = false,
+		spoofOrgId?: string,
+	): Record<string, string> {
+		return {
+			[CLINIC_TOKEN_HEADER]: otherClinicToken,
+			[STAFF_TOKEN_HEADER]: otherStaffToken,
+			"content-type": "application/json",
+			...(withIdempotency ? { "idempotency-key": randomUUID() } : {}),
+			...(spoofOrgId
+				? { [ORGANIZATION_HEADER]: spoofOrgId, organizationid: spoofOrgId }
+				: {}),
+		};
+	}
+
+	async function resetFixtureData(): Promise<void> {
+		for (const orgId of [ORG_ID, OTHER_ORG_ID]) {
+			await withFixtureTenant(orgId, async (tx) => {
+				await tx
+					.update(patients)
+					.set({ mergedIntoPatientId: null })
+					.where(eq(patients.organizationId, orgId));
+			});
+		}
+		await purgeFixtureOrganizations([ORG_ID, OTHER_ORG_ID]);
+	}
+
 	before(async () => {
-		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS = "1";
-		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS = "1";
-		process.env.DENTE_DEV_ALLOW_HEADER_ORG = "1";
-		process.env.NODE_ENV = "development";
+		process.env.NODE_ENV = "test";
+		process.env.DENTE_DEV_ALLOW_HEADER_ORG = "0";
+		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS = "0";
+		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS = "0";
+		Reflect.deleteProperty(process.env, "DENTE_CLINICAL_ADMIN_SECRET");
+		process.env.AUTH_TOKEN_SECRET = TEST_SECRET;
+		resetAuthSecretCacheForTests();
 
 		app = createTenantTestApp();
 		await registerPatientRoutes(app);
 		await registerPatientDuplicateRoutes(app);
+		await app.ready();
 
-		clinicHeaders = {
-			"x-dente-clinic-token": signToken(
-				{ organizationId: ORG_ID, clinicId: CLINIC_ID },
-				authTokenSecret(),
-			),
-			"x-dente-staff-token": signToken(
-				{ organizationId: ORG_ID, userId: DOCTOR_ID, role: "doctor" },
-				authTokenSecret(),
-			),
-			"x-organization-id": ORG_ID,
-			"content-type": "application/json",
-		};
-
-		await withFixtureTenant(ORG_ID, async (tx) => {
-			await tx
-				.update(patients)
-				.set({ mergedIntoPatientId: null })
-				.where(eq(patients.organizationId, ORG_ID));
-			await tx.delete(payments).where(eq(payments.organizationId, ORG_ID));
-			await tx.delete(visits).where(eq(visits.organizationId, ORG_ID));
-			await tx.delete(appointments).where(eq(appointments.organizationId, ORG_ID));
-			await tx
-				.delete(patientDuplicateDecisions)
-				.where(eq(patientDuplicateDecisions.organizationId, ORG_ID));
-			await tx.delete(patients).where(eq(patients.organizationId, ORG_ID));
-		});
-		await purgeFixtureOrganizations([ORG_ID]);
+		await resetFixtureData();
 
 		await withFixtureTenant(ORG_ID, async (tx) => {
 			await tx
@@ -113,23 +148,89 @@ describe("PROSECUTOR 2: ВТОРАЯ ВОЛНА АТАКИ (THE HAMMER INQUISITI
 					organizationId: ORG_ID,
 					fullName: "Доктор Инквизитор Г.В.",
 					role: "doctor",
+					isActive: true,
 				})
 				.onConflictDoNothing();
 		});
+
+		await withFixtureTenant(OTHER_ORG_ID, async (tx) => {
+			await tx
+				.insert(organizations)
+				.values({
+					id: OTHER_ORG_ID,
+					name: "Чужая клиника инквизиции (Prosecutor 2 Wave 2)",
+				})
+				.onConflictDoNothing();
+			await tx
+				.insert(clinics)
+				.values({
+					id: OTHER_CLINIC_ID,
+					organizationId: OTHER_ORG_ID,
+					name: "Чужой филиал",
+					timezone: "Europe/Moscow",
+				})
+				.onConflictDoNothing();
+			await tx
+				.insert(users)
+				.values({
+					id: OTHER_DOCTOR_ID,
+					organizationId: OTHER_ORG_ID,
+					fullName: "Чужой Врач Волна 2",
+					role: "doctor",
+					isActive: true,
+				})
+				.onConflictDoNothing();
+		});
+
+		const secret = authTokenSecret();
+		clinicToken = signToken(
+			{ organizationId: ORG_ID, clinicId: CLINIC_ID, type: "clinic" },
+			secret,
+			3600,
+		);
+		otherClinicToken = signToken(
+			{ organizationId: OTHER_ORG_ID, clinicId: OTHER_CLINIC_ID, type: "clinic" },
+			secret,
+			3600,
+		);
+		staffToken = (
+			await issueStaffSession({
+				organizationId: ORG_ID,
+				user: {
+					id: DOCTOR_ID,
+					fullName: "Доктор Инквизитор Г.В.",
+					role: "doctor",
+					isMedicalWorker: true,
+					canSignMedicalRecords: true,
+				},
+			})
+		).staffToken;
+		otherStaffToken = (
+			await issueStaffSession({
+				organizationId: OTHER_ORG_ID,
+				user: {
+					id: OTHER_DOCTOR_ID,
+					fullName: "Чужой Врач Волна 2",
+					role: "doctor",
+					isMedicalWorker: true,
+					canSignMedicalRecords: true,
+				},
+			})
+		).staffToken;
 	});
 
 	after(async () => {
-		await withFixtureTenant(ORG_ID, async (tx) => {
-			await tx
-				.update(patients)
-				.set({ mergedIntoPatientId: null })
-				.where(eq(patients.organizationId, ORG_ID));
-		});
-		await purgeFixtureOrganizations([ORG_ID]);
-		await app.close();
-		for (const [k, v] of Object.entries(savedEnv)) {
-			if (v === undefined) delete process.env[k];
-			else process.env[k] = v;
+		invalidateStaffSessionCache(DOCTOR_ID, ORG_ID);
+		invalidateStaffSessionCache(OTHER_DOCTOR_ID, OTHER_ORG_ID);
+		try {
+			await resetFixtureData();
+		} finally {
+			await app?.close();
+			for (const [k, v] of Object.entries(savedEnv)) {
+				if (v === undefined) Reflect.deleteProperty(process.env, k);
+				else process.env[k] = v;
+			}
+			resetAuthSecretCacheForTests();
 		}
 	});
 
@@ -142,7 +243,7 @@ describe("PROSECUTOR 2: ВТОРАЯ ВОЛНА АТАКИ (THE HAMMER INQUISITI
 		const response = await app.inject({
 			method: "POST",
 			url: "/api/patients",
-			headers: clinicHeaders,
+			headers: orgHeaders(true),
 			payload: {
 				fullName: "Мамин-Сибиряк Дмитрий Наркисович",
 				birthDate: "1988-11-06",
@@ -151,8 +252,9 @@ describe("PROSECUTOR 2: ВТОРАЯ ВОЛНА АТАКИ (THE HAMMER INQUISITI
 		});
 
 		assert.equal(response.statusCode, 201, response.body);
-		const body = JSON.parse(response.body);
+		const body = z.object({ id: z.string() }).parse(JSON.parse(response.body));
 		assert.ok(body.id);
+		primaryMaminId = body.id;
 	});
 
 	test("ВЕКТОР 1.2 [АТАКА]: Двойная фамилия через пробел вместо дефиса ('Мамин Сибиряк Дмитрий Наркисович')", async () => {
@@ -160,7 +262,7 @@ describe("PROSECUTOR 2: ВТОРАЯ ВОЛНА АТАКИ (THE HAMMER INQUISITI
 		const response = await app.inject({
 			method: "POST",
 			url: "/api/patients",
-			headers: clinicHeaders,
+			headers: orgHeaders(true),
 			payload: {
 				fullName: "Мамин Сибиряк Дмитрий Наркисович",
 				birthDate: "1988-11-06",
@@ -174,7 +276,9 @@ describe("PROSECUTOR 2: ВТОРАЯ ВОЛНА АТАКИ (THE HAMMER INQUISITI
 			409,
 			`КРИТИЧЕСКИЙ БРАК: Двойная фамилия через пробел создала клон (${response.statusCode}) вместо 409: ${response.body}`,
 		);
-		const body = JSON.parse(response.body);
+		const body = z
+			.object({ error: z.string(), matchConfidencePercent: z.number().optional() })
+			.parse(JSON.parse(response.body));
 		assert.equal(body.error, "PatientDuplicateError");
 		console.log(
 			`[ВЕКТОР 1.2 ОТБИТ]: Пробел вместо дефиса заблокирован кодом 409 (уверенность ${body.matchConfidencePercent}%)`,
@@ -186,7 +290,7 @@ describe("PROSECUTOR 2: ВТОРАЯ ВОЛНА АТАКИ (THE HAMMER INQUISITI
 		const response = await app.inject({
 			method: "POST",
 			url: "/api/patients",
-			headers: clinicHeaders,
+			headers: orgHeaders(true),
 			payload: {
 				fullName: "Сибиряк-Мамин Дмитрий Наркисович",
 				birthDate: "1988-11-06",
@@ -199,7 +303,9 @@ describe("PROSECUTOR 2: ВТОРАЯ ВОЛНА АТАКИ (THE HAMMER INQUISITI
 			409,
 			`КРИТИЧЕСКИЙ БРАК: Перестановка частей двойной фамилии создала клон (${response.statusCode}) вместо 409: ${response.body}`,
 		);
-		const body = JSON.parse(response.body);
+		const body = z
+			.object({ error: z.string(), matchConfidencePercent: z.number().optional() })
+			.parse(JSON.parse(response.body));
 		assert.equal(body.error, "PatientDuplicateError");
 		console.log(
 			`[ВЕКТОР 1.3 ОТБИТ]: Перестановка частей двойной фамилии заблокирована кодом 409 (уверенность ${body.matchConfidencePercent}%)`,
@@ -211,7 +317,7 @@ describe("PROSECUTOR 2: ВТОРАЯ ВОЛНА АТАКИ (THE HAMMER INQUISITI
 		const response = await app.inject({
 			method: "POST",
 			url: "/api/patients",
-			headers: clinicHeaders,
+			headers: orgHeaders(true),
 			payload: {
 				fullName: "мАмИн-сИбИрЯк дМиТрИй нАрКиСоВиЧ",
 				birthDate: "1988-11-06",
@@ -233,7 +339,7 @@ describe("PROSECUTOR 2: ВТОРАЯ ВОЛНА АТАКИ (THE HAMMER INQUISITI
 		const resInit = await app.inject({
 			method: "POST",
 			url: "/api/patients",
-			headers: clinicHeaders,
+			headers: orgHeaders(true),
 			payload: {
 				fullName: "Петрова Светлана Игоревна",
 				birthDate: "1992-03-20",
@@ -253,7 +359,7 @@ describe("PROSECUTOR 2: ВТОРАЯ ВОЛНА АТАКИ (THE HAMMER INQUISITI
 		const resAttack = await app.inject({
 			method: "POST",
 			url: "/api/patients",
-			headers: clinicHeaders,
+			headers: orgHeaders(true),
 			payload: {
 				fullName: homoglyphName,
 				birthDate: "1992-03-20",
@@ -266,7 +372,9 @@ describe("PROSECUTOR 2: ВТОРАЯ ВОЛНА АТАКИ (THE HAMMER INQUISITI
 			409,
 			`КРИТИЧЕСКИЙ БРАК: Латинские гомоглифы создали клон (${resAttack.statusCode}) вместо 409: ${resAttack.body}`,
 		);
-		const body = JSON.parse(resAttack.body);
+		const body = z
+			.object({ error: z.string(), matchConfidencePercent: z.number().optional() })
+			.parse(JSON.parse(resAttack.body));
 		assert.equal(body.error, "PatientDuplicateError");
 		console.log(
 			`[ВЕКТОР 1.5 ОТБИТ]: Атака латинскими гомоглифами заблокирована кодом 409 (уверенность ${body.matchConfidencePercent}%)`,
@@ -288,7 +396,7 @@ describe("PROSECUTOR 2: ВТОРАЯ ВОЛНА АТАКИ (THE HAMMER INQUISITI
 			app.inject({
 				method: "POST",
 				url: "/api/patients",
-				headers: clinicHeaders,
+				headers: orgHeaders(true),
 				payload: {
 					fullName: targetName,
 					phone: targetPhone,
@@ -345,7 +453,7 @@ describe("PROSECUTOR 2: ВТОРАЯ ВОЛНА АТАКИ (THE HAMMER INQUISITI
 		const resInit = await app.inject({
 			method: "POST",
 			url: "/api/patients",
-			headers: clinicHeaders,
+			headers: orgHeaders(true),
 			payload: {
 				fullName: "Одиноков Аркадий Борисович",
 				birthDate: "1975-12-12",
@@ -353,12 +461,14 @@ describe("PROSECUTOR 2: ВТОРАЯ ВОЛНА АТАКИ (THE HAMMER INQUISITI
 			},
 		});
 		assert.equal(resInit.statusCode, 201);
-		const selfPatientId = JSON.parse(resInit.body).id;
+		const selfPatientId = z
+			.object({ id: z.string() })
+			.parse(JSON.parse(resInit.body)).id;
 
 		const resSelfMerge = await app.inject({
 			method: "POST",
 			url: "/api/patients/duplicates/merge",
-			headers: clinicHeaders,
+			headers: orgHeaders(true),
 			payload: {
 				primaryPatientId: selfPatientId,
 				duplicatePatientId: selfPatientId,
@@ -371,7 +481,9 @@ describe("PROSECUTOR 2: ВТОРАЯ ВОЛНА АТАКИ (THE HAMMER INQUISITI
 			400,
 			`Самослияние ОБЯЗАНО отвергаться с кодом 400 Bad Request, получен код ${resSelfMerge.statusCode}`,
 		);
-		const errBody = JSON.parse(resSelfMerge.body);
+		const errBody = z
+			.object({ error: z.string(), message: z.string() })
+			.parse(JSON.parse(resSelfMerge.body));
 		assert.equal(errBody.error, "PatientDuplicateValidationError");
 		console.log(
 			`[ВЕКТОР 3 ОТБИТ]: Слияние с самим собой заблокировано кодом 400 (${errBody.message})`,
@@ -490,7 +602,7 @@ describe("PROSECUTOR 2: ВТОРАЯ ВОЛНА АТАКИ (THE HAMMER INQUISITI
 		const resMerge = await app.inject({
 			method: "POST",
 			url: "/api/patients/duplicates/merge",
-			headers: clinicHeaders,
+			headers: orgHeaders(true),
 			payload: {
 				primaryPatientId: primaryId,
 				duplicatePatientId: duplicateId,
@@ -499,7 +611,9 @@ describe("PROSECUTOR 2: ВТОРАЯ ВОЛНА АТАКИ (THE HAMMER INQUISITI
 		});
 
 		assert.equal(resMerge.statusCode, 200, resMerge.body);
-		const mergeBody = JSON.parse(resMerge.body);
+		const mergeBody = z
+			.object({ ok: z.boolean() })
+			.parse(JSON.parse(resMerge.body));
 		assert.equal(mergeBody.ok, true);
 
 		// =====================================================================
@@ -567,6 +681,158 @@ describe("PROSECUTOR 2: ВТОРАЯ ВОЛНА АТАКИ (THE HAMMER INQUISITI
 				`- Перенесено визитов: 2\n` +
 				`- Перенесено приёмов: 2\n` +
 				`- Вторичная карта сохранена в архиве с ссылкой на основную.\n`,
+		);
+	});
+
+	test("ВЕКТОР 5 [FORCE RLS]: запрет анонимного доступа, подмены x-organization-id и изоляция строк", async () => {
+		const dupId = fixtureUuid(FIXTURE, 21);
+		const primaryId = fixtureUuid(FIXTURE, 20);
+		for (const req of [
+			{
+				method: "POST" as const,
+				url: "/api/patients",
+				payload: {
+					fullName: "Анонимный Пациент Волна 2",
+					phone: "+7 916 000-00-02",
+					birthDate: "1990-02-02",
+				},
+			},
+			{ method: "GET" as const, url: "/api/patients/duplicates" },
+			{ method: "GET" as const, url: `/api/patients/${primaryMaminId}/duplicates` },
+			{
+				method: "POST" as const,
+				url: "/api/patients/duplicates/merge",
+				payload: { primaryPatientId: primaryId, duplicatePatientId: dupId },
+			},
+		]) {
+			const res = await app.inject({
+				method: req.method,
+				url: req.url,
+				headers: {
+					[ORGANIZATION_HEADER]: ORG_ID,
+					organizationid: ORG_ID,
+					...(req.method === "POST" ? { "idempotency-key": randomUUID() } : {}),
+				},
+				...(req.payload ? { payload: req.payload } : {}),
+			});
+			assert.equal(res.statusCode, 401, `${req.method} ${req.url}: ${res.body}`);
+		}
+
+		const foreignList = await app.inject({
+			method: "GET",
+			url: "/api/patients/duplicates",
+			headers: otherHeaders(false, ORG_ID),
+		});
+		assert.equal(foreignList.statusCode, 200, foreignList.body);
+		const foreignListBody = z
+			.object({ candidates: z.array(z.unknown()), dismissedPairs: z.number() })
+			.parse(JSON.parse(foreignList.body));
+		assert.equal(foreignListBody.candidates.length, 0);
+		assert.equal(foreignListBody.dismissedPairs, 0);
+
+		const foreignByPatient = await app.inject({
+			method: "GET",
+			url: `/api/patients/${primaryMaminId}/duplicates`,
+			headers: otherHeaders(false, ORG_ID),
+		});
+		assert.equal(foreignByPatient.statusCode, 404, foreignByPatient.body);
+
+		const foreignMerge = await app.inject({
+			method: "POST",
+			url: "/api/patients/duplicates/merge",
+			headers: otherHeaders(true, ORG_ID),
+			payload: { primaryPatientId: primaryId, duplicatePatientId: dupId },
+		});
+		assert.equal(foreignMerge.statusCode, 409, foreignMerge.body);
+		assert.match(foreignMerge.body, /не найдена/);
+
+		const foreignCreate = await app.inject({
+			method: "POST",
+			url: "/api/patients",
+			headers: otherHeaders(true, ORG_ID),
+			payload: {
+				fullName: "Пациент Чужой Клиники Волна 2",
+				phone: "+7 916 555-99-02",
+				birthDate: "1993-04-04",
+			},
+		});
+		assert.equal(foreignCreate.statusCode, 201, foreignCreate.body);
+		const foreignPatient = z
+			.object({ id: z.string() })
+			.parse(JSON.parse(foreignCreate.body));
+
+		const tables = [
+			"patients",
+			"appointments",
+			"visits",
+			"payments",
+			"patient_duplicate_decisions",
+			"patient_archive_reasons_and_blacklists",
+		];
+
+		await withTxLocalRlsTesterRole(
+			{ tenantId: OTHER_ORG_ID, selectTables: tables },
+			async (tx) => {
+				assert.equal(
+					(await tx.select({ id: patients.id }).from(patients).where(eq(patients.organizationId, ORG_ID))).length,
+					0,
+				);
+				assert.equal(
+					(await tx.select({ id: appointments.id }).from(appointments).where(eq(appointments.organizationId, ORG_ID))).length,
+					0,
+				);
+				assert.equal(
+					(await tx.select({ id: visits.id }).from(visits).where(eq(visits.organizationId, ORG_ID))).length,
+					0,
+				);
+				assert.equal(
+					(await tx.select({ id: payments.id }).from(payments).where(eq(payments.organizationId, ORG_ID))).length,
+					0,
+				);
+				assert.equal(
+					(await tx.select({ id: patientDuplicateDecisions.id }).from(patientDuplicateDecisions).where(eq(patientDuplicateDecisions.organizationId, ORG_ID))).length,
+					0,
+				);
+				assert.equal(
+					(await tx.select({ id: patientArchiveReasonsAndBlacklists.id }).from(patientArchiveReasonsAndBlacklists).where(eq(patientArchiveReasonsAndBlacklists.organizationId, ORG_ID))).length,
+					0,
+				);
+				assert.equal(
+					(await tx.select({ id: patients.id }).from(patients).where(eq(patients.id, foreignPatient.id))).length,
+					1,
+				);
+			},
+		);
+
+		await withTxLocalRlsTesterRole(
+			{ tenantId: ORG_ID, selectTables: tables },
+			async (tx) => {
+				assert.equal(
+					(await tx.select({ id: patients.id }).from(patients).where(eq(patients.id, foreignPatient.id))).length,
+					0,
+				);
+				assert.ok(
+					(await tx.select({ id: patients.id }).from(patients).where(eq(patients.organizationId, ORG_ID))).length >= 5,
+				);
+				assert.equal(
+					(await tx.select({ id: appointments.id }).from(appointments).where(eq(appointments.organizationId, ORG_ID))).length,
+					2,
+				);
+				assert.equal(
+					(await tx.select({ id: visits.id }).from(visits).where(eq(visits.organizationId, ORG_ID))).length,
+					2,
+				);
+				assert.equal(
+					(await tx.select({ id: payments.id }).from(payments).where(eq(payments.organizationId, ORG_ID))).length,
+					3,
+				);
+				assert.ok(
+					(await tx.select({ id: patientDuplicateDecisions.id }).from(patientDuplicateDecisions).where(eq(patientDuplicateDecisions.organizationId, ORG_ID))).length >= 1,
+				);
+				assert.ok(
+					(await tx.select({ id: patientArchiveReasonsAndBlacklists.id }).from(patientArchiveReasonsAndBlacklists).where(eq(patientArchiveReasonsAndBlacklists.organizationId, ORG_ID))).length >= 1,
+				);
+			},
 		);
 	});
 });

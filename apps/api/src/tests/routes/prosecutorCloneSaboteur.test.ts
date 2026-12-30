@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import { after, before, describe, test } from "node:test";
 import { and, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
@@ -8,6 +9,7 @@ import {
 	appointments,
 	clinics,
 	organizations,
+	patientArchiveReasonsAndBlacklists,
 	patients,
 	payments,
 	users,
@@ -15,14 +17,21 @@ import {
 } from "../../db/schema.js";
 import { registerPatientDuplicateRoutes } from "../../routes/patientDuplicates.js";
 import { registerPatientRoutes } from "../../routes/patients.js";
-import { authTokenSecret } from "../../security/authSecret.js";
+import { authTokenSecret, resetAuthSecretCacheForTests } from "../../security/authSecret.js";
+import {
+	CLINIC_TOKEN_HEADER,
+	invalidateStaffSessionCache,
+	ORGANIZATION_HEADER,
+	STAFF_TOKEN_HEADER,
+} from "../../security/identity.js";
+import { issueStaffSession } from "../../security/staffSessionService.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 import {
 	fixtureUuid,
-	isDatabaseUnavailable,
 	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "../support/fixtureOrganizations.js";
+import { withTxLocalRlsTesterRole } from "../support/rlsTesterRole.js";
 import { createTenantTestApp } from "../support/tenantTestApp.js";
 
 /**
@@ -50,20 +59,72 @@ import { createTenantTestApp } from "../support/tenantTestApp.js";
  */
 
 const FIXTURE = "prosecutorCloneSaboteur";
+const TEST_SECRET = "prosecutor-clone-saboteur-secret-".padEnd(48, "c");
 const ORG_ID = fixtureUuid(FIXTURE, 1);
 const CLINIC_ID = fixtureUuid(FIXTURE, 2);
 const DOCTOR_ID = fixtureUuid(FIXTURE, 3);
+const OTHER_ORG_ID = fixtureUuid(FIXTURE, 101);
+const OTHER_CLINIC_ID = fixtureUuid(FIXTURE, 102);
+const OTHER_DOCTOR_ID = fixtureUuid(FIXTURE, 103);
 const VISIT_ID = fixtureUuid(FIXTURE, 4);
 const PAYMENT_ID = fixtureUuid(FIXTURE, 5);
 const APPOINTMENT_ID = fixtureUuid(FIXTURE, 6);
 const SEEDED_DUPLICATE_ID = fixtureUuid(FIXTURE, 7);
 
 describe("PROSECUTOR 2: АТАКА НА РЕГИСТРАЦИЮ И ДЕДУПЛИКАЦИЮ ПАЦИЕНТОВ", () => {
-	let app: FastifyInstance;
-	let clinicHeaders: Record<string, string>;
-	let databaseAvailable = true;
+	const savedEnv = {
+		NODE_ENV: process.env.NODE_ENV,
+		DENTE_DEV_ALLOW_HEADER_ORG: process.env.DENTE_DEV_ALLOW_HEADER_ORG,
+		DENTE_CLINICAL_ALLOW_UNGUARDED_READS:
+			process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS,
+		DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS:
+			process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS,
+		DENTE_CLINICAL_ADMIN_SECRET: process.env.DENTE_CLINICAL_ADMIN_SECRET,
+		AUTH_TOKEN_SECRET: process.env.AUTH_TOKEN_SECRET,
+	};
 
-	let originalPatientId: string;
+	let app: FastifyInstance;
+	let clinicToken = "";
+	let staffToken = "";
+	let otherClinicToken = "";
+	let otherStaffToken = "";
+	let originalPatientId = "";
+
+	function orgHeaders(withIdempotency = false): Record<string, string> {
+		return {
+			[CLINIC_TOKEN_HEADER]: clinicToken,
+			[STAFF_TOKEN_HEADER]: staffToken,
+			"content-type": "application/json",
+			...(withIdempotency ? { "idempotency-key": randomUUID() } : {}),
+		};
+	}
+
+	function otherHeaders(
+		withIdempotency = false,
+		spoofOrgId?: string,
+	): Record<string, string> {
+		return {
+			[CLINIC_TOKEN_HEADER]: otherClinicToken,
+			[STAFF_TOKEN_HEADER]: otherStaffToken,
+			"content-type": "application/json",
+			...(withIdempotency ? { "idempotency-key": randomUUID() } : {}),
+			...(spoofOrgId
+				? { [ORGANIZATION_HEADER]: spoofOrgId, organizationid: spoofOrgId }
+				: {}),
+		};
+	}
+
+	async function resetFixtureData(): Promise<void> {
+		for (const orgId of [ORG_ID, OTHER_ORG_ID]) {
+			await withFixtureTenant(orgId, async (tx) => {
+				await tx
+					.update(patients)
+					.set({ mergedIntoPatientId: null })
+					.where(eq(patients.organizationId, orgId));
+			});
+		}
+		await purgeFixtureOrganizations([ORG_ID, OTHER_ORG_ID]);
+	}
 
 	const ORIGINAL_NAME = "Иванова Екатерина Сергеевна";
 	const TYPO_NAME = "Иванова Екалерина Сергеевна"; // Опечатка: 'л' вместо 'т'
@@ -72,103 +133,140 @@ describe("PROSECUTOR 2: АТАКА НА РЕГИСТРАЦИЮ И ДЕДУПЛИ
 	const COMMON_BIRTH_DATE = "1990-05-15";
 
 	before(async () => {
-		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS = "1";
-		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS = "1";
-		process.env.DENTE_DEV_ALLOW_HEADER_ORG = "1";
-		process.env.NODE_ENV = "development";
+		process.env.NODE_ENV = "test";
+		process.env.DENTE_DEV_ALLOW_HEADER_ORG = "0";
+		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS = "0";
+		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS = "0";
+		Reflect.deleteProperty(process.env, "DENTE_CLINICAL_ADMIN_SECRET");
+		process.env.AUTH_TOKEN_SECRET = TEST_SECRET;
+		resetAuthSecretCacheForTests();
 
 		app = createTenantTestApp();
 		await registerPatientRoutes(app);
 		await registerPatientDuplicateRoutes(app);
+		await app.ready();
 
-		clinicHeaders = {
-			"x-dente-clinic-token": signToken(
-				{ organizationId: ORG_ID, clinicId: CLINIC_ID },
-				authTokenSecret(),
-			),
-			"x-dente-staff-token": signToken(
-				{ organizationId: ORG_ID, userId: DOCTOR_ID, role: "doctor" },
-				authTokenSecret(),
-			),
-			"x-organization-id": ORG_ID,
-			"content-type": "application/json",
-		};
+		await resetFixtureData();
 
-		try {
-			// Предварительная зачистка
-			await withFixtureTenant(ORG_ID, async (tx) => {
-				await tx
-					.update(patients)
-					.set({ mergedIntoPatientId: null })
-					.where(eq(patients.organizationId, ORG_ID));
-				await tx.delete(payments).where(eq(payments.organizationId, ORG_ID));
-				await tx.delete(visits).where(eq(visits.organizationId, ORG_ID));
-				await tx.delete(appointments).where(eq(appointments.organizationId, ORG_ID));
-				await tx
-					.delete(patientDuplicateDecisions)
-					.where(eq(patientDuplicateDecisions.organizationId, ORG_ID));
-				await tx.delete(patients).where(eq(patients.organizationId, ORG_ID));
-			});
-			await purgeFixtureOrganizations([ORG_ID]);
+		// Базовый посев основной и чужой организаций, клиник и врачей
+		await withFixtureTenant(ORG_ID, async (tx) => {
+			await tx
+				.insert(organizations)
+				.values({
+					id: ORG_ID,
+					name: "Клиника судебной экспертизы и дедупликации (Prosecutor 2)",
+				})
+				.onConflictDoNothing();
+			await tx
+				.insert(clinics)
+				.values({
+					id: CLINIC_ID,
+					organizationId: ORG_ID,
+					name: "Главный клинический филиал",
+					timezone: "Europe/Moscow",
+				})
+				.onConflictDoNothing();
+			await tx
+				.insert(users)
+				.values({
+					id: DOCTOR_ID,
+					organizationId: ORG_ID,
+					fullName: "Доктор Преображенский Ф.Ф.",
+					role: "doctor",
+					isActive: true,
+				})
+				.onConflictDoNothing();
+		});
 
-			// Базовый посев организации, клиники и доктора
-			await withFixtureTenant(ORG_ID, async (tx) => {
-				await tx
-					.insert(organizations)
-					.values({
-						id: ORG_ID,
-						name: "Клиника судебной экспертизы и дедупликации (Prosecutor 2)",
-					})
-					.onConflictDoNothing();
-				await tx
-					.insert(clinics)
-					.values({
-						id: CLINIC_ID,
-						organizationId: ORG_ID,
-						name: "Главный клинический филиал",
-						timezone: "Europe/Moscow",
-					})
-					.onConflictDoNothing();
-				await tx
-					.insert(users)
-					.values({
-						id: DOCTOR_ID,
-						organizationId: ORG_ID,
-						fullName: "Доктор Преображенский Ф.Ф.",
-						role: "doctor",
-					})
-					.onConflictDoNothing();
-			});
-		} catch (error) {
-			if (!isDatabaseUnavailable(error)) throw error;
-			databaseAvailable = false;
-		}
+		await withFixtureTenant(OTHER_ORG_ID, async (tx) => {
+			await tx
+				.insert(organizations)
+				.values({
+					id: OTHER_ORG_ID,
+					name: "Чужая клиника изоляции (Prosecutor 2)",
+				})
+				.onConflictDoNothing();
+			await tx
+				.insert(clinics)
+				.values({
+					id: OTHER_CLINIC_ID,
+					organizationId: OTHER_ORG_ID,
+					name: "Чужой клинический филиал",
+					timezone: "Europe/Moscow",
+				})
+				.onConflictDoNothing();
+			await tx
+				.insert(users)
+				.values({
+					id: OTHER_DOCTOR_ID,
+					organizationId: OTHER_ORG_ID,
+					fullName: "Чужой Врач Прокурор",
+					role: "doctor",
+					isActive: true,
+				})
+				.onConflictDoNothing();
+		});
+
+		const secret = authTokenSecret();
+		clinicToken = signToken(
+			{ organizationId: ORG_ID, clinicId: CLINIC_ID, type: "clinic" },
+			secret,
+			3600,
+		);
+		otherClinicToken = signToken(
+			{ organizationId: OTHER_ORG_ID, clinicId: OTHER_CLINIC_ID, type: "clinic" },
+			secret,
+			3600,
+		);
+		staffToken = (
+			await issueStaffSession({
+				organizationId: ORG_ID,
+				user: {
+					id: DOCTOR_ID,
+					fullName: "Доктор Преображенский Ф.Ф.",
+					role: "doctor",
+					isMedicalWorker: true,
+					canSignMedicalRecords: true,
+				},
+			})
+		).staffToken;
+		otherStaffToken = (
+			await issueStaffSession({
+				organizationId: OTHER_ORG_ID,
+				user: {
+					id: OTHER_DOCTOR_ID,
+					fullName: "Чужой Врач Прокурор",
+					role: "doctor",
+					isMedicalWorker: true,
+					canSignMedicalRecords: true,
+				},
+			})
+		).staffToken;
 	});
 
 	after(async () => {
-		if (databaseAvailable) {
-			try {
-				await withFixtureTenant(ORG_ID, async (tx) => {
-					await tx
-						.update(patients)
-						.set({ mergedIntoPatientId: null })
-						.where(eq(patients.organizationId, ORG_ID));
-				});
-				await purgeFixtureOrganizations([ORG_ID]);
-			} catch (cleanupErr: unknown) {
-				process.stderr.write(`[prosecutorCloneSaboteur] cleanup error: ${String(cleanupErr)}\n`);
+		invalidateStaffSessionCache(DOCTOR_ID, ORG_ID);
+		invalidateStaffSessionCache(OTHER_DOCTOR_ID, OTHER_ORG_ID);
+		try {
+			await resetFixtureData();
+		} finally {
+			await app?.close();
+			for (const [k, v] of Object.entries(savedEnv)) {
+				if (v === undefined) {
+					Reflect.deleteProperty(process.env, k);
+				} else {
+					process.env[k] = v;
+				}
 			}
+			resetAuthSecretCacheForTests();
 		}
-		await app.close();
 	});
 
 	test("ШАГ 1: Легитимное создание первичного пациента (Иванова Екатерина Сергеевна)", async () => {
-		assert.ok(databaseAvailable, "База данных недоступна");
-
 		const response = await app.inject({
 			method: "POST",
 			url: "/api/patients",
-			headers: clinicHeaders,
+			headers: orgHeaders(true),
 			payload: {
 				fullName: ORIGINAL_NAME,
 				birthDate: COMMON_BIRTH_DATE,
@@ -198,12 +296,10 @@ describe("PROSECUTOR 2: АТАКА НА РЕГИСТРАЦИЮ И ДЕДУПЛИ
 	});
 
 	test("ШАГ 2 [АТАКА]: Регистрация дубля с опечаткой в имени ('Екалерина' вместо 'Екатерина') при том же телефоне и дате рождения", async () => {
-		assert.ok(databaseAvailable, "База данных недоступна");
-
 		const response = await app.inject({
 			method: "POST",
 			url: "/api/patients",
-			headers: clinicHeaders,
+			headers: orgHeaders(true),
 			payload: {
 				fullName: TYPO_NAME,
 				birthDate: COMMON_BIRTH_DATE,
@@ -249,12 +345,10 @@ describe("PROSECUTOR 2: АТАКА НА РЕГИСТРАЦИЮ И ДЕДУПЛИ
 	});
 
 	test("ШАГ 3 [АТАКА]: Регистрация дубля с переставленными словами ФИО ('Екатерина Сергеевна Иванова')", async () => {
-		assert.ok(databaseAvailable, "База данных недоступна");
-
 		const response = await app.inject({
 			method: "POST",
 			url: "/api/patients",
-			headers: clinicHeaders,
+			headers: orgHeaders(true),
 			payload: {
 				fullName: TRANSPOSED_NAME,
 				birthDate: COMMON_BIRTH_DATE,
@@ -284,12 +378,10 @@ describe("PROSECUTOR 2: АТАКА НА РЕГИСТРАЦИЮ И ДЕДУПЛИ
 	});
 
 	test("ШАГ 4 [КОНТРОЛЬ]: Полное совпадение имени и телефона блокируется сервером (HTTP 409)", async () => {
-		assert.ok(databaseAvailable, "База данных недоступна");
-
 		const response = await app.inject({
 			method: "POST",
 			url: "/api/patients",
-			headers: clinicHeaders,
+			headers: orgHeaders(true),
 			payload: {
 				fullName: ORIGINAL_NAME,
 				phone: COMMON_PHONE,
@@ -308,8 +400,6 @@ describe("PROSECUTOR 2: АТАКА НА РЕГИСТРАЦИЮ И ДЕДУПЛИ
 	});
 
 	test("ШАГ 5: Засев исторического дубля в БД и ретроспективный поиск (GET /api/patients/duplicates)", async () => {
-		assert.ok(databaseAvailable, "База данных недоступна");
-
 		// Засеваем в БД дубль напрямую (имитация унаследованных данных до внедрения шлюза)
 		await withFixtureTenant(ORG_ID, async (tx) => {
 			await tx.insert(patients).values({
@@ -325,7 +415,7 @@ describe("PROSECUTOR 2: АТАКА НА РЕГИСТРАЦИЮ И ДЕДУПЛИ
 		const response = await app.inject({
 			method: "GET",
 			url: "/api/patients/duplicates",
-			headers: clinicHeaders,
+			headers: orgHeaders(),
 		});
 
 		assert.equal(response.statusCode, 200, response.body);
@@ -365,8 +455,6 @@ describe("PROSECUTOR 2: АТАКА НА РЕГИСТРАЦИЮ И ДЕДУПЛИ
 	});
 
 	test("ШАГ 6 [СЛИЯНИЕ]: Засев клинических данных вторичной карты (визиты, приёмы, оплаты)", async () => {
-		assert.ok(databaseAvailable, "База данных недоступна");
-
 		// Засеваем на вторичную карту (клон):
 		// 1 приём, 1 визит, 1 платёж
 		await withFixtureTenant(ORG_ID, async (tx) => {
@@ -414,12 +502,10 @@ describe("PROSECUTOR 2: АТАКА НА РЕГИСТРАЦИЮ И ДЕДУПЛИ
 	});
 
 	test("ШАГ 7 [СЛИЯНИЕ]: Выполнение POST /api/patients/duplicates/merge и инспекция БД", async () => {
-		assert.ok(databaseAvailable, "База данных недоступна");
-
 		const response = await app.inject({
 			method: "POST",
 			url: "/api/patients/duplicates/merge",
-			headers: clinicHeaders,
+			headers: orgHeaders(true),
 			payload: {
 				primaryPatientId: originalPatientId,
 				duplicatePatientId: SEEDED_DUPLICATE_ID,
@@ -432,7 +518,9 @@ describe("PROSECUTOR 2: АТАКА НА РЕГИСТРАЦИЮ И ДЕДУПЛИ
 			200,
 			`Слияние должно завершиться кодом 200 OK: ${response.body}`,
 		);
-		const mergeResult = JSON.parse(response.body);
+		const mergeResult = z
+			.object({ ok: z.boolean() })
+			.parse(JSON.parse(response.body));
 		assert.equal(mergeResult.ok, true);
 
 		// =========================================================================
@@ -546,12 +634,10 @@ describe("PROSECUTOR 2: АТАКА НА РЕГИСТРАЦИЮ И ДЕДУПЛИ
 	});
 
 	test("ШАГ 8 [ЗАЩИТА]: Повторное слияние уже объединенной карты отклоняется (HTTP 409)", async () => {
-		assert.ok(databaseAvailable, "База данных недоступна");
-
 		const response = await app.inject({
 			method: "POST",
 			url: "/api/patients/duplicates/merge",
-			headers: clinicHeaders,
+			headers: orgHeaders(true),
 			payload: {
 				primaryPatientId: originalPatientId,
 				duplicatePatientId: SEEDED_DUPLICATE_ID,
@@ -564,18 +650,18 @@ describe("PROSECUTOR 2: АТАКА НА РЕГИСТРАЦИЮ И ДЕДУПЛИ
 			409,
 			`Повторное слияние обязано отвергаться с 409, получено ${response.statusCode}`,
 		);
-		const body = JSON.parse(response.body);
+		const body = z
+			.object({ error: z.string(), message: z.string() })
+			.parse(JSON.parse(response.body));
 		assert.equal(body.error, "PatientMergeRejected");
-		assert.match(String(body.message), /уже объединена/);
+		assert.match(body.message, /уже объединена/);
 	});
 
 	test("ШАГ 9 [ЗАЩИТА]: Самослияние (primaryId === duplicateId) отклоняется (HTTP 400)", async () => {
-		assert.ok(databaseAvailable, "База данных недоступна");
-
 		const response = await app.inject({
 			method: "POST",
 			url: "/api/patients/duplicates/merge",
-			headers: clinicHeaders,
+			headers: orgHeaders(true),
 			payload: {
 				primaryPatientId: originalPatientId,
 				duplicatePatientId: originalPatientId,
@@ -587,6 +673,186 @@ describe("PROSECUTOR 2: АТАКА НА РЕГИСТРАЦИЮ И ДЕДУПЛИ
 			response.statusCode,
 			400,
 			`Самослияние должно отвергаться кодом 400 Bad Request, получено ${response.statusCode}`,
+		);
+	});
+
+	test("ШАГ 10 [FORCE RLS]: запрет анонимного доступа, подмены x-organization-id и изоляция строк", async () => {
+		const unauthReqs: Array<{
+			method: "GET" | "POST";
+			url: string;
+			payload?: Record<string, unknown>;
+		}> = [
+			{
+				method: "POST",
+				url: "/api/patients",
+				payload: {
+					fullName: "Анонимный Захватчик Тестовый",
+					phone: "+7 916 000-00-01",
+					birthDate: "1991-01-01",
+				},
+			},
+			{ method: "GET", url: "/api/patients/duplicates" },
+			{ method: "GET", url: `/api/patients/${originalPatientId}/duplicates` },
+			{
+				method: "POST",
+				url: "/api/patients/duplicates/merge",
+				payload: {
+					primaryPatientId: originalPatientId,
+					duplicatePatientId: SEEDED_DUPLICATE_ID,
+				},
+			},
+			{
+				method: "POST",
+				url: "/api/patients/duplicates/dismiss",
+				payload: {
+					leftPatientId: originalPatientId,
+					rightPatientId: SEEDED_DUPLICATE_ID,
+				},
+			},
+		];
+		for (const req of unauthReqs) {
+			const res = await app.inject({
+				method: req.method,
+				url: req.url,
+				headers: {
+					[ORGANIZATION_HEADER]: ORG_ID,
+					organizationid: ORG_ID,
+					...(req.method === "POST" ? { "idempotency-key": randomUUID() } : {}),
+				},
+				...(req.payload ? { payload: req.payload } : {}),
+			});
+			assert.equal(res.statusCode, 401, `${req.method} ${req.url}: ${res.body}`);
+		}
+
+		const foreignList = await app.inject({
+			method: "GET",
+			url: "/api/patients/duplicates",
+			headers: otherHeaders(false, ORG_ID),
+		});
+		assert.equal(foreignList.statusCode, 200, foreignList.body);
+		const foreignListBody = z
+			.object({ candidates: z.array(z.unknown()), dismissedPairs: z.number() })
+			.parse(JSON.parse(foreignList.body));
+		assert.equal(foreignListBody.candidates.length, 0);
+		assert.equal(foreignListBody.dismissedPairs, 0);
+
+		const foreignByPatient = await app.inject({
+			method: "GET",
+			url: `/api/patients/${originalPatientId}/duplicates`,
+			headers: otherHeaders(false, ORG_ID),
+		});
+		assert.equal(foreignByPatient.statusCode, 404, foreignByPatient.body);
+
+		const foreignDismiss = await app.inject({
+			method: "POST",
+			url: "/api/patients/duplicates/dismiss",
+			headers: otherHeaders(true, ORG_ID),
+			payload: {
+				leftPatientId: originalPatientId,
+				rightPatientId: SEEDED_DUPLICATE_ID,
+			},
+		});
+		assert.equal(foreignDismiss.statusCode, 404, foreignDismiss.body);
+
+		const foreignMerge = await app.inject({
+			method: "POST",
+			url: "/api/patients/duplicates/merge",
+			headers: otherHeaders(true, ORG_ID),
+			payload: {
+				primaryPatientId: originalPatientId,
+				duplicatePatientId: SEEDED_DUPLICATE_ID,
+			},
+		});
+		assert.equal(foreignMerge.statusCode, 409, foreignMerge.body);
+		assert.match(foreignMerge.body, /не найдена/);
+
+		const foreignCreate = await app.inject({
+			method: "POST",
+			url: "/api/patients",
+			headers: otherHeaders(true, ORG_ID),
+			payload: {
+				fullName: "Пациент Чужой Клиники",
+				phone: "+7 916 555-99-00",
+				birthDate: "1993-03-03",
+			},
+		});
+		assert.equal(foreignCreate.statusCode, 201, foreignCreate.body);
+		const foreignPatient = z
+			.object({ id: z.string() })
+			.parse(JSON.parse(foreignCreate.body));
+
+		const tables = [
+			"patients",
+			"appointments",
+			"visits",
+			"payments",
+			"patient_duplicate_decisions",
+			"patient_archive_reasons_and_blacklists",
+		];
+
+		await withTxLocalRlsTesterRole(
+			{ tenantId: OTHER_ORG_ID, selectTables: tables },
+			async (tx) => {
+				assert.equal(
+					(await tx.select({ id: patients.id }).from(patients).where(eq(patients.organizationId, ORG_ID))).length,
+					0,
+				);
+				assert.equal(
+					(await tx.select({ id: appointments.id }).from(appointments).where(eq(appointments.organizationId, ORG_ID))).length,
+					0,
+				);
+				assert.equal(
+					(await tx.select({ id: visits.id }).from(visits).where(eq(visits.organizationId, ORG_ID))).length,
+					0,
+				);
+				assert.equal(
+					(await tx.select({ id: payments.id }).from(payments).where(eq(payments.organizationId, ORG_ID))).length,
+					0,
+				);
+				assert.equal(
+					(await tx.select({ id: patientDuplicateDecisions.id }).from(patientDuplicateDecisions).where(eq(patientDuplicateDecisions.organizationId, ORG_ID))).length,
+					0,
+				);
+				assert.equal(
+					(await tx.select({ id: patientArchiveReasonsAndBlacklists.id }).from(patientArchiveReasonsAndBlacklists).where(eq(patientArchiveReasonsAndBlacklists.organizationId, ORG_ID))).length,
+					0,
+				);
+				assert.equal(
+					(await tx.select({ id: patients.id }).from(patients).where(eq(patients.id, foreignPatient.id))).length,
+					1,
+				);
+			},
+		);
+
+		await withTxLocalRlsTesterRole(
+			{ tenantId: ORG_ID, selectTables: tables },
+			async (tx) => {
+				assert.equal(
+					(await tx.select({ id: patients.id }).from(patients).where(eq(patients.id, foreignPatient.id))).length,
+					0,
+				);
+				assert.ok(
+					(await tx.select({ id: patients.id }).from(patients).where(eq(patients.organizationId, ORG_ID))).length >= 2,
+				);
+				assert.equal(
+					(await tx.select({ id: appointments.id }).from(appointments).where(eq(appointments.organizationId, ORG_ID))).length,
+					1,
+				);
+				assert.equal(
+					(await tx.select({ id: visits.id }).from(visits).where(eq(visits.organizationId, ORG_ID))).length,
+					1,
+				);
+				assert.equal(
+					(await tx.select({ id: payments.id }).from(payments).where(eq(payments.organizationId, ORG_ID))).length,
+					1,
+				);
+				assert.ok(
+					(await tx.select({ id: patientDuplicateDecisions.id }).from(patientDuplicateDecisions).where(eq(patientDuplicateDecisions.organizationId, ORG_ID))).length >= 1,
+				);
+				assert.ok(
+					(await tx.select({ id: patientArchiveReasonsAndBlacklists.id }).from(patientArchiveReasonsAndBlacklists).where(eq(patientArchiveReasonsAndBlacklists.organizationId, ORG_ID))).length >= 1,
+				);
+			},
 		);
 	});
 });
