@@ -6,6 +6,7 @@
 
 import { kopecksToRubles } from "@dental/shared";
 import { and, asc, eq } from "drizzle-orm";
+import { toSafeKopecksNumber } from "../../core/safeJson.js";
 import { toPlainRecord } from "../../lib/safeHttpJson.js";
 import { type TenantDb, withTenantReadCtx, withTenantWriteCtx } from "../rls.js";
 import * as schema from "../schema.js";
@@ -186,19 +187,22 @@ function buildClinicFiscalSettingsDto(
 		kkmSerialNumber,
 		branchId,
 		kkmActive,
-		cashBoxes: boxes.map((b) => ({
-			id: b.id,
-			name: b.name,
-			type: b.type,
-			isMain: Boolean(b.isMain),
-			isCashless: Boolean(b.isCashless),
-			kkmModel: b.kkmModel ?? null,
-			kkmSerialNumber: b.kkmSerialNumber ?? null,
-			kkmActive: Boolean(b.kkmActive),
-			branchId: b.branchId ?? null,
-			balanceKopecks: Number(b.balanceKopecks ?? 0),
-			balanceRub: kopecksToRubles(Number(b.balanceKopecks ?? 0)),
-		})),
+		cashBoxes: boxes.map((b) => {
+			const balanceKopecks = toSafeKopecksNumber(b.balanceKopecks);
+			return {
+				id: b.id,
+				name: b.name,
+				type: b.type,
+				isMain: Boolean(b.isMain),
+				isCashless: Boolean(b.isCashless),
+				kkmModel: b.kkmModel ?? null,
+				kkmSerialNumber: b.kkmSerialNumber ?? null,
+				kkmActive: Boolean(b.kkmActive),
+				branchId: b.branchId ?? null,
+				balanceKopecks,
+				balanceRub: kopecksToRubles(balanceKopecks),
+			};
+		}),
 		updatedAt: org.updatedAt.toISOString(),
 	};
 }

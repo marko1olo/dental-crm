@@ -1,5 +1,6 @@
 import { kopecksToRubles } from "@dental/shared";
 import { and, eq, inArray } from "drizzle-orm";
+import { toSafeKopecksNumber } from "../../core/safeJson.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
 import {
 	buildPatientLedgers,
@@ -152,8 +153,8 @@ export async function patientAccountBalancesRub(
 		invoiceId: row.invoiceId ?? null,
 		status: row.status,
 		quantity: row.quantity,
-		unitPriceRub: kopecksToRubles(Number(row.unitPriceKopecks ?? 0)),
-		discountRub: kopecksToRubles(Number(row.discountKopecks ?? 0)),
+		unitPriceRub: kopecksToRubles(toSafeKopecksNumber(row.unitPriceKopecks)),
+		discountRub: kopecksToRubles(toSafeKopecksNumber(row.discountKopecks)),
 	}));
 
 	const paymentRows: PaymentRow[] = rawPaymentRows.map((row) => ({

@@ -20,6 +20,7 @@ import {
 	type Visit,
 	visitSchema,
 } from "@dental/shared";
+import { toSafeKopecksNumber } from "../../../core/safeJson.js";
 import { browserRenderableImageMimeType } from "../../../imaging/previewFormats.js";
 import { staffAuthorityFlags } from "../../../security/permissions.js";
 import * as schema from "../../schema.js";
@@ -224,7 +225,7 @@ export function extractAppointments(
 							dueDate: matchedOrder.dueDate ? iso(matchedOrder.dueDate) : null,
 							status: mappedStatus,
 							stage: mappedStatus,
-							priceRub: matchedOrder.priceKopecks != null ? kopecksToRubles(matchedOrder.priceKopecks) : null,
+							priceRub: matchedOrder.priceKopecks != null ? kopecksToRubles(toSafeKopecksNumber(matchedOrder.priceKopecks)) : null,
 						}
 					: null,
 			};
@@ -262,8 +263,8 @@ export function extractTreatmentItems(
 			snapshotServiceCategory: null,
 			toothCode: item.toothCode ?? null,
 			quantity: Math.max(1, Math.round(Number(item.quantity) || 1)),
-			unitPriceRub: Math.max(0, kopecksToRubles(Number(item.unitPriceKopecks ?? 0))),
-			discountRub: Math.max(0, kopecksToRubles(Number(item.discountKopecks ?? 0))),
+			unitPriceRub: Math.max(0, kopecksToRubles(toSafeKopecksNumber(item.unitPriceKopecks))),
+			discountRub: Math.max(0, kopecksToRubles(toSafeKopecksNumber(item.discountKopecks))),
 			status: item.status,
 			plannedDoctorUserId: item.plannedDoctorUserId ?? null,
 			plannedChairId: item.plannedChairId ?? null,

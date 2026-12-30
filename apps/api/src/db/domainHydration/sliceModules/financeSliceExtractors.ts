@@ -14,6 +14,7 @@ import {
 	paymentSchema,
 	staffRoleSchema,
 } from "@dental/shared";
+import { toSafeKopecksNumber } from "../../../core/safeJson.js";
 import {
 	buildPatientLedgers,
 	patientAccountBalanceKopecks,
@@ -47,8 +48,8 @@ export function extractPatients(
 			invoiceId: item.invoiceId,
 			status: item.status,
 			quantity: item.quantity,
-			unitPriceRub: kopecksToRubles(Number(item.unitPriceKopecks ?? 0)),
-			discountRub: kopecksToRubles(Number(item.discountKopecks ?? 0)),
+			unitPriceRub: kopecksToRubles(toSafeKopecksNumber(item.unitPriceKopecks)),
+			discountRub: kopecksToRubles(toSafeKopecksNumber(item.discountKopecks)),
 		})),
 		paymentRows.map((payment) => ({
 			patientId: payment.patientId,
@@ -118,7 +119,7 @@ export function extractPayments(
 ): Payment[] {
 	return collect<Payment>(
 		paymentRows.map((payment) => {
-			const rawAmountKopecks = Number(payment.amountKopecks ?? 0);
+			const rawAmountKopecks = toSafeKopecksNumber(payment.amountKopecks);
 			const isNegativeRefund = rawAmountKopecks < 0 || payment.status === "refunded";
 			const normalizedAmountRub = kopecksToRubles(
 				isNegativeRefund ? Math.abs(rawAmountKopecks) : rawAmountKopecks,
@@ -192,7 +193,7 @@ export function extractDocuments(
 			issuedAt: iso(document.issuedAt),
 			totalAmountRub:
 				document.totalAmountKopecks != null
-					? kopecksToRubles(Number(document.totalAmountKopecks))
+					? kopecksToRubles(toSafeKopecksNumber(document.totalAmountKopecks))
 					: null,
 			taxYear: document.taxYear ?? null,
 			taxPayerInn: document.taxPayerInn ?? null,

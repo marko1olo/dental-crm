@@ -22,6 +22,7 @@
 import { randomUUID } from "node:crypto";
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
+import { toSafeKopecksNumber } from "../core/safeJson.js";
 import type { TenantDb } from "./client.js";
 
 class PriceFreezeHttpError extends Error {
@@ -68,8 +69,8 @@ import {
 	formatShortEntityCode,
 	isValidUuid,
 	kopecksToRubles,
+	parseStrictRublesToKopecks,
 	percentageOfKopecks,
-	rublesToKopecks,
 	sumKopecks,
 } from "@dental/shared";
 import {
@@ -78,6 +79,37 @@ import {
 } from "@dental/shared";
 
 export type TreatmentPlanDiscountMode = "none" | "plan_fixed" | "on_selection";
+
+function resolveItemAmountKopecks(
+	kopecksValue: bigint | number | null | undefined,
+	legacyRubValue: string | number | null | undefined,
+): number {
+	if (kopecksValue != null) {
+		const safeKopecks = toSafeKopecksNumber(kopecksValue, Number.NaN);
+		if (!Number.isFinite(safeKopecks)) {
+			throw new RangeError(
+				`Некорректное значение копеек позиции плана: ${String(kopecksValue)}`,
+			);
+		}
+		if (safeKopecks > 0) {
+			return safeKopecks;
+		}
+	}
+	if (
+		legacyRubValue === null ||
+		legacyRubValue === undefined ||
+		legacyRubValue === ""
+	) {
+		return 0;
+	}
+	const parsed = parseStrictRublesToKopecks(legacyRubValue);
+	if (parsed === null) {
+		throw new RangeError(
+			`Некорректное рублёвое значение позиции плана: ${String(legacyRubValue)}`,
+		);
+	}
+	return parsed;
+}
 
 export interface FrozenPriceItem {
 	priceId: string;
@@ -204,14 +236,14 @@ export async function issuePriceFreezeToken(
 				? item.priceId.slice(separatorIndex + 2)
 				: (catalogEntry?.name || item.priceId);
 
-		const itemDiscountKopecks =
-			item.discountKopecks != null && Number(item.discountKopecks) > 0
-				? Number(item.discountKopecks)
-				: rublesToKopecks(Number(item.discount || 0));
-		const itemPriceKopecks =
-			item.priceKopecks != null && Number(item.priceKopecks) > 0
-				? Number(item.priceKopecks)
-				: rublesToKopecks(Number(item.price || 0));
+		const itemDiscountKopecks = resolveItemAmountKopecks(
+			item.discountKopecks,
+			item.discount,
+		);
+		const itemPriceKopecks = resolveItemAmountKopecks(
+			item.priceKopecks,
+			item.price,
+		);
 		return {
 			priceId: item.priceId,
 			serviceId: pureServiceId && pureServiceId.length > 0 ? pureServiceId : null,
@@ -393,15 +425,12 @@ export async function setPlanDiscountMode(
 
 	for (const item of items) {
 		const qty = Math.max(1, item.quantity || 1);
-		const unitPriceKop =
-			item.priceKopecks != null && Number(item.priceKopecks) > 0
-				? Number(item.priceKopecks)
-				: rublesToKopecks(Number(item.price || 0));
+		const unitPriceKop = resolveItemAmountKopecks(item.priceKopecks, item.price);
 		const lineBaseKop = unitPriceKop * qty;
-		const existingLineDiscountKop =
-			item.discountKopecks != null && Number(item.discountKopecks) > 0
-				? Number(item.discountKopecks)
-				: rublesToKopecks(Number(item.discount || 0));
+		const existingLineDiscountKop = resolveItemAmountKopecks(
+			item.discountKopecks,
+			item.discount,
+		);
 		let lineDiscountKop = 0;
 
 		if (discountMode === "none") {

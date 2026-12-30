@@ -186,7 +186,7 @@ function mapDocument(
 ): GeneratedDocument {
 	const resolvedTotalAmountKopecks =
 		record.totalAmountKopecks !== null && record.totalAmountKopecks !== undefined
-			? Number(record.totalAmountKopecks)
+			? toSafeKopecksNumber(record.totalAmountKopecks)
 			: null;
 	return {
 		id: record.id,
@@ -307,7 +307,7 @@ export async function createGeneratedDocumentInDb(
 		kind: GeneratedDocument["kind"];
 		title?: string | undefined;
 		totalAmountRub?: number | null | undefined;
-		totalAmountKopecks?: number | null | undefined;
+		totalAmountKopecks?: number | bigint | null | undefined;
 		taxYear?: number | null | undefined;
 		taxPayerInn?: string | null | undefined;
 		payload?: Record<string, unknown> | null | undefined;
@@ -353,7 +353,7 @@ export async function createGeneratedDocumentInDb(
 		const title = input.title?.trim() || documentTitles[input.kind] || "Документ";
 		const resolvedTotalAmountKopecks =
 			input.totalAmountKopecks !== undefined && input.totalAmountKopecks !== null
-				? Number(input.totalAmountKopecks)
+				? toSafeKopecksNumber(input.totalAmountKopecks, Number.NaN)
 				: (input.totalAmountRub !== undefined && input.totalAmountRub !== null
 					? rublesToKopecks(input.totalAmountRub)
 					: null);
@@ -368,7 +368,7 @@ export async function createGeneratedDocumentInDb(
 				status: "draft",
 				totalAmountKopecks:
 					resolvedTotalAmountKopecks !== null
-						? BigInt(Math.round(resolvedTotalAmountKopecks))
+						? BigInt(resolvedTotalAmountKopecks)
 						: null,
 				taxYear: input.taxYear ?? null,
 				taxPayerInn: input.taxPayerInn ?? null,
@@ -453,7 +453,7 @@ export async function issueGeneratedDocumentInDb(
 		taxXmlSourceSnapshot?: TaxXmlSourceSnapshot | null;
 		taxXmlSnapshot?: TaxXmlSnapshot | null;
 		totalAmountRub?: number | null | undefined;
-		totalAmountKopecks?: number | null | undefined;
+		totalAmountKopecks?: number | bigint | null | undefined;
 		tx?: TenantDb | undefined;
 	},
 ): Promise<GeneratedDocument | null> {
@@ -485,7 +485,7 @@ export async function issueGeneratedDocumentInDb(
 
 		const resolvedTotalAmountKopecks =
 			options.totalAmountKopecks !== undefined && options.totalAmountKopecks !== null
-				? BigInt(Math.round(Number(options.totalAmountKopecks)))
+				? BigInt(toSafeKopecksNumber(options.totalAmountKopecks, Number.NaN))
 				: (options.totalAmountRub !== undefined && options.totalAmountRub !== null
 					? BigInt(rublesToKopecks(options.totalAmountRub))
 					: existing.totalAmountKopecks);
