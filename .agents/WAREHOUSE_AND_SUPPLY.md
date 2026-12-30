@@ -1,6 +1,10 @@
 # 📦 Warehouse, Supply Chain & Clinical Consumables Highway
 
-> **Срез синхронизации `2026-12-30` (`HEAD = 31b650ce08`, `DocsSync-Wave25` — `B248`, `B244` ✅):**
+> **Срез синхронизации `2026-12-30` (`HEAD = 5d0b5266e8`, `DocsSync-Wave27` — `B256` ✅):**
+> - **✅ `703e02fd68` (`B256`, `8` ф., `10/10 mut KILLED`, `4/4 ×2`, `9/10` regress):** `pricelistBomQueries.ts` переведён на `parseStrictPositiveQuantity` (`0` тихих `|| 1`), чистый `BigInt`-аккумулятор и org-scoped `LEFT JOIN inventory_items` для `procedureMaterialRules`; из `pricelistReadQueries.ts` убраны мёртвые импорты `logger`/`safeLogError`.
+> - **🟡 Открыто (`Wave27`):** `procedureRuleRoutes.ts:42-45` (`Number(unitCostKopecks)`, в работе `B267`), `pricelistBomQueries.ts:256` (`r.inventoryItemId || r.materialItemId || serviceId`).
+>
+> *Предыдущий срез синхронизации `2026-12-30` (`HEAD = 31b650ce08`, `DocsSync-Wave25` — `B248`, `B244` ✅):**
 > - **✅ `0066899d97` (`B248`, `6` ф., `7/7 mut KILLED`, `5/5 ×2`, `FORCE RLS`) · `7f1cad8f96` (`B244`, `9/9 mut`, `10/10 mdlp`):** `inventoryQuery.ts`, `pricelistBomQueries.ts`, `pricelistReadQueries.ts` переведены на `toSafeKopecksNumber` (`apps/api/src/db/` `\bNumber\([^)]*Kopecks → 0/0`); в `deadRoutesSyncLanMdlpAndDupFetch6G.test.tsx` секция 3 переписана под живой пакетный `mdlpApiClient.ts` (`MdlpOfflineDrawer` удалён в `36214c67d152`).
 > - **🟡 Открыто (`B252` в работе + хвосты `B248`):** `apps/web/src/hooks/useChairsideErgonomics.ts:185` (`POST /api/mdlp/queue/add` → `404`, `B252`); `pricelistBomQueries.ts:134,175,178` (`quantity || 1`, `costRub: 0`), `pricelistReadQueries.ts:12`.
 >

@@ -1,6 +1,10 @@
 # 📞 Telephony Highway, Doctor Sterile Zone & Patient Self-Checkin Portal
 
-> **Срез синхронизации `2026-12-30` (`HEAD = 1850ef0ff8`, `DocsSync-Wave26` — `B240`, `B251`, `B252` ✅):**
+> **Срез синхронизации `2026-12-30` (`HEAD = 5d0b5266e8`, `DocsSync-Wave27` — `B256` ✅):**
+> - **✅ `703e02fd68` (`B256`, `8` ф., `10/10 mut KILLED`, `4/4 ×2`, `9/10` regress):** `CallerLookupService` возвращает `balanceRub: null` / `debtRub: null` / `"Не рассчитан"` при `null`/ошибке расчёта долга (без тихого `0`), переведён план на `BigInt` + проброс `RangeError`; `uisSmsChatQuotasQuery` бросает `RangeError` на дробные/отрицательные/unsafe `smsCostKopecks` (`= db` оставлен из-за `domain56CommunicationsFixer.test.ts:132-137`).
+> - **🟡 Открыто (`Wave27`):** расширить `packages/shared/src/telephony/patientSummaryTypes.ts` и `IncomingCallerCardCompact` под `balanceRub: number | null` / `debtRub: number | null`.
+>
+> *Предыдущий срез синхронизации `2026-12-30` (`HEAD = 1850ef0ff8`, `DocsSync-Wave26` — `B240`, `B251`, `B252` ✅):**
 > - **✅ `a392fc753b` (`B240`, `17` ф., `12/12 mut KILLED`, `4/4 ×2`, `route-factories OK`):** `telephonyOutboundClients.ts`, `telephonyTransferClient.ts`, `streamingRecordingDownloader.ts`, `VkApiClient.ts` переведены с `AbortSignal.timeout` на `combineAbortSignals` (**`apps/api/src/` прод `AbortSignal.timeout` → `0/0`** реальных вызовов).
 > - **✅ `902348276e` (`B251`, `12` ф., `12/12 mut KILLED`, `7/7 ×2`, `49/49` regress, `copy-slop 0/0`) · `1850ef0ff8` (`B252`, `17` ф., `11/11 mut KILLED`, `6/6 ×2`):** очищены тексты ошибок в `campaignPanel/*` (`useCampaignDataLoader`, `useCampaignExecution`, `useCampaignPanel`), `useGuestLabPortalState`, `useCommunicationConsents`, `useMaxSettings`, `useTelegramSettings`, `telegramPublicUrlDraft` (`apps/web/src/components/` `"Ошибка выполнения операции"` → **`0/0`**).
 > - **🟡 Открыто (`Wave26`):** двойной таймер в `streamingRecordingDownloader.ts:118,216` (`combineAbortSignals(timeoutMs)` + `{ requestTimeoutMs: timeoutMs }`); `campaignPanel/types.ts:116-137` (**`2` красных тоста подряд** + клон `extractHttpStatus`), `campaignPanel/index.tsx:48`, `useCampaignDataLoader.ts:53`, `deliveryConsole/constants.ts:60-79` (`extractHttpStatus` — `6` клонов в `apps/web/src`).
