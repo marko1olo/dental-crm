@@ -557,7 +557,7 @@ export const TelegramStudioModal: React.FC<TelegramStudioModalProps> = ({
 										className={[
 											"h-auto min-h-[44px] w-full p-2.5 rounded-xl text-left flex-col items-start",
 											selected
-												? "border-[var(--primary)] bg-[var(--teal-surface,var(--paper-soft))]"
+												? "border-[var(--primary)] bg-[var(--teal-surface)]"
 												: "bg-[var(--paper)]",
 										].join(" ")}
 									>
@@ -675,7 +675,7 @@ export const TelegramStudioModal: React.FC<TelegramStudioModalProps> = ({
 								onClick={opt.toggle}
 								className={
 									opt.active
-										? "border-[var(--primary)] bg-[var(--teal-surface,var(--paper-soft))]"
+										? "border-[var(--primary)] bg-[var(--teal-surface)]"
 										: ""
 								}
 								leftIcon={opt.active ? <Check className="w-3.5 h-3.5 shrink-0" aria-hidden="true" /> : undefined}
@@ -712,7 +712,7 @@ export const TelegramStudioModal: React.FC<TelegramStudioModalProps> = ({
 
 							<details className="text-xs text-[var(--ink-muted)]">
 								<summary className="cursor-pointer font-medium text-[var(--ink)] inline-flex items-center gap-1.5 select-none">
-									<BookOpen className="w-3.5 h-3.5 text-[var(--primary)]" aria-hidden="true" />
+									<BookOpen className="w-3.5 h-3.5 text-[var(--primary-text)]" aria-hidden="true" />
 									<span>Пошаговая инструкция подключения</span>
 								</summary>
 								<div className="mt-2 space-y-2">

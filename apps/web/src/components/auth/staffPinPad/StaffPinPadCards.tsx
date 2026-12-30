@@ -20,6 +20,11 @@ export function StaffPinPadCard({ staff, isSelected, pinHint, onSelect }: StaffP
 		: "??";
 	const roleText = typeof staff?.role === "string" ? formatDoctorRole(staff.role, t) : "";
 	const roleAndPin = pinHint ? `${roleText} · ${pinHint}` : roleText;
+	const avatarBg =
+		typeof staff.color === "string" && staff.color
+			? staff.color
+			: "var(--primary)";
+	const usesPrimaryBg = avatarBg === "var(--primary)";
 
 	return (
 		<DenteButton
@@ -33,10 +38,8 @@ export function StaffPinPadCard({ staff, isSelected, pinHint, onSelect }: StaffP
 			<div
 				className="auth-staff-avatar"
 				style={{
-					backgroundColor:
-						typeof staff.color === "string" && staff.color
-							? staff.color
-							: "var(--primary)",
+					backgroundColor: avatarBg,
+					...(usesPrimaryBg ? { color: "var(--primary-fg)" } : {}),
 				}}
 			>
 				{initials}

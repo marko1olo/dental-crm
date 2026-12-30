@@ -283,10 +283,10 @@ export const ForgotPasswordHelpPanel: React.FC<ForgotPasswordHelpPanelProps> = (
 				{successMessage ? (
 					<div
 						role="status"
-						className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2.5 flex items-start gap-2 text-xs text-[var(--ink)]"
+						className="rounded-lg border border-[var(--ok-fg)]/30 bg-[var(--ok-bg)] px-3 py-2.5 flex items-start gap-2 text-xs text-[var(--ink)]"
 						data-testid="forgot-password-success"
 					>
-						<CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600 dark:text-emerald-400 mt-0.5" aria-hidden="true" />
+						<CheckCircle2 className="w-4 h-4 shrink-0 text-[var(--ok-fg)] mt-0.5" aria-hidden="true" />
 						<span className="break-words">{successMessage}</span>
 					</div>
 				) : null}
@@ -444,7 +444,7 @@ export const ForgotPasswordHelpPanel: React.FC<ForgotPasswordHelpPanelProps> = (
 					<div className="rounded-lg border border-[var(--line)] bg-[var(--paper)] p-2.5 space-y-2">
 						<div className="flex items-center justify-between gap-2">
 							<span className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--ink)]">
-								<Laptop className="w-4 h-4 shrink-0 text-[var(--primary)]" aria-hidden="true" />
+								<Laptop className="w-4 h-4 shrink-0 text-[var(--primary-text)]" aria-hidden="true" />
 								{t("auth.recoveryLocalResetTitle")}
 							</span>
 							<DenteButton
@@ -452,6 +452,7 @@ export const ForgotPasswordHelpPanel: React.FC<ForgotPasswordHelpPanelProps> = (
 								variant="ghost"
 								size="sm"
 								onClick={() => setShowLocalReset((v) => !v)}
+								className="max-md:min-h-[44px] max-md:h-11"
 								data-testid="toggle-local-physical-reset"
 							>
 								{showLocalReset ? t("common.hide") : t("common.open")}
@@ -517,7 +518,7 @@ export const ForgotPasswordHelpPanel: React.FC<ForgotPasswordHelpPanelProps> = (
 				<div className="space-y-2 pt-1 border-t border-[var(--line-subtle)]">
 					<div className="rounded-lg border border-[var(--line)] bg-[var(--paper)] p-2.5 space-y-1">
 						<div className="flex items-center gap-2 text-xs font-semibold text-[var(--ink)]">
-							<UserCheck className="w-4 h-4 shrink-0 text-[var(--primary)]" aria-hidden="true" />
+							<UserCheck className="w-4 h-4 shrink-0 text-[var(--primary-text)]" aria-hidden="true" />
 							<span>{t("auth.recoveryStaffHelpTitle")}</span>
 						</div>
 						<p className="m-0 text-xs leading-snug text-[var(--ink-muted)]">
@@ -527,7 +528,7 @@ export const ForgotPasswordHelpPanel: React.FC<ForgotPasswordHelpPanelProps> = (
 
 					<div className="rounded-lg border border-[var(--line)] bg-[var(--paper)] p-2.5 space-y-1">
 						<div className="flex items-center gap-2 text-xs font-semibold text-[var(--ink)]">
-							<Building2 className="w-4 h-4 shrink-0 text-[var(--primary)]" aria-hidden="true" />
+							<Building2 className="w-4 h-4 shrink-0 text-[var(--primary-text)]" aria-hidden="true" />
 							<span>{t("auth.recoveryOwnerHelpTitle")}</span>
 						</div>
 						<p className="m-0 text-xs leading-snug text-[var(--ink-muted)]">

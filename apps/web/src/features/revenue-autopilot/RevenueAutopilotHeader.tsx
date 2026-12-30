@@ -45,7 +45,7 @@ export const RevenueAutopilotHeader: React.FC<RevenueAutopilotHeaderProps> = ({
 			data-testid="revenue-autopilot-header"
 		>
 			<div className="flex items-center gap-3 min-w-0">
-				<div className="w-9 h-9 rounded-xl bg-[var(--primary)]/10 text-[var(--primary)] flex items-center justify-center shrink-0">
+				<div className="w-9 h-9 rounded-xl bg-[var(--teal-surface)] text-[var(--primary-text)] flex items-center justify-center shrink-0">
 					<Zap className="w-4 h-4" aria-hidden="true" />
 				</div>
 				<div className="min-w-0">

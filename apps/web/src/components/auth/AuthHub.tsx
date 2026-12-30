@@ -222,7 +222,7 @@ export function AuthHub({ onSuccess }: AuthHubProps) {
 							/>
 							<div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-[var(--paper-soft)] border border-[var(--line)] text-xs">
 								<span className="inline-flex items-center gap-1.5 text-[var(--ink-muted)] truncate">
-									<Laptop className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />
+									<Laptop className="w-3.5 h-3.5 text-[var(--primary-text)] shrink-0" />
 									<span className="truncate">
 										{t("auth.modeLabel")}{" "}
 										<strong className="font-medium text-[var(--ink)]">

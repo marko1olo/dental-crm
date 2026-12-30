@@ -202,7 +202,7 @@ export const NetworkHqDashboardTab: React.FC = () => {
 				<div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
 					<div className="space-y-1 min-w-0">
 						<div className="flex items-center gap-2">
-							<Building2 className="w-4 h-4 text-[var(--primary)] shrink-0" />
+							<Building2 className="w-4 h-4 text-[var(--primary-text)] shrink-0" />
 							<h2 className="text-base font-semibold text-[var(--ink)]">
 								Консолидированный срез сети клиник
 							</h2>

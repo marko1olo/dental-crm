@@ -115,7 +115,7 @@ export const MustChangePasswordModal: React.FC<MustChangePasswordModalProps> = (
 			>
 				<div className="rounded-xl border border-[var(--line)] bg-[var(--paper-soft)]/70 px-3.5 py-2.5 flex items-start gap-2.5 text-xs text-[var(--ink-muted)] leading-relaxed">
 					<ShieldCheck
-						className="w-4 h-4 shrink-0 text-[var(--primary)] mt-0.5"
+						className="w-4 h-4 shrink-0 text-[var(--primary-text)] mt-0.5"
 						aria-hidden="true"
 					/>
 					<p className="m-0">

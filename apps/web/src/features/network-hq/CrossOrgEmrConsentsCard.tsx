@@ -3,7 +3,7 @@
  * Строго 0px в режиме solo_doctor или при <= 1 филиале. Без технического жаргона в видимых текстах.
  */
 
-import { formatShortEntityCode } from "@dental/shared";
+import { formatClinicDate, formatShortEntityCode } from "@dental/shared";
 import React, { useMemo, useState } from "react";
 import { ShieldCheck, ShieldOff, Link2 } from "lucide-react";
 import {
@@ -49,7 +49,7 @@ export function CrossOrgEmrConsentsCard({
 	showFranchiseLinks = false,
 	forceVisible = false,
 }: CrossOrgEmrConsentsCardProps) {
-	const { isSoloDoctor, isMultiBranch } = useActiveBranchContext();
+	const { isSoloDoctor, isMultiBranch, activeBranch } = useActiveBranchContext();
 	const [targetOrgId, setTargetOrgId] = useState("");
 	const [scope, setScope] = useState("full_emr");
 	const [royaltyPct, setRoyaltyPct] = useState("5");
@@ -123,7 +123,7 @@ export function CrossOrgEmrConsentsCard({
 		<DenteCard className="p-4 space-y-4" data-testid="cross-org-emr-consents-card">
 			<div className="flex flex-wrap items-center justify-between gap-2">
 				<div className="flex items-center gap-2">
-					<ShieldCheck className="w-4 h-4 text-[var(--primary)] shrink-0" />
+					<ShieldCheck className="w-4 h-4 text-[var(--primary-text)] shrink-0" />
 					<div>
 						<h3 className="text-sm font-semibold text-[var(--ink)]">
 							{patientName
@@ -150,7 +150,7 @@ export function CrossOrgEmrConsentsCard({
 					className="p-3 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] space-y-3"
 				>
 					<div className="flex items-center gap-2 text-xs font-semibold text-[var(--ink)]">
-						<Link2 className="w-4 h-4 text-[var(--primary)]" />
+						<Link2 className="w-4 h-4 text-[var(--primary-text)]" />
 						<span>Подключить клинику-франчайзи</span>
 					</div>
 					<div className="grid grid-cols-1 md:grid-cols-3 gap-3 items-end">
@@ -261,7 +261,7 @@ export function CrossOrgEmrConsentsCard({
 										</DenteBadge>
 									</div>
 									<div className="text-xs text-[var(--ink-muted)]">
-										Выдано: {new Date(consent.grantedAt).toLocaleDateString("ru-RU")}
+										Выдано: {formatClinicDate(consent.grantedAt, { timeZone: activeBranch?.timezone })}
 									</div>
 								</div>
 								{isActive && (

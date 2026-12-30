@@ -53,7 +53,7 @@ export function StaffPinPadSelector({
 						{isDemoShowcaseMode() ? (
 							<div className="flex flex-col gap-1.5">
 								<div className="text-[11px] font-semibold text-[var(--muted)] flex items-center gap-1.5 px-0.5">
-									<Zap size={12} className="text-[var(--primary)]" />
+									<Zap size={12} className="text-[var(--primary-text)]" />
 									<span>{t("auth.quickDemoProfileHeading")}</span>
 								</div>
 								{getDemoShowcaseStaff().slice(0, 4).map(demoStaffToStaffUser).map((staff) => (
@@ -75,7 +75,7 @@ export function StaffPinPadSelector({
 						<PanelLoadFailure subject={STAFF_UNLOCK_LIST_SUBJECT} status={staffListStatus} onRetry={onRetryStaffList} className="col-span-full" />
 						{isDemoShowcaseMode() ? (
 							<div className="p-3 rounded-xl bg-[var(--primary-soft)] border border-[var(--primary)]/25 flex flex-col gap-2">
-								<div className="text-xs text-[var(--primary)] font-semibold flex items-center gap-1.5">
+								<div className="text-xs text-[var(--primary-text)] font-semibold flex items-center gap-1.5">
 									<Zap size={14} /> <span>{t("auth.offlineModeHeading")}</span>
 								</div>
 								<StaffPinPadCard staff={toStaffUser(DEMO_CHIEF_DOCTOR)} isSelected={selectedUser?.id === DEMO_CHIEF_DOCTOR.id} pinHint={t("auth.pinHintFallback")} onSelect={onSelectUser} />
@@ -91,7 +91,7 @@ export function StaffPinPadSelector({
 						</div>
 						{isDemoShowcaseMode() ? (
 							<div className="p-3 rounded-xl bg-[var(--primary-soft)] border border-[var(--primary)]/25 flex flex-col gap-2">
-								<div className="text-xs text-[var(--primary)] font-semibold flex items-center gap-1.5">
+								<div className="text-xs text-[var(--primary-text)] font-semibold flex items-center gap-1.5">
 									<Zap size={14} /> <span>{t("auth.fallbackProfileHeading")}</span>
 								</div>
 								<StaffPinPadCard staff={toStaffUser(DEMO_CHIEF_DOCTOR)} isSelected={selectedUser?.id === DEMO_CHIEF_DOCTOR.id} pinHint={t("auth.pinHintFallback")} onSelect={onSelectUser} />

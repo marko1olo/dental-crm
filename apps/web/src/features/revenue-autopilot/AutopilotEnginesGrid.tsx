@@ -78,7 +78,7 @@ export const AutopilotEnginesGrid: React.FC<AutopilotEnginesGridProps> = ({
 			conditionRu: "План лечения не согласован больше 3 дней",
 			actionRu: "Отправить мягкое напоминание с вариантами записи",
 			metricLabel: `В работе: ${activeSequencesCount}`,
-			icon: <FileCheck2 className="w-4 h-4 text-[var(--primary)]" aria-hidden="true" />,
+			icon: <FileCheck2 className="w-4 h-4 text-[var(--primary-text)]" aria-hidden="true" />,
 		},
 		{
 			key: "gap_filler",
@@ -89,7 +89,7 @@ export const AutopilotEnginesGrid: React.FC<AutopilotEnginesGridProps> = ({
 			conditionRu: "Пациент отменил или перенёс запись",
 			actionRu: "Предложить окно пациентам из листа ожидания",
 			metricLabel: `Активно: ${openOffersCount} · Занято: ${claimedOffersCount}`,
-			icon: <TimerReset className="w-4 h-4 text-[var(--primary)]" aria-hidden="true" />,
+			icon: <TimerReset className="w-4 h-4 text-[var(--primary-text)]" aria-hidden="true" />,
 		},
 		{
 			key: "noshow_cascade",
@@ -98,7 +98,7 @@ export const AutopilotEnginesGrid: React.FC<AutopilotEnginesGridProps> = ({
 			conditionRu: "До приёма осталось 48, 24 или 3 часа",
 			actionRu: "Отправить подтверждение визита по удобному каналу",
 			metricLabel: "Защита расписания",
-			icon: <CalendarClock className="w-4 h-4 text-[var(--primary)]" aria-hidden="true" />,
+			icon: <CalendarClock className="w-4 h-4 text-[var(--primary-text)]" aria-hidden="true" />,
 		},
 		{
 			key: "reputation_shield",
@@ -110,7 +110,7 @@ export const AutopilotEnginesGrid: React.FC<AutopilotEnginesGridProps> = ({
 				pendingShieldCount > 0
 					? `Ожидают звонка: ${pendingShieldCount}`
 					: `Оценок: ${npsItems.length}`,
-			icon: <ShieldCheck className="w-4 h-4 text-[var(--primary)]" aria-hidden="true" />,
+			icon: <ShieldCheck className="w-4 h-4 text-[var(--primary-text)]" aria-hidden="true" />,
 		},
 		{
 			key: "telephony_rescue",
@@ -121,7 +121,7 @@ export const AutopilotEnginesGrid: React.FC<AutopilotEnginesGridProps> = ({
 			conditionRu: "Входящий звонок остался без ответа",
 			actionRu: "Отправить сообщение со свободным временем записи",
 			metricLabel: `К возврату: ${missedOrLostCallsCount}`,
-			icon: <PhoneMissed className="w-4 h-4 text-[var(--primary)]" aria-hidden="true" />,
+			icon: <PhoneMissed className="w-4 h-4 text-[var(--primary-text)]" aria-hidden="true" />,
 		},
 		{
 			key: "birthday_loyalty",
@@ -130,7 +130,7 @@ export const AutopilotEnginesGrid: React.FC<AutopilotEnginesGridProps> = ({
 			conditionRu: "Наступил срок осмотра или день рождения",
 			actionRu: "Напомнить о профилактике с учётом согласия пациента",
 			metricLabel: "С согласия пациента",
-			icon: <Gift className="w-4 h-4 text-[var(--primary)]" aria-hidden="true" />,
+			icon: <Gift className="w-4 h-4 text-[var(--primary-text)]" aria-hidden="true" />,
 		},
 	];
 

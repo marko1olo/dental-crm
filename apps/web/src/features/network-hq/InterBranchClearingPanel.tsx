@@ -349,9 +349,9 @@ export const InterBranchClearingPanel: React.FC<InterBranchClearingPanelProps> =
 				<div className="flex flex-wrap items-start justify-between gap-2">
 					<div className="flex items-start gap-2.5 min-w-0">
 						{clearingMode === "advance" ? (
-							<ArrowRightLeft className="w-4 h-4 text-[var(--primary)] shrink-0 mt-1" />
+							<ArrowRightLeft className="w-4 h-4 text-[var(--primary-text)] shrink-0 mt-1" />
 						) : (
-							<ShieldCheck className="w-4 h-4 text-[var(--primary)] shrink-0 mt-1" />
+							<ShieldCheck className="w-4 h-4 text-[var(--primary-text)] shrink-0 mt-1" />
 						)}
 						<div>
 							<h3 className="text-base font-semibold text-[var(--ink)]">

@@ -216,17 +216,31 @@ describe("Revenue Autopilot Cockpit (R6) UI & API contracts", () => {
 		assert.equal(snapshot.negativeInterceptedCount, 1);
 	});
 
-	it("3. Cockpit Header, KPI Strip, Engines Grid render strictly 1 Primary CTA and clean clinical Russian", () => {
+	it("3. Cockpit Header, KPI Strip, Engines Grid render calm Secondary when active, strictly 1 Primary CTA when paused, and clean clinical Russian", () => {
 		const overview = buildSampleOverview();
 		const nps = buildSampleNps();
 		const calls = buildSampleCalls();
 		const noop = () => {};
 
-		const headerHtml = renderToStaticMarkup(
+		const headerActiveHtml = renderToStaticMarkup(
 			React.createElement(RevenueAutopilotHeader, {
 				period: "30d",
 				onPeriodChange: noop,
 				masterEnabled: true,
+				quietHoursStart: "21:00",
+				quietHoursEnd: "09:00",
+				isTogglingMaster: false,
+				isRefreshing: false,
+				onToggleMaster: noop,
+				onRefresh: noop,
+				onRunGrowthTick: noop,
+			}),
+		);
+		const headerPausedHtml = renderToStaticMarkup(
+			React.createElement(RevenueAutopilotHeader, {
+				period: "30d",
+				onPeriodChange: noop,
+				masterEnabled: false,
 				quietHoursStart: "21:00",
 				quietHoursEnd: "09:00",
 				isTogglingMaster: false,
@@ -268,13 +282,21 @@ describe("Revenue Autopilot Cockpit (R6) UI & API contracts", () => {
 			}),
 		);
 
-		const combined = `${headerHtml}${kpiHtml}${enginesHtml}`;
-		const primaryCount = (
-			combined.match(
-				/bg-\[var\(--primary\)\] hover:bg-\[var\(--primary-hover\)\] text-white/g,
-			) ?? []
-		).length;
-		assert.equal(primaryCount, 1, "На экране должен быть ровно 1 Primary CTA");
+		const primaryBtnRe =
+			/bg-\[var\(--primary\)\] hover:bg-\[var\(--primary-hover\)\] text-white/g;
+		assert.equal(
+			(`${headerActiveHtml}${kpiHtml}${enginesHtml}`.match(primaryBtnRe) ?? []).length,
+			0,
+			"При активном автопилоте кнопка «Автопилот активен» должна быть спокойной Secondary (0 Primary CTA)",
+		);
+		assert.ok(headerActiveHtml.includes('aria-pressed="true"'));
+		assert.equal(
+			(`${headerPausedHtml}${kpiHtml}${enginesHtml}`.match(primaryBtnRe) ?? []).length,
+			1,
+			"При выключенном автопилоте на экране должен быть ровно 1 Primary CTA",
+		);
+		assert.ok(headerPausedHtml.includes('aria-pressed="false"'));
+		const combined = `${headerActiveHtml}${headerPausedHtml}${kpiHtml}${enginesHtml}`;
 		assert.ok(combined.includes("В кассе"));
 		assert.ok(combined.includes("Потенциал в работе"));
 		assert.ok(combined.includes("Фактические оплаты за вычетом возвратов"));

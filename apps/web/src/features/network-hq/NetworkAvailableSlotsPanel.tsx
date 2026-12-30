@@ -145,7 +145,7 @@ export const NetworkAvailableSlotsPanel: React.FC<
 									<div className="flex items-center justify-between gap-2 w-full min-w-0">
 										<div className="min-w-0">
 											<div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--ink)] truncate">
-												<Building2 className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />
+												<Building2 className="w-3.5 h-3.5 text-[var(--primary-text)] shrink-0" />
 												<span className="truncate">{slot.clinicName}</span>
 												<span className="text-[var(--ink-muted)]">· {slot.doctorName}</span>
 											</div>

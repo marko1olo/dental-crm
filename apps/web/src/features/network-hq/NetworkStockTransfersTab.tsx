@@ -228,7 +228,7 @@ export const NetworkStockTransfersTab: React.FC<NetworkStockTransfersTabProps> =
 			<DenteCard className="p-4 space-y-3">
 				<div className="flex flex-wrap items-center justify-between gap-2">
 					<div className="flex items-center gap-2">
-						<Truck className="w-4 h-4 text-[var(--primary)]" />
+						<Truck className="w-4 h-4 text-[var(--primary-text)]" />
 						<div>
 							<h3 className="text-sm font-semibold text-[var(--ink)]">
 								Создать перемещение между филиалами
@@ -553,7 +553,7 @@ export const NetworkStockTransfersTab: React.FC<NetworkStockTransfersTabProps> =
 													variant="secondary"
 													size="sm"
 													loading={receiveMutation.isPending}
-													className="border-[var(--primary)] text-[var(--primary)]"
+													className="border-[var(--primary)] text-[var(--primary-text)]"
 													leftIcon={<CheckCircle2 className="w-3.5 h-3.5" />}
 													onClick={() => void handleConfirmReceive(transfer)}
 													data-testid={`btn-confirm-receive-${transfer.id}`}

@@ -295,7 +295,7 @@ export function ChairsideQuickSwitchModal({
 											data-selected={isSelected ? "true" : "false"}
 											className={`w-full min-h-[48px] h-auto py-2 px-3 rounded-xl text-start [&>span.truncate]:flex [&>span.truncate]:w-full [&>span.truncate]:items-center [&>span.truncate]:justify-between [&>span.truncate]:gap-3 ${
 												isSelected
-													? "!border-2 !border-[var(--primary)] !bg-[var(--teal-surface,rgba(13,148,136,0.1))] ring-2 ring-[var(--primary)]/20 text-[var(--ink)]"
+													? "!border-2 !border-[var(--primary)] !bg-[var(--teal-surface)] ring-2 ring-[var(--primary)]/20 text-[var(--ink)]"
 													: "!border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[var(--ink)]"
 											}`}
 											onClick={() => {
@@ -358,7 +358,7 @@ export function ChairsideQuickSwitchModal({
 									variant="ghost"
 									size="sm"
 									type="button"
-									className="h-auto min-h-0 px-1.5 py-0.5 text-xs text-[var(--primary)] hover:underline"
+									className="h-auto min-h-0 max-md:min-h-[44px] max-md:px-2 px-1.5 py-0.5 text-xs text-[var(--primary-text)] hover:underline"
 									onClick={handlePinClear}
 								>
 									{t("common.reset")}
@@ -373,7 +373,7 @@ export function ChairsideQuickSwitchModal({
 											key={index}
 											className={`w-11 h-12 rounded-xl border flex items-center justify-center text-lg font-mono font-bold transition-all ${
 												hasDigit
-													? "border-[var(--primary)] bg-[var(--primary)]/10 text-[var(--ink)]"
+													? "border-[var(--primary)] bg-[var(--teal-surface)] text-[var(--ink)]"
 													: "border-[var(--line)] bg-[var(--paper-soft)] text-[var(--ink-muted)]"
 											}`}
 										>

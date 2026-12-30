@@ -52,7 +52,7 @@ export const DEMO_CHIEF_DOCTOR: StaffUnlockMember = {
 	fullName: "Доктор Демо (Главный врач)",
 	role: "doctor",
 	active: true,
-	color: "var(--teal, #0d9488)",
+	color: "var(--primary)",
 };
 
 export type StaffUnlockListState =

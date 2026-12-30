@@ -32,7 +32,7 @@ export const RevenueKpiStrip: React.FC<RevenueKpiStripProps> = ({
 			<div className="dente-autopilot-kpi-card" data-testid="kpi-earned-cash">
 				<div className="flex items-center justify-between gap-2">
 					<span className="text-xs font-medium text-[var(--ink-muted)] inline-flex items-center gap-1.5">
-						<Receipt className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" aria-hidden="true" />
+						<Receipt className="w-3.5 h-3.5 text-[var(--primary-text)] shrink-0" aria-hidden="true" />
 						<span>В кассе</span>
 					</span>
 					<DenteButton
@@ -41,7 +41,7 @@ export const RevenueKpiStrip: React.FC<RevenueKpiStripProps> = ({
 						type="button"
 						onClick={onOpenReceiptsModal}
 						data-testid="open-attributed-receipts-btn"
-						className="text-[var(--primary)] px-2"
+						className="text-[var(--primary-text)] px-2"
 					>
 						Чеки ({paidReceiptsCount})
 					</DenteButton>
@@ -60,7 +60,7 @@ export const RevenueKpiStrip: React.FC<RevenueKpiStripProps> = ({
 
 			<div className="dente-autopilot-kpi-card" data-testid="kpi-potential-in-work">
 				<span className="text-xs font-medium text-[var(--ink-muted)] inline-flex items-center gap-1.5">
-					<Sparkles className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" aria-hidden="true" />
+					<Sparkles className="w-3.5 h-3.5 text-[var(--primary-text)] shrink-0" aria-hidden="true" />
 					<span>Потенциал в работе</span>
 				</span>
 				<DenteMoney
@@ -77,7 +77,7 @@ export const RevenueKpiStrip: React.FC<RevenueKpiStripProps> = ({
 
 			<div className="dente-autopilot-kpi-card" data-testid="kpi-filled-gaps">
 				<span className="text-xs font-medium text-[var(--ink-muted)] inline-flex items-center gap-1.5">
-					<CalendarCheck2 className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" aria-hidden="true" />
+					<CalendarCheck2 className="w-3.5 h-3.5 text-[var(--primary-text)] shrink-0" aria-hidden="true" />
 					<span>Закрыто окон отмен</span>
 				</span>
 				<div className="flex items-baseline gap-2 flex-wrap">
@@ -99,7 +99,7 @@ export const RevenueKpiStrip: React.FC<RevenueKpiStripProps> = ({
 
 			<div className="dente-autopilot-kpi-card" data-testid="kpi-care-index">
 				<span className="text-xs font-medium text-[var(--ink-muted)] inline-flex items-center gap-1.5">
-					<HeartHandshake className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" aria-hidden="true" />
+					<HeartHandshake className="w-3.5 h-3.5 text-[var(--primary-text)] shrink-0" aria-hidden="true" />
 					<span>Индекс заботы</span>
 				</span>
 				<div className="flex items-baseline gap-2.5 flex-wrap">

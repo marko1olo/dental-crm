@@ -491,7 +491,7 @@ export const ReclamationVkkProtocolForm: React.FC<ReclamationVkkProtocolFormProp
 
 						{result.guidelines.length > 0 ? (
 							<div className="text-[11px] text-[var(--ink-muted)] flex items-start gap-1.5">
-								<AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5 text-[var(--primary)]" />
+								<AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5 text-[var(--primary-text)]" />
 								<span>
 									Клинические рекомендации:{" "}
 									{result.guidelines

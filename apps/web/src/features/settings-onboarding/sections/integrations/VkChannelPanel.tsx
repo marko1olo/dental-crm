@@ -296,7 +296,7 @@ export const VkChannelPanel: React.FC<VkChannelPanelProps> = ({
 				<div className="flex flex-wrap items-center justify-between gap-2">
 					<div className="space-y-1 min-w-0">
 						<div className="flex flex-wrap items-center gap-2">
-							<Globe className="w-4 h-4 text-[var(--primary)] shrink-0" aria-hidden="true" />
+							<Globe className="w-4 h-4 text-[var(--primary-text)] shrink-0" aria-hidden="true" />
 							<h4 className="text-base font-semibold text-[var(--ink)] m-0">
 								Сообщество ВКонтакте
 							</h4>

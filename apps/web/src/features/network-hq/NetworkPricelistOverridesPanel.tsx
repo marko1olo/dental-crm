@@ -201,7 +201,7 @@ export const NetworkPricelistOverridesPanel: React.FC<
 							variant="secondary"
 							size="sm"
 							loading={saveMutation.isPending}
-							className="border-[var(--primary)] text-[var(--primary)]"
+							className="border-[var(--primary)] text-[var(--primary-text)]"
 							leftIcon={<Save className="w-3.5 h-3.5" />}
 							onClick={() => void handleBatchSave()}
 							data-testid="btn-save-branch-price-overrides"
