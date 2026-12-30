@@ -10,6 +10,7 @@
  * - owner (7 шагов): канонические subTab (#settings/prices, #settings/staff, #settings/backup).
  * - accountant (5 шагов): кассовые смены, возвраты, вычет 13%, отчёты, зарплаты и сверка склада.
  * - curator (5 шагов): воронка планов лечения, 3 варианта сметы, координация записей, переписка и обращения (без кассы, P&L и удаления).
+ * - call_center_operator (5 шагов): смена, обращения, запись и перенос, переписка и картотека (без кассы, P&L, удаления и диктовки).
  * - marketer (5 шагов): обращения, кампании, приглашения на повторный приём и аналитика каналов.
  * - dental_technician (5 шагов): наряды лаборатории, этапы, файлы, коррекции и сдача в клинику.
  * - Каждый шаг связан с валидным targetView (buildAppViewHashUrl), articleId, хоткеем и targetSelector маячка.
@@ -26,6 +27,7 @@ export type CanonicalOnboardingRoleKey =
 	| "assistant"
 	| "accountant"
 	| "curator"
+	| "call_center_operator"
 	| "marketer"
 	| "dental_technician"
 	| "owner";
@@ -525,6 +527,60 @@ export const ROLE_ONBOARDING_TRACKS: Readonly<
 			},
 		],
 	},
+	call_center_operator: {
+		key: "call_center_operator",
+		roleLabel: "Оператор колл-центра",
+		headline: "Освоение программы для приёма звонков и записи",
+		steps: [
+			{
+				id: "call_center_shift",
+				title: "Смена и быстрый поиск",
+				description: "Проверяйте задачи на звонки на экране смены и находите карту по фамилии или телефону через Ctrl+K.",
+				hotkey: "Ctrl+K",
+				targetView: "shift",
+				targetSelector: '[data-testid="shift-workspace"], main',
+				beaconText: "Нажмите Ctrl+K на любом экране, чтобы сразу найти пациента по номеру телефона или фамилии.",
+				articleId: "quick_start",
+			},
+			{
+				id: "call_center_leads",
+				title: "Обращения с сайта и звонков",
+				description: "Разбирайте новые заявки, уточняйте повод обращения и отмечайте статус контакта до перевода в запись.",
+				targetView: "leads",
+				targetSelector: 'main',
+				beaconText: "Фиксируйте результат звонка прямо в карточке обращения, чтобы ни одна заявка не потерялась.",
+				articleId: "quick_start",
+			},
+			{
+				id: "call_center_schedule",
+				title: "Запись, перенос и подтверждение",
+				description: "Подбирайте свободные окна по расписанию врачей, переносите визиты и отмечайте подтверждение прихода.",
+				hotkey: "Space",
+				targetView: "schedule",
+				targetSelector: '[data-testid="schedule-view"], main',
+				beaconText: "Выберите свободное время в сетке, чтобы записать пациента или перенести визит.",
+				articleId: "schedule",
+			},
+			{
+				id: "call_center_communications",
+				title: "Переписка и напоминания",
+				description: "Отвечайте на сообщения пациентов и отправляйте напоминания о предстоящем приёме в одном окне.",
+				targetView: "communications",
+				targetSelector: 'main',
+				beaconText: "Вся переписка по визиту хранится в истории пациента и видна администратору на стойке.",
+				articleId: "quick_start",
+			},
+			{
+				id: "call_center_patients",
+				title: "Картотека и контакты пациентов",
+				description: "Открывайте карту пациента, проверяйте номер телефона и прошлые визиты перед повторной записью.",
+				targetView: "patients",
+				targetSelector: 'main',
+				beaconText: "Сверяйте телефон и историю визитов перед подтверждением, чтобы не создавать дубли карт.",
+				articleId: "quick_start",
+			},
+		],
+	},
 	marketer: {
 		key: "marketer",
 		roleLabel: "Маркетолог",
@@ -662,11 +718,15 @@ export function resolveOnboardingRoleKey(
 		normalizedRole === "registrar" ||
 		normalizedRole === "admin" ||
 		normalizedRole === "administrator" ||
-		normalizedRole === "senior_admin" ||
+		normalizedRole === "senior_admin"
+	) {
+		return "admin";
+	}
+	if (
 		normalizedRole === "call_center" ||
 		normalizedRole === "call_center_operator"
 	) {
-		return "admin";
+		return "call_center_operator";
 	}
 	if (normalizedRole === "curator") {
 		return "curator";

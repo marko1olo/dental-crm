@@ -35,6 +35,13 @@ export function resolveActiveOfflineOrgScope(explicitOrgId?: string | null): str
 				: null;
 
 	const readKey = (key: string): string | null => {
+		if (storage && ORG_IDENTITY_STORAGE_KEYS.has(key)) {
+			try {
+				return storage.getItem(key);
+			} catch (err: unknown) {
+				logStorageFallback("resolveActiveOfflineOrgScope", err);
+			}
+		}
 		const cached = safeLocalStorageGetItem(key);
 		if (cached !== null) return cached;
 		if (!storage) return null;

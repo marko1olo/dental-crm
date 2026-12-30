@@ -97,6 +97,7 @@ export type PricelistInputItem =
 
 export interface UsePricelistStudioStateOptions {
 	readonly isOpen: boolean;
+	readonly organizationId?: string | null | undefined;
 	readonly initialItems?: readonly PricelistInputItem[] | undefined;
 	readonly onSaveCatalog?: ((items: readonly PricelistStudioItem[]) => void) | undefined;
 	readonly onApplyBundleToVisit?: ((bundle: PricelistClinicalBundle) => void) | undefined;
@@ -277,6 +278,7 @@ export function parsePricelistCsvImportText(
 
 export function usePricelistStudioState({
 	isOpen,
+	organizationId,
 	initialItems,
 	onSaveCatalog,
 	onApplyBundleToVisit,
@@ -291,27 +293,43 @@ export function usePricelistStudioState({
 	clinicLicense,
 	chiefDoctorName,
 }: UsePricelistStudioStateOptions) {
+	const storeOrgId = useAppStore((s) => s.dashboard?.clinicSettings?.profile?.organizationId ?? null);
+	const effectiveOrgId = organizationId ?? storeOrgId ?? undefined;
+	const prevOrgIdRef = useRef<string | undefined>(effectiveOrgId);
+
 	const [items, setItems] = useState<readonly PricelistStudioItem[]>(() => {
 		if (initialItems && initialItems.length > 0) {
 			return normalizeInitialPricelistItems(initialItems).items;
 		}
-		return loadCanonicalPricelist();
+		return loadCanonicalPricelist(effectiveOrgId);
 	});
 
 	useEffect(() => {
-		if (isOpen && (!initialItems || initialItems.length === 0)) {
-			fetchPricelistFromBackend().then((backendItems) => {
-				if (backendItems) {
-					setItems(backendItems);
-				}
-			}).catch((err) => {
+		const hasInitial = Boolean(initialItems && initialItems.length > 0);
+		if (prevOrgIdRef.current !== effectiveOrgId) {
+			prevOrgIdRef.current = effectiveOrgId;
+			if (!hasInitial) {
+				setItems(loadCanonicalPricelist(effectiveOrgId));
+			}
+		}
+		if (!isOpen || hasInitial) return;
+		let cancelled = false;
+		fetchPricelistFromBackend(undefined, effectiveOrgId)
+			.then((backendItems) => {
+				if (cancelled || !backendItems) return;
+				setItems(backendItems);
+			})
+			.catch((err) => {
+				if (cancelled) return;
 				clientLogger.warn("[PricelistStudioModal] Failed to fetch pricelist from backend", err, {
 					module: "usePricelistStudioState",
 				});
 				showGlobalToast("Не удалось загрузить прейскурант с сервера", "warning");
 			});
-		}
-	}, [isOpen, initialItems]);
+		return () => {
+			cancelled = true;
+		};
+	}, [isOpen, initialItems, effectiveOrgId]);
 
 	const [selectedCategory, setSelectedCategory] = useState<PricelistCategoryKey | "all">("all");
 	const [searchQuery, setSearchQuery] = useState("");
@@ -421,7 +439,7 @@ export function usePricelistStudioState({
 
 	const commitItemsUpdate = (newItems: readonly PricelistStudioItem[], itemToSync?: PricelistStudioItem) => {
 		setItems(newItems);
-		saveCanonicalPricelist(newItems);
+		saveCanonicalPricelist(newItems, effectiveOrgId);
 		if (itemToSync) {
 			syncServiceItemToBackend(itemToSync)
 				.then((result) => {
@@ -729,7 +747,7 @@ export function usePricelistStudioState({
 			return nextKop !== undefined ? { ...item, priceKopecks: nextKop } : item;
 		});
 		setItems(updated);
-		saveCanonicalPricelist(updated);
+		saveCanonicalPricelist(updated, effectiveOrgId);
 		if (onSaveCatalog) {
 			onSaveCatalog(updated);
 		}

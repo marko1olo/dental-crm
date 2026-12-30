@@ -93,4 +93,5 @@ export interface CbctHeaderBarProps {
 	readonly studyId?: string | undefined;
 	readonly patientId?: string | undefined;
 	readonly crosshairMm?: Point3D | null | undefined;
+	readonly initialProblemReportOpen?: boolean | undefined;
 }

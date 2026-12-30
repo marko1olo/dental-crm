@@ -177,6 +177,33 @@ const ROLE_SLIDE_DECKS: Readonly<Record<CanonicalOnboardingRoleKey, readonly Wel
 			summary: "Находите нужную карту через Ctrl+K и собирайте сводки по планам сопровождения с помощником.",
 		}),
 	],
+	call_center_operator: [
+		slideFromArticle("quick_start", {
+			id: "slide_call_center_shift",
+			title: "Экран смены и поиск Ctrl+K",
+			summary: "Находите карту пациента по телефону или фамилии за секунду и видите список обращений на сегодня.",
+		}),
+		slideFromArticle("quick_start", {
+			id: "slide_call_center_leads",
+			title: "Приём заявок с сайта и звонков",
+			summary: "Фиксируйте повод обращения и статус звонка, чтобы переводить каждую заявку в запись без потерь.",
+		}),
+		slideFromArticle("schedule", {
+			id: "slide_call_center_schedule",
+			title: "Запись, перенос и подтверждение",
+			summary: "Подбирайте свободные окна по расписанию врачей, переносите визиты и отмечайте подтверждение прихода.",
+		}),
+		slideFromArticle("quick_start", {
+			id: "slide_call_center_comms",
+			title: "Сообщения и напоминания пациентам",
+			summary: "Ведите переписку в одном окне рядом с карточкой пациента и отправляйте напоминания о визите.",
+		}),
+		slideFromArticle("ai_copilot", {
+			id: "slide_call_center_helper",
+			title: "Помощник для быстрых сводок",
+			summary: "Спрашивайте у помощника свободные окна и краткую историю записей по выбранной карте пациента.",
+		}),
+	],
 	marketer: [
 		slideFromArticle("schedule", {
 			title: "Входящие обращения и запись",

@@ -312,8 +312,8 @@ export const CbctDesktopWlFlyout: React.FC<CbctDesktopWlFlyoutProps> = ({
 				onChangeInterpolationMethod ||
 				onSelectColorMap ||
 				onToggleMetalArtifactReduction) && (
-				<div className="shrink-0 flex flex-col gap-2 pt-1.5 border-t border-[var(--line)]">
-					<span className="text-[11px] font-semibold text-[var(--ink-muted)]">
+				<div className="shrink-0 flex flex-col gap-2 pt-1.5 border-t border-[#24312d]">
+					<span className="text-[11px] font-semibold text-[#94a3b8]">
 						Качество изображения
 					</span>
 					{onChangeSharpenAmount && (
@@ -563,13 +563,13 @@ export const CbctLeftToolDock: React.FC<CbctLeftToolDockProps> = ({
 					isWlMenuOpen={openFlyout === "wl"}
 					onToggleWlMenu={handleToggleWlMenu}
 				/>
-				<div className="w-9 h-px bg-[var(--line)] shrink-0 my-1.5" />
+				<div className="w-9 h-px bg-[#1f2926] shrink-0 my-1.5" />
 				<CbctMeasurementFlyout
 					handlers={measurementHandlers}
 					activeMeasurementId={activeMeasurementId}
 				/>
 				<CbctLeftDockMeasureGroup activeTool={activeTool} onSelectTool={onSelectTool} />
-				<div className="w-9 h-px bg-[var(--line)] shrink-0 my-1.5" />
+				<div className="w-9 h-px bg-[#1f2926] shrink-0 my-1.5" />
 				<CbctLeftDockFilterGroup
 					onToggleColormapMenu={() => setOpenFlyout((prev) => (prev === "colormap" ? null : "colormap"))}
 					isColormapOpen={openFlyout === "colormap"}
@@ -581,7 +581,7 @@ export const CbctLeftToolDock: React.FC<CbctLeftToolDockProps> = ({
 					invertColors={invertColors}
 					onToggleInvertColors={onToggleInvertColors}
 				/>
-				<div className="w-9 h-px bg-[var(--line)] shrink-0 my-1.5" />
+				<div className="w-9 h-px bg-[#1f2926] shrink-0 my-1.5" />
 				<CbctLeftDockActionsGroup
 					showDentalArch={showDentalArch}
 					onToggleDentalArch={onToggleDentalArch}

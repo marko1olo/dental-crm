@@ -3,7 +3,7 @@
  */
 
 import React, { useState } from "react";
-import { ArrowLeftRight, PanelRight, Sliders } from "lucide-react";
+import { ArrowLeftRight, Flag, PanelRight, Sliders } from "lucide-react";
 import { useIsMobile } from "../../../hooks/useIsMobile";
 import type { CbctHeaderBarProps } from "./header/CbctHeaderTypes";
 import { CbctHeaderPatientInfo } from "./header/CbctHeaderPatientInfo";
@@ -20,6 +20,7 @@ import { triggerBinaryDownload } from "../radiologyDicomExporter";
 import { fetchAnonymizedStudyDicomApi } from "../../../services/imagingApi";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { showToast } from "../../GlobalToast";
+import { CbctProblemReportModal } from "../../diagnostics/CbctProblemReportModal";
 import { DenteButton } from "../../ui";
 
 export * from "./header/CbctHeaderTypes";
@@ -27,6 +28,7 @@ export * from "./header/CbctHeaderTypes";
 export const CbctHeaderBar: React.FC<CbctHeaderBarProps> = (props) => {
 	const [isContrastOpen, setIsContrastOpen] = useState(false);
 	const [isTools3DOpen, setIsTools3DOpen] = useState(false);
+	const [isProblemReportOpen, setIsProblemReportOpen] = useState(Boolean(props.initialProblemReportOpen));
 	const isMobile = useIsMobile();
 	const {
 		resolvedPatientName, loadedSliceCount, volume, studioMode, handleSelectStudioMode,
@@ -47,7 +49,8 @@ export const CbctHeaderBar: React.FC<CbctHeaderBarProps> = (props) => {
 	} = props;
 
 	return (
-		<header className="h-11 min-h-[44px] px-2 sm:px-3 bg-[var(--paper-strong)] border-b border-[var(--line)] flex items-center gap-1 sm:gap-1.5 select-none flex-shrink-0 z-30 relative whitespace-nowrap overflow-x-clip">
+		<>
+			<header className="h-11 min-h-[44px] px-2 sm:px-3 bg-[var(--paper-strong)] border-b border-[var(--line)] flex items-center gap-1 sm:gap-1.5 select-none flex-shrink-0 z-30 relative whitespace-nowrap overflow-x-clip">
 			<div className="min-w-0 sm:min-w-[116px] shrink max-w-[185px] xl:max-w-[205px] flex items-center">
 				<CbctHeaderPatientInfo resolvedPatientName={resolvedPatientName} loadedSliceCount={loadedSliceCount} volume={volume} />
 			</div>
@@ -235,6 +238,20 @@ export const CbctHeaderBar: React.FC<CbctHeaderBarProps> = (props) => {
 					hideTriggerOnMobile={true}
 				/>
 
+				<DenteButton
+					type="button"
+					variant="secondary"
+					size="sm"
+					onClick={() => setIsProblemReportOpen(true)}
+					className="hidden md:inline-flex h-8 w-8 min-w-[32px] 2xl:w-auto 2xl:px-2.5 px-0 shrink-0 shadow-none text-[var(--ink)] text-xs gap-1.5 whitespace-nowrap"
+					title="Сообщить о проблеме"
+					aria-label="Сообщить о проблеме"
+					data-testid="cbct-header-problem-report-btn"
+					leftIcon={<Flag className="w-4 h-4 shrink-0 text-current" aria-hidden="true" />}
+				>
+					<span className="hidden 2xl:inline">Сообщить о проблеме</span>
+				</DenteButton>
+
 				<CbctHeaderStudioMenu
 					isStudioMenuOpen={isStudioMenuOpen}
 					setIsStudioMenuOpen={setIsStudioMenuOpen}
@@ -251,6 +268,7 @@ export const CbctHeaderBar: React.FC<CbctHeaderBarProps> = (props) => {
 					onOpenTools3D={() => setIsTools3DOpen(true)}
 					onOpenComparisonSplit={onOpenComparisonSplit}
 					onExportPdfReport={handleExportPdfReport}
+					onOpenProblemReport={() => setIsProblemReportOpen(true)}
 				/>
 
 				<CbctHeaderLayoutButtons
@@ -262,5 +280,13 @@ export const CbctHeaderBar: React.FC<CbctHeaderBarProps> = (props) => {
 				/>
 			</div>
 		</header>
+			{isProblemReportOpen ? (
+				<CbctProblemReportModal
+					open={isProblemReportOpen}
+					onClose={() => setIsProblemReportOpen(false)}
+					clinicTimezone={props.clinicTimezone}
+				/>
+			) : null}
+		</>
 	);
 };

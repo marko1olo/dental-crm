@@ -51,6 +51,7 @@ export type ServicePricelistManagerModalProps = PricelistStudioModalProps;
 export const PricelistStudioModal: React.FC<PricelistStudioModalProps> = ({
 	isOpen,
 	onClose,
+	organizationId,
 	initialItems,
 	onSaveCatalog,
 	onApplyBundleToVisit,
@@ -103,6 +104,7 @@ export const PricelistStudioModal: React.FC<PricelistStudioModalProps> = ({
 		applyBulkAdjustedMap,
 	} = usePricelistStudioState({
 		isOpen,
+		organizationId,
 		initialItems,
 		onSaveCatalog,
 		onApplyBundleToVisit,

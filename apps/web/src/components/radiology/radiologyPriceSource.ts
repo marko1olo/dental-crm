@@ -28,8 +28,11 @@ export interface ResolvedRadiologyPrice {
 	readonly fromPricelist: boolean;
 }
 
-function findPricelistKopecks(code804n: string): number | null {
-	const items = loadStoredCanonicalPricelist();
+function findPricelistKopecks(
+	code804n: string,
+	organizationId?: string | null,
+): number | null {
+	const items = loadStoredCanonicalPricelist(organizationId);
 	for (const item of items) {
 		if (!item.isActive) continue;
 		const codes = [item.code, item.serviceCode, item.code804n, item.regulatoryCode, item.statutoryCode];
@@ -48,8 +51,9 @@ function findPricelistKopecks(code804n: string): number | null {
 export function resolveRadiologyPrice(
 	code804n: string,
 	fallbackRub: number | null,
+	organizationId?: string | null,
 ): ResolvedRadiologyPrice {
-	const fromBook = findPricelistKopecks(code804n);
+	const fromBook = findPricelistKopecks(code804n, organizationId);
 	if (fromBook !== null && fromBook > 0) {
 		return { priceKopecks: fromBook, priceRub: kopecksToRubles(fromBook), fromPricelist: true };
 	}
@@ -83,11 +87,13 @@ let isWarmupInFlight = false;
  * Асинхронный прогрев: тянет актуальный прайс-лист с PG18-бэкенда и обновляет
  * localStorage-кэш. Вызывать один раз при монтировании радиологического модуля.
  */
-export async function warmRadiologyPriceCache(): Promise<void> {
+export async function warmRadiologyPriceCache(
+	organizationId?: string | null,
+): Promise<void> {
 	if (typeof window === "undefined" || isWarmupInFlight) return;
 	isWarmupInFlight = true;
 	try {
-		await fetchPricelistFromBackend();
+		await fetchPricelistFromBackend(undefined, organizationId);
 	} catch (err: unknown) {
 		clientLogger.warn("[radiologyPriceSource] Pricelist warmup failed, using cache/fallback", err, {
 			module: "radiologyPriceSource",

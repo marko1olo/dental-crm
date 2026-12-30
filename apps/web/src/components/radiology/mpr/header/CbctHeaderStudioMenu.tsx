@@ -3,7 +3,7 @@
  */
 
 import React from "react";
-import { ArrowLeftRight, Box, FileText, MoreHorizontal, RotateCcw, Ruler, Spline } from "lucide-react";
+import { ArrowLeftRight, Box, FileText, Flag, MoreHorizontal, RotateCcw, Ruler, Spline } from "lucide-react";
 import { DenteButton } from "../../../ui";
 
 export interface CbctHeaderStudioMenuProps {
@@ -22,6 +22,7 @@ export interface CbctHeaderStudioMenuProps {
 	readonly onOpenTools3D?: (() => void) | undefined;
 	readonly onOpenComparisonSplit?: (() => void) | undefined;
 	readonly onExportPdfReport?: (() => void) | undefined;
+	readonly onOpenProblemReport?: (() => void) | undefined;
 }
 
 export const CbctHeaderStudioMenu: React.FC<CbctHeaderStudioMenuProps> = ({
@@ -40,8 +41,11 @@ export const CbctHeaderStudioMenu: React.FC<CbctHeaderStudioMenuProps> = ({
 	onOpenTools3D,
 	onOpenComparisonSplit,
 	onExportPdfReport,
+	onOpenProblemReport,
 }) => {
-	const hasMobileOverflowActions = Boolean(onOpenTools3D || onOpenComparisonSplit || onExportPdfReport);
+	const hasMobileOverflowActions = Boolean(
+		onOpenTools3D || onOpenComparisonSplit || onExportPdfReport || onOpenProblemReport,
+	);
 	return (
 		<div className="relative" ref={studioMenuRef}>
 			<DenteButton
@@ -104,6 +108,22 @@ export const CbctHeaderStudioMenu: React.FC<CbctHeaderStudioMenuProps> = ({
 							leftIcon={<FileText className="w-4 h-4 text-[var(--primary)] shrink-0" />}
 						>
 							<span>Отчёт А4</span>
+						</DenteButton>
+					)}
+					{onOpenProblemReport && (
+						<DenteButton
+							type="button"
+							variant="ghost"
+							size="sm"
+							onClick={() => {
+								setIsStudioMenuOpen(false);
+								onOpenProblemReport();
+							}}
+							className="md:hidden w-full justify-start gap-2 px-2.5 py-1.5 max-md:min-h-[44px] text-left text-[var(--ink)] hover:bg-[var(--paper)]"
+							data-testid="cbct-mobile-menu-problem-report-btn"
+							leftIcon={<Flag className="w-4 h-4 text-[var(--primary)] shrink-0" aria-hidden="true" />}
+						>
+							<span>Сообщить о проблеме</span>
 						</DenteButton>
 					)}
 					{hasMobileOverflowActions && (

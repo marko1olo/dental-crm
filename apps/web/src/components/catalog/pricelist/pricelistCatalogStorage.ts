@@ -13,7 +13,10 @@ import {
 	denteClinicalMutationHeaders,
 	denteClinicalReadHeaders,
 } from "../../../lib/denteRequestHeaders";
-import { buildOrgScopedStorageKey } from "../../../lib/orgScope";
+import {
+	buildOrgScopedStorageKey,
+	resolveActiveOfflineOrgScope,
+} from "../../../lib/orgScope";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { readOptionalStringProp } from "../../../utils/typeGuards";
 import {
@@ -162,10 +165,17 @@ function parseRawBackendItem(raw: unknown): RawBackendPricelistItem | null {
  */
 export async function fetchPricelistFromBackend(
 	headers?: Record<string, string>,
+	organizationId?: string | null,
 ): Promise<readonly PricelistStudioItem[]> {
 	if (typeof window === "undefined") {
 		return isDemoShowcaseMode() ? CANONICAL_PRICELIST_PRESETS : [];
 	}
+	const requestedScope = resolveActiveOfflineOrgScope(organizationId);
+	const startGlobalScope = resolveActiveOfflineOrgScope(undefined);
+	const resolveFallbackScope = (): string => {
+		const currentGlobalScope = resolveActiveOfflineOrgScope(undefined);
+		return currentGlobalScope !== startGlobalScope ? currentGlobalScope : requestedScope;
+	};
 	try {
 		const res = await fetch("/api/pricelist", {
 			method: "GET",
@@ -181,9 +191,13 @@ export async function fetchPricelistFromBackend(
 				{ status: res.status },
 				{ module: "pricelistCatalogStorage" },
 			);
-			return loadCanonicalPricelist();
+			return loadCanonicalPricelist(resolveFallbackScope());
 		}
 		const raw: unknown = await res.json();
+		const afterGlobalScope = resolveActiveOfflineOrgScope(undefined);
+		if (afterGlobalScope !== startGlobalScope) {
+			return loadCanonicalPricelist(afterGlobalScope);
+		}
 		const unwrapped = unwrapApiEnvelope(raw);
 		const candidateList: unknown[] = Array.isArray(unwrapped)
 			? unwrapped
@@ -231,13 +245,13 @@ export async function fetchPricelistFromBackend(
 				isBundle: Boolean(item.isBundle),
 			};
 		});
-		saveCanonicalPricelist(mapped);
+		saveCanonicalPricelist(mapped, requestedScope);
 		return mapped;
 	} catch (err) {
 		clientLogger.warn("[pricelist] fetch /api/pricelist failed", err, {
 			module: "pricelistCatalogStorage",
 		});
-		return loadCanonicalPricelist();
+		return loadCanonicalPricelist(resolveFallbackScope());
 	}
 }
 
