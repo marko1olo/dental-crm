@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it, before, after } from "node:test";
 import { and, eq } from "drizzle-orm";
 import { patientAdministrativeProfileSchema } from "@dental/shared";
-import { db } from "../../db/client.js";
+import { isPlainRecord } from "../../lib/safeHttpJson.js";
 import { createAppointmentInDb } from "../../db/appointmentsQuery.js";
 import {
 	checkPatientBookingBlockDetails,
@@ -30,9 +30,11 @@ import {
 	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "../support/fixtureOrganizations.js";
+import { withTxLocalRlsTesterRole } from "../support/rlsTesterRole.js";
 
 const NAMESPACE = "patientArchive323Fz";
 const ORG_ID = fixtureUuid(NAMESPACE, 1);
+const OTHER_ORG_ID = fixtureUuid(NAMESPACE, 101);
 const DOCTOR_ID = fixtureUuid(NAMESPACE, 2);
 const CLINIC_ID = fixtureUuid(NAMESPACE, 3);
 const CHAIR_ID = fixtureUuid(NAMESPACE, 4);
@@ -42,6 +44,11 @@ const DUPLICATE_PATIENT_ID = fixtureUuid(NAMESPACE, 12);
 const FAMILY_GROUP_ID = fixtureUuid(NAMESPACE, 13);
 const PATIENT_SNILS_1_ID = fixtureUuid(NAMESPACE, 20);
 const PATIENT_SNILS_2_ID = fixtureUuid(NAMESPACE, 21);
+
+const ARCHIVE_RLS_SELECT_TABLES = [
+	"patients",
+	"patient_archive_reasons_and_blacklists",
+] as const;
 
 describe("Patient Archive Reasons & Booking Prohibition (323-ФЗ)", () => {
 	before(async () => {
@@ -54,7 +61,10 @@ describe("Patient Archive Reasons & Booking Prohibition (323-ФЗ)", () => {
 					id: ORG_ID,
 					name: "Клиника 323-ФЗ Аудит Архива",
 				})
-				.onConflictDoNothing();
+				.onConflictDoUpdate({
+					target: organizations.id,
+					set: { name: "Клиника 323-ФЗ Аудит Архива" },
+				});
 
 			await tx
 				.insert(users)
@@ -65,7 +75,15 @@ describe("Patient Archive Reasons & Booking Prohibition (323-ФЗ)", () => {
 					role: "doctor",
 					fullName: "Доктор Стоматологов-Хирург",
 				})
-				.onConflictDoNothing();
+				.onConflictDoUpdate({
+					target: users.id,
+					set: {
+						organizationId: ORG_ID,
+						email: "doctor.archive323@dente.pro",
+						role: "doctor",
+						fullName: "Доктор Стоматологов-Хирург",
+					},
+				});
 
 			await tx
 				.insert(clinics)
@@ -74,7 +92,13 @@ describe("Patient Archive Reasons & Booking Prohibition (323-ФЗ)", () => {
 					organizationId: ORG_ID,
 					name: "Тестовая клиника 323",
 				})
-				.onConflictDoNothing();
+				.onConflictDoUpdate({
+					target: clinics.id,
+					set: {
+						organizationId: ORG_ID,
+						name: "Тестовая клиника 323",
+					},
+				});
 
 			await tx
 				.insert(chairs)
@@ -84,7 +108,14 @@ describe("Patient Archive Reasons & Booking Prohibition (323-ФЗ)", () => {
 					clinicId: CLINIC_ID,
 					name: "Кресло 1",
 				})
-				.onConflictDoNothing();
+				.onConflictDoUpdate({
+					target: chairs.id,
+					set: {
+						organizationId: ORG_ID,
+						clinicId: CLINIC_ID,
+						name: "Кресло 1",
+					},
+				});
 
 			await tx
 				.insert(familyGroups)
@@ -230,34 +261,55 @@ describe("Patient Archive Reasons & Booking Prohibition (323-ФЗ)", () => {
 		assert.equal(archiveResult.isBookingBlocked, true);
 		assert.match(archiveResult.legalBasis, /323-ФЗ, ст\. 21/);
 
-		// Проверяем статус в БД
-		const [patientInDb] = await db
-			.select()
-			.from(patients)
-			.where(
-				and(eq(patients.id, PATIENT_A_ID), eq(patients.organizationId, ORG_ID)),
-			);
+		// Проверяем статус в БД под tx-local NOSUPERUSER NOBYPASSRLS ролью
+		const { patientInDb, archiveLog } = await withTxLocalRlsTesterRole(
+			{ tenantId: ORG_ID, selectTables: ARCHIVE_RLS_SELECT_TABLES },
+			async (tx) => {
+				const [patientRow] = await tx
+					.select()
+					.from(patients)
+					.where(
+						and(eq(patients.id, PATIENT_A_ID), eq(patients.organizationId, ORG_ID)),
+					);
+				const [logRow] = await tx
+					.select()
+					.from(patientArchiveReasonsAndBlacklists)
+					.where(
+						and(
+							eq(patientArchiveReasonsAndBlacklists.patientId, PATIENT_A_ID),
+							eq(patientArchiveReasonsAndBlacklists.organizationId, ORG_ID),
+						),
+					);
+				return { patientInDb: patientRow, archiveLog: logRow };
+			},
+		);
 		assert.ok(patientInDb, "Пациент должен существовать в БД");
 		assert.equal(patientInDb.status, "archived");
-
-		// Проверяем запись в таблице patient_archive_reasons_and_blacklists
-		const [archiveLog] = await db
-			.select()
-			.from(patientArchiveReasonsAndBlacklists)
-			.where(
-				and(
-					eq(patientArchiveReasonsAndBlacklists.patientId, PATIENT_A_ID),
-					eq(patientArchiveReasonsAndBlacklists.organizationId, ORG_ID),
-				),
-			);
 		assert.ok(archiveLog, "Запись в журнале архивации должна существовать");
 		assert.equal(archiveLog.reasonCode, "RELOCATION");
 		assert.match(archiveLog.legalBasis ?? "", /323-ФЗ/);
 
-		// Проверяем проверку блокировки записи
-		const blockDetails = await checkPatientBookingBlockDetails(
-			ORG_ID,
-			PATIENT_A_ID,
+		// Проверяем изоляцию FORCE RLS для чужого тенанта
+		const leakedRows = await withTxLocalRlsTesterRole(
+			{ tenantId: OTHER_ORG_ID, selectTables: ARCHIVE_RLS_SELECT_TABLES },
+			async (tx) => {
+				const pRows = await tx
+					.select({ id: patients.id })
+					.from(patients)
+					.where(eq(patients.id, PATIENT_A_ID));
+				const lRows = await tx
+					.select({ id: patientArchiveReasonsAndBlacklists.id })
+					.from(patientArchiveReasonsAndBlacklists)
+					.where(eq(patientArchiveReasonsAndBlacklists.patientId, PATIENT_A_ID));
+				return pRows.length + lRows.length;
+			},
+		);
+		assert.equal(leakedRows, 0, "Чужой тенант не должен видеть архивного пациента и журнал");
+
+		// Проверяем проверку блокировки записи под явным tenant tx (NOSUPERUSER NOBYPASSRLS)
+		const blockDetails = await withTxLocalRlsTesterRole(
+			{ tenantId: ORG_ID, selectTables: ARCHIVE_RLS_SELECT_TABLES },
+			async (tx) => checkPatientBookingBlockDetails(ORG_ID, PATIENT_A_ID, tx),
 		);
 		assert.equal(blockDetails.isBlocked, true);
 		assert.match(blockDetails.legalBasis ?? "", /323-ФЗ/);
@@ -292,18 +344,22 @@ describe("Patient Archive Reasons & Booking Prohibition (323-ФЗ)", () => {
 		);
 		assert.equal(unarchiveResult.success, true);
 
-		const [patientInDb] = await db
-			.select()
-			.from(patients)
-			.where(
-				and(eq(patients.id, PATIENT_A_ID), eq(patients.organizationId, ORG_ID)),
-			);
+		const [patientInDb] = await withTxLocalRlsTesterRole(
+			{ tenantId: ORG_ID, selectTables: ARCHIVE_RLS_SELECT_TABLES },
+			async (tx) =>
+				tx
+					.select()
+					.from(patients)
+					.where(
+						and(eq(patients.id, PATIENT_A_ID), eq(patients.organizationId, ORG_ID)),
+					),
+		);
 		assert.ok(patientInDb, "Пациент должен существовать в БД");
 		assert.equal(patientInDb.status, "active");
 
-		const blockDetails = await checkPatientBookingBlockDetails(
-			ORG_ID,
-			PATIENT_A_ID,
+		const blockDetails = await withTxLocalRlsTesterRole(
+			{ tenantId: ORG_ID, selectTables: ARCHIVE_RLS_SELECT_TABLES },
+			async (tx) => checkPatientBookingBlockDetails(ORG_ID, PATIENT_A_ID, tx),
 		);
 		assert.equal(blockDetails.isBlocked, false);
 	});
@@ -321,15 +377,19 @@ describe("Patient Archive Reasons & Booking Prohibition (323-ФЗ)", () => {
 		assert.equal(mergeRes.ok, true, "Слияние должно пройти успешно");
 
 		// Проверяем, что дубль НЕ удален физически, а помечен как архивный и объединенный
-		const [duplicateInDb] = await db
-			.select()
-			.from(patients)
-			.where(
-				and(
-					eq(patients.id, DUPLICATE_PATIENT_ID),
-					eq(patients.organizationId, ORG_ID),
-				),
-			);
+		const [duplicateInDb] = await withTxLocalRlsTesterRole(
+			{ tenantId: ORG_ID, selectTables: ARCHIVE_RLS_SELECT_TABLES },
+			async (tx) =>
+				tx
+					.select()
+					.from(patients)
+					.where(
+						and(
+							eq(patients.id, DUPLICATE_PATIENT_ID),
+							eq(patients.organizationId, ORG_ID),
+						),
+					),
+		);
 
 		assert.ok(
 			duplicateInDb,
@@ -379,12 +439,27 @@ describe("Patient Archive Reasons & Booking Prohibition (323-ФЗ)", () => {
 	});
 
 	it("5. При слиянии карт переносятся СНИЛС, паспорт, полис ОМС, вес и семейная группа, не затирая существующие данные", async () => {
-		const [primaryInDb] = await db
-			.select()
-			.from(patients)
-			.where(
-				and(eq(patients.id, PATIENT_B_ID), eq(patients.organizationId, ORG_ID)),
-			);
+		const { primaryInDb, duplicateArchive } = await withTxLocalRlsTesterRole(
+			{ tenantId: ORG_ID, selectTables: ARCHIVE_RLS_SELECT_TABLES },
+			async (tx) => {
+				const [primaryRow] = await tx
+					.select()
+					.from(patients)
+					.where(
+						and(eq(patients.id, PATIENT_B_ID), eq(patients.organizationId, ORG_ID)),
+					);
+				const [archiveRow] = await tx
+					.select()
+					.from(patientArchiveReasonsAndBlacklists)
+					.where(
+						and(
+							eq(patientArchiveReasonsAndBlacklists.patientId, DUPLICATE_PATIENT_ID),
+							eq(patientArchiveReasonsAndBlacklists.organizationId, ORG_ID),
+						),
+					);
+				return { primaryInDb: primaryRow, duplicateArchive: archiveRow };
+			},
+		);
 		assert.ok(primaryInDb, "Основной пациент должен существовать");
 
 		// Проверяем перенос веса и семейной группы
@@ -396,8 +471,8 @@ describe("Patient Archive Reasons & Booking Prohibition (323-ФЗ)", () => {
 		);
 
 		// Проверяем слияние административного профиля
-		const admin = primaryInDb.administrativeProfile as Record<string, unknown>;
-		assert.ok(admin, "Профиль должен существовать");
+		const admin: unknown = primaryInDb.administrativeProfile;
+		assert.ok(isPlainRecord(admin), "Профиль должен существовать");
 		assert.equal(admin.snils, "123-456-789 00", "СНИЛС должен перенестись из дубля");
 		assert.equal(
 			admin.identityDocument,
@@ -422,15 +497,6 @@ describe("Patient Archive Reasons & Booking Prohibition (323-ФЗ)", () => {
 		);
 
 		// Проверяем запись причины архивации дубля по 323-ФЗ
-		const [duplicateArchive] = await db
-			.select()
-			.from(patientArchiveReasonsAndBlacklists)
-			.where(
-				and(
-					eq(patientArchiveReasonsAndBlacklists.patientId, DUPLICATE_PATIENT_ID),
-					eq(patientArchiveReasonsAndBlacklists.organizationId, ORG_ID),
-				),
-			);
 		assert.ok(duplicateArchive, "В журнале архивации должна быть запись о дубле");
 		assert.equal(duplicateArchive.reasonCode, "DUPLICATE_CARD_MERGED");
 		assert.match(duplicateArchive.legalBasis ?? "", /834н/);

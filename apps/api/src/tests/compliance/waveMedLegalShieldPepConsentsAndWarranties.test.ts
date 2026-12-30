@@ -403,7 +403,10 @@ describe("RF MedLegal Shield: PEP SMS, Consents, Recall, Warranty & Statutory Te
 			},
 		});
 		assert.equal(planRes.statusCode, 201, planRes.body);
-		const planId = (planRes.json() as { treatmentPlan: { id: string } }).treatmentPlan.id;
+		const planJson: unknown = planRes.json();
+		assert.ok(isPlainRecord(planJson) && isPlainRecord(planJson.treatmentPlan));
+		const planId = planJson.treatmentPlan.id;
+		assert.equal(typeof planId, "string");
 
 		// Request OTP for treatment plan
 		const reqOtpRes = await app.inject({
@@ -567,7 +570,10 @@ describe("RF MedLegal Shield: PEP SMS, Consents, Recall, Warranty & Statutory Te
 				phone: "+79995550303",
 			},
 		});
-		const pdnToken = pdnShareRes.json().token as string;
+		assert.equal(pdnShareRes.statusCode, 200, pdnShareRes.body);
+		const pdnShareJson: unknown = pdnShareRes.json();
+		assert.ok(isPlainRecord(pdnShareJson) && typeof pdnShareJson.token === "string");
+		const pdnToken = pdnShareJson.token;
 
 		// 3) Send public consent OTP and verify 30s cooldown on immediate resend
 		const sendPublicOtpRes = await app.inject({
@@ -633,7 +639,7 @@ describe("RF MedLegal Shield: PEP SMS, Consents, Recall, Warranty & Statutory Te
 		assert.notEqual(okBody.integrityHash, signNoOtpBody.integrityHash);
 	});
 
-	it("4. Warranty & Patient Recall: zero CAD/CAM hardcode on dental fillings, cross-tenant 409 conflict safety, and service-scoped recalls", async () => {
+	it("4. Warranty & Patient Recall: zero fabricated CAD/CAM lab on fillings/crowns, explicit lab preserved & trimmed, cross-tenant isolation, and service-scoped recalls", async () => {
 		assert.equal(dbReady, true);
 
 		// 1) Simple dental filling warranty MUST NOT inject CAD/CAM lab or adhesive cementation
@@ -684,7 +690,7 @@ describe("RF MedLegal Shield: PEP SMS, Consents, Recall, Warranty & Statutory Te
 		assert.equal(conflictRes.json().certificate.organizationId, ORG_B_ID);
 		assert.equal(conflictRes.json().certificate.certificateNumber, fillingCertNumber);
 
-		// 3) Orthopedic crown still defaults CAD/CAM & cementation cleanly
+		// 3) Orthopedic crown without explicit laboratoryName MUST stay null (no fabricated CAD/CAM default, 8bi / 2b56e06fab)
 		const crownRes = await app.inject({
 			method: "POST",
 			url: "/api/warranty/certificates",
@@ -700,9 +706,90 @@ describe("RF MedLegal Shield: PEP SMS, Consents, Recall, Warranty & Statutory Te
 			},
 		});
 		assert.equal(crownRes.statusCode, 201, crownRes.body);
+		const crownCertId = crownRes.json().certificate.id;
 		const crownItem = crownRes.json().certificate.itemsJson[0];
 		assert.equal(crownItem.category, "orthopedics");
-		assert.ok(String(crownItem.laboratoryName).includes("CAD/CAM"));
+		assert.equal(crownItem.laboratoryName, null);
+
+		// 3b) Explicit laboratoryName is preserved and trimmed; whitespace-only becomes null
+		const explicitLabRes = await app.inject({
+			method: "POST",
+			url: "/api/warranty/certificates",
+			headers: staffHeadersA,
+			payload: {
+				certificateNumber: `WAR-CROWN-LAB-${Date.now()}`,
+				patientId: PATIENT_A_ID,
+				warrantyMonths: 60,
+				serviceLifeMonths: 120,
+				status: "active",
+				integritySha256: "d".repeat(64),
+				items: [
+					{
+						name: "Коронка из диоксида циркония, зуб 26",
+						tooth: "26",
+						laboratoryName: "  Лаборатория Тест  ",
+					},
+				],
+			},
+		});
+		assert.equal(explicitLabRes.statusCode, 201, explicitLabRes.body);
+		const explicitLabItem = explicitLabRes.json().certificate.itemsJson[0];
+		assert.equal(explicitLabItem.category, "orthopedics");
+		assert.equal(explicitLabItem.laboratoryName, "Лаборатория Тест");
+
+		const whitespaceLabRes = await app.inject({
+			method: "POST",
+			url: "/api/warranty/certificates",
+			headers: staffHeadersA,
+			payload: {
+				certificateNumber: `WAR-CROWN-WS-${Date.now()}`,
+				patientId: PATIENT_A_ID,
+				warrantyMonths: 60,
+				serviceLifeMonths: 120,
+				status: "active",
+				integritySha256: "e".repeat(64),
+				items: [
+					{
+						name: "Коронка из диоксида циркония, зуб 46",
+						tooth: "46",
+						laboratoryName: "   ",
+					},
+				],
+			},
+		});
+		assert.equal(whitespaceLabRes.statusCode, 201, whitespaceLabRes.body);
+		const whitespaceLabItem = whitespaceLabRes.json().certificate.itemsJson[0];
+		assert.equal(whitespaceLabItem.category, "orthopedics");
+		assert.equal(whitespaceLabItem.laboratoryName, null);
+
+		await withTxLocalRlsTesterRole(
+			{ tenantId: ORG_A_ID, selectTables: ["warranty_certificates"] },
+			async (tx) => {
+				const [persistedCrown] = await tx
+					.select({ itemsJson: warrantyCertificates.itemsJson })
+					.from(warrantyCertificates)
+					.where(
+						and(
+							eq(warrantyCertificates.id, crownCertId),
+							eq(warrantyCertificates.organizationId, ORG_A_ID),
+						),
+					);
+				assert.ok(persistedCrown && Array.isArray(persistedCrown.itemsJson));
+				const persistedItem: unknown = persistedCrown.itemsJson[0];
+				assert.ok(isPlainRecord(persistedItem));
+				assert.equal(persistedItem.laboratoryName, null);
+			},
+		);
+		await withTxLocalRlsTesterRole(
+			{ tenantId: ORG_B_ID, selectTables: ["warranty_certificates"] },
+			async (tx) => {
+				const leaked = await tx
+					.select({ id: warrantyCertificates.id })
+					.from(warrantyCertificates)
+					.where(eq(warrantyCertificates.id, crownCertId));
+				assert.equal(leaked.length, 0);
+			},
+		);
 
 		// 4) Service recall invitation succeeds with scope: "service" even when marketing_consent is revoked/absent
 		await withFixtureTenant(ORG_A_ID, async (tx) => {

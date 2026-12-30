@@ -107,7 +107,10 @@ describe("API Prescriptions Routes & Fastify Real Injects (Order 1094n)", () => 
 			await tx
 				.insert(organizations)
 				.values({ id: ORG_ID, name: "Клиника Рецепты Тест" })
-				.onConflictDoNothing();
+				.onConflictDoUpdate({
+					target: organizations.id,
+					set: { name: "Клиника Рецепты Тест" },
+				});
 			await tx
 				.insert(clinics)
 				.values({
@@ -115,30 +118,58 @@ describe("API Prescriptions Routes & Fastify Real Injects (Order 1094n)", () => 
 					organizationId: ORG_ID,
 					name: "Кабинет рецептов",
 				})
-				.onConflictDoNothing();
+				.onConflictDoUpdate({
+					target: clinics.id,
+					set: { organizationId: ORG_ID, name: "Кабинет рецептов" },
+				});
 			await tx
 				.insert(users)
-				.values([
-					{
-						id: DOCTOR_ID,
+				.values({
+					id: DOCTOR_ID,
+					organizationId: ORG_ID,
+					fullName: "Петров Пётр Петрович",
+					role: "doctor",
+					isMedicalWorker: true,
+					canSignMedicalRecords: true,
+					isActive: true,
+					specialties: null,
+				})
+				.onConflictDoUpdate({
+					target: users.id,
+					set: {
 						organizationId: ORG_ID,
 						fullName: "Петров Пётр Петрович",
 						role: "doctor",
 						isMedicalWorker: true,
 						canSignMedicalRecords: true,
 						isActive: true,
+						specialties: null,
 					},
-					{
-						id: RECEPTIONIST_ID,
+				});
+			await tx
+				.insert(users)
+				.values({
+					id: RECEPTIONIST_ID,
+					organizationId: ORG_ID,
+					fullName: "Сидорова Анна Ивановна",
+					role: "receptionist",
+					isMedicalWorker: false,
+					canSignMedicalRecords: false,
+					isActive: true,
+					specialties: null,
+				})
+				.onConflictDoUpdate({
+					target: users.id,
+					set: {
 						organizationId: ORG_ID,
 						fullName: "Сидорова Анна Ивановна",
 						role: "receptionist",
 						isMedicalWorker: false,
 						canSignMedicalRecords: false,
 						isActive: true,
+						specialties: null,
 					},
-				])
-				.onConflictDoNothing();
+				});
 			await tx
 				.insert(patients)
 				.values({
@@ -147,14 +178,24 @@ describe("API Prescriptions Routes & Fastify Real Injects (Order 1094n)", () => 
 					fullName: "Иванов Иван Иванович",
 					birthDate: "1985-05-15",
 				})
-				.onConflictDoNothing();
+				.onConflictDoUpdate({
+					target: patients.id,
+					set: {
+						organizationId: ORG_ID,
+						fullName: "Иванов Иван Иванович",
+						birthDate: "1985-05-15",
+					},
+				});
 		});
 
 		await withFixtureTenant(OTHER_ORG_ID, async (tx) => {
 			await tx
 				.insert(organizations)
 				.values({ id: OTHER_ORG_ID, name: "Чужая клиника рецептов" })
-				.onConflictDoNothing();
+				.onConflictDoUpdate({
+					target: organizations.id,
+					set: { name: "Чужая клиника рецептов" },
+				});
 			await tx
 				.insert(clinics)
 				.values({
@@ -162,7 +203,13 @@ describe("API Prescriptions Routes & Fastify Real Injects (Order 1094n)", () => 
 					organizationId: OTHER_ORG_ID,
 					name: "Чужой кабинет рецептов",
 				})
-				.onConflictDoNothing();
+				.onConflictDoUpdate({
+					target: clinics.id,
+					set: {
+						organizationId: OTHER_ORG_ID,
+						name: "Чужой кабинет рецептов",
+					},
+				});
 			await tx
 				.insert(users)
 				.values({
@@ -173,8 +220,20 @@ describe("API Prescriptions Routes & Fastify Real Injects (Order 1094n)", () => 
 					isMedicalWorker: true,
 					canSignMedicalRecords: true,
 					isActive: true,
+					specialties: null,
 				})
-				.onConflictDoNothing();
+				.onConflictDoUpdate({
+					target: users.id,
+					set: {
+						organizationId: OTHER_ORG_ID,
+						fullName: "Врач Чужой Клиники",
+						role: "doctor",
+						isMedicalWorker: true,
+						canSignMedicalRecords: true,
+						isActive: true,
+						specialties: null,
+					},
+				});
 		});
 
 		const secret = authTokenSecret();
@@ -389,6 +448,7 @@ describe("API Prescriptions Routes & Fastify Real Injects (Order 1094n)", () => 
 		const created = JSON.parse(createRes.body);
 		assert.equal(created.success, true);
 		assert.ok(created.prescription?.id);
+		assert.equal(created.prescription.prescribingDoctorId, DOCTOR_ID);
 		createdPrescriptionId = String(created.prescription.id);
 
 		const listRes = await app.inject({
@@ -679,10 +739,14 @@ describe("API Prescriptions Routes & Fastify Real Injects (Order 1094n)", () => 
 			},
 			async (tx) => {
 				const ownPrescriptions = await tx
-					.select({ id: electronicPrescriptions.id })
+					.select({
+						id: electronicPrescriptions.id,
+						prescribingDoctorId: electronicPrescriptions.prescribingDoctorId,
+					})
 					.from(electronicPrescriptions)
 					.where(eq(electronicPrescriptions.id, createdPrescriptionId));
 				assert.equal(ownPrescriptions.length, 1);
+				assert.equal(ownPrescriptions[0]?.prescribingDoctorId, DOCTOR_ID);
 
 				const ownItems = await tx
 					.select({ id: electronicPrescriptionItems.id })

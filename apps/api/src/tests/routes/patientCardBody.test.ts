@@ -21,6 +21,7 @@ import {
 	patientTaskTickets,
 	users,
 } from "../../db/schema.js";
+import { isPlainRecord } from "../../lib/safeHttpJson.js";
 import { registerPatientRoutes } from "../../routes/patients.js";
 import { authTokenSecret, resetAuthSecretCacheForTests } from "../../security/authSecret.js";
 import {
@@ -97,13 +98,16 @@ describe("пациент карта — Zod body (AUTH-first 401; empty → 400 
 				: { method, url, headers, payload },
 		);
 		let json: Record<string, unknown> = {};
-		try {
-			const parsed: unknown = JSON.parse(response.body);
-			if (typeof parsed === "object" && parsed !== null && !Array.isArray(parsed)) {
+		const rawBody = response.body.trim();
+		const contentTypeHeader = response.headers["content-type"];
+		const isJsonContentType =
+			typeof contentTypeHeader === "string" &&
+			contentTypeHeader.toLowerCase().includes("application/json");
+		if (rawBody.length > 0 && (isJsonContentType || rawBody.startsWith("{"))) {
+			const parsed: unknown = JSON.parse(rawBody);
+			if (isPlainRecord(parsed)) {
 				json = parsed;
 			}
-		} catch {
-			json = {};
 		}
 		return { statusCode: response.statusCode, json, body: response.body };
 	}
@@ -243,18 +247,43 @@ describe("пациент карта — Zod body (AUTH-first 401; empty → 400 
 			body: {},
 		});
 		assert.equal(r.statusCode, 400, r.body);
-		assert.notEqual(r.statusCode, 500);
 		assert.equal(r.json.error, "ValidationError");
 		assert.match(String(r.json.message), /суть жалобы|осложнения/i);
 	});
 
-	test("POST reclamations details без doctorId: со staff-токеном подставляет principal.userId (201), без staff-токена → 400", async () => {
-		const r = await inject("POST", `/api/patients/${PATIENT_ID}/reclamations`, {
-			body: { complicationDetails: "отёк после удаления", doctorId: null },
+	test("POST reclamations doctorId contract: явный null сохраняется как null, опущенный подставляет principal.userId, без staff-токена → 400", async () => {
+		const explicitNullRes = await inject("POST", `/api/patients/${PATIENT_ID}/reclamations`, {
+			body: { complicationDetails: "отёк после удаления (без врача)", doctorId: null },
 		});
-		// При действующем staff-токене маршрут подставляет principal.userId как автора,
-		// поэтому проверяем clinic-токен без staff (где doctorId отсутствует и обязан быть 400).
-		assert.equal(r.statusCode, 201, r.body);
+		assert.equal(explicitNullRes.statusCode, 201, explicitNullRes.body);
+		assert.equal(explicitNullRes.json.doctorId, null);
+		const explicitNullId = String(explicitNullRes.json.id);
+
+		const omittedDoctorRes = await inject("POST", `/api/patients/${PATIENT_ID}/reclamations`, {
+			body: { complicationDetails: "отёк после удаления (автор из сессии)" },
+		});
+		assert.equal(omittedDoctorRes.statusCode, 201, omittedDoctorRes.body);
+		assert.equal(omittedDoctorRes.json.doctorId, HEAD_DOCTOR_ID);
+		const omittedDoctorId = String(omittedDoctorRes.json.id);
+
+		await withTxLocalRlsTesterRole(
+			{ tenantId: ORG_ID, selectTables: ["patient_reclamations"] },
+			async (tx) => {
+				const [nullRow] = await tx
+					.select({ doctorId: patientReclamations.doctorId })
+					.from(patientReclamations)
+					.where(eq(patientReclamations.id, explicitNullId));
+				assert.ok(nullRow);
+				assert.equal(nullRow.doctorId, null);
+
+				const [omittedRow] = await tx
+					.select({ doctorId: patientReclamations.doctorId })
+					.from(patientReclamations)
+					.where(eq(patientReclamations.id, omittedDoctorId));
+				assert.ok(omittedRow);
+				assert.equal(omittedRow.doctorId, HEAD_DOCTOR_ID);
+			},
+		);
 
 		const clinicOnlyRes = await app.inject({
 			method: "POST",
@@ -267,7 +296,8 @@ describe("пациент карта — Zod body (AUTH-first 401; empty → 400 
 			payload: { complicationDetails: "отёк после удаления" },
 		});
 		assert.equal(clinicOnlyRes.statusCode, 400, clinicOnlyRes.body);
-		const clinicOnlyBody = clinicOnlyRes.json() as { error?: string; message?: string };
+		const clinicOnlyBody: unknown = clinicOnlyRes.json();
+		assert.ok(isPlainRecord(clinicOnlyBody));
 		assert.equal(clinicOnlyBody.error, "ValidationError");
 		assert.match(String(clinicOnlyBody.message), /врач/i);
 	});
@@ -279,7 +309,6 @@ describe("пациент карта — Zod body (AUTH-first 401; empty → 400 
 			{ body: {} },
 		);
 		assert.equal(r.statusCode, 400, r.body);
-		assert.notEqual(r.statusCode, 500);
 		assert.equal(r.json.error, "ValidationError");
 		assert.match(String(r.json.message), /состояни/i);
 	});
@@ -289,7 +318,6 @@ describe("пациент карта — Zod body (AUTH-first 401; empty → 400 
 			body: {},
 		});
 		assert.equal(r.statusCode, 400, r.body);
-		assert.notEqual(r.statusCode, 500);
 		assert.equal(r.json.error, "ValidationError");
 		assert.match(String(r.json.message), /назван|сделать/i);
 	});
@@ -310,7 +338,6 @@ describe("пациент карта — Zod body (AUTH-first 401; empty → 400 
 			{ body: {} },
 		);
 		assert.equal(r.statusCode, 400, r.body);
-		assert.notEqual(r.statusCode, 500);
 		assert.equal(r.json.error, "ValidationError");
 		assert.match(String(r.json.message), /состояни/i);
 	});
@@ -322,7 +349,6 @@ describe("пациент карта — Zod body (AUTH-first 401; empty → 400 
 			{ body: {} },
 		);
 		assert.equal(r.statusCode, 400, r.body);
-		assert.notEqual(r.statusCode, 500);
 		assert.equal(r.json.error, "ValidationError");
 		assert.match(String(r.json.message), /запретить|запрет/i);
 	});
