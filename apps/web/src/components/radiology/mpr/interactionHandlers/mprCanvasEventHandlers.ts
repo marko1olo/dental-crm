@@ -16,6 +16,8 @@ import {
 	updateMagneticArchControlPoint,
 } from "../../dentalCurveEngine";
 import { notifyCbctSliceInteraction } from "../cbctAdaptiveSlicePipeline";
+import { showToast } from "../../../GlobalToast";
+import { finalizeAreaPolygon } from "../measurements/cbctAreaArrowTools";
 import { CROSSHAIR_CENTER_HIT_RADIUS } from "./constants";
 import { resolveCanvasCursor } from "./crosshairRotationHandlers";
 import { handleActiveRulerMouseUp } from "./measurementInteractionHandlers";
@@ -200,6 +202,18 @@ export function useMprCanvasEventHandlers(ctx: MprCanvasEventContext) {
 				ctx.onFinishDrawArch();
 				return;
 			}
+			if (activeTool === "area" && ctx.activeArea && ctx.activeArea.plane === plane) {
+				const finalized = finalizeAreaPolygon(`area-${Date.now()}`, plane, ctx.activeArea.pointsMm);
+				ctx.setActiveArea?.(null);
+				if (finalized) {
+					ctx.setAreaMeasurements?.((prev) => [...prev, finalized]);
+					setSelectedMeasurement(finalized);
+					showToast(`Площадь: ${finalized.areaMm2.toFixed(1).replace(".", ",")} мм²`, "success");
+				} else {
+					showToast("Для площади нужно минимум три точки", "info");
+				}
+				return;
+			}
 			if (!volume) {
 				handleToggleMaximize(plane);
 				return;
@@ -213,7 +227,7 @@ export function useMprCanvasEventHandlers(ctx: MprCanvasEventContext) {
 			}
 			handleToggleMaximize(plane);
 		},
-		[ctx.isDrawingArch, ctx.onFinishDrawArch, volume, crosshairMm, handleToggleMaximize, setObliqueAngles],
+		[activeTool, ctx.activeArea, ctx.setActiveArea, ctx.setAreaMeasurements, setSelectedMeasurement, ctx.isDrawingArch, ctx.onFinishDrawArch, volume, crosshairMm, handleToggleMaximize, setObliqueAngles],
 	);
 
 	const getCanvasCursor = useCallback(

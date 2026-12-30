@@ -15,6 +15,7 @@ import { drawDentalArchControlPointManipulators } from "../dentalCurveEngine";
 import { calculateAxialImplantIntersection } from "../implantSafetyEngine";
 import { calculateNerveDistanceGating } from "../cbctCaliperNerveMath";
 import type { MprOverlayParams } from "./cbctOverlayTypes";
+import { drawOrthoAreaAndArrowOverlays } from "./measurements/cbctAreaArrowTools";
 
 export function drawAxialMprOverlay(
 	ctx: CanvasRenderingContext2D,
@@ -473,6 +474,18 @@ export function drawAxialMprOverlay(
 		);
 		drawCbctProbeMarker(ctx, p, activeProbe.hu, activeProbe.tissueName, true);
 	}
+
+	drawOrthoAreaAndArrowOverlays(ctx, {
+		plane: "axial",
+		volume,
+		transform,
+		invertColors,
+		areaMeasurements: params.areaMeasurements,
+		activeArea: params.activeArea,
+		arrowAnnotations: params.arrowAnnotations,
+		activeArrow: params.activeArrow,
+		selectedId: selectedMeasurement?.id ?? null,
+	});
 
 	const centerScreen = slicePxToScreenPx({ x: vox.x, y: vox.y }, transform);
 	drawObliqueCrosshairWithRotationHandles(ctx, {

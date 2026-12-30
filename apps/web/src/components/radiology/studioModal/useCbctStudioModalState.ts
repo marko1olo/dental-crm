@@ -80,6 +80,12 @@ import type {
 	CbctPolylineMeasurement,
 	CbctRoiCircleMeasurement,
 } from "../mpr/measurements/cbctMeasurementRegistryAdapter";
+import type {
+	CbctActiveAreaDraft,
+	CbctAreaMeasurement,
+	CbctArrowAnnotation,
+	CbctPendingArrowDraft,
+} from "../mpr/measurements/cbctAreaArrowTools";
 
 export type PanoTroughPreset = "1mm" | "6.5mm" | "12mm" | "variable" | "25mm";
 
@@ -356,13 +362,18 @@ export function useCbctStudioModalState({
 	const [activeRuler, setActiveRuler] = useState<(CbctMeasurementRuler & { currentMm: Point3D }) | null>(null);
 	const [angles, setAngles] = useState<CbctAngleMeasurement[]>([]);
 	const [activeAngle, setActiveAngle] = useState<(CbctAngleMeasurement & { currentMm: Point3D }) | null>(null);
+	const [areaMeasurements, setAreaMeasurements] = useState<CbctAreaMeasurement[]>([]);
+	const [activeArea, setActiveArea] = useState<CbctActiveAreaDraft | null>(null);
+	const [arrowAnnotations, setArrowAnnotations] = useState<CbctArrowAnnotation[]>([]);
+	const [activeArrow, setActiveArrow] = useState<CbctPendingArrowDraft | null>(null);
+	const [pendingArrowDraft, setPendingArrowDraft] = useState<CbctPendingArrowDraft | null>(null);
 	const [probeMarkers, setProbeMarkers] = useState<CbctProbeMarker[]>([]);
 	const [roiCircles, setRoiCircles] = useState<CbctRoiCircleMeasurement[]>([]);
 	const [polylines, setPolylines] = useState<CbctPolylineMeasurement[]>([]);
 	const [lesionResult, setLesionResult] = useState<LesionSegmentationResult | null>(null);
 	const [inspectorSection, setInspectorSection] = useState<CbctInspectorSection>("plan");
 	const [activeProbe, setActiveProbe] = useState<(CbctProbeMarker & { hu: number; tissueName: string }) | null>(null);
-	const [selectedMeasurement, setSelectedMeasurement] = useState<CbctMeasurementRuler | CbctAngleMeasurement | CbctProbeMarker | null>(null);
+	const [selectedMeasurement, setSelectedMeasurement] = useState<CbctMeasurementRuler | CbctAngleMeasurement | CbctProbeMarker | CbctAreaMeasurement | CbctArrowAnnotation | null>(null);
 	const [hoveredMeasurementHandle, setHoveredMeasurementHandle] = useState<MeasurementHandleDragDescriptor | null>(null);
 	const [draggingMeasurementHandle, setDraggingMeasurementHandle] = useState<MeasurementHandleDragDescriptor | null>(null);
 	const [transforms, setTransforms] = useState<Record<CbctViewportType, ViewportTransform>>(getDefaultViewportTransforms);
@@ -708,6 +719,11 @@ export function useCbctStudioModalState({
 		activeRuler, setActiveRuler,
 		angles, setAngles,
 		activeAngle, setActiveAngle,
+		areaMeasurements, setAreaMeasurements,
+		activeArea, setActiveArea,
+		arrowAnnotations, setArrowAnnotations,
+		activeArrow, setActiveArrow,
+		pendingArrowDraft, setPendingArrowDraft,
 		probeMarkers, setProbeMarkers,
 		roiCircles, setRoiCircles,
 		polylines, setPolylines,

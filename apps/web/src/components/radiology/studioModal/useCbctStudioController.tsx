@@ -65,6 +65,11 @@ export interface CbctResetAllStateSlice {
 	readonly setTransforms: (t: ReturnType<typeof getDefaultViewportTransforms>) => void;
 	readonly setRulers: (v: never[]) => void;
 	readonly setAngles: (v: never[]) => void;
+	readonly setAreaMeasurements?: ((v: never[]) => void) | undefined;
+	readonly setActiveArea?: ((v: null) => void) | undefined;
+	readonly setArrowAnnotations?: ((v: never[]) => void) | undefined;
+	readonly setActiveArrow?: ((v: null) => void) | undefined;
+	readonly setPendingArrowDraft?: ((v: null) => void) | undefined;
 	readonly setProbeMarkers: (v: never[]) => void;
 	readonly setActiveTool: (tool: "crosshair") => void;
 	readonly setSelectedMeasurement: (m: null) => void;
@@ -93,6 +98,11 @@ export function applyCbctStudioResetAll(state: CbctResetAllStateSlice): void {
 	state.setTransforms(getDefaultViewportTransforms());
 	state.setRulers([]);
 	state.setAngles([]);
+	state.setAreaMeasurements?.([]);
+	state.setActiveArea?.(null);
+	state.setArrowAnnotations?.([]);
+	state.setActiveArrow?.(null);
+	state.setPendingArrowDraft?.(null);
 	state.setProbeMarkers([]);
 	state.setActiveTool("crosshair");
 	state.setSelectedMeasurement(null);
@@ -607,6 +617,15 @@ export function useCbctStudioController({
 		setAngles: state.setAngles,
 		activeAngle: state.activeAngle,
 		setActiveAngle: state.setActiveAngle,
+		areaMeasurements: state.areaMeasurements,
+		setAreaMeasurements: state.setAreaMeasurements,
+		activeArea: state.activeArea,
+		setActiveArea: state.setActiveArea,
+		arrowAnnotations: state.arrowAnnotations,
+		setArrowAnnotations: state.setArrowAnnotations,
+		activeArrow: state.activeArrow,
+		setActiveArrow: state.setActiveArrow,
+		setPendingArrowDraft: state.setPendingArrowDraft,
 		probeMarkers: state.probeMarkers,
 		setProbeMarkers: state.setProbeMarkers,
 		activeProbe: state.activeProbe,
@@ -688,6 +707,10 @@ export function useCbctStudioController({
 		activeRuler: state.activeRuler,
 		angles: state.angles,
 		activeAngle: state.activeAngle,
+		areaMeasurements: state.areaMeasurements,
+		activeArea: state.activeArea,
+		arrowAnnotations: state.arrowAnnotations,
+		activeArrow: state.activeArrow,
 		probeMarkers: state.probeMarkers,
 		activeProbe: state.activeProbe,
 		selectedMeasurement: state.selectedMeasurement,

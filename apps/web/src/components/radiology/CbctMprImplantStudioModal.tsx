@@ -30,6 +30,8 @@ import {
 	loadCbctSessionMeasurements,
 	saveCbctSessionMeasurements,
 } from "./mpr/measurements/cbctMeasurementsPersistence";
+import { createArrowAnnotation } from "./mpr/measurements/cbctAreaArrowTools";
+import { CbctArrowLabelPrompt } from "./mpr/measurements/CbctArrowLabelPrompt";
 import { showToast } from "../GlobalToast";
 import { CbctMprViewportsGrid } from "./mpr/CbctMprViewportsGrid";
 import { RadiologyConsultationSplit } from "./RadiologyConsultationSplit";
@@ -288,6 +290,11 @@ export const CbctMprImplantStudioModal: React.FC<
 			hydratedScopeRef.current = null;
 			state.setRulers([]);
 			state.setAngles([]);
+			state.setAreaMeasurements([]);
+			state.setActiveArea(null);
+			state.setArrowAnnotations([]);
+			state.setActiveArrow(null);
+			state.setPendingArrowDraft(null);
 			state.setProbeMarkers([]);
 			state.setRoiCircles([]);
 			state.setPolylines([]);
@@ -303,6 +310,8 @@ export const CbctMprImplantStudioModal: React.FC<
 			if (!snapshot || controller.signal.aborted) return;
 			if (snapshot.rulers.length > 0) state.setRulers([...snapshot.rulers]);
 			if (snapshot.angles.length > 0) state.setAngles([...snapshot.angles]);
+			if (snapshot.areaMeasurements && snapshot.areaMeasurements.length > 0) state.setAreaMeasurements([...snapshot.areaMeasurements]);
+			if (snapshot.arrowAnnotations && snapshot.arrowAnnotations.length > 0) state.setArrowAnnotations([...snapshot.arrowAnnotations]);
 			if (snapshot.probeMarkers.length > 0) state.setProbeMarkers([...snapshot.probeMarkers]);
 			if (snapshot.roiCircles.length > 0) state.setRoiCircles([...snapshot.roiCircles]);
 			if (snapshot.polylines.length > 0) state.setPolylines([...snapshot.polylines]);
@@ -316,6 +325,11 @@ export const CbctMprImplantStudioModal: React.FC<
 		study?.id,
 		state.setRulers,
 		state.setAngles,
+		state.setAreaMeasurements,
+		state.setActiveArea,
+		state.setArrowAnnotations,
+		state.setActiveArrow,
+		state.setPendingArrowDraft,
 		state.setProbeMarkers,
 		state.setRoiCircles,
 		state.setPolylines,
@@ -374,6 +388,8 @@ export const CbctMprImplantStudioModal: React.FC<
 		rulers: state.rulers,
 		polylines: state.polylines,
 		angles: state.angles,
+		areaMeasurements: state.areaMeasurements,
+		arrowAnnotations: state.arrowAnnotations,
 		roiCircles: state.roiCircles,
 		probeMarkers: state.probeMarkers,
 		lesionResult: state.lesionResult,
@@ -393,6 +409,10 @@ export const CbctMprImplantStudioModal: React.FC<
 			state.setRulers((prev) => prev.map((r) => (r.id === sourceId ? { ...r, isVisible: r.isVisible === false } : r)));
 		} else if (kind === "angle") {
 			state.setAngles((prev) => prev.map((a) => (a.id === sourceId ? { ...a, isVisible: a.isVisible === false } : a)));
+		} else if (kind === "area_polygon") {
+			state.setAreaMeasurements((prev) => prev.map((item) => (item.id === sourceId ? { ...item, isVisible: item.isVisible === false } : item)));
+		} else if (kind === "arrow_note") {
+			state.setArrowAnnotations((prev) => prev.map((item) => (item.id === sourceId ? { ...item, isVisible: item.isVisible === false } : item)));
 		} else if (kind === "probe_hu") {
 			state.setProbeMarkers((prev) => prev.map((pm) => (pm.id === sourceId ? { ...pm, isVisible: pm.isVisible === false } : pm)));
 		} else if (kind === "roi_circle") {
@@ -407,6 +427,10 @@ export const CbctMprImplantStudioModal: React.FC<
 			state.setRulers((prev) => prev.map((r) => (r.id === sourceId ? { ...r, fdiTooth } : r)));
 		} else if (kind === "angle") {
 			state.setAngles((prev) => prev.map((a) => (a.id === sourceId ? { ...a, fdiTooth } : a)));
+		} else if (kind === "area_polygon") {
+			state.setAreaMeasurements((prev) => prev.map((item) => (item.id === sourceId ? { ...item, fdiTooth } : item)));
+		} else if (kind === "arrow_note") {
+			state.setArrowAnnotations((prev) => prev.map((item) => (item.id === sourceId ? { ...item, fdiTooth } : item)));
 		} else if (kind === "probe_hu") {
 			state.setProbeMarkers((prev) => prev.map((pm) => (pm.id === sourceId ? { ...pm, fdiTooth } : pm)));
 		} else if (kind === "roi_circle") {
@@ -421,6 +445,10 @@ export const CbctMprImplantStudioModal: React.FC<
 			state.setRulers((prev) => prev.filter((r) => r.id !== sourceId));
 		} else if (kind === "angle") {
 			state.setAngles((prev) => prev.filter((a) => a.id !== sourceId));
+		} else if (kind === "area_polygon") {
+			state.setAreaMeasurements((prev) => prev.filter((item) => item.id !== sourceId));
+		} else if (kind === "arrow_note") {
+			state.setArrowAnnotations((prev) => prev.filter((item) => item.id !== sourceId));
 		} else if (kind === "probe_hu") {
 			state.setProbeMarkers((prev) => prev.filter((pm) => pm.id !== sourceId));
 		} else if (kind === "roi_circle") {
@@ -452,6 +480,8 @@ export const CbctMprImplantStudioModal: React.FC<
 				measurements: {
 					rulers: state.rulers,
 					angles: state.angles,
+					areaMeasurements: state.areaMeasurements,
+					arrowAnnotations: state.arrowAnnotations,
 					probeMarkers: state.probeMarkers,
 					roiCircles: state.roiCircles,
 					polylines: state.polylines,
@@ -995,6 +1025,23 @@ export const CbctMprImplantStudioModal: React.FC<
 						}
 					/>
 					)}
+					<CbctArrowLabelPrompt
+						isOpen={state.pendingArrowDraft !== null}
+						onCancel={() => state.setPendingArrowDraft(null)}
+						onSave={(text) => {
+							const draft = state.pendingArrowDraft;
+							state.setPendingArrowDraft(null);
+							if (!draft) return;
+							const created = createArrowAnnotation(`arrow-${Date.now()}`, draft.plane, draft.tipMm, draft.tailMm, text);
+							if (!created) {
+								showToast("Не удалось добавить подпись — отметьте стрелку повторно", "info");
+								return;
+							}
+							state.setArrowAnnotations((prev) => [...prev, created]);
+							state.setSelectedMeasurement(created);
+							showToast("Подпись добавлена на срез", "success");
+						}}
+					/>
 				</main>
 
 				{studioMode !== "trg" && studioMode !== "compare" && shouldRenderCbctMobileBottomBar(state.volume, state.loadedSliceCount) && (

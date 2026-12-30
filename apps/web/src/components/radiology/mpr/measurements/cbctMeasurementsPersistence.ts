@@ -15,6 +15,7 @@ import {
 	type CbctPolylineMeasurement,
 	type CbctRoiCircleMeasurement,
 } from "./cbctMeasurementRegistryAdapter";
+import type { CbctAreaMeasurement, CbctArrowAnnotation } from "./cbctAreaArrowTools";
 import type {
 	CbctAngleMeasurement,
 	CbctMeasurementRuler,
@@ -49,6 +50,10 @@ function mapToolForSession(raw: string): ImagingViewerSessionStateInput["activeT
 			return "measure_distance";
 		case "angle":
 			return "measure_angle";
+		case "area":
+			return "measure_area";
+		case "arrow_label":
+			return "note";
 		case "probe":
 			return "bone_density_probe";
 		case "nerve":
@@ -75,6 +80,8 @@ export interface CbctSessionMeasurementsSnapshot {
 	readonly probeMarkers: readonly CbctProbeMarker[];
 	readonly roiCircles: readonly CbctRoiCircleMeasurement[];
 	readonly polylines: readonly CbctPolylineMeasurement[];
+	readonly areaMeasurements?: readonly CbctAreaMeasurement[] | undefined;
+	readonly arrowAnnotations?: readonly CbctArrowAnnotation[] | undefined;
 }
 
 export async function loadCbctSessionMeasurements(
@@ -122,6 +129,8 @@ export async function saveCbctSessionMeasurements(params: {
 		probeMarkers: params.measurements.probeMarkers,
 		roiCircles: params.measurements.roiCircles,
 		polylines: params.measurements.polylines,
+		areaMeasurements: params.measurements.areaMeasurements,
+		arrowAnnotations: params.measurements.arrowAnnotations,
 	});
 
 	const projection: ImagingViewerSessionStateInput["projection"] =

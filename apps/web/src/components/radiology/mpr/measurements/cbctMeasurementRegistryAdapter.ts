@@ -21,6 +21,14 @@ import {
 import { getMischTissueDescription } from "../../boneDensityMischMath";
 import type { AlveolarRidgeMeasurement } from "../../alveolarRidgeMorphometry";
 import type { LesionSegmentationResult } from "../cbctLesionVolume3D";
+import {
+	computePolygonAreaMm2,
+	computePolygonCentroidMm,
+	computePolygonPerimeterMm,
+	sanitizeArrowLabelText,
+	type CbctAreaMeasurement,
+	type CbctArrowAnnotation,
+} from "./cbctAreaArrowTools";
 
 export type CbctMeasurementPlane =
 	| "axial"
@@ -33,6 +41,8 @@ export type CbctMeasurementKind =
 	| "ruler"
 	| "polyline"
 	| "angle"
+	| "area_polygon"
+	| "arrow_note"
 	| "roi_circle"
 	| "probe_hu"
 	| "lesion_volume"
@@ -82,6 +92,8 @@ export interface BuildCbctMeasurementRegistryInput {
 	readonly rulers?: readonly CbctMeasurementRuler[] | undefined;
 	readonly polylines?: readonly CbctPolylineMeasurement[] | undefined;
 	readonly angles?: readonly CbctAngleMeasurement[] | undefined;
+	readonly areaMeasurements?: readonly CbctAreaMeasurement[] | undefined;
+	readonly arrowAnnotations?: readonly CbctArrowAnnotation[] | undefined;
 	readonly roiCircles?: readonly CbctRoiCircleMeasurement[] | undefined;
 	readonly probeMarkers?: readonly CbctProbeMarker[] | undefined;
 	readonly lesionResult?: LesionSegmentationResult | null | undefined;
@@ -241,6 +253,55 @@ export function buildCbctMeasurementRegistry(
 		});
 	}
 
+	for (const area of input.areaMeasurements ?? []) {
+		const toothFdi = normalizeToothFdi(area.fdiTooth);
+		const centroid = computePolygonCentroidMm(area.pointsMm);
+		entries.push({
+			id: `area_polygon:${area.id}`,
+			sourceId: area.id,
+			kind: "area_polygon",
+			kindLabelRu: "Площадь",
+			label: area.label?.trim() || (toothFdi ? `Площадь · зуб #${toothFdi}` : "Площадь контура"),
+			toothFdi,
+			plane: area.plane,
+			anchorMm: centroid,
+			isVisible: area.isVisible !== false,
+			primaryValueLabel: `${formatRuFixed(area.areaMm2, 1)} мм²`,
+			secondaryMetaLabel: `Периметр ${formatRuFixed(area.perimeterMm, 1)} мм`,
+			locationLabelRu: formatCbctLocationRu(area.plane, centroid),
+			removable: true,
+			supportsVisibilityToggle: true,
+			supportsToothBinding: true,
+		});
+	}
+
+	for (const arrow of input.arrowAnnotations ?? []) {
+		const toothFdi = normalizeToothFdi(arrow.fdiTooth);
+		const safeText = sanitizeArrowLabelText(arrow.text);
+		const arrowLenMm = Math.hypot(
+			arrow.tailMm.x - arrow.tipMm.x,
+			arrow.tailMm.y - arrow.tipMm.y,
+			arrow.tailMm.z - arrow.tipMm.z,
+		);
+		entries.push({
+			id: `arrow_note:${arrow.id}`,
+			sourceId: arrow.id,
+			kind: "arrow_note",
+			kindLabelRu: "Стрелка с подписью",
+			label: safeText || "Выноска",
+			toothFdi,
+			plane: arrow.plane,
+			anchorMm: arrow.tipMm,
+			isVisible: arrow.isVisible !== false,
+			primaryValueLabel: `${formatRuFixed(arrowLenMm, 1)} мм`,
+			secondaryMetaLabel: toothFdi ? `Зуб #${toothFdi}` : "Стрелка с подписью",
+			locationLabelRu: formatCbctLocationRu(arrow.plane, arrow.tipMm),
+			removable: true,
+			supportsVisibilityToggle: true,
+			supportsToothBinding: true,
+		});
+	}
+
 	for (const roi of input.roiCircles ?? []) {
 		const toothFdi = normalizeToothFdi(roi.fdiTooth);
 		const canSample = Boolean(input.volume && input.volume.data && !input.volume.isDisposed && roi.radiusMm > 0);
@@ -389,6 +450,8 @@ export function filterCbctMeasurements(
 export function cbctMeasurementsToViewerAnnotations(params: {
 	readonly rulers?: readonly CbctMeasurementRuler[] | undefined;
 	readonly angles?: readonly CbctAngleMeasurement[] | undefined;
+	readonly areaMeasurements?: readonly CbctAreaMeasurement[] | undefined;
+	readonly arrowAnnotations?: readonly CbctArrowAnnotation[] | undefined;
 	readonly probeMarkers?: readonly CbctProbeMarker[] | undefined;
 	readonly roiCircles?: readonly CbctRoiCircleMeasurement[] | undefined;
 	readonly polylines?: readonly CbctPolylineMeasurement[] | undefined;
@@ -476,6 +539,47 @@ export function cbctMeasurementsToViewerAnnotations(params: {
 		});
 	}
 
+	for (const area of params.areaMeasurements ?? []) {
+		const plane = mapCbctPlaneToViewerPlane(area.plane);
+		out.push({
+			id: area.id,
+			type: "area_roi",
+			label: area.label?.trim() || "Площадь контура",
+			toothCode: normalizeToothFdi(area.fdiTooth),
+			points: area.pointsMm.slice(0, 64).map((p) => ({ x: p.x, y: p.y, z: p.z, plane })),
+			measurementValue: area.areaMm2,
+			unit: "mm2",
+			isVisible: area.isVisible !== false,
+			note: null,
+			createdByUserId: null,
+			createdAt: nowIso,
+			updatedAt: nowIso,
+		});
+	}
+
+	for (const arrow of params.arrowAnnotations ?? []) {
+		const plane = mapCbctPlaneToViewerPlane(arrow.plane);
+		const safeText = sanitizeArrowLabelText(arrow.text);
+		if (!safeText) continue;
+		out.push({
+			id: arrow.id,
+			type: "note",
+			label: safeText,
+			toothCode: normalizeToothFdi(arrow.fdiTooth),
+			points: [
+				{ x: arrow.tipMm.x, y: arrow.tipMm.y, z: arrow.tipMm.z, plane },
+				{ x: arrow.tailMm.x, y: arrow.tailMm.y, z: arrow.tailMm.z, plane },
+			],
+			measurementValue: null,
+			unit: null,
+			isVisible: arrow.isVisible !== false,
+			note: safeText,
+			createdByUserId: null,
+			createdAt: nowIso,
+			updatedAt: nowIso,
+		});
+	}
+
 	for (const pm of params.probeMarkers ?? []) {
 		const plane = mapCbctPlaneToViewerPlane(pm.plane);
 		out.push({
@@ -505,12 +609,16 @@ export function viewerAnnotationsToCbctMeasurements(
 	probeMarkers: CbctProbeMarker[];
 	roiCircles: CbctRoiCircleMeasurement[];
 	polylines: CbctPolylineMeasurement[];
+	areaMeasurements: CbctAreaMeasurement[];
+	arrowAnnotations: CbctArrowAnnotation[];
 } {
 	const rulers: CbctMeasurementRuler[] = [];
 	const angles: CbctAngleMeasurement[] = [];
 	const probeMarkers: CbctProbeMarker[] = [];
 	const roiCircles: CbctRoiCircleMeasurement[] = [];
 	const polylines: CbctPolylineMeasurement[] = [];
+	const areaMeasurements: CbctAreaMeasurement[] = [];
+	const arrowAnnotations: CbctArrowAnnotation[] = [];
 
 	for (const ann of annotations) {
 		const first = ann.points[0];
@@ -560,6 +668,50 @@ export function viewerAnnotationsToCbctMeasurements(
 				...(label !== undefined ? { label } : {}),
 				isVisible,
 			});
+		} else if (ann.type === "area_roi" && ann.points.length >= 3 && ann.unit === "mm2") {
+			const orthoPlane = plane === "coronal" || plane === "sagittal" ? plane : "axial";
+			const pts = ann.points
+				.filter((p) => Number.isFinite(p.x) && Number.isFinite(p.y) && Number.isFinite(p.z ?? 0))
+				.map((p) => ({ x: p.x, y: p.y, z: p.z ?? 0 }));
+			if (pts.length >= 3) {
+				const computedArea = computePolygonAreaMm2(pts, orthoPlane);
+				const computedPerim = computePolygonPerimeterMm(pts, orthoPlane);
+				areaMeasurements.push({
+					id: ann.id,
+					plane: orthoPlane,
+					pointsMm: pts,
+					areaMm2: ann.measurementValue !== null && Number.isFinite(ann.measurementValue) && ann.measurementValue > 0
+						? ann.measurementValue
+						: computedArea,
+					perimeterMm: computedPerim,
+					...(fdiTooth !== null ? { fdiTooth } : {}),
+					...(label !== undefined ? { label } : {}),
+					isVisible,
+				});
+			}
+		} else if (ann.type === "note" && ann.points[0] && ann.points[1]) {
+			const second = ann.points[1];
+			const orthoPlane = plane === "coronal" || plane === "sagittal" ? plane : "axial";
+			const text = sanitizeArrowLabelText(ann.note ?? ann.label);
+			if (
+				text.length > 0 &&
+				Number.isFinite(first.x) &&
+				Number.isFinite(first.y) &&
+				Number.isFinite(first.z ?? 0) &&
+				Number.isFinite(second.x) &&
+				Number.isFinite(second.y) &&
+				Number.isFinite(second.z ?? 0)
+			) {
+				arrowAnnotations.push({
+					id: ann.id,
+					plane: orthoPlane,
+					tipMm: { x: first.x, y: first.y, z: first.z ?? 0 },
+					tailMm: { x: second.x, y: second.y, z: second.z ?? 0 },
+					text,
+					...(fdiTooth !== null ? { fdiTooth } : {}),
+					isVisible,
+				});
+			}
 		} else if (ann.type === "area_roi" || ann.type === "roi") {
 			const orthoPlane = plane === "coronal" || plane === "sagittal" ? plane : "axial";
 			roiCircles.push({
@@ -584,5 +736,5 @@ export function viewerAnnotationsToCbctMeasurements(
 		}
 	}
 
-	return { rulers, angles, probeMarkers, roiCircles, polylines };
+	return { rulers, angles, probeMarkers, roiCircles, polylines, areaMeasurements, arrowAnnotations };
 }

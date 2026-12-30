@@ -14,6 +14,12 @@ import type { DentalArchCurve, CrossSectionSliceData } from "../dentalCurveEngin
 import type { Implant3DWorldProjection } from "../implantSafetyEngine";
 import type { CbctToolMode } from "../CbctLeftToolDock";
 import type { StudioMode } from "./cbctStudioTypes";
+import type {
+	CbctActiveAreaDraft,
+	CbctAreaMeasurement,
+	CbctArrowAnnotation,
+	CbctPendingArrowDraft,
+} from "./measurements/cbctAreaArrowTools";
 
 export interface MprOverlayParams {
 	volume: CbctVoxelVolume;
@@ -26,9 +32,13 @@ export interface MprOverlayParams {
 	activeRuler: (CbctMeasurementRuler & { currentMm: Point3D }) | null;
 	angles: CbctAngleMeasurement[];
 	activeAngle: (CbctAngleMeasurement & { currentMm: Point3D }) | null;
+	areaMeasurements?: readonly CbctAreaMeasurement[] | undefined;
+	activeArea?: CbctActiveAreaDraft | null | undefined;
+	arrowAnnotations?: readonly CbctArrowAnnotation[] | undefined;
+	activeArrow?: CbctPendingArrowDraft | null | undefined;
 	probeMarkers: CbctProbeMarker[];
 	activeProbe: (CbctProbeMarker & { hu: number; tissueName: string }) | null;
-	selectedMeasurement: CbctMeasurementRuler | CbctAngleMeasurement | CbctProbeMarker | null;
+	selectedMeasurement: CbctMeasurementRuler | CbctAngleMeasurement | CbctProbeMarker | CbctAreaMeasurement | CbctArrowAnnotation | null;
 	hoveredMeasurementHandle: { id: string; handleIndex: number } | null;
 	draggingMeasurementHandle: { id: string; handleIndex: number } | null;
 	activeTool: CbctToolMode;

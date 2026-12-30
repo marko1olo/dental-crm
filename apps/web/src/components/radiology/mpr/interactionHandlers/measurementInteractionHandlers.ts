@@ -20,8 +20,21 @@ import {
 	hitTestMeasurementObject,
 	mapCanvasPointerToWorldMmWithTransform,
 	sampleVoxelHU,
+	slicePxToScreenPx,
+	worldMmToSlicePx,
 	worldMmToVoxel,
 } from "../../cbctMprMath";
+import {
+	CBCT_AREA_CLOSE_RADIUS_PX,
+	CBCT_MAX_AREA_POINTS,
+	CBCT_MIN_ARROW_LENGTH_MM,
+	finalizeAreaPolygon,
+	hitTestAreaOrArrow,
+	type CbctActiveAreaDraft,
+	type CbctAreaMeasurement,
+	type CbctArrowAnnotation,
+	type CbctPendingArrowDraft,
+} from "../measurements/cbctAreaArrowTools";
 import {
 	projectMeasurementsToSlice,
 	updateDraggedMeasurementAngle,
@@ -60,15 +73,25 @@ export interface MeasurementInteractionContext {
 	setActiveAngle: React.Dispatch<
 		React.SetStateAction<(CbctAngleMeasurement & { currentMm: Point3D; step?: "vertex" | "end" }) | null>
 	>;
+	areaMeasurements?: readonly CbctAreaMeasurement[] | undefined;
+	setAreaMeasurements?: React.Dispatch<React.SetStateAction<CbctAreaMeasurement[]>> | undefined;
+	activeArea?: CbctActiveAreaDraft | null | undefined;
+	setActiveArea?: React.Dispatch<React.SetStateAction<CbctActiveAreaDraft | null>> | undefined;
+	arrowAnnotations?: readonly CbctArrowAnnotation[] | undefined;
+	setArrowAnnotations?: React.Dispatch<React.SetStateAction<CbctArrowAnnotation[]>> | undefined;
+	activeArrow?: CbctPendingArrowDraft | null | undefined;
+	setActiveArrow?: React.Dispatch<React.SetStateAction<CbctPendingArrowDraft | null>> | undefined;
+	setPendingArrowDraft?: React.Dispatch<React.SetStateAction<CbctPendingArrowDraft | null>> | undefined;
 	activeProbe: (CbctProbeMarker & { hu: number; tissueName: string }) | null;
 	setActiveProbe: React.Dispatch<
 		React.SetStateAction<
 			(CbctProbeMarker & { hu: number; tissueName: string }) | null
 		>
 	>;
+	selectedMeasurementId?: string | null | undefined;
 	setSelectedMeasurement: React.Dispatch<
 		React.SetStateAction<
-			CbctMeasurementRuler | CbctAngleMeasurement | CbctProbeMarker | null
+			CbctMeasurementRuler | CbctAngleMeasurement | CbctProbeMarker | CbctAreaMeasurement | CbctArrowAnnotation | null
 		>
 	>;
 	setDraggingMeasurementHandle: React.Dispatch<
@@ -147,6 +170,35 @@ export function handleMeasurementMouseDownHits(
 			: objectHit.type === "angle"
 				? angles.find((a) => a.id === objectHit.id) ?? null
 				: probeMarkers.find((p) => p.id === objectHit.id) ?? null;
+		setSelectedMeasurement(matched);
+		return true;
+	}
+
+	const areaArrowHit = hitTestAreaOrArrow(
+		pointerPx,
+		plane,
+		volume,
+		ctx.currentTransform,
+		ctx.areaMeasurements ?? [],
+		ctx.arrowAnnotations ?? [],
+		ctx.selectedMeasurementId ?? null,
+	);
+	if (areaArrowHit) {
+		if (areaArrowHit.isDeleteButtonHit) {
+			if (areaArrowHit.type === "area_polygon") {
+				ctx.setAreaMeasurements?.((prev) => prev.filter((item) => item.id !== areaArrowHit.id));
+				showToast("Измерение площади удалено", "info");
+			} else {
+				ctx.setArrowAnnotations?.((prev) => prev.filter((item) => item.id !== areaArrowHit.id));
+				showToast("Стрелка с подписью удалена", "info");
+			}
+			setSelectedMeasurement(null);
+			return true;
+		}
+		const matched =
+			areaArrowHit.type === "area_polygon"
+				? (ctx.areaMeasurements ?? []).find((item) => item.id === areaArrowHit.id) ?? null
+				: (ctx.arrowAnnotations ?? []).find((item) => item.id === areaArrowHit.id) ?? null;
 		setSelectedMeasurement(matched);
 		return true;
 	}
@@ -286,6 +338,87 @@ export function handleMeasurementCreationMouseDown(
 		return true;
 	}
 
+	if (activeTool === "area") {
+		const pointMm = mapCanvasPointerToWorldMmWithTransform(
+			pointerPx,
+			{ width: canvas.width, height: canvas.height },
+			plane,
+			crosshairMm,
+			obliqueAngles,
+			currentTransform,
+			volume,
+		);
+		const curDraft = ctx.activeArea;
+		if (!curDraft || curDraft.plane !== plane) {
+			ctx.setActiveArea?.({ plane, pointsMm: [pointMm], cursorMm: pointMm });
+			showToast("Ставьте точки контура. Двойной клик или клик по первой точке замкнёт площадь", "info");
+			return true;
+		}
+		const first = curDraft.pointsMm[0];
+		if (first && curDraft.pointsMm.length >= 3) {
+			const firstPx = slicePxToScreenPx(worldMmToSlicePx(first, plane, volume), currentTransform);
+			if (Math.hypot(pointerPx.x - firstPx.x, pointerPx.y - firstPx.y) <= CBCT_AREA_CLOSE_RADIUS_PX) {
+				const finalized = finalizeAreaPolygon(`area-${Date.now()}`, plane, curDraft.pointsMm);
+				ctx.setActiveArea?.(null);
+				if (finalized) {
+					ctx.setAreaMeasurements?.((prev) => [...prev, finalized]);
+					setSelectedMeasurement(finalized);
+					showToast(`Площадь: ${finalized.areaMm2.toFixed(1).replace(".", ",")} мм²`, "success");
+				} else {
+					showToast("Контур слишком мал — отметьте область пошире", "info");
+				}
+				return true;
+			}
+		}
+		const last = curDraft.pointsMm[curDraft.pointsMm.length - 1];
+		if (last && Math.hypot(pointMm.x - last.x, pointMm.y - last.y, pointMm.z - last.z) < 0.2) {
+			return true;
+		}
+		const nextPts = [...curDraft.pointsMm, pointMm];
+		if (nextPts.length >= CBCT_MAX_AREA_POINTS) {
+			const finalized = finalizeAreaPolygon(`area-${Date.now()}`, plane, nextPts);
+			ctx.setActiveArea?.(null);
+			if (finalized) {
+				ctx.setAreaMeasurements?.((prev) => [...prev, finalized]);
+				setSelectedMeasurement(finalized);
+				showToast(`Площадь: ${finalized.areaMm2.toFixed(1).replace(".", ",")} мм²`, "success");
+			}
+			return true;
+		}
+		ctx.setActiveArea?.({ plane, pointsMm: nextPts, cursorMm: pointMm });
+		return true;
+	}
+
+	if (activeTool === "arrow_label") {
+		const pointMm = mapCanvasPointerToWorldMmWithTransform(
+			pointerPx,
+			{ width: canvas.width, height: canvas.height },
+			plane,
+			crosshairMm,
+			obliqueAngles,
+			currentTransform,
+			volume,
+		);
+		const curArrow = ctx.activeArrow;
+		if (!curArrow || curArrow.plane !== plane) {
+			ctx.setActiveArrow?.({ plane, tipMm: pointMm, tailMm: pointMm });
+			showToast("Точка стрелки отмечена. Нажмите, где разместить подпись", "info");
+			return true;
+		}
+		const lenMm = Math.hypot(
+			pointMm.x - curArrow.tipMm.x,
+			pointMm.y - curArrow.tipMm.y,
+			pointMm.z - curArrow.tipMm.z,
+		);
+		if (lenMm < CBCT_MIN_ARROW_LENGTH_MM) {
+			showToast("Отведите курсор дальше от точки стрелки", "info");
+			return true;
+		}
+		ctx.setActiveArrow?.(null);
+		ctx.setPendingArrowDraft?.({ plane, tipMm: curArrow.tipMm, tailMm: pointMm });
+		return true;
+	}
+
 	return false;
 }
 
@@ -400,6 +533,34 @@ export function handleMeasurementMouseMove(
 		return true;
 	}
 
+	if (ctx.activeArea && ctx.activeArea.plane === plane) {
+		const cursorMm = mapCanvasPointerToWorldMmWithTransform(
+			pointerPx,
+			{ width: canvas.width, height: canvas.height },
+			plane,
+			crosshairMm,
+			obliqueAngles,
+			currentTransform,
+			volume,
+		);
+		ctx.setActiveArea?.((prev) => (prev ? { ...prev, cursorMm } : null));
+		return true;
+	}
+
+	if (ctx.activeArrow && ctx.activeArrow.plane === plane) {
+		const tailMm = mapCanvasPointerToWorldMmWithTransform(
+			pointerPx,
+			{ width: canvas.width, height: canvas.height },
+			plane,
+			crosshairMm,
+			obliqueAngles,
+			currentTransform,
+			volume,
+		);
+		ctx.setActiveArrow?.((prev) => (prev ? { ...prev, tailMm } : null));
+		return true;
+	}
+
 	if (activeTool === "probe" && volume) {
 		const pointMm = mapCanvasPointerToWorldMmWithTransform(
 			pointerPx,
@@ -432,7 +593,7 @@ export function handleActiveRulerMouseUp(
 	setRulers: React.Dispatch<React.SetStateAction<CbctMeasurementRuler[]>>,
 	setSelectedMeasurement: React.Dispatch<
 		React.SetStateAction<
-			CbctMeasurementRuler | CbctAngleMeasurement | CbctProbeMarker | null
+			CbctMeasurementRuler | CbctAngleMeasurement | CbctProbeMarker | CbctAreaMeasurement | CbctArrowAnnotation | null
 		>
 	>,
 	setActiveRuler: React.Dispatch<

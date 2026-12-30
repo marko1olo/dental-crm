@@ -51,6 +51,15 @@ export function useCbctInteractionHandlers(
 		setAngles,
 		activeAngle,
 		setActiveAngle,
+		areaMeasurements,
+		setAreaMeasurements,
+		activeArea,
+		setActiveArea,
+		arrowAnnotations,
+		setArrowAnnotations,
+		activeArrow,
+		setActiveArrow,
+		setPendingArrowDraft,
 		probeMarkers,
 		setProbeMarkers,
 		activeProbe,
@@ -156,14 +165,20 @@ export function useCbctInteractionHandlers(
 		if (activeTool !== "probe" && activeProbe) setActiveProbe(null);
 		if (activeTool !== "angle" && activeAngle) setActiveAngle(null);
 		if (activeTool !== "ruler" && activeRuler) setActiveRuler(null);
+		if (activeTool !== "area" && activeArea) setActiveArea?.(null);
+		if (activeTool !== "arrow_label" && activeArrow) setActiveArrow?.(null);
 	}, [
 		activeTool,
 		activeProbe,
 		activeAngle,
 		activeRuler,
+		activeArea,
+		activeArrow,
 		setActiveProbe,
 		setActiveAngle,
 		setActiveRuler,
+		setActiveArea,
+		setActiveArrow,
 	]);
 
 	const pendingToothAfterJawSwitchRef = useRef<number | string | null>(null);
@@ -302,6 +317,15 @@ export function useCbctInteractionHandlers(
 		setAngles,
 		activeAngle,
 		setActiveAngle,
+		areaMeasurements,
+		setAreaMeasurements,
+		activeArea,
+		setActiveArea,
+		arrowAnnotations,
+		setArrowAnnotations,
+		activeArrow,
+		setActiveArrow,
+		setPendingArrowDraft,
 		probeMarkers,
 		setProbeMarkers,
 		activeProbe,

@@ -36,6 +36,12 @@ import type { CbctSliceQualityOptions } from "../../cbctColorizeFilter";
 import type { DoctorCbctDefaultSettings } from "../../cbctLutMath";
 import type { CbctViewportWindowOverrides, StudioMode, ViewLayoutMode } from "../cbctStudioTypes";
 import type { CbctWorkerBridge } from "../cbctWorkerBridge";
+import type {
+	CbctActiveAreaDraft,
+	CbctAreaMeasurement,
+	CbctArrowAnnotation,
+	CbctPendingArrowDraft,
+} from "../measurements/cbctAreaArrowTools";
 
 export interface UseCbctSliceRendererParams {
 	isOpen: boolean;
@@ -63,9 +69,13 @@ export interface UseCbctSliceRendererParams {
 	activeRuler: (CbctMeasurementRuler & { currentMm: Point3D }) | null;
 	angles: CbctAngleMeasurement[];
 	activeAngle: (CbctAngleMeasurement & { currentMm: Point3D }) | null;
+	areaMeasurements?: readonly CbctAreaMeasurement[] | undefined;
+	activeArea?: CbctActiveAreaDraft | null | undefined;
+	arrowAnnotations?: readonly CbctArrowAnnotation[] | undefined;
+	activeArrow?: CbctPendingArrowDraft | null | undefined;
 	probeMarkers: CbctProbeMarker[];
 	activeProbe: (CbctProbeMarker & { hu: number; tissueName: string }) | null;
-	selectedMeasurement: CbctMeasurementRuler | CbctAngleMeasurement | CbctProbeMarker | null;
+	selectedMeasurement: CbctMeasurementRuler | CbctAngleMeasurement | CbctProbeMarker | CbctAreaMeasurement | CbctArrowAnnotation | null;
 	hoveredMeasurementHandle: { id: string; handleIndex: number } | null;
 	draggingMeasurementHandle: { id: string; handleIndex: number } | null;
 	implant3DWorld: Implant3DWorldProjection | null;

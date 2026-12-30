@@ -22,6 +22,7 @@ import type {
 } from "../../dentalCurveEngine";
 import type { VirtualImplantSpec } from "../../implantSafetyEngine";
 import type { StudioMode } from "../cbctStudioTypes";
+import type { CbctAreaMeasurement, CbctArrowAnnotation } from "../measurements/cbctAreaArrowTools";
 
 /**
  * 2D Spline control point on axial projection plane
@@ -123,7 +124,7 @@ export interface UseCbctCurvedViewportHandlersParams {
 	>;
 	onCommitImplantPoseSnapshot?: (() => void) | undefined;
 	setSelectedMeasurement: React.Dispatch<
-		React.SetStateAction<CbctMeasurementRuler | CbctAngleMeasurement | CbctProbeMarker | null>
+		React.SetStateAction<CbctMeasurementRuler | CbctAngleMeasurement | CbctProbeMarker | CbctAreaMeasurement | CbctArrowAnnotation | null>
 	>;
 	handleSelectTooth: (toothFdi: number | string) => void;
 	panoCanvasRef: React.RefObject<HTMLCanvasElement | null>;

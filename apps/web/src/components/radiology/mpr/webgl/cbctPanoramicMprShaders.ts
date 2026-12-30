@@ -376,7 +376,7 @@ void main() {
                 float mu = panoramicAttenuationWeight(hu);
                 muWSum += gWeight * mu;
                 if (hu > softVacHU) {
-                    float airW = smoothstep(softVacHU, u_airCutoffHU + 50.0, hu);
+                    float airW = smoothstep(softVacHU, max(softVacHU + 10.0, u_airCutoffHU + 50.0), hu);
                     float wT = gWeight * airW * (0.25 + 0.75 * mu);
                     huTissueWSum += wT * hu;
                     wTissueSum += wT;
@@ -404,7 +404,7 @@ void main() {
                     float rawHybrid = (u_projectionMode == 1)
                         ? (0.65 * beerHU + 0.35 * tissueAvg)
                         : (beerW * beerHU + tissueW * tissueAvg + peakW * gPeakHU);
-                    float hybridBlend = smoothstep(softVacHU + 100.0, u_airCutoffHU + 80.0, gPeakHU);
+                    float hybridBlend = smoothstep(softVacHU + 100.0, max(softVacHU + 110.0, u_airCutoffHU + 80.0), gPeakHU);
                     finalHU = gPeakHU + (rawHybrid - gPeakHU) * hybridBlend;
                 }
             } else if (u_projectionMode == 2) { // minip

@@ -158,7 +158,9 @@ export type CbctToolMode =
 	| "rotate"
 	| "ruler"
 	| "angle"
+	| "area"
 	| "probe"
+	| "arrow_label"
 	| "nerve"
 	| "endo_canal"
 	| "airway";

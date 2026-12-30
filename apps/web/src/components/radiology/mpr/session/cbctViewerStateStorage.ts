@@ -10,6 +10,7 @@
  */
 
 import { z } from "zod";
+import { OPG_R4_SHARPEN_AMOUNT } from "@dental/shared/radiology";
 import { resolveActiveOfflineOrgScope } from "../../../../lib/orgScope";
 import { clientLogger } from "../../../../services/logging/clientLogger";
 import {
@@ -36,6 +37,10 @@ export interface PersistedCbctViewerState {
 	readonly panoProjectionMode: string;
 	readonly panoThicknessMm: number;
 	readonly enableVariableTrough?: boolean | undefined;
+	readonly panoTiltMode?: "teeth" | "vertical" | undefined;
+	readonly panoSharpnessAmount?: number | undefined;
+	readonly panoHeightMm?: number | undefined;
+	readonly panoLayerOffsetMm?: number | undefined;
 	readonly slabThicknessMm: number;
 	readonly windowWidth: number;
 	readonly windowLevel: number;
@@ -129,6 +134,10 @@ const persistedViewerStateSchema = z
 		panoProjectionMode: z.string().min(1).max(32),
 		panoThicknessMm: z.number().finite(),
 		enableVariableTrough: z.boolean().optional(),
+		panoTiltMode: z.enum(["teeth", "vertical"]).optional(),
+		panoSharpnessAmount: z.number().finite().optional(),
+		panoHeightMm: z.number().finite().optional(),
+		panoLayerOffsetMm: z.number().finite().optional(),
 		slabThicknessMm: z.number().finite(),
 		windowWidth: z.number().finite(),
 		windowLevel: z.number().finite(),
@@ -224,12 +233,36 @@ export function sanitizePersistedCbctViewerState(raw: PersistedCbctViewerState):
 	const safeProjectionMode = ALLOWED_PANO_PROJECTION_MODES.has(normalizedMode)
 		? normalizedMode
 		: "film_opg";
+	const normalizedTilt =
+		raw.panoTiltMode === "vertical"
+			? "vertical"
+			: raw.panoTiltMode === "teeth"
+				? "teeth"
+				: raw.panoTiltMode !== undefined
+					? "teeth"
+					: undefined;
+	const safeSharpness =
+		raw.panoSharpnessAmount !== undefined
+			? Number(clampRange(raw.panoSharpnessAmount, 0, 3, OPG_R4_SHARPEN_AMOUNT).toFixed(2))
+			: undefined;
+	const safeHeightMm =
+		raw.panoHeightMm !== undefined && Number.isFinite(raw.panoHeightMm)
+			? Math.round(clampRange(raw.panoHeightMm, 40, 160, 108))
+			: undefined;
+	const safeLayerOffsetMm =
+		raw.panoLayerOffsetMm !== undefined
+			? Number(clampRange(raw.panoLayerOffsetMm, -10, 10, 0).toFixed(1))
+			: undefined;
 	return {
 		panoProjectionMode: safeProjectionMode,
 		panoThicknessMm: Number(clampRange(raw.panoThicknessMm, 0.5, 30, 6.5).toFixed(1)),
 		...(typeof raw.enableVariableTrough === "boolean"
 			? { enableVariableTrough: raw.enableVariableTrough }
 			: {}),
+		...(normalizedTilt !== undefined ? { panoTiltMode: normalizedTilt } : {}),
+		...(safeSharpness !== undefined ? { panoSharpnessAmount: safeSharpness } : {}),
+		...(safeHeightMm !== undefined ? { panoHeightMm: safeHeightMm } : {}),
+		...(safeLayerOffsetMm !== undefined ? { panoLayerOffsetMm: safeLayerOffsetMm } : {}),
 		slabThicknessMm: Number(clampRange(raw.slabThicknessMm, 0, 100, 1).toFixed(1)),
 		windowWidth: Math.round(clampRange(raw.windowWidth, 100, 10000, 2600)),
 		windowLevel: Math.round(clampRange(raw.windowLevel, -2000, 6000, 720)),

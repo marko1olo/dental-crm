@@ -110,6 +110,10 @@ export function useCbctSliceRenderer(params: UseCbctSliceRendererParams): void {
 		activeRuler,
 		angles,
 		activeAngle,
+		areaMeasurements,
+		activeArea,
+		arrowAnnotations,
+		activeArrow,
 		probeMarkers,
 		activeProbe,
 		selectedMeasurement,
@@ -484,7 +488,7 @@ export function useCbctSliceRenderer(params: UseCbctSliceRendererParams): void {
 		renderSliceOverlays(params);
 	}, [
 		volume, isOpen, crosshairMm, obliqueAngles, invertColors, slabMode, slabThicknessMm,
-		rulers, activeRuler, angles, activeAngle, probeMarkers, activeProbe,
+		rulers, activeRuler, angles, activeAngle, areaMeasurements, activeArea, arrowAnnotations, activeArrow, probeMarkers, activeProbe,
 		selectedMeasurement, hoveredMeasurementHandle, draggingMeasurementHandle,
 		activeTool, studioMode, implant3DWorld, params.implants3DWorld, currentImplantPose, nerveAuditResult,
 		interpolatedNerve3D, nervePoints, nerveTotalLengthMm, selectedNerveNodeIdx,

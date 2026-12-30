@@ -477,7 +477,9 @@ export const CbctLeftToolDock: React.FC<CbctLeftToolDockProps> = ({
 	const measurementHandlers: CbctMeasurementHandlers = {
 		distance: () => onSelectTool("ruler"),
 		angle: () => onSelectTool("angle"),
+		area: () => onSelectTool("area"),
 		density_point: () => onSelectTool("probe"),
+		arrow_label: () => onSelectTool("arrow_label"),
 		...(onOpenRidgeWidth ? { ridge_width: onOpenRidgeWidth } : {}),
 		...(onOpenLesionVolume ? { lesion_volume: onOpenLesionVolume } : {}),
 	};
@@ -486,9 +488,13 @@ export const CbctLeftToolDock: React.FC<CbctLeftToolDockProps> = ({
 			? "distance"
 			: activeTool === "angle"
 				? "angle"
-				: activeTool === "probe"
-					? "density_point"
-					: null;
+				: activeTool === "area"
+					? "area"
+					: activeTool === "probe"
+						? "density_point"
+						: activeTool === "arrow_label"
+							? "arrow_label"
+							: null;
 	const normalizedColorMap: CbctColorMapMode =
 		typeof colorMap === "number"
 			? (CBCT_COLORMAP_PRESETS[colorMap]?.id ?? "grayscale")

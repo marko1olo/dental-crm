@@ -22,6 +22,7 @@ import {
 	DEFAULT_VIEWPORT_TRANSFORM,
 } from "../../cbctMprMath";
 import { traceMandibularNerveAsync } from "../../cbctNerveWorkerBridge";
+import type { CbctAreaMeasurement, CbctArrowAnnotation } from "../measurements/cbctAreaArrowTools";
 import {
 	CBCT_MAX_WINDOW_LEVEL,
 	CBCT_MAX_WINDOW_WIDTH,
@@ -297,7 +298,7 @@ export function handleAngleMeasurementClick(
 	>,
 	setAngles: React.Dispatch<React.SetStateAction<CbctAngleMeasurement[]>>,
 	setSelectedMeasurement: React.Dispatch<
-		React.SetStateAction<CbctMeasurementRuler | CbctAngleMeasurement | CbctProbeMarker | null>
+		React.SetStateAction<CbctMeasurementRuler | CbctAngleMeasurement | CbctProbeMarker | CbctAreaMeasurement | CbctArrowAnnotation | null>
 	>,
 ): void {
 	if (!activeAngle) {

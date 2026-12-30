@@ -21,6 +21,12 @@ import type {
 import type { VirtualImplantSpec } from "../../implantSafetyEngine";
 import type { StudioMode } from "../cbctStudioTypes";
 import type { MeasurementHandleDragDescriptor } from "../curvedViewport/types";
+import type {
+	CbctActiveAreaDraft,
+	CbctAreaMeasurement,
+	CbctArrowAnnotation,
+	CbctPendingArrowDraft,
+} from "../measurements/cbctAreaArrowTools";
 
 export interface UseCbctInteractionHandlersParams {
 	volume: CbctVoxelVolume | null;
@@ -50,6 +56,15 @@ export interface UseCbctInteractionHandlersParams {
 	setActiveAngle: React.Dispatch<
 		React.SetStateAction<(CbctAngleMeasurement & { currentMm: Point3D }) | null>
 	>;
+	areaMeasurements?: CbctAreaMeasurement[] | undefined;
+	setAreaMeasurements?: React.Dispatch<React.SetStateAction<CbctAreaMeasurement[]>> | undefined;
+	activeArea?: CbctActiveAreaDraft | null | undefined;
+	setActiveArea?: React.Dispatch<React.SetStateAction<CbctActiveAreaDraft | null>> | undefined;
+	arrowAnnotations?: CbctArrowAnnotation[] | undefined;
+	setArrowAnnotations?: React.Dispatch<React.SetStateAction<CbctArrowAnnotation[]>> | undefined;
+	activeArrow?: CbctPendingArrowDraft | null | undefined;
+	setActiveArrow?: React.Dispatch<React.SetStateAction<CbctPendingArrowDraft | null>> | undefined;
+	setPendingArrowDraft?: React.Dispatch<React.SetStateAction<CbctPendingArrowDraft | null>> | undefined;
 	probeMarkers: CbctProbeMarker[];
 	setProbeMarkers: React.Dispatch<React.SetStateAction<CbctProbeMarker[]>>;
 	activeProbe: (CbctProbeMarker & { hu: number; tissueName: string }) | null;
@@ -62,10 +77,12 @@ export interface UseCbctInteractionHandlersParams {
 		| CbctMeasurementRuler
 		| CbctAngleMeasurement
 		| CbctProbeMarker
+		| CbctAreaMeasurement
+		| CbctArrowAnnotation
 		| null;
 	setSelectedMeasurement: React.Dispatch<
 		React.SetStateAction<
-			CbctMeasurementRuler | CbctAngleMeasurement | CbctProbeMarker | null
+			CbctMeasurementRuler | CbctAngleMeasurement | CbctProbeMarker | CbctAreaMeasurement | CbctArrowAnnotation | null
 		>
 	>;
 	hoveredMeasurementHandle: MeasurementHandleDragDescriptor | null;
@@ -233,6 +250,15 @@ export interface MprCanvasEventContext {
 	setActiveAngle: React.Dispatch<
 		React.SetStateAction<(CbctAngleMeasurement & { currentMm: Point3D }) | null>
 	>;
+	areaMeasurements?: CbctAreaMeasurement[] | undefined;
+	setAreaMeasurements?: React.Dispatch<React.SetStateAction<CbctAreaMeasurement[]>> | undefined;
+	activeArea?: CbctActiveAreaDraft | null | undefined;
+	setActiveArea?: React.Dispatch<React.SetStateAction<CbctActiveAreaDraft | null>> | undefined;
+	arrowAnnotations?: CbctArrowAnnotation[] | undefined;
+	setArrowAnnotations?: React.Dispatch<React.SetStateAction<CbctArrowAnnotation[]>> | undefined;
+	activeArrow?: CbctPendingArrowDraft | null | undefined;
+	setActiveArrow?: React.Dispatch<React.SetStateAction<CbctPendingArrowDraft | null>> | undefined;
+	setPendingArrowDraft?: React.Dispatch<React.SetStateAction<CbctPendingArrowDraft | null>> | undefined;
 	probeMarkers: CbctProbeMarker[];
 	setProbeMarkers: React.Dispatch<React.SetStateAction<CbctProbeMarker[]>>;
 	activeProbe: (CbctProbeMarker & { hu: number; tissueName: string }) | null;
@@ -245,10 +271,12 @@ export interface MprCanvasEventContext {
 		| CbctMeasurementRuler
 		| CbctAngleMeasurement
 		| CbctProbeMarker
+		| CbctAreaMeasurement
+		| CbctArrowAnnotation
 		| null;
 	setSelectedMeasurement: React.Dispatch<
 		React.SetStateAction<
-			CbctMeasurementRuler | CbctAngleMeasurement | CbctProbeMarker | null
+			CbctMeasurementRuler | CbctAngleMeasurement | CbctProbeMarker | CbctAreaMeasurement | CbctArrowAnnotation | null
 		>
 	>;
 	hoveredMeasurementHandle: MeasurementHandleDragDescriptor | null;

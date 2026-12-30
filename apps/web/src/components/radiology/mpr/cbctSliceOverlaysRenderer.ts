@@ -34,6 +34,12 @@ import type {
 import type { CbctToolMode } from "../CbctLeftToolDock";
 import type { StudioMode } from "./cbctStudioTypes";
 import type { MprOverlayParams } from "./cbctOverlayTypes";
+import type {
+	CbctActiveAreaDraft,
+	CbctAreaMeasurement,
+	CbctArrowAnnotation,
+	CbctPendingArrowDraft,
+} from "./measurements/cbctAreaArrowTools";
 import {
 	drawAxialMprOverlay,
 	drawCoronalMprOverlay,
@@ -56,9 +62,13 @@ export interface RenderAllSliceOverlaysParams {
 	readonly activeRuler: (CbctMeasurementRuler & { currentMm: Point3D }) | null;
 	readonly angles: CbctAngleMeasurement[];
 	readonly activeAngle: (CbctAngleMeasurement & { currentMm: Point3D }) | null;
+	readonly areaMeasurements?: readonly CbctAreaMeasurement[] | undefined;
+	readonly activeArea?: CbctActiveAreaDraft | null | undefined;
+	readonly arrowAnnotations?: readonly CbctArrowAnnotation[] | undefined;
+	readonly activeArrow?: CbctPendingArrowDraft | null | undefined;
 	readonly probeMarkers: CbctProbeMarker[];
 	readonly activeProbe: (CbctProbeMarker & { hu: number; tissueName: string }) | null;
-	readonly selectedMeasurement: CbctMeasurementRuler | CbctAngleMeasurement | CbctProbeMarker | null;
+	readonly selectedMeasurement: CbctMeasurementRuler | CbctAngleMeasurement | CbctProbeMarker | CbctAreaMeasurement | CbctArrowAnnotation | null;
 	readonly hoveredMeasurementHandle: { id: string; handleIndex: number } | null;
 	readonly draggingMeasurementHandle: { id: string; handleIndex: number } | null;
 	readonly activeTool: CbctToolMode;
@@ -122,6 +132,10 @@ export function renderAllSliceOverlays(params: RenderAllSliceOverlaysParams): vo
 		activeRuler,
 		angles,
 		activeAngle,
+		areaMeasurements,
+		activeArea,
+		arrowAnnotations,
+		activeArrow,
 		probeMarkers,
 		activeProbe,
 		selectedMeasurement,
@@ -171,6 +185,10 @@ export function renderAllSliceOverlays(params: RenderAllSliceOverlaysParams): vo
 		activeRuler,
 		angles,
 		activeAngle,
+		areaMeasurements,
+		activeArea,
+		arrowAnnotations,
+		activeArrow,
 		probeMarkers,
 		activeProbe,
 		selectedMeasurement,

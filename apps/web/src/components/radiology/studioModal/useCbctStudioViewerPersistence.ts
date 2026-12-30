@@ -7,6 +7,7 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { OPG_R4_SHARPEN_AMOUNT } from "@dental/shared/radiology";
 import { resolveActiveOfflineOrgScope } from "../../../lib/orgScope";
 import {
 	buildVolumeGeometryFingerprint,
@@ -80,6 +81,9 @@ export function buildDefaultCbctViewerState(
 		panoProjectionMode: "film_opg",
 		panoThicknessMm: doctorDefaults.panoThicknessMm,
 		enableVariableTrough: false,
+		panoTiltMode: "teeth",
+		panoSharpnessAmount: OPG_R4_SHARPEN_AMOUNT,
+		panoLayerOffsetMm: 0,
 		slabThicknessMm: doctorDefaults.mprThicknessMm,
 		windowWidth: defaultWw,
 		windowLevel: defaultWl,
@@ -142,6 +146,10 @@ export function useCbctStudioViewerPersistence({
 			state.setPanoTroughPreset(
 				resolvePanoTroughPresetFromThickness(target.panoThicknessMm, target.enableVariableTrough),
 			);
+			state.setPanoTiltMode(target.panoTiltMode ?? "teeth");
+			state.setPanoSharpnessAmount(target.panoSharpnessAmount ?? OPG_R4_SHARPEN_AMOUNT);
+			state.setPanoHeightMm(target.panoHeightMm);
+			state.setPanoLayerOffsetMm(target.panoLayerOffsetMm ?? 0);
 			state.setSlabThicknessMm(target.slabThicknessMm);
 			state.setWindowWidth(target.windowWidth);
 			state.setWindowLevel(target.windowLevel);
@@ -160,6 +168,10 @@ export function useCbctStudioViewerPersistence({
 			state.setPanoProjectionMode,
 			state.setPanoThicknessMm,
 			state.setPanoTroughPreset,
+			state.setPanoTiltMode,
+			state.setPanoSharpnessAmount,
+			state.setPanoHeightMm,
+			state.setPanoLayerOffsetMm,
 			state.setSlabThicknessMm,
 			state.setWindowWidth,
 			state.setWindowLevel,
@@ -281,6 +293,10 @@ export function useCbctStudioViewerPersistence({
 			panoProjectionMode: state.panoProjectionMode,
 			panoThicknessMm: state.panoThicknessMm,
 			enableVariableTrough: state.panoTroughPreset === "variable",
+			panoTiltMode: state.panoTiltMode,
+			panoSharpnessAmount: state.panoSharpnessAmount,
+			...(state.panoHeightMm !== undefined ? { panoHeightMm: state.panoHeightMm } : {}),
+			panoLayerOffsetMm: state.panoLayerOffsetMm,
 			slabThicknessMm: state.slabThicknessMm,
 			windowWidth: state.windowWidth,
 			windowLevel: state.windowLevel,
@@ -316,6 +332,10 @@ export function useCbctStudioViewerPersistence({
 		state.panoProjectionMode,
 		state.panoThicknessMm,
 		state.panoTroughPreset,
+		state.panoTiltMode,
+		state.panoSharpnessAmount,
+		state.panoHeightMm,
+		state.panoLayerOffsetMm,
 		state.slabThicknessMm,
 		state.windowWidth,
 		state.windowLevel,

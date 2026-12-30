@@ -48,7 +48,9 @@ export type CbctActiveMouseTool =
 	| "rotate"
 	| "ruler"
 	| "angle"
+	| "area"
 	| "probe"
+	| "arrow_label"
 	| "nerve";
 
 export interface ViewportOrientationLabels {
@@ -594,6 +596,10 @@ export function getCbctToolCursor(
 		case "ruler":
 			return "crosshair";
 		case "angle":
+			return "crosshair";
+		case "area":
+			return "crosshair";
+		case "arrow_label":
 			return "crosshair";
 		case "nerve":
 			return "crosshair";

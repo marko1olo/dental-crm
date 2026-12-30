@@ -318,7 +318,7 @@ export const CbctMeasurementFlyout: React.FC<CbctMeasurementFlyoutProps> = ({
 				onClick={() => setIsOpen(!isOpen)}
 				aria-expanded={isOpen}
 				aria-haspopup="menu"
-				title="Меню измерений (D, A, P, G, V)"
+				title="Меню измерений (D, A, R, P, T, G, V)"
 				data-testid="cbct-tool-measurements-flyout-trigger"
 				className={`relative ${getToolBtnClass(isOpen || activeMeasurementId !== null)}`}
 			>
