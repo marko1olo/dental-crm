@@ -302,4 +302,92 @@ describe("F21 warm standby DR producer (real server, real electron standby clien
 			else process.env.DENTE_WARM_STANDBY_SNAPSHOT_SIGNING_KEY_PEM = prevPem;
 		}
 	});
+
+	it("6. Delta negative auth/BOLA/cursor/limit and chunk content-length + corrupted manifest fail closed", async () => {
+		// No token -> 401
+		assert.equal((await fetch(`${serverBaseUrl}/api/backup/media-vault/delta?sinceSeq=0`)).status, 401);
+		// Cross-tenant header override -> 403
+		assert.equal(
+			(await fetch(`${serverBaseUrl}/api/backup/media-vault/delta?sinceSeq=0`, {
+				headers: {
+					authorization: `Bearer ${STANDBY_TOKEN}`,
+					"x-dente-organization-id": fixtureUuid("warmStandbySnapshotProducer", 99),
+				},
+			})).status,
+			403,
+		);
+		// Invalid sinceSeq / limit -> 400
+		const auth = { authorization: `Bearer ${STANDBY_TOKEN}` };
+		assert.equal(
+			(await fetch(`${serverBaseUrl}/api/backup/media-vault/delta?sinceSeq=-5`, { headers: auth })).status,
+			400,
+		);
+		assert.equal(
+			(await fetch(`${serverBaseUrl}/api/backup/media-vault/delta?sinceSeq=0&limit=5000`, { headers: auth })).status,
+			400,
+		);
+
+		// Add two files sharing identical mtimeMs to verify boundary pagination never splits equal timestamps
+		const orgUploadsDir = path.join(uploadsDir, ORG_ID);
+		const sharedTime = new Date("2026-12-29T12:00:00.000Z");
+		const fileA = path.join(orgUploadsDir, "delta-a.bin");
+		const fileB = path.join(orgUploadsDir, "delta-b.bin");
+		await fsp.writeFile(fileA, crypto.randomBytes(512));
+		await fsp.writeFile(fileB, crypto.randomBytes(512));
+		await fsp.utimes(fileA, sharedTime, sharedTime);
+		await fsp.utimes(fileB, sharedTime, sharedTime);
+
+		const deltaPagedRes = await fetch(
+			`${serverBaseUrl}/api/backup/media-vault/delta?sinceSeq=0&limit=1`,
+			{ headers: auth },
+		);
+		assert.equal(deltaPagedRes.status, 200);
+		const deltaPaged = (await deltaPagedRes.json()) as {
+			hasMore: boolean;
+			nextSeqId: number;
+			items: Array<{ sha256: string; sizeBytes: number; downloadUrl: string; relativePath: string }>;
+		};
+		assert.equal(deltaPaged.hasMore, true, "older shared-mtime files should leave scan-1.bin for next page");
+		assert.equal(deltaPaged.items.length, 2, "boundary mtimeMs must not be split across pages");
+		const firstItem = deltaPaged.items[0];
+		assert.ok(firstItem);
+
+		// Second page from nextSeqId must deliver the remaining file without skipping any entry
+		const nextPageRes = await fetch(
+			`${serverBaseUrl}/api/backup/media-vault/delta?sinceSeq=${deltaPaged.nextSeqId}&limit=10`,
+			{ headers: auth },
+		);
+		assert.equal(nextPageRes.status, 200);
+		const nextPage = (await nextPageRes.json()) as {
+			hasMore: boolean;
+			items: Array<{ relativePath: string }>;
+		};
+		assert.equal(nextPage.hasMore, false);
+		assert.ok(nextPage.items.some((i) => i.relativePath.endsWith("scan-1.bin")));
+
+		// Chunk download returns accurate content-length matching streamed encrypted bytes
+		const chunkRes = await fetch(`${serverBaseUrl}${firstItem.downloadUrl}`, { headers: auth });
+		assert.equal(chunkRes.status, 200);
+		const contentLengthHeader = Number(chunkRes.headers.get("content-length"));
+		const chunkBytes = Buffer.from(await chunkRes.arrayBuffer());
+		assert.equal(contentLengthHeader, chunkBytes.length);
+
+		// Oversized/corrupted manifest fails closed with explicit error codes instead of 200/uncaught throw
+		const backupDir = process.env.DENTE_BACKUP_DIR;
+		assert.ok(backupDir);
+		const manifestPath = path.join(
+			backupDir,
+			"warm-standby",
+			`org_${ORG_ID}.media.dentalbackup.media-manifest.json`,
+		);
+		const originalRaw = await fsp.readFile(manifestPath, "utf8");
+		try {
+			await fsp.writeFile(manifestPath, JSON.stringify({ format: "BROKEN", version: 99 }), "utf8");
+			// Delta recreates manifest from live vault files on every call, so verify chunk rejects broken manifest safely
+			const brokenChunkRes = await fetch(`${serverBaseUrl}${firstItem.downloadUrl}`, { headers: auth });
+			assert.equal(brokenChunkRes.status, 404);
+		} finally {
+			await fsp.writeFile(manifestPath, originalRaw, "utf8");
+		}
+	});
 });

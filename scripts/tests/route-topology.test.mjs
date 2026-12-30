@@ -434,3 +434,29 @@ test("V2.6: classifySurface classifies ProDoctorov/MedFlex pull-feeds as externa
 		assert.equal(classifySurface(internalPath), surfaceInternal, `CRUD route ${internalPath} must stay internal`);
 	}
 });
+
+test("V2.7: clientUsageIn resolves concrete /api/ fallback arg inside URL sanitizer helper even when caller accepts overrides param", () => {
+	const source = [
+		"function fetchWithLinkedTimeout(fetchFn, url, init) { return fetchFn(url, init); }",
+		"function resolveSafeSameOriginUrl(rawUrl, primaryUrl, fallbackPath) {",
+		"\tconst fallbackUrl = `${primaryUrl}${fallbackPath}`;",
+		"\treturn rawUrl || fallbackUrl;",
+		"}",
+		"function createDaemon(options) {",
+		"\tasync function syncOnce(overrides = {}) {",
+		"\t\tconst primaryUrl = options.primaryUrl;",
+		'\t\tconst snapEndpoint = resolveSafeSameOriginUrl(overrides.snapshotEndpoint, primaryUrl, "/api/backup/snapshot");',
+		'\t\tawait fetchWithLinkedTimeout(globalThis.fetch, snapEndpoint, { method: "GET" });',
+		"\t\tconst deltaEndpoint = resolveSafeSameOriginUrl(overrides.mediaDeltaEndpoint, primaryUrl, `/api/backup/media-vault/delta?sinceSeq=${options.seq}`);",
+		'\t\tawait fetchWithLinkedTimeout(globalThis.fetch, deltaEndpoint, { method: "GET" });',
+		"\t}",
+		"\treturn { syncOnce };",
+		"}",
+	].join("\n");
+
+	const res = clientUsageIn("warmStandbyHelperSample.cjs", source);
+	assert.deepEqual(
+		res.calls.map((c) => `${c.method} ${c.path}`).sort(),
+		["GET /api/backup/media-vault/delta", "GET /api/backup/snapshot"],
+	);
+});

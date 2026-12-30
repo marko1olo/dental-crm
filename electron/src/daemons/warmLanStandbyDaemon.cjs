@@ -16,6 +16,7 @@ const crypto = require("node:crypto");
 const { createDesktopLogger } = require("../desktopLogger.cjs");
 const { generateUuidV7 } = require("../zeroBrickFleetGuard.cjs");
 const {
+	BACKUP_SNAPSHOT_PATH,
 	DEFAULT_STANDBY_SYNC_INTERVAL_MS,
 	MAX_STANDBY_SYNC_INTERVAL_MS,
 	MIN_STANDBY_SYNC_INTERVAL_MS,
@@ -125,7 +126,7 @@ function createWarmLanStandbyDaemon(options = {}) {
 
 	const signatureAwareFetch = async (url, init = {}) => {
 		const res = await rawFetch(url, init);
-		const isSnapshotReq = typeof url === "string" && url.includes("/api/backup/snapshot");
+		const isSnapshotReq = typeof url === "string" && url.includes(BACKUP_SNAPSHOT_PATH);
 		if (!isSnapshotReq || !res || !res.ok || !requireSignedSnapshot) {
 			return res;
 		}

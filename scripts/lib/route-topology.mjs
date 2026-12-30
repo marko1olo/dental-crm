@@ -2534,15 +2534,22 @@ function matchParamRef(expr, paramRefsByName, localUrlFns, localVarExprs, depth 
 			};
 		}
 	}
+	// Keep this guard tightly scoped to avoid misclassifying orchestration functions
+	// as pass-through HTTP wrappers when a concrete `/api/` fallback argument is present.
 	if (ts.isCallExpression(cur)) {
 		const name = calleeName(cur.expression);
 		const urlFn = name !== null ? localUrlFns?.get(name) : undefined;
+		const hasConcreteApiFallbackArg =
+			cur.arguments.length > 1 &&
+			cur.arguments.slice(1).some((arg) =>
+				resolveExprCandidates(arg, null, localUrlFns).some((c) => c.includes("/api/")),
+			);
 		if (
 			name !== null &&
 			(name === "useRef" ||
 				URL_WRAPPER_NAMES.has(name) ||
 				name === "rewriteApiRequestInput" ||
-				(urlFn && !urlFn.hasFixedApiLiteral)) &&
+				(urlFn && !urlFn.hasFixedApiLiteral && !hasConcreteApiFallbackArg)) &&
 			cur.arguments.length > 0
 		) {
 			return matchParamRef(cur.arguments[0], paramRefsByName, localUrlFns, localVarExprs, depth + 1);
@@ -3655,12 +3662,19 @@ export function clientUsageIn(
 			}
 			if (ts.isCallExpression(cur)) {
 				const cname = calleeName(cur.expression);
+				const hasConcreteApiFallbackArg =
+					cur.arguments.length > 1 &&
+					cur.arguments.slice(1).some((arg) =>
+						resolveExprCandidates(arg, null, localUrlFns).some((c) => c.includes("/api/")),
+					);
 				if (
 					cname !== null &&
 					(cname === "useRef" ||
 						URL_WRAPPER_NAMES.has(cname) ||
 						cname === "rewriteApiRequestInput" ||
-						localUrlFns.has(cname)) &&
+						(localUrlFns.has(cname) &&
+							!localUrlFns.get(cname)?.hasFixedApiLiteral &&
+							!hasConcreteApiFallbackArg)) &&
 					cur.arguments.length > 0
 				) {
 					return isWrapperParamRef(

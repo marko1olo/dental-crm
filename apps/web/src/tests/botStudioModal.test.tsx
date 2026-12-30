@@ -10,7 +10,11 @@ import { renderToStaticMarkup } from "react-dom/server";
 import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
 
-import { TelegramStudioModal } from "../features/settings-onboarding/sections/integrations/TelegramStudioModal";
+import {
+	TelegramStudioModal,
+	createTelegramPresetDetailRequestController,
+	resolveServerPresetWelcomeText,
+} from "../features/settings-onboarding/sections/integrations/TelegramStudioModal";
 import { BotMessagePreviewCard as TelegramPhoneSimulator } from "../features/settings-onboarding/sections/integrations/BotMessagePreviewCard";
 import { CLINICAL_BOT_PRESETS } from "../features/settings-onboarding/sections/integrations/botPresets";
 import { useAppStore } from "../store/appStore";
@@ -211,6 +215,212 @@ describe("BotStudioModal & Onboarding Suite", () => {
 		);
 		assert.ok(maxHtml.includes("MAX Мессенджер"));
 		assert.ok(!maxHtml.includes("1С:Медицина"));
+	});
+
+	it("resolveServerPresetWelcomeText prefers canonical welcomeText and rejects blank strings", () => {
+		assert.equal(
+			resolveServerPresetWelcomeText({
+				welcomeText: "Каноническое приветствие",
+				welcomeMessage: "Устаревшее поле",
+				defaultWelcomeText: "Фолбэк поле",
+			}),
+			"Каноническое приветствие",
+		);
+		assert.equal(
+			resolveServerPresetWelcomeText({ welcomeMessage: "Совместимое приветствие" }),
+			"Совместимое приветствие",
+		);
+		assert.equal(
+			resolveServerPresetWelcomeText({ defaultWelcomeText: "Приветствие по умолчанию" }),
+			"Приветствие по умолчанию",
+		);
+		assert.equal(resolveServerPresetWelcomeText({ welcomeText: "   " }), null);
+		assert.equal(resolveServerPresetWelcomeText({}), null);
+	});
+
+	it("createTelegramPresetDetailRequestController handles slow-A vs fast-B race via AbortController + requestId", async () => {
+		interface Deferred {
+			readonly resolve: (value: Record<string, unknown>) => void;
+			readonly reject: (err: unknown) => void;
+		}
+		const calls: Array<{
+			readonly presetId: string;
+			readonly signal?: AbortSignal | undefined;
+			readonly deferred: Deferred;
+		}> = [];
+
+		const controller = createTelegramPresetDetailRequestController(
+			(presetId, options) =>
+				new Promise<Record<string, unknown>>((resolve, reject) => {
+					calls.push({
+						presetId,
+						signal: options?.signal,
+						deferred: { resolve, reject },
+					});
+				}),
+		);
+
+		const appliedWelcomes: string[] = [];
+		const loadingStates: boolean[] = [];
+		const errors: Array<string | null> = [];
+
+		const pA = controller.selectPreset({
+			nextId: "solo_doctor",
+			channel: "telegram",
+			onApplyWelcome: (w) => appliedWelcomes.push(w),
+			onLoadingChange: (l) => loadingStates.push(l),
+			onErrorChange: (e) => errors.push(e),
+		});
+		const pB = controller.selectPreset({
+			nextId: "orthodontics",
+			channel: "telegram",
+			onApplyWelcome: (w) => appliedWelcomes.push(w),
+			onLoadingChange: (l) => loadingStates.push(l),
+			onErrorChange: (e) => errors.push(e),
+		});
+
+		assert.equal(calls.length, 2);
+		assert.equal(calls[0]?.presetId, "solo_doctor");
+		assert.equal(calls[1]?.presetId, "orthodontics");
+		assert.equal(calls[0]?.signal?.aborted, true, "Selecting B must abort in-flight request A");
+		assert.equal(calls[1]?.signal?.aborted, false, "Active request B signal must remain open");
+
+		// B resolves first with its canonical server welcomeText
+		calls[1]?.deferred.resolve({ welcomeText: "Приветствие ортодонтии" });
+		await pB;
+
+		// Even if slow A resolves later (ignoring abort in a microtask race), it MUST NOT overwrite B
+		calls[0]?.deferred.resolve({ welcomeText: "Устаревший ответ соло-врача" });
+		await pA;
+
+		assert.deepEqual(appliedWelcomes, ["Приветствие ортодонтии"]);
+		assert.equal(loadingStates.at(-1), false);
+		assert.equal(errors.at(-1), null);
+	});
+
+	it("createTelegramPresetDetailRequestController ignores stale rejection after switch and aborts on cancel/close", async () => {
+		const calls: Array<{
+			readonly presetId: string;
+			readonly signal?: AbortSignal | undefined;
+			readonly reject: (err: unknown) => void;
+			readonly resolve: (value: Record<string, unknown>) => void;
+		}> = [];
+		const warnings: unknown[] = [];
+
+		const controller = createTelegramPresetDetailRequestController(
+			(presetId, options) =>
+				new Promise<Record<string, unknown>>((resolve, reject) => {
+					calls.push({ presetId, signal: options?.signal, resolve, reject });
+				}),
+			(_msg, err) => warnings.push(err),
+		);
+
+		const appliedWelcomes: string[] = [];
+		const loadingStates: boolean[] = [];
+		const errors: Array<string | null> = [];
+
+		const pA = controller.selectPreset({
+			nextId: "premium",
+			channel: "telegram",
+			onApplyWelcome: (w) => appliedWelcomes.push(w),
+			onLoadingChange: (l) => loadingStates.push(l),
+			onErrorChange: (e) => errors.push(e),
+		});
+		const pB = controller.selectPreset({
+			nextId: "family",
+			channel: "telegram",
+			onApplyWelcome: (w) => appliedWelcomes.push(w),
+			onLoadingChange: (l) => loadingStates.push(l),
+			onErrorChange: (e) => errors.push(e),
+		});
+
+		// Slow A fails after switch to B — error MUST be ignored
+		calls[0]?.reject(new Error("Поздняя ошибка A"));
+		await pA;
+		assert.equal(warnings.length, 0);
+		assert.equal(errors.at(-1), null);
+
+		// Closing the modal aborts active B and blocks late resolution
+		controller.cancel();
+		assert.equal(calls[1]?.signal?.aborted, true);
+		calls[1]?.resolve({ welcomeText: "Поздний ответ после закрытия" });
+		await pB;
+		assert.deepEqual(appliedWelcomes, []);
+		assert.equal(warnings.length, 0);
+
+		// Active non-abort error surfaces cleanly so UI can offer Retry
+		const pC = controller.selectPreset({
+			nextId: "standard_clinic",
+			channel: "telegram",
+			onApplyWelcome: (w) => appliedWelcomes.push(w),
+			onLoadingChange: (l) => loadingStates.push(l),
+			onErrorChange: (e) => errors.push(e),
+		});
+		calls[2]?.reject(new Error("Сервер временно недоступен"));
+		await pC;
+		assert.equal(warnings.length, 1);
+		assert.equal(errors.at(-1), "Сервер временно недоступен");
+		assert.equal(loadingStates.at(-1), false);
+
+		// Switching to non-telegram channel cancels pending telegram detail fetch
+		const pD = controller.selectPreset({
+			nextId: "solo_doctor",
+			channel: "telegram",
+			onApplyWelcome: (w) => appliedWelcomes.push(w),
+			onLoadingChange: (l) => loadingStates.push(l),
+			onErrorChange: (e) => errors.push(e),
+		});
+		await controller.selectPreset({
+			nextId: "solo_doctor",
+			channel: "vk",
+			onApplyWelcome: (w) => appliedWelcomes.push(w),
+			onLoadingChange: (l) => loadingStates.push(l),
+			onErrorChange: (e) => errors.push(e),
+		});
+		assert.equal(calls[3]?.signal?.aborted, true);
+		calls[3]?.resolve({ welcomeText: "Telegram ответ после смены канала" });
+		await pD;
+		assert.deepEqual(appliedWelcomes, []);
+	});
+
+	it("createTelegramPresetDetailRequestController blocks stale microtask response even if fetcher ignores AbortSignal", async () => {
+		const deferreds: Array<(v: Record<string, unknown>) => void> = [];
+		const controller = createTelegramPresetDetailRequestController(
+			() =>
+				new Promise<Record<string, unknown>>((resolve) => {
+					deferreds.push(resolve);
+				}),
+		);
+		const applied: string[] = [];
+		const p1 = controller.selectPreset({
+			nextId: "solo_doctor",
+			channel: "telegram",
+			onApplyWelcome: (w) => applied.push(w),
+			onLoadingChange: () => {},
+			onErrorChange: () => {},
+		});
+		// Reset by simulating a fetcher that ignores signal, i.e. cancel/select runs while first promise is still unresolved.
+		// Capture the second promise and resolve it BEFORE the first one resolves.
+		const origAbort = AbortController.prototype.abort;
+		AbortController.prototype.abort = function abortNoop() {
+			// Intentionally simulate an environment/mock whose AbortSignal does not flip `aborted`
+		};
+		try {
+			const p2 = controller.selectPreset({
+				nextId: "family",
+				channel: "telegram",
+				onApplyWelcome: (w) => applied.push(w),
+				onLoadingChange: () => {},
+				onErrorChange: () => {},
+			});
+			deferreds[1]?.({ welcomeText: "Новый ответ B" });
+			await p2;
+			deferreds[0]?.({ welcomeText: "Старый ответ A" });
+			await p1;
+		} finally {
+			AbortController.prototype.abort = origAbort;
+		}
+		assert.deepEqual(applied, ["Новый ответ B"]);
 	});
 });
 

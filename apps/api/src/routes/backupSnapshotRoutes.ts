@@ -45,10 +45,12 @@ const SNAPSHOT_SIGNING_KEY_ENV = "DENTE_WARM_STANDBY_SNAPSHOT_SIGNING_KEY_PEM";
 const PRIMARY_FENCING_EPOCH = 1;
 const MIN_PULL_TOKEN_LENGTH = 24;
 const SHA256_RE = /^[a-f0-9]{64}$/i;
+const MAX_MEDIA_MANIFEST_BYTES = 64 * 1024 * 1024;
 
 const deltaQuerySchema = z
 	.object({
 		sinceSeq: z.coerce.number().int().nonnegative().default(0),
+		limit: z.coerce.number().int().min(1).max(1000).optional(),
 	})
 	.strict();
 
@@ -88,6 +90,24 @@ function isEnoentError(err: unknown): boolean {
 		err !== null &&
 		Reflect.get(err, "code") === "ENOENT"
 	);
+}
+
+function isManifestLimitError(err: unknown): boolean {
+	return err instanceof Error && /symbolic link|not a regular file|exceeds size limit/i.test(err.message);
+}
+
+async function readManifestJsonSafe(manifestPath: string): Promise<unknown> {
+	const stat = await fsp.lstat(manifestPath);
+	if (stat.isSymbolicLink()) {
+		throw new Error("Media vault manifest must not be a symbolic link");
+	}
+	if (!stat.isFile()) {
+		throw new Error("Media vault manifest is not a regular file");
+	}
+	if (stat.size > MAX_MEDIA_MANIFEST_BYTES) {
+		throw new Error(`Media vault manifest exceeds size limit (${stat.size} bytes)`);
+	}
+	return JSON.parse(await fsp.readFile(manifestPath, "utf8"));
 }
 
 function authorizeStandbyPull(request: FastifyRequest): StandbyAuthFailure | null {
@@ -299,6 +319,7 @@ export function registerBackupSnapshotRoutes(
 			if (!organizationId) return reply;
 
 			const sinceSeq = query.sinceSeq;
+			const maxItems = query.limit ?? 500;
 
 			const archivePath = standbySnapshotMediaArchivePath(organizationId);
 			await createTenantMediaVaultBackup(organizationId, {
@@ -311,20 +332,37 @@ export function registerBackupSnapshotRoutes(
 			const manifestPath = getMediaManifestPathForArchive(archivePath);
 			let rawManifest: unknown;
 			try {
-				rawManifest = JSON.parse(await fsp.readFile(manifestPath, "utf8"));
+				rawManifest = await readManifestJsonSafe(manifestPath);
 			} catch (err) {
 				logger.error(
 					{ err: safeLogError(err), organizationId },
 					"Манифест media vault недоступен после обновления",
 				);
-				return reply.code(500).send({
+				return reply.code(isManifestLimitError(err) ? 400 : 500).send({
 					ok: false,
-					error: "MEDIA_MANIFEST_UNAVAILABLE",
-					message: "Не удалось прочитать манифест media vault.",
+					error: isManifestLimitError(err)
+						? "MEDIA_MANIFEST_UNSAFE"
+						: "MEDIA_MANIFEST_UNAVAILABLE",
+					message: isManifestLimitError(err)
+						? "Манифест media vault не прошёл проверку безопасности."
+						: "Не удалось прочитать манифест media vault.",
 				});
 			}
 
-			const manifest = parseMediaVaultManifest(rawManifest);
+			let manifest: ReturnType<typeof parseMediaVaultManifest>;
+			try {
+				manifest = parseMediaVaultManifest(rawManifest);
+			} catch (err) {
+				logger.error(
+					{ err: safeLogError(err), organizationId },
+					"Повреждённый манифест media vault после обновления",
+				);
+				return reply.code(500).send({
+					ok: false,
+					error: "MEDIA_MANIFEST_INVALID",
+					message: "Манифест media vault повреждён.",
+				});
+			}
 			if (manifest.organizationId !== organizationId) {
 				logger.error(
 					{ expectedOrgId: organizationId, manifestOrgId: manifest.organizationId },
@@ -336,16 +374,31 @@ export function registerBackupSnapshotRoutes(
 					message: "Манифест media vault не принадлежит активной организации.",
 				});
 			}
-			const items = manifest.entries
+			const pendingEntries = manifest.entries
 				.filter((entry) => entry.mtimeMs > sinceSeq)
-				.map((entry) => ({
-					sha256: entry.sha256,
-					sizeBytes: entry.sizeBytes,
-					rootKind: entry.rootKind,
-					relativePath: entry.relativePath,
-					downloadUrl: `/api/backup/media-vault/chunks/${entry.sha256}`,
-				}));
-			const nextSeqId = manifest.entries.reduce(
+				.sort((a, b) => a.mtimeMs - b.mtimeMs || a.sha256.localeCompare(b.sha256));
+			const hasMore = pendingEntries.length > maxItems;
+			let selectedEntries = hasMore ? pendingEntries.slice(0, maxItems) : pendingEntries;
+			// Do not split entries sharing the boundary mtimeMs so strict `mtimeMs > sinceSeq` never skips files.
+			if (hasMore && selectedEntries.length > 0) {
+				const lastSelected = selectedEntries[selectedEntries.length - 1];
+				if (lastSelected) {
+					const boundaryMtime = lastSelected.mtimeMs;
+					let endIdx = maxItems;
+					while (endIdx < pendingEntries.length && pendingEntries[endIdx]?.mtimeMs === boundaryMtime) {
+						endIdx += 1;
+					}
+					selectedEntries = pendingEntries.slice(0, endIdx);
+				}
+			}
+			const items = selectedEntries.map((entry) => ({
+				sha256: entry.sha256,
+				sizeBytes: entry.sizeBytes,
+				rootKind: entry.rootKind,
+				relativePath: entry.relativePath,
+				downloadUrl: `/api/backup/media-vault/chunks/${entry.sha256}`,
+			}));
+			const nextSeqId = selectedEntries.reduce(
 				(max, entry) => Math.max(max, Math.trunc(entry.mtimeMs)),
 				sinceSeq,
 			);
@@ -355,6 +408,7 @@ export function registerBackupSnapshotRoutes(
 				organizationId,
 				sinceSeq,
 				nextSeqId,
+				hasMore: selectedEntries.length < pendingEntries.length,
 				items,
 			});
 		},
@@ -386,9 +440,20 @@ export function registerBackupSnapshotRoutes(
 			let manifest: ReturnType<typeof parseMediaVaultManifest> | null = null;
 			try {
 				manifest = parseMediaVaultManifest(
-					JSON.parse(await fsp.readFile(manifestPath, "utf8")),
+					await readManifestJsonSafe(manifestPath),
 				);
 			} catch (err) {
+				if (isManifestLimitError(err)) {
+					logger.warn(
+						{ err: safeLogError(err), organizationId, sha256 },
+						"Отклонён небезопасный манифест media vault при запросе чанка",
+					);
+					return reply.code(400).send({
+						ok: false,
+						error: "MEDIA_MANIFEST_UNSAFE",
+						message: "Манифест media vault не прошёл проверку безопасности.",
+					});
+				}
 				if (isEnoentError(err)) {
 					logger.debug({ organizationId }, "Манифест media vault отсутствует при запросе чанка");
 				} else {
@@ -464,6 +529,7 @@ export function registerBackupSnapshotRoutes(
 
 			const blobSha256 = await sha256FileStreaming(resolvedPath);
 			reply.header("content-type", "application/octet-stream");
+			reply.header("content-length", String(blobStats.size));
 			reply.header("x-dente-media-sha256", entry.sha256);
 			reply.header("x-dente-media-blob-sha256", blobSha256);
 			return reply.send(fs.createReadStream(resolvedPath));

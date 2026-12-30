@@ -37,6 +37,9 @@ const MAX_STANDBY_SYNC_INTERVAL_MS = 30 * 60_000;
 const DEFAULT_STANDBY_FETCH_TIMEOUT_MS = 30_000;
 const STANDBY_LEASE_RAM_MB = 48;
 const DENTETB2_MAGIC_PREFIX = "DENTETB2";
+const BACKUP_SNAPSHOT_PATH = "/api/backup/snapshot";
+const BACKUP_MEDIA_DELTA_PATH = "/api/backup/media-vault/delta";
+const BACKUP_MEDIA_CHUNKS_PREFIX = "/api/backup/media-vault/chunks/";
 
 function resolveStandbyDir(userDataDir) {
 	if (!userDataDir || typeof userDataDir !== "string") {
@@ -165,7 +168,7 @@ function resolveSafeMediaChunkUrl(rawDownloadUrl, primaryUrl, fallbackSha256) {
 	return resolveSafeSameOriginUrl(
 		rawDownloadUrl,
 		primaryUrl,
-		`/api/backup/media-vault/chunks/${encodeURIComponent(fallbackSha256)}`,
+		`${BACKUP_MEDIA_CHUNKS_PREFIX}${encodeURIComponent(fallbackSha256)}`,
 		"media chunk downloadUrl",
 	);
 }
@@ -365,7 +368,7 @@ function createWarmStandbySyncDaemon(options = {}) {
 			const snapEndpoint = resolveSafeSameOriginUrl(
 				overrides.snapshotEndpoint,
 				primaryUrl,
-				"/api/backup/snapshot",
+				BACKUP_SNAPSHOT_PATH,
 				"snapshotEndpoint",
 			);
 			const snapRes = await fetchWithLinkedTimeout(
@@ -405,7 +408,7 @@ function createWarmStandbySyncDaemon(options = {}) {
 			const deltaEndpoint = resolveSafeSameOriginUrl(
 				overrides.mediaDeltaEndpoint,
 				primaryUrl,
-				`/api/backup/media-vault/delta?sinceSeq=${encodeURIComponent(String(state.lastSeqId))}`,
+				`${BACKUP_MEDIA_DELTA_PATH}?sinceSeq=${encodeURIComponent(String(state.lastSeqId))}`,
 				"mediaDeltaEndpoint",
 			);
 			let mediaSyncedAtIso = state.lastMediaVaultSyncAtIso;
@@ -653,6 +656,9 @@ function createWarmStandbySyncDaemon(options = {}) {
 }
 
 module.exports = {
+	BACKUP_SNAPSHOT_PATH,
+	BACKUP_MEDIA_DELTA_PATH,
+	BACKUP_MEDIA_CHUNKS_PREFIX,
 	DEFAULT_STANDBY_SYNC_INTERVAL_MS,
 	MIN_STANDBY_SYNC_INTERVAL_MS,
 	MAX_STANDBY_SYNC_INTERVAL_MS,

@@ -13,6 +13,7 @@ import {
 } from "../../../../components/ui";
 import { exportBotSourceZipStreamApi } from "../../../../services/communicationsApi";
 import { clientLogger } from "../../../../services/logging/clientLogger";
+import { isAbortError } from "../../../../services/pediatric/pediatricApi";
 import {
 	applyTelegramBotPresetApi,
 	fetchTelegramBotPresetByIdApi,
@@ -22,6 +23,123 @@ import {
 import { BotMessagePreviewCard, type BotChannelType } from "./BotMessagePreviewCard";
 import { CLINICAL_BOT_PRESETS, type BotPresetId } from "./botPresets";
 import { downloadBotZipBundle } from "./botZipGenerator";
+
+function isBotPresetId(value: string): value is BotPresetId {
+	return (
+		value === "solo_doctor" ||
+		value === "standard_clinic" ||
+		value === "premium" ||
+		value === "family" ||
+		value === "orthodontics"
+	);
+}
+
+/**
+ * Извлекает серверное приветствие из ответа `GET /api/telegram/presets/:presetId`.
+ * Каноническое поле ответа сервера — `welcomeText` (`TelegramBotPresetMetadata`);
+ * `welcomeMessage` / `defaultWelcomeText` оставлены как обратная совместимость.
+ */
+export function resolveServerPresetWelcomeText(detail: Record<string, unknown>): string | null {
+	const candidate =
+		typeof detail.welcomeText === "string"
+			? detail.welcomeText
+			: typeof detail.welcomeMessage === "string"
+				? detail.welcomeMessage
+				: typeof detail.defaultWelcomeText === "string"
+					? detail.defaultWelcomeText
+					: null;
+	if (!candidate) return null;
+	return candidate.trim().length > 0 ? candidate : null;
+}
+
+export interface TelegramPresetDetailFetcherOptions {
+	readonly signal?: AbortSignal | undefined;
+}
+
+export interface TelegramPresetDetailRequestController {
+	readonly selectPreset: (params: {
+		readonly nextId: BotPresetId;
+		readonly channel: BotChannelType;
+		readonly onApplyWelcome: (welcome: string) => void;
+		readonly onLoadingChange: (loading: boolean) => void;
+		readonly onErrorChange: (error: string | null) => void;
+	}) => Promise<void>;
+	readonly cancel: () => void;
+}
+
+/**
+ * Управляет запросами деталей выбранного пресета Telegram с двойной защитой от гонок:
+ * `AbortController` отменяет предыдущий запрос, а монотонный `requestId` блокирует
+ * устаревшие ответы, которые успели разрешиться в микрозадаче после смены пресета или закрытия модалки.
+ */
+export function createTelegramPresetDetailRequestController(
+	fetchPresetDetail: (
+		presetId: string,
+		options?: TelegramPresetDetailFetcherOptions,
+	) => Promise<Record<string, unknown>>,
+	onLogWarn: (message: string, err: unknown) => void = (msg, err) => clientLogger.warn(msg, err),
+): TelegramPresetDetailRequestController {
+	let activeController: AbortController | null = null;
+	let latestRequestId = 0;
+
+	const cancel = () => {
+		latestRequestId += 1;
+		if (activeController) {
+			activeController.abort();
+			activeController = null;
+		}
+	};
+
+	const selectPreset: TelegramPresetDetailRequestController["selectPreset"] = async ({
+		nextId,
+		channel,
+		onApplyWelcome,
+		onLoadingChange,
+		onErrorChange,
+	}) => {
+		cancel();
+		onErrorChange(null);
+		if (channel !== "telegram") {
+			onLoadingChange(false);
+			return;
+		}
+
+		const requestId = latestRequestId;
+		const controller = new AbortController();
+		activeController = controller;
+		onLoadingChange(true);
+
+		try {
+			const detail = await fetchPresetDetail(CLINICAL_BOT_PRESETS[nextId].backendPresetId, {
+				signal: controller.signal,
+			});
+			if (requestId !== latestRequestId || controller.signal.aborted) {
+				return;
+			}
+			const serverWelcome = resolveServerPresetWelcomeText(detail);
+			if (serverWelcome) {
+				onApplyWelcome(serverWelcome);
+			}
+		} catch (err: unknown) {
+			if (requestId !== latestRequestId || controller.signal.aborted || isAbortError(err)) {
+				return;
+			}
+			onLogWarn("[TelegramStudioModal] Failed to load preset details", err);
+			onErrorChange(
+				err instanceof Error && err.message.trim()
+					? err.message
+					: "Не удалось загрузить текст приветствия для сценария.",
+			);
+		} finally {
+			if (requestId === latestRequestId) {
+				activeController = null;
+				onLoadingChange(false);
+			}
+		}
+	};
+
+	return { selectPreset, cancel };
+}
 
 export interface TelegramStudioModalProps {
 	readonly isOpen: boolean;
@@ -81,12 +199,25 @@ export const TelegramStudioModal: React.FC<TelegramStudioModalProps> = ({
 	const [reviews, setReviews] = useState(true);
 	const [serverPresets, setServerPresets] = useState<readonly Record<string, unknown>[]>([]);
 	const [presetsError, setPresetsError] = useState<string | null>(null);
+	const [presetDetailLoading, setPresetDetailLoading] = useState(false);
+	const [presetDetailError, setPresetDetailError] = useState<string | null>(null);
 	const [guideMarkdown, setGuideMarkdown] = useState<string>("");
 	const [guideLoading, setGuideLoading] = useState(false);
 	const [guideError, setGuideError] = useState<string | null>(null);
 	const [applyTokenDraft, setApplyTokenDraft] = useState("");
 	const [isApplyingPreset, setIsApplyingPreset] = useState(false);
 	const [isExportingZip, setIsExportingZip] = useState(false);
+	const presetDetailControllerRef = useRef<TelegramPresetDetailRequestController | null>(null);
+	if (presetDetailControllerRef.current === null) {
+		presetDetailControllerRef.current = createTelegramPresetDetailRequestController(
+			fetchTelegramBotPresetByIdApi,
+		);
+	}
+	const presetsListAbortRef = useRef<AbortController | null>(null);
+	const guideAbortRef = useRef<AbortController | null>(null);
+	const guideRequestIdRef = useRef(0);
+	const presetsListRequestIdRef = useRef(0);
+	const userEditedWelcomeRef = useRef(false);
 
 	useEffect(() => {
 		const trimmed = profileClinicName?.trim();
@@ -116,13 +247,27 @@ export const TelegramStudioModal: React.FC<TelegramStudioModalProps> = ({
 	const activePreset = CLINICAL_BOT_PRESETS[presetId];
 
 	const loadServerPresets = useCallback(async (signal?: AbortSignal) => {
+		const requestId = ++presetsListRequestIdRef.current;
+		let effectiveSignal = signal;
+		if (!effectiveSignal) {
+			presetsListAbortRef.current?.abort();
+			const controller = new AbortController();
+			presetsListAbortRef.current = controller;
+			effectiveSignal = controller.signal;
+		}
 		setPresetsError(null);
 		try {
-			const presets = await fetchTelegramBotPresetsApi(signal ? { signal } : undefined);
-			if (signal?.aborted) return;
+			const presets = await fetchTelegramBotPresetsApi({ signal: effectiveSignal });
+			if (requestId !== presetsListRequestIdRef.current || effectiveSignal.aborted) return;
 			setServerPresets(presets);
 		} catch (err: unknown) {
-			if (signal?.aborted) return;
+			if (
+				requestId !== presetsListRequestIdRef.current ||
+				effectiveSignal.aborted ||
+				isAbortError(err)
+			) {
+				return;
+			}
 			clientLogger.warn("[TelegramStudioModal] Failed to load server bot presets", err);
 			setPresetsError(
 				err instanceof Error
@@ -133,17 +278,30 @@ export const TelegramStudioModal: React.FC<TelegramStudioModalProps> = ({
 	}, []);
 
 	const loadOnboardingGuide = useCallback(async (targetPresetId: string, signal?: AbortSignal) => {
+		const requestId = ++guideRequestIdRef.current;
+		let effectiveSignal = signal;
+		if (!effectiveSignal) {
+			guideAbortRef.current?.abort();
+			const controller = new AbortController();
+			guideAbortRef.current = controller;
+			effectiveSignal = controller.signal;
+		}
 		setGuideLoading(true);
 		setGuideError(null);
 		try {
-			const guide = await fetchTelegramOnboardingGuideApi(
-				targetPresetId,
-				signal ? { signal } : undefined,
-			);
-			if (signal?.aborted) return;
+			const guide = await fetchTelegramOnboardingGuideApi(targetPresetId, {
+				signal: effectiveSignal,
+			});
+			if (requestId !== guideRequestIdRef.current || effectiveSignal.aborted) return;
 			setGuideMarkdown(guide.guideMarkdown);
 		} catch (err: unknown) {
-			if (signal?.aborted) return;
+			if (
+				requestId !== guideRequestIdRef.current ||
+				effectiveSignal.aborted ||
+				isAbortError(err)
+			) {
+				return;
+			}
 			clientLogger.warn("[TelegramStudioModal] Failed to load onboarding guide", err);
 			setGuideError(
 				err instanceof Error
@@ -151,48 +309,77 @@ export const TelegramStudioModal: React.FC<TelegramStudioModalProps> = ({
 					: "Не удалось загрузить инструкцию подключения.",
 			);
 		} finally {
-			if (!signal?.aborted) setGuideLoading(false);
+			if (requestId === guideRequestIdRef.current && !effectiveSignal.aborted) {
+				setGuideLoading(false);
+			}
 		}
 	}, []);
 
+	const abortPendingPresetRequests = useCallback(() => {
+		presetDetailControllerRef.current?.cancel();
+		presetsListRequestIdRef.current += 1;
+		presetsListAbortRef.current?.abort();
+		presetsListAbortRef.current = null;
+		guideRequestIdRef.current += 1;
+		guideAbortRef.current?.abort();
+		guideAbortRef.current = null;
+	}, []);
+
 	useEffect(() => {
-		if (!isOpen || channel !== "telegram") return;
+		if (!isOpen || channel !== "telegram") {
+			abortPendingPresetRequests();
+			setPresetDetailLoading(false);
+			setPresetDetailError(null);
+			return;
+		}
 		const controller = new AbortController();
 		void loadServerPresets(controller.signal);
 		void loadOnboardingGuide(activePreset.backendPresetId, controller.signal);
-		return () => controller.abort();
-	}, [isOpen, channel, activePreset.backendPresetId, loadServerPresets, loadOnboardingGuide]);
+		return () => {
+			controller.abort();
+			abortPendingPresetRequests();
+		};
+	}, [
+		isOpen,
+		channel,
+		activePreset.backendPresetId,
+		loadServerPresets,
+		loadOnboardingGuide,
+		abortPendingPresetRequests,
+	]);
+
+	const requestPresetDetails = useCallback(
+		(targetId: BotPresetId, targetChannel: BotChannelType) => {
+			void presetDetailControllerRef.current?.selectPreset({
+				nextId: targetId,
+				channel: targetChannel,
+				onApplyWelcome: (serverWelcome) => {
+					if (!userEditedWelcomeRef.current) {
+						setWelcomeText(serverWelcome);
+					}
+				},
+				onLoadingChange: setPresetDetailLoading,
+				onErrorChange: setPresetDetailError,
+			});
+		},
+		[],
+	);
 
 	const handleSelectPreset = (nextId: string) => {
-		if (
-			nextId === "solo_doctor" ||
-			nextId === "standard_clinic" ||
-			nextId === "premium" ||
-			nextId === "family" ||
-			nextId === "orthodontics"
-		) {
-			const nextPreset = CLINICAL_BOT_PRESETS[nextId];
-			setPresetId(nextId);
-			setWelcomeText(nextPreset.welcomeText);
-			if (channel === "telegram") {
-				void fetchTelegramBotPresetByIdApi(nextPreset.backendPresetId)
-					.then((detail) => {
-						const serverWelcome =
-							typeof detail.welcomeMessage === "string"
-								? detail.welcomeMessage
-								: typeof detail.defaultWelcomeText === "string"
-									? detail.defaultWelcomeText
-									: null;
-						if (serverWelcome && serverWelcome.trim()) {
-							setWelcomeText(serverWelcome);
-						}
-					})
-					.catch((err: unknown) => {
-						clientLogger.warn("[TelegramStudioModal] Failed to load preset details", err);
-					});
-			}
-		}
+		if (!isBotPresetId(nextId)) return;
+		const nextPreset = CLINICAL_BOT_PRESETS[nextId];
+		userEditedWelcomeRef.current = false;
+		setPresetId(nextId);
+		setWelcomeText(nextPreset.welcomeText);
+		requestPresetDetails(nextId, channel);
 	};
+
+	const handleModalClose = useCallback(() => {
+		abortPendingPresetRequests();
+		setPresetDetailLoading(false);
+		setPresetDetailError(null);
+		onClose();
+	}, [abortPendingPresetRequests, onClose]);
 
 	const handleApplyPresetToBot = async () => {
 		const trimmedToken = applyTokenDraft.trim();
@@ -272,14 +459,14 @@ export const TelegramStudioModal: React.FC<TelegramStudioModalProps> = ({
 	return (
 		<ResponsiveModalSurface
 			open={isOpen}
-			onClose={onClose}
+			onClose={handleModalClose}
 			title="Настройка сценариев и внешнего вида бота"
 			subtitle="Выберите канал, готовый сценарий диалога и проверьте предпросмотр сообщений."
 			size="xl"
 			testId="bot-studio-modal"
 			primaryAction={{
 				label: "Готово",
-				onClick: onClose,
+				onClick: handleModalClose,
 			}}
 			headerActions={
 				<DenteButton
@@ -343,6 +530,19 @@ export const TelegramStudioModal: React.FC<TelegramStudioModalProps> = ({
 								actionLabel="Повторить"
 								onAction={() => void loadServerPresets()}
 							/>
+						) : null}
+						{channel === "telegram" && presetDetailError ? (
+							<DenteStatusBanner
+								tone="warning"
+								message={presetDetailError}
+								actionLabel="Повторить"
+								onAction={() => requestPresetDetails(presetId, channel)}
+							/>
+						) : null}
+						{channel === "telegram" && presetDetailLoading ? (
+							<p className="text-xs text-[var(--ink-muted)] m-0" role="status">
+								Загружаем текст приветствия для сценария…
+							</p>
 						) : null}
 						<div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
 							{Object.values(CLINICAL_BOT_PRESETS).map((item) => {
@@ -454,7 +654,10 @@ export const TelegramStudioModal: React.FC<TelegramStudioModalProps> = ({
 						<DenteTextarea
 							rows={3}
 							value={welcomeText}
-							onChange={(e) => setWelcomeText(e.target.value)}
+							onChange={(e) => {
+								userEditedWelcomeRef.current = true;
+								setWelcomeText(e.target.value);
+							}}
 						/>
 					</label>
 
