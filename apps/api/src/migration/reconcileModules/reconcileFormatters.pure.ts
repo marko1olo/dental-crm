@@ -54,7 +54,7 @@ export function buildBundleReconciliationHtml(input: {
 	const verdictText = input.report.balanced
 		? "Перенос полностью сошёлся до копейки"
 		: "Обнаружены расхождения — часть записей требует разбора";
-	const verdictColor = input.report.balanced ? "#0d9488" : "#b91c1c";
+	const verdictColor = input.report.balanced ? "#0f766e" : "#b91c1c";
 
 	const entityTotals = new Map<
 		MigrationEntityKind,

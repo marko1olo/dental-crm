@@ -6,6 +6,7 @@
 import {
 	getActiveModelManifestV2,
 	isRecordedModelUnavailable,
+	resolveModelForbidsTemperatureFromManifest,
 	resolveModelProviderFromManifest,
 	SEED_MODEL_MANIFEST_V2,
 	type ModelManifestSlotKey,
@@ -46,13 +47,109 @@ export function isDedicatedGeminiTranscribeModel(model: string): boolean {
 	return DEDICATED_TRANSCRIBE_MODEL_RE.test(model.trim());
 }
 
+function normalizeManifestProvider(provider: string): string {
+	return provider.trim().toLowerCase();
+}
+
+function resolveManifestDeclaredProvider(
+	model: string,
+	manifest?: ModelManifestV2 | undefined,
+): string | null {
+	const raw = resolveModelProviderFromManifest(model, manifest);
+	return raw ? normalizeManifestProvider(raw) : null;
+}
+
+function lookupProviderDefault(
+	defaults: ModelManifestV2["providerDefaults"],
+	provider: string,
+): string | null {
+	if (!defaults || !Object.hasOwn(defaults, provider)) return null;
+	const value: unknown = Reflect.get(defaults, provider);
+	return typeof value === "string" && value.trim().length > 0
+		? value.trim()
+		: null;
+}
+
+/**
+ * Resolves the manifest-declared provider override for a model (exact or vendor-stripped suffix).
+ * Returns `null` when `modelProviders` has no matching declaration.
+ */
+export function resolveManifestDeclaredModelProvider(
+	model: string,
+	manifest?: ModelManifestV2 | undefined,
+): string | null {
+	return resolveManifestDeclaredProvider(model, manifest);
+}
+
+/**
+ * Resolves whether a model forbids `temperature` from `ModelManifestV2.modelCapabilities`.
+ * Returns `null` when no manifest capability flag is declared.
+ */
+export function resolveManifestModelForbidsTemperature(
+	model: string,
+	manifest?: ModelManifestV2 | undefined,
+): boolean | null {
+	return resolveModelForbidsTemperatureFromManifest(model, manifest);
+}
+
+/**
+ * Resolves an effective chat/text model default from `ModelManifestV2.providerDefaults`
+ * for any provider key (including future manifest-declared vendors without hardcoded prefixes).
+ */
+export function resolveManifestProviderDefaultModel(
+	provider: string,
+	options?: {
+		readonly manifest?: ModelManifestV2 | undefined;
+		readonly allowSeedFallback?: boolean | undefined;
+	},
+): string | null {
+	const normProv = normalizeManifestProvider(provider);
+	if (!normProv) return null;
+	const manifest = options?.manifest ?? getActiveModelManifestV2();
+	const fromActive = lookupProviderDefault(manifest.providerDefaults, normProv);
+	if (fromActive) return fromActive;
+	if (options?.allowSeedFallback === false) return null;
+	return lookupProviderDefault(SEED_MODEL_MANIFEST_V2.providerDefaults, normProv);
+}
+
+function modelMatchesProviderDefault(
+	model: string,
+	provider: string,
+	manifest: ModelManifestV2,
+): boolean {
+	const lower = model.trim().toLowerCase();
+	if (!lower) return false;
+	const def = lookupProviderDefault(manifest.providerDefaults, provider);
+	return Boolean(def && def.trim().toLowerCase() === lower);
+}
+
+function modelMatchesSlotProvider(
+	model: string,
+	provider: string,
+	manifest: ModelManifestV2,
+): boolean {
+	const lower = model.trim().toLowerCase();
+	if (!lower) return false;
+	const normProv = normalizeManifestProvider(provider);
+	for (const slot of Object.values(manifest.slots)) {
+		if (!slot) continue;
+		const slotProv = normalizeManifestProvider(slot.provider);
+		if (slotProv !== normProv) continue;
+		if (slot.models.some((m) => m.trim().toLowerCase() === lower)) {
+			return true;
+		}
+	}
+	return false;
+}
+
 export function classifyDirectCascadeProvider(
 	model: string,
 	manifest?: ModelManifestV2 | undefined,
 ): "gemini" | "groq" | null {
 	const lower = model.trim().toLowerCase();
 	if (!lower) return null;
-	const manifestProvider = resolveModelProviderFromManifest(model, manifest);
+	const activeManifest = manifest ?? getActiveModelManifestV2();
+	const manifestProvider = resolveManifestDeclaredProvider(model, activeManifest);
 	if (manifestProvider) {
 		if (manifestProvider === "gemini" || manifestProvider === "google") {
 			return EXCLUDED_GEMINI_MODEL_RE.test(lower) ? null : "gemini";
@@ -61,6 +158,18 @@ export function classifyDirectCascadeProvider(
 			return EXCLUDED_GROQ_MODEL_RE.test(lower) ? null : "groq";
 		}
 		return null;
+	}
+	if (
+		modelMatchesProviderDefault(model, "gemini", activeManifest) &&
+		!EXCLUDED_GEMINI_MODEL_RE.test(lower)
+	) {
+		return "gemini";
+	}
+	if (
+		modelMatchesProviderDefault(model, "groq", activeManifest) &&
+		!EXCLUDED_GROQ_MODEL_RE.test(lower)
+	) {
+		return "groq";
 	}
 	if (lower.startsWith("gemini-") && !EXCLUDED_GEMINI_MODEL_RE.test(lower)) {
 		return "gemini";
@@ -200,17 +309,6 @@ function resolveManifestThirdPartySttModel(
 ): string | null {
 	const direct = manifest.thirdPartyStt?.[key]?.trim();
 	return direct && direct.length > 0 ? direct : null;
-}
-
-function lookupProviderDefault(
-	defaults: ModelManifestV2["providerDefaults"],
-	provider: string,
-): string | null {
-	if (!defaults || !Object.hasOwn(defaults, provider)) return null;
-	const value: unknown = Reflect.get(defaults, provider);
-	return typeof value === "string" && value.trim().length > 0
-		? value.trim()
-		: null;
 }
 
 /**
@@ -484,26 +582,46 @@ export function resolveActivePreferredModelForProvider(
 	if (!normProv) return null;
 
 	if (normProv === "gemini" || normProv === "google") {
+		const activeDefault = lookupProviderDefault(manifest.providerDefaults, "gemini");
+		if (
+			activeDefault &&
+			activeDefault !== lookupProviderDefault(SEED_MODEL_MANIFEST_V2.providerDefaults, "gemini")
+		) {
+			return activeDefault;
+		}
 		return (
 			resolvePreferredManifestModel(
 				["clinical_vision", "clinical_reasoning", "chairside_fast"],
 				"gemini",
 				{ manifest },
-			) ?? lookupProviderDefault(manifest.providerDefaults, "gemini")
+			) ?? activeDefault
 		);
 	}
 	if (normProv === "groq") {
+		const activeDefault = lookupProviderDefault(manifest.providerDefaults, "groq");
+		if (
+			activeDefault &&
+			activeDefault !== lookupProviderDefault(SEED_MODEL_MANIFEST_V2.providerDefaults, "groq")
+		) {
+			return activeDefault;
+		}
 		return (
 			resolvePreferredManifestModel(
 				["chairside_fast", "clinical_reasoning"],
 				"groq",
 				{ manifest },
-			) ?? lookupProviderDefault(manifest.providerDefaults, "groq")
+			) ?? activeDefault
 		);
 	}
 
 	const fromProviders = resolveModelsByManifestProvider([normProv], { manifest });
 	if (fromProviders[0]) return fromProviders[0];
+
+	const activeDefault = lookupProviderDefault(manifest.providerDefaults, normProv);
+	const seedDefault = lookupProviderDefault(SEED_MODEL_MANIFEST_V2.providerDefaults, normProv);
+	if (activeDefault && activeDefault !== seedDefault) {
+		return activeDefault;
+	}
 
 	const slotOrder: readonly ModelManifestSlotKey[] =
 		normProv === "openai"
@@ -514,10 +632,28 @@ export function resolveActivePreferredModelForProvider(
 		const slot = manifest.slots[slotKey];
 		if (!slot) continue;
 		const deprecated = new Set(slot.deprecatedModels ?? []);
+		if (normalizeManifestProvider(slot.provider) === normProv) {
+			const declaredInSlot = slot.models
+				.map((m) => m.trim())
+				.find((m) => {
+					if (!m || deprecated.has(m)) return false;
+					const declared = resolveManifestDeclaredProvider(m, manifest);
+					return !declared || declared === normProv;
+				});
+			if (declaredInSlot) return declaredInSlot;
+		}
 		for (const rawModel of slot.models) {
 			const model = rawModel.trim();
 			if (!model || deprecated.has(model)) continue;
+			const declared = resolveManifestDeclaredProvider(model, manifest);
+			if (declared && declared !== normProv) continue;
 			const lower = model.toLowerCase();
+			if (
+				modelMatchesProviderDefault(model, normProv, manifest) ||
+				modelMatchesSlotProvider(model, normProv, manifest)
+			) {
+				return model;
+			}
 			if (
 				normProv === "openai" &&
 				(lower.startsWith("gpt-") || /^o\d+(?:-|$)/.test(lower)) &&

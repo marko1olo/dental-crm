@@ -1,4 +1,4 @@
-import { describe, it, afterEach } from "node:test";
+import { describe, it, afterEach, after } from "node:test";
 import assert from "node:assert/strict";
 import React from "react";
 import { renderToString } from "react-dom/server";
@@ -54,6 +54,7 @@ describe("AgentHarness R4B Red-Team Regressions (RT-R2-04, 05, 06, 07, 12, 13, 1
 		globalThis.fetch = originalFetch;
 		resetInMemoryAuthTokens();
 		setRuntimeDemoMode(false);
+		useCopilotStore.getState().resetSessionState();
 		useCopilotStore.getState().updateTelemetry({
 			...PRODUCTION_TELEMETRY,
 			contextFillPct: undefined,
@@ -69,6 +70,14 @@ describe("AgentHarness R4B Red-Team Regressions (RT-R2-04, 05, 06, 07, 12, 13, 1
 		usePatientStore.getState().setSelectedPatientId(null);
 		useAppStore.getState().setActivePatientId(null);
 		useModalOrchestratorStore.getState().closeAll();
+		denteQueryClient.clear();
+	});
+
+	after(async () => {
+		// Let any resolved microtasks from resetSessionState/fetch mocks drain cleanly.
+		await Promise.resolve();
+		globalThis.fetch = originalFetch;
+		useCopilotStore.getState().resetSessionState();
 		denteQueryClient.clear();
 	});
 
@@ -976,7 +985,30 @@ describe("AgentHarness R4B Red-Team Regressions (RT-R2-04, 05, 06, 07, 12, 13, 1
 		assert.equal(useScheduleStore.getState().scheduleDateFilter, "2026-12-24");
 	});
 
-	it("RT-R2-04 & 8zq: switching or creating a thread resets contextFillPct and activeTokens so stale telemetry never leaks across chats", () => {
+	it("RT-R2-04 & 8zq: switching or creating a thread resets contextFillPct and activeTokens so stale telemetry never leaks across chats", async () => {
+		// Drain background session/event sync requests fired by createThread/selectThread
+		// with an in-memory mock before afterEach resets the store (zero dangling undici sockets).
+		const pendingSyncs: Array<Promise<void>> = [];
+		globalThis.fetch = (async () => {
+			let done!: () => void;
+			pendingSyncs.push(new Promise<void>((resolve) => { done = resolve; }));
+			queueMicrotask(done);
+			return new Response(
+				JSON.stringify({
+					ok: true,
+					data: {
+						messages: [],
+						events: [],
+						latestSeq: 0,
+						hasMore: false,
+						nextAfterSeq: 0,
+						tombstoned: false,
+						serverTimeIso: new Date().toISOString(),
+					},
+				}),
+				{ status: 200, headers: { "Content-Type": "application/json" } },
+			);
+		}) as typeof fetch;
 		useCopilotStore.getState().updateTelemetry({
 			activeTokens: 48000,
 			contextFillPct: 75,
@@ -1000,5 +1032,6 @@ describe("AgentHarness R4B Red-Team Regressions (RT-R2-04, 05, 06, 07, 12, 13, 1
 		useCopilotStore.getState().selectThread(t1);
 		assert.equal(useCopilotStore.getState().telemetry.activeTokens, 0);
 		assert.equal(useCopilotStore.getState().telemetry.contextFillPct, undefined);
+		await Promise.all(pendingSyncs);
 	});
 });

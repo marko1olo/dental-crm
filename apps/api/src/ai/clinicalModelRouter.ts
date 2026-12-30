@@ -14,6 +14,8 @@ import {
 } from "./router/modelAdapters.js";
 import {
 	resolveActivePreferredModelForProvider,
+	resolveManifestDeclaredModelProvider,
+	resolveManifestProviderDefaultModel,
 	resolvePreferredManifestModel,
 } from "./router/manifestCascadeHelper.js";
 import {
@@ -35,7 +37,6 @@ import {
 	isRecordedModelUnavailable,
 	type ModelManifestV2,
 	resolveDefaultRfModelFromManifest,
-	resolveModelProviderFromManifest,
 	SEED_MODEL_MANIFEST_V2,
 } from "./modelManifestV2.js";
 import {
@@ -93,12 +94,62 @@ function inferProviderForCascadeModel(
 	slotProvider?: string | undefined,
 	manifest?: ModelManifestV2 | undefined,
 ): { readonly provider: string; readonly baseUrl?: string | undefined } {
-	const manifestOverride = resolveModelProviderFromManifest(candidate, manifest);
+	const activeManifest = manifest ?? getActiveModelManifestV2();
+	const manifestOverride = resolveManifestDeclaredModelProvider(candidate, activeManifest);
 	if (manifestOverride) {
 		return { provider: manifestOverride };
 	}
 
-	const lower = candidate.toLowerCase();
+	const lower = candidate.trim().toLowerCase();
+	// Check live manifest providerDefaults (when overridden away from seed defaults)
+	// before legacy prefix heuristics so future manifest-declared models route without code edits
+	// while keeping seed AgentRouter/BYOK default separation intact.
+	const normalizedSlotProvider = slotProvider?.trim().toLowerCase() || "";
+	if (activeManifest.providerDefaults && lower) {
+		const seedDefaults = SEED_MODEL_MANIFEST_V2.providerDefaults;
+		for (const [provKey, defaultModel] of Object.entries(activeManifest.providerDefaults)) {
+			if (typeof defaultModel !== "string") continue;
+			const normDefault = defaultModel.trim().toLowerCase();
+			if (!normDefault || normDefault !== lower) continue;
+			const normProvKey = provKey.trim().toLowerCase();
+			const seedDefault =
+				seedDefaults && Object.hasOwn(seedDefaults, normProvKey)
+					? Reflect.get(seedDefaults, normProvKey)
+					: undefined;
+			const isHotOverride =
+				typeof seedDefault !== "string" ||
+				seedDefault.trim().toLowerCase() !== normDefault;
+			if (isHotOverride) {
+				return { provider: normProvKey };
+			}
+		}
+	}
+
+	// Check RF/local slots declared in the active manifest before prefix heuristics
+	for (const rfSlot of [
+		activeManifest.slots.rf_chairside_fast,
+		activeManifest.slots.rf_clinical_vision,
+	]) {
+		if (!rfSlot) continue;
+		if (rfSlot.models.some((m) => m.trim().toLowerCase() === lower)) {
+			const normalizedRfSlotProvider = rfSlot.provider.trim().toLowerCase();
+			if (normalizedRfSlotProvider) {
+				return { provider: normalizedRfSlotProvider };
+			}
+		}
+	}
+
+	// If a live manifest explicitly declares a non-generic slotProvider, honor it
+	// before applying legacy name-prefix heuristics for unknown future model IDs.
+	if (
+		normalizedSlotProvider &&
+		normalizedSlotProvider !== "agentrouter" &&
+		normalizedSlotProvider !== "gemini" &&
+		normalizedSlotProvider !== "google"
+	) {
+		return { provider: normalizedSlotProvider };
+	}
+
 	if (isGroqModel(candidate) || lower.includes("gpt-oss")) {
 		// F27/MP-3: no direct third-party endpoint — provider is kept for key-pool
 		// resolution, but the endpoint base URL is decided by the manifest/relay layer.
@@ -115,7 +166,7 @@ function inferProviderForCascadeModel(
 	) {
 		return { provider: "modular" };
 	}
-	if (isCloptimaModel(candidate)) {
+	if (isCloptimaModel(candidate, activeManifest)) {
 		return { provider: "cloptima" };
 	}
 	if (lower.startsWith("deepseek-")) {
@@ -131,13 +182,18 @@ function inferProviderForCascadeModel(
 		return { provider: "groq" };
 	}
 	if (lower.startsWith("gpt-") || lower.startsWith("claude-")) {
-		return { provider: slotProvider || "agentrouter" };
+		return { provider: normalizedSlotProvider || "agentrouter" };
 	}
 	if (lower.startsWith("gemini-") || lower.startsWith("gemma-")) {
 		// Do not let slotProvider="agentrouter" hijack Gemini reserve fallbacks away from Google.
-		return { provider: slotProvider && slotProvider !== "agentrouter" ? slotProvider : "gemini" };
+		return {
+			provider:
+				normalizedSlotProvider && normalizedSlotProvider !== "agentrouter"
+					? normalizedSlotProvider
+					: "gemini",
+		};
 	}
-	return { provider: slotProvider || "agentrouter" };
+	return { provider: normalizedSlotProvider || "agentrouter" };
 }
 
 function resolveCascadeModel(
@@ -365,6 +421,12 @@ export function routeClinicalTask(params: ClinicalRoutingParams): ClinicalRoutin
 			effectiveModel =
 				byokModel ||
 				resolveDefaultGeminiModel(activeManifest);
+		} else {
+			effectiveModel =
+				byokModel ||
+				resolveActivePreferredModelForProvider(provider, { manifest: activeManifest }) ||
+				resolveManifestProviderDefaultModel(provider, { manifest: activeManifest }) ||
+				effectiveModel;
 		}
 
 		if (

@@ -633,7 +633,7 @@ export async function handleManageClinicSettingsCatalog(
 				const createdId = await createChairWithTx(tx, orgId, {
 					name: args.name,
 					room: args.room ?? "",
-					color: args.color ?? "#0d9488",
+					color: args.color ?? "#0f766e",
 					specialization: args.specialization ?? "universal",
 					hasXraySensor: args.hasXraySensor ?? false,
 					hasMicroscope: args.hasMicroscope ?? false,
