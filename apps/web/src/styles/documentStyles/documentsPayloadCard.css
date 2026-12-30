@@ -56,6 +56,6 @@
 [data-theme="cyber_xray"] .document-factory .document-manual-override summary,
 [data-theme="ocean"] .document-factory .document-manual-override summary,
 [data-theme="emerald"] .document-factory .document-manual-override summary,
-html.dark .document-factory .document-manual-override summary {
+html.dark:not([data-theme]) .document-factory .document-manual-override summary {
 	color: var(--teal-text);
 }

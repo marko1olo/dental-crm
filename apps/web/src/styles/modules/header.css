@@ -395,7 +395,8 @@
 
 [data-theme="dark"] .dnt-clinic-control-pill,
 .dark .dnt-clinic-control-pill,
-[data-theme="night"] .dnt-clinic-control-pill {
+[data-theme="night"] .dnt-clinic-control-pill,
+[data-theme="oled"] .dnt-clinic-control-pill {
 	background: var(--paper-strong, var(--paper));
 	border-color: var(--line-strong, var(--line));
 	color: var(--ink);
@@ -403,7 +404,8 @@
 
 [data-theme="dark"] .dnt-pill-divider,
 .dark .dnt-pill-divider,
-[data-theme="night"] .dnt-pill-divider {
+[data-theme="night"] .dnt-pill-divider,
+[data-theme="oled"] .dnt-pill-divider {
 	background: var(--line);
 }
 

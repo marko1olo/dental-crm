@@ -1,64 +1,131 @@
-[data-theme="light"] .auth-scale-btn.active,
-html.light:not(.dark):not([data-theme="dark"]) .auth-scale-btn.active {
-	background: rgba(13, 148, 136, 0.12);
-	border-color: var(--teal);
+/* Unified light-theme overrides for Auth Demo Tour across all 5 light themes */
+:is(
+	[data-theme="light"],
+	[data-theme="calm_teal"],
+	[data-theme="sakura"],
+	[data-theme="warm_sand"],
+	[data-theme="contrast"],
+	html.light:not([data-theme])
+) .auth-scale-btn.active {
+	background: var(--teal-soft);
+	border-color: var(--primary);
 	color: var(--ink);
-	box-shadow: 0 0 10px rgba(13, 148, 136, 0.18);
+	box-shadow: 0 0 10px var(--teal-surface);
 }
 
-[data-theme="light"] .auth-checkbox-label,
-html.light:not(.dark):not([data-theme="dark"]) .auth-checkbox-label {
+:is(
+	[data-theme="light"],
+	[data-theme="calm_teal"],
+	[data-theme="sakura"],
+	[data-theme="warm_sand"],
+	[data-theme="contrast"],
+	html.light:not([data-theme])
+) .auth-checkbox-label {
 	color: var(--ink-2);
 }
 
-[data-theme="light"] .auth-demo-tour-title,
-html.light:not(.dark):not([data-theme="dark"]) .auth-demo-tour-title {
+:is(
+	[data-theme="light"],
+	[data-theme="calm_teal"],
+	[data-theme="sakura"],
+	[data-theme="warm_sand"],
+	[data-theme="contrast"],
+	html.light:not([data-theme])
+) .auth-demo-tour-title {
 	color: var(--ink);
 }
 
-[data-theme="light"] .auth-demo-tour-subtitle,
-html.light:not(.dark):not([data-theme="dark"]) .auth-demo-tour-subtitle {
-	color: #475569;
+:is(
+	[data-theme="light"],
+	[data-theme="calm_teal"],
+	[data-theme="sakura"],
+	[data-theme="warm_sand"],
+	[data-theme="contrast"],
+	html.light:not([data-theme])
+) .auth-demo-tour-subtitle {
+	color: var(--muted);
 }
 
-[data-theme="light"] .auth-demo-role-card,
-html.light:not(.dark):not([data-theme="dark"]) .auth-demo-role-card {
-	background: rgba(255, 255, 255, 0.85);
-	border-color: rgba(13, 148, 136, 0.18);
-	box-shadow: 0 2px 8px rgba(11, 17, 16, 0.05);
+:is(
+	[data-theme="light"],
+	[data-theme="calm_teal"],
+	[data-theme="sakura"],
+	[data-theme="warm_sand"],
+	[data-theme="contrast"],
+	html.light:not([data-theme])
+) .auth-demo-role-card {
+	background: var(--paper);
+	border-color: var(--line);
+	box-shadow: var(--shadow-1);
 }
 
-[data-theme="light"] .auth-demo-role-card:hover,
-html.light:not(.dark):not([data-theme="dark"]) .auth-demo-role-card:hover {
-	background: #ffffff;
-	border-color: rgba(13, 148, 136, 0.35);
-	box-shadow: 0 8px 24px rgba(13, 148, 136, 0.12);
+:is(
+	[data-theme="light"],
+	[data-theme="calm_teal"],
+	[data-theme="sakura"],
+	[data-theme="warm_sand"],
+	[data-theme="contrast"],
+	html.light:not([data-theme])
+) .auth-demo-role-card:hover {
+	background: var(--paper-strong);
+	border-color: var(--teal-border);
+	box-shadow: var(--shadow-2);
 }
 
-[data-theme="light"] .auth-demo-role-card.selected,
-html.light:not(.dark):not([data-theme="dark"]) .auth-demo-role-card.selected {
-	background: rgba(13, 148, 136, 0.1);
-	border-color: var(--teal);
-	box-shadow: 0 0 0 1px var(--teal), 0 8px 20px rgba(13, 148, 136, 0.14);
+:is(
+	[data-theme="light"],
+	[data-theme="calm_teal"],
+	[data-theme="sakura"],
+	[data-theme="warm_sand"],
+	[data-theme="contrast"],
+	html.light:not([data-theme])
+) .auth-demo-role-card.selected {
+	background: var(--teal-soft);
+	border-color: var(--primary);
+	box-shadow: 0 0 0 1px var(--primary), var(--shadow-2);
 }
 
-[data-theme="light"] .auth-demo-role-name,
-html.light:not(.dark):not([data-theme="dark"]) .auth-demo-role-name {
+:is(
+	[data-theme="light"],
+	[data-theme="calm_teal"],
+	[data-theme="sakura"],
+	[data-theme="warm_sand"],
+	[data-theme="contrast"],
+	html.light:not([data-theme])
+) .auth-demo-role-name {
 	color: var(--ink);
 }
 
-[data-theme="light"] .auth-demo-role-highlight-item,
-html.light:not(.dark):not([data-theme="dark"]) .auth-demo-role-highlight-item {
-	color: #475569;
+:is(
+	[data-theme="light"],
+	[data-theme="calm_teal"],
+	[data-theme="sakura"],
+	[data-theme="warm_sand"],
+	[data-theme="contrast"],
+	html.light:not([data-theme])
+) .auth-demo-role-highlight-item {
+	color: var(--ink-2);
 }
 
-[data-theme="light"] .auth-demo-role-footer,
-html.light:not(.dark):not([data-theme="dark"]) .auth-demo-role-footer {
-	border-top-color: rgba(13, 148, 136, 0.12);
-	color: #64748b;
+:is(
+	[data-theme="light"],
+	[data-theme="calm_teal"],
+	[data-theme="sakura"],
+	[data-theme="warm_sand"],
+	[data-theme="contrast"],
+	html.light:not([data-theme])
+) .auth-demo-role-footer {
+	border-top-color: var(--line);
+	color: var(--muted);
 }
 
-[data-theme="light"] .auth-demo-role-card.selected .auth-demo-role-footer,
-html.light:not(.dark):not([data-theme="dark"]) .auth-demo-role-card.selected .auth-demo-role-footer {
-	color: var(--teal-text);
+:is(
+	[data-theme="light"],
+	[data-theme="calm_teal"],
+	[data-theme="sakura"],
+	[data-theme="warm_sand"],
+	[data-theme="contrast"],
+	html.light:not([data-theme])
+) .auth-demo-role-card.selected .auth-demo-role-footer {
+	color: var(--primary-text);
 }

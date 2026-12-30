@@ -50,7 +50,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  color: var(--teal);
+  color: var(--teal-text);
   flex-shrink: 0;
 }
 

@@ -103,7 +103,7 @@ button[data-testid^="btn-slot-"]:hover {
 	[data-theme="ocean"],
 	[data-theme="emerald"],
 	[data-theme="cyber_xray"],
-	html.dark
+	html.dark:not([data-theme])
 ) {
 	:is(.bg-white, .bg-white\/80, .bg-white\/90, .bg-white\/95, [class*="bg-white"]):not(.premium-doc-sheet *):not(.print-paper-sheet *):not([data-paper-sheet] *):not(.emr043-a4-sheet *) {
 		background-color: var(--paper-strong);

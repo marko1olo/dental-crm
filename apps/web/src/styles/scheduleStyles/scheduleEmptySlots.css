@@ -21,7 +21,7 @@ button[data-testid^="btn-slot-"] svg,
 .schedule-empty-slot-btn svg {
 	opacity: 0;
 	transition: opacity 0.15s ease;
-	color: var(--teal, #0d9488) !important;
+	color: var(--teal-text);
 }
 
 button[data-testid^="btn-slot-"]:hover,
@@ -29,51 +29,63 @@ button[data-testid^="btn-slot-"]:focus-visible,
 [data-testid^="btn-slot-"]:hover,
 .schedule-empty-slot-btn:hover,
 .schedule-empty-slot-btn:focus-visible {
-	color: var(--primary-text, #0f766e);
-	background-color: var(--teal-surface, rgba(13, 148, 136, 0.08)) !important;
-	border-color: var(--teal, #0d9488) !important;
-	border-style: dashed !important;
+	color: var(--primary-text);
+	background-color: var(--teal-surface, rgba(13, 148, 136, 0.08));
+	border-color: var(--teal);
+	border-style: dashed;
 }
 
 button[data-testid^="btn-slot-"]:hover span,
 button[data-testid^="btn-slot-"]:focus-visible span,
 .schedule-empty-slot-btn:hover span,
 .schedule-empty-slot-btn:focus-visible span {
-	opacity: 1 !important;
-	color: var(--primary-text, #0f766e);
-	font-weight: 600 !important;
+	opacity: 1;
+	color: var(--primary-text);
+	font-weight: 600;
 }
 
 button[data-testid^="btn-slot-"]:hover svg,
 button[data-testid^="btn-slot-"]:focus-visible svg,
 .schedule-empty-slot-btn:hover svg,
 .schedule-empty-slot-btn:focus-visible svg {
-	opacity: 1 !important;
+	opacity: 1;
 }
 
 [data-theme="dark"] button[data-testid^="btn-slot-"],
 [data-theme="dark"] [data-testid^="btn-slot-"],
-[data-theme="dark"] .schedule-empty-slot-btn {
-	background-color: transparent !important;
-	border-color: transparent !important;
+[data-theme="dark"] .schedule-empty-slot-btn,
+[data-theme="oled"] button[data-testid^="btn-slot-"],
+[data-theme="oled"] [data-testid^="btn-slot-"],
+[data-theme="oled"] .schedule-empty-slot-btn {
+	background-color: transparent;
+	border-color: transparent;
 }
 
 [data-theme="dark"] button[data-testid^="btn-slot-"]:hover,
 [data-theme="dark"] button[data-testid^="btn-slot-"]:focus-visible,
 [data-theme="dark"] [data-testid^="btn-slot-"]:hover,
 [data-theme="dark"] .schedule-empty-slot-btn:hover,
-[data-theme="dark"] .schedule-empty-slot-btn:focus-visible {
-	color: #ffffff !important;
-	background-color: rgba(13, 148, 136, 0.22) !important;
-	border-color: var(--teal, #0d9488) !important;
-	border-style: dashed !important;
+[data-theme="dark"] .schedule-empty-slot-btn:focus-visible,
+[data-theme="oled"] button[data-testid^="btn-slot-"]:hover,
+[data-theme="oled"] button[data-testid^="btn-slot-"]:focus-visible,
+[data-theme="oled"] [data-testid^="btn-slot-"]:hover,
+[data-theme="oled"] .schedule-empty-slot-btn:hover,
+[data-theme="oled"] .schedule-empty-slot-btn:focus-visible {
+	color: var(--ink);
+	background-color: rgba(13, 148, 136, 0.22);
+	border-color: var(--teal);
+	border-style: dashed;
 }
 
 [data-theme="dark"] button[data-testid^="btn-slot-"]:hover span,
 [data-theme="dark"] button[data-testid^="btn-slot-"]:focus-visible span,
 [data-theme="dark"] .schedule-empty-slot-btn:hover span,
-[data-theme="dark"] .schedule-empty-slot-btn:focus-visible span {
-	opacity: 1 !important;
-	color: #ffffff !important;
-	font-weight: 700 !important;
+[data-theme="dark"] .schedule-empty-slot-btn:focus-visible span,
+[data-theme="oled"] button[data-testid^="btn-slot-"]:hover span,
+[data-theme="oled"] button[data-testid^="btn-slot-"]:focus-visible span,
+[data-theme="oled"] .schedule-empty-slot-btn:hover span,
+[data-theme="oled"] .schedule-empty-slot-btn:focus-visible span {
+	opacity: 1;
+	color: var(--ink);
+	font-weight: 700;
 }

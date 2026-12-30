@@ -75,12 +75,18 @@
 }
 
 /* Theme overrides */
-[data-theme="dark"] .mobile-grouped-inset-card, [data-theme="night"] .mobile-grouped-inset-card,
-[data-theme="contrast"] .mobile-grouped-inset-card, [data-theme="cyber_xray"] .mobile-grouped-inset-card {
+[data-theme="dark"] .mobile-grouped-inset-card,
+[data-theme="night"] .mobile-grouped-inset-card,
+[data-theme="contrast"] .mobile-grouped-inset-card,
+[data-theme="cyber_xray"] .mobile-grouped-inset-card,
+[data-theme="oled"] .mobile-grouped-inset-card {
 	background: var(--paper); border-color: var(--line);
 }
 
-[data-theme="dark"] .mobile-patient-item, [data-theme="night"] .mobile-patient-item,
-[data-theme="contrast"] .mobile-patient-item, [data-theme="cyber_xray"] .mobile-patient-item {
+[data-theme="dark"] .mobile-patient-item,
+[data-theme="night"] .mobile-patient-item,
+[data-theme="contrast"] .mobile-patient-item,
+[data-theme="cyber_xray"] .mobile-patient-item,
+[data-theme="oled"] .mobile-patient-item {
 	border-bottom-color: var(--line);
 }

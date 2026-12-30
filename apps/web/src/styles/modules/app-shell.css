@@ -361,8 +361,8 @@ body {
 	border-color: var(--teal);
 }
 .visit-progress-step.step-completed span {
-	background: var(--teal);
-	color: white;
+	background: var(--primary);
+	color: var(--primary-fg, #ffffff);
 }
 
 /* Smooth Inputs */

@@ -79,7 +79,7 @@
 }
 
 .dicom-capability-grid svg {
-	color: var(--teal);
+	color: var(--teal-text);
 	height: 24px;
 	width: 24px;
 }

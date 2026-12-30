@@ -69,13 +69,13 @@
 	justify-content: center;
 	flex-shrink: 0;
 	background: var(--teal-surface);
-	color: var(--teal);
+	color: var(--teal-text);
 	border: 1px solid var(--teal-soft);
 }
 
 .mobile-inventory-icon-box.anesthesia {
 	background: rgba(20, 184, 166, 0.12);
-	color: #0d9488;
+	color: var(--primary-text);
 	border-color: rgba(20, 184, 166, 0.3);
 }
 

@@ -42,7 +42,7 @@
 	font-size: 11px;
 	font-weight: 600;
 	background: var(--teal-surface);
-	color: var(--teal);
+	color: var(--teal-text);
 	border: 1px solid var(--teal-ring);
 }
 
@@ -85,16 +85,18 @@
 [data-theme="dark"] .patient-row-meta .patient-risk-label,
 [data-theme="night"] .patient-row-meta .patient-risk-label,
 [data-theme="contrast"] .patient-row-meta .patient-risk-label,
-[data-theme="cyber_xray"] .patient-row-meta .patient-risk-label {
+[data-theme="cyber_xray"] .patient-row-meta .patient-risk-label,
+[data-theme="oled"] .patient-row-meta .patient-risk-label {
 	background: var(--teal-surface);
-	color: var(--teal-light, var(--teal));
+	color: var(--teal-light);
 	border: 1px solid var(--teal-ring);
 }
 
 [data-theme="dark"] .patient-badge-primary,
 [data-theme="night"] .patient-badge-primary,
 [data-theme="contrast"] .patient-badge-primary,
-[data-theme="cyber_xray"] .patient-badge-primary {
+[data-theme="cyber_xray"] .patient-badge-primary,
+[data-theme="oled"] .patient-badge-primary {
 	background: var(--teal-surface);
-	color: var(--teal-light, var(--teal));
+	color: var(--teal-light);
 }

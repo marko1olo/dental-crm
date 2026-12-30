@@ -4,7 +4,7 @@
 	padding: 0 12px;
 	border-radius: 8px;
 	border: none;
-	background: var(--teal-fill, var(--teal, #0d9488));
+	background: var(--teal-fill);
 	color: var(--on-teal, #ffffff);
 	font-size: 0.75rem;
 	font-weight: 700;

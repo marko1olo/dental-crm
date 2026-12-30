@@ -48,9 +48,9 @@
   justify-content: center;
   flex-shrink: 0;
   background: var(--paper-soft);
-  color: var(--teal);
+  color: var(--teal-text);
 }
-.doctor-wallet-cat-icon--therapy { background: color-mix(in srgb, var(--teal) 14%, transparent); color: var(--teal); }
+.doctor-wallet-cat-icon--therapy { background: var(--teal-soft); color: var(--teal-text); }
 .doctor-wallet-cat-icon--ortho { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); }
 .doctor-wallet-cat-icon--surgery { background: color-mix(in srgb, var(--amber) 16%, transparent); color: var(--amber); }
 .doctor-wallet-cat-icon--deduction { background: color-mix(in srgb, var(--rose) 16%, transparent); color: var(--rose); }

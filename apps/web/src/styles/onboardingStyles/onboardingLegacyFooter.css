@@ -27,14 +27,14 @@
 }
 
 .onboarding-shell .onboarding-actions .primary-button {
-	background: var(--teal, #0d9488);
-	color: var(--on-teal, #ffffff);
-	border: 1px solid var(--teal-dark, #0f766e);
+	background: var(--primary);
+	color: var(--primary-fg, #ffffff);
+	border: 1px solid var(--primary-strong);
 	box-shadow: var(--shadow-1);
 }
 
 .onboarding-shell .onboarding-actions .primary-button:hover {
-	background: var(--teal-dark, #0f766e);
+	background: var(--primary-hover);
 }
 
 .onboarding-shell .onboarding-actions .secondary-button {

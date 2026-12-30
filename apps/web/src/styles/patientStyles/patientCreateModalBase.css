@@ -61,7 +61,7 @@
 	height: 40px;
 	border-radius: 10px;
 	background: var(--teal-surface);
-	color: var(--teal);
+	color: var(--teal-text);
 	border: 1px solid var(--teal-ring);
 	flex-shrink: 0;
 }

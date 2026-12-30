@@ -49,7 +49,7 @@
 }
 
 .ops-drilldown-tab--active {
-	background: var(--teal);
-	color: var(--on-teal);
+	background: var(--primary);
+	color: var(--primary-fg, #ffffff);
 	border-color: var(--teal);
 }

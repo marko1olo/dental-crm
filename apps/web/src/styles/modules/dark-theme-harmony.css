@@ -62,7 +62,7 @@ body.dark-mode .communication-empty-state {
 [data-theme="cyber_xray"] .finance-summary-grid article,
 .dark .finance-summary-grid article,
 body.dark-mode .finance-summary-grid article,
-html.dark .payment-capture,
+html.dark:not([data-theme]) .payment-capture,
 [data-theme="dark"] .payment-capture,
 [data-theme="night"] .payment-capture,
 [data-theme="oled"] .payment-capture,
@@ -119,7 +119,7 @@ body.dark-mode .finance-list,
 [data-theme="cyber_xray"] .service-catalog-strip article,
 .dark .service-catalog-strip article,
 body.dark-mode .service-catalog-strip article,
-html.dark .payment-capture-detail-section,
+html.dark:not([data-theme]) .payment-capture-detail-section,
 [data-theme="dark"] .payment-capture-detail-section,
 [data-theme="night"] .payment-capture-detail-section,
 [data-theme="oled"] .payment-capture-detail-section,
@@ -134,11 +134,11 @@ body.dark-mode .payment-capture-detail-section {
 }
 
 /* Dark mode: document manual override details (DocumentsView) */
-html.dark .document-manual-override,
-/* biome-ignore lint/style/noDescendingSpecificity: automated suppression */
+html.dark:not([data-theme]) .document-manual-override,
+
 	[data-theme="dark"]
 	.document-manual-override,
-/* biome-ignore lint/style/noDescendingSpecificity: automated suppression */
+
 	[data-theme="night"]
 	.document-manual-override,
 	[data-theme="oled"]
@@ -149,7 +149,7 @@ html.dark .document-manual-override,
 	.document-manual-override,
 	[data-theme="cyber_xray"]
 	.document-manual-override,
-/* biome-ignore lint/style/noDescendingSpecificity: automated suppression */
+
 .dark .document-manual-override,
 body.dark-mode .document-manual-override {
 	background: var(--glass-panel);
@@ -196,7 +196,7 @@ body.dark-mode .document-manual-override {
 	}
 }
 
-html.dark .quick-chip,
+html.dark:not([data-theme]) .quick-chip,
 [data-theme="dark"] .quick-chip,
 [data-theme="night"] .quick-chip,
 [data-theme="oled"] .quick-chip,
@@ -209,7 +209,7 @@ html.dark .quick-chip,
 	color: var(--ink);
 }
 
-html.dark .quick-chip:hover,
+html.dark:not([data-theme]) .quick-chip:hover,
 [data-theme="dark"] .quick-chip:hover,
 [data-theme="night"] .quick-chip:hover,
 [data-theme="oled"] .quick-chip:hover,
@@ -222,7 +222,7 @@ html.dark .quick-chip:hover,
 	color: var(--ink);
 }
 
-html.dark .quick-chip.active,
+html.dark:not([data-theme]) .quick-chip.active,
 [data-theme="dark"] .quick-chip.active,
 [data-theme="night"] .quick-chip.active,
 [data-theme="oled"] .quick-chip.active,

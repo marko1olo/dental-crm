@@ -146,7 +146,7 @@
 
 .mobile-filter-chip.active .mobile-filter-chip-count {
 	background: var(--teal-soft, rgba(13, 148, 136, 0.16));
-	color: var(--primary-text, var(--primary-text, #0f766e));
+	color: var(--primary-text, var(--primary-text));
 }
 
 .mobile-filter-chip-matrix {
@@ -359,7 +359,7 @@
 	border-radius: 12px;
 	background: var(--teal-soft);
 	border: 1px solid var(--teal-ring);
-	color: var(--teal);
+	color: var(--teal-text);
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
@@ -443,7 +443,8 @@
 [data-theme="dark"] .mobile-patients-header-bar,
 [data-theme="night"] .mobile-patients-header-bar,
 [data-theme="contrast"] .mobile-patients-header-bar,
-[data-theme="cyber_xray"] .mobile-patients-header-bar {
+[data-theme="cyber_xray"] .mobile-patients-header-bar,
+[data-theme="oled"] .mobile-patients-header-bar {
 	background: var(--paper, #0f172a);
 	border-color: var(--line, rgba(255, 255, 255, 0.12));
 }
@@ -451,7 +452,8 @@
 [data-theme="dark"] .mobile-grouped-inset-card,
 [data-theme="night"] .mobile-grouped-inset-card,
 [data-theme="contrast"] .mobile-grouped-inset-card,
-[data-theme="cyber_xray"] .mobile-grouped-inset-card {
+[data-theme="cyber_xray"] .mobile-grouped-inset-card,
+[data-theme="oled"] .mobile-grouped-inset-card {
 	background: var(--paper, #0f172a);
 	border-color: var(--line, rgba(255, 255, 255, 0.15));
 }
@@ -459,28 +461,32 @@
 [data-theme="dark"] .mobile-patient-item,
 [data-theme="night"] .mobile-patient-item,
 [data-theme="contrast"] .mobile-patient-item,
-[data-theme="cyber_xray"] .mobile-patient-item {
+[data-theme="cyber_xray"] .mobile-patient-item,
+[data-theme="oled"] .mobile-patient-item {
 	background: var(--paper, #0f172a);
 }
 
 [data-theme="dark"] .mobile-patient-item:active,
 [data-theme="night"] .mobile-patient-item:active,
 [data-theme="contrast"] .mobile-patient-item:active,
-[data-theme="cyber_xray"] .mobile-patient-item:active {
-	background: var(--paper-soft, #1e293b);
+[data-theme="cyber_xray"] .mobile-patient-item:active,
+[data-theme="oled"] .mobile-patient-item:active {
+	background: var(--paper-soft);
 }
 
 [data-theme="dark"] .mobile-patient-item:not(:last-child)::after,
 [data-theme="night"] .mobile-patient-item:not(:last-child)::after,
 [data-theme="contrast"] .mobile-patient-item:not(:last-child)::after,
-[data-theme="cyber_xray"] .mobile-patient-item:not(:last-child)::after {
+[data-theme="cyber_xray"] .mobile-patient-item:not(:last-child)::after,
+[data-theme="oled"] .mobile-patient-item:not(:last-child)::after {
 	background: var(--line-subtle, rgba(255, 255, 255, 0.08));
 }
 
 [data-theme="dark"] .mobile-patient-allergy-chip,
 [data-theme="night"] .mobile-patient-allergy-chip,
 [data-theme="contrast"] .mobile-patient-allergy-chip,
-[data-theme="cyber_xray"] .mobile-patient-allergy-chip {
+[data-theme="cyber_xray"] .mobile-patient-allergy-chip,
+[data-theme="oled"] .mobile-patient-allergy-chip {
 	background: rgba(244, 63, 94, 0.2);
 	color: #fda4af;
 	border-color: rgba(244, 63, 94, 0.4);
@@ -489,7 +495,8 @@
 [data-theme="dark"] .mobile-patient-debt-chip,
 [data-theme="night"] .mobile-patient-debt-chip,
 [data-theme="contrast"] .mobile-patient-debt-chip,
-[data-theme="cyber_xray"] .mobile-patient-debt-chip {
+[data-theme="cyber_xray"] .mobile-patient-debt-chip,
+[data-theme="oled"] .mobile-patient-debt-chip {
 	background: rgba(245, 158, 11, 0.2);
 	color: #fde68a;
 	border-color: rgba(245, 158, 11, 0.4);
@@ -498,16 +505,18 @@
 [data-theme="dark"] .mobile-patient-call-btn,
 [data-theme="night"] .mobile-patient-call-btn,
 [data-theme="contrast"] .mobile-patient-call-btn,
-[data-theme="cyber_xray"] .mobile-patient-call-btn {
+[data-theme="cyber_xray"] .mobile-patient-call-btn,
+[data-theme="oled"] .mobile-patient-call-btn {
 	background: rgba(20, 184, 166, 0.15);
-	color: #2dd4bf;
+	color: var(--teal-text);
 	border-color: rgba(20, 184, 166, 0.35);
 }
 
 [data-theme="dark"] .mobile-patient-chat-btn,
 [data-theme="night"] .mobile-patient-chat-btn,
 [data-theme="contrast"] .mobile-patient-chat-btn,
-[data-theme="cyber_xray"] .mobile-patient-chat-btn {
+[data-theme="cyber_xray"] .mobile-patient-chat-btn,
+[data-theme="oled"] .mobile-patient-chat-btn {
 	background: rgba(34, 197, 94, 0.16);
 	color: #4ade80;
 	border-color: rgba(34, 197, 94, 0.35);

@@ -5,7 +5,7 @@
 	justify-content: space-between;
 	padding: 14px 18px;
 	border-radius: 12px;
-	border: 1px solid var(--teal, #0d9488);
+	border: 1px solid var(--teal);
 	background: var(--teal-soft, rgba(13, 148, 136, 0.08));
 	gap: 16px;
 	margin-bottom: 16px;
@@ -20,7 +20,7 @@
 }
 
 .hero-sparkle-icon {
-	color: var(--teal);
+	color: var(--teal-text);
 }
 
 .hero-title-row strong {
@@ -40,8 +40,8 @@
 	height: 36px;
 	padding: 0 16px;
 	border-radius: 8px;
-	background: var(--teal, #0d9488);
-	color: var(--on-teal, #ffffff);
+	background: var(--primary);
+	color: var(--primary-fg, #ffffff);
 	border: 1px solid var(--teal-dark, #0f766e);
 	font-size: 13px;
 	font-weight: 600;
@@ -55,13 +55,13 @@
 }
 
 .hero-seed-action-btn:hover {
-	background: var(--teal-dark, #0f766e);
+	background: var(--primary-hover);
 }
 
 .hero-seed-action-btn.seeded {
 	background: var(--paper-strong);
 	border-color: var(--teal);
-	color: var(--teal);
+	color: var(--teal-text);
 }
 
 .pricelist-toolbar-summary {

@@ -68,6 +68,6 @@
 .mobile-inventory-quick-chip:active {
 	background: var(--teal-surface);
 	border-color: var(--teal);
-	color: var(--teal);
+	color: var(--teal-text);
 	transform: scale(0.95);
 }

@@ -287,7 +287,8 @@
 }
 
 [data-theme="dark"] .patient-admin-panel,
-[data-theme="night"] .patient-admin-panel {
+[data-theme="night"] .patient-admin-panel,
+[data-theme="oled"] .patient-admin-panel {
 	background: var(--glass-panel);
 	border-color: var(--glass-border);
 }
@@ -516,7 +517,9 @@
 [data-theme="dark"] .status-in_treatment.status-pill,
 [data-theme="dark"] .status-arrived.status-pill,
 .dark .status-in_treatment.status-pill,
-.dark .status-arrived.status-pill {
+.dark .status-arrived.status-pill,
+:root[data-theme="oled"] .status-in_treatment.status-pill,
+:root[data-theme="oled"] .status-arrived.status-pill {
 	background: var(--teal-soft);
 	color: var(--teal-text);
 	border: 1px solid var(--teal-ring);

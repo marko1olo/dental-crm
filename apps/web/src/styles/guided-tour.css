@@ -26,7 +26,12 @@ html.light {
 }
 
 :root[data-theme="dark"],
-html.dark:not([data-theme]) {
+html.dark:not([data-theme]),
+:root[data-theme="night"],
+:root[data-theme="oled"],
+:root[data-theme="ocean"],
+:root[data-theme="emerald"],
+:root[data-theme="cyber_xray"] {
 	--tour-halo-color: #38bdf8;
 	--tour-halo-color-bright: #7dd3fc;
 	--tour-halo-rgb: 56, 189, 248;
@@ -92,8 +97,8 @@ html.dark:not([data-theme]) {
 }
 
 :root[data-theme="calm_teal"] {
-	--tour-halo-color: #0d9488;
-	--tour-halo-color-bright: #2dd4bf;
+	--tour-halo-color: var(--palette-teal-600);
+	--tour-halo-color-bright: var(--palette-teal-400);
 	--tour-halo-rgb: 13, 148, 136;
 	--tour-halo-glow: rgba(13, 148, 136, 0.60);
 	--tour-spotlight-backdrop: rgba(12, 26, 24, 0.72);
@@ -215,7 +220,7 @@ html.dark:not([data-theme]) {
 	fill: var(--tour-spotlight-backdrop);
 }
 
-:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .tour-spotlight-backdrop {
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark:not([data-theme]), .dark) .tour-spotlight-backdrop {
 	fill: var(--tour-spotlight-backdrop);
 }
 
@@ -370,7 +375,7 @@ html.dark:not([data-theme]) {
 		left 0.32s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .tour-coach-tooltip {
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark:not([data-theme]), .dark) .tour-coach-tooltip {
 	background-color: var(--paper);
 	border-color: var(--line);
 	box-shadow:
@@ -417,17 +422,17 @@ html.dark:not([data-theme]) {
 	border-top: 1px solid var(--line, #e2e8f0);
 }
 
-:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .tour-tooltip-arrow {
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark:not([data-theme]), .dark) .tour-tooltip-arrow {
 	border-color: var(--line);
 }
 
-:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .tour-tooltip-arrow-top,
-:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .tour-tooltip-arrow-bottom {
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark:not([data-theme]), .dark) .tour-tooltip-arrow-top,
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark:not([data-theme]), .dark) .tour-tooltip-arrow-bottom {
 	background: var(--paper-soft);
 }
 
-:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .tour-tooltip-arrow-left,
-:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .tour-tooltip-arrow-right {
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark:not([data-theme]), .dark) .tour-tooltip-arrow-left,
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark:not([data-theme]), .dark) .tour-tooltip-arrow-right {
 	background: var(--paper);
 }
 
@@ -436,7 +441,7 @@ html.dark:not([data-theme]) {
 	color: var(--ink);
 }
 
-:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .tour-coach-tooltip h3 {
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark:not([data-theme]), .dark) .tour-coach-tooltip h3 {
 	color: var(--ink);
 }
 
@@ -444,7 +449,7 @@ html.dark:not([data-theme]) {
 	color: var(--ink-2);
 }
 
-:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .tour-coach-tooltip p {
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark:not([data-theme]), .dark) .tour-coach-tooltip p {
 	color: var(--ink-2);
 }
 

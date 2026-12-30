@@ -43,7 +43,7 @@
 }
 
 .auth-input:focus {
-	border-color: var(--teal, #0d9488);
+	border-color: var(--teal);
 	box-shadow: 0 0 0 2px var(--teal-surface, rgba(13, 148, 136, 0.25));
 }
 

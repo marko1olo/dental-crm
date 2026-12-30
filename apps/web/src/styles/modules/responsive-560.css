@@ -398,7 +398,7 @@
 	}
 
 	.imaging-viewer-meta {
-		background: var(--paper-soft, #1e293b);
+		background: var(--paper-soft);
 		color: var(--ink, #f8fafc);
 		padding: 12px;
 		position: static;

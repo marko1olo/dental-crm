@@ -386,7 +386,7 @@
 .legal-readiness-badge strong {
 	font-size: 1.4rem;
 	font-weight: 700;
-	color: var(--teal-600, #0d9488);
+	color: var(--teal-text);
 }
 .legal-readiness-badge span {
 	font-size: 0.72rem;

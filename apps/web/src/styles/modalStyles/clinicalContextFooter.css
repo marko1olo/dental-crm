@@ -30,7 +30,7 @@
 	border-radius: 6px;
 	border: 1px solid var(--line, #cbd5e1);
 	background: var(--paper, #fff);
-	color: var(--ink, #1e293b);
+	color: var(--ink);
 	font-size: 0.7125rem;
 	font-weight: 600;
 	cursor: pointer;

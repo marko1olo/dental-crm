@@ -26,7 +26,7 @@
 .patient-docs-collapsible summary:hover,
 .patient-secondary-accordion summary:hover {
 	background: var(--paper-strong);
-	color: var(--teal);
+	color: var(--teal-text);
 }
 
 .patient-docs-collapsible .settings-advanced-form,

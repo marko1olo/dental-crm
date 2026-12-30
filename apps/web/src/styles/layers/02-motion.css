@@ -79,7 +79,7 @@
 			height var(--motion-fast, 150ms) var(--ease-snappy, cubic-bezier(0.2, 0.8, 0.2, 1));
 	}
 
-	:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .dente-segmented-pill {
+	:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark:not([data-theme]), .dark) .dente-segmented-pill {
 		background: color-mix(in srgb, var(--ink) 14%, var(--paper-strong, var(--paper)));
 		border-color: var(--line-strong);
 		box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.14);

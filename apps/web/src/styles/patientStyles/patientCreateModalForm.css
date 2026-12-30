@@ -25,7 +25,7 @@
 .create-patient-smart-parse-btn {
 	font-size: 0.75rem;
 	font-weight: 600;
-	color: var(--teal);
+	color: var(--teal-text);
 	background: var(--teal-surface);
 	border: 1px solid var(--teal-ring);
 	border-radius: 6px;
@@ -35,8 +35,8 @@
 }
 
 .create-patient-smart-parse-btn:hover {
-	background: var(--teal);
-	color: var(--on-teal, var(--paper));
+	background: var(--primary);
+	color: var(--primary-fg, #ffffff);
 }
 
 .create-patient-input {

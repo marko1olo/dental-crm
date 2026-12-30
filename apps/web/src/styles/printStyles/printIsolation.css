@@ -4,18 +4,18 @@
  * Mandate 8b SSOT <= 120 lines
  */
 
-:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) :is(.pro-a4-physical-sheet, .pro-a4-page-sheet),
-:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) :is(.pro-a4-physical-sheet, .pro-a4-page-sheet) * {
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark:not([data-theme]), .dark) :is(.pro-a4-physical-sheet, .pro-a4-page-sheet),
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark:not([data-theme]), .dark) :is(.pro-a4-physical-sheet, .pro-a4-page-sheet) * {
 	color-scheme: light !important;
 }
 
-:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) :is(.pro-a4-physical-sheet, .pro-a4-page-sheet) {
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark:not([data-theme]), .dark) :is(.pro-a4-physical-sheet, .pro-a4-page-sheet) {
 	background: #ffffff !important;
 	background-color: #ffffff !important;
 	color: #111827 !important;
 }
 
-:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) :is(.pro-a4-physical-sheet, .pro-a4-page-sheet) :is(
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark:not([data-theme]), .dark) :is(.pro-a4-physical-sheet, .pro-a4-page-sheet) :is(
 	h1, h2, h3, h4, h5, h6,
 	p, span, div, td, th, strong, em, b, u, i, small,
 	.a4-doc-title, .a4-doc-subtitle, .a4-section-heading,

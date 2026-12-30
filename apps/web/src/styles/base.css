@@ -89,7 +89,7 @@ button:disabled:not([role="switch"]) {
 [data-theme="emerald"] :where(button:not([class])),
 [data-theme="cyber_xray"] :where(button:not([class])),
 .dark :where(button:not([class])) {
-	background: var(--paper-strong, #1e293b);
+	background: var(--paper-strong);
 	border-color: var(--line);
 	color: var(--ink);
 	box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
@@ -104,7 +104,7 @@ button:disabled:not([role="switch"]) {
 	background: var(--paper-strong);
 	border: 0;
 	border-radius: 8px;
-	color: var(--primary-text, #0f766e);
+	color: var(--primary-text);
 	font-weight: 900;
 	padding: 0;
 	position: absolute;

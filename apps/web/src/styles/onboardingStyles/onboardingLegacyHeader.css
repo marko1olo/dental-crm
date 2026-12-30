@@ -38,7 +38,7 @@
 }
 
 .onboarding-shell .onboarding-head .eyebrow {
-	color: var(--teal);
+	color: var(--teal-text);
 	font-size: 11px;
 	font-weight: 700;
 	letter-spacing: 0.06em;
@@ -82,7 +82,7 @@
 }
 
 .onboarding-shell .onboarding-score strong {
-	color: var(--teal);
+	color: var(--teal-text);
 	font-size: 24px;
 	font-weight: 800;
 	line-height: 1.1;

@@ -19,7 +19,7 @@ input:focus,
 select:focus,
 textarea:focus {
 	outline: none;
-	border-color: var(--primary, #0d9488);
+	border-color: var(--primary);
 	box-shadow: 0 0 0 3px var(--focus-ring);
 }
 

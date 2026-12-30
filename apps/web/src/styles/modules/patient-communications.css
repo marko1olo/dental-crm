@@ -117,7 +117,7 @@
 
 .communication-task svg,
 .template-list svg {
-	color: var(--teal);
+	color: var(--teal-text);
 	height: 20px;
 	width: 20px;
 }
@@ -242,12 +242,20 @@
 	margin: 0;
 }
 
-html.dark .communication-side section h3,
-html.dark .communication-side .panel-heading h3,
+html.dark:not([data-theme]) .communication-side section h3,
+html.dark:not([data-theme]) .communication-side .panel-heading h3,
 [data-theme="dark"] .communication-side section h3,
 [data-theme="dark"] .communication-side .panel-heading h3,
 [data-theme="night"] .communication-side section h3,
-[data-theme="night"] .communication-side .panel-heading h3 {
+[data-theme="night"] .communication-side .panel-heading h3,
+[data-theme="oled"] .communication-side section h3,
+[data-theme="ocean"] .communication-side section h3,
+[data-theme="emerald"] .communication-side section h3,
+[data-theme="cyber_xray"] .communication-side section h3,
+[data-theme="oled"] .communication-side .panel-heading h3,
+[data-theme="ocean"] .communication-side .panel-heading h3,
+[data-theme="emerald"] .communication-side .panel-heading h3,
+[data-theme="cyber_xray"] .communication-side .panel-heading h3 {
 	color: #f8fafc;
 }
 

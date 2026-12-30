@@ -17,7 +17,7 @@
 
 .inventory-stock-badge.normal {
 	background: var(--teal-surface);
-	color: var(--teal);
+	color: var(--teal-text);
 	border: 1px solid var(--teal-soft);
 }
 

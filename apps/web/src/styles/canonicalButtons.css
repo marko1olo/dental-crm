@@ -161,8 +161,8 @@
 .dente-btn-pill[aria-pressed="true"],
 .dente-btn-pill[data-active="true"] {
 	background: var(--teal-surface, rgba(13, 148, 136, 0.12));
-	border-color: var(--teal, #0d9488);
-	color: var(--primary-text, #0f766e);
+	border-color: var(--teal);
+	color: var(--primary-text);
 	font-weight: 600;
 }
 
@@ -312,7 +312,7 @@ html:not(.dente-tour-active) body:not(.odontogram-view) button[class*="bg-cyan-6
 [data-theme="ocean"] .dente-btn-secondary,
 [data-theme="emerald"] .dente-btn-secondary,
 [data-theme="cyber_xray"] .dente-btn-secondary,
-html.dark .dente-btn-secondary,
+html.dark:not([data-theme]) .dente-btn-secondary,
 .dark .dente-btn-secondary,
 [data-theme="dark"] button.secondary-button,
 [data-theme="night"] button.secondary-button,
@@ -320,7 +320,7 @@ html.dark .dente-btn-secondary,
 [data-theme="ocean"] button.secondary-button,
 [data-theme="emerald"] button.secondary-button,
 [data-theme="cyber_xray"] button.secondary-button,
-html.dark button.secondary-button,
+html.dark:not([data-theme]) button.secondary-button,
 .dark button.secondary-button {
 	background: rgba(255, 255, 255, 0.05);
 	border-color: var(--line);
@@ -333,7 +333,7 @@ html.dark button.secondary-button,
 [data-theme="ocean"] .dente-btn-secondary:hover:not(:disabled),
 [data-theme="emerald"] .dente-btn-secondary:hover:not(:disabled),
 [data-theme="cyber_xray"] .dente-btn-secondary:hover:not(:disabled),
-html.dark .dente-btn-secondary:hover:not(:disabled),
+html.dark:not([data-theme]) .dente-btn-secondary:hover:not(:disabled),
 .dark .dente-btn-secondary:hover:not(:disabled),
 [data-theme="dark"] button.secondary-button:hover:not(:disabled),
 [data-theme="night"] button.secondary-button:hover:not(:disabled),
@@ -341,7 +341,7 @@ html.dark .dente-btn-secondary:hover:not(:disabled),
 [data-theme="ocean"] button.secondary-button:hover:not(:disabled),
 [data-theme="emerald"] button.secondary-button:hover:not(:disabled),
 [data-theme="cyber_xray"] button.secondary-button:hover:not(:disabled),
-html.dark button.secondary-button:hover:not(:disabled),
+html.dark:not([data-theme]) button.secondary-button:hover:not(:disabled),
 .dark button.secondary-button:hover:not(:disabled) {
 	background: rgba(255, 255, 255, 0.09);
 	border-color: var(--line-strong, var(--line));
@@ -354,7 +354,7 @@ html.dark button.secondary-button:hover:not(:disabled),
 [data-theme="ocean"] .dente-btn-danger,
 [data-theme="emerald"] .dente-btn-danger,
 [data-theme="cyber_xray"] .dente-btn-danger,
-html.dark .dente-btn-danger,
+html.dark:not([data-theme]) .dente-btn-danger,
 .dark .dente-btn-danger,
 [data-theme="dark"] .danger-button,
 [data-theme="night"] .danger-button,
@@ -362,7 +362,7 @@ html.dark .dente-btn-danger,
 [data-theme="ocean"] .danger-button,
 [data-theme="emerald"] .danger-button,
 [data-theme="cyber_xray"] .danger-button,
-html.dark .danger-button,
+html.dark:not([data-theme]) .danger-button,
 .dark .danger-button {
 	background: rgba(244, 63, 94, 0.12);
 	border-color: rgba(244, 63, 94, 0.3);
@@ -375,7 +375,7 @@ html.dark .danger-button,
 [data-theme="ocean"] .dente-btn-danger:hover:not(:disabled),
 [data-theme="emerald"] .dente-btn-danger:hover:not(:disabled),
 [data-theme="cyber_xray"] .dente-btn-danger:hover:not(:disabled),
-html.dark .dente-btn-danger:hover:not(:disabled),
+html.dark:not([data-theme]) .dente-btn-danger:hover:not(:disabled),
 .dark .dente-btn-danger:hover:not(:disabled),
 [data-theme="dark"] .danger-button:hover:not(:disabled),
 [data-theme="night"] .danger-button:hover:not(:disabled),
@@ -383,7 +383,7 @@ html.dark .dente-btn-danger:hover:not(:disabled),
 [data-theme="ocean"] .danger-button:hover:not(:disabled),
 [data-theme="emerald"] .danger-button:hover:not(:disabled),
 [data-theme="cyber_xray"] .danger-button:hover:not(:disabled),
-html.dark .danger-button:hover:not(:disabled),
+html.dark:not([data-theme]) .danger-button:hover:not(:disabled),
 .dark .danger-button:hover:not(:disabled) {
 	background: rgba(244, 63, 94, 0.22);
 	border-color: rgba(244, 63, 94, 0.45);

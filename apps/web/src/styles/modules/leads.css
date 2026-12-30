@@ -185,7 +185,8 @@
 }
 
 [data-theme="dark"] .leads-viewmode-segmented-btn:hover,
-.dark .leads-viewmode-segmented-btn:hover {
+.dark .leads-viewmode-segmented-btn:hover,
+[data-theme="oled"] .leads-viewmode-segmented-btn:hover {
 	background: rgba(255, 255, 255, 0.06);
 }
 
@@ -201,7 +202,9 @@
 [data-theme="dark"] .leads-viewmode-segmented-btn.is-active,
 [data-theme="dark"] .leads-viewmode-segmented-btn.active,
 .dark .leads-viewmode-segmented-btn.is-active,
-.dark .leads-viewmode-segmented-btn.active {
+.dark .leads-viewmode-segmented-btn.active,
+[data-theme="oled"] .leads-viewmode-segmented-btn.is-active,
+[data-theme="oled"] .leads-viewmode-segmented-btn.active {
 	background: var(--paper-card, var(--paper-strong));
 	border-color: var(--line);
 	color: var(--ink);
@@ -219,6 +222,6 @@
 }
 
 /* Dark mode overrides */
-:is([data-theme="dark"], [data-theme="night"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark) .leads-board-container {
+:is([data-theme="dark"], [data-theme="night"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], [data-theme="oled"], html.dark:not([data-theme])) .leads-board-container {
 	box-shadow: 0 8px 32px rgba(0, 0, 0, 0.35);
 }

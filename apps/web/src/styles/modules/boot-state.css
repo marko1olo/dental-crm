@@ -17,7 +17,7 @@
 
 .boot-state svg,
 .boot-state .boot-logo {
-	color: var(--teal);
+	color: var(--teal-text);
 	height: 44px;
 	justify-self: center;
 	width: 44px;
@@ -129,10 +129,10 @@
 }
 
 .boot-state-error button {
-	background: var(--teal);
+	background: var(--primary);
 	border: 0;
 	border-radius: 8px;
-	color: #ffffff;
+	color: var(--primary-fg, #ffffff);
 	font-weight: 800;
 	padding: 11px 16px;
 }

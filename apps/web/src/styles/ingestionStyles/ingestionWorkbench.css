@@ -12,7 +12,7 @@
 }
 
 .import-copy svg {
-	color: var(--teal);
+	color: var(--teal-text);
 	height: 28px;
 	margin-top: 2px;
 	width: 28px;

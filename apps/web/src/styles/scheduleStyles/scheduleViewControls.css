@@ -126,7 +126,8 @@ body:has([data-testid="schedule-mobile-agenda-view"]) #topbar-booking-action-btn
 
 [data-theme="dark"] .schedule-view-mode-btn.active,
 [data-theme="night"] .schedule-view-mode-btn.active,
-.dark .schedule-view-mode-btn.active {
+.dark .schedule-view-mode-btn.active,
+[data-theme="oled"] .schedule-view-mode-btn.active {
 	background: var(--paper-strong, var(--paper)) !important;
 	color: var(--ink) !important;
 	border: 1px solid var(--line) !important;

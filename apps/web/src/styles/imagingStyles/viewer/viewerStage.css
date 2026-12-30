@@ -5,7 +5,7 @@
    ========================================================================== */
 .imaging-viewer {
 	background: var(--paper-soft, #0b0f19);
-	border: 1px solid var(--line, #1e293b);
+	border: 1px solid var(--line);
 	border-radius: 12px;
 	color: var(--ink);
 	display: flex;
@@ -37,7 +37,7 @@
 .imaging-cbct-hint {
 	align-content: center;
 	background: rgba(15, 23, 42, 0.7);
-	border: 1px dashed var(--line-strong, #334155);
+	border: 1px dashed var(--line-strong);
 	border-radius: 12px;
 	display: grid;
 	flex: 1;

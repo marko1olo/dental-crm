@@ -3,20 +3,20 @@
 	margin-top: 20px;
 	text-align: center;
 	font-size: 12px;
-	color: var(--muted, #6b7280);
+	color: var(--muted);
 	line-height: 1.5;
 }
 
 .auth-footer-hints--border {
 	padding-top: 16px;
-	border-top: 1px solid var(--line, rgba(255, 255, 255, 0.08));
+	border-top: 1px solid var(--line);
 	margin-top: 24px;
 }
 
 .auth-footer-hints code {
-	background: var(--paper-soft, rgba(0, 0, 0, 0.3));
-	color: var(--ink-2, #9ca3af);
-	border: 1px solid var(--line, rgba(255, 255, 255, 0.08));
+	background: var(--paper-soft);
+	color: var(--ink-2);
+	border: 1px solid var(--line);
 	padding: 2px 6px;
 	border-radius: 4px;
 	font-family: monospace;
@@ -27,7 +27,7 @@
 .auth-link-btn {
 	background: none;
 	border: none;
-	color: var(--teal-text);
+	color: var(--primary-text);
 	font-size: inherit;
 	font-family: inherit;
 	font-weight: 500;
@@ -38,19 +38,19 @@
 }
 
 .auth-link-btn:hover {
-	color: var(--teal-light, #14b8a6);
+	color: var(--teal-text);
 	text-decoration: none;
 }
 
 .auth-link-btn--muted {
-	color: #6b7280;
+	color: var(--muted);
 	display: inline-flex;
 	align-items: center;
 	gap: 4px;
 	font-size: 11px;
 	text-decoration: none;
 }
-.auth-link-btn--muted:hover { color: #9ca3af; }
+.auth-link-btn--muted:hover { color: var(--ink); }
 
 @media (max-width: 768px) {
 	.auth-link-btn,
@@ -75,30 +75,30 @@
 	height: 3px;
 	border-radius: 2px;
 	flex: 1;
-	background: rgba(255, 255, 255, 0.08);
+	background: var(--line);
 	transition: background 0.3s ease;
 }
 
-.auth-password-strength-bar.weak { background: #ef4444; }
-.auth-password-strength-bar.medium { background: #f59e0b; }
-.auth-password-strength-bar.strong { background: #10b981; }
+.auth-password-strength-bar.weak { background: var(--bad-fg); }
+.auth-password-strength-bar.medium { background: var(--warn-fg); }
+.auth-password-strength-bar.strong { background: var(--ok-fg); }
 
 .auth-password-strength-label {
 	font-size: 10px;
-	color: #9ca3af;
+	color: var(--muted);
 	min-width: 50px;
 	text-align: right;
 }
 
 /* Validation error state for inputs */
 .auth-input.error {
-	border-color: #f87171;
-	box-shadow: 0 0 0 1px rgba(248, 113, 113, 0.2);
+	border-color: var(--bad-fg);
+	box-shadow: 0 0 0 1px var(--bad-bg);
 }
 
 .auth-field-error {
 	font-size: 10px;
-	color: #f87171;
+	color: var(--bad-fg);
 	margin-top: 4px;
 	display: flex;
 	align-items: center;

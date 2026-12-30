@@ -76,7 +76,7 @@
 	font-weight: 700;
 	font-family: monospace;
 	background: var(--teal-surface);
-	color: var(--teal);
+	color: var(--teal-text);
 	border: 1px solid var(--teal-ring);
 }
 
@@ -95,37 +95,55 @@
 }
 
 /* Dark and High Contrast Theme Invariants */
-[data-theme="dark"] .patient-row, [data-theme="night"] .patient-row,
-[data-theme="contrast"] .patient-row, [data-theme="cyber_xray"] .patient-row {
+[data-theme="dark"] .patient-row,
+[data-theme="night"] .patient-row,
+[data-theme="contrast"] .patient-row,
+[data-theme="cyber_xray"] .patient-row,
+[data-theme="oled"] .patient-row {
 	background: var(--paper);
 	color: var(--ink);
 	border-color: var(--line);
 }
 
-[data-theme="dark"] .patient-row:hover, [data-theme="night"] .patient-row:hover,
-[data-theme="contrast"] .patient-row:hover, [data-theme="cyber_xray"] .patient-row:hover {
+[data-theme="dark"] .patient-row:hover,
+[data-theme="night"] .patient-row:hover,
+[data-theme="contrast"] .patient-row:hover,
+[data-theme="cyber_xray"] .patient-row:hover,
+[data-theme="oled"] .patient-row:hover {
 	background: var(--paper-soft);
 	border-color: var(--teal);
 }
 
-[data-theme="dark"] .patient-row.selected, [data-theme="night"] .patient-row.selected,
-[data-theme="contrast"] .patient-row.selected, [data-theme="cyber_xray"] .patient-row.selected {
+[data-theme="dark"] .patient-row.selected,
+[data-theme="night"] .patient-row.selected,
+[data-theme="contrast"] .patient-row.selected,
+[data-theme="cyber_xray"] .patient-row.selected,
+[data-theme="oled"] .patient-row.selected {
 	background: var(--teal-surface);
 	border-color: var(--teal);
 	box-shadow: 0 0 0 1px var(--teal);
 }
 
-[data-theme="dark"] .patient-row-meta .patient-row-chip, [data-theme="night"] .patient-row-meta .patient-row-chip,
-[data-theme="contrast"] .patient-row-meta .patient-row-chip, [data-theme="cyber_xray"] .patient-row-meta .patient-row-chip {
+[data-theme="dark"] .patient-row-meta .patient-row-chip,
+[data-theme="night"] .patient-row-meta .patient-row-chip,
+[data-theme="contrast"] .patient-row-meta .patient-row-chip,
+[data-theme="cyber_xray"] .patient-row-meta .patient-row-chip,
+[data-theme="oled"] .patient-row-meta .patient-row-chip {
 	background: var(--teal-surface);
-	color: var(--teal);
+	color: var(--teal-text);
 	border: 1px solid var(--teal-ring);
 }
 
-[data-theme="dark"] .patient-row-meta .patient-row-chip--debt, [data-theme="night"] .patient-row-meta .patient-row-chip--debt,
-[data-theme="contrast"] .patient-row-meta .patient-row-chip--debt, [data-theme="cyber_xray"] .patient-row-meta .patient-row-chip--debt,
-[data-theme="dark"] .patient-row-meta [data-testid^="patient-row-debt-"], [data-theme="night"] .patient-row-meta [data-testid^="patient-row-debt-"],
-[data-theme="contrast"] .patient-row-meta [data-testid^="patient-row-debt-"], [data-theme="cyber_xray"] .patient-row-meta [data-testid^="patient-row-debt-"] {
+[data-theme="dark"] .patient-row-meta .patient-row-chip--debt,
+[data-theme="night"] .patient-row-meta .patient-row-chip--debt,
+[data-theme="contrast"] .patient-row-meta .patient-row-chip--debt,
+[data-theme="cyber_xray"] .patient-row-meta .patient-row-chip--debt,
+[data-theme="dark"] .patient-row-meta [data-testid^="patient-row-debt-"],
+[data-theme="night"] .patient-row-meta [data-testid^="patient-row-debt-"],
+[data-theme="contrast"] .patient-row-meta [data-testid^="patient-row-debt-"],
+[data-theme="cyber_xray"] .patient-row-meta [data-testid^="patient-row-debt-"],
+[data-theme="oled"] .patient-row-meta .patient-row-chip--debt,
+[data-theme="oled"] .patient-row-meta [data-testid^="patient-row-debt-"] {
 	background: var(--bad-bg);
 	color: var(--bad-fg);
 	border: 1px solid color-mix(in srgb, var(--bad-fg) 40%, transparent);

@@ -1,66 +1,66 @@
 @layer components {
-	:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) ._ccm-footer {
+	:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark:not([data-theme]), .dark) ._ccm-footer {
 		background: var(--paper-soft);
 		border-top-color: var(--line);
 	}
 
-	:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) ._ccm-footer-done-btn {
+	:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark:not([data-theme]), .dark) ._ccm-footer-done-btn {
 		background: var(--paper);
 		border-color: var(--line-strong);
 		color: var(--ink);
 	}
 
-	:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) ._ccm-footer-done-btn:hover {
+	:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark:not([data-theme]), .dark) ._ccm-footer-done-btn:hover {
 		background: var(--paper-soft);
 	}
 
-	:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) ._ccm-protocol-card {
+	:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark:not([data-theme]), .dark) ._ccm-protocol-card {
 		background: var(--paper);
 		border-color: var(--line);
 	}
 
-	:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) ._ccm-protocol-title {
+	:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark:not([data-theme]), .dark) ._ccm-protocol-title {
 		color: var(--ink);
 	}
 
-	:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) ._ccm-protocol-total-badge {
+	:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark:not([data-theme]), .dark) ._ccm-protocol-total-badge {
 		color: var(--primary-text);
 	}
 
-	:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) ._ccm-protocol-selector {
+	:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark:not([data-theme]), .dark) ._ccm-protocol-selector {
 		background: var(--paper-soft);
 		border-color: var(--line);
 	}
 
-	:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) ._ccm-protocol-seg-btn {
+	:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark:not([data-theme]), .dark) ._ccm-protocol-seg-btn {
 		color: var(--ink-muted);
 	}
 
-	:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) ._ccm-protocol-seg-btn:hover {
+	:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark:not([data-theme]), .dark) ._ccm-protocol-seg-btn:hover {
 		color: var(--ink);
 		background: var(--elev);
 	}
 
-	:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) ._ccm-protocol-svc-item {
+	:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark:not([data-theme]), .dark) ._ccm-protocol-svc-item {
 		background: var(--paper-soft);
 		border-color: var(--line);
 	}
 
-	:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) ._ccm-protocol-code-badge {
+	:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark:not([data-theme]), .dark) ._ccm-protocol-code-badge {
 		background: var(--teal-soft);
 		color: var(--primary-text);
 	}
 
-	:is([data-theme="dark"], [data-theme="night"], .dark) .clinical-rules-toggle {
+	:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], .dark) .clinical-rules-toggle {
 		border-color: var(--line);
 	}
 
-	:is([data-theme="dark"], [data-theme="night"], .dark) .clinical-rules-toggle > summary {
+	:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], .dark) .clinical-rules-toggle > summary {
 		background: var(--paper-soft);
 		color: var(--ink);
 	}
 
-	:is([data-theme="dark"], [data-theme="night"], .dark) .clinical-rules-toggle > summary:hover {
+	:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], .dark) .clinical-rules-toggle > summary:hover {
 		background: var(--elev);
 	}
 }

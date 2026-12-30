@@ -18,7 +18,8 @@
 
 [data-theme="dark"] .hero-call-guidance,
 [data-theme="night"] .hero-call-guidance,
-.dark .hero-call-guidance {
+.dark .hero-call-guidance,
+[data-theme="oled"] .hero-call-guidance {
 	background: rgba(69, 26, 3, 0.4);
 	border-color: rgba(146, 64, 14, 0.5);
 	color: #fde68a;

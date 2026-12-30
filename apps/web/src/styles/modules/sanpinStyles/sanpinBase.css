@@ -16,7 +16,8 @@
 }
 
 [data-theme="dark"] .sanpin-container,
-.dark .sanpin-container {
+.dark .sanpin-container,
+[data-theme="oled"] .sanpin-container {
 	background: var(--paper-strong, #0f172a);
 	color: var(--ink, #f8fafc);
 }
@@ -51,7 +52,8 @@
 }
 
 [data-theme="dark"] .sanpin-title-block h1,
-.dark .sanpin-title-block h1 {
+.dark .sanpin-title-block h1,
+[data-theme="oled"] .sanpin-title-block h1 {
 	color: #f8fafc;
 }
 

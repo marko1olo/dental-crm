@@ -51,7 +51,7 @@
 html.light .nav-item.active,
 [data-theme="light"] .nav-item.active {
 	background: var(--primary-soft, var(--teal-soft, rgba(13, 148, 136, 0.12)));
-	border: 1px solid var(--primary, #0d9488);
+	border: 1px solid var(--primary);
 	color: var(--ink, #0f172a);
 	text-shadow: none;
 }
@@ -69,7 +69,7 @@ html.light .nav-item.active svg,
 :root[data-theme="light"] .nav-item.active .nav-copy small,
 html.light .nav-item.active .nav-copy small,
 [data-theme="light"] .nav-item.active .nav-copy small {
-	color: var(--primary-text, #0f766e);
+	color: var(--primary-text);
 	font-weight: 700;
 	opacity: 1;
 }

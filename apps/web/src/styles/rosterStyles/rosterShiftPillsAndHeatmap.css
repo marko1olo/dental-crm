@@ -48,7 +48,7 @@
 	align-items: center;
 	gap: 0.25rem;
 	margin-top: 0.125rem;
-	color: var(--primary-text, var(--teal));
+	color: var(--primary-text);
 	font-weight: 600;
 }
 

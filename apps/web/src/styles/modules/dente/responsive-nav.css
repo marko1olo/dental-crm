@@ -107,8 +107,9 @@
 		box-sizing: border-box;
 	}
 	[data-theme="dark"] .workspace-role-switcher > summary,
-	[data-theme="night"] .workspace-role-switcher > summary {
-		color: var(--teal);
+[data-theme="night"] .workspace-role-switcher > summary,
+[data-theme="oled"] .workspace-role-switcher > summary {
+		color: var(--teal-text);
 	}
 	/* Recent patients dropdown and perspective switcher on mobile — hide entirely from topbar */
 	.recent-patients-header-dropdown,
@@ -209,8 +210,9 @@
 		font-weight: 700;
 	}
 	[data-theme="dark"] .dnt-bottom-nav a.active,
-	[data-theme="night"] .dnt-bottom-nav a.active {
-		color: var(--teal-text, var(--teal-2, #2dd4bf));
+[data-theme="night"] .dnt-bottom-nav a.active,
+[data-theme="oled"] .dnt-bottom-nav a.active {
+		color: var(--teal-text);
 	}
 	/* НИЖНИЙ ОТСТУП ЗАДАЁТСЯ РОВНО ОДИН РАЗ — колонке контента (см. §17).
      Здесь он НЕ задаётся второй раз, здесь снимается ЧУЖАЯ компенсация низа,

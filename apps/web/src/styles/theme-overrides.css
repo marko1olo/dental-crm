@@ -72,7 +72,7 @@
 	[data-theme="ocean"],
 	[data-theme="emerald"],
 	[data-theme="cyber_xray"],
-	html.dark
+	html.dark:not([data-theme])
 ) :is(
 	.card,
 	.section-card,
@@ -106,7 +106,7 @@
 	[data-theme="ocean"],
 	[data-theme="emerald"],
 	[data-theme="cyber_xray"],
-	html.dark
+	html.dark:not([data-theme])
 ) :is(
 	.modal-content,
 	.modal-panel,
@@ -133,7 +133,7 @@
 	[data-theme="ocean"],
 	[data-theme="emerald"],
 	[data-theme="cyber_xray"],
-	html.dark
+	html.dark:not([data-theme])
 ) :is(
 	.table-container,
 	.data-table,
@@ -151,7 +151,7 @@
 	[data-theme="ocean"],
 	[data-theme="emerald"],
 	[data-theme="cyber_xray"],
-	html.dark
+	html.dark:not([data-theme])
 ) :is(
 	thead,
 	th
@@ -168,7 +168,7 @@
 	[data-theme="ocean"],
 	[data-theme="emerald"],
 	[data-theme="cyber_xray"],
-	html.dark
+	html.dark:not([data-theme])
 ) :is(
 	tbody,
 	tr,
@@ -185,7 +185,7 @@
 	[data-theme="ocean"],
 	[data-theme="emerald"],
 	[data-theme="cyber_xray"],
-	html.dark
+	html.dark:not([data-theme])
 ) tr:hover td {
 	background-color: var(--teal-surface, rgba(45, 212, 191, 0.1)) !important;
 }
@@ -199,7 +199,7 @@
 	[data-theme="ocean"],
 	[data-theme="emerald"],
 	[data-theme="cyber_xray"],
-	html.dark
+	html.dark:not([data-theme])
 ) :is(
 	.text-muted,
 	.text-secondary,
@@ -234,7 +234,7 @@
 	[data-theme="ocean"],
 	[data-theme="emerald"],
 	[data-theme="cyber_xray"],
-	html.dark
+	html.dark:not([data-theme])
 ) :is(
 	input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not(.romi-inline-input),
 	select,
@@ -252,7 +252,7 @@
 	[data-theme="ocean"],
 	[data-theme="emerald"],
 	[data-theme="cyber_xray"],
-	html.dark
+	html.dark:not([data-theme])
 ) :is(
 	input::placeholder,
 	textarea::placeholder
@@ -271,7 +271,7 @@
 	[data-theme="ocean"],
 	[data-theme="emerald"],
 	[data-theme="cyber_xray"],
-	html.dark,
+	html.dark:not([data-theme]),
 	.dark
 ) :is(.pro-a4-physical-sheet, .pro-a4-page-sheet, [data-testid="pro-a4-physical-sheet"]) {
 	background: #ffffff !important;
@@ -286,7 +286,7 @@
 	[data-theme="ocean"],
 	[data-theme="emerald"],
 	[data-theme="cyber_xray"],
-	html.dark,
+	html.dark:not([data-theme]),
 	.dark
 ) :is(.pro-a4-physical-sheet, .pro-a4-page-sheet, [data-testid="pro-a4-physical-sheet"]) *:not(.doc-watermark):not(.doc-watermark-draft):not(.doc-watermark-signed):not(.dente-print-watermark):not(.dente-print-watermark-text):not(.treatment-doc-watermark) {
 	color: #000000 !important;
@@ -299,7 +299,7 @@
 	[data-theme="ocean"],
 	[data-theme="emerald"],
 	[data-theme="cyber_xray"],
-	html.dark,
+	html.dark:not([data-theme]),
 	.dark
 ) :is(.pro-a4-physical-sheet, .pro-a4-page-sheet, [data-testid="pro-a4-physical-sheet"], .premium-doc-sheet, .print-paper-sheet, [data-paper-sheet]) :is(
 	h1, h2, h3, h4, h5, h6,
@@ -318,7 +318,7 @@
 	[data-theme="ocean"],
 	[data-theme="emerald"],
 	[data-theme="cyber_xray"],
-	html.dark,
+	html.dark:not([data-theme]),
 	.dark
 ) :is(.pro-a4-physical-sheet, .pro-a4-page-sheet, [data-testid="pro-a4-physical-sheet"]) :is(.a4-clinic-requisites, .a4-doc-subtitle, .a4-running-header, .a4-running-footer, .a4-sign-hint) {
 	color: #333333 !important;
@@ -331,7 +331,7 @@
 	[data-theme="ocean"],
 	[data-theme="emerald"],
 	[data-theme="cyber_xray"],
-	html.dark,
+	html.dark:not([data-theme]),
 	.dark
 ) :is(.pro-a4-physical-sheet, .pro-a4-page-sheet, [data-testid="pro-a4-physical-sheet"]) table.a4-table th {
 	background: #f0f0f0 !important;
@@ -347,7 +347,7 @@
 	[data-theme="ocean"],
 	[data-theme="emerald"],
 	[data-theme="cyber_xray"],
-	html.dark,
+	html.dark:not([data-theme]),
 	.dark
 ) :is(.pro-a4-physical-sheet, .pro-a4-page-sheet, [data-testid="pro-a4-physical-sheet"]) table.a4-table td {
 	background: #ffffff !important;

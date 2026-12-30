@@ -409,7 +409,8 @@
 [data-theme="dark"] .smart-create-group,
 [data-theme="night"] .smart-create-group,
 [data-theme="contrast"] .smart-create-group,
-[data-theme="cyber_xray"] .smart-create-group {
+[data-theme="cyber_xray"] .smart-create-group,
+[data-theme="oled"] .smart-create-group {
 	background: var(--paper-soft);
 	border-color: var(--line);
 }
@@ -417,7 +418,8 @@
 [data-theme="dark"] .smart-input-wrapper input,
 [data-theme="night"] .smart-input-wrapper input,
 [data-theme="contrast"] .smart-input-wrapper input,
-[data-theme="cyber_xray"] .smart-input-wrapper input {
+[data-theme="cyber_xray"] .smart-input-wrapper input,
+[data-theme="oled"] .smart-input-wrapper input {
 	background: var(--paper);
 	color: var(--ink);
 	border-color: var(--line);
@@ -426,16 +428,18 @@
 [data-theme="dark"] .quick-create-guidance,
 [data-theme="night"] .quick-create-guidance,
 [data-theme="contrast"] .quick-create-guidance,
-[data-theme="cyber_xray"] .quick-create-guidance {
+[data-theme="cyber_xray"] .quick-create-guidance,
+[data-theme="oled"] .quick-create-guidance {
 	background: var(--teal-surface);
-	color: var(--teal-light, var(--teal));
+	color: var(--teal-light);
 	border-color: var(--teal-ring);
 }
 
 [data-theme="dark"] .create-patient-modal-card,
 [data-theme="night"] .create-patient-modal-card,
 [data-theme="contrast"] .create-patient-modal-card,
-[data-theme="cyber_xray"] .create-patient-modal-card {
+[data-theme="cyber_xray"] .create-patient-modal-card,
+[data-theme="oled"] .create-patient-modal-card {
 	background: var(--paper, #0f172a);
 	border-color: var(--line, rgba(255, 255, 255, 0.12));
 }
@@ -448,21 +452,26 @@
 [data-theme="night"] .create-patient-modal-drag-handle-wrap,
 [data-theme="contrast"] .create-patient-modal-header,
 [data-theme="contrast"] .create-patient-modal-footer,
-[data-theme="contrast"] .create-patient-modal-drag-handle-wrap {
-	background: var(--paper-soft, #1e293b);
+[data-theme="contrast"] .create-patient-modal-drag-handle-wrap,
+[data-theme="oled"] .create-patient-modal-header,
+[data-theme="oled"] .create-patient-modal-footer,
+[data-theme="oled"] .create-patient-modal-drag-handle-wrap {
+	background: var(--paper-soft);
 	border-color: var(--line, rgba(255, 255, 255, 0.1));
 }
 
 [data-theme="dark"] .create-patient-modal-drag-handle,
 [data-theme="night"] .create-patient-modal-drag-handle,
-[data-theme="contrast"] .create-patient-modal-drag-handle {
+[data-theme="contrast"] .create-patient-modal-drag-handle,
+[data-theme="oled"] .create-patient-modal-drag-handle {
 	background: rgba(255, 255, 255, 0.25);
 }
 
 [data-theme="dark"] .create-patient-input,
 [data-theme="night"] .create-patient-input,
 [data-theme="contrast"] .create-patient-input,
-[data-theme="cyber_xray"] .create-patient-input {
+[data-theme="cyber_xray"] .create-patient-input,
+[data-theme="oled"] .create-patient-input {
 	background: var(--paper, #0f172a);
 	border-color: var(--line, rgba(255, 255, 255, 0.15));
 	color: #f8fafc;

@@ -25,7 +25,7 @@
 	background: var(--surface-muted, #eef8f5);
 	border: 1px solid var(--line, rgba(0, 0, 0, 0.08));
 	border-radius: 8px;
-	color: var(--primary-text, #0d9488);
+	color: var(--primary-text);
 	font-size: 12px;
 	font-weight: 700;
 	padding: 6px 10px;
@@ -37,9 +37,9 @@
 [data-theme="oled"] .save-state,
 [data-theme="calm_teal"] .save-state,
 [data-theme="contrast"] .save-state {
-	background: var(--surface, #1e293b);
+	background: var(--surface);
 	border-color: var(--line, rgba(255, 255, 255, 0.12));
-	color: var(--teal, #2dd4bf);
+	color: var(--teal-text);
 }
 
 .save-state-error {

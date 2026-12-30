@@ -36,7 +36,7 @@
 }
 
 .ops-checkbox input:checked {
-	background: var(--teal);
+	background: var(--primary);
 	border-color: var(--teal);
 }
 

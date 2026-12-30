@@ -93,7 +93,7 @@ button.btn-default:hover:not(:disabled),
 button.btn:hover:not(:disabled) {
 	background: var(--paper-soft, #f8fafc);
 	border-color: var(--line-strong, var(--line));
-	color: var(--primary-text, var(--teal));
+	color: var(--primary-text);
 	transform: translateY(-1px);
 	box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);
 }
@@ -138,7 +138,7 @@ button.btn:active:not(:disabled) {
 .btn-danger:focus-visible,
 .icon-button:focus-visible,
 .btn-icon:focus-visible {
-	outline: 2px solid var(--teal, #0d9488);
+	outline: 2px solid var(--teal);
 	outline-offset: 2px;
 }
 
@@ -210,8 +210,8 @@ a.primary-button:hover:not(:disabled) {
 button.primary-button:active:not(:disabled),
 button.btn-primary:active:not(:disabled),
 a.primary-button:active:not(:disabled) {
-	background: var(--teal-dark, #0f766e);
-	border-color: var(--teal-dark, #0f766e);
+	background: var(--primary-hover);
+	border-color: var(--primary-strong);
 	transform: scale(0.98);
 	box-shadow: 0 1px 2px var(--teal-glow, rgba(13, 148, 136, 0.2));
 }
@@ -268,7 +268,7 @@ button.btn-secondary.active,
 a.secondary-button.active {
 	background: var(--teal-soft) !important;
 	border-color: var(--teal) !important;
-	color: var(--primary-text, var(--teal));
+	color: var(--primary-text);
 	font-weight: 600 !important;
 	box-shadow: 0 1px 3px var(--teal-glow, rgba(13, 148, 136, 0.2)) !important;
 }
@@ -296,7 +296,7 @@ a.subtle-button,
 a.text-button {
 	background: var(--paper-soft, #f8fafc);
 	border: 1px solid var(--line-subtle, var(--line));
-	color: var(--primary-text, var(--teal));
+	color: var(--primary-text);
 	font-weight: 500;
 	box-shadow: 0 1px 2px rgba(0, 0, 0, 0.02);
 }
@@ -322,7 +322,7 @@ a.subtle-button:hover:not(:disabled),
 a.text-button:hover:not(:disabled) {
 	background: var(--teal-soft) !important;
 	border-color: var(--teal) !important;
-	color: var(--primary-text, var(--teal));
+	color: var(--primary-text);
 	transform: translateY(-0.5px);
 	box-shadow: 0 2px 6px var(--teal-glow, rgba(13, 148, 136, 0.18)) !important;
 }
@@ -503,7 +503,7 @@ a.button-lg {
 [data-theme="emerald"] button:not([class]),
 [data-theme="cyber_xray"] button:not([class]),
 .dark button:not([class]) {
-	background: var(--paper-strong, #1e293b);
+	background: var(--paper-strong);
 	border-color: var(--line);
 	color: var(--ink);
 	box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
@@ -524,7 +524,8 @@ a.button-lg {
 [data-theme="ocean"] button:not([class]):hover:not(:disabled),
 [data-theme="emerald"] button:not([class]):hover:not(:disabled),
 [data-theme="cyber_xray"] button:not([class]):hover:not(:disabled),
-.dark button:not([class]):hover:not(:disabled) {
+.dark button:not([class]):hover:not(:disabled),
+[data-theme="oled"] .btn-secondary:hover:not(:disabled) {
 	background: var(--paper);
 	border-color: var(--line-strong, var(--line));
 	color: var(--ink);
@@ -539,11 +540,12 @@ a.button-lg {
 [data-theme="cyber_xray"] .secondary-button.active,
 .dark .secondary-button.active,
 [data-theme="dark"] .btn-secondary.active,
-.dark .btn-secondary.active {
-	background: var(--teal-soft) !important;
-	border-color: var(--teal) !important;
-	color: #2dd4bf !important;
-	box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4) !important;
+.dark .btn-secondary.active,
+[data-theme="oled"] .btn-secondary.active {
+	background: var(--teal-soft);
+	border-color: var(--teal);
+	color: var(--teal-text);
+	box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
 }
 
 [data-theme="dark"] .ghost-button,
@@ -560,7 +562,11 @@ a.button-lg {
 .dark .subtle-button,
 .dark .text-button,
 .dark .btn-ghost,
-.dark .btn-subtle {
+.dark .btn-subtle,
+[data-theme="oled"] .subtle-button,
+[data-theme="oled"] .text-button,
+[data-theme="oled"] .btn-ghost,
+[data-theme="oled"] .btn-subtle {
 	background: rgba(30, 41, 59, 0.5);
 	border-color: var(--line);
 	color: var(--teal-text);
@@ -570,7 +576,9 @@ a.button-lg {
 [data-theme="dark"] .ghost-button,
 [data-theme="dark"] .btn-ghost,
 .dark .ghost-button,
-.dark .btn-ghost {
+.dark .btn-ghost,
+[data-theme="oled"] .ghost-button,
+[data-theme="oled"] .btn-ghost {
 	color: var(--ink, #f8fafc);
 }
 
@@ -585,11 +593,14 @@ a.button-lg {
 [data-theme="dark"] .text-button:hover:not(:disabled),
 [data-theme="dark"] .btn-ghost:hover:not(:disabled),
 .dark .text-button:hover:not(:disabled),
-.dark .btn-ghost:hover:not(:disabled) {
-	background: rgba(13, 148, 136, 0.22) !important;
-	border-color: var(--teal) !important;
-	color: #2dd4bf !important;
-	box-shadow: 0 2px 8px rgba(13, 148, 136, 0.35) !important;
+.dark .btn-ghost:hover:not(:disabled),
+[data-theme="oled"] .subtle-button:hover:not(:disabled),
+[data-theme="oled"] .text-button:hover:not(:disabled),
+[data-theme="oled"] .btn-ghost:hover:not(:disabled) {
+	background: rgba(13, 148, 136, 0.22);
+	border-color: var(--teal);
+	color: var(--teal-text);
+	box-shadow: 0 2px 8px rgba(13, 148, 136, 0.35);
 }
 
 [data-theme="dark"] .danger-button,
@@ -600,7 +611,8 @@ a.button-lg {
 [data-theme="cyber_xray"] .danger-button,
 .dark .danger-button,
 [data-theme="dark"] .btn-danger,
-.dark .btn-danger {
+.dark .btn-danger,
+[data-theme="oled"] .btn-danger {
 	background: rgba(239, 68, 68, 0.15);
 	border-color: rgba(248, 113, 113, 0.35);
 	color: #f87171;
@@ -614,7 +626,8 @@ a.button-lg {
 [data-theme="cyber_xray"] .danger-button:hover:not(:disabled),
 .dark .danger-button:hover:not(:disabled),
 [data-theme="dark"] .btn-danger:hover:not(:disabled),
-.dark .btn-danger:hover:not(:disabled) {
+.dark .btn-danger:hover:not(:disabled),
+[data-theme="oled"] .btn-danger:hover:not(:disabled) {
 	background: rgba(239, 68, 68, 0.25);
 	border-color: #f87171;
 	color: #f87171;
@@ -629,8 +642,9 @@ a.button-lg {
 [data-theme="cyber_xray"] .icon-button,
 .dark .icon-button,
 [data-theme="dark"] .btn-icon,
-.dark .btn-icon {
-	background: var(--paper-strong, #1e293b);
+.dark .btn-icon,
+[data-theme="oled"] .btn-icon {
+	background: var(--paper-strong);
 	border-color: var(--line);
 	color: var(--ink);
 }
@@ -643,7 +657,8 @@ a.button-lg {
 [data-theme="cyber_xray"] .icon-button:hover:not(:disabled),
 .dark .icon-button:hover:not(:disabled),
 [data-theme="dark"] .btn-icon:hover:not(:disabled),
-.dark .btn-icon:hover:not(:disabled) {
+.dark .btn-icon:hover:not(:disabled),
+[data-theme="oled"] .btn-icon:hover:not(:disabled) {
 	background: var(--paper);
 	border-color: var(--line-strong, var(--line));
 	color: var(--teal-text);

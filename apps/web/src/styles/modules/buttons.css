@@ -45,7 +45,7 @@
 .icon-button:hover:not(:disabled) {
 	background: var(--paper-soft);
 	border-color: var(--line-strong, var(--line));
-	color: var(--teal, #0d9488);
+	color: var(--teal-text);
 	transform: translateY(-1px);
 	box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);
 }
@@ -102,7 +102,7 @@ html:not(.dente-tour-active) .primary-button:hover:not(:disabled) {
 	background: var(--paper-soft);
 	border: 1px solid var(--line-subtle, var(--line));
 	border-radius: 8px;
-	color: var(--primary-text, var(--teal));
+	color: var(--primary-text);
 	padding: 0 12px;
 	min-height: 32px;
 	font-weight: 500;
@@ -112,7 +112,7 @@ html:not(.dente-tour-active) .primary-button:hover:not(:disabled) {
 .text-button:hover:not(:disabled) {
 	background: var(--teal-soft);
 	border-color: var(--teal);
-	color: var(--primary-text, var(--teal));
+	color: var(--primary-text);
 	transform: translateY(-0.5px);
 	box-shadow: 0 2px 6px var(--teal-glow, rgba(13, 148, 136, 0.18));
 }

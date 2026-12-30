@@ -20,7 +20,8 @@
  * Непрозрачный --primary исключает просвечивание бирюзового предка (бывшее 1.13:1
  * на чипе «0%» в рассрочке) и держит >= 4.81:1 во всех 11 темах на base и :hover. */
 [data-theme="dark"] .quick-chip.active,
-[data-theme="night"] .quick-chip.active {
+[data-theme="night"] .quick-chip.active,
+[data-theme="oled"] .quick-chip.active {
 	background: var(--primary);
 	border-color: var(--primary);
 	color: var(--primary-fg);
@@ -178,14 +179,16 @@ details.schedule-secret-collapsible summary:hover {
 [data-theme="dark"]
 	[class*="bg-sky-"]:not(.primary-button):not(.secondary-button),
 [data-theme="night"]
-	[class*="bg-sky-"]:not(.primary-button):not(.secondary-button) {
+	[class*="bg-sky-"]:not(.primary-button):not(.secondary-button),
+[data-theme="oled"] [class*="bg-sky-"]:not(.primary-button):not(.secondary-button) {
 	background-color: var(--teal-surface);
 	color: var(--teal-text);
 	border-color: var(--teal-ring);
 }
 
 [data-theme="dark"] [class*="text-sky-"],
-[data-theme="night"] [class*="text-sky-"] {
+[data-theme="night"] [class*="text-sky-"],
+[data-theme="oled"] [class*="text-sky-"] {
 	color: var(--teal-text);
 }
 

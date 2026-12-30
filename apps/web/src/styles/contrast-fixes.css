@@ -151,7 +151,10 @@
 [data-theme="dark"] .workspace-continuity-strip,
 [data-theme="night"] .workspace-continuity-strip,
 [data-theme="oled"] .workspace-continuity-strip,
-html.dark .workspace-continuity-strip {
+html.dark:not([data-theme]) .workspace-continuity-strip,
+[data-theme="ocean"] .workspace-continuity-strip,
+[data-theme="emerald"] .workspace-continuity-strip,
+[data-theme="cyber_xray"] .workspace-continuity-strip {
 	background: rgba(15, 45, 42, 0.85);
 	border-color: rgba(45, 212, 191, 0.35);
 	border-left-color: #14b8a6;
@@ -160,7 +163,10 @@ html.dark .workspace-continuity-strip {
 [data-theme="dark"] .workspace-continuity-strip strong,
 [data-theme="night"] .workspace-continuity-strip strong,
 [data-theme="oled"] .workspace-continuity-strip strong,
-html.dark .workspace-continuity-strip strong {
+html.dark:not([data-theme]) .workspace-continuity-strip strong,
+[data-theme="ocean"] .workspace-continuity-strip strong,
+[data-theme="emerald"] .workspace-continuity-strip strong,
+[data-theme="cyber_xray"] .workspace-continuity-strip strong {
 	color: #5eead4;
 }
 
@@ -170,15 +176,24 @@ html.dark .workspace-continuity-strip strong {
 [data-theme="night"] .workspace-continuity-strip small,
 [data-theme="oled"] .workspace-continuity-strip p,
 [data-theme="oled"] .workspace-continuity-strip small,
-html.dark .workspace-continuity-strip p,
-html.dark .workspace-continuity-strip small {
+html.dark:not([data-theme]) .workspace-continuity-strip p,
+html.dark:not([data-theme]) .workspace-continuity-strip small,
+[data-theme="ocean"] .workspace-continuity-strip p,
+[data-theme="emerald"] .workspace-continuity-strip p,
+[data-theme="cyber_xray"] .workspace-continuity-strip p,
+[data-theme="ocean"] .workspace-continuity-strip small,
+[data-theme="emerald"] .workspace-continuity-strip small,
+[data-theme="cyber_xray"] .workspace-continuity-strip small {
 	color: #ccfbf1;
 }
 
 [data-theme="dark"] .workspace-continuity-strip.offline,
 [data-theme="night"] .workspace-continuity-strip.offline,
 [data-theme="oled"] .workspace-continuity-strip.offline,
-html.dark .workspace-continuity-strip.offline {
+html.dark:not([data-theme]) .workspace-continuity-strip.offline,
+[data-theme="ocean"] .workspace-continuity-strip.offline,
+[data-theme="emerald"] .workspace-continuity-strip.offline,
+[data-theme="cyber_xray"] .workspace-continuity-strip.offline {
 	background: rgba(69, 26, 3, 0.88);
 	border-color: rgba(245, 158, 11, 0.45);
 	border-left-color: #f59e0b;
@@ -187,7 +202,10 @@ html.dark .workspace-continuity-strip.offline {
 [data-theme="dark"] .workspace-continuity-strip.offline strong,
 [data-theme="night"] .workspace-continuity-strip.offline strong,
 [data-theme="oled"] .workspace-continuity-strip.offline strong,
-html.dark .workspace-continuity-strip.offline strong {
+html.dark:not([data-theme]) .workspace-continuity-strip.offline strong,
+[data-theme="ocean"] .workspace-continuity-strip.offline strong,
+[data-theme="emerald"] .workspace-continuity-strip.offline strong,
+[data-theme="cyber_xray"] .workspace-continuity-strip.offline strong {
 	color: #fbbf24;
 }
 
@@ -197,8 +215,14 @@ html.dark .workspace-continuity-strip.offline strong {
 [data-theme="night"] .workspace-continuity-strip.offline small,
 [data-theme="oled"] .workspace-continuity-strip.offline p,
 [data-theme="oled"] .workspace-continuity-strip.offline small,
-html.dark .workspace-continuity-strip.offline p,
-html.dark .workspace-continuity-strip.offline small {
+html.dark:not([data-theme]) .workspace-continuity-strip.offline p,
+html.dark:not([data-theme]) .workspace-continuity-strip.offline small,
+[data-theme="ocean"] .workspace-continuity-strip.offline p,
+[data-theme="emerald"] .workspace-continuity-strip.offline p,
+[data-theme="cyber_xray"] .workspace-continuity-strip.offline p,
+[data-theme="ocean"] .workspace-continuity-strip.offline small,
+[data-theme="emerald"] .workspace-continuity-strip.offline small,
+[data-theme="cyber_xray"] .workspace-continuity-strip.offline small {
 	color: #fde68a;
 }
 
@@ -211,7 +235,7 @@ html.dark .workspace-continuity-strip.offline small {
 [data-theme="ocean"] .document-manual-override,
 [data-theme="emerald"] .document-manual-override,
 [data-theme="cyber_xray"] .document-manual-override,
-html.dark .document-manual-override {
+html.dark:not([data-theme]) .document-manual-override {
 	background: var(--surface-100);
 	border-color: var(--line);
 }
@@ -222,14 +246,17 @@ html.dark .document-manual-override {
 [data-theme="ocean"] .document-manual-override summary,
 [data-theme="emerald"] .document-manual-override summary,
 [data-theme="cyber_xray"] .document-manual-override summary,
-html.dark .document-manual-override summary {
+html.dark:not([data-theme]) .document-manual-override summary {
 	color: var(--teal-text);
 }
 
 [data-theme="dark"] .document-operator-requisites-missing,
 [data-theme="night"] .document-operator-requisites-missing,
 [data-theme="oled"] .document-operator-requisites-missing,
-html.dark .document-operator-requisites-missing {
+html.dark:not([data-theme]) .document-operator-requisites-missing,
+[data-theme="ocean"] .document-operator-requisites-missing,
+[data-theme="emerald"] .document-operator-requisites-missing,
+[data-theme="cyber_xray"] .document-operator-requisites-missing {
 	background: rgba(69, 26, 3, 0.88);
 	border-color: rgba(245, 158, 11, 0.45);
 	color: #fde68a;
@@ -238,7 +265,10 @@ html.dark .document-operator-requisites-missing {
 [data-theme="dark"] .document-operator-requisites-missing strong,
 [data-theme="night"] .document-operator-requisites-missing strong,
 [data-theme="oled"] .document-operator-requisites-missing strong,
-html.dark .document-operator-requisites-missing strong {
+html.dark:not([data-theme]) .document-operator-requisites-missing strong,
+[data-theme="ocean"] .document-operator-requisites-missing strong,
+[data-theme="emerald"] .document-operator-requisites-missing strong,
+[data-theme="cyber_xray"] .document-operator-requisites-missing strong {
 	color: #fbbf24;
 }
 
@@ -248,7 +278,7 @@ html.dark .document-operator-requisites-missing strong {
 [data-theme="emerald"] .document-package-patient-card,
 [data-theme="cyber_xray"] .document-package-patient-card,
 [data-theme="oled"] .document-package-patient-card,
-html.dark .document-package-patient-card {
+html.dark:not([data-theme]) .document-package-patient-card {
 	background: var(--paper-soft);
 	border-color: var(--line);
 }
@@ -259,7 +289,7 @@ html.dark .document-package-patient-card {
 [data-theme="emerald"] .document-package-item-card,
 [data-theme="cyber_xray"] .document-package-item-card,
 [data-theme="oled"] .document-package-item-card,
-html.dark .document-package-item-card {
+html.dark:not([data-theme]) .document-package-item-card {
 	background: var(--paper-strong);
 	border-color: var(--line);
 }
@@ -270,7 +300,7 @@ html.dark .document-package-item-card {
 [data-theme="emerald"] .document-package-item-title,
 [data-theme="cyber_xray"] .document-package-item-title,
 [data-theme="oled"] .document-package-item-title,
-html.dark .document-package-item-title {
+html.dark:not([data-theme]) .document-package-item-title {
 	color: var(--ink);
 }
 
@@ -280,7 +310,7 @@ html.dark .document-package-item-title {
 [data-theme="emerald"] .document-package-item-sub,
 [data-theme="cyber_xray"] .document-package-item-sub,
 [data-theme="oled"] .document-package-item-sub,
-html.dark .document-package-item-sub {
+html.dark:not([data-theme]) .document-package-item-sub {
 	color: var(--muted);
 }
 
@@ -305,9 +335,9 @@ html.dark .document-package-item-sub {
 	color: var(--on-teal);
 }
 
-:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="cyber_xray"], [data-theme="emerald"], html.dark)
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="cyber_xray"], [data-theme="emerald"], html.dark:not([data-theme]))
 	.text-\[var\(--primary\)\]:not(.bg-\[var\(--primary\)\]) {
-	color: var(--teal-text, var(--teal-2, #2dd4bf));
+	color: var(--teal-text);
 }
 
 /* Активные чипы/таблетки в кассе и студиях: >=6.7:1 в светлой и >=6.9:1 в тёмной теме */
@@ -318,12 +348,12 @@ html.dark .document-package-item-sub {
 	font-weight: 600;
 }
 
-:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="cyber_xray"], [data-theme="emerald"], html.dark)
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="cyber_xray"], [data-theme="emerald"], html.dark:not([data-theme]))
 	.dente-pill-active {
 	color: var(--primary-text);
 }
 
-:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], html.dark)
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark:not([data-theme]))
 	.dente-destructive-readable {
 	color: #fca5a5;
 	border-color: rgba(252, 165, 165, 0.35);

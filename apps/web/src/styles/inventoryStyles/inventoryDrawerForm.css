@@ -45,8 +45,8 @@
 	min-height: 52px;
 	height: 52px;
 	border-radius: 14px;
-	background: var(--teal);
-	color: var(--on-teal, #ffffff);
+	background: var(--primary);
+	color: var(--primary-fg, #ffffff);
 	border: none;
 	font-size: 16px;
 	font-weight: 700;

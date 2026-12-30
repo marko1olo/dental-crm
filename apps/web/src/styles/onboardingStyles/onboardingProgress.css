@@ -15,7 +15,7 @@
 
 .progress-bar-fill {
 	height: 100%;
-	background: var(--teal, #0d9488);
+	background: var(--primary);
 	border-radius: 2px;
 	transition: width 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 }
@@ -67,15 +67,15 @@
 }
 
 .wizard-step-tab.active .step-tab-number {
-	background: var(--teal, #0d9488);
-	border-color: var(--teal, #0d9488);
-	color: var(--on-teal, #ffffff);
+	background: var(--primary);
+	border-color: var(--teal);
+	color: var(--primary-fg, #ffffff);
 }
 
 .wizard-step-tab.completed .step-tab-number {
 	background: var(--teal-soft, rgba(13, 148, 136, 0.15));
-	border-color: var(--teal, #0d9488);
-	color: var(--teal, #0d9488);
+	border-color: var(--teal);
+	color: var(--teal-text);
 }
 
 .step-tab-text {

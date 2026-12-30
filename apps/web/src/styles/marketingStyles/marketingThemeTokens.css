@@ -5,7 +5,7 @@
  */
 
 :root {
-	--mkt-accent: var(--teal, #0d9488);
+	--mkt-accent: var(--teal);
 	--mkt-accent-hover: var(--teal-dark, #0f766e);
 	--mkt-accent-surface: var(--teal-surface, rgba(13, 148, 136, 0.08));
 	--mkt-line-subtle: var(--line, rgba(0, 0, 0, 0.08));
@@ -26,7 +26,7 @@
 [data-theme="cyber-xray"],
 [data-theme="emerald"] {
 	--mkt-line-subtle: var(--line, rgba(255, 255, 255, 0.1));
-	--mkt-paper-card: var(--paper, #1e293b);
+	--mkt-paper-card: var(--paper);
 	--mkt-paper-soft: var(--paper-soft, rgba(255, 255, 255, 0.04));
 	--mkt-accent-surface: rgba(13, 148, 136, 0.18);
 	--mkt-badge-ok-bg: rgba(16, 185, 129, 0.2);

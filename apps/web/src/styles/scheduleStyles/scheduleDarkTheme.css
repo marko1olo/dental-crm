@@ -2,7 +2,8 @@
 [data-theme="dark"] .schedule-shift-summary,
 [data-theme="night"] .schedule-shift-summary,
 .dark .schedule-shift-summary,
-body.dark-mode .schedule-shift-summary {
+body.dark-mode .schedule-shift-summary,
+[data-theme="oled"] .schedule-shift-summary {
 	background: var(--paper);
 	border-color: var(--line);
 	color: var(--ink);
@@ -15,7 +16,9 @@ body.dark-mode .schedule-shift-summary-grid article,
 [data-theme="dark"] .schedule-command-grid article,
 [data-theme="night"] .schedule-command-grid article,
 .dark .schedule-command-grid article,
-body.dark-mode .schedule-command-grid article {
+body.dark-mode .schedule-command-grid article,
+[data-theme="oled"] .schedule-shift-summary-grid article,
+[data-theme="oled"] .schedule-command-grid article {
 	background: var(--paper-soft);
 	border-color: var(--line);
 	color: var(--ink);
@@ -24,7 +27,8 @@ body.dark-mode .schedule-command-grid article {
 [data-theme="dark"] .schedule-filter-strip,
 [data-theme="night"] .schedule-filter-strip,
 .dark .schedule-filter-strip,
-body.dark-mode .schedule-filter-strip {
+body.dark-mode .schedule-filter-strip,
+[data-theme="oled"] .schedule-filter-strip {
 	background: var(--paper);
 	border-color: var(--line);
 }
@@ -32,7 +36,8 @@ body.dark-mode .schedule-filter-strip {
 [data-theme="dark"] .schedule-secret-collapsible,
 [data-theme="night"] .schedule-secret-collapsible,
 .dark .schedule-secret-collapsible,
-body.dark-mode .schedule-secret-collapsible {
+body.dark-mode .schedule-secret-collapsible,
+[data-theme="oled"] .schedule-secret-collapsible {
 	background: var(--paper);
 	border-color: var(--line);
 	color: var(--ink);
@@ -41,7 +46,8 @@ body.dark-mode .schedule-secret-collapsible {
 [data-theme="dark"] .schedule-secret-collapsible .schedule-admin-unlock,
 [data-theme="night"] .schedule-secret-collapsible .schedule-admin-unlock,
 .dark .schedule-secret-collapsible .schedule-admin-unlock,
-body.dark-mode .schedule-secret-collapsible .schedule-admin-unlock {
+body.dark-mode .schedule-secret-collapsible .schedule-admin-unlock,
+[data-theme="oled"] .schedule-secret-collapsible .schedule-admin-unlock {
 	background: var(--paper-soft);
 	border-color: var(--line);
 	color: var(--ink);
@@ -62,7 +68,7 @@ body.dark-mode .schedule-secret-collapsible .schedule-admin-unlock {
 	transition: opacity 0.15s ease, transform 0.15s ease;
 }
 
-[data-theme="dark"] .appointment-patient-hover-preview {
+[data-theme="dark"] .appointment-patient-hover-preview, [data-theme="oled"] .appointment-patient-hover-preview {
 	background: var(--paper-strong);
 	border-color: var(--line-strong);
 	color: var(--ink);

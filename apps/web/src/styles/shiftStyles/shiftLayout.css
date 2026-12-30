@@ -17,7 +17,7 @@
 
 .patient-hero { align-items: center; display: flex; gap: 14px; }
 .avatar {
-	background: var(--teal); border-radius: 50%; color: #ffffff;
+	background: var(--primary); border-radius: 50%; color: var(--primary-fg, #ffffff);
 	display: grid; flex: 0 0 auto; font-size: 28px; font-weight: 900;
 	height: 62px; place-items: center; width: 62px;
 }
@@ -35,7 +35,7 @@
 }
 .path-step p { font-weight: 850; margin: 0; }
 .path-step.done { color: var(--primary-text); }
-.path-step.done span { background: var(--teal); color: #ffffff; }
+.path-step.done span { background: var(--primary); color: var(--primary-fg, #ffffff); }
 
 .role-focus-strip {
 	align-items: center; background: #0f3936; border: 1px solid rgba(255, 255, 255, 0.16);

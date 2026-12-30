@@ -98,7 +98,8 @@
 
 [data-theme="dark"] .schedule-grid-step-btn.active,
 [data-theme="night"] .schedule-grid-step-btn.active,
-.dark .schedule-grid-step-btn.active {
+.dark .schedule-grid-step-btn.active,
+[data-theme="oled"] .schedule-grid-step-btn.active {
 	background: var(--paper-strong, var(--paper)) !important;
 	color: var(--ink) !important;
 	border: 1px solid var(--line) !important;

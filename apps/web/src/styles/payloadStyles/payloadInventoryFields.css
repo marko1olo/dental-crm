@@ -60,7 +60,7 @@
 }
 
 .inventory-form-more summary {
-	color: var(--teal);
+	color: var(--teal-text);
 	cursor: pointer;
 	font-size: 13px;
 	font-weight: 600;

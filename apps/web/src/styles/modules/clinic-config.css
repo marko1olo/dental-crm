@@ -183,12 +183,14 @@
 }
 
 [data-theme="dark"] .mode-readiness > div,
-[data-theme="night"] .mode-readiness > div {
+[data-theme="night"] .mode-readiness > div,
+[data-theme="oled"] .mode-readiness > div {
 	background: var(--glass-panel);
 	border-color: var(--glass-border);
 }
 [data-theme="dark"] .clinic-legal-form,
-[data-theme="night"] .clinic-legal-form {
+[data-theme="night"] .clinic-legal-form,
+[data-theme="oled"] .clinic-legal-form {
 	background: transparent;
 	border-color: transparent;
 }
@@ -281,7 +283,7 @@
 }
 
 .staff-row svg {
-	color: var(--teal);
+	color: var(--teal-text);
 	height: 20px;
 	width: 20px;
 }

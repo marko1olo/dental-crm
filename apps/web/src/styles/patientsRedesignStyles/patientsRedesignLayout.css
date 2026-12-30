@@ -86,7 +86,8 @@
 [data-theme="dark"] .patient-mobile-preview-card,
 [data-theme="night"] .patient-mobile-preview-card,
 [data-theme="contrast"] .patient-mobile-preview-card,
-[data-theme="cyber_xray"] .patient-mobile-preview-card {
+[data-theme="cyber_xray"] .patient-mobile-preview-card,
+[data-theme="oled"] .patient-mobile-preview-card {
 	background: var(--paper);
 	border-color: var(--line);
 	border-left-color: var(--teal);

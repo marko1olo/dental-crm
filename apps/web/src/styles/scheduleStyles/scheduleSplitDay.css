@@ -27,7 +27,7 @@
 	color: var(--amber);
 }
 .schedule-shift-header-evening {
-	color: var(--teal);
+	color: var(--teal-text);
 }
 .schedule-split-day-track .schedule-grid-container > div {
 	min-height: 38px;

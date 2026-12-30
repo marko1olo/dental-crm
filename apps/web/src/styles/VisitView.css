@@ -34,7 +34,7 @@
 
 /* Core Architectural & Apple HIG Test Contract Invariants */
 .visit-subtab-btn.active {
-	color: var(--primary-text, #0f766e);
+	color: var(--primary-text);
 }
 
 /* Touch targets and bottom sheet contract */

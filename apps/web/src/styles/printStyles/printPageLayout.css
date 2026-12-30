@@ -15,7 +15,7 @@
 	background-color: var(--paper-soft, #f6faf8);
 }
 
-:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .pro-a4-paper-container {
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark:not([data-theme]), .dark) .pro-a4-paper-container {
 	background-color: var(--paper-soft, #172220);
 }
 

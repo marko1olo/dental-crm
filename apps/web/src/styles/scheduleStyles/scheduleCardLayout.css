@@ -42,7 +42,7 @@
 }
 
 .readiness-dot-ok {
-	background: var(--teal, #14b8a6);
+	background: var(--primary);
 }
 .readiness-dot-needs_attention {
 	background: var(--amber, #f59e0b);

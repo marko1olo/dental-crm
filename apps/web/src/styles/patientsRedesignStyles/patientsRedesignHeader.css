@@ -87,17 +87,26 @@
 }
 
 /* Dark and High Contrast Theme Invariants */
-[data-theme="dark"] .patients-header, [data-theme="night"] .patients-header,
-[data-theme="contrast"] .patients-header, [data-theme="cyber_xray"] .patients-header {
+[data-theme="dark"] .patients-header,
+[data-theme="night"] .patients-header,
+[data-theme="contrast"] .patients-header,
+[data-theme="cyber_xray"] .patients-header,
+[data-theme="oled"] .patients-header {
 	background: var(--paper); border-color: var(--line);
 }
 
-[data-theme="dark"] .patients-search-box input, [data-theme="night"] .patients-search-box input,
-[data-theme="contrast"] .patients-search-box input, [data-theme="cyber_xray"] .patients-search-box input {
+[data-theme="dark"] .patients-search-box input,
+[data-theme="night"] .patients-search-box input,
+[data-theme="contrast"] .patients-search-box input,
+[data-theme="cyber_xray"] .patients-search-box input,
+[data-theme="oled"] .patients-search-box input {
 	background: var(--paper-soft); color: var(--ink); border-color: var(--line);
 }
 
-[data-theme="dark"] .patients-search-shortcut-hint, [data-theme="night"] .patients-search-shortcut-hint,
-[data-theme="contrast"] .patients-search-shortcut-hint, [data-theme="cyber_xray"] .patients-search-shortcut-hint {
+[data-theme="dark"] .patients-search-shortcut-hint,
+[data-theme="night"] .patients-search-shortcut-hint,
+[data-theme="contrast"] .patients-search-shortcut-hint,
+[data-theme="cyber_xray"] .patients-search-shortcut-hint,
+[data-theme="oled"] .patients-search-shortcut-hint {
 	background: var(--paper-soft); color: var(--ink-muted); border-color: var(--line);
 }

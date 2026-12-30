@@ -42,7 +42,7 @@
 }
 
 .mobile-inventory-title-icon {
-	color: var(--teal);
+	color: var(--teal-text);
 	flex-shrink: 0;
 }
 

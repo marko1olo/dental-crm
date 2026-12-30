@@ -1,7 +1,7 @@
 .link-style-btn {
 	background: transparent;
 	border: none;
-	color: var(--teal);
+	color: var(--teal-text);
 	font-size: 12px;
 	font-weight: 600;
 	display: inline-flex;
@@ -37,7 +37,7 @@
 }
 
 .sum-total strong {
-	color: var(--teal);
+	color: var(--teal-text);
 	font-weight: 700;
 }
 

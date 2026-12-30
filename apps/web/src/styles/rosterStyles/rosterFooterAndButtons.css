@@ -47,7 +47,7 @@
 .roster-btn-icon:hover {
 	background: var(--paper-soft);
 	border-color: var(--teal);
-	color: var(--teal);
+	color: var(--teal-text);
 }
 
 .roster-btn {

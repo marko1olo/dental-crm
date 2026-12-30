@@ -89,19 +89,19 @@ body,
 }
 
 /* Гигиена темных поверхностей: WCAG AAA, 0 белых утечек */
-:is([data-theme="dark"], [data-theme="night"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], [data-theme="contrast"], html.dark) :is(.panel, .card, .visit-note-panel, .emk-field-container, .ai-draft, .onboarding-source-section, .telegram-preview-box) {
+:is([data-theme="dark"], [data-theme="night"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], [data-theme="contrast"], [data-theme="oled"], html.dark:not([data-theme])) :is(.panel, .card, .visit-note-panel, .emk-field-container, .ai-draft, .onboarding-source-section, .telegram-preview-box) {
 	background-color: var(--paper-strong) !important;
 	color: var(--ink) !important;
 	border-color: var(--line) !important;
 }
 
-:is([data-theme="dark"], [data-theme="night"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], [data-theme="contrast"], html.dark) :is(input:not([type="checkbox"]):not([type="radio"]):not(.romi-inline-input), select, textarea) {
+:is([data-theme="dark"], [data-theme="night"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], [data-theme="contrast"], [data-theme="oled"], html.dark:not([data-theme])) :is(input:not([type="checkbox"]):not([type="radio"]):not(.romi-inline-input), select, textarea) {
 	background-color: var(--paper) !important;
 	color: var(--ink) !important;
 	border-color: var(--line) !important;
 }
 
-:is([data-theme="dark"], [data-theme="night"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], [data-theme="contrast"], html.dark) :is(.weekday-toggle-row button, .onboarding-telegram-status span, .onboarding-feature-list label, .onboarding-telegram-visual-cards label, .telegram-link-ledger-row, .telegram-feature-grid label, .telegram-voice-toggle) {
+:is([data-theme="dark"], [data-theme="night"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], [data-theme="contrast"], [data-theme="oled"], html.dark:not([data-theme])) :is(.weekday-toggle-row button, .onboarding-telegram-status span, .onboarding-feature-list label, .onboarding-telegram-visual-cards label, .telegram-link-ledger-row, .telegram-feature-grid label, .telegram-voice-toggle) {
 	background-color: var(--paper-strong) !important;
 	color: var(--ink) !important;
 	border-color: var(--line) !important;

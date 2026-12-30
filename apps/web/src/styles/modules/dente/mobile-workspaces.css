@@ -88,8 +88,8 @@
 	/* Кнопка создать у поиска */
 	.patient-create-btn,
 	.patients-search-bar .primary-button {
-		background: var(--teal);
-		color: var(--on-teal);
+		background: var(--primary);
+		color: var(--primary-fg, #ffffff);
 		border-radius: 10px;
 		padding: 6px 14px;
 		font-size: 12px;

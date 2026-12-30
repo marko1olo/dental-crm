@@ -72,8 +72,8 @@
 	min-height: 50px;
 	height: 50px;
 	border-radius: 16px;
-	background: var(--teal, #0d9488);
-	color: #ffffff;
+	background: var(--primary);
+	color: var(--primary-fg, #ffffff);
 	font-weight: 700;
 	font-size: 15px;
 	display: inline-flex;

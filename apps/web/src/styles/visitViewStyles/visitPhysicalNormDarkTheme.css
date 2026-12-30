@@ -1,69 +1,69 @@
 /* Dark theme semantic token mappings & Apple HIG Mobile Touch Target */
 @layer components {
-	:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .dente-norm-btn {
+	:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark:not([data-theme]), .dark) .dente-norm-btn {
 		background: var(--paper);
 		border: 1.5px solid var(--line-strong);
 		box-shadow: var(--shadow-1);
 		color: var(--ink);
 	}
 
-	:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .dente-norm-btn:hover {
+	:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark:not([data-theme]), .dark) .dente-norm-btn:hover {
 		border-color: var(--primary);
 		background: var(--paper-soft);
 		box-shadow: var(--shadow-2);
 	}
 
-	:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .dente-norm-indicator {
+	:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark:not([data-theme]), .dark) .dente-norm-indicator {
 		box-shadow: 0 0 0 1.5px var(--paper);
 	}
 
-	:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .dente-norm-btn--green {
+	:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark:not([data-theme]), .dark) .dente-norm-btn--green {
 		background: var(--ok-bg);
 		border: 1.5px solid color-mix(in srgb, var(--ok-fg) 45%, transparent);
 		color: var(--ok-fg);
 	}
-	:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .dente-norm-btn--green:hover {
+	:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark:not([data-theme]), .dark) .dente-norm-btn--green:hover {
 		background: color-mix(in srgb, var(--ok-bg) 80%, var(--ok-fg) 20%);
 		border-color: var(--ok-fg);
 	}
 
-	:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .dente-norm-btn--cyan {
+	:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark:not([data-theme]), .dark) .dente-norm-btn--cyan {
 		background: var(--info-bg);
 		border: 1.5px solid color-mix(in srgb, var(--info-fg) 45%, transparent);
 		color: var(--info-fg);
 	}
-	:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .dente-norm-btn--cyan:hover {
+	:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark:not([data-theme]), .dark) .dente-norm-btn--cyan:hover {
 		background: color-mix(in srgb, var(--info-bg) 80%, var(--info-fg) 20%);
 		border-color: var(--info-fg);
 	}
 
-	:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .dente-norm-btn--indigo {
+	:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark:not([data-theme]), .dark) .dente-norm-btn--indigo {
 		background: var(--violet-50);
 		border: 1.5px solid var(--violet-200);
 		color: var(--violet-700);
 	}
-	:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .dente-norm-btn--indigo:hover {
+	:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark:not([data-theme]), .dark) .dente-norm-btn--indigo:hover {
 		background: color-mix(in srgb, var(--violet-50) 75%, var(--violet-700) 25%);
 		border-color: var(--violet-700);
 	}
 
-	:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .dente-norm-btn--teal {
+	:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark:not([data-theme]), .dark) .dente-norm-btn--teal {
 		background: var(--teal-soft);
 		border: 1.5px solid var(--teal-border);
 		color: var(--primary-text);
 	}
-	:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .dente-norm-btn--teal:hover {
+	:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark:not([data-theme]), .dark) .dente-norm-btn--teal:hover {
 		background: color-mix(in srgb, var(--teal-soft) 75%, var(--primary-text) 25%);
 		border-color: var(--primary-text);
 	}
 
-	:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .dente-norm-btn--catalog {
+	:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark:not([data-theme]), .dark) .dente-norm-btn--catalog {
 		background: var(--primary);
 		border: 1.5px solid var(--primary);
 		color: var(--primary-fg);
 	}
 
-	:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .dente-norm-btn--neutral {
+	:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark:not([data-theme]), .dark) .dente-norm-btn--neutral {
 		background: var(--paper);
 		border: 1.5px solid var(--line-strong);
 		color: var(--ink);

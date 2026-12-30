@@ -11,9 +11,9 @@
 	width: 64px;
 	height: 64px;
 	border-radius: 50%;
-	background: rgba(255, 255, 255, 0.05);
-	border: 1px solid rgba(255, 255, 255, 0.05);
-	color: #fff;
+	background: var(--paper);
+	border: 1px solid var(--line);
+	color: var(--ink);
 	font-size: 20px;
 	font-weight: 600;
 	display: flex;
@@ -25,7 +25,8 @@
 }
 
 .auth-pin-btn:hover:not(:disabled) {
-	background: rgba(255, 255, 255, 0.1);
+	background: var(--paper-soft);
+	border-color: var(--line-strong);
 }
 
 .auth-pin-btn:active:not(:disabled) {
@@ -38,21 +39,22 @@
 }
 
 .auth-pin-btn--danger {
-	color: #f87171;
+	color: var(--bad-fg);
 	background: transparent;
 	border-color: transparent;
 }
 .auth-pin-btn--danger:hover:not(:disabled) {
-	background: rgba(248, 113, 113, 0.1);
+	background: var(--bad-bg);
 }
 
 .auth-pin-btn--secondary {
 	font-size: 14px;
 	font-weight: 500;
-	color: #9ca3af;
+	color: var(--muted);
 	background: transparent;
 	border-color: transparent;
 }
 .auth-pin-btn--secondary:hover:not(:disabled) {
-	background: rgba(255, 255, 255, 0.05);
+	background: var(--paper-soft);
+	color: var(--ink);
 }

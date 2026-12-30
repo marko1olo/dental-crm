@@ -32,7 +32,7 @@
 
 .add-chair-btn:hover {
 	border-color: var(--teal);
-	color: var(--teal);
+	color: var(--teal-text);
 }
 
 .schedule-config-grid {
@@ -92,9 +92,9 @@
 }
 
 .weekday-pill.active {
-	background: var(--teal);
+	background: var(--primary);
 	border-color: var(--teal);
-	color: var(--on-teal, #ffffff);
+	color: var(--primary-fg, #ffffff);
 }
 
 .step-tip-box {
@@ -112,7 +112,7 @@
 }
 
 .tip-icon {
-	color: var(--teal);
+	color: var(--teal-text);
 	flex-shrink: 0;
 	margin-top: 2px;
 }

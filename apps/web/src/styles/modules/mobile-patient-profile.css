@@ -142,10 +142,10 @@
 
 .mobile-family-member-chip.active {
 	background: var(--teal-soft, rgba(13, 148, 136, 0.12));
-	border-color: var(--teal, #0d9488);
-	color: var(--primary-text, #0f766e);
+	border-color: var(--teal);
+	color: var(--primary-text);
 	font-weight: 800;
-	box-shadow: 0 0 0 1px var(--teal, #0d9488);
+	box-shadow: 0 0 0 1px var(--teal);
 }
 
 /* Horizontal Tabs Bar */
@@ -207,7 +207,8 @@
 }
 
 [data-theme="dark"] .mobile-profile-floating-bar,
-.dark .mobile-profile-floating-bar {
+.dark .mobile-profile-floating-bar,
+[data-theme="oled"] .mobile-profile-floating-bar {
 	background: var(--paper-strong, var(--paper, #0f172a));
-	border-top-color: var(--line, #1e293b);
+	border-top-color: var(--line);
 }

@@ -1,6 +1,6 @@
 /* visitToothModalDarkTheme.css - semantic dark theme token mappings */
 @layer components {
-	:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .visit-tooth-modal {
+	:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark:not([data-theme]), .dark) .visit-tooth-modal {
 		background-color: var(--paper);
 		color: var(--ink);
 		border-color: var(--line);

@@ -85,9 +85,9 @@
 }
 
 .ct-studio-wl-btn.active {
-	background: #0d9488;
+	background: var(--primary);
 	border-color: #14b8a6;
-	color: #ffffff;
+	color: var(--primary-fg, #ffffff);
 	font-weight: 700;
 	box-shadow: 0 0 8px rgba(13, 148, 136, 0.4);
 }

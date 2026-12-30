@@ -59,7 +59,7 @@
 
 .roster-tab-btn.active {
 	background: var(--paper);
-	color: var(--teal);
+	color: var(--teal-text);
 	box-shadow: var(--shadow-1);
 }
 
@@ -95,5 +95,5 @@
 	transform: translateY(-1px);
 	border-color: var(--teal);
 	background: var(--teal-soft);
-	color: var(--teal);
+	color: var(--teal-text);
 }

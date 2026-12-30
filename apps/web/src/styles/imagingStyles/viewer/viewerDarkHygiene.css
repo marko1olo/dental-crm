@@ -56,30 +56,35 @@
 /* Dark mode theme hygiene — zero blinding borders */
 [data-theme="dark"] .imaging-panel,
 [data-theme="dark"] .imaging-viewer,
-[data-theme="dark"] .imaging-row {
+[data-theme="dark"] .imaging-row,
+[data-theme="oled"] .imaging-panel,
+[data-theme="oled"] .imaging-viewer,
+[data-theme="oled"] .imaging-row {
 	background: var(--bg);
 	border-color: var(--line);
 	color: var(--ink);
 }
 
-[data-theme="dark"] .imaging-row.active {
+[data-theme="dark"] .imaging-row.active, [data-theme="oled"] .imaging-row.active {
 	border-color: var(--primary);
 	box-shadow: 0 0 0 2px var(--primary-ring);
 }
 
-[data-theme="dark"] .imaging-viewer-toolbar {
+[data-theme="dark"] .imaging-viewer-toolbar, [data-theme="oled"] .imaging-viewer-toolbar {
 	background: var(--paper);
 	border-top-color: var(--line);
 }
 
-[data-theme="dark"] .viewer-tool-button {
+[data-theme="dark"] .viewer-tool-button, [data-theme="oled"] .viewer-tool-button {
 	background: var(--elev);
 	border-color: var(--line-strong);
 	color: var(--ink);
 }
 
 [data-theme="dark"] .viewer-tool-button:hover,
-[data-theme="dark"] .viewer-tool-button.active {
+[data-theme="dark"] .viewer-tool-button.active,
+[data-theme="oled"] .viewer-tool-button:hover,
+[data-theme="oled"] .viewer-tool-button.active {
 	background: var(--primary);
 	border-color: var(--primary-hover);
 	color: var(--primary-fg);
@@ -88,7 +93,10 @@
 /* Apple HIG Touch Target & Mobile Zero Horizontal Drift */
 [data-theme="dark"] .mobile-radiology-viewer,
 [data-theme="dark"] .mobile-radiology-topbar,
-[data-theme="dark"] .mobile-radiology-bottom-bar {
+[data-theme="dark"] .mobile-radiology-bottom-bar,
+[data-theme="oled"] .mobile-radiology-viewer,
+[data-theme="oled"] .mobile-radiology-topbar,
+[data-theme="oled"] .mobile-radiology-bottom-bar {
 	background: var(--bg);
 	border-color: var(--line);
 }

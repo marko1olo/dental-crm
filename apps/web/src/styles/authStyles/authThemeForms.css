@@ -1,70 +1,238 @@
-[data-theme="light"] .auth-demo-btn,
-html.light:not(.dark):not([data-theme="dark"]) .auth-demo-btn {
-	background: var(--paper, #ffffff);
-	border: 1px solid var(--line, #e2e8f0);
+/**
+ * authThemeForms.css — Unified light-theme overrides for ALL 5 light themes
+ * (`light`, `calm_teal`, `sakura`, `warm_sand`, `contrast` + `html.light:not([data-theme])`)
+ * Zero hardcoded hexes; uses 01-tokens.css semantic tokens for WCAG AA (>=4.5:1).
+ */
+:is(
+	[data-theme="light"],
+	[data-theme="calm_teal"],
+	[data-theme="sakura"],
+	[data-theme="warm_sand"],
+	[data-theme="contrast"],
+	html.light:not([data-theme])
+) .auth-demo-btn {
+	background: var(--paper);
+	border: 1px solid var(--line);
 	color: var(--ink);
-	box-shadow: 0 1px 2px rgba(11, 17, 16, 0.05);
+	box-shadow: var(--shadow-1);
 }
-[data-theme="light"] .auth-demo-btn:hover:not(:disabled),
-html.light:not(.dark):not([data-theme="dark"]) .auth-demo-btn:hover:not(:disabled) {
-	background: var(--paper-soft, #f8fafc);
-	border-color: var(--line, #cbd5e1);
+
+:is(
+	[data-theme="light"],
+	[data-theme="calm_teal"],
+	[data-theme="sakura"],
+	[data-theme="warm_sand"],
+	[data-theme="contrast"],
+	html.light:not([data-theme])
+) .auth-demo-btn:hover:not(:disabled) {
+	background: var(--paper-soft);
+	border-color: var(--line-strong);
 	color: var(--ink);
-	box-shadow: 0 2px 8px rgba(11, 17, 16, 0.08);
+	box-shadow: var(--shadow-2);
 }
-[data-theme="light"] .auth-demo-btn:active:not(:disabled),
-html.light:not(.dark):not([data-theme="dark"]) .auth-demo-btn:active:not(:disabled) {
-	background: var(--paper-soft, #f1f5f9);
+
+:is(
+	[data-theme="light"],
+	[data-theme="calm_teal"],
+	[data-theme="sakura"],
+	[data-theme="warm_sand"],
+	[data-theme="contrast"],
+	html.light:not([data-theme])
+) .auth-demo-btn:active:not(:disabled) {
+	background: var(--paper-soft);
 	color: var(--ink);
 	transform: scale(0.98);
 }
 
-[data-theme="light"] .auth-footer-hints--border, html.light:not(.dark):not([data-theme="dark"]) .auth-footer-hints--border { border-top: 1px solid rgba(13, 148, 136, 0.12); }
-[data-theme="light"] .auth-footer-hints code, html.light:not(.dark):not([data-theme="dark"]) .auth-footer-hints code {
-	background: rgba(13, 148, 136, 0.08);
-	color: var(--teal-text);
-	border: 1px solid rgba(13, 148, 136, 0.18);
-}
-[data-theme="light"] .auth-link-btn, html.light:not(.dark):not([data-theme="dark"]) .auth-link-btn { color: var(--teal-text); }
-[data-theme="light"] .auth-link-btn:hover, html.light:not(.dark):not([data-theme="dark"]) .auth-link-btn:hover { color: var(--teal-text); }
-[data-theme="light"] .auth-footer-actions, html.light:not(.dark):not([data-theme="dark"]) .auth-footer-actions { border-top-color: rgba(13, 148, 136, 0.12); }
-
-[data-theme="light"] .auth-staff-card, html.light:not(.dark):not([data-theme="dark"]) .auth-staff-card {
-	background: rgba(255, 255, 255, 0.72);
-	border: 1px solid rgba(13, 148, 136, 0.14);
-	box-shadow: 0 1px 3px rgba(11, 17, 16, 0.04);
-}
-[data-theme="light"] .auth-staff-card:hover, html.light:not(.dark):not([data-theme="dark"]) .auth-staff-card:hover {
-	background: rgba(255, 255, 255, 0.95);
-	border-color: rgba(13, 148, 136, 0.32);
-	box-shadow: 0 4px 12px rgba(13, 148, 136, 0.12);
-}
-[data-theme="light"] .auth-staff-card.active, html.light:not(.dark):not([data-theme="dark"]) .auth-staff-card.active {
-	background: rgba(13, 148, 136, 0.12);
-	border-color: var(--teal);
-	box-shadow: 0 0 0 1px var(--teal), 0 4px 12px rgba(13, 148, 136, 0.15);
+:is(
+	[data-theme="light"],
+	[data-theme="calm_teal"],
+	[data-theme="sakura"],
+	[data-theme="warm_sand"],
+	[data-theme="contrast"],
+	html.light:not([data-theme])
+) .auth-footer-hints--border,
+:is(
+	[data-theme="light"],
+	[data-theme="calm_teal"],
+	[data-theme="sakura"],
+	[data-theme="warm_sand"],
+	[data-theme="contrast"],
+	html.light:not([data-theme])
+) .auth-footer-actions {
+	border-top-color: var(--line);
 }
 
-[data-theme="light"] .auth-pin-icon, html.light:not(.dark):not([data-theme="dark"]) .auth-pin-icon {
-	background: rgba(13, 148, 136, 0.12);
-	border: 1px solid rgba(13, 148, 136, 0.28);
-	color: var(--teal-text);
-	box-shadow: 0 4px 12px rgba(13, 148, 136, 0.15);
+:is(
+	[data-theme="light"],
+	[data-theme="calm_teal"],
+	[data-theme="sakura"],
+	[data-theme="warm_sand"],
+	[data-theme="contrast"],
+	html.light:not([data-theme])
+) .auth-footer-hints code {
+	background: var(--teal-surface);
+	color: var(--primary-text);
+	border: 1px solid var(--teal-border);
 }
 
-[data-theme="light"] .auth-pin-btn, html.light:not(.dark):not([data-theme="dark"]) .auth-pin-btn {
-	background: rgba(255, 255, 255, 0.85);
-	border: 1px solid rgba(13, 148, 136, 0.15);
+:is(
+	[data-theme="light"],
+	[data-theme="calm_teal"],
+	[data-theme="sakura"],
+	[data-theme="warm_sand"],
+	[data-theme="contrast"],
+	html.light:not([data-theme])
+) :is(.auth-link-btn, .auth-link-btn:hover) {
+	color: var(--primary-text);
+}
+
+:is(
+	[data-theme="light"],
+	[data-theme="calm_teal"],
+	[data-theme="sakura"],
+	[data-theme="warm_sand"],
+	[data-theme="contrast"],
+	html.light:not([data-theme])
+) .auth-staff-card {
+	background: var(--paper);
+	border: 1px solid var(--line);
+	box-shadow: var(--shadow-1);
+}
+
+:is(
+	[data-theme="light"],
+	[data-theme="calm_teal"],
+	[data-theme="sakura"],
+	[data-theme="warm_sand"],
+	[data-theme="contrast"],
+	html.light:not([data-theme])
+) .auth-staff-card:hover {
+	background: var(--paper-strong);
+	border-color: var(--teal-border);
+	box-shadow: var(--shadow-2);
+}
+
+:is(
+	[data-theme="light"],
+	[data-theme="calm_teal"],
+	[data-theme="sakura"],
+	[data-theme="warm_sand"],
+	[data-theme="contrast"],
+	html.light:not([data-theme])
+) .auth-staff-card.active {
+	background: var(--teal-soft);
+	border-color: var(--primary);
+	box-shadow: 0 0 0 1px var(--primary), var(--shadow-1);
+}
+
+:is(
+	[data-theme="light"],
+	[data-theme="calm_teal"],
+	[data-theme="sakura"],
+	[data-theme="warm_sand"],
+	[data-theme="contrast"],
+	html.light:not([data-theme])
+) .auth-pin-icon {
+	background: var(--teal-soft);
+	border: 1px solid var(--teal-border);
+	color: var(--primary-text);
+	box-shadow: var(--shadow-1);
+}
+
+:is(
+	[data-theme="light"],
+	[data-theme="calm_teal"],
+	[data-theme="sakura"],
+	[data-theme="warm_sand"],
+	[data-theme="contrast"],
+	html.light:not([data-theme])
+) .auth-pin-btn {
+	background: var(--paper);
+	border: 1px solid var(--line);
 	color: var(--ink);
-	box-shadow: 0 1px 3px rgba(11, 17, 16, 0.06);
+	box-shadow: var(--shadow-1);
 }
-[data-theme="light"] .auth-pin-btn:hover:not(:disabled), html.light:not(.dark):not([data-theme="dark"]) .auth-pin-btn:hover:not(:disabled) {
-	background: #ffffff;
-	border-color: rgba(13, 148, 136, 0.35);
+
+:is(
+	[data-theme="light"],
+	[data-theme="calm_teal"],
+	[data-theme="sakura"],
+	[data-theme="warm_sand"],
+	[data-theme="contrast"],
+	html.light:not([data-theme])
+) .auth-pin-btn:hover:not(:disabled) {
+	background: var(--paper-soft);
+	border-color: var(--line-strong);
 }
-[data-theme="light"] .auth-pin-btn--secondary, html.light:not(.dark):not([data-theme="dark"]) .auth-pin-btn--secondary { color: #475569; background: transparent; border-color: transparent; }
-[data-theme="light"] .auth-pin-btn--secondary:hover:not(:disabled), html.light:not(.dark):not([data-theme="dark"]) .auth-pin-btn--secondary:hover:not(:disabled) { background: rgba(11, 17, 16, 0.06); }
-[data-theme="light"] .auth-pin-btn--danger, html.light:not(.dark):not([data-theme="dark"]) .auth-pin-btn--danger { color: #e11d48; background: transparent; border-color: transparent; }
-[data-theme="light"] .auth-pin-btn--danger:hover:not(:disabled), html.light:not(.dark):not([data-theme="dark"]) .auth-pin-btn--danger:hover:not(:disabled) { background: rgba(225, 29, 72, 0.1); }
-[data-theme="light"] .auth-pin-dot, html.light:not(.dark):not([data-theme="dark"]) .auth-pin-dot { background: rgba(11, 17, 16, 0.15); }
-[data-theme="light"] .auth-pin-dot.filled, html.light:not(.dark):not([data-theme="dark"]) .auth-pin-dot.filled { background: var(--teal); }
+
+:is(
+	[data-theme="light"],
+	[data-theme="calm_teal"],
+	[data-theme="sakura"],
+	[data-theme="warm_sand"],
+	[data-theme="contrast"],
+	html.light:not([data-theme])
+) .auth-pin-btn--secondary {
+	color: var(--muted);
+	background: transparent;
+	border-color: transparent;
+}
+
+:is(
+	[data-theme="light"],
+	[data-theme="calm_teal"],
+	[data-theme="sakura"],
+	[data-theme="warm_sand"],
+	[data-theme="contrast"],
+	html.light:not([data-theme])
+) .auth-pin-btn--secondary:hover:not(:disabled) {
+	background: var(--paper-soft);
+	color: var(--ink);
+}
+
+:is(
+	[data-theme="light"],
+	[data-theme="calm_teal"],
+	[data-theme="sakura"],
+	[data-theme="warm_sand"],
+	[data-theme="contrast"],
+	html.light:not([data-theme])
+) .auth-pin-btn--danger {
+	color: var(--bad-fg);
+	background: transparent;
+	border-color: transparent;
+}
+
+:is(
+	[data-theme="light"],
+	[data-theme="calm_teal"],
+	[data-theme="sakura"],
+	[data-theme="warm_sand"],
+	[data-theme="contrast"],
+	html.light:not([data-theme])
+) .auth-pin-btn--danger:hover:not(:disabled) {
+	background: var(--bad-bg);
+}
+
+:is(
+	[data-theme="light"],
+	[data-theme="calm_teal"],
+	[data-theme="sakura"],
+	[data-theme="warm_sand"],
+	[data-theme="contrast"],
+	html.light:not([data-theme])
+) .auth-pin-dot {
+	background: var(--line-strong);
+}
+
+:is(
+	[data-theme="light"],
+	[data-theme="calm_teal"],
+	[data-theme="sakura"],
+	[data-theme="warm_sand"],
+	[data-theme="contrast"],
+	html.light:not([data-theme])
+) .auth-pin-dot.filled {
+	background: var(--primary);
+}

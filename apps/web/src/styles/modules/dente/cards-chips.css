@@ -42,7 +42,7 @@
 	color: var(--muted);
 }
 .role-focus-strip svg {
-	color: var(--teal);
+	color: var(--teal-text);
 }
 .role-focus-meta {
 	color: var(--ink-2);
@@ -87,8 +87,9 @@
 	color: var(--primary-text);
 }
 [data-theme="dark"] .clickable-card svg,
-[data-theme="night"] .clickable-card svg {
-	color: var(--teal-text, var(--teal-2, #2dd4bf));
+[data-theme="night"] .clickable-card svg,
+[data-theme="oled"] .clickable-card svg {
+	color: var(--teal-text);
 }
 .tile-meta {
 	font-size: 12px;

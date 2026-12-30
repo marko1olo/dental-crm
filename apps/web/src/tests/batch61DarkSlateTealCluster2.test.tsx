@@ -280,8 +280,8 @@ describe("Batch 61: Dark-slate hex sweep & 11-theme --teal-text contrast across 
 				"--paper",
 			],
 			[
-				extractVar(extractRuleBody(readCss("styles/contrast-fixes.css"), "html.dark .document-manual-override summary"), "color"),
-				extractVar(extractRuleBody(readCss("styles/contrast-fixes.css"), "html.dark .document-manual-override"), "background"),
+				extractVar(extractRuleBody(readCss("styles/contrast-fixes.css"), "html.dark:not([data-theme]) .document-manual-override summary"), "color"),
+				extractVar(extractRuleBody(readCss("styles/contrast-fixes.css"), "html.dark:not([data-theme]) .document-manual-override"), "background"),
 			],
 			[
 				extractVar(extractRuleBody(readCss("components/inventory/styles/acceptanceFooter.css"), ".acceptance-btn-primary"), "color"),

@@ -191,7 +191,7 @@
 	[data-theme="ocean"],
 	[data-theme="emerald"],
 	[data-theme="cyber_xray"],
-	html.dark
+	html.dark:not([data-theme])
 ) :is(
 	.card,
 	.section-card,
@@ -216,7 +216,7 @@
 	[data-theme="ocean"],
 	[data-theme="emerald"],
 	[data-theme="cyber_xray"],
-	html.dark
+	html.dark:not([data-theme])
 ) :is(
 	.card-header,
 	.panel-header
@@ -232,7 +232,7 @@
 	[data-theme="ocean"],
 	[data-theme="emerald"],
 	[data-theme="cyber_xray"],
-	html.dark
+	html.dark:not([data-theme])
 ) :is(
 	.card-title,
 	.panel-title
@@ -247,7 +247,7 @@
 	[data-theme="ocean"],
 	[data-theme="emerald"],
 	[data-theme="cyber_xray"],
-	html.dark
+	html.dark:not([data-theme])
 ) :is(
 	.card-subtitle,
 	.panel-subtitle
@@ -262,7 +262,7 @@
 	[data-theme="ocean"],
 	[data-theme="emerald"],
 	[data-theme="cyber_xray"],
-	html.dark
+	html.dark:not([data-theme])
 ) :is(
 	.card-body,
 	.panel-body
@@ -277,7 +277,7 @@
 	[data-theme="ocean"],
 	[data-theme="emerald"],
 	[data-theme="cyber_xray"],
-	html.dark
+	html.dark:not([data-theme])
 ) :is(
 	.card-footer,
 	.panel-footer
@@ -294,7 +294,7 @@
 	[data-theme="ocean"],
 	[data-theme="emerald"],
 	[data-theme="cyber_xray"],
-	html.dark
+	html.dark:not([data-theme])
 ) :is(
 	.popover,
 	.popover-content,
@@ -315,7 +315,7 @@
 	[data-theme="ocean"],
 	[data-theme="emerald"],
 	[data-theme="cyber_xray"],
-	html.dark
+	html.dark:not([data-theme])
 ) :is(
 	.dropdown-item,
 	.context-menu-item
@@ -330,7 +330,7 @@
 	[data-theme="ocean"],
 	[data-theme="emerald"],
 	[data-theme="cyber_xray"],
-	html.dark
+	html.dark:not([data-theme])
 ) :is(
 	.dropdown-item:hover,
 	.dropdown-item:focus,

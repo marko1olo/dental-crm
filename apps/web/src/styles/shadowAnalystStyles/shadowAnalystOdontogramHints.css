@@ -22,14 +22,14 @@
 .sa-odontogram-hint {
 	display: inline-flex; align-items: center; gap: 0.35rem; padding: 2px 8px; border-radius: 6px;
 	font-size: 0.75rem; font-weight: 600; background: var(--paper-soft);
-	border: 1px solid var(--teal, #0d9488); color: var(--ink);
+	border: 1px solid var(--teal); color: var(--ink);
 }
 
 .sa-tooth-highlight { animation: sa-pulse-highlight 2s infinite ease-in-out; }
 
 @keyframes sa-pulse-highlight {
 	0%, 100% { outline: 2px solid transparent; }
-	50% { outline: 2px solid var(--teal, #0d9488); outline-offset: 2px; }
+	50% { outline: 2px solid var(--teal); outline-offset: 2px; }
 }
 
 .sa-canal-warning {

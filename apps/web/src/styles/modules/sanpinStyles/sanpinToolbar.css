@@ -15,30 +15,40 @@
 	font-size: 0.8125rem;
 	font-weight: 600;
 	border-radius: 8px;
-	border: 1px solid var(--line, #cbd5e1);
-	background: var(--paper-soft, #f8fafc);
-	color: var(--ink, #334155);
+	border: 1px solid var(--line);
+	background: var(--paper-soft);
+	color: var(--ink);
 	cursor: pointer;
 	white-space: nowrap;
 	transition: all 0.15s ease;
 }
 
 .sanpin-btn-options:hover {
-	background: var(--paper-soft, #f1f5f9);
-	border-color: var(--brand-primary, #2563eb);
+	background: var(--paper);
+	border-color: var(--primary);
 }
 
 [data-theme="dark"] .sanpin-btn-options,
-.dark .sanpin-btn-options {
-	background: #1e293b;
-	border-color: #334155;
-	color: #cbd5e1;
+[data-theme="night"] .sanpin-btn-options,
+[data-theme="oled"] .sanpin-btn-options,
+[data-theme="ocean"] .sanpin-btn-options,
+[data-theme="emerald"] .sanpin-btn-options,
+[data-theme="cyber_xray"] .sanpin-btn-options,
+html.dark:not([data-theme]) .sanpin-btn-options {
+	background: var(--paper-soft);
+	border-color: var(--line);
+	color: var(--ink-2);
 }
 
 [data-theme="dark"] .sanpin-btn-options:hover,
-.dark .sanpin-btn-options:hover {
-	background: #334155;
-	color: #f8fafc;
+[data-theme="night"] .sanpin-btn-options:hover,
+[data-theme="oled"] .sanpin-btn-options:hover,
+[data-theme="ocean"] .sanpin-btn-options:hover,
+[data-theme="emerald"] .sanpin-btn-options:hover,
+[data-theme="cyber_xray"] .sanpin-btn-options:hover,
+html.dark:not([data-theme]) .sanpin-btn-options:hover {
+	background: var(--elev);
+	color: var(--ink);
 }
 
 /* Table Toolbar Controls: Strict 32px Height, 8px Radius */

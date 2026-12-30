@@ -129,7 +129,8 @@
 
 [data-theme="dark"] .mobile-inset-separator,
 [data-theme="night"] .mobile-inset-separator,
-[data-theme="cyber_xray"] .mobile-inset-separator {
+[data-theme="cyber_xray"] .mobile-inset-separator,
+[data-theme="oled"] .mobile-inset-separator {
 	background: var(--line-subtle, rgba(255, 255, 255, 0.06));
 }
 

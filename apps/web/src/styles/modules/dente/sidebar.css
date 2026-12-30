@@ -26,7 +26,7 @@
 [data-theme="ocean"] .sidebar,
 [data-theme="emerald"] .sidebar,
 [data-theme="cyber_xray"] .sidebar,
-html.dark .sidebar,
+html.dark:not([data-theme]) .sidebar,
 .dark .sidebar {
 	background: var(--side-bg, #0c1514);
 	border-inline-end-color: var(--line, rgba(150, 180, 172, 0.14));
@@ -35,24 +35,33 @@ html.dark .sidebar,
 [data-theme="dark"] .sidebar .brand-mark,
 [data-theme="night"] .sidebar .brand-mark,
 [data-theme="oled"] .sidebar .brand-mark,
-html.dark .sidebar .brand-mark,
-.dark .sidebar .brand-mark {
+html.dark:not([data-theme]) .sidebar .brand-mark,
+.dark .sidebar .brand-mark,
+[data-theme="ocean"] .sidebar .brand-mark,
+[data-theme="emerald"] .sidebar .brand-mark,
+[data-theme="cyber_xray"] .sidebar .brand-mark {
 	color: var(--ink, #e9f2ef);
 }
 
 [data-theme="dark"] .sidebar .nav-item,
 [data-theme="night"] .sidebar .nav-item,
 [data-theme="oled"] .sidebar .nav-item,
-html.dark .sidebar .nav-item,
-.dark .sidebar .nav-item {
+html.dark:not([data-theme]) .sidebar .nav-item,
+.dark .sidebar .nav-item,
+[data-theme="ocean"] .sidebar .nav-item,
+[data-theme="emerald"] .sidebar .nav-item,
+[data-theme="cyber_xray"] .sidebar .nav-item {
 	color: var(--ink-2, #b9c9c4);
 }
 
 [data-theme="dark"] .sidebar .nav-item:hover,
 [data-theme="night"] .sidebar .nav-item:hover,
 [data-theme="oled"] .sidebar .nav-item:hover,
-html.dark .sidebar .nav-item:hover,
-.dark .sidebar .nav-item:hover {
+html.dark:not([data-theme]) .sidebar .nav-item:hover,
+.dark .sidebar .nav-item:hover,
+[data-theme="ocean"] .sidebar .nav-item:hover,
+[data-theme="emerald"] .sidebar .nav-item:hover,
+[data-theme="cyber_xray"] .sidebar .nav-item:hover {
 	background: rgba(255, 255, 255, 0.06);
 	color: var(--ink, #e9f2ef);
 }
@@ -60,10 +69,13 @@ html.dark .sidebar .nav-item:hover,
 [data-theme="dark"] .sidebar .nav-item.active,
 [data-theme="night"] .sidebar .nav-item.active,
 [data-theme="oled"] .sidebar .nav-item.active,
-html.dark .sidebar .nav-item.active,
-.dark .sidebar .nav-item.active {
+html.dark:not([data-theme]) .sidebar .nav-item.active,
+.dark .sidebar .nav-item.active,
+[data-theme="ocean"] .sidebar .nav-item.active,
+[data-theme="emerald"] .sidebar .nav-item.active,
+[data-theme="cyber_xray"] .sidebar .nav-item.active {
 	background: var(--primary-soft);
-	color: var(--primary-text, var(--teal-text, #2dd4bf));
+	color: var(--primary-text, var(--teal-text));
 }
 
 .brand-mark {
@@ -152,8 +164,9 @@ html.dark .sidebar .nav-item.active,
 	font-weight: 600;
 }
 [data-theme="dark"] .nav-item.active,
-[data-theme="night"] .nav-item.active {
-	color: var(--primary-text, var(--teal-text, #2dd4bf));
+[data-theme="night"] .nav-item.active,
+[data-theme="oled"] .nav-item.active {
+	color: var(--primary-text, var(--teal-text));
 }
 .nav-item svg {
 	width: 19px;
@@ -229,10 +242,20 @@ html.dark .sidebar .nav-item.active,
 
 [data-theme="dark"] .sidebar .nav-copy small,
 [data-theme="dark"] .nav-copy small,
-html.dark .sidebar .nav-copy small,
-html.dark .nav-copy small,
+html.dark:not([data-theme]) .sidebar .nav-copy small,
+html.dark:not([data-theme]) .nav-copy small,
 .dark .sidebar .nav-copy small,
-.dark .nav-copy small {
+.dark .nav-copy small,
+[data-theme="night"] .sidebar .nav-copy small,
+[data-theme="oled"] .sidebar .nav-copy small,
+[data-theme="ocean"] .sidebar .nav-copy small,
+[data-theme="emerald"] .sidebar .nav-copy small,
+[data-theme="cyber_xray"] .sidebar .nav-copy small,
+[data-theme="night"] .nav-copy small,
+[data-theme="oled"] .nav-copy small,
+[data-theme="ocean"] .nav-copy small,
+[data-theme="emerald"] .nav-copy small,
+[data-theme="cyber_xray"] .nav-copy small {
 	color: var(--ink-muted, #94a3b8);
 }
 
@@ -243,16 +266,24 @@ html.dark .nav-copy small,
 
 [data-theme="dark"] .sidebar .nav-item:hover .nav-copy small,
 [data-theme="night"] .sidebar .nav-item:hover .nav-copy small,
-html.dark .sidebar .nav-item:hover .nav-copy small,
-.dark .sidebar .nav-item:hover .nav-copy small {
+html.dark:not([data-theme]) .sidebar .nav-item:hover .nav-copy small,
+.dark .sidebar .nav-item:hover .nav-copy small,
+[data-theme="oled"] .sidebar .nav-item:hover .nav-copy small,
+[data-theme="ocean"] .sidebar .nav-item:hover .nav-copy small,
+[data-theme="emerald"] .sidebar .nav-item:hover .nav-copy small,
+[data-theme="cyber_xray"] .sidebar .nav-item:hover .nav-copy small {
 	color: var(--ink, #f8fafc);
 }
 
 [data-theme="dark"] .sidebar .nav-item.active .nav-copy small,
 [data-theme="night"] .sidebar .nav-item.active .nav-copy small,
-html.dark .sidebar .nav-item.active .nav-copy small,
-.dark .sidebar .nav-item.active .nav-copy small {
-	color: var(--primary-text, var(--teal-text, #5eead4));
+html.dark:not([data-theme]) .sidebar .nav-item.active .nav-copy small,
+.dark .sidebar .nav-item.active .nav-copy small,
+[data-theme="oled"] .sidebar .nav-item.active .nav-copy small,
+[data-theme="ocean"] .sidebar .nav-item.active .nav-copy small,
+[data-theme="emerald"] .sidebar .nav-item.active .nav-copy small,
+[data-theme="cyber_xray"] .sidebar .nav-item.active .nav-copy small {
+	color: var(--primary-text, var(--teal-text));
 }
 
 /* Компактная клиническая плотность на экранах высотой <= 960px */

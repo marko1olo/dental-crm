@@ -111,7 +111,7 @@ function assertBalancedBraces(css: string, relPath: string): void {
 
 function extractRuleBody(css: string, selector: string): string {
 	const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-	const re = new RegExp(`(?:^|[}\\s,])${escaped}\\s*\\{([^}]*)\\}`, "m");
+	const re = new RegExp(`(?:^|[}\\s,])${escaped}(?:\\s*,[^\\{]*)?\\s*\\{([^}]*)\\}`, "m");
 	const match = re.exec(css);
 	assert.ok(match?.[1], `Expected CSS rule body for selector "${selector}"`);
 	return match[1];

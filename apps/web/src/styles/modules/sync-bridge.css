@@ -362,22 +362,26 @@
 }
 
 [data-theme="dark"] .compliance-bar,
-[data-theme="night"] .compliance-bar {
+[data-theme="night"] .compliance-bar,
+[data-theme="oled"] .compliance-bar {
 	background: var(--glass-panel, rgba(15, 23, 42, 0.7));
 	border-color: var(--glass-border, rgba(255, 255, 255, 0.1));
 }
 
 [data-theme="dark"] .compliance-bar summary,
-[data-theme="night"] .compliance-bar summary {
-	color: var(--teal-light, #2dd4bf);
+[data-theme="night"] .compliance-bar summary,
+[data-theme="oled"] .compliance-bar summary {
+	color: var(--teal-light);
 }
 
 [data-theme="dark"] .compliance-bar summary::after,
-[data-theme="night"] .compliance-bar summary::after {
+[data-theme="night"] .compliance-bar summary::after,
+[data-theme="oled"] .compliance-bar summary::after {
 	color: var(--muted, #94a3b8);
 }
 
 [data-theme="dark"] .compliance-bar p,
-[data-theme="night"] .compliance-bar p {
+[data-theme="night"] .compliance-bar p,
+[data-theme="oled"] .compliance-bar p {
 	color: var(--ink, #f8fafc);
 }

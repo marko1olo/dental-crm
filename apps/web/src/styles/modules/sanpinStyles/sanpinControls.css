@@ -26,7 +26,8 @@
 }
 
 [data-theme="dark"] .sanpin-period-switch,
-.dark .sanpin-period-switch {
+.dark .sanpin-period-switch,
+[data-theme="oled"] .sanpin-period-switch {
 	background: var(--paper-soft);
 	border-color: var(--line);
 }
@@ -54,7 +55,8 @@
 }
 
 [data-theme="dark"] .sanpin-period-btn:hover,
-.dark .sanpin-period-btn:hover {
+.dark .sanpin-period-btn:hover,
+[data-theme="oled"] .sanpin-period-btn:hover {
 	color: #f8fafc;
 }
 
@@ -66,7 +68,8 @@
 }
 
 [data-theme="dark"] .sanpin-period-btn.active,
-.dark .sanpin-period-btn.active {
+.dark .sanpin-period-btn.active,
+[data-theme="oled"] .sanpin-period-btn.active {
 	background: var(--paper-strong);
 	color: var(--primary-text);
 	box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);

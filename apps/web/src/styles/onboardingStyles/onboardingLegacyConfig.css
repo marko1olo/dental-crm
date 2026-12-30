@@ -81,9 +81,9 @@
 
 .onboarding-shell .role-picker button.active,
 .onboarding-shell .specialty-strip button.active {
-	background: var(--teal);
+	background: var(--primary);
 	border-color: var(--teal);
-	color: var(--on-teal, #ffffff);
+	color: var(--primary-fg, #ffffff);
 	font-weight: 600;
 	box-shadow: var(--shadow-1);
 }

@@ -100,6 +100,6 @@
 }
 .roster-cell-add-btn:hover {
 	background: var(--teal-soft);
-	color: var(--teal);
+	color: var(--teal-text);
 	border-color: var(--teal);
 }

@@ -40,7 +40,7 @@
 	border-radius: 8px;
 	border: 1px solid var(--line, #e2e8f0);
 	background: var(--paper, #fff);
-	color: var(--ink, #1e293b);
+	color: var(--ink);
 	font-size: 0.75rem;
 	font-weight: 500;
 	text-align: left;
@@ -60,8 +60,8 @@
 
 ._ccm-action-item.active {
 	background: var(--teal-surface, #f0fdfa);
-	color: var(--primary-text, #0f766e);
-	border-color: var(--teal, #0d9488);
+	color: var(--primary-text);
+	border-color: var(--teal);
 	font-weight: 600;
 }
 

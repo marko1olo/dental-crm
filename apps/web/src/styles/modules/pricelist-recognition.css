@@ -160,7 +160,7 @@
 }
 
 .pricelist-image-upload svg {
-	color: var(--teal);
+	color: var(--teal-text);
 	grid-row: 1 / 3;
 	height: 22px;
 	width: 22px;

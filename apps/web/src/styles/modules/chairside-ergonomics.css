@@ -97,7 +97,8 @@ body:has(.chairside-privacy-bottom-badge) .chairside-toast-container {
 }
 
 [data-theme="dark"] .chairside-toast-card,
-.dark .chairside-toast-card {
+.dark .chairside-toast-card,
+[data-theme="oled"] .chairside-toast-card {
 	background: #0f172a;
 	border-color: rgba(148, 163, 184, 0.22);
 	box-shadow: 0 14px 36px -4px rgba(0, 0, 0, 0.65), 0 0 1px rgba(20, 184, 166, 0.35);
@@ -182,8 +183,8 @@ body:has(.chairside-privacy-bottom-badge) .chairside-toast-container {
 	padding: 0 10px;
 	font-size: 12px;
 	font-weight: 600;
-	color: #ffffff;
-	background: var(--teal);
+	color: var(--primary-fg, #ffffff);
+	background: var(--primary);
 	border: none;
 	border-radius: 8px;
 	display: inline-flex;
@@ -251,7 +252,8 @@ body:has(.checkout-bottom-bar, .sticky-bottom-actions, .mobile-tab-bar, [data-te
 }
 
 [data-theme="dark"] .chairside-privacy-bottom-badge,
-.dark .chairside-privacy-bottom-badge {
+.dark .chairside-privacy-bottom-badge,
+[data-theme="oled"] .chairside-privacy-bottom-badge {
 	background: #0f172a;
 	border-color: rgba(20, 184, 166, 0.45);
 	color: #f8fafc;
@@ -267,7 +269,7 @@ body:has(.checkout-bottom-bar, .sticky-bottom-actions, .mobile-tab-bar, [data-te
 	width: 7px;
 	height: 7px;
 	border-radius: 50%;
-	background: var(--teal);
+	background: var(--primary);
 	animation: chairsidePulse 1.8s infinite;
 	flex-shrink: 0;
 }

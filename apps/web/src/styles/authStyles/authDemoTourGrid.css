@@ -70,8 +70,8 @@
 
 .auth-demo-role-card.selected {
 	background: rgba(13, 148, 136, 0.16);
-	border-color: var(--teal, #0d9488);
-	box-shadow: 0 0 0 1px var(--teal, #0d9488), 0 8px 24px rgba(13, 148, 136, 0.22);
+	border-color: var(--teal);
+	box-shadow: 0 0 0 1px var(--teal), 0 8px 24px rgba(13, 148, 136, 0.22);
 }
 
 .auth-demo-role-top {

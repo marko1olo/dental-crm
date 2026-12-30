@@ -70,7 +70,7 @@
 }
 
 .auth-pin-dot.filled {
-	background: var(--teal, #0d9488);
+	background: var(--primary);
 	transform: scale(1.1);
 	box-shadow: var(--shadow-1);
 }

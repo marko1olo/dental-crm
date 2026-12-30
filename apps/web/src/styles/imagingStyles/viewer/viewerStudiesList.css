@@ -41,7 +41,7 @@
 }
 
 .imaging-row.active {
-	border-color: var(--teal, #0d9488);
+	border-color: var(--teal);
 	box-shadow: 0 0 0 2px rgba(13, 148, 136, 0.25);
 }
 
@@ -91,18 +91,20 @@
 .imaging-row-select[aria-pressed="true"] {
 	background: var(--primary-soft, rgba(13, 148, 136, 0.18));
 	color: var(--ink);
-	border-color: var(--primary, #0d9488);
+	border-color: var(--primary);
 	font-weight: 700;
 }
 
 [data-theme="dark"] .imaging-row .imaging-row-select,
-[data-theme="dark"] .imaging-row .doc-link {
+[data-theme="dark"] .imaging-row .doc-link,
+[data-theme="oled"] .imaging-row .imaging-row-select,
+[data-theme="oled"] .imaging-row .doc-link {
 	color: #f1f5f9;
 	background: rgba(255, 255, 255, 0.06);
 	border-color: rgba(255, 255, 255, 0.16);
 }
 
-[data-theme="dark"] .imaging-row .imaging-row-select[aria-pressed="true"] {
+[data-theme="dark"] .imaging-row .imaging-row-select[aria-pressed="true"], [data-theme="oled"] .imaging-row .imaging-row-select[aria-pressed="true"] {
 	background: rgba(13, 148, 136, 0.24);
 	border-color: #14b8a6;
 	color: #ffffff;

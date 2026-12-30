@@ -31,9 +31,14 @@
 }
 
 [data-theme="dark"] .sanpin-bottom-sheet,
-.dark .sanpin-bottom-sheet {
-	background: #0f172a;
-	border-top-color: #334155;
+[data-theme="night"] .sanpin-bottom-sheet,
+[data-theme="oled"] .sanpin-bottom-sheet,
+[data-theme="ocean"] .sanpin-bottom-sheet,
+[data-theme="emerald"] .sanpin-bottom-sheet,
+[data-theme="cyber_xray"] .sanpin-bottom-sheet,
+html.dark:not([data-theme]) .sanpin-bottom-sheet {
+	background: var(--paper-strong);
+	border-top-color: var(--line);
 	box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.5);
 }
 
@@ -41,14 +46,19 @@
 	width: 36px;
 	height: 5px;
 	border-radius: 9999px;
-	background: var(--line, #cbd5e1);
+	background: var(--line-strong, var(--line));
 	margin: 0 auto 0.35rem;
 	flex-shrink: 0;
 }
 
 [data-theme="dark"] .sanpin-bottom-sheet-handle,
-.dark .sanpin-bottom-sheet-handle {
-	background: #475569;
+[data-theme="night"] .sanpin-bottom-sheet-handle,
+[data-theme="oled"] .sanpin-bottom-sheet-handle,
+[data-theme="ocean"] .sanpin-bottom-sheet-handle,
+[data-theme="emerald"] .sanpin-bottom-sheet-handle,
+[data-theme="cyber_xray"] .sanpin-bottom-sheet-handle,
+html.dark:not([data-theme]) .sanpin-bottom-sheet-handle {
+	background: var(--line-strong);
 }
 
 .sanpin-bottom-sheet-item {
@@ -59,9 +69,9 @@
 	min-height: 48px;
 	padding: 0.75rem 1rem;
 	border-radius: 12px;
-	border: 1px solid var(--line, #e2e8f0);
-	background: var(--paper-soft, #f8fafc);
-	color: var(--ink, #0f172a);
+	border: 1px solid var(--line);
+	background: var(--paper-soft);
+	color: var(--ink);
 	font-size: 0.875rem;
 	font-weight: 600;
 	text-align: left;
@@ -70,17 +80,22 @@
 }
 
 [data-theme="dark"] .sanpin-bottom-sheet-item,
-.dark .sanpin-bottom-sheet-item {
-	background: #1e293b;
-	border-color: #334155;
-	color: #f8fafc;
+[data-theme="night"] .sanpin-bottom-sheet-item,
+[data-theme="oled"] .sanpin-bottom-sheet-item,
+[data-theme="ocean"] .sanpin-bottom-sheet-item,
+[data-theme="emerald"] .sanpin-bottom-sheet-item,
+[data-theme="cyber_xray"] .sanpin-bottom-sheet-item,
+html.dark:not([data-theme]) .sanpin-bottom-sheet-item {
+	background: var(--elev);
+	border-color: var(--line);
+	color: var(--ink);
 }
 
 .sanpin-bottom-sheet-item:hover,
 .sanpin-bottom-sheet-item:active {
-	background: var(--teal, #0d9488);
-	color: #ffffff;
-	border-color: var(--teal, #0d9488);
+	background: var(--primary);
+	color: var(--primary-fg, #ffffff);
+	border-color: var(--primary);
 }
 
 @keyframes sanpinBackdropFadeIn {

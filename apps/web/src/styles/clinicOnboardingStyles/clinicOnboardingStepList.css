@@ -60,9 +60,9 @@
 }
 
 .onboarding-step-list button.active {
-	background: var(--teal);
+	background: var(--primary);
 	border-color: var(--teal);
-	color: #ffffff;
+	color: var(--primary-fg, #ffffff);
 }
 
 .onboarding-step-list button.done {

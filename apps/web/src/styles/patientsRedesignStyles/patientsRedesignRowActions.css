@@ -27,12 +27,12 @@
 }
 
 .patient-row-book-btn {
-	background: var(--teal); color: var(--paper);
+	background: var(--primary); color: var(--primary-fg, #ffffff);
 	border: 1px solid var(--teal);
 }
 
 .patient-row-book-btn:hover {
-	background: var(--teal-dark, var(--teal)); opacity: 0.95;
+	background: var(--primary-hover); opacity: 0.95;
 }
 
 .patient-row-more-btn {
@@ -82,25 +82,37 @@
 }
 
 /* Dark and High Contrast Theme Invariants */
-[data-theme="dark"] .patient-row-chart-btn, [data-theme="night"] .patient-row-chart-btn,
-[data-theme="contrast"] .patient-row-chart-btn, [data-theme="cyber_xray"] .patient-row-chart-btn {
+[data-theme="dark"] .patient-row-chart-btn,
+[data-theme="night"] .patient-row-chart-btn,
+[data-theme="contrast"] .patient-row-chart-btn,
+[data-theme="cyber_xray"] .patient-row-chart-btn,
+[data-theme="oled"] .patient-row-chart-btn {
 	background: var(--paper-soft); color: var(--ink);
 	border-color: var(--line);
 }
 
-[data-theme="dark"] .patient-row-chart-btn:hover, [data-theme="night"] .patient-row-chart-btn:hover,
-[data-theme="contrast"] .patient-row-chart-btn:hover, [data-theme="cyber_xray"] .patient-row-chart-btn:hover {
-	background: var(--teal-surface); color: var(--teal-light, var(--teal));
+[data-theme="dark"] .patient-row-chart-btn:hover,
+[data-theme="night"] .patient-row-chart-btn:hover,
+[data-theme="contrast"] .patient-row-chart-btn:hover,
+[data-theme="cyber_xray"] .patient-row-chart-btn:hover,
+[data-theme="oled"] .patient-row-chart-btn:hover {
+	background: var(--teal-surface); color: var(--teal-light);
 	border-color: var(--teal);
 }
 
-[data-theme="dark"] .patient-row-menu-dropdown, [data-theme="night"] .patient-row-menu-dropdown,
-[data-theme="contrast"] .patient-row-menu-dropdown, [data-theme="cyber_xray"] .patient-row-menu-dropdown {
+[data-theme="dark"] .patient-row-menu-dropdown,
+[data-theme="night"] .patient-row-menu-dropdown,
+[data-theme="contrast"] .patient-row-menu-dropdown,
+[data-theme="cyber_xray"] .patient-row-menu-dropdown,
+[data-theme="oled"] .patient-row-menu-dropdown {
 	background: var(--paper); border-color: var(--line-strong);
 	box-shadow: 0 12px 30px -5px rgba(0, 0, 0, 0.7);
 }
 
-[data-theme="dark"] .patient-row-menu-dropdown button:hover, [data-theme="night"] .patient-row-menu-dropdown button:hover,
-[data-theme="contrast"] .patient-row-menu-dropdown button:hover, [data-theme="cyber_xray"] .patient-row-menu-dropdown button:hover {
-	background: var(--teal-surface); color: var(--teal-light, var(--teal));
+[data-theme="dark"] .patient-row-menu-dropdown button:hover,
+[data-theme="night"] .patient-row-menu-dropdown button:hover,
+[data-theme="contrast"] .patient-row-menu-dropdown button:hover,
+[data-theme="cyber_xray"] .patient-row-menu-dropdown button:hover,
+[data-theme="oled"] .patient-row-menu-dropdown button:hover {
+	background: var(--teal-surface); color: var(--teal-light);
 }

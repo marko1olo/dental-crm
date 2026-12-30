@@ -14,7 +14,7 @@
 	--doc-bg-subtle: var(--paper-soft, #f8fafc);
 	--doc-text-main: var(--ink, #0f172a);
 	--doc-text-muted: var(--muted, #64748b);
-	--doc-accent: var(--teal, #0d9488);
+	--doc-accent: var(--teal);
 	--doc-accent-hover: var(--teal-dark, #0f766e);
 	--doc-accent-surface: var(--teal-surface, rgba(13, 148, 136, 0.08));
 	--doc-badge-draft-bg: var(--warn-bg, rgba(245, 158, 11, 0.1));
@@ -27,9 +27,10 @@
 [data-theme="night"],
 [data-theme="cyber_xray"],
 [data-theme="ocean"],
-[data-theme="emerald"] {
+[data-theme="emerald"],
+[data-theme="oled"] {
 	--doc-border: var(--line, rgba(255, 255, 255, 0.1));
-	--doc-bg-card: var(--paper, #1e293b);
+	--doc-bg-card: var(--paper);
 	--doc-bg-subtle: var(--paper-soft, #0f172a);
 	--doc-text-main: var(--ink, #f8fafc);
 	--doc-text-muted: var(--muted, #94a3b8);

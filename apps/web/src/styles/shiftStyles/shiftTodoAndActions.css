@@ -21,7 +21,7 @@
 	width: 100%;
 }
 
-.action-tile svg { color: var(--teal); height: 24px; width: 24px; }
+.action-tile svg { color: var(--teal-text); height: 24px; width: 24px; }
 .action-tile span { color: var(--ink); display: block; font-size: 19px; font-weight: 900; line-height: 1.1; }
 .action-tile p { color: var(--muted); margin: 5px 0 0; }
 .action-tile small { color: var(--muted); display: block; font-size: 12px; line-height: 1.35; margin-top: 5px; }

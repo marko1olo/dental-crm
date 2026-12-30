@@ -65,7 +65,7 @@
 	display: block;
 	font-size: 12px;
 	font-weight: 600;
-	color: var(--primary-text, #0f766e);
+	color: var(--primary-text);
 	margin-bottom: 6px;
 }
 

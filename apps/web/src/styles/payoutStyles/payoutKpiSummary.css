@@ -45,8 +45,8 @@
   font-weight: 600;
   padding: 3px 8px;
   border-radius: 12px;
-  background: color-mix(in srgb, var(--teal) 12%, transparent);
-  color: var(--teal);
+  background: var(--teal-soft);
+  color: var(--teal-text);
   border: 1px solid color-mix(in srgb, var(--teal) 24%, transparent);
 }
 .doctor-wallet-card-doctor {

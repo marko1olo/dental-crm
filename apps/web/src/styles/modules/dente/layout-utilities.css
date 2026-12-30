@@ -176,12 +176,13 @@
 .status-flow-step.done {
 	background: var(--teal-surface, rgba(13, 148, 136, 0.08));
 	border-color: var(--teal-ring, rgba(13, 148, 136, 0.25));
-	color: var(--primary-text, #0f766e);
+	color: var(--primary-text);
 	font-weight: 600;
 }
 [data-theme="dark"] .status-flow-step.done,
-[data-theme="night"] .status-flow-step.done {
-	color: var(--teal-text, var(--teal-2, #2dd4bf));
+[data-theme="night"] .status-flow-step.done,
+[data-theme="oled"] .status-flow-step.done {
+	color: var(--teal-text);
 }
 .status-flow-arrow {
 	color: var(--line-strong, #cbd5e1);

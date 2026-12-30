@@ -92,8 +92,13 @@
 }
 
 [data-theme="dark"] .topbar .eyebrow,
-html.dark .topbar .eyebrow,
-.dark .topbar .eyebrow {
+html.dark:not([data-theme]) .topbar .eyebrow,
+.dark .topbar .eyebrow,
+[data-theme="night"] .topbar .eyebrow,
+[data-theme="oled"] .topbar .eyebrow,
+[data-theme="ocean"] .topbar .eyebrow,
+[data-theme="emerald"] .topbar .eyebrow,
+[data-theme="cyber_xray"] .topbar .eyebrow {
 	color: var(--ink-muted, #94a3b8) !important;
 }
 

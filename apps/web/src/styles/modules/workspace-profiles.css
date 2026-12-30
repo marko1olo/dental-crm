@@ -129,7 +129,7 @@
 }
 
 .access-policy-head svg {
-	color: var(--teal);
+	color: var(--teal-text);
 	height: 22px;
 	width: 22px;
 }

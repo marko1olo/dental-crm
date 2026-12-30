@@ -17,7 +17,8 @@
 [data-theme="dark"] .patient-admin-actions.sticky-patient-actions,
 [data-theme="night"] .patient-admin-actions.sticky-patient-actions,
 [data-theme="contrast"] .patient-admin-actions.sticky-patient-actions,
-[data-theme="cyber_xray"] .patient-admin-actions.sticky-patient-actions {
+[data-theme="cyber_xray"] .patient-admin-actions.sticky-patient-actions,
+[data-theme="oled"] .patient-admin-actions.sticky-patient-actions {
 	background: transparent !important;
 	border-top-color: transparent !important;
 	box-shadow: none !important;

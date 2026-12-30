@@ -31,14 +31,16 @@
 }
 
 [data-theme="dark"] .sanpin-btn-primary-cta,
-.dark .sanpin-btn-primary-cta {
+.dark .sanpin-btn-primary-cta,
+[data-theme="oled"] .sanpin-btn-primary-cta {
 	background: var(--primary);
 	border-color: var(--primary);
 	color: var(--primary-fg);
 }
 
 [data-theme="dark"] .sanpin-btn-primary-cta:hover,
-.dark .sanpin-btn-primary-cta:hover {
+.dark .sanpin-btn-primary-cta:hover,
+[data-theme="oled"] .sanpin-btn-primary-cta:hover {
 	background: var(--primary-hover);
 	border-color: var(--primary-hover);
 }
@@ -70,14 +72,16 @@
 }
 
 [data-theme="dark"] .sanpin-btn-export-cta,
-.dark .sanpin-btn-export-cta {
+.dark .sanpin-btn-export-cta,
+[data-theme="oled"] .sanpin-btn-export-cta {
 	background: var(--paper-soft);
 	border-color: var(--line);
 	color: var(--ink);
 }
 
 [data-theme="dark"] .sanpin-btn-export-cta:hover,
-.dark .sanpin-btn-export-cta:hover {
+.dark .sanpin-btn-export-cta:hover,
+[data-theme="oled"] .sanpin-btn-export-cta:hover {
 	background: var(--paper);
 	border-color: var(--primary);
 	color: var(--primary-text);

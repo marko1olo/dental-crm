@@ -267,7 +267,7 @@
 }
 
 .dictation-level-track span {
-	background: var(--teal);
+	background: var(--primary);
 	border-radius: inherit;
 	display: block;
 	height: 100%;

@@ -68,7 +68,7 @@
 .roster-title-badge {
 	background: var(--teal-soft);
 	border: 1px solid var(--teal);
-	color: var(--primary-text, var(--teal));
+	color: var(--primary-text);
 	font-weight: 700;
 	border-radius: 9999px;
 	padding: 0.25rem 0.75rem;

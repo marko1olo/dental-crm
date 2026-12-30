@@ -32,8 +32,8 @@
 }
 
 .marketing-channel-btn--active {
-	background: var(--teal);
-	color: var(--paper);
+	background: var(--primary);
+	color: var(--primary-fg, #ffffff);
 }
 
 .marketing-message-box {
@@ -108,5 +108,5 @@
 
 .marketing-var-chip:hover {
 	border-color: var(--teal);
-	color: var(--teal);
+	color: var(--teal-text);
 }

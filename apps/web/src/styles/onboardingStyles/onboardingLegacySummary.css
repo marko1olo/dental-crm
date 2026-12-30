@@ -23,9 +23,9 @@
 }
 
 .onboarding-shell .weekday-toggle-row button.active {
-	background: var(--teal);
+	background: var(--primary);
 	border-color: var(--teal);
-	color: var(--on-teal, #ffffff);
+	color: var(--primary-fg, #ffffff);
 	font-weight: 600;
 }
 

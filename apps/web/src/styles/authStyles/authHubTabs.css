@@ -69,14 +69,14 @@
 }
 
 .auth-segmented-btn.active {
-	color: #ffffff;
-	background: #0d9488;
+	color: var(--primary-fg, #ffffff);
+	background: var(--primary);
 	font-weight: 600;
 	box-shadow: 0 2px 8px rgba(13, 148, 136, 0.35);
 }
 
 .auth-segmented-btn--highlight.active {
-	color: #ffffff;
-	background: #0d9488;
+	color: var(--primary-fg, #ffffff);
+	background: var(--primary);
 	box-shadow: 0 2px 8px rgba(13, 148, 136, 0.35);
 }

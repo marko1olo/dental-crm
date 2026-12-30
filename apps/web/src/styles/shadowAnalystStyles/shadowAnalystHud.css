@@ -68,7 +68,7 @@
 	padding: 0.35rem 0.75rem;
 	border-radius: 9999px;
 	background: var(--paper-strong, #fff);
-	border: 1px solid var(--teal, #0d9488);
+	border: 1px solid var(--teal);
 	box-shadow: var(--shadow-2, 0 4px 12px rgba(0, 0, 0, 0.12));
 	cursor: pointer;
 	user-select: none;

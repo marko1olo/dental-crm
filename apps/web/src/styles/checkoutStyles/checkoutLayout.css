@@ -44,10 +44,10 @@
 	color: var(--ink, #0f172a);
 }
 
-html.dark .plan-scenarios h2,
-html.dark .plan-scenarios h3,
-html.dark .payment-capture h2,
-html.dark .payment-capture h3,
+html.dark:not([data-theme]) .plan-scenarios h2,
+html.dark:not([data-theme]) .plan-scenarios h3,
+html.dark:not([data-theme]) .payment-capture h2,
+html.dark:not([data-theme]) .payment-capture h3,
 [data-theme="dark"] .plan-scenarios h2,
 [data-theme="dark"] .plan-scenarios h3,
 [data-theme="dark"] .payment-capture h2,
@@ -55,7 +55,23 @@ html.dark .payment-capture h3,
 [data-theme="night"] .plan-scenarios h2,
 [data-theme="night"] .plan-scenarios h3,
 [data-theme="night"] .payment-capture h2,
-[data-theme="night"] .payment-capture h3 {
+[data-theme="night"] .payment-capture h3,
+[data-theme="oled"] .plan-scenarios h2,
+[data-theme="ocean"] .plan-scenarios h2,
+[data-theme="emerald"] .plan-scenarios h2,
+[data-theme="cyber_xray"] .plan-scenarios h2,
+[data-theme="oled"] .plan-scenarios h3,
+[data-theme="ocean"] .plan-scenarios h3,
+[data-theme="emerald"] .plan-scenarios h3,
+[data-theme="cyber_xray"] .plan-scenarios h3,
+[data-theme="oled"] .payment-capture h2,
+[data-theme="ocean"] .payment-capture h2,
+[data-theme="emerald"] .payment-capture h2,
+[data-theme="cyber_xray"] .payment-capture h2,
+[data-theme="oled"] .payment-capture h3,
+[data-theme="ocean"] .payment-capture h3,
+[data-theme="emerald"] .payment-capture h3,
+[data-theme="cyber_xray"] .payment-capture h3 {
 	color: #f8fafc;
 }
 

@@ -15,7 +15,7 @@
 	border-radius: 6px;
 }
 
-:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .pro-a4-zoom-group {
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark:not([data-theme]), .dark) .pro-a4-zoom-group {
 	background-color: var(--paper-soft, #172220);
 	border-color: var(--line, rgba(150, 180, 172, 0.14));
 }
@@ -47,16 +47,16 @@
 	box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
 }
 
-:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .pro-a4-zoom-btn {
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark:not([data-theme]), .dark) .pro-a4-zoom-btn {
 	color: var(--ink-muted, #9eb3ad);
 }
 
-:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .pro-a4-zoom-btn:hover {
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark:not([data-theme]), .dark) .pro-a4-zoom-btn:hover {
 	color: var(--ink, #e9f2ef);
 	background-color: rgba(255, 255, 255, 0.06);
 }
 
-:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .pro-a4-zoom-btn.active {
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark:not([data-theme]), .dark) .pro-a4-zoom-btn.active {
 	color: var(--ink, #e9f2ef);
 	background-color: var(--paper-strong, #15211f);
 	border-color: var(--line-strong, rgba(150, 180, 172, 0.28));
@@ -68,7 +68,7 @@
 	height: 26px;
 	display: inline-flex;
 	align-items: center;
-	color: var(--teal, #0f766e);
+	color: var(--teal-text);
 	background-color: var(--teal-soft, #ccfbf1);
 	border: 1px solid var(--teal-line, rgba(13, 148, 136, 0.3));
 	padding: 0 8px;
@@ -76,7 +76,7 @@
 	white-space: nowrap;
 }
 
-:is([data-theme="dark"], [data-theme="night"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], .dark) .pro-a4-format-badge {
+:is([data-theme="dark"], [data-theme="night"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], [data-theme="oled"], .dark) .pro-a4-format-badge {
 	color: #5eead4;
 	background-color: rgba(13, 148, 136, 0.2);
 	border-color: rgba(13, 148, 136, 0.4);
@@ -92,8 +92,8 @@
 	padding: 0 12px;
 	font-size: 12px;
 	font-weight: 600;
-	background-color: var(--teal, #0f766e);
-	color: #ffffff;
+	background-color: var(--primary);
+	color: var(--primary-fg, #ffffff);
 	border: none;
 	border-radius: 6px;
 	cursor: pointer;
@@ -103,7 +103,7 @@
 }
 
 .pro-a4-print-btn:hover {
-	background-color: var(--teal-dark, #0d655e);
+	background-color: var(--primary-hover);
 }
 
 .pro-a4-print-btn:active {

@@ -90,7 +90,7 @@
 
 .role-queue-header-row .toggle-queues-btn {
 	font-size: 13px;
-	color: var(--teal);
+	color: var(--teal-text);
 	font-weight: 600;
 	cursor: pointer;
 	background: transparent;

@@ -10,7 +10,7 @@
 	height: 24px;
 	border-radius: 6px;
 	background: var(--teal-soft, rgba(13, 148, 136, 0.14));
-	color: var(--teal, #0d9488);
+	color: var(--teal-text);
 	flex-shrink: 0;
 }
 
@@ -24,14 +24,15 @@
 	font-size: 11.5px;
 	font-weight: 700;
 	background: var(--teal-soft, rgba(13, 148, 136, 0.15));
-	border: 1px solid var(--teal, #0d9488);
-	color: var(--primary-text, var(--teal, #0f766e));
+	border: 1px solid var(--teal);
+	color: var(--primary-text);
 	white-space: nowrap;
 }
 
 [data-theme="dark"] .clinical-active-tooth-badge,
-.dark .clinical-active-tooth-badge {
-	color: #2dd4bf;
+.dark .clinical-active-tooth-badge,
+[data-theme="oled"] .clinical-active-tooth-badge {
+	color: var(--teal-text);
 }
 
 .clinical-tooth-status-pill {
@@ -74,15 +75,15 @@ button.clinical-tooth-btn {
 
 .clinical-tooth-btn:hover:not(.active):not([data-active="true"]) {
 	background: var(--paper-soft);
-	border-color: var(--teal, #0d9488);
-	color: var(--primary-text, var(--teal));
+	border-color: var(--teal);
+	color: var(--primary-text);
 }
 
 .clinical-tooth-btn.active,
 .clinical-tooth-btn[data-active="true"] {
-	background: var(--teal, #0d9488);
+	background: var(--primary);
 	border-color: var(--teal-dark, #0f766e);
-	color: #ffffff;
+	color: var(--primary-fg, #ffffff);
 	box-shadow: 0 1px 3px rgba(13, 148, 136, 0.25);
 }
 
@@ -121,7 +122,7 @@ button.clinical-protocol-card {
 }
 
 .clinical-protocol-card:hover {
-	border-color: var(--teal, #0d9488);
+	border-color: var(--teal);
 	background: var(--paper-strong, var(--paper));
 	transform: translateY(-1px);
 	box-shadow: 0 3px 8px rgba(13, 148, 136, 0.12);
@@ -137,14 +138,15 @@ button.clinical-protocol-card {
 	font-weight: 700;
 	font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 	background: var(--teal-soft, rgba(13, 148, 136, 0.14));
-	color: var(--primary-text, var(--teal, #0f766e));
+	color: var(--primary-text);
 	border: 1px solid rgba(13, 148, 136, 0.25);
 	flex-shrink: 0;
 }
 
 [data-theme="dark"] .clinical-protocol-icd-badge,
-.dark .clinical-protocol-icd-badge {
-	color: #2dd4bf;
+.dark .clinical-protocol-icd-badge,
+[data-theme="oled"] .clinical-protocol-icd-badge {
+	color: var(--teal-text);
 }
 
 /* ==========================================================================
