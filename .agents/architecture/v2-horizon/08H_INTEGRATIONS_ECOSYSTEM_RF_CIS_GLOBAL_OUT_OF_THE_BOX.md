@@ -1,6 +1,7 @@
 # 🔌 Том 08H — Библия Интеграций «Из Коробки»: РФ + СНГ + Мир (6 Универсальных Адаптерных Шин + Волны `W49–W52`)
 
-> **Срез `2026-12-30` (`HEAD = 413804c5ab` — `B92/77/81/80/72/71/76/91`):**
+> **Срез `2026-12-30` (`HEAD = origin/main = 8e9f696c15`, `DocsSync-Wave16` — `B146/145/142` + `B92/77/81/80/72/71/76/91`):**
+> - **✅ `14bcaa18e6` (`Batch146`, `11` ф., `9/10 mut`, `23/23 ×2`) · `71bfe0ccba` (`Batch145`, `18` ф., `10/10 mut`) · `0e7b2e68f1` (`Batch142`, `8` ф., `10/11 mut`):** `EgiszAuditLogDrawer` переведён на живой `GET /api/egisz/outbox` + `POST /api/egisz/outbox/dispatch` (без дубль-кнопки Close, `MAX` copy; **хвост:** `outboxActionHandlers.ts:28-46` ретраит всю очередь вместо single `itemId`!); `clinic-info (4×)` и `3` WS URL → `resolveClinicWsUrl` (*хвост в `HEAD`:* `useOmnichannelOperatorDesk.ts:154-159`, в WT уже `resolveClinicWsUrl`); `staffToken` + `solo_doctor` на мутациях `telegramControlPlaneGuard`. **Реальные пути:** `apps/api/src/services/acquiring/acquiringGatewayService.ts:551` (`500 ACQUIRING_NOT_CONFIGURED` vs `501`), `packages/shared/src/messaging/omnichannel/operatorHandoverService.ts` (`private static formatChannelLabel` `:139`).
 > - **✅ `17f0abef24` (`Batch92`, `141` ф., `9/9 mut`):** честный Day-1/offline статус телефонии и кассы + 7-локальный ключ.
 > - **✅ `258f62e18a` (`Batch77`, `13` ф., `8/8 assert-killed`):** унифицирован селектор провайдера WhatsApp, `OWNER_ADMIN_ROLES` vs `CLINIC_ADMIN_ROLES`.
 > - **✅ `260ad594c4` (`Batch81`, `19` ф., `9/9 mut`):** VK connect возвращает `isEnabled`/`isActive`, сброс stale `lastVerify*` в Vault, `safeReadJsonRecord` SSOT.

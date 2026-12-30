@@ -70,7 +70,7 @@
 
 ### 12. Сквозной RBAC 12 ролей и ролевая изоляция (`accountant`, `senior_nurse`, `curator`, `registrar`)
 - На уровне контрактов и БД определены 12 ролей (`rbacMatrix.ts`, `aiAndEgiszSchemas.ts:91-106`), но в UI (`onboardingConstants.ts:196-202`, `clinicCapabilities.ts:269-274`, `routeUtils.ts:67-142`) подключены только 5 (`accountant`, `senior_nurse`, `registrar`, `senior_admin`, `head_doctor` проваливаются в `["shift"]`), а `ViewRouterContainer.tsx:36-53` пускает в любой хэш (`#analytics`, `#finance`) без проверки прав.
-- При этом `permissionMatrix.ts:138,159,177` выдаёт ресепшену право `"analytics.read"` (утечка P&L в `executiveAccessGuard.ts:79,98-100`), а `FinanceToolbarMenuItems.tsx:98-131` всем подряд показывает кнопки P&L, 1С и Табеля.
+- При этом `apps/api/src/security/permissionsModules/permissionMatrix.ts:138,159,177` выдаёт ресепшену право `"analytics.read"` (утечка P&L в `executiveAccessGuard.ts:79,98-100`), а `FinanceToolbarMenuItems.tsx:98-131` всем подряд показывает кнопки P&L, 1С и Табеля.
 
 ### 13. Расхождения реального паритета с конкурентами (IDENT, StomX, DentalPRO) — «Половинчатость и Бутафория»
 - **Исходники конкурентов на диске:** артефакты **DentalPRO** (`expo25` / `expo26` / `api_catalog`) реально лежат в `docs/competitive-audit/РЕВЕРС ИНЖИНИРИНГ DENTALPRO/`, тогда как папки дампов **StomX** (`РЕВЕРС ИНЖИНИРИНГ СТОМ-ИКС*`) и `РЕВЕРС ИНЖИНИРИНГ ДРУГИЕ ЦРМ` физически отсутствуют в текущем `HEAD` (сидеры `seed_clinical_core.ts:160-162` всё ещё на них ссылаются).
