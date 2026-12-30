@@ -1,36 +1,10 @@
 /**
- * ПОЧЕМУ ЗДЕСЬ НЕ ОБЩИЕ ХЕЛПЕРЫ ИЗ accessGuard.ts.
- *
- * Отсюда были удалены импорты requireClinicalMutationAccess и
- * requireClinicalReadAccess: они не вызывались ни в одном обработчике, а по
- * строке импорта файл выглядел защищённым общим гейтом. Каждый обработчик ниже
- * проверяет подпись токена кабинета сам и берёт организацию ТОЛЬКО из
- * проверенной подписью полезной нагрузки.
- *
- * Свести это на общий путь нельзя, пока не закрыты два расхождения:
- *
- * 1. security/identity.ts:112-115 (unverifiedOrganizationUsable) для любого
- *    нечитающего метода возвращает true, поэтому requireOrganizationId на GET
- *    отдаёт организацию, названную самим клиентом в заголовке x-organization-id
- *    (identity.ts:174-180), если включён DENTE_DEV_ALLOW_HEADER_ORG=1. Запись
- *    этой дырой уже закрыта, чтение — нет. Здесь три GET-обработчика, и они
- *    отдают картотеку, историю звонков и переписки, запрет записи. Токен-only
- *    проверка ниже такой заголовок не принимает ни при какой переменной среды.
- *
- * 2. requireClinicalReadAccess/requireClinicalMutationAccess (accessGuard.ts:26,
- *    accessGuard.ts:56) — это гейт секрета администратора клиники
- *    (x-dente-admin-secret), а не гейт арендатора. Пока DENTE_CLINICAL_ADMIN_SECRET
- *    не задан, они пропускают всех; как только он задан, они отвечают 403. Ни один
- *    вызов карточки пациента этот заголовок не присылает: AppHelpers.tsx:6143-6156
- *    добавляет его только когда adminSecret передан явно, а все вызовы к
- *    /api/patients/** передают лишь токен кабинета. То есть переход на общий гейт
- *    отдал бы 403 на весь раздел «Пациенты» в первой же установке с секретом.
- *
- * Чинить нужно общий путь, а не эти обработчики: строгий код сносить нельзя.
+ * Общие хелперы, валидаторы и тексты отказов для маршрутов картотеки пациентов.
+ * Все маршруты раздела `/api/patients/**` защищаются через `routeFactories`
+ * и `PATIENT_CLINIC_AUTH_OPTIONS` (только подписанный токен клиники/сотрудника).
  */
 
-import { DEMO_SHOWCASE_ORG_ID } from "@dental/shared";
-import type { FastifyReply, FastifyRequest } from "fastify";
+import type { FastifyReply } from "fastify";
 import {
 	canonicalizeHomoglyphs,
 	type PatientDuplicateCandidate,

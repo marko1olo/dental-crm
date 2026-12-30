@@ -1,12 +1,21 @@
 import {
 	kopecksToNumericString,
-	rublesToKopecks,
 	toExactKopecks,
 } from "@dental/shared";
 import { and, eq } from "drizzle-orm";
 import type { FastifyInstance, FastifyPluginAsync, FastifyReply } from "fastify";
 import { z } from "zod";
 import { defineTenantMutation, defineTenantQuery } from "../../core/routeFactories.js";
+import { toSafeKopecksNumber } from "../../core/safeJson.js";
+import {
+	inventoryItems,
+	procedureMaterialRules,
+	procedureTechCardItems,
+	procedureTechCards,
+	serviceCatalogItems,
+} from "../../db/schema.js";
+import { seedDefaultProcedureMaterialRules } from "../../services/inventory/bomSeeds/index.js";
+import { inventoryRuleBodySchema } from "./types.js";
 
 const orgUuidParamsSchema = z
 	.object({
@@ -34,30 +43,46 @@ const optionalServiceQuerySchema = z
 	})
 	.strict();
 
-function resolveRuleUnitCost(row: {
+function parseSafeRuleCostKopecks(
+	raw: number | bigint | null,
+	field: string,
+): number | null {
+	if (raw === null) return null;
+	if (typeof raw === "number" && !Number.isSafeInteger(raw)) {
+		throw new RangeError(
+			`${field} out of safe integer range: ${String(raw)}`,
+		);
+	}
+	const safe = toSafeKopecksNumber(raw, Number.NaN);
+	if (!Number.isSafeInteger(safe)) {
+		throw new RangeError(
+			`${field} out of safe integer range: ${String(raw)}`,
+		);
+	}
+	return safe;
+}
+
+export function resolveRuleUnitCost(row: {
 	unitCostKopecks: number | bigint | null;
 	pricePerUnitKopecks: number | bigint | null;
 }): { unitCostKopecks: number; unitCostRub: string } {
+	const unitCostKop = parseSafeRuleCostKopecks(
+		row.unitCostKopecks,
+		"unitCostKopecks",
+	);
+	const pricePerUnitKop = parseSafeRuleCostKopecks(
+		row.pricePerUnitKopecks,
+		"pricePerUnitKopecks",
+	);
 	const resolvedKop =
-		row.unitCostKopecks !== null && Number(row.unitCostKopecks) !== 0
-			? Number(row.unitCostKopecks)
-			: row.pricePerUnitKopecks !== null
-				? Number(row.pricePerUnitKopecks)
-				: 0;
+		unitCostKop !== null && unitCostKop !== 0
+			? unitCostKop
+			: (pricePerUnitKop ?? 0);
 	return {
 		unitCostKopecks: resolvedKop,
 		unitCostRub: kopecksToNumericString(toExactKopecks(resolvedKop)),
 	};
 }
-import {
-	inventoryItems,
-	procedureMaterialRules,
-	procedureTechCardItems,
-	procedureTechCards,
-	serviceCatalogItems,
-} from "../../db/schema.js";
-import { seedDefaultProcedureMaterialRules } from "../../services/inventory/bomSeeds/index.js";
-import { inventoryRuleBodySchema } from "./types.js";
 
 const INVENTORY_READ_AUTH = {
 	allowClinicTokenWithoutStaff: true,

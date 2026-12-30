@@ -23,19 +23,61 @@ import {
 	assertKopecks,
 } from "./patientDebtCore.js";
 
+const MAX_SAFE_BIGINT = BigInt(Number.MAX_SAFE_INTEGER);
+const MIN_SAFE_BIGINT = BigInt(Number.MIN_SAFE_INTEGER);
+
+function assertSafeBigIntKopecks(value: bigint, field: string): void {
+	if (value > MAX_SAFE_BIGINT || value < MIN_SAFE_BIGINT) {
+		throw new MoneyPrecisionError(
+			field,
+			value,
+			"сумма в копейках превышает безопасный диапазон целых чисел",
+		);
+	}
+}
+
+function safeSumKopecks(values: readonly Kopecks[], field: string): Kopecks {
+	try {
+		const total = sumKopecks(values);
+		let exact = 0n;
+		for (const v of values) {
+			exact += BigInt(v);
+		}
+		assertSafeBigIntKopecks(exact, field);
+		if (BigInt(total) !== exact) {
+			throw new MoneyPrecisionError(
+				field,
+				exact,
+				"промежуточное сложение в копейках потеряло точность",
+			);
+		}
+		return total;
+	} catch (error) {
+		if (error instanceof MoneyPrecisionError) throw error;
+		throw new MoneyPrecisionError(
+			field,
+			values.length,
+			error instanceof Error
+				? error.message
+				: "сумма в копейках вышла за безопасный диапазон целых чисел",
+		);
+	}
+}
+
 function parseStandaloneInvoiceKopecks(
 	raw: StandaloneInvoiceChargeRow["totalPriceKopecks"],
 ): Kopecks {
 	if (raw === null || raw === undefined) return toExactKopecks(0);
 	if (typeof raw === "bigint") {
+		assertSafeBigIntKopecks(raw, "сумма счёта (копейки)");
 		return raw <= 0n ? toExactKopecks(0) : toExactKopecks(raw);
 	}
 	if (typeof raw === "number") {
-		if (!Number.isFinite(raw) || !Number.isInteger(raw)) {
+		if (!Number.isSafeInteger(raw)) {
 			throw new MoneyPrecisionError(
 				"сумма счёта (копейки)",
 				raw,
-				"ожидалось целое число копеек",
+				"ожидалось безопасное целое число копеек",
 			);
 		}
 		return raw <= 0 ? toExactKopecks(0) : toExactKopecks(raw);
@@ -49,6 +91,7 @@ function parseStandaloneInvoiceKopecks(
 		);
 	}
 	const parsedBig = BigInt(trimmed);
+	assertSafeBigIntKopecks(parsedBig, "сумма счёта (копейки)");
 	return parsedBig <= 0n ? toExactKopecks(0) : toExactKopecks(parsedBig);
 }
 
@@ -169,16 +212,7 @@ export function buildPatientLedgers(
 		) {
 			return toExactKopecks(0);
 		}
-		if (
-			flow.signedKopecks > BigInt(Number.MAX_SAFE_INTEGER) ||
-			flow.signedKopecks < BigInt(Number.MIN_SAFE_INTEGER)
-		) {
-			throw new MoneyPrecisionError(
-				"сумма платежа",
-				flow.signedKopecks,
-				"сумма в копейках превышает безопасный диапазон целых чисел",
-			);
-		}
+		assertSafeBigIntKopecks(flow.signedKopecks, "сумма платежа");
 		return toExactKopecks(flow.signedKopecks);
 	};
 
@@ -197,16 +231,24 @@ export function buildPatientLedgers(
 		...chargeLines.keys(),
 		...paymentLines.keys(),
 	])) {
-		// sumKopecks из общего модуля: он проверяет целость каждого слагаемого,
-		// поэтому испорченная сумма падает на сложении, а не расползается в итог.
-		const chargedKopecks = sumKopecks(chargeLines.get(patientId) ?? []);
-		const paidKopecks = sumKopecks(paymentLines.get(patientId) ?? []);
+		// sumKopecks из общего модуля проверяет целость каждого слагаемого;
+		// обёртка дополнительно ловит переполнение и оборачивает в MoneyPrecisionError.
+		const chargedKopecks = safeSumKopecks(
+			chargeLines.get(patientId) ?? [],
+			"начисления пациента",
+		);
+		const paidKopecks = safeSumKopecks(
+			paymentLines.get(patientId) ?? [],
+			"оплаты пациента",
+		);
+		const balanceDiff = BigInt(chargedKopecks) - BigInt(paidKopecks);
+		assertSafeBigIntKopecks(balanceDiff, "сальдо пациента");
 		ledgers.set(patientId, {
 			patientId,
 			organizationId: filterOrg ?? undefined,
 			chargedKopecks,
 			paidKopecks,
-			balanceKopecks: chargedKopecks - paidKopecks,
+			balanceKopecks: toExactKopecks(balanceDiff),
 		});
 	}
 	return ledgers;
@@ -481,18 +523,21 @@ export function buildVisitLedger(
 			"ledger",
 		);
 		if (flow.signedKopecks !== 0n) {
+			assertSafeBigIntKopecks(flow.signedKopecks, "сумма платежа приёма");
 			paymentLines.push(toExactKopecks(flow.signedKopecks));
 		}
 	}
 
-	const chargedKopecks = sumKopecks(chargeLines);
-	const paidKopecks = sumKopecks(paymentLines);
+	const chargedKopecks = safeSumKopecks(chargeLines, "начисления приёма");
+	const paidKopecks = safeSumKopecks(paymentLines, "оплаты приёма");
+	const balanceDiff = BigInt(chargedKopecks) - BigInt(paidKopecks);
+	assertSafeBigIntKopecks(balanceDiff, "сальдо приёма");
 	return {
 		visitId,
 		organizationId: filterOrg ?? undefined,
 		chargedKopecks,
 		paidKopecks,
-		balanceKopecks: chargedKopecks - paidKopecks,
+		balanceKopecks: toExactKopecks(balanceDiff),
 		chargeRowCount,
 		billedLineCount: chargeLines.length,
 		paymentRowCount,

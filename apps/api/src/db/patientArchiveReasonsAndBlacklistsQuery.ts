@@ -189,7 +189,7 @@ export async function checkPatientBookingBlockDetails(
 				isBlocked: true,
 				reason: "Карта пациента находится в архиве",
 				legalBasis:
-					"Приказ Минздрава России от 15.12.2014 № 834н (архивный статус формы 043/у)",
+					"Приказ Минздрава России от 15.12.2014 № 834н (архивный статус медицинской карты приёма)",
 			};
 		}
 
@@ -233,7 +233,7 @@ export async function setPatientArchiveStatusInDb(
 				archiveReason: "Внесен в черный список администратором",
 				isBookingBlocked: true,
 				isBlacklisted: true,
-				warningBadge: "⛔ ЧЕРНЫЙ СПИСОК (Запрет записи)",
+				warningBadge: "Чёрный список (запрет записи)",
 			});
 			inMemoryBlacklist.add(`${orgId}:${patientId}`);
 		} else {

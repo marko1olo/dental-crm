@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, ne, sql } from "drizzle-orm";
 import { inMemoryBlacklist } from "../../../db/patientArchiveReasonsAndBlacklistsQuery.js";
 import { patientDuplicateDecisions } from "../../../db/patientsSchema.js";
 import { onTenantTxCommit, withSavepoint, withTenantWriteCtx, type TenantDb } from "../../../db/rls.js";
@@ -351,6 +351,47 @@ export async function mergePatients(
 					),
 				);
 
+			// 11б. Сжатие транзитивной цепочки B -> A -> C: все прежние ссылки на A (и вглубь)
+			// перенаправляются напрямую на C, чтобы 1-hop резолверы (DICOM/поиск) не вели в архив A.
+			const incomingMergeRows = await tx.execute<{ id: string }>(sql`
+				with recursive incoming_merges as (
+					select id
+					from patients
+					where organization_id = ${input.organizationId}
+						and merged_into_patient_id = ${input.duplicatePatientId}
+						and id <> ${input.primaryPatientId}
+						and id <> ${input.duplicatePatientId}
+					union
+					select p.id
+					from patients p
+					inner join incoming_merges im on p.merged_into_patient_id = im.id
+					where p.organization_id = ${input.organizationId}
+						and p.id <> ${input.primaryPatientId}
+						and p.id <> ${input.duplicatePatientId}
+				)
+				select id from incoming_merges order by id asc
+			`);
+			const incomingIds = (incomingMergeRows.rows ?? [])
+				.map((row) => (typeof row.id === "string" ? row.id : ""))
+				.filter(Boolean);
+			if (incomingIds.length > 0) {
+				await tx
+					.update(patients)
+					.set({
+						mergedIntoPatientId: input.primaryPatientId,
+						updatedAt: new Date(),
+					})
+					.where(
+						and(
+							eq(patients.organizationId, input.organizationId),
+							inArray(patients.id, incomingIds),
+							ne(patients.id, input.primaryPatientId),
+							ne(patients.id, input.duplicatePatientId),
+						),
+					);
+				movedRows["patients.merged_into_patient_id"] = incomingIds.length;
+			}
+
 			// 12. Фиксация причины архивации дублирующей карты по 323-ФЗ и приказу 834н
 			await tx
 				.insert(patientArchiveReasonsAndBlacklists)
@@ -361,7 +402,7 @@ export async function mergePatients(
 					archiveReason: `Карточка объединена с «${primary.fullName}». Все записи перенесены.`,
 					reasonCode: "DUPLICATE_CARD_MERGED",
 					legalBasis:
-						"Приказ Минздрава России от 15.12.2014 № 834н (архивный статус формы 043/у при объединении)",
+						"Приказ Минздрава России от 15.12.2014 № 834н (архивный статус медицинской карты приёма при объединении)",
 					isBookingBlocked: true,
 					isBlacklisted: false,
 					warningBadge: "Объединена (архив)",
@@ -423,7 +464,7 @@ export async function mergePatients(
 					entityType: "patient",
 					entityId: input.primaryPatientId,
 					action: "patient_merged",
-					reason: `Слияние дубликата ${duplicate.fullName} (${input.duplicatePatientId}) в основную карту ${primary.fullName}. Причина: ${input.reason ?? "Не указана"}`,
+					reason: `Слияние дубликата ${duplicate.fullName} (${input.duplicatePatientId}) в основную карту ${primary.fullName}. Причина: ${input.reason ?? "Не указана"}${incomingIds.length > 0 ? `. Перенаправлено ссылок предыдущих объединений: ${incomingIds.length}` : ""}`,
 				});
 
 			return { ok: true as const };
