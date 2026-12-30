@@ -21,6 +21,7 @@ import { isValidUuid } from "../../../plugins/idempotencyModules/idempotencyHead
 import { getRequestIdentity } from "../../../security/identity.js";
 import { LanKktDriverService } from "../../../services/hardware/lanKktDriverService.js";
 import { resolveEffectiveCashierFullName } from "../../../services/kkt/resolveCashierFullName.js";
+import { clinicTimeZone } from "../../../services/reports/managerReports/timezone.js";
 import { assertAccountingPeriodOpen } from "../../../services/finance/accountingPeriodsService.js";
 import { resolveEffectiveCashierUserId } from "../cashboxHelpers.js";
 import { closeShiftBodySchema } from "../cashboxSchemas.js";
@@ -151,6 +152,7 @@ export async function handleCloseCashShift(
 				readonly claimedShiftIds: readonly string[];
 				readonly firstShiftNumber: number;
 				readonly effectiveCashierFullName: string;
+				readonly timeZone: string | null;
 		  };
 
 	const preflight = await withTenantWriteCtx(orgId, async (tx): Promise<Phase1Result> => {
@@ -229,6 +231,7 @@ export async function handleCloseCashShift(
 				claimedShiftIds: [],
 				firstShiftNumber: 1,
 				effectiveCashierFullName: "",
+				timeZone: null,
 			};
 		}
 
@@ -260,12 +263,15 @@ export async function handleCloseCashShift(
 			claimedShiftIds.push(shift.id);
 		}
 
+		const timeZone = await clinicTimeZone(orgId, tx);
+
 		return {
 			kind: "claimed",
 			effectiveUserId,
 			claimedShiftIds,
 			firstShiftNumber: claimableShifts[0]?.shiftNumber ?? 1,
 			effectiveCashierFullName,
+			timeZone,
 		};
 	});
 
@@ -297,10 +303,13 @@ export async function handleCloseCashShift(
 	let kktZResult: Awaited<ReturnType<typeof LanKktDriverService.closeShift>> | undefined;
 	if (preflight.claimedShiftIds.length > 0) {
 		try {
-			kktZResult = await LanKktDriverService.closeShift({
-				cashierName: preflight.effectiveCashierFullName,
-				shiftNumber: preflight.firstShiftNumber,
-			});
+			kktZResult = await LanKktDriverService.closeShift(
+				{
+					cashierName: preflight.effectiveCashierFullName,
+					shiftNumber: preflight.firstShiftNumber,
+				},
+				preflight.timeZone ? { timeZone: preflight.timeZone } : undefined,
+			);
 		} catch (err: unknown) {
 			request.log.warn({ err, orgId, idempotencyKey }, "LanKktDriverService.closeShift non-blocking warning");
 		}

@@ -73,6 +73,7 @@ export interface KktSagaTransportPort {
 	readonly rotateShift: (params: {
 		readonly clinicId: string;
 		readonly kktRegNumber?: string | undefined;
+		readonly timeZone?: string | undefined;
 		readonly signal: AbortSignal;
 	}) => Promise<{ readonly newShiftOpenedAt: string }>;
 	readonly printReceipt: (params: {
@@ -81,6 +82,7 @@ export interface KktSagaTransportPort {
 		readonly operationType: W18SagaOperationType;
 		readonly receiptPayload: Ffd12ReceiptPayload;
 		readonly tlvTags: readonly Ffd12OrderedTlvEntry[];
+		readonly timeZone?: string | undefined;
 		readonly signal: AbortSignal;
 	}) => Promise<KktSagaDispatchOutcome>;
 }
@@ -96,7 +98,8 @@ function toJsonRecord(payload: Ffd12ReceiptPayload): Record<string, unknown> {
 export function createDefaultKktSagaTransport(): KktSagaTransportPort {
 	return {
 		async rotateShift(params) {
-			const cfg = LanKktDriverService.getDefaultConfig();
+			const baseCfg = LanKktDriverService.getDefaultConfig();
+			const cfg = params.timeZone ? { ...baseCfg, timeZone: params.timeZone } : baseCfg;
 			const closeRes = await LanKktDriverService.closeShift(
 				{ cashierName: "Автозакрытие смены 24ч" },
 				cfg,
@@ -118,7 +121,8 @@ export function createDefaultKktSagaTransport(): KktSagaTransportPort {
 			return { newShiftOpenedAt: new Date().toISOString() };
 		},
 		async printReceipt(params) {
-			const cfg = LanKktDriverService.getDefaultConfig();
+			const baseCfg = LanKktDriverService.getDefaultConfig();
+			const cfg = params.timeZone ? { ...baseCfg, timeZone: params.timeZone } : baseCfg;
 			const res = await LanKktDriverService.printFiscalReceipt(
 				params.receiptPayload,
 				cfg,
@@ -453,6 +457,7 @@ export async function executePaymentFiscalSaga(params: {
 			receiptPayload: built.receiptPayload,
 			tlvTags: built.tlvTags,
 			shiftGuard,
+			clinicTimeZone: tz,
 		};
 	});
 
@@ -496,6 +501,7 @@ export async function executePaymentFiscalSaga(params: {
 			const rotated = await transport.rotateShift({
 				clinicId: params.input.clinicId,
 				kktRegNumber: params.input.kktRegNumber,
+				...(phase1.clinicTimeZone ? { timeZone: phase1.clinicTimeZone } : {}),
 				signal: abortController.signal,
 			});
 			shiftAutoRotated = true;
@@ -508,6 +514,7 @@ export async function executePaymentFiscalSaga(params: {
 			operationType: params.input.operationType,
 			receiptPayload: phase1.receiptPayload,
 			tlvTags: phase1.tlvTags,
+			...(phase1.clinicTimeZone ? { timeZone: phase1.clinicTimeZone } : {}),
 			signal: abortController.signal,
 		});
 	} catch (err) {

@@ -14,7 +14,7 @@ import {
 import { and, desc, eq, gte, isNull, lte, or, sql } from "drizzle-orm";
 import type { TenantDb } from "../../../db/client.js";
 import { withTenantReadCtx } from "../../../db/rls.js";
-import { organizations } from "../../../db/schema.js";
+import { clinics, organizations } from "../../../db/schema.js";
 import { clinicTaxProfiles } from "../../../db/schema/v3F1F2FiscalAndFleet.js";
 import { isPlainRecord, toPlainRecord } from "../../../lib/safeHttpJson.js";
 import { createApiLogger, safeLogError } from "../../../observability/logger.js";
@@ -22,6 +22,7 @@ import { resolveAcquiringFiscalTaxationInTx } from "../../../routes/sberbankRout
 import { LanKktDriverService } from "../../../services/hardware/lanKktDriverService.js";
 import { FiscalReceiptFactory } from "../../../services/kkt/FiscalReceiptFactory.js";
 import { resolveEffectiveCashierFullName } from "../../../services/kkt/resolveCashierFullName.js";
+import { clinicTimeZone } from "../../../services/reports/managerReports/timezone.js";
 import type { DentalToolContext } from "../types.js";
 
 const logger = createApiLogger("mcpFiscalHandlers");
@@ -62,12 +63,49 @@ type TenantFiscalTaxationResolution =
 			readonly ok: true;
 			readonly taxationSystem: Ffd12TaxationSystem;
 			readonly vatRate: Ffd12VatRate;
+			readonly timeZone?: string | null | undefined;
 	  }
 	| {
 			readonly ok: false;
 			readonly status: "TAXATION_SYSTEM_NOT_CONFIGURED" | "VAT_RATE_NOT_CONFIGURED";
 			readonly error: string;
 	  };
+
+async function resolveClinicTimeZoneForMcpInTx(
+	tx: TenantDb,
+	orgId: string,
+	clinicId: string | null,
+): Promise<string | null> {
+	if (clinicId) {
+		const [branch] = await tx
+			.select({ timezone: clinics.timezone })
+			.from(clinics)
+			.where(and(eq(clinics.organizationId, orgId), eq(clinics.id, clinicId)))
+			.limit(1);
+		if (branch?.timezone) return branch.timezone;
+	}
+	return await clinicTimeZone(orgId, tx);
+}
+
+async function resolveMcpClinicTimeZone(
+	context?: DentalToolContext,
+): Promise<string | undefined> {
+	const orgId = context?.organizationId?.trim();
+	if (!isUuidLike(orgId)) return undefined;
+	const clinicId = isUuidLike(context?.branchId) ? context.branchId.trim() : null;
+	try {
+		const tz = await withTenantReadCtx(orgId, (tx) =>
+			resolveClinicTimeZoneForMcpInTx(tx, orgId, clinicId),
+		);
+		return tz ?? undefined;
+	} catch (err: unknown) {
+		logger.warn(
+			{ err: safeLogError(err), organizationId: orgId, clinicId },
+			"[mcpFiscalHandlers] Не удалось определить часовой пояс клиники для ККТ",
+		);
+		return undefined;
+	}
+}
 
 async function findActiveClinicTaxProfileIdInTx(
 	tx: TenantDb,
@@ -159,10 +197,12 @@ async function resolveTenantFiscalTaxationForMcp(
 					};
 				}
 				const resolved = await resolveAcquiringFiscalTaxationInTx(tx, orgIdForVat, clinicIdForVat);
+				const timeZone = await resolveClinicTimeZoneForMcpInTx(tx, orgIdForVat, clinicIdForVat);
 				return {
 					ok: true as const,
 					taxationSystem: explicitFromArgs,
 					vatRate: resolved.vatRate,
+					timeZone,
 				};
 			});
 		} catch (err: unknown) {
@@ -211,10 +251,12 @@ async function resolveTenantFiscalTaxationForMcp(
 			}
 
 			const resolved = await resolveAcquiringFiscalTaxationInTx(tx, orgId, clinicId);
+			const timeZone = await resolveClinicTimeZoneForMcpInTx(tx, orgId, clinicId);
 			return {
 				ok: true as const,
 				taxationSystem: resolved.taxationSystem,
 				vatRate: resolved.vatRate,
+				timeZone,
 			};
 		});
 	} catch (err: unknown) {
@@ -390,10 +432,14 @@ export async function handleAtolCall(
 		}
 		const cashierName = cashier.cashierFullName;
 		const cashierInn = optionalString(args.cashierInn);
-		const shiftResult = await LanKktDriverService.openShift({
-			cashierName,
-			cashierInn,
-		});
+		const timeZone = await resolveMcpClinicTimeZone(context);
+		const shiftResult = await LanKktDriverService.openShift(
+			{
+				cashierName,
+				cashierInn,
+			},
+			timeZone ? { timeZone } : undefined,
+		);
 		if (!shiftResult.success) {
 			return {
 				success: false,
@@ -521,8 +567,15 @@ export async function handleAtolCall(
 						],
 		});
 
+		const timeZone =
+			taxation.timeZone !== undefined
+				? (taxation.timeZone ?? undefined)
+				: await resolveMcpClinicTimeZone(context);
 		const printFn = deps?.printFiscalReceiptFn ?? LanKktDriverService.printFiscalReceipt;
-		const printResult = await printFn(payload);
+		const printResult = await printFn(
+			payload,
+			timeZone ? { timeZone } : undefined,
+		);
 
 		if (!printResult.success) {
 			return {
@@ -554,9 +607,13 @@ export async function handleAtolCall(
 		if (!cashier.ok) {
 			return { success: false, status: cashier.status, error: cashier.error };
 		}
-		const shiftResult = await LanKktDriverService.closeShift({
-			cashierName: cashier.cashierFullName,
-		});
+		const timeZone = await resolveMcpClinicTimeZone(context);
+		const shiftResult = await LanKktDriverService.closeShift(
+			{
+				cashierName: cashier.cashierFullName,
+			},
+			timeZone ? { timeZone } : undefined,
+		);
 		if (!shiftResult.success) {
 			return {
 				success: false,
@@ -672,10 +729,14 @@ export async function handleShtrihCall(
 				},
 			],
 		});
+		const timeZone =
+			shtrikhTaxation.timeZone !== undefined
+				? (shtrikhTaxation.timeZone ?? undefined)
+				: await resolveMcpClinicTimeZone(context);
 		const printFn = deps?.printFiscalReceiptFn ?? LanKktDriverService.printFiscalReceipt;
 		const printResult = await printFn(
 			shtrikhPayload,
-			{ model: "shtrikh_m_tcp" },
+			{ model: "shtrikh_m_tcp", ...(timeZone ? { timeZone } : {}) },
 		);
 
 		if (!printResult.success) {

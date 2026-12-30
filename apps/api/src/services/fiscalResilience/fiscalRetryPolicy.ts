@@ -15,11 +15,12 @@
 import { and, desc, eq, or, sql } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
-import { fiscalReceiptQueue, payments } from "../../db/schema.js";
+import { clinics, fiscalReceiptQueue, payments } from "../../db/schema.js";
 import { isPlainRecord } from "../../lib/safeHttpJson.js";
 import { LanKktDriverService } from "../hardware/lanKktDriverService.js";
 import { parseFfd12Payload } from "../hardware/queueModules/queuePayloadUtils.js";
 import type { KktLanConfig, KktPrintResult } from "../hardware/types.js";
+import { clinicTimeZone } from "../reports/managerReports/timezone.js";
 import type { RetryFiscalizeResult } from "./types.js";
 
 function readOptionalString(
@@ -143,10 +144,31 @@ export class FiscalRetryPolicy {
 				};
 			}
 
+			let timeZone: string | null = kktConfig?.timeZone ?? null;
+			if (!timeZone) {
+				if (matchedPayment?.clinicId) {
+					const [branch] = await targetDb
+						.select({ timezone: clinics.timezone })
+						.from(clinics)
+						.where(
+							and(
+								eq(clinics.organizationId, organizationId),
+								eq(clinics.id, matchedPayment.clinicId),
+							),
+						)
+						.limit(1);
+					timeZone = branch?.timezone ?? null;
+				}
+				if (!timeZone) {
+					timeZone = await clinicTimeZone(organizationId, targetDb);
+				}
+			}
+
 			return {
 				kind: "ready" as const,
 				targetPaymentId,
 				queueItem,
+				timeZone,
 			};
 		});
 
@@ -220,9 +242,13 @@ export class FiscalRetryPolicy {
 			};
 		}
 		const payload = parseFfd12Payload(rawPayload);
+		const effectiveKktConfig: Partial<KktLanConfig> | undefined =
+			kktConfig?.timeZone || !preflight.timeZone
+				? kktConfig
+				: { ...kktConfig, timeZone: preflight.timeZone };
 		let printResult: KktPrintResult;
 		try {
-			printResult = await LanKktDriverService.printFiscalReceipt(payload, kktConfig);
+			printResult = await LanKktDriverService.printFiscalReceipt(payload, effectiveKktConfig);
 		} catch (err: unknown) {
 			printResult = {
 				success: false,

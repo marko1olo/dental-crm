@@ -26,6 +26,7 @@ async function executeShiftAction(
 			offline: "ККТ недоступна в локальной сети при открытии смены",
 			noPaper: "Закончилась кассовая лента при открытии смены",
 			ctx: "при открытии смены",
+			unsupportedOp: "открытие смены",
 			errCode: "KKT_OPEN_SHIFT_ERROR",
 			shtrikhErr: "SHTRIKH_OPEN_SHIFT_ERROR",
 			successStatus: "opened" as const,
@@ -34,6 +35,7 @@ async function executeShiftAction(
 			offline: "ККТ недоступна в локальной сети при закрытии смены (Z-отчет)",
 			noPaper: "Закончилась кассовая лента при снятии Z-отчета",
 			ctx: "при закрытии смены",
+			unsupportedOp: "закрытие смены",
 			errCode: "KKT_CLOSE_SHIFT_ERROR",
 			shtrikhErr: "SHTRIKH_Z_REPORT_ERROR",
 			successStatus: "closed" as const,
@@ -42,12 +44,29 @@ async function executeShiftAction(
 			offline: "ККТ недоступна в локальной сети при снятии X-отчета",
 			noPaper: "Закончилась кассовая лента при снятии X-отчета",
 			ctx: "при печати X-отчета",
+			unsupportedOp: "печать X-отчёта",
 			errCode: "KKT_X_REPORT_ERROR",
 			shtrikhErr: "SHTRIKH_X_REPORT_ERROR",
 			successStatus: "printed" as const,
 		},
 	};
 	const labels = actionLabels[action];
+
+	if (
+		cfg.model !== "atol_web_server" &&
+		cfg.model !== "atol_json_tcp" &&
+		cfg.model !== "shtrikh_m_tcp" &&
+		cfg.model !== "emulator"
+	) {
+		return {
+			success: false,
+			status: "hardware_offline",
+			fnSerial: process.env.KKT_FN_SERIAL?.trim() || undefined,
+			issuedAt: now.toISOString(),
+			errorCode: "UNSUPPORTED_KKT_MODEL",
+			errorMessage: `Модель ККТ '${cfg.model}' не поддерживает ${labels.unsupportedOp}.`,
+		};
+	}
 
 	const status = await checkKktDeviceStatus(cfg);
 	const fallbackFn = status.fnSerial || process.env.KKT_FN_SERIAL || undefined;
@@ -150,55 +169,44 @@ async function executeShiftAction(
 			};
 		}
 
-		if (cfg.model === "emulator") {
-			const fnSerial = fallbackFn?.trim() || "";
-			const shiftNumber = params?.shiftNumber ?? 1;
-			if (action === "reportX") {
-				return {
-					success: true,
-					status: "printed",
-					shiftNumber,
-					fnSerial,
-					issuedAt: now.toISOString(),
-				};
-			}
-			const isClose = action === "closeShift";
-			const fiscalDocNumber = String((isClose ? 2000 : 1000) + shiftNumber);
-			const fiscalSign = String(
-				1000000000 + ((shiftNumber * (isClose ? 7654321 : 1234567)) % 900000000),
-			);
-			const qrString =
-				isClose && fnSerial
-					? Fiscal54FzService.generate54FzQrString({
-							issuedAt: now,
-							totalRub: 0,
-							fnSerial,
-							fiscalDocNumber,
-							fiscalSign,
-							operationType: 1,
-							...(cfg.timeZone ? { timeZone: cfg.timeZone } : {}),
-						})
-					: undefined;
-
+		const fnSerial = fallbackFn?.trim() || "";
+		const shiftNumber = params?.shiftNumber ?? 1;
+		if (action === "reportX") {
 			return {
 				success: true,
-				status: labels.successStatus,
+				status: "printed",
 				shiftNumber,
-				fiscalDocumentNumber: fiscalDocNumber,
-				fiscalSign,
 				fnSerial,
-				qrString,
 				issuedAt: now.toISOString(),
 			};
 		}
+		const isClose = action === "closeShift";
+		const fiscalDocNumber = String((isClose ? 2000 : 1000) + shiftNumber);
+		const fiscalSign = String(
+			1000000000 + ((shiftNumber * (isClose ? 7654321 : 1234567)) % 900000000),
+		);
+		const qrString =
+			isClose && fnSerial
+				? Fiscal54FzService.generate54FzQrString({
+						issuedAt: now,
+						totalRub: 0,
+						fnSerial,
+						fiscalDocNumber,
+						fiscalSign,
+						operationType: 1,
+						...(cfg.timeZone ? { timeZone: cfg.timeZone } : {}),
+					})
+				: undefined;
 
 		return {
-			success: false,
-			status: "hardware_offline",
-			fnSerial: fallbackFn,
+			success: true,
+			status: labels.successStatus,
+			shiftNumber,
+			fiscalDocumentNumber: fiscalDocNumber,
+			fiscalSign,
+			fnSerial,
+			qrString,
 			issuedAt: now.toISOString(),
-			errorCode: "UNSUPPORTED_KKT_MODEL",
-			errorMessage: `Модель ККТ '${cfg.model}' не поддерживает операцию ${action}.`,
 		};
 	} catch (err: unknown) {
 		const errMsg = err instanceof Error ? err.message : String(err);

@@ -6,11 +6,12 @@
 import { randomInt, randomUUID } from "node:crypto";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { db } from "../../../db/client.js";
-import { withSavepoint, withTenantWriteCtx } from "../../../db/rls.js";
-import { fiscalReceiptQueue, payments } from "../../../db/schema.js";
+import { withSavepoint, withTenantWriteCtx, type TenantDb } from "../../../db/rls.js";
+import { clinics, fiscalReceiptQueue, payments } from "../../../db/schema.js";
 import { BoundedTtlMap } from "../../../lib/boundedTtlMap.js";
 import { createApiLogger, safeLogError } from "../../../observability/logger.js";
 import { isNotSandboxFiscalQueueSql } from "../../finance/trainingSandboxIsolation.js";
+import { clinicTimeZone } from "../../reports/managerReports/timezone.js";
 
 const fallbackFiscalQueueLogger = createApiLogger("fiscalQueueWorker");
 import { LanKktDriverService } from "../lanKktDriverService.js";
@@ -41,6 +42,66 @@ function toPlainPayloadRecord(raw: unknown): Record<string, unknown> {
 		return {};
 	}
 	return Object.fromEntries(Object.entries(raw));
+}
+
+async function resolveTimeZoneForPaymentInTx(
+	tx: TenantDb,
+	organizationId: string,
+	paymentId: string | null | undefined,
+): Promise<string | null> {
+	if (paymentId) {
+		const [row] = await tx
+			.select({ timezone: clinics.timezone })
+			.from(payments)
+			.innerJoin(
+				clinics,
+				and(
+					eq(clinics.id, payments.clinicId),
+					eq(clinics.organizationId, organizationId),
+				),
+			)
+			.where(
+				and(
+					eq(payments.id, paymentId),
+					eq(payments.organizationId, organizationId),
+				),
+			)
+			.limit(1);
+		if (row?.timezone) return row.timezone;
+	}
+	return await clinicTimeZone(organizationId, tx);
+}
+
+async function loadPaymentTimeZonesInTx(
+	tx: TenantDb,
+	organizationId: string,
+	paymentIds: readonly string[],
+): Promise<Map<string, string>> {
+	const map = new Map<string, string>();
+	if (paymentIds.length === 0) return map;
+	const rows = await tx
+		.select({ paymentId: payments.id, timezone: clinics.timezone })
+		.from(payments)
+		.innerJoin(
+			clinics,
+			and(
+				eq(clinics.id, payments.clinicId),
+				eq(clinics.organizationId, organizationId),
+			),
+		)
+		.where(
+			and(
+				eq(payments.organizationId, organizationId),
+				inArray(payments.id, [...paymentIds]),
+			),
+		)
+		.limit(paymentIds.length);
+	for (const row of rows) {
+		if (row.timezone) {
+			map.set(row.paymentId, row.timezone);
+		}
+	}
+	return map;
 }
 
 function buildRetryFailurePatch(
@@ -182,7 +243,11 @@ export class FiscalQueueRetryWorker {
 				)
 				.returning();
 
-			return { kind: "claimed" as const, item: claimed ?? item };
+			const claimedItem = claimed ?? item;
+			const timeZone = config?.timeZone
+				? config.timeZone
+				: await resolveTimeZoneForPaymentInTx(targetDb, organizationId, claimedItem.paymentId);
+			return { kind: "claimed" as const, item: claimedItem, timeZone };
 		});
 
 		if (claimResult.kind === "not_found") {
@@ -262,10 +327,14 @@ export class FiscalQueueRetryWorker {
 		}
 
 		const payload = parseFfd12Payload(queueItem.payloadJson);
+		const effectiveConfig: Partial<KktLanConfig> | undefined =
+			config?.timeZone || !claimResult.timeZone
+				? config
+				: { ...config, timeZone: claimResult.timeZone };
 		let printResult: KktPrintResult;
 		try {
 			printResult = await LanKktDriverService.printFiscalReceipt(payload, {
-				...config,
+				...effectiveConfig,
 				...(queueItem.externalRequestId
 					? { externalRequestId: queueItem.externalRequestId }
 					: {}),
@@ -404,7 +473,7 @@ export class FiscalQueueRetryWorker {
 		deviceStatus: KktDeviceStatus;
 	}> {
 		const claimTime = new Date();
-		const pendingItems = await withTenantWriteCtx(organizationId, async (tx) => {
+		const claimedBatch = await withTenantWriteCtx(organizationId, async (tx) => {
 			const targetDb = tx ?? db;
 			const selectQuery = targetDb
 				.select()
@@ -461,7 +530,11 @@ export class FiscalQueueRetryWorker {
 					(options?.ignoreBackoff || isNextRetryDue(row.payloadJson, claimTime.getTime())),
 			);
 			if (eligible.length === 0) {
-				return [];
+				return {
+					pendingItems: [] as typeof rows,
+					fallbackTimeZone: null as string | null,
+					paymentTimeZoneById: new Map<string, string>(),
+				};
 			}
 
 			for (const row of eligible) {
@@ -497,8 +570,31 @@ export class FiscalQueueRetryWorker {
 				}
 			}
 
-			return eligible;
+			let fallbackTimeZone: string | null = config?.timeZone ?? null;
+			let paymentTimeZoneById = new Map<string, string>();
+			if (!config?.timeZone) {
+				const uniquePaymentIds = [
+					...new Set(
+						eligible
+							.map((row) => row.paymentId)
+							.filter((id): id is string => typeof id === "string" && id.length > 0),
+					),
+				];
+				paymentTimeZoneById = await loadPaymentTimeZonesInTx(
+					targetDb,
+					organizationId,
+					uniquePaymentIds,
+				);
+				fallbackTimeZone = await clinicTimeZone(organizationId, targetDb);
+			}
+
+			return {
+				pendingItems: eligible,
+				fallbackTimeZone,
+				paymentTimeZoneById,
+			};
 		});
+		const { pendingItems, fallbackTimeZone, paymentTimeZoneById } = claimedBatch;
 
 		const deviceStatus = await safeCheckDeviceStatus(config);
 
@@ -552,9 +648,14 @@ export class FiscalQueueRetryWorker {
 
 			let printResult: KktPrintResult;
 			const payload = parseFfd12Payload(item.payloadJson);
+			const resolvedItemTimeZone =
+				config?.timeZone ??
+				(item.paymentId ? paymentTimeZoneById.get(item.paymentId) : undefined) ??
+				fallbackTimeZone;
 			try {
 				printResult = await LanKktDriverService.printFiscalReceipt(payload, {
 					...config,
+					...(resolvedItemTimeZone ? { timeZone: resolvedItemTimeZone } : {}),
 					...(item.externalRequestId
 						? { externalRequestId: item.externalRequestId }
 						: {}),

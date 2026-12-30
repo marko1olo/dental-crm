@@ -28,6 +28,7 @@ import { FiscalQueueRetryWorker } from "../hardware/queueModules/fiscalQueueWork
 import type { KktLanConfig } from "../hardware/types.js";
 import { FiscalReceiptFactory, type Ffd12ReceiptPayload } from "../kkt/FiscalReceiptFactory.js";
 import { resolveEffectiveCashierFullName } from "../kkt/resolveCashierFullName.js";
+import { clinicTimeZone } from "../reports/managerReports/timezone.js";
 
 function toOpKind(raw: string): PaymentSagaOperationKind {
 	if (raw === "refund" || raw === "void" || raw === "sale") return raw;
@@ -393,21 +394,85 @@ async function runFiscalStepOffTx(
 		return mapSagaRowToDto(row);
 	}
 
-	await withTenantWriteCtx(organizationId, async (tx) => {
-		await tx
-			.update(schema.paymentExecutionSagas)
-			.set({ state: "FISCAL_PRINTING", updatedAt: new Date() })
-			.where(
-				and(
-					eq(schema.paymentExecutionSagas.id, sagaId),
-					eq(schema.paymentExecutionSagas.organizationId, organizationId),
-				),
-			);
-	});
+	const resolvedTimeZone = options.kktConfig?.timeZone
+		? options.kktConfig.timeZone
+		: await withTenantWriteCtx(organizationId, async (tx) => {
+				const [updated] = await tx
+					.update(schema.paymentExecutionSagas)
+					.set({ state: "FISCAL_PRINTING", updatedAt: new Date() })
+					.where(
+						and(
+							eq(schema.paymentExecutionSagas.id, sagaId),
+							eq(schema.paymentExecutionSagas.organizationId, organizationId),
+						),
+					)
+					.returning({
+						paymentId: schema.paymentExecutionSagas.paymentId,
+						invoiceId: schema.paymentExecutionSagas.invoiceId,
+					});
+				if (updated?.paymentId) {
+					const [payClinic] = await tx
+						.select({ timezone: schema.clinics.timezone })
+						.from(schema.payments)
+						.innerJoin(
+							schema.clinics,
+							and(
+								eq(schema.clinics.id, schema.payments.clinicId),
+								eq(schema.clinics.organizationId, organizationId),
+							),
+						)
+						.where(
+							and(
+								eq(schema.payments.id, updated.paymentId),
+								eq(schema.payments.organizationId, organizationId),
+							),
+						)
+						.limit(1);
+					if (payClinic?.timezone) return payClinic.timezone;
+				}
+				if (updated?.invoiceId) {
+					const [invClinic] = await tx
+						.select({ timezone: schema.clinics.timezone })
+						.from(schema.patientInvoices)
+						.innerJoin(
+							schema.clinics,
+							and(
+								eq(schema.clinics.id, schema.patientInvoices.clinicId),
+								eq(schema.clinics.organizationId, organizationId),
+							),
+						)
+						.where(
+							and(
+								eq(schema.patientInvoices.id, updated.invoiceId),
+								eq(schema.patientInvoices.organizationId, organizationId),
+							),
+						)
+						.limit(1);
+					if (invClinic?.timezone) return invClinic.timezone;
+				}
+				return await clinicTimeZone(organizationId, tx);
+			});
+	if (options.kktConfig?.timeZone) {
+		await withTenantWriteCtx(organizationId, async (tx) => {
+			await tx
+				.update(schema.paymentExecutionSagas)
+				.set({ state: "FISCAL_PRINTING", updatedAt: new Date() })
+				.where(
+					and(
+						eq(schema.paymentExecutionSagas.id, sagaId),
+						eq(schema.paymentExecutionSagas.organizationId, organizationId),
+					),
+				);
+		});
+	}
+	const effectiveKktConfig: Partial<KktLanConfig> | undefined =
+		options.kktConfig?.timeZone || !resolvedTimeZone
+			? options.kktConfig
+			: { ...options.kktConfig, timeZone: resolvedTimeZone };
 
 	// MINE-27: Off-TX 24h FN shift safety guard (23h55m threshold) before sending receipt to KKT
 	const statusChecker = options.checkDeviceStatusFn ?? checkKktDeviceStatus;
-	const kktStatus = await statusChecker(options.kktConfig);
+	const kktStatus = await statusChecker(effectiveKktConfig);
 	const shiftNearOrPast24h =
 		kktStatus.shiftExceeded24h === true ||
 		(typeof kktStatus.shiftExpiresInMinutes === "number" &&
@@ -416,9 +481,9 @@ async function runFiscalStepOffTx(
 	if (shiftNearOrPast24h) {
 		let rotated = false;
 		if (options.autoRotateExpiredShift === true && kktStatus.online && kktStatus.paperOk) {
-			const closed = await closeKktShift(undefined, options.kktConfig);
+			const closed = await closeKktShift(undefined, effectiveKktConfig);
 			if (closed.success) {
-				const opened = await openKktShift(undefined, options.kktConfig);
+				const opened = await openKktShift(undefined, effectiveKktConfig);
 				rotated = opened.success;
 			}
 		}
@@ -448,7 +513,7 @@ async function runFiscalStepOffTx(
 	const workerOutcome = await FiscalQueueRetryWorker.retrySingleReceipt(
 		organizationId,
 		fiscalQueueId,
-		options.kktConfig,
+		effectiveKktConfig,
 	);
 
 	const finalState: PaymentSagaState =
