@@ -168,7 +168,7 @@ export const ScheduleCurrentTimeIndicator: React.FC<ScheduleCurrentTimeIndicator
         style={{ width: leftOffset }}
       >
         <span
-          className="inline-flex h-[15px] items-center rounded-full bg-[var(--primary)] px-1.5 font-mono text-[10px] font-semibold leading-none text-white tabular-nums"
+          className="inline-flex h-[15px] items-center rounded-full bg-[var(--primary)] px-1.5 font-mono text-[10px] font-semibold leading-none text-[var(--primary-fg)] tabular-nums"
           title={`Сейчас в клинике: ${indicatorLayout.timeFormatted}`}
         >
           {indicatorLayout.timeFormatted}

@@ -95,7 +95,7 @@ export const CbctNerveTracingHud: React.FC<CbctNerveTracingHudProps> = ({
 					onClick={() => onSwitchSide("right")}
 					className={`h-auto px-2.5 py-0.5 rounded-md font-medium whitespace-nowrap shrink-0 text-[11px] ${
 						activeSide === "right"
-							? "bg-[var(--primary)] text-white font-semibold shadow-xs"
+							? "bg-[var(--primary)] text-[var(--primary-fg)] font-semibold shadow-xs"
 							: "text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper)]"
 					}`}
 					title="Правый нижнечелюстной канал (квадрант 4)"
@@ -110,7 +110,7 @@ export const CbctNerveTracingHud: React.FC<CbctNerveTracingHudProps> = ({
 					onClick={() => onSwitchSide("left")}
 					className={`h-auto px-2.5 py-0.5 rounded-md font-medium whitespace-nowrap shrink-0 text-[11px] ${
 						activeSide === "left"
-							? "bg-[var(--primary)] text-white font-semibold shadow-xs"
+							? "bg-[var(--primary)] text-[var(--primary-fg)] font-semibold shadow-xs"
 							: "text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper)]"
 					}`}
 					title="Левый нижнечелюстной канал (квадрант 3)"

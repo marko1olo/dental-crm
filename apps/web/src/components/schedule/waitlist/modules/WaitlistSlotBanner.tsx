@@ -33,7 +33,7 @@ export function WaitlistSlotBanner({ targetSlot, matchedCount }: WaitlistSlotBan
 				</div>
 			</div>
 			{matchedCount > 0 && (
-				<span className="px-2.5 py-1 text-xs font-semibold rounded-full bg-[var(--primary)] text-white whitespace-nowrap shrink-0 self-center">
+				<span className="px-2.5 py-1 text-xs font-semibold rounded-full bg-[var(--primary)] text-[var(--primary-fg)] whitespace-nowrap shrink-0 self-center">
 					{formatMatchesCount(matchedCount)}
 				</span>
 			)}

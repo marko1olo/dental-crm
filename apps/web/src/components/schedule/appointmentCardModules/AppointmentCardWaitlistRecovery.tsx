@@ -47,7 +47,7 @@ export function AppointmentCardWaitlistRecovery({
 						e.stopPropagation();
 						onOpenSmartRecovery();
 					}}
-					className="border-[var(--primary)]/30 bg-[var(--primary-soft)] font-semibold text-[var(--primary-text)] hover:bg-[var(--primary)] hover:text-white"
+					className="border-[var(--primary)]/30 bg-[var(--primary-soft)] font-semibold text-[var(--primary-text)] hover:bg-[var(--primary)] hover:text-[var(--primary-fg)]"
 					data-testid="smart-slot-recovery-open-btn"
 				>
 					Умный подбор

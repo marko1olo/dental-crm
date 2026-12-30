@@ -531,7 +531,8 @@ describe("Neon-5 Clinical UI Depth, No Fake Data & Oraxis CBCT Parity", () => {
 					onDateChange={() => {}}
 				/>,
 			);
-			assert.ok(stripHtml.includes("is-selected") && stripHtml.includes("bg-[var(--primary)] text-white"));
+			assert.ok(stripHtml.includes("is-selected") && stripHtml.includes("bg-[var(--primary)] text-[var(--primary-fg)]"));
+			assert.equal(stripHtml.includes("bg-[var(--primary)] text-white"), false);
 		});
 	});
 

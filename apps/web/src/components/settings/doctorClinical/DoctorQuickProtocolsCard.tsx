@@ -51,7 +51,7 @@ export function DoctorQuickProtocolsCard() {
 									<span
 										className={`w-4 h-4 rounded flex items-center justify-center shrink-0 border ${
 											isChecked
-												? "bg-[var(--primary)] border-[var(--primary)] text-white"
+												? "bg-[var(--primary)] border-[var(--primary)] text-[var(--primary-fg)]"
 												: "border-[var(--line)]"
 										}`}
 									>

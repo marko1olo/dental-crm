@@ -529,8 +529,10 @@ describe("Batch 88: Patients & Schedule WCAG 11-theme AA, zero bare primary/teal
 			);
 		}
 		assert.equal(renders[7]?.[1].includes("primary-button"), true, "QuickBookingDrawerFooter lost primary-button");
-		assert.equal(renders[8]?.[1].includes("bg-[var(--primary)] text-white"), true, "ScheduleMobileWeekStrip selected pill lost primary fill");
-		assert.equal(renders[9]?.[1].includes("bg-[var(--primary)] text-white"), true, "WaitlistSlotBanner badge lost primary fill");
+		assert.equal(renders[8]?.[1].includes("bg-[var(--primary)] text-[var(--primary-fg)]"), true, "ScheduleMobileWeekStrip selected pill lost primary fill");
+		assert.equal(renders[8]?.[1].includes("bg-[var(--primary)] text-white"), false, "ScheduleMobileWeekStrip must not hardcode text-white");
+		assert.equal(renders[9]?.[1].includes("bg-[var(--primary)] text-[var(--primary-fg)]"), true, "WaitlistSlotBanner badge lost primary fill");
+		assert.equal(renders[9]?.[1].includes("bg-[var(--primary)] text-white"), false, "WaitlistSlotBanner must not hardcode text-white");
 	});
 
 	it("5. Negative guards prove pre-Batch88 legacy tokens fail WCAG 2.1 AA", () => {

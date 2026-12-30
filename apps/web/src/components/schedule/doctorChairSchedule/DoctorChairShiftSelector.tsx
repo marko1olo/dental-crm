@@ -88,7 +88,7 @@ export const DoctorChairShiftSelector: React.FC<DoctorChairShiftSelectorProps> =
 								<span className="text-xs font-bold">{preset.label}</span>
 								<span
 									className={`text-[10px] ${
-										isSelected ? "text-white/85" : "text-[var(--ink-muted)]"
+										isSelected ? "text-[var(--primary-fg)] opacity-85" : "text-[var(--ink-muted)]"
 									}`}
 								>
 									{preset.hours}

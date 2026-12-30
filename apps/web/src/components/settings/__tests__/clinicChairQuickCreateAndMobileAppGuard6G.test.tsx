@@ -115,7 +115,8 @@ describe("ROT-048 Settings Chair QuickCreate, MobileApp Read Guard & Modal Heigh
 		assert.ok(html.includes("RVG визиограф"));
 		assert.ok(html.includes("Микроскоп"));
 		assert.ok(html.includes("Хирургия"));
-		assert.equal(html.includes('bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white'), false);
+		assert.equal(html.includes("bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--primary-fg)]"), false);
+		assert.equal(html.includes("bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white"), false);
 		assert.ok(html.includes('aria-pressed="true"'));
 		assert.ok(html.includes('aria-pressed="false"'));
 		assert.ok(html.includes("dente-ui-btn--icon-only"));
@@ -369,9 +370,14 @@ describe("ROT-048 Settings Chair QuickCreate, MobileApp Read Guard & Modal Heigh
 	it("7. #settings/clinic controls avoid extra solid Primary CTAs and STARTER_15_ESSENTIAL_DENTAL_SERVICES has 15 unique codes", () => {
 		const assertNoPrimaryOrSolidTeal = (label: string, html: string) => {
 			assert.equal(
-				html.includes("bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white"),
+				html.includes("bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--primary-fg)]"),
 				false,
 				`${label} must not emit Primary CTA solid button`,
+			);
+			assert.equal(
+				html.includes("bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white"),
+				false,
+				`${label} must not hardcode text-white on Primary CTA`,
 			);
 			assert.equal(html.includes("bg-teal-600"), false, `${label} must not hardcode bg-teal-600`);
 		};
@@ -443,8 +449,13 @@ describe("ROT-048 Settings Chair QuickCreate, MobileApp Read Guard & Modal Heigh
 			}),
 		);
 		assert.ok(
-			saveBarHtml.includes("bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white"),
+			saveBarHtml.includes("bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--primary-fg)]"),
 			"ClinicBrandingAndSaveBar must remain the single Primary CTA on #settings/clinic",
+		);
+		assert.equal(
+			saveBarHtml.includes("text-white"),
+			false,
+			"ClinicBrandingAndSaveBar must not hardcode text-white",
 		);
 
 		const codes = STARTER_15_ESSENTIAL_DENTAL_SERVICES.map((svc) => svc.code);
@@ -466,6 +477,7 @@ describe("ROT-048 Settings Chair QuickCreate, MobileApp Read Guard & Modal Heigh
 		assert.ok(modeHtml.includes('data-testid="clinic-operating-mode-small_clinic"'));
 		assert.ok(modeHtml.includes('aria-pressed="true"'));
 		assert.ok(modeHtml.includes('aria-pressed="false"'));
+		assert.equal(modeHtml.includes("bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--primary-fg)]"), false);
 		assert.equal(modeHtml.includes("bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white"), false);
 
 		const oneChairHtml = renderToStaticMarkup(

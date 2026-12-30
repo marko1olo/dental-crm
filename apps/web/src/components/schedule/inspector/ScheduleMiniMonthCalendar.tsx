@@ -231,7 +231,7 @@ export const ScheduleMiniMonthCalendar: React.FC<ScheduleMiniMonthCalendarProps>
         {calendarCells.map((cell) => {
           const loadBarColor =
             cell.isSelected
-              ? "bg-white"
+              ? "bg-[var(--primary-fg)]"
               : cell.loadLevel === "high"
                 ? "bg-[var(--danger)]"
                 : cell.loadLevel === "medium"
@@ -260,7 +260,7 @@ export const ScheduleMiniMonthCalendar: React.FC<ScheduleMiniMonthCalendarProps>
                   ? `${loadTintClass} text-[var(--ink)]`
                   : !cell.isSelected
                     ? "opacity-35 text-[var(--ink-muted)] border-transparent"
-                    : "bg-[var(--primary)] text-white font-bold"
+                    : "bg-[var(--primary)] text-[var(--primary-fg)] font-bold"
               } ${cell.isToday && !cell.isSelected ? "ring-1 ring-[var(--primary)]/70 font-bold" : ""}`}
               title={`${cell.dateIso}${cell.clinicLoadCount > 0 ? ` · записей: ${cell.clinicLoadCount}` : ""}`}
               aria-label={`Дата ${cell.dateIso}`}

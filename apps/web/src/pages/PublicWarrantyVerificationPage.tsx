@@ -185,7 +185,7 @@ export function PublicWarrantyVerificationPage({
 			{/* BRAND HEADER */}
 			<header className="w-full max-w-2xl flex items-center justify-between pb-6 mb-6 border-b border-[var(--line)]">
 				<div className="flex items-center gap-3">
-					<div className="w-10 h-10 rounded-xl bg-[var(--primary)] text-white flex items-center justify-center shadow-md shrink-0">
+					<div className="w-10 h-10 rounded-xl bg-[var(--primary)] text-[var(--primary-fg)] flex items-center justify-center shadow-md shrink-0">
 						<DentalCrown size={22} />
 					</div>
 					<div>

@@ -550,7 +550,8 @@ describe("Batch 95: Billing, Inventory, Cashbox WCAG AA (PostCSS + 11 themes), U
 		const combined = `${billingHtml}\n${inventoryHtml}\n${cashboxHtml}`;
 		assert.equal(FORBIDDEN_CLASS_RE.test(combined), false, `Forbidden class matched in SSR: ${combined.match(FORBIDDEN_CLASS_RE)?.[0]}`);
 		assert.equal(FORBIDDEN_HEX_RE.test(combined), false, `Forbidden hex matched in SSR: ${combined.match(FORBIDDEN_HEX_RE)?.[0]}`);
-		assert.ok(billingHtml.includes("bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white"), "InvoicesToolbar Primary CTA preserved");
+		assert.ok(billingHtml.includes("bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--primary-fg)]"), "InvoicesToolbar Primary CTA preserved");
+		assert.equal(billingHtml.includes("bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white"), false, "InvoicesToolbar must not hardcode text-white");
 		assert.ok(billingHtml.includes("dente-money"), ".dente-money preserved in billing");
 		assert.ok(cashboxHtml.includes("dente-money"), ".dente-money preserved in cashbox");
 		assert.ok(inventoryHtml.includes("bg-[var(--teal-soft)] text-[var(--primary-text)] border border-[var(--teal-border)]"));

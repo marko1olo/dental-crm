@@ -111,9 +111,14 @@ describe("BL-1..BL-3 Web Quick Wins (Consents, Branding Upload, Booking Share, E
 		const saveBtnMatch = html.match(/<button[^>]*data-testid="btn-save-branding-assets"[^>]*>/);
 		assert.ok(saveBtnMatch, "Save branding button must render");
 		assert.equal(
-			saveBtnMatch[0].includes("bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white"),
+			saveBtnMatch[0].includes("bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--primary-fg)]"),
 			false,
 			"Save branding button must be Secondary so #settings/clinic keeps a single Primary CTA",
+		);
+		assert.equal(
+			saveBtnMatch[0].includes("bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white"),
+			false,
+			"Save branding button must not hardcode text-white on Primary fill",
 		);
 		assert.equal(html.includes("Сохранение..."), false);
 	});

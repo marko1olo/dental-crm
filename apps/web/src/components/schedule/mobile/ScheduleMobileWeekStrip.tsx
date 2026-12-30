@@ -43,7 +43,7 @@ export const ScheduleMobileWeekStrip: React.FC<ScheduleMobileWeekStripProps> = (
             <span
               className={`schedule-mobile-day-num ${
                 day.isSelected
-                  ? "bg-[var(--primary)] text-white"
+                  ? "bg-[var(--primary)] text-[var(--primary-fg)]"
                   : day.isToday
                     ? "border border-[var(--primary)] text-[var(--primary-text,var(--primary))]"
                     : ""

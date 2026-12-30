@@ -29,7 +29,7 @@ export const BUTTON_CLASSES = {
 
 	/** Active state for Pill */
 	pillActive:
-		"h-8 px-3 rounded-lg text-xs font-semibold border border-[var(--teal,#0d9488)] bg-[var(--teal-soft,#ccfbf1)] dark:bg-[var(--teal,#0d9488)]/20 text-[var(--primary-text,#0f766e)] dark:text-[#2dd4bf] shadow-xs inline-flex items-center justify-center gap-1.5 select-none cursor-pointer",
+		"h-8 px-3 rounded-lg text-xs font-semibold border border-[var(--teal,#0f766e)] bg-[var(--teal-soft,#ccfbf1)] text-[var(--primary-text,#0f766e)] shadow-xs inline-flex items-center justify-center gap-1.5 select-none cursor-pointer",
 
 	/** 5. Icon-only Button — 36x36px desktop, 44x44px touch */
 	icon:

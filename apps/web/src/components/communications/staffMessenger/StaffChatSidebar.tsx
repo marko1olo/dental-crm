@@ -61,11 +61,11 @@ export const StaffChatSidebar: React.FC<StaffChatSidebarProps> = ({
 									variant={isActive ? "secondary" : "ghost"}
 									size="sm"
 									onClick={() => onSelectChannel(ch.id)}
-									className={`staff-chat-channel-btn !w-full !justify-between ${isActive ? "active !border-[var(--primary)]/30 !bg-[var(--primary)] !text-white" : ""}`}
+									className={`staff-chat-channel-btn !w-full !justify-between ${isActive ? "active !border-[var(--primary)]/30 !bg-[var(--primary)] !text-[var(--primary-fg)]" : ""}`}
 									data-testid={`staff-chat-channel-${ch.slug || ch.id}`}
 								>
 									<div className="flex items-center gap-2.5 truncate">
-										<span className={isActive ? "text-white" : "text-[var(--teal-text)]"}>
+										<span className={isActive ? "text-[var(--primary-fg)]" : "text-[var(--teal-text)]"}>
 											{ch.slug === "general" ? <Hospital className="w-4 h-4 shrink-0" /> : ch.slug === "reception" ? <Bell className="w-4 h-4 shrink-0" /> : ch.slug === "intercom_assistants" ? <Headphones className="w-4 h-4 shrink-0" /> : <MessageSquare className="w-4 h-4 shrink-0" />}
 										</span>
 										<span className="truncate">#{ch.name}</span>
@@ -92,10 +92,10 @@ export const StaffChatSidebar: React.FC<StaffChatSidebarProps> = ({
 									variant={isActive ? "secondary" : "ghost"}
 									size="sm"
 									onClick={() => onSelectChannel(ch.id)}
-									className={`staff-chat-channel-btn !w-full !justify-between ${isActive ? "active !border-[var(--primary)]/30 !bg-[var(--primary)] !text-white" : ""}`}
+									className={`staff-chat-channel-btn !w-full !justify-between ${isActive ? "active !border-[var(--primary)]/30 !bg-[var(--primary)] !text-[var(--primary-fg)]" : ""}`}
 								>
 									<div className="flex items-center gap-2 truncate">
-										<User className={`w-4 h-4 shrink-0 ${isActive ? "text-white" : "text-slate-400"}`} />
+										<User className={`w-4 h-4 shrink-0 ${isActive ? "text-[var(--primary-fg)]" : "text-slate-400"}`} />
 										<span className="truncate">{ch.name}</span>
 									</div>
 									{ch.unreadCount > 0 && <span className="staff-chat-badge">{ch.unreadCount}</span>}

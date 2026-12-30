@@ -49,7 +49,7 @@ export const DiagnosticDrawerNetworkTab: React.FC<DiagnosticDrawerNetworkTabProp
 					>
 						<div className="dente-diagnostic-card-header">
 							<div className="dente-diagnostic-card-left min-w-0">
-								<span className="dente-diagnostic-pill shrink-0" style={{ background: "var(--teal)", color: "var(--on-teal, #ffffff)" }}>
+								<span className="dente-diagnostic-pill shrink-0" style={{ background: "var(--teal)", color: "var(--on-teal)" }}>
 									{net.method}
 								</span>
 								<span className={`dente-diagnostic-pill shrink-0 ${statusClass}`}>{net.statusCode || "ERR"}</span>

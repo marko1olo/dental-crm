@@ -41,7 +41,7 @@ export const ScheduleMobileSheetHeader: React.FC<
 		<span
 			className={`text-xs font-semibold px-2 py-0.5 rounded-lg shrink-0 inline-flex items-center gap-1 ${
 				inChair
-					? "bg-[var(--primary)] text-white shadow-xs"
+					? "bg-[var(--primary)] text-[var(--primary-fg)] shadow-xs"
 					: selectedMobileAppt.status === "arrived"
 						? "bg-[var(--warning-soft)] text-[var(--warning-ink)] border border-[var(--warning-line)]"
 						: selectedMobileAppt.status === "confirmed"
@@ -52,7 +52,7 @@ export const ScheduleMobileSheetHeader: React.FC<
 			}`}
 		>
 			{inChair && (
-				<span className="w-1.5 h-1.5 rounded-full bg-white animate-ping shrink-0" />
+				<span className="w-1.5 h-1.5 rounded-full bg-[var(--primary-fg)] animate-ping shrink-0" />
 			)}
 			<span>{statusLabel}</span>
 		</span>

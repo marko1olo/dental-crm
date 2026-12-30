@@ -114,7 +114,8 @@ describe("Unified Button Design Token Matrix (Section 17 frontend.md)", () => {
 			}),
 		);
 
-		assert.ok(loadingHtml.includes("Проверяем PIN..."));
+		assert.ok(loadingHtml.includes("Проверяем PIN…"));
+		assert.equal(loadingHtml.includes("Проверяем PIN..."), false);
 		assert.ok(loadingHtml.includes("Выберите профиль"));
 	});
 });

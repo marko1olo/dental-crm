@@ -83,7 +83,7 @@ export const RoleSelectorSegmentedBar: React.FC<RoleSelectorSegmentedBarProps> =
 									<span
 										className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${
 											isSelected
-												? "bg-[var(--primary)] text-white"
+												? "bg-[var(--primary)] text-[var(--primary-fg)]"
 												: "bg-[var(--paper)] text-[var(--ink-muted)] border border-[var(--line)]"
 										}`}
 									>

@@ -100,7 +100,7 @@ export const DoctorChairScheduleGrid: React.FC<DoctorChairScheduleGridProps> = (
 						</div>
 						{/* Active shift coverage fill */}
 						<div
-							className="absolute top-0 bottom-0 bg-[var(--primary)] rounded-xs transition-all duration-200 flex items-center justify-center text-[9px] font-bold text-white shadow-2xs"
+							className="absolute top-0 bottom-0 bg-[var(--primary)] rounded-xs transition-all duration-200 flex items-center justify-center text-[9px] font-bold text-[var(--primary-fg)] shadow-2xs"
 							style={{
 								left: `${leftPercent}%`,
 								width: `${widthPercent}%`,
@@ -156,7 +156,7 @@ export const DoctorChairScheduleGrid: React.FC<DoctorChairScheduleGridProps> = (
 										<span className="text-xs font-bold">{tpl.label}</span>
 										<span
 											className={`text-[10px] ${
-												isSelected ? "text-white/85" : "text-[var(--ink-muted)]"
+												isSelected ? "text-[var(--primary-fg)] opacity-85" : "text-[var(--ink-muted)]"
 											}`}
 										>
 											{tpl.sub}

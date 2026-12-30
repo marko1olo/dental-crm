@@ -34,7 +34,7 @@ describe("Round 103 Schedule UI/UX Fixes (SCH-02..SCH-09)", () => {
 		assert.ok(html.includes('role="status"'), "Must preserve polite status announcement");
 	});
 
-	it("SCH-04 & SCH-05: Primary + Запись CTA is canonical h-9 bg-[var(--primary)] text-white and rightmost", () => {
+	it("SCH-04 & SCH-05: Primary + Запись CTA is canonical h-9 bg-[var(--primary)] text-[var(--primary-fg)] and rightmost", () => {
 		const html = renderToStaticMarkup(
 			<ScheduleUnifiedToolbar
 				scheduleDateFilter="2026-12-21"
@@ -135,7 +135,8 @@ describe("Round 103 Schedule UI/UX Fixes (SCH-02..SCH-09)", () => {
 		);
 
 		assert.ok(html.includes("bg-[var(--primary-soft)]"), "Selected day button must use primary-soft surface so it does not compete with sticky Primary CTA");
-		assert.ok(html.includes("bg-[var(--primary)] text-white"), "Selected day numeral circle must keep crisp primary circle and white text");
+		assert.ok(html.includes("bg-[var(--primary)] text-[var(--primary-fg)]"), "Selected day numeral circle must keep crisp primary circle and semantic --primary-fg text");
+		assert.equal(html.includes("bg-[var(--primary)] text-white"), false, "Selected day numeral circle must not hardcode text-white");
 		assert.ok(!html.includes("border-black"), "Must not use harsh black border");
 	});
 

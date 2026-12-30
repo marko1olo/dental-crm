@@ -79,7 +79,7 @@ export function DoctorThemeSelectorCard() {
 								<span className="flex items-start justify-between gap-1.5 w-full min-w-0">
 									<span className="text-xs font-bold text-[var(--ink)] min-w-0 break-words leading-snug">{theme.title}</span>
 									{isCurrent && (
-										<span className="w-4 h-4 rounded-full bg-[var(--primary)] text-white flex items-center justify-center shrink-0 mt-0.5">
+										<span className="w-4 h-4 rounded-full bg-[var(--primary)] text-[var(--primary-fg)] flex items-center justify-center shrink-0 mt-0.5">
 											<Check size={10} className="stroke-[3]" />
 										</span>
 									)}

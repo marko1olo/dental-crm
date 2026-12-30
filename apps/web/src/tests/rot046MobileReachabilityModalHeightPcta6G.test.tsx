@@ -82,7 +82,7 @@ function makeMinimalWalletLogic(): FamilyWalletLogic {
 	};
 }
 
-const SOLID_PRIMARY_BG_CLASS = "bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white";
+const SOLID_PRIMARY_BG_CLASS = "bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--primary-fg)]";
 
 describe("ROT-046.2/3 Mobile reachability, modal 88dvh cap & pCTA=1 guards (6G)", () => {
 	it("1. PatientChildRepresentativeSection, PatientPhoneBirthRow & PatientBirthDateRow use secondary pressed state instead of Primary CTA", () => {

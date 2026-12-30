@@ -126,7 +126,7 @@ export function ScheduleOptionsMenu({
 							onClose();
 							onQuickBooking();
 						}}
-						className="justify-start font-bold text-[var(--primary-text)] bg-[var(--primary-soft)] hover:bg-[var(--primary)] hover:text-white border-transparent"
+						className="justify-start font-bold text-[var(--primary-text)] bg-[var(--primary-soft)] hover:bg-[var(--primary)] hover:text-[var(--primary-fg)] border-transparent"
 						role="menuitem"
 						data-testid="schedule-options-quick-booking-btn"
 						title="Новая запись на приём"

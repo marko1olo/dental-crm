@@ -41,7 +41,7 @@ export function SelectedServicesSummaryCard({
     >
       <div className="flex items-start justify-between gap-2">
         <div className="flex items-center gap-2">
-          <span className="p-1.5 rounded-lg bg-[var(--primary)] text-white shrink-0 shadow-sm">
+          <span className="p-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-fg)] shrink-0 shadow-sm">
             <Layers size={15} />
           </span>
           <div>
