@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { SbpQrEngine, kopecksToRubles, parseKopecks } from "@dental/shared";
+import { toSafeKopecksNumber } from "../../core/safeJson.js";
 import type { sberbankTransactions } from "../../db/schema.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
 
@@ -105,6 +106,16 @@ export type SbpAmountCheckResult =
 	| { ok: true; paidKopecksNow: number }
 	| { ok: false; error: string; message: string };
 
+export function isPortalSbpTxConfirmedStatus(status: string | null | undefined): boolean {
+	const normalized = status?.trim().toLowerCase() ?? "";
+	return (
+		normalized === "success" ||
+		normalized === "deposited" ||
+		normalized === "paid" ||
+		normalized === "settled"
+	);
+}
+
 export function resolveSbpPaidKopecksNow(params: {
 	sberTx: typeof sberbankTransactions.$inferSelect | undefined;
 	explicitKopecks: number | undefined;
@@ -113,10 +124,13 @@ export function resolveSbpPaidKopecksNow(params: {
 }): SbpAmountCheckResult {
 	const { sberTx, explicitKopecks, externalBankAmountKopecks, remainingInvoiceKop } = params;
 	if (sberTx) {
-		const sberTxKop = Number(sberTx.amountKopecks);
-		if (!Number.isSafeInteger(sberTxKop) || sberTxKop <= 0) {
+		if (
+			sberTx.amountKopecks <= 0n ||
+			sberTx.amountKopecks > BigInt(Number.MAX_SAFE_INTEGER)
+		) {
 			return { ok: false, error: "InvalidAmount", message: "Некорректная сумма транзакции СБП." };
 		}
+		const sberTxKop = toSafeKopecksNumber(sberTx.amountKopecks);
 		if (explicitKopecks !== undefined && explicitKopecks !== sberTxKop) {
 			return { ok: false, error: "AmountMismatch", message: "Сумма в запросе не совпадает с суммой транзакции СБП." };
 		}
@@ -179,7 +193,8 @@ export function resolveInvoiceTotalKopecks(inv: {
 	totalAmountRub?: string | number | null | undefined;
 	totalRub?: string | number | null | undefined;
 }): number {
-	const kopecksVal = inv.totalPriceKopecks != null ? Number(inv.totalPriceKopecks) : 0;
+	const kopecksVal =
+		inv.totalPriceKopecks != null ? toSafeKopecksNumber(inv.totalPriceKopecks) : 0;
 	if (kopecksVal > 0) return kopecksVal;
 	return parseKopecks(inv.totalAmountRub || inv.totalRub || "0");
 }

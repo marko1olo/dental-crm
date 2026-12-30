@@ -1,11 +1,52 @@
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { isValidUuid } from "@dental/shared";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import type { TenantDb } from "../../../db/rls.js";
-import { payments } from "../../../db/schema.js";
+import { toSafeKopecksNumber } from "../../../core/safeJson.js";
+import { payments, sberbankTransactions } from "../../../db/schema.js";
 import {
 	isNotVoidedOrCancelledInvoicePaymentSql,
 	paymentSignedFlowKopecksSql,
 } from "../../../db/paymentRefundSql.js";
 import { isNotSandboxPaymentSql } from "../../../services/finance/trainingSandboxIsolation.js";
+
+/**
+ * Point-lookup helper that probes `sberbank_transactions_org_order_id_uidx` first and falls back
+ * to `sberbank_transactions_pkey` (`eq(id, sbpTxId)`) when `sbpTxId` is a valid UUID — avoiding
+ * `id::text` casts and `OR` scans across large org transaction histories.
+ */
+export async function findSberbankTxByOrderOrIdInTx(
+	tx: TenantDb,
+	organizationId: string,
+	sbpTxId: string,
+	options?: { readonly forUpdate?: boolean | undefined },
+): Promise<typeof sberbankTransactions.$inferSelect | undefined> {
+	const queryBy = (cond: ReturnType<typeof and>) => {
+		const base = tx
+			.select()
+			.from(sberbankTransactions)
+			.where(cond)
+			.orderBy(asc(sberbankTransactions.id));
+		return options?.forUpdate ? base.for("update").limit(1) : base.limit(1);
+	};
+
+	const [byOrderId] = await queryBy(
+		and(
+			eq(sberbankTransactions.organizationId, organizationId),
+			eq(sberbankTransactions.orderId, sbpTxId),
+		),
+	);
+	if (byOrderId || !isValidUuid(sbpTxId)) {
+		return byOrderId;
+	}
+
+	const [byPkId] = await queryBy(
+		and(
+			eq(sberbankTransactions.organizationId, organizationId),
+			eq(sberbankTransactions.id, sbpTxId),
+		),
+	);
+	return byPkId;
+}
 
 /**
  * Computes net paid kopecks for an invoice in integer BigInt math:
@@ -33,5 +74,5 @@ export async function computeInvoiceNetPaidKopecks(
 		);
 
 	const netPaidKopBi = BigInt(agg?.netPaidKop ?? "0");
-	return netPaidKopBi > 0n ? Number(netPaidKopBi) : 0;
+	return netPaidKopBi > 0n ? toSafeKopecksNumber(netPaidKopBi) : 0;
 }

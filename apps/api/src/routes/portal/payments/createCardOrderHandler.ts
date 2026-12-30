@@ -1,6 +1,11 @@
-import { createHash, randomUUID } from "node:crypto";
-import { formatShortEntityCode, kopecksToRubles, rublesToKopecks } from "@dental/shared";
-import { and, eq } from "drizzle-orm";
+import { createHash } from "node:crypto";
+import {
+	formatShortEntityCode,
+	generateUuidV7,
+	kopecksToRubles,
+	rublesToKopecks,
+} from "@dental/shared";
+import { and, desc, eq, notLike } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import type { DenteApiContainer } from "../../../di/types.js";
 import { withTenantReadCtx, withTenantWriteCtx } from "../../../db/rls.js";
@@ -110,6 +115,32 @@ export async function handleCreateCardOrder(
 				message: "Сумма к оплате должна быть больше нуля.",
 			};
 		}
+		const [existingOpenCardTx] = await tx
+			.select({ orderId: sberbankTransactions.orderId })
+			.from(sberbankTransactions)
+			.where(
+				and(
+					eq(sberbankTransactions.organizationId, auth.organizationId),
+					eq(sberbankTransactions.patientId, auth.patientId),
+					eq(sberbankTransactions.invoiceId, inv.id),
+					eq(sberbankTransactions.status, "WAITING_FOR_CARD"),
+					eq(sberbankTransactions.amountKopecks, BigInt(amountKopecks)),
+					notLike(sberbankTransactions.orderId, "SBPA%"),
+				),
+			)
+			.orderBy(desc(sberbankTransactions.createdAt))
+			.limit(1);
+		if (existingOpenCardTx) {
+			return {
+				ok: false as const,
+				status: 409 as const,
+				error: "CardOrderAlreadyPending",
+				message:
+					"Ссылка на оплату картой для этого счёта уже создана. Завершите оплату по открытой ссылке или оплатите через СБП.",
+				orderId: existingOpenCardTx.orderId,
+			};
+		}
+
 		const fiscalCtx = await resolveAcquiringOrderFiscalContextInTx(tx, {
 			organizationId: auth.organizationId,
 			clinicId: inv.clinicId ?? null,
@@ -132,6 +163,9 @@ export async function handleCreateCardOrder(
 		return reply.status(invoiceCheck.status).send({
 			error: invoiceCheck.error,
 			message: invoiceCheck.message,
+			...("orderId" in invoiceCheck && invoiceCheck.orderId
+				? { orderId: invoiceCheck.orderId }
+				: {}),
 		});
 	}
 
@@ -173,7 +207,7 @@ export async function handleCreateCardOrder(
 
 	const orderNumber = idempotencyKey
 		? `CARD-${createHash("sha256").update(idempotencyKey).digest("hex").slice(0, 20).toUpperCase()}`
-		: `CARD-${formatShortEntityCode(invoiceCheck.invoice.id, 8)}-${Date.now().toString(36).toUpperCase()}`;
+		: `CARD-${formatShortEntityCode(invoiceCheck.invoice.id, 8)}-${formatShortEntityCode(generateUuidV7(), 10)}`;
 
 	let orderId: string;
 	let formUrl: string;
@@ -182,7 +216,7 @@ export async function handleCreateCardOrder(
 			organizationId: auth.organizationId,
 			patientId: auth.patientId,
 			invoiceId: invoiceCheck.invoice.id,
-			idempotencyKeyUuidV7: idempotencyKey ?? randomUUID(),
+			idempotencyKeyUuidV7: idempotencyKey ?? generateUuidV7(),
 			orderNumber,
 			amountKopecks: BigInt(invoiceCheck.amountKopecks),
 			currencyCode: invoiceCheck.fiscalCtx.currencyCode,

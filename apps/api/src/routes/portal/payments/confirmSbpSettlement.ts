@@ -1,6 +1,7 @@
 import { formatShortEntityCode, kopecksToRubles, rublesToKopecks } from "@dental/shared";
-import { and, asc, eq, or, sql } from "drizzle-orm";
-import type { FastifyReply } from "fastify";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import type { FastifyBaseLogger, FastifyReply } from "fastify";
+import { toSafeKopecksNumber } from "../../../core/safeJson.js";
 import { onTenantTxCommit, withTenantWriteCtx } from "../../../db/rls.js";
 import {
 	fiscalReceiptQueue,
@@ -13,14 +14,19 @@ import { wsBroker } from "../../../services/websocketBroker.js";
 import { resolveAcquiringFiscalTaxationInTx } from "../../sberbankRoutes/fiscalTaxation.js";
 import {
 	buildIdempotentSbpReply,
+	isPortalSbpTxConfirmedStatus,
 	resolveInvoiceTotalKopecks,
 	resolveSbpPaidKopecksNow,
 } from "../portalPaymentsHelpers.js";
 import type { AuthenticatedPortalPatient } from "../types.js";
-import { computeInvoiceNetPaidKopecks } from "./portalPaymentQueries.js";
+import {
+	computeInvoiceNetPaidKopecks,
+	findSberbankTxByOrderOrIdInTx,
+} from "./portalPaymentQueries.js";
 
 export interface SettleConfirmedSbpPaymentParams {
 	readonly reply: FastifyReply;
+	readonly logger: FastifyBaseLogger;
 	readonly auth: AuthenticatedPortalPatient;
 	readonly invoiceId: string;
 	readonly stageId: string;
@@ -40,6 +46,7 @@ export interface SettleConfirmedSbpPaymentParams {
 export async function settleConfirmedSbpPaymentTx(params: SettleConfirmedSbpPaymentParams) {
 	const {
 		reply,
+		logger,
 		auth,
 		invoiceId,
 		stageId,
@@ -75,18 +82,9 @@ export async function settleConfirmedSbpPaymentTx(params: SettleConfirmedSbpPaym
 		}
 
 		// 2. Lock SBP transaction row and verify patient ownership & invoice binding
-		const [sberTx] = await tx
-			.select()
-			.from(sberbankTransactions)
-			.where(
-				and(
-					eq(sberbankTransactions.organizationId, auth.organizationId),
-					or(eq(sberbankTransactions.orderId, sbpTxId), sql`${sberbankTransactions.id}::text = ${sbpTxId}`),
-				),
-			)
-			.orderBy(asc(sberbankTransactions.id))
-			.for("update")
-			.limit(1);
+		const sberTx = await findSberbankTxByOrderOrIdInTx(tx, auth.organizationId, sbpTxId, {
+			forUpdate: true,
+		});
 
 		if (sberTx) {
 			if (sberTx.patientId !== auth.patientId) {
@@ -97,8 +95,11 @@ export async function settleConfirmedSbpPaymentTx(params: SettleConfirmedSbpPaym
 			}
 		}
 
-		// 3. Idempotency check BEFORE any invoice mutation
+		// 3. Idempotency check BEFORE any invoice mutation (match orderId or PK id alias of the same SBP tx)
 		const clientMutationId = `sbp:${sbpTxId}`;
+		const candidateMutationIds = sberTx
+			? Array.from(new Set([clientMutationId, `sbp:${sberTx.orderId}`, `sbp:${sberTx.id}`]))
+			: [clientMutationId];
 		const [existingPayment] = await tx
 			.select({
 				id: payments.id,
@@ -106,7 +107,12 @@ export async function settleConfirmedSbpPaymentTx(params: SettleConfirmedSbpPaym
 				amountKopecks: payments.amountKopecks,
 			})
 			.from(payments)
-			.where(and(eq(payments.organizationId, auth.organizationId), eq(payments.clientMutationId, clientMutationId)))
+			.where(
+				and(
+					eq(payments.organizationId, auth.organizationId),
+					inArray(payments.clientMutationId, candidateMutationIds),
+				),
+			)
 			.orderBy(asc(payments.id))
 			.for("update")
 			.limit(1);
@@ -115,7 +121,7 @@ export async function settleConfirmedSbpPaymentTx(params: SettleConfirmedSbpPaym
 			if (existingPayment.documentId && existingPayment.documentId !== inv.id) {
 				return reply.code(409).send({ error: "PaymentConflict", message: "Этот платёж СБП уже учтён по другому счёту." });
 			}
-			const recordedKop = Number(existingPayment.amountKopecks ?? 0);
+			const recordedKop = toSafeKopecksNumber(existingPayment.amountKopecks);
 			return reply.code(200).send(
 				buildIdempotentSbpReply({
 					paymentId: existingPayment.id,
@@ -128,17 +134,49 @@ export async function settleConfirmedSbpPaymentTx(params: SettleConfirmedSbpPaym
 			);
 		}
 
-		if (inv.status === "paid") {
-			return reply.code(200).send(
-				buildIdempotentSbpReply({
-					paymentId: sbpTxId,
+		const isDbBankConfirmed = isPortalSbpTxConfirmedStatus(sberTx?.status);
+		const persistConfirmedAuditAndLogDuplicate = async (reason: string) => {
+			// Preserve audit trail in sberbank_transactions if bank actually settled a duplicate transfer
+			if (externalBankConfirmed && sberTx && !isDbBankConfirmed) {
+				await tx
+					.update(sberbankTransactions)
+					.set({ status: "success", visitId: sberTx.visitId ?? inv.visitId ?? null, updatedAt: now })
+					.where(
+						and(
+							eq(sberbankTransactions.id, sberTx.id),
+							eq(sberbankTransactions.organizationId, auth.organizationId),
+						),
+					);
+			}
+			logger.error(
+				{
+					organizationId: auth.organizationId,
+					patientId: auth.patientId,
 					invoiceId: inv.id,
-					stageId,
-					status: "paid",
-					amountKopecks: invoiceTotalKop,
-					message: "Счёт уже был оплачен ранее.",
-				}),
+					sbpTxId,
+					sberTxId: sberTx?.id ?? null,
+					sberTxOrderId: sberTx?.orderId ?? null,
+					amountKopecks: sberTx ? sberTx.amountKopecks.toString() : null,
+					duplicatePaymentDetected: true,
+					externalBankConfirmed,
+					isDbBankConfirmed,
+					reason,
+				},
+				"Duplicate SBP payment detected for already paid invoice",
 			);
+			return reply.code(409).send({
+				error: "DuplicatePaymentConflict",
+				duplicatePaymentDetected: true,
+				invoiceId: inv.id,
+				sbpTransactionId: sbpTxId,
+				status: "paid",
+				message:
+					"Счёт уже оплачен другим платежом. Если с карты списалась повторная сумма, мы зафиксировали операцию — обратитесь к администратору клиники для оформления возврата.",
+			});
+		};
+
+		if (inv.status === "paid") {
+			return persistConfirmedAuditAndLogDuplicate("invoice_status_already_paid");
 		}
 
 		// 4. Compute existing net paid totals (paid - refunds) and verify exact integer kopeck integrity
@@ -149,17 +187,7 @@ export async function settleConfirmedSbpPaymentTx(params: SettleConfirmedSbpPaym
 				.update(patientInvoices)
 				.set({ status: "paid", paidAt: inv.paidAt ?? now, version: sql`${patientInvoices.version} + 1` })
 				.where(and(eq(patientInvoices.id, inv.id), eq(patientInvoices.organizationId, auth.organizationId)));
-			return reply.code(200).send(
-				buildIdempotentSbpReply({
-					paymentId: sbpTxId,
-					invoiceId: inv.id,
-					stageId,
-					status: "paid",
-					amountKopecks: invoiceTotalKop,
-					paidAmountKopecks: alreadyPaidKop,
-					message: "Счёт уже оплачен полностью.",
-				}),
-			);
+			return persistConfirmedAuditAndLogDuplicate("invoice_net_paid_covers_total");
 		}
 
 		const explicitKopecks = explicitAmount !== undefined ? rublesToKopecks(explicitAmount) : undefined;
@@ -175,12 +203,6 @@ export async function settleConfirmedSbpPaymentTx(params: SettleConfirmedSbpPaym
 		const { paidKopecksNow } = amountCheck;
 
 		// 5. Verify acquiring bank confirmation (from locked DB state or pre-tx external call)
-		const sberTxStatusNormalized = sberTx?.status.toLowerCase();
-		const isDbBankConfirmed =
-			sberTxStatusNormalized === "success" ||
-			sberTxStatusNormalized === "deposited" ||
-			sberTxStatusNormalized === "paid" ||
-			sberTxStatusNormalized === "settled";
 		if (!isDbBankConfirmed && !externalBankConfirmed) {
 			return reply.code(402).send({ error: "PaymentNotConfirmed", message: "Транзакция СБП не подтверждена банком-эквайером или ожидает оплаты." });
 		}

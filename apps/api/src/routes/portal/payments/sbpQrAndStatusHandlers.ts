@@ -1,6 +1,12 @@
-import { formatShortEntityCode, kopecksToRubles, rublesToKopecks } from "@dental/shared";
-import { and, desc, eq, or, sql } from "drizzle-orm";
+import {
+	formatShortEntityCode,
+	generateUuidV7,
+	kopecksToRubles,
+	rublesToKopecks,
+} from "@dental/shared";
+import { and, desc, eq, like, or, sql } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
+import { toSafeKopecksNumber } from "../../../core/safeJson.js";
 import { withTenantReadCtx, withTenantWriteCtx } from "../../../db/rls.js";
 import {
 	organizations,
@@ -14,6 +20,7 @@ import {
 	buildPortalSbpNspkPayload,
 	deriveDeterministicSbpOrderId,
 	extractBankRequisites,
+	isPortalSbpTxConfirmedStatus,
 	readHeaderString,
 	resolveInvoiceTotalKopecks,
 } from "../portalPaymentsHelpers.js";
@@ -54,7 +61,7 @@ export async function handleCreateSbpQr(
 	return withTenantWriteCtx(auth.organizationId, async (tx) => {
 		let amountRub = explicitAmount || 0;
 		let resolvedInvoiceKopecks = 0;
-		let invoiceNumber = `СЧ-${Date.now().toString().slice(-6)}`;
+		let invoiceNumber = `СЧ-${formatShortEntityCode(generateUuidV7(), 8)}`;
 
 		if (invoiceId) {
 			const [inv] = await tx
@@ -141,7 +148,7 @@ export async function handleCreateSbpQr(
 			};
 		}
 
-		const recipientLegalName = org?.name || "Стоматологическая клиника";
+		const recipientLegalName = org?.name?.trim() ?? "";
 		const recipientInn = org?.inn || "";
 
 		const amountKopecks =
@@ -187,6 +194,7 @@ export async function handleCreateSbpQr(
 						eq(sberbankTransactions.invoiceId, invoiceId),
 						eq(sberbankTransactions.status, "WAITING_FOR_CARD"),
 						eq(sberbankTransactions.amountKopecks, BigInt(amountKopecks)),
+						like(sberbankTransactions.orderId, "SBPA%"),
 					),
 				)
 				.orderBy(desc(sberbankTransactions.createdAt))
@@ -201,7 +209,7 @@ export async function handleCreateSbpQr(
 		} else {
 			qrId =
 				deterministicQrId ??
-				`SBPA${Date.now().toString(36).toUpperCase()}${invoiceNumber.replace(/\D/g, "")}`;
+				`SBPA${generateUuidV7().replace(/-/g, "").toUpperCase()}`;
 
 			await tx.insert(sberbankTransactions).values({
 				organizationId: auth.organizationId,
@@ -228,8 +236,8 @@ export async function handleCreateSbpQr(
 
 		const sbpPayload = {
 			qrId,
-			invoiceId: invoiceId || undefined,
-			stageId: stageId || undefined,
+			...(invoiceId ? { invoiceId } : {}),
+			...(stageId ? { stageId } : {}),
 			invoiceNumber,
 			amountRub,
 			amountKopecks,
@@ -329,14 +337,16 @@ export async function handleGetPaymentStatus(
 					.limit(1);
 
 				if (txRow) {
-					const isSettled = txRow.status === "SETTLED" || txRow.status === "success" || txRow.status === "paid";
+					const isSettled = isPortalSbpTxConfirmedStatus(txRow.status);
+					const txAmountKop = toSafeKopecksNumber(txRow.amountKopecks);
+					const paidAmountKopecks = isSettled ? txAmountKop : 0;
 					return {
 						success: true,
 						status: isSettled ? "paid" : txRow.status.toLowerCase(),
 						isPaid: isSettled,
-						paidAmountRub: isSettled ? kopecksToRubles(txRow.amountKopecks) : 0,
+						paidAmountKopecks,
+						paidAmountRub: kopecksToRubles(paidAmountKopecks),
 						paidAtIso: txRow.updatedAt?.toISOString() || null,
-						fiscalReceiptNumber: undefined,
 					};
 				}
 			}
@@ -346,14 +356,20 @@ export async function handleGetPaymentStatus(
 		}
 
 		const isPaid = inv.status === "paid";
-		const totalAmountRub = kopecksToRubles(resolveInvoiceTotalKopecks(inv));
+		const invoiceTotalKop = resolveInvoiceTotalKopecks(inv);
+		const netPaidKop = await computeInvoiceNetPaidKopecks(tx, auth.organizationId, inv.id);
+		const paidAmountKopecks = isPaid
+			? netPaidKop > 0
+				? netPaidKop
+				: invoiceTotalKop
+			: netPaidKop;
 		return {
 			success: true,
 			status: inv.status,
 			isPaid,
-			paidAmountRub: isPaid ? totalAmountRub : 0,
+			paidAmountKopecks,
+			paidAmountRub: kopecksToRubles(paidAmountKopecks),
 			paidAtIso: inv.paidAt?.toISOString() || null,
-			fiscalReceiptNumber: undefined,
 		};
 	});
 }
