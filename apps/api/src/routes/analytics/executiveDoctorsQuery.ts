@@ -12,7 +12,10 @@ import { alias } from "drizzle-orm/pg-core";
 import { withTenantReadCtx, type TenantDb } from "../../db/rls.js";
 import { formatDoctorSpecialtyLabelForCda } from "../egisz/helpers.js";
 import { isPlainRecord } from "../../lib/safeHttpJson.js";
-import { paymentSignedFlowKopecksSql } from "../../db/paymentRefundSql.js";
+import {
+	isNotVoidedOrCancelledInvoicePaymentSql,
+	paymentSignedFlowKopecksSql,
+} from "../../db/paymentRefundSql.js";
 import {
 	appointments,
 	organizations,
@@ -346,7 +349,7 @@ export async function queryExecutiveDepartmentsAndDoctors(
 		.leftJoin(
 			patientInvoices,
 			and(
-				eq(payments.documentId, patientInvoices.id),
+				sql`coalesce(${payments.invoiceId}, ${payments.documentId}) = ${patientInvoices.id}`,
 				eq(patientInvoices.organizationId, orgId),
 				sql`${payments.visitId} is null`,
 			),
@@ -373,7 +376,7 @@ export async function queryExecutiveDepartmentsAndDoctors(
 				lte(paymentTimestamp, effectiveEndDate),
 				isNotSandboxPaymentSql(),
 				sql`${appointments.doctorUserId} is not null`,
-				sql`(${payments.documentId} is null or not exists (select 1 from patient_invoices pi where pi.id = ${payments.documentId} and pi.organization_id = ${orgId} and pi.status in ('voided', 'cancelled')))`,
+				isNotVoidedOrCancelledInvoicePaymentSql(orgId),
 			),
 		)
 		.groupBy(appointments.doctorUserId)

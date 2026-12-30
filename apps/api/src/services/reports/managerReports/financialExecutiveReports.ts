@@ -14,6 +14,7 @@ import type { FastifyBaseLogger } from "fastify";
 import { withTenantReadCtx, type TenantDb } from "../../../db/rls.js";
 import {
 	isIncomePaymentRowSql,
+	isNotVoidedOrCancelledInvoicePaymentSql,
 	paymentAbsKopecksSql,
 	paymentFlowSignSql,
 } from "../../../db/paymentRefundSql.js";
@@ -190,7 +191,7 @@ export async function financialExecutiveSummary(
 					gte(paymentTimestamp, scope.from),
 					lte(paymentTimestamp, scope.to),
 					isNotSandboxPaymentSql(),
-					sql`(${payments.documentId} is null or not exists (select 1 from patient_invoices pi where pi.id = ${payments.documentId} and pi.organization_id = ${scope.organizationId} and pi.status in ('voided', 'cancelled')))`,
+					isNotVoidedOrCancelledInvoicePaymentSql(scope.organizationId),
 				),
 			);
 
@@ -264,7 +265,7 @@ export async function financialExecutiveSummary(
 					gte(paymentTimestamp, scope.from),
 					lte(paymentTimestamp, scope.to),
 					isNotSandboxPaymentSql(),
-					sql`(${payments.documentId} is null or not exists (select 1 from patient_invoices pi where pi.id = ${payments.documentId} and pi.organization_id = ${scope.organizationId} and pi.status in ('voided', 'cancelled')))`,
+					isNotVoidedOrCancelledInvoicePaymentSql(scope.organizationId),
 				),
 			);
 

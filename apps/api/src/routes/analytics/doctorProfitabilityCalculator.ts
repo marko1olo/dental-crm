@@ -11,6 +11,7 @@ import {
 import { and, eq, gte, inArray, sql, type AnyColumn, type SQL } from "drizzle-orm";
 import { withTenantReadCtx, type TenantDb } from "../../db/rls.js";
 import {
+	isNotVoidedOrCancelledInvoicePaymentSql,
 	paymentSignedExactFlowKopecksSql,
 	paymentSignedLegacyFlowRubSql,
 } from "../../db/paymentRefundSql.js";
@@ -93,7 +94,7 @@ export async function calculateDoctorProfitability(
 			.leftJoin(
 				visits,
 				and(
-					sql`coalesce(${payments.visitId}, (select pi.visit_id from patient_invoices pi where pi.id = ${payments.documentId} and pi.organization_id = ${orgId} limit 1)) = ${visits.id}`,
+					sql`coalesce(${payments.visitId}, (select pi.visit_id from patient_invoices pi where pi.id = coalesce(${payments.invoiceId}, ${payments.documentId}) and pi.organization_id = ${orgId} limit 1)) = ${visits.id}`,
 					eq(visits.organizationId, orgId),
 				),
 			)
@@ -110,7 +111,7 @@ export async function calculateDoctorProfitability(
 					startDate ? gte(sql`coalesce(${payments.paidAt}, ${payments.createdAt})`, startDate) : sql`true`,
 					inArray(payments.status, ["paid", "refunded"]),
 					isNotSandboxPaymentSql(),
-					sql`(${payments.documentId} is null or not exists (select 1 from patient_invoices pi where pi.id = ${payments.documentId} and pi.organization_id = ${orgId} and pi.status in ('voided', 'cancelled')))`,
+					isNotVoidedOrCancelledInvoicePaymentSql(orgId),
 				),
 			)
 			.groupBy(appointments.doctorUserId);

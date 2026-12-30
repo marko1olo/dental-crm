@@ -3,6 +3,7 @@ import { kopecksToRubles, resolveValidIanaTimeZone, rublesToKopecks, wallClockTo
 import { DEFAULT_CLINIC_TIMEZONE, getClinicWallClockParts } from "@dental/shared/time/clinicTime";
 import { withTenantReadCtx, type TenantDb } from "../../db/rls.js";
 import {
+	isNotVoidedOrCancelledInvoicePaymentSql,
 	paymentSignedExactFlowKopecksSql,
 	paymentSignedLegacyFlowRubSql,
 } from "../../db/paymentRefundSql.js";
@@ -80,7 +81,7 @@ export async function calculateCohortLtv(
 					eq(payments.organizationId, orgId),
 					inArray(payments.status, ["paid", "refunded"]),
 					isNotSandboxPaymentSql(),
-					sql`(${payments.documentId} is null or not exists (select 1 from patient_invoices pi where pi.id = ${payments.documentId} and pi.organization_id = ${orgId} and pi.status in ('voided', 'cancelled')))`,
+					isNotVoidedOrCancelledInvoicePaymentSql(orgId),
 				),
 			)
 			.where(

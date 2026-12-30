@@ -17,7 +17,7 @@ import {
 	rublesToKopecks,
 	splitKopecks,
 } from "@dental/shared";
-import { and, desc, eq, gte, inArray, lte, ne, sql } from "drizzle-orm";
+import { and, asc, eq, gt, gte, inArray, lte, ne, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { defineTenantQuery } from "../core/routeFactories.js";
@@ -41,6 +41,7 @@ import { CALENDAR_DATE_PATTERN, resolvePeriodBoundary } from "./reports/reportsS
 import {
 	findIssuedRefundDocumentPaymentIds,
 	findPairedRefundOriginalPaymentIds,
+	isNotVoidedOrCancelledInvoicePaymentSql,
 } from "../db/paymentRefundSql.js";
 import {
 	appointments,
@@ -167,81 +168,10 @@ export async function registerFinancialPnlRoutes(app: FastifyInstance) {
 				.where(eq(clinics.organizationId, orgId))
 				.limit(1);
 
-			// 1. Получаем все оплаченные и возвращенные платежи за период, исключая аннулированные счета
+			// 1-2. Читаем платежи и возвраты периода keyset-батчами (по id ASC LIMIT 1000) без усечения сумм и риска OOM на 4 ГБ ОЗУ.
 			const paymentTimestamp = sql`coalesce(${payments.paidAt}, ${payments.createdAt})`;
-			const periodPayments = await tx
-				.select({
-					id: payments.id,
-					amountKopecks: payments.amountKopecks,
-					method: payments.method,
-					status: payments.status,
-					fiscalReceipt: payments.fiscalReceipt,
-					visitId: payments.visitId,
-					paidAt: payments.paidAt,
-				})
-				.from(payments)
-				.where(
-					and(
-						eq(payments.organizationId, orgId),
-						inArray(payments.status, ["paid", "refunded"]),
-						gte(paymentTimestamp, fromDate),
-						lte(paymentTimestamp, toDate),
-						isNotSandboxPaymentSql(),
-						sql`(${payments.documentId} is null or not exists (select 1 from patient_invoices pi where pi.id = ${payments.documentId} and pi.organization_id = ${orgId} and pi.status in ('voided', 'cancelled')))`,
-					),
-				);
-
-			// 2. Извлекаем визиты для периода и строго ограничиваем выборку treatmentItems
-			const periodVisitIds = Array.from(
-				new Set(
-					periodPayments
-						.map((p) => p.visitId)
-						.filter((id): id is string => typeof id === "string" && id.length > 0),
-				),
-			);
-
-			let visitItemsRaw: Array<{
-				visitId: string | null;
-				category: string | null;
-				priceKopecks: number | bigint | null;
-				discountKopecks: number | bigint | null;
-			}> = [];
-
-			if (periodVisitIds.length > 0) {
-				visitItemsRaw = await tx
-					.select({
-						visitId: treatmentItems.visitId,
-						category: services.category,
-						priceKopecks: treatmentItems.priceKopecks,
-						discountKopecks: treatmentItems.discountKopecks,
-					})
-					.from(treatmentItems)
-					.innerJoin(services, eq(services.id, treatmentItems.serviceId))
-					.where(
-						and(
-							eq(treatmentItems.organizationId, orgId),
-							inArray(treatmentItems.visitId, periodVisitIds),
-							isNotSandboxTreatmentItemSql(),
-						),
-					);
-			}
-
-			// Группируем услуги по визитам для предотвращения category clobbering
+			const PAYMENTS_KEYSET_BATCH_SIZE = 1000;
 			const visitItemsMap = new Map<string, Array<{ category: string; priceKopecks: number }>>();
-			for (const vi of visitItemsRaw) {
-				if (vi.visitId && vi.category) {
-					let cat = vi.category;
-					if (cat === "pediatric_dentistry") cat = "pediatric";
-					if (cat === "preventive") cat = "hygiene";
-
-					const grossKop = Number(vi.priceKopecks ?? 0);
-					const netKop = Math.max(0, grossKop - Number(vi.discountKopecks ?? 0));
-
-					const list = visitItemsMap.get(vi.visitId) || [];
-					list.push({ category: cat, priceKopecks: netKop });
-					visitItemsMap.set(vi.visitId, list);
-				}
-			}
 
 			// Определяем тип кассового счета, распаковываем split-чеки, сальдируем возвраты
 			const aggregatedPaymentBuckets = new Map<
@@ -261,108 +191,191 @@ export async function registerFinancialPnlRoutes(app: FastifyInstance) {
 
 			let grossInflowKopecks = 0;
 			let refundTotalKopecks = 0;
+			let lastPaymentId: string | null = null;
 
-			const positiveRefundedCandidateIds = periodPayments
-				.filter(
-					(p) =>
+			while (true) {
+				const batch = await tx
+					.select({
+						id: payments.id,
+						amountKopecks: payments.amountKopecks,
+						method: payments.method,
+						status: payments.status,
+						fiscalReceipt: payments.fiscalReceipt,
+						visitId: payments.visitId,
+						paidAt: payments.paidAt,
+					})
+					.from(payments)
+					.where(
+						and(
+							eq(payments.organizationId, orgId),
+							inArray(payments.status, ["paid", "refunded"]),
+							gte(paymentTimestamp, fromDate),
+							lte(paymentTimestamp, toDate),
+							isNotSandboxPaymentSql(),
+							isNotVoidedOrCancelledInvoicePaymentSql(orgId),
+							lastPaymentId ? gt(payments.id, lastPaymentId) : sql`true`,
+						),
+					)
+					.orderBy(asc(payments.id))
+					.limit(PAYMENTS_KEYSET_BATCH_SIZE);
+
+				if (batch.length === 0) break;
+
+				const missingVisitIds = Array.from(
+					new Set(
+						batch
+							.map((p) => p.visitId)
+							.filter(
+								(id): id is string =>
+									typeof id === "string" && id.length > 0 && !visitItemsMap.has(id),
+							),
+					),
+				);
+				for (const vid of missingVisitIds) {
+					visitItemsMap.set(vid, []);
+				}
+				for (let offset = 0; offset < missingVisitIds.length; offset += 500) {
+					const visitChunk = missingVisitIds.slice(offset, offset + 500);
+					const visitItemsRaw = await tx
+						.select({
+							visitId: treatmentItems.visitId,
+							category: services.category,
+							priceKopecks: treatmentItems.priceKopecks,
+							discountKopecks: treatmentItems.discountKopecks,
+						})
+						.from(treatmentItems)
+						.innerJoin(services, eq(services.id, treatmentItems.serviceId))
+						.where(
+							and(
+								eq(treatmentItems.organizationId, orgId),
+								inArray(treatmentItems.visitId, visitChunk),
+								isNotSandboxTreatmentItemSql(),
+							),
+						);
+					for (const vi of visitItemsRaw) {
+						if (vi.visitId && vi.category) {
+							let cat = vi.category;
+							if (cat === "pediatric_dentistry") cat = "pediatric";
+							if (cat === "preventive") cat = "hygiene";
+
+							const grossKop = Number(vi.priceKopecks ?? 0);
+							const netKop = Math.max(0, grossKop - Number(vi.discountKopecks ?? 0));
+
+							const list = visitItemsMap.get(vi.visitId);
+							if (list) {
+								list.push({ category: cat, priceKopecks: netKop });
+							}
+						}
+					}
+				}
+
+				const positiveRefundedCandidateIds = batch
+					.filter(
+						(p) =>
+							p.status === "refunded" &&
+							Number(p.amountKopecks ?? 0) > 0 &&
+							!(
+								p.fiscalReceipt !== null &&
+								typeof p.fiscalReceipt === "object" &&
+								Reflect.get(p.fiscalReceipt, "operationType") === "income_return"
+							),
+					)
+					.map((p) => p.id);
+				const pairedRefundParentIds =
+					positiveRefundedCandidateIds.length > 0
+						? await findPairedRefundOriginalPaymentIds(tx, orgId, positiveRefundedCandidateIds)
+						: new Set<string>();
+				const issuedRefundDocPaymentIds =
+					positiveRefundedCandidateIds.length > 0
+						? await findIssuedRefundDocumentPaymentIds(tx, orgId, positiveRefundedCandidateIds)
+						: new Set<string>();
+
+				for (const p of batch) {
+					const isPositiveRefundedCandidate =
 						p.status === "refunded" &&
 						Number(p.amountKopecks ?? 0) > 0 &&
 						!(
 							p.fiscalReceipt !== null &&
 							typeof p.fiscalReceipt === "object" &&
 							Reflect.get(p.fiscalReceipt, "operationType") === "income_return"
-						),
-				)
-				.map((p) => p.id);
-			const pairedRefundParentIds =
-				positiveRefundedCandidateIds.length > 0
-					? await findPairedRefundOriginalPaymentIds(tx, orgId, positiveRefundedCandidateIds)
-					: new Set<string>();
-			const issuedRefundDocPaymentIds =
-				positiveRefundedCandidateIds.length > 0
-					? await findIssuedRefundDocumentPaymentIds(tx, orgId, positiveRefundedCandidateIds)
-					: new Set<string>();
-
-			for (const p of periodPayments) {
-				const isPositiveRefundedCandidate =
-					p.status === "refunded" &&
-					Number(p.amountKopecks ?? 0) > 0 &&
-					!(
+						);
+					const hasInPlaceFlag =
 						p.fiscalReceipt !== null &&
 						typeof p.fiscalReceipt === "object" &&
-						Reflect.get(p.fiscalReceipt, "operationType") === "income_return"
-					);
-				const hasInPlaceFlag =
-					p.fiscalReceipt !== null &&
-					typeof p.fiscalReceipt === "object" &&
-					Reflect.get(p.fiscalReceipt, "refundedInPlace") === true;
-				const originalPosKop = BigInt(Math.max(0, Number(p.amountKopecks ?? 0)));
-				const flow =
-					isPositiveRefundedCandidate && pairedRefundParentIds.has(p.id)
-						? {
-								kind: "payment" as const,
-								isRefund: false,
-								absKopecks: originalPosKop,
-								signedKopecks: originalPosKop,
-							}
-						: isPositiveRefundedCandidate &&
-							  (hasInPlaceFlag || issuedRefundDocPaymentIds.has(p.id))
+						Reflect.get(p.fiscalReceipt, "refundedInPlace") === true;
+					const originalPosKop = BigInt(Math.max(0, Number(p.amountKopecks ?? 0)));
+					const flow =
+						isPositiveRefundedCandidate && pairedRefundParentIds.has(p.id)
 							? {
-									kind: "ignored" as const,
-									isRefund: true,
+									kind: "payment" as const,
+									isRefund: false,
 									absKopecks: originalPosKop,
-									signedKopecks: 0n,
+									signedKopecks: originalPosKop,
 								}
-							: classifyPaymentFlowRecord(p, "flow");
-				if (flow.kind === "ignored") continue;
-				const absPaymentKop = Number(flow.absKopecks);
-				if (flow.kind === "refund") {
-					refundTotalKopecks += absPaymentKop;
-				} else {
-					grossInflowKopecks += absPaymentKop;
-				}
-				const sign = flow.kind === "refund" ? -1 : 1;
-				const tenders = resolveSplitTenderTenders(p.method, p.fiscalReceipt, absPaymentKop);
-				const items = p.visitId ? visitItemsMap.get(p.visitId) : undefined;
+							: isPositiveRefundedCandidate &&
+								  (hasInPlaceFlag || issuedRefundDocPaymentIds.has(p.id))
+								? {
+										kind: "ignored" as const,
+										isRefund: true,
+										absKopecks: originalPosKop,
+										signedKopecks: 0n,
+									}
+								: classifyPaymentFlowRecord(p, "flow");
+					if (flow.kind === "ignored") continue;
+					const absPaymentKop = Number(flow.absKopecks);
+					if (flow.kind === "refund") {
+						refundTotalKopecks += absPaymentKop;
+					} else {
+						grossInflowKopecks += absPaymentKop;
+					}
+					const sign = flow.kind === "refund" ? -1 : 1;
+					const tenders = resolveSplitTenderTenders(p.method, p.fiscalReceipt, absPaymentKop);
+					const items = p.visitId ? visitItemsMap.get(p.visitId) : undefined;
 
-				for (const tender of tenders) {
-					const totalSignedKop = sign * tender.kopecks;
-					if (items && items.length > 0) {
-						const catTotalsKop = new Map<string, number>();
-						let sumPricesKop = 0;
-						for (const it of items) {
-							catTotalsKop.set(it.category, (catTotalsKop.get(it.category) || 0) + it.priceKopecks);
-							sumPricesKop += it.priceKopecks;
-						}
+					for (const tender of tenders) {
+						const totalSignedKop = sign * tender.kopecks;
+						if (items && items.length > 0) {
+							const catTotalsKop = new Map<string, number>();
+							let sumPricesKop = 0;
+							for (const it of items) {
+								catTotalsKop.set(it.category, (catTotalsKop.get(it.category) || 0) + it.priceKopecks);
+								sumPricesKop += it.priceKopecks;
+							}
 
-						if (sumPricesKop > 0) {
-							let allocatedKop = 0;
-							const entries = Array.from(catTotalsKop.entries());
-							for (let i = 0; i < entries.length; i++) {
-								const entry = entries[i];
-								if (!entry) continue;
-								const [cat, catPriceKop] = entry;
-								const isLast = i === entries.length - 1;
-								const catKop = isLast
-									? totalSignedKop - allocatedKop
-									: Math.round((totalSignedKop * catPriceKop) / sumPricesKop);
-								allocatedKop += catKop;
-								addBucketKopecks(cat, tender.cashBoxType, catKop);
+							if (sumPricesKop > 0) {
+								let allocatedKop = 0;
+								const entries = Array.from(catTotalsKop.entries());
+								for (let i = 0; i < entries.length; i++) {
+									const entry = entries[i];
+									if (!entry) continue;
+									const [cat, catPriceKop] = entry;
+									const isLast = i === entries.length - 1;
+									const catKop = isLast
+										? totalSignedKop - allocatedKop
+										: Math.round((totalSignedKop * catPriceKop) / sumPricesKop);
+									allocatedKop += catKop;
+									addBucketKopecks(cat, tender.cashBoxType, catKop);
+								}
+							} else {
+								const categories = Array.from(catTotalsKop.keys());
+								const splitParts = splitKopecks(Math.abs(totalSignedKop), categories.length);
+								for (let i = 0; i < categories.length; i++) {
+									const cat = categories[i];
+									const catKop = splitParts[i];
+									if (cat === undefined || catKop === undefined) continue;
+									addBucketKopecks(cat, tender.cashBoxType, sign * catKop);
+								}
 							}
 						} else {
-							const categories = Array.from(catTotalsKop.keys());
-							const splitParts = splitKopecks(Math.abs(totalSignedKop), categories.length);
-							for (let i = 0; i < categories.length; i++) {
-								const cat = categories[i];
-								const catKop = splitParts[i];
-								if (cat === undefined || catKop === undefined) continue;
-								addBucketKopecks(cat, tender.cashBoxType, sign * catKop);
-							}
+							addBucketKopecks("unassigned", tender.cashBoxType, totalSignedKop);
 						}
-					} else {
-						addBucketKopecks("unassigned", tender.cashBoxType, totalSignedKop);
 					}
 				}
+
+				if (batch.length < PAYMENTS_KEYSET_BATCH_SIZE) break;
+				const lastRow = batch[batch.length - 1];
+				if (!lastRow) break;
+				lastPaymentId = lastRow.id;
 			}
 
 			const paymentRows: Array<{

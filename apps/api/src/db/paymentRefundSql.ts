@@ -227,6 +227,25 @@ export function paymentSignedLegacyFlowRubSql(): SQL<number> {
 }
 
 /**
+ * SQL predicate excluding payments linked (via `invoice_id` or legacy `document_id`)
+ * to a `voided` or `cancelled` `patient_invoices` row.
+ * Uses `COALESCE(invoice_id, document_id)` so autonomous `invoice_id`-only payments
+ * cannot bypass void/cancellation filters.
+ * When `orgId` is omitted, correlates against `"payments"."organization_id"`.
+ */
+export function isNotVoidedOrCancelledInvoicePaymentSql(orgId?: string): SQL {
+	const orgPredicate = orgId
+		? sql`pi.organization_id = ${orgId}`
+		: sql`pi.organization_id = "payments"."organization_id"`;
+	return sql`(coalesce(${payments.invoiceId}, ${payments.documentId}) is null or not exists (
+		select 1 from patient_invoices pi
+		where pi.id = coalesce(${payments.invoiceId}, ${payments.documentId})
+			and ${orgPredicate}
+			and pi.status in ('voided', 'cancelled')
+	))`;
+}
+
+/**
  * Exact integer kopecks (`bigint`) when `amount_kopecks` is populated, else 0 (to pair with legacy ruble fallback).
  */
 export function paymentSignedExactFlowKopecksSql(): SQL<number> {

@@ -5,6 +5,7 @@ import { kopecksToRubles, rublesToKopecks } from "@dental/shared";
 import { defineTenantQuery } from "../../core/routeFactories.js";
 import {
 	isIncomePaymentRowSql,
+	isNotVoidedOrCancelledInvoicePaymentSql,
 	paymentAbsKopecksSql,
 	paymentFlowSignSql,
 	paymentSignedFlowKopecksSql,
@@ -201,7 +202,7 @@ export async function registerDashboardRoutes(app: FastifyInstance) {
 						lte(sql`coalesce(${payments.paidAt}, ${payments.createdAt})`, now),
 						inArray(payments.status, ["paid", "refunded"]),
 						isNotSandboxPaymentSql(),
-						sql`(${payments.documentId} is null or not exists (select 1 from patient_invoices pi where pi.id = ${payments.documentId} and pi.organization_id = ${orgId} and pi.status in ('voided', 'cancelled')))`,
+						isNotVoidedOrCancelledInvoicePaymentSql(orgId),
 					),
 				);
 
@@ -218,7 +219,7 @@ export async function registerDashboardRoutes(app: FastifyInstance) {
 						lte(sql`coalesce(${payments.paidAt}, ${payments.createdAt})`, now),
 						incomePaymentPred,
 						isNotSandboxPaymentSql(),
-						sql`(${payments.documentId} is null or not exists (select 1 from patient_invoices pi where pi.id = ${payments.documentId} and pi.organization_id = ${orgId} and pi.status in ('voided', 'cancelled')))`,
+						isNotVoidedOrCancelledInvoicePaymentSql(orgId),
 					),
 				);
 
@@ -234,7 +235,7 @@ export async function registerDashboardRoutes(app: FastifyInstance) {
 						lte(sql`coalesce(${payments.paidAt}, ${payments.createdAt})`, now),
 						incomePaymentPred,
 						isNotSandboxPaymentSql(),
-						sql`(${payments.documentId} is null or not exists (select 1 from patient_invoices pi where pi.id = ${payments.documentId} and pi.organization_id = ${orgId} and pi.status in ('voided', 'cancelled')))`,
+						isNotVoidedOrCancelledInvoicePaymentSql(orgId),
 						startDate
 							? sql`(${patients.createdAt} < ${startDate} or exists (select 1 from appointments a where a.patient_id = ${payments.patientId} and a.organization_id = ${orgId} and a.starts_at < ${startDate}))`
 							: sql`false`,

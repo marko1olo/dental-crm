@@ -10,6 +10,7 @@ import {
 	isNotSandboxPaymentSql,
 } from "../../finance/trainingSandboxIsolation.js";
 import {
+	isNotVoidedOrCancelledInvoicePaymentSql,
 	paymentSignedExactFlowKopecksSql,
 	paymentSignedLegacyFlowRubSql,
 } from "../../../db/paymentRefundSql.js";
@@ -55,7 +56,7 @@ export async function doctorPerformance(
 			.leftJoin(
 				patientInvoices,
 				and(
-					eq(payments.documentId, patientInvoices.id),
+					sql`coalesce(${payments.invoiceId}, ${payments.documentId}) = ${patientInvoices.id}`,
 					eq(patientInvoices.organizationId, scope.organizationId),
 					sql`${payments.visitId} is null`,
 				),
@@ -67,7 +68,7 @@ export async function doctorPerformance(
 					gte(paymentTimestamp, scope.from),
 					lte(paymentTimestamp, scope.to),
 					isNotSandboxPaymentSql(),
-					sql`(${payments.documentId} is null or not exists (select 1 from patient_invoices pi where pi.id = ${payments.documentId} and pi.organization_id = ${scope.organizationId} and pi.status in ('voided', 'cancelled')))`,
+					isNotVoidedOrCancelledInvoicePaymentSql(scope.organizationId),
 				),
 			)
 			.groupBy(sql`coalesce(${payments.visitId}, ${patientInvoices.visitId})`)

@@ -5,7 +5,10 @@
 import { kopecksToRubles, sumKopecks } from "@dental/shared";
 import { and, eq, inArray, ne, sql } from "drizzle-orm";
 import { withTenantReadCtx, type TenantDb } from "../../../db/rls.js";
-import { hasPairedRefundCounterEntrySql } from "../../../db/paymentRefundSql.js";
+import {
+	hasPairedRefundCounterEntrySql,
+	isNotVoidedOrCancelledInvoicePaymentSql,
+} from "../../../db/paymentRefundSql.js";
 import {
 	patientInvoices,
 	patients,
@@ -285,7 +288,7 @@ export async function receivables(
 					eq(payments.organizationId, organizationId),
 					inArray(payments.status, ["paid", "refunded"]),
 					isNotSandboxPaymentSql(),
-					sql`(${payments.documentId} is null or not exists (select 1 from patient_invoices pi where pi.id = ${payments.documentId} and pi.organization_id = ${organizationId} and pi.status in ('voided', 'cancelled')))`,
+					isNotVoidedOrCancelledInvoicePaymentSql(organizationId),
 				),
 			)
 			.groupBy(payments.patientId);

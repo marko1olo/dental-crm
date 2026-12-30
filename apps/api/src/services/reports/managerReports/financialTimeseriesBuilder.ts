@@ -7,10 +7,11 @@ import {
 	classifyPaymentFlowRecord,
 	formatDateKeyInTimeZone,
 } from "@dental/shared";
-import { and, eq, gte, inArray, lte, sql } from "drizzle-orm";
+import { and, asc, eq, gt, gte, inArray, lte, sql } from "drizzle-orm";
 import {
 	findIssuedRefundDocumentPaymentIds,
 	findPairedRefundOriginalPaymentIds,
+	isNotVoidedOrCancelledInvoicePaymentSql,
 } from "../../../db/paymentRefundSql.js";
 import type { TenantDb } from "../../../db/rls.js";
 import { cashOperations, payments } from "../../../db/schema.js";
@@ -176,6 +177,7 @@ export async function buildFinancialTimeseries(
 					gte(paymentTimestamp, from),
 					lte(paymentTimestamp, to),
 					isNotSandboxPaymentSql(),
+					isNotVoidedOrCancelledInvoicePaymentSql(organizationId),
 				),
 			);
 		const fallbackFrom = new Date(to.getTime() - 395 * 24 * 60 * 60 * 1000);
@@ -206,27 +208,6 @@ export async function buildFinancialTimeseries(
 
 	const currentBucketKeys = enumerateBuckets(fromIso, toIso, granularity);
 	const previousBucketKeys = enumerateBuckets(prevFromIso, prevToIso, granularity);
-	const allPayments = await tx
-		.select({
-			id: payments.id,
-			amountKopecks: payments.amountKopecks,
-			method: payments.method,
-			status: payments.status,
-			fiscalReceipt: payments.fiscalReceipt,
-			paidAt: payments.paidAt,
-			createdAt: payments.createdAt,
-		})
-		.from(payments)
-		.where(
-			and(
-				eq(payments.organizationId, organizationId),
-				inArray(payments.status, ["paid", "refunded"]),
-				gte(paymentTimestamp, prevFrom),
-				lte(paymentTimestamp, to),
-				isNotSandboxPaymentSql(),
-				sql`(${payments.documentId} is null or not exists (select 1 from patient_invoices pi where pi.id = ${payments.documentId} and pi.organization_id = ${organizationId} and pi.status in ('voided', 'cancelled')))`,
-			),
-		);
 	const allExpenses = await tx
 		.select({
 			amountKopecks: cashOperations.amountKopecks,
@@ -280,105 +261,142 @@ export async function buildFinancialTimeseries(
 		prevRevenueMap.set(k, 0);
 	}
 
-	const positiveRefundedCandidateIds = allPayments
-		.filter(
-			(p) =>
+	// Читаем платежи keyset-батчами (по id ASC LIMIT 1000) без усечения сумм и риска OOM на 4 ГБ ОЗУ.
+	const PAYMENTS_KEYSET_BATCH_SIZE = 1000;
+	let lastPaymentId: string | null = null;
+	while (true) {
+		const batch = await tx
+			.select({
+				id: payments.id,
+				amountKopecks: payments.amountKopecks,
+				method: payments.method,
+				status: payments.status,
+				fiscalReceipt: payments.fiscalReceipt,
+				paidAt: payments.paidAt,
+				createdAt: payments.createdAt,
+			})
+			.from(payments)
+			.where(
+				and(
+					eq(payments.organizationId, organizationId),
+					inArray(payments.status, ["paid", "refunded"]),
+					gte(paymentTimestamp, prevFrom),
+					lte(paymentTimestamp, to),
+					isNotSandboxPaymentSql(),
+					isNotVoidedOrCancelledInvoicePaymentSql(organizationId),
+					lastPaymentId ? gt(payments.id, lastPaymentId) : sql`true`,
+				),
+			)
+			.orderBy(asc(payments.id))
+			.limit(PAYMENTS_KEYSET_BATCH_SIZE);
+
+		if (batch.length === 0) break;
+
+		const positiveRefundedCandidateIds = batch
+			.filter(
+				(p) =>
+					p.status === "refunded" &&
+					Number(p.amountKopecks ?? 0) > 0 &&
+					!(
+						p.fiscalReceipt !== null &&
+						typeof p.fiscalReceipt === "object" &&
+						Reflect.get(p.fiscalReceipt, "operationType") === "income_return"
+					),
+			)
+			.map((p) => p.id);
+		const pairedRefundParentIds =
+			positiveRefundedCandidateIds.length > 0
+				? await findPairedRefundOriginalPaymentIds(tx, organizationId, positiveRefundedCandidateIds)
+				: new Set<string>();
+		const issuedRefundDocPaymentIds =
+			positiveRefundedCandidateIds.length > 0
+				? await findIssuedRefundDocumentPaymentIds(tx, organizationId, positiveRefundedCandidateIds)
+				: new Set<string>();
+
+		for (const p of batch) {
+			const dt = p.paidAt ?? p.createdAt;
+			const dateIso = formatDateKeyInTimeZone(dt, timeZone);
+			const isAdvanceTopup =
+				p.fiscalReceipt !== null &&
+				typeof p.fiscalReceipt === "object" &&
+				(Reflect.get(p.fiscalReceipt, "calculationMethod") === "advance" ||
+					Reflect.get(p.fiscalReceipt, "isPersonalAdvanceTopup") === true);
+
+			const isPositiveRefundedCandidate =
 				p.status === "refunded" &&
 				Number(p.amountKopecks ?? 0) > 0 &&
 				!(
 					p.fiscalReceipt !== null &&
 					typeof p.fiscalReceipt === "object" &&
 					Reflect.get(p.fiscalReceipt, "operationType") === "income_return"
-				),
-		)
-		.map((p) => p.id);
-	const pairedRefundParentIds =
-		positiveRefundedCandidateIds.length > 0
-			? await findPairedRefundOriginalPaymentIds(tx, organizationId, positiveRefundedCandidateIds)
-			: new Set<string>();
-	const issuedRefundDocPaymentIds =
-		positiveRefundedCandidateIds.length > 0
-			? await findIssuedRefundDocumentPaymentIds(tx, organizationId, positiveRefundedCandidateIds)
-			: new Set<string>();
-
-	for (const p of allPayments) {
-		const dt = p.paidAt ?? p.createdAt;
-		const dateIso = formatDateKeyInTimeZone(dt, timeZone);
-		const isAdvanceTopup =
-			p.fiscalReceipt !== null &&
-			typeof p.fiscalReceipt === "object" &&
-			(Reflect.get(p.fiscalReceipt, "calculationMethod") === "advance" ||
-				Reflect.get(p.fiscalReceipt, "isPersonalAdvanceTopup") === true);
-
-		const isPositiveRefundedCandidate =
-			p.status === "refunded" &&
-			Number(p.amountKopecks ?? 0) > 0 &&
-			!(
+				);
+			const hasInPlaceFlag =
 				p.fiscalReceipt !== null &&
 				typeof p.fiscalReceipt === "object" &&
-				Reflect.get(p.fiscalReceipt, "operationType") === "income_return"
-			);
-		const hasInPlaceFlag =
-			p.fiscalReceipt !== null &&
-			typeof p.fiscalReceipt === "object" &&
-			Reflect.get(p.fiscalReceipt, "refundedInPlace") === true;
+				Reflect.get(p.fiscalReceipt, "refundedInPlace") === true;
 
-		const flow =
-			isPositiveRefundedCandidate && pairedRefundParentIds.has(p.id)
-				? {
-						kind: "payment" as const,
-						signedKopecks: BigInt(Math.max(0, Number(p.amountKopecks ?? 0))),
-					}
-				: isPositiveRefundedCandidate &&
-					  (hasInPlaceFlag || issuedRefundDocPaymentIds.has(p.id))
+			const flow =
+				isPositiveRefundedCandidate && pairedRefundParentIds.has(p.id)
 					? {
-							kind: "ignored" as const,
-							signedKopecks: 0n,
+							kind: "payment" as const,
+							signedKopecks: BigInt(Math.max(0, Number(p.amountKopecks ?? 0))),
 						}
-					: classifyPaymentFlowRecord(p, "flow");
-		if (flow.kind === "ignored") continue;
+					: isPositiveRefundedCandidate &&
+						  (hasInPlaceFlag || issuedRefundDocPaymentIds.has(p.id))
+						? {
+								kind: "ignored" as const,
+								signedKopecks: 0n,
+							}
+						: classifyPaymentFlowRecord(p, "flow");
+			if (flow.kind === "ignored") continue;
 
-		const signedKop = Number(flow.signedKopecks);
-		const isDepositMethod =
-			p.method === "family_wallet" ||
-			p.method === "certificate" ||
-			p.method === "other" ||
-			String(p.method) === "deposit" ||
-			String(p.method) === "advance";
+			const signedKop = Number(flow.signedKopecks);
+			const isDepositMethod =
+				p.method === "family_wallet" ||
+				p.method === "certificate" ||
+				p.method === "other" ||
+				String(p.method) === "deposit" ||
+				String(p.method) === "advance";
 
-		const bucketKey = resolveBucketKey(dateIso, granularity);
-		if (dateIso >= fromIso && dateIso <= toIso) {
-			let acc = currentMap.get(bucketKey);
-			if (!acc) {
-				acc = {
-					revenueKopecks: 0,
-					cashInflowKopecks: 0,
-					depositRealizedKopecks: 0,
-					expensesKopecks: 0,
-					paymentsCount: 0,
-				};
-				currentMap.set(bucketKey, acc);
-				currentBucketKeys.push(bucketKey);
-				currentBucketKeys.sort();
-			}
-			if (!isAdvanceTopup) {
-				acc.revenueKopecks += signedKop;
-				if (isDepositMethod) {
-					acc.depositRealizedKopecks += signedKop;
+			const bucketKey = resolveBucketKey(dateIso, granularity);
+			if (dateIso >= fromIso && dateIso <= toIso) {
+				let acc = currentMap.get(bucketKey);
+				if (!acc) {
+					acc = {
+						revenueKopecks: 0,
+						cashInflowKopecks: 0,
+						depositRealizedKopecks: 0,
+						expensesKopecks: 0,
+						paymentsCount: 0,
+					};
+					currentMap.set(bucketKey, acc);
+					currentBucketKeys.push(bucketKey);
+					currentBucketKeys.sort();
+				}
+				if (!isAdvanceTopup) {
+					acc.revenueKopecks += signedKop;
+					if (isDepositMethod) {
+						acc.depositRealizedKopecks += signedKop;
+					} else {
+						acc.cashInflowKopecks += signedKop;
+					}
 				} else {
 					acc.cashInflowKopecks += signedKop;
 				}
-			} else {
-				acc.cashInflowKopecks += signedKop;
-			}
-			if (flow.kind === "payment") {
-				acc.paymentsCount += 1;
-			}
-		} else if (dateIso >= prevFromIso && dateIso <= prevToIso) {
-			if (!isAdvanceTopup) {
-				prevRevenueMap.set(bucketKey, (prevRevenueMap.get(bucketKey) ?? 0) + signedKop);
+				if (flow.kind === "payment") {
+					acc.paymentsCount += 1;
+				}
+			} else if (dateIso >= prevFromIso && dateIso <= prevToIso) {
+				if (!isAdvanceTopup) {
+					prevRevenueMap.set(bucketKey, (prevRevenueMap.get(bucketKey) ?? 0) + signedKop);
+				}
 			}
 		}
+
+		if (batch.length < PAYMENTS_KEYSET_BATCH_SIZE) break;
+		const lastRow = batch[batch.length - 1];
+		if (!lastRow) break;
+		lastPaymentId = lastRow.id;
 	}
 
 	for (const exp of allExpenses) {

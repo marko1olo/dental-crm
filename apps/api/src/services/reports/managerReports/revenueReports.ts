@@ -11,6 +11,7 @@ import {
 } from "../../finance/trainingSandboxIsolation.js";
 import {
 	isIncomePaymentRowSql,
+	isNotVoidedOrCancelledInvoicePaymentSql,
 	paymentSignedExactFlowKopecksSql,
 	paymentSignedLegacyFlowRubSql,
 } from "../../../db/paymentRefundSql.js";
@@ -62,7 +63,7 @@ export async function revenueTimeline(
 					gte(paymentTimestamp, scope.from),
 					lte(paymentTimestamp, scope.to),
 					isNotSandboxPaymentSql(),
-					sql`(${payments.documentId} is null or not exists (select 1 from patient_invoices pi where pi.id = ${payments.documentId} and pi.organization_id = ${scope.organizationId} and pi.status in ('voided', 'cancelled')))`,
+					isNotVoidedOrCancelledInvoicePaymentSql(scope.organizationId),
 				),
 			)
 			.groupBy(truncated)

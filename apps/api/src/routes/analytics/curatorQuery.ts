@@ -1,6 +1,7 @@
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { withTenantReadCtx, type TenantDb } from "../../db/rls.js";
 import {
+	isNotVoidedOrCancelledInvoicePaymentSql,
 	paymentSignedExactFlowKopecksSql,
 	paymentSignedLegacyFlowRubSql,
 } from "../../db/paymentRefundSql.js";
@@ -65,6 +66,7 @@ export async function fetchCuratorAnalyticsPayload(
 						eq(payments.organizationId, orgId),
 						inArray(payments.status, ["paid", "refunded"]),
 						isNotSandboxPaymentSql(),
+						isNotVoidedOrCancelledInvoicePaymentSql(orgId),
 						sql`${payments.documentId} is not null`,
 					),
 				)

@@ -5,6 +5,11 @@ import { withTenantReadCtx } from "../../db/rls.js";
 import { listActiveOrganizationIds } from "../../db/tenantIterator.js";
 import { payments, users, visitDiaries } from "../../db/schema.js";
 import {
+	isNotVoidedOrCancelledInvoicePaymentSql,
+	paymentSignedFlowKopecksSql,
+} from "../../db/paymentRefundSql.js";
+import { isNotSandboxPaymentSql } from "../finance/trainingSandboxIsolation.js";
+import {
 	clinicTimeZone,
 	inClinicZone,
 	postgresKnowsTimeZone,
@@ -14,12 +19,15 @@ import {
  * ЕДИНИЦА И ОТБОР ВЫРУЧКИ.
  *
  * Первичный источник суммы платежа — `payments.amount_kopecks` (`BIGINT`),
- * с fallback на `ROUND(payments.amount_rub * 100)::bigint` только для legacy-строк с `0`/`NULL`.
- * Отбирать нужно только оплаченные платежи `status = 'paid'`.
+ * знак и защита от двойного вычета возвратов (`-X` + `refundedInPlace`) идут строго
+ * через SSOT `paymentSignedFlowKopecksSql()` (`db/paymentRefundSql.ts`).
+ * Sandbox-платежи и платежи по аннулированным счетам (`COALESCE(invoice_id, document_id)`)
+ * исключаются из расчётов.
  */
+/** @deprecated Используйте `inArray(payments.status, ["paid", "refunded"])` + `paymentSignedFlowKopecksSql()`. */
 export const PAID_PAYMENTS_ONLY = eq(payments.status, "paid");
 
-const PAYMENT_KOPECKS_SQL = sql<string>`coalesce(${payments.amountKopecks}, 0)::bigint`;
+const PAYMENT_FLOW_STATUSES = ["paid", "refunded"] as const;
 
 /**
  * Корзина выручки: месяц по часам клиники и сумма ОПЛАЧЕННЫХ платежей за него.
@@ -54,11 +62,16 @@ export async function computeCohortLtvAll(
 			const rows = await tx
 				.select({
 					month: sql<string>`to_char(${monthBucket}, 'YYYY-MM')`,
-					totalKopecks: sql<string>`coalesce(sum(${PAYMENT_KOPECKS_SQL}), 0)::bigint`,
+					totalKopecks: sql<string>`coalesce(sum(${paymentSignedFlowKopecksSql()}), 0)::bigint`,
 				})
 				.from(payments)
 				.where(
-					and(eq(payments.organizationId, organizationId), PAID_PAYMENTS_ONLY),
+					and(
+						eq(payments.organizationId, organizationId),
+						inArray(payments.status, [...PAYMENT_FLOW_STATUSES]),
+						isNotSandboxPaymentSql(),
+						isNotVoidedOrCancelledInvoicePaymentSql(organizationId),
+					),
 				)
 				.groupBy(monthBucket)
 				.orderBy(monthBucket);
@@ -129,15 +142,20 @@ export async function computeDoctorProfitabilityAll(
 	const map = new Map<string, DoctorProfitabilitySnapshotRow[]>();
 
 	const queryWithTx = async (tx: TenantDb, scopeOrgIds?: readonly string[]) => {
+		const basePredicates = and(
+			inArray(payments.status, [...PAYMENT_FLOW_STATUSES]),
+			isNotSandboxPaymentSql(),
+			isNotVoidedOrCancelledInvoicePaymentSql(),
+		);
 		const whereClause = scopeOrgIds
-			? and(PAID_PAYMENTS_ONLY, inArray(payments.organizationId, [...scopeOrgIds]))
-			: PAID_PAYMENTS_ONLY;
+			? and(basePredicates, inArray(payments.organizationId, [...scopeOrgIds]))
+			: basePredicates;
 		const rows = await tx
 			.select({
 				organizationId: payments.organizationId,
 				doctorId: visitDiaries.doctorId,
 				doctorName: users.fullName,
-				totalRevenueKopecks: sql<string>`coalesce(sum(${PAYMENT_KOPECKS_SQL}), 0)::bigint`,
+				totalRevenueKopecks: sql<string>`coalesce(sum(${paymentSignedFlowKopecksSql()}), 0)::bigint`,
 			})
 			.from(payments)
 			.leftJoin(

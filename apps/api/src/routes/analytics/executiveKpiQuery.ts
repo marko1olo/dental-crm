@@ -13,6 +13,7 @@ import { and, eq, gte, inArray, lt, lte, ne, sql } from "drizzle-orm";
 import { withTenantReadCtx, type TenantDb } from "../../db/rls.js";
 import {
 	isIncomePaymentRowSql,
+	isNotVoidedOrCancelledInvoicePaymentSql,
 	paymentAbsKopecksSql,
 	paymentFlowSignSql,
 	paymentSignedFlowKopecksSql,
@@ -232,7 +233,7 @@ export async function queryExecutiveKpiAndFunnel(
 					lte(sql`coalesce(${payments.paidAt}, ${payments.createdAt})`, range.endDate),
 					inArray(payments.status, ["paid", "refunded"]),
 					isNotSandboxPaymentSql(),
-					sql`(${payments.documentId} is null or not exists (select 1 from patient_invoices pi where pi.id = ${payments.documentId} and pi.organization_id = ${orgId} and pi.status in ('voided', 'cancelled')))`,
+					isNotVoidedOrCancelledInvoicePaymentSql(orgId),
 				),
 			);
 
@@ -263,7 +264,7 @@ export async function queryExecutiveKpiAndFunnel(
 					lte(sql`coalesce(${payments.paidAt}, ${payments.createdAt})`, range.endDate),
 					inArray(payments.status, ["paid", "refunded"]),
 					isNotSandboxPaymentSql(),
-					sql`(${payments.documentId} is null or not exists (select 1 from patient_invoices pi where pi.id = ${payments.documentId} and pi.organization_id = ${orgId} and pi.status in ('voided', 'cancelled')))`,
+					isNotVoidedOrCancelledInvoicePaymentSql(orgId),
 				),
 			);
 
@@ -456,7 +457,7 @@ export async function queryExecutiveKpiAndFunnel(
 					eq(payments.organizationId, orgId),
 					inArray(payments.status, ["paid", "refunded"]),
 					isNotSandboxPaymentSql(),
-					sql`(${payments.documentId} is null or not exists (select 1 from patient_invoices pi where pi.id = ${payments.documentId} and pi.organization_id = ${orgId} and pi.status in ('voided', 'cancelled')))`,
+					isNotVoidedOrCancelledInvoicePaymentSql(orgId),
 				),
 			);
 
@@ -481,7 +482,7 @@ export async function queryExecutiveKpiAndFunnel(
 					lte(patients.createdAt, range.endDate),
 					inArray(payments.status, ["paid", "refunded"]),
 					isNotSandboxPaymentSql(),
-					sql`(${payments.documentId} is null or not exists (select 1 from patient_invoices pi where pi.id = ${payments.documentId} and pi.organization_id = ${orgId} and pi.status in ('voided', 'cancelled')))`,
+					isNotVoidedOrCancelledInvoicePaymentSql(orgId),
 				),
 			);
 
@@ -500,7 +501,7 @@ export async function queryExecutiveKpiAndFunnel(
 					lt(patients.createdAt, startDate),
 					inArray(payments.status, ["paid", "refunded"]),
 					isNotSandboxPaymentSql(),
-					sql`(${payments.documentId} is null or not exists (select 1 from patient_invoices pi where pi.id = ${payments.documentId} and pi.organization_id = ${orgId} and pi.status in ('voided', 'cancelled')))`,
+					isNotVoidedOrCancelledInvoicePaymentSql(orgId),
 				),
 			);
 
