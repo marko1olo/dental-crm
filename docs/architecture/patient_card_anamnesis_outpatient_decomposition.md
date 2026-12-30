@@ -123,3 +123,8 @@
    - 📱 Mobile Light (390×844): `patient_card_mobile_light.png` (46 542 bytes)
    - 📱 Mobile Dark (390×844): `patient_card_mobile_dark.png` (47 895 bytes)
    - Все файлы лично проинспектированы через `read_file`.
+
+## 6. Обновления 2026-12-30 (`HEAD = 567f3a5026`, `DocsSync-Wave17`)
+- `apps/web/src/components/patients/safetyMath/somaticTextParser.ts` (`B156 567f3a5026`, `7/7 mut`, `2× PASS`): исправлены Unicode-границы кириллицы в `extractCustomAllergyNotes()`; регресс-тест — `apps/web/src/tests/batch156SomaticBoundaryAndEgiszTz6G.test.tsx`.
+- `apps/web/src/components/patients/patientFieldRequirementsConfig.ts` (`B154 17587c5918`, `14/14 mut`, `7/7 ×2`): `syncPatientFieldRequirementsToServer` переведён на строгий server-first контракт; тест — `apps/web/src/tests/batch154OneCFieldReqBlankPrintUuidV76G.test.tsx`.
+- `apps/web/src/components/patients/styles/patientStudio.css` (`B153 e27b8ce04e`, `13/13 mut`, `4/4 ×2`): зачистка `bg primary/teal + #fff` и `#0d9488` в `components/**/*.css` (в файле остался только комментарий `:8`).
