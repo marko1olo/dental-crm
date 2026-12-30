@@ -12,6 +12,7 @@ import {
 	defineTenantQuery,
 } from "../../../core/routeFactories.js";
 import { FINANCE_CASHBOX_WRITE_PERMISSION } from "../../../security/financeWriteGuard.js";
+import { resolveVerifiedActorUserId } from "../../../security/resolveVerifiedActorUserId.js";
 import {
 	addItemsToDmsBillingRegistry,
 	createDmsBillingRegistry,
@@ -37,13 +38,6 @@ const registryDetailQuerySchema = z
 		format: z.enum(["json", "xml", "csv", "act_html"]).default("json"),
 	})
 	.strict();
-
-const UUID_REGEX =
-	/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
-
-function resolveActorUserId(userId: string | null | undefined): string | null {
-	return userId && UUID_REGEX.test(userId) ? userId : null;
-}
 
 function buildContentDispositionAttachment(filename: string): string {
 	const asciiFallback = filename.replace(/[^\x20-\x7E]/g, "_").replace(/["\\]/g, "_");
@@ -142,10 +136,15 @@ export async function registerDmsRegistryRoutes(
 		bodySchema: createDmsBillingRegistryBodySchema,
 		onHandlerError: handleDmsRegistryError,
 		execute: async ({ tx, organizationId, principal, body, reply }) => {
+			const actorUserId = await resolveVerifiedActorUserId(
+				tx,
+				organizationId,
+				principal.userId,
+			);
 			const created = await createDmsBillingRegistry(
 				tx,
 				organizationId,
-				resolveActorUserId(principal.userId),
+				actorUserId,
 				body,
 			);
 			return reply.code(201).send({

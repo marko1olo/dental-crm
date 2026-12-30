@@ -1,21 +1,26 @@
 import { and, eq } from "drizzle-orm";
 import type { FastifyRequest } from "fastify";
 import { isValidUuid } from "@dental/shared";
-import type { TenantDb } from "../../db/rls.js";
-import { users } from "../../db/schema.js";
-import { getRequestIdentity } from "../../security/identity.js";
+import type { TenantDb } from "../db/rls.js";
+import { users } from "../db/schema.js";
+import { getRequestIdentity } from "./identity.js";
 
 /**
- * Resolves a verified, tenant-scoped staff user ID for `audit_events.actor_user_id` (FK -> `users.id`).
- * Returns `null` for clinic-token-only requests, public/patient flows, invalid UUIDs,
- * cross-tenant identities, or missing user rows so audit inserts never leak actors or fail with 22P02/23503.
+ * Resolves a verified, tenant-scoped staff user ID for FK columns referencing `users.id`
+ * (`audit_events.actor_user_id`, `dms_billing_registries.created_by_user_id`,
+ * `organization_subscriptions.updated_by_user_id`, etc.).
+ *
+ * Returns `null` for clinic-token-only / admin-secret / public requests, invalid UUIDs,
+ * invalid `organizationId`, cross-tenant identities, or missing/deleted user rows so inserts
+ * never leak foreign actors or fail with PostgreSQL `22P02` / `23503`.
  */
-export async function resolveTreatmentPlanActorUserId(
+export async function resolveVerifiedActorUserId(
 	tx: TenantDb,
-	request: FastifyRequest | undefined,
 	organizationId: string,
 	explicitActorUserId?: string | null | undefined,
+	request?: FastifyRequest | undefined,
 ): Promise<string | null> {
+	if (!isValidUuid(organizationId)) return null;
 	const hasExplicit = explicitActorUserId !== undefined;
 	const identity = hasExplicit || !request ? null : getRequestIdentity(request);
 	const rawCandidate = hasExplicit ? explicitActorUserId : (identity?.userId ?? null);

@@ -21,7 +21,8 @@ import {
 import { handleOtpRequest, verifyOtpCodeDetailed } from "./pepOtpService.js";
 import { signTreatmentPlanPepSchema } from "./pepTypes.js";
 import { isValidUuid, kopecksToRubles } from "@dental/shared";
-import { resolveTreatmentPlanActorUserId } from "../resolveTreatmentPlanActorUserId.js";
+import { resolveVerifiedActorUserId } from "../../../security/resolveVerifiedActorUserId.js";
+import { TreatmentPlanRouteError } from "../treatmentPlanRouteError.js";
 
 export async function handleSignTreatmentPlanPep(
 	request: FastifyRequest,
@@ -82,7 +83,11 @@ export async function handleSignTreatmentPlanPep(
 		const initialData = tx ? await loadInitial(tx) : await withTenantWriteCtx(organizationId, loadInitial);
 
 		if (!initialData) {
-			return reply.code(404).send({ error: "TreatmentPlanNotFound", message: "План лечения не найден." });
+			throw new TreatmentPlanRouteError(
+				404,
+				"TreatmentPlanNotFound",
+				"План лечения не найден.",
+			);
 		}
 
 		const targetPhone = data.phone || initialData.patient?.phone || "";
@@ -248,11 +253,11 @@ export async function handleSignTreatmentPlanPep(
 				totalPriceKopecks: updated.totalPriceKopecks != null ? BigInt(updated.totalPriceKopecks) : (planToLock.totalPriceKopecks != null ? BigInt(planToLock.totalPriceKopecks) : null),
 			});
 
-			const actorUserId = await resolveTreatmentPlanActorUserId(
+			const actorUserId = await resolveVerifiedActorUserId(
 				executor,
-				request,
 				organizationId,
 				actorUserIdParam,
+				request,
 			);
 
 			await executor.insert(auditEvents).values({
@@ -303,8 +308,13 @@ export async function handleSignTreatmentPlanPep(
 	const txResult = tx ? await runSign(tx) : await withTenantWriteCtx(organizationId, runSign);
 
 	if (txResult.kind === "not_found") {
-		return reply.code(404).send({ error: "TreatmentPlanNotFound", message: "План лечения не найден." });
+		throw new TreatmentPlanRouteError(
+			404,
+			"TreatmentPlanNotFound",
+			"План лечения не найден.",
+		);
 	}
+	// OTP attempts_exceeded / invalid_code MUST commit so portal_otp_codes.attempt_count persists (anti-brute-force).
 	if (txResult.kind === "attempts_exceeded") {
 		return reply.code(429).send({
 			error: "OtpAttemptsExceeded",

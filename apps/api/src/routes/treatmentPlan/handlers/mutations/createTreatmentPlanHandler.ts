@@ -12,7 +12,8 @@ import {
 } from "../../../../db/schema.js";
 import { debtNumericText } from "../../../../money/patientDebt.js";
 import { calculateEffectivePlanDiscount } from "../treatmentPlanTotalsCalculator.js";
-import { resolveTreatmentPlanActorUserId } from "../../resolveTreatmentPlanActorUserId.js";
+import { resolveVerifiedActorUserId } from "../../../../security/resolveVerifiedActorUserId.js";
+import { TreatmentPlanRouteError } from "../../treatmentPlanRouteError.js";
 import { syncUpsertPlanLedgerItems, type SyncPlanLedgerItemInput } from "./planLedgerSync.js";
 import { createTreatmentPlanSchema } from "./schemas.js";
 
@@ -282,11 +283,11 @@ export async function handleCreateTreatmentPlan(
 
 		try {
 			await withSavepoint(executor, async (spTx) => {
-				const actorUserId = await resolveTreatmentPlanActorUserId(
+				const actorUserId = await resolveVerifiedActorUserId(
 					spTx,
-					request,
 					organizationId,
 					actorUserIdParam,
+					request,
 				);
 				await spTx.insert(auditEvents).values({
 					organizationId,
@@ -317,10 +318,11 @@ export async function handleCreateTreatmentPlan(
 	const result = tx ? await runCreate(tx) : await withTenantWriteCtx(organizationId, runCreate);
 
 	if (!result) {
-		return reply.code(404).send({
-			error: "PatientNotFound",
-			message: "Пациент не найден в базе вашей клиники.",
-		});
+		throw new TreatmentPlanRouteError(
+			404,
+			"PatientNotFound",
+			"Пациент не найден в базе вашей клиники.",
+		);
 	}
 
 	return reply.code(201).send(result);

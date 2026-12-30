@@ -8,7 +8,8 @@ import {
 	treatmentPlans,
 } from "../../../../db/schema.js";
 import { extractIdempotencyKey } from "../../../../utils/httpIdempotency.js";
-import { resolveTreatmentPlanActorUserId } from "../../resolveTreatmentPlanActorUserId.js";
+import { resolveVerifiedActorUserId } from "../../../../security/resolveVerifiedActorUserId.js";
+import { TreatmentPlanRouteError } from "../../treatmentPlanRouteError.js";
 import { calculateEffectivePlanDiscount } from "../treatmentPlanTotalsCalculator.js";
 import { updateTreatmentPlanSchema } from "./schemas.js";
 
@@ -164,11 +165,11 @@ export async function handleUpdateTreatmentPlan(
 			.returning();
 
 		if (updated) {
-			const actorUserId = await resolveTreatmentPlanActorUserId(
+			const actorUserId = await resolveVerifiedActorUserId(
 				executor,
-				request,
 				organizationId,
 				actorUserIdParam,
+				request,
 			);
 			await executor.insert(auditEvents).values({
 				organizationId,
@@ -186,10 +187,11 @@ export async function handleUpdateTreatmentPlan(
 	const updatedPlan = tx ? await run(tx) : await withTenantWriteCtx(organizationId, run);
 
 	if (!updatedPlan) {
-		return reply.code(404).send({
-			error: "TreatmentPlanNotFound",
-			message: "План лечения не найден.",
-		});
+		throw new TreatmentPlanRouteError(
+			404,
+			"TreatmentPlanNotFound",
+			"План лечения не найден.",
+		);
 	}
 
 	return reply.code(200).send({

@@ -8,6 +8,7 @@ import {
 	defineTenantQuery,
 } from "../core/routeFactories.js";
 import { auditEvents } from "../db/schema.js";
+import { resolveVerifiedActorUserId } from "../security/resolveVerifiedActorUserId.js";
 import {
 	activateOfflineLicenseCertificate,
 	evaluateOrganizationLicense,
@@ -18,13 +19,6 @@ import {
 export interface LicensingRoutesOptions {
 	readonly publicKeysByKid?: ReadonlyMap<string, string> | undefined;
 	readonly nowProvider?: (() => Date) | undefined;
-}
-
-const UUID_REGEX =
-	/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
-
-function resolveActorUserId(userId: string | null | undefined): string | null {
-	return userId && UUID_REGEX.test(userId) ? userId : null;
 }
 
 export async function registerLicensingRoutes(
@@ -74,7 +68,11 @@ export async function registerLicensingRoutes(
 			return false;
 		},
 		execute: async ({ tx, organizationId, principal, body, reply }) => {
-			const actorUserId = resolveActorUserId(principal.userId);
+			const actorUserId = await resolveVerifiedActorUserId(
+				tx,
+				organizationId,
+				principal.userId,
+			);
 			const license = await activateOfflineLicenseCertificate(
 				tx,
 				organizationId,
@@ -131,7 +129,11 @@ export async function registerLicensingRoutes(
 			return false;
 		},
 		execute: async ({ tx, organizationId, principal, body, reply }) => {
-			const actorUserId = resolveActorUserId(principal.userId);
+			const actorUserId = await resolveVerifiedActorUserId(
+				tx,
+				organizationId,
+				principal.userId,
+			);
 			const license = await upsertOrganizationSubscription(
 				tx,
 				organizationId,

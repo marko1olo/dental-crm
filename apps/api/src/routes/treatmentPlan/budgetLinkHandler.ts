@@ -5,7 +5,8 @@ import { auditEvents, portalBudgetTokens, treatmentPlans } from "../../db/schema
 import { PortalBudgetService } from "../../services/portalBudgetService.js";
 import { wsBroker } from "../../services/websocketBroker.js";
 import { isValidUuid } from "@dental/shared";
-import { resolveTreatmentPlanActorUserId } from "./resolveTreatmentPlanActorUserId.js";
+import { resolveVerifiedActorUserId } from "../../security/resolveVerifiedActorUserId.js";
+import { TreatmentPlanRouteError } from "./treatmentPlanRouteError.js";
 
 function readStringRouteParam(params: unknown, key: string): string {
 	if (typeof params !== "object" || params === null) return "";
@@ -71,11 +72,11 @@ export async function handleCreateBudgetLink(
 
 		const publicUrl = `/public/budget/${gen.token}`;
 
-		const actorUserId = await resolveTreatmentPlanActorUserId(
+		const actorUserId = await resolveVerifiedActorUserId(
 			executor,
-			request,
 			organizationId,
 			actorUserIdParam,
+			request,
 		);
 
 		await executor.insert(auditEvents).values({
@@ -105,10 +106,11 @@ export async function handleCreateBudgetLink(
 
 	const result = tx ? await run(tx) : await withTenantWriteCtx(organizationId, run);
 	if (!result) {
-		return reply.code(404).send({
-			error: "TreatmentPlanNotFound",
-			message: "План лечения не найден.",
-		});
+		throw new TreatmentPlanRouteError(
+			404,
+			"TreatmentPlanNotFound",
+			"План лечения не найден.",
+		);
 	}
 
 	return reply.code(200).send(result);

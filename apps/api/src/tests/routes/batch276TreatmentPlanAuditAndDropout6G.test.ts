@@ -9,7 +9,7 @@
  *    - handleCreateBudgetLink (`BUDGET_LINK_GENERATED`)
  *    - handleSignTreatmentPlanPep (`TREATMENT_PLAN_SIGNED_PEP`)
  *    Plus clinic-token-only requests and public patient budget signing record `actorUserId === null`.
- *    Plus `resolveTreatmentPlanActorUserId` ignores cross-tenant/non-existent/invalid user IDs (no 22P02/23503).
+ *    Plus `resolveVerifiedActorUserId` ignores cross-tenant/non-existent/invalid user IDs (no 22P02/23503).
  * 2. `POST /api/v1/treatment-plans/:id/create-dropout-recall`:
  *    - invalid UUID -> 400 ValidationError
  *    - missing/foreign plan -> 404 TreatmentPlanNotFound
@@ -38,7 +38,7 @@ import {
 	users,
 } from "../../db/schema.js";
 import { publicBudgetRoutes } from "../../routes/publicBudgetRoutes.js";
-import { resolveTreatmentPlanActorUserId } from "../../routes/treatmentPlan/resolveTreatmentPlanActorUserId.js";
+import { resolveVerifiedActorUserId } from "../../security/resolveVerifiedActorUserId.js";
 import { treatmentPlanRoutes } from "../../routes/treatmentPlanRoutes.js";
 import {
 	authTokenSecret,
@@ -516,32 +516,30 @@ describe("Batch276: TreatmentPlan audit actorUserId, create-dropout-recall 404, 
 		assert.equal(clinicRows[0]?.actorUserId, null);
 	});
 
-	test("2. resolveTreatmentPlanActorUserId rejects invalid, missing, and cross-tenant user IDs", async () => {
+	test("2. resolveVerifiedActorUserId rejects invalid, missing, and cross-tenant user IDs", async () => {
 		await withFixtureTenant(ORG_ID, async (tx) => {
 			assert.equal(
-				await resolveTreatmentPlanActorUserId(tx, undefined, ORG_ID, DOCTOR_ID),
+				await resolveVerifiedActorUserId(tx, ORG_ID, DOCTOR_ID),
 				DOCTOR_ID,
 			);
 			assert.equal(
-				await resolveTreatmentPlanActorUserId(
+				await resolveVerifiedActorUserId(
 					tx,
-					undefined,
 					ORG_ID,
 					OTHER_DOCTOR_ID,
 				),
 				null,
 			);
 			assert.equal(
-				await resolveTreatmentPlanActorUserId(
+				await resolveVerifiedActorUserId(
 					tx,
-					undefined,
 					ORG_ID,
 					"not-a-uuid",
 				),
 				null,
 			);
 			assert.equal(
-				await resolveTreatmentPlanActorUserId(tx, undefined, ORG_ID, null),
+				await resolveVerifiedActorUserId(tx, ORG_ID, null),
 				null,
 			);
 		});

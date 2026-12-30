@@ -10,7 +10,8 @@ import {
 } from "../../../../db/schema.js";
 import { wsBroker } from "../../../../services/websocketBroker.js";
 import { extractIdempotencyKey } from "../../../../utils/httpIdempotency.js";
-import { resolveTreatmentPlanActorUserId } from "../../resolveTreatmentPlanActorUserId.js";
+import { resolveVerifiedActorUserId } from "../../../../security/resolveVerifiedActorUserId.js";
+import { TreatmentPlanRouteError } from "../../treatmentPlanRouteError.js";
 import {
 	createInvoiceForApprovedPlan,
 	type CreatedInvoiceSummary,
@@ -140,11 +141,11 @@ export async function handleApproveTreatmentPlan(
 				totalPriceKopecks: updated.totalPriceKopecks != null ? BigInt(updated.totalPriceKopecks) : null,
 			});
 
-			const actorUserId = await resolveTreatmentPlanActorUserId(
+			const actorUserId = await resolveVerifiedActorUserId(
 				executor,
-				request,
 				organizationId,
 				actorUserIdParam,
+				request,
 			);
 
 			await executor.insert(auditEvents).values({
@@ -185,10 +186,11 @@ export async function handleApproveTreatmentPlan(
 	const approveResult = tx ? await runApprove(tx) : await withTenantWriteCtx(organizationId, runApprove);
 
 	if (approveResult.notFound) {
-		return reply.code(404).send({
-			error: "TreatmentPlanNotFound",
-			message: "План лечения не найден.",
-		});
+		throw new TreatmentPlanRouteError(
+			404,
+			"TreatmentPlanNotFound",
+			"План лечения не найден.",
+		);
 	}
 
 	const { approvedPlan, createdInvoice } = approveResult;
@@ -313,11 +315,11 @@ export async function handleUpdateTreatmentPlanStatus(
 		}
 
 		if (updated) {
-			const actorUserId = await resolveTreatmentPlanActorUserId(
+			const actorUserId = await resolveVerifiedActorUserId(
 				executor,
-				request,
 				organizationId,
 				actorUserIdParam,
+				request,
 			);
 			await executor.insert(auditEvents).values({
 				organizationId,
@@ -357,10 +359,11 @@ export async function handleUpdateTreatmentPlanStatus(
 	const statusResult = tx ? await runStatus(tx) : await withTenantWriteCtx(organizationId, runStatus);
 
 	if (statusResult.notFound) {
-		return reply.code(404).send({
-			error: "TreatmentPlanNotFound",
-			message: "План лечения не найден.",
-		});
+		throw new TreatmentPlanRouteError(
+			404,
+			"TreatmentPlanNotFound",
+			"План лечения не найден.",
+		);
 	}
 
 	const { updatedPlan, createdInvoice } = statusResult;

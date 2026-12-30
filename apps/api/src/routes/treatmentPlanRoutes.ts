@@ -21,6 +21,10 @@ import {
 import { handleSignTreatmentPlanPep } from "./treatmentPlan/pep/index.js";
 import { handleStageTransition } from "./treatmentPlan/stageTransitionHandler.js";
 import {
+	handleTreatmentPlanRouteError,
+	TreatmentPlanRouteError,
+} from "./treatmentPlan/treatmentPlanRouteError.js";
+import {
 	checkAndGenerateDropoutRecalls,
 	createSinglePlanDropoutRecall,
 } from "../services/patients/treatmentPlanDropoutService.js";
@@ -61,22 +65,6 @@ const TREATMENT_PLAN_WRITE_AUTH = {
 const treatmentPlanIdParamsSchema = z.object({ id: z.string() });
 const treatmentPlanPatientParamsSchema = z.object({ patientId: z.string() });
 const treatmentPlanStageParamsSchema = z.object({ id: z.string(), stageId: z.string() });
-
-class DropoutRecallError extends Error {
-	readonly statusCode: 400 | 404;
-	readonly errorCode: "ValidationError" | "TreatmentPlanNotFound";
-
-	constructor(
-		statusCode: 400 | 404,
-		errorCode: "ValidationError" | "TreatmentPlanNotFound",
-		message: string,
-	) {
-		super(message);
-		this.name = "DropoutRecallError";
-		this.statusCode = statusCode;
-		this.errorCode = errorCode;
-	}
-}
 
 export const treatmentPlanRoutes: FastifyPluginAsync = async (server) => {
 	// 0a. GET /api/treatment-plans/:id — Получение плана лечения по ID со связями
@@ -168,6 +156,7 @@ export const treatmentPlanRoutes: FastifyPluginAsync = async (server) => {
 		authOptions: TREATMENT_PLAN_WRITE_AUTH,
 		idempotency: "optional_header",
 		paramsSchema: treatmentPlanIdParamsSchema,
+		onHandlerError: handleTreatmentPlanRouteError,
 		execute: async ({ req, reply, organizationId, tx, params, principal }) =>
 			handleCreateBudgetLink(req, reply, organizationId, tx, params.id, principal.userId),
 	});
@@ -180,6 +169,7 @@ export const treatmentPlanRoutes: FastifyPluginAsync = async (server) => {
 		permission: TREATMENT_PLAN_WRITE_PERMISSION,
 		authOptions: TREATMENT_PLAN_WRITE_AUTH,
 		idempotency: "optional_header",
+		onHandlerError: handleTreatmentPlanRouteError,
 		execute: async ({ req, reply, organizationId, tx, principal }) =>
 			handleCreateTreatmentPlan(req, reply, organizationId, tx, principal.userId),
 	});
@@ -204,6 +194,7 @@ export const treatmentPlanRoutes: FastifyPluginAsync = async (server) => {
 		authOptions: TREATMENT_PLAN_WRITE_AUTH,
 		idempotency: "optional_header",
 		paramsSchema: treatmentPlanIdParamsSchema,
+		onHandlerError: handleTreatmentPlanRouteError,
 		execute: async ({ req, reply, organizationId, tx, params, principal }) =>
 			handleSignTreatmentPlanPep(req, reply, organizationId, tx, params.id, principal.userId),
 	});
@@ -216,6 +207,7 @@ export const treatmentPlanRoutes: FastifyPluginAsync = async (server) => {
 		authOptions: TREATMENT_PLAN_WRITE_AUTH,
 		idempotency: "optional_header",
 		paramsSchema: treatmentPlanIdParamsSchema,
+		onHandlerError: handleTreatmentPlanRouteError,
 		execute: async ({ req, reply, organizationId, tx, params, principal }) =>
 			handleUpdateTreatmentPlan(req, reply, organizationId, tx, params.id, principal.userId),
 	});
@@ -228,6 +220,7 @@ export const treatmentPlanRoutes: FastifyPluginAsync = async (server) => {
 		authOptions: TREATMENT_PLAN_WRITE_AUTH,
 		idempotency: "optional_header",
 		paramsSchema: treatmentPlanIdParamsSchema,
+		onHandlerError: handleTreatmentPlanRouteError,
 		execute: async ({ req, reply, organizationId, tx, params, principal }) =>
 			handleUpdateTreatmentPlanStatus(req, reply, organizationId, tx, params.id, principal.userId),
 	});
@@ -240,6 +233,7 @@ export const treatmentPlanRoutes: FastifyPluginAsync = async (server) => {
 		authOptions: TREATMENT_PLAN_WRITE_AUTH,
 		idempotency: "optional_header",
 		paramsSchema: treatmentPlanIdParamsSchema,
+		onHandlerError: handleTreatmentPlanRouteError,
 		execute: async ({ req, reply, organizationId, tx, params, principal }) =>
 			handleApproveTreatmentPlan(req, reply, organizationId, tx, params.id, principal.userId),
 	});
@@ -253,6 +247,7 @@ export const treatmentPlanRoutes: FastifyPluginAsync = async (server) => {
 		authOptions: TREATMENT_PLAN_WRITE_AUTH,
 		idempotency: "optional_header",
 		paramsSchema: treatmentPlanIdParamsSchema,
+		onHandlerError: handleTreatmentPlanRouteError,
 		execute: async ({ req, reply, organizationId, tx, params, principal }) =>
 			handleStageTransition(req, reply, organizationId, tx, params.id, principal.userId),
 	});
@@ -285,32 +280,30 @@ export const treatmentPlanRoutes: FastifyPluginAsync = async (server) => {
 		paramsSchema: treatmentPlanIdParamsSchema,
 		bodySchema: dropoutRecallBodySchema,
 		validationErrorMessage: "Некорректные параметры создания задачи куратору.",
-		onHandlerError: (err, reply) => {
-			if (err instanceof DropoutRecallError) {
-				reply.code(err.statusCode).send({
-					success: false,
-					error: err.errorCode,
-					message: err.message,
-				});
-				return true;
-			}
-			return false;
-		},
+		onHandlerError: handleTreatmentPlanRouteError,
 		execute: async ({ body, organizationId, tx, params }) => {
 			const planId = params.id.trim();
 			if (!planId || !isValidUuid(planId)) {
-				throw new DropoutRecallError(
+				throw new TreatmentPlanRouteError(
 					400,
 					"ValidationError",
 					"Идентификатор плана лечения должен быть валидным UUID.",
+					{ includeSuccessFalse: true },
 				);
 			}
 			const result = await createSinglePlanDropoutRecall(organizationId, planId, body.notes, tx);
 			if (!result.success) {
 				if (result.errorCode === "TreatmentPlanNotFound") {
-					throw new DropoutRecallError(404, "TreatmentPlanNotFound", result.message);
+					throw new TreatmentPlanRouteError(
+						404,
+						"TreatmentPlanNotFound",
+						result.message,
+						{ includeSuccessFalse: true },
+					);
 				}
-				throw new DropoutRecallError(400, "ValidationError", result.message);
+				throw new TreatmentPlanRouteError(400, "ValidationError", result.message, {
+					includeSuccessFalse: true,
+				});
 			}
 			return result;
 		},

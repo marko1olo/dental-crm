@@ -6,7 +6,8 @@ import { onTenantTxCommit, withTenantWriteCtx, type TenantDb } from "../../db/rl
 import { auditEvents, treatmentItems, treatmentPlans } from "../../db/schema.js";
 import { wsBroker } from "../../services/websocketBroker.js";
 import { cancelRejectedPlanTierLedgerItems } from "./handlers/mutations/planLedgerSync.js";
-import { resolveTreatmentPlanActorUserId } from "./resolveTreatmentPlanActorUserId.js";
+import { resolveVerifiedActorUserId } from "../../security/resolveVerifiedActorUserId.js";
+import { TreatmentPlanRouteError } from "./treatmentPlanRouteError.js";
 import {
 	createInvoiceForApprovedPlan,
 	type CreatedInvoiceSummary,
@@ -168,11 +169,11 @@ export async function handleStageTransition(
 			});
 		}
 
-		const actorUserId = await resolveTreatmentPlanActorUserId(
+		const actorUserId = await resolveVerifiedActorUserId(
 			executor,
-			request,
 			organizationId,
 			actorUserIdParam,
+			request,
 		);
 
 		await executor.insert(auditEvents).values({
@@ -227,10 +228,11 @@ export async function handleStageTransition(
 	const result = tx ? await run(tx) : await withTenantWriteCtx(organizationId, run);
 
 	if (result && "kind" in result && result.kind === "not_found") {
-		return reply.code(404).send({
-			error: "TreatmentPlanNotFound",
-			message: "План лечения не найден.",
-		});
+		throw new TreatmentPlanRouteError(
+			404,
+			"TreatmentPlanNotFound",
+			"План лечения не найден.",
+		);
 	}
 
 	if (!result || !("plan" in result) || !result.plan) {
