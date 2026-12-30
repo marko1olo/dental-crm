@@ -71,6 +71,7 @@ export function VisitHeaderMoreActionsBillingItems({
 				type="button"
 				variant="ghost"
 				size="sm"
+				multiline
 				onClick={() => {
 					onCloseMenu();
 					useModalOrchestratorStore.getState().open({
@@ -79,7 +80,7 @@ export function VisitHeaderMoreActionsBillingItems({
 					});
 				}}
 				data-testid="visit-more-action-treatment-presenter"
-				className="group w-full h-auto justify-start text-left px-3 py-2 text-xs font-medium"
+				className="group w-full justify-start text-left px-3 py-2 text-xs font-medium"
 				role="menuitem"
 				leftIcon={<Tablet className="w-4 h-4 text-[var(--ink-muted)] group-hover:text-[var(--ink)] shrink-0" aria-hidden="true" />}
 			>
@@ -92,12 +93,13 @@ export function VisitHeaderMoreActionsBillingItems({
 				type="button"
 				variant="ghost"
 				size="sm"
+				multiline
 				onClick={() => {
 					onCloseMenu();
 					setIsPrescriptionModalOpen?.(true);
 				}}
 				data-testid="visit-more-action-prescription"
-				className="group w-full h-auto justify-start text-left px-3 py-2 text-xs font-medium"
+				className="group w-full justify-start text-left px-3 py-2 text-xs font-medium"
 				role="menuitem"
 				leftIcon={<Pill className="w-4 h-4 text-[var(--ink-muted)] group-hover:text-[var(--ink)] shrink-0" aria-hidden="true" />}
 			>

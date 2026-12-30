@@ -4,6 +4,7 @@ import { InlinePanelLoadingFallback } from "../../../app/orchestratorModules/Ove
 import { EmkServicesSection } from "../emk/EmkServicesSection";
 import { Icd10ClinicalSelector } from "../../diagnostics/Icd10ClinicalSelector";
 import { useWorkspaceProfile } from "../../../hooks/useWorkspaceProfile";
+import { useOptionalAppLogicSelector } from "../../../contexts/AppLogicContext";
 import { isDemoShowcaseMode } from "../../../utils/demoModeEngine";
 import type { VisitEmkServicesBillingProps } from "./types";
 import type { LinkedChairsideLabOrderInfo } from "../../orthopedics/OrthopedicsChairsidePanel";
@@ -24,6 +25,23 @@ interface AppointmentWithLab {
 	labOrder?: LinkedChairsideLabOrderInfo | undefined;
 }
 
+export function resolveVisitOrthoContext(params: {
+	readonly openVisitId?: string | undefined;
+	readonly dashboard?: {
+		readonly clinicSettings?: { readonly profile?: { readonly organizationId?: string | null | undefined } | null | undefined } | null | undefined;
+		readonly activeVisit?: { readonly id?: string | null | undefined; readonly organizationId?: string | null | undefined } | null | undefined;
+	} | null | undefined;
+	readonly ctxOrgId?: string | undefined;
+}): { readonly organizationId: string | undefined; readonly visitId: string | undefined } {
+	const organizationId =
+		params.dashboard?.clinicSettings?.profile?.organizationId ||
+		params.dashboard?.activeVisit?.organizationId ||
+		params.ctxOrgId ||
+		undefined;
+	const visitId = params.openVisitId || params.dashboard?.activeVisit?.id || undefined;
+	return { organizationId, visitId };
+}
+
 export function VisitEmkServicesBilling({
 	openVisitId,
 	visitNoteForm,
@@ -34,6 +52,14 @@ export function VisitEmkServicesBilling({
 	effectiveActiveTooth,
 }: VisitEmkServicesBillingProps) {
 	const { hasDentalLab } = useWorkspaceProfile();
+	const ctxOrgId = useOptionalAppLogicSelector(
+		(ctx) => ctx?.auth?.organizationId ?? ctx?.dashboard?.clinicSettings?.profile?.organizationId ?? undefined,
+	);
+	const { organizationId: resolvedOrgId, visitId: resolvedVisitId } = resolveVisitOrthoContext({
+		openVisitId,
+		dashboard,
+		ctxOrgId,
+	});
 	const linkedLabOrder: LinkedChairsideLabOrderInfo | undefined = React.useMemo(() => {
 		const appts: AppointmentWithLab[] = Array.isArray(dashboard?.appointments)
 			? (dashboard.appointments as AppointmentWithLab[])
@@ -89,6 +115,8 @@ export function VisitEmkServicesBilling({
 						<div className="pt-2">
 							<OrthopedicsChairsidePanel
 								key={`ortho-${activePatient?.id ?? "anon"}-${effectiveActiveTooth ?? "all"}-${linkedLabOrder?.id ?? "new"}`}
+								organizationId={resolvedOrgId}
+								visitId={resolvedVisitId}
 								patientId={activePatient?.id}
 								activeToothFdi={effectiveActiveTooth ?? undefined}
 								initialLabOrder={linkedLabOrder}

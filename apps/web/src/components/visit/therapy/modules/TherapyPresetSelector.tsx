@@ -29,8 +29,9 @@ export const TherapyPresetSelector: React.FC<TherapyPresetSelectorProps> = ({
 							key={preset.id}
 							type="button"
 							variant="secondary"
+							multiline
 							onClick={() => onSelectPreset(preset)}
-							className={`h-auto min-h-[52px] flex-col items-stretch justify-center rounded-xl p-2.5 text-left ${
+							className={`min-h-[52px] flex-col items-stretch justify-center rounded-xl p-2.5 text-left ${
 								isCurrent
 									? "border-[var(--primary)] bg-[var(--paper-soft)] shadow-xs ring-1 ring-[var(--primary)]"
 									: ""

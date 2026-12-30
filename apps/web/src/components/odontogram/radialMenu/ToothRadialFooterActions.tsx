@@ -85,7 +85,7 @@ export const ToothRadialFooterActions: React.FC<ToothRadialFooterActionsProps> =
 					</span>
 				) : toothScanThumbnail ? (
 					<span className="flex items-center gap-1.5 font-bold">
-						<span className="w-2 h-2 rounded-full bg-[var(--teal,#0d9488)] animate-pulse" />
+						<span className="w-2 h-2 rounded-full bg-[var(--primary)] animate-pulse" />
 						<span>Снимок RVG</span>
 					</span>
 				) : (
@@ -118,10 +118,10 @@ export const ToothRadialFooterActions: React.FC<ToothRadialFooterActionsProps> =
 						}
 						onClose();
 					}}
-					className="flex-1 min-h-[44px] sm:min-h-[36px] px-2.5 py-1.5 sm:py-1 rounded-xl text-xs font-semibold text-[var(--teal,#0d9488)] hover:bg-[var(--teal-surface,rgba(13,148,136,0.12))] border-[var(--teal,#0d9488)] shadow-2xs"
+					className="flex-1 min-h-[44px] sm:min-h-[36px] px-2.5 py-1.5 sm:py-1 rounded-xl text-xs font-semibold text-[var(--teal-text)] hover:bg-[var(--teal-surface)] border-[var(--teal-border)] shadow-2xs"
 					data-testid="radial-menu-footer-surgery-passport-btn"
 					title={toothNumber !== undefined ? `Паспорт имплантата #${toothNumber} / Хирургия` : "Паспорт имплантата / Хирургия"}
-					leftIcon={<DentalImplant size={13} className="shrink-0 text-[var(--teal,#0d9488)]" />}
+					leftIcon={<DentalImplant size={13} className="shrink-0 text-[var(--teal-text)]" />}
 				>
 					<span>Паспорт имплантата</span>
 				</DenteButton>

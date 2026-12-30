@@ -13,19 +13,20 @@ import { EmkComplaintsAndAnamnesisSection } from "../../emkTabModules/EmkComplai
 import { EmkDiagnosisAndProtocolSection } from "../../emkTabModules/EmkDiagnosisAndProtocolSection";
 import { ClinicalQuickPresetsBar } from "../../ClinicalQuickPresetsBar";
 import { OrthopedicsChairsidePanel } from "../../../orthopedics/OrthopedicsChairsidePanel";
-import { VisitEmkServicesBilling } from "../VisitEmkServicesBilling";
+import { resolveVisitOrthoContext, VisitEmkServicesBilling } from "../VisitEmkServicesBilling";
 import type { VisitEmkInteractiveStageProps } from "./visitEmkCanvasTypes";
 import type { DiaryState } from "../../../../lib/protocols/protocolTypes";
 import { isPlainRecord } from "../../../../lib/apiResponseHandler";
+import { useOptionalAppLogicSelector } from "../../../../contexts/AppLogicContext";
 import { DenteButton } from "../../../ui";
 
-function resolveActiveDoctorName(dashboard: unknown): string {
-	if (!isPlainRecord(dashboard)) return "Лечащий врач";
+export function resolveActiveDoctorName(dashboard: unknown): string {
+	if (!isPlainRecord(dashboard)) return "";
 	const doc = dashboard.activeDoctor;
 	if (isPlainRecord(doc) && typeof doc.fullName === "string" && doc.fullName.trim()) {
 		return doc.fullName;
 	}
-	return "Лечащий врач";
+	return "";
 }
 
 export function VisitEmkInteractiveStage({
@@ -42,6 +43,25 @@ export function VisitEmkInteractiveStage({
 	activeToothEndoSnapshot,
 	handleContinueEndoStage,
 }: VisitEmkInteractiveStageProps) {
+	const ctxOrgId = useOptionalAppLogicSelector(
+		(ctx) => ctx?.auth?.organizationId ?? ctx?.dashboard?.clinicSettings?.profile?.organizationId ?? undefined,
+	);
+	const activeVisitRec = isPlainRecord(dashboard?.activeVisit) ? dashboard.activeVisit : null;
+	const { organizationId: resolvedOrgId, visitId: resolvedVisitId } = resolveVisitOrthoContext({
+		openVisitId,
+		dashboard: dashboard
+			? {
+					clinicSettings: dashboard.clinicSettings,
+					activeVisit: activeVisitRec
+						? {
+								id: typeof activeVisitRec.id === "string" ? activeVisitRec.id : undefined,
+								organizationId: typeof activeVisitRec.organizationId === "string" ? activeVisitRec.organizationId : undefined,
+							}
+						: undefined,
+				}
+			: undefined,
+		ctxOrgId,
+	});
 	if (activeEmkTab === "all") {
 		return (
 			<div className="space-y-2.5 w-full min-w-0">
@@ -383,6 +403,8 @@ export function VisitEmkInteractiveStage({
 				<div className="space-y-4 w-full min-w-0">
 					<OrthopedicsChairsidePanel
 						key={`ortho-${activePatient?.id ?? "anon"}-${effectiveActiveTooth ?? "all"}`}
+						organizationId={resolvedOrgId}
+						visitId={resolvedVisitId}
 						activeToothFdi={effectiveActiveTooth ?? undefined}
 						selectedTeeth={effectiveActiveTooth ? [effectiveActiveTooth] : []}
 						patientId={activePatient?.id}

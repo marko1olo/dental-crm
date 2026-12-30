@@ -42,8 +42,9 @@ export const ExtractionComplexitySelector: React.FC<ExtractionComplexitySelector
 							key={opt.id}
 							type="button"
 							variant={isSel ? "primary" : "secondary"}
+							multiline
 							onClick={() => onComplexityChange(opt.id)}
-							className="h-auto max-md:min-h-[44px] px-3 py-2.5 text-xs justify-between text-left"
+							className="max-md:min-h-[44px] px-3 py-2.5 text-xs justify-between text-left"
 							data-testid={`btn-extraction-complexity-${opt.id}`}
 							rightIcon={isSel ? <CheckCircle2 className="w-4 h-4 text-white shrink-0 ml-1" /> : undefined}
 						>

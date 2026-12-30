@@ -62,7 +62,7 @@ export const ToothRadialLayersPanel: React.FC<ToothRadialLayersPanelProps> = ({
 		>
 			<div className="flex items-center justify-between gap-2 flex-wrap">
 				<span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--ink-muted)]">
-					<Layers className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />
+					<Layers className="w-3.5 h-3.5 text-[var(--primary-text)] shrink-0" />
 					<span>Слои зуба</span>
 				</span>
 				<DenteSegmented
@@ -134,7 +134,7 @@ export const ToothRadialLayersPanel: React.FC<ToothRadialLayersPanelProps> = ({
 							onClick={() => onToggleDualPair(toothNumber, successorFdi)}
 							data-testid={`radial-add-dual-pair-${toothNumber}`}
 							leftIcon={
-								<Plus className="w-4 h-4 text-[var(--primary)] shrink-0" />
+								<Plus className="w-4 h-4 text-[var(--primary-text)] shrink-0" />
 							}
 						>
 							Постоянный в пару ({toothNumber}+{successorFdi})
@@ -148,7 +148,7 @@ export const ToothRadialLayersPanel: React.FC<ToothRadialLayersPanelProps> = ({
 							onClick={() => onAddSupernumerary(toothNumber, "mesial")}
 							data-testid={`radial-add-supernumerary-${toothNumber}`}
 							leftIcon={
-								<Plus className="w-4 h-4 text-[var(--primary)] shrink-0" />
+								<Plus className="w-4 h-4 text-[var(--primary-text)] shrink-0" />
 							}
 						>
 							Сверхкомплектный зуб

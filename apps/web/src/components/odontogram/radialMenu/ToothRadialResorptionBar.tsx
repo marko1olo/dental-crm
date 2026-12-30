@@ -25,7 +25,7 @@ export const ToothRadialResorptionBar: React.FC<ToothRadialResorptionBarProps> =
 			{isPrimary && (
 				<div className="flex flex-col gap-1 p-2 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)]">
 					<div className="flex items-center justify-between">
-						<span className="text-[10px] font-bold text-[var(--primary)]">
+						<span className="text-[10px] font-bold text-[var(--primary-text)]">
 							Резорбция корней:
 						</span>
 						<span className="text-[10px] text-[var(--muted)]">0–100%</span>

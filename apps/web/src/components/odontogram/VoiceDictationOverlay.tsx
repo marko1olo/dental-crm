@@ -181,7 +181,7 @@ export function VoiceDictationOverlay({
 									style={{
 										width: 6,
 										height: `${barHeight}px`,
-										background: isRecording ? "var(--teal)" : "var(--muted)",
+										background: isRecording ? "var(--primary)" : "var(--muted)",
 										borderRadius: 3,
 										transition: "height 0.08s cubic-bezier(0.2, 0.8, 0.4, 1)",
 									}}
@@ -200,7 +200,7 @@ export function VoiceDictationOverlay({
 					height: 100,
 					borderRadius: "50%",
 					background: isRecording
-						? "var(--teal)"
+						? "var(--primary)"
 						: "var(--paper-soft)",
 					display: "flex",
 					alignItems: "center",
@@ -219,14 +219,14 @@ export function VoiceDictationOverlay({
 							position: "absolute",
 							inset: -10,
 							borderRadius: "50%",
-							border: "2px solid var(--teal)",
+							border: "2px solid var(--teal-border)",
 							opacity: 0.5,
 							animation: "copilot-pulse-mic 1.5s infinite",
 						}}
 					/>
 				)}
 				{isRecording ? (
-					<Mic size={40} className="text-[var(--paper)]" />
+					<Mic size={40} className="text-white" />
 				) : (
 					<MicOff size={40} className="text-[var(--muted)]" />
 				)}
@@ -262,7 +262,7 @@ export function VoiceDictationOverlay({
 							{interim && (
 								<span
 									style={{
-										color: "var(--teal)",
+										color: "var(--teal-text)",
 										fontStyle: "italic",
 										fontWeight: 600,
 										marginLeft: 6,
@@ -275,7 +275,7 @@ export function VoiceDictationOverlay({
 					) : interim ? (
 						<span
 							style={{
-								color: "var(--teal)",
+								color: "var(--teal-text)",
 								fontStyle: "italic",
 								fontWeight: 600,
 							}}
@@ -303,14 +303,14 @@ export function VoiceDictationOverlay({
 							padding: "4px 12px",
 							borderRadius: 20,
 							background: "var(--teal-soft)",
-							border: "1px solid var(--teal)",
+							border: "1px solid var(--teal-border)",
 							color: "var(--ink)",
 							fontSize: 13,
 							fontWeight: 600,
 							marginTop: 4,
 						}}
 					>
-						<Sparkles size={14} className="text-[var(--teal)]" />
+						<Sparkles size={14} className="text-[var(--teal-text)]" />
 						<span>ДЕНТА распознала: {liveIntentSummary}</span>
 					</div>
 				)}

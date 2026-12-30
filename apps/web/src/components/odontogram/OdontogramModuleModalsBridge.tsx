@@ -38,6 +38,7 @@ export const OdontogramModuleModalsBridge: React.FC<
 				setEndoTooth={modals.setEndoTooth}
 				setContextDrawerTooth={modals.setContextDrawerTooth}
 				setIsFastCheckoutOpen={modals.setIsFastCheckoutOpen}
+				catalog={syncFacade.clinicServiceCatalog}
 			/>
 
 			<OdontogramModalsLayer

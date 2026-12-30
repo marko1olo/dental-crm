@@ -253,25 +253,28 @@ export function PatientMemoPrintModal({
 								key={memo.id}
 								type="button"
 								variant="secondary"
+								multiline
 								onClick={() => setSelectedMemoId(memo.id)}
-								className={`h-auto p-3 rounded-xl text-left items-start justify-start gap-2.5 ${
+								className={`p-3 rounded-xl text-left items-start justify-start gap-2.5 ${
 									isSelected
 										? "bg-[var(--teal-surface)] border-[var(--teal)] text-[var(--ink)] shadow-xs ring-1 ring-[var(--teal)]"
 										: "bg-[var(--paper-soft)] text-[var(--muted)] hover:text-[var(--ink)] hover:border-[var(--teal,var(--brand-primary))]/40"
 								}`}
 								data-testid={`btn-memo-tab-${memo.id}`}
 							>
-								<div className="p-1.5 rounded-lg bg-[var(--paper)] text-[var(--teal)] border border-[var(--line)] shrink-0 mt-0.5">
-									<MemoIcon className="w-4 h-4 shrink-0" />
-								</div>
-								<div className="min-w-0 flex-1 font-normal">
-									<div className="text-xs sm:text-sm font-extrabold leading-snug break-words whitespace-normal">
-										{memo.shortTitle}
-									</div>
-									<div className="text-[11px] opacity-80 leading-snug mt-0.5 break-words whitespace-normal">
-										{memo.summary}
-									</div>
-								</div>
+								<span className="flex items-start gap-2.5 w-full min-w-0">
+									<span className="p-1.5 rounded-lg bg-[var(--paper)] text-[var(--teal-text)] border border-[var(--line)] shrink-0 mt-0.5 inline-flex">
+										<MemoIcon className="w-4 h-4 shrink-0" />
+									</span>
+									<span className="min-w-0 flex-1 font-normal block">
+										<span className="block text-xs sm:text-sm font-extrabold leading-snug break-words whitespace-normal">
+											{memo.shortTitle}
+										</span>
+										<span className="block text-[11px] opacity-80 leading-snug mt-0.5 break-words whitespace-normal">
+											{memo.summary}
+										</span>
+									</span>
+								</span>
 							</DenteButton>
 						);
 					})}

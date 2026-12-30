@@ -285,26 +285,29 @@ export function EmkServicesSection({
 									type="button"
 									variant="secondary"
 									size="md"
+									multiline
 									onClick={() => handleAddBundleToPlan(bundle)}
-									className="h-auto justify-between p-2 hover:border-[var(--teal)] hover:bg-[var(--paper-soft)] text-left shadow-2xs touch-manipulation group"
+									className="justify-between p-2 hover:border-[var(--teal)] hover:bg-[var(--paper-soft)] text-left shadow-2xs touch-manipulation group"
 									data-testid={`clinical-bundle-btn-${bundle.id}`}
 								>
-									<div className="flex flex-col min-w-0 pr-1">
-										<span className="text-xs font-bold text-[var(--ink)] group-hover:text-[var(--teal-text)] truncate">
-											{bundle.shortLabel}
+									<span className="flex items-center justify-between gap-2 w-full min-w-0">
+										<span className="flex flex-col min-w-0 pr-1">
+											<span className="text-xs font-bold text-[var(--ink)] group-hover:text-[var(--teal-text)] break-words">
+												{bundle.shortLabel}
+											</span>
+											<span className="text-[10px] text-[var(--ink-muted)] break-words">{bundle.badge}</span>
 										</span>
-										<span className="text-[10px] text-[var(--ink-muted)] truncate">{bundle.badge}</span>
-									</div>
-									<span
-										className={`dente-money text-xs font-bold font-sans tabular-nums px-2 py-0.5 rounded shrink-0 ${
-											bundle.requiresManualPricing
-												? "bg-[var(--paper-soft)] text-[var(--muted)]"
-												: "bg-[var(--teal-soft)] text-[var(--teal-text)]"
-										}`}
-										title={bundle.requiresManualPricing ? "Цена не задана в прейскуранте — можно указать в счёте" : undefined}
-										aria-label={bundle.requiresManualPricing ? "Цена не задана" : undefined}
-									>
-										{bundle.requiresManualPricing ? "—" : `${bundle.totalPriceRub.toLocaleString("ru-RU")} ₽`}
+										<span
+											className={`dente-money text-xs font-bold font-sans tabular-nums px-2 py-0.5 rounded shrink-0 ${
+												bundle.requiresManualPricing
+													? "bg-[var(--paper-soft)] text-[var(--muted)]"
+													: "bg-[var(--teal-soft)] text-[var(--teal-text)]"
+											}`}
+											title={bundle.requiresManualPricing ? "Цена не задана в прейскуранте — можно указать в счёте" : undefined}
+											aria-label={bundle.requiresManualPricing ? "Цена не задана" : undefined}
+										>
+											{bundle.requiresManualPricing ? "—" : `${bundle.totalPriceRub.toLocaleString("ru-RU")} ₽`}
+										</span>
 									</span>
 								</DenteButton>
 							))}

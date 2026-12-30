@@ -42,33 +42,36 @@ export const ChairsideToothFdiGrid: React.FC<ChairsideToothFdiGridProps> = ({
 						type="button"
 						variant="secondary"
 						size="sm"
+						multiline
 						onClick={() => onToothClick(t)}
-						className={`min-w-[42px] min-h-[50px] h-auto px-1 py-1 font-mono font-bold flex-col justify-between gap-0.5 ${
+						className={`min-w-[42px] min-h-[50px] px-1 py-1 font-mono font-bold flex-col justify-between gap-0.5 ${
 							active
 								? "bg-teal-500/15 text-teal-800 dark:text-teal-200 border-teal-500 ring-2 ring-teal-500/40 shadow-xs"
 								: "hover:border-teal-500 hover:bg-teal-50/20"
 						}`}
 						title={state ? `Зуб ${t} (${state})` : `Зуб ${t}`}
 					>
-						<span className="text-[11px] leading-none">{t}</span>
-						<div className="w-6 h-7 flex items-center justify-center overflow-hidden pointer-events-none">
-							<AnatomicalTooth
-								toothNumber={t}
-								layers={toothDataToGate0Flags({ toothNumber: t, state: anatomicalState })}
-								zoom={0.32}
-								showBadge={false}
-							/>
-						</div>
-						<div className="h-1 flex items-center justify-center">
-							{badgeColor ? (
-								<span
-									className="w-1.5 h-1.5 rounded-full shrink-0"
-									style={{ backgroundColor: badgeColor }}
+						<span className="flex flex-col items-center justify-between gap-0.5 w-full text-center">
+							<span className="text-[11px] leading-none">{t}</span>
+							<div className="w-6 h-7 flex items-center justify-center overflow-hidden pointer-events-none">
+								<AnatomicalTooth
+									toothNumber={t}
+									layers={toothDataToGate0Flags({ toothNumber: t, state: anatomicalState })}
+									zoom={0.32}
+									showBadge={false}
 								/>
-							) : (
-								<span className="w-1.5 h-1.5 opacity-0" />
-							)}
-						</div>
+							</div>
+							<div className="h-1 flex items-center justify-center">
+								{badgeColor ? (
+									<span
+										className="w-1.5 h-1.5 rounded-full shrink-0"
+										style={{ backgroundColor: badgeColor }}
+									/>
+								) : (
+									<span className="w-1.5 h-1.5 opacity-0" />
+								)}
+							</div>
+						</span>
 					</DenteButton>
 				);
 			})}

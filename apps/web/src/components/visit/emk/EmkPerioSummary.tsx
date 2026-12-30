@@ -194,8 +194,9 @@ export function EmkPerioSummary({
 						type="button"
 						variant="secondary"
 						size="md"
+						multiline
 						onClick={() => handleApplyHygieneLevel("good")}
-						className={`min-h-[44px] h-auto px-3 py-2 rounded-xl text-left flex-col items-stretch justify-center gap-0.5 ${
+						className={`min-h-[44px] px-3 py-2 rounded-xl text-left flex-col items-stretch justify-center gap-0.5 ${
 							hygieneLevel === "good"
 								? "border-[var(--success-line)] bg-[var(--success-soft)] text-[var(--success-ink)] font-bold ring-1 ring-[var(--success-line)]"
 								: ""
@@ -217,8 +218,9 @@ export function EmkPerioSummary({
 						type="button"
 						variant="secondary"
 						size="md"
+						multiline
 						onClick={() => handleApplyHygieneLevel("fair")}
-						className={`min-h-[44px] h-auto px-3 py-2 rounded-xl text-left flex-col items-stretch justify-center gap-0.5 ${
+						className={`min-h-[44px] px-3 py-2 rounded-xl text-left flex-col items-stretch justify-center gap-0.5 ${
 							hygieneLevel === "fair"
 								? "border-[var(--warning-line)] bg-[var(--warning-soft)] text-[var(--warning-ink)] font-bold ring-1 ring-[var(--warning-line)]"
 								: ""
@@ -240,8 +242,9 @@ export function EmkPerioSummary({
 						type="button"
 						variant="secondary"
 						size="md"
+						multiline
 						onClick={() => handleApplyHygieneLevel("poor")}
-						className={`min-h-[44px] h-auto px-3 py-2 rounded-xl text-left flex-col items-stretch justify-center gap-0.5 ${
+						className={`min-h-[44px] px-3 py-2 rounded-xl text-left flex-col items-stretch justify-center gap-0.5 ${
 							hygieneLevel === "poor"
 								? "border-[var(--danger-line)] bg-[var(--danger-soft)] text-[var(--danger-ink)] font-bold ring-1 ring-[var(--danger-line)]"
 								: ""

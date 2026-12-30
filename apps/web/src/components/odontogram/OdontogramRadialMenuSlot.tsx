@@ -3,6 +3,7 @@ import {
 	deriveToothStateFromConcurrentLayers,
 	extractConcurrentLayersFromTooth,
 	removeConcurrentLayer,
+	type CatalogItemLike,
 } from "@dental/shared";
 import { showToast } from "../GlobalToast";
 import { dispatchOdontogramSoapAndBundle } from "./odontogramModuleConstants";
@@ -28,6 +29,7 @@ export interface OdontogramRadialMenuSlotProps {
 	readonly setEndoTooth: React.Dispatch<React.SetStateAction<number | null>>;
 	readonly setContextDrawerTooth: (tooth: number | null) => void;
 	readonly setIsFastCheckoutOpen: React.Dispatch<React.SetStateAction<boolean>>;
+	readonly catalog?: readonly CatalogItemLike[] | null | undefined;
 }
 
 export const OdontogramRadialMenuSlot: React.FC<
@@ -43,6 +45,7 @@ export const OdontogramRadialMenuSlot: React.FC<
 	setEndoTooth,
 	setContextDrawerTooth,
 	setIsFastCheckoutOpen,
+	catalog,
 }) => {
 	if (!radialMenuData) return null;
 
@@ -81,6 +84,7 @@ export const OdontogramRadialMenuSlot: React.FC<
 					state,
 					findings: [findingPayload],
 					patientId,
+					...(catalog !== undefined ? { catalog } : {}),
 				});
 				if (!opts?.keepMenuOpen) {
 					setRadialMenuData(null);

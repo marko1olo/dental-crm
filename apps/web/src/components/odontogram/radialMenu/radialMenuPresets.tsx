@@ -49,8 +49,8 @@ export function buildPrimaryRadialItems(isPrimary: boolean): RadialMenuItem[] {
 		},
 		{
 			id: "crown", label: "Коронка / Протезирование (Cr)", shortLabel: "Коронка", state: "Crown",
-			icon: <DentalCrown size={18} className="text-teal-500 shrink-0" />,
-			color: "text-teal-600 dark:text-teal-400", bgGradient: "", hotkey: "Ц",
+			icon: <DentalCrown size={18} className="text-[var(--teal-text)] shrink-0" />,
+			color: "text-[var(--teal-text)]", bgGradient: "", hotkey: "Ц",
 		},
 		{
 			id: "missing", label: "Удален / Отсутствует (X)", shortLabel: "Удален", state: "Missing",

@@ -25,7 +25,7 @@ export const ToothRadialSurfaceBar: React.FC<ToothRadialSurfaceBarProps> = ({
 				<span className="text-[10px] font-bold tracking-wider text-[var(--muted)]">
 					Поверхности:
 				</span>
-				<span className="text-[10px] font-mono font-bold text-[var(--teal)]">
+				<span className="text-[10px] font-mono font-bold text-[var(--teal-text)]">
 					{selectedSurfaces.length > 0 ? selectedSurfaces.join("") : "вся коронка"}
 				</span>
 			</div>

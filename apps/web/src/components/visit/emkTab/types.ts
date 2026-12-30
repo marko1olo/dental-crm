@@ -70,6 +70,8 @@ export interface VisitEmkOdontogramBarProps {
 	effectiveActiveTooth: number | null;
 	visitToothStateByCode?: Record<string, VisitToothUiState | undefined> | undefined;
 	draft?: unknown;
+	dashboard?: Pick<Dashboard, "serviceCatalog"> | null | undefined;
+	catalog?: Dashboard["serviceCatalog"] | null | undefined;
 }
 
 export interface VisitEmkModalsProps {

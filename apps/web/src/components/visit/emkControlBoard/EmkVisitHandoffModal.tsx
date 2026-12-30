@@ -93,23 +93,26 @@ export function EmkVisitHandoffModal({
 									type="button"
 									variant="secondary"
 									size="sm"
+									multiline
 									onClick={() => toggleTag(meta.tag)}
-									className={`justify-start text-left h-auto min-h-[36px] py-2 px-2.5 text-xs ${
+									className={`justify-start text-left min-h-[36px] py-2 px-2.5 text-xs ${
 										isSelected
 											? "border-[var(--bad)] bg-rose-500/10 text-[var(--bad)] font-semibold"
 											: "font-normal"
 									}`}
 								>
-									<span
-										className={`w-3.5 h-3.5 rounded-xs border flex items-center justify-center shrink-0 ${
-											isSelected
-												? "border-[var(--bad)] bg-[var(--bad)] text-white"
-												: "border-[var(--ink-muted)] bg-transparent"
-										}`}
-									>
-										{isSelected && <Check className="w-2.5 h-2.5 shrink-0 text-white" strokeWidth={3} />}
+									<span className="flex items-center gap-2 w-full min-w-0">
+										<span
+											className={`w-3.5 h-3.5 rounded-xs border flex items-center justify-center shrink-0 ${
+												isSelected
+													? "border-[var(--bad)] bg-[var(--bad)] text-white"
+													: "border-[var(--ink-muted)] bg-transparent"
+											}`}
+										>
+											{isSelected && <Check className="w-2.5 h-2.5 shrink-0 text-white" strokeWidth={3} />}
+										</span>
+										<span className="leading-snug break-words">{meta.labelRu}</span>
 									</span>
-									<span className="truncate">{meta.labelRu}</span>
 								</DenteButton>
 							);
 						})}

@@ -7,6 +7,7 @@ import {
 } from "@dental/shared";
 import { OdontogramModule } from "../../odontogram/OdontogramModule";
 import { useVisitStore, type VisitToothUiState } from "../../../store/visitStore";
+import { useAppStore } from "../../../store/appStore";
 import {
 	loadStoredTeethData,
 	saveStoredTeethData,
@@ -44,7 +45,11 @@ export function VisitEmkOdontogramBar({
 	effectiveActiveTooth,
 	visitToothStateByCode,
 	draft,
+	dashboard,
+	catalog,
 }: VisitEmkOdontogramBarProps) {
+	const storeCatalog = useAppStore((s) => s.dashboard?.serviceCatalog);
+	const resolvedServiceCatalog = catalog ?? dashboard?.serviceCatalog ?? storeCatalog;
 	const [activeQuadrant, setActiveQuadrant] = React.useState<number | null>(null);
 	const [activeStamp, setActiveStamp] = React.useState<string>("idle");
 	const activeStampRef = React.useRef<string>("idle");
@@ -225,7 +230,11 @@ export function VisitEmkOdontogramBar({
 						});
 
 				// 3. Автоматическая привязка услуг прейскуранта к зубу и счёту визита
-				const matchingService = infer804nServiceFromStamp(stamp, num);
+				const matchingService = infer804nServiceFromStamp(
+					stamp,
+					num,
+					resolvedServiceCatalog,
+				);
 				if (matchingService) {
 					const isUnpriced =
 						matchingService.requiresManualPricing === true ||
@@ -268,7 +277,7 @@ export function VisitEmkOdontogramBar({
 				showToast(`Выбран зуб ${code} для манипуляций`, "info", 1500);
 			}
 		},
-		[activePatient, visitNoteForm, updateVisitNoteField],
+		[activePatient, visitNoteForm, updateVisitNoteField, resolvedServiceCatalog],
 	);
 
 	const handleMarkAllIntact = React.useCallback(() => {

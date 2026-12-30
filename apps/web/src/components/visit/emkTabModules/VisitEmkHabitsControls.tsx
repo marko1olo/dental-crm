@@ -274,28 +274,31 @@ export const EmkFollowupSlotsPopoverButton: React.FC<EmkFollowupSlotsPopoverButt
 								type="button"
 								variant="secondary"
 								size="sm"
+								multiline
 								onClick={async () => {
 									await onBookSlot(slot);
 									setIsOpen(false);
 								}}
 								data-testid={`followup-slot-chip-${slot.offsetDays}`}
-								className="h-auto min-h-[38px] px-2.5 py-1.5 justify-between text-left hover:border-[var(--primary)]"
+								className="min-h-[38px] px-2.5 py-1.5 justify-between text-left hover:border-[var(--primary)]"
 							>
-								<span className="flex items-center gap-2 min-w-0">
-									{isBooking ? (
-										<Loader2 className="w-3.5 h-3.5 shrink-0 animate-spin text-[var(--primary)]" />
-									) : (
-										<Clock className="w-3.5 h-3.5 shrink-0 text-[var(--primary)]" />
+								<span className="flex items-center justify-between gap-2 w-full min-w-0">
+									<span className="flex items-center gap-2 min-w-0">
+										{isBooking ? (
+											<Loader2 className="w-3.5 h-3.5 shrink-0 animate-spin text-[var(--primary-text)]" />
+										) : (
+											<Clock className="w-3.5 h-3.5 shrink-0 text-[var(--primary-text)]" />
+										)}
+										<span className="text-xs font-medium text-[var(--ink)] break-words">
+											{formatSlotChipLabel(slot)}
+										</span>
+									</span>
+									{slot.chairName && (
+										<span className="text-[11px] text-[var(--ink-muted)] shrink-0">
+											{slot.chairName}
+										</span>
 									)}
-									<span className="text-xs font-medium text-[var(--ink)] truncate">
-										{formatSlotChipLabel(slot)}
-									</span>
 								</span>
-								{slot.chairName && (
-									<span className="text-[11px] text-[var(--ink-muted)] shrink-0">
-										{slot.chairName}
-									</span>
-								)}
 							</DenteButton>
 						);
 					})}

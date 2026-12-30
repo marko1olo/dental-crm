@@ -20,12 +20,13 @@ export function VisitHeaderMoreActionsPrintFinanceItems({
 				type="button"
 				variant="ghost"
 				size="sm"
+				multiline
 				onClick={() => {
 					onCloseMenu();
 					handlePrintCompletedActFast();
 				}}
 				data-testid="visit-more-action-print-act"
-				className="group w-full h-auto justify-start text-left px-3 py-2 text-xs font-medium"
+				className="group w-full justify-start text-left px-3 py-2 text-xs font-medium"
 				role="menuitem"
 				leftIcon={<FileText className="w-4 h-4 text-[var(--ink-muted)] group-hover:text-[var(--ink)] shrink-0" aria-hidden="true" />}
 			>
@@ -38,12 +39,13 @@ export function VisitHeaderMoreActionsPrintFinanceItems({
 				type="button"
 				variant="ghost"
 				size="sm"
+				multiline
 				onClick={() => {
 					onCloseMenu();
 					handlePrintEstimateFast();
 				}}
 				data-testid="visit-more-action-print-estimate"
-				className="group w-full h-auto justify-start text-left px-3 py-2 text-xs font-medium"
+				className="group w-full justify-start text-left px-3 py-2 text-xs font-medium"
 				role="menuitem"
 				leftIcon={<Calculator className="w-4 h-4 text-[var(--ink-muted)] group-hover:text-[var(--ink)] shrink-0" aria-hidden="true" />}
 			>
@@ -57,12 +59,13 @@ export function VisitHeaderMoreActionsPrintFinanceItems({
 					type="button"
 					variant="ghost"
 					size="sm"
+					multiline
 					onClick={() => {
 						onCloseMenu();
 						setIsWarrantyModalOpen(true);
 					}}
 					data-testid="visit-more-action-warranty-passport"
-					className="group w-full h-auto justify-start text-left px-3 py-2 text-xs font-medium"
+					className="group w-full justify-start text-left px-3 py-2 text-xs font-medium"
 					role="menuitem"
 					leftIcon={<ShieldCheck className="w-4 h-4 text-[var(--ink-muted)] group-hover:text-[var(--ink)] shrink-0" aria-hidden="true" />}
 				>

@@ -155,7 +155,8 @@ export function VisitSecondaryPanelsInner({
 					{(specialtyProtocolTemplates || []).map((template) => (
 						<DenteButton
 							variant="secondary"
-							className={`protocol-card h-auto max-md:min-h-[44px] px-3 py-2 flex-col items-stretch text-left ${selectedProtocolTemplate?.id === template.id ? "active" : ""}`}
+							multiline
+							className={`protocol-card max-md:min-h-[44px] px-3 py-2 flex-col items-stretch text-left ${selectedProtocolTemplate?.id === template.id ? "active" : ""}`}
 							key={template.id}
 							type="button"
 							onClick={() => applyProtocolTemplate?.(template)}
@@ -402,7 +403,8 @@ export function VisitSecondaryPanelsInner({
 							.map((task) => (
 								<DenteButton
 									variant="secondary"
-									className={`close-task h-auto max-md:min-h-[44px] px-3 py-2 min-w-0 justify-start text-left ${task.ready ? "done" : ""} ${task.blocking && !task.ready ? "blocking" : ""}`}
+									multiline
+									className={`close-task max-md:min-h-[44px] px-3 py-2 min-w-0 justify-start text-left ${task.ready ? "done" : ""} ${task.blocking && !task.ready ? "blocking" : ""}`}
 									key={task.id}
 									type="button"
 									onClick={() => openCloseChecklistSection?.(task)}

@@ -194,38 +194,41 @@ export const ToothQuickStatusSheet: React.FC<ToothQuickStatusSheetProps> = ({
                     key={item.id}
                     type="button"
                     variant="ghost"
+                    multiline
                     onClick={() => handleSelect(item)}
-                    className={`w-full h-auto min-h-[52px] px-4 py-3 rounded-none justify-between gap-3 text-left select-none ${
+                    className={`w-full min-h-[52px] px-4 py-3 rounded-none justify-between gap-3 text-left select-none ${
                       isCurrent
-                        ? "bg-[var(--primary)]/10"
+                        ? "bg-[var(--teal-surface)]"
                         : "bg-transparent"
                     }`}
                     data-testid={`${testId}-item-${item.id}`}
                   >
-                    <div className="flex-1 min-w-0 pr-1 font-normal">
-                      <div className="flex items-center gap-2">
-                        <span className={`text-[15px] font-bold leading-snug break-words ${
-                          isCurrent ? "text-[var(--primary)] font-black" : "text-[var(--ink)]"
-                        }`}>
-                          {item.label}
-                        </span>
-                        {isCurrent && (
-                          <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-[var(--primary)]/20 text-[var(--primary)]">
-                            Текущий
+                    <span className="flex items-center justify-between gap-3 w-full min-w-0">
+                      <span className="flex-1 min-w-0 pr-1 font-normal block">
+                        <span className="flex items-center gap-2 flex-wrap">
+                          <span className={`text-[15px] font-bold leading-snug break-words ${
+                            isCurrent ? "text-[var(--primary-text)] font-black" : "text-[var(--ink)]"
+                          }`}>
+                            {item.label}
                           </span>
+                          {isCurrent && (
+                            <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-[var(--teal-soft)] text-[var(--primary-text)]">
+                              Текущий
+                            </span>
+                          )}
+                        </span>
+                        <span className="block text-[12px] text-[var(--muted)] mt-0.5 leading-snug break-words whitespace-normal">
+                          {item.desc}
+                        </span>
+                      </span>
+                      <span className="shrink-0 flex items-center justify-center w-6 h-6">
+                        {isCurrent ? (
+                          <CheckCircle2 className="w-5 h-5 text-[var(--primary-text)] shrink-0" />
+                        ) : (
+                          <span className="w-4 h-4 rounded-full border-2 border-[var(--line)] block" />
                         )}
-                      </div>
-                      <div className="text-[12px] text-[var(--muted)] mt-0.5 leading-snug break-words whitespace-normal">
-                        {item.desc}
-                      </div>
-                    </div>
-                    <div className="shrink-0 flex items-center justify-center w-6 h-6">
-                      {isCurrent ? (
-                        <CheckCircle2 className="w-5 h-5 text-[var(--primary)] shrink-0" />
-                      ) : (
-                        <div className="w-4 h-4 rounded-full border-2 border-[var(--line)]" />
-                      )}
-                    </div>
+                      </span>
+                    </span>
                   </DenteButton>
                 );
               })}

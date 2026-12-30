@@ -50,32 +50,35 @@ export const QuickServiceCatalogSearchBar: React.FC<
 								type="button"
 								variant="ghost"
 								size="md"
+								multiline
 								onClick={() => onAddCatalogService(item)}
-								className="w-full min-h-[44px] h-auto justify-between p-2.5 text-left rounded-none hover:bg-[var(--paper-soft)] group"
+								className="w-full min-h-[44px] justify-between p-2.5 text-left rounded-none hover:bg-[var(--paper-soft)] group"
 							>
-								<div className="flex-1 min-w-0 pr-2">
-									<div className="flex items-center gap-1.5">
-										<span className="text-xs font-medium text-[var(--ink)] group-hover:text-[var(--primary)] truncate">
-											{item.title}
+								<span className="flex items-center justify-between gap-2 w-full min-w-0">
+									<span className="flex-1 min-w-0 pr-2 block">
+										<span className="flex items-center gap-1.5 flex-wrap">
+											<span className="text-xs font-medium text-[var(--ink)] group-hover:text-[var(--primary-text)] break-words">
+												{item.title}
+											</span>
+											<span className="font-mono text-[10px] text-[var(--ink-muted)] shrink-0">
+												[{item.code}]
+											</span>
 										</span>
-										<span className="font-mono text-[10px] text-[var(--ink-muted)] shrink-0">
-											[{item.code}]
+										{selectedTooth && (
+											<span className="block text-[10px] text-[var(--primary-text)] mt-0.5">
+												будет привязано к зубу {selectedTooth}
+											</span>
+										)}
+									</span>
+									<span className="flex items-center gap-2 shrink-0">
+										<span className="text-xs font-bold font-mono text-[var(--ink)]">
+											{money(item.priceRub)}
 										</span>
-									</div>
-									{selectedTooth && (
-										<div className="text-[10px] text-[var(--primary)] mt-0.5">
-											будет привязано к зубу {selectedTooth}
-										</div>
-									)}
-								</div>
-								<div className="flex items-center gap-2 shrink-0">
-									<span className="text-xs font-bold font-mono text-[var(--ink)]">
-										{money(item.priceRub)}
+										<span className="text-xs text-[var(--primary-text)] font-semibold flex items-center gap-0.5">
+											<Plus className="w-3.5 h-3.5" /> Добавить
+										</span>
 									</span>
-									<span className="text-xs text-[var(--primary)] font-semibold flex items-center gap-0.5">
-										<Plus className="w-3.5 h-3.5" /> Добавить
-									</span>
-								</div>
+								</span>
 							</DenteButton>
 						))
 					)}

@@ -34,11 +34,12 @@ export const ToothRadialPrimaryGrid: React.FC<ToothRadialPrimaryGridProps> = ({
 						key={item.id}
 						type="button"
 						variant="ghost"
+						multiline
 						onClick={() => item.state && onSelectWithHaptic(item.state, activeSurfaces)}
 						className={`${
 							isMobile
-								? "radial-item-btn min-h-[50px] min-w-[48px] px-3 py-2.5 h-auto"
-								: "min-h-[38px] px-2.5 py-1.5 h-auto"
+								? "radial-item-btn min-h-[50px] min-w-[48px] px-3 py-2.5"
+								: "min-h-[38px] px-2.5 py-1.5"
 						} rounded-xl font-bold flex items-center justify-between gap-1.5 border ${
 							isCurrent
 								? "bg-[var(--paper-soft)] border-teal-500 ring-2 ring-teal-500/30 text-[var(--ink)] font-black shadow-xs"
@@ -47,19 +48,21 @@ export const ToothRadialPrimaryGrid: React.FC<ToothRadialPrimaryGridProps> = ({
 						title={isBatch ? `${item.label} (применить к ${selectedTeethCount} зубам)` : item.label}
 						data-testid={`radial-btn-${item.id}`}
 					>
-						<div className="flex items-center gap-2 min-w-0 flex-1">
-							<span className="shrink-0 flex items-center justify-center">{item.icon}</span>
-							<span className="text-xs font-extrabold leading-tight text-left break-words line-clamp-2">
-								{item.shortLabel}
-								{isBatch && (
-									<span className="ml-1 text-[10px] text-[var(--teal)] font-mono font-bold">
-										(×{selectedTeethCount})
-									</span>
-								)}
+						<span className="flex items-center justify-between gap-1.5 w-full min-w-0">
+							<span className="flex items-center gap-2 min-w-0 flex-1">
+								<span className="shrink-0 flex items-center justify-center">{item.icon}</span>
+								<span className="text-xs font-extrabold leading-tight text-left break-words line-clamp-2">
+									{item.shortLabel}
+									{isBatch && (
+										<span className="ml-1 text-[10px] text-[var(--teal-text)] font-mono font-bold">
+											(×{selectedTeethCount})
+										</span>
+									)}
+								</span>
 							</span>
-						</div>
-						<span className="text-[10px] px-1.5 py-0.5 rounded bg-[var(--paper-soft)] text-[var(--muted)] font-mono font-bold shrink-0 border border-[var(--line-subtle)]">
-							{item.hotkey}
+							<span className="text-[10px] px-1.5 py-0.5 rounded bg-[var(--paper-soft)] text-[var(--muted)] font-mono font-bold shrink-0 border border-[var(--line-subtle)]">
+								{item.hotkey}
+							</span>
 						</span>
 					</DenteButton>
 				);

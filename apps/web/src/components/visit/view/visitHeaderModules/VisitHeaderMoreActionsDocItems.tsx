@@ -21,14 +21,15 @@ export function VisitHeaderMoreActionsDocItems({
 					type="button"
 					variant="ghost"
 					size="sm"
+					multiline
 					onClick={() => {
 						onCloseMenu();
 						setIsVisitSummaryModalOpen(true);
 					}}
 					data-testid="visit-more-action-visit-summary"
-					className="group w-full h-auto justify-start text-left px-3 py-2 text-xs font-medium"
+					className="group w-full justify-start text-left px-3 py-2 text-xs font-medium"
 					role="menuitem"
-					leftIcon={<ClipboardCheck className="w-4 h-4 text-[var(--primary)] shrink-0" aria-hidden="true" />}
+					leftIcon={<ClipboardCheck className="w-4 h-4 text-[var(--primary-text)] shrink-0" aria-hidden="true" />}
 				>
 					<span className="flex flex-col">
 						<span className="font-semibold">Сводка приёма и памятка</span>
@@ -40,13 +41,14 @@ export function VisitHeaderMoreActionsDocItems({
 				type="button"
 				variant="ghost"
 				size="sm"
+				multiline
 				onClick={() => {
 					onCloseMenu();
 					handlePrintForm043uFast();
 				}}
 				data-testid="visit-more-action-print-medical-card"
 				data-legacy-testid="visit-more-action-print-043u"
-				className="group w-full h-auto justify-start text-left px-3 py-2 text-xs font-medium"
+				className="group w-full justify-start text-left px-3 py-2 text-xs font-medium"
 				role="menuitem"
 				leftIcon={<Printer className="w-4 h-4 text-[var(--ink-muted)] group-hover:text-[var(--ink)] shrink-0" aria-hidden="true" />}
 			>

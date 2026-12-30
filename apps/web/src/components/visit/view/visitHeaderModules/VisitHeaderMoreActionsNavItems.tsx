@@ -32,6 +32,7 @@ export function VisitHeaderMoreActionsNavItems({
 				type="button"
 				variant="ghost"
 				size="sm"
+				multiline
 				onClick={() => {
 					onCloseMenu();
 					setIsQueueCockpitForced(true);
@@ -40,7 +41,7 @@ export function VisitHeaderMoreActionsNavItems({
 				}}
 				data-testid="visit-more-action-change-patient"
 				id="btn-visit-change-patient"
-				className="group w-full h-auto justify-start text-left px-3 py-2 text-xs font-medium"
+				className="group w-full justify-start text-left px-3 py-2 text-xs font-medium"
 				role="menuitem"
 				leftIcon={<UserCheck className="w-4 h-4 text-[var(--ink-muted)] group-hover:text-[var(--ink)] shrink-0" aria-hidden="true" />}
 			>
@@ -53,12 +54,13 @@ export function VisitHeaderMoreActionsNavItems({
 				type="button"
 				variant="destructive-ghost"
 				size="sm"
+				multiline
 				onClick={() => {
 					onCloseMenu();
 					useModalOrchestratorStore.getState().open({ kind: "emergency_rescue" });
 				}}
 				data-testid="visit-more-action-emergency"
-				className="w-full h-auto justify-start text-left px-3 py-2 text-xs font-medium"
+				className="w-full justify-start text-left px-3 py-2 text-xs font-medium"
 				role="menuitem"
 				leftIcon={<AlertTriangle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" aria-hidden="true" />}
 			>
@@ -71,12 +73,13 @@ export function VisitHeaderMoreActionsNavItems({
 				type="button"
 				variant="ghost"
 				size="sm"
+				multiline
 				onClick={() => {
 					onCloseMenu();
 					handleOpenLabOrder();
 				}}
 				data-testid="visit-more-action-lab-order"
-				className="group w-full h-auto justify-start text-left px-3 py-2 text-xs font-medium"
+				className="group w-full justify-start text-left px-3 py-2 text-xs font-medium"
 				role="menuitem"
 				leftIcon={<FlaskConical className="w-4 h-4 text-[var(--ink-muted)] group-hover:text-[var(--ink)] shrink-0" aria-hidden="true" />}
 			>
@@ -89,6 +92,7 @@ export function VisitHeaderMoreActionsNavItems({
 				type="button"
 				variant="ghost"
 				size="sm"
+				multiline
 				onClick={() => {
 					onCloseMenu();
 					if (onOpenVisiographComparison) onOpenVisiographComparison();
@@ -96,7 +100,7 @@ export function VisitHeaderMoreActionsNavItems({
 					else if (typeof window !== "undefined") useModalOrchestratorStore.getState().open({ kind: "visiograph_comparison" });
 				}}
 				data-testid="visit-more-action-compare-visiograph"
-				className="group w-full h-auto justify-start text-left px-3 py-2 text-xs font-medium"
+				className="group w-full justify-start text-left px-3 py-2 text-xs font-medium"
 				role="menuitem"
 				leftIcon={<Columns2 className="w-4 h-4 text-[var(--ink-muted)] group-hover:text-[var(--ink)] shrink-0" aria-hidden="true" />}
 			>

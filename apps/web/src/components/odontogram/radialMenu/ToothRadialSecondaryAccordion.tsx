@@ -57,9 +57,10 @@ export const ToothRadialSecondaryAccordion: React.FC<ToothRadialSecondaryAccordi
 								key={item.id}
 								type="button"
 								variant="ghost"
+								multiline
 								onClick={() => item.state && onSelectWithHaptic(item.state, activeSurfaces)}
 								className={`${
-									isMobile ? "min-h-[44px] text-xs px-2.5 py-1.5 h-auto" : "min-h-[32px] text-xs px-2 py-1 h-auto"
+									isMobile ? "min-h-[44px] text-xs px-2.5 py-1.5" : "min-h-[32px] text-xs px-2 py-1"
 								} rounded-lg font-bold flex items-center justify-between gap-1.5 border ${
 									isCurrent
 										? "bg-[var(--paper)] border-teal-500 font-black ring-1 ring-teal-500/30 text-[var(--ink)]"
@@ -68,19 +69,21 @@ export const ToothRadialSecondaryAccordion: React.FC<ToothRadialSecondaryAccordi
 								title={isBatch ? `${item.label} (применить к ${selectedTeethCount} зубам)` : item.label}
 								data-testid={`radial-btn-${item.id}`}
 							>
-								<div className="flex items-center gap-1.5 min-w-0">
-									<span className="shrink-0">{item.icon}</span>
-									<span className="text-[11px] truncate font-bold">
-										{item.shortLabel}
-										{isBatch && (
-											<span className="ml-1 text-[9px] text-[var(--teal)] font-mono font-bold">
-												(×{selectedTeethCount})
-											</span>
-										)}
+								<span className="flex items-center justify-between gap-1.5 w-full min-w-0">
+									<span className="flex items-center gap-1.5 min-w-0">
+										<span className="shrink-0">{item.icon}</span>
+										<span className="text-[11px] leading-tight break-words font-bold">
+											{item.shortLabel}
+											{isBatch && (
+												<span className="ml-1 text-[9px] text-[var(--teal-text)] font-mono font-bold">
+													(×{selectedTeethCount})
+												</span>
+											)}
+										</span>
 									</span>
-								</div>
-								<span className="text-[9px] px-1 py-0.2 rounded bg-[var(--paper-soft)] text-[var(--muted)] font-mono font-bold">
-									{item.hotkey}
+									<span className="text-[9px] px-1 py-0.2 rounded bg-[var(--paper-soft)] text-[var(--muted)] font-mono font-bold shrink-0">
+										{item.hotkey}
+									</span>
 								</span>
 							</DenteButton>
 						);

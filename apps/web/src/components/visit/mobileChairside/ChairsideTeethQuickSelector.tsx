@@ -180,26 +180,29 @@ export const ChairsideTeethQuickSelector: React.FC<ChairsideTeethQuickSelectorPr
                   type="button"
                   variant="secondary"
                   size="sm"
+                  multiline
                   onClick={() => {
                     triggerHaptic("selection");
                     setSelectedToothModal(tooth);
                   }}
                   aria-label={`Зуб ${tooth}: ${status === "Healthy" ? "Норма" : status}`}
                   title={`Зуб ${tooth}: ${status === "Healthy" ? "Норма" : status}`}
-                  className={`mobile-tooth-tile h-auto flex-col ${
+                  className={`mobile-tooth-tile flex-col ${
                     selectedToothModal === tooth ? "is-selected" : ""
                   }`}
                   data-testid={`${testId}-tooth-tile-${tooth}`}
                 >
-                  <span className="mobile-tooth-number">{tooth}</span>
-                  <span
-                    className={`mobile-tooth-status-tag ${
-                      isHealthy
-                        ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
-                        : "bg-amber-500/15 text-amber-700 dark:text-amber-300"
-                    }`}
-                  >
-                    {status === "Healthy" ? "✓" : status}
+                  <span className="flex flex-col items-center justify-center w-full text-center">
+                    <span className="mobile-tooth-number">{tooth}</span>
+                    <span
+                      className={`mobile-tooth-status-tag ${
+                        isHealthy
+                          ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                          : "bg-amber-500/15 text-amber-700 dark:text-amber-300"
+                      }`}
+                    >
+                      {status === "Healthy" ? "✓" : status}
+                    </span>
                   </span>
                 </DenteButton>
               );

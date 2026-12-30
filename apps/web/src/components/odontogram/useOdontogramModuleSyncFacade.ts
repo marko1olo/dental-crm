@@ -98,5 +98,6 @@ export function useOdontogramModuleSyncFacade({
 		isPediatricMode,
 		liveGrossTotalRub,
 		quickActions,
+		clinicServiceCatalog,
 	};
 }

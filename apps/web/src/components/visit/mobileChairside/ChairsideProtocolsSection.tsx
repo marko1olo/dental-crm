@@ -314,11 +314,12 @@ export const ChairsideProtocolsSection: React.FC<ChairsideProtocolsSectionProps>
                   key={srv.code804n}
                   type="button"
                   variant="secondary"
+                  multiline
                   onClick={() => onAddBillingItem(srv)}
-                  className="mobile-quick-service-btn h-auto"
+                  className="mobile-quick-service-btn"
                 >
-                  <span className="mobile-quick-service-title">{srv.shortTitle || srv.title}</span>
-                  <span className="mobile-quick-service-price">
+                  <span className="mobile-quick-service-title block w-full">{srv.shortTitle || srv.title}</span>
+                  <span className="mobile-quick-service-price block w-full">
                     + {srv.priceRub.toLocaleString("ru-RU")} ₽
                   </span>
                 </DenteButton>

@@ -29,8 +29,9 @@ export const VisitSurgeryNormsGrid: React.FC<VisitSurgeryNormsGridProps> = ({
 							key={norm.id}
 							type="button"
 							variant="secondary"
+							multiline
 							onClick={() => onSelectNorm(norm)}
-							className={`visit-surgery-touch-card h-auto flex-col items-stretch justify-between text-left bg-[var(--paper-soft)] hover:border-[var(--primary)] ${isSel ? "active !bg-[var(--paper)] !border-[var(--primary)] shadow-xs" : ""}`}
+							className={`visit-surgery-touch-card flex-col items-stretch justify-between text-left bg-[var(--paper-soft)] hover:border-[var(--primary)] ${isSel ? "active !bg-[var(--paper)] !border-[var(--primary)] shadow-xs" : ""}`}
 							data-testid={`btn-surgery-norm-${norm.id}`}
 						>
 							<div className="flex items-start justify-between gap-1 mb-1 w-full">

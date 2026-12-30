@@ -26,9 +26,10 @@ export const ClinicalSpecialtyCardItem: React.FC<ClinicalSpecialtyCardItemProps>
 			type="button"
 			variant="secondary"
 			size="sm"
+			multiline
 			onClick={() => onSelectPreset(preset)}
 			data-testid={`btn-nosology-preset-${item.presetId}`}
-			className={`clinical-protocol-card h-auto min-h-[38px] px-2.5 py-1.5 flex-col items-stretch justify-between gap-0.5 text-left ${
+			className={`clinical-protocol-card min-h-[38px] px-2.5 py-1.5 flex-col items-stretch justify-between gap-0.5 text-left ${
 				isApplied
 					? "border-[var(--teal)] bg-[var(--teal-soft,rgba(13,148,136,0.14))] text-[var(--primary-text,var(--teal,#0f766e))]"
 					: "hover:border-[var(--teal)]"

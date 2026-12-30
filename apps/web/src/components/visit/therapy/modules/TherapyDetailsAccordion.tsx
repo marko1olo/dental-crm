@@ -39,8 +39,9 @@ export const TherapyDetailsAccordion: React.FC<TherapyDetailsAccordionProps> = (
 								type="button"
 								variant="secondary"
 								size="sm"
+								multiline
 								onClick={() => onSelectComposite(matId)}
-								className={`h-auto max-md:min-h-[44px] px-2.5 py-1.5 text-left justify-start whitespace-normal break-words leading-snug ${
+								className={`max-md:min-h-[44px] px-2.5 py-1.5 text-left justify-start whitespace-normal break-words leading-snug ${
 									isSelected
 										? "border-[var(--primary)] bg-[var(--paper-soft)] font-bold ring-1 ring-[var(--primary)]"
 										: ""
@@ -67,8 +68,9 @@ export const TherapyDetailsAccordion: React.FC<TherapyDetailsAccordionProps> = (
 								type="button"
 								variant="secondary"
 								size="sm"
+								multiline
 								onClick={() => onSelectAdhesive(adhId)}
-								className={`h-auto max-md:min-h-[44px] px-2.5 py-1.5 text-left justify-start whitespace-normal break-words leading-snug ${
+								className={`max-md:min-h-[44px] px-2.5 py-1.5 text-left justify-start whitespace-normal break-words leading-snug ${
 									isSelected
 										? "border-[var(--primary)] bg-[var(--paper-soft)] font-bold ring-1 ring-[var(--primary)]"
 										: ""

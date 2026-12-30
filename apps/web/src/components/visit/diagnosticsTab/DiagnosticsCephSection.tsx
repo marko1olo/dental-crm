@@ -25,29 +25,30 @@ export function DiagnosticsCephSection({
 				type="button"
 				variant="ghost"
 				size="md"
+				multiline
 				onClick={() => setIsOpen((prev) => !prev)}
 				data-testid="toggle-advanced-diagnostics-btn"
-				className="w-full h-auto p-3 justify-between gap-3 text-left rounded-none hover:bg-[var(--paper)]/50"
+				className="w-full p-3 justify-between gap-3 text-left rounded-none hover:bg-[var(--paper)]/50"
 				aria-expanded={isOpen}
 			>
-				<div className="flex items-center gap-2.5">
-					<div className="w-6 h-6 rounded-md bg-[var(--paper)] border border-[var(--line-subtle)] text-[var(--ink-muted)] flex items-center justify-center shrink-0">
-						{isOpen ? <ChevronDown className="w-3.5 h-3.5 shrink-0" /> : <ChevronRight className="w-3.5 h-3.5 shrink-0" />}
-					</div>
-					<div className="flex items-center gap-2 flex-wrap">
-						<span className="text-xs font-bold text-[var(--ink)]">
-							Расширенная и ортодонтическая диагностика (ТРГ / Цефалометрия)
+				<span className="flex items-center justify-between gap-3 w-full min-w-0">
+					<span className="flex items-center gap-2.5 min-w-0">
+						<span className="w-6 h-6 rounded-md bg-[var(--paper)] border border-[var(--line-subtle)] text-[var(--ink-muted)] flex items-center justify-center shrink-0">
+							{isOpen ? <ChevronDown className="w-3.5 h-3.5 shrink-0" /> : <ChevronRight className="w-3.5 h-3.5 shrink-0" />}
 						</span>
-						<span className="text-[10px] font-semibold text-[var(--ink-muted)] bg-[var(--paper)] px-2 py-0.5 rounded-md border border-[var(--line-subtle)]">
-							Для ортодонтии и челюстно-лицевой хирургии
+						<span className="flex items-center gap-2 flex-wrap min-w-0">
+							<span className="text-xs font-bold text-[var(--ink)]">
+								Расширенная и ортодонтическая диагностика (ТРГ / Цефалометрия)
+							</span>
+							<span className="text-[10px] font-semibold text-[var(--ink-muted)] bg-[var(--paper)] px-2 py-0.5 rounded-md border border-[var(--line-subtle)]">
+								Для ортодонтии и челюстно-лицевой хирургии
+							</span>
 						</span>
-					</div>
-				</div>
-				<div className="flex items-center gap-2">
+					</span>
 					<span className="text-[11px] text-[var(--ink-muted)] shrink-0 hidden sm:inline">
 						{isOpen ? "Свернуть секцию" : "Развернуть протокол ТРГ"}
 					</span>
-				</div>
+				</span>
 			</DenteButton>
 
 			<div

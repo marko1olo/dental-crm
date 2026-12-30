@@ -169,10 +169,24 @@ describe("Canonical DENTE Pricelist & 804n Harmonizer Catalog", () => {
 				/Улаление/i,
 			];
 			for (const proc of CLINICAL_SURGERY_PROCEDURES) {
+				assert.match(proc.code, /^[AB]\d{2}\.\d{2,3}\.\d{3}/, `Surgery procedure ${proc.id} code must be normalized Latin without spaces: ${proc.code}`);
+				assert.equal(/[А-Яа-яЁё]/.test(proc.code), false, `Surgery procedure ${proc.id} code must not contain Cyrillic letters: ${proc.code}`);
+				assert.equal(/\.$/.test(proc.code), false, `Surgery procedure ${proc.id} code must not have trailing dot: ${proc.code}`);
+				assert.equal(/\s/.test(proc.code), false, `Surgery procedure ${proc.id} code must not contain whitespace: ${proc.code}`);
+				assert.equal(/\.000$/.test(proc.code), false, `Surgery procedure ${proc.id} code must not have .000 padding: ${proc.code}`);
+				assert.equal(/^[а-яё]/.test(proc.name), false, `Surgery procedure ${proc.id} name must start with uppercase: ${proc.name}`);
+				assert.equal(/\(\s+|\s+\)/.test(proc.name), false, `Surgery procedure ${proc.id} name must not have spaces inside parens: ${proc.name}`);
 				for (const re of forbiddenPatterns) {
 					assert.equal(re.test(proc.name), false, `Procedure ${proc.id} name contains forbidden token ${re}: ${proc.name}`);
 				}
 			}
+			assert.equal(findClinicalProcedureByCode(480)?.code, "A11.07.011");
+			assert.equal(findClinicalProcedureByCode(480)?.code804n, "A11.07.011");
+			assert.equal(findClinicalProcedureByCode(570)?.code, "A16.07.042");
+			assert.equal(findClinicalProcedureByCode(571)?.code, "A16.07.043");
+			assert.equal(findClinicalProcedureByCode(572)?.code, "A16.07.044");
+			assert.equal(findClinicalProcedureByCode(535)?.name.startsWith("Приём"), true);
+			assert.equal(findClinicalProcedureByCode(536)?.name.includes("первичный. Диагностика"), true);
 		});
 
 		test("aligns therapy procedures with statutory Order 804n (A16.30.032 vs salivary fistula A16.07.088), Latin code prefixes, and fixed OCR typos", () => {

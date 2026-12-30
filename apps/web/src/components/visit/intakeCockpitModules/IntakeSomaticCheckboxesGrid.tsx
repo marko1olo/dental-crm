@@ -233,8 +233,9 @@ export function IntakeSomaticCheckboxesGrid({
 							key={chip.id}
 							type="button"
 							variant="secondary"
+							multiline
 							onClick={() => onToggleQuickChip(chip.id)}
-							className={`max-md:min-h-[44px] h-auto py-2 px-3 text-xs justify-between text-left ${
+							className={`max-md:min-h-[44px] py-2 px-3 text-xs justify-between text-left ${
 								isSelected
 									? chip.riskLevel === "critical"
 										? "bg-rose-600 hover:bg-rose-700 text-white border-rose-700"
@@ -244,12 +245,14 @@ export function IntakeSomaticCheckboxesGrid({
 							data-testid={`intake-somatic-toggle-${chip.id}`}
 							title={chip.label}
 						>
-							<span className="leading-tight">{chip.label}</span>
-							{isSelected ? (
-								<AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-							) : (
-								<span className="w-3.5 h-3.5 rounded border border-[var(--line)] shrink-0" />
-							)}
+							<span className="flex items-center justify-between gap-2 w-full min-w-0">
+								<span className="leading-tight break-words">{chip.label}</span>
+								{isSelected ? (
+									<AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+								) : (
+									<span className="w-3.5 h-3.5 rounded border border-[var(--line)] shrink-0" />
+								)}
+							</span>
 						</DenteButton>
 					);
 				})}
