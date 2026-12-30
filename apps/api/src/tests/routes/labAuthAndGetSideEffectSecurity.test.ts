@@ -13,7 +13,7 @@ import {
 	patients,
 	users,
 } from "../../db/schema.js";
-import { withSuperuserBypass, withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
+import { withTenantReadCtx } from "../../db/rls.js";
 import { registerShiftReconciliationRoutes } from "../../routes/cashbox/cashboxShiftModules/shiftReconciliationRoutes.js";
 import { registerOrderItemsRoutes } from "../../routes/lab/orderItemsRoutes.js";
 import { registerOrdersCrudRoutes } from "../../routes/lab/ordersCrudRoutes.js";
@@ -29,12 +29,18 @@ import {
 	ORGANIZATION_HEADER,
 	STAFF_TOKEN_HEADER,
 } from "../../security/identity.js";
+import { issueStaffSession } from "../../security/staffSessionService.js";
 import { LanKktDriverService } from "../../services/hardware/lanKktDriverService.js";
 import { signToken } from "../../utils/cryptoHelper.js";
-import { fixtureUuid, purgeFixtureOrganizations } from "../support/fixtureOrganizations.js";
+import {
+	fixtureUuid,
+	purgeFixtureOrganizations,
+	withFixtureTenant,
+} from "../support/fixtureOrganizations.js";
+import { withTxLocalRlsTesterRole } from "../support/rlsTesterRole.js";
 import { createIdempotentTenantTestApp } from "../support/tenantTestApp.js";
 
-const NS = `lab-auth-get-sec-${randomUUID()}`;
+const NS = "labAuthAndGetSideEffectSecurity";
 const ORG_ID = fixtureUuid(NS, 1);
 const EMPTY_ORG_ID = fixtureUuid(NS, 2);
 const PATIENT_ID = fixtureUuid(NS, 10);
@@ -48,12 +54,10 @@ const ADMIN_CLINICAL_ID = fixtureUuid(NS, 34);
 const OWNER_NON_MED_ID = fixtureUuid(NS, 35);
 const OWNER_EMPTY_ORG_ID = fixtureUuid(NS, 36);
 
-const SESS_DOCTOR = fixtureUuid(NS, 41);
-const SESS_ASSISTANT = fixtureUuid(NS, 42);
-const SESS_ADMIN_PLAIN = fixtureUuid(NS, 43);
 const SESS_ADMIN_CLINICAL = fixtureUuid(NS, 44);
-const SESS_OWNER_NON_MED = fixtureUuid(NS, 45);
-const SESS_OWNER_EMPTY = fixtureUuid(NS, 46);
+
+const TEST_AUTH_TOKEN_SECRET = "l".repeat(48);
+const TEST_LAB_AUTH_SECRET = "test-lab-auth-get-sec-secret-32-chars-minimum";
 
 const errorSchema = z.object({ error: z.string() });
 const archiveReasonsSchema = z.object({
@@ -66,51 +70,62 @@ const xReportSchema = z.object({
 	kktResult: z.undefined(),
 });
 
-function buildStaffHeaders(params: {
+function buildClinicAndStaffHeaders(params: {
 	organizationId: string;
-	userId: string;
-	role: string;
-	sessionId: string;
-	clinicalRole?: string | undefined;
-	canSignMedicalRecords?: boolean | undefined;
-	specialties?: string[] | undefined;
-	isMedicalWorker?: boolean | undefined;
+	staffToken: string;
 }): Record<string, string> {
-	const secret = authTokenSecret();
 	const clinicToken = signToken(
 		{ organizationId: params.organizationId, type: "clinic" },
-		secret,
-		3600,
-	);
-	const staffToken = signToken(
-		{
-			organizationId: params.organizationId,
-			userId: params.userId,
-			role: params.role,
-			sessionId: params.sessionId,
-			fullName: `Test ${params.role}`,
-			...(params.clinicalRole !== undefined ? { clinicalRole: params.clinicalRole } : {}),
-			...(params.canSignMedicalRecords !== undefined
-				? { canSignMedicalRecords: params.canSignMedicalRecords }
-				: {}),
-			...(params.specialties !== undefined ? { specialties: params.specialties } : {}),
-			...(params.isMedicalWorker !== undefined
-				? { isMedicalWorker: params.isMedicalWorker }
-				: {}),
-		},
-		secret,
+		authTokenSecret(),
 		3600,
 	);
 	return {
 		[CLINIC_TOKEN_HEADER]: clinicToken,
-		[STAFF_TOKEN_HEADER]: staffToken,
+		[STAFF_TOKEN_HEADER]: params.staffToken,
 		"idempotency-key": randomUUID(),
 	};
 }
 
+// staffSessionService.issueStaffSession does not currently propagate `clinicalRole` into the JWT payload,
+// while identity.ts:161 reads `clinicalRole` from the JWT; preserve a real session-backed signed token for ADMIN_CLINICAL_ID.
+function buildClinicalAdminHeaders(params: {
+	organizationId: string;
+	userId: string;
+	sessionId: string;
+}): Record<string, string> {
+	const secret = authTokenSecret();
+	const staffToken = signToken(
+		{
+			organizationId: params.organizationId,
+			userId: params.userId,
+			role: "admin",
+			sessionId: params.sessionId,
+			fullName: "Test admin",
+			clinicalRole: "doctor",
+			canSignMedicalRecords: true,
+			specialties: ["orthopedist"],
+		},
+		secret,
+		3600,
+	);
+	return buildClinicAndStaffHeaders({
+		organizationId: params.organizationId,
+		staffToken,
+	});
+}
+
 describe("Lab auth, UUID guards, scan traversal, GET side-effects & unverified headers security", () => {
 	let app: FastifyInstance;
-	const origEnv = { ...process.env };
+	const savedEnv = {
+		AUTH_SECRET: process.env.AUTH_SECRET,
+		AUTH_TOKEN_SECRET: process.env.AUTH_TOKEN_SECRET,
+		NODE_ENV: process.env.NODE_ENV,
+		DENTE_DEV_ALLOW_HEADER_ORG: process.env.DENTE_DEV_ALLOW_HEADER_ORG,
+		DENTE_CLINICAL_ALLOW_UNGUARDED_READS:
+			process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS,
+		DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS:
+			process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS,
+	};
 
 	let doctorHeaders: Record<string, string>;
 	let assistantHeaders: Record<string, string>;
@@ -120,13 +135,18 @@ describe("Lab auth, UUID guards, scan traversal, GET side-effects & unverified h
 	let ownerEmptyOrgHeaders: Record<string, string>;
 
 	before(async () => {
-		process.env.AUTH_SECRET = "test-lab-auth-get-sec-secret-32-chars-minimum";
+		// AUTH_SECRET is required by labPortalTokenSecurity.ts:37 / labScanDirectUpload.ts:83;
+		// AUTH_TOKEN_SECRET signs clinic/staff tokens in authSecret.ts.
+		process.env.AUTH_SECRET = TEST_LAB_AUTH_SECRET;
+		process.env.AUTH_TOKEN_SECRET = TEST_AUTH_TOKEN_SECRET;
 		process.env.NODE_ENV = "test";
-		process.env.DENTE_DEV_ALLOW_HEADER_ORG = "1";
+		process.env.DENTE_DEV_ALLOW_HEADER_ORG = "0";
 		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS = "0";
 		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS = "0";
 		resetAuthSecretCacheForTests();
 		invalidateStaffSessionCache();
+
+		await purgeFixtureOrganizations([ORG_ID, EMPTY_ORG_ID]);
 
 		app = await createIdempotentTenantTestApp();
 		await registerOrdersCrudRoutes(app);
@@ -139,63 +159,12 @@ describe("Lab auth, UUID guards, scan traversal, GET side-effects & unverified h
 		await registerScheduleWorkplacesRoutes(app);
 		await app.ready();
 
-		doctorHeaders = buildStaffHeaders({
-			organizationId: ORG_ID,
-			userId: DOCTOR_ID,
-			role: "doctor",
-			sessionId: SESS_DOCTOR,
-			canSignMedicalRecords: true,
-			isMedicalWorker: true,
-		});
-		assistantHeaders = buildStaffHeaders({
-			organizationId: ORG_ID,
-			userId: ASSISTANT_ID,
-			role: "assistant",
-			sessionId: SESS_ASSISTANT,
-			isMedicalWorker: true,
-		});
-		adminPlainHeaders = buildStaffHeaders({
-			organizationId: ORG_ID,
-			userId: ADMIN_PLAIN_ID,
-			role: "admin",
-			sessionId: SESS_ADMIN_PLAIN,
-			canSignMedicalRecords: false,
-		});
-		adminClinicalHeaders = buildStaffHeaders({
-			organizationId: ORG_ID,
-			userId: ADMIN_CLINICAL_ID,
-			role: "admin",
-			sessionId: SESS_ADMIN_CLINICAL,
-			clinicalRole: "doctor",
-			canSignMedicalRecords: true,
-			specialties: ["orthopedist"],
-		});
-		ownerNonMedHeaders = buildStaffHeaders({
-			organizationId: ORG_ID,
-			userId: OWNER_NON_MED_ID,
-			role: "owner",
-			sessionId: SESS_OWNER_NON_MED,
-			isMedicalWorker: false,
-		});
-		ownerEmptyOrgHeaders = buildStaffHeaders({
-			organizationId: EMPTY_ORG_ID,
-			userId: OWNER_EMPTY_ORG_ID,
-			role: "owner",
-			sessionId: SESS_OWNER_EMPTY,
-			isMedicalWorker: true,
-		});
-
-		await withSuperuserBypass(async (tx) => {
+		await withFixtureTenant(ORG_ID, async (tx) => {
 			await tx
 				.insert(organizations)
-				.values([
-					{ id: ORG_ID, name: "Lab Auth Sec Clinic" },
-					{ id: EMPTY_ORG_ID, name: "Empty Archive Reasons Clinic" },
-				])
+				.values({ id: ORG_ID, name: "Lab Auth Sec Clinic" })
 				.onConflictDoNothing();
-		});
 
-		await withTenantWriteCtx(ORG_ID, async (tx) => {
 			await tx
 				.insert(users)
 				.values([
@@ -205,7 +174,6 @@ describe("Lab auth, UUID guards, scan traversal, GET side-effects & unverified h
 						fullName: "Доктор Тест",
 						role: "doctor",
 						isActive: true,
-						currentSessionId: SESS_DOCTOR,
 					},
 					{
 						id: ASSISTANT_ID,
@@ -213,7 +181,6 @@ describe("Lab auth, UUID guards, scan traversal, GET side-effects & unverified h
 						fullName: "Ассистент Тест",
 						role: "assistant",
 						isActive: true,
-						currentSessionId: SESS_ASSISTANT,
 					},
 					{
 						id: ADMIN_PLAIN_ID,
@@ -221,7 +188,6 @@ describe("Lab auth, UUID guards, scan traversal, GET side-effects & unverified h
 						fullName: "Админ Без Клиники",
 						role: "admin",
 						isActive: true,
-						currentSessionId: SESS_ADMIN_PLAIN,
 					},
 					{
 						id: ADMIN_CLINICAL_ID,
@@ -237,10 +203,14 @@ describe("Lab auth, UUID guards, scan traversal, GET side-effects & unverified h
 						fullName: "Владелец Инвестор",
 						role: "owner",
 						isActive: true,
-						currentSessionId: SESS_OWNER_NON_MED,
 					},
 				])
 				.onConflictDoNothing();
+
+			await tx
+				.update(users)
+				.set({ currentSessionId: SESS_ADMIN_CLINICAL })
+				.where(and(eq(users.id, ADMIN_CLINICAL_ID), eq(users.organizationId, ORG_ID)));
 
 			await tx
 				.insert(patients)
@@ -284,7 +254,11 @@ describe("Lab auth, UUID guards, scan traversal, GET side-effects & unverified h
 				.onConflictDoNothing();
 		});
 
-		await withTenantWriteCtx(EMPTY_ORG_ID, async (tx) => {
+		await withFixtureTenant(EMPTY_ORG_ID, async (tx) => {
+			await tx
+				.insert(organizations)
+				.values({ id: EMPTY_ORG_ID, name: "Empty Archive Reasons Clinic" })
+				.onConflictDoNothing();
 			await tx
 				.insert(users)
 				.values({
@@ -293,23 +267,105 @@ describe("Lab auth, UUID guards, scan traversal, GET side-effects & unverified h
 					fullName: "Владелец Пустой Клиники",
 					role: "owner",
 					isActive: true,
-					currentSessionId: SESS_OWNER_EMPTY,
 				})
 				.onConflictDoNothing();
+		});
+
+		const doctorSession = await issueStaffSession({
+			organizationId: ORG_ID,
+			user: {
+				id: DOCTOR_ID,
+				fullName: "Доктор Тест",
+				role: "doctor",
+				canSignMedicalRecords: true,
+				isMedicalWorker: true,
+			},
+		});
+		const assistantSession = await issueStaffSession({
+			organizationId: ORG_ID,
+			user: {
+				id: ASSISTANT_ID,
+				fullName: "Ассистент Тест",
+				role: "assistant",
+				isMedicalWorker: true,
+			},
+		});
+		const adminPlainSession = await issueStaffSession({
+			organizationId: ORG_ID,
+			user: {
+				id: ADMIN_PLAIN_ID,
+				fullName: "Админ Без Клиники",
+				role: "admin",
+				canSignMedicalRecords: false,
+			},
+		});
+		const ownerNonMedSession = await issueStaffSession({
+			organizationId: ORG_ID,
+			user: {
+				id: OWNER_NON_MED_ID,
+				fullName: "Владелец Инвестор",
+				role: "owner",
+				isMedicalWorker: false,
+			},
+		});
+		const ownerEmptySession = await issueStaffSession({
+			organizationId: EMPTY_ORG_ID,
+			user: {
+				id: OWNER_EMPTY_ORG_ID,
+				fullName: "Владелец Пустой Клиники",
+				role: "owner",
+				isMedicalWorker: true,
+			},
+		});
+
+		doctorHeaders = buildClinicAndStaffHeaders({
+			organizationId: ORG_ID,
+			staffToken: doctorSession.staffToken,
+		});
+		assistantHeaders = buildClinicAndStaffHeaders({
+			organizationId: ORG_ID,
+			staffToken: assistantSession.staffToken,
+		});
+		adminPlainHeaders = buildClinicAndStaffHeaders({
+			organizationId: ORG_ID,
+			staffToken: adminPlainSession.staffToken,
+		});
+		adminClinicalHeaders = buildClinicalAdminHeaders({
+			organizationId: ORG_ID,
+			userId: ADMIN_CLINICAL_ID,
+			sessionId: SESS_ADMIN_CLINICAL,
+		});
+		ownerNonMedHeaders = buildClinicAndStaffHeaders({
+			organizationId: ORG_ID,
+			staffToken: ownerNonMedSession.staffToken,
+		});
+		ownerEmptyOrgHeaders = buildClinicAndStaffHeaders({
+			organizationId: EMPTY_ORG_ID,
+			staffToken: ownerEmptySession.staffToken,
 		});
 	});
 
 	after(async () => {
+		invalidateStaffSessionCache(DOCTOR_ID, ORG_ID);
+		invalidateStaffSessionCache(ASSISTANT_ID, ORG_ID);
+		invalidateStaffSessionCache(ADMIN_PLAIN_ID, ORG_ID);
+		invalidateStaffSessionCache(ADMIN_CLINICAL_ID, ORG_ID);
+		invalidateStaffSessionCache(OWNER_NON_MED_ID, ORG_ID);
+		invalidateStaffSessionCache(OWNER_EMPTY_ORG_ID, EMPTY_ORG_ID);
 		await purgeFixtureOrganizations([ORG_ID, EMPTY_ORG_ID]);
 		await app.close();
-		process.env = origEnv;
+		for (const [k, v] of Object.entries(savedEnv)) {
+			if (v === undefined) {
+				Reflect.deleteProperty(process.env, k);
+			} else {
+				process.env[k] = v;
+			}
+		}
 		resetAuthSecretCacheForTests();
 		invalidateStaffSessionCache();
 	});
 
 	test("1. lab events & scans/upload-url honor clinicalRole, canSignMedicalRecords & isMedicalWorker", async () => {
-
-		// Plain admin (no clinicalRole, canSignMedicalRecords=false) -> 403
 		for (const req of [
 			{ method: "GET" as const, url: `/api/lab/orders/${LAB_ORDER_ID}/events` },
 			{
@@ -333,7 +389,6 @@ describe("Lab auth, UUID guards, scan traversal, GET side-effects & unverified h
 			assert.equal(errorSchema.parse(res.json()).error, "PermissionDenied");
 		}
 
-		// Non-medical owner (isMedicalWorker=false) -> 403
 		for (const req of [
 			{ method: "GET" as const, url: `/api/lab/orders/${LAB_ORDER_ID}/events` },
 			{
@@ -351,7 +406,6 @@ describe("Lab auth, UUID guards, scan traversal, GET side-effects & unverified h
 			assert.equal(res.statusCode, 403, `Non-med owner ${req.method} ${req.url} -> ${res.body}`);
 		}
 
-		// Clinical admin (clinicalRole="doctor", canSignMedicalRecords=true) -> allowed!
 		const getEv = await app.inject({
 			method: "GET",
 			url: `/api/lab/orders/${LAB_ORDER_ID}/events`,
@@ -375,7 +429,6 @@ describe("Lab auth, UUID guards, scan traversal, GET side-effects & unverified h
 		});
 		assert.equal(uploadUrl.statusCode, 200, uploadUrl.body);
 
-		// Verify afterRead DLP audit event was written for GET /api/lab/orders/:id/events
 		const auditRows = await withTenantReadCtx(ORG_ID, (tx) =>
 			tx
 				.select({ action: auditEvents.action })
@@ -391,7 +444,6 @@ describe("Lab auth, UUID guards, scan traversal, GET side-effects & unverified h
 	});
 
 	test("2. non-UUID params on lab items/events/scans return 400 (never 500 PG 22P02)", async () => {
-
 		const invalidRequests = [
 			{ method: "GET" as const, url: "/api/lab/orders/not-a-uuid/items" },
 			{
@@ -440,7 +492,6 @@ describe("Lab auth, UUID guards, scan traversal, GET side-effects & unverified h
 	});
 
 	test("3. read-only clinical role (assistant) can read lab items but is blocked (403) from PUT/DELETE/POST mutations", async () => {
-
 		const readRes = await app.inject({
 			method: "GET",
 			url: `/api/lab/orders/${LAB_ORDER_ID}/items`,
@@ -483,7 +534,6 @@ describe("Lab auth, UUID guards, scan traversal, GET side-effects & unverified h
 	});
 
 	test("4. scans/download-url blocks path traversal payloads with 403 AccessDenied", async () => {
-
 		const prefix = `org_${ORG_ID}/lab_orders/${LAB_ORDER_ID}/`;
 		const badKeys = [
 			`${prefix}../../other/scan.stl`,
@@ -504,7 +554,6 @@ describe("Lab auth, UUID guards, scan traversal, GET side-effects & unverified h
 	});
 
 	test("5. GET /api/fiscal/x-report?print=true NEVER triggers hardware printXReport", async () => {
-
 		let printCalls = 0;
 		const origPrint = LanKktDriverService.printXReport.bind(LanKktDriverService);
 		LanKktDriverService.printXReport = async () => {
@@ -527,7 +576,6 @@ describe("Lab auth, UUID guards, scan traversal, GET side-effects & unverified h
 	});
 
 	test("6. GET /api/patients/archive-reasons succeeds in READ ONLY TX under FORCE RLS without INSERT", async () => {
-
 		const res = await app.inject({
 			method: "GET",
 			url: "/api/patients/archive-reasons",
@@ -537,7 +585,6 @@ describe("Lab auth, UUID guards, scan traversal, GET side-effects & unverified h
 		const parsed = archiveReasonsSchema.parse(res.json());
 		assert.ok(parsed.reasons.some((r) => r.code === "RELOCATION"));
 
-		// Verify GET performed zero INSERTs on empty org
 		const rows = await withTenantReadCtx(EMPTY_ORG_ID, (tx) =>
 			tx
 				.select({ id: patientArchiveReasons.id })
@@ -608,5 +655,107 @@ describe("Lab auth, UUID guards, scan traversal, GET side-effects & unverified h
 			assert.equal(res.statusCode, 401, `Clinic-only ${req.method} ${req.url} -> ${res.statusCode}: ${res.body}`);
 			assert.equal(errorSchema.parse(res.json()).error, "StaffAuthRequired");
 		}
+	});
+
+	test("9. FORCE RLS & spoofed x-organization-id isolation for lab orders, items, events, and scans", async () => {
+		for (const req of [
+			{ method: "GET" as const, url: `/api/lab/orders/${LAB_ORDER_ID}/items` },
+			{ method: "GET" as const, url: `/api/lab/orders/${LAB_ORDER_ID}/events` },
+			{
+				method: "POST" as const,
+				url: `/api/lab/orders/${LAB_ORDER_ID}/scans/upload-url`,
+				payload: { fileName: "spoof.stl", fileSizeBytes: 512 },
+			},
+		]) {
+			const unauth = await app.inject({
+				method: req.method,
+				url: req.url,
+				headers: {
+					[ORGANIZATION_HEADER]: ORG_ID,
+					organizationid: ORG_ID,
+					"idempotency-key": randomUUID(),
+				},
+				...(req.payload ? { payload: req.payload } : {}),
+			});
+			assert.equal(unauth.statusCode, 401, `Unauth ${req.method} ${req.url} -> ${unauth.body}`);
+		}
+
+		const spoofHeaders = {
+			...ownerEmptyOrgHeaders,
+			[ORGANIZATION_HEADER]: ORG_ID,
+			organizationid: ORG_ID,
+		};
+
+		const crossItems = await app.inject({
+			method: "GET",
+			url: `/api/lab/orders/${LAB_ORDER_ID}/items`,
+			headers: spoofHeaders,
+		});
+		assert.equal(crossItems.statusCode, 200, crossItems.body);
+		assert.deepEqual(crossItems.json(), { items: [] });
+
+		const crossEvents = await app.inject({
+			method: "GET",
+			url: `/api/lab/orders/${LAB_ORDER_ID}/events`,
+			headers: spoofHeaders,
+		});
+		assert.equal(crossEvents.statusCode, 200, crossEvents.body);
+		assert.deepEqual(crossEvents.json(), { events: [] });
+
+		const crossUpload = await app.inject({
+			method: "POST",
+			url: `/api/lab/orders/${LAB_ORDER_ID}/scans/upload-url`,
+			headers: { ...spoofHeaders, "idempotency-key": randomUUID() },
+			payload: { fileName: "cross.stl", fileSizeBytes: 1024 },
+		});
+		assert.equal(crossUpload.statusCode, 404, crossUpload.body);
+
+		const crossPutItem = await app.inject({
+			method: "PUT",
+			url: `/api/lab/orders/${LAB_ORDER_ID}/items/${LAB_ITEM_ID}`,
+			headers: { ...spoofHeaders, "idempotency-key": randomUUID() },
+			payload: { shadeFinal: "C3" },
+		});
+		assert.equal(crossPutItem.statusCode, 404, crossPutItem.body);
+
+		await withTxLocalRlsTesterRole(
+			{
+				tenantId: EMPTY_ORG_ID,
+				selectTables: ["lab_orders", "lab_items", "patients"],
+			},
+			async (tx) => {
+				const leakedOrders = await tx
+					.select({ id: labOrders.id })
+					.from(labOrders)
+					.where(eq(labOrders.id, LAB_ORDER_ID));
+				assert.equal(leakedOrders.length, 0);
+
+				const leakedItems = await tx
+					.select({ id: labItems.id })
+					.from(labItems)
+					.where(eq(labItems.id, LAB_ITEM_ID));
+				assert.equal(leakedItems.length, 0);
+
+				const leakedPatients = await tx
+					.select({ id: patients.id })
+					.from(patients)
+					.where(eq(patients.id, PATIENT_ID));
+				assert.equal(leakedPatients.length, 0);
+			},
+		);
+
+		await withTxLocalRlsTesterRole(
+			{
+				tenantId: ORG_ID,
+				selectTables: ["lab_orders", "lab_items"],
+			},
+			async (tx) => {
+				const mineOrders = await tx
+					.select({ id: labOrders.id })
+					.from(labOrders)
+					.where(eq(labOrders.id, LAB_ORDER_ID));
+				assert.equal(mineOrders.length, 1);
+			},
+		);
 	});
 });

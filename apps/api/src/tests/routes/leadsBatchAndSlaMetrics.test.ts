@@ -6,11 +6,12 @@
  * 2. PATCH /api/leads/:id/stage: Single lead stage update with stageEnteredAt and audit trail
  * 3. GET /api/leads/pipeline-metrics: Real conversion rates, average stage durations, SLA breach counter, urgent counter
  * 4. GET /api/leads/:id/stage-history: Full audit history retrieval per lead
- * 5. Telephony recording and transcription binding to crmLeads on incoming call and call ended
- * 6. Tenant isolation for batch operations and pipeline metrics
+ * 5. Telephony recording and transcription binding to crmLeads with real webhook secret enforcement
+ * 6. Tenant isolation & FORCE RLS with spoofed x-organization-id headers
  */
 
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import { after, before, describe, it } from "node:test";
 import { eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
@@ -23,7 +24,7 @@ import {
 } from "../../db/schema.js";
 import { registerLeadsRoutes } from "../../routes/leads.js";
 import { telephonyRoutes } from "../../routes/telephony/index.js";
-import { authTokenSecret } from "../../security/authSecret.js";
+import { authTokenSecret, resetAuthSecretCacheForTests } from "../../security/authSecret.js";
 import {
 	CLINIC_TOKEN_HEADER,
 	invalidateStaffSessionCache,
@@ -36,9 +37,12 @@ import {
 	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "../support/fixtureOrganizations.js";
+import { withTxLocalRlsTesterRole } from "../support/rlsTesterRole.js";
 import { createTenantTestApp } from "../support/tenantTestApp.js";
 
 const NAMESPACE = "leadsBatchAndSlaMetrics";
+const TEST_SECRET = "m".repeat(48);
+const TEST_WEBHOOK_SECRET = "wh-leads-batch-sla-test-secret-32chars"; // gitleaks:allow
 
 const ORG_1_ID = fixtureUuid(NAMESPACE, 1);
 const CLINIC_1_ID = fixtureUuid(NAMESPACE, 2);
@@ -56,6 +60,17 @@ const LEAD_CONSULT_ID = fixtureUuid(NAMESPACE, 14);
 const LEAD_CONVERTED_ID = fixtureUuid(NAMESPACE, 15);
 
 describe("LEADS BATCH STAGE, SLA METRICS & TELEPHONY AUDITING SUITE (ZERO MOCKS)", () => {
+	const savedEnv = {
+		NODE_ENV: process.env.NODE_ENV,
+		DENTE_DEV_ALLOW_HEADER_ORG: process.env.DENTE_DEV_ALLOW_HEADER_ORG,
+		DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS:
+			process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS,
+		DENTE_CLINICAL_ALLOW_UNGUARDED_READS:
+			process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS,
+		AUTH_TOKEN_SECRET: process.env.AUTH_TOKEN_SECRET,
+		TELEPHONY_WEBHOOK_SECRET: process.env.TELEPHONY_WEBHOOK_SECRET,
+	};
+
 	let app: FastifyInstance;
 	let clinicToken1: string;
 	let staffToken1: string;
@@ -64,16 +79,15 @@ describe("LEADS BATCH STAGE, SLA METRICS & TELEPHONY AUDITING SUITE (ZERO MOCKS)
 	let staffToken2: string;
 
 	before(async () => {
-		process.env.NODE_ENV = "development";
-		process.env.DENTE_DEV_ALLOW_HEADER_ORG = "1";
-		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS = "1";
-		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS = "1";
+		process.env.NODE_ENV = "test";
+		process.env.DENTE_DEV_ALLOW_HEADER_ORG = "0";
+		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS = "0";
+		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS = "0";
+		process.env.AUTH_TOKEN_SECRET = TEST_SECRET;
+		process.env.TELEPHONY_WEBHOOK_SECRET = TEST_WEBHOOK_SECRET;
+		resetAuthSecretCacheForTests();
 
-		try {
-			await purgeFixtureOrganizations([ORG_1_ID, ORG_2_ID]);
-		} catch (e) {
-			console.warn("[LeadsMetrics Before] Purge warning:", e);
-		}
+		await purgeFixtureOrganizations([ORG_1_ID, ORG_2_ID]);
 
 		app = createTenantTestApp();
 		await registerLeadsRoutes(app);
@@ -126,88 +140,78 @@ describe("LEADS BATCH STAGE, SLA METRICS & TELEPHONY AUDITING SUITE (ZERO MOCKS)
 				isActive: true,
 			});
 
-			// Lead 1: New fresh
-			await tx.insert(crmLeads).values({
-				id: LEAD_1_ID,
-				organizationId: ORG_1_ID,
-				name: "Пациент Тест 1",
-				phone: "+79990001111",
-				source: "yandex_direct",
-				status: "new",
-				priority: "normal",
-				expectedRevenue: "25000.00",
-				stageEnteredAt: now,
-			});
-
-			// Lead 2: New fresh
-			await tx.insert(crmLeads).values({
-				id: LEAD_2_ID,
-				organizationId: ORG_1_ID,
-				name: "Пациент Тест 2",
-				phone: "+79990002222",
-				source: "gis_2",
-				status: "new",
-				priority: "normal",
-				expectedRevenue: "40000.00",
-				stageEnteredAt: now,
-			});
-
-			// Lead 3: New fresh
-			await tx.insert(crmLeads).values({
-				id: LEAD_3_ID,
-				organizationId: ORG_1_ID,
-				name: "Пациент Тест 3",
-				phone: "+79990003333",
-				source: "prodoctorov",
-				status: "new",
-				priority: "normal",
-				expectedRevenue: "15000.00",
-				stageEnteredAt: now,
-			});
-
-			// Lead SLA Breach: Created 2 hours ago in 'new' stage
-			await tx.insert(crmLeads).values({
-				id: LEAD_SLA_BREACH_ID,
-				organizationId: ORG_1_ID,
-				name: "Пациент Острая Боль (SLA Просрочен)",
-				phone: "+79990004444",
-				source: "site_seo",
-				status: "new",
-				priority: "urgent",
-				clinicalTags: ["acute_pain", "implants"],
-				expectedRevenue: "120000.00",
-				stageEnteredAt: twoHoursAgo,
-				createdAt: twoHoursAgo,
-			});
-
-			// Lead Consult Booked: already advanced
-			await tx.insert(crmLeads).values({
-				id: LEAD_CONSULT_ID,
-				organizationId: ORG_1_ID,
-				name: "Пациент Консультация",
-				phone: "+79990005555",
-				source: "yandex_direct",
-				status: "consult_booked",
-				priority: "high",
-				expectedRevenue: "50000.00",
-				stageEnteredAt: now,
-			});
-
-			// Lead Converted: Successfully converted to patient
-			await tx.insert(crmLeads).values({
-				id: LEAD_CONVERTED_ID,
-				organizationId: ORG_1_ID,
-				name: "Пациент Сконвертированный",
-				phone: "+79990006666",
-				source: "prodoctorov",
-				status: "converted",
-				priority: "normal",
-				expectedRevenue: "35000.00",
-				stageEnteredAt: now,
-			});
+			await tx.insert(crmLeads).values([
+				{
+					id: LEAD_1_ID,
+					organizationId: ORG_1_ID,
+					name: "Пациент Тест 1",
+					phone: "+79990001111",
+					source: "yandex_direct",
+					status: "new",
+					priority: "normal",
+					expectedRevenue: "25000.00",
+					stageEnteredAt: now,
+				},
+				{
+					id: LEAD_2_ID,
+					organizationId: ORG_1_ID,
+					name: "Пациент Тест 2",
+					phone: "+79990002222",
+					source: "gis_2",
+					status: "new",
+					priority: "normal",
+					expectedRevenue: "40000.00",
+					stageEnteredAt: now,
+				},
+				{
+					id: LEAD_3_ID,
+					organizationId: ORG_1_ID,
+					name: "Пациент Тест 3",
+					phone: "+79990003333",
+					source: "prodoctorov",
+					status: "new",
+					priority: "normal",
+					expectedRevenue: "15000.00",
+					stageEnteredAt: now,
+				},
+				{
+					id: LEAD_SLA_BREACH_ID,
+					organizationId: ORG_1_ID,
+					name: "Пациент Острая Боль (SLA Просрочен)",
+					phone: "+79990004444",
+					source: "site_seo",
+					status: "new",
+					priority: "urgent",
+					clinicalTags: ["acute_pain", "implants"],
+					expectedRevenue: "120000.00",
+					stageEnteredAt: twoHoursAgo,
+					createdAt: twoHoursAgo,
+				},
+				{
+					id: LEAD_CONSULT_ID,
+					organizationId: ORG_1_ID,
+					name: "Пациент Консультация",
+					phone: "+79990005555",
+					source: "yandex_direct",
+					status: "consult_booked",
+					priority: "high",
+					expectedRevenue: "50000.00",
+					stageEnteredAt: now,
+				},
+				{
+					id: LEAD_CONVERTED_ID,
+					organizationId: ORG_1_ID,
+					name: "Пациент Сконвертированный",
+					phone: "+79990006666",
+					source: "prodoctorov",
+					status: "converted",
+					priority: "normal",
+					expectedRevenue: "35000.00",
+					stageEnteredAt: now,
+				},
+			]);
 		});
 
-		// Org 2 for tenant isolation verification
 		await withFixtureTenant(ORG_2_ID, async (tx) => {
 			await tx.insert(organizations).values({
 				id: ORG_2_ID,
@@ -260,12 +264,16 @@ describe("LEADS BATCH STAGE, SLA METRICS & TELEPHONY AUDITING SUITE (ZERO MOCKS)
 	after(async () => {
 		invalidateStaffSessionCache(DOCTOR_1_ID, ORG_1_ID);
 		invalidateStaffSessionCache(DOCTOR_2_ID, ORG_2_ID);
-		if (app) await app.close();
-		try {
-			await purgeFixtureOrganizations([ORG_1_ID, ORG_2_ID]);
-		} catch (e) {
-			console.warn("[LeadsMetrics Cleanup] Purge warning:", e);
+		await app?.close();
+		await purgeFixtureOrganizations([ORG_1_ID, ORG_2_ID]);
+		for (const [k, v] of Object.entries(savedEnv)) {
+			if (v === undefined) {
+				Reflect.deleteProperty(process.env, k);
+			} else {
+				process.env[k] = v;
+			}
 		}
+		resetAuthSecretCacheForTests();
 	});
 
 	it(
@@ -276,6 +284,7 @@ describe("LEADS BATCH STAGE, SLA METRICS & TELEPHONY AUDITING SUITE (ZERO MOCKS)
 				url: "/api/leads/batch-stage",
 				headers: {
 					"content-type": "application/json",
+					"idempotency-key": randomUUID(),
 					[CLINIC_TOKEN_HEADER]: clinicToken1,
 					[STAFF_TOKEN_HEADER]: staffToken1,
 				},
@@ -287,13 +296,12 @@ describe("LEADS BATCH STAGE, SLA METRICS & TELEPHONY AUDITING SUITE (ZERO MOCKS)
 				},
 			});
 
-			assert.strictEqual(res.statusCode, 200);
+			assert.strictEqual(res.statusCode, 200, res.body);
 			const body = JSON.parse(res.body);
 			assert.strictEqual(body.success, true);
 			assert.strictEqual(body.updatedCount, 2);
 			assert.strictEqual(body.leads.length, 2);
 
-			// Verify in DB
 			await withFixtureTenant(ORG_1_ID, async (tx) => {
 				const leads = await tx
 					.select()
@@ -312,7 +320,6 @@ describe("LEADS BATCH STAGE, SLA METRICS & TELEPHONY AUDITING SUITE (ZERO MOCKS)
 				assert.strictEqual(lead2.status, "contacted");
 				assert.strictEqual(lead2.assignedDoctorId, DOCTOR_1_ID);
 
-				// Verify audit history in crmLeadStageHistory
 				const history = await tx
 					.select()
 					.from(crmLeadStageHistory)
@@ -341,6 +348,7 @@ describe("LEADS BATCH STAGE, SLA METRICS & TELEPHONY AUDITING SUITE (ZERO MOCKS)
 				url: `/api/leads/${LEAD_3_ID}/stage`,
 				headers: {
 					"content-type": "application/json",
+					"idempotency-key": randomUUID(),
 					[CLINIC_TOKEN_HEADER]: clinicToken1,
 					[STAFF_TOKEN_HEADER]: staffToken1,
 				},
@@ -353,7 +361,7 @@ describe("LEADS BATCH STAGE, SLA METRICS & TELEPHONY AUDITING SUITE (ZERO MOCKS)
 				},
 			});
 
-			assert.strictEqual(res.statusCode, 200);
+			assert.strictEqual(res.statusCode, 200, res.body);
 			const updated = JSON.parse(res.body);
 			assert.strictEqual(updated.status, "consult_booked");
 			assert.strictEqual(updated.priority, "urgent");
@@ -361,7 +369,6 @@ describe("LEADS BATCH STAGE, SLA METRICS & TELEPHONY AUDITING SUITE (ZERO MOCKS)
 			assert.strictEqual(updated.assignedDoctorId, DOCTOR_1_ID);
 			assert.ok(updated.stageEnteredAt);
 
-			// Test GET /api/leads/:id/stage-history
 			const historyRes = await app.inject({
 				method: "GET",
 				url: `/api/leads/${LEAD_3_ID}/stage-history`,
@@ -371,7 +378,7 @@ describe("LEADS BATCH STAGE, SLA METRICS & TELEPHONY AUDITING SUITE (ZERO MOCKS)
 				},
 			});
 
-			assert.strictEqual(historyRes.statusCode, 200);
+			assert.strictEqual(historyRes.statusCode, 200, historyRes.body);
 			const historyList = JSON.parse(historyRes.body);
 			assert.ok(Array.isArray(historyList));
 			assert.ok(historyList.length >= 1);
@@ -393,52 +400,57 @@ describe("LEADS BATCH STAGE, SLA METRICS & TELEPHONY AUDITING SUITE (ZERO MOCKS)
 				},
 			});
 
-			assert.strictEqual(res.statusCode, 200);
+			assert.strictEqual(res.statusCode, 200, res.body);
 			const metrics = JSON.parse(res.body);
 
 			assert.strictEqual(metrics.totalLeads, 6);
 			assert.ok(typeof metrics.stageCounts === "object");
-			// LEAD_1 and LEAD_2 are 'contacted', LEAD_3 is 'consult_booked', LEAD_SLA_BREACH is 'new', LEAD_CONSULT is 'consult_booked', LEAD_CONVERTED is 'converted'
 			assert.strictEqual(metrics.stageCounts.contacted, 2);
 			assert.strictEqual(metrics.stageCounts.new, 1);
 			assert.strictEqual(metrics.stageCounts.consult_booked, 2);
 			assert.strictEqual(metrics.stageCounts.converted, 1);
 
-			// SLA breached count: LEAD_SLA_BREACH was entered 2h ago (>60m)
 			assert.ok(metrics.slaBreachedCount >= 1);
-
-			// Urgent count: LEAD_SLA_BREACH and LEAD_3 are urgent
 			assert.ok(metrics.urgentCount >= 2);
-
-			// Revenue: 25000 + 40000 + 15000 + 120000 + 50000 + 35000 = 285000 (28 500 000 kopecks)
 			assert.strictEqual(metrics.pipelineExpectedRevenueRub, 285000);
 			assert.strictEqual(metrics.pipelineExpectedRevenueKopecks, 28500000);
 
-			// Stage conversions
 			assert.ok(metrics.stageConversionRates);
 			assert.ok(metrics.stageConversionRates.new_to_contacted > 0);
-			// Overall conversion: (showed_up [0] + converted [1]) / totalLeads [6] = 1 / 6 = 16.7%
 			assert.strictEqual(metrics.stageConversionRates.overall_conversion, 16.7);
 			assert.ok(typeof metrics.averageDurationSecondsByStage === "object");
 		},
 	);
 
 	it(
-		"4. Telephony Webhook Binding: Incoming PBX call attaches audioRecordUrl and transcription to CRM lead",
+		"4. Telephony Webhook Binding: rejects wrong secret (401) and attaches audioRecordUrl/transcription with valid secret",
 		async () => {
 			const callerPhone = "+79998887766";
 			const recordingUrl = "https://storage.yandexcloud.net/dente-records/call_urgent_01.mp3";
 			const transcription = "Здравствуйте, у меня выпала пломба и сильно ноет зуб при накусывании";
+
+			const badWebhookRes = await app.inject({
+				method: "POST",
+				url: `/${ORG_1_ID}/webhook`,
+				headers: {
+					"content-type": "application/json",
+					"x-dente-webhook-secret": "wrong-secret",
+				},
+				payload: {
+					event: "answered",
+					from: callerPhone,
+					to: "+74951112233",
+					call_id: "mango_call_9901_bad",
+				},
+			});
+			assert.strictEqual(badWebhookRes.statusCode, 401, badWebhookRes.body);
 
 			const webhookRes = await app.inject({
 				method: "POST",
 				url: `/${ORG_1_ID}/webhook`,
 				headers: {
 					"content-type": "application/json",
-					"x-dente-webhook-secret":
-						process.env.TELEPHONY_WEBHOOK_SECRET?.trim() ||
-						process.env.DENTE_WEBHOOK_SECRET?.trim() ||
-						"dev-local-webhook-secret-change-me",
+					"x-dente-webhook-secret": TEST_WEBHOOK_SECRET,
 				},
 				payload: {
 					event: "answered",
@@ -450,16 +462,13 @@ describe("LEADS BATCH STAGE, SLA METRICS & TELEPHONY AUDITING SUITE (ZERO MOCKS)
 				},
 			});
 
-			assert.strictEqual(webhookRes.statusCode, 200);
+			assert.strictEqual(webhookRes.statusCode, 200, webhookRes.body);
 
-			// Verify created lead has audio and transcription attached
 			await withFixtureTenant(ORG_1_ID, async (tx) => {
 				const leads = await tx
 					.select()
 					.from(crmLeads)
-					.where(
-						eq(crmLeads.organizationId, ORG_1_ID),
-					);
+					.where(eq(crmLeads.organizationId, ORG_1_ID));
 
 				const callLead = leads.find((l) => l.phone === callerPhone);
 				assert.ok(callLead, "Lead must be created from incoming telephony call");
@@ -472,27 +481,75 @@ describe("LEADS BATCH STAGE, SLA METRICS & TELEPHONY AUDITING SUITE (ZERO MOCKS)
 	);
 
 	it(
-		"5. Tenant Isolation: Another organization cannot batch update or access leads from Org 1",
+		"5. Tenant Isolation & FORCE RLS: unauth/spoofed x-organization-id cannot read or mutate Org 1 leads",
 		async () => {
+			for (const req of [
+				{
+					method: "POST" as const,
+					url: "/api/leads/batch-stage",
+					payload: { leadIds: [LEAD_1_ID], toStage: "trash" },
+				},
+				{
+					method: "PATCH" as const,
+					url: `/api/leads/${LEAD_1_ID}/stage`,
+					payload: { toStage: "trash" },
+				},
+				{ method: "GET" as const, url: "/api/leads/pipeline-metrics" },
+				{ method: "GET" as const, url: `/api/leads/${LEAD_1_ID}/stage-history` },
+			]) {
+				const unauth = await app.inject({
+					method: req.method,
+					url: req.url,
+					headers: {
+						"content-type": "application/json",
+						"x-organization-id": ORG_1_ID,
+						organizationid: ORG_1_ID,
+						"idempotency-key": randomUUID(),
+					},
+					...(req.payload ? { payload: req.payload } : {}),
+				});
+				assert.strictEqual(unauth.statusCode, 401, `${req.method} ${req.url} -> ${unauth.body}`);
+			}
+
+			const spoofHeaders = {
+				"content-type": "application/json",
+				[CLINIC_TOKEN_HEADER]: clinicToken2,
+				[STAFF_TOKEN_HEADER]: staffToken2,
+				"x-organization-id": ORG_1_ID,
+				organizationid: ORG_1_ID,
+			};
+
 			const res = await app.inject({
 				method: "POST",
 				url: "/api/leads/batch-stage",
-				headers: {
-					"content-type": "application/json",
-					[CLINIC_TOKEN_HEADER]: clinicToken2,
-					[STAFF_TOKEN_HEADER]: staffToken2,
-				},
+				headers: { ...spoofHeaders, "idempotency-key": randomUUID() },
 				payload: {
 					leadIds: [LEAD_1_ID],
 					toStage: "trash",
 				},
 			});
 
-			assert.strictEqual(res.statusCode, 200);
+			assert.strictEqual(res.statusCode, 200, res.body);
 			const body = JSON.parse(res.body);
 			assert.strictEqual(body.updatedCount, 0, "Org 2 cannot update leads belonging to Org 1");
 
-			// Confirm Lead 1 remains 'contacted' in Org 1
+			const otherMetricsRes = await app.inject({
+				method: "GET",
+				url: "/api/leads/pipeline-metrics",
+				headers: spoofHeaders,
+			});
+			assert.strictEqual(otherMetricsRes.statusCode, 200, otherMetricsRes.body);
+			const otherMetrics = JSON.parse(otherMetricsRes.body);
+			assert.strictEqual(otherMetrics.totalLeads, 0);
+
+			const otherHistoryRes = await app.inject({
+				method: "GET",
+				url: `/api/leads/${LEAD_3_ID}/stage-history`,
+				headers: spoofHeaders,
+			});
+			assert.strictEqual(otherHistoryRes.statusCode, 200, otherHistoryRes.body);
+			assert.deepStrictEqual(JSON.parse(otherHistoryRes.body), []);
+
 			await withFixtureTenant(ORG_1_ID, async (tx) => {
 				const [lead1] = await tx
 					.select()
@@ -500,13 +557,46 @@ describe("LEADS BATCH STAGE, SLA METRICS & TELEPHONY AUDITING SUITE (ZERO MOCKS)
 					.where(eq(crmLeads.id, LEAD_1_ID));
 				assert.strictEqual(lead1?.status, "contacted");
 			});
+
+			await withTxLocalRlsTesterRole(
+				{
+					tenantId: ORG_2_ID,
+					selectTables: ["crm_leads", "crm_lead_stage_history"],
+				},
+				async (tx) => {
+					const leakedLeads = await tx
+						.select({ id: crmLeads.id })
+						.from(crmLeads)
+						.where(eq(crmLeads.id, LEAD_1_ID));
+					assert.strictEqual(leakedLeads.length, 0);
+
+					const leakedHistory = await tx
+						.select({ id: crmLeadStageHistory.id })
+						.from(crmLeadStageHistory)
+						.where(eq(crmLeadStageHistory.organizationId, ORG_1_ID));
+					assert.strictEqual(leakedHistory.length, 0);
+				},
+			);
+
+			await withTxLocalRlsTesterRole(
+				{
+					tenantId: ORG_1_ID,
+					selectTables: ["crm_leads", "crm_lead_stage_history"],
+				},
+				async (tx) => {
+					const mineLead = await tx
+						.select({ id: crmLeads.id })
+						.from(crmLeads)
+						.where(eq(crmLeads.id, LEAD_1_ID));
+					assert.strictEqual(mineLead.length, 1);
+				},
+			);
 		},
 	);
 
 	it(
 		"6. Idempotency-Key (UUIDv7) validation & expectedRevenue safe parsing (Mandates 8bo & 8bm)",
 		async () => {
-			// 6a. Invalid Idempotency-Key on POST /api/leads returns 400
 			const badLeadRes = await app.inject({
 				method: "POST",
 				url: "/api/leads",
@@ -526,7 +616,6 @@ describe("LEADS BATCH STAGE, SLA METRICS & TELEPHONY AUDITING SUITE (ZERO MOCKS)
 			assert.strictEqual(badLeadBody.error, "InvalidIdempotencyKey");
 			assert.ok(badLeadBody.message.includes("Idempotency-Key"));
 
-			// 6b. Invalid Idempotency-Key on POST /api/leads/batch-stage returns 400
 			const badBatchRes = await app.inject({
 				method: "POST",
 				url: "/api/leads/batch-stage",
@@ -546,7 +635,6 @@ describe("LEADS BATCH STAGE, SLA METRICS & TELEPHONY AUDITING SUITE (ZERO MOCKS)
 			assert.strictEqual(badBatchBody.error, "InvalidIdempotencyKey");
 			assert.ok(badBatchBody.message.includes("Idempotency-Key"));
 
-			// 6c. Valid Idempotency-Key + expectedRevenue parsed via money.ts without float arithmetic
 			const validUuid = "01934e8f-7c1a-7b3b-8fa4-123456789abc";
 			const goodLeadRes = await app.inject({
 				method: "POST",
@@ -563,7 +651,7 @@ describe("LEADS BATCH STAGE, SLA METRICS & TELEPHONY AUDITING SUITE (ZERO MOCKS)
 					expectedRevenue: " 45 000,50 ",
 				},
 			});
-			assert.strictEqual(goodLeadRes.statusCode, 200);
+			assert.strictEqual(goodLeadRes.statusCode, 200, goodLeadRes.body);
 			const createdLead = JSON.parse(goodLeadRes.body);
 			assert.ok(createdLead.expectedRevenue === "45000.50" || createdLead.expectedRevenue === "45000.5");
 			assert.strictEqual(Number(createdLead.expectedRevenue), 45000.5);
