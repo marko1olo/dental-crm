@@ -243,6 +243,20 @@ export function resolveDefaultGeminiModel(
 	);
 }
 
+function scrubValidationErrorText(
+	rawText: string,
+	secrets: readonly (string | undefined)[],
+): string {
+	let sanitized = rawText;
+	for (const secret of secrets) {
+		const trimmed = secret?.trim();
+		if (trimmed && trimmed.length >= 6 && trimmed !== "ollama") {
+			sanitized = sanitized.split(trimmed).join("***REDACTED***");
+		}
+	}
+	return maskKeysInText(sanitized);
+}
+
 /**
  * Live health-check probe for Google Gemini API key availability without leaking secrets.
  */
@@ -266,11 +280,11 @@ export async function validateGeminiApiKeyLive(
 		};
 	}
 
-	try {
-		const controller = new AbortController();
-		const timeout = setTimeout(() => controller.abort(), 8000);
-		timeout.unref?.();
+	const controller = new AbortController();
+	const timeout = setTimeout(() => controller.abort(), 8000);
+	timeout.unref?.();
 
+	try {
 		// Lightweight probe using chat completions endpoint with 1 token
 		const response = await fetchFn(`${baseUrl}/chat/completions`, {
 			method: "POST",
@@ -288,7 +302,6 @@ export async function validateGeminiApiKeyLive(
 			signal: controller.signal,
 		});
 
-		clearTimeout(timeout);
 		const latencyMs = Date.now() - start;
 
 		if (response.ok) {
@@ -308,7 +321,7 @@ export async function validateGeminiApiKeyLive(
 			keyMask,
 			latencyMs,
 			baseUrl,
-			error: `HTTP ${response.status}: ${errBody.slice(0, 150)}`,
+			error: `HTTP ${response.status}: ${scrubValidationErrorText(errBody, [apiKey]).slice(0, 150)}`,
 		};
 	} catch (err) {
 		const latencyMs = Date.now() - start;
@@ -318,8 +331,10 @@ export async function validateGeminiApiKeyLive(
 			keyMask,
 			latencyMs,
 			baseUrl,
-			error: err instanceof Error ? err.message : String(err),
+			error: scrubValidationErrorText(err instanceof Error ? err.message : String(err), [apiKey]),
 		};
+	} finally {
+		clearTimeout(timeout);
 	}
 }
 
@@ -641,6 +656,9 @@ export async function validateUniversalApiKeyLive(
 		const folderId = process.env.YANDEX_FOLDER_ID?.trim() || null;
 		const modelUri = resolveYandexModelUri(model, folderId);
 		const isBearer = effectiveKey.startsWith("t1.") || effectiveKey.startsWith("y0_");
+		const controller = new AbortController();
+		const timeout = setTimeout(() => controller.abort(), 8000);
+		timeout.unref?.();
 		try {
 			const response = await fetchFn(endpoint, {
 				method: "POST",
@@ -658,16 +676,18 @@ export async function validateUniversalApiKeyLive(
 								messages: [{ role: "user", text: "ping" }],
 							},
 				),
-				signal: AbortSignal.timeout(8000),
+				signal: controller.signal,
 			});
 			const latencyMs = Date.now() - start;
 			if (response.ok) {
 				return { valid: true, provider: "yandexgpt", model, keyMask, latencyMs, baseUrl: endpoint };
 			}
 			const errBody = await safeReadErrorBody(response, "validateUniversalApiKeyLive:yandexgpt");
-			return { valid: false, provider: "yandexgpt", model, keyMask, latencyMs, baseUrl: endpoint, error: `HTTP ${response.status}: ${errBody.slice(0, 150)}` };
+			return { valid: false, provider: "yandexgpt", model, keyMask, latencyMs, baseUrl: endpoint, error: `HTTP ${response.status}: ${scrubValidationErrorText(errBody, [effectiveKey]).slice(0, 150)}` };
 		} catch (err) {
-			return { valid: false, provider: "yandexgpt", model, keyMask, latencyMs: Date.now() - start, baseUrl: endpoint, error: err instanceof Error ? err.message : String(err) };
+			return { valid: false, provider: "yandexgpt", model, keyMask, latencyMs: Date.now() - start, baseUrl: endpoint, error: scrubValidationErrorText(err instanceof Error ? err.message : String(err), [effectiveKey]) };
+		} finally {
+			clearTimeout(timeout);
 		}
 	}
 
@@ -679,12 +699,17 @@ export async function validateUniversalApiKeyLive(
 			resolveActivePreferredModelForProvider("gigachat") ||
 			SEED_MODEL_MANIFEST_V2.providerDefaults?.gigachat ||
 			"";
+		const controller = new AbortController();
+		const timeout = setTimeout(() => controller.abort(), 8000);
+		timeout.unref?.();
+		let resolvedToken: string | undefined;
 		try {
 			const token = await resolveGigaChatAccessToken(
 				effectiveKey,
 				fetchFn,
-				AbortSignal.timeout(8000),
+				controller.signal,
 			);
+			resolvedToken = token;
 			const response = await fetchFn(endpoint, {
 				method: "POST",
 				headers: {
@@ -692,16 +717,18 @@ export async function validateUniversalApiKeyLive(
 					Authorization: `Bearer ${token}`,
 				},
 				body: JSON.stringify({ model, messages: [{ role: "user", content: "ping" }], max_tokens: 1 }),
-				signal: AbortSignal.timeout(8000),
+				signal: controller.signal,
 			});
 			const latencyMs = Date.now() - start;
 			if (response.ok) {
 				return { valid: true, provider: "gigachat", model, keyMask, latencyMs, baseUrl: endpoint };
 			}
 			const errBody = await safeReadErrorBody(response, "validateUniversalApiKeyLive:gigachat");
-			return { valid: false, provider: "gigachat", model, keyMask, latencyMs, baseUrl: endpoint, error: `HTTP ${response.status}: ${errBody.slice(0, 150)}` };
+			return { valid: false, provider: "gigachat", model, keyMask, latencyMs, baseUrl: endpoint, error: `HTTP ${response.status}: ${scrubValidationErrorText(errBody, [effectiveKey, resolvedToken]).slice(0, 150)}` };
 		} catch (err) {
-			return { valid: false, provider: "gigachat", model, keyMask, latencyMs: Date.now() - start, baseUrl: endpoint, error: err instanceof Error ? err.message : String(err) };
+			return { valid: false, provider: "gigachat", model, keyMask, latencyMs: Date.now() - start, baseUrl: endpoint, error: scrubValidationErrorText(err instanceof Error ? err.message : String(err), [effectiveKey, resolvedToken]) };
+		} finally {
+			clearTimeout(timeout);
 		}
 	}
 
@@ -714,6 +741,9 @@ export async function validateUniversalApiKeyLive(
 			resolveActivePreferredModelForProvider("ollama") ||
 			SEED_MODEL_MANIFEST_V2.providerDefaults?.ollama ||
 			"";
+		const controller = new AbortController();
+		const timeout = setTimeout(() => controller.abort(), 8000);
+		timeout.unref?.();
 		try {
 			const response = await fetchFn(url, {
 				method: "POST",
@@ -723,16 +753,18 @@ export async function validateUniversalApiKeyLive(
 						? { model, messages: [{ role: "user", content: "ping" }], stream: false, options: { num_predict: 1 } }
 						: { model, messages: [{ role: "user", content: "ping" }], max_tokens: 1, stream: false },
 				),
-				signal: AbortSignal.timeout(8000),
+				signal: controller.signal,
 			});
 			const latencyMs = Date.now() - start;
 			if (response.ok) {
 				return { valid: true, provider: prov, model, keyMask, latencyMs, baseUrl: url };
 			}
 			const errBody = await safeReadErrorBody(response, `validateUniversalApiKeyLive:${prov}`);
-			return { valid: false, provider: prov, model, keyMask, latencyMs, baseUrl: url, error: `HTTP ${response.status}: ${errBody.slice(0, 150)}` };
+			return { valid: false, provider: prov, model, keyMask, latencyMs, baseUrl: url, error: `HTTP ${response.status}: ${scrubValidationErrorText(errBody, [effectiveKey]).slice(0, 150)}` };
 		} catch (err) {
-			return { valid: false, provider: prov, model, keyMask, latencyMs: Date.now() - start, baseUrl: url, error: err instanceof Error ? err.message : String(err) };
+			return { valid: false, provider: prov, model, keyMask, latencyMs: Date.now() - start, baseUrl: url, error: scrubValidationErrorText(err instanceof Error ? err.message : String(err), [effectiveKey]) };
+		} finally {
+			clearTimeout(timeout);
 		}
 	}
 
@@ -803,7 +835,7 @@ export async function validateUniversalApiKeyLive(
 				keyMask,
 				latencyMs,
 				baseUrl: anthropicBaseUrl,
-				error: `HTTP ${response.status}: ${maskKeysInText(errBody).slice(0, 150)}`,
+				error: `HTTP ${response.status}: ${scrubValidationErrorText(errBody, [effectiveKey]).slice(0, 150)}`,
 			};
 		} catch (err) {
 			return {
@@ -813,7 +845,7 @@ export async function validateUniversalApiKeyLive(
 				keyMask,
 				latencyMs: Date.now() - start,
 				baseUrl: anthropicBaseUrl,
-				error: maskKeysInText(err instanceof Error ? err.message : String(err)),
+				error: scrubValidationErrorText(err instanceof Error ? err.message : String(err), [effectiveKey]),
 			};
 		} finally {
 			clearTimeout(timeout);
@@ -868,11 +900,11 @@ export async function validateUniversalApiKeyLive(
 							""
 						: resolveActivePreferredModelForProvider(prov) || "");
 
-	try {
-		const controller = new AbortController();
-		const timeout = setTimeout(() => controller.abort(), 8000);
-		timeout.unref?.();
+	const controller = new AbortController();
+	const timeout = setTimeout(() => controller.abort(), 8000);
+	timeout.unref?.();
 
+	try {
 		const response = await fetchFn(`${baseUrl}/chat/completions`, {
 			method: "POST",
 			headers: {
@@ -888,7 +920,6 @@ export async function validateUniversalApiKeyLive(
 			signal: controller.signal,
 		});
 
-		clearTimeout(timeout);
 		const latencyMs = Date.now() - start;
 
 		if (response.ok) {
@@ -910,7 +941,7 @@ export async function validateUniversalApiKeyLive(
 			keyMask,
 			latencyMs,
 			baseUrl,
-			error: `HTTP ${response.status}: ${errBody.slice(0, 150)}`,
+			error: `HTTP ${response.status}: ${scrubValidationErrorText(errBody, [effectiveKey]).slice(0, 150)}`,
 		};
 	} catch (err) {
 		return {
@@ -920,8 +951,10 @@ export async function validateUniversalApiKeyLive(
 			keyMask,
 			latencyMs: Date.now() - start,
 			baseUrl,
-			error: err instanceof Error ? err.message : String(err),
+			error: scrubValidationErrorText(err instanceof Error ? err.message : String(err), [effectiveKey]),
 		};
+	} finally {
+		clearTimeout(timeout);
 	}
 }
 

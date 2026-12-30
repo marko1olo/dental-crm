@@ -25,6 +25,7 @@ import {
 	signBytesEd25519,
 	verifyBytesEd25519,
 } from "../ed25519Auth.js";
+import { canonicalizeRelayRfCloudProvider } from "./rfPolicyRouter.js";
 
 export interface RelaySttPackageDescriptor {
 	readonly id: string;
@@ -475,30 +476,12 @@ export const DEFAULT_RELAY_STT_LIVE_TRANSLATE_SLOT: RelayManifestSlotDescriptor 
 	maxOutputTokens: 2048,
 });
 
-const RF_SAFE_SLOT_PROVIDERS = new Set<string>([
-	"yandex",
-	"yandexgpt",
-	"yandex_speechkit",
-	"gigachat",
-	"salutespeech",
-	"salute_speech",
-	"sber",
-	"ollama",
-	"local",
-	"local_ollama",
-	"vllm",
-	"local_vllm",
-	"lmstudio",
-	"llamacpp",
-	"rf_custom",
-]);
-
 const FOREIGN_CLOUD_MODEL_RE =
 	/(?:^|[/._:-])(?:vertex_ai|openai|anthropic|openrouter|deepseek|gemini|claude|grok|groq|deepgram|cloudflare|elevenlabs|assemblyai|cohere|perplexity|bedrock|azure_openai|gpt)(?:\d|[/._:-]|$)|^gpt/i;
 
 function isRfCompliantSlotRoute(route: RelayLlmRouteDescriptor): boolean {
 	if (!route.enabled || !route.rfCompliant) return false;
-	return RF_SAFE_SLOT_PROVIDERS.has(route.provider.trim().toLowerCase());
+	return canonicalizeRelayRfCloudProvider(route.provider) !== null;
 }
 
 function isRfSafeModelCandidate(modelId: string): boolean {
@@ -978,7 +961,10 @@ export class ManifestSignerService {
 		const primaryModel = resolvedModels[0] ?? "";
 		const ownerRoute =
 			candidateRoutes.find((route) => route.models.includes(primaryModel)) ?? candidateRoutes[0];
-		const provider = ownerRoute?.provider ?? spec.defaultProvider;
+		const rawProvider = ownerRoute?.provider ?? spec.defaultProvider;
+		const provider = spec.requireRfCompliant
+			? (canonicalizeRelayRfCloudProvider(rawProvider) ?? spec.defaultProvider)
+			: rawProvider;
 		const keptDefaultLead =
 			primaryModel === spec.defaultModels[0] && provider === spec.defaultProvider;
 		const maxOutputTokens = keptDefaultLead

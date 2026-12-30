@@ -137,11 +137,55 @@ export interface AiGatewayCostGuardConfig {
 	readonly nowFn?: (() => number) | undefined;
 }
 
-const RF_COMPLIANT_PROVIDERS = new Set<AiGatewayUpstreamProvider>([
+export type RelayRfCloudProvider = "yandexgpt" | "gigachat" | "salutespeech";
+
+export const RELAY_RF_CLOUD_PROVIDERS: ReadonlySet<AiGatewayUpstreamProvider> = new Set<RelayRfCloudProvider>([
 	"yandexgpt",
 	"gigachat",
 	"salutespeech",
 ]);
+
+const RELAY_RF_CLOUD_PROVIDER_ALIASES: Readonly<Record<string, RelayRfCloudProvider>> = Object.freeze({
+	yandex: "yandexgpt",
+	yandexgpt: "yandexgpt",
+	yandex_speechkit: "yandexgpt",
+	gigachat: "gigachat",
+	sber: "gigachat",
+	salutespeech: "salutespeech",
+	salute_speech: "salutespeech",
+});
+
+export function canonicalizeRelayRfCloudProvider(
+	rawProvider?: string | null,
+): RelayRfCloudProvider | null {
+	const normalized = (rawProvider ?? "").trim().toLowerCase();
+	if (!normalized) return null;
+	return RELAY_RF_CLOUD_PROVIDER_ALIASES[normalized] ?? null;
+}
+
+const LOCAL_ON_PREM_PROVIDER_HINTS = new Set<string>([
+	"ollama",
+	"local",
+	"local_ollama",
+	"vllm",
+	"local_vllm",
+	"lmstudio",
+	"llamacpp",
+	"rf_custom",
+	"sglang",
+	"local_sglang",
+	"local_self_hosted",
+	"whisper_local",
+	"local_whisper",
+	"vosk_local",
+	"on_device_stt",
+]);
+
+export function isLocalOnPremProviderHint(rawProvider?: string | null): boolean {
+	const normalized = (rawProvider ?? "").trim().toLowerCase();
+	if (!normalized) return false;
+	return LOCAL_ON_PREM_PROVIDER_HINTS.has(normalized) || normalized.startsWith("local_");
+}
 
 export const ALLOWED_GLOBAL_UPSTREAM_HOSTS = new Set<string>([
 	"generativelanguage.googleapis.com",
@@ -546,16 +590,15 @@ function selectStickyProviderKey(
 export function inferProviderFromModelAndHint(
 	model: string,
 	providerHint?: string | undefined,
-): AiGatewayUpstreamProvider {
+): AiGatewayUpstreamProvider | null {
 	const hint = (providerHint ?? "").trim().toLowerCase();
 	const lowerModel = model.trim().toLowerCase();
 
-	// 1. Honor explicit provider hints first so multi-provider model IDs
-	//    (e.g. `qwen/qwen3.8-27b` on Groq vs Modular, `deepseek/deepseek-v4.1-flash-1214` on dl.new vs Modular)
-	//    NEVER get hijacked to the wrong provider.
-	if (hint === "yandexgpt" || hint === "yandex") return "yandexgpt";
-	if (hint === "gigachat") return "gigachat";
-	if (hint === "salutespeech" || hint === "sber") return "salutespeech";
+	// 1. Honor explicit RF cloud aliases and local on-prem providers FIRST so
+	//    cloud-relay NEVER silently falls local providers through to "gemini".
+	const rfCloudProvider = canonicalizeRelayRfCloudProvider(hint);
+	if (rfCloudProvider) return rfCloudProvider;
+	if (isLocalOnPremProviderHint(hint)) return null;
 	if (hint === "dl_new" || hint === "dl.new") return "dl_new";
 	if (hint === "agentrouter") return "agentrouter";
 	if (hint === "modular") return "modular";
@@ -571,6 +614,15 @@ export function inferProviderFromModelAndHint(
 	if (lowerModel.includes("yandex")) return "yandexgpt";
 	if (lowerModel.includes("gigachat")) return "gigachat";
 	if (lowerModel.includes("salute")) return "salutespeech";
+	if (
+		lowerModel.startsWith("ollama/") ||
+		lowerModel.startsWith("local/") ||
+		lowerModel.startsWith("vllm/") ||
+		lowerModel.startsWith("lmstudio/") ||
+		lowerModel.startsWith("llamacpp/")
+	) {
+		return null;
+	}
 	if (lowerModel.includes("gpt-oss") || lowerModel.includes("llama") || lowerModel.includes("whisper-large")) {
 		return "groq";
 	}
@@ -745,7 +797,17 @@ export function resolveRfPolicyUpstreamRoute(input: {
 		input.kind === "gemini_native" || input.kind === "decisions"
 			? "gemini"
 			: inferProviderFromModelAndHint(model, input.providerHint);
-	const rfCompliant = RF_COMPLIANT_PROVIDERS.has(provider);
+	if (provider === null) {
+		return {
+			allowed: false,
+			statusCode: 403,
+			code: enforceRfOnly ? "RF_ONLY_POLICY_VIOLATION" : "MODEL_NOT_ALLOWED",
+			message: enforceRfOnly
+				? `Local or on-prem provider for model "${model}" cannot be routed through cloud-relay under sovereign RF residency policy.`
+				: `Local or on-prem provider for model "${model}" is not supported by cloud-relay.`,
+		};
+	}
+	const rfCompliant = RELAY_RF_CLOUD_PROVIDERS.has(provider);
 
 	const customBaseMap: Record<AiGatewayUpstreamProvider, string | undefined> = {
 		gemini: input.baseUrls?.geminiBaseUrl,

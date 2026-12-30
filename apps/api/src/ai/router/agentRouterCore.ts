@@ -799,11 +799,15 @@ export class AgentRouterClient {
 			timer.unref?.();
 
 			let linkedSignal: AbortSignal = controller.signal;
+			let onExternalAbort: (() => void) | undefined;
 			if (params.signal) {
 				if (typeof AbortSignal.any === "function") {
 					linkedSignal = AbortSignal.any([params.signal, controller.signal]);
+				} else if (params.signal.aborted) {
+					controller.abort();
 				} else {
-					params.signal.addEventListener("abort", () => controller.abort(), {
+					onExternalAbort = () => controller.abort();
+					params.signal.addEventListener("abort", onExternalAbort, {
 						once: true,
 					});
 				}
@@ -1243,6 +1247,11 @@ export class AgentRouterClient {
 					);
 				}
 				errors.push(`Key ${maskApiKey(key)}: Network error: ${msg}`);
+			} finally {
+				clearTimeout(timer);
+				if (onExternalAbort && params.signal) {
+					params.signal.removeEventListener("abort", onExternalAbort);
+				}
 			}
 		}
 
@@ -1496,11 +1505,15 @@ export class AgentRouterClient {
 			timer.unref?.();
 
 			let linkedSignal: AbortSignal = controller.signal;
+			let onExternalAbort: (() => void) | undefined;
 			if (params.signal) {
 				if (typeof AbortSignal.any === "function") {
 					linkedSignal = AbortSignal.any([params.signal, controller.signal]);
+				} else if (params.signal.aborted) {
+					controller.abort();
 				} else {
-					params.signal.addEventListener("abort", () => controller.abort(), {
+					onExternalAbort = () => controller.abort();
+					params.signal.addEventListener("abort", onExternalAbort, {
 						once: true,
 					});
 				}
@@ -2039,6 +2052,11 @@ export class AgentRouterClient {
 					);
 				}
 				errors.push(`Key ${maskApiKey(key)}: Stream error: ${msg}`);
+			} finally {
+				clearTimeout(timer);
+				if (onExternalAbort && params.signal) {
+					params.signal.removeEventListener("abort", onExternalAbort);
+				}
 			}
 		}
 

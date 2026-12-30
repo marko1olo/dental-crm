@@ -84,10 +84,39 @@ function shouldTripStatus(status: number, tripOn429: boolean): boolean {
 function combineAbortSignals(
 	timeoutMs: number,
 	externalSignal?: AbortSignal | undefined,
-): AbortSignal {
-	const timeoutSignal = AbortSignal.timeout(Math.max(250, timeoutMs));
-	if (!externalSignal) return timeoutSignal;
-	return AbortSignal.any([externalSignal, timeoutSignal]);
+): { readonly signal: AbortSignal; readonly cleanup: () => void } {
+	const safeTimeoutMs = Math.max(250, timeoutMs);
+	if (!externalSignal) {
+		return {
+			signal: AbortSignal.timeout(safeTimeoutMs),
+			cleanup: () => {},
+		};
+	}
+	if (typeof AbortSignal.any === "function") {
+		return {
+			signal: AbortSignal.any([externalSignal, AbortSignal.timeout(safeTimeoutMs)]),
+			cleanup: () => {},
+		};
+	}
+	const controller = new AbortController();
+	const timer = setTimeout(() => controller.abort(), safeTimeoutMs);
+	timer.unref?.();
+	let onExternalAbort: (() => void) | undefined;
+	if (externalSignal.aborted) {
+		controller.abort();
+	} else {
+		onExternalAbort = () => controller.abort();
+		externalSignal.addEventListener("abort", onExternalAbort, { once: true });
+	}
+	return {
+		signal: controller.signal,
+		cleanup: () => {
+			clearTimeout(timer);
+			if (onExternalAbort) {
+				externalSignal.removeEventListener("abort", onExternalAbort);
+			}
+		},
+	};
 }
 
 /**
@@ -280,7 +309,7 @@ export class OutboundCircuitBreakerRegistry {
 		const { entry, isHalfOpenProbe } = this.acquireSlot(circuitKey, options);
 		const timeoutMs =
 			options?.requestTimeoutMs ?? DEFAULT_REQUEST_TIMEOUT_MS;
-		const signal = combineAbortSignals(timeoutMs, options?.signal);
+		const { signal, cleanup } = combineAbortSignals(timeoutMs, options?.signal);
 
 		try {
 			const result = await operation(signal);
@@ -302,6 +331,7 @@ export class OutboundCircuitBreakerRegistry {
 			this.recordFailureWithTrip(circuitKey, safeErr.message, null, options, forceOpen);
 			throw err;
 		} finally {
+			cleanup();
 			if (isHalfOpenProbe && entry.halfOpenInFlight > 0) {
 				entry.halfOpenInFlight -= 1;
 			}
@@ -322,7 +352,7 @@ export class OutboundCircuitBreakerRegistry {
 		const timeoutMs =
 			options?.requestTimeoutMs ?? DEFAULT_REQUEST_TIMEOUT_MS;
 		const externalSignal = init?.signal ?? undefined;
-		const signal = combineAbortSignals(timeoutMs, externalSignal);
+		const { signal, cleanup } = combineAbortSignals(timeoutMs, externalSignal);
 		const tripOn429 = options?.tripOn429 === true;
 
 		try {
@@ -356,6 +386,7 @@ export class OutboundCircuitBreakerRegistry {
 			this.recordFailure(circuitKey, safeErr.message, null, options);
 			throw err;
 		} finally {
+			cleanup();
 			if (isHalfOpenProbe && entry.halfOpenInFlight > 0) {
 				entry.halfOpenInFlight -= 1;
 			}
