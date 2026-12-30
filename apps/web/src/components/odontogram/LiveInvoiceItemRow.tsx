@@ -31,7 +31,7 @@ export const LiveInvoiceItemRow: React.FC<LiveInvoiceItemRowProps> = ({
 						{item.category}
 					</span>
 				</div>
-				<span className="text-xs font-medium text-[var(--ink,#0f172a)] line-clamp-2">
+				<span className="text-xs font-medium text-[var(--ink)] line-clamp-2">
 					{item.title}
 				</span>
 				<div className="flex items-center gap-2 mt-1">
@@ -74,7 +74,7 @@ export const LiveInvoiceItemRow: React.FC<LiveInvoiceItemRowProps> = ({
 				</div>
 			</div>
 			<div className="text-right shrink-0">
-				<span className="dente-money text-sm font-bold text-[var(--ink,#0f172a)] font-sans tabular-nums">
+				<span className="dente-money text-sm font-bold text-[var(--ink)] font-sans tabular-nums">
 					{itemSubtotal.toLocaleString("ru-RU")} ₽
 				</span>
 				{item.quantity > 1 && (

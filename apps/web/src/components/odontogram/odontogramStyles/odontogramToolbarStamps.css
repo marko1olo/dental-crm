@@ -54,21 +54,21 @@
 	border-color: rgba(16, 185, 129, 0.35);
 }
 .odontogram-toolbar__btn--primary-cta {
-	background: var(--teal, #0d9488);
-	color: #ffffff;
+	background: var(--primary);
+	color: var(--primary-fg);
 	font-weight: 700;
-	border: 1px solid var(--teal-dark, #0f766e);
-	box-shadow: 0 1px 3px rgba(13, 148, 136, 0.35);
+	border: 1px solid var(--primary-strong);
+	box-shadow: 0 1px 3px var(--primary-shadow);
 }
 .odontogram-toolbar__btn--primary-cta:hover {
-	background: var(--teal-dark, #0f766e);
-	color: #ffffff;
-	box-shadow: 0 2px 5px rgba(13, 148, 136, 0.45);
+	background: var(--primary-hover);
+	color: var(--primary-fg);
+	box-shadow: 0 2px 5px var(--primary-shadow);
 }
-:is([data-theme="dark"], html.dark) .odontogram-toolbar__btn--primary-cta {
-	background: var(--teal, #0d9488);
-	color: #ffffff;
-	border-color: rgba(255, 255, 255, 0.25);
+:is([data-theme="dark"], [data-theme="oled"], html.dark:not([data-theme="light"])) .odontogram-toolbar__btn--primary-cta {
+	background: var(--primary);
+	color: var(--primary-fg);
+	border-color: var(--line-strong);
 }
 .odontogram-stamp-palette {
 	background: var(--paper, #ffffff);
@@ -114,10 +114,10 @@
 }
 
 .odontogram-stamp-tool-btn--active {
-	background: var(--teal-surface, rgba(13, 148, 136, 0.12));
-	border-color: var(--primary, #0d9488);
-	color: var(--primary-text, var(--accent-text, #0f766e));
-	box-shadow: 0 0 0 1px var(--primary, #0d9488);
+	background: var(--teal-surface);
+	border-color: var(--primary);
+	color: var(--primary-text);
+	box-shadow: 0 0 0 1px var(--primary);
 }
 .odontogram-stamp-tool-btn--active span {
 	color: inherit;
@@ -154,51 +154,51 @@
 	outline: none;
 	box-shadow: 0 0 0 2px var(--primary-ring);
 }
-:is([data-theme="dark"], html.dark) .odontogram-toolbar__btn {
+:is([data-theme="dark"], [data-theme="oled"], html.dark:not([data-theme="light"])) .odontogram-toolbar__btn {
 	background: var(--paper);
 	border-color: var(--line);
 	color: var(--ink);
 }
-:is([data-theme="dark"], html.dark) .odontogram-tools-trigger-btn {
+:is([data-theme="dark"], [data-theme="oled"], html.dark:not([data-theme="light"])) .odontogram-tools-trigger-btn {
 	background: var(--paper);
 	border-color: var(--line);
 	color: var(--ink);
 }
-:is([data-theme="dark"], html.dark) .odontogram-stamp-palette {
+:is([data-theme="dark"], [data-theme="oled"], html.dark:not([data-theme="light"])) .odontogram-stamp-palette {
 	background: var(--paper-soft);
 	border-color: var(--line-strong);
 	box-shadow: var(--shadow-2);
 }
-:is([data-theme="dark"], html.dark) .odontogram-unified-console .odontogram-stamp-palette {
+:is([data-theme="dark"], [data-theme="oled"], html.dark:not([data-theme="light"])) .odontogram-unified-console .odontogram-stamp-palette {
 	background: transparent;
 	border: none;
 	box-shadow: none;
 }
 /* Dark Mode overrides — keep neutral surface */
-:is([data-theme="dark"], html.dark) .odontogram-stamp-tool-btn {
+:is([data-theme="dark"], [data-theme="oled"], html.dark:not([data-theme="light"])) .odontogram-stamp-tool-btn {
 	background: rgba(255, 255, 255, 0.04);
-	border-color: var(--line, rgba(255, 255, 255, 0.14));
-	color: var(--ink, #f1f5f9);
+	border-color: var(--line);
+	color: var(--ink);
 }
-:is([data-theme="dark"], html.dark) .odontogram-stamp-tool-btn:hover {
+:is([data-theme="dark"], [data-theme="oled"], html.dark:not([data-theme="light"])) .odontogram-stamp-tool-btn:hover {
 	background: rgba(255, 255, 255, 0.08);
-	border-color: var(--line-strong, rgba(255, 255, 255, 0.28));
+	border-color: var(--line-strong);
 }
 
-:is([data-theme="dark"], html.dark) .odontogram-stamp-tool-btn--active {
-	background: var(--teal-surface, rgba(45, 212, 191, 0.14));
-	border-color: var(--primary-text, #2dd4bf);
-	color: var(--primary-text, #2dd4bf);
-	box-shadow: 0 0 0 1px var(--primary-text, #2dd4bf);
+:is([data-theme="dark"], [data-theme="oled"], html.dark:not([data-theme="light"])) .odontogram-stamp-tool-btn--active {
+	background: var(--teal-surface);
+	border-color: var(--primary-text);
+	color: var(--primary-text);
+	box-shadow: 0 0 0 1px var(--primary-text);
 }
-:is([data-theme="dark"], html.dark) .odontogram-stamp-inspection-btn {
-	background: var(--paper, #18181b);
-	border-color: rgba(255, 255, 255, 0.18);
-	color: var(--ink, #f4f4f5);
+:is([data-theme="dark"], [data-theme="oled"], html.dark:not([data-theme="light"])) .odontogram-stamp-inspection-btn {
+	background: var(--paper);
+	border-color: var(--line-strong);
+	color: var(--ink);
 }
-:is([data-theme="dark"], html.dark) .odontogram-stamp-inspection-btn:hover {
+:is([data-theme="dark"], [data-theme="oled"], html.dark:not([data-theme="light"])) .odontogram-stamp-inspection-btn:hover {
 	background: rgba(255, 255, 255, 0.08);
-	border-color: rgba(255, 255, 255, 0.3);
+	border-color: var(--line-strong);
 }
 [data-testid="odontogram-all-defects-popover"] .odontogram-catalog-popover__search-input {
 	padding-left: 2.25rem;
@@ -220,7 +220,7 @@
 [data-testid="odontogram-all-defects-popover"] .odontogram-catalog-popover__item:hover {
 	background: var(--paper-soft, #f8fafc);
 }
-:is([data-theme="dark"], html.dark) [data-testid="odontogram-all-defects-popover"] .odontogram-catalog-popover__item:hover {
+:is([data-theme="dark"], [data-theme="oled"], html.dark:not([data-theme="light"])) [data-testid="odontogram-all-defects-popover"] .odontogram-catalog-popover__item:hover {
 	background: rgba(255, 255, 255, 0.08);
 }
 @media (min-width: 769px) and (max-height: 820px) {

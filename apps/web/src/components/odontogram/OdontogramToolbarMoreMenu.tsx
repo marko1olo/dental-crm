@@ -90,7 +90,7 @@ export const OdontogramToolbarMoreMenu: React.FC<OdontogramToolbarMoreMenuProps>
 							}
 						: undefined
 				}
-				className="fixed z-[var(--z-modal-popover,150)] w-80 sm:w-84 max-w-[calc(100vw-16px)] p-2 rounded-xl shadow-xl bg-[var(--paper,#ffffff)] border border-[var(--line,#e2e8f0)] text-[var(--ink,#0f172a)] flex flex-col gap-2 max-h-[82vh] overflow-y-auto"
+				className="fixed z-[var(--z-modal-popover,150)] w-80 sm:w-84 max-w-[calc(100vw-16px)] p-2 rounded-xl shadow-xl bg-[var(--paper)] border border-[var(--line)] text-[var(--ink)] flex flex-col gap-2 max-h-[82vh] overflow-y-auto"
 				role="menu"
 				aria-label="Дополнительные инструменты"
 				data-testid="odontogram-more-menu-popover"
@@ -123,12 +123,12 @@ export const OdontogramToolbarMoreMenu: React.FC<OdontogramToolbarMoreMenuProps>
 					onClick={() => props.setIsMoreMenuOpen((prev) => !prev)}
 					leftIcon={
 						<SlidersHorizontal
-							className={`w-4 h-4 shrink-0 ${props.isMoreMenuOpen ? "text-[var(--primary,#0d9488)]" : "text-[var(--ink-muted,#64748b)]"}`}
+							className={`w-4 h-4 shrink-0 ${props.isMoreMenuOpen ? "text-[var(--primary-text)]" : "text-[var(--ink-muted)]"}`}
 						/>
 					}
 					rightIcon={
 						<ChevronDown
-							className={`w-3.5 h-3.5 shrink-0 transition-transform duration-200 ${props.isMoreMenuOpen ? "rotate-180 text-[var(--primary,#0d9488)]" : "text-[var(--ink-muted,#64748b)]"}`}
+							className={`w-3.5 h-3.5 shrink-0 transition-transform duration-200 ${props.isMoreMenuOpen ? "rotate-180 text-[var(--primary-text)]" : "text-[var(--ink-muted)]"}`}
 						/>
 					}
 					className={`odontogram-tools-trigger-btn h-7 min-h-[28px] max-md:!h-11 max-md:!min-h-[44px] [&>span.truncate]:inline-flex [&>span.truncate]:items-center [&>span.truncate]:gap-1 ${
@@ -144,7 +144,7 @@ export const OdontogramToolbarMoreMenu: React.FC<OdontogramToolbarMoreMenuProps>
 					<span className="sm:hidden font-bold">Ещё</span>
 					<span className="hidden sm:inline font-bold">Инструменты</span>
 					{isActiveIndicator && (
-						<span className="inline-block align-middle w-1.5 h-1.5 rounded-full bg-[var(--primary,#0d9488)] animate-pulse shrink-0 ml-0.5" />
+						<span className="inline-block align-middle w-1.5 h-1.5 rounded-full bg-[var(--primary)] animate-pulse shrink-0 ml-0.5" />
 					)}
 				</DenteButton>
 

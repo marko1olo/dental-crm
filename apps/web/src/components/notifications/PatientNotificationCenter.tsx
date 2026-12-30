@@ -590,18 +590,18 @@ export function PatientNotificationCenter({
 
 	return (
 		<div
-			className={`flex flex-col h-full w-full bg-[var(--paper-strong,var(--paper,#ffffff))] text-[var(--ink,#0f172a)] border border-[var(--line,#e2e8f0)] max-md:border-0 rounded-xl max-md:rounded-none shadow-xs max-md:shadow-none overflow-hidden font-sans ${className}`}
+			className={`flex flex-col h-full w-full bg-[var(--paper-strong)] text-[var(--ink)] border border-[var(--line)] max-md:border-0 rounded-xl max-md:rounded-none shadow-xs max-md:shadow-none overflow-hidden font-sans ${className}`}
 			data-testid="patient-notification-center"
 		>
 			{/* Верхняя шапка центра уведомлений */}
-			<div className="flex items-center justify-between gap-2 px-3 sm:px-3.5 py-2 bg-[var(--paper-soft,#f8fafc)] border-b border-[var(--line,#e2e8f0)]">
+			<div className="flex items-center justify-between gap-2 px-3 sm:px-3.5 py-2 bg-[var(--paper-soft)] border-b border-[var(--line)]">
 				<div className="flex items-center gap-2 min-w-0">
-					<div className="w-7 h-7 rounded-lg bg-[var(--primary-soft)] flex items-center justify-center text-[var(--primary-text)] shrink-0">
+					<div className="w-7 h-7 rounded-lg bg-[var(--teal-soft)] flex items-center justify-center text-[var(--primary-text)] shrink-0">
 						<Bell size={15} aria-hidden="true" />
 					</div>
 					<div className="min-w-0">
 						<div className="flex items-center gap-1.5">
-							<h3 className="text-xs sm:text-sm font-bold text-[var(--ink,#0f172a)] leading-tight m-0 whitespace-nowrap">
+							<h3 className="text-xs sm:text-sm font-bold text-[var(--ink)] leading-tight m-0 whitespace-nowrap">
 								Центр уведомлений
 							</h3>
 							{unreadCount > 0 && (
@@ -789,7 +789,7 @@ export function PatientNotificationCenter({
 														? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25"
 														: item.category === "financial"
 															? "bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/25"
-															: "bg-teal-500/10 text-teal-600 dark:text-teal-400 border border-teal-500/25"
+															: "bg-[var(--teal-soft)] text-[var(--primary-text)] border border-[var(--teal-ring)]"
 									}`}
 								>
 									{item.priority === "critical" && item.category === "appointment" ? (
@@ -809,7 +809,7 @@ export function PatientNotificationCenter({
 
 								<div className="min-w-0 space-y-0.5">
 									<div className="flex items-center gap-1.5 flex-wrap">
-										<span className="font-bold text-xs text-[var(--ink,#0f172a)] leading-tight">
+										<span className="font-bold text-xs text-[var(--ink)] leading-tight">
 											{item.title}
 										</span>
 										{item.alertBadgeLabel ? (
@@ -820,7 +820,7 @@ export function PatientNotificationCenter({
 											<DenteBadge tone="danger">Срочно</DenteBadge>
 										) : null}
 										{item.category === "appointment" && (
-											<span className="px-1.5 py-0.5 rounded text-xs font-semibold bg-[var(--primary-soft)]">
+											<span className="px-1.5 py-0.5 rounded text-xs font-semibold bg-[var(--teal-soft)]">
 												<span className="text-[var(--primary-text)]">Сервисное</span>
 											</span>
 										)}
@@ -828,7 +828,7 @@ export function PatientNotificationCenter({
 											<span className="w-1.5 h-1.5 rounded-full bg-[var(--primary)] shrink-0" />
 										)}
 									</div>
-									<p className="text-xs text-[var(--ink,#0f172a)] leading-normal m-0 break-words">
+									<p className="text-xs text-[var(--ink)] leading-normal m-0 break-words">
 										{item.patientName && !item.description.includes(item.patientName) ? (
 											<>
 												<strong className="font-semibold">{item.patientName}</strong>
@@ -994,6 +994,7 @@ export function PatientNotificationCenter({
 											type="button"
 											variant="secondary"
 											size="sm"
+											className="max-md:min-w-[44px] max-md:min-h-[44px]"
 											onClick={() => handleNotificationAction(item)}
 											leftIcon={<Phone size={13} aria-hidden="true" />}
 											title="Набрать номер"
@@ -1005,8 +1006,9 @@ export function PatientNotificationCenter({
 											type="button"
 											variant="secondary"
 											size="sm"
+											className="max-md:min-w-[44px] max-md:min-h-[44px]"
 											onClick={() => handleQuickBookCall(item)}
-											leftIcon={<CalendarCheck size={13} className="text-[var(--primary)]" aria-hidden="true" />}
+											leftIcon={<CalendarCheck size={13} className="text-[var(--primary-text)]" aria-hidden="true" />}
 											title="Записать на приём"
 											aria-label="Записать на приём"
 											data-testid={`notif-book-call-${item.id}`}
@@ -1018,8 +1020,9 @@ export function PatientNotificationCenter({
 												type="button"
 												variant="ghost"
 												size="sm"
+												className="max-md:min-w-[44px] max-md:min-h-[44px]"
 												onClick={() => handleOpenPatientFromNotif(item)}
-												leftIcon={<UserCheck size={13} className="text-[var(--primary)]" aria-hidden="true" />}
+												leftIcon={<UserCheck size={13} className="text-[var(--primary-text)]" aria-hidden="true" />}
 												title="Открыть карту пациента"
 												aria-label="Открыть карту пациента"
 												data-testid={`notif-patient-card-${item.id}`}
@@ -1035,6 +1038,7 @@ export function PatientNotificationCenter({
 										type="button"
 										variant="secondary"
 										size="sm"
+										className="max-md:min-w-[44px] max-md:min-h-[44px]"
 										onClick={() => handleNotificationAction(item)}
 										leftIcon={<MessageSquare size={13} aria-hidden="true" />}
 										title="Открыть диалог WhatsApp"
@@ -1049,8 +1053,9 @@ export function PatientNotificationCenter({
 										type="button"
 										variant="secondary"
 										size="sm"
+										className="max-md:min-w-[44px] max-md:min-h-[44px]"
 										onClick={() => handleNotificationAction(item)}
-										leftIcon={<Calendar size={13} className="text-[var(--teal,#0d9488)]" aria-hidden="true" />}
+										leftIcon={<Calendar size={13} className="text-[var(--primary-text)]" aria-hidden="true" />}
 										title="Открыть расписание"
 										aria-label="Открыть расписание"
 									>
@@ -1063,8 +1068,9 @@ export function PatientNotificationCenter({
 										type="button"
 										variant="secondary"
 										size="sm"
+										className="max-md:min-w-[44px] max-md:min-h-[44px]"
 										onClick={() => handleNotificationAction(item)}
-										leftIcon={<UserCheck size={13} className="text-[var(--teal,#0d9488)]" aria-hidden="true" />}
+										leftIcon={<UserCheck size={13} className="text-[var(--primary-text)]" aria-hidden="true" />}
 										title="Открыть карту пациента"
 										aria-label="Открыть карту пациента"
 									>

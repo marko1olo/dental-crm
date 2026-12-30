@@ -273,9 +273,9 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({
 				size="sm"
 				type="button"
 				onClick={() => setIsOpen((prev) => !prev)}
-				className={`relative w-8 h-8 min-h-[32px] p-0 dente-tablet-touch-target ${
+				className={`relative w-8 h-8 min-h-[32px] max-md:w-11 max-md:h-11 max-md:min-w-[44px] max-md:min-h-[44px] p-0 dente-tablet-touch-target ${
 					isOpen
-						? "bg-[var(--primary-soft)] text-[var(--primary)] border-[var(--primary)] shadow-xs"
+						? "bg-[var(--teal-soft)] text-[var(--primary-text)] border-[var(--primary)] shadow-xs"
 						: ""
 				}`}
 				aria-label={
@@ -294,7 +294,7 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({
 					<Bell
 						size={16}
 						aria-hidden="true"
-						className={`transition-colors shrink-0 ${unreadCount > 0 ? "text-[var(--primary)]" : "opacity-80"}`}
+						className={`transition-colors shrink-0 ${unreadCount > 0 ? "text-[var(--primary-text)]" : "opacity-80"}`}
 					/>
 				}
 			/>

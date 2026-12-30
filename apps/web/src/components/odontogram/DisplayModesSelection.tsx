@@ -32,16 +32,16 @@ export const DisplayModesSelection: React.FC<DisplayModesSelectionProps> = ({
 			>
 				<span className="flex items-center gap-2.5 min-w-0">
 					<Trash2
-						className={`w-4 h-4 shrink-0 ${isFastExtractMode ? "text-[var(--primary)]" : "text-[var(--ink-muted)]"}`}
+						className={`w-4 h-4 shrink-0 ${isFastExtractMode ? "text-[var(--primary-text)]" : "text-[var(--ink-muted)]"}`}
 					/>
 					<div className="flex flex-col text-left min-w-0">
 						<span
-							className={`font-bold text-xs leading-tight ${isFastExtractMode ? "text-[var(--primary-text,var(--primary))]" : "text-[var(--ink)]"}`}
+							className={`font-bold text-xs leading-tight ${isFastExtractMode ? "text-[var(--primary-text)]" : "text-[var(--ink)]"}`}
 						>
 							Быстрое удаление зубов
 						</span>
 						<span
-							className={`text-[11px] font-normal truncate ${isFastExtractMode ? "text-[var(--primary-text,var(--primary))]" : "text-[var(--ink-muted)]"}`}
+							className={`text-[11px] font-normal truncate ${isFastExtractMode ? "text-[var(--primary-text)]" : "text-[var(--ink-muted)]"}`}
 						>
 							Экспресс-экстракция кликом по зубу
 						</span>
@@ -56,8 +56,8 @@ export const DisplayModesSelection: React.FC<DisplayModesSelectionProps> = ({
 				<div
 					className={`flex items-center justify-between min-h-[36px] max-md:min-h-[44px] px-2.5 py-1.5 rounded-lg border transition-colors ${
 						isMultiSelectMode
-							? "bg-[var(--teal-soft,rgba(13,148,136,0.12))] border-[var(--teal,#0d9488)]"
-							: "bg-[var(--paper,#ffffff)] border-[var(--line,#e2e8f0)] hover:bg-[var(--paper-soft,#f8fafc)]"
+							? "bg-[var(--teal-soft)] border-[var(--primary)]"
+							: "bg-[var(--paper)] border-[var(--line)] hover:bg-[var(--paper-soft)]"
 					}`}
 					data-testid="label-odontogram-multiselect"
 				>
@@ -67,13 +67,13 @@ export const DisplayModesSelection: React.FC<DisplayModesSelectionProps> = ({
 					>
 						<SlidersHorizontal
 							size={16}
-							className="text-[var(--teal,#0d9488)] shrink-0"
+							className="text-[var(--primary-text)] shrink-0"
 						/>
 						<div className="flex flex-col text-left min-w-0">
-							<span className="font-bold text-[12px] leading-tight text-[var(--ink,#0f172a)]">
+							<span className="font-bold text-[12px] leading-tight text-[var(--ink)]">
 								Групповое выделение (Shift)
 							</span>
-							<span className="text-[10px] font-normal text-[var(--ink-muted,#64748b)] truncate">
+							<span className="text-[10px] font-normal text-[var(--ink-muted)] truncate">
 								Выбор нескольких зубов кликом
 							</span>
 						</div>

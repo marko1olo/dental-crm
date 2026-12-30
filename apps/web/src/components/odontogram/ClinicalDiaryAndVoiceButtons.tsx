@@ -37,14 +37,14 @@ export const ClinicalDiaryAndVoiceButtons: React.FC<
 					title="Перенести статус формулы в дневник приёма"
 					data-testid="btn-hotpath-sync-all-to-diary"
 					leftIcon={<FileText
-						className="w-4 h-4 text-[var(--primary,#0d9488)] shrink-0"
+						className="w-4 h-4 text-[var(--primary-text)] shrink-0"
 					/>}
 				>
 					<div className="flex flex-col min-w-0">
-						<span className="font-bold text-xs leading-tight text-[var(--ink,#0f172a)]">
+						<span className="font-bold text-xs leading-tight text-[var(--ink)]">
 							В дневник приёма
 						</span>
-						<span className="text-[11px] font-normal text-[var(--ink-muted,#64748b)] truncate">
+						<span className="text-[11px] font-normal text-[var(--ink-muted)] truncate">
 							Синхронизация формулы с дневником
 						</span>
 					</div>
@@ -66,7 +66,7 @@ export const ClinicalDiaryAndVoiceButtons: React.FC<
 					className={`w-4 h-4 shrink-0 ${
 						isVoiceListening
 							? "text-current"
-							: "text-[var(--primary,#0d9488)]"
+							: "text-[var(--primary-text)]"
 					}`}
 				/>}
 			>

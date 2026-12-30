@@ -374,7 +374,7 @@ export const KnowledgeBaseHubModal: React.FC<KnowledgeBaseHubModalProps> = React
 											<div
 												className={`p-2 rounded-lg shrink-0 mt-0.5 border ${
 													isActive
-														? "bg-[var(--primary-soft)] text-[var(--primary)] border-[var(--primary)]/30"
+														? "bg-[var(--teal-soft)] text-[var(--primary-text)] border-[var(--primary)]/30"
 														: "bg-[var(--paper)] text-[var(--ink-muted)] border-[var(--line)]"
 												}`}
 											>
@@ -385,7 +385,7 @@ export const KnowledgeBaseHubModal: React.FC<KnowledgeBaseHubModalProps> = React
 												<div className="flex items-center justify-between gap-2">
 													<span
 														className={`text-xs font-semibold leading-snug ${
-															isActive ? "text-[var(--primary)]" : "text-[var(--ink)]"
+															isActive ? "text-[var(--primary-text)]" : "text-[var(--ink)]"
 														}`}
 													>
 														{article.shortTitle}
@@ -469,7 +469,7 @@ export const KnowledgeBaseHubModal: React.FC<KnowledgeBaseHubModalProps> = React
 									size="sm"
 									rightIcon={<ArrowRight className="w-4 h-4 shrink-0" />}
 									onClick={() => setActiveArticleId(nextArticle.id)}
-									className="text-[var(--primary)]"
+									className="text-[var(--primary-text)]"
 								>
 									{nextArticle.title}
 								</DenteButton>

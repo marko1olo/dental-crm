@@ -54,14 +54,14 @@ export const Tooth46CariesBar: React.FC<Tooth46CariesBarProps> = ({
 		<div
 			id="tooth46-caries-quick-bar"
 			data-testid="tooth46-caries-quick-bar"
-			className={`w-full flex flex-wrap items-center justify-center gap-3 py-2 px-3 rounded-xl border border-slate-200/80 dark:border-slate-700/80 bg-slate-50/80 dark:bg-slate-900/60 backdrop-blur-xs text-xs ${className}`}
+			className={`w-full flex flex-wrap items-center justify-center gap-3 py-2 px-3 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] backdrop-blur-xs text-xs ${className}`}
 		>
 			{/* Класс / Локализация */}
 			<div className="flex items-center gap-2">
-				<span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 shrink-0">
+				<span className="text-[11px] font-semibold text-[var(--ink-muted)] shrink-0">
 					Класс:
 				</span>
-				<div className="inline-flex p-0.5 rounded-lg bg-slate-200/60 dark:bg-slate-800/80 border border-slate-300/40 dark:border-slate-700/60" role="group" aria-label="Локализация кариеса">
+				<div className="inline-flex p-0.5 rounded-lg bg-[var(--paper)] border border-[var(--line)]" role="group" aria-label="Локализация кариеса">
 					{locs.map((loc) => {
 						const active = currentType === loc.type;
 						return (
@@ -88,10 +88,10 @@ export const Tooth46CariesBar: React.FC<Tooth46CariesBarProps> = ({
 
 			{/* 4 стадии ВОЗ (Пятно, Средний, Глубокий, Скол) */}
 			<div className="flex items-center gap-2">
-				<span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 shrink-0">
+				<span className="text-[11px] font-semibold text-[var(--ink-muted)] shrink-0">
 					Глубина:
 				</span>
-				<div className="inline-flex p-0.5 rounded-lg bg-slate-200/60 dark:bg-slate-800/80 border border-slate-300/40 dark:border-slate-700/60" role="group" aria-label="Стадия глубины поражения">
+				<div className="inline-flex p-0.5 rounded-lg bg-[var(--paper)] border border-[var(--line)]" role="group" aria-label="Стадия глубины поражения">
 					{DEPTH_STAGES.map((st) => {
 						const active = currentDepth === st.depth;
 						return (

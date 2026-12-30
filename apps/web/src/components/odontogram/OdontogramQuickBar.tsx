@@ -4,7 +4,7 @@
  * Mandate 8b / 8zi Sweet Spot: ~200-300 lines.
  * Single console <= 40px height with 2 functional islands:
  * - Island 1 (Left): View Mode Radios (Анатомическая / ГОСТ / Детская) + Dentition Switcher (Взрослый / Детский / Сменный)
- * - Island 2 (Right): Single Primary CTA «✓ Санирован» (#0d9488, 1-click Mandate 8e) + QuickActions & MoreMenu Dropdowns
+ * - Island 2 (Right): Single Primary CTA «✓ Санирован» (var(--primary), 1-click Mandate 8e) + QuickActions & MoreMenu Dropdowns
  */
 
 import { Calculator, ShieldCheck } from "lucide-react";
@@ -111,7 +111,7 @@ export const OdontogramQuickBar: React.FC<OdontogramQuickBarProps> = React.memo(
 							size="sm"
 							onClick={props.handleMarkIntactDentition}
 							className="odontogram-toolbar__btn h-7 min-h-[28px] max-md:!h-11 max-md:!min-h-[44px] px-2.5 max-[1399px]:px-2 max-md:px-3 text-xs whitespace-nowrap"
-							leftIcon={<ShieldCheck className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" aria-hidden="true" />}
+							leftIcon={<ShieldCheck className="w-3.5 h-3.5 text-[var(--primary-text)] shrink-0" aria-hidden="true" />}
 							title="Физиологическая норма: вся зубная формула отмечается интактной"
 							data-testid="mark-intact-dentition-btn"
 						>

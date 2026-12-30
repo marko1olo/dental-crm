@@ -22,7 +22,7 @@ export const LiveInvoiceCategoryBreakdown: React.FC<
 			{entries.map(([cat, stat]) => (
 				<span
 					key={cat}
-					className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[var(--paper-strong,var(--paper,#ffffff))] border border-[var(--border,#cbd5e1)] text-[var(--ink,#0f172a)] font-medium"
+					className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[var(--paper-strong)] border border-[var(--line)] text-[var(--ink)] font-medium"
 				>
 					<span>{cat}:</span>
 					<strong className="dente-money text-emerald-600 dark:text-emerald-400 font-sans tabular-nums">

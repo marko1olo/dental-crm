@@ -21,31 +21,31 @@ export const LanTelemetryStatus: React.FC<LanTelemetryStatusProps> = ({
 }) => {
 	return (
 		<div className="flex flex-wrap items-center justify-center gap-2.5 sm:gap-3.5 text-xs">
-			<div className="flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400 font-medium">
-				<span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+			<div className="flex items-center gap-1.5 text-[var(--ok-fg)] font-medium">
+				<span className="w-2 h-2 rounded-full bg-[var(--ok-fg)] animate-pulse" />
 				<span>LAN готов</span>
 			</div>
 
 			{showPing && pingMs !== null && (
-				<div className="flex items-center gap-1 text-[var(--muted,#64748b)]">
+				<div className="flex items-center gap-1 text-[var(--muted)]">
 					<span>Пинг:</span>
-					<span className="font-mono font-semibold text-emerald-600 dark:text-emerald-400">
+					<span className="font-mono font-semibold text-[var(--ok-fg)]">
 						{`${pingMs} мс`}
 					</span>
 				</div>
 			)}
 
-			<div className="flex items-center gap-1 text-[var(--muted,#64748b)]">
-				<Smartphone className="w-3.5 h-3.5 text-[var(--teal,#0d9488)] shrink-0" />
+			<div className="flex items-center gap-1 text-[var(--muted)]">
+				<Smartphone className="w-3.5 h-3.5 text-[var(--primary-text)] shrink-0" />
 				<span>Подключено:</span>
-				<span className="font-mono font-semibold text-[var(--ink,#0f172a)]">
+				<span className="font-mono font-semibold text-[var(--ink)]">
 					{connectedPeersCount}
 				</span>
 			</div>
 
-			<div className="text-[var(--muted,#64748b)] flex items-center gap-1">
+			<div className="text-[var(--muted)] flex items-center gap-1">
 				<span>QR активен:</span>
-				<span className="font-mono text-[var(--ink,#0f172a)] font-medium">
+				<span className="font-mono text-[var(--ink)] font-medium">
 					{formattedTime}
 				</span>
 			</div>
@@ -61,7 +61,7 @@ export const LanTelemetryStatus: React.FC<LanTelemetryStatusProps> = ({
 				leftIcon={
 					<RefreshCw
 						className={`w-4 h-4 shrink-0 ${
-							isRefreshing ? "animate-spin text-[var(--teal,#0d9488)]" : "text-current"
+							isRefreshing ? "animate-spin text-[var(--primary-text)]" : "text-current"
 						}`}
 					/>
 				}

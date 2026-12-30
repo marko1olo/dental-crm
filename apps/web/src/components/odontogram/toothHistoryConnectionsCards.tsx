@@ -175,7 +175,7 @@ export const ToothConnectionsSummaryCards: React.FC<SummaryCardsProps> = ({
 				<div className="space-y-1">
 					<div className="flex items-center justify-between gap-2">
 						<span className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--ink-muted)]">
-							<Camera className="w-4 h-4 shrink-0 text-[var(--primary)]" />
+							<Camera className="w-4 h-4 shrink-0 text-[var(--primary-text)]" />
 							<span>Снимки</span>
 						</span>
 						<DenteBadge tone={totalScans > 0 ? "accent" : "neutral"}>
@@ -230,7 +230,7 @@ export const ToothConnectionsSummaryCards: React.FC<SummaryCardsProps> = ({
 				<div className="space-y-1">
 					<div className="flex items-center justify-between gap-2">
 						<span className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--ink-muted)]">
-							<Receipt className="w-4 h-4 shrink-0 text-[var(--primary)]" />
+							<Receipt className="w-4 h-4 shrink-0 text-[var(--primary-text)]" />
 							<span>Счета</span>
 						</span>
 						<DenteBadge tone={invoiceTone}>
@@ -301,7 +301,7 @@ export const ToothConnectionsSummaryCards: React.FC<SummaryCardsProps> = ({
 				<div className="space-y-1">
 					<div className="flex items-center justify-between gap-2">
 						<span className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--ink-muted)]">
-							<FlaskConical className="w-4 h-4 shrink-0 text-[var(--primary)]" />
+							<FlaskConical className="w-4 h-4 shrink-0 text-[var(--primary-text)]" />
 							<span>ЗТЛ</span>
 						</span>
 						<DenteBadge tone={latestLab ? "info" : "neutral"}>
@@ -346,7 +346,7 @@ export const ToothConnectionsSummaryCards: React.FC<SummaryCardsProps> = ({
 				<div className="space-y-1">
 					<div className="flex items-center justify-between gap-2">
 						<span className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--ink-muted)]">
-							<ShieldCheck className="w-4 h-4 shrink-0 text-[var(--primary)]" />
+							<ShieldCheck className="w-4 h-4 shrink-0 text-[var(--primary-text)]" />
 							<span>Гарантия</span>
 						</span>
 						<DenteBadge tone={warrantyTone}>

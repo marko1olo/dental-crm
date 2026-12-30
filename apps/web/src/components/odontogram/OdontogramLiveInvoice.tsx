@@ -54,7 +54,7 @@ export const OdontogramLiveInvoice: React.FC<OdontogramLiveInvoiceProps> = ({
 
 	return (
 		<aside
-			className={`odontogram-live-invoice-panel flex flex-col bg-[var(--paper-strong,var(--paper,#ffffff))] text-[var(--ink,#0f172a)] border border-[var(--border,#cbd5e1)] rounded-2xl shadow-2xl transition-all duration-300 w-full sm:max-w-md overflow-hidden ${className}`.trim()}
+			className={`odontogram-live-invoice-panel flex flex-col bg-[var(--paper-strong)] text-[var(--ink)] border border-[var(--line)] rounded-2xl shadow-2xl transition-all duration-300 w-full sm:max-w-md overflow-hidden ${className}`.trim()}
 			data-testid="odontogram-live-invoice"
 			aria-label="Живая смета и план лечения"
 		>

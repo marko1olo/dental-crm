@@ -56,7 +56,7 @@ export const DisplayModesToggles: React.FC<DisplayModesTogglesProps> = ({
 			>
 				<span className="flex items-center gap-2.5 min-w-0">
 					{showWisdomTeeth ? (
-						<Eye className="w-4 h-4 shrink-0 text-[var(--primary)]" />
+						<Eye className="w-4 h-4 shrink-0 text-[var(--primary-text)]" />
 					) : (
 						<EyeOff className="w-4 h-4 shrink-0 text-[var(--ink-muted)]" />
 					)}
@@ -91,7 +91,7 @@ export const DisplayModesToggles: React.FC<DisplayModesTogglesProps> = ({
 					>
 						<span className="flex items-center gap-2.5 min-w-0">
 							<Box
-								className={`w-4 h-4 shrink-0 ${effectiveRenderMode === "raster3d" ? "text-[var(--primary)]" : "text-[var(--ink-muted)]"}`}
+								className={`w-4 h-4 shrink-0 ${effectiveRenderMode === "raster3d" ? "text-[var(--primary-text)]" : "text-[var(--ink-muted)]"}`}
 							/>
 							<div className="flex flex-col text-left min-w-0">
 								<span className="font-bold text-xs leading-tight text-[var(--ink)]">
@@ -122,7 +122,7 @@ export const DisplayModesToggles: React.FC<DisplayModesTogglesProps> = ({
 					>
 						<span className="flex items-center gap-2.5 min-w-0">
 							<Waves
-								className={`w-4 h-4 shrink-0 ${effectiveShowGingival ? "text-[var(--primary)]" : "text-[var(--ink-muted)]"}`}
+								className={`w-4 h-4 shrink-0 ${effectiveShowGingival ? "text-[var(--primary-text)]" : "text-[var(--ink-muted)]"}`}
 							/>
 							<div className="flex flex-col text-left min-w-0">
 								<span className="font-bold text-xs leading-tight text-[var(--ink)]">
@@ -153,7 +153,7 @@ export const DisplayModesToggles: React.FC<DisplayModesTogglesProps> = ({
 					>
 						<span className="flex items-center gap-2.5 min-w-0">
 							<Activity
-								className={`w-4 h-4 shrink-0 ${showPulpAndCanals ? "text-[var(--primary)]" : "text-[var(--ink-muted)]"}`}
+								className={`w-4 h-4 shrink-0 ${showPulpAndCanals ? "text-[var(--primary-text)]" : "text-[var(--ink-muted)]"}`}
 							/>
 							<div className="flex flex-col text-left min-w-0">
 								<span className="font-bold text-xs leading-tight text-[var(--ink)]">

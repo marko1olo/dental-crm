@@ -46,7 +46,7 @@ export const LiveInvoiceSummaryFooter: React.FC<
 					</div>
 				)}
 				<div className="flex items-center justify-between text-sm font-bold pt-1 border-t border-[var(--border,#cbd5e1)]">
-					<span className="text-[var(--ink,#0f172a)]">Итого к оплате:</span>
+					<span className="text-[var(--ink)]">Итого к оплате:</span>
 					<span className="dente-money text-lg font-black text-emerald-600 dark:text-emerald-400 font-sans tabular-nums">
 						{netTotalPrice.toLocaleString("ru-RU")} ₽
 					</span>

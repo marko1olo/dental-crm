@@ -113,7 +113,7 @@ export const EgiszAuditLogDrawer: React.FC<EgiszAuditLogDrawerProps> = ({
 					}}
 				>
 					<div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-						<FileText size={18} style={{ color: "var(--teal, #0d9488)" }} aria-hidden="true" />
+						<FileText size={18} style={{ color: "var(--primary-text)" }} aria-hidden="true" />
 						<h3
 							style={{
 								margin: 0,
@@ -176,14 +176,14 @@ export const EgiszAuditLogDrawer: React.FC<EgiszAuditLogDrawerProps> = ({
 												borderRadius: 6,
 												border: "1px solid var(--line)",
 												background: isSuccess
-													? "rgba(13, 148, 136, 0.1)"
+													? "var(--teal-soft)"
 													: isError
-														? "rgba(225, 29, 72, 0.1)"
-														: "rgba(100, 116, 139, 0.1)",
+														? "var(--bad-bg)"
+														: "var(--paper-soft)",
 												color: isSuccess
-													? "var(--teal, #0d9488)"
+													? "var(--primary-text)"
 													: isError
-														? "#e11d48"
+														? "var(--bad-fg)"
 														: "var(--muted)",
 												flexShrink: 0,
 											}}
@@ -214,10 +214,10 @@ export const EgiszAuditLogDrawer: React.FC<EgiszAuditLogDrawerProps> = ({
 												marginTop: 6,
 												padding: "6px 10px",
 												borderRadius: 6,
-												background: "rgba(225, 29, 72, 0.08)",
-												border: "1px solid rgba(225, 29, 72, 0.2)",
+												background: "var(--bad-bg)",
+												border: "1px solid var(--bad-fg)",
 												fontSize: 11,
-												color: "#be123c",
+												color: "var(--bad-fg)",
 											}}
 										>
 											{item.flkError}

@@ -23,14 +23,14 @@
 }
 
 .tooth-menu-btn.filled {
-	background-color: var(--teal-soft, rgba(13, 148, 136, 0.14));
+	background-color: var(--teal-soft);
 	color: var(--teal-text);
-	border-color: var(--teal, #0d9488);
+	border-color: var(--teal);
 }
 
 .tooth-menu-btn.filled:hover {
-	background-color: var(--teal-soft, rgba(13, 148, 136, 0.22));
-	border-color: var(--teal, #0d9488);
+	background-color: var(--teal-soft);
+	border-color: var(--teal);
 	opacity: 0.9;
 }
 
@@ -68,23 +68,23 @@
 	stroke-dasharray: 4 2;
 }
 
-:is([data-theme="dark"], html.dark) .implant-screw-thread {
+:is([data-theme="dark"], [data-theme="oled"], html.dark:not([data-theme="light"])) .implant-screw-thread {
 	stroke: var(--muted);
 	fill: var(--line-strong);
 }
 
-:is([data-theme="dark"], html.dark) .bridge-connector-line {
+:is([data-theme="dark"], [data-theme="oled"], html.dark:not([data-theme="light"])) .bridge-connector-line {
 	stroke: #64748b;
 }
 
-:is([data-theme="dark"], html.dark) .tooth-menu-btn.crown {
-	background-color: rgba(59, 130, 246, 0.2);
-	color: #60a5fa;
-	border-color: rgba(59, 130, 246, 0.45);
+:is([data-theme="dark"], [data-theme="oled"], html.dark:not([data-theme="light"])) .tooth-menu-btn.crown {
+	background-color: var(--info-bg);
+	color: var(--info-fg);
+	border-color: var(--info-fg);
 }
 
-:is([data-theme="dark"], html.dark) .tooth-menu-btn.filled {
-	background-color: rgba(13, 148, 136, 0.25);
-	color: #2dd4bf;
-	border-color: rgba(13, 148, 136, 0.5);
+:is([data-theme="dark"], [data-theme="oled"], html.dark:not([data-theme="light"])) .tooth-menu-btn.filled {
+	background-color: var(--teal-soft);
+	color: var(--primary-text);
+	border-color: var(--primary);
 }

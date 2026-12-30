@@ -165,7 +165,7 @@ export const STAMP_OPTIONS: readonly StampOption[] = [
 		state: "Root_Canal_Treated",
 		label: "Каналы лечены",
 		testId: "quick-trigger-root-canal-btn",
-		colorDotClass: "bg-[#0d9488]",
+		colorDotClass: "bg-[var(--primary)]",
 		description: "Лечены каналы",
 		categories: ["endo_surgery"],
 	},
@@ -572,7 +572,7 @@ export const OdontogramStampPalette: React.FC<OdontogramStampPaletteProps> = Rea
 						aria-expanded={isPaletteOpen}
 						data-testid="toggle-palette-customize-btn"
 						className="max-md:!min-h-[44px] max-md:!h-11"
-						leftIcon={<Palette className="w-3.5 h-3.5 shrink-0 text-[var(--primary)]" aria-hidden="true" />}
+						leftIcon={<Palette className="w-3.5 h-3.5 shrink-0 text-[var(--primary-text)]" aria-hidden="true" />}
 						title="Пресеты палитры и пользовательские отметки"
 					>
 						<span>Палитра</span>

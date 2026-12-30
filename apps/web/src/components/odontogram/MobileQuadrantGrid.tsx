@@ -25,7 +25,7 @@ export const MobileQuadrantGrid: React.FC<MobileQuadrantGridProps> = memo(
 							data-testid={quad.testId}
 							className={`mobile-quadrant-btn !h-[44px] !min-h-[44px] !px-2.5 !py-1.5 !rounded-xl !justify-between gap-1.5 ${
 								isActive
-									? "active !bg-[var(--teal-surface)] !border-[var(--primary)] !text-[var(--primary-text,var(--primary))] font-bold"
+									? "active !bg-[var(--teal-surface)] !border-[var(--primary)] !text-[var(--primary-text)] font-bold"
 									: ""
 							}`}
 						>
@@ -41,7 +41,7 @@ export const MobileQuadrantGrid: React.FC<MobileQuadrantGridProps> = memo(
 							<span
 								className={`text-[11px] font-bold font-mono px-1.5 py-0.5 rounded-md shrink-0 ${
 									isActive
-										? "bg-[var(--primary)]/15 text-[var(--primary-text,var(--primary))]"
+										? "bg-[var(--teal-soft)] text-[var(--primary-text)]"
 										: "bg-[var(--odontogram-surface,var(--paper-soft))] text-[var(--odontogram-ink-muted,var(--muted))] border border-[var(--odontogram-border-subtle,var(--line))]"
 								}`}
 							>

@@ -82,10 +82,10 @@ export const TONE_STYLES: Record<
 	{ readonly headline: string; readonly icon: string }
 > = {
 	neutral: {
-		headline: "text-[var(--ink,#0f172a)]",
-		icon: "text-[var(--muted,#64748b)]",
+		headline: "text-[var(--ink)]",
+		icon: "text-[var(--muted)]",
 	},
-	info: { headline: "text-[var(--ink,#0f172a)]", icon: "text-[var(--teal,#0d9488)]" },
+	info: { headline: "text-[var(--ink)]", icon: "text-[var(--primary-text)]" },
 	warning: {
 		headline: "text-amber-800 dark:text-amber-300",
 		icon: "text-amber-500",

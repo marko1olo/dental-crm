@@ -77,7 +77,7 @@ export const QuickActionsBatchOps: React.FC<QuickActionsBatchOpsProps> = ({
 						data-testid="mark-frontal-hygiene-btn"
 						leftIcon={<Sparkles
 							size={13}
-							className="text-[var(--primary)] shrink-0"
+							className="text-[var(--primary-text)] shrink-0"
 						/>}
 					>
 						<span className="truncate">Пакетная гигиена (13–23, 33–43)</span>
@@ -147,7 +147,7 @@ export const AdultQuadrantsButtons: React.FC<AdultQuadrantsButtonsProps> = ({
 	};
 
 	const btnCls =
-		"flex-1 min-h-[44px] sm:min-h-[36px] h-11 sm:h-9 text-xs font-bold text-[var(--ink-muted,#64748b)] hover:text-[var(--ink,#0f172a)]";
+		"flex-1 min-h-[44px] sm:min-h-[36px] h-11 sm:h-9 text-xs font-bold text-[var(--ink-muted)] hover:text-[var(--ink)]";
 	const frontCls = btnCls;
 
 	return (
@@ -232,7 +232,7 @@ export const PediatricQuadrantsButtons: React.FC<PediatricQuadrantsButtonsProps>
 	};
 
 	const btnCls =
-		"flex-1 min-h-[44px] sm:min-h-[36px] h-11 sm:h-9 text-xs font-bold text-[var(--ink-muted,#64748b)] hover:text-[var(--ink,#0f172a)]";
+		"flex-1 min-h-[44px] sm:min-h-[36px] h-11 sm:h-9 text-xs font-bold text-[var(--ink-muted)] hover:text-[var(--ink)]";
 	const frontCls = btnCls;
 
 	return (

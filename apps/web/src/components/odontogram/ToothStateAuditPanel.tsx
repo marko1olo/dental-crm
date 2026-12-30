@@ -154,7 +154,7 @@ export const ToothStateAuditPanel: React.FC<ToothStateAuditPanelProps> = ({
 		>
 			<summary className="cursor-pointer select-none flex items-center justify-between gap-2 text-xs font-semibold text-[var(--ink)]">
 				<span className="inline-flex items-center gap-1.5">
-					<Activity className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" aria-hidden="true" />
+					<Activity className="w-3.5 h-3.5 text-[var(--primary-text)] shrink-0" aria-hidden="true" />
 					<span>Журнал статусов формулы и быстрая отметка</span>
 				</span>
 				<span className="text-[var(--ink-muted)] font-normal">

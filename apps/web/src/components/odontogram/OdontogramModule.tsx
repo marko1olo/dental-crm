@@ -110,7 +110,7 @@ export const OdontogramModule = React.memo(
 		});
 
 		return (
-			<div className="flex flex-col gap-1.5 w-full text-[var(--odontogram-ink,#0f172a)]">
+			<div className="flex flex-col gap-1.5 w-full text-[var(--odontogram-ink,var(--ink))]">
 				<div className="w-full min-w-0 flex flex-col gap-1.5 relative">
 					{syncFacade?.sync?.teethLoad?.phase === "loading" && (
 						<div role="status" aria-live="polite" className="sr-only">

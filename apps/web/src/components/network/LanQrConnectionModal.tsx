@@ -65,11 +65,11 @@ export const LanQrConnectionModal: React.FC<LanQrConnectionModalProps> = ({ isOp
 			testId="lan-qr-connection-modal"
 			headerActions={
 				c.hasActiveHotspot ? (
-					<span className="h-5 px-2 rounded-full text-xs font-medium bg-[var(--success-soft,rgba(16,185,129,0.12))] text-[var(--primary)] inline-flex items-center gap-1"><Radio className="w-3 h-3 animate-pulse" />Точка доступа</span>
+					<span className="h-5 px-2 rounded-full text-xs font-medium bg-[var(--ok-bg)] text-[var(--ok-fg)] inline-flex items-center gap-1"><Radio className="w-3 h-3 animate-pulse" />Точка доступа</span>
 				) : undefined
 			}
 			footer={
-				<div className="flex items-center gap-2 text-xs text-[var(--ink-muted,var(--muted))]"><ShieldCheck className="w-4 h-4 text-[var(--primary)] shrink-0" /><span>Защищённое подключение по локальной сети клиники</span></div>
+				<div className="flex items-center gap-2 text-xs text-[var(--ink-muted,var(--muted))]"><ShieldCheck className="w-4 h-4 text-[var(--primary-text)] shrink-0" /><span>Защищённое подключение по локальной сети клиники</span></div>
 			}
 		>
 				<div className="px-4 pt-2 pb-1.5 border-b border-[var(--line)] bg-[var(--paper)] space-y-1.5 shrink-0">

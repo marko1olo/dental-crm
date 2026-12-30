@@ -64,21 +64,21 @@
 	opacity: 0.92;
 }
 
-:is([data-theme="dark"], html.dark) .pediatric-resorption-strip {
+:is([data-theme="dark"], [data-theme="oled"], html.dark:not([data-theme="light"])) .pediatric-resorption-strip {
 	background: var(--paper-soft);
 	border-color: var(--line);
 }
 
-:is([data-theme="dark"], html.dark) .pediatric-resorption-stage-chip {
+:is([data-theme="dark"], [data-theme="oled"], html.dark:not([data-theme="light"])) .pediatric-resorption-stage-chip {
 	background: var(--paper);
 	border-color: var(--line);
 	color: var(--ink);
 }
 
-:is([data-theme="dark"], html.dark) .pediatric-tooth-badge {
-	color: #38bdf8;
-	background: rgba(2, 132, 199, 0.2);
-	border-color: rgba(56, 189, 248, 0.4);
+:is([data-theme="dark"], [data-theme="oled"], html.dark:not([data-theme="light"])) .pediatric-tooth-badge {
+	color: var(--info-fg);
+	background: var(--info-bg);
+	border-color: var(--info-fg);
 }
 
 /* Pediatric Mixed Dentition Modal & Timeline Age Slider */

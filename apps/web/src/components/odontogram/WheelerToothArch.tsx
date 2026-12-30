@@ -357,7 +357,7 @@ export const WheelerToothArch: React.FC<WheelerToothArchProps> = React.memo(({
 			{mode === "history" && (
 				<div className="hidden md:flex w-full items-center justify-between px-2 py-1 mb-1 border-b border-[var(--line)] text-xs text-[var(--ink-muted)]">
 					<div className="flex items-center gap-1.5 font-semibold text-[var(--ink)]">
-						<History className="w-4 h-4 text-[var(--primary)]" />
+						<History className="w-4 h-4 text-[var(--primary-text)]" />
 						<span>
 							{effectiveMode === "pediatric"
 								? "Историческая панорама Wheeler 2.5D (молочный прикус)"
@@ -372,7 +372,7 @@ export const WheelerToothArch: React.FC<WheelerToothArchProps> = React.memo(({
 							<span>Интактные (эмаль)</span>
 						</span>
 						<span className="flex items-center gap-1">
-							<span className="w-2.5 h-2.5 rounded-full bg-[var(--primary)]/70 border border-[var(--primary)] inline-block" />
+							<span className="w-2.5 h-2.5 rounded-full bg-[var(--teal-soft)] border border-[var(--primary)] inline-block" />
 							<span>Пролеченные (анамнез)</span>
 						</span>
 						<span className="flex items-center gap-1">

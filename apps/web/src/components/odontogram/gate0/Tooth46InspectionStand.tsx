@@ -75,7 +75,7 @@ export const Tooth46InspectionStand: React.FC = () => {
 		setLayers((prev) => ({ ...prev, caries: true, cariesDepth: depth }));
 	};
 
-	const bg = "bg-[var(--paper,#ffffff)] text-[var(--ink,#0f172a)]";
+	const bg = "bg-[var(--paper)] text-[var(--ink)]";
 
 	return (
 		<div
@@ -103,7 +103,7 @@ export const Tooth46InspectionStand: React.FC = () => {
 					/>
 				</div>
 			) : standMode === "arch32" ? (
-				<div className="w-full max-w-[1040px] flex justify-center py-4 bg-[var(--paper,#ffffff)] rounded-2xl border border-[var(--line,#e2e8f0)] dark:border-[var(--line,#334155)] shadow-xs">
+				<div className="w-full max-w-[1040px] flex justify-center py-4 bg-[var(--paper)] rounded-2xl border border-[var(--line)] shadow-xs">
 					<WheelerToothArch isDark={isDark} zoom={0.52} mode="interactive" />
 				</div>
 			) : (

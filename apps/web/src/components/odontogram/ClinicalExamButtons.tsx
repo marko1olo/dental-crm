@@ -46,7 +46,7 @@ export const ClinicalExamButtons: React.FC<ClinicalExamButtonsProps> = ({
 				className={`${itemCls} ${isPerioOpen ? "!bg-[var(--teal-surface)] !border-[var(--primary)]/50" : ""}`}
 				title="Пародонтологическая карта"
 				data-testid="btn-open-perio-chart"
-				leftIcon={<Activity className="w-4 h-4 text-[var(--primary)] shrink-0" />}
+				leftIcon={<Activity className="w-4 h-4 text-[var(--primary-text)] shrink-0" />}
 			>
 				<div className="flex flex-col min-w-0">
 					<span className="font-bold text-xs leading-tight text-[var(--ink)]">
@@ -67,7 +67,7 @@ export const ClinicalExamButtons: React.FC<ClinicalExamButtonsProps> = ({
 				title="Открыть подробную карточку зуба"
 				data-testid="more-menu-tooth-card"
 				leftIcon={<Stethoscope
-					className="w-4 h-4 text-[var(--primary-text,var(--primary))] shrink-0"
+					className="w-4 h-4 text-[var(--primary-text)] shrink-0"
 				/>}
 			>
 				<div className="flex flex-col min-w-0">

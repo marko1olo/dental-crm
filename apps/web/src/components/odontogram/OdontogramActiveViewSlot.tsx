@@ -222,15 +222,15 @@ export const OdontogramActiveViewSlot: React.FC<
 						data-testid="live-estimate-toast"
 						onMouseEnter={() => setIsToastHovered(true)}
 						onMouseLeave={() => setIsToastHovered(false)}
-						className="live-estimate-toast w-full px-3.5 py-2 rounded-xl bg-[var(--paper,#ffffff)] dark:bg-[var(--paper)] border border-[var(--primary,#0d9488)]/40 shadow-sm flex items-center justify-between gap-3 text-xs animate-in fade-in slide-in-from-top-1 duration-200"
+						className="live-estimate-toast w-full px-3.5 py-2 rounded-xl bg-[var(--paper)] border border-[var(--primary)]/40 shadow-sm flex items-center justify-between gap-3 text-xs animate-in fade-in slide-in-from-top-1 duration-200"
 					>
 						<div className="flex items-center gap-2 min-w-0">
-							<span className="w-2 h-2 rounded-full bg-[var(--primary,#0d9488)] shrink-0 animate-pulse" />
-							<span className="text-[var(--ink-muted,#64748b)]">Добавлено в расчёт:</span>
-							<span className="font-semibold text-[var(--ink,#0f172a)] dark:text-[var(--ink)] truncate">
+							<span className="w-2 h-2 rounded-full bg-[var(--primary)] shrink-0 animate-pulse" />
+							<span className="text-[var(--ink-muted)]">Добавлено в расчёт:</span>
+							<span className="font-semibold text-[var(--ink)] truncate">
 								Зуб {liveEstimateToast.toothNumbers.join(", ")} ({liveEstimateToast.state})
 							</span>
-							<span className="dente-money font-sans tabular-nums font-medium text-[var(--primary,#0d9488)] shrink-0">
+							<span className="dente-money font-sans tabular-nums font-medium text-[var(--primary-text)] shrink-0">
 								{liveEstimateToast.priceRub.toLocaleString("ru-RU")} ₽
 							</span>
 						</div>

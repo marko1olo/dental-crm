@@ -123,7 +123,7 @@ export const EgiszBlankPermissionsWidget: React.FC = () => {
 			{/* Верхний заголовок и панель действий */}
 			<div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, paddingBottom: 10, marginBottom: 10, borderBottom: "1px solid var(--line)", flexWrap: "wrap" }}>
 				<div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-					<FileText size={18} style={{ color: "var(--teal, #0d9488)", flexShrink: 0 }} aria-hidden="true" />
+					<FileText size={18} style={{ color: "var(--primary-text)", flexShrink: 0 }} aria-hidden="true" />
 					<h3 style={{ margin: 0, fontSize: 14, fontWeight: 700, color: "var(--ink)" }}>
 						Права доступа к бланкам РЭМД ЕГИСЗ
 					</h3>
@@ -168,7 +168,7 @@ export const EgiszBlankPermissionsWidget: React.FC = () => {
 
 			{/* Состояние справочника */}
 			<div style={{ display: "flex", alignItems: "flex-start", gap: 10 }}>
-				<StateIcon size={17} className={`shrink-0 mt-0.5 ${tone.icon} ${isLoading ? "animate-spin" : ""}`} style={{ color: "var(--teal, #0d9488)" }} aria-hidden="true" />
+				<StateIcon size={17} className={`shrink-0 mt-0.5 ${tone.icon} ${isLoading ? "animate-spin" : ""}`} style={{ color: "var(--primary-text)" }} aria-hidden="true" />
 				<div style={{ minWidth: 0 }}>
 					<p style={{ margin: 0, fontSize: 13, fontWeight: 600, color: "var(--ink)" }}>{state.headline}</p>
 					<p style={{ margin: "2px 0 0 0", fontSize: 11, color: "var(--muted)" }}>{state.detail}</p>

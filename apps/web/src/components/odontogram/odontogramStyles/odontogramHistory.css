@@ -86,13 +86,13 @@
 		background: var(--paper-soft);
 	}
 
-	:is([data-theme="dark"], html.dark) .tooth-history-panel {
+	:is([data-theme="dark"], [data-theme="oled"], html.dark:not([data-theme="light"])) .tooth-history-panel {
 		background: var(--paper);
 		border-color: var(--line);
 	}
 
-	:is([data-theme="dark"], html.dark) .tooth-history-event-card,
-	:is([data-theme="dark"], html.dark) .tooth-history-conn-card {
+	:is([data-theme="dark"], [data-theme="oled"], html.dark:not([data-theme="light"])) .tooth-history-event-card,
+	:is([data-theme="dark"], [data-theme="oled"], html.dark:not([data-theme="light"])) .tooth-history-conn-card {
 		background: var(--paper-soft);
 		border-color: var(--line);
 	}

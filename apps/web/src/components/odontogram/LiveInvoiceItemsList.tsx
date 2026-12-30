@@ -29,7 +29,7 @@ export const LiveInvoiceItemsList: React.FC<LiveInvoiceItemsListProps> = ({
 						size={36}
 						className="mb-2 opacity-40 text-cyan-600 dark:text-cyan-400"
 					/>
-					<p className="text-sm font-semibold text-[var(--ink,#0f172a)]">
+					<p className="text-sm font-semibold text-[var(--ink)]">
 						Все зубы интактны (здоровы)
 					</p>
 					<p className="text-xs max-w-xs mt-1 text-[var(--muted,#64748b)]">

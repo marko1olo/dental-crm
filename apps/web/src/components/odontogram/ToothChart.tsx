@@ -162,10 +162,10 @@ export const ToothChart: React.FC<ToothChartProps> = memo(({
 			{!hideExpressActions && (
 				<div
 					data-testid="tooth-chart-express-actions"
-					className="w-full flex items-center justify-between gap-1.5 px-3 py-1 mb-2 bg-[var(--paper-subtle,#f8fafc)] dark:bg-[var(--paper-strong,#0f172a)] border border-[var(--line)] rounded-xl flex-nowrap overflow-x-auto h-[36px] text-xs"
+					className="w-full flex items-center justify-between gap-1.5 px-3 py-1 mb-2 bg-[var(--paper-soft)] border border-[var(--line)] rounded-xl flex-nowrap overflow-x-auto h-[36px] text-xs"
 				>
 					<div className="flex items-center gap-1.5 font-semibold text-[var(--ink)] shrink-0">
-						<Sparkles className="w-3.5 h-3.5 text-[var(--primary)]" />
+						<Sparkles className="w-3.5 h-3.5 text-[var(--primary-text)]" />
 						<span>Экспресс-действия:</span>
 					</div>
 					<div className="flex items-center gap-1.5 flex-nowrap shrink-0">

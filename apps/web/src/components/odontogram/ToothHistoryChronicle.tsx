@@ -101,7 +101,7 @@ function renderEventIcon(kind: ToothHistoryEventKind | null): React.ReactNode {
 		case "diary":
 			return <FileText className="w-4 h-4 shrink-0 text-[var(--ok-fg)]" />;
 		case "plan":
-			return <Calendar className="w-4 h-4 shrink-0 text-[var(--primary)]" />;
+			return <Calendar className="w-4 h-4 shrink-0 text-[var(--primary-text)]" />;
 		case "state_change":
 			return <Activity className="w-4 h-4 shrink-0 text-[var(--warn-fg)]" />;
 		case "treatment_procedure":
@@ -109,9 +109,9 @@ function renderEventIcon(kind: ToothHistoryEventKind | null): React.ReactNode {
 		case "diary_revision":
 			return <FileEdit className="w-4 h-4 shrink-0 text-[var(--info-fg)]" />;
 		case "radiology_scan":
-			return <Camera className="w-4 h-4 shrink-0 text-[var(--primary)]" />;
+			return <Camera className="w-4 h-4 shrink-0 text-[var(--primary-text)]" />;
 		case "invoice":
-			return <Receipt className="w-4 h-4 shrink-0 text-[var(--primary)]" />;
+			return <Receipt className="w-4 h-4 shrink-0 text-[var(--primary-text)]" />;
 		case "lab_order":
 			return <FlaskConical className="w-4 h-4 shrink-0 text-[var(--info-fg)]" />;
 		case "warranty":
@@ -333,7 +333,7 @@ export function ToothHistoryChronicle({
 		<div className="tooth-history-panel" data-testid="tooth-history-chronicle">
 			<div className="tooth-history-header">
 				<div className="flex flex-wrap items-center gap-2.5 min-w-0">
-					<History className="w-5 h-5 shrink-0 text-[var(--primary)]" />
+					<History className="w-5 h-5 shrink-0 text-[var(--primary-text)]" />
 					<h3 className="text-base font-semibold text-[var(--ink)] m-0">
 						История зуба {toothNumber}
 					</h3>
@@ -392,7 +392,7 @@ export function ToothHistoryChronicle({
 					className="p-3 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)]"
 				>
 					<div className="flex items-center gap-2 mb-2.5">
-						<Camera className="w-4 h-4 text-[var(--primary)] shrink-0" />
+						<Camera className="w-4 h-4 text-[var(--primary-text)] shrink-0" />
 						<h4 className="text-xs font-semibold text-[var(--ink)] m-0">
 							Снимки с устройства ({toothMedia.length})
 						</h4>

@@ -69,7 +69,7 @@ const BATCH_STATUS_OPTIONS: readonly BatchStatusOption[] = [
 		state: "Healthy",
 		label: "Норма",
 		abbr: "Зд",
-		dotColor: "bg-[var(--teal,#0d9488)]",
+		dotColor: "bg-[var(--primary)]",
 		testId: "batch-apply-healthy-btn",
 		title: "Физиологическая норма: здоровые интактные зубы",
 	},
@@ -194,8 +194,8 @@ export const OdontogramBatchBar: React.FC<OdontogramBatchBarProps> = React.memo(
 				className.includes("border-0")
 					? ""
 					: hasSelection
-						? "border bg-[var(--paper-soft)] border-[var(--teal,#0d9488)]/40 shadow-xs"
-						: "border bg-[var(--paper)] border-[var(--line,#e2e8f0)] dark:border-white/10"
+						? "border bg-[var(--paper-soft)] border-[var(--primary)]/40 shadow-xs"
+						: "border bg-[var(--paper)] border-[var(--line)]"
 			} ${className}`.trim()}
 			role="region"
 			aria-label="Панель пакетного макро-выделения и групповых действий"
@@ -213,7 +213,7 @@ export const OdontogramBatchBar: React.FC<OdontogramBatchBarProps> = React.memo(
 							aria-expanded={isGroupMenuOpen}
 							className="max-md:min-h-[44px]"
 							data-testid="batch-group-menu-trigger"
-							leftIcon={<Layers className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />}
+							leftIcon={<Layers className="w-3.5 h-3.5 text-[var(--primary-text)] shrink-0" />}
 							rightIcon={<ChevronDown className="w-3.5 h-3.5 text-[var(--ink-muted)] shrink-0" />}
 						>
 							<span>Группа зубов</span>
@@ -293,7 +293,7 @@ export const OdontogramBatchBar: React.FC<OdontogramBatchBarProps> = React.memo(
 				) : (
 					<>
 						<div className="flex items-center gap-1.5 text-xs font-bold shrink-0">
-							<Layers size={14} className="text-[var(--teal,#0d9488)] shrink-0 stroke-[2.5]" />
+							<Layers size={14} className="text-[var(--primary-text)] shrink-0 stroke-[2.5]" />
 							<span className="font-extrabold text-xs text-[var(--ink)]">
 								Макро-выбор:
 							</span>
@@ -366,7 +366,7 @@ export const OdontogramBatchBar: React.FC<OdontogramBatchBarProps> = React.memo(
 				{hasSelection && (
 					<div className="flex items-center gap-1.5 pl-1 shrink-0 animate-in fade-in duration-150">
 						<span
-							className="min-h-[44px] sm:min-h-[32px] px-2.5 py-1 inline-flex items-center gap-1.5 rounded-lg bg-[var(--teal,#0d9488)]/15 border border-[var(--teal,#0d9488)]/40 text-[var(--primary-text,var(--primary))] font-mono font-black text-xs shadow-2xs whitespace-nowrap"
+							className="min-h-[44px] sm:min-h-[32px] px-2.5 py-1 inline-flex items-center gap-1.5 rounded-lg bg-[var(--teal-soft)] border border-[var(--primary)]/40 text-[var(--primary-text)] font-mono font-black text-xs shadow-2xs whitespace-nowrap"
 							title={`Выделены зубы: ${selectedTeeth.join(", ")}`}
 							data-testid="batch-selected-count-badge"
 						>

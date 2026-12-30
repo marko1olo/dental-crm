@@ -59,21 +59,21 @@
 	flex-wrap: wrap;
 }
 
-:is([data-theme="dark"], html.dark) .treatment-estimator-container {
+:is([data-theme="dark"], [data-theme="oled"], html.dark:not([data-theme="light"])) .treatment-estimator-container {
 	background: var(--paper);
 	border-color: var(--line);
 }
 
-:is([data-theme="dark"], html.dark) .treatment-estimator-item-card {
+:is([data-theme="dark"], [data-theme="oled"], html.dark:not([data-theme="light"])) .treatment-estimator-item-card {
 	background: var(--paper-soft);
 	border-color: var(--line);
 }
 
-:is([data-theme="dark"], html.dark) .treatment-estimator-item-card:hover {
+:is([data-theme="dark"], [data-theme="oled"], html.dark:not([data-theme="light"])) .treatment-estimator-item-card:hover {
 	background: var(--paper-strong);
 }
 
-:is([data-theme="dark"], html.dark) .treatment-estimator-summary-footer {
+:is([data-theme="dark"], [data-theme="oled"], html.dark:not([data-theme="light"])) .treatment-estimator-summary-footer {
 	background: var(--paper-soft);
 	border-top-color: var(--line-strong);
 }

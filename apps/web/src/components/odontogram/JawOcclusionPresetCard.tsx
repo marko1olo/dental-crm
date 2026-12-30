@@ -38,7 +38,7 @@ export const JawOcclusionPresetCard: React.FC<JawOcclusionPresetCardProps> = ({
 					>
 						<Check size={12} />
 					</div>
-					<span className="text-sm font-black text-[var(--odontogram-ink,#0f172a)] truncate">
+					<span className="text-sm font-black text-[var(--odontogram-ink,var(--ink))] truncate">
 						{preset.titleRu}
 					</span>
 				</div>

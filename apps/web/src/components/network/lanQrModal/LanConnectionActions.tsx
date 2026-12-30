@@ -35,10 +35,10 @@ export const LanConnectionActions: React.FC<LanConnectionActionsProps> = ({
 	return (
 		<div className="space-y-3">
 			<div className="space-y-1.5">
-				<div className="text-xs font-medium text-[var(--ink,#0f172a)] flex items-center justify-between">
+				<div className="text-xs font-medium text-[var(--ink)] flex items-center justify-between">
 					<label htmlFor="lan-connection-url-input">Прямая ссылка для браузера:</label>
-					<span className="text-[11px] text-[var(--ink-muted,var(--muted,#64748b))]">
-						IP: <span className="text-[var(--ink,#0f172a)] font-mono font-semibold">{selectedIp}</span>
+					<span className="text-[11px] text-[var(--ink-muted)]">
+						IP: <span className="text-[var(--ink)] font-mono font-semibold">{selectedIp}</span>
 					</span>
 				</div>
 				<div className="flex flex-wrap sm:flex-nowrap items-center gap-2">
@@ -67,9 +67,9 @@ export const LanConnectionActions: React.FC<LanConnectionActionsProps> = ({
 							target="_blank"
 							rel="noreferrer"
 							data-testid="lan-qr-open-browser-btn"
-							className="min-h-[44px] sm:h-9 px-3 rounded-lg text-xs font-medium bg-[var(--paper,#ffffff)] border border-[var(--line,#e2e8f0)] hover:bg-[var(--paper-soft,#f1f5f9)] text-[var(--ink,#0f172a)] inline-flex items-center justify-center gap-1.5 shrink-0 transition-colors"
+							className="min-h-[44px] sm:h-9 px-3 rounded-lg text-xs font-medium bg-[var(--paper)] border border-[var(--line)] hover:bg-[var(--paper-soft)] text-[var(--ink)] inline-flex items-center justify-center gap-1.5 shrink-0 transition-colors"
 						>
-							<ExternalLink className="w-4 h-4 text-[var(--teal,#0d9488)] shrink-0" />
+							<ExternalLink className="w-4 h-4 text-[var(--primary-text)] shrink-0" />
 							<span className="hidden sm:inline">Открыть</span>
 						</a>
 					)}
@@ -77,12 +77,12 @@ export const LanConnectionActions: React.FC<LanConnectionActionsProps> = ({
 			</div>
 
 			{!requiresAuth && (caDownloadUrl || mobileConfigDownloadUrl) && (
-				<div className="p-3 rounded-xl bg-[var(--paper-soft,#f8fafc)] border border-[var(--line,#e2e8f0)] space-y-2">
-					<div className="flex items-center gap-1.5 text-xs font-medium text-[var(--ink,#0f172a)]">
-						<ShieldCheck className="w-4 h-4 text-[var(--primary)] shrink-0" />
+				<div className="p-3 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] space-y-2">
+					<div className="flex items-center gap-1.5 text-xs font-medium text-[var(--ink)]">
+						<ShieldCheck className="w-4 h-4 text-[var(--primary-text)] shrink-0" />
 						<span>Сертификат доверия для планшета и ноутбука</span>
 					</div>
-					<p className="text-[11px] text-[var(--ink-muted,var(--muted,#64748b))] leading-relaxed m-0">
+					<p className="text-[11px] text-[var(--ink-muted)] leading-relaxed m-0">
 						Установите локальный корневой сертификат клиники, чтобы браузер и микрофон диктовки работали без предупреждений.
 					</p>
 					<div className="flex flex-wrap gap-2">
@@ -93,7 +93,7 @@ export const LanConnectionActions: React.FC<LanConnectionActionsProps> = ({
 								rel="noreferrer"
 								className="min-h-[44px] sm:h-8 px-3 rounded-lg text-xs font-medium bg-[var(--paper)] border border-[var(--line)] hover:bg-[var(--paper-card,var(--paper-soft))] text-[var(--ink)] inline-flex items-center gap-1.5 transition-colors"
 							>
-								<ExternalLink className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />
+								<ExternalLink className="w-3.5 h-3.5 text-[var(--primary-text)] shrink-0" />
 								<span>Профиль для iPad / iPhone</span>
 							</a>
 						)}
@@ -104,7 +104,7 @@ export const LanConnectionActions: React.FC<LanConnectionActionsProps> = ({
 								rel="noreferrer"
 								className="min-h-[44px] sm:h-8 px-3 rounded-lg text-xs font-medium bg-[var(--paper)] border border-[var(--line)] hover:bg-[var(--paper-card,var(--paper-soft))] text-[var(--ink)] inline-flex items-center gap-1.5 transition-colors"
 							>
-								<ExternalLink className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />
+								<ExternalLink className="w-3.5 h-3.5 text-[var(--primary-text)] shrink-0" />
 								<span>Сертификат для Windows / Android</span>
 							</a>
 						)}
@@ -113,9 +113,9 @@ export const LanConnectionActions: React.FC<LanConnectionActionsProps> = ({
 			)}
 
 			{physicalInterfaces.length > 1 && (
-				<div className="p-3 rounded-xl bg-[var(--paper-soft,#f8fafc)] border border-[var(--line,#e2e8f0)] space-y-2">
-					<div className="text-xs font-medium text-[var(--ink,#0f172a)] flex items-center gap-1.5">
-						<Radio className="w-3.5 h-3.5 text-[var(--teal,#0d9488)]" />
+				<div className="p-3 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] space-y-2">
+					<div className="text-xs font-medium text-[var(--ink)] flex items-center gap-1.5">
+						<Radio className="w-3.5 h-3.5 text-[var(--primary-text)]" />
 						<span>Активный сетевой адаптер:</span>
 					</div>
 					<div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -133,10 +133,10 @@ export const LanConnectionActions: React.FC<LanConnectionActionsProps> = ({
 									}`}
 								>
 									<div className="flex items-center justify-between w-full">
-										<span className="font-mono font-medium text-[var(--teal,#0d9488)]">{iface.address}</span>
-										<span className="text-[10px] px-1.5 py-0.5 rounded bg-[var(--paper-soft,#f1f5f9)] text-[var(--muted,#64748b)] border border-[var(--line,#e2e8f0)]">{formatted.tag}</span>
+										<span className="font-mono font-medium text-[var(--primary-text)]">{iface.address}</span>
+										<span className="text-[10px] px-1.5 py-0.5 rounded bg-[var(--paper-soft)] text-[var(--muted)] border border-[var(--line)]">{formatted.tag}</span>
 									</div>
-									<span className="text-[11px] text-[var(--muted,#64748b)] truncate mt-1 w-full text-left">{iface.name}</span>
+									<span className="text-[11px] text-[var(--muted)] truncate mt-1 w-full text-left">{iface.name}</span>
 								</DenteButton>
 							);
 						})}
@@ -145,10 +145,10 @@ export const LanConnectionActions: React.FC<LanConnectionActionsProps> = ({
 			)}
 
 			{onOpenDiagnostics && (
-				<div className="p-3 rounded-xl bg-[var(--paper-soft,#f8fafc)] border border-[var(--line,#e2e8f0)] flex items-center justify-between gap-3">
+				<div className="p-3 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] flex items-center justify-between gap-3">
 					<div className="flex items-center gap-2.5">
-						<HelpCircle className="w-4 h-4 text-[var(--teal,#0d9488)] shrink-0" />
-						<span className="text-xs text-[var(--ink,#0f172a)]">Планшет не открывает адрес сервера?</span>
+						<HelpCircle className="w-4 h-4 text-[var(--primary-text)] shrink-0" />
+						<span className="text-xs text-[var(--ink)]">Планшет не открывает адрес сервера?</span>
 					</div>
 					<DenteButton
 						variant="secondary"

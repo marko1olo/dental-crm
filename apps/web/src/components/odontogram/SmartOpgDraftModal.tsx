@@ -338,7 +338,7 @@ export const SmartOpgDraftModal: React.FC<SmartOpgDraftModalProps> = ({
 				<section className="rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] p-4 space-y-3">
 					<div className="flex flex-wrap items-center justify-between gap-2">
 						<div className="flex items-center gap-2 text-sm font-semibold text-[var(--ink)]">
-							<FileImage className="w-4 h-4 text-[var(--primary)] shrink-0" />
+							<FileImage className="w-4 h-4 text-[var(--primary-text)] shrink-0" />
 							<span>Источник панорамного снимка</span>
 						</div>
 						<DenteFileDropzone
@@ -388,7 +388,7 @@ export const SmartOpgDraftModal: React.FC<SmartOpgDraftModalProps> = ({
 							size="md"
 							onClick={() => void handleAnalyze()}
 							loading={isAnalyzing}
-							leftIcon={<Sparkles className="w-4 h-4 text-[var(--primary)] shrink-0" />}
+							leftIcon={<Sparkles className="w-4 h-4 text-[var(--primary-text)] shrink-0" />}
 							data-testid="smart-opg-analyze-btn"
 						>
 							Разобрать снимок
@@ -497,7 +497,7 @@ export const SmartOpgDraftModal: React.FC<SmartOpgDraftModalProps> = ({
 										className="w-full min-h-[48px] p-3 rounded-xl"
 									>
 										<span className="flex items-start gap-3 w-full">
-										<span className="mt-0.5 text-[var(--primary)] shrink-0">
+										<span className="mt-0.5 text-[var(--primary-text)] shrink-0">
 											{c.checked ? (
 												<CheckSquare className="w-4 h-4" />
 											) : (
@@ -511,7 +511,7 @@ export const SmartOpgDraftModal: React.FC<SmartOpgDraftModalProps> = ({
 												</span>
 												<span className="text-xs text-[var(--ink-muted)]">
 													В карте: <strong className="text-[var(--ink)]">{curLabel}</strong> → По снимку:{" "}
-													<strong className="text-[var(--primary)]">{propLabel}</strong>
+													<strong className="text-[var(--primary-text)]">{propLabel}</strong>
 												</span>
 												{typeof c.confidence === "number" && (
 													<span className="text-[11px] font-mono tabular-nums text-[var(--ink-muted)]">

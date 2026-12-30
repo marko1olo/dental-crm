@@ -53,7 +53,8 @@ describe("1. OdontogramToolbarMoreMenu: Typography Uniformity & Token Contrast",
 		);
 
 		assert.ok(html.includes('data-testid="odontogram-more-menu-popover"'), "Must render popover container");
-		assert.ok(html.includes("text-[var(--ink,#0f172a)]"), "Must use --ink text token");
+		assert.ok(html.includes("text-[var(--ink)]"), "Must use --ink text token");
+		assert.strictEqual(html.includes("#0f172a"), false, "Must NOT hardcode #0f172a fallback");
 		assert.strictEqual(html.includes("dark:bg-zinc-900"), false, "Must NOT hardcode dark:bg-zinc-900");
 		assert.strictEqual(html.includes("opacity-80 truncate"), false, "Must NOT contain washed out opacity-80 on subtitles");
 		assert.strictEqual(html.includes("opacity-85"), false, "Must NOT contain washed out opacity-85 on subtitles");

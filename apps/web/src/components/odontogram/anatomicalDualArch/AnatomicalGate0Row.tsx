@@ -143,7 +143,7 @@ export const AnatomicalGate0Row: React.FC<AnatomicalGate0RowProps> = React.memo(
 						className="flex flex-col items-center justify-center mx-1 sm:mx-1.5 self-stretch select-none"
 						title="Сагиттальная линия (Facial Midline Guide)"
 					>
-						<div className="w-[1.5px] h-full min-h-[56px] md:min-h-[84px] bg-[var(--primary)]/30 rounded-full" />
+						<div className="w-[1.5px] h-full min-h-[56px] md:min-h-[84px] bg-[var(--teal-ring)] rounded-full" />
 					</div>
 					{renderQuadrant(rightTeeth, isUpper ? "quadrant-2" : "quadrant-3")}
 					{useRowArchGingivalOverlay && (

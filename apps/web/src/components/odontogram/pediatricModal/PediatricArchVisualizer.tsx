@@ -24,9 +24,9 @@ export const PediatricArchVisualizer: React.FC<PediatricArchVisualizerProps> = (
 	onApplyAgeArch,
 }) => {
 	return (
-		<div className="p-4 sm:p-6 rounded-2xl bg-[var(--odontogram-surface,var(--paper-soft,#f8fafc))] dark:bg-slate-950/70 border border-[var(--odontogram-border-subtle,var(--line,#e2e8f0))] dark:border-slate-800 space-y-4">
+		<div className="p-4 sm:p-6 rounded-2xl bg-[var(--odontogram-surface,var(--paper-soft))] border border-[var(--odontogram-border-subtle,var(--line))] space-y-4">
 			<div className="flex items-center justify-between">
-				<h4 className="text-xs sm:text-sm font-black tracking-wider text-[var(--odontogram-ink-muted,var(--muted,#64748b))] dark:text-slate-400">
+				<h4 className="text-xs sm:text-sm font-black tracking-wider text-[var(--odontogram-ink-muted,var(--muted))]">
 					Ожидаемая зубная формула в {selectedAge.toFixed(1)} лет
 				</h4>
 			</div>
@@ -35,7 +35,7 @@ export const PediatricArchVisualizer: React.FC<PediatricArchVisualizerProps> = (
 				<div className="w-full space-y-4">
 					{/* Upper Arch */}
 					<div className="space-y-2">
-						<div className="text-xs sm:text-sm font-bold text-[var(--odontogram-ink-muted,var(--muted,#64748b))] dark:text-slate-400">
+						<div className="text-xs sm:text-sm font-bold text-[var(--odontogram-ink-muted,var(--muted))]">
 							{hasFirstPermanentMolars
 								? "Верхняя челюсть (12 зубов, включая 1-е моляры):"
 								: "Верхняя челюсть (10 молочных зубов):"}
@@ -52,7 +52,7 @@ export const PediatricArchVisualizer: React.FC<PediatricArchVisualizerProps> = (
 												? "bg-[var(--warning-soft)] text-[var(--warning)] border-[var(--warning)] animate-pulse font-bold"
 												: isPrim
 													? "bg-[var(--warning-soft)] text-[var(--warning)] border-[var(--line-strong)] hover:border-[var(--warning)]"
-													: "bg-[var(--primary-soft)] text-[var(--primary)] border-[var(--primary)]/50 hover:border-[var(--primary)]"
+													: "bg-[var(--teal-soft)] text-[var(--primary-text)] border-[var(--primary)]/50 hover:border-[var(--primary)]"
 										}`}
 										title={isPrim ? `Молочный зуб ${num}` : `Постоянный зуб ${num}`}
 									>
@@ -68,7 +68,7 @@ export const PediatricArchVisualizer: React.FC<PediatricArchVisualizerProps> = (
 
 					{/* Lower Arch */}
 					<div className="space-y-2">
-						<div className="text-xs sm:text-sm font-bold text-[var(--odontogram-ink-muted,var(--muted,#64748b))] dark:text-slate-400">
+						<div className="text-xs sm:text-sm font-bold text-[var(--odontogram-ink-muted,var(--muted))]">
 							{hasFirstPermanentMolars
 								? "Нижняя челюсть (12 зубов, включая 1-е моляры):"
 								: "Нижняя челюсть (10 молочных зубов):"}
@@ -85,7 +85,7 @@ export const PediatricArchVisualizer: React.FC<PediatricArchVisualizerProps> = (
 												? "bg-[var(--warning-soft)] text-[var(--warning)] border-[var(--warning)] animate-pulse font-bold"
 												: isPrim
 													? "bg-[var(--warning-soft)] text-[var(--warning)] border-[var(--line-strong)] hover:border-[var(--warning)]"
-													: "bg-[var(--primary-soft)] text-[var(--primary)] border-[var(--primary)]/50 hover:border-[var(--primary)]"
+													: "bg-[var(--teal-soft)] text-[var(--primary-text)] border-[var(--primary)]/50 hover:border-[var(--primary)]"
 										}`}
 										title={isPrim ? `Молочный зуб ${num}` : `Постоянный зуб ${num}`}
 									>
@@ -114,7 +114,7 @@ export const PediatricArchVisualizer: React.FC<PediatricArchVisualizerProps> = (
 							])
 						}
 						className="w-full min-h-[48px] px-6 py-3 rounded-2xl text-sm sm:text-base font-bold shadow-2xs"
-						leftIcon={<Sparkles className="w-5 h-5 shrink-0 text-[var(--primary,#0d9488)]" />}
+						leftIcon={<Sparkles className="w-5 h-5 shrink-0 text-[var(--primary-text)]" />}
 					>
 						<span>Применить возрастную формулу ({selectedAge.toFixed(1)} лет) к одонтограмме</span>
 					</DenteButton>

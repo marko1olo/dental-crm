@@ -132,7 +132,7 @@ export const EgiszRolePermissionsTable: React.FC<EgiszRolePermissionsTableProps>
 								aria-pressed={item.isExportAllowed}
 								className={
 									item.isExportAllowed
-										? "border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)]"
+										? "border-[var(--primary)] bg-[var(--teal-soft)] text-[var(--primary-text)]"
 										: "text-[var(--ink-muted)]"
 								}
 							>

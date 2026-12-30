@@ -102,7 +102,7 @@ export const OdontogramQuickTextInput: React.FC<OdontogramQuickTextInputProps> =
 		<div
 			className={`odontogram-quick-text-input flex flex-col gap-1.5 w-full bg-[var(--paper-soft)] p-2 sm:p-2.5 rounded-2xl border border-[var(--line)] transition-all ${
 				isFocused
-					? "ring-2 ring-teal-500/40 border-teal-500/50 shadow-xs"
+					? "ring-2 ring-[var(--teal-ring)] border-[var(--primary)] shadow-xs"
 					: ""
 			} ${className}`}
 			data-testid="odontogram-quick-text-input"
@@ -161,7 +161,7 @@ export const OdontogramQuickTextInput: React.FC<OdontogramQuickTextInputProps> =
 					data-testid="quick-input-chips-preview"
 				>
 					<span className="text-[11px] font-bold text-slate-400 dark:text-slate-500 flex items-center gap-1 mr-1">
-						<Sparkles className="w-3 h-3 text-teal-500" />
+						<Sparkles className="w-3 h-3 text-[var(--primary-text)]" />
 						<span>Распознано ({parseResult.items.length}):</span>
 					</span>
 					{parseResult.items.map((item: ParsedToothItem) => {

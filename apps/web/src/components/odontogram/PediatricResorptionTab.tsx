@@ -144,8 +144,8 @@ export const PediatricResorptionTab: React.FC<PediatricResorptionTabProps> = ({
 						</p>
 					</div>
 
-					<div className="inline-flex items-center gap-2 min-h-[38px] px-3.5 py-1.5 rounded-xl bg-[var(--paper)] text-[var(--primary)] border border-[var(--line)] text-xs sm:text-sm font-bold shrink-0">
-						<Clock className="w-4 h-4 shrink-0 text-[var(--primary)]" />
+					<div className="inline-flex items-center gap-2 min-h-[38px] px-3.5 py-1.5 rounded-xl bg-[var(--paper)] text-[var(--primary-text)] border border-[var(--line)] text-xs sm:text-sm font-bold shrink-0">
+						<Clock className="w-4 h-4 shrink-0 text-[var(--primary-text)]" />
 						<span>Возраст: {currentAge.toFixed(1)} лет ({timelineAnalysis.stageNameRu})</span>
 					</div>
 				</div>
@@ -186,7 +186,7 @@ export const PediatricResorptionTab: React.FC<PediatricResorptionTabProps> = ({
 				<div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
 					<div className="space-y-1">
 						<div className="flex items-center gap-2 text-[var(--ink)] font-bold text-sm sm:text-base">
-							<Sparkles className="w-5 h-5 text-[var(--primary)] shrink-0" />
+							<Sparkles className="w-5 h-5 text-[var(--primary-text)] shrink-0" />
 							<span>Физиологическая резорбция корней</span>
 						</div>
 						<p className="text-xs sm:text-sm text-[var(--ink-muted)] font-medium">
@@ -200,7 +200,7 @@ export const PediatricResorptionTab: React.FC<PediatricResorptionTabProps> = ({
 							variant="secondary"
 							onClick={handleApplyPhysiologicalNorm}
 							className="min-h-[44px] h-10 px-4 rounded-xl text-xs sm:text-sm font-bold gap-2"
-							leftIcon={<Sparkles className="w-4 h-4 shrink-0 text-[var(--primary)]" />}
+							leftIcon={<Sparkles className="w-4 h-4 shrink-0 text-[var(--primary-text)]" />}
 						>
 							<span>Физиологическая норма ({currentAge.toFixed(1)} лет)</span>
 						</DenteButton>
@@ -211,7 +211,7 @@ export const PediatricResorptionTab: React.FC<PediatricResorptionTabProps> = ({
 							onClick={handleApplyAllZero}
 							className="min-h-[44px] h-10 px-4 rounded-xl text-xs sm:text-sm font-bold gap-1.5"
 							title="Установить 0% для всех 20 зубов (интактные корни)"
-							leftIcon={<ShieldCheck className="w-4 h-4 text-[var(--primary)] shrink-0" />}
+							leftIcon={<ShieldCheck className="w-4 h-4 text-[var(--primary-text)] shrink-0" />}
 						>
 							<span>Все 0% (Интактные)</span>
 						</DenteButton>
@@ -232,7 +232,7 @@ export const PediatricResorptionTab: React.FC<PediatricResorptionTabProps> = ({
 							onClick={() => handleStageClick(stage)}
 							className={`min-h-[110px] h-auto p-4 rounded-2xl border-2 flex-col items-stretch justify-between text-left ${
 								isSelected
-									? "border-[var(--primary)] bg-[var(--primary)]/10 shadow-md shadow-[var(--primary)]/10 ring-2 ring-[var(--primary)]/20"
+									? "border-[var(--primary)] bg-[var(--teal-surface)] shadow-md shadow-[var(--primary)]/10 ring-2 ring-[var(--primary)]/20"
 									: "border-[var(--line)] bg-[var(--paper)] hover:border-[var(--primary)] hover:bg-[var(--paper-soft)]"
 							}`}
 						>
@@ -257,7 +257,7 @@ export const PediatricResorptionTab: React.FC<PediatricResorptionTabProps> = ({
 								</div>
 							</div>
 
-							<div className="text-xs sm:text-sm font-mono font-bold text-[var(--primary)] flex items-center gap-1.5 pt-1">
+							<div className="text-xs sm:text-sm font-mono font-bold text-[var(--primary-text)] flex items-center gap-1.5 pt-1">
 								{isSelected ? <Check className="w-4 h-4 shrink-0" /> : null}
 								<span>{isSelected ? "Выбрано" : "Выбрать"}</span>
 							</div>
@@ -274,7 +274,7 @@ export const PediatricResorptionTab: React.FC<PediatricResorptionTabProps> = ({
 							Выберите молочный зуб для применения резорбции
 						</h4>
 						<p className="text-xs sm:text-sm text-[var(--ink-muted)] font-medium mt-0.5">
-							Выбранный: <strong className="text-[var(--primary)] font-mono text-sm sm:text-base font-black">Зуб {selectedPrimaryTooth}</strong> (преемник: постоянный {PRIMARY_TO_PERMANENT_SUCCESSOR_MAP[selectedPrimaryTooth] ?? "—"}) • Норма ({currentAge.toFixed(1)} лет): <span className="font-bold text-[var(--primary)]">{expectedForSelected}%</span>
+							Выбранный: <strong className="text-[var(--primary-text)] font-mono text-sm sm:text-base font-black">Зуб {selectedPrimaryTooth}</strong> (преемник: постоянный {PRIMARY_TO_PERMANENT_SUCCESSOR_MAP[selectedPrimaryTooth] ?? "—"}) • Норма ({currentAge.toFixed(1)} лет): <span className="font-bold text-[var(--primary-text)]">{expectedForSelected}%</span>
 						</p>
 					</div>
 					<div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -283,7 +283,7 @@ export const PediatricResorptionTab: React.FC<PediatricResorptionTabProps> = ({
 							variant="secondary"
 							onClick={handleApplyExpectedForSelected}
 							className="min-h-[44px] sm:min-h-[36px] px-4 rounded-xl text-xs sm:text-sm font-bold gap-1.5"
-							leftIcon={<Sparkles className="w-4 h-4 shrink-0 text-[var(--primary)]" />}
+							leftIcon={<Sparkles className="w-4 h-4 shrink-0 text-[var(--primary-text)]" />}
 						>
 							<span>Норма ({expectedForSelected}%) к зубу {selectedPrimaryTooth}</span>
 						</DenteButton>

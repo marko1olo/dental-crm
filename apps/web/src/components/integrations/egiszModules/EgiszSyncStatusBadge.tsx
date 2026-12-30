@@ -21,15 +21,13 @@ export const EgiszSyncStatusBadge: React.FC<EgiszSyncStatusBadgeProps> = ({
 
 	const borderColor =
 		statusKind === "ready"
-			? "var(--teal, #0d9488)"
-			: statusKind === "error"
-				? "var(--line, #e2e8f0)"
-				: "var(--line, #e2e8f0)";
+			? "var(--primary)"
+			: "var(--line)";
 
 	const textColor =
 		statusKind === "ready"
-			? "var(--teal, #0d9488)"
-			: "var(--muted, #64748b)";
+			? "var(--primary-text)"
+			: "var(--muted)";
 
 	return (
 		<span

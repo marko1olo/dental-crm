@@ -85,10 +85,10 @@
 	box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
 }
 .odontogram-toolbar__btn--primary-cta {
-	background: #0d9488 !important; color: #ffffff !important; font-weight: 700; border-color: #0f766e !important; box-shadow: 0 1px 3px rgba(13, 148, 136, 0.3) !important;
+	background: var(--primary); color: var(--primary-fg); font-weight: 700; border-color: var(--primary-strong); box-shadow: 0 1px 3px var(--primary-shadow);
 }
 .odontogram-toolbar__btn--primary-cta:hover {
-	background: #0f766e !important; color: #ffffff !important;
+	background: var(--primary-hover); color: var(--primary-fg);
 }
 .tooth-hover-quick-hud button {
 	min-height: 32px;
@@ -165,11 +165,11 @@
 		font-size: 13px;
 	}
 }
-:is([data-theme="dark"], html.dark) .odontogram-toolbar { background: var(--paper); border-bottom-color: var(--line); }
-:is([data-theme="dark"], html.dark) .odontogram-toolbar__segmented { background: var(--paper-soft); border-color: var(--line); }
-:is([data-theme="dark"], html.dark) .odontogram-toolbar__segment-btn--active {
-	background: var(--paper, #1e2d2b) !important; color: var(--ink) !important; border-color: var(--primary, #0d9488) !important; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+:is([data-theme="dark"], [data-theme="oled"], html.dark:not([data-theme="light"])) .odontogram-toolbar { background: var(--paper); border-bottom-color: var(--line); }
+:is([data-theme="dark"], [data-theme="oled"], html.dark:not([data-theme="light"])) .odontogram-toolbar__segmented { background: var(--paper-soft); border-color: var(--line); }
+:is([data-theme="dark"], [data-theme="oled"], html.dark:not([data-theme="light"])) .odontogram-toolbar__segment-btn--active {
+	background: var(--paper); color: var(--ink); border-color: var(--primary); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
 }
-:is([data-theme="dark"], html.dark) .odontogram-toolbar__segment-btn--teal-active {
-	background: var(--paper, #1e2d2b) !important; color: var(--ink) !important; border-color: var(--primary, #0d9488) !important; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+:is([data-theme="dark"], [data-theme="oled"], html.dark:not([data-theme="light"])) .odontogram-toolbar__segment-btn--teal-active {
+	background: var(--paper); color: var(--ink); border-color: var(--primary); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
 }

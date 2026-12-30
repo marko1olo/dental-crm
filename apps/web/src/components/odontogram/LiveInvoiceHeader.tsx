@@ -18,7 +18,7 @@ export const LiveInvoiceHeader: React.FC<LiveInvoiceHeaderProps> = ({
 					<Coins size={18} />
 				</div>
 				<div>
-					<h3 className="text-sm font-bold text-[var(--ink,#0f172a)] flex items-center gap-1.5">
+					<h3 className="text-sm font-bold text-[var(--ink)] flex items-center gap-1.5">
 						<span>Живая смета лечения</span>
 						<span className="text-xs px-1.5 py-0.5 rounded bg-cyan-500/10 text-cyan-700 dark:text-cyan-400 font-mono font-bold border border-cyan-500/20">
 							{itemsCount} поз.

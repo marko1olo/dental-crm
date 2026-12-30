@@ -228,9 +228,9 @@ export const AnatomicalGate0Cell: React.FC<AnatomicalGate0CellProps> = React.mem
 			title={`Постоянный зачаток / зуб ${pairedToothNumber} (в паре с ${toothNumber})`}
 			className={`relative z-10 !inline-flex !items-center !justify-center !gap-1 !min-h-[22px] !h-[22px] max-md:!min-h-[36px] max-md:!h-9 !px-1.5 !py-0 !rounded-md !text-[10px] !font-semibold !font-mono tabular-nums ${
 				isPairedSelected
-					? "!bg-[var(--teal-surface)] !text-[var(--accent-text,var(--primary))] !border-[var(--primary)] shadow-xs"
+					? "!bg-[var(--teal-surface)] !text-[var(--primary-text)] !border-[var(--primary)] shadow-xs"
 					: pairedStateActive
-						? "!bg-[var(--paper)] !text-[var(--primary)] !border-[var(--primary)]/50 hover:!border-[var(--primary)]"
+						? "!bg-[var(--paper)] !text-[var(--primary-text)] !border-[var(--primary)]/50 hover:!border-[var(--primary)]"
 						: "!bg-[var(--paper-soft)] !text-[var(--ink-muted)] !border-[var(--line)] hover:!text-[var(--ink)]"
 			}`}
 		>
@@ -276,7 +276,7 @@ export const AnatomicalGate0Cell: React.FC<AnatomicalGate0CellProps> = React.mem
 				isDimmed ? "opacity-35" : ""
 			} ${
 				isSelected
-					? "ring-2 ring-[var(--primary)] bg-[var(--primary)]/10 shadow-sm"
+					? "ring-2 ring-[var(--primary)] bg-[var(--teal-surface)] shadow-sm"
 					: "hover:bg-[var(--paper-soft)] active:scale-95"
 			}`}
 		>

@@ -23,7 +23,7 @@ export const Tooth46StandHeader: React.FC<Tooth46StandHeaderProps> = ({
 			<div className="min-w-0">
 				<h1 className="text-base sm:text-lg font-bold tracking-tight flex items-center gap-2">
 					<span>DENTE Gate 0 First Article</span>
-					<span className="text-[11px] sm:text-xs px-2 py-0.5 rounded-full bg-teal-500/20 text-teal-600 dark:text-teal-300 font-mono shrink-0">
+					<span className="text-[11px] sm:text-xs px-2 py-0.5 rounded-full bg-[var(--teal-soft)] text-[var(--primary-text)] font-mono shrink-0">
 						{standMode === "arch32" ? "Анатомическая формула 32" : "Зуб 46 (Моляр 1)"}
 					</span>
 				</h1>

@@ -100,7 +100,7 @@ export const LanClientJoinWizard: React.FC<LanClientJoinWizardProps> = ({
 			<div className="p-3 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] space-y-2.5">
 				<div className="flex items-center justify-between gap-2">
 					<span className="text-xs font-medium text-[var(--ink)] inline-flex items-center gap-1.5">
-						<Server className="w-4 h-4 text-[var(--primary)] shrink-0" />
+						<Server className="w-4 h-4 text-[var(--primary-text)] shrink-0" />
 						Компьютер клиники в локальной сети
 					</span>
 					<DenteButton

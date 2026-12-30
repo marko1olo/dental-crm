@@ -42,22 +42,22 @@ export const PediatricResorptionTimeline: React.FC<PediatricResorptionTimelinePr
 	return (
 		<div className="space-y-6 animate-in fade-in duration-200">
 			{/* Age Slider & Preset Bar */}
-			<div className="p-4 sm:p-6 rounded-2xl bg-[var(--odontogram-surface,var(--paper-soft,#f8fafc))] dark:bg-slate-950/70 border border-[var(--odontogram-border-subtle,var(--line,#e2e8f0))] dark:border-slate-800 space-y-4">
+			<div className="p-4 sm:p-6 rounded-2xl bg-[var(--odontogram-surface,var(--paper-soft))] border border-[var(--odontogram-border-subtle,var(--line))] space-y-4">
 				<div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
 					<div>
-						<span className="text-xs sm:text-sm font-bold tracking-wider text-[var(--primary,#0d9488)]">
+						<span className="text-xs sm:text-sm font-bold tracking-wider text-[var(--primary-text)]">
 							Калькулятор смены зубов
 						</span>
-						<h3 className="text-base sm:text-lg font-black text-[var(--odontogram-ink,var(--ink,#0f172a))] dark:text-slate-100">
+						<h3 className="text-base sm:text-lg font-black text-[var(--odontogram-ink,var(--ink))]">
 							Возраст ребенка:{" "}
-							<span className="text-[var(--primary,#0d9488)] font-bold">
+							<span className="text-[var(--primary-text)] font-bold">
 								{selectedAge.toFixed(1)} лет ({Math.round(selectedAge * 12)} мес.)
 							</span>
 						</h3>
 					</div>
 
 					{/* Stage Badge */}
-					<div className="inline-flex items-center gap-2 px-3.5 py-2 min-h-[38px] rounded-xl bg-[var(--primary-soft)] text-[var(--primary)] border border-[var(--primary)]/20 text-xs sm:text-sm font-bold">
+					<div className="inline-flex items-center gap-2 px-3.5 py-2 min-h-[38px] rounded-xl bg-[var(--teal-soft)] text-[var(--primary-text)] border border-[var(--primary)]/20 text-xs sm:text-sm font-bold">
 						<Clock className="w-4 h-4 shrink-0" />
 						<span>{timelineAnalysis.stageNameRu}</span>
 					</div>
@@ -65,7 +65,7 @@ export const PediatricResorptionTimeline: React.FC<PediatricResorptionTimelinePr
 
 				{/* Clinical Age Presets Bar (3-5 years, 6-7 years, 8-10 years, 11-13 years) */}
 				<div className="space-y-2">
-					<div className="text-xs sm:text-sm font-bold text-[var(--odontogram-ink-muted,var(--muted,#64748b))] dark:text-slate-400">
+					<div className="text-xs sm:text-sm font-bold text-[var(--odontogram-ink-muted,var(--muted))]">
 						Клинические возрастные пресеты:
 					</div>
 					<div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
@@ -81,27 +81,27 @@ export const PediatricResorptionTimeline: React.FC<PediatricResorptionTimelinePr
 									onClick={() => onSelectAge(preset.targetAge)}
 									className={`p-3.5 rounded-2xl border-2 transition-all cursor-pointer select-none flex flex-col justify-between ${
 										isSelected
-											? "border-[var(--primary)] bg-[var(--primary-soft)] shadow-2xs ring-2 ring-[var(--primary)]/20"
-											: "border-[var(--odontogram-border-subtle,var(--line,#e2e8f0))] dark:border-slate-800 bg-[var(--odontogram-paper,var(--paper,#ffffff))] dark:bg-slate-900 hover:border-[var(--primary)]/50 hover:bg-[var(--odontogram-surface-hover,var(--paper-strong,#f1f5f9))] dark:hover:bg-slate-800"
+											? "border-[var(--primary)] bg-[var(--teal-soft)] shadow-2xs ring-2 ring-[var(--primary)]/20"
+											: "border-[var(--odontogram-border-subtle,var(--line))] bg-[var(--odontogram-paper,var(--paper))] hover:border-[var(--primary)]/50 hover:bg-[var(--odontogram-surface-hover,var(--paper-strong))]"
 									}`}
 									data-testid={`pediatric-timeline-card-${preset.id}`}
 								>
 									<div>
 										<div className="flex items-center justify-between gap-1 mb-1">
-											<span className="text-xs sm:text-sm font-black text-[var(--odontogram-ink,var(--ink,#0f172a))] dark:text-slate-100">
+											<span className="text-xs sm:text-sm font-black text-[var(--odontogram-ink,var(--ink))]">
 												{preset.labelRu}
 											</span>
-											<span className="text-[11px] font-bold px-2 py-0.5 rounded-lg bg-[var(--primary-soft)] text-[var(--primary)]">
+											<span className="text-[11px] font-bold px-2 py-0.5 rounded-lg bg-[var(--teal-soft)] text-[var(--primary-text)]">
 												{preset.ageRangeRu}
 											</span>
 										</div>
-										<p className="text-xs text-[var(--odontogram-ink-muted,var(--muted,#64748b))] dark:text-slate-400 font-medium">
+										<p className="text-xs text-[var(--odontogram-ink-muted,var(--muted))] font-medium">
 											{preset.descriptionRu}
 										</p>
 									</div>
 
-									<div className="mt-2.5 pt-2 border-t border-[var(--odontogram-border-subtle,var(--line,#e2e8f0))]/60 dark:border-slate-800 flex items-center justify-between gap-2">
-										<span className="text-[11px] font-mono font-bold text-[var(--primary)]">
+									<div className="mt-2.5 pt-2 border-t border-[var(--odontogram-border-subtle,var(--line))]/60 flex items-center justify-between gap-2">
+										<span className="text-[11px] font-mono font-bold text-[var(--primary-text)]">
 											{preset.targetAge.toFixed(1)} лет
 										</span>
 										{onApplyAgeArch && (
@@ -130,7 +130,7 @@ export const PediatricResorptionTimeline: React.FC<PediatricResorptionTimelinePr
 												className="min-h-[44px] sm:min-h-[32px] px-3.5 text-xs font-bold gap-1.5 shadow-2xs touch-manipulation"
 												title={`Применить формулу «${preset.labelRu}»`}
 												data-testid={`pediatric-timeline-apply-${preset.id}`}
-												leftIcon={<Sparkles className="w-4 h-4 shrink-0 text-[var(--primary,#0d9488)]" />}
+												leftIcon={<Sparkles className="w-4 h-4 shrink-0 text-[var(--primary-text)]" />}
 											>
 												<span>Применить</span>
 											</DenteButton>
@@ -195,7 +195,7 @@ export const PediatricResorptionTimeline: React.FC<PediatricResorptionTimelinePr
 									<div className="text-sm font-bold text-[var(--warning)]">
 										{alert.titleRu}
 									</div>
-									<div className="text-xs sm:text-sm text-[var(--odontogram-ink,var(--ink,#0f172a))]/85 leading-relaxed font-medium">
+									<div className="text-xs sm:text-sm text-[var(--odontogram-ink,var(--ink))]/85 leading-relaxed font-medium">
 										{alert.textRu}
 									</div>
 								</div>

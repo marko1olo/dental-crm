@@ -71,12 +71,12 @@
 	stroke-linecap: square;
 }
 
-:is([data-theme="dark"], html.dark) .endo-canal-empty {
+:is([data-theme="dark"], [data-theme="oled"], html.dark:not([data-theme="light"])) .endo-canal-empty {
 	stroke: rgba(248, 113, 113, 0.4);
 }
 
-:is([data-theme="dark"], html.dark) .tooth-menu-btn.pulpitis {
-	background-color: rgba(245, 158, 11, 0.2);
-	color: #fcd34d;
-	border-color: rgba(245, 158, 11, 0.5);
+:is([data-theme="dark"], [data-theme="oled"], html.dark:not([data-theme="light"])) .tooth-menu-btn.pulpitis {
+	background-color: var(--warn-bg);
+	color: var(--warn-fg);
+	border-color: var(--warn-fg);
 }

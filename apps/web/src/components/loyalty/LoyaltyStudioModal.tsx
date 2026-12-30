@@ -1,7 +1,7 @@
 /**
  * DENTE Dental CRM — Каноническая Студия Управления Программой Лояльности (LOYALTY SSOT)
  * Sweet Spot Архитектура (Мандаты 8b <= 250 строк, 8e, 8n, 8wy, 8ze, 8am, 8bm).
- * Ровно ОДНА Primary CTA кнопка #0d9488, кнопки НИКОГДА НЕ disabled, 0px горизонтального скролла.
+ * Ровно ОДНА Primary CTA кнопка (var(--primary)), кнопки НИКОГДА НЕ disabled, 0px горизонтального скролла.
  */
 
 import React from "react";
@@ -320,7 +320,7 @@ export const LoyaltyStudioModal: React.FC<LoyaltyStudioModalProps> = (props) => 
 										size="sm"
 										className={`w-full px-1.5 whitespace-nowrap max-[769px]:min-h-[44px] max-[769px]:h-11 [&>span]:overflow-visible ${
 											state.requestedPointsRub === amt
-												? "bg-[var(--primary-soft)] border-[var(--primary)] text-[var(--primary)] font-semibold"
+												? "bg-[var(--teal-soft)] border-[var(--primary)] text-[var(--primary-text)] font-semibold"
 												: ""
 										}`}
 										onClick={() => state.setRequestedPointsRub(amt)}
@@ -359,7 +359,7 @@ export const LoyaltyStudioModal: React.FC<LoyaltyStudioModalProps> = (props) => 
 								</div>
 								<div className="loyalty-fiscal-row">
 									<span>Оплата бонусами в чеке:</span>
-									<span className="dente-money text-[var(--primary)] font-semibold font-sans tabular-nums">
+									<span className="dente-money text-[var(--primary-text)] font-semibold font-sans tabular-nums">
 										{state.redemption.actualRedeemedPointsKop > 0
 											? `−${formatKopecksHumanRu(state.redemption.actualRedeemedPointsKop)}`
 											: formatKopecksHumanRu(0)}
@@ -508,7 +508,7 @@ export const LoyaltyStudioModal: React.FC<LoyaltyStudioModalProps> = (props) => 
 								</DenteButton>
 							</div>
 							{state.certFeedback && (
-								<div className="text-xs font-semibold text-[var(--primary)]">{state.certFeedback}</div>
+								<div className="text-xs font-semibold text-[var(--primary-text)]">{state.certFeedback}</div>
 							)}
 							{state.verifiedCertificate && state.verifiedCertificate.currentBalanceKop > 0 && (
 								<div className="mt-3 pt-3 border-t border-[var(--line)]">
@@ -537,7 +537,7 @@ export const LoyaltyStudioModal: React.FC<LoyaltyStudioModalProps> = (props) => 
 											<div className="text-xs text-[var(--ink-muted)] truncate">{c.descriptionRu}</div>
 										</div>
 										<div className="flex items-center gap-2.5 shrink-0">
-											<span className="dente-money text-[var(--primary)] font-semibold font-sans tabular-nums">{formatKopecksHumanRu(c.nominalKop)}</span>
+											<span className="dente-money text-[var(--primary-text)] font-semibold font-sans tabular-nums">{formatKopecksHumanRu(c.nominalKop)}</span>
 											<DenteButton variant="secondary" size="sm" onClick={() => state.handleIssueCertificate(c.nominalKop, c.titleRu)}>
 												Оформить
 											</DenteButton>
@@ -581,7 +581,7 @@ export const LoyaltyStudioModal: React.FC<LoyaltyStudioModalProps> = (props) => 
 								</div>
 							</div>
 							<div className="loyalty-qr-card">
-								<div className="loyalty-qr-badge"><QrCode className="w-9 h-9 text-[var(--primary)]" strokeWidth={1.5} /></div>
+								<div className="loyalty-qr-badge"><QrCode className="w-9 h-9 text-[var(--primary-text)]" strokeWidth={1.5} /></div>
 								<div>
 									<div className="text-sm font-semibold text-[var(--ink)]">QR-код рекомендации</div>
 									<div className="text-xs text-[var(--ink-muted)]">Пациент может отсканировать код прямо с экрана смартфона</div>

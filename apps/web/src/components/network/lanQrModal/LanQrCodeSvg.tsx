@@ -31,7 +31,7 @@ export const LanQrCodeSvg: React.FC<LanQrCodeSvgProps> = ({
 					{role === "doctor" ? "Врач у кресла" : "Ассистент"}
 				</span>
 			</div>
-			<div className="p-2 bg-white rounded-2xl shadow-sm border border-[var(--line)] flex items-center justify-center">
+			<div data-preserve-white className="p-2 bg-white rounded-2xl shadow-sm border border-[var(--line)] flex items-center justify-center">
 				{requiresAuth ? (
 					<div className="w-[148px] h-[148px] sm:w-[144px] sm:h-[144px] flex flex-col items-center justify-center text-center p-2 text-[#090d16]">
 						<ShieldCheck className="w-8 h-8 text-amber-500 mb-1" />
@@ -44,7 +44,7 @@ export const LanQrCodeSvg: React.FC<LanQrCodeSvgProps> = ({
 					</div>
 				) : loading ? (
 					<div className="w-[148px] h-[148px] sm:w-[144px] sm:h-[144px] flex flex-col items-center justify-center text-[#090d16]">
-						<RefreshCw className="w-7 h-7 animate-spin text-[var(--primary)] mb-2" />
+						<RefreshCw className="w-7 h-7 animate-spin text-[#0f766e] mb-2" />
 						<p className="text-xs font-medium">Определение LAN IP...</p>
 					</div>
 				) : (
@@ -71,7 +71,7 @@ export const LanQrCodeSvg: React.FC<LanQrCodeSvgProps> = ({
 							<span className="text-xs font-medium text-[var(--ink-muted,var(--muted))]">
 								ПИН:
 							</span>
-							<span className="font-mono text-sm sm:text-base font-semibold text-[var(--primary)] tracking-widest tabular-nums">
+							<span className="font-mono text-sm sm:text-base font-semibold text-[var(--primary-text)] tracking-widest tabular-nums">
 								{pairingPin}
 							</span>
 						</div>

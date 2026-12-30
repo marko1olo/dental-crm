@@ -484,8 +484,8 @@ const TONE_ICON: Record<"neutral" | "info" | "warning" | "danger", string> = {
 
 const TONE_HEADLINE: Record<"neutral" | "info" | "warning" | "danger", string> =
 	{
-		neutral: "text-[var(--ink,#0f172a)]",
-		info: "text-[var(--ink,#0f172a)]",
+		neutral: "text-[var(--ink)]",
+		info: "text-[var(--ink)]",
 		warning: "text-amber-800 dark:text-amber-300",
 		danger: "text-rose-800 dark:text-rose-300",
 	};
@@ -861,18 +861,18 @@ export const YandexCalendarSyncsWidget: React.FC<YandexCalendarSyncsWidgetProps>
 		<div
 			data-testid="yandex-calendar-syncs-widget"
 			data-yandex-sync-state={state.kind}
-			className="scroll-mt-24 sm:scroll-mt-48 p-3.5 sm:p-4 bg-[var(--paper-strong,var(--paper,#ffffff))] border border-[var(--line,#e2e8f0)] rounded-xl text-[var(--ink,#0f172a)] shadow-xs my-4"
+			className="scroll-mt-24 sm:scroll-mt-48 p-3.5 sm:p-4 bg-[var(--paper-strong)] border border-[var(--line)] rounded-xl text-[var(--ink)] shadow-xs my-4"
 		>
 			{/* Верхний компактный тулбар виджета */}
-			<div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-3 border-b border-[var(--line,#e2e8f0)] pb-2.5">
+			<div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-3 border-b border-[var(--line)] pb-2.5">
 				<div className="flex items-center space-x-2">
-					<CalendarDays className="w-5 h-5 text-[var(--primary-text,var(--primary,#0d9488))] shrink-0" aria-hidden="true" />
-					<h3 className="text-sm font-bold text-[var(--ink,#0f172a)] leading-tight m-0">
+					<CalendarDays className="w-5 h-5 text-[var(--primary-text)] shrink-0" aria-hidden="true" />
+					<h3 className="text-sm font-bold text-[var(--ink)] leading-tight m-0">
 						Синхронизация с Яндекс Календарём
 					</h3>
 				</div>
 				<div className="flex items-center gap-1.5 flex-wrap">
-					<span className="text-[11px] bg-[var(--paper-soft,#f1f5f9)] text-[var(--ink,#0f172a)] border border-[var(--line,#e2e8f0)] px-2 py-0.5 rounded-md font-semibold">
+					<span className="text-[11px] bg-[var(--paper-soft)] text-[var(--ink)] border border-[var(--line)] px-2 py-0.5 rounded-md font-semibold">
 						Расписание на 8 дней вперёд
 					</span>
 				</div>
@@ -928,7 +928,7 @@ export const YandexCalendarSyncsWidget: React.FC<YandexCalendarSyncsWidgetProps>
 					{showIcsFallback ? (
 						<span
 							data-testid="yandex-calendar-export-only-chip"
-							className="h-8 px-2.5 rounded-md text-xs font-medium gap-1.5 inline-flex items-center shrink-0 bg-[var(--paper-soft,#f1f5f9)] text-[var(--ink,#0f172a)]"
+							className="h-8 px-2.5 rounded-md text-xs font-medium gap-1.5 inline-flex items-center shrink-0 bg-[var(--paper-soft)] text-[var(--ink)]"
 						>
 							<Info className="w-3.5 h-3.5 shrink-0 text-[var(--muted,#64748b)]" aria-hidden="true" />
 							<span>Только выгрузка из DENTE</span>
@@ -1025,7 +1025,7 @@ export const YandexCalendarSyncsWidget: React.FC<YandexCalendarSyncsWidgetProps>
 					className="mt-3 rounded-lg bg-[var(--paper-soft,#f8fafc)] p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs"
 				>
 					<div className="min-w-0">
-						<div className="font-semibold text-[var(--ink,#0f172a)]">
+						<div className="font-semibold text-[var(--ink)]">
 							Подписка по ссылке
 						</div>
 						<p className="m-0 mt-0.5 text-[var(--muted,#64748b)]">
@@ -1041,7 +1041,7 @@ export const YandexCalendarSyncsWidget: React.FC<YandexCalendarSyncsWidgetProps>
 										target="_blank"
 										rel="noopener noreferrer"
 										data-testid="yandex-calendar-ics-open-link"
-										className="h-8 px-2.5 max-md:min-h-[44px] rounded-md text-xs font-medium gap-1.5 inline-flex items-center justify-center shrink-0 bg-[var(--paper,#ffffff)] text-[var(--ink,#0f172a)] hover:text-[var(--primary-text,var(--primary,#0d9488))] transition-colors no-underline whitespace-nowrap"
+										className="h-8 px-2.5 max-md:min-h-[44px] rounded-md text-xs font-medium gap-1.5 inline-flex items-center justify-center shrink-0 bg-[var(--paper)] text-[var(--ink)] hover:text-[var(--primary-text)] transition-colors no-underline whitespace-nowrap"
 									>
 										<ExternalLink className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
 										<span>Открыть в Яндекс Календаре</span>
@@ -1068,7 +1068,7 @@ export const YandexCalendarSyncsWidget: React.FC<YandexCalendarSyncsWidgetProps>
 								<a
 									href={activeIcsFeedUrl}
 									data-testid="yandex-calendar-ics-download-link"
-									className="h-8 px-2.5 max-md:min-h-[44px] rounded-md text-xs font-medium gap-1.5 inline-flex items-center justify-center shrink-0 text-[var(--primary-text,var(--primary,#0d9488))] hover:underline no-underline whitespace-nowrap"
+									className="h-8 px-2.5 max-md:min-h-[44px] rounded-md text-xs font-medium gap-1.5 inline-flex items-center justify-center shrink-0 text-[var(--primary-text)] hover:underline no-underline whitespace-nowrap"
 								>
 									<Download className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
 									<span>Скачать файл (.ics)</span>
@@ -1103,7 +1103,7 @@ export const YandexCalendarSyncsWidget: React.FC<YandexCalendarSyncsWidgetProps>
 								className="py-2.5 px-1 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
 							>
 								<div className="min-w-0">
-									<div className="text-xs sm:text-sm font-bold text-[var(--ink,#0f172a)] leading-tight">
+									<div className="text-xs sm:text-sm font-bold text-[var(--ink)] leading-tight">
 										{item.doctorName}
 									</div>
 									<div className="text-[11px] text-[var(--muted,#64748b)] mt-1 flex items-center gap-x-3 gap-y-1 flex-wrap">
