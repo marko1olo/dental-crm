@@ -36,6 +36,7 @@ export {
 	allocateTenderMatrixBigInt,
 	allocateMixedReceiptBigInt,
 	allocateMonotonicRefundByItemsBigInt,
+	normalizeTaxDeductionCode,
 	computeKnd1151156MedicalBaseFromAllocations,
 } from "../finance/hamiltonFiscalAdapter.js";
 export * from "./resourceGovernorContracts.js";

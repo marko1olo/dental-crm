@@ -6,6 +6,7 @@ import {
 	type PatientRelationshipKind,
 } from "@dental/shared";
 import { and, eq, or } from "drizzle-orm";
+import { toSafeKopecksNumber } from "../../../core/safeJson.js";
 import type { TenantDb } from "../../../db/client.js";
 import { patientRelationships, patients } from "../../../db/schema.js";
 import { FamilyWalletError, resolveFamilyBalanceKopecks, type FamilyGroupRow } from "../familyWalletTypes.js";
@@ -43,7 +44,7 @@ export async function verifyFamilySpendAuthorization(params: {
 		);
 	}
 
-	const currentBalKop = Number(resolveFamilyBalanceKopecks(family));
+	const currentBalKop = toSafeKopecksNumber(resolveFamilyBalanceKopecks(family));
 
 	// Case 1: Wallet owner is spending for themselves
 	if (patientId === walletOwnerId) {
@@ -129,7 +130,7 @@ export async function verifyFamilySpendAuthorization(params: {
 
 	// 2. Check individual spend limit if configured on the relationship (Mandates 8ap, 8bm)
 	const spendLimitKop =
-		rel?.spendLimitKopecks != null ? Number(rel.spendLimitKopecks) : undefined;
+		rel?.spendLimitKopecks != null ? toSafeKopecksNumber(rel.spendLimitKopecks) : undefined;
 	if (spendLimitKop !== undefined && spendLimitKop >= 0 && debitKopecks > spendLimitKop) {
 		throw new FamilyWalletError(
 			`Превышен установленный лимит списания с семейного кошелька (лимит: ${formatKopecksToRubles(spendLimitKop)} ₽, запрошено: ${formatKopecksToRubles(debitKopecks)} ₽)`,

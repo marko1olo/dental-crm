@@ -4,6 +4,7 @@ import {
 	allocateMixedReceiptBigInt,
 	allocateMonotonicRefundByItemsBigInt,
 	isNonMedicalGood,
+	normalizeTaxDeductionCode,
 	type Ffd12TaxationSystem,
 	type Ffd12VatRate,
 	type FiscalCategory,
@@ -96,6 +97,7 @@ export interface BuildMixedPaymentFiscalParams {
 	readonly advanceKopecks: number;
 	readonly creditKopecks?: number | undefined;
 	readonly isAdvanceDeposit?: boolean | undefined;
+	readonly fallbackTaxDeductionCode?: string | null | undefined;
 	readonly fallbackItemName: string;
 }
 
@@ -295,8 +297,10 @@ export async function buildAndPersistMixedPaymentFiscalPayloadInTx(
 			: isNonMedicalGood(params.fallbackItemName)
 				? "retail_goods"
 				: "medical_service";
+		const fallbackCode = normalizeTaxDeductionCode(params.fallbackTaxDeductionCode);
 		const resolvedTax = resolvePositionTaxation(profile, {
 			fiscalCategory: fallbackCategory,
+			...(fallbackCode !== null ? { taxDeductionCode: fallbackCode } : {}),
 		});
 		hamiltonInputs = [
 			{

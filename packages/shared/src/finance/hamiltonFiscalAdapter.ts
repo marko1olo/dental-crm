@@ -335,12 +335,45 @@ export interface KndAllocationProjection {
 	readonly fiscalCategory: string;
 	readonly isMedicalTaxDeductible: boolean;
 	readonly taxDeductionCode: string | null;
-	readonly lineNetKopecks: number;
-	readonly refundedCashKopecks: number;
-	readonly refundedCardKopecks: number;
-	readonly refundedSbpKopecks: number;
-	readonly refundedAdvanceKopecks: number;
-	readonly refundedCreditKopecks: number;
+	readonly lineNetKopecks: number | bigint;
+	readonly refundedCashKopecks: number | bigint;
+	readonly refundedCardKopecks: number | bigint;
+	readonly refundedSbpKopecks: number | bigint;
+	readonly refundedAdvanceKopecks: number | bigint;
+	readonly refundedCreditKopecks: number | bigint;
+}
+
+const MIN_SAFE_BIGINT_KOPECKS = BigInt(Number.MIN_SAFE_INTEGER);
+const MAX_SAFE_BIGINT_KOPECKS = BigInt(Number.MAX_SAFE_INTEGER);
+
+function bigIntKopecksToSafeNumber(value: bigint): number {
+	if (value < MIN_SAFE_BIGINT_KOPECKS || value > MAX_SAFE_BIGINT_KOPECKS) {
+		throw new RangeError(
+			`Kopecks bigint out of safe integer range: ${value.toString()}`,
+		);
+	}
+	return Number(value);
+}
+
+/**
+ * Normalizes any persisted or FFD/UI tax deduction code token into canonical "01" | "02".
+ * SSOT shared across hamiltonFiscalAdapter, PFLA projections, and KND 1151156 calculators.
+ */
+export function normalizeTaxDeductionCode(
+	rawCode: string | null | undefined,
+): "01" | "02" | null {
+	const trimmed = rawCode?.trim();
+	if (
+		trimmed === "02" ||
+		trimmed === "2" ||
+		trimmed === "code_2_expensive_treatment"
+	) {
+		return "02";
+	}
+	if (trimmed === "01" || trimmed === "1" || trimmed === "code_1_standard") {
+		return "01";
+	}
+	return null;
 }
 
 export function computeKnd1151156MedicalBaseFromAllocations(
@@ -379,7 +412,7 @@ export function computeKnd1151156MedicalBaseFromAllocations(
 			continue;
 		}
 
-		if (row.taxDeductionCode === "02") {
+		if (normalizeTaxDeductionCode(row.taxDeductionCode) === "02") {
 			expensive02 += net;
 		} else {
 			standard01 += net;
@@ -387,9 +420,9 @@ export function computeKnd1151156MedicalBaseFromAllocations(
 	}
 
 	return {
-		totalMedicalKopecks: Number(standard01 + expensive02),
-		standardCode01Kopecks: Number(standard01),
-		expensiveCode02Kopecks: Number(expensive02),
-		excludedRetailKopecks: Number(excludedRetail),
+		totalMedicalKopecks: bigIntKopecksToSafeNumber(standard01 + expensive02),
+		standardCode01Kopecks: bigIntKopecksToSafeNumber(standard01),
+		expensiveCode02Kopecks: bigIntKopecksToSafeNumber(expensive02),
+		excludedRetailKopecks: bigIntKopecksToSafeNumber(excludedRetail),
 	};
 }

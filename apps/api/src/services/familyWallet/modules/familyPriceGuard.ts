@@ -1,6 +1,7 @@
 import { kopecksToRub, parseKopecks } from "@dental/shared";
 import { Decimal } from "decimal.js";
 import { and, eq } from "drizzle-orm";
+import { toSafeKopecksNumber } from "../../../core/safeJson.js";
 import type { TenantDb } from "../../../db/client.js";
 import { serviceCatalogItems } from "../../../db/schema.js";
 import { FamilyWalletError, type FamilyDebitParams } from "../familyWalletTypes.js";
@@ -34,7 +35,7 @@ export async function verifyServicePriceIntegrity(params: {
 		);
 	}
 
-	const catalogPriceKopecks = Number(serviceItem.priceKopecks ?? 0);
+	const catalogPriceKopecks = toSafeKopecksNumber(serviceItem.priceKopecks);
 	let discountKopecks = 0;
 	if (debitParams.discountRub !== undefined && debitParams.discountRub !== null) {
 		discountKopecks = parseKopecks(debitParams.discountRub);

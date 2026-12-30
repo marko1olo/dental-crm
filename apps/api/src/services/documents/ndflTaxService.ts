@@ -19,6 +19,7 @@ import {
 	buildFnsKnd1151156Xml,
 	calculateNdflDeductionSplitBigInt,
 	classifyNdflServiceCode,
+	computeKnd1151156MedicalBaseFromAllocations,
 	formatDateKeyInTimeZone,
 	formatShortEntityCode,
 	type FnsFiscalReceiptItem,
@@ -26,10 +27,12 @@ import {
 	type FnsNdflXmlResult,
 	type FnsPreflightIssue,
 	type FnsTaxPayload,
+	type KndAllocationProjection,
 	generateFnsNdflPrintHtml,
 	isDmsInsurancePayment,
 	isNonMedicalGood,
 	kopecksToNumericString,
+	normalizeTaxDeductionCode,
 	parseKopecks,
 	resolveNdflDeductionCode,
 	resolveValidIanaTimeZone,
@@ -48,15 +51,19 @@ import {
 	getClinicDayBoundsUtc,
 	getClinicWallClockParts,
 } from "@dental/shared/time/clinicTime";
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
+import { toSafeKopecksNumber } from "../../core/safeJson.js";
 import { getPaymentsByPatientIdInDb } from "../../db/billingQuery.js";
 import type { TenantDb } from "../../db/client.js";
 import { getDocumentsByPatientId } from "../../db/documentQuery.js";
+import { withTenantReadCtx } from "../../db/rls.js";
 import * as schema from "../../db/schema.js";
 import { alreadyRefundedKopecksForPayment } from "../../documents/documentGuards/index.js";
 import { getPatientByIdFromDb } from "../../db/patientsQuery.js";
 import { isPlainRecord } from "../../lib/safeHttpJson.js";
+import { isReturnOrRefundedReceipt } from "../medlegal/taxDeductionModules/taxDeductionCalculator.pure.js";
+import { loadFiscalLineAllocationsByPaymentIdsInTx } from "../medlegal/taxDeductionModules/taxDeductionRepo.js";
 import { clinicTimeZone } from "../reports/managerReports/timezone.js";
 export class TaxPayerRequisitesRequiredError extends Error {
 	readonly statusCode = 422;
@@ -139,6 +146,37 @@ const paymentSplitMetadataSchema = z.object({
 });
 
 type ReceiptItemLike = z.infer<typeof receiptItemLikeSchema>;
+
+const UUID_PATTERN =
+	/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const NON_MEDICAL_PFLA_CATEGORIES = new Set<string>([
+	"retail_goods",
+	"marked_goods",
+	"advance_deposit",
+]);
+
+function isPflaRowNonMedical(row: schema.PaymentFiscalLineAllocationRow): boolean {
+	if (!row.isMedicalTaxDeductible) return true;
+	const normCat = row.fiscalCategory.trim().toLowerCase().replaceAll("ё", "е");
+	if (NON_MEDICAL_PFLA_CATEGORIES.has(normCat)) return true;
+	return isNonMedicalGood(row.itemName, row.fiscalCategory);
+}
+
+function sumPflaRefundedKopecks(
+	rows: readonly schema.PaymentFiscalLineAllocationRow[],
+): bigint {
+	let total = 0n;
+	for (const row of rows) {
+		total +=
+			BigInt(row.refundedCashKopecks) +
+			BigInt(row.refundedCardKopecks) +
+			BigInt(row.refundedSbpKopecks) +
+			BigInt(row.refundedAdvanceKopecks) +
+			BigInt(row.refundedCreditKopecks);
+	}
+	return total;
+}
 
 function isEntityAnonymous(entity: unknown): boolean {
 	if (!isPlainRecord(entity)) return false;
@@ -348,7 +386,110 @@ export class NdflTaxService {
 			return paidTime >= start.getTime() && paidTime < endExclusive.getTime();
 		});
 
+		interface PaymentLedgerMetaRow {
+			readonly id: string;
+			readonly parentPaymentId: string | null;
+			readonly amountKopecks: bigint;
+			readonly status: string;
+			readonly taxDeductionCode: string | null;
+			readonly fiscalReceipt: unknown;
+		}
+
+		const loadLedgerMetaAndPfla = async (readerTx: TenantDb) => {
+			const periodIds = periodPayments.map((p) => p.id);
+			if (periodIds.length === 0) {
+				return {
+					metaById: new Map<string, PaymentLedgerMetaRow>(),
+					pflaByPaymentId: new Map<string, schema.PaymentFiscalLineAllocationRow[]>(),
+				};
+			}
+
+			const periodMetaRows = await readerTx
+				.select({
+					id: schema.payments.id,
+					parentPaymentId: schema.payments.parentPaymentId,
+					amountKopecks: schema.payments.amountKopecks,
+					status: schema.payments.status,
+					taxDeductionCode: schema.payments.taxDeductionCode,
+					fiscalReceipt: schema.payments.fiscalReceipt,
+				})
+				.from(schema.payments)
+				.where(
+					and(
+						eq(schema.payments.organizationId, organizationId),
+						inArray(schema.payments.id, periodIds),
+					),
+				);
+
+			const metaById = new Map<string, PaymentLedgerMetaRow>();
+			const extraParentIds = new Set<string>();
+			for (const row of periodMetaRows) {
+				metaById.set(row.id, row);
+				if (row.parentPaymentId && UUID_PATTERN.test(row.parentPaymentId)) {
+					extraParentIds.add(row.parentPaymentId);
+				}
+			}
+			for (const p of periodPayments) {
+				const noteMatch = /\[ref:([^\]]+)\]/.exec(p.note ?? "");
+				const noteRefId = noteMatch?.[1]?.trim();
+				if (noteRefId && UUID_PATTERN.test(noteRefId)) {
+					extraParentIds.add(noteRefId);
+				}
+			}
+
+			const missingParentIds = [...extraParentIds].filter((id) => !metaById.has(id));
+			if (missingParentIds.length > 0) {
+				const parentRows = await readerTx
+					.select({
+						id: schema.payments.id,
+						parentPaymentId: schema.payments.parentPaymentId,
+						amountKopecks: schema.payments.amountKopecks,
+						status: schema.payments.status,
+						taxDeductionCode: schema.payments.taxDeductionCode,
+						fiscalReceipt: schema.payments.fiscalReceipt,
+					})
+					.from(schema.payments)
+					.where(
+						and(
+							eq(schema.payments.organizationId, organizationId),
+							inArray(schema.payments.id, missingParentIds),
+						),
+					);
+				for (const row of parentRows) {
+					metaById.set(row.id, row);
+				}
+			}
+
+			const allRelevantIds = [...new Set([...periodIds, ...extraParentIds])];
+			const pflaMap: Map<string, schema.PaymentFiscalLineAllocationRow[]> =
+				await loadFiscalLineAllocationsByPaymentIdsInTx(
+					readerTx,
+					organizationId,
+					allRelevantIds,
+				);
+			return { metaById, pflaByPaymentId: pflaMap };
+		};
+
+		const { metaById: paymentMetaById, pflaByPaymentId } =
+			periodPayments.length === 0
+				? {
+						metaById: new Map<string, PaymentLedgerMetaRow>(),
+						pflaByPaymentId: new Map<string, schema.PaymentFiscalLineAllocationRow[]>(),
+					}
+				: tx
+					? await loadLedgerMetaAndPfla(tx)
+					: await withTenantReadCtx(organizationId, loadLedgerMetaAndPfla);
+
+		const sellPflaPaymentIds = new Set<string>();
+		for (const [payId, rows] of pflaByPaymentId.entries()) {
+			if (rows.some((r) => r.receiptRole === "sell" || r.receiptRole === "sell_correction")) {
+				sellPflaPaymentIds.add(payId);
+			}
+		}
+
 		const readRawAmountKopBi = (p: (typeof allPayments)[number]): bigint => {
+			const metaRow = paymentMetaById.get(p.id);
+			if (metaRow) return BigInt(metaRow.amountKopecks);
 			const parsed = paymentSplitMetadataSchema.safeParse(p);
 			const meta = parsed.success ? parsed.data : {};
 			if (typeof meta.amountKopecks === "bigint") return meta.amountKopecks;
@@ -358,6 +499,8 @@ export class NdflTaxService {
 			return BigInt(parseKopecks(p.amountRub));
 		};
 		const resolveParentPaymentId = (p: (typeof allPayments)[number]): string | null => {
+			const dbParent = paymentMetaById.get(p.id)?.parentPaymentId?.trim();
+			if (dbParent) return dbParent;
 			const directParent = Reflect.get(p, "parentPaymentId");
 			if (typeof directParent === "string" && directParent.trim().length > 0) {
 				return directParent.trim();
@@ -421,25 +564,22 @@ export class NdflTaxService {
 				pay.fiscalReceiptNumber ||
 				null;
 
-			const rawAmountKopBi =
-				typeof payMeta.amountKopecks === "bigint"
-					? payMeta.amountKopecks
-					: typeof payMeta.amountKopecks === "number"
-						? kopecksFromStrictNumber(payMeta.amountKopecks, "paymentSplitMetadata.amountKopecks")
-						: BigInt(parseKopecks(pay.amountRub));
-			const rawAmountKop = Number(rawAmountKopBi);
+			const rawAmountKopBi = readRawAmountKopBi(pay);
+			const rawAmountKop = toSafeKopecksNumber(rawAmountKopBi);
+			const paymentPflaRows = pflaByPaymentId.get(pay.id) ?? [];
 
 			// Отрицательные кассовые возвраты (54-ФЗ возврат прихода) уменьшают сумму соответствующего кода вычета
 			if (rawAmountKopBi < 0n) {
 				const absRefundKopBi = -rawAmountKopBi;
 				const parentId = resolveParentPaymentId(pay);
 				const parentPayment = parentId ? paymentById.get(parentId) : undefined;
+				const parentDbMeta = parentId ? paymentMetaById.get(parentId) : undefined;
 				const parentMetaParsed = parentPayment
 					? paymentSplitMetadataSchema.safeParse(parentPayment)
 					: null;
 				const parentMeta = parentMetaParsed?.success ? parentMetaParsed.data : undefined;
 				const deductionCode = resolveServiceCode(
-					pay.taxDeductionCode ?? parentPayment?.taxDeductionCode,
+					pay.taxDeductionCode ?? parentPayment?.taxDeductionCode ?? parentDbMeta?.taxDeductionCode,
 					payMeta.serviceName || parentMeta?.serviceName || serviceName,
 					payMeta.code804n ?? parentMeta?.code804n,
 				);
@@ -457,6 +597,88 @@ export class NdflTaxService {
 						isExcluded: true,
 						exclusionReason: "Возврат уже учтён: исходный платёж полностью возвращён и исключён из расчёта",
 					});
+					continue;
+				}
+				const sellReturnRows = paymentPflaRows.filter((r) => r.receiptRole === "sell_return");
+				if (sellReturnRows.length > 0) {
+					if (parentId !== null && sellPflaPaymentIds.has(parentId)) {
+						// Родительский sell-платёж (в т.ч. из другого налогового года) уже хранит
+						// обновлённые refunded* счётчики в своих PFLA-строках — не вычитаем повторно.
+						receipts.push({
+							id: pay.id,
+							receiptNumber: pay.fiscalReceiptNumber || fallbackReceiptCode,
+							fiscalDocumentNumber: fiscalDocNum,
+							receiptDate,
+							serviceName: serviceName.toLowerCase().startsWith("возврат") ? serviceName : `Возврат средств: ${serviceName}`,
+							deductionCode,
+							amountRub: rublesFromKopecks(rawAmountKop),
+							isExcluded: true,
+							exclusionReason: "Возврат уже учтён в построчных аллокациях исходного чека",
+						});
+						continue;
+					}
+					let orphanCode1Bi = 0n;
+					let orphanCode2Bi = 0n;
+					for (const row of sellReturnRows) {
+						const rowKopBi = row.lineNetKopecks > 0n ? BigInt(row.lineNetKopecks) : 0n;
+						if (rowKopBi <= 0n) continue;
+						if (isPflaRowNonMedical(row)) {
+							receipts.push({
+								id: `${pay.id}-${row.id}-ret-nonmed`,
+								receiptNumber: pay.fiscalReceiptNumber || fallbackReceiptCode,
+								fiscalDocumentNumber: fiscalDocNum,
+								receiptDate,
+								serviceName: row.itemName || "Возврат сопутствующего товара",
+								deductionCode: "1",
+								amountRub: rublesFromKopecks(-toSafeKopecksNumber(rowKopBi)),
+								isExcluded: true,
+								exclusionReason: "Возврат сопутствующего товара (не влияет на налоговый вычет)",
+							});
+							continue;
+						}
+						const normRowCode = normalizeTaxDeductionCode(row.taxDeductionCode);
+						const rowCode: "1" | "2" =
+							normRowCode === "02"
+								? "2"
+								: normRowCode === "01"
+									? "1"
+									: resolveServiceCode(
+											pay.taxDeductionCode ?? parentPayment?.taxDeductionCode ?? parentDbMeta?.taxDeductionCode,
+											row.itemName,
+											undefined,
+										);
+						if (rowCode === "2") {
+							orphanCode2Bi += rowKopBi;
+						} else {
+							orphanCode1Bi += rowKopBi;
+						}
+					}
+					if (orphanCode1Bi > 0n) {
+						splitLines.push({ amountKopecks: orphanCode1Bi, deductionCode: "1", isRefund: true });
+						receipts.push({
+							id: `${pay.id}-ret-c1`,
+							receiptNumber: `${pay.fiscalReceiptNumber || fallbackReceiptCode}/1`,
+							fiscalDocumentNumber: fiscalDocNum,
+							receiptDate,
+							serviceName: serviceName.toLowerCase().startsWith("возврат") ? serviceName : `Возврат средств: ${serviceName}`,
+							deductionCode: "1",
+							amountRub: rublesFromKopecks(-toSafeKopecksNumber(orphanCode1Bi)),
+							isExcluded: false,
+						});
+					}
+					if (orphanCode2Bi > 0n) {
+						splitLines.push({ amountKopecks: orphanCode2Bi, deductionCode: "2", isRefund: true });
+						receipts.push({
+							id: `${pay.id}-ret-c2`,
+							receiptNumber: `${pay.fiscalReceiptNumber || fallbackReceiptCode}/2`,
+							fiscalDocumentNumber: fiscalDocNum,
+							receiptDate,
+							serviceName: serviceName.toLowerCase().startsWith("возврат") ? serviceName : `Возврат средств: ${serviceName}`,
+							deductionCode: "2",
+							amountRub: rublesFromKopecks(-toSafeKopecksNumber(orphanCode2Bi)),
+							isExcluded: false,
+						});
+					}
 					continue;
 				}
 				splitLines.push({
@@ -477,8 +699,8 @@ export class NdflTaxService {
 				continue;
 			}
 
-			// Положительные платежи со статусом 'refunded' всегда исключаются
-			if (pay.status === "refunded") {
+			// Положительные платежи со статусом 'refunded' или refundedInPlace всегда исключаются
+			if (pay.status === "refunded" || isReturnOrRefundedReceipt(pay.fiscalReceipt)) {
 				receipts.push({
 					id: pay.id,
 					receiptNumber: pay.fiscalReceiptNumber || fallbackReceiptCode,
@@ -505,7 +727,7 @@ export class NdflTaxService {
 				rawAmountKopBi > extraDocRefundKopBi
 					? rawAmountKopBi - extraDocRefundKopBi
 					: 0n;
-			const amountKop = Number(amountKopBi);
+			const amountKop = toSafeKopecksNumber(amountKopBi);
 
 			if (amountKopBi <= 0n) {
 				receipts.push({
@@ -563,7 +785,133 @@ export class NdflTaxService {
 				continue;
 			}
 
-			// Проверка на немедицинский товар
+			// Приоритет №1 (ст. 219 НК РФ): атомарные построчные аллокации payment_fiscal_line_allocations (PFLA).
+			// Для sell/sell_correction используем SSOT computeKnd1151156MedicalBaseFromAllocations.
+			const sellPflaRows = paymentPflaRows.filter(
+				(r) => r.receiptRole === "sell" || r.receiptRole === "sell_correction",
+			);
+			if (sellPflaRows.length > 0) {
+				const sellProjections: KndAllocationProjection[] = sellPflaRows.map((row) => {
+					const rowNonMed = isPflaRowNonMedical(row);
+					const normRowCode = normalizeTaxDeductionCode(row.taxDeductionCode);
+					const resolvedRowCode = rowNonMed
+						? null
+						: normRowCode ??
+							(resolveServiceCode(pay.taxDeductionCode, row.itemName, undefined) === "2"
+								? "02"
+								: "01");
+					return {
+						receiptRole: row.receiptRole,
+						fiscalCategory: row.fiscalCategory,
+						isMedicalTaxDeductible: !rowNonMed,
+						taxDeductionCode: resolvedRowCode,
+						lineNetKopecks: row.lineNetKopecks,
+						refundedCashKopecks: row.refundedCashKopecks,
+						refundedCardKopecks: row.refundedCardKopecks,
+						refundedSbpKopecks: row.refundedSbpKopecks,
+						refundedAdvanceKopecks: row.refundedAdvanceKopecks,
+						refundedCreditKopecks: row.refundedCreditKopecks,
+					};
+				});
+				const kndSplit = computeKnd1151156MedicalBaseFromAllocations(sellProjections);
+				const pflaRefundedKopBi = sumPflaRefundedKopecks(sellPflaRows);
+				const accountedRefundKopBi =
+					pflaRefundedKopBi > linkedCashboxRefundKopBi
+						? pflaRefundedKopBi
+						: linkedCashboxRefundKopBi;
+				const pflaExtraDocRefundKopBi =
+					docRefundedKopBi > accountedRefundKopBi
+						? docRefundedKopBi - accountedRefundKopBi
+						: 0n;
+
+				let code1Bi = BigInt(kndSplit.standardCode01Kopecks);
+				let code2Bi = BigInt(kndSplit.expensiveCode02Kopecks);
+				const medTotalBi = code1Bi + code2Bi;
+				if (pflaExtraDocRefundKopBi > 0n && medTotalBi > 0n) {
+					const targetMedBi =
+						medTotalBi > pflaExtraDocRefundKopBi
+							? medTotalBi - pflaExtraDocRefundKopBi
+							: 0n;
+					if (targetMedBi === 0n) {
+						code1Bi = 0n;
+						code2Bi = 0n;
+					} else {
+						code2Bi = code1Bi === 0n ? targetMedBi : (code2Bi * targetMedBi) / medTotalBi;
+						code1Bi = targetMedBi - code2Bi;
+					}
+				}
+
+				if (kndSplit.excludedRetailKopecks > 0) {
+					excludedNonMedicalKopecks += BigInt(kndSplit.excludedRetailKopecks);
+					for (const row of sellPflaRows) {
+						if (!isPflaRowNonMedical(row)) continue;
+						const rowNetBi =
+							BigInt(row.lineNetKopecks) -
+							(BigInt(row.refundedCashKopecks) +
+								BigInt(row.refundedCardKopecks) +
+								BigInt(row.refundedSbpKopecks) +
+								BigInt(row.refundedAdvanceKopecks) +
+								BigInt(row.refundedCreditKopecks));
+						if (rowNetBi <= 0n) continue;
+						excludedNonMedicalCount += 1;
+						receipts.push({
+							id: `${pay.id}-${row.id}-nonmed`,
+							receiptNumber: pay.fiscalReceiptNumber || fallbackReceiptCode,
+							fiscalDocumentNumber: fiscalDocNum,
+							receiptDate,
+							serviceName: row.itemName || "Сопутствующий товар",
+							deductionCode: "1",
+							amountRub: rublesFromKopecks(toSafeKopecksNumber(rowNetBi)),
+							isExcluded: true,
+							exclusionReason:
+								"Сопутствующий товар (не является медицинской услугой по ст. 219 НК РФ)",
+						});
+					}
+				}
+
+				if (code1Bi > 0n) {
+					splitLines.push({ amountKopecks: code1Bi, deductionCode: "1" });
+					receipts.push({
+						id: `${pay.id}-pfla-c1`,
+						receiptNumber: `${pay.fiscalReceiptNumber || fallbackReceiptCode}/1`,
+						fiscalDocumentNumber: fiscalDocNum,
+						receiptDate,
+						serviceName: `${serviceName} (Код 1: стандартное лечение)`,
+						deductionCode: "1",
+						amountRub: rublesFromKopecks(toSafeKopecksNumber(code1Bi)),
+						isExcluded: false,
+					});
+				}
+				if (code2Bi > 0n) {
+					splitLines.push({ amountKopecks: code2Bi, deductionCode: "2" });
+					receipts.push({
+						id: `${pay.id}-pfla-c2`,
+						receiptNumber: `${pay.fiscalReceiptNumber || fallbackReceiptCode}/2`,
+						fiscalDocumentNumber: fiscalDocNum,
+						receiptDate,
+						serviceName: `${serviceName} (Код 2: дорогостоящее лечение, ПП РФ №458)`,
+						deductionCode: "2",
+						amountRub: rublesFromKopecks(toSafeKopecksNumber(code2Bi)),
+						isExcluded: false,
+					});
+				}
+				if (code1Bi === 0n && code2Bi === 0n && kndSplit.excludedRetailKopecks === 0) {
+					receipts.push({
+						id: pay.id,
+						receiptNumber: pay.fiscalReceiptNumber || fallbackReceiptCode,
+						fiscalDocumentNumber: fiscalDocNum,
+						receiptDate,
+						serviceName,
+						deductionCode: "1",
+						amountRub: rublesFromKopecks(rawAmountKop),
+						isExcluded: true,
+						exclusionReason: "Сумма по чеку полностью возвращена пациенту",
+					});
+				}
+				continue;
+			}
+
+			// Проверка на немедицинский товар (fallback без PFLA)
 			if (isNonMedicalGood(serviceName, payMeta.category)) {
 				excludedNonMedicalKopecks += amountKopBi;
 				excludedNonMedicalCount += 1;

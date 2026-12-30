@@ -94,6 +94,7 @@ export async function processFiscalQueueStage(
 			sbpKopecks: resolvedSbpKop,
 			advanceKopecks: Number(totalAdvanceOffsetKop),
 			isAdvanceDeposit: body.isAdvanceDeposit ?? false,
+			fallbackTaxDeductionCode: newPayment.taxDeductionCode,
 			fallbackItemName:
 				body.note?.trim() ||
 				(body.isAdvanceDeposit

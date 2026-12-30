@@ -1,5 +1,6 @@
 import { kopecksToRub, parseKopecks } from "@dental/shared";
 import { and, eq } from "drizzle-orm";
+import { toSafeKopecksNumber } from "../../../core/safeJson.js";
 import { withTenantReadCtx, type TenantDb } from "../../../db/rls.js";
 import { familyGroups, payments } from "../../../db/schema.js";
 import { processCashboxPayment } from "../../../routes/cashbox/cashboxPaymentProcessor.js";
@@ -47,7 +48,7 @@ export class FamilyWalletService {
 				patientId: targetPatientId,
 				familyGroupId: params.familyGroupId,
 				amountRub: params.amountRub,
-				amountKopecks: params.amountKopecks !== undefined ? Number(params.amountKopecks) : undefined,
+				amountKopecks: params.amountKopecks !== undefined ? toSafeKopecksNumber(params.amountKopecks) : undefined,
 				method: params.method === "bank_transfer" || params.method === "online" ? "online" : (params.method || "cash"),
 				isAdvanceDeposit: true,
 				advanceDepositTarget: "family",
@@ -82,7 +83,7 @@ export class FamilyWalletService {
 
 		const prevBalKop = readNumberField(data, "previousFamilyBalanceKopecks") ?? 0;
 		const newBalKop = readNumberField(data, "newFamilyBalanceKopecks") ?? 0;
-		const creditedKop = readNumberField(data, "amountKopecks") ?? (params.amountKopecks !== undefined ? Number(params.amountKopecks) : parseKopecks(params.amountRub));
+		const creditedKop = readNumberField(data, "amountKopecks") ?? (params.amountKopecks !== undefined ? toSafeKopecksNumber(params.amountKopecks) : parseKopecks(params.amountRub));
 
 		return {
 			success: true,
@@ -105,7 +106,7 @@ export class FamilyWalletService {
 			throw new FamilyWalletError("Ключ операции (clientMutationId) обязателен для защиты от двойных списаний", 400, "MISSING_IDEMPOTENCY_KEY");
 		}
 
-		const debitKop = params.amountKopecks !== undefined ? Number(params.amountKopecks) : parseKopecks(params.amountRub);
+		const debitKop = params.amountKopecks !== undefined ? toSafeKopecksNumber(params.amountKopecks) : parseKopecks(params.amountRub);
 		if (debitKop <= 0) throw new FamilyWalletError("Сумма списания должна быть больше 0 ₽", 400, "INVALID_AMOUNT");
 
 		const runVerify = async (tx: TenantDb) => {
@@ -122,7 +123,7 @@ export class FamilyWalletService {
 		const [familyBefore] = externalTx
 			? await readFamilyBalance(externalTx)
 			: await withTenantReadCtx(params.organizationId, readFamilyBalance);
-		const prevBalKop = familyBefore ? Number(resolveFamilyBalanceKopecks(familyBefore)) : 0;
+		const prevBalKop = familyBefore ? toSafeKopecksNumber(resolveFamilyBalanceKopecks(familyBefore)) : 0;
 
 		const outcome = await processCashboxPayment(
 			params.organizationId,
@@ -169,7 +170,7 @@ export class FamilyWalletService {
 		const [familyAfter] = externalTx
 			? await readFamilyBalance(externalTx)
 			: await withTenantReadCtx(params.organizationId, readFamilyBalance);
-		const newBalKop = familyAfter ? Number(resolveFamilyBalanceKopecks(familyAfter)) : Math.max(0, prevBalKop - debitKop);
+		const newBalKop = familyAfter ? toSafeKopecksNumber(resolveFamilyBalanceKopecks(familyAfter)) : Math.max(0, prevBalKop - debitKop);
 
 		return {
 			success: true,

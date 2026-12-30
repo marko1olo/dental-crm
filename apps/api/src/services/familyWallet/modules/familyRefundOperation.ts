@@ -31,7 +31,7 @@ export async function processFamilyRefund(params: FamilyRefundParams): Promise<F
 		throw new FamilyWalletError("Сумма возврата должна быть числом", 400, "INVALID_AMOUNT");
 	}
 
-	const refundKopecks = params.amountKopecks != null ? Number(params.amountKopecks) : parseKopecks(amountRub);
+	const refundKopecks = params.amountKopecks != null ? toSafeKopecksNumber(params.amountKopecks) : parseKopecks(amountRub);
 	if (refundKopecks <= 0) throw new FamilyWalletError("Сумма возврата должна быть больше 0 ₽", 400, "INVALID_AMOUNT");
 
 	return await withTenantWriteCtx(organizationId, async (tx) => {
@@ -65,7 +65,7 @@ export async function processFamilyRefund(params: FamilyRefundParams): Promise<F
 
 		const [existingPayment] = await tx.select().from(payments).where(and(eq(payments.organizationId, organizationId), eq(payments.clientMutationId, clientMutationId.trim()))).limit(1);
 		if (existingPayment) {
-			const signedExistingKopecks = Number(existingPayment.amountKopecks ?? 0);
+			const signedExistingKopecks = toSafeKopecksNumber(existingPayment.amountKopecks);
 			const existingKopecks =
 				signedExistingKopecks < 0 ? -signedExistingKopecks : signedExistingKopecks;
 			if (existingKopecks !== refundKopecks || existingPayment.status !== "refunded") {
@@ -143,7 +143,7 @@ export async function processFamilyRefund(params: FamilyRefundParams): Promise<F
 		}
 
 		if (targetBox) {
-			const boxBalKop = Number(targetBox.balanceKopecks ?? 0);
+			const boxBalKop = toSafeKopecksNumber(targetBox.balanceKopecks);
 			if (boxBalKop < refundKopecks) {
 				throw new FamilyWalletError(
 					`В кассе недостаточно наличных средств для возврата (в кассе: ${kopecksToRub(boxBalKop)} ₽, требуется: ${kopecksToRub(refundKopecks)} ₽)`,
