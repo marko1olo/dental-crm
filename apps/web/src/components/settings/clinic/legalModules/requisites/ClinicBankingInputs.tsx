@@ -35,7 +35,7 @@ export function ClinicBankingInputs({
 					<div className="flex items-center justify-between">
 						<span>БИК Банка</span>
 						{bik && bikValidation.isValid && (
-							<span className="text-[11px] text-teal-600 dark:text-teal-400 font-semibold inline-flex items-center gap-1">
+							<span className="text-[11px] text-[var(--primary-text)] font-semibold inline-flex items-center gap-1">
 								<CheckCircle2 size={12} /> Корректен
 							</span>
 						)}
@@ -57,7 +57,7 @@ export function ClinicBankingInputs({
 					<div className="flex items-center justify-between">
 						<span>Расчетный счет (р/с)</span>
 						{checkingAccount && accValidation.isValid && (
-							<span className="text-[11px] text-teal-600 dark:text-teal-400 font-semibold inline-flex items-center gap-1">
+							<span className="text-[11px] text-[var(--primary-text)] font-semibold inline-flex items-center gap-1">
 								<CheckCircle2 size={12} /> Корректен
 							</span>
 						)}

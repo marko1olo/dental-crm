@@ -377,7 +377,7 @@ export function SettingsRulesTab() {
 							/>
 						</div>
 						<div className="rules-service-item">
-							<span className="flex items-center gap-1.5"><Plus size={14} className="text-teal-500 shrink-0" /> Обязательно добавить</span>
+							<span className="flex items-center gap-1.5"><Plus size={14} className="text-[var(--primary-text)] shrink-0" /> Обязательно добавить</span>
 							<DenteInput
 								type="text"
 								list="req-services"
@@ -574,7 +574,7 @@ export function SettingsRulesTab() {
 									))}
 									{(rule.requiredServiceIds ?? []).map((serviceId) => (
 										<span key={`${rule.id}-r-${serviceId}`}>
-											<Plus size={12} className="inline mr-1 text-teal-500 shrink-0" /> Добавить: {serviceTitle ? serviceTitle(serviceId) : serviceId}
+											<Plus size={12} className="inline mr-1 text-[var(--primary-text)] shrink-0" /> Добавить: {serviceTitle ? serviceTitle(serviceId) : serviceId}
 										</span>
 									))}
 									{(rule.requiresCompletedServiceIds ?? []).map((serviceId) => (

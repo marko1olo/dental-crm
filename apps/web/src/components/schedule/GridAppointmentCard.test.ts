@@ -65,8 +65,8 @@ describe("GridAppointmentCard — Doctor Specialty Color Coding (WCAG AAA)", () 
 		assert.ok(themeHyg !== null);
 		assert.equal(themeHyg.specialtyKey, "hygienist");
 		assert.equal(themeHyg.label, "Гигиена");
-		assert.ok(themeHyg.cardBgClass.includes("teal-500/10"));
-		assert.ok(themeHyg.textClass.includes("text-teal-900"));
+		assert.ok(themeHyg.cardBgClass.includes("bg-[var(--teal-surface)]"));
+		assert.ok(themeHyg.textClass.includes("text-[var(--primary-text)]"));
 
 		const themePer = getDoctorSpecialtyTheme("Пародонтолог");
 		assert.ok(themePer !== null);

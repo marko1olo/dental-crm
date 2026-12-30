@@ -90,7 +90,7 @@ export const ClinicChairsAndCabinetsSection: React.FC<ClinicChairsAndCabinetsSec
 			<article className="p-4 sm:p-5 rounded-2xl bg-[var(--paper-soft)] border border-[var(--line)] flex flex-col justify-between gap-4">
 				<div className="panel-heading flex items-center justify-between">
 					<div className="flex items-center gap-2.5">
-						<div className="w-9 h-9 rounded-xl bg-teal-500/10 text-teal-600 dark:text-teal-400 flex items-center justify-center shrink-0">
+						<div className="w-9 h-9 rounded-xl bg-[var(--teal-surface)] text-[var(--primary-text)] flex items-center justify-center shrink-0">
 							<Users size={18} aria-hidden="true" />
 						</div>
 						<div>
@@ -98,7 +98,7 @@ export const ClinicChairsAndCabinetsSection: React.FC<ClinicChairsAndCabinetsSec
 							<p className="text-xs text-[var(--muted)] m-0 mt-0.5">Врачи, ассистенты, администраторы и ставки</p>
 						</div>
 					</div>
-					<span className="status-pill status-arrived px-2.5 py-1 rounded-full text-xs font-bold bg-teal-500/15 text-teal-700 dark:text-teal-300">
+					<span className="status-pill status-arrived px-2.5 py-1 rounded-full text-xs font-bold bg-[var(--teal-soft)] text-[var(--primary-text)]">
 						{typedStaffMembers.length} сотрудников
 					</span>
 				</div>

@@ -65,8 +65,8 @@ export const MessageBubbleList: React.FC<MessageBubbleListProps> = ({
 						<div
 							className={`min-w-0 break-words max-w-[85%] px-4 py-2.5 rounded-2xl shadow-sm text-sm leading-relaxed ${
 								isClinic
-									? "bg-teal-700 text-white rounded-tr-xs border border-teal-600/30"
-									: "bg-[var(--paper-soft,#f1f5f9)] text-[var(--ink,#0f172a)] rounded-tl-xs border border-[var(--line,#e2e8f0)]"
+									? "bg-[var(--primary)] text-[var(--primary-fg)] rounded-tr-xs border border-[var(--teal-border)]"
+									: "bg-[var(--paper-soft)] text-[var(--ink)] rounded-tl-xs border border-[var(--line)]"
 							}`}
 						>
 							{/* Text */}

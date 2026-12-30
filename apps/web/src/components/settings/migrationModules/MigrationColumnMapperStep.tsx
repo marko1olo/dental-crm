@@ -62,7 +62,7 @@ export function MigrationColumnMapperStep({
 								Проверьте привязку колонок ФИО, телефонов (+7), балансов и истории приёмов перед импортом
 							</p>
 						</div>
-						<span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-teal-500/15 text-teal-800 dark:text-teal-300 border border-teal-500/30">
+						<span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-[var(--teal-soft)] text-[var(--primary-text)] border border-[var(--teal-border)]">
 							Колонок: {csvHeaders.length}
 						</span>
 					</div>

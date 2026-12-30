@@ -78,10 +78,10 @@ export const ScheduleInspectorEmptyState: React.FC<ScheduleInspectorEmptyStatePr
           </div>
           <div className="p-2 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)]/50 flex flex-col gap-0.5 min-w-0">
             <span className="text-[11px] text-[var(--muted)] flex items-center gap-1 min-w-0">
-              <CheckCircle2 size={12} className="text-teal-600 dark:text-teal-400 shrink-0" />
+              <CheckCircle2 size={12} className="text-[var(--primary-text)] shrink-0" />
               <span className="truncate">Подтверждено:</span>
             </span>
-            <span className="font-bold text-sm text-teal-600 dark:text-teal-400 tabular-nums">{confirmedCount}</span>
+            <span className="font-bold text-sm text-[var(--primary-text)] tabular-nums">{confirmedCount}</span>
           </div>
           <div className="p-2 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)]/50 flex flex-col gap-0.5 min-w-0">
             <span className="text-[11px] text-[var(--muted)] flex items-center gap-1 min-w-0">

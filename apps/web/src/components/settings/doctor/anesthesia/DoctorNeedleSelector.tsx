@@ -20,7 +20,7 @@ export function DoctorNeedleSelector({
 		<div className="space-y-3 pt-2 border-t border-[var(--line)]">
 			<div className="flex items-center justify-between">
 				<label className="text-xs font-bold text-[var(--ink)] flex items-center gap-1.5">
-					<Syringe size={14} className="text-teal-600" />
+					<Syringe size={14} className="text-[var(--primary-text)]" />
 					<span>Любимый тип карпульных игл:</span>
 				</label>
 				<span className="text-[11px] text-[var(--muted)]">
@@ -40,8 +40,8 @@ export function DoctorNeedleSelector({
 							onClick={() => onSelectNeedle(needle.key)}
 							className={`w-full min-w-0 h-auto max-md:h-auto p-3 rounded-xl text-left min-h-[96px] ${
 								isSelected
-									? "bg-[var(--paper)] border-teal-600 shadow-xs ring-2 ring-teal-500/40"
-									: "bg-[var(--paper)] border-[var(--line)] hover:border-teal-500/60"
+									? "bg-[var(--paper)] border-[var(--primary)] shadow-xs ring-2 ring-[var(--teal-ring)]"
+									: "bg-[var(--paper)] border-[var(--line)] hover:border-[var(--teal-border)]"
 							}`}
 							data-testid={`needle-option-${needle.key}`}
 						>
@@ -56,7 +56,7 @@ export function DoctorNeedleSelector({
 										</span>
 									</span>
 									{isSelected ? (
-										<span className="w-5 h-5 rounded-full bg-teal-600 text-white flex items-center justify-center shrink-0">
+										<span className="w-5 h-5 rounded-full bg-[var(--primary)] text-[var(--primary-fg)] flex items-center justify-center shrink-0">
 											<Check size={12} className="stroke-[3]" />
 										</span>
 									) : (
@@ -67,7 +67,7 @@ export function DoctorNeedleSelector({
 									{needle.description}
 								</span>
 								<span className="flex items-center justify-between gap-1 flex-wrap pt-1.5 border-t border-[var(--line)]/50 text-[10px] w-full">
-									<span className="font-mono font-bold text-teal-700 dark:text-teal-300">
+									<span className="font-mono font-bold text-[var(--primary-text)]">
 										{needle.gauge} • {needle.length}
 									</span>
 									<span className="font-medium text-[var(--muted)]">{needle.badge}</span>

@@ -35,7 +35,7 @@ export const AccessSecurityGuaranteesGrid: React.FC = () => {
 						className="p-3.5 sm:p-4 rounded-xl border border-[var(--line)] bg-[var(--paper)] shadow-xs flex flex-col justify-between gap-2 min-w-0 min-h-[88px]"
 					>
 						<div className="flex items-center gap-2.5">
-							<div className="w-7 h-7 rounded-lg bg-teal-50 text-teal-700 dark:bg-teal-950/60 dark:text-teal-300 flex items-center justify-center shrink-0">
+							<div className="w-7 h-7 rounded-lg bg-[var(--teal-surface)] text-[var(--primary-text)] flex items-center justify-center shrink-0">
 								<Icon size={15} />
 							</div>
 							<span className="font-bold text-xs sm:text-sm text-[var(--ink)] leading-snug">

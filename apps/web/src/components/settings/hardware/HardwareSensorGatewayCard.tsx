@@ -87,10 +87,10 @@ export const HardwareSensorGatewayCard: React.FC<Props> = ({
 				<div className="p-2.5 rounded-lg bg-[var(--paper)] space-y-1">
 					<span className="text-xs font-bold text-[var(--muted)] block">Калибровка и параметры захвата</span>
 					<div className="text-xs text-[var(--ink)] flex flex-wrap items-center justify-between gap-2">
-						<span className="font-mono text-teal-600 dark:text-teal-400">
+						<span className="font-mono text-[var(--primary-text)]">
 							{selectedGatewaySensor?.pixelSpacing ?? 0.035} мм/пикс · {selectedGatewaySensor?.bitDepth ?? 14}-bit
 						</span>
-						<span className="text-xs px-2 py-0.5 rounded-full bg-teal-100 dark:bg-teal-950 text-teal-700 dark:text-teal-300 font-semibold">
+						<span className="text-xs px-2 py-0.5 rounded-full bg-[var(--teal-soft)] text-[var(--primary-text)] font-semibold">
 							{selectedGatewaySensor?.technology ?? "CMOS"}
 						</span>
 					</div>

@@ -54,7 +54,7 @@ export function AppointmentStatusBadgeSelector({
 				displayStatus === "in_treatment"
 					? "bg-emerald-500/20 text-emerald-900 dark:text-emerald-200 border-emerald-500/60 font-black"
 					: displayStatus === "confirmed"
-						? "bg-teal-500/15 text-teal-700 dark:text-teal-300 border-teal-500/40"
+						? "bg-[var(--teal-soft)] text-[var(--primary-text)] border-[var(--teal-border)]"
 						: displayStatus === "arrived"
 							? "bg-amber-500/20 text-amber-900 dark:text-amber-100 border-amber-500/40 font-black"
 							: displayStatus === "completed"
@@ -81,7 +81,7 @@ export function AppointmentStatusBadgeSelector({
 				<span
 					className={`w-1.5 h-1.5 rounded-full shrink-0 ${
 						displayStatus === "confirmed"
-							? "bg-teal-500"
+							? "bg-[var(--primary)]"
 							: displayStatus === "arrived"
 								? "bg-amber-500"
 								: displayStatus === "cancelled" || displayStatus === "no_show"

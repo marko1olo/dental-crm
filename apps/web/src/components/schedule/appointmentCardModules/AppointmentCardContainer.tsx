@@ -31,7 +31,7 @@ function getTimelineStripeClass(status: string, isCito: boolean): string {
 	const s = String(status || "").toLowerCase();
 	if (s === "confirmed") return "bg-emerald-500";
 	if (s === "arrived" || s === "in_clinic" || s === "waiting") return "bg-amber-500";
-	if (s === "in_treatment" || s === "in_chair" || s === "in_progress") return "bg-teal-600";
+	if (s === "in_treatment" || s === "in_chair" || s === "in_progress") return "bg-[var(--primary)]";
 	if (s === "completed") return "bg-slate-400";
 	if (s === "cancelled" || s === "no_show") return "bg-rose-400";
 	return "bg-sky-500";
@@ -41,7 +41,7 @@ function getTimelineStatusSelectClasses(status: string): string {
 	const s = String(status || "").toLowerCase();
 	if (s === "confirmed") return "bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border-emerald-500/35";
 	if (s === "arrived" || s === "in_clinic" || s === "waiting") return "bg-amber-500/12 text-amber-800 dark:text-amber-200 border-amber-500/35";
-	if (s === "in_treatment" || s === "in_chair" || s === "in_progress") return "bg-teal-500/15 text-teal-700 dark:text-teal-300 border-teal-500/40";
+	if (s === "in_treatment" || s === "in_chair" || s === "in_progress") return "bg-[var(--teal-soft)] text-[var(--primary-text)] border-[var(--teal-border)]";
 	if (s === "completed") return "bg-slate-500/10 text-[var(--muted)] border-[var(--line)]";
 	if (s === "cancelled" || s === "no_show") return "bg-rose-500/12 text-rose-700 dark:text-rose-300 border-rose-500/35";
 	return "bg-sky-500/12 text-sky-700 dark:text-sky-300 border-sky-500/35";
@@ -51,7 +51,7 @@ function getTimelineStatusDotClass(status: string): string {
 	const s = String(status || "").toLowerCase();
 	if (s === "confirmed") return "bg-emerald-500";
 	if (s === "arrived" || s === "in_clinic" || s === "waiting") return "bg-amber-500";
-	if (s === "in_treatment" || s === "in_chair" || s === "in_progress") return "bg-teal-600";
+	if (s === "in_treatment" || s === "in_chair" || s === "in_progress") return "bg-[var(--primary)]";
 	if (s === "completed") return "bg-slate-400";
 	if (s === "cancelled" || s === "no_show") return "bg-rose-500";
 	return "bg-sky-500";

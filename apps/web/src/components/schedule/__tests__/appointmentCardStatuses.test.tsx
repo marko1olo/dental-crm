@@ -14,7 +14,7 @@ describe("AppointmentCard Statuses", () => {
 	it("renders distinct status indicators for confirmed, in_treatment, arrived and completed", () => {
 		const expectedByStatus: Record<string, { label: string; stripeClass: string }> = {
 			confirmed: { label: "Подтверждён", stripeClass: "bg-emerald-500" },
-			in_treatment: { label: "В кресле", stripeClass: "bg-teal-600" },
+			in_treatment: { label: "В кресле", stripeClass: "bg-[var(--primary)]" },
 			arrived: { label: "Прибыл", stripeClass: "bg-amber-500" },
 			completed: { label: "Завершен", stripeClass: "bg-slate-400" },
 		};

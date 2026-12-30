@@ -125,7 +125,7 @@ export function getAppointmentStatusBadgeClasses(status: string | undefined | nu
 		return "bg-amber-100 text-amber-950 dark:bg-amber-950/80 dark:text-amber-200 border border-amber-300 dark:border-amber-600 font-bold shadow-2xs";
 	}
 	if (s === "confirmed") {
-		return "bg-teal-100 text-teal-950 dark:bg-teal-950/80 dark:text-teal-200 border border-teal-300 dark:border-teal-600 font-bold shadow-2xs";
+		return "bg-[var(--teal-soft)] text-[var(--primary-text)] border border-[var(--teal-border)] font-bold shadow-2xs";
 	}
 	if (s === "completed") {
 		return "bg-violet-100 text-violet-950 dark:bg-violet-950/80 dark:text-violet-200 border border-violet-300 dark:border-violet-600 font-bold shadow-2xs";

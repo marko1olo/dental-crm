@@ -21,7 +21,7 @@ export const DoctorPrescriptions107Card: React.FC<
 		<div className="p-4 rounded-xl bg-[var(--paper-card)] border border-[var(--line)] space-y-3">
 			<div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[var(--line)] pb-2">
 				<div className="flex items-center gap-2">
-					<FileText size={16} className="text-[var(--teal)]" />
+					<FileText size={16} className="text-[var(--teal-text)]" />
 					<span className="text-xs font-bold text-[var(--ink)]">
 						{currentMed.mnn !== currentMed.tradeName
 							? `Рецептурный бланк: ${currentMed.tradeName} (${currentMed.mnn})`
@@ -36,7 +36,7 @@ export const DoctorPrescriptions107Card: React.FC<
 					onClick={onCopyLatin}
 					className="self-start sm:self-auto"
 					title="Скопировать латинскую пропись"
-					leftIcon={<Copy size={12} className="text-[var(--teal)]" />}
+					leftIcon={<Copy size={12} className="text-[var(--teal-text)]" />}
 				>
 					<span>Копировать Rp.:</span>
 				</DenteButton>
@@ -48,7 +48,7 @@ export const DoctorPrescriptions107Card: React.FC<
 
 			<div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
 				<div className="p-3 rounded-lg bg-[var(--paper-soft)] border border-[var(--line)] text-xs space-y-1">
-					<div className="flex items-center gap-1.5 font-bold text-[var(--teal)]">
+					<div className="flex items-center gap-1.5 font-bold text-[var(--teal-text)]">
 						<ShieldCheck size={14} />
 						<span>Предельная суточная дозировка:</span>
 					</div>

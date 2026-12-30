@@ -84,7 +84,7 @@ export const AudioControlsCard: React.FC<Props> = ({
 			<div
 				className={`p-2.5 rounded-lg border transition-all flex items-center justify-between gap-3 ${
 					activeSignal
-						? "bg-teal-50 dark:bg-teal-950/40 border-teal-400 text-teal-900 dark:text-teal-200"
+						? "bg-[var(--teal-surface)] border-[var(--teal-border)] text-[var(--primary-text)]"
 						: "bg-[var(--paper-soft)] border-[var(--line)] text-[var(--muted)]"
 				}`}
 				data-testid="hw-audio-live-monitor"

@@ -24,7 +24,7 @@ export const SignatureLegalAndConflicts: React.FC<SignatureLegalAndConflictsProp
 		<>
 			<div className="p-3.5 rounded-2xl bg-[var(--paper-soft)] border border-[var(--border)] text-xs text-[var(--muted)] space-y-2 leading-relaxed max-h-36 overflow-y-auto">
 				<div className="flex items-center gap-1.5 font-bold text-[var(--ink)]">
-					<ShieldCheck size={14} className="text-[var(--teal,var(--brand-primary))]" />
+					<ShieldCheck size={14} className="text-[var(--primary-text)]" />
 					<span>Информированное согласие на стоматологическое лечение:</span>
 				</div>
 				<p className="m-0">

@@ -14,7 +14,7 @@ function getStatusDotColorClass(status: string): string {
 	const s = String(status || "").toLowerCase();
 	if (s === "confirmed") return "bg-emerald-500";
 	if (s === "arrived" || s === "in_clinic" || s === "waiting") return "bg-amber-500";
-	if (s === "in_treatment" || s === "in_chair" || s === "in_progress") return "bg-teal-600";
+	if (s === "in_treatment" || s === "in_chair" || s === "in_progress") return "bg-[var(--primary)]";
 	if (s === "completed") return "bg-slate-400";
 	if (s === "cancelled" || s === "no_show") return "bg-rose-500";
 	return "bg-sky-500";

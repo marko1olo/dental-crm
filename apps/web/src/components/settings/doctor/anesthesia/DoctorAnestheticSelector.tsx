@@ -28,7 +28,7 @@ export function DoctorAnestheticSelector({ selectedAnestheticKey, onSelectAnesth
 		<div className="space-y-3">
 			<div className="flex items-center justify-between">
 				<label className="text-xs font-bold text-[var(--ink)] flex items-center gap-1.5">
-					<Syringe size={14} className="text-teal-600" />
+					<Syringe size={14} className="text-[var(--primary-text)]" />
 					<span>Основной рабочий анестетик (препарат выбора):</span>
 				</label>
 				<span className="text-[11px] text-[var(--muted)]">Подставляется при создании протокола</span>
@@ -46,7 +46,7 @@ export function DoctorAnestheticSelector({ selectedAnestheticKey, onSelectAnesth
 							multiline
 							onClick={() => onSelectAnesthetic(drug.key as AnestheticKey)}
 							className={`w-full min-w-0 h-auto max-md:h-auto p-3 rounded-xl text-left min-h-[96px] ${
-								isSelected ? "bg-[var(--paper)] border-teal-600 shadow-xs ring-2 ring-teal-500/40" : "bg-[var(--paper)] border-[var(--line)] hover:border-teal-500/60"
+								isSelected ? "bg-[var(--paper)] border-[var(--primary)] shadow-xs ring-2 ring-[var(--teal-ring)]" : "bg-[var(--paper)] border-[var(--line)] hover:border-[var(--teal-border)]"
 							}`}
 							data-testid={`anesthetic-option-${drug.key}`}
 						>
@@ -57,15 +57,15 @@ export function DoctorAnestheticSelector({ selectedAnestheticKey, onSelectAnesth
 										<span className="text-[10px] text-[var(--muted)] font-normal block mt-0.5">{drug.manufacturer}</span>
 									</span>
 									{isSelected ? (
-										<span className="w-5 h-5 rounded-full bg-teal-600 text-white flex items-center justify-center shrink-0">
+										<span className="w-5 h-5 rounded-full bg-[var(--primary)] text-[var(--primary-fg)] flex items-center justify-center shrink-0">
 											<Check size={12} className="stroke-[3]" />
 										</span>
 									) : <span className="w-5 h-5 rounded-full border border-[var(--line)] shrink-0" />}
 								</span>
 								<span className="block text-[11px] text-[var(--muted)] font-normal m-0 line-clamp-2 leading-relaxed w-full">{drug.description}</span>
 								<span className="flex items-center justify-between gap-1 flex-wrap pt-1.5 border-t border-[var(--line)]/50 text-[10px] w-full">
-									<span className={`font-semibold ${isCardio ? "text-rose-600 dark:text-rose-400 font-bold" : "text-teal-700 dark:text-teal-300"}`}>{drug.badge}</span>
-									{isSelected && <span className="font-bold text-teal-700 dark:text-teal-300 bg-teal-500/10 px-1.5 py-0.2 rounded">Активен</span>}
+									<span className={`font-semibold ${isCardio ? "text-rose-600 dark:text-rose-400 font-bold" : "text-[var(--primary-text)]"}`}>{drug.badge}</span>
+									{isSelected && <span className="font-bold text-[var(--primary-text)] bg-[var(--teal-surface)] px-1.5 py-0.2 rounded">Активен</span>}
 								</span>
 							</span>
 						</DenteButton>
@@ -80,9 +80,9 @@ export function DoctorAnestheticSelector({ selectedAnestheticKey, onSelectAnesth
 						variant="secondary"
 						size="sm"
 						onClick={() => setShowAll((prev) => !prev)}
-						className="hover:border-teal-500/50"
+						className="hover:border-[var(--teal-border)]"
 						data-testid="toggle-secondary-anesthetics-btn"
-						leftIcon={<ChevronDown size={14} className={`text-teal-600 dark:text-teal-400 transition-transform duration-200 shrink-0 ${showAll ? "rotate-180" : ""}`} />}
+						leftIcon={<ChevronDown size={14} className={`text-[var(--primary-text)] transition-transform duration-200 shrink-0 ${showAll ? "rotate-180" : ""}`} />}
 					>
 						<span>{showAll ? "Скрыть редкие анестетики" : `Показать другие анестетики каталога (${secondary.length})`}</span>
 					</DenteButton>
@@ -96,7 +96,7 @@ export function DoctorAnestheticSelector({ selectedAnestheticKey, onSelectAnesth
 									multiline
 									onClick={() => onSelectAnesthetic(drug.key as AnestheticKey)}
 									className={`w-full min-w-0 h-auto max-md:h-auto p-2.5 rounded-xl text-left min-h-[72px] ${
-										selectedAnestheticKey === drug.key ? "bg-[var(--paper)] border-teal-600 ring-2 ring-teal-500/40" : "bg-[var(--paper)] border-[var(--line)] hover:border-teal-500/60"
+										selectedAnestheticKey === drug.key ? "bg-[var(--paper)] border-[var(--primary)] ring-2 ring-[var(--teal-ring)]" : "bg-[var(--paper)] border-[var(--line)] hover:border-[var(--teal-border)]"
 									}`}
 								>
 									<span className="flex flex-col items-stretch justify-between gap-1.5 w-full min-w-0">

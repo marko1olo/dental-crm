@@ -34,7 +34,7 @@ export const AudioSignalsMatrix: React.FC<Props> = ({ activeSignal, onTestSignal
 							key={signalKey}
 							className={`p-3.5 rounded-xl bg-[var(--paper)] border transition-all flex flex-col justify-between gap-3 ${
 								isPlaying
-									? "border-teal-500 shadow-xs ring-1 ring-teal-500/30"
+									? "border-[var(--primary)] shadow-xs ring-1 ring-[var(--teal-ring)]"
 									: "border-[var(--line)] hover:border-slate-300 dark:hover:border-slate-700"
 							}`}
 							data-testid={`hw-audio-signal-card-${signalKey}`}

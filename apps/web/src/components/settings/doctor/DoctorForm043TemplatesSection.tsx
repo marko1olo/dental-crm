@@ -108,7 +108,7 @@ export function DoctorForm043TemplatesSection() {
 		<div className="scroll-mt-24 p-4 sm:p-5 rounded-2xl bg-[var(--paper-soft)] border border-[var(--line)] space-y-4" data-testid="doctor-form043-templates-section">
 			<div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 border-b border-[var(--line)] pb-3">
 				<div className="flex items-center gap-2.5 min-w-0">
-					<div className="w-9 h-9 rounded-xl bg-teal-500/15 text-teal-700 dark:text-teal-300 flex items-center justify-center shrink-0">
+					<div className="w-9 h-9 rounded-xl bg-[var(--teal-soft)] text-[var(--primary-text)] flex items-center justify-center shrink-0">
 						<FileText size={18} />
 					</div>
 					<div className="min-w-0">
@@ -126,7 +126,7 @@ export function DoctorForm043TemplatesSection() {
 					size="sm"
 					onClick={handleCopyFullDiary}
 					title="Скопировать дневник с подставленными данными"
-					leftIcon={<Copy size={13} className="text-teal-600" />}
+					leftIcon={<Copy size={13} className="text-[var(--primary-text)]" />}
 				>
 					<span>Копировать весь дневник</span>
 				</DenteButton>

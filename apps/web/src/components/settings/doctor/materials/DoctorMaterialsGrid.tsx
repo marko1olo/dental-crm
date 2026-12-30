@@ -27,8 +27,8 @@ export function DoctorMaterialsGrid({
 						onClick={() => onSelect(mat)}
 						className={`w-full min-w-0 h-auto max-md:h-auto p-3 rounded-xl text-left min-h-[96px] ${
 							selected
-								? "bg-[var(--paper)] border-teal-600 shadow-xs ring-2 ring-teal-500/40"
-								: "bg-[var(--paper)] border-[var(--line)] hover:border-teal-500/60"
+								? "bg-[var(--paper)] border-[var(--primary)] shadow-xs ring-2 ring-[var(--teal-ring)]"
+								: "bg-[var(--paper)] border-[var(--line)] hover:border-[var(--teal-border)]"
 						}`}
 						data-testid={`material-item-${mat.id}`}
 					>
@@ -49,7 +49,7 @@ export function DoctorMaterialsGrid({
 								</span>
 								{selected ? (
 									<span
-										className="w-5 h-5 rounded-full bg-teal-600 text-white flex items-center justify-center shrink-0"
+										className="w-5 h-5 rounded-full bg-[var(--primary)] text-[var(--primary-fg)] flex items-center justify-center shrink-0"
 										title="Выбран по умолчанию"
 									>
 										<Check size={12} className="stroke-[3]" />
@@ -67,7 +67,7 @@ export function DoctorMaterialsGrid({
 							</span>
 
 							<span className="flex items-center justify-between gap-1 flex-wrap mt-1 pt-1 border-t border-[var(--line)]/50 w-full">
-								<span className="text-[10px] font-medium text-teal-700 dark:text-teal-300">
+								<span className="text-[10px] font-medium text-[var(--primary-text)]">
 									{mat.category || mat.generation || mat.badge || "Стандарт"}
 								</span>
 								{selected && (

@@ -12,7 +12,7 @@ export function DoctorMaterialsLiveSnippetCard({
 	onCopy,
 }: DoctorMaterialsLiveSnippetCardProps) {
 	return (
-		<div className="p-3 rounded-xl bg-[var(--paper)] border border-teal-500/30 space-y-2 mt-2" data-testid="doctor-materials-live-snippet-card">
+		<div className="p-3 rounded-xl bg-[var(--paper)] border border-[var(--teal-border)] space-y-2 mt-2" data-testid="doctor-materials-live-snippet-card">
 			<div className="flex flex-col items-start gap-2.5 sm:flex-row sm:items-center sm:justify-between">
 				<span className="text-xs font-bold text-[var(--ink)] flex items-start sm:items-center gap-1.5 min-w-0 leading-snug">
 					<Sparkles size={14} className="text-[var(--primary-text)] shrink-0 mt-0.5 sm:mt-0" />

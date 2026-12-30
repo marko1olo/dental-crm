@@ -57,7 +57,7 @@ export const ScheduleInspectorHeaderAndChair: React.FC<ScheduleInspectorHeaderAn
       <div className="p-2 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)]/50 flex flex-col gap-1.5">
         <div className="flex items-start justify-between gap-2 text-[11px]">
           <span className="text-[var(--muted)] flex items-center gap-1 shrink-0 pt-0.5">
-            <Armchair size={12} className="text-teal-600 dark:text-teal-400 shrink-0" />
+            <Armchair size={12} className="text-[var(--primary-text)] shrink-0" />
             <span>Кабинет / Кресло:</span>
           </span>
           <span className="font-bold text-[var(--ink)] text-right leading-snug">{chairName}</span>

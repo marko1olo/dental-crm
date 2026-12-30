@@ -15,7 +15,7 @@ export function DoctorMaterialsSearchHeader({
 		<div className="flex items-center justify-between flex-wrap gap-2">
 			<div>
 				<label className="text-xs font-bold text-[var(--ink)] flex items-center gap-1.5">
-					<Activity size={15} className="text-teal-600 shrink-0" />
+					<Activity size={15} className="text-[var(--primary-text)] shrink-0" />
 					<span>Клинические материалы и изоляция</span>
 				</label>
 				<p className="m-0 text-[11px] text-[var(--muted)]">

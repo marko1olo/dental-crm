@@ -74,7 +74,7 @@ export function resolveBadgesPart3(
 			icon: "Armchair",
 			labelRu: "В кресле",
 			title: "Пациент находится в кресле (идёт медицинский приём)",
-			badgeClass: "bg-teal-500/20 text-teal-800 dark:text-teal-200 border-teal-500/50",
+			badgeClass: "bg-[var(--teal-soft)] text-[var(--primary-text)] border-[var(--teal-border)]",
 		});
 	}
 

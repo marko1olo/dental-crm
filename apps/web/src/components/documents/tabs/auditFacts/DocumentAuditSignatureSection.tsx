@@ -71,7 +71,7 @@ export const DocumentAuditSignatureSection: React.FC<DocumentAuditSignatureSecti
 				)}
 
 				{facts.cryptoSignaturePkcs7 || facts.doctorSignedAt ? (
-					<div className="p-2.5 px-3 rounded-lg border border-[var(--teal)] bg-teal-500/10 flex flex-col gap-1">
+					<div className="p-2.5 px-3 rounded-lg border border-[var(--teal-border)] bg-[var(--teal-surface)] flex flex-col gap-1">
 						<div className="flex items-center gap-2 font-bold text-xs text-[var(--ink)]">
 							<ShieldCheck className="w-4 h-4 text-[var(--teal-text)] shrink-0" />
 							<span>Подписано электронной подписью (УКЭП ГОСТ)</span>

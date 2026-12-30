@@ -68,7 +68,7 @@ export const SignatureSmsBlock: React.FC<SignatureSmsBlockProps> = ({
 			</div>
 
 			{smsSent && (
-				<div className="pt-2 border-t border-teal-500/20 space-y-2">
+				<div className="pt-2 border-t border-[var(--teal-border)] space-y-2">
 					<label className="block text-[11px] font-semibold text-[var(--muted)]">
 						Введите 6-значный проверочный код из СМС:
 					</label>

@@ -35,7 +35,7 @@ export const StaffMessengerPanel: React.FC<StaffMessengerPanelProps> = ({
 
 			{/* Правая панель: Чат живого общения и интерком */}
 			<div
-				className={`flex-1 min-w-0 flex flex-col bg-[var(--paper,#ffffff)] dark:bg-[var(--paper,#0f172a)] ${
+				className={`flex-1 min-w-0 flex flex-col bg-[var(--paper)] ${
 					logic.mobileView === "channels" ? "hidden md:flex" : "flex"
 				}`}
 			>

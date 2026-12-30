@@ -47,7 +47,7 @@ export function ClinicRegistrationInputs({
 				<div className="flex items-center justify-between">
 					<span>ИНН (10 цифр для ООО, 12 для ИП)</span>
 					{inn && innValidation.isValid && (
-						<span className="text-[11px] text-teal-600 dark:text-teal-400 font-semibold inline-flex items-center gap-1">
+						<span className="text-[11px] text-[var(--primary-text)] font-semibold inline-flex items-center gap-1">
 							<CheckCircle2 size={12} /> Корректен
 						</span>
 					)}
@@ -88,7 +88,7 @@ export function ClinicRegistrationInputs({
 				<div className="flex items-center justify-between">
 					<span>ОГРН / ОГРНИП</span>
 					{ogrn && ogrnValidation.isValid && (
-						<span className="text-[11px] text-teal-600 dark:text-teal-400 font-semibold inline-flex items-center gap-1">
+						<span className="text-[11px] text-[var(--primary-text)] font-semibold inline-flex items-center gap-1">
 							<CheckCircle2 size={12} /> Корректен
 						</span>
 					)}

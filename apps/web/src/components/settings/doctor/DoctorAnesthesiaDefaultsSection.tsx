@@ -69,7 +69,7 @@ export function DoctorAnesthesiaDefaultsSection() {
 		<div className="p-4 sm:p-5 rounded-2xl bg-[var(--paper-soft)] border border-[var(--line)] space-y-5" data-testid="doctor-anesthesia-defaults-section">
 			<div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 border-b border-[var(--line)] pb-3">
 				<div className="flex items-center gap-2.5">
-					<div className="w-9 h-9 rounded-xl bg-teal-500/15 text-teal-700 dark:text-teal-300 flex items-center justify-center shrink-0">
+					<div className="w-9 h-9 rounded-xl bg-[var(--teal-soft)] text-[var(--primary-text)] flex items-center justify-center shrink-0">
 						<Syringe size={18} />
 					</div>
 					<div>
@@ -81,8 +81,8 @@ export function DoctorAnesthesiaDefaultsSection() {
 						</p>
 					</div>
 				</div>
-				<span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-teal-500/15 text-teal-800 dark:text-teal-300 border border-teal-500/30">
-					<ShieldCheck size={13} className="text-teal-600 dark:text-teal-400" />
+				<span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-[var(--teal-soft)] text-[var(--primary-text)] border border-[var(--teal-border)]">
+					<ShieldCheck size={13} className="text-[var(--primary-text)]" />
 					Автосохранение
 				</span>
 			</div>

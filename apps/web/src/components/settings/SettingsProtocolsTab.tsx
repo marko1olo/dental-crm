@@ -415,7 +415,7 @@ export function SettingsProtocolsTab() {
 													{template.diagnosisHints?.map((code) => (
 														<span
 															key={code}
-															className="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-teal-500/15 text-teal-800 dark:text-teal-300 border border-teal-500/30"
+															className="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-[var(--teal-soft)] text-[var(--primary-text)] border border-[var(--teal-border)]"
 															title={`МКБ-10: ${code}`}
 														>
 															МКБ {code}

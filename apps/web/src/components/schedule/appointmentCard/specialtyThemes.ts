@@ -51,10 +51,10 @@ export function getDoctorSpecialtyTheme(rawSpecialty?: string | null): DoctorSpe
 	if (s.includes("hygien") || s.includes("гигиен") || s.includes("periodont") || s.includes("пародонт") || s.includes("чистк")) {
 		return {
 			specialtyKey: "hygienist",
-			cardBgClass: "bg-teal-500/10 dark:bg-teal-950/30",
-			borderClass: "border-teal-500/30 dark:border-teal-500/40",
-			textClass: "text-teal-900 dark:text-teal-200",
-			badgeClass: "bg-teal-500/15 text-teal-800 dark:text-teal-200 border-teal-500/30",
+			cardBgClass: "bg-[var(--teal-surface)]",
+			borderClass: "border-[var(--teal-border)]",
+			textClass: "text-[var(--primary-text)]",
+			badgeClass: "bg-[var(--teal-soft)] text-[var(--primary-text)] border-[var(--teal-border)]",
 			label: "Гигиена",
 		};
 	}
@@ -92,7 +92,7 @@ export function getGridAppointmentCardContainerClasses(
 		return `${base} bg-rose-50/65 dark:bg-rose-950/25 hover:bg-rose-50 dark:hover:bg-rose-950/35 border-l-rose-500`;
 	}
 	if (isAppointmentInChair(status)) {
-		return `${base} bg-teal-50/65 dark:bg-teal-950/30 hover:bg-teal-50 dark:hover:bg-teal-950/40 border-l-[var(--primary)]`;
+		return `${base} bg-[var(--teal-surface)] hover:bg-[var(--teal-soft)] border-l-[var(--primary)]`;
 	}
 	const s = String(status || "").toLowerCase();
 	if (s === "arrived" || s === "in_clinic" || s === "waiting") {
