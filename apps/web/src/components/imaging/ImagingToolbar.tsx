@@ -232,7 +232,7 @@ export function ImagingToolbar(props: ImagingToolbarProps) {
 							{imagingViewerAnnotations.slice(0, 3).map((a) => (
 								<article key={a.id}>
 									<strong>{a.label}</strong>
-									<span>{a.toothCode ?? selectedImagingStudy?.region ?? "study"} · {formatShortDate ? formatShortDate(a.updatedAt) : a.updatedAt}</span>
+									<span>{a.toothCode ?? selectedImagingStudy?.region ?? "Снимок"} · {formatShortDate ? formatShortDate(a.updatedAt) : a.updatedAt}</span>
 								</article>
 							))}
 						</section>

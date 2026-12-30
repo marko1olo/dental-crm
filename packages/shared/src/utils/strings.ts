@@ -70,6 +70,7 @@ export {
 	isDangerousPrintUri,
 	sanitizePrintCssText,
 	sanitizePrintHtml,
+	sanitizePrintImageUrl,
 	sanitizeSignatureSvg,
 } from "./htmlSanitizer.js";
 

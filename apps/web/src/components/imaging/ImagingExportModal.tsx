@@ -55,6 +55,7 @@ export function ImagingExportModal(props: ImagingExportModalProps) {
 				patientName={patientName}
 				cardNum={cardNum}
 				doctorName={doctorName}
+				clinicTimezone={props.clinicTimezone}
 				rulers={rulers}
 				angles={angles}
 				lesions={lesions}

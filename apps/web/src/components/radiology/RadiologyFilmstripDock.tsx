@@ -1,5 +1,6 @@
 import React, { useRef, useState, useMemo } from "react";
 import { Layers } from "lucide-react";
+import { useEffectiveClinicTimezone } from "../../lib/effectiveClinicTimezone.js";
 import type { RadiologyStudy } from "./types.js";
 import {
 	FilmstripTopBar, FilmstripStudyCard,
@@ -11,8 +12,9 @@ export * from "./filmstrip/index.js";
 
 export const RadiologyFilmstripDock: React.FC<RadiologyFilmstripDockProps> = ({
 	studies, activeStudyId, onSelectStudy, onDoubleClickStudy,
-	className = "", isCollapsed = false, onToggleCollapse,
+	className = "", isCollapsed = false, onToggleCollapse, clinicTimezone,
 }) => {
+	const resolvedClinicTz = useEffectiveClinicTimezone(clinicTimezone);
 	const scrollContainerRef = useRef<HTMLDivElement>(null);
 	const [cardWidth, setCardWidth] = useState<number>(100);
 	const [modalityFilter, setModalityFilter] = useState<string>("all");
@@ -96,6 +98,7 @@ export const RadiologyFilmstripDock: React.FC<RadiologyFilmstripDockProps> = ({
 							cardWidth={cardWidth}
 							onSelect={() => onSelectStudy(study)}
 							onDoubleClick={() => onDoubleClickStudy?.(study)}
+							clinicTimezone={resolvedClinicTz}
 						/>
 					))
 				)}

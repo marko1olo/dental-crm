@@ -8,7 +8,7 @@
  * watermarks, and multi-page repeating table headers (`thead { display: table-header-group }`).
  */
 
-import { escapeHtml, formatKopecksToRub } from "@dental/shared";
+import { escapeHtml, formatKopecksToRub, sanitizeClinicLogoUrl } from "@dental/shared";
 import type { WorldCurrencyCode } from "@dental/shared/intl";
 import { defaultClinicI18nStore } from "../../i18n/i18nStore.js";
 import { UI_LOCALE_METADATA, type SupportedUiLocale } from "../../i18n/types.js";
@@ -486,7 +486,8 @@ export function buildTreatmentPlanPrintHtml(payload: DenteTreatmentPlanPrintPayl
 	const clinicPhone = formatPrintBlankField(payload.clinicPhone || branding.clinicPhone);
 	const clinicInn = formatPrintBlankField(payload.clinicInn || branding.clinicInn);
 	const clinicLicense = formatPrintBlankField(payload.clinicLicense || branding.licenseNumber);
-	const logoUrl = payload.logoUrl ?? (branding.showClinicLogo ? branding.logoUrl : null);
+	const rawLogoUrl = payload.logoUrl ?? (branding.showClinicLogo ? branding.logoUrl : null);
+	const logoUrl = sanitizeClinicLogoUrl(rawLogoUrl);
 
 	const txtEstimateTitle = resolvePrintI18nText(
 		tPat,
@@ -593,7 +594,7 @@ export function buildTreatmentPlanPrintHtml(payload: DenteTreatmentPlanPrintPayl
 	const bodyHtml = `
 		<header class="dente-print-header">
 			<div class="dente-print-header-brand">
-				${logoUrl ? `<img class="dente-print-logo" src="${escapeHtml(logoUrl)}" alt="${escapeHtml(clinicName)}" />` : ""}
+				${logoUrl ? `<img class="dente-print-logo" src="${logoUrl}" alt="${escapeHtml(clinicName)}" />` : ""}
 				<div>
 					<div class="dente-print-clinic-name">${escapeHtml(clinicName)}</div>
 					${branding.slogan ? `<div class="dente-print-clinic-slogan">${escapeHtml(branding.slogan)}</div>` : ""}

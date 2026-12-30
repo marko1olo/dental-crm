@@ -3,7 +3,7 @@
  * Mandate 8b: строго <= 120 строк.
  */
 
-import { escapeHtml, isDangerousPrintUri, sanitizeClinicLogoUrl } from "@dental/shared";
+import { escapeHtml, sanitizePrintImageUrl } from "@dental/shared";
 import { formatInClinicTz, resolveClinicTimeZone } from "@dental/shared/time/clinicTime";
 import { showToast } from "../../GlobalToast.js";
 import { DentePrintEngine } from "../../print/DentePrintEngine.js";
@@ -21,21 +21,11 @@ export interface PrintStudyParams {
 	rotationDeg?: number | undefined;
 }
 
-const SAFE_BLOB_IMAGE_URL_RE =
-	/^blob:(?:https?:\/\/[^\s"'<>\\]+|null\/[^\s"'<>\\]+|[A-Za-z0-9._~-]+(?:\/[^\s"'<>\\]*)?)$/i;
-
 const SAFE_CSS_FILTER_TOKEN =
 	"(?:(?:brightness|contrast|invert|grayscale|saturate|sepia)\\(\\s*\\d{1,4}(?:\\.\\d+)?%?\\s*\\)|hue-rotate\\(\\s*-?\\d{1,4}(?:\\.\\d+)?deg\\s*\\)|blur\\(\\s*\\d{1,3}(?:\\.\\d+)?px\\s*\\))";
 const SAFE_CSS_FILTER_RE = new RegExp(`^${SAFE_CSS_FILTER_TOKEN}(?:\\s+${SAFE_CSS_FILTER_TOKEN})*$`, "i");
 
-export function sanitizePrintStudyImageUrl(rawUrl: string | null | undefined): string | null {
-	if (typeof rawUrl !== "string") return null;
-	const trimmed = rawUrl.trim();
-	if (!trimmed || /[\x00-\x20\x7F"'<>\\]/.test(trimmed) || isDangerousPrintUri(trimmed)) return null;
-	const viaShared = sanitizeClinicLogoUrl(trimmed);
-	if (viaShared) return viaShared;
-	return SAFE_BLOB_IMAGE_URL_RE.test(trimmed) ? escapeHtml(trimmed) : null;
-}
+export { sanitizePrintImageUrl as sanitizePrintStudyImageUrl };
 
 function buildXrayImageInlineStyle(filterStyle?: string | null, rotationDeg?: number): string {
 	const declarations: string[] = [];
@@ -51,7 +41,7 @@ function buildXrayImageInlineStyle(filterStyle?: string | null, rotationDeg?: nu
 
 export function printStudyForPatient(params: PrintStudyParams): void {
 	if (typeof window === "undefined") return;
-	const safeImageUrl = sanitizePrintStudyImageUrl(params.imageUrl);
+	const safeImageUrl = sanitizePrintImageUrl(params.imageUrl);
 	if (!safeImageUrl) {
 		showToast("Не удалось подготовить снимок к печати — недопустимая ссылка на файл", "error");
 		return;
@@ -96,7 +86,7 @@ export function printStudyForPatient(params: PrintStudyParams): void {
     <div class="study-meta"><div><strong>Дата:</strong> ${dateStr}</div><div><strong>Исследование:</strong> ${titleText}</div>${measurementsHtml}</div>
   </div>
   <div class="patient-card"><div><strong>Пациент:</strong> ${patientHtml}</div><div><strong>Область:</strong> <span style="color:#0f766e;font-weight:bold;">${toothText}</span></div></div>
-  <div class="image-wrapper"><img src="${safeImageUrl}" class="xray-img"${imageStyleAttr} alt="Рентген-снимок"></div>
+  <div class="image-wrapper"><img src="${escapeHtml(safeImageUrl)}" class="xray-img"${imageStyleAttr} alt="Рентген-снимок"></div>
   <div class="footer"><div>Медицинская карта приёма амбулаторного стоматологического пациента</div><div>Врач: ${doctorHtml ? `<strong>${doctorHtml}</strong> ` : ""}<span class="signature-line"></span></div></div>
 </body></html>`;
 

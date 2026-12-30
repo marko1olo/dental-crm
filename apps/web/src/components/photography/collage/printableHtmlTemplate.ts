@@ -1,3 +1,4 @@
+import { sanitizePrintImageUrl } from '@dental/shared';
 import { generateCollageWatermarkText } from '../photoProtocolMath';
 import { BeforeAfterCollagePayload, escapeHtml } from './collageTypes';
 
@@ -16,6 +17,8 @@ export function generateBeforeAfterPrintableHtml(payload: BeforeAfterCollagePayl
 		dateStr = new Date().toLocaleDateString('ru-RU'),
 	} = payload;
 
+	const safeBeforeImageUrl = sanitizePrintImageUrl(beforeImageUrl);
+	const safeAfterImageUrl = sanitizePrintImageUrl(afterImageUrl);
 	const watermark = generateCollageWatermarkText(clinicName, patientName, patientCardNumber, doctorName, dateStr);
 
 	return `<!DOCTYPE html>
@@ -68,11 +71,11 @@ export function generateBeforeAfterPrintableHtml(payload: BeforeAfterCollagePayl
 		<div class="photos-grid">
 			<div class="photo-box">
 				<div class="photo-tag before">ДО: ${escapeHtml(beforeTitle)}</div>
-				${beforeImageUrl ? `<img class="photo-img" src="${escapeHtml(beforeImageUrl)}" alt="До" />` : '<div class="photo-empty">Снимок «До» не загружен</div>'}
+				${safeBeforeImageUrl ? `<img class="photo-img" src="${escapeHtml(safeBeforeImageUrl)}" alt="До" />` : '<div class="photo-empty">Снимок «До» не загружен</div>'}
 			</div>
 			<div class="photo-box">
 				<div class="photo-tag after">ПОСЛЕ: ${escapeHtml(afterTitle)}</div>
-				${afterImageUrl ? `<img class="photo-img" src="${escapeHtml(afterImageUrl)}" alt="После" />` : '<div class="photo-empty">Снимок «После» не загружен</div>'}
+				${safeAfterImageUrl ? `<img class="photo-img" src="${escapeHtml(safeAfterImageUrl)}" alt="После" />` : '<div class="photo-empty">Снимок «После» не загружен</div>'}
 			</div>
 		</div>
 

@@ -140,7 +140,7 @@ export function Imaging2dViewerSection(props: Imaging2dViewerSectionProps) {
 							className="bg-[#151d1b] border-[#26332f] text-[#f1f5f9] hover:bg-[#1c2623]"
 							leftIcon={<Sparkles className="w-3.5 h-3.5 text-[#5eead4] shrink-0" />}
 						>
-							{isAnalyzingAI ? "Анализ..." : "Анализ снимка"}
+							{isAnalyzingAI ? "Анализируем" : "Анализ снимка"}
 						</DenteButton>
 					)}
 				</div>

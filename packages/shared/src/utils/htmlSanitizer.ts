@@ -70,7 +70,14 @@ const URI_ATTRS = new Set([
 ]);
 
 const SAFE_RASTER_DATA_URI_RE =
-	/^data:image\/(?:png|jpe?g|webp|gif);base64,[a-z0-9+/=]+$/i;
+	/^data:image\/(?:png|jpe?g|webp|gif);base64,[a-z0-9+/=_-]+$/i;
+
+const SAFE_HTTP_IMAGE_URL_RE = /^https?:\/\/[^\s"'<>\\]+$/i;
+
+const SAFE_RELATIVE_IMAGE_URL_RE = /^\/(?!\/)[^\s"'<>\\]*$/;
+
+const SAFE_BLOB_IMAGE_URL_RE =
+	/^blob:(?:https?:\/\/[^\s"'<>\\]+|null\/[^\s"'<>\\]+|[A-Za-z0-9._~-]+(?:\/[^\s"'<>\\]*)?)$/i;
 
 const DANGEROUS_EMBEDDED_URI_RE =
 	/(?:javascript|vbscript|livescript|mocha):|data:(?:text\/html|image\/svg\+xml|application\/xhtml\+xml|text\/javascript|application\/javascript)/i;
@@ -165,6 +172,32 @@ export function isDangerousPrintUri(rawValue: string): boolean {
 		}
 	}
 	return false;
+}
+
+/**
+ * Validates an image URL for printable HTML documents, reports, and previews.
+ * Allows raster base64/base64url `data:image/*`, `https://`, `http://`, single-slash
+ * relative paths (rejecting protocol-relative `//`), and safe `blob:` URLs.
+ * Rejects control characters, whitespace, quotes, angle brackets, backslashes,
+ * HTML-entity-obfuscated schemes, `javascript:`, `vbscript:`, `data:image/svg+xml`,
+ * and `data:text/html`. Returns the validated unescaped URL (or `null`); callers
+ * MUST wrap it with `escapeHtml(...)` when interpolating into HTML attributes.
+ */
+export function sanitizePrintImageUrl(rawUrl: string | null | undefined): string | null {
+	if (typeof rawUrl !== "string") return null;
+	const trimmed = rawUrl.trim();
+	if (!trimmed || /[\x00-\x20\x7F"'<>\\]/.test(trimmed) || isDangerousPrintUri(trimmed)) {
+		return null;
+	}
+	if (
+		SAFE_RASTER_DATA_URI_RE.test(trimmed) ||
+		SAFE_HTTP_IMAGE_URL_RE.test(trimmed) ||
+		SAFE_RELATIVE_IMAGE_URL_RE.test(trimmed) ||
+		SAFE_BLOB_IMAGE_URL_RE.test(trimmed)
+	) {
+		return trimmed;
+	}
+	return null;
 }
 
 function isDangerousSrcset(rawValue: string): boolean {

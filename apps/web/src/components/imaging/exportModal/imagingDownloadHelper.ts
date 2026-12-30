@@ -14,7 +14,7 @@ function fallbackDirectDownload(url: string, prefix: string, toothCode?: string 
 	document.body.appendChild(a);
 	a.click();
 	document.body.removeChild(a);
-	showToast("Снимок скачивается...", "info");
+	showToast("Скачиваем снимок", "info");
 }
 
 export function downloadStudyImageAsJpg(

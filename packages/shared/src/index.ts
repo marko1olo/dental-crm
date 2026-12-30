@@ -117,6 +117,7 @@ export {
 	isDangerousPrintUri,
 	sanitizePrintCssText,
 	sanitizePrintHtml,
+	sanitizePrintImageUrl,
 	sanitizeSignatureSvg,
 	sanitizeClinicLogoUrl,
 	sanitizeImageDataUrl,

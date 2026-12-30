@@ -15,7 +15,7 @@
  *    - Doctor and diagnostic radiology verification signatures.
  */
 
-import { escapeHtml } from "@dental/shared";
+import { escapeHtml, sanitizePrintImageUrl } from "@dental/shared";
 import {
 	type CbctReportData,
 	type CbctReportGalleryShot,
@@ -26,24 +26,7 @@ import {
 
 export { escapeHtml };
 
-const SAFE_REPORT_IMAGE_DATA_RE =
-	/^data:image\/(?:png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=_-]+$/i;
-const SAFE_REPORT_IMAGE_HTTP_RE = /^https?:\/\/[^\s"'<>]+$/i;
-const SAFE_REPORT_IMAGE_BLOB_RE = /^blob:[^\s"'<>]+$/i;
-
-export function sanitizeReportImageUrl(url?: string | null): string | null {
-	if (typeof url !== "string") return null;
-	const trimmed = url.trim();
-	if (!trimmed) return null;
-	if (
-		SAFE_REPORT_IMAGE_DATA_RE.test(trimmed) ||
-		SAFE_REPORT_IMAGE_HTTP_RE.test(trimmed) ||
-		SAFE_REPORT_IMAGE_BLOB_RE.test(trimmed)
-	) {
-		return trimmed;
-	}
-	return null;
-}
+export const sanitizeReportImageUrl = sanitizePrintImageUrl;
 
 const UNSAFE_SVG_PATTERN_RE =
 	/<\s*(?:script|foreignobject|iframe|object|embed|link|style)\b|\bon[a-z]+\s*=|(?:javascript|vbscript)\s*:|data\s*:\s*text\/html|(?:xlink:href|href)\s*=\s*["']?\s*(?!#)/i;

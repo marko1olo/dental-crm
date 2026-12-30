@@ -1,4 +1,6 @@
+import { formatInClinicTz } from "@dental/shared/time/clinicTime";
 import type { RadiologyStudy } from "../types.js";
+import { getEffectiveClinicTimezoneFromStore } from "../../../lib/effectiveClinicTimezone.js";
 import { clientLogger } from "../../../services/logging/clientLogger";
 
 export interface RadiologyFilmstripItem {
@@ -23,26 +25,41 @@ export interface RadiologyFilmstripDockProps {
 	readonly className?: string;
 	readonly isCollapsed?: boolean;
 	readonly onToggleCollapse?: () => void;
+	readonly clinicTimezone?: string | null | undefined;
 }
 
-export function formatFilmstripDateTime(rawDate: string): { dateStr: string; timeStr: string } {
+const DATE_ONLY_YMD_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+export function formatFilmstripDateTime(
+	rawDate: string,
+	clinicTimezone?: string | null,
+): { dateStr: string; timeStr: string } {
 	if (!rawDate) return { dateStr: "—", timeStr: "—" };
 
-	if (/^\d{2}\.\d{2}\.\d{4}/.test(rawDate)) {
-		const parts = rawDate.split(" ");
-		return { dateStr: parts[0] || rawDate, timeStr: parts[1] || "" };
+	const trimmed = rawDate.trim();
+	if (!trimmed) return { dateStr: "—", timeStr: "—" };
+
+	if (/^\d{2}\.\d{2}\.\d{4}/.test(trimmed)) {
+		const parts = trimmed.split(" ");
+		return { dateStr: parts[0] || trimmed, timeStr: parts[1] || "" };
+	}
+
+	const dateOnlyMatch = DATE_ONLY_YMD_RE.exec(trimmed);
+	if (dateOnlyMatch) {
+		const [, year, month, day] = dateOnlyMatch;
+		return { dateStr: `${day}.${month}.${year}`, timeStr: "" };
 	}
 
 	try {
-		const d = new Date(rawDate);
+		const d = new Date(trimmed);
 		if (!Number.isNaN(d.getTime())) {
-			const day = String(d.getDate()).padStart(2, "0");
-			const month = String(d.getMonth() + 1).padStart(2, "0");
-			const year = d.getFullYear();
-			const hours = String(d.getHours()).padStart(2, "0");
-			const mins = String(d.getMinutes()).padStart(2, "0");
-			const secs = String(d.getSeconds()).padStart(2, "0");
-			return { dateStr: `${day}.${month}.${year}`, timeStr: `${hours}:${mins}:${secs}` };
+			const resolvedTz = getEffectiveClinicTimezoneFromStore({
+				explicitTimezone: clinicTimezone,
+			});
+			return {
+				dateStr: formatInClinicTz(d, resolvedTz, "DD.MM.YYYY"),
+				timeStr: formatInClinicTz(d, resolvedTz, "HH:mm:ss"),
+			};
 		}
 	} catch (err) {
 		clientLogger.warn("[filmstripTypes] Date parse fallback", err, { module: "filmstripTypes" });

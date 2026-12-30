@@ -3,6 +3,8 @@
  */
 
 import { useState } from "react";
+import { formatDateIsoInTimeZone, resolveClinicTimeZone } from "@dental/shared/time/clinicTime";
+import { getEffectiveClinicTimezoneFromStore } from "../../../lib/effectiveClinicTimezone";
 import type { ImagingExportOptions } from "../types";
 import { showToast } from "../../GlobalToast";
 import { clientLogger } from "../../../services/logging/clientLogger";
@@ -22,10 +24,36 @@ function countActiveTelegramLinks(raw: unknown): number {
 	).length;
 }
 
+const DATE_ONLY_ISO_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+export function buildImagingExportFilename(params: {
+	readonly isAnonymized: boolean;
+	readonly isArchive: boolean;
+	readonly format: string;
+	readonly title?: string | null | undefined;
+	readonly capturedAt?: string | null | undefined;
+	readonly clinicTimezone?: string | null | undefined;
+	readonly now?: Date | undefined;
+}): string {
+	const ext = params.isArchive ? "zip" : params.format;
+	const prefix = params.isAnonymized ? "dente_152fz_anonymized" : "dente_scan";
+	const tz = resolveClinicTimeZone(params.clinicTimezone);
+	const trimmedCaptured = typeof params.capturedAt === "string" ? params.capturedAt.trim() : "";
+	let dateKey: string;
+	if (DATE_ONLY_ISO_RE.test(trimmedCaptured)) {
+		dateKey = trimmedCaptured;
+	} else {
+		const fallbackNow = params.now ?? new Date();
+		const parsed = trimmedCaptured ? new Date(trimmedCaptured) : fallbackNow;
+		dateKey = formatDateIsoInTimeZone(Number.isNaN(parsed.getTime()) ? fallbackNow : parsed, tz);
+	}
+	return `${prefix}_${params.title || "study"}_${dateKey}.${ext}`;
+}
+
 export function useImagingExport(props: ImagingExportModalProps) {
 	const {
 		onClose, study, patient, doctorName = "", clinicName = isDemoShowcaseMode() ? "ООО «ДЕНТЕ»" : "",
-		previewUrl, canvasRef, patientId, patientFullName, studyId, toothCode,
+		clinicTimezone, previewUrl, canvasRef, patientId, patientFullName, studyId, toothCode,
 		rulers = [], angles = [], lesions = [], calibration, isCalibrated = false,
 		onSaveToRecord, onPrintProtocol,
 	} = props;
@@ -97,9 +125,15 @@ export function useImagingExport(props: ImagingExportModalProps) {
 			targetUrl = `${targetUrl}${separator}anonymize=true`;
 		}
 		a.href = targetUrl;
-		const ext = isArchive ? "zip" : options.format;
-		const prefix = isAnonymized ? "dente_152fz_anonymized" : "dente_scan";
-		a.download = `${prefix}_${effectiveStudy.title || "study"}_${(effectiveStudy.capturedAt || new Date().toISOString()).slice(0, 10)}.${ext}`;
+		const resolvedTz = getEffectiveClinicTimezoneFromStore({ explicitTimezone: clinicTimezone });
+		a.download = buildImagingExportFilename({
+			isAnonymized,
+			isArchive,
+			format: options.format,
+			title: effectiveStudy.title,
+			capturedAt: effectiveStudy.capturedAt,
+			clinicTimezone: resolvedTz,
+		});
 		document.body.appendChild(a);
 		a.click();
 		document.body.removeChild(a);

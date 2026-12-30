@@ -1,5 +1,6 @@
 import React from "react";
 import { Scan } from "lucide-react";
+import { useEffectiveClinicTimezone } from "../../../lib/effectiveClinicTimezone.js";
 import { formatFilmstripDateTime, getModalityBadge, type RadiologyFilmstripItem } from "./filmstripTypes.js";
 import type { RadiologyStudy } from "../types.js";
 
@@ -9,12 +10,14 @@ export interface FilmstripStudyCardProps {
 	cardWidth: number;
 	onSelect: () => void;
 	onDoubleClick?: () => void;
+	clinicTimezone?: string | null | undefined;
 }
 
 export function FilmstripStudyCard({
-	study, isActive, cardWidth, onSelect, onDoubleClick,
+	study, isActive, cardWidth, onSelect, onDoubleClick, clinicTimezone,
 }: FilmstripStudyCardProps) {
-	const { dateStr, timeStr } = formatFilmstripDateTime(study.studyDate);
+	const resolvedClinicTz = useEffectiveClinicTimezone(clinicTimezone);
+	const { dateStr, timeStr } = formatFilmstripDateTime(study.studyDate, resolvedClinicTz);
 	const badge = getModalityBadge(study.modality || "rvg");
 	const teethList = study.teethFdi && study.teethFdi.length > 0 ? study.teethFdi : null;
 	const primaryTooth = teethList ? teethList[0] : null;
