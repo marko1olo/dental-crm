@@ -110,7 +110,7 @@ export const ConsultationNotesSidePanel: React.FC<ConsultationNotesSidePanelProp
 			</div>
 
 			{/* Input form */}
-			<form onSubmit={handleSubmit} className="p-2.5 border-t border-white/10 bg-[#0f151b]">
+			<form onSubmit={handleSubmit} className="p-2.5 border-t border-white/10 bg-[var(--palette-graphite-900)]">
 				<DenteTextarea
 					value={inputText}
 					onChange={(e) => setInputText(e.target.value)}

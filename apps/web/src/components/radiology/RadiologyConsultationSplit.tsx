@@ -5,6 +5,7 @@
 
 import React, { useEffect } from "react";
 import { createPortal } from "react-dom";
+import { DARKROOM_TOKEN_SCOPE } from "../imaging/darkroomTokens.js";
 import { ConsultationBottomDock } from "./ConsultationBottomDock.js";
 import {
 	type ConsultationSlot,
@@ -44,6 +45,8 @@ export const RadiologyConsultationSplit: React.FC<RadiologyConsultationSplitProp
 			data-radiology-darkroom="true"
 			data-theme="dark"
 			style={{
+				...DARKROOM_TOKEN_SCOPE,
+				colorScheme: "dark",
 				position: ctrl.isFullscreen ? "fixed" : "relative",
 				inset: ctrl.isFullscreen ? 0 : "auto",
 				zIndex: ctrl.isFullscreen ? 60 : "auto",
@@ -137,7 +140,9 @@ export const RadiologyConsultationSplit: React.FC<RadiologyConsultationSplitProp
 				data-theme="dark"
 				className="fixed inset-0 z-[100] flex flex-col p-2 sm:p-4 select-none"
 				style={{
-					backgroundColor: "rgba(9, 13, 17, 0.88)",
+					...DARKROOM_TOKEN_SCOPE,
+					colorScheme: "dark",
+					backgroundColor: "color-mix(in srgb, var(--palette-graphite-950) 88%, transparent)",
 					backdropFilter: "blur(4px)",
 				}}
 				onClick={(e) => {
@@ -145,9 +150,9 @@ export const RadiologyConsultationSplit: React.FC<RadiologyConsultationSplitProp
 				}}
 			>
 				<div
-					className="w-full h-full flex flex-col rounded-2xl overflow-hidden border border-white/10 shadow-2xl bg-[#090d11]"
+					className="w-full h-full flex flex-col rounded-2xl overflow-hidden border border-white/10 shadow-2xl bg-[var(--palette-graphite-950)]"
 					style={{
-						backgroundColor: "#090d11",
+						backgroundColor: "var(--palette-graphite-950)",
 						borderColor: "rgba(255, 255, 255, 0.1)",
 					}}
 					data-testid="visiograph-comparison-modal"

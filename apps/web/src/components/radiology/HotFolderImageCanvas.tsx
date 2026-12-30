@@ -278,7 +278,7 @@ export const HotFolderImageCanvas: React.FC<HotFolderImageCanvasProps> = ({
 				<div className="hfi-bottom-dock" data-testid="hfi-bottom-dock">
 					{showToolsPopover && (
 						<div
-							className="pointer-events-auto bg-[#0f151b]/95 border border-[var(--line)] rounded-xl p-3 shadow-2xl flex flex-wrap items-center justify-center gap-3 max-w-full"
+							className="pointer-events-auto bg-[var(--palette-graphite-900)]/95 border border-[var(--line)] rounded-xl p-3 shadow-2xl flex flex-wrap items-center justify-center gap-3 max-w-full"
 							data-testid="hfi-tools-popover"
 						>
 							{setSharpness && (

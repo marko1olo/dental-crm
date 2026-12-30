@@ -131,7 +131,7 @@
 	width: 286px;
 	min-width: 276px;
 	max-width: 300px;
-	background: #0f151b;
+	background: var(--palette-graphite-900);
 	border-left: 1px solid rgba(255, 255, 255, 0.12);
 	display: flex;
 	flex-direction: column;
@@ -165,7 +165,7 @@
 	flex-direction: column;
 	gap: 0.5rem;
 	padding: 0.625rem;
-	background: #090d11;
+	background: var(--palette-graphite-950);
 	border: 1px solid rgba(255, 255, 255, 0.12);
 	border-radius: 0.75rem;
 }

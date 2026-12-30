@@ -238,7 +238,7 @@ export const CbctVolume3DViewport: React.FC<CbctVolume3DViewportProps> = ({
 				<canvas ref={overlayCanvasRef} style={{ backgroundColor: "transparent" }} className="absolute inset-0 w-full h-full object-contain pointer-events-none z-10" data-testid="cbct-volume-3d-overlay-canvas" />
 				{!isVolume3DReady && !isContextLost && (
 					<div
-						className="absolute inset-0 z-20 flex items-center justify-center bg-[#090d11]/90 p-4 pointer-events-none"
+						className="absolute inset-0 z-20 flex items-center justify-center bg-[var(--palette-graphite-950)]/90 p-4 pointer-events-none"
 						data-testid="cbct-volume-3d-awaiting-banner"
 						role="status"
 						aria-live="polite"

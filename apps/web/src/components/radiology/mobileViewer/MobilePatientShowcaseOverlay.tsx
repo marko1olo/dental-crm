@@ -1,6 +1,7 @@
 import { X } from "lucide-react";
 import React, { useState } from "react";
 import { showToast } from "../../GlobalToast.js";
+import { DARKROOM_TOKEN_SCOPE } from "../../imaging/darkroomTokens.js";
 import { MobileShowcaseBottomActions } from "./MobileShowcaseBottomActions.js";
 import { MobileShowcaseCanvas } from "./MobileShowcaseCanvas.js";
 import type { MobilePatientShowcaseOverlayProps } from "./types.js";
@@ -57,8 +58,8 @@ export const MobilePatientShowcaseOverlay: React.FC<
 			data-fullscreen-backdrop="true"
 			data-radiology-darkroom="true"
 			data-theme="dark"
-			style={{ colorScheme: "dark" }}
-			className="fixed inset-0 z-[100] bg-[#090d11]/95 backdrop-blur-md flex flex-col justify-between p-4 animate-fade-in"
+			style={{ ...DARKROOM_TOKEN_SCOPE, colorScheme: "dark" }}
+			className="fixed inset-0 z-[100] bg-[var(--palette-graphite-950)]/95 backdrop-blur-md flex flex-col justify-between p-4 animate-fade-in"
 			data-testid="mobile-patient-showcase-overlay"
 		>
 			<div className="flex items-center justify-between pb-3 border-b border-white/15">

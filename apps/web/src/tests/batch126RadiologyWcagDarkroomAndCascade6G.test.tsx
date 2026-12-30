@@ -202,10 +202,24 @@ describe("Batch 126: Radiology WCAG 11 themes + oled, Darkroom isolation & cbctT
 			assert.ok(rvgDecls.has(req), `rvgDarkTheme.css darkroom block missing ${req}`);
 		}
 
-		// Contrast check of darkroom override values
-		const dkPaper = parseColor(darkroomDecls.get("--paper") ?? "#0f151b");
-		const dkSoft = parseColor(darkroomDecls.get("--paper-soft") ?? "#161e27");
-		const dkStrong = parseColor(darkroomDecls.get("--paper-strong") ?? "#090d11");
+		// Contrast check of darkroom override values (resolving var(--palette-graphite-*) from 01-tokens.css)
+		const resolveDarkroomDecl = (tokenExpr: string): Rgba => {
+			const varMatch = /^var\(\s*(--[\w-]+)(?:\s*,\s*([^)]+))?\s*\)$/.exec(tokenExpr.trim());
+			if (varMatch?.[1]) {
+				const resolved = resolveToken(PARSED_TOKENS, varMatch[1], "light");
+				if (resolved) return parseColor(resolved.value);
+				if (varMatch[2]) return parseColor(varMatch[2].trim());
+			}
+			return parseColor(tokenExpr);
+		};
+		const dkPaperExpr = darkroomDecls.get("--paper") ?? "";
+		const dkSoftExpr = darkroomDecls.get("--paper-soft") ?? "";
+		const dkStrongExpr = darkroomDecls.get("--paper-strong") ?? "";
+		assert.equal(dkPaperExpr, "var(--palette-graphite-900)");
+		assert.equal(dkStrongExpr, "var(--palette-graphite-950)");
+		const dkPaper = resolveDarkroomDecl(dkPaperExpr);
+		const dkSoft = resolveDarkroomDecl(dkSoftExpr);
+		const dkStrong = resolveDarkroomDecl(dkStrongExpr);
 		const dkPrimaryText = parseColor("#5eead4");
 		const dkPrimaryFill = parseColor("#0f766e");
 		const dkTealSoft = alphaOver(parseColor(darkroomDecls.get("--teal-soft") ?? "rgba(94,234,212,0.16)"), dkPaper);

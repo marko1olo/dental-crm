@@ -1,5 +1,6 @@
 import React from "react";
 import { createPortal } from "react-dom";
+import { DARKROOM_TOKEN_SCOPE } from "../../imaging/darkroomTokens.js";
 import { DicomViewerModal } from "../../imaging/DicomViewerModal.js";
 import { SensorStudyViewer } from "../SensorStudyViewer.js";
 import { RadiologyConsultationSplit } from "../RadiologyConsultationSplit.js";
@@ -81,7 +82,8 @@ export function RadiologyModuleModals(p: RadiologyModuleModalsProps) {
 					data-fullscreen-backdrop="true"
 					data-radiology-darkroom="true"
 					data-theme="dark"
-					className="fixed inset-0 z-50 bg-[#090d11] flex flex-col"
+					style={{ ...DARKROOM_TOKEN_SCOPE, colorScheme: "dark" }}
+					className="fixed inset-0 z-50 bg-[var(--palette-graphite-950)] flex flex-col"
 				>
 					<SensorStudyViewer onClose={() => { modals.setShowSensorViewer(false); p.setSelectedStudyForSensorViewer(null); }} study={p.selectedStudyForSensorViewer ? convertImagingStudyToRadiologyStudy(p.selectedStudyForSensorViewer) : undefined} patientName={p.selectedStudyForSensorViewer?.patientFullName || patientName} medicalCardNumber={cardNum} patientBirthDate={patient?.birthDate || undefined} toothFdiCode={p.selectedStudyForSensorViewer?.toothCode || (activeToothFdi ? String(activeToothFdi) : undefined)} />
 				</div>,
@@ -107,7 +109,8 @@ export function RadiologyModuleModals(p: RadiologyModuleModalsProps) {
 					data-fullscreen-backdrop="true"
 					data-radiology-darkroom="true"
 					data-theme="dark"
-					className="fixed inset-0 z-50 bg-[#090d11] flex flex-col"
+					style={{ ...DARKROOM_TOKEN_SCOPE, colorScheme: "dark" }}
+					className="fixed inset-0 z-50 bg-[var(--palette-graphite-950)] flex flex-col"
 					data-testid="radiology-consultation-modal-portal"
 				>
 					<RadiologyConsultationSplit patientName={patientName} patientCardNumber={cardNum} patientAge={undefined} patientGender={patient?.gender === "female" ? "Жен." : patient?.gender === "male" ? "Муж." : undefined} activeToothFdi={activeToothFdi || undefined} initialLeftStudy={p.selectedStudyForViewer ? convertImagingStudyToRadiologyStudy(p.selectedStudyForViewer) : undefined} onInsertProtocol={(note) => applyRadiologyProtocolToForm043({ protocol: { id: "consultation-note", titleRu: "Консультация сплит", shortLabel: "Консультация", text: note, category: "norma" }, options: { toothFdi: activeToothFdi ? String(activeToothFdi) : undefined, modalityLabel: "Консультация (Сплит)" }, showNotification: true, copyToClipboard: true })} onClose={() => modals.setShowConsultation(false)} />

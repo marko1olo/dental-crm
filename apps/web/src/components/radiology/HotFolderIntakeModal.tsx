@@ -2,6 +2,7 @@ import React, { useEffect, useId, useState } from "react";
 import { createPortal } from "react-dom";
 import { FolderSync, Wifi, X } from "lucide-react";
 import { showToast } from "../GlobalToast";
+import { DARKROOM_TOKEN_SCOPE } from "../imaging/darkroomTokens";
 import { DenteButton } from "../ui";
 import type { HotFolderIntakeModalProps } from "./hotFolderTypes";
 import { HotFolderImageCanvas } from "./HotFolderImageCanvas";
@@ -55,9 +56,9 @@ export const HotFolderIntakeModal: React.FC<HotFolderIntakeModalProps> = ({
 
 	const modalContent = (
 		<div
-			className="hfi-modal-overlay fixed inset-0 z-50 bg-[#090d11] flex flex-col overflow-hidden p-0" role="dialog" aria-modal="true" aria-labelledby={`${modalId}-title`}
+			className="hfi-modal-overlay fixed inset-0 z-50 bg-[var(--palette-graphite-950)] flex flex-col overflow-hidden p-0" role="dialog" aria-modal="true" aria-labelledby={`${modalId}-title`}
 			data-fullscreen-backdrop="true" data-radiology-darkroom="true" data-theme="dark"
-			style={{ colorScheme: "dark" }}
+			style={{ ...DARKROOM_TOKEN_SCOPE, colorScheme: "dark" }}
 			data-testid="hotfolder-intake-modal-overlay" onMouseMove={logic.handleMouseMoveCanvas} onMouseUp={logic.handleMouseUpCanvas}
 		>
 			<div className="hfi-modal-shell flex-1 min-h-0 flex flex-col w-full h-full max-w-none rounded-none border-0" data-testid="hotfolder-intake-modal">

@@ -1,4 +1,5 @@
 import React from "react";
+import { DARKROOM_TOKEN_SCOPE } from "../../imaging/darkroomTokens.js";
 import { RadiologyFilmstripDock } from "../RadiologyFilmstripDock.js";
 import { SensorStudyMobileBar } from "../SensorStudyMobileBar.js";
 import { SensorStudyMobileWlDrawer } from "../SensorStudyMobileWlDrawer.js";
@@ -57,6 +58,7 @@ export const SensorStudyViewerLayout: React.FC<SensorStudyViewerLayoutProps> = (
 			data-radiology-darkroom="true"
 			data-theme="dark"
 			style={{
+				...DARKROOM_TOKEN_SCOPE,
 				position: isFullscreen ? "fixed" : "relative",
 				inset: isFullscreen ? 0 : "auto",
 				zIndex: isFullscreen ? 100 : "auto",
@@ -64,9 +66,9 @@ export const SensorStudyViewerLayout: React.FC<SensorStudyViewerLayoutProps> = (
 				height: "100%",
 				display: "flex",
 				flexDirection: "column",
-				backgroundColor: "#090d11",
+				backgroundColor: "var(--palette-graphite-950)",
 				colorScheme: "dark",
-				color: "#f8fafc",
+				color: "var(--palette-graphite-100)",
 				userSelect: "none",
 				overflow: "hidden",
 			}}
@@ -144,7 +146,8 @@ export const SensorStudyViewerLayout: React.FC<SensorStudyViewerLayoutProps> = (
 					data-fullscreen-backdrop="true"
 					data-radiology-darkroom="true"
 					data-theme="dark"
-					className="fixed inset-0 z-[100] bg-[#090d11] flex flex-col"
+					style={{ ...DARKROOM_TOKEN_SCOPE, colorScheme: "dark" }}
+					className="fixed inset-0 z-[100] bg-[var(--palette-graphite-950)] flex flex-col"
 				>
 					<RadiologyConsultationSplit
 						patientName={

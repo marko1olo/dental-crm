@@ -37,7 +37,7 @@ export function RadiologyQuickFiltersHorizontal({
 					key={item.key}
 					data-testid={`quick-filter-${item.testId}-label`}
 					className={`flex items-center px-2 py-0.5 rounded border text-[11px] font-semibold transition-colors shrink-0 ${
-						filterState[item.key] ? item.active : "border-white/10 bg-[#0f151b] text-slate-300 hover:text-white"
+						filterState[item.key] ? item.active : "border-white/10 bg-[var(--palette-graphite-900)] text-slate-300 hover:text-white"
 					}`}
 				>
 					<DenteCheckbox

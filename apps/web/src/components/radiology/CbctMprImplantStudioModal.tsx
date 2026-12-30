@@ -21,6 +21,7 @@ import {
 	saveCbctSessionMeasurements,
 } from "./mpr/measurements/cbctMeasurementsPersistence";
 import { showToast } from "../GlobalToast";
+import { DARKROOM_TOKEN_SCOPE } from "../imaging/darkroomTokens";
 import { DentalLabStudioModal } from "../lab/DentalLabStudioModal";
 import { clientLogger } from "../../services/logging/clientLogger";
 import type { CbctVoxelVolume } from "./cbctMprMath";
@@ -292,8 +293,8 @@ export const CbctMprImplantStudioModal: React.FC<
 			data-loaded-slices={state.loadedSliceCount}
 			data-radiology-darkroom="true"
 			data-theme="dark"
-			style={{ colorScheme: "dark" }}
-			className="fixed inset-0 z-50 flex flex-col bg-[#090d11] text-[#f1f5f9] font-sans select-none overflow-hidden p-0"
+			style={{ ...DARKROOM_TOKEN_SCOPE, colorScheme: "dark" }}
+			className="fixed inset-0 z-50 flex flex-col bg-[var(--palette-graphite-950)] text-[var(--palette-graphite-100)] font-sans select-none overflow-hidden p-0"
 		>
 			<div
 				ref={modalContainerRef}

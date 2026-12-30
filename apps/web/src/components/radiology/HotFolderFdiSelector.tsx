@@ -142,7 +142,7 @@ export const HotFolderFdiSelector: React.FC<HotFolderFdiSelectorProps> = ({
 				{/* Symmetric 2-Row Anatomical Jaw Popover (18..11 | 21..28 over 48..41 | 31..38) */}
 				{isChartOpen && (
 					<div
-						className="lg:absolute lg:right-full lg:top-0 lg:mr-3 lg:w-[480px] z-40 rounded-xl bg-[#0f151b] border border-[var(--line)] p-3 shadow-2xl space-y-2 overflow-x-auto"
+						className="lg:absolute lg:right-full lg:top-0 lg:mr-3 lg:w-[480px] z-40 rounded-xl bg-[var(--palette-graphite-900)] border border-[var(--line)] p-3 shadow-2xl space-y-2 overflow-x-auto"
 						data-testid="hfi-fdi-grid"
 					>
 						<div className="flex items-center justify-between text-[11px] text-[var(--ink-muted)] px-0.5">
