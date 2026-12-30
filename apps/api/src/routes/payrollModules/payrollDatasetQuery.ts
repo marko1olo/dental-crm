@@ -28,6 +28,7 @@ import {
 	hasIssuedRefundDocumentSql,
 	hasPairedRefundCounterEntrySql,
 	isIncomePaymentRowSql,
+	isNotVoidedOrCancelledInvoicePaymentSql,
 	isPaymentExplicitRefundRowSql,
 	isPaymentInPlaceRefundedSql,
 	isPaymentRefundFlowSql,
@@ -87,10 +88,7 @@ export async function fetchDoctorPayrollDataset(params: {
 			.leftJoin(
 				patientInvoices,
 				and(
-					or(
-						eq(payments.documentId, patientInvoices.id),
-						eq(payments.invoiceId, patientInvoices.id),
-					),
+					sql`${patientInvoices.id} = coalesce(${payments.invoiceId}, ${payments.documentId})`,
 					eq(patientInvoices.organizationId, orgId),
 				),
 			)
@@ -118,6 +116,7 @@ export async function fetchDoctorPayrollDataset(params: {
 					),
 					isIncomePaymentRowSql(),
 					isNotSandboxPaymentSql(),
+					isNotVoidedOrCancelledInvoicePaymentSql(orgId),
 					gte(payments.paidAt, fromDate),
 					lte(payments.paidAt, toDate),
 				),
@@ -140,10 +139,7 @@ export async function fetchDoctorPayrollDataset(params: {
 			.leftJoin(
 				patientInvoices,
 				and(
-					or(
-						eq(payments.documentId, patientInvoices.id),
-						eq(payments.invoiceId, patientInvoices.id),
-					),
+					sql`${patientInvoices.id} = coalesce(${payments.invoiceId}, ${payments.documentId})`,
 					eq(patientInvoices.organizationId, orgId),
 				),
 			)
@@ -172,6 +168,7 @@ export async function fetchDoctorPayrollDataset(params: {
 					inArray(payments.status, ["paid", "refunded"]),
 					isPaymentRefundFlowSql(),
 					isNotSandboxPaymentSql(),
+					isNotVoidedOrCancelledInvoicePaymentSql(orgId),
 					sql`not (${isPaymentInPlaceRefundedSql()})`,
 					sql`(${isPaymentExplicitRefundRowSql()} or (not (${hasPairedRefundCounterEntrySql()}) and not (${hasIssuedRefundDocumentSql()})))`,
 					gte(sql`coalesce(${payments.updatedAt}, ${payments.paidAt})`, fromDate),
@@ -234,7 +231,7 @@ export async function fetchDoctorPayrollDataset(params: {
 					or(
 						sql`EXISTS (SELECT 1 FROM ${patientAbonementUsages} WHERE ${patientAbonementUsages.visitId} = ${visits.id} AND ${patientAbonementUsages.organizationId} = ${orgId} AND ${patientAbonementUsages.doctorUserId} = ${resolvedDocId} AND ${patientAbonementUsages.isReversed} = false)`,
 						sql`EXISTS (SELECT 1 FROM ${treatmentItems} JOIN ${treatmentPlans} ON ${treatmentItems.treatmentPlanId} = ${treatmentPlans.id} AND ${treatmentPlans.organizationId} = ${orgId} WHERE ${treatmentItems.visitId} = ${visits.id} AND ${treatmentItems.organizationId} = ${orgId} AND ${treatmentPlans.doctorId} = ${resolvedDocId} AND ${isNotSandboxTreatmentItemSql()})`,
-						sql`EXISTS (SELECT 1 FROM ${payments} LEFT JOIN ${patientInvoices} ON (${payments.documentId} = ${patientInvoices.id} OR ${payments.invoiceId} = ${patientInvoices.id}) AND ${patientInvoices.organizationId} = ${orgId} LEFT JOIN ${treatmentPlans} ON ${patientInvoices.treatmentPlanId} = ${treatmentPlans.id} AND ${treatmentPlans.organizationId} = ${orgId} WHERE (${payments.visitId} = ${visits.id} OR ${patientInvoices.visitId} = ${visits.id}) AND ${payments.organizationId} = ${orgId} AND ${isIncomePaymentRowSql()} AND ${isNotSandboxPaymentSql()} AND ${payments.paidAt} >= ${fromDate} AND ${payments.paidAt} <= ${toDate} AND ${treatmentPlans.doctorId} = ${resolvedDocId})`,
+						sql`EXISTS (SELECT 1 FROM ${payments} LEFT JOIN ${patientInvoices} ON ${patientInvoices.id} = coalesce(${payments.invoiceId}, ${payments.documentId}) AND ${patientInvoices.organizationId} = ${orgId} LEFT JOIN ${treatmentPlans} ON ${patientInvoices.treatmentPlanId} = ${treatmentPlans.id} AND ${treatmentPlans.organizationId} = ${orgId} WHERE (${payments.visitId} = ${visits.id} OR ${patientInvoices.visitId} = ${visits.id}) AND ${payments.organizationId} = ${orgId} AND ${isIncomePaymentRowSql()} AND ${isNotSandboxPaymentSql()} AND ${isNotVoidedOrCancelledInvoicePaymentSql(orgId)} AND ${payments.paidAt} >= ${fromDate} AND ${payments.paidAt} <= ${toDate} AND ${treatmentPlans.doctorId} = ${resolvedDocId})`,
 					),
 				),
 			);
@@ -279,10 +276,7 @@ export async function fetchDoctorPayrollDataset(params: {
 				.leftJoin(
 					patientInvoices,
 					and(
-						or(
-							eq(payments.documentId, patientInvoices.id),
-							eq(payments.invoiceId, patientInvoices.id),
-						),
+						sql`${patientInvoices.id} = coalesce(${payments.invoiceId}, ${payments.documentId})`,
 						eq(patientInvoices.organizationId, orgId),
 					),
 				)
@@ -292,6 +286,7 @@ export async function fetchDoctorPayrollDataset(params: {
 						inArray(sql`coalesce(${payments.visitId}, ${patientInvoices.visitId})`, visitIds),
 						inArray(payments.status, ["paid", "refunded"]),
 						isNotSandboxPaymentSql(),
+						isNotVoidedOrCancelledInvoicePaymentSql(orgId),
 					),
 				)
 			: [];

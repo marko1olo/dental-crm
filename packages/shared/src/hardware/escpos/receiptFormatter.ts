@@ -445,7 +445,7 @@ export function buildEscPosHardwareTestPatternBuffer(
 	builder.align("center");
 	builder.line("2D QR-КОД (СБП / 54-ФЗ):");
 	builder.feed(1);
-	builder.qrCode("https://dente.clinic/hardware/test", {
+	builder.qrCode("https://clinic.example/hardware/test", {
 		moduleSize: paperWidth === 80 ? 5 : 4,
 		centerAlign: true,
 	});

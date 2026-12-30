@@ -7,6 +7,11 @@
  */
 
 import { sha256Hex } from "../sync/hashing.js";
+import {
+	formatInClinicTz,
+	getClinicWallClockParts,
+	resolveClinicTimeZone,
+} from "../time/clinicTime.js";
 
 /**
  * Strips illegal XML 1.0 characters:
@@ -43,6 +48,26 @@ export function escapeXml(value: unknown): string {
 
 export const escapeCdaXml = escapeXml;
 
+function formatUtcOffsetForTimeZone(date: Date, timeZone: string): string {
+	const parts = getClinicWallClockParts(date, timeZone);
+	const wallAsUtcMs = Date.UTC(
+		parts.year,
+		parts.month - 1,
+		parts.day,
+		parts.hour,
+		parts.minute,
+		parts.second,
+		0,
+	);
+	const instantSecMs = Math.floor(date.getTime() / 1000) * 1000;
+	const offsetMinutes = Math.round((wallAsUtcMs - instantSecMs) / 60_000);
+	const sign = offsetMinutes >= 0 ? "+" : "-";
+	const absOffset = Math.abs(offsetMinutes);
+	const offsetHours = String(Math.floor(absOffset / 60)).padStart(2, "0");
+	const offsetMins = String(absOffset % 60).padStart(2, "0");
+	return `${sign}${offsetHours}${offsetMins}`;
+}
+
 /**
  * Formats Date object into HL7 CDA R2 Timestamp (TS) format:
  * - Date only (birthTime): YYYYMMDD
@@ -51,6 +76,7 @@ export const escapeCdaXml = escapeXml;
 export function formatHl7DateTime(
 	dateInput: Date | string | number | null | undefined,
 	includeTime = true,
+	timeZone?: string | undefined,
 ): string {
 	const d =
 		dateInput instanceof Date
@@ -60,35 +86,33 @@ export function formatHl7DateTime(
 				: new Date();
 	const validDate = Number.isNaN(d.getTime()) ? new Date() : d;
 
+	const tz = resolveClinicTimeZone(timeZone);
+	const parts = getClinicWallClockParts(validDate, tz);
 	const pad = (n: number) => n.toString().padStart(2, "0");
-	const yyyy = validDate.getFullYear().toString();
-	const MM = pad(validDate.getMonth() + 1);
-	const dd = pad(validDate.getDate());
+	const yyyy = String(parts.year).padStart(4, "0");
+	const MM = pad(parts.month);
+	const dd = pad(parts.day);
 	if (!includeTime) return `${yyyy}${MM}${dd}`;
 
-	const HH = pad(validDate.getHours());
-	const mm = pad(validDate.getMinutes());
-	const ss = pad(validDate.getSeconds());
-
-	const offsetMinutes = -validDate.getTimezoneOffset();
-	const sign = offsetMinutes >= 0 ? "+" : "-";
-	const absOffset = Math.abs(offsetMinutes);
-	const offsetHours = pad(Math.floor(absOffset / 60));
-	const offsetMins = pad(absOffset % 60);
-	const tzStr = `${sign}${offsetHours}${offsetMins}`;
+	const HH = pad(parts.hour);
+	const mm = pad(parts.minute);
+	const ss = pad(parts.second);
+	const tzStr = formatUtcOffsetForTimeZone(validDate, tz);
 
 	return `${yyyy}${MM}${dd}${HH}${mm}${ss}${tzStr}`;
 }
 
 /**
- * Formats date into Russian readable format DD.MM.YYYY
+ * Formats date into Russian readable format DD.MM.YYYY in clinicTimezone (defaults to Europe/Moscow).
  */
-export function formatRuDate(dateInput: Date | string | number | null | undefined): string {
+export function formatRuDate(
+	dateInput: Date | string | number | null | undefined,
+	timeZone?: string | undefined,
+): string {
 	if (!dateInput) return "";
 	const d = dateInput instanceof Date ? dateInput : new Date(dateInput);
 	if (Number.isNaN(d.getTime())) return String(dateInput);
-	const pad = (n: number) => n.toString().padStart(2, "0");
-	return `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${d.getFullYear()}`;
+	return formatInClinicTz(d, resolveClinicTimeZone(timeZone), "DD.MM.YYYY");
 }
 
 /**

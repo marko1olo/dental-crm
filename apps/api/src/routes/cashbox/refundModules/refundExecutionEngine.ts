@@ -35,6 +35,12 @@ import {
 	serializeAuditMetaKopecks,
 } from "../../../db/auditQuery.js";
 import { ensureOrganizationCashBoxes } from "../../../db/seeds/seed_cash_and_reasons.js";
+import {
+	isNotVoidedOrCancelledInvoicePaymentSql,
+	paymentAbsKopecksSql,
+	paymentFlowSignSql,
+} from "../../../db/paymentRefundSql.js";
+import { isNotSandboxPaymentSql } from "../../../services/finance/trainingSandboxIsolation.js";
 import { createApiLogger } from "../../../observability/logger.js";
 import { buildAndPersistMixedRefundFiscalPayloadInTx } from "../../../services/fiscal/invoiceMixedFiscalBuilder.js";
 import { enqueueVisitUnitMarginRecompute } from "../../../services/supplyEdo/unitEconomicsMaterializer.js";
@@ -666,32 +672,22 @@ export async function executeCashRefundTransaction(
 		let didFullItemRevert = false;
 		if (linkedInvoice) {
 			const invoiceTotalKop = resolveInvoiceTotalKopecks(linkedInvoice);
-			const invoicePayments = await tx
+			const [invoiceAgg] = await tx
 				.select({
-					status: payments.status,
-					amountKopecks: payments.amountKopecks,
-					fiscalReceipt: payments.fiscalReceipt,
+					totalPaidKop: sql<string>`coalesce(sum(case when ${paymentFlowSignSql()} = 1 then ${paymentAbsKopecksSql()} else 0::bigint end), 0)::text`,
+					totalRefundedKop: sql<string>`coalesce(sum(case when ${paymentFlowSignSql()} = -1 then ${paymentAbsKopecksSql()} else 0::bigint end), 0)::text`,
 				})
 				.from(payments)
 				.where(
 					and(
 						eq(payments.organizationId, orgId),
-						or(
-							eq(payments.documentId, linkedInvoice.id),
-							eq(payments.invoiceId, linkedInvoice.id),
-						),
+						sql`coalesce(${payments.invoiceId}, ${payments.documentId}) = ${linkedInvoice.id}`,
+						isNotSandboxPaymentSql(),
+						isNotVoidedOrCancelledInvoicePaymentSql(orgId),
 					),
 				);
-			let totalPaidKop = 0n;
-			let totalRefundedKop = 0n;
-			for (const row of invoicePayments) {
-				const flow = classifyPaymentFlowRecord(row, "ledger");
-				if (flow.kind === "payment") {
-					totalPaidKop += flow.absKopecks;
-				} else if (flow.kind === "refund") {
-					totalRefundedKop += flow.absKopecks;
-				}
-			}
+			const totalPaidKop = BigInt(invoiceAgg?.totalPaidKop ?? "0");
+			const totalRefundedKop = BigInt(invoiceAgg?.totalRefundedKop ?? "0");
 			const netPaidKop = totalPaidKop > totalRefundedKop ? totalPaidKop - totalRefundedKop : 0n;
 			const nextStatus =
 				netPaidKop <= 0n || totalRefundedKop >= invoiceTotalKop ? "refunded" : "partially_refunded";

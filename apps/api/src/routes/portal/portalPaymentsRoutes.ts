@@ -13,7 +13,11 @@ import {
 	payments,
 	sberbankTransactions,
 } from "../../db/schema.js";
-import { toPlainRecord } from "../../lib/safeHttpJson.js";
+import {
+	isNotVoidedOrCancelledInvoicePaymentSql,
+	paymentSignedFlowKopecksSql,
+} from "../../db/paymentRefundSql.js";
+import { isNotSandboxPaymentSql } from "../../services/finance/trainingSandboxIsolation.js";
 import { FiscalReceiptFactory } from "../../services/kkt/FiscalReceiptFactory.js";
 import {
 	AcquiringConfigError,
@@ -61,40 +65,22 @@ async function computeInvoiceNetPaidKopecks(
 	organizationId: string,
 	invoiceId: string,
 ): Promise<number> {
-	const ledgerRows = await tx
+	const [agg] = await tx
 		.select({
-			status: payments.status,
-			amountKopecks: payments.amountKopecks,
-			fiscalReceipt: payments.fiscalReceipt,
+			netPaidKop: sql<string>`coalesce(sum(${paymentSignedFlowKopecksSql()}), 0)::text`,
 		})
 		.from(payments)
 		.where(
 			and(
 				eq(payments.organizationId, organizationId),
-				or(eq(payments.documentId, invoiceId), eq(payments.invoiceId, invoiceId)),
+				sql`coalesce(${payments.invoiceId}, ${payments.documentId}) = ${invoiceId}`,
 				inArray(payments.status, ["paid", "refunded"]),
+				isNotSandboxPaymentSql(),
+				isNotVoidedOrCancelledInvoicePaymentSql(organizationId),
 			),
 		);
 
-	let netPaidKopBi = 0n;
-	for (const row of ledgerRows) {
-		const rawKop = typeof row.amountKopecks === "bigint" ? row.amountKopecks : BigInt(Math.round(Number(row.amountKopecks ?? 0)));
-		const absKop = rawKop < 0n ? -rawKop : rawKop;
-		if (row.status === "paid" && rawKop > 0n) {
-			netPaidKopBi += rawKop;
-			continue;
-		}
-		if (row.status === "refunded") {
-			const receipt = toPlainRecord(row.fiscalReceipt);
-			const isRefundedInPlace = receipt.refundedInPlace === true;
-			if (!isRefundedInPlace) {
-				netPaidKopBi -= absKop;
-			}
-		} else if (rawKop < 0n) {
-			netPaidKopBi -= absKop;
-		}
-	}
-
+	const netPaidKopBi = BigInt(agg?.netPaidKop ?? "0");
 	return netPaidKopBi > 0n ? Number(netPaidKopBi) : 0;
 }
 

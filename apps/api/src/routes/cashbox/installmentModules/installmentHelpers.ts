@@ -4,15 +4,19 @@
 
 import {
 	kopecksToRubles,
-	sumPaymentFlowBigInt,
 } from "@dental/shared";
+import {
+	paymentAbsKopecksSql,
+	paymentFlowSignSql,
+} from "../../../db/paymentRefundSql.js";
+import { isNotSandboxPaymentSql } from "../../../services/finance/trainingSandboxIsolation.js";
 import {
 	getClinicWallClockParts,
 	isExpiredInClinicTimeZone,
 	resolveClinicTimeZone,
 	resolveExpirationCalendarYmdInClinicTz,
 } from "@dental/shared/time/clinicTime";
-import { and, asc, eq, or, sql } from "drizzle-orm";
+import { and, asc, eq, isNull, or, sql } from "drizzle-orm";
 import type { FastifyRequest } from "fastify";
 import type { TenantDb } from "../../../db/rls.js";
 import {
@@ -272,11 +276,11 @@ export async function reconcileInstallmentContractFromPaymentsTx(
 		return;
 	}
 
-	const contractPayments = await tx
+	const [contractAgg] = await tx
 		.select({
-			amountKopecks: payments.amountKopecks,
-			status: payments.status,
-			fiscalReceipt: payments.fiscalReceipt,
+			paidKop: sql<string>`coalesce(sum(case when ${paymentFlowSignSql()} = 1 then ${paymentAbsKopecksSql()} else 0::bigint end), 0)::text`,
+			refundedKop: sql<string>`coalesce(sum(case when ${paymentFlowSignSql()} = -1 then ${paymentAbsKopecksSql()} else 0::bigint end), 0)::text`,
+			refundedRowsCount: sql<number>`count(*) filter (where ${payments.status} = 'refunded')::int`,
 		})
 		.from(payments)
 		.where(
@@ -284,22 +288,22 @@ export async function reconcileInstallmentContractFromPaymentsTx(
 				eq(payments.organizationId, orgId),
 				or(
 					eq(payments.installmentContractId, contract.id),
-					eq(payments.documentId, contract.id),
+					and(eq(payments.documentId, contract.id), isNull(payments.invoiceId)),
 				),
 				or(eq(payments.status, "paid"), eq(payments.status, "refunded")),
+				isNotSandboxPaymentSql(),
 			),
 		);
 
-	const flow = sumPaymentFlowBigInt(contractPayments, "ledger");
-	const hasAnyRefund =
-		flow.refundedKopecks > 0n ||
-		contractPayments.some((p) => (p.status ?? "").trim().toLowerCase() === "refunded");
+	const paidKop = BigInt(contractAgg?.paidKop ?? "0");
+	const refundedKop = BigInt(contractAgg?.refundedKop ?? "0");
+	const hasAnyRefund = refundedKop > 0n || Number(contractAgg?.refundedRowsCount ?? 0) > 0;
 	if (!hasAnyRefund) {
 		return;
 	}
 
 	const totalKop = BigInt(contract.totalAmountKopecks ?? 0n);
-	const rawNetPaidKop = flow.netKopecks > 0n ? flow.netKopecks : 0n;
+	const rawNetPaidKop = paidKop > refundedKop ? paidKop - refundedKop : 0n;
 	const clampedPaidKop = rawNetPaidKop > totalKop ? totalKop : rawNetPaidKop;
 	const nextRemainingKop = totalKop > clampedPaidKop ? totalKop - clampedPaidKop : 0n;
 

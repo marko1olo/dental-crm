@@ -2,7 +2,7 @@
  * payrollDatasetBatchQuery.ts — Batched dataset fetch for all active doctors in one write TX.
  * Eliminates the O(15N) query loop in `closeSettlementHandler` (`doctorId === "all"`), while
  * preserving exact parity with `fetchDoctorPayrollDataset`:
- * - LEFT JOIN `patient_invoices` on `payments.documentId = id OR payments.invoiceId = id`
+ * - LEFT JOIN `patient_invoices` on `COALESCE(payments.invoiceId, payments.documentId) = id`
  * - `hasPairedRefundCounterEntrySql()` / `hasIssuedRefundDocumentSql()` refund guards
  * - `parseClosedPeriodRange(..., clinicTimeZone)` + `priorDebtCarryOverKop`
  * - `buildPayrollServicesAndAllocateLabOrders` (`salaryPriceKop × qty`, lab allocation)
@@ -34,6 +34,7 @@ import {
 	hasIssuedRefundDocumentSql,
 	hasPairedRefundCounterEntrySql,
 	isIncomePaymentRowSql,
+	isNotVoidedOrCancelledInvoicePaymentSql,
 	isPaymentExplicitRefundRowSql,
 	isPaymentInPlaceRefundedSql,
 	isPaymentRefundFlowSql,
@@ -165,10 +166,7 @@ export async function fetchDoctorPayrollDatasetBatch(params: {
 		.leftJoin(
 			patientInvoices,
 			and(
-				or(
-					eq(payments.documentId, patientInvoices.id),
-					eq(payments.invoiceId, patientInvoices.id),
-				),
+				sql`${patientInvoices.id} = coalesce(${payments.invoiceId}, ${payments.documentId})`,
 				eq(patientInvoices.organizationId, orgId),
 			),
 		)
@@ -196,6 +194,7 @@ export async function fetchDoctorPayrollDatasetBatch(params: {
 				),
 				isIncomePaymentRowSql(),
 				isNotSandboxPaymentSql(),
+				isNotVoidedOrCancelledInvoicePaymentSql(orgId),
 				gte(payments.paidAt, fromDate),
 				lte(payments.paidAt, toDate),
 			),
@@ -222,10 +221,7 @@ export async function fetchDoctorPayrollDatasetBatch(params: {
 		.leftJoin(
 			patientInvoices,
 			and(
-				or(
-					eq(payments.documentId, patientInvoices.id),
-					eq(payments.invoiceId, patientInvoices.id),
-				),
+				sql`${patientInvoices.id} = coalesce(${payments.invoiceId}, ${payments.documentId})`,
 				eq(patientInvoices.organizationId, orgId),
 			),
 		)
@@ -254,6 +250,7 @@ export async function fetchDoctorPayrollDatasetBatch(params: {
 				inArray(payments.status, ["paid", "refunded"]),
 				isPaymentRefundFlowSql(),
 				isNotSandboxPaymentSql(),
+				isNotVoidedOrCancelledInvoicePaymentSql(orgId),
 				sql`not (${isPaymentInPlaceRefundedSql()})`,
 				sql`(${isPaymentExplicitRefundRowSql()} or (not (${hasPairedRefundCounterEntrySql()}) and not (${hasIssuedRefundDocumentSql()})))`,
 				gte(sql`coalesce(${payments.updatedAt}, ${payments.paidAt})`, fromDate),
@@ -322,12 +319,13 @@ export async function fetchDoctorPayrollDatasetBatch(params: {
 			paymentDoctorIds: sql<string[]>`coalesce((
 				SELECT array_agg(DISTINCT ${treatmentPlans.doctorId})
 				FROM ${payments}
-				LEFT JOIN ${patientInvoices} ON (${payments.documentId} = ${patientInvoices.id} OR ${payments.invoiceId} = ${patientInvoices.id}) AND ${patientInvoices.organizationId} = ${orgId}
+				LEFT JOIN ${patientInvoices} ON ${patientInvoices.id} = coalesce(${payments.invoiceId}, ${payments.documentId}) AND ${patientInvoices.organizationId} = ${orgId}
 				LEFT JOIN ${treatmentPlans} ON ${patientInvoices.treatmentPlanId} = ${treatmentPlans.id} AND ${treatmentPlans.organizationId} = ${orgId}
 				WHERE (${payments.visitId} = ${visits.id} OR ${patientInvoices.visitId} = ${visits.id})
 					AND ${payments.organizationId} = ${orgId}
 					AND ${isIncomePaymentRowSql()}
 					AND ${isNotSandboxPaymentSql()}
+					AND ${isNotVoidedOrCancelledInvoicePaymentSql(orgId)}
 					AND ${payments.paidAt} >= ${fromDate}
 					AND ${payments.paidAt} <= ${toDate}
 					AND ${treatmentPlans.doctorId} IN (${doctorIdsSqlList})
@@ -345,7 +343,7 @@ export async function fetchDoctorPayrollDatasetBatch(params: {
 				or(
 					sql`EXISTS (SELECT 1 FROM ${patientAbonementUsages} WHERE ${patientAbonementUsages.visitId} = ${visits.id} AND ${patientAbonementUsages.organizationId} = ${orgId} AND ${patientAbonementUsages.isReversed} = false AND ${patientAbonementUsages.doctorUserId} IN (${doctorIdsSqlList}))`,
 					sql`EXISTS (SELECT 1 FROM ${treatmentItems} JOIN ${treatmentPlans} ON ${treatmentItems.treatmentPlanId} = ${treatmentPlans.id} AND ${treatmentPlans.organizationId} = ${orgId} WHERE ${treatmentItems.visitId} = ${visits.id} AND ${treatmentItems.organizationId} = ${orgId} AND ${treatmentPlans.doctorId} IN (${doctorIdsSqlList}) AND ${isNotSandboxTreatmentItemSql()})`,
-					sql`EXISTS (SELECT 1 FROM ${payments} LEFT JOIN ${patientInvoices} ON (${payments.documentId} = ${patientInvoices.id} OR ${payments.invoiceId} = ${patientInvoices.id}) AND ${patientInvoices.organizationId} = ${orgId} LEFT JOIN ${treatmentPlans} ON ${patientInvoices.treatmentPlanId} = ${treatmentPlans.id} AND ${treatmentPlans.organizationId} = ${orgId} WHERE (${payments.visitId} = ${visits.id} OR ${patientInvoices.visitId} = ${visits.id}) AND ${payments.organizationId} = ${orgId} AND ${isIncomePaymentRowSql()} AND ${isNotSandboxPaymentSql()} AND ${payments.paidAt} >= ${fromDate} AND ${payments.paidAt} <= ${toDate} AND ${treatmentPlans.doctorId} IN (${doctorIdsSqlList}))`,
+					sql`EXISTS (SELECT 1 FROM ${payments} LEFT JOIN ${patientInvoices} ON ${patientInvoices.id} = coalesce(${payments.invoiceId}, ${payments.documentId}) AND ${patientInvoices.organizationId} = ${orgId} LEFT JOIN ${treatmentPlans} ON ${patientInvoices.treatmentPlanId} = ${treatmentPlans.id} AND ${treatmentPlans.organizationId} = ${orgId} WHERE (${payments.visitId} = ${visits.id} OR ${patientInvoices.visitId} = ${visits.id}) AND ${payments.organizationId} = ${orgId} AND ${isIncomePaymentRowSql()} AND ${isNotSandboxPaymentSql()} AND ${isNotVoidedOrCancelledInvoicePaymentSql(orgId)} AND ${payments.paidAt} >= ${fromDate} AND ${payments.paidAt} <= ${toDate} AND ${treatmentPlans.doctorId} IN (${doctorIdsSqlList}))`,
 				),
 			),
 		);
@@ -433,10 +431,7 @@ export async function fetchDoctorPayrollDatasetBatch(params: {
 			.leftJoin(
 				patientInvoices,
 				and(
-					or(
-						eq(payments.documentId, patientInvoices.id),
-						eq(payments.invoiceId, patientInvoices.id),
-					),
+					sql`${patientInvoices.id} = coalesce(${payments.invoiceId}, ${payments.documentId})`,
 					eq(patientInvoices.organizationId, orgId),
 				),
 			)
@@ -446,6 +441,7 @@ export async function fetchDoctorPayrollDatasetBatch(params: {
 					inArray(sql`coalesce(${payments.visitId}, ${patientInvoices.visitId})`, allVisitIds),
 					inArray(payments.status, ["paid", "refunded"]),
 					isNotSandboxPaymentSql(),
+					isNotVoidedOrCancelledInvoicePaymentSql(orgId),
 				),
 			)
 		: [];

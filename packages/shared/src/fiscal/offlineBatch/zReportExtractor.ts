@@ -9,7 +9,11 @@
 import type { Ffd12OperationType } from "../ffd12Types.js";
 import { kopecksToRub } from "../kopecksArithmetic.js";
 import { computePayloadHash } from "../../sync/hashing.js";
-import { getClinicWallClockParts, resolveClinicTimeZone } from "../../time/clinicTime.js";
+import {
+	formatInClinicTz,
+	getClinicWallClockParts,
+	resolveClinicTimeZone,
+} from "../../time/clinicTime.js";
 import type {
 	FiscalShiftZReportData,
 	ProcessedFiscalReceiptRecord,
@@ -55,7 +59,14 @@ export function buildFnsQrString(params: {
 	const s = params.totalRubFormatted;
 	const i = String(params.fiscalDocNumber);
 	const fp = params.fiscalSign;
-	const n = params.operationType === "income_return" ? "2" : "1";
+	const n =
+		params.operationType === "income_return"
+			? "2"
+			: params.operationType === "expense"
+				? "3"
+				: params.operationType === "expense_return"
+					? "4"
+					: "1";
 
 	return `t=${t}&s=${s}&fn=${fn}&i=${i}&fp=${fp}&n=${n}`;
 }
@@ -91,6 +102,10 @@ export function generateZReportTape(
 	const kktReg = options.kktRegNumber?.trim() || "";
 	const fnSerial = options.fnSerial?.trim() || "";
 
+	const tz = resolveClinicTimeZone(options.clinicTimezone);
+	const openedFormatted = formatInClinicTz(zReport.openedAtIso, tz, "DD.MM.YYYY HH:mm");
+	const closedFormatted = formatInClinicTz(zReport.closedAtIso, tz, "DD.MM.YYYY HH:mm");
+
 	const lines: string[] = [
 		divider,
 		...(clinicName ? [padCenter(clinicName)] : []),
@@ -98,8 +113,8 @@ export function generateZReportTape(
 		divider,
 		padCenter("ОТЧЕТ О ЗАКРЫТИИ СМЕНЫ (Z-ОТЧЕТ)"),
 		padJustify("СМЕНА:", `№ ${zReport.shiftNumber}`),
-		padJustify("ОТКРЫТА:", new Date(zReport.openedAtIso).toLocaleString("ru-RU")),
-		padJustify("ЗАКРЫТА:", new Date(zReport.closedAtIso).toLocaleString("ru-RU")),
+		padJustify("ОТКРЫТА:", openedFormatted),
+		padJustify("ЗАКРЫТА:", closedFormatted),
 		padJustify("ДЛИТЕЛЬНОСТЬ:", `${zReport.durationHours.toFixed(1)} ч.`),
 		subDivider,
 		padCenter("1. ПРИХОД (ТЕГ 1054 = 1)"),

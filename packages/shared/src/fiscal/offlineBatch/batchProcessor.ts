@@ -253,6 +253,7 @@ export function processOfflineFiscalBatch(
 				fiscalDocNumber,
 				fiscalSign,
 				operationType: item.operationType,
+				timeZone: options.clinicTimezone,
 			});
 
 			const receiptRecord: ProcessedFiscalReceiptRecord = {

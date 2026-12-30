@@ -1,5 +1,5 @@
 import { kopecksToNumericString, kopecksToRub, parseKopecks } from "@dental/shared";
-import { and, desc, eq, inArray, or } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, or } from "drizzle-orm";
 import { db } from "../../db/client.js";
 import { withTenantReadCtx } from "../../db/rls.js";
 import { familyGroups, patients, payments } from "../../db/schema.js";
@@ -105,8 +105,11 @@ export async function getFamilyHistoryRecords(
 				and(
 					eq(payments.organizationId, organizationId),
 					or(
-						// Реляционная привязка пополнений и возвратов к семейной группе через documentId
-						eq(payments.documentId, familyGroupId),
+						// Реляционная привязка пополнений и возвратов к семейной группе через documentId (без invoiceId-привязки к счёту)
+						and(
+							eq(payments.documentId, familyGroupId),
+							isNull(payments.invoiceId),
+						),
 						// Операции списания со счета семьи членами семейной группы
 						and(
 							inArray(payments.patientId, memberIds),

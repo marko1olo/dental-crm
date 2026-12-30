@@ -86,6 +86,7 @@ export interface ProcessOfflineFiscalBatchOptions {
 	readonly fnSerial?: string | undefined;
 	readonly ofdName?: string | undefined;
 	readonly maxShiftDurationMs?: number | undefined; // Default: 24 hours (86_400_000 ms)
+	readonly clinicTimezone?: string | undefined;
 }
 
 export interface ProcessedFiscalReceiptRecord {
