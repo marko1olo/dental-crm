@@ -5,9 +5,10 @@
 
 import { and, asc, eq, sql } from "drizzle-orm";
 import type { z } from "zod";
-import { kopecksToNumericString, resolveCostKopecks, toExactKopecks } from "@dental/shared";
+import { resolveCostKopecks } from "@dental/shared";
 import { inventoryItems } from "../../../db/schema.js";
 import { fefoStockService, type FefoDeductionResult } from "../../../services/inventory/fefoStockService.js";
+import { requireSafeKopecksNumber } from "../procedureRuleRoutes.js";
 import type { inventoryDeductItemSchema } from "../types.js";
 import type { DatabaseTransaction } from "./writeOffValidation.js";
 
@@ -64,7 +65,10 @@ export async function executeFefoBatchDeduction(
 			if (found) {
 				itemId = found.id;
 			} else {
-				const resolvedUnitCostKopecks = Number(resolveCostKopecks(item.unitCostKopecks, item.unitCostRub));
+				const resolvedUnitCostKopecks = requireSafeKopecksNumber(
+					resolveCostKopecks(item.unitCostKopecks, item.unitCostRub),
+					"unitCostKopecks",
+				);
 				const [created] = await tx
 					.insert(inventoryItems)
 					.values({

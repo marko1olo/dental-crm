@@ -146,17 +146,6 @@ export async function patientAccountBalancesRub(
 		.from(schema.patientInvoices)
 		.where(invoiceScope);
 
-	const chargeRows: TreatmentChargeRow[] = rawChargeRows.map((row) => ({
-		organizationId: row.organizationId,
-		patientId: row.patientId,
-		visitId: row.visitId ?? null,
-		invoiceId: row.invoiceId ?? null,
-		status: row.status,
-		quantity: row.quantity,
-		unitPriceRub: kopecksToRubles(toSafeKopecksNumber(row.unitPriceKopecks)),
-		discountRub: kopecksToRubles(toSafeKopecksNumber(row.discountKopecks)),
-	}));
-
 	const paymentRows: PaymentRow[] = rawPaymentRows.map((row) => ({
 		organizationId: row.organizationId,
 		patientId: row.patientId,
@@ -177,12 +166,15 @@ export async function patientAccountBalancesRub(
 
 	/* Группировка по пациенту — один проход на таблицу. Фильтрация массива в
 	   цикле по пациентам дала бы O(пациенты × строки): на клинике с тысячами
-	   карт и десятками тысяч позиций это заметно на каждом открытии картотеки. */
-	const chargesByPatient = new Map<string, TreatmentChargeRow[]>();
-	for (const row of chargeRows) {
-		const bucket = chargesByPatient.get(row.patientId);
+	   карт и десятками тысяч позиций это заметно на каждом открытии картотеки.
+	   Сырые treatment_items преобразуются внутри по-пациентного try/catch ниже,
+	   чтобы одна битая строка (overflow unitPriceKopecks/discountKopecks)
+	   изолировалась в null только для этого пациента, не роняя всю картотеку. */
+	const rawChargesByPatient = new Map<string, (typeof rawChargeRows)[number][]>();
+	for (const row of rawChargeRows) {
+		const bucket = rawChargesByPatient.get(row.patientId);
 		if (bucket) bucket.push(row);
-		else chargesByPatient.set(row.patientId, [row]);
+		else rawChargesByPatient.set(row.patientId, [row]);
 	}
 	const paymentsByPatient = new Map<string, PaymentRow[]>();
 	for (const row of paymentRows) {
@@ -198,10 +190,20 @@ export async function patientAccountBalancesRub(
 	}
 
 	for (const patientId of patientIds) {
-		const charges = chargesByPatient.get(patientId) ?? [];
+		const rawPatientCharges = rawChargesByPatient.get(patientId) ?? [];
 		const patientPayments = paymentsByPatient.get(patientId) ?? [];
 		const patientInvoices = invoicesByPatient.get(patientId) ?? [];
 		try {
+			const charges: TreatmentChargeRow[] = rawPatientCharges.map((row) => ({
+				organizationId: row.organizationId,
+				patientId: row.patientId,
+				visitId: row.visitId ?? null,
+				invoiceId: row.invoiceId ?? null,
+				status: row.status,
+				quantity: row.quantity,
+				unitPriceRub: kopecksToRubles(toSafeKopecksNumber(row.unitPriceKopecks)),
+				discountRub: kopecksToRubles(toSafeKopecksNumber(row.discountKopecks)),
+			}));
 			const ledger = buildPatientLedgers(charges, patientPayments, {
 				organizationId,
 				standaloneInvoices: patientInvoices,
@@ -216,7 +218,8 @@ export async function patientAccountBalancesRub(
 		} catch (error) {
 			if (
 				error instanceof MoneyPrecisionError ||
-				error instanceof QuantityContractError
+				error instanceof QuantityContractError ||
+				error instanceof RangeError
 			) {
 				logger.error(
 					{

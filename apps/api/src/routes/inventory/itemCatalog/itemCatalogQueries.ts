@@ -2,6 +2,7 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { kopecksToRubles, resolveCostKopecks } from "@dental/shared";
 import { defineTenantQuery } from "../../../core/routeFactories.js";
+import { requireSafeKopecksNumber } from "../procedureRuleRoutes.js";
 import {
 	inventoryQuery,
 	serializeInventoryItem,
@@ -38,13 +39,14 @@ export const calculateAlertsFromItems = (
 		const item = serializeInventoryItem(rawItem);
 		const stock = Number(item.stockQuantity ?? 0);
 		const threshold = Number(item.criticalThreshold ?? 0);
-		const costKopecks = Number(
+		const costKopecks = requireSafeKopecksNumber(
 			resolveCostKopecks(
 				item.unitCostKopecks,
 				undefined,
 				item.pricePerUnitKopecks,
 				item.pricePerUnit,
 			),
+			"costKopecks",
 		);
 
 		if (Number.isFinite(stock) && stock > 0 && costKopecks > 0) {
@@ -67,11 +69,16 @@ export const calculateAlertsFromItems = (
 		}
 	}
 
+	const safeTotalValuationKopecks = requireSafeKopecksNumber(
+		totalValuationKopecks,
+		"totalValuationKopecks",
+	);
+
 	return {
 		summary: {
 			totalItems: items.length,
-			totalValuationRub: kopecksToRubles(totalValuationKopecks),
-			totalValuationKopecks: Number(totalValuationKopecks),
+			totalValuationRub: kopecksToRubles(safeTotalValuationKopecks),
+			totalValuationKopecks: safeTotalValuationKopecks,
 			lowStockCount: lowStockItems.length,
 			outOfStockCount: outOfStockItems.length,
 			expiredCount: expiredItems.length,

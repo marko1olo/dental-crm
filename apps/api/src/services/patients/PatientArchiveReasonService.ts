@@ -645,10 +645,10 @@ export class PatientArchiveReasonService {
 				isBlacklisted: Boolean(input.isBlacklisted),
 				isBookingBlocked,
 				warningBadge: input.isBlacklisted
-					? "⛔ ЧЕРНЫЙ СПИСОК (Запрет записи)"
+					? "Чёрный список (запрет записи)"
 					: isBookingBlocked
-						? "⛔ АРХИВ (Запись заблокирована)"
-						: "📁 АРХИВ",
+						? "Архив (запись заблокирована)"
+						: "Архив",
 				blacklistReason: input.blacklistReason || input.notes || null,
 				archivedBy: input.actorUserId || null,
 			});

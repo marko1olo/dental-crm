@@ -43,37 +43,34 @@ const optionalServiceQuerySchema = z
 	})
 	.strict();
 
-function parseSafeRuleCostKopecks(
-	raw: number | bigint | null,
+export function requireSafeKopecksNumber(
+	raw: number | bigint | null | undefined,
 	field: string,
-): number | null {
-	if (raw === null) return null;
+): number {
+	if (raw === null || raw === undefined) return 0;
 	if (typeof raw === "number" && !Number.isSafeInteger(raw)) {
 		throw new RangeError(
 			`${field} out of safe integer range: ${String(raw)}`,
 		);
 	}
-	const safe = toSafeKopecksNumber(raw, Number.NaN);
-	if (!Number.isSafeInteger(safe)) {
-		throw new RangeError(
-			`${field} out of safe integer range: ${String(raw)}`,
-		);
-	}
-	return safe;
+	return toSafeKopecksNumber(raw, Number.NaN);
 }
 
 export function resolveRuleUnitCost(row: {
 	unitCostKopecks: number | bigint | null;
 	pricePerUnitKopecks: number | bigint | null;
 }): { unitCostKopecks: number; unitCostRub: string } {
-	const unitCostKop = parseSafeRuleCostKopecks(
-		row.unitCostKopecks,
-		"unitCostKopecks",
-	);
-	const pricePerUnitKop = parseSafeRuleCostKopecks(
-		row.pricePerUnitKopecks,
-		"pricePerUnitKopecks",
-	);
+	const unitCostKop =
+		row.unitCostKopecks === null
+			? null
+			: requireSafeKopecksNumber(row.unitCostKopecks, "unitCostKopecks");
+	const pricePerUnitKop =
+		row.pricePerUnitKopecks === null
+			? null
+			: requireSafeKopecksNumber(
+					row.pricePerUnitKopecks,
+					"pricePerUnitKopecks",
+				);
 	const resolvedKop =
 		unitCostKop !== null && unitCostKop !== 0
 			? unitCostKop

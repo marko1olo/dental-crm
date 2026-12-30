@@ -1,8 +1,9 @@
 import { and, eq, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { kopecksToRubles, parseStrictFiniteNumber, rublesToKopecks } from "@dental/shared";
+import { kopecksToRubles, parseStrictFiniteNumber } from "@dental/shared";
 import { defineTenantQuery } from "../../../core/routeFactories.js";
+import { requireSafeKopecksNumber } from "../procedureRuleRoutes.js";
 import {
 	inventoryItems,
 	inventorySupplierInvoices,
@@ -21,6 +22,17 @@ import {
 const INVENTORY_READ_AUTH = {
 	allowClinicTokenWithoutStaff: true,
 } as const;
+
+function requirePositiveInvoiceQty(
+	raw: string | number | null | undefined,
+	field: string,
+): number {
+	const parsed = parseStrictFiniteNumber(raw);
+	if (parsed === null || parsed === 0) {
+		throw new RangeError(`${field} must be a non-zero finite number: ${String(raw)}`);
+	}
+	return Math.abs(parsed);
+}
 
 const optionalOrgParamsSchema = z
 	.object({
@@ -142,8 +154,14 @@ export const registerSupplierInvoiceQueries = (server: FastifyInstance): void =>
 								receiverFullName: r.createdByName?.trim() || "",
 								status: "posted",
 								items: [],
-								totalAmountKopecks: Number(r.totalAmountKopecks || 0),
-								vatAmountKopecks: Number(r.vatAmountKopecks || 0),
+								totalAmountKopecks: requireSafeKopecksNumber(
+									r.totalAmountKopecks,
+									"totalAmountKopecks",
+								),
+								vatAmountKopecks: requireSafeKopecksNumber(
+									r.vatAmountKopecks,
+									"vatAmountKopecks",
+								),
 								postedAt: r.createdAt ? new Date(r.createdAt).toISOString() : new Date().toISOString(),
 							});
 						}
@@ -151,10 +169,24 @@ export const registerSupplierInvoiceQueries = (server: FastifyInstance): void =>
 						if (r.itemId) {
 							const doc = map.get(r.invoiceId);
 							if (doc) {
-								const qty = Math.abs(Number(r.quantity) || 1);
-								const rawUnitKop = parseStrictFiniteNumber(r.unitPriceKopecks);
-								const unitPriceKopecks = rawUnitKop !== null ? Math.trunc(rawUnitKop) : 0;
-								const lineTotal = Number(r.lineTotalKopecks) || Math.round(qty * unitPriceKopecks);
+								const qty = requirePositiveInvoiceQty(
+									r.quantity,
+									"inventorySupplierInvoiceItems.quantity",
+								);
+								const unitPriceKopecks = requireSafeKopecksNumber(
+									r.unitPriceKopecks,
+									"inventorySupplierInvoiceItems.unitPriceKopecks",
+								);
+								const lineTotal =
+									r.lineTotalKopecks === null || r.lineTotalKopecks === undefined
+										? requireSafeKopecksNumber(
+												Math.round(qty * unitPriceKopecks),
+												"inventorySupplierInvoiceItems.lineTotalKopecks",
+											)
+										: requireSafeKopecksNumber(
+												r.lineTotalKopecks,
+												"inventorySupplierInvoiceItems.lineTotalKopecks",
+											);
 
 								doc.items.push({
 									id: r.itemId,
@@ -325,12 +357,18 @@ export const registerSupplierInvoiceQueries = (server: FastifyInstance): void =>
 
 					const group = waybillsMap.get(groupKey);
 					if (group) {
-						const qty = Math.abs(Number(r.quantity) || 1);
-						const unitPriceKopecks =
-							r.unitCostKopecks !== null && r.unitCostKopecks !== undefined
-								? Number(r.unitCostKopecks)
-								: 0;
-						const subtotalKopecks = Math.round(qty * unitPriceKopecks);
+						const qty = requirePositiveInvoiceQty(
+							r.quantity,
+							"inventoryTransactions.quantityChanged",
+						);
+						const unitPriceKopecks = requireSafeKopecksNumber(
+							r.unitCostKopecks,
+							"inventoryTransactions.unitCostKopecks",
+						);
+						const subtotalKopecks = requireSafeKopecksNumber(
+							Math.round(qty * unitPriceKopecks),
+							"inventoryTransactions.subtotalKopecks",
+						);
 
 						group.items.push({
 							id: r.transactionId,

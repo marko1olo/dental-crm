@@ -15,6 +15,7 @@ import {
 	defineTenantMutation,
 	defineTenantQuery,
 } from "../../../core/routeFactories.js";
+import { requireSafeKopecksNumber } from "../procedureRuleRoutes.js";
 import {
 	inventoryItems,
 	procedureTechCardItems,
@@ -38,15 +39,24 @@ function resolveInventoryItemUnitCost(row: {
 	unitCostKopecks: number | bigint | null;
 	pricePerUnitKopecks: number | bigint | null;
 }): { unitCostKopecks: number; pricePerUnitKopecks: number; unitCostRub: string } {
+	const unitCostKop =
+		row.unitCostKopecks === null
+			? null
+			: requireSafeKopecksNumber(row.unitCostKopecks, "unitCostKopecks");
+	const pricePerUnitRawKop =
+		row.pricePerUnitKopecks === null
+			? null
+			: requireSafeKopecksNumber(
+					row.pricePerUnitKopecks,
+					"pricePerUnitKopecks",
+				);
 	const primaryKop =
-		row.unitCostKopecks !== null && Number(row.unitCostKopecks) !== 0
-			? Number(row.unitCostKopecks)
-			: row.pricePerUnitKopecks !== null
-				? Number(row.pricePerUnitKopecks)
-				: 0;
+		unitCostKop !== null && unitCostKop !== 0
+			? unitCostKop
+			: (pricePerUnitRawKop ?? 0);
 	const pricePerUnitKop =
-		row.pricePerUnitKopecks !== null && Number(row.pricePerUnitKopecks) !== 0
-			? Number(row.pricePerUnitKopecks)
+		pricePerUnitRawKop !== null && pricePerUnitRawKop !== 0
+			? pricePerUnitRawKop
 			: primaryKop;
 	return {
 		unitCostKopecks: primaryKop,

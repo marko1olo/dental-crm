@@ -623,7 +623,7 @@ describe("Batch239 — DB toSafeKopecksNumber Wave 1 (6 files, PG18 + FORCE RLS)
 		);
 	});
 
-	it("4. patientBalanceAndDebtsQuery: PG18 + FORCE RLS valid balance and RangeError on unsafe kopecks", async () => {
+	it("4. patientBalanceAndDebtsQuery: PG18 + FORCE RLS valid balance and isolates unsafe kopecks per patient", async () => {
 		await withFixtureTenant(ORG_A, async (tx) => {
 			const balances = await patientAccountBalancesRub(
 				ORG_A,
@@ -653,19 +653,25 @@ describe("Batch239 — DB toSafeKopecksNumber Wave 1 (6 files, PG18 + FORCE RLS)
 				.update(schema.treatmentItems)
 				.set({ unitPriceKopecks: OVERFLOW_POS })
 				.where(eq(schema.treatmentItems.id, TI_VALID));
-			await assert.rejects(
-				() => patientAccountBalancesRub(ORG_A, [PAT_A], tx),
-				RangeError,
+			const unitPriceOvfBalances = await patientAccountBalancesRub(
+				ORG_A,
+				[PAT_A, PAT_EMPTY],
+				tx,
 			);
+			assert.equal(unitPriceOvfBalances.get(PAT_A), null);
+			assert.equal(unitPriceOvfBalances.get(PAT_EMPTY), 0);
 
 			await tx
 				.update(schema.treatmentItems)
 				.set({ unitPriceKopecks: 150050n, discountKopecks: OVERFLOW_NEG })
 				.where(eq(schema.treatmentItems.id, TI_VALID));
-			await assert.rejects(
-				() => patientAccountBalancesRub(ORG_A, [PAT_A], tx),
-				RangeError,
+			const discountOvfBalances = await patientAccountBalancesRub(
+				ORG_A,
+				[PAT_A, PAT_EMPTY],
+				tx,
 			);
+			assert.equal(discountOvfBalances.get(PAT_A), null);
+			assert.equal(discountOvfBalances.get(PAT_EMPTY), 0);
 
 			await tx
 				.update(schema.treatmentItems)

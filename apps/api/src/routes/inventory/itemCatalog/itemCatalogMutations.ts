@@ -9,6 +9,7 @@ import {
 	inventoryUpdateBodySchema,
 	normalizedExpirationDate,
 } from "../types.js";
+import { requireSafeKopecksNumber } from "../procedureRuleRoutes.js";
 
 const UUID_PATTERN =
 	/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -122,13 +123,14 @@ export const handleCreateInventoryItem = async (
 				"Позиция склада не создана: сервер не сохранил запись. Проверьте название и повторите; если снова не выйдет — сообщите администратору клиники.",
 		});
 
-	const computedKopecks = Number(
+	const computedKopecks = requireSafeKopecksNumber(
 		resolveCostKopecks(
 			created.unitCostKopecks,
 			undefined,
 			created.pricePerUnitKopecks,
 			created.pricePerUnit,
 		),
+		"purchasePriceKopecks",
 	);
 	return {
 		...created,
@@ -279,13 +281,14 @@ export const handleUpdateInventoryItem = async (
 				"Позиция склада не сохранена: сервер не записал изменения. Проверьте данные и повторите; если снова не выйдет — сообщите администратору клиники.",
 		});
 
-	const computedKopecks = Number(
+	const computedKopecks = requireSafeKopecksNumber(
 		resolveCostKopecks(
 			updated.unitCostKopecks,
 			undefined,
 			updated.pricePerUnitKopecks,
 			updated.pricePerUnit,
 		),
+		"purchasePriceKopecks",
 	);
 	return {
 		...updated,
@@ -428,13 +431,14 @@ export const handlePatchInventoryItem = async (
 		});
 	}
 
-	const computedKopecks = Number(
+	const computedKopecks = requireSafeKopecksNumber(
 		resolveCostKopecks(
 			updated.unitCostKopecks,
 			undefined,
 			updated.pricePerUnitKopecks,
 			updated.pricePerUnit,
 		),
+		"purchasePriceKopecks",
 	);
 	return {
 		...updated,

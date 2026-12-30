@@ -27,6 +27,7 @@ import {
 	rublesToKopecks,
 } from "@dental/shared";
 import { clinicTimeZone } from "../../../services/reports/managerReports/timezone.js";
+import { requireSafeKopecksNumber } from "../procedureRuleRoutes.js";
 import { acceptanceWaybillBodySchema } from "../types.js";
 
 const INVENTORY_WRITE_AUTH = {
@@ -100,6 +101,14 @@ export const handleAcceptanceWaybillRequest = async (
 
 			const inv = existingInvoice[0];
 			if (inv) {
+				const totalCostKopecks = requireSafeKopecksNumber(
+					inv.totalAmountKopecks,
+					"inventorySupplierInvoices.totalAmountKopecks",
+				);
+				const totalVatKopecks = requireSafeKopecksNumber(
+					inv.vatAmountKopecks,
+					"inventorySupplierInvoices.vatAmountKopecks",
+				);
 				return {
 					success: true,
 					alreadyProcessed: true,
@@ -111,9 +120,9 @@ export const handleAcceptanceWaybillRequest = async (
 					warehouseName: data.warehouseName?.trim() || "",
 					totalPositions: data.items.length,
 					totalQuantity: data.items.reduce((acc, it) => acc + it.quantity, 0),
-					totalCostKopecks: Number(inv.totalAmountKopecks),
-					totalVatKopecks: Number(inv.vatAmountKopecks),
-					totalCostRubles: kopecksToRubles(Number(inv.totalAmountKopecks)),
+					totalCostKopecks,
+					totalVatKopecks,
+					totalCostRubles: kopecksToRubles(totalCostKopecks),
 					overdraftResolvedCount: 0,
 					items: [],
 					message: `Накладная №${inv.invoiceNumber} от ${inv.supplierName} уже была проведена ранее (идемпотентный ответ)`,

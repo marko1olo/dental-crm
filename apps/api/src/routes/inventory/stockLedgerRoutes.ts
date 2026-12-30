@@ -17,6 +17,7 @@ import {
 } from "../../services/inventory/fefoStockService.js";
 import { InsufficientStockError } from "../../services/treatmentConsumablesService.js";
 import { clinicTimeZone } from "../../services/reports/managerReports/timezone.js";
+import { requireSafeKopecksNumber } from "./procedureRuleRoutes.js";
 import { inventoryStockBodySchema } from "./types.js";
 
 const INVENTORY_WRITE_AUTH = {
@@ -113,7 +114,7 @@ async function handleStockAdjustment(
 				parsedStock.data.purchasePricePerUnit != null
 					? parsedStock.data.purchasePricePerUnit
 					: itemCostKop > 0n
-						? kopecksToRubles(Number(itemCostKop))
+						? kopecksToRubles(requireSafeKopecksNumber(itemCostKop, "itemCostKopecks"))
 						: undefined;
 
 			const createdBatch = await fefoStockService.receiveBatch(tx, {
@@ -370,7 +371,7 @@ async function handleBatchStockAdjustment(
 				adj.purchasePricePerUnit != null
 					? adj.purchasePricePerUnit
 					: itemCostKop > 0n
-						? kopecksToRubles(Number(itemCostKop))
+						? kopecksToRubles(requireSafeKopecksNumber(itemCostKop, "itemCostKopecks"))
 						: undefined;
 			const tz = resolveValidIanaTimeZone(await clinicTimeZone(organizationId, tx));
 			await fefoStockService.receiveBatch(tx, {
@@ -407,9 +408,14 @@ async function handleBatchStockAdjustment(
 		if (refreshed) {
 			updatedItems.push({
 				...refreshed,
-				unitCostKopecks: refreshed.unitCostKopecks != null ? Number(refreshed.unitCostKopecks) : 0,
-				pricePerUnitKopecks:
-					refreshed.pricePerUnitKopecks != null ? Number(refreshed.pricePerUnitKopecks) : 0,
+				unitCostKopecks: requireSafeKopecksNumber(
+					refreshed.unitCostKopecks,
+					"unitCostKopecks",
+				),
+				pricePerUnitKopecks: requireSafeKopecksNumber(
+					refreshed.pricePerUnitKopecks,
+					"pricePerUnitKopecks",
+				),
 			});
 		}
 	}
