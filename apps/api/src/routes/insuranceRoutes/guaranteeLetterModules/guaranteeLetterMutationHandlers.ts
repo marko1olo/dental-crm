@@ -11,6 +11,7 @@ import { defineTenantMutation } from "../../../core/routeFactories.js";
 import type { TenantDb } from "../../../db/client.js";
 import { withTenantWriteCtx } from "../../../db/rls.js";
 import { dmsGuaranteeLetters, insuranceContracts, patients } from "../../../db/schema.js";
+import { FINANCE_CASHBOX_WRITE_PERMISSION } from "../../../security/financeWriteGuard.js";
 import { requireVerifiedPrincipal } from "../../../security/unifiedAuthPerimeter.js";
 import { clinicTimeZone } from "../../../services/reports/managerReports/timezone.js";
 import {
@@ -405,13 +406,14 @@ export async function handleCreateGuaranteeLetter(
 	const principal = await requireVerifiedPrincipal(
 		request,
 		reply,
-		"finance.write",
+		FINANCE_CASHBOX_WRITE_PERMISSION,
 		LETTER_STAFF_AUTH_OPTIONS,
 	);
-	if (!principal) return;
-	return withTenantWriteCtx(principal.organizationId, (tx) =>
+	if (!principal) return reply;
+	await withTenantWriteCtx(principal.organizationId, (tx) =>
 		executeCreateGuaranteeLetter(tx, principal.organizationId, request.body, reply),
 	);
+	return reply;
 }
 
 export async function handleUpdateGuaranteeLetter(
@@ -421,11 +423,11 @@ export async function handleUpdateGuaranteeLetter(
 	const principal = await requireVerifiedPrincipal(
 		request,
 		reply,
-		"finance.write",
+		FINANCE_CASHBOX_WRITE_PERMISSION,
 		LETTER_STAFF_AUTH_OPTIONS,
 	);
-	if (!principal) return;
-	return withTenantWriteCtx(principal.organizationId, (tx) =>
+	if (!principal) return reply;
+	await withTenantWriteCtx(principal.organizationId, (tx) =>
 		executeUpdateGuaranteeLetter(
 			tx,
 			principal.organizationId,
@@ -434,6 +436,7 @@ export async function handleUpdateGuaranteeLetter(
 			reply,
 		),
 	);
+	return reply;
 }
 
 export async function handleDeleteGuaranteeLetter(
@@ -443,11 +446,11 @@ export async function handleDeleteGuaranteeLetter(
 	const principal = await requireVerifiedPrincipal(
 		request,
 		reply,
-		"finance.write",
+		FINANCE_CASHBOX_WRITE_PERMISSION,
 		LETTER_STAFF_AUTH_OPTIONS,
 	);
-	if (!principal) return;
-	return withTenantWriteCtx(principal.organizationId, (tx) =>
+	if (!principal) return reply;
+	await withTenantWriteCtx(principal.organizationId, (tx) =>
 		executeDeleteGuaranteeLetter(
 			tx,
 			principal.organizationId,
@@ -455,13 +458,14 @@ export async function handleDeleteGuaranteeLetter(
 			reply,
 		),
 	);
+	return reply;
 }
 
 export function registerGuaranteeLetterMutationRoutes(app: FastifyInstance) {
 	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/insurance/guarantee-letters",
-		permission: "finance.write",
+		permission: FINANCE_CASHBOX_WRITE_PERMISSION,
 		authOptions: LETTER_STAFF_AUTH_OPTIONS,
 		idempotency: "optional_header",
 		execute: async ({ tx, organizationId, request, reply }) =>
@@ -471,7 +475,7 @@ export function registerGuaranteeLetterMutationRoutes(app: FastifyInstance) {
 	defineTenantMutation(app, {
 		method: "PUT",
 		path: "/api/insurance/guarantee-letters/:letterId",
-		permission: "finance.write",
+		permission: FINANCE_CASHBOX_WRITE_PERMISSION,
 		authOptions: LETTER_STAFF_AUTH_OPTIONS,
 		idempotency: "optional_header",
 		paramsSchema: letterIdParamsSchema,
@@ -482,7 +486,7 @@ export function registerGuaranteeLetterMutationRoutes(app: FastifyInstance) {
 	defineTenantMutation(app, {
 		method: "DELETE",
 		path: "/api/insurance/guarantee-letters/:letterId",
-		permission: "finance.write",
+		permission: FINANCE_CASHBOX_WRITE_PERMISSION,
 		authOptions: LETTER_STAFF_AUTH_OPTIONS,
 		idempotency: "optional_header",
 		paramsSchema: letterIdParamsSchema,

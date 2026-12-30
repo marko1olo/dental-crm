@@ -10,6 +10,7 @@ import {
 } from "@dental/shared";
 import { defineTenantMutation } from "../../../core/routeFactories.js";
 import { dmsGuaranteeLetters, insuranceContracts, patients } from "../../../db/schema.js";
+import { FINANCE_CASHBOX_WRITE_PERMISSION } from "../../../security/financeWriteGuard.js";
 import { clinicTimeZone } from "../../../services/reports/managerReports/timezone.js";
 import {
 	INSURANCE_COMPANY_NAME_REQUIRED,
@@ -47,7 +48,7 @@ export async function registerPolicyMutationRoutes(app: FastifyInstance) {
 	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/insurance/contracts",
-		permission: "finance.write",
+		permission: FINANCE_CASHBOX_WRITE_PERMISSION,
 		authOptions: POLICY_STAFF_AUTH_OPTIONS,
 		idempotency: "optional_header",
 		execute: async ({ tx, organizationId: orgId, request, reply }) => {
@@ -146,7 +147,7 @@ export async function registerPolicyMutationRoutes(app: FastifyInstance) {
 	defineTenantMutation(app, {
 		method: "PUT",
 		path: "/api/insurance/contracts/:contractId",
-		permission: "finance.write",
+		permission: FINANCE_CASHBOX_WRITE_PERMISSION,
 		authOptions: POLICY_STAFF_AUTH_OPTIONS,
 		idempotency: "optional_header",
 		paramsSchema: contractIdParamsSchema,
@@ -288,7 +289,7 @@ export async function registerPolicyMutationRoutes(app: FastifyInstance) {
 	defineTenantMutation(app, {
 		method: "DELETE",
 		path: "/api/insurance/contracts/:contractId",
-		permission: "finance.write",
+		permission: FINANCE_CASHBOX_WRITE_PERMISSION,
 		authOptions: POLICY_STAFF_AUTH_OPTIONS,
 		idempotency: "optional_header",
 		paramsSchema: contractIdParamsSchema,
@@ -347,7 +348,7 @@ export async function registerPolicyMutationRoutes(app: FastifyInstance) {
 	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/insurance/quick-attach",
-		permission: "finance.write",
+		permission: FINANCE_CASHBOX_WRITE_PERMISSION,
 		authOptions: POLICY_STAFF_AUTH_OPTIONS,
 		idempotency: "optional_header",
 		execute: async ({ tx, organizationId: orgId, request, reply }) => {

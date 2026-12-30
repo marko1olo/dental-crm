@@ -4,6 +4,7 @@ import {
 	defineTenantQuery,
 	defineWebhookRoute,
 } from "../../../core/routeFactories.js";
+import { FINANCE_CASHBOX_WRITE_PERMISSION } from "../../../security/financeWriteGuard.js";
 import {
 	initiateSberPosPaymentHandler,
 	getSberPosStatusHandler,
@@ -38,7 +39,7 @@ export async function registerSberPosWebhookRoutes(app: FastifyInstance): Promis
 	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/payments/sberbank/pos/initiate",
-		permission: "finance.write",
+		permission: FINANCE_CASHBOX_WRITE_PERMISSION,
 		authOptions: sberPosAuthOptions,
 		idempotency: "optional_header",
 		schema: sberPosMutationSchema,
@@ -48,7 +49,7 @@ export async function registerSberPosWebhookRoutes(app: FastifyInstance): Promis
 	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/payments/sberbank/pos/status/:orderId",
-		permission: "finance.write",
+		permission: FINANCE_CASHBOX_WRITE_PERMISSION,
 		authOptions: sberPosAuthOptions,
 		handler: async ({ tx, principal, organizationId, request, reply }) =>
 			getSberPosStatusHandler(request, reply, { organizationId, tx, userId: principal.userId, userRole: principal.role }),
@@ -71,7 +72,7 @@ export async function registerSberPosWebhookRoutes(app: FastifyInstance): Promis
 	defineTenantQuery(app, {
 		method: "POST",
 		path: "/api/payments/sberbank/pos/reconcile-rrn",
-		permission: "finance.write",
+		permission: FINANCE_CASHBOX_WRITE_PERMISSION,
 		authOptions: sberPosAuthOptions,
 		schema: sberPosMutationSchema,
 		handler: async ({ tx, principal, organizationId, request, reply }) =>
@@ -80,7 +81,7 @@ export async function registerSberPosWebhookRoutes(app: FastifyInstance): Promis
 	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/payments/sberbank/pos/void",
-		permission: "finance.write",
+		permission: FINANCE_CASHBOX_WRITE_PERMISSION,
 		authOptions: sberPosAuthOptions,
 		idempotency: "optional_header",
 		schema: sberPosMutationSchema,
@@ -90,7 +91,7 @@ export async function registerSberPosWebhookRoutes(app: FastifyInstance): Promis
 	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/payments/sberbank/pos/transaction",
-		permission: "finance.write",
+		permission: FINANCE_CASHBOX_WRITE_PERMISSION,
 		authOptions: sberPosAuthOptions,
 		idempotency: "optional_header",
 		schema: sberPosMutationSchema,

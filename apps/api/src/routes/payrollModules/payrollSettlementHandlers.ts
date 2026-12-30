@@ -6,8 +6,12 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { and, asc, eq, gte, lte } from "drizzle-orm";
 import { calculateDoctorPeriodPayroll, formatShortEntityCode, isValidUuid, kopecksToRubles, rublesToKopecks } from "@dental/shared";
-import { withTenantWriteCtx, type TenantDb } from "../../db/rls.js";
-import { doctorPayrollStatements, payments, users } from "../../db/schema.js";
+import { withTenantReadCtx, withTenantWriteCtx, type TenantDb } from "../../db/rls.js";
+import { doctorPayrollStatements, organizations, payments, users } from "../../db/schema.js";
+import {
+	isNonSoloDoctorInCashbox,
+	CASHBOX_TEAM_DOCTOR_REFUSAL_MESSAGE,
+} from "../../security/cashboxAccessGuard.js";
 import { permissionRefusalMessage, roleHasPermission } from "../../security/permissions.js";
 import { requirePayoutAccess } from "../billingRoutes/payoutAccessService.js";
 import {
@@ -107,13 +111,35 @@ export async function closeSettlementHandler(
 	}
 
 	const effectiveMarkPaid = isOwnDoctor ? false : (body.markPaid ?? true);
-	if (effectiveMarkPaid && !roleHasPermission(payoutAccess.role, "finance.write")) {
-		return reply.code(403).send({
-			error: "PermissionDenied",
-			permission: "finance.write",
-			role: payoutAccess.role,
-			message: permissionRefusalMessage(payoutAccess.role, "finance.write"),
-		});
+	if (effectiveMarkPaid) {
+		if (payoutAccess.role.trim().toLowerCase() === "doctor") {
+			const clinicMode = await (async () => {
+				const run = async (tx: TenantDb) => {
+					const [orgRow] = await tx
+						.select({ clinicMode: organizations.clinicMode })
+						.from(organizations)
+						.where(eq(organizations.id, orgId))
+						.limit(1);
+					return orgRow?.clinicMode ?? null;
+				};
+				return externalTx ? run(externalTx) : withTenantReadCtx(orgId, run);
+			})();
+			if (isNonSoloDoctorInCashbox(payoutAccess.role, clinicMode)) {
+				return reply.code(403).send({
+					error: "CashboxDoctorForbidden",
+					role: payoutAccess.role,
+					message: CASHBOX_TEAM_DOCTOR_REFUSAL_MESSAGE,
+				});
+			}
+		}
+		if (!roleHasPermission(payoutAccess.role, "finance.write")) {
+			return reply.code(403).send({
+				error: "PermissionDenied",
+				permission: "finance.write",
+				role: payoutAccess.role,
+				message: permissionRefusalMessage(payoutAccess.role, "finance.write"),
+			});
+		}
 	}
 
 	const rawIdemKey = request.headers["idempotency-key"] || request.headers["x-idempotency-key"] || body.idempotencyKey;

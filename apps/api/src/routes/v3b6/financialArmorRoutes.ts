@@ -16,6 +16,7 @@ import {
 	acquiringReconciliationItems,
 	acquiringShiftReconciliations,
 } from "../../db/schema.js";
+import { FINANCE_CASHBOX_WRITE_PERMISSION } from "../../security/financeWriteGuard.js";
 import {
 	createAccountingAdjustmentNoteInTx,
 	listAccountingAdjustmentNotesInTx,
@@ -125,7 +126,7 @@ export async function registerFinancialArmorRoutes(
 	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/cashbox/shifts/:id/handover-discrepancy",
-		permission: "finance.write",
+		permission: FINANCE_CASHBOX_WRITE_PERMISSION,
 		authOptions: {
 			requireStaffToken: true,
 			allowAdminSecretBypass: false,
@@ -161,7 +162,7 @@ export async function registerFinancialArmorRoutes(
 	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/cashbox/shifts/:id/acquiring-reconcile",
-		permission: "finance.write",
+		permission: FINANCE_CASHBOX_WRITE_PERMISSION,
 		authOptions: {
 			requireStaffToken: true,
 			allowAdminSecretBypass: false,
@@ -265,7 +266,7 @@ export async function registerFinancialArmorRoutes(
 	defineTenantMutation(app, {
 		method: "PATCH",
 		path: "/api/cashbox/acquiring-reconciliations/:reconciliationId/items/:itemId/resolve",
-		permission: "finance.write",
+		permission: FINANCE_CASHBOX_WRITE_PERMISSION,
 		authOptions: {
 			requireStaffToken: true,
 			allowAdminSecretBypass: false,

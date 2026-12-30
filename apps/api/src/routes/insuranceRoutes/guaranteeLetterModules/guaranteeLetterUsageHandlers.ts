@@ -15,6 +15,7 @@ import { defineTenantMutation } from "../../../core/routeFactories.js";
 import type { TenantDb } from "../../../db/client.js";
 import { withTenantWriteCtx } from "../../../db/rls.js";
 import { dmsGuaranteeLetters } from "../../../db/schema.js";
+import { FINANCE_CASHBOX_WRITE_PERMISSION } from "../../../security/financeWriteGuard.js";
 import { requireVerifiedPrincipal } from "../../../security/unifiedAuthPerimeter.js";
 import { clinicTimeZone } from "../../../services/reports/managerReports/timezone.js";
 import { recordUsageBodySchema } from "../types.js";
@@ -521,11 +522,11 @@ export async function handleRecordGuaranteeLetterUsage(
 	const principal = await requireVerifiedPrincipal(
 		request,
 		reply,
-		"finance.write",
+		FINANCE_CASHBOX_WRITE_PERMISSION,
 		LETTER_USAGE_AUTH_OPTIONS,
 	);
-	if (!principal) return;
-	return withTenantWriteCtx(principal.organizationId, (tx) =>
+	if (!principal) return reply;
+	await withTenantWriteCtx(principal.organizationId, (tx) =>
 		executeRecordGuaranteeLetterUsage(
 			tx,
 			principal.organizationId,
@@ -535,13 +536,14 @@ export async function handleRecordGuaranteeLetterUsage(
 			reply,
 		),
 	);
+	return reply;
 }
 
 export function registerGuaranteeLetterUsageRoutes(app: FastifyInstance) {
 	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/insurance/guarantee-letters/:letterId/record-usage",
-		permission: "finance.write",
+		permission: FINANCE_CASHBOX_WRITE_PERMISSION,
 		authOptions: LETTER_USAGE_AUTH_OPTIONS,
 		idempotency: "required_header",
 		paramsSchema: usageParamsSchema,

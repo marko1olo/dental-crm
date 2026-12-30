@@ -153,16 +153,44 @@ describe("Контракт n8n-ноды Dente: матрица 8 операций
 		}
 	});
 
-	test("Эквайринг: создание платёжной ссылки не 401 (без конфигурации провайдера — 501)", async () => {
+	test("Эквайринг: создание платёжной ссылки не 401 (без APP_URL — 500, с returnUrl и без провайдера — 501)", async () => {
+		const prevAppUrl = process.env.APP_URL;
+		const prevPublicWebUrl = process.env.PUBLIC_WEB_URL;
+		const prevFrontendUrl = process.env.FRONTEND_URL;
+		delete process.env.APP_URL;
+		delete process.env.PUBLIC_WEB_URL;
+		delete process.env.FRONTEND_URL;
+		try {
+			const noReturnUrlRes = await call("POST", "/api/acquiring/payments", {
+				provider: "tbank",
+				patientId: fixtureUuid(NS, 41),
+				amountKopecks: 150_000,
+			});
+			assert.equal(
+				noReturnUrlRes.statusCode,
+				500,
+				"без APP_URL/PUBLIC_WEB_URL и без returnUrl сервис обязан fail-closed ответить 500 ACQUIRING_NOT_CONFIGURED",
+			);
+			assert.equal(noReturnUrlRes.json.error, "ACQUIRING_NOT_CONFIGURED");
+		} finally {
+			if (prevAppUrl === undefined) delete process.env.APP_URL;
+			else process.env.APP_URL = prevAppUrl;
+			if (prevPublicWebUrl === undefined) delete process.env.PUBLIC_WEB_URL;
+			else process.env.PUBLIC_WEB_URL = prevPublicWebUrl;
+			if (prevFrontendUrl === undefined) delete process.env.FRONTEND_URL;
+			else process.env.FRONTEND_URL = prevFrontendUrl;
+		}
+
 		const res = await call("POST", "/api/acquiring/payments", {
 			provider: "tbank",
 			patientId: fixtureUuid(NS, 41),
 			amountKopecks: 150_000,
+			returnUrl: "https://clinic.example.org/cabinet",
 		});
 		assert.equal(
 			res.statusCode,
 			501,
-			"ключ с finance:write проходит авторизацию; без настроенного провайдера сервис отвечает 501 ACQUIRING_NOT_CONFIGURED",
+			"ключ с finance:write проходит авторизацию и проверку returnUrl; без настроенного провайдера сервис отвечает 501 ACQUIRING_NOT_CONFIGURED",
 		);
 		assert.equal(res.json.error, "ACQUIRING_NOT_CONFIGURED");
 	});

@@ -21,6 +21,7 @@ import {
 	extractIdempotencyKey,
 	isValidUuid,
 } from "../../plugins/idempotencyModules/idempotencyHeaderParser.js";
+import { FINANCE_CASHBOX_WRITE_PERMISSION } from "../../security/financeWriteGuard.js";
 import {
 	addCorporateContractMemberInTx,
 	CorporateContractDomainError,
@@ -54,7 +55,7 @@ export async function registerDmsAndCorporateRoutes(
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/insurance/guarantee-letters/parse-document",
-		permission: "finance.write",
+		permission: FINANCE_CASHBOX_WRITE_PERMISSION,
 		authOptions: {
 			requireStaffToken: true,
 		},
@@ -293,7 +294,7 @@ export async function registerDmsAndCorporateRoutes(
 	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/corporate-contracts",
-		permission: "finance.write",
+		permission: FINANCE_CASHBOX_WRITE_PERMISSION,
 		authOptions: {
 			requireStaffToken: true,
 		},
@@ -314,7 +315,7 @@ export async function registerDmsAndCorporateRoutes(
 	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/corporate-contracts/:id/members",
-		permission: "finance.write",
+		permission: FINANCE_CASHBOX_WRITE_PERMISSION,
 		authOptions: {
 			requireStaffToken: true,
 		},
@@ -337,7 +338,7 @@ export async function registerDmsAndCorporateRoutes(
 	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/corporate-contracts/:id/settle-copay",
-		permission: "finance.write",
+		permission: FINANCE_CASHBOX_WRITE_PERMISSION,
 		authOptions: {
 			requireStaffToken: true,
 		},
@@ -357,7 +358,7 @@ export async function registerDmsAndCorporateRoutes(
 	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/corporate-contracts/:id/monthly-act",
-		permission: "finance.write",
+		permission: FINANCE_CASHBOX_WRITE_PERMISSION,
 		authOptions: {
 			requireStaffToken: true,
 		},

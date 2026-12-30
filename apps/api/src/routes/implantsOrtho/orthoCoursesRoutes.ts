@@ -10,6 +10,7 @@ import {
 	defineTenantMutation,
 	defineTenantQuery,
 } from "../../core/routeFactories.js";
+import { FINANCE_CASHBOX_WRITE_PERMISSION } from "../../security/financeWriteGuard.js";
 import {
 	completeOrthoMilestoneInTx,
 	createOrthoCourseInTx,
@@ -150,7 +151,7 @@ export async function registerOrthoCoursesRoutes(
 	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/ortho/courses/:id/terminate-zozpp/execute",
-		permission: "finance.write",
+		permission: FINANCE_CASHBOX_WRITE_PERMISSION,
 		authOptions: { requireStaffToken: true },
 		idempotency: "required_header",
 		paramsSchema: courseIdParamsSchema,
@@ -184,7 +185,7 @@ export async function registerOrthoCoursesRoutes(
 	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/network/clearing/warranty-remake-recharge",
-		permission: "finance.write",
+		permission: FINANCE_CASHBOX_WRITE_PERMISSION,
 		authOptions: { requireStaffToken: true },
 		idempotency: "required_header",
 		bodySchema: warrantyRemakeClearingBodySchema,
