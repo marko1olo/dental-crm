@@ -7,8 +7,13 @@ import {
 	type V3B6AnomalySeverity,
 } from "@dental/shared";
 import { and, asc, desc, eq, sql } from "drizzle-orm";
+import {
+	paymentAbsKopecksSql,
+	paymentFlowSignSql,
+} from "../../db/paymentRefundSql.js";
 import type { TenantDb } from "../../db/rls.js";
 import { clinicAnomalyAlerts, clinics, users } from "../../db/schema.js";
+import { isNotSandboxPaymentSql } from "../finance/trainingSandboxIsolation.js";
 import {
 	enrichFraudAuditAlertsInTx,
 	type EnrichedFraudAuditAlert,
@@ -242,17 +247,30 @@ export async function runFraudAuditScanInTx(
 	}
 
 	// Rule 3: cash_refund_spike (7d rolling window > 15% of gross cash or >=3 cash refunds)
+	// Table alias MUST stay "payments" because paymentFlowSignSql() / isNotSandboxPaymentSql() reference "payments".*
+	const signExpr = paymentFlowSignSql();
+	const absKopExpr = paymentAbsKopecksSql();
 	const refundSpikeRes = await tx.execute(sql`
 		SELECT
-			COALESCE(SUM(CASE WHEN p.status = 'paid' AND p.amount_kopecks > 0 THEN p.amount_kopecks ELSE 0 END), 0)::bigint AS gross_cash_kopecks,
-			COALESCE(SUM(CASE WHEN p.status = 'refunded' THEN ABS(p.amount_kopecks) WHEN p.amount_kopecks < 0 THEN ABS(p.amount_kopecks) ELSE 0 END), 0)::bigint AS refund_cash_kopecks,
-			COUNT(*) FILTER (WHERE p.status = 'refunded' OR p.amount_kopecks < 0)::integer AS refund_count,
+			COALESCE(SUM(CASE WHEN ${signExpr} = 1 THEN ${absKopExpr} ELSE 0::bigint END), 0)::bigint AS gross_cash_kopecks,
+			COALESCE(SUM(CASE WHEN ${signExpr} = -1 THEN ${absKopExpr} ELSE 0::bigint END), 0)::bigint AS refund_cash_kopecks,
+			COUNT(*) FILTER (WHERE ${signExpr} = -1)::integer AS refund_count,
 			to_char((NOW() AT TIME ZONE ${tzLiteral})::date, 'YYYY-MM-DD') AS local_day
-		FROM payments p
-		JOIN patients pt ON pt.id = p.patient_id AND pt.is_training_sandbox = false
-		WHERE p.organization_id = ${organizationId}::uuid
-			AND p.method = 'cash'
-			AND p.paid_at >= ${sevenDaysAgo}
+		FROM payments "payments"
+		WHERE "payments".organization_id = ${organizationId}::uuid
+			AND "payments".method = 'cash'
+			AND "payments".status IN ('paid', 'refunded')
+			AND ${isNotSandboxPaymentSql()}
+			AND (
+				COALESCE("payments".invoice_id, "payments".document_id) IS NULL
+				OR NOT EXISTS (
+					SELECT 1 FROM patient_invoices pi
+					WHERE pi.id = COALESCE("payments".invoice_id, "payments".document_id)
+						AND pi.organization_id = ${organizationId}::uuid
+						AND pi.status IN ('voided', 'cancelled')
+				)
+			)
+			AND "payments".paid_at >= ${sevenDaysAgo}
 	`);
 
 	const refundRow = refundSpikeRes.rows[0];

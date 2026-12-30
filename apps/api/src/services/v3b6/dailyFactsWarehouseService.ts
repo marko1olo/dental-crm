@@ -9,7 +9,13 @@ import {
 	type WarehouseRecomputeBody,
 } from "@dental/shared";
 import { and, eq, gte, isNull, lte, sql } from "drizzle-orm";
+import {
+	paymentAbsKopecksSql,
+	paymentFlowSignSql,
+	paymentSignedFlowKopecksSql,
+} from "../../db/paymentRefundSql.js";
 import type { TenantDb } from "../../db/rls.js";
+import { isNotSandboxPaymentSql } from "../finance/trainingSandboxIsolation.js";
 import {
 	analyticsDailyFacts,
 	cashBoxes,
@@ -129,8 +135,21 @@ export async function recomputeDailyFactsInTx(
 	const toDate = options.toDate ?? todayYmd;
 
 	const clinicFilterSql = options.clinicId
-		? sql`AND resolved_clinic_id = ${options.clinicId}::uuid`
+		? sql`AND k.resolved_clinic_id = ${options.clinicId}::uuid`
 		: sql``;
+	const signExpr = paymentFlowSignSql();
+	const absKopExpr = paymentAbsKopecksSql();
+	const signedFlowExpr = paymentSignedFlowKopecksSql();
+	const notSandboxPaymentSql = isNotSandboxPaymentSql();
+	const notVoidedInvoicePaymentSql = sql`(
+		COALESCE("payments".invoice_id, "payments".document_id) IS NULL
+		OR NOT EXISTS (
+			SELECT 1 FROM patient_invoices pi
+			WHERE pi.id = COALESCE("payments".invoice_id, "payments".document_id)
+				AND pi.organization_id = ${organizationId}::uuid
+				AND pi.status IN ('voided', 'cancelled')
+		)
+	)`;
 
 	const upsertResult = await tx.execute(sql`
 		WITH clinic_tz AS (
@@ -143,22 +162,22 @@ export async function recomputeDailyFactsInTx(
 			FROM clinics c
 			WHERE c.organization_id = ${organizationId}::uuid
 		),
+		-- Table alias MUST stay "payments" because paymentFlowSignSql() / isNotSandboxPaymentSql() reference "payments".*
 		payment_facts AS (
 			SELECT
-				COALESCE(p.clinic_id, ${defaultClinicId}::uuid) AS resolved_clinic_id,
-				(p.paid_at AT TIME ZONE COALESCE(ct.tz, ${tzLiteral}))::date AS fact_date,
+				COALESCE("payments".clinic_id, ${defaultClinicId}::uuid) AS resolved_clinic_id,
+				("payments".paid_at AT TIME ZONE COALESCE(ct.tz, ${tzLiteral}))::date AS fact_date,
 				COALESCE(a.doctor_user_id, vd.doctor_id) AS doctor_user_id,
-				SUM(CASE WHEN p.status = 'paid' AND p.amount_kopecks > 0 THEN p.amount_kopecks ELSE 0 END)::bigint AS gross_revenue_kopecks,
-				SUM(CASE WHEN p.status = 'paid' AND p.amount_kopecks > 0 THEN p.amount_kopecks WHEN p.status = 'refunded' THEN -ABS(p.amount_kopecks) WHEN p.amount_kopecks < 0 THEN p.amount_kopecks ELSE 0 END)::bigint AS net_revenue_kopecks,
-				SUM(CASE WHEN p.status = 'paid' AND p.method = 'cash' AND p.amount_kopecks > 0 THEN p.amount_kopecks ELSE 0 END)::bigint AS cash_collected_kopecks,
-				SUM(CASE WHEN p.status = 'paid' AND p.method = 'card' AND p.amount_kopecks > 0 THEN p.amount_kopecks ELSE 0 END)::bigint AS card_collected_kopecks,
-				SUM(CASE WHEN p.status = 'paid' AND p.method = 'online' AND p.amount_kopecks > 0 THEN p.amount_kopecks ELSE 0 END)::bigint AS sbp_collected_kopecks,
-				SUM(CASE WHEN p.status = 'refunded' THEN ABS(p.amount_kopecks) WHEN p.amount_kopecks < 0 THEN ABS(p.amount_kopecks) ELSE 0 END)::bigint AS refunds_kopecks
-			FROM payments p
-			JOIN patients pt ON pt.id = p.patient_id AND pt.is_training_sandbox = false
-			LEFT JOIN clinic_tz ct ON ct.clinic_id = COALESCE(p.clinic_id, ${defaultClinicId}::uuid)
-			LEFT JOIN visits v ON v.id = p.visit_id AND v.organization_id = p.organization_id AND v.is_training_sandbox = false
-			LEFT JOIN appointments a ON a.id = v.appointment_id AND a.organization_id = p.organization_id AND a.is_training_sandbox = false
+				SUM(CASE WHEN ${signExpr} = 1 THEN ${absKopExpr} ELSE 0::bigint END)::bigint AS gross_revenue_kopecks,
+				SUM(${signedFlowExpr})::bigint AS net_revenue_kopecks,
+				SUM(CASE WHEN ${signExpr} = 1 AND "payments".method = 'cash' THEN ${absKopExpr} ELSE 0::bigint END)::bigint AS cash_collected_kopecks,
+				SUM(CASE WHEN ${signExpr} = 1 AND "payments".method = 'card' THEN ${absKopExpr} ELSE 0::bigint END)::bigint AS card_collected_kopecks,
+				SUM(CASE WHEN ${signExpr} = 1 AND "payments".method = 'online' THEN ${absKopExpr} ELSE 0::bigint END)::bigint AS sbp_collected_kopecks,
+				SUM(CASE WHEN ${signExpr} = -1 THEN ${absKopExpr} ELSE 0::bigint END)::bigint AS refunds_kopecks
+			FROM payments "payments"
+			LEFT JOIN clinic_tz ct ON ct.clinic_id = COALESCE("payments".clinic_id, ${defaultClinicId}::uuid)
+			LEFT JOIN visits v ON v.id = "payments".visit_id AND v.organization_id = "payments".organization_id AND v.is_training_sandbox = false
+			LEFT JOIN appointments a ON a.id = v.appointment_id AND a.organization_id = "payments".organization_id AND a.is_training_sandbox = false
 			LEFT JOIN LATERAL (
 				SELECT d.doctor_id
 				FROM visit_diaries d
@@ -166,9 +185,11 @@ export async function recomputeDailyFactsInTx(
 				ORDER BY d.created_at DESC
 				LIMIT 1
 			) vd ON TRUE
-			WHERE p.organization_id = ${organizationId}::uuid
-				AND p.status IN ('paid', 'refunded')
-				AND (p.paid_at AT TIME ZONE COALESCE(ct.tz, ${tzLiteral}))::date BETWEEN ${fromDate}::date AND ${toDate}::date
+			WHERE "payments".organization_id = ${organizationId}::uuid
+				AND "payments".status IN ('paid', 'refunded')
+				AND ${notSandboxPaymentSql}
+				AND ${notVoidedInvoicePaymentSql}
+				AND ("payments".paid_at AT TIME ZONE COALESCE(ct.tz, ${tzLiteral}))::date BETWEEN ${fromDate}::date AND ${toDate}::date
 			GROUP BY 1, 2, 3
 		),
 		visit_facts AS (
@@ -363,9 +384,23 @@ export async function getCohortLtvReportInTx(
 		? sql`AND to_char((pt_cohort.cohort_start_at AT TIME ZONE ${tzLiteral}), 'YYYY-MM') <= ${query.toYm}`
 		: sql``;
 	const paymentClinicFilter = query.clinicId
-		? sql`AND p.clinic_id = ${query.clinicId}::uuid`
+		? sql`AND "payments".clinic_id = ${query.clinicId}::uuid`
 		: sql``;
+	const signExpr = paymentFlowSignSql();
+	const signedFlowExpr = paymentSignedFlowKopecksSql();
+	const notSandboxPaymentSql = isNotSandboxPaymentSql();
+	const notVoidedInvoicePaymentSql = sql`(
+		COALESCE("payments".invoice_id, "payments".document_id) IS NULL
+		OR NOT EXISTS (
+			SELECT 1 FROM patient_invoices pi
+			WHERE pi.id = COALESCE("payments".invoice_id, "payments".document_id)
+				AND pi.organization_id = ${organizationId}::uuid
+				AND pi.status IN ('voided', 'cancelled')
+		)
+	)`;
+	const safeSignedFlowExpr = sql`CASE WHEN "payments".id IS NOT NULL THEN ${signedFlowExpr} ELSE 0::bigint END`;
 
+	// Table alias MUST stay "payments" because paymentFlowSignSql() / isNotSandboxPaymentSql() reference "payments".*
 	const result = await tx.execute(sql`
 		WITH valid_patients AS (
 			SELECT pt.id
@@ -378,19 +413,24 @@ export async function getCohortLtvReportInTx(
 				vp.id AS patient_id,
 				LEAST(
 					MIN(CASE WHEN v.status = 'signed' AND v.is_training_sandbox = false THEN COALESCE(v.signed_at, v.created_at) END),
-					MIN(CASE WHEN p.status IN ('paid', 'refunded') THEN p.paid_at END)
+					MIN("payments".paid_at)
 				) AS cohort_start_at,
 				COUNT(DISTINCT (COALESCE(v.signed_at, v.created_at) AT TIME ZONE ${tzLiteral})::date)
 					FILTER (WHERE v.status = 'signed' AND v.is_training_sandbox = false) AS visit_days,
-				COUNT(DISTINCT (p.paid_at AT TIME ZONE ${tzLiteral})::date)
-					FILTER (WHERE p.status = 'paid' AND p.amount_kopecks > 0) AS payment_days
+				COUNT(DISTINCT ("payments".paid_at AT TIME ZONE ${tzLiteral})::date)
+					FILTER (WHERE "payments".id IS NOT NULL AND ${signExpr} = 1) AS payment_days
 			FROM valid_patients vp
 			LEFT JOIN visits v ON v.patient_id = vp.id AND v.organization_id = ${organizationId}::uuid
-			LEFT JOIN payments p ON p.patient_id = vp.id AND p.organization_id = ${organizationId}::uuid ${paymentClinicFilter}
+			LEFT JOIN payments "payments" ON "payments".patient_id = vp.id
+				AND "payments".organization_id = ${organizationId}::uuid
+				AND "payments".status IN ('paid', 'refunded')
+				AND ${notSandboxPaymentSql}
+				AND ${notVoidedInvoicePaymentSql}
+				${paymentClinicFilter}
 			GROUP BY vp.id
 			HAVING LEAST(
 				MIN(CASE WHEN v.status = 'signed' AND v.is_training_sandbox = false THEN COALESCE(v.signed_at, v.created_at) END),
-				MIN(CASE WHEN p.status IN ('paid', 'refunded') THEN p.paid_at END)
+				MIN("payments".paid_at)
 			) IS NOT NULL
 		),
 		pt_cohort AS (
@@ -406,15 +446,17 @@ export async function getCohortLtvReportInTx(
 				pc.patient_id,
 				pc.cohort_ym,
 				pc.is_returned,
-				COALESCE(SUM(CASE WHEN p.status = 'paid' AND p.amount_kopecks > 0 THEN p.amount_kopecks WHEN p.status = 'refunded' THEN -ABS(p.amount_kopecks) WHEN p.amount_kopecks < 0 THEN p.amount_kopecks ELSE 0 END), 0)::bigint AS total_rev_kopecks,
-				COALESCE(SUM(CASE WHEN p.paid_at <= pc.cohort_start_at + INTERVAL '30 days' THEN (CASE WHEN p.status = 'paid' AND p.amount_kopecks > 0 THEN p.amount_kopecks WHEN p.status = 'refunded' THEN -ABS(p.amount_kopecks) WHEN p.amount_kopecks < 0 THEN p.amount_kopecks ELSE 0 END) ELSE 0 END), 0)::bigint AS m1_rev_kopecks,
-				COALESCE(SUM(CASE WHEN p.paid_at <= pc.cohort_start_at + INTERVAL '90 days' THEN (CASE WHEN p.status = 'paid' AND p.amount_kopecks > 0 THEN p.amount_kopecks WHEN p.status = 'refunded' THEN -ABS(p.amount_kopecks) WHEN p.amount_kopecks < 0 THEN p.amount_kopecks ELSE 0 END) ELSE 0 END), 0)::bigint AS m3_rev_kopecks,
-				COALESCE(SUM(CASE WHEN p.paid_at <= pc.cohort_start_at + INTERVAL '180 days' THEN (CASE WHEN p.status = 'paid' AND p.amount_kopecks > 0 THEN p.amount_kopecks WHEN p.status = 'refunded' THEN -ABS(p.amount_kopecks) WHEN p.amount_kopecks < 0 THEN p.amount_kopecks ELSE 0 END) ELSE 0 END), 0)::bigint AS m6_rev_kopecks,
-				COALESCE(SUM(CASE WHEN p.paid_at <= pc.cohort_start_at + INTERVAL '365 days' THEN (CASE WHEN p.status = 'paid' AND p.amount_kopecks > 0 THEN p.amount_kopecks WHEN p.status = 'refunded' THEN -ABS(p.amount_kopecks) WHEN p.amount_kopecks < 0 THEN p.amount_kopecks ELSE 0 END) ELSE 0 END), 0)::bigint AS m12_rev_kopecks
+				COALESCE(SUM(${safeSignedFlowExpr}), 0)::bigint AS total_rev_kopecks,
+				COALESCE(SUM(CASE WHEN "payments".paid_at <= pc.cohort_start_at + INTERVAL '30 days' THEN ${safeSignedFlowExpr} ELSE 0::bigint END), 0)::bigint AS m1_rev_kopecks,
+				COALESCE(SUM(CASE WHEN "payments".paid_at <= pc.cohort_start_at + INTERVAL '90 days' THEN ${safeSignedFlowExpr} ELSE 0::bigint END), 0)::bigint AS m3_rev_kopecks,
+				COALESCE(SUM(CASE WHEN "payments".paid_at <= pc.cohort_start_at + INTERVAL '180 days' THEN ${safeSignedFlowExpr} ELSE 0::bigint END), 0)::bigint AS m6_rev_kopecks,
+				COALESCE(SUM(CASE WHEN "payments".paid_at <= pc.cohort_start_at + INTERVAL '365 days' THEN ${safeSignedFlowExpr} ELSE 0::bigint END), 0)::bigint AS m12_rev_kopecks
 			FROM pt_cohort pc
-			LEFT JOIN payments p ON p.patient_id = pc.patient_id
-				AND p.organization_id = ${organizationId}::uuid
-				AND p.status IN ('paid', 'refunded')
+			LEFT JOIN payments "payments" ON "payments".patient_id = pc.patient_id
+				AND "payments".organization_id = ${organizationId}::uuid
+				AND "payments".status IN ('paid', 'refunded')
+				AND ${notSandboxPaymentSql}
+				AND ${notVoidedInvoicePaymentSql}
 				${paymentClinicFilter}
 			WHERE 1 = 1
 				${fromYmFilter}

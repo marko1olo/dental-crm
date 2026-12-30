@@ -115,6 +115,9 @@ const MCP_ADMIN_PERMISSION = {
 					.where(eq(organizations.id, principal.organizationId))
 					.limit(1),
 			);
+			// Только в явном solo_doctor врач управляет внешними MCP-серверами (settings.write).
+			// DEFAULT_CLINIC_MODE = "one_chair" не должен молча открывать MCP-админку наёмному врачу в новой клинике
+			// (единый контракт с c1c4Tools.ts:550, tier0 :375 и dicomRoutes.ts:65-67).
 			if (orgRow?.clinicMode === "solo_doctor") {
 				return true;
 			}
