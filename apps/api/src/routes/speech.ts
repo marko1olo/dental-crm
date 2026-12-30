@@ -34,6 +34,7 @@ import { defineStreamRoute, defineTenantQuery } from "../core/routeFactories.js"
 import type { TenantDb } from "../db/client.js";
 import { withTenantReadCtx } from "../db/rls.js";
 import { patients, visits } from "../db/schema.js";
+import { createResponseCloseAbortScope } from "../lib/outboundCircuitBreaker.js";
 import {
 	buildSpeechRecordingStrategy,
 	getSpeechGatewayHealthReport,
@@ -701,9 +702,7 @@ export async function registerSpeechRoutes(app: FastifyInstance) {
 				serverPrivacyMode,
 				body.privacyMode,
 			);
-			const abortController = new AbortController();
-			const onClose = () => abortController.abort();
-			request.raw.once("close", onClose);
+			const abortScope = createResponseCloseAbortScope(reply.raw);
 			try {
 				const ttsResult = await synthesizeClinicalSpeech(
 					{
@@ -713,7 +712,7 @@ export async function registerSpeechRoutes(app: FastifyInstance) {
 						...(body.speed !== undefined ? { speed: body.speed } : {}),
 						...(body.maxChars !== undefined ? { maxChars: body.maxChars } : {}),
 						privacyMode: effectivePrivacyMode,
-						signal: abortController.signal,
+						signal: abortScope.signal,
 					},
 					{
 						logger: {
@@ -741,7 +740,7 @@ export async function registerSpeechRoutes(app: FastifyInstance) {
 						provider: ttsResult.provider,
 					});
 			} finally {
-				request.raw.off("close", onClose);
+				abortScope.cleanup();
 			}
 		},
 	});

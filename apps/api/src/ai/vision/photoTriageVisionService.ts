@@ -18,6 +18,7 @@ import {
 } from "@dental/shared";
 import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import { auditEvents, patients, systemBackgroundJobs } from "../../db/schema.js";
+import { combineAbortSignals } from "../../lib/outboundCircuitBreaker.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
 import { wsBroker } from "../../services/websocketBroker.js";
 import {
@@ -451,48 +452,54 @@ async function callRfVisionChatEndpoint(input: {
 			},
 		],
 	});
-	let resp: Response;
-	if (slot.provider !== "ollama" && isSealedGatewayUrl(slot.baseUrl)) {
-		const sealedRes = await executeSealedGatewayRequest({
-			gatewayBaseUrl: slot.baseUrl,
-			path: "/vision/triage",
-			method: "POST",
-			body: serializedBody,
-			contentType: "application/json",
-			privacyMode: "rf_only",
-			dataResidency: "rf_only",
-			signal: AbortSignal.timeout(12_000),
-		});
-		resp = sealedRes.response;
-	} else {
-		const apiKey =
-			slot.provider === "ollama"
-				? "ollama"
-				: slot.provider === "yandexgpt"
-					? process.env.YANDEX_API_KEY?.trim() || ""
-					: process.env.GIGACHAT_API_KEY?.trim() || "";
-		if (slot.provider !== "ollama" && !apiKey) {
-			throw new Error(`RF vision key not configured for ${slot.provider}`);
+	const { signal, cleanup: cleanupAbort } = combineAbortSignals(12_000);
+	let json: unknown;
+	try {
+		let resp: Response;
+		if (slot.provider !== "ollama" && isSealedGatewayUrl(slot.baseUrl)) {
+			const sealedRes = await executeSealedGatewayRequest({
+				gatewayBaseUrl: slot.baseUrl,
+				path: "/vision/triage",
+				method: "POST",
+				body: serializedBody,
+				contentType: "application/json",
+				privacyMode: "rf_only",
+				dataResidency: "rf_only",
+				signal,
+			});
+			resp = sealedRes.response;
+		} else {
+			const apiKey =
+				slot.provider === "ollama"
+					? "ollama"
+					: slot.provider === "yandexgpt"
+						? process.env.YANDEX_API_KEY?.trim() || ""
+						: process.env.GIGACHAT_API_KEY?.trim() || "";
+			if (slot.provider !== "ollama" && !apiKey) {
+				throw new Error(`RF vision key not configured for ${slot.provider}`);
+			}
+			const authHeaderValue =
+				slot.provider === "yandexgpt"
+					? `Api-Key ${apiKey}`
+					: `Bearer ${apiKey}`;
+			const endpoint = `${slot.baseUrl.replace(/\/+$/, "")}/chat/completions`;
+			resp = await fetch(endpoint, {
+				method: "POST",
+				headers: {
+					"Content-Type": "application/json",
+					...(apiKey ? { Authorization: authHeaderValue } : {}),
+				},
+				body: serializedBody,
+				signal,
+			});
 		}
-		const authHeaderValue =
-			slot.provider === "yandexgpt"
-				? `Api-Key ${apiKey}`
-				: `Bearer ${apiKey}`;
-		const endpoint = `${slot.baseUrl.replace(/\/+$/, "")}/chat/completions`;
-		resp = await fetch(endpoint, {
-			method: "POST",
-			headers: {
-				"Content-Type": "application/json",
-				...(apiKey ? { Authorization: authHeaderValue } : {}),
-			},
-			body: serializedBody,
-			signal: AbortSignal.timeout(12_000),
-		});
+		if (!resp.ok) {
+			throw new VisionHttpError(`RF Vision HTTP ${resp.status}`, resp.status);
+		}
+		json = await resp.json();
+	} finally {
+		cleanupAbort();
 	}
-	if (!resp.ok) {
-		throw new VisionHttpError(`RF Vision HTTP ${resp.status}`, resp.status);
-	}
-	const json: unknown = await resp.json();
 	const choices =
 		json && typeof json === "object" ? Reflect.get(json, "choices") : undefined;
 	const first = Array.isArray(choices) ? choices[0] : undefined;

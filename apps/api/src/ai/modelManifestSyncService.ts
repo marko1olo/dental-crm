@@ -16,6 +16,7 @@ import type {
 	ModelManifestSyncResult,
 	ModelManifestSyncSource,
 } from "@dental/shared";
+import { combineAbortSignals } from "../lib/outboundCircuitBreaker.js";
 import { createApiLogger, safeLogError } from "../observability/logger.js";
 import { resolveClinicAiPrivacyPolicy, type AiPrivacyMode } from "./privacy/aiPrivacyFirewall.js";
 import { validateSsrfSafeAiBaseUrl } from "./router/modelAdapters.js";
@@ -407,15 +408,31 @@ async function executeManifestSync(
 	const timeoutMs = Math.max(1_000, Math.min(20_000, options.timeoutMs ?? 8_000));
 
 	try {
-		const response = await fetchImpl(endpointUrl, {
-			method: "GET",
-			redirect: "error",
-			headers: {
-				Accept: "application/json",
-				"X-Dente-Manifest-Seq": String(previousSeq),
-			},
-			signal: AbortSignal.timeout(timeoutMs),
-		});
+		const { signal, cleanup: cleanupAbort } = combineAbortSignals(timeoutMs);
+		let response: Response;
+		let rawBody: unknown;
+		let bodyReadError: { err: unknown } | null = null;
+		try {
+			response = await fetchImpl(endpointUrl, {
+				method: "GET",
+				redirect: "error",
+				headers: {
+					Accept: "application/json",
+					"X-Dente-Manifest-Seq": String(previousSeq),
+				},
+				signal,
+			});
+
+			if (response.ok) {
+				try {
+					rawBody = await readResponseJsonWithByteLimit(response, MAX_MANIFEST_BYTES);
+				} catch (bodyErr: unknown) {
+					bodyReadError = { err: bodyErr };
+				}
+			}
+		} finally {
+			cleanupAbort();
+		}
 
 		if (!response.ok) {
 			syncState.onlineState = response.status >= 500 ? "degraded" : syncState.onlineState;
@@ -449,11 +466,11 @@ async function executeManifestSync(
 			};
 		}
 
-		let rawBody: unknown;
-		try {
-			rawBody = await readResponseJsonWithByteLimit(response, MAX_MANIFEST_BYTES);
-		} catch (bodyErr: unknown) {
-			const msg = bodyErr instanceof Error ? bodyErr.message : String(bodyErr);
+		if (bodyReadError !== null) {
+			const msg =
+				bodyReadError.err instanceof Error
+					? bodyReadError.err.message
+					: String(bodyReadError.err);
 			const isTooLarge = msg.includes("MANIFEST_TOO_LARGE");
 			const errorCode = isTooLarge ? "manifest_too_large" : "manifest_schema_invalid";
 			const errorMessage = isTooLarge

@@ -34,6 +34,7 @@ import { evaluateClinicalAccess } from "../../../security/medicalSecrecyWarden.j
 import { isValidUuid } from "../../../utils/httpIdempotency.js";
 import { recordStudySanpinDose } from "../../../services/dicom/ingest/metadataParser.js";
 import { resolveUnmatchedImagingTaskInTx } from "../../../services/tasks/actionTaskMaterializer.js";
+import { attachResponseStreamAbortGuard } from "../../../lib/outboundCircuitBreaker.js";
 import { safeLogError } from "../../../observability/logger.js";
 
 const studyIdParamSchema = z.object({
@@ -515,11 +516,7 @@ export async function cbctTunerVolumeHandler({ principal, organizationId: orgId,
 		reply.header("x-cbct-sp-x", String(spX)).header("x-cbct-sp-y", String(spY)).header("x-cbct-sp-z", String(spZ));
 		reply.header("x-cbct-min-hu", "-1000").header("x-cbct-max-hu", "3000");
 		const stream = createReadStream(filePath);
-		reply.raw.once("close", () => {
-			if (!reply.raw.writableEnded) {
-				stream.destroy();
-			}
-		});
+		attachResponseStreamAbortGuard(reply.raw, stream);
 		return reply.send(stream);
 	} catch (err) {
 		if (err instanceof PathTraversalError || err instanceof TenantIsolationError) {

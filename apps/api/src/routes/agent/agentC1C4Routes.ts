@@ -83,6 +83,7 @@ import {
 	defineTenantMutation,
 	defineTenantQuery,
 } from "../../core/routeFactories.js";
+import { createResponseCloseAbortScope } from "../../lib/outboundCircuitBreaker.js";
 import { SettingsEngineValidationError } from "../../services/settings/clinicSettingsEngine.js";
 
 const C1C4_AUTH_OPTIONS = {
@@ -856,14 +857,8 @@ export async function registerAgentC1C4Routes(
 		permission: "agent.read",
 		authOptions: C1C4_AUTH_OPTIONS,
 		bodySchema: offloadResearchBodySchema,
-		handler: async ({ principal, organizationId, body, request, reply }) => {
-			const abortController = new AbortController();
-			const onClose = () => {
-				if (!reply.raw.writableEnded) {
-					abortController.abort();
-				}
-			};
-			request.raw.once("close", onClose);
+		handler: async ({ principal, organizationId, body, reply }) => {
+			const abortScope = createResponseCloseAbortScope(reply.raw);
 			try {
 				return await runWithC1C4Errors(reply, () =>
 					offloadResearchTask({
@@ -872,11 +867,11 @@ export async function registerAgentC1C4Routes(
 						topic: body.topic,
 						rawContext: body.rawContext,
 						maxSummaryTokens: body.maxSummaryTokens,
-						signal: abortController.signal,
+						signal: abortScope.signal,
 					}),
 				);
 			} finally {
-				request.raw.off("close", onClose);
+				abortScope.cleanup();
 			}
 		},
 	});

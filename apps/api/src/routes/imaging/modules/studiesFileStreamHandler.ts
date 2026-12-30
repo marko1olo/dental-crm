@@ -7,6 +7,7 @@ import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { auditStructuredClinicalEventFromRequest } from "../../../clinicalAuditService.js";
 import { withTenantWriteCtx } from "../../../db/rls.js";
+import { attachResponseStreamAbortGuard } from "../../../lib/outboundCircuitBreaker.js";
 import { imagingStudies, xrayScans } from "../../../db/schema.js";
 import { getImagingStudyById } from "../../../db/imagingQuery.js";
 import { browserRenderableImageMimeType, isDicomOrRadiographFile } from "../../../imaging/previewFormats.js";
@@ -113,14 +114,13 @@ function safeContentDispositionFilename(rawName: string): string {
 
 function attachStreamAbortGuard(
 	reply: StudiesReadContext["reply"],
-	stream: NodeJS.ReadableStream & { destroy: () => void },
+	stream: NodeJS.ReadableStream & {
+		readonly destroyed?: boolean | undefined;
+		readonly readableEnded?: boolean | undefined;
+		destroy: () => void;
+	},
 ) {
-	reply.raw.once("close", () => {
-		if (!reply.raw.writableEnded) {
-			stream.destroy();
-		}
-	});
-	return stream;
+	return attachResponseStreamAbortGuard(reply.raw, stream).stream;
 }
 
 type ImagingExportAuditMode = "anonymized" | "raw" | "download";

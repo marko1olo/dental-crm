@@ -1,6 +1,7 @@
 import {
 	dicomWebConnectorCheckResponseSchema,
 } from "@dental/shared";
+import { combineAbortSignals } from "../../lib/outboundCircuitBreaker.js";
 import type { DicomWebConnectorCheckRequest } from "./dicomwebModules/dicomwebTypes.js";
 import {
 	buildQidoProbeUrl,
@@ -42,13 +43,14 @@ export async function checkDicomWebConnector(input: DicomWebConnectorCheckReques
 		});
 	}
 
+	const { signal, cleanup: cleanupAbort } = combineAbortSignals(input.timeoutMs);
 	try {
 		const { headers, warnings: authWarnings } = dicomWebAuthHeaders(input.authMode);
 		const res = await fetch(qidoUrl, {
 			method: "GET",
 			headers,
 			redirect: "manual",
-			signal: AbortSignal.timeout(input.timeoutMs),
+			signal,
 		});
 		const latencyMs = Math.max(1, Math.round(performance.now() - startedAt));
 		const status = connectorStatusFromHttpStatus(res.status, false);
@@ -93,5 +95,7 @@ export async function checkDicomWebConnector(input: DicomWebConnectorCheckReques
 			warnings: ["Внешний узел DICOMweb не ответил в установленный таймаут."],
 			nextAction: "Проверьте сетевую доступность PACS-сервера или переключитесь на локальный архив клиники.",
 		});
+	} finally {
+		cleanupAbort();
 	}
 }

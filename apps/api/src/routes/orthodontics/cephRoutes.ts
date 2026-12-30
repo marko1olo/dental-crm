@@ -17,6 +17,7 @@ import { defineStreamRoute, defineTenantMutation, defineTenantQuery } from "../.
 import { updatePatientAdministrativeProfileInDb } from "../../db/patientsQuery.js";
 import { patients } from "../../db/schema.js";
 import { imagingStudies } from "../../db/schema/imaging.js";
+import { createResponseCloseAbortScope } from "../../lib/outboundCircuitBreaker.js";
 import { safeLogError } from "../../observability/logger.js";
 import {
 	Cepha29AbortedError,
@@ -101,13 +102,7 @@ export function registerCephRoutes(app: FastifyInstance, prefix = "/api/orthodon
 				});
 			}
 
-			const abortController = new AbortController();
-			const onClientClose = () => {
-				if (!reply.sent) {
-					abortController.abort();
-				}
-			};
-			request.raw.once("close", onClientClose);
+			const abortScope = createResponseCloseAbortScope(reply.raw);
 
 			try {
 				const result = await defaultCepha29OnnxEngine.detect({
@@ -115,7 +110,7 @@ export function registerCephRoutes(app: FastifyInstance, prefix = "/api/orthodon
 					facing: body.facing,
 					mode: body.mode,
 					...(body.preprocess !== undefined ? { preprocess: body.preprocess } : {}),
-					signal: abortController.signal,
+					signal: abortScope.signal,
 				});
 				request.log.info(
 					{
@@ -172,7 +167,7 @@ export function registerCephRoutes(app: FastifyInstance, prefix = "/api/orthodon
 					message: "Не удалось выполнить автоматическую разметку ТРГ. Повторите попытку позже.",
 				});
 			} finally {
-				request.raw.removeListener("close", onClientClose);
+				abortScope.cleanup();
 			}
 		},
 		});

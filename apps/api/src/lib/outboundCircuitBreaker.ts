@@ -1,3 +1,4 @@
+import type { EventEmitter } from "node:events";
 import {
 	createApiLogger,
 	redactInlineUrlSecrets,
@@ -182,6 +183,128 @@ export function combineAbortSignals(
 		signal: controller.signal,
 		cleanup,
 	};
+}
+
+export interface HttpResponseLike
+	extends Pick<EventEmitter, "once" | "removeListener"> {
+	readonly writableEnded?: boolean | undefined;
+	readonly writableFinished?: boolean | undefined;
+	readonly destroyed?: boolean | undefined;
+}
+
+export interface ResponseCloseAbortScope {
+	readonly signal: AbortSignal;
+	readonly cleanup: () => void;
+}
+
+function isHttpResponseCompleted(replyRaw: HttpResponseLike): boolean {
+	return replyRaw.writableEnded === true && replyRaw.writableFinished !== false;
+}
+
+/**
+ * Tracks premature client disconnect on an HTTP response (`reply.raw`).
+ * Unlike `request.raw` `"close"` (which fires in Node 18+/24+ right after a
+ * POST/PUT body finishes parsing with `request.raw.destroyed === true`),
+ * `reply.raw` `"close"` fires only once the response finishes or the client
+ * disconnects early (`!writableEnded || writableFinished === false`).
+ */
+export function createResponseCloseAbortScope(
+	replyRaw: HttpResponseLike,
+): ResponseCloseAbortScope {
+	const controller = new AbortController();
+	if (replyRaw.destroyed === true && !isHttpResponseCompleted(replyRaw)) {
+		controller.abort();
+		return { signal: controller.signal, cleanup: () => {} };
+	}
+
+	let cleaned = false;
+	const cleanup = (): void => {
+		if (cleaned) return;
+		cleaned = true;
+		replyRaw.removeListener("close", onClose);
+		replyRaw.removeListener("finish", cleanup);
+	};
+	const onClose = (): void => {
+		const shouldAbort = !isHttpResponseCompleted(replyRaw);
+		cleanup();
+		if (shouldAbort) {
+			controller.abort();
+		}
+	};
+
+	replyRaw.once("close", onClose);
+	replyRaw.once("finish", cleanup);
+	return { signal: controller.signal, cleanup };
+}
+
+export interface AttachResponseStreamAbortGuardOptions {
+	readonly requestRaw?: Pick<EventEmitter, "once" | "removeListener"> | undefined;
+}
+
+/**
+ * Destroys a readable response stream if the client disconnects before the
+ * response finishes (`reply.raw` `"close"` or optional `request.raw` `"aborted"`),
+ * and detaches all listeners idempotently once the stream ends, closes, errors,
+ * or the response finishes.
+ */
+export function attachResponseStreamAbortGuard<
+	T extends NodeJS.ReadableStream & {
+		readonly destroyed?: boolean | undefined;
+		readonly readableEnded?: boolean | undefined;
+		destroy: () => void;
+	},
+>(
+	replyRaw: HttpResponseLike,
+	stream: T,
+	options?: AttachResponseStreamAbortGuardOptions | undefined,
+): { readonly stream: T; readonly cleanup: () => void } {
+	const destroyStream = (): void => {
+		if (!stream.destroyed && !stream.readableEnded) {
+			stream.destroy();
+		}
+	};
+
+	if (replyRaw.destroyed === true && !isHttpResponseCompleted(replyRaw)) {
+		destroyStream();
+		return { stream, cleanup: () => {} };
+	}
+
+	const requestRaw = options?.requestRaw;
+	let cleaned = false;
+	const cleanup = (): void => {
+		if (cleaned) return;
+		cleaned = true;
+		replyRaw.removeListener("close", onReplyClose);
+		replyRaw.removeListener("finish", cleanup);
+		if (requestRaw) {
+			requestRaw.removeListener("aborted", onRequestAborted);
+		}
+		stream.removeListener("end", cleanup);
+		stream.removeListener("close", cleanup);
+		stream.removeListener("error", cleanup);
+	};
+	const onReplyClose = (): void => {
+		const shouldDestroy = !isHttpResponseCompleted(replyRaw);
+		cleanup();
+		if (shouldDestroy) {
+			destroyStream();
+		}
+	};
+	const onRequestAborted = (): void => {
+		cleanup();
+		destroyStream();
+	};
+
+	replyRaw.once("close", onReplyClose);
+	replyRaw.once("finish", cleanup);
+	if (requestRaw) {
+		requestRaw.once("aborted", onRequestAborted);
+	}
+	stream.once("end", cleanup);
+	stream.once("close", cleanup);
+	stream.once("error", cleanup);
+
+	return { stream, cleanup };
 }
 
 /**

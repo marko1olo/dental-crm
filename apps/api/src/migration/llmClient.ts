@@ -4,7 +4,7 @@
  * Stage 3: Unified Built-in LLM Client for Omni-Migrator 2.0 (D-19).
  * Replaces legacy createAIPlanNeuralConfig() with DENTE's OmniLlmGateway + clinicalModelRouter
  * (SOTA_SMART_CASCADE / SOTA_FAST_CASCADE), stripReasoning(), BYOK support, BoundedTtlMap caching,
- * AbortSignal.timeout, and fail-closed 152-FZ Zero-PII payload inspection.
+ * combineAbortSignals, and fail-closed 152-FZ Zero-PII payload inspection.
  */
 
 import { z } from "zod";
@@ -25,6 +25,7 @@ import {
 } from "../ai/router/modelAdapters.js";
 import { agentRouterClient } from "../ai/agentRouterClient.js";
 import { BoundedTtlMap } from "../lib/boundedTtlMap.js";
+import { combineAbortSignals } from "../lib/outboundCircuitBreaker.js";
 import { createApiLogger, safeLogError } from "../observability/logger.js";
 import { assertZeroPiiInLlmPayload, PiiLeakPreventionError } from "./piiAnonymizer.js";
 
@@ -227,6 +228,7 @@ export async function requestLlmJson<T>(
 
 	let lastError: string | null = null;
 	for (const modelId of cascade.slice(0, 3)) {
+		const { signal, cleanup: cleanupAbort } = combineAbortSignals(timeoutMs);
 		try {
 			const result = await activeGateway.generateStructuredJson(
 				request.schema,
@@ -239,7 +241,7 @@ export async function requestLlmJson<T>(
 					maxTokens: request.maxTokens ?? (tier === "smart" ? 2048 : 1024),
 					responseFormat: { type: "json_object" },
 					timeoutMs,
-					signal: AbortSignal.timeout(timeoutMs),
+					signal,
 					...(request.apiKey ? { apiKey: request.apiKey } : {}),
 					...(request.baseUrl ? { baseUrl: request.baseUrl } : {}),
 				},
@@ -278,6 +280,8 @@ export async function requestLlmJson<T>(
 			) {
 				break;
 			}
+		} finally {
+			cleanupAbort();
 		}
 	}
 

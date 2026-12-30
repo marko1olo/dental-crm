@@ -17,6 +17,7 @@ import {
 	hasExcessiveForeignScriptVisionOutput,
 	type ProviderSlot,
 } from "./visionTypes.js";
+import { combineAbortSignals } from "../../lib/outboundCircuitBreaker.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
 import {
 	AiPrivacyBlockedError,
@@ -221,9 +222,12 @@ export async function callRfVisionBatchCompletion(input: {
 			messages: [{ role: "user", content: userContent }],
 		});
 
+		let cleanupAbort = (): void => {};
 		try {
 			let resp: Response;
 			if (provider !== "ollama" && isSealedGatewayUrl(baseUrl)) {
+				const combined = combineAbortSignals(timeoutMs);
+				cleanupAbort = combined.cleanup;
 				const sealedRes = await executeSealedGatewayRequest({
 					gatewayBaseUrl: baseUrl,
 					path: "/chat/completions",
@@ -233,7 +237,7 @@ export async function callRfVisionBatchCompletion(input: {
 					privacyMode: "rf_only",
 					dataResidency: "rf_only",
 					...(input.fetchFn ? { fetchFn: input.fetchFn } : {}),
-					signal: AbortSignal.timeout(timeoutMs),
+					signal: combined.signal,
 				});
 				resp = sealedRes.response;
 			} else {
@@ -251,18 +255,22 @@ export async function callRfVisionBatchCompletion(input: {
 					"Content-Type": "application/json",
 					...(apiKey ? { Authorization: authHeader } : {}),
 				};
-				resp = input.fetchFn
-					? await input.fetchFn(endpoint, {
-							method: "POST",
-							headers,
-							body: serializedBody,
-							signal: AbortSignal.timeout(timeoutMs),
-						})
-					: await fetchWithProviderTimeout(
-							endpoint,
-							{ method: "POST", headers, body: serializedBody },
-							timeoutMs,
-						);
+				if (input.fetchFn) {
+					const combined = combineAbortSignals(timeoutMs);
+					cleanupAbort = combined.cleanup;
+					resp = await input.fetchFn(endpoint, {
+						method: "POST",
+						headers,
+						body: serializedBody,
+						signal: combined.signal,
+					});
+				} else {
+					resp = await fetchWithProviderTimeout(
+						endpoint,
+						{ method: "POST", headers, body: serializedBody },
+						timeoutMs,
+					);
+				}
 			}
 			if (!resp.ok) {
 				logger.warn(
@@ -298,6 +306,8 @@ export async function callRfVisionBatchCompletion(input: {
 				{ err: safeLogError(err), provider, model },
 				"RF/local vision batch attempt failed",
 			);
+		} finally {
+			cleanupAbort();
 		}
 	}
 	return null;

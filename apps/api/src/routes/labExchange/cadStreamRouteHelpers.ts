@@ -2,6 +2,7 @@ import { Readable } from "node:stream";
 import { LAB_REVISION_STAGE_VALUES } from "@dental/shared";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
+import { attachResponseStreamAbortGuard } from "../../lib/outboundCircuitBreaker.js";
 
 export const CAD_BINARY_CONTENT_TYPES = [
 	"application/octet-stream",
@@ -69,15 +70,7 @@ export function attachDownloadStreamAbortCleanup(
 	reply: FastifyReply,
 	stream: Readable,
 ): void {
-	const cleanup = () => {
-		if (!stream.destroyed && !stream.readableEnded) {
-			stream.destroy();
-		}
-	};
-	request.raw.once("aborted", cleanup);
-	reply.raw.once("close", () => {
-		if (!reply.raw.writableEnded) {
-			cleanup();
-		}
+	attachResponseStreamAbortGuard(reply.raw, stream, {
+		requestRaw: request.raw,
 	});
 }

@@ -108,6 +108,46 @@ function isEnoentError(err: unknown): boolean {
 	return typeof err === "object" && err !== null && "code" in err && err.code === "ENOENT";
 }
 
+function pipeCachedAudioStream(
+	reply: FastifyReply,
+	stream: fs.ReadStream,
+): Promise<void> {
+	return new Promise<void>((resolve) => {
+		let settled = false;
+		const cleanupListeners = () => {
+			reply.raw.removeListener("close", onReplyClose);
+			reply.raw.removeListener("finish", finish);
+			stream.removeListener("end", finish);
+			stream.removeListener("error", onStreamError);
+			stream.removeListener("close", finish);
+		};
+		const finish = () => {
+			if (settled) return;
+			settled = true;
+			cleanupListeners();
+			resolve();
+		};
+		const onReplyClose = () => {
+			const completed =
+				reply.raw.writableEnded === true && reply.raw.writableFinished !== false;
+			if (!completed && !stream.destroyed) {
+				stream.destroy();
+			}
+			finish();
+		};
+		const onStreamError = () => {
+			if (!reply.raw.writableEnded) reply.raw.end();
+			finish();
+		};
+		reply.raw.once("close", onReplyClose);
+		reply.raw.once("finish", finish);
+		stream.once("end", finish);
+		stream.once("error", onStreamError);
+		stream.once("close", finish);
+		stream.pipe(reply.raw);
+	});
+}
+
 async function executeStreamRecording(params: {
 	orgId: string;
 	runReadTx: <T>(fn: (tx: TenantDb) => Promise<T>) => Promise<T>;
@@ -226,24 +266,10 @@ async function executeStreamRecording(params: {
 					"X-Audio-Cache": "HIT",
 				});
 
-				return new Promise<void>((resolve) => {
-					const stream = fs.createReadStream(cacheFilePath, { start, end });
-					const cleanup = () => {
-						if (!stream.destroyed) stream.destroy();
-						resolve();
-					};
-					reply.raw.once("close", cleanup);
-					stream.once("end", () => {
-						reply.raw.off("close", cleanup);
-						resolve();
-					});
-					stream.once("error", () => {
-						reply.raw.off("close", cleanup);
-						if (!reply.raw.writableEnded) reply.raw.end();
-						resolve();
-					});
-					stream.pipe(reply.raw);
-				});
+				return pipeCachedAudioStream(
+					reply,
+					fs.createReadStream(cacheFilePath, { start, end }),
+				);
 			}
 		}
 
@@ -257,24 +283,7 @@ async function executeStreamRecording(params: {
 			"X-Audio-Cache": "HIT",
 		});
 
-		return new Promise<void>((resolve) => {
-			const stream = fs.createReadStream(cacheFilePath);
-			const cleanup = () => {
-				if (!stream.destroyed) stream.destroy();
-				resolve();
-			};
-			reply.raw.once("close", cleanup);
-			stream.once("end", () => {
-				reply.raw.off("close", cleanup);
-				resolve();
-			});
-			stream.once("error", () => {
-				reply.raw.off("close", cleanup);
-				if (!reply.raw.writableEnded) reply.raw.end();
-				resolve();
-			});
-			stream.pipe(reply.raw);
-		});
+		return pipeCachedAudioStream(reply, fs.createReadStream(cacheFilePath));
 	}
 
 	// 2. Проксирование и прогрев кэша из удалённой АТС с защитой SSRF
@@ -290,26 +299,10 @@ async function executeStreamRecording(params: {
 	const targetUrl = ssrf.parsedUrl;
 	return new Promise<void>((resolve) => {
 		let settled = false;
-		const done = () => {
-			if (!settled) {
-				settled = true;
-				resolve();
-			}
-		};
-		const client = targetUrl.protocol === "https:" ? https : http;
-		const reqHeaders: Record<string, string> = {
-			"User-Agent": "DenteDentalCRM-AudioProxy/1.0",
-		};
-		if (request.headers.range) {
-			reqHeaders.range = request.headers.range;
-		}
-		if (request.headers["if-none-match"]) {
-			reqHeaders["If-None-Match"] = request.headers["if-none-match"];
-		}
-
 		let activeCacheStream: fs.WriteStream | null = null;
 		let activeTempFilePath = "";
 		let abortedByClient = false;
+		let proxyReq: http.ClientRequest | null = null;
 
 		const cleanupTempFile = async (tempPath: string) => {
 			if (!tempPath) return;
@@ -322,7 +315,45 @@ async function executeStreamRecording(params: {
 			}
 		};
 
-		const proxyReq = client.get(targetUrl.href, { timeout: 10000, headers: reqHeaders }, async (proxyRes) => {
+		const onReplyClose = () => {
+			const completed =
+				reply.raw.writableEnded === true && reply.raw.writableFinished !== false;
+			if (!completed) {
+				abortedByClient = true;
+				if (proxyReq && !proxyReq.destroyed) proxyReq.destroy();
+				if (activeCacheStream && !activeCacheStream.destroyed) {
+					activeCacheStream.destroy();
+					activeCacheStream = null;
+				}
+				if (activeTempFilePath) {
+					void cleanupTempFile(activeTempFilePath);
+				}
+				done();
+			}
+		};
+
+		const done = () => {
+			if (!settled) {
+				settled = true;
+				reply.raw.removeListener("close", onReplyClose);
+				resolve();
+			}
+		};
+
+		reply.raw.once("close", onReplyClose);
+
+		const client = targetUrl.protocol === "https:" ? https : http;
+		const reqHeaders: Record<string, string> = {
+			"User-Agent": "DenteDentalCRM-AudioProxy/1.0",
+		};
+		if (request.headers.range) {
+			reqHeaders.range = request.headers.range;
+		}
+		if (request.headers["if-none-match"]) {
+			reqHeaders["If-None-Match"] = request.headers["if-none-match"];
+		}
+
+		const activeReq = client.get(targetUrl.href, { timeout: 10000, headers: reqHeaders }, async (proxyRes) => {
 			const statusCode = proxyRes.statusCode || 500;
 			if (statusCode === 304) {
 				proxyRes.resume();
@@ -345,7 +376,7 @@ async function executeStreamRecording(params: {
 			const declaredLen = typeof declaredLenRaw === "string" ? Number.parseInt(declaredLenRaw, 10) : Number.NaN;
 			if (Number.isFinite(declaredLen) && declaredLen > MAX_AUDIO_STREAM_BYTES) {
 				proxyRes.destroy();
-				proxyReq.destroy();
+				activeReq.destroy();
 				if (!reply.raw.headersSent) {
 					reply.status(413).send({ error: "RecordingTooLarge", message: "Аудиозапись превышает допустимый размер (100 МБ)." });
 				}
@@ -417,7 +448,7 @@ async function executeStreamRecording(params: {
 					request.log.warn({ eventId, streamedBytes }, reason);
 				}
 				if (!proxyRes.destroyed) proxyRes.destroy();
-				if (!proxyReq.destroyed) proxyReq.destroy();
+				if (!activeReq.destroyed) activeReq.destroy();
 				if (cacheWriteStream) {
 					cacheWriteStream.destroy();
 					cacheWriteStream = null;
@@ -486,24 +517,10 @@ async function executeStreamRecording(params: {
 				void abortStream("[TelephonyStream] Stream error from PBX audio proxy", proxyErr);
 			});
 		});
+		proxyReq = activeReq;
 
-		reply.raw.once("close", () => {
-			if (!reply.raw.writableEnded) {
-				abortedByClient = true;
-				if (!proxyReq.destroyed) proxyReq.destroy();
-				if (activeCacheStream && !activeCacheStream.destroyed) {
-					activeCacheStream.destroy();
-					activeCacheStream = null;
-				}
-				if (activeTempFilePath) {
-					void cleanupTempFile(activeTempFilePath);
-				}
-				done();
-			}
-		});
-
-		proxyReq.on("timeout", () => {
-			proxyReq.destroy();
+		activeReq.on("timeout", () => {
+			activeReq.destroy();
 			if (!reply.raw.headersSent) {
 				reply.status(504).send({ error: "GatewayTimeout", message: "Timeout connecting to PBX audio server" });
 			} else if (!reply.raw.writableEnded) {
@@ -512,7 +529,7 @@ async function executeStreamRecording(params: {
 			done();
 		});
 
-		proxyReq.on("error", (reqErr) => {
+		activeReq.on("error", (reqErr) => {
 			if (abortedByClient) return done();
 			request.log.warn(
 				{ err: reqErr, eventId, targetUrl: maskRecordingUrlForLog(targetUrl.href) },
