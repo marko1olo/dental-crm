@@ -6,6 +6,7 @@ import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 import { computeWcagContrastRatio } from "@dental/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import postcss from "postcss";
 import React, { useState } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createTestDashboard } from "../components/schedule/__tests__/scheduleTestFixtures";
@@ -108,10 +109,24 @@ function withMockDocument<T>(fn: () => Promise<T>): Promise<T> {
 	});
 }
 
-function extractRuleBody(cssText: string, selector: string): string {
-	const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-	const re = new RegExp(`${escaped}\\s*\\{([^}]*)\\}`);
-	return re.exec(cssText)?.[1] ?? "";
+function extractHtmlStyleDecls(html: string, selector: string): Map<string, string> {
+	const styleMatch = /<style[^>]*>([\s\S]*?)<\/style>/i.exec(html);
+	assert.ok(styleMatch?.[1], "Expected inline <style> block in HTML");
+	const root = postcss.parse(styleMatch[1], { from: "inline.html" });
+	const target = selector.replace(/\s+/g, " ").trim();
+	const decls = new Map<string, string>();
+	root.walkRules((rule) => {
+		const members = rule.selector
+			.replace(/\s+/g, " ")
+			.split(",")
+			.map((s) => s.trim());
+		if (!members.includes(target)) return;
+		rule.walkDecls((decl) => {
+			decls.set(decl.prop.trim().toLowerCase(), decl.value.trim());
+		});
+	});
+	assert.ok(decls.size > 0, `Expected CSS declarations for selector "${selector}"`);
+	return decls;
 }
 
 describe("Batch175 — DayConfirmationsMenu wiring, PWA/Android #0f766e, and hygiene baseline (6G)", () => {
@@ -470,11 +485,13 @@ describe("Batch175 — DayConfirmationsMenu wiring, PWA/Android #0f766e, and hyg
 		assert.equal(indexHtml.includes('<meta name="theme-color" content="#0f766e" />'), true);
 
 		const offlineHtml = readFileSync(path.join(REPO_ROOT, "apps/web/public/offline.html"), "utf8");
-		const btnRule = extractRuleBody(offlineHtml, ".btn");
-		const btnHoverRule = extractRuleBody(offlineHtml, ".btn:hover");
-		assert.equal(btnRule.includes("background: #0f766e;"), true);
-		assert.equal(btnHoverRule.includes("background: #115e59;"), true);
-		assert.ok(computeWcagContrastRatio("#ffffff", "#115e59") >= 7);
+		const btnDecls = extractHtmlStyleDecls(offlineHtml, ".btn");
+		const btnHoverDecls = extractHtmlStyleDecls(offlineHtml, ".btn:hover");
+		assert.equal(btnDecls.get("background"), "#0f766e");
+		assert.equal(btnDecls.get("color"), "#ffffff");
+		assert.equal(btnHoverDecls.get("background"), "#115e59");
+		assert.ok(computeWcagContrastRatio(btnDecls.get("color") ?? "", btnDecls.get("background") ?? "") >= 4.5);
+		assert.ok(computeWcagContrastRatio(btnDecls.get("color") ?? "", btnHoverDecls.get("background") ?? "") >= 7);
 
 		const stylesXml = readFileSync(path.join(REPO_ROOT, "android/app/src/main/res/values/styles.xml"), "utf8");
 		assert.equal(stylesXml.includes('<item name="colorPrimary">#0f766e</item>'), true);

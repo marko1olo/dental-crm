@@ -21,8 +21,8 @@
 }
 
 .fast-print-modal-container {
-	background: var(--paper, var(--paper));
-	color: var(--ink, var(--ink));
+	background: var(--paper);
+	color: var(--ink);
 	border: 1px solid var(--line, #e2e8f0);
 	border-radius: 16px;
 	width: 100%;
@@ -86,7 +86,7 @@
 	font-size: 13.5px;
 	font-weight: 700;
 	white-space: nowrap;
-	color: var(--ink, var(--ink));
+	color: var(--ink);
 }
 
 :is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], .dark) .fast-print-title {
@@ -100,7 +100,7 @@
 	gap: 4px;
 	padding: 3px;
 	border-radius: 8px;
-	background: var(--paper, var(--paper));
+	background: var(--paper);
 	border: 1px solid var(--line, #e2e8f0);
 }
 

@@ -43,25 +43,25 @@
 	box-shadow: 0 16px 48px 0 rgba(31, 38, 135, 0.15);
 }
 
-/* Global Toast Integration (10 Themes & WCAG AAA Harmony, Mandates 8d, 8p) */
+/* Global Toast Integration SSOT (11 Themes & WCAG AA/AAA Harmony, Mandates 8d, 8p) */
 .sa-toast {
-	background: var(--paper-strong, #18181b) !important;
-	color: var(--ink, #f8fafc) !important;
-	border: 1px solid var(--line, rgba(255, 255, 255, 0.12)) !important;
-	box-shadow: var(--shadow-3, 0 12px 32px rgba(0, 0, 0, 0.35)) !important;
-	border-radius: 12px !important;
+	background: var(--paper-strong);
+	color: var(--ink);
+	border: 1px solid var(--line);
+	box-shadow: var(--shadow-3);
+	border-radius: 12px;
 }
 
 .sa-toast span {
-	color: var(--ink, #f8fafc);
+	color: var(--ink);
 }
 
 .sa-toast button {
-	color: var(--muted, #94a3b8);
+	color: var(--muted);
 }
 
 .sa-toast button:hover {
-	color: var(--ink, #f8fafc);
+	color: var(--ink);
 }
 
 .sa-toast--success {
@@ -71,16 +71,19 @@
 }
 
 .sa-toast--error {
-	background: var(--paper-strong, #18181b) !important;
-	border-color: var(--bad-fg, #ef4444) !important;
+	background: var(--paper-strong);
+	border-color: var(--bad-fg);
+	color: var(--ink);
 }
 
 .sa-toast--warning {
-	background: var(--paper-strong, #18181b) !important;
-	border-color: var(--warning-fg, #f59e0b) !important;
+	background: var(--paper-strong);
+	border-color: var(--warn-fg);
+	color: var(--ink);
 }
 
 .sa-toast--info {
-	background: var(--paper-strong, #18181b) !important;
-	border-color: var(--teal, #14b8a6) !important;
+	background: var(--paper-strong);
+	border-color: var(--info-fg);
+	color: var(--ink);
 }

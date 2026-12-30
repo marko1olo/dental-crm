@@ -68,7 +68,7 @@ export const LeadMobileSheetContactCard: React.FC<
 						)}
 						target="_blank"
 						rel="noopener noreferrer"
-						className="min-h-[44px] px-3 rounded-[12px] bg-[#25D366] text-white font-semibold text-[14px] flex items-center justify-center gap-2 shadow-xs active:scale-[0.98] transition-transform no-underline"
+						className="min-h-[44px] px-3 rounded-[12px] bg-[#15803d] hover:bg-[#166534] text-white font-semibold text-[14px] flex items-center justify-center gap-2 shadow-xs active:scale-[0.98] transition-colors no-underline"
 						data-testid="bottom-sheet-whatsapp-btn"
 					>
 						<MessageSquare size={16} />

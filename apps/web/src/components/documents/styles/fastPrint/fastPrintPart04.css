@@ -19,7 +19,7 @@
 }
 
 :is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], .dark) .fast-print-preview-scroll {
-	background: var(--paper-canvas, var(--paper-soft));
+	background: var(--paper-canvas);
 }
 
 /* ── Лист документа на экране (Light: бумага var(--paper); Dark: благородный сланец var(--ink) без слепящих пятен) ── */

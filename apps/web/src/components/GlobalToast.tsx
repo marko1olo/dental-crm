@@ -98,46 +98,26 @@ export function GlobalToastView({
 	// Clean theme-token styles without heavy animation libraries (optimized for low-end Celeron/Core i3)
 	return (
 		<div
-			className={`sa-toast sa-toast--${toast.type} ${isModalOpen ? "sa-toast--modal-active" : ""} fixed ${desktopPositionClass} ${mobilePositionClass} flex max-md:flex-wrap items-center gap-2.5 px-3.5 py-2.5 max-w-[min(28rem,calc(100vw-24px))] text-xs sm:text-sm shadow-lg rounded-xl transition-all select-none border font-medium pointer-events-auto`}
+			className={`sa-toast sa-toast--${toast.type} ${isModalOpen ? "sa-toast--modal-active" : ""} fixed ${desktopPositionClass} ${mobilePositionClass} z-[var(--z-toast,200)] flex max-md:flex-wrap items-center gap-2.5 px-3.5 py-2.5 max-w-[min(28rem,calc(100vw-24px))] text-xs sm:text-sm rounded-xl transition-all select-none font-medium pointer-events-auto`}
 			data-testid="global-toast"
 			role="status"
 			aria-live="polite"
-			style={{
-				zIndex: "var(--z-toast, 200)",
-				display: "flex",
-				alignItems: "center",
-				gap: "10px",
-				backgroundColor: "var(--paper-strong, #18181b)",
-				color: "var(--ink, #f8fafc)",
-				borderRadius: "12px",
-				boxShadow: "0 8px 24px rgba(0,0,0,0.35)",
-				pointerEvents: "auto",
-				border:
-					toast.type === "error"
-						? "1px solid rgba(244,63,94,0.6)"
-						: toast.type === "warning"
-							? "1px solid rgba(245,158,11,0.6)"
-							: "1px solid var(--line, rgba(255,255,255,0.18))",
-			}}
 		>
 			<div className="flex items-center gap-2 min-w-0 flex-1 max-md:basis-[calc(100%-60px)]">
 				{toast.type === "error" && (
-					<AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
+					<AlertCircle className="w-4 h-4 text-[var(--bad-fg)] shrink-0" />
 				)}
 				{toast.type === "warning" && (
-					<AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
+					<AlertTriangle className="w-4 h-4 text-[var(--warn-fg)] shrink-0" />
 				)}
 				{toast.type === "success" && (
-					<CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+					<CheckCircle2 className="w-4 h-4 text-[var(--ok-fg)] shrink-0" />
 				)}
 				{toast.type === "info" && (
-					<Info className="w-4 h-4 text-cyan-400 shrink-0" />
+					<Info className="w-4 h-4 text-[var(--info-fg)] shrink-0" />
 				)}
 
-				<span
-					className="font-medium min-w-0 flex-1 leading-snug break-words text-xs sm:text-sm"
-					style={{ color: "var(--ink, #f8fafc)" }}
-				>
+				<span className="font-medium min-w-0 flex-1 leading-snug break-words text-xs sm:text-sm text-[var(--ink)]">
 					{toast.text}
 				</span>
 			</div>

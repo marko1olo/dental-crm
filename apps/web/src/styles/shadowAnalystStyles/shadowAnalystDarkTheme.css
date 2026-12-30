@@ -22,26 +22,6 @@
 	border-bottom-color: var(--line);
 }
 
-[data-theme="dark"] .sa-toast--error,
-[data-theme="night"] .sa-toast--error,
-.dark .sa-toast--error,
-[data-theme="oled"] .sa-toast--error {
-	background: var(--bad-bg);
-	border-color: var(--bad-fg);
-	color: var(--ink);
-}
-
-[data-theme="dark"] .sa-toast,
-[data-theme="night"] .sa-toast,
-[data-theme="cyber_xray"] .sa-toast,
-[data-theme="cyber-xray"] .sa-toast,
-[data-theme="ocean"] .sa-toast,
-.dark .sa-toast,
-.dark .sa-toast span,
-[data-theme="oled"] .sa-toast {
-	color: var(--ink);
-}
-
 [data-theme="dark"] .sa-tooth-row,
 [data-theme="night"] .sa-tooth-row,
 .dark .sa-tooth-row,

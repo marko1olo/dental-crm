@@ -35,10 +35,6 @@
 	font-size: 0.8125rem; line-height: 1.4;
 }
 
-.sa-toast--error {
-	background: var(--bad-bg, #fef2f2); border: 1px solid var(--bad-fg, #fca5a5); color: var(--bad-fg, #991b1b);
-}
-
 .sa-ai-badge, .imaging-row .sa-ai-badge {
 	position: absolute; bottom: 3px; right: 3px; display: inline-flex; align-items: center; gap: 2px;
 	padding: 1px 5px; background: var(--palette-graphite-950); color: var(--palette-teal-300);

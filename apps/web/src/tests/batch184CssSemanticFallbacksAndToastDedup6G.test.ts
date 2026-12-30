@@ -67,8 +67,6 @@ const SIX_FALLBACK_FILES = [
 	"styles/documentStyles/documentsThemeTokens.css",
 ] as const;
 
-const KNOWN_OUT_OF_SCOPE_SELF_REF_PREFIX = "components/documents/styles/fastPrint/";
-
 interface ParsedCssFile {
 	readonly relPath: string;
 	readonly root: Root;
@@ -208,10 +206,7 @@ describe("Batch 184: WhatsApp hex zero, self-ref var zero, 6-file semantic fallb
 		assert.equal(getDeclMap(chipRule).get("color"), "var(--primary-text)");
 
 		const allSelfRefs = collectDeclHits(allCssFiles, SELF_REF_VAR_RE);
-		const unexpected = allSelfRefs.filter((hit) => !hit.startsWith(KNOWN_OUT_OF_SCOPE_SELF_REF_PREFIX));
-		assert.deepEqual(unexpected, [], `Unexpected self-referencing CSS vars:\n${unexpected.join("\n")}`);
-		const fastPrintCount = allSelfRefs.length - unexpected.length;
-		assert.equal(fastPrintCount, 10, `Expected 10 tracked fastPrint self-refs, got ${fastPrintCount}`);
+		assert.deepEqual(allSelfRefs, [], `Unexpected self-referencing CSS vars:\n${allSelfRefs.join("\n")}`);
 	});
 
 	it("3. All 6 Batch176 CSS files have zero stale semantic fallbacks; tokens resolve & dark doc badges pass AA", () => {

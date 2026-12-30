@@ -17,7 +17,7 @@
 }
 
 .fast-print-tab-btn:hover {
-	color: var(--ink, var(--ink));
+	color: var(--ink);
 }
 
 :is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], .dark) .fast-print-tab-btn {
@@ -67,7 +67,7 @@
 	width: 32px;
 	border-radius: 8px;
 	border: 1px solid var(--line, #e2e8f0);
-	background: var(--paper, var(--paper));
+	background: var(--paper);
 	color: var(--muted, #64748b);
 	display: inline-flex;
 	align-items: center;
@@ -88,7 +88,7 @@
 	justify-content: space-between;
 	padding: 6px 14px;
 	border-bottom: 1px solid var(--line, #e2e8f0);
-	background: var(--paper, var(--paper));
+	background: var(--paper);
 	gap: 10px;
 	flex-shrink: 0;
 }
