@@ -1,5 +1,6 @@
 import { and, desc, eq, ilike, isNull, or } from "drizzle-orm";
 import { z } from "zod";
+import { requireSafeKopecksNumber } from "../../core/safeJson.js";
 import { recordAuditWithMetaInTx } from "../../db/auditQuery.js";
 import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import {
@@ -130,7 +131,11 @@ export const managePricelistUiAndTemplatesTool: DentalToolEntry<
 			);
 		}
 		const targetServiceId = args.serviceId;
-		const nextPriceKopecks = BigInt(Math.round(args.priceKopecks));
+		const safePriceKopecks = requireSafeKopecksNumber(args.priceKopecks, "priceKopecks");
+		if (safePriceKopecks < 0) {
+			throw new RangeError(`priceKopecks не может быть отрицательным: ${String(safePriceKopecks)}`);
+		}
+		const nextPriceKopecks = BigInt(safePriceKopecks);
 		const [updated] = await withTenantWriteCtx(actor.organizationId, async (tx) =>
 			tx
 				.update(services)

@@ -11,9 +11,10 @@
  * - Payment, refund, shift close, and expense recording are HARD_LOCK actions (2-phase confirm).
  */
 
-import { calculatePercentDiscountKopecks, kopecksToRubles } from "@dental/shared";
+import { basisPointsFromPercent, kopecksToRubles } from "@dental/shared";
 import { and, asc, desc, eq, inArray, or, sql } from "drizzle-orm";
 import { z } from "zod";
+import { requireSafeKopecksNumber } from "../../../core/safeJson.js";
 import { withTenantReadCtx, withTenantWriteCtx } from "../../../db/rls.js";
 import {
 	advanceDepositTaggings,
@@ -175,6 +176,27 @@ export const manageBillingCashboxSchema = z.discriminatedUnion("action", [
 ]);
 
 export type ManageBillingCashboxInput = z.infer<typeof manageBillingCashboxSchema>;
+
+function calculatePercentDiscountKopecksBigInt(
+	amountKopecks: bigint,
+	percent: number,
+): bigint {
+	if (amountKopecks <= 0n || !Number.isFinite(percent) || percent <= 0) {
+		return 0n;
+	}
+	const safePercent = Math.min(100, percent);
+	if (safePercent >= 100) {
+		return amountKopecks;
+	}
+	const basisPoints = BigInt(basisPointsFromPercent(safePercent));
+	if (basisPoints <= 0n) {
+		return 0n;
+	}
+	if (basisPoints >= 10_000n) {
+		return amountKopecks;
+	}
+	return (amountKopecks * basisPoints + 5_000n) / 10_000n;
+}
 
 export async function handleManageBillingCashbox(
 	args: ManageBillingCashboxInput,
@@ -831,15 +853,18 @@ export async function handleManageBillingCashbox(
 				const originalKop = inv.totalPriceKopecks;
 				let discountKop: bigint;
 				if (args.discountKopecks !== undefined) {
-					discountKop = BigInt(args.discountKopecks);
-				} else if (args.discountPercent === 100) {
-					discountKop = originalKop;
+					const safeDiscountKop = requireSafeKopecksNumber(
+						args.discountKopecks,
+						"discountKopecks",
+					);
+					if (safeDiscountKop < 0) {
+						return buildValidationOutcome("discountKopecks не может быть отрицательным.");
+					}
+					discountKop = BigInt(safeDiscountKop);
 				} else {
-					discountKop = BigInt(
-						calculatePercentDiscountKopecks(
-							Number(originalKop),
-							args.discountPercent ?? 0,
-						),
+					discountKop = calculatePercentDiscountKopecksBigInt(
+						originalKop,
+						args.discountPercent ?? 0,
 					);
 				}
 				const clampedDiscount = discountKop > originalKop ? originalKop : discountKop;

@@ -840,8 +840,8 @@ export async function handleApplyVisitBundle(
 						priceId: item.priceId,
 						name: item.name,
 						quantity: item.quantity,
-						price: kopecksToNumericString(Number(unitKop)),
-						discount: kopecksToNumericString(Number(discKop)),
+						price: kopecksToNumericString(unitKop),
+						discount: kopecksToNumericString(discKop),
 						priceKopecks: unitKop,
 						discountKopecks: discKop,
 						phase: item.phase,
@@ -872,7 +872,7 @@ export async function handleApplyVisitBundle(
 					.update(treatmentPlans)
 					.set({
 						totalPriceKopecks: totalPlanKop,
-						totalPrice: kopecksToNumericString(Number(totalPlanKop)),
+						totalPrice: kopecksToNumericString(totalPlanKop),
 						version: sql`${treatmentPlans.version} + 1`,
 						updatedAt: now,
 					})

@@ -32,7 +32,8 @@ import {
 } from "@dental/shared";
 import { BoundedTtlMap } from "../lib/boundedTtlMap.js";
 import { createApiLogger, safeLogError } from "../observability/logger.js";
-import { authTokenSecret } from "../security/authSecret.js";
+import { assertNonBannedSecret, authTokenSecret } from "../security/authSecret.js";
+import { namedDevelopmentModeActive } from "../security/bypass.js";
 import { signToken } from "../utils/cryptoHelper.js";
 import { getPrimaryLanIp } from "./lanDiscoveryService.js";
 import {
@@ -181,7 +182,14 @@ export class LanMeshAutoJoinService {
 
 		this.pinTtlMs = config.pinTtlMs || 15 * 60 * 1000; // 15 minutes
 		this.graceTtlMs = config.graceTtlMs || 60 * 1000; // 60 seconds grace on old PIN
-		this.secret = config.secret || process.env.DENTE_MESH_SECRET || authTokenSecret();
+		const explicitMeshSecret = config.secret?.trim();
+		const envMeshSecret = process.env.DENTE_MESH_SECRET?.trim();
+		const strictMeshSecretLength = !namedDevelopmentModeActive();
+		this.secret = explicitMeshSecret
+			? assertNonBannedSecret(explicitMeshSecret, "DENTE_MESH_SECRET", strictMeshSecretLength)
+			: envMeshSecret
+				? assertNonBannedSecret(envMeshSecret, "DENTE_MESH_SECRET", strictMeshSecretLength)
+				: authTokenSecret();
 		this.maxAttemptsPerWindow = config.maxAttemptsPerWindow || 5;
 		this.maxGlobalFailedAttempts = Math.max(this.maxAttemptsPerWindow * 3, 15);
 		this.rateLimitWindowMs = config.rateLimitWindowMs || 5 * 60 * 1000; // 5 minutes

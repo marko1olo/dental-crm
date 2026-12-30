@@ -1,12 +1,22 @@
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { requireAuthTokenSecret } from "../../accessGuard.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
+import { assertNonBannedSecret } from "../../security/authSecret.js";
+import { namedDevelopmentModeActive } from "../../security/bypass.js";
 import type { PortalAuthMethod } from "./types.js";
 
 const logger = createApiLogger("budgetTokenManager");
 
 export function getSecretKey(): string {
-	return process.env.BUDGET_PUBLIC_SECRET_KEY || requireAuthTokenSecret();
+	const configured = process.env.BUDGET_PUBLIC_SECRET_KEY?.trim();
+	if (configured) {
+		return assertNonBannedSecret(
+			configured,
+			"BUDGET_PUBLIC_SECRET_KEY",
+			!namedDevelopmentModeActive(),
+		);
+	}
+	return requireAuthTokenSecret();
 }
 
 export function hashIp(ipAddress?: string): string {

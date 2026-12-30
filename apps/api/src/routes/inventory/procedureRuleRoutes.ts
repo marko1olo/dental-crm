@@ -6,7 +6,7 @@ import { and, eq } from "drizzle-orm";
 import type { FastifyInstance, FastifyPluginAsync, FastifyReply } from "fastify";
 import { z } from "zod";
 import { defineTenantMutation, defineTenantQuery } from "../../core/routeFactories.js";
-import { toSafeKopecksNumber } from "../../core/safeJson.js";
+import { requireSafeKopecksNumber } from "../../core/safeJson.js";
 import {
 	inventoryItems,
 	procedureMaterialRules,
@@ -43,18 +43,7 @@ const optionalServiceQuerySchema = z
 	})
 	.strict();
 
-export function requireSafeKopecksNumber(
-	raw: number | bigint | null | undefined,
-	field: string,
-): number {
-	if (raw === null || raw === undefined) return 0;
-	if (typeof raw === "number" && !Number.isSafeInteger(raw)) {
-		throw new RangeError(
-			`${field} out of safe integer range: ${String(raw)}`,
-		);
-	}
-	return toSafeKopecksNumber(raw, Number.NaN);
-}
+export { requireSafeKopecksNumber };
 
 export function resolveRuleUnitCost(row: {
 	unitCostKopecks: number | bigint | null;

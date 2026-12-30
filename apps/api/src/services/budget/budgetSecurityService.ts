@@ -1,15 +1,13 @@
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
-import { requireAuthTokenSecret } from "../../accessGuard.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
+import { getSecretKey } from "../portalBudget/budgetTokenManager.js";
 
 const logger = createApiLogger("budgetSecurityService");
 
 export const MAX_VERIFY_ATTEMPTS = 5;
 export const LOCKOUT_DURATION_MS = 15 * 60 * 1000; // 15 минут
 
-export function getSecretKey(): string {
-	return process.env.BUDGET_PUBLIC_SECRET_KEY || requireAuthTokenSecret();
-}
+export { getSecretKey };
 
 export function hashIp(ipAddress?: string): string {
 	return createHash("sha256").update(ipAddress || "127.0.0.1").digest("hex");
