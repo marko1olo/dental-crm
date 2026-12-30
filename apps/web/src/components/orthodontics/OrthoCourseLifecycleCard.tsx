@@ -58,7 +58,7 @@ export const OrthoCourseLifecycleCard: React.FC<OrthoCourseLifecycleCardProps> =
 }) => {
 	const [courses, setCourses] = useState<readonly OrthoCourseItem[]>([]);
 	const [selectedCourseId, setSelectedCourseId] = useState<string>("");
-	const [coursePriceRub, setCoursePriceRub] = useState<string>("220000");
+	const [coursePriceRub, setCoursePriceRub] = useState<string>("");
 	const [terminationReason, setTerminationReason] = useState<string>(
 		"Досрочное расторжение по заявлению пациента",
 	);
@@ -254,6 +254,8 @@ export const OrthoCourseLifecycleCard: React.FC<OrthoCourseLifecycleCardProps> =
 							<DenteInput
 								label="Стоимость нового курса, ₽"
 								type="number"
+								min={1}
+								placeholder="Укажите сумму в рублях"
 								value={coursePriceRub}
 								onChange={(e) => setCoursePriceRub(e.target.value)}
 							/>

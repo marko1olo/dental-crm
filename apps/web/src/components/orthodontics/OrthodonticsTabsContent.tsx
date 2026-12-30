@@ -5,7 +5,7 @@
  * Брекеты, элайнеры, фотопротокол, ТРГ и клинический дневник SOAP.
  */
 
-import React, { useState, useMemo } from "react";
+import React, { useEffect, useState, useMemo } from "react";
 import { Check, ChevronDown, ChevronUp, Layers, Copy, BookOpen, Camera, Activity, Calculator, Scale, RotateCcw } from "lucide-react";
 import {
 	isSlotMatching,
@@ -75,7 +75,7 @@ export interface OrthodonticsTabsContentProps {
 		| undefined;
 }
 
-const DARKROOM_DEFAULT_CEPH_LANDMARKS: Record<string, PointCoord> = {
+const DARKROOM_TEMPLATE_CEPH_LANDMARKS: Record<string, PointCoord> = {
 	S: { x: 248, y: 150 },
 	N: { x: 544, y: 136 },
 	Or: { x: 518, y: 214 },
@@ -147,6 +147,48 @@ const DARKROOM_TRG_BACKDROP_URI =
 		</svg>`,
 	);
 
+function extractFiniteTrgFromLandmarks(
+	measuredLandmarks: Readonly<Record<string, PointCoord>>,
+	scaleMmPerPixel: number,
+): Record<string, number> {
+	const result = calculateCephalometrics(measuredLandmarks, scaleMmPerPixel);
+	const newTrg: Record<string, number> = {};
+	for (const m of result.measurements) {
+		if (typeof m.value !== "number" || !Number.isFinite(m.value)) continue;
+		if (m.id === "SNA") newTrg.sna = m.value;
+		if (m.id === "SNB") newTrg.snb = m.value;
+		if (m.id === "ANB") newTrg.anb = m.value;
+		if (m.id === "1-NA-Angle") newTrg.u1_na = m.value;
+		if (m.id === "1-NB-Angle") newTrg.l1_nb = m.value;
+		if (m.id === "FMA") newTrg.fma = m.value;
+	}
+	return newTrg;
+}
+
+export function computeCephLandmarkDragUpdate(params: {
+	readonly hasStoredPatientLandmarks: boolean;
+	readonly storedPatientLandmarks: Readonly<Record<string, PointCoord>>;
+	readonly draftPatientLandmarks: Readonly<Record<string, PointCoord>>;
+	readonly landmarkId: string;
+	readonly point: PointCoord;
+	readonly scaleMmPerPixel: number;
+}): {
+	readonly nextMeasuredLandmarks: Record<string, PointCoord>;
+	readonly trgPatch: Record<string, number>;
+} {
+	const base = params.hasStoredPatientLandmarks
+		? params.storedPatientLandmarks
+		: params.draftPatientLandmarks;
+	const nextMeasuredLandmarks: Record<string, PointCoord> = {
+		...base,
+		[params.landmarkId]: params.point,
+	};
+	return {
+		nextMeasuredLandmarks,
+		trgPatch: extractFiniteTrgFromLandmarks(nextMeasuredLandmarks, params.scaleMmPerPixel),
+	};
+}
+
 function getFiniteTrgValue(
 	trgValues: Readonly<Record<string, number>> | null | undefined,
 	key: string,
@@ -190,16 +232,67 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 	const [showActionsPicker, setShowActionsPicker] = useState<boolean>(false);
 	const [showTrgNormDetails, setShowTrgNormDetails] = useState<boolean>(false);
 
-	const activeLandmarks: Record<string, PointCoord> = useMemo(() => {
-		if (!cephStudy?.landmarks) return DARKROOM_DEFAULT_CEPH_LANDMARKS;
+	const [draftPatientLandmarks, setDraftPatientLandmarks] = useState<Record<string, PointCoord>>({});
+
+	useEffect(() => {
+		setDraftPatientLandmarks({});
+	}, [patientId]);
+
+	const storedPatientLandmarks: Record<string, PointCoord> = useMemo(() => {
+		if (!cephStudy?.landmarks) return {};
 		const res: Record<string, PointCoord> = {};
 		for (const [k, v] of Object.entries(cephStudy.landmarks)) {
-			if (v && typeof v.x === "number" && typeof v.y === "number") {
+			if (
+				v &&
+				typeof v.x === "number" &&
+				Number.isFinite(v.x) &&
+				typeof v.y === "number" &&
+				Number.isFinite(v.y)
+			) {
 				res[k] = { x: v.x, y: v.y };
 			}
 		}
-		return Object.keys(res).length > 0 ? res : DARKROOM_DEFAULT_CEPH_LANDMARKS;
+		return res;
 	}, [cephStudy?.landmarks]);
+
+	const hasStoredPatientLandmarks = Object.keys(storedPatientLandmarks).length > 0;
+	const isTemplateLandmarks = !hasStoredPatientLandmarks;
+	const activeLandmarks: Record<string, PointCoord> = useMemo(() => {
+		if (hasStoredPatientLandmarks) return storedPatientLandmarks;
+		return { ...DARKROOM_TEMPLATE_CEPH_LANDMARKS, ...draftPatientLandmarks };
+	}, [hasStoredPatientLandmarks, storedPatientLandmarks, draftPatientLandmarks]);
+
+	const activeCephScale =
+		typeof cephStudy?.scaleMmPerPixel === "number" &&
+		Number.isFinite(cephStudy.scaleMmPerPixel) &&
+		cephStudy.scaleMmPerPixel > 0
+			? cephStudy.scaleMmPerPixel
+			: 0.125;
+
+	const normalizedCollageLandmarks = useMemo(() => {
+		if (isTemplateLandmarks) return undefined;
+		const entries = Object.entries(storedPatientLandmarks);
+		if (entries.length === 0) return undefined;
+		const allUnitRatio = entries.every(
+			([, pt]) => pt.x >= 0 && pt.x <= 1 && pt.y >= 0 && pt.y <= 1,
+		);
+		if (allUnitRatio) {
+			return Object.fromEntries(
+				entries.map(([key, pt]) => [key, { xRatio: pt.x, yRatio: pt.y }]),
+			);
+		}
+		if (!cephStudy?.imageUrl) {
+			const fitsTemplate = entries.every(
+				([, pt]) => pt.x >= 0 && pt.x <= 800 && pt.y >= 0 && pt.y <= 560,
+			);
+			if (fitsTemplate) {
+				return Object.fromEntries(
+					entries.map(([key, pt]) => [key, { xRatio: pt.x / 800, yRatio: pt.y / 560 }]),
+				);
+			}
+		}
+		return undefined;
+	}, [isTemplateLandmarks, storedPatientLandmarks, cephStudy?.imageUrl]);
 
 	// Биометрические индексы (Болтон, Тонн, Пон, Снагина) — пустые поля до ввода врача (ROT-034 / 8bi)
 	const [isDeciduous, setIsDeciduous] = useState<boolean>(false);
@@ -682,11 +775,23 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 						>
 							<div className="flex items-center justify-between gap-2">
 								<div className="min-w-0">
-									<div className="text-xs font-semibold text-slate-100 truncate">
-										{cephStudy?.imageUrl ? "Боковая ТРГ пациента" : "Опорная схема боковой ТРГ"}
+									<div className="flex flex-wrap items-center gap-1.5">
+										<div className="text-xs font-semibold text-slate-100 truncate">
+											{cephStudy?.imageUrl ? "Боковая ТРГ пациента" : "Шаблонная схема боковой ТРГ"}
+										</div>
+										{isTemplateLandmarks ? (
+											<span
+												data-testid="ceph-template-mode-badge"
+												className="inline-flex items-center rounded-md border border-amber-500/40 bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-amber-200 whitespace-nowrap"
+											>
+												Шаблонная разметка (укажите точки)
+											</span>
+										) : null}
 									</div>
 									<div className="hidden sm:block text-[11px] text-slate-400">
-										Перетащите ориентиры на снимке для пересчёта углов
+										{isTemplateLandmarks
+											? "Точки шаблона не считаются измерениями пациента — углы появятся только после разметки нужных ориентиров"
+											: "Перетащите ориентиры на снимке для пересчёта углов"}
 									</div>
 								</div>
 								<DenteButton
@@ -703,33 +808,32 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 								darkroom
 								imageUrl={cephStudy?.imageUrl ?? DARKROOM_TRG_BACKDROP_URI}
 								landmarks={activeLandmarks}
-								scaleMmPerPixel={cephStudy?.scaleMmPerPixel || 0.125}
+								scaleMmPerPixel={activeCephScale}
 								onLandmarkChange={(id, pt) => {
-									const updated = { ...activeLandmarks, [id]: pt };
-									const scale = cephStudy?.scaleMmPerPixel || 0.15;
-									const result = calculateCephalometrics(updated, scale);
-									const newTrg: Record<string, number> = {};
-									for (const m of result.measurements) {
-										if (typeof m.value === "number") {
-											if (m.id === "SNA") newTrg.sna = m.value;
-											if (m.id === "SNB") newTrg.snb = m.value;
-											if (m.id === "ANB") newTrg.anb = m.value;
-											if (m.id === "1-NA-Angle") newTrg.u1_na = m.value;
-											if (m.id === "1-NB-Angle") newTrg.l1_nb = m.value;
-											if (m.id === "FMA") newTrg.fma = m.value;
-										}
+									const { nextMeasuredLandmarks, trgPatch } = computeCephLandmarkDragUpdate({
+										hasStoredPatientLandmarks,
+										storedPatientLandmarks,
+										draftPatientLandmarks,
+										landmarkId: id,
+										point: pt,
+										scaleMmPerPixel: activeCephScale,
+									});
+									if (isTemplateLandmarks) {
+										setDraftPatientLandmarks(nextMeasuredLandmarks);
 									}
-									setProtocol((prev) => ({
-										...prev,
-										trgValues: {
-											...(prev.trgValues || {}),
-											...newTrg,
-										},
-									}));
-									if (onUpdateCephStudy && cephStudy) {
+									if (Object.keys(trgPatch).length > 0) {
+										setProtocol((prev) => ({
+											...prev,
+											trgValues: {
+												...(prev.trgValues || {}),
+												...trgPatch,
+											},
+										}));
+									}
+									if (hasStoredPatientLandmarks && onUpdateCephStudy && cephStudy) {
 										onUpdateCephStudy({
 											...cephStudy,
-											landmarks: updated,
+											landmarks: nextMeasuredLandmarks,
 										});
 									}
 								}}
@@ -801,6 +905,8 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 						snaDeg={getFiniteTrgValue(protocol.trgValues, "sna")}
 						snbDeg={getFiniteTrgValue(protocol.trgValues, "snb")}
 						anbDeg={getFiniteTrgValue(protocol.trgValues, "anb")}
+						isTemplateLandmarks={isTemplateLandmarks}
+						landmarks={normalizedCollageLandmarks}
 					/>
 				</div>
 			)}

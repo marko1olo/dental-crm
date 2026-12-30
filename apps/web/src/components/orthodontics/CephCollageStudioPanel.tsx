@@ -28,6 +28,9 @@ export interface CephCollageStudioPanelProps {
 	readonly snaDeg?: number | null | undefined;
 	readonly snbDeg?: number | null | undefined;
 	readonly anbDeg?: number | null | undefined;
+	readonly landmarks?: Readonly<Record<string, CephLandmarkCoord>> | null | undefined;
+	readonly followUpLandmarks?: Readonly<Record<string, CephLandmarkCoord>> | null | undefined;
+	readonly isTemplateLandmarks?: boolean | undefined;
 }
 
 function toFiniteAngle(value: number | null | undefined): number | null {
@@ -50,14 +53,40 @@ function buildCephMeasurementsJson(
 	};
 }
 
-const DEFAULT_LANDMARKS: Record<string, CephLandmarkCoord> = {
-	S: { xRatio: 0.31, yRatio: 0.28 },
-	N: { xRatio: 0.68, yRatio: 0.25 },
-	A: { xRatio: 0.69, yRatio: 0.52 },
-	B: { xRatio: 0.65, yRatio: 0.69 },
-	Pg: { xRatio: 0.66, yRatio: 0.77 },
-	Me: { xRatio: 0.63, yRatio: 0.81 },
-};
+function filterValidLandmarks(
+	raw: Readonly<Record<string, CephLandmarkCoord>> | null | undefined,
+): Record<string, CephLandmarkCoord> {
+	if (!raw) return {};
+	const out: Record<string, CephLandmarkCoord> = {};
+	for (const [key, pt] of Object.entries(raw)) {
+		if (
+			pt &&
+			typeof pt.xRatio === "number" &&
+			Number.isFinite(pt.xRatio) &&
+			pt.xRatio >= 0 &&
+			pt.xRatio <= 1 &&
+			typeof pt.yRatio === "number" &&
+			Number.isFinite(pt.yRatio) &&
+			pt.yRatio >= 0 &&
+			pt.yRatio <= 1
+		) {
+			out[key] = { xRatio: pt.xRatio, yRatio: pt.yRatio };
+		}
+	}
+	return out;
+}
+
+export function canPersistVerifiedCephAnalysis(
+	isTemplateMode: boolean,
+): { readonly allowed: true } | { readonly allowed: false; readonly reasonRu: string } {
+	if (isTemplateMode) {
+		return {
+			allowed: false,
+			reasonRu: "Укажите точки на снимке пациента — шаблонная разметка не сохраняется как расчёт",
+		};
+	}
+	return { allowed: true };
+}
 
 export const CephCollageStudioPanel: React.FC<CephCollageStudioPanelProps> = ({
 	patientId,
@@ -66,6 +95,9 @@ export const CephCollageStudioPanel: React.FC<CephCollageStudioPanelProps> = ({
 	snaDeg,
 	snbDeg,
 	anbDeg,
+	landmarks: propLandmarks,
+	followUpLandmarks: propFollowUpLandmarks,
+	isTemplateLandmarks,
 }) => {
 	const snaVal = toFiniteAngle(snaDeg);
 	const snbVal = toFiniteAngle(snbDeg);
@@ -73,7 +105,13 @@ export const CephCollageStudioPanel: React.FC<CephCollageStudioPanelProps> = ({
 	const [method, setMethod] = useState<CephMethod>("steiner");
 	const [rulerMmPerPx, setRulerMmPerPx] = useState<number>(0.125);
 	const [showCalibration, setShowCalibration] = useState(false);
-	const [landmarks] = useState<Record<string, CephLandmarkCoord>>(DEFAULT_LANDMARKS);
+	const patientLandmarks = useMemo(() => filterValidLandmarks(propLandmarks), [propLandmarks]);
+	const followUpCoords = useMemo(() => filterValidLandmarks(propFollowUpLandmarks), [propFollowUpLandmarks]);
+	const hasPatientCoords = Object.keys(patientLandmarks).length > 0;
+	const isTemplateMode = isTemplateLandmarks ?? !hasPatientCoords;
+	const hasSuperpositionPair =
+		!isTemplateMode &&
+		Boolean(patientLandmarks.S && patientLandmarks.N && followUpCoords.S && followUpCoords.N);
 	const [showSuperposition, setShowSuperposition] = useState(true);
 	const [advisory, setAdvisory] = useState<CephCriticAdvisory | null>(null);
 	const [analysisId, setAnalysisId] = useState<string | null>(null);
@@ -116,19 +154,17 @@ export const CephCollageStudioPanel: React.FC<CephCollageStudioPanelProps> = ({
 
 	const snSuperposition = useMemo(
 		() =>
-			computeSnSuperpositionTransform(
-				landmarks,
-				{
-					...landmarks,
-					B: { xRatio: 0.665, yRatio: 0.685 },
-					Pg: { xRatio: 0.675, yRatio: 0.765 },
-				},
-				1000,
-				1000,
-				rulerMmPerPx,
-				rulerMmPerPx,
-			),
-		[landmarks, rulerMmPerPx],
+			hasSuperpositionPair
+				? computeSnSuperpositionTransform(
+						patientLandmarks,
+						followUpCoords,
+						1000,
+						1000,
+						rulerMmPerPx,
+						rulerMmPerPx,
+					)
+				: null,
+		[hasSuperpositionPair, patientLandmarks, followUpCoords, rulerMmPerPx],
 	);
 
 	const handleRunAdvisoryCritic = async () => {
@@ -136,10 +172,15 @@ export const CephCollageStudioPanel: React.FC<CephCollageStudioPanelProps> = ({
 		try {
 			if (!patientId || patientId === "demo-patient") {
 				setAdvisory({
-					landmarkQualityNotes: [
-						`Калибровка линейки подтверждена (${rulerMmPerPx.toFixed(3)} мм/пикс).`,
-						"Ключевые ориентиры S, N, A, B, Pg, Me размечены. Перепроверьте точку Go для угла челюсти.",
-					],
+					landmarkQualityNotes: isTemplateMode
+						? [
+								"Шаблонная разметка (укажите точки): ориентиры пациента ещё не подтверждены.",
+								`Калибровка линейки: ${rulerMmPerPx.toFixed(3)} мм/пикс.`,
+							]
+						: [
+								`Калибровка линейки подтверждена (${rulerMmPerPx.toFixed(3)} мм/пикс).`,
+								"Проверьте положение переданных ориентиров на боковом снимке.",
+							],
 					attentionRegions: [
 						{
 							landmarkKey: "Go",
@@ -158,7 +199,7 @@ export const CephCollageStudioPanel: React.FC<CephCollageStudioPanelProps> = ({
 				...(analysisId ? { analysisId } : {}),
 				method,
 				rulerMmPerPx,
-				landmarksJson: landmarks,
+				landmarksJson: isTemplateMode ? {} : patientLandmarks,
 				measurementsJson: buildCephMeasurementsJson(snaVal, snbVal, anbVal),
 			});
 			const payload = unwrapApiEnvelope(rawRes);
@@ -176,6 +217,11 @@ export const CephCollageStudioPanel: React.FC<CephCollageStudioPanelProps> = ({
 	};
 
 	const handleSaveAndVerify = async () => {
+		const guard = canPersistVerifiedCephAnalysis(isTemplateMode);
+		if (!guard.allowed) {
+			showToast(guard.reasonRu, "warning");
+			return;
+		}
 		setSaving(true);
 		try {
 			if (!patientId || patientId === "demo-patient") {
@@ -188,7 +234,7 @@ export const CephCollageStudioPanel: React.FC<CephCollageStudioPanelProps> = ({
 				method,
 				stage: "diagnostic",
 				rulerMmPerPx,
-				landmarksJson: landmarks,
+				landmarksJson: patientLandmarks,
 				measurementsJson: buildCephMeasurementsJson(snaVal, snbVal, anbVal),
 				verifyNow: true,
 			});
@@ -220,7 +266,7 @@ export const CephCollageStudioPanel: React.FC<CephCollageStudioPanelProps> = ({
 						<tr><td style="padding:6px;">SNB</td><td style="text-align:right; padding:6px;">${formatAngleDeg(snbVal)}</td></tr>
 						<tr><td style="padding:6px;">ANB</td><td style="text-align:right; padding:6px;">${formatAngleDeg(anbVal)}</td></tr>
 					</table>
-					<p style="margin-top:20px;">Статус: ${verified ? "Подтверждено лечащим врачом" : "Черновик расчёта"}</p>
+					<p style="margin-top:20px;">Статус: ${isTemplateMode ? "Шаблонная разметка (точки не указаны)" : verified ? "Подтверждено лечащим врачом" : "Черновик расчёта"}</p>
 				</div>
 			`,
 		});
@@ -256,6 +302,18 @@ export const CephCollageStudioPanel: React.FC<CephCollageStudioPanelProps> = ({
 				</div>
 			</div>
 
+			{isTemplateMode ? (
+				<div
+					data-testid="ceph-template-mode-banner"
+					className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 flex items-start gap-2 text-xs text-amber-200"
+				>
+					<ShieldAlert className="w-4 h-4 shrink-0 mt-0.5 text-amber-300" />
+					<span>
+						Шаблонная разметка (укажите точки): углы, наложение и заключение не подставляются автоматически до разметки снимка пациента.
+					</span>
+				</div>
+			) : null}
+
 			<div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
 				<div className="rounded-lg border border-[#243342] bg-[#111b24] p-2.5 flex flex-col justify-between">
 					<span className="text-slate-400">Углы SNA / SNB / ANB</span>
@@ -267,22 +325,28 @@ export const CephCollageStudioPanel: React.FC<CephCollageStudioPanelProps> = ({
 					<div>
 						<div className="text-slate-400">Наложение по S-N</div>
 						<div className="font-mono font-semibold text-slate-100">
-							Δ {snSuperposition.rotateDeg}° · {snSuperposition.snBaselineMm ?? "—"} мм
+							{snSuperposition
+								? `Δ ${snSuperposition.rotateDeg}° · ${snSuperposition.snBaselineMm ?? "—"} мм`
+								: isTemplateMode
+									? "— (укажите точки)"
+									: "— (нет контрольного снимка)"}
 						</div>
 					</div>
-					<DenteButton
-						type="button"
-						variant="secondary"
-						size="sm"
-						onClick={() => setShowSuperposition((v) => !v)}
-						className={
-							showSuperposition
-								? "!border-[var(--primary)] !bg-[#123333] !text-[#5eead4]"
-								: "!border-[#2a394a] !bg-[#16212c] !text-slate-200"
-						}
-					>
-						{showSuperposition ? "Скрыть S-N" : "Наложить S-N"}
-					</DenteButton>
+					{snSuperposition ? (
+						<DenteButton
+							type="button"
+							variant="secondary"
+							size="sm"
+							onClick={() => setShowSuperposition((v) => !v)}
+							className={
+								showSuperposition
+									? "!border-[var(--primary)] !bg-[#123333] !text-[#5eead4]"
+									: "!border-[#2a394a] !bg-[#16212c] !text-slate-200"
+							}
+						>
+							{showSuperposition ? "Скрыть S-N" : "Наложить S-N"}
+						</DenteButton>
+					) : null}
 				</div>
 			</div>
 

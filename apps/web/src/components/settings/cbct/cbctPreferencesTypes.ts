@@ -18,7 +18,7 @@ export const CBCT_QUICK_TISSUE_PRESETS: readonly CbctPresetQuickItem[] = [
 	{
 		title: "Канон DENTE",
 		subtitle: `${CANONICAL_CBCT_SETTINGS.windowWidth} / ${CANONICAL_CBCT_SETTINGS.windowLevel} HU`,
-		colorClass: "text-teal-400",
+		colorClass: "text-[var(--palette-teal-300)]",
 		ww: CANONICAL_CBCT_SETTINGS.windowWidth,
 		wl: CANONICAL_CBCT_SETTINGS.windowLevel,
 		gamma: CANONICAL_CBCT_SETTINGS.gamma,
@@ -27,7 +27,7 @@ export const CBCT_QUICK_TISSUE_PRESETS: readonly CbctPresetQuickItem[] = [
 	{
 		title: "Костная ткань",
 		subtitle: "2500 / 600 HU",
-		colorClass: "text-amber-400",
+		colorClass: "text-amber-300",
 		ww: 2500,
 		wl: 600,
 		gamma: 1.2,
@@ -36,7 +36,7 @@ export const CBCT_QUICK_TISSUE_PRESETS: readonly CbctPresetQuickItem[] = [
 	{
 		title: "Зубы и эмаль",
 		subtitle: "4400 / 1200 HU",
-		colorClass: "text-cyan-400",
+		colorClass: "text-cyan-300",
 		ww: 4400,
 		wl: 1200,
 		gamma: 1.4,
@@ -45,7 +45,7 @@ export const CBCT_QUICK_TISSUE_PRESETS: readonly CbctPresetQuickItem[] = [
 	{
 		title: "Мягкий обзор",
 		subtitle: "3200 / 500 HU",
-		colorClass: "text-indigo-400",
+		colorClass: "text-indigo-300",
 		ww: 3200,
 		wl: 500,
 		gamma: 1.1,

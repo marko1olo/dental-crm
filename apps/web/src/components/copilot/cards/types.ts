@@ -1,6 +1,5 @@
 import type React from "react";
 import type {
-  DdiSafetyAlertData,
   ProactiveAlertCardData,
   Protocol043Data,
   ReactStepItem,
@@ -226,15 +225,6 @@ export type CopilotMedicalCardProtocolCardProps = CopilotSoapDiaryCardProps;
 export type CopilotProtocol043ConfirmCardProps = CopilotSoapDiaryCardProps;
 export type ExaminationProtocolData = Protocol043Data;
 export type VisitDiaryData = Protocol043Data;
-
-export interface CopilotDdiSafetyCardProps {
-	data: DdiSafetyAlertData;
-	callId?: string | undefined;
-	resolved?: ("confirm" | "reject") | undefined;
-	onReplaceDrug?: ((alternative: string) => void) | undefined;
-	onOverride?: (() => void) | undefined;
-	disabled?: boolean | undefined;
-}
 
 export interface ProactiveAlertCardViewProps {
 	alert: ProactiveAlertCardData;

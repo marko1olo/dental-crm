@@ -27,14 +27,18 @@ export function DoctorCbctPreviewCanvas({
 }: DoctorCbctPreviewCanvasProps) {
 	return (
 		<div className="lg:col-span-5 flex flex-col space-y-3">
-			<div className="flex items-center justify-between bg-slate-900/80 p-1 rounded-xl border border-slate-800">
-				<div className="flex items-center gap-1 p-1 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)]">
+			<div className="flex items-center justify-between bg-[var(--palette-graphite-900)] p-1 rounded-xl border border-[rgba(150,180,172,0.28)]">
+				<div className="flex items-center gap-1 p-1 rounded-xl bg-[var(--palette-graphite-950)] border border-[rgba(150,180,172,0.2)]">
 					<DenteButton
 						type="button"
 						size="sm"
 						variant={previewTab === "axial" ? "secondary" : "ghost"}
 						onClick={() => onSelectTab("axial")}
-						className={previewTab === "axial" ? "bg-[var(--paper)] shadow-xs text-[var(--ink)]" : "text-[var(--ink-muted)]"}
+						className={
+							previewTab === "axial"
+								? "!bg-[var(--palette-graphite-750)] hover:!bg-[var(--palette-graphite-750)] !border-[rgba(150,180,172,0.28)] shadow-xs !text-[var(--palette-graphite-100)]"
+								: "!text-[var(--palette-graphite-200)] hover:!text-[var(--palette-graphite-100)] hover:!bg-[var(--palette-graphite-850)]"
+						}
 						leftIcon={<Scan size={13} />}
 					>
 						<span>Аксиальный срез</span>
@@ -44,22 +48,26 @@ export function DoctorCbctPreviewCanvas({
 						size="sm"
 						variant={previewTab === "pano" ? "secondary" : "ghost"}
 						onClick={() => onSelectTab("pano")}
-						className={previewTab === "pano" ? "bg-[var(--paper)] shadow-xs text-[var(--ink)]" : "text-[var(--ink-muted)]"}
+						className={
+							previewTab === "pano"
+								? "!bg-[var(--palette-graphite-750)] hover:!bg-[var(--palette-graphite-750)] !border-[rgba(150,180,172,0.28)] shadow-xs !text-[var(--palette-graphite-100)]"
+								: "!text-[var(--palette-graphite-200)] hover:!text-[var(--palette-graphite-100)] hover:!bg-[var(--palette-graphite-850)]"
+						}
 						leftIcon={<Layers size={13} />}
 					>
 						<span>Панорама (ОПТГ)</span>
 					</DenteButton>
 				</div>
-				<span className="text-[10px] text-slate-400 font-mono px-2">
-					{volume ? `${volume.dimensions.width}×${volume.dimensions.height}` : "Demo"}
+				<span className="text-[10px] text-[var(--palette-graphite-200)] font-mono px-2">
+					{volume ? `${volume.dimensions.width}×${volume.dimensions.height}` : "Демо"}
 				</span>
 			</div>
 
-			<div className="relative aspect-square w-full rounded-xl bg-black border border-slate-800 overflow-hidden flex items-center justify-center">
+			<div className="relative aspect-square w-full rounded-xl bg-black border border-[rgba(150,180,172,0.28)] overflow-hidden flex items-center justify-center">
 				{isLoading && (
-					<div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-black/60 backdrop-blur-xs text-xs text-slate-300">
-						<Activity size={24} className="text-teal-400 animate-spin mb-2" />
-						<span>{loadStatus || "Загрузка КЛКТ срезов..."}</span>
+					<div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-black/60 backdrop-blur-xs text-xs text-[var(--palette-graphite-100)]">
+						<Activity size={24} className="text-[var(--palette-teal-300)] animate-spin mb-2" />
+						<span>{loadStatus || "Загружаем срезы КЛКТ"}</span>
 					</div>
 				)}
 				<canvas
@@ -71,16 +79,16 @@ export function DoctorCbctPreviewCanvas({
 					ref={panoCanvasRef} width={320} height={320}
 					className={`w-full h-full object-contain ${previewTab === "pano" ? "block" : "hidden"}`}
 				/>
-				<div className="absolute top-2 left-2 z-10 pointer-events-none px-2 py-0.5 rounded bg-black/70 border border-slate-700/60 text-[10px] font-mono text-cyan-300">
+				<div className="absolute top-2 left-2 z-10 pointer-events-none px-2 py-0.5 rounded bg-black/70 border border-[rgba(150,180,172,0.28)] text-[10px] font-mono text-[var(--palette-teal-200)]">
 					{previewTab === "axial" ? `Z: ${sliceZIndex + 1} / ${volume?.dimensions.depth ?? 312} | Срез: ${mprThicknessMm.toFixed(1)} мм` : `ОПТГ Слой: ${panoThicknessMm.toFixed(1)} мм`}
 				</div>
 			</div>
 
 			{previewTab === "axial" && volume && (
-				<div className="space-y-1 bg-[var(--paper-soft)] p-2.5 rounded-xl border border-[var(--line)]">
-					<div className="flex items-center justify-between text-[11px] text-[var(--ink-muted)]">
+				<div className="space-y-1 bg-[var(--palette-graphite-900)] p-2.5 rounded-xl border border-[rgba(150,180,172,0.28)]">
+					<div className="flex items-center justify-between text-[11px] text-[var(--palette-graphite-200)]">
 						<span>Уровень среза (Z-ось):</span>
-						<span className="font-mono text-[var(--primary-text)] font-bold">#{sliceZIndex + 1} / {volume.dimensions.depth}</span>
+						<span className="font-mono text-[var(--palette-teal-200)] font-bold">#{sliceZIndex + 1} / {volume.dimensions.depth}</span>
 					</div>
 					<DenteSlider
 						ariaLabel="Уровень среза Z"
@@ -95,7 +103,7 @@ export function DoctorCbctPreviewCanvas({
 			)}
 
 			<div className="space-y-1.5 pt-1">
-				<span className="text-[11px] font-semibold text-[var(--ink-muted)] block">Быстрые пресеты тканей:</span>
+				<span className="text-[11px] font-semibold text-[var(--palette-graphite-200)] block">Быстрые пресеты тканей:</span>
 				<div className="grid grid-cols-2 gap-1.5">
 					{CBCT_QUICK_TISSUE_PRESETS.map((p) => (
 						<DenteButton
@@ -104,10 +112,10 @@ export function DoctorCbctPreviewCanvas({
 							variant="secondary"
 							size="sm"
 							onClick={() => onApplyPreset(p.ww, p.wl, p.gamma, p.air)}
-							className="h-auto py-1.5 px-2 flex-col items-start text-left"
+							className="h-auto py-1.5 px-2 flex-col items-start text-left !bg-[var(--palette-graphite-900)] hover:!bg-[var(--palette-graphite-800)] !text-[var(--palette-graphite-100)] !border-[rgba(150,180,172,0.28)]"
 						>
 							<span className={`font-bold block ${p.colorClass}`}>{p.title}</span>
-							<span className="text-[9px] text-[var(--ink-muted)] font-normal">{p.subtitle}</span>
+							<span className="text-[9px] text-[var(--palette-graphite-200)] font-normal">{p.subtitle}</span>
 						</DenteButton>
 					))}
 				</div>
