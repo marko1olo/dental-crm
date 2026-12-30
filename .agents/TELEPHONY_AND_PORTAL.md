@@ -1,6 +1,11 @@
 # 📞 Telephony Highway, Doctor Sterile Zone & Patient Self-Checkin Portal
 
-> **Срез синхронизации `2026-12-30` (`HEAD = d3ecc3352a`, `DocsSync-Wave20` — `B181` + `B170` + `B177` + `B184` + `B187` + `B190` ✅):**
+> **Срез синхронизации `2026-12-30` (`HEAD = 1850ef0ff8`, `DocsSync-Wave26` — `B240`, `B251`, `B252` ✅):**
+> - **✅ `a392fc753b` (`B240`, `17` ф., `12/12 mut KILLED`, `4/4 ×2`, `route-factories OK`):** `telephonyOutboundClients.ts`, `telephonyTransferClient.ts`, `streamingRecordingDownloader.ts`, `VkApiClient.ts` переведены с `AbortSignal.timeout` на `combineAbortSignals` (**`apps/api/src/` прод `AbortSignal.timeout` → `0/0`** реальных вызовов).
+> - **✅ `902348276e` (`B251`, `12` ф., `12/12 mut KILLED`, `7/7 ×2`, `49/49` regress, `copy-slop 0/0`) · `1850ef0ff8` (`B252`, `17` ф., `11/11 mut KILLED`, `6/6 ×2`):** очищены тексты ошибок в `campaignPanel/*` (`useCampaignDataLoader`, `useCampaignExecution`, `useCampaignPanel`), `useGuestLabPortalState`, `useCommunicationConsents`, `useMaxSettings`, `useTelegramSettings`, `telegramPublicUrlDraft` (`apps/web/src/components/` `"Ошибка выполнения операции"` → **`0/0`**).
+> - **🟡 Открыто (`Wave26`):** двойной таймер в `streamingRecordingDownloader.ts:118,216` (`combineAbortSignals(timeoutMs)` + `{ requestTimeoutMs: timeoutMs }`); `campaignPanel/types.ts:116-137` (**`2` красных тоста подряд** + клон `extractHttpStatus`), `campaignPanel/index.tsx:48`, `useCampaignDataLoader.ts:53`, `deliveryConsole/constants.ts:60-79` (`extractHttpStatus` — `6` клонов в `apps/web/src`).
+>
+> *Предыдущий срез синхронизации `2026-12-30` (`HEAD = d3ecc3352a`, `DocsSync-Wave20` — `B181` + `B170` + `B177` + `B184` + `B187` + `B190` ✅):*
 > - **✅ `d3ecc3352a` (`Batch190`, `10/10 mut`, `54/54 PASS`):** `LeadMobileSheetContactCard.tsx` `#25D366 → #15803d` (`0` прод-хитов `#25d366`/`#25D366`).
 > - **✅ `a300145a47` (`Batch187`, `5/5 mut`, `46/46 regress`):** `CommunicationsConversationsList.tsx:51,134` (`pCTA 2 → 1` при `isCompletelyEmpty && showDeliveryTools`). *В работе `B196`:* `DeliveryQueueList.tsx:47`, `useDeliveryEnqueueMessage.ts:36`, `DelimitedTileCard.tsx:70`.
 > - **✅ `734960a86f` (`Batch181`, `16/16 mut`):** сняты легаси header-схемы `organizationid` в `telegram/telegramManagementRoutes.ts:128` и `whatsappModules/{mediaHandler,templateManager}Routes.ts` (`0` left в `apps/api/src/routes`).
