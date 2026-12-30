@@ -16,9 +16,7 @@ import {
 	defineTenantMutation,
 	defineTenantQuery,
 } from "../../core/routeFactories.js";
-import {
-	enforcePermissionWhenStaffKnown,
-} from "../../security/permissions.js";
+import { FINANCE_CASHBOX_WRITE_PERMISSION } from "../../security/financeWriteGuard.js";
 import { getClinicSettingsFromDb } from "../../db/settingsQuery.js";
 import { clinicTimeZone } from "../../services/reports/managerReports/timezone.js";
 import {
@@ -95,7 +93,7 @@ export function registerFamilyWalletRoutes(app: FastifyInstance) {
 	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/finance/family/pay",
-		permission: "finance.write",
+		permission: FINANCE_CASHBOX_WRITE_PERMISSION,
 		authOptions: { requireStaffToken: true },
 		idempotency: "domain_managed",
 		onHandlerError: async (err, reply) => {
@@ -120,7 +118,6 @@ export function registerFamilyWalletRoutes(app: FastifyInstance) {
 		handler: async ({ tx, request: req, reply }) => {
 			const organizationId = await requireResolvedStaffOrAdminOrganizationId(req, reply, "family finance payment");
 			if (!organizationId) return;
-			if (!enforcePermissionWhenStaffKnown(req, reply, "finance.write")) return;
 
 			const payParsed = familyPaymentSchema.safeParse(req.body);
 			if (!payParsed.success) {

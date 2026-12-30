@@ -21,6 +21,7 @@ import {
 import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import { createApiLogger, safeLogError } from "../../observability/index.js";
 import { extractIdempotencyKey } from "../../plugins/idempotencyModules/idempotencyHeaderParser.js";
+import { FINANCE_CASHBOX_WRITE_PERMISSION } from "../../security/financeWriteGuard.js";
 import { isValidUuid } from "../../utils/httpIdempotency.js";
 import {
 	AcquiringGatewayError,
@@ -176,7 +177,7 @@ export async function registerAcquiringRoutes(
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/acquiring/payments",
-		permission: "finance.write",
+		permission: FINANCE_CASHBOX_WRITE_PERMISSION,
 		authOptions: ACQUIRING_WRITE_AUTH_OPTIONS,
 		bodySchema: createAcquiringPaymentBodySchema,
 		handler: async ({ organizationId, body, request, reply }) => {
@@ -343,7 +344,7 @@ export async function registerAcquiringRoutes(
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/acquiring/payments/:provider/:providerPaymentId/refund",
-		permission: "finance.write",
+		permission: FINANCE_CASHBOX_WRITE_PERMISSION,
 		authOptions: ACQUIRING_WRITE_AUTH_OPTIONS,
 		paramsSchema: paymentIdParamsSchema,
 		bodySchema: refundAcquiringBodySchema,

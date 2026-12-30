@@ -9,6 +9,7 @@ import {
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { defineStreamRoute, defineTenantMutation } from "../../core/routeFactories.js";
+import { FINANCE_CASHBOX_WRITE_PERMISSION } from "../../security/financeWriteGuard.js";
 import {
 	confirmPaymentSagaTerminal,
 	initiatePaymentSaga,
@@ -23,7 +24,7 @@ export function registerPaymentSagaRoutes(app: FastifyInstance): void {
 	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/payments/sagas/initiate",
-		permission: "finance.write",
+		permission: FINANCE_CASHBOX_WRITE_PERMISSION,
 		authOptions: PAYMENT_SAGA_AUTH,
 		idempotency: "optional_header",
 		handler: async ({ tx, organizationId, request, reply }) => {
@@ -43,7 +44,7 @@ export function registerPaymentSagaRoutes(app: FastifyInstance): void {
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/payments/sagas/:id/confirm-terminal",
-		permission: "finance.write",
+		permission: FINANCE_CASHBOX_WRITE_PERMISSION,
 		authOptions: PAYMENT_SAGA_AUTH,
 		handler: async ({ organizationId, request, reply }) => {
 			const paramsParsed = z
@@ -86,7 +87,7 @@ export function registerPaymentSagaRoutes(app: FastifyInstance): void {
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/payments/sagas/:id/reconcile",
-		permission: "finance.write",
+		permission: FINANCE_CASHBOX_WRITE_PERMISSION,
 		authOptions: PAYMENT_SAGA_AUTH,
 		handler: async ({ organizationId, request, reply }) => {
 			const paramsParsed = z

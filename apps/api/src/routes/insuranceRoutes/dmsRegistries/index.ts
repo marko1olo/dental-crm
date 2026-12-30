@@ -11,6 +11,7 @@ import {
 	defineTenantMutation,
 	defineTenantQuery,
 } from "../../../core/routeFactories.js";
+import { FINANCE_CASHBOX_WRITE_PERMISSION } from "../../../security/financeWriteGuard.js";
 import {
 	addItemsToDmsBillingRegistry,
 	createDmsBillingRegistry,
@@ -135,7 +136,7 @@ export async function registerDmsRegistryRoutes(
 	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/insurance/dms-registries",
-		permission: "finance.write",
+		permission: FINANCE_CASHBOX_WRITE_PERMISSION,
 		authOptions: { requireStaffToken: true },
 		idempotency: "required_header",
 		bodySchema: createDmsBillingRegistryBodySchema,
@@ -157,7 +158,7 @@ export async function registerDmsRegistryRoutes(
 	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/insurance/dms-registries/:registryId/items",
-		permission: "finance.write",
+		permission: FINANCE_CASHBOX_WRITE_PERMISSION,
 		authOptions: { requireStaffToken: true },
 		idempotency: "required_header",
 		paramsSchema: registryIdParamsSchema,
@@ -180,7 +181,7 @@ export async function registerDmsRegistryRoutes(
 	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/insurance/dms-registries/:registryId/submit",
-		permission: "finance.write",
+		permission: FINANCE_CASHBOX_WRITE_PERMISSION,
 		authOptions: { requireStaffToken: true },
 		idempotency: "required_header",
 		paramsSchema: registryIdParamsSchema,
@@ -201,7 +202,7 @@ export async function registerDmsRegistryRoutes(
 	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/insurance/dms-registries/:registryId/mee-defects",
-		permission: "finance.write",
+		permission: FINANCE_CASHBOX_WRITE_PERMISSION,
 		authOptions: { requireStaffToken: true },
 		idempotency: "required_header",
 		paramsSchema: registryIdParamsSchema,
@@ -224,7 +225,7 @@ export async function registerDmsRegistryRoutes(
 	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/insurance/dms-registries/:registryId/reconcile",
-		permission: "finance.write",
+		permission: FINANCE_CASHBOX_WRITE_PERMISSION,
 		authOptions: { requireStaffToken: true },
 		idempotency: "required_header",
 		paramsSchema: registryIdParamsSchema,

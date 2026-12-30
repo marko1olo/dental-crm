@@ -2,7 +2,7 @@ import { kopecksToNumericString, rublesToKopecks } from "@dental/shared";
 import type { FastifyInstance } from "fastify";
 import { requireResolvedStaffOrAdminOrganizationId } from "../../security/tenantContext.js";
 import { defineTenantMutation } from "../../core/routeFactories.js";
-import { enforcePermissionWhenStaffKnown } from "../../security/permissions.js";
+import { FINANCE_CASHBOX_WRITE_PERMISSION } from "../../security/financeWriteGuard.js";
 import {
 	FamilyWalletError,
 	familyWalletService,
@@ -22,7 +22,7 @@ export function registerFamilyWalletOperationsRoutes(app: FastifyInstance) {
 	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/finance/family/topup",
-		permission: "finance.write",
+		permission: FINANCE_CASHBOX_WRITE_PERMISSION,
 		authOptions: { requireStaffToken: true },
 		idempotency: "domain_managed",
 		onHandlerError: async (err, reply) => {
@@ -47,7 +47,6 @@ export function registerFamilyWalletOperationsRoutes(app: FastifyInstance) {
 		handler: async ({ tx, request: req, reply }) => {
 			const organizationId = await requireResolvedStaffOrAdminOrganizationId(req, reply, "family wallet topup");
 			if (!organizationId) return;
-			if (!enforcePermissionWhenStaffKnown(req, reply, "finance.write")) return;
 
 			const parsed = familyTopupSchema.safeParse(req.body);
 			if (!parsed.success) {

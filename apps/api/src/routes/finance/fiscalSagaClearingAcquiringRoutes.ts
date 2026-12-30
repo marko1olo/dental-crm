@@ -21,6 +21,7 @@ import {
 	defineTenantQuery,
 } from "../../core/routeFactories.js";
 import { serializeBigIntsForJson } from "../../lib/moneyBigint.js";
+import { FINANCE_CASHBOX_WRITE_PERMISSION } from "../../security/financeWriteGuard.js";
 import {
 	AcquiringReconcileError,
 	listAcquiringReconcileBatchesInTx,
@@ -105,7 +106,7 @@ export function registerW18FiscalClearingRoutes(app: FastifyInstance): void {
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/v1/finance/fiscal-saga/execute",
-		permission: "finance.write",
+		permission: FINANCE_CASHBOX_WRITE_PERMISSION,
 		bodySchema: w18ExecuteFiscalSagaRequestSchema,
 		handler: async ({
 			organizationId,
@@ -200,7 +201,7 @@ export function registerW18FiscalClearingRoutes(app: FastifyInstance): void {
 	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/v1/finance/clearing/entries",
-		permission: "finance.write",
+		permission: FINANCE_CASHBOX_WRITE_PERMISSION,
 		bodySchema: w18CreateClearingChainRequestSchema,
 		onHandlerError: async (err, reply) => {
 			if (err instanceof ClearingDomainError) {
@@ -226,7 +227,7 @@ export function registerW18FiscalClearingRoutes(app: FastifyInstance): void {
 	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/v1/finance/clearing/batches/settle",
-		permission: "finance.write",
+		permission: FINANCE_CASHBOX_WRITE_PERMISSION,
 		bodySchema: w18SettleClearingBatchRequestSchema,
 		onHandlerError: async (err, reply) => {
 			if (err instanceof ClearingDomainError) {
@@ -269,7 +270,7 @@ export function registerW18FiscalClearingRoutes(app: FastifyInstance): void {
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/v1/finance/acquiring/reconcile",
-		permission: "finance.write",
+		permission: FINANCE_CASHBOX_WRITE_PERMISSION,
 		bodyLimit: 32 * 1024 * 1024,
 		bodySchema: w18AcquiringUploadRequestSchema,
 		handler: async ({

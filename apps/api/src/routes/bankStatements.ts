@@ -16,6 +16,7 @@ import {
 	type BankMatcherExpenseItem,
 } from "@dental/shared";
 import { defineTenantMutation, defineTenantQuery } from "../core/routeFactories.js";
+import { FINANCE_CASHBOX_WRITE_PERMISSION } from "../security/financeWriteGuard.js";
 import {
 	bankStatements,
 	bankStatementTransactions,
@@ -147,7 +148,7 @@ export const registerBankStatementsRoutes: FastifyPluginAsync = async (server) =
 		defineTenantMutation(server, {
 			method: "POST",
 			path,
-			permission: "finance.write",
+			permission: FINANCE_CASHBOX_WRITE_PERMISSION,
 			authOptions: BANK_AUTH_OPTIONS,
 			idempotency: "required_header",
 			onHandlerError: async (err, reply) => {

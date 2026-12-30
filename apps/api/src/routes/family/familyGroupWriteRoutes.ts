@@ -13,6 +13,7 @@ import type { db } from "../../db/client.js";
 import { onTenantTxCommit, type TenantDb } from "../../db/rls.js";
 import { familyGroups, patientRelationships, patients } from "../../db/schema.js";
 import { formatKopecksDecimalString, serializeBigIntsForJson } from "../../lib/moneyBigint.js";
+import { FINANCE_CASHBOX_WRITE_PERMISSION } from "../../security/financeWriteGuard.js";
 import { resolveFamilyBalanceKopecks } from "../../services/familyWallet/familyWalletTypes.js";
 import { wsBroker } from "../../services/websocketBroker.js";
 import { clinicTimeZone } from "../../services/reports/managerReports/timezone.js";
@@ -441,7 +442,7 @@ export function registerFamilyGroupWriteRoutes(app: FastifyInstance) {
 	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/finance/family",
-		permission: "finance.write",
+		permission: FINANCE_CASHBOX_WRITE_PERMISSION,
 		authOptions: { requireStaffToken: true },
 		idempotency: "optional_header",
 		handler: async ({ tx, organizationId, request: req, reply }) => {
@@ -487,7 +488,7 @@ export function registerFamilyGroupWriteRoutes(app: FastifyInstance) {
 	defineTenantMutation(app, {
 		method: "PUT",
 		path: "/api/finance/family/:id",
-		permission: "finance.write",
+		permission: FINANCE_CASHBOX_WRITE_PERMISSION,
 		authOptions: { requireStaffToken: true },
 		idempotency: "optional_header",
 		handler: async ({ tx, organizationId, request: req, reply }) => {
@@ -640,7 +641,7 @@ export function registerFamilyGroupWriteRoutes(app: FastifyInstance) {
 	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/finance/family/:id/members",
-		permission: "finance.write",
+		permission: FINANCE_CASHBOX_WRITE_PERMISSION,
 		authOptions: { requireStaffToken: true },
 		idempotency: "optional_header",
 		handler: async ({ tx, organizationId, request: req, reply }) => {
@@ -688,7 +689,7 @@ export function registerFamilyGroupWriteRoutes(app: FastifyInstance) {
 	defineTenantMutation(app, {
 		method: "DELETE",
 		path: "/api/finance/family/:id/members/:patientId",
-		permission: "finance.write",
+		permission: FINANCE_CASHBOX_WRITE_PERMISSION,
 		authOptions: { requireStaffToken: true },
 		idempotency: "optional_header",
 		handler: async ({ tx, organizationId, request: req, reply }) => {
@@ -908,7 +909,7 @@ export function registerFamilyGroupWriteRoutes(app: FastifyInstance) {
 	defineTenantMutation(app, {
 		method: "PATCH",
 		path: "/api/finance/family/permissions",
-		permission: "finance.write",
+		permission: FINANCE_CASHBOX_WRITE_PERMISSION,
 		authOptions: { requireStaffToken: true },
 		idempotency: "optional_header",
 		handler: updatePermissionsHandler,
@@ -918,7 +919,7 @@ export function registerFamilyGroupWriteRoutes(app: FastifyInstance) {
 	defineTenantMutation(app, {
 		method: "DELETE",
 		path: "/api/finance/family/:id",
-		permission: "finance.write",
+		permission: FINANCE_CASHBOX_WRITE_PERMISSION,
 		authOptions: { requireStaffToken: true },
 		idempotency: "optional_header",
 		handler: async ({ tx, organizationId, request: req, reply }) => {

@@ -16,6 +16,7 @@ import {
 	upsertClinicPriceOverridesInTx,
 } from "../../services/network/index.js";
 import { handleNetworkRouteError } from "./networkRouteErrors.js";
+import { FINANCE_CASHBOX_WRITE_PERMISSION } from "../../security/financeWriteGuard.js";
 import { isExecutiveRole } from "../../security/permissionsModules/permissionChecks.js";
 
 /*
@@ -129,7 +130,7 @@ export async function registerNetworkPnlAndClearingRoutes(
 	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/network/clearing/advance-transfer",
-		permission: "finance.write",
+		permission: FINANCE_CASHBOX_WRITE_PERMISSION,
 		idempotency: "required_header",
 		bodySchema: advanceTransferBodySchema,
 		onHandlerError: (err, reply) => handleNetworkRouteError(err, reply),

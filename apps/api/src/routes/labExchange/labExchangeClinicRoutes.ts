@@ -18,6 +18,7 @@ import {
 	defineTenantMutation,
 	defineTenantQuery,
 } from "../../core/routeFactories.js";
+import { FINANCE_CASHBOX_WRITE_PERMISSION } from "../../security/financeWriteGuard.js";
 import {
 	MAX_CAD_STREAM_BYTES,
 	openCadDownloadStream,
@@ -394,7 +395,7 @@ export async function registerLabExchangeClinicRoutes(
 	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/lab-exchange/acts/generate",
-		permission: "finance.write",
+		permission: FINANCE_CASHBOX_WRITE_PERMISSION,
 		idempotency: "required_header",
 		bodySchema: generateLabSettlementActBodySchema,
 		onHandlerError: handleLabExchangeMutationError,
@@ -412,7 +413,7 @@ export async function registerLabExchangeClinicRoutes(
 	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/lab-exchange/acts/:actId/approve",
-		permission: "finance.write",
+		permission: FINANCE_CASHBOX_WRITE_PERMISSION,
 		idempotency: "required_header",
 		paramsSchema: actIdParamsSchema,
 		bodySchema: approveLabSettlementActBodySchema,
@@ -438,7 +439,7 @@ export async function registerLabExchangeClinicRoutes(
 	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/lab-exchange/acts/:actId/reconcile-payment",
-		permission: "finance.write",
+		permission: FINANCE_CASHBOX_WRITE_PERMISSION,
 		idempotency: "required_header",
 		paramsSchema: actIdParamsSchema,
 		bodySchema: reconcileLabSettlementActBodySchema,

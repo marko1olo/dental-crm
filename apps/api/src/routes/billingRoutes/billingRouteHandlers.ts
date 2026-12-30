@@ -1,6 +1,7 @@
 import { createPaymentSchema } from "@dental/shared";
 import type { FastifyInstance } from "fastify";
 import { defineTenantMutation, defineTenantQuery } from "../../core/routeFactories.js";
+import { FINANCE_CASHBOX_WRITE_PERMISSION } from "../../security/financeWriteGuard.js";
 import { paymentValidationDetail } from "./fiscalReceiptService.js";
 import { handleGetBillingPayments } from "./handlers/billingPaymentsHandler.js";
 import { handleCreatePayment } from "./handlers/paymentCreateHandler.js";
@@ -48,7 +49,7 @@ export async function registerBillingRoutes(app: FastifyInstance): Promise<void>
 		defineTenantMutation(app, {
 			method: "POST",
 			path,
-			permission: "finance.write",
+			permission: FINANCE_CASHBOX_WRITE_PERMISSION,
 			authOptions: BILLING_MUTATION_AUTH_OPTIONS,
 			idempotency: "domain_managed",
 			bodySchema: createPaymentSchema,

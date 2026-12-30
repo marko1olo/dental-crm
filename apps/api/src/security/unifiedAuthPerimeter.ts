@@ -96,6 +96,11 @@ export type PermissionRequirement =
 	| "public"
 	| { readonly anyOf: readonly Permission[] }
 	| {
+			/** Underlying permission metadata so DemoWriteForbidden and Open API scope checks apply to custom guards. */
+			readonly basePermission?:
+				| Permission
+				| { readonly anyOf: readonly Permission[] }
+				| undefined;
 			readonly customCheck: (
 				principal: VerifiedPrincipal,
 				request: FastifyRequest,
@@ -199,6 +204,9 @@ function isDemoForbiddenWritePermission(
 		return requirement.anyOf.some((perm) =>
 			DEMO_FORBIDDEN_WRITE_PERMISSIONS.has(perm),
 		);
+	}
+	if ("customCheck" in requirement && requirement.basePermission !== undefined) {
+		return isDemoForbiddenWritePermission(request, requirement.basePermission);
 	}
 	return false;
 }
@@ -347,20 +355,24 @@ async function tryAuthenticateOpenApiKey(
 	const bearer = readBearerToken(request);
 	if (!bearer.startsWith(OPEN_API_KEY_PREFIX)) return null;
 
+	const effectivePermission =
+		typeof permission === "object" && "customCheck" in permission
+			? permission.basePermission
+			: permission;
 	let requiredScopes: readonly OpenApiScope[];
-	if (typeof permission === "string") {
-		const mapped = OPEN_API_SCOPE_BY_PERMISSION[permission];
+	if (typeof effectivePermission === "string") {
+		const mapped = OPEN_API_SCOPE_BY_PERMISSION[effectivePermission];
 		if (!mapped) {
 			// Права без скоуп-пары (payroll, egisz, system.*) ключам недоступны.
 			throw new OpenApiAuthError(
 				403,
 				"INSUFFICIENT_SCOPE",
-				`Ключам Open API запрещено право ${permission}.`,
+				`Ключам Open API запрещено право ${effectivePermission}.`,
 			);
 		}
 		requiredScopes = [mapped];
-	} else if ("anyOf" in permission) {
-		const mapped = permission.anyOf
+	} else if (effectivePermission && "anyOf" in effectivePermission) {
+		const mapped = effectivePermission.anyOf
 			.map((perm) => OPEN_API_SCOPE_BY_PERMISSION[perm])
 			.filter((scope): scope is OpenApiScope => scope !== undefined);
 		if (mapped.length === 0) {
@@ -402,12 +414,14 @@ export async function requireVerifiedPrincipal(
 	permission: PermissionRequirement,
 	options?: PrincipalAuthOptions,
 ): Promise<VerifiedPrincipal | null> {
+	let openApiErrorSent = false;
 	const apiKeyPrincipal = await tryAuthenticateOpenApiKey(
 		request,
 		permission,
 		options,
 	).catch((err: unknown) => {
 		if (err instanceof OpenApiAuthError) {
+			openApiErrorSent = true;
 			if (err.retryAfterSeconds !== undefined) {
 				reply.header("Retry-After", String(err.retryAfterSeconds));
 			}
@@ -417,6 +431,7 @@ export async function requireVerifiedPrincipal(
 		}
 		throw err;
 	});
+	if (openApiErrorSent) return null;
 	if (apiKeyPrincipal) return apiKeyPrincipal;
 
 	const identity = getRequestIdentity(request);
