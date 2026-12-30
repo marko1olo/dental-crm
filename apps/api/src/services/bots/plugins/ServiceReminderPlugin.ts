@@ -15,6 +15,7 @@ import { DEFAULT_CLINIC_TIME_ZONE } from "../../reports/managerReports/timezone.
 import { scheduleOnAppointmentSlotFreedInTx } from "../../revenue/gapFiller/onAppointmentSlotFreed.js";
 import { hashTelegramChatFingerprint } from "../../../utils/telegramChatHash.js";
 import { wsBroker } from "../../websocketBroker.js";
+import { formatBotChannelLabel } from "../channelLabels.js";
 import type {
 	BotInboundMessage,
 	BotPlugin,
@@ -274,7 +275,7 @@ export class ServiceReminderPlugin implements BotPlugin {
 						channel: msg.channel === "max" ? "max" : msg.channel,
 						direction: "inbound",
 						status: "delivered",
-						message: `[Бот ${msg.channel.toUpperCase()}] Пациент подтвердил визит на ${formattedDate} в ${formattedTime}.`,
+						message: `[Бот ${formatBotChannelLabel(msg.channel)}] Пациент подтвердил визит на ${formattedDate} в ${formattedTime}.`,
 					});
 				}
 
@@ -343,7 +344,7 @@ export class ServiceReminderPlugin implements BotPlugin {
 						priority: "urgent",
 						dueAt: new Date(Date.now() + 15 * 60 * 1000), // В течение 15 минут
 						title: `[Перенос визита] ${existingApp.patientName?.trim() ? `${existingApp.patientName.trim()} просит` : "Запрос"} перенести приём с ${formattedDate} ${formattedTime}`,
-						body: `Пациент нажал кнопку переноса визита в боте ${msg.channel.toUpperCase()}. Срочно связаться и подобрать новое время.`,
+						body: `Пациент нажал кнопку переноса визита в боте ${formatBotChannelLabel(msg.channel)}. Срочно связаться и подобрать новое время.`,
 					});
 				}
 

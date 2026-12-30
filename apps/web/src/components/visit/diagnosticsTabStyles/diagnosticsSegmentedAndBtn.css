@@ -46,7 +46,7 @@
 .diag-segmented-item.active {
 	background: var(--paper, #ffffff);
 	border: 1px solid var(--line-strong, #cbd5e1);
-	color: var(--teal, #0d9488);
+	color: var(--teal-text);
 	font-weight: 600;
 	box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
 }
@@ -77,8 +77,8 @@
 
 .diag-btn:hover {
 	background: var(--paper-soft, #f1f5f9);
-	border-color: var(--teal, #0d9488);
-	color: var(--primary-text, #0f766e);
+	border-color: var(--teal-border);
+	color: var(--primary-text);
 	transform: translateY(-1px);
 	box-shadow: 0 2px 4px rgba(0, 0, 0, 0.08);
 }

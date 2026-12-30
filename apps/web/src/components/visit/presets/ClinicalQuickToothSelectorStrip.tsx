@@ -37,7 +37,7 @@ export const ClinicalQuickToothSelectorStrip: React.FC<ClinicalQuickToothSelecto
 					<>
 						{dynamicTeethData.teeth.map((t) => (
 							<DenteButton key={t.tooth} type="button" variant={currentTooth === t.tooth ? "primary" : "secondary"} size="sm" onClick={() => handleToothSelect(t.tooth)} data-active={currentTooth === t.tooth} title={`Зуб ${t.tooth}: ${t.label}`} data-testid={`btn-select-active-tooth-${t.tooth}`}>
-								<span className={`inline-block align-middle w-1.5 h-1.5 rounded-full shrink-0 ${currentTooth === t.tooth ? "bg-white" : "bg-[var(--teal)]"}`} />
+								<span className={`inline-block align-middle w-1.5 h-1.5 rounded-full shrink-0 ${currentTooth === t.tooth ? "bg-[var(--primary-fg)]" : "bg-[var(--primary)]"}`} />
 								<span>{t.tooth}</span>
 							</DenteButton>
 						))}
@@ -47,7 +47,7 @@ export const ClinicalQuickToothSelectorStrip: React.FC<ClinicalQuickToothSelecto
 					<>
 						<div className="inline-flex rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] p-0.5 gap-0.5">
 							{INTACT_QUADRANTS.map((quad) => (
-								<DenteButton key={quad.id} type="button" variant="ghost" size="sm" onClick={() => { setSelectedIntactQuadrant(quad.id); if (quad.teeth && !quad.teeth.includes(currentTooth ?? -1)) handleToothSelect(quad.teeth[2] ?? quad.teeth[0] ?? 11); }} data-active={selectedIntactQuadrant === quad.id} className={`h-7 px-2 ${selectedIntactQuadrant === quad.id ? "bg-[var(--paper)] text-[var(--teal)] shadow-2xs" : "text-[var(--muted)] hover:text-[var(--ink)]"}`} data-testid={`btn-select-quadrant-${quad.id}`} title={`${quad.label} (${quad.rangeText})`}>{quad.shortLabel}</DenteButton>
+								<DenteButton key={quad.id} type="button" variant="ghost" size="sm" onClick={() => { setSelectedIntactQuadrant(quad.id); if (quad.teeth && !quad.teeth.includes(currentTooth ?? -1)) handleToothSelect(quad.teeth[2] ?? quad.teeth[0] ?? 11); }} data-active={selectedIntactQuadrant === quad.id} className={`h-7 px-2 ${selectedIntactQuadrant === quad.id ? "bg-[var(--paper)] text-[var(--teal-text)] shadow-2xs" : "text-[var(--muted)] hover:text-[var(--ink)]"}`} data-testid={`btn-select-quadrant-${quad.id}`} title={`${quad.label} (${quad.rangeText})`}>{quad.shortLabel}</DenteButton>
 							))}
 						</div>
 						<div className="flex items-center gap-1 flex-wrap">

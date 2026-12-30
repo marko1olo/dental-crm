@@ -82,11 +82,11 @@ export const SomaticQuickNormBar: React.FC<SomaticQuickNormBarProps> = ({
 						variant="secondary"
 						size="sm"
 						onClick={openTemplates}
-						className="anamnesis-top-btn anamnesis-top-btn--teal"
+						className="anamnesis-top-btn anamnesis-top-btn--teal max-md:min-h-[44px]"
 						data-testid="btn-open-stomt-templates-anamnesis"
 						title="Открыть каталог клинических шаблонов (терапия, ортопедия, хирургия, имплантология, пародонтология)"
 						data-catalog-source="Клинические шаблоны DENTE"
-						leftIcon={<Sparkles className="w-3.5 h-3.5 shrink-0 text-teal-600 dark:text-teal-400" />}
+						leftIcon={<Sparkles className="w-3.5 h-3.5 shrink-0 text-[var(--teal-text)]" />}
 					>
 						<span>Шаблоны (448)</span>
 					</DenteButton>
@@ -96,7 +96,7 @@ export const SomaticQuickNormBar: React.FC<SomaticQuickNormBarProps> = ({
 						variant="primary"
 						size="sm"
 						onClick={onApplyPhysiologicalNorm}
-						className="anamnesis-top-btn anamnesis-top-btn--norm"
+						className="anamnesis-top-btn anamnesis-top-btn--norm max-md:min-h-[44px]"
 						data-testid="btn-somatic-norm-one-click"
 						title={
 							hasSavedClinicalFeatures
@@ -113,7 +113,7 @@ export const SomaticQuickNormBar: React.FC<SomaticQuickNormBarProps> = ({
 						variant="secondary"
 						size="sm"
 						onClick={onApplyToDiary}
-						className="anamnesis-top-btn anamnesis-top-btn--secondary"
+						className="anamnesis-top-btn anamnesis-top-btn--secondary max-md:min-h-[44px]"
 						data-testid="btn-apply-anamnesis-to-diary"
 						title="Перенести данные в дневник приёма и синхронизировать с ЭМК"
 						leftIcon={<Plus className="w-3.5 h-3.5 shrink-0 text-sky-600 dark:text-sky-400" />}

@@ -48,8 +48,8 @@ export const QUEUE_STATUS_META: Record<
 	confirmed: {
 		label: "Подтверждён",
 		badgeClass:
-			"bg-teal-500/15 text-teal-800 dark:text-teal-300 border-teal-500/30",
-		dotColor: "#0d9488",
+			"bg-[var(--teal-surface)] text-[var(--teal-text)] border-[var(--teal-border)]",
+		dotColor: "var(--primary)",
 		priority: 3,
 	},
 	scheduled: {
@@ -151,7 +151,7 @@ export function IntakeQueueListColumn({
 		<div className="xl:col-span-7 flex flex-col gap-3">
 			<div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-2 border-b border-[var(--line)]">
 				<div className="flex items-center gap-2">
-					<Calendar size={16} className="text-[var(--teal)] shrink-0" />
+					<Calendar size={16} className="text-[var(--teal-text)] shrink-0" />
 					<h3 className="m-0 text-sm font-extrabold text-[var(--ink)]">
 						Очередь пациентов на приём ({todayQueue.length})
 					</h3>
@@ -182,7 +182,7 @@ export function IntakeQueueListColumn({
 								onClick={() => setQueueFilter(tab.id)}
 								className={`h-7 px-3 whitespace-nowrap shrink-0 ${
 									isActive
-										? "bg-[var(--paper)] text-[var(--teal)] shadow-xs font-bold"
+										? "bg-[var(--paper)] text-[var(--teal-text)] shadow-xs font-bold"
 										: "text-[var(--muted)] hover:text-[var(--ink)]"
 								}`}
 							>
@@ -217,7 +217,7 @@ export function IntakeQueueListColumn({
 						return (
 							<div
 								key={apt.id}
-								className="group p-3.5 rounded-xl bg-[var(--paper-soft)]/60 hover:bg-[var(--paper-soft)] border border-[var(--line)] hover:border-[var(--teal)]/50 transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs"
+								className="group p-3.5 rounded-xl bg-[var(--paper-soft)]/60 hover:bg-[var(--paper-soft)] border border-[var(--line)] hover:border-[var(--teal-border)] transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs"
 								data-testid={`visit-queue-card-${apt.id}`}
 							>
 								<div className="flex items-start gap-3 min-w-0">

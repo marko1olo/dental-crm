@@ -40,7 +40,7 @@ export function DiagnosticsStudyList({
 			className="px-2 py-1.5 rounded-xl bg-[var(--paper-soft)] border border-[var(--line-subtle)] shadow-2xs flex items-center gap-2 overflow-hidden min-h-[58px]"
 		>
 			<div className="flex items-center gap-1.5 shrink-0 pr-2 border-r border-[var(--line-subtle)] select-none">
-				<Scan size={13} className="text-[var(--teal)] shrink-0" />
+				<Scan size={13} className="text-[var(--teal-text)] shrink-0" />
 				<span className="text-xs font-bold text-[var(--ink)] whitespace-nowrap">
 					Снимки ({totalCount})
 				</span>
@@ -60,7 +60,7 @@ export function DiagnosticsStudyList({
 						variant="secondary"
 						size="sm"
 						onClick={onQuickAdd || onOpenPhotoProtocol}
-						className="h-6 min-h-[24px] px-2 text-[11px] font-semibold text-[var(--teal)] hover:bg-[var(--teal)]/10 border-[var(--teal)]/30"
+						className="h-6 min-h-[24px] px-2 text-[11px] font-semibold text-[var(--teal-text)] hover:bg-[var(--teal-surface)] border-[var(--teal-border)]"
 						title="Добавить снимок или фото"
 						leftIcon={<Plus className="w-3 h-3 shrink-0" />}
 					>
@@ -100,7 +100,7 @@ export function DiagnosticsStudyList({
 						variant="secondary"
 						size="sm"
 						onClick={onQuickAdd || onOpenPhotoProtocol}
-						className="h-[42px] w-[32px] px-0 border-dashed text-[var(--ink-muted)] hover:text-[var(--teal)] hover:border-[var(--teal)] shrink-0 shadow-2xs"
+						className="h-[42px] w-[32px] px-0 border-dashed text-[var(--ink-muted)] hover:text-[var(--teal-text)] hover:border-[var(--teal-border)] shrink-0 shadow-2xs"
 						title="Добавить снимок или фотопротокол"
 						aria-label="Добавить снимок или фотопротокол"
 					>

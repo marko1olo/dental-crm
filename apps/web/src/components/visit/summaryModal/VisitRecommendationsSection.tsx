@@ -61,7 +61,7 @@ export const VisitRecommendationsSection: React.FC<VisitRecommendationsSectionPr
 			{abnormalTeeth.length > 0 && (
 				<div className="space-y-2">
 					<h4 className="text-xs font-bold text-[var(--muted)] flex items-center gap-1.5">
-						<Activity className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" /> Зубная формула ({abnormalTeeth.length}{" "}
+						<Activity className="w-3.5 h-3.5 text-[var(--primary-text)] shrink-0" /> Зубная формула ({abnormalTeeth.length}{" "}
 						{abnormalTeeth.length === 1 ? "зуб" : "зубов"} с отметками)
 					</h4>
 					<div className="flex flex-wrap gap-2">
@@ -88,9 +88,9 @@ export const VisitRecommendationsSection: React.FC<VisitRecommendationsSectionPr
 			)}
 
 			{/* 1-Click EMR Clinical Diary Synthesis Quick Banner */}
-			<div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 p-4 rounded-xl border border-[var(--teal,var(--line))]/30 bg-[var(--teal-surface)]">
+			<div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 p-4 rounded-xl border border-[var(--teal-border)] bg-[var(--teal-surface)]">
 				<div className="flex items-center gap-3">
-					<div className="flex items-center justify-center w-10 h-10 rounded-xl bg-[var(--teal-fill,var(--teal))] text-[var(--on-teal,white)] shadow-sm shrink-0">
+					<div className="flex items-center justify-center w-10 h-10 rounded-xl bg-[var(--teal-fill)] text-[var(--on-teal)] shadow-sm shrink-0">
 						<Sparkles className="w-5 h-5" />
 					</div>
 					<div>
@@ -110,7 +110,7 @@ export const VisitRecommendationsSection: React.FC<VisitRecommendationsSectionPr
 						className="max-md:min-h-[44px] text-xs font-bold whitespace-nowrap"
 						title="Записать пациента на следующий этап лечения через 5-7 дней"
 						data-testid="summary-schedule-next-stage-btn"
-						leftIcon={<Calendar className="w-4 h-4 text-[var(--teal)] shrink-0" />}
+						leftIcon={<Calendar className="w-4 h-4 text-[var(--teal-text)] shrink-0" />}
 					>
 						<span>След. этап (+5 дней)</span>
 					</DenteButton>
@@ -120,7 +120,7 @@ export const VisitRecommendationsSection: React.FC<VisitRecommendationsSectionPr
 						onClick={onOpenProtocolGenerator}
 						className="max-md:min-h-[44px] text-xs font-bold whitespace-nowrap"
 						data-testid="summary-synthesize-protocol-btn"
-						leftIcon={<Sparkles className="w-4 h-4 text-[var(--teal)] shrink-0" />}
+						leftIcon={<Sparkles className="w-4 h-4 text-[var(--teal-text)] shrink-0" />}
 					>
 						<span>Заполнить дневник</span>
 					</DenteButton>
@@ -131,7 +131,7 @@ export const VisitRecommendationsSection: React.FC<VisitRecommendationsSectionPr
 						className="max-md:min-h-[44px] text-xs font-bold whitespace-nowrap"
 						data-testid="summary-quick-memo-btn"
 						title="Открыть памятку пациенту с рекомендациями после приёма"
-						leftIcon={<FileText className="w-4 h-4 text-[var(--teal)] shrink-0" />}
+						leftIcon={<FileText className="w-4 h-4 text-[var(--teal-text)] shrink-0" />}
 					>
 						<span>Памятка пациенту</span>
 					</DenteButton>

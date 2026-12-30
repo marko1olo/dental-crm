@@ -33,7 +33,7 @@ export function ClinicalChunksGrid({
 				{paginatedChunks.map((chunk) => (
 					<div
 						key={chunk.id}
-						className="p-3 sm:p-3.5 rounded-xl border border-[var(--glass-border)] bg-[var(--paper)] hover:border-[var(--teal)]/60 transition-all shadow-2xs flex flex-col justify-between h-full space-y-2"
+						className="p-3 sm:p-3.5 rounded-xl border border-[var(--glass-border)] bg-[var(--paper)] hover:border-[var(--teal-border)] transition-all shadow-2xs flex flex-col justify-between h-full space-y-2"
 					>
 						<div className="space-y-1.5 min-w-0">
 							<div className="flex items-center gap-1.5 flex-wrap">

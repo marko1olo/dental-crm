@@ -22,7 +22,7 @@ export const VisitSummaryDiarySections: React.FC<VisitSummaryDiarySectionsProps>
 			{/* I - Жалобы и анамнез */}
 			<div className="p-4 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] space-y-1.5">
 				<div className="flex items-center gap-2 text-xs font-semibold text-[var(--ink)]">
-					<span className="font-mono font-semibold text-[var(--primary)]">I</span> — Жалобы и анамнез
+					<span className="font-mono font-semibold text-[var(--primary-text)]">I</span> — Жалобы и анамнез
 				</div>
 				<p className="text-sm text-[var(--ink)] whitespace-pre-wrap leading-relaxed">
 					{synthesizedDiaryPreview?.subjectiveComplaints || diary.anamnesis || "—"}
@@ -32,7 +32,7 @@ export const VisitSummaryDiarySections: React.FC<VisitSummaryDiarySectionsProps>
 			{/* II - Объективно */}
 			<div className="p-4 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] space-y-1.5">
 				<div className="flex items-center gap-2 text-xs font-semibold text-[var(--ink)]">
-					<span className="font-mono font-semibold text-[var(--primary)]">II</span> — Осмотр и зубная формула
+					<span className="font-mono font-semibold text-[var(--primary-text)]">II</span> — Осмотр и зубная формула
 				</div>
 				<p className="text-sm text-[var(--ink)] whitespace-pre-wrap leading-relaxed">
 					{synthesizedDiaryPreview?.objectiveStatusLocalis || diary.statusLocalis || "—"}
@@ -42,7 +42,7 @@ export const VisitSummaryDiarySections: React.FC<VisitSummaryDiarySectionsProps>
 			{/* III - Диагноз */}
 			<div className="p-4 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] space-y-2">
 				<div className="flex items-center gap-2 text-xs font-semibold text-[var(--ink)]">
-					<span className="font-mono font-semibold text-[var(--primary)]">III</span> — Диагноз
+					<span className="font-mono font-semibold text-[var(--primary-text)]">III</span> — Диагноз
 				</div>
 				<div className="flex flex-wrap items-center gap-2">
 					{synthesizedDiaryPreview?.assessmentIcd10Code || diary.diagnosisIcd10 ? (
@@ -72,7 +72,7 @@ export const VisitSummaryDiarySections: React.FC<VisitSummaryDiarySectionsProps>
 			{/* IV - Дневник лечения и рекомендации */}
 			<div className="p-4 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] space-y-1.5">
 				<div className="flex items-center gap-2 text-xs font-semibold text-[var(--ink)]">
-					<span className="font-mono font-semibold text-[var(--primary)]">IV</span> — Лечение и рекомендации
+					<span className="font-mono font-semibold text-[var(--primary-text)]">IV</span> — Лечение и рекомендации
 				</div>
 				<p className="text-sm text-[var(--ink)] whitespace-pre-wrap leading-relaxed">
 					{synthesizedDiaryPreview?.procedureProtocol || diary.treatmentDescription || "—"}

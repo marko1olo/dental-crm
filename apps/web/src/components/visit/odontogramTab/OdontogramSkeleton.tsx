@@ -9,7 +9,7 @@ export function OdontogramSkeleton() {
 			aria-busy="true"
 		>
 			<div className="flex items-center gap-2 text-sm text-[var(--muted)]">
-				<Sparkles className="w-5 h-5 text-[var(--teal,#0d9488)] animate-spin" />
+				<Sparkles className="w-5 h-5 text-[var(--teal-text)] animate-spin" />
 				<span>Загрузка интерактивной зубной формулы...</span>
 			</div>
 		</div>

@@ -13,9 +13,9 @@
 
 .clinical-diary__btn--norm:hover:not(:disabled),
 .vde-043__btn--norm:hover:not(:disabled) {
-	background: var(--teal-surface, rgba(13, 148, 136, 0.12));
-	border-color: var(--teal);
-	color: var(--teal);
+	background: var(--teal-surface);
+	border-color: var(--teal-border);
+	color: var(--teal-text);
 }
 
 /* Dedicated Emerald 1-click Somatic Norm Button */

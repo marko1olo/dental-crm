@@ -16,8 +16,8 @@
 
 .mobile-chairside-norm-btn:active { transform: scale(0.98); background: var(--paper-soft, #f8fafc); }
 .mobile-chairside-norm-btn.is-applied {
-  background: color-mix(in srgb, var(--primary, #0d9488) 12%, var(--paper, #ffffff));
-  border-color: var(--primary, #0d9488);
+  background: var(--teal-surface);
+  border-color: var(--teal-border);
   color: var(--primary-text);
 }
 
@@ -71,8 +71,8 @@
 }
 .mobile-tooth-tile:active { transform: scale(0.93); }
 .mobile-tooth-tile.is-selected {
-  border-color: var(--teal, #0d9488); box-shadow: 0 0 0 2px var(--teal, #0d9488);
-  background: color-mix(in srgb, var(--teal, #0d9488) 8%, transparent);
+  border-color: var(--teal-border); box-shadow: 0 0 0 2px var(--teal-ring);
+  background: var(--teal-surface);
 }
 
 .mobile-tooth-number { font-size: 15px; font-weight: 800; color: var(--ink, #0f172a); }

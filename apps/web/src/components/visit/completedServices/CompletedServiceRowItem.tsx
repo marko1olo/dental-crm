@@ -60,7 +60,7 @@ export const PreliminaryTreatmentPlanSection: React.FC<
 		<div className="mb-3">
 			<div className="text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5 flex items-center justify-between gap-2 flex-wrap">
 				<div className="flex items-center gap-1.5">
-					<Check className="w-3.5 h-3.5 text-teal-600" />
+					<Check className="w-3.5 h-3.5 text-[var(--teal-text)]" />
 					<span>Позиции из плана лечения пациента:</span>
 				</div>
 				{onApplyMarkedToVisit && markedCount > 0 && (

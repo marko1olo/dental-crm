@@ -31,7 +31,7 @@ export const TherapyWidgetHeader: React.FC<TherapyWidgetHeaderProps> = ({
 	return (
 		<div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--line)] pb-3">
 			<div className="flex items-center gap-2">
-				<div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[var(--paper-soft)] text-[var(--primary)] border border-[var(--line)] shrink-0">
+				<div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[var(--paper-soft)] text-[var(--primary-text)] border border-[var(--line)] shrink-0">
 					<Zap className="h-5 w-5" />
 				</div>
 				<div>
@@ -41,7 +41,7 @@ export const TherapyWidgetHeader: React.FC<TherapyWidgetHeaderProps> = ({
 								? `Терапевтический протокол: Зуб ${effectiveTooth}`
 								: "Терапевтический протокол: зуб не выбран"}
 						</h3>
-						<span className="rounded-md border border-[var(--line)] bg-[var(--paper-soft)] px-2 py-0.5 text-xs font-mono font-bold text-[var(--primary)]">
+						<span className="rounded-md border border-[var(--line)] bg-[var(--paper-soft)] px-2 py-0.5 text-xs font-mono font-bold text-[var(--primary-text)]">
 							{selectedSurfaces.join("") || "O"}
 						</span>
 						<span className="hidden sm:inline-block rounded-md border border-[var(--line)] bg-[var(--paper-soft)] px-2 py-0.5 text-xs font-medium text-[var(--ink)]">
@@ -57,7 +57,7 @@ export const TherapyWidgetHeader: React.FC<TherapyWidgetHeaderProps> = ({
 					className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] px-2.5 py-1 text-xs font-medium text-[var(--ink)]"
 					title={warranty.rationaleRu}
 				>
-					<ShieldCheck className="h-4 w-4 text-[var(--primary)] shrink-0" />
+					<ShieldCheck className="h-4 w-4 text-[var(--primary-text)] shrink-0" />
 					<span>Гарантия {warranty.warrantyMonths} мес.</span>
 				</div>
 

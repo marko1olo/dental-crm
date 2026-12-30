@@ -133,7 +133,7 @@ export const ClinicalProtocolsCatalogModal: React.FC<ClinicalProtocolsCatalogMod
 				testId="clinical-protocols-catalog-modal"
 				headerActions={
 					activeTooth ? (
-						<span className="text-[11px] font-mono font-bold px-2 py-0.5 rounded-md bg-[var(--primary-soft)] text-[var(--primary)] border border-[var(--primary-line)] shrink-0">
+						<span className="text-[11px] font-mono font-bold px-2 py-0.5 rounded-md bg-[var(--primary-soft)] text-[var(--primary-text)] border border-[var(--teal-border)] shrink-0">
 							{`Зуб ${activeTooth}`}
 						</span>
 					) : undefined

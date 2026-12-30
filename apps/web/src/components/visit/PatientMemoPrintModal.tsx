@@ -215,9 +215,9 @@ export function PatientMemoPrintModal({
 								type="button"
 								variant="secondary"
 								onClick={handleApplySoap}
-								className="max-md:min-h-[44px] border-[var(--primary)]/30 bg-[var(--teal-surface)] text-[var(--primary)]"
+								className="max-md:min-h-[44px] border-[var(--teal-border)] bg-[var(--teal-surface)] text-[var(--primary-text)]"
 								data-testid="btn-apply-memo-soap"
-								leftIcon={<Sparkles className="w-4 h-4 shrink-0 text-[var(--primary)]" />}
+								leftIcon={<Sparkles className="w-4 h-4 shrink-0 text-[var(--primary-text)]" />}
 							>
 								<span>В дневник приёма</span>
 							</DenteButton>
@@ -257,8 +257,8 @@ export function PatientMemoPrintModal({
 								onClick={() => setSelectedMemoId(memo.id)}
 								className={`p-3 rounded-xl text-left items-start justify-start gap-2.5 ${
 									isSelected
-										? "bg-[var(--teal-surface)] border-[var(--teal)] text-[var(--ink)] shadow-xs ring-1 ring-[var(--teal)]"
-										: "bg-[var(--paper-soft)] text-[var(--muted)] hover:text-[var(--ink)] hover:border-[var(--teal,var(--brand-primary))]/40"
+										? "bg-[var(--teal-surface)] border-[var(--teal-border)] text-[var(--ink)] shadow-xs ring-1 ring-[var(--teal-ring)]"
+										: "bg-[var(--paper-soft)] text-[var(--muted)] hover:text-[var(--ink)] hover:border-[var(--teal-border)]"
 								}`}
 								data-testid={`btn-memo-tab-${memo.id}`}
 							>
@@ -307,7 +307,7 @@ export function PatientMemoPrintModal({
 
 						{/* Memo Title */}
 						<div className="flex items-center gap-2 border-b border-[var(--line)] print:border-slate-200 pb-2">
-							<div className="p-1.5 rounded-lg bg-[var(--teal-surface)] text-[var(--primary)] border border-[var(--primary)]/30 shrink-0">
+							<div className="p-1.5 rounded-lg bg-[var(--teal-surface)] text-[var(--primary-text)] border border-[var(--teal-border)] shrink-0">
 								{activeMemo.category === "surgery" ? (
 									<ShieldAlert className="w-4 h-4" />
 								) : activeMemo.category === "endodontics" ? (
@@ -331,7 +331,7 @@ export function PatientMemoPrintModal({
 										key={idx}
 										className="p-2.5 rounded-lg border border-[var(--line)] print:border-slate-200 bg-[var(--paper-soft)] print:bg-slate-50 text-xs text-[var(--ink)] print:text-slate-900 leading-relaxed flex items-start gap-2"
 									>
-										<span className="font-mono font-bold text-[var(--primary)] print:text-teal-700 shrink-0">
+										<span className="font-mono font-bold text-[var(--primary-text)] print:text-[#0f766e] shrink-0">
 											{idx + 1}.
 										</span>
 										<span>{rule}</span>

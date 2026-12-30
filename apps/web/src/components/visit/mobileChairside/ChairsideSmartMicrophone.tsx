@@ -29,7 +29,7 @@ export const ChairsideSmartMicrophone: React.FC<ChairsideSmartMicrophoneProps> =
           leftIcon={
             isRecording
               ? <MicOff className="w-5 h-5 shrink-0" />
-              : <Mic className="w-5 h-5 shrink-0 text-[var(--primary)]" />
+              : <Mic className="w-5 h-5 shrink-0 text-[var(--primary-text)]" />
           }
           data-testid={`${testId}-mic-toggle-btn`}
         >

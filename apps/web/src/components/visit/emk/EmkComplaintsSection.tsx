@@ -57,7 +57,7 @@ export function EmkComplaintsSection({
 			<div className="p-3 sm:p-3.5 rounded-xl border border-[var(--line)] bg-[var(--paper)] shadow-2xs flex flex-col gap-2.5">
 				<div className="flex items-center justify-between gap-2 flex-wrap pb-1.5 border-b border-[var(--line-subtle)]">
 					<label className="text-xs sm:text-sm font-bold text-[var(--ink)] flex items-center gap-1.5">
-						<FileText size={15} className="text-[var(--teal,var(--brand-primary))]" />
+						<FileText size={15} className="text-[var(--teal-text)]" />
 						<span>Жалобы пациента</span>
 					</label>
 					<div className="flex items-center gap-2">
@@ -97,7 +97,7 @@ export function EmkComplaintsSection({
 			<div className="p-3 sm:p-3.5 rounded-xl border border-[var(--line)] bg-[var(--paper)] shadow-2xs flex flex-col gap-2.5">
 				<div className="flex items-center justify-between gap-2 flex-wrap pb-1.5 border-b border-[var(--line-subtle)]">
 					<label className="text-xs sm:text-sm font-bold text-[var(--ink)] flex items-center gap-1.5">
-						<FileText size={15} className="text-[var(--teal,var(--brand-primary))]" />
+						<FileText size={15} className="text-[var(--teal-text)]" />
 						<span>Анамнез заболевания и жизни</span>
 					</label>
 					<div className="flex items-center gap-2">

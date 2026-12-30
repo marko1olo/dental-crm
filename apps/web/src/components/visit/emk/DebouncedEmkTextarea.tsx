@@ -185,8 +185,8 @@ export function DebouncedEmkTextarea({
 						isListening
 							? "bg-rose-500 border-rose-500 text-white animate-pulse ring-2 ring-rose-400/50 hover:bg-rose-600"
 							: isProcessing
-								? "bg-teal-500/20 text-teal-600 animate-spin"
-								: "text-[var(--ink-muted)] hover:text-[var(--teal)] hover:bg-[var(--paper-soft)]"
+								? "bg-[var(--teal-soft)] text-[var(--teal-text)] animate-spin"
+								: "text-[var(--ink-muted)] hover:text-[var(--teal-text)] hover:bg-[var(--paper-soft)]"
 					}`}
 					title={
 						isListening

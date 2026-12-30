@@ -33,13 +33,13 @@ export const TherapyPresetSelector: React.FC<TherapyPresetSelectorProps> = ({
 							onClick={() => onSelectPreset(preset)}
 							className={`min-h-[52px] flex-col items-stretch justify-center rounded-xl p-2.5 text-left ${
 								isCurrent
-									? "border-[var(--primary)] bg-[var(--paper-soft)] shadow-xs ring-1 ring-[var(--primary)]"
+									? "border-[var(--teal-border)] bg-[var(--paper-soft)] shadow-xs ring-1 ring-[var(--teal-ring)]"
 									: ""
 							}`}
 							data-testid={`therapy-preset-btn-${preset.id}`}
 						>
 							<div className="flex items-center gap-1.5 font-bold text-xs">
-								<Sparkles className="h-3.5 w-3.5 text-[var(--primary)] shrink-0" />
+								<Sparkles className="h-3.5 w-3.5 text-[var(--primary-text)] shrink-0" />
 								<span className="truncate">{preset.shortLabelRu}</span>
 							</div>
 							<div className="mt-0.5 text-[11px] font-normal text-[var(--ink-muted)] truncate">

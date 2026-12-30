@@ -56,7 +56,7 @@ export const VisitSummaryRadiologyGallery: React.FC<
 			data-testid="summary-radiology-section"
 		>
 			<div className="flex items-center justify-between gap-2 border-b border-[var(--line)] pb-2">
-				<h4 className="text-xs font-bold text-[var(--primary)] flex items-center gap-1.5">
+				<h4 className="text-xs font-bold text-[var(--primary-text)] flex items-center gap-1.5">
 					<Scan className="w-4 h-4" />
 					<span>
 						Рентгенологическое обследование и 3D-снимки

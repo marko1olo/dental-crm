@@ -87,7 +87,7 @@ export function EmkProtocolsDropdownMenu({
 							}}
 							data-testid={`btn-doctor-macro-${macro.id}`}
 							className="w-full justify-start px-2.5 text-[var(--ink)] hover:bg-[var(--paper-soft)]"
-							leftIcon={<Star className="w-3.5 h-3.5 shrink-0 text-[var(--primary)]" />}
+							leftIcon={<Star className="w-3.5 h-3.5 shrink-0 text-[var(--primary-text)]" />}
 						>
 							<span className="truncate">{macro.title}</span>
 						</DenteButton>
@@ -161,7 +161,7 @@ export function EmkProtocolsDropdownMenu({
 						onToggleStarProtocols();
 						onClose();
 					}}
-					className="w-full justify-start px-2.5 text-[var(--primary)] hover:bg-[var(--paper-soft)]"
+					className="w-full justify-start px-2.5 text-[var(--primary-text)] hover:bg-[var(--paper-soft)]"
 					leftIcon={<Sparkles className="w-3.5 h-3.5 shrink-0" />}
 				>
 					<span>Клинические протоколы</span>

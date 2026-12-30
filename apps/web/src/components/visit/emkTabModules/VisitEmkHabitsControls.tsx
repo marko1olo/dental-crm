@@ -161,7 +161,7 @@ export const EmkRecentVisitCopyButton: React.FC<EmkRecentVisitCopyButtonProps> =
 				data-testid="btn-copy-recent-visit"
 				className="h-7 px-2.5"
 				title="Скопировать жалобы, диагноз и услуги из последнего приёма"
-				leftIcon={<History className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />}
+				leftIcon={<History className="w-3.5 h-3.5 text-[var(--primary-text)] shrink-0" />}
 			>
 				<span className="hidden md:inline">Как в прошлый раз</span>
 				<span className="md:hidden">Прошлый приём</span>
@@ -256,7 +256,7 @@ export const EmkFollowupSlotsPopoverButton: React.FC<EmkFollowupSlotsPopoverButt
 			</div>
 			{isLoadingSlots ? (
 				<div className="py-4 flex items-center justify-center gap-2 text-xs text-[var(--ink-muted)]">
-					<Loader2 className="w-4 h-4 animate-spin shrink-0 text-[var(--primary)]" />
+					<Loader2 className="w-4 h-4 animate-spin shrink-0 text-[var(--primary-text)]" />
 					<span>Поиск свободных окон...</span>
 				</div>
 			) : slots.length === 0 ? (
@@ -318,7 +318,7 @@ export const EmkFollowupSlotsPopoverButton: React.FC<EmkFollowupSlotsPopoverButt
 				className="h-7 px-2.5"
 				data-testid="btn-schedule-next-stage"
 				title="Выбрать ближайшее свободное окно для повторного визита"
-				leftIcon={<Calendar className="w-3.5 h-3.5 shrink-0 text-[var(--primary)]" />}
+				leftIcon={<Calendar className="w-3.5 h-3.5 shrink-0 text-[var(--primary-text)]" />}
 			>
 				<span className="hidden sm:inline">След. визит</span>
 				<span className="sm:hidden">Окна</span>
@@ -356,7 +356,7 @@ export const EmkInlineFollowupChips: React.FC<EmkInlineFollowupChipsProps> = ({
 						size="sm"
 						onClick={() => void onBookSlot(slot)}
 						data-testid={`completion-slot-chip-${slot.offsetDays}`}
-						leftIcon={isBooking ? <Loader2 className="w-3.5 h-3.5 animate-spin text-[var(--primary)] shrink-0" /> : <Calendar className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />}
+						leftIcon={isBooking ? <Loader2 className="w-3.5 h-3.5 animate-spin text-[var(--primary-text)] shrink-0" /> : <Calendar className="w-3.5 h-3.5 text-[var(--primary-text)] shrink-0" />}
 					>
 						<span>{formatSlotChipLabel(slot)}</span>
 					</DenteButton>

@@ -43,7 +43,7 @@ export const CONSENTS_PACKAGE_BANNER_STYLES = `
 		background: transparent; color: var(--muted); border: none; cursor: pointer; transition: all 0.15s ease;
 	}
 	.vct-tab-trigger:hover { color: var(--ink); background: var(--paper-soft); }
-	.vct-tab-trigger.active { color: var(--teal); background: var(--teal-surface, var(--paper-soft)); font-weight: 700; }
+	.vct-tab-trigger.active { color: var(--teal-text); background: var(--teal-surface); font-weight: 700; }
 	.vct-counter-badge {
 		font-size: 10.5px; font-weight: 700; padding: 1px 6px; border-radius: 9999px;
 		background: var(--paper); border: 1px solid var(--glass-border); color: var(--ink);

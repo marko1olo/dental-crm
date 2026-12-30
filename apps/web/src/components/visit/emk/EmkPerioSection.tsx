@@ -310,7 +310,7 @@ export function EmkPerioSection({
 			{/* Верхняя строка тулбара */}
 			<div className="flex items-center justify-between pb-2 mb-3 border-b border-[var(--line)]">
 				<div className="flex items-center gap-2 min-w-0">
-					<div className="w-7 h-7 rounded-lg bg-[var(--primary)]/10 text-[var(--primary)] flex items-center justify-center shrink-0">
+					<div className="w-7 h-7 rounded-lg bg-[var(--teal-surface)] text-[var(--primary-text)] flex items-center justify-center shrink-0">
 						<Activity size={16} />
 					</div>
 					<div>
@@ -338,7 +338,7 @@ export function EmkPerioSection({
 								isSavingPerio ? (
 									<Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
 								) : (
-									<Save className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />
+									<Save className="w-3.5 h-3.5 text-[var(--primary-text)] shrink-0" />
 								)
 							}
 						>
@@ -354,7 +354,7 @@ export function EmkPerioSection({
 						className="secondary-button bg-[var(--paper-soft)] hover:bg-[var(--paper-strong)] font-semibold"
 						title="Открыть подробную пародонтограмму (6 точек на зуб)"
 						data-testid="emk-perio-open-chart-btn"
-						leftIcon={<BarChart2 className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />}
+						leftIcon={<BarChart2 className="w-3.5 h-3.5 text-[var(--primary-text)] shrink-0" />}
 					>
 						<span className="hidden sm:inline">Подробная карта</span>
 					</DenteButton>

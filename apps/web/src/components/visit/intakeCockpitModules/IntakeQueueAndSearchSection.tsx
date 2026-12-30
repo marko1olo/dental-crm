@@ -184,7 +184,7 @@ export function IntakeQueueAndSearchSection({
 						</div>
 						<div className="p-2 sm:p-2.5 rounded-xl bg-[var(--paper)] border border-[var(--line)] flex flex-col justify-center gap-0.5">
 							<div className="flex items-center gap-1.5 min-w-0">
-								<span className="w-2 h-2 rounded-full bg-teal-500 shrink-0" />
+								<span className="w-2 h-2 rounded-full bg-[var(--primary)] shrink-0" />
 								<span className="text-[11px] font-semibold text-[var(--muted)] leading-none truncate">
 									В базе
 								</span>

@@ -11,6 +11,7 @@ import {
 } from "../../../db/schema.js";
 import { createApiLogger, safeLogError } from "../../../observability/logger.js";
 import { wsBroker } from "../../websocketBroker.js";
+import { formatBotChannelLabel } from "../channelLabels.js";
 import type { BotInboundMessage } from "../types.js";
 
 const botLogger = createApiLogger("botPatientStateStorage");
@@ -177,7 +178,7 @@ export class BotPatientStateStorage {
 							.update(crmLeads)
 							.set({
 								lastContactedAt: new Date(),
-								notes: `Сообщение в ${msg.channel.toUpperCase()}: ${msg.text || msg.payload || ""}`,
+								notes: `Сообщение в ${formatBotChannelLabel(msg.channel)}: ${msg.text || msg.payload || ""}`,
 							})
 							.where(
 								and(

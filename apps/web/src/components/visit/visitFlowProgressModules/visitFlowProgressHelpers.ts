@@ -17,7 +17,7 @@ export function getStatusColor(status: string): string {
 		case "success":
 			return "var(--good, #10b981)";
 		case "running":
-			return "var(--teal, #0d9488)";
+			return "var(--primary)";
 		case "error":
 			return "var(--bad, #ef4444)";
 		case "skipped":

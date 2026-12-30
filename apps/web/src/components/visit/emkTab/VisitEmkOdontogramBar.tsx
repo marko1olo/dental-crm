@@ -368,7 +368,7 @@ export function VisitEmkOdontogramBar({
 				}`}
 			>
 				<div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
-					<span className="w-2.5 h-2.5 rounded-full bg-teal-500 shrink-0" />
+					<span className="w-2.5 h-2.5 rounded-full bg-[var(--primary)] shrink-0" />
 					<span
 						className="text-xs font-bold text-[var(--ink)] truncate cursor-default"
 						title={`Интерактивная зубная формула • ${formulaSummary}`}
@@ -378,7 +378,7 @@ export function VisitEmkOdontogramBar({
 							• {formulaSummary}
 						</span>
 					</span>
-					<span className="text-[11px] font-mono px-1.5 sm:px-2 py-0.5 rounded-md bg-[var(--teal-soft)] text-[var(--primary-text,var(--teal))] font-bold shrink-0 whitespace-nowrap">
+					<span className="text-[11px] font-mono px-1.5 sm:px-2 py-0.5 rounded-md bg-[var(--teal-soft)] text-[var(--primary-text)] font-bold shrink-0 whitespace-nowrap">
 						<span className="hidden sm:inline">Активный зуб: </span>{effectiveActiveTooth ? `Зуб ${effectiveActiveTooth}` : "Не выбран"}
 					</span>
 				</div>
@@ -389,9 +389,9 @@ export function VisitEmkOdontogramBar({
 						size="sm"
 						onClick={handleMarkAllIntact}
 						data-testid="btn-mark-all-teeth-intact"
-						className="border-teal-500/40 bg-teal-500/10 text-teal-700 dark:text-teal-300 hover:bg-teal-500/20 hover:border-teal-500"
+						className="border-[var(--teal-border)] bg-[var(--teal-surface)] text-[var(--teal-text)] hover:bg-[var(--teal-soft)] hover:border-[var(--teal-border)]"
 						title="Отметить все зубы интактными и заполнить протокол нормы (Дневник визита)"
-						leftIcon={<ShieldCheck className="w-3.5 h-3.5 shrink-0 text-teal-600 dark:text-teal-400" />}
+						leftIcon={<ShieldCheck className="w-3.5 h-3.5 shrink-0 text-[var(--teal-text)]" />}
 					>
 						<span>Санирован</span>
 					</DenteButton>
@@ -417,7 +417,7 @@ export function VisitEmkOdontogramBar({
 						}}
 						data-testid="btn-open-perio-modal"
 						title="Открыть подробную пародонтограмму и скрининг карманов"
-						leftIcon={<Activity className="w-3.5 h-3.5 shrink-0 text-teal-600 dark:text-teal-400" />}
+						leftIcon={<Activity className="w-3.5 h-3.5 shrink-0 text-[var(--teal-text)]" />}
 					>
 						<span className="hidden sm:inline">Пародонтограмма</span>
 					</DenteButton>
@@ -430,7 +430,7 @@ export function VisitEmkOdontogramBar({
 						}}
 						data-testid="btn-open-hygiene-studio"
 						title="Открыть студию профессиональной гигиены и индекса OHI-S"
-						leftIcon={<Sparkles className="w-3.5 h-3.5 shrink-0 text-teal-600 dark:text-teal-400" />}
+						leftIcon={<Sparkles className="w-3.5 h-3.5 shrink-0 text-[var(--teal-text)]" />}
 					>
 						<span className="hidden sm:inline">Профгигиена</span>
 					</DenteButton>

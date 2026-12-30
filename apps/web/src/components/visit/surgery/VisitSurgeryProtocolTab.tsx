@@ -159,7 +159,7 @@ export const VisitSurgeryProtocolTab: React.FC<VisitSurgeryProtocolTabProps> = (
 										hasOpPrice ? "success" : "info",
 									);
 								}}
-								className="border-[var(--primary)] text-[var(--primary-text)] hover:bg-[var(--primary)] hover:text-white max-md:min-h-[44px]"
+								className="border-[var(--teal-border)] text-[var(--primary-text)] hover:bg-[var(--primary)] hover:text-[var(--primary-fg)] max-md:min-h-[44px]"
 								data-testid="btn-passport-add-to-invoice"
 								leftIcon={<Plus className="w-4 h-4 shrink-0" />}
 							>

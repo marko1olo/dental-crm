@@ -25,7 +25,7 @@ export function IntakeCockpitHeader({
 	return (
 		<header className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-2 sm:gap-3 p-2.5 sm:p-4 rounded-2xl bg-[var(--paper)] border border-[var(--line)] shadow-2xs">
 			<div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
-				<div className="hidden sm:flex w-11 h-11 rounded-xl bg-teal-500/15 text-teal-600 dark:text-teal-400 items-center justify-center shrink-0">
+				<div className="hidden sm:flex w-11 h-11 rounded-xl bg-[var(--teal-surface)] text-[var(--teal-text)] items-center justify-center shrink-0">
 					<UserCheck size={24} />
 				</div>
 				<div className="min-w-0">
@@ -67,7 +67,7 @@ export function IntakeCockpitHeader({
 					onClick={onToggleChairsideTriage}
 					className={`flex-1 sm:flex-initial max-md:min-h-[44px] max-md:h-11 max-md:px-2.5 max-md:text-xs max-md:gap-1.5 whitespace-nowrap ${
 						isChairsideTriageOpen
-							? "border-[var(--primary)] bg-[var(--primary)]/10 text-[var(--primary)]"
+							? "border-[var(--teal-border)] bg-[var(--teal-surface)] text-[var(--primary-text)]"
 							: ""
 					}`}
 					data-testid="btn-toggle-chairside-triage"

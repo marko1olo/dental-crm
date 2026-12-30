@@ -53,11 +53,11 @@ export const ChairsideToothSelector: React.FC<ChairsideToothSelectorProps> = ({
 			<div className="flex flex-wrap items-center justify-between gap-2 mb-2">
 				<div className="flex items-center gap-2 flex-wrap">
 					<span className="text-xs font-semibold text-[var(--ink)] flex items-center gap-1.5">
-						<Target className="w-3.5 h-3.5 text-[var(--teal)]" />
+						<Target className="w-3.5 h-3.5 text-[var(--teal-text)]" />
 						Привязка к зубу:
 					</span>
 					{selectedTeethList.length > 0 ? (
-						<span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-[var(--teal-soft,rgba(13,148,136,0.12))] text-[var(--primary-text,var(--teal,#0f766e))] border border-[var(--teal)]/30">
+						<span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-[var(--teal-soft)] text-[var(--primary-text)] border border-[var(--teal-border)]">
 							{selectedTeethList.length === 1 && firstTooth !== undefined ? (
 								<>
 									<span>Зуб {firstTooth}</span>
@@ -79,7 +79,7 @@ export const ChairsideToothSelector: React.FC<ChairsideToothSelectorProps> = ({
 						variant={isMultiSelect ? "primary" : "secondary"}
 						size="sm"
 						onClick={() => setIsMultiSelect(!isMultiSelect)}
-						className={`dente-filter-chip sm:h-9 ${isMultiSelect ? "font-bold shadow-xs" : "hover:border-[var(--teal)]"}`}
+						className={`dente-filter-chip sm:h-9 ${isMultiSelect ? "font-bold shadow-xs" : "hover:border-[var(--teal-border)]"}`}
 						leftIcon={<Layers className="w-3.5 h-3.5 shrink-0" />}
 					>
 						<span>{isMultiSelect ? "Группа (вкл.)" : "Выбор группы"}</span>
@@ -89,7 +89,7 @@ export const ChairsideToothSelector: React.FC<ChairsideToothSelectorProps> = ({
 						variant="secondary"
 						size="sm"
 						onClick={onToggleToothGrid}
-						className="dente-filter-chip sm:h-9 hover:text-[var(--teal)] hover:border-[var(--teal)]"
+						className="dente-filter-chip sm:h-9 hover:text-[var(--teal-text)] hover:border-[var(--teal-border)]"
 					>
 						{isToothGridOpen ? <><span>Скрыть формулу</span> <ChevronUp className="w-3.5 h-3.5 shrink-0" /></> : <><span>Все 32 зуба (11–48)</span> <ChevronDown className="w-3.5 h-3.5 shrink-0" /></>}
 					</DenteButton>

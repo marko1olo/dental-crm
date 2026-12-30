@@ -33,7 +33,7 @@ export function VisitTabNav({ activeTab, onTabChange, trailingSlot }: VisitTabNa
 								data-testid={tab.testId}
 								className={`h-7 min-h-[28px] px-2.5 text-xs rounded-lg whitespace-nowrap shrink-0 border transition-colors visit-subtab-btn ${
 									isActive
-										? "active border-[var(--primary)]/35 bg-[var(--paper)] text-[var(--primary)] shadow-2xs font-semibold"
+										? "active border-[var(--teal-border)] bg-[var(--paper)] text-[var(--primary-text)] shadow-2xs font-semibold"
 										: "border-transparent bg-transparent text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper)]/70 font-medium"
 								}`}
 								onClick={() => onTabChange(tab.id)}

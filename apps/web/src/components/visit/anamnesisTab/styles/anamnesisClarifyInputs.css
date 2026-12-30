@@ -36,8 +36,8 @@
 }
 
 .anamnesis-input:focus {
-	border-color: var(--teal, #0d9488);
-	box-shadow: 0 0 0 2px var(--teal-soft, rgba(13, 148, 136, 0.15));
+	border-color: var(--teal-border);
+	box-shadow: 0 0 0 2px var(--teal-soft);
 }
 
 .dark .anamnesis-input,

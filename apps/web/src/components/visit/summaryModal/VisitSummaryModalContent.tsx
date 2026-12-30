@@ -116,7 +116,7 @@ export const VisitSummaryModalContent: React.FC<VisitSummaryModalContentProps> =
 				subtitle={`${patientName}${patientCard ? ` · Карта № ${patientCard}` : ""}`}
 				headerActions={
 					isLocked ? (
-						<span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-[var(--teal-surface)] text-[var(--primary-text)] border border-[var(--teal)]">
+						<span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-[var(--teal-surface)] text-[var(--primary-text)] border border-[var(--teal-border)]">
 							<Lock className="w-3 h-3 shrink-0" />
 							<span>Подписано в карте</span>
 						</span>
@@ -179,7 +179,7 @@ export const VisitSummaryModalContent: React.FC<VisitSummaryModalContentProps> =
 											}}
 											className="justify-start px-3 py-2 text-xs font-semibold"
 											data-testid="summary-open-protocol-generator-btn"
-											leftIcon={<Sparkles className="w-4 h-4 text-[var(--teal)] shrink-0" />}
+											leftIcon={<Sparkles className="w-4 h-4 text-[var(--teal-text)] shrink-0" />}
 										>
 											<span>Дневник приёма (по диагнозу)</span>
 										</DenteButton>
@@ -212,7 +212,7 @@ export const VisitSummaryModalContent: React.FC<VisitSummaryModalContentProps> =
 												}}
 												className="justify-start px-3 py-2 text-xs font-semibold"
 												data-testid="summary-radiology-btn"
-												leftIcon={<Scan className="w-4 h-4 text-teal-500 shrink-0" />}
+												leftIcon={<Scan className="w-4 h-4 text-[var(--teal-text)] shrink-0" />}
 											>
 												<span>Направление на снимок (КЛКТ/ОПТГ)</span>
 											</DenteButton>
@@ -259,10 +259,10 @@ export const VisitSummaryModalContent: React.FC<VisitSummaryModalContentProps> =
 													setIsDocsDropupOpen(false);
 													handleOpenPaymentModal("sbp_qr");
 												}}
-												className="justify-start px-3 py-2 text-xs font-semibold text-teal-700 dark:text-teal-300 hover:bg-teal-50 dark:hover:bg-teal-950/40 rounded-t-none border-t border-[var(--line)]"
+												className="justify-start px-3 py-2 text-xs font-semibold text-[var(--teal-text)] hover:bg-[var(--teal-surface)] rounded-t-none border-t border-[var(--line)]"
 												data-testid="summary-quick-pay-btn"
 												title="Оплатить приём в кресле"
-												leftIcon={<CreditCard className="w-4 h-4 text-teal-600 shrink-0" />}
+												leftIcon={<CreditCard className="w-4 h-4 text-[var(--teal-text)] shrink-0" />}
 											>
 												<span>Оплата приёма ({effectiveTotalDueRub.toLocaleString("ru-RU")} ₽)</span>
 											</DenteButton>
@@ -326,7 +326,7 @@ export const VisitSummaryModalContent: React.FC<VisitSummaryModalContentProps> =
 					<div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-4 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] text-xs">
 						<div className="space-y-1">
 							<div className="flex items-center gap-1.5 text-[var(--muted)] font-medium">
-								<User className="w-3.5 h-3.5 text-[var(--teal)]" /> Пациент:
+								<User className="w-3.5 h-3.5 text-[var(--teal-text)]" /> Пациент:
 							</div>
 							<div className="font-semibold text-sm text-[var(--ink)]">
 								{patientName}
@@ -361,7 +361,7 @@ export const VisitSummaryModalContent: React.FC<VisitSummaryModalContentProps> =
 						</div>
 						<div className="space-y-1">
 							<div className="flex items-center gap-1.5 text-[var(--muted)] font-medium">
-								<Stethoscope className="w-3.5 h-3.5 text-[var(--teal)]" /> Лечащий врач:
+								<Stethoscope className="w-3.5 h-3.5 text-[var(--teal-text)]" /> Лечащий врач:
 							</div>
 							<div className="font-semibold text-sm text-[var(--ink)]">
 								{doctorName || "—"}
@@ -417,8 +417,8 @@ export const VisitSummaryModalContent: React.FC<VisitSummaryModalContentProps> =
 
 					{/* Legal Status Stamp */}
 					{isLocked && diaryHash ? (
-						<div className="flex items-center gap-3 p-4 rounded-xl border border-[var(--teal)] bg-[var(--teal-surface)] text-xs text-[var(--ink)]">
-							<ShieldCheck className="w-6 h-6 text-[var(--teal)] shrink-0" />
+						<div className="flex items-center gap-3 p-4 rounded-xl border border-[var(--teal-border)] bg-[var(--teal-surface)] text-xs text-[var(--ink)]">
+							<ShieldCheck className="w-6 h-6 text-[var(--teal-text)] shrink-0" />
 							<div>
 								<div className="font-bold text-sm text-[var(--primary-text)]">
 									{hasCryptoSignature

@@ -68,7 +68,7 @@ export function EmkPatientSummaryHeader({
 	const scoreColor =
 		typeof completenessScore === "number"
 			? getCompletenessColor(completenessScore)
-			: "var(--teal, #0d9488)";
+			: "var(--teal-text)";
 	const displayCardCode = formatEmkCardCodeForDisplay(patientCardCode);
 	const displayDoctorLine = formatEmkDoctorLine(doctorFullName, doctorSpecialty);
 	const displayVisitMetaLine = formatEmkVisitMetaLine(visitDateIso, chairName);
@@ -123,8 +123,8 @@ export function EmkPatientSummaryHeader({
 								fontWeight: 700,
 								padding: "2px 6px",
 								borderRadius: "4px",
-								background: "rgba(13, 148, 136, 0.12)",
-								color: "var(--teal, #0d9488)",
+								background: "var(--teal-soft)",
+								color: "var(--teal-text)",
 							}}
 						>
 							Зуб {diagnosisTooth}

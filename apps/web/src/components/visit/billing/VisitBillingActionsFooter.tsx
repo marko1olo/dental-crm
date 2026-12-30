@@ -80,7 +80,7 @@ export const VisitBillingActionsFooter: React.FC<VisitBillingActionsFooterProps>
 					title="Распечатать смету оказанных стоматологических услуг"
 					className="rounded-xl font-bold"
 					data-testid="btn-print-visit-billing-estimate"
-					leftIcon={<Printer className="w-3.5 h-3.5 shrink-0 text-[var(--teal,var(--brand-primary,#0d9488))]" />}
+					leftIcon={<Printer className="w-3.5 h-3.5 shrink-0 text-[var(--teal-text)]" />}
 				>
 					<span>Печать сметы</span>
 				</DenteButton>
@@ -93,10 +93,10 @@ export const VisitBillingActionsFooter: React.FC<VisitBillingActionsFooterProps>
 						variant="secondary"
 						size="md"
 						onClick={onOpenDmsModal}
-						className="rounded-xl bg-teal-50 dark:bg-teal-950/40 border-teal-500/30 text-teal-800 dark:text-teal-300 shadow-2xs hover:bg-teal-100 dark:hover:bg-teal-900/50"
+						className="rounded-xl bg-[var(--teal-surface)] border-[var(--teal-border)] text-[var(--teal-text)] shadow-2xs hover:bg-[var(--teal-soft)]"
 						data-testid="badge-visit-dms-coverage"
 						title={`Гарантийное письмо № ${effectiveDmsNumber || ""} (${effectiveDmsInsurer || ""}) — нажмите для просмотра или изменения`}
-						leftIcon={<ShieldCheck className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400 shrink-0" />}
+						leftIcon={<ShieldCheck className="w-3.5 h-3.5 text-[var(--teal-text)] shrink-0" />}
 					>
 						<span>ДМС: {effectiveDmsInsurer || "ГП"} ({effectiveDmsCoverage.toLocaleString("ru-RU")} ₽)</span>
 					</DenteButton>
@@ -109,7 +109,7 @@ export const VisitBillingActionsFooter: React.FC<VisitBillingActionsFooterProps>
 						className="rounded-xl font-bold"
 						data-testid="btn-attach-visit-dms"
 						title="Прикрепить или согласовать гарантийное письмо ДМС для пациента без перезагрузки визита"
-						leftIcon={<ShieldCheck className="w-3.5 h-3.5 shrink-0 text-teal-600" />}
+						leftIcon={<ShieldCheck className="w-3.5 h-3.5 shrink-0 text-[var(--teal-text)]" />}
 					>
 						<span>+ ДМС / Полис</span>
 					</DenteButton>

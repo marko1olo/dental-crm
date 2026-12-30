@@ -19,7 +19,7 @@ export const VisitPlanStageHandoffItemsPreview: React.FC<VisitPlanStageHandoffIt
 			className="text-[11px] text-[var(--ink-muted)] bg-[var(--paper-soft)] p-2 rounded-lg border border-[var(--line)] flex items-center gap-1.5 flex-wrap"
 		>
 			<span className="font-semibold text-[var(--ink)] shrink-0 flex items-center gap-1">
-				<Tag size={11} className="text-[var(--primary)]" />
+				<Tag size={11} className="text-[var(--primary-text)]" />
 				<span>Включает:</span>
 			</span>
 			{selectedItems.slice(0, 4).map((it, idx) => {

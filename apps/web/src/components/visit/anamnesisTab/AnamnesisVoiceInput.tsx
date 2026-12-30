@@ -34,7 +34,7 @@ export const AnamnesisVoiceInput: React.FC<AnamnesisVoiceInputProps> = ({
 		<>
 			<div className="space-y-2.5">
 				<label className="text-xs font-bold text-[var(--ink,#0f172a)] dark:text-slate-200 flex items-center gap-2 tracking-wide">
-					<Stethoscope className="w-4 h-4 text-teal-500" />
+					<Stethoscope className="w-4 h-4 text-[var(--teal-text)]" />
 					<span>4. Основные жалобы пациента у кресла</span>
 				</label>
 				<div className="flex flex-wrap gap-2">
@@ -48,7 +48,7 @@ export const AnamnesisVoiceInput: React.FC<AnamnesisVoiceInputProps> = ({
 								size="sm"
 								onClick={() => toggleComplaint(item)}
 								className={`anamnesis-chip ${isSelected ? "anamnesis-chip--active-teal" : ""}`}
-								leftIcon={isSelected ? <Check className="w-3.5 h-3.5 shrink-0 text-[var(--teal,#0d9488)]" /> : <Plus className="w-3.5 h-3.5 shrink-0 text-[var(--ink-muted)]" />}
+								leftIcon={isSelected ? <Check className="w-3.5 h-3.5 shrink-0 text-[var(--teal-text)]" /> : <Plus className="w-3.5 h-3.5 shrink-0 text-[var(--ink-muted)]" />}
 							>
 								<span>{item}</span>
 							</DenteButton>

@@ -79,7 +79,7 @@ export function SpecialtyFocusBar({
 							return (
 								<DenteButton
 									className={`h-6 px-2 rounded-[5px] text-[11px] whitespace-nowrap ${
-										isActive ? "bg-[var(--teal)] text-white font-semibold shadow-xs" : "text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--paper)]/60 font-medium"
+										isActive ? "bg-[var(--primary)] text-[var(--primary-fg)] font-semibold shadow-xs" : "text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--paper)]/60 font-medium"
 									}`}
 									type="button"
 									variant="ghost"
@@ -105,8 +105,8 @@ export function SpecialtyFocusBar({
 					variant="secondary"
 					size="sm"
 					onClick={() => setIsProtocolDrawerOpen((prev: boolean) => !prev)}
-					className="h-6 px-2.5 font-bold hover:border-[var(--teal)] hover:text-[var(--teal)]"
-					leftIcon={<FileText className="w-3 h-3 shrink-0 text-[var(--teal)]" />}
+					className="h-6 px-2.5 font-bold hover:border-[var(--teal-border)] hover:text-[var(--teal-text)]"
+					leftIcon={<FileText className="w-3 h-3 shrink-0 text-[var(--teal-text)]" />}
 					rightIcon={<ChevronDown className={`w-3 h-3 shrink-0 transform transition-transform ${isProtocolDrawerOpen ? "rotate-180" : ""}`} />}
 					title="Развернуть специализированный бланк приема"
 					data-testid="toggle-specialty-protocol-drawer"

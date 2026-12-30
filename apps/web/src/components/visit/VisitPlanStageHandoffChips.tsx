@@ -19,7 +19,7 @@ export const VisitPlanStageHandoffChips: React.FC<VisitPlanStageHandoffChipsProp
 	return (
 		<div
 			data-testid="handoff-stage-chips-selector"
-			className="pt-1.5 border-t border-[var(--teal,#0d9488)]/20 flex items-center gap-1.5 flex-wrap"
+			className="pt-1.5 border-t border-[var(--teal-border)] flex items-center gap-1.5 flex-wrap"
 		>
 			<span className="text-[11px] font-semibold text-[var(--muted,#64748b)] mr-1 flex items-center gap-1">
 				<Layers size={13} />
@@ -55,8 +55,8 @@ export const VisitPlanStageHandoffChips: React.FC<VisitPlanStageHandoffChipsProp
 								style={{
 									backgroundColor: isSelected
 										? "rgba(255,255,255,0.25)"
-										: "var(--teal-surface, rgba(13,148,136,0.12))",
-									color: isSelected ? "#ffffff" : "var(--primary-text, var(--teal))",
+										: "var(--teal-surface)",
+									color: isSelected ? "var(--primary-fg)" : "var(--primary-text)",
 								}}
 								className="text-[9px] px-1 py-0.5 rounded font-bold"
 								title="Целевой этап из записи расписания"

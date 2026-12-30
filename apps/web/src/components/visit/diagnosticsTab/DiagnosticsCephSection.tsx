@@ -20,7 +20,7 @@ export function DiagnosticsCephSection({
 	patientName,
 }: DiagnosticsCephSectionProps) {
 	return (
-		<div className="border border-[var(--line-subtle)] rounded-xl overflow-hidden bg-[var(--paper-soft)] hover:border-[var(--teal)]/40 shadow-2xs transition-all">
+		<div className="border border-[var(--line-subtle)] rounded-xl overflow-hidden bg-[var(--paper-soft)] hover:border-[var(--teal-border)] shadow-2xs transition-all">
 			<DenteButton
 				type="button"
 				variant="ghost"
@@ -55,9 +55,9 @@ export function DiagnosticsCephSection({
 				data-testid="visit-ceph-diagnostic-card"
 				className={`p-3 pt-0 border-t border-[var(--line-subtle)] ${isOpen ? "block" : "hidden"}`}
 			>
-				<div className="p-3 rounded-lg bg-[var(--paper)] border border-[var(--line-subtle)] hover:border-[var(--teal)]/40 flex flex-col justify-between gap-2.5 shadow-2xs transition-all mt-2">
+				<div className="p-3 rounded-lg bg-[var(--paper)] border border-[var(--line-subtle)] hover:border-[var(--teal-border)] flex flex-col justify-between gap-2.5 shadow-2xs transition-all mt-2">
 					<div className="flex items-start gap-3">
-						<div className="w-9 h-9 rounded-lg bg-[var(--paper-soft)] border border-[var(--line-subtle)] text-[var(--teal)] flex items-center justify-center shrink-0 shadow-2xs">
+						<div className="w-9 h-9 rounded-lg bg-[var(--paper-soft)] border border-[var(--line-subtle)] text-[var(--teal-text)] flex items-center justify-center shrink-0 shadow-2xs">
 							<Activity size={18} />
 						</div>
 						<div className="min-w-0 flex-1">

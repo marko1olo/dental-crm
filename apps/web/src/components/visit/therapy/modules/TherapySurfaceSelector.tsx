@@ -37,7 +37,7 @@ export const TherapySurfaceSelector: React.FC<TherapySurfaceSelectorProps> = ({
 					<span className="text-xs font-semibold text-[var(--ink)]">Поверхности зуба:</span>
 					<span className="text-[10px] font-medium text-[var(--ink-muted)]">(опционально)</span>
 				</div>
-				<span className="text-xs font-mono font-bold text-[var(--primary)]">
+				<span className="text-xs font-mono font-bold text-[var(--primary-text)]">
 					[{selectedSurfaces.join(", ") || (isAnterior ? "I" : "O")}]
 				</span>
 			</div>

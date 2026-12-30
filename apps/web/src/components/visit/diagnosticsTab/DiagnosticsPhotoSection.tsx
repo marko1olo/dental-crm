@@ -50,11 +50,11 @@ export function DiagnosticsPhotoSection({
 		<div className={isVisible ? "flex flex-col gap-3" : "hidden"}>
 			<div
 				data-testid="visit-photo-protocol-card"
-				className="p-3.5 sm:p-4 rounded-xl bg-[var(--paper-soft)] border border-[var(--line-subtle)] hover:border-[var(--teal)]/40 flex flex-col gap-3 shadow-2xs transition-all"
+				className="p-3.5 sm:p-4 rounded-xl bg-[var(--paper-soft)] border border-[var(--line-subtle)] hover:border-[var(--teal-border)] flex flex-col gap-3 shadow-2xs transition-all"
 			>
 				<div className="flex items-center justify-between gap-3 flex-wrap">
 					<div className="flex items-center gap-3">
-						<div className="w-9 h-9 rounded-lg bg-[var(--paper)] border border-[var(--line-subtle)] text-[var(--teal)] flex items-center justify-center shrink-0 shadow-2xs">
+						<div className="w-9 h-9 rounded-lg bg-[var(--paper)] border border-[var(--line-subtle)] text-[var(--teal-text)] flex items-center justify-center shrink-0 shadow-2xs">
 							<Camera size={18} />
 						</div>
 						<div>

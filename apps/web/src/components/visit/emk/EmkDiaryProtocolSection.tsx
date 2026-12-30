@@ -30,7 +30,7 @@ export function EmkDiaryProtocolSection({
 			<div className="p-3 sm:p-3.5 rounded-xl border border-[var(--line)] bg-[var(--paper)] shadow-2xs flex flex-col gap-2.5">
 				<div className="flex items-center justify-between gap-2 flex-wrap pb-1.5 border-b border-[var(--line-subtle)]">
 					<label className="text-xs sm:text-sm font-bold text-[var(--ink)] flex items-center gap-1.5">
-						<Tag size={15} className="text-[var(--teal,var(--brand-primary))]" />
+						<Tag size={15} className="text-[var(--teal-text)]" />
 						<span>Основной диагноз по МКБ-10</span>
 					</label>
 					<span className="text-[11px] text-[var(--muted)] hidden sm:inline">
@@ -92,7 +92,7 @@ export function EmkDiaryProtocolSection({
 				<div className="flex items-center justify-between gap-2 flex-wrap pb-1.5 border-b border-[var(--line-subtle)]">
 					<div className="flex items-center gap-2">
 						<label className="text-xs sm:text-sm font-bold text-[var(--ink)] flex items-center gap-1.5">
-							<FileCheck size={15} className="text-[var(--teal,var(--brand-primary))]" />
+							<FileCheck size={15} className="text-[var(--teal-text)]" />
 							<span>Протокол лечения и манипуляций</span>
 						</label>
 						{onOpenTemplatesModal && (
@@ -104,7 +104,7 @@ export function EmkDiaryProtocolSection({
 								className="emk-toolbar-btn"
 								data-testid="btn-open-protocols-catalog-diary"
 								title="Открыть полный каталог клинических протоколов (1 142 шаблона)"
-								leftIcon={<BookOpen className="w-3.5 h-3.5 shrink-0 text-[var(--teal)]" />}
+								leftIcon={<BookOpen className="w-3.5 h-3.5 shrink-0 text-[var(--teal-text)]" />}
 							>
 								<span>Каталог протоколов (1 142)</span>
 							</DenteButton>
@@ -170,7 +170,7 @@ export function EmkDiaryProtocolSection({
 			<div className="p-3 sm:p-3.5 rounded-xl border border-[var(--line)] bg-[var(--paper)] shadow-2xs flex flex-col gap-2.5">
 				<div className="flex items-center justify-between gap-2 flex-wrap pb-1.5 border-b border-[var(--line-subtle)]">
 					<label className="text-xs sm:text-sm font-bold text-[var(--ink)] flex items-center gap-1.5">
-						<Pill size={15} className="text-[var(--teal,var(--brand-primary))]" />
+						<Pill size={15} className="text-[var(--teal-text)]" />
 						<span>Клинические рекомендации и назначения пациенту</span>
 					</label>
 					<span className="text-[11px] text-[var(--muted)] hidden sm:inline">

@@ -14,6 +14,7 @@ import { calculateAvailableSlots } from "../../../routes/publicBooking/bookingMo
 import { DEFAULT_TIMEZONE } from "../../../routes/publicBooking/bookingModules/publicBookingSchemas.js";
 import { localWallTimeToUtc } from "../../../routes/publicBooking/slotAvailabilityEngine.js";
 import { executeBookingTransaction } from "../../../routes/publicBooking/bookingMutationService.js";
+import { formatBotChannelLabel } from "../channelLabels.js";
 import type {
 	BotInboundMessage,
 	BotPlugin,
@@ -98,7 +99,7 @@ export class OnlineBookingPlugin implements BotPlugin {
 					const startDateTime = localWallTimeToUtc(dateStr, minuteOfDay, clinicTimeZone);
 					const endDateTime = localWallTimeToUtc(dateStr, minuteOfDay + 60, clinicTimeZone);
 
-					const senderLabel = msg.senderName || `Пациент ${msg.channel.toUpperCase()}`;
+					const senderLabel = msg.senderName || `Пациент ${formatBotChannelLabel(msg.channel)}`;
 					const rawSender = msg.senderId.trim();
 					const rawPhone = rawSender.replace(/\D/g, "");
 					const senderPhone = rawPhone.length >= 10 ? `+${rawPhone}` : "";
@@ -206,7 +207,7 @@ export class OnlineBookingPlugin implements BotPlugin {
 						patientName: senderLabel,
 						patientPhone: linkedPatientPhone,
 						...(linkedPatientId ? { patientId: linkedPatientId } : {}),
-						comment: `Онлайн-запись через ${msg.channel.toUpperCase()} бот. Контакт: ${msg.senderId}`,
+						comment: `Онлайн-запись через ${formatBotChannelLabel(msg.channel)} бот. Контакт: ${msg.senderId}`,
 						source: `bot_${msg.channel}`,
 					});
 

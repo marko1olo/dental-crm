@@ -123,7 +123,7 @@ export function EmkObjectiveStatusSection({
 			<div className="p-3 sm:p-3.5 rounded-xl border border-[var(--line)] bg-[var(--paper)] shadow-2xs flex flex-col gap-2.5">
 				<div className="flex items-center justify-between gap-2 flex-wrap pb-1.5 border-b border-[var(--line-subtle)]">
 					<label className="text-xs sm:text-sm font-bold text-[var(--ink)] flex items-center gap-1.5">
-						<Stethoscope size={15} className="text-[var(--teal,var(--brand-primary))]" />
+						<Stethoscope size={15} className="text-[var(--teal-text)]" />
 						<span>Осмотр и объективный статус</span>
 					</label>
 					<div className="flex items-center gap-2" data-testid="emk-objective-norm-presets-bar">
@@ -156,8 +156,8 @@ export function EmkObjectiveStatusSection({
 
 				{/* Чипы быстрого статуса осмотра под спойлером для сохранения Fold Line */}
 				<details className="group text-xs transition-all pt-0.5" data-testid="emk-objective-quick-chips">
-					<summary className="inline-flex items-center gap-1.5 px-2 py-1 cursor-pointer select-none text-xs font-semibold text-[var(--ink-muted)] hover:text-[var(--teal)] transition-colors rounded-lg hover:bg-[var(--paper-soft)]">
-						<Sparkles size={12} className="text-[var(--teal,var(--brand-primary))]" />
+					<summary className="inline-flex items-center gap-1.5 px-2 py-1 cursor-pointer select-none text-xs font-semibold text-[var(--ink-muted)] hover:text-[var(--teal-text)] transition-colors rounded-lg hover:bg-[var(--paper-soft)]">
+						<Sparkles size={12} className="text-[var(--teal-text)]" />
 						<span>Шаблоны осмотра и статуса</span>
 					</summary>
 					<div className="pt-2 flex flex-col gap-2">
@@ -198,7 +198,7 @@ export function EmkObjectiveStatusSection({
 								onClick={handleApplyMucosaNorm}
 								className="dente-filter-chip"
 								title="Слизистая интактна"
-								leftIcon={<Sparkles className="w-3 h-3 text-teal-500 shrink-0" />}
+								leftIcon={<Sparkles className="w-3 h-3 text-[var(--teal-text)] shrink-0" />}
 							>
 								<span>Слизистая интактна</span>
 							</DenteButton>
@@ -233,7 +233,7 @@ export function EmkObjectiveStatusSection({
 			<div className="p-3 sm:p-3.5 rounded-xl border border-[var(--line)] bg-[var(--paper)] shadow-2xs flex flex-col gap-2.5">
 				<div className="flex items-center justify-between gap-2 flex-wrap pb-1.5 border-b border-[var(--line-subtle)]">
 					<label className="text-xs sm:text-sm font-bold text-[var(--ink)] flex items-center gap-1.5">
-						<Activity size={15} className="text-[var(--teal,var(--brand-primary))]" />
+						<Activity size={15} className="text-[var(--teal-text)]" />
 						<span>Инструментальные и аппаратные исследования</span>
 					</label>
 					<span className="text-[11px] text-[var(--ink-muted)] hidden sm:inline">
@@ -252,8 +252,8 @@ export function EmkObjectiveStatusSection({
 
 				{/* Быстрые шаблоны исследований */}
 				<details className="group text-xs transition-all pt-0.5">
-					<summary className="inline-flex items-center gap-1.5 px-2 py-1 cursor-pointer select-none text-xs font-semibold text-[var(--ink-muted)] hover:text-[var(--teal)] transition-colors rounded-lg hover:bg-[var(--paper-soft)]">
-						<Sparkles size={12} className="text-[var(--teal,var(--brand-primary))]" />
+					<summary className="inline-flex items-center gap-1.5 px-2 py-1 cursor-pointer select-none text-xs font-semibold text-[var(--ink-muted)] hover:text-[var(--teal-text)] transition-colors rounded-lg hover:bg-[var(--paper-soft)]">
+						<Sparkles size={12} className="text-[var(--teal-text)]" />
 						<span>Шаблоны исследований</span>
 					</summary>
 					<div className="pt-2 dente-filter-chips">

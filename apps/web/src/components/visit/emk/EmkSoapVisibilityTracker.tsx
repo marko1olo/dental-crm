@@ -118,7 +118,7 @@ export const EmkSoapVisibilityTracker: React.FC<
 			{/* Левая группа: 4 чипа статуса SOAP секций строго в 1 строку без многоточий */}
 			<div className="flex items-center gap-1.5 flex-nowrap shrink-0">
 				<span className="text-[11px] font-semibold text-[var(--muted)] flex items-center gap-1 mr-0.5 shrink-0">
-					<FileCheck2 size={13} className="text-[var(--primary)] shrink-0" />
+					<FileCheck2 size={13} className="text-[var(--primary-text)] shrink-0" />
 					<span className="hidden lg:inline">Дневник визита:</span>
 				</span>
 

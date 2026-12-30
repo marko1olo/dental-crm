@@ -6,6 +6,7 @@ import {
 	messengerInboundEvents,
 	patients,
 } from "../../../db/schema.js";
+import { formatBotChannelLabel } from "../../../services/bots/channelLabels.js";
 import type { BotChannel } from "../../../services/bots/types.js";
 import { hashTelegramChatFingerprint } from "../../../utils/telegramChatHash.js";
 
@@ -139,7 +140,7 @@ export async function handleLinkPatient(
 		return {
 			ok: true,
 			patient: targetPatient,
-			message: `Чат ${channel.toUpperCase()} привязан к карте: ${targetPatient.fullName}`,
+			message: `Чат ${formatBotChannelLabel(channel)} привязан к карте: ${targetPatient.fullName}`,
 		};
 	};
 

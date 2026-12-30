@@ -68,6 +68,7 @@ import {
 } from "./communications/patientReplyDecisionsRouter.js";
 import { wsBroker } from "./websocketBroker.js";
 import { scheduleLeadDecisionsTriageEnrichment } from "./leads/leadDecisionsTriageEnricher.js";
+import { formatBotChannelLabel } from "./bots/channelLabels.js";
 
 export type InboundIngestionLogger = {
 	readonly info?: (obj: unknown, msg?: string) => void;
@@ -661,7 +662,7 @@ async function processSingleEvent(
 							status: "needs_call",
 							priority: "urgent",
 							dueAt: new Date(Date.now() + 60 * 1000),
-							title: `[Экстренно] Сообщение ${channel.toUpperCase()}: ${triageResult.clinicalSummary}`,
+							title: `[Экстренно] Сообщение ${formatBotChannelLabel(channel)}: ${triageResult.clinicalSummary}`,
 							body: messageText,
 							workflowCode: "OMNICHANNEL_EMERGENCY_TRIAGE",
 						});
@@ -793,7 +794,7 @@ async function processSingleEvent(
 		rawText: messageText,
 		timestamp: event.createdAt,
 		patientId: null,
-		patientName: `Лид (${channel.toUpperCase()}: ${externalChatId || "чат"})`,
+		patientName: `Лид (${formatBotChannelLabel(channel)}: ${externalChatId || "чат"})`,
 		organizationId,
 		channel,
 	};

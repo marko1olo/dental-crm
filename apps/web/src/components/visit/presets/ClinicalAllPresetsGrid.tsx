@@ -73,14 +73,14 @@ export const ClinicalAllPresetsGrid: React.FC<ClinicalAllPresetsGridProps> = ({
 								variant="ghost"
 								size="sm"
 								onClick={onOpenProtocolsCatalog}
-								className="h-auto px-1 py-0 text-[var(--teal)] hover:underline hover:bg-transparent font-bold inline-flex underline decoration-dotted underline-offset-2"
+								className="h-auto px-1 py-0 text-[var(--teal-text)] hover:underline hover:bg-transparent font-bold inline-flex underline decoration-dotted underline-offset-2"
 								data-testid="btn-grid-link-protocols-catalog"
 								title="Открыть полный федеральный реестр клинических протоколов Минздрава РФ и СтАР (1 142 протокола)"
 							>
 								Реестре Минздрава РФ
 							</DenteButton>
 						) : (
-							<span className="font-bold text-[var(--teal)]">Реестре Минздрава РФ</span>
+							<span className="font-bold text-[var(--teal-text)]">Реестре Минздрава РФ</span>
 						)}
 					</span>
 				</div>
@@ -100,7 +100,7 @@ export const ClinicalAllPresetsGrid: React.FC<ClinicalAllPresetsGridProps> = ({
 							variant="secondary"
 							size="sm"
 							onClick={() => onSelectPreset(preset)}
-							className="max-md:min-h-[48px] sm:h-8 px-3 sm:px-2.5 justify-between gap-2 min-w-0 bg-[var(--paper-soft)] hover:bg-[var(--paper-strong)] hover:border-[var(--teal)]"
+							className="max-md:min-h-[48px] sm:h-8 px-3 sm:px-2.5 justify-between gap-2 min-w-0 bg-[var(--paper-soft)] hover:bg-[var(--paper-strong)] hover:border-[var(--teal-border)]"
 							title={`${preset.title} · МКБ-10: ${preset.icd10}${preset.service804n ? ` · Услуга: ${preset.service804n.title}` : ""}`}
 							data-testid={`quick-preset-${preset.id}`}
 						>

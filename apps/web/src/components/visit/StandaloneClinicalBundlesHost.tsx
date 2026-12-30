@@ -247,7 +247,7 @@ export const StandaloneClinicalBundlesHost: React.FC<StandaloneClinicalBundlesHo
 			<div className="w-full max-w-5xl mx-auto p-3 sm:p-6 space-y-4" data-testid="clinical-bundles-workspace">
 				<div className="p-3 sm:p-4 rounded-2xl bg-[var(--paper-soft)] border border-[var(--line)] flex flex-wrap items-center justify-between gap-3 shadow-2xs">
 					<div className="flex items-center gap-3">
-						<div className="w-10 h-10 rounded-xl bg-[var(--primary-soft)] text-[var(--primary)] flex items-center justify-center shrink-0">
+						<div className="w-10 h-10 rounded-xl bg-[var(--primary-soft)] text-[var(--primary-text)] flex items-center justify-center shrink-0">
 							<Package size={20} />
 						</div>
 						<div>

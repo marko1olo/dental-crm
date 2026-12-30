@@ -46,8 +46,8 @@ export const ChairsideToothFdiGrid: React.FC<ChairsideToothFdiGridProps> = ({
 						onClick={() => onToothClick(t)}
 						className={`min-w-[42px] min-h-[50px] px-1 py-1 font-mono font-bold flex-col justify-between gap-0.5 ${
 							active
-								? "bg-teal-500/15 text-teal-800 dark:text-teal-200 border-teal-500 ring-2 ring-teal-500/40 shadow-xs"
-								: "hover:border-teal-500 hover:bg-teal-50/20"
+								? "bg-[var(--teal-soft)] text-[var(--teal-text)] border-[var(--teal-border)] ring-2 ring-[var(--teal-ring)] shadow-xs"
+								: "hover:border-[var(--teal-border)] hover:bg-[var(--teal-surface)]"
 						}`}
 						title={state ? `Зуб ${t} (${state})` : `Зуб ${t}`}
 					>

@@ -43,7 +43,7 @@ export const TherapyDetailsAccordion: React.FC<TherapyDetailsAccordionProps> = (
 								onClick={() => onSelectComposite(matId)}
 								className={`max-md:min-h-[44px] px-2.5 py-1.5 text-left justify-start whitespace-normal break-words leading-snug ${
 									isSelected
-										? "border-[var(--primary)] bg-[var(--paper-soft)] font-bold ring-1 ring-[var(--primary)]"
+										? "border-[var(--teal-border)] bg-[var(--paper-soft)] font-bold ring-1 ring-[var(--teal-ring)]"
 										: ""
 								}`}
 								title={info.indicationRu}
@@ -72,7 +72,7 @@ export const TherapyDetailsAccordion: React.FC<TherapyDetailsAccordionProps> = (
 								onClick={() => onSelectAdhesive(adhId)}
 								className={`max-md:min-h-[44px] px-2.5 py-1.5 text-left justify-start whitespace-normal break-words leading-snug ${
 									isSelected
-										? "border-[var(--primary)] bg-[var(--paper-soft)] font-bold ring-1 ring-[var(--primary)]"
+										? "border-[var(--teal-border)] bg-[var(--paper-soft)] font-bold ring-1 ring-[var(--teal-ring)]"
 										: ""
 								}`}
 								title={info.protocolSummaryRu}

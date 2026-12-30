@@ -75,7 +75,7 @@ export function CryptoProCertSelectSection({
 								href="https://cryptopro.ru/products/cades/plugin"
 								target="_blank"
 								rel="noreferrer noopener"
-								className="inline-flex items-center gap-1 text-[var(--primary)] font-semibold hover:underline"
+								className="inline-flex items-center gap-1 text-[var(--primary-text)] font-semibold hover:underline"
 							>
 								<span>Установить плагин КриптоПро ЭЦП Browser plug-in</span>
 								<ExternalLink className="w-3.5 h-3.5" />
@@ -92,7 +92,7 @@ export function CryptoProCertSelectSection({
 					size="sm"
 					onClick={loadCertificates}
 					disabled={isLoadingCerts || lockInProgress}
-					className="mt-2 h-7 min-h-[28px] px-1 text-xs text-[var(--primary)] hover:underline"
+					className="mt-2 h-7 min-h-[28px] px-1 text-xs text-[var(--primary-text)] hover:underline"
 				>
 					{isLoadingCerts ? "Обновляю…" : "Обновить список"}
 				</DenteButton>

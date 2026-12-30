@@ -119,7 +119,7 @@ export function SpecialtyProtocolDrawer({
 					variant="secondary"
 					size="sm"
 					onClick={() => setIsProtocolDrawerOpen(false)}
-					className="font-semibold hover:border-[var(--primary)] max-md:min-h-[44px]"
+					className="font-semibold hover:border-[var(--teal-border)] max-md:min-h-[44px]"
 					aria-label="Свернуть специализированный клинический бланк"
 					leftIcon={<X className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
 				>

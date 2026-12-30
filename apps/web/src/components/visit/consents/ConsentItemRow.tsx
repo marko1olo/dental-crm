@@ -202,7 +202,7 @@ function ConsentItemRowActions({
 							className="vct-dropdown-item w-full justify-start"
 							role="menuitem"
 							onClick={() => { onCloseDropdown(); onOpenTabletModal?.(); }}
-							leftIcon={<Tablet className="w-3.5 h-3.5 shrink-0 text-[var(--teal)]" />}
+							leftIcon={<Tablet className="w-3.5 h-3.5 shrink-0 text-[var(--teal-text)]" />}
 						>
 							<span>Подпись на экране (если есть планшет)</span>
 						</DenteButton>

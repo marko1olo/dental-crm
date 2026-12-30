@@ -113,7 +113,7 @@ export function IntakePatientsCardGridColumn({
 								</div>
 
 								<span className="secondary-button min-h-[34px] h-[34px] px-3 py-1 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 transition-colors">
-									<Stethoscope size={13} className="text-[var(--teal)] shrink-0" />
+									<Stethoscope size={13} className="text-[var(--teal-text)] shrink-0" />
 									<span>Открыть</span>
 								</span>
 							</div>

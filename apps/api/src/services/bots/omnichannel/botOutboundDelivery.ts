@@ -15,6 +15,7 @@ import {
 	sendThroughChannel,
 	type ChannelSendResult,
 } from "../../communications/channelRouter.js";
+import { formatBotChannelLabel } from "../channelLabels.js";
 import type { BotChannel } from "../types.js";
 
 export interface SendOperatorMessageParams {
@@ -58,7 +59,7 @@ export class BotOutboundDelivery {
 			const isPhoneChannel = params.channel === "whatsapp";
 			const phoneDigits = params.senderId.replace(/\D/g, "");
 			let patientId: string | null = null;
-			let patientName = `Пациент ${params.channel.toUpperCase()}`;
+			let patientName = `Пациент ${formatBotChannelLabel(params.channel)}`;
 
 			// 1.1. Проверяем messengerInboundEvents на наличие подтвержденной связки с patientId
 			const [inboundWithPatient] = await tx
@@ -141,7 +142,7 @@ export class BotOutboundDelivery {
 						.insert(patients)
 						.values({
 							organizationId: params.organizationId,
-							fullName: `${params.channel.toUpperCase()} Пациент (${params.senderId.slice(-4)})`,
+							fullName: `${formatBotChannelLabel(params.channel)} Пациент (${params.senderId.slice(-4)})`,
 							phone: isPhoneChannel && phoneDigits.length >= 10 ? `+${phoneDigits}` : null,
 							notes: `Создан для диалога ${params.channel.toUpperCase()}:${params.senderId}`,
 							status: "active",

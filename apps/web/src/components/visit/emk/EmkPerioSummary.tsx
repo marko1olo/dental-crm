@@ -150,7 +150,7 @@ export function EmkPerioSummary({
 						className={`min-h-[44px] rounded-xl font-bold shadow-xs ${
 							perioStatus === "healthy"
 								? ""
-								: "border-[var(--primary)]/40 text-[var(--primary)]"
+								: "border-[var(--teal-border)] text-[var(--primary-text)]"
 						}`}
 						data-testid="emk-perio-norm-btn"
 						title="Отметить пародонт интактным и зафиксировать норму в дневнике"
@@ -172,7 +172,7 @@ export function EmkPerioSummary({
 					className="secondary-button min-h-[44px] rounded-xl hover:border-[var(--primary)] font-bold"
 					data-testid="emk-hygiene-prophy-btn"
 					title="Назначить профессиональную гигиену полости рта и пародонтологический протокол"
-					leftIcon={<Sparkles className="w-3.5 h-3.5 shrink-0 text-[var(--primary)]" />}
+					leftIcon={<Sparkles className="w-3.5 h-3.5 shrink-0 text-[var(--primary-text)]" />}
 				>
 					<span>Назначить пародонтологический протокол</span>
 				</DenteButton>

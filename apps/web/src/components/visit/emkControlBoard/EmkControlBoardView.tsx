@@ -93,7 +93,7 @@ export function EmkControlBoardView({ board }: EmkControlBoardViewProps) {
 							gap: "10px",
 						}}
 					>
-						<ShieldCheck size={24} style={{ color: "var(--teal, #0d9488)" }} />
+						<ShieldCheck size={24} style={{ color: "var(--teal-text)" }} />
 						Контроль качества медкарт главным врачом
 					</h2>
 					<p

@@ -70,7 +70,7 @@ export const CompletedServicesChecklist: React.FC<
 							preserveParams: true,
 						});
 					}}
-					className="h-6 min-h-[24px] px-1 text-[11px] text-teal-600 dark:text-teal-400 hover:underline font-medium"
+					className="h-6 min-h-[24px] px-1 text-[11px] text-[var(--teal-text)] hover:underline font-medium"
 					title="Открыть полный каталог прейскуранта клиники"
 				>
 					Прейскурант услуг ↗

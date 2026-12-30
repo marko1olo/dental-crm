@@ -213,7 +213,7 @@ export function EmkServicesSection({
 			<details className="group border-t border-[var(--line)] pt-2 bg-transparent overflow-hidden">
 				<summary className="flex items-center justify-between py-2 px-1 cursor-pointer font-bold text-xs sm:text-sm select-none list-none text-[var(--ink)] hover:bg-[var(--paper-soft)] rounded-lg transition-colors">
 					<div className="flex items-center gap-2">
-						<Tag className="w-4 h-4 text-[var(--teal)]" />
+						<Tag className="w-4 h-4 text-[var(--teal-text)]" />
 						<span>Подбор услуг из прайса клиники (в протокол и счёт)</span>
 					</div>
 					<ChevronDown
@@ -325,7 +325,7 @@ export function EmkServicesSection({
 			>
 				<div className="flex items-center justify-between gap-2">
 					<div className="flex items-center gap-1.5 font-bold text-[var(--ink)]">
-						<Boxes size={14} className="text-[var(--teal)] shrink-0" />
+						<Boxes size={14} className="text-[var(--teal-text)] shrink-0" />
 						<span>Списание материалов по услуге</span>
 					</div>
 					<span className="text-[10px] font-mono px-2 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200/60 dark:border-emerald-800/40 font-semibold">

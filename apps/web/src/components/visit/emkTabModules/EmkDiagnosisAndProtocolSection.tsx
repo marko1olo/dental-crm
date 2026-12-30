@@ -135,7 +135,7 @@ export function EmkDiagnosisAndProtocolSection(
 			{/* Компактная полоса справочника клинических диагнозов МКБ-10 (SSOT) */}
 			<div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)]">
 				<div className="flex items-center gap-2 min-w-0">
-					<Stethoscope size={15} className="text-[var(--teal,#0d9488)] shrink-0" />
+					<Stethoscope size={15} className="text-[var(--teal-text)] shrink-0" />
 					<span className="text-xs font-bold text-[var(--ink)]">
 						Справочник диагнозов (МКБ-10):
 					</span>
@@ -173,7 +173,7 @@ export function EmkDiagnosisAndProtocolSection(
 							variant="secondary"
 							size="sm"
 							onClick={onOpenTemplatesModal}
-							className="text-[11px] font-bold text-[var(--teal,#0d9488)]"
+							className="text-[11px] font-bold text-[var(--teal-text)]"
 							data-testid="btn-open-ssot-protocols-catalog"
 							leftIcon={<BookOpen className="w-3 h-3 shrink-0" />}
 						>

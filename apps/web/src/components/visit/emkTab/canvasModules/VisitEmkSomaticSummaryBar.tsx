@@ -24,9 +24,9 @@ export function VisitEmkSomaticSummaryBar({
 							emitClinicEvent("visit:tab-change", { tab: "odontogram" });
 						}}
 						data-testid="stepper-step-1"
-						className="h-6 min-h-[24px] px-1 text-[11px] text-[var(--primary)] font-semibold shrink-0 hover:underline gap-1"
+						className="h-6 min-h-[24px] px-1 text-[11px] text-[var(--primary-text)] font-semibold shrink-0 hover:underline gap-1"
 						title="Перейти к осмотру и детальной зубной формуле"
-						leftIcon={<Activity className="w-3 h-3 text-[var(--primary)] shrink-0" />}
+						leftIcon={<Activity className="w-3 h-3 text-[var(--primary-text)] shrink-0" />}
 					>
 						<span>1. Осмотр и одонтограмма</span>
 					</DenteButton>
@@ -82,9 +82,9 @@ export function VisitEmkSomaticSummaryBar({
 						disabled={false}
 						aria-busy={isCompletingVisit}
 						data-testid="btn-cockpit-quick-complete"
-						className="h-6 min-h-[24px] px-1.5 text-[11px] text-[var(--primary)] font-bold shrink-0 gap-1"
+						className="h-6 min-h-[24px] px-1.5 text-[11px] text-[var(--primary-text)] font-bold shrink-0 gap-1"
 						title="Завершить приём, сформировать смету и чек"
-						leftIcon={<Receipt className="w-3 h-3 text-[var(--primary)] shrink-0" />}
+						leftIcon={<Receipt className="w-3 h-3 text-[var(--primary-text)] shrink-0" />}
 					>
 						<span>4. Смета и чек</span>
 					</DenteButton>

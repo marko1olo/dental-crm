@@ -31,8 +31,8 @@ export const ClinicalSpecialtyCardItem: React.FC<ClinicalSpecialtyCardItemProps>
 			data-testid={`btn-nosology-preset-${item.presetId}`}
 			className={`clinical-protocol-card min-h-[38px] px-2.5 py-1.5 flex-col items-stretch justify-between gap-0.5 text-left ${
 				isApplied
-					? "border-[var(--teal)] bg-[var(--teal-soft,rgba(13,148,136,0.14))] text-[var(--primary-text,var(--teal,#0f766e))]"
-					: "hover:border-[var(--teal)]"
+					? "border-[var(--teal-border)] bg-[var(--teal-soft)] text-[var(--primary-text)]"
+					: "hover:border-[var(--teal-border)]"
 			}`}
 			title={`${preset.title} · МКБ-10: ${preset.icd10}${priceLabel ? ` · ${priceLabel}` : ""}`}
 		>
@@ -44,7 +44,7 @@ export const ClinicalSpecialtyCardItem: React.FC<ClinicalSpecialtyCardItemProps>
 					className="clinical-protocol-icd-badge shrink-0 flex items-center gap-0.5"
 					title={isApplied ? "Протокол применён к активному зубу" : `МКБ-10: ${preset.icd10}`}
 				>
-					{isApplied && <span className="text-[var(--teal)] font-bold text-[10px]">✓</span>}
+					{isApplied && <span className="text-[var(--teal-text)] font-bold text-[10px]">✓</span>}
 					<span>{preset.icd10}</span>
 				</span>
 			</div>
@@ -56,12 +56,12 @@ export const ClinicalSpecialtyCardItem: React.FC<ClinicalSpecialtyCardItemProps>
 				{priceLabel && (
 					<span
 						className={`clinical-protocol-price-badge shrink-0 flex items-center gap-1 font-semibold ${
-							isApplied ? "text-[var(--teal)]" : "text-[var(--muted)]"
+							isApplied ? "text-[var(--teal-text)]" : "text-[var(--muted)]"
 						}`}
 					>
 						<span>{priceLabel}</span>
 						{isApplied && (
-							<span className="text-[10px] text-teal-600 dark:text-teal-400 font-bold">
+							<span className="text-[10px] text-[var(--teal-text)] font-bold">
 								✓ В чек
 							</span>
 						)}

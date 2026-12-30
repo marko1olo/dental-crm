@@ -28,7 +28,7 @@ export function SpecialtyFocusBarCompact({
 					{specialtyName}
 				</span>
 				{activeTooth ? (
-					<span className="text-xs font-mono text-[var(--primary-text,var(--ink-2))] font-bold shrink-0">
+					<span className="text-xs font-mono text-[var(--primary-text)] font-bold shrink-0">
 						· Зуб {activeTooth}
 					</span>
 				) : null}
@@ -41,8 +41,8 @@ export function SpecialtyFocusBarCompact({
 					size="sm"
 					data-testid="toggle-specialty-protocol-drawer"
 					onClick={() => setIsProtocolDrawerOpen((prev: boolean) => !prev)}
-					className="px-2.5 font-bold hover:text-[var(--teal)] shrink-0"
-					leftIcon={<FileText className="w-3.5 h-3.5 text-[var(--teal)] shrink-0" />}
+					className="px-2.5 font-bold hover:text-[var(--teal-text)] shrink-0"
+					leftIcon={<FileText className="w-3.5 h-3.5 text-[var(--teal-text)] shrink-0" />}
 					rightIcon={<ChevronDown className={`w-3.5 h-3.5 shrink-0 transition-transform duration-150 ${isProtocolDrawerOpen ? "rotate-180" : ""}`} />}
 					title="Развернуть специализированный бланк приема"
 					aria-expanded={isProtocolDrawerOpen}

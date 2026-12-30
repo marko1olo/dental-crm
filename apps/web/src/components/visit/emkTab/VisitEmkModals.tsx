@@ -135,7 +135,7 @@ export function VisitEmkModals({
 									</div>
 								) : (
 									<div className="text-xs text-[var(--ink-muted)] font-medium p-4 flex flex-col items-center justify-center gap-1">
-										<Zap className="w-6 h-6 text-[var(--primary)] mb-1" />
+										<Zap className="w-6 h-6 text-[var(--primary-text)] mb-1" />
 										<span>QR-код формируется платёжным шлюзом</span>
 										<span className="text-xs text-[var(--ink-muted)]">Перейдите в кассу для чекаута</span>
 									</div>

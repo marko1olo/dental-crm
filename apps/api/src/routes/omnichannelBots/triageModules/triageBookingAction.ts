@@ -15,6 +15,7 @@ import {
 	users,
 } from "../../../db/schema.js";
 import { omnichannelBotEngine } from "../../../services/bots/OmnichannelBotEngine.js";
+import { formatBotChannelLabel } from "../../../services/bots/channelLabels.js";
 import type { BotChannel } from "../../../services/bots/types.js";
 
 /**
@@ -200,7 +201,7 @@ export async function handleBookAppointment(
 			endsAt: endDate.toISOString(),
 			status: "planned",
 			reason: reason.trim(),
-			comment: `Записан через омниканальный чат оператора (${channel.toUpperCase()})`,
+			comment: `Записан через омниканальный чат оператора (${formatBotChannelLabel(channel)})`,
 		});
 	} catch (err: unknown) {
 		const msg = err instanceof Error ? err.message : String(err);

@@ -53,7 +53,7 @@ export function DiagnosticsStudyCard({
 
 	return (
 		<div
-			className="group flex items-center gap-2 pr-2 rounded-lg overflow-hidden border border-[var(--line-subtle)] bg-[var(--paper)] cursor-pointer shadow-2xs hover:border-[var(--teal)] transition-all shrink-0 select-none"
+			className="group flex items-center gap-2 pr-2 rounded-lg overflow-hidden border border-[var(--line-subtle)] bg-[var(--paper)] cursor-pointer shadow-2xs hover:border-[var(--teal-border)] transition-all shrink-0 select-none"
 			data-testid={`visit-scan-thumbnail-${study.id}`}
 			onClick={() => {
 				if (is3DScan) {
@@ -116,7 +116,7 @@ export function DiagnosticsStudyCard({
 								title: `3D КТ - ${study.title || "Исследование"}`,
 							});
 						}}
-						className="w-6 h-6 min-w-0 min-h-0 px-0 text-[var(--muted)] hover:text-[var(--primary)]"
+						className="w-6 h-6 min-w-0 min-h-0 px-0 text-[var(--muted)] hover:text-[var(--primary-text)]"
 						title="Открыть на 2-м мониторе (в отдельном окне)"
 						aria-label="Открыть на 2-м мониторе"
 						data-testid={`visit-scan-popout-${study.id}`}
@@ -131,7 +131,7 @@ export function DiagnosticsStudyCard({
 						e.stopPropagation();
 						onOpenDicom(thumbSrc);
 					}}
-					className="w-6 h-6 min-w-0 min-h-0 px-0 text-[var(--muted)] hover:text-[var(--primary)]"
+					className="w-6 h-6 min-w-0 min-h-0 px-0 text-[var(--muted)] hover:text-[var(--primary-text)]"
 					title="На весь экран / окно"
 					aria-label="На весь экран"
 					data-testid={`visit-scan-maximize-${study.id}`}
@@ -162,7 +162,7 @@ export function DiagnosticsPhotoCard({
 
 	return (
 		<div
-			className={`group relative overflow-hidden border border-[var(--line-subtle)] bg-[#030712] cursor-pointer shadow-2xs hover:border-[var(--teal)] hover:shadow-md transition-all select-none ${
+			className={`group relative overflow-hidden border border-[var(--line-subtle)] bg-[#030712] cursor-pointer shadow-2xs hover:border-[var(--teal-border)] hover:shadow-md transition-all select-none ${
 				variant === "gallery" ? "rounded-lg shrink-0" : "rounded-xl aspect-square"
 			}`}
 			style={variant === "gallery" ? { width: "48px", height: "48px", aspectRatio: "1 / 1" } : { aspectRatio: "1 / 1" }}
@@ -181,7 +181,7 @@ export function DiagnosticsPhotoCard({
 				/>
 			) : (
 				<div className="w-full h-full flex flex-col items-center justify-center p-2 text-center text-xs text-[var(--muted)] gap-1">
-					<ImageIcon size={22} className="text-[var(--teal)] opacity-70" />
+					<ImageIcon size={22} className="text-[var(--palette-teal-300)] opacity-80" />
 					<span className="font-semibold text-white text-[11px]">
 						{variant === "attached-list"
 							? photo.toothNumber
@@ -208,7 +208,7 @@ export function DiagnosticsPhotoCard({
 				<span
 					className={`text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-black/80 shadow-xs backdrop-blur-xs leading-none ${
 						variant === "attached-list"
-							? "text-[var(--teal,#0d9488)] border border-[var(--teal,#0d9488)]/40"
+							? "text-[var(--palette-teal-300)] border border-[var(--palette-teal-300)]/40"
 							: "text-amber-400 border border-amber-400/40"
 					}`}
 				>
@@ -238,7 +238,7 @@ export function DiagnosticsPhotoCard({
 			</div>
 			{variant === "gallery" ? (
 				<div className="absolute bottom-0 inset-x-0 p-1 bg-gradient-to-t from-black/95 via-black/60 to-transparent flex items-center justify-end text-white text-[9px]">
-					<span className="text-[var(--teal,#0d9488)] group-hover:text-white transition-colors">
+					<span className="text-[var(--palette-teal-300)] group-hover:text-white transition-colors">
 						<Eye size={9} />
 					</span>
 				</div>
@@ -256,7 +256,7 @@ export function DiagnosticsPhotoCard({
 											? `Зуб ${photo.toothNumber}`
 											: "Снимок")}
 					</span>
-					<span className="text-[var(--teal,#0d9488)] font-semibold flex items-center gap-0.5 group-hover:text-white transition-colors">
+					<span className="text-[var(--palette-teal-300)] font-semibold flex items-center gap-0.5 group-hover:text-white transition-colors">
 						<Eye size={11} />
 						<span className="text-[9.5px]">Открыть</span>
 					</span>

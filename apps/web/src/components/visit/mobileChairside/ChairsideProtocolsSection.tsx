@@ -165,7 +165,7 @@ export const ChairsideProtocolsSection: React.FC<ChairsideProtocolsSectionProps>
                 data-testid={`${testId}-diag-${diag.code}`}
               >
                 <div className="flex items-center gap-3">
-                  <span className="w-9 h-9 rounded-lg bg-[var(--primary)]/15 text-[var(--primary)] font-bold text-xs flex items-center justify-center shrink-0">
+                  <span className="w-9 h-9 rounded-lg bg-[var(--teal-surface)] text-[var(--primary-text)] font-bold text-xs flex items-center justify-center shrink-0">
                     {diag.code}
                   </span>
                   <div>
@@ -370,7 +370,7 @@ export const ChairsideProtocolsSection: React.FC<ChairsideProtocolsSectionProps>
                 key={method.id}
                 className={`mobile-chairside-row-item rounded-xl border ${
                   selectedPaymentMethod === method.id
-                    ? "border-[var(--primary)] bg-[var(--primary)]/10"
+                    ? "border-[var(--teal-border)] bg-[var(--teal-surface)]"
                     : "border-[var(--line)]"
                 }`}
                 onClick={() => {
@@ -383,7 +383,7 @@ export const ChairsideProtocolsSection: React.FC<ChairsideProtocolsSectionProps>
                   <div className="text-[12px] text-[var(--muted)]">{method.desc}</div>
                 </div>
                 {selectedPaymentMethod === method.id ? (
-                  <CheckCircle2 size={20} className="text-[var(--primary)]" />
+                  <CheckCircle2 size={20} className="text-[var(--primary-text)]" />
                 ) : (
                   <div className="w-5 h-5 rounded-full border border-[var(--line)]" />
                 )}

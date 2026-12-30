@@ -35,7 +35,7 @@ export function EmkMetricsSummaryStrip({ metrics }: EmkMetricsSummaryStripProps)
 					style={{
 						fontSize: "22px",
 						fontWeight: 700,
-						color: "var(--teal, #0d9488)",
+						color: "var(--teal-text)",
 					}}
 				>
 					{metrics.pendingReviewCount}
@@ -93,7 +93,7 @@ export function EmkMetricsSummaryStrip({ metrics }: EmkMetricsSummaryStripProps)
 						fontWeight: 700,
 						color:
 							metrics.averageCompletenessScore >= 80
-								? "var(--teal, #0d9488)"
+								? "var(--teal-text)"
 								: "var(--warn, #f59e0b)",
 					}}
 				>

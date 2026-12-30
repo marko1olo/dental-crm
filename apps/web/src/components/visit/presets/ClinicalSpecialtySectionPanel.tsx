@@ -44,11 +44,11 @@ export const ClinicalSpecialtySectionPanel: React.FC<ClinicalSpecialtySectionPan
 									data-active={isActive}
 									className={`font-bold ${
 										isActive
-											? "border-[var(--teal)] bg-[var(--teal-soft,rgba(13,148,136,0.14))] text-[var(--primary-text,var(--teal,#0f766e))]"
-											: "hover:border-[var(--teal)]"
+											? "border-[var(--teal-border)] bg-[var(--teal-soft)] text-[var(--primary-text)]"
+											: "hover:border-[var(--teal-border)]"
 									}`}
 								>
-									<IconComponent className="w-3.5 h-3.5 shrink-0 text-[var(--teal)]" />
+									<IconComponent className="w-3.5 h-3.5 shrink-0 text-[var(--teal-text)]" />
 									<span className="whitespace-nowrap">{sec.label}</span>
 								</DenteButton>
 							);

@@ -215,7 +215,7 @@ export const MobileChairsideVisitWorkspace: React.FC<MobileChairsideVisitWorkspa
             data-testid={`${testId}-diary-sheet-norm-btn`}
           >
             <span className="flex items-center gap-3 w-full text-left min-w-0">
-              <CheckCircle2 className="w-5 h-5 shrink-0 text-[var(--primary)]" />
+              <CheckCircle2 className="w-5 h-5 shrink-0 text-[var(--primary-text)]" />
               <span className="flex flex-col items-start text-left min-w-0 leading-tight">
                 <span className="text-[14px] font-bold">
                   {ws.isNormApplied ? "Норма внесена" : "Соматически здоров / Норма"}

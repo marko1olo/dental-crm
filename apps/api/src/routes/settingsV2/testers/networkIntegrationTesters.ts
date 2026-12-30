@@ -16,6 +16,7 @@ import {
 	parseGatewayBaseUrl,
 } from "../../../speech/speechGatewayResolver.js";
 import { WHATSAPP_GRAPH_API_VERSION } from "../../../services/messaging/whatsappConnectionHub.js";
+import { formatBotChannelLabel } from "../../../services/bots/channelLabels.js";
 import {
 	createRfVpbxAdapter,
 	rfVpbxProviderSchema,
@@ -638,7 +639,7 @@ export async function runMessengersTester(
 			status: "not_configured",
 			startedAtMs,
 			code: "MESSENGER_ENDPOINT_MISSING",
-			summaryRu: `Канал ${target.channel.toUpperCase()} требует адрес шлюза для активной проверки.`,
+			summaryRu: `Канал ${formatBotChannelLabel(target.channel)} требует адрес шлюза для активной проверки.`,
 			remediationHintRu: "Укажите публичный шлюз мессенджера или проверьте Telegram/MAX.",
 		});
 	}
@@ -677,8 +678,8 @@ export async function runMessengersTester(
 		httpStatus: probe.statusCode,
 		endpointRedacted: probe.endpointRedacted,
 		summaryRu: ok
-			? `Канал ${target.channel.toUpperCase()} отвечает штатно.`
-			: `Канал ${target.channel.toUpperCase()} ответил кодом ${probe.statusCode}.`,
+			? `Канал ${formatBotChannelLabel(target.channel)} отвечает штатно.`
+			: `Канал ${formatBotChannelLabel(target.channel)} ответил кодом ${probe.statusCode}.`,
 	});
 }
 

@@ -80,7 +80,7 @@ export const VisitBillingSummarySection: React.FC<VisitBillingSummarySectionProp
 						className={`flex items-center justify-center w-10 h-10 rounded-xl shrink-0 ${
 							isVisitPaid
 								? "bg-emerald-600 text-white shadow-xs"
-								: "bg-[var(--teal-surface)] text-[var(--teal)] border border-[var(--line)]"
+								: "bg-[var(--teal-surface)] text-[var(--teal-text)] border border-[var(--line)]"
 						}`}
 					>
 						{isVisitPaid ? <CheckCircle2 className="w-5 h-5" /> : <CreditCard className="w-5 h-5" />}
@@ -191,7 +191,7 @@ export const VisitBillingSummarySection: React.FC<VisitBillingSummarySectionProp
 							type="button"
 							variant="secondary"
 							onClick={() => onOpenPaymentModal("sbp_qr")}
-							className="max-md:min-h-[44px] text-xs font-semibold border-[var(--primary)]/40 text-[var(--primary)] whitespace-nowrap"
+							className="max-md:min-h-[44px] text-xs font-semibold border-[var(--teal-border)] text-[var(--primary-text)] whitespace-nowrap"
 							data-testid="chairside-pay-sbp-qr-btn"
 							title="Сформировать QR-код для оплаты через СБП"
 							leftIcon={<QrCode className="w-4 h-4 shrink-0" />}

@@ -19,8 +19,8 @@ export function ClinicalProcedureCard({
 }: ClinicalProcedureCardProps) {
 	return (
 		<div
-			className={`p-3 sm:p-3.5 rounded-xl border border-[var(--glass-border)] bg-[var(--paper)] hover:border-[var(--teal)]/60 transition-all shadow-2xs flex flex-col justify-between space-y-2.5 ${
-				isExpanded ? "ring-1 ring-[var(--teal)] bg-[var(--paper-strong)]" : ""
+			className={`p-3 sm:p-3.5 rounded-xl border border-[var(--glass-border)] bg-[var(--paper)] hover:border-[var(--teal-border)] transition-all shadow-2xs flex flex-col justify-between space-y-2.5 ${
+				isExpanded ? "ring-1 ring-[var(--teal-ring)] bg-[var(--paper-strong)]" : ""
 			}`}
 			data-testid={`card-procedure-${proc.id}`}
 		>
@@ -66,7 +66,7 @@ export function ClinicalProcedureCard({
 				<DenteButton type="button" variant="secondary" size="sm" onClick={() => onApplyFull(proc)} className="dark:bg-white/5 flex-1" title="Вставка всех этапов" data-testid={`btn-apply-full-proc-${proc.id}`} leftIcon={<Zap className="w-3.5 h-3.5 shrink-0" />}>
 					<span>Применить</span>
 				</DenteButton>
-				<DenteButton type="button" variant="secondary" size="sm" onClick={() => onToggleExpand(proc.id)} className={`font-semibold gap-1 shrink-0 ${isExpanded ? "border-[var(--teal)] bg-[var(--teal-soft)] text-[var(--primary-text)]" : "border-[var(--glass-border)] bg-[var(--paper-soft)] hover:bg-[var(--paper)]"}`} title="Посмотреть текст разделов" aria-label={isExpanded ? "Свернуть" : "Развернуть детали"} rightIcon={isExpanded ? <ChevronUp className="w-3.5 h-3.5 shrink-0" /> : <ChevronDown className="w-3.5 h-3.5 shrink-0" />}>
+				<DenteButton type="button" variant="secondary" size="sm" onClick={() => onToggleExpand(proc.id)} className={`font-semibold gap-1 shrink-0 ${isExpanded ? "border-[var(--teal-border)] bg-[var(--teal-soft)] text-[var(--primary-text)]" : "border-[var(--glass-border)] bg-[var(--paper-soft)] hover:bg-[var(--paper)]"}`} title="Посмотреть текст разделов" aria-label={isExpanded ? "Свернуть" : "Развернуть детали"} rightIcon={isExpanded ? <ChevronUp className="w-3.5 h-3.5 shrink-0" /> : <ChevronDown className="w-3.5 h-3.5 shrink-0" />}>
 					<span>{isExpanded ? "Свернуть" : "Детали"}</span>
 				</DenteButton>
 			</div>

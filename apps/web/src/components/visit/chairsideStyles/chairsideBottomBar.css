@@ -26,7 +26,7 @@
   gap: 10px; font-size: 16px; font-weight: 700; border: none; cursor: pointer;
   transition: transform 0.15s ease, filter 0.15s ease;
   background: var(--primary);
-  color: #ffffff; box-shadow: 0 4px 14px color-mix(in srgb, var(--primary) 25%, transparent);
+  color: var(--primary-fg); box-shadow: 0 4px 14px color-mix(in srgb, var(--primary) 25%, transparent);
   -webkit-tap-highlight-color: transparent;
 }
 .mobile-chairside-primary-cta:active { transform: scale(0.97); filter: brightness(0.95); }

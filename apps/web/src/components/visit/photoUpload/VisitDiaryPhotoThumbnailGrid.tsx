@@ -117,11 +117,11 @@ export function VisitDiaryPhotoThumbnailGrid({
 														name: att.name,
 													})
 												}
-												className="w-8 h-8 px-0 rounded-lg bg-teal-600/80 hover:bg-teal-600 text-white"
+												className="w-8 h-8 px-0 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--primary-fg)]"
 												title="DSD: Анализ эстетики улыбки для этого фото"
 												aria-label="Анализ эстетики улыбки"
 												data-testid={`btn-dsd-photo-${att.id}`}
-												leftIcon={<Sparkles className="w-4 h-4 shrink-0 text-teal-200" />}
+												leftIcon={<Sparkles className="w-4 h-4 shrink-0 text-current" />}
 											/>
 										)}
 									</div>

@@ -82,7 +82,7 @@
 
 .clinical-diary__ta:focus, .clinical-diary__input:focus,
 .vde-043__ta:focus, .vde-043__input:focus {
-	border-color: var(--teal);
+	border-color: var(--teal-border);
 	background: var(--paper);
 	box-shadow: 0 0 0 3px var(--teal-glow, rgba(13, 148, 136, 0.2));
 }

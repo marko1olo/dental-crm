@@ -36,11 +36,11 @@ export function DiagnosticsCbctSection({
 		<div className={isVisible ? "flex flex-col gap-3" : "hidden"}>
 			<div
 				data-testid="visit-cbct-optg-card"
-				className="p-3.5 sm:p-4 rounded-xl bg-[var(--paper-soft)] border border-[var(--line-subtle)] hover:border-[var(--teal)]/40 flex flex-col gap-3 shadow-2xs transition-all relative"
+				className="p-3.5 sm:p-4 rounded-xl bg-[var(--paper-soft)] border border-[var(--line-subtle)] hover:border-[var(--teal-border)] flex flex-col gap-3 shadow-2xs transition-all relative"
 			>
 				<div className="flex items-start justify-between gap-3 flex-wrap">
 					<div className="flex items-start gap-3">
-						<div className="w-10 h-10 rounded-xl bg-[var(--paper)] border border-[var(--line-subtle)] text-[var(--teal)] flex items-center justify-center shrink-0 shadow-2xs">
+						<div className="w-10 h-10 rounded-xl bg-[var(--paper)] border border-[var(--line-subtle)] text-[var(--teal-text)] flex items-center justify-center shrink-0 shadow-2xs">
 							<Activity size={20} />
 						</div>
 						<div className="min-w-0 flex-1">
@@ -63,7 +63,7 @@ export function DiagnosticsCbctSection({
 							onClick={onOpenRadiologyReferral}
 							className="diag-btn"
 							title="Выписать направление на КЛКТ / ОПТГ / ТРГ"
-							leftIcon={<Scan className="w-3.5 h-3.5 shrink-0 text-[var(--teal)]" />}
+							leftIcon={<Scan className="w-3.5 h-3.5 shrink-0 text-[var(--teal-text)]" />}
 						>
 							<span>Направление на снимок</span>
 						</DenteButton>
@@ -105,7 +105,7 @@ export function DiagnosticsCbctSection({
 							onClick={onOpenDicomViewer}
 							className="diag-btn"
 							title="Просмотр DICOM / КТ-серии"
-							leftIcon={<ImageIcon className="w-3.5 h-3.5 shrink-0 text-[var(--teal)]" />}
+							leftIcon={<ImageIcon className="w-3.5 h-3.5 shrink-0 text-[var(--teal-text)]" />}
 						>
 							<span>Просмотр DICOM</span>
 						</DenteButton>
@@ -118,7 +118,7 @@ export function DiagnosticsCbctSection({
 							data-testid="btn-open-ct-selector"
 							className="diag-btn"
 							title="Клинический КТ-селектор: забор из Загрузок, 2-й монитор, запуск Picasso/Ez3D"
-							leftIcon={<Scan className="w-3.5 h-3.5 shrink-0 text-[var(--teal)]" />}
+							leftIcon={<Scan className="w-3.5 h-3.5 shrink-0 text-[var(--teal-text)]" />}
 						>
 							<span>КТ-селектор</span>
 						</DenteButton>

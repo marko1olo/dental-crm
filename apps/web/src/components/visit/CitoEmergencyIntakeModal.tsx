@@ -868,7 +868,7 @@ export const CitoEmergencyIntakeModal: React.FC<CitoEmergencyIntakeModalProps> =
 								className={`!w-7 !h-7 max-md:!w-10 max-md:!h-10 !px-0 rounded-md ${
 									phoneDictation.isRecording
 										? "bg-rose-500/15 text-[var(--bad-fg)] animate-pulse"
-										: "text-[var(--ink-muted)] hover:text-[var(--primary)]"
+										: "text-[var(--ink-muted)] hover:text-[var(--primary-text)]"
 								}`}
 							>
 								{phoneDictation.isRecording ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
@@ -905,7 +905,7 @@ export const CitoEmergencyIntakeModal: React.FC<CitoEmergencyIntakeModalProps> =
 				)}
 
 				{selectedPatient && (
-					<div className="px-3 py-2 rounded-xl border border-[var(--primary)]/30 bg-[var(--teal-soft)]/50 text-xs flex items-center justify-between gap-2">
+					<div className="px-3 py-2 rounded-xl border border-[var(--teal-border)] bg-[var(--teal-soft)] text-xs flex items-center justify-between gap-2">
 						<span className="text-[var(--ink)] font-medium truncate">
 							Выбрана карта: {selectedPatient.fullName}
 						</span>
@@ -914,7 +914,7 @@ export const CitoEmergencyIntakeModal: React.FC<CitoEmergencyIntakeModalProps> =
 							variant="ghost"
 							size="sm"
 							onClick={() => setSelectedPatient(null)}
-							className="!h-auto !min-h-0 !px-0 text-xs font-semibold text-[var(--primary)] hover:underline shrink-0"
+							className="!h-auto !min-h-0 !px-0 text-xs font-semibold text-[var(--primary-text)] hover:underline shrink-0"
 						>
 							Новый пациент
 						</DenteButton>
@@ -939,7 +939,7 @@ export const CitoEmergencyIntakeModal: React.FC<CitoEmergencyIntakeModalProps> =
 									data-testid={`cito-complaint-chip-${chip}`}
 									className={`h-8 max-md:min-h-[44px] px-3 text-xs font-medium ${
 										active
-											? "!bg-[var(--teal-surface,rgba(13,148,136,0.12))] !border-[var(--primary)] !text-[var(--primary-hover,#0f766e)] dark:!bg-teal-500/20 dark:!border-teal-400 dark:!text-teal-200"
+											? "!bg-[var(--teal-surface)] !border-[var(--teal-border)] !text-[var(--primary-text)]"
 											: ""
 									}`}
 								>
@@ -968,7 +968,7 @@ export const CitoEmergencyIntakeModal: React.FC<CitoEmergencyIntakeModalProps> =
 									data-testid={`cito-tooth-chip-${num}`}
 									className={`h-8 min-w-[38px] max-md:w-full max-md:min-h-[44px] max-md:min-w-[44px] px-2.5 text-xs font-mono font-semibold ${
 										active
-											? "!bg-[var(--teal-surface,rgba(13,148,136,0.12))] !border-[var(--primary)] !text-[var(--primary-hover,#0f766e)] dark:!bg-teal-500/20 dark:!border-teal-400 dark:!text-teal-200"
+											? "!bg-[var(--teal-surface)] !border-[var(--teal-border)] !text-[var(--primary-text)]"
 											: ""
 									}`}
 								>

@@ -24,7 +24,7 @@ export const AnamnesisBottomBar: React.FC<AnamnesisBottomBarProps> = ({
 				variant="secondary"
 				size="sm"
 				onClick={onApplyPhysiologicalNorm}
-				className="anamnesis-top-btn anamnesis-top-btn--secondary"
+				className="anamnesis-top-btn anamnesis-top-btn--secondary max-md:min-h-[44px]"
 				title="Сбросить все риски до физиологической нормы"
 				leftIcon={<RotateCcw className="w-3.5 h-3.5 shrink-0 text-[var(--ink-muted)]" />}
 			>
@@ -37,10 +37,10 @@ export const AnamnesisBottomBar: React.FC<AnamnesisBottomBarProps> = ({
 					variant="secondary"
 					size="sm"
 					onClick={onApplyToDiary}
-					className="anamnesis-top-btn anamnesis-top-btn--secondary"
+					className="anamnesis-top-btn anamnesis-top-btn--secondary max-md:min-h-[44px]"
 					data-testid="sync-anamnesis-btn"
 					title="Перенести текущие данные анамнеза в дневник приёма"
-					leftIcon={<Activity className="w-3.5 h-3.5 shrink-0 text-teal-600 dark:text-teal-400" />}
+					leftIcon={<Activity className="w-3.5 h-3.5 shrink-0 text-[var(--teal-text)]" />}
 				>
 					<span>В дневник приёма</span>
 				</DenteButton>
@@ -50,7 +50,7 @@ export const AnamnesisBottomBar: React.FC<AnamnesisBottomBarProps> = ({
 					variant="primary"
 					size="sm"
 					onClick={onApplyToDiary}
-					className="anamnesis-top-btn anamnesis-top-btn--primary"
+					className="anamnesis-top-btn anamnesis-top-btn--primary max-md:min-h-[44px]"
 					data-testid="btn-save-anamnesis-to-patient"
 					title="Сохранить анамнез и аллергии в медицинскую карту пациента"
 					leftIcon={<Save className="w-3.5 h-3.5 shrink-0" />}

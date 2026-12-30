@@ -335,7 +335,7 @@ const CANONICAL_MANIPULATIONS: readonly ManipulationRule[] = [
 	},
 	{
 		serviceCode: "A16.07.020",
-		name: "Ультразвуковое удаление зубных отложений и Air-Flow",
+		name: "Ультразвуковое удаление зубных отложений и воздушно-абразивная полировка",
 		category: "hygiene",
 		patterns: [
 			"ультразвук",

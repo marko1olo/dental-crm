@@ -58,7 +58,7 @@ export function ClinicalStenographerBar({
 				<div
 					role="region"
 					aria-label="Голосовая диктовка у кресла"
-					className={`w-full min-h-[32px] sm:h-[36px] px-2.5 py-1 rounded-lg border border-[var(--teal,var(--brand-primary))] bg-[var(--teal-soft,rgba(13,148,136,0.1))] hidden sm:flex items-center justify-between gap-2 transition-all shadow-xs animate-in fade-in duration-200 select-none ${className}`}
+					className={`w-full min-h-[32px] sm:h-[36px] px-2.5 py-1 rounded-lg border border-[var(--teal-border)] bg-[var(--teal-soft)] hidden sm:flex items-center justify-between gap-2 transition-all shadow-xs animate-in fade-in duration-200 select-none ${className}`}
 					data-testid="clinical-stenographer-recording-bar"
 				>
 					{/* Left: Animated Pulse Dot & Mic Status */}
@@ -67,7 +67,7 @@ export function ClinicalStenographerBar({
 							<span className="absolute inline-flex h-full w-full rounded-full bg-[var(--danger,#ef4444)] opacity-75 animate-ping" />
 							<span className="relative inline-flex rounded-full h-2 w-2 bg-[var(--danger,#ef4444)]" />
 						</div>
-						<span className="text-xs font-semibold text-[var(--teal,var(--brand-primary))] shrink-0">
+						<span className="text-xs font-semibold text-[var(--teal-text)] shrink-0">
 							Диктовка:
 						</span>
 						<span
@@ -132,7 +132,7 @@ export function ClinicalStenographerBar({
 								<span className="absolute inline-flex h-full w-full rounded-full bg-[var(--danger,#ef4444)] opacity-75 animate-ping" />
 								<span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-[var(--danger,#ef4444)]" />
 							</div>
-							<span className="text-xs font-semibold text-[var(--primary)]">
+							<span className="text-xs font-semibold text-[var(--primary-text)]">
 								Стенографист у кресла
 							</span>
 						</div>
@@ -214,11 +214,11 @@ export function ClinicalStenographerBar({
 						onToggleVoice();
 					}}
 					disabled={isProcessing}
-					className="px-2.5 max-sm:min-h-[44px] rounded-xl sm:rounded-md bg-[var(--teal-soft,rgba(13,148,136,0.1))] hover:bg-[var(--teal-surface,#ccfbf1)] border-[var(--teal,var(--brand-primary))] text-[var(--teal,var(--brand-primary))] font-semibold shrink-0 select-none"
+					className="px-2.5 max-sm:min-h-[44px] rounded-xl sm:rounded-md bg-[var(--teal-soft)] hover:bg-[var(--teal-surface)] border-[var(--teal-border)] text-[var(--teal-text)] font-semibold shrink-0 select-none"
 					title="Голосовой ввод у кресла в перчатках (Hands-Free FDI / СтАР)"
 					aria-label="Начать голосовую диктовку"
 					data-testid="btn-steno-mic-trigger"
-					leftIcon={isProcessing ? <Loader2 className="w-3.5 h-3.5 animate-spin text-[var(--teal)] shrink-0" /> : <Mic className="w-3.5 h-3.5 text-[var(--teal)] shrink-0" />}
+					leftIcon={isProcessing ? <Loader2 className="w-3.5 h-3.5 animate-spin text-[var(--teal-text)] shrink-0" /> : <Mic className="w-3.5 h-3.5 text-[var(--teal-text)] shrink-0" />}
 				>
 					<span>Диктовать</span>
 				</DenteButton>
@@ -226,10 +226,10 @@ export function ClinicalStenographerBar({
 
 			{/* Keyboard Shortcut Indicator */}
 			<div
-				className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] font-bold text-[var(--teal,var(--brand-primary))] shrink-0 select-none bg-[var(--paper-soft)] border border-[var(--line-subtle)]"
+				className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] font-bold text-[var(--teal-text)] shrink-0 select-none bg-[var(--paper-soft)] border border-[var(--line-subtle)]"
 				title="Вводите короткую аббревиатуру и нажимайте Tab или Пробел для мгновенного развёртывания"
 			>
-				<Zap size={11} className="text-[var(--teal,var(--brand-primary))] shrink-0" />
+				<Zap size={11} className="text-[var(--teal-text)] shrink-0" />
 				<span className="hidden sm:inline">Стенограф:</span>
 				<span className="text-[10px] text-[var(--muted)] font-mono font-normal">Tab / Space</span>
 			</div>

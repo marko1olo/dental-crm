@@ -43,9 +43,9 @@
 /* Common typography and token mappings */
 .clinical-diary,
 .vde-043 {
-	--diary-accent: var(--teal, #0d9488);
-	--diary-accent-surface: var(--teal-surface, rgba(13, 148, 136, 0.12));
-	--diary-accent-line: var(--teal-soft, rgba(13, 148, 136, 0.25));
+	--diary-accent: var(--primary);
+	--diary-accent-surface: var(--teal-surface);
+	--diary-accent-line: var(--teal-border);
 }
 
 @layer components {

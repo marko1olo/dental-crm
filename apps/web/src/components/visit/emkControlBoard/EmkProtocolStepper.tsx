@@ -46,18 +46,18 @@ export function EmkProtocolStepper({
 						}`}
 						style={{
 							border: isActive
-								? "1px solid var(--teal, #0d9488)"
-								: "1px solid var(--line, #e2e8f0)",
+								? "1px solid var(--teal-border)"
+								: "1px solid var(--line)",
 							background: isActive
-								? "rgba(13, 148, 136, 0.1)"
+								? "var(--teal-surface)"
 								: isCompleted
 									? "rgba(16, 185, 129, 0.06)"
-									: "var(--paper, #ffffff)",
+									: "var(--paper)",
 							color: isActive
-								? "var(--primary-text, #0f766e)"
+								? "var(--primary-text)"
 								: isCompleted
-									? "var(--good, #10b981)"
-									: "var(--ink-2, #64748b)",
+									? "var(--ok-fg)"
+									: "var(--ink-2)",
 						}}
 					>
 						<span
@@ -71,11 +71,11 @@ export function EmkProtocolStepper({
 								fontSize: "10px",
 								fontWeight: 700,
 								background: isCompleted
-									? "var(--good, #10b981)"
+									? "var(--ok-fg)"
 									: isActive
-										? "var(--teal, #0d9488)"
-										: "var(--paper-strong, #e2e8f0)",
-								color: isCompleted || isActive ? "#ffffff" : "var(--ink-2, #64748b)",
+										? "var(--primary)"
+										: "var(--paper-strong)",
+								color: isCompleted || isActive ? "var(--primary-fg)" : "var(--ink-2)",
 							}}
 						>
 							{isCompleted ? <Check size={10} strokeWidth={3} /> : idx + 1}

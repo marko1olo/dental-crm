@@ -22,7 +22,7 @@ export const ChairsidePackageHeader: React.FC<ChairsidePackageHeaderProps> = ({
 	return (
 		<div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
 			<div className="flex items-center gap-2">
-				<div className="w-6 h-6 rounded-md bg-[var(--primary)] text-white flex items-center justify-center shrink-0">
+				<div className="w-6 h-6 rounded-md bg-[var(--primary)] text-[var(--primary-fg)] flex items-center justify-center shrink-0">
 					<Zap className="w-3.5 h-3.5" />
 				</div>
 				<div>

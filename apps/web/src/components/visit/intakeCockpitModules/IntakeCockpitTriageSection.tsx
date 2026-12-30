@@ -33,7 +33,7 @@ export function IntakeCockpitTriageSection({
 		<section className="space-y-3 p-3.5 rounded-2xl bg-[var(--paper-soft)] border border-[var(--line)] animate-in fade-in duration-150">
 			<div className="flex items-center justify-between gap-2">
 				<div className="flex items-center gap-2">
-					<ShieldCheck size={16} className="text-teal-600 dark:text-teal-400" />
+					<ShieldCheck size={16} className="text-[var(--teal-text)]" />
 					<h3 className="m-0 text-xs font-bold text-[var(--ink)]">
 						Первичный экспресс-скрининг безопасности перед анестезией
 					</h3>

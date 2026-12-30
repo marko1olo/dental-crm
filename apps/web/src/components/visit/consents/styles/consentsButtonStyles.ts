@@ -39,14 +39,14 @@ export const CONSENTS_BUTTON_STYLES = `
 	}
 
 	.vct-btn-primary {
-		background: var(--teal, #0d9488);
-		color: #ffffff;
-		border-color: var(--teal, #0d9488);
+		background: var(--primary);
+		color: var(--primary-fg);
+		border-color: var(--primary);
 	}
 	.vct-btn-primary:hover:not(:disabled) {
-		background: var(--teal-dark, #0f766e);
-		border-color: var(--teal-dark, #0f766e);
-		color: #ffffff;
+		background: var(--primary-hover);
+		border-color: var(--primary-hover);
+		color: var(--primary-fg);
 	}
 
 	.vct-btn-success {
@@ -71,14 +71,14 @@ export const CONSENTS_BUTTON_STYLES = `
 	}
 
 	.vct-btn-outline-teal {
-		background: rgba(13, 148, 136, 0.08);
-		color: var(--teal, #0d9488);
-		border-color: rgba(13, 148, 136, 0.35);
+		background: var(--teal-surface);
+		color: var(--teal-text);
+		border-color: var(--teal-border);
 	}
 	.vct-btn-outline-teal:hover:not(:disabled) {
-		background: rgba(13, 148, 136, 0.16);
-		border-color: var(--teal, #0d9488);
-		color: var(--teal, #0d9488);
+		background: var(--teal-soft);
+		border-color: var(--teal-border);
+		color: var(--teal-text);
 	}
 
 	.vct-btn-icon {
@@ -105,7 +105,7 @@ export const CONSENTS_BUTTON_STYLES = `
 	}
 	.vct-btn-icon.active {
 		background: var(--paper-soft);
-		border-color: var(--teal, #0d9488);
-		color: var(--teal, #0d9488);
+		border-color: var(--teal-border);
+		color: var(--teal-text);
 	}
 `;

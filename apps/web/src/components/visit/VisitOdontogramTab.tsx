@@ -22,7 +22,7 @@ export const VisitOdontogramTab: React.FC<VisitOdontogramTabProps> = React.memo(
 		if (!activePatient?.id) {
 			return (
 				<div className="text-center py-12 px-6 text-[var(--ink-muted)]">
-					<Sparkles className="w-8 h-8 text-[var(--primary)] opacity-50 mx-auto mb-2" />
+					<Sparkles className="w-8 h-8 text-[var(--primary-text)] opacity-60 mx-auto mb-2" />
 					<h4 className="text-base font-semibold text-[var(--ink)]">
 						Пациент не выбран
 					</h4>

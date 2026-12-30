@@ -20,7 +20,7 @@ export function VisitFlowProgressSteps({ steps }: VisitFlowProgressStepsProps) {
 					</span>
 					{step.status === "running" && (
 						<span className="vfp-step-status" title="Шаг выполняется">
-							<Loader2 size={13} className="text-teal-600 animate-spin shrink-0" aria-label="Шаг выполняется" />
+							<Loader2 size={13} className="text-[var(--teal-text)] animate-spin shrink-0" aria-label="Шаг выполняется" />
 						</span>
 					)}
 					{step.status === "success" && (

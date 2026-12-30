@@ -90,7 +90,7 @@ export const ClinicalTopScenariosSubbar: React.FC<
 								variant="secondary"
 								multiline
 								onClick={() => onSelectPreset(preset)}
-								className="clinical-protocol-card max-md:min-h-[50px] sm:min-h-[44px] min-w-[200px] sm:min-w-[220px] px-3 sm:px-2.5 py-2 sm:py-1.5 flex-col items-start justify-center gap-0.5 text-left bg-[var(--paper-soft)] hover:bg-[var(--paper-strong)] hover:border-[var(--teal)]"
+								className="clinical-protocol-card max-md:min-h-[50px] sm:min-h-[44px] min-w-[200px] sm:min-w-[220px] px-3 sm:px-2.5 py-2 sm:py-1.5 flex-col items-start justify-center gap-0.5 text-left bg-[var(--paper-soft)] hover:bg-[var(--paper-strong)] hover:border-[var(--teal-border)]"
 								title={`${preset.title} · МКБ-10: ${preset.icd10}`}
 								data-testid={`express-preset-${preset.id}`}
 								data-tour="diary-preset"
@@ -100,7 +100,7 @@ export const ClinicalTopScenariosSubbar: React.FC<
 										{isNorm && (
 											<ShieldCheck
 												size={15}
-												className="text-[var(--primary)] shrink-0"
+												className="text-[var(--primary-text)] shrink-0"
 											/>
 										)}
 										{isHygiene && (
@@ -160,7 +160,7 @@ export const ClinicalTopScenariosSubbar: React.FC<
 			>
 				<div className="text-xs font-bold text-[var(--ink)] flex items-center justify-between">
 					<div className="flex items-center gap-1.5">
-						<Stethoscope size={14} className="text-[var(--teal,var(--brand-primary))] shrink-0" />
+						<Stethoscope size={14} className="text-[var(--teal-text)] shrink-0" />
 						<span>Терапия и эндодонтия:</span>
 					</div>
 					<span className="text-[11px] font-mono text-[var(--muted)] font-normal hidden sm:inline">
@@ -188,7 +188,7 @@ export const ClinicalTopScenariosSubbar: React.FC<
 								variant="secondary"
 								multiline
 								onClick={() => onSelectPreset(preset)}
-								className="clinical-protocol-card max-md:min-h-[50px] sm:min-h-[44px] px-3 sm:px-2.5 py-2 sm:py-1.5 flex-col items-start justify-center gap-0.5 text-left bg-[var(--paper-soft)] hover:bg-[var(--paper-strong)] hover:border-[var(--teal)]"
+								className="clinical-protocol-card max-md:min-h-[50px] sm:min-h-[44px] px-3 sm:px-2.5 py-2 sm:py-1.5 flex-col items-start justify-center gap-0.5 text-left bg-[var(--paper-soft)] hover:bg-[var(--paper-strong)] hover:border-[var(--teal-border)]"
 								title={`${preset.title} · МКБ-10: ${preset.icd10}`}
 								data-testid={`btn-therapy-endo-${preset.id}`}
 							>
@@ -253,7 +253,7 @@ export const ClinicalTopScenariosSubbar: React.FC<
 								variant="secondary"
 								multiline
 								onClick={() => onSelectPreset(preset)}
-								className="clinical-protocol-card max-md:min-h-[50px] sm:min-h-[44px] px-3 sm:px-2.5 py-2 sm:py-1.5 flex-col items-start justify-center gap-0.5 text-left bg-[var(--paper-soft)] hover:bg-[var(--paper-strong)] hover:border-[var(--teal)]"
+								className="clinical-protocol-card max-md:min-h-[50px] sm:min-h-[44px] px-3 sm:px-2.5 py-2 sm:py-1.5 flex-col items-start justify-center gap-0.5 text-left bg-[var(--paper-soft)] hover:bg-[var(--paper-strong)] hover:border-[var(--teal-border)]"
 								title={`${preset.title} · МКБ-10: ${preset.icd10}`}
 								data-testid={`btn-surgery-quick-${preset.id}`}
 							>

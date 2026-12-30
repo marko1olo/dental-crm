@@ -73,7 +73,7 @@ export function VisitConsentsTab(props: VisitConsentsTabProps) {
 			<div className="vct-header">
 				<div className="vct-title-group">
 					<h3 className="vct-title">
-						<ShieldCheck size={18} style={{ color: "var(--teal)" }} />
+						<ShieldCheck size={18} style={{ color: "var(--teal-text)" }} />
 						<span>Информированные согласия (ИДС) и гарантии</span>
 					</h3>
 					<p className="vct-subtitle">

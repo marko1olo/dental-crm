@@ -35,9 +35,9 @@
 	justify-content: center;
 	padding: 0.2rem 0.55rem;
 	border-radius: 0.5rem;
-	background: var(--teal-surface, rgba(13, 148, 136, 0.15));
-	border: 1px solid var(--teal-soft, var(--line));
-	color: var(--teal, #0d9488);
+	background: var(--teal-surface);
+	border: 1px solid var(--teal-border);
+	color: var(--teal-text);
 	font-size: 0.75rem;
 	font-weight: 800;
 	letter-spacing: 0.03em;
@@ -86,14 +86,14 @@
 }
 
 .clinical-diary__btn--primary, .vde-043__btn--primary {
-	background: var(--primary, var(--teal, #0d9488));
-	border-color: var(--teal-dark, #0f766e);
-	color: #fff;
+	background: var(--primary);
+	border-color: var(--primary-strong);
+	color: var(--primary-fg);
 	font-weight: 700;
 }
 
 .clinical-diary__btn--primary:hover:not(:disabled), .vde-043__btn--primary:hover:not(:disabled) {
-	background: var(--primary-strong, var(--teal-dark, #0f766e));
-	border-color: var(--teal-dark, #0f766e);
-	color: #fff;
+	background: var(--primary-hover);
+	border-color: var(--primary-strong);
+	color: var(--primary-fg);
 }

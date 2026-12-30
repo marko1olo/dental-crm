@@ -51,7 +51,7 @@ export function EmkStepperControls({
 								<span
 									className={`inline-block align-middle w-1.5 h-1.5 rounded-full shrink-0 ${
 										isActive
-											? "bg-[var(--teal,#0d9488)] ring-1 ring-[var(--teal)]/40"
+											? "bg-[var(--primary)] ring-1 ring-[var(--teal-ring)]"
 											: "bg-emerald-500/80"
 									}`}
 									title="Раздел заполнен"
