@@ -5,6 +5,9 @@
 
 import React from "react";
 import { Layers, User } from "lucide-react";
+import { resolveValidIanaTimeZone, todayDateKeyInTimeZone } from "@dental/shared";
+import { useEffectiveClinicTimezone } from "../../../lib/effectiveClinicTimezone";
+import { pluralizeRu } from "../../../lib/russianPlural";
 import type { ClinicalVisiographyVisit } from "./types";
 import { DenteButton } from "../../ui";
 
@@ -12,13 +15,24 @@ export interface RadiologyPatientResultsListProps {
 	readonly filteredVisits: readonly ClinicalVisiographyVisit[];
 	readonly onSelectVisit: (visit: ClinicalVisiographyVisit) => void;
 	readonly onShowAll: () => void;
+	readonly clinicTimezone?: string | null | undefined;
+	readonly todayDateKey?: string | undefined;
+	readonly referenceDate?: Date | undefined;
 }
 
 export const RadiologyPatientResultsList: React.FC<RadiologyPatientResultsListProps> = ({
 	filteredVisits,
 	onSelectVisit,
 	onShowAll,
+	clinicTimezone,
+	todayDateKey,
+	referenceDate,
 }) => {
+	const effectiveClinicTimezone = useEffectiveClinicTimezone(clinicTimezone);
+	const resolvedTodayKey =
+		todayDateKey && todayDateKey.trim().length > 0
+			? todayDateKey.trim()
+			: todayDateKeyInTimeZone(resolveValidIanaTimeZone(effectiveClinicTimezone), referenceDate);
 	return (
 		<div className="flex flex-col gap-2">
 			<div className="flex items-center justify-between">
@@ -41,7 +55,7 @@ export const RadiologyPatientResultsList: React.FC<RadiologyPatientResultsListPr
 						Попробуйте выбрать «Все снимки» или изменить строку поиска
 					</p>
 					<DenteButton
-						variant="primary"
+						variant="secondary"
 						size="sm"
 						onClick={onShowAll}
 						className="mt-3 px-3 font-bold"
@@ -52,7 +66,7 @@ export const RadiologyPatientResultsList: React.FC<RadiologyPatientResultsListPr
 			) : (
 				<div className="flex flex-col gap-2" data-testid="radiology-visits-list">
 					{filteredVisits.map((visit) => {
-						const isToday = visit.dateStr === "2026-10-03";
+						const isToday = visit.dateStr.length > 0 && visit.dateStr === resolvedTodayKey;
 						return (
 							<div
 								key={visit.id}
@@ -111,7 +125,7 @@ export const RadiologyPatientResultsList: React.FC<RadiologyPatientResultsListPr
 								{/* Количество снимков и кнопка действия */}
 								<div className="flex items-center justify-between sm:justify-end gap-2 shrink-0 border-t sm:border-t-0 pt-2 sm:pt-0 border-slate-200 dark:border-slate-800">
 									<span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-[var(--teal-soft)] text-[var(--primary-text)] border border-[var(--teal-border)]">
-										{visit.shotCount} {visit.shotCount === 1 ? "RVG снимок" : "RVG снимка"}
+										{visit.shotCount} {pluralizeRu(visit.shotCount, "RVG снимок", "RVG снимка", "RVG снимков")}
 									</span>
 									<DenteButton
 										variant="secondary"

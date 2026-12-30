@@ -1,7 +1,8 @@
-import { describe, it } from "node:test";
+import { afterEach, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { setRuntimeDemoMode } from "../../../lib/demoMode";
 import {
 	TimelineDropdownFilters,
 	TIMELINE_MODALITY_FILTER_OPTIONS,
@@ -26,6 +27,10 @@ import { PatientsToolbarActions } from "../../patients/filterToolbar/PatientsToo
 import type { ImagingStudy } from "@dental/shared";
 
 describe("Window #2 Red Team Inquisition: Tactical Search Matrix & Patient Timeline (EzDent-i)", () => {
+	afterEach(() => {
+		setRuntimeDemoMode(false);
+	});
+
 	const sampleCbctStudy: ImagingStudy = {
 		id: "study-cbct-001",
 		organizationId: "org-001",
@@ -122,46 +127,79 @@ describe("Window #2 Red Team Inquisition: Tactical Search Matrix & Patient Timel
 	/* ──────────────────────────────────────────────────────────────────────────
 	   TEST GROUP 1: Visiography Date & Visit Filter (Rebuild Rotten Seeds Law)
 	   ────────────────────────────────────────────────────────────────────────── */
-	it("1. RadiologyPatientSearchModal renders clean visiography date filters, tabs, and visits list without 7x7 matrix", () => {
-		const html = renderToStaticMarkup(
+	it("1. RadiologyPatientSearchModal renders honest Day-1 empty state, real studies, and explicit demo visits without 7x7 matrix", () => {
+		// (a) Production Day-1 mode with empty studies: honest Empty State, zero phantom dates/visits
+		setRuntimeDemoMode(false);
+		const emptyHtml = renderToStaticMarkup(
 			<RadiologyPatientSearchModal
 				isOpen={true}
 				onClose={() => {}}
 				onApply={() => {}}
 				initialFilters={{ mode: "periapical", datePreset: "all" }}
-				totalStudiesCount={12}
-				matchedCount={3}
+				totalStudiesCount={0}
+				matchedCount={0}
 			/>,
 		);
 
-		// Modal container and header
-		assert.ok(html.includes("tactile-search-modal-backdrop"), "Backdrop exists");
-		assert.ok(html.includes("data-testid=\"tactile-search-modal-dialog\""), "Dialog container exists");
-		assert.ok(html.includes("Снимки визиографа по датам и визитам"), "Header title correct");
-		assert.ok(html.includes("Визиограф RVG"), "Visiography RVG badge present");
+		assert.ok(emptyHtml.includes("tactile-search-modal-backdrop"), "Backdrop exists");
+		assert.ok(emptyHtml.includes("data-testid=\"tactile-search-modal-dialog\""), "Dialog container exists");
+		assert.ok(emptyHtml.includes("Снимки визиографа по датам и визитам"), "Header title correct");
+		assert.ok(emptyHtml.includes("Визиограф RVG"), "Visiography RVG badge present");
+		assert.ok(emptyHtml.includes("data-testid=\"tactile-date-all\""), "Tab 'Все снимки' rendered");
+		assert.ok(emptyHtml.includes("data-testid=\"tactile-date-today\""), "Tab 'Сегодня / Приём' rendered");
+		assert.ok(emptyHtml.includes("data-testid=\"tactile-date-last_month\""), "Tab '30 дней' rendered");
+		assert.ok(emptyHtml.includes("data-testid=\"tactile-date-custom\""), "Tab 'Период' rendered");
+		assert.ok(emptyHtml.includes("data-testid=\"tactile-date-yesterday\""), "Chip 'Вчера' rendered");
+		assert.ok(emptyHtml.includes("data-testid=\"tactile-date-3days\""), "Chip '3 дня' rendered");
+		assert.ok(emptyHtml.includes("data-testid=\"tactile-date-last_week\""), "Chip '7 дней' rendered");
+		assert.equal(emptyHtml.includes("data-testid=\"radiology-visits-list\""), false, "No phantom visits list in Day-1 empty mode");
+		assert.equal(emptyHtml.includes("03.10.2026"), false, "No hardcoded phantom date 03.10.2026 in Day-1 empty mode");
+		assert.equal(emptyHtml.includes("25.09.2026"), false, "No hardcoded phantom date 25.09.2026 in Day-1 empty mode");
+		assert.ok(emptyHtml.includes("Снимков за выбранный период не найдено"), "Honest empty state rendered");
+		assert.ok(emptyHtml.includes("data-testid=\"btn-apply-tactile-search\""), "Apply button rendered");
+		assert.ok(emptyHtml.includes("data-testid=\"btn-reset-tactile-filters\""), "Reset button rendered");
+		assert.ok(emptyHtml.includes("data-testid=\"tactile-search-query-input\""), "Query input rendered");
+		assert.ok(emptyHtml.includes("data-testid=\"btn-search-trigger\""), "Search trigger button rendered");
 
-		// Quick date filter tabs
-		assert.ok(html.includes("data-testid=\"tactile-date-all\""), "Tab 'Все снимки' rendered");
-		assert.ok(html.includes("data-testid=\"tactile-date-today\""), "Tab 'Сегодня / Приём' rendered");
-		assert.ok(html.includes("data-testid=\"tactile-date-last_month\""), "Tab '30 дней' rendered");
-		assert.ok(html.includes("data-testid=\"tactile-date-custom\""), "Tab 'Период' rendered");
+		// (b) Production mode with real studies passed in
+		const realHtml = renderToStaticMarkup(
+			<RadiologyPatientSearchModal
+				isOpen={true}
+				onClose={() => {}}
+				onApply={() => {}}
+				initialFilters={{ mode: "periapical", datePreset: "all" }}
+				totalStudiesCount={2}
+				matchedCount={2}
+				studies={[sampleRvgStudy, sampleOpgStudy]}
+				clinicTimezone="Europe/Moscow"
+				referenceDate={new Date("2026-12-30T12:00:00.000Z")}
+			/>,
+		);
+		assert.ok(realHtml.includes("data-testid=\"radiology-visits-list\""), "Visits list rendered for real studies");
+		assert.ok(realHtml.includes("25.09.2026"), "Real study date rendered");
+		assert.ok(realHtml.includes("RVG"), "RVG shot badge rendered");
+		assert.equal(realHtml.includes("03.10.2026"), false, "No phantom 03.10.2026 when real studies are supplied");
 
-		// Quick sub-presets for fast click
-		assert.ok(html.includes("data-testid=\"tactile-date-yesterday\""), "Chip 'Вчера' rendered");
-		assert.ok(html.includes("data-testid=\"tactile-date-3days\""), "Chip '3 дня' rendered");
-		assert.ok(html.includes("data-testid=\"tactile-date-last_week\""), "Chip '7 дней' rendered");
-
-		// Chronological visits list with teeth and RVG shot counts
-		assert.ok(html.includes("data-testid=\"radiology-visits-list\""), "Visits list container rendered");
-		assert.ok(html.includes("03.10.2026"), "Current visit date rendered");
-		assert.ok(html.includes("25.09.2026"), "Previous visit date rendered");
-		assert.ok(html.includes("RVG"), "RVG shot badge rendered");
-
-		// Action buttons: Apply & Reset
-		assert.ok(html.includes("data-testid=\"btn-apply-tactile-search\""), "Apply button rendered");
-		assert.ok(html.includes("data-testid=\"btn-reset-tactile-filters\""), "Reset button rendered");
-		assert.ok(html.includes("data-testid=\"tactile-search-query-input\""), "Query input rendered");
-		assert.ok(html.includes("data-testid=\"btn-search-trigger\""), "Search trigger button rendered");
+		// (c) Explicit demo showcase mode renders sample visits and always restores flag
+		setRuntimeDemoMode(true);
+		try {
+			const demoHtml = renderToStaticMarkup(
+				<RadiologyPatientSearchModal
+					isOpen={true}
+					onClose={() => {}}
+					onApply={() => {}}
+					initialFilters={{ mode: "periapical", datePreset: "all" }}
+					totalStudiesCount={12}
+					matchedCount={3}
+				/>,
+			);
+			assert.ok(demoHtml.includes("data-testid=\"radiology-visits-list\""), "Demo visits list container rendered");
+			assert.ok(demoHtml.includes("03.10.2026"), "Demo visit date rendered");
+			assert.ok(demoHtml.includes("25.09.2026"), "Demo previous visit date rendered");
+			assert.ok(demoHtml.includes("RVG"), "Demo RVG shot badge rendered");
+		} finally {
+			setRuntimeDemoMode(false);
+		}
 	});
 
 	it("2. matchesTactileModality strictly filters apparatus types without bleed", () => {

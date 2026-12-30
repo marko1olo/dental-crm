@@ -514,8 +514,8 @@ describe("Batch166: 08AA-W1 sidecar pano settings + 08AA-W5b area/arrow tools + 
 		assert.equal(handleMeasurementMouseDownHits(makeCtx({ x: areaLayout.delBtnX, y: areaLayout.cy }, areas[0]?.id ?? null)), true);
 		assert.equal(areas.length, 0);
 
-		const arrowLayout = computeArrowBadgeLayout({ x: 58, y: 54 }, "Апекс 36", true);
-		assert.equal(handleMeasurementMouseDownHits(makeCtx({ x: arrowLayout.delBtnX, y: arrowLayout.badgeY + arrowLayout.badgeH * 0.5 }, "ar-live")), true);
+		const arrowLayout = computeArrowBadgeLayout({ x: 58, y: 54 }, "Апекс 36", true, { width: 64, height: 64 });
+		assert.equal(handleMeasurementMouseDownHits(makeCtx({ x: arrowLayout.delBtnX, y: arrowLayout.delBtnY }, "ar-live")), true);
 		assert.equal(arrows.length, 0);
 
 		// Canvas2D render emits exact comma-formatted mm² and sanitized plain text (and skips hidden)

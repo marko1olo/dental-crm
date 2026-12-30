@@ -6,6 +6,13 @@
 import React from "react";
 import { FileText, Layers } from "lucide-react";
 import type { ImagingStudy } from "@dental/shared";
+import {
+	formatDateKeyInTimeZone,
+	normalizeDateOnlyString,
+	resolveValidIanaTimeZone,
+	shiftCalendarDay,
+	todayDateKeyInTimeZone,
+} from "@dental/shared";
 
 export type TactileModalityMode =
 	| "all"
@@ -90,50 +97,56 @@ export const TACTILE_MODES: readonly ModeButtonConfig[] = [
 	{ id: "other", label: "Другое", subtitle: "Фотографии, сканы", icon: FileText },
 ] as const;
 
+function resolveCalendarDateKey(
+	raw: string | null | undefined,
+	timeZone: string,
+): string | null {
+	if (typeof raw !== "string") return null;
+	const trimmed = raw.trim();
+	if (trimmed.length === 0) return null;
+	const normalized = normalizeDateOnlyString(trimmed);
+	if (normalized) return normalized;
+	const parsed = new Date(trimmed);
+	if (!Number.isNaN(parsed.getTime())) {
+		return formatDateKeyInTimeZone(parsed, timeZone);
+	}
+	return null;
+}
+
 export function matchesDatePreset(
 	studyDateStr: string | null | undefined,
 	preset: TactileDatePreset,
 	customFrom?: string,
 	customTo?: string,
 	referenceDate: Date = new Date(),
+	clinicTimezone?: string | null | undefined,
 ): boolean {
 	if (!studyDateStr || preset === "all") return true;
 
-	let d: Date;
-	// Russian DD.MM.YYYY format
-	const ruMatch = /^(\d{2})\.(\d{2})\.(\d{4})/.exec(studyDateStr);
-	if (ruMatch) {
-		const [, day, month, year] = ruMatch;
-		d = new Date(Number(year), Number(month) - 1, Number(day));
-	} else {
-		d = new Date(studyDateStr);
-	}
+	const timeZone = resolveValidIanaTimeZone(clinicTimezone);
+	const studyKey = resolveCalendarDateKey(studyDateStr, timeZone);
+	if (!studyKey) return true;
 
-	if (Number.isNaN(d.getTime())) return true;
-
-	const toMidnightMs = (date: Date) =>
-		new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
-
-	const studyDay = toMidnightMs(d);
-	const today = toMidnightMs(referenceDate);
-	const oneDayMs = 24 * 60 * 60 * 1000;
+	const todayKey = todayDateKeyInTimeZone(timeZone, referenceDate);
 
 	switch (preset) {
 		case "today":
-			return studyDay === today;
+			return studyKey === todayKey;
 		case "yesterday":
-			return studyDay === today - oneDayMs;
+			return studyKey === shiftCalendarDay(todayKey, -1);
 		case "3days":
-			return studyDay >= today - 2 * oneDayMs && studyDay <= today;
+			return studyKey >= shiftCalendarDay(todayKey, -2) && studyKey <= todayKey;
 		case "last_week":
-			return studyDay >= today - 7 * oneDayMs && studyDay <= today;
+			return studyKey >= shiftCalendarDay(todayKey, -7) && studyKey <= todayKey;
 		case "last_month":
-			return studyDay >= today - 30 * oneDayMs && studyDay <= today;
+			return studyKey >= shiftCalendarDay(todayKey, -30) && studyKey <= todayKey;
 		case "custom": {
 			if (!customFrom && !customTo) return true;
-			const fromMs = customFrom ? toMidnightMs(new Date(customFrom)) : -Infinity;
-			const toMs = customTo ? toMidnightMs(new Date(customTo)) + oneDayMs - 1 : Infinity;
-			return studyDay >= fromMs && studyDay <= toMs;
+			const fromKey = resolveCalendarDateKey(customFrom, timeZone);
+			const toKey = resolveCalendarDateKey(customTo, timeZone);
+			if (fromKey && studyKey < fromKey) return false;
+			if (toKey && studyKey > toKey) return false;
+			return true;
 		}
 		default:
 			return true;
@@ -271,4 +284,6 @@ export interface RadiologyPatientSearchModalProps {
 	readonly matchedCount?: number | undefined;
 	readonly studies?: readonly ImagingStudy[] | undefined;
 	readonly onSelectStudy?: ((studyId: string) => void) | undefined;
+	readonly clinicTimezone?: string | null | undefined;
+	readonly referenceDate?: Date | undefined;
 }

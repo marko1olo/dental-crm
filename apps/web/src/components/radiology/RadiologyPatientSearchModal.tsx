@@ -4,6 +4,8 @@
  */
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { todayDateKeyInTimeZone } from "@dental/shared";
+import { useEffectiveClinicTimezone } from "../../lib/effectiveClinicTimezone";
 import { ResponsiveModalSurface } from "../ui";
 import {
 	buildVisiographyVisitsList,
@@ -30,7 +32,11 @@ export const RadiologyPatientSearchModal: React.FC<RadiologyPatientSearchModalPr
 	matchedCount,
 	studies,
 	onSelectStudy,
+	clinicTimezone,
+	referenceDate,
 }) => {
+	const effectiveClinicTimezone = useEffectiveClinicTimezone(clinicTimezone);
+	const todayDateKey = todayDateKeyInTimeZone(effectiveClinicTimezone, referenceDate);
 	const [mode, setMode] = useState<TactileModalityMode>(initialFilters?.mode || "all");
 	const [datePreset, setDatePreset] = useState<TactileDatePreset>(initialFilters?.datePreset || "today");
 	const [customDateFrom, setCustomDateFrom] = useState<string>(initialFilters?.customDateFrom || "");
@@ -68,10 +74,28 @@ export const RadiologyPatientSearchModal: React.FC<RadiologyPatientSearchModalPr
 		if (visit.teeth.length > 0 && !searchQuery.trim()) setSearchQuery(visit.teeth[0] ?? "");
 	}, [searchQuery]);
 
-	const visitsList = useMemo(() => buildVisiographyVisitsList(studies), [studies]);
+	const visitsList = useMemo(
+		() =>
+			buildVisiographyVisitsList(studies, {
+				clinicTimezone: effectiveClinicTimezone,
+				referenceDate,
+			}),
+		[studies, effectiveClinicTimezone, referenceDate],
+	);
 	const filteredVisits = useMemo(
-		() => filterVisiographyVisits(visitsList, searchQuery, datePreset, customDateFrom, customDateTo),
-		[visitsList, searchQuery, datePreset, customDateFrom, customDateTo],
+		() =>
+			filterVisiographyVisits(
+				visitsList,
+				searchQuery,
+				datePreset,
+				customDateFrom,
+				customDateTo,
+				{
+					clinicTimezone: effectiveClinicTimezone,
+					referenceDate,
+				},
+			),
+		[visitsList, searchQuery, datePreset, customDateFrom, customDateTo, effectiveClinicTimezone, referenceDate],
 	);
 
 	useEffect(() => {
@@ -119,6 +143,9 @@ export const RadiologyPatientSearchModal: React.FC<RadiologyPatientSearchModalPr
 				<RadiologyPatientResultsList
 					filteredVisits={filteredVisits}
 					onSelectVisit={handleSelectVisit}
+					clinicTimezone={effectiveClinicTimezone}
+					todayDateKey={todayDateKey}
+					referenceDate={referenceDate}
 					onShowAll={() => {
 						setDatePreset("all");
 						setSearchQuery("");

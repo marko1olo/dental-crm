@@ -132,10 +132,22 @@ export function filterVisiographyVisits(
 	datePreset: TactileDatePreset,
 	customDateFrom: string,
 	customDateTo: string,
+	options?: BuildVisiographyVisitsOptions | undefined,
 ): readonly ClinicalVisiographyVisit[] {
 	const q = searchQuery.toLowerCase().trim();
 	return visits.filter((v) => {
-		if (!matchesDatePreset(v.dateStr, datePreset, customDateFrom, customDateTo)) return false;
+		if (
+			!matchesDatePreset(
+				v.dateStr,
+				datePreset,
+				customDateFrom,
+				customDateTo,
+				options?.referenceDate,
+				options?.clinicTimezone,
+			)
+		) {
+			return false;
+		}
 		if (!q) return true;
 		return (
 			v.teeth.some((t) => t.toLowerCase().includes(q)) ||

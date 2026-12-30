@@ -29,6 +29,8 @@ import {
 	validateMedicalRecordCompleteness, formatPatientAge, calculateDmftIndex, calculateCpitnIndex, generateMedicalRecordPrintHtml,
 } from "./clinicalDiaryMath";
 import { generateUuidV7, isValidFdiToothNumber, sanitizePrintHtml, todayDateKeyInTimeZone } from "@dental/shared";
+import { formatInClinicTz, resolveClinicTimeZone } from "@dental/shared/time/clinicTime";
+import { useEffectiveClinicTimezone } from "../../lib/effectiveClinicTimezone";
 import { parseStrictFiniteNumber } from "../../utils/strictNumberParsing";
 import {
 	getSynchronousDraft,
@@ -79,11 +81,45 @@ function mergeRecordSections(base: MedicalRecordData, overlay?: ExtendedMedicalR
 	};
 }
 
+export function buildProtocolDiaryEntry(params: {
+	readonly patch: {
+		readonly complaint?: string | undefined;
+		readonly objectiveStatus?: string | undefined;
+		readonly diagnosis?: string | undefined;
+		readonly treatmentPlan?: string | undefined;
+		readonly recommendations?: string | undefined;
+	};
+	readonly clinicTimezone: string;
+	readonly doctorFullName: string;
+	readonly doctorSpecialty: string;
+	readonly toothNumber: number | null;
+	readonly now?: Date | undefined;
+}): ClinicalVisitDiaryEntry {
+	const now = params.now ?? new Date();
+	const resolvedTz = resolveClinicTimeZone(params.clinicTimezone);
+	const diagnosis = params.patch.diagnosis || "";
+	return {
+		id: generateUuidV7(),
+		entryDate: todayDateKeyInTimeZone(resolvedTz, now),
+		entryTime: formatInClinicTz(now, resolvedTz, "HH:mm"),
+		doctorFullName: params.doctorFullName.trim(),
+		doctorSpecialty: params.doctorSpecialty || "Стоматолог-терапевт",
+		toothNumber: params.toothNumber !== null ? String(params.toothNumber) : "",
+		subjectiveComplaints: params.patch.complaint || "",
+		objectiveStatusLocalis: params.patch.objectiveStatus || "",
+		assessmentDiagnosisText: diagnosis,
+		assessmentIcd10Code: diagnosis.trim().match(/^[A-Z]\d{2}(?:\.\d{1,2})?/i)?.[0]?.toUpperCase() ?? "",
+		procedureProtocol: params.patch.treatmentPlan || "",
+		homeCareRecommendations: params.patch.recommendations || "",
+	};
+}
+
 export const MedicalRecordStudioModal: React.FC<MedicalRecordStudioModalProps> = React.memo(
 	function MedicalRecordStudioModal({
 		isOpen, onClose, onBack, backLabel, initialData, onSave, onOpenProtocolGenerator, isLocked, isDraft, status, initialTab,
 		visitId, patientId, activeTooth,
 	}) {
+		const effectiveClinicTimezone = useEffectiveClinicTimezone();
 		const dashboard = useAppStore((s) => s.dashboard);
 		const storeSelectedPatientId = usePatientStore((s) => s.selectedPatientId);
 		const effectivePatientId = patientId || storeSelectedPatientId || undefined;
@@ -488,7 +524,7 @@ export const MedicalRecordStudioModal: React.FC<MedicalRecordStudioModalProps> =
 							{activeTab === "passport" && <RecordPassportTab formData={formData} ageText={ageText} onUpdatePassport={handleUpdatePassport} />}
 							{activeTab === "anamnesis" && <RecordAnamnesisTab formData={formData} onApplyNorm={handleApplyNorm} onUpdateAnamnesis={handleUpdateAnamnesis} />}
 							{activeTab === "odontogram" && <RecordOdontogramTab formData={formData} dmft={dmft} cpitn={cpitn} onApplyNorm={handleApplyNorm} />}
-							{activeTab === "diaries" && <RecordDiariesTab formData={formData} patientId={effectivePatientId} activeTooth={activeTooth} onOpenProtocolGenerator={onOpenProtocolGenerator} onOpenInternalProtocolGenerator={handleOpenProtocolGenerator} onAddDiary={handleAddDiary} onDeleteDiary={handleDeleteDiary} />}
+							{activeTab === "diaries" && <RecordDiariesTab formData={formData} patientId={effectivePatientId} activeTooth={activeTooth} clinicTimezone={effectiveClinicTimezone} onOpenProtocolGenerator={onOpenProtocolGenerator} onOpenInternalProtocolGenerator={handleOpenProtocolGenerator} onAddDiary={handleAddDiary} onDeleteDiary={handleDeleteDiary} />}
 							{activeTab === "epicrisis" && <RecordEpicrisisTab formData={formData} />}
 						</main>
 
@@ -496,14 +532,15 @@ export const MedicalRecordStudioModal: React.FC<MedicalRecordStudioModalProps> =
 							<ClinicalProtocolsCatalogModal
 								embedded={true} isOpen={true} onClose={() => setIsProtocolGeneratorOpen(false)} activeTooth={numTooth}
 								onApplyPatch={(patch) => {
-									handleAddDiary({
-										id: generateUuidV7(), entryDate: todayDateKeyInTimeZone(profile?.timezone), entryTime: new Date().toTimeString().slice(0, 5),
-										doctorFullName: formData.passport.attendingDoctorFullName.trim() || (useAppStore.getState().activeDoctorName ?? "").trim(), doctorSpecialty: formData.passport.attendingDoctorSpecialty || "Стоматолог-терапевт",
-										toothNumber: protocolGeneratorTooth !== null ? String(protocolGeneratorTooth) : "", subjectiveComplaints: patch.complaint || "", objectiveStatusLocalis: patch.objectiveStatus || "",
-										assessmentDiagnosisText: patch.diagnosis || "",
-										assessmentIcd10Code: (patch.diagnosis || "").trim().match(/^[A-Z]\d{2}(?:\.\d{1,2})?/i)?.[0]?.toUpperCase() ?? "",
-										procedureProtocol: patch.treatmentPlan || "", homeCareRecommendations: patch.recommendations || "",
-									});
+									handleAddDiary(
+										buildProtocolDiaryEntry({
+											patch,
+											clinicTimezone: effectiveClinicTimezone,
+											doctorFullName: formData.passport.attendingDoctorFullName.trim() || (useAppStore.getState().activeDoctorName ?? "").trim(),
+											doctorSpecialty: formData.passport.attendingDoctorSpecialty,
+											toothNumber: protocolGeneratorTooth,
+										}),
+									);
 									setIsProtocolGeneratorOpen(false);
 								}}
 							/>

@@ -28,6 +28,18 @@ export const CBCT_MIN_AREA_MM2 = 0.05;
 export const CBCT_MIN_ARROW_LENGTH_MM = 0.5;
 export const CBCT_MAX_ARROW_LABEL_LEN = 160;
 export const CBCT_AREA_CLOSE_RADIUS_PX = 12;
+export const CBCT_ARROW_MAX_LINE_WIDTH_PX = 236;
+export const CBCT_ARROW_FALLBACK_MAX_LINE_CHARS = 32;
+export const CBCT_ARROW_LINE_HEIGHT_PX = 14;
+export const CBCT_ARROW_BADGE_PAD_X = 7;
+export const CBCT_ARROW_BADGE_PAD_Y = 4;
+export const CBCT_ARROW_DELETE_RESERVE_PX = 24;
+export const CBCT_ARROW_CANVAS_MARGIN_PX = 4;
+
+export interface CbctCanvasBounds {
+	readonly width: number;
+	readonly height: number;
+}
 
 export interface CbctAreaMeasurement {
 	readonly id: string;
@@ -216,20 +228,175 @@ export function computeAreaBadgeLayout(
 	return { cx, cy, label, badgeW, badgeH, delBtnX };
 }
 
+/** Wraps sanitized canvas label text by word (and splits oversized words) without ellipsis truncation. */
+export function wrapCanvasLabelLines(
+	text: string,
+	maxLineChars = CBCT_ARROW_FALLBACK_MAX_LINE_CHARS,
+	maxWidthPx?: number | undefined,
+	measureTextWidth?: ((line: string) => number) | undefined,
+): readonly string[] {
+	const safe = sanitizeArrowLabelText(text);
+	if (safe.length === 0) return [];
+	const safeMaxChars = Math.max(1, Math.floor(maxLineChars));
+	const useMetric =
+		typeof measureTextWidth === "function" &&
+		typeof maxWidthPx === "number" &&
+		Number.isFinite(maxWidthPx) &&
+		maxWidthPx > 0;
+	const fitsLine = (candidate: string): boolean =>
+		useMetric ? measureTextWidth(candidate) <= maxWidthPx : Array.from(candidate).length <= safeMaxChars;
+
+	const splitOversizedWord = (word: string): string[] => {
+		const chars = Array.from(word);
+		const chunks: string[] = [];
+		let chunk = "";
+		for (const ch of chars) {
+			const next = chunk + ch;
+			if (chunk.length > 0 && !fitsLine(next)) {
+				chunks.push(chunk);
+				chunk = ch;
+			} else {
+				chunk = next;
+			}
+		}
+		if (chunk.length > 0) chunks.push(chunk);
+		return chunks;
+	};
+
+	const lines: string[] = [];
+	let current = "";
+	for (const word of safe.split(" ")) {
+		if (!word) continue;
+		if (current.length === 0) {
+			if (fitsLine(word)) {
+				current = word;
+			} else {
+				const parts = splitOversizedWord(word);
+				for (let i = 0; i < parts.length - 1; i++) {
+					const part = parts[i];
+					if (part) lines.push(part);
+				}
+				current = parts[parts.length - 1] ?? "";
+			}
+		} else {
+			const candidate = `${current} ${word}`;
+			if (fitsLine(candidate)) {
+				current = candidate;
+			} else {
+				lines.push(current);
+				if (fitsLine(word)) {
+					current = word;
+				} else {
+					const parts = splitOversizedWord(word);
+					for (let i = 0; i < parts.length - 1; i++) {
+						const part = parts[i];
+						if (part) lines.push(part);
+					}
+					current = parts[parts.length - 1] ?? "";
+				}
+			}
+		}
+	}
+	if (current.length > 0) lines.push(current);
+	return lines;
+}
+
+function readCanvasBounds(ctx: CanvasRenderingContext2D): CbctCanvasBounds | undefined {
+	const rawCanvas: unknown = ctx.canvas;
+	if (typeof rawCanvas !== "object" || rawCanvas === null) return undefined;
+	if (!("width" in rawCanvas) || !("height" in rawCanvas)) return undefined;
+	const width: unknown = rawCanvas.width;
+	const height: unknown = rawCanvas.height;
+	if (
+		typeof width === "number" &&
+		Number.isFinite(width) &&
+		width > 0 &&
+		typeof height === "number" &&
+		Number.isFinite(height) &&
+		height > 0
+	) {
+		return { width, height };
+	}
+	return undefined;
+}
+
 export function computeArrowBadgeLayout(
 	tailPx: Point2D,
 	text: string,
 	isActive: boolean,
-): { readonly badgeX: number; readonly badgeY: number; readonly badgeW: number; readonly badgeH: number; readonly displayText: string; readonly delBtnX: number } {
+	canvasBounds?: CbctCanvasBounds | undefined,
+	measureTextWidth?: ((line: string) => number) | undefined,
+): {
+	readonly badgeX: number;
+	readonly badgeY: number;
+	readonly badgeW: number;
+	readonly badgeH: number;
+	readonly displayText: string;
+	readonly lines: readonly string[];
+	readonly lineHeight: number;
+	readonly padY: number;
+	readonly delBtnX: number;
+	readonly delBtnY: number;
+} {
 	const safe = sanitizeArrowLabelText(text);
-	const displayText = safe.length > 34 ? `${safe.slice(0, 31).trimEnd()}...` : safe;
-	const estTextW = Math.max(36, Math.min(220, displayText.length * 6.8));
-	const badgeW = isActive ? estTextW + 38 : estTextW + 14;
-	const badgeH = 22;
-	const badgeX = tailPx.x - badgeW * 0.5;
-	const badgeY = tailPx.y - badgeH * 0.5;
+	const hasValidBounds = Boolean(
+		canvasBounds &&
+			Number.isFinite(canvasBounds.width) &&
+			canvasBounds.width > 0 &&
+			Number.isFinite(canvasBounds.height) &&
+			canvasBounds.height > 0,
+	);
+	const extraW = isActive
+		? CBCT_ARROW_BADGE_PAD_X * 2 + CBCT_ARROW_DELETE_RESERVE_PX
+		: CBCT_ARROW_BADGE_PAD_X * 2;
+	const maxLineWidthPx =
+		hasValidBounds && canvasBounds
+			? Math.max(
+					16,
+					Math.min(
+						CBCT_ARROW_MAX_LINE_WIDTH_PX,
+						canvasBounds.width - CBCT_ARROW_CANVAS_MARGIN_PX * 2 - extraW,
+					),
+				)
+			: CBCT_ARROW_MAX_LINE_WIDTH_PX;
+	const maxLineChars =
+		hasValidBounds && canvasBounds
+			? Math.max(4, Math.floor(maxLineWidthPx / 7))
+			: CBCT_ARROW_FALLBACK_MAX_LINE_CHARS;
+	const lines = wrapCanvasLabelLines(safe, maxLineChars, maxLineWidthPx, measureTextWidth);
+	const widthFn = measureTextWidth ?? ((line: string) => Array.from(line).length * 6.8);
+	const measuredMaxW = lines.reduce((acc, line) => Math.max(acc, widthFn(line)), 0);
+	const minTextW = hasValidBounds ? Math.min(36, maxLineWidthPx) : 36;
+	const estTextW = Math.max(minTextW, measuredMaxW);
+	const badgeW = estTextW + extraW;
+	const badgeH = Math.max(
+		22,
+		Math.max(1, lines.length) * CBCT_ARROW_LINE_HEIGHT_PX + CBCT_ARROW_BADGE_PAD_Y * 2,
+	);
+	let badgeX = tailPx.x - badgeW * 0.5;
+	let badgeY = tailPx.y - badgeH * 0.5;
+	if (hasValidBounds && canvasBounds) {
+		const minX = CBCT_ARROW_CANVAS_MARGIN_PX;
+		const maxX = Math.max(minX, canvasBounds.width - badgeW - CBCT_ARROW_CANVAS_MARGIN_PX);
+		badgeX = Math.max(minX, Math.min(maxX, badgeX));
+		const minY = CBCT_ARROW_CANVAS_MARGIN_PX;
+		const maxY = Math.max(minY, canvasBounds.height - badgeH - CBCT_ARROW_CANVAS_MARGIN_PX);
+		badgeY = Math.max(minY, Math.min(maxY, badgeY));
+	}
 	const delBtnX = badgeX + badgeW - 14;
-	return { badgeX, badgeY, badgeW, badgeH, displayText, delBtnX };
+	const delBtnY = badgeY + badgeH * 0.5;
+	return {
+		badgeX,
+		badgeY,
+		badgeW,
+		badgeH,
+		displayText: lines.join("\n"),
+		lines,
+		lineHeight: CBCT_ARROW_LINE_HEIGHT_PX,
+		padY: CBCT_ARROW_BADGE_PAD_Y,
+		delBtnX,
+		delBtnY,
+	};
 }
 
 function isPointInPolygon2D(pt: Point2D, polygon: readonly Point2D[]): boolean {
@@ -264,6 +431,7 @@ export function hitTestAreaOrArrow(
 	areas: readonly CbctAreaMeasurement[],
 	arrows: readonly CbctArrowAnnotation[],
 	selectedId: string | null | undefined,
+	canvasBounds?: CbctCanvasBounds | undefined,
 ): AreaOrArrowHit | null {
 	for (let i = arrows.length - 1; i >= 0; i--) {
 		const arrow = arrows[i];
@@ -271,10 +439,10 @@ export function hitTestAreaOrArrow(
 		const tipPx = slicePxToScreenPx(worldMmToSlicePx(arrow.tipMm, plane, volume), transform);
 		const tailPx = slicePxToScreenPx(worldMmToSlicePx(arrow.tailMm, plane, volume), transform);
 		const isSelected = selectedId === arrow.id;
-		const layout = computeArrowBadgeLayout(tailPx, arrow.text, isSelected);
+		const layout = computeArrowBadgeLayout(tailPx, arrow.text, isSelected, canvasBounds);
 		if (
 			isSelected &&
-			Math.hypot(pointerPx.x - layout.delBtnX, pointerPx.y - (layout.badgeY + layout.badgeH * 0.5)) <= 12
+			Math.hypot(pointerPx.x - layout.delBtnX, pointerPx.y - layout.delBtnY) <= 12
 		) {
 			return { type: "arrow_note", id: arrow.id, plane, isDeleteButtonHit: true };
 		}
@@ -409,6 +577,7 @@ export function drawCbctArrowAnnotation(
 	isActive = false,
 	invertColors = false,
 	isVisible = true,
+	canvasBounds?: CbctCanvasBounds | undefined,
 ): void {
 	if (!isVisible) return;
 	const dx = tipPx.x - tailPx.x;
@@ -443,12 +612,15 @@ export function drawCbctArrowAnnotation(
 
 	const safeText = sanitizeArrowLabelText(text);
 	if (safeText.length > 0) {
-		const layout = computeArrowBadgeLayout(tailPx, safeText, isActive);
 		ctx.font = "600 11px sans-serif";
-		const measuredW = Math.min(220, ctx.measureText(layout.displayText).width);
-		const badgeW = isActive ? measuredW + 38 : measuredW + 14;
-		const badgeX = tailPx.x - badgeW * 0.5;
-		const badgeY = tailPx.y - layout.badgeH * 0.5;
+		const resolvedBounds = canvasBounds ?? readCanvasBounds(ctx);
+		const layout = computeArrowBadgeLayout(
+			tailPx,
+			safeText,
+			isActive,
+			resolvedBounds,
+			(line) => ctx.measureText(line).width,
+		);
 		ctx.fillStyle = CRISP_OVERLAY_PAD_BG;
 		ctx.strokeStyle = isActive
 			? (invertColors ? "#c2410c" : CRISP_OVERLAY_BORDER_GOLD)
@@ -456,9 +628,9 @@ export function drawCbctArrowAnnotation(
 		ctx.lineWidth = 1.0;
 		ctx.beginPath();
 		if (typeof ctx.roundRect === "function") {
-			ctx.roundRect(badgeX, badgeY, badgeW, layout.badgeH, 4);
+			ctx.roundRect(layout.badgeX, layout.badgeY, layout.badgeW, layout.badgeH, 4);
 		} else {
-			ctx.rect(badgeX, badgeY, badgeW, layout.badgeH);
+			ctx.rect(layout.badgeX, layout.badgeY, layout.badgeW, layout.badgeH);
 		}
 		ctx.fill();
 		ctx.stroke();
@@ -466,9 +638,14 @@ export function drawCbctArrowAnnotation(
 		ctx.fillStyle = "#f8fafc";
 		ctx.textAlign = "left";
 		ctx.textBaseline = "middle";
-		ctx.fillText(layout.displayText, badgeX + 7, tailPx.y, 220);
+		for (let i = 0; i < layout.lines.length; i++) {
+			const line = layout.lines[i];
+			if (!line) continue;
+			const lineCenterY = layout.badgeY + layout.padY + layout.lineHeight * (i + 0.5);
+			ctx.fillText(line, layout.badgeX + CBCT_ARROW_BADGE_PAD_X, lineCenterY);
+		}
 		if (isActive) {
-			drawMeasurementDeleteButton(ctx, badgeX + badgeW - 14, tailPx.y, 11);
+			drawMeasurementDeleteButton(ctx, layout.delBtnX, layout.delBtnY, 11);
 		}
 	}
 	ctx.restore();

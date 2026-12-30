@@ -182,6 +182,9 @@ export function handleMeasurementMouseDownHits(
 		ctx.areaMeasurements ?? [],
 		ctx.arrowAnnotations ?? [],
 		ctx.selectedMeasurementId ?? null,
+		ctx.canvas.width > 0 && ctx.canvas.height > 0
+			? { width: ctx.canvas.width, height: ctx.canvas.height }
+			: undefined,
 	);
 	if (areaArrowHit) {
 		if (areaArrowHit.isDeleteButtonHit) {
