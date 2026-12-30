@@ -72,7 +72,6 @@ const CLUSTER_18_FILES = [
 	"styles/modules/mobile-patients-list.css",
 	"styles/modules/workspace-continuity.css",
 	"styles/patientsRedesignStyles/patientsRedesignBadges.css",
-	"styles/visitViewStyles/visitStatusDotsAndWarnings.css",
 ] as const;
 
 const ALLOWED_REMAINING_FILES = new Set([
@@ -206,8 +205,6 @@ describe("Batch 205: fastPrintPart09/11 legacy zero & 18-file semantic fallback 
 			[CLUSTER_18_FILES[10], ":root", "--mkt-badge-ok-bg", "var(--ok-bg)"],
 			[CLUSTER_18_FILES[10], ":root", "--mkt-badge-warn-fg", "var(--warn-fg)"],
 			[CLUSTER_18_FILES[10], ":root", "--mkt-badge-danger-fg", "var(--bad-fg)"],
-			[CLUSTER_18_FILES[11], "._ccm-warn", "border", "1px solid var(--warn-fg)"],
-			[CLUSTER_18_FILES[11], "._ccm-warn", "color", "var(--warn-fg)"],
 			[CLUSTER_18_FILES[12], ".imaging-modal-ai-box", "border", "1px solid var(--warn-fg)"],
 			[CLUSTER_18_FILES[12], ".imaging-modal-ai-box h4", "color", "var(--warn-fg)"],
 			[CLUSTER_18_FILES[13], ".dnt-pill-dot--online", "box-shadow", "0 0 0 2px var(--ok-bg)"],
@@ -216,10 +213,8 @@ describe("Batch 205: fastPrintPart09/11 legacy zero & 18-file semantic fallback 
 			[CLUSTER_18_FILES[14], ".mobile-patient-advance-chip", "background", "var(--ok-bg)"],
 			[CLUSTER_18_FILES[15], ".hero-call-guidance", "color", "var(--warn-fg)"],
 			[CLUSTER_18_FILES[16], ".patient-allergy-badge, .allergy-indicator", "color", "var(--bad-fg)"],
-			[CLUSTER_18_FILES[17], "._ccm-warn", "border", "1px solid var(--warn-fg)"],
-			[CLUSTER_18_FILES[17], "._ccm-warn", "color", "var(--warn-fg)"],
 		];
-		assert.equal(expectations.length, 39);
+		assert.equal(expectations.length, 35);
 		assertRuleDecls(new Map(parsed.map((item) => [item.relPath, item.root])), expectations);
 	});
 

@@ -14,14 +14,20 @@ import { describeImagingIoErrorRu } from "./cbctHumanErrorMessages";
 const NOOP_FILES_HANDLER = (_files: FileList | File[]): void => {};
 
 const RAW_TECHNICAL_ERROR_RE =
-	/\bHTTP\s+\d{3}\b|Internal Server Error|Failed to fetch|NetworkError|\bstack\b|\berrno\b|\bE[A-Z]{4,}\b|TypeError|DOMException|AbortError/i;
+	/\bHTTP\s+\d{3}\b|Internal Server Error|Failed to fetch|NetworkError|\bstack\b|\berrno\b|\bE[A-Z]{4,}\b|TypeError|DOMException|AbortError|[\r\n]\s*at\s+\S+/i;
 
-/** Ensures raw technical errors (e.g. HTTP 500, stack traces) never leak into the Darkroom error card. */
+const SIZE_LIMIT_DISPLAY_RE =
+	/^(?:Превышен\s+допустимый\s+размер|Файл\s+исследования\s+превышает\s+допустимый\s+размер|(?:Файл|Снимок|Срез|Объём|Архив|Распакованный(?:\s+размер)?\s+(?:архива|архив|объём)|Размер\s+(?:среза|16-битного\s+снимка))(?![\p{L}\p{N}_])[^\r\n]*превышает\s+(?:лимит|допустимый(?:\s+(?:размер|лимит|предел))?))[^\r\n]*$/iu;
+
+/** Ensures raw technical errors (e.g. HTTP 500, stack traces) never leak into the Darkroom error card, while preserving Russian size-limit messages even if filenames contain technical words. */
 export function sanitizeCbctLoadErrorDisplayRu(rawError: string): string {
 	const trimmed = rawError.trim();
 	if (!trimmed) {
 		const fallback = describeImagingIoErrorRu(new Error("unknown"));
 		return `${fallback.titleRu} ${fallback.hintRu}`.trim();
+	}
+	if (SIZE_LIMIT_DISPLAY_RE.test(trimmed)) {
+		return trimmed;
 	}
 	if (RAW_TECHNICAL_ERROR_RE.test(trimmed)) {
 		const desc = describeImagingIoErrorRu(new Error(trimmed));

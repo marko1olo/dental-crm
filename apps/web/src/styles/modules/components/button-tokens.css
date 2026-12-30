@@ -12,11 +12,6 @@
    5. Dark Mode Hygiene: Zero blinding spots in dark/night/oled/cyber themes.
    ========================================================================== */
 
-:root {
-	/* Semantic component tokens */
-	--rose-soft: var(--rust-soft);
-}
-
 /* ==========================================================================
    UNIFIED BUTTON MATRIX
    1. Primary CTA:      h-9 px-4 rounded-xl bg-[var(--teal)] text-white hover:bg-[var(--teal-dark)]
@@ -173,9 +168,9 @@ button.btn-subtle {
 [data-theme="oled"] .btn-ghost,
 [data-theme="oled"] .btn-ghost-action,
 [data-theme="oled"] .btn-subtle {
-	background: rgba(30, 41, 59, 0.5);
+	background: var(--paper-soft);
 	border-color: var(--line);
-	color: var(--ink, #cbd5e1);
+	color: var(--ink);
 	box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
 }
 
@@ -237,8 +232,8 @@ button.pill-preset-btn {
 [data-theme="oled"] .btn-pill,
 [data-theme="oled"] .pill-preset-btn {
 	border-color: var(--line);
-	background: rgba(30, 41, 59, 0.6);
-	color: #cbd5e1;
+	background: var(--paper-soft);
+	color: var(--ink-2);
 }
 
 .btn-pill:hover:not(:disabled),
@@ -259,7 +254,7 @@ button.pill-preset-btn {
 .dark .pill-preset-btn:hover:not(:disabled) {
 	background: var(--paper-strong);
 	border-color: var(--line-strong, var(--line));
-	color: #ffffff;
+	color: var(--ink);
 }
 
 .btn-pill.active,

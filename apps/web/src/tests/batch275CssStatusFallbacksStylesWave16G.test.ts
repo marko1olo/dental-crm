@@ -218,13 +218,12 @@ describe("Batch 275: styles/ status token fallbacks wave 1 & 11-theme invariant 
 				"background",
 				"var(--rust-soft)",
 			],
-			[TARGET_9_CSS_FILES[4], ":root", "--rose-soft", "var(--rust-soft)"],
 			[TARGET_9_CSS_FILES[5], ".priority-urgent", "background", "var(--danger-soft)"],
 			[TARGET_9_CSS_FILES[6], ".hero-call-guidance", "border", "1px solid var(--warn-border)"],
 			[TARGET_9_CSS_FILES[7], ".chair-delete-btn:hover:not(:disabled)", "background", "var(--danger-soft)"],
 			[TARGET_9_CSS_FILES[8], ".patient-allergy-badge, .allergy-indicator", "border", "1px solid var(--bad-line)"],
 		];
-		assert.equal(expectations.length, 14);
+		assert.equal(expectations.length, 13);
 		assertRuleDecls(new Map(parsed.map((item) => [item.relPath, item.root])), expectations);
 	});
 

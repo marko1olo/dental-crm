@@ -9,6 +9,7 @@ import type { CbctVoxelVolume } from "../cbctMprMath";
 import type { CbctWorkerBridge } from "../mpr/cbctWorkerBridge";
 import type { DicomStreamingUploadTarget, DicomVolumeIngestionOptions } from "./realDicomTypes";
 import {
+	ResponseSizeLimitError,
 	cancelResponseBodyQuietly,
 	createDicomAbortError,
 	formatLoadedMegabytesRu,
@@ -113,6 +114,9 @@ export async function buildVolumeFromDicomweb(
 	let completedCount = 0;
 	let loadedSuccessCount = 0;
 	let failedCount = 0;
+	let sizeLimitFailedCount = 0;
+	let firstSizeLimitIndex = Number.POSITIVE_INFINITY;
+	let firstSizeLimitError: Error | null = null;
 	let currentIndex = 0;
 	let lastProgressUiMs = 0;
 
@@ -181,6 +185,16 @@ export async function buildVolumeFromDicomweb(
 				}
 				if (options?.skipCorruptSlices) {
 					failedCount++;
+					if (
+						sliceErr instanceof ResponseSizeLimitError ||
+						(sliceErr instanceof Error && sliceErr.name === "ResponseSizeLimitError")
+					) {
+						sizeLimitFailedCount++;
+						if (taskIndex < firstSizeLimitIndex) {
+							firstSizeLimitIndex = taskIndex;
+							firstSizeLimitError = sliceErr;
+						}
+					}
 					clientLogger.warn("[realDicomWebClient] Slice download failed and skipped", sliceErr, {
 						sopUid: entry.sopUid,
 					});
@@ -216,6 +230,16 @@ export async function buildVolumeFromDicomweb(
 		items[i] = undefined;
 	}
 	if (readyItems.length === 0) {
+		if (firstSizeLimitError) {
+			const otherFailedCount = failedCount - sizeLimitFailedCount;
+			if (otherFailedCount <= 0) {
+				throw firstSizeLimitError;
+			}
+			const baseMsg = firstSizeLimitError.message.trim() || "Файл исследования превышает допустимый размер.";
+			throw new ResponseSizeLimitError(
+				`${baseMsg} Остальные срезы не загрузились (${otherFailedCount}).`,
+			);
+		}
 		throw new Error(
 			failedCount > 0
 				? "Не удалось загрузить ни одного среза КЛКТ — проверьте соединение с сервером."

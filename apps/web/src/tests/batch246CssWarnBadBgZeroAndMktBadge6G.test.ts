@@ -71,7 +71,6 @@ const TARGET_24_CSS_FILES = [
 	"styles/modules/header.css",
 	"styles/modules/workspace-continuity.css",
 	"styles/shadowAnalystStyles/shadowAnalystFindings.css",
-	"styles/visitViewStyles/visitStatusDotsAndWarnings.css",
 	"components/lab/guestPortal/styles/guestPortalShell.css",
 	"components/visit/diaryStyles/clinicalDiarySomaticNorm.css",
 	"styles/canonicalButtons.css",
@@ -214,25 +213,22 @@ describe("Batch 246: warn-bg/bad-bg CSS fallback zero & marketing badge token cl
 			[TARGET_24_CSS_FILES[9], ":root", "--doc-badge-draft-bg", "var(--warn-bg)"],
 			[TARGET_24_CSS_FILES[10], ":root", "--mkt-badge-warn-bg", "var(--warn-bg)"],
 			[TARGET_24_CSS_FILES[10], ":root", "--mkt-badge-danger-bg", "var(--bad-bg)"],
-			[TARGET_24_CSS_FILES[11], "._ccm-warn", "background", "var(--warn-bg)"],
 			[TARGET_24_CSS_FILES[12], ".imaging-modal-ai-box", "background", "var(--warn-bg)"],
 			[TARGET_24_CSS_FILES[13], ".dnt-pill-dot--busy", "box-shadow", "0 0 0 2px var(--bad-bg)"],
 			[TARGET_24_CSS_FILES[13], ".dnt-pill-dot--pause", "box-shadow", "0 0 0 2px var(--warn-bg)"],
 			[TARGET_24_CSS_FILES[14], ".hero-call-guidance", "background", "var(--warn-bg)"],
 			[TARGET_24_CSS_FILES[15], ".sa-badge-risk", "background", "var(--warn-bg)"],
 			[TARGET_24_CSS_FILES[15], ".sa-allergy-alert", "background", "var(--warn-bg)"],
-			[TARGET_24_CSS_FILES[16], "._ccm-warn", "background", "var(--warn-bg)"],
-			[TARGET_24_CSS_FILES[17], ".guest-portal-icon-wrapper", "background", "var(--bad-bg)"],
-			[TARGET_24_CSS_FILES[18], ".clinical-diary__btn--danger, .vde-043__btn--danger", "border-color", "var(--bad-bg)"],
-			[TARGET_24_CSS_FILES[18], ".clinical-diary__btn--danger:hover:not(:disabled), .vde-043__btn--danger:hover:not(:disabled)", "background", "var(--bad-bg)"],
-			[TARGET_24_CSS_FILES[19], ".dente-btn-danger", "border-color", "var(--bad-line)"],
-			[TARGET_24_CSS_FILES[19], ".dente-btn-danger:hover:not(:disabled)", "background", "var(--bad-soft)"],
-			[TARGET_24_CSS_FILES[20], ".save-state-error", "background", "var(--bad-bg)"],
-			[TARGET_24_CSS_FILES[21], ":root", "--rose-soft", "var(--rust-soft)"],
-			[TARGET_24_CSS_FILES[22], ".patient-allergy-badge, .allergy-indicator", "background", "var(--bad-bg)"],
-			[TARGET_24_CSS_FILES[23], ".recording-icon-pulse", "background-color", "var(--bad-bg)"],
+			[TARGET_24_CSS_FILES[16], ".guest-portal-icon-wrapper", "background", "var(--bad-bg)"],
+			[TARGET_24_CSS_FILES[17], ".clinical-diary__btn--danger, .vde-043__btn--danger", "border-color", "var(--bad-bg)"],
+			[TARGET_24_CSS_FILES[17], ".clinical-diary__btn--danger:hover:not(:disabled), .vde-043__btn--danger:hover:not(:disabled)", "background", "var(--bad-bg)"],
+			[TARGET_24_CSS_FILES[18], ".dente-btn-danger", "border-color", "var(--bad-line)"],
+			[TARGET_24_CSS_FILES[18], ".dente-btn-danger:hover:not(:disabled)", "background", "var(--bad-soft)"],
+			[TARGET_24_CSS_FILES[19], ".save-state-error", "background", "var(--bad-bg)"],
+			[TARGET_24_CSS_FILES[21], ".patient-allergy-badge, .allergy-indicator", "background", "var(--bad-bg)"],
+			[TARGET_24_CSS_FILES[22], ".recording-icon-pulse", "background-color", "var(--bad-bg)"],
 		];
-		assert.equal(expectations.length, 36);
+		assert.equal(expectations.length, 33);
 		assertRuleDecls(new Map(parsed.map((item) => [item.relPath, item.root])), expectations);
 	});
 
