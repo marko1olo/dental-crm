@@ -29,7 +29,7 @@ export const PediatricTeethHeader: React.FC<PediatricTeethHeaderProps> = ({
 					<span className="text-xs font-semibold text-[var(--ink-muted)]">
 						Зубная формула:
 					</span>
-					<span className="rounded-md bg-[var(--primary)]/10 border border-[var(--primary)]/20 px-2 py-0.5 text-xs font-semibold font-mono text-[var(--primary)]">
+					<span className="rounded-md bg-[var(--teal-surface)] border border-[var(--teal-border)] px-2 py-0.5 text-xs font-semibold font-mono text-[var(--primary-text)]">
 						{isPermanent ? "Подростки (32)" : isMixed ? "Сменный (24)" : "Молочный (20)"}
 					</span>
 				</div>
@@ -53,7 +53,7 @@ export const PediatricTeethHeader: React.FC<PediatricTeethHeaderProps> = ({
 							variant="secondary"
 							size="sm"
 							onClick={onApplyPhysiologicalResorption}
-							leftIcon={<ShieldCheck className="h-3.5 w-3.5 text-[var(--primary)] shrink-0" />}
+							leftIcon={<ShieldCheck className="h-3.5 w-3.5 text-[var(--primary-text)] shrink-0" />}
 							className="bg-[var(--paper-soft)] hover:bg-[var(--paper)] select-none"
 							title="Физиологическая смена зубов по возрасту и резорбция корней (K08.8)"
 							aria-label="Смена корней (K08.8)"
@@ -68,7 +68,7 @@ export const PediatricTeethHeader: React.FC<PediatricTeethHeaderProps> = ({
 							variant="secondary"
 							size="sm"
 							onClick={onApplyMixedDentitionPreset}
-							leftIcon={<ToothDeciduous className="h-3.5 w-3.5 text-[var(--primary)] shrink-0" />}
+							leftIcon={<ToothDeciduous className="h-3.5 w-3.5 text-[var(--primary-text)] shrink-0" />}
 							className="bg-[var(--paper-soft)] hover:bg-[var(--paper)]"
 							data-testid="pediatric-mixed-preset-btn"
 						>

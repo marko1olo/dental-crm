@@ -30,7 +30,7 @@ export function OrthopedicsChairsideFooterBar({
 					onClick={onToggleOverride}
 					leftIcon={<ShieldCheck size={15} />}
 					className={`max-w-full min-h-[44px] sm:h-9 px-3.5 rounded-lg text-xs font-bold text-left ${
-						overrideActive ? "text-[var(--primary)] border-[var(--primary)]/50 bg-[var(--primary)]/10 shadow-xs" : ""
+						overrideActive ? "text-[var(--primary-text)] border-[var(--teal-border)] bg-[var(--teal-surface)] shadow-xs" : ""
 					}`}
 					data-testid="doctor-clinical-override-toggle"
 					title="Клинический оверрайд врача при авансе < 50% без задержек и согласований"
@@ -45,7 +45,7 @@ export function OrthopedicsChairsideFooterBar({
 						onChange={(e) => onChangeOverrideReason(e.target.value)}
 						placeholder="Причина оверрайда"
 						aria-label="Причина клинического оверрайда"
-						className="min-h-[44px] sm:h-9 flex-1 px-2.5 text-xs rounded-lg border border-[var(--primary)]/40 bg-[var(--paper-subtle)] text-[var(--ink)] focus:outline-none"
+						className="min-h-[44px] sm:h-9 flex-1 px-2.5 text-xs rounded-lg border border-[var(--teal-border)] bg-[var(--paper-subtle)] text-[var(--ink)] focus:outline-none"
 					/>
 				)}
 			</div>
@@ -79,7 +79,7 @@ export function OrthopedicsChairsideFooterBar({
 
 			<div className="flex items-center gap-1.5 flex-wrap">
 				{labOrderSentNumber && (
-					<span className="text-[11px] font-mono text-[var(--primary)] font-bold px-2 py-0.5 rounded bg-[var(--primary)]/10 border border-[var(--primary)]/30 inline-flex items-center gap-1">
+					<span className="text-[11px] font-mono text-[var(--primary-text)] font-bold px-2 py-0.5 rounded bg-[var(--teal-surface)] border border-[var(--teal-border)] inline-flex items-center gap-1">
 						<CheckCircle2 size={12} className="shrink-0" />
 						<span>Отправлен {labOrderSentNumber}</span>
 					</span>
@@ -90,7 +90,7 @@ export function OrthopedicsChairsideFooterBar({
 						variant="secondary"
 						size="md"
 						onClick={onOpenPassportA4}
-						leftIcon={<FileText size={14} className="text-[var(--primary)] shrink-0" />}
+						leftIcon={<FileText size={14} className="text-[var(--primary-text)] shrink-0" />}
 						className="secondary-button min-h-[44px] sm:h-9 px-3 text-xs font-bold"
 						data-testid="open-orthopedic-passport-btn"
 						title="Сформировать Паспорт ортопедической конструкции и Гарантийный талон (А4)"
@@ -108,7 +108,7 @@ export function OrthopedicsChairsideFooterBar({
 					data-testid="direct-send-lab-order-btn"
 					title="Отправить заказ-наряд в зуботехническую лабораторию"
 				>
-					{isLabOrderSending ? "Отправка в ЗТЛ..." : "Отправить в лабораторию"}
+					{isLabOrderSending ? "Отправка в ЗТЛ" : "Отправить в лабораторию"}
 				</DenteButton>
 				{onOpenLabOrder && (
 					<DenteButton
@@ -116,7 +116,7 @@ export function OrthopedicsChairsideFooterBar({
 						size="md"
 						onClick={onOpenLabOrder}
 						rightIcon={<ExternalLink size={14} />}
-						className="secondary-button px-3 text-xs font-bold text-[var(--primary)]"
+						className="secondary-button px-3 text-xs font-bold text-[var(--primary-text)]"
 						data-testid="open-lab-order-constructor-btn"
 						title="Открыть конструктор заказ-нарядов"
 					>

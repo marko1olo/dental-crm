@@ -19,14 +19,15 @@
 	position: relative;
 	width: 100%;
 	max-width: 46rem;
-	background-color: var(--paper-strong, var(--paper, #ffffff));
-	border: 1px solid var(--border, #cbd5e1);
+	background-color: var(--paper-strong);
+	border: 1px solid var(--line);
 	border-radius: 1.5rem;
 	box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
 	overflow: hidden;
 	display: flex;
-	flex-col: column;
-	color: var(--ink, #0f172a);
+	flex-direction: column;
+	max-height: 88dvh;
+	color: var(--ink);
 }
 
 .bank-installment-header {
@@ -34,8 +35,8 @@
 	align-items: center;
 	justify-content: space-between;
 	padding: 1.25rem 1.5rem;
-	border-bottom: 1px solid var(--border, #cbd5e1);
-	background-color: var(--paper-soft, #f8fafc);
+	border-bottom: 1px solid var(--line);
+	background-color: var(--paper-soft);
 }
 
 .bank-provider-tab {
@@ -46,23 +47,23 @@
 	border-radius: 0.75rem;
 	font-size: 0.8125rem;
 	font-weight: 700;
-	border: 1px solid var(--border, #cbd5e1);
-	background-color: var(--paper-strong, #ffffff);
-	color: var(--muted, #64748b);
+	border: 1px solid var(--line);
+	background-color: var(--paper-strong);
+	color: var(--muted);
 	cursor: pointer;
 	transition: all 0.15s ease-in-out;
 	min-height: 44px;
 }
 
 .bank-provider-tab:hover {
-	color: var(--ink, #0f172a);
-	background-color: var(--paper-soft, #f8fafc);
+	color: var(--ink);
+	background-color: var(--paper-soft);
 }
 
 .bank-provider-tab.active {
-	background-color: var(--teal-soft, var(--paper-soft));
-	color: var(--primary-text, var(--teal));
-	border-color: var(--teal, var(--brand-primary));
+	background-color: var(--teal-soft);
+	color: var(--primary-text);
+	border-color: var(--teal-border);
 	box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
 }
 
@@ -74,9 +75,9 @@
 	border-radius: 0.75rem;
 	font-size: 0.8125rem;
 	font-weight: 700;
-	border: 1px solid var(--border, #cbd5e1);
-	background-color: var(--paper-strong, #ffffff);
-	color: var(--muted, #64748b);
+	border: 1px solid var(--line);
+	background-color: var(--paper-strong);
+	color: var(--muted);
 	cursor: pointer;
 	transition: all 0.15s ease-in-out;
 	min-height: 44px;
@@ -84,19 +85,20 @@
 }
 
 .bank-term-chip:hover {
-	color: var(--ink, #0f172a);
-	border-color: var(--teal, var(--brand-primary));
+	color: var(--ink);
+	border-color: var(--teal-border);
 }
 
 .bank-term-chip.active {
-	background-color: var(--teal, var(--brand-primary));
-	color: #ffffff;
-	border-color: var(--teal, var(--brand-primary));
+	background-color: var(--teal-soft);
+	color: var(--primary-text);
+	border-color: var(--teal-border);
 }
 
 .qr-display-box {
-	background-color: #ffffff;
-	border: 1px solid var(--border, #cbd5e1);
+	background-color: var(--paper-strong);
+	border: 1px solid var(--line);
+	color: var(--ink);
 	border-radius: 1.25rem;
 	padding: 1rem;
 	display: flex;

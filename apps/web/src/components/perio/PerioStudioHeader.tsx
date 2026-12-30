@@ -34,7 +34,7 @@ export const PerioStudioHeader: React.FC<PerioStudioHeaderProps> = React.memo(({
 	return (
 		<div className="relative flex flex-col md:flex-row md:items-center justify-between gap-2 pb-2 border-b border-[var(--line)] perio-header-row">
 			<div className="flex items-center gap-2.5 min-w-0 pr-12 md:pr-0">
-				<div className="w-8 h-8 rounded-lg bg-[var(--primary)]/10 text-[var(--primary)] flex items-center justify-center shrink-0">
+				<div className="w-8 h-8 rounded-lg bg-[var(--teal-surface)] text-[var(--primary-text)] flex items-center justify-center shrink-0">
 					<Activity className="w-4 h-4" />
 				</div>
 				<div className="min-w-0">
@@ -71,7 +71,7 @@ export const PerioStudioHeader: React.FC<PerioStudioHeaderProps> = React.memo(({
 					onClick={onPrintProtocol}
 					data-testid="perio-print-protocol-btn"
 					leftIcon={<Printer className="w-4 h-4 shrink-0" />}
-					className="min-h-[44px] sm:min-h-[36px] sm:h-9 px-3 rounded-xl text-xs font-semibold hover:border-[var(--primary)] whitespace-nowrap"
+					className="min-h-[44px] sm:min-h-[36px] sm:h-9 px-3 rounded-xl text-xs font-semibold hover:border-[var(--teal-border)] whitespace-nowrap"
 					title="Печать карты"
 				>
 					<span>Печать</span>
@@ -83,7 +83,7 @@ export const PerioStudioHeader: React.FC<PerioStudioHeaderProps> = React.memo(({
 					onClick={onToggleIndices}
 					data-testid="perio-calc-indices-btn"
 					leftIcon={<Info className="w-4 h-4 shrink-0" />}
-					className="min-h-[44px] sm:min-h-[36px] sm:h-9 px-3 rounded-xl text-xs font-semibold hover:border-[var(--primary)] whitespace-nowrap"
+					className="min-h-[44px] sm:min-h-[36px] sm:h-9 px-3 rounded-xl text-xs font-semibold hover:border-[var(--teal-border)] whitespace-nowrap"
 					title="Индексы"
 				>
 					<span>Индексы</span>

@@ -26,9 +26,9 @@ export function OrthopedicPassportHeader({
 	);
 
 	return (
-		<div className="border-b-2 border-[var(--primary)] pb-3.5 mb-4 flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
+		<div className="border-b-2 border-[var(--teal-border)] pb-3.5 mb-4 flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
 			<div className="min-w-0 flex-1">
-				<div className="flex items-center gap-1.5 text-[var(--primary)] font-bold text-xs tracking-wider mb-1">
+				<div className="flex items-center gap-1.5 text-[var(--primary-text)] font-bold text-xs tracking-wider mb-1">
 					<Building2 size={14} />
 					<span>{clinicName}</span>
 				</div>
@@ -36,14 +36,14 @@ export function OrthopedicPassportHeader({
 					Паспорт ортопедической конструкции
 				</h1>
 				<h2 className="text-xs sm:text-sm font-semibold text-[var(--ink-muted)] mt-0.5">
-					Сертификат гарантийных обязательств № <span className="font-mono text-[var(--primary)]">{passportNumber}</span>
+					Сертификат гарантийных обязательств № <span className="font-mono text-[var(--primary-text)]">{passportNumber}</span>
 				</h2>
 			</div>
 
 			<div className="flex items-center gap-2.5 shrink-0">
 				<div className="text-left sm:text-right text-xs shrink-0 font-mono text-[var(--ink-muted)] border border-[var(--line)] rounded-lg p-2 bg-[var(--paper-soft)] flex flex-col justify-between">
 					<div>Дата выдачи: <strong className="text-[var(--ink)]">{issueDate}</strong></div>
-					<div>Статус: <strong className="text-[var(--primary)]">Постоянная фиксация</strong></div>
+					<div>Статус: <strong className="text-[var(--primary-text)]">Постоянная фиксация</strong></div>
 					<div className="text-[11px] text-[var(--ink-muted)] mt-0.5">LOT: <strong className="font-mono text-[var(--ink)]">{batchLot}</strong></div>
 				</div>
 				<div

@@ -27,8 +27,8 @@ export const PediatricOrthoNormGrid: React.FC<PediatricOrthoNormGridProps> = ({
 				<span className="text-xs font-semibold text-[var(--ink)]">
 					Первичный осмотр — ортодонтическая норма:
 				</span>
-				<span className="text-[11px] font-medium text-[var(--primary)]">
-					{isAllNormal ? "Физиологическая норма (100%)" : "Выявлены отклонения / требуется консультация ортодонта"}
+				<span className="text-[11px] font-medium text-[var(--primary-text)]">
+					{isAllNormal ? "Физиологическая норма" : "Выявлены отклонения / требуется консультация ортодонта"}
 				</span>
 			</div>
 			<div className="grid grid-cols-1 gap-2 sm:grid-cols-3" data-testid="pediatric-ortho-norm-grid">
@@ -38,7 +38,7 @@ export const PediatricOrthoNormGrid: React.FC<PediatricOrthoNormGridProps> = ({
 					onClick={() => setOrthoFrenulumNormal((prev) => !prev)}
 					className={`!h-auto min-h-[48px] justify-between rounded-xl px-3 py-2 text-left select-none [&>span]:w-full [&>span]:flex [&>span]:items-center [&>span]:justify-between ${
 						orthoFrenulumNormal
-							? "border-[var(--primary)] bg-[var(--primary)]/10 text-[var(--ink)] ring-1 ring-[var(--primary)]/20"
+							? "border-[var(--teal-border)] bg-[var(--teal-surface)] text-[var(--ink)] ring-1 ring-[var(--teal-ring)]"
 							: "border-[var(--warning-line)] bg-[var(--warning-soft)] text-[var(--warning-ink)] ring-1 ring-[var(--warning-line)]"
 					}`}
 					title="Анатомическое прикрепление уздечек губ и языка"
@@ -48,7 +48,7 @@ export const PediatricOrthoNormGrid: React.FC<PediatricOrthoNormGridProps> = ({
 						<span className="block text-xs font-semibold truncate">Уздечки губ и языка</span>
 						<span className="block text-[11px] opacity-80 truncate">{orthoFrenulumNormal ? "Норма прикрепления" : "Патология / укорочение"}</span>
 					</span>
-					{orthoFrenulumNormal ? <Check className="h-4 w-4 shrink-0 text-[var(--primary)]" /> : <span className="text-[10px] font-medium px-1.5 py-0.5 rounded-md bg-[var(--warning-soft)] text-[var(--warning-ink)] border border-[var(--warning-line)]">Аномалия</span>}
+					{orthoFrenulumNormal ? <Check className="h-4 w-4 shrink-0 text-[var(--primary-text)]" /> : <span className="text-[10px] font-medium px-1.5 py-0.5 rounded-md bg-[var(--warning-soft)] text-[var(--warning-ink)] border border-[var(--warning-line)]">Аномалия</span>}
 				</DenteButton>
 
 				<DenteButton
@@ -57,7 +57,7 @@ export const PediatricOrthoNormGrid: React.FC<PediatricOrthoNormGridProps> = ({
 					onClick={() => setOrthoNasalBreathing((prev) => !prev)}
 					className={`!h-auto min-h-[48px] justify-between rounded-xl px-3 py-2 text-left select-none [&>span]:w-full [&>span]:flex [&>span]:items-center [&>span]:justify-between ${
 						orthoNasalBreathing
-							? "border-[var(--primary)] bg-[var(--primary)]/10 text-[var(--ink)] ring-1 ring-[var(--primary)]/20"
+							? "border-[var(--teal-border)] bg-[var(--teal-surface)] text-[var(--ink)] ring-1 ring-[var(--teal-ring)]"
 							: "border-[var(--warning-line)] bg-[var(--warning-soft)] text-[var(--warning-ink)] ring-1 ring-[var(--warning-line)]"
 					}`}
 					title="Тип дыхания ребенка (носовое / ротовое)"
@@ -67,7 +67,7 @@ export const PediatricOrthoNormGrid: React.FC<PediatricOrthoNormGridProps> = ({
 						<span className="block text-xs font-semibold truncate">Носовое дыхание</span>
 						<span className="block text-[11px] opacity-80 truncate">{orthoNasalBreathing ? "Свободное через нос" : "Ротовое дыхание"}</span>
 					</span>
-					{orthoNasalBreathing ? <Check className="h-4 w-4 shrink-0 text-[var(--primary)]" /> : <span className="text-[10px] font-medium px-1.5 py-0.5 rounded-md bg-[var(--warning-soft)] text-[var(--warning-ink)] border border-[var(--warning-line)]">Нарушено</span>}
+					{orthoNasalBreathing ? <Check className="h-4 w-4 shrink-0 text-[var(--primary-text)]" /> : <span className="text-[10px] font-medium px-1.5 py-0.5 rounded-md bg-[var(--warning-soft)] text-[var(--warning-ink)] border border-[var(--warning-line)]">Нарушено</span>}
 				</DenteButton>
 
 				<DenteButton
@@ -76,7 +76,7 @@ export const PediatricOrthoNormGrid: React.FC<PediatricOrthoNormGridProps> = ({
 					onClick={() => setOrthoNoHarmfulHabits((prev) => !prev)}
 					className={`!h-auto min-h-[48px] justify-between rounded-xl px-3 py-2 text-left select-none [&>span]:w-full [&>span]:flex [&>span]:items-center [&>span]:justify-between ${
 						orthoNoHarmfulHabits
-							? "border-[var(--primary)] bg-[var(--primary)]/10 text-[var(--ink)] ring-1 ring-[var(--primary)]/20"
+							? "border-[var(--teal-border)] bg-[var(--teal-surface)] text-[var(--ink)] ring-1 ring-[var(--teal-ring)]"
 							: "border-[var(--warning-line)] bg-[var(--warning-soft)] text-[var(--warning-ink)] ring-1 ring-[var(--warning-line)]"
 					}`}
 					title="Вредные привычки: сосание пальца, соски, посторонних предметов"
@@ -86,7 +86,7 @@ export const PediatricOrthoNormGrid: React.FC<PediatricOrthoNormGridProps> = ({
 						<span className="block text-xs font-semibold truncate">Вредные привычки</span>
 						<span className="block text-[11px] opacity-80 truncate">{orthoNoHarmfulHabits ? "Отсутствуют (норма)" : "Выявлены (палец/соска)"}</span>
 					</span>
-					{orthoNoHarmfulHabits ? <Check className="h-4 w-4 shrink-0 text-[var(--primary)]" /> : <span className="text-[10px] font-medium px-1.5 py-0.5 rounded-md bg-[var(--warning-soft)] text-[var(--warning-ink)] border border-[var(--warning-line)]">Выявлены</span>}
+					{orthoNoHarmfulHabits ? <Check className="h-4 w-4 shrink-0 text-[var(--primary-text)]" /> : <span className="text-[10px] font-medium px-1.5 py-0.5 rounded-md bg-[var(--warning-soft)] text-[var(--warning-ink)] border border-[var(--warning-line)]">Выявлены</span>}
 				</DenteButton>
 			</div>
 		</div>

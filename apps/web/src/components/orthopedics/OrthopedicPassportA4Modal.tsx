@@ -93,7 +93,7 @@ export function OrthopedicPassportA4Modal({ isOpen, onClose, passport, embedded 
 			<div className="space-y-3" data-testid="orthopedic-passport-embedded">
 				<style>{`@media print {
 					html body .no-print { display: none; }
-					html body #orthopedic-passport-print-area { position: static; width: 100%; max-width: none; margin: 0; padding: 12mm 15mm; background: #fff; color: #0f172a; box-shadow: none; border: none; }
+					html body #orthopedic-passport-print-area { --paper: #ffffff; --paper-soft: #f6faf8; --ink: #111827; --ink-muted: #475569; --primary: #0f766e; --primary-text: #0f766e; --teal-surface: #f0fdfa; --teal-border: #99f6e4; --line: #cbd9d4; position: static; width: 100%; max-width: none; margin: 0; padding: 12mm 15mm; background: #fff; color: #111827; box-shadow: none; border: none; }
 				}`}</style>
 				<div className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] no-print">
 					<DenteButton
@@ -113,7 +113,7 @@ export function OrthopedicPassportA4Modal({ isOpen, onClose, passport, embedded 
 							variant="secondary"
 							size="md"
 							onClick={() => void handleCopyText()}
-							leftIcon={<Copy size={15} className="shrink-0 text-[var(--primary)]" />}
+							leftIcon={<Copy size={15} className="shrink-0 text-[var(--primary-text)]" />}
 							className="min-h-[44px] sm:min-h-[36px] sm:h-9 px-3 rounded-xl sm:rounded-lg text-xs font-medium"
 							data-testid="passport-copy-btn"
 						>
@@ -161,7 +161,7 @@ export function OrthopedicPassportA4Modal({ isOpen, onClose, passport, embedded 
 				html body [data-testid="orthopedic-passport-modal"] { position: static; max-width: none; max-height: none; border: none; box-shadow: none; border-radius: 0; overflow: visible; background: #fff; }
 				html body [data-testid="orthopedic-passport-modal"] > *:not([data-dente-modal-body="true"]) { display: none; }
 				html body [data-testid="orthopedic-passport-modal"] [data-dente-modal-body="true"] { overflow: visible; padding: 0; }
-				html body #orthopedic-passport-print-area { position: static; width: 100%; max-width: none; margin: 0; padding: 12mm 15mm; background: #fff; color: #0f172a; box-shadow: none; border: none; }
+				html body #orthopedic-passport-print-area { --paper: #ffffff; --paper-soft: #f6faf8; --ink: #111827; --ink-muted: #475569; --primary: #0f766e; --primary-text: #0f766e; --teal-surface: #f0fdfa; --teal-border: #99f6e4; --line: #cbd9d4; position: static; width: 100%; max-width: none; margin: 0; padding: 12mm 15mm; background: #fff; color: #111827; box-shadow: none; border: none; }
 			}`}</style>
 			{sheetContent}
 		</ResponsiveModalSurface>

@@ -381,7 +381,7 @@ export const PerioSnapshotsHistorySection: React.FC<PerioSnapshotsHistorySection
 		>
 			<summary className="cursor-pointer select-none flex flex-wrap items-center justify-between gap-2 list-none">
 				<span className="inline-flex items-center gap-2 text-sm font-semibold text-[var(--ink)]">
-					<FileClock className="w-4 h-4 text-[var(--primary)] shrink-0" />
+					<FileClock className="w-4 h-4 text-[var(--primary-text)] shrink-0" />
 					<span>Черновик и история осмотров</span>
 				</span>
 				<span className="inline-flex items-center gap-1.5">

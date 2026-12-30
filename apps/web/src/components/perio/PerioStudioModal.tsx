@@ -225,7 +225,7 @@ const PerioStudioModalContent: React.FC<PerioStudioModalProps> = (props) => {
 					leftIcon={<Check className="w-4 h-4 shrink-0" />}
 					className="h-9 px-4 rounded-xl text-sm font-semibold shadow-sm perio-primary-cta-btn"
 				>
-					{syncStatus === "saving" ? "Сохранение..." : "Сохранить пародонтограмму"}
+					{syncStatus === "saving" ? "Сохранение" : "Сохранить пародонтограмму"}
 					<span className="sr-only">Сохранить периодонтограмму</span>
 				</DenteButton>
 			</div>
@@ -243,7 +243,7 @@ const PerioStudioModalContent: React.FC<PerioStudioModalProps> = (props) => {
 					leftIcon={<Check className="w-4 h-4" />}
 					className="min-h-[44px] rounded-xl text-sm font-semibold shadow-sm active:scale-[0.99] perio-primary-cta-btn"
 				>
-					{syncStatus === "saving" ? "Сохранение..." : "Сохранить"}
+					{syncStatus === "saving" ? "Сохранение" : "Сохранить"}
 				</DenteButton>
 			</div>
 		</>
@@ -272,7 +272,7 @@ const PerioStudioModalContent: React.FC<PerioStudioModalProps> = (props) => {
 					onClick={handlePrintProtocol}
 					data-testid="perio-print-protocol-btn"
 					leftIcon={<Printer className="w-4 h-4 shrink-0" />}
-					className="h-9 px-3 rounded-xl text-xs font-semibold hover:border-[var(--primary)] whitespace-nowrap"
+					className="h-9 px-3 rounded-xl text-xs font-semibold hover:border-[var(--teal-border)] whitespace-nowrap"
 					title="Печать карты"
 				>
 					<span>Печать</span>
@@ -284,7 +284,7 @@ const PerioStudioModalContent: React.FC<PerioStudioModalProps> = (props) => {
 					onClick={() => setShowIndicesPanel((prev) => !prev)}
 					data-testid="perio-calc-indices-btn"
 					leftIcon={<Info className="w-4 h-4 shrink-0" />}
-					className="h-9 px-3 rounded-xl text-xs font-semibold hover:border-[var(--primary)] whitespace-nowrap"
+					className="h-9 px-3 rounded-xl text-xs font-semibold hover:border-[var(--teal-border)] whitespace-nowrap"
 					title="Индексы"
 				>
 					<span>Индексы</span>
@@ -315,7 +315,7 @@ const PerioStudioModalContent: React.FC<PerioStudioModalProps> = (props) => {
 				>
 					<div className="flex md:hidden items-center justify-between gap-1.5 pb-1 border-b border-[var(--line)] perio-toolbar-actions">
 						<div className="flex items-center gap-1 px-2 py-1 min-h-[36px] rounded-lg bg-[var(--paper-soft)] text-xs whitespace-nowrap min-w-0">
-							<Activity className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />
+							<Activity className="w-3.5 h-3.5 text-[var(--primary-text)] shrink-0" />
 							<span className="font-semibold tabular-nums text-[var(--ink)]">BOP {summary.fmbsPercent}%</span>
 							<span className="text-[var(--line)]">·</span>
 							<span className="font-semibold tabular-nums text-[var(--ink)]">Карм. {summary.deepPocketsCount}</span>

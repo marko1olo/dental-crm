@@ -51,7 +51,7 @@ export const PediatricActiveToothToolbar: React.FC<PediatricActiveToothToolbarPr
 								onClick={() => onToothFindingChange(activeTooth, st.id)}
 								className={`select-none ${
 									currentFinding === st.id
-										? "bg-[var(--primary-soft)] text-[var(--primary)] border-[var(--primary)] font-semibold ring-1 ring-[var(--primary)]/25"
+										? "bg-[var(--teal-soft)] text-[var(--primary-text)] border-[var(--teal-border)] font-semibold ring-1 ring-[var(--teal-ring)]"
 										: ""
 								}`}
 								data-testid={`active-tooth-finding-${st.id}`}
@@ -80,7 +80,7 @@ export const PediatricActiveToothToolbar: React.FC<PediatricActiveToothToolbarPr
 										size="sm"
 										onClick={() => onSurfaceToggle(activeTooth, sf)}
 										className={`min-w-[44px] sm:min-w-[32px] px-2 font-mono ${
-											isSelected ? "bg-[var(--primary-soft)] text-[var(--primary)] border-[var(--primary)] font-semibold" : "bg-[var(--paper-soft)] text-[var(--ink-muted)] hover:bg-[var(--paper-strong)]"
+											isSelected ? "bg-[var(--teal-soft)] text-[var(--primary-text)] border-[var(--teal-border)] font-semibold" : "bg-[var(--paper-soft)] text-[var(--ink-muted)] hover:bg-[var(--paper-strong)]"
 										}`}
 										data-testid={`active-tooth-surface-${sf}`}
 									>

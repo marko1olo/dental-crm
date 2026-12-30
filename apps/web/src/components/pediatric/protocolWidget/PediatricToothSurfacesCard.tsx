@@ -19,7 +19,7 @@ export const PediatricToothSurfacesCard: React.FC<PediatricToothSurfacesCardProp
 				<span className="text-xs font-bold text-[var(--ink)]">
 					Поверхности зуба:
 				</span>
-				<span className="text-xs font-mono font-bold text-[var(--primary)]">
+				<span className="text-xs font-mono font-bold text-[var(--primary-text)]">
 					[{selectedSurfaces.join(", ") || "O"}]
 				</span>
 			</div>
@@ -37,7 +37,7 @@ export const PediatricToothSurfacesCard: React.FC<PediatricToothSurfacesCardProp
 							onClick={() => onApplySurfacePreset(preset.surfaces)}
 							className={`min-h-[48px] font-mono font-bold ${
 								isMatch
-									? "!bg-[var(--primary-soft)] !text-[var(--primary)] !border-[var(--primary)]"
+									? "!bg-[var(--teal-soft)] !text-[var(--primary-text)] !border-[var(--teal-border)]"
 									: ""
 							}`}
 							title={preset.descriptionRu}
@@ -63,7 +63,7 @@ export const PediatricToothSurfacesCard: React.FC<PediatricToothSurfacesCardProp
 							onClick={() => onToggleSurface(surf)}
 							className={`min-h-[48px] min-w-[48px] font-mono font-bold ${
 								isActive
-									? "!bg-[var(--primary-soft)] !text-[var(--primary)] !border-[var(--primary)]"
+									? "!bg-[var(--teal-soft)] !text-[var(--primary-text)] !border-[var(--teal-border)]"
 									: ""
 							}`}
 							title={`Поверхность ${surf}`}

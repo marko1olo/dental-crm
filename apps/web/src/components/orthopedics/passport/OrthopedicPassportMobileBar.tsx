@@ -20,7 +20,7 @@ export function OrthopedicPassportMobileBar({
 				variant="secondary"
 				size="md"
 				onClick={onCopyText}
-				leftIcon={<Copy size={15} className="shrink-0 text-[var(--primary)]" />}
+				leftIcon={<Copy size={15} className="shrink-0 text-[var(--primary-text)]" />}
 				className="min-h-[44px] sm:min-h-[36px] sm:h-9 px-3.5 rounded-xl sm:rounded-lg text-xs sm:text-sm font-medium active:scale-95"
 				data-testid="passport-copy-btn"
 			>

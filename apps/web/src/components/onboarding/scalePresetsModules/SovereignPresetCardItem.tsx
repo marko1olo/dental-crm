@@ -46,7 +46,7 @@ export const SovereignPresetCardItem: React.FC<SovereignPresetCardItemProps> = R
 					<div
 						className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
 							isSelected
-								? "bg-[var(--primary)] text-white shadow-2xs"
+								? "bg-[var(--primary)] text-[var(--primary-fg)] shadow-2xs"
 								: "bg-[var(--paper-soft)] text-[var(--ink)]"
 						}`}
 					>
@@ -54,7 +54,7 @@ export const SovereignPresetCardItem: React.FC<SovereignPresetCardItemProps> = R
 					</div>
 
 					{isSelected && (
-						<div className="w-5 h-5 rounded-full bg-[var(--primary)] text-white flex items-center justify-center shrink-0">
+						<div className="w-5 h-5 rounded-full bg-[var(--primary)] text-[var(--primary-fg)] flex items-center justify-center shrink-0">
 							<Check size={12} aria-hidden="true" />
 						</div>
 					)}
@@ -86,7 +86,7 @@ export const SovereignPresetCardItem: React.FC<SovereignPresetCardItemProps> = R
 					<ul className="text-xs text-[var(--ink-muted)] space-y-1.5 mb-2 pl-0 list-none">
 						{preset.features.slice(0, 3).map((f, i) => (
 							<li key={i} className="flex items-start gap-1.5 leading-snug">
-								<CheckCircle2 size={12} className="text-[var(--primary)] shrink-0 mt-0.5" aria-hidden="true" />
+								<CheckCircle2 size={12} className="text-[var(--primary-text)] shrink-0 mt-0.5" aria-hidden="true" />
 								<span>{f}</span>
 							</li>
 						))}

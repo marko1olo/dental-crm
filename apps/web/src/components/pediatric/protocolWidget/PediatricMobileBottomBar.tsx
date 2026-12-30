@@ -38,7 +38,7 @@ export const PediatricMobileBottomBar: React.FC<
 				<span className="font-bold text-[var(--ink)] truncate">
 					Зуб {currentTooth} • {activePreset.shortLabelRu}
 				</span>
-				<span className="font-mono text-xs font-extrabold text-[var(--primary)] shrink-0 ml-2">
+				<span className="font-mono text-xs font-extrabold text-[var(--primary-text)] shrink-0 ml-2">
 					{diagnosisIcd10}
 				</span>
 			</div>
@@ -49,7 +49,7 @@ export const PediatricMobileBottomBar: React.FC<
 				size="lg"
 				fullWidth
 				onClick={handleApply}
-				leftIcon={<FileText className="h-5 w-5 shrink-0 text-white" />}
+				leftIcon={<FileText className="h-5 w-5 shrink-0 text-[var(--primary-fg)]" />}
 				className="rounded-2xl font-extrabold shadow-md select-none"
 				data-testid="pediatric-mobile-btn-apply"
 				title="Внести протокол в медицинскую карту"
@@ -64,7 +64,7 @@ export const PediatricMobileBottomBar: React.FC<
 					variant="secondary"
 					size="md"
 					onClick={onAddServicesToInvoice}
-					leftIcon={<Coins className="h-4 w-4 shrink-0 text-[var(--primary)]" />}
+					leftIcon={<Coins className="h-4 w-4 shrink-0 text-[var(--primary-text)]" />}
 					className="rounded-xl px-2 text-xs font-bold select-none"
 					data-testid="pediatric-mobile-btn-invoice"
 					title="Добавить услуги в смету"

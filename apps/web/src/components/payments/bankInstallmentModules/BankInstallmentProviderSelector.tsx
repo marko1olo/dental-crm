@@ -44,7 +44,7 @@ export const BankInstallmentProviderSelector: React.FC<
 								variant="secondary"
 								size="sm"
 								onClick={() => onProviderChange(pId)}
-								className={`bank-provider-tab ${isActive ? "active border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)]" : ""}`}
+								className={`bank-provider-tab ${isActive ? "active border-[var(--teal-border)] bg-[var(--teal-soft)] text-[var(--primary-text)]" : ""}`}
 								data-testid={`provider-tab-${pId}`}
 								leftIcon={
 									<span
@@ -73,10 +73,10 @@ export const BankInstallmentProviderSelector: React.FC<
 								variant="secondary"
 								size="sm"
 								onClick={() => onSelectTerm(m)}
-								className={`bank-term-chip ${selectedTerm === m ? "active border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)]" : ""}`}
+								className={`bank-term-chip ${selectedTerm === m ? "active border-[var(--teal-border)] bg-[var(--teal-soft)] text-[var(--primary-text)]" : ""}`}
 								data-testid={`term-chip-${m}`}
 							>
-								{m} {m === 3 ? "месяца" : "месяцев"}
+								{m} {m % 10 === 1 && m % 100 !== 11 ? "месяц" : m % 10 >= 2 && m % 10 <= 4 && (m % 100 < 10 || m % 100 >= 20) ? "месяца" : "месяцев"}
 							</DenteButton>
 						))}
 					</div>

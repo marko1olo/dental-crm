@@ -34,8 +34,8 @@ export const FranklRatingButtonsGrid: React.FC<FranklRatingButtonsGridProps> = (
 						}`}
 						style={{
 							backgroundColor: isSelected ? def.badgeBg : undefined,
-							borderColor: isSelected ? def.badgeColor : "var(--line,#e2e8f0)",
-							color: isSelected ? def.badgeColor : "var(--ink,#0f172a)",
+							borderColor: isSelected ? def.badgeColor : "var(--line)",
+							color: isSelected ? def.badgeColor : "var(--ink)",
 						}}
 						title={def.descriptionRu}
 						data-testid={`frankl-btn-${r}`}

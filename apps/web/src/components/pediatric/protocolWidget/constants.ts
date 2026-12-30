@@ -63,8 +63,8 @@ export const FRANKL_EXPRESS_ITEMS: readonly [
 		descriptionRu: "Контактен, сотрудничает, спокойно выполняет указания врача",
 		clinicalTacticRu: "Похвала, демонстрация чистого зубика в зеркало, игровая форма, подарок за смелость",
 		icon: Smile,
-		activeClass: "border-[var(--primary)] bg-[var(--paper-soft)] text-[var(--ink)] shadow-xs ring-2 ring-[var(--primary)]/30",
-		badgeClass: "bg-[var(--paper-soft)] text-[var(--primary)] border border-[var(--line)]",
+		activeClass: "border-[var(--teal-border)] bg-[var(--paper-soft)] text-[var(--ink)] shadow-xs ring-2 ring-[var(--teal-ring)]",
+		badgeClass: "bg-[var(--paper-soft)] text-[var(--primary-text)] border border-[var(--line)]",
 	},
 	{
 		rating: 4,

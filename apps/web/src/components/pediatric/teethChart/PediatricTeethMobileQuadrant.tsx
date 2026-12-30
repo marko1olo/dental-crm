@@ -83,7 +83,7 @@ export const PediatricTeethMobileQuadrant: React.FC<PediatricTeethMobileQuadrant
 								if (first && onSelectTooth) onSelectTooth(first);
 							}}
 							className={`px-2 text-[11px] justify-between select-none [&>span]:w-full [&>span]:flex [&>span]:items-center [&>span]:justify-between ${
-								isQActive ? "bg-[var(--primary-soft)] text-[var(--primary)] border-[var(--primary)] font-semibold ring-1 ring-[var(--primary)]/25" : ""
+								isQActive ? "bg-[var(--teal-soft)] text-[var(--primary-text)] border-[var(--teal-border)] font-semibold ring-1 ring-[var(--teal-ring)]" : ""
 							}`}
 							data-testid={`pediatric-quadrant-btn-${q.key}`}
 						>
@@ -108,15 +108,15 @@ export const PediatricTeethMobileQuadrant: React.FC<PediatricTeethMobileQuadrant
 								variant="secondary"
 								size="lg"
 								onClick={() => onSelectTooth?.(t.toothNumber)}
-								className={`relative !h-auto flex-col items-center justify-center select-none min-w-[50px] min-h-[56px] py-1.5 px-1 [&>span]:overflow-visible [&>span]:flex [&>span]:flex-col [&>span]:items-center ${
+								className={`relative !h-auto flex-col items-center justify-center select-none min-w-[44px] min-h-[56px] py-1.5 px-1 [&>span]:overflow-visible [&>span]:flex [&>span]:flex-col [&>span]:items-center ${
 									isSelected
-										? "border-[var(--primary)] bg-[var(--primary)]/10 text-[var(--ink)] ring-2 ring-[var(--primary)]/30 font-semibold"
-										: "hover:border-[var(--primary)]"
+										? "border-[var(--teal-border)] bg-[var(--teal-surface)] text-[var(--ink)] ring-2 ring-[var(--teal-ring)] font-semibold"
+										: "hover:border-[var(--teal-border)]"
 								}`}
 								data-testid={`pediatric-tooth-btn-${t.toothNumber}`}
 							>
 								{!t.isPrimary && (
-									<span className="absolute -top-1.5 left-1/2 -translate-x-1/2 rounded bg-[var(--ink-muted)] px-1 text-[8px] font-medium text-white tracking-normal">
+									<span className="absolute -top-1.5 left-1/2 -translate-x-1/2 rounded bg-[var(--teal-soft)] border border-[var(--teal-border)] px-1 text-[8px] font-medium text-[var(--primary-text)] tracking-normal">
 										Пост.
 									</span>
 								)}

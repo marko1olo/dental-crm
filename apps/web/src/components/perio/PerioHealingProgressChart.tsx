@@ -171,7 +171,7 @@ export const PerioHealingProgressChart: React.FC<PerioHealingProgressChartProps>
 		>
 			<div className="flex flex-wrap items-center justify-between gap-2">
 				<div className="flex items-center gap-2">
-					<TrendingDown className="w-4 h-4 text-[var(--primary)] shrink-0" />
+					<TrendingDown className="w-4 h-4 text-[var(--primary-text)] shrink-0" />
 					<h4 className="text-sm font-semibold text-[var(--ink)]">
 						График заживления дёсен До и После
 					</h4>
@@ -228,7 +228,7 @@ export const PerioHealingProgressChart: React.FC<PerioHealingProgressChartProps>
 
 			{isLoading && points.length === 0 ? (
 				<div className="text-xs text-[var(--ink-muted)] py-3 text-center">
-					Загрузка истории осмотров...
+					Загружаем историю осмотров
 				</div>
 			) : points.length === 0 ? (
 				<div className="text-xs text-[var(--ink-muted)] py-2">
@@ -276,7 +276,7 @@ export const PerioHealingProgressChart: React.FC<PerioHealingProgressChartProps>
 							<>
 								<polyline
 									fill="none"
-									stroke="#dc2626"
+									stroke="var(--bad-fg)"
 									strokeWidth="2.5"
 									strokeLinecap="round"
 									strokeLinejoin="round"
@@ -284,7 +284,7 @@ export const PerioHealingProgressChart: React.FC<PerioHealingProgressChartProps>
 								/>
 								<polyline
 									fill="none"
-									stroke="#0d9488"
+									stroke="var(--teal-text)"
 									strokeWidth="2"
 									strokeDasharray="4 3"
 									strokeLinecap="round"
@@ -295,8 +295,8 @@ export const PerioHealingProgressChart: React.FC<PerioHealingProgressChartProps>
 						) : null}
 						{points.map((pt, idx) => (
 							<g key={pt.snapshotId}>
-								<circle cx={toX(idx)} cy={toY(pt.bopPercent)} r="4" fill="#dc2626" />
-								<circle cx={toX(idx)} cy={toY(pt.plaqueIndexPercent)} r="3.5" fill="#0d9488" />
+								<circle cx={toX(idx)} cy={toY(pt.bopPercent)} r="4" fill="var(--bad-fg)" />
+								<circle cx={toX(idx)} cy={toY(pt.plaqueIndexPercent)} r="3.5" fill="var(--teal-text)" />
 								<text
 									x={toX(idx)}
 									y={svgHeight - 3}
@@ -316,7 +316,7 @@ export const PerioHealingProgressChart: React.FC<PerioHealingProgressChartProps>
 			)}
 
 			{recallScheduledAt ? (
-				<div className="flex items-center gap-1.5 text-xs text-[var(--primary)]">
+				<div className="flex items-center gap-1.5 text-xs text-[var(--primary-text)]">
 					<CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
 					<span>
 						Следующий контроль запланирован на{" "}

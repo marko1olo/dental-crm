@@ -32,7 +32,7 @@ export const FranklManagementStrategiesAccordion: React.FC<FranklManagementStrat
 					{strategies.map((strat, idx) => (
 						<div
 							key={idx}
-							className="p-3 rounded-xl bg-[var(--paper,#ffffff)] border border-[var(--line,#e2e8f0)] flex items-start gap-2 text-xs sm:text-sm text-[var(--ink,#0f172a)] font-medium shadow-xs"
+							className="p-3 rounded-xl bg-[var(--paper)] border border-[var(--line)] flex items-start gap-2 text-xs sm:text-sm text-[var(--ink)] font-medium shadow-xs"
 						>
 							<Check className="w-4 h-4 text-[var(--success,#10b981)] shrink-0 mt-0.5" />
 							<span>{strat}</span>

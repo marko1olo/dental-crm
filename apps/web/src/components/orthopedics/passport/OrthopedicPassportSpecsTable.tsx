@@ -16,7 +16,7 @@ export function OrthopedicPassportSpecsTable({
 	return (
 		<div className="mb-4">
 			<h3 className="text-xs font-bold text-[var(--ink)] tracking-wider mb-2 flex items-center gap-1.5">
-				<DentalCrown size={14} className="text-[var(--primary)]" />
+				<DentalCrown size={14} className="text-[var(--primary-text)]" />
 				<span>Клинико-техническая спецификация</span>
 			</h3>
 			<div className="border border-[var(--line)] rounded-lg overflow-hidden text-xs">
@@ -24,7 +24,7 @@ export function OrthopedicPassportSpecsTable({
 					<div className="p-2.5 space-y-1.5">
 						<div className="flex justify-between items-baseline">
 							<span className="text-[var(--ink-muted)]">Локализация (FDI зуб):</span>
-							<span className="font-bold font-mono text-[var(--primary)] bg-[var(--primary)]/10 px-2 py-0.5 rounded border border-[var(--primary)]/30">
+							<span className="font-bold font-mono text-[var(--primary-text)] bg-[var(--teal-surface)] px-2 py-0.5 rounded border border-[var(--teal-border)]">
 								{passport.toothFdi}
 							</span>
 						</div>

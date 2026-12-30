@@ -67,7 +67,7 @@ export function ZtlFixationSelector({
 		<div className="mb-2.5 p-2.5 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] min-w-0 overflow-hidden" data-testid="fixation-type-section">
 			<div className="flex flex-wrap items-center justify-between gap-1 mb-2">
 				<div className="flex items-center gap-1.5 min-w-0">
-					<Sliders size={15} className="text-[var(--primary)] shrink-0" />
+					<Sliders size={15} className="text-[var(--primary-text)] shrink-0" />
 					<span className="text-xs font-bold text-[var(--ink)] truncate">
 						Вид фиксации и окклюзионные антагонисты:
 					</span>
@@ -88,7 +88,7 @@ export function ZtlFixationSelector({
 							onClick={() => onSelectFixationType(fix.id)}
 							className={`!h-auto min-h-[48px] p-2 text-left flex-col items-stretch justify-between min-w-0 whitespace-normal [&>span]:whitespace-normal [&>span]:overflow-visible [&>span]:w-full ${
 								isSelected
-									? "bg-[var(--primary-soft)] border-[var(--primary)] text-[var(--ink)] ring-1 ring-[var(--primary)]"
+									? "bg-[var(--teal-soft)] border-[var(--teal-border)] text-[var(--ink)] ring-1 ring-[var(--teal-ring)]"
 									: "hover:bg-[var(--paper-soft)]"
 							}`}
 							data-testid={`fixation-type-${fix.id}`}
@@ -137,7 +137,7 @@ export function ZtlFixationSelector({
 									title={`${cement.name} (${cement.manufacturer}) — ${cement.clinicalIndication}`}
 									className={`dente-btn-pill min-h-[44px] sm:min-h-[32px] rounded-full font-normal ${
 										isSelected
-											? "bg-[var(--primary)]/10 border-[var(--primary)] text-[var(--primary)] font-semibold"
+											? "bg-[var(--teal-surface)] border-[var(--teal-border)] text-[var(--primary-text)] font-semibold"
 											: ""
 									}`}
 								>

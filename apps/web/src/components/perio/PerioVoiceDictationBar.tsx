@@ -373,7 +373,7 @@ export const PerioVoiceDictationBar: React.FC<PerioVoiceDictationBarProps> = ({
 
 			{lastActionLabel ? (
 				<div className="flex items-center gap-1.5 text-xs text-[var(--ink-muted)]">
-					<CheckCircle2 className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />
+					<CheckCircle2 className="w-3.5 h-3.5 text-[var(--primary-text)] shrink-0" />
 					<span>{lastActionLabel}</span>
 				</div>
 			) : null}

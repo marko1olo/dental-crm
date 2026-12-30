@@ -49,7 +49,7 @@ export const PerioIndicesPanel: React.FC<PerioIndicesPanelProps> = React.memo(({
 		>
 			<div className="flex items-center justify-between pb-2 border-b border-[var(--line)]">
 				<div className="flex items-center gap-2">
-					<Info className="w-4 h-4 text-[var(--primary)] shrink-0" />
+					<Info className="w-4 h-4 text-[var(--primary-text)] shrink-0" />
 					<span className="font-bold text-sm text-[var(--ink)]">
 						Клинические индексы гигиены и пародонта
 					</span>
@@ -148,7 +148,7 @@ export const PerioIndicesPanel: React.FC<PerioIndicesPanelProps> = React.memo(({
 				<div className="p-2.5 rounded-lg bg-[var(--paper)] border border-[var(--line)] flex flex-col gap-1">
 					<div className="flex items-center justify-between">
 						<span className="font-bold text-xs text-[var(--ink)]">Скрининг ВОЗ (PSR)</span>
-						<span className="font-extrabold text-sm text-[var(--primary)]">{psrFormula}</span>
+						<span className="font-extrabold text-sm text-[var(--primary-text)]">{psrFormula}</span>
 					</div>
 					<div className="text-[11px] font-medium text-[var(--ink)] leading-tight">
 						{suggestedDiagnosisRu}
@@ -172,7 +172,7 @@ export const PerioIndicesPanel: React.FC<PerioIndicesPanelProps> = React.memo(({
 							size="sm"
 							data-testid="perio-insert-icd-btn"
 							onClick={() => onInsertDiagnosisToVisit(icd10Code || "K05.1", suggestedDiagnosisRu)}
-							className="mt-1 h-8 px-2.5 rounded-md text-xs font-medium bg-[var(--paper-soft)] hover:bg-[var(--primary)] hover:text-white"
+							className="mt-1 h-8 px-2.5 rounded-md text-xs font-medium bg-[var(--paper-soft)] hover:bg-[var(--primary)] hover:text-[var(--primary-fg)]"
 							title={`Внести ${icd10Code || "K05"} в приём`}
 						>
 							+ Внести диагноз в приём

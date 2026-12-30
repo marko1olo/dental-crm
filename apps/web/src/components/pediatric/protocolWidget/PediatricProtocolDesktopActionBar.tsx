@@ -32,7 +32,7 @@ export const PediatricProtocolDesktopActionBar: React.FC<PediatricProtocolDeskto
 					variant="primary"
 					size="md"
 					onClick={handleApply}
-					leftIcon={<FileText className="h-4 w-4 shrink-0 text-white" />}
+					leftIcon={<FileText className="h-4 w-4 shrink-0 text-[var(--primary-fg)]" />}
 					className="select-none"
 					data-testid="pediatric-btn-apply-clinical-note"
 					title="Внести протокол в медицинскую карту приёма"
@@ -45,7 +45,7 @@ export const PediatricProtocolDesktopActionBar: React.FC<PediatricProtocolDeskto
 					variant="secondary"
 					size="md"
 					onClick={onAddServicesToInvoice}
-					leftIcon={<Coins className="h-4 w-4 text-[var(--primary)] shrink-0" />}
+					leftIcon={<Coins className="h-4 w-4 text-[var(--primary-text)] shrink-0" />}
 					className="select-none"
 					data-testid="pediatric-btn-add-invoice"
 					title="Добавить услуги протокола в смету"

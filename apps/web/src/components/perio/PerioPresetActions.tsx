@@ -37,7 +37,7 @@ export const PerioPresetActions: React.FC<PerioPresetActionsProps> = React.memo(
 						onClick={onSetAllIntact}
 						data-testid="perio-toolbar-norm-btn"
 						data-preset-card="perio-preset-norm-card"
-						leftIcon={<Check className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />}
+						leftIcon={<Check className="w-3.5 h-3.5 text-[var(--primary-text)] shrink-0" />}
 						className="max-md:min-h-[44px] font-medium"
 					>
 						<span data-testid="psr-all-intact-btn">

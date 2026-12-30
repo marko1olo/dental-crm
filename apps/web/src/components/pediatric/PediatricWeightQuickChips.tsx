@@ -34,12 +34,12 @@ export const PediatricWeightQuickChips: React.FC<PediatricWeightQuickChipsProps>
 	return (
 		<div className={`flex flex-wrap items-center justify-between gap-2 border-b border-[var(--line)] pb-2.5 ${className}`.trim()}>
 			<div className="flex items-center gap-2">
-				<div className="flex h-8 w-8 items-center justify-center rounded-xl bg-[var(--primary)]/10 text-[var(--primary)] shrink-0">
+				<div className="flex h-8 w-8 items-center justify-center rounded-xl bg-[var(--teal-surface)] text-[var(--primary-text)] shrink-0">
 					<Scale className="h-4 w-4" />
 				</div>
 				<div>
 					<h4 className="text-xs sm:text-sm font-semibold text-[var(--ink)]">
-						Вес ребенка: <span className="text-[var(--primary)] font-mono">{weightKg} кг</span>
+						Вес ребенка: <span className="text-[var(--primary-text)] font-mono">{weightKg} кг</span>
 						{typeof patientAgeYears === "number" && (
 							<span className="text-[11px] font-normal text-[var(--ink-muted)] ml-1">({patientAgeYears} лет)</span>
 						)}
@@ -59,7 +59,7 @@ export const PediatricWeightQuickChips: React.FC<PediatricWeightQuickChipsProps>
 							onClick={() => onWeightChange(preset.weight)}
 							className={`${
 								isActive
-									? "border-[var(--primary)] bg-[var(--primary)]/15 text-[var(--primary)] ring-1 ring-[var(--primary)]/30 font-semibold"
+									? "border-[var(--teal-border)] bg-[var(--teal-soft)] text-[var(--primary-text)] ring-1 ring-[var(--teal-ring)] font-semibold"
 									: "bg-[var(--paper-soft)] hover:bg-[var(--paper-strong)]"
 							}`}
 							data-testid={`btn-weight-preset-${preset.weight}`}

@@ -186,7 +186,7 @@ export const DoctorChairShiftSelector: React.FC<DoctorChairShiftSelectorProps> =
 
 					{isInlineDoctorFormOpen && (
 						<div
-							className="p-3 mb-2 rounded-2xl bg-[var(--paper-soft)] border border-[var(--primary)]/40 space-y-2.5 animate-in fade-in"
+							className="p-3 mb-2 rounded-2xl bg-[var(--paper-soft)] border border-[var(--teal-border)] space-y-2.5 animate-in fade-in"
 							data-testid="inline-quick-add-doctor-form"
 						>
 							<span className="text-xs font-bold text-[var(--ink)] block">
@@ -194,7 +194,7 @@ export const DoctorChairShiftSelector: React.FC<DoctorChairShiftSelectorProps> =
 							</span>
 							<div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
 								<DenteInput
-									placeholder="ФИО врача (например: Смирнов В.А.)"
+									placeholder="ФИО врача"
 									value={newDocName}
 									onChange={(e) => onChangeNewDocName(e.target.value)}
 									data-testid="inline-doctor-fullname-input"
@@ -217,7 +217,7 @@ export const DoctorChairShiftSelector: React.FC<DoctorChairShiftSelectorProps> =
 								onClick={onSubmitInlineDoctor}
 								data-testid="inline-doctor-submit-btn"
 								leftIcon={<Check />}
-								className="border-[var(--primary)]/40 text-[var(--primary-text)]"
+								className="border-[var(--teal-border)] text-[var(--primary-text)]"
 							>
 								Сохранить и выбрать
 							</DenteButton>

@@ -42,7 +42,7 @@ export const PerioPsrSextantsGrid: React.FC<PerioPsrSextantsGridProps> = React.m
 		<div className="space-y-2">
 			<div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[var(--paper-soft)]/70">
 				<div className="flex items-center gap-2 text-xs">
-					<CheckCircle2 className="w-4 h-4 text-[var(--primary)] shrink-0" />
+					<CheckCircle2 className="w-4 h-4 text-[var(--primary-text)] shrink-0" />
 					<span className="font-medium text-[var(--ink)]">
 						{hasAnyAbnormality
 							? "Экспресс-оценка дёсен по 6 сегментам (есть отклонения)"
@@ -86,7 +86,7 @@ export const PerioPsrSextantsGrid: React.FC<PerioPsrSextantsGridProps> = React.m
 							}`}
 						>
 							<span className="font-mono text-[10.5px]">{s.id}</span>
-							<span className="text-[10.5px] font-bold text-[var(--primary)]">{cur.code}</span>
+							<span className="text-[10.5px] font-bold text-[var(--primary-text)]">{cur.code}</span>
 						</DenteButton>
 					);
 				})}
@@ -100,7 +100,7 @@ export const PerioPsrSextantsGrid: React.FC<PerioPsrSextantsGridProps> = React.m
 					<div
 						key={s.id}
 						data-testid={`psr-sextant-card-${s.id}`}
-						className={`p-3 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] flex-col gap-2 hover:border-[var(--primary)]/40 transition-colors ${isMobileActive ? "flex" : "hidden sm:flex"}`}
+						className={`p-3 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] flex-col gap-2 hover:border-[var(--teal-border)] transition-colors ${isMobileActive ? "flex" : "hidden sm:flex"}`}
 					>
 						<div className="flex items-center justify-between gap-2">
 							<div>
@@ -116,7 +116,7 @@ export const PerioPsrSextantsGrid: React.FC<PerioPsrSextantsGridProps> = React.m
 								onClick={() => onToggleAsterisk(s.id)}
 								className={`touch-manipulation min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[36px] h-auto px-2 rounded-md font-bold text-xs border shrink-0 ${
 									cur.asterisk
-										? "bg-[var(--danger,#e11d48)] hover:bg-[var(--danger,#e11d48)] text-white border-[var(--danger,#e11d48)] shadow-xs"
+										? "bg-[var(--bad-bg)] hover:bg-[var(--bad-bg)] text-[var(--bad-fg)] border-[var(--bad-fg)] shadow-xs"
 										: "bg-[var(--paper)] text-[var(--muted)] border-[var(--line)] hover:text-[var(--danger,#e11d48)]"
 								}`}
 								title="Отметить фуркацию, подвижность II–III ст. или рецессию"
@@ -135,8 +135,8 @@ export const PerioPsrSextantsGrid: React.FC<PerioPsrSextantsGridProps> = React.m
 									aria-pressed={cur.code === code}
 									className={`min-h-[44px] min-w-[44px] sm:min-h-[36px] h-auto px-0 rounded-lg text-xs font-bold flex flex-col items-center justify-center border ${
 										cur.code === code
-											? "bg-[var(--primary-soft)] text-[var(--primary)] border-[var(--primary)]"
-											: "bg-[var(--paper)] text-[var(--ink)] border-[var(--line)] hover:border-[var(--primary)]"
+											? "bg-[var(--teal-soft)] text-[var(--primary-text)] border-[var(--teal-border)]"
+											: "bg-[var(--paper)] text-[var(--ink)] border-[var(--line)] hover:border-[var(--teal-border)]"
 									}`}
 								>
 									<span className="text-sm font-semibold">{code}</span>

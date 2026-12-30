@@ -19,21 +19,21 @@ export const BankInstallmentHeader: React.FC<BankInstallmentHeaderProps> = ({
 	return (
 		<header className="bank-installment-header">
 			<div className="flex items-center gap-3">
-				<div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[var(--primary-soft)] text-[var(--primary)] border border-[var(--primary)]/20">
+				<div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[var(--teal-surface)] text-[var(--primary-text)] border border-[var(--teal-border)]">
 					<CreditCard className="h-6 w-6" />
 				</div>
 				<div>
 					<h3
 						id="bank-installment-title"
-						className="text-base font-bold text-[var(--ink)] flex items-center gap-2 m-0"
+						className="text-base font-bold text-[var(--ink)] flex flex-wrap items-center gap-2 m-0"
 					>
 						Оформление банковской рассрочки
-						<span className="rounded-full bg-emerald-500/10 px-2.5 py-0.5 text-xs font-bold text-emerald-700 dark:text-emerald-300 border border-emerald-500/30">
+						<span className="rounded-full bg-[var(--ok-bg)] px-2.5 py-0.5 text-xs font-bold text-[var(--ok-fg)] border border-[var(--ok-fg)]/30">
 							0% переплат
 						</span>
 					</h3>
 					<p className="text-xs text-[var(--ink-muted)] m-0 mt-0.5">
-						{patientName} · {stageTitle} (
+						{patientName ? `${patientName} · ` : ""}{stageTitle} (
 						<strong className="text-[var(--ink)]">
 							{formatKopecksRu(stageAmountKopecks)}
 						</strong>

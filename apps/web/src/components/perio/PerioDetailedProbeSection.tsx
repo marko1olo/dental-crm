@@ -125,11 +125,11 @@ export const PerioDetailedProbeSection: React.FC<PerioDetailedProbeSectionProps>
 								isMissing
 									? "opacity-50 bg-[var(--paper-soft)] border-[var(--line)] text-[var(--muted)]"
 									: isSelected
-										? "bg-[var(--primary-soft)] border-[var(--primary)] ring-1 ring-[var(--primary)] shadow-xs"
-										: "bg-[var(--paper)] text-[var(--ink)] border-[var(--line)] hover:border-[var(--primary)] hover:bg-[var(--paper-soft)]"
+										? "bg-[var(--teal-soft)] border-[var(--teal-border)] ring-1 ring-[var(--teal-ring)] shadow-xs"
+										: "bg-[var(--paper)] text-[var(--ink)] border-[var(--line)] hover:border-[var(--teal-border)] hover:bg-[var(--paper-soft)]"
 							}`}
 						>
-							<span className={`text-[11px] font-bold ${isMissing ? "text-[var(--muted)] line-through" : isSelected ? "text-[var(--primary)]" : "text-[var(--ink)]"}`}>
+							<span className={`text-[11px] font-bold ${isMissing ? "text-[var(--muted)] line-through" : isSelected ? "text-[var(--primary-text)]" : "text-[var(--ink)]"}`}>
 								{num}
 							</span>
 							<div className="flex items-center gap-0.5 mt-0.5">
@@ -165,7 +165,7 @@ export const PerioDetailedProbeSection: React.FC<PerioDetailedProbeSectionProps>
 				size="md"
 				onClick={onToggleDetailedExpanded}
 				data-testid="psr-toggle-detailed-btn"
-				className="w-full min-h-[44px] sm:min-h-[36px] !px-3 py-2 rounded-xl bg-[var(--paper-soft)] text-left text-xs font-bold text-[var(--ink)] hover:text-[var(--primary)] [&>span]:flex [&>span]:w-full [&>span]:items-center [&>span]:justify-between [&>span]:gap-2"
+				className="w-full min-h-[44px] sm:min-h-[36px] !px-3 py-2 rounded-xl bg-[var(--paper-soft)] text-left text-xs font-bold text-[var(--ink)] hover:text-[var(--primary-text)] [&>span]:flex [&>span]:w-full [&>span]:items-center [&>span]:justify-between [&>span]:gap-2"
 			>
 				<span className="sm:hidden">Карта зондирования (32 зуба)</span>
 				<span className="hidden sm:inline">Анатомическая карта зондирования (ВЧ 18–28 / НЧ 48–38)</span>
@@ -206,7 +206,7 @@ export const PerioDetailedProbeSection: React.FC<PerioDetailedProbeSectionProps>
 											onClick={() => onUpdateMobility(m)}
 											className={`touch-manipulation min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[36px] px-2 rounded-lg text-xs font-bold ${
 												activeMob
-													? "bg-[var(--primary-soft)] text-[var(--primary)] border-[var(--primary)] ring-1 ring-[var(--primary)]"
+													? "bg-[var(--teal-soft)] text-[var(--primary-text)] border-[var(--teal-border)] ring-1 ring-[var(--teal-ring)]"
 													: "bg-[var(--paper-soft)] text-[var(--ink)] border-[var(--line)] hover:border-[var(--line-strong)]"
 											}`}
 										>
@@ -229,7 +229,7 @@ export const PerioDetailedProbeSection: React.FC<PerioDetailedProbeSectionProps>
 													onClick={() => onUpdateFurcation?.(f)}
 													className={`touch-manipulation min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[36px] px-2 rounded-lg text-xs font-bold ${
 														activeFurc
-															? "bg-[var(--danger,#e11d48)]/15 text-[var(--danger,#e11d48)] border-[var(--danger,#e11d48)] ring-1 ring-[var(--danger,#e11d48)]"
+															? "bg-[var(--bad-bg)] text-[var(--bad-fg)] border-[var(--bad-fg)] ring-1 ring-[var(--bad-fg)]/40"
 															: "bg-[var(--paper-soft)] text-[var(--ink)] border-[var(--line)] hover:border-[var(--line-strong)]"
 													}`}
 												>
@@ -274,7 +274,7 @@ export const PerioDetailedProbeSection: React.FC<PerioDetailedProbeSectionProps>
 										title={activeTooth?.isMissing ? `Зуб #${selectedToothNum} удален` : `${site.label}: глубина ${depth} мм, рецессия ${gm} мм, CAL ${cal} мм${isBop ? ", BOP+" : ""}${isSupp ? ", нагноение" : ""}`}
 										className={`touch-manipulation min-h-[44px] sm:min-h-[38px] h-auto px-2 py-1.5 rounded-xl text-xs justify-between gap-1 ${
 											isSelectedSite
-												? "bg-[var(--primary-soft)] text-[var(--primary)] font-bold border-[var(--primary)] ring-1 ring-[var(--primary)]"
+												? "bg-[var(--teal-soft)] text-[var(--primary-text)] font-bold border-[var(--teal-border)] ring-1 ring-[var(--teal-ring)]"
 												: "bg-[var(--paper)] text-[var(--muted)] border-[var(--line)] hover:border-[var(--line-strong)]"
 										}`}
 									>
@@ -304,8 +304,8 @@ export const PerioDetailedProbeSection: React.FC<PerioDetailedProbeSectionProps>
 										onClick={() => onUpdateDepth(d)}
 										className={`touch-manipulation min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[32px] px-1 rounded-lg text-xs font-bold ${
 											(activeSite?.probingDepthMm ?? 2) === d
-												? "bg-[var(--primary-soft)] text-[var(--primary)] border-[var(--primary)] ring-1 ring-[var(--primary)]"
-												: "hover:border-[var(--primary)] hover:bg-[var(--paper-soft)]"
+												? "bg-[var(--teal-soft)] text-[var(--primary-text)] border-[var(--teal-border)] ring-1 ring-[var(--teal-ring)]"
+												: "hover:border-[var(--teal-border)] hover:bg-[var(--paper-soft)]"
 										}`}
 									>
 										{d}
@@ -323,7 +323,7 @@ export const PerioDetailedProbeSection: React.FC<PerioDetailedProbeSectionProps>
 									className={`touch-manipulation min-h-[44px] sm:min-h-[36px] px-2.5 rounded-xl text-xs font-bold ${
 										activeSiteBop
 											? "bg-[var(--danger-soft,rgba(225,29,72,0.15))] text-[var(--danger,#e11d48)] border-[var(--danger,#e11d48)] ring-1 ring-[var(--danger,#e11d48)]"
-											: "hover:border-[var(--primary)]"
+											: "hover:border-[var(--teal-border)]"
 									}`}
 								>
 									{activeSiteBop ? "✓ Кровоточивость (BOP+)" : "BOP+"}
@@ -338,7 +338,7 @@ export const PerioDetailedProbeSection: React.FC<PerioDetailedProbeSectionProps>
 									className={`touch-manipulation min-h-[44px] sm:min-h-[36px] px-2.5 rounded-xl text-xs font-bold ${
 										activeSitePlaque
 											? "bg-[var(--warning-soft,rgba(245,158,11,0.15))] text-[var(--warning,#f59e0b)] border-[var(--warning,#f59e0b)] ring-1 ring-[var(--warning,#f59e0b)]"
-											: "hover:border-[var(--primary)]"
+											: "hover:border-[var(--teal-border)]"
 									}`}
 								>
 									{activeSitePlaque ? "✓ Налёт+" : "Налёт+"}
@@ -375,7 +375,7 @@ export const PerioDetailedProbeSection: React.FC<PerioDetailedProbeSectionProps>
 										onClick={() => onUpdateGingivalMargin?.(gm)}
 										className={`touch-manipulation min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[32px] px-1 rounded-lg text-xs font-bold ${
 											activeSiteGm === gm
-												? "bg-[var(--warning,#f59e0b)] text-white border-[var(--warning,#f59e0b)] hover:bg-[var(--warning,#f59e0b)]"
+												? "bg-[var(--warn-bg)] text-[var(--warn-fg)] border-[var(--warn-fg)] hover:bg-[var(--warn-bg)]"
 												: "hover:border-[var(--warning,#f59e0b)] hover:bg-[var(--paper-soft)]"
 										}`}
 									>

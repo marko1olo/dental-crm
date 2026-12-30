@@ -443,7 +443,7 @@ export const WelcomeSlideshowModal: React.FC<WelcomeSlideshowModalProps> = React
 								onClick={() => setCurrentIndex(index)}
 								className={
 									isSelected
-										? "border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)] font-semibold"
+										? "border-[var(--teal-border)] bg-[var(--teal-soft)] text-[var(--primary-text)] font-semibold"
 										: "text-[var(--ink-muted)]"
 								}
 							>
@@ -498,12 +498,12 @@ export const WelcomeSlideshowModal: React.FC<WelcomeSlideshowModalProps> = React
 									className={[
 										"justify-start p-2.5 text-left border",
 										isActive
-											? "border-[var(--primary)] bg-[var(--primary-soft)]/40"
+											? "border-[var(--teal-border)] bg-[var(--teal-surface)]"
 											: "border-[var(--line)] bg-[var(--paper-soft)] hover:border-[var(--line-strong)]",
 									].join(" ")}
 								>
 									<span className="flex items-start gap-2 w-full">
-										<span className="w-5 h-5 rounded-full bg-[var(--primary)] text-white inline-flex items-center justify-center text-[11px] font-bold shrink-0 mt-0.5">
+										<span className="w-5 h-5 rounded-full bg-[var(--primary)] text-[var(--primary-fg)] inline-flex items-center justify-center text-[11px] font-bold shrink-0 mt-0.5">
 											{callout.number}
 										</span>
 										<span className="min-w-0 space-y-0.5">
@@ -529,7 +529,7 @@ export const WelcomeSlideshowModal: React.FC<WelcomeSlideshowModalProps> = React
 							size="sm"
 							leftIcon={<BookOpen className="w-3.5 h-3.5 shrink-0" />}
 							onClick={handleOpenFullArticle}
-							className="text-[var(--primary)]"
+							className="text-[var(--primary-text)]"
 							data-testid="welcome-slideshow-open-article-btn"
 						>
 							Открыть подробный разбор в Базе знаний

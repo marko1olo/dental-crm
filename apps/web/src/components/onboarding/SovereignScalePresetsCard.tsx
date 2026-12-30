@@ -195,7 +195,7 @@ export function SovereignScalePresetsCard({
 		<div className="sovereign-presets-wrapper my-3" data-testid="sovereign-presets-card">
 			{!hideHeader && (
 				<div className="flex items-start gap-2.5 mb-3">
-					<div className="w-8 h-8 rounded-lg bg-teal-500/10 text-teal-600 dark:text-teal-400 flex items-center justify-center shrink-0 mt-0.5">
+					<div className="w-8 h-8 rounded-lg bg-[var(--teal-surface)] text-[var(--primary-text)] flex items-center justify-center shrink-0 mt-0.5">
 						<Sparkles size={16} aria-hidden="true" />
 					</div>
 					<div className="min-w-0 flex-1 space-y-0.5">

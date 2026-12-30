@@ -21,7 +21,7 @@ export const PEDIATRIC_PROTOCOL_PRESETS: readonly [
 		defaultMaterial: "Диплом за храбрость",
 		defaultToothFindingState: "Healthy",
 		icon: Award,
-		colorTheme: "border-[var(--primary)]/30 bg-[var(--primary)]/10 text-[var(--ink)]",
+		colorTheme: "border-[var(--teal-border)] bg-[var(--teal-surface)] text-[var(--ink)]",
 	},
 	{
 		id: "icon_infiltration",
@@ -43,7 +43,7 @@ export const PEDIATRIC_PROTOCOL_PRESETS: readonly [
 		defaultMaterial: "Светоотверждаемый инфильтрант (TEGDMA-матрица)",
 		defaultToothFindingState: "Watch",
 		icon: Sparkles,
-		colorTheme: "border-[var(--primary)]/30 bg-[var(--primary)]/10 text-[var(--ink)]",
+		colorTheme: "border-[var(--teal-border)] bg-[var(--teal-surface)] text-[var(--ink)]",
 	},
 	{
 		id: "caries_primary",
@@ -60,7 +60,7 @@ export const PEDIATRIC_PROTOCOL_PRESETS: readonly [
 		defaultMaterial: "Стеклоиономерный цемент (СИЦ)",
 		defaultToothFindingState: "Filled",
 		icon: Sparkles,
-		colorTheme: "border-[var(--primary)]/30 bg-[var(--primary)]/10 text-[var(--ink)]",
+		colorTheme: "border-[var(--teal-border)] bg-[var(--teal-surface)] text-[var(--ink)]",
 	},
 	{
 		id: "pulpotomy_primary",
@@ -77,7 +77,7 @@ export const PEDIATRIC_PROTOCOL_PRESETS: readonly [
 		defaultMaterial: "Биосиликатный цемент",
 		defaultToothFindingState: "EndoTreated",
 		icon: Activity,
-		colorTheme: "border-[var(--primary)]/30 bg-[var(--primary)]/10 text-[var(--ink)]",
+		colorTheme: "border-[var(--teal-border)] bg-[var(--teal-surface)] text-[var(--ink)]",
 	},
 	{
 		id: "silvering_deep_fluoridation",
@@ -99,7 +99,7 @@ export const PEDIATRIC_PROTOCOL_PRESETS: readonly [
 		defaultMaterial: "Препарат глубокого фторирования эмали и дентина (фторсиликат + гидроксид кальция)",
 		defaultToothFindingState: "Watch",
 		icon: Droplets,
-		colorTheme: "border-[var(--primary)]/30 bg-[var(--primary)]/10 text-[var(--ink)]",
+		colorTheme: "border-[var(--teal-border)] bg-[var(--teal-surface)] text-[var(--ink)]",
 	},
 	{
 		id: "fissure_sealing",
@@ -116,7 +116,7 @@ export const PEDIATRIC_PROTOCOL_PRESETS: readonly [
 		defaultMaterial: "Светоотверждаемый герметик фиссур",
 		defaultToothFindingState: "Healthy",
 		icon: ShieldCheck,
-		colorTheme: "border-[var(--primary)]/30 bg-[var(--primary)]/10 text-[var(--ink)]",
+		colorTheme: "border-[var(--teal-border)] bg-[var(--teal-surface)] text-[var(--ink)]",
 	},
 	{
 		id: "extraction_primary_exfoliation",
@@ -133,7 +133,7 @@ export const PEDIATRIC_PROTOCOL_PRESETS: readonly [
 		defaultMaterial: "Аппликационный анестезирующий гель (вишня)",
 		defaultToothFindingState: "Extracted",
 		icon: Scissors,
-		colorTheme: "border-[var(--primary)]/30 bg-[var(--primary)]/10 text-[var(--ink)]",
+		colorTheme: "border-[var(--teal-border)] bg-[var(--teal-surface)] text-[var(--ink)]",
 	},
 	{
 		id: "standard_crown",
@@ -156,7 +156,7 @@ export const PEDIATRIC_PROTOCOL_PRESETS: readonly [
 		defaultMaterial: "Стандартная металлическая коронка для временных зубов",
 		defaultToothFindingState: "Crown",
 		icon: DentalCrown,
-		colorTheme: "border-[var(--primary)]/30 bg-[var(--primary)]/10 text-[var(--ink)]",
+		colorTheme: "border-[var(--teal-border)] bg-[var(--teal-surface)] text-[var(--ink)]",
 	},
 	{
 		id: "trauma_iadt",
@@ -178,7 +178,7 @@ export const PEDIATRIC_PROTOCOL_PRESETS: readonly [
 		defaultMaterial: "Титановая шинирующая лента для травм (TTS)",
 		defaultToothFindingState: "Watch",
 		icon: ShieldAlert,
-		colorTheme: "border-[var(--primary)]/30 bg-[var(--primary)]/10 text-[var(--ink)]",
+		colorTheme: "border-[var(--teal-border)] bg-[var(--teal-surface)] text-[var(--ink)]",
 	},
 	{
 		id: "space_maintainer",
@@ -199,6 +199,6 @@ export const PEDIATRIC_PROTOCOL_PRESETS: readonly [
 		defaultMaterial: "Ортодонтическое кольцо-петля (удерживатель места)",
 		defaultToothFindingState: "Crown",
 		icon: Disc,
-		colorTheme: "border-[var(--primary)]/30 bg-[var(--primary)]/10 text-[var(--ink)]",
+		colorTheme: "border-[var(--teal-border)] bg-[var(--teal-surface)] text-[var(--ink)]",
 	},
 ];

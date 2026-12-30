@@ -100,11 +100,11 @@ export function ZtlOcclusionDrawer({
 			{/* Заголовок */}
 			<div className="flex flex-wrap items-center justify-between gap-1 mb-2.5">
 				<div className="flex items-center gap-1.5 min-w-0">
-					<Sliders size={15} className="text-[var(--primary)] shrink-0" />
+					<Sliders size={15} className="text-[var(--primary-text)] shrink-0" />
 					<span className="text-xs font-bold text-[var(--ink)] truncate">
 						Окклюзия и артикулятор:
 					</span>
-					<span className="text-[11px] font-semibold px-1.5 py-0.5 rounded bg-[var(--primary)]/10 text-[var(--primary)]">
+					<span className="text-[11px] font-semibold px-1.5 py-0.5 rounded bg-[var(--teal-surface)] text-[var(--primary-text)]">
 						Цифровое моделирование CAD/CAM
 					</span>
 				</div>
@@ -130,7 +130,7 @@ export function ZtlOcclusionDrawer({
 								onClick={() => handleArticulatorClick(art.id)}
 								className={`font-semibold ${
 									isSelected
-										? "bg-[var(--primary)]/10 border-[var(--primary)] text-[var(--ink)] ring-1 ring-[var(--primary)] font-bold"
+										? "bg-[var(--teal-surface)] border-[var(--primary)] text-[var(--ink)] ring-1 ring-[var(--teal-ring)] font-bold"
 										: "text-[var(--ink-muted)] hover:bg-[var(--paper-soft)]"
 								}`}
 								data-testid={`articulator-chip-${art.id}`}
@@ -155,7 +155,7 @@ export function ZtlOcclusionDrawer({
 			{/* Окклюзионная схема ведения (Клыковое / Групповая / Защищенная) */}
 			<div className="pt-2 border-t border-[var(--line)]/60">
 				<div className="flex items-center gap-1 mb-1.5">
-					<Activity size={13} className="text-[var(--primary)]" />
+					<Activity size={13} className="text-[var(--primary-text)]" />
 					<span className="text-[11px] font-semibold text-[var(--ink)]">Схема ведения в латеротрузии:</span>
 				</div>
 				<div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 mb-2.5">
@@ -169,7 +169,7 @@ export function ZtlOcclusionDrawer({
 								onClick={() => handleGuidanceClick(opt.id)}
 								className={`!h-auto p-2 text-left flex-col items-stretch justify-between whitespace-normal [&>span]:whitespace-normal [&>span]:overflow-visible [&>span]:w-full ${
 									active
-										? "bg-[var(--primary)]/10 border-[var(--primary)] text-[var(--ink)]"
+										? "bg-[var(--teal-surface)] border-[var(--primary)] text-[var(--ink)]"
 										: "text-[var(--ink-muted)] hover:bg-[var(--paper-soft)]"
 								}`}
 								data-testid={`guidance-chip-${opt.id}`}
@@ -185,7 +185,7 @@ export function ZtlOcclusionDrawer({
 			{/* Углы суставного пути и угол Беннетта */}
 			<div className="pt-2 border-t border-[var(--line)]/60 flex flex-wrap items-center justify-between gap-3">
 				<div className="flex items-center gap-2">
-					<Compass size={13} className="text-[var(--primary)]" />
+					<Compass size={13} className="text-[var(--primary-text)]" />
 					<span className="text-[11px] font-semibold text-[var(--ink)]">Суставные углы (CAD/CAM):</span>
 				</div>
 				<div className="flex items-center gap-4">
@@ -198,7 +198,7 @@ export function ZtlOcclusionDrawer({
 								max={60}
 								value={currentSagittal}
 								onChange={(e) => handleSagittalChange(Number.parseInt(e.target.value, 10) || 33)}
-								className="h-7 text-center rounded-md border border-[var(--line)] bg-[var(--paper)] font-mono text-xs font-semibold text-[var(--ink)] focus:border-[var(--primary)] focus:outline-none"
+								className="h-7 text-center rounded-md border border-[var(--line)] bg-[var(--paper)] font-mono text-xs font-semibold text-[var(--ink)] focus:border-[var(--teal-border)] focus:outline-none"
 								data-testid="sagittal-angle-input"
 							/>
 						</div>
@@ -213,7 +213,7 @@ export function ZtlOcclusionDrawer({
 								max={30}
 								value={currentBennett}
 								onChange={(e) => handleBennettChange(Number.parseInt(e.target.value, 10) || 15)}
-								className="h-7 text-center rounded-md border border-[var(--line)] bg-[var(--paper)] font-mono text-xs font-semibold text-[var(--ink)] focus:border-[var(--primary)] focus:outline-none"
+								className="h-7 text-center rounded-md border border-[var(--line)] bg-[var(--paper)] font-mono text-xs font-semibold text-[var(--ink)] focus:border-[var(--teal-border)] focus:outline-none"
 								data-testid="bennett-angle-input"
 							/>
 						</div>

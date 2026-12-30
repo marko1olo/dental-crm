@@ -32,7 +32,7 @@ export const FranklStrategiesCard: React.FC<FranklStrategiesCardProps> = ({
 
 	return (
 		<div
-			className={`frankl-behavior-card p-4 sm:p-5 rounded-2xl bg-[var(--paper-soft,#f8fafc)] border border-[var(--line,#e2e8f0)] space-y-4 ${className}`.trim()}
+			className={`frankl-behavior-card p-4 sm:p-5 rounded-2xl bg-[var(--paper-soft)] border border-[var(--line)] space-y-4 ${className}`.trim()}
 			data-testid="frankl-behavior-card"
 			data-rating={rating}
 		>
@@ -44,7 +44,7 @@ export const FranklStrategiesCard: React.FC<FranklStrategiesCardProps> = ({
 							Шкала поведения Франкла (Frankl Scale)
 						</span>
 					</div>
-					<h3 className="text-sm sm:text-base font-extrabold text-[var(--ink,#0f172a)] truncate">
+					<h3 className="text-sm sm:text-base font-extrabold text-[var(--ink)] truncate">
 						Психоэмоциональный статус ребенка на приеме
 					</h3>
 				</div>
@@ -74,7 +74,7 @@ export const FranklStrategiesCard: React.FC<FranklStrategiesCardProps> = ({
 					className={`!h-auto min-h-[44px] px-3.5 sm:px-4 py-2 rounded-xl justify-between gap-2 font-bold text-xs sm:text-sm select-none whitespace-normal [&>span]:w-full [&>span]:flex [&>span]:items-center [&>span]:justify-between [&>span]:gap-2 ${
 						rating === 4
 							? "bg-[var(--success-soft)] border-[var(--success-line,var(--success))] text-[var(--success-ink,var(--success))] shadow-xs ring-2 ring-[var(--success)]/20"
-							: "hover:border-[var(--primary)]"
+							: "hover:border-[var(--teal-border)]"
 					}`}
 					title="Пресет: Поведение позитивное (Frankl 4/4), адаптация успешна, лечение без удержания"
 					data-testid="frankl-one-click-btn"
@@ -98,11 +98,11 @@ export const FranklStrategiesCard: React.FC<FranklStrategiesCardProps> = ({
 
 			{!readOnly && <FranklRatingButtonsGrid rating={rating} onChange={onChange} />}
 
-			<div className="p-3.5 rounded-xl bg-[var(--paper,#ffffff)] border border-[var(--line,#e2e8f0)] space-y-1.5 shadow-xs">
-				<div className="flex items-start gap-2 text-xs sm:text-sm text-[var(--ink,#0f172a)] font-medium min-w-0">
-					<Info className="w-4 h-4 text-[var(--primary,#0d9488)] shrink-0 mt-0.5" />
+			<div className="p-3.5 rounded-xl bg-[var(--paper)] border border-[var(--line)] space-y-1.5 shadow-xs">
+				<div className="flex items-start gap-2 text-xs sm:text-sm text-[var(--ink)] font-medium min-w-0">
+					<Info className="w-4 h-4 text-[var(--primary-text)] shrink-0 mt-0.5" />
 					<div className="min-w-0">
-						<strong className="font-bold text-[var(--ink,#0f172a)]">Клиническая картина: </strong>
+						<strong className="font-bold text-[var(--ink)]">Клиническая картина: </strong>
 						<span>{activeDef.clinicalSignsRu}</span>
 					</div>
 				</div>

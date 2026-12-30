@@ -54,7 +54,7 @@ export const BankInstallmentQrModal: React.FC<BankInstallmentQrModalProps> = (
 					onClose={onClose}
 				/>
 
-				<div className="p-6 space-y-5 text-xs text-[var(--ink,#0f172a)] max-h-[80vh] overflow-y-auto">
+				<div className="p-6 space-y-5 text-xs text-[var(--ink)] flex-1 min-h-0 overflow-y-auto">
 					<BankInstallmentProviderSelector
 						selectedProvider={selectedProvider}
 						onProviderChange={handleProviderChange}

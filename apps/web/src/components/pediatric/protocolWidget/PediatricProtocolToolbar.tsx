@@ -34,14 +34,14 @@ export const PediatricProtocolTopBar: React.FC<PediatricProtocolTopBarProps> = (
 	return (
 		<div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--line)] pb-2.5 min-h-[36px]">
 			<div className="flex items-center gap-2 min-w-0">
-				<div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--primary)]/10 text-[var(--primary)] shrink-0">
+				<div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--teal-surface)] text-[var(--primary-text)] shrink-0">
 					<ToothDeciduous className="h-4 w-4" />
 				</div>
 				<div className="flex items-center gap-1.5 min-w-0">
 					<span className="text-xs font-semibold text-[var(--ink-muted)] hidden sm:inline shrink-0">
 						Детский приём у кресла:
 					</span>
-					<span className="inline-flex items-center gap-1 rounded-md bg-[var(--primary)]/10 border border-[var(--primary)]/20 px-2 py-0.5 text-xs font-mono font-bold text-[var(--primary)] shrink-0">
+					<span className="inline-flex items-center gap-1 rounded-md bg-[var(--teal-surface)] border border-[var(--teal-border)] px-2 py-0.5 text-xs font-mono font-bold text-[var(--primary-text)] shrink-0">
 						Зуб {currentTooth}
 					</span>
 					<h2 className="text-xs sm:text-base font-extrabold text-[var(--ink)] truncate">
@@ -69,7 +69,7 @@ export const PediatricProtocolTopBar: React.FC<PediatricProtocolTopBarProps> = (
 					variant="secondary"
 					size="sm"
 					onClick={onApplyAdaptationVisit}
-					leftIcon={<Sparkles className="h-3.5 w-3.5 text-[var(--primary)] shrink-0" />}
+					leftIcon={<Sparkles className="h-3.5 w-3.5 text-[var(--primary-text)] shrink-0" />}
 					className="min-h-[48px] sm:min-h-[32px] sm:h-8 bg-[var(--paper-soft)] hover:bg-[var(--paper)]"
 					title="Адаптационный визит без сверления (Tell-Show-Do, игра, подарок)"
 					data-testid="pediatric-one-click-adaptation-btn"

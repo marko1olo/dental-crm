@@ -40,7 +40,7 @@ export const PediatricSedationControls: React.FC<PediatricSedationControlsProps>
 								onClick={() => handleN2OChange(presetN2O)}
 								className={`font-bold font-mono flex-1 ${
 									sedation.gasRatioN2O === presetN2O
-										? "bg-[var(--primary-soft)] text-[var(--primary)] border-[var(--primary)] ring-1 ring-[var(--primary)]/30"
+										? "bg-[var(--teal-soft)] text-[var(--primary-text)] border-[var(--teal-border)] ring-1 ring-[var(--teal-ring)]"
 										: ""
 								}`}
 							>
@@ -61,7 +61,7 @@ export const PediatricSedationControls: React.FC<PediatricSedationControlsProps>
 						</span>
 					</div>
 					<div className="flex items-center gap-2 text-[11px] text-[var(--ink-muted)]">
-						<Activity className="h-3.5 w-3.5 text-[var(--primary)] shrink-0" />
+						<Activity className="h-3.5 w-3.5 text-[var(--primary-text)] shrink-0" />
 						<span>{isSpO2Safe ? "Пульсоксиметрия в норме (SpO2 >= 95%)" : "Сатурация < 95% — усилить 100% O2"}</span>
 					</div>
 				</div>
@@ -69,11 +69,11 @@ export const PediatricSedationControls: React.FC<PediatricSedationControlsProps>
 
 			<div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--ink)] bg-[var(--paper)] p-2.5 rounded-xl border border-[var(--line)]">
 				<div className="flex items-center gap-1.5">
-					<Timer className="h-4 w-4 text-[var(--primary)] shrink-0" />
+					<Timer className="h-4 w-4 text-[var(--primary-text)] shrink-0" />
 					<span>Длительность подачи смеси:</span>
 					<span className="font-mono font-bold">{sedation.durationMinutes} мин</span>
 				</div>
-				<div className="flex items-center gap-1 text-[11px] text-[var(--primary)] font-semibold">
+				<div className="flex items-center gap-1 text-[11px] text-[var(--primary-text)] font-semibold">
 					<Check className="h-3.5 w-3.5" />
 					<span>Денитрогенизация: 100% O2 ({sedation.postOxygenationMinutes} мин)</span>
 				</div>

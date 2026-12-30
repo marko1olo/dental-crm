@@ -258,7 +258,7 @@ export const ContextualScreenHint: React.FC<ContextualScreenHintProps> = React.m
 			className="mx-4 mt-1.5 mb-0.5 max-[769px]:hidden shrink-0 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] px-3 py-1 flex flex-wrap lg:flex-nowrap items-center justify-between gap-2"
 		>
 			<div className="flex items-center gap-2 min-w-0 flex-1">
-				<Lightbulb className="w-4 h-4 text-[var(--primary)] shrink-0" aria-hidden="true" />
+				<Lightbulb className="w-4 h-4 text-[var(--primary-text)] shrink-0" aria-hidden="true" />
 				<div className="min-w-0 flex-1 flex flex-wrap lg:flex-nowrap items-baseline gap-x-2 gap-y-0.5">
 					<span className="text-xs font-semibold text-[var(--ink)] leading-snug shrink-0">
 						{spec.title}
@@ -277,7 +277,7 @@ export const ContextualScreenHint: React.FC<ContextualScreenHintProps> = React.m
 					size="sm"
 					onClick={handleOpenDetails}
 					leftIcon={<BookOpen className="w-3.5 h-3.5 shrink-0" />}
-					className="text-[var(--primary)] max-[769px]:min-h-[44px] max-[769px]:h-11"
+					className="text-[var(--primary-text)] max-[769px]:min-h-[44px] max-[769px]:h-11"
 					data-testid={`contextual-hint-more-${activeView}`}
 				>
 					Подробнее

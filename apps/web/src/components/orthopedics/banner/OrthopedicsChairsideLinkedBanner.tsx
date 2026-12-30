@@ -17,15 +17,15 @@ export function OrthopedicsChairsideLabOrderBanner({
 	return (
 		<div
 			data-testid="ortho-chairside-linked-lab-order-banner"
-			className="mb-2.5 p-2.5 sm:p-3 rounded-xl border border-[var(--primary)]/20 bg-[var(--paper-soft)] flex flex-wrap items-center justify-between gap-2.5"
+			className="mb-2.5 p-2.5 sm:p-3 rounded-xl border border-[var(--teal-border)] bg-[var(--paper-soft)] flex flex-wrap items-center justify-between gap-2.5"
 		>
 			<div className="min-w-0 flex-1 space-y-1">
 				<div className="flex items-center gap-2 flex-wrap">
-					<CheckCircle2 size={16} className="text-[var(--primary)] shrink-0" />
+					<CheckCircle2 size={16} className="text-[var(--primary-text)] shrink-0" />
 					<span data-testid="ortho-chairside-readiness-headline" className="text-xs font-bold text-[var(--ink)]">
 						{readinessHeadline}
 					</span>
-					<span className="px-1.5 py-0.5 rounded bg-[var(--primary)]/10 text-[var(--primary)] border border-[var(--primary)]/20 text-[10px] font-bold">
+					<span className="px-1.5 py-0.5 rounded bg-[var(--teal-surface)] text-[var(--primary-text)] border border-[var(--teal-border)] text-[10px] font-bold">
 						Примерка / фиксация
 					</span>
 				</div>
@@ -55,7 +55,7 @@ export function OrthopedicsChairsideLabOrderBanner({
 						size="md"
 						data-testid="banner-orthopedic-passport-btn"
 						onClick={onOpenPassportA4}
-						leftIcon={<FileText size={14} className="text-[var(--primary)] shrink-0" />}
+						leftIcon={<FileText size={14} className="text-[var(--primary-text)] shrink-0" />}
 						className="secondary-button min-h-[44px] sm:h-9 px-3 text-xs font-bold"
 						title="Сформировать Паспорт ортопедической конструкции и Гарантийный талон (А4)"
 					>
@@ -71,7 +71,7 @@ export function OrthopedicsChairsideLabOrderBanner({
 					leftIcon={<Check size={15} />}
 					className={`min-h-[44px] sm:h-9 px-3.5 rounded-lg text-xs font-medium shadow-xs ${
 						fittingConfirmed
-							? "bg-[var(--paper-soft)] text-[var(--primary)] border-[var(--primary)]/40"
+							? "bg-[var(--paper-soft)] text-[var(--primary-text)] border-[var(--teal-border)]"
 							: "bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)]"
 					}`}
 				>

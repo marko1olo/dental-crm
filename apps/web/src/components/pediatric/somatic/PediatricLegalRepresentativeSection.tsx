@@ -24,12 +24,12 @@ export const PediatricLegalRepresentativeSection: React.FC<PediatricLegalReprese
 		<div className="rounded-xl border border-[var(--line)] bg-[var(--paper)] p-3 space-y-2.5">
 			<div className="flex items-center justify-between gap-2">
 				<div className="flex items-center gap-1.5">
-					<UserCheck className="h-4 w-4 text-[var(--primary)] shrink-0" />
+					<UserCheck className="h-4 w-4 text-[var(--primary-text)] shrink-0" />
 					<span className="text-xs font-semibold text-[var(--ink)]">
 						Родитель / Законный представитель:
 					</span>
 				</div>
-				<span className="text-[11px] font-medium text-[var(--primary)] bg-[var(--primary-soft)] px-2 py-0.5 rounded-md border border-[var(--primary)]/20">
+				<span className="text-[11px] font-medium text-[var(--primary-text)] bg-[var(--teal-soft)] px-2 py-0.5 rounded-md border border-[var(--teal-border)]">
 					Родитель на приёме (норма)
 				</span>
 			</div>
@@ -51,7 +51,7 @@ export const PediatricLegalRepresentativeSection: React.FC<PediatricLegalReprese
 							onClick={() => setRepresentative((prev) => ({ ...prev, role: r }))}
 							className={`${
 								isSelected
-									? "bg-[var(--primary-soft)] text-[var(--primary)] border-[var(--primary)] font-semibold ring-1 ring-[var(--primary)]/25"
+									? "bg-[var(--teal-soft)] text-[var(--primary-text)] border-[var(--teal-border)] font-semibold ring-1 ring-[var(--teal-ring)]"
 									: "bg-[var(--paper-soft)] hover:bg-[var(--paper-strong)]"
 							}`}
 							data-testid={`chip-rep-role-${r.toLowerCase()}`}
@@ -88,7 +88,7 @@ export const PediatricLegalRepresentativeSection: React.FC<PediatricLegalReprese
 					data-testid="checkbox-pediatric-consent-signed"
 				/>
 				{isMinor15Plus && (
-					<span className="text-[10px] font-medium text-[var(--primary)]">
+					<span className="text-[10px] font-medium text-[var(--primary-text)]">
 						Пациент старше 15 лет (вправе подписать согласие лично)
 					</span>
 				)}

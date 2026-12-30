@@ -303,12 +303,12 @@ export const SoftScreenBeacon: React.FC<SoftScreenBeaconProps> = React.memo(({
 					aria-hidden="true"
 					className={[
 						"w-2.5 h-2.5 rounded-full bg-[var(--primary)] shrink-0 mt-1.5",
-						isLowSpec ? "" : "animate-pulse ring-4 ring-[var(--primary)]/20",
+						isLowSpec ? "" : "animate-pulse ring-4 ring-[var(--teal-ring)]",
 					]
 						.filter(Boolean)
 						.join(" ")}
 				/>
-				<Sparkles className="w-4 h-4 text-[var(--primary)] shrink-0 mt-0.5" aria-hidden="true" />
+				<Sparkles className="w-4 h-4 text-[var(--primary-text)] shrink-0 mt-0.5" aria-hidden="true" />
 				<div className="min-w-0 flex-1 space-y-0.5">
 					<h4 className="m-0 text-xs sm:text-sm font-semibold text-[var(--ink)] leading-snug">
 						{request.title}
@@ -372,7 +372,7 @@ export const SoftScreenBeacon: React.FC<SoftScreenBeaconProps> = React.memo(({
 					}}
 					className={[
 						"pointer-events-none fixed z-[185] rounded-xl border-2 border-[var(--primary)] shadow-md",
-						isLowSpec ? "" : "ring-4 ring-[var(--primary)]/20 animate-pulse",
+						isLowSpec ? "" : "ring-4 ring-[var(--teal-ring)] animate-pulse",
 					]
 						.filter(Boolean)
 						.join(" ")}

@@ -44,7 +44,7 @@ export const PediatricSomaticNormSection: React.FC<PediatricSomaticNormSectionPr
 			</div>
 
 			<div className="p-2.5 rounded-lg bg-[var(--paper-soft)] border border-[var(--line)] text-xs text-[var(--ink)] font-normal mb-2">
-				<div className="font-semibold text-[var(--primary)] mb-0.5">
+				<div className="font-semibold text-[var(--primary-text)] mb-0.5">
 					{somaticStatus.isNormal ? "Физиологическая норма:" : "Особый статус:"}
 				</div>
 				<div className="text-[11px] text-[var(--ink-muted)]">{somaticStatus.summaryRu}</div>

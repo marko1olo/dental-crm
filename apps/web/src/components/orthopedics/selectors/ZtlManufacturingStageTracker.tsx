@@ -21,7 +21,7 @@ export function ZtlManufacturingStageTracker({
 		<div className="mb-2.5 p-2.5 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] min-w-0 overflow-hidden">
 			<div className="flex flex-wrap items-center justify-between gap-1 mb-2">
 				<div className="flex items-center gap-1.5 min-w-0">
-					<Clock size={15} className="text-[var(--primary)] shrink-0" />
+					<Clock size={15} className="text-[var(--primary-text)] shrink-0" />
 					<span className="text-xs font-bold text-[var(--ink)] truncate">
 						Этапы изготовления ЗТЛ:
 					</span>
@@ -46,9 +46,9 @@ export function ZtlManufacturingStageTracker({
 								stg.step === 5 ? "col-span-2 sm:col-span-1" : ""
 							} ${
 								isSelected
-									? "bg-[var(--primary-soft)] text-[var(--primary)] border-[var(--primary)] shadow-xs ring-1 ring-[var(--primary)]/40"
+									? "bg-[var(--teal-soft)] text-[var(--primary-text)] border-[var(--teal-border)] shadow-xs ring-1 ring-[var(--teal-ring)]"
 									: isPassed
-									? "bg-[var(--primary-soft)] text-[var(--ink)] border-[var(--primary)]/30"
+									? "bg-[var(--teal-surface)] text-[var(--ink)] border-[var(--teal-border)]"
 									: "bg-[var(--paper)] text-[var(--ink-muted)] border-[var(--line)] hover:bg-[var(--paper-subtle)]"
 							}`}
 							data-testid={`chairside-stage-${stg.id}`}

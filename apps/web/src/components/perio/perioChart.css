@@ -13,7 +13,7 @@
 
 .perio-primary-cta-btn {
 	background-color: var(--primary);
-	color: #ffffff;
+	color: var(--primary-fg);
 }
 
 .perio-primary-cta-btn:hover {
@@ -22,10 +22,10 @@
 
 .perio-primary-cta-btn svg,
 .perio-primary-cta-btn span {
-	color: #ffffff;
+	color: var(--primary-fg);
 }
 
-@media (max-width: 768px) {
+@media (max-width: 767.98px) {
 	.perio-desktop-primary-cta {
 		display: none;
 	}

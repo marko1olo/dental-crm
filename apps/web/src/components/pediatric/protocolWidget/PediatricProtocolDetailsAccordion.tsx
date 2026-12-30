@@ -41,7 +41,7 @@ export const PediatricProtocolDetailsAccordion: React.FC<
 								onClick={() => onSelectTooth(t)}
 								className={`!min-w-[48px] !px-2.5 font-mono text-xs font-bold select-none ${
 									isSelected
-										? "bg-[var(--primary-soft)] text-[var(--primary)] border-[var(--primary)] ring-1 ring-[var(--primary)]/30 scale-105"
+										? "bg-[var(--teal-soft)] text-[var(--primary-text)] border-[var(--teal-border)] ring-1 ring-[var(--teal-ring)] scale-105"
 										: ""
 								}`}
 								data-testid={`pediatric-tooth-chip-${t}`}

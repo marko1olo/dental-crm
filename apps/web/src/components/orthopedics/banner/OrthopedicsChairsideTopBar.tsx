@@ -22,7 +22,7 @@ export function OrthopedicsChairsideTopBar({
 	return (
 		<div className="flex flex-wrap items-center justify-between gap-2.5 pb-2.5 mb-2.5 border-b border-[var(--line)]">
 			<div className="flex items-center gap-2">
-				<DentalCrown size={18} className="text-[var(--primary)] shrink-0" />
+				<DentalCrown size={18} className="text-[var(--primary-text)] shrink-0" />
 				<div className="leading-tight">
 					<h3 className="text-xs sm:text-sm font-bold text-[var(--ink)] tracking-tight">
 						Ортопедический протокол у кресла
@@ -46,7 +46,7 @@ export function OrthopedicsChairsideTopBar({
 							onChange={(e) => onChangeActiveTeethInput(e.target.value)}
 							placeholder="16, 21"
 							aria-label="Номера зубов FDI"
-							className="min-h-[44px] sm:h-9 px-2.5 text-xs font-mono font-bold rounded-lg border border-[var(--line)] bg-[var(--paper-subtle)] text-[var(--ink)] focus:outline-hidden focus:ring-1 focus:ring-[var(--primary)]"
+							className="min-h-[44px] sm:h-9 px-2.5 text-xs font-mono font-bold rounded-lg border border-[var(--line)] bg-[var(--paper-subtle)] text-[var(--ink)] focus:outline-hidden focus:ring-1 focus:ring-[var(--teal-ring)]"
 							data-testid="ortho-teeth-input"
 						/>
 					</div>
@@ -56,10 +56,10 @@ export function OrthopedicsChairsideTopBar({
 					className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[var(--line)] bg-[var(--paper-subtle)] text-xs min-h-[44px] sm:h-9"
 					data-testid="attached-xray-badge"
 				>
-					<Camera size={15} className={activeXrayUrl ? "text-[var(--primary)] shrink-0" : "text-[var(--ink-muted)] shrink-0"} />
+					<Camera size={15} className={activeXrayUrl ? "text-[var(--primary-text)] shrink-0" : "text-[var(--ink-muted)] shrink-0"} />
 					{activeXrayUrl ? (
 						<div className="flex items-center gap-1.5">
-							<span className="text-[var(--primary)] font-bold truncate max-w-[110px]" title="Снимок визита прикреплен к наряду ЗТЛ">
+							<span className="text-[var(--primary-text)] font-bold truncate max-w-[110px]" title="Снимок визита прикреплен к наряду ЗТЛ">
 								Снимок привязан
 							</span>
 							<DenteButton
@@ -67,7 +67,7 @@ export function OrthopedicsChairsideTopBar({
 								variant="ghost"
 								size="sm"
 								onClick={onDetachXray}
-								className="h-auto min-h-0 px-0.5 text-xs text-[var(--ink-muted)] hover:text-[var(--danger)] font-bold"
+								className="max-md:min-h-[44px] max-md:min-w-[44px] h-auto min-h-0 px-0.5 text-xs text-[var(--ink-muted)] hover:text-[var(--danger)] font-bold"
 								title="Открепить снимок"
 								aria-label="Открепить снимок"
 								leftIcon={<X className="w-3.5 h-3.5 shrink-0 text-current" />}
@@ -100,7 +100,7 @@ export function OrthopedicsChairsideTopBar({
 								onClick={() => onChangeJawScope(isSelected ? "none" : scope)}
 								className={`min-h-[44px] sm:min-h-[30px] h-auto px-2.5 text-xs font-bold rounded-md ${
 									isSelected
-										? "bg-[var(--primary-soft)] text-[var(--primary)] border-[var(--primary)] shadow-xs"
+										? "bg-[var(--teal-soft)] text-[var(--primary-text)] border-[var(--teal-border)] shadow-xs"
 										: "text-[var(--ink-muted)] hover:text-[var(--ink)] border-transparent bg-transparent"
 								}`}
 								title={labels[scope].full}
@@ -118,10 +118,10 @@ export function OrthopedicsChairsideTopBar({
 						variant="secondary"
 						size="md"
 						onClick={onToggle3dViewer}
-						leftIcon={<Box className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />}
+						leftIcon={<Box className="w-3.5 h-3.5 text-[var(--primary-text)] shrink-0" />}
 						className={`min-h-[44px] sm:h-9 px-2.5 rounded-lg text-xs font-semibold ${
 							is3dViewerOpen
-								? "bg-[var(--primary)]/10 text-[var(--primary)] border-[var(--primary)]/40 shadow-xs"
+								? "bg-[var(--teal-surface)] text-[var(--primary-text)] border-[var(--teal-border)] shadow-xs"
 								: "bg-[var(--paper-subtle)] text-[var(--ink)] hover:bg-[var(--paper-soft)]"
 						}`}
 						title="3D Интраоральный просмотрщик челюстей и прикуса"

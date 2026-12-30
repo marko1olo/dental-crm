@@ -93,7 +93,7 @@ export const PerioProtocolsAndConclusion: React.FC<PerioProtocolsAndConclusionPr
 								onClick={() => onSelectProtocol(proto)}
 								className={`min-h-[44px] !h-auto p-3 rounded-xl text-left text-xs border flex flex-col justify-between gap-1.5 items-stretch ${
 									isSelected
-										? "bg-[var(--primary-soft)] text-[var(--ink)] border-[var(--primary)]"
+										? "bg-[var(--teal-soft)] text-[var(--ink)] border-[var(--teal-border)]"
 										: "bg-[var(--paper)] text-[var(--ink)] border-[var(--line)] hover:border-[var(--line-strong)]"
 								}`}
 							>
@@ -101,11 +101,11 @@ export const PerioProtocolsAndConclusion: React.FC<PerioProtocolsAndConclusionPr
 									{proto.titleRu}
 								</div>
 								<div className="w-full flex items-center justify-between gap-2 pt-1 text-[11px]">
-									<span className="font-semibold text-[var(--primary)] tabular-nums">
+									<span className="font-semibold text-[var(--primary-text)] tabular-nums">
 										{wholeRub} ₽
 									</span>
 									{isSelected ? (
-										<span className="text-[var(--primary)] font-medium">Выбран</span>
+										<span className="text-[var(--primary-text)] font-medium">Выбран</span>
 									) : null}
 								</div>
 							</DenteButton>

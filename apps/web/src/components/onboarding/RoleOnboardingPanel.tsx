@@ -152,7 +152,7 @@ export const RoleOnboardingPanel: React.FC<RoleOnboardingPanelProps> = React.mem
 				<div className="flex items-start justify-between gap-2">
 					<div className="flex items-start gap-2 min-w-0 flex-1">
 						<Sparkles
-							className="w-4 h-4 text-[var(--primary)] shrink-0 mt-0.5"
+							className="w-4 h-4 text-[var(--primary-text)] shrink-0 mt-0.5"
 							aria-hidden="true"
 						/>
 						<h3 className="m-0 text-sm font-semibold text-[var(--ink)] leading-snug break-words">
@@ -265,7 +265,7 @@ export const RoleOnboardingPanel: React.FC<RoleOnboardingPanelProps> = React.mem
 										size="sm"
 										onClick={() => handleOpenArticle(step)}
 										leftIcon={<BookOpen className="w-3.5 h-3.5 shrink-0" />}
-										className="text-[var(--primary)]"
+										className="text-[var(--primary-text)]"
 										data-testid={`role-onboarding-help-${step.id}`}
 									>
 										Открыть разбор

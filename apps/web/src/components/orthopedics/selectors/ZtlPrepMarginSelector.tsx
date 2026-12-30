@@ -16,7 +16,7 @@ export function ZtlPrepMarginSelector({
 		<div className="mb-2.5 p-2.5 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] min-w-0 overflow-hidden" data-testid="prep-margin-section">
 			<div className="flex flex-wrap items-center justify-between gap-1 mb-2">
 				<div className="flex items-center gap-1.5 min-w-0">
-					<DentalCrown size={15} className="text-[var(--primary)] shrink-0" />
+					<DentalCrown size={15} className="text-[var(--primary-text)] shrink-0" />
 					<span className="text-xs font-bold text-[var(--ink)] truncate">
 						Граница препарирования:
 					</span>
@@ -37,7 +37,7 @@ export function ZtlPrepMarginSelector({
 							onClick={() => onSelectPreparationMargin(margin.id, margin.labelRu)}
 							className={`min-h-[48px] !h-auto p-2 rounded-lg text-xs font-bold text-left border flex flex-col items-stretch justify-between min-w-0 whitespace-normal [&>span]:flex [&>span]:flex-col [&>span]:gap-0.5 [&>span]:whitespace-normal [&>span]:overflow-visible [&>span]:w-full ${
 								isSelected
-									? "bg-[var(--primary-soft)] border-[var(--primary)] text-[var(--ink)] ring-1 ring-[var(--primary)] shadow-xs"
+									? "bg-[var(--teal-soft)] border-[var(--teal-border)] text-[var(--ink)] ring-1 ring-[var(--teal-ring)] shadow-xs"
 									: "bg-[var(--paper)] border-[var(--line)] text-[var(--ink)] hover:bg-[var(--paper-subtle)]"
 							}`}
 							data-testid={`prep-margin-${margin.id}`}

@@ -26,15 +26,20 @@ export const BankInstallmentQrView: React.FC<BankInstallmentQrViewProps> = ({
 			className="qr-display-box space-y-3"
 			data-testid="bank-installment-qr-box"
 		>
-			<div className="flex items-center gap-1.5 text-xs font-bold text-slate-800 dark:text-slate-200">
-				<QrCode size={15} className="text-[var(--primary)]" />
+			<div className="flex items-center gap-1.5 text-xs font-bold text-[var(--ink)]">
+				<QrCode size={15} className="text-[var(--primary-text)]" />
 				<span>Сканируйте камерой телефона</span>
 			</div>
 
-			<div className="p-2 rounded-xl bg-white border border-slate-200 shadow-inner">
+			<div
+				className="p-2 rounded-xl bg-white dark:bg-white text-black border border-[var(--line)] shadow-inner"
+				data-preserve-white="true"
+			>
 				<TreatmentPlanQrCode
 					value={qrPayload}
 					size={170}
+					fgColor="#000000"
+					bgColor="#ffffff"
 					title="QR-код для оформления банковской рассрочки"
 				/>
 			</div>
@@ -52,7 +57,7 @@ export const BankInstallmentQrView: React.FC<BankInstallmentQrViewProps> = ({
 					onClick={onCopyLink}
 					className="flex-1"
 					data-testid="copy-installment-link-btn"
-					leftIcon={isCopied ? <Check size={14} className="text-emerald-500 shrink-0" /> : <Copy size={14} className="shrink-0" />}
+					leftIcon={isCopied ? <Check size={14} className="text-[var(--ok-fg)] shrink-0" /> : <Copy size={14} className="shrink-0" />}
 				>
 					{isCopied ? "Скопировано" : "Копировать"}
 				</DenteButton>
@@ -63,7 +68,7 @@ export const BankInstallmentQrView: React.FC<BankInstallmentQrViewProps> = ({
 					onClick={onSendSms}
 					className="flex-1"
 					data-testid="send-installment-sms-btn"
-					leftIcon={isSmsSent ? <Check size={14} className="text-emerald-500 shrink-0" /> : <Send size={14} className="shrink-0" />}
+					leftIcon={isSmsSent ? <Check size={14} className="text-[var(--ok-fg)] shrink-0" /> : <Send size={14} className="shrink-0" />}
 				>
 					{isSmsSent ? "Отправлено" : "СМС на телефон"}
 				</DenteButton>

@@ -70,7 +70,7 @@ export const SovereignPresetConfirmModal: React.FC<SovereignPresetConfirmModalPr
 					subtitle={confirmingPreset.subtitle}
 					cancelLabel="Отмена"
 					primaryAction={{
-						label: isApplying ? "Применение..." : "Подтвердить и применить",
+						label: isApplying ? "Применение" : "Подтвердить и применить",
 						onClick: handleConfirmClick,
 						loading: isApplying,
 						variant: "primary",
@@ -114,11 +114,11 @@ export const SovereignPresetConfirmModal: React.FC<SovereignPresetConfirmModalPr
 									"p-3.5 rounded-xl border space-y-2.5 transition-colors",
 									confirmWarning
 										? "border-[var(--bad-fg)] bg-[var(--bad-bg)]"
-										: "border-amber-500/40 bg-amber-500/10",
+										: "border-[var(--warn-fg)]/40 bg-[var(--warn-bg)]",
 								].join(" ")}
 							>
 								<div className="flex items-start gap-2">
-									<AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+									<AlertTriangle className="w-4 h-4 text-[var(--warn-fg)] shrink-0 mt-0.5" />
 									<div className="text-xs text-[var(--ink)] leading-relaxed">
 										<strong className="font-semibold">
 											Переход в режим одиночного кабинета:

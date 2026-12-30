@@ -28,7 +28,7 @@ export const PediatricParentMemoFranklSelect: React.FC<PediatricParentMemoFrankl
 							onClick={() => setFrankl(r)}
 							className={`px-2 text-xs select-none ${
 								isSelected
-									? "bg-[var(--primary-soft)] text-[var(--primary)] border-[var(--primary)] ring-1 ring-[var(--primary)]/30 font-semibold"
+									? "bg-[var(--teal-soft)] text-[var(--primary-text)] border-[var(--teal-border)] ring-1 ring-[var(--teal-ring)] font-semibold"
 									: ""
 							}`}
 							data-testid={`memo-frankl-btn-${r}`}

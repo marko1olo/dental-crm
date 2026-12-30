@@ -42,9 +42,10 @@ describe("Domain 24 Orthopedics: TASK-PROSTH-01 Cement Brand Chips & TASK-PROSTH
 				);
 			}
 
-			// Проверка активного стиля: dente-btn-pill и семантический токен var(--primary)
+			// Проверка активного стиля: dente-btn-pill и семантический токен var(--teal-surface)
 			assert.ok(html.includes("dente-btn-pill"), "Chips must use .dente-btn-pill class (Mandate 8am)");
-			assert.ok(html.includes("bg-[var(--primary)]/10"), "Active chip must use semantic token bg-[var(--primary)]/10");
+			assert.ok(html.includes("bg-[var(--teal-surface)]"), "Active chip must use semantic token bg-[var(--teal-surface)]");
+			assert.ok(html.includes("text-[var(--primary-text)]"), "Active chip must use semantic token text-[var(--primary-text)]");
 
 			// Проверка Apple HIG тач-таргета: min-h-[44px] sm:min-h-[32px]
 			assert.ok(html.includes("min-h-[44px]"), "Chips must enforce min-h-[44px] on mobile (Mandate 8ze, Apple HIG)");

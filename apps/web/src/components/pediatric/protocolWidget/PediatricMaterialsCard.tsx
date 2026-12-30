@@ -17,7 +17,7 @@ export const PediatricMaterialsCard: React.FC<PediatricMaterialsCardProps> = ({
 	return (
 		<div>
 			<div className="mb-1.5 flex items-center justify-between">
-				<span className="text-xs font-bold text-[var(--ink,#0f172a)]">
+				<span className="text-xs font-bold text-[var(--ink)]">
 					Препарат / Материал протокола:
 				</span>
 				<span className="text-xs font-medium text-[var(--ink-muted,#64748b)] truncate">
@@ -35,14 +35,14 @@ export const PediatricMaterialsCard: React.FC<PediatricMaterialsCardProps> = ({
 							onClick={() => onSelectMaterial(mat)}
 							className={`!h-auto min-h-[48px] px-3 py-2 rounded-xl text-xs text-left justify-between gap-2 [&>span]:w-full [&>span]:flex [&>span]:items-center [&>span]:justify-between [&>span]:gap-2 ${
 								isSelected
-									? "border-[var(--primary)] bg-[var(--primary)]/10 font-bold text-[var(--ink,#0f172a)] ring-1 ring-[var(--primary)]/20"
+									? "border-[var(--teal-border)] bg-[var(--teal-surface)] font-bold text-[var(--ink)] ring-1 ring-[var(--teal-ring)]"
 									: "hover:bg-[var(--paper-soft,#f8fafc)]"
 							}`}
 							data-testid={`pediatric-material-btn-${mat.replace(/\s+/g, "_")}`}
 						>
 							<span className="truncate">{mat}</span>
 							{isSelected && (
-								<Check className="h-3.5 w-3.5 text-[var(--primary)] shrink-0" />
+								<Check className="h-3.5 w-3.5 text-[var(--primary-text)] shrink-0" />
 							)}
 						</DenteButton>
 					);

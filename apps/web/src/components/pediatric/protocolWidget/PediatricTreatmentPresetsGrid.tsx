@@ -25,11 +25,11 @@ export const PediatricTreatmentPresetsGrid: React.FC<PediatricTreatmentPresetsGr
 		<>
 			{isInvasiveProtocol && !consentSigned && (
 				<div
-					className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-500/40 bg-amber-500/10 p-2.5 text-xs text-amber-900 dark:text-amber-200"
+					className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--warn-fg)]/40 bg-[var(--warn-bg)] p-2.5 text-xs text-[var(--warn-fg)]"
 					data-testid="pediatric-consent-alert-banner"
 				>
 					<div className="flex items-center gap-2 min-w-0">
-						<AlertCircle className="h-4 w-4 text-amber-600 dark:text-amber-400 shrink-0" />
+						<AlertCircle className="h-4 w-4 text-[var(--warn-fg)] shrink-0" />
 						<span className="font-semibold truncate">
 							Выбрано инвазивное вмешательство. Требуется подтверждение согласия законного представителя.
 						</span>
@@ -38,7 +38,7 @@ export const PediatricTreatmentPresetsGrid: React.FC<PediatricTreatmentPresetsGr
 						variant="secondary"
 						size="sm"
 						onClick={onConfirmConsent}
-						className="border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)] font-semibold shrink-0"
+						className="border-[var(--teal-border)] bg-[var(--teal-soft)] text-[var(--primary-text)] font-semibold shrink-0"
 						data-testid="pediatric-btn-sign-consent"
 					>
 						Согласие оформлено
@@ -62,7 +62,7 @@ export const PediatricTreatmentPresetsGrid: React.FC<PediatricTreatmentPresetsGr
 								onClick={() => onSelectPreset(preset)}
 								className={`!h-auto min-h-[52px] flex-col items-stretch justify-center rounded-xl p-2.5 text-left select-none [&>span]:w-full ${
 									isCurrent
-										? `${preset.colorTheme} shadow-sm ring-2 ring-[var(--primary)]/20`
+										? `${preset.colorTheme} shadow-sm ring-2 ring-[var(--teal-ring)]`
 										: "hover:bg-[var(--paper-soft)]"
 								}`}
 								data-testid={`pediatric-preset-btn-${preset.id}`}
