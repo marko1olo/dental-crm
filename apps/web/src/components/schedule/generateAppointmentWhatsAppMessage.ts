@@ -11,6 +11,7 @@
  */
 
 import type { ClinicLocaleCode } from "@dental/shared";
+import { resolveClinicTimeZone } from "@dental/shared/time/clinicTime";
 import { clientLogger } from "../../services/logging/clientLogger";
 import {
 	getLocalizedAppointmentMessageCopy,
@@ -255,7 +256,9 @@ export function getAppointmentMessageTokens(
 
 	const startIso = appointmentStartsAt || params.startsAt || "";
 	const dateObj = new Date(startIso);
-	const safeTimeZone = params.timezone?.trim() || undefined;
+	const safeTimeZone = params.timezone?.trim()
+		? resolveClinicTimeZone(params.timezone)
+		: undefined;
 	const formattedDate = Number.isNaN(dateObj.getTime())
 		? startIso
 		: dateObj.toLocaleDateString(intlLocale, {
@@ -294,7 +297,7 @@ export function getAppointmentMessageTokens(
 
 	const clinic =
 		clinicName?.trim() ||
-		(localizedCopy ? localizedCopy.clinicFallback : "стоматологическую клинику DENTE");
+		(localizedCopy ? localizedCopy.clinicFallback : "стоматологическую клинику");
 	const rawAddress = clinicAddress?.trim() || "";
 	const addressPart = rawAddress
 		? localizedCopy
@@ -402,7 +405,7 @@ export function generateAppointmentSmsMessage(
 	const localizedCopy = getLocalizedAppointmentMessageCopy(resolvedLocale);
 	const startIso = appointmentStartsAt || params.startsAt || "";
 	const dateObj = new Date(startIso || Date.now());
-	const safeTimeZone = timezone?.trim() || undefined;
+	const safeTimeZone = timezone?.trim() ? resolveClinicTimeZone(timezone) : undefined;
 	const formattedDate = Number.isNaN(dateObj.getTime())
 		? startIso
 		: dateObj.toLocaleDateString(resolvedLocale, {
@@ -418,7 +421,9 @@ export function generateAppointmentSmsMessage(
 				...(safeTimeZone ? { timeZone: safeTimeZone } : {}),
 			});
 
-	const clinic = clinicName?.trim() || "DENTE";
+	const clinic =
+		clinicName?.trim() ||
+		(localizedCopy ? localizedCopy.clinicFallback : "стоматологическую клинику");
 	const safePatient = patientName?.trim() || "";
 	const safeCabinet = cabinetName?.trim() || "";
 	const safeDoctor = doctorName?.trim() || "";

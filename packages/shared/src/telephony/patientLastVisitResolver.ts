@@ -1,3 +1,5 @@
+import { resolveClinicTimeZone } from "../time/clinicTime.js";
+import { parseClinicInstantMs } from "./clinicInstantParsing.js";
 import type { PatientLastVisitSummary } from "./types.js";
 import type {
 	TelephonyAppointmentLike,
@@ -36,11 +38,15 @@ export function getAppointmentDoctorId(appointment: unknown): string | null {
 	return getNonEmptyStringField(appointment, ["doctorUserId", "doctorId"]);
 }
 
-export function getAppointmentTimestamp(appointment: unknown): number {
+export function getAppointmentTimestamp(
+	appointment: unknown,
+	clinicTimezone?: string | undefined,
+): number {
 	const startsAt = getAppointmentStartsAt(appointment);
 	if (!startsAt) return 0;
-	const time = new Date(startsAt).getTime();
-	return Number.isFinite(time) ? time : 0;
+	const tz = resolveClinicTimeZone(clinicTimezone);
+	const time = parseClinicInstantMs(startsAt, tz);
+	return time !== null && Number.isFinite(time) ? time : 0;
 }
 
 /**
@@ -51,6 +57,7 @@ export function resolvePatientLastVisit(
 	appointments: TelephonyAppointmentLike[] | null | undefined,
 	staff: TelephonyStaffMemberLike[] | null | undefined,
 	nowIso = new Date().toISOString(),
+	clinicTimezone?: string | undefined,
 ): PatientLastVisitSummary {
 	if (!patientId || !appointments || appointments.length === 0) {
 		return {
@@ -63,20 +70,22 @@ export function resolvePatientLastVisit(
 		};
 	}
 
-	const patientAppointments = appointments
-		.filter((a) => a.patientId === patientId)
-		.filter((a) => {
-			const dateStr = getAppointmentStartsAt(a);
-			return a.status === "completed" || Boolean(dateStr && dateStr <= nowIso);
-		})
-		.sort((a, b) => {
-			const timeA = getAppointmentTimestamp(a);
-			const timeB = getAppointmentTimestamp(b);
-			return timeB - timeA;
-		});
+	const tz = resolveClinicTimeZone(clinicTimezone);
+	const nowMs = parseClinicInstantMs(nowIso, tz) ?? Date.now();
 
-	const latest = patientAppointments[0];
-	if (!latest) {
+	const patientAppointments = appointments
+		.filter((a) => a.patientId === patientId && a.status !== "cancelled" && a.status !== "no_show")
+		.flatMap((a) => {
+			const startsAt = getAppointmentStartsAt(a);
+			const startsMs = parseClinicInstantMs(startsAt, tz);
+			if (!startsAt || startsMs === null) return [];
+			if (a.status !== "completed" && startsMs > nowMs) return [];
+			return [{ appt: a, startsAt, startsMs }];
+		})
+		.sort((a, b) => b.startsMs - a.startsMs);
+
+	const latestEntry = patientAppointments[0];
+	if (!latestEntry) {
 		return {
 			lastVisitDate: null,
 			formattedLastVisit: "Первичный приём (визитов нет)",
@@ -86,6 +95,7 @@ export function resolvePatientLastVisit(
 			isNewPatient: true,
 		};
 	}
+	const latest = latestEntry.appt;
 
 	let doctorName: string | null = null;
 	let doctorSpecialty: string | null = null;
@@ -101,22 +111,19 @@ export function resolvePatientLastVisit(
 		}
 	}
 
-	const rawDateStr = getAppointmentStartsAt(latest);
-	const dateObj = rawDateStr ? new Date(rawDateStr) : null;
-	const isValidDate = dateObj && !isNaN(dateObj.getTime());
-
-	const formattedLastVisit = isValidDate
-		? new Intl.DateTimeFormat("ru-RU", {
-				day: "numeric",
-				month: "short",
-				year: "numeric",
-				hour: "2-digit",
-				minute: "2-digit",
-			}).format(dateObj)
-		: "Первичный приём (визитов нет)";
+	const dateObj = new Date(latestEntry.startsMs);
+	const formattedLastVisit = new Intl.DateTimeFormat("ru-RU", {
+		day: "numeric",
+		month: "short",
+		year: "numeric",
+		hour: "2-digit",
+		minute: "2-digit",
+		hourCycle: "h23",
+		timeZone: tz,
+	}).format(dateObj);
 
 	return {
-		lastVisitDate: rawDateStr || null,
+		lastVisitDate: latestEntry.startsAt,
 		formattedLastVisit,
 		doctorName,
 		doctorSpecialty,

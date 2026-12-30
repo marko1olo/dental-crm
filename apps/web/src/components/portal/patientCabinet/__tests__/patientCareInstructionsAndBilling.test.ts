@@ -180,16 +180,42 @@ describe("Patient Care Instructions & Friendly Billing Engine", () => {
 			assert.ok(link.startsWith("sms:+79991234567?body="));
 		});
 
-		it("generateCareMemoSmsText returns concise SMS string", () => {
-			const memo = generateCareMemo({
+		it("generateCareMemoSmsText omits hardcoded dente.ru domain and honors explicit safe portalBaseUrl", () => {
+			const memoNoOrigin = generateCareMemo({
+				memoId: "memo-safe-1",
 				patientName: "Иван",
 				toothFdi: "36",
 				interventionType: "caries",
-				clinicName: "ДЕНТЕ",
+				clinicName: "Северный Берег",
 			});
-			const sms = generateCareMemoSmsText(memo);
-			assert.ok(sms.includes("ДЕНТЕ: Памятка после лечения зуба 36"));
-			assert.ok(sms.includes("https://dente.ru/m/"));
+			const smsNoOrigin = generateCareMemoSmsText(memoNoOrigin);
+			assert.ok(smsNoOrigin.includes("Северный Берег: Памятка после лечения зуба 36"));
+			assert.equal(smsNoOrigin.includes("dente.ru"), false, "Must NOT emit hardcoded dente.ru link");
+			assert.equal(smsNoOrigin.includes("https://"), false, "Must NOT invent external URL when portalBaseUrl is omitted");
+			assert.equal(memoNoOrigin.qrCodeSvg.includes("<svg"), true);
+
+			const memoUnsafeOrigin = generateCareMemo({
+				memoId: "memo-unsafe-1",
+				patientName: "Иван",
+				toothFdi: "36",
+				interventionType: "caries",
+				clinicName: "Северный Берег",
+				portalBaseUrl: "javascript:alert(1)",
+			});
+			assert.equal(generateCareMemoSmsText(memoUnsafeOrigin).includes("javascript:"), false);
+			assert.equal(generateCareMemoSmsText(memoUnsafeOrigin).includes("dente.ru"), false);
+
+			const memoWithOrigin = generateCareMemo({
+				memoId: "memo-org-42",
+				patientName: "Иван",
+				toothFdi: "36",
+				interventionType: "caries",
+				clinicName: "Северный Берег",
+				portalBaseUrl: "https://portal.sever-clinic.ru/",
+			});
+			const smsWithOrigin = generateCareMemoSmsText(memoWithOrigin);
+			assert.ok(smsWithOrigin.includes("https://portal.sever-clinic.ru/m/memo-org-42"));
+			assert.equal(smsWithOrigin.includes("dente.ru"), false);
 		});
 	});
 

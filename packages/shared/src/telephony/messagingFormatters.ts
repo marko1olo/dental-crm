@@ -1,40 +1,50 @@
+import { formatInClinicTz, resolveClinicTimeZone } from "../time/clinicTime.js";
+import { parseClinicInstantMs } from "./clinicInstantParsing.js";
 import { normalizePhoneDigits } from "./phoneFormatters.js";
 
 /**
- * 1-Click Messaging URL & Confirmation Templates (WhatsApp, SMS, Telegram)
+ * Messaging URL & Confirmation Templates (WhatsApp, SMS, Telegram)
  */
 
 export function generateAppointmentConfirmationMessage(params: {
 	patientName: string;
-	doctorName?: string | null;
+	doctorName?: string | null | undefined;
 	appointmentStartsAt: string;
-	clinicName?: string;
-	clinicAddress?: string | null;
-	templateType?: "confirmation" | "reminder" | "urgent";
+	clinicName?: string | undefined;
+	clinicAddress?: string | null | undefined;
+	clinicTimezone?: string | undefined;
+	templateType?: "confirmation" | "reminder" | "urgent" | undefined;
 }): string {
-	const dateObj = new Date(params.appointmentStartsAt);
-	const formattedDate = dateObj.toLocaleDateString("ru-RU", {
-		day: "numeric",
-		month: "long",
-		weekday: "short",
-	});
-	const formattedTime = dateObj.toLocaleTimeString("ru-RU", {
-		hour: "2-digit",
-		minute: "2-digit",
-	});
-	const doctor = params.doctorName ? ` к врачу ${params.doctorName}` : "";
-	const clinic = params.clinicName || "клинике DENTE";
-	const address = params.clinicAddress ? ` (${params.clinicAddress})` : "";
+	const tz = resolveClinicTimeZone(params.clinicTimezone);
+	const startsMs = parseClinicInstantMs(params.appointmentStartsAt, tz);
+	const formattedDate =
+		startsMs === null
+			? params.appointmentStartsAt.trim()
+			: new Intl.DateTimeFormat("ru-RU", {
+					day: "numeric",
+					month: "long",
+					weekday: "short",
+					timeZone: tz,
+				}).format(new Date(startsMs));
+	const formattedTime = startsMs === null ? "" : formatInClinicTz(startsMs, tz, "HH:mm");
+	const timePart = formattedTime ? ` в ${formattedTime}` : "";
+	const doctor = params.doctorName?.trim() ? ` к врачу ${params.doctorName.trim()}` : "";
+	const clinicRaw = params.clinicName?.trim() || "";
+	const clinicPhrase = clinicRaw ? ` в ${clinicRaw}` : "";
+	const address = params.clinicAddress?.trim() ? ` (${params.clinicAddress.trim()})` : "";
+	const greeting = params.patientName.trim()
+		? `Здравствуйте, ${params.patientName.trim()}!`
+		: "Здравствуйте!";
 
 	if (params.templateType === "urgent") {
-		return `Здравствуйте, ${params.patientName}! Ждём вас на срочный приём в ${clinic}${address}: ${formattedDate} в ${formattedTime}${doctor}. При себе необходимо иметь паспорт. Подтвердите визит ответным сообщением ДА.`;
+		return `${greeting} Ждём вас на срочный приём${clinicPhrase}${address}: ${formattedDate}${timePart}${doctor}. При себе необходимо иметь паспорт. Подтвердите визит ответным сообщением ДА.`;
 	}
 
 	if (params.templateType === "reminder") {
-		return `Здравствуйте, ${params.patientName}! Напоминаем о сегодняшнем визите в ${clinic}: ${formattedDate} в ${formattedTime}${doctor}. Пожалуйста, приходите за 5-10 минут до начала приёма.`;
+		return `${greeting} Напоминаем о сегодняшнем визите${clinicPhrase}${address}: ${formattedDate}${timePart}${doctor}. Пожалуйста, приходите за 5-10 минут до начала приёма.`;
 	}
 
-	return `Здравствуйте, ${params.patientName}! Напоминаем о вашей записи в ${clinic}: ${formattedDate} в ${formattedTime}${doctor}. Подтверждаете визит? Ответьте ДА или позвоните нам.`;
+	return `${greeting} Напоминаем о вашей записи${clinicPhrase}${address}: ${formattedDate}${timePart}${doctor}. Подтверждаете визит? Ответьте ДА или позвоните нам.`;
 }
 
 export function generateWhatsAppConfirmationUrl(phone: string, text: string): string {

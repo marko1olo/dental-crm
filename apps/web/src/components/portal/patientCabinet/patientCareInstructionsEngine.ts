@@ -7,6 +7,7 @@
  */
 
 import { escapeHtml, isValidFdiToothNumber, sanitizeSignatureSvg } from "@dental/shared";
+import { clientLogger } from "../../../services/logging/clientLogger.js";
 import { parseStrictFiniteNumber } from "../../../utils/strictNumberParsing.js";
 import { generateQrCodeSvg, getPortalClinicTodayYmd } from "./patientCabinetEngine.js";
 import {
@@ -165,6 +166,7 @@ export interface GenerateCareMemoInput {
 	readonly clinicName?: string | undefined;
 	readonly clinicPhone?: string | undefined;
 	readonly clinicEmergencyPhone?: string | undefined;
+	readonly portalBaseUrl?: string | undefined;
 	readonly customRecommendations?: readonly CareRecommendationItem[] | undefined;
 	readonly customMedications?: readonly PrescribedMedicationItem[] | undefined;
 	readonly warningSigns?: readonly string[] | undefined;
@@ -213,6 +215,24 @@ function normalizeCareMemoToothFdi(raw?: string | undefined): string {
 		}
 	}
 	return trimmed;
+}
+
+function resolveSafePortalBaseUrl(raw?: string | undefined): string | null {
+	const trimmed = (raw ?? "").trim();
+	if (!trimmed || !/^https?:\/\//i.test(trimmed)) return null;
+	try {
+		const parsed = new URL(trimmed);
+		if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
+			return null;
+		}
+		const normalizedPath = parsed.pathname.replace(/\/+$/, "");
+		return `${parsed.origin}${normalizedPath}`;
+	} catch (err) {
+		clientLogger.warn("[patientCareInstructionsEngine] Invalid portalBaseUrl ignored", err, {
+			portalBaseUrl: trimmed.slice(0, 120),
+		});
+		return null;
+	}
 }
 
 export function generateCareMemo(input: GenerateCareMemoInput): PatientCareMemo {
@@ -289,20 +309,44 @@ export function generateCareMemo(input: GenerateCareMemoInput): PatientCareMemo 
 
 	// Генерация компактного текста для SMS
 	const cleanPhone = patientPhone.replace(/\D/g, "");
-	const memoUrl = `https://dente.ru/m/${memoId}`;
+	const portalBaseUrl = resolveSafePortalBaseUrl(input.portalBaseUrl);
+	const encodedMemoId = encodeURIComponent(memoId);
+	const memoUrl = portalBaseUrl ? `${portalBaseUrl}/m/${encodedMemoId}` : null;
 	const smsToothPart = toothFdi ? ` зуба ${toothFdi}` : "";
-	const smsText = `${clinicName}: Памятка после лечения${smsToothPart} (${procedureName}): ${memoUrl}${clinicEmergencyPhone ? ` Дежурный врач: ${clinicEmergencyPhone}` : ""}`;
+	const emergencyPart = clinicEmergencyPhone ? ` Дежурный врач: ${clinicEmergencyPhone}` : "";
+	const smsText = memoUrl
+		? `${clinicName}: Памятка после лечения${smsToothPart} (${procedureName}): ${memoUrl}${emergencyPart}`
+		: `${clinicName}: Памятка после лечения${smsToothPart} (${procedureName}).${emergencyPart}`;
 	const smsDeepLink = buildSmsLink(patientPhone, smsText);
 
-	// Генерация QR-кода со ссылкой на памятку
+	// Генерация QR-кода: при наличии реального адреса портала — ссылка, иначе текстовая карточка памятки без чужого домена
 	const qrToothParam = toothFdi ? `&tooth=${encodeURIComponent(toothFdi)}` : "";
-	const qrPayload = `https://dente.ru/memo/${memoId}?patient=${encodeURIComponent(input.patientName)}${qrToothParam}&phone=${cleanPhone}`;
+	const qrFallbackSummary = [
+		clinicName,
+		`Памятка ${memoId}`,
+		procedureName,
+		...(toothFdi ? [`зуб ${toothFdi}`] : []),
+		...(clinicEmergencyPhone ? [`тел. ${clinicEmergencyPhone}`] : clinicPhone ? [`тел. ${clinicPhone}`] : []),
+	].join(" | ");
+	const qrPayload = portalBaseUrl
+		? `${portalBaseUrl}/memo/${encodedMemoId}?patient=${encodeURIComponent(input.patientName)}${qrToothParam}&phone=${cleanPhone}`
+		: qrFallbackSummary;
 	let qrCodeSvg = "";
 	try {
 		qrCodeSvg = generateQrCodeSvg(qrPayload, { size: 200 });
-	} catch {
-		// Fallback to compact memo URL if Cyrillic query params exceed QR capacity
-		qrCodeSvg = generateQrCodeSvg(`https://dente.ru/m/${memoId}`, { size: 200 });
+	} catch (err) {
+		clientLogger.warn("[patientCareInstructionsEngine] QR payload overflow, using compact fallback", err, {
+			memoId,
+		});
+		const compactQr = memoUrl ?? `MEMO:${memoId.slice(0, 120)}`;
+		try {
+			qrCodeSvg = generateQrCodeSvg(compactQr, { size: 200 });
+		} catch (fallbackErr) {
+			clientLogger.warn("[patientCareInstructionsEngine] Compact QR fallback overflow, truncating memoId", fallbackErr, {
+				memoId,
+			});
+			qrCodeSvg = generateQrCodeSvg(`MEMO:${memoId.slice(0, 64)}`, { size: 200 });
+		}
 	}
 
 	// Генерация печатного листа А4

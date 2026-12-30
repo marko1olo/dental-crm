@@ -30,6 +30,7 @@ import {
 	users,
 } from "../../db/schema.js";
 import { patientAccountBalancesRub } from "../../db/patientsQueryModules/patientBalanceAndDebtsQuery.js";
+import { clinicTimeZone } from "../reports/managerReports/timezone.js";
 import {
 	normalizePhoneNumber,
 	UUID_REGEX,
@@ -39,6 +40,7 @@ import {
 	formatKopecksToRub,
 	kopecksToRubles,
 	type Kopecks,
+	resolveClinicTimeZone,
 	resolvePatientCategory,
 	resolvePatientLastVisit,
 	resolvePatientSomaticAlerts,
@@ -123,6 +125,7 @@ export class CallerLookupService {
 		organizationId: string;
 		phone?: string | null | undefined;
 		patientId?: string | null | undefined;
+		nowIso?: string | undefined;
 		tx?: TenantDb | undefined;
 		logger?: { warn: (obj: unknown, msg?: string) => void; error: (obj: unknown, msg?: string) => void } | undefined;
 	}): Promise<CallerLookupResult> {
@@ -140,6 +143,7 @@ export class CallerLookupService {
 			organizationId: string;
 			phone?: string | null | undefined;
 			patientId?: string | null | undefined;
+			nowIso?: string | undefined;
 			logger?: { warn: (obj: unknown, msg?: string) => void; error: (obj: unknown, msg?: string) => void } | undefined;
 		},
 	): Promise<CallerLookupResult> {
@@ -324,8 +328,9 @@ export class CallerLookupService {
 					: null,
 		};
 
-		// 4. Query Appointments (upcoming & past) and Staff (doctors)
-		const nowIso = new Date().toISOString();
+		// 4. Query Appointments (upcoming & past) and Staff (doctors) in clinic IANA timezone
+		const nowIso = params.nowIso ?? new Date().toISOString();
+		const resolvedClinicTz = resolveClinicTimeZone(await clinicTimeZone(organizationId, tx));
 		const patientAppts = await tx
 			.select({
 				id: appointments.id,
@@ -378,6 +383,7 @@ export class CallerLookupService {
 			formattedAppts,
 			staffAdapted,
 			nowIso,
+			resolvedClinicTz,
 		);
 
 		const lastVisitSummary = resolvePatientLastVisit(
@@ -385,6 +391,7 @@ export class CallerLookupService {
 			formattedAppts,
 			staffAdapted,
 			nowIso,
+			resolvedClinicTz,
 		);
 
 		// 5. Resolve Somatic Alerts & Stop-factors

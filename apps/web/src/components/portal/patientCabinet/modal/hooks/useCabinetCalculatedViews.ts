@@ -83,7 +83,7 @@ export function useCabinetCalculatedViews(data: PatientPersonalCabinetData, sele
 			procedureName: nextAppt?.titleRu,
 			interventionType,
 			doctorName: nextAppt?.doctorName || data.curatingDoctor,
-			clinicName: nextAppt?.clinicName || "Стоматологическая клиника ДЕНТЕ",
+			clinicName: nextAppt?.clinicName || data.clinicInfo?.nameRu || data.clinicInfo?.legalName || "Стоматологическая клиника",
 		});
 	}, [data]);
 

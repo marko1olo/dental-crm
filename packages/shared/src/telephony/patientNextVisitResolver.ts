@@ -1,3 +1,6 @@
+import { formatInClinicTz, resolveClinicTimeZone } from "../time/clinicTime.js";
+import { parseClinicInstantMs, resolveClinicDayFlags } from "./clinicInstantParsing.js";
+import { getAppointmentDoctorId, getAppointmentStartsAt } from "./patientLastVisitResolver.js";
 import type { PatientNextVisitSummary } from "./types.js";
 import type {
 	TelephonyAppointmentLike,
@@ -5,13 +8,14 @@ import type {
 } from "./resolverTypes.js";
 
 /**
- * Resolves upcoming next visit date with full descriptive summary.
+ * Resolves upcoming next visit date with full descriptive summary in clinic IANA timezone.
  */
 export function resolvePatientNextVisit(
 	patientId: string | null | undefined,
 	appointments: TelephonyAppointmentLike[] | null | undefined,
 	staff: TelephonyStaffMemberLike[] | null | undefined,
 	nowIso = new Date().toISOString(),
+	clinicTimezone?: string | undefined,
 ): PatientNextVisitSummary {
 	if (!patientId || !appointments || appointments.length === 0) {
 		return {
@@ -29,14 +33,21 @@ export function resolvePatientNextVisit(
 		};
 	}
 
-	const upcoming = appointments
-		.filter((a) => a.patientId === patientId)
-		.filter((a) => a.status === "planned" || a.status === "confirmed")
-		.filter((a): a is TelephonyAppointmentLike & { startsAt: string } => typeof a.startsAt === "string" && a.startsAt >= nowIso)
-		.sort((a, b) => new Date(a.startsAt).getTime() - new Date(b.startsAt).getTime());
+	const tz = resolveClinicTimeZone(clinicTimezone);
+	const nowMs = parseClinicInstantMs(nowIso, tz) ?? Date.now();
 
-	const nextAppt = upcoming[0];
-	if (!nextAppt) {
+	const upcoming = appointments
+		.filter((a) => a.patientId === patientId && (a.status === "planned" || a.status === "confirmed"))
+		.flatMap((a) => {
+			const startsAt = getAppointmentStartsAt(a);
+			const startsMs = parseClinicInstantMs(startsAt, tz);
+			if (!startsAt || startsMs === null || startsMs < nowMs) return [];
+			return [{ appt: a, startsAt, startsMs }];
+		})
+		.sort((a, b) => a.startsMs - b.startsMs);
+
+	const nextEntry = upcoming[0];
+	if (!nextEntry) {
 		return {
 			hasNextVisit: false,
 			appointmentId: null,
@@ -51,11 +62,13 @@ export function resolvePatientNextVisit(
 			fullTextRu: "Следующий визит не запланирован",
 		};
 	}
+	const nextAppt = nextEntry.appt;
 
 	let doctorName: string | null = null;
 	let doctorSpecialty: string | null = null;
-	if (nextAppt.doctorUserId && staff) {
-		const doctor = staff.find((s) => s.id === nextAppt.doctorUserId);
+	const doctorId = getAppointmentDoctorId(nextAppt);
+	if (doctorId && staff) {
+		const doctor = staff.find((s) => s.id === doctorId);
 		if (doctor) {
 			doctorName = doctor.fullName;
 			if (doctor.specialties && doctor.specialties.length > 0) {
@@ -64,31 +77,17 @@ export function resolvePatientNextVisit(
 		}
 	}
 
-	const dateObj = new Date(nextAppt.startsAt);
-	const nowDate = new Date(nowIso);
-
-	const isToday =
-		dateObj.getFullYear() === nowDate.getFullYear() &&
-		dateObj.getMonth() === nowDate.getMonth() &&
-		dateObj.getDate() === nowDate.getDate();
-
-	const tomorrowDate = new Date(nowDate);
-	tomorrowDate.setDate(tomorrowDate.getDate() + 1);
-	const isTomorrow =
-		dateObj.getFullYear() === tomorrowDate.getFullYear() &&
-		dateObj.getMonth() === tomorrowDate.getMonth() &&
-		dateObj.getDate() === tomorrowDate.getDate();
+	const dateObj = new Date(nextEntry.startsMs);
+	const { isToday, isTomorrow } = resolveClinicDayFlags(nextEntry.startsMs, nowMs, tz);
 
 	const formattedDate = new Intl.DateTimeFormat("ru-RU", {
 		day: "numeric",
 		month: "long",
 		weekday: "short",
+		timeZone: tz,
 	}).format(dateObj);
 
-	const formattedTime = new Intl.DateTimeFormat("ru-RU", {
-		hour: "2-digit",
-		minute: "2-digit",
-	}).format(dateObj);
+	const formattedTime = formatInClinicTz(dateObj, tz, "HH:mm");
 
 	const prefix = isToday ? "Сегодня" : isTomorrow ? "Завтра" : formattedDate;
 	const docStr = doctorName ? ` (${doctorName})` : "";
@@ -105,7 +104,7 @@ export function resolvePatientNextVisit(
 		reason: nextAppt.reason || nextAppt.comment || null,
 		isToday,
 		isTomorrow,
-		startsAt: nextAppt.startsAt ?? null,
+		startsAt: nextEntry.startsAt,
 		fullTextRu,
 	};
 }

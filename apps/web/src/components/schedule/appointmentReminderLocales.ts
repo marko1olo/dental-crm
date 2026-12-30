@@ -42,7 +42,7 @@ const LOCALIZED_COPY: Record<
 > = {
 	"en-US": {
 		patientFallback: "Patient",
-		clinicFallback: "DENTE Dental Clinic",
+		clinicFallback: "the dental clinic",
 		dateTimeJoiner: "at",
 		addressPrefix: " at ",
 		doctorWithSpec: (specialty, name) => ` with ${specialty} ${name}`,
@@ -84,7 +84,7 @@ const LOCALIZED_COPY: Record<
 	},
 	"kk-KZ": {
 		patientFallback: "Пациент",
-		clinicFallback: "DENTE стоматологиялық клиникасы",
+		clinicFallback: "стоматологиялық клиника",
 		dateTimeJoiner: "сағат",
 		addressPrefix: " мекенжайы бойынша: ",
 		doctorWithSpec: (specialty, name) => `, дәрігер (${specialty}) ${name}`,
@@ -94,11 +94,11 @@ const LOCALIZED_COPY: Record<
 		shiftedLabel: (minutes) => `(+${minutes} мин)`,
 		templates: {
 			reminder_24h:
-				"Сәлеметсіз бе, {patientName}! {clinicName}{addressTitle} клиникасына жазылуыңыз туралы еске саламыз: {dateTime}{doctorTitle}{cabinetTitle}.{prepInstruction}\n\nКелетініңізді ИӘ деп жауап беру арқылы растаңыз{phoneTitle}. Кездескенше!",
+				"Сәлеметсіз бе, {patientName}! {clinicName}{addressTitle} — жазылуыңыз туралы еске саламыз: {dateTime}{doctorTitle}{cabinetTitle}.{prepInstruction}\n\nКелетініңізді ИӘ деп жауап беру арқылы растаңыз{phoneTitle}. Кездескенше!",
 			confirmation:
-				"Сәлеметсіз бе, {patientName}! {clinicName} клиникасына жазылуыңыз расталды: {dateTime}{doctorTitle}{cabinetTitle}. Мекенжай: {address}{phoneTitle}.",
+				"Сәлеметсіз бе, {patientName}! {clinicName} — жазылуыңыз расталды: {dateTime}{doctorTitle}{cabinetTitle}. Мекенжай: {address}{phoneTitle}.",
 			time_shift:
-				"Сәлеметсіз бе, {patientName}! {clinicName} клиникасындағы қабылдау уақыты {newTime} уақытына өзгертілді{doctorTitle}.",
+				"Сәлеметсіз бе, {patientName}! {clinicName} — қабылдау уақыты {newTime} уақытына өзгертілді{doctorTitle}.",
 			sms_concise:
 				"{patientName}, {clinicName}: {date} {time}.{doctorTitle}{cabinetTitle} {clinicPhone}",
 		},
@@ -126,7 +126,7 @@ const LOCALIZED_COPY: Record<
 	},
 	"uz-Latn-UZ": {
 		patientFallback: "Bemor",
-		clinicFallback: "DENTE stomatologiya klinikasi",
+		clinicFallback: "stomatologiya klinikasi",
 		dateTimeJoiner: "soat",
 		addressPrefix: ", manzil: ",
 		doctorWithSpec: (specialty, name) => `, shifokor (${specialty}) ${name}`,
@@ -136,11 +136,11 @@ const LOCALIZED_COPY: Record<
 		shiftedLabel: (minutes) => `(+${minutes} daq)`,
 		templates: {
 			reminder_24h:
-				"Assalomu alaykum, {patientName}! {clinicName}{addressTitle} klinikasidagi qabulingizni eslatamiz: {dateTime}{doctorTitle}{cabinetTitle}.{prepInstruction}\n\nTashrifingizni HA deb javob berish orqali tasdiqlang{phoneTitle}. Koʻrishguncha!",
+				"Assalomu alaykum, {patientName}! {clinicName}{addressTitle} — qabulingizni eslatamiz: {dateTime}{doctorTitle}{cabinetTitle}.{prepInstruction}\n\nTashrifingizni HA deb javob berish orqali tasdiqlang{phoneTitle}. Koʻrishguncha!",
 			confirmation:
-				"Assalomu alaykum, {patientName}! {clinicName} klinikasidagi qabulingiz tasdiqlandi: {dateTime}{doctorTitle}{cabinetTitle}. Manzil: {address}{phoneTitle}.",
+				"Assalomu alaykum, {patientName}! {clinicName} — qabulingiz tasdiqlandi: {dateTime}{doctorTitle}{cabinetTitle}. Manzil: {address}{phoneTitle}.",
 			time_shift:
-				"Assalomu alaykum, {patientName}! {clinicName} klinikasidagi qabul vaqtingiz {newTime} ga oʻzgartirildi{doctorTitle}.",
+				"Assalomu alaykum, {patientName}! {clinicName} — qabul vaqtingiz {newTime} ga oʻzgartirildi{doctorTitle}.",
 			sms_concise:
 				"{patientName}, {clinicName}: {date} soat {time}.{doctorTitle}{cabinetTitle} {clinicPhone}",
 		},
@@ -168,7 +168,7 @@ const LOCALIZED_COPY: Record<
 	},
 	"de-DE": {
 		patientFallback: "Patient",
-		clinicFallback: "Zahnklinik DENTE",
+		clinicFallback: "unserer Zahnarztpraxis",
 		dateTimeJoiner: "um",
 		addressPrefix: ", Adresse: ",
 		doctorWithSpec: (specialty, name) => ` bei ${specialty} ${name}`,
@@ -210,7 +210,7 @@ const LOCALIZED_COPY: Record<
 	},
 	"es-ES": {
 		patientFallback: "Paciente",
-		clinicFallback: "Clínica dental DENTE",
+		clinicFallback: "nuestra clínica dental",
 		dateTimeJoiner: "a las",
 		addressPrefix: ", dirección: ",
 		doctorWithSpec: (specialty, name) => ` con ${specialty} ${name}`,
@@ -252,7 +252,7 @@ const LOCALIZED_COPY: Record<
 	},
 	"ar-AE": {
 		patientFallback: "المريض",
-		clinicFallback: "عيادة DENTE لطب الأسنان",
+		clinicFallback: "عيادة الأسنان",
 		dateTimeJoiner: "الساعة",
 		addressPrefix: "، العنوان: ",
 		doctorWithSpec: (specialty, name) => ` لدى الطبيب (${specialty}) ${name}`,

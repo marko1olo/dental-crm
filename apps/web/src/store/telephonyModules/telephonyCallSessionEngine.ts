@@ -272,9 +272,9 @@ export function buildTelephonyCallerCard(params: {
 	const category = resolvePatientCategory(patient);
 
 	const financial = calculatePatientFinancialStatus(patient, insight, insuranceContracts);
-	const lastVisit = resolvePatientLastVisit(patientId, appointments, staff, nowIso);
+	const lastVisit = resolvePatientLastVisit(patientId, appointments, staff, nowIso, clinicTimezone);
 	const upcomingAppointment = resolvePatientUpcomingAppointment(patientId, appointments, staff, nowIso, clinicTimezone);
-	const nextVisit = resolvePatientNextVisit(patientId, appointments, staff, nowIso);
+	const nextVisit = resolvePatientNextVisit(patientId, appointments, staff, nowIso, clinicTimezone);
 	const activePlan = resolvePatientActiveTreatmentPlan(patientId, treatmentPlanItems, treatmentPlanScenarios);
 	const somaticAlerts = resolvePatientSomaticAlerts(patient, insight);
 

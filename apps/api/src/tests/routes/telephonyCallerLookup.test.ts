@@ -367,4 +367,86 @@ describe("CTI Telephony /api/telephony/lookup and CallerLookupService", () => {
 		const resolvedCollision = await resolveWebhookOrgId(undefined, normSharedPhone);
 		assert.equal(resolvedCollision, null, "Must reject collision when multiple orgs share the phone");
 	});
+
+	test("11. CallerLookupService reads clinic.timezone from PG18 and forwards it into upcomingAppointment and lastVisitSummary (3 TZ midnight split)", async () => {
+		assert.ok(databaseReady, "PostgreSQL 18 должна быть доступна для telephonyCallerLookup");
+
+		const ORG_MSK = fixtureUuid(NAMESPACE, 111);
+		const ORG_VVO = fixtureUuid(NAMESPACE, 112);
+		const DOC_MSK = fixtureUuid(NAMESPACE, 113);
+		const DOC_VVO = fixtureUuid(NAMESPACE, 114);
+		const PAT_MSK = fixtureUuid(NAMESPACE, 115);
+		const PAT_VVO = fixtureUuid(NAMESPACE, 116);
+		const phone = "+79145550099";
+		const nowIso = "2026-12-31T20:30:00.000Z"; // MSK 31 Dec 23:30, VVO 1 Jan 06:30
+		const upcomingInstant = new Date("2026-12-31T21:30:00.000Z"); // MSK 1 Jan 00:30 (tomorrow), VVO 1 Jan 07:30 (today)
+		const pastInstant = new Date("2026-12-31T20:15:00.000Z"); // MSK 31 Dec 23:15, VVO 1 Jan 06:15
+
+		try {
+			await purgeFixtureOrganizations([ORG_MSK, ORG_VVO]);
+			await withFixtureTenant(ORG_MSK, async () => {
+				await db.insert(organizations).values({ id: ORG_MSK, name: "Клиника МСК TZ" });
+				await db.insert(clinics).values({ organizationId: ORG_MSK, name: "Филиал МСК", timezone: "Europe/Moscow" });
+				await db.insert(users).values({ id: DOC_MSK, organizationId: ORG_MSK, fullName: "Орлова МСК", role: "doctor", isActive: true });
+				await db.insert(patients).values({ id: PAT_MSK, organizationId: ORG_MSK, fullName: "Пациент МСК", phone });
+				await db.insert(appointments).values([
+					{ id: fixtureUuid(NAMESPACE, 121), organizationId: ORG_MSK, patientId: PAT_MSK, doctorUserId: DOC_MSK, startsAt: pastInstant, endsAt: new Date(pastInstant.getTime() + 1800_000), status: "completed" },
+					{ id: fixtureUuid(NAMESPACE, 122), organizationId: ORG_MSK, patientId: PAT_MSK, doctorUserId: DOC_MSK, startsAt: upcomingInstant, endsAt: new Date(upcomingInstant.getTime() + 1800_000), status: "planned" },
+				]);
+			});
+			await withFixtureTenant(ORG_VVO, async () => {
+				await db.insert(organizations).values({ id: ORG_VVO, name: "Клиника ВЛК TZ" });
+				await db.insert(clinics).values({ organizationId: ORG_VVO, name: "Филиал ВЛК", timezone: "Asia/Vladivostok" });
+				await db.insert(users).values({ id: DOC_VVO, organizationId: ORG_VVO, fullName: "Орлова ВЛК", role: "doctor", isActive: true });
+				await db.insert(patients).values({ id: PAT_VVO, organizationId: ORG_VVO, fullName: "Пациент ВЛК", phone });
+				await db.insert(appointments).values([
+					{ id: fixtureUuid(NAMESPACE, 123), organizationId: ORG_VVO, patientId: PAT_VVO, doctorUserId: DOC_VVO, startsAt: pastInstant, endsAt: new Date(pastInstant.getTime() + 1800_000), status: "completed" },
+					{ id: fixtureUuid(NAMESPACE, 124), organizationId: ORG_VVO, patientId: PAT_VVO, doctorUserId: DOC_VVO, startsAt: upcomingInstant, endsAt: new Date(upcomingInstant.getTime() + 1800_000), status: "planned" },
+				]);
+			});
+
+			const resMsk = await CallerLookupService.lookupCaller({ organizationId: ORG_MSK, phone, nowIso });
+			const resVvo = await CallerLookupService.lookupCaller({ organizationId: ORG_VVO, phone, nowIso });
+
+			assert.equal(resMsk.found, true);
+			assert.equal(resMsk.upcomingAppointment?.isToday, false);
+			assert.equal(resMsk.upcomingAppointment?.isTomorrow, true);
+			assert.equal(resMsk.upcomingAppointment?.formattedTime, "00:30");
+			assert.ok(resMsk.lastVisitSummary?.formattedLastVisit.includes("31 дек. 2026"), resMsk.lastVisitSummary?.formattedLastVisit);
+			assert.ok(resMsk.lastVisitSummary?.formattedLastVisit.includes("23:15"), resMsk.lastVisitSummary?.formattedLastVisit);
+
+			assert.equal(resVvo.found, true);
+			assert.equal(resVvo.upcomingAppointment?.isToday, true);
+			assert.equal(resVvo.upcomingAppointment?.isTomorrow, false);
+			assert.equal(resVvo.upcomingAppointment?.formattedTime, "07:30");
+			assert.ok(resVvo.lastVisitSummary?.formattedLastVisit.includes("1 янв. 2027"), resVvo.lastVisitSummary?.formattedLastVisit);
+			assert.ok(resVvo.lastVisitSummary?.formattedLastVisit.includes("06:15"), resVvo.lastVisitSummary?.formattedLastVisit);
+
+			// Samara (+4): now=1 Jan 00:30, appt=1 Jan 01:30 -> today, past=1 Jan 00:15
+			const ORG_SAM = fixtureUuid(NAMESPACE, 117);
+			try {
+				await purgeFixtureOrganizations([ORG_SAM]);
+				await withFixtureTenant(ORG_SAM, async () => {
+					await db.insert(organizations).values({ id: ORG_SAM, name: "Клиника САМ TZ" });
+					await db.insert(clinics).values({ organizationId: ORG_SAM, name: "Филиал САМ", timezone: "Europe/Samara" });
+					await db.insert(users).values({ id: fixtureUuid(NAMESPACE, 118), organizationId: ORG_SAM, fullName: "Орлова САМ", role: "doctor", isActive: true });
+					await db.insert(patients).values({ id: fixtureUuid(NAMESPACE, 119), organizationId: ORG_SAM, fullName: "Пациент САМ", phone });
+					await db.insert(appointments).values([
+						{ id: fixtureUuid(NAMESPACE, 125), organizationId: ORG_SAM, patientId: fixtureUuid(NAMESPACE, 119), doctorUserId: fixtureUuid(NAMESPACE, 118), startsAt: pastInstant, endsAt: new Date(pastInstant.getTime() + 1800_000), status: "completed" },
+						{ id: fixtureUuid(NAMESPACE, 126), organizationId: ORG_SAM, patientId: fixtureUuid(NAMESPACE, 119), doctorUserId: fixtureUuid(NAMESPACE, 118), startsAt: upcomingInstant, endsAt: new Date(upcomingInstant.getTime() + 1800_000), status: "planned" },
+					]);
+				});
+				const resSam = await CallerLookupService.lookupCaller({ organizationId: ORG_SAM, phone, nowIso });
+				assert.equal(resSam.found, true);
+				assert.equal(resSam.upcomingAppointment?.isToday, true);
+				assert.equal(resSam.upcomingAppointment?.formattedTime, "01:30");
+				assert.ok(resSam.lastVisitSummary?.formattedLastVisit.includes("1 янв. 2027"), resSam.lastVisitSummary?.formattedLastVisit);
+				assert.ok(resSam.lastVisitSummary?.formattedLastVisit.includes("00:15"), resSam.lastVisitSummary?.formattedLastVisit);
+			} finally {
+				await purgeFixtureOrganizations([ORG_SAM]);
+			}
+		} finally {
+			await purgeFixtureOrganizations([ORG_MSK, ORG_VVO]);
+		}
+	});
 });

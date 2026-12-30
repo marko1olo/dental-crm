@@ -180,7 +180,7 @@ describe("Chat & Omnichannel Messaging Autonomy Suite (Mandates 8e, 8d, 8k, 8n, 
 			assert.ok(sendBtnMatch[0].includes("min-h-[44px]") && sendBtnMatch[0].includes("min-w-[44px]"), "Operator send button must be >= 44x44px");
 		});
 
-		it("contains no raw regulatory codes (no 152-ФЗ or 323-ФЗ) in UI", () => {
+		it("contains no raw regulatory codes (152-ФЗ, 323-ФЗ), dev jargon, or ellipsis and preserves clean composer copy", () => {
 			const html = renderToString(
 				<OperatorInputBar
 					inputText=""
@@ -194,7 +194,15 @@ describe("Chat & Omnichannel Messaging Autonomy Suite (Mandates 8e, 8d, 8k, 8n, 
 
 			assert.ok(!html.includes("152-ФЗ"), "Must NOT contain raw 152-ФЗ code");
 			assert.ok(!html.includes("323-ФЗ"), "Must NOT contain raw 323-ФЗ code");
-			assert.ok(html.includes("Медицинская тайна"), "Must use clean clinical phrasing");
+			assert.ok(!html.includes("WebSocket"), "Must NOT expose WebSocket jargon");
+			assert.ok(!html.includes("UUID"), "Must NOT expose UUID jargon");
+			assert.ok(!html.includes("..."), "Must NOT truncate UI copy with ellipsis");
+			assert.ok(html.includes("Напишите ответ пациенту"), "Must keep clean composer placeholder");
+			assert.ok(html.includes("Отправить"), "Must render clear send action label");
+			assert.ok(html.includes("Оператор:"), "Must label operator signature field");
+			assert.ok(html.includes('aria-label="Имя оператора"'), "Must expose accessible operator name label");
+			// Decorative footer badge "Медицинская тайна и диалоги защищены" was intentionally removed in commit 94bc55320bf (ACCEPT 9.6/9.5)
+			assert.ok(!html.includes("Медицинская тайна"), "Must not reintroduce decluttered footer badge");
 		});
 	});
 });

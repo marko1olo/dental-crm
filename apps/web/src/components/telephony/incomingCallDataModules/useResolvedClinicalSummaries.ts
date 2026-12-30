@@ -47,6 +47,7 @@ export function useResolvedClinicalSummaries(
 		);
 	}, [serverLookup, resolvedPatient, patientInsight, dashboard?.insuranceContracts]);
 
+	const clinicTimezone = dashboard?.clinicSettings?.profile?.timezone?.trim() || undefined;
 	const lastVisitSummary: PatientLastVisitSummary | null = useMemo(() => {
 		if (serverLookup?.found && serverLookup.lastVisitSummary !== undefined) {
 			return serverLookup.lastVisitSummary;
@@ -56,6 +57,7 @@ export function useResolvedClinicalSummaries(
 			dashboard?.appointments,
 			dashboard?.clinicSettings?.staff,
 			dashboard?.todayIso,
+			clinicTimezone,
 		);
 	}, [
 		serverLookup,
@@ -63,9 +65,9 @@ export function useResolvedClinicalSummaries(
 		dashboard?.appointments,
 		dashboard?.clinicSettings?.staff,
 		dashboard?.todayIso,
+		clinicTimezone,
 	]);
 
-	const clinicTimezone = dashboard?.clinicSettings?.profile?.timezone?.trim() || undefined;
 	const upcomingAppointment: PatientUpcomingAppointmentSummary | null = useMemo(() => {
 		if (serverLookup?.found && serverLookup.upcomingAppointment !== undefined) {
 			return serverLookup.upcomingAppointment;
