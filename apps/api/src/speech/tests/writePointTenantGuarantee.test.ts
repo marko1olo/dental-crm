@@ -2,18 +2,24 @@ import assert from "node:assert";
 import { randomUUID } from "node:crypto";
 import { after, before, describe, it } from "node:test";
 import type { SpeechTranscriptionChunk } from "@dental/shared";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
-import { db, pool } from "../../db/client.js";
 import { withSuperuserBypass } from "../../db/rls.js";
-import { aiJobs, organizations, patients, visits } from "../../db/schema.js";
-import { TOKEN_SECRET } from "../../routes/auth.js";
+import { aiJobs, organizations, patients, users, visits } from "../../db/schema.js";
 import { registerSpeechRoutes } from "../../routes/speech.js";
+import { authTokenSecret } from "../../security/authSecret.js";
+import {
+	CLINIC_TOKEN_HEADER,
+	invalidateStaffSessionCache,
+	STAFF_TOKEN_HEADER,
+} from "../../security/identity.js";
+import { issueStaffSession } from "../../security/staffSessionService.js";
 import {
 	fixtureUuid,
 	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "../../tests/support/fixtureOrganizations.js";
+import { withTxLocalRlsTesterRole } from "../../tests/support/rlsTesterRole.js";
 import {
 	acquireSpeechDurableTestLock,
 	type SpeechDurableTestLock,
@@ -77,6 +83,8 @@ const PATIENT_A = fixtureUuid(FIXTURE, 3);
 const VISIT_A = fixtureUuid(FIXTURE, 4);
 const PATIENT_B = fixtureUuid(FIXTURE, 5);
 const VISIT_B = fixtureUuid(FIXTURE, 6);
+const DOCTOR_A = fixtureUuid(FIXTURE, 7);
+const DOCTOR_B = fixtureUuid(FIXTURE, 8);
 
 const textA = "Клиника А: жалобы на боль в зубе 26 при накусывании.";
 const textB = "Клиника Б: скол пломбы в зубе 37, повторный осмотр.";
@@ -208,14 +216,26 @@ async function waitForDurableRow(recordingId: string, organizationId: string) {
 
 let durableLock: SpeechDurableTestLock | null = null;
 let app: FastifyInstance | null = null;
-let tokenOrgA = "";
-const originalEnv = { ...process.env };
+let headersOrgA: Record<string, string> = {};
+let headersOrgB: Record<string, string> = {};
+const savedEnv: Record<string, string | undefined> = {};
 
 before(async () => {
-	process.env.NODE_ENV = "development";
-	process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS = "1";
-	process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS = "1";
-	delete process.env.DENTE_DEV_ALLOW_HEADER_ORG;
+	for (const key of [
+		"NODE_ENV",
+		"AUTH_TOKEN_SECRET",
+		"DENTE_DEV_ALLOW_HEADER_ORG",
+		"DENTE_CLINICAL_ALLOW_UNGUARDED_READS",
+		"DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS",
+		"DENTE_CLINICAL_ADMIN_SECRET",
+	]) {
+		savedEnv[key] = process.env[key];
+	}
+	process.env.NODE_ENV = "test";
+	process.env.AUTH_TOKEN_SECRET ??= "test-auth-token-secret";
+	process.env.DENTE_DEV_ALLOW_HEADER_ORG = "0";
+	process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS = "0";
+	process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS = "0";
 	delete process.env.DENTE_CLINICAL_ADMIN_SECRET;
 
 	// Блокировка берётся ПЕРВОЙ, до любой записи в базу.
@@ -231,6 +251,14 @@ before(async () => {
 		await tx
 			.insert(organizations)
 			.values({ id: ORG_A, name: "Клиника точки записи А" });
+		await tx.insert(users).values({
+			id: DOCTOR_A,
+			organizationId: ORG_A,
+			fullName: "Врач Точки Записи А",
+			email: "doc-a-writepoint@dente-test.local",
+			role: "doctor",
+			isActive: true,
+		});
 		await tx.insert(patients).values({
 			id: PATIENT_A,
 			organizationId: ORG_A,
@@ -248,6 +276,14 @@ before(async () => {
 		await tx
 			.insert(organizations)
 			.values({ id: ORG_B, name: "Клиника точки записи Б" });
+		await tx.insert(users).values({
+			id: DOCTOR_B,
+			organizationId: ORG_B,
+			fullName: "Врач Точки Записи Б",
+			email: "doc-b-writepoint@dente-test.local",
+			role: "doctor",
+			isActive: true,
+		});
 		await tx.insert(patients).values({
 			id: PATIENT_B,
 			organizationId: ORG_B,
@@ -264,7 +300,23 @@ before(async () => {
 
 	app = createTenantTestApp();
 	await registerSpeechRoutes(app);
-	tokenOrgA = signToken({ organizationId: ORG_A }, TOKEN_SECRET());
+	const secret = authTokenSecret();
+	const sessionA = await issueStaffSession({
+		organizationId: ORG_A,
+		user: { id: DOCTOR_A, fullName: "Врач Точки Записи А", role: "doctor" },
+	});
+	const sessionB = await issueStaffSession({
+		organizationId: ORG_B,
+		user: { id: DOCTOR_B, fullName: "Врач Точки Записи Б", role: "doctor" },
+	});
+	headersOrgA = {
+		[CLINIC_TOKEN_HEADER]: signToken({ organizationId: ORG_A }, secret),
+		[STAFF_TOKEN_HEADER]: sessionA.staffToken,
+	};
+	headersOrgB = {
+		[CLINIC_TOKEN_HEADER]: signToken({ organizationId: ORG_B }, secret),
+		[STAFF_TOKEN_HEADER]: sessionB.staffToken,
+	};
 });
 
 after(async () => {
@@ -272,6 +324,8 @@ after(async () => {
 	// снимается ни исключением, ни откатом, поэтому её снятие не имеет права
 	// зависеть от того, чем кончилась уборка.
 	try {
+		invalidateStaffSessionCache(DOCTOR_A, ORG_A);
+		invalidateStaffSessionCache(DOCTOR_B, ORG_B);
 		await purgeFixtureOrganizations([ORG_A, ORG_B]);
 		resetSpeechTranscriptionCacheForRestart();
 	} finally {
@@ -281,7 +335,10 @@ after(async () => {
 			try {
 				await app?.close();
 			} finally {
-				process.env = originalEnv;
+				for (const [key, value] of Object.entries(savedEnv)) {
+					if (value === undefined) Reflect.deleteProperty(process.env, key);
+					else process.env[key] = value;
+				}
 			}
 		}
 	}
@@ -340,7 +397,7 @@ describe("гарантия тенант-контекста в точке зап�
 		const response = await app.inject({
 			method: "POST",
 			url: "/api/speech/transcribe-chunk",
-			headers: { "x-dente-clinic-token": tokenOrgA },
+			headers: headersOrgA,
 			payload: {
 				recordingId,
 				chunkIndex: 0,
@@ -453,6 +510,110 @@ describe("гарантия тенант-контекста в точке зап�
 			listSpeechTranscriptionChunks(recordingB, { organizationId: ORG_B })
 				.length,
 			1,
+		);
+	});
+
+	it("подмена x-organization-id и FORCE RLS закрывают чтение и запись чужой диктовки", async () => {
+		assert.ok(app, "приложение не поднято");
+		const recordingA = `test-writepoint-rls-a-${randomUUID()}`;
+		const recordingSpoof = `test-writepoint-spoof-${randomUUID()}`;
+		const spoofHeaders = {
+			"x-organization-id": ORG_A,
+			organizationid: ORG_A,
+		};
+		resetSpeechTranscriptionCacheForRestart();
+
+		await recordSpeechTranscriptionChunk(
+			buildChunkInput({ recordingId: recordingA, transcript: textA }),
+		);
+
+		const unauthRead = await app.inject({
+			method: "GET",
+			url: `/api/speech/chunks?recordingId=${encodeURIComponent(recordingA)}&patientId=${PATIENT_A}&visitId=${VISIT_A}`,
+			headers: spoofHeaders,
+		});
+		assert.strictEqual(unauthRead.statusCode, 401, unauthRead.body);
+
+		const unauthWrite = await app.inject({
+			method: "POST",
+			url: "/api/speech/transcribe-chunk",
+			headers: spoofHeaders,
+			payload: {
+				recordingId: recordingSpoof,
+				chunkIndex: 0,
+				localTranscript: textB,
+				language: "ru",
+				source: "visit",
+				patientId: PATIENT_A,
+				visitId: VISIT_A,
+			},
+		});
+		assert.strictEqual(unauthWrite.statusCode, 401, unauthWrite.body);
+
+		const crossRead = await app.inject({
+			method: "GET",
+			url: `/api/speech/chunks?recordingId=${encodeURIComponent(recordingA)}&patientId=${PATIENT_A}&visitId=${VISIT_A}`,
+			headers: { ...headersOrgB, ...spoofHeaders },
+		});
+		assert.strictEqual(crossRead.statusCode, 404, crossRead.body);
+
+		const crossWrite = await app.inject({
+			method: "POST",
+			url: "/api/speech/transcribe-chunk",
+			headers: { ...headersOrgB, ...spoofHeaders },
+			payload: {
+				recordingId: recordingSpoof,
+				chunkIndex: 0,
+				localTranscript: textB,
+				language: "ru",
+				source: "visit",
+				patientId: PATIENT_A,
+				visitId: VISIT_A,
+			},
+		});
+		assert.strictEqual(crossWrite.statusCode, 404, crossWrite.body);
+		assert.strictEqual(await readDurableRow(recordingSpoof, ORG_A), undefined);
+		assert.strictEqual(await readDurableRow(recordingSpoof, ORG_B), undefined);
+
+		const rlsTables = ["ai_jobs", "patients", "visits"] as const;
+		await withTxLocalRlsTesterRole(
+			{ tenantId: ORG_B, selectTables: rlsTables },
+			async (tx) => {
+				const flags = await tx.execute<{ rolsuper: boolean; rolbypassrls: boolean }>(
+					sql`SELECT rolsuper, rolbypassrls FROM pg_roles WHERE rolname = current_user`,
+				);
+				assert.deepStrictEqual(flags.rows[0], { rolsuper: false, rolbypassrls: false });
+				assert.strictEqual(
+					(await tx.select({ id: aiJobs.id }).from(aiJobs).where(durableRowFilter(recordingA, ORG_A))).length,
+					0,
+				);
+				assert.strictEqual(
+					(await tx.select({ id: patients.id }).from(patients).where(eq(patients.organizationId, ORG_A))).length,
+					0,
+				);
+				assert.strictEqual(
+					(await tx.select({ id: visits.id }).from(visits).where(eq(visits.organizationId, ORG_A))).length,
+					0,
+				);
+			},
+		);
+
+		await withTxLocalRlsTesterRole(
+			{ tenantId: ORG_A, selectTables: rlsTables },
+			async (tx) => {
+				assert.strictEqual(
+					(await tx.select({ id: aiJobs.id }).from(aiJobs).where(durableRowFilter(recordingA, ORG_A))).length,
+					1,
+				);
+				assert.strictEqual(
+					(await tx.select({ id: patients.id }).from(patients).where(eq(patients.organizationId, ORG_A))).length,
+					1,
+				);
+				assert.strictEqual(
+					(await tx.select({ id: visits.id }).from(visits).where(eq(visits.organizationId, ORG_A))).length,
+					1,
+				);
+			},
 		);
 	});
 });

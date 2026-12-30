@@ -18,7 +18,7 @@ import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import { after, before, describe, test } from "node:test";
 import { generateUuidV7 } from "@dental/shared";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { endPool } from "../../db/client.js";
 import { withTenantWriteCtx } from "../../db/rls.js";
@@ -62,6 +62,7 @@ import {
 	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "../support/fixtureOrganizations.js";
+import { withTxLocalRlsTesterRole } from "../support/rlsTesterRole.js";
 import { createIdempotentTenantTestApp } from "../support/tenantTestApp.js";
 
 const NS = `batch47-${crypto.randomUUID()}`;
@@ -631,5 +632,111 @@ describe("Batch47: Cashbox Team-Doctor Guard, Reconciler SQL/Keyset, system_admi
 			});
 			invalidateRoleMatrixCache(ORG_AI_ID);
 		}
+	});
+
+	test("7. Unauth & cross-tenant x-organization-id spoof rejection + FORCE RLS isolation (patients, payments, cash_boxes, cash_operations)", async () => {
+		const spoofHeaders = {
+			"x-organization-id": ORG_TEAM_ID,
+			organizationid: ORG_TEAM_ID,
+		};
+		const todayYmd = new Date().toISOString().slice(0, 10);
+
+		const unauthIntegrity = await app.inject({
+			method: "GET",
+			url: "/api/finance/reconciliation/integrity",
+			headers: spoofHeaders,
+		});
+		assert.equal(unauthIntegrity.statusCode, 401, unauthIntegrity.body);
+
+		for (const reqSpec of [
+			{ url: "/api/cashbox/shift/open", payload: {} },
+			{
+				url: "/api/cashbox/refund",
+				payload: {
+					paymentId: fixtureUuid(NS, 40),
+					amountRub: 100,
+					method: "cash",
+					reasonText: "Spoof unauth",
+				},
+			},
+			{
+				url: "/api/expenses",
+				payload: {
+					category: "supplies",
+					amountKopecks: 10_000,
+					expenseDate: todayYmd,
+					description: "Spoof unauth",
+					paymentMethod: "cash",
+				},
+			},
+		]) {
+			const res = await app.inject({
+				method: "POST",
+				url: reqSpec.url,
+				headers: { ...spoofHeaders, "idempotency-key": generateUuidV7() },
+				payload: reqSpec.payload,
+			});
+			assert.equal(res.statusCode, 401, `Unauth spoof POST ${reqSpec.url} must return 401: ${res.body}`);
+		}
+
+		const soloIntegritySpoof = await app.inject({
+			method: "GET",
+			url: "/api/finance/reconciliation/integrity",
+			headers: soloHeaders(spoofHeaders),
+		});
+		assert.equal(soloIntegritySpoof.statusCode, 200, soloIntegritySpoof.body);
+		assert.equal(soloIntegritySpoof.body.includes(ORG_TEAM_ID), false);
+		assert.equal(soloIntegritySpoof.body.includes(ORG_RECON_ID), false);
+
+		const soloRefundSpoof = await app.inject({
+			method: "POST",
+			url: "/api/cashbox/refund",
+			headers: soloHeaders({ ...spoofHeaders, "idempotency-key": generateUuidV7() }),
+			payload: {
+				paymentId: fixtureUuid(NS, 40),
+				amountRub: 100,
+				method: "cash",
+				reasonText: "Подмена тенанта",
+			},
+		});
+		assert.equal(
+			soloRefundSpoof.statusCode,
+			404,
+			`Cross-tenant refund spoof must return 404, got ${soloRefundSpoof.statusCode}: ${soloRefundSpoof.body}`,
+		);
+
+		const rlsTables = ["patients", "payments", "cash_boxes", "cash_operations"] as const;
+		await withTxLocalRlsTesterRole(
+			{ tenantId: ORG_SOLO_ID, selectTables: rlsTables },
+			async (tx) => {
+				const flags = await tx.execute<{ rolsuper: boolean; rolbypassrls: boolean }>(
+					sql`SELECT rolsuper, rolbypassrls FROM pg_roles WHERE rolname = current_user`,
+				);
+				assert.deepEqual(flags.rows[0], { rolsuper: false, rolbypassrls: false });
+				for (const foreignOrg of [ORG_TEAM_ID, ORG_RECON_ID]) {
+					assert.equal((await tx.select({ id: patients.id }).from(patients).where(eq(patients.organizationId, foreignOrg))).length, 0);
+					assert.equal((await tx.select({ id: payments.id }).from(payments).where(eq(payments.organizationId, foreignOrg))).length, 0);
+					assert.equal((await tx.select({ id: cashBoxes.id }).from(cashBoxes).where(eq(cashBoxes.organizationId, foreignOrg))).length, 0);
+					assert.equal((await tx.select({ id: cashOperations.id }).from(cashOperations).where(eq(cashOperations.organizationId, foreignOrg))).length, 0);
+				}
+			},
+		);
+
+		await withTxLocalRlsTesterRole(
+			{ tenantId: ORG_RECON_ID, selectTables: rlsTables },
+			async (tx) => {
+				assert.ok((await tx.select({ id: cashOperations.id }).from(cashOperations).where(eq(cashOperations.organizationId, ORG_RECON_ID))).length >= 266);
+				assert.equal((await tx.select({ id: patients.id }).from(patients).where(eq(patients.organizationId, ORG_RECON_ID))).length, 1);
+				assert.ok((await tx.select({ id: cashBoxes.id }).from(cashBoxes).where(eq(cashBoxes.organizationId, ORG_RECON_ID))).length >= 1);
+			},
+		);
+
+		await withTxLocalRlsTesterRole(
+			{ tenantId: ORG_TEAM_ID, selectTables: rlsTables },
+			async (tx) => {
+				assert.ok((await tx.select({ id: payments.id }).from(payments).where(eq(payments.organizationId, ORG_TEAM_ID))).length >= 1);
+				assert.equal((await tx.select({ id: patients.id }).from(patients).where(eq(patients.organizationId, ORG_TEAM_ID))).length, 1);
+			},
+		);
 	});
 });

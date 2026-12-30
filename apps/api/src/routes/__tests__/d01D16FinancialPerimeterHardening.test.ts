@@ -18,7 +18,7 @@
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 import { generateUuidV7 } from "@dental/shared";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
@@ -46,6 +46,7 @@ import {
 	fixtureUuid,
 	purgeFixtureOrganizations,
 } from "../../tests/support/fixtureOrganizations.js";
+import { withTxLocalRlsTesterRole } from "../../tests/support/rlsTesterRole.js";
 import { createTenantTestApp } from "../../tests/support/tenantTestApp.js";
 import { registerAccountingPeriodsRoutes } from "../accountingPeriodsRoutes.js";
 import { registerCuratorRoutes } from "../analytics/curatorRoutes.js";
@@ -126,6 +127,7 @@ describe("D-01 & D-16 Financial Perimeter Hardening (PG18 6G)", () => {
 	let mainBoxId = "";
 	let extraBoxId = "";
 
+	let savedNodeEnv: string | undefined;
 	let savedUnguardedReads: string | undefined;
 	let savedUnguardedMutations: string | undefined;
 	let savedDevHeaderOrg: string | undefined;
@@ -175,9 +177,11 @@ describe("D-01 & D-16 Financial Perimeter Hardening (PG18 6G)", () => {
 	}
 
 	before(async () => {
+		savedNodeEnv = process.env.NODE_ENV;
 		savedUnguardedReads = process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS;
 		savedUnguardedMutations = process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS;
 		savedDevHeaderOrg = process.env.DENTE_DEV_ALLOW_HEADER_ORG;
+		process.env.NODE_ENV = "test";
 		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS = "0";
 		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS = "0";
 		process.env.DENTE_DEV_ALLOW_HEADER_ORG = "0";
@@ -440,6 +444,11 @@ describe("D-01 & D-16 Financial Perimeter Hardening (PG18 6G)", () => {
 		await app.close();
 		await purgeFixtureOrganizations([ORG_ID, SOLO_ORG_ID]);
 
+		if (savedNodeEnv === undefined) {
+			delete process.env.NODE_ENV;
+		} else {
+			process.env.NODE_ENV = savedNodeEnv;
+		}
 		if (savedUnguardedReads === undefined) {
 			delete process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS;
 		} else {
@@ -1104,6 +1113,137 @@ describe("D-01 & D-16 Financial Perimeter Hardening (PG18 6G)", () => {
 			invoicePaymentsInDb.length,
 			1,
 			"Invoice pay replay + collision must leave strictly 1 payment row in PG18",
+		);
+	});
+
+	it("5. FORCE RLS and spoofed x-organization-id/organizationid never leak ORG_ID financial records to unauth or SOLO_ORG_ID", async () => {
+		const spoofHeaders = {
+			"x-organization-id": ORG_ID,
+			organizationid: ORG_ID,
+		};
+
+		for (const url of ["/api/cash/cash-box", "/api/analytics/dashboard"]) {
+			const unauthRes = await app.inject({
+				method: "GET",
+				url,
+				headers: spoofHeaders,
+			});
+			assert.equal(unauthRes.statusCode, 401, `Unauth spoof GET ${url} must return 401: ${unauthRes.body}`);
+		}
+
+		const unauthWriteRes = await app.inject({
+			method: "POST",
+			url: "/api/cashbox/payments",
+			headers: { ...spoofHeaders, "idempotency-key": generateUuidV7() },
+			payload: { patientId: PATIENT_ID, amountRub: 100, method: "cash" },
+		});
+		assert.equal(unauthWriteRes.statusCode, 401, `Unauth spoof POST must return 401: ${unauthWriteRes.body}`);
+
+		const soloOpsSpoof = await app.inject({
+			method: "GET",
+			url: "/api/cash/operation-list",
+			headers: { ...soloDoctorHeaders, ...spoofHeaders },
+		});
+		assert.equal(soloOpsSpoof.statusCode, 200, soloOpsSpoof.body);
+		for (const forbidden of [ORG_ID, mainBoxId, extraBoxId, PATIENT_ID, "Внесение D-16"]) {
+			assert.equal(
+				soloOpsSpoof.body.includes(forbidden),
+				false,
+				`Spoofed operation-list leaked ${forbidden}`,
+			);
+		}
+
+		const soloPaymentsSpoof = await app.inject({
+			method: "GET",
+			url: "/api/billing/payments",
+			headers: { ...soloDoctorHeaders, ...spoofHeaders },
+		});
+		assert.equal(soloPaymentsSpoof.statusCode, 200, soloPaymentsSpoof.body);
+		for (const forbidden of [ORG_ID, PATIENT_ID, INVOICE_ID]) {
+			assert.equal(
+				soloPaymentsSpoof.body.includes(forbidden),
+				false,
+				`Spoofed billing/payments leaked ${forbidden}`,
+			);
+		}
+
+		const soloRefundSpoof = await app.inject({
+			method: "POST",
+			url: "/api/cashbox/refund",
+			headers: { ...soloDoctorHeaders, ...spoofHeaders, "idempotency-key": generateUuidV7() },
+			payload: {
+				cashBoxId: mainBoxId,
+				patientId: PATIENT_ID,
+				amountRub: 100,
+				method: "cash",
+				reasonText: "Попытка возврата чужой клиники",
+			},
+		});
+		assert.equal(
+			soloRefundSpoof.statusCode,
+			404,
+			`Cross-tenant refund spoof must return 404, got ${soloRefundSpoof.statusCode}: ${soloRefundSpoof.body}`,
+		);
+
+		const rlsTables = [
+			"patients",
+			"payments",
+			"patient_invoices",
+			"cash_operations",
+			"installment_contracts",
+		] as const;
+
+		await withTxLocalRlsTesterRole(
+			{ tenantId: SOLO_ORG_ID, selectTables: rlsTables },
+			async (tx) => {
+				const flags = await tx.execute<{ rolsuper: boolean; rolbypassrls: boolean }>(
+					sql`SELECT rolsuper, rolbypassrls FROM pg_roles WHERE rolname = current_user`,
+				);
+				assert.deepEqual(flags.rows[0], { rolsuper: false, rolbypassrls: false });
+				assert.equal(
+					(await tx.select({ id: patients.id }).from(patients).where(eq(patients.organizationId, ORG_ID))).length,
+					0,
+				);
+				assert.equal(
+					(await tx.select({ id: payments.id }).from(payments).where(eq(payments.organizationId, ORG_ID))).length,
+					0,
+				);
+				assert.equal(
+					(await tx.select({ id: patientInvoices.id }).from(patientInvoices).where(eq(patientInvoices.organizationId, ORG_ID))).length,
+					0,
+				);
+				assert.equal(
+					(await tx.select({ id: cashOperations.id }).from(cashOperations).where(eq(cashOperations.organizationId, ORG_ID))).length,
+					0,
+				);
+				assert.equal(
+					(await tx.select({ id: installmentContracts.id }).from(installmentContracts).where(eq(installmentContracts.organizationId, ORG_ID))).length,
+					0,
+				);
+			},
+		);
+
+		await withTxLocalRlsTesterRole(
+			{ tenantId: ORG_ID, selectTables: rlsTables },
+			async (tx) => {
+				assert.equal(
+					(await tx.select({ id: patients.id }).from(patients).where(eq(patients.organizationId, ORG_ID))).length,
+					1,
+				);
+				assert.equal(
+					(await tx.select({ id: patientInvoices.id }).from(patientInvoices).where(eq(patientInvoices.organizationId, ORG_ID))).length,
+					1,
+				);
+				assert.ok(
+					(await tx.select({ id: payments.id }).from(payments).where(eq(payments.organizationId, ORG_ID))).length >= 1,
+				);
+				assert.ok(
+					(await tx.select({ id: cashOperations.id }).from(cashOperations).where(eq(cashOperations.organizationId, ORG_ID))).length >= 1,
+				);
+				assert.ok(
+					(await tx.select({ id: installmentContracts.id }).from(installmentContracts).where(eq(installmentContracts.organizationId, ORG_ID))).length >= 1,
+				);
+			},
 		);
 	});
 });

@@ -24,7 +24,7 @@
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import { after, before, beforeEach, describe, test } from "node:test";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { withTenantReadCtx, withTenantWriteCtx } from "../db/rls.js";
 import {
@@ -50,11 +50,14 @@ import {
 	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "./support/fixtureOrganizations.js";
+import { withTxLocalRlsTesterRole } from "./support/rlsTesterRole.js";
 import { createTenantTestApp } from "./support/tenantTestApp.js";
 
 const RUN_NONCE = crypto.randomUUID();
 const ORG_ID = fixtureUuid(`auth08w-org-${RUN_NONCE}`, 1);
+const OTHER_ORG_ID = fixtureUuid(`auth08w-other-org-${RUN_NONCE}`, 1);
 const OWNER_ID = fixtureUuid(`auth08w-owner-${RUN_NONCE}`, 1);
+const OTHER_OWNER_ID = fixtureUuid(`auth08w-other-owner-${RUN_NONCE}`, 1);
 const ADMIN_ID = fixtureUuid(`auth08w-admin-${RUN_NONCE}`, 1);
 const DOCTOR_ID = fixtureUuid(`auth08w-doctor-${RUN_NONCE}`, 1);
 const DOCTOR_NO_PIN_ID = fixtureUuid(`auth08w-doctor-nopin-${RUN_NONCE}`, 1);
@@ -65,27 +68,38 @@ const ADMIN_EMAIL = `admin.08w.${RUN_NONCE.slice(0, 8)}@dente-test.local`;
 const DOCTOR_EMAIL = `doctor.08w.${RUN_NONCE.slice(0, 8)}@dente-test.local`;
 const DOCTOR_NO_PIN_EMAIL = `nopin.08w.${RUN_NONCE.slice(0, 8)}@dente-test.local`;
 const DOCTOR_PEER_EMAIL = `peer.08w.${RUN_NONCE.slice(0, 8)}@dente-test.local`;
+const OTHER_OWNER_EMAIL = `other.owner.08w.${RUN_NONCE.slice(0, 8)}@dente-test.local`;
 
 const INITIAL_PASS = "ClinicPass2026!";
 
 describe("08W-A Auth, PINs, Sessions, Rate Limit & 152-FZ Deactivation (Live PG18 6G)", () => {
 	let app: FastifyInstance;
 	let clinicToken = "";
+	let otherClinicToken = "";
 	let ownerToken = "";
 	let ownerSessionId = "";
+	let otherOwnerToken = "";
 	let adminToken = "";
 	let doctorToken = "";
 	let doctorNoPinToken = "";
 	const savedEnv: Record<string, string | undefined> = {};
 
 	before(async () => {
-		for (const key of ["NODE_ENV", "DENTE_DEV_ALLOW_HEADER_ORG"]) {
+		for (const key of [
+			"NODE_ENV",
+			"DENTE_DEV_ALLOW_HEADER_ORG",
+			"DENTE_CLINICAL_ALLOW_UNGUARDED_READS",
+			"DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS",
+		]) {
 			savedEnv[key] = process.env[key];
 		}
 		process.env.NODE_ENV = "test";
+		process.env.DENTE_DEV_ALLOW_HEADER_ORG = "0";
+		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS = "0";
+		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS = "0";
 		clearAllStaffPinRateLimitsForTesting();
 		invalidateStaffSessionCache();
-		await purgeFixtureOrganizations([ORG_ID]);
+		await purgeFixtureOrganizations([ORG_ID, OTHER_ORG_ID]);
 
 		const passHash = await hashCredential(INITIAL_PASS);
 		const ownerPinHash = await hashCredential("1111");
@@ -161,8 +175,33 @@ describe("08W-A Auth, PINs, Sessions, Rate Limit & 152-FZ Deactivation (Live PG1
 				.onConflictDoNothing();
 		});
 
+		await withTenantWriteCtx(OTHER_ORG_ID, async (tx) => {
+			await tx
+				.insert(organizations)
+				.values({
+					id: OTHER_ORG_ID,
+					name: "Соседняя клиника 08W Тест",
+					loginId: `clinic-08w-other-${RUN_NONCE.slice(0, 8)}`,
+					email: `clinic.other.08w.${RUN_NONCE.slice(0, 8)}@dente-test.local`,
+					passwordHash: passHash,
+					clinicMode: "small_clinic",
+				})
+				.onConflictDoNothing();
+			await tx.insert(users).values({
+				id: OTHER_OWNER_ID,
+				organizationId: OTHER_ORG_ID,
+				fullName: "Владелец Соседней 08W",
+				role: "owner",
+				email: OTHER_OWNER_EMAIL,
+				passwordHash: passHash,
+				pinCodeHash: ownerPinHash,
+				isActive: true,
+			});
+		});
+
 		const secret = authTokenSecret();
 		clinicToken = signToken({ organizationId: ORG_ID }, secret, 3600);
+		otherClinicToken = signToken({ organizationId: OTHER_ORG_ID }, secret, 3600);
 
 		const ownerSess = await withTenantWriteCtx(ORG_ID, (tx) =>
 			issueStaffSession({
@@ -201,6 +240,15 @@ describe("08W-A Auth, PINs, Sessions, Rate Limit & 152-FZ Deactivation (Live PG1
 		);
 		doctorNoPinToken = noPinSess.staffToken;
 
+		const otherOwnerSess = await withTenantWriteCtx(OTHER_ORG_ID, (tx) =>
+			issueStaffSession({
+				organizationId: OTHER_ORG_ID,
+				user: { id: OTHER_OWNER_ID, fullName: "Владелец Соседней 08W", role: "owner" },
+				tx,
+			}),
+		);
+		otherOwnerToken = otherOwnerSess.staffToken;
+
 		app = createTenantTestApp();
 		await registerAuthRoutes(app);
 		await registerStaffDomainRoutes(app);
@@ -216,7 +264,7 @@ describe("08W-A Auth, PINs, Sessions, Rate Limit & 152-FZ Deactivation (Live PG1
 		clearAllStaffPinRateLimitsForTesting();
 		invalidateStaffSessionCache();
 		await app.close();
-		await purgeFixtureOrganizations([ORG_ID]);
+		await purgeFixtureOrganizations([ORG_ID, OTHER_ORG_ID]);
 		for (const [key, value] of Object.entries(savedEnv)) {
 			if (value === undefined) delete process.env[key];
 			else process.env[key] = value;
@@ -743,5 +791,115 @@ describe("08W-A Auth, PINs, Sessions, Rate Limit & 152-FZ Deactivation (Live PG1
 			`Demoting the last active owner must be rejected with 409: ${demoteLastOwnerRes.body}`,
 		);
 		assert.equal(demoteLastOwnerRes.json().error, "LastOwnerProtected");
+	});
+
+	test("8. Unauth & cross-tenant x-organization-id spoof rejection + FORCE RLS isolation (users, staff_sessions, dente_telegram_chat_links, audit_events)", async () => {
+		const spoofHeaders = {
+			"x-organization-id": ORG_ID,
+			organizationid: ORG_ID,
+		};
+
+		for (const reqSpec of [
+			{ method: "GET" as const, url: "/api/auth/user/me", expected: 401 },
+			{ method: "GET" as const, url: "/api/auth/sessions", expected: 401 },
+			{ method: "DELETE" as const, url: `/api/auth/sessions/${ownerSessionId}`, expected: 401 },
+			{
+				method: "PUT" as const,
+				url: `/api/staff/${DOCTOR_ID}/profile`,
+				payload: { active: false },
+				expected: 401,
+			},
+			// definePublicRoute returns 403 Forbidden for anonymous callers (even with spoofed header)
+			{
+				method: "POST" as const,
+				url: "/api/auth/staff/set-pin",
+				payload: { userId: DOCTOR_ID, newPin: "999999" },
+				expected: 403,
+			},
+		]) {
+			const res = await app.inject({
+				method: reqSpec.method,
+				url: reqSpec.url,
+				headers: spoofHeaders,
+				...(reqSpec.payload !== undefined ? { payload: reqSpec.payload } : {}),
+			});
+			assert.equal(
+				res.statusCode,
+				reqSpec.expected,
+				`Unauth spoof ${reqSpec.method} ${reqSpec.url} expected ${reqSpec.expected}, got ${res.statusCode}: ${res.body}`,
+			);
+		}
+
+		const otherOrgSpoofHeaders = {
+			[CLINIC_TOKEN_HEADER]: otherClinicToken,
+			[STAFF_TOKEN_HEADER]: otherOwnerToken,
+			...spoofHeaders,
+		};
+
+		const meSpoof = await app.inject({
+			method: "GET",
+			url: "/api/auth/user/me",
+			headers: otherOrgSpoofHeaders,
+		});
+		assert.equal(meSpoof.statusCode, 200, meSpoof.body);
+		assert.equal(meSpoof.json().user?.organizationId ?? meSpoof.json().organizationId, OTHER_ORG_ID);
+		assert.equal(meSpoof.body.includes(ORG_ID), false);
+
+		const sessionsSpoof = await app.inject({
+			method: "GET",
+			url: "/api/auth/sessions",
+			headers: otherOrgSpoofHeaders,
+		});
+		assert.equal(sessionsSpoof.statusCode, 200, sessionsSpoof.body);
+		assert.equal(sessionsSpoof.body.includes(ownerSessionId), false);
+		assert.equal(sessionsSpoof.body.includes(ORG_ID), false);
+
+		const deleteSessionSpoof = await app.inject({
+			method: "DELETE",
+			url: `/api/auth/sessions/${ownerSessionId}`,
+			headers: otherOrgSpoofHeaders,
+		});
+		assert.equal(deleteSessionSpoof.statusCode, 404, deleteSessionSpoof.body);
+
+		const setPinSpoof = await app.inject({
+			method: "POST",
+			url: "/api/auth/staff/set-pin",
+			headers: otherOrgSpoofHeaders,
+			payload: { userId: DOCTOR_ID, newPin: "999999" },
+		});
+		assert.equal(setPinSpoof.statusCode, 404, setPinSpoof.body);
+
+		const offboardSpoof = await app.inject({
+			method: "PUT",
+			url: `/api/staff/${DOCTOR_ID}/profile`,
+			headers: otherOrgSpoofHeaders,
+			payload: { active: false },
+		});
+		assert.equal(offboardSpoof.statusCode, 404, offboardSpoof.body);
+
+		const rlsTables = ["users", "staff_sessions", "dente_telegram_chat_links", "audit_events"] as const;
+		await withTxLocalRlsTesterRole(
+			{ tenantId: OTHER_ORG_ID, selectTables: rlsTables },
+			async (tx) => {
+				const flags = await tx.execute<{ rolsuper: boolean; rolbypassrls: boolean }>(
+					sql`SELECT rolsuper, rolbypassrls FROM pg_roles WHERE rolname = current_user`,
+				);
+				assert.deepEqual(flags.rows[0], { rolsuper: false, rolbypassrls: false });
+				assert.equal((await tx.select({ id: users.id }).from(users).where(eq(users.organizationId, ORG_ID))).length, 0);
+				assert.equal((await tx.select({ id: staffSessions.id }).from(staffSessions).where(eq(staffSessions.organizationId, ORG_ID))).length, 0);
+				assert.equal((await tx.select({ id: denteTelegramChatLinks.id }).from(denteTelegramChatLinks).where(eq(denteTelegramChatLinks.organizationId, ORG_ID))).length, 0);
+				assert.equal((await tx.select({ id: auditEvents.id }).from(auditEvents).where(eq(auditEvents.organizationId, ORG_ID))).length, 0);
+			},
+		);
+
+		await withTxLocalRlsTesterRole(
+			{ tenantId: ORG_ID, selectTables: rlsTables },
+			async (tx) => {
+				assert.ok((await tx.select({ id: users.id }).from(users).where(eq(users.organizationId, ORG_ID))).length >= 5);
+				assert.ok((await tx.select({ id: staffSessions.id }).from(staffSessions).where(eq(staffSessions.organizationId, ORG_ID))).length >= 1);
+				assert.ok((await tx.select({ id: denteTelegramChatLinks.id }).from(denteTelegramChatLinks).where(eq(denteTelegramChatLinks.organizationId, ORG_ID))).length >= 1);
+				assert.ok((await tx.select({ id: auditEvents.id }).from(auditEvents).where(eq(auditEvents.organizationId, ORG_ID))).length >= 1);
+			},
+		);
 	});
 });

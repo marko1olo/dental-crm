@@ -63,16 +63,27 @@ const HW_AGENT_TOKEN = `test-hw-agent-${RUN_NONCE}`;
 describe("08W-B Recovery, BIP-39, Loopback UAC, Multi-Device Sessions & Offboarding (Live PG18 6G)", () => {
 	let app: FastifyInstance;
 	let clinicAToken = "";
+	let clinicBToken = "";
 	let ownerAToken = "";
 	let adminAToken = "";
 	let ownerBToken = "";
 	const savedEnv: Record<string, string | undefined> = {};
 
 	before(async () => {
-		for (const key of ["NODE_ENV", "DENTE_DEV_ALLOW_HEADER_ORG", "DENTE_HW_AGENT_TOKEN", "TRUST_PROXY"]) {
+		for (const key of [
+			"NODE_ENV",
+			"DENTE_DEV_ALLOW_HEADER_ORG",
+			"DENTE_CLINICAL_ALLOW_UNGUARDED_READS",
+			"DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS",
+			"DENTE_HW_AGENT_TOKEN",
+			"TRUST_PROXY",
+		]) {
 			savedEnv[key] = process.env[key];
 		}
 		process.env.NODE_ENV = "test";
+		process.env.DENTE_DEV_ALLOW_HEADER_ORG = "0";
+		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS = "0";
+		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS = "0";
 		process.env.DENTE_HW_AGENT_TOKEN = HW_AGENT_TOKEN;
 		delete process.env.TRUST_PROXY;
 
@@ -198,6 +209,7 @@ describe("08W-B Recovery, BIP-39, Loopback UAC, Multi-Device Sessions & Offboard
 		});
 
 		clinicAToken = signToken({ organizationId: ORG_A_ID, type: "clinic" }, authTokenSecret());
+		clinicBToken = signToken({ organizationId: ORG_B_ID, type: "clinic" }, authTokenSecret());
 		const ownerASess = await issueStaffSession({
 			organizationId: ORG_A_ID,
 			user: { id: OWNER_A_ID, fullName: "Владелец Альфа", role: "owner" },
@@ -228,6 +240,7 @@ describe("08W-B Recovery, BIP-39, Loopback UAC, Multi-Device Sessions & Offboard
 	});
 
 	after(async () => {
+		invalidateStaffSessionCache();
 		if (app) await app.close();
 		await purgeFixtureOrganizations([ORG_A_ID, ORG_B_ID]);
 		for (const [key, val] of Object.entries(savedEnv)) {
@@ -670,7 +683,12 @@ describe("08W-B Recovery, BIP-39, Loopback UAC, Multi-Device Sessions & Offboard
 		assert.equal(docRevoked.statusCode, 401);
 
 		// Org B owner token must remain untouched by Org A revoke-all
-		assert.ok(ownerBToken.length > 10);
+		const ownerBAlive = await app.inject({
+			method: "GET",
+			url: "/api/auth/user/me",
+			headers: { [CLINIC_TOKEN_HEADER]: clinicBToken, [STAFF_TOKEN_HEADER]: ownerBToken },
+		});
+		assert.equal(ownerBAlive.statusCode, 200, `Org B owner session was affected by Org A revoke-all: ${ownerBAlive.body}`);
 	});
 
 	test("7. Non-blocking offboarding returns futureAppointmentsCount without blocking deactivation", async () => {
@@ -690,5 +708,90 @@ describe("08W-B Recovery, BIP-39, Loopback UAC, Multi-Device Sessions & Offboard
 		}>();
 		assert.equal(body.futureAppointmentsCount, 1);
 		assert.equal(body.offboardingSummary?.futureAppointmentsCount, 1);
+	});
+
+	test("8. Unauth & cross-tenant x-organization-id spoof rejection + FORCE RLS isolation across users, staff_sessions, patients & appointments", async () => {
+		const spoofHeaders = {
+			"x-organization-id": ORG_A_ID,
+			organizationid: ORG_A_ID,
+		};
+
+		const unauthMe = await app.inject({
+			method: "GET",
+			url: "/api/auth/user/me",
+			headers: spoofHeaders,
+		});
+		assert.equal(unauthMe.statusCode, 401, unauthMe.body);
+
+		const unauthRecovery = await app.inject({
+			method: "POST",
+			url: `/api/auth/staff/${DOCTOR_A_ID}/recovery-link`,
+			headers: spoofHeaders,
+		});
+		assert.equal(unauthRecovery.statusCode, 401, unauthRecovery.body);
+
+		const unauthOffboard = await app.inject({
+			method: "PUT",
+			url: `/api/staff/${DOCTOR_A_ID}/profile`,
+			headers: spoofHeaders,
+			payload: { active: false },
+		});
+		assert.equal(unauthOffboard.statusCode, 401, unauthOffboard.body);
+
+		const orgBHeaders = {
+			[CLINIC_TOKEN_HEADER]: clinicBToken,
+			[STAFF_TOKEN_HEADER]: ownerBToken,
+			...spoofHeaders,
+		};
+
+		const spoofRecovery = await app.inject({
+			method: "POST",
+			url: `/api/auth/staff/${DOCTOR_A_ID}/recovery-link`,
+			headers: orgBHeaders,
+		});
+		assert.equal(spoofRecovery.statusCode, 404, spoofRecovery.body);
+
+		const spoofOffboard = await app.inject({
+			method: "PUT",
+			url: `/api/staff/${DOCTOR_A_ID}/profile`,
+			headers: orgBHeaders,
+			payload: { active: false },
+		});
+		assert.equal(spoofOffboard.statusCode, 404, spoofOffboard.body);
+
+		const spoofSessions = await app.inject({
+			method: "GET",
+			url: "/api/auth/sessions",
+			headers: orgBHeaders,
+		});
+		assert.equal(spoofSessions.statusCode, 200, spoofSessions.body);
+		assert.equal(spoofSessions.body.includes(ORG_A_ID), false);
+		assert.equal(spoofSessions.body.includes(OWNER_A_ID), false);
+		assert.equal(spoofSessions.body.includes(DOCTOR_A_ID), false);
+
+		const rlsTables = ["users", "staff_sessions", "patients", "appointments"] as const;
+		await withTxLocalRlsTesterRole(
+			{ tenantId: ORG_B_ID, selectTables: rlsTables },
+			async (tx) => {
+				const flags = await tx.execute<{ rolsuper: boolean; rolbypassrls: boolean }>(
+					sql`SELECT rolsuper, rolbypassrls FROM pg_roles WHERE rolname = current_user`,
+				);
+				assert.deepEqual(flags.rows[0], { rolsuper: false, rolbypassrls: false });
+				assert.equal((await tx.select({ id: users.id }).from(users).where(eq(users.organizationId, ORG_A_ID))).length, 0);
+				assert.equal((await tx.select({ id: staffSessions.id }).from(staffSessions).where(eq(staffSessions.organizationId, ORG_A_ID))).length, 0);
+				assert.equal((await tx.select({ id: patients.id }).from(patients).where(eq(patients.organizationId, ORG_A_ID))).length, 0);
+				assert.equal((await tx.select({ id: appointments.id }).from(appointments).where(eq(appointments.organizationId, ORG_A_ID))).length, 0);
+			},
+		);
+
+		await withTxLocalRlsTesterRole(
+			{ tenantId: ORG_A_ID, selectTables: rlsTables },
+			async (tx) => {
+				assert.ok((await tx.select({ id: users.id }).from(users).where(eq(users.organizationId, ORG_A_ID))).length >= 4);
+				assert.ok((await tx.select({ id: staffSessions.id }).from(staffSessions).where(eq(staffSessions.organizationId, ORG_A_ID))).length >= 1);
+				assert.equal((await tx.select({ id: patients.id }).from(patients).where(eq(patients.organizationId, ORG_A_ID))).length, 1);
+				assert.equal((await tx.select({ id: appointments.id }).from(appointments).where(eq(appointments.organizationId, ORG_A_ID))).length, 1);
+			},
+		);
 	});
 });
