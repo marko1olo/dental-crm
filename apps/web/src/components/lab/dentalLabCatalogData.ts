@@ -54,10 +54,10 @@ export interface DentalLabStageMeta {
 /** 5 канонических стадий заказ-наряда зуботехнической лаборатории */
 export const CANONICAL_LAB_STAGES: readonly DentalLabStageMeta[] = Object.freeze([
 	{ id: "scan_sent", stepNumber: 1, labelRu: "Оттиск / скан отправлен", shortLabel: "Отправлен", descriptionRu: "Цифровой скан или слепок передали курьеру лаборатории", colorClass: "text-[var(--teal-text)]", bgToken: "var(--teal-surface)", borderToken: "var(--primary)", textToken: "var(--teal-text)", badgeClass: "badge-teal", title: "Оттиск / скан отправлен" },
-	{ id: "in_production", stepNumber: 2, labelRu: "В работе у техника", shortLabel: "В лаборатории", descriptionRu: "Техник моделирует, фрезерует или спекает керамику", colorClass: "text-[var(--amber,#f59e0b)]", bgToken: "var(--amber-surface, rgba(245, 158, 11, 0.12))", borderToken: "var(--amber, #f59e0b)", textToken: "var(--amber-ink, #92400e)", badgeClass: "badge-amber", title: "В работе у техника" },
-	{ id: "fitting_ready", stepNumber: 3, labelRu: "Примерка каркаса", shortLabel: "Примерка", descriptionRu: "Врач проверяет посадку каркаса и прикус у кресла", colorClass: "text-[var(--accent,#3b82f6)]", bgToken: "var(--paper-soft, rgba(59, 130, 246, 0.12))", borderToken: "var(--accent, #3b82f6)", textToken: "var(--accent, #3b82f6)", badgeClass: "badge-blue", title: "Примерка каркаса" },
-	{ id: "in_clinic", stepNumber: 4, labelRu: "Готово в клинике", shortLabel: "В клинике", descriptionRu: "Лаборатория проверила и прислала работу — ждёт пациента", colorClass: "text-[var(--emerald,#10b981)]", bgToken: "var(--emerald-surface, rgba(16, 185, 129, 0.14))", borderToken: "var(--emerald, #10b981)", textToken: "var(--emerald-ink, #065f46)", badgeClass: "badge-emerald", title: "Готово в клинике" },
-	{ id: "seated", stepNumber: 5, labelRu: "Установлено пациенту", shortLabel: "Установлено", descriptionRu: "Постоянную конструкцию установили, гарантия начала действовать", colorClass: "text-[var(--muted,#64748b)]", bgToken: "var(--paper-strong, rgba(100, 116, 139, 0.12))", borderToken: "var(--line, #cbd5e1)", textToken: "var(--ink-muted, #64748b)", isFinal: true, badgeClass: "badge-muted", title: "Установлено пациенту" },
+	{ id: "in_production", stepNumber: 2, labelRu: "В работе у техника", shortLabel: "В лаборатории", descriptionRu: "Техник моделирует, фрезерует или спекает керамику", colorClass: "text-[var(--amber-ink)]", bgToken: "var(--amber-soft)", borderToken: "var(--amber)", textToken: "var(--amber-ink)", badgeClass: "badge-amber", title: "В работе у техника" },
+	{ id: "fitting_ready", stepNumber: 3, labelRu: "Примерка каркаса", shortLabel: "Примерка", descriptionRu: "Врач проверяет посадку каркаса и прикус у кресла", colorClass: "text-[var(--info-fg)]", bgToken: "var(--info-bg)", borderToken: "var(--info-fg)", textToken: "var(--info-fg)", badgeClass: "badge-blue", title: "Примерка каркаса" },
+	{ id: "in_clinic", stepNumber: 4, labelRu: "Готово в клинике", shortLabel: "В клинике", descriptionRu: "Лаборатория проверила и прислала работу — ждёт пациента", colorClass: "text-[var(--emerald-text)]", bgToken: "var(--emerald-soft)", borderToken: "var(--emerald)", textToken: "var(--emerald-text)", badgeClass: "badge-emerald", title: "Готово в клинике" },
+	{ id: "seated", stepNumber: 5, labelRu: "Установлено пациенту", shortLabel: "Установлено", descriptionRu: "Постоянную конструкцию установили, гарантия начала действовать", colorClass: "text-[var(--ink-muted)]", bgToken: "var(--paper-strong)", borderToken: "var(--line)", textToken: "var(--ink-muted)", isFinal: true, badgeClass: "badge-muted", title: "Установлено пациенту" },
 ]);
 
 /** Дополнительные статусы производства и логистики ЗТЛ */
@@ -68,10 +68,10 @@ export const AUXILIARY_LAB_STAGES: readonly DentalLabStageMeta[] = Object.freeze
 		labelRu: "В пути к клинике",
 		shortLabel: "В пути",
 		descriptionRu: "Заказ отдали курьеру — едет в клинику",
-		colorClass: "text-[var(--accent,#3b82f6)]",
-		bgToken: "var(--paper-soft, rgba(59, 130, 246, 0.12))",
-		borderToken: "var(--accent, #3b82f6)",
-		textToken: "var(--accent, #3b82f6)",
+		colorClass: "text-[var(--info-fg)]",
+		bgToken: "var(--info-bg)",
+		borderToken: "var(--info-fg)",
+		textToken: "var(--info-fg)",
 		badgeClass: "badge-blue",
 		title: "В пути к клинике",
 	},
@@ -81,10 +81,10 @@ export const AUXILIARY_LAB_STAGES: readonly DentalLabStageMeta[] = Object.freeze
 		labelRu: "Отменён",
 		shortLabel: "Отменён",
 		descriptionRu: "Заказ отменила клиника или лаборатория",
-		colorClass: "text-[var(--danger,#ef4444)]",
+		colorClass: "text-[var(--danger)]",
 		bgToken: "var(--danger-soft)",
-		borderToken: "var(--danger, #ef4444)",
-		textToken: "var(--danger, #ef4444)",
+		borderToken: "var(--danger)",
+		textToken: "var(--danger)",
 		isFinal: true,
 		badgeClass: "badge-danger",
 		title: "Отменён",
@@ -95,10 +95,10 @@ export const AUXILIARY_LAB_STAGES: readonly DentalLabStageMeta[] = Object.freeze
 		labelRu: "Брак / Переделка",
 		shortLabel: "Переделка",
 		descriptionRu: "Работу вернули в лабораторию на гарантийную переделку",
-		colorClass: "text-[var(--warning-ink,#b45309)]",
+		colorClass: "text-[var(--warning-ink)]",
 		bgToken: "var(--warning-soft)",
-		borderToken: "var(--warning-line, #f59e0b)",
-		textToken: "var(--warning-ink, #b45309)",
+		borderToken: "var(--warning-line)",
+		textToken: "var(--warning-ink)",
 		badgeClass: "badge-amber",
 		title: "Брак / Переделка",
 	},
@@ -182,7 +182,7 @@ export const CANONICAL_LAB_MATERIALS: readonly OrthopedicMaterialMeta[] = Object
 	},
 	{
 		id: "clasp_prosthesis", titleRu: "Бюгельный протез с прецизионной замковой фиксацией", shortTitle: "Бюгельный протез",
-		categoryRu: "Съемное протезирование", defaultDurationDays: DENTAL_LAB_CONSTRUCTIONS.clasp_denture.standardTurnaroundDays,
+		categoryRu: "Съёмное протезирование", defaultDurationDays: DENTAL_LAB_CONSTRUCTIONS.clasp_denture.standardTurnaroundDays,
 		baseLabCostKopecks: DENTAL_LAB_CONSTRUCTIONS.clasp_denture.defaultZtlCostKopecks,
 		defaultPatientPriceKopecks: DENTAL_LAB_CONSTRUCTIONS.clasp_denture.defaultPatientPriceKopecks,
 		descriptionRu: "Литая дуга, которая равномерно распределяет жевательную нагрузку", requiresShade: true, allowsStumpShade: false,
@@ -231,18 +231,18 @@ export const VITA_SHADES_SSOT: readonly VitaShadeSSOT[] = Object.freeze([
 	{ code: "A1", label: "A1 (Светлый красновато-коричневый)", group: "A", approxHex: "#EFE8D6", hexColor: "#EFE8D6" },
 	{ code: "A2", label: "A2 (Универсальный естественный)", group: "A", approxHex: "#E7DCBF", hexColor: "#E7DCBF" },
 	{ code: "A3", label: "A3 (Насыщенный дентинный)", group: "A", approxHex: "#DFCFA5", hexColor: "#DFCFA5" },
-	{ code: "A3.5", label: "A3.5 (Темный дентинный)", group: "A", approxHex: "#D3BF8E", hexColor: "#D3BF8E" },
+	{ code: "A3.5", label: "A3.5 (Тёмный дентинный)", group: "A", approxHex: "#D3BF8E", hexColor: "#D3BF8E" },
 	{ code: "A4", label: "A4 (Интенсивный коричневый)", group: "A", approxHex: "#C3AB74", hexColor: "#C3AB74" },
-	{ code: "B1", label: "B1 (Светлый красновато-желтый)", group: "B", approxHex: "#EFEBD9", hexColor: "#EFEBD9" },
+	{ code: "B1", label: "B1 (Светлый красновато-жёлтый)", group: "B", approxHex: "#EFEBD9", hexColor: "#EFEBD9" },
 	{ code: "B2", label: "B2 (Естественный желтоватый)", group: "B", approxHex: "#E6DCB9", hexColor: "#E6DCB9" },
-	{ code: "B3", label: "B3 (Теплый золотистый)", group: "B", approxHex: "#DFCFA1", hexColor: "#DFCFA1" },
+	{ code: "B3", label: "B3 (Тёплый золотистый)", group: "B", approxHex: "#DFCFA1", hexColor: "#DFCFA1" },
 	{ code: "B4", label: "B4 (Интенсивный золотистый)", group: "B", approxHex: "#CEBA84", hexColor: "#CEBA84" },
 	{ code: "C1", label: "C1 (Светлый сероватый)", group: "C", approxHex: "#E7E2D5", hexColor: "#E7E2D5" },
 	{ code: "C2", label: "C2 (Средний серый)", group: "C", approxHex: "#DBD4C2", hexColor: "#DBD4C2" },
 	{ code: "C3", label: "C3 (Пепельно-серый)", group: "C", approxHex: "#CCC3AF", hexColor: "#CCC3AF" },
-	{ code: "C4", label: "C4 (Темно-серый)", group: "C", approxHex: "#B9AE98", hexColor: "#B9AE98" },
+	{ code: "C4", label: "C4 (Тёмно-серый)", group: "C", approxHex: "#B9AE98", hexColor: "#B9AE98" },
 	{ code: "D2", label: "D2 (Светлый красно-серый)", group: "D", approxHex: "#E4DEC9", hexColor: "#E4DEC9" },
-	{ code: "D3", label: "D3 (Теплый серый)", group: "D", approxHex: "#D8CEB3", hexColor: "#D8CEB3" },
+	{ code: "D3", label: "D3 (Тёплый серый)", group: "D", approxHex: "#D8CEB3", hexColor: "#D8CEB3" },
 	{ code: "D4", label: "D4 (Насыщенный красновато-серый)", group: "D", approxHex: "#C6B999", hexColor: "#C6B999" },
 ]);
 
@@ -256,11 +256,11 @@ export const STUMP_SHADES: readonly StumpShadeItem[] = Object.freeze([
 	{ code: "ND1", label: "ND1 (Отбеленная культя)", hexColor: "#F5EFE1" },
 	{ code: "ND2", label: "ND2 (Светлая витальная)", hexColor: "#EADDC6" },
 	{ code: "ND3", label: "ND3 (Средняя витальная)", hexColor: "#DFC9A8" },
-	{ code: "ND4", label: "ND4 (Темная витальная)", hexColor: "#D0B58E" },
-	{ code: "ND5", label: "ND5 (Слегка измененная в цвете)", hexColor: "#BF9F74" },
+	{ code: "ND4", label: "ND4 (Тёмная витальная)", hexColor: "#D0B58E" },
+	{ code: "ND5", label: "ND5 (Слегка изменённая в цвете)", hexColor: "#BF9F74" },
 	{ code: "ND6", label: "ND6 (Дисколорит средней степени)", hexColor: "#AB895E" },
 	{ code: "ND7", label: "ND7 (Выраженный дисколорит)", hexColor: "#8D6E48" },
-	{ code: "ND8", label: "ND8 (Темно-коричневая культя)", hexColor: "#6A4E32" },
+	{ code: "ND8", label: "ND8 (Тёмно-коричневая культя)", hexColor: "#6A4E32" },
 	{ code: "ND9", label: "ND9 (Металлическая культевая вкладка)", hexColor: "#7A7D84" },
 ]);
 
@@ -417,8 +417,41 @@ const FALLBACK_MATERIAL: OrthopedicMaterialMeta = {
 };
 const DEFAULT_MATERIAL: OrthopedicMaterialMeta = CANONICAL_LAB_MATERIALS[0] ?? FALLBACK_MATERIAL;
 
+/**
+ * Явное сопоставление ID материалов из экспресс-пресетов (`CHAIRSIDE_EXPRESS_PRESETS` /
+ * `labMaterialsCatalog.ts`), прайс-матрицы (`labPriceMatrixData.ts`) и ортопедического
+ * движка (`dentalLabWorkflowEngine.ts`) с каноническими записями `CANONICAL_LAB_MATERIALS`.
+ */
+export const LAB_MATERIAL_ID_ALIASES: Readonly<Record<string, string>> = Object.freeze({
+	emax_lithium_disilicate: "emax_press",
+	veneer_emax: "emax_press",
+	veneer_emax_refractory: "emax_press",
+	crown_emax: "emax_press",
+	crown_emax_press: "emax_press",
+	crown_zirconia: "zirconia_multilayer",
+	crown_zirconia_multilayer: "zirconia_multilayer",
+	pfm_cocr: "metal_ceramic_cocr",
+	metal_ceramic: "metal_ceramic_cocr",
+	metal_ceramic_noritake: "metal_ceramic_cocr",
+	pmma_temporary: "pmma_temp",
+	temporary_pmma: "pmma_temp",
+	buegel_cocr_clasp: "clasp_prosthesis",
+	clasp_denture_bredent: "clasp_prosthesis",
+	clasp_denture: "clasp_prosthesis",
+	biocompatible_3d_resin: "aligner_splint",
+	aligner_ortho: "aligner_splint",
+	aligners: "aligner_splint",
+	ortho_aligners_pack: "aligner_splint",
+	titanium_custom_abutment: "zirconia_abutment",
+});
+
+export function resolveCanonicalLabMaterialId(materialId: string): string {
+	return LAB_MATERIAL_ID_ALIASES[materialId] ?? materialId;
+}
+
 export function getMaterialMeta(materialId: string): OrthopedicMaterialMeta {
-	return CANONICAL_LAB_MATERIALS.find((m) => m.id === materialId) ?? DEFAULT_MATERIAL;
+	const canonicalId = resolveCanonicalLabMaterialId(materialId);
+	return CANONICAL_LAB_MATERIALS.find((m) => m.id === canonicalId) ?? DEFAULT_MATERIAL;
 }
 
 export function isOrderOverdue(
@@ -443,25 +476,25 @@ export function isOrderOverdue(
 
 export const SEED_LAB_ORDERS: readonly DentalLabOrderEntry[] = Object.freeze([
 	{
-		id: "lab-ord-1", orderNumber: "ЗТЛ-100", patientId: "01a00000-0000-0000-0000-000000000002", patientName: "Воронов Дмитрий Игоревич", doctorName: "Д-р Смирнова Е. В. (Ортопед)",
+		id: "lab-ord-1", orderNumber: "ЗТЛ-100", patientId: "01a00000-0000-0000-0000-000000000002", patientName: "Демо-пациент № 1", doctorName: "Демо-врач (ортопедия)",
 		teeth: [11], materialId: "zirconia_multilayer", shadeCode: "A2", stage: "in_production",
 		labCostKopecks: 750000, patientPriceKopecks: 2400000, laboratoryName: "Цифровая зуботехническая лаборатория",
 		createdAt: "2026-10-25T09:30:00Z", dueDate: "2026-11-07", notes: "Циркониевая коронка Multi-layer (многослойный диоксид циркония)", isUrgent: false,
 	},
 	{
-		id: "lab-ord-2", orderNumber: "ЗТЛ-101", patientId: "01a00000-0000-0000-0000-000000000001", patientName: "Ковалева Елена Павловна", doctorName: "Д-р Смирнова Е. В. (Ортопед)",
+		id: "lab-ord-2", orderNumber: "ЗТЛ-101", patientId: "01a00000-0000-0000-0000-000000000001", patientName: "Демо-пациент № 2", doctorName: "Демо-врач (ортопедия)",
 		teeth: [16], materialId: "zirconia_multilayer", shadeCode: "A1", stage: "in_clinic",
 		labCostKopecks: 750000, patientPriceKopecks: 2400000, laboratoryName: "Цифровая зуботехническая лаборатория",
 		createdAt: "2026-10-22T14:15:00Z", dueDate: "2026-11-05", notes: "Готово в клинике", isUrgent: false,
 	},
 	{
-		id: "lab-ord-3", orderNumber: "ЗТЛ-102", patientId: "01a00000-0000-0000-0000-000000000003", patientName: "Кузнецов Михаил Викторович", doctorName: "Д-р Смирнова Е. В. (Ортопед)",
+		id: "lab-ord-3", orderNumber: "ЗТЛ-102", patientId: "01a00000-0000-0000-0000-000000000003", patientName: "Демо-пациент № 3", doctorName: "Демо-врач (ортопедия)",
 		teeth: [36], materialId: "zirconia_multilayer", shadeCode: "A3", stage: "seated",
 		labCostKopecks: 750000, patientPriceKopecks: 2400000, laboratoryName: "Цифровая зуботехническая лаборатория",
 		createdAt: "2026-10-20T11:00:00Z", dueDate: "2026-11-03", notes: "Установлено пациенту", isUrgent: false,
 	},
 	{
-		id: "lab-ord-4", orderNumber: "ЗТЛ-104", patientId: "01a00000-0000-0000-0000-000000000004", patientName: "Алексеева Наталья Григорьевна", doctorName: "Д-р Смирнова Е. В. (Ортопед)",
+		id: "lab-ord-4", orderNumber: "ЗТЛ-104", patientId: "01a00000-0000-0000-0000-000000000004", patientName: "Демо-пациент № 4", doctorName: "Демо-врач (ортопедия)",
 		teeth: [45, 46, 47], materialId: "metal_ceramic_cocr", shadeCode: "A3.5", stage: "scan_sent",
 		labCostKopecks: 1140000, patientPriceKopecks: 4200000, laboratoryName: "Цифровая зуботехническая лаборатория",
 		createdAt: "2026-10-30T16:45:00Z", dueDate: "2026-11-06", notes: "Мостовидный протез с промывным пространством в области 46", isUrgent: false,
@@ -512,12 +545,12 @@ export interface LabFastPreset {
 }
 
 export const LAB_FAST_PRESETS: readonly LabFastPreset[] = Object.freeze([
-	{ id: "preset_zr_a2", label: "Цирконий А2", workTypeId: "zirconia_multilayer", shadeCode: "A2", stumpShadeCode: "ND2", daysOffset: 5 },
-	{ id: "preset_emax_a1", label: "Дисиликат лития А1", workTypeId: "emax_press", shadeCode: "A1", stumpShadeCode: "ND1", daysOffset: 5 },
-	{ id: "preset_veneer_bl2", label: "Винир BL2", workTypeId: "veneer_emax", shadeCode: "BL2", stumpShadeCode: "ND1", daysOffset: 7 },
-	{ id: "preset_pmma_a2", label: "Временная PMMA А2", workTypeId: "temporary_pmma", shadeCode: "A2", daysOffset: 2 },
-	{ id: "preset_bridge_a3", label: "Мост цирконий А3", workTypeId: "zirconia_multilayer", shadeCode: "A3", stumpShadeCode: "ND3", daysOffset: 7 },
-	{ id: "preset_aligner", label: "Каппа / элайнер", workTypeId: "aligner_ortho", shadeCode: "", daysOffset: 4 },
+	{ id: "preset_zr_a2", label: "Цирконий A2", workTypeId: "zirconia_multilayer", shadeCode: "A2", stumpShadeCode: "ND2", daysOffset: 5 },
+	{ id: "preset_emax_a1", label: "Дисиликат лития A1", workTypeId: "emax_press", shadeCode: "A1", stumpShadeCode: "ND1", daysOffset: 5 },
+	{ id: "preset_veneer_bl2", label: "Винир BL2", workTypeId: "emax_press", shadeCode: "BL2", stumpShadeCode: "ND1", daysOffset: 7 },
+	{ id: "preset_pmma_a2", label: "Временная PMMA A2", workTypeId: "pmma_temp", shadeCode: "A2", daysOffset: 2 },
+	{ id: "preset_bridge_a3", label: "Мост цирконий A3", workTypeId: "zirconia_multilayer", shadeCode: "A3", stumpShadeCode: "ND3", daysOffset: 7 },
+	{ id: "preset_aligner", label: "Каппа / элайнер", workTypeId: "aligner_splint", shadeCode: "", daysOffset: 4 },
 ]);
 
 export interface DoctorNetRevenueCalculation {
@@ -594,12 +627,14 @@ export type DentalLabOrder = DentalLabOrderEntry;
 export const SAMPLE_LAB_ORDERS = SEED_LAB_ORDERS;
 export type LabStageDef = DentalLabStageMeta;
 
+// Поля `mat` сохраняют ID из `labMaterialsCatalog.ts` и API `labRestorationNormalizers.ts`,
+// а `getMaterialMeta()` преобразует их в `CANONICAL_LAB_MATERIALS` через `LAB_MATERIAL_ID_ALIASES`.
 export const CHAIRSIDE_EXPRESS_PRESETS = [
 	{ id: "zirconia_prettau", title: "Коронка из диоксида циркония (многослойная)", shortTitle: "Циркониевая коронка (многослойная)", mat: "zirconia_multilayer", type: "single_crown", days: 5, shade: "A2" },
 	{ id: "emax_press", title: "Коронка из дисиликата лития прессованная", shortTitle: "Дисиликат лития (пресс-керамика)", mat: "emax_lithium_disilicate", type: "single_crown", days: 5, shade: "A2" },
 	{ id: "pfm_cocr", title: "Металлокерамика", shortTitle: "Металлокерамика CoCr", mat: "pfm_cocr", type: "single_crown", days: 5, shade: "A3" },
 	{ id: "pmma_cadcam", title: "Временная PMMA CAD/CAM", shortTitle: "Временная PMMA CAD/CAM", mat: "pmma_temporary", type: "single_crown", days: 2, shade: "A2" },
-	{ id: "buegel_clasp", title: "Съемный бюгельный протез", shortTitle: "Съемный бюгельный протез", mat: "buegel_cocr_clasp", type: "clasp_denture", days: 7, shade: "A3" },
+	{ id: "buegel_clasp", title: "Съёмный бюгельный протез", shortTitle: "Съёмный бюгельный протез", mat: "buegel_cocr_clasp", type: "clasp_denture", days: 7, shade: "A3" },
 	{ id: "aligners_set", title: "Элайнеры (набор капп)", shortTitle: "Элайнеры (набор капп)", mat: "biocompatible_3d_resin", type: "aligners", days: 7, shade: "BL2" },
 ] as const;
 

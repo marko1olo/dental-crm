@@ -14,13 +14,13 @@
 }
 
 .tooth-watch {
-	background: var(--amber-soft, rgba(245, 158, 11, 0.15));
+	background: var(--amber-soft);
 	border-color: rgba(184, 120, 31, 0.5);
 	color: #79500f;
 }
 
 .tooth-done {
-	background: var(--teal-soft, rgba(13, 148, 136, 0.14));
+	background: var(--teal-soft);
 	border-color: rgba(47, 115, 64, 0.45);
 	color: #26562f;
 }
@@ -32,8 +32,8 @@
 }
 
 .tooth-missing {
-	background: var(--paper-soft, #f8fafc);
-	color: var(--muted, #64748b);
+	background: var(--paper-soft);
+	color: var(--muted);
 	text-decoration: line-through;
 }
 
@@ -54,7 +54,7 @@
 }
 
 .tooth-surface-target:hover {
-	fill: var(--odontogram-surface-hover, rgba(56, 189, 248, 0.35));
+	fill: var(--odontogram-surface-hover);
 	fill-opacity: 0.45;
 	stroke: var(--primary-text);
 	stroke-width: 1.2px;
@@ -75,6 +75,7 @@
 }
 
 :is([data-theme="dark"], [data-theme="oled"], [data-theme="night"], [data-theme="ocean"], [data-theme="cyber_xray"], [data-theme="emerald"], html.dark:not([data-theme="light"])) .tooth-done {
+	background: var(--ok-bg);
 	color: var(--ok-fg);
 	border-color: rgba(74, 222, 128, 0.4);
 }

@@ -43,8 +43,12 @@ function isConsentShareInfo(value: unknown): value is ConsentShareInfo {
 	);
 }
 
-const CONSENT_LEGAL_TEXT =
-	"В соответствии со ст. 20 Федерального закона от 21.11.2011 № 323-ФЗ «Об основах охраны здоровья граждан в РФ» и Приказом Минздрава России от 12.11.2021 № 1051н настоящим подтверждаю, что мне в доступной форме разъяснены цели, методы оказания медицинской помощи, связанный с ними риск, возможные варианты медицинских вмешательств, их последствия, а также предполагаемые результаты лечения. Я подтверждаю, что сообщил(а) лечащему врачу все известные мне сведения о перенесенных заболеваниях, аллергических реакциях, принимаемых лекарственных препаратах и противопоказаниях. Мне разъяснено право отказаться от медицинского вмешательства или потребовать его прекращения.";
+const CONSENT_LEGAL_PARAGRAPHS = [
+	"В соответствии со ст. 20 Федерального закона от 21.11.2011 № 323-ФЗ «Об основах охраны здоровья граждан в РФ» и Приказом Минздрава России от 12.11.2021 № 1051н настоящим подтверждаю, что мне в доступной форме разъяснены цели, методы оказания медицинской помощи, связанный с ними риск, возможные варианты медицинских вмешательств, их последствия, а также предполагаемые результаты лечения.",
+	"Я подтверждаю, что сообщил(а) лечащему врачу все известные мне сведения о перенесенных заболеваниях, аллергических реакциях, принимаемых лекарственных препаратах и противопоказаниях. Мне разъяснено право отказаться от медицинского вмешательства или потребовать его прекращения.",
+] as const;
+
+const CONSENT_LEGAL_TEXT = CONSENT_LEGAL_PARAGRAPHS.join(" ");
 
 export const PublicConsentSignPage: React.FC<PublicConsentSignPageProps> = ({
 	token: propToken,
@@ -137,7 +141,7 @@ export const PublicConsentSignPage: React.FC<PublicConsentSignPageProps> = ({
 				const effectiveSignerName = (signerName || info?.patientName || "").trim();
 				const snapshotPayload = JSON.stringify({
 					title: info?.title || "Информированное добровольное согласие",
-					clinic: info?.clinicName || "Стоматологическая клиника",
+					clinic: (info?.clinicName ?? "").trim(),
 					patient: effectivePatientName,
 					patientId: info?.patientId || "",
 					statutoryText: CONSENT_LEGAL_TEXT,
@@ -211,10 +215,10 @@ export const PublicConsentSignPage: React.FC<PublicConsentSignPageProps> = ({
 
 	if (isLoading) {
 		return (
-			<div className="min-h-screen bg-[var(--paper-soft,#f8fafc)] flex items-center justify-center p-4">
+			<div className="min-h-screen bg-[var(--paper-soft)] flex items-center justify-center p-4">
 				<div className="flex flex-col items-center gap-3">
-					<div className="w-8 h-8 border-3 border-[var(--primary,#0d9488)] border-t-transparent rounded-full animate-spin" />
-					<p className="text-sm text-[var(--ink-muted,#64748b)]">Загрузка бланка согласия...</p>
+					<div className="w-8 h-8 border-3 border-[var(--primary)] border-t-transparent rounded-full animate-spin" />
+					<p className="text-sm text-[var(--ink-muted)]">Загружаем бланк согласия</p>
 				</div>
 			</div>
 		);
@@ -222,19 +226,19 @@ export const PublicConsentSignPage: React.FC<PublicConsentSignPageProps> = ({
 
 	if (isSignedSuccess) {
 		return (
-			<div className="min-h-screen bg-[var(--paper-soft,#f8fafc)] flex items-center justify-center p-4">
-				<div className="max-w-md w-full bg-[var(--paper,#ffffff)] rounded-2xl shadow-lg border border-[var(--line,#e2e8f0)] p-6 text-center space-y-4">
-					<div className="w-16 h-16 bg-[var(--success-soft,#dcfce7)] text-[var(--success,#16a34a)] rounded-full flex items-center justify-center mx-auto">
+			<div className="min-h-screen bg-[var(--paper-soft)] flex items-center justify-center p-4">
+				<div className="max-w-md w-full bg-[var(--paper)] rounded-2xl shadow-lg border border-[var(--line)] p-6 text-center space-y-4">
+					<div className="w-16 h-16 bg-[var(--success-soft)] text-[var(--ok-fg)] rounded-full flex items-center justify-center mx-auto">
 						<CheckCircle2 className="w-9 h-9" />
 					</div>
-					<h1 className="text-xl font-semibold text-[var(--ink,#0f172a)]">
+					<h1 className="text-xl font-semibold text-[var(--ink)]">
 						Согласие подписано
 					</h1>
-					<p className="text-sm text-[var(--ink-muted,#64748b)] leading-relaxed">
+					<p className="text-sm text-[var(--ink-muted)] leading-relaxed">
 						Электронная подпись зарегистрирована. Документ сохранён в медицинской карте и доступен лечащему врачу клиники.
 					</p>
 					{info?.clinicName?.trim() ? (
-						<div className="pt-2 text-xs text-[var(--ink-muted,#94a3b8)]">
+						<div className="pt-2 text-xs text-[var(--ink-muted)]">
 							{info.clinicName.trim()}
 						</div>
 					) : null}
@@ -245,18 +249,18 @@ export const PublicConsentSignPage: React.FC<PublicConsentSignPageProps> = ({
 
 	if (error && !info) {
 		return (
-			<div className="min-h-screen bg-[var(--paper-soft,#f8fafc)] flex items-center justify-center p-4">
-				<div className="max-w-md w-full bg-[var(--paper,#ffffff)] rounded-2xl shadow-lg border border-[var(--line,#e2e8f0)] p-6 text-center space-y-4">
-					<div className="w-14 h-14 bg-[var(--danger-soft)] text-[var(--danger,#dc2626)] rounded-full flex items-center justify-center mx-auto">
+			<div className="min-h-screen bg-[var(--paper-soft)] flex items-center justify-center p-4">
+				<div className="max-w-md w-full bg-[var(--paper)] rounded-2xl shadow-lg border border-[var(--line)] p-6 text-center space-y-4">
+					<div className="w-14 h-14 bg-[var(--danger-soft)] text-[var(--danger)] rounded-full flex items-center justify-center mx-auto">
 						<AlertCircle className="w-8 h-8" />
 					</div>
-					<h1 className="text-lg font-semibold text-[var(--ink,#0f172a)]">
+					<h1 className="text-lg font-semibold text-[var(--ink)]">
 						Ссылка недействительна
 					</h1>
-					<p className="text-sm text-[var(--ink-muted,#64748b)] leading-relaxed">
+					<p className="text-sm text-[var(--ink-muted)] leading-relaxed">
 						{error}
 					</p>
-					<p className="text-xs text-[var(--ink-muted,#94a3b8)]">
+					<p className="text-xs text-[var(--ink-muted)]">
 						Обратитесь к администратору клиники или лечащему врачу для получения актуальной ссылки.
 					</p>
 					{token && (
@@ -276,37 +280,36 @@ export const PublicConsentSignPage: React.FC<PublicConsentSignPageProps> = ({
 	}
 
 	return (
-		<div className="min-h-screen bg-[var(--paper-soft,#f8fafc)] text-[var(--ink,#0f172a)] py-6 px-4 sm:px-6">
-			<div className="max-w-lg mx-auto bg-[var(--paper,#ffffff)] rounded-2xl shadow-sm border border-[var(--line,#e2e8f0)] overflow-hidden">
+		<div className="min-h-screen bg-[var(--paper-soft)] text-[var(--ink)] py-6 px-4 sm:px-6">
+			<div className="max-w-lg mx-auto bg-[var(--paper)] rounded-2xl shadow-sm border border-[var(--line)] overflow-hidden">
 				{/* Шапка клиники */}
-				<div className="p-5 border-b border-[var(--line,#e2e8f0)] bg-[var(--paper,#ffffff)]">
-					<div className="flex items-center gap-2 text-[var(--primary,#0d9488)] text-xs font-medium mb-1">
-						<ShieldCheck className="w-4 h-4 shrink-0" />
-						<span>{info?.clinicName || "Стоматологическая клиника"}</span>
-					</div>
-					<h1 className="text-lg font-semibold tracking-tight text-[var(--ink,#0f172a)]">
+				<div className="p-5 border-b border-[var(--line)] bg-[var(--paper)]">
+					{info?.clinicName?.trim() ? (
+						<div className="flex items-center gap-2 text-[var(--primary-text)] text-xs font-medium mb-1">
+							<ShieldCheck className="w-4 h-4 shrink-0" />
+							<span>{info.clinicName.trim()}</span>
+						</div>
+					) : null}
+					<h1 className="text-lg font-semibold tracking-tight text-[var(--ink)]">
 						{info?.title || "Информированное добровольное согласие"}
 					</h1>
 					{info?.patientName?.trim() ? (
-						<p className="text-xs text-[var(--ink-muted,#64748b)] mt-1">
-							Пациент: <span className="font-medium text-[var(--ink,#0f172a)]">{info.patientName.trim()}</span>
+						<p className="text-xs text-[var(--ink-muted)] mt-1">
+							Пациент: <span className="font-medium text-[var(--ink)]">{info.patientName.trim()}</span>
 						</p>
 					) : null}
 				</div>
 
 				{/* Текст согласия */}
-				<div className="p-5 space-y-4 text-xs sm:text-sm text-[var(--ink,#334155)] leading-relaxed max-h-[35vh] overflow-y-auto border-b border-[var(--line,#e2e8f0)] bg-[var(--paper-soft,#f8fafc)]/50">
-					<p>
-						В соответствии со ст. 20 Федерального закона от 21.11.2011 № 323-ФЗ «Об основах охраны здоровья граждан в РФ» и Приказом Минздрава России от 12.11.2021 № 1051н настоящим подтверждаю, что мне в доступной форме разъяснены цели, методы оказания медицинской помощи, связанный с ними риск, возможные варианты медицинских вмешательств, их последствия, а также предполагаемые результаты лечения.
-					</p>
-					<p>
-						Я подтверждаю, что сообщил(а) лечащему врачу все известные мне сведения о перенесенных заболеваниях, аллергических реакциях, принимаемых лекарственных препаратах и противопоказаниях. Мне разъяснено право отказаться от медицинского вмешательства или потребовать его прекращения.
-					</p>
+				<div className="p-5 space-y-4 text-xs sm:text-sm text-[var(--ink)] leading-relaxed max-h-[35vh] overflow-y-auto border-b border-[var(--line)] bg-[var(--paper-soft)]/50">
+					{CONSENT_LEGAL_PARAGRAPHS.map((paragraph, idx) => (
+						<p key={idx}>{paragraph}</p>
+					))}
 				</div>
 
 				{/* Ошибки */}
 				{error && (
-					<div className="mx-5 mt-4 p-3 rounded-xl bg-[var(--danger-soft)] border border-[var(--danger,#dc2626)]/20 text-xs text-[var(--danger,#b91c1c)] flex items-center gap-2">
+					<div className="mx-5 mt-4 p-3 rounded-xl bg-[var(--danger-soft)] border border-[var(--bad-line)] text-xs text-[var(--danger)] flex items-center gap-2">
 						<AlertCircle className="w-4 h-4 shrink-0" />
 						<span>{error}</span>
 					</div>
@@ -314,8 +317,8 @@ export const PublicConsentSignPage: React.FC<PublicConsentSignPageProps> = ({
 
 				{/* Поле электронной подписи */}
 				<div className="p-5">
-					<div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--ink,#0f172a)] mb-3">
-						<FileSignature className="w-4 h-4 text-[var(--primary,#0d9488)]" />
+					<div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--ink)] mb-3">
+						<FileSignature className="w-4 h-4 text-[var(--primary-text)]" />
 						<span>Подпись пациента (пальцем или стилусом)</span>
 					</div>
 					<PublicBudgetSignaturePad

@@ -5,7 +5,7 @@
 .recall-manager-modal-backdrop {
 	position: fixed;
 	inset: 0;
-	background: var(--backdrop, color-mix(in srgb, var(--paper-strong) 40%, black 60%));
+	background: var(--backdrop);
 	backdrop-filter: blur(8px);
 	-webkit-backdrop-filter: blur(8px);
 	display: flex;
@@ -28,13 +28,13 @@
 	--rm-primary: var(--primary);
 	--rm-primary-hover: var(--primary-hover);
 	--rm-primary-light: var(--paper-soft);
-	--rm-success: var(--success-ink, #10b981);
-	--rm-success-light: var(--success-soft, rgba(16, 185, 129, 0.1));
-	--rm-warning: var(--warning-ink, #f59e0b);
+	--rm-success: var(--success-ink);
+	--rm-success-light: var(--success-soft);
+	--rm-warning: var(--warning-ink);
 	--rm-warning-light: var(--warning-soft);
-	--rm-danger: var(--danger-ink, #ef4444);
+	--rm-danger: var(--danger-ink);
 	--rm-danger-light: var(--danger-soft);
-	--rm-info: var(--info-ink, #0284c7);
+	--rm-info: var(--info-ink);
 	--rm-info-light: var(--info-soft);
 	--rm-radius-lg: 14px;
 	--rm-radius-md: 10px;
@@ -64,9 +64,8 @@
 	[data-theme="ocean"],
 	[data-theme="emerald"],
 	[data-theme="cyber_xray"],
-	html.dark,
-	body.dark,
-	.dark
+	html.dark:not([data-theme="light"]),
+	body.dark:not([data-theme="light"])
 ) .recall-manager-container {
 	--rm-bg: var(--paper);
 	--rm-surface: var(--paper-strong);
@@ -136,6 +135,6 @@
 		width: 36px;
 		height: 5px;
 		border-radius: 9999px;
-		background: var(--line-strong, color-mix(in srgb, var(--ink) 25%, transparent));
+		background: var(--line-strong);
 	}
 }
