@@ -2,7 +2,7 @@
  * visitSoapTemplatesAutonomy.test.tsx
  *
  * Wave 101 Rendered Runtime Verification Suite:
- * 1. Mandate 8d & Anti-Matryoshka Law: EmkAnesthesiaPresetChips & EmkEndoSection flattened into clean dividers.
+ * 1. Mandate 8d & Anti-Matryoshka Law: EmkEndoSection & VisitEmkServicesBilling flattened into clean dividers (ROT-061 purged EmkAnesthesiaPresetChips stays absent).
  * 2. WCAG AAA Contrast Law: WhatsAppChatHeader & WhatsAppEmptyStatePresets light/dark contrast tokens.
  * 3. Mandate 8p: DataBackupAuditSection renders canonical MigrationWizard on imports tab without legacy spoiler.
  */
@@ -12,7 +12,6 @@ import { test } from "node:test";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { AppLogicProvider, type AppLogicContextType } from "../../../contexts/AppLogicContext";
-import { EmkAnesthesiaPresetChips } from "../emk/EmkAnesthesiaPresetChips";
 import { EmkEndoSection } from "../emk/EmkEndoSection";
 import { VisitEmkServicesBilling } from "../emkTab/VisitEmkServicesBilling";
 import { WhatsAppChatHeader } from "../../chat/WhatsAppChatHeader";
@@ -20,28 +19,6 @@ import { WhatsAppEmptyStatePresets } from "../../chat/WhatsAppEmptyStatePresets"
 import { DataBackupAuditSection } from "../../../features/settings-onboarding/sections/data/DataBackupAuditSection";
 
 test("VisitEmkTab sections: nested card matryoshka is eliminated per Anti-Matryoshka law", () => {
-	const anesHtml = renderToStaticMarkup(
-		React.createElement(EmkAnesthesiaPresetChips, {
-			selectedDrugKey: "ultracain_ds",
-			onApplyPreset: () => {},
-			onNoAnesthesia: () => {},
-			onAntishockEmergency: () => {},
-		}),
-	);
-
-	assert.equal(
-		anesHtml.includes("p-2.5 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)]"),
-		false,
-		"Anesthesia quick bar must NOT render nested card styling",
-	);
-	assert.ok(
-		anesHtml.includes("border-t border-[var(--line)] bg-transparent"),
-		"Anesthesia bar must use clean divider border-t border-[var(--line)]",
-	);
-	assert.ok(anesHtml.includes('data-testid="btn-anes-ultracain-ds"'), "Preserves Ultracain DS 1:200k preset");
-	assert.ok(anesHtml.includes('data-testid="btn-anes-ultracain-ds-forte"'), "Preserves Ultracain DS Forte preset");
-	assert.ok(anesHtml.includes('data-testid="btn-anes-scandonest-3"'), "Preserves Scandonest 3% preset");
-
 	const endoHtml = renderToStaticMarkup(
 		React.createElement(EmkEndoSection, {
 			visitNoteForm: { diagnosis: "Пульпит 16" },
@@ -76,6 +53,11 @@ test("VisitEmkTab sections: nested card matryoshka is eliminated per Anti-Matryo
 		billingHtml.includes('details class="group rounded-xl border border-indigo-500/25 bg-indigo-500/5'),
 		false,
 		"Price catalogue details must NOT have nested card styling",
+	);
+	assert.equal(
+		billingHtml.includes('data-testid="btn-anes-ultracain-ds"'),
+		false,
+		"Purged ROT-061 anesthesia simulator button must stay absent from VisitEmkServicesBilling",
 	);
 });
 

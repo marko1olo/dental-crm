@@ -66,13 +66,14 @@ export function useVisitServiceItemActions({
 			code804n: "",
 			title: "Стоматологический приём и лечение",
 			quantity: 1,
-			unitPriceRub: 1500,
+			unitPriceRub: 0,
+			requiresManualPricing: true,
 			discountPercent: 0,
 			discountRub: 0,
 			isWarranty: false,
 		};
 		updateServices([...services, newItem]);
-		showToast("Услуга добавлена в расчёт визита", "info", 1500);
+		showToast("Услуга добавлена в расчёт визита — укажите цену", "info", 2500);
 	}, [readOnly, services, updateServices]);
 
 	const handleRemoveService = useCallback((serviceId: string) => {

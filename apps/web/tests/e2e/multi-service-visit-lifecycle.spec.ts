@@ -416,10 +416,8 @@ test.describe("Сквозной мульти-сервисный визит па�
 			await cariesProtocolBtn.dispatchEvent("click");
 		}
 
-		// Добавление анестезии Ультракаин Д-С в 1 клик
-		const anesBtn = page.locator('[data-testid="btn-anes-ultracain-ds"]')
-			.or(page.locator('button:has-text("Ультракаин")'))
-			.first();
+		// Добавление анестезии через быстрый выбор услуги (без удалённого симулятора ROT-061)
+		const anesBtn = page.getByRole("button", { name: /Анестезия/i }).first();
 		if (await anesBtn.isVisible({ timeout: 3000 }).catch(() => false)) {
 			await anesBtn.dispatchEvent("click");
 		}

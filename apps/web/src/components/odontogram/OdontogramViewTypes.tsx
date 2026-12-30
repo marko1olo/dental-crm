@@ -108,6 +108,8 @@ export interface OdontogramViewContainerProps {
 	onMarkWisdomTeethMissing?: (() => void) | undefined;
 	patientId?: string | undefined;
 	patientName?: string | undefined;
+	organizationId?: string | undefined;
+	visitId?: string | undefined;
 	onGenerateTreatmentPlan?:
 		| ((items: LiveInvoiceItem[]) => void)
 		| undefined;
@@ -258,6 +260,8 @@ export function areOdontogramViewContainerPropsEqual(
 	if (prev.diagnocatLoading !== next.diagnocatLoading) return false;
 	if (prev.isMultiSelectMode !== next.isMultiSelectMode) return false;
 	if (prev.patientId !== next.patientId) return false;
+	if (prev.organizationId !== next.organizationId) return false;
+	if (prev.visitId !== next.visitId) return false;
 	if (prev.className !== next.className) return false;
 	if (prev.liveGrossTotalRub !== next.liveGrossTotalRub) return false;
 	if (prev.allergyText !== next.allergyText) return false;

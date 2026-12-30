@@ -44,6 +44,7 @@ export const OdontogramModule = React.memo(
 			activeDoctor,
 			auth,
 			clinicProfile,
+			activeVisitId,
 		} = useOptionalAppLogicSelector(
 			(ctx) => ({
 				odontogramUseSurfaces: ctx?.odontogramUseSurfaces ?? false,
@@ -51,6 +52,7 @@ export const OdontogramModule = React.memo(
 				activeDoctor: ctx?.activeDoctor ?? null,
 				auth: ctx?.auth ?? null,
 				clinicProfile: ctx?.dashboard?.clinicSettings?.profile ?? null,
+				activeVisitId: ctx?.dashboard?.activeVisit?.id ?? undefined,
 			}),
 			shallowEqualAppLogicSlice,
 		);
@@ -124,6 +126,8 @@ export const OdontogramModule = React.memo(
 
 					<OdontogramModuleMainView
 						patientId={patientId}
+						organizationId={auth?.organizationId ?? clinicProfile?.organizationId ?? undefined}
+						visitId={activeVisitId}
 						syncFacade={syncFacade}
 						modals={modals}
 						handleToothClick={handleToothClick}

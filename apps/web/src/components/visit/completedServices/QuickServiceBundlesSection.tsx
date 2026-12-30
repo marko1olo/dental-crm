@@ -50,8 +50,9 @@ export const QuickServiceBundlesSection: React.FC<
 						type="button"
 						variant="secondary"
 						size="md"
+						multiline={true}
 						onClick={() => onAddBundle(b)}
-						className="flex-col items-start h-auto p-2 rounded-md hover:border-[var(--primary)] hover:bg-[var(--paper-soft)] text-left group min-h-[48px] gap-0.5"
+						className="flex-col items-start p-2 rounded-md hover:border-[var(--primary)] hover:bg-[var(--paper-soft)] text-left group min-h-[48px] gap-0.5"
 						title={b.services
 							.map(
 								(s) =>

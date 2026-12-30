@@ -198,6 +198,31 @@ describe("Canonical DENTE Pricelist & 804n Harmonizer Catalog", () => {
 			}
 		});
 
+		test("aligns orthopedics procedures with normalized Latin 804n codes and cleaned clinical names", () => {
+			const lingualCrown = findClinicalProcedureByCode(581);
+			assert.ok(lingualCrown);
+			assert.equal(lingualCrown.code, "A16.07.004.001");
+			assert.equal(lingualCrown.code804n, "A16.07.004.001");
+			assert.equal(findClinicalProcedureByCode("2026ЮЛ-14-032"), undefined);
+
+			const orthopedistConsult = findClinicalProcedureByCode(656);
+			assert.ok(orthopedistConsult);
+			assert.equal(orthopedistConsult.code, "B01.066.001");
+			assert.equal(orthopedistConsult.name, "Приём (осмотр, консультация) врача-стоматолога-ортопеда первичный");
+
+			for (const proc of CLINICAL_ORTHOPEDICS_PROCEDURES) {
+				assert.match(proc.code, /^[AB]\d{2}\.\d{2,3}\.\d{3}/, `Orthopedics procedure ${proc.id} code must be normalized Latin without spaces: ${proc.code}`);
+				assert.equal(/[А-Яа-яЁё]/.test(proc.code), false, `Orthopedics procedure ${proc.id} code must not contain Cyrillic letters: ${proc.code}`);
+				assert.equal(/\.$/.test(proc.code), false, `Orthopedics procedure ${proc.id} code must not have trailing dot: ${proc.code}`);
+				assert.equal(/\s/.test(proc.code), false, `Orthopedics procedure ${proc.id} code must not contain whitespace: ${proc.code}`);
+			}
+			for (const typo of [/d\s*si[cn]\s*n/i, /IPS\s*e\.max/i, /e\s*max/i, /Акри\s*фри/i, /имплантанте/i, /огнеуп\.мод\.с/i, /эластического материала/i, /1-13 зубами/i, /1-4 зубом/i, / ,|\s+\)/]) {
+				for (const proc of CLINICAL_ORTHOPEDICS_PROCEDURES) {
+					assert.equal(typo.test(proc.name), false, `Orthopedics procedure ${proc.id} contains typo/brand ${typo}: ${proc.name}`);
+				}
+			}
+		});
+
 		test("searches procedures by free-text with filter support", () => {
 			const cariesList = searchClinicalProcedures("кариес");
 			assert.ok(cariesList.length > 0);

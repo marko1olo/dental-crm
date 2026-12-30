@@ -71,6 +71,8 @@ export interface RadialMenuAnchorData {
 export interface OdontogramViewModalsProps {
 	teethData: ToothData[];
 	patientId?: string | undefined;
+	organizationId?: string | undefined;
+	visitId?: string | undefined;
 	// Plan wizard
 	isPlanWizardOpen: boolean;
 	onClosePlanWizard: () => void;
@@ -118,6 +120,8 @@ export interface OdontogramViewModalsProps {
 export const OdontogramViewModals: React.FC<OdontogramViewModalsProps> = React.memo(({
 	teethData,
 	patientId,
+	organizationId,
+	visitId,
 	isPlanWizardOpen,
 	onClosePlanWizard,
 	radialMenuData,
@@ -310,6 +314,8 @@ export const OdontogramViewModals: React.FC<OdontogramViewModalsProps> = React.m
 					<React.Suspense fallback={<div className="p-4"><DenteSkeleton variant="card" /></div>}>
 						<OrthopedicsChairsidePanel
 							key={`ortho-${patientId ?? "anon"}-${orthoDrawerTooth}`}
+							organizationId={organizationId}
+							visitId={visitId}
 							patientId={patientId}
 							activeToothFdi={orthoDrawerTooth}
 							onToothSelect={(tooth) => {

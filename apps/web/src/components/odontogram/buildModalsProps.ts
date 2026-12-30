@@ -9,6 +9,8 @@ export function buildModalsProps(
 	return {
 		teethData: props.teethData,
 		patientId: props.patientId,
+		organizationId: props.organizationId,
+		visitId: props.visitId,
 		isPlanWizardOpen: st.isPlanWizardOpen,
 		onClosePlanWizard: () => st.setIsPlanWizardOpen(false),
 		radialMenuData: st.radialMenuData,

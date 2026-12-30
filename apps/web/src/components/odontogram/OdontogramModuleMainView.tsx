@@ -6,6 +6,8 @@ import type { useOdontogramModuleSyncFacade } from "./useOdontogramModuleSyncFac
 
 export interface OdontogramModuleMainViewProps {
 	readonly patientId: string;
+	readonly organizationId?: string | undefined;
+	readonly visitId?: string | undefined;
 	readonly syncFacade: ReturnType<typeof useOdontogramModuleSyncFacade>;
 	readonly modals: ReturnType<typeof useOdontogramModuleModalsState>;
 	readonly handleToothClick: (
@@ -20,6 +22,8 @@ export const OdontogramModuleMainView: React.FC<
 	OdontogramModuleMainViewProps
 > = ({
 	patientId,
+	organizationId,
+	visitId,
 	syncFacade,
 	modals,
 	handleToothClick,
@@ -88,6 +92,8 @@ export const OdontogramModuleMainView: React.FC<
 	return (
 		<OdontogramViewContainer
 			patientId={patientId}
+			organizationId={organizationId}
+			visitId={visitId}
 			teethData={sync.teethData}
 			pediatricMode={isPediatricMode}
 			dentitionMode={dentitionMode}

@@ -222,6 +222,10 @@ export function renderClinicalSurface(ctx: ModalOrchestratorRenderContext): Reac
 		}
 		case "orthopedics": {
 			const orthoTooth = effectiveSurface.toothFdi ?? activeToothNumber ?? undefined;
+			const orthoOrgId =
+				ctx.dashboard?.clinicSettings?.profile?.organizationId ?? undefined;
+			const orthoVisitId =
+				ctx.dashboard?.activeVisit?.id ?? undefined;
 			return (
 				<ResponsiveModalSurface
 					key={remountKey}
@@ -234,6 +238,8 @@ export function renderClinicalSurface(ctx: ModalOrchestratorRenderContext): Reac
 					testId="orthopedics-studio-modal"
 				>
 					<OrthopedicsChairsidePanel
+						organizationId={orthoOrgId}
+						visitId={orthoVisitId}
 						patientId={resolvedPatientId}
 						patientName={resolvedPatientName}
 						doctorName={doctorName}
