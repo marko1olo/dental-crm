@@ -48,12 +48,12 @@
 }
 
 .material-boms-stock-warn {
-	background: var(--warn-bg, rgba(245, 158, 11, 0.12));
+	background: var(--warn-bg);
 	color: var(--warn-fg);
 }
 
 .material-boms-stock-crit {
-	background: var(--bad-bg, rgba(239, 68, 68, 0.12));
+	background: var(--bad-bg);
 	color: var(--bad-fg);
 }
 
@@ -78,6 +78,6 @@
 
 .material-boms-icon-btn-danger:hover {
 	color: var(--bad-fg);
-	background: var(--bad-bg, rgba(239, 68, 68, 0.1));
+	background: var(--bad-bg);
 	border-color: var(--bad-fg);
 }

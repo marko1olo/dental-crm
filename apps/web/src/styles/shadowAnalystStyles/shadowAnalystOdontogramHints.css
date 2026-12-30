@@ -34,7 +34,7 @@
 
 .sa-canal-warning {
 	display: inline-flex; align-items: center; gap: 0.25rem;
-	color: var(--warn-fg, #d97706); font-size: 0.75rem; font-weight: 600;
+	color: var(--warn-fg); font-size: 0.75rem; font-weight: 600;
 }
 
 .sa-perio-pocket-hint { color: var(--bad-fg); font-size: 0.72rem; font-weight: 700; }

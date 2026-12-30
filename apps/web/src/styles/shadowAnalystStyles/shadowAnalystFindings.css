@@ -19,13 +19,13 @@
 
 .sa-badge-risk {
 	display: inline-flex; align-items: center; gap: 0.25rem; padding: 1px 7px; border-radius: 10px;
-	background: var(--warn-bg, rgba(245, 158, 11, 0.15)); color: var(--warn-fg, #d97706);
-	border: 1px solid var(--warn-fg, #d97706); font-size: 0.72rem; font-weight: 600;
+	background: var(--warn-bg, rgba(245, 158, 11, 0.15)); color: var(--warn-fg);
+	border: 1px solid var(--warn-fg); font-size: 0.72rem; font-weight: 600;
 }
 
 .sa-allergy-alert {
 	display: flex; align-items: center; gap: 0.5rem; padding: 0.45rem 0.75rem; border-radius: 8px;
-	background: var(--warn-bg, rgba(245, 158, 11, 0.12)); border-left: 3px solid var(--warn-fg, #d97706);
+	background: var(--warn-bg, rgba(245, 158, 11, 0.12)); border-left: 3px solid var(--warn-fg);
 	color: var(--ink); font-size: 0.8125rem; font-weight: 500;
 }
 

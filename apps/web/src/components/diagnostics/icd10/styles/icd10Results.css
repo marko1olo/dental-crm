@@ -94,13 +94,13 @@
 }
 
 .icd10-severity-badge.critical {
-	background: var(--bad-bg, rgba(239, 68, 68, 0.15));
+	background: var(--bad-bg);
 	color: var(--bad-fg);
 	border: 1px solid var(--bad-fg);
 }
 
 .icd10-severity-badge.high {
-	background: var(--warn-bg, rgba(245, 158, 11, 0.15));
+	background: var(--warn-bg);
 	color: var(--warn-fg);
 	border: 1px solid var(--warn-fg);
 }

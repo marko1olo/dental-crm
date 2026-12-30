@@ -12,13 +12,13 @@
 
 .tooth-menu-btn.crown {
 	background-color: var(--info-bg, rgba(59, 130, 246, 0.1));
-	color: var(--info-fg, #2563eb);
-	border-color: var(--info-fg, #2563eb);
+	color: var(--info-fg);
+	border-color: var(--info-fg);
 }
 
 .tooth-menu-btn.crown:hover {
 	background-color: var(--info-bg, rgba(59, 130, 246, 0.2));
-	border-color: var(--info-fg, #2563eb);
+	border-color: var(--info-fg);
 	opacity: 0.9;
 }
 
@@ -36,13 +36,13 @@
 
 .tooth-menu-btn.implant {
 	background-color: var(--warn-bg, rgba(245, 158, 11, 0.12));
-	color: var(--warn-fg, #b45309);
-	border-color: var(--warn-fg, #b45309);
+	color: var(--warn-fg);
+	border-color: var(--warn-fg);
 }
 
 .tooth-menu-btn.implant:hover {
 	background-color: var(--warn-bg, rgba(245, 158, 11, 0.2));
-	border-color: var(--warn-fg, #b45309);
+	border-color: var(--warn-fg);
 	opacity: 0.9;
 }
 

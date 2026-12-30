@@ -39,13 +39,13 @@
 
 .tooth-menu-btn.caries {
 	background-color: var(--bad-bg, rgba(239, 68, 68, 0.1));
-	color: var(--bad-fg, #dc2626);
-	border-color: var(--bad-fg, #dc2626);
+	color: var(--bad-fg);
+	border-color: var(--bad-fg);
 }
 
 .tooth-menu-btn.caries:hover {
 	background-color: var(--bad-bg, rgba(239, 68, 68, 0.15));
-	border-color: var(--bad-fg, #dc2626);
+	border-color: var(--bad-fg);
 	opacity: 0.9;
 }
 
@@ -65,12 +65,12 @@
 }
 
 :is([data-theme="dark"], [data-theme="oled"], [data-theme="night"], [data-theme="ocean"], [data-theme="cyber_xray"], [data-theme="emerald"], html.dark:not([data-theme="light"])) .tooth-planned {
-	color: var(--bad-fg, #f87171);
+	color: var(--bad-fg);
 	border-color: rgba(248, 113, 113, 0.4);
 }
 
 :is([data-theme="dark"], [data-theme="oled"], [data-theme="night"], [data-theme="ocean"], [data-theme="cyber_xray"], [data-theme="emerald"], html.dark:not([data-theme="light"])) .tooth-watch {
-	color: var(--warn-fg, #fbbf24);
+	color: var(--warn-fg);
 	border-color: rgba(251, 191, 36, 0.4);
 }
 
@@ -80,6 +80,6 @@
 }
 
 :is([data-theme="dark"], [data-theme="oled"], [data-theme="night"], [data-theme="ocean"], [data-theme="cyber_xray"], [data-theme="emerald"], html.dark:not([data-theme="light"])) .tooth-treatment {
-	color: var(--info-fg, #38bdf8);
+	color: var(--info-fg);
 	border-color: rgba(56, 189, 248, 0.4);
 }
