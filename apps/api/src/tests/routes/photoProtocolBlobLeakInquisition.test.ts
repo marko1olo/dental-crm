@@ -54,9 +54,21 @@ describe("Photo Protocol Blob Leak Inquisition & Fastify Validation (Defect 1 / 
 		await app.ready();
 
 		const token = signToken({ organizationId: ORG_ID }, TOKEN_SECRET(), 3600);
+		const staffToken = signToken(
+			{
+				organizationId: ORG_ID,
+				userId: USER_ID,
+				role: "doctor",
+				isMedicalWorker: true,
+				canSignMedicalRecords: true,
+			},
+			TOKEN_SECRET(),
+			3600,
+		);
 
 		clinicHeaders = {
 			"x-dente-clinic-token": token,
+			"x-dente-staff-token": staffToken,
 			"content-type": "application/json",
 		};
 	});

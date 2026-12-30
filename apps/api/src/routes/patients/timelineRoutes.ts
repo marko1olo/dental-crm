@@ -10,6 +10,13 @@ import {
 	users,
 	visitDiaries,
 } from "../../db/schema.js";
+import { getRequestIdentity } from "../../security/identity.js";
+import { auditMedicalAccessFromRequest } from "../../security/medicalAuditTrail.js";
+import {
+	evaluateClinicalAccess,
+	sanitizeClinicalString,
+	stripDiagnosisPayload,
+} from "../../security/medicalSecrecyWarden.js";
 import {
 	PATIENT_CLINIC_AUTH_OPTIONS,
 	PATIENT_ID_UUID_PATTERN,
@@ -77,7 +84,7 @@ export function registerPatientTimelineRoutes(app: FastifyInstance) {
 		path: "/api/patients/:patientId/portal",
 		permission: "patients.read",
 		authOptions: PATIENT_CLINIC_AUTH_OPTIONS,
-		handler: async ({ organizationId: orgId, tx, request, reply }) => {
+		handler: async ({ principal, organizationId: orgId, tx, request, reply, afterRead }) => {
 			const patientId = readPatientRouteParam(request.params, "patientId");
 			if (!patientId || !PATIENT_ID_UUID_PATTERN.test(patientId)) {
 				reply.code(400);
@@ -101,94 +108,129 @@ export function registerPatientTimelineRoutes(app: FastifyInstance) {
 				};
 			}
 
-			const visits = await tx
-				.select({
-					id: visitDiaries.id,
-					organizationId: visitDiaries.organizationId,
-					visitId: visitDiaries.visitId,
-					patientId: visitDiaries.patientId,
-					draftAuthorId: visitDiaries.draftAuthorId,
-					authorId: visitDiaries.authorId,
-					doctorId: visitDiaries.doctorId,
-					complaint: visitDiaries.complaint,
-					anamnesis: visitDiaries.anamnesis,
-					statusLocalis: visitDiaries.statusLocalis,
-					diagnosisIcd10: visitDiaries.diagnosisIcd10,
-					diagnosisTooth: visitDiaries.diagnosisTooth,
-					treatmentDescription: visitDiaries.treatmentDescription,
-					complications: visitDiaries.complications,
-					comorbidities: visitDiaries.comorbidities,
-					content: visitDiaries.content,
-					isLocked: visitDiaries.isLocked,
-					lockedAt: visitDiaries.lockedAt,
-					lockedByUserId: visitDiaries.lockedByUserId,
-					coSignedByUserId: visitDiaries.coSignedByUserId,
-					diaryHash: visitDiaries.diaryHash,
-					instrumentTrayBarcode: visitDiaries.instrumentTrayBarcode,
-					version: visitDiaries.version,
-					isSynced: visitDiaries.isSynced,
-					updatedAt: visitDiaries.updatedAt,
-					createdAt: visitDiaries.createdAt,
-				})
-				.from(visitDiaries)
-				.where(and(eq(visitDiaries.patientId, patientId), eq(visitDiaries.organizationId, orgId)))
-				.orderBy(desc(visitDiaries.createdAt))
-				.limit(100);
+			const staffRole =
+				principal?.authMode === "staff_token" ? principal.role : null;
+			const reqIdentity = getRequestIdentity(request);
+			const evalAccess = evaluateClinicalAccess(staffRole, {
+				clinicalRole: principal?.clinicalRole ?? null,
+				canSignMedicalRecords: principal?.canSignMedicalRecords ?? false,
+				specialties: reqIdentity.specialties ?? null,
+				isMedicalWorker: principal?.isMedicalWorker,
+			});
+			const hasClinicalAccess = evalAccess.hasClinicalAccess;
 
-			const plans = await tx
+			if (patientRow.status === "archived" && !hasClinicalAccess) {
+				afterRead(async () => {
+					await auditMedicalAccessFromRequest(request, {
+						organizationId: orgId,
+						patientId,
+						action: "ACCESS_DENIED_ARCHIVED_PATIENT_PORTAL",
+						diagnosis:
+							"Попытка извлечения данных портала архивированного пациента неклиническим персоналом (152-ФЗ / 323-ФЗ ст. 13)",
+					});
+				});
+				reply.code(403);
+				return {
+					error: "PermissionDenied",
+					permission: "patients.archived.portal",
+					role: staffRole,
+					message:
+						"Отказ в доступе к данным портала архивированного пациента (152-ФЗ / 323-ФЗ ст. 13): просмотр неклиническим персоналом запрещён.",
+				};
+			}
+
+			const visits = hasClinicalAccess
+				? await tx
+						.select({
+							id: visitDiaries.id,
+							organizationId: visitDiaries.organizationId,
+							visitId: visitDiaries.visitId,
+							patientId: visitDiaries.patientId,
+							draftAuthorId: visitDiaries.draftAuthorId,
+							authorId: visitDiaries.authorId,
+							doctorId: visitDiaries.doctorId,
+							complaint: visitDiaries.complaint,
+							anamnesis: visitDiaries.anamnesis,
+							statusLocalis: visitDiaries.statusLocalis,
+							diagnosisIcd10: visitDiaries.diagnosisIcd10,
+							diagnosisTooth: visitDiaries.diagnosisTooth,
+							treatmentDescription: visitDiaries.treatmentDescription,
+							complications: visitDiaries.complications,
+							comorbidities: visitDiaries.comorbidities,
+							content: visitDiaries.content,
+							isLocked: visitDiaries.isLocked,
+							lockedAt: visitDiaries.lockedAt,
+							lockedByUserId: visitDiaries.lockedByUserId,
+							coSignedByUserId: visitDiaries.coSignedByUserId,
+							diaryHash: visitDiaries.diaryHash,
+							instrumentTrayBarcode: visitDiaries.instrumentTrayBarcode,
+							version: visitDiaries.version,
+							isSynced: visitDiaries.isSynced,
+							updatedAt: visitDiaries.updatedAt,
+							createdAt: visitDiaries.createdAt,
+						})
+						.from(visitDiaries)
+						.where(and(eq(visitDiaries.patientId, patientId), eq(visitDiaries.organizationId, orgId)))
+						.orderBy(desc(visitDiaries.createdAt))
+						.limit(100)
+				: [];
+
+			const rawPlans = await tx
 				.select()
 				.from(treatmentPlans)
 				.where(and(eq(treatmentPlans.patientId, patientId), eq(treatmentPlans.organizationId, orgId)))
 				.orderBy(desc(treatmentPlans.createdAt))
 				.limit(50);
 
-			const invoices = await tx
+			const rawInvoices = await tx
 				.select()
 				.from(patientInvoices)
 				.where(and(eq(patientInvoices.patientId, patientId), eq(patientInvoices.organizationId, orgId)))
 				.orderBy(desc(patientInvoices.createdAt))
 				.limit(100);
 
-			const documents = await tx
-				.select({
-					id: generatedDocuments.id,
-					organizationId: generatedDocuments.organizationId,
-					patientId: generatedDocuments.patientId,
-					visitId: generatedDocuments.visitId,
-					kind: generatedDocuments.kind,
-					status: generatedDocuments.status,
-					title: generatedDocuments.title,
-					storagePath: generatedDocuments.storagePath,
-					totalAmountKopecks: generatedDocuments.totalAmountKopecks,
-					taxYear: generatedDocuments.taxYear,
-					issuedAt: generatedDocuments.issuedAt,
-					issuedSnapshotSha256: generatedDocuments.issuedSnapshotSha256,
-					issuedSnapshotCreatedAt: generatedDocuments.issuedSnapshotCreatedAt,
-					issuedByUserId: generatedDocuments.issuedByUserId,
-					voidedAt: generatedDocuments.voidedAt,
-					cdaXmlSha256: generatedDocuments.cdaXmlSha256,
-					cdaTemplateOid: generatedDocuments.cdaTemplateOid,
-					cdaDocumentVersion: generatedDocuments.cdaDocumentVersion,
-					doctorSignedAt: generatedDocuments.doctorSignedAt,
-					moSignedAt: generatedDocuments.moSignedAt,
-					frozenPdfPath: generatedDocuments.frozenPdfPath,
-					frozenPdfSha256: generatedDocuments.frozenPdfSha256,
-					frozenPdfSizeBytes: generatedDocuments.frozenPdfSizeBytes,
-					stampedPdfPath: generatedDocuments.stampedPdfPath,
-					stampedPdfSha256: generatedDocuments.stampedPdfSha256,
-					legalSignatureClass: generatedDocuments.legalSignatureClass,
-					createdAt: generatedDocuments.createdAt,
-				})
-				.from(generatedDocuments)
-				.where(
-					and(
-						eq(generatedDocuments.patientId, patientId),
-						eq(generatedDocuments.organizationId, orgId),
-						eq(generatedDocuments.status, "issued"),
-					),
-				)
-				.orderBy(desc(generatedDocuments.createdAt))
-				.limit(100);
+			const documents = hasClinicalAccess
+				? await tx
+						.select({
+							id: generatedDocuments.id,
+							organizationId: generatedDocuments.organizationId,
+							patientId: generatedDocuments.patientId,
+							visitId: generatedDocuments.visitId,
+							kind: generatedDocuments.kind,
+							status: generatedDocuments.status,
+							title: generatedDocuments.title,
+							storagePath: generatedDocuments.storagePath,
+							totalAmountKopecks: generatedDocuments.totalAmountKopecks,
+							taxYear: generatedDocuments.taxYear,
+							issuedAt: generatedDocuments.issuedAt,
+							issuedSnapshotSha256: generatedDocuments.issuedSnapshotSha256,
+							issuedSnapshotCreatedAt: generatedDocuments.issuedSnapshotCreatedAt,
+							issuedByUserId: generatedDocuments.issuedByUserId,
+							voidedAt: generatedDocuments.voidedAt,
+							cdaXmlSha256: generatedDocuments.cdaXmlSha256,
+							cdaTemplateOid: generatedDocuments.cdaTemplateOid,
+							cdaDocumentVersion: generatedDocuments.cdaDocumentVersion,
+							doctorSignedAt: generatedDocuments.doctorSignedAt,
+							moSignedAt: generatedDocuments.moSignedAt,
+							frozenPdfPath: generatedDocuments.frozenPdfPath,
+							frozenPdfSha256: generatedDocuments.frozenPdfSha256,
+							frozenPdfSizeBytes: generatedDocuments.frozenPdfSizeBytes,
+							stampedPdfPath: generatedDocuments.stampedPdfPath,
+							stampedPdfSha256: generatedDocuments.stampedPdfSha256,
+							legalSignatureClass: generatedDocuments.legalSignatureClass,
+							createdAt: generatedDocuments.createdAt,
+						})
+						.from(generatedDocuments)
+						.where(
+							and(
+								eq(generatedDocuments.patientId, patientId),
+								eq(generatedDocuments.organizationId, orgId),
+								eq(generatedDocuments.status, "issued"),
+							),
+						)
+						.orderBy(desc(generatedDocuments.createdAt))
+						.limit(100)
+				: [];
 
 			const patientAppointments = await tx
 				.select({
@@ -253,12 +295,80 @@ export function registerPatientTimelineRoutes(app: FastifyInstance) {
 				administrativeProfile: safeAdminProfile,
 			};
 
+			if (!hasClinicalAccess) {
+				const normalizedRole = staffRole?.trim().toLowerCase() ?? null;
+				const isStrictRole =
+					!normalizedRole ||
+					normalizedRole === "marketer" ||
+					normalizedRole === "marketing" ||
+					normalizedRole === "call_center" ||
+					normalizedRole === "call_center_operator" ||
+					normalizedRole === "network_callcenter" ||
+					normalizedRole === "accountant" ||
+					normalizedRole === "finance" ||
+					normalizedRole === "bookkeeper";
+				const sanitizeOpts = { strict: isStrictRole } as const;
+
+				const safePlans = rawPlans.map(
+					({
+						diagnosisIcd10: _diagIcd10,
+						diagnosisTitle: _diagTitle,
+						declinedReason: _declinedReason,
+						curatorNotes: _curatorNotes,
+						patientSignature: _patientSignature,
+						...planSummary
+					}) => stripDiagnosisPayload(planSummary, sanitizeOpts),
+				);
+				const safeInvoices = stripDiagnosisPayload(rawInvoices, sanitizeOpts);
+				const safeAppointments = enrichedAppointments.map((apt) => ({
+					...apt,
+					reason:
+						typeof apt.reason === "string"
+							? sanitizeClinicalString(apt.reason, sanitizeOpts)
+							: apt.reason,
+					comment:
+						typeof apt.comment === "string"
+							? sanitizeClinicalString(apt.comment, sanitizeOpts)
+							: apt.comment,
+				}));
+
+				if (staffRole) {
+					afterRead(async () => {
+						await auditMedicalAccessFromRequest(request, {
+							organizationId: orgId,
+							patientId,
+							action: "DIAGNOSIS_ACCESS_STRIPPED",
+							diagnosis: "Врачебная тайна скрыта в ответе портала согласно 152-ФЗ",
+						});
+					});
+				}
+
+				return {
+					success: true,
+					patient: stripDiagnosisPayload(sanitizedPatient, sanitizeOpts),
+					visits: [],
+					plans: safePlans,
+					invoices: safeInvoices,
+					documents: [],
+					appointments: safeAppointments,
+					doctors: clinicDoctors,
+				};
+			}
+
+			afterRead(async () => {
+				await auditMedicalAccessFromRequest(request, {
+					organizationId: orgId,
+					patientId,
+					action: "VIEW_PATIENT_PORTAL",
+				});
+			});
+
 			return {
 				success: true,
 				patient: sanitizedPatient,
 				visits,
-				plans,
-				invoices,
+				plans: rawPlans,
+				invoices: rawInvoices,
 				documents,
 				appointments: enrichedAppointments,
 				doctors: clinicDoctors,

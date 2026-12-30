@@ -8,6 +8,7 @@ import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { defineTenantQuery } from "../../core/routeFactories.js";
 import { users } from "../../db/schema.js";
+import { requireExecutiveAccess } from "../analytics/executiveAccessGuard.js";
 import {
 	assistantPayrollReport,
 	clinicTimeZone,
@@ -33,9 +34,17 @@ export const doctorPayrollReportQuerySchema = periodQuerySchema.extend({
 }).strict();
 export type DoctorPayrollReportQuery = z.infer<typeof doctorPayrollReportQuerySchema>;
 
-const REPORT_ANALYTICS_AUTH_OPTIONS = {
-	allowClinicTokenWithoutStaff: true,
+const EXECUTIVE_REPORT_AUTH_OPTIONS = {
+	requireStaffToken: true,
 } as const;
+
+const executivePermission = {
+	customCheck: async (
+		_principal: unknown,
+		request: Parameters<typeof requireExecutiveAccess>[0],
+		reply: Parameters<typeof requireExecutiveAccess>[1],
+	) => Boolean(await requireExecutiveAccess(request, reply)),
+};
 
 export async function registerDoctorPerformancePayrollRoutes(app: FastifyInstance) {
 	/**
@@ -43,8 +52,8 @@ export async function registerDoctorPerformancePayrollRoutes(app: FastifyInstanc
 	 */
 	defineTenantQuery(app, {
 		path: "/api/reports/doctors",
-		permission: "analytics.read",
-		authOptions: REPORT_ANALYTICS_AUTH_OPTIONS,
+		permission: executivePermission,
+		authOptions: EXECUTIVE_REPORT_AUTH_OPTIONS,
 		handler: async ({ tx, request, reply }) => {
 			return withTenantReportScope(
 				request,
@@ -58,7 +67,7 @@ export async function registerDoctorPerformancePayrollRoutes(app: FastifyInstanc
 						...report,
 					};
 				},
-				{ tx },
+				{ executivePnl: true, tx },
 			);
 		},
 	});
@@ -203,8 +212,8 @@ export async function registerDoctorPerformancePayrollRoutes(app: FastifyInstanc
 	 */
 	defineTenantQuery(app, {
 		path: "/api/reports/services",
-		permission: "analytics.read",
-		authOptions: REPORT_ANALYTICS_AUTH_OPTIONS,
+		permission: executivePermission,
+		authOptions: EXECUTIVE_REPORT_AUTH_OPTIONS,
 		handler: async ({ tx, request, reply }) => {
 			return withTenantReportScope(
 				request,
@@ -221,7 +230,7 @@ export async function registerDoctorPerformancePayrollRoutes(app: FastifyInstanc
 						...report,
 					};
 				},
-				{ tx },
+				{ executivePnl: true, tx },
 			);
 		},
 	});

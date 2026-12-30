@@ -13,11 +13,13 @@ import {
 import { TOKEN_SECRET } from "../../routes/auth.js";
 import { registerPatientRoutes } from "../../routes/patients/index.js";
 import { signToken } from "../../utils/cryptoHelper.js";
+import { withFixtureTenant } from "../support/fixtureOrganizations.js";
 
 const ORG_ID = "00000000-0000-7000-8000-000000000777";
 const OTHER_ORG_ID = "00000000-0000-7000-8000-000000000888";
 const PATIENT_ID = "00000000-0000-7000-8000-000000000999";
 const USER_ID = "00000000-0000-7000-8000-000000000666";
+const OTHER_USER_ID = "00000000-0000-7000-8000-000000000667";
 
 describe("Patient Photo Protocol Persistence API (PostgreSQL 18, Mandate 8aq / PHO-03)", () => {
 	let app: FastifyInstance;
@@ -25,17 +27,13 @@ describe("Patient Photo Protocol Persistence API (PostgreSQL 18, Mandate 8aq / P
 	let otherOrgHeaders: Record<string, string>;
 
 	before(async () => {
-		// Создаем тестовую организацию, пользователя и пациента
-		try {
-			await db
+		await withFixtureTenant(ORG_ID, async (tx) => {
+			await tx
 				.insert(organizations)
-				.values([
-					{ id: ORG_ID, name: "Photo Test Clinic", inn: "7701234567" },
-					{ id: OTHER_ORG_ID, name: "Alien Clinic", inn: "7701234568" },
-				])
+				.values({ id: ORG_ID, name: "Photo Test Clinic", inn: "7701234567" })
 				.onConflictDoNothing();
 
-			await db
+			await tx
 				.insert(users)
 				.values({
 					id: USER_ID,
@@ -43,10 +41,13 @@ describe("Patient Photo Protocol Persistence API (PostgreSQL 18, Mandate 8aq / P
 					passwordHash: "hash",
 					fullName: "Доктор Фотографов",
 					role: "doctor",
+					isActive: true,
+					isMedicalWorker: true,
+					canSignMedicalRecords: true,
 				})
 				.onConflictDoNothing();
 
-			await db
+			await tx
 				.insert(patients)
 				.values({
 					id: PATIENT_ID,
@@ -58,33 +59,77 @@ describe("Patient Photo Protocol Persistence API (PostgreSQL 18, Mandate 8aq / P
 					},
 				})
 				.onConflictDoNothing();
-		} catch (e) {
-			console.warn("DB setup notice in photo protocol test:", e);
-		}
+		});
+
+		await withFixtureTenant(OTHER_ORG_ID, async (tx) => {
+			await tx
+				.insert(organizations)
+				.values({ id: OTHER_ORG_ID, name: "Alien Clinic", inn: "7701234568" })
+				.onConflictDoNothing();
+			await tx
+				.insert(users)
+				.values({
+					id: OTHER_USER_ID,
+					organizationId: OTHER_ORG_ID,
+					passwordHash: "hash",
+					fullName: "Чужой Врач",
+					role: "doctor",
+					isActive: true,
+					isMedicalWorker: true,
+					canSignMedicalRecords: true,
+				})
+				.onConflictDoNothing();
+		});
 
 		app = Fastify({ logger: false });
 		await registerPatientRoutes(app);
 		await app.ready();
 
 		const token = signToken({ organizationId: ORG_ID }, TOKEN_SECRET(), 3600);
-		clinicHeaders = { "x-dente-clinic-token": token };
+		const staffToken = signToken(
+			{
+				organizationId: ORG_ID,
+				userId: USER_ID,
+				role: "doctor",
+				isMedicalWorker: true,
+				canSignMedicalRecords: true,
+			},
+			TOKEN_SECRET(),
+			3600,
+		);
+		clinicHeaders = {
+			"x-dente-clinic-token": token,
+			"x-dente-staff-token": staffToken,
+		};
 
 		const otherToken = signToken(
 			{ organizationId: OTHER_ORG_ID },
 			TOKEN_SECRET(),
 			3600,
 		);
-		otherOrgHeaders = { "x-dente-clinic-token": otherToken };
+		const otherStaffToken = signToken(
+			{
+				organizationId: OTHER_ORG_ID,
+				userId: OTHER_USER_ID,
+				role: "doctor",
+				isMedicalWorker: true,
+				canSignMedicalRecords: true,
+			},
+			TOKEN_SECRET(),
+			3600,
+		);
+		otherOrgHeaders = {
+			"x-dente-clinic-token": otherToken,
+			"x-dente-staff-token": otherStaffToken,
+		};
 	});
 
 	after(async () => {
-		try {
-			await db
+		await withFixtureTenant(ORG_ID, async (tx) => {
+			await tx
 				.delete(patientPhotoProtocols)
 				.where(eq(patientPhotoProtocols.organizationId, ORG_ID));
-		} catch {
-			// ignore cleanup
-		}
+		});
 		await app.close();
 	});
 

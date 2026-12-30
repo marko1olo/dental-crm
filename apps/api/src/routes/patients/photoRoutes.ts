@@ -16,6 +16,9 @@ import {
 } from "../../db/schema.js";
 import { safeLogError } from "../../observability/logger.js";
 import { isDemoShowcaseMode } from "../../security/bypass.js";
+import { getRequestIdentity } from "../../security/identity.js";
+import { evaluateClinicalAccess } from "../../security/medicalSecrecyWarden.js";
+import type { VerifiedPrincipal } from "../../security/unifiedAuthPerimeter.js";
 import {
 	PATIENT_CLINIC_AUTH_OPTIONS,
 	readPatientRouteParam,
@@ -75,6 +78,34 @@ const photoProtocolPayloadSchema = z
 	})
 	.strict();
 
+function ensureClinicalPhotoAccess(
+	principal: VerifiedPrincipal | null,
+	request: FastifyRequest,
+	reply: FastifyReply,
+	permission: string,
+): boolean {
+	const staffRole =
+		principal?.authMode === "staff_token" ? principal.role : null;
+	const reqIdentity = getRequestIdentity(request);
+	const evalAccess = evaluateClinicalAccess(staffRole, {
+		clinicalRole: principal?.clinicalRole ?? null,
+		canSignMedicalRecords: principal?.canSignMedicalRecords ?? false,
+		specialties: reqIdentity.specialties ?? null,
+		isMedicalWorker: principal?.isMedicalWorker,
+	});
+	if (!evalAccess.hasClinicalAccess) {
+		void reply.code(403).send({
+			error: "PermissionDenied",
+			permission,
+			role: staffRole,
+			message:
+				"Отказ в доступе к клиническому фотопротоколу пациента (152-ФЗ / 323-ФЗ ст. 13): просмотр и изменение снимков доступны только медицинскому персоналу.",
+		});
+		return false;
+	}
+	return true;
+}
+
 export function registerPatientPhotoRoutes(app: FastifyInstance) {
 	/**
 	 * Получение последнего фотопротокола и всех снимков пациента
@@ -82,11 +113,15 @@ export function registerPatientPhotoRoutes(app: FastifyInstance) {
 	 * GET /api/patients/:patientId/photo-protocol
 	 */
 	const getPatientPhotosHandler = async ({
+		principal,
 		organizationId: orgId,
 		tx,
 		req,
 		reply,
 	}: TenantQueryContext) => {
+		if (!ensureClinicalPhotoAccess(principal, req, reply, "patients.photos.read")) {
+			return reply;
+		}
 		const patientId = readPatientRouteParam(req.params, "patientId");
 
 		// Защита от краха PostgreSQL 22P02: валидация UUID перед запросом в БД (Мандат 8e / Дефект 2)
@@ -233,11 +268,15 @@ export function registerPatientPhotoRoutes(app: FastifyInstance) {
 	 * POST /api/patients/:patientId/photo-protocol
 	 */
 	const postPatientPhotosHandler = async ({
+		principal,
 		organizationId: orgId,
 		tx,
 		req,
 		reply,
 	}: TenantMutationContext) => {
+		if (!ensureClinicalPhotoAccess(principal, req, reply, "patients.photos.write")) {
+			return reply;
+		}
 		const patientId = readPatientRouteParam(req.params, "patientId");
 
 		// Защита от краха PostgreSQL 22P02: валидация UUID перед запросом в БД
@@ -400,7 +439,10 @@ export function registerPatientPhotoRoutes(app: FastifyInstance) {
 		path: "/api/visits/:visitId/photo-protocol",
 		permission: "clinical.read",
 		authOptions: PATIENT_CLINIC_AUTH_OPTIONS,
-		handler: async ({ organizationId: orgId, tx, request, reply }) => {
+		handler: async ({ principal, organizationId: orgId, tx, request, reply }) => {
+			if (!ensureClinicalPhotoAccess(principal, request, reply, "visits.photos.read")) {
+				return reply;
+			}
 			const visitId = readPatientRouteParam(request.params, "visitId");
 
 			if (!visitId || !UUID_REGEX.test(visitId)) {
@@ -440,7 +482,10 @@ export function registerPatientPhotoRoutes(app: FastifyInstance) {
 		permission: "clinical.write",
 		idempotency: "optional_header",
 		authOptions: PATIENT_CLINIC_AUTH_OPTIONS,
-		handler: async ({ organizationId: orgId, tx, req, reply }) => {
+		handler: async ({ principal, organizationId: orgId, tx, req, reply }) => {
+		if (!ensureClinicalPhotoAccess(principal, req, reply, "visits.photos.write")) {
+			return reply;
+		}
 		const visitId = readPatientRouteParam(req.params, "visitId");
 
 		if (!visitId || !UUID_REGEX.test(visitId)) {

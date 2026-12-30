@@ -1,9 +1,18 @@
+import { isValidUuid } from "@dental/shared";
+import { eq } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
+import { withTenantReadCtx } from "../../db/rls.js";
+import { organizations } from "../../db/schema/auth.js";
+import { safeLogError } from "../../observability/logger.js";
 import {
 	isDevelopmentDemoShowcaseAllowed as isDemoShowcaseMode,
 	unguardedBypassAllowed,
 } from "../../security/bypass.js";
-import { getRequestIdentity, ADMIN_ROLES } from "../../security/identity.js";
+import {
+	ADMIN_ROLES,
+	getRequestIdentity,
+	verifyActiveStaffSession,
+} from "../../security/identity.js";
 import { timingSafeSecretEqual } from "../../utils/timingSafeSecretEqual.js";
 
 export const telegramSecretHeader = "x-telegram-bot-api-secret-token";
@@ -34,15 +43,81 @@ export async function requireTelegramControlPlaneAccess(
 	}
 
 	const identity = getRequestIdentity(request);
-	if (
-		identity.verified &&
-		identity.organizationId &&
-		(!identity.userId ||
-			(identity.role !== null &&
-				identity.role !== undefined &&
-				((ADMIN_ROLES as readonly string[]).includes(identity.role) ||
-					identity.role === "doctor")))
-	) {
+	const isMutation =
+		request.method.toUpperCase() !== "GET" &&
+		request.method.toUpperCase() !== "HEAD";
+
+	if (identity.verified && identity.organizationId) {
+		if (identity.userId) {
+			const sessionOk = await verifyActiveStaffSession(
+				request,
+				reply,
+				identity.organizationId,
+				identity.userId,
+				identity.sessionId,
+			);
+			if (!sessionOk) return;
+
+			const role = (identity.role ?? "").trim().toLowerCase();
+			if ((ADMIN_ROLES as readonly string[]).includes(role)) {
+				return;
+			}
+
+			if (role === "doctor") {
+				if (!isValidUuid(identity.organizationId)) {
+					return reply.code(403).send({
+						error: "TelegramControlPlaneForbidden",
+						message:
+							"Настраивать Telegram-бот и тариф в клинике с командой может только руководитель или администратор.",
+					});
+				}
+				let clinicMode: string | null = null;
+				try {
+					const orgId = identity.organizationId;
+					clinicMode = await withTenantReadCtx(orgId, async (tx) => {
+						const [orgRow] = await tx
+							.select({ clinicMode: organizations.clinicMode })
+							.from(organizations)
+							.where(eq(organizations.id, orgId))
+							.limit(1);
+						return orgRow?.clinicMode ?? null;
+					});
+				} catch (err: unknown) {
+					request.log.warn(
+						{ err: safeLogError(err), organizationId: identity.organizationId },
+						"[telegramControlPlaneGuard] Failed to read clinicMode (fail-closed 503)",
+					);
+					return reply.code(503).send({
+						error: "TelegramAccessCheckUnavailable",
+						message:
+							"Не удалось проверить режим работы клиники для настройки Telegram. Повторите запрос позже.",
+					});
+				}
+
+				if (clinicMode === "solo_doctor") {
+					return;
+				}
+				return reply.code(403).send({
+					error: "TelegramControlPlaneForbidden",
+					message:
+						"Настраивать Telegram-бот и тариф в клинике с командой может только руководитель или администратор.",
+				});
+			}
+
+			return reply.code(403).send({
+				error: "TelegramControlPlaneForbidden",
+				message:
+					"Недостаточно прав для управления настройками Telegram-бота клиники.",
+			});
+		}
+
+		if (isMutation) {
+			return reply.code(403).send({
+				error: "TelegramStaffAuthRequired",
+				message:
+					"Для изменения настроек Telegram-бота и тарифа требуется личный вход владельца или администратора клиники.",
+			});
+		}
 		return;
 	}
 

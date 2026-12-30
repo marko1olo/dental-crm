@@ -4,7 +4,11 @@ import { defineTenantMutation, defineTenantQuery } from "../../core/routeFactori
 import { getPatientByIdFromDb } from "../../db/patientsQuery.js";
 import { PatientReclamationReferenceError } from "../../db/patientReclamationsQuery.js";
 import { warrantyCertificates } from "../../db/schema.js";
-import { evaluateClinicalAccess } from "../../security/medicalSecrecyWarden.js";
+import { getRequestIdentity } from "../../security/identity.js";
+import {
+	evaluateClinicalAccess,
+	sanitizeClinicalString,
+} from "../../security/medicalSecrecyWarden.js";
 import { MEDLEGAL_PERMISSIONS } from "../medlegal/medlegalRbac.js";
 import {
 	PATIENT_CLINIC_AUTH_OPTIONS,
@@ -53,6 +57,23 @@ async function handleReclamationMutationError(
 	return false;
 }
 
+/**
+ * Роли операционной работы с жалобами/претензиями (синхронно с MEDLEGAL_RECLAMATION_READ_ROLES).
+ * Неклинические маркетологи, колл-центр, бухгалтеры и кураторы без клинической роли не входят сюда.
+ */
+const RECLAMATION_OPS_READ_ROLES: ReadonlySet<string> = new Set([
+	"owner",
+	"director",
+	"admin",
+	"head_doctor",
+	"manager",
+	"senior_admin",
+	"administrator",
+	"registrar",
+	"receptionist",
+	"system_admin",
+]);
+
 export function registerPatientReclamationRoutes(app: FastifyInstance) {
 	/**
 	 * РЕКЛАМАЦИИ И ОСЛОЖНЕНИЯ ПО КАРТЕ. Четыре маршрута.
@@ -77,23 +98,58 @@ export function registerPatientReclamationRoutes(app: FastifyInstance) {
 					return sendPatientNotFound(reply);
 				}
 
-				if (patient.status === "archived") {
-					const staffRole =
-						principal?.authMode === "staff_token" ? principal.role : null;
-					const evalAccess = evaluateClinicalAccess(staffRole, {
-						clinicalRole: principal?.clinicalRole ?? null,
-						canSignMedicalRecords: principal?.canSignMedicalRecords ?? false,
-						isMedicalWorker: principal?.isMedicalWorker,
+				const staffRole =
+					principal?.authMode === "staff_token" ? principal.role : null;
+				const reqIdentity = getRequestIdentity(req);
+				const evalAccess = evaluateClinicalAccess(staffRole, {
+					clinicalRole: principal?.clinicalRole ?? null,
+					canSignMedicalRecords: principal?.canSignMedicalRecords ?? false,
+					specialties: reqIdentity.specialties ?? null,
+					isMedicalWorker: principal?.isMedicalWorker,
+				});
+
+				if (patient.status === "archived" && !evalAccess.hasClinicalAccess) {
+					return reply.code(403).send({
+						error: "PermissionDenied",
+						permission: "patients.archived.reclamations",
+						role: staffRole,
+						message:
+							"Отказ в доступе к рекламациям архивированного пациента (152-ФЗ / 323-ФЗ ст. 13): извлечение данных списанного в архив пациента неклиническим персоналом запрещено.",
 					});
-					if (!evalAccess.hasClinicalAccess) {
+				}
+
+				if (!evalAccess.hasClinicalAccess) {
+					const normalizedRole = staffRole?.trim().toLowerCase() ?? null;
+					if (!normalizedRole || !RECLAMATION_OPS_READ_ROLES.has(normalizedRole)) {
 						return reply.code(403).send({
 							error: "PermissionDenied",
-							permission: "patients.archived.reclamations",
+							permission: "patients.reclamations.read",
 							role: staffRole,
 							message:
-								"Отказ в доступе к рекламациям архивированного пациента (152-ФЗ / 323-ФЗ ст. 13): извлечение данных списанного в архив пациента неклиническим персоналом запрещено.",
+								"Отказ в доступе к рекламациям и осложнениям пациента (152-ФЗ / 323-ФЗ ст. 13): просмотр медицинских претензий недоступен для вашей роли.",
 						});
 					}
+
+					const list = await getPatientReclamationsFromDb(orgId, patientId.trim(), tx);
+					const sanitizeOpts = { strict: true } as const;
+					const sanitizedList = list.map((item) => ({
+						...item,
+						toothNumber: null,
+						defectType: item.defectType
+							? sanitizeClinicalString(item.defectType, sanitizeOpts)
+							: null,
+						complicationDetails: sanitizeClinicalString(
+							item.complicationDetails,
+							sanitizeOpts,
+						),
+						proposedAction: item.proposedAction
+							? sanitizeClinicalString(item.proposedAction, sanitizeOpts)
+							: null,
+						formalResponseDecision: item.formalResponseDecision
+							? sanitizeClinicalString(item.formalResponseDecision, sanitizeOpts)
+							: null,
+					}));
+					return reply.status(200).send(sanitizedList);
 				}
 
 				const list = await getPatientReclamationsFromDb(orgId, patientId.trim(), tx);
