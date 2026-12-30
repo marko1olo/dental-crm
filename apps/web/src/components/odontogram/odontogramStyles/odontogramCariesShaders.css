@@ -8,7 +8,7 @@
 }
 
 .tooth-planned {
-	background: var(--rust-soft, rgba(163, 79, 50, 0.15));
+	background: var(--rust-soft);
 	border-color: rgba(163, 79, 50, 0.5);
 	color: #7d2c25;
 }

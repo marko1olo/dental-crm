@@ -104,7 +104,7 @@ export const TreatmentPipeline: React.FC = () => {
 
 			{areRequisitesMissing && canEditClinicSettings && (
 				<div
-					className="flex items-center gap-2 px-3 py-2 rounded-xl bg-[var(--warning-soft,rgba(245,158,11,0.1))] border border-[var(--warning-line,rgba(245,158,11,0.35))] text-xs text-[var(--ink)]"
+					className="flex items-center gap-2 px-3 py-2 rounded-xl bg-[var(--warning-soft)] border border-[var(--warning-line,rgba(245,158,11,0.35))] text-xs text-[var(--ink)]"
 					data-testid="pipeline-requisites-inline-notice"
 				>
 					<AlertCircle className="w-4 h-4 shrink-0 text-[var(--warning,#f59e0b)]" />

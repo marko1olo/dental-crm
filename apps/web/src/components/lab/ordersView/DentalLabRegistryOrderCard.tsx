@@ -89,7 +89,7 @@ export const DentalLabRegistryOrderCard: React.FC<DentalLabRegistryOrderCardProp
 						</span>
 					)}
 					{(ord.isWarranty || ord.isWarrantyRework) && (
-						<span className="text-xs font-semibold px-1.5 py-0.5 rounded-md bg-[var(--warning-soft,rgba(245,158,11,0.12))] text-[var(--warning-ink,#b45309)] border border-[var(--warning-line,#fde68a)] shrink-0">
+						<span className="text-xs font-semibold px-1.5 py-0.5 rounded-md bg-[var(--warning-soft)] text-[var(--warning-ink,#b45309)] border border-[var(--warning-line,#fde68a)] shrink-0">
 							Гарантия (0 ₽)
 						</span>
 					)}

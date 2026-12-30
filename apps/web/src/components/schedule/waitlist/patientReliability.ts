@@ -166,7 +166,7 @@ export function formatPatientBalanceBadge(
 			label: `Долг: ${absFormatted}`,
 			shortLabel: `-${absFormatted}`,
 			formattedAmount: absFormatted,
-			badgeClass: "bg-[var(--danger-soft,rgba(239,68,68,0.12))] text-[var(--danger,#ef4444)] border-[var(--danger,#ef4444)]/30",
+			badgeClass: "bg-[var(--danger-soft)] text-[var(--danger,#ef4444)] border-[var(--danger,#ef4444)]/30",
 			isDebt: true,
 			isDeposit: false,
 		};
@@ -260,7 +260,7 @@ export function classifyReliability(params: ClassifierParams): ClassifierResult 
 			emoji: "high_risk",
 			recommendation: "Рекомендуется контрольный звонок накануне (запись без блокировок)",
 			summary,
-			badgeClass: "bg-[var(--danger-soft,rgba(239,68,68,0.12))] text-[var(--danger,#ef4444)] border-[var(--danger,#ef4444)]/30",
+			badgeClass: "bg-[var(--danger-soft)] text-[var(--danger,#ef4444)] border-[var(--danger,#ef4444)]/30",
 			requiresTwoHourConfirmation: false,
 		};
 		return {
@@ -296,7 +296,7 @@ export function classifyReliability(params: ClassifierParams): ClassifierResult 
 			emoji: "attention",
 			recommendation: "Рекомендуется контрольный звонок накануне визита",
 			summary,
-			badgeClass: "bg-[var(--warning-soft,rgba(245,158,11,0.12))] text-[var(--warning,#f59e0b)] border-[var(--warning,#f59e0b)]/30",
+			badgeClass: "bg-[var(--warning-soft)] text-[var(--warning,#f59e0b)] border-[var(--warning,#f59e0b)]/30",
 			requiresTwoHourConfirmation: false,
 		};
 		return {

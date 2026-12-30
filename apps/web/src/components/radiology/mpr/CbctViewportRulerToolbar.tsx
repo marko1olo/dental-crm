@@ -240,7 +240,7 @@ export const CbctViewportRulerToolbar: React.FC<CbctViewportRulerToolbarProps> =
 						e.stopPropagation();
 						onClearEndoCanals(viewportType);
 					}}
-					className="h-7 min-h-[28px] max-h-[28px] w-7 min-w-[28px] max-w-[28px] px-0 max-md:w-11 max-md:h-11 max-md:min-w-[44px] max-md:min-h-[44px] max-md:max-w-[44px] max-md:max-h-[44px] rounded-md bg-[var(--paper-strong)]/90 hover:bg-[var(--danger-soft,rgba(239,68,68,0.12))] text-[var(--ink-muted)] hover:text-[var(--danger)] border border-[var(--line)] backdrop-blur-sm shadow-xs"
+					className="h-7 min-h-[28px] max-h-[28px] w-7 min-w-[28px] max-w-[28px] px-0 max-md:w-11 max-md:h-11 max-md:min-w-[44px] max-md:min-h-[44px] max-md:max-w-[44px] max-md:max-h-[44px] rounded-md bg-[var(--paper-strong)]/90 hover:bg-[var(--danger-soft)] text-[var(--ink-muted)] hover:text-[var(--danger)] border border-[var(--line)] backdrop-blur-sm shadow-xs"
 					title="Очистить замеры каналов на этом срезе"
 					aria-label="Очистить замеры каналов"
 					data-testid={`cbct-clear-endo-btn-${viewportType}`}
@@ -295,7 +295,7 @@ export const CbctViewportRulerToolbar: React.FC<CbctViewportRulerToolbarProps> =
 					variant="ghost"
 					size="sm"
 					onClick={handleClear}
-					className="h-7 min-h-[28px] max-h-[28px] w-7 min-w-[28px] max-w-[28px] px-0 max-md:w-11 max-md:h-11 max-md:min-w-[44px] max-md:min-h-[44px] max-md:max-w-[44px] max-md:max-h-[44px] rounded-md bg-[var(--paper-strong)]/90 hover:bg-[var(--danger-soft,rgba(239,68,68,0.12))] text-[var(--ink-muted)] hover:text-[var(--danger)] border border-[var(--line)] backdrop-blur-sm shadow-xs"
+					className="h-7 min-h-[28px] max-h-[28px] w-7 min-w-[28px] max-w-[28px] px-0 max-md:w-11 max-md:h-11 max-md:min-w-[44px] max-md:min-h-[44px] max-md:max-w-[44px] max-md:max-h-[44px] rounded-md bg-[var(--paper-strong)]/90 hover:bg-[var(--danger-soft)] text-[var(--ink-muted)] hover:text-[var(--danger)] border border-[var(--line)] backdrop-blur-sm shadow-xs"
 					title="Очистить все замеры линейки на этом срезе"
 					aria-label="Очистить замеры"
 					data-testid={`cbct-clear-rulers-btn-${viewportType}`}
@@ -328,7 +328,7 @@ export const CbctViewportRulerToolbar: React.FC<CbctViewportRulerToolbarProps> =
 					variant="ghost"
 					size="sm"
 					onClick={handleClearAngles}
-					className="h-7 min-h-[28px] max-h-[28px] w-7 min-w-[28px] max-w-[28px] px-0 max-md:w-11 max-md:h-11 max-md:min-w-[44px] max-md:min-h-[44px] max-md:max-w-[44px] max-md:max-h-[44px] rounded-md bg-[var(--paper-strong)]/90 hover:bg-[var(--danger-soft,rgba(239,68,68,0.12))] text-[var(--ink-muted)] hover:text-[var(--danger)] border border-[var(--line)] backdrop-blur-sm shadow-xs"
+					className="h-7 min-h-[28px] max-h-[28px] w-7 min-w-[28px] max-w-[28px] px-0 max-md:w-11 max-md:h-11 max-md:min-w-[44px] max-md:min-h-[44px] max-md:max-w-[44px] max-md:max-h-[44px] rounded-md bg-[var(--paper-strong)]/90 hover:bg-[var(--danger-soft)] text-[var(--ink-muted)] hover:text-[var(--danger)] border border-[var(--line)] backdrop-blur-sm shadow-xs"
 					title="Очистить все замеры углов на этом срезе"
 					aria-label="Очистить углы"
 					data-testid={`cbct-clear-angles-btn-${viewportType}`}

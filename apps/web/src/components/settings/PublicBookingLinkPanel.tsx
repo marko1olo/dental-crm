@@ -221,7 +221,7 @@ export const PublicBookingLinkPanel: React.FC = () => {
 			{saveError && (
 				<div
 					role="alert"
-					className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--danger)]/40 bg-[var(--danger-soft,rgba(220,38,38,0.08))] px-3 py-2 text-xs text-[var(--ink)]"
+					className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--danger)]/40 bg-[var(--danger-soft)] px-3 py-2 text-xs text-[var(--ink)]"
 					data-testid="public-booking-save-error"
 				>
 					<span className="flex items-center gap-2">

@@ -47,7 +47,7 @@ export const PediatricCariogramTab: React.FC<PediatricCariogramTabProps> = ({
 			{pediatricIndicesError ? (
 				<div
 					data-testid="pediatric-indices-error"
-					className="p-3.5 rounded-2xl border border-[var(--danger-line,var(--line))] bg-[var(--danger-soft,var(--paper-soft))] flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--danger-ink,var(--ink))]"
+					className="p-3.5 rounded-2xl border border-[var(--danger-line,var(--line))] bg-[var(--danger-soft)] flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--danger-ink,var(--ink))]"
 				>
 					<span>{pediatricIndicesError}</span>
 					{onRetryPediatricIndices ? (

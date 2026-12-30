@@ -14,10 +14,10 @@ export type HeatmapTone = "neutral" | "success" | "warning-low" | "warning-high"
 export const TONE_TO_CLASS: Record<HeatmapTone, string> = {
 	neutral: "bg-[var(--paper-soft,#f1f5f9)] ring-[var(--line,#e2e8f0)] text-[var(--muted,#64748b)] border-[var(--line,#e2e8f0)]",
 	success: "bg-[var(--teal-soft)] ring-[var(--teal-ring)] text-[var(--primary-text)] border-[var(--teal-border)]",
-	"warning-low": "bg-[var(--warning-soft,#f59e0b1a)] ring-[var(--warning,#f59e0b)] text-[var(--warning,#f59e0b)] border-[var(--warning,#f59e0b)]/30",
-	"warning-high": "bg-[var(--warning-soft,#f59e0b26)] ring-[var(--warning-strong,#d97706)] text-[var(--warning-strong,#d97706)] border-[var(--warning-strong,#d97706)]/40",
-	error: "bg-[var(--danger-soft,#ef44441a)] ring-[var(--danger,#ef4444)] text-[var(--danger,#ef4444)] border-[var(--danger,#ef4444)]/30",
-	critical: "bg-[var(--danger-soft,#ef444426)] ring-[var(--danger,#ef4444)] text-[var(--danger,#ef4444)] border-[var(--danger,#ef4444)] font-bold shadow-xs",
+	"warning-low": "bg-[var(--warning-soft)] ring-[var(--warning,#f59e0b)] text-[var(--warning,#f59e0b)] border-[var(--warning,#f59e0b)]/30",
+	"warning-high": "bg-[var(--warning-soft)] ring-[var(--warning-strong,#d97706)] text-[var(--warning-strong,#d97706)] border-[var(--warning-strong,#d97706)]/40",
+	error: "bg-[var(--danger-soft)] ring-[var(--danger,#ef4444)] text-[var(--danger,#ef4444)] border-[var(--danger,#ef4444)]/30",
+	critical: "bg-[var(--danger-soft)] ring-[var(--danger,#ef4444)] text-[var(--danger,#ef4444)] border-[var(--danger,#ef4444)] font-bold shadow-xs",
 };
 
 export const TONE_TO_HEX: Record<HeatmapTone, string> = {

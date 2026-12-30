@@ -64,7 +64,7 @@ export const TELEPHONY_CALL_TYPES: Record<TelephonyCallType, TelephonyCallTypeCo
 	},
 	incoming_missed: {
 		id: "incoming_missed", label: "Входящий пропущенный", shortLabel: "Пропущен",
-		badgeClass: "bg-[var(--danger-soft,#ef44441a)] text-[var(--danger,#ef4444)] border-[var(--danger,#ef4444)]/20",
+		badgeClass: "bg-[var(--danger-soft)] text-[var(--danger,#ef4444)] border-[var(--danger,#ef4444)]/20",
 		dotClass: "bg-[var(--danger,#ef4444)]", isMissed: true, isIncoming: true,
 	},
 	outgoing_success: {

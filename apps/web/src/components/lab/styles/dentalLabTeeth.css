@@ -74,7 +74,7 @@
 .lab-quadrant-clear-btn:hover {
 	background: var(--paper-soft);
 	color: var(--bad-fg);
-	border-color: var(--bad-line, #fecdd3);
+	border-color: var(--bad-line);
 }
 
 .lab-modal-tab-btn {

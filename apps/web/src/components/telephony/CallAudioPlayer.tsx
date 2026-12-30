@@ -153,7 +153,7 @@ export function CallAudioPlayer({
 			{p.playbackError && (
 				<div
 					data-testid="call-audio-playback-error"
-					className="px-2.5 py-1.5 rounded-xl bg-[var(--danger-soft,rgba(239,68,68,0.1))] border border-[var(--danger-soft,rgba(239,68,68,0.2))] text-[var(--danger,#ef4444)] text-xs font-semibold"
+					className="px-2.5 py-1.5 rounded-xl bg-[var(--danger-soft)] border border-[var(--danger-soft)] text-[var(--danger,#ef4444)] text-xs font-semibold"
 				>
 					Запись временно недоступна или поток повреждён (404/ошибка сети)
 				</div>

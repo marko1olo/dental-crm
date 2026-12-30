@@ -174,7 +174,7 @@ export const CbctNerveSidebarSection: React.FC<CbctNerveSidebarSectionProps> = (
 					variant="secondary"
 					size="sm"
 					onClick={handleDeleteNode}
-					className="py-1.5 px-2 bg-[var(--paper)] hover:bg-[var(--danger-soft,rgba(239,68,68,0.1))] text-[var(--danger)] border-[var(--line)] text-[11px] font-medium gap-1 min-h-[36px] max-md:min-h-[44px] shadow-none"
+					className="py-1.5 px-2 bg-[var(--paper)] hover:bg-[var(--danger-soft)] text-[var(--danger)] border-[var(--line)] text-[11px] font-medium gap-1 min-h-[36px] max-md:min-h-[44px] shadow-none"
 					data-testid="cbct-delete-nerve-node-btn"
 					title="Удалить выбранный или последний узел (Backspace)"
 					leftIcon={<Trash2 className="w-3.5 h-3.5 mr-1" />}

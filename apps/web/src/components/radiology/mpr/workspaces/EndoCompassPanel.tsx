@@ -106,7 +106,7 @@ export const EndoCompassPanel: React.FC<EndoCompassPanelProps> = ({
 	const getRiskColor = (tier: "low" | "moderate" | "severe") => {
 		switch (tier) {
 			case "severe":
-				return "text-[var(--danger)] bg-[var(--danger-soft,rgba(239,68,68,0.1))] border-[var(--danger)]/40";
+				return "text-[var(--danger)] bg-[var(--danger-soft)] border-[var(--danger)]/40";
 			case "moderate":
 				return "text-[var(--warning)] bg-[var(--warning-soft)] border-[var(--warning)]/40";
 			case "low":

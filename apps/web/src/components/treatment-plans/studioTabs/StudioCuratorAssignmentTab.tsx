@@ -196,7 +196,7 @@ export const StudioCuratorAssignmentTab: React.FC<StudioCuratorAssignmentTabProp
 
 			{/* Сообщение об ошибке */}
 			{saveError && (
-				<div className="p-3 rounded-xl bg-[var(--danger-soft,rgba(239,68,68,0.1))] border border-[var(--danger,#ef4444)] text-[var(--danger,#ef4444)] text-xs font-medium flex items-center gap-2 animate-in fade-in">
+				<div className="p-3 rounded-xl bg-[var(--danger-soft)] border border-[var(--danger,#ef4444)] text-[var(--danger,#ef4444)] text-xs font-medium flex items-center gap-2 animate-in fade-in">
 					<AlertCircle className="w-4 h-4 shrink-0" />
 					<span>{saveError}</span>
 				</div>

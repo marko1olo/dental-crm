@@ -228,7 +228,7 @@ export const ToothStateAuditPanel: React.FC<ToothStateAuditPanelProps> = ({
 							Загружаем журнал смен статуса
 						</p>
 					) : loadError ? (
-						<div className="rounded-lg border border-[var(--danger-line,var(--line))] bg-[var(--danger-soft,var(--paper))] p-2.5 flex items-center justify-between gap-2 text-xs text-[var(--danger-ink,var(--ink))]">
+						<div className="rounded-lg border border-[var(--danger-line,var(--line))] bg-[var(--danger-soft)] p-2.5 flex items-center justify-between gap-2 text-xs text-[var(--danger-ink,var(--ink))]">
 							<span>{loadError}</span>
 							<DenteButton
 								type="button"

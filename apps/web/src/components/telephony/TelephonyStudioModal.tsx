@@ -198,7 +198,7 @@ export const TelephonyCallHistoryList: React.FC<TelephonyCallHistoryListProps> =
 			</div>
 
 			{selectedCall.somaticAlert && (
-				<div className="p-2.5 rounded-lg bg-[var(--danger-soft,#ef44441a)] border border-[var(--danger,#ef4444)]/20 flex items-center gap-2 text-xs text-[var(--danger,#ef4444)] font-medium">
+				<div className="p-2.5 rounded-lg bg-[var(--danger-soft)] border border-[var(--danger,#ef4444)]/20 flex items-center gap-2 text-xs text-[var(--danger,#ef4444)] font-medium">
 					<AlertTriangle className="w-4 h-4 shrink-0" />
 					<span>Соматический стоп-фактор: {selectedCall.somaticAlert}</span>
 				</div>

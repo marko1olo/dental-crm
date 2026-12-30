@@ -356,7 +356,7 @@ export const OrthoPhotoTimelapseStudio: React.FC<OrthoPhotoTimelapseStudioProps>
 			) : null}
 
 			{historyError ? (
-				<div className="rounded-lg border border-[var(--danger-line,var(--line))] bg-[var(--danger-soft,var(--paper-soft))] px-3 py-2 flex items-center justify-between gap-2 text-xs text-[var(--danger-ink,var(--ink))]">
+				<div className="rounded-lg border border-[var(--danger-line,var(--line))] bg-[var(--danger-soft)] px-3 py-2 flex items-center justify-between gap-2 text-xs text-[var(--danger-ink,var(--ink))]">
 					<span>{historyError}</span>
 					<DenteButton
 						type="button"

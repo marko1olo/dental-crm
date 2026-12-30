@@ -5,7 +5,7 @@ import { DenteButton } from "../../ui";
 export function DeliveryZeroChannelsAlert() {
 	return (
 		<div
-			className="rounded-2xl border border-[var(--bad-line,var(--line))] bg-[var(--bad-soft,var(--paper-soft))] p-4 space-y-2 text-sm text-[var(--ink)]"
+			className="rounded-2xl border border-[var(--bad-line)] bg-[var(--bad-soft)] p-4 space-y-2 text-sm text-[var(--ink)]"
 			role="alert"
 		>
 			<strong className="block font-semibold text-[var(--bad-fg,var(--ink))]">

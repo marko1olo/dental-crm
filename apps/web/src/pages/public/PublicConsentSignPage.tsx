@@ -247,7 +247,7 @@ export const PublicConsentSignPage: React.FC<PublicConsentSignPageProps> = ({
 		return (
 			<div className="min-h-screen bg-[var(--paper-soft,#f8fafc)] flex items-center justify-center p-4">
 				<div className="max-w-md w-full bg-[var(--paper,#ffffff)] rounded-2xl shadow-lg border border-[var(--line,#e2e8f0)] p-6 text-center space-y-4">
-					<div className="w-14 h-14 bg-[var(--danger-soft,#fee2e2)] text-[var(--danger,#dc2626)] rounded-full flex items-center justify-center mx-auto">
+					<div className="w-14 h-14 bg-[var(--danger-soft)] text-[var(--danger,#dc2626)] rounded-full flex items-center justify-center mx-auto">
 						<AlertCircle className="w-8 h-8" />
 					</div>
 					<h1 className="text-lg font-semibold text-[var(--ink,#0f172a)]">
@@ -306,7 +306,7 @@ export const PublicConsentSignPage: React.FC<PublicConsentSignPageProps> = ({
 
 				{/* Ошибки */}
 				{error && (
-					<div className="mx-5 mt-4 p-3 rounded-xl bg-[var(--danger-soft,#fee2e2)] border border-[var(--danger,#dc2626)]/20 text-xs text-[var(--danger,#b91c1c)] flex items-center gap-2">
+					<div className="mx-5 mt-4 p-3 rounded-xl bg-[var(--danger-soft)] border border-[var(--danger,#dc2626)]/20 text-xs text-[var(--danger,#b91c1c)] flex items-center gap-2">
 						<AlertCircle className="w-4 h-4 shrink-0" />
 						<span>{error}</span>
 					</div>

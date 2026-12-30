@@ -59,9 +59,9 @@ function getToothSummary(tooth: PerioToothRecord | undefined) {
 function getToneBadgeClass(tone: HeatmapTone, depth: number): string {
 	if (depth === 0) return "bg-[var(--paper-soft)] text-[var(--muted)]";
 	if (tone === "success") return "bg-[var(--success-soft,rgba(16,185,129,0.15))] text-[var(--success,#10b981)] font-semibold";
-	if (tone === "warning-low") return "bg-[var(--warning-soft,rgba(245,158,11,0.15))] text-[var(--warning,#f59e0b)] font-bold";
-	if (tone === "warning-high") return "bg-[var(--warning-soft,rgba(245,158,11,0.2))] text-[var(--warning,#d97706)] font-bold";
-	return "bg-[var(--danger-soft,rgba(225,29,72,0.15))] text-[var(--danger,#e11d48)] font-black";
+	if (tone === "warning-low") return "bg-[var(--warning-soft)] text-[var(--warning,#f59e0b)] font-bold";
+	if (tone === "warning-high") return "bg-[var(--warning-soft)] text-[var(--warning,#d97706)] font-bold";
+	return "bg-[var(--danger-soft)] text-[var(--danger,#e11d48)] font-black";
 }
 
 export const PerioDetailedProbeSection: React.FC<PerioDetailedProbeSectionProps> = React.memo(({
@@ -322,7 +322,7 @@ export const PerioDetailedProbeSection: React.FC<PerioDetailedProbeSectionProps>
 									aria-pressed={activeSiteBop}
 									className={`touch-manipulation min-h-[44px] sm:min-h-[36px] px-2.5 rounded-xl text-xs font-bold ${
 										activeSiteBop
-											? "bg-[var(--danger-soft,rgba(225,29,72,0.15))] text-[var(--danger,#e11d48)] border-[var(--danger,#e11d48)] ring-1 ring-[var(--danger,#e11d48)]"
+											? "bg-[var(--danger-soft)] text-[var(--danger,#e11d48)] border-[var(--danger,#e11d48)] ring-1 ring-[var(--danger,#e11d48)]"
 											: "hover:border-[var(--teal-border)]"
 									}`}
 								>
@@ -337,7 +337,7 @@ export const PerioDetailedProbeSection: React.FC<PerioDetailedProbeSectionProps>
 									aria-pressed={activeSitePlaque}
 									className={`touch-manipulation min-h-[44px] sm:min-h-[36px] px-2.5 rounded-xl text-xs font-bold ${
 										activeSitePlaque
-											? "bg-[var(--warning-soft,rgba(245,158,11,0.15))] text-[var(--warning,#f59e0b)] border-[var(--warning,#f59e0b)] ring-1 ring-[var(--warning,#f59e0b)]"
+											? "bg-[var(--warning-soft)] text-[var(--warning,#f59e0b)] border-[var(--warning,#f59e0b)] ring-1 ring-[var(--warning,#f59e0b)]"
 											: "hover:border-[var(--teal-border)]"
 									}`}
 								>
@@ -352,7 +352,7 @@ export const PerioDetailedProbeSection: React.FC<PerioDetailedProbeSectionProps>
 									aria-pressed={activeSiteSuppuration}
 									className={`touch-manipulation min-h-[44px] sm:min-h-[36px] px-2.5 rounded-xl text-xs font-bold ${
 										activeSiteSuppuration
-											? "bg-[var(--danger-soft,rgba(225,29,72,0.15))] text-[var(--danger,#e11d48)] border-[var(--danger,#e11d48)] ring-1 ring-[var(--danger,#e11d48)]"
+											? "bg-[var(--danger-soft)] text-[var(--danger,#e11d48)] border-[var(--danger,#e11d48)] ring-1 ring-[var(--danger,#e11d48)]"
 											: "hover:border-[var(--danger,#e11d48)]"
 									}`}
 								>
@@ -385,7 +385,7 @@ export const PerioDetailedProbeSection: React.FC<PerioDetailedProbeSectionProps>
 							</div>
 							<div className="flex items-center gap-2 shrink-0">
 								<span className="text-[11px] font-semibold text-[var(--muted)]">CAL (PD+GM):</span>
-								<span className={`text-xs px-2.5 py-1 rounded-lg font-mono font-bold ${activeSiteCal >= 5 ? "bg-[var(--danger-soft,rgba(225,29,72,0.15))] text-[var(--danger,#e11d48)] border border-[var(--danger,#e11d48)]/30" : "bg-[var(--paper-soft)] text-[var(--ink)] border border-[var(--line)]"}`}>
+								<span className={`text-xs px-2.5 py-1 rounded-lg font-mono font-bold ${activeSiteCal >= 5 ? "bg-[var(--danger-soft)] text-[var(--danger,#e11d48)] border border-[var(--danger,#e11d48)]/30" : "bg-[var(--paper-soft)] text-[var(--ink)] border border-[var(--line)]"}`}>
 									{activeSiteCal} мм
 								</span>
 							</div>

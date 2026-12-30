@@ -499,7 +499,7 @@ export const CbctSecondStudyModal: React.FC<CbctSecondStudyModalProps> = ({
 					<div
 						role="alert"
 						data-testid="cbct-second-study-error"
-						className="rounded-xl border border-[var(--bad-line,var(--bad-fg))]/40 bg-[var(--bad-bg)]/40 px-3.5 py-2.5 flex items-start gap-2.5 text-xs text-[var(--ink)]"
+						className="rounded-xl border border-[var(--bad-line)]/40 bg-[var(--bad-bg)]/40 px-3.5 py-2.5 flex items-start gap-2.5 text-xs text-[var(--ink)]"
 					>
 						<AlertCircle className="w-4 h-4 text-[var(--bad-fg)] shrink-0 mt-0.5" />
 						<div className="min-w-0 flex-1 space-y-2">

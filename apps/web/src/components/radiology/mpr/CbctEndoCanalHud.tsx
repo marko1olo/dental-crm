@@ -67,7 +67,7 @@ export const CbctEndoCanalHud: React.FC<CbctEndoCanalHudProps> = ({
 
 	const gradeBadgeClass =
 		canal.curvatureGrade === "severe"
-			? "bg-[var(--danger-soft,rgba(239,68,68,0.12))] text-[var(--danger)] border-[var(--danger)]/40"
+			? "bg-[var(--danger-soft)] text-[var(--danger)] border-[var(--danger)]/40"
 			: canal.curvatureGrade === "moderate"
 				? "bg-[var(--warning-soft)] text-[var(--warning)] border-[var(--warning)]/40"
 				: "bg-[rgba(94,234,212,0.16)] text-[var(--palette-teal-200)] border-[rgba(94,234,212,0.45)]";
@@ -129,7 +129,7 @@ export const CbctEndoCanalHud: React.FC<CbctEndoCanalHudProps> = ({
 						e.stopPropagation();
 						onClear();
 					}}
-					className="h-6 min-h-[24px] max-h-[24px] w-6 min-w-[24px] max-w-[24px] px-0 rounded hover:bg-[var(--danger-soft,rgba(239,68,68,0.12))] text-[var(--ink-muted)] hover:text-[var(--danger)]"
+					className="h-6 min-h-[24px] max-h-[24px] w-6 min-w-[24px] max-w-[24px] px-0 rounded hover:bg-[var(--danger-soft)] text-[var(--ink-muted)] hover:text-[var(--danger)]"
 					title="Очистить замер канала"
 					aria-label="Очистить замер"
 					data-testid="cbct-endo-clear-btn"
