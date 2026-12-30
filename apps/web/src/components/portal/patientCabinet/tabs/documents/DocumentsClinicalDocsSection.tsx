@@ -46,7 +46,7 @@ export const DocumentsClinicalDocsSection: React.FC<DocumentsClinicalDocsSection
 					<FileText size={32} className="pc-icon-muted" />
 					<p className="pc-empty-title">Официальные документы формируются в клинике</p>
 					<p className="pc-empty-desc">
-						Договоры на оказание платных медицинских услуг, акты сдачи-приемки и медицинские выписки отобразятся здесь сразу после выдачи врачом.
+						Договоры на оказание платных медицинских услуг, акты сдачи-приёмки и медицинские выписки отобразятся здесь сразу после выдачи врачом.
 					</p>
 				</div>
 			) : (
@@ -84,7 +84,7 @@ export const DocumentsClinicalDocsSection: React.FC<DocumentsClinicalDocsSection
 										<DenteButton
 											variant="secondary"
 											size="sm"
-											className="pc-btn-secondary pc-btn-compact pc-extract-print-btn !border-[var(--primary)]/40 !text-[var(--pc-accent-text,#0f766e)]"
+											className="pc-btn-secondary pc-btn-compact pc-extract-print-btn !border-[var(--primary)]/40 !text-[var(--pc-accent-text)]"
 											leftIcon={<Printer className="w-3.5 h-3.5" />}
 											data-testid="print-extract-043-btn"
 											onClick={() => handlePrintExtract(doc)}

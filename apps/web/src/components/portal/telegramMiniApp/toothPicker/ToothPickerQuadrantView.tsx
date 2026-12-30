@@ -47,7 +47,7 @@ export function ToothPickerQuadrantView({
 			</div>
 
 			<div className="text-center text-xs text-[var(--tg-text-muted)] mb-2">
-				{currentQuadrantTeeth.title} • <span className="text-[var(--tg-accent)]">Нажмите на зуб для выбора симптома</span>
+				{currentQuadrantTeeth.title} • <span className="text-[var(--tg-accent-fg)]">Нажмите на зуб для выбора симптома</span>
 			</div>
 
 			<div className="grid grid-cols-4 gap-2 py-1">
@@ -55,6 +55,7 @@ export function ToothPickerQuadrantView({
 					const complaint = selectedComplaints.find((c) => c.toothNumber === toothNum);
 					const isSheetOpen = activeSheetTooth === toothNum;
 					const catalogItem = complaint ? TOOTH_COMPLAINT_CATALOG.find((c) => c.id === complaint.complaintType) : null;
+					const ComplaintIcon = catalogItem?.icon ?? null;
 
 					return (
 						<DenteButton
@@ -66,13 +67,9 @@ export function ToothPickerQuadrantView({
 							aria-label={`Зуб ${toothNum}${complaint ? `, жалоба: ${complaint.symptomLabel}` : ""}`}
 						>
 							<span className="tg-tooth-num">{toothNum}</span>
-							{complaint && (
+							{ComplaintIcon && (
 								<span className="tg-tooth-indicator">
-									{complaint.complaintType === "acute_throbbing" && "⚡"}
-									{complaint.complaintType === "fracture_filling" && "🦷"}
-									{complaint.complaintType === "food_impaction_caries" && "🕳️"}
-									{complaint.complaintType === "temperature_sensitivity" && "❄️"}
-									{complaint.complaintType === "crown_implant" && "👑"}
+									<ComplaintIcon size={13} />
 								</span>
 							)}
 						</DenteButton>

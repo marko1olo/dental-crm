@@ -48,7 +48,7 @@ export const PushOptInBanner: React.FC<PushOptInBannerProps> = ({
 		>
 			<div className="flex items-start justify-between gap-3">
 				<div className="flex items-start gap-3 min-w-0">
-					<div className="w-10 h-10 rounded-xl bg-[var(--pc-primary-light)] text-[var(--pc-primary)] flex items-center justify-center shrink-0 overflow-hidden">
+					<div className="w-10 h-10 rounded-xl bg-[var(--pc-primary-light)] text-[var(--pc-accent-text)] flex items-center justify-center shrink-0 overflow-hidden">
 						{appInfo?.icon180Url ? (
 							<img
 								src={appInfo.icon180Url}
@@ -84,7 +84,7 @@ export const PushOptInBanner: React.FC<PushOptInBannerProps> = ({
 										: "Напомним о ближайшем визите вовремя. На экране блокировки отображается только дата и время."}
 						</p>
 						{statusError && (
-							<p className="m-0 mt-1 text-xs font-medium text-[var(--pc-warning)] flex items-center gap-1.5">
+							<p className="m-0 mt-1 text-xs font-medium text-[var(--pc-warning-fg)] flex items-center gap-1.5">
 								<AlertCircle className="w-3.5 h-3.5 shrink-0" />
 								<span>{statusError}</span>
 							</p>

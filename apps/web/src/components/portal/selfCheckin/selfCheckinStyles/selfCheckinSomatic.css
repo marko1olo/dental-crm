@@ -43,7 +43,7 @@
 .selfcheckin-alert-badge.alert-caution {
 	background: rgba(16, 185, 129, 0.08);
 	border: 1px solid rgba(16, 185, 129, 0.3);
-	color: var(--teal, var(--success, #059669));
+	color: var(--ok-fg);
 }
 
 .selfcheckin-alert-title {
@@ -75,7 +75,7 @@
 .selfcheckin-card-title {
 	font-size: 0.9375rem;
 	font-weight: 700;
-	color: var(--ink, #1e293b);
+	color: var(--ink);
 }
 
 .selfcheckin-checkbox-label {
@@ -86,7 +86,7 @@
 	cursor: pointer;
 	font-size: 0.9375rem;
 	font-weight: 500;
-	color: var(--ink, #334155);
+	color: var(--ink);
 	touch-action: manipulation;
 }
 

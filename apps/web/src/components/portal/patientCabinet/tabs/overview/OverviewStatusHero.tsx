@@ -26,7 +26,7 @@ export const OverviewStatusHero: React.FC<OverviewStatusHeroProps> = ({ data, on
 			<div className="flex items-start justify-between gap-2.5 w-full">
 				<div className="pc-family-strip-info" data-testid="pc-family-pool-pill">
 					<div className="flex items-center gap-2 min-w-0">
-						<Users size={16} className="pc-icon-primary text-[var(--pc-primary)] shrink-0" />
+						<Users size={16} className="pc-icon-primary text-[var(--pc-accent-text)] shrink-0" />
 						<span className="pc-family-strip-label">
 							{`Семейный счёт${data.familyMembersCount ? ` (${data.familyMembersCount} чел.)` : ""}:`}
 						</span>

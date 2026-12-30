@@ -68,7 +68,7 @@ export const BookingSheet: React.FC<BookingSheetProps> = ({
 				{/* Header */}
 				<div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "12px" }}>
 					<div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-						<Calendar size={20} style={{ color: "var(--pc-primary, var(--primary))" }} />
+						<Calendar size={20} style={{ color: "var(--pc-accent-text)" }} />
 						<h3 style={{ margin: 0, fontSize: "1.0625rem", fontWeight: 700, color: "var(--pc-text-main, var(--ink))" }}>
 							Онлайн-запись на приём
 						</h3>

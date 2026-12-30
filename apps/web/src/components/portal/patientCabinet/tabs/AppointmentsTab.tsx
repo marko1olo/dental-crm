@@ -272,7 +272,7 @@ export const AppointmentsTab: React.FC<AppointmentsTabProps> = ({
 								href={yandexMapsUrl}
 								target="_blank"
 								rel="noreferrer"
-								className="text-[var(--pc-accent-text,var(--primary))] underline font-medium max-md:inline-flex max-md:items-center max-md:min-h-[44px] max-md:px-2 max-md:-mx-2 max-md:rounded-lg"
+								className="text-[var(--pc-accent-text)] underline font-medium max-md:inline-flex max-md:items-center max-md:min-h-[44px] max-md:px-2 max-md:-mx-2 max-md:rounded-lg"
 								title="Открыть маршрут в Яндекс.Картах"
 							>
 								На карте
@@ -290,7 +290,7 @@ export const AppointmentsTab: React.FC<AppointmentsTabProps> = ({
 							>
 								<div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "8px" }}>
 									<div style={{ display: "flex", alignItems: "baseline", gap: "12px" }}>
-										<span style={{ fontSize: "1.25rem", fontWeight: 700, color: isPast ? "var(--ink-muted)" : "var(--primary)" }}>
+										<span style={{ fontSize: "1.25rem", fontWeight: 700, color: isPast ? "var(--ink-muted)" : "var(--primary-text)" }}>
 											{apt.timeRu || "12:00"}
 										</span>
 										<span style={{ fontSize: "0.9375rem", fontWeight: 600, color: "var(--ink)" }}>
@@ -311,7 +311,7 @@ export const AppointmentsTab: React.FC<AppointmentsTabProps> = ({
 										{apt.doctorSpecialtyRu ? ` (${apt.doctorSpecialtyRu})` : ""}
 									</div>
 									<div style={{ display: "flex", alignItems: "flex-start", gap: "6px", fontSize: "0.8125rem", color: "var(--ink-muted)" }}>
-										<MapPin size={14} style={{ color: "var(--primary)", flexShrink: 0, marginTop: "2px" }} />
+										<MapPin size={14} style={{ color: "var(--primary-text)", flexShrink: 0, marginTop: "2px" }} />
 										<div className="flex flex-col gap-0.5 min-w-0">
 											<span className="flex flex-wrap items-center gap-x-2">
 												<span>{[apt.clinicName, apt.roomNumber].filter(Boolean).join(" • ")}</span>
@@ -342,7 +342,7 @@ export const AppointmentsTab: React.FC<AppointmentsTabProps> = ({
 											fullWidth
 											onClick={() => setExpandedPrepAptId(isPrepExpanded ? null : apt.id)}
 											rightIcon={isPrepExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
-											className="!justify-between !text-[var(--pc-accent-text,#0f766e)] font-semibold"
+											className="!justify-between !text-[var(--pc-accent-text)] font-semibold"
 										>
 											<span className="flex items-center gap-1.5 text-left whitespace-normal">
 												<AlertCircle className="w-3.5 h-3.5 shrink-0" />
@@ -479,7 +479,7 @@ export const AppointmentsTab: React.FC<AppointmentsTabProps> = ({
 											label="Комментарий (необязательно)"
 											value={cancellationNote}
 											onChange={(e) => setCancellationNote(e.target.value)}
-											placeholder="Дополнительные детали..."
+											placeholder="Например: перезвонить вечером"
 											maxLength={150}
 										/>
 										<div style={{ display: "flex", gap: "8px", justifyContent: "flex-end", flexWrap: "wrap", marginTop: "4px" }}>
@@ -490,7 +490,7 @@ export const AppointmentsTab: React.FC<AppointmentsTabProps> = ({
 												<DenteButton
 													variant="secondary"
 													size="sm"
-													className="pc-btn-secondary !text-[var(--primary)]"
+													className="pc-btn-secondary !text-[var(--primary-text)]"
 													onClick={() => { setCancellingAptId(null); onOpenReschedule(apt); }}
 												>
 													Перенести вместо отмены

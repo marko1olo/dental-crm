@@ -24,14 +24,14 @@
 	width: 8px;
 	height: 8px;
 	border-radius: 50%;
-	background: var(--primary-hover, #0f766e);
+	background: var(--primary);
 }
 
 .selfcheckin-title {
 	margin: 0;
 	font-size: 1.25rem;
 	font-weight: 700;
-	color: var(--ink, #0f172a);
+	color: var(--ink);
 }
 
 .selfcheckin-close-btn {
@@ -54,7 +54,7 @@
 
 .selfcheckin-close-btn:hover {
 	background: var(--surface-hover, rgba(255, 255, 255, 0.08));
-	color: var(--ink, #0f172a);
+	color: var(--ink);
 }
 
 .selfcheckin-steps-bar {
@@ -79,13 +79,13 @@
 }
 
 .selfcheckin-step-pill.active {
-	background: var(--primary-hover, #0f766e);
+	background: var(--primary);
 	color: #ffffff;
 }
 
 .selfcheckin-step-pill.done {
-	background: rgba(16, 185, 129, 0.15);
-	color: var(--success, #10b981);
+	background: var(--ok-bg);
+	color: var(--ok-fg);
 }
 
 .selfcheckin-welcome-card {

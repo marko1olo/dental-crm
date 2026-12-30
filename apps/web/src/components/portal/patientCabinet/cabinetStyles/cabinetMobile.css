@@ -120,7 +120,7 @@
 	}
 
 	.pc-mobile-tab-btn.active {
-		color: var(--pc-accent-text, var(--pc-primary));
+		color: var(--pc-accent-text);
 		font-weight: 700;
 	}
 

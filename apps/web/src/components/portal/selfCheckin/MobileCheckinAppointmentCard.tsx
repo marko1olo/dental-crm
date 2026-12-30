@@ -45,7 +45,7 @@ export const MobileCheckinAppointmentCard: React.FC<MobileCheckinAppointmentCard
 		>
 			<div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
 				<div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-					<User size={18} className="text-teal-600" />
+					<User size={18} className="text-[var(--primary-text)]" />
 					<strong style={{ fontSize: "15px", color: "var(--ink)" }}>
 						{patientName || "Пациент клиники"}
 					</strong>
@@ -55,8 +55,8 @@ export const MobileCheckinAppointmentCard: React.FC<MobileCheckinAppointmentCard
 						style={{
 							padding: "3px 8px",
 							borderRadius: "8px",
-							backgroundColor: "var(--teal-soft, rgba(13, 148, 136, 0.1))",
-							color: "var(--teal)",
+							backgroundColor: "var(--teal-soft)",
+							color: "var(--primary-text)",
 							fontWeight: 700,
 							fontSize: "12px",
 						}}
@@ -92,7 +92,7 @@ export const MobileCheckinAppointmentCard: React.FC<MobileCheckinAppointmentCard
 					style={{
 						fontSize: "12px",
 						fontWeight: 600,
-						color: "var(--teal)",
+						color: "var(--primary-text)",
 						borderTop: "1px dashed var(--line)",
 						paddingTop: "6px",
 						marginTop: "2px",

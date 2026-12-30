@@ -52,7 +52,7 @@ html.dark:not([data-theme]) .pc-sheet-overlay,
 	--pc-border: var(--line, rgba(255, 255, 255, 0.12));
 	--pc-text-main: var(--ink, #f4f4f5);
 	--pc-text-muted: var(--ink-muted, #a1a1aa);
-	--pc-primary: var(--primary, #0d9488);
+	--pc-primary: var(--primary);
 	--pc-accent-text: #5eead4;
 	--pc-primary-hover: var(--primary-hover, #0f766e);
 	--pc-primary-light: rgba(13, 148, 136, 0.14);
@@ -80,7 +80,7 @@ html.dark:not([data-theme]) .pc-sheet-overlay,
 	--pc-border: var(--line);
 	--pc-text-main: var(--ink);
 	--pc-text-muted: var(--ink-muted);
-	--pc-primary: var(--primary, #0d9488);
+	--pc-primary: var(--primary);
 	--pc-accent-text: #5eead4;
 	--pc-primary-hover: var(--primary-hover, #0f766e);
 	--pc-primary-light: rgba(13, 148, 136, 0.16);

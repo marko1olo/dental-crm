@@ -15,7 +15,7 @@ body {
 	-webkit-print-color-adjust: exact; print-color-adjust: exact;
 }
 .no-print {
-	background: #f0fdfa; border: 1px solid #0d9488; padding: 8px 12px; border-radius: 6px;
+	background: #f0fdfa; border: 1px solid #0f766e; padding: 8px 12px; border-radius: 6px;
 	margin-bottom: 12px; font-size: 11px; display: flex; justify-content: space-between; align-items: center; color: #134e4a;
 }
 .header-grid { width: 100%; border-collapse: collapse; margin-bottom: 6px; border-bottom: 1.5px solid #0f172a; padding-bottom: 4px; }

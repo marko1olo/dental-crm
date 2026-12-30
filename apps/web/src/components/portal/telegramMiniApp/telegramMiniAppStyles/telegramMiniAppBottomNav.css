@@ -59,12 +59,12 @@
 }
 
 .tg-nav-btn.active {
-	color: var(--tg-accent);
+	color: var(--tg-accent-fg);
 }
 
 .tg-nav-btn.active svg {
 	transform: scale(1.1);
-	stroke: var(--tg-accent);
+	stroke: var(--tg-accent-fg);
 }
 
 .tg-nav-badge {

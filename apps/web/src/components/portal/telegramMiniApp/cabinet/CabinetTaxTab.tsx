@@ -33,18 +33,18 @@ export const CabinetTaxTab: React.FC<CabinetTaxTabProps> = memo(({
 					<span className="tg-fns-law-pill">Официальная справка</span>
 				</div>
 
-				<div className="text-xs text-slate-400">Оплачено за лечение за {taxYear} год:</div>
-				<div className="text-2xl font-black text-slate-100 mt-0.5">
+				<div className="text-xs text-[var(--tg-text-muted)]">Оплачено за лечение за {taxYear} год:</div>
+				<div className="text-2xl font-black text-[var(--tg-text)] mt-0.5">
 					{totalYearExpense.toLocaleString("ru-RU")} ₽
 				</div>
 
 				<div className="tg-deduction-result-box mt-3">
-					<div className="text-xs text-emerald-400 font-bold">Сумма к возврату на карту (13%):</div>
-					<div className="text-3xl font-black text-emerald-400 mt-0.5">
+					<div className="text-xs text-[var(--ok-fg)] font-bold">Сумма к возврату на карту (13%):</div>
+					<div className="text-3xl font-black text-[var(--ok-fg)] mt-0.5">
 						+{calculatedDeduction.toLocaleString("ru-RU")} ₽
 					</div>
-					<div className="text-[11px] text-slate-400 mt-1">
-						Выплата поступает напрямую на ваш расчетный счет в банке
+					<div className="text-[11px] text-[var(--tg-text-muted)] mt-1">
+						Выплата поступает напрямую на ваш расчётный счёт в банке
 					</div>
 				</div>
 
@@ -62,43 +62,43 @@ export const CabinetTaxTab: React.FC<CabinetTaxTabProps> = memo(({
 
 			{/* Информационный гид в 3 шага */}
 			<div className="tg-grouped-card p-4">
-				<div className="text-xs font-semibold text-slate-400 mb-3">
+				<div className="text-xs font-semibold text-[var(--tg-text-muted)] mb-3">
 					Как получить возврат 13% за 3 простых шага:
 				</div>
 
 				<div className="space-y-3">
 					<div className="flex items-start gap-3">
-						<div className="w-6 h-6 rounded-full bg-[var(--primary-soft)] text-[var(--primary)] flex items-center justify-center text-xs font-bold flex-shrink-0">
+						<div className="w-6 h-6 rounded-full bg-[var(--primary-soft)] text-[var(--primary-text)] flex items-center justify-center text-xs font-bold flex-shrink-0">
 							1
 						</div>
 						<div>
-							<div className="text-xs font-bold text-slate-200">Сформируйте справку здесь</div>
-							<div className="text-[11px] text-slate-400">
+							<div className="text-xs font-bold text-[var(--tg-text)]">Сформируйте справку здесь</div>
+							<div className="text-[11px] text-[var(--tg-text-muted)]">
 								Мы мгновенно подставим все чеки, лицензию клиники и электронную подпись главврача.
 							</div>
 						</div>
 					</div>
 
 					<div className="flex items-start gap-3">
-						<div className="w-6 h-6 rounded-full bg-[var(--primary-soft)] text-[var(--primary)] flex items-center justify-center text-xs font-bold flex-shrink-0">
+						<div className="w-6 h-6 rounded-full bg-[var(--primary-soft)] text-[var(--primary-text)] flex items-center justify-center text-xs font-bold flex-shrink-0">
 							2
 						</div>
 						<div>
-							<div className="text-xs font-bold text-slate-200">Отправьте в Личный кабинет ФНС</div>
-							<div className="text-[11px] text-slate-400">
+							<div className="text-xs font-bold text-[var(--tg-text)]">Отправьте в Личный кабинет ФНС</div>
+							<div className="text-[11px] text-[var(--tg-text-muted)]">
 								Зайдите на nalog.gov.ru или приложение «Налоги ФЛ» и прикрепите готовый файл.
 							</div>
 						</div>
 					</div>
 
 					<div className="flex items-start gap-3">
-						<div className="w-6 h-6 rounded-full bg-[var(--primary-soft)] text-[var(--primary)] flex items-center justify-center text-xs font-bold flex-shrink-0">
+						<div className="w-6 h-6 rounded-full bg-[var(--primary-soft)] text-[var(--primary-text)] flex items-center justify-center text-xs font-bold flex-shrink-0">
 							3
 						</div>
 						<div>
-							<div className="text-xs font-bold text-slate-200">Получите деньги на карту</div>
-							<div className="text-[11px] text-slate-400">
-								ФНС проверит заявление в ускоренном порядке (до 30 дней) и переведет средства.
+							<div className="text-xs font-bold text-[var(--tg-text)]">Получите деньги на карту</div>
+							<div className="text-[11px] text-[var(--tg-text-muted)]">
+								ФНС проверит заявление в ускоренном порядке (до 30 дней) и переведёт средства.
 							</div>
 						</div>
 					</div>

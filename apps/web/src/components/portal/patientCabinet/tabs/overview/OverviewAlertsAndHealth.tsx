@@ -85,7 +85,7 @@ export const OverviewAlertsAndHealth: React.FC<OverviewAlertsAndHealthProps> = (
 			<div className="pc-card dental-health-index-card" data-testid="pc-overview-health-index">
 				<div className="pc-card-header">
 					<div className="pc-card-title flex items-center gap-2.5">
-						<ShieldCheck size={18} className="pc-icon-primary text-[var(--pc-primary)] shrink-0" />
+						<ShieldCheck size={18} className="pc-icon-primary text-[var(--pc-accent-text)] shrink-0" />
 						<div>
 							<strong>Состояние зубов</strong>
 							<div className="pc-card-subtitle text-xs font-normal text-[var(--pc-text-muted)]">{healthIndex.statusLabelRu} • Формула FDI</div>

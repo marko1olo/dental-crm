@@ -53,10 +53,10 @@ th { background: #f8fafc; padding: 6px; text-align: left; font-weight: 700; bord
   <div class="header">
     <h1 style="margin:0 0 4px 0; font-size:15px; font-weight:800; text-transform:uppercase;">${clinicName}</h1>
     ${requisitesLine ? `<p style="margin:2px 0; font-size:11px; color:#475569;">${requisitesLine}</p>` : ""}
-    <h2 style="font-size:13px; margin:8px 0 0; color:#0d9488;">АКТ ВЫПОЛНЕННЫХ РАБОТ (ОКАЗАННЫХ УСЛУГ) № ${actNumber}</h2>
+    <h2 style="font-size:13px; margin:8px 0 0; color:#0f766e;">АКТ ВЫПОЛНЕННЫХ РАБОТ (ОКАЗАННЫХ УСЛУГ) № ${actNumber}</h2>
     <p style="font-weight:600; color:#0f172a;">от ${actDate} г.</p>
   </div>
-  <div style="background:#f8fafc; border-left:3px solid #0d9488; padding:6px 10px; margin-bottom:12px; font-size:11px; color:#334155;">
+  <div style="background:#f8fafc; border-left:3px solid #0f766e; padding:6px 10px; margin-bottom:12px; font-size:11px; color:#334155;">
     Настоящий Акт составлен в соответствии со ст. 720 ГК РФ, Федеральным законом 54-ФЗ и Постановлением Правительства РФ от 11.05.2023 № 736. Акт подтверждает факт надлежащего оказания стоматологических услуг, отсутствие претензий по качеству и сверку с фискальными чеками.
   </div>
   <table style="margin-bottom:12px;">

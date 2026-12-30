@@ -39,7 +39,7 @@
 .tg-family-pill.active {
 	background: var(--paper, #ffffff);
 	color: var(--ink, var(--tg-text));
-	border-color: var(--primary, #0f766e);
+	border-color: var(--primary);
 	font-weight: 700;
 	box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
 }
@@ -48,6 +48,6 @@
 html.dark .tg-family-pill.active {
 	background: var(--paper-strong, #172220);
 	color: var(--ink, #e9f2ef);
-	border-color: var(--primary, #0f766e);
+	border-color: var(--primary);
 	box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
 }

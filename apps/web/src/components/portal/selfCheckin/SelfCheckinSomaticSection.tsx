@@ -131,7 +131,7 @@ export const SelfCheckinSomaticSection: React.FC<SelfCheckinSomaticSectionProps>
 				title="Завершить регистрацию и передать данные врачу"
 				data-testid="somatic-complete-checkin-btn"
 			>
-				{isSubmitting ? "Сохраняем…" : "Завершить регистрацию"}
+				{isSubmitting ? "Сохраняем" : "Завершить регистрацию"}
 			</DenteButton>
 		</div>
 	);

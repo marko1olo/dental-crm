@@ -45,7 +45,7 @@ export const CareMemoSheet: React.FC<CareMemoSheetProps> = ({
 
 					<div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "12px" }}>
 						<div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-							<Printer size={20} style={{ color: "var(--pc-primary)" }} />
+							<Printer size={20} style={{ color: "var(--pc-accent-text)" }} />
 							<h3 style={{ margin: 0, fontSize: "1.0625rem", fontWeight: 800, color: "var(--pc-text-main)" }}>
 								Предпросмотр памятки (Формат А4)
 							</h3>
@@ -112,7 +112,7 @@ export const CareMemoSheet: React.FC<CareMemoSheetProps> = ({
 				</div>
 
 				<div style={{ width: "100%", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-					<div style={{ display: "flex", alignItems: "center", gap: "6px", color: "var(--primary)", fontWeight: 800, fontSize: "0.875rem" }}>
+					<div style={{ display: "flex", alignItems: "center", gap: "6px", color: "var(--primary-text)", fontWeight: 800, fontSize: "0.875rem" }}>
 						<Heart size={18} />
 						<span>Памятка на смартфоне</span>
 					</div>

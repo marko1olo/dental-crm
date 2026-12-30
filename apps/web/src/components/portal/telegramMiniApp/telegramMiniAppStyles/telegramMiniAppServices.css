@@ -21,8 +21,8 @@
 	width: 34px;
 	height: 34px;
 	border-radius: 10px;
-	background: rgba(13, 148, 136, 0.2);
-	color: var(--tg-accent);
+	background: var(--teal-soft);
+	color: var(--tg-accent-fg);
 	display: flex;
 	align-items: center;
 	justify-content: center;
@@ -32,7 +32,7 @@
 .tg-edit-teeth-btn {
 	font-size: 12px;
 	font-weight: 700;
-	color: var(--tg-accent);
+	color: var(--tg-accent-fg);
 	background: var(--tg-card-bg);
 	border: 1px solid var(--tg-border);
 	border-radius: 10px;
@@ -84,11 +84,11 @@
 	width: 44px;
 	height: 44px;
 	border-radius: 50%;
-	background: linear-gradient(135deg, #0d9488, #0284c7);
+	background: var(--primary);
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	color: #ffffff;
+	color: var(--primary-fg, #ffffff);
 	font-weight: 700;
 	flex-shrink: 0;
 	border: 1px solid var(--tg-border);

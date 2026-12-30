@@ -82,7 +82,7 @@ th { background: #f1f5f9; padding: 8px; text-align: left; font-weight: 700; bord
   <div class="header">
     <h2 style="margin:0 0 4px 0; font-size:16px; font-weight:800; text-transform:uppercase;">${escapeHtml(clinicName)}</h2>
     ${headerRequisites ? `<p style="margin:2px 0; font-size:12px; color:#64748b;">${escapeHtml(headerRequisites)}</p>` : ""}
-    <div style="margin-top: 8px; font-size: 14px; font-weight: 800; color: #0d9488;">КАССОВЫЙ ЧЕК / ПРИХОД</div>
+    <div style="margin-top: 8px; font-size: 14px; font-weight: 800; color: #0f766e;">КАССОВЫЙ ЧЕК / ПРИХОД</div>
   </div>
   <div class="meta-grid">
     <div><span>Счет / Чек №: </span><strong>${escapeHtml(receiptNum)}</strong></div>

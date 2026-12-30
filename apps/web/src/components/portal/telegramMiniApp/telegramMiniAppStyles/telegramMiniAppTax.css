@@ -15,12 +15,7 @@
 	font-size: 11px;
 	font-weight: 800;
 	letter-spacing: 0.5px;
-	color: #0d9488;
-}
-
-:root[data-theme="dark"] .tg-tax-period-tag,
-html.dark .tg-tax-period-tag {
-	color: #2dd4bf;
+	color: var(--tg-accent-fg);
 }
 
 .tg-fns-law-pill {
@@ -58,9 +53,9 @@ html.dark .tg-tax-period-tag {
 	display: inline-flex;
 	align-items: center;
 	gap: 6px;
-	background: rgba(16, 185, 129, 0.15);
-	border: 1px solid rgba(16, 185, 129, 0.4);
-	color: #10b981;
+	background: var(--ok-bg);
+	border: 1px solid color-mix(in srgb, var(--ok-fg) 40%, transparent);
+	color: var(--ok-fg);
 	font-size: 11px;
 	font-weight: 700;
 	padding: 4px 10px;

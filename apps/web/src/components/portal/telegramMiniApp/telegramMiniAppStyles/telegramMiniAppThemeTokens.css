@@ -4,49 +4,44 @@
    ========================================================================== */
 
 :root {
-	--tg-bg: var(--paper, #111315);
-	--tg-card-bg: var(--paper-soft, #1a1b1e);
-	--tg-card-inner: rgba(255, 255, 255, 0.04);
-	--tg-text: var(--ink, #f4f4f5);
-	--tg-text-muted: var(--ink-muted, #a1a1aa);
-	--tg-border: var(--line, rgba(255, 255, 255, 0.12));
+	--tg-bg: var(--paper-soft);
+	--tg-card-bg: var(--paper);
+	--tg-card-inner: var(--paper-soft);
+	--tg-text: var(--ink);
+	--tg-text-muted: var(--muted);
+	--tg-border: var(--line);
 	--tg-accent: var(--primary);
-	--tg-accent-hover: var(--primary-hover, var(--primary));
-	--tg-accent-text: #ffffff;
+	--tg-accent-fg: var(--primary-text);
+	--tg-accent-hover: var(--primary-hover, var(--primary-strong));
+	--tg-accent-text: var(--primary-fg, #ffffff);
 }
 
 :root[data-theme="light"],
 html.light,
 html[data-theme="light"] {
-	--tg-bg: #f8fafc;
-	--tg-card-bg: #ffffff;
-	--tg-card-inner: #f1f5f9;
-	--tg-text: #0f172a;
-	--tg-text-muted: #64748b;
-	--tg-border: #e2e8f0;
+	--tg-bg: var(--bg);
+	--tg-card-bg: var(--paper);
+	--tg-card-inner: var(--paper-soft);
+	--tg-text: var(--ink);
+	--tg-text-muted: var(--muted);
+	--tg-border: var(--line);
 	--tg-accent: var(--primary);
-	--tg-accent-hover: var(--primary-hover, var(--primary));
-	--tg-accent-text: #ffffff;
-}
-
-@media (prefers-color-scheme: light) {
-	:root:not([data-theme="dark"]) {
-		--tg-bg: #f8fafc;
-		--tg-card-bg: #ffffff;
-		--tg-card-inner: #f1f5f9;
-		--tg-text: #0f172a;
-		--tg-text-muted: #64748b;
-		--tg-border: #e2e8f0;
-	}
+	--tg-accent-fg: var(--primary-text);
+	--tg-accent-hover: var(--primary-hover, var(--primary-strong));
+	--tg-accent-text: var(--primary-fg, #ffffff);
 }
 
 :root[data-theme="dark"],
-html.dark,
+html.dark:not([data-theme]),
 html[data-theme="dark"] {
-	--tg-bg: var(--paper, #111315);
-	--tg-card-bg: var(--paper-soft, #1a1b1e);
-	--tg-card-inner: rgba(255, 255, 255, 0.04);
-	--tg-text: var(--ink, #f4f4f5);
-	--tg-text-muted: var(--ink-muted, #a1a1aa);
-	--tg-border: var(--line, rgba(255, 255, 255, 0.12));
+	--tg-bg: var(--bg);
+	--tg-card-bg: var(--paper);
+	--tg-card-inner: var(--paper-soft);
+	--tg-text: var(--ink);
+	--tg-text-muted: var(--muted);
+	--tg-border: var(--line);
+	--tg-accent: var(--primary);
+	--tg-accent-fg: var(--primary-text);
+	--tg-accent-hover: var(--primary-hover, var(--primary-strong));
+	--tg-accent-text: var(--primary-fg, #ffffff);
 }

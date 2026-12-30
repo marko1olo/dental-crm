@@ -126,13 +126,13 @@ export function generatePaymentInvoiceHtml(
     table.items-table th { background: #f1f5f9; border: 1px solid #cbd5e1; padding: 8px; text-align: left; font-size: 11px; text-transform: uppercase; }
     
     .totals-area { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 18px; }
-    .qr-payment-card { border: 1.5px solid #0d9488; border-radius: 8px; padding: 12px; background: #f0fdfa; display: flex; align-items: center; gap: 14px; max-width: 440px; }
+    .qr-payment-card { border: 1.5px solid #0f766e; border-radius: 8px; padding: 12px; background: #f0fdfa; display: flex; align-items: center; gap: 14px; max-width: 440px; }
     .qr-payment-text h3 { margin: 0 0 4px 0; font-size: 12.5px; font-weight: 800; color: #0f766e; }
     .qr-payment-text p { margin: 0; font-size: 10.5px; color: #134e4a; line-height: 1.35; }
     
     .totals-summary-box { width: 280px; text-align: right; }
     .totals-row { display: flex; justify-content: space-between; padding: 4px 0; font-size: 12px; }
-    .totals-row.grand { border-top: 2px solid #0f172a; font-size: 14px; font-weight: 900; color: #0d9488; padding-top: 6px; margin-top: 4px; }
+    .totals-row.grand { border-top: 2px solid #0f172a; font-size: 14px; font-weight: 900; color: #0f766e; padding-top: 6px; margin-top: 4px; }
     
     .legal-notice { font-size: 11px; color: #475569; margin-bottom: 24px; padding-top: 8px; border-top: 1px dashed #cbd5e1; line-height: 1.4; }
     .signatures-row { display: flex; justify-content: space-between; margin-top: 32px; font-size: 11.5px; }
@@ -213,7 +213,7 @@ export function generatePaymentInvoiceHtml(
         <div class="qr-payment-text">
           <h3>Быстрая оплата через СБП (0% комиссии)</h3>
           <p>Отсканируйте код камерой телефона или в приложении банка, чтобы оплатить счёт без комиссии.</p>
-          <p style="margin-top: 6px; font-weight: 700; color: #0d9488;">
+          <p style="margin-top: 6px; font-weight: 700; color: #0f766e;">
             Сумма к оплате: ${formatRubles(amountDueRub)}
           </p>
         </div>

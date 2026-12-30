@@ -37,7 +37,7 @@
 	background: var(--paper, var(--pc-surface, #ffffff));
 	border: 1px solid var(--line, var(--pc-border, #e2e8f0));
 	border-radius: var(--pc-radius-sm, 8px);
-	color: var(--text, var(--pc-text, #0f172a));
+	color: var(--text, var(--pc-text, var(--ink)));
 	font-size: 0.875rem;
 	font-weight: 600;
 	padding: 8px 12px;

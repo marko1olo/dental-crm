@@ -27,7 +27,7 @@ export function generateConsentPrintHtml(
 		.join("");
 
 	const pepStampHtml = isSigned && consent.signatureAudit
-		? `<div style="margin-top: 20px; border: 2px solid #0d9488; border-radius: 8px; padding: 12px 16px; background: #f0fdfa; font-size: 11px;">
+		? `<div style="margin-top: 20px; border: 2px solid #0f766e; border-radius: 8px; padding: 12px 16px; background: #f0fdfa; font-size: 11px;">
       <div style="font-weight: 800; color: #0f766e; font-size: 11.5px; margin-bottom: 4px; text-transform: uppercase;">
         ДОКУМЕНТ ПОДПИСАН ПРОСТОЙ ЭЛЕКТРОННОЙ ПОДПИСЬЮ (63-ФЗ)
       </div>
@@ -61,7 +61,7 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-
   <div class="header">
     <h1 style="margin:0 0 4px 0; font-size:15px; font-weight:800;">${escapeHtml(clinicName)}</h1>
     ${requisitesLine ? `<p style="margin:2px 0; font-size:11px; color:#475569;">${escapeHtml(requisitesLine)}</p>` : ""}
-    <h2 style="font-size:13px; margin:8px 0 2px; color:#0d9488;">${escapeHtml(consent.titleRu)}</h2>
+    <h2 style="font-size:13px; margin:8px 0 2px; color:#0f766e;">${escapeHtml(consent.titleRu)}</h2>
     <p style="font-weight:600; color:#475569; font-size:10.5px;">Правовая основа: ${escapeHtml(consent.statutoryBasis)} • Код: ${escapeHtml(consent.code)}</p>
   </div>
   <div class="meta-box">

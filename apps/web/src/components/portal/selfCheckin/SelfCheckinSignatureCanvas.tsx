@@ -75,12 +75,20 @@ export const SelfCheckinSignatureCanvas: React.FC<SelfCheckinSignatureCanvasProp
 			ctx.lineJoin = "round";
 			ctx.lineWidth = 2.5;
 
-			const isDark =
-				document.documentElement.classList.contains("dark") ||
-				document.documentElement.getAttribute("data-theme") === "dark" ||
-				(typeof window !== "undefined" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+			const themeAttr = document.documentElement.getAttribute("data-theme") ?? "";
+			const isDarkTheme =
+				themeAttr === "dark" ||
+				themeAttr === "night" ||
+				themeAttr === "oled" ||
+				themeAttr === "ocean" ||
+				themeAttr === "emerald" ||
+				themeAttr === "cyber_xray" ||
+				(themeAttr === "" && document.documentElement.classList.contains("dark")) ||
+				(themeAttr === "" &&
+					typeof window !== "undefined" &&
+					window.matchMedia("(prefers-color-scheme: dark)").matches);
 
-			ctx.strokeStyle = isDark ? "#38bdf8" : "#0f172a";
+			ctx.strokeStyle = isDarkTheme ? "#38bdf8" : "#111827";
 		}
 	}, []);
 
@@ -240,7 +248,7 @@ export const SelfCheckinSignatureCanvas: React.FC<SelfCheckinSignatureCanvasProp
 						gap: "6px",
 					}}
 				>
-					<FileSignature size={16} className="text-[var(--primary)]" />
+					<FileSignature size={16} className="text-[var(--primary-text)]" />
 					<span>Распишитесь пальцем на экране:</span>
 				</span>
 
@@ -341,7 +349,7 @@ export const SelfCheckinSignatureCanvas: React.FC<SelfCheckinSignatureCanvasProp
 					clinicalAutonomy
 					onClick={handleConfirm}
 					leftIcon={<CheckCircle2 className="w-4 h-4 shrink-0" />}
-					title={isSubmitting ? "Сохранение подписи..." : "Подтвердить роспись на сенсорном экране"}
+					title={isSubmitting ? "Сохраняем подпись" : "Подтвердить роспись на сенсорном экране"}
 					data-testid="confirm-touch-signature-btn"
 				>
 					Подтвердить подпись пальцем

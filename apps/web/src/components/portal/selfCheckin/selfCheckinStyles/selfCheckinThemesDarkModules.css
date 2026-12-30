@@ -11,26 +11,26 @@
 
 [data-theme="dark"] .selfcheckin-btn-kiosk-express,
 .dark .selfcheckin-btn-kiosk-express {
-	background: rgba(16, 185, 129, 0.15);
-	border-color: rgba(16, 185, 129, 0.45);
-	color: #34d399;
+	background: var(--teal-soft);
+	border-color: var(--primary);
+	color: var(--primary-text);
 }
 
 [data-theme="dark"] .selfcheckin-btn-kiosk-express:hover:not(:disabled),
 .dark .selfcheckin-btn-kiosk-express:hover:not(:disabled) {
-	background: rgba(16, 185, 129, 0.25);
-	border-color: #10b981;
+	background: var(--teal-surface);
+	border-color: var(--primary-strong);
 }
 
 [data-theme="dark"] .selfcheckin-btn-norm-dominant,
 .dark .selfcheckin-btn-norm-dominant {
-	background: #047857;
+	background: var(--primary);
 	box-shadow: 0 4px 6px -1px rgba(4, 120, 87, 0.4);
 }
 
 [data-theme="dark"] .selfcheckin-btn-norm-dominant:hover:not(:disabled),
 .dark .selfcheckin-btn-norm-dominant:hover:not(:disabled) {
-	background: #065f46;
+	background: var(--primary-strong);
 }
 
 [data-theme="dark"] .selfcheckin-quick-allergies-block,
@@ -92,8 +92,8 @@
 
 [data-theme="dark"] .selfcheckin-reception-alert-badge,
 .dark .selfcheckin-reception-alert-badge {
-	background: rgba(13, 148, 136, 0.15);
-	border-color: rgba(13, 148, 136, 0.4);
+	background: var(--teal-surface);
+	border-color: var(--teal-border);
 }
 
 [data-theme="dark"] .selfcheckin-success-ring,
@@ -104,5 +104,5 @@
 
 [data-theme="dark"] .selfcheckin-success-check-icon,
 .dark .selfcheckin-success-check-icon {
-	color: #34d399;
+	color: var(--ok-fg);
 }

@@ -33,7 +33,7 @@
 
 .tg-scan-card-thumb.active {
 	border-color: var(--tg-accent);
-	background: rgba(13, 148, 136, 0.12);
+	background: var(--teal-soft);
 	box-shadow: 0 2px 10px rgba(13, 148, 136, 0.25);
 }
 

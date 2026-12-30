@@ -75,7 +75,7 @@
 	border: 1.5px solid var(--line, var(--pc-border, #cbd5e1));
 	border-radius: var(--pc-radius-sm, 8px);
 	background: var(--paper, var(--pc-surface, #ffffff));
-	color: var(--text, var(--pc-text, #0f172a));
+	color: var(--text, var(--pc-text, var(--ink)));
 	font-size: 1.25rem;
 	font-weight: 700;
 	text-align: center;
@@ -85,7 +85,7 @@
 
 .pc-otp-digit:focus {
 	outline: none;
-	border-color: var(--pc-primary, #0d9488);
+	border-color: var(--pc-primary);
 	box-shadow: 0 0 0 3px rgba(13, 148, 136, 0.15);
 }
 
@@ -123,7 +123,7 @@
 }
 
 .pc-view-mode-btn.active {
-	background: var(--pc-primary, #0d9488);
+	background: var(--pc-primary);
 	color: #ffffff;
-	border-color: var(--pc-primary, #0d9488);
+	border-color: var(--pc-primary);
 }

@@ -152,7 +152,7 @@ export const SelfCheckinConsentsSection: React.FC<SelfCheckinConsentsSectionProp
 				{currentConsent.isSigned ? (
 					<div className="selfcheckin-signed-badge-box">
 						<div className="selfcheckin-signed-success flex items-center justify-center gap-1.5">
-							<CheckCircle2 size={16} className="text-emerald-600 shrink-0" />
+							<CheckCircle2 size={16} className="text-[var(--ok-fg)] shrink-0" />
 							<span>Согласие подписано</span>
 						</div>
 						<div className="selfcheckin-signed-meta">
@@ -235,7 +235,7 @@ export const SelfCheckinConsentsSection: React.FC<SelfCheckinConsentsSectionProp
 						</DenteButton>
 
 						{consentNotice && (
-							<div className="p-2 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-900 dark:text-amber-200 text-xs font-medium mt-2">
+							<div className="p-2 rounded-lg bg-[var(--warn-bg)] border border-[var(--warn-fg)]/30 text-[var(--warn-fg)] text-xs font-medium mt-2">
 								{consentNotice}
 							</div>
 						)}

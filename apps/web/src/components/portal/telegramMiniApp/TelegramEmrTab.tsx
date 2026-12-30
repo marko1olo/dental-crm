@@ -99,8 +99,8 @@ export const TelegramEmrTab: React.FC<TelegramEmrTabProps> = ({
 									key={item.label}
 									className={
 										item.completed
-											? "flex items-center gap-1.5 text-emerald-500 dark:text-emerald-400"
-											: "flex items-center gap-1.5 text-amber-500 dark:text-amber-400"
+											? "flex items-center gap-1.5 text-[var(--ok-fg)]"
+											: "flex items-center gap-1.5 text-[var(--warn-fg)]"
 									}
 								>
 									{item.completed ? <Check size={14} /> : <Clock size={14} />}
@@ -162,7 +162,7 @@ export const TelegramEmrTab: React.FC<TelegramEmrTabProps> = ({
 				<div className="w-8 h-8 rounded-lg bg-[var(--primary-soft)] text-[var(--primary-text)] flex items-center justify-center font-bold"><Gift size={16} aria-hidden="true" /></div>
 				<div>
 					<div className="text-sm font-bold text-[var(--tg-text)]">Подари другу 1 000 ₽</div>
-					<div className="text-xs text-[var(--tg-text-muted)]">И получи +500 бонусов на свой счет</div>
+					<div className="text-xs text-[var(--tg-text-muted)]">И получи +500 бонусов на свой счёт</div>
 				</div>
 			</div>
 			<p className="text-xs text-[var(--tg-text-muted)] leading-relaxed mb-3">
@@ -208,7 +208,7 @@ export const TelegramEmrTab: React.FC<TelegramEmrTabProps> = ({
 							className="flex-1 h-auto py-2.5 flex-col gap-1"
 							onClick={() => onRateNps(star)}
 						>
-							<Star size={18} className={star === 5 ? "text-amber-400 fill-amber-400" : "text-[var(--tg-text-muted)]"} />
+							<Star size={18} className={star === 5 ? "text-[var(--warn-fg)] fill-[var(--warn-fg)]" : "text-[var(--tg-text-muted)]"} />
 							<span className="text-xs font-bold">{star}</span>
 						</DenteButton>
 					))}

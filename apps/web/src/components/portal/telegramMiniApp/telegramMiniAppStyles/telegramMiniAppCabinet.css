@@ -48,7 +48,7 @@
 	background: transparent;
 	border: none;
 	cursor: pointer;
-	min-height: 40px;
+	min-height: 44px;
 	transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 }
 

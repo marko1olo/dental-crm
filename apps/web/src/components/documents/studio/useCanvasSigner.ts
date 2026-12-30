@@ -80,7 +80,7 @@ export function useCanvasSigner(onClear?: () => void) {
 		coords.ctx.lineWidth = 2.5;
 		coords.ctx.lineCap = "round";
 		coords.ctx.lineJoin = "round";
-		coords.ctx.strokeStyle = "#0d9488";
+		coords.ctx.strokeStyle = "#0f766e";
 		coords.ctx.lineTo(coords.x, coords.y);
 		coords.ctx.stroke();
 	}, [getCanvasCoords]);

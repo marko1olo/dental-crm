@@ -38,7 +38,7 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-
   <div class="header">
     <h1 style="margin:0 0 4px 0; font-size:15px; font-weight:800;">${escapeHtml(clinicName)}</h1>
     ${requisitesLine ? `<p style="margin:2px 0; font-size:11px; color:#475569;">${escapeHtml(requisitesLine)}</p>` : ""}
-    <h2 style="font-size:13px; margin:8px 0 0; color:#0d9488;">${escapeHtml(doc.title)}</h2>
+    <h2 style="font-size:13px; margin:8px 0 0; color:#0f766e;">${escapeHtml(doc.title)}</h2>
     <p style="font-weight:600; color:#0f172a;">от ${escapeHtml(docDate)} г.</p>
   </div>
   <div class="meta-box">
@@ -52,7 +52,7 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-
     <p>Официальный медицинский документ сформирован в медицинской информационной системе клиники «${escapeHtml(clinicName)}» в соответствии с законодательством РФ (323-ФЗ) и Правилами платных медицинских услуг (ПП РФ № 736).</p>
     <p>Электронная архивная копия документа зарегистрирована в защищенном реестре клиники со статусом «${doc.status === "issued" ? "Выдан и действителен" : "Черновик"}».</p>
   </div>
-  ${doc.sha256 ? `<div class="stamp-box"><div><strong>Цифровой отпечаток архивной копии (SHA-256):</strong></div><div style="font-family:monospace; color:#0d9488; margin-top:3px;">${escapeHtml(doc.sha256)}</div><div style="color:#64748b; margin-top:3px;">Целостность и неизменность документа подтверждены криптографическим аудитом.</div></div>` : ""}
+  ${doc.sha256 ? `<div class="stamp-box"><div><strong>Цифровой отпечаток архивной копии (SHA-256):</strong></div><div style="font-family:monospace; color:#0f766e; margin-top:3px;">${escapeHtml(doc.sha256)}</div><div style="color:#64748b; margin-top:3px;">Целостность и неизменность документа подтверждены криптографическим аудитом.</div></div>` : ""}
   <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 28px; margin-top: 24px; padding-top: 14px; border-top: 1px dashed #cbd5e1; font-size: 11px;">
     <div><strong>От клиники:</strong><div>Врач: ${escapeHtml(data.curatingDoctor)}</div><div style="margin-top:28px; border-bottom:1px solid #334155;"></div><div style="font-size:10px; color:#64748b; margin-top:4px;">М.П. ${escapeHtml(clinicName)}</div></div>
     <div><strong>Пациент:</strong><div>${escapeHtml(data.fullName)}</div><div style="margin-top:28px; border-bottom:1px solid #334155;"></div><div style="font-size:10px; color:#64748b; margin-top:4px;">Подпись пациента</div></div>

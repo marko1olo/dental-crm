@@ -61,7 +61,7 @@
 .signature-pad-btn-secondary {
 	border: 1px solid var(--glass-border, #cbd5e1);
 	background: var(--paper, #ffffff);
-	color: var(--ink, #334155);
+	color: var(--ink);
 }
 
 .signature-pad-btn-secondary:hover:not(:disabled) {

@@ -1,9 +1,11 @@
 import React, { memo, useCallback, useId, useMemo, useRef, useState } from "react";
 import {
+	Box,
 	Download,
 	Eye,
 	FileText,
 	RotateCcw,
+	Scan,
 	Share2,
 	ZoomIn,
 	ZoomOut,
@@ -202,7 +204,7 @@ export const CabinetImagingTab: React.FC<CabinetImagingTabProps> = memo(({
 								}}
 							>
 								<div className="tg-thumb-icon">
-									{scan.scanType === "cbct_3d" ? "🧊" : "🦷"}
+									{scan.scanType === "cbct_3d" ? <Box size={18} className="text-[var(--primary-text)]" aria-hidden="true" /> : <Scan size={18} className="text-[var(--primary-text)]" aria-hidden="true" />}
 								</div>
 								<div className="tg-thumb-info">
 									<div className="tg-thumb-title">{scan.title}</div>
@@ -357,8 +359,8 @@ export const CabinetImagingTab: React.FC<CabinetImagingTabProps> = memo(({
 											d="M 35 60 Q 50 50 65 60 Q 62 90 50 100 Q 38 90 35 60 Z"
 											fill={`url(#${pulpGradientId})`}
 										/>
-										<path d="M 40 100 L 32 195" stroke="#1e293b" strokeWidth="2" strokeLinecap="round" />
-										<path d="M 60 100 L 68 195" stroke="#1e293b" strokeWidth="2" strokeLinecap="round" />
+										<path d="M 40 100 L 32 195" stroke="#182230" strokeWidth="2" strokeLinecap="round" />
+										<path d="M 60 100 L 68 195" stroke="#182230" strokeWidth="2" strokeLinecap="round" />
 
 										{/* Дефект: кариозное затемнение (для зуба 16) */}
 										{activeScan.id === "scan-rvg-16" && (
@@ -390,10 +392,10 @@ export const CabinetImagingTab: React.FC<CabinetImagingTabProps> = memo(({
 					<div className="tg-viewer-footer">
 						<div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
 							<div className="tg-doctor-name flex items-center gap-1.5 min-w-0">
-								<FileText size={13} className="text-[var(--primary)] shrink-0" />
+								<FileText size={13} className="text-[var(--primary-text)] shrink-0" />
 								<span>Заключение: {activeScan.doctorName}</span>
 							</div>
-							<span className="text-[11px] font-bold text-[var(--primary)] whitespace-nowrap shrink-0">
+							<span className="text-[11px] font-bold text-[var(--primary-text)] whitespace-nowrap shrink-0">
 								{activeScan.diagnosisBadge}
 							</span>
 						</div>
@@ -412,7 +414,7 @@ export const CabinetImagingTab: React.FC<CabinetImagingTabProps> = memo(({
 								leftIcon={<Download className="w-4 h-4 shrink-0" />}
 								onClick={() => void handleDownloadClick()}
 							>
-								{isDownloading ? "Сохранение…" : "Скачать снимок (DICOM/PNG)"}
+								{isDownloading ? "Сохраняем снимок" : "Скачать снимок (DICOM/PNG)"}
 							</DenteButton>
 							<DenteButton
 								variant="secondary"

@@ -30,6 +30,7 @@ export function ToothPickerArchView({
 		const complaint = selectedComplaints.find((c) => c.toothNumber === toothNum);
 		const isSheetOpen = activeSheetTooth === toothNum;
 		const catalogItem = complaint ? TOOTH_COMPLAINT_CATALOG.find((c) => c.id === complaint.complaintType) : null;
+		const ComplaintIcon = catalogItem?.icon ?? null;
 
 		return (
 			<DenteButton
@@ -41,13 +42,9 @@ export function ToothPickerArchView({
 				aria-label={`Зуб ${toothNum}${complaint ? `, жалоба: ${complaint.symptomLabel}` : ""}`}
 			>
 				<span className="tg-tooth-num">{toothNum}</span>
-				{complaint && (
+				{ComplaintIcon && (
 					<span className="tg-tooth-indicator">
-						{complaint.complaintType === "acute_throbbing" && "⚡"}
-						{complaint.complaintType === "fracture_filling" && "🦷"}
-						{complaint.complaintType === "food_impaction_caries" && "🕳️"}
-						{complaint.complaintType === "temperature_sensitivity" && "❄️"}
-						{complaint.complaintType === "crown_implant" && "👑"}
+						<ComplaintIcon size={13} />
 					</span>
 				)}
 			</DenteButton>
@@ -78,7 +75,7 @@ export function ToothPickerArchView({
 				</div>
 				<div className="flex gap-1 justify-center overflow-x-auto py-1 scrollbar-none">
 					<div className="flex gap-1">{lowerQ4.map((t) => renderToothBtn(t))}</div>
-					<div className="w-[1px] bg-slate-700/80 mx-1 flex-shrink-0" />
+					<div className="w-[1px] bg-[var(--tg-border)] mx-1 flex-shrink-0" />
 					<div className="flex gap-1">{lowerQ3.map((t) => renderToothBtn(t))}</div>
 				</div>
 			</div>

@@ -29,7 +29,7 @@ export const CabinetHeader: React.FC<CabinetHeaderProps> = memo(({
 					<div>
 						<div className="tg-app-title">DENTE Pocket Clinic</div>
 						<div className="tg-app-subtitle">
-							<ShieldCheck size={12} className="text-[var(--primary)]" />
+							<ShieldCheck size={12} className="text-[var(--primary-text)]" />
 							<span>Кабинет пациента</span>
 						</div>
 					</div>

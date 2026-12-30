@@ -124,7 +124,7 @@ export const RescheduleSheet: React.FC<RescheduleSheetProps> = ({
 
 				<div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "8px" }}>
 					<div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-						<Calendar size={20} style={{ color: "var(--pc-primary)" }} />
+						<Calendar size={20} style={{ color: "var(--pc-accent-text)" }} />
 						<h3 style={{ margin: 0, fontSize: "1.0625rem", fontWeight: 800, color: "var(--pc-text-main)" }}>
 							Запрос на перенос записи
 						</h3>
@@ -147,7 +147,7 @@ export const RescheduleSheet: React.FC<RescheduleSheetProps> = ({
 					</strong>
 					<div className="flex flex-wrap items-center gap-x-2 gap-y-1 mt-1 text-[13px] text-[var(--pc-text-muted)]">
 						<span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-							<Calendar size={13} style={{ color: "var(--pc-primary)" }} className="shrink-0" />
+							<Calendar size={13} style={{ color: "var(--pc-accent-text)" }} className="shrink-0" />
 							<span>{formatRescheduleDateRu(appointment.dateIso, clinicTimezone)} в {appointment.timeRu}</span>
 						</span>
 						<span>• Врач: {formatRescheduleDoctor(appointment.doctorName)}</span>

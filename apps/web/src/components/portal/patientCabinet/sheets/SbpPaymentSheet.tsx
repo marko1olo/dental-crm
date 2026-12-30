@@ -52,7 +52,7 @@ export const SbpPaymentSheet: React.FC<SbpPaymentSheetProps> = ({
 
 				<div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
 					<div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-						<QrCode size={22} style={{ color: "var(--pc-primary)" }} />
+						<QrCode size={22} style={{ color: "var(--pc-accent-text)" }} />
 						<strong style={{ fontSize: "1.0625rem" }}>Оплата через СБП без комиссии</strong>
 					</div>
 					<DenteButton
@@ -123,7 +123,7 @@ export const SbpPaymentSheet: React.FC<SbpPaymentSheetProps> = ({
 							textAlign: "left",
 						}}
 					>
-						<Info size={16} style={{ color: "var(--pc-primary)", flexShrink: 0, marginTop: "2px" }} />
+						<Info size={16} style={{ color: "var(--pc-accent-text)", flexShrink: 0, marginTop: "2px" }} />
 						<span>{statusMessage}</span>
 					</div>
 				)}
@@ -144,12 +144,12 @@ export const SbpPaymentSheet: React.FC<SbpPaymentSheetProps> = ({
 						}
 						title={
 							isCheckingStatus
-								? "Запрос подтверждения транзакции в шлюзе НСПК..."
+								? "Проверяем оплату в банке"
 								: "Проверить зачисление платежа через СБП"
 						}
 						data-testid="confirm-sbp-payment-btn"
 					>
-						{isCheckingStatus ? "Проверка статуса..." : "Я оплатил (Проверить статус)"}
+						{isCheckingStatus ? "Проверяем оплату" : "Я оплатил (Проверить статус)"}
 					</DenteButton>
 				</div>
 			</div>

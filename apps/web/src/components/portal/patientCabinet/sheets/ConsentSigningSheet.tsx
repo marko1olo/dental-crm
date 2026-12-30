@@ -60,7 +60,7 @@ export const ConsentSigningSheet: React.FC<ConsentSigningSheetProps> = ({
 
 				<div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
 					<div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-						<Smartphone size={22} style={{ color: "var(--pc-primary)" }} />
+						<Smartphone size={22} style={{ color: "var(--pc-accent-text)" }} />
 						<strong style={{ fontSize: "1.0625rem" }}>Подписание согласия онлайн</strong>
 					</div>
 					<DenteButton
@@ -128,7 +128,7 @@ export const ConsentSigningSheet: React.FC<ConsentSigningSheetProps> = ({
 						</div>
 
 						{otpError && (
-							<div style={{ color: "var(--pc-danger)", fontSize: "0.8125rem", textAlign: "center", fontWeight: 700 }}>
+							<div style={{ color: "var(--pc-danger-fg)", fontSize: "0.8125rem", textAlign: "center", fontWeight: 700 }}>
 								{otpError}
 							</div>
 						)}

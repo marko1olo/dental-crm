@@ -233,7 +233,7 @@ export const PatientToothDetailBox: React.FC<PatientToothDetailBoxProps> = memo(
 
 			{isLoading && (
 				<div className="text-xs text-[var(--ink-muted,var(--pc-text-muted))] py-1">
-					Загрузка истории лечения и снимков зуба...
+					Загружаем историю лечения и снимки зуба
 				</div>
 			)}
 
@@ -282,7 +282,7 @@ export const PatientToothDetailBox: React.FC<PatientToothDetailBoxProps> = memo(
 					className="rounded-lg border border-[var(--line,var(--pc-border))] bg-[var(--paper-soft,var(--pc-surface))] p-3 space-y-1.5 text-xs"
 					data-testid={`portal-tooth-history-${selectedTooth.fdiCode}`}
 				>
-					<div className="flex items-center gap-1.5 font-semibold text-[var(--ok-fg,#0d9488)]">
+					<div className="flex items-center gap-1.5 font-semibold text-[var(--ok-fg)]">
 						<CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
 						<span>История выполненного лечения</span>
 					</div>
@@ -384,7 +384,7 @@ export const PatientToothDetailBox: React.FC<PatientToothDetailBoxProps> = memo(
 					</div>
 					{activeScanPreview && (
 						<div className="rounded-lg border border-[var(--line)] bg-[#0b1220] p-2 space-y-1.5">
-							<div className="flex items-center justify-between text-xs text-slate-200">
+							<div className="flex items-center justify-between text-xs text-[var(--palette-graphite-100)]">
 								<span className="truncate font-medium">{activeScanPreview.title}</span>
 								<DenteButton
 									variant="ghost"
@@ -394,7 +394,7 @@ export const PatientToothDetailBox: React.FC<PatientToothDetailBoxProps> = memo(
 										if (activeScanPreview.isObjectUrl) URL.revokeObjectURL(activeScanPreview.url);
 										setActiveScanPreview(null);
 									}}
-									className="min-w-[28px] h-7 !px-1.5 text-slate-300"
+									className="min-w-[28px] h-7 !px-1.5 text-[var(--palette-graphite-200)]"
 									leftIcon={<X className="w-3.5 h-3.5 shrink-0 text-current" />}
 								/>
 							</div>

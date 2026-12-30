@@ -122,7 +122,7 @@ export function generateTreatmentPlanEstimateHtml(
 	// Блок оттиска подписи или ПЭП
 	const pepStampHtml = isApproved && plan.approvalAudit
 		? `
-    <div style="margin-top: 24px; border: 2px solid #0d9488; border-radius: 8px; padding: 14px 18px; background: #f0fdfa; font-size: 11px;">
+    <div style="margin-top: 24px; border: 2px solid #0f766e; border-radius: 8px; padding: 14px 18px; background: #f0fdfa; font-size: 11px;">
       <div style="font-weight: 800; color: #0f766e; font-size: 12px; margin-bottom: 6px; text-transform: uppercase;">
         СМЕТА И ПЛАН ЛЕЧЕНИЯ СОГЛАСОВАНЫ ПРОСТОЙ ЭЛЕКТРОННОЙ ПОДПИСЬЮ (63-ФЗ)
       </div>
@@ -166,7 +166,7 @@ export function generateTreatmentPlanEstimateHtml(
     .header-clinic h1 { margin: 0 0 4px 0; font-size: 15px; font-weight: 800; text-transform: uppercase; color: #0f172a; }
     .header-clinic p { margin: 2px 0; font-size: 10.5px; color: #475569; }
     .header-doc-title { text-align: right; }
-    .header-doc-title h2 { margin: 0 0 4px 0; font-size: 14px; font-weight: 800; color: #0d9488; text-transform: uppercase; }
+    .header-doc-title h2 { margin: 0 0 4px 0; font-size: 14px; font-weight: 800; color: #0f766e; }
     .header-doc-title p { margin: 2px 0; font-size: 11px; font-weight: 600; color: #334155; }
     
     .meta-box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 10px 14px; margin-bottom: 16px; font-size: 11.5px; }
@@ -182,7 +182,7 @@ export function generateTreatmentPlanEstimateHtml(
     .totals-box { display: flex; justify-content: flex-end; margin-bottom: 16px; }
     .totals-table { width: 340px; border-collapse: collapse; }
     .totals-table td { border: none; padding: 4px 8px; }
-    .totals-table .total-row td { border-top: 2px solid #0f172a; font-weight: 800; font-size: 13px; color: #0d9488; }
+    .totals-table .total-row td { border-top: 2px solid #0f172a; font-weight: 800; font-size: 13px; color: #0f766e; }
     
     .legal-notice { font-size: 10.5px; color: #475569; text-align: justify; margin-top: 12px; line-height: 1.4; }
     

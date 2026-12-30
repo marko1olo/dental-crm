@@ -23,16 +23,11 @@
 .tg-tooth-chip {
 	font-size: 11px;
 	font-weight: 800;
-	background: rgba(13, 148, 136, 0.15);
-	color: #0d9488;
+	background: var(--teal-soft);
+	color: var(--tg-accent-fg);
 	padding: 2px 8px;
 	border-radius: 6px;
-	border: 1px solid rgba(13, 148, 136, 0.3);
-}
-
-:root[data-theme="dark"] .tg-tooth-chip,
-html.dark .tg-tooth-chip {
-	color: #2dd4bf;
+	border: 1px solid var(--teal-border);
 }
 
 .tg-appointment-doctor {
@@ -49,8 +44,8 @@ html.dark .tg-tooth-chip {
 	width: 32px;
 	height: 32px;
 	border-radius: 50%;
-	background: linear-gradient(135deg, #0d9488, #0284c7);
-	color: #ffffff;
+	background: var(--primary);
+	color: var(--primary-fg, #ffffff);
 	font-size: 13px;
 	font-weight: 800;
 	display: flex;
@@ -91,8 +86,8 @@ html.dark .tg-tooth-chip {
 	padding: 10px 18px;
 	min-height: 44px;
 	border-radius: 12px;
-	background: linear-gradient(135deg, #0d9488 0%, #0f766e 100%);
-	color: #ffffff;
+	background: var(--primary);
+	color: var(--primary-fg, #ffffff);
 	font-size: 13px;
 	font-weight: 700;
 	border: none;

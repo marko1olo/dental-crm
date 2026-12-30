@@ -1,5 +1,5 @@
 import type React from "react";
-import { Check, HeartPulse, Trash2, X } from "lucide-react";
+import { Check, HeartPulse, Trash2, X, Zap } from "lucide-react";
 import { DenteButton } from "../../../ui/DenteButton";
 import { DenteInput } from "../../../ui/DenteInput";
 import type { ToothComplaintType } from "./toothPickerTypes.js";
@@ -40,7 +40,7 @@ export function ToothPickerBottomSheet({
 				<div className="tg-sheet-handle" />
 				<div className="tg-sheet-header">
 					<div className="flex items-center gap-2.5">
-						<div className="w-10 h-10 rounded-xl bg-[var(--tg-accent)]/20 text-[var(--tg-accent)] font-extrabold flex items-center justify-center text-base border border-[var(--tg-accent)]/40">
+						<div className="w-10 h-10 rounded-xl bg-[var(--teal-soft)] text-[var(--tg-accent-fg)] font-extrabold flex items-center justify-center text-base border border-[var(--teal-border)]">
 							{toothNumber}
 						</div>
 						<div>
@@ -68,7 +68,7 @@ export function ToothPickerBottomSheet({
 										<div className="text-left min-w-0">
 											<div className="text-xs font-bold text-[var(--tg-text)] flex items-center gap-1.5">
 												<span>{item.label}</span>
-												{item.cito && <span className="text-[9px] bg-red-500/20 text-red-600 dark:text-red-400 border border-red-500/40 px-1 py-0.2 rounded font-extrabold">⚡ Срочно!</span>}
+												{item.cito && <span className="inline-flex items-center gap-0.5 text-[10px] bg-[var(--bad-bg)] text-[var(--bad-fg)] border border-[var(--bad-fg)]/30 px-1.5 py-0.5 rounded font-bold"><Zap size={10} aria-hidden="true" />Срочно</span>}
 											</div>
 											<div className="text-[11px] text-[var(--tg-text-muted)] leading-tight mt-0.5">{item.description}</div>
 										</div>
@@ -81,8 +81,8 @@ export function ToothPickerBottomSheet({
 
 					<div className="mt-4 pt-3 border-t border-[var(--tg-border)]">
 						<div className="flex items-center justify-between text-xs text-[var(--tg-text)] mb-2">
-							<span className="font-semibold flex items-center gap-1"><HeartPulse size={14} className="text-red-500" /><span>Интенсивность боли:</span></span>
-							<span className="font-bold text-[var(--primary)]">
+							<span className="font-semibold flex items-center gap-1"><HeartPulse size={14} className="text-[var(--bad-fg)]" /><span>Интенсивность боли:</span></span>
+							<span className="font-bold text-[var(--primary-text)]">
 								{painLevel === 1 && "1 — Лёгкий дискомфорт"}{painLevel === 2 && "2 — Терпимая боль"}{painLevel === 3 && "3 — Умеренная боль"}{painLevel === 4 && "4 — Сильная боль"}{painLevel === 5 && "5 — Нестерпимая острая боль!"}
 							</span>
 						</div>

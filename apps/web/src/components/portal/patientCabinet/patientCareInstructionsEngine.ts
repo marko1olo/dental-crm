@@ -430,7 +430,7 @@ export function generateCareMemoPrintHtml(memo: Omit<PatientCareMemo, "printHtml
 	const recsHtml = memo.recommendations
 		.map(
 			(rec) => `
-      <div style="margin-bottom: 10px; padding: 8px 12px; background: #f8fafc; border-left: 4px solid ${rec.isUrgent ? "#ef4444" : "#0d9488"}; border-radius: 4px;">
+      <div style="margin-bottom: 10px; padding: 8px 12px; background: #f8fafc; border-left: 4px solid ${rec.isUrgent ? "#ef4444" : "#0f766e"}; border-radius: 4px;">
         <div style="font-weight: 700; color: #0f172a; font-size: 13px; display: flex; align-items: center; justify-content: space-between;">
           <span>${escapeHtml(rec.title)}</span>
           ${rec.badgeText ? `<span style="font-size: 10px; background: ${rec.isUrgent ? "#fee2e2" : "#ccfbf1"}; color: ${rec.isUrgent ? "#b91c1c" : "#0f766e"}; padding: 2px 6px; border-radius: 4px; font-weight: 800;">${escapeHtml(rec.badgeText)}</span>` : ""}
@@ -505,8 +505,8 @@ export function generateCareMemoPrintHtml(memo: Omit<PatientCareMemo, "printHtml
     @page { size: A4 portrait; margin: 12mm; }
     body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 11.5px; color: #0f172a; margin: 0; padding: 0; line-height: 1.35; }
     .memo-container { max-width: 720px; margin: 0 auto; background: #ffffff; padding: 10px; box-sizing: border-box; }
-    .header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #0d9488; padding-bottom: 10px; margin-bottom: 12px; }
-    .clinic-title { font-size: 16px; font-weight: 900; color: #0d9488; text-transform: uppercase; margin: 0; }
+    .header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #0f766e; padding-bottom: 10px; margin-bottom: 12px; }
+    .clinic-title { font-size: 16px; font-weight: 900; color: #0f766e; margin: 0; }
     .clinic-sub { font-size: 10.5px; color: #64748b; margin-top: 2px; }
     .doc-meta { text-align: right; font-size: 10.5px; color: #475569; }
     .patient-banner { background: #f0fdfa; border: 1px solid #99f6e4; border-radius: 6px; padding: 8px 12px; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; }
@@ -542,7 +542,7 @@ export function generateCareMemoPrintHtml(memo: Omit<PatientCareMemo, "printHtml
           Процедура: <strong>${safeProcedureName}</strong>${memo.toothFdi ? ` (Зуб №<strong>${safeToothFdi}</strong>)` : ""}
         </div>
       </div>
-      <div style="background: #0d9488; color: #ffffff; padding: 4px 10px; border-radius: 4px; font-weight: 800; font-size: 11px;">
+      <div style="background: #0f766e; color: #ffffff; padding: 4px 10px; border-radius: 4px; font-weight: 800; font-size: 11px;">
         ${safeInterventionTypeNameRu}
       </div>
     </div>

@@ -44,7 +44,7 @@ export const TreatmentPlanHeroCard: React.FC<TreatmentPlanHeroCardProps> = ({
 						<h3 className="pc-plan-title max-sm:!text-sm">{currentPlan.titleRu}</h3>
 						<div className="flex items-center flex-wrap gap-2">
 							{isPlanApproved ? (
-								<span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[var(--pc-success-light)] text-[var(--pc-success)]" data-testid="plan-approved-badge">
+								<span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[var(--pc-success-light)] text-[var(--pc-success-fg)]" data-testid="plan-approved-badge">
 									<CheckCircle2 size={13} /><span>План согласован</span>
 								</span>
 							) : (

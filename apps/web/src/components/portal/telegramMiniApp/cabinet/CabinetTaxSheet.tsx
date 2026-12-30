@@ -133,7 +133,7 @@ export const CabinetTaxSheet: React.FC<CabinetTaxSheetProps> = memo(({
 				<div className="tg-sheet-header">
 					<div>
 						<div className="tg-sheet-title">
-							<FileCheck2 size={18} className="text-[var(--primary)]" />
+							<FileCheck2 size={18} className="text-[var(--primary-text)]" />
 							<span>Справка для налогового вычета</span>
 						</div>
 						<div className="tg-sheet-subtitle">
@@ -259,9 +259,9 @@ export const CabinetTaxSheet: React.FC<CabinetTaxSheetProps> = memo(({
 
 							<div className="tg-deduction-summary-box">
 								<span className="text-xs font-bold text-[var(--ink)]">
-									Расчетная сумма вычета:
+									Расчётная сумма вычета:
 								</span>
-								<span className="dente-money font-bold text-[var(--primary)] text-sm font-sans tabular-nums">
+								<span className="dente-money font-bold text-[var(--primary-text)] text-sm font-sans tabular-nums">
 									+{calculatedDeduction.toLocaleString("ru-RU")} ₽
 								</span>
 							</div>
@@ -284,7 +284,7 @@ export const CabinetTaxSheet: React.FC<CabinetTaxSheetProps> = memo(({
 						<div className="space-y-4">
 							<div className="tg-tax-cert-preview">
 								<div className="tg-cert-stamp-badge">
-									<ShieldCheck size={16} className="text-[var(--success)]" />
+									<ShieldCheck size={16} className="text-[var(--ok-fg)]" />
 									<span>Подписано УКЭП клиники</span>
 								</div>
 
@@ -319,7 +319,7 @@ export const CabinetTaxSheet: React.FC<CabinetTaxSheetProps> = memo(({
 									</div>
 									<div className="flex justify-between gap-2">
 										<span className="text-[var(--ink-muted)]">ИНН физлица:</span>
-										<span className="font-mono text-[var(--primary)] font-bold">{payerInn || "—"}</span>
+										<span className="font-mono text-[var(--primary-text)] font-bold">{payerInn || "—"}</span>
 									</div>
 									<div className="flex justify-between pt-1 border-t border-[var(--line)]">
 										<span className="text-[var(--ink)] font-bold">Сумма расходов:</span>
@@ -338,7 +338,7 @@ export const CabinetTaxSheet: React.FC<CabinetTaxSheetProps> = memo(({
 										dangerouslySetInnerHTML={{ __html: sanitizeSignatureSvg(qrSvg) }}
 									/>
 									<div className="text-[11px] text-[var(--ink-muted)] leading-tight">
-										<span className="font-bold text-[var(--primary)] block mb-0.5">
+										<span className="font-bold text-[var(--primary-text)] block mb-0.5">
 											QR-код для быстрой загрузки:
 										</span>
 										Отсканируйте камерой в приложении «Налоги ФЛ» для мгновенной предзаполненной декларации.
@@ -376,7 +376,7 @@ export const CabinetTaxSheet: React.FC<CabinetTaxSheetProps> = memo(({
 							</div>
 
 							{taxCopiedNotice && (
-								<div className="p-2.5 rounded-xl bg-[var(--success-soft)] border border-[var(--success)]/40 text-[var(--success)] text-xs font-bold text-center">
+								<div className="p-2.5 rounded-xl bg-[var(--success-soft)] border border-[var(--success)]/40 text-[var(--ok-fg)] text-xs font-bold text-center">
 									✓ Справка для налогового вычета (13% НДФЛ) сформирована и готова к отправке в ФНС!
 								</div>
 							)}

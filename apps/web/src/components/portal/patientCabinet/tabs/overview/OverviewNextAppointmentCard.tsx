@@ -29,7 +29,7 @@ export const OverviewNextAppointmentCard: React.FC<OverviewNextAppointmentCardPr
 		<div className="pc-card pc-next-appointment-card" data-testid="pc-next-appointment-card">
 			<div className="pc-card-header gap-2">
 				<div className="pc-card-title flex items-center gap-2 min-w-0">
-					<Calendar size={18} className="pc-icon-primary text-[var(--pc-primary)] shrink-0" />
+					<Calendar size={18} className="pc-icon-primary text-[var(--pc-accent-text)] shrink-0" />
 					<span>Ближайший приём</span>
 				</div>
 				<div className="pc-header-tags flex items-center flex-wrap gap-1.5 shrink-0 max-w-full">

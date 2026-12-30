@@ -28,11 +28,11 @@
 	width: 36px;
 	height: 36px;
 	border-radius: 10px;
-	background: linear-gradient(135deg, #0d9488 0%, #0284c7 100%);
+	background: var(--primary);
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	color: #ffffff;
+	color: var(--primary-fg, #ffffff);
 	box-shadow: 0 2px 8px rgba(13, 148, 136, 0.4);
 	flex-shrink: 0;
 }
@@ -57,17 +57,12 @@
 	display: inline-flex;
 	align-items: center;
 	gap: 6px;
-	background: rgba(245, 158, 11, 0.15);
-	border: 1px solid rgba(245, 158, 11, 0.35);
-	color: #d97706;
+	background: var(--warn-bg);
+	border: 1px solid color-mix(in srgb, var(--warn-fg) 35%, transparent);
+	color: var(--warn-fg);
 	font-size: 12px;
 	font-weight: 700;
 	padding: 4px 10px;
 	border-radius: 9999px;
 	flex-shrink: 0;
-}
-
-:root[data-theme="dark"] .tg-bonus-chip,
-html.dark .tg-bonus-chip {
-	color: #fbbf24;
 }

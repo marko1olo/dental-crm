@@ -62,7 +62,7 @@ export const IosInstallGuideSheet: React.FC<IosInstallGuideSheetProps> = ({
 									className="w-full h-full object-cover"
 								/>
 							) : (
-								<Smartphone className="w-6 h-6 text-[var(--pc-primary)]" />
+								<Smartphone className="w-6 h-6 text-[var(--pc-accent-text)]" />
 							)}
 						</div>
 						<div className="min-w-0">
@@ -89,12 +89,12 @@ export const IosInstallGuideSheet: React.FC<IosInstallGuideSheetProps> = ({
 
 				<div className="space-y-2.5 mt-1">
 					<div className="rounded-xl border border-[var(--pc-border)] bg-[var(--pc-surface)] p-3 flex items-start gap-3">
-						<div className="w-8 h-8 rounded-lg bg-[var(--pc-primary-light)] text-[var(--pc-primary)] flex items-center justify-center shrink-0 font-bold text-sm">
+						<div className="w-8 h-8 rounded-lg bg-[var(--pc-primary-light)] text-[var(--pc-accent-text)] flex items-center justify-center shrink-0 font-bold text-sm">
 							1
 						</div>
 						<div className="text-sm text-[var(--pc-text-main)] leading-snug">
 							<div className="font-semibold flex items-center gap-1.5">
-								<Share className="w-4 h-4 text-[var(--pc-primary)] shrink-0" />
+								<Share className="w-4 h-4 text-[var(--pc-accent-text)] shrink-0" />
 								<span>Нажмите «Поделиться» внизу экрана</span>
 							</div>
 							<p className="m-0 mt-0.5 text-xs text-[var(--pc-text-muted)]">
@@ -104,12 +104,12 @@ export const IosInstallGuideSheet: React.FC<IosInstallGuideSheetProps> = ({
 					</div>
 
 					<div className="rounded-xl border border-[var(--pc-border)] bg-[var(--pc-surface)] p-3 flex items-start gap-3">
-						<div className="w-8 h-8 rounded-lg bg-[var(--pc-primary-light)] text-[var(--pc-primary)] flex items-center justify-center shrink-0 font-bold text-sm">
+						<div className="w-8 h-8 rounded-lg bg-[var(--pc-primary-light)] text-[var(--pc-accent-text)] flex items-center justify-center shrink-0 font-bold text-sm">
 							2
 						</div>
 						<div className="text-sm text-[var(--pc-text-main)] leading-snug">
 							<div className="font-semibold flex items-center gap-1.5">
-								<PlusSquare className="w-4 h-4 text-[var(--pc-primary)] shrink-0" />
+								<PlusSquare className="w-4 h-4 text-[var(--pc-accent-text)] shrink-0" />
 								<span>Выберите «На экран «Домой»»</span>
 							</div>
 							<p className="m-0 mt-0.5 text-xs text-[var(--pc-text-muted)]">
@@ -119,7 +119,7 @@ export const IosInstallGuideSheet: React.FC<IosInstallGuideSheetProps> = ({
 					</div>
 
 					<div className="rounded-xl border border-[var(--pc-border)] bg-[var(--pc-surface)] p-3 flex items-start gap-3">
-						<div className="w-8 h-8 rounded-lg bg-[var(--pc-primary-light)] text-[var(--pc-primary)] flex items-center justify-center shrink-0">
+						<div className="w-8 h-8 rounded-lg bg-[var(--pc-primary-light)] text-[var(--pc-accent-text)] flex items-center justify-center shrink-0">
 							<Bell className="w-4 h-4" />
 						</div>
 						<div className="text-xs text-[var(--pc-text-muted)] leading-relaxed">

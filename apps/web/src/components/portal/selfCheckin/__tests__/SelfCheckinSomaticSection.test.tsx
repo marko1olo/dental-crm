@@ -68,7 +68,8 @@ describe("SelfCheckinSomaticSection & ToothSomaticStatusBanner (ROT-061 Wave 1 6
 		);
 		assert.ok(filledHtml.includes("Лидокаин"));
 		assert.ok(filledHtml.includes("Гипертония"));
-		assert.ok(filledHtml.includes("Сохраняем…"));
+		assert.ok(filledHtml.includes("Сохраняем"));
+		assert.equal(filledHtml.includes("Сохраняем…"), false);
 	});
 
 	it("buildSelfCheckinSomaticProfile trims inputs and disables isNorm whenever either field is non-empty", () => {

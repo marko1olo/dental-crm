@@ -19,7 +19,7 @@
 	border-radius: 10px;
 	border: 1.5px solid var(--glass-border, #cbd5e1);
 	background: var(--paper-strong, #ffffff);
-	color: var(--ink, #334155);
+	color: var(--ink);
 	font-size: 0.9375rem;
 	font-weight: 600;
 	display: flex;

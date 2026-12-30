@@ -15,6 +15,8 @@
 	border-radius: 18px;
 	padding: 14px;
 	box-shadow: 0 4px 16px rgba(0, 0, 0, 0.05);
+	overflow-x: clip;
+	box-sizing: border-box;
 }
 
 .tg-quadrant-tab {
@@ -26,7 +28,7 @@
 	cursor: pointer;
 	text-align: center;
 	transition: all 0.2s ease;
-	min-height: 40px;
+	min-height: 44px;
 	display: flex;
 	flex-direction: column;
 	align-items: center;
@@ -34,9 +36,9 @@
 }
 
 .tg-quadrant-tab.active {
-	background: rgba(13, 148, 136, 0.15);
+	background: var(--teal-soft);
 	border-color: var(--tg-accent);
-	color: var(--tg-accent);
+	color: var(--tg-accent-fg);
 	box-shadow: 0 2px 8px rgba(13, 148, 136, 0.2);
 }
 

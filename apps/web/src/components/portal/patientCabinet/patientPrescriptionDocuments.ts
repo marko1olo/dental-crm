@@ -72,7 +72,7 @@ export function generatePrescription107PrintHtml(
     .patient-grid .lbl { color: #64748b; font-weight: 600; }
     .patient-grid .val { color: #0f172a; font-weight: 700; }
     
-    .rx-box { border: 1.5px solid #0d9488; border-radius: 6px; padding: 14px 16px; margin: 14px 0; background: #f0fdfa; }
+    .rx-box { border: 1.5px solid #0f766e; border-radius: 6px; padding: 14px 16px; margin: 14px 0; background: #f0fdfa; }
     .rp-line { font-size: 14px; font-weight: 800; color: #0f172a; margin-bottom: 6px; font-family: "Times New Roman", Georgia, serif; font-style: italic; }
     .signa-box { font-size: 12px; color: #1e293b; margin: 8px 0; line-height: 1.45; }
     .validity-row { font-size: 11px; font-weight: 700; color: #0f766e; margin-top: 8px; border-top: 1px dashed #99f6e4; padding-top: 6px; }
@@ -80,7 +80,7 @@ export function generatePrescription107PrintHtml(
     .verify-section { display: flex; align-items: center; justify-content: space-between; border: 1px solid #cbd5e1; border-radius: 6px; padding: 8px 12px; margin: 14px 0; background: #f8fafc; font-size: 10px; }
     
     .stamps-row { display: flex; justify-content: space-between; align-items: flex-end; margin-top: 24px; padding-top: 12px; border-top: 1px solid #0f172a; }
-    .doctor-stamp { border: 2px solid #0d9488; border-radius: 6px; padding: 6px 12px; text-align: center; color: #0f766e; background: #ffffff; font-size: 10.5px; }
+    .doctor-stamp { border: 2px solid #0f766e; border-radius: 6px; padding: 6px 12px; text-align: center; color: #0f766e; background: #ffffff; font-size: 10.5px; }
     .clinic-rx-stamp { border: 2px solid #1e3a8a; border-radius: 50%; width: 90px; height: 90px; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; color: #1e3a8a; font-size: 8px; text-transform: uppercase; font-weight: 800; transform: rotate(-5deg); }
     
     @media print {
@@ -144,7 +144,7 @@ export function generatePrescription107PrintHtml(
       <div>
         <strong style="font-size: 10.5px; color: #0f172a;">Электронная верификация рецепта (63-ФЗ ПЭП)</strong>
         <p style="margin: 2px 0 0 0; color: #64748b;">Проверка подлинности рецепта фармацевтом в ЕГИСЗ / МИС клиники.</p>
-        <span style="font-size: 9px; color: #0d9488;">ИД: ${safeRxId} &bull; Цифровой реестр DENTE</span>
+        <span style="font-size: 9px; color: #0f766e;">ИД: ${safeRxId} &bull; Цифровой реестр DENTE</span>
       </div>
       <div style="flex-shrink: 0; margin-left: 12px;">
         ${qrCodeSvg}

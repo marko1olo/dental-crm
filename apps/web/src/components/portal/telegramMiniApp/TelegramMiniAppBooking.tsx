@@ -97,7 +97,7 @@ export const TelegramMiniAppBooking: React.FC<TelegramMiniAppBookingProps> = mem
 								size="sm"
 								onClick={onBackToTeeth}
 								data-testid="booking-back-to-teeth-btn"
-								className="text-[var(--primary)]"
+								className="text-[var(--primary-text)]"
 							>
 								К зубной формуле
 							</DenteButton>

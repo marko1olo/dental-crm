@@ -76,9 +76,9 @@ export const CabinetAppointmentsTab: React.FC<CabinetAppointmentsTabProps> = mem
 			<div className="tg-card-list">
 				{filteredAppointments.length === 0 ? (
 					<div className="tg-empty-card">
-						<Calendar size={32} className="text-slate-400 mb-2" />
+						<Calendar size={32} className="text-[var(--tg-text-muted)] mb-2" />
 						<div className="text-sm font-bold">Нет запланированных визитов</div>
-						<div className="text-xs text-slate-400 mt-1">
+						<div className="text-xs text-[var(--tg-text-muted)] mt-1">
 							Выберите удобное время для консультации или чистки
 						</div>
 					</div>
@@ -89,7 +89,7 @@ export const CabinetAppointmentsTab: React.FC<CabinetAppointmentsTabProps> = mem
 							<div className="tg-appointment-header">
 								<div>
 									<div className="tg-appointment-datetime">
-										<Calendar size={14} className="text-[var(--primary)]" />
+										<Calendar size={14} className="text-[var(--primary-text)]" />
 										<span>{app.timeStr ? `${app.dateStr} в ${app.timeStr}` : app.dateStr}</span>
 									</div>
 									<div className="tg-appointment-cabinet">
@@ -153,7 +153,7 @@ export const CabinetAppointmentsTab: React.FC<CabinetAppointmentsTabProps> = mem
 										</DenteButton>
 									) : (
 										<div className="tg-confirmed-note">
-											<ShieldCheck size={14} className="text-[var(--primary)]" />
+											<ShieldCheck size={14} className="text-[var(--primary-text)]" />
 											<span>Вы подтвердили визит. Доктор ожидает вас в клинике!</span>
 										</div>
 									)}
@@ -189,13 +189,13 @@ export const CabinetAppointmentsTab: React.FC<CabinetAppointmentsTabProps> = mem
 								/* Для архивного визита — финансовая строка и кэшбэк */
 								<div className="tg-past-summary">
 									<div className="flex justify-between items-center text-xs">
-										<span className="text-slate-400">Стоимость лечения:</span>
-										<span className="font-bold text-slate-100">
+										<span className="text-[var(--tg-text-muted)]">Стоимость лечения:</span>
+										<span className="font-bold text-[var(--tg-text)]">
 											{app.costRub?.toLocaleString("ru-RU")} ₽
 										</span>
 									</div>
 									{app.cashbackEarned && (
-										<div className="flex justify-between items-center text-xs text-amber-400 mt-1">
+										<div className="flex justify-between items-center text-xs text-[var(--warn-fg)] mt-1">
 											<span>Начислено кэшбэка 5%:</span>
 											<span className="font-bold">+{app.cashbackEarned} бонусов</span>
 										</div>

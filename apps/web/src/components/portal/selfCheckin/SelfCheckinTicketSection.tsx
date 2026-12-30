@@ -70,10 +70,10 @@ export const SelfCheckinTicketSection: React.FC<SelfCheckinTicketSectionProps> =
 				<div className="selfcheckin-ticket-divider" />
 
 				<div className="selfcheckin-ticket-details w-full space-y-2">
-					<div className="selfcheckin-ticket-patient-name text-center font-bold text-base text-slate-900 dark:text-slate-100">
+					<div className="selfcheckin-ticket-patient-name text-center font-bold text-base text-[var(--ink)]">
 						{patientName}
 					</div>
-					<div className="selfcheckin-ticket-time text-center text-xs text-slate-500 dark:text-slate-400">
+					<div className="selfcheckin-ticket-time text-center text-xs text-[var(--muted)]">
 						Время записи: {appointmentTime}
 					</div>
 
@@ -83,7 +83,7 @@ export const SelfCheckinTicketSection: React.FC<SelfCheckinTicketSectionProps> =
 							className="selfcheckin-ticket-doctor-status"
 							data-testid="doctor-wait-status"
 						>
-							<HeartPulse size={20} className="selfcheckin-ticket-doc-icon text-teal-600 dark:text-teal-400 shrink-0" />
+							<HeartPulse size={20} className="selfcheckin-ticket-doc-icon text-[var(--primary-text)] shrink-0" />
 							<span className="selfcheckin-ticket-doc-text font-bold text-sm sm:text-base">
 								{doctorWaitMessage}
 							</span>
@@ -96,13 +96,13 @@ export const SelfCheckinTicketSection: React.FC<SelfCheckinTicketSectionProps> =
 					className="selfcheckin-reception-alert-badge"
 					data-testid="reception-alert-badge"
 				>
-					<div className="selfcheckin-reception-alert-title flex items-center gap-2 font-bold text-xs sm:text-sm text-teal-800 dark:text-teal-200">
+					<div className="selfcheckin-reception-alert-title flex items-center gap-2 font-bold text-xs sm:text-sm text-[var(--primary-text)]">
 						<span className="selfcheckin-status-dot-pulse" />
 						<span>
 							Статус визита: <strong>В холле / Ожидает приёма</strong>
 						</span>
 					</div>
-					<div className="selfcheckin-reception-alert-sub text-xs text-teal-700 dark:text-teal-300 mt-1">
+					<div className="selfcheckin-reception-alert-sub text-xs text-[var(--primary-text)] mt-1">
 						Оповещение передано на стойку регистрации и ассистенту в кабинет врача
 					</div>
 				</div>
@@ -113,7 +113,7 @@ export const SelfCheckinTicketSection: React.FC<SelfCheckinTicketSectionProps> =
 						className="selfcheckin-ticket-qr-svg"
 						dangerouslySetInnerHTML={{ __html: sanitizeSignatureSvg(checkinQrSvg) }}
 					/>
-					<div className="selfcheckin-ticket-qr-caption text-xs font-semibold text-slate-500 dark:text-slate-400">
+					<div className="selfcheckin-ticket-qr-caption text-xs font-semibold text-[var(--muted)]">
 						Код талона: #{checkinCode}
 					</div>
 				</div>

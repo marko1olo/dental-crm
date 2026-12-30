@@ -50,7 +50,7 @@ export const SelfCheckinOptionalDocs: React.FC<SelfCheckinOptionalDocsProps> = m
 						<DenteButton
 							variant="ghost"
 							size="sm"
-							className="text-[var(--primary)] font-bold underline"
+							className="text-[var(--primary-text)] font-bold underline"
 							onClick={onGoToConsents}
 							title="Открыть бланки согласий для персональной росписи"
 						>
@@ -60,7 +60,7 @@ export const SelfCheckinOptionalDocs: React.FC<SelfCheckinOptionalDocsProps> = m
 						<DenteButton
 							variant="ghost"
 							size="sm"
-							className="text-[var(--primary)] font-bold underline"
+							className="text-[var(--primary-text)] font-bold underline"
 							onClick={onGoToSomatic}
 							title="Открыть анкету здоровья для заполнения"
 						>
@@ -70,7 +70,7 @@ export const SelfCheckinOptionalDocs: React.FC<SelfCheckinOptionalDocsProps> = m
 						<DenteButton
 							variant="ghost"
 							size="sm"
-							className="text-[var(--success)] font-bold underline"
+							className="text-[var(--ok-fg)] font-bold underline"
 							leftIcon={<Zap className="w-3.5 h-3.5 shrink-0" />}
 							onClick={() => {
 								onApplyPhysiologicalNorm();

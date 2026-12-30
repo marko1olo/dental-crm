@@ -41,7 +41,7 @@ export const SelfCheckinKioskModeTiles: React.FC<SelfCheckinKioskModeTilesProps>
 				data-testid="kiosk-tile-scheduled"
 				className={`min-h-[46px] sm:min-h-[60px] !h-auto py-1 sm:py-2 px-1.5 sm:px-2 rounded-[14px] border-2 ${
 					activeMode === "scheduled"
-						? "border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary-hover,#0f766e)] dark:text-[#5eead4]"
+						? "border-[var(--primary)] bg-[var(--teal-soft)] text-[var(--primary-text)]"
 						: "border-[var(--line)] bg-[var(--paper)] text-[var(--ink)]"
 				}`}
 			>
@@ -59,7 +59,7 @@ export const SelfCheckinKioskModeTiles: React.FC<SelfCheckinKioskModeTilesProps>
 				data-testid="kiosk-tile-first-time"
 				className={`min-h-[46px] sm:min-h-[60px] !h-auto py-1 sm:py-2 px-1.5 sm:px-2 rounded-[14px] border-2 ${
 					activeMode === "first_time"
-						? "border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary-hover,#0f766e)] dark:text-[#5eead4]"
+						? "border-[var(--primary)] bg-[var(--teal-soft)] text-[var(--primary-text)]"
 						: "border-[var(--line)] bg-[var(--paper)] text-[var(--ink)]"
 				}`}
 			>
@@ -77,7 +77,7 @@ export const SelfCheckinKioskModeTiles: React.FC<SelfCheckinKioskModeTilesProps>
 				data-testid="kiosk-tile-emergency"
 				className={`min-h-[46px] sm:min-h-[60px] !h-auto py-1 sm:py-2 px-1.5 sm:px-2 rounded-[14px] border-2 ${
 					activeMode === "emergency"
-						? "border-[var(--warning)] bg-[var(--warning-soft)] text-[var(--warning)] dark:text-[#fbbf24]"
+						? "border-[var(--warn-fg)] bg-[var(--warn-bg)] text-[var(--warn-fg)]"
 						: "border-[var(--line)] bg-[var(--paper)] text-[var(--ink)]"
 				}`}
 			>

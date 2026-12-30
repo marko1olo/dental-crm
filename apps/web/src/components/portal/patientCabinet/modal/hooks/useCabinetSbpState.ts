@@ -61,7 +61,7 @@ export function useCabinetSbpState(
 		setActiveSbpInvoice(invoice);
 		setActiveSbpPayload(null);
 		setIsCheckingSbpStatus(false);
-		setSbpStatusMessage("Генерация платёжного QR-кода СБП...");
+		setSbpStatusMessage("Готовим QR-код для оплаты по СБП");
 
 		const tryLocalFallback = (serverErrorMessage?: string) => {
 			const legalName = clinicInfo?.legalName || clinicInfo?.nameRu;
@@ -112,7 +112,7 @@ export function useCabinetSbpState(
 		if (!activeSbpInvoice || inFlightSbpCheckRef.current) return;
 		inFlightSbpCheckRef.current = true;
 		setIsCheckingSbpStatus(true);
-		setSbpStatusMessage("Запрос подтверждения транзакции в шлюзе НСПК...");
+		setSbpStatusMessage("Проверяем оплату в банке");
 		try {
 			const statusObj = await fetchPortalPaymentStatusApi(
 				activeSbpInvoice.id,
@@ -149,7 +149,7 @@ export function useCabinetSbpState(
 					invoices: prev.invoices.map((inv) => (inv.id === updatedInvoice.id ? updatedInvoice : inv)),
 				}));
 				onInvoicePaid?.(updatedInvoice);
-				setSbpStatusMessage("Оплата успешно зачислена! Кассовый чек отправлен.");
+				setSbpStatusMessage("Оплата зачислена. Кассовый чек отправили.");
 				setActiveSbpInvoice(null);
 				setActiveSbpPayload(null);
 				return;
@@ -173,7 +173,7 @@ export function useCabinetSbpState(
 				: bank.schemaPrefix.includes(activeSbpPayload.qrId) || bank.schemaPrefix.includes(encodedQrId)
 					? bank.schemaPrefix
 					: `${bank.schemaPrefix}${encodedQrId}`;
-		setSbpStatusMessage(`Переход в приложение ${bank.nameRu}...`);
+		setSbpStatusMessage(`Открываем приложение ${bank.nameRu}`);
 		window.open(targetUrl, "_blank", "noopener,noreferrer");
 	}, [activeSbpPayload]);
 

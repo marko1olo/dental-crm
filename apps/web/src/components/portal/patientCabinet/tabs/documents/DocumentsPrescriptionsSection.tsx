@@ -56,7 +56,7 @@ export const DocumentsPrescriptionsSection: React.FC<DocumentsPrescriptionsSecti
 							<DenteButton
 								variant="secondary"
 								size="sm"
-								className="pc-btn-secondary pc-rx-download-btn !border-[var(--primary)]/40 !text-[var(--primary)]"
+								className="pc-btn-secondary pc-rx-download-btn !border-[var(--primary)]/40 !text-[var(--primary-text)]"
 								leftIcon={<Printer className="w-3.5 h-3.5" />}
 								data-testid={`print-prescription-btn-${rx.id}`}
 								onClick={() => handlePrint(rx)}

@@ -32,7 +32,7 @@ export const PatientStatusFilterBar: React.FC<PatientStatusFilterBarProps> = mem
 			size="sm"
 			onClick={() => onStatusFilterChange("all")}
 			data-testid="filter-teeth-all"
-			className={statusFilter === "all" ? "!border-[var(--primary)] !bg-[var(--primary-soft)] text-[var(--pc-accent-text,var(--primary))] font-semibold" : ""}
+			className={statusFilter === "all" ? "!border-[var(--primary)] !bg-[var(--primary-soft)] text-[var(--pc-accent-text)] font-semibold" : ""}
 		>
 			Все зубы ({healthIndex.totalTeeth})
 		</DenteButton>
@@ -41,7 +41,7 @@ export const PatientStatusFilterBar: React.FC<PatientStatusFilterBarProps> = mem
 			size="sm"
 			onClick={() => onStatusFilterChange("healthy")}
 			data-testid="filter-teeth-healthy"
-			className={statusFilter === "healthy" ? "border-[var(--success)] text-[var(--success)]" : ""}
+			className={statusFilter === "healthy" ? "border-[var(--ok-fg)] text-[var(--ok-fg)]" : ""}
 		>
 			<span style={dotStyle("var(--success)")} />
 			<span>Здоровы / Вылечены ({healthIndex.healthyCount})</span>
@@ -51,7 +51,7 @@ export const PatientStatusFilterBar: React.FC<PatientStatusFilterBarProps> = mem
 			size="sm"
 			onClick={() => onStatusFilterChange("in_treatment")}
 			data-testid="filter-teeth-in_treatment"
-			className={statusFilter === "in_treatment" ? "border-[var(--warning)] text-[var(--warning)]" : ""}
+			className={statusFilter === "in_treatment" ? "border-[var(--warn-fg)] text-[var(--warn-fg)]" : ""}
 		>
 			<span style={dotStyle("var(--warning)")} />
 			<span>В процессе ({healthIndex.inTreatmentCount})</span>
@@ -61,7 +61,7 @@ export const PatientStatusFilterBar: React.FC<PatientStatusFilterBarProps> = mem
 			size="sm"
 			onClick={() => onStatusFilterChange("needs_treatment")}
 			data-testid="filter-teeth-needs_treatment"
-			className={statusFilter === "needs_treatment" ? "border-[var(--danger)] text-[var(--danger)]" : ""}
+			className={statusFilter === "needs_treatment" ? "border-[var(--bad-fg)] text-[var(--bad-fg)]" : ""}
 		>
 			<span style={dotStyle("var(--danger)")} />
 			<span>Требуют внимания ({healthIndex.needsTreatmentCount})</span>
@@ -71,7 +71,7 @@ export const PatientStatusFilterBar: React.FC<PatientStatusFilterBarProps> = mem
 			size="sm"
 			onClick={() => onStatusFilterChange("missing_or_implant")}
 			data-testid="filter-teeth-missing_or_implant"
-			className={statusFilter === "missing_or_implant" ? "border-[var(--primary)] text-[var(--primary)]" : ""}
+			className={statusFilter === "missing_or_implant" ? "border-[var(--primary)] text-[var(--primary-text)]" : ""}
 		>
 			<span style={dotStyle("var(--ink-muted)")} />
 			<span>Имплантат / Замещен ({healthIndex.missingOrImplantCount})</span>

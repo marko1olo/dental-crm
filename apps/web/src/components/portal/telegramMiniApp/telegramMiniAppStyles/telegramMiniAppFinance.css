@@ -78,9 +78,9 @@
 }
 
 .tg-chip-selector-btn.active {
-	background: rgba(13, 148, 136, 0.15);
+	background: var(--teal-soft);
 	border-color: var(--tg-accent);
-	color: var(--tg-accent);
+	color: var(--tg-accent-fg);
 	box-shadow: 0 2px 8px rgba(13, 148, 136, 0.25);
 }
 

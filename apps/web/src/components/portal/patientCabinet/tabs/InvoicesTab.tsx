@@ -64,23 +64,23 @@ export interface InvoicesTabProps {
 const renderCategoryIcon = (categoryGroup: string) => {
 	switch (categoryGroup) {
 		case "caries":
-			return <Activity size={18} style={{ color: "var(--pc-primary)" }} />;
+			return <Activity size={18} style={{ color: "var(--pc-accent-text)" }} />;
 		case "anesthesia":
-			return <Pill size={18} style={{ color: "var(--pc-primary)" }} />;
+			return <Pill size={18} style={{ color: "var(--pc-accent-text)" }} />;
 		case "xray":
-			return <Scan size={18} style={{ color: "var(--pc-primary)" }} />;
+			return <Scan size={18} style={{ color: "var(--pc-accent-text)" }} />;
 		case "hygiene":
-			return <Sparkles size={18} style={{ color: "var(--pc-primary)" }} />;
+			return <Sparkles size={18} style={{ color: "var(--pc-accent-text)" }} />;
 		case "implant":
-			return <ShieldCheck size={18} style={{ color: "var(--pc-primary)" }} />;
+			return <ShieldCheck size={18} style={{ color: "var(--pc-accent-text)" }} />;
 		case "crowns":
-			return <Award size={18} style={{ color: "var(--pc-primary)" }} />;
+			return <Award size={18} style={{ color: "var(--pc-accent-text)" }} />;
 		case "surgery":
-			return <Stethoscope size={18} style={{ color: "var(--pc-primary)" }} />;
+			return <Stethoscope size={18} style={{ color: "var(--pc-accent-text)" }} />;
 		case "ortho":
-			return <Layers size={18} style={{ color: "var(--pc-primary)" }} />;
+			return <Layers size={18} style={{ color: "var(--pc-accent-text)" }} />;
 		default:
-			return <FileText size={18} style={{ color: "var(--pc-primary)" }} />;
+			return <FileText size={18} style={{ color: "var(--pc-accent-text)" }} />;
 	}
 };
 
@@ -406,7 +406,7 @@ export const InvoicesTab: React.FC<InvoicesTabProps> = ({
 												onClick={() => {
 													downloadDetailedReceipt(inv, data);
 													onShowToast(
-														`Кассовый чек № ${inv.invoiceNumber} сохранен!`,
+														`Кассовый чек № ${inv.invoiceNumber} сохранён!`,
 													);
 												}}
 											>
@@ -435,7 +435,7 @@ export const InvoicesTab: React.FC<InvoicesTabProps> = ({
 												onClick={() => {
 													openPrintWindow(generateCompletedWorksActHtml(inv, data));
 													onShowToast(
-														`Акт выполненных работ по счету № ${inv.invoiceNumber} готов к печати!`,
+														`Акт выполненных работ по счёту № ${inv.invoiceNumber} готов к печати!`,
 													);
 												}}
 											>

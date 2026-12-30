@@ -47,7 +47,7 @@ export const PatientCabinetMobileNav: React.FC<PatientCabinetMobileNavProps> = (
 						variant="ghost"
 						size="sm"
 						data-testid={`mobile-tab-${item.tab}`}
-						className={`pc-mobile-tab-btn !h-auto !min-h-[44px] flex-col !gap-0.5 !px-0.5 !py-1.5 ${active ? "active !text-[var(--primary)] font-semibold" : ""}`}
+						className={`pc-mobile-tab-btn !h-auto !min-h-[44px] flex-col !gap-0.5 !px-0.5 !py-1.5 ${active ? "active !text-[var(--primary-text)] font-semibold" : ""}`}
 						onClick={() => onSelectTab(item.tab)}
 					>
 						<Icon className="w-4 h-4 shrink-0" />

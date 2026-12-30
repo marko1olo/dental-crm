@@ -347,7 +347,7 @@ export const PatientCabinetModal: React.FC<PatientCabinetModalProps> = (props) =
 								size={32}
 								style={{
 									animation: "spin 1s linear infinite",
-									color: "var(--pc-primary)",
+									color: "var(--pc-accent-text)",
 								}}
 							/>
 							<p
@@ -357,7 +357,7 @@ export const PatientCabinetModal: React.FC<PatientCabinetModalProps> = (props) =
 									color: "var(--pc-text-muted)",
 								}}
 							>
-								Загрузка персонального кабинета...
+								Загружаем личный кабинет
 							</p>
 						</div>
 					) : fetchMeError && !data.patientId ? (

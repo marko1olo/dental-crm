@@ -8,7 +8,7 @@
 .selfcheckin-label {
 	font-size: 0.875rem;
 	font-weight: 600;
-	color: var(--ink, #1e293b);
+	color: var(--ink);
 }
 
 .selfcheckin-input {
@@ -18,7 +18,7 @@
 	border-radius: 10px;
 	border: 1.5px solid var(--glass-border);
 	background: var(--paper-strong, #ffffff);
-	color: var(--ink, #0f172a);
+	color: var(--ink);
 	font-size: 1.0625rem;
 	outline: none;
 	transition: border-color 0.2s ease;

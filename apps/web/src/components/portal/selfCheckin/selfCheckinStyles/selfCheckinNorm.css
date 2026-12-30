@@ -14,8 +14,8 @@
 	padding: 0.875rem 1.25rem;
 	border-radius: 12px;
 	border: none;
-	background: var(--teal, var(--success, #059669));
-	color: var(--paper-strong, #ffffff);
+	background: var(--primary);
+	color: var(--primary-fg, #ffffff);
 	font-weight: 700;
 	cursor: pointer;
 	display: flex;
@@ -27,7 +27,7 @@
 }
 
 .selfcheckin-btn-norm-dominant:hover:not(:disabled) {
-	background: var(--teal-hover, var(--primary-hover, #047857));
+	background: var(--primary-strong);
 	transform: translateY(-1px);
 	box-shadow: 0 6px 10px -1px rgba(5, 150, 105, 0.35);
 }
@@ -37,7 +37,7 @@
 }
 
 .selfcheckin-dominant-check-icon {
-	color: var(--paper-strong, #ffffff);
+	color: var(--primary-fg, #ffffff);
 }
 
 .selfcheckin-dominant-title {
@@ -65,8 +65,8 @@
 	padding: 0.625rem 1rem;
 	border-radius: 10px;
 	border: none;
-	background: rgba(16, 185, 129, 0.15);
-	color: var(--teal, #065f46);
+	background: var(--teal-soft);
+	color: var(--primary-text);
 	font-size: 0.9375rem;
 	font-weight: 700;
 	cursor: pointer;
@@ -87,7 +87,7 @@
 	padding: 0.625rem 1.125rem;
 	border-radius: 10px;
 	border: none;
-	background: var(--teal-hover, var(--primary-hover, #047857));
+	background: var(--primary-strong);
 	color: var(--paper-strong, #ffffff);
 	font-size: 0.9375rem;
 	font-weight: 700;
@@ -103,7 +103,7 @@
 }
 
 .selfcheckin-btn-norm-finish:hover:not(:disabled) {
-	background: var(--teal, #065f46);
+	background: var(--primary);
 	transform: translateY(-1px);
 }
 
@@ -112,6 +112,6 @@
 	font-weight: 700;
 	padding: 0.35rem 0.75rem;
 	border-radius: 9999px;
-	background: var(--teal, var(--success, #059669));
-	color: var(--paper-strong, #ffffff);
+	background: var(--primary);
+	color: var(--primary-fg, #ffffff);
 }

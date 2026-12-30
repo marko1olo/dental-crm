@@ -89,10 +89,10 @@ export const PatientAnatomicalTooth: React.FC<PatientAnatomicalToothProps> = mem
 			</div>
 
 			<div className="flex items-center justify-center min-h-[14px]">
-				{tooth.status === "healthy" && <Check size={12} strokeWidth={2.5} className="text-emerald-500" />}
-				{tooth.status === "in_treatment" && <Clock size={11} strokeWidth={2.5} className="text-amber-500" />}
-				{tooth.status === "needs_treatment" && <AlertTriangle size={11} strokeWidth={2.5} className="text-rose-500" />}
-				{tooth.status === "missing_or_implant" && <ShieldCheck size={11} strokeWidth={2.5} className="text-sky-500" />}
+				{tooth.status === "healthy" && <Check size={12} strokeWidth={2.5} className="text-[var(--ok-fg)]" />}
+				{tooth.status === "in_treatment" && <Clock size={11} strokeWidth={2.5} className="text-[var(--warn-fg)]" />}
+				{tooth.status === "needs_treatment" && <AlertTriangle size={11} strokeWidth={2.5} className="text-[var(--bad-fg)]" />}
+				{tooth.status === "missing_or_implant" && <ShieldCheck size={11} strokeWidth={2.5} className="text-[var(--info-fg)]" />}
 			</div>
 		</DenteButton>
 	);

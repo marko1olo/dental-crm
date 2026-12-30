@@ -7,13 +7,13 @@
 	background: var(--paper-strong, #ffffff);
 	border: 1px solid var(--glass-border, #e2e8f0);
 	border-radius: 10px;
-	color: var(--ink, #0f172a);
+	color: var(--ink);
 	text-align: left;
 	width: 100%;
 }
 
 .selfcheckin-ticket-doc-text {
-	color: var(--ink, #0f172a);
+	color: var(--ink);
 	line-height: 1.35;
 }
 
@@ -21,8 +21,8 @@
 	width: 100%;
 	padding: 0.875rem 1rem;
 	border-radius: 10px;
-	background: rgba(13, 148, 136, 0.08);
-	border: 1.5px solid rgba(13, 148, 136, 0.3);
+	background: var(--teal-surface);
+	border: 1.5px solid var(--teal-border);
 	text-align: left;
 }
 

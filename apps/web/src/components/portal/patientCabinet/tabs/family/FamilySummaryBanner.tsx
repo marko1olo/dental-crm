@@ -21,12 +21,12 @@ export const FamilySummaryBanner: React.FC<FamilySummaryBannerProps> = ({
 		>
 			<div className="flex justify-between items-center flex-wrap gap-2">
 				<div className="flex items-center gap-2">
-					<Users size={20} className="text-[var(--primary)] shrink-0" />
+					<Users size={20} className="text-[var(--primary-text)] shrink-0" />
 					<strong className="text-base font-semibold text-[var(--ink)]">
 						Семейный депозит и бонусный пул
 					</strong>
 				</div>
-				<span className="h-6 px-2.5 inline-flex items-center rounded-full text-xs font-semibold text-[var(--pc-accent-text,#0f766e)] bg-[var(--pc-primary-light)]">
+				<span className="h-6 px-2.5 inline-flex items-center rounded-full text-xs font-semibold text-[var(--pc-accent-text)] bg-[var(--pc-primary-light)]">
 					{membersCount} {suffix}
 				</span>
 			</div>
@@ -34,17 +34,17 @@ export const FamilySummaryBanner: React.FC<FamilySummaryBannerProps> = ({
 			<div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
 				<div className="bg-[var(--paper)] rounded-lg px-3.5 py-3">
 					<div className="flex items-center gap-1.5 text-xs text-[var(--ink-muted)]">
-						<CreditCard size={14} className="text-[var(--success)] shrink-0" />
+						<CreditCard size={14} className="text-[var(--ok-fg)] shrink-0" />
 						<span>Общий семейный счёт</span>
 					</div>
-					<div className="text-lg font-bold text-[var(--success)] mt-1 dente-money text-left">
+					<div className="text-lg font-bold text-[var(--ok-fg)] mt-1 dente-money text-left">
 						{formatRubles(familyBalance)}
 					</div>
 				</div>
 
 				<div className="bg-[var(--paper)] rounded-lg px-3.5 py-3">
 					<div className="flex items-center gap-1.5 text-xs text-[var(--ink-muted)]">
-						<Sparkles size={14} className="text-[var(--primary)] shrink-0" />
+						<Sparkles size={14} className="text-[var(--primary-text)] shrink-0" />
 						<span>Семейный бонусный пул</span>
 					</div>
 					<div className="text-lg font-bold text-[var(--ink)] mt-1 dente-money text-left">

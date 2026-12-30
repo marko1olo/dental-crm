@@ -1,5 +1,5 @@
 import type React from "react";
-import { ArrowRight, Flame, Trash2 } from "lucide-react";
+import { ArrowRight, Flame, Trash2, Zap } from "lucide-react";
 import { DenteButton } from "../../../ui/DenteButton";
 import type { ToothComplaint } from "./toothPickerTypes.js";
 import { getToothAnatomicalTitle, TOOTH_COMPLAINT_CATALOG } from "./toothPickerTypes.js";
@@ -21,10 +21,10 @@ export function ToothPickerComplaintsSummary({
 		<div className="tg-complaints-summary">
 			<div className="flex items-center justify-between mb-2">
 				<div className="text-xs font-bold text-[var(--tg-text)] flex items-center gap-1.5">
-					<Flame size={14} className="text-red-500" />
+					<Flame size={14} className="text-[var(--bad-fg)]" />
 					<span>Отмеченные зубы ({selectedComplaints.length}):</span>
 				</div>
-				<span className="text-[11px] text-[var(--tg-accent)] font-semibold">Готово к передаче врачу</span>
+				<span className="text-[11px] text-[var(--tg-accent-fg)] font-semibold">Готово к передаче врачу</span>
 			</div>
 
 			<div className="space-y-1.5">
@@ -37,7 +37,7 @@ export function ToothPickerComplaintsSummary({
 							className="flex items-center justify-between p-2 rounded-xl bg-[var(--tg-card-inner)] border border-[var(--tg-border)] text-xs"
 						>
 							<div className="flex items-center gap-2 min-w-0">
-								<div className="w-7 h-7 rounded-lg bg-[var(--tg-accent)]/20 text-[var(--tg-accent)] font-bold flex items-center justify-center text-xs flex-shrink-0 border border-[var(--tg-accent)]/30">
+								<div className="w-7 h-7 rounded-lg bg-[var(--teal-soft)] text-[var(--tg-accent-fg)] font-bold flex items-center justify-center text-xs flex-shrink-0 border border-[var(--teal-border)]">
 									{c.toothNumber}
 								</div>
 								<div className="min-w-0">
@@ -45,11 +45,11 @@ export function ToothPickerComplaintsSummary({
 										<span>Зуб {c.toothNumber}</span>
 										<span className="text-[10px] text-[var(--tg-text-muted)]">({toothInfo.name})</span>
 									</div>
-									<div className="text-[11px] text-[var(--tg-accent)] font-medium flex items-center gap-1">
+									<div className="text-[11px] text-[var(--tg-accent-fg)] font-medium flex items-center gap-1">
 										<span>{catalogItem?.label}</span>
 										{c.cito && (
-											<span className="text-[9px] bg-red-500/20 text-red-600 dark:text-red-300 px-1 py-0.2 rounded font-bold border border-red-500/30">
-												⚡ Срочно
+											<span className="inline-flex items-center gap-0.5 text-[10px] bg-[var(--bad-bg)] text-[var(--bad-fg)] px-1.5 py-0.5 rounded font-bold border border-[var(--bad-fg)]/30">
+												<Zap size={10} aria-hidden="true" />Срочно
 											</span>
 										)}
 									</div>

@@ -42,7 +42,7 @@ export const CabinetTreatmentPlansTab: React.FC<CabinetTreatmentPlansTabProps> =
 		<div className="tg-section-header">
 			<div>
 				<h2 className="tg-section-title">Планы лечения и смета</h2>
-				<p className="tg-section-desc">Согласованные клинические этапы, прогресс и прозрачные расчеты</p>
+				<p className="tg-section-desc">Согласованные клинические этапы, прогресс и прозрачные расчёты</p>
 			</div>
 		</div>
 
@@ -81,7 +81,7 @@ export const CabinetTreatmentPlansTab: React.FC<CabinetTreatmentPlansTabProps> =
 									<div key={stage.id} className="flex items-center justify-between text-xs py-1">
 										<div className="flex items-center gap-2">
 											{stage.status === "completed" ? (
-												<CheckCircle2 size={14} className="text-[var(--primary)] shrink-0" />
+												<CheckCircle2 size={14} className="text-[var(--primary-text)] shrink-0" />
 											) : stage.status === "in_progress" ? (
 												<Clock size={14} className="text-[var(--warning)] shrink-0" />
 											) : (

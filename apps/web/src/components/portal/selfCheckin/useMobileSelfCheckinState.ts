@@ -316,7 +316,7 @@ export function useMobileSelfCheckinState(props: UseMobileSelfCheckinStateProps)
 				signedConsents: payload.signed.filter((c) => c.isSigned).map((c) => c.id),
 				somaticProfile: payload.somaticProfile,
 				queueTicket: qTicket || displayQueueTicket,
-				visitStatus: vStatus || (payload.isEmergency ? "⚡ В холле / Ожидает экстренного врача" : payload.isFirstTime ? "🆕 В холле / Ожидает первичного осмотра и оформления" : "В холле / Ожидает приёма"),
+				visitStatus: vStatus || (payload.isEmergency ? "В холле / Ожидает экстренного врача" : payload.isFirstTime ? "В холле / Ожидает первичного осмотра и оформления" : "В холле / Ожидает приёма"),
 			});
 			return;
 		} catch (err: unknown) {
@@ -329,7 +329,7 @@ export function useMobileSelfCheckinState(props: UseMobileSelfCheckinStateProps)
 					signedConsents: payload.signed.filter((c) => c.isSigned).map((c) => c.id),
 					somaticProfile: payload.somaticProfile,
 					queueTicket: payload.isEmergency ? "Талон № Э-01" : payload.isFirstTime ? "Талон № П-01" : displayQueueTicket,
-					visitStatus: payload.isEmergency ? "⚡ В холле / Ожидает экстренного врача" : payload.isFirstTime ? "🆕 В холле / Ожидает первичного осмотра и оформления" : "В холле / Ожидает приёма",
+					visitStatus: payload.isEmergency ? "В холле / Ожидает экстренного врача" : payload.isFirstTime ? "В холле / Ожидает первичного осмотра и оформления" : "В холле / Ожидает приёма",
 				});
 			}
 		} finally {

@@ -6,8 +6,8 @@
 export const PATIENT_ODONTOGRAM_CSS = `
 .patient-odontogram-arch-container {
 	padding: 14px;
-	background-color: var(--pc-bg, #0f172a);
-	border: 1px solid var(--pc-border, #334155);
+	background-color: var(--pc-bg);
+	border: 1px solid var(--pc-border);
 	border-radius: 12px;
 	display: flex;
 	flex-direction: column;
@@ -24,7 +24,7 @@ export const PATIENT_ODONTOGRAM_CSS = `
 }
 .patient-odontogram-jaw-title {
 	font-size: 12px;
-	color: var(--pc-text-muted, #94a3b8);
+	color: var(--pc-text-muted);
 	text-align: center;
 	margin-bottom: 6px;
 	font-weight: 700;
@@ -49,7 +49,7 @@ export const PATIENT_ODONTOGRAM_CSS = `
 .patient-odontogram-quadrant-title {
 	font-size: 12px;
 	font-weight: 700;
-	color: var(--pc-text-muted, #94a3b8);
+	color: var(--pc-text-muted);
 	text-align: center;
 }
 .patient-odontogram-teeth-row {
@@ -60,7 +60,7 @@ export const PATIENT_ODONTOGRAM_CSS = `
 }
 .patient-odontogram-divider {
 	height: 1px;
-	background-color: var(--pc-border, #334155);
+	background-color: var(--pc-border);
 	margin: 4px 0;
 	width: 100%;
 }
@@ -71,7 +71,7 @@ export const PATIENT_ODONTOGRAM_CSS = `
 		width: 100%;
 		max-width: 340px;
 		background: rgba(255, 255, 255, 0.02);
-		border: 1px solid var(--pc-border, #334155);
+		border: 1px solid var(--pc-border);
 		border-radius: 10px;
 		padding: 8px 4px;
 	}

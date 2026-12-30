@@ -13,8 +13,16 @@ export interface PatientHealthIndexCardProps {
 
 export const PatientHealthIndexCard: React.FC<PatientHealthIndexCardProps> = memo(({ healthIndex }) => {
 	const isExcellent = healthIndex.badgeStatus === "excellent";
-	const accentColor = isExcellent ? "var(--pc-success, #10b981)" : "var(--pc-accent-text, var(--pc-primary, #0d9488))";
+	const accentColor = isExcellent ? "var(--pc-success-fg)" : "var(--pc-accent-text)";
 	const accentLight = isExcellent ? "var(--pc-success-light, rgba(16, 185, 129, 0.14))" : "var(--pc-primary-light, rgba(13, 148, 136, 0.14))";
+	const toothCountWord =
+		healthIndex.totalTeeth % 10 === 1 && healthIndex.totalTeeth % 100 !== 11
+			? "зуб"
+			: healthIndex.totalTeeth % 10 >= 2 &&
+				  healthIndex.totalTeeth % 10 <= 4 &&
+				  (healthIndex.totalTeeth % 100 < 12 || healthIndex.totalTeeth % 100 > 14)
+				? "зуба"
+				: "зубов";
 
 	return (
 		<div
@@ -38,7 +46,7 @@ export const PatientHealthIndexCard: React.FC<PatientHealthIndexCardProps> = mem
 							Состояние полости рта
 						</strong>
 						<span style={{ fontSize: "12px", color: "var(--pc-text-muted)" }}>
-							{healthIndex.statusLabelRu} &bull; {healthIndex.totalTeeth} зуба
+							{healthIndex.statusLabelRu} &bull; {`${healthIndex.totalTeeth} ${toothCountWord}`}
 						</span>
 					</div>
 				</div>
@@ -92,7 +100,7 @@ export const PatientHealthIndexCard: React.FC<PatientHealthIndexCardProps> = mem
 						style={{
 							width: `${healthIndex.sanitationPercent}%`,
 							height: "100%",
-							backgroundColor: isExcellent ? "var(--pc-success, #10b981)" : "var(--primary, #0d9488)",
+							backgroundColor: isExcellent ? "var(--pc-success)" : "var(--pc-primary)",
 							transition: "width 0.4s ease",
 						}}
 					/>

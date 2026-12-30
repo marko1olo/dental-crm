@@ -91,7 +91,7 @@ export function generateMedicalCardExtractHtml(
 				(t) => `
         <td style="border: 1px solid #94a3b8; padding: 4px; text-align: center; width: 6.25%;">
           <div style="font-weight: 700; font-size: 11px; color: #0f172a;">${t}</div>
-          <div style="font-size: 9.5px; color: #0d9488; font-weight: 600; margin-top: 2px;">${escapeHtml(getToothStatusNotation(t))}</div>
+          <div style="font-size: 9.5px; color: #0f766e; font-weight: 600; margin-top: 2px;">${escapeHtml(getToothStatusNotation(t))}</div>
         </td>`,
 			)
 			.join("");
@@ -185,9 +185,9 @@ export function generateMedicalCardExtractHtml(
     
     .title-banner { text-align: center; margin: 14px 0 16px 0; }
     .title-banner h1 { margin: 0 0 4px 0; font-size: 15px; font-weight: 900; text-transform: uppercase; color: #0f172a; letter-spacing: 0.5px; }
-    .title-banner .sub { font-size: 11.5px; color: #0d9488; font-weight: 700; }
+    .title-banner .sub { font-size: 11.5px; color: #0f766e; font-weight: 700; }
     
-    .section-title { font-size: 12px; font-weight: 800; text-transform: uppercase; color: #0f172a; border-left: 3px solid #0d9488; padding-left: 8px; margin: 14px 0 8px 0; }
+    .section-title { font-size: 12px; font-weight: 800; color: #0f172a; border-left: 3px solid #0f766e; padding-left: 8px; margin: 14px 0 8px 0; }
     
     .patient-passport-grid { width: 100%; border-collapse: collapse; margin-bottom: 12px; font-size: 11px; }
     .patient-passport-grid td { padding: 4px 6px; vertical-align: top; border-bottom: 1px solid #f1f5f9; }
@@ -200,13 +200,13 @@ export function generateMedicalCardExtractHtml(
     
     .icd-list { margin: 4px 0; padding-left: 20px; font-size: 11.5px; }
     .icd-list li { margin-bottom: 4px; }
-    .icd-code { font-weight: 800; color: #0d9488; }
+    .icd-code { font-weight: 800; color: #0f766e; }
     
     .proc-table { width: 100%; border-collapse: collapse; margin: 8px 0 14px 0; font-size: 10.5px; }
     .proc-table th { background: #f1f5f9; border: 1px solid #cbd5e1; padding: 6px; text-align: left; font-size: 10px; text-transform: uppercase; }
     
     .signatures-block { display: flex; justify-content: space-between; align-items: flex-end; margin-top: 26px; padding-top: 14px; border-top: 1px solid #cbd5e1; }
-    .doctor-stamp-card { border: 2px solid #0d9488; border-radius: 8px; padding: 8px 14px; text-align: center; color: #0f766e; background: #f0fdfa; max-width: 250px; }
+    .doctor-stamp-card { border: 2px solid #0f766e; border-radius: 8px; padding: 8px 14px; text-align: center; color: #0f766e; background: #f0fdfa; max-width: 250px; }
     .doctor-stamp-card .stamp-title { font-size: 10.5px; font-weight: 800; text-transform: uppercase; margin-bottom: 2px; }
     .doctor-stamp-card .stamp-name { font-size: 12px; font-weight: 900; }
     .doctor-stamp-card .stamp-reg { font-size: 9.5px; color: #115e59; margin-top: 2px; }
@@ -320,7 +320,7 @@ export function generateMedicalCardExtractHtml(
     <div class="section-title">6. Заключение и план контрольного наблюдения</div>
     <div class="clinical-block">
       <div>${data.treatmentPlans[0] ? `Активный план лечения: ${escapeHtml(data.treatmentPlans[0].titleRu)} (выполнено ${escapeHtml(data.treatmentPlans[0].progressPercent)}%).` : "Состояние зубов и дёсен врач оценивает по осмотру и проведённым процедурам."}</div>
-      <div style="margin-top: 4px; font-weight: 700; color: #0d9488;">
+      <div style="margin-top: 4px; font-weight: 700; color: #0f766e;">
         Рекомендуем прийти на контрольный осмотр и профессиональную гигиену через 6 месяцев.
       </div>
     </div>

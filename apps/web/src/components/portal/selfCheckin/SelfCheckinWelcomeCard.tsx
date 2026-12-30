@@ -31,7 +31,7 @@ export const SelfCheckinWelcomeCard: React.FC<SelfCheckinWelcomeCardProps> = mem
 	return (
 		<div className="selfcheckin-welcome-card">
 			<span className="selfcheckin-welcome-icon">
-				<CheckCircle2 size={28} className="text-teal-600" />
+				<CheckCircle2 size={28} className="text-[var(--primary-text)]" />
 			</span>
 			<div>
 				<div
@@ -42,7 +42,7 @@ export const SelfCheckinWelcomeCard: React.FC<SelfCheckinWelcomeCardProps> = mem
 					{patientName ? (
 						<>
 							<span>Здравствуйте, </span>
-							<strong className="text-teal-700 dark:text-teal-300">
+							<strong className="text-[var(--primary-text)]">
 								{formatPatientDisplayName(patientName)}
 							</strong>
 							<span>!</span>
@@ -55,14 +55,14 @@ export const SelfCheckinWelcomeCard: React.FC<SelfCheckinWelcomeCardProps> = mem
 					{appointmentTime && doctorName ? (
 						<>
 							<div>
-								Ваш прием: <strong>{appointmentTime}</strong>
+								Ваш приём: <strong>{appointmentTime}</strong>
 							</div>
 							<div>
 								Врач: <strong>{doctorName}</strong>
 							</div>
 						</>
 					) : appointmentTime ? (
-						<div>Ваш прием: <strong>{appointmentTime}</strong></div>
+						<div>Ваш приём: <strong>{appointmentTime}</strong></div>
 					) : doctorName ? (
 						<div>Врач: <strong>{doctorName}</strong></div>
 					) : (

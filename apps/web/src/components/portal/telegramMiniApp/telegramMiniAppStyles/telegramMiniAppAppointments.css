@@ -40,27 +40,15 @@
 }
 
 .tg-badge-confirmed {
-	background: rgba(13, 148, 136, 0.15);
-	color: #0d9488;
-	border: 1px solid rgba(13, 148, 136, 0.35);
-}
-
-:root[data-theme="dark"] .tg-badge-confirmed,
-html.dark .tg-badge-confirmed {
-	background: rgba(20, 184, 166, 0.2);
-	color: #2dd4bf;
-	border-color: rgba(20, 184, 166, 0.4);
+	background: var(--teal-soft);
+	color: var(--tg-accent-fg);
+	border: 1px solid var(--teal-border);
 }
 
 .tg-badge-pending {
-	background: rgba(245, 158, 11, 0.15);
-	color: #d97706;
-	border: 1px solid rgba(245, 158, 11, 0.35);
-}
-
-:root[data-theme="dark"] .tg-badge-pending,
-html.dark .tg-badge-pending {
-	color: #fbbf24;
+	background: var(--warn-bg);
+	color: var(--warn-fg);
+	border: 1px solid color-mix(in srgb, var(--warn-fg) 35%, transparent);
 }
 
 .tg-badge-completed {

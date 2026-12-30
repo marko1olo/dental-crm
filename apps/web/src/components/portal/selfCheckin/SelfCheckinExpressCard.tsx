@@ -81,7 +81,7 @@ export const SelfCheckinExpressCard: React.FC<SelfCheckinExpressCardProps> = mem
 				fullWidth
 				multiline
 				clinicalAutonomy
-				className="selfcheckin-btn-kiosk-express min-h-[44px] sm:min-h-[54px] !h-auto py-1.5 sm:py-2 px-3 mb-1.5 sm:mb-2 !justify-start text-left border-[1.5px] border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary-hover,#0f766e)] dark:text-[#5eead4]"
+				className="selfcheckin-btn-kiosk-express min-h-[44px] sm:min-h-[54px] !h-auto py-1.5 sm:py-2 px-3 mb-1.5 sm:mb-2 !justify-start text-left border-[1.5px] border-[var(--primary)] bg-[var(--teal-soft)] text-[var(--primary-text)]"
 				onClick={handleExpressNormClick}
 				data-testid="kiosk-express-norm-btn"
 				title="Мгновенный самочекин: соматическая норма + получение талона очереди"
@@ -144,14 +144,14 @@ export const SelfCheckinExpressCard: React.FC<SelfCheckinExpressCardProps> = mem
 				leftIcon={<CheckCircle2 className="w-5 h-5 shrink-0" />}
 				title={
 					isSubmitting
-						? "Регистрация прибытия в клинику..."
+						? "Регистрируем прибытие в клинику"
 						: phoneDigits.length < 4
 							? "Введите 4 последние цифры номера телефона для подтверждения прибытия"
 							: "Подтвердить прибытие в клинику и получить талон"
 				}
 				data-testid="one-touch-checkin-btn"
 			>
-				{isSubmitting ? "Регистрация прибытия..." : "Я в клинике — Получить талон"}
+				{isSubmitting ? "Регистрируем прибытие" : "Я в клинике — Получить талон"}
 			</DenteButton>
 
 			{/* QR-code check-in button */}
@@ -160,7 +160,7 @@ export const SelfCheckinExpressCard: React.FC<SelfCheckinExpressCardProps> = mem
 				size="sm"
 				fullWidth
 				multiline
-				className="mt-1 sm:mt-1.5 max-sm:min-h-[44px] text-[var(--primary-hover,#0f766e)] dark:text-[#5eead4]"
+				className="mt-1 sm:mt-1.5 max-sm:min-h-[44px] text-[var(--primary-text)]"
 				leftIcon={<Ticket className="w-4 h-4 shrink-0" />}
 				onClick={() => {
 					if (phoneDigits.length < 4 && !patientName) {
