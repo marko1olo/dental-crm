@@ -105,7 +105,7 @@
 }
 
 .chair-delete-btn:hover:not(:disabled) {
-	background: var(--danger-soft, rgba(239, 68, 68, 0.1));
+	background: var(--danger-soft);
 	border-color: var(--danger, #ef4444);
 	color: var(--danger, #ef4444);
 }

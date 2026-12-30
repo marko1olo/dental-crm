@@ -24,7 +24,7 @@
 .inventory-stock-badge.low {
 	background: var(--bad-bg);
 	color: var(--bad-fg);
-	border: 1px solid var(--bad-line, rgba(239, 68, 68, 0.3));
+	border: 1px solid var(--bad-line);
 }
 
 .inventory-stock-badge.overdraft {

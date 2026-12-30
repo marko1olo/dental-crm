@@ -14,7 +14,7 @@
 
 :root {
 	/* Semantic component tokens */
-	--rose-soft: var(--rust-soft, var(--bad-bg));
+	--rose-soft: var(--rust-soft);
 }
 
 /* ==========================================================================

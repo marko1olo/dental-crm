@@ -209,7 +209,7 @@
 
 .priority-urgent {
 	border-left-color: var(--rust);
-	background: var(--danger-soft, var(--paper));
+	background: var(--danger-soft);
 }
 
 .priority-high {

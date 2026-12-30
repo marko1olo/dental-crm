@@ -6,7 +6,7 @@
    ========================================================================== */
 .hero-call-guidance {
 	background: var(--warn-bg);
-	border: 1px solid var(--warn-border, rgba(217, 119, 6, 0.3));
+	border: 1px solid var(--warn-border);
 	border-radius: 8px;
 	color: var(--warn-fg);
 	font-size: 13px;

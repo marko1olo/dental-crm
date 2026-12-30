@@ -32,7 +32,7 @@
 	font-weight: 700;
 	background: var(--bad-bg);
 	color: var(--bad-fg);
-	border: 1px solid var(--bad-line, var(--bad-fg));
+	border: 1px solid var(--bad-line);
 }
 
 /* Category & Treatment Badges */

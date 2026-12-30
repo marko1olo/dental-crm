@@ -36,11 +36,11 @@
 .inventory-action-btn.writeoff {
 	background: var(--bad-bg);
 	color: var(--bad-fg);
-	border-color: var(--bad-line, rgba(239, 68, 68, 0.25));
+	border-color: var(--bad-line);
 }
 
 .inventory-action-btn.writeoff:hover {
-	background: var(--bad-soft, rgba(239, 68, 68, 0.2));
+	background: var(--bad-soft);
 }
 
 .inventory-action-btn.arrival {

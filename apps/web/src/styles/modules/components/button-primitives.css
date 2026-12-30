@@ -349,7 +349,7 @@ button.text-button:active:not(:disabled) {
 button.danger-button,
 button.btn-danger,
 a.danger-button {
-	background: var(--rust-soft, rgba(239, 68, 68, 0.1));
+	background: var(--rust-soft);
 	border: 1px solid rgba(239, 68, 68, 0.35);
 	color: var(--rust, #b91c1c);
 	font-weight: 600;
@@ -361,7 +361,7 @@ a.danger-button {
 button.danger-button:hover:not(:disabled),
 button.btn-danger:hover:not(:disabled),
 a.danger-button:hover:not(:disabled) {
-	background: var(--rust-soft, rgba(239, 68, 68, 0.18));
+	background: var(--rust-soft);
 	border-color: var(--rust, #b91c1c);
 	color: var(--rust, #b91c1c);
 	transform: translateY(-1px);

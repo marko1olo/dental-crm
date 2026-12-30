@@ -225,10 +225,10 @@ describe("Batch 246: warn-bg/bad-bg CSS fallback zero & marketing badge token cl
 			[TARGET_24_CSS_FILES[17], ".guest-portal-icon-wrapper", "background", "var(--bad-bg)"],
 			[TARGET_24_CSS_FILES[18], ".clinical-diary__btn--danger, .vde-043__btn--danger", "border-color", "var(--bad-bg)"],
 			[TARGET_24_CSS_FILES[18], ".clinical-diary__btn--danger:hover:not(:disabled), .vde-043__btn--danger:hover:not(:disabled)", "background", "var(--bad-bg)"],
-			[TARGET_24_CSS_FILES[19], ".dente-btn-danger", "border-color", "var(--bad-line, var(--rust-soft, var(--bad-bg)))"],
-			[TARGET_24_CSS_FILES[19], ".dente-btn-danger:hover:not(:disabled)", "background", "var(--bad-soft, var(--bad-bg))"],
+			[TARGET_24_CSS_FILES[19], ".dente-btn-danger", "border-color", "var(--bad-line)"],
+			[TARGET_24_CSS_FILES[19], ".dente-btn-danger:hover:not(:disabled)", "background", "var(--bad-soft)"],
 			[TARGET_24_CSS_FILES[20], ".save-state-error", "background", "var(--bad-bg)"],
-			[TARGET_24_CSS_FILES[21], ":root", "--rose-soft", "var(--rust-soft, var(--bad-bg))"],
+			[TARGET_24_CSS_FILES[21], ":root", "--rose-soft", "var(--rust-soft)"],
 			[TARGET_24_CSS_FILES[22], ".patient-allergy-badge, .allergy-indicator", "background", "var(--bad-bg)"],
 			[TARGET_24_CSS_FILES[23], ".recording-icon-pulse", "background-color", "var(--bad-bg)"],
 		];
