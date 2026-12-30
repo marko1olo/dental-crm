@@ -4,6 +4,7 @@ import { isValidUuid } from "@dental/shared";
 import { withTenantWriteCtx, type TenantDb } from "../../../../db/rls.js";
 import { treatmentPlanStages, treatmentPlans } from "../../../../db/schema.js";
 import { extractIdempotencyKey } from "../../../../utils/httpIdempotency.js";
+import { TreatmentPlanRouteError } from "../../treatmentPlanRouteError.js";
 import { updateTreatmentPlanStageSchema } from "./schemas.js";
 
 function readStringRouteParam(params: unknown, key: string): string {
@@ -123,17 +124,19 @@ export async function handleUpdateTreatmentPlanStage(
 	const updateResult = tx ? await run(tx) : await withTenantWriteCtx(organizationId, run);
 
 	if (updateResult.kind === "plan_not_found") {
-		return reply.code(404).send({
-			error: "TreatmentPlanNotFound",
-			message: "План лечения не найден.",
-		});
+		throw new TreatmentPlanRouteError(
+			404,
+			"TreatmentPlanNotFound",
+			"План лечения не найден.",
+		);
 	}
 
 	if (updateResult.kind === "stage_not_found") {
-		return reply.code(404).send({
-			error: "StageNotFound",
-			message: "Этап плана лечения не найден.",
-		});
+		throw new TreatmentPlanRouteError(
+			404,
+			"StageNotFound",
+			"Этап плана лечения не найден.",
+		);
 	}
 
 	return reply.code(200).send({

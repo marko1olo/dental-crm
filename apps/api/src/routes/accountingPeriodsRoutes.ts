@@ -5,9 +5,8 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { defineTenantMutation, defineTenantQuery } from "../core/routeFactories.js";
-import { users } from "../db/schema.js";
 import { OWNER_ADMIN_ROLES } from "../security/identity.js";
-import { and, eq } from "drizzle-orm";
+import { resolveVerifiedActorUserId } from "../security/resolveVerifiedActorUserId.js";
 import {
 	closeAccountingPeriodInDb,
 	listAccountingPeriodsInDb,
@@ -32,25 +31,6 @@ const periodMutationBodySchema = z
 	.strict();
 
 const listPeriodsQuerySchema = z.object({}).strict();
-
-async function resolveVerifiedActorUserId(
-	tx: Parameters<typeof listAccountingPeriodsInDb>[0],
-	organizationId: string,
-	rawUserId: string | null | undefined,
-): Promise<string | null> {
-	if (
-		!rawUserId ||
-		!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(rawUserId)
-	) {
-		return null;
-	}
-	const [row] = await tx
-		.select({ id: users.id })
-		.from(users)
-		.where(and(eq(users.id, rawUserId), eq(users.organizationId, organizationId)))
-		.limit(1);
-	return row?.id ?? null;
-}
 
 export async function registerAccountingPeriodsRoutes(app: FastifyInstance): Promise<void> {
 	const registerList = (path: string) => {

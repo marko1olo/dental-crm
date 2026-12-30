@@ -75,10 +75,11 @@ const DEFAULT_RULES: Array<{ test: RegExp; rule: RateLimitRule }> = [
 				`portal-verify-otp|${req.ip ?? "unknown"}|${extractNormalizedPhoneSuffix(req)}`,
 		},
 	},
-	// F41 (R21 P1): перебор гарантийных сертификатов — строгий лимит на поиск по номеру.
+	// F41 (R21 P1) / Batch296: перебор гарантийных сертификатов и публичных QR-паспортов имплантатов —
+	// строгий лимит 5/мин на поиск по номеру или токену.
 	// ДО: 30/мин на catch-all ^/api/public/ (слабые фолбэк-номера вскрывались ~за сутки).
 	{
-		test: /^\/api\/public\/warranty\//,
+		test: /^\/api\/public\/(?:warranty|implant-passport)\//,
 		rule: { max: 5, timeWindow: "1 minute" },
 	},
 	// F41 (R21 P2): /api/v1/public/budgets/* ранее не матчил ^/api/public/ и работал на фолбэке 600/мин.

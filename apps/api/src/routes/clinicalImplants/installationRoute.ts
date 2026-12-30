@@ -13,7 +13,7 @@ import {
 import { type SQL, and, asc, eq, inArray, or, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { defineTenantMutation } from "../../core/routeFactories.js";
-import { onTenantTxCommit } from "../../db/rls.js";
+import { onTenantTxCommit, type TenantDb } from "../../db/rls.js";
 import {
 	clinicSettingsV2,
 	implantCatalogItems,
@@ -219,7 +219,7 @@ function buildToothSpecsToProcess(
 	return uniqueTeeth.map((toothNum) => resolveSingleToothSpec(input, toothNum));
 }
 
-class ImplantInstallationHttpError extends Error {
+export class ImplantInstallationHttpError extends Error {
 	readonly statusCode: number;
 	readonly errorCode: string;
 	readonly details?: unknown;
@@ -231,6 +231,58 @@ class ImplantInstallationHttpError extends Error {
 		this.errorCode = errorCode;
 		if (details !== undefined) {
 			this.details = details;
+		}
+	}
+}
+
+export async function upsertImplantWarrantyCertificatesInTx(
+	tx: TenantDb,
+	rows: Array<typeof warrantyCertificates.$inferInsert>,
+): Promise<void> {
+	if (rows.length === 0) return;
+	// Дедуплицируем по certificateNumber внутри одного батча, чтобы ON CONFLICT DO UPDATE не падал с 21000.
+	// Конфликт разных patientId внутри одного батча явно отклоняем 409, не перехватывая чужой паспорт.
+	const dedupedByCertNum = new Map<string, typeof warrantyCertificates.$inferInsert>();
+	for (const row of rows) {
+		const existing = dedupedByCertNum.get(row.certificateNumber);
+		if (existing && existing.patientId !== row.patientId) {
+			throw new ImplantInstallationHttpError(
+				409,
+				"CertificateNumberConflict",
+				"Гарантийный сертификат с таким номером уже зарегистрирован для другого пациента.",
+			);
+		}
+		dedupedByCertNum.set(row.certificateNumber, row);
+	}
+	const dedupedWarranties = Array.from(dedupedByCertNum.values());
+	for (const chunk of chunkBatchRows(dedupedWarranties)) {
+		const upsertedRows = await tx
+			.insert(warrantyCertificates)
+			.values(chunk)
+			.onConflictDoUpdate({
+				target: [
+					warrantyCertificates.organizationId,
+					warrantyCertificates.certificateNumber,
+				],
+				set: {
+					status: "active",
+					itemsJson: sql`excluded.items_json`,
+					warrantyMonths: sql`excluded.warranty_months`,
+					serviceLifeMonths: sql`excluded.service_life_months`,
+					expiresAt: sql`excluded.expires_at`,
+					nextRecallDate: sql`excluded.next_recall_date`,
+					integritySha256: sql`excluded.integrity_sha256`,
+					updatedAt: sql`excluded.updated_at`,
+				},
+				setWhere: eq(warrantyCertificates.patientId, sql`excluded.patient_id`),
+			})
+			.returning({ id: warrantyCertificates.id });
+		if (upsertedRows.length !== chunk.length) {
+			throw new ImplantInstallationHttpError(
+				409,
+				"CertificateNumberConflict",
+				"Гарантийный сертификат с таким номером уже зарегистрирован для другого пациента.",
+			);
 		}
 	}
 }
@@ -795,35 +847,7 @@ export function registerInstallationRoute(app: FastifyInstance) {
 					}
 				}
 
-				if (warrantyRowsToInsert.length > 0) {
-					// Дедуплицируем по certificateNumber внутри одного батча, чтобы ON CONFLICT DO UPDATE не падал с 21000
-					const dedupedWarranties = Array.from(
-						new Map(
-							warrantyRowsToInsert.map((row) => [row.certificateNumber, row]),
-						).values(),
-					);
-					for (const chunk of chunkBatchRows(dedupedWarranties)) {
-						await tx
-							.insert(warrantyCertificates)
-							.values(chunk)
-							.onConflictDoUpdate({
-								target: [
-									warrantyCertificates.organizationId,
-									warrantyCertificates.certificateNumber,
-								],
-								set: {
-									status: "active",
-									itemsJson: sql`excluded.items_json`,
-									warrantyMonths: sql`excluded.warranty_months`,
-									serviceLifeMonths: sql`excluded.service_life_months`,
-									expiresAt: sql`excluded.expires_at`,
-									nextRecallDate: sql`excluded.next_recall_date`,
-									integritySha256: sql`excluded.integrity_sha256`,
-									updatedAt: sql`excluded.updated_at`,
-								},
-							});
-					}
-				}
+				await upsertImplantWarrantyCertificatesInTx(tx, warrantyRowsToInsert);
 
 			// Трансляция протокола SOAP в медицинскую карту приёма EMR (Мандат 8wy)
 			// Досье S07-D6: без явного visitId протокол операции НЕ дописывается

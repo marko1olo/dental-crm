@@ -9,7 +9,9 @@ import {
 } from "../../../../db/schema.js";
 import { debtNumericText, rublesFromKopecks } from "../../../../money/patientDebt.js";
 import { getRequestIdentity } from "../../../../security/identity.js";
+import { resolveVerifiedActorUserId } from "../../../../security/resolveVerifiedActorUserId.js";
 import { extractIdempotencyKey } from "../../../../utils/httpIdempotency.js";
+import { TreatmentPlanRouteError } from "../../treatmentPlanRouteError.js";
 import {
 	ensurePatientInOrganization,
 	numeric,
@@ -45,6 +47,7 @@ export async function handleUpsertPatientTreatmentPlan(
 	preResolvedOrgId?: string,
 	tx?: TenantDb,
 	patientIdParam?: string,
+	actorUserIdParam?: string | null | undefined,
 ) {
 	const idempotencyKey = extractIdempotencyKey(request);
 	if (idempotencyKey) {
@@ -253,9 +256,15 @@ export async function handleUpsertPatientTreatmentPlan(
 					const revisedPlanId = savedPlanId;
 					try {
 						await withSavepoint(executor, async (spTx) => {
+							const actorUserId = await resolveVerifiedActorUserId(
+								spTx,
+								organizationId,
+								actorUserIdParam,
+								request,
+							);
 							await spTx.insert(auditEvents).values({
 								organizationId,
-								actorUserId: identity.userId ?? null,
+								actorUserId,
 								entityType: "treatment_plan",
 								entityId: revisedPlanId,
 								action: "TREATMENT_PLAN_REVISED",
@@ -319,9 +328,15 @@ export async function handleUpsertPatientTreatmentPlan(
 					const createdPlanId = savedPlanId;
 					try {
 						await withSavepoint(executor, async (spTx) => {
+							const actorUserId = await resolveVerifiedActorUserId(
+								spTx,
+								organizationId,
+								actorUserIdParam,
+								request,
+							);
 							await spTx.insert(auditEvents).values({
 								organizationId,
-								actorUserId: identity.userId ?? null,
+								actorUserId,
 								entityType: "treatment_plan",
 								entityId: createdPlanId,
 								action: "TREATMENT_PLAN_CREATED",
@@ -383,12 +398,23 @@ export async function handleUpsertPatientTreatmentPlan(
 	}
 
 	if (upsertResult && "patientNotFound" in upsertResult) {
-		return reply.code(404).send({ error: "PatientNotFound" });
+		throw new TreatmentPlanRouteError(
+			404,
+			"PatientNotFound",
+			"Пациент не найден в базе вашей клиники.",
+		);
 	}
 
 	if (!upsertResult || !upsertResult.savedPlanId) {
-		return reply.code(input.id ? 404 : 500).send({
-			error: input.id ? "TreatmentPlanNotFound" : "TreatmentPlanSaveFailed",
+		if (input.id) {
+			throw new TreatmentPlanRouteError(
+				404,
+				"TreatmentPlanNotFound",
+				"План лечения не найден.",
+			);
+		}
+		return reply.code(500).send({
+			error: "TreatmentPlanSaveFailed",
 		});
 	}
 

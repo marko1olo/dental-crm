@@ -16,7 +16,8 @@ import {
 	updateServiceCatalogItemInDb,
 	upsertServiceBomInDb,
 } from "../../db/pricelistQuery.js";
-import { getRequestIdentity, requireOrganizationId } from "../../security/identity.js";
+import { requireOrganizationId } from "../../security/identity.js";
+import { resolveVerifiedActorUserId } from "../../security/resolveVerifiedActorUserId.js";
 import {
 	parseSettingsPayload,
 	serviceCatalogMutationRejection,
@@ -84,11 +85,6 @@ function snapshotServiceCatalogItem(item: ServiceCatalogItem) {
 	};
 }
 
-function resolveCatalogActorUserId(request: FastifyRequest): string | null {
-	const userId = getRequestIdentity(request).userId;
-	return userId && isValidUuid(userId) ? userId : null;
-}
-
 async function runWithOptionalWriteTx<T>(
 	orgId: string,
 	tx: TenantDb | undefined,
@@ -126,11 +122,12 @@ export async function handleCreateCatalogItem(
 		const created = await runWithOptionalWriteTx(orgId, tx, async (activeTx) =>
 			withSavepoint(activeTx, async (spTx) => {
 				const item = await createServiceCatalogItemInDb(orgId, input, spTx);
+				const actorUserId = await resolveVerifiedActorUserId(spTx, orgId, undefined, request);
 				await recordAuditWithMetaInTx(spTx, orgId, {
 					entityType: "service_catalog_item",
 					entityId: item.id,
 					action: "pricelist_create",
-					actorUserId: resolveCatalogActorUserId(request),
+					actorUserId,
 					ipAddress: request.ip ?? null,
 					reason: `Добавлена услуга прайса: ${item.code} — ${item.title}`,
 					meta: {
@@ -247,11 +244,12 @@ export async function handleUpdateCatalogItem(
 					input,
 					spTx,
 				);
+				const actorUserId = await resolveVerifiedActorUserId(spTx, orgId, undefined, request);
 				await recordAuditWithMetaInTx(spTx, orgId, {
 					entityType: "service_catalog_item",
 					entityId: serviceId,
 					action: "price_edit",
-					actorUserId: resolveCatalogActorUserId(request),
+					actorUserId,
 					ipAddress: request.ip ?? null,
 					reason: `Изменена позиция прайса: ${item.code} — ${item.title}`,
 					meta: {
@@ -311,11 +309,12 @@ export async function handleDeactivateCatalogItem(
 					serviceId,
 					activeTx,
 				);
+				const actorUserId = await resolveVerifiedActorUserId(activeTx, orgId, undefined, request);
 				await recordAuditWithMetaInTx(activeTx, orgId, {
 					entityType: "service_catalog_item",
 					entityId: serviceId,
 					action: "pricelist_archive",
-					actorUserId: resolveCatalogActorUserId(request),
+					actorUserId,
 					ipAddress: request.ip ?? null,
 					reason: `Архивирована услуга прайса: ${item.code} — ${item.title}`,
 					meta: {

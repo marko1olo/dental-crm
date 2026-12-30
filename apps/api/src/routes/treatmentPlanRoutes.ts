@@ -110,8 +110,16 @@ export const treatmentPlanRoutes: FastifyPluginAsync = async (server) => {
 			authOptions: TREATMENT_PLAN_WRITE_AUTH,
 			idempotency: "optional_header",
 			paramsSchema: treatmentPlanPatientParamsSchema,
-			execute: async ({ req, reply, organizationId, tx, params }) =>
-				handleUpsertPatientTreatmentPlan(req, reply, organizationId, tx, params.patientId),
+			onHandlerError: handleTreatmentPlanRouteError,
+			execute: async ({ req, reply, organizationId, tx, params, principal }) =>
+				handleUpsertPatientTreatmentPlan(
+					req,
+					reply,
+					organizationId,
+					tx,
+					params.patientId,
+					principal.userId,
+				),
 		});
 	}
 
@@ -182,6 +190,7 @@ export const treatmentPlanRoutes: FastifyPluginAsync = async (server) => {
 		authOptions: TREATMENT_PLAN_WRITE_AUTH,
 		idempotency: "optional_header",
 		paramsSchema: treatmentPlanStageParamsSchema,
+		onHandlerError: handleTreatmentPlanRouteError,
 		execute: async ({ req, reply, organizationId, tx, params }) =>
 			handleUpdateTreatmentPlanStage(req, reply, organizationId, tx, params.id, params.stageId),
 	});

@@ -3,7 +3,8 @@ import type { FastifyReply } from "fastify";
 export type TreatmentPlanRouteErrorCode =
 	| "ValidationError"
 	| "TreatmentPlanNotFound"
-	| "PatientNotFound";
+	| "PatientNotFound"
+	| "StageNotFound";
 
 export interface TreatmentPlanRouteErrorOptions {
 	readonly includeSuccessFalse?: boolean | undefined;
