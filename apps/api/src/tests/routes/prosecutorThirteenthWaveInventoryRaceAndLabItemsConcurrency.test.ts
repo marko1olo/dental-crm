@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
+import { generateUuidV7 } from "@dental/shared";
 import { and, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { withTenantReadCtx } from "../../db/rls.js";
@@ -14,13 +15,21 @@ import {
 } from "../../db/schema.js";
 import { inventoryRoutes } from "../../routes/inventory.js";
 import { registerLabRoutes } from "../../routes/lab/index.js";
-import { authTokenSecret } from "../../security/authSecret.js";
+import { authTokenSecret, resetAuthSecretCacheForTests } from "../../security/authSecret.js";
+import {
+	CLINIC_TOKEN_HEADER,
+	ORGANIZATION_HEADER,
+	STAFF_TOKEN_HEADER,
+	invalidateStaffSessionCache,
+} from "../../security/identity.js";
+import { issueStaffSession } from "../../security/staffSessionService.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 import {
 	fixtureUuid,
 	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "../support/fixtureOrganizations.js";
+import { withTxLocalRlsTesterRole } from "../support/rlsTesterRole.js";
 import { createTenantTestApp } from "../support/tenantTestApp.js";
 
 /**
@@ -42,6 +51,7 @@ import { createTenantTestApp } from "../support/tenantTestApp.js";
  */
 
 const FIXTURE = "prosecutorWave13";
+const TEST_SECRET = "prosecutor-wave13-route-secret-".padEnd(48, "3");
 const ORG_A = fixtureUuid(FIXTURE, 1);
 const ORG_B = fixtureUuid(FIXTURE, 2);
 
@@ -59,54 +69,69 @@ const LAB_ORDER_B_ID = fixtureUuid(FIXTURE, 41);
 
 describe("PROSECUTOR 2: ТРИНАДЦАТАЯ ВОЛНА (INVENTORY STOCK RACE & LAB ITEMS CONCURRENCY)", () => {
 	let app: FastifyInstance;
-	let headersOrgA: Record<string, string>;
-	let headersOrgB: Record<string, string>;
-	const savedEnv: Record<string, string | undefined> = {};
+	let clinicTokenA = "";
+	let staffTokenA = "";
+	let clinicTokenB = "";
+	let staffTokenB = "";
+
+	const savedEnv = {
+		DENTE_SCHEDULE_ALLOW_UNGUARDED_MUTATIONS:
+			process.env.DENTE_SCHEDULE_ALLOW_UNGUARDED_MUTATIONS,
+		DENTE_SCHEDULE_ALLOW_UNGUARDED_READS:
+			process.env.DENTE_SCHEDULE_ALLOW_UNGUARDED_READS,
+		DENTE_CLINICAL_ALLOW_UNGUARDED_READS:
+			process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS,
+		DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS:
+			process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS,
+		DENTE_CLINICAL_ADMIN_SECRET: process.env.DENTE_CLINICAL_ADMIN_SECRET,
+		DENTE_DEV_ALLOW_HEADER_ORG: process.env.DENTE_DEV_ALLOW_HEADER_ORG,
+		AUTH_TOKEN_SECRET: process.env.AUTH_TOKEN_SECRET,
+		NODE_ENV: process.env.NODE_ENV,
+	};
+
+	function orgAHeaders(withIdempotency = false): Record<string, string> {
+		return {
+			[CLINIC_TOKEN_HEADER]: clinicTokenA,
+			[STAFF_TOKEN_HEADER]: staffTokenA,
+			"content-type": "application/json",
+			...(withIdempotency ? { "idempotency-key": generateUuidV7() } : {}),
+		};
+	}
+
+	function orgBHeaders(
+		withIdempotency = false,
+		spoofOrgId?: string,
+	): Record<string, string> {
+		return {
+			[CLINIC_TOKEN_HEADER]: clinicTokenB,
+			[STAFF_TOKEN_HEADER]: staffTokenB,
+			"content-type": "application/json",
+			...(withIdempotency ? { "idempotency-key": generateUuidV7() } : {}),
+			...(spoofOrgId
+				? { [ORGANIZATION_HEADER]: spoofOrgId, organizationid: spoofOrgId }
+				: {}),
+		};
+	}
 
 	before(async () => {
-		for (const key of [
-			"DENTE_SCHEDULE_ALLOW_UNGUARDED_MUTATIONS",
-			"DENTE_SCHEDULE_ALLOW_UNGUARDED_READS",
-			"DENTE_CLINICAL_ALLOW_UNGUARDED_READS",
-			"DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS",
-			"DENTE_DEV_ALLOW_HEADER_ORG",
-			"NODE_ENV",
-		]) {
-			savedEnv[key] = process.env[key];
-		}
-		process.env.DENTE_SCHEDULE_ALLOW_UNGUARDED_MUTATIONS = "1";
-		process.env.DENTE_SCHEDULE_ALLOW_UNGUARDED_READS = "1";
-		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS = "1";
-		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS = "1";
-		process.env.DENTE_DEV_ALLOW_HEADER_ORG = "1";
-		process.env.NODE_ENV = "development";
+		process.env.DENTE_SCHEDULE_ALLOW_UNGUARDED_MUTATIONS = "0";
+		process.env.DENTE_SCHEDULE_ALLOW_UNGUARDED_READS = "0";
+		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS = "0";
+		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS = "0";
+		Reflect.deleteProperty(process.env, "DENTE_CLINICAL_ADMIN_SECRET");
+		process.env.DENTE_DEV_ALLOW_HEADER_ORG = "0";
+		process.env.AUTH_TOKEN_SECRET = TEST_SECRET;
+		process.env.NODE_ENV = "test";
+		resetAuthSecretCacheForTests();
 
 		app = createTenantTestApp();
 		await app.register(inventoryRoutes, { prefix: "/api/inventory" });
 		await registerLabRoutes(app);
 		await app.ready();
 
-		const tokenA = signToken(
-			{ organizationId: ORG_A, userId: USER_A, role: "doctor" },
-			authTokenSecret(),
-		);
-		headersOrgA = {
-			"x-dente-clinic-token": tokenA,
-			"x-dente-staff-token": tokenA,
-			"x-organization-id": ORG_A,
-			"content-type": "application/json",
-		};
-
-		const tokenB = signToken(
-			{ organizationId: ORG_B, userId: USER_B, role: "doctor" },
-			authTokenSecret(),
-		);
-		headersOrgB = {
-			"x-dente-clinic-token": tokenB,
-			"x-dente-staff-token": tokenB,
-			"x-organization-id": ORG_B,
-			"content-type": "application/json",
-		};
+		const secret = authTokenSecret();
+		clinicTokenA = signToken({ organizationId: ORG_A, type: "clinic" }, secret, 3600);
+		clinicTokenB = signToken({ organizationId: ORG_B, type: "clinic" }, secret, 3600);
 
 		await purgeFixtureOrganizations([ORG_A, ORG_B]);
 		// Начальная фикстура для ORG_A
@@ -223,15 +248,43 @@ describe("PROSECUTOR 2: ТРИНАДЦАТАЯ ВОЛНА (INVENTORY STOCK RACE 
 					clinicalNotes: "Чужой заказ ЗТЛ",
 				});
 		});
+
+		staffTokenA = (
+			await issueStaffSession({
+				organizationId: ORG_A,
+				user: {
+					id: USER_A,
+					fullName: "Кладовщик-Ортопед А",
+					role: "doctor",
+					isMedicalWorker: true,
+					canSignMedicalRecords: true,
+				},
+			})
+		).staffToken;
+		staffTokenB = (
+			await issueStaffSession({
+				organizationId: ORG_B,
+				user: {
+					id: USER_B,
+					fullName: "Врач Чужой Б",
+					role: "doctor",
+					isMedicalWorker: true,
+					canSignMedicalRecords: true,
+				},
+			})
+		).staffToken;
 	});
 
 	after(async () => {
+		invalidateStaffSessionCache(USER_A, ORG_A);
+		invalidateStaffSessionCache(USER_B, ORG_B);
 		await purgeFixtureOrganizations([ORG_A, ORG_B]);
+		await app.close();
 		for (const [key, val] of Object.entries(savedEnv)) {
-			if (val === undefined) delete process.env[key];
+			if (val === undefined) Reflect.deleteProperty(process.env, key);
 			else process.env[key] = val;
 		}
-		await app.close();
+		resetAuthSecretCacheForTests();
 	});
 
 	// =========================================================================
@@ -243,7 +296,7 @@ describe("PROSECUTOR 2: ТРИНАДЦАТАЯ ВОЛНА (INVENTORY STOCK RACE 
 			app.inject({
 				method: "PATCH",
 				url: `/api/inventory/${ORG_A}/${ITEM_STOCK_1_ID}/stock`,
-				headers: headersOrgA,
+				headers: orgAHeaders(true),
 				payload: {
 					adjustment: -1,
 				},
@@ -328,7 +381,7 @@ describe("PROSECUTOR 2: ТРИНАДЦАТАЯ ВОЛНА (INVENTORY STOCK RACE 
 			app.inject({
 				method: "PATCH",
 				url: `/api/inventory/${ORG_A}/${ITEM_BIDIRECTIONAL_ID}/stock`,
-				headers: headersOrgA,
+				headers: orgAHeaders(true),
 				payload: { adjustment: 2 },
 			}),
 		);
@@ -344,7 +397,7 @@ describe("PROSECUTOR 2: ТРИНАДЦАТАЯ ВОЛНА (INVENTORY STOCK RACE 
 			app.inject({
 				method: "PATCH",
 				url: `/api/inventory/${ORG_A}/${ITEM_BIDIRECTIONAL_ID}/stock`,
-				headers: headersOrgA,
+				headers: orgAHeaders(true),
 				payload: { adjustment: -1 },
 			}),
 		);
@@ -394,7 +447,7 @@ describe("PROSECUTOR 2: ТРИНАДЦАТАЯ ВОЛНА (INVENTORY STOCK RACE 
 		const response = await app.inject({
 			method: "PATCH",
 			url: `/api/inventory/${ORG_A}/${ITEM_STOCK_1_ID}/stock`,
-			headers: headersOrgB, // Токен Организации Б!
+			headers: orgBHeaders(true),
 			payload: { adjustment: -1 },
 		});
 
@@ -424,7 +477,7 @@ describe("PROSECUTOR 2: ТРИНАДЦАТАЯ ВОЛНА (INVENTORY STOCK RACE 
 			app.inject({
 				method: "POST",
 				url: `/api/lab/orders/${LAB_ORDER_A_ID}/items`,
-				headers: headersOrgA,
+				headers: orgAHeaders(true),
 				payload: {
 					toothFdi,
 					restorationType: "crown_monolithic",
@@ -492,7 +545,7 @@ describe("PROSECUTOR 2: ТРИНАДЦАТАЯ ВОЛНА (INVENTORY STOCK RACE 
 		const response = await app.inject({
 			method: "POST",
 			url: `/api/lab/orders/${LAB_ORDER_A_ID}/items`,
-			headers: headersOrgB, // Токен Клиники Б!
+			headers: orgBHeaders(true),
 			payload: {
 				toothFdi: 23,
 				restorationType: "inlay",
@@ -548,7 +601,7 @@ describe("PROSECUTOR 2: ТРИНАДЦАТАЯ ВОЛНА (INVENTORY STOCK RACE 
 		const response = await app.inject({
 			method: "POST",
 			url: `/api/lab/orders/${nonExistentOrderId}/items`,
-			headers: headersOrgA,
+			headers: orgAHeaders(true),
 			payload: {
 				toothFdi: 46,
 				restorationType: "crown_monolithic",
@@ -571,6 +624,116 @@ describe("PROSECUTOR 2: ТРИНАДЦАТАЯ ВОЛНА (INVENTORY STOCK RACE 
 
 		console.log(
 			"[ВЕКТОР 13.6 ОТБИТ]: Корректная обработка несуществующих заказов подтверждена (404).",
+		);
+	});
+
+	// =========================================================================
+	// ВЕКТОР 13.7: FORCE RLS И ЗАЩИТА ОТ ПОДМЕНЫ x-organization-id
+	// =========================================================================
+	test("ВЕКТОР 13.7 [FORCE RLS & SPOOF GUARD]: 401 без токена, подмена x-organization-id и FORCE RLS", async () => {
+		for (const req of [
+			{
+				method: "PATCH" as const,
+				url: `/api/inventory/${ORG_A}/${ITEM_STOCK_1_ID}/stock`,
+				payload: { adjustment: -1 },
+			},
+			{
+				method: "GET" as const,
+				url: `/api/lab/orders/${LAB_ORDER_A_ID}/items`,
+			},
+			{
+				method: "POST" as const,
+				url: `/api/lab/orders/${LAB_ORDER_A_ID}/items`,
+				payload: {
+					toothFdi: 24,
+					restorationType: "crown_monolithic",
+					material: "zirconia_multilayer_gradient",
+					shadeSystem: "VITA_CLASSICAL",
+					shadeFinal: "A2",
+					priceRub: 4500,
+				},
+			},
+		]) {
+			const unauth = await app.inject({
+				method: req.method,
+				url: req.url,
+				headers: {
+					[ORGANIZATION_HEADER]: ORG_A,
+					organizationid: ORG_A,
+					"content-type": "application/json",
+					...(req.method === "GET" ? {} : { "idempotency-key": generateUuidV7() }),
+				},
+				...(req.payload ? { payload: req.payload } : {}),
+			});
+			assert.equal(unauth.statusCode, 401, `${req.method} ${req.url}: ${unauth.body}`);
+		}
+
+		const spoofStock = await app.inject({
+			method: "PATCH",
+			url: `/api/inventory/${ORG_A}/${ITEM_STOCK_1_ID}/stock`,
+			headers: orgBHeaders(true, ORG_A),
+			payload: { adjustment: -1 },
+		});
+		assert.equal(spoofStock.statusCode, 403, spoofStock.body);
+
+		const spoofLabList = await app.inject({
+			method: "GET",
+			url: `/api/lab/orders/${LAB_ORDER_A_ID}/items`,
+			headers: orgBHeaders(false, ORG_A),
+		});
+		assert.equal(spoofLabList.statusCode, 200, spoofLabList.body);
+		const spoofLabListBody = spoofLabList.json() as { items: Array<{ id: string }> };
+		assert.equal(spoofLabListBody.items.length, 0);
+
+		const spoofLabInsert = await app.inject({
+			method: "POST",
+			url: `/api/lab/orders/${LAB_ORDER_A_ID}/items`,
+			headers: orgBHeaders(true, ORG_A),
+			payload: {
+				toothFdi: 25,
+				restorationType: "inlay",
+				material: "composite_lab_nanohybrid",
+				shadeSystem: "VITA_CLASSICAL",
+				shadeFinal: "A1",
+				priceRub: 2500,
+			},
+		});
+		assert.equal(spoofLabInsert.statusCode, 404, spoofLabInsert.body);
+
+		const tables = [
+			"organizations",
+			"users",
+			"patients",
+			"inventory_items",
+			"inventory_transactions",
+			"lab_orders",
+			"lab_items",
+		];
+
+		await withTxLocalRlsTesterRole(
+			{ tenantId: ORG_B, selectTables: tables },
+			async (tx) => {
+				assert.equal((await tx.select({ id: organizations.id }).from(organizations).where(eq(organizations.id, ORG_A))).length, 0);
+				assert.equal((await tx.select({ id: users.id }).from(users).where(eq(users.organizationId, ORG_A))).length, 0);
+				assert.equal((await tx.select({ id: patients.id }).from(patients).where(eq(patients.organizationId, ORG_A))).length, 0);
+				assert.equal((await tx.select({ id: inventoryItems.id }).from(inventoryItems).where(eq(inventoryItems.organizationId, ORG_A))).length, 0);
+				assert.equal((await tx.select({ id: inventoryTransactions.id }).from(inventoryTransactions).where(eq(inventoryTransactions.organizationId, ORG_A))).length, 0);
+				assert.equal((await tx.select({ id: labOrders.id }).from(labOrders).where(eq(labOrders.organizationId, ORG_A))).length, 0);
+				assert.equal((await tx.select({ id: labItems.id }).from(labItems).where(eq(labItems.organizationId, ORG_A))).length, 0);
+			},
+		);
+
+		await withTxLocalRlsTesterRole(
+			{ tenantId: ORG_A, selectTables: tables },
+			async (tx) => {
+				assert.equal((await tx.select({ id: organizations.id }).from(organizations).where(eq(organizations.id, ORG_A))).length, 1);
+				assert.equal((await tx.select({ id: users.id }).from(users).where(eq(users.organizationId, ORG_A))).length, 1);
+				assert.equal((await tx.select({ id: patients.id }).from(patients).where(eq(patients.organizationId, ORG_A))).length, 1);
+				assert.equal((await tx.select({ id: inventoryItems.id }).from(inventoryItems).where(eq(inventoryItems.organizationId, ORG_A))).length, 2);
+				assert.ok((await tx.select({ id: inventoryTransactions.id }).from(inventoryTransactions).where(eq(inventoryTransactions.organizationId, ORG_A))).length >= 10);
+				assert.equal((await tx.select({ id: labOrders.id }).from(labOrders).where(eq(labOrders.organizationId, ORG_A))).length, 1);
+				assert.equal((await tx.select({ id: labItems.id }).from(labItems).where(eq(labItems.organizationId, ORG_A))).length, 10);
+			},
 		);
 	});
 });

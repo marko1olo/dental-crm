@@ -1,7 +1,7 @@
 import { generateUuidV7 } from "@dental/shared";
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
-import { and, desc, eq, or } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { db } from "../../db/client.js";
 import {
@@ -18,8 +18,13 @@ import {
 import { registerPatientDuplicateRoutes } from "../../routes/patientDuplicates.js";
 import { registerPublicBookingRoutes } from "../../routes/publicBooking/index.js";
 import { registerScheduleRoutes } from "../../routes/schedule.js";
-import { authTokenSecret } from "../../security/authSecret.js";
-import { invalidateStaffSessionCache } from "../../security/identity.js";
+import { authTokenSecret, resetAuthSecretCacheForTests } from "../../security/authSecret.js";
+import {
+	CLINIC_TOKEN_HEADER,
+	ORGANIZATION_HEADER,
+	STAFF_TOKEN_HEADER,
+	invalidateStaffSessionCache,
+} from "../../security/identity.js";
 import { issueStaffSession } from "../../security/staffSessionService.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 import {
@@ -27,6 +32,7 @@ import {
 	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "../support/fixtureOrganizations.js";
+import { withTxLocalRlsTesterRole } from "../support/rlsTesterRole.js";
 import { createTenantTestApp } from "../support/tenantTestApp.js";
 
 /**
@@ -45,11 +51,16 @@ import { createTenantTestApp } from "../support/tenantTestApp.js";
  */
 
 const FIXTURE = "prosecutorWave11";
+const TEST_SECRET = "prosecutor-wave11-route-secret-".padEnd(48, "1");
 const ORG_ID = fixtureUuid(FIXTURE, 1);
 const CLINIC_ID = fixtureUuid(FIXTURE, 2);
 
 const CHAIR_ID = fixtureUuid(FIXTURE, 10);
 const DOCTOR_ID = fixtureUuid(FIXTURE, 20);
+
+const ALIEN_ORG_ID = fixtureUuid(FIXTURE, 101);
+const ALIEN_CLINIC_ID = fixtureUuid(FIXTURE, 102);
+const ALIEN_DOCTOR_ID = fixtureUuid(FIXTURE, 103);
 
 const PATIENT_PRIMARY_ID = fixtureUuid(FIXTURE, 30);
 const PATIENT_DUPLICATE_ID = fixtureUuid(FIXTURE, 31);
@@ -66,27 +77,70 @@ function futureIso(daysAhead: number, timeStr: string): string {
 
 describe("PROSECUTOR 2: ОДИННАДЦАТАЯ ВОЛНА (SCHEDULE RACE, EVASION & DENTAL HISTORY)", () => {
 	let app: FastifyInstance;
-	let clinicHeaders: Record<string, string>;
-	let doctorHeaders: Record<string, string>;
-	const savedEnv: Record<string, string | undefined> = {};
+	let clinicToken = "";
+	let staffToken = "";
+	let alienClinicToken = "";
+	let alienStaffToken = "";
+
+	const savedEnv = {
+		DENTE_SCHEDULE_ALLOW_UNGUARDED_MUTATIONS:
+			process.env.DENTE_SCHEDULE_ALLOW_UNGUARDED_MUTATIONS,
+		DENTE_SCHEDULE_ALLOW_UNGUARDED_READS:
+			process.env.DENTE_SCHEDULE_ALLOW_UNGUARDED_READS,
+		DENTE_CLINICAL_ALLOW_UNGUARDED_READS:
+			process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS,
+		DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS:
+			process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS,
+		DENTE_CLINICAL_ADMIN_SECRET: process.env.DENTE_CLINICAL_ADMIN_SECRET,
+		DENTE_DEV_ALLOW_HEADER_ORG: process.env.DENTE_DEV_ALLOW_HEADER_ORG,
+		AUTH_TOKEN_SECRET: process.env.AUTH_TOKEN_SECRET,
+		NODE_ENV: process.env.NODE_ENV,
+	};
+
+	function orgHeaders(withIdempotency = false): Record<string, string> {
+		return {
+			[CLINIC_TOKEN_HEADER]: clinicToken,
+			[STAFF_TOKEN_HEADER]: staffToken,
+			"content-type": "application/json",
+			...(withIdempotency ? { "idempotency-key": generateUuidV7() } : {}),
+		};
+	}
+
+	function alienHeaders(
+		withIdempotency = false,
+		spoofOrgId?: string,
+	): Record<string, string> {
+		return {
+			[CLINIC_TOKEN_HEADER]: alienClinicToken,
+			[STAFF_TOKEN_HEADER]: alienStaffToken,
+			"content-type": "application/json",
+			...(withIdempotency ? { "idempotency-key": generateUuidV7() } : {}),
+			...(spoofOrgId
+				? { [ORGANIZATION_HEADER]: spoofOrgId, organizationid: spoofOrgId }
+				: {}),
+		};
+	}
+
+	async function resetPatientsAndPurge(): Promise<void> {
+		await withFixtureTenant(ORG_ID, async (tx) => {
+			await tx
+				.update(patients)
+				.set({ mergedIntoPatientId: null })
+				.where(eq(patients.organizationId, ORG_ID));
+		});
+		await purgeFixtureOrganizations([ORG_ID, ALIEN_ORG_ID]);
+	}
 
 	before(async () => {
-		for (const key of [
-			"DENTE_SCHEDULE_ALLOW_UNGUARDED_MUTATIONS",
-			"DENTE_SCHEDULE_ALLOW_UNGUARDED_READS",
-			"DENTE_CLINICAL_ALLOW_UNGUARDED_READS",
-			"DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS",
-			"DENTE_DEV_ALLOW_HEADER_ORG",
-			"NODE_ENV",
-		]) {
-			savedEnv[key] = process.env[key];
-		}
-		process.env.DENTE_SCHEDULE_ALLOW_UNGUARDED_MUTATIONS = "1";
-		process.env.DENTE_SCHEDULE_ALLOW_UNGUARDED_READS = "1";
-		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS = "1";
-		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS = "1";
-		process.env.DENTE_DEV_ALLOW_HEADER_ORG = "1";
-		process.env.NODE_ENV = "development";
+		process.env.DENTE_SCHEDULE_ALLOW_UNGUARDED_MUTATIONS = "0";
+		process.env.DENTE_SCHEDULE_ALLOW_UNGUARDED_READS = "0";
+		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS = "0";
+		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS = "0";
+		Reflect.deleteProperty(process.env, "DENTE_CLINICAL_ADMIN_SECRET");
+		process.env.DENTE_DEV_ALLOW_HEADER_ORG = "0";
+		process.env.AUTH_TOKEN_SECRET = TEST_SECRET;
+		process.env.NODE_ENV = "test";
+		resetAuthSecretCacheForTests();
 
 		app = createTenantTestApp();
 		await registerScheduleRoutes(app);
@@ -94,24 +148,21 @@ describe("PROSECUTOR 2: ОДИННАДЦАТАЯ ВОЛНА (SCHEDULE RACE, EVAS
 		await app.register(registerPublicBookingRoutes, {
 			prefix: "/api/public/booking",
 		});
+		await app.ready();
 
-		const clinicToken = signToken(
-			{ organizationId: ORG_ID, clinicId: CLINIC_ID },
-			authTokenSecret(),
+		const secret = authTokenSecret();
+		clinicToken = signToken(
+			{ organizationId: ORG_ID, clinicId: CLINIC_ID, type: "clinic" },
+			secret,
+			3600,
 		);
-		clinicHeaders = {
-			"x-dente-clinic-token": clinicToken,
-			"x-organization-id": ORG_ID,
-			"content-type": "application/json",
-		};
+		alienClinicToken = signToken(
+			{ organizationId: ALIEN_ORG_ID, clinicId: ALIEN_CLINIC_ID, type: "clinic" },
+			secret,
+			3600,
+		);
 
-		doctorHeaders = {
-			"x-dente-clinic-token": clinicToken,
-			"x-organization-id": ORG_ID,
-			"content-type": "application/json",
-		};
-
-		await purgeFixtureOrganizations([ORG_ID]);
+		await resetPatientsAndPurge();
 		await withFixtureTenant(ORG_ID, async () => {
 			await db
 				.insert(organizations)
@@ -268,28 +319,68 @@ describe("PROSECUTOR 2: ОДИННАДЦАТАЯ ВОЛНА (SCHEDULE RACE, EVAS
 				]);
 		});
 
-		const issued = await issueStaffSession({
-			organizationId: ORG_ID,
-			user: {
-				id: DOCTOR_ID,
-				fullName: "Доктор Хирург-Ортопед Х.Х.",
-				role: "doctor",
-				isMedicalWorker: true,
-				canSignMedicalRecords: true,
-			},
+		await withFixtureTenant(ALIEN_ORG_ID, async (tx) => {
+			await tx
+				.insert(organizations)
+				.values({ id: ALIEN_ORG_ID, name: "Чужая клиника (Wave 11)" })
+				.onConflictDoNothing();
+			await tx
+				.insert(clinics)
+				.values({
+					id: ALIEN_CLINIC_ID,
+					organizationId: ALIEN_ORG_ID,
+					name: "Чужой филиал (Wave 11)",
+					timezone: "Europe/Moscow",
+				})
+				.onConflictDoNothing();
+			await tx
+				.insert(users)
+				.values({
+					id: ALIEN_DOCTOR_ID,
+					organizationId: ALIEN_ORG_ID,
+					fullName: "Чужой Врач (Wave 11)",
+					role: "doctor",
+					isActive: true,
+				})
+				.onConflictDoNothing();
 		});
-		clinicHeaders["x-dente-staff-token"] = issued.staffToken;
-		doctorHeaders["x-dente-staff-token"] = issued.staffToken;
+
+		staffToken = (
+			await issueStaffSession({
+				organizationId: ORG_ID,
+				user: {
+					id: DOCTOR_ID,
+					fullName: "Доктор Хирург-Ортопед Х.Х.",
+					role: "doctor",
+					isMedicalWorker: true,
+					canSignMedicalRecords: true,
+				},
+			})
+		).staffToken;
+		alienStaffToken = (
+			await issueStaffSession({
+				organizationId: ALIEN_ORG_ID,
+				user: {
+					id: ALIEN_DOCTOR_ID,
+					fullName: "Чужой Врач (Wave 11)",
+					role: "doctor",
+					isMedicalWorker: true,
+					canSignMedicalRecords: true,
+				},
+			})
+		).staffToken;
 	});
 
 	after(async () => {
 		invalidateStaffSessionCache(DOCTOR_ID, ORG_ID);
-		await purgeFixtureOrganizations([ORG_ID]);
+		invalidateStaffSessionCache(ALIEN_DOCTOR_ID, ALIEN_ORG_ID);
+		await resetPatientsAndPurge();
+		await app.close();
 		for (const [key, val] of Object.entries(savedEnv)) {
-			if (val === undefined) delete process.env[key];
+			if (val === undefined) Reflect.deleteProperty(process.env, key);
 			else process.env[key] = val;
 		}
-		await app.close();
+		resetAuthSecretCacheForTests();
 	});
 
 	// =========================================================================
@@ -370,7 +461,7 @@ describe("PROSECUTOR 2: ОДИННАДЦАТАЯ ВОЛНА (SCHEDULE RACE, EVAS
 			app.inject({
 				method: "POST",
 				url: "/api/appointments",
-				headers: { ...clinicHeaders, "idempotency-key": generateUuidV7() },
+				headers: orgHeaders(true),
 				payload: {
 					patientId: PATIENT_PRIMARY_ID,
 					doctorUserId: DOCTOR_ID,
@@ -578,7 +669,7 @@ describe("PROSECUTOR 2: ОДИННАДЦАТАЯ ВОЛНА (SCHEDULE RACE, EVAS
 		const mergeResponse = await app.inject({
 			method: "POST",
 			url: "/api/patients/duplicates/merge",
-			headers: doctorHeaders,
+			headers: orgHeaders(true),
 			payload: {
 				primaryPatientId: PATIENT_PRIMARY_ID,
 				duplicatePatientId: PATIENT_DUPLICATE_ID,
@@ -698,6 +789,129 @@ describe("PROSECUTOR 2: ОДИННАДЦАТАЯ ВОЛНА (SCHEDULE RACE, EVAS
 
 		console.log(
 			"[ВЕКТОР 11.6 ОТБИТ]: Целостность одонтограммы доказана: 1 строка на зуб, канонический статус сохранен, история 100% сохранена.",
+		);
+	});
+
+	// =========================================================================
+	// ВЕКТОР 11.7: FORCE RLS И ЗАЩИТА ОТ ПОДМЕНЫ x-organization-id
+	// =========================================================================
+	test("ВЕКТОР 11.7 [FORCE RLS & SPOOF GUARD]: 401 без токена, изоляция чужой клиники и FORCE RLS", async () => {
+		for (const req of [
+			{ method: "GET" as const, url: "/api/appointments" },
+			{
+				method: "POST" as const,
+				url: "/api/appointments",
+				payload: {
+					patientId: PATIENT_PRIMARY_ID,
+					doctorUserId: DOCTOR_ID,
+					chairId: CHAIR_ID,
+					status: "planned",
+					startsAt: futureIso(4, "10:00"),
+					endsAt: futureIso(4, "10:30"),
+					reason: "Попытка без токена",
+				},
+			},
+			{ method: "GET" as const, url: "/api/patients/duplicates" },
+			{
+				method: "POST" as const,
+				url: "/api/patients/duplicates/merge",
+				payload: {
+					primaryPatientId: PATIENT_PRIMARY_ID,
+					duplicatePatientId: PATIENT_DUPLICATE_ID,
+				},
+			},
+		]) {
+			const unauth = await app.inject({
+				method: req.method,
+				url: req.url,
+				headers: {
+					[ORGANIZATION_HEADER]: ORG_ID,
+					organizationid: ORG_ID,
+					"content-type": "application/json",
+					...(req.method === "POST" ? { "idempotency-key": generateUuidV7() } : {}),
+				},
+				...(req.payload ? { payload: req.payload } : {}),
+			});
+			assert.equal(unauth.statusCode, 401, `${req.method} ${req.url}: ${unauth.body}`);
+		}
+
+		const foreignAppointments = await app.inject({
+			method: "GET",
+			url: "/api/appointments",
+			headers: alienHeaders(false, ORG_ID),
+		});
+		assert.equal(foreignAppointments.statusCode, 200, foreignAppointments.body);
+		const foreignApptBody = foreignAppointments.json() as {
+			appointments: Array<{ id: string }>;
+		};
+		assert.equal(foreignApptBody.appointments.length, 0);
+
+		const foreignDuplicates = await app.inject({
+			method: "GET",
+			url: "/api/patients/duplicates",
+			headers: alienHeaders(false, ORG_ID),
+		});
+		assert.equal(foreignDuplicates.statusCode, 200, foreignDuplicates.body);
+		const foreignDupBody = foreignDuplicates.json() as {
+			candidates: Array<{ leftPatientId: string; rightPatientId: string }>;
+			dismissedPairs: number;
+		};
+		assert.equal(foreignDupBody.candidates.length, 0);
+		assert.equal(foreignDupBody.dismissedPairs, 0);
+
+		const foreignMerge = await app.inject({
+			method: "POST",
+			url: "/api/patients/duplicates/merge",
+			headers: alienHeaders(true, ORG_ID),
+			payload: {
+				primaryPatientId: PATIENT_PRIMARY_ID,
+				duplicatePatientId: PATIENT_DUPLICATE_ID,
+			},
+		});
+		assert.equal(foreignMerge.statusCode, 409, foreignMerge.body);
+		const foreignMergeBody = foreignMerge.json() as { message: string };
+		assert.ok(foreignMergeBody.message.includes("не найдена"), foreignMerge.body);
+
+		const tables = [
+			"organizations",
+			"clinics",
+			"chairs",
+			"users",
+			"patients",
+			"patient_archive_reasons_and_blacklists",
+			"tooth_states",
+			"tooth_state_history",
+			"appointments",
+		];
+
+		await withTxLocalRlsTesterRole(
+			{ tenantId: ALIEN_ORG_ID, selectTables: tables },
+			async (tx) => {
+				assert.equal((await tx.select({ id: organizations.id }).from(organizations).where(eq(organizations.id, ORG_ID))).length, 0);
+				assert.equal((await tx.select({ id: clinics.id }).from(clinics).where(eq(clinics.organizationId, ORG_ID))).length, 0);
+				assert.equal((await tx.select({ id: chairs.id }).from(chairs).where(eq(chairs.organizationId, ORG_ID))).length, 0);
+				assert.equal((await tx.select({ id: users.id }).from(users).where(eq(users.organizationId, ORG_ID))).length, 0);
+				assert.equal((await tx.select({ id: patients.id }).from(patients).where(eq(patients.organizationId, ORG_ID))).length, 0);
+				assert.equal((await tx.select({ id: patientArchiveReasonsAndBlacklists.id }).from(patientArchiveReasonsAndBlacklists).where(eq(patientArchiveReasonsAndBlacklists.organizationId, ORG_ID))).length, 0);
+				assert.equal((await tx.select({ id: toothStates.id }).from(toothStates).where(eq(toothStates.organizationId, ORG_ID))).length, 0);
+				assert.equal((await tx.select({ id: toothStateHistory.id }).from(toothStateHistory).where(eq(toothStateHistory.organizationId, ORG_ID))).length, 0);
+				assert.equal((await tx.select({ id: appointments.id }).from(appointments).where(eq(appointments.organizationId, ORG_ID))).length, 0);
+			},
+		);
+
+		await withTxLocalRlsTesterRole(
+			{ tenantId: ORG_ID, selectTables: tables },
+			async (tx) => {
+				assert.equal((await tx.select({ id: organizations.id }).from(organizations).where(eq(organizations.id, ORG_ID))).length, 1);
+				assert.equal((await tx.select({ id: clinics.id }).from(clinics).where(eq(clinics.organizationId, ORG_ID))).length, 1);
+				assert.equal((await tx.select({ id: chairs.id }).from(chairs).where(eq(chairs.organizationId, ORG_ID))).length, 1);
+				assert.equal((await tx.select({ id: users.id }).from(users).where(eq(users.organizationId, ORG_ID))).length, 1);
+				assert.ok((await tx.select({ id: patients.id }).from(patients).where(eq(patients.organizationId, ORG_ID))).length >= 3);
+				assert.ok((await tx.select({ id: patientArchiveReasonsAndBlacklists.id }).from(patientArchiveReasonsAndBlacklists).where(eq(patientArchiveReasonsAndBlacklists.organizationId, ORG_ID))).length >= 1);
+				assert.equal((await tx.select({ id: toothStates.id }).from(toothStates).where(eq(toothStates.organizationId, ORG_ID))).length, 3);
+				assert.equal((await tx.select({ id: toothStateHistory.id }).from(toothStateHistory).where(eq(toothStateHistory.organizationId, ORG_ID))).length, 2);
+				assert.ok((await tx.select({ id: appointments.id }).from(appointments).where(eq(appointments.organizationId, ORG_ID))).length >= 2);
+			},
 		);
 	});
 });
