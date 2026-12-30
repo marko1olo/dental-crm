@@ -95,7 +95,7 @@ export function getDemoShowcaseStaff(): DemoStaffMember[] {
 			email: "admin@dente-demo.ru",
 			phone: "+7 916 555-66-77",
 			active: true,
-			color: "var(--ok-fg, #10b981)",
+			color: "var(--ok-fg)",
 		},
 	];
 }

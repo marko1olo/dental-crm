@@ -8,6 +8,7 @@ import { formatKopecksToRub, generateUuidV7 } from "@dental/shared";
 import { getClinicDayBoundsUtc, resolveClinicTimeZone } from "@dental/shared/time/clinicTime";
 import { CalendarClock, FileText, MapPin, QrCode, RefreshCw } from "lucide-react";
 import { useOptionalAppLogicContext } from "../../../contexts/AppLogicContext";
+import { useEffectiveClinicTimezone } from "../../../lib/effectiveClinicTimezone";
 import { parseJsonResponse, readApiErrorMessage } from "../../../lib/apiResponseHandler";
 import { getDenteAuthHeaders } from "../../../lib/denteRequestHeaders";
 import { clientLogger } from "../../../services/logging/clientLogger";
@@ -105,7 +106,7 @@ export const QuickClinicalInsertBar: React.FC<QuickClinicalInsertBarProps> = ({
 }) => {
 	const appLogic = useOptionalAppLogicContext();
 	const clinicProfile = appLogic?.dashboard?.clinicSettings?.profile;
-	const resolvedClinicTz = resolveClinicTimeZone(clinicProfile?.timezone);
+	const resolvedClinicTz = useEffectiveClinicTimezone();
 
 	const [slotsOpen, setSlotsOpen] = useState(false);
 	const [slotsLoading, setSlotsLoading] = useState(false);

@@ -128,7 +128,7 @@ export const WarrantyItemsStep: React.FC<WarrantyItemsStepProps> = (props) => {
 											<span
 												className={`h-6 px-2 text-xs font-medium rounded-full inline-flex items-center shrink-0 ${
 													cert.status === "active"
-														? "bg-[var(--success-soft)] text-[var(--ok-fg,#059669)]"
+														? "bg-[var(--success-soft)] text-[var(--ok-fg)]"
 														: cert.status === "conditional"
 															? "bg-[var(--warn-bg)] text-[var(--warn-fg)]"
 															: "bg-[var(--danger-soft)] text-[var(--danger)]"

@@ -4,6 +4,7 @@ import {
 	useOptionalAppLogicSelector,
 } from "../../contexts/AppLogicContext";
 import { panelStateText } from "../../lib/panelStateText";
+import { useEffectiveClinicTimezone } from "../../lib/effectiveClinicTimezone";
 import { PanelLoadFailure } from "../PanelLoadFailure";
 import { OdontogramModuleMainView } from "./OdontogramModuleMainView";
 import { OdontogramModuleModalsBridge } from "./OdontogramModuleModalsBridge";
@@ -56,6 +57,7 @@ export const OdontogramModule = React.memo(
 			}),
 			shallowEqualAppLogicSlice,
 		);
+		const effectiveClinicTimezone = useEffectiveClinicTimezone();
 		const odontogramPrintClinic = useMemo(
 			() =>
 				clinicProfile
@@ -67,10 +69,10 @@ export const OdontogramModule = React.memo(
 							address: clinicProfile.address,
 							phone: clinicProfile.phone,
 							website: clinicProfile.website,
-							timezone: clinicProfile.timezone,
+							timezone: effectiveClinicTimezone,
 						}
 					: null,
-			[clinicProfile],
+			[clinicProfile, effectiveClinicTimezone],
 		);
 		const modals = useOdontogramModuleModalsState();
 		const fallbackTeethDataRef = useRef<ToothData[]>([]);
@@ -145,7 +147,7 @@ export const OdontogramModule = React.memo(
 						auth={auth}
 						odontogramUseSurfaces={odontogramUseSurfaces}
 						clinic={odontogramPrintClinic}
-						clinicTimezone={clinicProfile?.timezone}
+						clinicTimezone={effectiveClinicTimezone}
 					/>
 				</div>
 			</div>

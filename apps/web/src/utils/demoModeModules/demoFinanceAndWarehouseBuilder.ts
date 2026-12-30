@@ -209,7 +209,7 @@ export function getDemoDashboardAnalytics(
 			{ name: "Консультация", value: 98, fill: "var(--teal, #0d9488)" },
 			{ name: "Анализ КЛКТ", value: 82, fill: "var(--brand-300, #0d9488)" },
 			{ name: "Презентация плана", value: 78, fill: "var(--accent, #6366f1)" },
-			{ name: "Согласовано", value: 56, fill: "var(--ok-fg, #10b981)" },
+			{ name: "Согласовано", value: 56, fill: "var(--ok-fg)" },
 			{ name: "Начато лечение", value: 48, fill: "var(--brand-accent, #0ea5e9)" },
 			{ name: "Санирован", value: 38, fill: "var(--gold, #f59e0b)" },
 		],
@@ -239,7 +239,7 @@ export function getDemoDashboardAnalytics(
 				occupiedMinutes: 8880,
 				availableMinutes: 12000,
 				utilizationPercent: 74,
-				fill: "var(--ok-fg, #10b981)",
+				fill: "var(--ok-fg)",
 			},
 		],
 		doctorProfitabilityJson: [

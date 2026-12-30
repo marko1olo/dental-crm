@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { type Appointment, type Dashboard, type Patient, kopecksToRubles } from "@dental/shared";
 import { isDemoShowcaseMode } from "../../lib/demoMode";
+import { useEffectiveClinicTimezone } from "../../lib/effectiveClinicTimezone";
 import { useAppStore } from "../../store/appStore";
 import { useSettingsStore } from "../../store/settingsStore";
 import { isDoctorEarningsRoleVisible } from "./cashSection/DoctorShiftEarningsCard";
@@ -72,7 +73,7 @@ export function useDoctorShiftData({ dashboard }: UseDoctorShiftDataOptions) {
 		return index;
 	}, [dashboard?.patients, isDemo]);
 
-	const clinicTimezone = dashboard?.clinicSettings?.profile?.timezone;
+	const clinicTimezone = useEffectiveClinicTimezone();
 	const todayIso = dashboard?.todayIso || localCalendarDateString(new Date(), clinicTimezone);
 
 	const todayAppointments = useMemo(() => {
@@ -113,7 +114,7 @@ export function useDoctorShiftData({ dashboard }: UseDoctorShiftDataOptions) {
 		patientsById,
 		currentPatient: activePatient.currentPatient,
 		todayIso,
-		clinicTimezone: dashboard?.clinicSettings?.profile?.timezone,
+		clinicTimezone,
 	});
 	const doctorEarnings30d = useDoctorShiftEarnings30d({
 		doctorId: staffMeta.shiftActiveDoctorId,

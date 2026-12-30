@@ -109,7 +109,11 @@ describe("CBCT Two-Click Mandibular Nerve Tracing & Autonomy Suite", () => {
 			assert.match(statusRight.titleRu, /Foramen mentale/i);
 			assert.match(statusRight.hintRu, /Правый \(4\.4-4\.8\)/i);
 			assert.equal(statusRight.isCompleted, false);
-			assert.match(statusRight.badgeClass, /border-\[var\(--primary\)\]/);
+			// Batch126 (b87121016c) migrated cbctNerveHitTest.ts to darkroom RGBA teal tokens.
+			assert.match(statusRight.badgeClass, /bg-\[var\(--paper-soft\)\]/);
+			assert.match(statusRight.badgeClass, /text-\[var\(--ink\)\]/);
+			assert.match(statusRight.badgeClass, /border-\[rgba\(94,234,212,0\.55\)\]/);
+			assert.equal(statusRight.badgeClass.includes("border-[var(--primary)]"), false);
 
 			const statusLeft = formatNerveStepStatus(0, 0, "left");
 			assert.equal(statusLeft.step, 1);
@@ -133,7 +137,12 @@ describe("CBCT Two-Click Mandibular Nerve Tracing & Autonomy Suite", () => {
 			assert.equal(/Vatech|Fast Marching/i.test(status.titleRu), false);
 			assert.equal(status.isCompleted, true);
 			assert.match(status.hintRu, /подгонки/i);
-			assert.match(status.badgeClass, /bg-\[var\(--primary\)\]/);
+			// Batch126 (b87121016c) migrated cbctNerveHitTest.ts completed badge to darkroom RGBA + palette-teal-200.
+			assert.match(status.badgeClass, /bg-\[rgba\(94,234,212,0\.16\)\]/);
+			assert.match(status.badgeClass, /text-\[var\(--palette-teal-200\)\]/);
+			assert.match(status.badgeClass, /border-\[rgba\(94,234,212,0\.55\)\]/);
+			assert.equal(status.badgeClass.includes("bg-[var(--primary)]"), false);
+			assert.equal(status.badgeClass.includes("text-[var(--primary)]"), false);
 		});
 	});
 

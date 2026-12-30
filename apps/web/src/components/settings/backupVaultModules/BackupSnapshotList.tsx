@@ -298,7 +298,7 @@ export const BackupSnapshotList: React.FC<BackupSnapshotListProps> = ({
 													: "rgba(16, 185, 129, 0.12)",
 												color: snap.autoSnapshot
 													? "var(--teal-text)"
-													: "var(--ok-fg, #10b981)",
+													: "var(--ok-fg)",
 											}}
 										>
 											{snapshotType}
@@ -349,7 +349,7 @@ export const BackupSnapshotList: React.FC<BackupSnapshotListProps> = ({
 												<span
 													style={{
 														color: isVerified.valid
-															? "var(--ok-fg, #10b981)"
+															? "var(--ok-fg)"
 															: "var(--bad-fg, #ef4444)",
 														fontWeight: 600,
 														display: "inline-flex",

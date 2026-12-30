@@ -51,7 +51,7 @@ export const DoctorShiftCloseVisitsSection: React.FC<DoctorShiftCloseVisitsSecti
 						<div className="text-[11px] text-[var(--muted,#64748b)]">В кресле</div>
 					</div>
 					<div className="p-2 sm:p-2.5 rounded-lg bg-[var(--paper,#ffffff)] border border-[var(--line,#e2e8f0)] text-center">
-						<div className="text-base sm:text-lg font-bold text-[var(--ok-fg,#059669)]">
+						<div className="text-base sm:text-lg font-bold text-[var(--ok-fg)]">
 							{emrSigned}
 						</div>
 						<div className="text-[11px] text-[var(--muted,#64748b)]">Карт ПЭП</div>

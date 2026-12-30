@@ -18,7 +18,7 @@ export const ReceiptPrintPayments: React.FC<ReceiptPrintPaymentsProps> = ({ rece
 		<div className="py-3 space-y-2 border-b border-dashed border-[var(--border,#cbd5e1)]">
 			<div className="flex justify-between items-baseline font-black text-sm sm:text-base text-[var(--ink)] pt-1">
 				<span>{receipt.operationType === "income_return" ? "Итого к возврату" : "Итого к оплате"}</span>
-				<span className="dente-money font-sans tabular-nums font-black text-[var(--ok-fg,#059669)] text-base sm:text-lg">
+				<span className="dente-money font-sans tabular-nums font-black text-[var(--ok-fg)] print:text-emerald-800 text-base sm:text-lg">
 					={formatKopecksHumanRu(receipt.totalKopecks)}
 				</span>
 			</div>
@@ -36,7 +36,7 @@ export const ReceiptPrintPayments: React.FC<ReceiptPrintPaymentsProps> = ({ rece
 									<span>Получено наличными</span>
 									<span className="dente-money font-sans tabular-nums">{formatKopecksHumanRu(payments.receivedCashKopecks)}</span>
 								</div>
-								<div className="flex justify-between text-[var(--ok-fg,#059669)] font-bold">
+								<div className="flex justify-between text-[var(--ok-fg)] print:text-emerald-800 font-bold">
 									<span>Сдача</span>
 									<span className="dente-money font-sans tabular-nums">{formatKopecksHumanRu(payments.changeKopecks)}</span>
 								</div>

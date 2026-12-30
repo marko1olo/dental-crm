@@ -243,14 +243,14 @@ export const LocalVaultStorageIndicator: React.FC<
 							marginBottom: "4px",
 						}}
 					>
-						<Lock size={13} color="var(--ok-fg, #10b981)" />
+						<Lock size={13} color="var(--ok-fg)" />
 						<span>Криптографический ключ</span>
 					</div>
 					<div
 						style={{
 							fontSize: "13px",
 							fontWeight: 600,
-							color: "var(--ok-fg, #10b981)",
+							color: "var(--ok-fg)",
 							display: "flex",
 							alignItems: "center",
 							gap: "4px",

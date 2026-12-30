@@ -363,7 +363,7 @@ export const DoctorRosterToolbar: React.FC<DoctorRosterToolbarProps> = React.mem
 							color:
 								notification.type === "error"
 									? "var(--bad-fg, #991b1b)"
-									: "var(--ok-fg, #166534)",
+									: "var(--ok-fg)",
 							fontSize: "0.8125rem",
 							fontWeight: 600,
 							display: "flex",

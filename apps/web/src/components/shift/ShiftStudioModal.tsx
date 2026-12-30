@@ -20,6 +20,7 @@ import { Calendar, CheckCircle2, FileText, Layers, RefreshCw, ShieldCheck, X } f
 import { generateUuidV7, kopecksToRub, rubToKopecks } from "@dental/shared";
 import { closeCashboxShiftRequest, fetchCashboxShiftRawRequest } from "../../services/cashboxApi";
 import { isDemoShowcaseMode } from "../../lib/demoMode";
+import { useEffectiveClinicTimezone } from "../../lib/effectiveClinicTimezone";
 import { useAppStore } from "../../store/appStore";
 import { showToast } from "../GlobalToast";
 import { fetchCashboxShiftsRaw } from "./cashShiftService";
@@ -134,6 +135,7 @@ export const ShiftStudioModal: React.FC<ShiftStudioModalProps> = ({
 	const titleId = useId();
 	const isDemo = isDemoShowcaseMode();
 	const clinicProfile = useAppStore((s) => s.dashboard?.clinicSettings?.profile);
+	const effectiveClinicTimezone = useEffectiveClinicTimezone();
 	const resolvedClinicMeta = useMemo(
 		() => ({
 			clinicLegalName: clinicProfile?.legalName?.trim() || clinicProfile?.clinicName?.trim() || undefined,
@@ -597,7 +599,7 @@ export const ShiftStudioModal: React.FC<ShiftStudioModalProps> = ({
 								onExportJournal={() => window.print()}
 							/>
 
-							<ShiftZReportPreview shift={currentShift} clinicTimezone={clinicProfile?.timezone} onPrint={() => window.print()} />
+							<ShiftZReportPreview shift={currentShift} clinicTimezone={effectiveClinicTimezone} onPrint={() => window.print()} />
 
 							{errorMessage && (
 								<div className="p-3 rounded-xl bg-[var(--danger-soft)] border border-[var(--danger)]/30 text-[var(--danger)] text-xs flex items-center justify-between gap-2">
@@ -623,7 +625,7 @@ export const ShiftStudioModal: React.FC<ShiftStudioModalProps> = ({
 							shifts={shiftsJournal}
 							filter={journalFilter}
 							onFilterChange={setJournalFilter}
-							clinicTimezone={clinicProfile?.timezone}
+							clinicTimezone={effectiveClinicTimezone}
 							onPrintZReport={() => window.print()}
 						/>
 					)}

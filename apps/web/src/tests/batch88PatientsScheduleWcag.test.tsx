@@ -10,7 +10,7 @@
  *    `background(-color): var(--teal|--teal-dark)`, zero `#0d9488`, `#2dd4bf`, `#5eead4`,
  *    or dark-slate `#1e293b/#334155/#475569/#0f172a` hexes, zero cyclic custom properties,
  *    zero global `@media (pointer: coarse)`, and zero `html.dark:not([data-theme="light"])` clobber.
- * 2. Scans all 843 non-test TS/TSX files: zero `text-[var(--primary)]` / `text-[var(--teal)]`
+ * 2. Scans all 842 non-test TS/TSX files: zero `text-[var(--primary)]` / `text-[var(--teal)]`
  *    (including fallback/modifier variants), zero `bg-[var(--primary|--teal)]/5..20`, zero
  *    `bg-[var(--teal)]`, zero inline `color: "var(--primary|--teal)"`, and zero `--primary-rgb`.
  * 3. Evaluates real WCAG 2.1 AA (>= 4.5:1) across all 11 themes (`light`, `dark`, `night`,
@@ -234,9 +234,10 @@ describe("Batch 88: Patients & Schedule WCAG 11-theme AA, zero bare primary/teal
 		assert.deepEqual(violations, [], `CSS AST violations:\n${violations.join("\n")}`);
 	});
 
-	it("2. All 843 non-test patients/schedule TS/TSX files have zero bare primary/teal text, alpha tint, or bg-[var(--teal)]", () => {
+	it("2. All 842 non-test patients/schedule TS/TSX files have zero bare primary/teal text, alpha tint, or bg-[var(--teal)]", () => {
 		const tsFiles = ROOTS.flatMap((dir) => walkFiles(dir, /\.tsx?$/));
-		assert.equal(tsFiles.length, 843, `Expected 843 non-test TS/TSX files, got ${tsFiles.length}`);
+		// Batch123 (f4616c0bbf) removed dead 2FP clone patients/patientHistory/DrawerHeader.tsx (843 -> 842).
+		assert.equal(tsFiles.length, 842, `Expected 842 non-test TS/TSX files, got ${tsFiles.length}`);
 
 		const issues: string[] = [];
 		for (const absPath of tsFiles) {

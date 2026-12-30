@@ -422,7 +422,7 @@ export const PatientToothDetailBox: React.FC<PatientToothDetailBoxProps> = memo(
 					className="rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] p-3 space-y-1.5 text-xs"
 					data-testid={`portal-tooth-warranties-${selectedTooth.fdiCode}`}
 				>
-					<div className="flex items-center gap-1.5 font-semibold text-[var(--ok-fg,#059669)]">
+					<div className="flex items-center gap-1.5 font-semibold text-[var(--ok-fg)]">
 						<ShieldCheck className="w-4 h-4 shrink-0" />
 						<span>Гарантийные обязательства</span>
 					</div>
@@ -438,7 +438,7 @@ export const PatientToothDetailBox: React.FC<PatientToothDetailBoxProps> = memo(
 					))}
 				</div>
 			) : (selectedTooth.warrantyActive || summaryMeta?.hasActiveWarranty) ? (
-				<div className="text-xs text-[var(--ok-fg,var(--pc-success,#059669))] flex items-center gap-1.5">
+				<div className="text-xs text-[var(--ok-fg)] flex items-center gap-1.5">
 					<ShieldCheck className="w-4 h-4 shrink-0" />
 					<span>
 						Действует официальный гарантийный сертификат качества клиники

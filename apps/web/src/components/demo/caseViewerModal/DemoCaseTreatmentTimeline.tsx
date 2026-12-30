@@ -60,7 +60,7 @@ export const DemoCaseTreatmentTimeline: React.FC<DemoCaseTreatmentTimelineProps>
 							fontSize: "11px",
 							fontWeight: 700,
 							background: "rgba(16, 185, 129, 0.15)",
-							color: "var(--ok-fg, #10b981)",
+							color: "var(--ok-fg)",
 							padding: "2px 8px",
 							borderRadius: "4px",
 							display: "inline-flex",
@@ -178,7 +178,7 @@ export const DemoCaseTreatmentTimeline: React.FC<DemoCaseTreatmentTimelineProps>
 											height: "26px",
 											borderRadius: "50%",
 											background: stage.status === "completed"
-												? "var(--ok-fg, #10b981)"
+												? "var(--ok-fg)"
 												: stage.status === "in_progress"
 													? "var(--brand-accent, #6366f1)"
 													: "var(--line, #e2e8f0)",
@@ -341,7 +341,7 @@ export const DemoCaseTreatmentTimeline: React.FC<DemoCaseTreatmentTimelineProps>
 							<div><strong>Торк затяжки:</strong> {clinicalDetails.surgeonCase.insertionTorqueNcm} Н·см | ISQ: {clinicalDetails.surgeonCase.stabilityIsq} (кость: {clinicalDetails.surgeonCase.boneDensityMisch})</div>
 							<div><strong>Анестезия:</strong> {clinicalDetails.surgeonCase.anesthesiaProtocolRu}</div>
 							<div><strong>Ход операции:</strong> {clinicalDetails.surgeonCase.surgicalProtocolRu}</div>
-							<div><strong>ИДС:</strong> <span style={{ color: "var(--ok-fg, #10b981)", fontWeight: 700 }}>✓ Подписано согласие на имплантацию</span></div>
+							<div><strong>ИДС:</strong> <span style={{ color: "var(--ok-fg)", fontWeight: 700 }}>✓ Подписано согласие на имплантацию</span></div>
 						</div>
 					)}
 

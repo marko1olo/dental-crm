@@ -23,7 +23,7 @@ const CHAIR_STATUS_OPTIONS: readonly StatusItem[] = [
 		id: "free",
 		labelKey: "nav.shiftChairFree",
 		icon: CheckCircle2,
-		activeColor: "var(--ok-fg, #15803d)",
+		activeColor: "var(--ok-fg)",
 		activeBg: "var(--ok-bg, rgba(21, 128, 61, 0.1))",
 	},
 	{

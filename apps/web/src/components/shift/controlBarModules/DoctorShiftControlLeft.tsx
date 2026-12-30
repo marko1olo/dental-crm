@@ -32,7 +32,7 @@ export const DoctorShiftControlLeft: React.FC<DoctorShiftControlLeftProps> = ({
 				height: "30px",
 				borderRadius: "8px",
 				background: isShiftOpen ? "var(--ok-bg, rgba(21, 128, 61, 0.1))" : "var(--warn-bg, rgba(234, 88, 12, 0.1))",
-				color: isShiftOpen ? "var(--ok-fg, #15803d)" : "var(--warn-fg, #c2410c)",
+				color: isShiftOpen ? "var(--ok-fg)" : "var(--warn-fg, #c2410c)",
 				display: "flex",
 				alignItems: "center",
 				justifyContent: "center",

@@ -26,7 +26,7 @@ export const WizardCompleteStage: React.FC<WizardCompleteStageProps> = ({
 			>
 				<CheckCircle2
 					size={36}
-					color="var(--ok-fg, #10b981)"
+					color="var(--ok-fg)"
 					style={{ margin: "0 auto 8px" }}
 				/>
 				<h5

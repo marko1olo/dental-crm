@@ -303,7 +303,7 @@ export function ScheduleUnifiedToolbar(props: ScheduleUnifiedToolbarProps): Reac
 						onOpenTimeReservation={props.onOpenTimeReservation}
 					/>
 
-					{/* Primary CTA: крайний правый акцент тулбара («+ Запись», h-9 bg-[var(--primary)] text-white) */}
+					{/* Primary CTA: крайний правый акцент тулбара («+ Запись», h-9 bg-[var(--primary)] text-[var(--primary-fg)]) */}
 					{props.onQuickBooking && (
 						<DenteButton
 							type="button"
@@ -312,7 +312,7 @@ export function ScheduleUnifiedToolbar(props: ScheduleUnifiedToolbarProps): Reac
 							onClick={props.onQuickBooking}
 							leftIcon={
 								<Plus
-									className={`w-4 h-4 shrink-0 ${isTrainingTourActive ? "text-[var(--primary-text)]" : "text-white"}`}
+									className={`w-4 h-4 shrink-0 ${isTrainingTourActive ? "text-[var(--primary-text)]" : "text-[var(--primary-fg)]"}`}
 									aria-hidden="true"
 								/>
 							}

@@ -34,7 +34,7 @@ export const RecordEpicrisisTab: React.FC<RecordEpicrisisTabProps> = React.memo(
 						</div>
 						<div>
 							<div className="emr-studio-field-label">Исход лечения:</div>
-							<div className="emr-studio-field-value font-bold text-[var(--ok-fg,#059669)]">{e.treatmentOutcomeLabel}</div>
+							<div className="emr-studio-field-value font-bold text-[var(--ok-fg)]">{e.treatmentOutcomeLabel}</div>
 						</div>
 						<div>
 							<div className="emr-studio-field-label">Группа контрольного наблюдения:</div>

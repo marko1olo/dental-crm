@@ -117,7 +117,7 @@ const DRAWER_SECTIONS: readonly DrawerSection[] = [
 				subtitleKey: "nav.mobileSterilizationSubtitle",
 				icon: ScanLine,
 				badgeBg: "rgba(16, 185, 129, 0.15)",
-				iconColor: "var(--ok-fg, #10b981)",
+				iconColor: "var(--ok-fg)",
 			},
 		],
 	},
@@ -139,7 +139,7 @@ const DRAWER_SECTIONS: readonly DrawerSection[] = [
 				subtitleKey: "nav.mobileAnalyticsSubtitle",
 				icon: BarChart3,
 				badgeBg: "rgba(16, 185, 129, 0.15)",
-				iconColor: "var(--ok-fg, #10b981)",
+				iconColor: "var(--ok-fg)",
 			},
 			{
 				id: "leads",

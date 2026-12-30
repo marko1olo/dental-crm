@@ -712,7 +712,7 @@ export function PatientNotificationCenter({
 					</span>
 				</div>
 				<span className="text-xs font-semibold bg-[var(--ok-bg,rgba(16,185,129,0.1))] px-2 py-0.5 rounded shrink-0 whitespace-nowrap">
-					<span className="text-[var(--ok-fg,#10b981)]">Активна · 24 ч</span>
+					<span className="text-[var(--ok-fg)]">Активна · 24 ч</span>
 				</span>
 			</div>
 

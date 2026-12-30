@@ -15,6 +15,7 @@ import { getToothAnatomicalNameRu } from "../../lib/clinicalProtocols";
 import { showToast } from "../GlobalToast";
 import { useAppStore } from "../../store/appStore";
 import { useVisitStore } from "../../store/visitStore";
+import { useEffectiveClinicTimezone } from "../../lib/effectiveClinicTimezone";
 import { isDemoShowcaseMode } from "../../lib/demoMode";
 import {
 	fetchToothEndoDataApi,
@@ -121,10 +122,7 @@ export function EndodonticStudioModal(props: EndodonticStudioModalProps) {
 		(props.clinicPhone ?? "").trim() ||
 		(storeClinicProfile?.phone ?? "").trim() ||
 		(clinicProfileDraft?.phone ?? "").trim();
-	const resolvedClinicTimezone =
-		(props.clinicTimezone ?? "").trim() ||
-		(storeClinicProfile?.timezone ?? "").trim() ||
-		undefined;
+	const resolvedClinicTimezone = useEffectiveClinicTimezone(props.clinicTimezone);
 	const resolvedPatientName = (props.patientName ?? "").trim();
 	const resolvedDoctorName = (props.doctorName ?? "").trim() || (storeActiveDoctorName ?? "").trim();
 

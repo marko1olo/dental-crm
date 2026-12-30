@@ -171,7 +171,7 @@ export const EmergencyRestoreWizard: React.FC<EmergencyRestoreWizardProps> = ({
 									currentStep === s.num
 										? "#ffffff"
 										: currentStep > s.num
-											? "var(--ok-fg, #10b981)"
+											? "var(--ok-fg)"
 											: "var(--muted)",
 							}}
 						>

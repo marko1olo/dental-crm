@@ -147,7 +147,7 @@ export const PatientMasterRow: React.FC<PatientMasterRowProps> = ({
 					) : patient.balanceRub > 0 ? (
 						<span
 							className="patient-row-chip dente-money font-sans tabular-nums shrink-0"
-							style={{ backgroundColor: "var(--ok-bg, rgba(21, 128, 61, 0.1))", color: "var(--ok-fg, #15803d)" }}
+							style={{ backgroundColor: "var(--ok-bg, rgba(21, 128, 61, 0.1))", color: "var(--ok-fg)" }}
 							data-testid={`patient-row-advance-${patient.id}`}
 						>
 							Аванс +{money(patient.balanceRub)}

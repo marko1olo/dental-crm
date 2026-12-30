@@ -35,7 +35,7 @@ export const VerificationProgressCard: React.FC<VerificationProgressCardProps> =
 			: "1px solid rgba(239, 68, 68, 0.25)";
 
 	const badgeBg = isExcellent
-		? "var(--ok-fg, #10b981)"
+		? "var(--ok-fg)"
 		: isWarning
 			? "var(--warn-fg, #f59e0b)"
 			: "var(--bad-fg, #ef4444)";
@@ -64,7 +64,7 @@ export const VerificationProgressCard: React.FC<VerificationProgressCardProps> =
 			>
 				<div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
 					{isExcellent ? (
-						<ShieldCheck size={20} color="var(--ok-fg, #10b981)" />
+						<ShieldCheck size={20} color="var(--ok-fg)" />
 					) : isWarning ? (
 						<AlertTriangle size={20} color="var(--warn-fg, #f59e0b)" />
 					) : (
@@ -123,7 +123,7 @@ export const VerificationProgressCard: React.FC<VerificationProgressCardProps> =
 				>
 					<Database size={13} color="var(--teal-text)" />
 					Сверка структуры таблиц:{" "}
-					<strong style={{ color: "var(--ok-fg, #10b981)" }}>OK</strong>
+					<strong style={{ color: "var(--ok-fg)" }}>OK</strong>
 				</span>
 				<span style={{ color: "var(--line)" }}>•</span>
 				<span
@@ -138,7 +138,7 @@ export const VerificationProgressCard: React.FC<VerificationProgressCardProps> =
 				>
 					<Zap size={13} color="var(--teal-text)" />
 					Сжатие ZSTD / GZIP:{" "}
-					<strong style={{ color: "var(--ok-fg, #10b981)" }}>OK</strong>
+					<strong style={{ color: "var(--ok-fg)" }}>OK</strong>
 				</span>
 				<span style={{ color: "var(--line)" }}>•</span>
 				<span
@@ -153,7 +153,7 @@ export const VerificationProgressCard: React.FC<VerificationProgressCardProps> =
 				>
 					<Lock size={13} color="var(--teal-text)" />
 					Шифрование AES-GCM:{" "}
-					<strong style={{ color: "var(--ok-fg, #10b981)" }}>OK</strong>
+					<strong style={{ color: "var(--ok-fg)" }}>OK</strong>
 				</span>
 				<span style={{ color: "var(--line)" }}>•</span>
 				<span
@@ -171,7 +171,7 @@ export const VerificationProgressCard: React.FC<VerificationProgressCardProps> =
 					<strong
 						style={{
 							color: dryRunResult.checksumVerified
-								? "var(--ok-fg, #10b981)"
+								? "var(--ok-fg)"
 								: "var(--bad-fg, #ef4444)",
 						}}
 					>
