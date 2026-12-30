@@ -16,8 +16,8 @@
 	justify-content: center;
 	gap: 8px;
 	padding: 4px 8px;
-	background: var(--paper-soft, #f8fafc);
-	border: 1px solid var(--line, #e2e8f0);
+	background: var(--paper-soft);
+	border: 1px solid var(--line);
 	border-radius: 8px;
 }
 
@@ -42,7 +42,7 @@
 }
 
 .resorption-boundary-line {
-	stroke: var(--odontogram-border-strong, #cbd5e1);
+	stroke: var(--odontogram-border-strong);
 	stroke-dasharray: 2.5 2;
 }
 

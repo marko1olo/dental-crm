@@ -9,9 +9,9 @@
 }
 
 .tooth-desktop-popover {
-	background-color: var(--odontogram-paper, var(--paper, #ffffff));
-	border: 1px solid var(--odontogram-border, var(--line, #e2e8f0));
-	box-shadow: 0 24px 48px -12px rgba(0, 0, 0, 0.4), 0 0 0 1px var(--line, #e2e8f0);
+	background-color: var(--odontogram-paper);
+	border: 1px solid var(--odontogram-border);
+	box-shadow: 0 24px 48px -12px rgba(0, 0, 0, 0.4), 0 0 0 1px var(--line);
 	backdrop-filter: blur(20px);
 	-webkit-backdrop-filter: blur(20px);
 	border-radius: 16px;
@@ -21,9 +21,9 @@
 
 .tooth-radial-menu {
 	position: fixed !important;
-	background-color: var(--odontogram-paper, var(--paper, #ffffff));
+	background-color: var(--odontogram-paper);
 	backdrop-filter: blur(24px);
-	border: 1px solid var(--odontogram-border, var(--line, #e2e8f0));
+	border: 1px solid var(--odontogram-border);
 	padding: 16px;
 	border-radius: 20px;
 	display: grid;
@@ -47,14 +47,14 @@
 	bottom: 100%;
 	left: var(--caret-offset, 50%);
 	transform: translateX(-50%);
-	border-bottom: 8px solid var(--odontogram-paper, #ffffff);
+	border-bottom: 8px solid var(--odontogram-paper);
 }
 
 .tooth-radial-menu.caret-bottom::after {
 	top: 100%;
 	left: var(--caret-offset, 50%);
 	transform: translateX(-50%);
-	border-top: 8px solid var(--odontogram-paper, #ffffff);
+	border-top: 8px solid var(--odontogram-paper);
 }
 
 .tooth-menu-btn {
@@ -68,11 +68,11 @@
 	font-weight: 800;
 	letter-spacing: 0.02em;
 	border-radius: 12px;
-	border: 1px solid var(--line, rgba(63, 63, 70, 0.3));
+	border: 1px solid var(--line);
 	cursor: pointer;
 	transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
-	background-color: var(--odontogram-surface, var(--paper-soft, #f8fafc));
-	color: var(--odontogram-ink-subtle, var(--muted, #64748b));
+	background-color: var(--odontogram-surface);
+	color: var(--odontogram-ink-subtle);
 	white-space: nowrap;
 }
 
@@ -82,17 +82,17 @@
 }
 
 :is([data-theme="dark"], [data-theme="oled"], html.dark:not([data-theme="light"])) .tooth-radial-menu {
-	background-color: var(--odontogram-paper, var(--paper));
+	background-color: var(--odontogram-paper);
 	border-color: var(--line);
 	box-shadow: var(--shadow-3);
 }
 
 :is([data-theme="dark"], [data-theme="oled"], html.dark:not([data-theme="light"])) .tooth-radial-menu.caret-top::after {
-	border-bottom-color: var(--odontogram-paper, var(--paper));
+	border-bottom-color: var(--odontogram-paper);
 }
 
 :is([data-theme="dark"], [data-theme="oled"], html.dark:not([data-theme="light"])) .tooth-radial-menu.caret-bottom::after {
-	border-top-color: var(--odontogram-paper, var(--paper));
+	border-top-color: var(--odontogram-paper);
 }
 
 @media (max-width: 768px) {

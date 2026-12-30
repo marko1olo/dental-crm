@@ -396,7 +396,7 @@ const FALLBACK_STAGE: DentalLabStageMeta = {
 };
 const DEFAULT_STAGE: DentalLabStageMeta = CANONICAL_LAB_STAGES[0] ?? FALLBACK_STAGE;
 
-export function getStageMeta(stageId: DentalLabStage): DentalLabStageMeta {
+export function getStageMeta(stageId: DentalLabStage | (string & {})): DentalLabStageMeta {
 	return ALL_LAB_STAGES.find((s) => s.id === stageId) ?? DEFAULT_STAGE;
 }
 

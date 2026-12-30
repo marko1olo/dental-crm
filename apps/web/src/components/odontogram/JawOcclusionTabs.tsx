@@ -13,7 +13,7 @@ export const JawOcclusionTabs: React.FC<JawOcclusionTabsProps> = ({
 	onSelectTab,
 }) => {
 	return (
-		<div className="p-3 border-b border-[var(--line,#e2e8f0)] bg-[var(--paper-soft,#f1f5f9)]/50">
+		<div className="p-3 border-b border-[var(--line)] bg-[var(--paper-soft)]/50">
 			<DenteSegmented<JawOrOcclusionTarget>
 				size="sm"
 				fullWidth

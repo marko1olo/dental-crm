@@ -46,7 +46,7 @@ export const JawOcclusionFooter: React.FC<JawOcclusionFooterProps> = ({
 	};
 
 	return (
-		<div className="flex items-center justify-between p-4 border-t border-[var(--odontogram-border-subtle,#e2e8f0)] bg-[var(--odontogram-surface,#f8fafc)]">
+		<div className="flex items-center justify-between p-4 border-t border-[var(--odontogram-border-subtle)] bg-[var(--odontogram-surface)]">
 			<DenteButton
 				type="button"
 				variant="secondary"

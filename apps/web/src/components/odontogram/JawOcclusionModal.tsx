@@ -52,7 +52,7 @@ export const JawOcclusionModal: React.FC<JawOcclusionModalProps> = ({
 			/>
 
 			<div className="flex flex-col gap-2.5">
-				<div className="text-xs font-medium text-[var(--odontogram-ink-muted,#64748b)]">
+				<div className="text-xs font-medium text-[var(--odontogram-ink-muted)]">
 					Выберите клиническое состояние или патологию:
 				</div>
 				<div className="flex flex-col gap-2">
@@ -65,7 +65,7 @@ export const JawOcclusionModal: React.FC<JawOcclusionModalProps> = ({
 						/>
 					))}
 				</div>
-				<div className="flex flex-col gap-1.5 pt-2 border-t border-[var(--odontogram-border-subtle,#e2e8f0)]">
+				<div className="flex flex-col gap-1.5 pt-2 border-t border-[var(--odontogram-border-subtle)]">
 					<DenteInput
 						id="jaw-modal-custom-comment"
 						label="Дополнительное клиническое примечание к дневнику (опционально):"

@@ -7,7 +7,7 @@
  */
 
 import * as React from "react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { AlertCircle, CheckCircle2, FileSignature, ShieldCheck } from "lucide-react";
 import { generateUuidV7, sha256Hex } from "@dental/shared";
 import { DenteButton } from "../../components/ui/DenteButton";
@@ -220,6 +220,10 @@ const UNKNOWN_CONSENT_KIND_COPY: ConsentLegalCopy = {
 		"Электронная подпись зарегистрирована. Документ сохранён в медицинской карте и доступен лечащему врачу клиники.",
 };
 
+function isAbortDomException(err: unknown): boolean {
+	return typeof DOMException !== "undefined" && err instanceof DOMException && err.name === "AbortError";
+}
+
 function resolveConsentLegalCopy(info: ConsentShareInfo | null): ConsentLegalCopy {
 	if (!info) return UNKNOWN_CONSENT_KIND_COPY;
 
@@ -246,8 +250,7 @@ function resolveConsentLegalCopy(info: ConsentShareInfo | null): ConsentLegalCop
 export const PublicConsentSignPage: React.FC<PublicConsentSignPageProps> = ({
 	token: propToken,
 }) => {
-	const [token] = useState<string>(() => {
-		if (propToken) return propToken;
+	const [urlToken] = useState<string>(() => {
 		if (typeof window !== "undefined") {
 			const s = new URLSearchParams(window.location.search);
 			const h = window.location.hash;
@@ -256,6 +259,7 @@ export const PublicConsentSignPage: React.FC<PublicConsentSignPageProps> = ({
 		}
 		return "";
 	});
+	const token = propToken || urlToken;
 
 	const [info, setInfo] = useState<ConsentShareInfo | null>(null);
 	const [isLoading, setIsLoading] = useState<boolean>(true);
@@ -263,27 +267,63 @@ export const PublicConsentSignPage: React.FC<PublicConsentSignPageProps> = ({
 	const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
 	const [isSignedSuccess, setIsSignedSuccess] = useState<boolean>(false);
 
+	const isMountedRef = useRef<boolean>(true);
+	const fetchControllerRef = useRef<AbortController | null>(null);
+	const activeTokenRef = useRef<string>(token);
+
+	useEffect(() => {
+		isMountedRef.current = true;
+		return () => {
+			isMountedRef.current = false;
+			fetchControllerRef.current?.abort();
+			fetchControllerRef.current = null;
+		};
+	}, []);
+
 	const fetchInfo = useCallback(async (tok: string) => {
+		fetchControllerRef.current?.abort();
+		fetchControllerRef.current = null;
+
 		if (!tok) {
+			if (!isMountedRef.current) return;
 			setIsLoading(false);
 			setError("Ссылка для подписания не содержит токена или недействительна.");
 			return;
 		}
 
+		const controller = new AbortController();
+		fetchControllerRef.current = controller;
+
 		try {
 			setIsLoading(true);
 			setError(null);
-			const res = await fetch(`/api/public/consents/share-info?token=${encodeURIComponent(tok)}`);
+			const res = await fetch(`/api/public/consents/share-info?token=${encodeURIComponent(tok)}`, {
+				signal: controller.signal,
+			});
+			if (controller.signal.aborted || !isMountedRef.current || fetchControllerRef.current !== controller) {
+				return;
+			}
 			if (!res.ok) {
 				let msg = "Срок действия ссылки истёк или ссылка недействительна.";
 				try {
 					const errRaw: unknown = await res.json();
+					if (controller.signal.aborted || !isMountedRef.current || fetchControllerRef.current !== controller) {
+						return;
+					}
 					msg = extractErrorMessageFromPayload(
 						errRaw,
 						"Срок действия ссылки истёк или ссылка недействительна.",
 						res.status,
 					);
 				} catch (parseErr) {
+					if (
+						isAbortDomException(parseErr) ||
+						controller.signal.aborted ||
+						!isMountedRef.current ||
+						fetchControllerRef.current !== controller
+					) {
+						return;
+					}
 					clientLogger.warn("[PublicConsentSignPage] Non-JSON share-info error", parseErr, {
 						module: "PublicConsentSignPage",
 						status: res.status,
@@ -294,37 +334,61 @@ export const PublicConsentSignPage: React.FC<PublicConsentSignPageProps> = ({
 					module: "PublicConsentSignPage",
 				});
 				setError(msg);
-				setIsLoading(false);
 				return;
 			}
 			const raw: unknown = await res.json();
+			if (controller.signal.aborted || !isMountedRef.current || fetchControllerRef.current !== controller) {
+				return;
+			}
 			const unwrapped = unwrapApiEnvelope(raw);
 			if (!isConsentShareInfo(unwrapped) || !unwrapped.valid) {
 				clientLogger.warn("[PublicConsentSignPage] Invalid share-info payload shape", {
 					module: "PublicConsentSignPage",
 				});
 				setError("Не удалось загрузить данные согласия. Повторите попытку или запросите новую ссылку.");
-				setIsLoading(false);
 				return;
 			}
 			setInfo(unwrapped);
 		} catch (err) {
+			if (
+				isAbortDomException(err) ||
+				controller.signal.aborted ||
+				!isMountedRef.current ||
+				fetchControllerRef.current !== controller
+			) {
+				return;
+			}
 			clientLogger.warn("[PublicConsentSignPage] Ошибка проверки ссылки", err, {
 				module: "PublicConsentSignPage",
 			});
 			setError("Не удалось связаться с сервером клиники. Пожалуйста, проверьте интернет-соединение.");
 		} finally {
-			setIsLoading(false);
+			if (isMountedRef.current && fetchControllerRef.current === controller) {
+				setIsLoading(false);
+			}
 		}
 	}, []);
 
 	useEffect(() => {
+		const isTokenChanged = activeTokenRef.current !== token;
+		if (isTokenChanged) {
+			activeTokenRef.current = token;
+			setInfo(null);
+			setIsSignedSuccess(false);
+			setIsSubmitting(false);
+			setError(null);
+		}
 		void fetchInfo(token);
+		return () => {
+			fetchControllerRef.current?.abort();
+			fetchControllerRef.current = null;
+		};
 	}, [token, fetchInfo]);
 
 	const handleSign = useCallback(
 		async ({ signaturePng, signerName }: { signaturePng: string; signerName: string }) => {
-			if (!token) return;
+			const requestToken = token;
+			if (!requestToken) return;
 			setIsSubmitting(true);
 			setError(null);
 
@@ -340,7 +404,7 @@ export const PublicConsentSignPage: React.FC<PublicConsentSignPageProps> = ({
 					patientId: info?.patientId || "",
 					statutoryText: legalCopy.paragraphs.join(" "),
 					signer: effectiveSignerName,
-					token,
+					token: requestToken,
 				});
 				const integrityHash = sha256Hex(snapshotPayload);
 
@@ -356,7 +420,7 @@ export const PublicConsentSignPage: React.FC<PublicConsentSignPageProps> = ({
 						"Idempotency-Key": generateUuidV7(),
 					},
 					body: JSON.stringify({
-						token,
+						token: requestToken,
 						signatureSvg,
 						integrityHash,
 						signatureType: "tablet_stylus",
@@ -390,18 +454,23 @@ export const PublicConsentSignPage: React.FC<PublicConsentSignPageProps> = ({
 						status: res.status,
 						module: "PublicConsentSignPage",
 					});
+					if (!isMountedRef.current || activeTokenRef.current !== requestToken) return;
 					setError(msg);
 					return;
 				}
 
+				if (!isMountedRef.current || activeTokenRef.current !== requestToken) return;
 				setIsSignedSuccess(true);
 			} catch (err) {
 				clientLogger.warn("[PublicConsentSignPage] Ошибка отправки подписи", err, {
 					module: "PublicConsentSignPage",
 				});
+				if (!isMountedRef.current || activeTokenRef.current !== requestToken) return;
 				setError("Ошибка сети при отправке подписи. Пожалуйста, повторите.");
 			} finally {
-				setIsSubmitting(false);
+				if (isMountedRef.current && activeTokenRef.current === requestToken) {
+					setIsSubmitting(false);
+				}
 			}
 		},
 		[token, info],
@@ -518,6 +587,7 @@ export const PublicConsentSignPage: React.FC<PublicConsentSignPageProps> = ({
 						<span>Подпись пациента (пальцем или стилусом)</span>
 					</div>
 					<PublicBudgetSignaturePad
+						key={token}
 						defaultSignerName={info?.patientName || ""}
 						isSubmitting={isSubmitting}
 						error={error}

@@ -5,6 +5,10 @@ import { CheckCircle2, FileSignature, RotateCcw } from "lucide-react";
 import { DenteButton } from "../../ui/DenteButton";
 import { triggerHaptic } from "../../../native/mobileBridge";
 import { getEffectiveClinicTimezoneFromStore } from "../../../lib/effectiveClinicTimezone";
+import {
+	exportSignatureCanvasForPrint,
+	resolveSignaturePadInkColor,
+} from "../../../pages/public/PublicBudgetSignaturePad";
 
 const STRICT_PNG_DATA_URL_RE = /^data:image\/png;base64,[A-Za-z0-9+/=]+$/i;
 const MAX_SIGNATURE_PNG_DATA_URL_CHARS = 512 * 1024; // 512 KB cap for 4 GB RAM safety
@@ -55,6 +59,32 @@ export const SelfCheckinSignatureCanvas: React.FC<SelfCheckinSignatureCanvasProp
 	const lastPointRef = useRef<{ x: number; y: number } | null>(null);
 	const strokePointsCountRef = useRef<number>(0);
 	const totalLengthRef = useRef<number>(0);
+	const inkColorRef = useRef<string>("#0f1e1b");
+
+	const applyCanvasInkColor = useCallback(() => {
+		const canvas = canvasRef.current;
+		if (!canvas) return;
+		const nextInk = resolveSignaturePadInkColor(canvas);
+		const prevInk = inkColorRef.current;
+		inkColorRef.current = nextInk;
+		const ctx = canvas.getContext("2d");
+		if (!ctx) return;
+
+		// При смене темы перекрашиваем уже нарисованные мазки без потери подписи пациента
+		if (strokePointsCountRef.current > 0 && prevInk !== nextInk && canvas.width > 0 && canvas.height > 0) {
+			ctx.save();
+			ctx.setTransform(1, 0, 0, 1, 0, 0);
+			ctx.globalCompositeOperation = "source-in";
+			ctx.fillStyle = nextInk;
+			ctx.fillRect(0, 0, canvas.width, canvas.height);
+			ctx.restore();
+		}
+
+		ctx.lineCap = "round";
+		ctx.lineJoin = "round";
+		ctx.lineWidth = 2.5;
+		ctx.strokeStyle = nextInk;
+	}, []);
 
 	const setupCanvas = useCallback(() => {
 		const canvas = canvasRef.current;
@@ -65,41 +95,47 @@ export const SelfCheckinSignatureCanvas: React.FC<SelfCheckinSignatureCanvasProp
 		const effectiveHeight = rect.height > 0 ? rect.height : 140;
 		const dpr = typeof window !== "undefined" ? window.devicePixelRatio || 1 : 1;
 
+		let snapshot: HTMLCanvasElement | null = null;
+		if (strokePointsCountRef.current > 0 && canvas.width > 0 && canvas.height > 0 && typeof document !== "undefined") {
+			snapshot = document.createElement("canvas");
+			snapshot.width = canvas.width;
+			snapshot.height = canvas.height;
+			const snapCtx = snapshot.getContext("2d");
+			snapCtx?.drawImage(canvas, 0, 0);
+		}
+
 		canvas.width = effectiveWidth * dpr;
 		canvas.height = effectiveHeight * dpr;
 
 		const ctx = canvas.getContext("2d");
 		if (ctx) {
 			ctx.scale(dpr, dpr);
-			ctx.lineCap = "round";
-			ctx.lineJoin = "round";
-			ctx.lineWidth = 2.5;
-
-			const themeAttr = document.documentElement.getAttribute("data-theme") ?? "";
-			const isDarkTheme =
-				themeAttr === "dark" ||
-				themeAttr === "night" ||
-				themeAttr === "oled" ||
-				themeAttr === "ocean" ||
-				themeAttr === "emerald" ||
-				themeAttr === "cyber_xray" ||
-				(themeAttr === "" && document.documentElement.classList.contains("dark")) ||
-				(themeAttr === "" &&
-					typeof window !== "undefined" &&
-					window.matchMedia("(prefers-color-scheme: dark)").matches);
-
-			ctx.strokeStyle = isDarkTheme ? "#38bdf8" : "#111827";
+			if (snapshot) {
+				ctx.drawImage(snapshot, 0, 0, effectiveWidth, effectiveHeight);
+			}
+			applyCanvasInkColor();
 		}
-	}, []);
+	}, [applyCanvasInkColor]);
 
 	useEffect(() => {
 		const timer = setTimeout(setupCanvas, 50);
 		window.addEventListener("resize", setupCanvas);
+		let observer: MutationObserver | null = null;
+		if (typeof MutationObserver !== "undefined" && typeof document !== "undefined" && document.documentElement) {
+			observer = new MutationObserver(() => {
+				applyCanvasInkColor();
+			});
+			observer.observe(document.documentElement, {
+				attributes: true,
+				attributeFilter: ["data-theme", "class"],
+			});
+		}
 		return () => {
 			clearTimeout(timer);
 			window.removeEventListener("resize", setupCanvas);
+			observer?.disconnect();
 		};
-	}, [setupCanvas]);
+	}, [setupCanvas, applyCanvasInkColor]);
 
 	const getCanvasCoords = (e: React.MouseEvent<HTMLCanvasElement> | React.TouchEvent<HTMLCanvasElement>) => {
 		const canvas = canvasRef.current;
@@ -128,6 +164,9 @@ export const SelfCheckinSignatureCanvas: React.FC<SelfCheckinSignatureCanvasProp
 		const ctx = canvasRef.current?.getContext("2d");
 		if (!ctx) return;
 
+		if (strokePointsCountRef.current === 0) {
+			applyCanvasInkColor();
+		}
 		ctx.beginPath();
 		ctx.moveTo(x, y);
 		lastPointRef.current = { x, y };
@@ -187,13 +226,13 @@ export const SelfCheckinSignatureCanvas: React.FC<SelfCheckinSignatureCanvasProp
 		const ctx = canvas.getContext("2d");
 		if (!ctx) return;
 		ctx.clearRect(0, 0, canvas.width, canvas.height);
-		setupCanvas();
 		lastPointRef.current = null;
 		strokePointsCountRef.current = 0;
 		totalLengthRef.current = 0;
 		setPointsCount(0);
 		setHasStrokes(false);
 		setError(null);
+		setupCanvas();
 	};
 
 	const handleConfirm = () => {
@@ -205,7 +244,7 @@ export const SelfCheckinSignatureCanvas: React.FC<SelfCheckinSignatureCanvasProp
 		}
 
 		triggerHaptic("success");
-		const signaturePng = canvasRef.current.toDataURL("image/png");
+		const signaturePng = exportSignatureCanvasForPrint(canvasRef.current);
 		const clinicTz = getEffectiveClinicTimezoneFromStore();
 		const signatureSvg = buildSelfCheckinTouchSignatureSvg({
 			signaturePng,

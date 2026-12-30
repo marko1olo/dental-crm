@@ -7,8 +7,8 @@
 	justify-content: space-between;
 	gap: 6px;
 	padding: 2px 8px;
-	border-bottom: 1px solid var(--line-strong, var(--odontogram-border, #cbd5e1));
-	background: var(--paper, #ffffff);
+	border-bottom: 1px solid var(--line-strong);
+	background: var(--paper);
 	width: 100%;
 	max-width: 100%;
 	user-select: none;
@@ -35,8 +35,8 @@
 	align-items: center;
 	padding: 2px;
 	border-radius: 8px;
-	background: var(--paper-soft, var(--odontogram-surface, #f8fafc));
-	border: 1px solid var(--line-strong, var(--odontogram-border, #cbd5e1));
+	background: var(--paper-soft);
+	border: 1px solid var(--line-strong);
 	height: 32px;
 	gap: 2px;
 	box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
@@ -57,7 +57,7 @@
 	user-select: none;
 	flex-shrink: 0;
 	font-weight: 500;
-	color: var(--muted, #64748b);
+	color: var(--muted);
 	border: 1px solid transparent;
 	background: transparent;
 }

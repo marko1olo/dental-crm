@@ -24,9 +24,9 @@ describe("Domain 70 — Orthopedics & CAD/CAM Fixer Surgeon Gate", () => {
 		const material = getMaterialMeta("zirconia_multilayer");
 		assert.equal(material.id, "zirconia_multilayer");
 
-		// Unknown fallback returns default safely
-		const fallbackStage = getStageMeta("unknown_stage" as any);
-		assert.ok(fallbackStage.id.length > 0);
+		// Unknown fallback returns canonical default stage safely
+		const fallbackStage = getStageMeta("unknown_stage");
+		assert.equal(fallbackStage.id, "scan_sent");
 
 		const fallbackMaterial = getMaterialMeta("unknown_material");
 		assert.ok(fallbackMaterial.id.length > 0);
