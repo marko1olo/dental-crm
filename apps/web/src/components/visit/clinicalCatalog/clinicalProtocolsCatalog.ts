@@ -1,7 +1,7 @@
 /**
  * apps/web/src/components/visit/clinicalCatalog/clinicalProtocolsCatalog.ts
  *
- * Единый шлюз каталога 1 142 клинических протоколов, дневников приёма и диагнозов МКБ-10.
+ * Единый шлюз каталога клинических протоколов, дневников приёма и диагнозов МКБ-10.
  * Декомпозирован на модули типов, данных, патчей, поиска и матчера (Мандаты 8b, 8e, 8y).
  */
 
@@ -22,6 +22,11 @@ export {
 	isClinicalProtocolsDataLoaded,
 	getLoadedClinicalChunks,
 	getLoadedGroupedProcedures,
+	getClinicalProtocolsCount,
+	getSpecialtyCategoriesMeta,
+	formatClinicalCountRu,
+	formatClinicalProtocolsLabel,
+	formatClinicalCatalogButtonLabel,
 	loadClinicalProtocolsData,
 } from "./clinicalProtocolsData";
 

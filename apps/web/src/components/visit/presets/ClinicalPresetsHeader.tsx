@@ -1,6 +1,11 @@
 import { BookOpen, ChevronDown, ChevronUp, PlusCircle, Zap } from "lucide-react";
 import React from "react";
 import { DenteButton } from "../../ui";
+import {
+	formatClinicalCatalogButtonLabel,
+	formatClinicalProtocolsLabel,
+	getClinicalProtocolsCount,
+} from "../clinicalCatalog/clinicalProtocolsCatalog";
 
 export interface ClinicalPresetsHeaderProps {
 	readonly currentTooth: number | null;
@@ -21,6 +26,12 @@ export const ClinicalPresetsHeader: React.FC<ClinicalPresetsHeaderProps> = ({
 	protocolsCount = 10,
 	rightNode,
 }) => {
+	const catalogCount = getClinicalProtocolsCount();
+	const registryButtonLabel = formatClinicalCatalogButtonLabel("Реестр протоколов", catalogCount);
+	const registryButtonTitle =
+		catalogCount > 0
+			? `Полный реестр клинических протоколов Минздрава РФ (${formatClinicalProtocolsLabel(catalogCount)})`
+			: "Полный реестр клинических протоколов Минздрава РФ";
 	return (
 		<div className="flex items-center justify-between gap-2 min-w-0 h-8 sm:h-9">
 			<div className="flex items-center gap-2 min-w-0 shrink-0">
@@ -50,10 +61,10 @@ export const ClinicalPresetsHeader: React.FC<ClinicalPresetsHeaderProps> = ({
 						onClick={onOpenTemplatesModal}
 						className="font-bold hover:border-[var(--teal-border)]"
 						data-testid="btn-open-soap-templates-modal-bar"
-						title="Полный реестр клинических протоколов Минздрава РФ (1 142 протокола)"
+						title={registryButtonTitle}
 						leftIcon={<BookOpen className="w-3.5 h-3.5 shrink-0 text-[var(--teal-text)]" />}
 					>
-						<span className="hidden md:inline">Реестр протоколов (1 142)</span>
+						<span className="hidden md:inline">{registryButtonLabel}</span>
 					</DenteButton>
 				)}
 				{onOpenPriceSearch && (

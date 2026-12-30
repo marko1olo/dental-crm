@@ -1,15 +1,46 @@
 /**
  * apps/web/src/components/visit/clinicalCatalog/clinicalProtocolsData.ts
  *
- * Каталог 1 142 клинических чанков и сгруппированных процедур СтАР.
+ * Каталог клинических чанков и сгруппированных процедур СтАР.
+ * Счётчики категорий и итоговое количество вычисляются динамически из загруженного реестра.
  */
 
+import { formatPlural, type PluralForms } from "@dental/shared/intl";
 import type {
 	ClinicalChunk1142,
 	GroupedClinicalProcedure,
 	SpecialtyCategoryKey,
 	SpecialtyCategoryMeta,
 } from "./clinicalProtocolsTypes";
+
+const RU_COUNT_FORMATTER = new Intl.NumberFormat("ru-RU");
+
+const PROTOCOL_PLURAL_FORMS: PluralForms = {
+	one: "{count} протокол",
+	few: "{count} протокола",
+	many: "{count} протоколов",
+	other: "{count} протоколов",
+};
+
+export function formatClinicalCountRu(count: number): string {
+	const safeCount = Number.isFinite(count) && count > 0 ? Math.floor(count) : 0;
+	return RU_COUNT_FORMATTER.format(safeCount);
+}
+
+export function formatClinicalProtocolsLabel(
+	count: number,
+	forms: PluralForms = PROTOCOL_PLURAL_FORMS,
+): string {
+	const safeCount = Number.isFinite(count) && count > 0 ? Math.floor(count) : 0;
+	return formatPlural("ru-RU", safeCount, forms);
+}
+
+export function formatClinicalCatalogButtonLabel(
+	baseLabel: string,
+	count: number,
+): string {
+	return count > 0 ? `${baseLabel} (${formatClinicalCountRu(count)})` : baseLabel;
+}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
 	return typeof value === "object" && value !== null;
@@ -74,6 +105,7 @@ export async function loadClinicalProtocolsData(): Promise<{
 				const grouped = buildGroupedProcedures(raw);
 				ALL_CLINICAL_CHUNKS_1142 = raw;
 				GROUPED_CLINICAL_PROCEDURES = grouped;
+				SPECIALTY_CATEGORIES_META = computeSpecialtyCategoriesMeta(raw);
 				cachedLoadResult = { chunks: raw, grouped };
 				return cachedLoadResult;
 			})
@@ -85,18 +117,51 @@ export async function loadClinicalProtocolsData(): Promise<{
 	return pendingLoadPromise;
 }
 
-export const SPECIALTY_CATEGORIES_META: readonly SpecialtyCategoryMeta[] = [
-	{ key: "all", label: "Все шаблоны и протоколы", shortLabel: "Все", count: 1142 },
-	{ key: "therapy", label: "Терапия (кариес, пульпит, периодонтит)", shortLabel: "Терапия", count: 104 },
-	{ key: "surgery", label: "Хирургия и имплантация", shortLabel: "Хирургия", count: 141 },
-	{ key: "orthopedics", label: "Ортопедия (протезирование)", shortLabel: "Ортопедия", count: 127 },
-	{ key: "pediatric", label: "Детская стоматология", shortLabel: "Детство", count: 85 },
-	{ key: "hygiene", label: "Гигиена и профилактика", shortLabel: "Гигиена", count: 30 },
-	{ key: "bleaching", label: "Отбеливание зубов", shortLabel: "Отбеливание", count: 17 },
-	{ key: "periodontics", label: "Пародонтология", shortLabel: "Пародонтология", count: 6 },
-	{ key: "icd10", label: "Диагнозы МКБ-10 и клинические ситуации", shortLabel: "МКБ-10", count: 628 },
-	{ key: "comprehensive", label: "Комплексные карты приёма", shortLabel: "Комплексные", count: 4 },
+const SPECIALTY_CATEGORY_DEFS: ReadonlyArray<Omit<SpecialtyCategoryMeta, "count">> = [
+	{ key: "all", label: "Все шаблоны и протоколы", shortLabel: "Все" },
+	{ key: "therapy", label: "Терапия (кариес, пульпит, периодонтит)", shortLabel: "Терапия" },
+	{ key: "surgery", label: "Хирургия и имплантация", shortLabel: "Хирургия" },
+	{ key: "orthopedics", label: "Ортопедия (протезирование)", shortLabel: "Ортопедия" },
+	{ key: "pediatric", label: "Детская стоматология", shortLabel: "Детство" },
+	{ key: "hygiene", label: "Гигиена и профилактика", shortLabel: "Гигиена" },
+	{ key: "bleaching", label: "Отбеливание зубов", shortLabel: "Отбеливание" },
+	{ key: "periodontics", label: "Пародонтология", shortLabel: "Пародонтология" },
+	{ key: "icd10", label: "Диагнозы МКБ-10 и клинические ситуации", shortLabel: "МКБ-10" },
+	{ key: "comprehensive", label: "Комплексные карты приёма", shortLabel: "Комплексные" },
 ];
+
+export function computeSpecialtyCategoriesMeta(
+	chunks: readonly ClinicalChunk1142[],
+): readonly SpecialtyCategoryMeta[] {
+	const countsByCategory = new Map<SpecialtyCategoryKey, number>();
+	for (const chunk of chunks) {
+		countsByCategory.set(
+			chunk.categoryKey,
+			(countsByCategory.get(chunk.categoryKey) ?? 0) + 1,
+		);
+	}
+	return SPECIALTY_CATEGORY_DEFS.map((def) => ({
+		...def,
+		count: def.key === "all" ? chunks.length : (countsByCategory.get(def.key) ?? 0),
+	}));
+}
+
+export let SPECIALTY_CATEGORIES_META: readonly SpecialtyCategoryMeta[] =
+	computeSpecialtyCategoriesMeta([]);
+
+export function getClinicalProtocolsCount(
+	chunks: readonly ClinicalChunk1142[] = ALL_CLINICAL_CHUNKS_1142,
+): number {
+	return chunks.length;
+}
+
+export function getSpecialtyCategoriesMeta(
+	chunks: readonly ClinicalChunk1142[] = ALL_CLINICAL_CHUNKS_1142,
+): readonly SpecialtyCategoryMeta[] {
+	return chunks === ALL_CLINICAL_CHUNKS_1142
+		? SPECIALTY_CATEGORIES_META
+		: computeSpecialtyCategoriesMeta(chunks);
+}
 
 function matchIcd10ForName(nameLower: string): string | undefined {
 	if (nameLower.includes("кариес дентина")) return "K02.1 Кариес дентина";

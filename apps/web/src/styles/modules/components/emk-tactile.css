@@ -251,7 +251,7 @@ button.emk-toolbar-btn[aria-expanded="true"] {
 	color: var(--teal-text);
 }
 
-/* Сплит-группа каталога протоколов 1 142 и диктовки */
+/* Сплит-группа каталога протоколов и диктовки */
 .emk-toolbar-split-group {
 	display: inline-flex;
 	align-items: center;

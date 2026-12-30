@@ -88,7 +88,7 @@ describe("Theme QR preservation, Cloud KKT 7 providers & Sberbank acquiring (6G)
 				onCopyText: () => {},
 			}),
 		);
-		assert.match(radiologyHtml, /p-2 bg-white dark:bg-white text-black"[^>]*data-preserve-white="true"/);
+		assert.match(radiologyHtml, /p-2 bg-white dark:bg-white text-black[^"]*" data-preserve-white="true"/);
 
 		const actHtml = renderToStaticMarkup(
 			React.createElement(ActQrVerificationStamp, {

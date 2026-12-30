@@ -8,6 +8,7 @@ import {
   type CopilotSurgeryPassportData,
 } from '../cards/CopilotSurgeryPassportCard';
 import type { ClinicalProtocolCardData } from '../cards/types';
+import { getClinicalProtocolsCount } from '../../visit/clinicalCatalog/clinicalProtocolsData';
 
 type Obj = Record<string, unknown>;
 
@@ -113,6 +114,11 @@ export function renderClinicalAndReActSection(tool: string, obj: Obj): React.Rea
   }
 
   // Clinical Protocols Catalog Card
+  const loadedCatalogCount = getClinicalProtocolsCount();
+  const objTotalCatalog =
+    typeof obj.totalCatalogProtocols === 'number' && Number.isFinite(obj.totalCatalogProtocols) && obj.totalCatalogProtocols > 0
+      ? Math.floor(obj.totalCatalogProtocols)
+      : undefined;
   if (
     tool.includes('clinical_protocol') ||
     tool.includes('apply_clinical_protocol') ||
@@ -120,8 +126,9 @@ export function renderClinicalAndReActSection(tool: string, obj: Obj): React.Rea
     tool.includes('search_clinical_protocols') ||
     tool.includes('suggest_clinical_protocol') ||
     (typeof obj.procedureName === 'string' && (obj.patch !== undefined || obj.matchedIcd10 !== undefined)) ||
-    obj.totalCatalogProtocols === 1142
+    objTotalCatalog !== undefined
   ) {
+    const resolvedCatalogCount = objTotalCatalog ?? (loadedCatalogCount > 0 ? loadedCatalogCount : undefined);
     const cardData: ClinicalProtocolCardData = {
       procedureId: typeof obj.procedureId === 'string' ? obj.procedureId : undefined,
       procedureName: String(obj.procedureName || obj.name || 'Клинический протокол'),
@@ -139,7 +146,7 @@ export function renderClinicalAndReActSection(tool: string, obj: Obj): React.Rea
           ? obj.toothState
           : undefined,
       applied: typeof obj.applied === 'boolean' ? obj.applied : true,
-      totalCatalogProtocols: 1142,
+      ...(resolvedCatalogCount !== undefined ? { totalCatalogProtocols: resolvedCatalogCount } : {}),
       alternatives: Array.isArray(obj.alternatives)
         ? (obj.alternatives
             .filter((item): item is { id: string | number; procedureName?: string; name?: string; categoryKey?: string; categoryName?: string; matchedIcd10?: string } =>

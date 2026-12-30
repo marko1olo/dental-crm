@@ -72,7 +72,7 @@ export function RadiologyReferralPreviewPane({
 					<div className="overflow-hidden" dangerouslySetInnerHTML={{ __html: sanitizeSignatureSvg(barcodeSvg) }} data-testid="referral-barcode-preview" />
 					<div className="flex items-center gap-2 text-right">
 						<div className="text-[9px] text-[var(--muted)] leading-tight"><strong>QR-код КЛКТ</strong><br />для рентген-центра</div>
-						<div className="w-12 h-12 shrink-0 border border-[var(--line)] rounded-lg overflow-hidden p-0.5 bg-white dark:bg-white" dangerouslySetInnerHTML={{ __html: sanitizeSignatureSvg(qrCodeSvg) }} data-testid="referral-qrcode-preview" />
+						<div className="w-16 h-16 shrink-0 border border-[var(--line)] rounded-lg overflow-hidden p-2 bg-white dark:bg-white text-black flex items-center justify-center [&_svg]:w-full [&_svg]:h-full" data-preserve-white="true" dangerouslySetInnerHTML={{ __html: sanitizeSignatureSvg(qrCodeSvg) }} data-testid="referral-qrcode-preview" />
 					</div>
 				</div>
 

@@ -3,6 +3,11 @@ import { Bold, BookOpen, Eraser, FileCheck, Italic, List, Pill, Tag } from "luci
 import { DebouncedEmkTextarea } from "./DebouncedEmkTextarea";
 import type { EmkSectionProps } from "./EmkTypes";
 import { DenteButton } from "../../ui";
+import {
+	formatClinicalCatalogButtonLabel,
+	formatClinicalProtocolsLabel,
+	getClinicalProtocolsCount,
+} from "../clinicalCatalog/clinicalProtocolsCatalog";
 
 export interface EmkDiaryProtocolSectionProps extends EmkSectionProps {
 	onOpenTemplatesModal?: (() => void) | undefined;
@@ -23,6 +28,12 @@ export function EmkDiaryProtocolSection({
 		if (!curr) return;
 		updateVisitNoteField?.("treatmentPlan", `${prefix}${curr}${suffix}`);
 	};
+	const catalogCount = getClinicalProtocolsCount();
+	const catalogButtonLabel = formatClinicalCatalogButtonLabel("Каталог протоколов", catalogCount);
+	const catalogButtonTitle =
+		catalogCount > 0
+			? `Открыть полный каталог клинических протоколов (${formatClinicalProtocolsLabel(catalogCount)})`
+			: "Открыть полный каталог клинических протоколов";
 
 	return (
 		<div className="flex flex-col gap-2.5">
@@ -103,10 +114,10 @@ export function EmkDiaryProtocolSection({
 								onClick={onOpenTemplatesModal}
 								className="emk-toolbar-btn"
 								data-testid="btn-open-protocols-catalog-diary"
-								title="Открыть полный каталог клинических протоколов (1 142 шаблона)"
+								title={catalogButtonTitle}
 								leftIcon={<BookOpen className="w-3.5 h-3.5 shrink-0 text-[var(--teal-text)]" />}
 							>
-								<span>Каталог протоколов (1 142)</span>
+								<span>{catalogButtonLabel}</span>
 							</DenteButton>
 						)}
 					</div>

@@ -24,9 +24,9 @@ describe("009 ImagingView empty state, single Primary CTA & copy hygiene", () =>
 		);
 		assert.ok(noPatientHtml.includes("Пациент не выбран"));
 		assert.ok(noPatientHtml.includes("Загрузить снимок"));
-		assert.ok(noPatientHtml.includes("Открыть 3D-снимок КЛКТ"));
-		assert.ok(noPatientHtml.includes("Сделать прицельный снимок"));
-		assert.ok(noPatientHtml.includes("Фото с камеры"));
+		assert.ok(noPatientHtml.includes("Папка КТ"));
+		assert.ok(noPatientHtml.includes("Захват RVG"));
+		assert.ok(noPatientHtml.includes("Камера"));
 		assert.ok(!noPatientHtml.includes("animate-pulse"));
 		assert.ok(!noPatientHtml.includes("DICOMweb"));
 		assert.ok(!noPatientHtml.includes("PACS"));
@@ -42,7 +42,7 @@ describe("009 ImagingView empty state, single Primary CTA & copy hygiene", () =>
 		assert.ok(!withPatientHtml.includes("animate-pulse"));
 	});
 
-	it("2. ImagingStageButtons renders exactly 1 Primary CTA and remaining Secondary actions", () => {
+	it("2. ImagingStageButtons renders Secondary actions so ImagingHeader owns the single Primary CTA", () => {
 		const html = renderToStaticMarkup(
 			React.createElement(ImagingStageButtons, {
 				onPickFiles: () => {},
@@ -52,12 +52,12 @@ describe("009 ImagingView empty state, single Primary CTA & copy hygiene", () =>
 			}),
 		);
 		const primaryMatches = html.match(/bg-\[var\(--primary\)\]/g) ?? [];
-		assert.equal(primaryMatches.length, 1);
+		assert.equal(primaryMatches.length, 0);
 		assert.ok(html.includes('data-testid="btn-empty-state-upload-xray"'));
 		assert.equal(/<button[^>]*\sdisabled(?:=""|\s|>)/.test(html), false);
 	});
 
-	it("3. ImagingHeader suppresses duplicate actions & filter tabs in empty workspace, and shows them when studies exist", () => {
+	it("3. ImagingHeader renders unified single Primary CTA, filter tabs and overflow menu", () => {
 		const emptyHtml = renderToStaticMarkup(
 			React.createElement(ImagingHeader, {
 				activePatient: { id: "p-1", fullName: "Орлов Алексей Викторович" },
@@ -70,14 +70,14 @@ describe("009 ImagingView empty state, single Primary CTA & copy hygiene", () =>
 				onOpenRadiologyModule: () => {},
 				onOpenRvgCapture: () => {},
 				setImagingKindFilter: () => {},
-				showPrimaryUploadCta: false,
-				isEmptyWorkspace: true,
 			}),
 		);
-		assert.equal(emptyHtml.includes('data-testid="imaging-pick-dicom-files"'), false);
-		assert.equal(emptyHtml.includes('data-testid="imaging-open-3d-mpr"'), false);
-		assert.equal(emptyHtml.includes('data-testid="imaging-rvg-capture-btn"'), false);
-		assert.equal(emptyHtml.includes('role="tablist"'), false);
+		const emptyPrimaryMatches = emptyHtml.match(/bg-\[var\(--primary\)\]/g) ?? [];
+		assert.equal(emptyPrimaryMatches.length, 1);
+		assert.ok(emptyHtml.includes('data-testid="imaging-pick-dicom-files"'));
+		assert.ok(emptyHtml.includes('data-testid="imaging-open-3d-mpr"'));
+		assert.ok(emptyHtml.includes('data-testid="imaging-rvg-capture-btn"'));
+		assert.ok(emptyHtml.includes('role="tablist"'));
 		assert.ok(emptyHtml.includes('data-testid="imaging-more-menu-btn"'));
 
 		const populatedHtml = renderToStaticMarkup(
@@ -94,15 +94,12 @@ describe("009 ImagingView empty state, single Primary CTA & copy hygiene", () =>
 				onOpenRadiologyModule: () => {},
 				onOpenRvgCapture: () => {},
 				setImagingKindFilter: () => {},
-				showPrimaryUploadCta: true,
-				isEmptyWorkspace: false,
 			}),
 		);
 		assert.equal(populatedHtml.includes('data-testid="imaging-pick-dicom-files"'), true);
 		assert.ok(populatedHtml.includes("3D КТ"));
 		assert.ok(populatedHtml.includes("Захват RVG"));
 		assert.ok(populatedHtml.includes("Панорама"));
-		assert.equal(populatedHtml.includes("ОПТГ"), false);
 	});
 
 	it("4. ImagingStudyListEmptyState and MobileRvgPlaceholder render honest copy without DICOM or dev-jargon", () => {
@@ -133,7 +130,7 @@ describe("009 ImagingView empty state, single Primary CTA & copy hygiene", () =>
 		assert.ok(!mobileHtml.includes("DICOM"));
 	});
 
-	it("5. ImagingDesktopWorkspace renders single unified empty state without side-by-side duplicate when 0 studies", () => {
+	it("5. ImagingDesktopWorkspace renders unified empty stage inside imaging layout with single Primary CTA when 0 studies", () => {
 		const html = renderToStaticMarkup(
 			React.createElement(ImagingDesktopWorkspace, {
 				props: {},
@@ -206,10 +203,12 @@ describe("009 ImagingView empty state, single Primary CTA & copy hygiene", () =>
 				},
 			}),
 		);
-		assert.ok(html.includes('data-testid="imaging-empty-workspace"'));
+		assert.ok(html.includes('data-testid="imaging-unified-toolbar"'));
 		assert.ok(html.includes('data-testid="imaging-empty-state-stage"'));
-		assert.equal(html.includes('data-testid="imaging-series-gallery"'), false);
-		assert.equal(html.includes("У выбранного пациента нет рентгеновских снимков"), false);
+		const primaryCtaMatches = html.match(/data-testid="imaging-pick-dicom-files"/g) ?? [];
+		assert.equal(primaryCtaMatches.length, 1);
+		const stagePrimaryMatches = html.match(/bg-\[var\(--primary\)\][^"]*data-testid="btn-empty-state-upload-xray"/g) ?? [];
+		assert.equal(stagePrimaryMatches.length, 0);
 		assert.ok(html.includes("Подойдут рентген, КЛКТ-архивы (DICOM, ZIP) и фотографии."));
 		assert.equal(html.includes("DICOMweb"), false);
 	});

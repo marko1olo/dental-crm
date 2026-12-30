@@ -156,7 +156,7 @@ export function VisitEmkModals({
 				</ResponsiveModalSurface>
 			)}
 
-			{/* Полный промышленный каталог клинических протоколов (1 142 шаблона) */}
+			{/* Полный каталог клинических протоколов */}
 			<ClinicalProtocolsCatalogModal
 				key={`clinical_protocols_catalog-${activePatient?.id || "draft"}`}
 				isOpen={isSoapTemplatesModalOpen || isStarProtocolsOpen}

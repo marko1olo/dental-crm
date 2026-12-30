@@ -1,5 +1,10 @@
 import React from "react";
-import type { SpecialtyCategoryKey, VisitNoteFieldsPatch } from "./clinicalProtocolsCatalog";
+import {
+	formatClinicalProtocolsLabel,
+	getClinicalProtocolsCount,
+	type SpecialtyCategoryKey,
+	type VisitNoteFieldsPatch,
+} from "./clinicalProtocolsCatalog";
 import { ClinicalCatalogModalFooter } from "./modalModules/ClinicalCatalogModalFooter";
 import { ClinicalCatalogModalHeader } from "./modalModules/ClinicalCatalogModalHeader";
 import { ClinicalCatalogSearchAndModes } from "./modalModules/ClinicalCatalogSearchAndModes";
@@ -32,6 +37,10 @@ export const ClinicalProtocolsCatalogModal: React.FC<ClinicalProtocolsCatalogMod
 		const state = useClinicalCatalogModalState(props);
 
 		if (!isOpen) return null;
+
+		const totalProtocolsCount = state.isCatalogReady ? getClinicalProtocolsCount() : 0;
+		const headerCountBadge =
+			totalProtocolsCount > 0 ? formatClinicalProtocolsLabel(totalProtocolsCount) : null;
 
 		const catalogContent = (
 			<>
@@ -115,9 +124,18 @@ export const ClinicalProtocolsCatalogModal: React.FC<ClinicalProtocolsCatalogMod
 					aria-label="Каталог клинических протоколов"
 					data-testid="clinical-protocols-catalog-drawer"
 				>
-					<ClinicalCatalogModalHeader activeTooth={activeTooth} onClose={onClose} embedded={embedded} />
+				<ClinicalCatalogModalHeader
+					activeTooth={activeTooth}
+					onClose={onClose}
+					embedded={embedded}
+					totalProtocolsCount={totalProtocolsCount}
+				/>
 					{catalogContent}
-					<ClinicalCatalogModalFooter onClose={onClose} embedded={embedded} />
+				<ClinicalCatalogModalFooter
+					onClose={onClose}
+					embedded={embedded}
+					totalProtocolsCount={totalProtocolsCount}
+				/>
 				</aside>
 			);
 		}
@@ -132,13 +150,25 @@ export const ClinicalProtocolsCatalogModal: React.FC<ClinicalProtocolsCatalogMod
 				subtitle="Заполнение карты и дневника приёма: жалобы, анамнез, объективно, лечение, рекомендации"
 				testId="clinical-protocols-catalog-modal"
 				headerActions={
-					activeTooth ? (
-						<span className="text-[11px] font-mono font-bold px-2 py-0.5 rounded-md bg-[var(--primary-soft)] text-[var(--primary-text)] border border-[var(--teal-border)] shrink-0">
-							{`Зуб ${activeTooth}`}
-						</span>
+					headerCountBadge || activeTooth ? (
+						<div className="flex items-center gap-1.5 flex-wrap">
+							{headerCountBadge && (
+								<span
+									className="text-[11px] font-mono font-bold px-2 py-0.5 rounded-full bg-[var(--teal-surface)] text-[var(--primary-text)] border border-[var(--teal-soft)] shrink-0"
+									data-testid="catalog-total-protocols-badge"
+								>
+									{headerCountBadge}
+								</span>
+							)}
+							{activeTooth && (
+								<span className="text-[11px] font-mono font-bold px-2 py-0.5 rounded-md bg-[var(--primary-soft)] text-[var(--primary-text)] border border-[var(--teal-border)] shrink-0">
+									{`Зуб ${activeTooth}`}
+								</span>
+							)}
+						</div>
 					) : undefined
 				}
-				footer={<ClinicalCatalogModalFooter onClose={onClose} />}
+				footer={<ClinicalCatalogModalFooter onClose={onClose} totalProtocolsCount={totalProtocolsCount} />}
 			>
 				<div className="flex flex-col min-h-0">{catalogContent}</div>
 			</ResponsiveModalSurface>

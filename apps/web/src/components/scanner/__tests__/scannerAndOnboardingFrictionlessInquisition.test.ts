@@ -114,7 +114,13 @@ describe("Red Team Inquisition: Scanner & Onboarding Frictionless Suite", () => 
 		);
 
 		assert.ok(html.includes("min-h-[44px]"), "All interactive buttons provide min-h-[44px]");
-		assert.ok(html.includes('aria-label="Закрыть сканер"'), "Close button has accessible aria-label");
+		assert.ok(
+			html.includes('aria-label="Закрыть"') &&
+				html.includes('data-testid="document-camera-scanner-modal-close-btn"') &&
+				html.includes("max-md:min-w-[44px]") &&
+				html.includes("max-md:min-h-[44px]"),
+			"ResponsiveModalSurface close button has accessible aria-label and >=44px mobile touch target",
+		);
 		assert.ok(html.includes('data-testid="scanner-capture-button"'), "Capture button is rendered");
 	});
 

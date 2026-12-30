@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { before, describe, it } from "node:test";
 import React from "react";
 import { renderToString } from "react-dom/server";
 import { ClinicalAllPresetsGrid } from "../presets/ClinicalAllPresetsGrid.js";
@@ -7,9 +7,19 @@ import { ClinicalQuickPresetsBar } from "../ClinicalQuickPresetsBar.js";
 import { CLINICAL_SPECIALTY_SECTIONS } from "../clinicalSpecialtySections.js";
 import { THERAPY_SOAP_PRESETS } from "../presets/therapyPresets.js";
 import { CLINICAL_SOAP_PRESETS } from "../clinicalSoapPresets.js";
+import {
+	formatClinicalCatalogButtonLabel,
+	formatClinicalProtocolsLabel,
+	getClinicalProtocolsCount,
+	loadClinicalProtocolsData,
+} from "../clinicalCatalog/clinicalProtocolsCatalog.js";
+
+before(async () => {
+	await loadClinicalProtocolsData();
+});
 
 describe("Clinical Protocols Parity & De-hardcoded Materials Specification", () => {
-	it("ClinicalAllPresetsGrid: renders unambiguous express preset chips and Ministry of Health registry link", () => {
+	it("ClinicalAllPresetsGrid: renders unambiguous express preset chips and dynamic federal registry link", () => {
 		const html = renderToString(
 			<ClinicalAllPresetsGrid
 				currentTooth={16}
@@ -20,6 +30,7 @@ describe("Clinical Protocols Parity & De-hardcoded Materials Specification", () 
 
 		// Strip SSR comments for clean text matching
 		const cleanHtml = html.replace(/<!--.*?-->/g, "");
+		const totalProtocolsLabel = formatClinicalProtocolsLabel(getClinicalProtocolsCount());
 
 		// Category chip must say 'Все экспресс-шаблоны' instead of ambiguous 'Все шаблоны'
 		assert.ok(
@@ -37,10 +48,10 @@ describe("Clinical Protocols Parity & De-hardcoded Materials Specification", () 
 			`Must state total count as ${CLINICAL_SOAP_PRESETS.length} express presets`,
 		);
 
-		// Counter line must explain link to the full 1 142 protocols registry
+		// Counter line must explain link to the full dynamic protocols registry
 		assert.ok(
-			cleanHtml.includes("Полный поиск по 1 142 федеральным протоколам"),
-			"Must reference the full 1 142 federal protocols",
+			cleanHtml.includes(`Полный поиск по федеральному реестру (${totalProtocolsLabel})`),
+			`Must reference dynamic federal protocols count (${totalProtocolsLabel})`,
 		);
 		assert.ok(
 			cleanHtml.includes("Реестре Минздрава РФ"),
@@ -52,7 +63,7 @@ describe("Clinical Protocols Parity & De-hardcoded Materials Specification", () 
 		);
 	});
 
-	it("ClinicalQuickPresetsBar: resolves 1142 vs 44/45 dissonance with distinct button titles and tab labels", () => {
+	it("ClinicalQuickPresetsBar: resolves registry vs express preset dissonance with dynamic button label", () => {
 		const html = renderToString(
 			<ClinicalQuickPresetsBar
 				activeTooth={16}
@@ -61,11 +72,15 @@ describe("Clinical Protocols Parity & De-hardcoded Materials Specification", () 
 			/>,
 		);
 		const cleanHtml = html.replace(/<!--.*?-->/g, "");
+		const expectedRegistryButton = formatClinicalCatalogButtonLabel(
+			"Реестр протоколов",
+			getClinicalProtocolsCount(),
+		);
 
-		// Header button must clearly designate Ministry of Health Registry (1 142 protocols)
+		// Header button must dynamically show current registry size
 		assert.ok(
-			cleanHtml.includes("Реестр протоколов (1 142)"),
-			"Header button must say 'Реестр протоколов (1 142)'",
+			cleanHtml.includes(expectedRegistryButton),
+			`Header button must say '${expectedRegistryButton}'`,
 		);
 		assert.ok(
 			cleanHtml.includes('data-testid="btn-open-soap-templates-modal-bar"'),
@@ -82,10 +97,10 @@ describe("Clinical Protocols Parity & De-hardcoded Materials Specification", () 
 			"Segmented bar tab must not expose dev jargon 'SOAP'",
 		);
 
-		// Dissonance elimination check: 'Все шаблоны (1 142)' must NOT appear in the markup
+		// Dissonance elimination check: ambiguous 'Все шаблоны' registry button must NOT appear
 		assert.ok(
-			!cleanHtml.includes("Все шаблоны (1 142)"),
-			"Ambiguous 'Все шаблоны (1 142)' must be eliminated",
+			!cleanHtml.includes("Все шаблоны ("),
+			"Ambiguous 'Все шаблоны (...)' must be eliminated",
 		);
 	});
 

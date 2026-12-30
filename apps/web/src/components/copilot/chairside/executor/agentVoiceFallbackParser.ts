@@ -10,6 +10,7 @@
 import { rublesToKopecks } from "@dental/shared";
 import { parseDentalVoiceSpeech } from "../../../../services/voice";
 import type { ClinicalProtocolMatchResult } from "../../../visit/clinicalCatalog/clinicalProtocolsTypes";
+import { getClinicalProtocolsCount } from "../../../visit/clinicalCatalog/clinicalProtocolsData";
 import {
   type ChairsideThoughtStep,
   type ChairsideToothProposal,
@@ -64,8 +65,9 @@ export function tryParseVoiceFallback(
     activeTooth ||
     null;
   const toothState = (catalogMatch?.recommendedToothState || firstToothUpdate?.state || "Caries");
+  const totalCatalogCount = getClinicalProtocolsCount();
   const toothStateLabel = catalogMatch
-    ? `${catalogMatch.procedureName} (${catalogMatch.matchedIcd10 || "Каталог 1 142"})`
+    ? `${catalogMatch.procedureName} (${catalogMatch.matchedIcd10 || "Каталог протоколов"})`
     : targetTooth
     ? `${firstToothUpdate?.icd10Title || "Кариес"} (${targetTooth})`
     : (firstToothUpdate?.icd10Title || "Клинический статус");
@@ -167,7 +169,7 @@ export function tryParseVoiceFallback(
       id: "step-voice-1",
       stepNumber: 1,
       title: catalogMatch
-        ? "Клинический протокол из каталога 1 142"
+        ? "Клинический протокол из каталога"
         : "Голосовой парсер речи за креслом",
       status: "done",
       detail: catalogMatch
@@ -197,7 +199,7 @@ export function tryParseVoiceFallback(
     matchedProtocol,
     toastMessage: {
       text: catalogMatch
-        ? `Протокол 1 142: ${catalogMatch.procedureName} (зуб ${targetTooth})`
+        ? `${totalCatalogCount > 0 ? `Протокол (каталог ${totalCatalogCount})` : "Протокол"}: ${catalogMatch.procedureName}${targetTooth ? ` (зуб ${targetTooth})` : ""}`
         : `Голосом распознано: зуб ${targetTooth} (${toothStateLabel})`,
       type: "success",
     },

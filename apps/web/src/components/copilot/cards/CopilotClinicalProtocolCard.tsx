@@ -21,6 +21,11 @@ import { useVisitStore } from "../../../store/visitStore";
 import { emitClinicEvent } from "../../../lib/clinicEventBus";
 import { clientLogger } from "../../../services/logging/clientLogger.js";
 import { DenteButton } from "../../ui/index.js";
+import {
+	formatClinicalCountRu,
+	formatClinicalProtocolsLabel,
+	getClinicalProtocolsCount,
+} from "../../visit/clinicalCatalog/clinicalProtocolsCatalog";
 
 export const CopilotClinicalProtocolCard: React.FC<
 	CopilotClinicalProtocolCardProps
@@ -40,6 +45,23 @@ export const CopilotClinicalProtocolCard: React.FC<
 
 	const targetTooth = data.tooth || data.toothNumber;
 	const patch = data.patch || {};
+	const loadedCatalogCount = getClinicalProtocolsCount();
+	const catalogCount =
+		typeof data.totalCatalogProtocols === "number" &&
+		Number.isFinite(data.totalCatalogProtocols) &&
+		data.totalCatalogProtocols > 0
+			? Math.floor(data.totalCatalogProtocols)
+			: loadedCatalogCount;
+	const catalogBadgeLabel =
+		catalogCount > 0 ? `Каталог ${formatClinicalCountRu(catalogCount)}` : "Каталог протоколов";
+	const openCatalogLabel =
+		catalogCount > 0
+			? `Выбрать другой из ${formatClinicalCountRu(catalogCount)}`
+			: "Выбрать другой протокол";
+	const openCatalogTitle =
+		catalogCount > 0
+			? `Открыть полный каталог (${formatClinicalProtocolsLabel(catalogCount)})`
+			: "Открыть полный каталог клинических протоколов";
 
 	const handleApply = () => {
 		setAppliedStatus(true);
@@ -124,7 +146,7 @@ export const CopilotClinicalProtocolCard: React.FC<
 								{`Найден протокол: ${data.procedureName}`}
 							</h4>
 							<span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded-full bg-[var(--teal-surface)] text-[var(--primary-text)] border border-[var(--teal-soft)]">
-								Каталог 1 142
+								{catalogBadgeLabel}
 							</span>
 						</div>
 						<div className="copilot-043-meta flex items-center gap-2 flex-wrap">
@@ -221,7 +243,7 @@ export const CopilotClinicalProtocolCard: React.FC<
 				</div>
 			)}
 
-			{/* Альтернативные варианты из каталога 1 142 */}
+			{/* Альтернативные варианты из каталога клинических протоколов */}
 			{Array.isArray(data.alternatives) && data.alternatives.length > 0 && (
 				<div
 					style={{
@@ -298,10 +320,10 @@ export const CopilotClinicalProtocolCard: React.FC<
 					onClick={handleOpenCatalog}
 					className="copilot-pp-secondary-btn"
 					data-testid="btn-open-catalog-1142"
-					title="Открыть полный каталог 1 142 клинических протоколов"
+					title={openCatalogTitle}
 					leftIcon={<BookOpen size={14} className="text-[var(--primary-text)]" />}
 				>
-					Выбрать другой из 1 142
+					{openCatalogLabel}
 				</DenteButton>
 			</div>
 		</div>

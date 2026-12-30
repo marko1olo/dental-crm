@@ -12,6 +12,10 @@ import {
 	type ClinicalQuickPreset,
 } from "../clinicalSoapPresets";
 import { DenteButton } from "../../ui";
+import {
+	formatClinicalProtocolsLabel,
+	getClinicalProtocolsCount,
+} from "../clinicalCatalog/clinicalProtocolsCatalog";
 
 interface ClinicalAllPresetsGridProps {
 	readonly currentTooth: number | null;
@@ -25,6 +29,15 @@ export const ClinicalAllPresetsGrid: React.FC<ClinicalAllPresetsGridProps> = ({
 	onOpenProtocolsCatalog,
 }) => {
 	const [activeCategory, setActiveCategory] = React.useState<string>("all");
+	const catalogCount = getClinicalProtocolsCount();
+	const registrySearchText =
+		catalogCount > 0
+			? `Полный поиск по федеральному реестру (${formatClinicalProtocolsLabel(catalogCount)}) — в `
+			: "Полный поиск по федеральному реестру протоколов — в ";
+	const registryLinkTitle =
+		catalogCount > 0
+			? `Открыть полный федеральный реестр клинических протоколов Минздрава РФ и СтАР (${formatClinicalProtocolsLabel(catalogCount)})`
+			: "Открыть полный федеральный реестр клинических протоколов Минздрава РФ и СтАР";
 
 	const filteredPresets = React.useMemo(() => {
 		if (activeCategory === "all") return CLINICAL_SOAP_PRESETS;
@@ -66,7 +79,7 @@ export const ClinicalAllPresetsGrid: React.FC<ClinicalAllPresetsGridProps> = ({
 					</span>
 					<span className="hidden sm:inline text-[var(--line)]">·</span>
 					<span className="text-[11px] sm:text-xs">
-						Полный поиск по 1 142 федеральным протоколам — в{" "}
+						{registrySearchText}
 						{onOpenProtocolsCatalog ? (
 							<DenteButton
 								type="button"
@@ -75,7 +88,7 @@ export const ClinicalAllPresetsGrid: React.FC<ClinicalAllPresetsGridProps> = ({
 								onClick={onOpenProtocolsCatalog}
 								className="h-auto px-1 py-0 text-[var(--teal-text)] hover:underline hover:bg-transparent font-bold inline-flex underline decoration-dotted underline-offset-2"
 								data-testid="btn-grid-link-protocols-catalog"
-								title="Открыть полный федеральный реестр клинических протоколов Минздрава РФ и СтАР (1 142 протокола)"
+								title={registryLinkTitle}
 							>
 								Реестре Минздрава РФ
 							</DenteButton>

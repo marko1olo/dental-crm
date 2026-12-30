@@ -3,7 +3,11 @@ import { before, describe, it } from "node:test";
 import React from "react";
 import { renderToString } from "react-dom/server";
 import { ClinicalProtocolsCatalogModal } from "../ClinicalProtocolsCatalogModal.js";
-import { loadClinicalProtocolsData } from "../clinicalProtocolsCatalog.js";
+import {
+	formatClinicalProtocolsLabel,
+	getClinicalProtocolsCount,
+	loadClinicalProtocolsData,
+} from "../clinicalProtocolsCatalog.js";
 
 before(async () => {
 	await loadClinicalProtocolsData();
@@ -21,7 +25,7 @@ describe("ClinicalProtocolsCatalogModal - SSR & markup integrity", () => {
 		assert.equal(html, "");
 	});
 
-	it("renders full catalog modal with 1 142 protocol badge and categories when isOpen is true", () => {
+	it("renders full catalog modal with dynamic protocol badge and categories when isOpen is true", () => {
 		const html = renderToString(
 			<ClinicalProtocolsCatalogModal
 				isOpen={true}
@@ -30,11 +34,12 @@ describe("ClinicalProtocolsCatalogModal - SSR & markup integrity", () => {
 				activeTooth={16}
 			/>,
 		);
+		const expectedBadge = formatClinicalProtocolsLabel(getClinicalProtocolsCount());
 
 		// Must render the modal container
 		assert.ok(html.includes("clinical-protocols-catalog-modal"));
 		assert.ok(html.includes("Каталог клинических протоколов"));
-		assert.ok(html.includes("1 142 протокола"));
+		assert.ok(html.includes(expectedBadge), `Expected dynamic badge '${expectedBadge}'`);
 		assert.ok(html.includes("Зуб 16"));
 
 		// Must render specialty category tabs
