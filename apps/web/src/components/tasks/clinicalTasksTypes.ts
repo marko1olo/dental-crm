@@ -93,4 +93,5 @@ export interface ClinicalTasksTableProps {
 	readonly patientId?: string | null | undefined;
 	readonly patientName?: string | null | undefined;
 	readonly assignedDoctorId?: string | null | undefined;
+	readonly clinicTimezone?: string | null | undefined;
 }

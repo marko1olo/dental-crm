@@ -12,6 +12,7 @@ export interface ClinicalTasksDesktopTableProps {
 	readonly onCompleteTask: (taskId: string) => void;
 	readonly onUpdateTaskStatus?: ((taskId: string, status: ClinicalTaskStatus) => void) | undefined;
 	readonly onDeleteTask?: ((taskId: string) => void) | undefined;
+	readonly clinicTimezone?: string | null | undefined;
 }
 
 export const ClinicalTasksDesktopTable: React.FC<ClinicalTasksDesktopTableProps> = ({
@@ -21,6 +22,7 @@ export const ClinicalTasksDesktopTable: React.FC<ClinicalTasksDesktopTableProps>
 	onCompleteTask,
 	onUpdateTaskStatus,
 	onDeleteTask,
+	clinicTimezone,
 }) => {
 	const columns: readonly DenteVirtualColumn<ClinicalTask>[] = [
 		{
@@ -39,7 +41,7 @@ export const ClinicalTasksDesktopTable: React.FC<ClinicalTasksDesktopTableProps>
 			header: "Срок",
 			widthClass: "w-[18%]",
 			render: (task) => {
-				const badge = getDeadlineBadge(task.dueAt);
+				const badge = getDeadlineBadge(task.dueAt, clinicTimezone);
 				return (
 					<DenteBadge tone={badge.isOverdue ? "danger" : badge.tone === "warning" ? "warning" : "neutral"}>
 						{badge.label}

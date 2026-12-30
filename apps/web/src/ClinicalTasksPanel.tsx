@@ -38,7 +38,10 @@ export const ClinicalTasksPanel: React.FC<ClinicalTasksPanelProps> = ({ patientI
 				/>
 			</div>
 			<div className="order-2 max-sm:order-3 max-sm:mt-4 max-sm:pt-3 max-sm:border-t max-sm:border-[var(--line)]">
-				<ClinicalTasksPresetsBar onCreatePresetTask={state.createPresetTask} />
+				<ClinicalTasksPresetsBar
+					onCreatePresetTask={state.createPresetTask}
+					clinicTimezone={state.clinicTimezone}
+				/>
 				<ClinicalPhaseCompletionForm
 					notes={state.notes}
 					onNotesChange={state.setNotes}
@@ -73,6 +76,7 @@ export const ClinicalTasksPanel: React.FC<ClinicalTasksPanelProps> = ({ patientI
 					onDeleteTask={state.handleDeleteTask}
 					patientId={patientId}
 					assignedDoctorId={assignedDoctorId}
+					clinicTimezone={state.clinicTimezone}
 					onAddTask={state.handleAddTask}
 				/>
 				<ClinicalTasksClosedAccordion closedTasks={state.closedTasks} />

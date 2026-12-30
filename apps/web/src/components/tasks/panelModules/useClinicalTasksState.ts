@@ -26,6 +26,7 @@ export function useClinicalTasksState({ patientId, assignedDoctorId = null, trea
 	const authRef = useRef(auth);
 	authRef.current = auth;
 	const orgId = appLogic?.dashboard?.clinicSettings?.profile?.organizationId || auth?.activeWorkspaceProfile?.id || "";
+	const clinicTimezone = appLogic?.dashboard?.clinicSettings?.profile?.timezone ?? null;
 	const authUserId = auth?.activeWorkspaceProfile?.id || appLogic?.activeDoctor?.id;
 	const { tasks, setTasks, customTaskTypes, error, loading, load } = useClinicalTasksFetch(patientId);
 
@@ -252,7 +253,7 @@ export function useClinicalTasksState({ patientId, assignedDoctorId = null, trea
 	const visibleTasks = (tasks ?? []).filter((t) => filterStatus === "open" ? OPEN_STATUSES.has(t.status) : filterStatus === "completed" ? !OPEN_STATUSES.has(t.status) : true);
 
 	return {
-		tasks, customTaskTypes, error, loading, submittingPhase, actionError, actionNotice, notes, setNotes,
+		clinicTimezone, tasks, customTaskTypes, error, loading, submittingPhase, actionError, actionNotice, notes, setNotes,
 		filterStatus, setFilterStatus, completingTaskId, deletingTaskId, load, completePhase, createPresetTask,
 		handleCompleteTask, handleUpdateTaskStatus, handleDeleteTask,
 		handleAddTask, openTasks, closedTasks, visibleTasks,

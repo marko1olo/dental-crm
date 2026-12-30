@@ -2,22 +2,34 @@ import React from "react";
 import { renderToString } from "react-dom/server";
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { shiftCalendarDay, todayDateKeyInTimeZone, wallClockToUtcInTimeZone } from "@dental/shared";
 import { ClinicalTasksTable } from "../ClinicalTasksTable";
 import {
 	CLINICAL_TASK_PRESETS,
 	countTasksByDeadline,
 	filterTasksByDeadline,
+	getDeadlineBadge,
 	getTaskDeadlineCategory,
 } from "../clinicalTasksPresets";
 import type { ClinicalTask } from "../clinicalTasksTypes";
 import { hasDisabledButtonAttr } from "../../../tests/helpers/htmlButtonAssertions.js";
 
 describe("ClinicalTasksHubRedTeam — Ergonomic Clinical Tasks Hub, Apple HIG & Doctor Autonomy", () => {
+	const testTz = "Europe/Moscow";
 	const now = new Date();
-	const overdueDate = new Date(now.getTime() - 2 * 86400000).toISOString();
-	const todayDate = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 15, 0, 0).toISOString();
-	const tomorrowDate = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 14, 0, 0).toISOString();
-	const nextWeekDate = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 7, 10, 0, 0).toISOString();
+	const todayYmd = todayDateKeyInTimeZone(testTz, now);
+	const overdueYmd = shiftCalendarDay(todayYmd, -2);
+	const tomorrowYmd = shiftCalendarDay(todayYmd, 1);
+	const nextWeekYmd = shiftCalendarDay(todayYmd, 7);
+	const toClinicIso = (ymd: string, hour: number) => {
+		const dt = wallClockToUtcInTimeZone(ymd, hour, 0, testTz);
+		assert.ok(dt, `Failed to build UTC instant for ${ymd} ${hour}:00 in ${testTz}`);
+		return dt.toISOString();
+	};
+	const overdueDate = toClinicIso(overdueYmd, 12);
+	const todayDate = toClinicIso(todayYmd, 15);
+	const tomorrowDate = toClinicIso(tomorrowYmd, 14);
+	const nextWeekDate = toClinicIso(nextWeekYmd, 10);
 
 	const mockTasks: ClinicalTask[] = [
 		{
@@ -79,32 +91,51 @@ describe("ClinicalTasksHubRedTeam — Ergonomic Clinical Tasks Hub, Apple HIG & 
 	];
 
 	it("1. Accurately calculates deadline categories and counters (overdue, today, tomorrow)", () => {
-		assert.strictEqual(getTaskDeadlineCategory(overdueDate), "overdue");
-		assert.strictEqual(getTaskDeadlineCategory(todayDate), "today");
-		assert.strictEqual(getTaskDeadlineCategory(tomorrowDate), "tomorrow");
-		assert.strictEqual(getTaskDeadlineCategory(nextWeekDate), "upcoming");
-		assert.strictEqual(getTaskDeadlineCategory(null), "no_due");
+		assert.strictEqual(getTaskDeadlineCategory(overdueDate, testTz, now), "overdue");
+		assert.strictEqual(getTaskDeadlineCategory(todayDate, testTz, now), "today");
+		assert.strictEqual(getTaskDeadlineCategory(tomorrowDate, testTz, now), "tomorrow");
+		assert.strictEqual(getTaskDeadlineCategory(nextWeekDate, testTz, now), "upcoming");
+		assert.strictEqual(getTaskDeadlineCategory(null, testTz, now), "no_due");
 
-		const counts = countTasksByDeadline(mockTasks);
+		const counts = countTasksByDeadline(mockTasks, testTz, now);
 		assert.strictEqual(counts.all, 4, "Total tasks must be 4");
 		assert.strictEqual(counts.overdue, 1, "Only open overdue task must count (completed task must not trigger panic)");
 		assert.strictEqual(counts.today, 1, "Today count must be 1");
 		assert.strictEqual(counts.tomorrow, 1, "Tomorrow count must be 1");
+
+		// Midnight boundary: 2026-12-30T23:30:00Z -> Moscow 02:30 Dec 31, Samara 03:30 Dec 31, Vladivostok 09:30 Dec 31;
+		// and 2026-12-30T20:30:00Z -> Moscow 23:30 Dec 30, Samara 00:30 Dec 31, Vladivostok 06:30 Dec 31.
+		const splitInstant = new Date("2026-12-30T20:30:00.000Z");
+		const dec30LateMsk = "2026-12-30T20:45:00.000Z"; // Dec 30 23:45 MSK, Dec 31 00:45 Samara, Dec 31 06:45 Vladivostok
+		assert.strictEqual(getTaskDeadlineCategory(dec30LateMsk, "Europe/Moscow", splitInstant), "today");
+		assert.strictEqual(getTaskDeadlineCategory(dec30LateMsk, "Europe/Samara", splitInstant), "today");
+		assert.strictEqual(getTaskDeadlineCategory(dec30LateMsk, "Asia/Vladivostok", splitInstant), "today");
+
+		const dec30MorningUtc = "2026-12-30T19:30:00.000Z"; // Dec 30 22:30 MSK (today), Dec 30 23:30 Samara (overdue), Dec 31 05:30 Vladivostok (today)
+		const dec30BorderUtc = "2026-12-30T13:30:00.000Z"; // Dec 30 16:30 MSK (today), Dec 30 17:30 Samara (overdue), Dec 30 23:30 Vladivostok (overdue at 20:30Z!)
+		assert.strictEqual(getTaskDeadlineCategory(dec30BorderUtc, "Europe/Moscow", splitInstant), "today");
+		assert.strictEqual(getTaskDeadlineCategory(dec30BorderUtc, "Europe/Samara", splitInstant), "overdue");
+		assert.strictEqual(getTaskDeadlineCategory(dec30BorderUtc, "Asia/Vladivostok", splitInstant), "overdue");
+		assert.strictEqual(getDeadlineBadge(dec30BorderUtc, "Europe/Moscow", splitInstant).tone, "warning");
+		assert.strictEqual(getDeadlineBadge(dec30BorderUtc, "Europe/Samara", splitInstant).isOverdue, true);
+		assert.strictEqual(getDeadlineBadge(dec30BorderUtc, "Asia/Vladivostok", splitInstant).isOverdue, true);
+		assert.strictEqual(getTaskDeadlineCategory(dec30MorningUtc, "Europe/Samara", splitInstant), "overdue");
+		assert.strictEqual(getTaskDeadlineCategory(dec30MorningUtc, "Asia/Vladivostok", splitInstant), "today");
 	});
 
 	it("2. Filters tasks by deadline category correctly", () => {
-		const overdueTasks = filterTasksByDeadline(mockTasks, "overdue");
+		const overdueTasks = filterTasksByDeadline(mockTasks, "overdue", testTz, now);
 		assert.strictEqual(overdueTasks.length, 2, "2 tasks had past due dates (1 pending, 1 completed)");
 
-		const todayTasks = filterTasksByDeadline(mockTasks, "today");
+		const todayTasks = filterTasksByDeadline(mockTasks, "today", testTz, now);
 		assert.strictEqual(todayTasks.length, 1);
 		assert.strictEqual(todayTasks[0]?.id, "task-today-1");
 
-		const tomorrowTasks = filterTasksByDeadline(mockTasks, "tomorrow");
+		const tomorrowTasks = filterTasksByDeadline(mockTasks, "tomorrow", testTz, now);
 		assert.strictEqual(tomorrowTasks.length, 1);
 		assert.strictEqual(tomorrowTasks[0]?.id, "task-tomorrow-1");
 
-		const allTasks = filterTasksByDeadline(mockTasks, "all");
+		const allTasks = filterTasksByDeadline(mockTasks, "all", testTz, now);
 		assert.strictEqual(allTasks.length, 4);
 	});
 
@@ -116,6 +147,7 @@ describe("ClinicalTasksHubRedTeam — Ergonomic Clinical Tasks Hub, Apple HIG & 
 				onCompleteTask={() => {}}
 				patientId="pat-1"
 				patientName="Ковалев А.В."
+				clinicTimezone={testTz}
 			/>,
 		);
 
@@ -142,6 +174,7 @@ describe("ClinicalTasksHubRedTeam — Ergonomic Clinical Tasks Hub, Apple HIG & 
 				onCompleteTask={() => {}}
 				patientId="pat-1"
 				patientName="Ковалев А.В."
+				clinicTimezone={testTz}
 			/>,
 		);
 
@@ -179,6 +212,7 @@ describe("ClinicalTasksHubRedTeam — Ergonomic Clinical Tasks Hub, Apple HIG & 
 				onCompleteTask={() => {}}
 				patientId="pat-1"
 				patientName="Ковалев А.В."
+				clinicTimezone={testTz}
 			/>,
 		);
 

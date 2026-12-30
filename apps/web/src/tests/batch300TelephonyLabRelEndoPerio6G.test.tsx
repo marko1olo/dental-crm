@@ -432,10 +432,16 @@ describe("Batch300 — CallAudioPlayer, TelephonyModal, LabOverdue, PatientRelia
 			formatPatientBalanceBadge(1200),
 			formatPatientBalanceBadge("bad"),
 		];
-		assert.equal(samples[0]?.label, "Баланс: 0 ₽");
+		assert.equal(samples[0]?.status, "unknown");
+		assert.equal(samples[0]?.balanceRub, null);
+		assert.equal(samples[0]?.label, "Баланс: не рассчитан");
+		assert.equal(samples[0]?.isDebt, false);
+		assert.equal(samples[0]?.isDeposit, false);
 		assert.equal(samples[1]?.shortLabel, "0 ₽");
 		assert.equal(samples[2]?.isDebt, true);
 		assert.equal(samples[3]?.isDeposit, true);
+		assert.equal(samples[4]?.status, "unknown");
+		assert.equal(samples[4]?.balanceRub, null);
 		assert.equal(samples[4]?.label, "Баланс: не распознан");
 
 		for (const badge of samples) {

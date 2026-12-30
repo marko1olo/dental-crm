@@ -16,6 +16,7 @@ export interface ClinicalTasksMobileCardItemProps {
 	readonly onCompleteTask: (taskId: string) => void;
 	readonly onUpdateTaskStatus?: ((taskId: string, status: ClinicalTaskStatus) => void) | undefined;
 	readonly onDeleteTask?: ((taskId: string) => void) | undefined;
+	readonly clinicTimezone?: string | null | undefined;
 }
 
 export const ClinicalTasksMobileCardItem: React.FC<ClinicalTasksMobileCardItemProps> = ({
@@ -25,9 +26,10 @@ export const ClinicalTasksMobileCardItem: React.FC<ClinicalTasksMobileCardItemPr
 	onCompleteTask,
 	onUpdateTaskStatus,
 	onDeleteTask,
+	clinicTimezone,
 }) => {
 	const isOpen = OPEN_STATUSES.has(task.status);
-	const badge = getDeadlineBadge(task.dueAt);
+	const badge = getDeadlineBadge(task.dueAt, clinicTimezone);
 	const isCurrentCompleting = completingTaskId === task.id;
 	const isCurrentDeleting = deletingTaskId === task.id;
 

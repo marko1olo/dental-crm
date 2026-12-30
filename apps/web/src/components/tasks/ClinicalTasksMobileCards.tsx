@@ -9,6 +9,7 @@ export interface ClinicalTasksMobileCardsProps {
 	readonly onCompleteTask: (taskId: string) => void;
 	readonly onUpdateTaskStatus?: ((taskId: string, status: ClinicalTaskStatus) => void) | undefined;
 	readonly onDeleteTask?: ((taskId: string) => void) | undefined;
+	readonly clinicTimezone?: string | null | undefined;
 }
 
 export const ClinicalTasksMobileCards: React.FC<ClinicalTasksMobileCardsProps> = ({
@@ -18,6 +19,7 @@ export const ClinicalTasksMobileCards: React.FC<ClinicalTasksMobileCardsProps> =
 	onCompleteTask,
 	onUpdateTaskStatus,
 	onDeleteTask,
+	clinicTimezone,
 }) => {
 	return (
 		<div
@@ -33,6 +35,7 @@ export const ClinicalTasksMobileCards: React.FC<ClinicalTasksMobileCardsProps> =
 					onCompleteTask={onCompleteTask}
 					onUpdateTaskStatus={onUpdateTaskStatus}
 					onDeleteTask={onDeleteTask}
+					clinicTimezone={clinicTimezone}
 				/>
 			))}
 		</div>

@@ -398,7 +398,7 @@ export function useDentalLabStudioState(params: UseDentalLabStudioParams) {
 		[selectedMaterialId],
 	);
 	const calculatedDueDate = useMemo(
-		() => formatDateKeyInTimeZone(addWorkingDaysRu(new Date(), selectedMaterial?.defaultDurationDays ?? 5), clinicTimezone),
+		() => formatDateKeyInTimeZone(addWorkingDaysRu(new Date(), selectedMaterial?.defaultDurationDays ?? 5, clinicTimezone), clinicTimezone),
 		[selectedMaterial, clinicTimezone],
 	);
 	const [customDueDate, setCustomDueDate] = useState<string>(() => resolveOrderDueDate(targetOrder, clinicTimezone) || "");
@@ -786,9 +786,9 @@ export function useDentalLabStudioState(params: UseDentalLabStudioParams) {
 		if (!matchesSearch) return false;
 		if (activeFilter === "in_work") return ord.stage === "scan_sent" || ord.stage === "in_production" || ord.stage === "fitting_ready";
 		if (activeFilter === "in_clinic") return ord.stage === "in_clinic";
-		if (activeFilter === "overdue") return isOrderOverdue(ord);
+		if (activeFilter === "overdue") return isOrderOverdue(ord, clinicTimezone);
 		return true;
-	}), [orders, activeFilter, searchQuery]);
+	}), [orders, activeFilter, searchQuery, clinicTimezone]);
 
 	const fallbackDraftOrder: DentalLabOrderEntry = useMemo(() => {
 		const todayKey = todayDateKeyInTimeZone(clinicTimezone);

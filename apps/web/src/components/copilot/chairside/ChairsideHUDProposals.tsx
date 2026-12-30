@@ -189,7 +189,7 @@ export const ChairsideHUDProposals: React.FC<ChairsideHUDProposalsProps> = ({
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 mb-1.5">
             <span className="font-semibold text-xs text-[var(--ink)] shrink-0">Дневник приёма</span>
             <div className="flex items-center justify-between sm:justify-end gap-2 min-w-0">
-              <span className="text-xs text-[var(--info,#3b82f6)] font-medium truncate">{soapDiagnosisLabel}</span>
+              <span className="text-xs text-[var(--info-fg)] font-medium truncate">{soapDiagnosisLabel}</span>
               <DenteButton
                 type="button"
                 variant="ghost"

@@ -16,6 +16,7 @@ export interface ClinicalTasksDesktopTableRowProps {
 	readonly onCompleteTask: (taskId: string) => void;
 	readonly onUpdateTaskStatus?: ((taskId: string, status: ClinicalTaskStatus) => void) | undefined;
 	readonly onDeleteTask?: ((taskId: string) => void) | undefined;
+	readonly clinicTimezone?: string | null | undefined;
 }
 
 export const TaskTitleCheckboxCell: React.FC<{
@@ -117,9 +118,10 @@ export const ClinicalTasksDesktopTableRow: React.FC<ClinicalTasksDesktopTableRow
 	onCompleteTask,
 	onUpdateTaskStatus,
 	onDeleteTask,
+	clinicTimezone,
 }) => {
 	const isOpen = OPEN_STATUSES.has(task.status);
-	const badge = getDeadlineBadge(task.dueAt);
+	const badge = getDeadlineBadge(task.dueAt, clinicTimezone);
 
 	return (
 		<div

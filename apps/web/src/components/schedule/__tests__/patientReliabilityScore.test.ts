@@ -364,15 +364,23 @@ describe("Patient Discipline & Reliability Score Engine — Zero Cartoon Emojis 
 		const resNull = calculatePatientReliability(null, null);
 		assert.equal(resNull.category, "new");
 		assert.equal(resNull.score, 0);
-		assert.equal(resNull.financialBadge.status, "settled");
+		assert.equal(resNull.financialBadge.status, "unknown");
+		assert.equal(resNull.financialBadge.balanceRub, null);
+		assert.equal(resNull.financialBadge.label, "Баланс: не рассчитан");
+		assert.equal(resNull.financialBadge.isDebt, false);
+		assert.equal(resNull.financialBadge.isDeposit, false);
 
 		const resUndef = calculatePatientReliability(undefined, undefined);
 		assert.equal(resUndef.category, "new");
 		assert.equal(resUndef.stats.totalAppointments, 0);
+		assert.equal(resUndef.financialBadge.status, "unknown");
+		assert.equal(resUndef.financialBadge.balanceRub, null);
 	});
 
 	it("20. formatPatientBalanceBadge flags malformed numeric string instead of silently returning 0 ₽", () => {
 		const invalid = formatPatientBalanceBadge("abc123");
+		assert.equal(invalid.status, "unknown");
+		assert.equal(invalid.balanceRub, null);
 		assert.equal(invalid.label, "Баланс: не распознан");
 		assert.equal(invalid.formattedAmount, "—");
 		assert.equal(invalid.shortLabel, "—");

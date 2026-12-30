@@ -11,10 +11,21 @@ import type {
 	TaskDeadlineFilter,
 } from "../clinicalTasksTypes";
 
-export function formatMoment(iso: string): string {
+function resolveEffectiveTimeZone(clinicTimezone?: string | null): string {
+	const trimmedTz = clinicTimezone?.trim();
+	return trimmedTz && isValidIanaTimeZone(trimmedTz)
+		? trimmedTz
+		: DEFAULT_CLINIC_TIMEZONE;
+}
+
+export function formatMoment(
+	iso: string,
+	clinicTimezone?: string | null,
+): string {
 	const parsed = new Date(iso);
 	if (Number.isNaN(parsed.getTime())) return iso;
 	return parsed.toLocaleString("ru-RU", {
+		timeZone: resolveEffectiveTimeZone(clinicTimezone),
 		day: "numeric",
 		month: "long",
 		hour: "2-digit",
@@ -31,11 +42,7 @@ export function getTaskDeadlineCategory(
 	const due = new Date(dueAt);
 	if (Number.isNaN(due.getTime())) return "no_due";
 
-	const trimmedTz = clinicTimezone?.trim();
-	const effectiveTz =
-		trimmedTz && isValidIanaTimeZone(trimmedTz)
-			? trimmedTz
-			: DEFAULT_CLINIC_TIMEZONE;
+	const effectiveTz = resolveEffectiveTimeZone(clinicTimezone);
 	const todayYmd = getClinicTodayYmd(effectiveTz, now);
 	const tomorrowYmd = shiftCalendarDay(todayYmd, 1);
 	const todayBounds = getClinicDayBoundsUtc(todayYmd, effectiveTz);
@@ -48,14 +55,18 @@ export function getTaskDeadlineCategory(
 	return "upcoming";
 }
 
-export function getDeadlineBadge(dueAt: string | null | undefined): {
+export function getDeadlineBadge(
+	dueAt: string | null | undefined,
+	clinicTimezone?: string | null,
+	now: Date | string | number = new Date(),
+): {
 	label: string;
 	tone: "danger" | "warning" | "info" | "neutral";
 	isOverdue: boolean;
 } {
 	if (!dueAt) return { label: "Без срока", tone: "neutral", isOverdue: false };
-	const category = getTaskDeadlineCategory(dueAt);
-	const formatted = formatMoment(dueAt);
+	const category = getTaskDeadlineCategory(dueAt, clinicTimezone, now);
+	const formatted = formatMoment(dueAt, clinicTimezone);
 
 	if (category === "overdue") {
 		return { label: `Просрочено (${formatted})`, tone: "danger", isOverdue: true };
@@ -72,10 +83,12 @@ export function getDeadlineBadge(dueAt: string | null | undefined): {
 export function filterTasksByDeadline(
 	tasks: readonly ClinicalTask[],
 	filter: TaskDeadlineFilter,
+	clinicTimezone?: string | null,
+	now: Date | string | number = new Date(),
 ): ClinicalTask[] {
 	if (filter === "all") return [...tasks];
 	return tasks.filter((t) => {
-		const cat = getTaskDeadlineCategory(t.dueAt);
+		const cat = getTaskDeadlineCategory(t.dueAt, clinicTimezone, now);
 		if (filter === "today") return cat === "today";
 		if (filter === "tomorrow") return cat === "tomorrow";
 		if (filter === "overdue") return cat === "overdue";
@@ -85,13 +98,15 @@ export function filterTasksByDeadline(
 
 export function countTasksByDeadline(
 	tasks: readonly ClinicalTask[],
+	clinicTimezone?: string | null,
+	now: Date | string | number = new Date(),
 ): Record<TaskDeadlineFilter, number> {
 	let today = 0;
 	let tomorrow = 0;
 	let overdue = 0;
 	for (const t of tasks) {
 		if (t.status === "completed" || t.status === "cancelled") continue;
-		const cat = getTaskDeadlineCategory(t.dueAt);
+		const cat = getTaskDeadlineCategory(t.dueAt, clinicTimezone, now);
 		if (cat === "today") today++;
 		else if (cat === "tomorrow") tomorrow++;
 		else if (cat === "overdue") overdue++;

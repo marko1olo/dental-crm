@@ -19,8 +19,8 @@ export interface PatientReliabilityBadge {
 }
 
 export interface PatientFinancialBadge {
-	readonly balanceRub: number;
-	readonly status: "debt" | "deposit" | "settled";
+	readonly balanceRub: number | null;
+	readonly status: "debt" | "deposit" | "settled" | "unknown";
 	readonly label: string;
 	readonly shortLabel: string;
 	readonly formattedAmount: string;
@@ -134,17 +134,29 @@ export const APPOINTMENT_TYPE_PRESETS: readonly AppointmentTypePreset[] = [
 export function formatPatientBalanceBadge(
 	rawBalance: number | string | null | undefined,
 ): PatientFinancialBadge {
-	const parsed =
-		rawBalance === null || rawBalance === undefined
-			? 0
-			: typeof rawBalance === "string" && rawBalance.trim() === ""
-				? 0
-				: parseStrictFiniteNumber(rawBalance);
+	if (
+		rawBalance === null ||
+		rawBalance === undefined ||
+		(typeof rawBalance === "string" && rawBalance.trim() === "")
+	) {
+		return {
+			balanceRub: null,
+			status: "unknown",
+			label: "Баланс: не рассчитан",
+			shortLabel: "—",
+			formattedAmount: "—",
+			badgeClass: "bg-[var(--paper-soft)] text-[var(--ink-muted)] border-[var(--line)]",
+			isDebt: false,
+			isDeposit: false,
+		};
+	}
+
+	const parsed = parseStrictFiniteNumber(rawBalance);
 
 	if (parsed === null) {
 		return {
-			balanceRub: 0,
-			status: "settled",
+			balanceRub: null,
+			status: "unknown",
 			label: "Баланс: не распознан",
 			shortLabel: "—",
 			formattedAmount: "—",

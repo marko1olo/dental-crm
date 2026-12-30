@@ -8,6 +8,8 @@ import {
 	countTasksByDeadline,
 	filterTasksByDeadline,
 } from "./clinicalTasksPresets";
+import { useAppStore } from "../../store/appStore";
+import { useOptionalAppLogicContext } from "../../contexts/AppLogicContext";
 import { ClinicalTasksToolbar } from "./ClinicalTasksToolbar";
 import { ClinicalTaskCreateDrawer } from "./ClinicalTaskCreateDrawer";
 import { ClinicalTasksDesktopTable } from "./ClinicalTasksDesktopTable";
@@ -25,20 +27,25 @@ export const ClinicalTasksTable: React.FC<ClinicalTasksTableProps> = ({
 	patientId,
 	patientName,
 	assignedDoctorId,
+	clinicTimezone,
 }) => {
+	const appLogic = useOptionalAppLogicContext();
+	const storeClinicTimezone = useAppStore((s) => s.dashboard?.clinicSettings?.profile?.timezone);
+	const effectiveClinicTimezone =
+		clinicTimezone ?? appLogic?.dashboard?.clinicSettings?.profile?.timezone ?? storeClinicTimezone;
 	const [deadlineFilter, setDeadlineFilter] = useState<TaskDeadlineFilter>("all");
 	const [isAddingTask, setIsAddingTask] = useState(false);
 
 	// Подсчет счетчиков дедлайнов для чипов
 	const counts = useMemo(
-		() => countTasksByDeadline(visibleTasks),
-		[visibleTasks],
+		() => countTasksByDeadline(visibleTasks, effectiveClinicTimezone),
+		[visibleTasks, effectiveClinicTimezone],
 	);
 
 	// Фильтрация по дедлайну
 	const filteredTasks = useMemo(
-		() => filterTasksByDeadline(visibleTasks, deadlineFilter),
-		[visibleTasks, deadlineFilter],
+		() => filterTasksByDeadline(visibleTasks, deadlineFilter, effectiveClinicTimezone),
+		[visibleTasks, deadlineFilter, effectiveClinicTimezone],
 	);
 
 	return (
@@ -90,6 +97,7 @@ export const ClinicalTasksTable: React.FC<ClinicalTasksTableProps> = ({
 					onCompleteTask={onCompleteTask}
 					onUpdateTaskStatus={onUpdateTaskStatus}
 					onDeleteTask={onDeleteTask}
+					clinicTimezone={effectiveClinicTimezone}
 				/>
 			) : null}
 
@@ -102,6 +110,7 @@ export const ClinicalTasksTable: React.FC<ClinicalTasksTableProps> = ({
 					onCompleteTask={onCompleteTask}
 					onUpdateTaskStatus={onUpdateTaskStatus}
 					onDeleteTask={onDeleteTask}
+					clinicTimezone={effectiveClinicTimezone}
 				/>
 			) : null}
 		</div>
