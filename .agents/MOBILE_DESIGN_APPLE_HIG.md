@@ -1,6 +1,11 @@
 # 📱 DENTE MOBILE HUMAN INTERFACE GUIDELINES (iOS / iPadOS) & ANTI-DESKTOP-SQUEEZE MANIFESTO
 
-> **Срез `2026-12-30` (`HEAD = d3ecc3352a`, `DocsSync-Wave20` — `B175` + `B184` + `B180` + `B187` + `B190` ✅):**
+> **Срез `2026-12-30` (`HEAD = 59f8aefa34`, `DocsSync-Wave22` — `B205` + `B208` + `B196` + `B189` ✅):**
+> - **✅ `a48df13491` (`B205`, `8/8 mut`) · `6cba656f25` (`B208`, `8/8 mut`):** семантические CSS-фолбэки `fg/ok` **`58/23 → 19/5 → 0/0`** (`mobileFeedActions.css`, `mobile-patients-list.css`, `guestPortalShell.css` и др.), `fastPrintPart*` **`3/2 → 0/0`**.
+> - **✅ `908614c0da` (`B196`, `8/8 mut`) · `1764d1b833` (`B189`, `10/10 mut`):** последние `2` `toTimeString().slice(0,5) → 0` (`shiftApiUtils.ts`), `matchesDatePreset` TZ (`timelineFilterUtils.ts`, `radiologyStudyFilters.ts`), `FreedSlotsPanel` + `ScheduleClipboardPanel` в `ScheduleOptionsMenu.tsx`.
+> - **🟡 Открытый мобильный дефект `B211`:** `apps/web/src/styles/modules/chairside-ergonomics.css` не импортируется в прод-сборке (**не работает Privacy Shield и мобильный сдвиг тоста `158px`**), а селектор `.patient-balance-value` (`:27-28`) **не совпадает** с `data-testid="mobile-patient-balance-value"` (`MobilePatientFinanceTab.tsx:154`); опечатка `[data-theme="cyber-xray"]` в `cabinetThemeOverrides.css:99,102`.
+>
+> *Предыдущий срез `2026-12-30` (`HEAD = d3ecc3352a`, `DocsSync-Wave20` — `B175` + `B184` + `B180` + `B187` + `B190` ✅):*
 > - **✅ `d3ecc3352a` (`B190`, `10/10 mut`, `54/54 PASS`):** `LeadMobileSheetContactCard.tsx:71` `#25D366 → #15803d / #166534` (`0` прод-хитов `#25d366`/`#25D366`), `GlobalToast.tsx` `0` inline `style=` + `1` SSOT `.sa-toast*` (`0 !important`, `11/11` AA `>=4.84:1`), **`0/1136` CSS self-ref**.
 > - **✅ `a300145a47` (`B187`, `5/5 mut`, `46/46 regress`) · `db5b0e18ae` (`B180`, `9/9 mut`, `6/6 ×2`):** `CommunicationsConversationsList pCTA 2 → 1`; `cbctAreaArrowTools.ts` перенос подписей без `...` + bounds clamp, `RadiologyPatientResultsList.tsx:55` (`isToday` TZ).
 > - **✅ `c3a26b9db8` (`B184`, `8/8 mut`, `5/5 ×2`):** `#25d366` в `apps/web/src/**/*.css` **`2 → 0`** (`mobileFeedSheet.css:45` + `oled` AA, `copilotHitlHeader.css:3`), снята самоссылка `mobile-patients-list.css:149` (`1 → 0`; ранее в заметке было `:154`), `.sa-toast--success` объединён в `premiumCardSurfaces.css:67-71` (`0 !important`).

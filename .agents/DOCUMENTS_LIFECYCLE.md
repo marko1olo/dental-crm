@@ -1,6 +1,10 @@
 # 📄 Outpatient Documents, Legal Forms & PDF Lifecycle
 
-> **Срез синхронизации `2026-12-30` (`HEAD = 05c5c04813`, `DocsSync-Wave20` — `B181` + `B174` + `B177` + `B184` + `B188` + `B190` ✅):**
+> **Срез синхронизации `2026-12-30` (`HEAD = 59f8aefa34`, `DocsSync-Wave22` — `B207` + `B204` + `B193` + `B189` + `B199` + `B196` ✅):**
+> - **✅ `59f8aefa34` (`B207`, `10/10 mut`, `shared rebuilt`, `FORCE RLS 3/3 ×2`) · `1fe619fd4d` (`B193`, `10/10 mut`, `FORCE RLS 3/3 ×2`) · `fdd70630ba` (`B204`, `7/7 mut`, `FORCE RLS 3/3 ×2`):** не-семейный `ndflTaxService.ts` и семейный `familyFnsTaxService.ts` читают `payment_fiscal_line_allocations` (код `2`, дедуп возвратов, `normalizeTaxDeductionCode`/`bigIntKopecksToSafeNumber`); убраны фантомные org/signatory фолбэки `portalTaxCertRoutes.ts`. *Хвост `B212`:* `taxDeductionXmlBuilder.pure.ts:44-51`.
+> - **✅ `1764d1b833` (`B189`, `10/10 mut`, `8/8 ×2`) · `3f71e01f04` (`B199`, `8/8 mut`) · `908614c0da` (`B196`, `8/8 mut`):** `06-print-a4.css` teal `#0f766e` без `!important`, очищены гарантийные фантомы (`useWarrantyCertificateBuild.ts`, `useWarrantyRemediationState.ts`, `useWarrantyPassportState.ts`), `rot037:675`; `12` ф. `visit/` на `effectiveClinicTimezone`; `DeliveryQueueList.tsx` `line-clamp-2`.
+>
+> *Предыдущий срез синхронизации `2026-12-30` (`HEAD = 05c5c04813`, `DocsSync-Wave20` — `B181` + `B174` + `B177` + `B184` + `B188` + `B190` ✅):**
 > - **✅ `05c5c04813` (`Batch188`, `9/9 mut`, `81/81 regress`):** `PatientMemoPrintModal` и `VisitSummaryModalContent` переведены на `effectiveClinicTimezone` SSOT (`activeBranch > profile > draft`).
 > - **✅ `d3ecc3352a` (`Batch190`, `10/10 mut`, `54/54 PASS`):** сняты последние `10` CSS self-ref (`0/1136` во всём CSS) в `apps/web/src/components/documents/styles/fastPrint/fastPrintPart01..03.css` + `fastPrintPart04.css:22` (`--paper-canvas`). *В работе `B198`:* legacy `--line`/`--muted`/`--paper-soft` фолбэки в `fastPrintPart01..04.css`.
 > - **✅ `734960a86f` (`Batch181`, `16/16 mut`):** сняты легаси header-схемы `organizationid` в `prescriptions.ts:41` и `egisz/n3HealthRoutes.ts` (`0` left в `apps/api/src/routes`).

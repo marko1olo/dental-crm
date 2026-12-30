@@ -1,7 +1,11 @@
 # 🦷 ТОМ 08K — ОДОНТОГРАММА МИРОВОГО КЛАССА: ФОТОРЕАЛИСТИЧНАЯ АНАТОМИЯ + ПОЛНАЯ ПЕРЕКАЛИБРОВКА ВСЕХ КЛИНИЧЕСКИХ СЛОЁВ (КАНАЛЫ, АПЕКСЫ, КАРИЕС, ПЛОМБЫ, ИМПЛАНТАТЫ, КОРОНКИ, ДЕСНА)
 
 > **Эшелон XI — Волны `W57A → W57C` (от мгновенного снятия «голубого пластика» до фотореалистичного 3D-гибрида / переработанных 2.5D-форм со 100% подгонкой всей эндодонтии и патологий)**
-> **Срез синхронизации `2026-12-30` (`HEAD = 472deaafdb`, `DocsSync-Wave20` — `B179` ✅ + `B182` ✅ + `B177` ✅ + `B186` ✅):**
+> **Срез синхронизации `2026-12-30` (`HEAD = 59f8aefa34`, `DocsSync-Wave22` — `B208` + `B200` + `B197` + `B191` ✅):**
+> - **✅ `6cba656f25` (`B208`, `8/8 mut`, `5/5 ×2`):** очищены `15` семантических `fg/ok` CSS-фолбэков в `odontogram{CariesShaders,EndoShaders,Restorations}.css` + `4` в `shadowAnalyst*` (**`19/5 → 0/0`**) без изменения художественных шейдеров и геометрии Wheeler 2.5D.
+> - **✅ `fcfc60ad44` (`B200`, `8/8 mut`) · `8d0a0574d9` (`B197`, `8/8 mut`) · `12fab89831` (`B191`, `9/9 mut`):** `/decomposer` `cbctNiftiIo.ts` (`839L → 95L` + `4` DAG), `cbctMetaNrrdIo.ts` (`1050L → 206L` + `4` DAG), `dicomMultiFrameParser.ts` (`762L → 212L` + `4` DAG). *Остаток:* `CbctMprImplantStudioModal.tsx` (`1148L`), `cbctTools3DActions.ts` (`1490L`), `pdfEmbeddedImageExtractor.ts` (`1163L`).
+>
+> *Предыдущий срез синхронизации `2026-12-30` (`HEAD = 472deaafdb`, `DocsSync-Wave20` — `B179` ✅ + `B182` ✅ + `B177` ✅ + `B186` ✅):*
 > - **✅ `472deaafdb` (`B186`, `9/9 mut`, `@dental/shared` rebuilt) · `8d3aa0f0b4` (`B179`, `10/10 mut`, `12/12 ×2`) · `e77c33677c` (`B182`, `8/8 mut`, `116+` тестов PASS) · `f58e6f3176` (`B177`, `9/9 mut`):** `packages/shared/src/clinical/dentalFormulaStates.ts` переведён на `#0f766e` (`0` боевых `#0d9488` в `packages/shared/src`); декомпозированы смежные КЛКТ-модули `useCbctDicomLoader.ts` (`1240L → 285L` + `5` DAG-модулей, `6` edge-фиксов) и `dicomSliceHeaderParser.ts` (`780L cog 1329 → 109L` + `4` zero-copy DAG-модуля); кандидаты `/decomposer` (`mpr/cbctMetaNrrdIo.ts` `1050L`, `mpr/cbctNiftiIo.ts` `839L`, `studioModal/useCbctStudioController.tsx` `1086L`, `CbctMprImplantStudioModal.tsx` `1190L`) и `dicomMultiFrameParser.ts` (`762L`, **в работе `B191`**).
 >
 > *Предыдущий срез синхронизации `2026-12-30` (`HEAD = da32d733e5`, `DocsSync-Wave19` — `B161/164/166/173` ✅):*
