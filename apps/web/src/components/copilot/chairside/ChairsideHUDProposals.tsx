@@ -135,7 +135,7 @@ export const ChairsideHUDProposals: React.FC<ChairsideHUDProposalsProps> = ({
         <div className="chairside-hud-card chairside-card-odontogram" data-testid="chairside-card-odontogram">
           <div className="flex items-center justify-between mb-1.5">
             <span className="font-semibold text-xs text-[var(--ink)]">{`Зуб ${toothProposal.toothNumber}`}</span>
-            <span className="text-xs text-[var(--primary)] font-medium">{toothProposal.stateLabel}</span>
+            <span className="text-xs text-[var(--primary-text)] font-medium">{toothProposal.stateLabel}</span>
           </div>
           <div className="flex items-center justify-between">
             <span className="text-xs text-[var(--muted)]">Поверхности: {toothProposal.surfaces.join(", ")}</span>
@@ -158,7 +158,7 @@ export const ChairsideHUDProposals: React.FC<ChairsideHUDProposalsProps> = ({
         <div className="chairside-hud-card chairside-card-services" data-testid="chairside-card-services">
           <div className="flex items-center justify-between mb-1.5">
             <span className="font-semibold text-xs text-[var(--ink)]">Смета услуг ({servicesProposal.length})</span>
-            <span className="text-xs font-bold dente-money font-sans tabular-nums"><span className="text-[var(--primary)]">{formatKopecksToRub(servicesTotalKopecks ?? rublesToKopecks(servicesTotalPrice))}</span></span>
+            <span className="text-xs font-bold dente-money font-sans tabular-nums"><span className="text-[var(--primary-text)]">{formatKopecksToRub(servicesTotalKopecks ?? rublesToKopecks(servicesTotalPrice))}</span></span>
           </div>
           <ul className="text-xs space-y-1 text-[var(--muted)] mb-2">
             {servicesProposal.map((s) => (
@@ -227,7 +227,7 @@ export const ChairsideHUDProposals: React.FC<ChairsideHUDProposalsProps> = ({
         <div className="chairside-hud-card chairside-card-anesthetic" data-testid="chairside-card-anesthetic">
           <div className="flex items-center justify-between gap-2 mb-1.5">
             <span className="font-semibold text-xs text-[var(--ink)] shrink-0">Местная анестезия</span>
-            <span className="text-xs text-[var(--primary)] font-medium text-right break-words">{anestheticProposal.drugName}</span>
+            <span className="text-xs text-[var(--primary-text)] font-medium text-right break-words">{anestheticProposal.drugName}</span>
           </div>
           <p className="text-xs text-[var(--muted)] mb-2">
             {`Количество: ${formatCarpulesCount(anestheticProposal.carpulesCount)}${anestheticProposal.notes ? ` · ${anestheticProposal.notes}` : ""}`}
@@ -265,7 +265,7 @@ export const ChairsideHUDProposals: React.FC<ChairsideHUDProposalsProps> = ({
         <div className="chairside-hud-card chairside-card-consent" data-testid="chairside-card-consent">
           <div className="flex items-center justify-between gap-2 mb-1.5">
             <span className="font-semibold text-xs text-[var(--ink)]">Информированное согласие (ИДС)</span>
-            <span className="text-xs font-medium text-[var(--primary)] shrink-0">{formatConsentLabel(consentProposal)}</span>
+            <span className="text-xs font-medium text-[var(--primary-text)] shrink-0">{formatConsentLabel(consentProposal)}</span>
           </div>
           <p className="text-xs text-[var(--muted)] mb-2">
             {consentProposal?.consentTitle || "Информированное добровольное согласие на стоматологическое вмешательство."}
@@ -288,8 +288,8 @@ export const ChairsideHUDProposals: React.FC<ChairsideHUDProposalsProps> = ({
 
       {/* Safety & DDI Alert Card */}
       {safetyAlert && (
-        <div className="chairside-hud-alert chairside-card-safety-alert flex items-start gap-2 p-2.5 rounded-lg bg-[var(--primary)]/10 border border-[var(--primary)]/20" data-testid="chairside-card-safety">
-          <AlertCircle size={15} className="text-[var(--primary)] shrink-0 mt-0.5" />
+        <div className="chairside-hud-alert chairside-card-safety-alert flex items-start gap-2 p-2.5 rounded-lg bg-[var(--teal-surface)] border border-[var(--primary)]/20" data-testid="chairside-card-safety">
+          <AlertCircle size={15} className="text-[var(--primary-text)] shrink-0 mt-0.5" />
           <div className="flex-1 text-xs">
             <h5 className="font-semibold text-[var(--ink)]">{safetyAlert.title}</h5>
             <p className="text-[var(--muted)]">{safetyAlert.description}</p>
@@ -298,7 +298,7 @@ export const ChairsideHUDProposals: React.FC<ChairsideHUDProposalsProps> = ({
               variant="ghost"
               size="sm"
               onClick={onDismissSafetyAlert}
-              className="mt-1 h-auto min-h-0 px-0 text-xs text-[var(--primary)] font-medium hover:underline btn-acknowledge-safety-alert"
+              className="mt-1 h-auto min-h-0 px-0 text-xs text-[var(--primary-text)] font-medium hover:underline btn-acknowledge-safety-alert"
             >
               Принять к сведению
             </DenteButton>

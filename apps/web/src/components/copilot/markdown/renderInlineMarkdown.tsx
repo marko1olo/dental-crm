@@ -25,7 +25,7 @@ export function renderInlineMarkdown(str: string): React.ReactNode {
       parts.push(
         <code
           key={`c-${keyIdx++}`}
-          className="px-1.5 py-0.5 rounded bg-[var(--paper-soft)] border border-[var(--line)] text-xs font-mono text-[var(--primary)]"
+          className="px-1.5 py-0.5 rounded bg-[var(--paper-soft)] border border-[var(--line)] text-xs font-mono text-[var(--primary-text)]"
         >
           {codeMatch[1]}
         </code>
@@ -78,7 +78,7 @@ export function renderInlineMarkdown(str: string): React.ReactNode {
             href={linkUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="text-[var(--primary)] underline inline-flex items-center gap-1"
+            className="text-[var(--primary-text)] underline inline-flex items-center gap-1"
           >
             {linkText}
           </a>

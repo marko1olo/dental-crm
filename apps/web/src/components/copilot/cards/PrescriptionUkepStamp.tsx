@@ -19,7 +19,7 @@ export const PrescriptionUkepStamp: React.FC<PrescriptionUkepStampProps> = ({
   if (hasRealSignature) {
     return (
       <div className="copilot-rx-ukep-stamp signed">
-        <FileSignature size={18} className="text-[var(--teal)] flex-shrink-0" />
+        <FileSignature size={18} className="text-[var(--teal-text)] flex-shrink-0" />
         <div style={{ minWidth: 0 }}>
           <div className="font-semibold text-xs tracking-wider text-[var(--primary-text)]">
             Электронный документ подписан УКЭП

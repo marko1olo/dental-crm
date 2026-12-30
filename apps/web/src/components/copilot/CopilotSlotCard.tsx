@@ -35,7 +35,7 @@ export const CopilotSlotCard: React.FC<CopilotSlotCardProps> = ({ slot, slots, o
     <div className="copilot-slot-item">
       <div>
         <div className="copilot-slot-time">
-          <Clock size={13} style={{ display: 'inline-block', verticalAlign: 'middle', marginRight: '4px', color: 'var(--teal)' }} />
+          <Clock size={13} style={{ display: 'inline-block', verticalAlign: 'middle', marginRight: '4px', color: 'var(--teal-text)' }} />
           {formatTimeRange(slot.start_time || '', slot.end_time)}
         </div>
         <div className="copilot-slot-meta">

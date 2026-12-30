@@ -158,7 +158,7 @@ export const CopilotStudioHeaderAndTabs: React.FC<CopilotStudioHeaderAndTabsProp
             className={[
               "copilot-studio-icon-badge w-8 h-8 rounded-lg bg-[var(--primary-soft)]",
               "border border-[var(--primary)]/25 flex items-center justify-center",
-              "text-[var(--primary)] shrink-0 max-md:hidden",
+              "text-[var(--primary-text)] shrink-0 max-md:hidden",
             ].join(" ")}
           >
             <Sparkles size={16} />
@@ -198,7 +198,7 @@ export const CopilotStudioHeaderAndTabs: React.FC<CopilotStudioHeaderAndTabsProp
               className={[
                 "max-md:min-h-[44px] max-md:min-w-[44px] shrink-0",
                 ttsAutoSpeak
-                  ? "border-[var(--primary)]/40 bg-[var(--primary-soft)] text-[var(--primary)]"
+                  ? "border-[var(--primary)]/40 bg-[var(--primary-soft)] text-[var(--primary-text)]"
                   : "",
               ]
                 .filter(Boolean)

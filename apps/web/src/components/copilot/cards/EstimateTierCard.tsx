@@ -215,7 +215,7 @@ export const EstimateTierCard: React.FC<EstimateTierCardProps> = ({
 							</div>
 							{activeTierObj.materialsDescription && (
 								<div className="copilot-et-crown-tech">
-									<Layers size={13} className="text-[var(--teal)] inline mr-1" />
+									<Layers size={13} className="text-[var(--teal-text)] inline mr-1" />
 									<span>{activeTierObj.materialsDescription}</span>
 								</div>
 							)}
@@ -233,7 +233,7 @@ export const EstimateTierCard: React.FC<EstimateTierCardProps> = ({
 					{/* Warranty & Materials */}
 					<div className="copilot-et-materials">
 						<div className="font-semibold text-[var(--ink)] mb-1 flex items-center gap-1.5">
-							<ShieldCheck size={13} className="text-[var(--teal)]" />
+							<ShieldCheck size={13} className="text-[var(--teal-text)]" />
 							<span>{activeTierObj.warrantyDescription}</span>
 						</div>
 						<div>{activeTierObj.materialsDescription}</div>

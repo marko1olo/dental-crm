@@ -80,11 +80,11 @@ export function renderWorkstationSection(
       >
         <div className="flex items-center justify-between gap-2 border-b border-[var(--line)] pb-2">
           <div className="flex items-center gap-2">
-            <div className="w-7 h-7 rounded-lg bg-[var(--teal-soft,#ccfbf1)] text-[var(--teal,#0d9488)] flex items-center justify-center shrink-0">
+            <div className="w-7 h-7 rounded-lg bg-[var(--teal-soft)] text-[var(--teal-text)] flex items-center justify-center shrink-0">
               <Camera size={16} />
             </div>
             <div>
-              <h4 className="font-bold text-[var(--ink,#0f172a)] text-xs">
+              <h4 className="font-bold text-[var(--ink)] text-xs">
                 Оптический захват визиографа (ПК)
               </h4>
               <p className="text-[10px] text-[var(--muted,#6b7280)]">{appName}</p>
@@ -157,11 +157,11 @@ export function renderWorkstationSection(
       >
         <div className="flex items-center justify-between gap-2 border-b border-[var(--line)] pb-2">
           <div className="flex items-center gap-2">
-            <div className="w-7 h-7 rounded-lg bg-[var(--primary-soft)] text-[var(--primary)] flex items-center justify-center shrink-0">
+            <div className="w-7 h-7 rounded-lg bg-[var(--primary-soft)] text-[var(--primary-text)] flex items-center justify-center shrink-0">
               <FolderSearch size={16} />
             </div>
             <div>
-              <h4 className="font-bold text-[var(--ink,#0f172a)] text-xs">
+              <h4 className="font-bold text-[var(--ink)] text-xs">
                 Снимки и КЛКТ на рабочей станции
               </h4>
               <p className="text-xs text-[var(--muted,#6b7280)] truncate max-w-[220px]" title={folderPath}>
@@ -169,7 +169,7 @@ export function renderWorkstationSection(
               </p>
             </div>
           </div>
-          <span className="px-2 py-0.5 rounded-md bg-[var(--primary-soft)] text-[var(--primary)] text-xs font-bold">
+          <span className="px-2 py-0.5 rounded-md bg-[var(--primary-soft)] text-[var(--primary-text)] text-xs font-bold">
             Найдено: {totalFound}
           </span>
         </div>
@@ -234,7 +234,7 @@ export function renderWorkstationSection(
       >
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <div className="w-7 h-7 rounded-lg bg-[var(--teal-soft)] text-[var(--teal)] flex items-center justify-center shrink-0">
+            <div className="w-7 h-7 rounded-lg bg-[var(--teal-soft)] text-[var(--teal-text)] flex items-center justify-center shrink-0">
               <Cpu size={16} />
             </div>
             <div>
@@ -269,7 +269,7 @@ export function renderWorkstationSection(
       >
         <div className="flex items-center justify-between gap-2 border-b border-[var(--line)] pb-2">
           <div className="flex items-center gap-2">
-            <div className="w-7 h-7 rounded-lg bg-[var(--teal-soft)] text-[var(--teal)] flex items-center justify-center shrink-0">
+            <div className="w-7 h-7 rounded-lg bg-[var(--teal-soft)] text-[var(--teal-text)] flex items-center justify-center shrink-0">
               <Receipt size={16} />
             </div>
             <div>

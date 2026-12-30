@@ -3,7 +3,7 @@
  *
  * Implements:
  * - Mandate 8b: File size sweet spot (consolidates actionConfirmTitles & ActionConfirmButtons)
- * - Mandate 8am: Exactly ONE Primary CTA button var(--teal, #0d9488), secondary buttons neutral
+ * - Mandate 8am: Exactly ONE Primary CTA button var(--primary), secondary buttons neutral
  * - Mandate 8e: Doctor Autonomy (1-click non-blocking confirmation)
  * - Mandate 8ap & 8x: Clean clinical domain language, no Soviet order numbers
  */

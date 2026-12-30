@@ -14,10 +14,10 @@ export const EstimateTierPerksGrid: React.FC<EstimateTierPerksGridProps> = ({
     <div className="copilot-et-perks-grid">
       <div className="copilot-et-perk-box">
         <span className="copilot-et-perk-label flex items-center gap-1">
-          <Percent size={11} className="text-[var(--teal)]" />
+          <Percent size={11} className="text-[var(--teal-text)]" />
           <span>Вычет 13% НДФЛ</span>
         </span>
-        <span className="copilot-et-perk-val text-[var(--teal)] tabular-nums">
+        <span className="copilot-et-perk-val text-[var(--teal-text)] tabular-nums">
           -{formatMoney(activeTierObj.taxDeductionRub || 0)}
         </span>
         <span className="text-[10px] text-[var(--muted)]">

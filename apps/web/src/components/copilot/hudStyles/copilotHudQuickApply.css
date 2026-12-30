@@ -49,21 +49,21 @@
 
 /* Protocol catalog button styling with guaranteed dark-theme contrast */
 [data-testid="btn-chairside-choose-another-protocol"] {
-  background-color: var(--paper-soft) !important;
-  border: 1px solid var(--line) !important;
-  color: var(--teal) !important;
-  border-radius: 6px !important;
-  padding: 2px 8px !important;
-  font-size: 11px !important;
-  font-weight: 600 !important;
-  cursor: pointer !important;
-  display: inline-flex !important;
-  align-items: center !important;
+  background-color: var(--paper-soft);
+  border: 1px solid var(--line);
+  color: var(--teal-text);
+  border-radius: 6px;
+  padding: 2px 8px;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
 }
 
 [data-testid="btn-chairside-choose-another-protocol"]:hover {
-  background-color: var(--teal-soft) !important;
-  border-color: var(--teal) !important;
+  background-color: var(--teal-soft);
+  border-color: var(--teal);
 }
 
 .chairside-capsule-kbd {

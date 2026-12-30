@@ -17,7 +17,7 @@
 .copilot-rx-latin-line {
   font-size: 13px;
   font-weight: 700;
-  color: var(--ink, #0f172a);
+  color: var(--ink);
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   letter-spacing: -0.01em;
 }
@@ -33,7 +33,7 @@
   padding: 10px 12px;
   border-radius: 8px;
   background-color: rgba(13, 148, 136, 0.05);
-  border: 1.5px dashed var(--teal, #0d9488);
+  border: 1.5px dashed var(--teal);
   display: flex;
   align-items: flex-start;
   gap: 8px;

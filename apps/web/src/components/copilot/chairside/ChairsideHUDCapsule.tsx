@@ -183,7 +183,7 @@ export const ChairsideHUDCapsule: React.FC<ChairsideHUDCapsuleProps> = ({
             className={[
               "chairside-hud-btn-icon chairside-hud-btn-tts-toggle max-md:min-h-[44px] max-md:min-w-[44px]",
               ttsAutoSpeak
-                ? "border-[var(--primary)]/40 bg-[var(--primary-soft)] text-[var(--primary)]"
+                ? "border-[var(--primary)]/40 bg-[var(--primary-soft)] text-[var(--primary-text)]"
                 : "",
             ]
               .filter(Boolean)
@@ -228,7 +228,7 @@ export const ChairsideHUDCapsule: React.FC<ChairsideHUDCapsuleProps> = ({
             variant="secondary"
             size="sm"
             onClick={onExpandToStudio}
-            className="chairside-hud-btn-icon btn-chairside-hud-expand-studio hover:text-[var(--primary)]"
+            className="chairside-hud-btn-icon btn-chairside-hud-expand-studio hover:text-[var(--primary-text)]"
             title="Открыть кабинет ассистента"
             aria-label="Открыть кабинет ассистента"
             data-testid="btn-chairside-hud-expand-studio"

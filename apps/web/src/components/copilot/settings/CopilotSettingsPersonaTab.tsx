@@ -66,7 +66,7 @@ export function CopilotSettingsPersonaTab({
 	return (
 		<div className="space-y-4 text-xs" data-testid="copilot-settings-persona-tab">
 			<div className="p-3.5 rounded-xl border border-[var(--primary)]/25 bg-[var(--primary-soft)] flex items-start gap-2.5">
-				<Stethoscope size={18} className="text-[var(--primary)] shrink-0 mt-0.5" />
+				<Stethoscope size={18} className="text-[var(--primary-text)] shrink-0 mt-0.5" />
 				<div>
 					<div className="font-bold text-[var(--ink)]">Клинический профиль и стиль врача</div>
 					<p className="text-xs text-[var(--muted)] leading-relaxed m-0 mt-0.5">
@@ -124,7 +124,7 @@ export function CopilotSettingsPersonaTab({
 						aria-expanded={showPresets}
 						onClick={() => setShowPresets((prev) => !prev)}
 						className="justify-between px-3 py-2 text-xs font-semibold text-[var(--muted)] hover:text-[var(--ink)] max-md:min-h-[44px] [&>span.truncate]:flex-1 [&>span.truncate]:text-left"
-						leftIcon={<Sparkles size={13} className="text-[var(--primary)] shrink-0" />}
+						leftIcon={<Sparkles size={13} className="text-[var(--primary-text)] shrink-0" />}
 						rightIcon={
 							<ChevronDown
 								size={15}

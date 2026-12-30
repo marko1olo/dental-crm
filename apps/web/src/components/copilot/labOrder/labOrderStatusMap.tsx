@@ -18,14 +18,14 @@ export const LAB_STATUS_MAP: Record<string, LabStatusConfig> = {
   in_production: {
     label: 'На моделировании',
     bg: 'var(--teal-soft)',
-    fg: 'var(--teal)',
-    icon: <Clock className="w-3 h-3 text-[var(--teal)]" />,
+    fg: 'var(--teal-text)',
+    icon: <Clock className="w-3 h-3 text-[var(--teal-text)]" />,
   },
   in_progress: {
     label: 'На моделировании',
     bg: 'var(--teal-soft)',
-    fg: 'var(--teal)',
-    icon: <Clock className="w-3 h-3 text-[var(--teal)]" />,
+    fg: 'var(--teal-text)',
+    icon: <Clock className="w-3 h-3 text-[var(--teal-text)]" />,
   },
   sent_to_lab: {
     label: 'Отправлен в лабораторию',

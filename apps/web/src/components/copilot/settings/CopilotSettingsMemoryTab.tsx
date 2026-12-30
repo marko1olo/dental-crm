@@ -45,7 +45,7 @@ export function CopilotSettingsMemoryTab({ onOpenFullMemory }: CopilotSettingsMe
 		<div className="space-y-4 text-xs" data-testid="copilot-settings-memory-tab">
 			<div className="p-3 rounded-xl border border-[var(--primary)]/30 bg-[var(--primary-soft)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
 				<div className="flex items-start gap-2.5 min-w-0 flex-1">
-					<Brain size={18} className="text-[var(--primary)] shrink-0 mt-0.5" aria-hidden="true" />
+					<Brain size={18} className="text-[var(--primary-text)] shrink-0 mt-0.5" aria-hidden="true" />
 					<div className="min-w-0">
 						<div className="font-bold text-[var(--ink)]">Персональные правила врача</div>
 						<p className="text-xs text-[var(--muted)] leading-relaxed m-0 mt-0.5">
@@ -124,7 +124,7 @@ export function CopilotSettingsMemoryTab({ onOpenFullMemory }: CopilotSettingsMe
 							>
 								<div className="min-w-0">
 									<div className="flex items-center gap-2">
-										<span className="text-xs font-medium px-2 py-0.5 rounded-full bg-[var(--primary)]/12 text-[var(--primary-text)]">
+										<span className="text-xs font-medium px-2 py-0.5 rounded-full bg-[var(--teal-soft)] text-[var(--primary-text)]">
 											{MEMORY_CATEGORY_LABELS[fact.category] ?? fact.category}
 										</span>
 										<span className="text-xs text-[var(--muted)]">{isoDateLabel(fact.createdAt)}</span>

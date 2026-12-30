@@ -11,8 +11,8 @@
   flex: 1;
   padding: 0 16px;
   border-radius: 8px;
-  background-color: var(--teal, #0d9488);
-  color: #ffffff;
+  background-color: var(--primary);
+  color: var(--primary-fg, #ffffff);
   border: none;
   font-size: 13px;
   font-weight: 700;
@@ -27,7 +27,7 @@
 }
 
 .copilot-pp-primary-btn:hover {
-  background-color: var(--teal-dark, #0f766e);
+  background-color: var(--primary-strong);
   transform: translateY(-1px);
 }
 
@@ -38,7 +38,7 @@
   border-radius: 8px;
   background-color: var(--paper, #ffffff);
   border: 1px solid var(--line, rgba(15, 118, 110, 0.2));
-  color: var(--ink, #0f172a);
+  color: var(--ink);
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
@@ -52,7 +52,7 @@
 
 .copilot-pp-secondary-btn:hover {
   background-color: var(--paper-soft, #f4f7f6);
-  border-color: var(--teal, #0d9488);
+  border-color: var(--teal);
   color: var(--primary-text, #0f766e);
 }
 

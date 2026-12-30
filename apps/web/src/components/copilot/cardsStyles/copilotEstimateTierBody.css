@@ -11,8 +11,8 @@
 }
 
 .copilot-et-tier-body.optimum {
-  border-color: var(--teal, #0d9488);
-  box-shadow: 0 0 0 1px var(--teal, #0d9488);
+  border-color: var(--teal);
+  box-shadow: 0 0 0 1px var(--teal);
 }
 
 .copilot-et-tier-body.premium {
@@ -30,7 +30,7 @@
 .copilot-et-tier-title {
   font-size: 16px;
   font-weight: 800;
-  color: var(--ink, #0f172a);
+  color: var(--ink);
   margin: 0;
 }
 

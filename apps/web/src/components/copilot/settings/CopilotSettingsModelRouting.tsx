@@ -272,7 +272,7 @@ export function CopilotSettingsModelRouting({
 		<section className="space-y-2.5 p-3 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)]" data-testid="copilot-model-routing-root">
 			<div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
 				<span className="font-bold text-[var(--ink)] flex items-center gap-1.5">
-					<Cpu size={14} className="text-[var(--primary)] shrink-0" />
+					<Cpu size={14} className="text-[var(--primary-text)] shrink-0" />
 					<span>Профиль клинического анализа</span>
 				</span>
 				<DenteSegmented<ModelRoutingMode>
@@ -301,7 +301,7 @@ export function CopilotSettingsModelRouting({
 							className={
 								serviceStatus === "rate_limited" || serviceStatus === "unavailable"
 									? "text-[var(--warn)] shrink-0 mt-0.5"
-									: "text-[var(--primary)] shrink-0 mt-0.5"
+									: "text-[var(--primary-text)] shrink-0 mt-0.5"
 							}
 						/>
 						<div className="text-xs text-[var(--ink)] leading-relaxed">
@@ -333,11 +333,11 @@ export function CopilotSettingsModelRouting({
 							const Icon = tier.icon;
 							return (
 								<div key={tier.id} className="p-2 rounded-lg border border-[var(--line)] bg-[var(--paper)] flex items-start gap-2">
-									<div className="w-5 h-5 rounded flex items-center justify-center bg-[var(--primary-soft)] text-[var(--primary)] shrink-0 mt-0.5"><Icon size={12} /></div>
+									<div className="w-5 h-5 rounded flex items-center justify-center bg-[var(--primary-soft)] text-[var(--primary-text)] shrink-0 mt-0.5"><Icon size={12} /></div>
 									<div className="min-w-0 flex-1">
 										<div className="flex items-center justify-between gap-1">
 											<span className="font-semibold text-xs text-[var(--ink)]">{tier.title}</span>
-											<span className="text-xs px-1 rounded bg-[var(--paper-soft)] font-bold text-[var(--primary)] border border-[var(--line)]">{tier.badge}</span>
+											<span className="text-xs px-1 rounded bg-[var(--paper-soft)] font-bold text-[var(--primary-text)] border border-[var(--line)]">{tier.badge}</span>
 										</div>
 										<p className="text-xs text-[var(--muted)] leading-tight m-0 mt-0.5">{tier.note}</p>
 									</div>
@@ -425,7 +425,7 @@ export function CopilotSettingsModelRouting({
 					<div>
 						<div className="text-xs font-semibold text-[var(--muted)] mb-1 flex items-center justify-between gap-2">
 							<span className="flex items-center gap-1">
-								<KeyRound size={11} className="text-[var(--primary)]" />
+								<KeyRound size={11} className="text-[var(--primary-text)]" />
 								<span>Персональный ключ доступа</span>
 							</span>
 							<span className="text-xs font-normal text-[var(--muted)]">Передаётся в защищённое хранилище клиники</span>
@@ -456,7 +456,7 @@ export function CopilotSettingsModelRouting({
 								onClick={handleTestConnection}
 								loading={isTesting}
 								data-testid="copilot-test-byok-btn"
-								leftIcon={<Sparkles size={14} className="text-[var(--primary)]" />}
+								leftIcon={<Sparkles size={14} className="text-[var(--primary-text)]" />}
 							>
 								{isTesting ? "Проверяем" : "Проверить ключ"}
 							</DenteButton>

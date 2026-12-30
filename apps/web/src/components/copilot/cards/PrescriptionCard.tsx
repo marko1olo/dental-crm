@@ -74,7 +74,7 @@ export const PrescriptionCard: React.FC<PrescriptionCardProps> = ({
       <div className="copilot-rx-header">
         <div className="copilot-rx-title-box">
           <h4 className="copilot-rx-title">
-            <Pill size={16} className="text-[var(--teal)]" />
+            <Pill size={16} className="text-[var(--teal-text)]" />
             <span>Рецептурный бланк</span>
           </h4>
         </div>

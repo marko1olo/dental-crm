@@ -30,7 +30,7 @@ export const CopilotLabOrderItem: React.FC<CopilotLabOrderItemProps> = ({ order,
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <div className="flex items-center gap-2">
-            <span className="font-mono text-xs font-bold text-[var(--primary)] bg-[var(--primary-soft)] px-1.5 py-0.5 rounded border border-[var(--primary)]/25">
+            <span className="font-mono text-xs font-bold text-[var(--primary-text)] bg-[var(--primary-soft)] px-1.5 py-0.5 rounded border border-[var(--primary)]/25">
               № {orderId}
             </span>
             <span className="font-semibold text-xs text-[var(--ink)] truncate">{prosthesis}</span>
@@ -66,7 +66,7 @@ export const CopilotLabOrderItem: React.FC<CopilotLabOrderItemProps> = ({ order,
 
         {etaText && (
           <span className="text-[var(--muted)] ml-auto flex items-center gap-1">
-            <Clock className="w-3 h-3 text-[var(--primary)] shrink-0" />
+            <Clock className="w-3 h-3 text-[var(--primary-text)] shrink-0" />
             <span>Готовность: <strong className="text-[var(--ink)]">{etaText}</strong></span>
           </span>
         )}

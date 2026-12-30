@@ -25,11 +25,11 @@
 .copilot-pp-finance-val {
   font-size: 14px;
   font-weight: 700;
-  color: var(--ink, #0f172a);
+  color: var(--ink);
 }
 
 .copilot-pp-finance-val.positive {
-  color: var(--teal, #0d9488);
+  color: var(--teal-text);
 }
 
 .copilot-pp-finance-val.negative {
@@ -76,7 +76,7 @@
 
 .copilot-pp-history-title {
   font-weight: 700;
-  color: var(--ink, #0f172a);
+  color: var(--ink);
   display: flex;
   align-items: center;
   gap: 6px;

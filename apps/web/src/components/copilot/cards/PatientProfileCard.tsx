@@ -158,7 +158,7 @@ export const PatientProfileCard: React.FC<PatientProfileCardProps> = ({
 				<div className="copilot-pp-history-row">
 					{patient.lastVisitDate && (
 						<div className="copilot-pp-history-title">
-							<Activity size={13} className="text-[var(--teal)]" />
+							<Activity size={13} className="text-[var(--teal-text)]" />
 							<span>Последний приём: {patient.lastVisitDate}</span>
 							{patient.lastDoctorName && (
 								<span className="text-[var(--muted)] font-normal">

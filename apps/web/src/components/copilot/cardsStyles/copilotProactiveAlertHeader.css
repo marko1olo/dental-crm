@@ -54,7 +54,7 @@
 .copilot-proactive-title {
   font-size: 14px;
   font-weight: 700;
-  color: var(--ink, #0f172a);
+  color: var(--ink);
   margin: 0;
   line-height: 1.3;
 }

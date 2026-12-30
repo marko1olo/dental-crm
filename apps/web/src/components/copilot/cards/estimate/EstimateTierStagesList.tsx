@@ -40,7 +40,7 @@ export const EstimateTierStagesList: React.FC<EstimateTierStagesListProps> = ({
     <>
       <div className="copilot-et-stages-block">
         <div className="copilot-et-stages-header">
-          <CheckCircle2 size={13} className="text-[var(--teal)]" />
+          <CheckCircle2 size={13} className="text-[var(--teal-text)]" />
           <span>Этапы плана лечения:</span>
         </div>
         <div className="copilot-et-stages-list">
@@ -49,7 +49,7 @@ export const EstimateTierStagesList: React.FC<EstimateTierStagesListProps> = ({
               <div className="copilot-et-stage-info">
                 <CheckCircle2
                   size={14}
-                  className="text-[var(--teal)] flex-shrink-0"
+                  className="text-[var(--teal-text)] flex-shrink-0"
                 />
                 <span className="copilot-et-stage-name">
                   {stage.stageName}
@@ -74,7 +74,7 @@ export const EstimateTierStagesList: React.FC<EstimateTierStagesListProps> = ({
             <li key={i} className="copilot-et-adv-item">
               <CheckCircle2
                 size={13}
-                className="text-[var(--teal)] flex-shrink-0 mt-0.5"
+                className="text-[var(--teal-text)] flex-shrink-0 mt-0.5"
               />
               <span>{adv}</span>
             </li>

@@ -33,7 +33,7 @@
 
 .copilot-sentiment-badge.sentiment-positive {
   background-color: var(--teal-soft, rgba(16, 185, 129, 0.12));
-  color: var(--teal, #059669);
+  color: var(--teal-text);
   border-color: var(--teal-soft, rgba(16, 185, 129, 0.3));
 }
 

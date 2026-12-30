@@ -88,7 +88,7 @@ export function CopilotSettingsVoicePrivacyTab({
 			>
 				<Mic
 					size={18}
-					className={isWarnStatus ? "text-[var(--warn)] shrink-0 mt-0.5" : "text-[var(--primary)] shrink-0 mt-0.5"}
+					className={isWarnStatus ? "text-[var(--warn)] shrink-0 mt-0.5" : "text-[var(--primary-text)] shrink-0 mt-0.5"}
 				/>
 				<div>
 					<div className="font-bold text-[var(--ink)]">Голосовое управление и безопасность данных</div>
@@ -101,7 +101,7 @@ export function CopilotSettingsVoicePrivacyTab({
 			{setSpeechEngine && (
 				<section className="space-y-2">
 					<span className="font-bold text-[var(--ink)] flex items-center gap-1.5">
-						<Radio size={14} className="text-[var(--primary)]" />
+						<Radio size={14} className="text-[var(--primary-text)]" />
 						<span>Режим распознавания речи</span>
 					</span>
 					<DenteSegmented<SpeechEngine>
@@ -132,7 +132,7 @@ export function CopilotSettingsVoicePrivacyTab({
 
 			<section className="space-y-1.5">
 				<span className="font-bold text-[var(--ink)] flex items-center gap-1.5">
-					<Volume2 size={14} className="text-[var(--primary)]" />
+					<Volume2 size={14} className="text-[var(--primary-text)]" />
 					<span>Чувствительность распознавания речи</span>
 				</span>
 				<DenteSelect
@@ -152,7 +152,7 @@ export function CopilotSettingsVoicePrivacyTab({
 			{setGlobalHotkey && (
 				<section className="space-y-1.5">
 					<span className="font-bold text-[var(--ink)] flex items-center gap-1.5">
-						<Command size={14} className="text-[var(--primary)]" />
+						<Command size={14} className="text-[var(--primary-text)]" />
 						<span>Горячая клавиша быстрой диктовки</span>
 					</span>
 					<div className="flex flex-wrap items-center gap-2">
@@ -187,7 +187,7 @@ export function CopilotSettingsVoicePrivacyTab({
 					onCheckedChange={setMaskPhiData}
 					label={
 						<span className="inline-flex items-center gap-1.5">
-							<Shield size={13} className="text-[var(--primary)] shrink-0" />
+							<Shield size={13} className="text-[var(--primary-text)] shrink-0" />
 							<span>Обезличивать ФИО и телефоны перед отправкой (опционально)</span>
 						</span>
 					}
@@ -201,7 +201,7 @@ export function CopilotSettingsVoicePrivacyTab({
 					onCheckedChange={setAutoMic}
 					label={
 						<span className="inline-flex items-center gap-1.5">
-							<Mic size={13} className="text-[var(--primary)] shrink-0" />
+							<Mic size={13} className="text-[var(--primary-text)] shrink-0" />
 							<span>Автоматический старт микрофона в карте приёма</span>
 						</span>
 					}
@@ -216,7 +216,7 @@ export function CopilotSettingsVoicePrivacyTab({
 						onCheckedChange={setTtsAutoSpeak}
 						label={
 							<span className="inline-flex items-center gap-1.5">
-								<Volume2 size={13} className="text-[var(--primary)] shrink-0" />
+								<Volume2 size={13} className="text-[var(--primary-text)] shrink-0" />
 								<span>Озвучивать ответы ассистента вслух</span>
 							</span>
 						}

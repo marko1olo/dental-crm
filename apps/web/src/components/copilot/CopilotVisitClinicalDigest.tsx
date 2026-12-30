@@ -235,7 +235,7 @@ export const CopilotVisitClinicalDigest: React.FC<CopilotVisitClinicalDigestProp
 			<div className="copilot-visit-digest-batch p-4 rounded-2xl bg-[var(--paper-soft,#f4f7f6)] border border-[var(--primary)]/25 space-y-3.5" data-testid="copilot-batch-visit-digest">
 				<div className="flex items-center justify-between gap-2">
 					<div className="flex items-center gap-2">
-						<div className="w-7 h-7 rounded-lg bg-[var(--primary-soft)] text-[var(--primary)] flex items-center justify-center shrink-0">
+						<div className="w-7 h-7 rounded-lg bg-[var(--primary-soft)] text-[var(--primary-text)] flex items-center justify-center shrink-0">
 							<Activity size={15} />
 						</div>
 						<div>
@@ -243,7 +243,7 @@ export const CopilotVisitClinicalDigest: React.FC<CopilotVisitClinicalDigestProp
 							<p className="text-xs text-[var(--muted)] m-0">На одонтограмме отмечено {findings.length} зуба(ов)</p>
 						</div>
 					</div>
-					<span className="px-2 py-0.5 rounded-md text-xs font-bold bg-[var(--paper)] text-[var(--primary)] border border-[var(--line)]">
+					<span className="px-2 py-0.5 rounded-md text-xs font-bold bg-[var(--paper)] text-[var(--primary-text)] border border-[var(--line)]">
 						~{totalEstimatedRub.toLocaleString("ru-RU")} ₽
 					</span>
 				</div>
@@ -253,7 +253,7 @@ export const CopilotVisitClinicalDigest: React.FC<CopilotVisitClinicalDigestProp
 					{findings.map((f) => (
 						<div key={f.tooth} className="p-2 rounded-xl bg-[var(--paper)] border border-[var(--line)] flex items-center justify-between text-xs gap-2">
 							<div className="flex items-center gap-2 min-w-0">
-								<span className="w-6 h-6 rounded-md bg-[var(--primary-soft)] text-[var(--primary)] font-bold text-xs flex items-center justify-center shrink-0">
+								<span className="w-6 h-6 rounded-md bg-[var(--primary-soft)] text-[var(--primary-text)] font-bold text-xs flex items-center justify-center shrink-0">
 									{f.tooth}
 								</span>
 								<div className="min-w-0">
@@ -290,7 +290,7 @@ export const CopilotVisitClinicalDigest: React.FC<CopilotVisitClinicalDigestProp
 							size="md"
 							fullWidth
 							onClick={handleApplySoapOnly}
-							leftIcon={<FileText size={13} className="text-[var(--primary)] shrink-0" />}
+							leftIcon={<FileText size={13} className="text-[var(--primary-text)] shrink-0" />}
 						>
 							Только в дневник
 						</DenteButton>
@@ -300,7 +300,7 @@ export const CopilotVisitClinicalDigest: React.FC<CopilotVisitClinicalDigestProp
 							size="md"
 							fullWidth
 							onClick={handleApplyInvoiceOnly}
-							leftIcon={<Receipt size={13} className="text-[var(--primary)] shrink-0" />}
+							leftIcon={<Receipt size={13} className="text-[var(--primary-text)] shrink-0" />}
 						>
 							Только в смету
 						</DenteButton>
@@ -326,7 +326,7 @@ export const CopilotVisitClinicalDigest: React.FC<CopilotVisitClinicalDigestProp
 							<p className="text-xs text-[var(--muted)] m-0">Диагноз МКБ-10: {f.icd10}</p>
 						</div>
 					</div>
-					<span className="px-2 py-0.5 rounded-md text-xs font-bold bg-[var(--paper)] text-[var(--primary)] border border-[var(--line)]">
+					<span className="px-2 py-0.5 rounded-md text-xs font-bold bg-[var(--paper)] text-[var(--primary-text)] border border-[var(--line)]">
 						~{kopecksToRubles(f.priceKopecks).toLocaleString("ru-RU")} ₽
 					</span>
 				</div>
@@ -372,7 +372,7 @@ export const CopilotVisitClinicalDigest: React.FC<CopilotVisitClinicalDigestProp
 							size="md"
 							fullWidth
 							onClick={() => onSendMessage(`Сформируй протокол приёма для зуба ${f.tooth}: ${f.stateTitle}`)}
-							leftIcon={<FileText size={13} className="text-[var(--primary)] shrink-0" />}
+							leftIcon={<FileText size={13} className="text-[var(--primary-text)] shrink-0" />}
 						>
 							Дневник приёма
 						</DenteButton>
@@ -382,7 +382,7 @@ export const CopilotVisitClinicalDigest: React.FC<CopilotVisitClinicalDigestProp
 							size="md"
 							fullWidth
 							onClick={() => onSendMessage(`Сформируй смету на лечение зуба ${f.tooth}`)}
-							leftIcon={<Receipt size={13} className="text-[var(--primary)] shrink-0" />}
+							leftIcon={<Receipt size={13} className="text-[var(--primary-text)] shrink-0" />}
 						>
 							Смета лечения
 						</DenteButton>
@@ -400,7 +400,7 @@ export const CopilotVisitClinicalDigest: React.FC<CopilotVisitClinicalDigestProp
 	// СЦЕНАРИЙ В: Чистая одонтограмма (ничего еще не отмечено, пациент только сел)
 	return (
 		<div className="copilot-visit-digest-empty flex flex-col items-center justify-center text-center py-4 px-2 h-full" data-testid="copilot-dialog-empty-state">
-			<div className="w-10 h-10 rounded-2xl bg-[var(--primary-soft)] border border-[var(--primary)]/25 flex items-center justify-center text-[var(--primary)] mb-2 shrink-0">
+			<div className="w-10 h-10 rounded-2xl bg-[var(--primary-soft)] border border-[var(--primary)]/25 flex items-center justify-center text-[var(--primary-text)] mb-2 shrink-0">
 				<Sparkles size={20} />
 			</div>
 			<h3 className="text-sm font-bold text-[var(--ink)] m-0">Начните диалог с ассистентом</h3>
@@ -424,19 +424,19 @@ export const CopilotVisitClinicalDigest: React.FC<CopilotVisitClinicalDigestProp
 						prompt: effectiveTooth
 							? `Зафиксируй кариес дентина зуба ${effectiveTooth}, препарирование полости и светоотверждаемый нанокомпозит`
 							: "Клинический протокол СтАР: лечение кариеса дентина светоотверждаемым композитом",
-						icon: <Activity size={13} className="text-[var(--primary)] shrink-0" />,
+						icon: <Activity size={13} className="text-[var(--primary-text)] shrink-0" />,
 					},
 					{
 						id: "st-consult",
 						label: "Первичный осмотр и КПУ",
 						prompt: "Первичный консультативный осмотр полости рта, определение индекса КПУ и составление плана лечения",
-						icon: <FileText size={13} className="text-[var(--primary)] shrink-0" />,
+						icon: <FileText size={13} className="text-[var(--primary-text)] shrink-0" />,
 					},
 					{
 						id: "st-hygiene",
 						label: "Профгигиена (УЗ и порошок)",
 						prompt: "Профессиональная гигиена полости рта: снятие зубных отложений ультразвуком, воздушно-абразивная чистка, полировка пастой",
-						icon: <Sparkles size={13} className="text-[var(--primary)] shrink-0" />,
+						icon: <Sparkles size={13} className="text-[var(--primary-text)] shrink-0" />,
 					},
 				].map((s) => (
 					<DenteButton

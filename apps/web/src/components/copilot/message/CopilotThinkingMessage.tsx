@@ -44,14 +44,14 @@ export const CopilotThinkingMessage: React.FC<CopilotThinkingMessageProps> = ({ 
         aria-expanded={expanded}
         rightIcon={<ChevronDown size={14} className={`text-[var(--muted,#64748b)] transition-transform duration-200 ${expanded ? 'rotate-180' : ''}`} />}
       >
-        <div className="flex items-center gap-2 text-[var(--primary)] font-semibold truncate">
-          <Brain size={13} className={isStreaming ? 'animate-pulse text-[var(--primary)]' : ''} />
+        <div className="flex items-center gap-2 text-[var(--primary-text)] font-semibold truncate">
+          <Brain size={13} className={isStreaming ? 'animate-pulse text-[var(--primary-text)]' : ''} />
           <span>{`Мышление модели (${durationText}с) • ${expanded ? 'Свернуть' : 'Раскрыть'}`}</span>
         </div>
       </DenteButton>
 
       {expanded && (
-        <div className="p-3 pt-2 border-t border-[var(--line,rgba(15,118,110,0.15))] bg-[var(--paper,#ffffff)]/80 text-xs font-mono leading-relaxed text-[var(--ink,#0f172a)] whitespace-pre-wrap">
+        <div className="p-3 pt-2 border-t border-[var(--line,rgba(15,118,110,0.15))] bg-[var(--paper,#ffffff)]/80 text-xs font-mono leading-relaxed text-[var(--ink)] whitespace-pre-wrap">
           {message.text}
           {isStreaming && <span className="inline-block w-1.5 h-3 ml-1 bg-[var(--primary)] animate-pulse align-middle" />}
         </div>

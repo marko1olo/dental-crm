@@ -62,13 +62,13 @@ export const CopilotCashboxInvoiceCard: React.FC<CopilotCashboxInvoiceCardProps>
 			className={`p-3.5 rounded-xl border transition-all text-xs shadow-xs ${
 				paid
 					? "border-[var(--success-line,rgba(16,185,129,0.3))] bg-[var(--success-soft,rgba(16,185,129,0.1))]"
-					: "border-[var(--teal,#0d9488)]/30 bg-[var(--paper)]"
+					: "border-[var(--teal)]/30 bg-[var(--paper)]"
 			}`}
 			data-testid="copilot-cashbox-invoice-card"
 		>
 			<div className="flex items-center justify-between gap-2 pb-2 border-b border-[var(--line)]">
 				<div className="flex items-center gap-2">
-					<div className="w-6 h-6 rounded-lg bg-[var(--teal-soft,rgba(13,148,136,0.12))] border border-[var(--teal,#0d9488)]/25 flex items-center justify-center text-[var(--teal,#0d9488)] shrink-0">
+					<div className="w-6 h-6 rounded-lg bg-[var(--teal-soft)] border border-[var(--teal)]/25 flex items-center justify-center text-[var(--teal-text)] shrink-0">
 						<Receipt size={13} />
 					</div>
 					<div>
@@ -82,7 +82,7 @@ export const CopilotCashboxInvoiceCard: React.FC<CopilotCashboxInvoiceCardProps>
 					className={`px-2 py-0.5 rounded-full text-[10px] font-bold flex items-center gap-1 ${
 						paid
 							? "bg-[var(--success-soft,rgba(16,185,129,0.12))] text-[var(--success-ink,#047857)]"
-							: "bg-[var(--teal-soft,rgba(13,148,136,0.1))] text-[var(--teal,#0d9488)]"
+							: "bg-[var(--teal-soft)] text-[var(--teal-text)]"
 					}`}
 				>
 					{paid ? <CheckCircle2 size={11} /> : <CreditCard size={11} />}
@@ -109,7 +109,7 @@ export const CopilotCashboxInvoiceCard: React.FC<CopilotCashboxInvoiceCardProps>
 			<div className="pt-2.5 flex items-center justify-between gap-2">
 				<div>
 					<div className="text-xs text-[var(--muted)]">Итого к оплате</div>
-					<div className="text-base font-extrabold text-[var(--primary)]">
+					<div className="text-base font-extrabold text-[var(--primary-text)]">
 						<DenteMoney kopecks={data.totalKopecks} size="md" />
 					</div>
 					{data.doctorDiscountPercent && data.doctorDiscountPercent > 0 && (

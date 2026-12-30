@@ -4,7 +4,7 @@
 
 .copilot-proactive-desc {
   font-size: 13px;
-  color: var(--ink, #1e293b);
+  color: var(--ink);
   margin: 0 0 6px 0;
   line-height: 1.4;
   word-break: break-word;
@@ -57,18 +57,18 @@
 }
 
 .copilot-proactive-action-btn.primary {
-  background-color: var(--teal, #0d9488);
-  color: #ffffff;
+  background-color: var(--primary);
+  color: var(--primary-fg, #ffffff);
   box-shadow: 0 2px 6px var(--teal-glow, rgba(13, 148, 136, 0.25));
 }
 
 .copilot-proactive-action-btn.primary:hover {
-  background-color: var(--teal-dark, #0f766e);
+  background-color: var(--primary-strong);
 }
 
 .copilot-proactive-action-btn.secondary {
   background-color: var(--paper-soft, #f1f5f9);
-  color: var(--ink, #0f172a);
+  color: var(--ink);
   border-color: var(--line, rgba(15, 118, 110, 0.15));
 }
 

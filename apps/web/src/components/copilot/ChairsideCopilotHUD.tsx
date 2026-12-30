@@ -617,7 +617,7 @@ export const ChairsideCopilotHUD: React.FC<ChairsideCopilotHUDProps> = (props) =
                     className={[
                       "max-md:min-h-[44px] max-md:px-3 shrink-0",
                       isHudTtsSpeaking
-                        ? "border-[var(--primary)]/40 text-[var(--primary)]"
+                        ? "border-[var(--primary)]/40 text-[var(--primary-text)]"
                         : "text-[var(--muted)] hover:text-[var(--ink)]",
                     ].join(" ")}
                     aria-label={

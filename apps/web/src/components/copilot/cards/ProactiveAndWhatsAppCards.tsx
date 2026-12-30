@@ -210,7 +210,7 @@ export const WhatsAppApprovalCardView: React.FC<
 			<div className="copilot-hitl-draft-box">
 				<div className="flex items-center justify-between gap-2 mb-1">
 					<div className="copilot-hitl-draft-label">
-						<Sparkles size={13} className="text-[var(--primary)]" />
+						<Sparkles size={13} className="text-[var(--primary-text)]" />
 						<span>Сформированный ответ клиники:</span>
 					</div>
 					{!isApproved && !isRejected && (

@@ -30,7 +30,7 @@ export function CopilotSettingsGranularPermissions({
 		<section className="p-3 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] space-y-2">
 			<div className="font-bold text-[var(--ink)] flex items-center justify-between gap-2">
 				<span>Разрешённые действия без подтверждения</span>
-				<span className="text-xs text-[var(--primary)] font-semibold shrink-0">Быстрое применение</span>
+				<span className="text-xs text-[var(--primary-text)] font-semibold shrink-0">Быстрое применение</span>
 			</div>
 			<p className="text-xs text-[var(--muted)] m-0 leading-relaxed">
 				Выберите, какие действия ассистент выполняет без всплывающих подтверждений:

@@ -70,11 +70,11 @@ export function renderFinancialAndGenericSection(tool: string, obj: Obj, result:
     return (
       <div className="p-3 rounded-lg bg-[var(--paper-strong)] border border-[var(--line)] space-y-1 text-xs shadow-sm">
         <div className="font-bold text-[var(--ink)] flex items-center gap-1.5">
-          <CreditCard className="w-3.5 h-3.5 text-[var(--teal)]" />
+          <CreditCard className="w-3.5 h-3.5 text-[var(--teal-text)]" />
           <span>Финансовый отчёт</span>
         </div>
         {total !== null && (
-          <div className="text-sm font-extrabold text-[var(--teal)] tabular-nums">{formatMoney(total)}</div>
+          <div className="text-sm font-extrabold text-[var(--teal-text)] tabular-nums">{formatMoney(total)}</div>
         )}
         {typeof obj.summary === 'string' && <div className="text-[var(--muted)]">{obj.summary}</div>}
       </div>

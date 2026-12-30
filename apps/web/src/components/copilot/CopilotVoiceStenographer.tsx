@@ -363,7 +363,7 @@ export const CopilotVoiceStenographer: React.FC<CopilotVoiceStenographerProps> =
               size="sm"
               onClick={handleSendToSearch}
               title="Передать текст в глобальный поиск Ctrl+K"
-              leftIcon={<Search size={12} className="text-[var(--primary)]" />}
+              leftIcon={<Search size={12} className="text-[var(--primary-text)]" />}
             >
               В поиск (Ctrl+K)
             </DenteButton>
@@ -373,7 +373,7 @@ export const CopilotVoiceStenographer: React.FC<CopilotVoiceStenographerProps> =
               size="sm"
               onClick={handleSendToChat}
               title="Передать текст в окно чата с ассистентом"
-              leftIcon={<MessageSquare size={12} className="text-[var(--primary)]" />}
+              leftIcon={<MessageSquare size={12} className="text-[var(--primary-text)]" />}
             >
               В чат ИИ
             </DenteButton>

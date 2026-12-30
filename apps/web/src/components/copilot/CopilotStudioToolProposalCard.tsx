@@ -41,10 +41,10 @@ export const CopilotStudioToolProposalCard: React.FC<CopilotStudioToolProposalCa
       >
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-1.5 font-bold text-[var(--ink)]">
-            <Check size={13} className="text-[var(--primary)]" />
+            <Check size={13} className="text-[var(--primary-text)]" />
             <span>{proposal.description}</span>
           </div>
-          <span className="px-2 py-0.5 rounded text-xs font-bold bg-[var(--primary-soft)] text-[var(--primary)] border border-[var(--primary)]/25">
+          <span className="px-2 py-0.5 rounded text-xs font-bold bg-[var(--primary-soft)] text-[var(--primary-text)] border border-[var(--primary)]/25">
             Применено
           </span>
         </div>
@@ -75,7 +75,7 @@ export const CopilotStudioToolProposalCard: React.FC<CopilotStudioToolProposalCa
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-1.5 font-bold text-[var(--ink)]">
-          <Activity size={13} className="text-[var(--primary)]" />
+          <Activity size={13} className="text-[var(--primary-text)]" />
           <span>{actionTitle}</span>
         </div>
         <span className="px-2 py-0.5 rounded text-xs font-bold bg-[var(--warn-soft)] text-[var(--warn)] border border-[var(--warn)]/25">

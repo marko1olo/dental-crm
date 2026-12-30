@@ -34,9 +34,9 @@ export const CopilotToolLogsView: React.FC<CopilotToolLogsViewProps> = ({
 	const getCategoryIcon = (category: ToolExecutionLog["category"]) => {
 		switch (category) {
 			case "clinical":
-				return <Wrench size={13} className="text-[var(--teal,#0d9488)]" />;
+				return <Wrench size={13} className="text-[var(--teal-text)]" />;
 			case "workstation":
-				return <HardDrive size={13} className="text-[var(--teal,#0d9488)]" />;
+				return <HardDrive size={13} className="text-[var(--teal-text)]" />;
 			case "financial":
 				return <Receipt size={13} className="text-[var(--ink)]" />;
 			default:
@@ -48,14 +48,14 @@ export const CopilotToolLogsView: React.FC<CopilotToolLogsViewProps> = ({
 		switch (status) {
 			case "success":
 				return (
-					<span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-[var(--teal-soft,rgba(13,148,136,0.12))] text-[var(--teal,#0d9488)] border border-[var(--teal,#0d9488)]/30">
+					<span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-[var(--teal-soft)] text-[var(--teal-text)] border border-[var(--teal)]/30">
 						<Check size={9} className="stroke-[3]" />
 						<span>Успех</span>
 					</span>
 				);
 			case "running":
 				return (
-					<span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-[var(--teal-soft,rgba(13,148,136,0.12))] text-[var(--teal,#0d9488)] border border-[var(--teal,#0d9488)]/30 animate-pulse">
+					<span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-[var(--teal-soft)] text-[var(--teal-text)] border border-[var(--teal)]/30 animate-pulse">
 						<span>Выполняется</span>
 					</span>
 				);
@@ -93,7 +93,7 @@ export const CopilotToolLogsView: React.FC<CopilotToolLogsViewProps> = ({
 						variant={selectedCategory === tab.id ? "secondary" : "ghost"}
 						size="sm"
 						onClick={() => setSelectedCategory(tab.id as typeof selectedCategory)}
-						className={selectedCategory === tab.id ? "text-[var(--primary)] font-bold" : "text-[var(--muted)]"}
+						className={selectedCategory === tab.id ? "text-[var(--primary-text)] font-bold" : "text-[var(--muted)]"}
 						data-testid={`tool-logs-category-${tab.id}`}
 					>
 						{tab.label}
@@ -144,7 +144,7 @@ export const CopilotToolLogsView: React.FC<CopilotToolLogsViewProps> = ({
 											variant="ghost"
 											size="sm"
 											onClick={() => setExpandedLogId(isExpanded ? null : log.id)}
-											className="h-auto min-h-0 px-1 text-[var(--primary)] font-semibold hover:underline"
+											className="h-auto min-h-0 px-1 text-[var(--primary-text)] font-semibold hover:underline"
 											leftIcon={<Code size={10} />}
 										>
 											{isExpanded ? "Скрыть аргументы" : "Аргументы"}
@@ -155,7 +155,7 @@ export const CopilotToolLogsView: React.FC<CopilotToolLogsViewProps> = ({
 												variant="ghost"
 												size="sm"
 												onClick={() => onViewDiff(log)}
-												className="h-auto min-h-0 px-1 text-[var(--primary)] font-semibold hover:underline"
+												className="h-auto min-h-0 px-1 text-[var(--primary-text)] font-semibold hover:underline"
 												leftIcon={<FileText size={10} />}
 											>
 												Дифф

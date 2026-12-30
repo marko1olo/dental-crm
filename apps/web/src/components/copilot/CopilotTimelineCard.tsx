@@ -15,7 +15,7 @@ const TYPE_ICONS: Record<string, { icon: React.ReactNode; bg: string; fg: string
   visit: {
     icon: <Stethoscope className="w-3.5 h-3.5" />,
     bg: 'var(--teal-soft)',
-    fg: 'var(--teal)',
+    fg: 'var(--teal-text)',
   },
   diagnosis: {
     icon: <Activity className="w-3.5 h-3.5" />,
@@ -57,7 +57,7 @@ export const CopilotTimelineCard: React.FC<CopilotTimelineCardProps> = ({
     <div className="space-y-2">
       <div className="flex items-center justify-between px-1">
         <span className="text-xs font-semibold tracking-wider text-[var(--muted)] flex items-center gap-1.5">
-          <Calendar className="w-4 h-4 text-[var(--primary)]" />
+          <Calendar className="w-4 h-4 text-[var(--primary-text)]" />
           <span>Клиническая хронология ({events.length})</span>
         </span>
         {patientId && onSelectPatient && (
@@ -65,7 +65,7 @@ export const CopilotTimelineCard: React.FC<CopilotTimelineCardProps> = ({
             variant="ghost"
             size="sm"
             onClick={() => onSelectPatient(patientId)}
-            className="text-xs font-semibold text-[var(--primary)] hover:underline gap-0.5 px-1.5"
+            className="text-xs font-semibold text-[var(--primary-text)] hover:underline gap-0.5 px-1.5"
             rightIcon={<ChevronRight className="w-3.5 h-3.5" />}
           >
             Вся медкарта

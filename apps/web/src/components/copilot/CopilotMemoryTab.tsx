@@ -13,9 +13,9 @@ import { useShallow } from "zustand/react/shallow";
 import { DenteButton, DenteInput, DenteSelect } from "../ui/index.js";
 
 const CATEGORY_LABELS: Record<AiMemoryFact["category"], { label: string; badgeClass: string }> = {
-	materials: { label: "Материалы", badgeClass: "bg-[var(--primary-soft)] text-[var(--primary)] border-[var(--primary)]/25" },
-	anesthesia: { label: "Анестезия", badgeClass: "bg-[var(--primary-soft)] text-[var(--primary)] border-[var(--primary)]/25" },
-	protocols: { label: "Протоколы", badgeClass: "bg-[var(--primary-soft)] text-[var(--primary)] border-[var(--primary)]/25" },
+	materials: { label: "Материалы", badgeClass: "bg-[var(--primary-soft)] text-[var(--primary-text)] border-[var(--primary)]/25" },
+	anesthesia: { label: "Анестезия", badgeClass: "bg-[var(--primary-soft)] text-[var(--primary-text)] border-[var(--primary)]/25" },
+	protocols: { label: "Протоколы", badgeClass: "bg-[var(--primary-soft)] text-[var(--primary-text)] border-[var(--primary)]/25" },
 	diagnosis: { label: "Диагнозы", badgeClass: "bg-[var(--paper-soft)] text-[var(--ink)] border-[var(--line)]" },
 	equipment: { label: "Оборудование", badgeClass: "bg-[var(--paper-soft)] text-[var(--ink)] border-[var(--line)]" },
 	custom: { label: "Общее", badgeClass: "bg-[var(--paper-soft)] text-[var(--ink)] border-[var(--line)]" },
@@ -60,7 +60,7 @@ export function CopilotMemoryTab() {
 	return (
 		<div className="copilot-memory-tab flex-1 overflow-y-auto px-5 py-3.5 space-y-4 text-xs" data-testid="copilot-memory-tab-root">
 			<div className="p-3 rounded-xl border border-[var(--primary)]/30 bg-[var(--primary-soft)] flex items-start gap-3">
-				<div className="w-8 h-8 rounded-lg bg-[var(--primary)]/15 text-[var(--primary)] flex items-center justify-center shrink-0 mt-0.5"><Brain size={16} /></div>
+				<div className="w-8 h-8 rounded-lg bg-[var(--teal-soft)] text-[var(--primary-text)] flex items-center justify-center shrink-0 mt-0.5"><Brain size={16} /></div>
 				<div className="min-w-0 flex-1">
 					<h4 className="font-bold text-[var(--ink)] m-0">Клинические заметки и правила</h4>
 					<p className="text-xs text-[var(--muted)] m-0 mt-0.5 leading-relaxed">
@@ -71,7 +71,7 @@ export function CopilotMemoryTab() {
 			<form onSubmit={handleAddFact} className="p-3 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] space-y-2.5">
 				<div className="flex flex-wrap items-center justify-between gap-2">
 					<span className="font-bold text-[var(--ink)] flex items-center gap-1.5">
-						<Plus size={14} className="text-[var(--primary)]" /><span>Добавить клиническое предпочтение</span>
+						<Plus size={14} className="text-[var(--primary-text)]" /><span>Добавить клиническое предпочтение</span>
 					</span>
 					<DenteSelect
 						ariaLabel="Категория предпочтения"
@@ -108,7 +108,7 @@ export function CopilotMemoryTab() {
 					</DenteButton>
 				</div>
 				<div className="flex flex-wrap items-center gap-1 pt-1">
-					<span className="text-xs text-[var(--muted)] flex items-center gap-1"><Sparkles size={11} className="text-[var(--primary)]" /><span>Быстрые пресеты:</span></span>
+					<span className="text-xs text-[var(--muted)] flex items-center gap-1"><Sparkles size={11} className="text-[var(--primary-text)]" /><span>Быстрые пресеты:</span></span>
 					{MEMORY_QUICK_PRESETS.map((p) => (
 						<DenteButton
 							key={p.label}
@@ -128,7 +128,7 @@ export function CopilotMemoryTab() {
 					size="sm"
 					onClick={() => setActiveCategory("all")}
 					className={`border whitespace-nowrap ${
-						activeCategory === "all" ? "border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)] font-semibold" : "border-[var(--line)] bg-[var(--paper)] text-[var(--muted)]"
+						activeCategory === "all" ? "border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary-text)] font-semibold" : "border-[var(--line)] bg-[var(--paper)] text-[var(--muted)]"
 					}`}
 				>
 					Все ({memoryFacts.length})
@@ -140,7 +140,7 @@ export function CopilotMemoryTab() {
 						size="sm"
 						onClick={() => setActiveCategory(cat)}
 						className={`border whitespace-nowrap ${
-							activeCategory === cat ? "border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)] font-semibold" : "border-[var(--line)] bg-[var(--paper)] text-[var(--muted)]"
+							activeCategory === cat ? "border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary-text)] font-semibold" : "border-[var(--line)] bg-[var(--paper)] text-[var(--muted)]"
 						}`}
 					>
 						{CATEGORY_LABELS[cat].label}

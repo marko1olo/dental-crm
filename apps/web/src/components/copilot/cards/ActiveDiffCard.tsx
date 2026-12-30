@@ -36,8 +36,8 @@ export const ActiveDiffCard: React.FC<ActiveDiffCardProps> = ({
 		<div
 			className={`copilot-active-diff-card p-3.5 rounded-2xl border transition-all text-xs space-y-3 ${
 				isApplied
-					? "border-[var(--teal,#0d9488)]/40 bg-[var(--teal-soft,rgba(13,148,136,0.06))]"
-					: "border-[var(--teal,#0d9488)]/40 bg-[var(--paper-soft,#f8fafc)] shadow-xs"
+					? "border-[var(--teal)]/40 bg-[var(--teal-soft)]"
+					: "border-[var(--teal)]/40 bg-[var(--paper-soft)] shadow-xs"
 			}`}
 			data-testid="copilot-active-diff-card"
 			role="region"
@@ -46,7 +46,7 @@ export const ActiveDiffCard: React.FC<ActiveDiffCardProps> = ({
 			{/* Шапка карточки */}
 			<div className="flex items-center justify-between gap-2">
 				<div className="flex items-center gap-2 min-w-0">
-					<div className="w-7 h-7 rounded-lg bg-[var(--teal,#0d9488)]/15 text-[var(--teal,#0d9488)] flex items-center justify-center shrink-0">
+					<div className="w-7 h-7 rounded-lg bg-[var(--teal-soft)] text-[var(--teal-text)] flex items-center justify-center shrink-0">
 						<GitCompare size={15} />
 					</div>
 					<div className="min-w-0">
@@ -62,7 +62,7 @@ export const ActiveDiffCard: React.FC<ActiveDiffCardProps> = ({
 				<span
 					className={`px-2 py-0.5 rounded-md text-[10px] font-bold border shrink-0 ${
 						isApplied
-							? "bg-[var(--teal-soft,rgba(13,148,136,0.12))] text-[var(--teal,#0d9488)] border-[var(--teal,#0d9488)]/30"
+							? "bg-[var(--teal-soft)] text-[var(--teal-text)] border-[var(--teal)]/30"
 							: "bg-[var(--paper-soft,#f4f7f6)] text-[var(--ink)] border-[var(--line)]"
 					}`}
 				>
@@ -83,8 +83,8 @@ export const ActiveDiffCard: React.FC<ActiveDiffCardProps> = ({
 				</div>
 
 				{/* Блок Станет */}
-				<div className="p-2.5 rounded-xl border border-[var(--teal,#0d9488)]/30 bg-[var(--teal-soft,rgba(13,148,136,0.06))] text-[var(--ink)] space-y-1">
-					<div className="text-[10px] font-semibold tracking-normal text-[var(--teal,#0d9488)] flex items-center gap-1">
+				<div className="p-2.5 rounded-xl border border-[var(--teal)]/30 bg-[var(--teal-soft)] text-[var(--ink)] space-y-1">
+					<div className="text-[10px] font-semibold tracking-normal text-[var(--teal-text)] flex items-center gap-1">
 						<span>+ Станет</span>
 					</div>
 					<div className="whitespace-pre-wrap max-h-36 overflow-y-auto font-mono text-[11px] font-medium">

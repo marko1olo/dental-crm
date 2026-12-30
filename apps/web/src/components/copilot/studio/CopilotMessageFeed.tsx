@@ -276,11 +276,11 @@ export const CopilotMessageFeed: React.FC<CopilotMessageFeedProps> = ({
               if (!secretPrompt) return null;
               return (
                 <div
-                  className="mt-2.5 rounded-xl border border-[var(--primary)]/30 bg-[var(--primary)]/8 p-3 space-y-2"
+                  className="mt-2.5 rounded-xl border border-[var(--primary)]/30 bg-[var(--teal-surface)] p-3 space-y-2"
                   data-testid="copilot-secret-prompt-card"
                 >
                   <div className="flex items-start gap-2 text-xs text-[var(--ink)]">
-                    <KeyRound className="w-4 h-4 text-[var(--primary)] shrink-0 mt-0.5" aria-hidden="true" />
+                    <KeyRound className="w-4 h-4 text-[var(--primary-text)] shrink-0 mt-0.5" aria-hidden="true" />
                     <div>
                       <div className="font-semibold">{secretPrompt.labelRu}</div>
                       <div className="text-[var(--ink-muted)] mt-0.5">
@@ -313,7 +313,7 @@ export const CopilotMessageFeed: React.FC<CopilotMessageFeedProps> = ({
             )}
 
             {m.citation && !m.configDiffProposal && !m.secretPrompt && (
-              <div className="mt-2 pt-2 border-t border-[var(--line)] flex items-center gap-1.5 text-xs text-[var(--primary)] font-medium">
+              <div className="mt-2 pt-2 border-t border-[var(--line)] flex items-center gap-1.5 text-xs text-[var(--primary-text)] font-medium">
                 <BookOpen size={11} />
                 <span>{m.citation}</span>
               </div>
@@ -334,7 +334,7 @@ export const CopilotMessageFeed: React.FC<CopilotMessageFeedProps> = ({
                   className={[
                     "max-md:min-h-[44px]",
                     speakingMessageId === m.id
-                      ? "border-[var(--primary)]/40 text-[var(--primary)]"
+                      ? "border-[var(--primary)]/40 text-[var(--primary-text)]"
                       : "text-[var(--muted)] hover:text-[var(--ink)]",
                   ].join(" ")}
                   aria-label={

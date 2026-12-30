@@ -184,7 +184,7 @@ export function CopilotHistoryDrawer({ isOpen, embedded = false, onClose, onSele
 							variant="ghost"
 							size="sm"
 							onClick={() => togglePinThread(thread.id)}
-							className={thread.pinned ? "text-[var(--primary)]" : "text-[var(--muted)]"}
+							className={thread.pinned ? "text-[var(--primary-text)]" : "text-[var(--muted)]"}
 							title={thread.pinned ? "Открепить" : "Закрепить"}
 							aria-label={thread.pinned ? "Открепить" : "Закрепить"}
 							leftIcon={<Pin size={14} className={thread.pinned ? "fill-current" : ""} />}
@@ -212,7 +212,7 @@ export function CopilotHistoryDrawer({ isOpen, embedded = false, onClose, onSele
 					<div className="flex items-center justify-between text-xs text-[var(--muted)] pt-1 border-t border-[var(--line)]/50 w-full">
 						{thread.patientName ? (
 							<span className="flex items-center gap-1 truncate font-medium">
-								<User size={10} className="text-[var(--primary)] shrink-0" />
+								<User size={10} className="text-[var(--primary-text)] shrink-0" />
 								<span>{thread.patientName}</span>
 							</span>
 						) : <span>Общий приём</span>}
@@ -242,7 +242,7 @@ export function CopilotHistoryDrawer({ isOpen, embedded = false, onClose, onSele
 		<div className="flex-1 overflow-y-auto p-5 space-y-3.5 text-xs">
 			{pinnedThreads.length > 0 && (
 				<div className="space-y-1.5">
-					<div className="text-[10px] font-semibold text-[var(--primary)] flex items-center gap-1"><Pin size={10} /><span>Закрепленные</span></div>
+					<div className="text-[10px] font-semibold text-[var(--primary-text)] flex items-center gap-1"><Pin size={10} /><span>Закрепленные</span></div>
 					{pinnedThreads.map(renderThreadCard)}
 				</div>
 			)}

@@ -3,7 +3,7 @@
  * @description Защищённая форма прямого ввода ключей и токенов в зашифрованное хранилище клиники
  * (по триггеру request_secret_input). Секрет никогда не попадает в чат ассистента и журнал.
  *
- * Инварианты: ResponsiveModalSurface (1 [X], BottomSheet на мобильном), 1 Primary CTA (#0d9488),
+ * Инварианты: ResponsiveModalSurface (1 [X], BottomSheet на мобильном), 1 Primary CTA (var(--primary)),
  * Reset draft при закрытии (Zero-Leak Draft), 0 dev-jargon (8zg), 0 silent catch.
  */
 
@@ -130,8 +130,8 @@ export const SecretInputSheet: React.FC<SecretInputSheetProps> = ({
 			testId="secret-input-sheet"
 		>
 			<div className="space-y-4">
-				<div className="rounded-xl border border-[var(--primary)]/30 bg-[var(--primary)]/8 p-3.5 flex items-start gap-3">
-					<ShieldCheck className="w-5 h-5 text-[var(--primary)] shrink-0 mt-0.5" aria-hidden="true" />
+				<div className="rounded-xl border border-[var(--primary)]/30 bg-[var(--teal-surface)] p-3.5 flex items-start gap-3">
+					<ShieldCheck className="w-5 h-5 text-[var(--primary-text)] shrink-0 mt-0.5" aria-hidden="true" />
 					<div className="text-xs text-[var(--ink)] space-y-1 leading-relaxed">
 						<div className="font-semibold">Секрет не попадёт в переписку с ассистентом</div>
 						<p className="text-[var(--ink-muted)] m-0">

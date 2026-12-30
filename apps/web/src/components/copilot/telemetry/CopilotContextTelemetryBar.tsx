@@ -116,7 +116,7 @@ export const CopilotContextTelemetryBar: React.FC<CopilotContextTelemetryBarProp
 				)}
 				<div className="flex items-center gap-1.5 min-w-0 max-w-full flex-nowrap">
 					<div className="flex items-center gap-1 font-medium text-[var(--ink)] min-w-0">
-						<User size={12} className="text-[var(--primary)] shrink-0" />
+						<User size={12} className="text-[var(--primary-text)] shrink-0" />
 						<span className="break-words whitespace-nowrap">
 							{resolvedPatientName ? (
 								<>
@@ -172,7 +172,7 @@ export const CopilotContextTelemetryBar: React.FC<CopilotContextTelemetryBarProp
 						].join(" ")}
 						title="Клинический ассистент"
 					>
-						<Sparkles size={11} className="text-[var(--primary)] shrink-0" />
+						<Sparkles size={11} className="text-[var(--primary-text)] shrink-0" />
 						<span>{modelLabel}</span>
 					</div>
 				</>
@@ -291,7 +291,7 @@ export const CopilotContextTelemetryBar: React.FC<CopilotContextTelemetryBarProp
 						data-testid="copilot-gateway-status"
 					>
 						{isLocal ? (
-							<><HardDrive size={11} className="text-[var(--primary)] shrink-0" /><span className="text-[var(--ink)]">Локальный режим</span></>
+							<><HardDrive size={11} className="text-[var(--primary-text)] shrink-0" /><span className="text-[var(--ink)]">Локальный режим</span></>
 						) : (
 							<>
 								<Globe size={11} className="text-[var(--success)] shrink-0" />

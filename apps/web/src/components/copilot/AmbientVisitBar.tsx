@@ -351,7 +351,7 @@ export const AmbientVisitBar: React.FC<AmbientVisitBarProps> = ({
 				<div className="flex items-center gap-1.5 min-h-[28px] flex-nowrap">
 					{isRecording && (
 						<span
-							className="inline-flex items-center gap-1.5 text-xs text-[var(--primary)] font-semibold max-w-[180px] truncate"
+							className="inline-flex items-center gap-1.5 text-xs text-[var(--primary-text)] font-semibold max-w-[180px] truncate"
 							data-testid="ambient-recording-status"
 						>
 							<span
@@ -365,7 +365,7 @@ export const AmbientVisitBar: React.FC<AmbientVisitBarProps> = ({
 					)}
 					{!isRecording && lastAppliedSummary && (
 						<div className="flex items-center gap-1 text-xs min-w-0">
-							<span className="text-[var(--primary)] font-medium max-w-[160px] truncate">
+							<span className="text-[var(--primary-text)] font-medium max-w-[160px] truncate">
 								{lastAppliedSummary}
 							</span>
 							{persistedEvidenceEntries.length > 0 && (
@@ -425,7 +425,7 @@ export const AmbientVisitBar: React.FC<AmbientVisitBarProps> = ({
 						data-testid="ambient-ghost-staging"
 					>
 						<div className="flex flex-wrap items-center gap-1.5 min-w-0 flex-1">
-							<span className="text-xs font-semibold text-[var(--primary)] whitespace-nowrap">
+							<span className="text-xs font-semibold text-[var(--primary-text)] whitespace-nowrap">
 								Черновик приёма:
 							</span>
 							{proposal.teethUpdates.map((tooth) => (
@@ -505,7 +505,7 @@ export const AmbientVisitBar: React.FC<AmbientVisitBarProps> = ({
 								variant="secondary"
 								size="sm"
 								onClick={handleConfirmProposal}
-								className="shrink-0 whitespace-nowrap border-[var(--primary)]/40 text-[var(--primary)]"
+								className="shrink-0 whitespace-nowrap border-[var(--primary)]/40 text-[var(--primary-text)]"
 								leftIcon={<Check size={14} />}
 								data-testid="ambient-apply-proposal-btn"
 							>
@@ -551,7 +551,7 @@ export const AmbientVisitBar: React.FC<AmbientVisitBarProps> = ({
 					<div className="order-last basis-full sm:order-none sm:basis-auto sm:flex-1 flex flex-wrap items-center gap-2 min-w-0 text-xs">
 						{isRecording ? (
 							<span
-								className="inline-flex items-center gap-1.5 text-[var(--primary)] font-semibold truncate"
+								className="inline-flex items-center gap-1.5 text-[var(--primary-text)] font-semibold truncate"
 								data-testid="ambient-recording-status"
 							>
 								<span
@@ -566,7 +566,7 @@ export const AmbientVisitBar: React.FC<AmbientVisitBarProps> = ({
 							</span>
 						) : lastAppliedSummary ? (
 							<div className="flex flex-wrap items-center gap-1.5 min-w-0">
-								<span className="text-[var(--primary)] font-medium truncate">
+								<span className="text-[var(--primary-text)] font-medium truncate">
 									{lastAppliedSummary}
 								</span>
 								{persistedEvidenceEntries.length > 0 && (
@@ -653,7 +653,7 @@ export const AmbientVisitBar: React.FC<AmbientVisitBarProps> = ({
 					data-testid="ambient-ghost-staging"
 				>
 					<div className="flex flex-wrap items-center gap-1.5 min-w-0 flex-1">
-						<span className="text-xs font-semibold text-[var(--primary)] whitespace-nowrap">
+						<span className="text-xs font-semibold text-[var(--primary-text)] whitespace-nowrap">
 							Черновик приёма:
 						</span>
 						{proposal.teethUpdates.map((tooth) => (

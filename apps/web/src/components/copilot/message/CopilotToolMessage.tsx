@@ -88,7 +88,7 @@ export const CopilotToolMessage: React.FC<CopilotToolMessageProps> = ({
       {/* Шапка карточки инструмента */}
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
-          <div className="w-6 h-6 rounded-lg bg-[var(--teal-soft)] border border-[var(--teal)]/25 flex items-center justify-center text-[var(--teal)] shrink-0">
+          <div className="w-6 h-6 rounded-lg bg-[var(--teal-soft)] border border-[var(--teal)]/25 flex items-center justify-center text-[var(--teal-text)] shrink-0">
             <Icon size={13} />
           </div>
           <span className="font-semibold text-[var(--ink)] truncate" title={title}>{title}</span>
@@ -96,7 +96,7 @@ export const CopilotToolMessage: React.FC<CopilotToolMessageProps> = ({
 
         <div className="flex items-center gap-1.5 shrink-0">
           {isRunning && (
-            <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-[var(--teal-soft)] text-[var(--teal)] border border-[var(--teal)]/25 flex items-center gap-1">
+            <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-[var(--teal-soft)] text-[var(--teal-text)] border border-[var(--teal)]/25 flex items-center gap-1">
               <Loader2 size={11} className="animate-spin" />
               <span>Выполняется...</span>
             </span>
@@ -134,7 +134,7 @@ export const CopilotToolMessage: React.FC<CopilotToolMessageProps> = ({
         <div className="mt-2.5 pt-2 border-t border-[var(--line)] space-y-2">
           {diffTarget && (
             <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[var(--ink)]">
-              <Zap size={12} className="text-[var(--primary)]" />
+              <Zap size={12} className="text-[var(--primary-text)]" />
               <span>{diffTarget}</span>
               {clinicalDiff?.badge && (
                 <span className="ml-auto text-[10px] px-1.5 py-0.5 rounded-full bg-[var(--paper-soft)] border border-[var(--line)] text-[var(--ink-muted)]">
@@ -207,7 +207,7 @@ export const CopilotToolMessage: React.FC<CopilotToolMessageProps> = ({
             variant="ghost"
             size="sm"
             onClick={() => setShowResult(!showResult)}
-            className="h-auto min-h-0 px-0 text-xs font-medium text-[var(--primary)] hover:underline mb-1"
+            className="h-auto min-h-0 px-0 text-xs font-medium text-[var(--primary-text)] hover:underline mb-1"
             rightIcon={<ChevronDown size={11} className={`transition-transform duration-200 ${showResult ? 'rotate-180' : ''}`} />}
           >
             {showResult ? 'Скрыть карточку результата' : 'Показать карточку результата'}

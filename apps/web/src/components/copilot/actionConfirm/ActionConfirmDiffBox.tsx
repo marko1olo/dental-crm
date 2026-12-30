@@ -42,7 +42,7 @@ export const ActionConfirmDiffBox: React.FC<ActionConfirmDiffBoxProps> = ({
           <span className="font-bold select-none">-</span>
           <span className="line-through opacity-85">{clinicalDiff.from}</span>
         </div>
-        <div className="diff-line diff-add flex items-center gap-1.5 text-[var(--teal,#0d9488)] bg-[var(--teal-soft,rgba(13,148,136,0.1))] px-2 py-0.5 rounded font-medium">
+        <div className="diff-line diff-add flex items-center gap-1.5 text-[var(--teal-text)] bg-[var(--teal-soft)] px-2 py-0.5 rounded font-medium">
           <span className="font-bold select-none">+</span>
           <span>{clinicalDiff.to}</span>
         </div>

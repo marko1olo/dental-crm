@@ -66,7 +66,7 @@ export function CopilotSettingsTrustTab({
 		<div className="space-y-4 text-xs" data-testid="copilot-settings-trust-tab">
 			<section className="space-y-2">
 				<span className="font-bold text-[var(--ink)] flex items-center gap-1.5">
-					<ShieldAlert size={14} className="text-[var(--primary)]" />
+					<ShieldAlert size={14} className="text-[var(--primary-text)]" />
 					<span>Уровень самостоятельности ассистента</span>
 				</span>
 				<div className="grid grid-cols-1 gap-2">
@@ -94,7 +94,7 @@ export function CopilotSettingsTrustTab({
 									<div className="flex items-center justify-between gap-2">
 										<span className="font-bold text-[var(--ink)]">{lvl.title}</span>
 										<span className={`text-xs px-1.5 py-0.5 rounded font-semibold ${
-											isSelected ? "bg-[var(--primary)]/20 text-[var(--primary)]" : "bg-[var(--paper-soft)] text-[var(--muted)]"
+											isSelected ? "bg-[var(--teal-soft)] text-[var(--primary-text)]" : "bg-[var(--paper-soft)] text-[var(--muted)]"
 										}`}>
 											{lvl.badge}
 										</span>
@@ -115,7 +115,7 @@ export function CopilotSettingsTrustTab({
 					fullWidth
 					aria-expanded={showPermissions}
 					onClick={() => setShowPermissions((prev) => !prev)}
-					className="justify-between px-3.5 py-2.5 text-xs font-semibold text-[var(--ink)] hover:text-[var(--primary)] max-md:min-h-[44px] [&>span.truncate]:flex-1 [&>span.truncate]:text-left"
+					className="justify-between px-3.5 py-2.5 text-xs font-semibold text-[var(--ink)] hover:text-[var(--primary-text)] max-md:min-h-[44px] [&>span.truncate]:flex-1 [&>span.truncate]:text-left"
 					rightIcon={
 						<ChevronDown
 							size={15}

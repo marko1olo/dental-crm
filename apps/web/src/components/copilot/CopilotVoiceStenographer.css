@@ -224,7 +224,7 @@
 .copilot-entity-pill--tooth {
   background: var(--teal-soft);
   border-color: var(--teal);
-  color: var(--teal);
+  color: var(--teal-text);
 }
 
 .copilot-entity-pill--diagnosis {

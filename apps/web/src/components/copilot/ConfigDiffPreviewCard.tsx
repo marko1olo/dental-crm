@@ -3,7 +3,7 @@
  * @description Предпросмотр изменений настроек клиники ("Было → Станет · Скоуп · Кого затронет · Риски")
  * с подтверждением в один шаг и мгновенным откатом по auditId.
  *
- * Инварианты: 0 any, 1 Primary CTA (#0d9488), 0 сырого JSON/технических ключей в обычном режиме (8zg/8am),
+ * Инварианты: 0 any, 1 Primary CTA (var(--primary)), 0 сырого JSON/технических ключей в обычном режиме (8zg/8am),
  * SSR-safe инвалидация denteQueryClient.
  */
 
@@ -298,7 +298,7 @@ export const ConfigDiffPreviewCard: React.FC<ConfigDiffPreviewCardProps> = ({
 		>
 			<div className="flex flex-wrap items-start justify-between gap-2">
 				<div className="flex items-start gap-2.5 min-w-0">
-					<div className="w-8 h-8 rounded-lg bg-[var(--primary)]/12 text-[var(--primary)] flex items-center justify-center shrink-0">
+					<div className="w-8 h-8 rounded-lg bg-[var(--teal-soft)] text-[var(--primary-text)] flex items-center justify-center shrink-0">
 						<SlidersHorizontal className="w-4 h-4 shrink-0" aria-hidden="true" />
 					</div>
 					<div className="min-w-0">
@@ -342,7 +342,7 @@ export const ConfigDiffPreviewCard: React.FC<ConfigDiffPreviewCardProps> = ({
 				</div>
 				<div className="rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] px-3 py-2">
 					<div className="text-[var(--ink-muted)] font-medium flex items-center gap-1">
-						<ShieldCheck className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" aria-hidden="true" />
+						<ShieldCheck className="w-3.5 h-3.5 text-[var(--primary-text)] shrink-0" aria-hidden="true" />
 						<span>Риски и обратимость</span>
 					</div>
 					<div className="text-[var(--ink)] mt-0.5 leading-snug">{riskText}</div>
@@ -386,8 +386,8 @@ export const ConfigDiffPreviewCard: React.FC<ConfigDiffPreviewCardProps> = ({
 											{oldFormatted}
 										</div>
 									</div>
-									<div className="rounded-lg border border-[var(--primary)]/35 bg-[var(--primary)]/8 px-2.5 py-2">
-										<div className="text-[var(--primary)] font-medium">Станет</div>
+									<div className="rounded-lg border border-[var(--primary)]/35 bg-[var(--teal-surface)] px-2.5 py-2">
+										<div className="text-[var(--primary-text)] font-medium">Станет</div>
 										<div className="text-[var(--ink)] font-semibold mt-0.5 break-words">
 											{newFormatted}
 										</div>

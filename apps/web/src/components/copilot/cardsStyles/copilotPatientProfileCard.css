@@ -47,7 +47,7 @@
 .copilot-pp-name {
   font-size: 15px;
   font-weight: 700;
-  color: var(--ink, #0f172a);
+  color: var(--ink);
   margin: 0;
   letter-spacing: -0.01em;
 }

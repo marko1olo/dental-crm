@@ -113,7 +113,7 @@ export const CopilotVoiceDock: React.FC<CopilotVoiceDockProps> = ({
           className="copilot-voice-banner mx-3 sm:mx-5 mt-2.5 p-2.5 rounded-xl bg-[var(--primary-soft)] border border-[var(--primary)]/30 flex items-center justify-between gap-2 text-xs shrink-0"
           data-testid="copilot-voice-listening-banner"
         >
-          <div className="copilot-voice-status flex items-center gap-2.5 text-[var(--primary)] font-semibold min-w-0">
+          <div className="copilot-voice-status flex items-center gap-2.5 text-[var(--primary-text)] font-semibold min-w-0">
             <Mic size={15} className="shrink-0" />
             <div className="min-w-0">
               <div className="truncate">
@@ -159,8 +159,8 @@ export const CopilotVoiceDock: React.FC<CopilotVoiceDockProps> = ({
           className="copilot-smart-replies-track px-3 sm:px-5 py-1.5 flex items-center gap-1.5 overflow-x-auto no-scrollbar shrink-0"
           data-testid="copilot-smart-replies"
         >
-          <span className="hidden sm:flex text-xs text-[var(--primary)] font-semibold shrink-0 items-center gap-1">
-            <Sparkles size={12} className="text-[var(--primary)] shrink-0" />
+          <span className="hidden sm:flex text-xs text-[var(--primary-text)] font-semibold shrink-0 items-center gap-1">
+            <Sparkles size={12} className="text-[var(--primary-text)] shrink-0" />
             <span>Подсказки:</span>
           </span>
           {replies.map((reply, i) => (

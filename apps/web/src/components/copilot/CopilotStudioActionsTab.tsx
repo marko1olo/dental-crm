@@ -165,13 +165,13 @@ export const CopilotStudioActionsTab: React.FC<CopilotStudioActionsTabProps> = (
             data-testid={`copilot-actions-subtab-${tab}`}
             className={`flex-1 ${
               actionsSubTab === tab
-                ? "text-[var(--primary)] font-bold"
+                ? "text-[var(--primary-text)] font-bold"
                 : "text-[var(--muted)] hover:text-[var(--ink)]"
             }`}
           >
             <span>{tab === "quick" ? "Быстрые действия" : "Журнал и изменения"}</span>
             {tab === "logs" && toolExecutionLogs.length > 0 && (
-              <span className="px-1.5 py-0.5 rounded-full text-xs bg-[var(--primary-soft)] text-[var(--primary)] font-bold">
+              <span className="px-1.5 py-0.5 rounded-full text-xs bg-[var(--primary-soft)] text-[var(--primary-text)] font-bold">
                 {toolExecutionLogs.length}
               </span>
             )}
@@ -189,7 +189,7 @@ export const CopilotStudioActionsTab: React.FC<CopilotStudioActionsTabProps> = (
               badge: "Расписание",
               desc: "Запись на следующий этап терапии через 7 дней.",
               btn: "Забронировать окно приёма",
-              icon: <Calendar size={16} className="text-[var(--primary)]" />,
+              icon: <Calendar size={16} className="text-[var(--primary-text)]" />,
               fn: () => {
                 const nextWeek = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
                 nextWeek.setHours(10, 0, 0, 0);
@@ -207,7 +207,7 @@ export const CopilotStudioActionsTab: React.FC<CopilotStudioActionsTabProps> = (
               badge: "Одонтограмма",
               desc: activeTooth ? `Фиксация кариеса дентина и пломбирования зуба ${activeTooth}.` : "Выберите зуб на одонтограмме для быстрой фиксации кариеса дентина.",
               btn: activeTooth ? `Обновить статус зуба ${activeTooth}` : "Выберите зуб на формуле",
-              icon: <Activity size={16} className="text-[var(--primary)]" />,
+              icon: <Activity size={16} className="text-[var(--primary-text)]" />,
               fn: () => {
                 if (!activeTooth) {
                   showToast("Выберите зуб на одонтограмме", "info");
@@ -226,7 +226,7 @@ export const CopilotStudioActionsTab: React.FC<CopilotStudioActionsTabProps> = (
               badge: "Касса и чеки",
               desc: "Черновик счёта на лечение кариеса и реставрацию: 6 500 ₽.",
               btn: "Сформировать счёт (6 500 ₽)",
-              icon: <Receipt size={16} className="text-[var(--primary)]" />,
+              icon: <Receipt size={16} className="text-[var(--primary-text)]" />,
               fn: () => void executeApiTool(CRM_FASTIFY_TOOLS_REGISTRY.createInvoiceDraft, {
                 patientId: patientId || undefined,
                 items: [
@@ -245,7 +245,7 @@ export const CopilotStudioActionsTab: React.FC<CopilotStudioActionsTabProps> = (
               badge: "Медкарта",
               desc: "Формирование дневника приёма с жалобами, осмотром и лечением.",
               btn: activeTooth ? `Сформировать дневник приёма (Зуб ${activeTooth})` : "Сформировать дневник приёма",
-              icon: <BookOpen size={16} className="text-[var(--primary)]" />,
+              icon: <BookOpen size={16} className="text-[var(--primary-text)]" />,
               fn: () => void executeApiTool(CRM_FASTIFY_TOOLS_REGISTRY.generateSoapDiary, {
                 toothNumber: activeTooth || undefined,
                 diagnosisMkb: "K02.1",
@@ -259,7 +259,7 @@ export const CopilotStudioActionsTab: React.FC<CopilotStudioActionsTabProps> = (
                 badge: "Рабочая станция",
                 desc: "Показывает открытые программы, чтобы быстро переключиться на нужный просмотрщик.",
                 btn: "Показать открытые окна",
-                icon: <Monitor size={16} className="text-[var(--primary)]" />,
+                icon: <Monitor size={16} className="text-[var(--primary-text)]" />,
                 fn: () => void executeApiTool("desktop_windows", { action: "list" }),
               },
               {
@@ -267,7 +267,7 @@ export const CopilotStudioActionsTab: React.FC<CopilotStudioActionsTabProps> = (
                 badge: "Рабочая станция",
                 desc: activeTooth ? `Снимает экран визиографа для разбора снимка зуба ${activeTooth}.` : "Снимает активный экран, чтобы ассистент видел открытый снимок.",
                 btn: "Сделать снимок экрана",
-                icon: <Camera size={16} className="text-[var(--primary)]" />,
+                icon: <Camera size={16} className="text-[var(--primary-text)]" />,
                 fn: () => void executeApiTool("capture_workstation_screen", { diagnosticReason: activeTooth ? `Снимок экрана визиографа для зуба ${activeTooth}` : "Снимок экрана рабочей станции", targetScreenIndex: 0 }),
               },
               {
@@ -275,7 +275,7 @@ export const CopilotStudioActionsTab: React.FC<CopilotStudioActionsTabProps> = (
                 badge: "Рабочая станция",
                 desc: "Читает скопированный текст, чтобы перенести его в карту или смету.",
                 btn: "Прочитать буфер обмена",
-                icon: <Clipboard size={16} className="text-[var(--primary)]" />,
+                icon: <Clipboard size={16} className="text-[var(--primary-text)]" />,
                 fn: () => void executeApiTool("desktop_clipboard", { action: "read_text" }),
               },
               {
@@ -283,7 +283,7 @@ export const CopilotStudioActionsTab: React.FC<CopilotStudioActionsTabProps> = (
                 badge: "Локальный диск",
                 desc: "Ищет свежие снимки и выгрузки в папках клиники на этом компьютере.",
                 btn: "Найти снимки на диске",
-                icon: <FolderSearch size={16} className="text-[var(--primary)]" />,
+                icon: <FolderSearch size={16} className="text-[var(--primary-text)]" />,
                 fn: () => void executeApiTool("search_workstation_files", { query: "dicom", category: "xray_study" }),
               },
               {
@@ -291,7 +291,7 @@ export const CopilotStudioActionsTab: React.FC<CopilotStudioActionsTabProps> = (
                 badge: "Диагностика",
                 desc: "Проверяет память, свободное место на диске, принтеры и подключённые порты.",
                 btn: "Проверить состояние ПК",
-                icon: <Cpu size={16} className="text-[var(--primary)]" />,
+                icon: <Cpu size={16} className="text-[var(--primary-text)]" />,
                 fn: () => void executeApiTool("desktop_system_status", { includePeripherals: true }),
               },
             ] : []),
@@ -302,7 +302,7 @@ export const CopilotStudioActionsTab: React.FC<CopilotStudioActionsTabProps> = (
                     badge: "Конфигуратор",
                     desc: "Подготовить изменение правил, акций или графика с наглядным сравнением и откатом.",
                     btn: "Настроить правило в диалоге",
-                    icon: <SlidersHorizontal size={16} className="text-[var(--primary)]" />,
+                    icon: <SlidersHorizontal size={16} className="text-[var(--primary-text)]" />,
                     fn: () =>
                       onOpenConfiguratorPrompt(
                         "Настрой автоматическую скидку 10% ко Дню Рождения пациента с предпросмотром изменений",
@@ -317,7 +317,7 @@ export const CopilotStudioActionsTab: React.FC<CopilotStudioActionsTabProps> = (
                     badge: "Защита",
                     desc: "Безопасно сохранить токен или пароль интеграции напрямую в сейф без переписки.",
                     btn: "Ввести секретный ключ",
-                    icon: <KeyRound size={16} className="text-[var(--primary)]" />,
+                    icon: <KeyRound size={16} className="text-[var(--primary-text)]" />,
                     fn: () =>
                       onOpenSecretPrompt({
                         secretKey: "integrations.telegram.bot_token",
@@ -365,7 +365,7 @@ export const CopilotStudioActionsTab: React.FC<CopilotStudioActionsTabProps> = (
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2 min-w-0">
-                <Wrench className="w-4 h-4 text-[var(--primary)] shrink-0" aria-hidden="true" />
+                <Wrench className="w-4 h-4 text-[var(--primary-text)] shrink-0" aria-hidden="true" />
                 <div className="min-w-0">
                   <div className="text-xs font-semibold text-[var(--ink)]">
                     Возможности ассистента

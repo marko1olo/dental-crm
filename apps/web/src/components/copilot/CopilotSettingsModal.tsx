@@ -320,7 +320,7 @@ export function CopilotSettingsModal({ isOpen, embedded = false, onClose }: Copi
 			{activeTab === "radiology" && (
 				<section className="p-3.5 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] space-y-2.5" data-testid="copilot-settings-radiology-tab">
 					<div className="flex items-start gap-2.5">
-						<HardDrive size={16} className="text-[var(--primary)] shrink-0 mt-0.5" />
+						<HardDrive size={16} className="text-[var(--primary-text)] shrink-0 mt-0.5" />
 						<div className="min-w-0">
 							<div className="font-bold text-[var(--ink)]">Папка снимков и КЛКТ на компьютере</div>
 							<p className="text-xs text-[var(--muted)] m-0 mt-0.5 leading-relaxed">

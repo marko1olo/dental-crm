@@ -78,14 +78,14 @@ export const CopilotSurgeryPassportCard: React.FC<CopilotSurgeryPassportCardProp
 		<div
 			className={`p-3.5 rounded-xl border transition-all text-xs shadow-xs ${
 				applied
-					? "border-[var(--teal,#0d9488)]/40 bg-[var(--teal-soft,rgba(13,148,136,0.08))]"
-					: "border-[var(--teal,#0d9488)]/30 bg-[var(--paper)]"
+					? "border-[var(--teal)]/40 bg-[var(--teal-soft)]"
+					: "border-[var(--teal)]/30 bg-[var(--paper)]"
 			}`}
 			data-testid="copilot-surgery-passport-card"
 		>
 			<div className="flex items-center justify-between gap-2 pb-2 border-b border-[var(--line)]">
 				<div className="flex items-center gap-2">
-					<div className="w-6 h-6 rounded-lg bg-[var(--teal-soft,rgba(13,148,136,0.12))] border border-[var(--teal,#0d9488)]/25 flex items-center justify-center text-[var(--teal,#0d9488)] shrink-0">
+					<div className="w-6 h-6 rounded-lg bg-[var(--teal-soft)] border border-[var(--teal)]/25 flex items-center justify-center text-[var(--teal-text)] shrink-0">
 						<FileSignature size={13} />
 					</div>
 					<div>
@@ -103,8 +103,8 @@ export const CopilotSurgeryPassportCard: React.FC<CopilotSurgeryPassportCardProp
 				<span
 					className={`px-2 py-0.5 rounded-full text-[10px] font-bold flex items-center gap-1 ${
 						applied
-							? "bg-[var(--teal-soft,rgba(13,148,136,0.12))] text-[var(--teal,#0d9488)] border border-[var(--teal,#0d9488)]/25"
-							: "bg-[var(--teal-soft,rgba(13,148,136,0.1))] text-[var(--teal,#0d9488)]"
+							? "bg-[var(--teal-soft)] text-[var(--teal-text)] border border-[var(--teal)]/25"
+							: "bg-[var(--teal-soft)] text-[var(--teal-text)]"
 					}`}
 				>
 					{applied ? <CheckCircle2 size={11} /> : <Clock size={11} />}
@@ -122,13 +122,13 @@ export const CopilotSurgeryPassportCard: React.FC<CopilotSurgeryPassportCardProp
 				<div>
 					<span className="text-[10px] text-[var(--muted)] block">Торк / Стабильность</span>
 					<span className="font-semibold text-[var(--ink)] flex items-center gap-1">
-						<Gauge size={11} className="text-[var(--teal,#0d9488)]" />
+						<Gauge size={11} className="text-[var(--teal-text)]" />
 						<span>{stabilityParts.length > 0 ? stabilityParts.join(" · ") : "Не указано"}</span>
 					</span>
 				</div>
 				{data.boneGraft && (
 					<div className="col-span-2 flex items-center gap-1.5 text-[10px] text-[var(--muted)]">
-						<Layers size={11} className="text-[var(--teal,#0d9488)]" />
+						<Layers size={11} className="text-[var(--teal-text)]" />
 						<span>Костная пластика: {data.boneGraft} (Партия: {effectiveLot || "Не указана"})</span>
 					</div>
 				)}
@@ -136,7 +136,7 @@ export const CopilotSurgeryPassportCard: React.FC<CopilotSurgeryPassportCardProp
 
 			<div className="pt-2.5 flex items-center justify-between gap-2">
 				<div className="text-[10px] text-[var(--muted)] flex items-center gap-1">
-					<ShieldCheck size={11} className="text-[var(--primary)]" />
+					<ShieldCheck size={11} className="text-[var(--primary-text)]" />
 					<span>Списание материалов со склада</span>
 				</div>
 				<DenteButton

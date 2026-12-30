@@ -42,7 +42,7 @@
 
 .copilot-action-confirm-edit-toggle:hover {
   background-color: var(--teal-soft, #ccfbf1);
-  border-color: var(--teal, #0d9488);
+  border-color: var(--teal);
 }
 
 .copilot-action-confirm-params-grid {
@@ -75,13 +75,13 @@
 }
 
 .copilot-action-confirm-field-icon {
-  color: var(--teal, #0d9488);
+  color: var(--teal-text);
   flex-shrink: 0;
 }
 
 .copilot-action-confirm-param-val {
   font-weight: 600;
-  color: var(--ink, #0f172a);
+  color: var(--ink);
   text-align: right;
   flex: 1;
   word-break: break-word;

@@ -15,10 +15,10 @@ export function renderFamilyBalanceSection(tool: string, obj: Obj): React.ReactN
     <div className="p-3 rounded-lg border border-[var(--line)] bg-[var(--paper-strong)] text-xs shadow-sm space-y-2">
       <div className="flex items-center justify-between">
         <span className="font-semibold text-[var(--ink)] flex items-center gap-1.5">
-          <Users className="w-3.5 h-3.5 text-[var(--teal)]" />
+          <Users className="w-3.5 h-3.5 text-[var(--teal-text)]" />
           <span>Семейный баланс</span>
         </span>
-        <span className="font-bold text-sm text-[var(--teal)] tabular-nums">
+        <span className="font-bold text-sm text-[var(--teal-text)] tabular-nums">
           {formatMoney(totalBalance)}
         </span>
       </div>

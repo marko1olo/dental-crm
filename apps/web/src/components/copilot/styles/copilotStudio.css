@@ -30,7 +30,7 @@
   display: flex; flex-direction: column;
   width: 100%; max-width: 100vw;
   background-color: var(--paper, #ffffff);
-  color: var(--ink, #0f172a);
+  color: var(--ink);
   overflow-x: clip;
   box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
   transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
@@ -105,7 +105,7 @@
 .copilot-studio-title-row { display: flex; align-items: center; gap: 8px; }
 .copilot-studio-heading {
   font-size: 14px; font-weight: 700; letter-spacing: -0.01em;
-  color: var(--ink, #0f172a); margin: 0;
+  color: var(--ink); margin: 0;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .copilot-pulse-dot {
@@ -139,7 +139,7 @@
 .copilot-studio-header .icon-button:hover,
 .copilot-close-btn:hover {
   background-color: var(--line, rgba(15, 118, 110, 0.2));
-  color: var(--ink, #0f172a);
+  color: var(--ink);
 }
 @media (min-width: 768px) {
   .copilot-studio-header .icon-button,
@@ -184,13 +184,13 @@
 .copilot-voice-banner {
   margin: 10px 20px 0; padding: 10px 14px; border-radius: 12px;
   background-color: var(--teal-soft, rgba(13, 148, 136, 0.1));
-  border: 1px solid var(--teal, #0d9488);
+  border: 1px solid var(--teal);
   display: flex; align-items: center; justify-content: space-between;
   font-size: 12px; flex-shrink: 0;
 }
 .copilot-voice-status {
   display: flex; align-items: center; gap: 8px;
-  color: var(--teal, #0d9488); font-weight: 600;
+  color: var(--teal-text); font-weight: 600;
 }
 
 /* Контейнер сообщений */
@@ -207,12 +207,12 @@
 .copilot-message-user {
   align-self: flex-end;
   background-color: var(--paper-soft, #f4f7f6);
-  color: var(--ink, #0f172a);
+  color: var(--ink);
 }
 .copilot-message-assistant {
   align-self: flex-start;
   background-color: var(--paper, #ffffff);
-  color: var(--ink, #0f172a);
+  color: var(--ink);
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
 }
 
@@ -224,7 +224,7 @@
   display: flex; align-items: flex-start; gap: 8px; font-size: 11px;
 }
 .copilot-action-guard-title {
-  font-weight: 600; color: var(--ink, #0f172a);
+  font-weight: 600; color: var(--ink);
 }
 .copilot-action-guard-note {
   font-size: 10px; color: var(--muted, #64748b); margin-top: 2px;
@@ -240,7 +240,7 @@
   flex-shrink: 0; padding: 6px 12px; border-radius: 8px;
   border: 1px solid var(--line, rgba(15, 118, 110, 0.15));
   background-color: var(--paper-soft, #f4f7f6);
-  color: var(--ink, #0f172a);
+  color: var(--ink);
   font-size: 11px; font-weight: 500;
   white-space: nowrap; cursor: pointer; transition: all 0.15s ease;
 }
@@ -292,14 +292,14 @@ body:has(.copilot-studio-overlay) .copilot-trigger-btn {
   display: flex; align-items: center; justify-content: center;
   cursor: pointer; transition: all 0.15s ease;
 }
-.copilot-icon-btn:hover { color: var(--ink, #0f172a); }
+.copilot-icon-btn:hover { color: var(--ink); }
 .copilot-icon-btn.recording {
   background-color: var(--rose, #e11d48);
   border-color: #be123c; color: #ffffff;
   animation: pulse 1.5s cubic-bezier(0.4, 0, 0.6, 1) infinite;
 }
 
-/* Send CTA: Primary (#0d9488) by default; Secondary when confirmation CTA is active */
+/* Send CTA: Primary (var(--primary)) by default; Secondary when confirmation CTA is active */
 .copilot-send-btn {
   width: auto; height: 36px; min-width: 96px; min-height: 36px;
   padding: 0 14px;
@@ -309,17 +309,17 @@ body:has(.copilot-studio-overlay) .copilot-trigger-btn {
 }
 .copilot-send-btn.dente-btn-primary {
   border: 1px solid transparent;
-  background-color: var(--primary, #0d9488);
-  color: #ffffff;
+  background-color: var(--primary);
+  color: var(--primary-fg, #ffffff);
 }
 .copilot-send-btn.dente-btn-primary:hover {
-  background-color: var(--primary-hover, #0f766e);
-  color: #ffffff;
+  background-color: var(--primary-hover);
+  color: var(--primary-fg, #ffffff);
 }
 .copilot-send-btn.copilot-send-btn--secondary {
   border: 1px solid var(--line, rgba(15, 118, 110, 0.18));
   background-color: var(--paper, #ffffff);
-  color: var(--ink, #0f172a);
+  color: var(--ink);
 }
 .copilot-send-btn.copilot-send-btn--secondary:hover {
   background-color: var(--paper-soft, #f4f7f6);
@@ -336,7 +336,7 @@ body:has(.copilot-studio-overlay) .copilot-trigger-btn {
   border-radius: 12px;
   border: 1px solid var(--line, rgba(15, 118, 110, 0.15));
   background-color: var(--paper-soft, #f4f7f6);
-  font-size: 12px; line-height: 1.45; color: var(--ink, #0f172a); outline: none;
+  font-size: 12px; line-height: 1.45; color: var(--ink); outline: none;
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
   resize: none; overflow-y: auto; word-break: break-word;
 }
@@ -362,7 +362,7 @@ body:has(.copilot-studio-overlay) .copilot-trigger-btn {
   width: 100%; height: 44px; min-height: 44px; border-radius: 8px;
   border: 1px solid var(--line, rgba(15, 118, 110, 0.15));
   background-color: var(--paper, #ffffff);
-  color: var(--ink, #0f172a);
+  color: var(--ink);
   font-size: 12px; font-weight: 600;
   display: flex; align-items: center; justify-content: center; gap: 8px;
   cursor: pointer; transition: all 0.15s ease;

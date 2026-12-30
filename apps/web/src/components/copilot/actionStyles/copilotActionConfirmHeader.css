@@ -19,7 +19,7 @@
 .copilot-action-confirm-title {
   font-size: 14px;
   font-weight: 700;
-  color: var(--ink, #0f172a);
+  color: var(--ink);
   margin: 0;
   letter-spacing: -0.01em;
 }
@@ -50,7 +50,7 @@
 .copilot-action-confirm-status-pill.confirmed {
   background-color: var(--teal-soft, #ccfbf1);
   color: var(--primary-text, #0f766e);
-  border: 1px solid var(--teal, #0d9488);
+  border: 1px solid var(--teal);
 }
 
 .copilot-action-confirm-status-pill.rejected {

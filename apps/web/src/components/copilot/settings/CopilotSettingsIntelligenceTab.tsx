@@ -45,7 +45,7 @@ export function CopilotSettingsIntelligenceTab({
 				<div className="space-y-2">
 					<div className="min-w-0">
 						<span className="font-bold text-[var(--ink)] flex items-center gap-1.5">
-							<Brain size={14} className="text-[var(--primary)] shrink-0" />
+							<Brain size={14} className="text-[var(--primary-text)] shrink-0" />
 							<span>Глубина клинического ответа</span>
 						</span>
 						<p className="text-xs text-[var(--muted)] m-0 mt-0.5">

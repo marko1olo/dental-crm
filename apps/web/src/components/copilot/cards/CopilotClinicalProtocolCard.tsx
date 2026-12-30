@@ -103,7 +103,7 @@ export const CopilotClinicalProtocolCard: React.FC<
 			role="region"
 			aria-label="Карточка предложения клинического протокола"
 			style={{
-				borderColor: appliedStatus ? "var(--green, #15803d)" : "var(--teal, #0d9488)",
+				borderColor: appliedStatus ? "var(--green, #15803d)" : "var(--teal)",
 			}}
 		>
 			{/* Шапка карточки */}
@@ -113,7 +113,7 @@ export const CopilotClinicalProtocolCard: React.FC<
 						className="copilot-043-icon"
 						style={{
 							backgroundColor: "var(--teal-soft, #ccfbf1)",
-							color: "var(--primary-text, #0f766e)",
+							color: "var(--primary-text)",
 						}}
 					>
 						<BookOpen size={18} />
@@ -195,7 +195,7 @@ export const CopilotClinicalProtocolCard: React.FC<
 						<div className="copilot-043-field">
 							<span className="copilot-043-field-label">Клинический диагноз:</span>
 							<div className="copilot-043-diagnosis-pill">
-								<Stethoscope size={13} className="text-[var(--teal)] flex-shrink-0" />
+								<Stethoscope size={13} className="text-[var(--teal-text)] flex-shrink-0" />
 								<span className="font-bold text-[var(--ink)]">{patch.diagnosis}</span>
 							</div>
 						</div>
@@ -253,7 +253,7 @@ export const CopilotClinicalProtocolCard: React.FC<
 							>
 								<span>{alt.procedureName}</span>
 								{alt.matchedIcd10 && (
-									<span className="text-xs text-[var(--primary)]">
+									<span className="text-xs text-[var(--primary-text)]">
 										{alt.matchedIcd10.split(" ")[0]}
 									</span>
 								)}
@@ -299,7 +299,7 @@ export const CopilotClinicalProtocolCard: React.FC<
 					className="copilot-pp-secondary-btn"
 					data-testid="btn-open-catalog-1142"
 					title="Открыть полный каталог 1 142 клинических протоколов"
-					leftIcon={<BookOpen size={14} className="text-[var(--primary)]" />}
+					leftIcon={<BookOpen size={14} className="text-[var(--primary-text)]" />}
 				>
 					Выбрать другой из 1 142
 				</DenteButton>
