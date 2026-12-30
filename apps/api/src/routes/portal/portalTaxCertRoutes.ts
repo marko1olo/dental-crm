@@ -461,7 +461,7 @@ async function buildTaxCertificatePayload(
 		.where(eq(organizations.id, organizationId))
 		.limit(1);
 
-	const clinicLegalName = org?.name || "Стоматологическая клиника";
+	const clinicLegalName = org?.name?.trim() ?? "";
 	const clinicInn = org?.inn || "";
 	const clinicKpp = org?.kpp || "";
 	const clinicOgrn = org?.ogrn || "";
@@ -509,7 +509,7 @@ async function buildTaxCertificatePayload(
 		const primarySignatory = sortedCandidates.find(
 			(u) => typeof u.fullName === "string" && u.fullName.trim().length > 0,
 		);
-		signatory = primarySignatory?.fullName?.trim() || org?.signatoryTitle?.trim() || "Руководитель клиники";
+		signatory = primarySignatory?.fullName?.trim() || org?.signatoryTitle?.trim() || "";
 	}
 
 	const certParams: TaxDeductionCertificateParams = {
@@ -624,7 +624,7 @@ async function renderClinicalExtractHtml(tx: TenantDb, patientId: string, organi
 		.where(eq(organizations.id, organizationId))
 		.limit(1);
 
-	const clinicLegalName = org?.name || "Стоматологическая клиника";
+	const clinicLegalName = org?.name?.trim() ?? "";
 	const clinicLicense = org?.medicalLicenseNumber
 		? `Лицензия ${org.medicalLicenseNumber}${org.medicalLicenseIssuedAt ? ` от ${org.medicalLicenseIssuedAt}` : ""}`
 		: "";

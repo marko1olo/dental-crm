@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, desc, eq, inArray, ne, notLike } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { defineStreamRoute } from "../../core/routeFactories.js";
 import { CASHBOX_WRITE_PERMISSION } from "../../security/cashboxAccessGuard.js";
@@ -154,6 +154,38 @@ export async function registerSberbankPayRoute(
 							message: "Счёт уже оплачен или аннулирован.",
 						};
 					}
+					const [existingOpenCardTx] = await tx
+						.select({ orderId: sberbankTransactions.orderId })
+						.from(sberbankTransactions)
+						.where(
+							and(
+								eq(sberbankTransactions.organizationId, organizationId),
+								eq(sberbankTransactions.patientId, patientId),
+								eq(sberbankTransactions.invoiceId, inv.id),
+								inArray(sberbankTransactions.status, [
+									"WAITING_FOR_CARD",
+									"pending",
+								]),
+								eq(
+									sberbankTransactions.amountKopecks,
+									BigInt(amountKopecks),
+								),
+								notLike(sberbankTransactions.orderId, "SBPA%"),
+								ne(sberbankTransactions.orderId, idempotencyKey),
+							),
+						)
+						.orderBy(desc(sberbankTransactions.createdAt))
+						.limit(1);
+					if (existingOpenCardTx) {
+						return {
+							ok: false as const,
+							status: 409 as const,
+							error: "CardOrderAlreadyPending",
+							message:
+								"Ссылка на оплату картой для этого счёта уже создана. Завершите оплату по открытой ссылке или проверьте её статус.",
+							orderId: existingOpenCardTx.orderId,
+						};
+					}
 					resolvedClinicId = inv.clinicId ?? null;
 				}
 
@@ -217,6 +249,9 @@ export async function registerSberbankPayRoute(
 				return reply.status(preflight.status).send({
 					error: preflight.error,
 					message: preflight.message,
+					...("orderId" in preflight && preflight.orderId
+						? { orderId: preflight.orderId }
+						: {}),
 				});
 			}
 

@@ -702,10 +702,12 @@ describe("Role 9 (Patient Portal & Public Booking) 6G Suite — Timezone, Shift 
 		assert.ok(databaseAvailable, "Database not available");
 
 		const prevFetch = globalThis.fetch;
+		const prevAppUrl = process.env.APP_URL;
 		const prevToken = process.env.SBERBANK_TERMINAL_TOKEN;
 		const prevTestMode = process.env.SBERBANK_IS_TEST_MODE;
 		const capturedGatewayAmounts: string[] = [];
 
+		process.env.APP_URL = "https://clinic.dente.local";
 		process.env.SBERBANK_TERMINAL_TOKEN = "synthetic-sber-test-token-r9";
 		process.env.SBERBANK_IS_TEST_MODE = "true";
 
@@ -815,6 +817,11 @@ describe("Role 9 (Patient Portal & Public Booking) 6G Suite — Timezone, Shift 
 			assert.equal(capturedGatewayAmounts.length, 1);
 		} finally {
 			globalThis.fetch = prevFetch;
+			if (prevAppUrl === undefined) {
+				delete process.env.APP_URL;
+			} else {
+				process.env.APP_URL = prevAppUrl;
+			}
 			if (prevToken === undefined) {
 				delete process.env.SBERBANK_TERMINAL_TOKEN;
 			} else {
