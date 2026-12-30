@@ -257,7 +257,7 @@ export function PriceImportModal({
 					{isScanningPricelist && (
 						<div className="text-center py-2 flex items-center justify-center gap-2 text-xs text-[var(--teal-text)] font-semibold">
 							<RefreshCw size={14} className="animate-spin" />
-							<span>Идёт семантический анализ строк и подбор категорий услуг...</span>
+							<span>Разбираем строки прайса и подбираем категории услуг</span>
 						</div>
 					)}
 

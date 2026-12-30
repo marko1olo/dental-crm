@@ -33,7 +33,15 @@ export function useDeliveryOutboxActions(
 			});
 			await loadAll();
 		} catch (error) {
-			showToast(actionFailureToast("Ошибка выполнения операции", extractHttpStatus(error)), "error");
+			showToast(
+				actionFailureToast(
+					action === "cancel"
+						? "Не удалось отменить сообщение"
+						: "Не удалось вернуть сообщение в очередь",
+					extractHttpStatus(error),
+				),
+				"error",
+			);
 			setNotice(failNotice(error, action === "cancel" ? "Сообщение не отменено. Обновите журнал и попробуйте ещё раз." : "Сообщение не возвращено в очередь. Попробуйте ещё раз."));
 		} finally {
 			setBusy(false);
@@ -52,7 +60,7 @@ export function useDeliveryOutboxActions(
 			setNotice(describeDispatchReport(data.report));
 			await loadAll();
 		} catch (error) {
-			showToast(actionFailureToast("Ошибка выполнения операции", extractHttpStatus(error)), "error");
+			showToast(actionFailureToast("Не удалось отправить сообщения из очереди", extractHttpStatus(error)), "error");
 			setNotice(failNotice(error, "Из очереди ничего не отправлено. Попробуйте ещё раз; проверьте каналы связи."));
 		} finally {
 			setBusy(false);
@@ -71,7 +79,7 @@ export function useDeliveryOutboxActions(
 			setNotice(describeReminderReport(data.report));
 			await loadAll();
 		} catch (error) {
-			showToast(actionFailureToast("Ошибка выполнения операции", extractHttpStatus(error)), "error");
+			showToast(actionFailureToast("Не удалось поставить напоминания", extractHttpStatus(error)), "error");
 			setNotice(failNotice(error, "Напоминания не поставлены. Попробуйте ещё раз."));
 		} finally {
 			setBusy(false);
@@ -90,7 +98,7 @@ export function useDeliveryOutboxActions(
 			setSettings(data.settings);
 			setNotice({ kind: "done", text: "Правила рассылки сохранены." });
 		} catch (error) {
-			showToast(actionFailureToast("Ошибка выполнения операции", extractHttpStatus(error)), "error");
+			showToast(actionFailureToast("Не удалось сохранить правила рассылки", extractHttpStatus(error)), "error");
 			setNotice(failNotice(error, "Правила не сохранены, на сервере осталось прежнее. Попробуйте ещё раз."));
 		} finally {
 			setBusy(false);

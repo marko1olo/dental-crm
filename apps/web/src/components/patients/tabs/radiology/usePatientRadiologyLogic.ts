@@ -67,8 +67,8 @@ export function usePatientRadiologyLogic({
 				return;
 			}
 			if (isDemo) setStudies(DEMO_PATIENT_STUDIES);
-			else if (err instanceof HttpResponseError) setError("Не удалось загрузить снимки с сервера");
-			else setError("Ошибка сетевого соединения с архивом снимков");
+			else if (err instanceof HttpResponseError) setError("Не удалось загрузить снимки с сервера. Проверьте соединение и нажмите «Повторить».");
+			else setError("Нет связи с архивом снимков. Проверьте подключение к сети и нажмите «Повторить».");
 		} finally {
 			if (!controller.signal.aborted) {
 				setIsLoading(false);

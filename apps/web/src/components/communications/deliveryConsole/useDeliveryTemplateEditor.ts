@@ -38,7 +38,7 @@ export function useDeliveryTemplateEditor(
 					setPreview(await readJson<PreviewResult>(response));
 					setPreviewError(null);
 				} catch (error) {
-					showToast(actionFailureToast("Ошибка выполнения операции", extractHttpStatus(error)), "error");
+					showToast(actionFailureToast("Не удалось обновить предпросмотр шаблона", extractHttpStatus(error)), "error");
 					setPreview(null);
 					setPreviewError(error instanceof Error ? error.message : String(error));
 				}
@@ -113,7 +113,7 @@ export function useDeliveryTemplateEditor(
 			resetDraft();
 			await loadAll();
 		} catch (error) {
-			showToast(actionFailureToast("Ошибка выполнения операции", extractHttpStatus(error)), "error");
+			showToast(actionFailureToast(editingId ? "Не удалось сохранить шаблон" : "Не удалось создать шаблон", extractHttpStatus(error)), "error");
 			setNotice(failNotice(error, editingId ? "Шаблон не сохранён, остались прежние правки. Текст ниже не пропал." : "Шаблон не создан. Текст ниже не пропал."));
 		} finally {
 			setBusy(false);

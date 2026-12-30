@@ -30,13 +30,13 @@ export const TreatmentPlanCardItem: React.FC<TreatmentPlanCardItemProps> = React
 		const statusColorClass = useMemo(() => {
 			switch (item.status) {
 				case "completed":
-					return "bg-[var(--ok-bg,rgba(16,185,129,0.12))] text-[var(--ok-fg)] border border-[var(--ok-border,rgba(16,185,129,0.3))]";
+					return "bg-[var(--ok-bg)] text-[var(--ok-fg)] border border-[var(--ok-fg)]/30";
 				case "in_progress":
 					return "bg-[var(--teal-soft,rgba(13,148,136,0.12))] text-[var(--primary-text,var(--teal))] border border-[var(--teal,var(--brand-primary))]/30";
 				case "cancelled":
-					return "bg-[var(--bad-bg,rgba(239,68,68,0.12))] text-[var(--bad-fg,#b91c1c)] border border-[var(--bad-border,rgba(239,68,68,0.3))]";
+					return "bg-[var(--bad-bg)] text-[var(--bad-fg)] border border-[var(--bad-fg)]/30";
 				default:
-					return "bg-[var(--warn-bg,rgba(245,158,11,0.12))] text-[var(--warn-fg,#b45309)] border border-[var(--warn-border,rgba(245,158,11,0.3))]";
+					return "bg-[var(--warn-bg)] text-[var(--warn-fg)] border border-[var(--warn-border)]";
 			}
 		}, [item.status]);
 

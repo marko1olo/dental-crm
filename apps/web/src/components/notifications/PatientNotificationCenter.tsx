@@ -711,7 +711,7 @@ export function PatientNotificationCenter({
 						<strong>Защита от спама:</strong> рекламные сообщения не уходят в течение 24 ч после сервисных
 					</span>
 				</div>
-				<span className="text-xs font-semibold bg-[var(--ok-bg,rgba(16,185,129,0.1))] px-2 py-0.5 rounded shrink-0 whitespace-nowrap">
+				<span className="text-xs font-semibold bg-[var(--ok-bg)] px-2 py-0.5 rounded shrink-0 whitespace-nowrap">
 					<span className="text-[var(--ok-fg)]">Активна · 24 ч</span>
 				</span>
 			</div>

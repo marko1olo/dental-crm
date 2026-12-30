@@ -7,11 +7,10 @@
  *    - ClinicalSupportModals (`resolveClinicalSupportClinicTimezone`, `buildCompletedStagesForWarranty`, React SSR)
  *    Strict priority: explicit > activeBranch (QueryClient) > dashboard.clinicSettings.profile > clinicProfileDraft > DEFAULT_CLINIC_TIMEZONE
  *    Boundary instant: `2026-12-31T20:30:00.000Z` -> MSK 31.12.2026 23:30 | SAMT 01.01.2027 00:30 | VLAT 01.01.2027 06:30
- * 2) Brand-neutral visible UI across 5 residual files from Batch168:
+ * 2) Brand-neutral visible UI across 4 live residual files from Batch168:
  *    - CopilotSettingsModal (radiology tab quick paths)
  *    - ResultWorkstationSection (capture fallback + fiscal fallback, dynamic appName & routing preserved)
- *    - DicomImportManagerModal (subtitle + no ellipsis on scanning button)
- *    - DicomImportHeader (subtitle)
+ *    - DicomImportManagerModal (subtitle + scan CTA + no ellipsis on scanning button; dead DicomImportHeader 2FP-deleted in Batch214)
  *    - ImagingStageButtons (RVG button title)
  */
 
@@ -40,7 +39,6 @@ import {
 import { CopilotSettingsModal } from "../components/copilot/CopilotSettingsModal.js";
 import { renderWorkstationSection } from "../components/copilot/resultCards/ResultWorkstationSection.js";
 import { DicomImportManagerModal } from "../components/imaging/DicomImportManagerModal.js";
-import { DicomImportHeader } from "../components/imaging/dicomImportModal/DicomImportHeader.js";
 import { ImagingStageButtons } from "../components/imaging/stage/ImagingStageButtons.js";
 
 const ORG_ID = "01960f00-1234-7000-8000-000000000188";
@@ -477,7 +475,7 @@ describe("Batch188 — visit/ effectiveClinicTimezone remainder (4 files) & bran
 		qc.clear();
 	});
 
-	it("5. All 5 UI files render brand-neutral clinical copy without commercial equipment brands", () => {
+	it("5. All 4 live UI files render brand-neutral clinical copy without commercial equipment brands", () => {
 		const copilotSettingsHtml = renderToStaticMarkup(
 			React.createElement(CopilotSettingsModal, {
 				isOpen: true,
@@ -533,19 +531,10 @@ describe("Batch188 — visit/ effectiveClinicTimezone remainder (4 files) & bran
 			}),
 		);
 		assert.ok(dicomModalHtml.includes("Наблюдение за папками аппаратов КЛКТ с автопривязкой к карте"));
+		assert.ok(dicomModalHtml.includes('data-testid="btn-dicom-daemon-scan-now"'));
+		assert.ok(dicomModalHtml.includes("Сканировать сейчас"));
+		assert.equal(dicomModalHtml.includes("Сканирование..."), false);
 		assert.equal(BANNED_UI_BRANDS.test(dicomModalHtml), false, "DicomImportManagerModal leaked a brand");
-
-		const dicomHeaderHtml = renderToStaticMarkup(
-			React.createElement(DicomImportHeader, {
-				isScanning: true,
-				onScanNow: () => {},
-				onClose: () => {},
-			}),
-		);
-		assert.ok(dicomHeaderHtml.includes("Наблюдение за папками аппаратов КЛКТ с автопривязкой к карте"));
-		assert.ok(dicomHeaderHtml.includes("Сканируем"));
-		assert.equal(dicomHeaderHtml.includes("Сканирование..."), false);
-		assert.equal(BANNED_UI_BRANDS.test(dicomHeaderHtml), false, "DicomImportHeader leaked a brand");
 
 		const stageButtonsHtml = renderToStaticMarkup(
 			React.createElement(ImagingStageButtons, {

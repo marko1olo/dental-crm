@@ -4,7 +4,6 @@
 
 export * from "./types";
 export * from "./useDicomImportManager";
-export * from "./DicomImportHeader";
 export * from "./DicomImportTabs";
 export * from "./DicomStudyCard";
 export * from "./DicomStudiesList";

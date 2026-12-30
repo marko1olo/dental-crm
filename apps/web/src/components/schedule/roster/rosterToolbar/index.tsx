@@ -311,7 +311,7 @@ export const DoctorRosterToolbar: React.FC<DoctorRosterToolbarProps> = React.mem
 								style={{
 									color:
 										kpis.conflictCount > 0
-											? "var(--bad-fg, #ef4444)"
+											? "var(--bad-fg)"
 											: "var(--teal-text)",
 								}}
 							>
@@ -358,11 +358,11 @@ export const DoctorRosterToolbar: React.FC<DoctorRosterToolbarProps> = React.mem
 							padding: "0.5rem 1.5rem",
 							background:
 								notification.type === "error"
-									? "var(--bad-bg, #fef2f2)"
-									: "var(--ok-bg, #f0fdf4)",
+									? "var(--bad-bg)"
+									: "var(--ok-bg)",
 							color:
 								notification.type === "error"
-									? "var(--bad-fg, #991b1b)"
+									? "var(--bad-fg)"
 									: "var(--ok-fg)",
 							fontSize: "0.8125rem",
 							fontWeight: 600,

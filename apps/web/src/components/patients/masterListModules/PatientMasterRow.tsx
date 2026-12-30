@@ -128,7 +128,7 @@ export const PatientMasterRow: React.FC<PatientMasterRowProps> = ({
 			{(insight && (riskDistinguishes || nextActionDistinguishes || insight.balanceDueRub || patient.status === "archived")) || patient.status === "archived" || patient.balanceRub > 0 ? (
 				<div className="patient-row-meta">
 					{patient.status === "archived" && (
-						<span className="patient-risk-label" style={{ backgroundColor: "var(--bad-bg, rgba(239, 68, 68, 0.15))", color: "var(--bad-fg, var(--danger))", borderColor: "var(--bad-border, rgba(239, 68, 68, 0.3))" }}>
+						<span className="patient-risk-label" style={{ backgroundColor: "var(--bad-bg)", color: "var(--bad-fg)", borderColor: "color-mix(in srgb, var(--bad-fg) 30%, transparent)" }}>
 							В архиве
 						</span>
 					)}
@@ -147,7 +147,7 @@ export const PatientMasterRow: React.FC<PatientMasterRowProps> = ({
 					) : patient.balanceRub > 0 ? (
 						<span
 							className="patient-row-chip dente-money font-sans tabular-nums shrink-0"
-							style={{ backgroundColor: "var(--ok-bg, rgba(21, 128, 61, 0.1))", color: "var(--ok-fg)" }}
+							style={{ backgroundColor: "var(--ok-bg)", color: "var(--ok-fg)" }}
 							data-testid={`patient-row-advance-${patient.id}`}
 						>
 							Аванс +{money(patient.balanceRub)}

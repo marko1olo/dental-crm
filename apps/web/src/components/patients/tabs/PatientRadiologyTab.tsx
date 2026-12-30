@@ -1,7 +1,6 @@
 import React from "react";
 import { AlertCircle, RefreshCw } from "lucide-react";
 import type { ImagingStudy } from "@dental/shared";
-import { DEMO_SHOWCASE_ORG_ID } from "@dental/shared";
 import { PatientRadiologyGallery } from "../PatientRadiologyGallery";
 import { DenteButton } from "../../ui";
 import { usePatientRadiologyLogic } from "./radiology/usePatientRadiologyLogic";
@@ -53,7 +52,7 @@ export const PatientRadiologyTab: React.FC<PatientRadiologyTabProps> = ({
 			{logic.isLoading ? (
 				<div className="flex items-center justify-center p-12 text-[var(--muted)] gap-2">
 					<RefreshCw className="w-4 h-4 animate-spin text-[var(--primary-text)]" />
-					<span className="text-xs font-semibold">Загрузка снимков пациента...</span>
+					<span className="text-xs font-semibold">Загружаем снимки пациента</span>
 				</div>
 			) : logic.error ? (
 				<div className="p-4 rounded-xl border border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300 text-xs flex items-center justify-between gap-3">
@@ -94,6 +93,7 @@ export const PatientRadiologyTab: React.FC<PatientRadiologyTabProps> = ({
 				patientName={patientName}
 				patientBirthDate={patientBirthDate}
 				cardNumber={cardNumber}
+				clinicTimezone={logic.clinicTimezone}
 				active2dStudy={logic.active2dStudy}
 				setActive2dStudy={logic.setActive2dStudy}
 				activeScan3dStudy={logic.activeScan3dStudy}

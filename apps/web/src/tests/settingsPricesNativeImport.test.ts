@@ -7,6 +7,63 @@ import { PricesFilterToolbar } from "../components/settings/pricesTab/PricesFilt
 import { SettingsPricesTab } from "../components/settings/SettingsPricesTab.js";
 import { AppLogicProvider } from "../contexts/AppLogicContext.js";
 import { DenteSelect, type DenteSelectProps } from "../components/ui/DenteSelect.js";
+import { createComponentRunner } from "./helpers/reactHookTestRunner.js";
+
+function withPortalDomStub<T>(fn: () => Promise<T>): Promise<T> {
+	const prevWindow = Reflect.get(globalThis, "window") as unknown;
+	const prevDocument = Reflect.get(globalThis, "document") as unknown;
+	const hadWindow = Object.prototype.hasOwnProperty.call(globalThis, "window");
+	const hadDocument = Object.prototype.hasOwnProperty.call(globalThis, "document");
+	const noop = () => {};
+	const fakeBody = { nodeType: 1, tagName: "BODY" };
+	Object.defineProperty(globalThis, "window", {
+		configurable: true,
+		writable: true,
+		value: {
+			innerWidth: 1440,
+			addEventListener: noop,
+			removeEventListener: noop,
+		},
+	});
+	Object.defineProperty(globalThis, "document", {
+		configurable: true,
+		writable: true,
+		value: {
+			body: fakeBody,
+			addEventListener: noop,
+			removeEventListener: noop,
+		},
+	});
+	return fn().finally(() => {
+		if (hadWindow) {
+			Object.defineProperty(globalThis, "window", {
+				configurable: true,
+				writable: true,
+				value: prevWindow,
+			});
+		} else {
+			Reflect.deleteProperty(globalThis, "window");
+		}
+		if (hadDocument) {
+			Object.defineProperty(globalThis, "document", {
+				configurable: true,
+				writable: true,
+				value: prevDocument,
+			});
+		} else {
+			Reflect.deleteProperty(globalThis, "document");
+		}
+	});
+}
+
+function attachRectStubToRef(ref: unknown): void {
+	if (typeof ref === "object" && ref !== null && "current" in ref) {
+		Reflect.set(ref, "current", {
+			getBoundingClientRect: () => ({ bottom: 48, right: 360, left: 280 }),
+			contains: () => false,
+		});
+	}
+}
 
 function findDenteSelectByTestId(
 	node: React.ReactNode,
@@ -36,72 +93,115 @@ function findDenteSelectByTestId(
 }
 
 describe("Интеграция нативного сканнера прейскуранта в SettingsPricesTab", () => {
-	it("SettingsPricesTab монтирует каталог без ошибок при пустом провайдере", () => {
-		const html = renderToStaticMarkup(
-			React.createElement(
-				AppLogicProvider,
-				{
-					value: {
-						dashboard: null,
-						serviceCategoryLabels: {
-							therapy: "Терапия",
-							surgery: "Хирургия",
-							prosthetics: "Ортопедия",
-							orthodontics: "Ортодонтия",
-							periodontology: "Пародонтология",
-							hygiene: "Гигиена",
-							imaging: "Диагностика",
-							consultation: "Консультация",
-							documents: "Документы",
-							other: "Прочее",
-						},
-						specialtyLabels: {
-							therapist: "Терапевт",
-							surgeon: "Хирург",
-							orthopedist: "Ортопед",
-							orthodontist: "Ортодонт",
-							periodontist: "Пародонтолог",
-							hygienist: "Гигиенист",
-							implantologist: "Имплантолог",
-							radiologist: "Рентгенолог",
-							pediatric: "Детский",
-							universal: "Общего профиля",
-						},
-					},
-				},
-				React.createElement(SettingsPricesTab),
-			),
+	it("SettingsPricesTab монтирует каталог без ошибок и открывает импорт через меню «Ещё»", async () => {
+		const appLogicValue = {
+			dashboard: null,
+			serviceCategoryLabels: {
+				therapy: "Терапия",
+				surgery: "Хирургия",
+				prosthetics: "Ортопедия",
+				orthodontics: "Ортодонтия",
+				periodontology: "Пародонтология",
+				hygiene: "Гигиена",
+				imaging: "Диагностика",
+				consultation: "Консультация",
+				documents: "Документы",
+				other: "Прочее",
+			},
+			specialtyLabels: {
+				therapist: "Терапевт",
+				surgeon: "Хирург",
+				orthopedist: "Ортопед",
+				orthodontist: "Ортодонт",
+				periodontist: "Пародонтолог",
+				hygienist: "Гигиенист",
+				implantologist: "Имплантолог",
+				radiologist: "Рентгенолог",
+				pediatric: "Детский",
+				universal: "Общего профиля",
+			},
+		};
+		const ssrHtml = renderToStaticMarkup(
+			React.createElement(AppLogicProvider, { value: appLogicValue }, React.createElement(SettingsPricesTab)),
 		);
-		assert.ok(html.includes("Каталог клиники"));
-		assert.ok(html.includes('data-testid="btn-native-pricelist-import"'));
+		assert.ok(ssrHtml.includes("Каталог клиники"));
+		assert.ok(ssrHtml.includes('data-testid="pricelist-more-actions-btn"'));
+		assert.equal(ssrHtml.includes("804н"), false);
+
+		await withPortalDomStub(async () => {
+			const runner = createComponentRunner(() =>
+				React.createElement(AppLogicProvider, { value: appLogicValue }, React.createElement(SettingsPricesTab)),
+			);
+			try {
+				runner.render(undefined);
+				const moreBtn = runner.findByTestId("pricelist-more-actions-btn");
+				assert.ok(moreBtn, "Кнопка меню «Ещё» должна рендериться в SettingsPricesTab");
+				attachRectStubToRef(moreBtn.props.ref);
+				await runner.click(moreBtn);
+				const importBtn = runner.findByTestId("btn-native-pricelist-import");
+				assert.ok(importBtn, "Пункт импорта должен появляться в портальном меню «Ещё»");
+				await runner.click(importBtn);
+				assert.ok(
+					runner.findByTestId("native-pricelist-dropzone-banner"),
+					"Клик по пункту импорта в меню «Ещё» должен открывать зону импорта прейскуранта",
+				);
+			} finally {
+				runner.unmount();
+			}
+		});
 	});
 
-	it("PricesFilterToolbar рендерит кнопку импорта прейскуранта без 804н в видимой подписи", () => {
-		const html = renderToStaticMarkup(
-			React.createElement(PricesFilterToolbar, {
-				selectedCategoryFilter: "all",
-				onSelectCategoryFilter: () => {},
-				searchQuery: "",
-				onSearchChange: () => {},
-				isCodesMenuOpen: false,
-				setIsCodesMenuOpen: () => {},
-				codesMenuRef: { current: null },
-				is804nCodesMenuOpen: false,
-				setIs804nCodesMenuOpen: () => {},
-				codes804nMenuRef: { current: null },
-				isSeedingBaseline: false,
-				onSeedStandardCatalog: () => {},
-				onSeedBaseline804n: () => {},
-				onExportCsv: () => {},
-				isNativeScannerDropzoneOpen: false,
-				onToggleNativeScannerDropzone: () => {},
-				onOpenServicePricelistModal: () => {},
-				onPrintPricelist: () => {},
-				onOpenNewServiceModal: () => {},
-			}),
-		);
-		assert.ok(html.includes('data-testid="btn-native-pricelist-import"'));
-		assert.ok(html.includes("Импорт прейскуранта (Excel/CSV/Текст)"));
+	it("PricesFilterToolbar открывает меню «Ещё» и вызывает импорт прейскуранта без 804н", async () => {
+		let toggleCalls = 0;
+		await withPortalDomStub(async () => {
+			const runner = createComponentRunner(() =>
+				React.createElement(PricesFilterToolbar, {
+					selectedCategoryFilter: "all",
+					onSelectCategoryFilter: () => {},
+					searchQuery: "",
+					onSearchChange: () => {},
+					isCodesMenuOpen: false,
+					setIsCodesMenuOpen: () => {},
+					codesMenuRef: { current: null },
+					is804nCodesMenuOpen: false,
+					setIs804nCodesMenuOpen: () => {},
+					codes804nMenuRef: { current: null },
+					isSeedingBaseline: false,
+					onSeedStandardCatalog: () => {},
+					onSeedBaseline804n: () => {},
+					onExportCsv: () => {},
+					isNativeScannerDropzoneOpen: false,
+					onToggleNativeScannerDropzone: () => {
+						toggleCalls += 1;
+					},
+					onOpenServicePricelistModal: () => {},
+					onPrintPricelist: () => {},
+					onOpenNewServiceModal: () => {},
+				}),
+			);
+			try {
+				runner.render(undefined);
+				const moreBtn = runner.findByTestId("pricelist-more-actions-btn");
+				assert.ok(moreBtn, "PricesFilterToolbar должен рендерить кнопку меню «Ещё»");
+				assert.equal(moreBtn.props["aria-haspopup"], "menu");
+				assert.equal(moreBtn.props["aria-expanded"], false);
+				assert.equal(runner.findByTestId("btn-native-pricelist-import"), null, "Меню «Ещё» закрыто по умолчанию");
+				attachRectStubToRef(moreBtn.props.ref);
+				await runner.click(moreBtn);
+				const menu = runner.findByTestId("pricelist-more-actions-menu");
+				assert.ok(menu, "Портальное меню «Ещё» должно открываться по клику");
+				const importBtn = runner.findByTestId("btn-native-pricelist-import");
+				assert.ok(importBtn, "Кнопка импорта должна находиться внутри открытого меню «Ещё»");
+				const menuText = runner.getText();
+				assert.ok(menuText.includes("Импорт из Excel / CSV"));
+				assert.equal(menuText.includes("804н"), false);
+				await runner.click(importBtn);
+				assert.equal(toggleCalls, 1, "Клик по пункту импорта должен вызвать onToggleNativeScannerDropzone ровно 1 раз");
+				assert.equal(runner.findByTestId("pricelist-more-actions-menu"), null, "После клика меню «Ещё» должно закрываться");
+			} finally {
+				runner.unmount();
+			}
+		});
 	});
 
 	it("PriceImportModal рендерит dropzone, .xlsx/.csv input, стратегии коллизий и текстовый ввод", () => {

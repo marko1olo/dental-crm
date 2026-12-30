@@ -62,7 +62,7 @@ export function DeliveryEnqueueForm({
 						label="Текст сообщения"
 						value={enqueueBody}
 						onChange={(e) => setEnqueueBody(e.target.value)}
-						placeholder="Текст сообщения..."
+						placeholder="Например: напоминаем о приёме завтра в 14:30"
 						rows={4}
 						containerClassName="mb-3"
 					/>

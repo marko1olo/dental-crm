@@ -187,7 +187,7 @@ export const STAMP_ITEMS: Array<{
 		short: "Здоров",
 		testId: "stamp-healthy-btn",
 		activeClass: "bg-[var(--ok-fg)] text-white",
-		badgeClass: "bg-[var(--ok-bg,rgba(16,185,129,0.1))] text-[var(--ok-fg)] hover:opacity-90 border border-[var(--ok-fg)]/30",
+		badgeClass: "bg-[var(--ok-bg)] text-[var(--ok-fg)] hover:opacity-90 border border-[var(--ok-fg)]/30",
 	},
 ];
 

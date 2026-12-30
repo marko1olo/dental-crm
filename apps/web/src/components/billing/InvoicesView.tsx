@@ -43,9 +43,9 @@ async function parseInvoiceJsonLogged(res: Response, context: string): Promise<u
 }
 
 export const INVOICE_STATUS_CLASSES = {
-	paid: "bg-[var(--ok-bg,rgba(74,222,128,0.15))] text-[var(--success,#15803d)] border-[var(--success,#22c55e)]/30",
+	paid: "bg-[var(--ok-bg)] text-[var(--ok-fg)] border-[var(--ok-fg)]/30",
 	warranty: "bg-[var(--teal-soft)] text-[var(--primary-text)] border-[var(--teal-border)]",
-	pending: "bg-[var(--warn-bg,#fef3c7)] text-[var(--warning,#b45309)] border-[var(--warning,#d97706)]/30",
+	pending: "bg-[var(--warn-bg)] text-[var(--warn-fg)] border-[var(--warn-fg)]/30",
 } as const;
 
 /**

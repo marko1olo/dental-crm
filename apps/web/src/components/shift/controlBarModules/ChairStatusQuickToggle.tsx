@@ -24,7 +24,7 @@ const CHAIR_STATUS_OPTIONS: readonly StatusItem[] = [
 		labelKey: "nav.shiftChairFree",
 		icon: CheckCircle2,
 		activeColor: "var(--ok-fg)",
-		activeBg: "var(--ok-bg, rgba(21, 128, 61, 0.1))",
+		activeBg: "var(--ok-bg)",
 	},
 	{
 		id: "in_treatment",
@@ -37,8 +37,8 @@ const CHAIR_STATUS_OPTIONS: readonly StatusItem[] = [
 		id: "disinfection",
 		labelKey: "nav.shiftChairDisinfection",
 		icon: Sparkles,
-		activeColor: "var(--warn-fg, #c2410c)",
-		activeBg: "var(--warn-bg, rgba(234, 88, 12, 0.1))",
+		activeColor: "var(--warn-fg)",
+		activeBg: "var(--warn-bg)",
 	},
 	{
 		id: "quartz",
