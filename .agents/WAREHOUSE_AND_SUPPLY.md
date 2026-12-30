@@ -1,6 +1,10 @@
 # 📦 Warehouse, Supply Chain & Clinical Consumables Highway
 
-> **Срез синхронизации `2026-12-30` (`HEAD = 472deaafdb`, `DocsSync-Wave20` — `B186` + `B181` + `B177` + `B175` ✅):**
+> **Срез синхронизации `2026-12-30` (`HEAD = 31b650ce08`, `DocsSync-Wave25` — `B248`, `B244` ✅):**
+> - **✅ `0066899d97` (`B248`, `6` ф., `7/7 mut KILLED`, `5/5 ×2`, `FORCE RLS`) · `7f1cad8f96` (`B244`, `9/9 mut`, `10/10 mdlp`):** `inventoryQuery.ts`, `pricelistBomQueries.ts`, `pricelistReadQueries.ts` переведены на `toSafeKopecksNumber` (`apps/api/src/db/` `\bNumber\([^)]*Kopecks → 0/0`); в `deadRoutesSyncLanMdlpAndDupFetch6G.test.tsx` секция 3 переписана под живой пакетный `mdlpApiClient.ts` (`MdlpOfflineDrawer` удалён в `36214c67d152`).
+> - **🟡 Открыто (`B252` в работе + хвосты `B248`):** `apps/web/src/hooks/useChairsideErgonomics.ts:185` (`POST /api/mdlp/queue/add` → `404`, `B252`); `pricelistBomQueries.ts:134,175,178` (`quantity || 1`, `costRub: 0`), `pricelistReadQueries.ts:12`.
+>
+> *Предыдущий срез синхронизации `2026-12-30` (`HEAD = 472deaafdb`, `DocsSync-Wave20` — `B186` + `B181` + `B177` + `B175` ✅):*
 > - **✅ `472deaafdb` (`Batch186`, `9/9 mut`, `@dental/shared` rebuilt):** `packages/shared/src/warehouse/warehouseAcceptance.ts:178` переведён с `#0d9488` на `#0f766e` (`0` боевых `#0d9488` в `packages/shared/src`).
 > - **✅ `734960a86f` (`Batch181`, `16/16 mut`):** сняты легаси header-схемы `organizationid` в `sanpin/shiftAutofillRoutes.ts:47` и `sanpin/sterilizationRoutes.ts:39` (`0` left в `apps/api/src/routes`).
 > - **✅ `f58e6f3176` (`Batch177`, `9/9 mut`, `2× PASS`):** удалено `59L` мёртвого печатного кода в `apps/web/src/components/sanpin/SterilizationBatchCycleModal.tsx` (печать вынесена в тулбар `SanPinSterilizationJournal`).
