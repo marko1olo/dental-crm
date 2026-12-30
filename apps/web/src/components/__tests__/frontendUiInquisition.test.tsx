@@ -18,6 +18,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { hasDisabledAttrOnTag, hasDisabledButtonAttr } from "../../tests/helpers/htmlButtonAssertions.js";
 import { Plus, Search, ShieldCheck } from "lucide-react";
 import {
 	DenteBadge,
@@ -147,7 +148,6 @@ function assertCleanRenderedUiHtml(html: string, contextName: string, opts: { ma
 	let primaryCount = 0;
 	for (const btn of buttons) {
 		const cls = getClassAttr(btn.attrs);
-		const nonClassAttrs = btn.attrs.replace(/\bclass="[^"]*"/gi, "");
 		if (/\bbg-\[var\(--teal\b/.test(cls) && !cls.includes("var(--teal)/")) {
 			assert.fail(
 				formatDiagnostic(
@@ -161,7 +161,7 @@ function assertCleanRenderedUiHtml(html: string, contextName: string, opts: { ma
 		if (isPrimaryClass(cls)) {
 			primaryCount++;
 		}
-		if (/\bdisabled\b/i.test(nonClassAttrs) && /^(?:Сохранить|Печать|Оплатить|Создать|Записать|Новый наряд|Завершить)/i.test(btn.text)) {
+		if (hasDisabledAttrOnTag(`<button${btn.attrs}>`) && /^(?:Сохранить|Печать|Оплатить|Создать|Записать|Новый наряд|Завершить)/i.test(btn.text)) {
 			assert.fail(
 				formatDiagnostic(
 					`клиническая автономия кнопки «${btn.text}» (${contextName})`,
@@ -443,9 +443,8 @@ test("DenteButton enforces Mandate 8e Primary CTA autonomy, desktop density and 
 	assertCleanRenderedUiHtml(primaryEvenWithDisabledHtml, "DenteButton.Primary", { maxPrimaryCtas: 1 });
 	const [primaryBtn] = collectTagMatches(primaryEvenWithDisabledHtml, "button");
 	assert.ok(primaryBtn, "DenteButton обязан отрендерить <button>");
-	const primaryNonClassAttrs = primaryBtn.attrs.replace(/\bclass="[^"]*"/gi, "");
 	assert.equal(
-		/\bdisabled\b/i.test(primaryNonClassAttrs),
+		hasDisabledAttrOnTag(`<button${primaryBtn.attrs}>`),
 		false,
 		formatDiagnostic(
 			"разблокированный Primary CTA по Мандату 8e",
@@ -491,8 +490,9 @@ test("DenteButton enforces Mandate 8e Primary CTA autonomy, desktop density and 
 			"Обновить",
 		),
 	);
-	assert.ok(
-		/\bdisabled\b/.test(secondaryDisabledHtml),
+	assert.equal(
+		hasDisabledButtonAttr(secondaryDisabledHtml),
+		true,
 		formatDiagnostic(
 			"поддержка disabled на Secondary кнопках",
 			"вспомогательные кнопки без clinicalAutonomy должны уметь блокироваться на время запроса",

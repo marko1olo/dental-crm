@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 import React from "react";
 import { renderToString } from "react-dom/server";
 import type { Appointment } from "@dental/shared";
+import { hasDisabledButtonAttr } from "../../tests/helpers/htmlButtonAssertions.js";
 import {
 	AppointmentQuickActions,
 } from "./AppointmentQuickActions";
@@ -58,7 +59,7 @@ describe("AppointmentQuickActions", () => {
 			}),
 		);
 
-		assert.ok(html.includes("disabled"), "кнопки должны быть заблокированы при disabled=true");
+		assert.equal(hasDisabledButtonAttr(html), true, "кнопки должны быть заблокированы при disabled=true");
 	});
 
 	it("locks closed visit statuses when appointment has active open visit", () => {

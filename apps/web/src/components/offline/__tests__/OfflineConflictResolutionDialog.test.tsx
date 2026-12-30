@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { findButtonTags, hasDisabledAttrOnTag } from "../../../tests/helpers/htmlButtonAssertions.js";
 import {
 	OfflineConflictResolutionDialog,
 	buildOfflineConflictResolutions,
@@ -77,12 +78,11 @@ describe("W21 OfflineConflictResolutionDialog (6G UI & Clinical Language)", () =
 		assert.equal(closeMatches.length, 1);
 
 		// Primary CTA MUST NEVER carry HTML disabled attribute (clinical autonomy)
-		const confirmBtnMatch = html.match(
-			/<button[^>]*data-testid="offline-conflict-resolution-dialog-confirm-btn"[^>]*>/,
+		const confirmBtnTags = findButtonTags(html).filter((tag) =>
+			tag.includes('data-testid="offline-conflict-resolution-dialog-confirm-btn"'),
 		);
-		assert.ok(confirmBtnMatch, "Primary confirm button must render");
-		const confirmBtnWithoutClassAttr = confirmBtnMatch[0].replace(/class="[^"]*"/g, "");
-		assert.equal(/\bdisabled\b/.test(confirmBtnWithoutClassAttr), false);
+		assert.equal(confirmBtnTags.length, 1, "Primary confirm button must render");
+		assert.equal(hasDisabledAttrOnTag(confirmBtnTags[0] ?? ""), false);
 
 		// Verify zero technical jargon appears anywhere in visible HTML (constructed without literal forbidden source tokens)
 		const forbiddenVisibleTokens = [

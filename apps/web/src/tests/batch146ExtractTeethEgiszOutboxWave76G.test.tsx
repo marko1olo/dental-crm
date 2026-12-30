@@ -14,6 +14,10 @@ import { describe, it } from "node:test";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import {
+	findButtonTags,
+	hasDisabledAttrOnTag,
+} from "./helpers/htmlButtonAssertions.js";
+import {
 	extractTeethList,
 	formatProcedureAndTeethDisplay,
 } from "../components/schedule/appointmentCard/nameFormatters";
@@ -34,11 +38,9 @@ import { formatBotChannelLabel } from "../lib/channelLabels";
 import { mapOutboxRowToRemdRecord } from "../components/egisz/egiszJournalData";
 
 function hasRealDisabledButtonAttribute(html: string): boolean {
-	const buttonTags = html.match(/<button\b[^>]*>/gi) ?? [];
-	return buttonTags.some((tag) => {
+	return findButtonTags(html).some((tag) => {
 		if (/\saria-disabled\s*=\s*["']?true["']?/i.test(tag)) return true;
-		const attrNamesOnly = tag.replace(/="[^"]*"|='[^']*'/g, "");
-		return /\sdisabled(?=[\s/>])/i.test(attrNamesOnly);
+		return hasDisabledAttrOnTag(tag);
 	});
 }
 

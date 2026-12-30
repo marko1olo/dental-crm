@@ -2,6 +2,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import React from "react";
 import { renderToString } from "react-dom/server";
+import { findButtonTags, hasDisabledAttrOnTag } from "../../../tests/helpers/htmlButtonAssertions.js";
 import {
 	resolveChairDutyDoctor,
 	DEFAULT_SOLO_CHAIR,
@@ -423,10 +424,15 @@ describe("Schedule & Chair Roster Comprehensive Parity", () => {
 				}),
 			);
 			assert.ok(html.includes("quick-status-btn-planned"), "QuickBookingDrawer must render status controls");
-			const submitIdx = html.indexOf('data-testid="quick-booking-submit-btn"');
-			if (submitIdx > -1) {
-				const chunk = html.slice(Math.max(0, submitIdx - 120), submitIdx + 160);
-				assert.equal(chunk.includes("disabled"), false, "QuickBookingDrawer Primary CTA must not be disabled");
+			const submitTags = findButtonTags(html).filter((tag) =>
+				tag.includes('data-testid="quick-booking-submit-btn"'),
+			);
+			if (submitTags.length > 0) {
+				assert.equal(
+					submitTags.some(hasDisabledAttrOnTag),
+					false,
+					"QuickBookingDrawer Primary CTA must not be disabled",
+				);
 			}
 		});
 

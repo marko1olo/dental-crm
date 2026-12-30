@@ -10,6 +10,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { findDisabledButtonTags } from "../../../tests/helpers/htmlButtonAssertions.js";
 
 import {
 	CANONICAL_CONSENT_CATALOG,
@@ -135,9 +136,14 @@ describe("Red Team Inquisition: Consents & Legal Documents SSOT", () => {
 			/>,
 		);
 
+		const nonButtonControlTags =
+			html.match(/<(?:input|select|textarea)\b(?:[^>"']|"[^"]*"|'[^']*')*>/gi) ?? [];
 		const htmlDisabledControls = [
-			...html.matchAll(/<(?:button|input|select|textarea)\b[^>]*\sdisabled(?:=["'][^"']*["']|(?=[\s/>]))/gi),
-		].map((m) => m[0]);
+			...findDisabledButtonTags(html),
+			...nonButtonControlTags.filter((tag) =>
+				/\sdisabled(?:\s|>|\/|$)/i.test(tag.replace(/=\s*(?:"[^"]*"|'[^']*')/g, "")),
+			),
+		];
 		const ariaDisabledControls = [
 			...html.matchAll(/<(?:button|input|select|textarea)\b[^>]*\saria-disabled=["']true["']/gi),
 		].map((m) => m[0]);

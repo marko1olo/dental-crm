@@ -23,6 +23,7 @@ import { afterEach, describe, it } from "node:test";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { hasDisabledButtonAttr } from "./helpers/htmlButtonAssertions.js";
 import { resolveQuestTrackForRole } from "../components/workspace/trainingTourModules/questCatalogTracks";
 import {
 	ROLE_ONBOARDING_TRACKS,
@@ -283,7 +284,7 @@ describe("Batch 67: Tour aliases, Curator onboarding, Day-1 Pricelist, Implant T
 		assert.ok(emptyTableHtml.includes("Прайс-лист пуст"));
 		assert.ok(emptyTableHtml.includes("Загрузить типовой прайс"));
 		assert.equal(emptyTableHtml.includes("bg-[var(--primary)]"), false, "Empty state button must stay Secondary");
-		assert.equal(/\sdisabled(?=[=\s>/])/i.test(emptyTableHtml), false);
+		assert.equal(hasDisabledButtonAttr(emptyTableHtml), false);
 
 		// Search empty state must NOT show "Загрузить типовой прайс" when catalog is non-empty
 		const searchEmptyHtml = renderToStaticMarkup(

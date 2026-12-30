@@ -25,6 +25,7 @@ import { describe, it } from "node:test";
 import React from "react";
 import { renderToString } from "react-dom/server";
 import type { Patient } from "@dental/shared";
+import { findButtonTags, hasDisabledAttrOnTag } from "../../../tests/helpers/htmlButtonAssertions.js";
 
 import { PatientSearchModal } from "../PatientSearchModal";
 import {
@@ -261,10 +262,11 @@ describe("Wave 45: Patient Check-in & Reception Search Autonomy (Feature 224)", 
 					onClose={() => {}}
 				/>,
 			);
-			const btnMatch = html.match(/<button[^>]*data-testid="quick-wa-patient-patient-103"[^>]*>/);
-			assert.ok(btnMatch, "WhatsApp button must render for phone-less patient");
-			const tagWithoutClass = btnMatch[0].replace(/\sclass="[^"]*"/g, "");
-			assert.equal(/\bdisabled\b/.test(tagWithoutClass), false);
+			const btnTags = findButtonTags(html).filter((tag) =>
+				tag.includes('data-testid="quick-wa-patient-patient-103"'),
+			);
+			assert.equal(btnTags.length, 1, "WhatsApp button must render for phone-less patient");
+			assert.equal(hasDisabledAttrOnTag(btnTags[0] ?? ""), false);
 			assert.equal(html.includes("Номер телефона не указан"), true);
 		});
 

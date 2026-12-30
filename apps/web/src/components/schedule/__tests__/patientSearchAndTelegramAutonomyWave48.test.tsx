@@ -10,6 +10,7 @@ import { describe, it } from "node:test";
 import React from "react";
 import { renderToString } from "react-dom/server";
 import type { Patient } from "@dental/shared";
+import { findButtonTags, hasDisabledAttrOnTag } from "../../../tests/helpers/htmlButtonAssertions.js";
 
 import { PatientSearchModal } from "../PatientSearchModal";
 import { triggerPatientQuickWhatsApp } from "../patientSearch/PatientSearchResultCard";
@@ -68,9 +69,11 @@ describe("Wave 48 (Feature 231): Zero-Disabled Buttons & Template Preview Autono
 					onClose={() => {}}
 				/>,
 			);
-			const waMatch = html.match(/<button[^>]*data-testid="quick-wa-patient-pat-w48-no-phone"[^>]*>/);
-			assert.ok(waMatch, "WhatsApp button must render");
-			assert.equal(/\bdisabled(?:=|\s|>)/.test(waMatch[0]), false, "Must not render disabled attribute");
+			const waTags = findButtonTags(html).filter((tag) =>
+				tag.includes('data-testid="quick-wa-patient-pat-w48-no-phone"'),
+			);
+			assert.equal(waTags.length, 1, "WhatsApp button must render");
+			assert.equal(hasDisabledAttrOnTag(waTags[0] ?? ""), false, "Must not render disabled attribute");
 		});
 
 		it("1.2. WhatsApp button does not render cursor-not-allowed or opacity-50 classes", () => {
@@ -168,11 +171,10 @@ describe("Wave 48 (Feature 231): Zero-Disabled Buttons & Template Preview Autono
 					settingsTab="telegram"
 				/>,
 			);
-			const buttons = [...html.matchAll(/<button[^>]*>/g)];
+			const buttons = findButtonTags(html);
 			assert.ok(buttons.length >= 4, "Must render Telegram hub buttons");
 			for (const btn of buttons) {
-				const tagWithoutClass = btn[0].replace(/\sclass="[^"]*"/g, "");
-				assert.equal(/\bdisabled\b/.test(tagWithoutClass), false, `Button must not be disabled: ${btn[0]}`);
+				assert.equal(hasDisabledAttrOnTag(btn), false, `Button must not be disabled: ${btn}`);
 			}
 		});
 

@@ -9,6 +9,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import React from "react";
 import { renderToString } from "react-dom/server";
+import { hasDisabledButtonAttr } from "./helpers/htmlButtonAssertions.js";
 
 import {
 	ctPlanningArtifactCommands,
@@ -47,7 +48,7 @@ describe("CtPlanning panels render on DenteButton (UI Kit migration)", () => {
 		);
 		assert.ok(html.includes("dente-ui-btn"));
 		assert.ok(html.includes("нужна КТ-серия"));
-		assert.ok(html.includes("disabled"));
+		assert.equal(hasDisabledButtonAttr(html), true);
 	});
 
 	it("ArtifactPanel renders a DenteButton create action per command state", () => {

@@ -3,6 +3,10 @@ import { describe, it } from "node:test";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import {
+	findButtonTags,
+	hasDisabledAttrOnTag,
+} from "./helpers/htmlButtonAssertions.js";
+import {
 	extractWallTimePartsInTimeZone,
 	getPeriodStartInTimeZone,
 	shiftCalendarDay,
@@ -104,12 +108,11 @@ describe("Wave 7 Schedule, Bots, Telephony & Timezones Web Regression Suite", ()
 			}),
 		);
 		assert.ok(html.includes("Завтра"));
-		const buttonTags = html.match(/<button\b[^>]*>/gi) ?? [];
+		const buttonTags = findButtonTags(html);
 		assert.ok(buttonTags.length > 0, "ScheduleOptionsMenu must render buttons");
 		const hasDisabledAttr = buttonTags.some((tag) => {
 			if (/\saria-disabled\s*=\s*["']?true["']?/i.test(tag)) return true;
-			const attrNamesOnly = tag.replace(/="[^"]*"|='[^']*'/g, "");
-			return /\sdisabled(?=[\s/>])/i.test(attrNamesOnly);
+			return hasDisabledAttrOnTag(tag);
 		});
 		assert.equal(hasDisabledAttr, false);
 	});

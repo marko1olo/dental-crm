@@ -26,6 +26,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { renderToString } from "react-dom/server";
 import type { Appointment, Dashboard } from "@dental/shared";
+import { findButtonTags, hasDisabledAttrOnTag } from "../../../tests/helpers/htmlButtonAssertions.js";
 import { ScheduleUnifiedToolbar } from "../ScheduleUnifiedToolbar";
 import { QuickBookingDrawer } from "../QuickBookingDrawer";
 import { createTestAppointment, createTestDashboard } from "./scheduleTestFixtures";
@@ -394,16 +395,17 @@ describe("Mandates 8l / 8e / 8n / 8d / 8p: Solo Doctor & Reception Ergonomics In
 				"quick-status-more-toggle-btn",
 			];
 
+			const buttonTags = findButtonTags(html);
 			for (const testId of primaryStatusTestIds) {
-				assert.ok(
-					html.includes(`data-testid="${testId}"`),
+				const matchingTags = buttonTags.filter((tag) => tag.includes(`data-testid="${testId}"`));
+				assert.equal(
+					matchingTags.length,
+					1,
 					`Status button ${testId} must be rendered in QuickBookingDrawer`,
 				);
-				// Verify button is not disabled
-				const btnIdx = html.indexOf(`data-testid="${testId}"`);
-				const btnChunk = html.slice(Math.max(0, btnIdx - 150), btnIdx + 150);
-				assert.ok(
-					!btnChunk.includes("disabled"),
+				assert.equal(
+					hasDisabledAttrOnTag(matchingTags[0] ?? ""),
+					false,
 					`Status button ${testId} must NEVER be disabled in QuickBookingDrawer`,
 				);
 			}
@@ -417,15 +419,17 @@ describe("Mandates 8l / 8e / 8n / 8d / 8p: Solo Doctor & Reception Ergonomics In
 					initialSlot: { dateKey: "2026-09-24", startTime: "10:00", status: "in_treatment" },
 				}),
 			);
+			const inChairButtonTags = findButtonTags(inChairHtml);
 			for (const testId of ["quick-status-btn-in_treatment", "quick-status-btn-completed", "quick-status-btn-no_show"]) {
-				assert.ok(
-					inChairHtml.includes(`data-testid="${testId}"`),
+				const matchingTags = inChairButtonTags.filter((tag) => tag.includes(`data-testid="${testId}"`));
+				assert.equal(
+					matchingTags.length,
+					1,
 					`Advanced status button ${testId} must render when expanded`,
 				);
-				const btnIdx = inChairHtml.indexOf(`data-testid="${testId}"`);
-				const btnChunk = inChairHtml.slice(Math.max(0, btnIdx - 150), btnIdx + 150);
-				assert.ok(
-					!btnChunk.includes("disabled"),
+				assert.equal(
+					hasDisabledAttrOnTag(matchingTags[0] ?? ""),
+					false,
 					`Advanced status button ${testId} must NEVER be disabled`,
 				);
 			}
@@ -469,15 +473,17 @@ describe("Mandates 8l / 8e / 8n / 8d / 8p: Solo Doctor & Reception Ergonomics In
 				"quick-status-btn-no_show",
 			];
 
+			const apptButtonTags = findButtonTags(html);
 			for (const testId of statusTestIds) {
-				assert.ok(
-					html.includes(`data-testid="${testId}"`),
+				const matchingTags = apptButtonTags.filter((tag) => tag.includes(`data-testid="${testId}"`));
+				assert.equal(
+					matchingTags.length,
+					1,
 					`Status button ${testId} must be rendered in AppointmentModal`,
 				);
-				const btnIdx = html.indexOf(`data-testid="${testId}"`);
-				const btnChunk = html.slice(Math.max(0, btnIdx - 150), btnIdx + 150);
-				assert.ok(
-					!btnChunk.includes("disabled"),
+				assert.equal(
+					hasDisabledAttrOnTag(matchingTags[0] ?? ""),
+					false,
 					`Status button ${testId} must NEVER be disabled in AppointmentModal`,
 				);
 			}

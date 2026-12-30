@@ -15,6 +15,10 @@ import { describe, it } from 'node:test';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import {
+	findButtonTags,
+	findDisabledButtonTags,
+} from '../../../tests/helpers/htmlButtonAssertions.js';
+import {
 	EMERGENCY_SCENARIOS,
 	EMERGENCY_SCENARIO_LIST,
 	type EmergencyScenarioId,
@@ -251,12 +255,9 @@ describe('Emergency Rescue 6G — Honest Minimal Aid Suite', () => {
 			assert.equal(html.includes('cpr-metronome'), false);
 
 			// Zero disabled buttons
-			const buttons = html.match(/<button\b[^>]*>/gi) ?? [];
+			const buttons = findButtonTags(html);
 			assert.ok(buttons.length >= 4);
-			const disabledButtons = buttons.filter((tag) =>
-				/\sdisabled(?:=(?:"[^"]*"|'[^']*'|[^\s>]+))?(?=[\s/>])/i.test(tag.replace(/\bclass="[^"]*"/gi, '')),
-			);
-			assert.equal(disabledButtons.length, 0);
+			assert.equal(findDisabledButtonTags(html).length, 0);
 
 			// Strictly 1 Primary CTA (#0d9488 -> bg-[var(--primary)])
 			const primaryMatches = buttons.filter((tag) => tag.includes('bg-[var(--primary)]'));

@@ -18,6 +18,11 @@ import { describe, it, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import React from "react";
 import { renderToString, renderToStaticMarkup } from "react-dom/server";
+import {
+	findButtonTags,
+	findDisabledButtonTags,
+	hasDisabledAttrOnTag,
+} from "../../tests/helpers/htmlButtonAssertions.js";
 
 import { useAppStore } from "../../store/appStore";
 import { usePatientStore } from "../../store/patientStore";
@@ -105,8 +110,7 @@ describe("Clinical Workflow — Stage 2: Odontogram Studio & Physiological Norm 
 			</AppLogicProvider>,
 		);
 		assert.ok(typeof html === "string");
-		const disabledButtons = html.match(/<button[^>]*\bdisabled\b(?!:)[^>]*>/gi);
-		assert.equal(disabledButtons, null, "Odontogram buttons must never be disabled");
+		assert.deepEqual(findDisabledButtonTags(html), [], "Odontogram buttons must never be disabled");
 	});
 
 	it("4. updates tooth state in visitStore and verifies reactivity", () => {
@@ -141,7 +145,11 @@ describe("Clinical Workflow — Stage 3: Chairside EMR Toolbar & Doctor Autonomy
 		assert.ok(html.includes('data-testid="btn-chairside-prescriptions-toolbar"'));
 
 		// Autonomy: 0 disabled buttons in unlocked active state
-		assert.ok(!html.includes('data-testid="btn-chairside-physiological-norm" disabled'));
+		const normTags = findButtonTags(html).filter((tag) =>
+			tag.includes('data-testid="btn-chairside-physiological-norm"'),
+		);
+		assert.equal(normTags.length, 1, "Expected btn-chairside-physiological-norm button");
+		assert.equal(hasDisabledAttrOnTag(normTags[0] ?? ""), false, "Physiological norm button must never be disabled");
 	});
 
 	it("6. renders ScheduleMobileBottomBar with Apple HIG touch targets >= 44x44px", () => {
@@ -184,8 +192,7 @@ describe("Clinical Workflow — Stage 4: Treatment Plans 3-Tier Autonomy & Exact
 		);
 
 		// Zero disabled buttons (Doctor Autonomy)
-		const disabledButtons = html.match(/<button[^>]*\bdisabled\b(?!:)[^>]*>/gi);
-		assert.equal(disabledButtons, null, "TreatmentPlanStudioModal buttons must never be disabled");
+		assert.deepEqual(findDisabledButtonTags(html), [], "TreatmentPlanStudioModal buttons must never be disabled");
 	});
 });
 

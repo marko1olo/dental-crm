@@ -25,6 +25,7 @@ import assert from "node:assert/strict";
 import test, { describe } from "node:test";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { hasDisabledAttrOnTag } from "../../tests/helpers/htmlButtonAssertions.js";
 import { z } from "zod";
 
 import {
@@ -208,7 +209,6 @@ function assertCleanRenderedUiHtml(
 	let primaryCount = 0;
 	for (const btn of buttons) {
 		const cls = getClassAttr(btn.attrs);
-		const nonClassAttrs = btn.attrs.replace(/\bclass="[^"]*"/gi, "");
 		if (/\bbg-\[var\(--teal\b/.test(cls) && !cls.includes("var(--teal)/")) {
 			assert.fail(
 				formatDiagnostic(
@@ -223,7 +223,7 @@ function assertCleanRenderedUiHtml(
 			primaryCount++;
 		}
 		if (
-			/\bdisabled\b/i.test(nonClassAttrs) &&
+			hasDisabledAttrOnTag(`<button${btn.attrs}>`) &&
 			/^(?:Сохранить|Печать|Оплатить|Создать|Записать|Новый|Завершить|Принять оплату|Оформить возврат)/i.test(
 				btn.text,
 			)

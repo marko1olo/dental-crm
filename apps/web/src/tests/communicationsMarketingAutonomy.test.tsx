@@ -13,6 +13,11 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import {
+	findButtonTags,
+	findDisabledButtonTags,
+	hasDisabledAttrOnTag,
+} from "./helpers/htmlButtonAssertions.js";
 import { CommunicationsView } from "../CommunicationsView.js";
 import { CampaignPanel } from "../components/communications/CampaignPanel.js";
 import { showToast } from "../components/GlobalToast.js";
@@ -162,16 +167,13 @@ describe("CommunicationsView Autonomy & Button Accessibility (Mandate 8e, 8n)", 
 		assert.ok(html.includes("Подтвердить приём: Барабаш С.В."));
 
 		// Verify close button exists and is NOT disabled
-		const closeButtonIdx = html.indexOf(
-			'aria-label="Закрыть задачу связи: Подтвердить приём: Барабаш С.В."',
+		const closeButtonTags = findButtonTags(html).filter((tag) =>
+			tag.includes('aria-label="Закрыть задачу связи: Подтвердить приём: Барабаш С.В."'),
 		);
-		assert.ok(closeButtonIdx !== -1, "Close task button must exist in markup");
-
-		const closeBtnTagStart = html.lastIndexOf("<button", closeButtonIdx);
-		const closeBtnTagEnd = html.indexOf(">", closeButtonIdx);
-		const closeButtonOpenTag = html.slice(closeBtnTagStart, closeBtnTagEnd + 1);
+		assert.equal(closeButtonTags.length, 1, "Close task button must exist in markup");
+		const closeButtonOpenTag = closeButtonTags[0] ?? "";
 		assert.equal(
-			/\bdisabled\b(?!:)/.test(closeButtonOpenTag),
+			hasDisabledAttrOnTag(closeButtonOpenTag),
 			false,
 			"Close task button must NOT have HTML disabled attribute when outcome is not yet selected (Mandate 8e)",
 		);
@@ -258,7 +260,7 @@ describe("MarketingView Autonomy & Recall Patient List (Mandates 8e, 8n)", () =>
 		assert.ok(recallsHtml.includes('data-testid="marketing-recalls-container"'));
 		assert.ok(recallsHtml.includes('data-testid="patient-recalls-hub-modal"'));
 		assert.ok(recallsHtml.includes("Плановые профосмотры и профгигиена"));
-		assert.equal(/\bdisabled\b(?!:)/.test(recallsHtml), false);
+		assert.deepEqual(findDisabledButtonTags(recallsHtml), []);
 	});
 });
 
@@ -289,11 +291,12 @@ describe("CampaignPanel Autonomy & 1-Click Defaults (Mandates 8e, 8n)", () => {
 		assert.ok(html.includes("Создать и посмотреть получателей"));
 		const btnIdx = html.indexOf("Создать и посмотреть получателей");
 		const btnTagStart = html.lastIndexOf("<button", btnIdx);
-		const btnTagEnd = html.indexOf(">", btnTagStart);
-		const btnTag = html.slice(btnTagStart, btnTagEnd + 1);
+		assert.ok(btnTagStart !== -1, "Create campaign button must render <button>");
+		const btnTag = findButtonTags(html.slice(btnTagStart))[0] ?? "";
+		assert.ok(btnTag.length > 0, "Create campaign button opening tag must parse");
 
 		assert.equal(
-			/\bdisabled\b(?!:)/.test(btnTag),
+			hasDisabledAttrOnTag(btnTag),
 			false,
 			"Create campaign button must NOT have HTML disabled attribute when not busy (Mandate 8e)",
 		);

@@ -2,6 +2,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import React from "react";
 import { renderToString } from "react-dom/server";
+import { hasDisabledAttrOnTag } from "./helpers/htmlButtonAssertions.js";
 
 import {
 	calculateActivePatientCriticalBadges,
@@ -25,8 +26,11 @@ import {
 import { EmergencyRescueModal } from "../components/emergency/EmergencyRescueModal";
 
 function hasDisabledHtmlAttribute(tag: string): boolean {
-	const attrsWithoutClass = tag.replace(/\bclass="[^"]*"/gi, "");
-	return /\sdisabled(?:=(?:"[^"]*"|'[^']*'|[^\s>]+))?(?=[\s/>])/i.test(attrsWithoutClass);
+	if (/^<button\b/i.test(tag)) {
+		return hasDisabledAttrOnTag(tag);
+	}
+	const withoutAttrValues = tag.replace(/=\s*(?:"[^"]*"|'[^']*')/g, "");
+	return /\sdisabled(?:\s|>|\/|$)/i.test(withoutAttrValues);
 }
 
 describe("Red Team: Patient Allergy Guard & Medical Safety Inquisitor Suite", () => {

@@ -13,6 +13,7 @@ import React from "react";
 import { renderToString } from "react-dom/server";
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { findButtonTags, hasDisabledAttrOnTag } from "../../../tests/helpers/htmlButtonAssertions.js";
 import {
 	QuickAddChairModal,
 	CHAIR_COLOR_PRESETS,
@@ -187,8 +188,11 @@ describe("Wave 46 — StomX & IDENT Chair-Doctor Shift Assignment Parity Suite",
 			);
 
 			// Mandate 8e: Submit button exists and is enabled
-			assert.ok(html.includes("quick-add-chair-submit-btn"), "Submit button must be rendered");
-			assert.ok(!html.includes('disabled=""') || !html.includes('disabled'), "Submit button must not be disabled");
+			const submitTags = findButtonTags(html).filter((tag) =>
+				tag.includes("quick-add-chair-submit-btn"),
+			);
+			assert.equal(submitTags.length, 1, "Submit button must be rendered");
+			assert.equal(hasDisabledAttrOnTag(submitTags[0] ?? ""), false, "Submit button must not be disabled");
 
 			// Doctor selection chips
 			assert.ok(html.includes("quick-add-chair-doc-chip-doc-1"), "Doctor 1 chip rendered");

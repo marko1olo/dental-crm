@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import React from "react";
 import { renderToString } from "react-dom/server";
 import { ChairsideCopilotHUD } from "../ChairsideCopilotHUD";
-import { findButtonTags } from "../../../tests/helpers/htmlButtonAssertions.js";
+import { findButtonTags, hasDisabledAttrOnTag } from "../../../tests/helpers/htmlButtonAssertions.js";
 
 describe("ChairsideCopilotHUD Component Tests", () => {
   it("1. renders expanded HUD panel with 1-line header and brand badge", () => {
@@ -438,9 +438,11 @@ describe("ChairsideCopilotHUD Component Tests", () => {
       />
     );
 
-    assert.ok(html.includes("btn-chairside-send"));
-    // Ensure send button does NOT have disabled attribute (strip class="..." so Tailwind disabled: variants do not collide)
-    assert.doesNotMatch(html.replace(/class="[^"]*"/g, ""), /btn-chairside-send[^>]*disabled|disabled[^>]*btn-chairside-send/);
+    const sendTags = findButtonTags(html).filter((tag) =>
+      tag.includes("btn-chairside-send"),
+    );
+    assert.equal(sendTags.length, 1, "Expected exactly 1 btn-chairside-send button");
+    assert.equal(hasDisabledAttrOnTag(sendTags[0] ?? ""), false, "Send button must never be disabled");
     assert.ok(html.includes("btn-chairside-mic"));
     assert.ok(html.includes("input-chairside-prompt"));
   });

@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { ImagingStudy } from "@dental/shared";
+import { findButtonTags, hasDisabledAttrOnTag } from "../../tests/helpers/htmlButtonAssertions.js";
 import { DEMO_SHOWCASE_ORG_ID } from "@dental/shared";
 import {
 	fetchAnonymizedStudyDicomApi,
@@ -397,8 +398,11 @@ describe("H-65 Cold Media API, Radiology Archive UI & Reverse Wire Integrity (6G
 				</tbody>
 			</table>,
 		);
-		assert.ok(hydratingBtnHtml.includes("btn-hydrate-study-study-ui-1"));
-		assert.ok(hydratingBtnHtml.includes("disabled"));
+		const hydrateBtnTags = findButtonTags(hydratingBtnHtml).filter((tag) =>
+			tag.includes("btn-hydrate-study-study-ui-1"),
+		);
+		assert.equal(hydrateBtnTags.length, 1);
+		assert.equal(hasDisabledAttrOnTag(hydrateBtnTags[0] ?? ""), true);
 
 		const hydratingStateHtml = renderToStaticMarkup(
 			<table>
