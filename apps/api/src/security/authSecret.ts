@@ -16,7 +16,7 @@
  *    перезапуск dev-сервера. Файл в .gitignore (.data/ игнорируется целиком).
  */
 
-import { randomBytes } from "node:crypto";
+import { createHmac, randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { createApiLogger } from "../observability/logger.js";
@@ -84,6 +84,47 @@ function loadOrCreateDevSecret(): string {
 }
 
 /**
+ * Rejects banned public repo literals in every environment and enforces minimum
+ * production length when `strictMinLength` is true.
+ */
+export function assertNonBannedSecret(
+	secret: string,
+	envName: string,
+	strictMinLength: boolean,
+): string {
+	if (BANNED_SECRETS.has(secret)) {
+		throw new Error(
+			`${envName} равен публичному демо-значению из репозитория. Задайте уникальный секрет.`,
+		);
+	}
+	if (strictMinLength && secret.length < MIN_PRODUCTION_SECRET_LENGTH) {
+		throw new Error(
+			`${envName} слишком короткий для production (нужно >= ${MIN_PRODUCTION_SECRET_LENGTH} символов).`,
+		);
+	}
+	return secret;
+}
+
+/**
+ * Derives a domain-separated subkey from an explicit `AUTH_TOKEN_SECRET` env var
+ * without reading or creating `.data/dev-auth-secret` and without exposing the
+ * raw session-signing key to sibling subsystems.
+ */
+export function deriveAuthTokenEnvDomainSecret(
+	domain: string,
+	options?: { readonly strictMinLength?: boolean | undefined },
+): string | null {
+	const configured = process.env.AUTH_TOKEN_SECRET?.trim();
+	if (!configured) return null;
+	const validated = assertNonBannedSecret(
+		configured,
+		"AUTH_TOKEN_SECRET",
+		Boolean(options?.strictMinLength),
+	);
+	return createHmac("sha256", validated).update(domain, "utf8").digest("hex");
+}
+
+/**
  * Секрет подписи всех токенов (кабинет клиники, сотрудник, портал пациента).
  * Бросает исключение в production, если секрет не настроен или слабый.
  */
@@ -93,17 +134,11 @@ export function authTokenSecret(): string {
 	const configured = process.env.AUTH_TOKEN_SECRET?.trim();
 
 	if (configured) {
-		if (BANNED_SECRETS.has(configured)) {
-			throw new Error(
-				"AUTH_TOKEN_SECRET равен публичному демо-значению из репозитория. Задайте уникальный секрет.",
-			);
-		}
-		if (isProduction() && configured.length < MIN_PRODUCTION_SECRET_LENGTH) {
-			throw new Error(
-				`AUTH_TOKEN_SECRET слишком короткий для production (нужно >= ${MIN_PRODUCTION_SECRET_LENGTH} символов).`,
-			);
-		}
-		cachedSecret = configured;
+		cachedSecret = assertNonBannedSecret(
+			configured,
+			"AUTH_TOKEN_SECRET",
+			isProduction(),
+		);
 		return cachedSecret;
 	}
 

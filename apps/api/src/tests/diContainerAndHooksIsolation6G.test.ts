@@ -395,10 +395,12 @@ describe("DI Container (H-69 / W68) & Fastify Plugin Hook Isolation 6G", () => {
 
 	it("4. Lab Portal Token Security isolates per-container ephemeral secrets and obeys DI clock", () => {
 		const prevLab = process.env.LAB_PORTAL_SECRET;
+		const prevAuthToken = process.env.AUTH_TOKEN_SECRET;
 		const prevJwt = process.env.JWT_SECRET;
 		const prevAuth = process.env.AUTH_SECRET;
 		try {
 			delete process.env.LAB_PORTAL_SECRET;
+			delete process.env.AUTH_TOKEN_SECRET;
 			delete process.env.JWT_SECRET;
 			delete process.env.AUTH_SECRET;
 
@@ -441,8 +443,13 @@ describe("DI Container (H-69 / W68) & Fastify Plugin Hook Isolation 6G", () => {
 			assert.equal(expiredLegacy.reason, "OrderExpired");
 		} finally {
 			if (prevLab !== undefined) process.env.LAB_PORTAL_SECRET = prevLab;
+			else delete process.env.LAB_PORTAL_SECRET;
+			if (prevAuthToken !== undefined) process.env.AUTH_TOKEN_SECRET = prevAuthToken;
+			else delete process.env.AUTH_TOKEN_SECRET;
 			if (prevJwt !== undefined) process.env.JWT_SECRET = prevJwt;
+			else delete process.env.JWT_SECRET;
 			if (prevAuth !== undefined) process.env.AUTH_SECRET = prevAuth;
+			else delete process.env.AUTH_SECRET;
 		}
 	});
 
@@ -752,6 +759,7 @@ describe("DI Container (H-69 / W68) & Fastify Plugin Hook Isolation 6G", () => {
 	});
 
 	it("9. createDenteApiContainer isolates directStorageEphemeralSecret, MDLP unsigned sandbox & SSRF HTTPS policy without NODE_ENV", async () => {
+		const prevAuthTokenSecret = process.env.AUTH_TOKEN_SECRET;
 		const prevAuthSecret = process.env.AUTH_SECRET;
 		const prevJwtSecret = process.env.JWT_SECRET;
 		const prevStorageSecret = process.env.STORAGE_SIGNING_SECRET;
@@ -761,6 +769,7 @@ describe("DI Container (H-69 / W68) & Fastify Plugin Hook Isolation 6G", () => {
 		const prevCrptThumb = process.env.CRPT_CERT_THUMBPRINT;
 		const prevCryptoThumb = process.env.CRYPTOPRO_THUMBPRINT;
 		try {
+			delete process.env.AUTH_TOKEN_SECRET;
 			delete process.env.AUTH_SECRET;
 			delete process.env.JWT_SECRET;
 			delete process.env.STORAGE_SIGNING_SECRET;
@@ -853,6 +862,8 @@ describe("DI Container (H-69 / W68) & Fastify Plugin Hook Isolation 6G", () => {
 			);
 			await strictC.dispose();
 		} finally {
+			if (prevAuthTokenSecret !== undefined) process.env.AUTH_TOKEN_SECRET = prevAuthTokenSecret;
+			else delete process.env.AUTH_TOKEN_SECRET;
 			if (prevAuthSecret !== undefined) process.env.AUTH_SECRET = prevAuthSecret;
 			else delete process.env.AUTH_SECRET;
 			if (prevJwtSecret !== undefined) process.env.JWT_SECRET = prevJwtSecret;

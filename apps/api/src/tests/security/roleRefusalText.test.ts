@@ -4,6 +4,7 @@ import path from "node:path";
 import test, { describe } from "node:test";
 import Fastify, { type FastifyInstance } from "fastify";
 import { requireNonDoctorAccess } from "../../accessGuard.js";
+import { isPlainRecord } from "../../lib/safeHttpJson.js";
 import { authTokenSecret } from "../../security/authSecret.js";
 import {
 	enforcePermissionWhenStaffKnown,
@@ -53,6 +54,14 @@ import { signToken } from "../../utils/cryptoHelper.js";
 const ORG = "11111111-1111-4111-8111-111111111111";
 const USER = "22222222-2222-4222-8222-222222222222";
 
+function readJsonRecord(raw: unknown): Record<string, unknown> {
+	assert.ok(
+		isPlainRecord(raw),
+		`Ожидался JSON-объект ответа, получено: ${typeof raw}`,
+	);
+	return raw;
+}
+
 /** Любая латиница. Именно она гасит фразу фильтром клиента. */
 const LATIN = /[A-Za-z]/;
 
@@ -79,12 +88,12 @@ function loadClientFailurePattern(): RegExp {
 		/export const technicalWorkflowFailurePattern\s*=\s*(\/.*\/[a-z]*);/s.exec(
 			source,
 		);
+	const literal = declaration?.[1];
 	assert.ok(
-		declaration?.[1],
+		literal,
 		`В ${file} не найдено объявление technicalWorkflowFailurePattern. ` +
 			"Тест не имеет права угадывать фильтр клиента: обновите разбор объявления.",
 	);
-	const literal = declaration[1] as string;
 	const lastSlash = literal.lastIndexOf("/");
 	return new RegExp(literal.slice(1, lastSlash), literal.slice(lastSlash + 1));
 }
@@ -184,8 +193,9 @@ describe("текст отказа по роли доходит до челове
 	test("у каждой роли матрицы есть русская подпись, у каждого права — русское действие", () => {
 		for (const role of ROLES_IN_MATRIX) {
 			const missing = missingPermissionsFor(role);
-			if (missing.length === 0) continue; // owner и admin: отказывать нечем.
-			const message = permissionRefusalMessage(role, missing[0] as Permission);
+			const firstMissing = missing[0];
+			if (!firstMissing) continue; // owner и admin: отказывать нечем.
+			const message = permissionRefusalMessage(role, firstMissing);
 			assert.ok(
 				!/роль в клинике не настроена/.test(message),
 				`Роль «${role}» есть в матрице, но подписи у неё нет — отказ выдаёт её за ненастроенную: ${message}`,
@@ -419,7 +429,7 @@ describe("тело ответа 403 действительно несёт это
 		await app.close();
 		return {
 			statusCode: response.statusCode,
-			body: response.json() as Record<string, unknown>,
+			body: readJsonRecord(response.json()),
 		};
 	}
 
@@ -476,7 +486,7 @@ describe("тело ответа 403 действительно несёт это
 		});
 		await app.close();
 		assert.equal(response.statusCode, 401);
-		const json = response.json() as Record<string, unknown>;
+		const json = readJsonRecord(response.json());
 		assert.equal(json.error, "StaffAuthRequired");
 	});
 

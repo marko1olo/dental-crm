@@ -47,11 +47,15 @@ describe("Domain 60 Dental Lab Fixer Verification Suite", () => {
 	describe("SEV-1.1 & SEV-1.2: Ephemeral Secrets and Zero Hardcoded Fallbacks", () => {
 		it("generates random ephemeral secret in test/dev environment without hardcoded fallback", () => {
 			const originalNodeEnv = process.env.NODE_ENV;
+			const originalAuthTokenSecret = process.env.AUTH_TOKEN_SECRET;
+			const originalStorageSecret = process.env.STORAGE_SIGNING_SECRET;
 			const originalAuthSecret = process.env.AUTH_SECRET;
 			const originalJwtSecret = process.env.JWT_SECRET;
 			const originalLabSecret = process.env.LAB_PORTAL_SECRET;
 
 			try {
+				delete process.env.AUTH_TOKEN_SECRET;
+				delete process.env.STORAGE_SIGNING_SECRET;
 				delete process.env.AUTH_SECRET;
 				delete process.env.JWT_SECRET;
 				delete process.env.LAB_PORTAL_SECRET;
@@ -87,6 +91,10 @@ describe("Domain 60 Dental Lab Fixer Verification Suite", () => {
 			} finally {
 				if (originalNodeEnv !== undefined) process.env.NODE_ENV = originalNodeEnv;
 				else delete process.env.NODE_ENV;
+				if (originalAuthTokenSecret !== undefined) process.env.AUTH_TOKEN_SECRET = originalAuthTokenSecret;
+				else delete process.env.AUTH_TOKEN_SECRET;
+				if (originalStorageSecret !== undefined) process.env.STORAGE_SIGNING_SECRET = originalStorageSecret;
+				else delete process.env.STORAGE_SIGNING_SECRET;
 				if (originalAuthSecret !== undefined) process.env.AUTH_SECRET = originalAuthSecret;
 				else delete process.env.AUTH_SECRET;
 				if (originalJwtSecret !== undefined) process.env.JWT_SECRET = originalJwtSecret;
@@ -98,11 +106,15 @@ describe("Domain 60 Dental Lab Fixer Verification Suite", () => {
 
 		it("throws FATAL_SECURITY_ERROR in production when secrets are missing", () => {
 			const originalNodeEnv = process.env.NODE_ENV;
+			const originalAuthTokenSecret = process.env.AUTH_TOKEN_SECRET;
+			const originalStorageSecret = process.env.STORAGE_SIGNING_SECRET;
 			const originalAuthSecret = process.env.AUTH_SECRET;
 			const originalJwtSecret = process.env.JWT_SECRET;
 			const originalLabSecret = process.env.LAB_PORTAL_SECRET;
 
 			try {
+				delete process.env.AUTH_TOKEN_SECRET;
+				delete process.env.STORAGE_SIGNING_SECRET;
 				delete process.env.AUTH_SECRET;
 				delete process.env.JWT_SECRET;
 				delete process.env.LAB_PORTAL_SECRET;
@@ -122,6 +134,10 @@ describe("Domain 60 Dental Lab Fixer Verification Suite", () => {
 			} finally {
 				if (originalNodeEnv !== undefined) process.env.NODE_ENV = originalNodeEnv;
 				else delete process.env.NODE_ENV;
+				if (originalAuthTokenSecret !== undefined) process.env.AUTH_TOKEN_SECRET = originalAuthTokenSecret;
+				else delete process.env.AUTH_TOKEN_SECRET;
+				if (originalStorageSecret !== undefined) process.env.STORAGE_SIGNING_SECRET = originalStorageSecret;
+				else delete process.env.STORAGE_SIGNING_SECRET;
 				if (originalAuthSecret !== undefined) process.env.AUTH_SECRET = originalAuthSecret;
 				else delete process.env.AUTH_SECRET;
 				if (originalJwtSecret !== undefined) process.env.JWT_SECRET = originalJwtSecret;

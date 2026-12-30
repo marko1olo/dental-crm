@@ -24,8 +24,7 @@
 
 import { and, eq, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
-import Fastify from "fastify";
-import { db, pool } from "../../db/client.js";
+import { pool } from "../../db/client.js";
 import {
 	appointments,
 	chairs,
@@ -41,7 +40,6 @@ import { registerScheduleRoutes } from "../../routes/schedule.js";
 import { registerToothHistoryRoutes } from "../../routes/odontogram/historyRoutes.js";
 import { registerWaitlistRoutes } from "../../routes/waitlist.js";
 import { authTokenSecret } from "../../security/authSecret.js";
-import { getRequestIdentity } from "../../security/identity.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 import {
 	fixtureUuid,
@@ -448,19 +446,32 @@ async function proveTheProbeCanGoGreen(app: FastifyInstance): Promise<void> {
 
 async function main(): Promise<void> {
 	// Периметровый секрет в этой проверке не участвует: измеряется изоляция арендатора.
+	const savedEnv = {
+		DENTE_CLINICAL_ALLOW_UNGUARDED_READS:
+			process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS,
+		DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS:
+			process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS,
+		DENTE_SCHEDULE_ALLOW_UNGUARDED_MUTATIONS:
+			process.env.DENTE_SCHEDULE_ALLOW_UNGUARDED_MUTATIONS,
+	};
 	process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS = "1";
 	process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS = "1";
 	process.env.DENTE_SCHEDULE_ALLOW_UNGUARDED_MUTATIONS = "1";
 
-	const app = await buildApp();
+	let app: FastifyInstance | undefined;
 	try {
+		app = await buildApp();
 		await purgeFixtureOrganizations([ORG_A, ORG_B]);
 		await seed();
 		await auditNullableOrganizationColumns();
 		await attemptCrossTenant(app);
 		await proveTheProbeCanGoGreen(app);
 	} finally {
-		await app.close();
+		for (const [key, value] of Object.entries(savedEnv)) {
+			if (value === undefined) Reflect.deleteProperty(process.env, key);
+			else process.env[key] = value;
+		}
+		if (app) await app.close();
 		// Приёмы посеянных клиник могли уехать на чужого пациента — уборка идёт по
 		// каталогу и снимает их вместе с организацией.
 		await withFixtureTenant(ORG_A, async (tx) => {

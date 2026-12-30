@@ -19,7 +19,6 @@ import { authTokenSecret } from "../../security/authSecret.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 import {
 	fixtureUuid,
-	isDatabaseUnavailable,
 	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "../support/fixtureOrganizations.js";
@@ -56,18 +55,18 @@ async function countAuditRows(action: string): Promise<{ events: number; clinica
 }
 
 test("medicalAuditTrail writes audit events outside READ ONLY transactions without TENANT_CTX_MODE_ESCALATION", async (suite) => {
-	let app: FastifyInstance;
+	let app: FastifyInstance | undefined;
 	let doctorToken: string;
 	let ownerToken: string;
 	let clinicToken: string;
-	let databaseReady = false;
 
 	before(async () => {
-		app = createTenantTestApp();
-		await registerDiagnocatRoutes(app);
-		registerPatientRecordsRoutes(app);
-		await registerProdoctorovRouteEndpoints(app);
-		await app.ready();
+		const instance = createTenantTestApp();
+		await registerDiagnocatRoutes(instance);
+		registerPatientRecordsRoutes(instance);
+		await registerProdoctorovRouteEndpoints(instance);
+		await instance.ready();
+		app = instance;
 
 		const secret = authTokenSecret();
 		clinicToken = signToken(
@@ -95,92 +94,84 @@ test("medicalAuditTrail writes audit events outside READ ONLY transactions witho
 			secret,
 		);
 
-		try {
-			await purgeFixtureOrganizations([ORG_ID]);
-			await withFixtureTenant(ORG_ID, async (tx) => {
-				await tx
-					.insert(organizations)
-					.values({
-						id: ORG_ID,
-						name: "Клиника Тест Аудита READ ONLY",
-						inn: "7701000011",
-						kpp: "770101001",
-						ogrn: "1237700000011",
-					})
-					.onConflictDoNothing();
+		await purgeFixtureOrganizations([ORG_ID]);
+		await withFixtureTenant(ORG_ID, async (tx) => {
+			await tx
+				.insert(organizations)
+				.values({
+					id: ORG_ID,
+					name: "Клиника Тест Аудита READ ONLY",
+					inn: "7701000011",
+					kpp: "770101001",
+					ogrn: "1237700000011",
+				})
+				.onConflictDoNothing();
 
-				await tx
-					.insert(clinics)
-					.values({
-						id: CLINIC_ID,
+			await tx
+				.insert(clinics)
+				.values({
+					id: CLINIC_ID,
+					organizationId: ORG_ID,
+					name: "Отделение Тест Аудита",
+					address: "г. Москва, ул. Тестовая, д. 1",
+					phone: "+74950000011",
+				})
+				.onConflictDoNothing();
+
+			await tx
+				.insert(users)
+				.values([
+					{
+						id: DOCTOR_USER_ID,
 						organizationId: ORG_ID,
-						name: "Отделение Тест Аудита",
-						address: "г. Москва, ул. Тестовая, д. 1",
-						phone: "+74950000011",
-					})
-					.onConflictDoNothing();
-
-				await tx
-					.insert(users)
-					.values([
-						{
-							id: DOCTOR_USER_ID,
-							organizationId: ORG_ID,
-							role: "doctor",
-							canSignMedicalRecords: true,
-							fullName: "Врач Тестовый",
-						},
-						{
-							id: OWNER_USER_ID,
-							organizationId: ORG_ID,
-							role: "owner",
-							canSignMedicalRecords: true,
-							fullName: "Владелец Тестовый",
-						},
-					])
-					.onConflictDoNothing();
-
-				await tx
-					.insert(patients)
-					.values({
-						id: PATIENT_ID,
+						role: "doctor",
+						canSignMedicalRecords: true,
+						fullName: "Врач Тестовый",
+					},
+					{
+						id: OWNER_USER_ID,
 						organizationId: ORG_ID,
-						fullName: "Пациент Тестов Аудитович",
-						birthDate: "1990-05-15",
-						phone: "+79990001122",
-						status: "active",
-					})
-					.onConflictDoNothing();
+						role: "owner",
+						canSignMedicalRecords: true,
+						fullName: "Владелец Тестовый",
+					},
+				])
+				.onConflictDoNothing();
 
-				await tx
-					.insert(radiologyAiReports)
-					.values({
-						id: REPORT_ID,
-						organizationId: ORG_ID,
-						patientId: PATIENT_ID,
-						reportUrl: "https://example.test/reports/audit-test",
-						odontogramData: { tooth_46: { caries: true } },
-					})
-					.onConflictDoNothing();
-			});
-			databaseReady = true;
-		} catch (err) {
-			if (!isDatabaseUnavailable(err)) throw err;
-		}
+			await tx
+				.insert(patients)
+				.values({
+					id: PATIENT_ID,
+					organizationId: ORG_ID,
+					fullName: "Пациент Тестов Аудитович",
+					birthDate: "1990-05-15",
+					phone: "+79990001122",
+					status: "active",
+				})
+				.onConflictDoNothing();
+
+			await tx
+				.insert(radiologyAiReports)
+				.values({
+					id: REPORT_ID,
+					organizationId: ORG_ID,
+					patientId: PATIENT_ID,
+					reportUrl: "https://example.test/reports/audit-test",
+					odontogramData: { tooth_46: { caries: true } },
+				})
+				.onConflictDoNothing();
+		});
 	});
 
 	after(async () => {
 		try {
-			await app.close();
+			await app?.close();
 		} finally {
-			if (databaseReady) {
-				await purgeFixtureOrganizations([ORG_ID]);
-			}
+			await purgeFixtureOrganizations([ORG_ID]);
 		}
 	});
 
 	await suite.test("withTenantReadCtx still rejects direct write escalation", async () => {
-		assert.ok(databaseReady, "PostgreSQL 18 должна быть доступна");
 		await assert.rejects(
 			async () => {
 				await withTenantReadCtx(ORG_ID, async () => {
@@ -194,8 +185,7 @@ test("medicalAuditTrail writes audit events outside READ ONLY transactions witho
 	});
 
 	await suite.test("GET diagnocat/clinical-ai reports persists VIEW_DIAGNOSIS in PG18", async () => {
-		assert.ok(databaseReady, "PostgreSQL 18 должна быть доступна");
-
+		assert.ok(app, "Fastify instance must be initialized");
 		const before = await countAuditRows("VIEW_DIAGNOSIS");
 
 		const resLegacy = await app.inject({
@@ -232,8 +222,7 @@ test("medicalAuditTrail writes audit events outside READ ONLY transactions witho
 	});
 
 	await suite.test("GET patient records persists VIEW_PATIENT_MEDICAL_RECORDS and removed /emk alias returns 404", async () => {
-		assert.ok(databaseReady, "PostgreSQL 18 должна быть доступна");
-
+		assert.ok(app, "Fastify instance must be initialized");
 		const before = await countAuditRows("VIEW_PATIENT_MEDICAL_RECORDS");
 
 		const resRecords = await app.inject({
@@ -262,8 +251,7 @@ test("medicalAuditTrail writes audit events outside READ ONLY transactions witho
 	});
 
 	await suite.test("GET medflex webhook-logs persists VIEW_MEDFLEX_WEBHOOK_LOGS in PG18", async () => {
-		assert.ok(databaseReady, "PostgreSQL 18 должна быть доступна");
-
+		assert.ok(app, "Fastify instance must be initialized");
 		const before = await countAuditRows("VIEW_MEDFLEX_WEBHOOK_LOGS");
 
 		const res = await app.inject({

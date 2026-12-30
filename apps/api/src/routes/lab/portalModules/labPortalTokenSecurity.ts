@@ -1,6 +1,10 @@
 import crypto from "node:crypto";
 import { z } from "zod";
 import type { EphemeralSecretSlot, SystemClock } from "../../../di/types.js";
+import {
+	assertNonBannedSecret,
+	deriveAuthTokenEnvDomainSecret,
+} from "../../../security/authSecret.js";
 import { explicitProductionModeActive } from "../../../security/bypass.js";
 import { signToken, verifyToken } from "../../../utils/cryptoHelper.js";
 import { createApiLogger, safeLogError } from "../../../observability/logger.js";
@@ -30,18 +34,39 @@ export interface LabPortalTokenSecurityDeps {
  * В dev/test генерируется надежный динамический ключ (изолированно в DI-контейнере при наличии).
  */
 export function getLabPortalSecret(deps?: LabPortalTokenSecurityDeps): string {
-	const configured =
-		deps?.secret?.trim() ||
-		process.env.LAB_PORTAL_SECRET ||
-		process.env.JWT_SECRET ||
-		process.env.AUTH_SECRET;
-	if (configured) {
-		return configured;
-	}
 	const allowEphemeral = deps?.allowEphemeralSecret ?? !explicitProductionModeActive();
+	const strictMinLength = !allowEphemeral;
+
+	const explicitSecret = deps?.secret?.trim();
+	if (explicitSecret) {
+		return assertNonBannedSecret(explicitSecret, "LAB_PORTAL_SECRET", strictMinLength);
+	}
+
+	const dedicated = process.env.LAB_PORTAL_SECRET?.trim();
+	if (dedicated) {
+		return assertNonBannedSecret(dedicated, "LAB_PORTAL_SECRET", strictMinLength);
+	}
+
+	const derivedFromAuthToken = deriveAuthTokenEnvDomainSecret("dente-lab-portal-v1", {
+		strictMinLength,
+	});
+	if (derivedFromAuthToken) {
+		return derivedFromAuthToken;
+	}
+
+	const legacyJwt = process.env.JWT_SECRET?.trim();
+	if (legacyJwt) {
+		return assertNonBannedSecret(legacyJwt, "JWT_SECRET", strictMinLength);
+	}
+
+	const legacyAuth = process.env.AUTH_SECRET?.trim();
+	if (legacyAuth) {
+		return assertNonBannedSecret(legacyAuth, "AUTH_SECRET", strictMinLength);
+	}
+
 	if (!allowEphemeral) {
 		throw new Error(
-			"FATAL_SECURITY_ERROR: LAB_PORTAL_SECRET, JWT_SECRET, or AUTH_SECRET must be explicitly configured in production environment!",
+			"FATAL_SECURITY_ERROR: LAB_PORTAL_SECRET, AUTH_TOKEN_SECRET, JWT_SECRET, or AUTH_SECRET must be explicitly configured in production environment!",
 		);
 	}
 	if (deps?.ephemeralSecretCache) {

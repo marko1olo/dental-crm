@@ -6,6 +6,7 @@ import Fastify from "fastify";
 import { WebSocket, WebSocketServer } from "ws";
 import { isDemoShowcaseMode } from "../../accessGuard.js";
 import { withResilientTransaction } from "../../db/resilientTransaction.js";
+import { isPlainRecord } from "../../lib/safeHttpJson.js";
 import { cacheHeadersPlugin, clearAllCache } from "../../plugins/cacheHeaders.js";
 import { extractTenantId } from "../../plugins/idempotencyModules/idempotencyHeaderParser.js";
 import {
@@ -22,7 +23,6 @@ import {
 	isRouteAllowedForTunnel,
 	loadCloudRelayConfigFromEnv,
 	type TunnelRequestPayload,
-	type TunnelResponsePayload,
 } from "../../services/cloudRelayClient.js";
 import { ServerHealthWatchdog } from "../../services/system/ServerHealthWatchdog.js";
 import { wsBroker, type WsClientSocket } from "../../services/websocketBroker.js";
@@ -99,20 +99,16 @@ describe("Wave 15 Platform Security, Plugins, RLS & Transports Regression Suite"
 
 	it("[W15-SEC-02] blocks pre-auth x-organization-id tenant spoofing in idempotency & cacheHeaders and emits Idempotency-Key", async () => {
 		const victimOrg = "11111111-1111-4111-8111-111111111111";
-		const spoofedReq = {
-			headers: { "x-organization-id": victimOrg },
-			params: { organizationId: victimOrg },
-			body: { organizationId: victimOrg, clinicId: victimOrg },
-			query: {},
-		} as unknown as Parameters<typeof extractTenantId>[0];
-
-		assert.strictEqual(extractTenantId(spoofedReq), null);
 
 		const app = Fastify({ logger: false });
 		await app.register(idempotencyPlugin);
 		await app.register(cacheHeadersPlugin);
 
 		let counter = 0;
+		app.post("/api/test/extract-tenant/:organizationId", async (request) => {
+			return { tenantId: extractTenantId(request) };
+		});
+
 		app.post("/api/test/idem", async (_req, reply) => {
 			counter++;
 			return reply.code(201).send({ ok: true, counter });
@@ -124,6 +120,18 @@ describe("Wave 15 Platform Security, Plugins, RLS & Transports Regression Suite"
 		});
 
 		await app.ready();
+
+		const spoofExtractRes = await app.inject({
+			method: "POST",
+			url: `/api/test/extract-tenant/${victimOrg}`,
+			headers: {
+				"x-organization-id": victimOrg,
+				"idempotency-key": generateUuidV7(),
+			},
+			payload: { organizationId: victimOrg, clinicId: victimOrg },
+		});
+		assert.strictEqual(spoofExtractRes.statusCode, 200);
+		assert.deepStrictEqual(spoofExtractRes.json(), { tenantId: null });
 
 		const key = generateUuidV7();
 		const resPost = await app.inject({
@@ -231,7 +239,7 @@ describe("Wave 15 Platform Security, Plugins, RLS & Transports Regression Suite"
 		try {
 			wsBroker.broadcastToUser(orgId, "user-rec", {
 				type: "NOTIFICATION",
-				payload: { note: "Пациент с К04.0 пульпит зуба 16" },
+				payload: { note: "Пациент с K04.0 пульпит зуба 16" },
 			});
 			wsBroker.broadcastToUser(orgId, "user-doc", {
 				type: "CLINICAL_EMR_UPDATED",
@@ -274,13 +282,13 @@ describe("Wave 15 Platform Security, Plugins, RLS & Transports Regression Suite"
 				let receivedQuery: string | undefined;
 				const httpServer: Server = createServer();
 				const wss = new WebSocketServer({ noServer: true });
-				let serverWs: WebSocket | null = null;
+				const activeServerWs: { socket: WebSocket | null } = { socket: null };
 
 				httpServer.on("upgrade", (req: IncomingMessage, socket, head) => {
 					receivedAuthHeader = req.headers.authorization;
 					receivedQuery = req.url;
 					wss.handleUpgrade(req, socket, head, (ws) => {
-						serverWs = ws;
+						activeServerWs.socket = ws;
 						wss.emit("connection", ws, req);
 					});
 				});
@@ -315,10 +323,15 @@ describe("Wave 15 Platform Security, Plugins, RLS & Transports Regression Suite"
 					assert.strictEqual(receivedAuthHeader, "Bearer secret-header-token");
 					assert.ok(!receivedQuery?.includes("secret-header-token"));
 
-					const responses: TunnelResponsePayload[] = [];
+					const responses: Array<{ id?: string | undefined; statusCode?: number | undefined }> = [];
 					ws.on("message", (raw) => {
-						const msg = JSON.parse(raw.toString()) as TunnelResponsePayload;
-						if (msg.type === "HTTP_RESPONSE") responses.push(msg);
+						const parsed: unknown = JSON.parse(raw.toString());
+						if (isPlainRecord(parsed) && parsed.type === "HTTP_RESPONSE") {
+							responses.push({
+								id: typeof parsed.id === "string" ? parsed.id : undefined,
+								statusCode: typeof parsed.statusCode === "number" ? parsed.statusCode : undefined,
+							});
+						}
 					});
 
 					const mismatchReq: TunnelRequestPayload = {
@@ -353,7 +366,7 @@ describe("Wave 15 Platform Security, Plugins, RLS & Transports Regression Suite"
 					assert.strictEqual(capturedHeaders["x-organization-id"], undefined);
 				} finally {
 					client.stop();
-					if (serverWs) (serverWs as WebSocket).close();
+					activeServerWs.socket?.close();
 					wss.close();
 					await new Promise<void>((resolve) => httpServer.close(() => resolve()));
 					await mockApp.close();

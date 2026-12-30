@@ -1,5 +1,9 @@
 import crypto from "node:crypto";
 import type { EphemeralSecretSlot } from "../di/types.js";
+import {
+	assertNonBannedSecret,
+	deriveAuthTokenEnvDomainSecret,
+} from "../security/authSecret.js";
 import { explicitProductionModeActive } from "../security/bypass.js";
 import { getNetworkClockSkewMs } from "./cloudRelayClient.js";
 
@@ -79,19 +83,40 @@ export interface DirectStorageSecretOptions {
 }
 
 export function getDirectStorageSecret(options?: DirectStorageSecretOptions): string {
-	const configured =
-		process.env.AUTH_SECRET ||
-		process.env.JWT_SECRET ||
-		process.env.STORAGE_SIGNING_SECRET ||
-		process.env.LAB_PORTAL_SECRET;
-	if (configured) {
-		return configured;
-	}
 	const allowEphemeral =
 		options?.allowEphemeralSecret ?? !explicitProductionModeActive();
+	const strictMinLength = !allowEphemeral;
+
+	const dedicated = process.env.STORAGE_SIGNING_SECRET?.trim();
+	if (dedicated) {
+		return assertNonBannedSecret(dedicated, "STORAGE_SIGNING_SECRET", strictMinLength);
+	}
+
+	const derivedFromAuthToken = deriveAuthTokenEnvDomainSecret("dente-direct-storage-v1", {
+		strictMinLength,
+	});
+	if (derivedFromAuthToken) {
+		return derivedFromAuthToken;
+	}
+
+	const legacyAuth = process.env.AUTH_SECRET?.trim();
+	if (legacyAuth) {
+		return assertNonBannedSecret(legacyAuth, "AUTH_SECRET", strictMinLength);
+	}
+
+	const legacyJwt = process.env.JWT_SECRET?.trim();
+	if (legacyJwt) {
+		return assertNonBannedSecret(legacyJwt, "JWT_SECRET", strictMinLength);
+	}
+
+	const legacyLab = process.env.LAB_PORTAL_SECRET?.trim();
+	if (legacyLab) {
+		return assertNonBannedSecret(legacyLab, "LAB_PORTAL_SECRET", strictMinLength);
+	}
+
 	if (!allowEphemeral) {
 		throw new Error(
-			"FATAL_SECURITY_ERROR: AUTH_SECRET, JWT_SECRET, or STORAGE_SIGNING_SECRET must be configured for direct scan storage in production environment!",
+			"FATAL_SECURITY_ERROR: AUTH_SECRET, STORAGE_SIGNING_SECRET, AUTH_TOKEN_SECRET, or JWT_SECRET must be configured for direct scan storage in production environment!",
 		);
 	}
 	if (options?.ephemeralSecretCache) {
