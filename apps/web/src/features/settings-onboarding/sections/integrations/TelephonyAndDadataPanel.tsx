@@ -375,7 +375,7 @@ export const TelephonyAndDadataPanel: React.FC<TelephonyAndDadataPanelProps> = (
 					<div className="flex flex-wrap items-center justify-between gap-2">
 						<div className="flex items-center gap-2 min-w-0">
 							<Smartphone
-								className="w-4 h-4 text-[var(--primary)] shrink-0"
+								className="w-4 h-4 text-[var(--primary-text)] shrink-0"
 								aria-hidden="true"
 							/>
 							<h4 className="text-base font-semibold text-[var(--ink)] m-0">
@@ -420,7 +420,7 @@ export const TelephonyAndDadataPanel: React.FC<TelephonyAndDadataPanelProps> = (
 									data-testid="link-mobile-tel-dial"
 									className="inline-flex items-center justify-center gap-2 h-9 px-3.5 max-md:min-h-[44px] max-md:h-11 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-sm font-medium text-[var(--ink)] hover:bg-[var(--paper-soft)] transition-colors shrink-0"
 								>
-									<PhoneCall className="w-4 h-4 shrink-0 text-[var(--primary)]" aria-hidden="true" />
+									<PhoneCall className="w-4 h-4 shrink-0 text-[var(--primary-text)]" aria-hidden="true" />
 									<span>Позвонить через телефон</span>
 								</a>
 							) : (
@@ -429,7 +429,7 @@ export const TelephonyAndDadataPanel: React.FC<TelephonyAndDadataPanelProps> = (
 									variant="secondary"
 									size="md"
 									data-testid="link-mobile-tel-placeholder"
-									leftIcon={<PhoneCall className="w-4 h-4 shrink-0 text-[var(--primary)]" aria-hidden="true" />}
+									leftIcon={<PhoneCall className="w-4 h-4 shrink-0 text-[var(--primary-text)]" aria-hidden="true" />}
 									onClick={() => {
 										showToast("Введите номер телефона выше, чтобы начать вызов.", "info");
 										const el = document.querySelector<HTMLInputElement>(
@@ -638,7 +638,7 @@ export const TelephonyAndDadataPanel: React.FC<TelephonyAndDadataPanelProps> = (
 				<summary className="cursor-pointer select-none flex items-center justify-between gap-2 text-sm font-semibold text-[var(--ink)]">
 					<span className="flex items-center gap-2 min-w-0">
 						<PhoneCall
-							className="w-4 h-4 text-[var(--primary)] shrink-0"
+							className="w-4 h-4 text-[var(--primary-text)] shrink-0"
 							aria-hidden="true"
 						/>
 						<span>
@@ -794,7 +794,7 @@ export const TelephonyAndDadataPanel: React.FC<TelephonyAndDadataPanelProps> = (
 			>
 				<div className="flex items-center gap-2">
 					<Building2
-						className="w-4 h-4 text-[var(--primary)] shrink-0"
+						className="w-4 h-4 text-[var(--primary-text)] shrink-0"
 						aria-hidden="true"
 					/>
 					<h4 className="text-base font-semibold text-[var(--ink)] m-0">
@@ -821,7 +821,7 @@ export const TelephonyAndDadataPanel: React.FC<TelephonyAndDadataPanelProps> = (
 			>
 				<div className="flex items-center gap-2">
 					<Cloud
-						className="w-4 h-4 text-[var(--primary)] shrink-0"
+						className="w-4 h-4 text-[var(--primary-text)] shrink-0"
 						aria-hidden="true"
 					/>
 					<h4 className="text-base font-semibold text-[var(--ink)] m-0">

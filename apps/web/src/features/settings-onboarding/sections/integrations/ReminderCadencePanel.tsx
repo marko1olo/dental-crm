@@ -362,7 +362,7 @@ export const ReminderCadencePanel: React.FC<ReminderCadencePanelProps> = ({
 			<DenteCard padding="md" className="space-y-4">
 				<div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
 					<div className="flex items-start gap-2.5">
-						<BellRing className="w-5 h-5 text-[var(--primary)] shrink-0 mt-0.5" aria-hidden="true" />
+						<BellRing className="w-5 h-5 text-[var(--primary-text)] shrink-0 mt-0.5" aria-hidden="true" />
 						<div>
 							<h4 className="text-base font-semibold text-[var(--ink)] m-0">
 								Каденция автоматических напоминаний пациентам
@@ -374,7 +374,7 @@ export const ReminderCadencePanel: React.FC<ReminderCadencePanelProps> = ({
 					</div>
 					<div className="flex items-center gap-2 shrink-0">
 						{justSaved ? (
-							<span className="inline-flex items-center gap-1 text-xs font-medium text-[var(--primary)]">
+							<span className="inline-flex items-center gap-1 text-xs font-medium text-[var(--primary-text)]">
 								<Check className="w-3.5 h-3.5" aria-hidden="true" />
 								Сохранено
 							</span>
@@ -407,7 +407,7 @@ export const ReminderCadencePanel: React.FC<ReminderCadencePanelProps> = ({
 						].join(" ")}
 					>
 						<span className="flex items-center gap-1.5 text-sm font-semibold text-[var(--ink)]">
-							{cadence.reminder24hEnabled ? <Check className="w-4 h-4 text-[var(--primary)] shrink-0" aria-hidden="true" /> : null}
+							{cadence.reminder24hEnabled ? <Check className="w-4 h-4 text-[var(--primary-text)] shrink-0" aria-hidden="true" /> : null}
 							<span>За 24 часа до приёма</span>
 						</span>
 						<span className="block text-xs font-normal text-[var(--ink-muted)] mt-0.5">
@@ -429,7 +429,7 @@ export const ReminderCadencePanel: React.FC<ReminderCadencePanelProps> = ({
 						].join(" ")}
 					>
 						<span className="flex items-center gap-1.5 text-sm font-semibold text-[var(--ink)]">
-							{cadence.reminder2hEnabled ? <Check className="w-4 h-4 text-[var(--primary)] shrink-0" aria-hidden="true" /> : null}
+							{cadence.reminder2hEnabled ? <Check className="w-4 h-4 text-[var(--primary-text)] shrink-0" aria-hidden="true" /> : null}
 							<span>За 2 часа до приёма</span>
 						</span>
 						<span className="block text-xs font-normal text-[var(--ink-muted)] mt-0.5">

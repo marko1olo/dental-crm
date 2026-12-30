@@ -130,7 +130,7 @@ export const EmergencyRestoreWizard: React.FC<EmergencyRestoreWizardProps> = ({
 							margin: 0,
 							fontSize: "15px",
 							fontWeight: 600,
-							color: "var(--ink, #1e293b)",
+							color: "var(--ink)",
 						}}
 					>
 						Пошаговый визард аварийного восстановления

@@ -227,7 +227,7 @@ export const FiscalTaxProfilesSection: React.FC<FiscalTaxProfilesSectionProps> =
 		>
 			<div className="flex flex-wrap items-center justify-between gap-2">
 				<div className="flex flex-wrap items-center gap-2 min-w-0">
-					<Percent className="w-4 h-4 shrink-0 text-[var(--primary)]" aria-hidden="true" />
+					<Percent className="w-4 h-4 shrink-0 text-[var(--primary-text)]" aria-hidden="true" />
 					<h4 className="text-sm font-semibold text-[var(--ink)] m-0">
 						Профиль НДС для чеков (медуслуги и розница)
 					</h4>

@@ -18,7 +18,7 @@ export const PricesImportActionToolbar: React.FC<
 				{importResult?.count !== undefined && (
 					<span
 						style={{
-							color: "var(--teal)",
+							color: "var(--teal-text)",
 							fontWeight: 600,
 							fontSize: "14px",
 							display: "inline-flex",
@@ -53,7 +53,7 @@ export const PricesImportActionToolbar: React.FC<
 					size="sm"
 					type="button"
 					onClick={onOpenDiffModal}
-					leftIcon={<Sparkles size={15} className="text-[var(--teal)] shrink-0" />}
+					leftIcon={<Sparkles size={15} className="text-[var(--teal-text)] shrink-0" />}
 				>
 					<span>Сопоставление с каталогом услуг</span>
 				</DenteButton>

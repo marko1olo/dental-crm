@@ -27,10 +27,10 @@ export function ClinicSlotAndSanitaryBlock({
 			<div className="space-y-1.5">
 				<div className="flex items-center justify-between">
 					<span className="text-xs font-bold text-[var(--ink)] flex items-center gap-1">
-						<Timer size={14} className="text-[var(--primary)]" />
+						<Timer size={14} className="text-[var(--primary-text)]" />
 						Длительность визита по умолчанию:
 					</span>
-					<span className="text-xs font-mono font-bold text-[var(--primary)]">
+					<span className="text-xs font-mono font-bold text-[var(--primary-text)]">
 						{currentDuration} мин
 					</span>
 				</div>
@@ -57,10 +57,10 @@ export function ClinicSlotAndSanitaryBlock({
 			<div className="space-y-1.5">
 				<div className="flex items-center justify-between">
 					<span className="text-xs font-bold text-[var(--ink)] flex items-center gap-1">
-						<Timer size={14} className="text-[var(--primary)]" />
+						<Timer size={14} className="text-[var(--primary-text)]" />
 						Технологический интервал между приёмами:
 					</span>
-					<span className="text-xs font-mono font-bold text-[var(--primary)]">
+					<span className="text-xs font-mono font-bold text-[var(--primary-text)]">
 						{currentBuffer > 0 ? `+${currentBuffer} мин` : "0 мин"}
 					</span>
 				</div>

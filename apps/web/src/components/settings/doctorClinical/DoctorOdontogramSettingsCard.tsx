@@ -22,7 +22,7 @@ export function DoctorOdontogramSettingsCard() {
 		<div className="p-3.5 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] space-y-3">
 			<div className="flex items-center justify-between">
 				<label className="text-xs font-bold text-[var(--ink)] flex items-center gap-1.5">
-					<Sparkles size={15} className="text-[var(--teal)]" />
+					<Sparkles size={15} className="text-[var(--teal-text)]" />
 					<span>Зубная формула и одонтограмма</span>
 				</label>
 				<span className="text-[11px] font-medium text-[var(--muted)]">
@@ -52,7 +52,7 @@ export function DoctorOdontogramSettingsCard() {
 											? "bg-[var(--paper-card)] border-[var(--teal)] font-bold text-[var(--ink)] shadow-2xs"
 											: "bg-[var(--paper-card)] border-[var(--line)] text-[var(--muted)] hover:text-[var(--ink)] hover:border-[var(--line-strong)]"
 									}`}
-									rightIcon={isSelected ? <Check size={14} className="text-[var(--teal)] stroke-[3]" /> : undefined}
+									rightIcon={isSelected ? <Check size={14} className="text-[var(--teal-text)] stroke-[3]" /> : undefined}
 								>
 									<span className="flex items-center flex-wrap gap-x-2 gap-y-0.5 min-w-0">
 										<span className="break-words">{n.title}</span>
@@ -86,7 +86,7 @@ export function DoctorOdontogramSettingsCard() {
 											? "bg-[var(--paper-card)] border-[var(--teal)] font-bold text-[var(--ink)] shadow-2xs"
 											: "bg-[var(--paper-card)] border-[var(--line)] text-[var(--muted)] hover:text-[var(--ink)] hover:border-[var(--line-strong)]"
 									}`}
-									rightIcon={isSelected ? <Check size={14} className="text-[var(--teal)] stroke-[3]" /> : undefined}
+									rightIcon={isSelected ? <Check size={14} className="text-[var(--teal-text)] stroke-[3]" /> : undefined}
 								>
 									<span className="break-words">{d.title}</span>
 								</DenteButton>

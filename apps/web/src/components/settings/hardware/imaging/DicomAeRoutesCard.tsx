@@ -343,7 +343,7 @@ export const DicomAeRoutesCard: React.FC = () => {
 				{serverStatus?.bridge ? (
 					<div className="p-3 rounded-xl bg-[var(--paper-soft)] flex items-center justify-between gap-3 flex-wrap">
 						<div className="flex items-center gap-2 min-w-0">
-							<FolderSearch className="w-4 h-4 text-[var(--primary)] shrink-0" aria-hidden="true" />
+							<FolderSearch className="w-4 h-4 text-[var(--primary-text)] shrink-0" aria-hidden="true" />
 							<div className="min-w-0">
 								<div className="text-xs font-semibold text-[var(--ink)]">
 									Папка автоприёма снимков

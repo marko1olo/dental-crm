@@ -22,7 +22,7 @@ export const TaxationCardHeader: React.FC<TaxationCardHeaderProps> = ({
 	return (
 		<div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[var(--line)] pb-3.5">
 			<div className="flex items-center gap-3 min-w-0">
-				<div className="w-9 h-9 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] text-[var(--primary)] flex items-center justify-center shrink-0">
+				<div className="w-9 h-9 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] text-[var(--primary-text)] flex items-center justify-center shrink-0">
 					<ReceiptText size={18} />
 				</div>
 				<div className="min-w-0">

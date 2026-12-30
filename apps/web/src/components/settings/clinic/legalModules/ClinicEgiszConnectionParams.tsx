@@ -84,7 +84,7 @@ export const ClinicEgiszConnectionParams: React.FC<ClinicEgiszConnectionParamsPr
 							href="https://frmo.rosminzdrav.ru/"
 							target="_blank"
 							rel="noreferrer noopener"
-							className="text-[11px] text-[var(--teal)] hover:underline inline-flex items-center gap-1"
+							className="text-[11px] text-[var(--teal-text)] hover:underline inline-flex items-center gap-1"
 						>
 							<span>Паспорт ФРМО</span>
 							<ExternalLink size={11} aria-hidden="true" />
@@ -108,7 +108,7 @@ export const ClinicEgiszConnectionParams: React.FC<ClinicEgiszConnectionParamsPr
 
 				<div className="flex flex-col gap-1.5 text-xs font-medium text-[var(--ink)]">
 					<span className="flex items-center gap-1.5">
-						<KeyRound size={13} className="text-[var(--teal)]" />
+						<KeyRound size={13} className="text-[var(--teal-text)]" />
 						<span>Отпечаток сертификата ЭЦП организации (Thumbprint)</span>
 					</span>
 					<DenteInput
@@ -133,7 +133,7 @@ export const ClinicEgiszConnectionParams: React.FC<ClinicEgiszConnectionParamsPr
 			</div>
 
 			<div className="p-3 rounded-xl bg-[var(--primary-soft)] border border-[var(--line)] flex items-start gap-2.5">
-				<ShieldAlert size={16} className="text-[var(--primary)] shrink-0 mt-0.5" />
+				<ShieldAlert size={16} className="text-[var(--primary-text)] shrink-0 mt-0.5" />
 				<p className="text-xs text-[var(--ink)] m-0 leading-relaxed">
 					При сохранении протокола приёма врача подписывается электронный документ стандарта CDA R3 и ставится в тихую фоновую очередь отправки. Врач не ждет ответа сервера ЕГИСЗ.
 				</p>

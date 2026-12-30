@@ -48,7 +48,7 @@ export const InviteStaffCard: React.FC<InviteStaffCardProps> = ({
 		<article className="p-4 sm:p-6 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] shadow-sm space-y-5">
 			<div>
 				<h3 className="text-base font-semibold text-[var(--ink)] flex items-center gap-2 m-0">
-					<Mail size={18} className="text-[var(--primary)] shrink-0" /> Пригласить сотрудника
+					<Mail size={18} className="text-[var(--primary-text)] shrink-0" /> Пригласить сотрудника
 				</h3>
 				<p className="text-xs text-[var(--ink-muted)] mt-1 m-0">
 					Создайте одноразовую ссылку на 7 дней для нового врача, ассистента или администратора.
@@ -102,7 +102,7 @@ export const InviteStaffCard: React.FC<InviteStaffCardProps> = ({
 				>
 					<span
 						className="font-mono text-xs break-all"
-						style={{ color: "var(--primary-text, var(--teal))" }}
+						style={{ color: "var(--primary-text)" }}
 					>
 						{inviteLink}
 					</span>

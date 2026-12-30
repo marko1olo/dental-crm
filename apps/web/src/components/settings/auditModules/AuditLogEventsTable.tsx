@@ -276,7 +276,7 @@ export function SecurityAudit152FzPanel({
 			<div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2.5 p-3 bg-[var(--paper-soft)] rounded-xl my-2 text-xs">
 				<div className="flex flex-col gap-1 p-2.5 rounded-lg bg-[var(--paper)]">
 					<div className="flex items-center gap-1.5 font-bold text-[var(--ink)]">
-						<UserCheck size={14} className="shrink-0 text-[var(--primary)]" />
+						<UserCheck size={14} className="shrink-0 text-[var(--primary-text)]" />
 						<span>Авторизации</span>
 					</div>
 					<p className="text-[11px] text-[var(--muted)] m-0 leading-normal">
@@ -286,7 +286,7 @@ export function SecurityAudit152FzPanel({
 
 				<div className="flex flex-col gap-1 p-2.5 rounded-lg bg-[var(--paper)]">
 					<div className="flex items-center gap-1.5 font-bold text-[var(--ink)]">
-						<Eye size={14} className="shrink-0 text-[var(--primary)]" />
+						<Eye size={14} className="shrink-0 text-[var(--primary-text)]" />
 						<span>Медкарты (ЭМК)</span>
 					</div>
 					<p className="text-[11px] text-[var(--muted)] m-0 leading-normal">
@@ -296,7 +296,7 @@ export function SecurityAudit152FzPanel({
 
 				<div className="flex flex-col gap-1 p-2.5 rounded-lg bg-[var(--paper)]">
 					<div className="flex items-center gap-1.5 font-bold text-[var(--ink)]">
-						<Upload size={14} className="shrink-0 text-[var(--primary)]" />
+						<Upload size={14} className="shrink-0 text-[var(--primary-text)]" />
 						<span>Выгрузка ПДн</span>
 					</div>
 					<p className="text-[11px] text-[var(--muted)] m-0 leading-normal">
@@ -306,7 +306,7 @@ export function SecurityAudit152FzPanel({
 
 				<div className="flex flex-col gap-1 p-2.5 rounded-lg bg-[var(--paper)]">
 					<div className="flex items-center gap-1.5 font-bold text-[var(--ink)]">
-						<LogOut size={14} className="shrink-0 text-[var(--primary)]" />
+						<LogOut size={14} className="shrink-0 text-[var(--primary-text)]" />
 						<span>Отзыв сессий</span>
 					</div>
 					<p className="text-[11px] text-[var(--muted)] m-0 leading-normal">

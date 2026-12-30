@@ -162,7 +162,7 @@ export const ConnectionTesterCard: React.FC<ConnectionTesterCardProps> = ({
 					<div className="flex flex-wrap items-center gap-2">
 						<span className="inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--ink)]">
 							{statusVisual.tone === "success" ? (
-								<CheckCircle2 className="w-4 h-4 text-[var(--primary)] shrink-0" aria-hidden="true" />
+								<CheckCircle2 className="w-4 h-4 text-[var(--primary-text)] shrink-0" aria-hidden="true" />
 							) : statusVisual.tone === "danger" ? (
 								<AlertTriangle className="w-4 h-4 text-[var(--bad-fg)] shrink-0" aria-hidden="true" />
 							) : statusVisual.tone === "warning" ? (

@@ -456,7 +456,7 @@ export const StaffSecurityStatusAndSessions: React.FC<Props> = ({
 									<div className="flex items-start sm:items-center gap-2 min-w-0 flex-1">
 										<MonitorSmartphone
 											size={15}
-											className="shrink-0 mt-0.5 sm:mt-0 text-[var(--primary)]"
+											className="shrink-0 mt-0.5 sm:mt-0 text-[var(--primary-text)]"
 											aria-hidden="true"
 										/>
 										<div className="min-w-0 flex-1">

@@ -26,7 +26,7 @@
 	background: var(--paper-soft); border-color: var(--line-strong, var(--line));
 }
 .pricelist-studio-container .secondary-button.active {
-	background: var(--teal-soft); border-color: var(--teal); color: var(--primary-text, var(--teal));
+	background: var(--teal-soft); border-color: var(--teal); color: var(--primary-text);
 }
 
 .pricelist-studio-container .icon-button {

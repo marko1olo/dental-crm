@@ -26,7 +26,7 @@ export const DoctorAssistantsCard: React.FC = () => {
 		<div className="rounded-xl border border-[var(--line)] bg-[var(--paper)] p-3.5 space-y-2.5 shadow-xs">
 			<div className="flex flex-wrap items-center justify-between gap-2">
 				<div className="flex items-center gap-2">
-					<Wand2 size={14} className="text-[var(--teal)]" />
+					<Wand2 size={14} className="text-[var(--teal-text)]" />
 					<h4 className="text-xs font-bold text-[var(--ink)] m-0">
 						Клинические ассистенты приёма
 					</h4>

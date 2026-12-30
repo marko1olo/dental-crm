@@ -210,7 +210,7 @@ export function MigrationSourceChannelPanel({
 					className="flex flex-wrap items-center gap-2 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] px-3 py-2 text-xs text-[var(--ink-2)]"
 					data-testid="migration-watermark-indicator"
 				>
-					<Clock className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />
+					<Clock className="w-3.5 h-3.5 text-[var(--primary-text)] shrink-0" />
 					<span className="tabular-nums">
 						{`Последняя дозагрузка: ${watermarkSummary.formattedDate} · таблиц: ${watermarkSummary.tablesCount}`}
 						{watermarkSummary.syncedRows > 0

@@ -275,7 +275,7 @@ export function SettingsProtocolsTab() {
 						onClick={handleSeedStandardProtocols}
 						disabled={loading}
 						title="Подключить стандартные протоколы клиники"
-						leftIcon={<Sparkles size={14} className="text-[var(--teal)]" />}
+						leftIcon={<Sparkles size={14} className="text-[var(--teal-text)]" />}
 					>
 						<span>Базовые протоколы</span>
 					</DenteButton>
@@ -287,7 +287,7 @@ export function SettingsProtocolsTab() {
 						onClick={() => setIsAutoclaveModalOpen(true)}
 						title="Журнал контроля работы стерилизаторов и автоклавирования"
 						data-testid="protocols-open-autoclave-log-btn"
-						leftIcon={<ShieldCheck size={14} className="text-[var(--teal)]" />}
+						leftIcon={<ShieldCheck size={14} className="text-[var(--teal-text)]" />}
 					>
 						<span>Журнал стерилизации</span>
 					</DenteButton>

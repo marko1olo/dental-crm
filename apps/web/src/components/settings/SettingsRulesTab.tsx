@@ -206,7 +206,7 @@ export function SettingsRulesTab() {
 							style={{
 								fontSize: "24px",
 								fontWeight: 700,
-								color: "var(--teal)",
+								color: "var(--teal-text)",
 								margin: "4px 0",
 							}}
 						>

@@ -17,7 +17,7 @@ export function DoctorCbctModalHeader({
 	return (
 		<div className="flex items-center justify-between px-5 py-3.5 border-b border-[var(--line)] bg-[var(--paper)]">
 			<div className="flex items-center gap-2.5">
-				<div className="w-8 h-8 rounded-lg bg-[var(--teal-surface)] text-[var(--primary)] flex items-center justify-center border border-[var(--primary)]/30">
+				<div className="w-8 h-8 rounded-lg bg-[var(--teal-surface)] text-[var(--primary-text)] flex items-center justify-center border border-[var(--primary)]/30">
 					<Scan size={18} />
 				</div>
 				<div>

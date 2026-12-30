@@ -74,7 +74,7 @@ export const VerificationProgressCard: React.FC<VerificationProgressCardProps> =
 						style={{
 							fontWeight: "600",
 							fontSize: "14px",
-							color: "var(--ink, #1e293b)",
+							color: "var(--ink)",
 						}}
 					>
 						Результат верификации архива:
@@ -117,11 +117,11 @@ export const VerificationProgressCard: React.FC<VerificationProgressCardProps> =
 						alignItems: "center",
 						gap: "5px",
 						fontSize: "11.5px",
-						color: "var(--ink, #1e293b)",
+						color: "var(--ink)",
 						fontWeight: 500,
 					}}
 				>
-					<Database size={13} color="var(--teal)" />
+					<Database size={13} color="var(--teal-text)" />
 					Сверка структуры таблиц:{" "}
 					<strong style={{ color: "var(--ok-fg, #10b981)" }}>OK</strong>
 				</span>
@@ -132,11 +132,11 @@ export const VerificationProgressCard: React.FC<VerificationProgressCardProps> =
 						alignItems: "center",
 						gap: "5px",
 						fontSize: "11.5px",
-						color: "var(--ink, #1e293b)",
+						color: "var(--ink)",
 						fontWeight: 500,
 					}}
 				>
-					<Zap size={13} color="var(--teal)" />
+					<Zap size={13} color="var(--teal-text)" />
 					Сжатие ZSTD / GZIP:{" "}
 					<strong style={{ color: "var(--ok-fg, #10b981)" }}>OK</strong>
 				</span>
@@ -147,11 +147,11 @@ export const VerificationProgressCard: React.FC<VerificationProgressCardProps> =
 						alignItems: "center",
 						gap: "5px",
 						fontSize: "11.5px",
-						color: "var(--ink, #1e293b)",
+						color: "var(--ink)",
 						fontWeight: 500,
 					}}
 				>
-					<Lock size={13} color="var(--teal)" />
+					<Lock size={13} color="var(--teal-text)" />
 					Шифрование AES-GCM:{" "}
 					<strong style={{ color: "var(--ok-fg, #10b981)" }}>OK</strong>
 				</span>
@@ -162,11 +162,11 @@ export const VerificationProgressCard: React.FC<VerificationProgressCardProps> =
 						alignItems: "center",
 						gap: "5px",
 						fontSize: "11.5px",
-						color: "var(--ink, #1e293b)",
+						color: "var(--ink)",
 						fontWeight: 500,
 					}}
 				>
-					<FileCheck size={13} color="var(--teal)" />
+					<FileCheck size={13} color="var(--teal-text)" />
 					Хеш SHA-256:{" "}
 					<strong
 						style={{
@@ -184,7 +184,7 @@ export const VerificationProgressCard: React.FC<VerificationProgressCardProps> =
 			<div
 				style={{
 					fontSize: "13px",
-					color: "var(--ink, #334155)",
+					color: "var(--ink)",
 					display: "grid",
 					gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))",
 					gap: "8px",

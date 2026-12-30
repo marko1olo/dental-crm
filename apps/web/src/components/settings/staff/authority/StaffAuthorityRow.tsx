@@ -50,7 +50,7 @@ export const StaffAuthorityRow: React.FC<StaffAuthorityRowProps> = ({ row, save,
 										<Lock size={12} className="text-[var(--ink-2)]" />
 									</span>
 								) : isEffective ? (
-									<ShieldCheck size={14} className="text-[var(--teal)] shrink-0" />
+									<ShieldCheck size={14} className="text-[var(--teal-text)] shrink-0" />
 								) : (
 									<Shield size={14} className="text-[var(--muted)] shrink-0" />
 								)}

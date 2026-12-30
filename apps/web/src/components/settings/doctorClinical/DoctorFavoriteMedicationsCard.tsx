@@ -27,7 +27,7 @@ export function DoctorFavoriteMedicationsCard() {
 		<div className="p-3.5 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] space-y-2.5">
 			<div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1">
 				<label className="text-xs font-bold text-[var(--ink)] flex items-center gap-1.5">
-					<Pill size={15} className="text-[var(--teal)] shrink-0" />
+					<Pill size={15} className="text-[var(--teal-text)] shrink-0" />
 					<span>Любимые медикаменты для рецептов</span>
 				</label>
 				<span className="text-[11px] font-medium text-[var(--muted)]">
@@ -67,7 +67,7 @@ export function DoctorFavoriteMedicationsCard() {
 									<span className="text-[10px] text-[var(--muted)] font-normal line-clamp-1 w-full">{med.mnn}</span>
 								)}
 								<span className="flex items-center justify-between gap-1 mt-1 pt-1 border-t border-[var(--line-subtle)] w-full">
-									<span className="text-[9px] font-mono font-bold text-[var(--teal)]">
+									<span className="text-[9px] font-mono font-bold text-[var(--teal-text)]">
 										{med.dosage}
 									</span>
 									<span className="text-[9px] text-[var(--muted)] font-medium">

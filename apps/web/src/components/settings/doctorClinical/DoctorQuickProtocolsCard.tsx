@@ -23,7 +23,7 @@ export function DoctorQuickProtocolsCard() {
 		<div className="p-3.5 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] space-y-2">
 			<div className="flex items-center justify-between">
 				<label className="text-xs font-bold text-[var(--ink)] flex items-center gap-1.5">
-					<FileText size={15} className="text-[var(--teal)]" />
+					<FileText size={15} className="text-[var(--teal-text)]" />
 					<span>Быстрые шаблоны дневников приёма</span>
 				</label>
 				<span className="text-[11px] font-medium text-[var(--muted)]">

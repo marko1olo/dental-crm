@@ -54,7 +54,7 @@ export function PriceImportModal({
 				>
 					<div className="flex items-center justify-between border-b border-[var(--line)] pb-2.5">
 						<div className="flex items-center gap-2">
-							<div className="w-7 h-7 rounded-lg bg-[var(--teal-soft)] text-[var(--teal)] flex items-center justify-center shrink-0">
+							<div className="w-7 h-7 rounded-lg bg-[var(--teal-soft)] text-[var(--teal-text)] flex items-center justify-center shrink-0">
 								<Sparkles size={16} />
 							</div>
 							<div>
@@ -158,7 +158,7 @@ export function PriceImportModal({
 									<div className="inline-flex items-center gap-2 text-xs font-semibold text-[var(--ink)] min-w-0">
 										<FileSpreadsheet
 											size={16}
-											className="text-[var(--teal)] shrink-0"
+											className="text-[var(--teal-text)] shrink-0"
 										/>
 										<span className="truncate max-w-xs">{scannerFile.name}</span>
 										<span className="text-xs text-[var(--muted)] shrink-0">
@@ -255,7 +255,7 @@ export function PriceImportModal({
 					)}
 
 					{isScanningPricelist && (
-						<div className="text-center py-2 flex items-center justify-center gap-2 text-xs text-[var(--teal)] font-semibold">
+						<div className="text-center py-2 flex items-center justify-center gap-2 text-xs text-[var(--teal-text)] font-semibold">
 							<RefreshCw size={14} className="animate-spin" />
 							<span>Идёт семантический анализ строк и подбор категорий услуг...</span>
 						</div>

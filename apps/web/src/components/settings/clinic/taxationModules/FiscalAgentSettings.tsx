@@ -95,11 +95,11 @@ export const FiscalAgentSettings: React.FC<FiscalAgentSettingsProps> = ({
 
 			<div className="px-3 py-2 rounded-lg bg-[var(--paper-soft)] border border-[var(--line)] flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--muted)]">
 				<span className="inline-flex items-center gap-1.5">
-					<ShieldCheck size={14} className="text-[var(--teal)] shrink-0" />
+					<ShieldCheck size={14} className="text-[var(--teal-text)] shrink-0" />
 					<span>Оплата физлиц принимается без обязательного ИНН плательщика.</span>
 				</span>
 				<span className="inline-flex items-center gap-1 font-mono text-[var(--ink)]">
-					<HardDrive size={12} className="text-[var(--teal)] shrink-0" />
+					<HardDrive size={12} className="text-[var(--teal-text)] shrink-0" />
 					<span>Способы оплаты: Наличные · Карта · СБП · ДМС · Депозит</span>
 				</span>
 			</div>

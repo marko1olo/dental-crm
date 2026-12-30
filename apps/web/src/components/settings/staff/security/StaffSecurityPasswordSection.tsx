@@ -252,7 +252,7 @@ export const StaffSecurityPasswordSection: React.FC<Props> = ({
 	return (
 		<div className="p-4 border border-[var(--line)] rounded-xl bg-[var(--paper)] space-y-3">
 			<div className="flex items-center gap-2">
-				<Lock size={16} className="text-[var(--teal)]" />
+				<Lock size={16} className="text-[var(--teal-text)]" />
 				<h5 className="m-0 text-sm font-semibold text-[var(--ink)]">Пароль для входа</h5>
 			</div>
 			<form onSubmit={handleUpdatePassword} className="space-y-2">

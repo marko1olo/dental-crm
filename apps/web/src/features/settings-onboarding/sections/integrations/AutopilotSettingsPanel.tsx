@@ -34,7 +34,7 @@ export const AutopilotSettingsPanel: React.FC<AutopilotSettingsPanelProps> = ({
 		>
 			<div className="p-4 rounded-xl border border-[var(--line)] bg-[var(--paper)] flex flex-col gap-1.5">
 				<div className="flex items-center gap-2">
-					<Sparkles className="w-4 h-4 shrink-0 text-[var(--primary)]" />
+					<Sparkles className="w-4 h-4 shrink-0 text-[var(--primary-text)]" />
 					<h3 className="text-base font-semibold text-[var(--ink)]">
 						Автопилот выручки и заботы о пациентах
 					</h3>

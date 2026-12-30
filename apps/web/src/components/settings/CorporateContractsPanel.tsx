@@ -603,7 +603,7 @@ export const CorporateContractsPanel: React.FC<CorporateContractsPanelProps> = (
 									className="rounded-xl border border-[var(--line)] bg-[var(--paper-soft)]/40 p-3 space-y-2.5"
 								>
 									<div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--ink)]">
-										<UserPlus className="w-4 h-4 shrink-0 text-[var(--primary)]" />
+										<UserPlus className="w-4 h-4 shrink-0 text-[var(--primary-text)]" />
 										<span>Добавить сотрудника</span>
 									</div>
 									<DenteInput
@@ -636,7 +636,7 @@ export const CorporateContractsPanel: React.FC<CorporateContractsPanelProps> = (
 									className="rounded-xl border border-[var(--line)] bg-[var(--paper-soft)]/40 p-3 space-y-2.5"
 								>
 									<div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--ink)]">
-										<Wallet className="w-4 h-4 shrink-0 text-[var(--primary)]" />
+										<Wallet className="w-4 h-4 shrink-0 text-[var(--primary-text)]" />
 										<span>Провести сооплату</span>
 									</div>
 									<DenteInput
@@ -699,7 +699,7 @@ export const CorporateContractsPanel: React.FC<CorporateContractsPanelProps> = (
 
 								<div className="rounded-xl border border-[var(--line)] bg-[var(--paper-soft)]/40 p-3 space-y-2.5">
 									<div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--ink)]">
-										<FileText className="w-4 h-4 shrink-0 text-[var(--primary)]" />
+										<FileText className="w-4 h-4 shrink-0 text-[var(--primary-text)]" />
 										<span>Акт за период</span>
 									</div>
 									<div className="grid grid-cols-1 sm:grid-cols-2 gap-2">

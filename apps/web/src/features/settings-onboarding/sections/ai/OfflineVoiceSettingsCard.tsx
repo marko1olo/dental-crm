@@ -457,7 +457,7 @@ export const OfflineVoiceSettingsCard: React.FC<
 		>
 			<div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
 				<div className="flex items-start gap-2.5 flex-1 min-w-0">
-					<div className="w-9 h-9 rounded-xl bg-[var(--paper-soft)] flex items-center justify-center text-[var(--primary)] shrink-0">
+					<div className="w-9 h-9 rounded-xl bg-[var(--paper-soft)] flex items-center justify-center text-[var(--primary-text)] shrink-0">
 						<Mic className="w-4 h-4" aria-hidden="true" />
 					</div>
 					<div className="min-w-0 flex-1">
@@ -508,7 +508,7 @@ export const OfflineVoiceSettingsCard: React.FC<
 					<div className="flex items-center justify-between gap-2 text-xs">
 						<span className="inline-flex items-center gap-1.5 font-medium text-[var(--ink)]">
 							<Volume2
-								className="w-4 h-4 text-[var(--primary)] shrink-0"
+								className="w-4 h-4 text-[var(--primary-text)] shrink-0"
 								aria-hidden="true"
 							/>
 							{micTesting
@@ -540,7 +540,7 @@ export const OfflineVoiceSettingsCard: React.FC<
 							data-testid="offline-voice-mic-transcript"
 						>
 							<CheckCircle2
-								className="w-4 h-4 text-[var(--primary)] shrink-0"
+								className="w-4 h-4 text-[var(--primary-text)] shrink-0"
 								aria-hidden="true"
 							/>
 							<span>

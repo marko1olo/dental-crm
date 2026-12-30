@@ -25,7 +25,7 @@ export const InsuranceContractsHeader: React.FC<InsuranceContractsHeaderProps> =
 					className="m-0 text-lg font-bold flex items-center gap-2"
 					style={{ color: "var(--ink)" }}
 				>
-					<ShieldCheck size={20} style={{ color: "var(--teal, #0d9488)" }} />
+					<ShieldCheck size={20} style={{ color: "var(--teal-text)" }} />
 					<span>Договоры ДМС</span>
 				</h2>
 				<p className="mt-1 mb-0 text-xs" style={{ color: "var(--muted)" }}>

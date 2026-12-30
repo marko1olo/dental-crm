@@ -610,7 +610,7 @@ export const DesktopResilienceSection: React.FC<DesktopResilienceSectionProps> =
 						<div className="min-w-0 space-y-0.5">
 							<div className="flex flex-wrap items-center gap-2">
 								<span className="text-xs font-semibold text-[var(--ink)] inline-flex items-center gap-1.5">
-									<RefreshCw className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" aria-hidden="true" />
+									<RefreshCw className="w-3.5 h-3.5 text-[var(--primary-text)] shrink-0" aria-hidden="true" />
 									<span>Обновления программы</span>
 								</span>
 								{currentVersionLabel ? (
@@ -754,7 +754,7 @@ export const DesktopResilienceSection: React.FC<DesktopResilienceSectionProps> =
 					<div className="min-w-0 space-y-0.5">
 						<div className="flex flex-wrap items-center gap-2">
 							<span className="text-xs font-semibold text-[var(--ink)] inline-flex items-center gap-1.5">
-								<History className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" aria-hidden="true" />
+								<History className="w-3.5 h-3.5 text-[var(--primary-text)] shrink-0" aria-hidden="true" />
 								<span>Возврат к предыдущей версии</span>
 							</span>
 							{rollbackStatus?.previousVersion ? (

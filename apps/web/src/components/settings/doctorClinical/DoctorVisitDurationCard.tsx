@@ -17,7 +17,7 @@ export function DoctorVisitDurationCard() {
 		<div className="p-3.5 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] space-y-2">
 			<div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1">
 				<label className="text-xs font-bold text-[var(--ink)] flex items-center gap-1.5">
-					<Clock size={15} className="text-[var(--teal)] shrink-0" />
+					<Clock size={15} className="text-[var(--teal-text)] shrink-0" />
 					<span>Длительность приёма по умолчанию</span>
 				</label>
 				<span className="text-[11px] font-medium text-[var(--muted)]">

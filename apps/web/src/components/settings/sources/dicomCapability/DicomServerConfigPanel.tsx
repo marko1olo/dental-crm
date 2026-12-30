@@ -260,7 +260,7 @@ export function DicomServerConfigPanel({
 			? AlertCircle
 			: Clock;
 	const statusIconClass = statusIsConnected
-		? "text-[var(--primary)] shrink-0"
+		? "text-[var(--primary-text)] shrink-0"
 		: statusIsError
 			? "text-[var(--bad-fg,var(--danger))] shrink-0"
 			: "text-[var(--muted)] shrink-0";
@@ -294,7 +294,7 @@ export function DicomServerConfigPanel({
 					>
 						<Server
 							size={18}
-							style={{ color: "var(--teal, #0d9488)" }}
+							style={{ color: "var(--teal-text)" }}
 							aria-hidden="true"
 						/>
 						PACS-сервер и сетевой DICOM-приёмник
@@ -336,7 +336,7 @@ export function DicomServerConfigPanel({
 							type="button"
 							variant={isActive ? "secondary" : "ghost"}
 							size="sm"
-							className={isActive ? "border-[var(--primary)] text-[var(--primary)] bg-[var(--paper-soft)]" : ""}
+							className={isActive ? "border-[var(--primary)] text-[var(--primary-text)] bg-[var(--paper-soft)]" : ""}
 							onClick={() => handleApplyPreset(preset)}
 						>
 							{preset.vendor} ({preset.model})
@@ -410,7 +410,7 @@ export function DicomServerConfigPanel({
 					size="sm"
 					onClick={() => void handlePingPacs()}
 					disabled={isPinging}
-					leftIcon={<Activity size={15} className="text-[var(--primary)]" aria-hidden="true" />}
+					leftIcon={<Activity size={15} className="text-[var(--primary-text)]" aria-hidden="true" />}
 				>
 					<span>{isPinging ? "Проверка связи…" : "Проверить связь"}</span>
 				</DenteButton>

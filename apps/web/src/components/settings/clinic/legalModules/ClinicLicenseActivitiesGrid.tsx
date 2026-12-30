@@ -45,7 +45,7 @@ export const ClinicLicenseActivitiesGrid: React.FC<ClinicLicenseActivitiesGridPr
 							}`}
 							rightIcon={isChecked ? <CheckCircle2
 									size={14}
-									className="text-[var(--teal)] shrink-0"
+									className="text-[var(--teal-text)] shrink-0"
 									aria-hidden="true"
 								/> : undefined}
 						>

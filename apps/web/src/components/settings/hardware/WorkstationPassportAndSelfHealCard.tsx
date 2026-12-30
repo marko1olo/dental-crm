@@ -443,7 +443,7 @@ export const WorkstationPassportAndSelfHealCard: React.FC<
 				<div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2 md:gap-3">
 					<div className="sm:col-span-2 md:col-span-1 p-2.5 md:p-3 rounded-xl bg-[var(--paper-soft)] space-y-1">
 						<span className="text-xs font-medium text-[var(--ink-muted)] flex items-center gap-1.5">
-							<Cpu className="w-3.5 h-3.5 shrink-0 text-[var(--primary)]" aria-hidden="true" />
+							<Cpu className="w-3.5 h-3.5 shrink-0 text-[var(--primary-text)]" aria-hidden="true" />
 							<span>Текущий компьютер</span>
 						</span>
 						<div className="text-sm font-semibold text-[var(--ink)] truncate">
@@ -456,7 +456,7 @@ export const WorkstationPassportAndSelfHealCard: React.FC<
 
 					<div className="p-2.5 md:p-3 rounded-xl bg-[var(--paper-soft)] space-y-1">
 						<span className="text-xs font-medium text-[var(--ink-muted)] flex items-center gap-1.5">
-							<Wifi className="w-3.5 h-3.5 shrink-0 text-[var(--primary)]" aria-hidden="true" />
+							<Wifi className="w-3.5 h-3.5 shrink-0 text-[var(--primary-text)]" aria-hidden="true" />
 							<span>Сеть и доступ</span>
 						</span>
 						<div className="text-xs font-semibold text-[var(--ink)]">
@@ -470,7 +470,7 @@ export const WorkstationPassportAndSelfHealCard: React.FC<
 
 					<div className="p-2.5 md:p-3 rounded-xl bg-[var(--paper-soft)] space-y-1">
 						<span className="text-xs font-medium text-[var(--ink-muted)] flex items-center gap-1.5">
-							<Monitor className="w-3.5 h-3.5 shrink-0 text-[var(--primary)]" aria-hidden="true" />
+							<Monitor className="w-3.5 h-3.5 shrink-0 text-[var(--primary-text)]" aria-hidden="true" />
 							<span>Второй экран</span>
 						</span>
 						<div className="flex items-center gap-2">
@@ -512,7 +512,7 @@ export const WorkstationPassportAndSelfHealCard: React.FC<
 								>
 									<div className="flex items-center justify-between gap-2">
 										<span className="text-xs font-semibold text-[var(--ink)] inline-flex items-center gap-1.5">
-											<Server className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" aria-hidden="true" />
+											<Server className="w-3.5 h-3.5 text-[var(--primary-text)] shrink-0" aria-hidden="true" />
 											<span>Резервный ПК клиники</span>
 										</span>
 										<DenteBadge tone={standbyBadge.tone}>{standbyBadge.label}</DenteBadge>
@@ -565,7 +565,7 @@ export const WorkstationPassportAndSelfHealCard: React.FC<
 								>
 									<div className="flex items-center justify-between gap-2">
 										<span className="text-xs font-semibold text-[var(--ink)] inline-flex items-center gap-1.5">
-											<HardDriveDownload className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" aria-hidden="true" />
+											<HardDriveDownload className="w-3.5 h-3.5 text-[var(--primary-text)] shrink-0" aria-hidden="true" />
 											<span>Автономный резерв филиала</span>
 										</span>
 										<DenteBadge tone={leaseBadge.tone}>{leaseBadge.label}</DenteBadge>
@@ -723,7 +723,7 @@ export const WorkstationPassportAndSelfHealCard: React.FC<
 									>
 										{isOk ? (
 											<CheckCircle2
-												className="w-4 h-4 shrink-0 text-[var(--primary)] mt-0.5"
+												className="w-4 h-4 shrink-0 text-[var(--primary-text)] mt-0.5"
 												aria-hidden="true"
 											/>
 										) : (

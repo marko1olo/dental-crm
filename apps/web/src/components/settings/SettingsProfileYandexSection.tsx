@@ -254,7 +254,7 @@ export function SettingsProfileYandexSection({
 					className="mb-4 rounded-lg bg-[var(--paper-soft)] p-3 text-xs text-[var(--ink)] space-y-2.5"
 				>
 					<div className="flex items-start gap-2.5">
-						<Info className="w-4 h-4 shrink-0 mt-0.5 text-[var(--primary)]" aria-hidden="true" />
+						<Info className="w-4 h-4 shrink-0 mt-0.5 text-[var(--primary-text)]" aria-hidden="true" />
 						<div className="min-w-0">
 							<div className="font-semibold text-[var(--ink)]">
 								Подписка по ссылке

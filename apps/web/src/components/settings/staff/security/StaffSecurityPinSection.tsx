@@ -119,7 +119,7 @@ export const StaffSecurityPinSection: React.FC<Props> = ({ staffMember, onSaved 
 	return (
 		<div className="p-4 border border-[var(--line)] rounded-xl bg-[var(--paper)] space-y-3">
 			<div className="flex items-center gap-2">
-				<Smartphone size={16} className="text-[var(--teal)]" />
+				<Smartphone size={16} className="text-[var(--teal-text)]" />
 				<h5 className="m-0 text-sm font-semibold text-[var(--ink)]">PIN-код для планшета у кресла</h5>
 			</div>
 			<p className="text-xs text-[var(--muted)] m-0">

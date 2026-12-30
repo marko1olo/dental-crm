@@ -202,7 +202,7 @@ export const LanHealthWatchdogCard: React.FC<LanHealthWatchdogCardProps> = ({
 
 					<div className="pt-2 border-t border-[var(--line)] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
 						<div className="text-xs text-[var(--ink-muted)] inline-flex items-center gap-1.5">
-							<ShieldCheck className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" aria-hidden="true" />
+							<ShieldCheck className="w-3.5 h-3.5 text-[var(--primary-text)] shrink-0" aria-hidden="true" />
 							<span>
 								В норме: {report.okCount} из {report.checks.length}
 								{report.attentionCount > 0 ? ` · требуют внимания: ${report.attentionCount}` : ""}
@@ -246,7 +246,7 @@ export const LanHealthWatchdogCard: React.FC<LanHealthWatchdogCardProps> = ({
 							data-testid="lan-health-tech-details-panel"
 						>
 							<div className="text-xs font-semibold text-[var(--ink)] inline-flex items-center gap-1.5">
-								<HardDrive className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" aria-hidden="true" />
+								<HardDrive className="w-3.5 h-3.5 text-[var(--primary-text)] shrink-0" aria-hidden="true" />
 								<span>Сводка параметров узла</span>
 							</div>
 							<div className="space-y-1">

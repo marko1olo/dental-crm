@@ -111,7 +111,7 @@ export const TrojanRevenueAuditPanel: React.FC<TrojanRevenueAuditPanelProps> = (
 				{!report ? (
 					<div className="rounded-xl border border-dashed border-[var(--line)] bg-[var(--paper-soft)] p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
 						<div className="flex items-start gap-2.5 min-w-0">
-							<FileSpreadsheet className="w-4 h-4 text-[var(--primary)] shrink-0 mt-0.5" />
+							<FileSpreadsheet className="w-4 h-4 text-[var(--primary-text)] shrink-0 mt-0.5" />
 							<div className="text-xs text-[var(--muted)] leading-relaxed">
 								Перед запуском или после переноса можно проверить архив на зависшие начисления и получить обезличенную сводку для руководителя.
 							</div>

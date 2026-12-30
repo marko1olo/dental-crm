@@ -90,7 +90,7 @@ export const InsuranceContractCard: React.FC<InsuranceContractCardProps> = ({
 								style={{
 									background: "var(--paper-soft)",
 									borderColor: "var(--line)",
-									color: "var(--teal, #0d9488)",
+									color: "var(--teal-text)",
 								}}
 							>
 								Активных ГП: {attachedLetters.length}
@@ -160,7 +160,7 @@ export const InsuranceContractCard: React.FC<InsuranceContractCardProps> = ({
 							<span
 								className="text-sm font-bold"
 								style={{
-									color: val > 0 ? "var(--teal, #0d9488)" : "var(--muted)",
+									color: val > 0 ? "var(--teal-text)" : "var(--muted)",
 								}}
 							>
 								{val}%
@@ -175,7 +175,7 @@ export const InsuranceContractCard: React.FC<InsuranceContractCardProps> = ({
 								className="h-full rounded transition-all duration-300"
 								style={{
 									width: `${val}%`,
-									background: val > 0 ? "var(--teal, #0d9488)" : "transparent",
+									background: val > 0 ? "var(--primary)" : "transparent",
 								}}
 							/>
 						</div>

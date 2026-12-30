@@ -26,7 +26,7 @@ export const HardwareSensorGatewayCard: React.FC<Props> = ({
 		<div className="p-2 sm:p-4 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] mb-4 space-y-3" data-testid="universal-sensor-gateway-card">
 			<div className="flex items-center justify-between flex-wrap gap-2">
 				<div className="flex items-center gap-2">
-					<div className="w-8 h-8 shrink-0 rounded-lg bg-[var(--primary-soft)] text-[var(--primary)] flex items-center justify-center font-bold">
+					<div className="w-8 h-8 shrink-0 rounded-lg bg-[var(--primary-soft)] text-[var(--primary-text)] flex items-center justify-center font-bold">
 						<Scan size={16} />
 					</div>
 					<div>

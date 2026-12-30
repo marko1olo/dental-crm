@@ -14,7 +14,7 @@ export const BookingDoctorsAndServicesCard: React.FC<Props> = ({ config, onChang
 	return (
 		<div className="p-4 rounded-xl border border-[var(--line)] bg-[var(--paper-card)] space-y-4">
 			<div className="flex items-center gap-2">
-				<Stethoscope size={18} className="text-[var(--teal)]" />
+				<Stethoscope size={18} className="text-[var(--teal-text)]" />
 				<h4 className="m-0 text-sm font-semibold text-[var(--ink)]">Врачи и услуги для записи</h4>
 			</div>
 

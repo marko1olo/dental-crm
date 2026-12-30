@@ -273,7 +273,7 @@ export const ItAdminMcpInspectorView: React.FC<{
 
 				<div className="space-y-2">
 					<label className="text-xs font-medium text-[var(--ink)] flex items-center gap-1.5">
-						<BookOpen className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" aria-hidden="true" />
+						<BookOpen className="w-3.5 h-3.5 text-[var(--primary-text)] shrink-0" aria-hidden="true" />
 						<span>Системная инструкция для сервера</span>
 					</label>
 					<DenteTextarea
@@ -307,7 +307,7 @@ export const ItAdminMcpInspectorView: React.FC<{
 				<DenteCard padding="md" className="space-y-2.5">
 					<div className="flex items-center justify-between gap-2">
 						<div className="flex items-center gap-1.5 text-sm font-semibold text-[var(--ink)]">
-							<Wrench className="w-4 h-4 text-[var(--primary)] shrink-0" aria-hidden="true" />
+							<Wrench className="w-4 h-4 text-[var(--primary-text)] shrink-0" aria-hidden="true" />
 							<span>Инструменты</span>
 						</div>
 						<DenteBadge tone="neutral">{activeServer.cachedToolsJson.length}</DenteBadge>
@@ -350,7 +350,7 @@ export const ItAdminMcpInspectorView: React.FC<{
 					{toolPreview ? (
 						<div className="rounded-lg border border-[var(--primary)]/30 bg-[var(--paper-soft)] p-2.5 space-y-1">
 							<div className="flex items-center justify-between gap-2">
-								<span className="text-xs font-mono text-[var(--primary)] break-all">
+								<span className="text-xs font-mono text-[var(--primary-text)] break-all">
 									{toolPreview.name}
 								</span>
 								<DenteBadge tone={toolPreview.isError ? "danger" : "success"}>
@@ -367,7 +367,7 @@ export const ItAdminMcpInspectorView: React.FC<{
 				<DenteCard padding="md" className="space-y-2.5">
 					<div className="flex items-center justify-between gap-2">
 						<div className="flex items-center gap-1.5 text-sm font-semibold text-[var(--ink)]">
-							<FolderOpen className="w-4 h-4 text-[var(--primary)] shrink-0" aria-hidden="true" />
+							<FolderOpen className="w-4 h-4 text-[var(--primary-text)] shrink-0" aria-hidden="true" />
 							<span>Ресурсы</span>
 						</div>
 						<DenteBadge tone="neutral">{activeServer.cachedResourcesJson.length}</DenteBadge>
@@ -401,7 +401,7 @@ export const ItAdminMcpInspectorView: React.FC<{
 					)}
 					{resourcePreview ? (
 						<div className="rounded-lg border border-[var(--primary)]/30 bg-[var(--paper-soft)] p-2.5 space-y-1">
-							<div className="text-xs font-mono text-[var(--primary)] break-all">
+							<div className="text-xs font-mono text-[var(--primary-text)] break-all">
 								{resourcePreview.uri}
 							</div>
 							<pre className="text-xs font-mono text-[var(--ink)] whitespace-pre-wrap max-h-36 overflow-y-auto m-0">
@@ -415,7 +415,7 @@ export const ItAdminMcpInspectorView: React.FC<{
 					<div className="flex items-center justify-between gap-2">
 						<div className="flex items-center gap-1.5 text-sm font-semibold text-[var(--ink)]">
 							<MessageSquareCode
-								className="w-4 h-4 text-[var(--primary)] shrink-0"
+								className="w-4 h-4 text-[var(--primary-text)] shrink-0"
 								aria-hidden="true"
 							/>
 							<span>Подсказки</span>
@@ -453,7 +453,7 @@ export const ItAdminMcpInspectorView: React.FC<{
 					)}
 					{promptPreview ? (
 						<div className="rounded-lg border border-[var(--primary)]/30 bg-[var(--paper-soft)] p-2.5 space-y-1">
-							<div className="text-xs font-mono text-[var(--primary)]">{promptPreview.name}</div>
+							<div className="text-xs font-mono text-[var(--primary-text)]">{promptPreview.name}</div>
 							<pre className="text-xs font-mono text-[var(--ink)] whitespace-pre-wrap max-h-36 overflow-y-auto m-0">
 								{promptPreview.text}
 							</pre>
@@ -601,7 +601,7 @@ export const ItAdminSkillsAndHooksView: React.FC<{
 		<div className="space-y-4" data-testid="it-admin-skills-hooks-view">
 			<DenteCard padding="md" className="space-y-3">
 				<div className="flex items-center gap-2">
-					<FileCode2 className="w-4 h-4 text-[var(--primary)] shrink-0" aria-hidden="true" />
+					<FileCode2 className="w-4 h-4 text-[var(--primary-text)] shrink-0" aria-hidden="true" />
 					<h4 className="text-sm font-semibold text-[var(--ink)] m-0">
 						Редактор инструкций навыков
 					</h4>
@@ -925,7 +925,7 @@ export const ItAdminTasksAndUsageView: React.FC<{
 		<div className="space-y-4" data-testid="it-admin-tasks-usage-view">
 			<DenteCard padding="md" className="space-y-3">
 				<div className="flex items-center gap-2">
-					<CalendarClock className="w-4 h-4 text-[var(--primary)] shrink-0" aria-hidden="true" />
+					<CalendarClock className="w-4 h-4 text-[var(--primary-text)] shrink-0" aria-hidden="true" />
 					<h4 className="text-sm font-semibold text-[var(--ink)] m-0">
 						Регламентные задания и проверка условий
 					</h4>
@@ -1100,7 +1100,7 @@ export const ItAdminTasksAndUsageView: React.FC<{
 
 			<DenteCard padding="md" className="space-y-3" data-testid="it-admin-usage-buckets-card">
 				<div className="flex items-center gap-2">
-					<Coins className="w-4 h-4 text-[var(--primary)] shrink-0" aria-hidden="true" />
+					<Coins className="w-4 h-4 text-[var(--primary-text)] shrink-0" aria-hidden="true" />
 					<h4 className="text-sm font-semibold text-[var(--ink)] m-0">
 						Расход ресурсов по контурам
 					</h4>

@@ -240,7 +240,7 @@ export const PreLoginTopologyStep: React.FC<PreLoginTopologyStepProps> = ({
 									<div
 										className={`w-9 h-9 rounded-lg inline-flex items-center justify-center shrink-0 ${
 											isSelected
-												? "bg-[var(--primary-soft,rgba(13,148,136,0.12))] text-[var(--primary)]"
+												? "bg-[var(--primary-soft)] text-[var(--primary-text)]"
 												: "bg-[var(--paper)] border border-[var(--line)] text-[var(--ink-muted)]"
 										}`}
 									>
@@ -252,7 +252,7 @@ export const PreLoginTopologyStep: React.FC<PreLoginTopologyStepProps> = ({
 										</DenteBadge>
 										{isSelected ? (
 											<CheckCircle2
-												className="w-4 h-4 text-[var(--primary)] shrink-0"
+												className="w-4 h-4 text-[var(--primary-text)] shrink-0"
 												aria-hidden="true"
 											/>
 										) : null}
@@ -280,7 +280,7 @@ export const PreLoginTopologyStep: React.FC<PreLoginTopologyStepProps> = ({
 						<div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-[var(--line)]">
 							<div className="space-y-0.5 min-w-0">
 								<div className="text-xs font-semibold text-[var(--ink)] inline-flex items-center gap-1.5">
-									<HardDriveDownload className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />
+									<HardDriveDownload className="w-3.5 h-3.5 text-[var(--primary-text)] shrink-0" />
 									<span>Резервная копия на этом компьютере</span>
 								</div>
 								<p className="m-0 text-xs text-[var(--ink-muted)] leading-snug">
@@ -333,7 +333,7 @@ export const PreLoginTopologyStep: React.FC<PreLoginTopologyStepProps> = ({
 						<div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pt-2 border-t border-[var(--line)]">
 							<div className="space-y-0.5 min-w-0">
 								<div className="text-xs font-semibold text-[var(--ink)] inline-flex items-center gap-1.5">
-									<ShieldCheck className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />
+									<ShieldCheck className="w-3.5 h-3.5 text-[var(--primary-text)] shrink-0" />
 									<span>Локальный резерв филиала на случай отключения интернета</span>
 								</div>
 								<p className="m-0 text-xs text-[var(--ink-muted)] leading-snug">

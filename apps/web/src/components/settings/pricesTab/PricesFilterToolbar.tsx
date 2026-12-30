@@ -68,7 +68,7 @@ export function PricesMoreActionsMenu({
 				}}
 				className="w-full justify-start text-left"
 				role="menuitem"
-				leftIcon={<Tag size={14} className="text-[var(--primary)] shrink-0" />}
+				leftIcon={<Tag size={14} className="text-[var(--primary-text)] shrink-0" />}
 			>
 				Справочник типовых услуг
 			</DenteButton>
@@ -84,7 +84,7 @@ export function PricesMoreActionsMenu({
 				data-testid="btn-native-pricelist-import"
 				className="w-full justify-start text-left"
 				role="menuitem"
-				leftIcon={<UploadCloud size={14} className="text-[var(--primary)] shrink-0" />}
+				leftIcon={<UploadCloud size={14} className="text-[var(--primary-text)] shrink-0" />}
 			>
 				Импорт из Excel / CSV
 			</DenteButton>
@@ -100,7 +100,7 @@ export function PricesMoreActionsMenu({
 				data-testid="export-pricelist-csv-btn"
 				className="w-full justify-start text-left"
 				role="menuitem"
-				leftIcon={<Download size={14} className="text-[var(--primary)] shrink-0" />}
+				leftIcon={<Download size={14} className="text-[var(--primary-text)] shrink-0" />}
 			>
 				Экспорт в CSV
 			</DenteButton>
@@ -116,7 +116,7 @@ export function PricesMoreActionsMenu({
 				data-testid="open-service-pricelist-modal-btn"
 				className="w-full justify-start text-left"
 				role="menuitem"
-				leftIcon={<Printer size={14} className="text-[var(--primary)] shrink-0" />}
+				leftIcon={<Printer size={14} className="text-[var(--primary-text)] shrink-0" />}
 			>
 				Печать прейскуранта (А4)
 			</DenteButton>
@@ -133,7 +133,7 @@ export function PricesMoreActionsMenu({
 					data-testid="btn-bulk-price-adjust"
 					className="w-full justify-start text-left"
 					role="menuitem"
-					leftIcon={<Percent size={14} className="text-[var(--primary)] shrink-0" />}
+					leftIcon={<Percent size={14} className="text-[var(--primary-text)] shrink-0" />}
 				>
 					Индексация цен
 				</DenteButton>
@@ -150,7 +150,7 @@ export function PricesMoreActionsMenu({
 					onClose();
 					if (!isSeedingBaseline) void onSeedCatalog?.(false);
 				}}
-				className="w-full justify-start text-left text-[var(--primary)]"
+				className="w-full justify-start text-left text-[var(--primary-text)]"
 				role="menuitem"
 				leftIcon={
 					isSeedingBaseline ? (
@@ -280,7 +280,7 @@ export function PricesFilterToolbar({
 							onClick={onOpenBulkAdjust}
 							data-testid="btn-bulk-price-adjust"
 							className="shrink-0 whitespace-nowrap max-md:min-h-[44px] max-md:h-11 max-md:px-2.5"
-							leftIcon={<Percent size={14} className="text-[var(--primary)] shrink-0" />}
+							leftIcon={<Percent size={14} className="text-[var(--primary-text)] shrink-0" />}
 						>
 							{`Индексация (${selectedCount})`}
 						</DenteButton>

@@ -449,7 +449,7 @@ export const OfflineBackupVaultPanel: React.FC<OfflineBackupVaultPanelProps> = (
 							role="tab"
 							aria-selected={isActive}
 							onClick={() => setActiveSection(tab.id)}
-							leftIcon={<span className="inline-flex shrink-0" style={{ color: isActive ? "var(--teal)" : "var(--muted)" }}>{tab.icon}</span>}
+							leftIcon={<span className="inline-flex shrink-0" style={{ color: isActive ? "var(--teal-text)" : "var(--muted)" }}>{tab.icon}</span>}
 							className={`whitespace-nowrap shrink-0 gap-1.5 ${isActive ? "border-[var(--teal)] bg-[var(--teal-surface,rgba(13,148,136,0.14))] text-[var(--ink)] font-semibold" : "border border-[var(--line)] bg-[var(--paper)] text-[var(--muted)]"}`}
 						>
 							<span>{tab.label}</span>

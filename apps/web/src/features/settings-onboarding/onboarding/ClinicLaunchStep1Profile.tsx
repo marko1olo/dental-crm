@@ -264,7 +264,7 @@ export const ClinicLaunchStep1Profile: React.FC<ClinicLaunchStep1ProfileProps> =
 								variant="secondary"
 								size="sm"
 								onClick={() => onToggleSpecialty(spec.id)}
-								leftIcon={active ? <Check className="w-3.5 h-3.5 text-[var(--primary)]" /> : undefined}
+								leftIcon={active ? <Check className="w-3.5 h-3.5 text-[var(--primary-text)]" /> : undefined}
 								className={active ? "border-[var(--primary)] bg-[var(--teal-surface)]/45" : ""}
 								aria-pressed={active}
 								data-testid={`clinic-launch-spec-${spec.id}`}

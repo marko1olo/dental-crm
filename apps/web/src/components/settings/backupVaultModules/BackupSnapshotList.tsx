@@ -136,8 +136,8 @@ export const BackupSnapshotList: React.FC<BackupSnapshotListProps> = ({
 							width: "36px",
 							height: "36px",
 							borderRadius: "8px",
-							background: "rgba(13, 148, 136, 0.12)",
-							color: "var(--teal)",
+							background: "var(--teal-surface)",
+							color: "var(--teal-text)",
 							display: "flex",
 							alignItems: "center",
 							justifyContent: "center",
@@ -151,7 +151,7 @@ export const BackupSnapshotList: React.FC<BackupSnapshotListProps> = ({
 								margin: 0,
 								fontSize: "14.5px",
 								fontWeight: 600,
-								color: "var(--ink, #1e293b)",
+								color: "var(--ink)",
 							}}
 						>
 							Журнал локальных резервных копий
@@ -294,10 +294,10 @@ export const BackupSnapshotList: React.FC<BackupSnapshotListProps> = ({
 												padding: "1px 6px",
 												borderRadius: "4px",
 												background: snap.autoSnapshot
-													? "rgba(13, 148, 136, 0.12)"
+													? "var(--teal-surface)"
 													: "rgba(16, 185, 129, 0.12)",
 												color: snap.autoSnapshot
-													? "var(--teal)"
+													? "var(--teal-text)"
 													: "var(--ok-fg, #10b981)",
 											}}
 										>
@@ -375,7 +375,7 @@ export const BackupSnapshotList: React.FC<BackupSnapshotListProps> = ({
 										onClick={() => handleVerifyIntegrity(snap)}
 										className="touch-manipulation"
 										title="Проверить SHA-256 контрольную сумму"
-										leftIcon={<ShieldCheck size={14} className="text-[var(--teal)]" />}
+										leftIcon={<ShieldCheck size={14} className="text-[var(--teal-text)]" />}
 									>
 										<span>Проверить</span>
 									</DenteButton>
@@ -388,7 +388,7 @@ export const BackupSnapshotList: React.FC<BackupSnapshotListProps> = ({
 										onClick={() => handleDownload(snap)}
 										className="touch-manipulation"
 										title="Скачать защищенный файл .dentalbackup"
-										leftIcon={<Download size={14} className="text-[var(--teal)]" />}
+										leftIcon={<Download size={14} className="text-[var(--teal-text)]" />}
 									>
 										<span>Скачать</span>
 									</DenteButton>
@@ -399,7 +399,7 @@ export const BackupSnapshotList: React.FC<BackupSnapshotListProps> = ({
 										variant="secondary"
 										size="sm"
 										onClick={() => handleRestoreSnapshot(snap.id)}
-										className="touch-manipulation border-[var(--teal)] bg-[var(--teal-surface,rgba(13,148,136,0.1))] text-[var(--teal)] font-semibold"
+										className="touch-manipulation border-[var(--teal)] bg-[var(--teal-surface)] text-[var(--teal-text)] font-semibold"
 										leftIcon={<RotateCcw size={14} />}
 									>
 										<span>Восстановить</span>
@@ -431,7 +431,7 @@ export const BackupSnapshotList: React.FC<BackupSnapshotListProps> = ({
 			>
 				<div className="flex flex-wrap items-center justify-between gap-2">
 					<div className="flex items-center gap-2">
-						<Server size={16} className="text-[var(--teal)] shrink-0" />
+						<Server size={16} className="text-[var(--teal-text)] shrink-0" />
 						<div>
 							<h5 className="m-0 text-sm font-semibold text-[var(--ink)]">
 								Серверные резервные копии клиники

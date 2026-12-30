@@ -81,7 +81,7 @@ export function MigrationPreviewAndValidationStep({
 					<div className="flex flex-wrap items-center justify-between gap-3">
 						<div>
 							<h4 className="m-0 text-sm font-bold text-[var(--ink)] flex items-center gap-2">
-								<Users className="w-4 h-4 text-[var(--primary-text,var(--accent-text))]" aria-hidden="true" />
+								<Users className="w-4 h-4 text-[var(--primary-text)]" aria-hidden="true" />
 								Предпросмотр карточек пациентов и дедупликация телефонов
 							</h4>
 							<p className="m-0 text-xs text-[var(--muted)]">
@@ -121,7 +121,7 @@ export function MigrationPreviewAndValidationStep({
 								header: "Телефон (+7)",
 								render: (row) => (
 									<span className="inline-flex items-center gap-1 font-mono text-xs text-[var(--ink)]">
-										<Phone className="w-3 h-3 text-[var(--primary-text,var(--accent-text))] shrink-0" aria-hidden="true" />
+										<Phone className="w-3 h-3 text-[var(--primary-text)] shrink-0" aria-hidden="true" />
 										{row.normalizedPhone}
 									</span>
 								),
@@ -148,7 +148,7 @@ export function MigrationPreviewAndValidationStep({
 								header: "Статус проверки",
 								render: (row) =>
 									row.validationStatus === "ready" ? (
-										<span className="inline-flex items-center gap-1 text-[var(--primary-text,var(--accent-text))] font-semibold">
+										<span className="inline-flex items-center gap-1 text-[var(--primary-text)] font-semibold">
 											<CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
 											Готов к записи
 										</span>

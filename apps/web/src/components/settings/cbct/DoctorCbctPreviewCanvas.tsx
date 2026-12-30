@@ -80,7 +80,7 @@ export function DoctorCbctPreviewCanvas({
 				<div className="space-y-1 bg-[var(--paper-soft)] p-2.5 rounded-xl border border-[var(--line)]">
 					<div className="flex items-center justify-between text-[11px] text-[var(--ink-muted)]">
 						<span>Уровень среза (Z-ось):</span>
-						<span className="font-mono text-[var(--primary)] font-bold">#{sliceZIndex + 1} / {volume.dimensions.depth}</span>
+						<span className="font-mono text-[var(--primary-text)] font-bold">#{sliceZIndex + 1} / {volume.dimensions.depth}</span>
 					</div>
 					<DenteSlider
 						ariaLabel="Уровень среза Z"

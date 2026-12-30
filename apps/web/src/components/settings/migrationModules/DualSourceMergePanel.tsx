@@ -116,7 +116,7 @@ export const DualSourceMergePanel: React.FC<DualSourceMergePanelProps> = ({
 
 				{secondaryBundles.length === 0 ? (
 					<div className="rounded-xl border border-dashed border-[var(--line)] bg-[var(--paper-soft)] p-3.5 flex items-start gap-2.5 text-xs text-[var(--muted)]">
-						<Users className="w-4 h-4 text-[var(--primary)] shrink-0 mt-0.5" />
+						<Users className="w-4 h-4 text-[var(--primary-text)] shrink-0 mt-0.5" />
 						<span>
 							Для склейки с другой системой сначала загрузите второй пакет выгрузки (например, из старой CRM или 1С). Одиночный перенос работает без объединения.
 						</span>
@@ -197,7 +197,7 @@ export const DualSourceMergePanel: React.FC<DualSourceMergePanelProps> = ({
 								<div className="text-[11px] text-[var(--muted)]">
 									Семейных номеров защищено
 								</div>
-								<div className="text-base font-bold text-[var(--primary)] tabular-nums">
+								<div className="text-base font-bold text-[var(--primary-text)] tabular-nums">
 									{summary.familyCollisionGuardedCount}
 								</div>
 							</div>

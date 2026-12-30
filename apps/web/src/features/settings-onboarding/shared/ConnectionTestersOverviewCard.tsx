@@ -47,7 +47,7 @@ export const ConnectionTestersOverviewCard: React.FC = () => {
 			<DenteCard padding="md">
 				<div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
 					<div className="flex items-start gap-2.5">
-						<Server className="w-5 h-5 text-[var(--primary)] shrink-0 mt-0.5" aria-hidden="true" />
+						<Server className="w-5 h-5 text-[var(--primary-text)] shrink-0 mt-0.5" aria-hidden="true" />
 						<div>
 							<h3 className="text-base font-semibold text-[var(--ink)] m-0">
 								Сводная диагностика 10 внешних контуров

@@ -75,7 +75,7 @@ export const PieceRateSummaryCard: React.FC<PieceRateSummaryCardProps> = ({
 						После всех вычетов и надбавок
 					</span>
 				</div>
-				<span className="text-base font-extrabold text-[var(--teal)]">
+				<span className="text-base font-extrabold text-[var(--teal-text)]">
 					{formatKopecksToRublesDisplay(calculation.netPayoutKopecks)}
 				</span>
 			</div>

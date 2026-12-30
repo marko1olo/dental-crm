@@ -77,7 +77,7 @@ export function PricesCatalogTable({
 					</div>
 				) : (
 					<div className="empty-catalog-state p-6 max-w-lg mx-auto my-6 bg-[var(--paper)] border border-[var(--line)] rounded-2xl shadow-sm text-center flex flex-col items-center gap-3">
-						<div className="w-12 h-12 rounded-full bg-[var(--primary-soft)] text-[var(--primary)] flex items-center justify-center shrink-0">
+						<div className="w-12 h-12 rounded-full bg-[var(--primary-soft)] text-[var(--primary-text)] flex items-center justify-center shrink-0">
 							<Sparkles size={24} />
 						</div>
 						<div className="flex flex-col gap-1">
@@ -116,7 +116,7 @@ export function PricesCatalogTable({
 								variant="secondary"
 								size="sm"
 								onClick={onAddNewService}
-								leftIcon={<Plus size={14} className="text-[var(--primary)] mr-1 inline" />}
+								leftIcon={<Plus size={14} className="text-[var(--primary-text)] mr-1 inline" />}
 							>
 								Добавить вручную
 							
@@ -126,7 +126,7 @@ export function PricesCatalogTable({
 								variant="secondary"
 								size="sm"
 								onClick={onOpenScannerDropzone}
-								leftIcon={<UploadCloud size={14} className="text-[var(--primary)] mr-1 inline" />}
+								leftIcon={<UploadCloud size={14} className="text-[var(--primary-text)] mr-1 inline" />}
 							>
 								Импорт прейскуранта
 							

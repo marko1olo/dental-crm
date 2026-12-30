@@ -169,7 +169,7 @@ export const PublicBookingLinkPanel: React.FC = () => {
 			<div className="flex items-center justify-between flex-wrap gap-2">
 				<div>
 					<h3 className="text-base font-bold text-[var(--ink)] m-0 flex items-center gap-2">
-						<Globe size={18} className="text-[var(--teal)]" />
+						<Globe size={18} className="text-[var(--teal-text)]" />
 						<span>Онлайн-запись и виджет</span>
 					</h3>
 					<p className="text-xs text-[var(--muted)] m-0">

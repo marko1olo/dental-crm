@@ -207,7 +207,7 @@ export const SettingsPricesCategoryGroup: React.FC<
 							type="button"
 							variant="secondary"
 							size="sm"
-							className="text-[var(--teal)]"
+							className="text-[var(--teal-text)]"
 							onClick={() =>
 								setCategoryLimits((prev) => ({
 									...prev,

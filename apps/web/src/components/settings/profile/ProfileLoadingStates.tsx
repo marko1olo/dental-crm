@@ -13,7 +13,7 @@ export const ProfileLoadingStates: React.FC<Props> = ({ loadState, onRetry }) =>
 	if (loadState.phase === "loading") {
 		return (
 			<div className="settings-tab-pane p-6 flex flex-col items-center justify-center text-center">
-				<div className="animate-spin h-8 w-8 text-[var(--teal)] border-2 border-[var(--line)] border-t-[var(--teal)] rounded-full" />
+				<div className="animate-spin h-8 w-8 text-[var(--teal-text)] border-2 border-[var(--line)] border-t-[var(--teal)] rounded-full" />
 				<p className="text-[var(--muted)] mt-3 text-sm font-medium">
 					{panelStateText(PROFILE_PANEL_SUBJECT, { phase: "loading" }).title}
 				</p>

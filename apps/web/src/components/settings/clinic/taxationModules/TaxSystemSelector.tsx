@@ -31,7 +31,7 @@ export const TaxSystemSelector: React.FC<TaxSystemSelectorProps> = ({
 		<div className="space-y-2.5" data-testid="tax-system-selector-section">
 			<div className="flex items-center justify-between gap-2 flex-wrap">
 				<span className="text-xs font-bold text-[var(--ink)] flex items-center gap-1.5">
-					<Scale size={14} className="text-[var(--teal)] shrink-0" />
+					<Scale size={14} className="text-[var(--teal-text)] shrink-0" />
 					<span>Система налогообложения (СНО):</span>
 				</span>
 				<span className="text-[11px] text-[var(--muted)]">
@@ -67,7 +67,7 @@ export const TaxSystemSelector: React.FC<TaxSystemSelectorProps> = ({
 										{isSelected ? (
 											<CheckCircle2
 												size={15}
-												className="text-[var(--teal)] shrink-0"
+												className="text-[var(--teal-text)] shrink-0"
 											/>
 										) : (
 											<span className="w-3.5 h-3.5 rounded-full border border-[var(--line)] shrink-0" />
@@ -90,7 +90,7 @@ export const TaxSystemSelector: React.FC<TaxSystemSelectorProps> = ({
 
 			{currentSystem && (
 				<div className="px-3 py-2 rounded-lg bg-[var(--paper-soft)] border border-[var(--line)] text-xs text-[var(--muted)] flex items-center gap-2">
-					<Info size={14} className="text-[var(--teal)] shrink-0" />
+					<Info size={14} className="text-[var(--teal-text)] shrink-0" />
 					<span>
 						<strong className="text-[var(--ink)]">{currentSystem.name}:</strong>{" "}
 						{currentSystem.recommendedFor}

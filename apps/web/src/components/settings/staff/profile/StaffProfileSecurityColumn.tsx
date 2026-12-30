@@ -42,7 +42,7 @@ export const StaffProfileSecurityColumn: React.FC<SecurityColumnProps> = ({
 
 			<section className="staff-profile-card-section space-y-3 p-4 rounded-xl border border-[var(--line)] bg-[var(--paper)]">
 				<h4 className="m-0 text-sm font-semibold text-[var(--ink)] flex items-center gap-2">
-					<ShieldCheck className="w-4 h-4 text-[var(--teal)]" />
+					<ShieldCheck className="w-4 h-4 text-[var(--teal-text)]" />
 					<span>Персональные полномочия</span>
 				</h4>
 

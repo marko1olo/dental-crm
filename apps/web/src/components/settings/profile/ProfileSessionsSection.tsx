@@ -295,7 +295,7 @@ export const ProfileSessionsSection: React.FC<ProfileSessionsSectionProps> = ({
 					className="rounded-xl border border-[var(--line)] bg-[var(--paper-soft)]/50 px-3.5 py-3 flex items-center gap-2.5 text-xs text-[var(--muted)]"
 					data-testid="profile-sessions-section-empty"
 				>
-					<Shield className="w-4 h-4 shrink-0 text-[var(--primary)]" aria-hidden="true" />
+					<Shield className="w-4 h-4 shrink-0 text-[var(--primary-text)]" aria-hidden="true" />
 					<span>Других активных устройств сейчас нет. Новые входы появятся в этом списке.</span>
 				</div>
 			) : null}

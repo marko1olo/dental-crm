@@ -532,7 +532,7 @@ export const ClinicDiagnosticsPanel: React.FC<ClinicDiagnosticsPanelProps> = ({
 			detail: backupTester?.lastVerifiedAt
 				? `Проверка: ${formatTimeRu(backupTester.lastVerifiedAt, clinicTimezone)}`
 				: "Контроль целостности базы и резервного хранилища",
-			icon: <Database className="w-4 h-4 shrink-0 text-[var(--primary)]" aria-hidden="true" />,
+			icon: <Database className="w-4 h-4 shrink-0 text-[var(--primary-text)]" aria-hidden="true" />,
 		},
 		{
 			id: "kkt",
@@ -544,7 +544,7 @@ export const ClinicDiagnosticsPanel: React.FC<ClinicDiagnosticsPanelProps> = ({
 				: serialPortsCount !== null
 					? `Найдено портов подключения: ${serialPortsCount}`
 					: "Автопоиск порта кассы при смене разъёма",
-			icon: <Printer className="w-4 h-4 shrink-0 text-[var(--primary)]" aria-hidden="true" />,
+			icon: <Printer className="w-4 h-4 shrink-0 text-[var(--primary-text)]" aria-hidden="true" />,
 		},
 		{
 			id: "sync",
@@ -552,7 +552,7 @@ export const ClinicDiagnosticsPanel: React.FC<ClinicDiagnosticsPanelProps> = ({
 			statusLabel: syncVisual.label,
 			tone: syncVisual.tone,
 			detail: syncVisual.detail,
-			icon: <RefreshCw className="w-4 h-4 shrink-0 text-[var(--primary)]" aria-hidden="true" />,
+			icon: <RefreshCw className="w-4 h-4 shrink-0 text-[var(--primary-text)]" aria-hidden="true" />,
 		},
 		{
 			id: "hardware",
@@ -560,7 +560,7 @@ export const ClinicDiagnosticsPanel: React.FC<ClinicDiagnosticsPanelProps> = ({
 			statusLabel: hardwareVisual.label,
 			tone: hardwareVisual.tone,
 			detail: "Рентген-папка, микрофон и локальные службы",
-			icon: <Cpu className="w-4 h-4 shrink-0 text-[var(--primary)]" aria-hidden="true" />,
+			icon: <Cpu className="w-4 h-4 shrink-0 text-[var(--primary-text)]" aria-hidden="true" />,
 		},
 		{
 			id: "friction",
@@ -574,7 +574,7 @@ export const ClinicDiagnosticsPanel: React.FC<ClinicDiagnosticsPanelProps> = ({
 				frictionSummary.totalEventsCount > 0
 					? `Осталось наблюдения: ${frictionSummary.remainingHours} ч`
 					: "Обезличенный контроль удобства работы без медданных",
-			icon: <Activity className="w-4 h-4 shrink-0 text-[var(--primary)]" aria-hidden="true" />,
+			icon: <Activity className="w-4 h-4 shrink-0 text-[var(--primary-text)]" aria-hidden="true" />,
 		},
 	];
 
@@ -947,7 +947,7 @@ export const ClinicDiagnosticsPanel: React.FC<ClinicDiagnosticsPanelProps> = ({
 													<span className="inline-flex items-center justify-center min-w-[22px] h-5 px-1.5 rounded-full text-xs font-semibold bg-[var(--warn-bg)] text-[var(--warn-fg)] shrink-0">
 														{cat.count}
 													</span>
-													<span className="inline-flex items-center gap-0.5 text-xs font-medium text-[var(--primary)] whitespace-nowrap">
+													<span className="inline-flex items-center gap-0.5 text-xs font-medium text-[var(--primary-text)] whitespace-nowrap">
 														<span>{actionMeta.actionLabel}</span>
 														<ChevronRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
 													</span>
@@ -1004,7 +1004,7 @@ export const ClinicDiagnosticsPanel: React.FC<ClinicDiagnosticsPanelProps> = ({
 					>
 						<div className="flex items-center justify-between gap-2 text-xs">
 							<span className="font-semibold text-[var(--ink)] inline-flex items-center gap-1.5">
-								<ShieldCheck className="w-4 h-4 text-[var(--primary)] shrink-0" aria-hidden="true" />
+								<ShieldCheck className="w-4 h-4 text-[var(--primary-text)] shrink-0" aria-hidden="true" />
 								<span>Результат проверки и восстановления</span>
 							</span>
 							<span className="text-[var(--ink-muted)]">
@@ -1029,7 +1029,7 @@ export const ClinicDiagnosticsPanel: React.FC<ClinicDiagnosticsPanelProps> = ({
 									>
 										{isOk ? (
 											<CheckCircle2
-												className="w-4 h-4 shrink-0 text-[var(--primary)] mt-0.5"
+												className="w-4 h-4 shrink-0 text-[var(--primary-text)] mt-0.5"
 												aria-hidden="true"
 											/>
 										) : (
@@ -1068,7 +1068,7 @@ export const ClinicDiagnosticsPanel: React.FC<ClinicDiagnosticsPanelProps> = ({
 
 				<div className="pt-2 border-t border-[var(--line)] flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center justify-between gap-3">
 					<div className="flex items-center gap-2 text-xs text-[var(--ink-muted)] min-w-0">
-						<HardDrive className="w-4 h-4 shrink-0 text-[var(--primary)]" aria-hidden="true" />
+						<HardDrive className="w-4 h-4 shrink-0 text-[var(--primary-text)]" aria-hidden="true" />
 						<span className="break-words">
 							Пакет диагностики без медданных содержит только технические состояния служб без ФИО, телефонов, диагнозов и ключей доступа.
 						</span>

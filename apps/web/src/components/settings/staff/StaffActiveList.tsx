@@ -41,7 +41,7 @@ export const StaffActiveList: React.FC<StaffActiveListProps> = ({
 						size="sm"
 						onClick={handleOpenPayroll}
 						data-testid="btn-staff-open-payroll"
-						leftIcon={<Calculator className="w-3.5 h-3.5 text-[var(--teal,#0d9488)]" />}
+						leftIcon={<Calculator className="w-3.5 h-3.5 text-[var(--teal-text)]" />}
 					>
 						<span>Расчётный листок и зарплата</span>
 					</DenteButton>

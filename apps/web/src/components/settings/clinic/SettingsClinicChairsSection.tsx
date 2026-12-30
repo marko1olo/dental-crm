@@ -85,7 +85,7 @@ export const SettingsClinicChairsSection: React.FC<SettingsClinicChairsSectionPr
 						Оснащение установок (RVG, микроскоп, хирургия), цветовые маркеры и индивидуальные графики смен
 					</p>
 				</div>
-				<span className="status-pill status-confirmed px-2.5 py-1 rounded-full text-xs font-bold bg-[var(--teal-surface)] text-[var(--primary)] border border-[var(--line)]">
+				<span className="status-pill status-confirmed px-2.5 py-1 rounded-full text-xs font-bold bg-[var(--teal-surface)] text-[var(--primary-text)] border border-[var(--line)]">
 					{countLabel(visibleChairs.length, "кресло", "кресла", "кресел")}
 				</span>
 			</div>

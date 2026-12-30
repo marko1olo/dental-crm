@@ -281,7 +281,7 @@ export const ItAdminMcpAndSkillsTab: React.FC = () => {
 					<DenteCard padding="md" className="space-y-3" data-testid="it-admin-mcp-import-card">
 						<div className="flex flex-wrap items-center justify-between gap-2">
 							<div className="flex items-center gap-2">
-								<Upload className="w-4 h-4 text-[var(--primary)] shrink-0" aria-hidden="true" />
+								<Upload className="w-4 h-4 text-[var(--primary-text)] shrink-0" aria-hidden="true" />
 								<h4 className="text-sm font-semibold text-[var(--ink)] m-0">
 									Конфигурация сервисов
 								</h4>
@@ -320,7 +320,7 @@ export const ItAdminMcpAndSkillsTab: React.FC = () => {
 
 					<DenteCard padding="md" className="space-y-3">
 						<div className="flex items-center gap-2">
-							<Server className="w-4 h-4 text-[var(--primary)] shrink-0" aria-hidden="true" />
+							<Server className="w-4 h-4 text-[var(--primary-text)] shrink-0" aria-hidden="true" />
 							<h4 className="text-sm font-semibold text-[var(--ink)] m-0">
 								Добавить MCP-сервер вручную
 							</h4>
@@ -461,7 +461,7 @@ export const ItAdminMcpAndSkillsTab: React.FC = () => {
 													{srv.cachedPromptsJson.length}
 												</span>
 												{srv.lastHealthOk !== null && srv.lastHealthOk !== undefined ? (
-													<span className="inline-flex items-center gap-1 text-[var(--primary)]">
+													<span className="inline-flex items-center gap-1 text-[var(--primary-text)]">
 														<CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
 														<span>
 															{srv.lastHealthOk

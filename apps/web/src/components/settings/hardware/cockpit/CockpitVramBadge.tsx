@@ -31,7 +31,7 @@ export const CockpitVramBadge: React.FC<Props> = ({ metrics }) => {
 				title="Автоматическая оптимизация памяти рабочих мест клиники"
 				data-testid="cockpit-badge-vram-shield"
 			>
-				<Cpu size={13} className="text-[var(--primary)] shrink-0" />
+				<Cpu size={13} className="text-[var(--primary-text)] shrink-0" />
 				<span>{metrics.isLowSpec ? "Аппаратный шлюз: энергосберегающий режим" : "Аппаратный шлюз DENTE: активен"}</span>
 				{metrics.rvgCacheItemCount > 0 && (
 					<span style={{ color: "var(--ink-muted)", marginLeft: "4px" }}>

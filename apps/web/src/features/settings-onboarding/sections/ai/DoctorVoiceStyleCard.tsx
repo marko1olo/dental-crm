@@ -274,7 +274,7 @@ export const DoctorVoiceStyleCard: React.FC<DoctorVoiceStyleCardProps> = ({
 			<div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
 				<div className="space-y-0.5 min-w-0">
 					<div className="flex flex-wrap items-center gap-2">
-						<Sparkles className="w-4 h-4 text-[var(--primary)] shrink-0" aria-hidden="true" />
+						<Sparkles className="w-4 h-4 text-[var(--primary-text)] shrink-0" aria-hidden="true" />
 						<h4 className="text-sm font-semibold text-[var(--ink)] m-0">
 							Ваш клинический стиль
 						</h4>
@@ -487,7 +487,7 @@ export const DoctorVoiceStyleCard: React.FC<DoctorVoiceStyleCardProps> = ({
 									>
 										<div className="min-w-0 space-y-0.5">
 											<div className="flex items-center gap-1.5">
-												<ShieldCheck className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />
+												<ShieldCheck className="w-3.5 h-3.5 text-[var(--primary-text)] shrink-0" />
 												<span className="text-xs font-semibold text-[var(--ink)]">
 													{fact.title}
 												</span>

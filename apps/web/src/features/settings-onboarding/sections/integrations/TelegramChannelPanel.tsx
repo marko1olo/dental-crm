@@ -364,7 +364,7 @@ export const TelegramChannelPanel: React.FC<TelegramChannelPanelProps> = ({
 				<div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
 					<div className="space-y-1">
 						<div className="flex flex-wrap items-center gap-2">
-							<Send className="w-4 h-4 text-[var(--primary)] shrink-0" aria-hidden="true" />
+							<Send className="w-4 h-4 text-[var(--primary-text)] shrink-0" aria-hidden="true" />
 							<h4 className="text-base font-semibold text-[var(--ink)] m-0">
 								Telegram-бот клиники
 							</h4>
@@ -491,7 +491,7 @@ export const TelegramChannelPanel: React.FC<TelegramChannelPanelProps> = ({
 
 				<div className="rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] p-3.5 space-y-2">
 					<div className="flex items-center gap-2 text-xs font-semibold text-[var(--ink)]">
-						<Globe className="w-4 h-4 text-[var(--primary)] shrink-0" aria-hidden="true" />
+						<Globe className="w-4 h-4 text-[var(--primary-text)] shrink-0" aria-hidden="true" />
 						<span>Публичный адрес сервера клиники (HTTPS)</span>
 					</div>
 					<p className="text-xs text-[var(--ink-muted)] m-0">
@@ -654,7 +654,7 @@ export const TelegramChannelPanel: React.FC<TelegramChannelPanelProps> = ({
 			<DenteCard padding="md">
 				<details data-testid="telegram-plans-installment-section">
 					<summary className="cursor-pointer text-sm font-semibold text-[var(--ink)] inline-flex items-center gap-2 select-none">
-						<Calculator className="w-4 h-4 text-[var(--primary)] shrink-0" aria-hidden="true" />
+						<Calculator className="w-4 h-4 text-[var(--primary-text)] shrink-0" aria-hidden="true" />
 						<span>Напоминания о планах лечения и рассрочке в боте</span>
 					</summary>
 					<div className="mt-3 space-y-3">
@@ -777,7 +777,7 @@ export const TelegramChannelPanel: React.FC<TelegramChannelPanelProps> = ({
 										<span>Рассчитать рассрочку</span>
 									</DenteButton>
 									{installmentSummary ? (
-										<span className="text-xs font-semibold text-[var(--primary)] font-mono tabular-nums">
+										<span className="text-xs font-semibold text-[var(--primary-text)] font-mono tabular-nums">
 											{installmentSummary}
 										</span>
 									) : null}

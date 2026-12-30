@@ -138,7 +138,7 @@ export const WizardVerifyStage: React.FC<WizardVerifyStageProps> = ({
 							color: "var(--ink)",
 						}}
 					>
-						<ShieldCheck size={16} color="var(--teal)" />
+						<ShieldCheck size={16} color="var(--teal-text)" />
 						<span>Неотправленных операций в очереди: {pendingMutationsCount}</span>
 					</div>
 					<div style={{ fontSize: "12px", color: "var(--muted)", marginTop: "4px" }}>

@@ -48,7 +48,7 @@ export function DoctorSpecialtyPresetsCard({
 		>
 			<div className="flex items-center justify-between flex-wrap gap-1.5">
 				<div className="flex items-center gap-2">
-					<div className="w-7 h-7 rounded-lg bg-[var(--paper-soft)] border border-[var(--line-subtle)] text-[var(--teal)] flex items-center justify-center shrink-0">
+					<div className="w-7 h-7 rounded-lg bg-[var(--paper-soft)] border border-[var(--line-subtle)] text-[var(--teal-text)] flex items-center justify-center shrink-0">
 						<Stethoscope size={15} />
 					</div>
 					<span className="text-xs font-bold text-[var(--ink)]">

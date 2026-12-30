@@ -418,7 +418,7 @@ export const CurrencyAndFiscalCodesCard: React.FC<CurrencyAndFiscalCodesCardProp
 			<div className="space-y-4">
 				<div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2.5">
 					<div className="flex items-start gap-2.5 min-w-0">
-						<span className="mt-0.5 text-[var(--primary)] shrink-0" aria-hidden="true">
+						<span className="mt-0.5 text-[var(--primary-text)] shrink-0" aria-hidden="true">
 							<Globe2 className="w-4 h-4 shrink-0" />
 						</span>
 						<div className="min-w-0 space-y-0.5">
@@ -588,7 +588,7 @@ export const CurrencyAndFiscalCodesCard: React.FC<CurrencyAndFiscalCodesCardProp
 
 							<div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[var(--line-subtle)]">
 								<div className="text-xs text-[var(--ink-muted)] flex items-center gap-1.5">
-									<Coins className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />
+									<Coins className="w-3.5 h-3.5 text-[var(--primary-text)] shrink-0" />
 									<span>
 										Пример суммы:{" "}
 										<span className="font-mono tabular-nums font-semibold text-[var(--ink)]">
@@ -727,7 +727,7 @@ export const CurrencyAndFiscalCodesCard: React.FC<CurrencyAndFiscalCodesCardProp
 
 							<div className="p-3 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] space-y-2.5">
 								<div className="text-xs font-semibold text-[var(--ink)] flex items-center gap-1.5">
-									<Calculator className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />
+									<Calculator className="w-3.5 h-3.5 text-[var(--primary-text)] shrink-0" />
 									<span>Пересчитать сводку филиала</span>
 								</div>
 								<div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">

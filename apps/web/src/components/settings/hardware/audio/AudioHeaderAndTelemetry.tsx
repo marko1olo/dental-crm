@@ -18,7 +18,7 @@ export const AudioHeaderAndTelemetry: React.FC<AudioHeaderAndTelemetryProps> = (
 	return (
 		<div className="flex items-center justify-between flex-wrap gap-3 pb-3 border-b border-[var(--line)]">
 			<div className="flex items-center gap-3">
-				<div className="w-9 h-9 rounded-xl bg-[var(--teal-surface)] text-[var(--teal)] flex items-center justify-center shrink-0">
+				<div className="w-9 h-9 rounded-xl bg-[var(--teal-surface)] text-[var(--teal-text)] flex items-center justify-center shrink-0">
 					<Mic size={18} />
 				</div>
 				<div>
@@ -33,7 +33,7 @@ export const AudioHeaderAndTelemetry: React.FC<AudioHeaderAndTelemetryProps> = (
 					className="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-full bg-[var(--paper)] text-[var(--ink)] border border-[var(--line)] shrink-0"
 					data-testid="hw-audio-live-status"
 				>
-					<Volume2 size={13} className={soundEnabled ? "text-[var(--teal)]" : "text-[var(--muted)]"} />
+					<Volume2 size={13} className={soundEnabled ? "text-[var(--teal-text)]" : "text-[var(--muted)]"} />
 					{statusLabel}
 				</span>
 			) : null}

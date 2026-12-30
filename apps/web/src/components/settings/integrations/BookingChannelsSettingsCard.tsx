@@ -255,7 +255,7 @@ export const BookingChannelsSettingsCard: React.FC<BookingChannelsSettingsCardPr
 		>
 			<div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[var(--line)]">
 				<div className="flex items-center gap-3 min-w-0">
-					<div className="w-8 h-8 shrink-0 rounded-xl bg-[var(--primary)]/10 text-[var(--primary)] flex items-center justify-center">
+					<div className="w-8 h-8 shrink-0 rounded-xl bg-[var(--teal-surface)] text-[var(--primary-text)] flex items-center justify-center">
 						<Globe className="w-4 h-4" aria-hidden="true" />
 					</div>
 					<div className="min-w-0">

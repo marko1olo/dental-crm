@@ -72,8 +72,8 @@ export const OfflineBackupRestoreSection: React.FC<
 						width: "44px",
 						height: "44px",
 						borderRadius: "10px",
-						background: "rgba(13, 148, 136, 0.12)",
-						color: "var(--teal)",
+						background: "var(--teal-surface)",
+						color: "var(--teal-text)",
 						display: "flex",
 						alignItems: "center",
 						justifyContent: "center",
@@ -87,7 +87,7 @@ export const OfflineBackupRestoreSection: React.FC<
 							margin: 0,
 							fontSize: "18px",
 							fontWeight: "600",
-							color: "var(--ink, #1e293b)",
+							color: "var(--ink)",
 						}}
 					>
 						Восстановление и предварительная проверка архива (.dente)

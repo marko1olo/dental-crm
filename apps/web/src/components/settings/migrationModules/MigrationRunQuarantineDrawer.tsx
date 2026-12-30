@@ -294,7 +294,7 @@ export function MigrationRunQuarantineDrawer({
 				) : items.length === 0 && !error ? (
 					<DenteEmptyState
 						icon={
-							<CheckCircle2 className="w-9 h-9 text-[var(--primary)]" />
+							<CheckCircle2 className="w-9 h-9 text-[var(--primary-text)]" />
 						}
 						title="Все строки перенесены без замечаний"
 						description="В этом переносе нет записей, требующих ручной проверки."

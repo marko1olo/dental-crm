@@ -138,7 +138,7 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
 			<div className="space-y-6" data-testid="settings-domain-ai-parameters">
 				<DenteCard padding="md" className="space-y-4">
 					<div className="flex items-center gap-2">
-						<Lock className="w-4 h-4 text-[var(--primary)] shrink-0" aria-hidden="true" />
+						<Lock className="w-4 h-4 text-[var(--primary-text)] shrink-0" aria-hidden="true" />
 						<h3 className="text-base font-semibold text-[var(--ink)] m-0">
 							Защищённые ключи сервисов ИИ и речи
 						</h3>
@@ -176,7 +176,7 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
 			<DenteCard padding="md">
 				<div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
 					<div className="flex items-start gap-3">
-						<div className="w-10 h-10 rounded-xl bg-[var(--paper-soft)] flex items-center justify-center text-[var(--primary)] shrink-0">
+						<div className="w-10 h-10 rounded-xl bg-[var(--paper-soft)] flex items-center justify-center text-[var(--primary-text)] shrink-0">
 							<Bot className="w-5 h-5" aria-hidden="true" />
 						</div>
 						<div>
@@ -270,7 +270,7 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
 					<DenteCard padding="md" className="space-y-4" data-testid="ai-152fz-privacy-card">
 						<div className="flex flex-wrap items-center justify-between gap-2">
 							<div className="flex items-center gap-2">
-								<ShieldCheck className="w-4 h-4 text-[var(--primary)] shrink-0" aria-hidden="true" />
+								<ShieldCheck className="w-4 h-4 text-[var(--primary-text)] shrink-0" aria-hidden="true" />
 								<h4 className="text-sm font-semibold text-[var(--ink)] m-0">
 									Режим приватности и защиты данных
 								</h4>
@@ -340,7 +340,7 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
 					<DenteCard padding="md" className="space-y-4" data-testid="ai-voice-dictation-card">
 						<div className="flex flex-wrap items-center justify-between gap-2">
 							<div className="flex items-center gap-2">
-								<Mic className="w-4 h-4 text-[var(--primary)] shrink-0" aria-hidden="true" />
+								<Mic className="w-4 h-4 text-[var(--primary-text)] shrink-0" aria-hidden="true" />
 								<h4 className="text-sm font-semibold text-[var(--ink)] m-0">
 									Голосовая диктовка и собственные ключи клиники
 								</h4>
@@ -403,7 +403,7 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
 					<DenteCard padding="md" className="space-y-4">
 						<div className="flex items-center justify-between gap-2 flex-wrap">
 							<div className="flex items-center gap-2">
-								<Sliders className="w-4 h-4 text-[var(--primary)] shrink-0" aria-hidden="true" />
+								<Sliders className="w-4 h-4 text-[var(--primary-text)] shrink-0" aria-hidden="true" />
 								<h4 className="text-sm font-semibold text-[var(--ink)] m-0">
 									Уровень доверия и клиническая память врача
 								</h4>

@@ -88,8 +88,8 @@ export const LocalVaultStorageIndicator: React.FC<
 							width: "36px",
 							height: "36px",
 							borderRadius: "8px",
-							background: "rgba(13, 148, 136, 0.12)",
-							color: "var(--teal)",
+							background: "var(--teal-surface)",
+							color: "var(--teal-text)",
 							display: "flex",
 							alignItems: "center",
 							justifyContent: "center",
@@ -103,7 +103,7 @@ export const LocalVaultStorageIndicator: React.FC<
 								margin: 0,
 								fontSize: "14.5px",
 								fontWeight: 600,
-								color: "var(--ink, #1e293b)",
+								color: "var(--ink)",
 							}}
 						>
 							Локальное хранилище и криптографический сейф
@@ -168,7 +168,7 @@ export const LocalVaultStorageIndicator: React.FC<
 						style={{
 							width: `${percent}%`,
 							height: "100%",
-							background: "var(--teal, #0d9488)",
+							background: "var(--primary)",
 							borderRadius: "4px",
 							transition: "width 0.3s ease",
 						}}
@@ -203,7 +203,7 @@ export const LocalVaultStorageIndicator: React.FC<
 							marginBottom: "4px",
 						}}
 					>
-						<Database size={13} color="var(--teal)" />
+						<Database size={13} color="var(--teal-text)" />
 						<span>База данных клиники</span>
 					</div>
 					<div
@@ -289,7 +289,7 @@ export const LocalVaultStorageIndicator: React.FC<
 							marginBottom: "4px",
 						}}
 					>
-						<Key size={13} color="var(--teal)" />
+						<Key size={13} color="var(--teal-text)" />
 						<span>Ожидают отправки</span>
 					</div>
 					<div

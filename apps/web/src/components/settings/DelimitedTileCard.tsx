@@ -57,7 +57,7 @@ export const DelimitedTileCard: React.FC<DelimitedTileCardProps> = ({
 			aria-pressed={checked}
 		>
 			<div className="flex items-center gap-3 min-w-0 pr-2">
-				<div className="w-7 h-7 rounded-lg bg-[var(--paper-soft)] border border-[var(--line-subtle)] flex items-center justify-center shrink-0 text-[var(--teal)]">
+				<div className="w-7 h-7 rounded-lg bg-[var(--paper-soft)] border border-[var(--line-subtle)] flex items-center justify-center shrink-0 text-[var(--teal-text)]">
 					<Icon size={14} />
 				</div>
 				<div className="min-w-0">

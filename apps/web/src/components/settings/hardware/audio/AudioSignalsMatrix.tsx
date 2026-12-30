@@ -42,7 +42,7 @@ export const AudioSignalsMatrix: React.FC<Props> = ({ activeSignal, onTestSignal
 							<div className="space-y-1.5">
 								<div className="flex items-center justify-between gap-2 flex-wrap sm:flex-nowrap">
 									<div className="flex items-center gap-2 min-w-0">
-										<div className="w-6 h-6 rounded-md bg-[var(--paper-soft)] border border-[var(--line)] flex items-center justify-center text-[var(--teal)] shrink-0">
+										<div className="w-6 h-6 rounded-md bg-[var(--paper-soft)] border border-[var(--line)] flex items-center justify-center text-[var(--teal-text)] shrink-0">
 											<Icon className="w-3.5 h-3.5" />
 										</div>
 										<span className="text-xs font-bold text-[var(--ink)] leading-snug">{sig.title}</span>

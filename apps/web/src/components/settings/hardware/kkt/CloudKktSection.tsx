@@ -166,7 +166,7 @@ export const CloudKktSection: React.FC<CloudKktSectionProps> = ({
 		>
 			<summary className="cursor-pointer select-none flex items-center justify-between gap-3 text-sm font-semibold text-[var(--ink)]">
 				<span className="inline-flex items-center gap-2">
-					<Cloud className="w-4 h-4 text-[var(--primary)] shrink-0" />
+					<Cloud className="w-4 h-4 text-[var(--primary-text)] shrink-0" />
 					<span>Облачная касса (онлайн-чеки)</span>
 				</span>
 				{probeResult && (

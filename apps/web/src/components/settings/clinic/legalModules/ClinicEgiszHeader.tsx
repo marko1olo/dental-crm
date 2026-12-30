@@ -43,7 +43,7 @@ export const ClinicEgiszHeader: React.FC<ClinicEgiszHeaderProps> = ({
 					<span
 						className={`text-xs font-semibold px-2.5 py-1 rounded-full flex items-center gap-1.5 ${
 							isEgiszEnabled
-								? "bg-teal-500/10 text-[var(--teal)] border border-teal-500/30"
+								? "bg-[var(--teal-surface)] text-[var(--teal-text)] border border-[var(--teal-border)]"
 								: "bg-[var(--paper-soft)] text-[var(--muted)] border border-[var(--line)]"
 						}`}
 						data-testid="badge-egisz-status"

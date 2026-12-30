@@ -441,7 +441,7 @@ export const ProfileSecuritySessionsCard: React.FC<ProfileSecuritySessionsCardPr
 							className="rounded-xl border border-[var(--line)] bg-[var(--paper-soft)]/50 px-3.5 py-2.5 flex items-center gap-2.5 text-xs text-[var(--ink-muted)]"
 							data-testid="profile-sessions-empty"
 						>
-							<Shield className="w-4 h-4 shrink-0 text-[var(--primary)]" aria-hidden="true" />
+							<Shield className="w-4 h-4 shrink-0 text-[var(--primary-text)]" aria-hidden="true" />
 							<span>
 								{authStatus?.staffUnlocked
 									? "Дополнительных активных устройств не обнаружено"
@@ -486,7 +486,7 @@ export const ProfileSecuritySessionsCard: React.FC<ProfileSecuritySessionsCardPr
 						data-testid="clinic-password-security-zone"
 					>
 						<div className="flex items-center gap-2">
-							<Lock className="w-4 h-4 shrink-0 text-[var(--primary)]" aria-hidden="true" />
+							<Lock className="w-4 h-4 shrink-0 text-[var(--primary-text)]" aria-hidden="true" />
 							<h3 className="m-0 text-sm font-semibold text-[var(--ink)]">
 								Пароль кабинета клиники
 							</h3>
@@ -533,7 +533,7 @@ export const ProfileSecuritySessionsCard: React.FC<ProfileSecuritySessionsCardPr
 						data-testid="staff-security-management-zone"
 					>
 						<div className="flex items-center gap-2">
-							<Users className="w-4 h-4 shrink-0 text-[var(--primary)]" aria-hidden="true" />
+							<Users className="w-4 h-4 shrink-0 text-[var(--primary-text)]" aria-hidden="true" />
 							<h3 className="m-0 text-sm font-semibold text-[var(--ink)]">
 								Доступ и сессии сотрудника
 							</h3>

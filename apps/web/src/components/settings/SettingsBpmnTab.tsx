@@ -14,7 +14,7 @@ export function SettingsBpmnTab() {
 		<div className="space-y-5 animate-fade-in" data-testid="settings-notifications-tab">
 			<div className="flex flex-col gap-1">
 				<div className="flex items-center gap-2">
-					<BellRing className="w-5 h-5 text-[var(--teal)]" />
+					<BellRing className="w-5 h-5 text-[var(--teal-text)]" />
 					<h3 className="text-lg font-bold text-[var(--ink)] m-0">Служба уведомлений и автосценариев</h3>
 				</div>
 				<p className="text-xs text-[var(--muted)] m-0">

@@ -35,7 +35,7 @@
 .dente-filter-chip.active,
 .dente-filter-chip[data-active="true"] {
 	background-color: var(--teal-soft); border-color: var(--teal);
-	color: var(--primary-text, var(--teal)); font-weight: 600;
+	color: var(--primary-text); font-weight: 600;
 	box-shadow: 0 1px 3px rgba(13, 148, 136, 0.15);
 }
 
@@ -44,7 +44,7 @@
 .dark .dente-filter-chip.active,
 .dark .dente-filter-chip[data-active="true"] {
 	background-color: var(--primary-soft, var(--teal-soft)); border-color: var(--primary, var(--teal));
-	color: var(--primary-text, #2dd4bf);
+	color: var(--primary-text);
 }
 
 .pricelist-monolithic-toolbar { contain: layout; transition: border-color 0.15s ease; }

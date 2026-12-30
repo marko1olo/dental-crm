@@ -57,14 +57,14 @@ export const RollbackSafetyNotice: React.FC<RollbackSafetyNoticeProps> = ({
 			>
 				<RotateCcw
 					size={18}
-					style={{ color: "var(--teal)", flexShrink: 0, marginTop: "2px" }}
+					style={{ color: "var(--teal-text)", flexShrink: 0, marginTop: "2px" }}
 				/>
 				<div>
 					<div
 						style={{
 							fontSize: "13px",
 							fontWeight: 600,
-							color: "var(--ink, #1e293b)",
+							color: "var(--ink)",
 						}}
 					>
 						Защита отката и сохранность транзакций
@@ -91,7 +91,7 @@ export const RollbackSafetyNotice: React.FC<RollbackSafetyNoticeProps> = ({
 						fontSize: "13px",
 						fontWeight: "500",
 						marginBottom: "6px",
-						color: "var(--ink, #1e293b)",
+						color: "var(--ink)",
 					}}
 				>
 					Пароль расшифровки архива (AES-GCM-256)
@@ -200,7 +200,7 @@ export const RollbackSafetyNotice: React.FC<RollbackSafetyNoticeProps> = ({
 					<div
 						style={{
 							fontSize: "13px",
-							color: "var(--ink, #334155)",
+							color: "var(--ink)",
 							display: "grid",
 							gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))",
 							gap: "8px",

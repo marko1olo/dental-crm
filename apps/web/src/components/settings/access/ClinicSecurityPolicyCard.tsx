@@ -480,7 +480,7 @@ export const ClinicSecurityPolicyCard: React.FC<ClinicSecurityPolicyCardProps> =
 					<div className="flex flex-wrap items-start justify-between gap-3">
 						<div className="flex items-start gap-2.5 min-w-0">
 							<KeyRound
-								className="w-4 h-4 shrink-0 text-[var(--primary)] mt-0.5"
+								className="w-4 h-4 shrink-0 text-[var(--primary-text)] mt-0.5"
 								aria-hidden="true"
 							/>
 							<div className="min-w-0">

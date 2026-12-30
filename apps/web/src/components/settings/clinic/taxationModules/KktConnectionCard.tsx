@@ -38,7 +38,7 @@ export const KktConnectionCard: React.FC<KktConnectionCardProps> = ({
 		<div className="space-y-2.5 pt-3 border-t border-[var(--line)]" data-testid="kkt-connection-card-section">
 			<div className="flex items-center justify-between gap-2 flex-wrap">
 				<span className="text-xs font-bold text-[var(--ink)] flex items-center gap-1.5">
-					<Printer size={14} className="text-[var(--teal)] shrink-0" />
+					<Printer size={14} className="text-[var(--teal-text)] shrink-0" />
 					<span>Фискальный регистратор ККТ и привязка к кассе:</span>
 				</span>
 				<DenteCheckbox

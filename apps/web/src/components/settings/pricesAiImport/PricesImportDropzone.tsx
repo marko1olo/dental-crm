@@ -141,7 +141,7 @@ export const PricesImportDropzone: React.FC<PricesImportDropzoneProps> = ({
 					{pricelistImageName ? (
 						<div className="file-attached p-4 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] flex items-center justify-between gap-2">
 							<div className="flex items-center gap-2 text-xs font-semibold text-[var(--ink)]">
-								<ImageIcon size={24} className="text-[var(--teal)]" />
+								<ImageIcon size={24} className="text-[var(--teal-text)]" />
 								<span>{pricelistImageName}</span>
 							</div>
 							<DenteButton

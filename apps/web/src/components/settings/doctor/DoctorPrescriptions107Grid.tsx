@@ -74,7 +74,7 @@ export const DoctorPrescriptions107Grid: React.FC<
 						</div>
 
 						<div className="flex items-center justify-between text-[10px] text-[var(--muted)] border-t border-[var(--line-subtle)] pt-1.5 mt-0.5">
-							<span className="font-mono font-bold text-[var(--teal)]">
+							<span className="font-mono font-bold text-[var(--teal-text)]">
 								{med.dosage}
 							</span>
 							<span className="font-semibold">{med.categoryLabel}</span>

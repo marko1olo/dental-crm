@@ -613,7 +613,7 @@ export const BranchOfflineLeaseAndStandbyCard: React.FC<
 
 					<div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 pt-2 border-t border-[var(--line)]">
 						<span className="text-xs text-[var(--ink-muted)] inline-flex items-start gap-1.5 min-w-0 leading-snug">
-							<Building2 className="w-3.5 h-3.5 text-[var(--primary)] shrink-0 mt-0.5" />
+							<Building2 className="w-3.5 h-3.5 text-[var(--primary-text)] shrink-0 mt-0.5" />
 							<span>
 								{primaryLease
 									? `Устройство: ${formatWorkstationDisplayName(primaryLease.deviceId, clinicName)}`
@@ -752,7 +752,7 @@ export const BranchOfflineLeaseAndStandbyCard: React.FC<
 							{standbyStatus?.healthStatus === "primary_unreachable" ? (
 								<AlertTriangle className="w-3.5 h-3.5 text-[var(--warn)] shrink-0" />
 							) : (
-								<Server className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />
+								<Server className="w-3.5 h-3.5 text-[var(--primary-text)] shrink-0" />
 							)}
 							{standbyStatus?.canPromote || desktopStandbyStatus?.canPromote
 								? "Можно безопасно перевести клинику на резервный компьютер."

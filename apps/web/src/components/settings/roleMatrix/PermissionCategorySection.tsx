@@ -53,7 +53,7 @@ export const PermissionCategorySection: React.FC<PermissionCategorySectionProps>
 				aria-expanded={isOpen}
 			>
 				<div className="flex items-center gap-2.5 min-w-0">
-					<div className="w-6 h-6 rounded-md bg-[var(--paper)] text-[var(--teal)] flex items-center justify-center shrink-0">
+					<div className="w-6 h-6 rounded-md bg-[var(--paper)] text-[var(--teal-text)] flex items-center justify-center shrink-0">
 						<Icon size={14} />
 					</div>
 					<div className="min-w-0">

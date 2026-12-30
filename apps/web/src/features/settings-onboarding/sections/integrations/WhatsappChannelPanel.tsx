@@ -336,7 +336,7 @@ export const WhatsappChannelPanel: React.FC<WhatsappChannelPanelProps> = ({
 				<div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
 					<div className="flex flex-col gap-1">
 						<div className="flex flex-wrap items-center gap-2">
-							<MessageCircle className="w-4 h-4 text-[var(--primary)] shrink-0" aria-hidden="true" />
+							<MessageCircle className="w-4 h-4 text-[var(--primary-text)] shrink-0" aria-hidden="true" />
 							<h4 className="text-base font-semibold text-[var(--ink)] m-0">
 								WhatsApp для клиники
 							</h4>

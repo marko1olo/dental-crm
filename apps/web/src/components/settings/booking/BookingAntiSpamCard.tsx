@@ -14,7 +14,7 @@ export const BookingAntiSpamCard: React.FC<Props> = ({ config, onChange }) => {
 	return (
 		<div className="p-4 rounded-xl border border-[var(--line)] bg-[var(--paper-card)] space-y-4">
 			<div className="flex items-center gap-2">
-				<ShieldCheck size={18} className="text-[var(--teal)]" />
+				<ShieldCheck size={18} className="text-[var(--teal-text)]" />
 				<h4 className="m-0 text-sm font-semibold text-[var(--ink)]">Защита от спама и ложных записей</h4>
 			</div>
 

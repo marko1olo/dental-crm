@@ -306,7 +306,7 @@ export const TelegramPersonalAccountCard: React.FC = () => {
 			>
 				<summary className="cursor-pointer select-none flex flex-wrap items-center justify-between gap-2 text-sm font-semibold text-[var(--ink)]">
 					<span className="inline-flex items-center gap-2">
-						<UserCheck className="w-4 h-4 text-[var(--primary)] shrink-0" aria-hidden="true" />
+						<UserCheck className="w-4 h-4 text-[var(--primary-text)] shrink-0" aria-hidden="true" />
 						<span>Личный аккаунт Telegram для переписки с пациентами</span>
 					</span>
 					<DenteBadge tone={status.connected ? "success" : "neutral"}>

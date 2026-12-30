@@ -65,8 +65,8 @@ export const BackupScheduleConfig: React.FC<BackupScheduleConfigProps> = ({
 							borderRadius: "10px",
 							background: isRunning
 								? "rgba(16, 185, 129, 0.12)"
-								: "rgba(13, 148, 136, 0.12)",
-							color: isRunning ? "var(--ok-fg)" : "var(--teal)",
+								: "var(--teal-surface)",
+							color: isRunning ? "var(--ok-fg)" : "var(--teal-text)",
 							display: "flex",
 							alignItems: "center",
 							justifyContent: "center",
@@ -138,7 +138,7 @@ export const BackupScheduleConfig: React.FC<BackupScheduleConfigProps> = ({
 							marginBottom: "8px",
 						}}
 					>
-						<Calendar size={14} color="var(--teal)" />
+						<Calendar size={14} color="var(--teal-text)" />
 						<span>Частота локальных копий</span>
 					</div>
 					<DenteSelect
@@ -182,7 +182,7 @@ export const BackupScheduleConfig: React.FC<BackupScheduleConfigProps> = ({
 							marginBottom: "8px",
 						}}
 					>
-						<ShieldCheck size={14} color="var(--teal)" />
+						<ShieldCheck size={14} color="var(--teal-text)" />
 						<span>Серверное расписание клиники</span>
 					</div>
 					<p className="m-0 text-[12px] text-[var(--muted)] leading-relaxed">

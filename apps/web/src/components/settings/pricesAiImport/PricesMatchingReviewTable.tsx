@@ -60,7 +60,7 @@ export const PricesMatchingReviewTable: React.FC<
 					<span>
 						Всего строк: <strong>{tabularAnalysis.totalRows}</strong>
 					</span>
-					<span style={{ color: "var(--teal)" }}>
+					<span style={{ color: "var(--teal-text)" }}>
 						Корректных: <strong>{tabularAnalysis.validRowsCount}</strong>
 					</span>
 					{tabularAnalysis.errorRowsCount > 0 && (

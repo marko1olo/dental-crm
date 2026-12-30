@@ -240,7 +240,7 @@ export function ExpertColumnMappingDrawer({
 													{col.sourceColumn}
 												</span>
 												<ArrowRight className="w-3.5 h-3.5 text-[var(--muted)] shrink-0" />
-												<span className="text-xs text-[var(--primary)] font-medium truncate">
+												<span className="text-xs text-[var(--primary-text)] font-medium truncate">
 													{labelForTargetField(selectedTarget)}
 												</span>
 											</div>

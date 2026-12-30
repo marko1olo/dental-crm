@@ -28,10 +28,10 @@ const DEFAULT_CHANNELS: readonly ChannelOverviewEntry[] = [
 ];
 
 function renderChannelIcon(id: ChannelId): React.ReactNode {
-	if (id === "telegram") return <Send className="w-4 h-4 text-[var(--primary)] shrink-0" aria-hidden="true" />;
-	if (id === "whatsapp") return <MessageCircle className="w-4 h-4 text-[var(--primary)] shrink-0" aria-hidden="true" />;
-	if (id === "sms") return <Smartphone className="w-4 h-4 text-[var(--primary)] shrink-0" aria-hidden="true" />;
-	return <Globe className="w-4 h-4 text-[var(--primary)] shrink-0" aria-hidden="true" />;
+	if (id === "telegram") return <Send className="w-4 h-4 text-[var(--primary-text)] shrink-0" aria-hidden="true" />;
+	if (id === "whatsapp") return <MessageCircle className="w-4 h-4 text-[var(--primary-text)] shrink-0" aria-hidden="true" />;
+	if (id === "sms") return <Smartphone className="w-4 h-4 text-[var(--primary-text)] shrink-0" aria-hidden="true" />;
+	return <Globe className="w-4 h-4 text-[var(--primary-text)] shrink-0" aria-hidden="true" />;
 }
 
 export const IntegrationsOverviewGrid: React.FC<IntegrationsOverviewGridProps> = ({

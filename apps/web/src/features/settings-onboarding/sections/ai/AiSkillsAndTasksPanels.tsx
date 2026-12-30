@@ -449,7 +449,7 @@ export const AiSkillsAndTasksPanels: React.FC<AiSkillsAndTasksPanelsProps> = ({
 				<DenteCard padding="md" className="space-y-3">
 					<div className="flex flex-wrap items-center justify-between gap-2">
 						<div className="flex items-center gap-2">
-							<Brain className="w-4 h-4 text-[var(--primary)] shrink-0" aria-hidden="true" />
+							<Brain className="w-4 h-4 text-[var(--primary-text)] shrink-0" aria-hidden="true" />
 							<h4 className="text-sm font-semibold text-[var(--ink)] m-0">
 								Активные навыки и клинические правила ассистента
 							</h4>
@@ -663,7 +663,7 @@ export const AiSkillsAndTasksPanels: React.FC<AiSkillsAndTasksPanelsProps> = ({
 			<DenteCard padding="md" className="space-y-3" data-testid="ai-connections-panel">
 				<div className="flex items-center justify-between gap-2">
 					<div className="flex items-center gap-2">
-						<Link2 className="w-4 h-4 text-[var(--primary)] shrink-0" aria-hidden="true" />
+						<Link2 className="w-4 h-4 text-[var(--primary-text)] shrink-0" aria-hidden="true" />
 						<h4 className="text-sm font-semibold text-[var(--ink)] m-0">
 							Подключённые разделы клиники
 						</h4>
@@ -695,7 +695,7 @@ export const AiSkillsAndTasksPanels: React.FC<AiSkillsAndTasksPanelsProps> = ({
 							</div>
 							<CheckCircle2
 								className={`w-4 h-4 shrink-0 ${
-									mod.enabledInClinic ? "text-[var(--primary)]" : "text-[var(--ink-muted)]"
+									mod.enabledInClinic ? "text-[var(--primary-text)]" : "text-[var(--ink-muted)]"
 								}`}
 								aria-hidden="true"
 							/>
@@ -712,7 +712,7 @@ export const AiSkillsAndTasksPanels: React.FC<AiSkillsAndTasksPanelsProps> = ({
 			<div className="flex flex-wrap items-center justify-between gap-2">
 				<div>
 					<div className="flex items-center gap-2">
-						<CalendarClock className="w-4 h-4 text-[var(--primary)] shrink-0" aria-hidden="true" />
+						<CalendarClock className="w-4 h-4 text-[var(--primary-text)] shrink-0" aria-hidden="true" />
 						<h4 className="text-sm font-semibold text-[var(--ink)] m-0">
 							Регулярные автозадания клиники
 						</h4>

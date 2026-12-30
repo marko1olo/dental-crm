@@ -211,7 +211,7 @@ export const SettingsSearchBar: React.FC<SettingsSearchBarProps> = ({
 												</DenteBadge>
 												{isActive ? (
 													<CornerDownLeft
-														className="w-3.5 h-3.5 text-[var(--primary)] shrink-0"
+														className="w-3.5 h-3.5 text-[var(--primary-text)] shrink-0"
 														aria-hidden="true"
 													/>
 												) : null}

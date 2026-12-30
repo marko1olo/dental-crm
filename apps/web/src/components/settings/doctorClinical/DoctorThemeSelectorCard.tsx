@@ -25,7 +25,7 @@ export function DoctorThemeSelectorCard() {
 		<div className="p-3.5 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] space-y-2.5" data-testid="doctor-theme-selector-card">
 			<div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1">
 				<label className="text-xs font-bold text-[var(--ink)] flex items-center gap-1.5">
-					<Palette size={15} className="text-[var(--teal)] shrink-0" />
+					<Palette size={15} className="text-[var(--teal-text)] shrink-0" />
 					<span>Тема оформления кабинета</span>
 				</label>
 				<span className="text-[11px] font-medium text-[var(--muted)]">

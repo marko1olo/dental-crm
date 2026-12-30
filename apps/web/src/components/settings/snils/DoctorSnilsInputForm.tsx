@@ -44,7 +44,7 @@ export const DoctorSnilsInputForm: React.FC<DoctorSnilsInputFormProps> = ({
 					onClick={onValidate}
 					className="shrink-0"
 					data-testid="doctor-snils-validate-btn"
-					leftIcon={isValidating ? <RefreshCw className="w-3.5 h-3.5 animate-spin text-[var(--teal)]" /> : <CheckCircle2 className="w-3.5 h-3.5 text-[var(--teal)]" />}
+					leftIcon={isValidating ? <RefreshCw className="w-3.5 h-3.5 animate-spin text-[var(--teal-text)]" /> : <CheckCircle2 className="w-3.5 h-3.5 text-[var(--teal-text)]" />}
 				>
 					<span>{isValidating ? "Проверка..." : "Проверить"}</span>
 				</DenteButton>

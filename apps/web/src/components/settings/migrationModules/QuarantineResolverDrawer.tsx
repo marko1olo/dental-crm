@@ -110,7 +110,7 @@ export function QuarantineResolverDrawer({
 		>
 			{items.length === 0 ? (
 				<DenteEmptyState
-					icon={<CheckCircle2 className="w-10 h-10 text-[var(--primary)]" />}
+					icon={<CheckCircle2 className="w-10 h-10 text-[var(--primary-text)]" />}
 					title="Спорных записей не осталось"
 					description="Все строки из старой базы обработаны и учтены в сверке."
 				/>

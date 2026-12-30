@@ -24,7 +24,7 @@ export function ClinicBankingInputs({
 	return (
 		<div className="pt-3 border-t border-[var(--line)] space-y-3">
 			<div className="flex items-center gap-2">
-				<CreditCard size={16} className="text-[var(--teal)]" aria-hidden="true" />
+				<CreditCard size={16} className="text-[var(--teal-text)]" aria-hidden="true" />
 				<span className="text-xs font-bold text-[var(--ink)]">
 					Банковские реквизиты для безналичных расчетов
 				</span>

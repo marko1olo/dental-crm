@@ -126,7 +126,7 @@ export const ClinicSecretVaultInput: React.FC<ClinicSecretVaultInputProps> = ({
 		>
 			<div className="flex flex-wrap items-center justify-between gap-2">
 				<div className="flex items-center gap-2 min-w-0">
-					<Lock className="w-4 h-4 text-[var(--primary)] shrink-0" aria-hidden="true" />
+					<Lock className="w-4 h-4 text-[var(--primary-text)] shrink-0" aria-hidden="true" />
 					<span className="text-sm font-medium text-[var(--ink)]">{label}</span>
 				</div>
 				<div
@@ -137,10 +137,24 @@ export const ClinicSecretVaultInput: React.FC<ClinicSecretVaultInputProps> = ({
 						<DenteBadge tone="neutral" className="shrink-0 whitespace-nowrap">Проверяем</DenteBadge>
 					) : existingSecret ? (
 						<DenteBadge
-							tone={existingSecret.lastVerifyOk === false ? "warning" : "success"}
+							tone={
+								existingSecret.lastVerifyOk === true
+									? "success"
+									: existingSecret.lastVerifyOk === false
+										? "warning"
+										: "neutral"
+							}
 						>
-							<ShieldCheck className="w-3.5 h-3.5 mr-1 shrink-0" aria-hidden="true" />
-							{existingSecret.maskedHint || "Сохранён"}
+							{existingSecret.lastVerifyOk === true ? (
+								<ShieldCheck className="w-3.5 h-3.5 mr-1 shrink-0" aria-hidden="true" />
+							) : null}
+							{existingSecret.lastVerifyOk === true
+								? existingSecret.maskedHint || "Проверен"
+								: existingSecret.lastVerifyOk === false
+									? existingSecret.maskedHint || "Ошибка проверки"
+									: existingSecret.maskedHint
+										? `${existingSecret.maskedHint} · не проверен`
+										: "Сохранён (не проверен)"}
 						</DenteBadge>
 					) : (
 						<DenteBadge tone="neutral">Не задан</DenteBadge>

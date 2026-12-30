@@ -39,7 +39,7 @@ export const AudioControlsCard: React.FC<Props> = ({
 						label={
 							<span className="inline-flex items-center gap-1.5">
 								{soundEnabled ? (
-									<Volume2 size={16} className="text-[var(--teal)]" />
+									<Volume2 size={16} className="text-[var(--teal-text)]" />
 								) : (
 									<VolumeX size={16} className="text-[var(--muted)]" />
 								)}
@@ -90,7 +90,7 @@ export const AudioControlsCard: React.FC<Props> = ({
 				data-testid="hw-audio-live-monitor"
 			>
 				<div className="flex items-center gap-2 min-w-0">
-					<Sparkles size={15} className={activeSignal ? "text-[var(--teal)] animate-spin" : "text-[var(--muted)]"} />
+					<Sparkles size={15} className={activeSignal ? "text-[var(--teal-text)] animate-spin" : "text-[var(--muted)]"} />
 					<span className="text-xs font-medium break-words">
 						{activeInfo
 							? `Звучит сигнал: ${activeInfo.title}`

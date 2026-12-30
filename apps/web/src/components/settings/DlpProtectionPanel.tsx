@@ -367,7 +367,7 @@ export const DlpProtectionPanel: React.FC<DlpProtectionPanelProps> = ({
 						>
 							<div className="flex flex-wrap items-center justify-between gap-2">
 								<div className="flex items-center gap-2 text-sm font-semibold text-[var(--ink)]">
-									<ShieldCheck className="w-4 h-4 text-[var(--primary)] shrink-0" />
+									<ShieldCheck className="w-4 h-4 text-[var(--primary-text)] shrink-0" />
 									<span>Правила контроля доступа к базе</span>
 								</div>
 								{policyData ? (
@@ -448,7 +448,7 @@ export const DlpProtectionPanel: React.FC<DlpProtectionPanelProps> = ({
 							className="rounded-xl border border-[var(--line)] bg-[var(--paper-soft)]/40 p-4 space-y-3"
 						>
 							<div className="flex items-center gap-2 text-sm font-semibold text-[var(--ink)]">
-								<KeyRound className="w-4 h-4 text-[var(--primary)] shrink-0" />
+								<KeyRound className="w-4 h-4 text-[var(--primary-text)] shrink-0" />
 								<span>Разовое подтверждение выгрузки</span>
 							</div>
 							<div className="grid grid-cols-1 md:grid-cols-3 gap-3">

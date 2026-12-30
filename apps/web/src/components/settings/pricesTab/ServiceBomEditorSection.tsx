@@ -156,7 +156,7 @@ export const ServiceBomEditorSection: React.FC<ServiceBomEditorSectionProps> = (
 		>
 			<div className="flex items-center justify-between gap-2">
 				<div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--ink)]">
-					<Package size={14} className="text-[var(--teal)] shrink-0" />
+					<Package size={14} className="text-[var(--teal-text)] shrink-0" />
 					<span>Техкарта расходных материалов</span>
 				</div>
 				<DenteButton

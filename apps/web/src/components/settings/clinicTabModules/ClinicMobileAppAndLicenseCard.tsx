@@ -498,7 +498,7 @@ export const ClinicMobileAppAndLicenseCard: React.FC<ClinicMobileAppAndLicenseCa
 		>
 			<div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[var(--line)]">
 				<div className="flex items-center gap-2">
-					<Smartphone className="w-4 h-4 text-[var(--primary)] shrink-0" strokeWidth={1.75} />
+					<Smartphone className="w-4 h-4 text-[var(--primary-text)] shrink-0" strokeWidth={1.75} />
 					<h3 className="text-sm font-semibold text-[var(--ink)] m-0">
 						{canReadMobileApp ? "Мобильное приложение клиники и лицензия" : "Лицензия клиники"}
 					</h3>

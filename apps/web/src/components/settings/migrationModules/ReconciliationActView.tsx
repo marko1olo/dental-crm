@@ -305,7 +305,7 @@ export function ReconciliationActView({
 				<div className="space-y-2">
 					<div className="flex flex-wrap items-center justify-between gap-2">
 						<div className="inline-flex items-center gap-1.5 text-xs text-[var(--ink-2)]">
-							<CheckCircle2 className="w-4 h-4 text-[var(--primary)] shrink-0" />
+							<CheckCircle2 className="w-4 h-4 text-[var(--primary-text)] shrink-0" />
 							<span className="leading-snug">
 								{failedChecks.length === 0
 									? `Проверки: ${checks.length} из ${checks.length} пройдены`
@@ -330,7 +330,7 @@ export function ReconciliationActView({
 										className="flex items-start gap-2.5 rounded-lg bg-[var(--paper-soft)] px-3 py-2 text-xs"
 									>
 										{chk.passed ? (
-											<CheckCircle2 className="w-4 h-4 text-[var(--primary)] shrink-0 mt-0.5" />
+											<CheckCircle2 className="w-4 h-4 text-[var(--primary-text)] shrink-0 mt-0.5" />
 										) : (
 											<AlertTriangle className="w-4 h-4 text-[var(--warn-fg)] shrink-0 mt-0.5" />
 										)}

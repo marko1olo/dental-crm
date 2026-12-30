@@ -228,7 +228,7 @@ export const RoleWelcomeSheet: React.FC<RoleWelcomeSheetProps> = ({
 								className="rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] p-3 space-y-2"
 							>
 								<div className="flex items-start gap-2.5">
-									<CheckCircle2 className="w-4 h-4 text-[var(--primary)] shrink-0 mt-0.5" aria-hidden="true" />
+									<CheckCircle2 className="w-4 h-4 text-[var(--primary-text)] shrink-0 mt-0.5" aria-hidden="true" />
 									<div className="min-w-0 flex-1 space-y-0.5">
 										<div className="text-sm font-semibold text-[var(--ink)]">
 											{idx + 1}. {step.title}
@@ -255,7 +255,7 @@ export const RoleWelcomeSheet: React.FC<RoleWelcomeSheetProps> = ({
 										size="sm"
 										onClick={() => handleOpenArticle(step)}
 										leftIcon={<BookOpen className="w-3.5 h-3.5 shrink-0" />}
-										className="text-[var(--primary)]"
+										className="text-[var(--primary-text)]"
 										data-testid={`role-welcome-help-${step.id}`}
 									>
 										Как это работает
@@ -268,7 +268,7 @@ export const RoleWelcomeSheet: React.FC<RoleWelcomeSheetProps> = ({
 
 				{profile.supportsSandbox ? (
 					<div className="rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] px-3.5 py-2.5 flex items-start gap-2.5 text-xs text-[var(--ink-muted)]">
-						<Sparkles className="w-4 h-4 text-[var(--primary)] shrink-0 mt-0.5" aria-hidden="true" />
+						<Sparkles className="w-4 h-4 text-[var(--primary-text)] shrink-0 mt-0.5" aria-hidden="true" />
 						<span>
 							Учебная карточка создаёт пробного пациента отдельно от кассы и отчётов. Её можно удалить в любой момент.
 						</span>

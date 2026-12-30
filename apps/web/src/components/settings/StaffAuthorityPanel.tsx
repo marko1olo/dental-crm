@@ -10,7 +10,7 @@ export const StaffAuthorityPanel: React.FC = () => {
 		<article className="settings-card col-span-full form-span-2 w-full" data-testid="staff-authority-panel">
 			<div className="settings-card-header flex items-center justify-between">
 				<h4 className="flex items-center gap-2 m-0 text-sm font-semibold text-[var(--ink)]">
-					<ShieldCheck size={18} className="text-[var(--teal)]" />
+					<ShieldCheck size={18} className="text-[var(--teal-text)]" />
 					<span>Права доступа сотрудников</span>
 				</h4>
 			</div>

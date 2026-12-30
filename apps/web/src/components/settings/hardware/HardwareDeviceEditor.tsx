@@ -137,7 +137,7 @@ export const HardwareDeviceEditor: React.FC<Props> = ({
 					data-testid={`hardware-tcp-probe-${dev.id}`}
 				>
 					<div className="text-xs font-semibold text-[var(--ink)] flex items-center gap-1.5">
-						<Network size={14} className="text-[var(--teal)] shrink-0" />
+						<Network size={14} className="text-[var(--teal-text)] shrink-0" />
 						<span>Проверка сетевой доступности устройства</span>
 					</div>
 					<div className="flex flex-wrap items-end gap-2">

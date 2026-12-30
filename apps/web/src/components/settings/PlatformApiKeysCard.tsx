@@ -362,7 +362,7 @@ export const PlatformApiKeysCard: React.FC<PlatformApiKeysCardProps> = ({
 										aria-pressed={active}
 										leftIcon={
 											active ? (
-												<CheckSquare className="w-4 h-4 shrink-0 text-[var(--primary)]" />
+												<CheckSquare className="w-4 h-4 shrink-0 text-[var(--primary-text)]" />
 											) : (
 												<Square className="w-4 h-4 shrink-0 text-[var(--ink-muted)]" />
 											)

@@ -248,7 +248,7 @@ export const AggregatorsIntegrationCard: React.FC = () => {
 		>
 			<summary className="cursor-pointer select-none flex items-center justify-between gap-3">
 				<span className="inline-flex items-center gap-2.5 text-sm font-semibold text-[var(--ink)]">
-					<Globe className="w-4 h-4 text-[var(--primary)] shrink-0" />
+					<Globe className="w-4 h-4 text-[var(--primary-text)] shrink-0" />
 					<span>Площадки и карты онлайн-записи (Яндекс, 2ГИС, СберЗдоровье, НаПоправку)</span>
 				</span>
 				<DenteBadge tone="neutral">

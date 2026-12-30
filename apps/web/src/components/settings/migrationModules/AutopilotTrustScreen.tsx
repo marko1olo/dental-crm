@@ -126,7 +126,7 @@ export function AutopilotTrustScreen({
 							key={src.sourceKey}
 							className="inline-flex items-center gap-1.5 rounded-full bg-[var(--paper-soft)] px-2.5 py-1 text-xs text-[var(--ink-2)]"
 						>
-							<FileSpreadsheet className="w-3.5 h-3.5 text-[var(--primary)]" />
+							<FileSpreadsheet className="w-3.5 h-3.5 text-[var(--primary-text)]" />
 							<span className="font-medium">{src.sourceKey}</span>
 							<span className="text-[var(--muted)]">
 								· {labelForBundleEntity(src.detectedEntityKind)} ({src.estimatedRows})

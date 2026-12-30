@@ -22,8 +22,8 @@ export function ClinicChairCardHeader({
 				<div
 					className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 shadow-sm"
 					style={{
-						backgroundColor: chair.color ? `${chair.color}22` : "rgba(13, 148, 136, 0.1)",
-						color: chair.color || "var(--primary)",
+						backgroundColor: chair.color ? `${chair.color}22` : "var(--teal-surface)",
+						color: chair.color || "var(--primary-text)",
 					}}
 				>
 					<span

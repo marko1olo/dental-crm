@@ -79,7 +79,7 @@ export const BotMessagePreviewCard: React.FC<BotMessagePreviewCardProps> = ({
 		<div className="dente-bot-preview-frame" data-testid="bot-message-preview-card">
 			<div className="flex flex-wrap items-center justify-between gap-2">
 				<div className="flex items-center gap-2 min-w-0">
-					<div className="w-8 h-8 rounded-lg bg-[var(--paper)] border border-[var(--line)] flex items-center justify-center text-[var(--primary)] shrink-0">
+					<div className="w-8 h-8 rounded-lg bg-[var(--paper)] border border-[var(--line)] flex items-center justify-center text-[var(--primary-text)] shrink-0">
 						<User className="w-4 h-4" aria-hidden="true" />
 					</div>
 					<div className="min-w-0">
@@ -87,7 +87,7 @@ export const BotMessagePreviewCard: React.FC<BotMessagePreviewCardProps> = ({
 							<span className="text-sm font-semibold text-[var(--ink)] truncate">
 								{headerTitle}
 							</span>
-							<CheckCircle2 className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" aria-hidden="true" />
+							<CheckCircle2 className="w-3.5 h-3.5 text-[var(--primary-text)] shrink-0" aria-hidden="true" />
 						</div>
 						<div className="text-xs text-[var(--ink-muted)] truncate">
 							{botUsername ? `@${botUsername.replace(/^@/, "")}` : CHANNEL_NAMES[channel]}

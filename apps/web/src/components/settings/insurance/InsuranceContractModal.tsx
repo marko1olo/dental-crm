@@ -212,7 +212,7 @@ export const InsuranceContractModal: React.FC<InsuranceContractModalProps> = ({
 						<span className="text-xs text-[var(--muted)] font-semibold">
 							Франшиза / Со-платеж пациента (доля пациента)
 						</span>
-						<span className="text-[11px] font-mono font-bold text-[var(--teal)]">
+						<span className="text-[11px] font-mono font-bold text-[var(--teal-text)]">
 							{formData.patientFranchisePct}% пациента
 						</span>
 					</div>
@@ -249,7 +249,7 @@ export const InsuranceContractModal: React.FC<InsuranceContractModalProps> = ({
 				{/* Guarantee Letter Requirement Toggle */}
 				<div className="flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)]">
 					<div className="flex items-center gap-2.5 min-w-0">
-						<FileCheck2 size={16} className="shrink-0 text-[var(--teal)]" />
+						<FileCheck2 size={16} className="shrink-0 text-[var(--teal-text)]" />
 						<div className="min-w-0">
 							<span className="text-xs font-bold text-[var(--ink)] block">
 								Требуется гарантийное письмо (ГП)

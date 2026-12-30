@@ -75,7 +75,7 @@ export const SettingsClinicScheduleSection: React.FC<SettingsClinicScheduleSecti
 		<section className="p-4 sm:p-5 rounded-2xl bg-[var(--paper-soft)] border border-[var(--line)] space-y-5" aria-label="График работы клиники и санитарные интервалы">
 			<div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 border-b border-[var(--line)] pb-3">
 				<div className="flex items-center gap-2.5">
-					<div className="w-9 h-9 rounded-xl bg-[var(--paper)] border border-[var(--line)] text-[var(--primary)] flex items-center justify-center shrink-0">
+					<div className="w-9 h-9 rounded-xl bg-[var(--paper)] border border-[var(--line)] text-[var(--primary-text)] flex items-center justify-center shrink-0">
 						<Clock size={18} />
 					</div>
 					<div>
@@ -84,7 +84,7 @@ export const SettingsClinicScheduleSection: React.FC<SettingsClinicScheduleSecti
 					</div>
 				</div>
 				<div className="flex items-center gap-1.5 text-xs text-[var(--ink-muted)] bg-[var(--paper)] px-3 h-9 min-h-[36px] rounded-xl border border-[var(--line)]">
-					<Timer size={14} className="text-[var(--primary)]" />
+					<Timer size={14} className="text-[var(--primary-text)]" />
 					<span>Шаг расписания: <strong>{currentDuration} мин</strong> + буфер <strong>{currentBuffer} мин</strong></span>
 				</div>
 			</div>

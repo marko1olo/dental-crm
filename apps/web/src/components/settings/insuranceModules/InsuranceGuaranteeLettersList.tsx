@@ -37,7 +37,7 @@ export const InsuranceGuaranteeLettersList: React.FC<InsuranceGuaranteeLettersLi
 						<FileCheck2
 							size={16}
 							className="shrink-0"
-							style={{ color: "var(--teal, #0d9488)" }}
+							style={{ color: "var(--teal-text)" }}
 						/>
 						<span>Действующие гарантийные письма пациентов ({letters.length})</span>
 					</h3>
@@ -65,7 +65,7 @@ export const InsuranceGuaranteeLettersList: React.FC<InsuranceGuaranteeLettersLi
 							<div className="min-w-0">
 								<div className="font-semibold" style={{ color: "var(--ink)" }}>
 									{letter.patientFullName} ·{" "}
-									<span style={{ color: "var(--teal, #0d9488)" }}>
+									<span style={{ color: "var(--teal-text)" }}>
 										{letter.insurerName}
 									</span>
 								</div>

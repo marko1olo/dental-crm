@@ -243,7 +243,7 @@ export const ItAdminDiagnosticsTab: React.FC<ItAdminDiagnosticsTabProps> = ({
 					>
 						<div className="space-y-1 min-w-0">
 							<div className="flex flex-wrap items-center gap-2">
-								<CheckCircle2 className="w-4 h-4 text-[var(--primary)] shrink-0" aria-hidden="true" />
+								<CheckCircle2 className="w-4 h-4 text-[var(--primary-text)] shrink-0" aria-hidden="true" />
 								<span className="text-sm font-medium text-[var(--ink)]">
 									Последняя проверка: {formatDateTimeRu(latestDrill.finishedAt ?? latestDrill.startedAt)}
 								</span>

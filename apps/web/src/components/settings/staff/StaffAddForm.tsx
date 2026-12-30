@@ -35,7 +35,7 @@ export const StaffAddForm: React.FC<StaffAddFormProps> = ({ accessHeaders, loadD
 		<article className="settings-card" data-testid="staff-add-form-card">
 			<div className="settings-card-header mb-3">
 				<h4 className="flex items-center gap-2 m-0 text-sm font-semibold text-[var(--ink)]">
-					<UserPlus size={18} className="text-[var(--teal)]" /> Добавить сотрудника
+					<UserPlus size={18} className="text-[var(--teal-text)]" /> Добавить сотрудника
 				</h4>
 			</div>
 			<form noValidate onSubmit={handleSubmit} className="settings-card-body space-y-3">

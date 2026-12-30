@@ -255,7 +255,7 @@ export const MessageTemplatesPanel: React.FC = () => {
 			<DenteCard padding="md" className="space-y-4">
 				<div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
 					<div className="flex items-center gap-2">
-						<FileText className="w-4 h-4 text-[var(--primary)] shrink-0" aria-hidden="true" />
+						<FileText className="w-4 h-4 text-[var(--primary-text)] shrink-0" aria-hidden="true" />
 						<h4 className="text-base font-semibold text-[var(--ink)] m-0">
 							Шаблоны сообщений пациентам
 						</h4>

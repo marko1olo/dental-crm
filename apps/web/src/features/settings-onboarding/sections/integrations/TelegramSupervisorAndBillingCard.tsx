@@ -305,7 +305,7 @@ export const TelegramSupervisorAndBillingCard: React.FC = () => {
 			>
 				<summary className="cursor-pointer select-none flex flex-wrap items-center justify-between gap-2 text-sm font-semibold text-[var(--ink)]">
 					<span className="inline-flex items-center gap-2">
-						<Activity className="w-4 h-4 text-[var(--primary)] shrink-0" aria-hidden="true" />
+						<Activity className="w-4 h-4 text-[var(--primary-text)] shrink-0" aria-hidden="true" />
 						<span>Служба ботов, квота сообщений и контроль после операции</span>
 					</span>
 					<DenteBadge tone="neutral">Дополнительно</DenteBadge>
@@ -391,7 +391,7 @@ export const TelegramSupervisorAndBillingCard: React.FC = () => {
 					{/* 2. Billing plans & usage */}
 					<div className="rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] p-3 space-y-2.5">
 						<div className="flex items-center gap-2 text-xs font-semibold text-[var(--ink)]">
-							<CreditCard className="w-4 h-4 text-[var(--primary)] shrink-0" aria-hidden="true" />
+							<CreditCard className="w-4 h-4 text-[var(--primary-text)] shrink-0" aria-hidden="true" />
 							<span>Тариф и квота сообщений Telegram</span>
 						</div>
 
@@ -440,7 +440,7 @@ export const TelegramSupervisorAndBillingCard: React.FC = () => {
 					{/* 3. Post-op survey rules check */}
 					<div className="rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] p-3 space-y-2.5">
 						<div className="flex items-center gap-2 text-xs font-semibold text-[var(--ink)]">
-							<HeartPulse className="w-4 h-4 text-[var(--primary)] shrink-0" aria-hidden="true" />
+							<HeartPulse className="w-4 h-4 text-[var(--primary-text)] shrink-0" aria-hidden="true" />
 							<span>Проверка правил анкеты самочувствия после операции</span>
 						</div>
 						<p className="text-xs text-[var(--ink-muted)] m-0">

@@ -76,7 +76,7 @@ export const OfflineBackupExportSection: React.FC<
 							margin: 0,
 							fontSize: "15.5px",
 							fontWeight: "600",
-							color: "var(--ink, #1e293b)",
+							color: "var(--ink)",
 						}}
 					>
 						Зашифрованный архив базы клиники (.dente)
@@ -211,7 +211,7 @@ export const OfflineBackupExportSection: React.FC<
 					<div
 						style={{
 							fontSize: "13px",
-							color: "var(--ink, #334155)",
+							color: "var(--ink)",
 							display: "grid",
 							gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
 							gap: "8px",

@@ -303,7 +303,7 @@ export const MedflexSettingsTab: React.FC = () => {
 			<div className="rounded-2xl border border-[var(--line)] bg-[var(--paper)] p-6 shadow-xs">
 				<div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
 					<div className="flex items-start gap-3.5">
-						<div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[var(--primary)]/10 text-[var(--primary)]">
+						<div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[var(--teal-surface)] text-[var(--primary-text)]">
 							<Globe className="h-6 w-6" />
 						</div>
 						<div>

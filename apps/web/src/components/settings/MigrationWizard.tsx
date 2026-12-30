@@ -359,7 +359,7 @@ export function MigrationWizard({
 			{ctrl.step === "running" && (
 				<DenteCard title="Выполняем перенос данных">
 					<div className="py-6 flex flex-col items-center text-center gap-3">
-						<Loader2 className="w-8 h-8 text-[var(--primary)] animate-spin" />
+						<Loader2 className="w-8 h-8 text-[var(--primary-text)] animate-spin" />
 						<div className="text-2xl font-bold text-[var(--ink)] tabular-nums">
 							{Math.round(ctrl.progressEvent?.percent ?? 12)}%
 						</div>

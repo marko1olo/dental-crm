@@ -66,7 +66,7 @@ export const StaffMemberCard: React.FC<StaffMemberCardProps> = ({
 						)}
 					</span>
 					{memberTelHref ? (
-						<a className="block text-xs text-[var(--ink)] hover:text-[var(--teal)]" href={memberTelHref}>
+						<a className="block text-xs text-[var(--ink)] hover:text-[var(--teal-text)]" href={memberTelHref}>
 							{member.phone}
 						</a>
 					) : member.phone ? (

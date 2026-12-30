@@ -234,7 +234,7 @@ export function ScaleSovereigntyPresetsBar() {
 		<div className="mb-6 rounded-2xl border border-[var(--line)] bg-[var(--paper-soft)] p-4 sm:p-5">
 			<div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4 pb-3 border-b border-[var(--line)]">
 				<div className="flex items-center gap-2.5">
-					<div className="w-8 h-8 shrink-0 rounded-xl bg-[var(--paper-card)] border border-[var(--line-subtle)] text-[var(--primary)] flex items-center justify-center">
+					<div className="w-8 h-8 shrink-0 rounded-xl bg-[var(--paper-card)] border border-[var(--line-subtle)] text-[var(--primary-text)] flex items-center justify-center">
 						<Sparkles size={18} />
 					</div>
 					<div>
@@ -269,7 +269,7 @@ export function ScaleSovereigntyPresetsBar() {
 						>
 							<div>
 								<div className="flex items-start justify-between gap-2 mb-2.5">
-									<div className="w-9 h-9 rounded-xl bg-[var(--paper-soft)] border border-[var(--line-subtle)] text-[var(--primary)] flex items-center justify-center shrink-0">
+									<div className="w-9 h-9 rounded-xl bg-[var(--paper-soft)] border border-[var(--line-subtle)] text-[var(--primary-text)] flex items-center justify-center shrink-0">
 										<Icon size={18} />
 									</div>
 									<span
@@ -305,7 +305,7 @@ export function ScaleSovereigntyPresetsBar() {
 										>
 											<CheckCircle2
 												size={13}
-												className="text-[var(--primary)] shrink-0 mt-0.5"
+												className="text-[var(--primary-text)] shrink-0 mt-0.5"
 											/>
 											<span>{feat}</span>
 										</div>
@@ -339,8 +339,8 @@ export function ScaleSovereigntyPresetsBar() {
 								disabled={isActive || isApplying}
 								className={`w-full mt-2 ${
 									isActive
-										? "text-[var(--primary)] opacity-80"
-										: "border-[var(--primary)]/40 text-[var(--primary)] hover:bg-[var(--teal-soft)]"
+										? "text-[var(--primary-text)] opacity-80"
+										: "border-[var(--primary)]/40 text-[var(--primary-text)] hover:bg-[var(--teal-soft)]"
 								}`}
 							>
 								{isApplying ? (
@@ -350,7 +350,7 @@ export function ScaleSovereigntyPresetsBar() {
 									</>
 								) : isActive ? (
 									<>
-										<CheckCircle2 size={14} className="w-4 h-4 text-[var(--primary)]" />
+										<CheckCircle2 size={14} className="w-4 h-4 text-[var(--primary-text)]" />
 										<span>Активен</span>
 									</>
 								) : (

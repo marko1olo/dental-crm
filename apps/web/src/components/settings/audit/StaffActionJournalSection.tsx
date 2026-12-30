@@ -278,7 +278,7 @@ export function StaffActionJournalSection({
 			<div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2.5 max-md:gap-1.5 min-w-0">
 				<div className="min-w-0 sm:flex-1">
 					<div className="flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0">
-						<History size={18} className="text-[var(--primary)] shrink-0" aria-hidden="true" />
+						<History size={18} className="text-[var(--primary-text)] shrink-0" aria-hidden="true" />
 						<h3 className="m-0 text-[15px] font-bold text-[var(--ink)] leading-snug break-words min-w-0">
 							Журнал критических действий персонала
 						</h3>

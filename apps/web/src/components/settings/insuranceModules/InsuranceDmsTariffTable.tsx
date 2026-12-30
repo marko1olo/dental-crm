@@ -89,7 +89,7 @@ export const InsuranceDmsTariffTable: React.FC<InsuranceDmsTariffTableProps> = (
 			render: (row) => (
 				<span
 					className={`inline-flex items-center gap-1 font-bold text-xs ${
-						row.coveragePct > 0 ? "text-[var(--primary-text,var(--accent-text))]" : "text-[var(--muted)]"
+						row.coveragePct > 0 ? "text-[var(--primary-text)]" : "text-[var(--muted)]"
 					}`}
 				>
 					<Percent className="w-3 h-3 shrink-0" aria-hidden="true" />
@@ -107,7 +107,7 @@ export const InsuranceDmsTariffTable: React.FC<InsuranceDmsTariffTableProps> = (
 			<div className="flex items-center justify-between gap-2 flex-wrap mb-3">
 				<div>
 					<h3 className="m-0 text-sm font-bold flex items-center gap-2 text-[var(--ink)]">
-						<Calculator className="w-4 h-4 text-[var(--primary-text,var(--accent-text))] shrink-0" aria-hidden="true" />
+						<Calculator className="w-4 h-4 text-[var(--primary-text)] shrink-0" aria-hidden="true" />
 						<span>Тарифные сетки ДМС по каталогу услуг</span>
 					</h3>
 					<p className="m-0 mt-0.5 text-xs text-[var(--muted)]">
@@ -143,7 +143,7 @@ export const InsuranceDmsTariffTable: React.FC<InsuranceDmsTariffTableProps> = (
 					<div className="p-3 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] space-y-1 text-xs">
 						<div className="flex items-start justify-between gap-2">
 							<span className="font-medium text-[var(--ink)]">{row.category}</span>
-							<span className="font-bold text-[var(--primary-text,var(--accent-text))]">{row.coveragePct}%</span>
+							<span className="font-bold text-[var(--primary-text)]">{row.coveragePct}%</span>
 						</div>
 						<div className="text-[var(--muted)]">{row.procedureSection}</div>
 					</div>

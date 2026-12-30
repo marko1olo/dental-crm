@@ -45,8 +45,8 @@ export const OfflineBackupIntegritySection: React.FC<
 							width: "44px",
 							height: "44px",
 							borderRadius: "10px",
-							background: "rgba(13, 148, 136, 0.12)",
-							color: "var(--teal)",
+							background: "var(--teal-surface)",
+							color: "var(--teal-text)",
 							display: "flex",
 							alignItems: "center",
 							justifyContent: "center",
@@ -60,7 +60,7 @@ export const OfflineBackupIntegritySection: React.FC<
 								margin: 0,
 								fontSize: "18px",
 								fontWeight: "600",
-								color: "var(--ink, #1e293b)",
+								color: "var(--ink)",
 							}}
 						>
 							Диагностика целостности локального хранилища
@@ -139,7 +139,7 @@ export const OfflineBackupIntegritySection: React.FC<
 							gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
 							gap: "12px",
 							fontSize: "13px",
-							color: "var(--ink, #334155)",
+							color: "var(--ink)",
 							marginBottom: "16px",
 						}}
 					>

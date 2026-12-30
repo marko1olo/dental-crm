@@ -87,7 +87,7 @@
 	color: var(--ink);
 	font-weight: 600;
 }
-.mw-step.is-current .mw-step-dot { background: var(--teal); color: var(--on-teal); }
+.mw-step.is-current .mw-step-dot { background: var(--primary); color: var(--primary-fg); }
 .mw-step.is-done .mw-step-dot { background: var(--ok-bg); color: var(--ok-fg); }
 
 .mw-btn-discovery {

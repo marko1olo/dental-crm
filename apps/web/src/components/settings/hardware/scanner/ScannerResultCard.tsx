@@ -73,7 +73,7 @@ export const ScannerResultCard: React.FC<Props> = ({ scanResult }) => {
 			{scanResult.patientId && (
 				<div style={{ padding: "8px", background: "var(--paper)", border: "1px solid var(--line)", borderRadius: "6px" }}>
 					<span style={{ color: "var(--muted)", fontSize: "11px" }}>ID пациента в CRM:</span>
-					<div style={{ fontWeight: 600, color: "var(--primary)" }}>{scanResult.patientId}</div>
+					<div style={{ fontWeight: 600, color: "var(--primary-text)" }}>{scanResult.patientId}</div>
 				</div>
 			)}
 		</div>

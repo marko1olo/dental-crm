@@ -75,7 +75,7 @@
 .mw-badge-vendor_profile { background: var(--teal-soft); color: var(--primary-text); }
 .mw-badge-deterministic { background: var(--ok-bg); color: var(--ok-fg); }
 .mw-badge-inferred { background: var(--info-bg); color: var(--info-fg); }
-.mw-badge-llm { background: var(--teal-surface); color: var(--teal); }
+.mw-badge-llm { background: var(--teal-surface); color: var(--teal-text); }
 .mw-badge-manual { background: var(--line); color: var(--ink-2); }
 
 .mw-confidence {

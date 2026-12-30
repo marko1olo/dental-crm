@@ -213,7 +213,7 @@ export const BookingLinkShareCard: React.FC<Props> = ({
 		<div className="p-4 rounded-xl border border-[var(--line)] bg-[var(--paper-card)] space-y-3">
 			<div className="flex items-center justify-between flex-wrap gap-2">
 				<div className="flex items-center gap-2">
-					<Globe size={18} className="text-[var(--teal)]" />
+					<Globe size={18} className="text-[var(--teal-text)]" />
 					<h4 className="m-0 text-sm font-semibold text-[var(--ink)]">Ссылка на онлайн-запись</h4>
 				</div>
 				<div className="flex items-center gap-1.5">
