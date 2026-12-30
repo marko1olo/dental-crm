@@ -49,7 +49,7 @@ export const BookingSmsCodeInput: React.FC<BookingSmsCodeInputProps> = ({
 			</div>
 
 			{smsResendCountdown > 0 ? (
-				<div className="text-xs text-slate-400 font-medium">
+				<div className="text-xs text-[var(--muted)] font-medium">
 					Повторный код можно запросить через {smsResendCountdown} сек.
 				</div>
 			) : (

@@ -24,7 +24,7 @@ export const BookingSmsFallbackNotice: React.FC<BookingSmsFallbackNoticeProps> =
 					className="p-3 rounded-xl bg-[var(--primary-soft)] border border-[var(--primary)]/25 text-xs text-[var(--ink)] my-2 flex items-center gap-2.5"
 					data-testid="sms-fallback-notice"
 				>
-					<Phone size={18} className="shrink-0 text-[var(--primary)]" />
+					<Phone size={18} className="shrink-0 text-[var(--primary-text)]" />
 					<div className="min-w-0 flex-1">
 						<div className="font-bold">Предварительная бронь без СМС активна</div>
 						<div className="text-[11px] text-[var(--ink-muted)] mt-0.5">
@@ -34,7 +34,7 @@ export const BookingSmsFallbackNotice: React.FC<BookingSmsFallbackNoticeProps> =
 				</div>
 			) : (
 				<div className="p-2.5 rounded-lg bg-[var(--primary-soft)] border border-[var(--primary)]/25 text-xs text-[var(--ink)] mb-2 flex items-center gap-2">
-					<Phone size={16} className="shrink-0 text-[var(--primary)]" />
+					<Phone size={16} className="shrink-0 text-[var(--primary-text)]" />
 					<span>
 						Администратор клиники перезвонит вам по номеру <strong>{patientPhone || "телефона"}</strong> для согласования деталей визита.
 					</span>
@@ -42,8 +42,8 @@ export const BookingSmsFallbackNotice: React.FC<BookingSmsFallbackNoticeProps> =
 			)}
 
 			{!isSmsVerified && onEnableSmsFallback && (
-				<div className="mt-2 pt-2 border-t border-slate-200/60 dark:border-slate-800/60 flex items-center justify-between gap-2 flex-wrap">
-					<span className="text-[11px] text-slate-500 dark:text-slate-400">
+				<div className="mt-2 pt-2 border-t border-[var(--line)] flex items-center justify-between gap-2 flex-wrap">
+					<span className="text-[11px] text-[var(--ink-muted)]">
 						{smsError ? "Шлюз недоступен или не приходит код?" : "Нет доступа к СМС?"}
 					</span>
 					<DenteButton
@@ -51,7 +51,7 @@ export const BookingSmsFallbackNotice: React.FC<BookingSmsFallbackNoticeProps> =
 						size="sm"
 						type="button"
 						onClick={onEnableSmsFallback}
-						className="text-xs font-bold text-[var(--primary)] hover:underline min-h-[44px] px-1"
+						className="text-xs font-bold text-[var(--primary-text)] hover:underline min-h-[44px] px-1"
 						data-testid="bypass-sms-btn"
 					>
 						Записаться без СМС (звонок администратора)

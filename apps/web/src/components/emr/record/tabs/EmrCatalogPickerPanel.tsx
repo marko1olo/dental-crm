@@ -133,7 +133,7 @@ export const EmrCatalogPickerPanel: React.FC<EmrCatalogPickerPanelProps> = React
 						size="sm"
 						onClick={() => setIsOpen((prev) => !prev)}
 						data-testid="btn-toggle-emr-catalog-picker"
-						leftIcon={<BookOpen className="w-3.5 h-3.5 shrink-0 text-[var(--primary)]" />}
+						leftIcon={<BookOpen className="w-3.5 h-3.5 shrink-0 text-[var(--primary-text)]" />}
 					>
 						<span>{isOpen ? "Скрыть справочник МКБ-10 и дефектов" : "Справочник МКБ-10 и дефектов"}</span>
 					</DenteButton>

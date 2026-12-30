@@ -66,7 +66,7 @@
 }
 
 .dbw-step-item.active {
-	color: var(--dbw-primary);
+	color: var(--primary-text, var(--dbw-primary-text, var(--dbw-primary)));
 	font-weight: 700;
 }
 

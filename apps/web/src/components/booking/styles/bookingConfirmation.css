@@ -41,7 +41,7 @@
 	font-size: 1rem;
 	font-weight: 800;
 	font-family: monospace;
-	color: var(--dbw-primary);
+	color: var(--primary-text, var(--dbw-primary-text, var(--dbw-primary)));
 	min-height: 48px;
 }
 
@@ -68,7 +68,7 @@
 }
 
 .dbw-detail-icon {
-	color: var(--dbw-primary);
+	color: var(--primary-text, var(--dbw-primary-text, var(--dbw-primary)));
 	flex-shrink: 0;
 	margin-top: 3px;
 }

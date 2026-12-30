@@ -353,7 +353,7 @@ export const AnnotatedScreenIllustration: React.FC<AnnotatedScreenIllustrationPr
 												"w-6 h-6 sm:w-7 sm:h-7 rounded-full inline-flex items-center justify-center text-xs font-bold leading-none shadow-md transition-transform duration-150",
 												isActive
 													? "bg-[var(--primary)] text-white border-2 border-[var(--paper)] scale-110 ring-4 ring-[var(--primary)]/30"
-													: "bg-[var(--paper)] text-[var(--primary)] border-2 border-[var(--primary)] hover:scale-105",
+													: "bg-[var(--paper)] text-[var(--primary-text)] border-2 border-[var(--primary)] hover:scale-105",
 											].join(" ")}
 										>
 											{callout.number}

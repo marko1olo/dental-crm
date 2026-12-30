@@ -41,7 +41,7 @@ export function ChairsideCanalRow({
 			<div className="flex items-center justify-between gap-2 flex-wrap">
 				<div className="flex items-center gap-1.5 flex-wrap">
 					<span className="font-bold text-xs text-[var(--ink)]">Канал {c.name}</span>
-					<span className="text-[11px] font-semibold text-[var(--primary)]">
+					<span className="text-[11px] font-semibold text-[var(--primary-text)]">
 						{c.isObliterated ? "Облитерирован" : `${c.workingLengthMm.toFixed(1)} мм`}
 					</span>
 					<div className="flex items-center gap-1">
@@ -118,7 +118,7 @@ export function ChairsideCanalRow({
 							variant="secondary"
 							size="sm"
 							onClick={() => onUpdate(c.id, { workingLengthMm: len, isObliterated: false })}
-							className={`chip-length-${c.name}-${len} ${c.name === "MB1" ? `chip-length-MB-${len}` : ""} max-md:min-h-[44px] sm:!h-6 sm:!px-2 sm:!text-[11px] font-semibold ${isSelected ? "!bg-[var(--primary-soft)] !text-[var(--primary)] !border-[var(--primary)]" : ""}`}
+							className={`chip-length-${c.name}-${len} ${c.name === "MB1" ? `chip-length-MB-${len}` : ""} max-md:min-h-[44px] sm:!h-6 sm:!px-2 sm:!text-[11px] font-semibold ${isSelected ? "!bg-[var(--teal-soft)] !text-[var(--primary-text)] !border-[var(--primary)]" : ""}`}
 						>
 							{len}
 						</DenteButton>
@@ -138,7 +138,7 @@ export function ChairsideCanalRow({
 								variant="secondary"
 								size="sm"
 								onClick={() => onUpdate(c.id, { masterApicalFile: opt.maf, taper: opt.taper })}
-								className={`chip-maf-${c.name}-${cleanKey} ${c.name === "MB1" ? `chip-maf-MB-${cleanKey}` : ""} max-md:min-h-[44px] sm:!h-6 sm:!px-2 sm:!text-[11px] font-semibold ${isSelected ? "!bg-[var(--primary-soft)] !text-[var(--primary)] !border-[var(--primary)]" : ""}`}
+								className={`chip-maf-${c.name}-${cleanKey} ${c.name === "MB1" ? `chip-maf-MB-${cleanKey}` : ""} max-md:min-h-[44px] sm:!h-6 sm:!px-2 sm:!text-[11px] font-semibold ${isSelected ? "!bg-[var(--teal-soft)] !text-[var(--primary-text)] !border-[var(--primary)]" : ""}`}
 							>
 								{opt.label}
 							</DenteButton>
@@ -151,7 +151,7 @@ export function ChairsideCanalRow({
 						variant="secondary"
 						size="sm"
 						onClick={() => onUpdate(c.id, { obturationType: "gutta_sealer", sealer: "Эпоксидный полимерный силер" })}
-						className={`chip-obturation-gutta-${c.name} ${c.name === "MB1" ? `chip-obturation-gutta-MB` : ""} max-md:min-h-[44px] sm:!h-6 sm:!px-2 sm:!text-[11px] font-semibold ${c.obturationType === "gutta_sealer" ? "!bg-[var(--primary-soft)] !text-[var(--primary)] !border-[var(--primary)]" : ""}`}
+						className={`chip-obturation-gutta-${c.name} ${c.name === "MB1" ? `chip-obturation-gutta-MB` : ""} max-md:min-h-[44px] sm:!h-6 sm:!px-2 sm:!text-[11px] font-semibold ${c.obturationType === "gutta_sealer" ? "!bg-[var(--teal-soft)] !text-[var(--primary-text)] !border-[var(--primary)]" : ""}`}
 					>
 						Эпоксидный
 					</DenteButton>
@@ -159,7 +159,7 @@ export function ChairsideCanalRow({
 						variant="secondary"
 						size="sm"
 						onClick={() => onUpdate(c.id, { obturationType: "bioceramic", sealer: "Биокерамический силер" })}
-						className={`chip-obturation-bio-${c.name} ${c.name === "MB1" ? `chip-obturation-bio-MB` : ""} max-md:min-h-[44px] sm:!h-6 sm:!px-2 sm:!text-[11px] font-semibold ${c.obturationType === "bioceramic" ? "!bg-[var(--primary-soft)] !text-[var(--primary)] !border-[var(--primary)]" : ""}`}
+						className={`chip-obturation-bio-${c.name} ${c.name === "MB1" ? `chip-obturation-bio-MB` : ""} max-md:min-h-[44px] sm:!h-6 sm:!px-2 sm:!text-[11px] font-semibold ${c.obturationType === "bioceramic" ? "!bg-[var(--teal-soft)] !text-[var(--primary-text)] !border-[var(--primary)]" : ""}`}
 					>
 						Биокерамика
 					</DenteButton>
@@ -167,7 +167,7 @@ export function ChairsideCanalRow({
 						variant="secondary"
 						size="sm"
 						onClick={() => onUpdate(c.id, { obturationType: "temp_caoh2", sealer: "Лечебная паста гидроксида кальция Ca(OH)2" })}
-						className={`chip-obturation-caoh2-${c.name} ${c.name === "MB1" ? `chip-obturation-caoh2-MB` : ""} max-md:min-h-[44px] sm:!h-6 sm:!px-2 sm:!text-[11px] font-semibold ${c.obturationType === "temp_caoh2" ? "!bg-[var(--primary-soft)] !text-[var(--primary)] !border-[var(--primary)]" : ""}`}
+						className={`chip-obturation-caoh2-${c.name} ${c.name === "MB1" ? `chip-obturation-caoh2-MB` : ""} max-md:min-h-[44px] sm:!h-6 sm:!px-2 sm:!text-[11px] font-semibold ${c.obturationType === "temp_caoh2" ? "!bg-[var(--teal-soft)] !text-[var(--primary-text)] !border-[var(--primary)]" : ""}`}
 					>
 						Ca(OH)2
 					</DenteButton>

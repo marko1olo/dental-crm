@@ -36,7 +36,7 @@ export const HygieneFedorovTab: React.FC<HygieneFedorovTabProps> = ({
 					<span className="text-xs font-bold text-[var(--ink)]">
 						Kср = {fedorovResult.score.toFixed(1)} балла
 					</span>
-					<span className="text-[11px] px-2 py-0.5 rounded-full font-bold border border-[var(--primary)]/30 bg-[var(--primary-soft)] text-[var(--primary)]">
+					<span className="text-[11px] px-2 py-0.5 rounded-full font-bold border border-[var(--primary)]/30 bg-[var(--teal-soft)] text-[var(--primary-text)]">
 						{fedorovResult.ratingText}
 					</span>
 				</div>

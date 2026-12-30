@@ -128,7 +128,7 @@ export const BookingCalendarExport: React.FC<BookingCalendarExportProps> = ({
 		<div className="w-full space-y-3">
 			{hasValidSlotRange && googleUrl && yandexUrl ? (
 				<div>
-					<div className="text-xs font-bold text-slate-600 dark:text-slate-300 mb-2 text-left">
+					<div className="text-xs font-bold text-[var(--ink-2)] mb-2 text-left">
 						Добавить напоминание в календарь:
 					</div>
 					<div className="dbw-export-actions-grid">
@@ -152,7 +152,7 @@ export const BookingCalendarExport: React.FC<BookingCalendarExportProps> = ({
 
 			{(mapsUrl || waUrl) ? (
 				<div>
-					<div className="text-xs font-bold text-slate-600 dark:text-slate-300 mb-2 text-left">
+					<div className="text-xs font-bold text-[var(--ink-2)] mb-2 text-left">
 						Полезные сервисы:
 					</div>
 					<div className={`grid grid-cols-1 ${mapsUrl && waUrl ? "sm:grid-cols-2" : ""} gap-2 w-full`}>

@@ -78,7 +78,7 @@ export const JournalReceiptCard: React.FC<JournalReceiptCardProps> = ({
 
 			{isLoading ? (
 				<div className="flex items-center gap-2 text-xs text-[var(--ink-muted)] py-1">
-					<RefreshCw className="w-4 h-4 animate-spin text-[var(--primary)] shrink-0" strokeWidth={1.75} />
+					<RefreshCw className="w-4 h-4 animate-spin text-[var(--primary-text)] shrink-0" strokeWidth={1.75} />
 					<span>Загружаем квитанцию из реестра</span>
 				</div>
 			) : error ? (

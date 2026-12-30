@@ -75,7 +75,7 @@ export const HygieneStudioFooter: React.FC<HygieneStudioFooterProps> = ({
 					</DenteButton>
 				</div>
 
-				{/* Primary CTA (Exactly ONE, color #0d9488, NEVER disabled, full width on mobile) */}
+				{/* Primary CTA (Exactly ONE, color var(--primary), NEVER disabled, full width on mobile) */}
 				<DenteButton
 					type="button"
 					variant="primary"

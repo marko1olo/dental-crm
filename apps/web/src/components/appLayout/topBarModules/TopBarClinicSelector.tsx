@@ -108,7 +108,7 @@ export function TopBarClinicSelector({
 								size="md"
 								fullWidth
 								className={`justify-start text-left max-md:min-h-[44px] ${
-									selectedWorkspaceRole === role ? "active !bg-[var(--primary-soft)] !text-[var(--primary)] font-semibold" : ""
+									selectedWorkspaceRole === role ? "active !bg-[var(--primary-soft)] !text-[var(--primary-text)] font-semibold" : ""
 								}`}
 								aria-pressed={selectedWorkspaceRole === role}
 								aria-label={`${t("nav.topbarRoleRegion")}: ${getLocalizedStaffRole(role, t) || staffRoleLabels[role]}`}

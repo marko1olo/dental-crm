@@ -90,13 +90,13 @@ export const RecordPassportTab: React.FC<RecordPassportTabProps> = React.memo(
 							{onUpdatePassport ? (
 								<DenteInput
 									type="text"
-									className={`${inputClass} font-bold text-[var(--primary)]`}
+									className={`${inputClass} font-bold text-[var(--primary-text)]`}
 									value={p.medicalCardNumber}
 									onChange={(e) => onUpdatePassport({ medicalCardNumber: e.target.value })}
 									placeholder="Номер карты"
 								/>
 							) : (
-								<div className="emr-studio-field-value font-bold text-[var(--primary)]">{p.medicalCardNumber}</div>
+								<div className="emr-studio-field-value font-bold text-[var(--primary-text)]">{p.medicalCardNumber}</div>
 							)}
 						</div>
 						<div>
@@ -213,14 +213,14 @@ export const RecordPassportTab: React.FC<RecordPassportTabProps> = React.memo(
 									<DenteInput
 										type="text"
 										containerClassName="flex-1"
-										className={`${inputClass} font-bold text-[var(--primary)]`}
+										className={`${inputClass} font-bold text-[var(--primary-text)]`}
 										value={p.primaryDiagnosisIcd10}
 										onChange={(e) => onUpdatePassport({ primaryDiagnosisIcd10: e.target.value })}
 										placeholder="Код МКБ-10 (напр. K02.1)"
 									/>
 								</div>
 							) : (
-								<div className="emr-studio-field-value font-bold text-[var(--primary)]">
+								<div className="emr-studio-field-value font-bold text-[var(--primary-text)]">
 									{p.primaryDiagnosisText} [МКБ-10: {p.primaryDiagnosisIcd10}]
 								</div>
 							)}

@@ -35,12 +35,12 @@ export const BookingElectronicTicket: React.FC<BookingElectronicTicketProps> = (
 					<span className="text-xs font-semibold normal-case">Электронный талон на приём</span>
 				</div>
 				{isUnconfirmed ? (
-					<span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-teal-500/30 text-white flex items-center gap-1" data-testid="confirmation-status-badge">
+					<span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-black/20 text-white flex items-center gap-1" data-testid="confirmation-status-badge">
 						<Phone size={11} />
 						<span>Предварительная бронь</span>
 					</span>
 				) : (
-					<span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-white/20" data-testid="confirmation-status-badge">
+					<span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-black/20 text-white" data-testid="confirmation-status-badge">
 						Подтверждено
 					</span>
 				)}
@@ -75,7 +75,7 @@ export const BookingElectronicTicket: React.FC<BookingElectronicTicketProps> = (
 							<span className="text-[9px] text-[var(--ink-muted)] print:text-slate-500 mt-1">QR Ресепшен</span>
 						</div>
 					</div>
-					<div className="text-[11px] text-slate-500 text-center">
+					<div className="text-[11px] text-[var(--ink-muted)] text-center">
 						Покажите этот экран администратору на входе для быстрой регистрации без очереди
 					</div>
 				</div>

@@ -215,7 +215,7 @@ export const HelpDrawer: React.FC<HelpDrawerProps> = React.memo(({
 									onClick={() => setActiveArticleId(article.id)}
 									className={
 										isActive
-											? "border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)] font-semibold"
+											? "border-[var(--primary)] bg-[var(--teal-soft)] text-[var(--primary-text)] font-semibold"
 											: "text-[var(--ink-muted)]"
 									}
 								>

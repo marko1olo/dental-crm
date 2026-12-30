@@ -24,7 +24,7 @@ export const BookingPrivacyRow: React.FC<BookingPrivacyRowProps> = ({
 							href="/privacy"
 							target="_blank"
 							rel="noopener noreferrer"
-							className="underline underline-offset-2 hover:text-[var(--primary)] text-[var(--ink)] transition-colors"
+							className="underline underline-offset-2 hover:text-[var(--primary-text)] text-[var(--ink)] transition-colors"
 							onClick={(e) => e.stopPropagation()}
 						>
 							политикой конфиденциальности

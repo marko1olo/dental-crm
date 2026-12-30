@@ -49,7 +49,7 @@ export const HygieneOhisTab: React.FC<HygieneOhisTabProps> = ({
 					size="sm"
 					data-testid="hygiene-btn-ideal-ohis"
 					onClick={onSetIdealOhis}
-					className="px-2.5 py-1 h-auto text-xs font-semibold rounded-lg border-emerald-500/30 bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100"
+					className="px-2.5 py-1 h-auto text-xs font-semibold rounded-lg border-[var(--ok-fg)]/30 bg-[var(--ok-bg)] text-[var(--ok-fg)] hover:opacity-90"
 				>
 					✓ Идеальная гигиена (все 0.0)
 				</DenteButton>
@@ -81,7 +81,7 @@ export const HygieneOhisTab: React.FC<HygieneOhisTabProps> = ({
 											className={`h-10 sm:h-6 min-h-[44px] sm:min-h-[24px] px-0 text-xs sm:text-[10px] font-bold rounded ${
 												current.debris === val
 													? ""
-													: "border-0 hover:bg-slate-200 dark:hover:bg-slate-700"
+													: "border-0 hover:bg-[var(--paper-soft)]"
 											}`}
 											aria-label={`${t.surfaceLabelRu} налет ${val}`}
 										>
@@ -106,7 +106,7 @@ export const HygieneOhisTab: React.FC<HygieneOhisTabProps> = ({
 											className={`h-10 sm:h-6 min-h-[44px] sm:min-h-[24px] px-0 text-xs sm:text-[10px] font-bold rounded ${
 												current.calculus === val
 													? "bg-amber-600 hover:bg-amber-700 text-white border-amber-600"
-													: "border-0 hover:bg-slate-200 dark:hover:bg-slate-700"
+													: "border-0 hover:bg-[var(--paper-soft)]"
 											}`}
 											aria-label={`${t.surfaceLabelRu} камень ${val}`}
 										>

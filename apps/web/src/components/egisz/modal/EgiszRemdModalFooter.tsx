@@ -49,7 +49,7 @@ export const EgiszRemdModalFooter: React.FC<EgiszRemdModalFooterProps> = ({
 					size="sm"
 					onClick={onValidateCdaXml}
 					className="max-md:px-1.5 max-md:text-xs"
-					leftIcon={<CheckCircle2 className="w-3.5 h-3.5 text-[var(--primary)]" strokeWidth={1.75} />}
+					leftIcon={<CheckCircle2 className="w-3.5 h-3.5 text-[var(--primary-text)]" strokeWidth={1.75} />}
 				>
 					<span className="hidden md:inline">Проверка пакета</span>
 					<span className="md:hidden">Проверка</span>

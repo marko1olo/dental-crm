@@ -44,7 +44,7 @@ export const BookingSmsBlock: React.FC<BookingSmsBlockProps> = ({
 					</span>
 				)}
 				{isSmsFallbackActive && !isSmsVerified && (
-					<span className="text-xs text-[var(--primary)] font-bold flex items-center gap-1">
+					<span className="text-xs text-[var(--primary-text)] font-bold flex items-center gap-1">
 						<Phone size={14} /> Звонок администратора
 					</span>
 				)}
@@ -60,7 +60,7 @@ export const BookingSmsBlock: React.FC<BookingSmsBlockProps> = ({
 
 			{!isSmsFallbackActive && !smsCodeSent && !isSmsVerified ? (
 				<div className="flex items-center justify-between gap-4 flex-wrap">
-					<span className="text-xs font-medium text-slate-700 dark:text-slate-300">
+					<span className="text-xs font-medium text-[var(--ink-2)]">
 						Отправим бесплатное СМС с проверочным кодом
 					</span>
 					<div className="flex items-center gap-2 flex-wrap">

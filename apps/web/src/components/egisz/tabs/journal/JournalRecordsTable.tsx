@@ -40,8 +40,8 @@ export const JournalRecordsTable: React.FC<JournalRecordsTableProps> = ({
 			<DenteEmptyState
 				compact={true}
 				className="!py-2 !px-3"
-				icon={<RefreshCw className="w-6 h-6 animate-spin text-[var(--primary)]" strokeWidth={1.5} />}
-				title="Загрузка очереди РЭМД..."
+				icon={<RefreshCw className="w-6 h-6 animate-spin text-[var(--primary-text)]" strokeWidth={1.5} />}
+				title="Загружаем очередь РЭМД"
 			/>
 		);
 	}

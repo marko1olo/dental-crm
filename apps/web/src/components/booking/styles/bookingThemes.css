@@ -6,7 +6,8 @@
 .dark .dente-booking-widget,
 .dente-booking-widget[data-theme="dark"],
 [data-theme="dark"] .dente-booking-widget {
-	--dbw-primary: var(--primary-text);
+	--dbw-primary: var(--primary);
+	--dbw-primary-text: var(--primary-text);
 	--dbw-primary-hover: var(--primary-hover);
 	--dbw-primary-light: var(--teal-soft);
 	--dbw-primary-glow: var(--teal-glow);
@@ -28,24 +29,26 @@
 /* Night / OLED Mode */
 .dente-booking-widget[data-theme="night"],
 .dente-booking-widget[data-theme="oled"],
-[data-theme="night"] .dente-booking-widget {
-	--dbw-primary: #2dd4bf;
-	--dbw-primary-hover: #5eead4;
-	--dbw-primary-light: rgba(45, 212, 191, 0.18);
-	--dbw-primary-glow: rgba(45, 212, 191, 0.4);
-	--dbw-success: #4ade80;
-	--dbw-success-hover: #22c55e;
-	--dbw-success-light: rgba(74, 222, 128, 0.2);
-	--dbw-bg: #000000;
-	--dbw-surface: #121215;
-	--dbw-surface-hover: #27272a;
-	--dbw-border: #27272a;
-	--dbw-border-hover: #3f3f46;
-	--dbw-text-main: #ffffff;
-	--dbw-text-muted: #a1a1aa;
-	--dbw-text-subtle: #71717a;
-	--dbw-shadow-xl: 0 20px 25px -5px rgba(0, 0, 0, 0.9);
-	--dbw-focus-ring: 0 0 0 3px rgba(45, 212, 191, 0.4);
+[data-theme="night"] .dente-booking-widget,
+[data-theme="oled"] .dente-booking-widget {
+	--dbw-primary: var(--primary);
+	--dbw-primary-text: var(--primary-text);
+	--dbw-primary-hover: var(--primary-hover);
+	--dbw-primary-light: var(--teal-soft);
+	--dbw-primary-glow: var(--teal-glow);
+	--dbw-success: var(--ok-fg);
+	--dbw-success-hover: var(--ok-fg);
+	--dbw-success-light: var(--ok-bg);
+	--dbw-bg: var(--bg);
+	--dbw-surface: var(--paper-strong);
+	--dbw-surface-hover: var(--elev);
+	--dbw-border: var(--line);
+	--dbw-border-hover: var(--line-strong);
+	--dbw-text-main: var(--ink);
+	--dbw-text-muted: var(--muted);
+	--dbw-text-subtle: var(--ink-2);
+	--dbw-shadow-xl: var(--shadow-lg);
+	--dbw-focus-ring: 0 0 0 3px var(--teal-ring);
 }
 
 /* Calm Teal Mode */
@@ -53,28 +56,30 @@
 .dente-booking-widget[data-theme="calm-teal"],
 [data-theme="calm_teal"] .dente-booking-widget,
 [data-theme="calm-teal"] .dente-booking-widget {
-	--dbw-primary: #0f766e;
-	--dbw-primary-hover: #115e59;
-	--dbw-primary-light: #ccfbf1;
-	--dbw-primary-glow: rgba(15, 118, 110, 0.25);
-	--dbw-success: #059669;
-	--dbw-success-hover: #047857;
-	--dbw-success-light: #d1fae5;
-	--dbw-bg: #ffffff;
-	--dbw-surface: #f0fdfa;
-	--dbw-surface-hover: #e6fffa;
-	--dbw-border: #99f6e4;
-	--dbw-border-hover: #5eead4;
-	--dbw-text-main: #134e4a;
-	--dbw-text-muted: #0f766e;
-	--dbw-text-subtle: #14b8a6;
+	--dbw-primary: var(--primary);
+	--dbw-primary-text: var(--primary-text);
+	--dbw-primary-hover: var(--primary-hover);
+	--dbw-primary-light: var(--teal-soft);
+	--dbw-primary-glow: var(--teal-glow);
+	--dbw-success: var(--ok-fg);
+	--dbw-success-hover: var(--ok-fg);
+	--dbw-success-light: var(--ok-bg);
+	--dbw-bg: var(--paper);
+	--dbw-surface: var(--paper-soft);
+	--dbw-surface-hover: var(--surface-l2);
+	--dbw-border: var(--line);
+	--dbw-border-hover: var(--line-strong);
+	--dbw-text-main: var(--ink);
+	--dbw-text-muted: var(--ink-2);
+	--dbw-text-subtle: var(--muted);
 }
 
 /* Contrast Mode */
 .dente-booking-widget[data-theme="contrast"],
 [data-theme="contrast"] .dente-booking-widget {
-	--dbw-primary: var(--ink);
-	--dbw-primary-hover: var(--muted);
+	--dbw-primary: var(--primary);
+	--dbw-primary-text: var(--primary-text);
+	--dbw-primary-hover: var(--primary-hover);
 	--dbw-primary-light: var(--paper-soft);
 	--dbw-success: var(--ink);
 	--dbw-bg: var(--paper);

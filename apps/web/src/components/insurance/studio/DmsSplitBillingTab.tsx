@@ -89,7 +89,7 @@ export const DmsSplitBillingTab: React.FC<DmsSplitBillingTabProps> = ({
 			header: "Страховая",
 			align: "right",
 			widthClass: "w-[120px]",
-			render: (item) => <span className="dente-money font-sans tabular-nums font-semibold text-[var(--primary)]">{formatDisplayRub(item.dmsCoveredRub)}</span>,
+			render: (item) => <span className="dente-money font-sans tabular-nums font-semibold text-[var(--primary-text)]">{formatDisplayRub(item.dmsCoveredRub)}</span>,
 		},
 		{
 			key: "patient",
@@ -129,7 +129,7 @@ export const DmsSplitBillingTab: React.FC<DmsSplitBillingTabProps> = ({
 						{letterRemainingLimitRub !== null ? formatDisplayRub(letterRemainingLimitRub) : "Не ограничен"}
 					</div>
 					{serverSplitSummary && (
-						<div className="text-xs text-[var(--primary)] mt-1">{serverSplitSummary}</div>
+						<div className="text-xs text-[var(--primary-text)] mt-1">{serverSplitSummary}</div>
 					)}
 				</div>
 				<div className="flex flex-wrap items-center gap-1.5">
@@ -186,7 +186,7 @@ export const DmsSplitBillingTab: React.FC<DmsSplitBillingTabProps> = ({
 								Кол-во: {item.quantity} • {item.splitReason}
 							</div>
 							<div className="flex items-center justify-between gap-2 text-xs font-sans tabular-nums font-semibold pt-1">
-								<span className="text-[var(--primary)]">ДМС: {formatDisplayRub(item.dmsCoveredRub)}</span>
+								<span className="text-[var(--primary-text)]">ДМС: {formatDisplayRub(item.dmsCoveredRub)}</span>
 								<span className="text-[var(--warn-fg)]">Пациент: {formatDisplayRub(item.patientCoPayRub)}</span>
 							</div>
 						</div>
@@ -197,8 +197,8 @@ export const DmsSplitBillingTab: React.FC<DmsSplitBillingTabProps> = ({
 			{/* Summary Totals & Payment Method */}
 			<div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
 				<div className="rounded-xl border border-[var(--primary)]/25 bg-[var(--success-soft)] p-3.5">
-					<div className="text-xs font-semibold text-[var(--primary)]">Покрывается страховкой</div>
-					<div className="dente-money text-2xl font-bold font-sans tabular-nums text-[var(--primary)] mt-1">
+					<div className="text-xs font-semibold text-[var(--primary-text)]">Покрывается страховкой</div>
+					<div className="dente-money text-2xl font-bold font-sans tabular-nums text-[var(--primary-text)] mt-1">
 						{formatDisplayRub(totalDmsCoveredRub)}
 					</div>
 					<div className="text-xs text-[var(--ink-muted)] mt-1">

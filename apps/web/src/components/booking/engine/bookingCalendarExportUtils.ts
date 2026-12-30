@@ -101,7 +101,7 @@ export function generateEmbedSnippet(options: {
 	theme?: string;
 }): string {
 	const clinic = options.clinicId || "DEMO_CLINIC_ID";
-	const color = options.primaryColor || "#0d9488";
+	const color = options.primaryColor || "#0f766e";
 	const theme = options.theme || "auto";
 
 	return `<!-- DENTE Online Booking Widget Embed -->

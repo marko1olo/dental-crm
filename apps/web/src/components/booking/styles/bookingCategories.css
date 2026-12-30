@@ -39,8 +39,8 @@
 	width: 42px;
 	height: 42px;
 	border-radius: var(--dbw-radius-sm);
-	background: rgba(13, 148, 136, 0.12);
-	color: var(--dbw-primary);
+	background: var(--teal-soft, var(--dbw-primary-light));
+	color: var(--primary-text, var(--dbw-primary-text, var(--dbw-primary)));
 	display: flex;
 	align-items: center;
 	justify-content: center;

@@ -111,23 +111,23 @@ export const BookingConfirmationView: React.FC<BookingConfirmationViewProps> = (
 				<h3 id={headingId} className="dbw-confirmation-title min-w-0 break-words">Запись создана</h3>
 				{isUnconfirmed ? (
 					<div className="bg-[var(--primary-soft)] border border-[var(--primary)]/25 rounded-xl p-3.5 text-xs text-[var(--ink)] flex items-start gap-3 my-2 max-w-md text-left w-full" data-testid="prebooking-banner">
-						<Phone size={18} className="shrink-0 mt-0.5 text-[var(--primary)]" />
+						<Phone size={18} className="shrink-0 mt-0.5 text-[var(--primary-text)]" />
 						<div className="min-w-0 flex-1"><div className="font-bold text-sm text-[var(--ink)]">Предварительная бронь принята!</div><div className="mt-1 leading-relaxed">Администратор клиники перезвонит вам по номеру <strong>{patientDisplayPhone || "телефона"}</strong> для согласования деталей визита.</div></div>
 					</div>
 				) : (
-					<p className="text-sm font-medium text-slate-600 dark:text-slate-300 max-w-md min-w-0 break-words">Мы забронировали время и ждём вас в клинике. Предъявите электронный талон на ресепшене:</p>
+					<p className="text-sm font-medium text-[var(--ink-2)] max-w-md min-w-0 break-words">Мы забронировали время и ждём вас в клинике. Предъявите электронный талон на ресепшене:</p>
 				)}
 				<div className="dbw-ticket-pill">
 					<span>Талон:</span><strong>{reference}</strong>
-					<DenteButton variant="ghost" size="sm" type="button" onClick={handleCopyTicket} className="text-[var(--ink-muted)] hover:text-[var(--primary)] ml-1 min-h-[44px] min-w-[44px] p-2.5" title="Скопировать номер талона" aria-label="Скопировать номер талона">
+					<DenteButton variant="ghost" size="sm" type="button" onClick={handleCopyTicket} className="text-[var(--ink-muted)] hover:text-[var(--primary-text)] ml-1 min-h-[44px] min-w-[44px] p-2.5" title="Скопировать номер талона" aria-label="Скопировать номер талона">
 						{copiedTicket ? <Check size={18} className="text-green-600" /> : <Copy size={18} />}
 					</DenteButton>
 				</div>
 				<BookingElectronicTicket reference={reference} isUnconfirmed={isUnconfirmed} dateStr={dateStr} timeStr={timeStr} cabinet={cabinet} doctorFullName={doctorFullName} branchName={branchName} branchAddress={branchAddress} patientDisplayName={patientDisplayName} patientDisplayPhone={patientDisplayPhone} />
 				<BookingCalendarExport doctorFullName={doctorFullName} patientDisplayName={patientDisplayName} reference={reference} branchName={branchName} branchAddress={branchAddress} branchPhone={confirmationData?.branch ? confirmationData.branch.phone : selectedBranch?.phone} dateStr={dateStr} timeStr={timeStr} startsAt={startsAt} endsAt={endsAt} />
-				<div className="flex items-center justify-between w-full pt-4 border-t border-slate-200 dark:border-slate-800 text-xs font-semibold text-slate-500 dark:text-slate-400 flex-wrap gap-2">
+				<div className="flex items-center justify-between w-full pt-4 border-t border-[var(--line)] text-xs font-semibold text-[var(--ink-muted)] flex-wrap gap-2">
 					<DenteButton variant="secondary" size="sm" type="button" className="secondary-button p-2 min-h-[44px]" onClick={() => window.print()}><Printer size={16} /><span>Распечатать талон</span></DenteButton>
-					{onReset && (<DenteButton variant="ghost" size="sm" type="button" className="secondary-button text-[var(--primary)] hover:underline p-2 min-h-[44px]" onClick={onReset}><RotateCcw size={16} /><span>Записаться ещё раз</span></DenteButton>)}
+					{onReset && (<DenteButton variant="ghost" size="sm" type="button" className="secondary-button text-[var(--primary-text)] hover:underline p-2 min-h-[44px]" onClick={onReset}><RotateCcw size={16} /><span>Записаться ещё раз</span></DenteButton>)}
 				</div>
 			</section>
 		</div>

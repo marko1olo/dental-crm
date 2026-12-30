@@ -178,7 +178,7 @@ export const EmrVerificationStatusBadge: React.FC<EmrVerificationStatusBadgeProp
 					title="Статус проверки карты главным врачом (не блокирует сохранение)"
 					leftIcon={
 						lockStatus?.isLocked ? (
-							<Lock className="w-3 h-3 shrink-0 text-[var(--primary)]" />
+							<Lock className="w-3 h-3 shrink-0 text-[var(--primary-text)]" />
 						) : (
 							<ClipboardCheck className="w-3 h-3 shrink-0 text-[var(--muted)]" />
 						)

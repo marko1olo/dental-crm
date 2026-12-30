@@ -3,7 +3,7 @@
  * apps/web/src/components/endo/EndodonticStudioModal.tsx
  *
  * Монолитная студия эндодонтии и обработки корневых каналов (Мандаты 8e, 8n, 8am, 8wy).
- * Ровно ОДНА Primary CTA кнопка #0d9488 («Зафиксировать протокол каналов»).
+ * Ровно ОДНА Primary CTA кнопка (var(--primary)) («Зафиксировать протокол каналов»).
  * Автономия врача: кнопки сохранения и печати НИКОГДА не disabled.
  * Мобильная сенсорная эргономика Apple HIG (Bottom Sheet 36x5px, Natural Thumb Zone >= 44px).
  */
@@ -600,7 +600,7 @@ export function EndodonticStudioModal(props: EndodonticStudioModalProps) {
 	const subtitle = [
 		props.patientName ? `Пациент: ${props.patientName}` : null,
 		props.toothState ?? null,
-		isLoadingFromDb ? "Загрузка..." : "Каналы, ирригация и обтурация",
+		isLoadingFromDb ? "Загружаем" : "Каналы, ирригация и обтурация",
 	].filter(Boolean).join(" • ");
 
 	return (
@@ -621,7 +621,7 @@ export function EndodonticStudioModal(props: EndodonticStudioModalProps) {
 							data-testid="endo-print-worksheet-btn"
 							className="flex-1 sm:flex-initial h-9 px-2.5 max-md:min-h-[44px]"
 							title="Распечатать эндодонтическую карту (А4)"
-							leftIcon={<Printer className="w-3.5 h-3.5 text-[var(--primary)]" />}
+							leftIcon={<Printer className="w-3.5 h-3.5 text-[var(--primary-text)]" />}
 						>
 							<span className="hidden sm:inline">Печать эндо-карты (А4)</span>
 							<span className="sm:hidden">Печать А4</span>
@@ -633,7 +633,7 @@ export function EndodonticStudioModal(props: EndodonticStudioModalProps) {
 							data-testid="endo-copy-patient-memo-btn"
 							className="flex-1 sm:flex-initial h-9 px-2.5 max-md:min-h-[44px]"
 							title="Скопировать памятку для пациента"
-							leftIcon={<Copy className="w-3.5 h-3.5 text-[var(--primary)]" />}
+							leftIcon={<Copy className="w-3.5 h-3.5 text-[var(--primary-text)]" />}
 						>
 							<span className="hidden sm:inline">Скопировать для пациента</span>
 							<span className="sm:hidden">Памятка</span>
@@ -657,7 +657,7 @@ export function EndodonticStudioModal(props: EndodonticStudioModalProps) {
 							title="Зафиксировать протокол каналов"
 							leftIcon={<Check className="w-4 h-4" />}
 						>
-							{isSaving ? "Сохранение..." : "Зафиксировать протокол каналов"}
+							{isSaving ? "Сохраняем" : "Зафиксировать протокол каналов"}
 						</DenteButton>
 					</div>
 				</div>
@@ -665,9 +665,9 @@ export function EndodonticStudioModal(props: EndodonticStudioModalProps) {
 		>
 			<div className="overflow-x-clip space-y-2 sm:space-y-3.5" data-testid="endo-canal-log-modal">
 				{isLoadingFromDb && (
-					<div className="text-xs text-[var(--primary)] flex items-center gap-1.5 font-medium">
+					<div className="text-xs text-[var(--primary-text)] flex items-center gap-1.5 font-medium">
 						<Activity size={13} className="animate-spin" />
-						<span>Загрузка данных каналов...</span>
+						<span>Загружаем данные каналов</span>
 					</div>
 				)}
 				{activeTooth === null ? (
@@ -771,7 +771,7 @@ export function EndodonticStudioModal(props: EndodonticStudioModalProps) {
 				{/* Разворачиваемый протокол приёма */}
 				<details className="group border border-[var(--line)] rounded-2xl bg-[var(--paper-soft)] overflow-hidden">
 					<summary className="flex items-center justify-between p-3 cursor-pointer select-none text-xs font-bold text-[var(--ink)] list-none">
-						<div className="flex items-center gap-2"><FileText size={14} className="text-[var(--primary)]" /><span>Сформированный клинический протокол эндодонтии</span></div>
+						<div className="flex items-center gap-2"><FileText size={14} className="text-[var(--primary-text)]" /><span>Сформированный клинический протокол эндодонтии</span></div>
 						<ChevronDown size={14} className="text-[var(--muted)] transition-transform duration-200 group-open:rotate-180" />
 					</summary>
 					<div className="p-3 border-t border-[var(--line)] space-y-2">

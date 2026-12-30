@@ -73,7 +73,7 @@ export const HygieneExpressPresetsStrip: React.FC<HygieneExpressPresetsStripProp
 			{/* ─── ГЛАВНАЯ СТРОКА: 1 КОМПАКТНЫЙ РЯД (36px) ПО МАНДАТУ 8p И 8am ─── */}
 			<div className="flex items-center justify-between gap-1.5 flex-wrap min-h-[36px]">
 				<div className="flex items-center gap-1.5 shrink-0">
-					<Sparkles size={15} className="text-[var(--primary)] shrink-0" />
+					<Sparkles size={15} className="text-[var(--primary-text)] shrink-0" />
 					<span className="text-xs font-semibold text-[var(--foreground)] truncate">
 						Экспресс-статус OHI-S:
 					</span>
@@ -92,10 +92,10 @@ export const HygieneExpressPresetsStrip: React.FC<HygieneExpressPresetsStripProp
 						data-testid="hygiene-preset-ideal-norm"
 					>
 						<div className="flex items-center gap-1">
-							<ShieldCheck size={14} className="text-[var(--primary)] shrink-0" />
+							<ShieldCheck size={14} className="text-[var(--primary-text)] shrink-0" />
 							<span>Норма</span>
 						</div>
-						<span className="text-[11px] font-mono font-bold text-[var(--primary)] shrink-0">0.0</span>
+						<span className="text-[11px] font-mono font-bold text-[var(--primary-text)] shrink-0">0.0</span>
 					</DenteButton>
 
 					{/* 2. Хорошая (OHI-S = 0.8) */}
@@ -109,7 +109,7 @@ export const HygieneExpressPresetsStrip: React.FC<HygieneExpressPresetsStripProp
 						data-testid="hygiene-preset-fair"
 					>
 						<div className="flex items-center gap-1">
-							<Activity size={14} className="text-[var(--primary)] shrink-0" />
+							<Activity size={14} className="text-[var(--primary-text)] shrink-0" />
 							<span>Хорошая</span>
 						</div>
 						<span className="text-[11px] font-mono text-[var(--muted)] shrink-0">0.8</span>
@@ -159,7 +159,7 @@ export const HygieneExpressPresetsStrip: React.FC<HygieneExpressPresetsStripProp
 						onClick={() => toggleSubPanel("diagnoses")}
 						className={`secondary-button h-9 min-h-[36px] px-2.5 py-1 rounded-lg text-xs font-medium gap-1 shadow-2xs ${
 							activeSubPanel === "diagnoses"
-								? "bg-[var(--paper-strong,var(--paper))] text-[var(--primary)] border-[var(--primary)]"
+								? "bg-[var(--paper-strong,var(--paper))] text-[var(--primary-text)] border-[var(--primary)]"
 								: "text-[var(--foreground)] hover:bg-[var(--paper-soft)]"
 						}`}
 						title="Клинические диагнозы пародонта"
@@ -177,12 +177,12 @@ export const HygieneExpressPresetsStrip: React.FC<HygieneExpressPresetsStripProp
 						onClick={() => toggleSubPanel("procedures")}
 						className={`secondary-button h-9 min-h-[36px] px-2.5 py-1 rounded-lg text-xs font-medium gap-1 shadow-2xs ${
 							activeSubPanel === "procedures"
-								? "bg-[var(--paper-strong,var(--paper))] text-[var(--primary)] border-[var(--primary)]"
+								? "bg-[var(--paper-strong,var(--paper))] text-[var(--primary-text)] border-[var(--primary)]"
 								: "text-[var(--foreground)] hover:bg-[var(--paper-soft)]"
 						}`}
 						title="Комплексная гигиена и клинические протоколы со списанием со склада"
 					>
-						<UltrasonicScaler size={13} className="text-[var(--primary)] shrink-0" />
+						<UltrasonicScaler size={13} className="text-[var(--primary-text)] shrink-0" />
 						<span className="hidden md:inline">Протоколы гигиены</span>
 						<span className="md:hidden">Протоколы</span>
 						{activeSubPanel === "procedures" ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
@@ -206,7 +206,7 @@ export const HygieneExpressPresetsStrip: React.FC<HygieneExpressPresetsStripProp
 						data-testid="hygiene-preset-norm"
 					>
 						<div className="flex items-center gap-1 truncate font-semibold">
-							<ShieldCheck size={13} className="text-[var(--primary)] shrink-0" />
+							<ShieldCheck size={13} className="text-[var(--primary-text)] shrink-0" />
 							<span className="truncate">Норма пародонта</span>
 						</div>
 						<span className="text-[10px] text-[var(--muted)] truncate">бороздка ≤ 2 мм, BOP 0%</span>
@@ -278,7 +278,7 @@ export const HygieneExpressPresetsStrip: React.FC<HygieneExpressPresetsStripProp
 			<div className={activeSubPanel === "procedures" ? "flex flex-col gap-1.5 pt-2 border-t border-[var(--line)] animate-in fade-in duration-150" : "hidden"}>
 				<div className="flex items-center justify-between text-xs font-semibold text-[var(--foreground)]">
 					<div className="flex items-center gap-1.5">
-						<UltrasonicScaler size={14} className="text-[var(--primary)] shrink-0" />
+						<UltrasonicScaler size={14} className="text-[var(--primary-text)] shrink-0" />
 						<span>Протоколы гигиены (начисление в смету и автосписание со склада):</span>
 					</div>
 					<span className="text-[10px] text-[var(--muted)] font-normal">Списание в минус разрешено</span>

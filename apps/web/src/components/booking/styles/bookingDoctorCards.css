@@ -54,7 +54,7 @@
 	height: 52px;
 	border-radius: 50%;
 	background: var(--dbw-surface-hover);
-	color: var(--dbw-primary);
+	color: var(--primary-text, var(--dbw-primary-text, var(--dbw-primary)));
 	display: flex;
 	align-items: center;
 	justify-content: center;

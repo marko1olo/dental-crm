@@ -101,7 +101,7 @@ export const JournalTableRow: React.FC<JournalTableRowProps> = ({
 }) => {
 	return (
 		<div
-			className={`space-y-2.5 rounded-lg p-1 ${isSelected ? "bg-[var(--primary)]/5" : ""}`}
+			className={`space-y-2.5 rounded-lg p-1 ${isSelected ? "bg-[var(--teal-surface)]" : ""}`}
 		>
 			<div className="flex items-start justify-between gap-2">
 				<div className="min-w-0">

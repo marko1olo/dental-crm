@@ -16,7 +16,7 @@
 	margin-top: 12px;
 	border-radius: var(--dbw-radius-sm);
 	background: var(--dbw-primary-light);
-	color: var(--dbw-primary);
+	color: var(--primary-text, var(--dbw-primary-text, var(--dbw-primary)));
 	font-size: 0.875rem;
 	font-weight: 700;
 	border: 1px solid var(--dbw-primary-glow);

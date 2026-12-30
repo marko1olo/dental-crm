@@ -3,7 +3,7 @@
    ========================================================================== */
 
 .dbw-header {
-	background: var(--primary, #0d9488);
+	background: var(--primary, #0f766e);
 	border-bottom: 1px solid rgba(255, 255, 255, 0.16);
 	color: #ffffff;
 	padding: 16px 20px;

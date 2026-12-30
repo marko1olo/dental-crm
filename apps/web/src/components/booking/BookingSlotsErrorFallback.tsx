@@ -34,12 +34,12 @@ export const BookingSlotsErrorFallback: React.FC<BookingSlotsErrorFallbackProps>
 				<div className="w-12 h-12 rounded-full bg-amber-100 dark:bg-amber-900/40 text-amber-600 dark:text-amber-400 flex items-center justify-center mb-3">
 					{isNetworkOrOffline ? <WifiOff size={24} /> : <AlertCircle size={24} />}
 				</div>
-				<h4 className="text-base font-bold text-slate-900 dark:text-slate-100 mb-1">
+				<h4 className="text-base font-bold text-[var(--ink)] mb-1">
 					{isNetworkOrOffline
 						? "Связь с сервером клиники временно недоступна"
 						: "Не удалось загрузить доступные интервалы"}
 				</h4>
-				<p className="text-sm text-slate-600 dark:text-slate-300 max-w-md mb-4">
+				<p className="text-sm text-[var(--ink-2)] max-w-md mb-4">
 					{slotError}
 				</p>
 				<div className="flex flex-wrap items-center justify-center gap-2">

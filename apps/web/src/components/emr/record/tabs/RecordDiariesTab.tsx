@@ -404,7 +404,7 @@ ${diary.anesthesiaDetails ? `Анестезия: ${diary.anesthesiaDetails}\n` :
 					{isFormOpen && (
 						<div className="mb-4 space-y-2">
 							<div className="flex items-center justify-between pb-1 border-b border-[var(--line,#e2e8f0)]">
-								<span className="text-xs font-bold text-[var(--teal,#0d9488)] flex items-center gap-1.5">
+								<span className="text-xs font-bold text-[var(--primary-text)] flex items-center gap-1.5">
 									{editingDiaryIndex !== null ? (
 										<>
 											<Edit3 className="w-3.5 h-3.5 text-amber-600" />
@@ -499,7 +499,7 @@ ${diary.anesthesiaDetails ? `Анестезия: ${diary.anesthesiaDetails}\n` :
 									<span className="emr-studio-soap-badge">Визит #{formData.visitDiaries.length - index}</span>
 									<strong>{diary.entryDate}</strong> {diary.entryTime ? `в ${diary.entryTime}` : ""}
 									{diary.toothNumber && (
-										<span className="inline-flex items-center gap-1 font-semibold text-[var(--teal,#0d9488)] text-xs ml-1">
+										<span className="inline-flex items-center gap-1 font-semibold text-[var(--primary-text)] text-xs ml-1">
 											<Tag className="w-3 h-3" />
 											Зуб FDI № {diary.toothNumber}
 										</span>
@@ -533,17 +533,17 @@ ${diary.anesthesiaDetails ? `Анестезия: ${diary.anesthesiaDetails}\n` :
 								</div>
 							</div>
 							<div className="mb-1.5 text-xs">
-								<span className="font-bold text-[var(--teal,#0d9488)]">Жалобы:</span> {diary.subjectiveComplaints}
+								<span className="font-bold text-[var(--primary-text)]">Жалобы:</span> {diary.subjectiveComplaints}
 							</div>
 							<div className="mb-1.5 text-xs">
-								<span className="font-bold text-[var(--teal,#0d9488)]">Осмотр:</span> {diary.objectiveStatusLocalis}
+								<span className="font-bold text-[var(--primary-text)]">Осмотр:</span> {diary.objectiveStatusLocalis}
 								{diary.eodMicroamperes ? ` [ЭОД: ${diary.eodMicroamperes} мкА]` : ""}
 							</div>
 							<div className="mb-1.5 text-xs">
-								<span className="font-bold text-[var(--teal,#0d9488)]">Диагноз:</span> <strong>{diary.assessmentDiagnosisText}</strong>{diary.assessmentIcd10Code ? ` [${diary.assessmentIcd10Code}]` : ""}
+								<span className="font-bold text-[var(--primary-text)]">Диагноз:</span> <strong>{diary.assessmentDiagnosisText}</strong>{diary.assessmentIcd10Code ? ` [${diary.assessmentIcd10Code}]` : ""}
 							</div>
 							<div className="mb-1.5 text-xs">
-								<span className="font-bold text-[var(--teal,#0d9488)]">Протокол лечения:</span> {diary.procedureProtocol}
+								<span className="font-bold text-[var(--primary-text)]">Протокол лечения:</span> {diary.procedureProtocol}
 							</div>
 							{diary.anesthesiaDetails && (
 								<div className="text-[11px] text-[var(--muted,#64748b)] mb-1">• Анестезия: {diary.anesthesiaDetails}</div>
@@ -565,7 +565,7 @@ ${diary.anesthesiaDetails ? `Анестезия: ${diary.anesthesiaDetails}\n` :
 
 					{formData.visitDiaries.length === 0 && !isFormOpen && (
 						<div className="p-8 text-center text-xs text-[var(--muted)] rounded-xl border border-dashed border-[var(--line)]">
-							<Calendar className="w-8 h-8 mx-auto mb-2 opacity-40 text-[var(--primary)]" />
+							<Calendar className="w-8 h-8 mx-auto mb-2 opacity-40 text-[var(--primary-text)]" />
 							<p className="font-semibold text-sm text-[var(--ink)] m-0">Дневники приёма пока не добавлены</p>
 							<p className="mt-1 text-[var(--ink-muted)]">Добавьте запись через быструю форму выше или сформируйте по клиническим протоколам СтАР.</p>
 						</div>

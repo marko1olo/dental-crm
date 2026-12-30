@@ -80,7 +80,7 @@ export function useHygieneCalculations() {
 		} else if (avg <= 0.9) {
 			evaluation = "good";
 			ratingText = "Хорошая гигиена (тонкая пленка)";
-			badgeClass = "bg-[var(--primary)]/15 text-[var(--primary)] border border-[var(--primary)]/30";
+			badgeClass = "bg-[var(--teal-soft)] text-[var(--primary-text)] border border-[var(--teal-border)]";
 		} else if (avg <= 1.9) {
 			evaluation = "moderate";
 			ratingText = "Удовлетворительная (умеренный налет)";

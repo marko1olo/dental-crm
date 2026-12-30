@@ -20,7 +20,7 @@
 	align-items: center;
 	justify-content: space-between;
 	padding: 12px 18px;
-	background: linear-gradient(135deg, #0f766e 0%, #0d9488 100%);
+	background: var(--primary, #0f766e);
 	color: #ffffff;
 }
 
@@ -78,5 +78,5 @@
 }
 
 .dark .dbw-pass-barcode-section {
-	background: var(--dbw-surface, var(--paper-soft, #1e293b));
+	background: var(--dbw-surface, var(--paper-soft));
 }

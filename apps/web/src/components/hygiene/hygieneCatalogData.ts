@@ -71,15 +71,15 @@ export function computeCanonicalOhiS(
 	let id: OhiSLevel = "ideal";
 	let label = "Идеальная (0.0)";
 	let statusDescription = "Зубной налет и камень отсутствуют, десна интактная (норма ВОЗ).";
-	let colorHex = "#0d9488";
-	let badgeClass = "bg-teal-50 text-teal-800 border-teal-200 dark:bg-teal-950/40 dark:text-teal-300 dark:border-teal-800";
+	let colorHex = "#0f766e";
+	let badgeClass = "bg-[var(--teal-soft)] text-[var(--primary-text)] border-[var(--teal-border)]";
 
 	if (score === 0.0) {
 		id = "ideal";
 		label = "Идеальная (0.0)";
 		statusDescription = "Зубной налет и камень отсутствуют, десна интактная (норма ВОЗ).";
-		colorHex = "#0d9488";
-		badgeClass = "bg-teal-50 text-teal-800 border-teal-200 dark:bg-teal-950/40 dark:text-teal-300 dark:border-teal-800";
+		colorHex = "#0f766e";
+		badgeClass = "bg-[var(--teal-soft)] text-[var(--primary-text)] border-[var(--teal-border)]";
 	} else if (score <= 1.2) {
 		id = "fair";
 		label = `Хорошая (${score.toFixed(1)})`;
@@ -121,8 +121,8 @@ export const OHI_S_PRESETS: readonly OhiSPreset[] = [
 		calculus: 0.0,
 		label: "Идеальная (0.0)",
 		statusDescription: "Зубной налет и камень отсутствуют, десна бледно-розовая, интактная (норма ВОЗ).",
-		colorHex: "#0d9488",
-		badgeClass: "bg-teal-50 text-teal-800 border-teal-200 dark:bg-teal-950/40 dark:text-teal-300 dark:border-teal-800",
+		colorHex: "#0f766e",
+		badgeClass: "bg-[var(--teal-soft)] text-[var(--primary-text)] border-[var(--teal-border)]",
 		ratingText: "OHI-S: 0.0 (Отличная гигиена / норма ВОЗ)",
 	},
 	{
@@ -456,14 +456,14 @@ export function buildHygieneHomeCareMemoHtml(params: {
 			<title>${safePatientName ? `Памятка домашнего ухода — ${safePatientName}` : "Памятка домашнего ухода"}</title>
 			<style>
 				@page { size: A4 portrait; margin: 15mm; }
-				body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 11pt; line-height: 1.5; color: #1e293b; margin: 0; padding: 10px; }
-				.header { border-bottom: 2px solid #0d9488; padding-bottom: 8px; margin-bottom: 16px; display: flex; justify-content: space-between; }
-				.logo { font-size: 16pt; font-weight: 800; color: #0d9488; }
-				.sub { font-size: 9pt; color: #64748b; }
-				h1 { font-size: 13pt; margin: 0 0 12px 0; color: #0f172a; }
+				body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 11pt; line-height: 1.5; color: #111827; margin: 0; padding: 10px; }
+				.header { border-bottom: 2px solid #115e59; padding-bottom: 8px; margin-bottom: 16px; display: flex; justify-content: space-between; }
+				.logo { font-size: 16pt; font-weight: 800; color: #115e59; }
+				.sub { font-size: 9pt; color: #475569; }
+				h1 { font-size: 13pt; margin: 0 0 12px 0; color: #111827; }
 				.score-box { background: #f0fdfa; border: 1px solid #ccfbf1; padding: 10px; border-radius: 8px; margin-bottom: 16px; }
 				.item { margin-bottom: 10px; padding-bottom: 8px; border-bottom: 1px dashed #e2e8f0; }
-				.item-title { font-size: 9pt; font-weight: 700; color: #0d9488; }
+				.item-title { font-size: 9pt; font-weight: 700; color: #115e59; }
 				.item-desc { font-size: 10pt; }
 				.footer { margin-top: 24px; font-size: 9pt; color: #94a3b8; border-top: 1px solid #e2e8f0; padding-top: 8px; }
 			</style>

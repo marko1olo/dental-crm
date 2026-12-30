@@ -48,7 +48,7 @@ export function TopBarUserProfile({
 						title={t("nav.topbarProfileTitle")}
 						onClick={() => setIsOpen((v) => !v)}
 						aria-expanded={isOpen}
-						leftIcon={<User className="w-4 h-4 text-[var(--teal,#0d9488)] shrink-0" aria-hidden="true" />}
+						leftIcon={<User className="w-4 h-4 text-[var(--primary-text)] shrink-0" aria-hidden="true" />}
 						rightIcon={<ChevronDown className="w-3 h-3 opacity-60 hidden md:inline" aria-hidden="true" />}
 					>
 						<span className="hidden md:inline">{t("nav.topbarProfile")}</span>

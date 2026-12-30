@@ -87,7 +87,7 @@ export function useBookingTelegramContext(
 			tg.requestContact((shared: boolean) => {
 				if (shared && tg.initDataUnsafe?.user?.phone_number && setPatientPhone) {
 					setPatientPhone(formatRussianPhone(tg.initDataUnsafe.user.phone_number));
-					showToast?.("Номер успешно получен из Telegram", "success");
+					showToast?.("Номер получен из Telegram", "success");
 				}
 			});
 		} else if (tg?.initDataUnsafe?.user?.phone_number && setPatientPhone) {

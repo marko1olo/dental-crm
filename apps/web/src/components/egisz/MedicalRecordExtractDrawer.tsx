@@ -71,7 +71,7 @@ export const MedicalRecordExtractDrawer: React.FC<MedicalRecordExtractDrawerProp
 			/>
 
 			<div className="flex items-center gap-3 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] p-3">
-				<ShieldCheck className="w-4 h-4 text-[var(--primary)] shrink-0" strokeWidth={1.75} />
+				<ShieldCheck className="w-4 h-4 text-[var(--primary-text)] shrink-0" strokeWidth={1.75} />
 				<div>
 					<div className="text-xs font-semibold text-[var(--ink)]">{doctorName.trim() || "—"}</div>
 					<div className="text-xs text-[var(--ink-muted)]">{clinicName.trim() || "Наименование клиники не указано"}</div>

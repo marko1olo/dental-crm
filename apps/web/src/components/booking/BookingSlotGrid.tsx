@@ -78,7 +78,7 @@ export const BookingSlotGrid: React.FC<BookingSlotGridProps> = ({
 			<div className="dbw-slots-section" aria-live="polite">
 				<div className="dbw-slots-loading-container">
 					<div className="dbw-loading-spinner" aria-hidden="true" />
-					<div className="text-sm font-semibold text-slate-500 dark:text-slate-400">
+					<div className="text-sm font-semibold text-[var(--ink-muted)]">
 						Загрузка свободных интервалов…
 					</div>
 				</div>

@@ -63,7 +63,7 @@ export const BookingCategoryCard: React.FC<BookingCategoryCardProps> = ({
 							? "bg-rose-100 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400"
 							: isSelected
 								? "bg-[var(--primary)] text-white shadow-sm"
-								: "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 group-hover:text-[var(--primary)]"
+								: "bg-[var(--paper-soft)] text-[var(--ink-2)] group-hover:text-[var(--primary-text)]"
 					}`}
 				>
 					{renderIcon(category.iconName)}
@@ -71,7 +71,7 @@ export const BookingCategoryCard: React.FC<BookingCategoryCardProps> = ({
 
 				<div className="min-w-0 flex-1">
 					<div className="flex items-center gap-2 flex-wrap">
-						<span className="font-bold text-[15px] sm:text-base text-slate-900 dark:text-slate-100 tracking-tight">
+						<span className="font-bold text-[15px] sm:text-base text-[var(--ink)] tracking-tight">
 							{category.title}
 						</span>
 						{category.badge && (
@@ -86,16 +86,16 @@ export const BookingCategoryCard: React.FC<BookingCategoryCardProps> = ({
 							</span>
 						)}
 					</div>
-					<p className="text-xs text-slate-500 dark:text-slate-400 break-words mt-0.5 leading-snug">
+					<p className="text-xs text-[var(--ink-muted)] break-words mt-0.5 leading-snug">
 						{category.subtitle}
 					</p>
-					<div className="flex items-center gap-2 text-[12px] text-slate-500 dark:text-slate-400 mt-1">
-						<span className="font-bold text-slate-900 dark:text-slate-200">
+					<div className="flex items-center gap-2 text-[12px] text-[var(--ink-muted)] mt-1">
+						<span className="font-bold text-[var(--ink)]">
 							{category.priceLabel}
 						</span>
 						<span>•</span>
 						<span className="inline-flex items-center gap-1">
-							<Clock size={12} className="text-slate-400" />
+							<Clock size={12} className="text-[var(--muted)]" />
 							{category.durationMinutes} мин
 						</span>
 					</div>
@@ -110,7 +110,7 @@ export const BookingCategoryCard: React.FC<BookingCategoryCardProps> = ({
 				) : (
 					<ChevronRight
 						size={18}
-						className="text-slate-400 group-hover:text-slate-600 dark:group-hover:text-slate-200 transition-transform group-hover:translate-x-0.5"
+						className="text-[var(--muted)] group-hover:text-[var(--ink)] transition-transform group-hover:translate-x-0.5"
 					/>
 				)}
 			</div>

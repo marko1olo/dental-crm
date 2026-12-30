@@ -98,7 +98,7 @@ export const BookingDoctorsSection: React.FC<BookingDoctorsSectionProps> = ({
 					{clinicTelHref ? (
 						<a
 							href={clinicTelHref}
-							className="inline-flex items-center justify-center min-h-[44px] sm:min-h-[36px] px-3 text-sm font-semibold text-[var(--brand-ink-accent,var(--primary-text,var(--primary)))] dark:text-teal-300 hover:underline rounded-lg"
+							className="inline-flex items-center justify-center min-h-[44px] sm:min-h-[36px] px-3 text-sm font-semibold text-[var(--primary-text)] hover:underline rounded-lg"
 							data-testid="booking-doctors-error-phone"
 						>
 							{cleanedPhone}
@@ -142,7 +142,7 @@ export const BookingDoctorsSection: React.FC<BookingDoctorsSectionProps> = ({
 				{clinicTelHref ? (
 					<a
 						href={clinicTelHref}
-						className="inline-flex items-center justify-center min-h-[44px] px-3 mt-1.5 text-sm font-semibold text-[var(--brand-ink-accent,var(--primary-text,var(--primary)))] dark:text-teal-300 hover:underline"
+						className="inline-flex items-center justify-center min-h-[44px] px-3 mt-1.5 text-sm font-semibold text-[var(--primary-text)] hover:underline"
 					>
 						{cleanedPhone}
 					</a>
@@ -162,7 +162,7 @@ export const BookingDoctorsSection: React.FC<BookingDoctorsSectionProps> = ({
 				data-testid="solo-doctor-banner"
 			>
 				<div className="flex items-center gap-3 min-w-0 flex-1">
-					<div className="dbw-solo-avatar w-10 h-10 rounded-full overflow-hidden bg-teal-100 dark:bg-teal-900/60 text-teal-700 dark:text-teal-300 font-bold text-sm flex items-center justify-center shrink-0 border border-teal-500/30">
+					<div className="dbw-solo-avatar w-10 h-10 rounded-full overflow-hidden bg-[var(--teal-soft)] text-[var(--primary-text)] font-bold text-sm flex items-center justify-center shrink-0 border border-[var(--teal-border)]">
 						{showDoctorPhoto && selectedDoctor.avatarUrl ? (
 							<img
 								src={selectedDoctor.avatarUrl}

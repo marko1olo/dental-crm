@@ -61,7 +61,7 @@ export const HygieneStudioHomeCareSection: React.FC<HygieneStudioHomeCareSection
 			<div className="space-y-2.5 bg-[var(--paper)] p-4 rounded-xl border border-[var(--line)] text-xs">
 				<div className="flex justify-between items-start pb-2 border-b border-[var(--line-subtle)]">
 					<span className="font-bold text-[var(--ink)] text-sm">Индивидуальный набор средств:</span>
-					<span className="text-[var(--primary)] font-semibold">
+					<span className="text-[var(--primary-text)] font-semibold">
 						Контрольный осмотр: через {selectedCarePlan.recallMonths} мес.
 					</span>
 				</div>

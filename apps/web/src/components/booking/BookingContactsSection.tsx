@@ -84,7 +84,7 @@ export const BookingContactsSection: React.FC<BookingContactsSectionProps> = ({
 						className="dbw-callback-notice"
 						data-testid="patient-callback-notice"
 					>
-						<Phone size={16} className="text-teal-600 dark:text-teal-400 shrink-0" />
+						<Phone size={16} className="text-[var(--primary-text)] shrink-0" />
 						<span>
 							Администратор клиники перезвонит вам по номеру <strong>{patientPhone || "телефона"}</strong> для согласования деталей визита.
 						</span>

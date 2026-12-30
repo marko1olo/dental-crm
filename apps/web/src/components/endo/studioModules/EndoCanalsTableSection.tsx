@@ -231,7 +231,7 @@ export function EndoCanalsTableSection(props: EndoCanalsTableSectionProps) {
 		<div className="space-y-2">
 			<div className="flex items-center justify-between gap-2 px-0.5">
 				<div className="flex items-center gap-2 min-w-0">
-					<SlidersHorizontal size={14} className="text-[var(--primary)] shrink-0" />
+					<SlidersHorizontal size={14} className="text-[var(--primary-text)] shrink-0" />
 					<span className="text-xs font-bold text-[var(--ink)] truncate">
 						<span className="sm:hidden">Каналы #{activeTooth}</span>
 						<span className="hidden sm:inline">Корневые каналы зуба #{activeTooth}</span>
@@ -301,7 +301,7 @@ export function EndoCanalsTableSection(props: EndoCanalsTableSectionProps) {
 										containerClassName="w-20"
 										className="text-xs font-bold"
 									/>
-									<span className="text-xs font-bold text-[var(--primary)]">
+									<span className="text-xs font-bold text-[var(--primary-text)]">
 										{activeMobileCanal.isObliterated ? "Облитерирован" : `${activeMobileCanal.workingLengthMm} мм`}
 									</span>
 								</div>

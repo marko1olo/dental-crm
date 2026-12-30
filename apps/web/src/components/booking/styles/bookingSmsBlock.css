@@ -22,7 +22,7 @@
 .dbw-sms-title {
 	font-size: 0.9375rem;
 	font-weight: 700;
-	color: var(--dbw-primary);
+	color: var(--primary-text, var(--dbw-primary-text, var(--dbw-primary)));
 	display: flex;
 	align-items: center;
 	gap: 6px;

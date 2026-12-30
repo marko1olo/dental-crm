@@ -62,6 +62,6 @@
 	padding: 2px 6px;
 	border-radius: 9999px;
 	background: var(--dbw-primary-light);
-	color: var(--dbw-primary);
+	color: var(--primary-text, var(--dbw-primary-text, var(--dbw-primary)));
 	margin-left: 4px;
 }

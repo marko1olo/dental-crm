@@ -27,7 +27,7 @@ export const ClinicalHelpHotkeyBadge: React.FC<ClinicalHelpHotkeyBadgeProps> = R
 			: "px-2.5 py-1 text-xs min-h-[28px]";
 
 	const interactiveClasses = isInteractive
-		? "cursor-pointer hover:border-teal-500 hover:text-teal-600 dark:hover:text-teal-400 active:scale-95 min-h-[44px] min-w-[44px] sm:min-h-[28px] sm:min-w-0"
+		? "cursor-pointer hover:border-[var(--teal-border)] hover:text-[var(--primary-text)] active:scale-95 min-h-[44px] min-w-[44px] sm:min-h-[28px] sm:min-w-0"
 		: "";
 
 	return (

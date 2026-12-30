@@ -39,9 +39,9 @@ export function getStatusBadge(status: RemdDocumentStatus): { bg: string; color:
 		case "accepted_by_egisz":
 			return { bg: "rgba(16, 185, 129, 0.15)", color: "var(--success)", label: "Принят ЕГИСЗ" };
 		case "signed":
-			return { bg: "rgba(59, 130, 246, 0.15)", color: "var(--primary)", label: "Подписан" };
+			return { bg: "var(--info-bg)", color: "var(--info-fg)", label: "Подписан" };
 		case "sent":
-			return { bg: "rgba(6, 182, 212, 0.15)", color: "var(--teal, #0d9488)", label: "Отправлен" };
+			return { bg: "var(--teal-soft)", color: "var(--primary-text)", label: "Отправлен" };
 		case "rejected_by_egisz":
 			return { bg: "rgba(239, 68, 68, 0.15)", color: "var(--danger)", label: "Отклонен ЕГИСЗ" };
 		case "error":

@@ -37,9 +37,9 @@ export const GuidanceCheatSheet: React.FC<GuidanceCheatSheetProps> = React.memo(
 					variant="ghost"
 					size="sm"
 					onClick={() => setIsExpanded(!isExpanded)}
-					className="flex-1 justify-start text-left max-md:min-h-[44px] font-medium text-[var(--ink)] hover:text-[var(--primary)]"
+					className="flex-1 justify-start text-left max-md:min-h-[44px] font-medium text-[var(--ink)] hover:text-[var(--primary-text)]"
 					aria-expanded={isExpanded}
-					leftIcon={<Keyboard size={14} className="text-[var(--primary)] shrink-0" />}
+					leftIcon={<Keyboard size={14} className="text-[var(--primary-text)] shrink-0" />}
 					rightIcon={
 						isExpanded ? (
 							<ChevronUp size={14} className="text-[var(--muted)] shrink-0" />

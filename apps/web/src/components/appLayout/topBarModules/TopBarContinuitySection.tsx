@@ -138,7 +138,7 @@ export const TopBarContinuitySection = React.memo(function TopBarContinuitySecti
 						<WifiOff className="w-3.5 h-3.5 text-[var(--danger)] shrink-0" aria-hidden="true" />
 					) : (
 						<RefreshCw
-							className={`w-3.5 h-3.5 text-[var(--primary)] shrink-0 ${busy ? "animate-spin" : ""}`}
+							className={`w-3.5 h-3.5 text-[var(--primary-text)] shrink-0 ${busy ? "animate-spin" : ""}`}
 							aria-hidden="true"
 						/>
 					)

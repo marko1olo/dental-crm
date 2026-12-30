@@ -40,7 +40,7 @@
 .dbw-slot-btn:hover {
 	border-color: var(--dbw-primary);
 	background: var(--dbw-primary-light);
-	color: var(--dbw-primary);
+	color: var(--primary-text, var(--dbw-primary-text, var(--dbw-primary)));
 	transform: translateY(-1px);
 }
 

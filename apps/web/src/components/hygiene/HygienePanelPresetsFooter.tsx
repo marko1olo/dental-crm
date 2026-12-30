@@ -74,7 +74,7 @@ export const HygienePanelPresetsFooter: React.FC<HygienePanelPresetsFooterProps>
 				size="sm"
 				data-testid="hygiene-preset-pro-hygiene"
 				onClick={onSetProHygienePreset}
-				className="h-auto px-2.5 py-1 rounded-md border-[var(--primary)]/40 bg-[var(--primary-soft)] text-[var(--primary)] font-semibold"
+				className="h-auto px-2.5 py-1 rounded-md border-[var(--primary)]/40 bg-[var(--teal-soft)] text-[var(--primary-text)] font-semibold"
 			>
 				Профгигиена
 			</DenteButton>

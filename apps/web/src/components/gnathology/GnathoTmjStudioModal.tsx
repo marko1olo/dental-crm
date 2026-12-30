@@ -474,7 +474,7 @@ export const GnathoTmjStudioModal: React.FC<GnathoTmjStudioModalProps> = ({
 						}`}
 					>
 						<h4 className="text-sm font-semibold text-[var(--ink)] flex items-center gap-2">
-							<Activity className="w-4 h-4 text-[var(--primary)]" />
+							<Activity className="w-4 h-4 text-[var(--primary-text)]" />
 							<span>Сустав и открывание рта</span>
 						</h4>
 						<div className="grid grid-cols-2 gap-2.5 text-xs">
@@ -679,7 +679,7 @@ export const GnathoTmjStudioModal: React.FC<GnathoTmjStudioModalProps> = ({
 										aria-label={`Удалить контакт зуба ${c.toothFdi}`}
 										onClick={() => setContacts((prev) => prev.filter((_, i) => i !== idx))}
 										leftIcon={<X className="w-3.5 h-3.5" />}
-										className="text-[var(--ink-muted)] hover:text-[var(--ink)] shrink-0"
+										className="max-md:min-h-[44px] max-md:min-w-[44px] text-[var(--ink-muted)] hover:text-[var(--ink)] shrink-0"
 									/>
 								</div>
 							))}
@@ -701,7 +701,7 @@ export const GnathoTmjStudioModal: React.FC<GnathoTmjStudioModalProps> = ({
 						}`}
 					>
 						<h4 className="text-sm font-semibold text-[var(--ink)] flex items-center gap-2">
-							<FileText className="w-4 h-4 text-[var(--primary)]" />
+							<FileText className="w-4 h-4 text-[var(--primary-text)]" />
 							<span>Лечебная капа и динамика боли</span>
 						</h4>
 						<div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
@@ -761,7 +761,7 @@ export const GnathoTmjStudioModal: React.FC<GnathoTmjStudioModalProps> = ({
 							</div>
 							{vasHistory.length === 0 ? (
 								<div className="flex items-center gap-1.5 text-xs text-[var(--ink-muted)]">
-									<CheckCircle2 className="w-3.5 h-3.5 text-[var(--primary)]" />
+									<CheckCircle2 className="w-3.5 h-3.5 text-[var(--primary-text)]" />
 									<span>График динамики появится после сохранения повторного осмотра</span>
 								</div>
 							) : vasHistory.length === 1 && vasHistory[0] ? (

@@ -44,7 +44,7 @@ export function UserProfileMenuItems({
 						onClose();
 						onOpenDoctorShiftCockpit();
 					}}
-					leftIcon={<Activity className="w-3.5 h-3.5 text-[var(--teal,#0d9488)] shrink-0" aria-hidden="true" />}
+					leftIcon={<Activity className="w-3.5 h-3.5 text-[var(--primary-text)] shrink-0" aria-hidden="true" />}
 				>
 					{t("nav.topbarDoctorCockpit")}
 				</DenteButton>
@@ -76,7 +76,7 @@ export function UserProfileMenuItems({
 						onClose();
 						onOpenLanQr();
 					}}
-					leftIcon={<QrCode className="w-3.5 h-3.5 text-[var(--teal,#0d9488)] shrink-0" aria-hidden="true" />}
+					leftIcon={<QrCode className="w-3.5 h-3.5 text-[var(--primary-text)] shrink-0" aria-hidden="true" />}
 				>
 					{t("nav.topbarLanQr")}
 				</DenteButton>

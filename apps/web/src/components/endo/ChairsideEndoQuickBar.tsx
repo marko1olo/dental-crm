@@ -3,7 +3,7 @@
  * apps/web/src/components/endo/ChairsideEndoQuickBar.tsx
  *
  * Монолитная компактная экспресс-полоса эндодонтии у кресла врача (Мандаты 8e, 8n, 8am).
- * Ровно 1 Primary CTA кнопка #0d9488, анатомические нормы по умолчанию, списание материалов в бэке.
+ * Ровно 1 Primary CTA кнопка (var(--primary)), анатомические нормы по умолчанию, списание материалов в бэке.
  */
 
 import React, { useState, useEffect, useMemo, useCallback } from "react";
@@ -320,7 +320,7 @@ export function ChairsideEndoQuickBar(props: ChairsideEndoQuickBarProps) {
 		<div className={`border border-[var(--line)] rounded-2xl bg-[var(--paper)] shadow-xs overflow-hidden ${props.className || ""}`} data-testid="chairside-endo-quickbar">
 			<div className="flex flex-wrap items-center justify-between gap-2.5 p-3 sm:p-3.5 bg-[var(--paper-soft)] border-b border-[var(--line)]">
 				<div className="flex items-center gap-2.5 min-w-0">
-					<div className="w-8 h-8 rounded-xl bg-[var(--primary)]/15 text-[var(--primary)] font-bold text-xs flex items-center justify-center shrink-0">
+					<div className="w-8 h-8 rounded-xl bg-[var(--teal-soft)] text-[var(--primary-text)] font-bold text-xs flex items-center justify-center shrink-0">
 						{activeTooth !== null ? `#${activeTooth}` : "—"}
 					</div>
 					<div className="min-w-0">
@@ -365,7 +365,7 @@ export function ChairsideEndoQuickBar(props: ChairsideEndoQuickBarProps) {
 			<details className="group border-t border-[var(--line)]" open={isDetailsOpen} onToggle={(e) => setIsDetailsOpen(e.currentTarget.open)} data-testid="endo-canals-accordion">
 				<summary className="flex items-center justify-between p-2.5 sm:p-3 cursor-pointer select-none bg-[var(--paper-soft)] hover:bg-[var(--paper)] transition-colors list-none">
 					<div className="flex items-center gap-2 min-w-0">
-						<SlidersHorizontal size={14} className="text-[var(--primary)] shrink-0" />
+						<SlidersHorizontal size={14} className="text-[var(--primary-text)] shrink-0" />
 						<span className="text-xs font-bold text-[var(--ink)] truncate">Детализация каналов (для эндодонтиста)</span>
 						{canals.length > 0 && (
 							<span className="text-[11px] font-medium text-[var(--muted)] hidden sm:inline">({canals.length} {canals.map((c) => c.name).join(", ")})</span>
@@ -395,7 +395,7 @@ export function ChairsideEndoQuickBar(props: ChairsideEndoQuickBarProps) {
 					size="sm"
 					onClick={addCanal}
 					className="max-md:min-h-[44px]"
-					leftIcon={<Plus className="w-4 h-4 text-[var(--primary)]" />}
+					leftIcon={<Plus className="w-4 h-4 text-[var(--primary-text)]" />}
 				>
 					Добавить канал
 				</DenteButton>

@@ -521,7 +521,7 @@ export const Dsd2StudioModal: React.FC<Dsd2StudioModalProps> = ({
 								/>
 							) : (
 								<div className="absolute inset-0 flex flex-col justify-end items-center p-3 pointer-events-none">
-									<div className="px-2.5 py-1 rounded-full bg-black/50 text-[11px] text-slate-300 text-center">
+									<div className="px-2.5 py-1 rounded-full bg-black/50 text-[11px] text-[#cbd5e1] text-center">
 										Макет улыбки (13–23) · {DSD_FORM_PRESETS[template].labelRu} · {vitaShade}
 									</div>
 								</div>
@@ -596,7 +596,7 @@ export const Dsd2StudioModal: React.FC<Dsd2StudioModalProps> = ({
 										y1={200}
 										x2={curve.midlineXRatio * 1000}
 										y2={800}
-										stroke="#0d9488"
+										stroke="var(--palette-teal-300)"
 										strokeOpacity="0.45"
 										strokeDasharray="6 6"
 										strokeWidth="2"
@@ -688,7 +688,7 @@ export const Dsd2StudioModal: React.FC<Dsd2StudioModalProps> = ({
 				<div className="lg:col-span-5 space-y-3">
 					<div className="rounded-xl border border-[var(--line)] bg-[var(--paper)] p-3 space-y-2.5">
 						<div className="flex items-center gap-2 text-sm font-semibold text-[var(--ink)]">
-							<Sparkles className="w-4 h-4 text-[var(--primary)]" />
+							<Sparkles className="w-4 h-4 text-[var(--primary-text)]" />
 							<span>Форма зубов</span>
 						</div>
 						<div className="grid grid-cols-2 gap-2">
@@ -729,7 +729,7 @@ export const Dsd2StudioModal: React.FC<Dsd2StudioModalProps> = ({
 					<div className="rounded-xl border border-[var(--line)] bg-[var(--paper)] p-3 space-y-2.5">
 						<div className="flex items-center justify-between gap-2">
 							<span className="text-sm font-semibold text-[var(--ink)]">Оттенок эмали</span>
-							<span className="text-xs font-semibold text-[var(--primary)]">
+							<span className="text-xs font-semibold text-[var(--primary-text)]">
 								{vitaShade}
 							</span>
 						</div>
@@ -772,7 +772,7 @@ export const Dsd2StudioModal: React.FC<Dsd2StudioModalProps> = ({
 							multiline
 							fullWidth
 							onClick={() => setShowLabTuning((v) => !v)}
-							leftIcon={<SlidersHorizontal className="w-3.5 h-3.5 text-[var(--primary)]" />}
+							leftIcon={<SlidersHorizontal className="w-3.5 h-3.5 text-[var(--primary-text)]" />}
 							rightIcon={<span className="text-[var(--ink-muted)] text-xs font-medium shrink-0">{showLabTuning ? "Свернуть" : "Открыть"}</span>}
 							className="justify-between text-xs font-semibold text-[var(--ink)]"
 						>
@@ -816,7 +816,7 @@ export const Dsd2StudioModal: React.FC<Dsd2StudioModalProps> = ({
 											variant={translucency === t.code ? "secondary" : "ghost"}
 											onClick={() => setTranslucency(t.code)}
 											title={t.labelRu}
-											className={translucency === t.code ? "border-[var(--primary)] text-[var(--primary)]" : ""}
+											className={translucency === t.code ? "border-[var(--primary)] text-[var(--primary-text)]" : ""}
 										>
 											{t.code}
 										</DenteButton>
@@ -854,9 +854,9 @@ export const Dsd2StudioModal: React.FC<Dsd2StudioModalProps> = ({
 										leftIcon={<Ruler className="w-3.5 h-3.5" />}
 									>
 										{calibrationStep === "pick_a"
-											? "Точка 1..."
+											? "Точка 1"
 											: calibrationStep === "pick_b"
-												? "Точка 2..."
+												? "Точка 2"
 												: "Калибровка по резцу"}
 									</DenteButton>
 									<DenteButton
@@ -888,12 +888,12 @@ export const Dsd2StudioModal: React.FC<Dsd2StudioModalProps> = ({
 							size="sm"
 							loading={exporting}
 							onClick={() => void handleExportToLabAndPlan()}
-							leftIcon={<FileSpreadsheet className="w-3.5 h-3.5 text-[var(--primary)]" />}
+							leftIcon={<FileSpreadsheet className="w-3.5 h-3.5 text-[var(--primary-text)]" />}
 						>
 							Передать в лабораторию и план
 						</DenteButton>
 						{lastExportSummary ? (
-							<span className="text-xs text-[var(--primary)]">{lastExportSummary}</span>
+							<span className="text-xs text-[var(--primary-text)]">{lastExportSummary}</span>
 						) : null}
 					</div>
 				</div>

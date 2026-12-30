@@ -43,7 +43,7 @@ export const SigningAuxActions: React.FC<SigningAuxActionsProps> = ({
 				variant="secondary"
 				size="sm"
 				onClick={onValidateCdaXml}
-				leftIcon={<CheckCircle2 className="w-3.5 h-3.5 text-[var(--primary)]" strokeWidth={1.75} />}
+				leftIcon={<CheckCircle2 className="w-3.5 h-3.5 text-[var(--primary-text)]" strokeWidth={1.75} />}
 			>
 				Проверка пакета
 			</DenteButton>

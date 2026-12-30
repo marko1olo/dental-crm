@@ -60,7 +60,7 @@
 .dbw-service-price {
 	font-size: 1rem;
 	font-weight: 800;
-	color: var(--dbw-primary);
+	color: var(--primary-text, var(--dbw-primary-text, var(--dbw-primary)));
 	white-space: nowrap;
 	flex-shrink: 0;
 }

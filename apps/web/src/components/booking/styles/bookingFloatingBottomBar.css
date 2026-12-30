@@ -16,7 +16,7 @@
 
 [data-theme="dark"] .dbw-floating-bottom-bar,
 .dark .dbw-floating-bottom-bar {
-	background: var(--paper, #0f172a);
+	background: var(--paper);
 	border-color: var(--dbw-border);
 	box-shadow: 0 -4px 18px rgba(0, 0, 0, 0.5);
 }

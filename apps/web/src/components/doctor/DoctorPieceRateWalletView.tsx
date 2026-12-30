@@ -177,9 +177,9 @@ export const DoctorPieceRateWalletView: React.FC<
 
 			{logic.isLoading && !logic.data ? (
 				<div className="p-12 text-center text-[var(--ink-muted)]">
-					<RefreshCw className="w-8 h-8 mx-auto mb-3 animate-spin text-[var(--primary)]" />
+					<RefreshCw className="w-8 h-8 mx-auto mb-3 animate-spin text-[var(--primary-text)]" />
 					<div className="font-semibold text-sm">
-						Сверяем выполненные манипуляции и наряды ЗТЛ...
+						Сверяем выполненные услуги и лабораторные наряды
 					</div>
 				</div>
 			) : null}

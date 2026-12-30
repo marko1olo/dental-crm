@@ -75,7 +75,7 @@ export const HygieneStudioOhisSection: React.FC<HygieneStudioOhisSectionProps> =
 							}`}
 						>
 							<span className="font-mono text-[11px]">{t.toothNumber}</span>
-							<span className="text-[11px] text-[var(--primary)] leading-tight">{cur.debris}/{cur.calculus}</span>
+							<span className="text-[11px] text-[var(--primary-text)] leading-tight">{cur.debris}/{cur.calculus}</span>
 						</DenteButton>
 					);
 				})}

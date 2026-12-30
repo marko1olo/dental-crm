@@ -52,7 +52,7 @@ export const DmsRegistryExportTab: React.FC<DmsRegistryExportTabProps> = ({
 			header: "ДМС",
 			align: "right",
 			widthClass: "w-[110px]",
-			render: (r) => <span className="dente-money font-sans tabular-nums font-semibold text-[var(--primary)]">{formatDisplayRub(r.dmsCoveredRub || 0)}</span>,
+			render: (r) => <span className="dente-money font-sans tabular-nums font-semibold text-[var(--primary-text)]">{formatDisplayRub(r.dmsCoveredRub || 0)}</span>,
 		},
 		{
 			key: "patientPaid",
@@ -110,7 +110,7 @@ export const DmsRegistryExportTab: React.FC<DmsRegistryExportTabProps> = ({
 						<div className="text-xs text-[var(--ink-muted)]">{r.serviceName}</div>
 						<div className="flex items-center justify-between gap-2 text-xs font-sans tabular-nums pt-1">
 							<span>Всего: {formatDisplayRub(r.totalPriceRub || 0)}</span>
-							<span className="font-semibold text-[var(--primary)]">ДМС: {formatDisplayRub(r.dmsCoveredRub || 0)}</span>
+							<span className="font-semibold text-[var(--primary-text)]">ДМС: {formatDisplayRub(r.dmsCoveredRub || 0)}</span>
 							<span className="font-semibold text-[var(--warn-fg)]">Пациент: {formatDisplayRub(r.patientPaidRub || 0)}</span>
 						</div>
 					</div>

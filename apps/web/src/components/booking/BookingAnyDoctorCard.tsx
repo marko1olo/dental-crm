@@ -29,7 +29,7 @@ export const BookingAnyDoctorCard: React.FC<BookingAnyDoctorCardProps> = ({
 						<Sparkles size={24} />
 					</div>
 					<div className="dbw-doctor-meta min-w-0 flex-1 text-left">
-						<div className="dbw-doctor-name min-w-0 break-words text-base font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
+						<div className="dbw-doctor-name min-w-0 break-words text-base font-bold text-[var(--ink)] flex items-center gap-1.5">
 							<span>Любой свободный специалист</span>
 							{isSelected && (
 								<span className="dbw-doctor-selected-badge inline-flex items-center gap-0.5 text-xs text-[var(--primary-text)] font-semibold">
@@ -37,14 +37,14 @@ export const BookingAnyDoctorCard: React.FC<BookingAnyDoctorCardProps> = ({
 								</span>
 							)}
 						</div>
-						<div className="dbw-doctor-specialties min-w-0 break-words text-sm font-medium text-slate-600 dark:text-slate-300">
+						<div className="dbw-doctor-specialties min-w-0 break-words text-sm font-medium text-[var(--ink-2)]">
 							Ближайшее свободное время у подходящего врача
 						</div>
 					</div>
 				</div>
 				<ChevronRight
 					size={20}
-					className="dbw-doctor-chevron text-slate-400 flex-shrink-0"
+					className="dbw-doctor-chevron text-[var(--muted)] flex-shrink-0"
 					aria-hidden="true"
 				/>
 			</div>

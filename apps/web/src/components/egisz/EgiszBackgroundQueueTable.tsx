@@ -158,7 +158,7 @@ export const EgiszBackgroundQueueTable: React.FC<EgiszBackgroundQueueTableProps>
 			{records.length === 0 ? (
 				<div className="egisz-empty-box" data-testid="egisz-queue-empty">
 					<DenteEmptyState
-						icon={<CheckCircle className="w-10 h-10 text-[var(--primary)]" strokeWidth={1.5} />}
+						icon={<CheckCircle className="w-10 h-10 text-[var(--primary-text)]" strokeWidth={1.5} />}
 						title="Фоновая очередь чиста"
 						description="Все медицинские протоколы и справки переданы в ЕГИСЗ."
 					/>

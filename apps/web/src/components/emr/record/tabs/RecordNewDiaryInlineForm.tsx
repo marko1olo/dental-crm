@@ -94,7 +94,7 @@ export const RecordNewDiaryInlineForm: React.FC<RecordNewDiaryInlineFormProps> =
 							className="dente-btn dente-btn-secondary text-xs"
 							data-testid="btn-inline-diary-norm"
 							title="Физиологическая норма: интактный ряд"
-							leftIcon={<Sparkles className="w-3.5 h-3.5 text-[var(--primary)]" />}
+							leftIcon={<Sparkles className="w-3.5 h-3.5 text-[var(--primary-text)]" />}
 						>
 							<span>Интактный ряд</span>
 						</DenteButton>

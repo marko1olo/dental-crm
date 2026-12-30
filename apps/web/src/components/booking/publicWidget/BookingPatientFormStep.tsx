@@ -45,13 +45,13 @@ export const BookingPatientFormStep: React.FC<BookingPatientFormStepProps> = ({
 				<span
 					className={`font-semibold px-2.5 py-0.5 rounded-full text-xs flex items-center gap-1.5 ${
 						!isPreBookingMode
-							? "bg-teal-500/15 text-teal-800 dark:text-teal-200 border border-teal-500/30"
+							? "bg-[var(--teal-soft)] text-[var(--primary-text)] border border-[var(--teal-border)]"
 							: "bg-[var(--paper-strong)] text-[var(--ink)] border border-[var(--line)]"
 					}`}
 				>
 					<span
 						className={`w-1.5 h-1.5 rounded-full ${
-							!isPreBookingMode ? "bg-teal-500" : "bg-amber-500"
+							!isPreBookingMode ? "bg-[var(--primary)]" : "bg-amber-500"
 						}`}
 					/>
 					{!isPreBookingMode
