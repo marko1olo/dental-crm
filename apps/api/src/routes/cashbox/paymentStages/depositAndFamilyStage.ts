@@ -78,7 +78,7 @@ export async function processDepositAndFamilyStage(
 					? totalKopecks - selfFamilySpendKop
 					: 0n;
 			ctx.topupNewBalKop = ctx.topupPrevBalKop + topupCreditKop;
-			const newBalanceStr = kopecksToNumericString(Number(ctx.topupNewBalKop));
+			const newBalanceStr = kopecksToNumericString(ctx.topupNewBalKop);
 
 			await tx
 				.update(familyGroups)
@@ -290,7 +290,7 @@ export async function processDepositAndFamilyStage(
 					family: {
 						...lockedFamilyGroup,
 						headPatientId: effectiveOwnerId,
-						balance: kopecksToNumericString(Number(guardAvailableKop)),
+						balance: kopecksToNumericString(guardAvailableKop),
 						balanceKopecks: guardAvailableKop,
 					},
 					patientId: resolvedPatientId,
@@ -302,8 +302,8 @@ export async function processDepositAndFamilyStage(
 						return {
 							failure: {
 								kind: "insufficient_deposit",
-								availableRub: kopecksToNumericString(Number(guardAvailableKop)),
-								requiredRub: kopecksToNumericString(Number(requiredDepositKopecks)),
+								availableRub: kopecksToNumericString(guardAvailableKop),
+								requiredRub: kopecksToNumericString(requiredDepositKopecks),
 								isFamilyWallet: true,
 							},
 						};
@@ -319,8 +319,8 @@ export async function processDepositAndFamilyStage(
 			}
 
 			if (guardAvailableKop < requiredDepositKopecks) {
-				const availableRub = kopecksToNumericString(Number(guardAvailableKop));
-				const requiredRub = kopecksToNumericString(Number(requiredDepositKopecks));
+				const availableRub = kopecksToNumericString(guardAvailableKop);
+				const requiredRub = kopecksToNumericString(requiredDepositKopecks);
 				return {
 					failure: {
 						kind: "insufficient_deposit",
@@ -332,7 +332,7 @@ export async function processDepositAndFamilyStage(
 			}
 
 			const newFamilyBalKop = familyBalanceKop - requiredDepositKopecks;
-			const newFamilyBalStr = kopecksToNumericString(Number(newFamilyBalKop));
+			const newFamilyBalStr = kopecksToNumericString(newFamilyBalKop);
 
 			const [updatedFamily] = await tx
 				.update(familyGroups)
@@ -353,8 +353,8 @@ export async function processDepositAndFamilyStage(
 				return {
 					failure: {
 						kind: "insufficient_deposit",
-						availableRub: kopecksToNumericString(Number(guardAvailableKop)),
-						requiredRub: kopecksToNumericString(Number(requiredDepositKopecks)),
+						availableRub: kopecksToNumericString(guardAvailableKop),
+						requiredRub: kopecksToNumericString(requiredDepositKopecks),
 						isFamilyWallet: true,
 					},
 				};
@@ -432,8 +432,8 @@ export async function processDepositAndFamilyStage(
 			}
 
 			if (personalAvailableKop < requiredDepositKopecks) {
-				const availableRub = kopecksToNumericString(Number(personalAvailableKop));
-				const requiredRub = kopecksToNumericString(Number(requiredDepositKopecks));
+				const availableRub = kopecksToNumericString(personalAvailableKop);
+				const requiredRub = kopecksToNumericString(requiredDepositKopecks);
 				return {
 					failure: {
 						kind: "insufficient_deposit",

@@ -126,7 +126,7 @@ export async function labOrderPayHandler(
 
 	const { secureToken: _omittedSecureToken, ...safeLabOrder } = result.labOrder;
 	const payloadData = {
-		message: `Оплата наряда ЗТЛ на сумму ${kopecksToNumericString(Number(result.operation.amountKopecks ?? 0))} ₽ проведена по статье 11.`,
+		message: `Оплата наряда ЗТЛ на сумму ${kopecksToNumericString(result.operation.amountKopecks)} ₽ проведена по статье 11.`,
 		cashOperation: {
 			...result.operation,
 			amountKopecks: result.amountKopecks,

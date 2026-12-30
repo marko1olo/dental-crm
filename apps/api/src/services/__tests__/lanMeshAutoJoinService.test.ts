@@ -50,10 +50,14 @@ describe("LanMeshAutoJoinService: 6-Digit PIN & QR Pairing Protocol", () => {
 		assert.ok(pinInfo.qrPayload.includes("nodeId=master-srv-1"));
 		assert.ok(pinInfo.qrPayload.includes("token=pair-"));
 
-		// Browser tablet direct fallback URL
-		assert.ok(pinInfo.httpPairUrl.startsWith("http://"));
-		assert.ok(pinInfo.httpPairUrl.includes(`pair_pin=${pinInfo.pin}`));
-		assert.ok(pinInfo.httpPairUrl.includes("clinic_id=test-clinic-42"));
+		// Canonical HTTPS LAN link preserving stable browser Origin & local storage outbox (MINE-26)
+		assert.ok(pinInfo.httpPairUrl.startsWith("https://"));
+		assert.ok(!pinInfo.httpPairUrl.startsWith("http://"));
+		const pairUrl = new URL(pinInfo.httpPairUrl);
+		assert.equal(pairUrl.origin, pinInfo.lanHttpsOrigin);
+		assert.equal(pairUrl.searchParams.get("pair_pin"), pinInfo.pin);
+		assert.equal(pairUrl.searchParams.get("clinic_id"), "test-clinic-42");
+		assert.equal(pairUrl.searchParams.get("https_port"), String(pinInfo.httpsPort));
 	});
 
 	it("supports explicit PIN rotation with 60-second grace period for typing tablets", () => {
@@ -242,7 +246,10 @@ describe("LanMeshAutoJoinService: 6-Digit PIN & QR Pairing Protocol", () => {
 		assert.match(status.currentPin, /^\d{6}$/);
 		assert.ok(status.remainingSeconds > 0);
 		assert.ok(status.qrPayload.startsWith("dente://pair?"));
-		assert.ok(status.httpPairUrl.startsWith("http://"));
+		assert.ok(status.httpPairUrl.startsWith("https://"));
+		assert.ok(!status.httpPairUrl.startsWith("http://"));
+		assert.equal(new URL(status.httpPairUrl).origin, status.lanHttpsOrigin);
+		assert.ok(status.qrPayload.includes(encodeURIComponent(status.lanHttpsOrigin)));
 		assert.equal(status.joinedPeersCount, 0);
 	});
 

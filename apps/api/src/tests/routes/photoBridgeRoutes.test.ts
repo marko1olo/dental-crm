@@ -1,17 +1,25 @@
 import assert from "node:assert/strict";
+import fs from "node:fs/promises";
+import path from "node:path";
 import { after, before, describe, it } from "node:test";
 import Fastify, { type FastifyInstance } from "fastify";
 import { eq } from "drizzle-orm";
-import { db } from "../../db/client.js";
 import { attachments, organizations, patients, users } from "../../db/schema.js";
 import { TOKEN_SECRET } from "../../routes/auth.js";
-import { registerPhotoBridgeRoutes } from "../../routes/photoBridgeRoutes.js";
+import { UPLOADS_DIR } from "../../routes/fileModules/common.js";
+import { registerPhotoBridgeRoutes, sessionsMap } from "../../routes/photoBridgeRoutes.js";
 import { signToken } from "../../utils/cryptoHelper.js";
+import {
+	fixtureUuid,
+	purgeFixtureOrganizations,
+	withFixtureTenant,
+} from "../support/fixtureOrganizations.js";
 
-const ORG_ID = "00000000-0000-7000-8000-000000000771";
-const OTHER_ORG_ID = "00000000-0000-7000-8000-000000000881";
-const PATIENT_ID = "00000000-0000-7000-8000-000000000991";
-const USER_ID = "00000000-0000-7000-8000-000000000661";
+const NAMESPACE = "photoBridgeRoutes";
+const ORG_ID = fixtureUuid(NAMESPACE, 1);
+const OTHER_ORG_ID = fixtureUuid(NAMESPACE, 2);
+const PATIENT_ID = fixtureUuid(NAMESPACE, 3);
+const USER_ID = fixtureUuid(NAMESPACE, 4);
 
 describe("Chairside Photo QR Bridge API (Fastify / PostgreSQL 18, Mandate 8e / PHO-01)", () => {
 	let app: FastifyInstance;
@@ -20,16 +28,18 @@ describe("Chairside Photo QR Bridge API (Fastify / PostgreSQL 18, Mandate 8e / P
 	let createdToken = "";
 
 	before(async () => {
-		try {
-			await db
+		await purgeFixtureOrganizations([ORG_ID, OTHER_ORG_ID]);
+
+		await withFixtureTenant(ORG_ID, async (tx) => {
+			await tx
 				.insert(organizations)
-				.values([
-					{ id: ORG_ID, name: "QR Bridge Test Clinic", inn: "7701234599" },
-					{ id: OTHER_ORG_ID, name: "Alien Bridge Clinic", inn: "7701234598" },
-				])
+				.values({
+					id: ORG_ID,
+					name: "QR Bridge Test Clinic",
+				})
 				.onConflictDoNothing();
 
-			await db
+			await tx
 				.insert(users)
 				.values({
 					id: USER_ID,
@@ -40,7 +50,7 @@ describe("Chairside Photo QR Bridge API (Fastify / PostgreSQL 18, Mandate 8e / P
 				})
 				.onConflictDoNothing();
 
-			await db
+			await tx
 				.insert(patients)
 				.values({
 					id: PATIENT_ID,
@@ -52,9 +62,17 @@ describe("Chairside Photo QR Bridge API (Fastify / PostgreSQL 18, Mandate 8e / P
 					},
 				})
 				.onConflictDoNothing();
-		} catch (e) {
-			console.warn("DB setup notice in photo bridge test:", e);
-		}
+		});
+
+		await withFixtureTenant(OTHER_ORG_ID, async (tx) => {
+			await tx
+				.insert(organizations)
+				.values({
+					id: OTHER_ORG_ID,
+					name: "Alien Bridge Clinic",
+				})
+				.onConflictDoNothing();
+		});
 
 		app = Fastify({ logger: false });
 		registerPhotoBridgeRoutes(app);
@@ -68,12 +86,25 @@ describe("Chairside Photo QR Bridge API (Fastify / PostgreSQL 18, Mandate 8e / P
 	});
 
 	after(async () => {
-		try {
-			await db.delete(attachments).where(eq(attachments.organizationId, ORG_ID));
-		} catch {
-			// ignore cleanup
+		const resolvedUploadsDir = path.resolve(UPLOADS_DIR);
+		const storedPaths = await withFixtureTenant(ORG_ID, async (tx) =>
+			tx
+				.select({ storagePath: attachments.storagePath })
+				.from(attachments)
+				.where(eq(attachments.organizationId, ORG_ID)),
+		);
+		for (const row of storedPaths) {
+			if (!row.storagePath) continue;
+			const target = path.resolve(resolvedUploadsDir, row.storagePath);
+			if (target.startsWith(resolvedUploadsDir + path.sep)) {
+				await fs.rm(target, { force: true });
+			}
 		}
-		await app.close();
+		if (createdToken) {
+			sessionsMap.delete(createdToken);
+		}
+		await app?.close();
+		await purgeFixtureOrganizations([ORG_ID, OTHER_ORG_ID]);
 	});
 
 	it("1. POST /api/photo-bridge/session refuses without clinic authorization token (401)", async () => {

@@ -262,7 +262,7 @@ export async function acquireLockAndResolvePatient(
 						kind: "invoice_overpayment",
 						invoiceId: inv.id,
 						remainingRub: kopecksToNumericString(reconciled.remainingKopecks),
-						requestedRub: kopecksToNumericString(Number(ctx.totalKopecks)),
+						requestedRub: kopecksToNumericString(ctx.totalKopecks),
 					},
 				};
 			}

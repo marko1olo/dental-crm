@@ -9,7 +9,6 @@ import { and, asc, eq, gte, or, sql } from "drizzle-orm";
 import {
 	isExpiredInClinicTimeZone,
 	kopecksToNumericString,
-	parseKopecks,
 	resolveExpirationCalendarYmdInClinicTz,
 	resolveValidIanaTimeZone,
 } from "@dental/shared";
@@ -96,8 +95,8 @@ export async function validateAndLockGiftCertificate(
 			failure: {
 				kind: "insufficient_certificate",
 				certificateNumber,
-				availableRub: kopecksToNumericString(Number(currentBalKop)),
-				requiredRub: kopecksToNumericString(Number(requiredCertificateKopecks)),
+				availableRub: kopecksToNumericString(currentBalKop),
+				requiredRub: kopecksToNumericString(requiredCertificateKopecks),
 			},
 		};
 	}
@@ -106,7 +105,7 @@ export async function validateAndLockGiftCertificate(
 	ctx.certAmountToDeductKop = requiredCertificateKopecks;
 	const newBalKop = currentBalKop - ctx.certAmountToDeductKop;
 	ctx.newCertBalanceKopecks = newBalKop;
-	ctx.newCertBalanceRub = kopecksToNumericString(Number(newBalKop));
+	ctx.newCertBalanceRub = kopecksToNumericString(newBalKop);
 
 	return { success: true };
 }
@@ -154,6 +153,6 @@ export async function finalizeGiftCertificateDeduction(
 	const updatedBalKop = BigInt(updatedCert.currentBalanceKopecks ?? 0n);
 	ctx.newCertBalanceKopecks = updatedBalKop;
 	ctx.newCertBalanceRub = kopecksToNumericString(
-		Number(updatedBalKop >= 0n ? updatedBalKop : BigInt(parseKopecks("0.00"))),
+		updatedBalKop >= 0n ? updatedBalKop : 0n,
 	);
 }
