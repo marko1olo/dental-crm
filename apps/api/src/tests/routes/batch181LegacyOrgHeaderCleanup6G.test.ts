@@ -5,8 +5,8 @@
  * 1. OpenAPI & Zod header schemas across all cleaned route modules omit legacy
  *    "organizationid" and "x-organization-id" properties while preserving "idempotency-key".
  * 2. n3ConfigHeadersSchema ignores legacy "organizationid" and still rejects invalid "idempotency-key".
- * 3. templateSyncIdempotencyOptionsWithOrgIdContext (and its alias templateSyncRouteOptions)
- *    omit "organizationid" and "x-organization-id".
+ * 3. Dead unattached header schema exports were removed from scheduleTimeReservationsRoutes.ts
+ *    and templateManagerRoutes.ts; both route modules still register cleanly with zero legacy org headers.
  * 4. Real PG18 + FORCE RLS (withTxLocalRlsTesterRole, NOSUPERUSER NOBYPASSRLS,
  *    DENTE_DEV_ALLOW_HEADER_ORG = "0"):
  *    - Unauthenticated requests carrying spoofed x-organization-id/organizationid -> 401.
@@ -51,11 +51,7 @@ import { registerTelegramSettingsRoutes } from "../../routes/telegram/telegramMa
 import { registerVisitDraftRoutes } from "../../routes/visits/visitDraftRoutes.js";
 import { registerVisitWorkOrderRoutes } from "../../routes/visits/visitWorkOrderRoutes.js";
 import { registerMediaHandlerRoutes } from "../../routes/whatsappModules/mediaHandlerRoutes.js";
-import {
-	registerTemplateManagerRoutes,
-	templateSyncIdempotencyOptionsWithOrgIdContext,
-	templateSyncRouteOptions,
-} from "../../routes/whatsappModules/templateManagerRoutes.js";
+import { registerTemplateManagerRoutes } from "../../routes/whatsappModules/templateManagerRoutes.js";
 import { authTokenSecret } from "../../security/authSecret.js";
 import {
 	CLINIC_TOKEN_HEADER,
@@ -194,21 +190,6 @@ describe("Batch181 — Legacy organizationid / x-organization-id header cleanup 
 					`Captured route ${routeKey} must not declare x-organization-id`,
 				);
 			}
-
-			const tmplProps = extractHeaderProps(
-				templateSyncIdempotencyOptionsWithOrgIdContext.schema.headers,
-			);
-			assert.ok(tmplProps !== null);
-			assert.equal("idempotency-key" in tmplProps, true);
-			assert.equal("organizationid" in tmplProps, false);
-			assert.equal("x-organization-id" in tmplProps, false);
-			assert.equal(templateSyncRouteOptions, templateSyncIdempotencyOptionsWithOrgIdContext);
-			assert.equal(
-				templateSyncIdempotencyOptionsWithOrgIdContext.schema.description.includes(
-					"organizationId",
-				),
-				false,
-			);
 
 			assert.equal(n3ConfigHeadersSchema.safeParse({ "idempotency-key": randomUUID() }).success, true);
 			assert.equal(n3ConfigHeadersSchema.safeParse({ "idempotency-key": "invalid" }).success, false);

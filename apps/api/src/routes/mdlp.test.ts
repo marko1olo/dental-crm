@@ -1,16 +1,24 @@
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import http from "node:http";
-import { sql } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { after, afterEach, before, beforeEach, describe, test } from "node:test";
-import Fastify, { type FastifyInstance } from "fastify";
-import { getRequestIdentity } from "../security/identity.js";
+import type { FastifyInstance } from "fastify";
+import { mdlpItems, organizations, users } from "../db/schema.js";
 import { authTokenSecret } from "../security/authSecret.js";
+import {
+	CLINIC_TOKEN_HEADER,
+	invalidateStaffSessionCache,
+	STAFF_TOKEN_HEADER,
+} from "../security/identity.js";
+import { issueStaffSession } from "../security/staffSessionService.js";
 import {
 	fixtureUuid,
 	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "../tests/support/fixtureOrganizations.js";
+import { withTxLocalRlsTesterRole } from "../tests/support/rlsTesterRole.js";
+import { createTenantTestApp } from "../tests/support/tenantTestApp.js";
 import { signToken } from "../utils/cryptoHelper.js";
 import { registerMdlpRoutes } from "./mdlp.js";
 
@@ -22,44 +30,105 @@ function makeUniqueSerial(prefix: string): string {
 describe("MDLP / Chestny Znak API Routes", () => {
 	let app: FastifyInstance;
 	let clinicHeaders: Record<string, string>;
+	let otherClinicHeaders: Record<string, string>;
 	const testOrgId = fixtureUuid("mdlpRoutesTest", 1);
 	const testUserId = fixtureUuid("mdlpRoutesTest", 2);
+	const otherOrgId = fixtureUuid("mdlpRoutesTest", 3);
+	const otherUserId = fixtureUuid("mdlpRoutesTest", 4);
+	const prevEnv = {
+		NODE_ENV: process.env.NODE_ENV,
+		AUTH_TOKEN_SECRET: process.env.AUTH_TOKEN_SECRET,
+		DENTE_DEV_ALLOW_HEADER_ORG: process.env.DENTE_DEV_ALLOW_HEADER_ORG,
+		DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS:
+			process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS,
+		DENTE_CLINICAL_ALLOW_UNGUARDED_READS:
+			process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS,
+	};
 
 	before(async () => {
-		await purgeFixtureOrganizations([testOrgId]);
+		process.env.NODE_ENV = "test";
+		process.env.DENTE_DEV_ALLOW_HEADER_ORG = "0";
+		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS = "0";
+		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS = "0";
+		process.env.AUTH_TOKEN_SECRET ??= "test-auth-token-secret";
+
+		await purgeFixtureOrganizations([testOrgId, otherOrgId]);
 		await withFixtureTenant(testOrgId, async (tx) => {
-			await tx.execute(
-				sql`INSERT INTO organizations (id, name) VALUES (${testOrgId}::uuid, 'MDLP Routes Fixture Clinic') ON CONFLICT (id) DO NOTHING`,
-			);
+			await tx
+				.insert(organizations)
+				.values({ id: testOrgId, name: "MDLP Routes Fixture Clinic" })
+				.onConflictDoNothing();
+			await tx
+				.insert(users)
+				.values({
+					id: testUserId,
+					organizationId: testOrgId,
+					fullName: "Тест Администратор А",
+					role: "owner",
+					isActive: true,
+				})
+				.onConflictDoUpdate({
+					target: users.id,
+					set: { role: "owner", isActive: true },
+				});
 		});
+		await withFixtureTenant(otherOrgId, async (tx) => {
+			await tx
+				.insert(organizations)
+				.values({ id: otherOrgId, name: "MDLP Routes Other Fixture Clinic" })
+				.onConflictDoNothing();
+			await tx
+				.insert(users)
+				.values({
+					id: otherUserId,
+					organizationId: otherOrgId,
+					fullName: "Тест Администратор Б",
+					role: "owner",
+					isActive: true,
+				})
+				.onConflictDoUpdate({
+					target: users.id,
+					set: { role: "owner", isActive: true },
+				});
+		});
+
+		const secret = authTokenSecret();
+		const sessionA = await issueStaffSession({
+			organizationId: testOrgId,
+			user: { id: testUserId, fullName: "Тест Администратор А", role: "owner" },
+		});
+		const sessionB = await issueStaffSession({
+			organizationId: otherOrgId,
+			user: { id: otherUserId, fullName: "Тест Администратор Б", role: "owner" },
+		});
+
+		clinicHeaders = {
+			[CLINIC_TOKEN_HEADER]: signToken({ organizationId: testOrgId }, secret, 3600),
+			[STAFF_TOKEN_HEADER]: sessionA.staffToken,
+		};
+		otherClinicHeaders = {
+			[CLINIC_TOKEN_HEADER]: signToken({ organizationId: otherOrgId }, secret, 3600),
+			[STAFF_TOKEN_HEADER]: sessionB.staffToken,
+		};
 	});
 
 	after(async () => {
-		await purgeFixtureOrganizations([testOrgId]);
+		invalidateStaffSessionCache(testUserId, testOrgId);
+		invalidateStaffSessionCache(otherUserId, otherOrgId);
+		await purgeFixtureOrganizations([testOrgId, otherOrgId]);
+		for (const [k, v] of Object.entries(prevEnv)) {
+			if (v === undefined) {
+				Reflect.deleteProperty(process.env, k);
+			} else {
+				process.env[k] = v;
+			}
+		}
 	});
 
 	beforeEach(async () => {
-		process.env.NODE_ENV = "test";
-		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS = "1";
-		process.env.AUTH_TOKEN_SECRET ??= "test-auth-token-secret";
-
-		clinicHeaders = {
-			"x-dente-clinic-token": signToken(
-				{ organizationId: testOrgId, role: "admin", userId: testUserId },
-				authTokenSecret(),
-			),
-			"x-organization-id": testOrgId,
-		};
-
-		app = Fastify();
-		app.addHook("onRequest", async (request) => {
-			const identity = getRequestIdentity(request);
-			if (identity?.organizationId) {
-				request.tenantId = identity.organizationId;
-			}
-		});
-
+		app = createTenantTestApp();
 		await registerMdlpRoutes(app);
+		await app.ready();
 	});
 
 	afterEach(async () => {
@@ -359,5 +428,87 @@ describe("MDLP / Chestny Znak API Routes", () => {
 			},
 		});
 		assert.strictEqual(removedAliasRes.statusCode, 404);
+	});
+
+	test("FORCE RLS & spoofed x-organization-id header cannot read or dispose another tenant's MDLP items", async () => {
+		const gtin = "03664798000016";
+		const serial = makeUniqueSerial("SPLF");
+		const sgtin = `${gtin}${serial}`;
+		const rawBarcode =
+			`01${gtin}21${serial}\x1d91ABCD\x1d92aBcDeFgHiJkLmNoPqRsTuVwXyZ123456789012345678`;
+
+		const unauthSpoof = await app.inject({
+			method: "GET",
+			url: "/api/mdlp/items?status=all&limit=50",
+			headers: { "x-organization-id": testOrgId, organizationid: testOrgId },
+		});
+		assert.strictEqual(unauthSpoof.statusCode, 401);
+
+		const unauthScan = await app.inject({
+			method: "POST",
+			url: "/api/mdlp/scan",
+			headers: { "x-organization-id": testOrgId, organizationid: testOrgId },
+			payload: { rawBarcode, autoRegister: true },
+		});
+		assert.strictEqual(unauthScan.statusCode, 401);
+
+		const seedScanRes = await app.inject({
+			method: "POST",
+			url: "/api/mdlp/scan",
+			headers: clinicHeaders,
+			payload: { rawBarcode, autoRegister: true },
+		});
+		assert.strictEqual(seedScanRes.statusCode, 200, seedScanRes.body);
+
+		const spoofHeaders = {
+			...otherClinicHeaders,
+			"x-organization-id": testOrgId,
+			organizationid: testOrgId,
+		};
+
+		const spoofListRes = await app.inject({
+			method: "GET",
+			url: "/api/mdlp/items?status=all&limit=50",
+			headers: spoofHeaders,
+		});
+		assert.strictEqual(spoofListRes.statusCode, 200, spoofListRes.body);
+		assert.strictEqual(spoofListRes.body.includes(sgtin), false);
+		assert.strictEqual(spoofListRes.body.includes(testOrgId), false);
+
+		const spoofDisposeRes = await app.inject({
+			method: "POST",
+			url: "/api/mdlp/batch-disposal",
+			headers: spoofHeaders,
+			payload: {
+				items: [{ rawBarcode, costRub: 450, reason: "Попытка подмены организации" }],
+			},
+		});
+		assert.strictEqual(spoofDisposeRes.statusCode, 200, spoofDisposeRes.body);
+
+		await withTxLocalRlsTesterRole(
+			{ tenantId: testOrgId, selectTables: ["mdlp_items"] },
+			async (tx) => {
+				const [rowA] = await tx
+					.select({
+						organizationId: mdlpItems.organizationId,
+						status: mdlpItems.status,
+					})
+					.from(mdlpItems)
+					.where(and(eq(mdlpItems.organizationId, testOrgId), eq(mdlpItems.sgtin, sgtin)));
+				assert.strictEqual(rowA?.organizationId, testOrgId);
+				assert.strictEqual(rowA?.status, "in_stock");
+			},
+		);
+
+		await withTxLocalRlsTesterRole(
+			{ tenantId: otherOrgId, selectTables: ["mdlp_items"] },
+			async (tx) => {
+				const leaked = await tx
+					.select({ id: mdlpItems.id })
+					.from(mdlpItems)
+					.where(eq(mdlpItems.organizationId, testOrgId));
+				assert.strictEqual(leaked.length, 0);
+			},
+		);
 	});
 });

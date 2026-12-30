@@ -52,18 +52,6 @@ const reservationParamsSchema = z
 	})
 	.strict();
 
-const reservationMutationSchema = {
-	description:
-		"Schedule time reservation mutation with RFC 9562 Idempotency-Key",
-	headers: {
-		type: "object",
-		properties: {
-			"idempotency-key": { type: "string" },
-			"x-idempotency-key": { type: "string" },
-		},
-	},
-} as const;
-
 function serializeReservation(row: typeof scheduleTimeReservations.$inferSelect) {
 	return {
 		id: row.id,

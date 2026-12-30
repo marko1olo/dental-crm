@@ -20,45 +20,145 @@
  */
 
 import assert from "node:assert/strict";
-import { afterEach, beforeEach, describe, test } from "node:test";
+import { after, afterEach, before, beforeEach, describe, test } from "node:test";
 import {
 	computePayloadHash,
 	createCompositeIdempotencyKey,
 } from "@dental/shared";
-import Fastify, { type FastifyInstance } from "fastify";
-import { TOKEN_SECRET } from "./auth.js";
+import { and, eq } from "drizzle-orm";
+import type { FastifyInstance } from "fastify";
+import { organizations, patients, syncEntityVectors, users } from "../db/schema.js";
+import { authTokenSecret } from "../security/authSecret.js";
+import {
+	CLINIC_TOKEN_HEADER,
+	invalidateStaffSessionCache,
+	STAFF_TOKEN_HEADER,
+} from "../security/identity.js";
+import { issueStaffSession } from "../security/staffSessionService.js";
+import {
+	fixtureUuid,
+	purgeFixtureOrganizations,
+	withFixtureTenant,
+} from "../tests/support/fixtureOrganizations.js";
+import { withTxLocalRlsTesterRole } from "../tests/support/rlsTesterRole.js";
+import { createTenantTestApp } from "../tests/support/tenantTestApp.js";
 import { registerSyncRoutes } from "./sync/index.js";
 import { signToken } from "../utils/cryptoHelper.js";
 
 describe("Sync Gateway Routes (/api/sync) — Access Guard & Validation", () => {
 	let app: FastifyInstance;
-	const orgId = "123e4567-e89b-12d3-a456-4266141740ff";
+	const orgId = fixtureUuid("syncRoutesTest", 1);
+	const otherOrgId = fixtureUuid("syncRoutesTest", 2);
+	const ownerId = fixtureUuid("syncRoutesTest", 11);
+	const otherOwnerId = fixtureUuid("syncRoutesTest", 12);
+	const otherPatientId = fixtureUuid("syncRoutesTest", 21);
 	const adminSecret = "test-clinical-admin-secret";
+	let clinicToken = "";
 	let clinicHeaders: Record<string, string>;
+	const prevEnv = {
+		NODE_ENV: process.env.NODE_ENV,
+		AUTH_TOKEN_SECRET: process.env.AUTH_TOKEN_SECRET,
+		DENTE_DEV_ALLOW_HEADER_ORG: process.env.DENTE_DEV_ALLOW_HEADER_ORG,
+		DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS:
+			process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS,
+		DENTE_CLINICAL_ALLOW_UNGUARDED_READS:
+			process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS,
+		DENTE_CLINICAL_ADMIN_SECRET: process.env.DENTE_CLINICAL_ADMIN_SECRET,
+	};
 
-	beforeEach(async () => {
+	before(async () => {
 		process.env.NODE_ENV = "test";
-		delete process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS;
-		delete process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS;
+		process.env.DENTE_DEV_ALLOW_HEADER_ORG = "0";
+		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS = "0";
+		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS = "0";
+		process.env.AUTH_TOKEN_SECRET ??= "test-auth-token-secret";
 		process.env.DENTE_CLINICAL_ADMIN_SECRET = adminSecret;
 
+		await purgeFixtureOrganizations([orgId, otherOrgId]);
+		await withFixtureTenant(orgId, async (tx) => {
+			await tx
+				.insert(organizations)
+				.values({ id: orgId, name: "Sync Routes Fixture Clinic A" })
+				.onConflictDoNothing();
+			await tx
+				.insert(users)
+				.values({
+					id: ownerId,
+					organizationId: orgId,
+					fullName: "Тест Владелец Синхронизации А",
+					role: "owner",
+					isActive: true,
+				})
+				.onConflictDoUpdate({
+					target: users.id,
+					set: { role: "owner", isActive: true },
+				});
+		});
+		await withFixtureTenant(otherOrgId, async (tx) => {
+			await tx
+				.insert(organizations)
+				.values({ id: otherOrgId, name: "Sync Routes Fixture Clinic B" })
+				.onConflictDoNothing();
+			await tx
+				.insert(users)
+				.values({
+					id: otherOwnerId,
+					organizationId: otherOrgId,
+					fullName: "Тест Владелец Синхронизации Б",
+					role: "owner",
+					isActive: true,
+				})
+				.onConflictDoUpdate({
+					target: users.id,
+					set: { role: "owner", isActive: true },
+				});
+			await tx
+				.insert(patients)
+				.values({
+					id: otherPatientId,
+					organizationId: otherOrgId,
+					fullName: "Тестовый Пациент Клиники Б",
+				})
+				.onConflictDoNothing();
+		});
+
+		const sessionA = await issueStaffSession({
+			organizationId: orgId,
+			user: {
+				id: ownerId,
+				fullName: "Тест Владелец Синхронизации А",
+				role: "owner",
+			},
+		});
+		clinicToken = signToken({ organizationId: orgId }, authTokenSecret(), 3600);
 		clinicHeaders = {
-			"x-dente-clinic-token": signToken(
-				{ organizationId: orgId },
-				TOKEN_SECRET(),
-			),
-			"x-dente-admin-secret": adminSecret,
+			[CLINIC_TOKEN_HEADER]: clinicToken,
+			[STAFF_TOKEN_HEADER]: sessionA.staffToken,
 			"Content-Type": "application/json",
 		};
+	});
 
-		app = Fastify();
+	after(async () => {
+		invalidateStaffSessionCache(ownerId, orgId);
+		invalidateStaffSessionCache(otherOwnerId, otherOrgId);
+		await purgeFixtureOrganizations([orgId, otherOrgId]);
+		for (const [k, v] of Object.entries(prevEnv)) {
+			if (v === undefined) {
+				Reflect.deleteProperty(process.env, k);
+			} else {
+				process.env[k] = v;
+			}
+		}
+	});
+
+	beforeEach(async () => {
+		app = createTenantTestApp();
 		await app.register(registerSyncRoutes);
 		await app.ready();
 	});
 
 	afterEach(async () => {
 		await app.close();
-		delete process.env.DENTE_CLINICAL_ADMIN_SECRET;
 	});
 
 	test("1. Guard: POST /api/sync/gateway rejects unauthorized requests without token (401 AuthRequired)", async () => {
@@ -106,10 +206,7 @@ describe("Sync Gateway Routes (/api/sync) — Access Guard & Validation", () => 
 			method: "POST",
 			url: "/api/sync/gateway",
 			headers: {
-				"x-dente-clinic-token": signToken(
-					{ organizationId: orgId },
-					TOKEN_SECRET(),
-				),
+				[CLINIC_TOKEN_HEADER]: clinicToken,
 			},
 			payload: {},
 		});
@@ -310,5 +407,110 @@ describe("Sync Gateway Routes (/api/sync) — Access Guard & Validation", () => 
 		});
 		assert.strictEqual(badQueryRes.statusCode, 400);
 		assert.strictEqual(badQueryRes.json().error, "ValidationError");
+	});
+
+	test("11. FORCE RLS & spoofed x-organization-id header/payload cannot leak or mutate another tenant", async () => {
+		const spoofHeaders = {
+			...clinicHeaders,
+			"x-organization-id": otherOrgId,
+			organizationid: otherOrgId,
+		};
+
+		const pullRes = await app.inject({
+			method: "GET",
+			url: "/api/sync/pull?since=2020-01-01T00:00:00.000Z",
+			headers: spoofHeaders,
+		});
+		assert.strictEqual(pullRes.statusCode, 200, pullRes.body);
+		assert.strictEqual(pullRes.body.includes(otherPatientId), false);
+		assert.strictEqual(pullRes.body.includes(otherOrgId), false);
+
+		const crossTenantPayload = {
+			organizationId: otherOrgId,
+			anamnesis: "Попытка кросс-тенантной записи",
+		};
+		const crossRes = await app.inject({
+			method: "POST",
+			url: "/api/sync/gateway",
+			headers: spoofHeaders,
+			payload: {
+				syncBatchId: "batch-b194-cross-1",
+				clientId: "client-b194-1",
+				sentAt: new Date().toISOString(),
+				mutations: [
+					{
+						mutationId: "mut-b194-cross-1",
+						idempotencyKey: createCompositeIdempotencyKey(
+							"mut-b194-cross-1",
+							crossTenantPayload,
+						),
+						payloadHash: computePayloadHash(crossTenantPayload),
+						entityKind: "visit_diary",
+						entityId: "visit-b194-cross-1",
+						action: "update",
+						payload: crossTenantPayload,
+						updatedAt: new Date().toISOString(),
+					},
+				],
+			},
+		});
+		assert.strictEqual(crossRes.statusCode, 403, crossRes.body);
+		assert.strictEqual(crossRes.json().error, "TenantBoundaryViolation");
+
+		const cleanPayload = { anamnesis: "Изолированная запись клиники А" };
+		const cleanEntityId = "visit-b194-spoof-header-1";
+		const spoofPushRes = await app.inject({
+			method: "POST",
+			url: "/api/sync/gateway",
+			headers: spoofHeaders,
+			payload: {
+				syncBatchId: "batch-b194-spoof-1",
+				clientId: "client-b194-1",
+				sentAt: new Date().toISOString(),
+				mutations: [
+					{
+						mutationId: "mut-b194-spoof-1",
+						idempotencyKey: createCompositeIdempotencyKey(
+							"mut-b194-spoof-1",
+							cleanPayload,
+						),
+						payloadHash: computePayloadHash(cleanPayload),
+						entityKind: "visit_diary",
+						entityId: cleanEntityId,
+						action: "update",
+						payload: cleanPayload,
+						updatedAt: new Date().toISOString(),
+					},
+				],
+			},
+		});
+		assert.strictEqual(spoofPushRes.statusCode, 200, spoofPushRes.body);
+
+		await withTxLocalRlsTesterRole(
+			{ tenantId: otherOrgId, selectTables: ["patients", "sync_entity_vectors"] },
+			async (tx) => {
+				const vectorsB = await tx
+					.select({ id: syncEntityVectors.id })
+					.from(syncEntityVectors)
+					.where(
+						and(
+							eq(syncEntityVectors.organizationId, otherOrgId),
+							eq(syncEntityVectors.entityId, cleanEntityId),
+						),
+					);
+				assert.strictEqual(vectorsB.length, 0);
+			},
+		);
+
+		await withTxLocalRlsTesterRole(
+			{ tenantId: orgId, selectTables: ["patients", "sync_entity_vectors"] },
+			async (tx) => {
+				const leakedPatients = await tx
+					.select({ id: patients.id })
+					.from(patients)
+					.where(eq(patients.id, otherPatientId));
+				assert.strictEqual(leakedPatients.length, 0);
+			},
+		);
 	});
 });
