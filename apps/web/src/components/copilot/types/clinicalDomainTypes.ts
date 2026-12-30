@@ -17,18 +17,6 @@ export interface Protocol043Data {
 	date?: string | undefined;
 }
 
-export interface DdiSafetyAlertData {
-	severity: "contraindicated" | "high" | "moderate" | "warning" | string;
-	title: string;
-	description: string;
-	allergen?: string | undefined;
-	contraindicatedDrug?: string | undefined;
-	patientAllergies?: string[] | undefined;
-	safeAlternatives: string[];
-	recommendedAlternative?: string | undefined;
-	clinicalRecommendation?: string | undefined;
-}
-
 export interface SlotResult {
 	start_time: string;
 	end_time?: string | undefined;

@@ -239,7 +239,7 @@ describe("Batch 100: Settings 2FP, chair marker contrast, CBCT darkroom sliders 
 				onAirCutoffChange: NOOP,
 				mprThicknessMm: 0.5,
 				onMprThicknessChange: NOOP,
-				panoThicknessMm: 12.0,
+				panoThicknessMm: 6.5,
 				onPanoThicknessChange: NOOP,
 			}),
 		);

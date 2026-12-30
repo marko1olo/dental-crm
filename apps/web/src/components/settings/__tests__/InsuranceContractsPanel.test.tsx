@@ -131,10 +131,10 @@ describe("InsuranceContractsPanel — Modular DMS Suite (Mandates 8b, 8d, 8e)", 
 
 		assert.strictEqual(html.includes('data-testid="insurance-dms-tariff-table"'), true);
 		assert.strictEqual(html.includes("Тарифные сетки ДМС по каталогу услуг"), true);
-		assert.strictEqual(html.includes("Терапевтическая стоматология (А16.07.002)"), true);
-		assert.strictEqual(html.includes("Хирургическая стоматология (А16.07.001)"), true);
-		assert.strictEqual(html.includes("Ортопедическая помощь (А16.07.004)"), true);
-		assert.strictEqual(html.includes("Профессиональная гигиена (А16.07.051)"), true);
+		assert.strictEqual(html.includes("Терапевтическая стоматология (A16.07.002)"), true);
+		assert.strictEqual(html.includes("Хирургическая стоматология (A16.07.001)"), true);
+		assert.strictEqual(html.includes("Ортопедическая помощь (A16.07.004)"), true);
+		assert.strictEqual(html.includes("Профессиональная гигиена (A16.07.051)"), true);
 	});
 
 	it("5. InsuranceGuaranteeLettersList: renders active patient letters and remaining amounts", () => {

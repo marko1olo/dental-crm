@@ -46,7 +46,7 @@ test("Doctor CBCT Defaults — canonical fallback when storage empty or malforme
 		assert.strictEqual(defaults.gamma, 1.05, "Canonical Gamma must be 1.05");
 		assert.strictEqual(defaults.airCutoffHU, -500, "Canonical Air Cutoff must be -500 HU");
 		assert.strictEqual(defaults.mprThicknessMm, 0.5, "Canonical MPR Thickness must be 0.5 mm");
-		assert.strictEqual(defaults.panoThicknessMm, 12.0, "Canonical Pano Thickness must be 12.0 mm");
+		assert.strictEqual(defaults.panoThicknessMm, 6.5, "Canonical Pano Thickness must be 6.5 mm");
 		assert.strictEqual(defaults.windowWidth, teethPreset.windowWidth);
 		assert.strictEqual(defaults.windowLevel, teethPreset.windowLevel);
 		assert.strictEqual(defaults.mprThicknessMm, teethPreset.slabThicknessMm);
@@ -172,7 +172,7 @@ test("Doctor CBCT Defaults — reset restores canonical standard", () => {
 		assert.strictEqual(canon.windowLevel, 720);
 		assert.strictEqual(canon.gamma, 1.05);
 		assert.strictEqual(canon.mprThicknessMm, 0.5);
-		assert.strictEqual(canon.panoThicknessMm, 12.0);
+		assert.strictEqual(canon.panoThicknessMm, 6.5);
 		assert.strictEqual(storage.has(DOCTOR_CBCT_SETTINGS_STORAGE_KEY), false);
 	} finally {
 		(globalThis as { window?: unknown }).window = prevWindow;

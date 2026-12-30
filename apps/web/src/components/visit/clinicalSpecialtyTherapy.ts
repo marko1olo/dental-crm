@@ -12,7 +12,7 @@ export const THERAPY_SECTION: ClinicalSpecialtySection = {
 	label: "Терапия",
 	icon: Stethoscope,
 	items: [
-		{ presetId: "caries_initial_icon", label: "Кариес начальный", subtext: "Инфильтрация полимером без препарирования", compactSubtext: "Инфильтрация Icon" },
+		{ presetId: "caries_initial_icon", label: "Кариес начальный", subtext: "Инфильтрация полимером без препарирования", compactSubtext: "Инфильтрация кариеса" },
 		{ presetId: "caries_medium", label: "Кариес средний", subtext: "Препарирование + Светоотверждаемый нанокомпозит", compactSubtext: "Световая пломба" },
 		{ presetId: "caries_deep", label: "Кариес глубокий", subtext: "СИЦ-прокладка", compactSubtext: "СИЦ-прокладка" },
 		{ presetId: "wedge_defect_cervical", label: "Клиновидный дефект", subtext: "Текучий гибридный композит + полировка", compactSubtext: "Текучий композит" },

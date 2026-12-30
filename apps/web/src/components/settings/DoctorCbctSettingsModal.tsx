@@ -50,7 +50,7 @@ export function DoctorCbctSettingsModal({ isOpen, onClose, onSaved }: DoctorCbct
 			}
 		>
 			<div
-				className="p-4 sm:p-5 rounded-xl bg-[#090d16] text-slate-100 border border-slate-700/80 grid grid-cols-1 lg:grid-cols-12 gap-5 cbct-dark-cockpit"
+				className="p-4 sm:p-5 rounded-xl bg-[var(--palette-graphite-950)] text-[var(--palette-graphite-100)] border border-[rgba(150,180,172,0.28)] grid grid-cols-1 lg:grid-cols-12 gap-5 cbct-dark-cockpit"
 				data-cbct-cockpit="true"
 				data-theme="dark"
 				style={{ colorScheme: "dark" }}

@@ -25,10 +25,10 @@ interface DefaultTariffRule {
 }
 
 const DMS_TARIFF_CATEGORIES: DefaultTariffRule[] = [
-	{ category: "Терапевтическая стоматология (А16.07.002)", defaultCoveragePct: 100, procedureSection: "Кариес, пульпит, периодонтит" },
-	{ category: "Хирургическая стоматология (А16.07.001)", defaultCoveragePct: 80, procedureSection: "Удаление, резекция, цистэктомия" },
-	{ category: "Ортопедическая помощь (А16.07.004)", defaultCoveragePct: 50, procedureSection: "Коронки, вкладки, протезирование" },
-	{ category: "Профессиональная гигиена (А16.07.051)", defaultCoveragePct: 100, procedureSection: "Air-Flow, ультразвук, фторирование" },
+	{ category: "Терапевтическая стоматология (A16.07.002)", defaultCoveragePct: 100, procedureSection: "Кариес, пульпит, периодонтит" },
+	{ category: "Хирургическая стоматология (A16.07.001)", defaultCoveragePct: 80, procedureSection: "Удаление, резекция, цистэктомия" },
+	{ category: "Ортопедическая помощь (A16.07.004)", defaultCoveragePct: 50, procedureSection: "Коронки, вкладки, протезирование" },
+	{ category: "Профессиональная гигиена (A16.07.051)", defaultCoveragePct: 100, procedureSection: "Воздушно-абразивная полировка, ультразвук, фторирование" },
 ];
 
 export const InsuranceDmsTariffTable: React.FC<InsuranceDmsTariffTableProps> = ({
