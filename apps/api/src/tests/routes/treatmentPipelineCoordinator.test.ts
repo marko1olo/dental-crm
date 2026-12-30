@@ -12,11 +12,16 @@
  */
 
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import { after, before, describe, test } from "node:test";
 import type { FastifyInstance } from "fastify";
 import { and, eq } from "drizzle-orm";
+import { z } from "zod";
+import { db } from "../../db/client.js";
 import {
 	appointments,
+	auditEvents,
+	clinics,
 	organizations,
 	patientRecalls,
 	patients,
@@ -25,7 +30,14 @@ import {
 } from "../../db/schema.js";
 import { publicBudgetRoutes } from "../../routes/publicBudgetRoutes.js";
 import { treatmentPlanRoutes } from "../../routes/treatmentPlanRoutes.js";
-import { authTokenSecret } from "../../security/authSecret.js";
+import { authTokenSecret, resetAuthSecretCacheForTests } from "../../security/authSecret.js";
+import {
+	CLINIC_TOKEN_HEADER,
+	invalidateStaffSessionCache,
+	ORGANIZATION_HEADER,
+	STAFF_TOKEN_HEADER,
+} from "../../security/identity.js";
+import { issueStaffSession } from "../../security/staffSessionService.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 import {
 	syncRecallOnAppointmentCompleted,
@@ -36,11 +48,18 @@ import {
 	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "../support/fixtureOrganizations.js";
+import { withTxLocalRlsTesterRole } from "../support/rlsTesterRole.js";
 import { createTenantTestApp } from "../support/tenantTestApp.js";
 
 const NAMESPACE = "pipelineCoordinatorTest";
+const TEST_SECRET = "pipeline-coordinator-rls-secret-".padEnd(48, "p");
 const ORG_ID = fixtureUuid(NAMESPACE, 1);
+const CLINIC_ID = fixtureUuid(NAMESPACE, 12);
 const DOCTOR_ID = fixtureUuid(NAMESPACE, 10);
+const OTHER_ORG_ID = fixtureUuid(NAMESPACE, 101);
+const OTHER_CLINIC_ID = fixtureUuid(NAMESPACE, 102);
+const OTHER_DOCTOR_ID = fixtureUuid(NAMESPACE, 103);
+const OTHER_PATIENT_ID = fixtureUuid(NAMESPACE, 104);
 const PATIENT_ID = fixtureUuid(NAMESPACE, 2);
 const PLAN_1_ID = fixtureUuid(NAMESPACE, 3);
 const PLAN_2_ID = fixtureUuid(NAMESPACE, 4);
@@ -50,119 +69,225 @@ const PATIENT_2_ID = fixtureUuid(NAMESPACE, 7);
 const PATIENT_3_ID = fixtureUuid(NAMESPACE, 8);
 
 describe("Treatment Pipeline Coordinator & Reactive Recall Synchronization", () => {
+	const savedEnv = {
+		NODE_ENV: process.env.NODE_ENV,
+		DENTE_DEV_ALLOW_HEADER_ORG: process.env.DENTE_DEV_ALLOW_HEADER_ORG,
+		DENTE_CLINICAL_ALLOW_UNGUARDED_READS:
+			process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS,
+		DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS:
+			process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS,
+		DENTE_CLINICAL_ADMIN_SECRET: process.env.DENTE_CLINICAL_ADMIN_SECRET,
+		AUTH_TOKEN_SECRET: process.env.AUTH_TOKEN_SECRET,
+	};
+
 	let app: FastifyInstance;
-	let authHeaders: Record<string, string>;
+	let clinicToken = "";
+	let staffToken = "";
+	let otherClinicToken = "";
+	let otherStaffToken = "";
+
+	function orgHeaders(withIdempotency = false): Record<string, string> {
+		return {
+			[CLINIC_TOKEN_HEADER]: clinicToken,
+			[STAFF_TOKEN_HEADER]: staffToken,
+			...(withIdempotency ? { "idempotency-key": randomUUID() } : {}),
+		};
+	}
+
+	function otherHeaders(
+		withIdempotency = false,
+		spoofOrgId?: string,
+	): Record<string, string> {
+		return {
+			[CLINIC_TOKEN_HEADER]: otherClinicToken,
+			[STAFF_TOKEN_HEADER]: otherStaffToken,
+			...(withIdempotency ? { "idempotency-key": randomUUID() } : {}),
+			...(spoofOrgId
+				? {
+						[ORGANIZATION_HEADER]: spoofOrgId,
+						organizationid: spoofOrgId,
+						"x-dente-organization-id": spoofOrgId,
+					}
+				: {}),
+		};
+	}
 
 	before(async () => {
-		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS = "1";
-		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS = "1";
-		process.env.DENTE_DEV_ALLOW_HEADER_ORG = "1";
-		process.env.NODE_ENV = "development";
-
-		const signed = signToken(
-			{
-				userId: DOCTOR_ID,
-				organizationId: ORG_ID,
-				role: "doctor",
-				fullName: "Д-р Координатор",
-			},
-			authTokenSecret(),
-		);
-		authHeaders = {
-			authorization: `Bearer ${signed}`,
-			"x-dente-staff-token": signed,
-			"x-dente-organization-id": ORG_ID,
-		};
+		process.env.NODE_ENV = "test";
+		process.env.DENTE_DEV_ALLOW_HEADER_ORG = "0";
+		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS = "0";
+		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS = "0";
+		Reflect.deleteProperty(process.env, "DENTE_CLINICAL_ADMIN_SECRET");
+		process.env.AUTH_TOKEN_SECRET = TEST_SECRET;
+		resetAuthSecretCacheForTests();
 
 		app = createTenantTestApp();
 		await app.register(publicBudgetRoutes);
 		await app.register(treatmentPlanRoutes);
 		await app.ready();
 
-		try {
-			await withFixtureTenant(ORG_ID, async (tx) => {
-				await tx.delete(patientRecalls).where(eq(patientRecalls.organizationId, ORG_ID));
-			});
-			await purgeFixtureOrganizations([ORG_ID]);
+		await purgeFixtureOrganizations([ORG_ID, OTHER_ORG_ID]);
 
-			await withFixtureTenant(ORG_ID, async (tx) => {
-				// Seed Organization, Doctor, Patient
-				await tx
-					.insert(organizations)
-					.values({
-						id: ORG_ID,
-						name: "Клиника ДЕНТЕ Тест",
-					})
-					.onConflictDoNothing();
-				await tx
-					.insert(users)
-					.values({
-						id: DOCTOR_ID,
-						organizationId: ORG_ID,
-						fullName: "Д-р Координатор",
-						role: "doctor",
-						isActive: true,
-					})
-					.onConflictDoNothing();
-				await tx
-					.insert(patients)
-					.values({
-						id: PATIENT_ID,
-						organizationId: ORG_ID,
-						fullName: "Соколов Дмитрий Сергеевич",
-						phone: "+7 (999) 456-78-90",
-					})
-					.onConflictDoNothing();
-
-				// Plan 1: Approved plan without appointments booked (categorized in 'no_appointment')
-				await tx.insert(treatmentPlans).values({
-					id: PLAN_1_ID,
+		await withFixtureTenant(ORG_ID, async (tx) => {
+			await tx
+				.insert(organizations)
+				.values({
+					id: ORG_ID,
+					name: "Клиника ДЕНТЕ Тест",
+				})
+				.onConflictDoNothing();
+			await tx
+				.insert(clinics)
+				.values({
+					id: CLINIC_ID,
 					organizationId: ORG_ID,
-					patientId: PATIENT_ID,
-					name: "План терапевтического лечения",
-					title: "План терапевтического лечения",
-					status: "Approved",
-					totalPrice: "13500.00",
-					totalPriceKopecks: 1_350_000n,
-					planDiscountKopecks: 150_000n,
-				});
-
-				// Plan 2: Approved plan (no_appointment initially)
-				await tx.insert(treatmentPlans).values({
-					id: PLAN_2_ID,
+					name: "Основной филиал воронки",
+					timezone: "Europe/Moscow",
+				})
+				.onConflictDoNothing();
+			await tx
+				.insert(users)
+				.values({
+					id: DOCTOR_ID,
 					organizationId: ORG_ID,
-					patientId: PATIENT_ID,
-					name: "План ортопедического лечения",
-					title: "План ортопедического лечения",
-					status: "Approved",
-					totalPrice: "45000.00",
-					totalPriceKopecks: 4_500_000n,
-					planDiscountKopecks: 0n,
-				});
+					fullName: "Д-р Координатор",
+					role: "doctor",
+					isActive: true,
+				})
+				.onConflictDoNothing();
+			await tx
+				.insert(patients)
+				.values({
+					id: PATIENT_ID,
+					organizationId: ORG_ID,
+					fullName: "Соколов Дмитрий Сергеевич",
+					phone: "+7 (999) 456-78-90",
+				})
+				.onConflictDoNothing();
+
+			await tx.insert(treatmentPlans).values({
+				id: PLAN_1_ID,
+				organizationId: ORG_ID,
+				patientId: PATIENT_ID,
+				name: "План терапевтического лечения",
+				title: "План терапевтического лечения",
+				status: "Approved",
+				totalPrice: "13500.00",
+				totalPriceKopecks: 1_350_000n,
+				planDiscountKopecks: 150_000n,
 			});
-		} catch (err) {
-			console.error("Fixture setup failure:", err);
-			throw err;
-		}
+
+			await tx.insert(treatmentPlans).values({
+				id: PLAN_2_ID,
+				organizationId: ORG_ID,
+				patientId: PATIENT_ID,
+				name: "План ортопедического лечения",
+				title: "План ортопедического лечения",
+				status: "Approved",
+				totalPrice: "45000.00",
+				totalPriceKopecks: 4_500_000n,
+				planDiscountKopecks: 0n,
+			});
+		});
+
+		await withFixtureTenant(OTHER_ORG_ID, async (tx) => {
+			await tx
+				.insert(organizations)
+				.values({
+					id: OTHER_ORG_ID,
+					name: "Чужая клиника воронки",
+				})
+				.onConflictDoNothing();
+			await tx
+				.insert(clinics)
+				.values({
+					id: OTHER_CLINIC_ID,
+					organizationId: OTHER_ORG_ID,
+					name: "Чужой филиал воронки",
+					timezone: "Europe/Moscow",
+				})
+				.onConflictDoNothing();
+			await tx
+				.insert(users)
+				.values({
+					id: OTHER_DOCTOR_ID,
+					organizationId: OTHER_ORG_ID,
+					fullName: "Чужой Врач Воронки",
+					role: "doctor",
+					isActive: true,
+				})
+				.onConflictDoNothing();
+			await tx
+				.insert(patients)
+				.values({
+					id: OTHER_PATIENT_ID,
+					organizationId: OTHER_ORG_ID,
+					fullName: "Чужой Пациент Воронки",
+					phone: "+7 (999) 000-01-01",
+				})
+				.onConflictDoNothing();
+		});
+
+		const secret = authTokenSecret();
+		clinicToken = signToken(
+			{ organizationId: ORG_ID, clinicId: CLINIC_ID, type: "clinic" },
+			secret,
+			3600,
+		);
+		otherClinicToken = signToken(
+			{ organizationId: OTHER_ORG_ID, clinicId: OTHER_CLINIC_ID, type: "clinic" },
+			secret,
+			3600,
+		);
+		staffToken = (
+			await issueStaffSession({
+				organizationId: ORG_ID,
+				user: {
+					id: DOCTOR_ID,
+					fullName: "Д-р Координатор",
+					role: "doctor",
+					isMedicalWorker: true,
+					canSignMedicalRecords: true,
+				},
+			})
+		).staffToken;
+		otherStaffToken = (
+			await issueStaffSession({
+				organizationId: OTHER_ORG_ID,
+				user: {
+					id: OTHER_DOCTOR_ID,
+					fullName: "Чужой Врач Воронки",
+					role: "doctor",
+					isMedicalWorker: true,
+					canSignMedicalRecords: true,
+				},
+			})
+		).staffToken;
 	});
 
 	after(async () => {
+		invalidateStaffSessionCache(DOCTOR_ID, ORG_ID);
+		invalidateStaffSessionCache(OTHER_DOCTOR_ID, OTHER_ORG_ID);
 		try {
-			await withFixtureTenant(ORG_ID, async (tx) => {
-				await tx.delete(patientRecalls).where(eq(patientRecalls.organizationId, ORG_ID));
-			});
-			await purgeFixtureOrganizations([ORG_ID]);
-		} catch (cleanupErr) {
-			console.error("Fixture cleanup failure:", cleanupErr);
+			await purgeFixtureOrganizations([ORG_ID, OTHER_ORG_ID]);
+		} finally {
+			await app?.close();
+			for (const [k, v] of Object.entries(savedEnv)) {
+				if (v === undefined) {
+					Reflect.deleteProperty(process.env, k);
+				} else {
+					process.env[k] = v;
+				}
+			}
+			resetAuthSecretCacheForTests();
 		}
-		await app.close();
 	});
 
 	test("4. GET /api/v1/treatment-plans/pipeline — 5-column coordinator pipeline aggregator", async () => {
 		const res = await app.inject({
 			method: "GET",
 			url: "/api/v1/treatment-plans/pipeline",
-			headers: authHeaders,
+			headers: orgHeaders(),
 		});
 
 		assert.equal(res.statusCode, 200);
@@ -188,7 +313,7 @@ describe("Treatment Pipeline Coordinator & Reactive Recall Synchronization", () 
 	});
 
 	test("5. Reactive Visit <-> Recall Synchronization", async () => {
-		const apptId = fixtureUuid(NAMESPACE, 10);
+		const apptId = fixtureUuid(NAMESPACE, 11);
 		const now = new Date();
 
 		// 1. Create a pending recall in DB
@@ -276,7 +401,7 @@ describe("Treatment Pipeline Coordinator & Reactive Recall Synchronization", () 
 		const res1 = await app.inject({
 			method: "POST",
 			url: `/api/v1/treatment-plans/${PLAN_2_ID}/transition-stage`,
-			headers: authHeaders,
+			headers: orgHeaders(true),
 			payload: {
 				status: "Active",
 				reason: "Пациент начал комплексное лечение",
@@ -301,7 +426,7 @@ describe("Treatment Pipeline Coordinator & Reactive Recall Synchronization", () 
 		const res2 = await app.inject({
 			method: "POST",
 			url: `/api/v1/treatment-plans/${PLAN_2_ID}/transition-stage`,
-			headers: authHeaders,
+			headers: orgHeaders(true),
 			payload: {
 				targetStage: "completed",
 			},
@@ -325,7 +450,7 @@ describe("Treatment Pipeline Coordinator & Reactive Recall Synchronization", () 
 		const res3 = await app.inject({
 			method: "POST",
 			url: `/api/v1/treatment-plans/${PLAN_2_ID}/transition-stage`,
-			headers: authHeaders,
+			headers: orgHeaders(true),
 			payload: {
 				targetStage: "in_progress_abandoned",
 				reason: "Пациент перестал выходить на связь",
@@ -347,7 +472,7 @@ describe("Treatment Pipeline Coordinator & Reactive Recall Synchronization", () 
 		const pipelineRes = await app.inject({
 			method: "GET",
 			url: "/api/v1/treatment-plans/pipeline",
-			headers: authHeaders,
+			headers: orgHeaders(),
 		});
 		assert.equal(pipelineRes.statusCode, 200);
 		const pipelineBody = JSON.parse(pipelineRes.payload);
@@ -392,7 +517,7 @@ describe("Treatment Pipeline Coordinator & Reactive Recall Synchronization", () 
 		const res = await app.inject({
 			method: "POST",
 			url: "/api/v1/treatment-plans/dropout-prevention/run",
-			headers: authHeaders,
+			headers: orgHeaders(true),
 			payload: { minDays: 14 },
 		});
 
@@ -450,13 +575,12 @@ describe("Treatment Pipeline Coordinator & Reactive Recall Synchronization", () 
 		const res1 = await app.inject({
 			method: "POST",
 			url: `/api/v1/treatment-plans/${PLAN_4_ID}/create-dropout-recall`,
-			headers: authHeaders,
+			headers: orgHeaders(true),
 			payload: { notes: "Пациент взял паузу на раздумья, связаться" },
 		});
 
 		assert.equal(res1.statusCode, 200);
 		const b1 = JSON.parse(res1.payload);
-		console.log("TEST 6 b1:", b1);
 		assert.equal(b1.success, true);
 		assert.ok(b1.recallId);
 
@@ -464,7 +588,7 @@ describe("Treatment Pipeline Coordinator & Reactive Recall Synchronization", () 
 		const res2 = await app.inject({
 			method: "POST",
 			url: `/api/v1/treatment-plans/${PLAN_4_ID}/create-dropout-recall`,
-			headers: authHeaders,
+			headers: orgHeaders(true),
 			payload: { notes: "Повторная попытка" },
 		});
 
@@ -479,7 +603,7 @@ describe("Treatment Pipeline Coordinator & Reactive Recall Synchronization", () 
 		const res3 = await app.inject({
 			method: "POST",
 			url: `/api/v1/treatment-plans/${nonExistentPlanId}/create-dropout-recall`,
-			headers: authHeaders,
+			headers: orgHeaders(true),
 		});
 		assert.equal(res3.statusCode, 400);
 		const b3 = JSON.parse(res3.payload);
@@ -491,7 +615,7 @@ describe("Treatment Pipeline Coordinator & Reactive Recall Synchronization", () 
 		const res = await app.inject({
 			method: "GET",
 			url: "/api/v1/treatment-plans/pipeline",
-			headers: authHeaders,
+			headers: orgHeaders(),
 		});
 
 		assert.equal(res.statusCode, 200);
@@ -539,5 +663,129 @@ describe("Treatment Pipeline Coordinator & Reactive Recall Synchronization", () 
 			assert.equal(Number.isInteger(card.netTotalKopecks), true);
 			assert.equal(card.netTotalKopecks, card.totalPriceKopecks - card.discountKopecks);
 		}
+	});
+
+	test("10. [FORCE RLS]: запрет анонимного доступа, подмены x-organization-id и изоляция строк", async () => {
+		for (const req of [
+			{ method: "GET" as const, url: "/api/v1/treatment-plans/pipeline" },
+			{
+				method: "POST" as const,
+				url: `/api/v1/treatment-plans/${PLAN_1_ID}/transition-stage`,
+				payload: { targetStage: "completed" },
+			},
+			{
+				method: "POST" as const,
+				url: "/api/v1/treatment-plans/dropout-prevention/run",
+				payload: { minDays: 14 },
+			},
+			{
+				method: "POST" as const,
+				url: `/api/v1/treatment-plans/${PLAN_1_ID}/create-dropout-recall`,
+				payload: { notes: "Неавторизованная попытка" },
+			},
+		]) {
+			const res = await app.inject({
+				method: req.method,
+				url: req.url,
+				headers: {
+					[ORGANIZATION_HEADER]: ORG_ID,
+					organizationid: ORG_ID,
+					"x-dente-organization-id": ORG_ID,
+					...(req.method === "POST" ? { "idempotency-key": randomUUID() } : {}),
+				},
+				...(req.payload ? { payload: req.payload } : {}),
+			});
+			assert.equal(res.statusCode, 401, `${req.method} ${req.url}: ${res.body}`);
+		}
+
+		const foreignPipeline = await app.inject({
+			method: "GET",
+			url: "/api/v1/treatment-plans/pipeline",
+			headers: otherHeaders(false, ORG_ID),
+		});
+		assert.equal(foreignPipeline.statusCode, 200, foreignPipeline.body);
+		const foreignPipelineBody = z
+			.object({
+				summary: z.object({ counts: z.object({ total: z.number() }) }),
+				pipeline: z.object({
+					requires_budget: z.array(z.unknown()),
+					awaiting_decision: z.array(z.unknown()),
+					no_appointment: z.array(z.unknown()),
+					in_progress_abandoned: z.array(z.unknown()),
+					completed: z.array(z.unknown()),
+				}),
+			})
+			.parse(JSON.parse(foreignPipeline.payload));
+		assert.equal(foreignPipelineBody.summary.counts.total, 0);
+		assert.equal(foreignPipelineBody.pipeline.no_appointment.length, 0);
+
+		const foreignTransition = await app.inject({
+			method: "POST",
+			url: `/api/v1/treatment-plans/${PLAN_1_ID}/transition-stage`,
+			headers: otherHeaders(true, ORG_ID),
+			payload: { targetStage: "completed" },
+		});
+		assert.equal(foreignTransition.statusCode, 404, foreignTransition.body);
+
+		const foreignDropoutRun = await app.inject({
+			method: "POST",
+			url: "/api/v1/treatment-plans/dropout-prevention/run",
+			headers: otherHeaders(true, ORG_ID),
+			payload: { minDays: 1 },
+		});
+		assert.equal(foreignDropoutRun.statusCode, 200, foreignDropoutRun.body);
+		const foreignRunBody = z
+			.object({
+				success: z.boolean(),
+				data: z.object({ evaluatedPlans: z.number(), tasksCreated: z.number() }),
+			})
+			.parse(JSON.parse(foreignDropoutRun.payload));
+		assert.equal(foreignRunBody.data.evaluatedPlans, 0);
+		assert.equal(foreignRunBody.data.tasksCreated, 0);
+
+		const foreignRecall = await app.inject({
+			method: "POST",
+			url: `/api/v1/treatment-plans/${PLAN_1_ID}/create-dropout-recall`,
+			headers: otherHeaders(true, ORG_ID),
+			payload: { notes: "Чужая попытка" },
+		});
+		assert.equal(foreignRecall.statusCode, 400, foreignRecall.body);
+		const foreignRecallBody = z
+			.object({ success: z.boolean(), message: z.string() })
+			.parse(JSON.parse(foreignRecall.body));
+		assert.equal(foreignRecallBody.success, false);
+		assert.match(foreignRecallBody.message, /не найден/);
+
+		const tables = [
+			"patients",
+			"treatment_plans",
+			"appointments",
+			"patient_recalls",
+			"audit_events",
+		];
+
+		await withTxLocalRlsTesterRole(
+			{ tenantId: OTHER_ORG_ID, selectTables: tables },
+			async (tx) => {
+				assert.equal((await tx.select({ id: patients.id }).from(patients).where(eq(patients.organizationId, ORG_ID))).length, 0);
+				assert.equal((await tx.select({ id: treatmentPlans.id }).from(treatmentPlans).where(eq(treatmentPlans.organizationId, ORG_ID))).length, 0);
+				assert.equal((await tx.select({ id: appointments.id }).from(appointments).where(eq(appointments.organizationId, ORG_ID))).length, 0);
+				assert.equal((await tx.select({ id: patientRecalls.id }).from(patientRecalls).where(eq(patientRecalls.organizationId, ORG_ID))).length, 0);
+				assert.equal((await tx.select({ id: auditEvents.id }).from(auditEvents).where(eq(auditEvents.organizationId, ORG_ID))).length, 0);
+				assert.equal((await tx.select({ id: patients.id }).from(patients).where(eq(patients.id, OTHER_PATIENT_ID))).length, 1);
+			},
+		);
+
+		await withTxLocalRlsTesterRole(
+			{ tenantId: ORG_ID, selectTables: tables },
+			async (tx) => {
+				assert.equal((await tx.select({ id: patients.id }).from(patients).where(eq(patients.id, OTHER_PATIENT_ID))).length, 0);
+				assert.ok((await tx.select({ id: patients.id }).from(patients).where(eq(patients.organizationId, ORG_ID))).length >= 3);
+				assert.ok((await tx.select({ id: treatmentPlans.id }).from(treatmentPlans).where(eq(treatmentPlans.organizationId, ORG_ID))).length >= 4);
+				assert.ok((await tx.select({ id: appointments.id }).from(appointments).where(eq(appointments.organizationId, ORG_ID))).length >= 1);
+				assert.ok((await tx.select({ id: patientRecalls.id }).from(patientRecalls).where(eq(patientRecalls.organizationId, ORG_ID))).length >= 3);
+				assert.ok((await tx.select({ id: auditEvents.id }).from(auditEvents).where(eq(auditEvents.organizationId, ORG_ID))).length >= 1);
+			},
+		);
 	});
 });

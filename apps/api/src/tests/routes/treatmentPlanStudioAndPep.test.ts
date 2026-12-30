@@ -1,9 +1,12 @@
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import { after, before, describe, test } from "node:test";
 import type { FastifyInstance } from "fastify";
+import { z } from "zod";
 import { db } from "../../db/client.js";
 import { withTenantReadCtx } from "../../db/rls.js";
 import {
+	clinics,
 	communicationOutbox,
 	organizations,
 	patients,
@@ -14,13 +17,21 @@ import {
 	auditEvents,
 } from "../../db/schema.js";
 import { treatmentPlanRoutes } from "../../routes/treatmentPlanRoutes.js";
-import { authTokenSecret } from "../../security/authSecret.js";
+import { authTokenSecret, resetAuthSecretCacheForTests } from "../../security/authSecret.js";
+import {
+	CLINIC_TOKEN_HEADER,
+	invalidateStaffSessionCache,
+	ORGANIZATION_HEADER,
+	STAFF_TOKEN_HEADER,
+} from "../../security/identity.js";
+import { issueStaffSession } from "../../security/staffSessionService.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 import {
 	fixtureUuid,
 	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "../support/fixtureOrganizations.js";
+import { withTxLocalRlsTesterRole } from "../support/rlsTesterRole.js";
 import { createTenantTestApp } from "../support/tenantTestApp.js";
 import {
 	PLAN_TIER_CONFIGS,
@@ -37,68 +48,209 @@ import {
 import { eq, and, desc } from "drizzle-orm";
 
 const FIXTURE = "studioPep";
+const TEST_SECRET = "studio-pep-rls-test-secret------".padEnd(48, "s");
 const ORG_ID = fixtureUuid(FIXTURE, 1);
+const CLINIC_ID = fixtureUuid(FIXTURE, 4);
 const PATIENT_ID = fixtureUuid(FIXTURE, 2);
 const DOCTOR_ID = fixtureUuid(FIXTURE, 3);
+const OTHER_ORG_ID = fixtureUuid(FIXTURE, 101);
+const OTHER_CLINIC_ID = fixtureUuid(FIXTURE, 102);
+const OTHER_DOCTOR_ID = fixtureUuid(FIXTURE, 103);
+const OTHER_PATIENT_ID = fixtureUuid(FIXTURE, 104);
 
 describe("Treatment Plan Studio, 3-Tier Comparison, Kopeck Math & PEP Digital Signature API", () => {
+	const savedEnv = {
+		NODE_ENV: process.env.NODE_ENV,
+		DENTE_DEV_ALLOW_HEADER_ORG: process.env.DENTE_DEV_ALLOW_HEADER_ORG,
+		DENTE_CLINICAL_ALLOW_UNGUARDED_READS:
+			process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS,
+		DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS:
+			process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS,
+		DENTE_CLINICAL_ADMIN_SECRET: process.env.DENTE_CLINICAL_ADMIN_SECRET,
+		AUTH_TOKEN_SECRET: process.env.AUTH_TOKEN_SECRET,
+	};
+
 	let app: FastifyInstance;
-	let testHeaders: Record<string, string>;
+	let clinicToken = "";
+	let staffToken = "";
+	let otherClinicToken = "";
+	let otherStaffToken = "";
+	let studioPlanId = "";
+	let studioStageId = "";
+
+	function orgHeaders(withIdempotency = false): Record<string, string> {
+		return {
+			[CLINIC_TOKEN_HEADER]: clinicToken,
+			[STAFF_TOKEN_HEADER]: staffToken,
+			"content-type": "application/json",
+			...(withIdempotency ? { "idempotency-key": randomUUID() } : {}),
+		};
+	}
+
+	function otherHeaders(
+		withIdempotency = false,
+		spoofOrgId?: string,
+	): Record<string, string> {
+		return {
+			[CLINIC_TOKEN_HEADER]: otherClinicToken,
+			[STAFF_TOKEN_HEADER]: otherStaffToken,
+			"content-type": "application/json",
+			...(withIdempotency ? { "idempotency-key": randomUUID() } : {}),
+			...(spoofOrgId
+				? {
+						[ORGANIZATION_HEADER]: spoofOrgId,
+						organizationid: spoofOrgId,
+						"x-dente-organization-id": spoofOrgId,
+					}
+				: {}),
+		};
+	}
 
 	before(async () => {
-		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS = "1";
-		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS = "1";
-		process.env.DENTE_DEV_ALLOW_HEADER_ORG = "1";
-		process.env.NODE_ENV = "development";
+		process.env.NODE_ENV = "test";
+		process.env.DENTE_DEV_ALLOW_HEADER_ORG = "0";
+		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS = "0";
+		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS = "0";
+		Reflect.deleteProperty(process.env, "DENTE_CLINICAL_ADMIN_SECRET");
+		process.env.AUTH_TOKEN_SECRET = TEST_SECRET;
+		resetAuthSecretCacheForTests();
 
-		await purgeFixtureOrganizations([ORG_ID]);
+		await purgeFixtureOrganizations([ORG_ID, OTHER_ORG_ID]);
 
 		await withFixtureTenant(ORG_ID, async () => {
-			await db.insert(organizations).values({
-				id: ORG_ID,
-				name: "Клиника ДЕНТЕ Студия Планов и ПЭП",
-			}).onConflictDoNothing();
+			await db
+				.insert(organizations)
+				.values({
+					id: ORG_ID,
+					name: "Клиника ДЕНТЕ Студия Планов и ПЭП",
+				})
+				.onConflictDoNothing();
+			await db
+				.insert(clinics)
+				.values({
+					id: CLINIC_ID,
+					organizationId: ORG_ID,
+					name: "Филиал Студии Планов",
+					timezone: "Europe/Moscow",
+				})
+				.onConflictDoNothing();
+			await db
+				.insert(users)
+				.values({
+					id: DOCTOR_ID,
+					organizationId: ORG_ID,
+					fullName: "Д-р Орлов А.В. (Главный врач)",
+					role: "doctor",
+					specialties: ["Ортопедия", "Имплантология", "Хирургия"],
+					isActive: true,
+				})
+				.onConflictDoNothing();
+			await db
+				.insert(patients)
+				.values({
+					id: PATIENT_ID,
+					organizationId: ORG_ID,
+					fullName: "Смирнова Екатерина Васильевна",
+					phone: "+79998887766",
+				})
+				.onConflictDoNothing();
+		});
 
-			await db.insert(users).values({
-				id: DOCTOR_ID,
-				organizationId: ORG_ID,
-				fullName: "Д-р Орлов А.В. (Главный врач)",
-				role: "doctor",
-				specialties: ["Ортопедия", "Имплантология", "Хирургия"],
-				isActive: true,
-			}).onConflictDoNothing();
-
-			await db.insert(patients).values({
-				id: PATIENT_ID,
-				organizationId: ORG_ID,
-				fullName: "Смирнова Екатерина Васильевна",
-				phone: "+79998887766",
-			}).onConflictDoNothing();
+		await withFixtureTenant(OTHER_ORG_ID, async () => {
+			await db
+				.insert(organizations)
+				.values({
+					id: OTHER_ORG_ID,
+					name: "Чужая клиника Студии Планов",
+				})
+				.onConflictDoNothing();
+			await db
+				.insert(clinics)
+				.values({
+					id: OTHER_CLINIC_ID,
+					organizationId: OTHER_ORG_ID,
+					name: "Чужой филиал Студии Планов",
+					timezone: "Europe/Moscow",
+				})
+				.onConflictDoNothing();
+			await db
+				.insert(users)
+				.values({
+					id: OTHER_DOCTOR_ID,
+					organizationId: OTHER_ORG_ID,
+					fullName: "Чужой Врач Студии",
+					role: "doctor",
+					isActive: true,
+				})
+				.onConflictDoNothing();
+			await db
+				.insert(patients)
+				.values({
+					id: OTHER_PATIENT_ID,
+					organizationId: OTHER_ORG_ID,
+					fullName: "Чужой Пациент Студии",
+					phone: "+79990007766",
+				})
+				.onConflictDoNothing();
 		});
 
 		app = createTenantTestApp();
 		await app.register(treatmentPlanRoutes);
 		await app.ready();
 
-		const signed = signToken(
-			{
-				userId: DOCTOR_ID,
-				organizationId: ORG_ID,
-				role: "doctor",
-			},
-			authTokenSecret(),
+		const secret = authTokenSecret();
+		clinicToken = signToken(
+			{ organizationId: ORG_ID, clinicId: CLINIC_ID, type: "clinic" },
+			secret,
+			3600,
 		);
-
-		testHeaders = {
-			authorization: `Bearer ${signed}`,
-			"x-dente-staff-token": signed,
-			"x-dente-organization-id": ORG_ID,
-		};
+		otherClinicToken = signToken(
+			{ organizationId: OTHER_ORG_ID, clinicId: OTHER_CLINIC_ID, type: "clinic" },
+			secret,
+			3600,
+		);
+		staffToken = (
+			await issueStaffSession({
+				organizationId: ORG_ID,
+				user: {
+					id: DOCTOR_ID,
+					fullName: "Д-р Орлов А.В. (Главный врач)",
+					role: "doctor",
+					isMedicalWorker: true,
+					canSignMedicalRecords: true,
+				},
+			})
+		).staffToken;
+		otherStaffToken = (
+			await issueStaffSession({
+				organizationId: OTHER_ORG_ID,
+				user: {
+					id: OTHER_DOCTOR_ID,
+					fullName: "Чужой Врач Студии",
+					role: "doctor",
+					isMedicalWorker: true,
+					canSignMedicalRecords: true,
+				},
+			})
+		).staffToken;
 	});
 
 	after(async () => {
-		if (app) await app.close();
-		await purgeFixtureOrganizations([ORG_ID]);
+		invalidateStaffSessionCache(DOCTOR_ID, ORG_ID);
+		invalidateStaffSessionCache(OTHER_DOCTOR_ID, OTHER_ORG_ID);
+		try {
+			await purgeFixtureOrganizations([ORG_ID, OTHER_ORG_ID]);
+		} finally {
+			await app?.close();
+			for (const [k, v] of Object.entries(savedEnv)) {
+				if (v === undefined) {
+					Reflect.deleteProperty(process.env, k);
+				} else {
+					process.env[k] = v;
+				}
+			}
+			resetAuthSecretCacheForTests();
+		}
 	});
 
 	// =========================================================================
@@ -108,7 +260,7 @@ describe("Treatment Plan Studio, 3-Tier Comparison, Kopeck Math & PEP Digital Si
 		const response = await app.inject({
 			method: "POST",
 			url: "/api/treatment-plans",
-			headers: testHeaders,
+			headers: orgHeaders(true),
 			payload: {
 				patientId: PATIENT_ID,
 				doctorId: DOCTOR_ID,
@@ -209,7 +361,7 @@ describe("Treatment Plan Studio, 3-Tier Comparison, Kopeck Math & PEP Digital Si
 		const getRes = await app.inject({
 			method: "GET",
 			url: `/api/treatment-plans/${body.treatmentPlan.id}`,
-			headers: testHeaders,
+			headers: orgHeaders(),
 		});
 		assert.equal(getRes.statusCode, 200);
 		const getBody = JSON.parse(getRes.body);
@@ -219,10 +371,12 @@ describe("Treatment Plan Studio, 3-Tier Comparison, Kopeck Math & PEP Digital Si
 
 		// Проверяем PATCH этапа на 100% готовности
 		const stage1 = body.stages[0];
+		studioPlanId = body.treatmentPlan.id;
+		studioStageId = stage1.id;
 		const patchStageRes = await app.inject({
 			method: "PATCH",
 			url: `/api/treatment-plans/${body.treatmentPlan.id}/stages/${stage1.id}`,
-			headers: testHeaders,
+			headers: orgHeaders(true),
 			payload: {
 				status: "completed",
 				completionPercentage: 100,
@@ -398,7 +552,7 @@ describe("Treatment Plan Studio, 3-Tier Comparison, Kopeck Math & PEP Digital Si
 		const createRes = await app.inject({
 			method: "POST",
 			url: "/api/treatment-plans",
-			headers: testHeaders,
+			headers: orgHeaders(true),
 			payload: {
 				patientId: PATIENT_ID,
 				name: "План лечения с юридической ПЭП по SMS",
@@ -412,7 +566,7 @@ describe("Treatment Plan Studio, 3-Tier Comparison, Kopeck Math & PEP Digital Si
 		const requestCodeRes = await app.inject({
 			method: "POST",
 			url: `/api/treatment-plans/${planId}/sign-pep`,
-			headers: testHeaders,
+			headers: orgHeaders(true),
 			payload: {
 				action: "request_code",
 				method: "sms",
@@ -446,7 +600,7 @@ describe("Treatment Plan Studio, 3-Tier Comparison, Kopeck Math & PEP Digital Si
 		const badCodeRes = await app.inject({
 			method: "POST",
 			url: `/api/treatment-plans/${planId}/sign-pep`,
-			headers: testHeaders,
+			headers: orgHeaders(true),
 			payload: {
 				action: "confirm",
 				method: "sms",
@@ -462,7 +616,7 @@ describe("Treatment Plan Studio, 3-Tier Comparison, Kopeck Math & PEP Digital Si
 		const confirmRes = await app.inject({
 			method: "POST",
 			url: `/api/treatment-plans/${planId}/sign-pep`,
-			headers: testHeaders,
+			headers: orgHeaders(true),
 			payload: {
 				action: "confirm",
 				method: "sms",
@@ -513,7 +667,7 @@ describe("Treatment Plan Studio, 3-Tier Comparison, Kopeck Math & PEP Digital Si
 		const createRes = await app.inject({
 			method: "POST",
 			url: "/api/treatment-plans",
-			headers: testHeaders,
+			headers: orgHeaders(true),
 			payload: {
 				patientId: PATIENT_ID,
 				name: "План для тестирования статусов",
@@ -526,7 +680,7 @@ describe("Treatment Plan Studio, 3-Tier Comparison, Kopeck Math & PEP Digital Si
 		const patchActiveRes = await app.inject({
 			method: "PATCH",
 			url: `/api/treatment-plans/${planId}/status`,
-			headers: testHeaders,
+			headers: orgHeaders(true),
 			payload: {
 				status: "Active",
 			},
@@ -538,7 +692,7 @@ describe("Treatment Plan Studio, 3-Tier Comparison, Kopeck Math & PEP Digital Si
 		const patchApproveRes = await app.inject({
 			method: "PATCH",
 			url: `/api/treatment-plans/${planId}/status`,
-			headers: testHeaders,
+			headers: orgHeaders(true),
 			payload: {
 				status: "Approved",
 				selectedTier: "optimum",
@@ -553,7 +707,7 @@ describe("Treatment Plan Studio, 3-Tier Comparison, Kopeck Math & PEP Digital Si
 		const transitionRes = await app.inject({
 			method: "POST",
 			url: `/api/v1/treatment-plans/${planId}/transition-stage`,
-			headers: testHeaders,
+			headers: orgHeaders(true),
 			payload: {
 				targetStage: "completed",
 				reason: "Все этапы лечения успешно завершены, пациент выписан с гарантией",
@@ -568,7 +722,7 @@ describe("Treatment Plan Studio, 3-Tier Comparison, Kopeck Math & PEP Digital Si
 		const invalidStatusRes = await app.inject({
 			method: "PATCH",
 			url: `/api/treatment-plans/${planId}/status`,
-			headers: testHeaders,
+			headers: orgHeaders(true),
 			payload: {
 				status: "CompletelyInvalidStatus",
 			},
@@ -584,5 +738,130 @@ describe("Treatment Plan Studio, 3-Tier Comparison, Kopeck Math & PEP Digital Si
 				.where(and(eq(auditEvents.organizationId, ORG_ID), eq(auditEvents.entityId, planId))),
 		);
 		assert.ok(auditLogs.length >= 1, "Перемещение плана лечения обязано фиксироваться в журнале аудита");
+	});
+
+	test("7. [FORCE RLS]: запрет анонимного доступа, подмены x-organization-id и изоляция строк", async () => {
+		assert.ok(studioPlanId);
+		assert.ok(studioStageId);
+
+		for (const req of [
+			{ method: "GET" as const, url: `/api/treatment-plans/${studioPlanId}` },
+			{
+				method: "POST" as const,
+				url: "/api/treatment-plans",
+				payload: { patientId: PATIENT_ID, name: "Анонимный план студии" },
+			},
+			{
+				method: "PATCH" as const,
+				url: `/api/treatment-plans/${studioPlanId}/stages/${studioStageId}`,
+				payload: { status: "completed", completionPercentage: 100 },
+			},
+			{
+				method: "POST" as const,
+				url: `/api/treatment-plans/${studioPlanId}/sign-pep`,
+				payload: { action: "request_code", method: "sms", phone: "+79998887766" },
+			},
+			{
+				method: "PATCH" as const,
+				url: `/api/treatment-plans/${studioPlanId}/status`,
+				payload: { status: "Approved" },
+			},
+			{
+				method: "POST" as const,
+				url: `/api/v1/treatment-plans/${studioPlanId}/transition-stage`,
+				payload: { targetStage: "completed" },
+			},
+		]) {
+			const res = await app.inject({
+				method: req.method,
+				url: req.url,
+				headers: {
+					[ORGANIZATION_HEADER]: ORG_ID,
+					organizationid: ORG_ID,
+					"x-dente-organization-id": ORG_ID,
+					...(req.method !== "GET" ? { "idempotency-key": randomUUID() } : {}),
+				},
+				...(req.payload ? { payload: req.payload } : {}),
+			});
+			assert.equal(res.statusCode, 401, `${req.method} ${req.url}: ${res.body}`);
+		}
+
+		for (const req of [
+			{ method: "GET" as const, url: `/api/treatment-plans/${studioPlanId}` },
+			{
+				method: "PATCH" as const,
+				url: `/api/treatment-plans/${studioPlanId}/stages/${studioStageId}`,
+				payload: { status: "completed", completionPercentage: 100 },
+			},
+			{
+				method: "POST" as const,
+				url: `/api/treatment-plans/${studioPlanId}/sign-pep`,
+				payload: { action: "request_code", method: "sms", phone: "+79998887766" },
+			},
+			{
+				method: "PATCH" as const,
+				url: `/api/treatment-plans/${studioPlanId}/status`,
+				payload: { status: "Approved" },
+			},
+			{
+				method: "POST" as const,
+				url: `/api/v1/treatment-plans/${studioPlanId}/transition-stage`,
+				payload: { targetStage: "completed" },
+			},
+		]) {
+			const res = await app.inject({
+				method: req.method,
+				url: req.url,
+				headers: otherHeaders(req.method !== "GET", ORG_ID),
+				...(req.payload ? { payload: req.payload } : {}),
+			});
+			assert.equal(res.statusCode, 404, `${req.method} ${req.url}: ${res.body}`);
+		}
+
+		const foreignList = await app.inject({
+			method: "GET",
+			url: `/api/treatment-plans?patientId=${PATIENT_ID}`,
+			headers: otherHeaders(false, ORG_ID),
+		});
+		assert.equal(foreignList.statusCode, 200, foreignList.body);
+		const foreignListBody = z
+			.object({ success: z.boolean(), plans: z.array(z.unknown()) })
+			.parse(JSON.parse(foreignList.body));
+		assert.equal(foreignListBody.plans.length, 0);
+
+		const tables = [
+			"patients",
+			"treatment_plans",
+			"treatment_plan_stages",
+			"treatment_plan_items_new",
+			"communication_outbox",
+			"audit_events",
+		];
+
+		await withTxLocalRlsTesterRole(
+			{ tenantId: OTHER_ORG_ID, selectTables: tables },
+			async (tx) => {
+				assert.equal((await tx.select({ id: patients.id }).from(patients).where(eq(patients.organizationId, ORG_ID))).length, 0);
+				assert.equal((await tx.select({ id: treatmentPlans.id }).from(treatmentPlans).where(eq(treatmentPlans.organizationId, ORG_ID))).length, 0);
+				assert.equal((await tx.select({ id: treatmentPlanStages.id }).from(treatmentPlanStages).where(eq(treatmentPlanStages.organizationId, ORG_ID))).length, 0);
+				assert.equal((await tx.select({ id: treatmentPlanItemsNew.id }).from(treatmentPlanItemsNew).where(eq(treatmentPlanItemsNew.organizationId, ORG_ID))).length, 0);
+				assert.equal((await tx.select({ id: communicationOutbox.id }).from(communicationOutbox).where(eq(communicationOutbox.organizationId, ORG_ID))).length, 0);
+				assert.equal((await tx.select({ id: auditEvents.id }).from(auditEvents).where(eq(auditEvents.organizationId, ORG_ID))).length, 0);
+				assert.equal((await tx.select({ id: patients.id }).from(patients).where(eq(patients.id, OTHER_PATIENT_ID))).length, 1);
+			},
+		);
+
+		await withTxLocalRlsTesterRole(
+			{ tenantId: ORG_ID, selectTables: tables },
+			async (tx) => {
+				assert.equal((await tx.select({ id: patients.id }).from(patients).where(eq(patients.id, OTHER_PATIENT_ID))).length, 0);
+				assert.equal((await tx.select({ id: patients.id }).from(patients).where(eq(patients.organizationId, ORG_ID))).length, 1);
+				assert.ok((await tx.select({ id: treatmentPlans.id }).from(treatmentPlans).where(eq(treatmentPlans.organizationId, ORG_ID))).length >= 3);
+				assert.ok((await tx.select({ id: treatmentPlanStages.id }).from(treatmentPlanStages).where(eq(treatmentPlanStages.organizationId, ORG_ID))).length >= 3);
+				assert.ok((await tx.select({ id: treatmentPlanItemsNew.id }).from(treatmentPlanItemsNew).where(eq(treatmentPlanItemsNew.organizationId, ORG_ID))).length >= 6);
+				assert.ok((await tx.select({ id: communicationOutbox.id }).from(communicationOutbox).where(eq(communicationOutbox.organizationId, ORG_ID))).length >= 1);
+				assert.ok((await tx.select({ id: auditEvents.id }).from(auditEvents).where(eq(auditEvents.organizationId, ORG_ID))).length >= 1);
+			},
+		);
 	});
 });

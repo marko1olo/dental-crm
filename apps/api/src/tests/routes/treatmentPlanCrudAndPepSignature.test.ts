@@ -1,109 +1,250 @@
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import { after, before, describe, test } from "node:test";
 import { and, desc, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
+import { z } from "zod";
 import { db } from "../../db/client.js";
 import { withTenantReadCtx } from "../../db/rls.js";
 import {
+	auditEvents,
+	clinics,
 	communicationOutbox,
 	organizations,
 	patientInvoices,
 	patients,
+	treatmentPlanItemsNew,
 	treatmentPlans,
+	treatmentPlanStages,
 	users,
 } from "../../db/schema.js";
 import { treatmentPlanRoutes } from "../../routes/treatmentPlanRoutes.js";
-import { authTokenSecret } from "../../security/authSecret.js";
+import { authTokenSecret, resetAuthSecretCacheForTests } from "../../security/authSecret.js";
+import {
+	CLINIC_TOKEN_HEADER,
+	invalidateStaffSessionCache,
+	ORGANIZATION_HEADER,
+	STAFF_TOKEN_HEADER,
+} from "../../security/identity.js";
+import { issueStaffSession } from "../../security/staffSessionService.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 import {
 	fixtureUuid,
-	isDatabaseUnavailable,
 	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "../support/fixtureOrganizations.js";
+import { withTxLocalRlsTesterRole } from "../support/rlsTesterRole.js";
 import { createTenantTestApp } from "../support/tenantTestApp.js";
 
 const FIXTURE = "pepSignCrud";
+const TEST_SECRET = "pep-sign-crud-rls-test-secret---".padEnd(48, "c");
 const ORG_ID = fixtureUuid(FIXTURE, 1);
+const CLINIC_ID = fixtureUuid(FIXTURE, 4);
 const PATIENT_ID = fixtureUuid(FIXTURE, 2);
 const DOCTOR_ID = fixtureUuid(FIXTURE, 3);
+const OTHER_ORG_ID = fixtureUuid(FIXTURE, 101);
+const OTHER_CLINIC_ID = fixtureUuid(FIXTURE, 102);
+const OTHER_DOCTOR_ID = fixtureUuid(FIXTURE, 103);
+const OTHER_PATIENT_ID = fixtureUuid(FIXTURE, 104);
 
 describe("Treatment Plan CRUD & PEP (SMS/QR) Digital Signature API", () => {
+	const savedEnv = {
+		NODE_ENV: process.env.NODE_ENV,
+		DENTE_DEV_ALLOW_HEADER_ORG: process.env.DENTE_DEV_ALLOW_HEADER_ORG,
+		DENTE_CLINICAL_ALLOW_UNGUARDED_READS:
+			process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS,
+		DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS:
+			process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS,
+		DENTE_CLINICAL_ADMIN_SECRET: process.env.DENTE_CLINICAL_ADMIN_SECRET,
+		AUTH_TOKEN_SECRET: process.env.AUTH_TOKEN_SECRET,
+	};
+
 	let app: FastifyInstance;
-	let databaseReady = true;
-	let testHeaders: Record<string, string>;
+	let clinicToken = "";
+	let staffToken = "";
+	let otherClinicToken = "";
+	let otherStaffToken = "";
+	let samplePlanId = "";
+	let sampleStageId = "";
+
+	function orgHeaders(withIdempotency = false): Record<string, string> {
+		return {
+			[CLINIC_TOKEN_HEADER]: clinicToken,
+			[STAFF_TOKEN_HEADER]: staffToken,
+			...(withIdempotency ? { "idempotency-key": randomUUID() } : {}),
+		};
+	}
+
+	function otherHeaders(
+		withIdempotency = false,
+		spoofOrgId?: string,
+	): Record<string, string> {
+		return {
+			[CLINIC_TOKEN_HEADER]: otherClinicToken,
+			[STAFF_TOKEN_HEADER]: otherStaffToken,
+			...(withIdempotency ? { "idempotency-key": randomUUID() } : {}),
+			...(spoofOrgId
+				? {
+						[ORGANIZATION_HEADER]: spoofOrgId,
+						organizationid: spoofOrgId,
+						"x-dente-organization-id": spoofOrgId,
+					}
+				: {}),
+		};
+	}
 
 	before(async () => {
-		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS = "1";
-		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS = "1";
-		process.env.DENTE_DEV_ALLOW_HEADER_ORG = "1";
-		process.env.NODE_ENV = "development";
+		process.env.NODE_ENV = "test";
+		process.env.DENTE_DEV_ALLOW_HEADER_ORG = "0";
+		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS = "0";
+		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS = "0";
+		Reflect.deleteProperty(process.env, "DENTE_CLINICAL_ADMIN_SECRET");
+		process.env.AUTH_TOKEN_SECRET = TEST_SECRET;
+		resetAuthSecretCacheForTests();
 
-		try {
-			await purgeFixtureOrganizations([ORG_ID]);
-		} catch (error) {
-			if (!isDatabaseUnavailable(error)) throw error;
-			databaseReady = false;
-			return;
-		}
+		await purgeFixtureOrganizations([ORG_ID, OTHER_ORG_ID]);
 
 		await withFixtureTenant(ORG_ID, async () => {
-			await db.insert(organizations).values({
-				id: ORG_ID,
-				name: "Клиника ДЕНТЕ ПЭП Экспресс",
-			}).onConflictDoNothing();
+			await db
+				.insert(organizations)
+				.values({
+					id: ORG_ID,
+					name: "Клиника ДЕНТЕ ПЭП Экспресс",
+				})
+				.onConflictDoNothing();
+			await db
+				.insert(clinics)
+				.values({
+					id: CLINIC_ID,
+					organizationId: ORG_ID,
+					name: "Филиал ПЭП Экспресс",
+					timezone: "Europe/Moscow",
+				})
+				.onConflictDoNothing();
+			await db
+				.insert(users)
+				.values({
+					id: DOCTOR_ID,
+					organizationId: ORG_ID,
+					fullName: "Д-р Кузнецов И.В.",
+					role: "doctor",
+					specialties: ["Терапия", "Хирургия"],
+					isActive: true,
+				})
+				.onConflictDoNothing();
+			await db
+				.insert(patients)
+				.values({
+					id: PATIENT_ID,
+					organizationId: ORG_ID,
+					fullName: "Смирнов Алексей Павлович",
+					phone: "+79991234567",
+				})
+				.onConflictDoNothing();
+		});
 
-			await db.insert(users).values({
-				id: DOCTOR_ID,
-				organizationId: ORG_ID,
-				fullName: "Д-р Кузнецов И.В.",
-				role: "doctor",
-				specialties: ["Терапия", "Хирургия"],
-				isActive: true,
-			}).onConflictDoNothing();
-
-			await db.insert(patients).values({
-				id: PATIENT_ID,
-				organizationId: ORG_ID,
-				fullName: "Смирнов Алексей Павлович",
-				phone: "+79991234567",
-			}).onConflictDoNothing();
+		await withFixtureTenant(OTHER_ORG_ID, async () => {
+			await db
+				.insert(organizations)
+				.values({
+					id: OTHER_ORG_ID,
+					name: "Чужая клиника ПЭП Экспресс",
+				})
+				.onConflictDoNothing();
+			await db
+				.insert(clinics)
+				.values({
+					id: OTHER_CLINIC_ID,
+					organizationId: OTHER_ORG_ID,
+					name: "Чужой филиал ПЭП Экспресс",
+					timezone: "Europe/Moscow",
+				})
+				.onConflictDoNothing();
+			await db
+				.insert(users)
+				.values({
+					id: OTHER_DOCTOR_ID,
+					organizationId: OTHER_ORG_ID,
+					fullName: "Чужой Врач ПЭП",
+					role: "doctor",
+					isActive: true,
+				})
+				.onConflictDoNothing();
+			await db
+				.insert(patients)
+				.values({
+					id: OTHER_PATIENT_ID,
+					organizationId: OTHER_ORG_ID,
+					fullName: "Чужой Пациент ПЭП",
+					phone: "+79990001234",
+				})
+				.onConflictDoNothing();
 		});
 
 		app = createTenantTestApp();
 		await app.register(treatmentPlanRoutes);
 		await app.ready();
 
-		const signed = signToken(
-			{
-				userId: DOCTOR_ID,
-				organizationId: ORG_ID,
-				role: "doctor",
-			},
-			authTokenSecret(),
+		const secret = authTokenSecret();
+		clinicToken = signToken(
+			{ organizationId: ORG_ID, clinicId: CLINIC_ID, type: "clinic" },
+			secret,
+			3600,
 		);
-
-		testHeaders = {
-			authorization: `Bearer ${signed}`,
-			"x-dente-staff-token": signed,
-			"x-dente-organization-id": ORG_ID,
-		};
+		otherClinicToken = signToken(
+			{ organizationId: OTHER_ORG_ID, clinicId: OTHER_CLINIC_ID, type: "clinic" },
+			secret,
+			3600,
+		);
+		staffToken = (
+			await issueStaffSession({
+				organizationId: ORG_ID,
+				user: {
+					id: DOCTOR_ID,
+					fullName: "Д-р Кузнецов И.В.",
+					role: "doctor",
+					isMedicalWorker: true,
+					canSignMedicalRecords: true,
+				},
+			})
+		).staffToken;
+		otherStaffToken = (
+			await issueStaffSession({
+				organizationId: OTHER_ORG_ID,
+				user: {
+					id: OTHER_DOCTOR_ID,
+					fullName: "Чужой Врач ПЭП",
+					role: "doctor",
+					isMedicalWorker: true,
+					canSignMedicalRecords: true,
+				},
+			})
+		).staffToken;
 	});
 
 	after(async () => {
-		if (app) await app.close();
-		if (databaseReady) {
-			await purgeFixtureOrganizations([ORG_ID]);
+		invalidateStaffSessionCache(DOCTOR_ID, ORG_ID);
+		invalidateStaffSessionCache(OTHER_DOCTOR_ID, OTHER_ORG_ID);
+		try {
+			await purgeFixtureOrganizations([ORG_ID, OTHER_ORG_ID]);
+		} finally {
+			await app?.close();
+			for (const [k, v] of Object.entries(savedEnv)) {
+				if (v === undefined) {
+					Reflect.deleteProperty(process.env, k);
+				} else {
+					process.env[k] = v;
+				}
+			}
+			resetAuthSecretCacheForTests();
 		}
 	});
 
 	test("1. POST /api/treatment-plans creates structured treatment plan with stages and items", async () => {
-		assert.ok(databaseReady, "PostgreSQL 18 должна быть доступна для treatmentPlanCrudAndPepSignature");
-
 		const response = await app.inject({
 			method: "POST",
 			url: "/api/treatment-plans",
-			headers: testHeaders,
+			headers: orgHeaders(true),
 			payload: {
 				patientId: PATIENT_ID,
 				doctorId: DOCTOR_ID,
@@ -154,16 +295,16 @@ describe("Treatment Plan CRUD & PEP (SMS/QR) Digital Signature API", () => {
 		assert.equal(Number(body.treatmentPlan.totalPriceRub), 51000); // (6500 - 500) + 45000
 		assert.equal(body.stages?.length, 2);
 		assert.equal(body.itemsCount, 2);
+		samplePlanId = body.treatmentPlan.id;
+		sampleStageId = body.stages[0].id;
 	});
 
 	test("2. PATCH /api/treatment-plans/:id/stages/:stageId updates stage status and progress", async () => {
-		assert.ok(databaseReady, "PostgreSQL 18 должна быть доступна для treatmentPlanCrudAndPepSignature");
-
 		// 1. Сначала создаем план
 		const createRes = await app.inject({
 			method: "POST",
 			url: "/api/treatment-plans",
-			headers: testHeaders,
+			headers: orgHeaders(true),
 			payload: {
 				patientId: PATIENT_ID,
 				name: "План ортопедии",
@@ -185,7 +326,7 @@ describe("Treatment Plan CRUD & PEP (SMS/QR) Digital Signature API", () => {
 		const patchRes = await app.inject({
 			method: "PATCH",
 			url: `/api/treatment-plans/${planId}/stages/${stageId}`,
-			headers: testHeaders,
+			headers: orgHeaders(true),
 			payload: {
 				status: "completed",
 				completionPercentage: 100,
@@ -202,13 +343,11 @@ describe("Treatment Plan CRUD & PEP (SMS/QR) Digital Signature API", () => {
 	});
 
 	test("3. POST /api/treatment-plans/:id/sign-pep request_code and confirm flow", async () => {
-		assert.ok(databaseReady, "PostgreSQL 18 должна быть доступна для treatmentPlanCrudAndPepSignature");
-
 		// 1. Создаем план
 		const createRes = await app.inject({
 			method: "POST",
 			url: "/api/treatment-plans",
-			headers: testHeaders,
+			headers: orgHeaders(true),
 			payload: {
 				patientId: PATIENT_ID,
 				name: "План с ПЭП",
@@ -222,7 +361,7 @@ describe("Treatment Plan CRUD & PEP (SMS/QR) Digital Signature API", () => {
 		const reqCodeRes = await app.inject({
 			method: "POST",
 			url: `/api/treatment-plans/${planId}/sign-pep`,
-			headers: testHeaders,
+			headers: orgHeaders(true),
 			payload: {
 				action: "request_code",
 				method: "sms",
@@ -256,7 +395,7 @@ describe("Treatment Plan CRUD & PEP (SMS/QR) Digital Signature API", () => {
 		const confirmRes = await app.inject({
 			method: "POST",
 			url: `/api/treatment-plans/${planId}/sign-pep`,
-			headers: testHeaders,
+			headers: orgHeaders(true),
 			payload: {
 				action: "confirm",
 				method: "sms",
@@ -281,12 +420,10 @@ describe("Treatment Plan CRUD & PEP (SMS/QR) Digital Signature API", () => {
 	});
 
 	test("4. GET /api/treatment-plans lists plans with patientId filter and organization isolation", async () => {
-		assert.ok(databaseReady, "PostgreSQL 18 должна быть доступна для treatmentPlanCrudAndPepSignature");
-
 		const listRes = await app.inject({
 			method: "GET",
 			url: `/api/treatment-plans?patientId=${PATIENT_ID}`,
-			headers: testHeaders,
+			headers: orgHeaders(),
 		});
 
 		assert.equal(listRes.statusCode, 200);
@@ -298,12 +435,10 @@ describe("Treatment Plan CRUD & PEP (SMS/QR) Digital Signature API", () => {
 	});
 
 	test("5. PATCH /api/treatment-plans/:id updates plan fields", async () => {
-		assert.ok(databaseReady, "PostgreSQL 18 должна быть доступна для treatmentPlanCrudAndPepSignature");
-
 		const createRes = await app.inject({
 			method: "POST",
 			url: "/api/treatment-plans",
-			headers: testHeaders,
+			headers: orgHeaders(true),
 			payload: {
 				patientId: PATIENT_ID,
 				name: "План для редактирования",
@@ -315,7 +450,7 @@ describe("Treatment Plan CRUD & PEP (SMS/QR) Digital Signature API", () => {
 		const updateRes = await app.inject({
 			method: "PATCH",
 			url: `/api/treatment-plans/${planId}`,
-			headers: testHeaders,
+			headers: orgHeaders(true),
 			payload: {
 				name: "Обновленный план лечения",
 				planDiscountPercent: 10,
@@ -338,12 +473,10 @@ describe("Treatment Plan CRUD & PEP (SMS/QR) Digital Signature API", () => {
 	});
 
 	test("6. POST /api/treatment-plans/:id/approve marks plan as Approved", async () => {
-		assert.ok(databaseReady, "PostgreSQL 18 должна быть доступна для treatmentPlanCrudAndPepSignature");
-
 		const createRes = await app.inject({
 			method: "POST",
 			url: "/api/treatment-plans",
-			headers: testHeaders,
+			headers: orgHeaders(true),
 			payload: {
 				patientId: PATIENT_ID,
 				name: "План для согласования",
@@ -355,10 +488,10 @@ describe("Treatment Plan CRUD & PEP (SMS/QR) Digital Signature API", () => {
 		const approveRes = await app.inject({
 			method: "POST",
 			url: `/api/treatment-plans/${planId}/approve`,
-			headers: testHeaders,
+			headers: orgHeaders(true),
 		});
 
-		assert.equal(approveRes.statusCode, 200);
+		assert.equal(approveRes.statusCode, 200, approveRes.body);
 		const approveBody = JSON.parse(approveRes.body);
 		assert.equal(approveBody.success, true);
 		assert.equal(approveBody.plan.status, "Approved");
@@ -370,18 +503,21 @@ describe("Treatment Plan CRUD & PEP (SMS/QR) Digital Signature API", () => {
 			return await db
 				.select({ treatmentPlanId: patientInvoices.treatmentPlanId })
 				.from(patientInvoices)
-				.where(eq(patientInvoices.id, approveBody.invoice.id));
+				.where(
+					and(
+						eq(patientInvoices.id, approveBody.invoice.id),
+						eq(patientInvoices.organizationId, ORG_ID),
+					),
+				);
 		});
 		assert.equal(dbInvoice?.treatmentPlanId, planId);
 	});
 
 	test("7. PATCH /api/treatment-plans/:id/status updates status directly", async () => {
-		assert.ok(databaseReady, "PostgreSQL 18 должна быть доступна для treatmentPlanCrudAndPepSignature");
-
 		const createRes = await app.inject({
 			method: "POST",
 			url: "/api/treatment-plans",
-			headers: testHeaders,
+			headers: orgHeaders(true),
 			payload: {
 				patientId: PATIENT_ID,
 				name: "План для смены статуса",
@@ -393,7 +529,7 @@ describe("Treatment Plan CRUD & PEP (SMS/QR) Digital Signature API", () => {
 		const patchStatusRes = await app.inject({
 			method: "PATCH",
 			url: `/api/treatment-plans/${planId}/status`,
-			headers: testHeaders,
+			headers: orgHeaders(true),
 			payload: {
 				status: "Approved",
 				selectedTier: "optimum",
@@ -412,8 +548,148 @@ describe("Treatment Plan CRUD & PEP (SMS/QR) Digital Signature API", () => {
 			return await db
 				.select({ treatmentPlanId: patientInvoices.treatmentPlanId })
 				.from(patientInvoices)
-				.where(eq(patientInvoices.id, patchStatusBody.invoice.id));
+				.where(
+					and(
+						eq(patientInvoices.id, patchStatusBody.invoice.id),
+						eq(patientInvoices.organizationId, ORG_ID),
+					),
+				);
 		});
 		assert.equal(dbStatusInvoice?.treatmentPlanId, planId);
+	});
+
+	test("8. [FORCE RLS]: запрет анонимного доступа, подмены x-organization-id и изоляция строк", async () => {
+		assert.ok(samplePlanId);
+		assert.ok(sampleStageId);
+
+		for (const req of [
+			{ method: "GET" as const, url: `/api/treatment-plans?patientId=${PATIENT_ID}` },
+			{
+				method: "POST" as const,
+				url: "/api/treatment-plans",
+				payload: { patientId: PATIENT_ID, name: "Анонимный план" },
+			},
+			{
+				method: "PATCH" as const,
+				url: `/api/treatment-plans/${samplePlanId}`,
+				payload: { name: "Подмена" },
+			},
+			{
+				method: "PATCH" as const,
+				url: `/api/treatment-plans/${samplePlanId}/stages/${sampleStageId}`,
+				payload: { status: "completed", completionPercentage: 100 },
+			},
+			{
+				method: "POST" as const,
+				url: `/api/treatment-plans/${samplePlanId}/sign-pep`,
+				payload: { action: "request_code", method: "sms", phone: "+79991234567" },
+			},
+			{
+				method: "POST" as const,
+				url: `/api/treatment-plans/${samplePlanId}/approve`,
+			},
+			{
+				method: "PATCH" as const,
+				url: `/api/treatment-plans/${samplePlanId}/status`,
+				payload: { status: "Approved" },
+			},
+		]) {
+			const res = await app.inject({
+				method: req.method,
+				url: req.url,
+				headers: {
+					[ORGANIZATION_HEADER]: ORG_ID,
+					organizationid: ORG_ID,
+					"x-dente-organization-id": ORG_ID,
+					...(req.method !== "GET" ? { "idempotency-key": randomUUID() } : {}),
+				},
+				...(req.payload ? { payload: req.payload } : {}),
+			});
+			assert.equal(res.statusCode, 401, `${req.method} ${req.url}: ${res.body}`);
+		}
+
+		const foreignList = await app.inject({
+			method: "GET",
+			url: `/api/treatment-plans?patientId=${PATIENT_ID}`,
+			headers: otherHeaders(false, ORG_ID),
+		});
+		assert.equal(foreignList.statusCode, 200, foreignList.body);
+		const foreignListBody = z
+			.object({ success: z.boolean(), plans: z.array(z.unknown()) })
+			.parse(JSON.parse(foreignList.body));
+		assert.equal(foreignListBody.plans.length, 0);
+
+		for (const req of [
+			{
+				method: "PATCH" as const,
+				url: `/api/treatment-plans/${samplePlanId}`,
+				payload: { name: "Чужая правка" },
+			},
+			{
+				method: "PATCH" as const,
+				url: `/api/treatment-plans/${samplePlanId}/stages/${sampleStageId}`,
+				payload: { status: "completed", completionPercentage: 100 },
+			},
+			{
+				method: "POST" as const,
+				url: `/api/treatment-plans/${samplePlanId}/sign-pep`,
+				payload: { action: "request_code", method: "sms", phone: "+79991234567" },
+			},
+			{
+				method: "POST" as const,
+				url: `/api/treatment-plans/${samplePlanId}/approve`,
+			},
+			{
+				method: "PATCH" as const,
+				url: `/api/treatment-plans/${samplePlanId}/status`,
+				payload: { status: "Approved" },
+			},
+		]) {
+			const res = await app.inject({
+				method: req.method,
+				url: req.url,
+				headers: otherHeaders(true, ORG_ID),
+				...(req.payload ? { payload: req.payload } : {}),
+			});
+			assert.equal(res.statusCode, 404, `${req.method} ${req.url}: ${res.body}`);
+		}
+
+		const tables = [
+			"patients",
+			"treatment_plans",
+			"treatment_plan_stages",
+			"treatment_plan_items_new",
+			"patient_invoices",
+			"communication_outbox",
+			"audit_events",
+		];
+
+		await withTxLocalRlsTesterRole(
+			{ tenantId: OTHER_ORG_ID, selectTables: tables },
+			async (tx) => {
+				assert.equal((await tx.select({ id: patients.id }).from(patients).where(eq(patients.organizationId, ORG_ID))).length, 0);
+				assert.equal((await tx.select({ id: treatmentPlans.id }).from(treatmentPlans).where(eq(treatmentPlans.organizationId, ORG_ID))).length, 0);
+				assert.equal((await tx.select({ id: treatmentPlanStages.id }).from(treatmentPlanStages).where(eq(treatmentPlanStages.organizationId, ORG_ID))).length, 0);
+				assert.equal((await tx.select({ id: treatmentPlanItemsNew.id }).from(treatmentPlanItemsNew).where(eq(treatmentPlanItemsNew.organizationId, ORG_ID))).length, 0);
+				assert.equal((await tx.select({ id: patientInvoices.id }).from(patientInvoices).where(eq(patientInvoices.organizationId, ORG_ID))).length, 0);
+				assert.equal((await tx.select({ id: communicationOutbox.id }).from(communicationOutbox).where(eq(communicationOutbox.organizationId, ORG_ID))).length, 0);
+				assert.equal((await tx.select({ id: auditEvents.id }).from(auditEvents).where(eq(auditEvents.organizationId, ORG_ID))).length, 0);
+				assert.equal((await tx.select({ id: patients.id }).from(patients).where(eq(patients.id, OTHER_PATIENT_ID))).length, 1);
+			},
+		);
+
+		await withTxLocalRlsTesterRole(
+			{ tenantId: ORG_ID, selectTables: tables },
+			async (tx) => {
+				assert.equal((await tx.select({ id: patients.id }).from(patients).where(eq(patients.id, OTHER_PATIENT_ID))).length, 0);
+				assert.equal((await tx.select({ id: patients.id }).from(patients).where(eq(patients.organizationId, ORG_ID))).length, 1);
+				assert.ok((await tx.select({ id: treatmentPlans.id }).from(treatmentPlans).where(eq(treatmentPlans.organizationId, ORG_ID))).length >= 5);
+				assert.ok((await tx.select({ id: treatmentPlanStages.id }).from(treatmentPlanStages).where(eq(treatmentPlanStages.organizationId, ORG_ID))).length >= 3);
+				assert.ok((await tx.select({ id: treatmentPlanItemsNew.id }).from(treatmentPlanItemsNew).where(eq(treatmentPlanItemsNew.organizationId, ORG_ID))).length >= 3);
+				assert.ok((await tx.select({ id: patientInvoices.id }).from(patientInvoices).where(eq(patientInvoices.organizationId, ORG_ID))).length >= 3);
+				assert.ok((await tx.select({ id: communicationOutbox.id }).from(communicationOutbox).where(eq(communicationOutbox.organizationId, ORG_ID))).length >= 1);
+				assert.ok((await tx.select({ id: auditEvents.id }).from(auditEvents).where(eq(auditEvents.organizationId, ORG_ID))).length >= 1);
+			},
+		);
 	});
 });
