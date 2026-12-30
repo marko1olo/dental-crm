@@ -126,9 +126,7 @@ html.dark:not([data-theme]) .pc-sheet-overlay,
 }
 
 [data-theme="calm_teal"] .patient-cabinet-modal,
-[data-theme="calm-teal"] .patient-cabinet-modal,
-[data-theme="calm_teal"] .pc-sheet-overlay,
-[data-theme="calm-teal"] .pc-sheet-overlay {
+[data-theme="calm_teal"] .pc-sheet-overlay {
 	--pc-bg: #ffffff;
 	--pc-surface: #f0fdfa;
 	--pc-surface-hover: #ccfbf1;

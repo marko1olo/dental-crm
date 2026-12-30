@@ -38,6 +38,7 @@ import type {
 } from "../../components/treatment-plans/types";
 import { unwrapApiEnvelope } from "../../lib/apiResponseHandler";
 import { denteClinicalMutationHeaders } from "../../lib/denteRequestHeaders";
+import { createCombinedAbortSignal } from "../../lib/query/combinedAbortSignal";
 import { clientLogger } from "../logging/clientLogger";
 import {
 	type CopilotModificationAuditItem,
@@ -356,6 +357,8 @@ export async function requestTreatmentPlanAiValidationAndComment(
 		userPrompt: options.userPrompt,
 	};
 
+	const timeoutMs = options.timeoutMs ?? 4000;
+	const { signal, cleanup } = createCombinedAbortSignal(options.signal, timeoutMs);
 	try {
 		const headers: Record<string, string> = denteClinicalMutationHeaders({
 			"Content-Type": "application/json",
@@ -363,8 +366,6 @@ export async function requestTreatmentPlanAiValidationAndComment(
 			...(options.authHeaders || {}),
 		});
 
-		const timeoutMs = options.timeoutMs ?? 4000;
-		const signal = options.signal ?? AbortSignal.timeout(timeoutMs);
 		const fetchFn = options.fetchImpl ?? fetch;
 
 		const baseUrl =
@@ -476,6 +477,8 @@ export async function requestTreatmentPlanAiValidationAndComment(
 			providerUsed: "local",
 			validatedAtIso: new Date().toISOString(),
 		};
+	} finally {
+		cleanup();
 	}
 }
 

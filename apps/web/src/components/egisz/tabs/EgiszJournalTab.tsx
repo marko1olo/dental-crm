@@ -74,9 +74,9 @@ export const EgiszJournalTab: React.FC<EgiszJournalTabProps> = ({
 				onBatchZipExport={onBatchZipExport}
 			/>
 
-			<div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 rounded-xl border border-[var(--info-line,var(--line))] bg-[var(--info-soft,var(--paper-soft))] px-3.5 py-2.5 text-xs text-[var(--ink)]">
+			<div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 rounded-xl border border-[var(--info-border)] bg-[var(--info-soft)] px-3.5 py-2.5 text-xs text-[var(--ink)]">
 				<div className="flex items-start gap-2 min-w-0">
-					<Info className="w-4 h-4 shrink-0 mt-0.5 text-[var(--info-fg,var(--primary))]" strokeWidth={1.75} />
+					<Info className="w-4 h-4 shrink-0 mt-0.5 text-[var(--info-fg)]" strokeWidth={1.75} />
 					<div className="min-w-0 space-y-0.5">
 						<div className="font-semibold text-[var(--ink)]">
 							Регламент передачи сведений: 1 рабочий день

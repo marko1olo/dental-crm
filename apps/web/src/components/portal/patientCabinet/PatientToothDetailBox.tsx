@@ -411,7 +411,7 @@ export const PatientToothDetailBox: React.FC<PatientToothDetailBoxProps> = memo(
 			{/* Гарантии */}
 			{isExternalWork ? (
 				<div className="text-xs text-[var(--ink-muted)] flex items-center gap-2 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] px-3 py-2">
-					<ShieldAlert className="w-4 h-4 shrink-0 text-[var(--info-fg,var(--primary))]" />
+					<ShieldAlert className="w-4 h-4 shrink-0 text-[var(--info-fg)]" />
 					<span>
 						{detail?.warrantyNoticeRu ||
 							"Работа выполнена вне клиники — гарантия клиники не распространяется."}

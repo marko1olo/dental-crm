@@ -1,4 +1,5 @@
 import { isPlainRecord, unwrapApiEnvelope } from "../../lib/apiResponseHandler";
+import { createCombinedAbortSignal } from "../../lib/query/combinedAbortSignal";
 import { logger } from "../../utils/logger";
 import { probeServerHealthApi } from "../systemStatusApi";
 import { DEFAULT_LAN_PROBE_TIMEOUT_MS, type DiscoveredLanServer, type LanDiscoveryOptions } from "./types";
@@ -13,30 +14,15 @@ export async function probeCandidateServer(
 	if (typeof window === "undefined" || typeof fetch !== "function") return null;
 	const startTime = typeof performance !== "undefined" ? performance.now() : Date.now();
 	const cleanBase = baseUrl.replace(/\/+$/, "");
-	let signal: AbortSignal | null = null;
-	let timeoutId: ReturnType<typeof setTimeout> | null = null;
-
-	if (typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function") {
-		try {
-			signal = AbortSignal.timeout(timeoutMs);
-		} catch (abortErr) {
-			logger.debug("[LanDiscovery] AbortSignal.timeout failed or not supported:", abortErr);
-		}
-	}
-	let controller: AbortController | null = null;
-	if (!signal && typeof AbortController !== "undefined") {
-		controller = new AbortController();
-		timeoutId = setTimeout(() => controller?.abort(), timeoutMs);
-		signal = controller.signal;
-	}
+	const { signal, cleanup } = createCombinedAbortSignal(undefined, timeoutMs);
 
 	try {
 		const res = await fetch(`${cleanBase}/api/health/discovery`, {
-			method: "GET", cache: "no-store", headers: { "x-dente-client": "lan-discovery" }, signal: signal || null,
+			method: "GET", cache: "no-store", headers: { "x-dente-client": "lan-discovery" }, signal,
 		});
 		if (!res.ok) {
 			logger.debug(`[LanDiscovery] Discovery returned non-OK (${res.status}) for ${baseUrl}`);
-			if (signal?.aborted) return null;
+			if (signal.aborted) return null;
 			const healthRes = await probeServerHealthApi({ baseUrl: cleanBase, signal });
 			if (!healthRes.ok) return null;
 			const latencyMs = Math.max(1, Math.round((typeof performance !== "undefined" ? performance.now() : Date.now()) - startTime));
@@ -53,10 +39,7 @@ export async function probeCandidateServer(
 		logger.debug(`[LanDiscovery] Probe failed for ${baseUrl}:`, err);
 		return null;
 	} finally {
-		if (timeoutId) {
-			clearTimeout(timeoutId);
-			timeoutId = null;
-		}
+		cleanup();
 	}
 }
 

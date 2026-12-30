@@ -27,6 +27,7 @@ import { VisiographPacsWatcherService } from "./visiographPacsWatcher.js";
 import { isPlainRecord, unwrapApiEnvelope } from "../../lib/apiResponseHandler.js";
 import { denteClinicalReadHeaders } from "../../lib/denteRequestHeaders.js";
 import { isDemoShowcaseMode } from "../../lib/demoMode.js";
+import { createCombinedAbortSignal } from "../../lib/query/combinedAbortSignal.js";
 import { logger } from "../../utils/logger.js";
 
 export type HardwareDeviceCategory =
@@ -545,28 +546,29 @@ export async function fetchHardwareSensorStatusApi(
 	}
 	const qs = params.toString();
 	const timeoutMs = query?.timeoutMs;
-	const resolvedSignal =
-		query?.signal ??
-		(typeof timeoutMs === "number" &&
-		timeoutMs > 0 &&
-		typeof AbortSignal !== "undefined" &&
-		"timeout" in AbortSignal
-			? AbortSignal.timeout(timeoutMs)
-			: undefined);
-	const resp = await fetch(`/api/hardware/sensor-status${qs ? `?${qs}` : ""}`, {
-		method: "GET",
-		headers: denteClinicalReadHeaders({ Accept: "application/json" }),
-		...(resolvedSignal ? { signal: resolvedSignal } : {}),
-	});
-	if (!resp.ok) {
-		return { ok: false, status: resp.status, data: null };
+	const hasTimeout = typeof timeoutMs === "number" && Number.isFinite(timeoutMs) && timeoutMs > 0;
+	const combinedAbort = hasTimeout
+		? createCombinedAbortSignal(query?.signal, timeoutMs)
+		: null;
+	const resolvedSignal = combinedAbort ? combinedAbort.signal : query?.signal;
+	try {
+		const resp = await fetch(`/api/hardware/sensor-status${qs ? `?${qs}` : ""}`, {
+			method: "GET",
+			headers: denteClinicalReadHeaders({ Accept: "application/json" }),
+			...(resolvedSignal ? { signal: resolvedSignal } : {}),
+		});
+		if (!resp.ok) {
+			return { ok: false, status: resp.status, data: null };
+		}
+		const rawJson: unknown = unwrapApiEnvelope(await resp.json());
+		return {
+			ok: true,
+			status: resp.status,
+			data: isPlainRecord(rawJson) ? rawJson : null,
+		};
+	} finally {
+		combinedAbort?.cleanup();
 	}
-	const rawJson: unknown = unwrapApiEnvelope(await resp.json());
-	return {
-		ok: true,
-		status: resp.status,
-		data: isPlainRecord(rawJson) ? rawJson : null,
-	};
 }
 
 export interface HardwareConnectionTestResult {

@@ -35,7 +35,7 @@
 	--rm-danger: var(--danger-ink, #ef4444);
 	--rm-danger-light: var(--danger-soft, rgba(239, 68, 68, 0.1));
 	--rm-info: var(--info-ink, #0284c7);
-	--rm-info-light: var(--info-soft, rgba(2, 132, 199, 0.1));
+	--rm-info-light: var(--info-soft);
 	--rm-radius-lg: 14px;
 	--rm-radius-md: 10px;
 	--rm-radius-sm: 8px;

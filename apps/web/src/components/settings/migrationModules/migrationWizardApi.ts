@@ -32,6 +32,7 @@ import {
 	migrationRunSummarySchema,
 } from "@dental/shared";
 import { z } from "zod";
+import { createCombinedAbortSignal } from "../../../lib/query/combinedAbortSignal";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import {
 	settingsDownloadText,
@@ -161,11 +162,17 @@ export async function fetchMigrationJsonValidated<T>(input: {
 	parse: (data: unknown) => { success: true; data: T } | { success: false };
 	signal?: AbortSignal | undefined;
 }): Promise<T> {
-	const res = await settingsRequestRawResult(input.method, input.url, input.body, {
-		useResolveApiUrl: true,
-		credentials: "include",
-		signal: input.signal ?? AbortSignal.timeout(120_000),
-	});
+	const { signal, cleanup } = createCombinedAbortSignal(input.signal, 120_000);
+	let res: Awaited<ReturnType<typeof settingsRequestRawResult>>;
+	try {
+		res = await settingsRequestRawResult(input.method, input.url, input.body, {
+			useResolveApiUrl: true,
+			credentials: "include",
+			signal,
+		});
+	} finally {
+		cleanup();
+	}
 	if (!res.ok) {
 		throw new MigrationHttpError(
 			readMigrationHttpError(res.text, res.status),
@@ -306,24 +313,34 @@ export async function uploadAndProbeBundleApi(input: {
 		input.onProgressLabel(
 			`Передаём файл ${idx + 1} из ${input.files.length}: ${file.name}`,
 		);
-		const validatedUpload = await settingsPostBinaryJson(
-			`/api/migration/bundles/${encodeURIComponent(bundleId)}/upload`,
-			file,
-			(d) => ({
-				success: true as const,
-				data: migrationBundleDetailResponseSchema.safeParse(d),
-			}),
-			{
-				useResolveApiUrl: true,
-				credentials: "include",
-				headers: {
-					"Content-Type": "application/octet-stream",
-					"x-migration-file-name": encodeURIComponent(file.name),
+		const { signal: uploadSignal, cleanup: cleanupUploadSignal } =
+			createCombinedAbortSignal(undefined, 120_000);
+		let validatedUpload: z.SafeParseReturnType<
+			unknown,
+			MigrationBundleDetailResponse
+		>;
+		try {
+			validatedUpload = await settingsPostBinaryJson(
+				`/api/migration/bundles/${encodeURIComponent(bundleId)}/upload`,
+				file,
+				(d) => ({
+					success: true as const,
+					data: migrationBundleDetailResponseSchema.safeParse(d),
+				}),
+				{
+					useResolveApiUrl: true,
+					credentials: "include",
+					headers: {
+						"Content-Type": "application/octet-stream",
+						"x-migration-file-name": encodeURIComponent(file.name),
+					},
+					signal: uploadSignal,
 				},
-				signal: AbortSignal.timeout(120_000),
-			},
-			"Не удалось загрузить файл миграции",
-		);
+				"Не удалось загрузить файл миграции",
+			);
+		} finally {
+			cleanupUploadSignal();
+		}
 		if (validatedUpload.success) {
 			latestDetail = validatedUpload.data;
 		}

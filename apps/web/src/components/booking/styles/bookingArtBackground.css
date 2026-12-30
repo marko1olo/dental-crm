@@ -84,9 +84,7 @@
 }
 
 [data-theme="calm_teal"] .dbw-confirmation-scrim,
-[data-theme="calm-teal"] .dbw-confirmation-scrim,
-.dbw-confirmation-view-container[data-theme="calm_teal"] .dbw-confirmation-scrim,
-.dbw-confirmation-view-container[data-theme="calm-teal"] .dbw-confirmation-scrim {
+.dbw-confirmation-view-container[data-theme="calm_teal"] .dbw-confirmation-scrim {
 	background: radial-gradient(circle at 50% 15%, rgba(240, 253, 250, 0.75) 0%, rgba(204, 251, 241, 0.92) 100%);
 	backdrop-filter: blur(16px);
 	-webkit-backdrop-filter: blur(16px);
