@@ -110,7 +110,7 @@ export const RadiologyPatientResultsList: React.FC<RadiologyPatientResultsListPr
 
 								{/* Количество снимков и кнопка действия */}
 								<div className="flex items-center justify-between sm:justify-end gap-2 shrink-0 border-t sm:border-t-0 pt-2 sm:pt-0 border-slate-200 dark:border-slate-800">
-									<span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-teal-500/15 text-teal-800 dark:text-teal-300 border border-teal-500/30">
+									<span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-[var(--teal-soft)] text-[var(--primary-text)] border border-[var(--teal-border)]">
 										{visit.shotCount} {visit.shotCount === 1 ? "RVG снимок" : "RVG снимка"}
 									</span>
 									<DenteButton

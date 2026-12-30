@@ -251,7 +251,7 @@ export const CbctVolume3DViewCube: React.FC<CbctVolume3DViewCubeProps> = ({
 			? "[&.dente-ui-btn]:h-6 [&.dente-ui-btn]:min-h-[24px] [&.dente-ui-btn]:px-0 text-[10px]"
 			: "[&.dente-ui-btn]:h-7 [&.dente-ui-btn]:min-h-[28px] [&.dente-ui-btn]:px-0 text-[11px] font-semibold";
 		const colorCls = isActive
-			? "[&.dente-ui-btn]:bg-[var(--primary)]/20 [&.dente-ui-btn]:text-white [&.dente-ui-btn]:border-[var(--primary)]/70"
+			? "[&.dente-ui-btn]:bg-[rgba(94,234,212,0.20)] [&.dente-ui-btn]:text-white [&.dente-ui-btn]:border-[rgba(94,234,212,0.55)]"
 			: "[&.dente-ui-btn]:bg-[var(--paper-soft)]/85 [&.dente-ui-btn]:text-[#cbd5e1] hover:[&.dente-ui-btn]:text-white hover:[&.dente-ui-btn]:bg-[var(--paper)] [&.dente-ui-btn]:border-[var(--line)]";
 		return `${sizeCls} max-md:[&.dente-ui-btn]:min-h-[44px] max-md:[&.dente-ui-btn]:h-11 rounded-md border w-full shadow-none ${colorCls}`;
 	};
@@ -269,7 +269,7 @@ export const CbctVolume3DViewCube: React.FC<CbctVolume3DViewCubeProps> = ({
 					title={`Ориентация 3D: ${activeLabel}`}
 					data-testid="cbct-viewcube-toggle-btn"
 					className="[&.dente-ui-btn]:h-8 [&.dente-ui-btn]:min-h-[32px] max-md:[&.dente-ui-btn]:h-11 max-md:[&.dente-ui-btn]:min-h-[44px] max-md:[&.dente-ui-btn]:min-w-[44px] px-2.5 text-[11px] gap-1.5 bg-[var(--paper-strong)]/95 border-[var(--line)] text-[#f1f5f9] shadow-lg"
-					leftIcon={<Compass className="w-4 h-4 shrink-0 text-[var(--primary)]" />}
+					leftIcon={<Compass className="w-4 h-4 shrink-0 text-[var(--palette-teal-200)]" />}
 				>
 					<span className="max-md:hidden whitespace-nowrap">Куб вида</span>
 				</DenteButton>
@@ -432,7 +432,7 @@ export const CbctVolume3DViewCube: React.FC<CbctVolume3DViewCubeProps> = ({
 					data-testid="cbct-viewcube-top-btn"
 					className={`[&.dente-ui-btn]:h-6 [&.dente-ui-btn]:min-h-[24px] [&.dente-ui-btn]:px-1 max-md:[&.dente-ui-btn]:min-h-[44px] max-md:[&.dente-ui-btn]:h-11 rounded-md border text-[11px] font-medium whitespace-nowrap shadow-none ${
 						topActive
-							? "[&.dente-ui-btn]:bg-[var(--primary)]/20 [&.dente-ui-btn]:text-white [&.dente-ui-btn]:border-[var(--primary)]/70"
+							? "[&.dente-ui-btn]:bg-[rgba(94,234,212,0.20)] [&.dente-ui-btn]:text-white [&.dente-ui-btn]:border-[rgba(94,234,212,0.55)]"
 							: "[&.dente-ui-btn]:bg-[var(--paper-soft)]/85 [&.dente-ui-btn]:text-[#e2e8f0] [&.dente-ui-btn]:border-[var(--line)] hover:[&.dente-ui-btn]:bg-[var(--paper)]"
 					}`}
 				>
@@ -448,7 +448,7 @@ export const CbctVolume3DViewCube: React.FC<CbctVolume3DViewCubeProps> = ({
 					data-testid="cbct-viewcube-bottom-btn"
 					className={`[&.dente-ui-btn]:h-6 [&.dente-ui-btn]:min-h-[24px] [&.dente-ui-btn]:px-1 max-md:[&.dente-ui-btn]:min-h-[44px] max-md:[&.dente-ui-btn]:h-11 rounded-md border text-[11px] font-medium whitespace-nowrap shadow-none ${
 						bottomActive
-							? "[&.dente-ui-btn]:bg-[var(--primary)]/20 [&.dente-ui-btn]:text-white [&.dente-ui-btn]:border-[var(--primary)]/70"
+							? "[&.dente-ui-btn]:bg-[rgba(94,234,212,0.20)] [&.dente-ui-btn]:text-white [&.dente-ui-btn]:border-[rgba(94,234,212,0.55)]"
 							: "[&.dente-ui-btn]:bg-[var(--paper-soft)]/85 [&.dente-ui-btn]:text-[#e2e8f0] [&.dente-ui-btn]:border-[var(--line)] hover:[&.dente-ui-btn]:bg-[var(--paper)]"
 					}`}
 				>

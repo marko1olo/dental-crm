@@ -37,7 +37,7 @@ export function RadiologyReferralPreviewPane({
 		<div className={`w-full md:w-1/2 p-5 md:p-6 bg-[var(--paper-soft)] overflow-y-auto flex flex-col gap-4 ${activeTab === "form" ? "hidden md:flex" : "flex"}`}>
 			<div className="flex items-center justify-between">
 				<span className="text-xs font-semibold text-[var(--muted)] flex items-center gap-1.5">
-					<FileText className="w-4 h-4 text-[var(--teal)]" />
+					<FileText className="w-4 h-4 text-[var(--primary-text)]" />
 					<span>Официальный бланк направления:</span>
 				</span>
 				<div className="flex items-center gap-2">
@@ -45,14 +45,14 @@ export function RadiologyReferralPreviewPane({
 						variant="secondary"
 						size="sm"
 						onClick={onCopyText}
-						className="h-7 min-h-0 gap-1 px-2.5 py-1 text-xs font-semibold hover:border-[var(--teal)]"
+						className="h-7 min-h-0 gap-1 px-2.5 py-1 text-xs font-semibold hover:border-[var(--primary)]"
 						title="Копировать текст направления"
 						data-testid="btn-copy-referral-text"
 						leftIcon={<Copy className="w-3.5 h-3.5 shrink-0" />}
 					>
 						<span>Текст</span>
 					</DenteButton>
-					<span className="text-xs font-mono font-bold text-[var(--teal)]">{referralNumber}</span>
+					<span className="text-xs font-mono font-bold text-[var(--primary-text)]">{referralNumber}</span>
 				</div>
 			</div>
 
@@ -63,7 +63,7 @@ export function RadiologyReferralPreviewPane({
 						<div className="text-xs text-[var(--muted)]">Лицензия: {license} · {phone}</div>
 					</div>
 					<div className="text-right">
-						<div className="font-bold text-sm text-[var(--teal)] tracking-tight">Направление на КЛКТ</div>
+						<div className="font-bold text-sm text-[var(--primary-text)] tracking-tight">Направление на КЛКТ</div>
 						<div className="text-xs text-[var(--muted)] font-semibold">{currentPartner.nameRu}</div>
 					</div>
 				</div>

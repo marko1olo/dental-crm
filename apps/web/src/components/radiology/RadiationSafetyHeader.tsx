@@ -18,7 +18,7 @@ export const RadiationSafetyHeader: React.FC<RadiationSafetyHeaderProps> = ({
 	return (
 		<div className="flex items-center justify-between px-5 py-3.5 border-b border-[var(--line)] bg-[var(--paper-soft)] shrink-0">
 			<div className="flex items-center gap-3">
-				<div className="flex items-center justify-center w-8 h-8 rounded-lg bg-teal-500/10 border border-teal-500/20 text-teal-600">
+				<div className="flex items-center justify-center w-8 h-8 rounded-lg bg-[var(--teal-surface)] border border-[var(--teal-border)] text-[var(--primary-text)]">
 					<ShieldCheck className="w-4 h-4" />
 				</div>
 				<div>

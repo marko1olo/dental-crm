@@ -227,7 +227,7 @@ export const MprQuadWorkspace: React.FC<MprQuadWorkspaceProps> = ({
 					left: `calc(${(splitX * 100).toFixed(2)}% - 7px)`,
 					top: `calc(${(splitY * 100).toFixed(2)}% - 7px)`,
 				}}
-				className="hidden lg:flex absolute w-3.5 h-3.5 rounded-full bg-[var(--paper-strong)] border border-[var(--line)] hover:border-[var(--primary)] items-center justify-center cursor-move z-40 shadow-md group transition-transform hover:scale-125"
+				className="hidden lg:flex absolute w-3.5 h-3.5 rounded-full bg-[var(--paper-strong)] border border-[var(--line)] hover:border-[var(--palette-teal-300)] items-center justify-center cursor-move z-40 shadow-md group transition-transform hover:scale-125"
 				title="4-сторонний сплиттер: перетащите для изменения размеров окон (двойной клик — сброс 50/50)"
 				data-testid="cbct-mpr-grid-splitter-knob"
 			>

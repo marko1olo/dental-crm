@@ -232,7 +232,7 @@ export const CbctWindowHistogramControl: React.FC<CbctWindowHistogramControlProp
 								y={PLOT_BOTTOM - barHeight}
 								width={barWidth}
 								height={barHeight}
-								fill={isInWindow ? "var(--primary)" : "var(--ink-muted)"}
+								fill={isInWindow ? "var(--palette-teal-300)" : "var(--ink-muted)"}
 								fillOpacity={isInWindow ? 0.8 : 0.3}
 							/>
 						);
@@ -244,7 +244,7 @@ export const CbctWindowHistogramControl: React.FC<CbctWindowHistogramControlProp
 						y1={PLOT_BOTTOM}
 						x2={(band.rightPct / 100) * SVG_WIDTH}
 						y2={8}
-						stroke="var(--primary)"
+						stroke="var(--palette-teal-300)"
 						strokeWidth={1.6}
 						strokeOpacity={0.92}
 					/>
@@ -265,7 +265,7 @@ export const CbctWindowHistogramControl: React.FC<CbctWindowHistogramControlProp
 						left: `${band.leftPct}%`,
 						width: `${Math.max(2, band.widthPct)}%`,
 					}}
-					className={`absolute top-0 bottom-0 border-x-2 border-[var(--primary)] bg-[var(--primary)]/10 focus-visible:outline-2 focus-visible:outline-[var(--primary)] focus-visible:outline-offset-[-2px] ${
+					className={`absolute top-0 bottom-0 border-x-2 border-[var(--palette-teal-300)] bg-[rgba(94,234,212,0.12)] focus-visible:outline-2 focus-visible:outline-[var(--palette-teal-300)] focus-visible:outline-offset-[-2px] ${
 						canEdit ? (activeMode === "level" ? "cursor-grabbing" : "cursor-grab") : "pointer-events-none"
 					}`}
 				/>
@@ -283,9 +283,9 @@ export const CbctWindowHistogramControl: React.FC<CbctWindowHistogramControlProp
 						onPointerDown={startPointerDrag("low")}
 						onKeyDown={handleKeyDown("low")}
 						style={{ left: `${band.leftPct}%` }}
-						className="absolute top-0 bottom-0 -translate-x-1/2 w-4 max-md:w-11 max-md:min-w-[44px] flex items-center justify-center cursor-ew-resize z-10 focus-visible:outline-2 focus-visible:outline-[var(--primary)]"
+						className="absolute top-0 bottom-0 -translate-x-1/2 w-4 max-md:w-11 max-md:min-w-[44px] flex items-center justify-center cursor-ew-resize z-10 focus-visible:outline-2 focus-visible:outline-[var(--palette-teal-300)]"
 					>
-						<span className="w-1 h-6 max-md:h-8 rounded-full bg-[var(--primary)] shadow-sm" />
+						<span className="w-1 h-6 max-md:h-8 rounded-full bg-[var(--palette-teal-300)] shadow-sm" />
 					</div>
 				)}
 
@@ -302,9 +302,9 @@ export const CbctWindowHistogramControl: React.FC<CbctWindowHistogramControlProp
 						onPointerDown={startPointerDrag("high")}
 						onKeyDown={handleKeyDown("high")}
 						style={{ left: `${band.rightPct}%` }}
-						className="absolute top-0 bottom-0 -translate-x-1/2 w-4 max-md:w-11 max-md:min-w-[44px] flex items-center justify-center cursor-ew-resize z-10 focus-visible:outline-2 focus-visible:outline-[var(--primary)]"
+						className="absolute top-0 bottom-0 -translate-x-1/2 w-4 max-md:w-11 max-md:min-w-[44px] flex items-center justify-center cursor-ew-resize z-10 focus-visible:outline-2 focus-visible:outline-[var(--palette-teal-300)]"
 					>
-						<span className="w-1 h-6 max-md:h-8 rounded-full bg-[var(--primary)] shadow-sm" />
+						<span className="w-1 h-6 max-md:h-8 rounded-full bg-[var(--palette-teal-300)] shadow-sm" />
 					</div>
 				)}
 			</div>

@@ -29,7 +29,7 @@ export const PanoramicCrossSectionToolbar: React.FC<PanoramicCrossSectionToolbar
 	return (
 		<div className="min-h-8 py-1 px-1.5 sm:px-2 bg-[var(--paper-strong)] border-b border-[var(--line)] flex flex-wrap sm:flex-nowrap items-center justify-between gap-1 sm:gap-1.5 text-xs shrink-0">
 			<div className="hidden sm:flex items-center gap-1.5 min-w-0 shrink-0">
-				<Grid2X2 className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />
+				<Grid2X2 className="w-3.5 h-3.5 text-[var(--palette-teal-200)] shrink-0" />
 				<span className="font-medium text-[var(--ink)] text-[11px] truncate">Срезы гребня</span>
 			</div>
 
@@ -45,7 +45,7 @@ export const PanoramicCrossSectionToolbar: React.FC<PanoramicCrossSectionToolbar
 								size="sm"
 								onClick={() => onStepChange(opt.step)}
 								className={`md:h-7 md:min-h-[28px] md:px-1.5 md:text-[11px] max-md:min-h-[44px] max-md:h-11 max-md:px-2 max-md:text-xs rounded font-mono font-medium ${
-									isCur ? "bg-[var(--primary)]/15 text-[var(--primary)] border border-[var(--primary)]/40 font-semibold shadow-xs" : "text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper)]"
+									isCur ? "bg-[rgba(94,234,212,0.16)] text-[var(--palette-teal-200)] border border-[rgba(94,234,212,0.45)] font-semibold shadow-xs" : "text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper)]"
 								}`}
 								title={`Шаг нарезки ${opt.label}`}
 								data-testid={`cbct-grid-step-${opt.step}`}
@@ -67,7 +67,7 @@ export const PanoramicCrossSectionToolbar: React.FC<PanoramicCrossSectionToolbar
 								size="sm"
 								onClick={() => onSliceCountChange(cnt)}
 								className={`md:h-7 md:min-h-[28px] md:min-w-[28px] md:px-2 md:text-[11px] max-md:min-h-[44px] max-md:h-11 max-md:px-2.5 max-md:text-xs rounded font-mono font-medium ${
-									isCur ? "bg-[var(--primary)]/15 text-[var(--primary)] border border-[var(--primary)]/40 font-semibold shadow-xs" : "text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper)]"
+									isCur ? "bg-[rgba(94,234,212,0.16)] text-[var(--palette-teal-200)] border border-[rgba(94,234,212,0.45)] font-semibold shadow-xs" : "text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper)]"
 								}`}
 								title={`${cnt} срезов`}
 								data-testid={`cbct-grid-count-${cnt}`}

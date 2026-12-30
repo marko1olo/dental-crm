@@ -20,7 +20,7 @@ export const MobileStudiesDrawerFooter: React.FC<{
 					}}
 					className="flex-1 min-h-[46px] rounded-xl bg-[var(--paper-soft)] text-xs font-bold shadow-none"
 					data-testid="btn-mobile-sheet-archive"
-					leftIcon={<Archive size={16} className="text-[var(--primary)]" />}
+					leftIcon={<Archive size={16} className="text-[var(--palette-teal-200)]" />}
 				>
 					<span>Архив</span>
 				</DenteButton>
@@ -34,7 +34,7 @@ export const MobileStudiesDrawerFooter: React.FC<{
 				}}
 				className="flex-1 min-h-[46px] rounded-xl bg-[var(--paper-soft)] text-xs font-bold shadow-none"
 				data-testid="btn-mobile-sheet-camera"
-				leftIcon={<Camera size={16} className="text-teal-400" />}
+				leftIcon={<Camera size={16} className="text-[var(--palette-teal-300)]" />}
 			>
 				<span>Камера</span>
 			</DenteButton>

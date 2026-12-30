@@ -204,7 +204,7 @@ export const CbctPanoramicCurvePanel: React.FC<CbctPanoramicCurvePanelProps> = (
 														<DenteButton
 															type="button" variant="secondary" size="sm" fullWidth aria-pressed={isDrawingArch}
 															onClick={onDrawArch} data-testid="cbct-pano-draw-arch-btn"
-															className={isDrawingArch ? "border-[var(--primary)] text-[var(--primary)] bg-[var(--primary)]/10" : ""}
+															className={isDrawingArch ? "border-[var(--palette-teal-300)] text-[var(--palette-teal-200)] bg-[rgba(94,234,212,0.12)]" : ""}
 														>
 															Нарисовать
 														</DenteButton>
@@ -265,8 +265,8 @@ export const CbctPanoramicCurvePanel: React.FC<CbctPanoramicCurvePanelProps> = (
 														type="button" variant="secondary" size="sm" onClick={onToggleUnsharp}
 														aria-pressed={isUnsharpActive} data-testid="cbct-pano-unsharp-toggle-btn"
 														title={isUnsharpActive ? "Усиление резкости включено" : "Усилить резкость панорамного снимка"}
-														className={isUnsharpActive ? "h-7 min-h-[28px] max-md:h-11 max-md:min-h-[44px] px-2.5 text-xs bg-[var(--primary)]/15 text-[var(--primary)] border-[var(--primary)]/50 font-semibold" : "h-7 min-h-[28px] max-md:h-11 max-md:min-h-[44px] px-2.5 text-xs text-[var(--ink-muted)]"}
-														leftIcon={<Sparkles className={`w-3.5 h-3.5 shrink-0 ${isUnsharpActive ? "text-[var(--primary)]" : "text-[var(--ink-muted)]"}`} />}
+														className={isUnsharpActive ? "h-7 min-h-[28px] max-md:h-11 max-md:min-h-[44px] px-2.5 text-xs bg-[rgba(94,234,212,0.16)] text-[var(--palette-teal-200)] border-[rgba(94,234,212,0.55)] font-semibold" : "h-7 min-h-[28px] max-md:h-11 max-md:min-h-[44px] px-2.5 text-xs text-[var(--ink-muted)]"}
+														leftIcon={<Sparkles className={`w-3.5 h-3.5 shrink-0 ${isUnsharpActive ? "text-[var(--palette-teal-200)]" : "text-[var(--ink-muted)]"}`} />}
 													>
 														Резкость
 													</DenteButton>

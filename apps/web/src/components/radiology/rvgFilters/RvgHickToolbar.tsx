@@ -23,7 +23,7 @@ export function RvgHickToolbar({
 }: RvgHickToolbarProps) {
 	const btnBase = "h-8 min-h-[32px] px-2.5 rounded-md text-xs font-semibold gap-1.5 shrink-0 whitespace-nowrap";
 	const btnInactive = "bg-[var(--paper)] border-[var(--line)] text-[var(--ink)] hover:bg-[var(--paper-soft)]";
-	const btnActive = "bg-teal-500/20 border-teal-400 text-[var(--ink)]";
+	const btnActive = "bg-[rgba(94,234,212,0.18)] border-[var(--palette-teal-300)] text-[var(--ink)]";
 
 	return (
 		<div

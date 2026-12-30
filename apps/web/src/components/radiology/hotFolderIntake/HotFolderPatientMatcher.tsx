@@ -75,7 +75,7 @@ export const HotFolderPatientMatcher: React.FC<HotFolderPatientMatcherProps> = (
 			<div className="hfi-protocol-box">
 				<div className="flex items-center justify-between">
 					<span className="hfi-field-label">Протокол описания для медицинской карты</span>
-					<span className="text-[10px] text-teal-400 font-semibold whitespace-nowrap shrink-0">Авто-шаблон</span>
+					<span className="text-[10px] text-[var(--palette-teal-300)] font-semibold whitespace-nowrap shrink-0">Авто-шаблон</span>
 				</div>
 				<DenteTextarea
 					value={protocolNote}

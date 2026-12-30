@@ -81,8 +81,8 @@ export const CbctMprViewport: React.FC<CbctMprViewportProps> = ({
 
 	const getBorderColors = () => {
 		return isActive
-			? "border border-[var(--primary)] shadow-sm"
-			: "border border-[var(--line)] hover:border-[var(--primary)]/50";
+			? "border border-[var(--palette-teal-300)] shadow-sm"
+			: "border border-[var(--line)] hover:border-[rgba(94,234,212,0.55)]";
 	};
 
 	return (

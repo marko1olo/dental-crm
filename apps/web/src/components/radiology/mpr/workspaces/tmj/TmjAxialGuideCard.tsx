@@ -314,7 +314,7 @@ export const TmjAxialGuideCard: React.FC<TmjAxialGuideCardProps> = ({
 
 				<div className="relative flex-1 w-1 rounded-full bg-white/20 my-1 min-h-[60px]">
 					<div
-						className="absolute left-1/2 -translate-x-1/2 w-2.5 h-2.5 rounded-full bg-[var(--primary)] border border-white/70"
+						className="absolute left-1/2 -translate-x-1/2 w-2.5 h-2.5 rounded-full bg-[var(--palette-teal-300)] border border-white/70"
 						style={{ bottom: `calc(${zPct.toFixed(1)}% - 5px)` }}
 					/>
 				</div>

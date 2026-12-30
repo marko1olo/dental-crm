@@ -55,7 +55,7 @@ export const RadiologyStudyRow: React.FC<RadiologyStudyRowProps> = ({
 
 	return (
 		<div
-			className="p-3.5 rounded-xl border border-[var(--line)] bg-[var(--paper-strong)] hover:border-teal-500/50 transition-all flex flex-col md:flex-row items-start md:items-center justify-between gap-3 shadow-2xs"
+			className="p-3.5 rounded-xl border border-[var(--line)] bg-[var(--paper-strong)] hover:border-[var(--primary)] transition-all flex flex-col md:flex-row items-start md:items-center justify-between gap-3 shadow-2xs"
 			data-testid={`study-row-${study.id}`}
 		>
 			{/* Левая колонка: Иконка модальности + Описание */}
@@ -66,7 +66,7 @@ export const RadiologyStudyRow: React.FC<RadiologyStudyRowProps> = ({
 							? "bg-blue-500/15 text-blue-500 border-blue-500/30"
 							: study.kind === "opg"
 								? "bg-purple-500/15 text-purple-500 border-purple-500/30"
-								: "bg-teal-500/15 text-teal-500 border-teal-500/30"
+								: "bg-[var(--teal-soft)] text-[var(--primary-text)] border-[var(--teal-border)]"
 					}`}
 				>
 					{isCbct ? (
@@ -84,7 +84,7 @@ export const RadiologyStudyRow: React.FC<RadiologyStudyRowProps> = ({
 							{study.title}
 						</h4>
 						{study.toothCode && (
-							<span className="px-2 py-0.5 rounded-md text-xs font-mono font-bold bg-teal-500/15 text-teal-700 dark:text-teal-300 border border-teal-500/30">
+							<span className="px-2 py-0.5 rounded-md text-xs font-mono font-bold bg-[var(--teal-soft)] text-[var(--primary-text)] border border-[var(--teal-border)]">
 								Зуб #{study.toothCode}
 							</span>
 						)}
@@ -144,7 +144,7 @@ export const RadiologyStudyRow: React.FC<RadiologyStudyRowProps> = ({
 								<span>Подтверждено врачом</span>
 							</span>
 						) : study.bindingStatus === "auto_bound" ? (
-							<span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-semibold bg-teal-500/15 text-teal-700 dark:text-teal-300 border border-teal-500/30">
+							<span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-semibold bg-[var(--teal-soft)] text-[var(--primary-text)] border border-[var(--teal-border)]">
 								<Sparkles className="w-3 h-3" />
 								<span>Привязано по ФИО ({study.bindingConfidence || 95}%)</span>
 							</span>
@@ -217,7 +217,7 @@ export const RadiologyStudyRow: React.FC<RadiologyStudyRowProps> = ({
 					variant="secondary"
 					size="sm"
 					onClick={() => onControlBinding(study)}
-					className="px-3 text-[13px] hover:border-teal-500 hover:text-teal-600 dark:hover:text-teal-400"
+					className="px-3 text-[13px] hover:border-[var(--primary)] hover:text-[var(--primary-text)]"
 					data-testid={`btn-control-binding-${study.id}`}
 					title="Контроль привязки к пациенту / смена / отвязка"
 					leftIcon={<Settings className="w-3.5 h-3.5 text-[var(--muted)]" />}
@@ -249,7 +249,7 @@ export const RadiologyStudyRow: React.FC<RadiologyStudyRowProps> = ({
 						className="px-3 text-[13px] max-sm:min-h-[44px]"
 						data-testid={`btn-open-sensor-${study.id}`}
 						title="Открыть снимок в 2D-просмотрщике с калибровкой и фильтрами"
-						leftIcon={<Sparkles className="w-3.5 h-3.5 text-[var(--primary)]" />}
+						leftIcon={<Sparkles className="w-3.5 h-3.5 text-[var(--primary-text)]" />}
 					>
 						<span>Открыть снимок</span>
 					</DenteButton>
@@ -261,10 +261,10 @@ export const RadiologyStudyRow: React.FC<RadiologyStudyRowProps> = ({
 						variant="secondary"
 						size="sm"
 						onClick={() => onOpenViewer(study)}
-						className="px-3 text-[13px] hover:border-teal-500"
+						className="px-3 text-[13px] hover:border-[var(--primary)]"
 						data-testid={`btn-open-viewer-${study.id}`}
 						title="Открыть снимок в просмотрщике"
-						leftIcon={<Eye className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />}
+						leftIcon={<Eye className="w-3.5 h-3.5 text-[var(--primary-text)]" />}
 					>
 						<span>Просмотр</span>
 					</DenteButton>

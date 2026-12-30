@@ -21,7 +21,7 @@ export const MobileShowcaseBottomActions: React.FC<
 					onClick={onToggleMode}
 					className={`flex-1 min-h-[46px] rounded-xl px-3 font-semibold text-xs ${
 						comparisonMode === "split"
-							? "bg-teal-600 text-white shadow-md border-teal-400 hover:bg-teal-600"
+							? "bg-[var(--palette-teal-700)] text-white shadow-md border-[var(--palette-teal-300)] hover:bg-[var(--palette-teal-800)]"
 							: "bg-white/10 text-slate-200 border-white/15 hover:bg-white/15"
 					}`}
 					data-testid="btn-toggle-showcase-split"

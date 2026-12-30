@@ -172,7 +172,7 @@ const ObliqueTileCanvas: React.FC<ObliqueTileCanvasProps> = ({
 			className={[
 				"relative bg-black rounded-lg border overflow-hidden flex items-center justify-center min-w-0",
 				compact ? "aspect-square min-h-[86px]" : "min-h-[168px] aspect-[4/3]",
-				isActive ? "border-[var(--primary)]" : "border-[var(--line)]",
+				isActive ? "border-[var(--palette-teal-300)]" : "border-[var(--line)]",
 			].join(" ")}
 			data-testid={testId}
 			data-slice-mode={mode}

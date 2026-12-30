@@ -5,8 +5,8 @@ import { DenteButton } from "../../ui";
 const baseBtnStyle = (active: boolean): React.CSSProperties => ({
 	minWidth: "46px", minHeight: "46px", width: "46px", height: "46px",
 	backgroundColor: active ? "rgba(13, 148, 136, 0.18)" : "rgba(255, 255, 255, 0.05)",
-	color: active ? "var(--teal, #0d9488)" : "var(--muted, #94a3b8)",
-	border: active ? "1px solid var(--teal, #0d9488)" : "1px solid rgba(255, 255, 255, 0.12)",
+	color: active ? "var(--palette-teal-200, #99f6e4)" : "var(--muted, #94a3b8)",
+	border: active ? "1px solid var(--palette-teal-300, #5eead4)" : "1px solid rgba(255, 255, 255, 0.12)",
 });
 
 export function MobileToolPanButton({ active, onSelect }: { active: boolean; onSelect: () => void }) {
@@ -55,7 +55,7 @@ export function MobileToolStudiesButton({ isOpen, count, onOpen }: { isOpen: boo
 	return (
 		<DenteButton type="button" variant="ghost" size="sm" data-testid="mobile-btn-filmstrip-drawer" onClick={onOpen} className="h-auto px-0 flex-col rounded-xl relative" style={baseBtnStyle(isOpen)} title="Все снимки пациента" aria-label="Открыть галерею снимков пациента" aria-expanded={isOpen} leftIcon={<Layers size={19} />}>
 			<span style={{ fontSize: "10px", fontWeight: 700, marginTop: "2px" }}>Снимки</span>
-			{count > 0 && <span className="absolute -top-1 -right-1 px-1.5 py-0.2 rounded-full text-[9px] font-black bg-teal-600 text-white">{count}</span>}
+			{count > 0 && <span className="absolute -top-1 -right-1 px-1.5 py-0.2 rounded-full text-[9px] font-black bg-[var(--palette-teal-700)] text-white">{count}</span>}
 		</DenteButton>
 	);
 }

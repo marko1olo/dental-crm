@@ -34,7 +34,7 @@ export const MobileFilterPopover: React.FC<MobileFilterPopoverProps> = ({
 		>
 			<div className="flex items-center justify-between pb-1 border-b border-white/10">
 				<span className="text-xs font-bold text-white flex items-center gap-1.5">
-					<Sliders size={14} className="text-teal-400" />
+					<Sliders size={14} className="text-[var(--palette-teal-300)]" />
 					<span>Тонкая настройка видимости</span>
 				</span>
 				<DenteButton
@@ -42,7 +42,7 @@ export const MobileFilterPopover: React.FC<MobileFilterPopoverProps> = ({
 					variant="ghost"
 					size="sm"
 					onClick={onClose}
-					className="h-auto p-1 text-slate-400 hover:text-white hover:bg-white/10"
+					className="w-11 h-11 min-w-[44px] min-h-[44px] p-0 text-slate-300 hover:text-white hover:bg-white/10"
 					aria-label="Закрыть настройки"
 				>
 					<X size={15} />
@@ -76,7 +76,7 @@ export const MobileFilterPopover: React.FC<MobileFilterPopoverProps> = ({
 						variant="secondary"
 						size="sm"
 						onClick={onResetFilters}
-						className="px-3 text-slate-300 hover:text-white bg-white/5 hover:bg-white/10 border-white/15 font-semibold"
+						className="min-h-[44px] h-11 px-3 text-slate-200 hover:text-white bg-white/5 hover:bg-white/10 border-white/15 font-semibold"
 						data-testid="btn-mobile-reset-filters"
 					>
 						Сброс фильтров
@@ -87,9 +87,9 @@ export const MobileFilterPopover: React.FC<MobileFilterPopoverProps> = ({
 						variant="secondary"
 						size="sm"
 						onClick={onToggleClahe}
-						className={`px-3 font-bold ${
+						className={`min-h-[44px] h-11 px-3 font-bold ${
 							enhancementClahe
-								? "bg-teal-600 text-white border-teal-400 shadow-teal-500/20 hover:bg-teal-600"
+								? "bg-[var(--palette-teal-700)] text-white border-[var(--palette-teal-300)] shadow-none hover:bg-[var(--palette-teal-800)]"
 								: "bg-white/10 text-slate-200 border-white/15 hover:bg-white/15"
 						}`}
 						data-testid="btn-mobile-toggle-clahe"

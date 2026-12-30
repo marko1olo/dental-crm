@@ -41,7 +41,7 @@ export function RvgFineTuningPanel({
 								onClick={() => onPresetClick(p)}
 								className={`rvg-preset-chip gap-1.5 px-2 text-xs font-semibold ${
 									isSel
-										? "bg-teal-500/20 border-teal-400 text-[var(--ink)]"
+										? "bg-[rgba(94,234,212,0.18)] border-[var(--palette-teal-300)] text-[var(--ink)]"
 										: "bg-[var(--paper)] border-[var(--line)] text-[var(--ink-2)] hover:bg-[var(--paper-soft)]"
 								}`}
 								title={p.description}
@@ -75,13 +75,13 @@ export function RvgFineTuningPanel({
 				))}
 
 				<div className="flex flex-wrap items-center gap-2 pt-1">
-					<DenteButton variant="secondary" size="sm" disabled={disabled} onClick={() => onToggle("invert")} className={`px-3 text-xs font-semibold gap-1.5 ${filters.invert ? "bg-teal-500/20 border-teal-400 text-[var(--ink)]" : "bg-[var(--paper)] border-[var(--line)] text-[var(--ink-2)] hover:text-white"}`} data-testid="rvg-toggle-invert-btn-dock" leftIcon={<Contrast className="w-3.5 h-3.5 shrink-0" />}>
+					<DenteButton variant="secondary" size="sm" disabled={disabled} onClick={() => onToggle("invert")} className={`px-3 text-xs font-semibold gap-1.5 ${filters.invert ? "bg-[rgba(94,234,212,0.18)] border-[var(--palette-teal-300)] text-[var(--ink)]" : "bg-[var(--paper)] border-[var(--line)] text-[var(--ink-2)] hover:text-white"}`} data-testid="rvg-toggle-invert-btn-dock" leftIcon={<Contrast className="w-3.5 h-3.5 shrink-0" />}>
 						<span>Инверсия (Негатив)</span>
 					</DenteButton>
-					<DenteButton variant="secondary" size="sm" disabled={disabled} onClick={() => onToggle("denoise")} className={`px-3 text-xs font-semibold gap-1.5 ${filters.denoise ? "bg-teal-500/20 border-teal-400 text-[var(--ink)]" : "bg-[var(--paper)] border-[var(--line)] text-[var(--ink-2)] hover:text-white"}`} data-testid="rvg-toggle-denoise-btn" leftIcon={<Activity className="w-3.5 h-3.5 shrink-0" />}>
+					<DenteButton variant="secondary" size="sm" disabled={disabled} onClick={() => onToggle("denoise")} className={`px-3 text-xs font-semibold gap-1.5 ${filters.denoise ? "bg-[rgba(94,234,212,0.18)] border-[var(--palette-teal-300)] text-[var(--ink)]" : "bg-[var(--paper)] border-[var(--line)] text-[var(--ink-2)] hover:text-white"}`} data-testid="rvg-toggle-denoise-btn" leftIcon={<Activity className="w-3.5 h-3.5 shrink-0" />}>
 						<span>Шумоподавление</span>
 					</DenteButton>
-					<DenteButton variant="secondary" size="sm" disabled={disabled} onClick={() => onToggle("emboss")} className={`px-3 text-xs font-semibold gap-1.5 ${filters.emboss ? "bg-teal-500/20 border-teal-400 text-[var(--ink)]" : "bg-[var(--paper)] border-[var(--line)] text-[var(--ink-2)] hover:text-white"}`} data-testid="rvg-toggle-emboss-btn-dock" leftIcon={<Layers className="w-3.5 h-3.5 shrink-0" />}>
+					<DenteButton variant="secondary" size="sm" disabled={disabled} onClick={() => onToggle("emboss")} className={`px-3 text-xs font-semibold gap-1.5 ${filters.emboss ? "bg-[rgba(94,234,212,0.18)] border-[var(--palette-teal-300)] text-[var(--ink)]" : "bg-[var(--paper)] border-[var(--line)] text-[var(--ink-2)] hover:text-white"}`} data-testid="rvg-toggle-emboss-btn-dock" leftIcon={<Layers className="w-3.5 h-3.5 shrink-0" />}>
 						<span>Рельеф</span>
 					</DenteButton>
 				</div>

@@ -30,7 +30,7 @@ export const CbctViewportWindowOverrideBadge: React.FC<CbctViewportWindowOverrid
 		data-testid={testId}
 		aria-label={`Сбросить своё окно для «${viewportLabel}»`}
 		title={`Сбросить своё окно для «${viewportLabel}»`}
-		className={`h-6 min-h-[24px] max-md:h-11 max-md:min-h-[44px] max-md:min-w-[44px] px-2 rounded-full text-[11px] font-medium gap-1 whitespace-nowrap shrink-0 [&.dente-ui-btn]:bg-[var(--primary)]/15 [&.dente-ui-btn]:border [&.dente-ui-btn]:border-[var(--primary)]/50 [&.dente-ui-btn]:text-[var(--ink)] hover:[&.dente-ui-btn]:bg-[var(--primary)]/25 ${className}`}
+		className={`h-6 min-h-[24px] max-md:h-11 max-md:min-h-[44px] max-md:min-w-[44px] px-2 rounded-full text-[11px] font-medium gap-1 whitespace-nowrap shrink-0 [&.dente-ui-btn]:bg-[rgba(94,234,212,0.16)] [&.dente-ui-btn]:border [&.dente-ui-btn]:border-[rgba(94,234,212,0.55)] [&.dente-ui-btn]:text-[var(--ink)] hover:[&.dente-ui-btn]:bg-[rgba(94,234,212,0.24)] ${className}`}
 	>
 		<span>своё</span>
 		<X className="w-3 h-3 shrink-0" strokeWidth={2.25} aria-hidden="true" />

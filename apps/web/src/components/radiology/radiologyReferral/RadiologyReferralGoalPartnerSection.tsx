@@ -38,7 +38,7 @@ export function RadiologyReferralGoalPartnerSection({
 								variant="secondary"
 								onClick={() => onSelectGoal(goal)}
 								className={`h-auto flex-col items-start justify-start p-2.5 rounded-xl text-left gap-0 ${
-									isSelected ? "bg-[var(--teal-surface)] border-[var(--primary)] text-[var(--primary)] font-bold shadow-sm hover:bg-[var(--teal-surface)]" : "bg-[var(--paper-soft)] text-[var(--muted)] hover:text-[var(--ink)]"
+									isSelected ? "bg-[var(--teal-surface)] border-[var(--primary)] text-[var(--primary-text)] font-bold shadow-sm hover:bg-[var(--teal-surface)]" : "bg-[var(--paper-soft)] text-[var(--muted)] hover:text-[var(--ink)]"
 								}`}
 								data-testid={`referral-goal-${goal.id}`}
 							>
@@ -67,7 +67,7 @@ export function RadiologyReferralGoalPartnerSection({
 									isSelected ? "bg-[var(--teal-surface)] border-[var(--primary)] text-[var(--ink)] font-bold shadow-sm hover:bg-[var(--teal-surface)]" : "bg-[var(--paper-soft)] text-[var(--muted)] hover:text-[var(--ink)]"
 								}`}
 								data-testid={`referral-partner-${partner.id}`}
-								leftIcon={<Building2 className={`w-4 h-4 shrink-0 ${isSelected ? "text-[var(--primary)]" : "text-[var(--muted)]"}`} />}
+								leftIcon={<Building2 className={`w-4 h-4 shrink-0 ${isSelected ? "text-[var(--primary-text)]" : "text-[var(--muted)]"}`} />}
 							>
 								<div className="min-w-0">
 									<div className="text-xs font-bold truncate">{partner.nameRu}</div>
@@ -113,7 +113,7 @@ export function RadiologyReferralGoalPartnerSection({
 				/>
 				{currentFov.isDualPhase && (
 					<DenteCheckbox
-						label={<span className="font-bold text-[var(--teal)]">Протокол: Закрытый + Открытый рот</span>}
+						label={<span className="font-bold text-[var(--primary-text)]">Протокол: Закрытый + Открытый рот</span>}
 						checked={isTmjOpenClosedProtocol}
 						onCheckedChange={onChangeTmjProtocol}
 					/>

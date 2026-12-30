@@ -110,7 +110,7 @@ export const DirectRvgCaptureModal: React.FC<DirectRvgCaptureModalProps> = (prop
 							onClick={() => setIsMobileToolsOpen((prev) => !prev)}
 							aria-expanded={isMobileToolsOpen}
 							data-testid="rvg-mobile-tools-toggle"
-							className="rvg-mobile-tools-summary flex items-center justify-between gap-2 min-h-[44px] h-11 px-0 text-xs font-semibold text-teal-300 hover:bg-transparent"
+							className="rvg-mobile-tools-summary flex items-center justify-between gap-2 min-h-[44px] h-11 px-0 text-xs font-semibold text-[var(--palette-teal-200)] hover:bg-transparent"
 						>
 							<span className="inline-flex items-center justify-between gap-2 w-full">
 								<span className="inline-flex items-center gap-2">

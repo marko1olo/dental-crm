@@ -68,7 +68,7 @@ export function CtSelectorModalUI(props: CtSelectorModalProps) {
 							href="https://dentecrm.ru/download"
 							target="_blank"
 							rel="noopener noreferrer"
-							className="px-2 py-0.5 rounded text-[11px] font-semibold bg-teal-500/15 hover:bg-teal-500/25 text-teal-700 dark:text-teal-300 border border-teal-500/30 flex items-center gap-1 transition-colors no-underline cursor-pointer"
+							className="px-2 py-0.5 rounded text-[11px] font-semibold bg-[var(--teal-soft)] hover:bg-[var(--teal-soft)] text-[var(--primary-text)] border border-[var(--teal-border)] flex items-center gap-1 transition-colors no-underline cursor-pointer"
 							data-testid="link-download-desktop-app"
 							title="Открыть страницу загрузки DENTE для Windows"
 						>
@@ -80,7 +80,7 @@ export function CtSelectorModalUI(props: CtSelectorModalProps) {
 			}
 			footer={
 				<div className="flex items-center gap-2 text-xs text-[var(--ink-muted)]">
-					<span className="w-2 h-2 rounded-full bg-teal-500 shrink-0" />
+					<span className="w-2 h-2 rounded-full bg-[var(--primary)] shrink-0" />
 					<span>
 						Поддерживает прямое открытие архивов от Picasso, Vatech, Romexis, OnDemand3D
 					</span>

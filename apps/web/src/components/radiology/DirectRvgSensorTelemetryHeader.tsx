@@ -96,7 +96,7 @@ export const DirectRvgSensorTelemetryHeader: React.FC<DirectRvgSensorTelemetryHe
 			{/* Left: Modality Title & Patient Meta */}
 			<div className="rvg-header-title-group">
 				<div className="rvg-sensor-icon-box">
-					<Camera className="w-5 h-5 text-teal-400" />
+					<Camera className="w-5 h-5 text-[var(--palette-teal-300)]" />
 				</div>
 				<div className="rvg-header-titles">
 					<h2 id={modalId ? `${modalId}-title` : undefined} className="rvg-header-title">
@@ -148,7 +148,7 @@ export const DirectRvgSensorTelemetryHeader: React.FC<DirectRvgSensorTelemetryHe
 				{/* Discreet sensor model select dropdown */}
 				{availableSensors.length > 1 && (
 					<div className="rvg-telemetry-chip rvg-sensor-model-chip" title="Модель активного датчика">
-						<HardDrive className="w-3.5 h-3.5 text-teal-400 shrink-0" />
+						<HardDrive className="w-3.5 h-3.5 text-[var(--palette-teal-300)] shrink-0" />
 						<DenteSelect
 							value={selectedSensorModel}
 							options={[

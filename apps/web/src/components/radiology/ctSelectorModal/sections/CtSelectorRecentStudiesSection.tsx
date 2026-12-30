@@ -33,7 +33,7 @@ export const CtSelectorRecentStudiesSection: React.FC<CtSelectorRecentStudiesSec
 
 			{isLoadingStudies ? (
 				<div className="p-4 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] text-center text-xs text-[var(--muted)] flex items-center justify-center gap-2">
-					<RefreshCw size={14} className="animate-spin text-teal-500" />
+					<RefreshCw size={14} className="animate-spin text-[var(--primary-text)]" />
 					<span>Загрузка архива снимков пациента...</span>
 				</div>
 			) : patientStudies.length > 0 ? (
@@ -41,7 +41,7 @@ export const CtSelectorRecentStudiesSection: React.FC<CtSelectorRecentStudiesSec
 					{patientStudies.map((study) => (
 						<div
 							key={study.id}
-							className="p-3 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] hover:border-teal-500/40 flex items-center justify-between gap-3 transition-all"
+							className="p-3 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] hover:border-[var(--primary)] flex items-center justify-between gap-3 transition-all"
 							data-testid={`recent-study-card-${study.id}`}
 						>
 							<div className="flex items-center gap-2.5 min-w-0">
@@ -88,7 +88,7 @@ export const CtSelectorRecentStudiesSection: React.FC<CtSelectorRecentStudiesSec
 								variant="secondary"
 								size="sm"
 								onClick={() => launchStudy(study)}
-								className="px-3 hover:bg-teal-600 hover:text-white hover:border-teal-600 font-semibold gap-1 shadow-2xs"
+								className="px-3 hover:bg-[var(--primary-hover)] hover:text-white hover:border-[var(--primary-hover)] font-semibold gap-1 shadow-2xs"
 								data-testid={`btn-open-recent-study-${study.id}`}
 								title="Открыть в выбранном режиме"
 								leftIcon={<ChevronRight size={14} />}

@@ -27,11 +27,11 @@ export const MobileShowcaseCanvas: React.FC<MobileShowcaseCanvasProps> = ({
 							style={{ filter: computedFilter }}
 						/>
 					) : (
-						<div className="w-64 h-64 rounded-2xl bg-[var(--paper)] border border-[var(--primary)]/30 flex items-center justify-center text-[var(--primary)] text-sm font-semibold text-center p-4">
+						<div className="w-64 h-64 rounded-2xl bg-[var(--paper)] border border-[rgba(94,234,212,0.45)] flex items-center justify-center text-[var(--palette-teal-200)] text-sm font-semibold text-center p-4">
 							Интраоральный снимок готов к объяснению плана лечения
 						</div>
 					)}
-					<div className="absolute bottom-3 left-3 px-3 py-1.5 rounded-xl bg-black/75 backdrop-blur-sm border border-teal-500/40 text-xs font-bold text-teal-300 flex items-center gap-1.5">
+					<div className="absolute bottom-3 left-3 px-3 py-1.5 rounded-xl bg-black/75 backdrop-blur-sm border border-[rgba(94,234,212,0.40)] text-xs font-bold text-[var(--palette-teal-200)] flex items-center gap-1.5">
 						<Sparkles size={14} />
 						<span>Фокус внимания врача</span>
 					</div>
@@ -52,7 +52,7 @@ export const MobileShowcaseCanvas: React.FC<MobileShowcaseCanvasProps> = ({
 							<span className="text-xs text-[var(--ink-muted)]">Архивный снимок</span>
 						)}
 					</div>
-					<div className="relative flex flex-col items-center justify-center bg-[var(--paper-soft)] rounded-2xl overflow-hidden border border-[var(--primary)]/40">
+					<div className="relative flex flex-col items-center justify-center bg-[var(--paper-soft)] rounded-2xl overflow-hidden border border-[rgba(94,234,212,0.45)]">
 						<div className="absolute top-2 left-2 px-2 py-0.5 rounded-md bg-[var(--primary)] text-[10px] font-bold text-white font-mono">
 							Сегодня
 						</div>

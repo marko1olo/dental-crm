@@ -101,7 +101,7 @@ export function CephalometricAnalysisModal(props: CephalometricAnalysisModalProp
 		<div className="flex items-center gap-2 flex-wrap">
 			{isVoiceListening && (
 				<div className="ceph-voice-bar hidden md:inline-flex" title="Идет голосовая диктовка ориентиров">
-					<Mic size={14} className="animate-pulse text-[var(--primary)]" />
+					<Mic size={14} className="animate-pulse text-[var(--primary-text)]" />
 					<span className="max-w-[180px] truncate">{voiceInterimText || "Слушаю («точка Назион», «точка А»)..."}</span>
 				</div>
 			)}
@@ -110,7 +110,7 @@ export function CephalometricAnalysisModal(props: CephalometricAnalysisModalProp
 				variant="secondary"
 				size="sm"
 				onClick={toggleVoiceListening}
-				className={`px-3 text-xs ${isVoiceListening ? "!bg-[var(--primary)]/15 !border-[var(--primary)] !text-[var(--primary)] animate-pulse" : ""}`}
+				className={`px-3 text-xs ${isVoiceListening ? "!bg-[var(--teal-soft)] !border-[var(--primary)] !text-[var(--primary-text)] animate-pulse" : ""}`}
 				title="Голосовая диктовка ориентиров цефалометрии"
 				data-testid="ceph-voice-toggle-btn"
 				leftIcon={isVoiceListening ? <MicOff size={14} /> : <Mic size={14} />}
@@ -240,7 +240,7 @@ export function CephalometricAnalysisModal(props: CephalometricAnalysisModalProp
 								variant="ghost"
 								size="sm"
 								onClick={() => { setActiveTab("landmarks"); setMobileView("landmarks"); }}
-								className={`min-h-[44px] sm:min-h-0 sm:h-9 px-1 sm:px-2 py-1 text-xs font-bold rounded-none border-0 border-b-2 gap-1 ${activeTab === "landmarks" ? "border-[var(--primary)] text-[var(--primary)] bg-[var(--paper)] rounded-t-lg shadow-xs hover:bg-[var(--paper)]" : "border-transparent text-[var(--ink-muted)] hover:text-[var(--ink)] bg-transparent"}`}
+								className={`min-h-[44px] sm:min-h-0 sm:h-9 px-1 sm:px-2 py-1 text-xs font-bold rounded-none border-0 border-b-2 gap-1 ${activeTab === "landmarks" ? "border-[var(--primary)] text-[var(--primary-text)] bg-[var(--paper)] rounded-t-lg shadow-xs hover:bg-[var(--paper)]" : "border-transparent text-[var(--ink-muted)] hover:text-[var(--ink)] bg-transparent"}`}
 								title="Ориентиры ТРГ"
 							>
 								<span className="hidden sm:inline whitespace-nowrap">1. Ориентиры ({isImageLoaded ? analysis.placedCount : 0}/16)</span>
@@ -255,7 +255,7 @@ export function CephalometricAnalysisModal(props: CephalometricAnalysisModalProp
 									setActiveTab("metrics");
 									setMobileView("metrics");
 								}}
-								className={`min-h-[44px] sm:min-h-0 sm:h-9 px-1 sm:px-2 py-1 text-xs font-bold rounded-none border-0 border-b-2 gap-1 ${activeTab === "metrics" ? "border-[var(--primary)] text-[var(--primary)] bg-[var(--paper)] rounded-t-lg shadow-xs hover:bg-[var(--paper)]" : "border-transparent text-[var(--ink-muted)] hover:text-[var(--ink)] bg-transparent"}`}
+								className={`min-h-[44px] sm:min-h-0 sm:h-9 px-1 sm:px-2 py-1 text-xs font-bold rounded-none border-0 border-b-2 gap-1 ${activeTab === "metrics" ? "border-[var(--primary)] text-[var(--primary-text)] bg-[var(--paper)] rounded-t-lg shadow-xs hover:bg-[var(--paper)]" : "border-transparent text-[var(--ink-muted)] hover:text-[var(--ink)] bg-transparent"}`}
 								title="Расчет углов (Steiner, Tweed, Downs, McNamara)"
 								rightIcon={isImageLoaded && analysis.isComplete ? <CheckCircle2 size={14} className="text-[var(--success-ink)] shrink-0" /> : undefined}
 							>
@@ -268,7 +268,7 @@ export function CephalometricAnalysisModal(props: CephalometricAnalysisModalProp
 								variant="ghost"
 								size="sm"
 								onClick={() => { setActiveTab("report"); setMobileView("report"); }}
-								className={`min-h-[44px] sm:min-h-0 sm:h-9 px-1 sm:px-2 py-1 text-xs font-bold rounded-none border-0 border-b-2 gap-1 ${activeTab === "report" ? "border-[var(--primary)] text-[var(--primary)] bg-[var(--paper)] rounded-t-lg shadow-xs hover:bg-[var(--paper)]" : "border-transparent text-[var(--ink-muted)] hover:text-[var(--ink)] bg-transparent"}`}
+								className={`min-h-[44px] sm:min-h-0 sm:h-9 px-1 sm:px-2 py-1 text-xs font-bold rounded-none border-0 border-b-2 gap-1 ${activeTab === "report" ? "border-[var(--primary)] text-[var(--primary-text)] bg-[var(--paper)] rounded-t-lg shadow-xs hover:bg-[var(--paper)]" : "border-transparent text-[var(--ink-muted)] hover:text-[var(--ink)] bg-transparent"}`}
 								title="Ортодонтический протокол ТРГ для карты"
 								leftIcon={<FileText size={14} className="shrink-0" />}
 							>

@@ -59,7 +59,7 @@ export function CephDesktopControlsStrip({
 				</DenteButton>
 			</div>
 			<div className="text-xs text-[var(--ink-muted)] font-medium hidden md:flex items-center gap-2 shrink-0 ml-4">
-				<span className="text-[var(--primary)] font-bold hidden xl:inline">16 анатомических ориентиров</span>
+				<span className="text-[var(--primary-text)] font-bold hidden xl:inline">16 анатомических ориентиров</span>
 				<span className="hidden xl:inline">·</span>
 				<span>Steiner (SNA, SNB, ANB)</span>
 				<span>·</span>
@@ -168,7 +168,7 @@ export function CephTab1TopControls({
 							isAiInferring ? "animate-pulse cursor-wait" : ""
 						}`}
 						title="Применить анатомический шаблон нормы I класса"
-						leftIcon={<Zap size={14} className={isAiInferring ? "animate-spin text-[var(--primary)]" : "text-[var(--primary)] shrink-0"} />}
+						leftIcon={<Zap size={14} className={isAiInferring ? "animate-spin text-[var(--primary-text)]" : "text-[var(--primary-text)] shrink-0"} />}
 					>
 						<span>{isAiInferring ? "Применяю шаблон" : "Шаблон нормы"}</span>
 					</DenteButton>
@@ -178,7 +178,7 @@ export function CephTab1TopControls({
 			<div className="mb-3.5 bg-[var(--paper-soft)] p-3.5 rounded-xl border border-[var(--line)] shrink-0">
 				<div className="flex items-center justify-between text-xs sm:text-sm font-bold mb-1.5">
 					<span className="text-[var(--ink)]">Прогресс разметки ТРГ</span>
-					<span className="text-[var(--primary)] font-extrabold">{placedPercent}%</span>
+					<span className="text-[var(--primary-text)] font-extrabold">{placedPercent}%</span>
 				</div>
 				<div className="h-2.5 w-full bg-[var(--paper)] rounded-full overflow-hidden border border-[var(--line)]">
 					<div className="h-full bg-[var(--primary)] rounded-full transition-all duration-300" style={{ width: `${placedPercent}%` }} />
@@ -189,7 +189,7 @@ export function CephTab1TopControls({
 			</div>
 
 			{isImageLoaded && activeLm && !isAllPlaced && (
-				<div data-testid="banner-active-landmark-guidance" className="mb-3 p-3 rounded-xl border border-[var(--primary)]/30 bg-[var(--primary)]/10 shadow-xs space-y-1.5 shrink-0">
+				<div data-testid="banner-active-landmark-guidance" className="mb-3 p-3 rounded-xl border border-[var(--teal-border)] bg-[var(--teal-surface)] shadow-xs space-y-1.5 shrink-0">
 					<div className="flex items-center justify-between gap-2">
 						<div className="flex items-center gap-2 min-w-0">
 							<span className="w-7 h-7 rounded-lg flex items-center justify-center font-black text-xs text-white shrink-0 shadow-sm" style={{ backgroundColor: activeLm.color }}>
@@ -223,7 +223,7 @@ export function CephTab1TopControls({
 						</DenteButton>
 					</div>
 					<p className="text-xs text-[var(--ink)] leading-snug m-0">
-						<span className="font-semibold text-[var(--primary)]">Анатомия: </span>
+						<span className="font-semibold text-[var(--primary-text)]">Анатомия: </span>
 						{LANDMARK_CLINICAL_ROLES[activeLm.key]?.clinicalTip || activeLm.anatomicalDescription}
 					</p>
 					<p className="text-[11px] text-[var(--ink-muted)] leading-tight m-0">

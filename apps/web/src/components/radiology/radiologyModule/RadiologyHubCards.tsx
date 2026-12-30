@@ -23,7 +23,7 @@ export function RadiologyHubCards({
 					<div>
 						<div className="flex items-center justify-between mb-2">
 							<span className="text-xs font-semibold text-[var(--muted)]">Направление на исследование</span>
-							<FileText className="w-4 h-4 text-[var(--teal)]" />
+							<FileText className="w-4 h-4 text-[var(--primary-text)]" />
 						</div>
 						<h4 className="text-sm font-bold text-[var(--ink)] mb-1">Официальное направление на КЛКТ</h4>
 						<p className="text-xs text-[var(--muted)] mb-3 leading-relaxed">
@@ -31,7 +31,7 @@ export function RadiologyHubCards({
 						</p>
 					</div>
 					<div className="flex flex-col gap-2 mt-2">
-						<DenteButton variant="secondary" size="sm" onClick={onOpenReferral} className="w-full gap-2 rounded-xl text-xs font-bold hover:border-[var(--primary)]" leftIcon={<Printer className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />}>
+						<DenteButton variant="secondary" size="sm" onClick={onOpenReferral} className="w-full gap-2 rounded-xl text-xs font-bold hover:border-[var(--primary)]" leftIcon={<Printer className="w-3.5 h-3.5 text-[var(--primary-text)] shrink-0" />}>
 							<span>Выписать направление</span>
 						</DenteButton>
 						<DenteButton variant="secondary" size="sm" onClick={onOpenReportStudio} className="w-full gap-2 rounded-xl text-xs font-bold hover:border-emerald-600 hover:text-emerald-600" data-testid="btn-hub-report-studio" leftIcon={<FileText className="w-3.5 h-3.5 text-emerald-600 shrink-0" />}>
@@ -52,7 +52,7 @@ export function RadiologyHubCards({
 							Аксиальные, сагиттальные, корональные срезы, панорамная кривая зубной дуги, мандибулярный нерв и плотность по Мишу (D1–D4).
 						</p>
 					</div>
-					<DenteButton variant="secondary" size="sm" onClick={onOpen3dStudio} className="w-full gap-2 rounded-xl text-xs font-bold hover:border-[var(--teal)]" leftIcon={<Box className="w-3.5 h-3.5 text-[var(--teal)] shrink-0" />}>
+					<DenteButton variant="secondary" size="sm" onClick={onOpen3dStudio} className="w-full gap-2 rounded-xl text-xs font-bold hover:border-[var(--primary)]" leftIcon={<Box className="w-3.5 h-3.5 text-[var(--primary-text)] shrink-0" />}>
 						<span>Запустить 3D Студию</span>
 					</DenteButton>
 				</div>
@@ -70,10 +70,10 @@ export function RadiologyHubCards({
 						</p>
 					</div>
 					<div className="flex flex-col gap-2 mt-2">
-						<DenteButton variant="secondary" size="sm" onClick={onOpenDicomViewer} className="w-full gap-2 rounded-xl text-xs font-bold hover:border-[var(--teal)]" leftIcon={<Layers className="w-3.5 h-3.5 text-emerald-600 shrink-0" />}>
+						<DenteButton variant="secondary" size="sm" onClick={onOpenDicomViewer} className="w-full gap-2 rounded-xl text-xs font-bold hover:border-[var(--primary)]" leftIcon={<Layers className="w-3.5 h-3.5 text-emerald-600 shrink-0" />}>
 							<span>Открыть визиограммы</span>
 						</DenteButton>
-						<DenteButton variant="secondary" size="sm" onClick={onOpenSensorViewer} className="w-full gap-2 rounded-xl text-xs font-bold hover:border-[var(--teal)]" data-testid="btn-open-sensor-study-viewer" leftIcon={<Sparkles className="w-3.5 h-3.5 text-teal-600 shrink-0" />}>
+						<DenteButton variant="secondary" size="sm" onClick={onOpenSensorViewer} className="w-full gap-2 rounded-xl text-xs font-bold hover:border-[var(--primary)]" data-testid="btn-open-sensor-study-viewer" leftIcon={<Sparkles className="w-3.5 h-3.5 text-[var(--primary-text)] shrink-0" />}>
 							<span>2D Рентген-просмотрщик</span>
 						</DenteButton>
 					</div>

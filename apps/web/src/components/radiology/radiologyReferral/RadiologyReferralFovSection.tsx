@@ -26,7 +26,7 @@ export function RadiologyReferralFovSection({
 		<>
 			{/* Fast Clinical Express Presets */}
 			<div className="p-3 rounded-2xl bg-[var(--teal-surface)]/40 border border-[var(--teal-soft)]">
-				<div className="flex items-center gap-1.5 text-xs font-bold text-[var(--teal)] mb-2">
+				<div className="flex items-center gap-1.5 text-xs font-bold text-[var(--primary-text)] mb-2">
 					<Sparkles className="w-4 h-4" />
 					<span>Быстрые клинические пресеты:</span>
 				</div>
@@ -37,7 +37,7 @@ export function RadiologyReferralFovSection({
 							variant="ghost"
 							size="sm"
 							onClick={() => onApplyExpressPreset(preset)}
-							className="dente-filter-chip h-auto min-h-0 hover:border-[var(--teal)] hover:text-[var(--ink)]"
+							className="dente-filter-chip h-auto min-h-0 hover:border-[var(--primary)] hover:text-[var(--ink)]"
 						>
 							{preset.label}
 						</DenteButton>
@@ -67,14 +67,14 @@ export function RadiologyReferralFovSection({
 								onClick={() => onSelectFov(fov)}
 								className={`h-auto flex-col items-stretch justify-start p-3 rounded-2xl text-left min-h-[44px] gap-0 ${
 									isSelected
-										? "bg-[var(--teal-surface)] border-2 border-[var(--teal)] text-[var(--ink)] shadow-sm ring-1 ring-[var(--teal-soft)] hover:bg-[var(--teal-surface)]"
-										: "bg-[var(--paper-soft)] border-[var(--line)] hover:border-[var(--teal)] text-[var(--muted)] hover:text-[var(--ink)]"
+										? "bg-[var(--teal-surface)] border-2 border-[var(--primary)] text-[var(--ink)] shadow-sm ring-1 ring-[var(--teal-soft)] hover:bg-[var(--teal-surface)]"
+										: "bg-[var(--paper-soft)] border-[var(--line)] hover:border-[var(--primary)] text-[var(--muted)] hover:text-[var(--ink)]"
 								}`}
 								data-testid={`referral-fov-${fov.code}`}
 							>
 								<div className="flex items-center justify-between w-full mb-1">
 									<span className="text-xs font-bold text-[var(--ink)]">{fov.badge}</span>
-									<div className={`flex items-center justify-center w-5 h-5 rounded-md border ${isSelected ? "bg-[var(--teal)] border-[var(--teal)] text-white" : "border-[var(--line)]"}`}>
+									<div className={`flex items-center justify-center w-5 h-5 rounded-md border ${isSelected ? "bg-[var(--primary)] border-[var(--primary)] text-white" : "border-[var(--line)]"}`}>
 										{isSelected && <Check className="w-3.5 h-3.5" />}
 									</div>
 								</div>

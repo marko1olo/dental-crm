@@ -37,7 +37,7 @@ export const CbctLeftDockActionsGroup: React.FC<CbctLeftDockActionsGroupProps> =
 						data-testid="cbct-tool-arch"
 					>
 						<span className="flex flex-col items-center justify-center gap-0.5 leading-none text-center">
-							<Spline className={`w-3.5 h-3.5 shrink-0 ${showDentalArch ? "text-[var(--primary)]" : ""}`} />
+							<Spline className={`w-3.5 h-3.5 shrink-0 ${showDentalArch ? "text-[var(--palette-teal-300)]" : ""}`} />
 							<span className="text-[10.5px] leading-none font-medium whitespace-nowrap">Дуга</span>
 						</span>
 					</DenteButton>

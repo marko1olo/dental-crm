@@ -94,7 +94,7 @@ export const ImplantPoseControls: React.FC<ImplantPoseControlsProps> = ({
 			{/* Top row: Title + Undo/Redo + Reset */}
 			<div className="flex items-center justify-between gap-2 text-xs">
 				<span className="font-semibold text-[var(--ink)] flex items-center gap-1.5">
-					<Sliders className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />
+					<Sliders className="w-3.5 h-3.5 text-[var(--palette-teal-200)] shrink-0" />
 					<span>Позиция и ось имплантата</span>
 				</span>
 				<div className="flex items-center gap-1">
@@ -238,8 +238,8 @@ export const ImplantPoseControls: React.FC<ImplantPoseControlsProps> = ({
 							variant="secondary"
 							size="sm"
 							onClick={onToggleImplantCentricLock}
-							leftIcon={<Compass className="w-3.5 h-3.5 shrink-0 text-[var(--primary)]" />}
-							className={implantViewFocusMode === "implant_centric_360" ? "border-[var(--primary)] bg-[var(--primary)]/10 text-[var(--primary)]" : ""}
+							leftIcon={<Compass className="w-3.5 h-3.5 shrink-0 text-[var(--palette-teal-200)]" />}
+							className={implantViewFocusMode === "implant_centric_360" ? "border-[var(--palette-teal-300)] bg-[rgba(94,234,212,0.12)] text-[var(--palette-teal-200)]" : ""}
 							data-testid="cbct-implant-centric-lock-btn"
 						>
 							<span>
@@ -276,7 +276,7 @@ export const ImplantPoseControls: React.FC<ImplantPoseControlsProps> = ({
 							variant="secondary"
 							size="sm"
 							onClick={onRunPositionCritic}
-							leftIcon={<Sparkles className="w-3.5 h-3.5 shrink-0 text-[var(--primary)]" />}
+							leftIcon={<Sparkles className="w-3.5 h-3.5 shrink-0 text-[var(--palette-teal-200)]" />}
 							data-testid="cbct-implant-check-position-btn"
 						>
 							Проверить позицию
@@ -307,7 +307,7 @@ export const ImplantPoseControls: React.FC<ImplantPoseControlsProps> = ({
 								variant={imp.id === activeImplantId ? "secondary" : "ghost"}
 								size="sm"
 								onClick={() => onSelectPlannedImplant(imp.id)}
-								className={imp.id === activeImplantId ? "border-[var(--primary)] text-[var(--primary)]" : ""}
+								className={imp.id === activeImplantId ? "border-[var(--palette-teal-300)] text-[var(--palette-teal-200)]" : ""}
 							>
 								#{imp.toothFdi} ({imp.buccoLingualDeg}°)
 							</DenteButton>

@@ -70,14 +70,14 @@ export const StudyPatientBindStudyPreview: React.FC<StudyPatientBindStudyPreview
 				</div>
 
 				{/* Блок 2: Сопоставленный пациент клиники */}
-				<div className="p-3.5 rounded-xl border border-[var(--primary)]/30 bg-[var(--primary)]/5 flex flex-col gap-2">
+				<div className="p-3.5 rounded-xl border border-[var(--teal-border)] bg-[var(--teal-surface)] flex flex-col gap-2">
 					<div className="flex items-center justify-between gap-1.5">
-						<div className="flex items-center gap-1.5 text-[var(--primary)] font-semibold text-xs">
+						<div className="flex items-center gap-1.5 text-[var(--primary-text)] font-semibold text-xs">
 							<UserCheck className="w-3.5 h-3.5" />
 							<span>Пациент в базе клиники:</span>
 						</div>
 						{confidence > 0 && (
-							<span className="px-2 py-0.5 rounded-md text-xs font-bold bg-[var(--primary)]/20 text-[var(--primary)]">
+							<span className="px-2 py-0.5 rounded-md text-xs font-bold bg-[var(--teal-soft)] text-[var(--primary-text)]">
 								{confidence}%
 							</span>
 						)}
@@ -88,7 +88,7 @@ export const StudyPatientBindStudyPreview: React.FC<StudyPatientBindStudyPreview
 						</div>
 						<div className="text-[var(--ink-muted)] text-xs mt-0.5">
 							{selectedPatient ? (
-								<span className="text-[var(--primary)] font-medium">
+								<span className="text-[var(--primary-text)] font-medium">
 									Выбран для новой привязки • {selectedPatient.cardNumber || selectedPatient.phone || "Без тел."}
 								</span>
 							) : isCurrentlyBound ? (

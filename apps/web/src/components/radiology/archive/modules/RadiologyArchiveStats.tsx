@@ -30,7 +30,7 @@ export const RadiologyArchiveStats: React.FC<RadiologyArchiveStatsProps> = ({
 				Всего: <strong className="text-[var(--ink)]">{total}</strong>
 			</span>
 			<span className="whitespace-nowrap">
-				КТ 3D: <strong className="text-[var(--primary)]">{cbctCount}</strong>
+				КТ 3D: <strong className="text-[var(--primary-text)]">{cbctCount}</strong>
 			</span>
 			<span className="whitespace-nowrap">
 				В картах: <strong className="text-[var(--ink)]">{boundCount}</strong>

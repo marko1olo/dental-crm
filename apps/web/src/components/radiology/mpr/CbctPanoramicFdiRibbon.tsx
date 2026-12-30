@@ -99,7 +99,7 @@ export const CbctPanoramicFdiRibbon: React.FC<CbctPanoramicFdiRibbonProps> = ({
 							style={{ paddingInline: 6 }}
 							className={`h-7 min-h-[28px] max-md:min-h-[32px] max-md:h-8 py-0.5 rounded text-[11px] font-bold border ${
 								effectiveJaw === "mandible"
-									? "bg-[var(--primary)]/15 text-[var(--primary)] border-[var(--primary)]/40 shadow-xs"
+									? "bg-[rgba(94,234,212,0.16)] text-[var(--palette-teal-200)] border-[rgba(94,234,212,0.45)] shadow-xs"
 									: "bg-transparent border-transparent text-[var(--ink-muted)] hover:text-[var(--ink)]"
 							}`}
 							data-testid="cbct-fdi-tab-mandible"
@@ -118,7 +118,7 @@ export const CbctPanoramicFdiRibbon: React.FC<CbctPanoramicFdiRibbonProps> = ({
 							style={{ paddingInline: 6 }}
 							className={`h-7 min-h-[28px] max-md:min-h-[32px] max-md:h-8 py-0.5 rounded text-[11px] font-bold border ${
 								effectiveJaw === "maxilla"
-									? "bg-[var(--primary)]/15 text-[var(--primary)] border-[var(--primary)]/40 shadow-xs"
+									? "bg-[rgba(94,234,212,0.16)] text-[var(--palette-teal-200)] border-[rgba(94,234,212,0.45)] shadow-xs"
 									: "bg-transparent border-transparent text-[var(--ink-muted)] hover:text-[var(--ink)]"
 							}`}
 							data-testid="cbct-fdi-tab-maxilla"
@@ -128,7 +128,7 @@ export const CbctPanoramicFdiRibbon: React.FC<CbctPanoramicFdiRibbonProps> = ({
 						</DenteButton>
 					</div>
 					{activeFdiStr && (
-						<span className="md:hidden px-1.5 py-0.5 rounded bg-[var(--primary)]/15 border border-[var(--primary)]/40 text-[var(--primary)] font-mono text-[11px] font-bold">
+						<span className="md:hidden px-1.5 py-0.5 rounded bg-[rgba(94,234,212,0.16)] border border-[rgba(94,234,212,0.45)] text-[var(--palette-teal-200)] font-mono text-[11px] font-bold">
 							Зуб #{activeFdiStr}
 						</span>
 					)}
@@ -156,8 +156,8 @@ export const CbctPanoramicFdiRibbon: React.FC<CbctPanoramicFdiRibbonProps> = ({
 								style={{ paddingInline: 2 }}
 								className={`min-w-[28px] h-7 min-h-[28px] max-md:min-h-[34px] max-md:h-8 rounded text-[11px] font-mono font-bold relative shadow-none border ${
 									isSelected
-										? "bg-[var(--primary)]/15 text-[var(--primary)] border-[var(--primary)] shadow-xs z-10"
-										: "bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] border-[var(--line)] hover:border-[var(--primary)]/50"
+										? "bg-[rgba(94,234,212,0.16)] text-[var(--palette-teal-200)] border-[var(--palette-teal-300)] shadow-xs z-10"
+										: "bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] border-[var(--line)] hover:border-[rgba(94,234,212,0.55)]"
 								}`}
 								title={`Сфокусировать срез и 3D-прицел на зубе #${tooth}`}
 								aria-label={`Зуб FDI ${tooth}`}
@@ -190,8 +190,8 @@ export const CbctPanoramicFdiRibbon: React.FC<CbctPanoramicFdiRibbonProps> = ({
 								style={{ paddingInline: 2 }}
 								className={`min-w-[28px] h-7 min-h-[28px] max-md:min-h-[34px] max-md:h-8 rounded text-[11px] font-mono font-bold relative shadow-none border ${
 									isSelected
-										? "bg-[var(--primary)]/15 text-[var(--primary)] border-[var(--primary)] shadow-xs z-10"
-										: "bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] border-[var(--line)] hover:border-[var(--primary)]/50"
+										? "bg-[rgba(94,234,212,0.16)] text-[var(--palette-teal-200)] border-[var(--palette-teal-300)] shadow-xs z-10"
+										: "bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] border-[var(--line)] hover:border-[rgba(94,234,212,0.55)]"
 								}`}
 								title={`Сфокусировать срез и 3D-прицел на зубе #${tooth}`}
 								aria-label={`Зуб FDI ${tooth}`}
@@ -209,7 +209,7 @@ export const CbctPanoramicFdiRibbon: React.FC<CbctPanoramicFdiRibbonProps> = ({
 			<div className="hidden sm:flex items-center gap-1.5 shrink-0 pl-1.5 border-l border-[var(--line)]">
 				{activeFdiStr && (
 					<span
-						className="px-1.5 py-0.5 rounded bg-[var(--primary)]/15 border border-[var(--primary)]/40 text-[var(--primary)] font-mono text-[11px] font-bold"
+						className="px-1.5 py-0.5 rounded bg-[rgba(94,234,212,0.16)] border border-[rgba(94,234,212,0.45)] text-[var(--palette-teal-200)] font-mono text-[11px] font-bold"
 						data-testid="cbct-fdi-active-badge"
 					>
 						#{activeFdiStr}

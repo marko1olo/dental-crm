@@ -73,7 +73,7 @@ export function RadiologyQuickFiltersVertical({
 			</div>
 
 			<div className="flex flex-col gap-1 mt-1">
-				<div data-testid="quick-filter-sharpness-label" className={`px-2 py-1 rounded transition-colors ${filterState.sharpness ? "bg-[#0d9488]/25 text-teal-300 font-bold" : "hover:bg-white/5 text-slate-300"}`}>
+				<div data-testid="quick-filter-sharpness-label" className={`px-2 py-1 rounded transition-colors ${filterState.sharpness ? "bg-[rgba(94,234,212,0.18)] text-[var(--palette-teal-200)] font-bold" : "hover:bg-white/5 text-slate-300"}`}>
 					<DenteCheckbox label="Резкость (USM)" checked={filterState.sharpness} onCheckedChange={() => onToggle("sharpness")} disabled={disabled} data-testid="quick-filter-sharpness" />
 				</div>
 

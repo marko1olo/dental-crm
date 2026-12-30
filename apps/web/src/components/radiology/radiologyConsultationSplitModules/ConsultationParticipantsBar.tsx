@@ -31,7 +31,7 @@ export const ConsultationParticipantsBar: React.FC<ConsultationParticipantsBarPr
 			{/* Left: Consilium participants chips */}
 			<div className="flex items-center gap-2 overflow-x-auto scrollbar-none">
 				<div className="flex items-center gap-1.5 text-slate-400 font-medium text-[11px] pr-1.5 border-r border-slate-800">
-					<Users className="w-3.5 h-3.5 text-teal-400" />
+					<Users className="w-3.5 h-3.5 text-[var(--palette-teal-300)]" />
 					<span>Консилиум ({participants.length}):</span>
 				</div>
 
@@ -78,7 +78,7 @@ export const ConsultationParticipantsBar: React.FC<ConsultationParticipantsBarPr
 				>
 					<span>Заметки</span>
 					{notesCount > 0 && (
-						<span className="px-1 rounded-full text-[9px] bg-teal-600 text-white font-mono">
+						<span className="px-1 rounded-full text-[9px] bg-[var(--palette-teal-700)] text-white font-mono">
 							{notesCount}
 						</span>
 					)}

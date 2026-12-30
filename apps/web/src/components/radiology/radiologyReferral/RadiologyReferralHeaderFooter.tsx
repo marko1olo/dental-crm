@@ -36,7 +36,7 @@ export function RadiologyReferralFooter({ onClose, onInsertToDiary, onPrint }: R
 	return (
 		<div className="w-full flex flex-wrap items-center justify-between gap-3">
 			<div className="flex items-center gap-2 text-xs text-[var(--muted)]">
-				<ShieldCheck className="w-4 h-4 text-[var(--teal)] shrink-0" />
+				<ShieldCheck className="w-4 h-4 text-[var(--primary-text)] shrink-0" />
 				<span>Готово к моментальной печати и прикреплению к карте.</span>
 			</div>
 
@@ -44,7 +44,7 @@ export function RadiologyReferralFooter({ onClose, onInsertToDiary, onPrint }: R
 				<DenteButton variant="secondary" onClick={onClose} className="px-4 text-[13px] font-medium text-[var(--muted)] hover:text-[var(--ink)]">
 					Отмена
 				</DenteButton>
-				<DenteButton variant="secondary" onClick={onInsertToDiary} className="gap-1.5 px-4 text-[13px] font-semibold border-[var(--teal)] text-[var(--teal)] hover:bg-[var(--teal-surface)] shadow-2xs" data-testid="btn-insert-referral-to-043" title="Внести текст направления в дневник приёма" leftIcon={<FileText className="w-4 h-4 shrink-0" />}>
+				<DenteButton variant="secondary" onClick={onInsertToDiary} className="gap-1.5 px-4 text-[13px] font-semibold border-[var(--primary)] text-[var(--primary-text)] hover:bg-[var(--teal-surface)] shadow-2xs" data-testid="btn-insert-referral-to-043" title="Внести текст направления в дневник приёма" leftIcon={<FileText className="w-4 h-4 shrink-0" />}>
 					<span>Внести в дневник</span>
 				</DenteButton>
 				<DenteButton variant="primary" onClick={onPrint} className="gap-2 px-5 text-[13px] font-semibold shadow-xs" data-testid="print-referral-btn" leftIcon={<Printer className="w-4 h-4 shrink-0" />}>

@@ -59,7 +59,7 @@ export function CephalometricReportTab({
 		<div className="flex-1 flex flex-col p-3 sm:p-4 overflow-y-auto bg-[var(--paper)]">
 			<div className="flex items-center justify-between mb-3 gap-2 flex-wrap">
 				<div className="flex items-center gap-2 min-w-0">
-					<FileText size={20} className="text-[var(--primary)] shrink-0" />
+					<FileText size={20} className="text-[var(--primary-text)] shrink-0" />
 					<span className="text-sm font-bold text-[var(--ink)] min-w-0 break-words">
 						Предпросмотр протокола для карты
 					</span>
@@ -185,7 +185,7 @@ export function CephalometricMeasurementsCategories({
 													: m.status === "deviation_high"
 														? "text-[var(--danger-ink)]"
 														: m.status === "deviation_low"
-															? "text-[var(--primary)]"
+															? "text-[var(--primary-text)]"
 															: "text-[var(--ink-muted)]"
 												: "text-[var(--ink-muted)]"
 										}`}
@@ -200,7 +200,7 @@ export function CephalometricMeasurementsCategories({
 													: m.status === "deviation_high"
 														? "bg-[var(--danger-soft)] text-[var(--danger-ink)] border-[var(--danger-line)]"
 														: m.status === "deviation_low"
-															? "bg-[var(--primary)]/10 text-[var(--primary)] border-[var(--primary)]/30"
+															? "bg-[var(--teal-surface)] text-[var(--primary-text)] border-[var(--teal-border)]"
 															: "bg-[var(--paper)] text-[var(--ink-muted)] border-[var(--line)]"
 												: "bg-[var(--warning-soft)] text-[var(--warning-ink)] border-[var(--warning-line)]"
 										}`}
@@ -252,16 +252,16 @@ export function CephalometricMobileAccordion({
 		<details className="lg:hidden mt-2.5 rounded-xl border border-slate-700 bg-slate-900/90 text-slate-100 overflow-hidden group shrink-0">
 			<summary className="px-3.5 py-2.5 bg-slate-800/90 font-bold text-xs flex items-center justify-between cursor-pointer select-none text-slate-200 hover:text-white transition-colors">
 				<div className="flex items-center gap-2">
-					<Activity size={14} className="text-teal-400" />
+					<Activity size={14} className="text-[var(--palette-teal-300)]" />
 					<span>Таблица расчетов углов (Steiner, Tweed, Downs, McNamara) & 16 точек</span>
 				</div>
-				<span className="text-[11px] font-mono font-bold text-teal-400 group-open:rotate-180 transition-transform duration-200">
+				<span className="text-[11px] font-mono font-bold text-[var(--palette-teal-300)] group-open:rotate-180 transition-transform duration-200">
 					▼
 				</span>
 			</summary>
 			<div className="p-3 space-y-3 max-h-[320px] overflow-y-auto">
-				<div className="p-2.5 rounded-lg bg-teal-950/40 border border-teal-500/30 text-xs">
-					<div className="font-bold text-teal-300">{analysis.diagnosis.skeletalClassRu}</div>
+				<div className="p-2.5 rounded-lg bg-[rgba(94,234,212,0.12)] border border-[rgba(94,234,212,0.35)] text-xs">
+					<div className="font-bold text-[var(--palette-teal-200)]">{analysis.diagnosis.skeletalClassRu}</div>
 					<div className="text-[11px] text-slate-300 mt-0.5">{analysis.diagnosis.summaryRu}</div>
 				</div>
 
@@ -324,7 +324,7 @@ export function CephalometricMobileAccordion({
 				<div className="space-y-1.5 pt-1 border-t border-slate-800">
 					<div className="text-[11px] font-bold text-slate-400 flex items-center justify-between">
 						<span>16 анатомических ориентиров</span>
-						<span className="text-teal-400 font-mono font-black">
+						<span className="text-[var(--palette-teal-300)] font-mono font-black">
 							{analysis.placedCount}/16
 						</span>
 					</div>
@@ -341,7 +341,7 @@ export function CephalometricMobileAccordion({
 									onClick={() => onSelectTargetKey(lm.key)}
 									className={`h-auto p-1.5 rounded-lg border justify-start text-left gap-1.5 text-[11px] min-h-[36px] ${
 										isTarget
-											? "bg-teal-900/50 border-teal-400 text-teal-200 ring-1 ring-teal-400 hover:bg-teal-900/60"
+											? "bg-[rgba(94,234,212,0.16)] border-[var(--palette-teal-300)] text-[var(--palette-teal-200)] ring-1 ring-[rgba(94,234,212,0.5)] hover:bg-[rgba(94,234,212,0.22)]"
 											: isPlaced
 												? "bg-slate-800/80 border-slate-700 text-slate-200 hover:bg-slate-800"
 												: "bg-slate-900/40 border-dashed border-slate-700 text-slate-400 hover:bg-slate-900/60"
@@ -414,7 +414,7 @@ export function CephalometricPresetsBar({
 					size="sm"
 					onClick={() => onApplyPreset(CLASS_III_MESIAL_LANDMARKS_PRESET, "III Класс (Мезиальный)")}
 					data-testid="header-preset-class-3"
-					className="bg-[var(--primary)]/10 hover:bg-[var(--primary)]/20 text-[var(--primary)] border-[var(--primary)]/30 text-[12.5px] font-semibold gap-1 shadow-2xs"
+					className="bg-[var(--teal-surface)] hover:bg-[var(--teal-soft)] text-[var(--primary-text)] border-[var(--teal-border)] text-[12.5px] font-semibold gap-1 shadow-2xs"
 					title="III Класс (Мезиальный) — выставляет ориентиры мезиального прикуса"
 				>
 					<span>III Класс (Мезиальный)</span>
@@ -443,8 +443,8 @@ export function CephalometricPresetsBar({
 			>
 				<div className="flex items-center justify-between gap-2">
 					<div className="flex items-center gap-1.5 min-w-0">
-						<Sparkles size={14} className="text-[var(--primary)] shrink-0" />
-						<span className="text-xs font-semibold text-[var(--primary)] truncate">
+						<Sparkles size={14} className="text-[var(--primary-text)] shrink-0" />
+						<span className="text-xs font-semibold text-[var(--primary-text)] truncate">
 							Клинические пресеты:
 						</span>
 					</div>
@@ -485,7 +485,7 @@ export function CephalometricPresetsBar({
 						size="sm"
 						onClick={() => onApplyPreset(CLASS_III_MESIAL_LANDMARKS_PRESET, "III Класс (Мезиальный)")}
 						data-testid="tab1-preset-class-3"
-						className="bg-[var(--primary)]/10 hover:bg-[var(--primary)]/20 text-[var(--primary)] border-[var(--primary)]/30 text-[12.5px] font-semibold"
+						className="bg-[var(--teal-surface)] hover:bg-[var(--teal-soft)] text-[var(--primary-text)] border-[var(--teal-border)] text-[12.5px] font-semibold"
 						title="III Класс (Мезиальный) — выставляет ориентиры мезиального прикуса"
 					>
 						<span>III Класс (Мезиальный)</span>
@@ -618,7 +618,7 @@ export function CephalometricLandmarksList({
 
 						<div className="shrink-0 flex items-center gap-1.5">
 							{isPlaced ? (
-								<span className="text-xs font-bold text-[var(--primary)] bg-[var(--teal-surface)] px-2.5 py-1 rounded-lg border border-[var(--primary)]/40 flex items-center gap-1">
+								<span className="text-xs font-bold text-[var(--primary-text)] bg-[var(--teal-surface)] px-2.5 py-1 rounded-lg border border-[var(--teal-border)] flex items-center gap-1">
 									<Check size={13} /> Задана
 								</span>
 							) : (

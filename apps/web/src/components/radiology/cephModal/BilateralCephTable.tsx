@@ -63,7 +63,7 @@ const VIEW_OPTIONS: readonly DenteSegmentedOption<BilateralCephViewMode>[] = [
 function extendedStatusTextClass(status: ExtendedCephRowStatus): string {
 	if (status === "normal") return "text-[var(--success-ink)]";
 	if (status === "high") return "text-[var(--danger-ink)]";
-	if (status === "low") return "text-[var(--primary)]";
+	if (status === "low") return "text-[var(--primary-text)]";
 	return "text-[var(--ink-muted)]";
 }
 
@@ -80,7 +80,7 @@ function pickExtendedLandmarks(
 function statusTextClass(status: BilateralCephStatus): string {
 	if (status === "normal") return "text-[var(--success-ink)]";
 	if (status === "deviation_high") return "text-[var(--danger-ink)]";
-	if (status === "deviation_low") return "text-[var(--primary)]";
+	if (status === "deviation_low") return "text-[var(--primary-text)]";
 	return "text-[var(--ink-muted)]";
 }
 

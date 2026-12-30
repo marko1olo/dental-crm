@@ -135,7 +135,7 @@ const TrgCanvasViewport: React.FC<TrgCanvasViewportProps> = ({ frame, zoom }) =>
 		>
 			<div className="shrink-0 flex items-center justify-between gap-2 px-3 py-1.5 border-b border-white/10 bg-[#0e141a]">
 				<span className="text-xs font-semibold text-slate-100 truncate">{frame.titleRu}</span>
-				<span className="font-mono text-[11px] font-semibold text-teal-400 shrink-0">
+				<span className="font-mono text-[11px] font-semibold text-[var(--palette-teal-300)] shrink-0">
 					{frame.orientation.sideBadgeRu}
 				</span>
 			</div>
@@ -420,7 +420,7 @@ export const CbctTrgFromCtWorkspace: React.FC<CbctTrgFromCtWorkspaceProps> = ({
 				className="flex-1 flex flex-col items-center justify-center bg-[#0b0f12] text-slate-200 p-6 text-center gap-2"
 				data-testid="cbct-workspace-trg-empty"
 			>
-				<Crosshair className="w-8 h-8 text-teal-400" />
+				<Crosshair className="w-8 h-8 text-[var(--palette-teal-300)]" />
 				<h3 className="text-sm font-semibold">ТРГ из КТ пока недоступна</h3>
 				<p className="text-xs text-slate-400 max-w-sm">
 					Загрузите исследование КЛКТ, чтобы построить боковые и прямую проекции черепа с калиброванной линейкой 10 мм.
@@ -488,7 +488,7 @@ export const CbctTrgFromCtWorkspace: React.FC<CbctTrgFromCtWorkspaceProps> = ({
 				<div className="p-2.5 flex flex-col gap-3 flex-1">
 					<div className="rounded-xl border border-[var(--line)] bg-[var(--paper)] p-2.5 flex flex-col gap-2">
 						<div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--ink)]">
-							<Crosshair className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />
+							<Crosshair className="w-3.5 h-3.5 text-[var(--palette-teal-200)] shrink-0" />
 							<span>Положение головы</span>
 						</div>
 						<div
@@ -541,7 +541,7 @@ export const CbctTrgFromCtWorkspace: React.FC<CbctTrgFromCtWorkspaceProps> = ({
 
 					<div className="rounded-xl border border-[var(--line)] bg-[var(--paper)] p-2.5 flex flex-col gap-3">
 						<div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--ink)]">
-							<SlidersHorizontal className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />
+							<SlidersHorizontal className="w-3.5 h-3.5 text-[var(--palette-teal-200)] shrink-0" />
 							<span>Настройка снимка</span>
 						</div>
 

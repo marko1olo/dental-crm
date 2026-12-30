@@ -177,7 +177,7 @@ export const CbctPanoramicCurveSlicesTab: React.FC<CbctPanoramicCurveSlicesTabPr
 								className={[
 									"px-1.5 py-0.5 rounded border",
 									idx === centerPosIndex
-										? "bg-[var(--primary)]/15 text-[var(--primary)] border-[var(--primary)]/40 font-semibold"
+										? "bg-[rgba(94,234,212,0.16)] text-[var(--palette-teal-200)] border-[rgba(94,234,212,0.45)] font-semibold"
 										: "bg-[var(--paper-soft)] text-[var(--ink-muted)] border-[var(--line)]",
 								].join(" ")}
 							>

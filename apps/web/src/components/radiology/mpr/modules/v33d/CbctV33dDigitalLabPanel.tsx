@@ -181,7 +181,7 @@ export const CbctV33dDigitalLabPanel: React.FC<
 					className="justify-between px-2.5 py-2 max-md:min-h-[44px] text-left bg-[var(--paper-soft)]/70 hover:bg-[var(--paper-soft)] rounded-none"
 				>
 					<span className="flex items-center gap-1.5 text-xs font-semibold text-[var(--ink)]">
-						<Box className="w-4 h-4 text-[var(--primary)] shrink-0" />
+						<Box className="w-4 h-4 text-[var(--palette-teal-200)] shrink-0" />
 						<span>Цифровая 3D-лаборатория</span>
 					</span>
 					{isExpanded ? (

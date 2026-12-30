@@ -73,7 +73,7 @@ export const CbctHeaderStudioMenu: React.FC<CbctHeaderStudioMenuProps> = ({
 							}}
 							className="md:hidden w-full justify-start gap-2 px-2.5 py-1.5 max-md:min-h-[44px] text-left text-[var(--text)] hover:bg-[var(--paper)]"
 							data-testid="cbct-mobile-menu-tools-3d-btn"
-							leftIcon={<Box className="w-4 h-4 text-[var(--primary)] shrink-0" />}
+							leftIcon={<Box className="w-4 h-4 text-[var(--palette-teal-200)] shrink-0" />}
 						>
 							<span>Инструменты 3D</span>
 						</DenteButton>
@@ -89,7 +89,7 @@ export const CbctHeaderStudioMenu: React.FC<CbctHeaderStudioMenuProps> = ({
 							}}
 							className="md:hidden w-full justify-start gap-2 px-2.5 py-1.5 max-md:min-h-[44px] text-left text-[var(--ink)] hover:bg-[var(--paper)]"
 							data-testid="cbct-mobile-menu-compare-btn"
-							leftIcon={<ArrowLeftRight className="w-4 h-4 text-[var(--primary)] shrink-0" />}
+							leftIcon={<ArrowLeftRight className="w-4 h-4 text-[var(--palette-teal-200)] shrink-0" />}
 						>
 							<span>Сравнить снимки</span>
 						</DenteButton>
@@ -105,7 +105,7 @@ export const CbctHeaderStudioMenu: React.FC<CbctHeaderStudioMenuProps> = ({
 							}}
 							className="md:hidden w-full justify-start gap-2 px-2.5 py-1.5 max-md:min-h-[44px] text-left text-[var(--ink)] hover:bg-[var(--paper)]"
 							data-testid="cbct-mobile-menu-export-a4-btn"
-							leftIcon={<FileText className="w-4 h-4 text-[var(--primary)] shrink-0" />}
+							leftIcon={<FileText className="w-4 h-4 text-[var(--palette-teal-200)] shrink-0" />}
 						>
 							<span>Отчёт А4</span>
 						</DenteButton>
@@ -121,7 +121,7 @@ export const CbctHeaderStudioMenu: React.FC<CbctHeaderStudioMenuProps> = ({
 							}}
 							className="md:hidden w-full justify-start gap-2 px-2.5 py-1.5 max-md:min-h-[44px] text-left text-[var(--ink)] hover:bg-[var(--paper)]"
 							data-testid="cbct-mobile-menu-problem-report-btn"
-							leftIcon={<Flag className="w-4 h-4 text-[var(--primary)] shrink-0" aria-hidden="true" />}
+							leftIcon={<Flag className="w-4 h-4 text-[var(--palette-teal-200)] shrink-0" aria-hidden="true" />}
 						>
 							<span>Сообщить о проблеме</span>
 						</DenteButton>
@@ -138,7 +138,7 @@ export const CbctHeaderStudioMenu: React.FC<CbctHeaderStudioMenuProps> = ({
 							setIsStudioMenuOpen(false);
 						}}
 						className="w-full justify-start gap-2 px-2.5 py-1.5 text-left text-[var(--text)] hover:bg-[var(--paper)]"
-						leftIcon={<Spline className="w-4 h-4 text-[var(--primary)]" />}
+						leftIcon={<Spline className="w-4 h-4 text-[var(--palette-teal-200)]" />}
 					>
 						<span>Автоопределение зубной дуги</span>
 					</DenteButton>
@@ -153,7 +153,7 @@ export const CbctHeaderStudioMenu: React.FC<CbctHeaderStudioMenuProps> = ({
 						}}
 						className="w-full justify-start gap-2 px-2.5 py-1.5 text-left text-[var(--text)] hover:bg-[var(--paper)]"
 					>
-						<span className="w-4 h-4 text-center font-bold text-[var(--primary)]">∩</span>
+						<span className="w-4 h-4 text-center font-bold text-[var(--palette-teal-200)]">∩</span>
 						<span>{showDentalArch ? "Скрыть зубную дугу" : "Показать зубную дугу"}</span>
 					</DenteButton>
 
@@ -169,7 +169,7 @@ export const CbctHeaderStudioMenu: React.FC<CbctHeaderStudioMenuProps> = ({
 							className="w-full justify-start gap-2 px-2.5 py-1.5 text-left text-[var(--text)] hover:bg-[var(--paper)]"
 							data-testid="cbct-toggle-16-anchors-btn"
 						>
-							<span className="w-4 h-4 text-center font-bold text-[var(--primary)]">•</span>
+							<span className="w-4 h-4 text-center font-bold text-[var(--palette-teal-200)]">•</span>
 							<span>{archControlMode === "full_16" ? "5 магнитных точек" : "Показать 16 ориентиров"}</span>
 						</DenteButton>
 					)}
@@ -186,7 +186,7 @@ export const CbctHeaderStudioMenu: React.FC<CbctHeaderStudioMenuProps> = ({
 							className="w-full justify-start gap-2 px-2.5 py-1.5 text-left text-[var(--text)] hover:bg-[var(--paper)]"
 							data-testid="cbct-align-horizon-btn"
 						>
-							<span className="w-4 h-4 text-center font-bold text-[var(--primary)]">═</span>
+							<span className="w-4 h-4 text-center font-bold text-[var(--palette-teal-200)]">═</span>
 							<span>Выровнять горизонт</span>
 						</DenteButton>
 					)}

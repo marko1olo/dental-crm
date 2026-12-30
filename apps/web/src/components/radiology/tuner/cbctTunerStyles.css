@@ -7,21 +7,23 @@
    ============================================================ */
 
 /* ── 1. DARK COCKPIT ROOT CONTAINER ISOLATION (Tuner & Explicit Dark Cockpit Only) ── */
-.cbct-dark-cockpit,
-[data-cbct-cockpit="true"],
-#cbct-tuner-playground,
-[data-testid="cbct-tuner-playground"] {
-	color-scheme: dark;
-	background-color: #000000;
-	color: #d4d4d8;
-}
+@layer components {
+	.cbct-dark-cockpit,
+	[data-cbct-cockpit="true"],
+	#cbct-tuner-playground,
+	[data-testid="cbct-tuner-playground"] {
+		color-scheme: dark;
+		background-color: var(--palette-graphite-950);
+		color: var(--palette-graphite-100);
+	}
 
-:is([data-theme="light"], html:not([data-theme="dark"])) .cbct-dark-cockpit,
-:is([data-theme="light"], html:not([data-theme="dark"])) [data-cbct-cockpit="true"],
-:is([data-theme="light"], html:not([data-theme="dark"])) [data-testid="cbct-tuner-playground"] {
-	background-color: #000000;
-	color: #d4d4d8;
-	color-scheme: dark;
+	:is([data-theme="light"], html:not([data-theme="dark"])) .cbct-dark-cockpit,
+	:is([data-theme="light"], html:not([data-theme="dark"])) [data-cbct-cockpit="true"],
+	:is([data-theme="light"], html:not([data-theme="dark"])) [data-testid="cbct-tuner-playground"] {
+		background-color: var(--palette-graphite-950);
+		color: var(--palette-graphite-100);
+		color-scheme: dark;
+	}
 }
 
 [data-testid="cbct-studio-modal"] {

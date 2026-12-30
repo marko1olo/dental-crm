@@ -393,7 +393,7 @@ export const CbctRightSidebar: React.FC<CbctRightSidebarProps> = (props) => {
 						variant="ghost"
 						size="sm"
 						onClick={() => setIsLabAccordionOpen(false)}
-						className="h-6 min-h-[24px] px-2 text-[11px] text-[var(--primary)] shrink-0"
+						className="h-6 min-h-[24px] px-2 text-[11px] text-[var(--palette-teal-200)] shrink-0"
 						data-testid="cbct-sidebar-expand-implant-btn"
 					>
 						<span>Параметры</span>
@@ -411,7 +411,7 @@ export const CbctRightSidebar: React.FC<CbctRightSidebarProps> = (props) => {
 										key={imp.id}
 										className={`inline-flex items-center rounded-md border text-[11px] transition-colors ${
 											isActive
-												? "bg-[var(--primary)]/15 border-[var(--primary)] text-[var(--ink)] font-semibold"
+												? "bg-[rgba(94,234,212,0.16)] border-[var(--palette-teal-300)] text-[var(--ink)] font-semibold"
 												: "bg-[var(--paper-soft)] border-[var(--line)] text-[var(--ink-muted)] hover:text-[var(--ink)]"
 										}`}
 									>
@@ -454,7 +454,7 @@ export const CbctRightSidebar: React.FC<CbctRightSidebarProps> = (props) => {
 							variant="ghost"
 							size="sm"
 							onClick={() => implantAxisProControls?.onAddPlannedImplant?.()}
-							className="h-auto min-h-0 max-md:min-h-[36px] rounded-md border border-dashed border-[var(--line)] bg-[var(--paper-soft)] hover:border-[var(--primary)] hover:text-[var(--ink)] px-2 py-1 text-[11px] text-[var(--ink-muted)]"
+							className="h-auto min-h-0 max-md:min-h-[36px] rounded-md border border-dashed border-[var(--line)] bg-[var(--paper-soft)] hover:border-[var(--palette-teal-300)] hover:text-[var(--ink)] px-2 py-1 text-[11px] text-[var(--ink-muted)]"
 							data-testid="cbct-add-implant-btn"
 						>
 							<Plus className="w-3 h-3 shrink-0" />
@@ -480,7 +480,7 @@ export const CbctRightSidebar: React.FC<CbctRightSidebarProps> = (props) => {
 								variant="ghost"
 								size="sm"
 								onClick={() => implantAxisProControls?.onAlignImplantsParallel?.()}
-								className="h-auto min-h-0 px-1.5 py-0.5 text-[11px] text-[var(--primary)] hover:underline font-medium shrink-0"
+								className="h-auto min-h-0 px-1.5 py-0.5 text-[11px] text-[var(--palette-teal-200)] hover:underline font-medium shrink-0"
 								data-testid="cbct-align-parallel-btn"
 							>
 								<span>Параллельно</span>

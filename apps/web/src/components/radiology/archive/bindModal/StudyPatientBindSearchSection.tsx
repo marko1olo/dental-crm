@@ -60,7 +60,7 @@ export const StudyPatientBindSearchSection: React.FC<StudyPatientBindSearchSecti
 				variant="secondary"
 				size="sm"
 				onClick={() => setShowSearchBox(true)}
-				className="border-dashed text-[var(--muted)] hover:text-[var(--ink)] hover:border-teal-500"
+				className="border-dashed text-[var(--muted)] hover:text-[var(--ink)] hover:border-[var(--primary)]"
 				data-testid="btn-open-patient-search"
 				leftIcon={<Search className="w-3.5 h-3.5 shrink-0" />}
 			>
@@ -119,7 +119,7 @@ export const StudyPatientBindSearchSection: React.FC<StudyPatientBindSearchSecti
 									{p.phone || p.cardNumber || "Без контактов"}
 								</span>
 							</span>
-							<span className="text-xs font-semibold text-teal-600 dark:text-teal-400 shrink-0">
+							<span className="text-xs font-semibold text-[var(--primary-text)] shrink-0">
 								Выбрать
 							</span>
 						</DenteButton>

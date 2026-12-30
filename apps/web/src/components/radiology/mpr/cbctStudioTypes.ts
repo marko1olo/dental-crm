@@ -29,8 +29,8 @@ export const CBCT_WORKSPACE_TABS: readonly CbctWorkspaceTabDefinition[] = [
 		description: "Мультипланарный просмотр: аксиальный, корональный, сагиттальный срезы и 3D-объём",
 		testId: "cbct-nav-tab-mpr-3d",
 		modeTestId: "cbct-mode-diagnostic-btn",
-		activeColorClass: "text-[var(--primary)]",
-		activeBorderClass: "bg-[var(--paper)] text-[var(--primary)] border-[var(--line)] shadow-xs",
+		activeColorClass: "text-[var(--palette-teal-200)]",
+		activeBorderClass: "bg-[var(--paper)] text-[var(--palette-teal-200)] border-[var(--line)] shadow-xs",
 	},
 	{
 		id: "panoramic",
@@ -40,8 +40,8 @@ export const CBCT_WORKSPACE_TABS: readonly CbctWorkspaceTabDefinition[] = [
 		description: "Панорамная реконструкция, кривая зубной дуги и серия поперечных срезов",
 		testId: "cbct-nav-tab-panorama",
 		modeTestId: "cbct-mode-panoramic-btn",
-		activeColorClass: "text-[var(--primary)]",
-		activeBorderClass: "bg-[var(--paper)] text-[var(--primary)] border-[var(--line)] shadow-xs",
+		activeColorClass: "text-[var(--palette-teal-200)]",
+		activeBorderClass: "bg-[var(--paper)] text-[var(--palette-teal-200)] border-[var(--line)] shadow-xs",
 	},
 	{
 		id: "endo",
@@ -51,8 +51,8 @@ export const CBCT_WORKSPACE_TABS: readonly CbctWorkspaceTabDefinition[] = [
 		description: "Анализ корневых каналов: фокус на зуб, рабочая длина и 3D-фрагмент",
 		testId: "cbct-nav-tab-endo",
 		modeTestId: "cbct-mode-endo-btn",
-		activeColorClass: "text-[var(--primary)]",
-		activeBorderClass: "bg-[var(--paper)] text-[var(--primary)] border-[var(--line)] shadow-xs",
+		activeColorClass: "text-[var(--palette-teal-200)]",
+		activeBorderClass: "bg-[var(--paper)] text-[var(--palette-teal-200)] border-[var(--line)] shadow-xs",
 	},
 	{
 		id: "implant",
@@ -62,8 +62,8 @@ export const CBCT_WORKSPACE_TABS: readonly CbctWorkspaceTabDefinition[] = [
 		description: "Планирование имплантации: морфометрия гребня, контроль нерва и позиция",
 		testId: "cbct-nav-tab-implant",
 		modeTestId: "cbct-mode-implant-btn",
-		activeColorClass: "text-[var(--primary)]",
-		activeBorderClass: "bg-[var(--paper)] text-[var(--primary)] border-[var(--line)] shadow-xs",
+		activeColorClass: "text-[var(--palette-teal-200)]",
+		activeBorderClass: "bg-[var(--paper)] text-[var(--palette-teal-200)] border-[var(--line)] shadow-xs",
 	},
 	{
 		id: "volume3d",
@@ -73,8 +73,8 @@ export const CBCT_WORKSPACE_TABS: readonly CbctWorkspaceTabDefinition[] = [
 		description: "Полноэкранная 3D-реконструкция с обрезкой X/Y/Z и пресетами тканей",
 		testId: "cbct-nav-tab-volume3d",
 		modeTestId: "cbct-mode-volume3d-btn",
-		activeColorClass: "text-[var(--primary)]",
-		activeBorderClass: "bg-[var(--paper)] text-[var(--primary)] border-[var(--line)] shadow-xs",
+		activeColorClass: "text-[var(--palette-teal-200)]",
+		activeBorderClass: "bg-[var(--paper)] text-[var(--palette-teal-200)] border-[var(--line)] shadow-xs",
 	},
 	{
 		id: "tmj",
@@ -84,8 +84,8 @@ export const CBCT_WORKSPACE_TABS: readonly CbctWorkspaceTabDefinition[] = [
 		description: "Оценка правого и левого височно-нижнечелюстных суставов и суставных щелей",
 		testId: "cbct-nav-tab-tmj",
 		modeTestId: "cbct-mode-tmj-btn",
-		activeColorClass: "text-[var(--primary)]",
-		activeBorderClass: "bg-[var(--paper)] text-[var(--primary)] border-[var(--line)] shadow-xs",
+		activeColorClass: "text-[var(--palette-teal-200)]",
+		activeBorderClass: "bg-[var(--paper)] text-[var(--palette-teal-200)] border-[var(--line)] shadow-xs",
 	},
 	{
 		id: "trg",
@@ -95,8 +95,8 @@ export const CBCT_WORKSPACE_TABS: readonly CbctWorkspaceTabDefinition[] = [
 		description: "ТРГ из КТ: боковые проекции справа и слева, прямая проекция с линейкой 10 мм",
 		testId: "cbct-nav-tab-trg",
 		modeTestId: "cbct-mode-trg-btn",
-		activeColorClass: "text-[var(--primary)]",
-		activeBorderClass: "bg-[var(--paper)] text-[var(--primary)] border-[var(--line)] shadow-xs",
+		activeColorClass: "text-[var(--palette-teal-200)]",
+		activeBorderClass: "bg-[var(--paper)] text-[var(--palette-teal-200)] border-[var(--line)] shadow-xs",
 	},
 	{
 		id: "compare",
@@ -106,8 +106,8 @@ export const CBCT_WORKSPACE_TABS: readonly CbctWorkspaceTabDefinition[] = [
 		description: "Сравнение двух КТ «до» и «после»: совмещение по костям, сдвиг костей и зубов",
 		testId: "cbct-nav-tab-compare",
 		modeTestId: "cbct-mode-compare-btn",
-		activeColorClass: "text-[var(--primary)]",
-		activeBorderClass: "bg-[var(--paper)] text-[var(--primary)] border-[var(--line)] shadow-xs",
+		activeColorClass: "text-[var(--palette-teal-200)]",
+		activeBorderClass: "bg-[var(--paper)] text-[var(--palette-teal-200)] border-[var(--line)] shadow-xs",
 	},
 ] as const;
 

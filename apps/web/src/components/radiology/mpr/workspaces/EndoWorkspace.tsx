@@ -259,7 +259,7 @@ export const EndoWorkspace: React.FC<EndoWorkspaceProps> = ({
 			<div className="flex flex-wrap items-center justify-between px-2.5 py-1.5 bg-[var(--paper)] border border-[var(--line)] rounded-lg shrink-0 gap-2 shadow-xs">
 				<div className="flex flex-wrap items-center gap-2 min-w-0 w-full md:w-auto">
 					<div className="flex items-center gap-1.5 text-[var(--ink-muted)] font-medium text-xs shrink-0">
-						<EndoFileCanal className="w-3.5 h-3.5 text-[var(--primary)]" />
+						<EndoFileCanal className="w-3.5 h-3.5 text-[var(--palette-teal-200)]" />
 					</div>
 
 					{/* Jaw Filter Toggle (Upper 18-28 / Lower 48-38) */}
@@ -276,7 +276,7 @@ export const EndoWorkspace: React.FC<EndoWorkspaceProps> = ({
 									handleSelectTooth?.(16);
 								}
 							}}
-							className={`h-6 min-h-0 px-1.5 py-0.5 rounded text-[10px] ${endoJawFilter === "upper" ? "bg-[var(--paper)] text-[var(--primary)] font-semibold shadow-xs" : "text-[var(--ink-muted)]"}`}
+							className={`h-6 min-h-0 px-1.5 py-0.5 rounded text-[10px] ${endoJawFilter === "upper" ? "bg-[var(--paper)] text-[var(--palette-teal-200)] font-semibold shadow-xs" : "text-[var(--ink-muted)]"}`}
 						>
 							В/Ч
 						</DenteButton>
@@ -292,7 +292,7 @@ export const EndoWorkspace: React.FC<EndoWorkspaceProps> = ({
 									handleSelectTooth?.(46);
 								}
 							}}
-							className={`h-6 min-h-0 px-1.5 py-0.5 rounded text-[10px] ${endoJawFilter === "lower" ? "bg-[var(--paper)] text-[var(--primary)] font-semibold shadow-xs" : "text-[var(--ink-muted)]"}`}
+							className={`h-6 min-h-0 px-1.5 py-0.5 rounded text-[10px] ${endoJawFilter === "lower" ? "bg-[var(--paper)] text-[var(--palette-teal-200)] font-semibold shadow-xs" : "text-[var(--ink-muted)]"}`}
 						>
 							Н/Ч
 						</DenteButton>
@@ -343,12 +343,12 @@ export const EndoWorkspace: React.FC<EndoWorkspaceProps> = ({
 						onClick={() => setIsCompassOpen((prev) => !prev)}
 						className={`h-7 min-h-0 px-2.5 py-0.5 rounded-md text-xs font-medium gap-1.5 border ${
 							isCompassOpen
-								? "bg-[var(--primary)]/15 text-[var(--primary)] border-[var(--primary)]/50 shadow-xs"
+								? "bg-[rgba(94,234,212,0.16)] text-[var(--palette-teal-200)] border-[rgba(94,234,212,0.55)] shadow-xs"
 								: "bg-[var(--paper-soft)] hover:bg-[var(--paper)] text-[var(--ink-muted)] hover:text-[var(--ink)] border-[var(--line)]"
 						}`}
 						title="Открыть/скрыть 3D-разметку корневых каналов"
 						data-testid="cbct-endo-compass-toggle-btn"
-						leftIcon={<Compass className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />}
+						leftIcon={<Compass className="w-3.5 h-3.5 text-[var(--palette-teal-200)] shrink-0" />}
 					>
 						<span>Каналы</span>
 						{compassData && (
@@ -365,7 +365,7 @@ export const EndoWorkspace: React.FC<EndoWorkspaceProps> = ({
 						className="md:hidden h-7 min-h-0 px-2.5 py-0.5 rounded-md text-xs font-medium gap-1.5 bg-[var(--paper-soft)] hover:bg-[var(--paper)] text-[var(--ink)] border border-[var(--line)]"
 						title="Добавить услуги эндодонтии в план лечения пациента"
 						data-testid="cbct-endo-export-plan-btn"
-						leftIcon={isPlanAdded ? <Check className="w-3.5 h-3.5 text-[var(--success)] shrink-0" /> : <FilePlus className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />}
+						leftIcon={isPlanAdded ? <Check className="w-3.5 h-3.5 text-[var(--success)] shrink-0" /> : <FilePlus className="w-3.5 h-3.5 text-[var(--palette-teal-200)] shrink-0" />}
 					>
 						<span>{isPlanAdded ? "В плане" : "+ В план"}</span>
 					</DenteButton>
@@ -377,7 +377,7 @@ export const EndoWorkspace: React.FC<EndoWorkspaceProps> = ({
 						className="md:hidden h-7 min-h-0 px-2.5 py-0.5 rounded text-xs font-medium gap-1.5 bg-[var(--paper-soft)] hover:bg-[var(--paper)] text-[var(--ink)] border border-[var(--line)]"
 						title="Перенести данные срезов эндодонтии в медицинскую карту приёма"
 						data-testid="cbct-endo-copy-emr-btn"
-						leftIcon={isCopied ? <Check className="w-3.5 h-3.5 text-[var(--success)] shrink-0" /> : <Copy className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />}
+						leftIcon={isCopied ? <Check className="w-3.5 h-3.5 text-[var(--success)] shrink-0" /> : <Copy className="w-3.5 h-3.5 text-[var(--palette-teal-200)] shrink-0" />}
 					>
 						<span>{isCopied ? "Перенесено" : "В медкарту"}</span>
 					</DenteButton>
@@ -452,7 +452,7 @@ export const EndoWorkspace: React.FC<EndoWorkspaceProps> = ({
 							onClick={() => setFourthQuadrantMode("volume3d")}
 							className={`h-6 min-h-0 px-2 py-0.5 rounded-md text-[10px] font-medium gap-1 ${
 								fourthQuadrantMode === "volume3d"
-									? "bg-[var(--primary)]/15 text-[var(--primary)] border border-[var(--primary)]/40 shadow-xs"
+									? "bg-[rgba(94,234,212,0.16)] text-[var(--palette-teal-200)] border border-[rgba(94,234,212,0.45)] shadow-xs"
 									: "text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-soft)]"
 							}`}
 							data-testid="cbct-endo-mode-volume3d"
@@ -467,7 +467,7 @@ export const EndoWorkspace: React.FC<EndoWorkspaceProps> = ({
 							onClick={() => setFourthQuadrantMode("cross_section")}
 							className={`h-6 min-h-0 px-2 py-0.5 rounded-md text-[10px] font-medium gap-1 ${
 								fourthQuadrantMode === "cross_section"
-									? "bg-[var(--primary)]/15 text-[var(--primary)] border border-[var(--primary)]/40 shadow-xs"
+									? "bg-[rgba(94,234,212,0.16)] text-[var(--palette-teal-200)] border border-[rgba(94,234,212,0.45)] shadow-xs"
 									: "text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-soft)]"
 							}`}
 							data-testid="cbct-endo-mode-crosssection"
@@ -534,7 +534,7 @@ export const EndoWorkspace: React.FC<EndoWorkspaceProps> = ({
 						left: `calc(${(splitX * 100).toFixed(2)}% - 7px)`,
 						top: `calc(${(splitY * 100).toFixed(2)}% - 7px)`,
 					}}
-					className="hidden lg:flex absolute w-3.5 h-3.5 rounded-full bg-[var(--paper-strong)] border border-[var(--line)] hover:border-[var(--primary)] items-center justify-center cursor-move z-40 shadow-md group transition-transform hover:scale-125"
+					className="hidden lg:flex absolute w-3.5 h-3.5 rounded-full bg-[var(--paper-strong)] border border-[var(--line)] hover:border-[var(--palette-teal-300)] items-center justify-center cursor-move z-40 shadow-md group transition-transform hover:scale-125"
 					title="4-сторонний сплиттер: перетащите для изменения размеров окон (двойной клик — сброс 50/50)"
 					data-testid="cbct-endo-grid-splitter-knob"
 				>
@@ -561,7 +561,7 @@ export const EndoWorkspace: React.FC<EndoWorkspaceProps> = ({
 						<div className="rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] p-2.5 flex flex-col gap-1.5 text-[11px] text-[var(--ink-muted)]">
 							<div className="flex items-center justify-between">
 								<span className="font-semibold text-[var(--ink)]">Протокол эндодонтии</span>
-								<span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-[var(--paper)] border border-[var(--line)] text-[var(--primary)]">
+								<span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-[var(--paper)] border border-[var(--line)] text-[var(--palette-teal-200)]">
 									Зуб #{selectedTooth}
 								</span>
 							</div>

@@ -110,7 +110,7 @@ export function handleMeasurementFlyoutHotkey(
 }
 
 function renderMeasurementIcon(id: CbctMeasurementActionId): React.ReactNode {
-	const cls = "w-4 h-4 shrink-0 text-[var(--primary)]";
+	const cls = "w-4 h-4 shrink-0 text-[var(--palette-teal-200)]";
 	switch (id) {
 		case "distance":
 			return <Ruler className={cls} />;
@@ -291,7 +291,7 @@ export const CbctMeasurementFlyout: React.FC<CbctMeasurementFlyoutProps> = ({
 						data-testid={item.testId}
 						className={`w-full justify-between text-left [&.dente-ui-btn]:min-h-[34px] max-md:[&.dente-ui-btn]:min-h-[44px] max-md:[&.dente-ui-btn]:h-11 px-2 py-1.5 gap-2 rounded-lg border ${
 							isActive
-								? "[&.dente-ui-btn]:bg-[var(--primary)]/15 [&.dente-ui-btn]:border-[var(--primary)]/50 [&.dente-ui-btn]:text-[var(--ink)] font-semibold"
+								? "[&.dente-ui-btn]:bg-[rgba(94,234,212,0.16)] [&.dente-ui-btn]:border-[rgba(94,234,212,0.55)] [&.dente-ui-btn]:text-[var(--ink)] font-semibold"
 								: "[&.dente-ui-btn]:border-transparent hover:[&.dente-ui-btn]:bg-[var(--paper-soft)]"
 						}`}
 						leftIcon={renderMeasurementIcon(item.id)}

@@ -69,7 +69,7 @@ export function CephMeasurementTable({
 				</div>
 				<div className="my-1 flex items-baseline gap-1 flex-wrap">
 					{validVal !== null && meas ? (
-						<span className={`text-base font-black font-mono tabular-nums leading-none ${meas.status === "normal" ? "text-[var(--success-ink)]" : meas.status === "deviation_high" ? "text-[var(--danger-ink)]" : "text-[var(--primary)]"}`}>
+						<span className={`text-base font-black font-mono tabular-nums leading-none ${meas.status === "normal" ? "text-[var(--success-ink)]" : meas.status === "deviation_high" ? "text-[var(--danger-ink)]" : "text-[var(--primary-text)]"}`}>
 							{formatHeroNumberRu(validVal)}{formatHeroUnitRu(meas.unit)}
 						</span>
 					) : (
@@ -79,7 +79,7 @@ export function CephMeasurementTable({
 				</div>
 				<div>
 					{validVal !== null && meas ? (
-						<span className={`text-[9px] font-bold px-1.5 py-0.5 rounded ${meas.status === "normal" ? "bg-[var(--success-soft)] text-[var(--success-ink)] border border-[var(--success-line)]" : meas.status === "deviation_high" ? "bg-[var(--danger-soft)] text-[var(--danger-ink)] border border-[var(--danger-line)]" : "bg-[var(--paper-soft)] text-[var(--primary)] border border-[var(--line)]"}`}>
+						<span className={`text-[9px] font-bold px-1.5 py-0.5 rounded ${meas.status === "normal" ? "bg-[var(--success-soft)] text-[var(--success-ink)] border border-[var(--success-line)]" : meas.status === "deviation_high" ? "bg-[var(--danger-soft)] text-[var(--danger-ink)] border border-[var(--danger-line)]" : "bg-[var(--paper-soft)] text-[var(--primary-text)] border border-[var(--line)]"}`}>
 							{id === "ANB" ? (meas.status === "normal" ? "Класс I" : meas.status === "deviation_high" ? "Класс II" : "Класс III") : id === "1-NA" || id === "1-NB" ? (meas.status === "normal" ? "Норма" : meas.status === "deviation_high" ? "Протрузия" : "Ретрузия") : (meas.status === "normal" ? "Норма" : meas.status === "deviation_high" ? "Увеличен" : "Уменьшен")}
 						</span>
 					) : (
@@ -102,7 +102,7 @@ export function CephMeasurementTable({
 				<CephalometricPresetsBar variant="tab2" onApplyPreset={onApplyPreset} onResetLandmarks={onResetLandmarks} />
 
 				<div className="mb-3 p-3.5 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] shadow-xs">
-					<div className="text-xs font-bold text-[var(--primary)]">Клиническое резюме анализа</div>
+					<div className="text-xs font-bold text-[var(--primary-text)]">Клиническое резюме анализа</div>
 					<div className="text-sm font-bold text-[var(--ink)] mt-1 min-w-0 break-words">{analysis.diagnosis.skeletalClassRu}</div>
 					<div className="text-xs mt-1 leading-relaxed min-w-0 break-words text-[var(--ink-muted)]">{analysis.diagnosis.summaryRu}</div>
 				</div>
@@ -111,7 +111,7 @@ export function CephMeasurementTable({
 				<div className="mb-3 space-y-2">
 					<div className="text-xs font-bold text-[var(--ink)] flex items-center justify-between">
 						<span>Ключевые углы Штайнера</span>
-						<span className="text-[10px] font-medium text-[var(--primary)]">Ортодонтия</span>
+						<span className="text-[10px] font-medium text-[var(--primary-text)]">Ортодонтия</span>
 					</div>
 					<div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
 						{renderHeroCard("SNA", "SNA", "82° ± 2°")}

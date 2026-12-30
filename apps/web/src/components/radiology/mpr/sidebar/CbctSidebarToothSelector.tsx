@@ -68,7 +68,7 @@ export const CbctSidebarToothSelector: React.FC<CbctSidebarToothSelectorProps> =
 				<span className="flex items-center gap-2 min-w-0">
 					<span className="font-medium text-[var(--ink-muted)]">Зуб</span>
 					{activeNum !== null ? (
-						<span className="px-1.5 py-0.5 rounded bg-[var(--primary)]/15 text-[var(--primary)] font-mono font-semibold">
+						<span className="px-1.5 py-0.5 rounded bg-[rgba(94,234,212,0.16)] text-[var(--palette-teal-200)] font-mono font-semibold">
 							#{activeNum}
 						</span>
 					) : (

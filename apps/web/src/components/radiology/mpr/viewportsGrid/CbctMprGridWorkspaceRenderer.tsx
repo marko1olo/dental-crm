@@ -98,8 +98,8 @@ export const CbctMprGridWorkspaceRenderer: React.FC<CbctMprViewportsGridProps> =
 				onMouseLeave={() => props.onHoverViewport?.(null)}
 				className={`relative bg-black rounded-lg overflow-hidden transition-all min-h-0 w-full h-full ${
 					props.activeViewport === type
-						? "border border-[var(--primary)] shadow-md"
-						: "border border-[var(--line)] hover:border-[var(--primary)]/50"
+						? "border border-[var(--palette-teal-300)] shadow-md"
+						: "border border-[var(--line)] hover:border-[rgba(94,234,212,0.55)]"
 				} ${extraClassName}`}
 				style={{ backgroundColor: "#000000" }}
 				data-testid={`cbct-viewport-container-${type}`}
@@ -179,19 +179,19 @@ export const CbctMprGridWorkspaceRenderer: React.FC<CbctMprViewportsGridProps> =
 
 	const renderers: ViewportRenderers = {
 		renderAxial: (cls) =>
-			renderViewport("axial", props.axialBaseCanvasRef, props.axialOverlayCanvasRef, "border-[var(--primary)]", cls),
+			renderViewport("axial", props.axialBaseCanvasRef, props.axialOverlayCanvasRef, "border-[var(--palette-teal-300)]", cls),
 		renderCoronal: (cls) =>
-			renderViewport("coronal", props.coronalBaseCanvasRef, props.coronalOverlayCanvasRef, "border-[var(--primary)]", cls),
+			renderViewport("coronal", props.coronalBaseCanvasRef, props.coronalOverlayCanvasRef, "border-[var(--palette-teal-300)]", cls),
 		renderSagittal: (cls) =>
-			renderViewport("sagittal", props.sagittalBaseCanvasRef, props.sagittalOverlayCanvasRef, "border-[var(--primary)]", cls),
+			renderViewport("sagittal", props.sagittalBaseCanvasRef, props.sagittalOverlayCanvasRef, "border-[var(--palette-teal-300)]", cls),
 		renderPanoramic: (cls) =>
-			renderViewport("panoramic", props.panoBaseCanvasRef, props.panoOverlayCanvasRef, "border-[var(--primary)]", cls),
+			renderViewport("panoramic", props.panoBaseCanvasRef, props.panoOverlayCanvasRef, "border-[var(--palette-teal-300)]", cls),
 		renderCrossSection: (cls) =>
 			renderViewport(
 				"cross_section",
 				props.crossSectionBaseCanvasRef,
 				props.crossSectionOverlayCanvasRef,
-				"border-[var(--primary)]",
+				"border-[var(--palette-teal-300)]",
 				cls,
 			),
 		renderVolume3D: (cls, options) => (

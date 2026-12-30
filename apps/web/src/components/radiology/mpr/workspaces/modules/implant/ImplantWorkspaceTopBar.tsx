@@ -21,7 +21,7 @@ export const ImplantWorkspaceTopBar: React.FC<ImplantWorkspaceTopBarProps> = ({
 	return (
 		<div className="flex flex-wrap items-center justify-between px-2 sm:px-3 py-1.5 bg-[var(--paper-soft)] border border-[var(--line)] rounded-lg shrink-0 gap-1.5 sm:gap-2">
 			<div className="max-md:hidden flex items-center gap-2 min-w-0">
-				<DentalImplant className="w-4 h-4 text-[var(--primary)] shrink-0" />
+				<DentalImplant className="w-4 h-4 text-[var(--palette-teal-200)] shrink-0" />
 				<span className="text-xs font-bold text-[var(--ink)] truncate">Хирургическое планирование имплантации</span>
 				<div className="flex items-center gap-1.5 px-2 py-0.5 rounded bg-[var(--paper)] border border-[var(--line)] font-mono text-xs shrink-0">
 					<span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: platformColor }} />

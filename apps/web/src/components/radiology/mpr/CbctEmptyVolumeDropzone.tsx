@@ -151,8 +151,8 @@ export const CbctEmptyVolumeDropzone: React.FC<CbctEmptyVolumeDropzoneProps> = (
 		>
 			{effectiveStatus ? (
 				<div className="flex flex-col items-center justify-center gap-3">
-					<div className="w-12 h-12 rounded-xl bg-[var(--paper)] border border-[var(--line)] flex items-center justify-center text-[var(--primary)] shadow-xs">
-						<RotateCcw className="w-6 h-6 animate-spin text-[var(--primary)]" />
+					<div className="w-12 h-12 rounded-xl bg-[var(--paper)] border border-[var(--line)] flex items-center justify-center text-[var(--palette-teal-200)] shadow-xs">
+						<RotateCcw className="w-6 h-6 animate-spin text-[var(--palette-teal-200)]" />
 					</div>
 					<h3 className="text-sm font-semibold text-[var(--ink)] mb-1">
 						{effectiveStatus}
@@ -212,7 +212,7 @@ export const CbctEmptyVolumeDropzone: React.FC<CbctEmptyVolumeDropzoneProps> = (
 							</div>
 						</div>
 					)}
-					<div className="w-12 h-12 max-md:w-10 max-md:h-10 rounded-xl bg-[var(--paper)] border border-[var(--line)] flex items-center justify-center text-[var(--primary)] mb-3 max-md:mb-2 shadow-xs shrink-0">
+					<div className="w-12 h-12 max-md:w-10 max-md:h-10 rounded-xl bg-[var(--paper)] border border-[var(--line)] flex items-center justify-center text-[var(--palette-teal-200)] mb-3 max-md:mb-2 shadow-xs shrink-0">
 						<Box className="w-6 h-6 max-md:w-5 max-md:h-5" />
 					</div>
 					<h3 className="text-base font-semibold text-[var(--ink)] mb-1">
@@ -252,7 +252,7 @@ export const CbctEmptyVolumeDropzone: React.FC<CbctEmptyVolumeDropzoneProps> = (
 								className="h-9 max-md:h-11 px-3.5 rounded-lg max-md:rounded-xl font-medium text-sm gap-2"
 								data-testid="cbct-btn-load-demo-empty"
 								title="Загрузить демонстрационное исследование КЛКТ челюсти"
-								leftIcon={<Sparkles className="w-4 h-4 shrink-0 text-[var(--primary)]" />}
+								leftIcon={<Sparkles className="w-4 h-4 shrink-0 text-[var(--palette-teal-200)]" />}
 							>
 								<span>Демо-исследование</span>
 							</DenteButton>

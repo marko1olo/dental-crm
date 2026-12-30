@@ -12,10 +12,10 @@ export const MobileRvgPlaceholder: React.FC<{
 
 	return (
 		<div
-			className="mobile-radiology-empty-card w-[min(320px,calc(100vw-32px))] min-h-72 rounded-2xl border-2 border-dashed border-[var(--primary)]/30 bg-[var(--paper-soft)] p-5 flex flex-col items-center justify-center text-center gap-3 select-none"
+			className="mobile-radiology-empty-card w-[min(320px,calc(100vw-32px))] min-h-72 rounded-2xl border-2 border-dashed border-[rgba(94,234,212,0.45)] bg-[var(--paper-soft)] p-5 flex flex-col items-center justify-center text-center gap-3 select-none"
 			data-testid="mobile-rvg-vector-placeholder"
 		>
-			<div className="relative w-14 h-14 rounded-2xl bg-[var(--primary)]/15 border border-[var(--primary)]/30 flex items-center justify-center text-[var(--primary)]">
+			<div className="relative w-14 h-14 rounded-2xl bg-[rgba(94,234,212,0.16)] border border-[rgba(94,234,212,0.45)] flex items-center justify-center text-[var(--palette-teal-200)]">
 				{isEmptyState ? (
 					<>
 						<Film size={26} aria-hidden="true" />

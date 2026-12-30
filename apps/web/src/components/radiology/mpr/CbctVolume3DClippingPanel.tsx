@@ -39,7 +39,7 @@ export const CbctVolume3DClippingPanel: React.FC<CbctVolume3DClippingPanelProps>
 		>
 			<div className="flex items-center justify-between pb-1 border-b border-[var(--line)]">
 				<span className="font-semibold text-[var(--ink)] flex items-center gap-1 text-[11px]">
-					<Scissors className="w-3 h-3 text-[var(--primary)]" />
+					<Scissors className="w-3 h-3 text-[var(--palette-teal-200)]" />
 					Отсечение 3D черепа
 				</span>
 				<DenteButton
@@ -48,7 +48,7 @@ export const CbctVolume3DClippingPanel: React.FC<CbctVolume3DClippingPanelProps>
 					size="sm"
 					onClick={onResetClipping}
 					title="Сбросить все срезы черепа"
-					className="h-auto px-1 py-0 text-[10px] text-[var(--ink-muted)] hover:text-[var(--primary)] underline"
+					className="h-auto px-1 py-0 text-[10px] text-[var(--ink-muted)] hover:text-[var(--palette-teal-200)] underline"
 					data-testid="cbct-btn-reset-clipping"
 				>
 					Сброс срезов
@@ -65,7 +65,7 @@ export const CbctVolume3DClippingPanel: React.FC<CbctVolume3DClippingPanelProps>
 					title="Срез позвонков: срез шейного отдела позвоночника"
 					className={`flex-1 h-auto px-1.5 py-1 rounded-md text-[10px] font-medium border text-center ${
 						clipping.clipMin[2] >= 0.2
-							? "bg-[var(--primary)]/15 text-[var(--primary)] border-[var(--primary)]/50 font-semibold"
+							? "bg-[rgba(94,234,212,0.16)] text-[var(--palette-teal-200)] border-[rgba(94,234,212,0.55)] font-semibold"
 							: "bg-[var(--paper-soft)] text-[var(--ink-muted)] border-[var(--line)] hover:bg-[var(--paper)] hover:text-[var(--ink)]"
 					}`}
 					data-testid="cbct-btn-clip-spine"
@@ -80,7 +80,7 @@ export const CbctVolume3DClippingPanel: React.FC<CbctVolume3DClippingPanelProps>
 					title="Срез затылка: отсечение затылочной кости"
 					className={`flex-1 h-auto px-1.5 py-1 rounded-md text-[10px] font-medium border text-center ${
 						clipping.clipMax[1] <= 0.8
-							? "bg-[var(--primary)]/15 text-[var(--primary)] border-[var(--primary)]/50 font-semibold"
+							? "bg-[rgba(94,234,212,0.16)] text-[var(--palette-teal-200)] border-[rgba(94,234,212,0.55)] font-semibold"
 							: "bg-[var(--paper-soft)] text-[var(--ink-muted)] border-[var(--line)] hover:bg-[var(--paper)] hover:text-[var(--ink)]"
 					}`}
 					data-testid="cbct-btn-clip-occiput"

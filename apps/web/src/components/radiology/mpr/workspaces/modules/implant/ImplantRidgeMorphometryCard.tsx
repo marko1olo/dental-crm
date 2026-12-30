@@ -66,7 +66,7 @@ export const ImplantRidgeMorphometryCard: React.FC<ImplantRidgeMorphometryCardPr
 		<div className="p-2.5 rounded-lg bg-[var(--paper-soft)] border border-[var(--line)] flex flex-col gap-2" data-testid="cbct-alveolar-ridge-automation">
 			<div className="flex items-center justify-between text-xs">
 				<span className="font-bold text-[var(--ink)] flex items-center gap-1.5">
-					<Activity className="w-3.5 h-3.5 text-[var(--primary)]" />
+					<Activity className="w-3.5 h-3.5 text-[var(--palette-teal-200)]" />
 					<span>Морфометрия гребня (W2 / W4 / W6 / H):</span>
 					{!ridgeWidths.isDetected && <span className="text-[10px] text-[var(--ink-muted)] font-normal ml-0.5 font-mono">(не измерено)</span>}
 				</span>
@@ -118,7 +118,7 @@ export const ImplantRidgeMorphometryCard: React.FC<ImplantRidgeMorphometryCardPr
 				</span>
 				<div className="flex items-center gap-1">
 					<DenteButton variant={isEditing043 ? "primary" : "secondary"} size="sm" onClick={() => setIsEditing043((prev) => !prev)} className="h-6 min-h-0 px-2 py-0.5 text-xs font-semibold" data-testid="cbct-ridge-edit-043-toggle-btn">{isEditing043 ? "Свернуть" : "Текст протокола"}</DenteButton>
-					<DenteButton variant="secondary" size="sm" onClick={handleExportProtocol} className="h-6 min-h-0 px-2.5 py-0.5 text-xs font-semibold gap-1 shrink-0" data-testid="cbct-ridge-export-043-btn" leftIcon={<FileText className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />}><span>В медкарту</span></DenteButton>
+					<DenteButton variant="secondary" size="sm" onClick={handleExportProtocol} className="h-6 min-h-0 px-2.5 py-0.5 text-xs font-semibold gap-1 shrink-0" data-testid="cbct-ridge-export-043-btn" leftIcon={<FileText className="w-3.5 h-3.5 text-[var(--palette-teal-200)] shrink-0" />}><span>В медкарту</span></DenteButton>
 				</div>
 			</div>
 

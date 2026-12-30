@@ -258,7 +258,7 @@ export function classifyBoneDensityMisch(hu: number): {
 		return { type: "D1", label: "D1: Плотная кость (≥1250 HU)", colorClass: "text-cyan-400" };
 	}
 	if (hu >= 850) {
-		return { type: "D2", label: "D2: Плотная губчатая (850–1250 HU)", colorClass: "text-teal-400" };
+		return { type: "D2", label: "D2: Плотная губчатая (850–1250 HU)", colorClass: "text-[var(--palette-teal-300)]" };
 	}
 	if (hu >= 350) {
 		return { type: "D3", label: "D3: Тонкая губчатая (350–850 HU)", colorClass: "text-emerald-400" };

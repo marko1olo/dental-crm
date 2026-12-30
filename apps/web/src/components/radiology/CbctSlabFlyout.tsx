@@ -27,7 +27,7 @@ export const CbctSlabFlyout: React.FC<CbctSlabFlyoutProps> = ({
 		>
 			<div className="flex items-center justify-between pb-2 border-b border-[var(--line)] mb-2.5">
 				<div className="flex items-center gap-1.5">
-					<Layers className="w-4 h-4 text-[var(--primary)]" />
+					<Layers className="w-4 h-4 text-[var(--palette-teal-300)]" />
 					<span className="text-xs font-semibold text-[var(--ink)]">
 						Толщина среза и проекция
 					</span>
@@ -69,7 +69,7 @@ export const CbctSlabFlyout: React.FC<CbctSlabFlyoutProps> = ({
 									modeItem.span2 ? "col-span-2" : ""
 								} ${
 									active
-										? "bg-[var(--primary)]/12 text-[var(--primary)] border-[var(--primary)]/50 font-semibold"
+										? "bg-[rgba(94,234,212,0.14)] text-[var(--palette-teal-200)] border-[rgba(94,234,212,0.45)] font-semibold"
 										: "bg-[var(--paper-soft)] text-[var(--ink-muted)] hover:text-[var(--ink)] border-[var(--line)]"
 								}`}
 								data-testid={modeItem.testId}
@@ -87,7 +87,7 @@ export const CbctSlabFlyout: React.FC<CbctSlabFlyoutProps> = ({
 					<span className="text-[11px] text-[var(--ink-muted)] font-medium">
 						Толщина слоя
 					</span>
-					<span className="font-mono text-[var(--primary)] font-semibold text-xs bg-[var(--paper-soft)] px-1.5 py-0.5 rounded border border-[var(--line)]">
+					<span className="font-mono text-[var(--palette-teal-200)] font-semibold text-xs bg-[var(--paper-soft)] px-1.5 py-0.5 rounded border border-[var(--line)]">
 						{slabThicknessMm <= 0.25 ? "0.0 мм (1 воксель)" : `${slabThicknessMm.toFixed(1)} мм`}
 					</span>
 				</div>
@@ -103,7 +103,7 @@ export const CbctSlabFlyout: React.FC<CbctSlabFlyoutProps> = ({
 							data-testid={t === 15 ? "cbct-tool-slab-15mm" : `cbct-slab-thickness-${t}`}
 							className={`h-auto px-2 py-0.5 max-md:py-1 rounded text-[11px] font-mono shrink-0 border ${
 								Math.abs(slabThicknessMm - t) < 0.2
-									? "bg-[var(--primary)]/12 text-[var(--primary)] border-[var(--primary)]/50 font-semibold"
+									? "bg-[rgba(94,234,212,0.14)] text-[var(--palette-teal-200)] border-[rgba(94,234,212,0.45)] font-semibold"
 									: "bg-[var(--paper-soft)] text-[var(--ink-muted)] hover:text-[var(--ink)] border-[var(--line)]"
 							}`}
 						>

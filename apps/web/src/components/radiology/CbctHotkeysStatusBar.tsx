@@ -151,7 +151,7 @@ export const CbctHotkeysStatusBar: React.FC<CbctHotkeysStatusBarProps> = ({
 				<div className="flex items-center gap-2 min-w-0">
 					<span
 						className="w-1.5 h-1.5 rounded-full shrink-0"
-						style={{ backgroundColor: isTealMode ? "var(--primary)" : activeMeta.planeColor }}
+						style={{ backgroundColor: isTealMode ? "var(--palette-teal-300)" : activeMeta.planeColor }}
 					/>
 					<span className="font-medium text-[var(--ink)] shrink-0">{displayPlaneName}</span>
 					{compactCursorText && (
@@ -185,7 +185,7 @@ export const CbctHotkeysStatusBar: React.FC<CbctHotkeysStatusBarProps> = ({
 						title="Справка и данные снимка"
 						aria-label="Справка горячих клавиш и данные снимка"
 						data-testid="cbct-status-bar-help-btn"
-						leftIcon={<HelpCircle className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />}
+						leftIcon={<HelpCircle className="w-3.5 h-3.5 text-[var(--palette-teal-300)] shrink-0" />}
 					/>
 				</div>
 			</footer>
@@ -205,7 +205,7 @@ export const CbctHotkeysStatusBar: React.FC<CbctHotkeysStatusBarProps> = ({
 			>
 				{(volumeMetaText || cursorText) && (
 					<div className="mb-3 p-2.5 rounded bg-[var(--paper)] border border-[var(--line)] flex flex-col gap-1 text-[11px]">
-						<span className="font-semibold text-[var(--primary)]">Параметры снимка</span>
+						<span className="font-semibold text-[var(--primary-text)]">Параметры снимка</span>
 						{cursorText && (
 							<span className="font-mono text-[var(--ink)]" data-testid="cbct-status-cursor-readout">
 								{cursorText}
@@ -221,14 +221,14 @@ export const CbctHotkeysStatusBar: React.FC<CbctHotkeysStatusBarProps> = ({
 				<div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
 					{/* Section 1: Slices */}
 					<div className="p-2.5 rounded bg-[var(--paper)] border border-[var(--line)] flex flex-col gap-2">
-						<h4 className="text-xs font-bold text-[var(--primary)] flex items-center gap-1.5">
+						<h4 className="text-xs font-bold text-[var(--primary-text)] flex items-center gap-1.5">
 							<Sliders className="w-3.5 h-3.5" />
 							<span>Навигация по срезам</span>
 						</h4>
 						<div className="flex flex-col gap-1 text-[11px]">
 							{CBCT_HOTKEY_DEFINITIONS.filter((h) => h.category === "slices").map((h) => (
 								<div key={h.keyLabel} className="flex items-center justify-between py-1 border-b border-[var(--line)]/60">
-									<span className="font-mono font-bold text-[var(--primary)] bg-[var(--paper-soft)] px-1.5 py-0.5 rounded border border-[var(--line)]">
+									<span className="font-mono font-bold text-[var(--primary-text)] bg-[var(--paper-soft)] px-1.5 py-0.5 rounded border border-[var(--line)]">
 										{h.keyLabel}
 									</span>
 									<span className="text-[var(--ink-muted)] text-right">{h.actionLabel}</span>
@@ -239,14 +239,14 @@ export const CbctHotkeysStatusBar: React.FC<CbctHotkeysStatusBarProps> = ({
 
 					{/* Section 2: Zoom & Pan */}
 					<div className="p-2.5 rounded bg-[var(--paper)] border border-[var(--line)] flex flex-col gap-2">
-						<h4 className="text-xs font-bold text-[var(--primary)] flex items-center gap-1.5">
+						<h4 className="text-xs font-bold text-[var(--primary-text)] flex items-center gap-1.5">
 							<MousePointer className="w-3.5 h-3.5" />
 							<span>Масштаб и панорама</span>
 						</h4>
 						<div className="flex flex-col gap-1 text-[11px]">
 							{CBCT_HOTKEY_DEFINITIONS.filter((h) => h.category === "zoom_pan").map((h) => (
 								<div key={h.keyLabel} className="flex items-center justify-between py-1 border-b border-[var(--line)]/60">
-									<span className="font-mono font-bold text-[var(--primary)] bg-[var(--paper-soft)] px-1.5 py-0.5 rounded border border-[var(--line)]">
+									<span className="font-mono font-bold text-[var(--primary-text)] bg-[var(--paper-soft)] px-1.5 py-0.5 rounded border border-[var(--line)]">
 										{h.keyLabel}
 									</span>
 									<span className="text-[var(--ink-muted)] text-right">{h.actionLabel}</span>
@@ -257,14 +257,14 @@ export const CbctHotkeysStatusBar: React.FC<CbctHotkeysStatusBarProps> = ({
 
 					{/* Section 3: Viewports & Tools */}
 					<div className="p-2.5 rounded bg-[var(--paper)] border border-[var(--line)] flex flex-col gap-2">
-						<h4 className="text-xs font-bold text-[var(--primary)] flex items-center gap-1.5">
+						<h4 className="text-xs font-bold text-[var(--primary-text)] flex items-center gap-1.5">
 							<Maximize2 className="w-3.5 h-3.5" />
 							<span>Окна и инструменты</span>
 						</h4>
 						<div className="flex flex-col gap-1 text-[11px]">
 							{CBCT_HOTKEY_DEFINITIONS.filter((h) => h.category === "viewports").map((h) => (
 								<div key={h.keyLabel} className="flex items-center justify-between py-1 border-b border-[var(--line)]/60">
-									<span className="font-mono font-bold text-[var(--primary)] bg-[var(--paper-soft)] px-1.5 py-0.5 rounded border border-[var(--line)]">
+									<span className="font-mono font-bold text-[var(--primary-text)] bg-[var(--paper-soft)] px-1.5 py-0.5 rounded border border-[var(--line)]">
 										{h.keyLabel}
 									</span>
 									<span className="text-[var(--ink-muted)] text-right">{h.actionLabel}</span>
@@ -275,14 +275,14 @@ export const CbctHotkeysStatusBar: React.FC<CbctHotkeysStatusBarProps> = ({
 
 					{/* Section 4: Presets & Modes */}
 					<div className="p-2.5 rounded bg-[var(--paper)] border border-[var(--line)] flex flex-col gap-2">
-						<h4 className="text-xs font-bold text-[var(--primary)] flex items-center gap-1.5">
+						<h4 className="text-xs font-bold text-[var(--primary-text)] flex items-center gap-1.5">
 							<RotateCw className="w-3.5 h-3.5" />
 							<span>Пресеты HU и режимы</span>
 						</h4>
 						<div className="flex flex-col gap-1 text-[11px]">
 							{CBCT_HOTKEY_DEFINITIONS.filter((h) => h.category === "presets_modes").map((h) => (
 								<div key={h.keyLabel} className="flex items-center justify-between py-1 border-b border-[var(--line)]/60">
-									<span className="font-mono font-bold text-[var(--primary)] bg-[var(--paper-soft)] px-1.5 py-0.5 rounded border border-[var(--line)]">
+									<span className="font-mono font-bold text-[var(--primary-text)] bg-[var(--paper-soft)] px-1.5 py-0.5 rounded border border-[var(--line)]">
 										{h.keyLabel}
 									</span>
 									<span className="text-[var(--ink-muted)] text-right">{h.actionLabel}</span>

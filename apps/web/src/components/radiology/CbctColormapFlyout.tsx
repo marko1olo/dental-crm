@@ -87,7 +87,7 @@ export const CbctColormapFlyout: React.FC<CbctColormapFlyoutProps> = ({
 		>
 			<div className="flex items-center justify-between pb-2 border-b border-[var(--line)] mb-2">
 				<div className="flex items-center gap-1.5">
-					<Palette className="w-4 h-4 text-[var(--primary)]" />
+					<Palette className="w-4 h-4 text-[var(--palette-teal-300)]" />
 					<span className="text-xs font-semibold text-[var(--ink)]">
 						Цветовые схемы
 					</span>
@@ -114,11 +114,11 @@ export const CbctColormapFlyout: React.FC<CbctColormapFlyoutProps> = ({
 							onClick={() => onSelectColorMap(p.id)}
 							className={`w-full h-auto px-2.5 py-1.5 max-md:py-2 rounded-lg text-left justify-between gap-2 border ${
 								isActive
-									? "bg-[var(--primary)]/12 text-[var(--primary)] border-[var(--primary)]/50 shadow-xs"
+									? "bg-[rgba(94,234,212,0.14)] text-[var(--palette-teal-200)] border-[rgba(94,234,212,0.45)] shadow-xs"
 									: "bg-[var(--paper-soft)] text-[var(--ink-muted)] hover:text-[var(--ink)] border-[var(--line)]"
 							}`}
 							data-testid={p.testId}
-							rightIcon={isActive ? <Check className="w-4 h-4 text-[var(--primary)] shrink-0" /> : undefined}
+							rightIcon={isActive ? <Check className="w-4 h-4 text-[var(--palette-teal-300)] shrink-0" /> : undefined}
 						>
 							<div className="flex flex-col min-w-0">
 								<div className="flex items-center gap-2">
@@ -127,7 +127,7 @@ export const CbctColormapFlyout: React.FC<CbctColormapFlyoutProps> = ({
 											p.id === "bone_density"
 												? "bg-amber-500"
 												: p.id === "endo"
-													? "bg-[var(--primary)]"
+													? "bg-[var(--palette-teal-300)]"
 													: p.id === "inverted"
 														? "bg-[var(--ink)]"
 														: "bg-[var(--ink-muted)]"
@@ -313,10 +313,10 @@ export const DockTooltip: React.FC<DockTooltipProps> = ({
 
 export const getToolBtnClass = (
 	isActive: boolean,
-	activeStyle = "bg-[var(--primary)]/15 text-[var(--primary)] border border-[var(--primary)]/60 shadow-xs",
+	activeStyle = "bg-[var(--primary)]/15 text-[var(--palette-teal-200)] border border-[rgba(94,234,212,0.55)] shadow-xs",
 ) =>
 	`w-[70px] min-w-[32px] min-h-[32px] px-1 py-1 max-md:w-11 max-md:h-11 max-md:min-w-[44px] max-md:min-h-[44px] rounded-md max-md:rounded-lg flex flex-col items-center justify-center gap-0.5 whitespace-nowrap transition-all duration-150 ${
 		isActive
 			? activeStyle
-			: "bg-[var(--paper-soft)] text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper)] border border-[var(--line)] hover:border-[var(--primary)]/50"
+			: "bg-[var(--paper-soft)] text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper)] border border-[var(--line)] hover:border-[rgba(94,234,212,0.45)]"
 	}`;

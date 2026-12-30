@@ -292,7 +292,7 @@ export const CbctEmbedded2DComparePane: React.FC<CbctEmbedded2DComparePaneProps>
 							data-testid="cbct-2d-compare-invert-btn"
 							className={
 								inverted
-									? "border-[var(--primary)] bg-[var(--teal-surface)] text-[var(--primary)]"
+									? "border-[var(--palette-teal-300)] bg-[var(--teal-surface)] text-[var(--palette-teal-200)]"
 									: ""
 							}
 							leftIcon={<Contrast className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}

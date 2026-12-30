@@ -166,13 +166,13 @@ export const CbctNerveTracingHud: React.FC<CbctNerveTracingHudProps> = ({
 					title={status.hintRu}
 				>
 					{status.step === 1 && (
-						<span className="w-2 h-2 rounded-full bg-[var(--primary)] shrink-0" />
+						<span className="w-2 h-2 rounded-full bg-[var(--palette-teal-300)] shrink-0" />
 					)}
 					{status.step === 2 && (
 						<span className="w-2 h-2 rounded-full bg-[var(--warning)] shrink-0" />
 					)}
 					{status.step === 3 && (
-						<Check className="w-3.5 h-3.5 text-[var(--primary)] shrink-0 stroke-[2.5]" />
+						<Check className="w-3.5 h-3.5 text-[var(--palette-teal-300)] shrink-0 stroke-[2.5]" />
 					)}
 					<span className="whitespace-nowrap">{status.titleRu}</span>
 				</div>
@@ -219,7 +219,7 @@ export const CbctNerveTracingHud: React.FC<CbctNerveTracingHudProps> = ({
 					className="hidden xl:flex items-center gap-1 text-[10px] text-[var(--ink-muted)] pl-1 border-l border-[var(--line)] shrink-0"
 					title="Перетащите любой узел мышью или нажмите на срезе, чтобы добавить точку"
 				>
-					<Info className="w-3 h-3 text-[var(--primary)] shrink-0" />
+					<Info className="w-3 h-3 text-[var(--palette-teal-300)] shrink-0" />
 					<span className="whitespace-nowrap">Тяните узел для подгонки</span>
 				</div>
 			)}

@@ -52,7 +52,7 @@ export function RadiologyModuleToolbar({
 		<div className="flex flex-col gap-2.5 px-4 sm:px-5 py-3 border-b border-[var(--line)] bg-[var(--paper-soft)] shrink-0">
 			<div className="flex items-start sm:items-center justify-between gap-3">
 				<div className="flex items-center gap-3 min-w-0">
-					<div className="flex items-center justify-center w-9 h-9 rounded-xl bg-[var(--teal-surface)] border border-[var(--teal-soft)] text-[var(--teal)] shrink-0">
+					<div className="flex items-center justify-center w-9 h-9 rounded-xl bg-[var(--teal-surface)] border border-[var(--teal-soft)] text-[var(--primary-text)] shrink-0">
 						<Scan className="w-5 h-5" />
 					</div>
 					<div className="min-w-0">
@@ -122,7 +122,7 @@ export function RadiologyModuleToolbar({
 						<DenteButton
 							variant="secondary"
 							onClick={onToggleProtocols}
-							className={`secondary-button px-3 text-xs font-medium rounded-xl shadow-xs gap-1.5 shrink-0 ${isProtocolsOpen ? "border-[var(--primary)] text-[var(--primary)]" : ""}`}
+							className={`secondary-button px-3 text-xs font-medium rounded-xl shadow-xs gap-1.5 shrink-0 ${isProtocolsOpen ? "border-[var(--primary)] text-[var(--primary-text)]" : ""}`}
 							data-testid="btn-toggle-radiology-protocols"
 							aria-expanded={isProtocolsOpen}
 						>

@@ -56,7 +56,7 @@ export const RadiologyArchiveFilters: React.FC<RadiologyArchiveFiltersProps> = (
 						size="sm"
 						onClick={() => setShowMobileFilters((prev) => !prev)}
 						aria-expanded={showMobileFilters}
-						className={`sm:hidden flex-1 px-2.5 whitespace-nowrap max-sm:min-h-[44px] ${showMobileFilters ? "border-[var(--primary)] text-[var(--primary)]" : ""}`}
+						className={`sm:hidden flex-1 px-2.5 whitespace-nowrap max-sm:min-h-[44px] ${showMobileFilters ? "border-[var(--primary)] text-[var(--primary-text)]" : ""}`}
 						data-testid="btn-archive-toggle-mobile-filters"
 						leftIcon={<Filter className="w-3.5 h-3.5 shrink-0" />}
 					>
@@ -121,7 +121,7 @@ export const RadiologyArchiveFilters: React.FC<RadiologyArchiveFiltersProps> = (
 								<DenteButton
 									key={m.key} type="button" variant="secondary" size="sm"
 									data-testid={m.testId} onClick={() => setModalityFilter(m.key)}
-									className={`h-7 px-2.5 whitespace-nowrap ${modalityFilter === m.key ? "border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)] font-semibold" : ""}`}
+									className={`h-7 px-2.5 whitespace-nowrap ${modalityFilter === m.key ? "border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary-text)] font-semibold" : ""}`}
 								>
 									{m.label}
 								</DenteButton>

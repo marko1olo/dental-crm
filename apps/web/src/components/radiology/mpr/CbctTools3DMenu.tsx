@@ -585,7 +585,7 @@ export const CbctTools3DMenu: React.FC<CbctTools3DMenuProps> = ({
 					onClick={handleBoneStlExport}
 					className="w-full justify-start text-left min-h-[36px] max-md:[&.dente-ui-btn]:min-h-[44px] px-2.5 py-1.5 gap-2"
 					data-testid="cbct-tool-bone-stl-btn"
-					leftIcon={<Download className="w-4 h-4 shrink-0 text-[var(--primary)]" />}
+					leftIcon={<Download className="w-4 h-4 shrink-0 text-[var(--primary-text)]" />}
 				>
 					<span className="flex flex-col leading-tight">
 						<span className="text-[var(--ink)] font-medium">Скачать 3D-модель для печати</span>
@@ -600,7 +600,7 @@ export const CbctTools3DMenu: React.FC<CbctTools3DMenuProps> = ({
 					onClick={handleNiftiExport}
 					className="w-full justify-start text-left min-h-[36px] max-md:[&.dente-ui-btn]:min-h-[44px] px-2.5 py-1.5 gap-2"
 					data-testid="cbct-tool-volume-export-btn"
-					leftIcon={<FileBox className="w-4 h-4 shrink-0 text-[var(--primary)]" />}
+					leftIcon={<FileBox className="w-4 h-4 shrink-0 text-[var(--primary-text)]" />}
 				>
 					<span className="flex flex-col leading-tight">
 						<span className="text-[var(--ink)] font-medium">Экспорт 3D-объёма</span>
@@ -615,7 +615,7 @@ export const CbctTools3DMenu: React.FC<CbctTools3DMenuProps> = ({
 					onClick={() => fileDropzoneWrapRef.current?.querySelector<HTMLInputElement>('input[type="file"]')?.click()}
 					className="w-full justify-start text-left min-h-[36px] max-md:[&.dente-ui-btn]:min-h-[44px] px-2.5 py-1.5 gap-2"
 					data-testid="cbct-tool-scan-import-btn"
-					leftIcon={<Upload className="w-4 h-4 shrink-0 text-[var(--primary)]" />}
+					leftIcon={<Upload className="w-4 h-4 shrink-0 text-[var(--primary-text)]" />}
 				>
 					<span className="flex flex-col leading-tight">
 						<span className="text-[var(--ink)] font-medium">Открыть скан челюсти (STL / PLY)</span>
@@ -635,7 +635,7 @@ export const CbctTools3DMenu: React.FC<CbctTools3DMenuProps> = ({
 					onClick={handleAutoContrast}
 					className="w-full justify-start text-left min-h-[36px] max-md:[&.dente-ui-btn]:min-h-[44px] px-2.5 py-1.5 gap-2"
 					data-testid="cbct-tool-auto-contrast-btn"
-					leftIcon={<Contrast className="w-4 h-4 shrink-0 text-[var(--primary)]" />}
+					leftIcon={<Contrast className="w-4 h-4 shrink-0 text-[var(--primary-text)]" />}
 				>
 					<span className="flex flex-col leading-tight">
 						<span className="text-[var(--ink)] font-medium">Как в аппарате</span>
@@ -650,7 +650,7 @@ export const CbctTools3DMenu: React.FC<CbctTools3DMenuProps> = ({
 					onClick={handleHeadMidline}
 					className="w-full justify-start text-left min-h-[36px] max-md:[&.dente-ui-btn]:min-h-[44px] px-2.5 py-1.5 gap-2"
 					data-testid="cbct-tool-head-midline-btn"
-					leftIcon={<Move3d className="w-4 h-4 shrink-0 text-[var(--primary)]" />}
+					leftIcon={<Move3d className="w-4 h-4 shrink-0 text-[var(--primary-text)]" />}
 				>
 					<span className="text-[var(--ink)] font-medium">Проверить положение головы</span>
 				</DenteButton>
@@ -662,7 +662,7 @@ export const CbctTools3DMenu: React.FC<CbctTools3DMenuProps> = ({
 					onClick={handleToothAxis}
 					className="w-full justify-start text-left min-h-[36px] max-md:[&.dente-ui-btn]:min-h-[44px] px-2.5 py-1.5 gap-2"
 					data-testid="cbct-tool-tooth-axis-btn"
-					leftIcon={<Ruler className="w-4 h-4 shrink-0 text-[var(--primary)]" />}
+					leftIcon={<Ruler className="w-4 h-4 shrink-0 text-[var(--primary-text)]" />}
 				>
 					<span className="text-[var(--ink)] font-medium">Ось зуба в точке курсора</span>
 				</DenteButton>
@@ -674,7 +674,7 @@ export const CbctTools3DMenu: React.FC<CbctTools3DMenuProps> = ({
 					onClick={handleTmjCheck}
 					className="w-full justify-start text-left min-h-[36px] max-md:[&.dente-ui-btn]:min-h-[44px] px-2.5 py-1.5 gap-2"
 					data-testid="cbct-tool-tmj-btn"
-					leftIcon={<Activity className="w-4 h-4 shrink-0 text-[var(--primary)]" />}
+					leftIcon={<Activity className="w-4 h-4 shrink-0 text-[var(--primary-text)]" />}
 				>
 					<span className="text-[var(--ink)] font-medium">Сустав ВНЧС в точке курсора</span>
 				</DenteButton>
@@ -686,7 +686,7 @@ export const CbctTools3DMenu: React.FC<CbctTools3DMenuProps> = ({
 					onClick={handleMandibleIsolation}
 					className="w-full justify-start text-left min-h-[36px] max-md:[&.dente-ui-btn]:min-h-[44px] px-2.5 py-1.5 gap-2"
 					data-testid="cbct-tool-mandible-mask-btn"
-					leftIcon={<Layers className="w-4 h-4 shrink-0 text-[var(--primary)]" />}
+					leftIcon={<Layers className="w-4 h-4 shrink-0 text-[var(--primary-text)]" />}
 				>
 					<span className="flex flex-col leading-tight">
 						<span className="text-[var(--ink)] font-medium">Выделить нижнюю челюсть</span>
@@ -701,7 +701,7 @@ export const CbctTools3DMenu: React.FC<CbctTools3DMenuProps> = ({
 					onClick={() => compareDropzoneWrapRef.current?.querySelector<HTMLInputElement>('input[type="file"]')?.click()}
 					className="w-full justify-start text-left min-h-[36px] max-md:[&.dente-ui-btn]:min-h-[44px] px-2.5 py-1.5 gap-2"
 					data-testid="cbct-tool-compare-volumes-btn"
-					leftIcon={<GitCompareArrows className="w-4 h-4 shrink-0 text-[var(--primary)]" />}
+					leftIcon={<GitCompareArrows className="w-4 h-4 shrink-0 text-[var(--primary-text)]" />}
 				>
 					<span className="flex flex-col leading-tight">
 						<span className="text-[var(--ink)] font-medium">Сравнить два КТ (до и после)</span>
@@ -717,7 +717,7 @@ export const CbctTools3DMenu: React.FC<CbctTools3DMenuProps> = ({
 					className={`rounded-lg border px-2.5 py-2 text-[11px] leading-snug flex flex-col gap-1.5 ${getFeedbackToneClasses(feedback.tone)}`}
 				>
 					<div className="font-semibold flex items-center gap-1.5">
-						<ScanLine className="w-3.5 h-3.5 shrink-0 text-[var(--primary)]" />
+						<ScanLine className="w-3.5 h-3.5 shrink-0 text-[var(--primary-text)]" />
 						<span>{feedback.titleRu}</span>
 					</div>
 					<div className="text-[var(--ink-muted)]">{feedback.detailRu}</div>

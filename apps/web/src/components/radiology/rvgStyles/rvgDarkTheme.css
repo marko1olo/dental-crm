@@ -15,8 +15,17 @@
 	--muted: #94a3b8;
 	--line: rgba(255, 255, 255, 0.14);
 	--line-strong: rgba(255, 255, 255, 0.24);
-	--primary: #0f766e;
-	--primary-hover: #115e59;
+	--primary: var(--palette-teal-700, #0f766e);
+	--primary-strong: var(--palette-teal-800, #115e59);
+	--primary-hover: var(--palette-teal-800, #115e59);
+	--primary-fg: #ffffff;
+	--primary-text: var(--palette-teal-300, #5eead4);
+	--teal-2: var(--palette-teal-200, #99f6e4);
+	--teal-text: var(--palette-teal-300, #5eead4);
+	--accent-text: var(--palette-teal-300, #5eead4);
+	--teal-soft: rgba(94, 234, 212, 0.16);
+	--teal-surface: rgba(94, 234, 212, 0.10);
+	--teal-border: rgba(94, 234, 212, 0.40);
 	color-scheme: dark;
 }
 .rvg-capture-modal .rvg-viewport-pane,

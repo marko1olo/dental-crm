@@ -28,7 +28,7 @@ export const RadiationSafetyTelemetryBar: React.FC<
 					Суммарная доза за год
 				</div>
 				<div
-					className="text-base font-bold text-teal-600 mt-0.5"
+					className="text-base font-bold text-[var(--primary-text)] mt-0.5"
 					data-testid="metric-total-dose"
 				>
 					{totalDoseMsv.toFixed(4)} мЗв{" "}

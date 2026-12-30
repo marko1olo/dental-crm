@@ -79,7 +79,7 @@ export const SensorStudyMobileStudiesDrawer: React.FC<SensorStudyMobileStudiesDr
 								}}
 								className={`p-3 rounded-2xl border transition-all cursor-pointer flex items-center gap-3 active:scale-[0.99] ${
 									isSelected
-										? "bg-teal-500/15 border-teal-500 shadow-sm ring-1 ring-teal-500/50"
+										? "bg-[var(--teal-soft)] border-[var(--primary)] shadow-sm ring-1 ring-[var(--teal-ring)]"
 										: "bg-[var(--paper-soft)] hover:bg-[var(--paper-strong)] border-[var(--line)]"
 								}`}
 								data-testid={`mobile-study-item-${item.id}`}
@@ -111,7 +111,7 @@ export const SensorStudyMobileStudiesDrawer: React.FC<SensorStudyMobileStudiesDr
 									<h4 className="text-xs font-bold text-[var(--ink)] truncate">
 										{itemTitle}
 									</h4>
-									<p className="text-[11px] text-[var(--primary)] font-semibold truncate mt-0.5">
+									<p className="text-[11px] text-[var(--primary-text)] font-semibold truncate mt-0.5">
 										{item.modalityLabel || "Прицельный снимок"}
 									</p>
 									<span className="text-[10px] text-[var(--ink-muted)] block mt-0.5">
@@ -120,7 +120,7 @@ export const SensorStudyMobileStudiesDrawer: React.FC<SensorStudyMobileStudiesDr
 								</div>
 
 								{isSelected && (
-									<div className="w-6 h-6 rounded-full bg-teal-500/20 text-[var(--primary)] flex items-center justify-center shrink-0">
+									<div className="w-6 h-6 rounded-full bg-[var(--teal-soft)] text-[var(--primary-text)] flex items-center justify-center shrink-0">
 										<CheckCircle2 size={16} />
 									</div>
 								)}

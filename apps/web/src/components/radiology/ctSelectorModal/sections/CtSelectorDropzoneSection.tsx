@@ -129,7 +129,7 @@ export const CtSelectorDropzoneSection: React.FC<CtSelectorDropzoneSectionProps>
 			<div
 				data-testid="ct-selector-dropzone"
 				className={`rounded-2xl transition-all ${
-					isDragOver ? "ring-2 ring-teal-500 bg-teal-500/5" : ""
+					isDragOver ? "ring-2 ring-[var(--teal-ring)] bg-[var(--teal-surface)]" : ""
 				}`}
 			>
 				<DenteFileDropzone
@@ -151,7 +151,7 @@ export const CtSelectorDropzoneSection: React.FC<CtSelectorDropzoneSectionProps>
 					</div>
 					<div className="w-full h-2 rounded-full bg-[var(--line)] overflow-hidden">
 						<div
-							className="h-full bg-teal-500 transition-all duration-150"
+							className="h-full bg-[var(--primary)] transition-all duration-150"
 							style={{
 								width: `${extractionPercent !== null ? extractionPercent : 100}%`,
 							}}

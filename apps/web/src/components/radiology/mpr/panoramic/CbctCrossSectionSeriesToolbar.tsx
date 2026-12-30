@@ -132,7 +132,7 @@ export const CbctCrossSectionSeriesToolbar: React.FC<CbctCrossSectionSeriesToolb
 		>
 			<div className="flex flex-wrap items-center gap-1.5 min-w-0">
 				<div className="flex items-center gap-1 shrink-0">
-					<Ruler className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" aria-hidden="true" />
+					<Ruler className="w-3.5 h-3.5 text-[var(--palette-teal-200)] shrink-0" aria-hidden="true" />
 					<span className="font-medium text-[var(--ink)] text-[11px] whitespace-nowrap">
 						Серия срезов
 					</span>
@@ -237,7 +237,7 @@ export const CbctCrossSectionSeriesToolbar: React.FC<CbctCrossSectionSeriesToolb
 								className={[
 									"px-1.5 py-0.5 rounded whitespace-nowrap shrink-0",
 									isCenter
-										? "bg-[var(--primary)]/15 text-[var(--primary)] font-semibold border border-[var(--primary)]/40"
+										? "bg-[rgba(94,234,212,0.16)] text-[var(--palette-teal-200)] font-semibold border border-[rgba(94,234,212,0.45)]"
 										: "bg-[var(--paper-soft)] text-[var(--ink-muted)] border border-[var(--line)]",
 								].join(" ")}
 							>

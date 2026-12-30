@@ -433,12 +433,12 @@ export const RadiologyReferralPreviewDetails: React.FC<RadiologyReferralPreviewD
 		</div>
 
 		{/* Clinical Study Box */}
-		<div className="p-3 rounded-xl border border-[var(--teal)] bg-[var(--teal-surface)] flex flex-col gap-1.5 text-xs">
+		<div className="p-3 rounded-xl border border-[var(--primary)] bg-[var(--teal-surface)] flex flex-col gap-1.5 text-xs">
 			<div className="flex justify-between items-center">
 				<span className="font-black text-[var(--ink)] text-xs md:text-sm">
 					Зона: {currentFov.titleRu}
 				</span>
-				<span className="px-2 py-0.5 rounded bg-[var(--teal)] text-white font-bold text-[10px]">
+				<span className="px-2 py-0.5 rounded bg-[var(--primary)] text-white font-bold text-[10px]">
 					{currentFov.fovDimensions} · ~{currentFov.typicalDoseMicrosv} мкЗв
 				</span>
 			</div>
@@ -448,12 +448,12 @@ export const RadiologyReferralPreviewDetails: React.FC<RadiologyReferralPreviewD
 			</div>
 			<div>
 				<span className="text-[var(--muted)]">Зубы: </span>
-				<strong className="text-[var(--teal)] font-bold">{targetTeethDisplay}</strong>
+				<strong className="text-[var(--primary-text)] font-bold">{targetTeethDisplay}</strong>
 			</div>
 			{diagnosisIcd10.trim() ? (
 				<div>
 					<span className="text-[var(--muted)]">Диагноз (МКБ-10): </span>
-					<strong className="font-mono text-[var(--teal)]">{diagnosisIcd10.trim()}</strong>
+					<strong className="font-mono text-[var(--primary-text)]">{diagnosisIcd10.trim()}</strong>
 				</div>
 			) : null}
 		</div>

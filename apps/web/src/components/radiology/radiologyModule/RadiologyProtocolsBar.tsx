@@ -12,7 +12,7 @@ export function RadiologyProtocolsBar({ onInsertProtocol, visible = true }: Radi
 	return (
 		<div className={visible ? "flex items-center justify-between gap-3 px-4 sm:px-5 py-2 border-b border-[var(--line)] bg-[var(--paper-soft)]/60 text-xs shrink-0" : "hidden"}>
 			<div className="flex items-center flex-wrap gap-2">
-				<Sparkles className="w-4 h-4 text-[var(--teal)] shrink-0" />
+				<Sparkles className="w-4 h-4 text-[var(--primary-text)] shrink-0" />
 				<span className="font-bold text-[var(--muted)]">Протокол в карту:</span>
 				<div className="dente-filter-chips flex-wrap">
 					{RADIOLOGY_STANDARD_PROTOCOLS.map((proto) => (

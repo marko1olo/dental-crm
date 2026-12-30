@@ -85,12 +85,12 @@ export const CbctNerveSidebarSection: React.FC<CbctNerveSidebarSectionProps> = (
 		>
 			<div className="flex items-center justify-between">
 				<div className="flex items-center gap-1.5">
-					<span className="w-2 h-2 rounded-full bg-[var(--primary)] shrink-0" />
+					<span className="w-2 h-2 rounded-full bg-[var(--palette-teal-300)] shrink-0" />
 					<span className="text-xs font-semibold text-[var(--ink)]">
 						Нижнечелюстной канал
 					</span>
 				</div>
-				<span className="text-[11px] font-mono text-[var(--primary)] font-semibold">
+				<span className="text-[11px] font-mono text-[var(--palette-teal-200)] font-semibold">
 					{formatNerveNodesPlural(nervePoints.length)} •{" "}
 					{nerveTotalLengthMm.toFixed(1)} мм
 				</span>
@@ -205,7 +205,7 @@ export const CbctNerveSidebarSection: React.FC<CbctNerveSidebarSectionProps> = (
 					className="w-full py-1.5 px-2.5 bg-[var(--paper)] hover:bg-[var(--paper-strong)] text-[var(--ink)] border-[var(--line)] text-[11px] font-medium gap-1.5 min-h-[36px] max-md:min-h-[44px] shadow-none"
 					data-testid="cbct-auto-trace-nerve-btn"
 					title="Построить трассу канала по 2 отмеченным точкам"
-					leftIcon={<Route className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />}
+					leftIcon={<Route className="w-3.5 h-3.5 text-[var(--palette-teal-200)] shrink-0" />}
 				>
 					<span>Построить канал</span>
 				</DenteButton>
@@ -222,7 +222,7 @@ export const CbctNerveSidebarSection: React.FC<CbctNerveSidebarSectionProps> = (
 			) : null}
 
 			<div className="text-[10px] text-[var(--ink-muted)] leading-tight flex items-center gap-1">
-				<Info className="w-3 h-3 text-[var(--primary)] shrink-0" />
+				<Info className="w-3 h-3 text-[var(--palette-teal-200)] shrink-0" />
 				<span>
 					Укажите 2 точки на срезах (ментальное и нижнечелюстное отверстия)
 				</span>

@@ -24,7 +24,7 @@ export const CbctSidebarRidgeCaliperPanel: React.FC<CbctSidebarRidgeCaliperPanel
 		<div className="flex flex-col gap-2 p-2.5 bg-[var(--paper)] rounded-lg border border-[var(--line)] text-xs">
 			<div className="flex justify-between items-center">
 				<span className="font-semibold text-[var(--text)]">Альвеолярный гребень</span>
-				<span className="text-[10px] text-[var(--primary)] font-medium">Штангенциркуль</span>
+				<span className="text-[10px] text-[var(--palette-teal-200)] font-medium">Штангенциркуль</span>
 			</div>
 
 			<div className="grid grid-cols-2 gap-2">
@@ -41,7 +41,7 @@ export const CbctSidebarRidgeCaliperPanel: React.FC<CbctSidebarRidgeCaliperPanel
 			{feasibility && (
 				<div className={`p-1.5 rounded text-[11px] leading-tight border ${
 					feasibility.isAdequate
-						? "bg-[var(--primary)]/10 text-[var(--primary)] border-[var(--primary)]/30"
+						? "bg-[rgba(94,234,212,0.12)] text-[var(--palette-teal-200)] border-[rgba(94,234,212,0.45)]"
 						: "bg-[var(--warning-soft)] text-[var(--warning)] border-[var(--warning)]/30"
 				}`}>
 					{feasibility.clinicalAdviceRu}

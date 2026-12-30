@@ -46,10 +46,10 @@ export const DirectRvgFdiSelector: React.FC<DirectRvgFdiSelectorProps> = ({
 			{/* Section Header */}
 			<div className="rvg-section-header">
 				<span className="rvg-section-header-title">
-					<Grid className="w-3.5 h-3.5 text-teal-500 dark:text-teal-400" />
+					<Grid className="w-3.5 h-3.5 text-[var(--palette-teal-300)]" />
 					Зубная формула ({activeCategory === "adult" ? "11–48" : "51–85"})
 				</span>
-				<span className="font-mono text-xs text-teal-600 dark:text-teal-400 font-bold px-1.5 py-0.5 rounded bg-teal-500/10 border border-teal-500/20">
+				<span className="font-mono text-xs text-[var(--palette-teal-200)] font-bold px-1.5 py-0.5 rounded bg-[rgba(94,234,212,0.14)] border border-[rgba(94,234,212,0.40)]">
 					{selectedTeeth.length > 0 ? selectedTeeth.join(", ") : "—"}
 				</span>
 			</div>

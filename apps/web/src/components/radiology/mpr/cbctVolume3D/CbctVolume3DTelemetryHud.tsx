@@ -41,7 +41,7 @@ export const CbctVolume3DTelemetryHud: React.FC<CbctVolume3DTelemetryHudProps> =
 		<div className="absolute bottom-2.5 left-3 right-3 flex items-center justify-between gap-2 text-[11px] leading-none font-sans tabular-nums text-white/90 pointer-events-none z-20 select-none overflow-hidden whitespace-nowrap drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]">
 			<div className="flex items-center gap-1.5 min-w-0 flex-1 overflow-hidden">
 				<span className="flex items-center gap-1 text-white font-semibold whitespace-nowrap shrink-0">
-					<Compass className="w-3 h-3 text-[var(--primary)] shrink-0" />
+					<Compass className="w-3 h-3 text-[var(--palette-teal-200)] shrink-0" />
 					<span>3D: {activePresetSpec.shortLabel}</span>
 				</span>
 				{volume && (

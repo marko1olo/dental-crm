@@ -59,7 +59,7 @@ export function RadiologyReferralTeethSection({
 							size="sm"
 							onClick={() => onApplyZonePreset(preset.teeth)}
 							className={`dente-filter-chip h-auto min-h-0 ${
-								isCurrent ? "!bg-[var(--teal-soft)] !border-[var(--teal)] !text-[var(--primary-text)] !font-semibold" : ""
+								isCurrent ? "!bg-[var(--teal-soft)] !border-[var(--primary)] !text-[var(--primary-text)] !font-semibold" : ""
 							}`}
 						>
 							{preset.label}

@@ -118,7 +118,7 @@ export const CbctLeftDockFilterGroup: React.FC<CbctLeftDockFilterGroupProps> = (
 					data-testid="cbct-tool-sharpen"
 				>
 					<span className="flex flex-col items-center justify-center gap-0.5 leading-none text-center">
-						<Contrast className={`w-3.5 h-3.5 shrink-0 ${sharpenActive ? "text-[var(--primary)]" : ""}`} />
+						<Contrast className={`w-3.5 h-3.5 shrink-0 ${sharpenActive ? "text-[var(--palette-teal-300)]" : ""}`} />
 						<span className="text-[10.5px] font-medium leading-none whitespace-nowrap">{sharpenLabel}</span>
 					</span>
 				</DenteButton>

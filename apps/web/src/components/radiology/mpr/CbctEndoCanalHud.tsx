@@ -70,7 +70,7 @@ export const CbctEndoCanalHud: React.FC<CbctEndoCanalHudProps> = ({
 			? "bg-[var(--danger-soft,rgba(239,68,68,0.12))] text-[var(--danger)] border-[var(--danger)]/40"
 			: canal.curvatureGrade === "moderate"
 				? "bg-[var(--warning-soft)] text-[var(--warning)] border-[var(--warning)]/40"
-				: "bg-[var(--primary)]/15 text-[var(--primary)] border-[var(--primary)]/40";
+				: "bg-[rgba(94,234,212,0.16)] text-[var(--palette-teal-200)] border-[rgba(94,234,212,0.45)]";
 
 	return (
 		<div
@@ -80,7 +80,7 @@ export const CbctEndoCanalHud: React.FC<CbctEndoCanalHudProps> = ({
 			className={`inline-flex items-center gap-2 pointer-events-auto select-none bg-[var(--paper-strong)]/95 border border-[var(--line)] shadow-lg backdrop-blur-md px-2.5 py-1 rounded-lg text-xs text-[var(--ink)] ${className}`}
 		>
 			<div className="flex items-center gap-1.5 font-mono">
-				<Spline className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />
+				<Spline className="w-3.5 h-3.5 text-[var(--palette-teal-200)] shrink-0" />
 				<span className="font-semibold text-[var(--ink)] whitespace-nowrap text-[12px]" data-testid="cbct-endo-hud-text">
 					{hudText}
 				</span>
@@ -101,7 +101,7 @@ export const CbctEndoCanalHud: React.FC<CbctEndoCanalHudProps> = ({
 				className={`h-6 min-h-[24px] max-h-[24px] px-2 rounded-md text-[11px] font-medium gap-1 shadow-xs ${
 					copied
 						? "bg-[var(--success-soft)] text-[var(--success)] border-[var(--success)]/40"
-						: "bg-[var(--paper-soft)] hover:bg-[var(--paper)] text-[var(--primary)] border-[var(--line)]"
+						: "bg-[var(--paper-soft)] hover:bg-[var(--paper)] text-[var(--palette-teal-200)] border-[var(--line)]"
 				}`}
 				title="Скопировать замер в протокол эндодонтии"
 				aria-label="В дневник"

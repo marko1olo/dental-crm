@@ -28,7 +28,7 @@ export function FilmstripTopBar({
 		<div className="flex items-center justify-between px-3 py-1 bg-[var(--paper)] border-b border-[var(--line)] text-[11px] text-[var(--ink-muted)] h-7 shrink-0">
 			<div className="flex items-center gap-2.5">
 				<div className="flex items-center gap-1 font-semibold text-[var(--ink)]">
-					<Layers size={12} className="text-[var(--primary)]" />
+					<Layers size={12} className="text-[var(--palette-teal-200)]" />
 					<span>Лента снимков</span>
 					<span className="text-emerald-500 font-bold">({totalCount})</span>
 				</div>

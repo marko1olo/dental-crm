@@ -52,13 +52,13 @@ export const MobileStudiesListItems: React.FC<MobileStudiesListItemsProps> = ({
 						onClick={handleSelect}
 						className={`w-full h-auto text-left justify-between p-3 rounded-2xl shadow-none ${
 							isSelected
-								? "bg-teal-500/15 border-teal-500 shadow-sm hover:bg-teal-500/20"
-								: "hover:border-teal-500/40"
+								? "bg-[rgba(94,234,212,0.14)] border-[var(--palette-teal-300)] shadow-sm hover:bg-[rgba(94,234,212,0.22)]"
+								: "hover:border-[rgba(94,234,212,0.45)]"
 						}`}
 						data-testid={`mobile-study-item-${study.id}`}
 						rightIcon={<ChevronRight
 							size={16}
-							className={`text-[var(--muted)] shrink-0 ml-2 ${isSelected ? "text-teal-400" : ""}`}
+							className={`text-[var(--muted)] shrink-0 ml-2 ${isSelected ? "text-[var(--palette-teal-300)]" : ""}`}
 						/>}
 					>
 						<div className="flex items-center gap-3 min-w-0 flex-1">
@@ -66,7 +66,7 @@ export const MobileStudiesListItems: React.FC<MobileStudiesListItemsProps> = ({
 								{study.previewUrl ? (
 									<ImagingStudyThumbnail study={study} fillContainer />
 								) : (
-									<span className="text-[10px] font-bold text-[var(--primary)]">
+									<span className="text-[10px] font-bold text-[var(--palette-teal-200)]">
 										{study.kind.slice(0, 3)}
 									</span>
 								)}
@@ -77,7 +77,7 @@ export const MobileStudiesListItems: React.FC<MobileStudiesListItemsProps> = ({
 										{study.title || "Рентген-снимок"}
 									</strong>
 									{sBadge && (
-										<span className="px-1.5 py-0.5 rounded bg-teal-500/15 text-teal-300 font-mono text-[10px] font-bold shrink-0">
+										<span className="px-1.5 py-0.5 rounded bg-[rgba(94,234,212,0.14)] text-[var(--palette-teal-200)] font-mono text-[10px] font-bold shrink-0">
 											{sBadge}
 										</span>
 									)}

@@ -105,13 +105,13 @@ export const CbctVolume3DHeaderToolbar: React.FC<CbctVolume3DHeaderToolbarProps>
 						onClick={onTogglePresetOpen}
 						className={`[&.dente-ui-btn]:h-7 [&.dente-ui-btn]:min-h-[28px] [&.dente-ui-btn]:px-2 rounded-md gap-1 group ${
 							isPresetOpen
-								? "bg-[var(--primary)]/15 text-[var(--primary)] border border-[var(--primary)]/60"
+								? "bg-[rgba(94,234,212,0.16)] text-[var(--palette-teal-200)] border border-[rgba(94,234,212,0.55)]"
 								: "bg-[var(--paper-soft)] text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper)] border border-[var(--line)]"
 						}`}
 						data-testid="cbct-volume-3d-preset-trigger"
 						title={`3D Пресет плотности: ${activePresetSpec.label} (${activePresetSpec.huMin}..${activePresetSpec.huMax} HU)`}
 						aria-label={`3D Пресет: ${activePresetSpec.label}`}
-						leftIcon={<Layers className="w-3.5 h-3.5 text-[var(--primary)] transition-transform group-hover:scale-105" />}
+						leftIcon={<Layers className="w-3.5 h-3.5 text-[var(--palette-teal-200)] transition-transform group-hover:scale-105" />}
 						rightIcon={<ChevronDown
 							className={`w-2.5 h-2.5 text-[var(--ink-muted)] transition-transform ${
 								isPresetOpen ? "rotate-180" : ""
@@ -140,7 +140,7 @@ export const CbctVolume3DHeaderToolbar: React.FC<CbctVolume3DHeaderToolbarProps>
 										title={`${p.label}: ${p.description} (${p.huMin}..${p.huMax} HU)`}
 										className={`w-full h-auto px-2 py-1 rounded-md text-[11px] font-medium text-left justify-between ${
 											isSelected
-												? "bg-[var(--primary)]/15 text-[var(--primary)] font-semibold border border-[var(--primary)]/40"
+												? "bg-[rgba(94,234,212,0.16)] text-[var(--palette-teal-200)] font-semibold border border-[rgba(94,234,212,0.45)]"
 												: "text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-soft)]"
 										}`}
 										data-testid={`cbct-preset-chip-${p.id}`}
@@ -178,7 +178,7 @@ export const CbctVolume3DHeaderToolbar: React.FC<CbctVolume3DHeaderToolbarProps>
 								data-testid={`cbct-3d-quick-preset-${vp.id}`}
 								className={`h-7 min-h-0 px-2 rounded-md text-[11px] whitespace-nowrap border transition-colors ${
 									isVpActive
-										? "[&.dente-ui-btn]:bg-[var(--primary)]/15 [&.dente-ui-btn]:text-[var(--primary)] [&.dente-ui-btn]:border-[var(--primary)]/60 font-semibold"
+										? "[&.dente-ui-btn]:bg-[rgba(94,234,212,0.16)] [&.dente-ui-btn]:text-[var(--palette-teal-200)] [&.dente-ui-btn]:border-[rgba(94,234,212,0.55)] font-semibold"
 										: "[&.dente-ui-btn]:bg-transparent [&.dente-ui-btn]:border-transparent [&.dente-ui-btn]:text-[var(--ink-muted)] hover:[&.dente-ui-btn]:text-[var(--ink)] hover:[&.dente-ui-btn]:bg-[var(--paper)]"
 								}`}
 							>
@@ -200,7 +200,7 @@ export const CbctVolume3DHeaderToolbar: React.FC<CbctVolume3DHeaderToolbarProps>
 					aria-label="Фас"
 					className={`[&.dente-ui-btn]:h-7 [&.dente-ui-btn]:min-w-[28px] [&.dente-ui-btn]:w-7 [&.dente-ui-btn]:min-h-[28px] [&.dente-ui-btn]:px-0 @[840px]:[&.dente-ui-btn]:w-auto @[840px]:[&.dente-ui-btn]:px-2 gap-1 rounded-md group shrink-0 border ${
 						isCoronalActive
-							? "[&.dente-ui-btn]:bg-[var(--primary)]/15 [&.dente-ui-btn]:text-[var(--primary)] [&.dente-ui-btn]:border-[var(--primary)]/60 font-semibold"
+							? "[&.dente-ui-btn]:bg-[rgba(94,234,212,0.16)] [&.dente-ui-btn]:text-[var(--palette-teal-200)] [&.dente-ui-btn]:border-[rgba(94,234,212,0.55)] font-semibold"
 							: "[&.dente-ui-btn]:bg-[var(--paper-soft)] [&.dente-ui-btn]:text-[var(--ink-muted)] hover:[&.dente-ui-btn]:text-[var(--ink)] hover:[&.dente-ui-btn]:bg-[var(--paper)] [&.dente-ui-btn]:border-[var(--line)]"
 					}`}
 					data-testid="cbct-btn-orientation-coronal"
@@ -208,7 +208,7 @@ export const CbctVolume3DHeaderToolbar: React.FC<CbctVolume3DHeaderToolbarProps>
 						projection="anterior"
 						className={`w-3.5 h-3.5 transition-colors ${
 							isCoronalActive
-								? "text-[var(--primary)]"
+								? "text-[var(--palette-teal-200)]"
 								: "text-[var(--ink-muted)] group-hover:text-[var(--ink)]"
 						}`}
 					/>}
@@ -225,7 +225,7 @@ export const CbctVolume3DHeaderToolbar: React.FC<CbctVolume3DHeaderToolbarProps>
 					aria-label="Профиль"
 					className={`[&.dente-ui-btn]:h-7 [&.dente-ui-btn]:min-w-[28px] [&.dente-ui-btn]:w-7 [&.dente-ui-btn]:min-h-[28px] [&.dente-ui-btn]:px-0 @[840px]:[&.dente-ui-btn]:w-auto @[840px]:[&.dente-ui-btn]:px-2 gap-1 rounded-md group shrink-0 border ${
 						isSagittalActive
-							? "[&.dente-ui-btn]:bg-[var(--primary)]/15 [&.dente-ui-btn]:text-[var(--primary)] [&.dente-ui-btn]:border-[var(--primary)]/60 font-semibold"
+							? "[&.dente-ui-btn]:bg-[rgba(94,234,212,0.16)] [&.dente-ui-btn]:text-[var(--palette-teal-200)] [&.dente-ui-btn]:border-[rgba(94,234,212,0.55)] font-semibold"
 							: "[&.dente-ui-btn]:bg-[var(--paper-soft)] [&.dente-ui-btn]:text-[var(--ink-muted)] hover:[&.dente-ui-btn]:text-[var(--ink)] hover:[&.dente-ui-btn]:bg-[var(--paper)] [&.dente-ui-btn]:border-[var(--line)]"
 					}`}
 					data-testid="cbct-btn-orientation-sagittal"
@@ -233,7 +233,7 @@ export const CbctVolume3DHeaderToolbar: React.FC<CbctVolume3DHeaderToolbarProps>
 						projection="right_lateral"
 						className={`w-3.5 h-3.5 transition-colors ${
 							isSagittalActive
-								? "text-[var(--primary)]"
+								? "text-[var(--palette-teal-200)]"
 								: "text-[var(--ink-muted)] group-hover:text-[var(--ink)]"
 						}`}
 					/>}
@@ -250,7 +250,7 @@ export const CbctVolume3DHeaderToolbar: React.FC<CbctVolume3DHeaderToolbarProps>
 					aria-label="3/4"
 					className={`[&.dente-ui-btn]:h-7 [&.dente-ui-btn]:min-w-[28px] [&.dente-ui-btn]:w-7 [&.dente-ui-btn]:min-h-[28px] [&.dente-ui-btn]:px-0 @[840px]:[&.dente-ui-btn]:w-auto @[840px]:[&.dente-ui-btn]:px-2 gap-1 rounded-md group shrink-0 border ${
 						isIsometricActive
-							? "[&.dente-ui-btn]:bg-[var(--primary)]/15 [&.dente-ui-btn]:text-[var(--primary)] [&.dente-ui-btn]:border-[var(--primary)]/60 font-semibold"
+							? "[&.dente-ui-btn]:bg-[rgba(94,234,212,0.16)] [&.dente-ui-btn]:text-[var(--palette-teal-200)] [&.dente-ui-btn]:border-[rgba(94,234,212,0.55)] font-semibold"
 							: "[&.dente-ui-btn]:bg-[var(--paper-soft)] [&.dente-ui-btn]:text-[var(--ink-muted)] hover:[&.dente-ui-btn]:text-[var(--ink)] hover:[&.dente-ui-btn]:bg-[var(--paper)] [&.dente-ui-btn]:border-[var(--line)]"
 					}`}
 					data-testid="cbct-btn-orientation-isometric"
@@ -258,7 +258,7 @@ export const CbctVolume3DHeaderToolbar: React.FC<CbctVolume3DHeaderToolbarProps>
 						projection="right_oblique"
 						className={`w-3.5 h-3.5 transition-colors ${
 							isIsometricActive
-								? "text-[var(--primary)]"
+								? "text-[var(--palette-teal-200)]"
 								: "text-[var(--ink-muted)] group-hover:text-[var(--ink)]"
 						}`}
 					/>}
@@ -281,14 +281,14 @@ export const CbctVolume3DHeaderToolbar: React.FC<CbctVolume3DHeaderToolbarProps>
 						aria-label="Дополнительные проекции черепа"
 						className={`[&.dente-ui-btn]:h-7 [&.dente-ui-btn]:min-h-[28px] [&.dente-ui-btn]:px-1.5 rounded-md gap-0.5 group shrink-0 border ${
 							isExtraActive || isProjectionsMenuOpen
-								? "[&.dente-ui-btn]:bg-[var(--primary)]/15 [&.dente-ui-btn]:text-[var(--primary)] [&.dente-ui-btn]:border-[var(--primary)]/60 font-semibold"
+								? "[&.dente-ui-btn]:bg-[rgba(94,234,212,0.16)] [&.dente-ui-btn]:text-[var(--palette-teal-200)] [&.dente-ui-btn]:border-[rgba(94,234,212,0.55)] font-semibold"
 								: "[&.dente-ui-btn]:bg-[var(--paper-soft)] [&.dente-ui-btn]:text-[var(--ink-muted)] hover:[&.dente-ui-btn]:text-[var(--ink)] hover:[&.dente-ui-btn]:bg-[var(--paper)] [&.dente-ui-btn]:border-[var(--line)]"
 						}`}
 						data-testid="cbct-btn-projections-more"
 						leftIcon={<Compass
 							className={`w-3.5 h-3.5 transition-colors ${
 								isExtraActive || isProjectionsMenuOpen
-									? "text-[var(--primary)]"
+									? "text-[var(--palette-teal-200)]"
 									: "text-[var(--ink-muted)] group-hover:text-[var(--ink)]"
 							}`}
 						/>}
@@ -320,7 +320,7 @@ export const CbctVolume3DHeaderToolbar: React.FC<CbctVolume3DHeaderToolbarProps>
 										title={p.tooltip}
 										className={`w-full h-auto px-2 py-1 rounded-md text-[10px] font-medium text-left justify-between gap-2 ${
 											isSelected
-												? "bg-[var(--primary)]/15 text-[var(--primary)] font-semibold border border-[var(--primary)]/40"
+												? "bg-[rgba(94,234,212,0.16)] text-[var(--palette-teal-200)] font-semibold border border-[rgba(94,234,212,0.45)]"
 												: "text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-soft)] border border-transparent"
 										}`}
 										data-testid={p.testId}
@@ -328,7 +328,7 @@ export const CbctVolume3DHeaderToolbar: React.FC<CbctVolume3DHeaderToolbarProps>
 										<span className="flex items-center gap-1.5">
 											<SkullSvgIcon
 												projection={p.id as SkullProjectionKey}
-												className="w-3.5 h-3.5 text-[var(--primary)]"
+												className="w-3.5 h-3.5 text-[var(--palette-teal-200)]"
 											/>
 											<span>{p.label}</span>
 										</span>
@@ -353,7 +353,7 @@ export const CbctVolume3DHeaderToolbar: React.FC<CbctVolume3DHeaderToolbarProps>
 					title="Отсечение 3D-области по осям X / Y / Z"
 					className={`[&.dente-ui-btn]:h-7 [&.dente-ui-btn]:min-h-[28px] [&.dente-ui-btn]:w-7 [&.dente-ui-btn]:min-w-[28px] [&.dente-ui-btn]:px-0 @[840px]:[&.dente-ui-btn]:w-auto @[840px]:[&.dente-ui-btn]:px-2 rounded-md relative group gap-1 border ${
 						isClippingOpen || hasActiveClipping
-							? "[&.dente-ui-btn]:bg-[var(--primary)]/15 [&.dente-ui-btn]:text-[var(--primary)] [&.dente-ui-btn]:border-[var(--primary)]/60 font-semibold"
+							? "[&.dente-ui-btn]:bg-[rgba(94,234,212,0.16)] [&.dente-ui-btn]:text-[var(--palette-teal-200)] [&.dente-ui-btn]:border-[rgba(94,234,212,0.55)] font-semibold"
 							: "[&.dente-ui-btn]:bg-[var(--paper-soft)] [&.dente-ui-btn]:text-[var(--ink-muted)] hover:[&.dente-ui-btn]:text-[var(--ink)] hover:[&.dente-ui-btn]:bg-[var(--paper)] [&.dente-ui-btn]:border-[var(--line)]"
 					}`}
 					data-testid="cbct-btn-toggle-clipping"
@@ -361,14 +361,14 @@ export const CbctVolume3DHeaderToolbar: React.FC<CbctVolume3DHeaderToolbarProps>
 					leftIcon={<Scissors
 						className={`w-3.5 h-3.5 transition-colors ${
 							isClippingOpen || hasActiveClipping
-								? "text-[var(--primary)]"
+								? "text-[var(--palette-teal-200)]"
 								: "text-[var(--ink-muted)] group-hover:text-[var(--ink)]"
 						}`}
 					/>}
 				>
 					<span className="hidden @[840px]:inline text-[11px] font-medium whitespace-nowrap">Обрезка</span>
 					{hasActiveClipping && (
-						<span className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-[var(--primary)]" />
+						<span className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-[var(--palette-teal-300)]" />
 					)}
 				</DenteButton>
 
@@ -389,7 +389,7 @@ export const CbctVolume3DHeaderToolbar: React.FC<CbctVolume3DHeaderToolbarProps>
 							}
 							className={`[&.dente-ui-btn]:h-7 [&.dente-ui-btn]:min-h-[28px] [&.dente-ui-btn]:px-1.5 rounded-md relative gap-1 group border ${
 								implantCountMode === "quad"
-									? "[&.dente-ui-btn]:bg-[var(--primary)]/15 [&.dente-ui-btn]:text-[var(--primary)] [&.dente-ui-btn]:border-[var(--primary)]/60 font-semibold"
+									? "[&.dente-ui-btn]:bg-[rgba(94,234,212,0.16)] [&.dente-ui-btn]:text-[var(--palette-teal-200)] [&.dente-ui-btn]:border-[rgba(94,234,212,0.55)] font-semibold"
 									: "[&.dente-ui-btn]:bg-[var(--paper-soft)] [&.dente-ui-btn]:text-[var(--ink-muted)] hover:[&.dente-ui-btn]:text-[var(--ink)] hover:[&.dente-ui-btn]:bg-[var(--paper)] [&.dente-ui-btn]:border-[var(--line)]"
 							}`}
 							data-testid="cbct-volume-3d-implant-toggle"
@@ -399,7 +399,7 @@ export const CbctVolume3DHeaderToolbar: React.FC<CbctVolume3DHeaderToolbarProps>
 							leftIcon={<CircleDot
 								className={`w-3.5 h-3.5 transition-colors ${
 									implantCountMode === "quad"
-										? "text-[var(--primary)]"
+										? "text-[var(--palette-teal-200)]"
 										: "text-[var(--ink-muted)] group-hover:text-[var(--ink)]"
 								}`}
 							/>}
@@ -407,7 +407,7 @@ export const CbctVolume3DHeaderToolbar: React.FC<CbctVolume3DHeaderToolbarProps>
 							<span
 								className={`text-[11px] font-bold font-mono px-1.5 py-0.5 rounded leading-none transition-colors ${
 									implantCountMode === "quad"
-										? "bg-[var(--paper)] text-[var(--primary)] border border-[var(--primary)]/40"
+										? "bg-[var(--paper)] text-[var(--palette-teal-200)] border border-[rgba(94,234,212,0.45)]"
 										: "bg-[var(--paper)] text-[var(--ink-muted)] border border-[var(--line)]"
 								}`}
 							>
@@ -432,7 +432,7 @@ export const CbctVolume3DHeaderToolbar: React.FC<CbctVolume3DHeaderToolbarProps>
 					}
 					className={`[&.dente-ui-btn]:w-7 [&.dente-ui-btn]:h-7 [&.dente-ui-btn]:min-w-[28px] [&.dente-ui-btn]:min-h-[28px] [&.dente-ui-btn]:px-0 rounded-md relative group border ${
 						isMarActive
-							? "[&.dente-ui-btn]:bg-[var(--primary)]/15 [&.dente-ui-btn]:text-[var(--primary)] [&.dente-ui-btn]:border-[var(--primary)]/60 font-semibold"
+							? "[&.dente-ui-btn]:bg-[rgba(94,234,212,0.16)] [&.dente-ui-btn]:text-[var(--palette-teal-200)] [&.dente-ui-btn]:border-[rgba(94,234,212,0.55)] font-semibold"
 							: "[&.dente-ui-btn]:bg-[var(--paper-soft)] [&.dente-ui-btn]:text-[var(--ink-muted)] hover:[&.dente-ui-btn]:text-[var(--ink)] hover:[&.dente-ui-btn]:bg-[var(--paper)] [&.dente-ui-btn]:border-[var(--line)]"
 					}`}
 					data-testid="cbct-volume-3d-mar-toggle"

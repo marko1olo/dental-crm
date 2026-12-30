@@ -17,7 +17,7 @@ export const HotFolderIncomingQueueList: React.FC<HotFolderIncomingQueueListProp
 			<div className="hfi-files-list" data-testid="hfi-files-list">
 				{items.length === 0 ? (
 					<div className="p-6 text-center text-xs text-gray-400 flex flex-col items-center gap-2">
-						<FolderSync className="w-8 h-8 text-teal-400/40" />
+						<FolderSync className="w-8 h-8 text-[var(--palette-teal-300)]" />
 						<p className="font-semibold text-gray-300">В папке пока нет новых снимков (автозахват)</p>
 						<p className="text-[11px] text-gray-500 max-w-[200px]">
 							Экспортируйте снимок из программы визиографа или перетащите файл в область загрузки ниже.

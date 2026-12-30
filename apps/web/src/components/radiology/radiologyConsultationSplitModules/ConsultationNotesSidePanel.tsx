@@ -46,10 +46,10 @@ export const ConsultationNotesSidePanel: React.FC<ConsultationNotesSidePanelProp
 			{/* Header */}
 			<div className="h-10 px-3 border-b border-slate-800 flex items-center justify-between bg-slate-900/60">
 				<div className="flex items-center gap-2 text-xs font-semibold text-slate-200">
-					<MessageSquare className="w-3.5 h-3.5 text-teal-400" />
+					<MessageSquare className="w-3.5 h-3.5 text-[var(--palette-teal-300)]" />
 					<span>Консилиум: заключение</span>
 					{activeToothFdi && (
-						<span className="px-1.5 py-0.5 rounded text-[10px] font-mono bg-teal-950/80 text-teal-300 border border-teal-800/60">
+						<span className="px-1.5 py-0.5 rounded text-[10px] font-mono bg-[rgba(94,234,212,0.14)] text-[var(--palette-teal-200)] border border-[rgba(94,234,212,0.35)]">
 							№{activeToothFdi}
 						</span>
 					)}

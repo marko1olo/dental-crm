@@ -64,7 +64,7 @@ export const MobilePatientShowcaseOverlay: React.FC<
 			<div className="flex items-center justify-between pb-3 border-b border-white/15">
 				<div>
 					<div className="flex items-center gap-2">
-						<span className="px-2.5 py-1 rounded-full text-xs font-bold bg-teal-500/25 text-teal-300 border border-teal-500/40 font-mono">
+						<span className="px-2.5 py-1 rounded-full text-xs font-bold bg-[rgba(94,234,212,0.18)] text-[var(--palette-teal-200)] border border-[rgba(94,234,212,0.40)] font-mono">
 							{toothBadge}
 						</span>
 						<span className="text-xs text-slate-300 font-medium">

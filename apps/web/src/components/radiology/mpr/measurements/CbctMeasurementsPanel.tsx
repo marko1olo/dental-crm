@@ -135,7 +135,7 @@ export const CbctMeasurementsPanel: React.FC<CbctMeasurementsPanelProps> = ({
 								data-testid={`cbct-measurement-card-${entry.kind}`}
 								className={[
 									"px-3 py-2.5 flex flex-col gap-1.5 min-h-[48px] transition-colors",
-									isSelected ? "bg-[var(--primary)]/10" : "",
+									isSelected ? "bg-[rgba(94,234,212,0.12)]" : "",
 									!entry.isVisible ? "opacity-60" : "",
 								]
 									.filter(Boolean)

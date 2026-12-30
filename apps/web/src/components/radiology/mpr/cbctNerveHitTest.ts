@@ -101,7 +101,7 @@ export function formatNerveStepStatus(
 				step: 1,
 				titleRu: "Ручная разметка: Укажите первую точку",
 				hintRu: `Кликайте по срезам вдоль канала нерва [${sideRu}] для добавления контрольных точек`,
-				badgeClass: "bg-[var(--paper-soft)] text-[var(--ink)] border-[var(--primary)]/50",
+				badgeClass: "bg-[var(--paper-soft)] text-[var(--ink)] border-[rgba(94,234,212,0.55)]",
 				isCompleted: false,
 			};
 		}
@@ -120,7 +120,7 @@ export function formatNerveStepStatus(
 			step: 3,
 			titleRu: `Нижнечелюстной нерв: ${totalLengthMm.toFixed(1)} мм`,
 			hintRu: `Ручная трасса [${sideRu}]: ${pointCount} узлов. Перетащите узел мышью для подгонки`,
-			badgeClass: "bg-[var(--primary)]/15 text-[var(--primary)] border-[var(--primary)]/50",
+			badgeClass: "bg-[rgba(94,234,212,0.16)] text-[var(--palette-teal-200)] border-[rgba(94,234,212,0.55)]",
 			isCompleted: true,
 		};
 	}
@@ -131,7 +131,7 @@ export function formatNerveStepStatus(
 			step: 1,
 			titleRu: "Шаг 1: Укажите ментальное отверстие (Foramen mentale)",
 			hintRu: `Нажмите на выходе канала у премоляров [${sideRu}]`,
-			badgeClass: "bg-[var(--paper-soft)] text-[var(--ink)] border-[var(--primary)]/50",
+			badgeClass: "bg-[var(--paper-soft)] text-[var(--ink)] border-[rgba(94,234,212,0.55)]",
 			isCompleted: false,
 		};
 	}
@@ -150,7 +150,7 @@ export function formatNerveStepStatus(
 		step: 3,
 		titleRu: `Нижнечелюстной нерв: ${totalLengthMm.toFixed(1)} мм`,
 		hintRu: `Канал [${sideRu}] выделен. Перетащите узел для подгонки.`,
-		badgeClass: "bg-[var(--primary)]/15 text-[var(--primary)] border-[var(--primary)]/50",
+		badgeClass: "bg-[rgba(94,234,212,0.16)] text-[var(--palette-teal-200)] border-[rgba(94,234,212,0.55)]",
 		isCompleted: true,
 	};
 }

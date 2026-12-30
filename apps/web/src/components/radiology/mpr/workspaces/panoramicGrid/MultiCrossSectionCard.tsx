@@ -157,8 +157,8 @@ export const MultiCrossSectionCard: React.FC<MultiCrossSectionCardProps> = ({
 			}}
 			className={`flex flex-col min-h-0 min-w-0 rounded overflow-hidden border transition-all cursor-pointer relative bg-[var(--paper)] select-none ${
 				isCenter
-					? "border-[var(--primary)] shadow-xs ring-1 ring-[var(--primary)]/50"
-					: "border-[var(--line)] hover:border-[var(--primary)]/50"
+					? "border-[var(--palette-teal-300)] shadow-xs ring-1 ring-[rgba(94,234,212,0.5)]"
+					: "border-[var(--line)] hover:border-[rgba(94,234,212,0.55)]"
 			}`}
 			data-testid={`cbct-multi-cross-card-${indexInGrid}`}
 			role="button"
@@ -224,7 +224,7 @@ export const MultiCrossSectionCard: React.FC<MultiCrossSectionCardProps> = ({
 			<div
 				className={`h-5 px-1.5 flex items-center justify-center text-[11px] font-mono tabular-nums shrink-0 border-t ${
 					isCenter
-						? "bg-[var(--paper)] border-[var(--primary)] text-[var(--primary)] font-bold"
+						? "bg-[var(--paper)] border-[var(--palette-teal-300)] text-[var(--palette-teal-200)] font-bold"
 						: "bg-[var(--paper-soft)] border-[var(--line)] text-[var(--ink-muted)]"
 				}`}
 			>

@@ -31,7 +31,7 @@ export const CbctHeaderLayoutButtons: React.FC<CbctHeaderLayoutButtonsProps> = (
 					size="sm"
 					onClick={() => setViewLayout("quad_view")}
 					style={{ paddingInline: 6 }}
-					className={`h-7 min-h-0 rounded border ${viewLayout === "quad_view" ? "[&.dente-ui-btn]:bg-[var(--paper)] [&.dente-ui-btn]:text-[var(--primary)] [&.dente-ui-btn]:border-[var(--primary)]/50 shadow-xs" : "[&.dente-ui-btn]:border-transparent [&.dente-ui-btn]:text-[var(--ink-muted)] hover:[&.dente-ui-btn]:text-[var(--ink)]"}`}
+					className={`h-7 min-h-0 rounded border ${viewLayout === "quad_view" ? "[&.dente-ui-btn]:bg-[var(--paper)] [&.dente-ui-btn]:text-[var(--palette-teal-200)] [&.dente-ui-btn]:border-[rgba(94,234,212,0.55)] shadow-xs" : "[&.dente-ui-btn]:border-transparent [&.dente-ui-btn]:text-[var(--ink-muted)] hover:[&.dente-ui-btn]:text-[var(--ink)]"}`}
 					title="Сетка 2×2 (Аксиальный, Сагиттальный, Коронарный, 3D)"
 					leftIcon={<Grid2X2 className="w-3.5 h-3.5" />}
 				/>
@@ -41,7 +41,7 @@ export const CbctHeaderLayoutButtons: React.FC<CbctHeaderLayoutButtonsProps> = (
 					size="sm"
 					onClick={() => setViewLayout("axial_primary")}
 					style={{ paddingInline: 6 }}
-					className={`h-7 min-h-0 rounded border ${viewLayout === "axial_primary" ? "[&.dente-ui-btn]:bg-[var(--paper)] [&.dente-ui-btn]:text-[var(--primary)] [&.dente-ui-btn]:border-[var(--primary)]/50 shadow-xs" : "[&.dente-ui-btn]:border-transparent [&.dente-ui-btn]:text-[var(--ink-muted)] hover:[&.dente-ui-btn]:text-[var(--ink)]"}`}
+					className={`h-7 min-h-0 rounded border ${viewLayout === "axial_primary" ? "[&.dente-ui-btn]:bg-[var(--paper)] [&.dente-ui-btn]:text-[var(--palette-teal-200)] [&.dente-ui-btn]:border-[rgba(94,234,212,0.55)] shadow-xs" : "[&.dente-ui-btn]:border-transparent [&.dente-ui-btn]:text-[var(--ink-muted)] hover:[&.dente-ui-btn]:text-[var(--ink)]"}`}
 					title="Крупный аксиальный срез"
 					leftIcon={<Columns2 className="w-3.5 h-3.5" />}
 				/>
@@ -51,7 +51,7 @@ export const CbctHeaderLayoutButtons: React.FC<CbctHeaderLayoutButtonsProps> = (
 					size="sm"
 					onClick={() => setViewLayout("pano_cross")}
 					style={{ paddingInline: 6 }}
-					className={`h-7 min-h-0 rounded border ${viewLayout === "pano_cross" ? "[&.dente-ui-btn]:bg-[var(--paper)] [&.dente-ui-btn]:text-[var(--primary)] [&.dente-ui-btn]:border-[var(--primary)]/50 shadow-xs" : "[&.dente-ui-btn]:border-transparent [&.dente-ui-btn]:text-[var(--ink-muted)] hover:[&.dente-ui-btn]:text-[var(--ink)]"}`}
+					className={`h-7 min-h-0 rounded border ${viewLayout === "pano_cross" ? "[&.dente-ui-btn]:bg-[var(--paper)] [&.dente-ui-btn]:text-[var(--palette-teal-200)] [&.dente-ui-btn]:border-[rgba(94,234,212,0.55)] shadow-xs" : "[&.dente-ui-btn]:border-transparent [&.dente-ui-btn]:text-[var(--ink-muted)] hover:[&.dente-ui-btn]:text-[var(--ink)]"}`}
 					title="Панорама и Кросс-секция"
 					leftIcon={<Columns3 className="w-3.5 h-3.5" />}
 				/>

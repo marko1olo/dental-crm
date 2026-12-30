@@ -72,12 +72,12 @@ export const DirectRvgViewport: React.FC<DirectRvgViewportProps> = ({
 			{sensorStatus === "acquiring" && (
 				<div className="rvg-acquiring-overlay" data-testid="rvg-acquiring-overlay">
 					<div className="rvg-scanner-beam" />
-					<Scan className="w-16 h-16 animate-pulse text-teal-400" />
+					<Scan className="w-16 h-16 animate-pulse text-[var(--palette-teal-300)]" />
 					<div className="text-center">
-						<p className="text-sm font-bold tracking-wide text-teal-200">
+						<p className="text-sm font-bold tracking-wide text-[var(--palette-teal-200)]">
 							Получение снимка с датчика...
 						</p>
-						<p className="text-xs font-mono text-teal-400/80 mt-1">
+						<p className="text-xs font-mono text-[var(--palette-teal-200)] mt-1">
 							Передача данных {acquisitionProgress}%
 						</p>
 					</div>
@@ -103,8 +103,8 @@ export const DirectRvgViewport: React.FC<DirectRvgViewportProps> = ({
 			>
 				{isDragOver && (
 					<div className="rvg-drop-overlay" data-testid="rvg-drop-overlay">
-						<UploadCloud className="w-12 h-12 text-teal-400 animate-bounce" />
-						<span className="text-sm font-bold text-teal-200">
+						<UploadCloud className="w-12 h-12 text-[var(--palette-teal-300)] animate-bounce" />
+						<span className="text-sm font-bold text-[var(--palette-teal-200)]">
 							Отпустите файл для загрузки снимка (DICOM, TIFF, PNG, JPG)
 						</span>
 					</div>
@@ -129,8 +129,8 @@ export const DirectRvgViewport: React.FC<DirectRvgViewportProps> = ({
 							</>
 						) : (
 							<>
-								<div className="w-12 h-12 rounded-full bg-teal-500/15 border border-teal-500/35 flex items-center justify-center mb-3 text-teal-300">
-									<Zap className="w-6 h-6 animate-pulse text-teal-300" />
+								<div className="w-12 h-12 rounded-full bg-[rgba(94,234,212,0.14)] border border-[rgba(94,234,212,0.40)] flex items-center justify-center mb-3 text-[var(--palette-teal-200)]">
+									<Zap className="w-6 h-6 animate-pulse text-[var(--palette-teal-200)]" />
 								</div>
 								<h3 className="text-base font-semibold text-white mb-1.5">
 									Готов к приёму снимка
@@ -237,7 +237,7 @@ export const DirectRvgViewport: React.FC<DirectRvgViewportProps> = ({
 					<div className="rvg-hud-card font-sans">
 						{selectedTeeth.length > 0 ? (
 							<>
-								<span className="text-teal-400 font-bold tabular-nums">Зуб {selectedTeeth.join(", ")}</span>{" · "}
+								<span className="text-[var(--palette-teal-300)] font-bold tabular-nums">Зуб {selectedTeeth.join(", ")}</span>{" · "}
 							</>
 						) : null}
 						<span>{currentProjection?.shortLabel ?? "Прицельный"}</span>

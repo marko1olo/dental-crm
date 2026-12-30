@@ -182,7 +182,7 @@ export const HotFolderImageCanvas: React.FC<HotFolderImageCanvasProps> = ({
 			{activeItem && (
 				<div className="hfi-canvas-top-hud">
 					<div className="hfi-hud-chip">
-						<HardDrive className="w-3.5 h-3.5 text-teal-400" />
+						<HardDrive className="w-3.5 h-3.5 text-[var(--palette-teal-300)]" />
 						<span>
 							{activeItem.metadata.apparatusModel}
 							{activeItem.metadata.sensorResolution ? ` · ${activeItem.metadata.sensorResolution}` : ""}
@@ -206,7 +206,7 @@ export const HotFolderImageCanvas: React.FC<HotFolderImageCanvasProps> = ({
 
 			{/* Dark Viewport Canvas Stage with Drag-and-Drop Support */}
 			<div
-				className={`hfi-viewport-area relative ${isDragOver ? "dragover border-2 border-dashed border-teal-400" : ""}`}
+				className={`hfi-viewport-area relative ${isDragOver ? "dragover border-2 border-dashed border-[var(--palette-teal-300)]" : ""}`}
 				data-testid="hfi-viewport-area"
 				onMouseDown={onMouseDownCanvas}
 				onDragOver={onDragOverViewport}
@@ -215,11 +215,11 @@ export const HotFolderImageCanvas: React.FC<HotFolderImageCanvasProps> = ({
 			>
 				{isDragOver && (
 					<div
-						className="hfi-viewport-drop-overlay absolute inset-0 z-30 flex flex-col items-center justify-center bg-teal-950/80 backdrop-blur-xs pointer-events-none"
+						className="hfi-viewport-drop-overlay absolute inset-0 z-30 flex flex-col items-center justify-center bg-[rgba(94,234,212,0.14)] backdrop-blur-xs pointer-events-none"
 						data-testid="hfi-viewport-drop-overlay"
 					>
-						<UploadCloud className="w-12 h-12 text-teal-300 animate-bounce" />
-						<p className="text-sm font-bold text-teal-100 mt-2">
+						<UploadCloud className="w-12 h-12 text-[var(--palette-teal-200)] animate-bounce" />
+						<p className="text-sm font-bold text-[var(--palette-graphite-100)] mt-2">
 							Отпустите снимок для автозахвата (DICOM, TIFF, PNG, JPG, BMP)
 						</p>
 					</div>

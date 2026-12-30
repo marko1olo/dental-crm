@@ -51,7 +51,7 @@ export const ImplantNerveAndBoneHud: React.FC<ImplantNerveAndBoneHudProps> = ({
 			>
 				<div className="flex items-center justify-between text-xs">
 					<span className="font-bold text-[var(--ink)] flex items-center gap-1.5">
-						<BoneDensityMisch className="w-4 h-4 text-[var(--primary)]" />
+						<BoneDensityMisch className="w-4 h-4 text-[var(--palette-teal-200)]" />
 						<span>Плотность кости (Misch):</span>
 					</span>
 					<span

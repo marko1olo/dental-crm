@@ -141,7 +141,7 @@ export const CbctInitialScoutPanel: React.FC<CbctInitialScoutPanelProps> = ({
 				className={`w-full h-9 max-md:h-11 rounded-lg max-md:rounded-xl font-semibold text-sm gap-2 shadow-xs ${
 					isPrimaryAction
 						? "bg-[var(--primary)] text-white"
-						: "bg-[var(--paper-soft)] hover:bg-[var(--paper-strong)] text-[var(--primary-text)] border border-[var(--primary)]/45"
+						: "bg-[var(--paper-soft)] hover:bg-[var(--paper-strong)] text-[var(--primary-text)] border border-[rgba(94,234,212,0.45)]"
 				}`}
 				data-testid="cbct-run-initial-scout-btn"
 				leftIcon={
@@ -308,7 +308,7 @@ export const CbctInitialScoutPanel: React.FC<CbctInitialScoutPanelProps> = ({
 								onClick={() => setSliceCount(cnt)}
 								className={`px-2 py-1 h-7 min-h-[28px] max-md:h-11 max-md:min-h-[44px] max-md:min-w-[44px] rounded text-xs font-mono ${
 									sliceCount === cnt
-										? "bg-[var(--paper)] text-[var(--primary-text)] font-semibold border border-[var(--primary)]/40 shadow-xs"
+										? "bg-[var(--paper)] text-[var(--primary-text)] font-semibold border border-[rgba(94,234,212,0.45)] shadow-xs"
 										: "text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper)]/70"
 								}`}
 								data-testid={`cbct-bg-slicer-count-${cnt}`}
@@ -328,7 +328,7 @@ export const CbctInitialScoutPanel: React.FC<CbctInitialScoutPanelProps> = ({
 								onClick={() => setStepMm(st)}
 								className={`px-2 py-1 h-7 min-h-[28px] max-md:h-11 max-md:min-h-[44px] rounded text-xs font-mono whitespace-nowrap ${
 									stepMm === st
-										? "bg-[var(--paper)] text-[var(--primary-text)] font-semibold border border-[var(--primary)]/40 shadow-xs"
+										? "bg-[var(--paper)] text-[var(--primary-text)] font-semibold border border-[rgba(94,234,212,0.45)] shadow-xs"
 										: "text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper)]/70"
 								}`}
 								data-testid={`cbct-bg-slicer-step-${st}`}

@@ -162,7 +162,7 @@ export const CbctV33dSinusSubpanel: React.FC<CbctV33dSinusSubpanelProps> = ({
 					</div>
 					<div className="flex items-baseline justify-between gap-2">
 						<span className="text-[var(--ink-muted)]">Графт (+15%)</span>
-						<span className="font-mono font-semibold text-[var(--primary)] tabular-nums shrink-0 text-right">
+						<span className="font-mono font-semibold text-[var(--palette-teal-200)] tabular-nums shrink-0 text-right">
 							{computed.assessment.estimatedGraftVolumeCm3.toFixed(2)} /{" "}
 							{computed.assessment.recommendedMaterialVolumeCm3.toFixed(2)} см³
 						</span>

@@ -58,14 +58,14 @@ export const CtSelectorLaunchModes: React.FC<CtSelectorLaunchModesProps> = ({
 					data-testid="mode-crm-window"
 					className={`h-auto p-3 rounded-xl justify-start items-start text-left gap-2.5 whitespace-normal shadow-none ${
 						launchMode === "crm_window"
-							? "border-[var(--teal,#0d9488)] bg-teal-500/10 hover:bg-teal-500/15 shadow-xs"
-							: "bg-[var(--paper-soft)] hover:border-[var(--teal)]/40 hover:bg-[var(--paper)]"
+							? "border-[var(--primary)] bg-[var(--teal-surface)] hover:bg-[var(--teal-soft)] shadow-xs"
+							: "bg-[var(--paper-soft)] hover:border-[var(--teal-border)] hover:bg-[var(--paper)]"
 					}`}
 				>
 					<div
 						className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
 							launchMode === "crm_window"
-								? "bg-teal-600 text-white"
+								? "bg-[var(--primary)] text-white"
 								: "bg-[var(--paper)] text-[var(--muted)] border border-[var(--line)]"
 						}`}
 					>

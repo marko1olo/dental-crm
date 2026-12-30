@@ -106,7 +106,7 @@ export const DirectRvgToothAssigner: React.FC<DirectRvgToothAssignerProps> = ({
 					className="rvg-params-accordion-summary px-0 justify-between hover:bg-transparent"
 				>
 					<span className="inline-flex items-center justify-between gap-2 w-full">
-						<span className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-teal-300">
+						<span className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-[var(--palette-teal-200)]">
 							<SlidersHorizontal className="w-3.5 h-3.5 shrink-0" />
 							<span>Параметры съёмки</span>
 						</span>
@@ -133,7 +133,7 @@ export const DirectRvgToothAssigner: React.FC<DirectRvgToothAssignerProps> = ({
 						<div className="rvg-dock-section rvg-params-inner-section" data-testid="rvg-bone-density-section">
 							<div className="rvg-section-header">
 								<span className="rvg-section-header-title">
-									<Activity className="w-3.5 h-3.5 text-teal-400 shrink-0" />
+									<Activity className="w-3.5 h-3.5 text-[var(--palette-teal-300)] shrink-0" />
 									Ориентир плотности
 								</span>
 								{capturedImage ? (
@@ -163,7 +163,7 @@ export const DirectRvgToothAssigner: React.FC<DirectRvgToothAssignerProps> = ({
 			<div className="rvg-dock-section">
 				<div className="rvg-section-header">
 					<span className="rvg-section-header-title">
-						<FileText className="w-3.5 h-3.5 text-teal-400 shrink-0" />
+						<FileText className="w-3.5 h-3.5 text-[var(--palette-teal-300)] shrink-0" />
 						Клиническое заключение
 					</span>
 					<DenteButton
@@ -172,10 +172,10 @@ export const DirectRvgToothAssigner: React.FC<DirectRvgToothAssignerProps> = ({
 						size="sm"
 						onClick={handleAiClick}
 						disabled={isAnalyzingAi}
-						className="h-8 min-h-[32px] text-xs font-semibold px-2.5 rounded-md bg-teal-500/15 border-teal-500/35 text-teal-200 hover:text-white hover:bg-teal-500/30 gap-1.5 shadow-none shrink-0"
+						className="h-8 min-h-[32px] text-xs font-semibold px-2.5 rounded-md bg-[rgba(94,234,212,0.14)] border-[rgba(94,234,212,0.40)] text-[var(--palette-teal-200)] hover:text-white hover:bg-[rgba(94,234,212,0.28)] gap-1.5 shadow-none shrink-0"
 						title="Запустить анализ снимка ассистентом"
 						data-testid="rvg-ai-analysis-btn"
-						leftIcon={<Sparkles className="w-3.5 h-3.5 text-teal-300 shrink-0" />}
+						leftIcon={<Sparkles className="w-3.5 h-3.5 text-[var(--palette-teal-200)] shrink-0" />}
 					>
 						<span>{isAnalyzingAi ? "Анализ" : "Анализ снимка"}</span>
 					</DenteButton>

@@ -310,14 +310,14 @@ export const CbctSkullProjectionsToolbar: React.FC<
 						data-testid={`cbct-skull-proj-${proj.key}`}
 						className={`w-8 h-7 min-w-[32px] min-h-[28px] px-0 rounded-md group ${
 							active
-								? "bg-[var(--primary)]/15 text-[var(--primary)] border border-[var(--primary)]/60 font-semibold"
+								? "bg-[rgba(94,234,212,0.16)] text-[var(--palette-teal-200)] border border-[rgba(94,234,212,0.55)] font-semibold"
 								: "bg-[var(--paper-soft)] text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper)] border border-[var(--line)]"
 						}`}
 						leftIcon={<SkullSvgIcon
 							projection={proj.key}
 							className={`w-3.5 h-3.5 transition-colors ${
 								active
-									? "text-[var(--primary)]"
+									? "text-[var(--palette-teal-200)]"
 									: "text-[var(--ink-muted)] group-hover:text-[var(--ink)]"
 							}`}
 						/>}

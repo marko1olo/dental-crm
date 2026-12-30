@@ -104,11 +104,11 @@ export const ViewerToolbar: React.FC<ViewerToolbarProps> = ({ state, props }) =>
 						onClick={handleInsertNorma}
 						className={`[&.dente-ui-btn]:min-h-[44px] [&.dente-ui-btn]:h-11 [&.dente-ui-btn]:px-3 rounded-lg font-medium text-xs gap-1.5 ${
 							isNormaApplied
-								? "border-[var(--primary)] bg-[var(--primary)]/15 text-[var(--primary)]"
+								? "border-[var(--palette-teal-300)] bg-[rgba(94,234,212,0.16)] text-[var(--palette-teal-200)]"
 								: "border-[var(--line)] text-[var(--ink)]"
 						}`}
 						title="Внести норму патологии в медицинскую карту"
-						leftIcon={<CheckCircle2 size={15} className="text-[var(--primary)] shrink-0" />}
+						leftIcon={<CheckCircle2 size={15} className="text-[var(--palette-teal-200)] shrink-0" />}
 					>
 						<span>Норма</span>
 					</DenteButton>
@@ -288,12 +288,12 @@ export const ViewerToolbar: React.FC<ViewerToolbarProps> = ({ state, props }) =>
 					onClick={handleInsertNorma}
 					className={`px-2.5 font-medium text-xs gap-1.5 whitespace-nowrap ${
 						isNormaApplied
-							? "border-[var(--primary)] bg-[var(--primary)]/15 text-[var(--primary)]"
+							? "border-[var(--palette-teal-300)] bg-[rgba(94,234,212,0.16)] text-[var(--palette-teal-200)]"
 							: "border-[var(--line)] text-[var(--ink)]"
 					}`}
 					data-testid="btn-sensor-norma"
 					title="Внести заключение о норме в медицинскую карту"
-					leftIcon={<CheckCircle2 size={12} className="text-[var(--primary)] shrink-0" />}
+					leftIcon={<CheckCircle2 size={12} className="text-[var(--palette-teal-200)] shrink-0" />}
 				>
 					<span>{isNormaApplied ? "Норма внесена" : "Норма: патологии нет"}</span>
 				</DenteButton>

@@ -38,7 +38,7 @@ export const CbctHeaderPatientInfo: React.FC<CbctHeaderPatientInfoProps> = ({
 
 	return (
 		<div className="flex items-center gap-2 min-w-0 flex-1">
-			<div className="w-7 h-7 max-sm:w-9 max-sm:h-9 rounded-lg bg-[var(--primary)]/15 border border-[var(--primary)]/30 flex items-center justify-center text-[var(--primary)] flex-shrink-0">
+			<div className="w-7 h-7 max-sm:w-9 max-sm:h-9 rounded-lg bg-[rgba(94,234,212,0.16)] border border-[rgba(94,234,212,0.45)] flex items-center justify-center text-[var(--palette-teal-200)] flex-shrink-0">
 				<DicomCube3D className="w-4 h-4" />
 			</div>
 			<div className="sm:hidden flex flex-col justify-center min-w-0 leading-tight">

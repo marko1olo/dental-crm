@@ -43,7 +43,7 @@ export const DirectRvgProjectionSelector: React.FC<DirectRvgProjectionSelectorPr
 		<div className="rvg-dock-section" data-testid="rvg-projection-dock-section">
 			<div className="rvg-section-header">
 				<span className="rvg-section-header-title">
-					<Layers className="w-3.5 h-3.5 text-teal-500 dark:text-teal-400" />
+					<Layers className="w-3.5 h-3.5 text-[var(--palette-teal-300)]" />
 					Анатомическая зона и проекция
 				</span>
 			</div>
@@ -100,15 +100,15 @@ export const DirectRvgProjectionSelector: React.FC<DirectRvgProjectionSelectorPr
 			{/* 3. Sensor readiness note (shown only when connected — no 3x duplicate of disconnected status) */}
 			{isDetected && (
 				<div
-					className="flex items-center gap-2 p-2 rounded-lg bg-teal-500/10 border border-teal-500/25 text-teal-200"
+					className="flex items-center gap-2 p-2 rounded-lg bg-[rgba(94,234,212,0.14)] border border-[rgba(94,234,212,0.40)] text-[var(--palette-teal-200)]"
 					data-testid="rvg-auto-trigger-status"
 				>
-					<Activity className="w-4 h-4 text-teal-400 shrink-0" />
+					<Activity className="w-4 h-4 text-[var(--palette-teal-300)] shrink-0" />
 					<div className="min-w-0 flex-1 flex items-center justify-between gap-2">
 						<span className="text-xs font-medium truncate">
 							Ожидание снимка из папки приёма
 						</span>
-						<span className="text-[11px] px-1.5 py-0.5 rounded bg-teal-500/20 text-teal-200 font-semibold shrink-0">
+						<span className="text-[11px] px-1.5 py-0.5 rounded bg-[rgba(94,234,212,0.18)] text-[var(--palette-teal-200)] font-semibold shrink-0">
 							Готов
 						</span>
 					</div>

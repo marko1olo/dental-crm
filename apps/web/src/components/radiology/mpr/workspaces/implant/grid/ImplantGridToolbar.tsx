@@ -113,7 +113,7 @@ export const ImplantGridToolbar: React.FC<ImplantGridToolbarProps> = ({
 					onClick={onToggleMorphometry}
 					style={{ paddingInline: 7 }}
 					className={`h-7 min-h-0 rounded-lg text-[11px] font-medium border gap-1 ${
-						showMorphometryLines ? "bg-[var(--primary)]/15 text-[var(--primary)] border-[var(--primary)]/40" : "bg-[var(--paper-soft)] text-[var(--ink-muted)] border-[var(--line)]"
+						showMorphometryLines ? "bg-[rgba(94,234,212,0.16)] text-[var(--palette-teal-200)] border-[rgba(94,234,212,0.45)]" : "bg-[var(--paper-soft)] text-[var(--ink-muted)] border-[var(--line)]"
 					}`}
 					title={showMorphometryLines ? "Скрыть замеры гребня" : "Показать замеры ширины гребня"}
 					data-testid="cbct-grid-toggle-calipers"

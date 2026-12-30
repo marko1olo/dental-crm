@@ -178,7 +178,7 @@ export const ConsultationTopToolbar: React.FC<ConsultationTopToolbarProps> = ({
 						onClick={() => onSelectTool("pan")}
 						className={`h-auto px-2 py-0.5 rounded text-[11px] font-semibold gap-1 ${
 							activeTool === "pan"
-								? "bg-[var(--teal-surface)] text-[var(--primary)]"
+								? "bg-[var(--teal-surface)] text-[var(--palette-teal-200)]"
 								: "text-[var(--ink-muted)] hover:text-[var(--ink)]"
 						}`}
 						data-testid="btn-tool-pan"
@@ -212,7 +212,7 @@ export const ConsultationTopToolbar: React.FC<ConsultationTopToolbarProps> = ({
 						onClick={() => onSelectTool("arrow")}
 						className={`h-auto px-2 py-0.5 rounded text-[11px] font-semibold gap-1 ${
 							activeTool === "arrow"
-								? "bg-[var(--teal-surface)] text-[var(--primary)]"
+								? "bg-[var(--teal-surface)] text-[var(--palette-teal-200)]"
 								: "text-[var(--ink-muted)] hover:text-[var(--ink)]"
 						}`}
 						data-testid="btn-tool-arrow"
@@ -229,7 +229,7 @@ export const ConsultationTopToolbar: React.FC<ConsultationTopToolbarProps> = ({
 						onClick={() => onSelectTool("pencil")}
 						className={`h-auto px-2 py-0.5 rounded text-[11px] font-semibold gap-1 ${
 							activeTool === "pencil"
-								? "bg-[var(--teal-surface)] text-[var(--primary)]"
+								? "bg-[var(--teal-surface)] text-[var(--palette-teal-200)]"
 								: "text-[var(--ink-muted)] hover:text-[var(--ink)]"
 						}`}
 						data-testid="btn-tool-pencil"
@@ -261,7 +261,7 @@ export const ConsultationTopToolbar: React.FC<ConsultationTopToolbarProps> = ({
 					className={`h-auto px-2 py-0.5 rounded text-[11px] font-semibold gap-1 shadow-none ${
 						isSyncNav
 							? "bg-[#064e3b] border-[#00C853] text-[#34d399] hover:bg-[#064e3b]/90"
-							: "bg-[#0f172a] border-[#334155] text-slate-400 hover:text-white hover:bg-[#0f172a]/90"
+							: "bg-[var(--palette-graphite-900)] border-[rgba(150,180,172,0.28)] text-[var(--palette-graphite-200)] hover:text-[var(--palette-graphite-100)] hover:bg-[var(--palette-graphite-850)]"
 					}`}
 					data-testid="btn-toggle-sync-nav"
 					title={
@@ -322,7 +322,7 @@ export const ConsultationTopToolbar: React.FC<ConsultationTopToolbarProps> = ({
 					variant="secondary"
 					size="sm"
 					onClick={onInsertProtocol}
-					className="h-auto px-2.5 py-1 rounded font-bold text-[11px] bg-[var(--teal-surface)] border-[var(--primary)]/40 text-[var(--primary)] hover:bg-[var(--primary)] hover:text-white gap-1 shadow-none"
+					className="h-auto px-2.5 py-1 rounded font-bold text-[11px] bg-[var(--teal-surface)] border-[rgba(94,234,212,0.45)] text-[var(--palette-teal-200)] hover:bg-[var(--palette-teal-700)] hover:text-white gap-1 shadow-none"
 					data-testid="btn-insert-consultation-note"
 					title="Внести факт проведения визуальной консультации в медицинскую карту"
 					leftIcon={<Zap size={12} />}

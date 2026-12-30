@@ -37,7 +37,7 @@ export const CbctSidebarImplantSafetyPanel: React.FC<CbctSidebarImplantSafetyPan
 							<ShieldAlert className="w-3.5 h-3.5" /> Риск
 						</span>
 					) : (
-						<span className="flex items-center gap-1 text-[10px] text-[var(--primary)] font-bold">
+						<span className="flex items-center gap-1 text-[10px] text-[var(--palette-teal-200)] font-bold">
 							<ShieldCheck className="w-3.5 h-3.5" /> {clinicalMessageRu === "Канал не размечен" ? "Без разметки" : "Безопасно"}
 						</span>
 					)}

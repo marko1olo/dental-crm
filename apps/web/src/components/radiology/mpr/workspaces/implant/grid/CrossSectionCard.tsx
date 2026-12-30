@@ -59,7 +59,7 @@ export const CrossSectionCard: React.FC<CrossSectionCardProps> = ({
 		<div
 			onClick={onClick}
 			className={`flex flex-col min-h-0 rounded-lg overflow-hidden transition-all cursor-pointer relative bg-black select-none ${
-				isActive ? "border-2 border-[var(--primary)] ring-1 ring-[var(--primary)]/50 shadow-sm" : "border border-[var(--line)] hover:border-[var(--primary)]/50"
+				isActive ? "border-2 border-[var(--palette-teal-300)] ring-1 ring-[rgba(94,234,212,0.5)] shadow-sm" : "border border-[var(--line)] hover:border-[rgba(94,234,212,0.55)]"
 			}`}
 			data-testid={`cbct-cross-section-card-${sliceIdx}`}
 			role="button" tabIndex={0} aria-pressed={isActive}

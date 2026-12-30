@@ -105,7 +105,7 @@ export const ViewerCanvasViewport: React.FC<ViewerCanvasViewportProps> = ({ stat
 					data-testid="sensor-viewer-empty-placeholder"
 				>
 					<div className="w-14 h-14 rounded-2xl bg-[var(--paper)] border border-[var(--line)] flex items-center justify-center shadow-sm">
-						<Scan size={32} className="text-[var(--primary)]" />
+						<Scan size={32} className="text-[var(--palette-teal-200)]" />
 					</div>
 					<div className="text-center max-w-sm">
 						<h3 className="text-sm font-semibold text-[var(--ink)] mb-1">Снимки пока не загружены</h3>

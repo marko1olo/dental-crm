@@ -118,7 +118,7 @@ export const HotFolderFdiSelector: React.FC<HotFolderFdiSelectorProps> = ({
 
 				<div className="flex items-center justify-between gap-2 pt-1">
 					<p className="hfi-selected-teeth-summary m-0">
-						Выбрано: <strong className="text-teal-300 font-mono">{selectedTeeth.join(", ") || "—"}</strong>
+						Выбрано: <strong className="text-[var(--palette-teal-200)] font-mono">{selectedTeeth.join(", ") || "—"}</strong>
 						{selectedTeeth.length === 1 && selectedTeeth[0] && FDI_TOOTH_NAMES[selectedTeeth[0]] && (
 							<span className="block text-[10px] text-gray-400 mt-0.5">
 								{FDI_TOOTH_NAMES[selectedTeeth[0]]}

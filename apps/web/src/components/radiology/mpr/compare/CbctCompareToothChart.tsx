@@ -215,7 +215,7 @@ export const CbctCompareToothChart: React.FC<CbctCompareToothChartProps> = ({
 				</span>
 				<div className="flex flex-wrap items-center gap-2 text-[11px] text-[var(--ink-muted)]">
 					<span className="inline-flex items-center gap-1">
-						<span className="w-2 h-2 rounded-full bg-teal-500 inline-block" />
+						<span className="w-2 h-2 rounded-full bg-[var(--palette-teal-300)] inline-block" />
 						до 0,8 мм
 					</span>
 					<span className="inline-flex items-center gap-1">

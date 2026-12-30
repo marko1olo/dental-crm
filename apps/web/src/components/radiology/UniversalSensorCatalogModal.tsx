@@ -96,7 +96,7 @@ export const UniversalSensorCatalogModal: React.FC<UniversalSensorCatalogModalPr
 			testId="universal-sensor-catalog-modal"
 			footer={
 				<div className="flex items-center gap-1.5 text-xs text-[var(--ink-muted)] truncate">
-					<ShieldCheck size={14} className="text-[var(--primary)] shrink-0" />
+					<ShieldCheck size={14} className="text-[var(--primary-text)] shrink-0" />
 					<span className="truncate">Бесконфликтный захват: совместим с внешними программами и Hot Folder</span>
 				</div>
 			}
@@ -139,7 +139,7 @@ export const UniversalSensorCatalogModal: React.FC<UniversalSensorCatalogModalPr
 				<div className="flex-1 overflow-y-auto p-3 sm:p-4 space-y-2.5" data-testid="sensor-catalog-list">
 					{filteredSensors.length === 0 ? (
 						<div className="py-12 text-center text-[var(--muted)] space-y-2">
-							<HardDrive size={32} className="mx-auto opacity-40 text-teal-400" />
+							<HardDrive size={32} className="mx-auto opacity-40 text-[var(--primary-text)]" />
 							<p className="text-sm font-semibold">Модели по запросу не найдены</p>
 							<p className="text-xs">Попробуйте изменить поисковый запрос или фильтр по бренду</p>
 						</div>
@@ -153,8 +153,8 @@ export const UniversalSensorCatalogModal: React.FC<UniversalSensorCatalogModalPr
 									onClick={() => onSelectSensor(sensor)}
 									className={`p-3 rounded-xl border transition-all cursor-pointer flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
 										isSelected
-											? "bg-teal-500/10 border-teal-500/40 shadow-sm"
-											: "bg-[var(--paper-soft)] border-[var(--line)] hover:border-teal-500/30"
+											? "bg-[var(--teal-soft)] border-[var(--primary)]/50 shadow-sm"
+											: "bg-[var(--paper-soft)] border-[var(--line)] hover:border-[var(--primary)]/40"
 									}`}
 									data-testid={`sensor-card-${sensor.id}`}
 								>
@@ -163,14 +163,14 @@ export const UniversalSensorCatalogModal: React.FC<UniversalSensorCatalogModalPr
 											<span className="text-xs sm:text-sm font-bold text-[var(--ink)]">
 												{sensor.name}
 											</span>
-											<span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-[var(--paper)] border border-[var(--line)] text-teal-400">
+											<span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-[var(--paper)] border border-[var(--line)] text-[var(--primary-text)]">
 												{sensor.brandName}
 											</span>
 											<span className="text-[11px] font-mono px-2 py-0.5 rounded-full bg-[var(--paper)] border border-[var(--line)] text-[var(--ink-muted)]">
 												{sensor.sensorSize}
 											</span>
 											{isSelected && (
-												<span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-teal-500/20 text-teal-400 border border-teal-500/30 flex items-center gap-1">
+												<span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-[var(--teal-soft)] text-[var(--primary-text)] border border-[var(--teal-border)] flex items-center gap-1">
 													<Check size={11} strokeWidth={3} />
 													Активен
 												</span>
@@ -178,7 +178,7 @@ export const UniversalSensorCatalogModal: React.FC<UniversalSensorCatalogModalPr
 										</div>
 
 										<div className="flex items-center gap-3 text-xs text-[var(--muted)] flex-wrap pt-0.5">
-											<span className="font-mono text-teal-300">
+											<span className="font-mono text-[var(--primary-text)]">
 												{sensor.resolution} ({sensor.pixelSpacing} мм)
 											</span>
 											<span>•</span>
@@ -205,9 +205,9 @@ export const UniversalSensorCatalogModal: React.FC<UniversalSensorCatalogModalPr
 											className="px-2.5 text-xs font-semibold gap-1.5"
 											title="Проверить отклик сенсора"
 											data-testid={`btn-test-sensor-${sensor.id}`}
-											leftIcon={<Activity size={13} className={`shrink-0 ${isTesting ? "animate-spin text-teal-400" : "text-emerald-400"}`} />}
+											leftIcon={<Activity size={13} className={`shrink-0 ${isTesting ? "animate-spin text-[var(--primary-text)]" : "text-[var(--ok-fg)]"}`} />}
 										>
-											<span>{isTesting ? "Проверка..." : "Тест"}</span>
+											<span>{isTesting ? "Проверка" : "Тест"}</span>
 										</DenteButton>
 
 										<DenteButton

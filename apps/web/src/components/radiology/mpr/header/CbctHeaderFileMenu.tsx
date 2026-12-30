@@ -204,7 +204,7 @@ export const CbctHeaderFileMenu: React.FC<CbctHeaderFileMenuProps> = ({
 							onClick={() => runAndClose(onOpenDicomFolder)}
 							data-testid="cbct-file-open-folder-btn"
 							className={itemCls}
-							leftIcon={<FolderOpen className="w-4 h-4 shrink-0 text-[var(--primary)]" />}
+							leftIcon={<FolderOpen className="w-4 h-4 shrink-0 text-[var(--palette-teal-200)]" />}
 						>
 							Открыть папку КТ
 						</DenteButton>
@@ -218,7 +218,7 @@ export const CbctHeaderFileMenu: React.FC<CbctHeaderFileMenuProps> = ({
 							onClick={() => runAndClose(onOpenDicomZip)}
 							data-testid="cbct-file-open-zip-btn"
 							className={itemCls}
-							leftIcon={<FileArchive className="w-4 h-4 shrink-0 text-[var(--primary)]" />}
+							leftIcon={<FileArchive className="w-4 h-4 shrink-0 text-[var(--palette-teal-200)]" />}
 						>
 							Открыть архив ZIP
 						</DenteButton>
@@ -242,7 +242,7 @@ export const CbctHeaderFileMenu: React.FC<CbctHeaderFileMenuProps> = ({
 							onClick={() => runAndClose(onOpenComparisonSplit)}
 							data-testid="cbct-file-compare-btn"
 							className={itemCls}
-							leftIcon={<GitCompareArrows className="w-4 h-4 shrink-0 text-[var(--primary)]" />}
+							leftIcon={<GitCompareArrows className="w-4 h-4 shrink-0 text-[var(--palette-teal-200)]" />}
 						>
 							Вторая КТ для сравнения
 						</DenteButton>
@@ -268,7 +268,7 @@ export const CbctHeaderFileMenu: React.FC<CbctHeaderFileMenuProps> = ({
 							onClick={() => runAndClose(onCopySnapshotToClipboard)}
 							data-testid="cbct-file-export-png-btn"
 							className={itemCls}
-							leftIcon={<Camera className="w-4 h-4 shrink-0 text-[var(--primary)]" />}
+							leftIcon={<Camera className="w-4 h-4 shrink-0 text-[var(--palette-teal-200)]" />}
 						>
 							Снимок окна в PNG
 						</DenteButton>
@@ -282,7 +282,7 @@ export const CbctHeaderFileMenu: React.FC<CbctHeaderFileMenuProps> = ({
 							onClick={() => runAndClose(onCaptureReportShot)}
 							data-testid="cbct-file-capture-shot-btn"
 							className={itemCls}
-							leftIcon={<Images className="w-4 h-4 shrink-0 text-[var(--primary)]" />}
+							leftIcon={<Images className="w-4 h-4 shrink-0 text-[var(--palette-teal-200)]" />}
 						>
 							Снимки для заключения
 						</DenteButton>
@@ -296,7 +296,7 @@ export const CbctHeaderFileMenu: React.FC<CbctHeaderFileMenuProps> = ({
 							onClick={() => runAndClose(onExportBoneStl)}
 							data-testid="cbct-file-export-stl-btn"
 							className={itemCls}
-							leftIcon={<Download className="w-4 h-4 shrink-0 text-[var(--primary)]" />}
+							leftIcon={<Download className="w-4 h-4 shrink-0 text-[var(--palette-teal-200)]" />}
 						>
 							Модель кости в STL
 						</DenteButton>
@@ -310,7 +310,7 @@ export const CbctHeaderFileMenu: React.FC<CbctHeaderFileMenuProps> = ({
 							onClick={() => runAndClose(onExportNiftiVolume)}
 							data-testid="cbct-file-export-nifti-btn"
 							className={itemCls}
-							leftIcon={<Box className="w-4 h-4 shrink-0 text-[var(--primary)]" />}
+							leftIcon={<Box className="w-4 h-4 shrink-0 text-[var(--palette-teal-200)]" />}
 						>
 							Объём в NIfTI (.nii)
 						</DenteButton>
@@ -324,7 +324,7 @@ export const CbctHeaderFileMenu: React.FC<CbctHeaderFileMenuProps> = ({
 							onClick={() => runAndClose(onExportPdfReport)}
 							data-testid="cbct-file-export-pdf-btn"
 							className={itemCls}
-							leftIcon={<FileText className="w-4 h-4 shrink-0 text-[var(--primary)]" />}
+							leftIcon={<FileText className="w-4 h-4 shrink-0 text-[var(--palette-teal-200)]" />}
 						>
 							Отчёт А4 для печати
 						</DenteButton>
@@ -338,7 +338,7 @@ export const CbctHeaderFileMenu: React.FC<CbctHeaderFileMenuProps> = ({
 							onClick={() => runAndClose(onExportAnonymizedCopy)}
 							data-testid="cbct-file-export-anonymized-btn"
 							className={itemCls}
-							leftIcon={<ShieldCheck className="w-4 h-4 shrink-0 text-[var(--primary)]" />}
+							leftIcon={<ShieldCheck className="w-4 h-4 shrink-0 text-[var(--palette-teal-200)]" />}
 						>
 							Копия КТ без имени
 						</DenteButton>

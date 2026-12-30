@@ -40,7 +40,7 @@ export const HotFolderDirectoryConfig: React.FC<HotFolderDirectoryConfigProps> =
 					className="hfi-rescan-btn [&.dente-ui-btn]:h-7 [&.dente-ui-btn]:min-h-[28px] [&.dente-ui-btn]:px-2"
 					data-testid="hfi-rescan-btn"
 					title="Обновить каталог автозахвата снимков"
-					leftIcon={<RefreshCw className={`w-3 h-3 ${isScanning ? "animate-spin text-teal-400" : ""}`} />}
+					leftIcon={<RefreshCw className={`w-3 h-3 ${isScanning ? "animate-spin text-[var(--palette-teal-300)]" : ""}`} />}
 				>
 					<span>{isScanning ? "Поиск..." : "Обновить"}</span>
 				</DenteButton>

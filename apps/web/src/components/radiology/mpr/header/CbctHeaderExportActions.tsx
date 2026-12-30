@@ -85,7 +85,7 @@ export const CbctHeaderExportActions: React.FC<CbctHeaderExportActionsProps> = (
 						onClick={handleExportToEmr}
 						className="gap-1.5 shadow-none"
 						title="Сохранить протокол в медицинскую карту приёма"
-						leftIcon={<Sparkles className={`w-3.5 h-3.5 ${hasVolume && !handleExportCbctToFinance ? "text-current" : "text-[var(--primary)]"}`} />}
+						leftIcon={<Sparkles className={`w-3.5 h-3.5 ${hasVolume && !handleExportCbctToFinance ? "text-current" : "text-[var(--palette-teal-200)]"}`} />}
 					>
 						<span className="max-xl:hidden">В карту</span>
 					</DenteButton>

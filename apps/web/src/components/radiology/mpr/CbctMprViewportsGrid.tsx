@@ -107,7 +107,7 @@ export const CbctMprViewportsGrid: React.FC<CbctMprViewportsGridProps> = (props)
 							className="pointer-events-none shrink-0 flex items-center justify-between gap-2 max-md:gap-1.5 px-3 max-md:px-2.5 py-1 min-h-[30px] border-t border-[var(--line)] bg-[var(--paper-strong)] text-xs text-[var(--ink)]"
 						>
 							<div className="flex items-center gap-2 max-md:gap-1.5 min-w-0">
-								<Loader2 className="w-3.5 h-3.5 animate-spin text-[var(--primary)] shrink-0" />
+								<Loader2 className="w-3.5 h-3.5 animate-spin text-[var(--palette-teal-200)] shrink-0" />
 								<span className="hidden sm:inline font-medium whitespace-nowrap truncate">
 									{loadingStatusText}
 								</span>
@@ -121,7 +121,7 @@ export const CbctMprViewportsGrid: React.FC<CbctMprViewportsGridProps> = (props)
 									/>
 								</div>
 								{clampedProgress > 0 && !statusIncludesPercent && (
-									<span className="hidden sm:inline font-sans tabular-nums text-[11px] font-semibold text-[var(--primary)] shrink-0">
+									<span className="hidden sm:inline font-sans tabular-nums text-[11px] font-semibold text-[var(--palette-teal-200)] shrink-0">
 										{clampedProgress}%
 									</span>
 								)}

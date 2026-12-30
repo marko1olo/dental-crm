@@ -64,7 +64,7 @@ export const CbctLesionVolumeCard: React.FC<CbctLesionVolumeCardProps> = ({
 		>
 			<summary className="flex items-center justify-between px-2.5 py-2 max-md:min-h-[44px] cursor-pointer select-none bg-[var(--paper-soft)]/70 hover:bg-[var(--paper-soft)] text-xs font-medium text-[var(--ink)] list-none">
 				<span className="inline-flex items-center gap-1.5 min-w-0">
-					<Ruler className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />
+					<Ruler className="w-3.5 h-3.5 text-[var(--palette-teal-200)] shrink-0" />
 					<span className="truncate">Объём очага</span>
 				</span>
 				<ChevronDown className="w-3.5 h-3.5 text-[var(--ink-muted)] group-open:rotate-180 transition-transform shrink-0" />

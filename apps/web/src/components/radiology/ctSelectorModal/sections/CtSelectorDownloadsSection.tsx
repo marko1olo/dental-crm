@@ -23,7 +23,7 @@ export const CtSelectorDownloadsSection: React.FC<CtSelectorDownloadsSectionProp
 		>
 			<div className="flex items-center justify-between gap-3 flex-wrap">
 				<div className="flex items-center gap-2">
-					<FolderDown className="w-4 h-4 text-teal-600 dark:text-teal-400 shrink-0" />
+					<FolderDown className="w-4 h-4 text-[var(--primary-text)] shrink-0" />
 					<h3 className="text-xs font-semibold text-[var(--ink)] m-0">
 						Свежие КТ из папки «Загрузки»
 					</h3>
@@ -57,11 +57,11 @@ export const CtSelectorDownloadsSection: React.FC<CtSelectorDownloadsSectionProp
 					{downloads.map((item) => (
 						<div
 							key={item.id}
-							className="p-3 rounded-xl border border-[var(--line)] bg-[var(--paper)] flex items-center justify-between gap-3 hover:border-teal-500/40 transition-all shadow-xs"
+							className="p-3 rounded-xl border border-[var(--line)] bg-[var(--paper)] flex items-center justify-between gap-3 hover:border-[var(--primary)] transition-all shadow-xs"
 							data-testid={`ct-download-item-${item.id}`}
 						>
 							<div className="flex items-center gap-2.5 min-w-0">
-								<div className="w-8 h-8 rounded-lg bg-teal-500/10 text-teal-600 border border-teal-500/20 flex items-center justify-center shrink-0">
+								<div className="w-8 h-8 rounded-lg bg-[var(--teal-surface)] text-[var(--primary-text)] border border-[var(--teal-border)] flex items-center justify-center shrink-0">
 									<FileArchive size={16} />
 								</div>
 								<div className="min-w-0">

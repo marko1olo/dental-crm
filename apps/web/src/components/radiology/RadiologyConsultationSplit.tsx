@@ -41,6 +41,7 @@ export const RadiologyConsultationSplit: React.FC<RadiologyConsultationSplitProp
 		<div
 			ref={ctrl.containerRef}
 			data-testid="radiology-consultation-split"
+			data-radiology-darkroom="true"
 			data-theme="dark"
 			style={{
 				position: ctrl.isFullscreen ? "fixed" : "relative",

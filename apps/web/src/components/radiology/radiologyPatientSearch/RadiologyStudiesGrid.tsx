@@ -57,7 +57,7 @@ export const RadiologyStudiesGrid: React.FC<RadiologyStudiesGridProps> = ({
 							onClick={() => onSelectDatePreset(tab.id)}
 							className={`h-auto min-h-[54px] flex-col items-center justify-center py-2.5 px-2 rounded-lg border text-center gap-0 ${
 								isSelected
-									? "bg-[var(--paper)] text-[var(--primary)] border-[var(--primary)]/40 shadow-xs font-semibold hover:bg-[var(--paper)]"
+									? "bg-[var(--paper)] text-[var(--primary-text)] border-[var(--teal-border)] shadow-xs font-semibold hover:bg-[var(--paper)]"
 									: "bg-transparent text-[var(--ink)] border-transparent hover:bg-[var(--paper)]/60 font-medium"
 							}`}
 							data-testid={`tactile-date-${tab.id}`}
