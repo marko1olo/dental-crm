@@ -49,6 +49,12 @@ export async function handleVkWebhook(
 
 	if (body.type === "confirmation") {
 		const confirmationCode = await getVkConfirmationCode(organizationId);
+		if (!confirmationCode) {
+			return {
+				statusCode: 503,
+				payload: "Service Unavailable: VK confirmation code is not configured",
+			};
+		}
 		return {
 			statusCode: 200,
 			payload: confirmationCode,

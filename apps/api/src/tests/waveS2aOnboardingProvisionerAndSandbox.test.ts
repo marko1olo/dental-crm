@@ -39,6 +39,7 @@ import {
 	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "./support/fixtureOrganizations.js";
+import { endPool } from "../db/client.js";
 import {
 	closeAllTenantTestApps,
 	createIdempotentTenantTestApp,
@@ -287,6 +288,7 @@ describe("Wave S2-A: AI Provisioner v2, Onboarding v2 & Training Sandbox Isolati
 		invalidateStaffSessionCache(OWNER_SB_ID, ORG_SANDBOX_ID);
 		await closeAllTenantTestApps();
 		await purgeFixtureOrganizations([ORG_AI_ID, ORG_V2_ID, ORG_SANDBOX_ID]);
+		await endPool();
 	});
 
 	it("1. configureClinicSetupTool supports dryRun, preserves onboardingCompleted flag, writes *Kopecks & 30-day shifts, and omits fake ATOL serials", async () => {

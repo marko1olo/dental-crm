@@ -236,7 +236,7 @@ describe("Package C: Prints, Finance, Pricelist & Lab Phantom Eradication", () =
 			assert.equal(paymentsHtml.includes("ИТОГО К ВОЗВРАТУ:"), false);
 			assert.equal(paymentsHtml.includes("НАЛИЧНЫМИ:"), false);
 
-			assert.ok(itemsHtml.includes("Предмет расчета (услуги)"));
+			assert.ok(itemsHtml.includes("Предмет расчёта (услуги)"));
 			assert.ok(itemsHtml.includes("Без НДС"));
 			assert.ok(itemsHtml.includes("Вычет, код 01"));
 			assert.equal(itemsHtml.includes("НДС: БЕЗ НДС"), false);

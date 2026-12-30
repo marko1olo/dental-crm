@@ -40,7 +40,7 @@ export function IncomingCallCapsuleBar({ ctrl }: IncomingCallHeaderBarProps): Re
 					{lastVisitText}
 				</span>
 				{hasAcutePain && (
-					<span className="inline-flex items-center gap-1 text-[11px] font-black text-[var(--danger)] bg-[var(--danger-soft)] border border-[var(--danger-soft)] px-1.5 py-0.5 rounded-full shrink-0" data-testid="capsule-acute-pain-chip" title="Острая боль!">
+					<span className="inline-flex items-center gap-1 text-[11px] font-black text-[var(--danger)] bg-[var(--danger-soft)] border border-[var(--danger-soft)] px-1.5 py-0.5 rounded-full shrink-0" data-testid="capsule-acute-pain-chip" title="Острая боль">
 						<Zap size={11} className="shrink-0" /><span className="hidden sm:inline">Острая боль</span>
 					</span>
 				)}

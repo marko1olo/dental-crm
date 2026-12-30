@@ -1,11 +1,12 @@
 import { and, eq } from "drizzle-orm";
-import type { FastifyInstance } from "fastify";
+import type { FastifyInstance, FastifyRequest } from "fastify";
 import {
 	defineStreamRoute,
 	defineTenantMutation,
 	defineTenantQuery,
 } from "../../core/routeFactories.js";
 import { denteVkBotConfigs } from "../../db/schema.js";
+import { resolveSafePublicOrigin } from "../../lib/publicOrigin.js";
 import { OmnichannelTokenVault } from "../../services/bots/OmnichannelTokenVault.js";
 import { VkApiClient } from "../../services/bots/VkApiClient.js";
 import { resolveDecryptedWebhookSecret } from "../../services/bots/webhookSecretAndReplay.js";
@@ -15,6 +16,17 @@ import { connectBotSchema, testVkMessageSchema, verifyBotSchema } from "./schema
 const VK_AUTH = {
 	allowClinicTokenWithoutStaff: true,
 } as const;
+
+function buildSafeVkWebhookUrl(
+	request: FastifyRequest,
+	organizationId: string,
+): string | null {
+	const safeOrigin = resolveSafePublicOrigin(request, {
+		allowLocalhostFallback: false,
+	});
+	if (!safeOrigin) return null;
+	return VkApiClient.buildWebhookUrl(safeOrigin, organizationId);
+}
 
 export function registerVkBotRoutes(server: FastifyInstance): void {
 	/**
@@ -33,8 +45,7 @@ export function registerVkBotRoutes(server: FastifyInstance): void {
 				.where(eq(denteVkBotConfigs.organizationId, orgId))
 				.limit(1);
 
-			const reqHost = request.headers.host || "crm.dente.app";
-			const defaultWebhookUrl = VkApiClient.buildWebhookUrl(reqHost, orgId);
+			const defaultWebhookUrl = buildSafeVkWebhookUrl(request, orgId);
 
 			if (!config) {
 				return reply.send({
@@ -77,7 +88,7 @@ export function registerVkBotRoutes(server: FastifyInstance): void {
 				confirmationCode: null,
 				confirmationCodeMasked,
 				hasConfirmationCode: Boolean(config.confirmationCode),
-				webhookUrl: config.webhookUrl || defaultWebhookUrl,
+				webhookUrl: config.webhookUrl?.trim() || defaultWebhookUrl,
 				isEnabled: config.isEnabled,
 				isActive: config.isActive,
 				updatedAt: config.updatedAt ? config.updatedAt.toISOString() : null,
@@ -115,6 +126,7 @@ export function registerVkBotRoutes(server: FastifyInstance): void {
 						tokenSecretRef: denteVkBotConfigs.tokenSecretRef,
 						secretKey: denteVkBotConfigs.secretKey,
 						confirmationCode: denteVkBotConfigs.confirmationCode,
+						webhookUrl: denteVkBotConfigs.webhookUrl,
 					})
 					.from(denteVkBotConfigs)
 					.where(eq(denteVkBotConfigs.organizationId, orgId))
@@ -173,8 +185,8 @@ export function registerVkBotRoutes(server: FastifyInstance): void {
 			// Шифрование токена и secretKey через AES-256-GCM с привязкой к organizationId
 			// Если secretKey или confirmationCode не переданы при обновлении, сохраняем существующие значения из БД!
 			const encryptedToken = OmnichannelTokenVault.encrypt(effectiveGroupToken, orgId);
-			const reqHost = request.headers.host || "crm.dente.app";
-			const webhookUrl = VkApiClient.buildWebhookUrl(reqHost, orgId);
+			const safeWebhookUrl = buildSafeVkWebhookUrl(request, orgId);
+			const webhookUrl = safeWebhookUrl ?? (existingCfg?.webhookUrl?.trim() || null);
 
 			const trimmedSecretKey = secretKey?.trim() || "";
 			const existingDecryptedSecret = existingCfg?.secretKey

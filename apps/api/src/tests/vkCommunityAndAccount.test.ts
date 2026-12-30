@@ -126,7 +126,29 @@ describe("VK Integration: Community Bot, Personal Account & Webhook", () => {
 		assert.equal(body.configured, false);
 		assert.ok(body.secretKey, "secretKey должен быть сгенерирован автоматически");
 		assert.ok(body.confirmationCode, "confirmationCode должен быть сгенерирован автоматически");
-		assert.ok(body.webhookUrl.includes(`/api/public/${ORG_ID}/vk/webhook`), "webhookUrl содержит правильный путь");
+		assert.equal(body.webhookUrl, null, "Без доверенного origin webhookUrl не должен подставлять Host");
+
+		const prevOrigin = process.env.DENTE_PUBLIC_ORIGIN;
+		try {
+			process.env.DENTE_PUBLIC_ORIGIN = "https://clinic.example.ru";
+			const trustedRes = await app.inject({
+				method: "GET",
+				url: "/api/vk/bot/settings",
+				headers: {
+					[CLINIC_TOKEN_HEADER]: clinicToken,
+					host: "evil.example",
+				},
+			});
+			assert.equal(trustedRes.statusCode, 200);
+			const trustedBody = JSON.parse(trustedRes.body);
+			assert.equal(
+				trustedBody.webhookUrl,
+				`https://clinic.example.ru/api/public/${ORG_ID}/vk/webhook`,
+			);
+		} finally {
+			if (prevOrigin === undefined) delete process.env.DENTE_PUBLIC_ORIGIN;
+			else process.env.DENTE_PUBLIC_ORIGIN = prevOrigin;
+		}
 	});
 
 	test("POST /api/vk/bot/connect — подключает сообщество ВК через POST VK API 5.199 без mock_vk_* обхода", async () => {

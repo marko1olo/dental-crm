@@ -24,6 +24,7 @@ import {
 } from "../core/routeFactories.js";
 import type { TenantDb } from "../db/client.js";
 import { withTenantReadCtx } from "../db/rls.js";
+import { resolveSafePublicOrigin } from "../lib/publicOrigin.js";
 import {
 	appointments,
 	chairs,
@@ -328,6 +329,18 @@ const doctorIdOptionalParamsSchema = z
 		doctorId: z.string().optional(),
 	})
 	.strict();
+
+function buildSafeWebcalUrl(
+	request: FastifyRequest,
+	feedPath: string,
+): string | null {
+	const safeOrigin = resolveSafePublicOrigin(request, {
+		allowLocalhostFallback: false,
+	});
+	if (!safeOrigin) return null;
+	const webcal = buildWebcalUrl(feedPath, safeOrigin);
+	return webcal || null;
+}
 
 export async function registerYandexCalendarRoutes(app: FastifyInstance) {
 	// OAuth URL для Яндекс.Календаря
@@ -732,11 +745,12 @@ export async function registerYandexCalendarRoutes(app: FastifyInstance) {
 				tokenVersion: version,
 			});
 
+			const feedPath = `/api/schedule/ical/doctor/${token}.ics`;
 			return {
 				doctorId: targetUser.id,
 				doctorName: targetUser.fullName,
-				feedUrl: `/api/schedule/ical/doctor/${token}.ics`,
-				webcalUrl: `webcal://${request.headers.host || "localhost"}/api/schedule/ical/doctor/${token}.ics`,
+				feedUrl: feedPath,
+				webcalUrl: buildSafeWebcalUrl(request, feedPath),
 				tokenVersion: version,
 				tokenCreatedAt: tokenMeta.rotatedAt || null,
 			};
@@ -822,7 +836,6 @@ export async function registerYandexCalendarRoutes(app: FastifyInstance) {
 			tokenVersion: newVersion,
 		});
 
-		const host = request.headers.host || "localhost";
 		const feedPath = `/api/schedule/ical/doctor/${newToken}.ics`;
 
 		return {
@@ -831,7 +844,7 @@ export async function registerYandexCalendarRoutes(app: FastifyInstance) {
 			doctorId: targetDoctorId,
 			doctorName: targetUser.fullName,
 			feedUrl: feedPath,
-			webcalUrl: `webcal://${host}${feedPath}`,
+			webcalUrl: buildSafeWebcalUrl(request, feedPath),
 			tokenVersion: newVersion,
 			rotatedAt,
 		};

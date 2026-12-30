@@ -36,7 +36,7 @@ export function buildQuickBookingComment(
 	formattedPhone: string,
 ): string {
 	if (slotType === "today_urgent") {
-		return `Острая боль! Внеочередная запись из звонка (${formattedPhone})`;
+		return `Острая боль — внеочередная запись из звонка (${formattedPhone})`;
 	}
 	if (slotType === "tomorrow") {
 		return `Запись на завтра из звонка (${formattedPhone})`;

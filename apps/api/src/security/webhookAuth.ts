@@ -212,9 +212,9 @@ export function verifyWebhookSecret(
 /**
  * Получение кода подтверждения Callback API для сообщества ВКонтакте.
  */
-export async function getVkConfirmationCode(organizationId: string): Promise<string> {
+export async function getVkConfirmationCode(organizationId: string): Promise<string | null> {
 	if (!UUID_REGEX.test(organizationId)) {
-		return process.env.VK_CONFIRMATION_TOKEN || "ok";
+		return null;
 	}
 	const [cfg] = await withTenantReadCtx(organizationId, async (tx) =>
 		tx
@@ -224,7 +224,7 @@ export async function getVkConfirmationCode(organizationId: string): Promise<str
 			.limit(1),
 	);
 
-	return cfg?.confirmationCode || process.env.VK_CONFIRMATION_TOKEN || "ok";
+	return cfg?.confirmationCode?.trim() || process.env.VK_CONFIRMATION_TOKEN?.trim() || null;
 }
 
 /**
@@ -272,6 +272,13 @@ export async function handleWebhookGetHandshake(
 	// VK Callback API GET fallback
 	if (channel === "vk" && query.type === "confirmation") {
 		const code = await getVkConfirmationCode(organizationId);
+		if (!code) {
+			return {
+				handled: true,
+				statusCode: 503,
+				payload: "Service Unavailable: VK confirmation code is not configured",
+			};
+		}
 		return { handled: true, statusCode: 200, payload: code };
 	}
 
