@@ -140,14 +140,25 @@ export async function registerAggregatorsRouteEndpoints(
 					: undefined;
 			const basePublicUrl = host ? `${proto}://${host}` : undefined;
 
-			const feed = await withTenantReadCtx(organizationId, (tx) =>
-				generateYandexMedicineYmlFeed(tx, {
-					organizationId,
-					orgSlug: params.orgSlug,
-					basePublicUrl,
-					bypassCache,
-				}),
-			);
+			let feed: Awaited<ReturnType<typeof generateYandexMedicineYmlFeed>>;
+			try {
+				feed = await withTenantReadCtx(organizationId, (tx) =>
+					generateYandexMedicineYmlFeed(tx, {
+						organizationId,
+						orgSlug: params.orgSlug,
+						basePublicUrl,
+						bypassCache,
+					}),
+				);
+			} catch (err: unknown) {
+				if (err instanceof AggregatorGatewayError) {
+					return reply.status(err.statusCode).send({
+						error: err.code,
+						message: err.message,
+					});
+				}
+				throw err;
+			}
 
 			return reply
 				.header("Content-Type", "application/xml; charset=utf-8")

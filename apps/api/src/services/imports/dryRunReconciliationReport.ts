@@ -115,7 +115,7 @@ const tortureMoneyValueSchema = z.union([z.string(), z.number()]);
 
 export const tortureImportRequestSchema = z
 	.object({
-		clinicName: z.string().trim().min(1).max(160).default("Стоматологическая клиника"),
+		clinicName: z.string().trim().max(160).default(""),
 		sourceName: z.string().trim().min(1).max(160).default("mis_export"),
 		sourceSystem: z
 			.enum(["ident", "d4w", "infodent", "1c", "excel", "auto"])
@@ -469,9 +469,12 @@ export function buildDryRunReconciliationPdfBuffer(
 		type: "text", x: 36, y: 806, font: "F2", size: 16, r: 1, g: 1, b: 1,
 		text: "АКТ СВЕРКИ ПЕРЕНОСА ДАННЫХ КЛИНИКИ",
 	});
+	const clinicTitlePart = report.clinicName.trim()
+		? `Клиника: ${truncatePdfText(report.clinicName, 48)}  |  `
+		: "";
 	ops.push({
 		type: "text", x: 36, y: 782, font: "F1", size: 10, r: 0.90, g: 0.98, b: 0.96,
-		text: `Клиника: ${truncatePdfText(report.clinicName, 48)}  |  Источник: ${report.sourceSystem}  |  Дата: ${report.generatedDateIso}`,
+		text: `${clinicTitlePart}Источник: ${report.sourceSystem}  |  Дата: ${report.generatedDateIso}`,
 	});
 
 	const approved = report.canApproveCutover;

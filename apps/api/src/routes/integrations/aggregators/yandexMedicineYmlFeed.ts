@@ -21,6 +21,7 @@ import {
 	isInternalTechnicalPosition,
 	resolveAllowedCategory,
 } from "../prodoctorov/index.js";
+import { AggregatorGatewayError } from "./aggregatorTransport.js";
 
 const YML_CACHE_TTL_MS = 5 * 60 * 1000;
 const ymlFeedCache = new BoundedTtlMap<string, { xml: string; generatedAtIso: string }>({
@@ -124,6 +125,7 @@ export async function generateYandexMedicineYmlFeed(
 		})
 		.from(clinics)
 		.where(eq(clinics.organizationId, params.organizationId))
+		.orderBy(asc(clinics.createdAt), asc(clinics.id))
 		.limit(1);
 
 	const activeDoctors = await tx
@@ -170,8 +172,18 @@ export async function generateYandexMedicineYmlFeed(
 	const now = new Date();
 	const ymlDate = `${formatDateKeyInTimeZone(now, tz)} ${formatInClinicTz(now, tz, "HH:mm")}`;
 
-	const clinicName = clinic?.name || org?.name || "Стоматологическая клиника";
-	const companyName = org?.name || clinic?.name || "Стоматологическая клиника";
+	const trimmedClinicName = clinic?.name?.trim() ?? "";
+	const trimmedOrgName = org?.name?.trim() ?? "";
+	const clinicName = trimmedClinicName || trimmedOrgName;
+	const companyName = trimmedOrgName || trimmedClinicName;
+	if (!clinicName || !companyName) {
+		throw new AggregatorGatewayError(
+			"yandex_maps",
+			"ClinicNameRequired",
+			"Укажите наименование клиники в настройках организации перед публикацией YML-фида.",
+			409,
+		);
+	}
 	const baseUrl = (params.basePublicUrl || org?.website || "https://dente-clinic.ru").replace(/\/+$/, "");
 	const clinicPhone = clinic?.phone || "";
 	const clinicId = clinic?.id || params.organizationId;

@@ -4,7 +4,7 @@
  */
 
 import { formatInClinicTz, getClinicWallClockParts } from "@dental/shared/time/clinicTime";
-import { and, eq, lt, ne, sql } from "drizzle-orm";
+import { and, asc, eq, lt, ne, sql } from "drizzle-orm";
 import {
 	formatDateKeyInTimeZone,
 	formatKopecksToRubles,
@@ -37,6 +37,16 @@ import {
 } from "./types.js";
 
 const slotsSyncLogger = createApiLogger("prodoctorovSlotsSync");
+
+export class ProdoctorovClinicNameRequiredError extends Error {
+	readonly statusCode = 409;
+	readonly code = "ClinicNameRequired";
+
+	constructor() {
+		super("Укажите наименование клиники в настройках организации перед выгрузкой прейскуранта.");
+		this.name = "ProdoctorovClinicNameRequiredError";
+	}
+}
 
 function resolveValidTimeZone(rawTimeZone: string | null | undefined): string {
 	const candidate = (rawTimeZone || "").trim();
@@ -242,7 +252,16 @@ export async function generatePricelistXml(
 		.select()
 		.from(clinics)
 		.where(eq(clinics.organizationId, organizationId))
+		.orderBy(asc(clinics.createdAt), asc(clinics.id))
 		.limit(1);
+
+	const trimmedClinicName = clinic?.name?.trim() ?? "";
+	const trimmedOrgName = org?.name?.trim() ?? "";
+	const clinicName = trimmedClinicName || trimmedOrgName;
+	const companyName = trimmedOrgName || trimmedClinicName;
+	if (!clinicName || !companyName) {
+		throw new ProdoctorovClinicNameRequiredError();
+	}
 
 	const catalogItems = await tx
 		.select()
@@ -254,8 +273,6 @@ export async function generatePricelistXml(
 			),
 		);
 
-	const clinicName = clinic?.name || org?.name || "Стоматологическая клиника";
-	const companyName = org?.name || clinic?.name || "ООО Стоматология";
 	const clinicUrl = org?.website || "https://dente-clinic.ru";
 	const clinicPhone = clinic?.phone || "";
 

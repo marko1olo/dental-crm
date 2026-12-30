@@ -305,7 +305,7 @@ export async function resolveClinicBrandingInTx(
 		(v2Name || null) ??
 		(clinicRow?.name?.trim() || null) ??
 		(orgRow?.name?.trim() || null) ??
-		"Стоматологическая клиника";
+		"";
 
 	const clinicLegalName =
 		readOptionalString(storedBranding, "clinicLegalName") ??

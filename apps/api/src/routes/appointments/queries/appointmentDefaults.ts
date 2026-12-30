@@ -1,6 +1,6 @@
 import { and, asc, eq, inArray } from "drizzle-orm";
 import { db } from "../../../db/client.js";
-import { chairs, clinics, users } from "../../../db/schema.js";
+import { chairs, clinics, organizations, users } from "../../../db/schema.js";
 import {
 	DEFAULT_SCHEDULE_TIMEZONE,
 	isMissingOrDefaultChairId,
@@ -45,11 +45,20 @@ export async function resolveDefaultChairForCreate(
 		.orderBy(asc(clinics.createdAt), asc(clinics.id))
 		.limit(1);
 	if (!clinic) {
+		const [org] = await tx
+			.select({ name: organizations.name })
+			.from(organizations)
+			.where(eq(organizations.id, orgId))
+			.limit(1);
+		const orgName = org?.name?.trim() ?? "";
+		if (!orgName) {
+			return undefined;
+		}
 		const [newClinic] = await tx
 			.insert(clinics)
 			.values({
 				organizationId: orgId,
-				name: "Стоматологическая клиника",
+				name: orgName,
 			})
 			.returning({ id: clinics.id });
 		clinic = newClinic;

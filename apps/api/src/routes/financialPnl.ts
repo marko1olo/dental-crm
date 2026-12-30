@@ -50,6 +50,7 @@ import {
 	clinics,
 	inventoryTransactions,
 	labOrders,
+	organizations,
 	payments,
 	services,
 	treatmentItems,
@@ -166,6 +167,12 @@ export async function registerFinancialPnlRoutes(app: FastifyInstance) {
 				.select({ name: clinics.name })
 				.from(clinics)
 				.where(eq(clinics.organizationId, orgId))
+				.orderBy(asc(clinics.createdAt), asc(clinics.id))
+				.limit(1);
+			const [org] = await tx
+				.select({ name: organizations.name })
+				.from(organizations)
+				.where(eq(organizations.id, orgId))
 				.limit(1);
 
 			// 1-2. Читаем платежи и возвраты периода keyset-батчами (по id ASC LIMIT 1000) без усечения сумм и риска OOM на 4 ГБ ОЗУ.
@@ -580,7 +587,7 @@ export async function registerFinancialPnlRoutes(app: FastifyInstance) {
 					from: fromDateStr,
 					to: toDateStr,
 				},
-				clinicName: clinic?.name || "Стоматологическая клиника",
+				clinicName: clinic?.name?.trim() || org?.name?.trim() || "",
 				payments: paymentRows,
 				expenses: expenseRows,
 				doctorPieceRatePayrollRub,

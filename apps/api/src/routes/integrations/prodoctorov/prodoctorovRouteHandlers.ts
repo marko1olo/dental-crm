@@ -40,6 +40,7 @@ import { processProdoctorovBookingWebhook } from "./prodoctorovBookingService.js
 import {
 	calculateAvailableSlots,
 	generatePricelistXml,
+	ProdoctorovClinicNameRequiredError,
 } from "./prodoctorovSlotsSync.js";
 import {
 	medflexDoctorMappingsBodySchema,
@@ -63,6 +64,36 @@ function readStringProp(obj: unknown, key: string): string | undefined {
 	const rec: Record<string, unknown> = Object.fromEntries(Object.entries(obj));
 	const val = rec[key];
 	return typeof val === "string" ? val : undefined;
+}
+
+async function sendPricelistXml(
+	runTenantReadTx: <T>(
+		organizationId: string,
+		fn: (tx: Parameters<typeof generatePricelistXml>[0]) => Promise<T>,
+	) => Promise<T>,
+	organizationId: string,
+	reply: FastifyReply,
+): Promise<void> {
+	let xml: string;
+	try {
+		xml = await runTenantReadTx(organizationId, (tx) =>
+			generatePricelistXml(tx, organizationId),
+		);
+	} catch (err: unknown) {
+		if (err instanceof ProdoctorovClinicNameRequiredError) {
+			reply.status(err.statusCode).send({
+				error: err.code,
+				message: err.message,
+			});
+			return;
+		}
+		throw err;
+	}
+	reply
+		.header("Content-Type", "application/xml; charset=utf-8")
+		.header("X-ProDoctorov-Feed", "dental-804n")
+		.header("Cache-Control", "public, max-age=300")
+		.send(xml);
 }
 
 /**
@@ -90,14 +121,7 @@ export async function registerProdoctorovRouteEndpoints(
 						});
 						return;
 					}
-					const xml = await runTenantReadTx(integration.organizationId, (tx) =>
-						generatePricelistXml(tx, integration.organizationId),
-					);
-					reply
-						.header("Content-Type", "application/xml; charset=utf-8")
-						.header("X-ProDoctorov-Feed", "dental-804n")
-						.header("Cache-Control", "public, max-age=300")
-						.send(xml);
+					await sendPricelistXml(runTenantReadTx, integration.organizationId, reply);
 					return;
 				}
 
@@ -110,14 +134,7 @@ export async function registerProdoctorovRouteEndpoints(
 				if (!principal) return;
 				const { organizationId } = principal;
 
-				const xml = await runTenantReadTx(organizationId, (tx) =>
-					generatePricelistXml(tx, organizationId),
-				);
-				reply
-					.header("Content-Type", "application/xml; charset=utf-8")
-					.header("X-ProDoctorov-Feed", "dental-804n")
-					.header("Cache-Control", "public, max-age=300")
-					.send(xml);
+				await sendPricelistXml(runTenantReadTx, organizationId, reply);
 			},
 		});
 	}
@@ -149,14 +166,7 @@ export async function registerProdoctorovRouteEndpoints(
 					return;
 				}
 
-				const xml = await runTenantReadTx(integration.organizationId, (tx) =>
-					generatePricelistXml(tx, integration.organizationId),
-				);
-				reply
-					.header("Content-Type", "application/xml; charset=utf-8")
-					.header("X-ProDoctorov-Feed", "dental-804n")
-					.header("Cache-Control", "public, max-age=300")
-					.send(xml);
+				await sendPricelistXml(runTenantReadTx, integration.organizationId, reply);
 			},
 		});
 	}

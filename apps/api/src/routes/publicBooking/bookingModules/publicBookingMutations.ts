@@ -1,4 +1,4 @@
-import { and, eq, gt, ilike, inArray, notInArray, or, sql } from "drizzle-orm";
+import { and, asc, eq, gt, ilike, inArray, notInArray, or, sql } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import {
 	DEFAULT_CLINIC_TIMEZONE,
@@ -291,6 +291,7 @@ export async function handleBookAppointment(
 
 		const [bookingOrg] = await tenantTx
 			.select({
+				name: organizations.name,
 				clinicSchedule: organizations.clinicSchedule,
 				clinicMode: organizations.clinicMode,
 			})
@@ -311,6 +312,7 @@ export async function handleBookAppointment(
 			})
 			.from(clinics)
 			.where(eq(clinics.organizationId, organizationId))
+			.orderBy(asc(clinics.createdAt), asc(clinics.id))
 			.limit(1);
 
 		const policy = await resolvePublicBookingPolicyInTx(
@@ -338,6 +340,15 @@ export async function handleBookAppointment(
 			return reply.status(403).send({
 				error: "ServiceCategoryNotAllowed",
 				message: "Выбранная услуга недоступна для самостоятельной записи. Выберите другую категорию или позвоните в клинику.",
+			});
+		}
+
+		const resolvedClinicName = clinicRow?.name?.trim() || bookingOrg?.name?.trim() || "";
+		if (!resolvedClinicName) {
+			return reply.status(409).send({
+				error: "ClinicNameRequired",
+				message:
+					"Онлайн-запись пока недоступна — клиника не указала своё название в настройках. Позвоните администратору, чтобы записаться.",
 			});
 		}
 
@@ -628,7 +639,7 @@ export async function handleBookAppointment(
 					startsAt: createdAppointment?.startsAt ?? startDate.toISOString(),
 					endsAt: createdAppointment?.endsAt ?? endDate.toISOString(),
 					doctorName: doctor.fullName,
-					clinicName: clinicRow?.name ?? "Стоматологическая клиника",
+					clinicName: resolvedClinicName,
 					clinicAddress: clinicRow?.address ?? null,
 					status: bookingStatus,
 					requiresConfirmation: !isConfirmed,
