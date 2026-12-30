@@ -1,17 +1,13 @@
 /**
- * emrSaviorDaemon.ts — 21:00 PM EMR Savior & Automated 043/у Note Drafter.
+ * emrSaviorDaemon.ts — Вечерняя проверка незаполненных медкарт приёма и подготовка черновиков дневника.
  *
- * Scans all completed visits for the current day where services were rendered/paid,
- * but form 043/у clinical diary (SOAP note) is missing or unfilled.
+ * Находит визиты за день, по которым нет итогового дневника врача,
+ * и формирует спокойный черновик без блокировки закрытия смены (Мандат 8e).
  *
- * Designed in compliance with the Helper / Non-Intrusive Doctrine:
- * - Does NOT block the doctor, clinic access, or the calendar under any circumstances.
- * - Reverse-engineers standard Ministry of Health (043/у) compliant SOAP clinical notes
- *   based on billed Nomenclature 804н service codes.
- * - Strictly observes Russian Federation medical law (Art. 327 Criminal Code):
- *   NEVER hallucinates a tooth FDI number from thin air! If tooth is absent in the invoice/visit,
- *   explicitly writes "[Укажите зуб]" in the localization field so the doctor fills it upon 1-click signing.
- * - Saves the generated draft into `visits.draftAutosave` for 1-click review and signing.
+ * Правило клинической точности:
+ * - Не придумывает номер зуба FDI (если зуб не передан, пишет «[Укажите зуб]»).
+ * - Не подставляет фиктивные коды услуг, аллергоанамнез или анестезию.
+ * - Автоматически закрывает прежние оповещения по заполненным и подписанным визитам.
  */
 
 import { formatDateRu, kopecksToRubles, rublesToKopecks } from "@dental/shared";
@@ -37,6 +33,7 @@ import {
 	type SoapNoteStructure,
 	renderForm043Diary,
 } from "../../ai/clinicalNotes/soapDiaryRenderer.js";
+import { resolveFilledEmrAlertsInTx } from "../tasks/actionTaskMaterializer.js";
 import { createApiLogger, safeLogError } from "../../observability/index.js";
 
 const logger = createApiLogger("emrSaviorDaemon");
@@ -72,17 +69,17 @@ export interface EmrSaviorDraftAlert {
 }
 
 /**
- * Maps 804н nomenclature codes to standard ICD-10 diagnoses and SOAP treatment protocols.
- * Strictly adheres to Russian criminal/medical law: zero tooth FDI hallucination.
- * If toothCode is missing or not a valid FDI number, writes "[Укажите зуб]".
+ * Строит структурированный черновик дневника по списку оказанных услуг из прейскуранта.
+ * Не подставляет фиктивный зуб FDI, анамнез аллергий или анестезию.
  */
 export function draftSoapFromNomenclatureServices(
 	serviceList: Array<{ code: string | null; title: string }>,
-	patientName?: string,
+	_patientName?: string,
 	toothCode?: string | null,
 ): SoapNoteStructure {
-	const procedures = serviceList.map((s) => s.title);
+	const procedures = serviceList.map((s) => s.title).filter((t) => t.trim().length > 0);
 	const codes = serviceList.map((s) => s.code || "").filter(Boolean);
+	const lowerProcedures = procedures.map((p) => p.toLowerCase());
 
 	// Validate FDI tooth code (11..48 or 51..85)
 	const cleanTooth = toothCode?.trim() ?? "";
@@ -90,40 +87,46 @@ export function draftSoapFromNomenclatureServices(
 	const parsedToothNumber = isValidFdi ? parseInt(cleanTooth, 10) : undefined;
 	const localizationStr = parsedToothNumber ? `зуб ${parsedToothNumber}` : "[Укажите зуб]";
 
-	let icd10Code = "K02.1";
-	let diagnosisTitleRu = "Кариес дентина (глубокий кариес)";
-	let complaints = ["Периодические боли от температурных раздражителей (холодное, горячее)"];
-	let anamnesis = "Ранее зуб не лечен. Аллергологический анамнез спокойный, хронические соматические заболевания отрицает.";
-	let anesthesiaDrug = "Артикаин 4% с эпинефрином 1:100 000, 1.7 мл";
-	let materials: string[] = ["Наногибридный композит", "Адгезивная система универсальная", "Лечебная прокладка на основе гидроксида кальция"];
-	let specialty: SoapNoteStructure["specialty"] = "therapy";
+	let icd10Code = "";
+	let diagnosisTitleRu = "";
+	let complaints: string[] = [];
+	const anamnesis = "";
+	let materials: string[] = [];
+	let specialty: SoapNoteStructure["specialty"] = "general";
 
-	// Analyze codes
-	const hasEndo = codes.some((c) => c.startsWith("A16.07.030") || c.startsWith("A16.07.008") || c.includes("эндодонт") || procedures.some((p) => p.toLowerCase().includes("пульпит") || p.toLowerCase().includes("периодонтит") || p.toLowerCase().includes("канал")));
-	const hasSurgery = codes.some((c) => c.startsWith("A16.07.001") || c.startsWith("A16.07.054") || procedures.some((p) => p.toLowerCase().includes("удаление") || p.toLowerCase().includes("имплантат")));
-	const hasHygiene = codes.some((c) => c.startsWith("A16.07.051") || procedures.some((p) => p.toLowerCase().includes("гигиен") || p.toLowerCase().includes("чистк")));
-	const hasOrtho = codes.some((c) => c.startsWith("A16.07.004") || procedures.some((p) => p.toLowerCase().includes("коронк") || p.toLowerCase().includes("протез")));
+	const hasEndo = codes.some(
+		(c) =>
+			c.startsWith("A16.07.030") ||
+			c.startsWith("A16.07.008") ||
+			c.includes("эндодонт"),
+	) || lowerProcedures.some((p) => p.includes("пульпит") || p.includes("периодонтит") || p.includes("канал"));
+	const hasSurgery = codes.some(
+		(c) => c.startsWith("A16.07.001") || c.startsWith("A16.07.054"),
+	) || lowerProcedures.some((p) => p.includes("удаление") || p.includes("имплантат"));
+	const hasHygiene = codes.some((c) => c.startsWith("A16.07.051")) ||
+		lowerProcedures.some((p) => p.includes("гигиен") || p.includes("чистк"));
+	const hasOrtho = codes.some((c) => c.startsWith("A16.07.004")) ||
+		lowerProcedures.some((p) => p.includes("коронк") || p.includes("протез"));
+	const hasTherapy = codes.some((c) => c.startsWith("A16.07.002")) ||
+		lowerProcedures.some((p) => p.includes("кариес") || p.includes("пломб") || p.includes("реставрац"));
 
 	if (hasEndo) {
 		specialty = "endodontics";
 		icd10Code = "K04.0";
 		diagnosisTitleRu = "Острый очаговый пульпит / Обострение хронического пульпита";
-		complaints = ["Самопроизвольные приступообразные ночные боли с иррадиацией по ходу тройничного нерва"];
-		anamnesis = "Боли появились 2 дня назад, усилились накануне. Соматический статус без особенностей.";
+		complaints = ["Самопроизвольные приступообразные ночные боли"];
 		materials = ["Гипохлорит натрия 3%", "ЭДТА 17%", "Кальцийсодержащая паста", "Гуттаперчевые штифты", "Эпоксидный силер", "Стеклоиономерный цемент"];
 	} else if (hasSurgery) {
 		specialty = "surgery";
 		icd10Code = "K04.7";
 		diagnosisTitleRu = "Периапикальный абсцесс без свища / Дистопия, ретенция";
-		complaints = ["Боли при накусывании, подвижность, дискомфорт в области причинного зуба"];
-		anesthesiaDrug = "Артикаин 4% с эпинефрином 1:100 000 инфильтрационно/проводниково 1.7 мл";
+		complaints = ["Боли при накусывании, подвижность или дискомфорт в области причинного зуба"];
 		materials = ["Гемостатическая коллагеновая губка с антисептиком", "Рассасывающийся шовный материал 4-0"];
 	} else if (hasHygiene) {
 		specialty = "periodontics";
 		icd10Code = "K05.0";
 		diagnosisTitleRu = "Острый гингивит / Зубные отложения";
 		complaints = ["Кровоточивость десен при чистке зубов, наличие твердого зубного налета"];
-		anesthesiaDrug = "Аппликационная анестезия (Лидокаин спрей / Дисилан гель)";
 		materials = ["Полировочная паста низкой абразивности", "Порошок для воздушно-абразивной полировки на основе глицина", "Фторсодержащий лак 5% NaF"];
 	} else if (hasOrtho) {
 		specialty = "orthopedics";
@@ -131,15 +134,22 @@ export function draftSoapFromNomenclatureServices(
 		diagnosisTitleRu = "Частичное отсутствие зубов (потеря зубов вследствие удаления)";
 		complaints = ["Нарушение жевательной эффективности, эстетический дефект зубного ряда"];
 		materials = ["А-силиконовая оттискная масса", "Временный фиксирующий цемент", "Композитный цемент для фиксации"];
+	} else if (hasTherapy) {
+		specialty = "therapy";
+		icd10Code = "K02.1";
+		diagnosisTitleRu = "Кариес дентина";
+		complaints = ["Периодические боли от температурных раздражителей"];
+		materials = ["Наногибридный композит", "Адгезивная система универсальная", "Лечебная прокладка на основе гидроксида кальция"];
 	}
 
 	const rawObjective = parsedToothNumber
-		? `Локализация: зуб ${parsedToothNumber}. Зондирование кариозной полости умеренно болезненно, перкуссия безболезненна, пальпация по переходной складке безболезненна.`
-		: "Локализация: [Укажите зуб]. Зондирование кариозной полости умеренно болезненно, перкуссия безболезненна, пальпация по переходной складке безболезненна.";
+		? `Локализация: зуб ${parsedToothNumber}. Требуется подтвердить объективный статус врачом.`
+		: "Локализация: [Укажите зуб]. Требуется подтвердить объективный статус врачом.";
 
+	const procSummary = procedures.length > 0 ? procedures.slice(0, 3).join(", ") : "позиции не указаны";
 	const clinicalReasoning = parsedToothNumber
-		? `Диагноз выставлен на основании жалоб, осмотра зуба ${parsedToothNumber} и соответствия номенклатурным услугам: ${procedures.slice(0, 3).join(", ")}.`
-		: `Локализация зуба требует ручного указания врачом: [Укажите зуб]. Диагноз выставлен на основании номенклатурных услуг: ${procedures.slice(0, 3).join(", ")}.`;
+		? `Черновик подготовлен по данным приёма (зуб ${parsedToothNumber}): ${procSummary}.`
+		: `Локализация зуба требует ручного указания врачом: [Укажите зуб]. Данные приёма: ${procSummary}.`;
 
 	const soap: Omit<SoapNoteStructure, "form043Text"> = {
 		specialty,
@@ -147,39 +157,26 @@ export function draftSoapFromNomenclatureServices(
 		subjective: {
 			complaints,
 			anamnesis,
-			painCharacteristics: hasEndo ? "Интенсивная пульсирующая боль" : "Кратковременная причинная боль",
+			painCharacteristics: hasEndo ? "Интенсивная пульсирующая боль" : undefined,
 		},
 		objective: {
-			extraoralExam: "Конфигурация лица симметрична, лимфатические узлы не увеличены, безболезненны при пальпации.",
-			intraoralExam: "Слизистая оболочка полости рта физиологической окраски, умеренно увлажнена. Десневой край без признаков острого воспаления.",
-			percussion: hasEndo ? "slightly_positive" : "negative",
-			probing: "Зондирование кариозной полости умеренно болезненно по эмалево-дентинной границе / устьям каналов.",
-			coldTest: hasEndo ? "lingering" : "positive",
-			xrayFindings: "На прицельной радиовизиограмме: деструкция твердых тканей коронковой части зуба, периодонтальная щель не расширена.",
 			rawObjectiveText: rawObjective,
+			...(hasEndo ? { percussion: "slightly_positive" as const, coldTest: "lingering" as const } : {}),
 		},
 		assessment: {
 			icd10Code,
 			diagnosisTitleRu,
 			toothNumber: parsedToothNumber,
-			isToothSpecific: true,
-			validationStatus: "valid",
+			isToothSpecific: Boolean(parsedToothNumber),
+			validationStatus: icd10Code ? "valid" : "invalid",
 			clinicalReasoning,
 		},
 		plan: {
-			anesthesia: {
-				drug: anesthesiaDrug,
-				volumeMl: 1.7,
-				carpules: 1,
-			},
-			isolation: "Коффердам / Оптидам",
 			procedures,
 			materials,
 			homeCareRecommendations: [
-				"Воздержаться от приема пищи в течение 2 часов до окончания действия анестезии.",
-				"Щадящая диета на стороне лечения в течение 24 часов.",
-				"При возникновении постоперационной чувствительности — прием НПВС (Ибупрофен 400 мг / Нимесил).",
-				"Контрольный осмотр и гигиенический уход по графику.",
+				"При нарастании боли или отёка свяжитесь с клиникой.",
+				"Контрольный осмотр по согласованному графику.",
 			],
 		},
 	};
@@ -196,7 +193,7 @@ export function draftSoapFromNomenclatureServices(
 }
 
 /**
- * Runs the 21:00 PM shift closure scan to detect unfilled EMR records and draft 043/у protocols.
+ * Выполняет вечернюю проверку незаполненных медкарт приёма и готовит черновики дневника.
  */
 export async function runEmrSaviorScan(options?: {
 	organizationId?: string | undefined;
@@ -333,6 +330,11 @@ export async function runEmrSaviorScan(options?: {
 		}
 
 		if (unwrittenVisits.length === 0) {
+			for (const orgId of orgIdsToScan) {
+				await withTenantWriteCtx(orgId, async (tx) => {
+					await resolveFilledEmrAlertsInTx(tx, orgId, now);
+				});
+			}
 			return [];
 		}
 
@@ -388,8 +390,8 @@ export async function runEmrSaviorScan(options?: {
 				const amountKop = resolveRowKopecks(p.amountKopecks, null);
 				totalBilledKopecks += amountKop;
 				billedItems.push({
-					code: "A16.07.002",
-					title: p.note || "Терапевтический прием (лечение кариеса/реставрация)",
+					code: null,
+					title: p.note?.trim() || "Оказанная услуга",
 					priceRub: kopecksToRubles(amountKop),
 				});
 			}
@@ -398,7 +400,7 @@ export async function runEmrSaviorScan(options?: {
 				const priceKop = resolveRowKopecks(item.priceKopecks, null);
 				totalBilledKopecks += priceKop;
 				billedItems.push({
-					code: "A16.07.002",
+					code: null,
 					title: item.title,
 					priceRub: kopecksToRubles(priceKop),
 				});
@@ -406,8 +408,8 @@ export async function runEmrSaviorScan(options?: {
 
 			if (billedItems.length === 0) {
 				billedItems.push({
-					code: "A16.07.002",
-					title: "Терапевтический прием стоматолога (осмотр, реставрация)",
+					code: null,
+					title: "Приём без указанных позиций",
 					priceRub: 0,
 				});
 			}
@@ -456,7 +458,8 @@ export async function runEmrSaviorScan(options?: {
 
 		const savedAt = new Date();
 		const generatedAtIso = savedAt.toISOString();
-		for (const [orgId, orgUpdates] of updatesByOrg.entries()) {
+		for (const orgId of orgIdsToScan) {
+			const orgUpdates = updatesByOrg.get(orgId) ?? [];
 			await withTenantWriteCtx(orgId, async (tx) => {
 				for (const upd of orgUpdates) {
 					await tx
@@ -476,6 +479,7 @@ export async function runEmrSaviorScan(options?: {
 							),
 						);
 				}
+				await resolveFilledEmrAlertsInTx(tx, orgId, savedAt);
 			});
 		}
 

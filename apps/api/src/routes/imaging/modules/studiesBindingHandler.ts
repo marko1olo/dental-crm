@@ -33,6 +33,7 @@ import { isDemoOperationAllowed } from "../../demo/demoRoutes.js";
 import { evaluateClinicalAccess } from "../../../security/medicalSecrecyWarden.js";
 import { isValidUuid } from "../../../utils/httpIdempotency.js";
 import { recordStudySanpinDose } from "../../../services/dicom/ingest/metadataParser.js";
+import { resolveUnmatchedImagingTaskInTx } from "../../../services/tasks/actionTaskMaterializer.js";
 import { safeLogError } from "../../../observability/logger.js";
 
 const studyIdParamSchema = z.object({
@@ -97,6 +98,8 @@ export async function bindPatientHandler({ principal, tx, organizationId: orgId,
 		if (parsed.data.patientId) {
 			await recordStudySanpinDose(orgId, parsed.data.patientId, study, null, tx);
 		}
+
+		await resolveUnmatchedImagingTaskInTx(tx, orgId, id, "bound");
 
 		return reply.code(200).send(imagingStudySchema.parse(study));
 	} catch (err: unknown) {

@@ -1,0 +1,980 @@
+/**
+ * @file actionTaskMaterializer.ts
+ * @description Zero-DDL SSOT materializer & deterministic auto-resolver for clinic
+ * operational tasks stored in `proactive_clinical_alerts` (`uq_proactive_clinical_alerts_org_domain_dedupe`).
+ *
+ * Strictly executes inside caller-provided `tx: TenantDb` (zero global `db` inside `tx`)
+ * and enforces Mandate 8e (`canCloseShiftWithoutBlocking: true`) & Mandate 8n
+ * (`solo_doctor` receives zero foreign corporate role tasks).
+ */
+
+import {
+	formatDateTimeRu,
+	formatShortEntityCode,
+	isValidUuid,
+} from "@dental/shared";
+import {
+	DEFAULT_CLINIC_TIMEZONE,
+	getClinicDayBoundsUtc,
+	getClinicTodayYmd,
+	isValidIanaTimeZone,
+} from "@dental/shared/time/clinicTime";
+import { and, eq, gte, inArray, isNull, lt, lte, ne, or, sql } from "drizzle-orm";
+import type { TenantDb } from "../../db/client.js";
+import { withTenantWriteCtx } from "../../db/rls.js";
+import {
+	appointments,
+	imagingStudies,
+	labOrders,
+	organizations,
+	patientInvoices,
+	patients,
+	payments,
+	proactiveClinicalAlerts,
+	treatmentItems,
+	users,
+	visitDiaries,
+	visits,
+	type ProactiveClinicalAlertSeverity,
+} from "../../db/schema.js";
+import { clinicTimeZone } from "../reports/managerReports/timezone.js";
+import {
+	classifyZtlLookAheadUrgency,
+	LAB_ORDER_STATUS_RU_MAP,
+} from "../daemons/ztlLookAheadDaemon.js";
+
+export type ActionTaskCode =
+	| "UNMATCHED_IMAGING"
+	| "MISSING_EMR_DIARY"
+	| "UNBILLED_COMPLETED_VISIT"
+	| "ZTL_OVERDUE";
+
+export interface MaterializeActionTasksOptions {
+	readonly now?: Date | undefined;
+	readonly timezone?: string | undefined;
+	readonly ztlLookAheadHours?: number | undefined;
+	readonly maxPerDomain?: number | undefined;
+}
+
+export interface MaterializedDomainStats {
+	readonly active: number;
+	readonly upserted: number;
+	readonly autoResolved: number;
+}
+
+export interface MaterializeActionTasksResult {
+	readonly organizationId: string;
+	readonly clinicMode: string;
+	readonly isSoloDoctorMode: boolean;
+	readonly canCloseShiftWithoutBlocking: true;
+	readonly unmatchedImaging: MaterializedDomainStats;
+	readonly missingEmrDiary: MaterializedDomainStats;
+	readonly unbilledVisits: MaterializedDomainStats;
+	readonly ztlOverdue: MaterializedDomainStats;
+}
+
+const ACTIVE_LAB_ORDER_STATUSES = [
+	"draft",
+	"sent",
+	"in_progress",
+	"shipped",
+	"ready",
+	"refitting",
+] as const;
+
+const FOREIGN_CORPORATE_ROLES = new Set([
+	"curator",
+	"marketer",
+	"call_center_operator",
+	"dental_technician",
+]);
+
+function isSoloMode(clinicMode: string | null | undefined): boolean {
+	return clinicMode === "solo_doctor";
+}
+
+function filterRolesForClinicMode(
+	roles: readonly string[],
+	soloMode: boolean,
+): string[] {
+	if (soloMode) {
+		return ["doctor"];
+	}
+	return roles.filter((role) => !FOREIGN_CORPORATE_ROLES.has(role));
+}
+
+interface TaskAlertRecord {
+	readonly alertDomain: "unmatched_imaging" | "emr_savior" | "ztl_lookahead";
+	readonly dedupeKey: string;
+	readonly patientId: string | null;
+	readonly appointmentId: string | null;
+	readonly visitId: string | null;
+	readonly severity: ProactiveClinicalAlertSeverity;
+	readonly title: string;
+	readonly message: string;
+	readonly payloadJson: Record<string, unknown>;
+	readonly expiresAt: Date;
+}
+
+async function upsertTaskAlertInTx(
+	tx: TenantDb,
+	organizationId: string,
+	record: TaskAlertRecord,
+	now: Date,
+): Promise<void> {
+	await tx
+		.insert(proactiveClinicalAlerts)
+		.values({
+			organizationId,
+			alertDomain: record.alertDomain,
+			dedupeKey: record.dedupeKey,
+			patientId: record.patientId && isValidUuid(record.patientId) ? record.patientId : null,
+			appointmentId:
+				record.appointmentId && isValidUuid(record.appointmentId)
+					? record.appointmentId
+					: null,
+			visitId: record.visitId && isValidUuid(record.visitId) ? record.visitId : null,
+			severity: record.severity,
+			title: record.title.slice(0, 300),
+			message: record.message.slice(0, 4000),
+			payloadJson: record.payloadJson,
+			status: "active",
+			expiresAt: record.expiresAt,
+			updatedAt: now,
+		})
+		.onConflictDoUpdate({
+			target: [
+				proactiveClinicalAlerts.organizationId,
+				proactiveClinicalAlerts.alertDomain,
+				proactiveClinicalAlerts.dedupeKey,
+			],
+			set: {
+				severity: record.severity,
+				title: record.title.slice(0, 300),
+				message: record.message.slice(0, 4000),
+				payloadJson: record.payloadJson,
+				status: sql`CASE WHEN ${proactiveClinicalAlerts.status} = 'resolved' THEN 'active' ELSE ${proactiveClinicalAlerts.status} END`,
+				expiresAt: record.expiresAt,
+				updatedAt: now,
+			},
+		});
+}
+
+async function resolveMissingAlertsByPrefixInTx(
+	tx: TenantDb,
+	organizationId: string,
+	alertDomain: "unmatched_imaging" | "emr_savior" | "ztl_lookahead",
+	dedupePrefix: string,
+	activeKeys: ReadonlySet<string>,
+	now: Date,
+): Promise<number> {
+	const existing = await tx
+		.select({
+			id: proactiveClinicalAlerts.id,
+			dedupeKey: proactiveClinicalAlerts.dedupeKey,
+		})
+		.from(proactiveClinicalAlerts)
+		.where(
+			and(
+				eq(proactiveClinicalAlerts.organizationId, organizationId),
+				eq(proactiveClinicalAlerts.alertDomain, alertDomain),
+				inArray(proactiveClinicalAlerts.status, ["active", "acknowledged"]),
+				sql`${proactiveClinicalAlerts.dedupeKey} LIKE ${`${dedupePrefix}%`}`,
+			),
+		)
+		.limit(500);
+
+	const staleIds = existing
+		.filter((row) => !activeKeys.has(row.dedupeKey))
+		.map((row) => row.id);
+
+	if (staleIds.length === 0) return 0;
+
+	const resolved = await tx
+		.update(proactiveClinicalAlerts)
+		.set({
+			status: "resolved",
+			updatedAt: now,
+		})
+		.where(
+			and(
+				eq(proactiveClinicalAlerts.organizationId, organizationId),
+				inArray(proactiveClinicalAlerts.id, staleIds),
+			),
+		)
+		.returning({ id: proactiveClinicalAlerts.id });
+
+	return resolved.length;
+}
+
+/**
+ * Resolves the unmatched-imaging alert for a specific study inside the caller's TX.
+ * Called immediately when a study is manually bound or dismissed.
+ */
+export async function resolveUnmatchedImagingTaskInTx(
+	tx: TenantDb,
+	organizationId: string,
+	studyId: string,
+	reason: "bound" | "dismissed" = "bound",
+): Promise<number> {
+	if (!isValidUuid(organizationId) || !isValidUuid(studyId)) return 0;
+	const now = new Date();
+	const updated = await tx
+		.update(proactiveClinicalAlerts)
+		.set({
+			status: "resolved",
+			payloadJson: sql`${proactiveClinicalAlerts.payloadJson} || ${JSON.stringify({
+				resolvedReason: reason,
+				resolvedAt: now.toISOString(),
+			})}::jsonb`,
+			updatedAt: now,
+		})
+		.where(
+			and(
+				eq(proactiveClinicalAlerts.organizationId, organizationId),
+				eq(proactiveClinicalAlerts.alertDomain, "unmatched_imaging"),
+				eq(proactiveClinicalAlerts.dedupeKey, `study:${studyId}`),
+				inArray(proactiveClinicalAlerts.status, ["active", "acknowledged"]),
+			),
+		)
+		.returning({ id: proactiveClinicalAlerts.id });
+
+	return updated.length;
+}
+
+/**
+ * Auto-resolves `emr_savior` alerts whose underlying visits are now signed or
+ * have a non-empty summary/diary entry inside the caller's TX.
+ */
+export async function resolveFilledEmrAlertsInTx(
+	tx: TenantDb,
+	organizationId: string,
+	now = new Date(),
+): Promise<number> {
+	if (!isValidUuid(organizationId)) return 0;
+
+	const openAlerts = await tx
+		.select({
+			id: proactiveClinicalAlerts.id,
+			dedupeKey: proactiveClinicalAlerts.dedupeKey,
+			visitId: proactiveClinicalAlerts.visitId,
+		})
+		.from(proactiveClinicalAlerts)
+		.where(
+			and(
+				eq(proactiveClinicalAlerts.organizationId, organizationId),
+				eq(proactiveClinicalAlerts.alertDomain, "emr_savior"),
+				inArray(proactiveClinicalAlerts.status, ["active", "acknowledged"]),
+				sql`${proactiveClinicalAlerts.dedupeKey} LIKE 'emr_savior_%'`,
+			),
+		)
+		.limit(500);
+
+	if (openAlerts.length === 0) return 0;
+
+	const visitIds = Array.from(
+		new Set(
+			openAlerts
+				.map((a) => a.visitId ?? a.dedupeKey.replace(/^emr_savior_/, ""))
+				.filter((id): id is string => isValidUuid(id)),
+		),
+	);
+
+	if (visitIds.length === 0) return 0;
+
+	const visitRows = await tx
+		.select({
+			id: visits.id,
+			status: visits.status,
+			doctorSummary: visits.doctorSummary,
+		})
+		.from(visits)
+		.where(
+			and(
+				eq(visits.organizationId, organizationId),
+				inArray(visits.id, visitIds),
+			),
+		)
+		.limit(visitIds.length);
+
+	const diaryRows = await tx
+		.select({
+			visitId: visitDiaries.visitId,
+			content: visitDiaries.content,
+			treatmentDescription: visitDiaries.treatmentDescription,
+		})
+		.from(visitDiaries)
+		.where(
+			and(
+				eq(visitDiaries.organizationId, organizationId),
+				inArray(visitDiaries.visitId, visitIds),
+			),
+		);
+
+	const filledDiaryVisitIds = new Set<string>();
+	for (const d of diaryRows) {
+		if (d.content.trim().length > 0 || (d.treatmentDescription?.trim().length ?? 0) > 0) {
+			filledDiaryVisitIds.add(d.visitId);
+		}
+	}
+
+	const visitById = new Map(visitRows.map((v) => [v.id, v]));
+	const resolvedAlertIds: string[] = [];
+
+	for (const alert of openAlerts) {
+		const vid = alert.visitId ?? alert.dedupeKey.replace(/^emr_savior_/, "");
+		const visit = visitById.get(vid);
+		const isResolved =
+			!visit ||
+			visit.status === "signed" ||
+			visit.status === "voided" ||
+			(visit.doctorSummary?.trim().length ?? 0) > 0 ||
+			filledDiaryVisitIds.has(vid);
+		if (isResolved) {
+			resolvedAlertIds.push(alert.id);
+		}
+	}
+
+	if (resolvedAlertIds.length === 0) return 0;
+
+	const updated = await tx
+		.update(proactiveClinicalAlerts)
+		.set({
+			status: "resolved",
+			payloadJson: sql`${proactiveClinicalAlerts.payloadJson} || ${JSON.stringify({
+				resolvedReason: "visit_diary_filled",
+				resolvedAt: now.toISOString(),
+			})}::jsonb`,
+			updatedAt: now,
+		})
+		.where(
+			and(
+				eq(proactiveClinicalAlerts.organizationId, organizationId),
+				inArray(proactiveClinicalAlerts.id, resolvedAlertIds),
+			),
+		)
+		.returning({ id: proactiveClinicalAlerts.id });
+
+	return updated.length;
+}
+
+/**
+ * Auto-resolves `ztl_lookahead` alerts whose dedupeKeys are no longer active.
+ */
+export async function resolveClearedZtlAlertsInTx(
+	tx: TenantDb,
+	organizationId: string,
+	activeDedupeKeys: ReadonlySet<string>,
+	now = new Date(),
+): Promise<number> {
+	if (!isValidUuid(organizationId)) return 0;
+	return resolveMissingAlertsByPrefixInTx(
+		tx,
+		organizationId,
+		"ztl_lookahead",
+		"ztl_alert_",
+		activeDedupeKeys,
+		now,
+	);
+}
+
+/**
+ * Materializes & auto-resolves all Phase-A Zero-DDL action tasks for an organization
+ * inside the caller-supplied PG18 transaction.
+ */
+export async function materializeActionTasksInTx(
+	tx: TenantDb,
+	organizationId: string,
+	options?: MaterializeActionTasksOptions | undefined,
+): Promise<MaterializeActionTasksResult> {
+	const now = options?.now ?? new Date();
+	const expiresAt = new Date(now.getTime() + 72 * 60 * 60_000);
+	const maxPerDomain = Math.max(1, Math.min(200, options?.maxPerDomain ?? 100));
+	const lookAheadHours = options?.ztlLookAheadHours ?? 48;
+
+	const [orgRow] = await tx
+		.select({ clinicMode: organizations.clinicMode })
+		.from(organizations)
+		.where(eq(organizations.id, organizationId))
+		.limit(1);
+
+	const clinicMode = orgRow?.clinicMode ?? "one_chair";
+	const soloMode = isSoloMode(clinicMode);
+
+	const rawTz =
+		options?.timezone?.trim() ||
+		(await clinicTimeZone(organizationId, tx)) ||
+		DEFAULT_CLINIC_TIMEZONE;
+	const orgTz = isValidIanaTimeZone(rawTz) ? rawTz : DEFAULT_CLINIC_TIMEZONE;
+	const { startUtc, endUtc } = getClinicDayBoundsUtc(
+		getClinicTodayYmd(orgTz, now),
+		orgTz,
+	);
+
+	// ─── 1. UNMATCHED_IMAGING ────────────────────────────────────────────────
+	const pendingStudies = await tx
+		.select({
+			id: imagingStudies.id,
+			title: imagingStudies.title,
+			modality: imagingStudies.modality,
+			kind: imagingStudies.kind,
+			toothCode: imagingStudies.toothCode,
+			bindingStatus: imagingStudies.bindingStatus,
+			bindingConfidence: imagingStudies.bindingConfidence,
+			dicomPatientName: imagingStudies.dicomPatientName,
+			capturedAt: imagingStudies.capturedAt,
+		})
+		.from(imagingStudies)
+		.where(
+			and(
+				eq(imagingStudies.organizationId, organizationId),
+				inArray(imagingStudies.bindingStatus, ["unassigned", "pending_review"]),
+				ne(imagingStudies.status, "failed"),
+			),
+		)
+		.limit(maxPerDomain);
+
+	const activeImagingKeys = new Set<string>();
+	const imagingRoles = filterRolesForClinicMode(
+		["registrar", "senior_admin", "doctor"],
+		soloMode,
+	);
+	for (const study of pendingStudies) {
+		const dedupeKey = `study:${study.id}`;
+		activeImagingKeys.add(dedupeKey);
+		const label = study.dicomPatientName?.trim() || study.title;
+		const modalityLabel = study.modality?.trim() || study.kind.toUpperCase();
+		const toothPart = study.toothCode ? `, зуб ${study.toothCode}` : "";
+		await upsertTaskAlertInTx(
+			tx,
+			organizationId,
+			{
+				alertDomain: "unmatched_imaging",
+				dedupeKey,
+				patientId: null,
+				appointmentId: null,
+				visitId: null,
+				severity: study.bindingStatus === "pending_review" ? "warning" : "info",
+				title: "Снимок ждёт привязки к пациенту",
+				message: `Проверьте снимок (${modalityLabel}${toothPart}: ${label}) и выберите нужную карту пациента.`,
+				payloadJson: {
+					taskCode: "UNMATCHED_IMAGING" satisfies ActionTaskCode,
+					targetRoles: imagingRoles,
+					studyId: study.id,
+					modality: modalityLabel,
+					bindingStatus: study.bindingStatus,
+					bindingConfidence: study.bindingConfidence,
+					toothCode: study.toothCode,
+					capturedAt: study.capturedAt.toISOString(),
+					actionKind: "open_imaging_bind_drawer",
+					actionLabel: "Привязать к пациенту",
+					canCloseShiftWithoutBlocking: true,
+				},
+				expiresAt,
+			},
+			now,
+		);
+	}
+	const resolvedImaging = await resolveMissingAlertsByPrefixInTx(
+		tx,
+		organizationId,
+		"unmatched_imaging",
+		"study:",
+		activeImagingKeys,
+		now,
+	);
+
+	// ─── 2. MISSING_EMR_DIARY ────────────────────────────────────────────────
+	const draftVisits = await tx
+		.select({
+			visitId: visits.id,
+			patientId: visits.patientId,
+			appointmentId: visits.appointmentId,
+			patientFullName: patients.fullName,
+			doctorUserId: appointments.doctorUserId,
+		})
+		.from(visits)
+		.leftJoin(patients, eq(visits.patientId, patients.id))
+		.leftJoin(appointments, eq(visits.appointmentId, appointments.id))
+		.where(
+			and(
+				eq(visits.organizationId, organizationId),
+				eq(visits.status, "draft"),
+				gte(visits.createdAt, startUtc),
+				lt(visits.createdAt, endUtc),
+				or(isNull(visits.doctorSummary), eq(visits.doctorSummary, "")),
+			),
+		)
+		.limit(maxPerDomain);
+
+	const draftVisitIds = draftVisits.map((v) => v.visitId);
+	const filledDiarySet = new Set<string>();
+	if (draftVisitIds.length > 0) {
+		const diaries = await tx
+			.select({
+				visitId: visitDiaries.visitId,
+				content: visitDiaries.content,
+				treatmentDescription: visitDiaries.treatmentDescription,
+			})
+			.from(visitDiaries)
+			.where(
+				and(
+					eq(visitDiaries.organizationId, organizationId),
+					inArray(visitDiaries.visitId, draftVisitIds),
+				),
+			);
+		for (const d of diaries) {
+			if (
+				d.content.trim().length > 0 ||
+				(d.treatmentDescription?.trim().length ?? 0) > 0
+			) {
+				filledDiarySet.add(d.visitId);
+			}
+		}
+	}
+
+	const activeEmrKeys = new Set<string>();
+	const emrRoles = filterRolesForClinicMode(["doctor"], soloMode);
+	let emrUpserted = 0;
+	for (const v of draftVisits) {
+		if (filledDiarySet.has(v.visitId)) continue;
+		const dedupeKey = `emr_savior_${v.visitId}`;
+		activeEmrKeys.add(dedupeKey);
+		const patientLabel = v.patientFullName?.trim() || "пациента";
+		await upsertTaskAlertInTx(
+			tx,
+			organizationId,
+			{
+				alertDomain: "emr_savior",
+				dedupeKey,
+				patientId: v.patientId,
+				appointmentId: v.appointmentId,
+				visitId: v.visitId,
+				severity: "warning",
+				title: "Медкарта приёма не заполнена",
+				message: `Заполните дневник визита для ${patientLabel}, чтобы завершить запись смены.`,
+				payloadJson: {
+					taskCode: "MISSING_EMR_DIARY" satisfies ActionTaskCode,
+					targetRoles: emrRoles,
+					assigneeUserId: v.doctorUserId ?? null,
+					visitId: v.visitId,
+					patientId: v.patientId,
+					appointmentId: v.appointmentId,
+					actionKind: "open_visit_diary",
+					actionLabel: "Заполнить дневник",
+					canCloseShiftWithoutBlocking: true,
+				},
+				expiresAt,
+			},
+			now,
+		);
+		emrUpserted += 1;
+	}
+	const resolvedEmr = await resolveMissingAlertsByPrefixInTx(
+		tx,
+		organizationId,
+		"emr_savior",
+		"emr_savior_",
+		activeEmrKeys,
+		now,
+	);
+
+	// ─── 3. UNBILLED_COMPLETED_VISIT ─────────────────────────────────────────
+	const completedAppts = await tx
+		.select({
+			appointmentId: appointments.id,
+			patientId: appointments.patientId,
+			patientFullName: patients.fullName,
+			doctorUserId: appointments.doctorUserId,
+			startsAt: appointments.startsAt,
+		})
+		.from(appointments)
+		.leftJoin(patients, eq(appointments.patientId, patients.id))
+		.where(
+			and(
+				eq(appointments.organizationId, organizationId),
+				eq(appointments.status, "completed"),
+				gte(appointments.startsAt, startUtc),
+				lt(appointments.startsAt, endUtc),
+			),
+		)
+		.limit(maxPerDomain);
+
+	const completedApptIds = completedAppts.map((a) => a.appointmentId);
+	const visitByApptId = new Map<string, string>();
+	const apptVisitIds: string[] = [];
+	if (completedApptIds.length > 0) {
+		const linkedVisits = await tx
+			.select({ id: visits.id, appointmentId: visits.appointmentId })
+			.from(visits)
+			.where(
+				and(
+					eq(visits.organizationId, organizationId),
+					inArray(visits.appointmentId, completedApptIds),
+				),
+			)
+			.limit(completedApptIds.length * 4);
+		for (const lv of linkedVisits) {
+			if (lv.appointmentId) {
+				visitByApptId.set(lv.appointmentId, lv.id);
+				apptVisitIds.push(lv.id);
+			}
+		}
+	}
+
+	const billedVisitIds = new Set<string>();
+	const pricedVisitIds = new Set<string>();
+	if (apptVisitIds.length > 0) {
+		const invRows = await tx
+			.select({ visitId: patientInvoices.visitId, status: patientInvoices.status })
+			.from(patientInvoices)
+			.where(
+				and(
+					eq(patientInvoices.organizationId, organizationId),
+					inArray(patientInvoices.visitId, apptVisitIds),
+					ne(patientInvoices.status, "voided"),
+				),
+			)
+			.limit(apptVisitIds.length * 5);
+		const payRows = await tx
+			.select({ visitId: payments.visitId, status: payments.status })
+			.from(payments)
+			.where(
+				and(
+					eq(payments.organizationId, organizationId),
+					inArray(payments.visitId, apptVisitIds),
+					eq(payments.status, "paid"),
+				),
+			)
+			.limit(apptVisitIds.length * 5);
+		const itemRows = await tx
+			.select({
+				visitId: treatmentItems.visitId,
+				priceKopecks: treatmentItems.priceKopecks,
+			})
+			.from(treatmentItems)
+			.where(
+				and(
+					eq(treatmentItems.organizationId, organizationId),
+					inArray(treatmentItems.visitId, apptVisitIds),
+				),
+			)
+			.limit(apptVisitIds.length * 20);
+
+		for (const inv of invRows) {
+			if (inv.visitId) billedVisitIds.add(inv.visitId);
+		}
+		for (const pay of payRows) {
+			if (pay.visitId) billedVisitIds.add(pay.visitId);
+		}
+		for (const item of itemRows) {
+			if (item.visitId && Number(item.priceKopecks) > 0) {
+				pricedVisitIds.add(item.visitId);
+			}
+		}
+	}
+
+	const activeUnbilledKeys = new Set<string>();
+	const billingRoles = filterRolesForClinicMode(
+		["senior_admin", "registrar"],
+		soloMode,
+	);
+	let unbilledUpserted = 0;
+	for (const appt of completedAppts) {
+		const visitId = visitByApptId.get(appt.appointmentId) ?? null;
+		// Only flag unbilled when there is no invoice/paid payment and the visit has priced items
+		if (!visitId || billedVisitIds.has(visitId) || !pricedVisitIds.has(visitId)) {
+			continue;
+		}
+		const dedupeKey = `unbilled_appt_${appt.appointmentId}`;
+		activeUnbilledKeys.add(dedupeKey);
+		const patientLabel = appt.patientFullName?.trim() || "пациента";
+		await upsertTaskAlertInTx(
+			tx,
+			organizationId,
+			{
+				alertDomain: "emr_savior",
+				dedupeKey,
+				patientId: appt.patientId,
+				appointmentId: appt.appointmentId,
+				visitId,
+				severity: "warning",
+				title: "Приём завершён без счёта",
+				message: `Выставьте счёт за завершённый приём (${patientLabel}, ${formatDateTimeRu(appt.startsAt, orgTz)}).`,
+				payloadJson: {
+					taskCode: "UNBILLED_COMPLETED_VISIT" satisfies ActionTaskCode,
+					targetRoles: billingRoles,
+					visitId,
+					appointmentId: appt.appointmentId,
+					patientId: appt.patientId,
+					actionKind: "open_visit_billing",
+					actionLabel: "Выставить счёт",
+					canCloseShiftWithoutBlocking: true,
+				},
+				expiresAt,
+			},
+			now,
+		);
+		unbilledUpserted += 1;
+	}
+	const resolvedUnbilled = await resolveMissingAlertsByPrefixInTx(
+		tx,
+		organizationId,
+		"emr_savior",
+		"unbilled_appt_",
+		activeUnbilledKeys,
+		now,
+	);
+
+	// ─── 4. ZTL_OVERDUE / LOOKAHEAD ──────────────────────────────────────────
+	const windowEnd = new Date(now.getTime() + lookAheadHours * 60 * 60_000);
+	const upcomingAppts = await tx
+		.select({
+			appointmentId: appointments.id,
+			patientId: appointments.patientId,
+			doctorUserId: appointments.doctorUserId,
+			startsAt: appointments.startsAt,
+			patientFullName: patients.fullName,
+			doctorFullName: users.fullName,
+		})
+		.from(appointments)
+		.leftJoin(patients, eq(appointments.patientId, patients.id))
+		.leftJoin(users, eq(appointments.doctorUserId, users.id))
+		.where(
+			and(
+				eq(appointments.organizationId, organizationId),
+				gte(appointments.startsAt, now),
+				lte(appointments.startsAt, windowEnd),
+				inArray(appointments.status, ["planned", "confirmed"]),
+			),
+		)
+		.limit(maxPerDomain);
+
+	const upcomingPatientIds = Array.from(
+		new Set(
+			upcomingAppts
+				.map((a) => a.patientId)
+				.filter((id): id is string => typeof id === "string" && isValidUuid(id)),
+		),
+	);
+
+	const activeOrdersByPatient = new Map<
+		string,
+		Array<{
+			id: string;
+			status: string;
+			toothFdi: string | null;
+			material: string | null;
+			dueDate: Date | null;
+		}>
+	>();
+
+	if (upcomingPatientIds.length > 0) {
+		const orderRows = await tx
+			.select({
+				id: labOrders.id,
+				patientId: labOrders.patientId,
+				status: labOrders.status,
+				toothFdi: labOrders.toothFdi,
+				material: labOrders.material,
+				dueDate: labOrders.dueDate,
+			})
+			.from(labOrders)
+			.where(
+				and(
+					eq(labOrders.organizationId, organizationId),
+					inArray(labOrders.patientId, upcomingPatientIds),
+					inArray(labOrders.status, [...ACTIVE_LAB_ORDER_STATUSES]),
+				),
+			)
+			.limit(maxPerDomain * 2);
+
+		for (const order of orderRows) {
+			const list = activeOrdersByPatient.get(order.patientId);
+			if (list) list.push(order);
+			else activeOrdersByPatient.set(order.patientId, [order]);
+		}
+	}
+
+	const activeZtlKeys = new Set<string>();
+	const ztlRoles = filterRolesForClinicMode(
+		["senior_admin", "registrar", "assistant", "doctor"],
+		soloMode,
+	);
+	let ztlUpserted = 0;
+
+	for (const appt of upcomingAppts) {
+		if (!appt.patientId) continue;
+		const orders = activeOrdersByPatient.get(appt.patientId) ?? [];
+		const hoursUntil = Math.max(
+			0,
+			Math.round((appt.startsAt.getTime() - now.getTime()) / (60 * 60_000)),
+		);
+		const { urgency, cascadeStage } = classifyZtlLookAheadUrgency(hoursUntil);
+		const patientLabel = appt.patientFullName?.trim() || "";
+		const patientPart = patientLabel ? ` для ${patientLabel}` : "";
+		const timeFormatted = formatDateTimeRu(appt.startsAt, orgTz);
+
+		for (const order of orders) {
+			const dedupeKey = `ztl_alert_${appt.appointmentId}_${order.id}`;
+			activeZtlKeys.add(dedupeKey);
+			const statusRu = LAB_ORDER_STATUS_RU_MAP[order.status] ?? order.status;
+			const shortCode = formatShortEntityCode(order.id, 8);
+			const toothInfo = order.toothFdi ? `зуб ${order.toothFdi}` : "конструкция";
+			const materialInfo = order.material ? ` (${order.material})` : "";
+			const severity: ProactiveClinicalAlertSeverity =
+				urgency === "CRITICAL"
+					? "critical"
+					: urgency === "HIGH"
+						? "warning"
+						: "info";
+
+			await upsertTaskAlertInTx(
+				tx,
+				organizationId,
+				{
+					alertDomain: "ztl_lookahead",
+					dedupeKey,
+					patientId: appt.patientId,
+					appointmentId: appt.appointmentId,
+					visitId: null,
+					severity,
+					title: "Контроль готовности лабораторной работы",
+					message: `Через ${hoursUntil} ч (${timeFormatted}) приём${patientPart}. Наряд #${shortCode} (${toothInfo}${materialInfo}) в статусе «${statusRu}».`,
+					payloadJson: {
+						taskCode: "ZTL_OVERDUE" satisfies ActionTaskCode,
+						targetRoles: ztlRoles,
+						assigneeUserId: appt.doctorUserId ?? null,
+						labOrderId: order.id,
+						cascadeStage,
+						urgency,
+						dueDate: order.dueDate ? order.dueDate.toISOString() : null,
+						actionKind: "open_lab_order",
+						actionLabel: "Проверить наряд",
+						canCloseShiftWithoutBlocking: true,
+					},
+					expiresAt,
+				},
+				now,
+			);
+			ztlUpserted += 1;
+		}
+	}
+
+	const resolvedZtl = await resolveMissingAlertsByPrefixInTx(
+		tx,
+		organizationId,
+		"ztl_lookahead",
+		"ztl_alert_",
+		activeZtlKeys,
+		now,
+	);
+
+	// 4b. Overdue lab orders even without an appointment inside the 48h window
+	const overdueOrders = await tx
+		.select({
+			id: labOrders.id,
+			patientId: labOrders.patientId,
+			doctorId: labOrders.doctorId,
+			status: labOrders.status,
+			toothFdi: labOrders.toothFdi,
+			material: labOrders.material,
+			dueDate: labOrders.dueDate,
+		})
+		.from(labOrders)
+		.where(
+			and(
+				eq(labOrders.organizationId, organizationId),
+				lt(labOrders.dueDate, now),
+				inArray(labOrders.status, [...ACTIVE_LAB_ORDER_STATUSES]),
+			),
+		)
+		.limit(maxPerDomain);
+
+	const activeOverdueKeys = new Set<string>();
+	for (const order of overdueOrders) {
+		const dedupeKey = `ztl_overdue_${order.id}`;
+		activeOverdueKeys.add(dedupeKey);
+		const statusRu = LAB_ORDER_STATUS_RU_MAP[order.status] ?? order.status;
+		const shortCode = formatShortEntityCode(order.id, 8);
+		const toothInfo = order.toothFdi ? `зуб ${order.toothFdi}` : "конструкция";
+		const materialInfo = order.material ? ` (${order.material})` : "";
+		await upsertTaskAlertInTx(
+			tx,
+			organizationId,
+			{
+				alertDomain: "ztl_lookahead",
+				dedupeKey,
+				patientId: order.patientId,
+				appointmentId: null,
+				visitId: null,
+				severity: "critical",
+				title: "Просрочен срок лабораторной работы",
+				message: `Наряд #${shortCode} (${toothInfo}${materialInfo}) в статусе «${statusRu}» просрочен по дате готовности. Уточните статус в лаборатории.`,
+				payloadJson: {
+					taskCode: "ZTL_OVERDUE" satisfies ActionTaskCode,
+					targetRoles: ztlRoles,
+					assigneeUserId: order.doctorId ?? null,
+					labOrderId: order.id,
+					cascadeStage: "overdue",
+					urgency: "CRITICAL",
+					dueDate: order.dueDate ? order.dueDate.toISOString() : null,
+					actionKind: "open_lab_order",
+					actionLabel: "Проверить наряд",
+					canCloseShiftWithoutBlocking: true,
+				},
+				expiresAt,
+			},
+			now,
+		);
+		ztlUpserted += 1;
+	}
+
+	const resolvedOverdue = await resolveMissingAlertsByPrefixInTx(
+		tx,
+		organizationId,
+		"ztl_lookahead",
+		"ztl_overdue_",
+		activeOverdueKeys,
+		now,
+	);
+
+	return {
+		organizationId,
+		clinicMode,
+		isSoloDoctorMode: soloMode,
+		canCloseShiftWithoutBlocking: true,
+		unmatchedImaging: {
+			active: activeImagingKeys.size,
+			upserted: pendingStudies.length,
+			autoResolved: resolvedImaging,
+		},
+		missingEmrDiary: {
+			active: activeEmrKeys.size,
+			upserted: emrUpserted,
+			autoResolved: resolvedEmr,
+		},
+		unbilledVisits: {
+			active: activeUnbilledKeys.size,
+			upserted: unbilledUpserted,
+			autoResolved: resolvedUnbilled,
+		},
+		ztlOverdue: {
+			active: activeZtlKeys.size + activeOverdueKeys.size,
+			upserted: ztlUpserted,
+			autoResolved: resolvedZtl + resolvedOverdue,
+		},
+	};
+}
+
+/**
+ * Convenience wrapper opening a tenant write transaction for standalone materialization.
+ */
+export async function materializeOrganizationActionTasks(
+	organizationId: string,
+	options?: MaterializeActionTasksOptions | undefined,
+): Promise<MaterializeActionTasksResult> {
+	return withTenantWriteCtx(organizationId, async (tx) =>
+		materializeActionTasksInTx(tx, organizationId, options),
+	);
+}

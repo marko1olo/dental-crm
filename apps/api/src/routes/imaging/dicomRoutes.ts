@@ -8,7 +8,7 @@
  * - POST /api/imaging/daemon/scan-now     — немедленный ручной прогон поиска КТ
  * - POST /api/imaging/daemon/config       — обновление конфигурации (пути, интервалы)
  * - GET  /api/imaging/daemon/pending      — список КТ, требующих подтверждения или нераспознанных
- * - POST /api/imaging/daemon/bind-patient — 1-клик привязка КТ к пациенту
+ * - POST /api/imaging/daemon/bind-patient — привязка КТ к пациенту
  * - POST /api/imaging/daemon/dismiss      — архивация / исключение снимка
  */
 
@@ -24,13 +24,14 @@ import {
 	defineTenantMutation,
 	defineTenantQuery,
 } from "../../core/routeFactories.js";
+import type { TenantDb } from "../../db/client.js";
 import type { VerifiedPrincipal } from "../../security/unifiedAuthPerimeter.js";
 import { extractIdempotencyKey, isValidUuid } from "../../utils/httpIdempotency.js";
 import * as schema from "../../db/schema.js";
-import { withTenantReadCtx } from "../../db/rls.js";
 import { and, eq, inArray, desc, ne } from "drizzle-orm";
 import { mapImagingStudy } from "../../db/imaging/imagingMappers.js";
 import { recordStudySanpinDose } from "../../services/dicom/ingest/metadataParser.js";
+import { resolveUnmatchedImagingTaskInTx } from "../../services/tasks/actionTaskMaterializer.js";
 import { evaluateClinicalAccess } from "../../security/medicalSecrecyWarden.js";
 import { validateAndResolvePacsLocalFilePath } from "../../services/imaging/localPacsSanitizer.js";
 
@@ -40,6 +41,7 @@ async function rejectDoctorImagingAction(
 	request: import("fastify").FastifyRequest,
 	reply: import("fastify").FastifyReply,
 	protectedArea: string,
+	tx: TenantDb,
 ): Promise<boolean> {
 	if (principal?.role !== "doctor") {
 		return false;
@@ -47,14 +49,12 @@ async function rejectDoctorImagingAction(
 
 	let clinicMode: string | null = null;
 	try {
-		clinicMode = await withTenantReadCtx(organizationId, async (tx) => {
-			const [org] = await tx
-				.select({ clinicMode: schema.organizations.clinicMode })
-				.from(schema.organizations)
-				.where(eq(schema.organizations.id, organizationId))
-				.limit(1);
-			return org?.clinicMode ?? null;
-		});
+		const [org] = await tx
+			.select({ clinicMode: schema.organizations.clinicMode })
+			.from(schema.organizations)
+			.where(eq(schema.organizations.id, organizationId))
+			.limit(1);
+		clinicMode = org?.clinicMode ?? null;
 	} catch (err: unknown) {
 		request.log?.warn?.(
 			{ err, organizationId, protectedArea },
@@ -62,8 +62,9 @@ async function rejectDoctorImagingAction(
 		);
 	}
 
-	// В режиме одного кабинета (solo_doctor / one_chair) врач самостоятельно управляет приёмом и снимками.
-	if (clinicMode === "solo_doctor" || clinicMode === "one_chair") {
+	// Только в явном solo_doctor врач самостоятельно управляет приёмом и службой снимков.
+	// (DEFAULT_CLINIC_MODE = "one_chair" — не должен молча снимать запрет, если режим не переключён на solo_doctor!)
+	if (clinicMode === "solo_doctor") {
 		return false;
 	}
 
@@ -130,7 +131,7 @@ export async function registerDicomRoutes(app: FastifyInstance) {
 	/**
 	 * GET /api/imaging/daemon/status
 	 */
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/imaging/daemon/status",
 		permission: DICOM_READ_PERMISSION,
@@ -147,13 +148,14 @@ export async function registerDicomRoutes(app: FastifyInstance) {
 	/**
 	 * POST /api/imaging/daemon/start
 	 */
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/imaging/daemon/start",
 		permission: { anyOf: ["workstation.write", "settings.write"] },
 		authOptions: DICOM_AUTH_OPTIONS,
-		handler: async ({ organizationId, principal, request, reply }) => {
-			if (await rejectDoctorImagingAction(organizationId, principal, request, reply, "start dicom daemon")) return;
+		idempotency: "optional_header",
+		handler: async ({ organizationId, principal, tx, request, reply }) => {
+			if (await rejectDoctorImagingAction(organizationId, principal, request, reply, "start dicom daemon", tx)) return;
 
 			const currentStatus = dicomCrawlerDaemon.getStatus();
 			if (isDaemonOwnedByOtherTenant(currentStatus, organizationId)) {
@@ -161,17 +163,6 @@ export async function registerDicomRoutes(app: FastifyInstance) {
 					error: "TenantSingletonConflict",
 					message: "Служба автопоиска КТ уже настроена для другой организации.",
 				});
-			}
-
-			const idempotencyKey = extractIdempotencyKey(request);
-			if (idempotencyKey && !isValidUuid(idempotencyKey)) {
-				return reply.code(400).send({
-					error: "InvalidIdempotencyKey",
-					message: "Некорректный заголовок Idempotency-Key (ожидается UUID RFC 9562)",
-				});
-			}
-			if (idempotencyKey) {
-				reply.header("Idempotency-Key", idempotencyKey);
 			}
 
 			dicomCrawlerDaemon.start(organizationId);
@@ -186,13 +177,14 @@ export async function registerDicomRoutes(app: FastifyInstance) {
 	/**
 	 * POST /api/imaging/daemon/stop
 	 */
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/imaging/daemon/stop",
 		permission: { anyOf: ["workstation.write", "settings.write"] },
 		authOptions: DICOM_AUTH_OPTIONS,
-		handler: async ({ organizationId, principal, request, reply }) => {
-			if (await rejectDoctorImagingAction(organizationId, principal, request, reply, "stop dicom daemon")) return;
+		idempotency: "optional_header",
+		handler: async ({ organizationId, principal, tx, request, reply }) => {
+			if (await rejectDoctorImagingAction(organizationId, principal, request, reply, "stop dicom daemon", tx)) return;
 
 			const currentStatus = dicomCrawlerDaemon.getStatus();
 			if (isDaemonOwnedByOtherTenant(currentStatus, organizationId)) {
@@ -200,17 +192,6 @@ export async function registerDicomRoutes(app: FastifyInstance) {
 					error: "TenantSingletonConflict",
 					message: "Нельзя остановить службу автопоиска КТ другой организации.",
 				});
-			}
-
-			const idempotencyKey = extractIdempotencyKey(request);
-			if (idempotencyKey && !isValidUuid(idempotencyKey)) {
-				return reply.code(400).send({
-					error: "InvalidIdempotencyKey",
-					message: "Некорректный заголовок Idempotency-Key (ожидается UUID RFC 9562)",
-				});
-			}
-			if (idempotencyKey) {
-				reply.header("Idempotency-Key", idempotencyKey);
 			}
 
 			dicomCrawlerDaemon.stop();
@@ -224,6 +205,8 @@ export async function registerDicomRoutes(app: FastifyInstance) {
 
 	/**
 	 * POST /api/imaging/daemon/scan-now
+	 * Stays on `defineStreamRoute` because `scanNow()` awaits filesystem crawling, archive extraction,
+	 * and nested `withTenantReadCtx`/`withTenantWriteCtx` calls (must NOT hold a PG TX across disk I/O).
 	 */
 	defineStreamRoute(app, {
 		method: "POST",
@@ -290,13 +273,14 @@ export async function registerDicomRoutes(app: FastifyInstance) {
 	/**
 	 * POST /api/imaging/daemon/config
 	 */
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/imaging/daemon/config",
 		permission: DICOM_WRITE_PERMISSION,
 		authOptions: DICOM_AUTH_OPTIONS,
-		handler: async ({ organizationId, principal, request, reply }) => {
-		if (await rejectDoctorImagingAction(organizationId, principal, request, reply, "configure dicom daemon")) return;
+		idempotency: "optional_header",
+		handler: async ({ organizationId, principal, tx, request, reply }) => {
+		if (await rejectDoctorImagingAction(organizationId, principal, request, reply, "configure dicom daemon", tx)) return;
 
 		const currentStatus = dicomCrawlerDaemon.getStatus();
 		if (isDaemonOwnedByOtherTenant(currentStatus, organizationId)) {
@@ -304,17 +288,6 @@ export async function registerDicomRoutes(app: FastifyInstance) {
 				error: "TenantSingletonConflict",
 				message: "Служба автопоиска КТ уже настроена для другой организации.",
 			});
-		}
-
-		const idempotencyKey = extractIdempotencyKey(request);
-		if (idempotencyKey && !isValidUuid(idempotencyKey)) {
-			return reply.code(400).send({
-				error: "InvalidIdempotencyKey",
-				message: "Некорректный заголовок Idempotency-Key (ожидается UUID RFC 9562)",
-			});
-		}
-		if (idempotencyKey) {
-			reply.header("Idempotency-Key", idempotencyKey);
 		}
 
 		const configSchema = z
@@ -504,6 +477,8 @@ export async function registerDicomRoutes(app: FastifyInstance) {
 			});
 		}
 
+		await resolveUnmatchedImagingTaskInTx(tx, organizationId, studyId, "bound");
+
 		await recordStudySanpinDose(
 			organizationId,
 			patient.id,
@@ -563,6 +538,8 @@ export async function registerDicomRoutes(app: FastifyInstance) {
 				message: "Исследование КТ не найдено.",
 			});
 		}
+
+		await resolveUnmatchedImagingTaskInTx(tx, organizationId, parsed.data.studyId, "dismissed");
 
 		return reply.send({
 			success: true,

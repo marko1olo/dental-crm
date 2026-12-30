@@ -11,6 +11,7 @@ import { wsBroker } from "../../websocketBroker.js";
 import {
 	buildStudyFingerprint,
 	buildStudyStorageFolderName,
+	extractImagingFilenameHints,
 	type DicomCrawlerDiscoveredStudy,
 } from "@dental/shared";
 import { scanDicomSeriesFolder } from "../../../routes/imaging/dicomParsing.js";
@@ -156,6 +157,11 @@ export async function processArchiveCandidate(
 		: `Рентген${studyPatientLabel}`;
 
 	let studyRecord: DicomCrawlerDiscoveredStudy | null = null;
+	const capturedAt = parseSafeStudyCapturedAt(inspection.studyDate);
+	const filenameHints = extractImagingFilenameHints(archivePath, {
+		parentFolderName: path.basename(path.dirname(archivePath)),
+		referenceDate: capturedAt,
+	});
 	const patientBinding = await withTenantWriteCtx(orgId, async (tx) => {
 		const binding = await resolveOrAutoCreatePatientForDicom(
 			orgId,
@@ -163,6 +169,9 @@ export async function processArchiveCandidate(
 				patientFullName: inspection.patientName ?? null,
 				patientChartNumber: inspection.patientId ?? null,
 				patientBirthDate: inspection.patientBirthDate ?? null,
+				filenameHints,
+				activeChairId: context.activeChairId ?? null,
+				capturedAt,
 				autoCreateDraftIfNotFound: false,
 			},
 			tx,
@@ -180,7 +189,8 @@ export async function processArchiveCandidate(
 				patientId: binding.patientId,
 				kind: inspection.sliceCount > 20 ? "cbct" : "periapical",
 				title: baseTitle,
-				capturedAt: parseSafeStudyCapturedAt(inspection.studyDate),
+				toothCode: filenameHints.toothCode ?? null,
+				capturedAt,
 				sourceKind: "folder_watch",
 				sourceName: "Автодетект КТ-архивов DicomCrawler",
 				status: initialStudyStatus,
@@ -329,6 +339,11 @@ export async function processFolderCandidate(
 		`3D КЛКТ ${seriesSummary.patientName ?? path.basename(folderPath)} (${seriesSummary.sliceCount} ср.)`;
 
 	let studyRecord: DicomCrawlerDiscoveredStudy | null = null;
+	const capturedAt = parseSafeStudyCapturedAt(seriesSummary.studyDate);
+	const filenameHints = extractImagingFilenameHints(folderPath, {
+		parentFolderName: path.basename(path.dirname(folderPath)),
+		referenceDate: capturedAt,
+	});
 	const patientBinding = await withTenantWriteCtx(orgId, async (tx) => {
 		const binding = await resolveOrAutoCreatePatientForDicom(
 			orgId,
@@ -336,6 +351,9 @@ export async function processFolderCandidate(
 				patientFullName: seriesSummary.patientName ?? null,
 				patientChartNumber: seriesSummary.patientId ?? null,
 				patientBirthDate: seriesSummary.patientBirthDate ?? null,
+				filenameHints,
+				activeChairId: context.activeChairId ?? null,
+				capturedAt,
 				autoCreateDraftIfNotFound: false,
 			},
 			tx,
@@ -353,7 +371,8 @@ export async function processFolderCandidate(
 				patientId: binding.patientId,
 				kind: seriesSummary.sliceCount > 20 ? "cbct" : "periapical",
 				title: baseTitle,
-				capturedAt: parseSafeStudyCapturedAt(seriesSummary.studyDate),
+				toothCode: filenameHints.toothCode ?? null,
+				capturedAt,
 				sourceKind: "folder_watch",
 				sourceName: seriesSummary.manufacturer ?? "Автодетект папок томографов DicomCrawler",
 				status: initialStudyStatus,

@@ -30,6 +30,7 @@ export type ProactiveAlertDomain =
 	| "emr_savior"
 	| "sanpin_inventory"
 	| "weekly_retention"
+	| "unmatched_imaging"
 	| PatientReplyAlertDomain;
 
 export interface ProactiveAlertUpsertItem {

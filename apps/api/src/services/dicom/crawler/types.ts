@@ -86,6 +86,7 @@ export interface CrawlerPipelineContext {
 	registeredStudies: BoundedTtlMap<string, DicomCrawlerDiscoveredStudy>;
 	fingerprintIndex: BoundedTtlMap<string, string>;
 	errors: string[];
+	activeChairId?: string | null | undefined;
 	incrementDuplicatesAvoided: () => void;
 	incrementJunkSkipped: (bytes: number) => void;
 	emitEvent: (event: string, ...args: unknown[]) => void;

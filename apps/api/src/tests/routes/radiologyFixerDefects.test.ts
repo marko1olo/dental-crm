@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 import Fastify from "fastify";
 import { and, eq } from "drizzle-orm";
-import { db } from "../../db/client.js";
+import { db, endPool } from "../../db/client.js";
 import * as schema from "../../db/schema.js";
 import { fixtureUuid, withFixtureTenant } from "../support/fixtureOrganizations.js";
 import { registerRadiologyDicomRoutes } from "../../routes/radiology/dicomReceiverRoutes.js";
@@ -47,7 +47,11 @@ describe("Radiology Fixer Defects Suite (SEV-1, SEV-2, SEV-3)", () => {
 			await db.delete(schema.users).where(eq(schema.users.organizationId, orgId));
 			await db.delete(schema.organizations).where(eq(schema.organizations.id, orgId));
 
-			await db.insert(schema.organizations).values({ id: orgId, name: "Radiology Fixer Clinic" }).onConflictDoNothing();
+			await db.insert(schema.organizations).values({
+				id: orgId,
+				name: "Radiology Fixer Clinic",
+				clinicMode: "small_clinic",
+			}).onConflictDoNothing();
 			await db.insert(schema.users).values({
 				id: fixtureUuid("radiologyUser", 9),
 				organizationId: orgId,
@@ -101,6 +105,7 @@ describe("Radiology Fixer Defects Suite (SEV-1, SEV-2, SEV-3)", () => {
 			await db.delete(schema.users).where(eq(schema.users.organizationId, orgId));
 			await db.delete(schema.organizations).where(eq(schema.organizations.id, orgId));
 		});
+		await endPool();
 	});
 
 	describe("SEV-1: Path Traversal & Missing Org Isolation in Vatech Bridge", () => {

@@ -4,7 +4,11 @@
  * homonym disambiguation, and batch study scanning for DICOM/CBCT imaging.
  */
 
-import { isValidUuid } from "@dental/shared";
+import {
+	isGenericPlaceholderPatientName,
+	isValidUuid,
+	type ImagingFilenameHints,
+} from "@dental/shared";
 import { and, eq, gte, ilike, inArray, isNull, lte, ne, or, sql, type SQL } from "drizzle-orm";
 import type { TenantDb } from "../../../db/client.js";
 import { withTenantReadCtx, withTenantWriteCtx } from "../../../db/rls.js";
@@ -34,16 +38,29 @@ export interface PatientCandidateRecord {
 	readonly id: string;
 	readonly fullName: string;
 	readonly birthDate: string | null;
+	readonly phone?: string | null | undefined;
 	readonly mergedIntoPatientId: string | null;
 }
 
 export interface PatientMatchLookupOptions {
 	readonly activeChairId?: string | null | undefined;
 	readonly capturedAt?: Date | undefined;
+	readonly filenameHints?: ImagingFilenameHints | null | undefined;
+}
+
+export interface PatientCandidatesWithChairContext {
+	readonly candidates: PatientCandidateRecord[];
+	readonly activeChairPatientIds: ReadonlySet<string>;
+}
+
+export interface CandidateEvaluationContext {
+	readonly activeChairPatientIds?: ReadonlySet<string> | undefined;
+	readonly filenameHints?: ImagingFilenameHints | null | undefined;
 }
 
 export const DICOM_CANDIDATE_NAME_LIMIT = 50;
 export const DICOM_CANDIDATE_DOB_LIMIT = 20;
+export const DICOM_CANDIDATE_PHONE_LIMIT = 10;
 export const DICOM_CANDIDATE_CHAIR_LIMIT = 10;
 
 const GENERIC_NAME_STOP_WORDS = new Set([
@@ -149,11 +166,10 @@ function mergeCandidates(
 }
 
 /**
- * Bounded PG18 candidate lookup (pg_trgm + ILIKE translit/stems + birthDate + optional activeChairId).
- * Eliminates full-table scans of `patients` even on 100k+ patient clinics while preserving
- * Cyrillic<->Latin transliteration and typo matching.
+ * Bounded PG18 candidate lookup (pg_trgm + ILIKE translit/stems + birthDate + phone + activeChairId).
+ * Tracks active chair patient IDs strictly for statuses `arrived` / `in_treatment` within [-10m, +5m].
  */
-export async function selectPatientCandidatesForDicom(
+export async function selectPatientCandidatesWithChairContext(
 	tx: TenantDb,
 	organizationId: string,
 	dicomData: {
@@ -162,11 +178,21 @@ export async function selectPatientCandidatesForDicom(
 	},
 	cleanedName: string,
 	options?: PatientMatchLookupOptions | undefined,
-): Promise<PatientCandidateRecord[]> {
+): Promise<PatientCandidatesWithChairContext> {
 	const candidateMap = new Map<string, PatientCandidateRecord>();
+	const activeChairPatientIds = new Set<string>();
+	const effectiveSearchName =
+		!isGenericPlaceholderPatientName(cleanedName)
+			? cleanedName
+			: (options?.filenameHints?.parsedFullName ?? "");
+	const effectiveBirthDate =
+		dicomData.dicomBirthDate?.trim() ||
+		options?.filenameHints?.birthDate?.trim() ||
+		null;
+
 	const { exactOrTranslit, prefixStems, similarityQueries } =
-		buildSearchTokenVariants(cleanedName);
-	const normDob = normalizeBirthDate(dicomData.dicomBirthDate);
+		buildSearchTokenVariants(effectiveSearchName);
+	const normDob = normalizeBirthDate(effectiveBirthDate);
 
 	const likeConditions: SQL[] = [];
 	const seenTerms = new Set<string>();
@@ -201,6 +227,7 @@ export async function selectPatientCandidatesForDicom(
 				id: schema.patients.id,
 				fullName: schema.patients.fullName,
 				birthDate: schema.patients.birthDate,
+				phone: schema.patients.phone,
 				mergedIntoPatientId: schema.patients.mergedIntoPatientId,
 			})
 			.from(schema.patients)
@@ -222,6 +249,7 @@ export async function selectPatientCandidatesForDicom(
 				id: schema.patients.id,
 				fullName: schema.patients.fullName,
 				birthDate: schema.patients.birthDate,
+				phone: schema.patients.phone,
 				mergedIntoPatientId: schema.patients.mergedIntoPatientId,
 			})
 			.from(schema.patients)
@@ -242,6 +270,7 @@ export async function selectPatientCandidatesForDicom(
 				id: schema.patients.id,
 				fullName: schema.patients.fullName,
 				birthDate: schema.patients.birthDate,
+				phone: schema.patients.phone,
 				mergedIntoPatientId: schema.patients.mergedIntoPatientId,
 			})
 			.from(schema.patients)
@@ -257,16 +286,70 @@ export async function selectPatientCandidatesForDicom(
 		mergeCandidates(candidateMap, yearMatches);
 	}
 
+	const phoneLast10 = options?.filenameHints?.phoneLast10 ?? null;
+	if (phoneLast10 && /^\d{10}$/.test(phoneLast10)) {
+		const phonePattern = `%${phoneLast10}`;
+		const phoneMatches = await tx
+			.select({
+				id: schema.patients.id,
+				fullName: schema.patients.fullName,
+				birthDate: schema.patients.birthDate,
+				phone: schema.patients.phone,
+				mergedIntoPatientId: schema.patients.mergedIntoPatientId,
+			})
+			.from(schema.patients)
+			.where(
+				and(
+					eq(schema.patients.organizationId, organizationId),
+					sql`regexp_replace(coalesce(${schema.patients.phone}, ''), '[^0-9]', '', 'g') LIKE ${phonePattern}`,
+				),
+			)
+			.limit(DICOM_CANDIDATE_PHONE_LIMIT);
+
+		mergeCandidates(candidateMap, phoneMatches);
+	}
+
 	if (options?.activeChairId && isValidUuid(options.activeChairId)) {
 		const referenceTime = options.capturedAt ?? new Date();
-		const windowStart = new Date(referenceTime.getTime() - 90 * 60_000);
-		const windowEnd = new Date(referenceTime.getTime() + 30 * 60_000);
+		const strictWindowStart = new Date(referenceTime.getTime() - 10 * 60_000);
+		const strictWindowEnd = new Date(referenceTime.getTime() + 5 * 60_000);
 
+		const activeChairMatches = await tx
+			.select({
+				id: schema.patients.id,
+				fullName: schema.patients.fullName,
+				birthDate: schema.patients.birthDate,
+				phone: schema.patients.phone,
+				mergedIntoPatientId: schema.patients.mergedIntoPatientId,
+			})
+			.from(schema.appointments)
+			.innerJoin(schema.patients, eq(schema.patients.id, schema.appointments.patientId))
+			.where(
+				and(
+					eq(schema.appointments.organizationId, organizationId),
+					eq(schema.patients.organizationId, organizationId),
+					eq(schema.appointments.chairId, options.activeChairId),
+					inArray(schema.appointments.status, ["arrived", "in_treatment"]),
+					lte(schema.appointments.startsAt, strictWindowEnd),
+					gte(schema.appointments.endsAt, strictWindowStart),
+				),
+			)
+			.limit(DICOM_CANDIDATE_CHAIR_LIMIT);
+
+		for (const row of activeChairMatches) {
+			activeChairPatientIds.add(row.mergedIntoPatientId ?? row.id);
+		}
+		mergeCandidates(candidateMap, activeChairMatches);
+
+		// Broader discovery window for manual review ranking without granting +94 active-chair auto-bind
+		const broadWindowStart = new Date(referenceTime.getTime() - 90 * 60_000);
+		const broadWindowEnd = new Date(referenceTime.getTime() + 30 * 60_000);
 		const chairMatches = await tx
 			.select({
 				id: schema.patients.id,
 				fullName: schema.patients.fullName,
 				birthDate: schema.patients.birthDate,
+				phone: schema.patients.phone,
 				mergedIntoPatientId: schema.patients.mergedIntoPatientId,
 			})
 			.from(schema.appointments)
@@ -282,8 +365,8 @@ export async function selectPatientCandidatesForDicom(
 						"arrived",
 						"in_treatment",
 					]),
-					lte(schema.appointments.startsAt, windowEnd),
-					gte(schema.appointments.endsAt, windowStart),
+					lte(schema.appointments.startsAt, broadWindowEnd),
+					gte(schema.appointments.endsAt, broadWindowStart),
 				),
 			)
 			.limit(DICOM_CANDIDATE_CHAIR_LIMIT);
@@ -291,7 +374,30 @@ export async function selectPatientCandidatesForDicom(
 		mergeCandidates(candidateMap, chairMatches);
 	}
 
-	return Array.from(candidateMap.values());
+	return {
+		candidates: Array.from(candidateMap.values()),
+		activeChairPatientIds,
+	};
+}
+
+export async function selectPatientCandidatesForDicom(
+	tx: TenantDb,
+	organizationId: string,
+	dicomData: {
+		dicomPatientName?: string | null | undefined;
+		dicomBirthDate?: string | null | undefined;
+	},
+	cleanedName: string,
+	options?: PatientMatchLookupOptions | undefined,
+): Promise<PatientCandidateRecord[]> {
+	const res = await selectPatientCandidatesWithChairContext(
+		tx,
+		organizationId,
+		dicomData,
+		cleanedName,
+		options,
+	);
+	return res.candidates;
 }
 
 export function evaluatePatientMatchCandidates(
@@ -302,6 +408,7 @@ export function evaluatePatientMatchCandidates(
 	},
 	allPatients: readonly PatientCandidateRecord[],
 	cleanedName: string,
+	evalContext?: CandidateEvaluationContext | undefined,
 ): PatientFioBindingResult {
 	if (allPatients.length === 0) {
 		return {
@@ -314,22 +421,52 @@ export function evaluatePatientMatchCandidates(
 		};
 	}
 
+	const activeChairPatientIds = evalContext?.activeChairPatientIds;
+	const activeChairPatientCount = activeChairPatientIds?.size ?? 0;
+	const filenameHints = evalContext?.filenameHints ?? null;
 	const candidates: ScoredMatch[] = [];
 
 	for (const p of allPatients) {
 		const targetId = p.mergedIntoPatientId ?? p.id;
-		const scored = calculateMatchScore(dicomData, {
-			id: targetId,
-			fullName: p.fullName,
-			birthDate: p.birthDate,
-		});
+		const isPatientInActiveChair = activeChairPatientIds?.has(targetId) ?? false;
+		const scored = calculateMatchScore(
+			dicomData,
+			{
+				id: targetId,
+				fullName: p.fullName,
+				birthDate: p.birthDate,
+				phone: p.phone,
+			},
+			{
+				activeChairPatientCount,
+				isPatientInActiveChair,
+				filenamePatientName: filenameHints?.parsedFullName,
+				filenameBirthDate: filenameHints?.birthDate,
+				filenamePhoneLast10: filenameHints?.phoneLast10,
+				patientPhone: p.phone,
+			},
+		);
 
-		if (scored.confidence >= 50) {
+		const keepChairConflict =
+			isPatientInActiveChair &&
+			scored.status === "pending_review" &&
+			(scored.matchMethod === "chair_birth_year_conflict_pending_review" ||
+				scored.matchMethod === "chair_fio_conflict_pending_review");
+		if (scored.confidence >= 50 || keepChairConflict) {
 			candidates.push(scored);
 		}
 	}
 
 	candidates.sort((a, b) => {
+		const aChairPending =
+			a.matchMethod === "chair_birth_year_conflict_pending_review" ||
+			a.matchMethod === "chair_fio_conflict_pending_review";
+		const bChairPending =
+			b.matchMethod === "chair_birth_year_conflict_pending_review" ||
+			b.matchMethod === "chair_fio_conflict_pending_review";
+		if (aChairPending !== bChairPending) {
+			return aChairPending ? -1 : 1;
+		}
 		if (b.rawScore !== a.rawScore) return b.rawScore - a.rawScore;
 		if (b.exactBirthDateMatch !== a.exactBirthDateMatch) {
 			return b.exactBirthDateMatch ? 1 : -1;
@@ -346,6 +483,22 @@ export function evaluatePatientMatchCandidates(
 			status: "unassigned",
 			matchMethod: "no_matching_candidate",
 			matchDetails: `Пациент с именем "${cleanedName}" не найден среди пациентов клиники`,
+		};
+	}
+
+	// Never let a chairside conflict auto-bind to a different candidate accidentally
+	const bestIsChairConflict =
+		bestCandidate.matchMethod === "chair_birth_year_conflict_pending_review" ||
+		bestCandidate.matchMethod === "chair_fio_conflict_pending_review";
+	if (bestIsChairConflict) {
+		return {
+			patientId: bestCandidate.patientId,
+			patientFullName: bestCandidate.patientFullName,
+			confidence: bestCandidate.confidence,
+			status: "pending_review",
+			matchMethod: bestCandidate.matchMethod,
+			matchDetails: bestCandidate.matchDetails,
+			candidates: candidates.slice(0, 5),
 		};
 	}
 
@@ -403,9 +556,14 @@ export async function matchPatientForDicom(
 	options?: PatientMatchLookupOptions | undefined,
 ): Promise<PatientFioBindingResult> {
 	const runLookup = async (tx: TenantDb): Promise<PatientFioBindingResult> => {
-		// 1. Поиск по прямому PatientID (только если значение является валидным UUID)
-		if (dicomData.dicomPatientId) {
-			const trimmedId = dicomData.dicomPatientId.trim();
+		// 1. Поиск по прямому PatientID (DICOM тег или подсказка UUID / chartNumber из имени файла)
+		const effectiveIdCandidate =
+			dicomData.dicomPatientId?.trim() ||
+			options?.filenameHints?.uuid?.trim() ||
+			options?.filenameHints?.chartNumber?.trim() ||
+			"";
+		if (effectiveIdCandidate.length > 0) {
+			const trimmedId = effectiveIdCandidate;
 			const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(trimmedId);
 			if (isUuid) {
 				const [patientById] = await tx
@@ -484,7 +642,15 @@ export async function matchPatientForDicom(
 		}
 
 		const cleanedName = cleanDicomName(dicomData.dicomPatientName);
-		if (!cleanedName) {
+		const hasFilenameSignal = Boolean(
+			options?.filenameHints?.parsedFullName ||
+				options?.filenameHints?.phoneLast10 ||
+				options?.filenameHints?.birthDate,
+		);
+		const hasChairSignal = Boolean(
+			options?.activeChairId && isValidUuid(options.activeChairId),
+		);
+		if (!cleanedName && !hasFilenameSignal && !hasChairSignal) {
 			return {
 				patientId: null,
 				patientFullName: null,
@@ -495,18 +661,28 @@ export async function matchPatientForDicom(
 			};
 		}
 
-		// 2. Ограниченная SQL-выборка кандидатов (pg_trgm + транслит/префиксы + дата рождения + кресло, LIMIT <= 50+20+10)
-		const candidatePatients =
-			preloadedPatients ??
-			(await selectPatientCandidatesForDicom(
-				tx,
-				organizationId,
-				dicomData,
-				cleanedName,
-				options,
-			));
+		// 2. Ограниченная SQL-выборка кандидатов (pg_trgm + транслит/префиксы + дата рождения + телефон + кресло)
+		const lookupResult = preloadedPatients
+			? { candidates: [...preloadedPatients], activeChairPatientIds: new Set<string>() }
+			: await selectPatientCandidatesWithChairContext(
+					tx,
+					organizationId,
+					dicomData,
+					cleanedName,
+					options,
+				);
 
-		return evaluatePatientMatchCandidates(dicomData, candidatePatients, cleanedName);
+		const effectiveDisplayName =
+			cleanedName || options?.filenameHints?.parsedFullName || "";
+		return evaluatePatientMatchCandidates(
+			dicomData,
+			lookupResult.candidates,
+			effectiveDisplayName,
+			{
+				activeChairPatientIds: lookupResult.activeChairPatientIds,
+				filenameHints: options?.filenameHints ?? null,
+			},
+		);
 	};
 
 	if (targetDb) {

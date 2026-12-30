@@ -235,7 +235,7 @@ export async function runZtlLookAheadScan(options?: {
 			}
 
 			const patientFullName = appt.patientFullName?.trim() || "";
-			const doctorName = appt.doctorFullName || "Врач-ортопед";
+			const doctorName = appt.doctorFullName?.trim() || "";
 
 			const hoursUntil = Math.max(
 				0,
@@ -256,13 +256,15 @@ export async function runZtlLookAheadScan(options?: {
 				const { urgency, cascadeStage } = classifyZtlLookAheadUrgency(hoursUntil);
 				let message = "";
 
+				const patientPart = patientFullName ? ` у ${patientFullName}` : "";
+				const shortCode = formatShortEntityCode(order.id, 8);
 				if (urgency === "CRITICAL") {
-				message = `🔥 СРОЧНО: Прием СЕГОДНЯ через ${hoursUntil}ч (${timeFormatted}) у ${patientFullName}. Наряд ЗТЛ #${formatShortEntityCode(order.id, 8)} (${toothInfo}${materialInfo}) в статусе «${statusRu}». Риск срыва приема! Связаться с ЗТЛ или предупредить пациента до выезда.`;
-			} else if (urgency === "HIGH") {
-				message = `⚠️ Завтра примерка через ${hoursUntil}ч (${timeFormatted}) у ${patientFullName}. Наряд #${formatShortEntityCode(order.id, 8)} (${toothInfo}${materialInfo}) в статусе «${statusRu}». Проверить отправку курьером из ЗТЛ.`;
-			} else {
-				message = `ℹ️ Напоминание: Через ${hoursUntil}ч (${timeFormatted}) запланирован прием у ${patientFullName}. Работа (${toothInfo}${materialInfo}) еще в лаборатории («${statusRu}»). Уточнить готовность у техника.`;
-			}
+					message = `Срочно: приём сегодня через ${hoursUntil} ч (${timeFormatted})${patientPart}. Наряд ЗТЛ #${shortCode} (${toothInfo}${materialInfo}) в статусе «${statusRu}». Свяжитесь с лабораторией или предупредите пациента до выезда.`;
+				} else if (urgency === "HIGH") {
+					message = `Завтра примерка через ${hoursUntil} ч (${timeFormatted})${patientPart}. Наряд ЗТЛ #${shortCode} (${toothInfo}${materialInfo}) в статусе «${statusRu}». Проверьте отправку курьером из лаборатории.`;
+				} else {
+					message = `Напоминание: через ${hoursUntil} ч (${timeFormatted}) приём${patientPart}. Работа (${toothInfo}${materialInfo}) ещё в лаборатории («${statusRu}»). Уточните готовность у техника.`;
+				}
 
 				alerts.push({
 					id: `ztl_alert_${appt.appointmentId}_${order.id}`,

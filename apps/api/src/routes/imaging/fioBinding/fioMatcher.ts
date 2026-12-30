@@ -4,10 +4,13 @@
  * and birth date disambiguation for radiology and DICOM patient identification.
  */
 
+import {
+	isGenericPlaceholderPatientName,
+	isValidCalendarYmd,
+} from "@dental/shared";
 import type { BindingStatus, ScoredMatch } from "./types.js";
 import {
 	canonicalizeTranslit,
-	cleanDicomName,
 	tokenizeName,
 	transliterateEnToRu,
 	transliterateRuToEn,
@@ -18,6 +21,18 @@ export const FIO_AUTO_BIND_MIN_CONFIDENCE = 92;
 export const FIO_PENDING_REVIEW_MIN_CONFIDENCE = 60;
 export const FIO_BIRTH_YEAR_CONFLICT_PENALTY = -45;
 export const FIO_BIRTH_YEAR_CONFLICT_MAX_SCORE = 50;
+export const CHAIR_ACTIVE_VISIT_GENERIC_CONFIDENCE = 94;
+export const PHONE_AND_FIO_CONFIDENCE = 93;
+
+export interface MatchScoreContext {
+	readonly activeChairPatientCount?: number | undefined;
+	readonly isPatientInActiveChair?: boolean | undefined;
+	readonly isGenericIdentity?: boolean | undefined;
+	readonly filenamePatientName?: string | null | undefined;
+	readonly filenameBirthDate?: string | null | undefined;
+	readonly filenamePhoneLast10?: string | null | undefined;
+	readonly patientPhone?: string | null | undefined;
+}
 
 /**
  * Вычисление расстояния Левенштейна
@@ -197,13 +212,13 @@ export function normalizeBirthDate(
 
 	const digitsOnly = dateStr.replace(/\D/g, "");
 
-	// Формат DICOM: YYYYMMDD (например 19850412)
+	// Формат DICOM: YYYYMMDD (например 19850412) или DDMMYYYY (12.04.1985) со строгой проверкой календаря
 	if (digitsOnly.length === 8) {
 		const year = Number.parseInt(digitsOnly.slice(0, 4), 10);
 		const month = Number.parseInt(digitsOnly.slice(4, 6), 10);
 		const day = Number.parseInt(digitsOnly.slice(6, 8), 10);
 
-		if (year >= 1900 && year <= 2030 && month >= 1 && month <= 12 && day >= 1 && day <= 31) {
+		if (year >= 1900 && year <= 2030 && isValidCalendarYmd(year, month, day)) {
 			const mStr = month.toString().padStart(2, "0");
 			const dStr = day.toString().padStart(2, "0");
 			return { fullIso: `${year}-${mStr}-${dStr}`, year };
@@ -213,11 +228,13 @@ export function normalizeBirthDate(
 		const altDay = Number.parseInt(digitsOnly.slice(0, 2), 10);
 		const altMonth = Number.parseInt(digitsOnly.slice(2, 4), 10);
 		const altYear = Number.parseInt(digitsOnly.slice(4, 8), 10);
-		if (altYear >= 1900 && altYear <= 2030 && altMonth >= 1 && altMonth <= 12 && altDay >= 1 && altDay <= 31) {
+		if (altYear >= 1900 && altYear <= 2030 && isValidCalendarYmd(altYear, altMonth, altDay)) {
 			const mStr = altMonth.toString().padStart(2, "0");
 			const dStr = altDay.toString().padStart(2, "0");
 			return { fullIso: `${altYear}-${mStr}-${dStr}`, year: altYear };
 		}
+
+		return { fullIso: null, year: null };
 	}
 
 	// Попытка извлечь 4-значный год
@@ -278,6 +295,13 @@ export function evaluateBirthDateScore(
 	return { bonus: 0, conflict: false, explanation: "Близкие даты" };
 }
 
+function extractPhoneLast10(raw: string | null | undefined): string | null {
+	if (!raw) return null;
+	const digits = raw.replace(/\D/g, "");
+	if (digits.length < 10) return null;
+	return digits.slice(-10);
+}
+
 /**
  * Расчет доверительного скоринга для конкретного пациента
  */
@@ -291,7 +315,9 @@ export function calculateMatchScore(
 		id: string;
 		fullName: string;
 		birthDate?: string | null | undefined;
+		phone?: string | null | undefined;
 	},
+	context?: MatchScoreContext | undefined,
 ): ScoredMatch {
 	// 1. Проверка по DICOM PatientID (0010,0020)
 	if (dicom.dicomPatientId) {
@@ -310,30 +336,145 @@ export function calculateMatchScore(
 		}
 	}
 
-	// 2. Расчет сходства по ФИО
-	const fioScore = compareFioTokens(
-		dicom.dicomPatientName ?? "",
-		patient.fullName,
-	);
+	const rawDicomName = dicom.dicomPatientName?.trim() ?? "";
+	const rawFilenameName = context?.filenamePatientName?.trim() ?? "";
+	const dicomNameIsGeneric = isGenericPlaceholderPatientName(rawDicomName);
+	const filenameNameIsGeneric = isGenericPlaceholderPatientName(rawFilenameName);
+	const effectiveName = !dicomNameIsGeneric
+		? rawDicomName
+		: !filenameNameIsGeneric
+			? rawFilenameName
+			: "";
+	const isGenericIdentity =
+		context?.isGenericIdentity ?? effectiveName.length === 0;
 
-	// 3. Анализ даты рождения
+	const effectiveBirthDate =
+		dicom.dicomBirthDate?.trim() || context?.filenameBirthDate?.trim() || null;
+
+	// 2. Расчет сходства по ФИО (0 при пустом / generic-placeholder имени)
+	const fioScore = isGenericIdentity
+		? 0
+		: compareFioTokens(effectiveName, patient.fullName);
+
+	// 3. Анализ даты рождения (включая проверку конфликта при захвате с датчика кресла)
 	const birthDateEval = evaluateBirthDateScore(
-		dicom.dicomBirthDate,
+		effectiveBirthDate,
 		patient.birthDate,
 	);
-
 	const exactBirthDateMatch = birthDateEval.bonus === 30 && !birthDateEval.conflict;
+
+	// 3b. Захват у кресла: ровно 1 активный пациент в указанном chair_id
+	const isSingleActiveChairMatch =
+		context?.isPatientInActiveChair === true &&
+		context?.activeChairPatientCount === 1;
+	if (isSingleActiveChairMatch) {
+		if (birthDateEval.conflict) {
+			const cappedScore = Math.max(
+				0,
+				Math.min(fioScore + birthDateEval.bonus, FIO_BIRTH_YEAR_CONFLICT_MAX_SCORE),
+			);
+			return {
+				patientId: patient.id,
+				patientFullName: patient.fullName,
+				confidence: cappedScore,
+				rawScore: fioScore + birthDateEval.bonus,
+				exactBirthDateMatch: false,
+				status: "pending_review",
+				matchMethod: "chair_birth_year_conflict_pending_review",
+				matchDetails: `Активный пациент в кресле, но есть конфликт года рождения. ${birthDateEval.explanation}. Требуется проверка.`,
+			};
+		}
+		if (isGenericIdentity) {
+			return {
+				patientId: patient.id,
+				patientFullName: patient.fullName,
+				confidence: CHAIR_ACTIVE_VISIT_GENERIC_CONFIDENCE,
+				rawScore: CHAIR_ACTIVE_VISIT_GENERIC_CONFIDENCE,
+				exactBirthDateMatch,
+				status: "auto_bound",
+				matchMethod: "chair_active_visit_generic_name",
+				matchDetails:
+					"Единственный активный пациент в кресле при отсутствии или шаблонном имени в снимке (+94%).",
+			};
+		}
+		if (fioScore < 70) {
+			const conflictConfidence = Math.min(Math.max(fioScore, FIO_PENDING_REVIEW_MIN_CONFIDENCE), 80);
+			return {
+				patientId: patient.id,
+				patientFullName: patient.fullName,
+				confidence: conflictConfidence,
+				rawScore: fioScore,
+				exactBirthDateMatch,
+				status: "pending_review",
+				matchMethod: "chair_fio_conflict_pending_review",
+				matchDetails: `Снимок выполнен у кресла пациента ${patient.fullName}, но в файле указано другое имя («${effectiveName}», сходство ${fioScore}%). Требуется проверка.`,
+			};
+		}
+	}
+
+	// Generic placeholder без однозначного активного кресла -> 0 (unassigned)
+	if (isGenericIdentity) {
+		const hintPhoneLast10 = context?.filenamePhoneLast10 ?? null;
+		const patientPhoneLast10 = extractPhoneLast10(
+			context?.patientPhone ?? patient.phone,
+		);
+		if (
+			hintPhoneLast10 &&
+			patientPhoneLast10 &&
+			hintPhoneLast10 === patientPhoneLast10 &&
+			!birthDateEval.conflict
+		) {
+			return {
+				patientId: patient.id,
+				patientFullName: patient.fullName,
+				confidence: 82,
+				rawScore: 82,
+				exactBirthDateMatch,
+				status: "pending_review",
+				matchMethod: "filename_phone_only_pending_review",
+				matchDetails:
+					"Совпадение номера телефона из имени файла без подтверждающего ФИО. Требуется проверка.",
+			};
+		}
+		return {
+			patientId: patient.id,
+			patientFullName: patient.fullName,
+			confidence: 0,
+			rawScore: 0,
+			exactBirthDateMatch: false,
+			status: "unassigned",
+			matchMethod: "generic_placeholder_identity",
+			matchDetails: "В снимке и имени файла нет персонального ФИО пациента.",
+		};
+	}
+
 	let totalScore = fioScore + birthDateEval.bonus;
+	let matchedPhone = false;
+	const hintPhoneLast10 = context?.filenamePhoneLast10 ?? null;
+	const patientPhoneLast10 = extractPhoneLast10(
+		context?.patientPhone ?? patient.phone,
+	);
+	if (
+		!birthDateEval.conflict &&
+		hintPhoneLast10 &&
+		patientPhoneLast10 &&
+		hintPhoneLast10 === patientPhoneLast10 &&
+		fioScore >= 70
+	) {
+		matchedPhone = true;
+		totalScore = Math.max(totalScore, PHONE_AND_FIO_CONFIDENCE);
+	}
 
 	// При конфликте даты рождения блокируем автопривязку
 	if (birthDateEval.conflict) {
 		totalScore = Math.min(totalScore, FIO_BIRTH_YEAR_CONFLICT_MAX_SCORE);
 	}
 
-	// При отсутствии подтверждённой даты рождения требуем совпадение 3 токенов (Фамилия + Имя + Отчество)
-	const dicomTokens = tokenizeName(dicom.dicomPatientName ?? "");
+	// При отсутствии подтверждённой даты рождения и телефона требуем совпадение 3 токенов (Фамилия + Имя + Отчество)
+	const dicomTokens = tokenizeName(effectiveName);
 	const patientTokens = tokenizeName(patient.fullName);
 	const hasIncompleteFioWithoutDob =
+		!matchedPhone &&
 		birthDateEval.bonus === 0 &&
 		!birthDateEval.conflict &&
 		(dicomTokens.length < 3 || patientTokens.length < 3);
@@ -349,8 +490,11 @@ export function calculateMatchScore(
 
 	if (totalScore >= FIO_AUTO_BIND_MIN_CONFIDENCE) {
 		status = "auto_bound";
-		matchMethod =
-			birthDateEval.bonus > 0 ? "fio_and_birthdate_exact" : "fio_high_confidence";
+		matchMethod = matchedPhone
+			? "phone_and_fio_match"
+			: birthDateEval.bonus > 0
+				? "fio_and_birthdate_exact"
+				: "fio_high_confidence";
 	} else if (totalScore >= FIO_PENDING_REVIEW_MIN_CONFIDENCE) {
 		status = "pending_review";
 		matchMethod = hasIncompleteFioWithoutDob
@@ -361,13 +505,15 @@ export function calculateMatchScore(
 		matchMethod = "low_similarity";
 	}
 
-	const details = `ФИО схожесть: ${fioScore}%. ${birthDateEval.explanation}. Итоговый скор: ${totalScore}%`;
+	const usedFilenameFallback = dicomNameIsGeneric && !filenameNameIsGeneric;
+	const sourceLabel = usedFilenameFallback ? "имени файла" : "ФИО";
+	const details = `${sourceLabel} схожесть: ${fioScore}%. ${birthDateEval.explanation}. Итоговый скор: ${totalScore}%`;
 
 	return {
 		patientId: patient.id,
 		patientFullName: patient.fullName,
 		confidence: totalScore,
-		rawScore: fioScore + birthDateEval.bonus,
+		rawScore: matchedPhone ? Math.max(fioScore + birthDateEval.bonus, PHONE_AND_FIO_CONFIDENCE) : fioScore + birthDateEval.bonus,
 		exactBirthDateMatch,
 		status,
 		matchMethod,

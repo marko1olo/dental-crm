@@ -1,4 +1,5 @@
 export * from "./dicomImaging.js";
+export * from "./imagingFilenameParser.js";
 export * from "./dicomParser.js";
 export * from "./dicomSampleDecode.js";
 export * from "./voxelAnatomy3D.js";

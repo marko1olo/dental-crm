@@ -222,6 +222,9 @@ describe("08P Watch Folder P1: bounded SQL binding, .7z/.rar archive reuse, and 
 
 			const now = new Date();
 			await tx
+				.delete(schema.appointments)
+				.where(eq(schema.appointments.organizationId, orgId));
+			await tx
 				.insert(schema.appointments)
 				.values({
 					id: fixtureUuid("watchFolderBinding08P", 30),
@@ -258,6 +261,7 @@ describe("08P Watch Folder P1: bounded SQL binding, .7z/.rar archive reuse, and 
 	after(async () => {
 		dicomCrawlerDaemon.stop();
 		await withFixtureTenant(orgId, async (tx) => {
+			await tx.delete(schema.syncTombstones).where(eq(schema.syncTombstones.organizationId, orgId));
 			await tx.delete(schema.imagingStudies).where(eq(schema.imagingStudies.organizationId, orgId));
 			await tx.delete(schema.appointments).where(eq(schema.appointments.organizationId, orgId));
 			await tx.delete(schema.patients).where(eq(schema.patients.organizationId, orgId));
@@ -344,14 +348,14 @@ describe("08P Watch Folder P1: bounded SQL binding, .7z/.rar archive reuse, and 
 		assert.equal(homonymMatch.status, "pending_review");
 		assert.equal(homonymMatch.matchMethod, "homonym_collision_pending_review");
 
-		// Active chairId surfaces the patient currently in treatment even with partial name
+		const now = new Date();
 		const chairCandidates = await withTenantReadCtx(orgId, async (tx) =>
 			selectPatientCandidatesForDicom(
 				tx,
 				orgId,
 				{ dicomPatientName: "НераспознанноеИмя" },
 				"НераспознанноеИмя",
-				{ activeChairId: chairId, capturedAt: new Date() },
+				{ activeChairId: chairId, capturedAt: now },
 			),
 		);
 		assert.ok(chairCandidates.some((c) => c.id === chairPatientId));

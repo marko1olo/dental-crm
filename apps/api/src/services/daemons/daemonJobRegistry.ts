@@ -148,7 +148,7 @@ export function buildScheduledDaemonJobs(caches: {
 		},
 		{
 			name: "emr_savior_2100",
-			description: "21:00 PM EMR Savior 043/у Note Drafter for Shift Closure",
+			description: "21:00 PM EMR Savior draft helper for medical record shift closure",
 			scheduledTime: "21:00",
 			runner: async (opts) => {
 				const args: {

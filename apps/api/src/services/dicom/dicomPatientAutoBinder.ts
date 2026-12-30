@@ -3,7 +3,11 @@
  * (поиск по UUID/номеру карты/ФИО, авто-создание карты, регистрация study/series и зеркалирование в xray_scans).
  */
 
-import { isValidUuid, type DicomAutoBindPolicy } from "@dental/shared";
+import {
+	isValidUuid,
+	type DicomAutoBindPolicy,
+	type ImagingFilenameHints,
+} from "@dental/shared";
 import { formatInClinicTz } from "@dental/shared/time/clinicTime";
 import { and, eq, sql } from "drizzle-orm";
 import type { TenantDb } from "../../db/client.js";
@@ -47,6 +51,12 @@ export interface PatientResolutionInput {
 	autoCreateDraftIfNotFound?: boolean | undefined;
 	/** Политика автопривязки маршрута DICOM AE (patient_id_only | patient_id_then_name_dob | unassigned_inbox). */
 	autoBindPolicy?: DicomAutoBindPolicy | undefined;
+	/** Необязательные подсказки из имени файла / архива / папки (extractImagingFilenameHints). */
+	filenameHints?: ImagingFilenameHints | null | undefined;
+	/** Активное кресло датчика (chair_id) для привязки при шаблонном/пустом имени. */
+	activeChairId?: string | null | undefined;
+	/** Время съёмки для окна активного визита в кресле. */
+	capturedAt?: Date | undefined;
 }
 
 export interface EnsureStudyRecordParams {
@@ -80,6 +90,9 @@ export async function resolveOrAutoCreatePatientForDicom(
 		patientSex,
 		autoCreateDraftIfNotFound = false,
 		autoBindPolicy = "patient_id_then_name_dob",
+		filenameHints,
+		activeChairId,
+		capturedAt,
 	} = input;
 
 	const runResolve = async (tx: TenantDb): Promise<PatientBindingResult> => {
@@ -97,9 +110,14 @@ export async function resolveOrAutoCreatePatientForDicom(
 			};
 		}
 
-		// 1. Поиск по прямому номеру карты Vatech / амбулаторной карте (pat_chartno / patient_id)
-		if (patientChartNumber && patientChartNumber.trim().length > 0) {
-			const rawChart = patientChartNumber.trim();
+		// 1. Поиск по прямому номеру карты / UUID / подсказке из имени файла
+		const effectiveChartNumber =
+			patientChartNumber?.trim() ||
+			filenameHints?.uuid?.trim() ||
+			filenameHints?.chartNumber?.trim() ||
+			"";
+		if (effectiveChartNumber.length > 0) {
+			const rawChart = effectiveChartNumber;
 
 			// Если это валидный UUID нашего CRM
 			if (isStrictPgUuid(rawChart)) {
@@ -177,12 +195,15 @@ export async function resolveOrAutoCreatePatientForDicom(
 			}
 		}
 
-		// 2. Интеллектуальный поиск по ФИО и дате рождения через patientFioBindingEngine
-		if (
-			autoBindPolicy !== "patient_id_only" &&
-			patientFullName &&
-			patientFullName.trim().length > 0
-		) {
+		// 2. Интеллектуальный поиск по ФИО, подсказкам имени файла, телефону, ДР и активному креслу
+		const hasLookupSignal = Boolean(
+			(patientFullName && patientFullName.trim().length > 0) ||
+				filenameHints?.parsedFullName ||
+				filenameHints?.phoneLast10 ||
+				filenameHints?.birthDate ||
+				(activeChairId && isStrictPgUuid(activeChairId)),
+		);
+		if (autoBindPolicy !== "patient_id_only" && hasLookupSignal) {
 			const autoBindRes = await matchPatientForDicom(
 				organizationId,
 				{
@@ -191,6 +212,12 @@ export async function resolveOrAutoCreatePatientForDicom(
 					dicomBirthDate: patientBirthDate,
 				},
 				tx,
+				undefined,
+				{
+					...(activeChairId !== undefined ? { activeChairId } : {}),
+					...(capturedAt !== undefined ? { capturedAt } : {}),
+					...(filenameHints !== undefined ? { filenameHints } : {}),
+				},
 			);
 
 			if (autoBindRes.patientId && autoBindRes.status === "auto_bound") {

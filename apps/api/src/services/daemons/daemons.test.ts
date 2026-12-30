@@ -28,8 +28,8 @@
  */
 
 import assert from "node:assert/strict";
-import { describe, it, before, after } from "node:test";
-import Fastify, { type FastifyInstance } from "fastify";
+import { after, describe, it } from "node:test";
+import { endPool } from "../../db/client.js";
 import {
 	DaemonScheduler,
 	acquireSessionAdvisoryLock,
@@ -74,6 +74,9 @@ function authHeaders(): Record<string, string> {
 }
 
 describe("Background Daemons & Scheduler Architecture", () => {
+	after(async () => {
+		await endPool();
+	});
 	// =========================================================================
 	// 1. ZTL LOOK-AHEAD 3-TIER CASCADE TESTS
 	// =========================================================================
@@ -225,11 +228,17 @@ describe("Background Daemons & Scheduler Architecture", () => {
 			];
 			for (const list of cases) {
 				const draft = draftSoapFromNomenclatureServices(list, "Тестовый П.П.", "36");
-				assert.equal(brandRe.test(draft.plan.anesthesia.drug), false, `Brand leaked in anesthesia: ${draft.plan.anesthesia.drug}`);
+				assert.equal(draft.plan.anesthesia, undefined, "Draft must not fabricate phantom anesthesia/carpules");
+				assert.equal(draft.subjective.anamnesis, "", "Draft must not fabricate allergy/somatic anamnesis");
 				for (const mat of draft.plan.materials) {
 					assert.equal(brandRe.test(mat), false, `Brand leaked in materials: ${mat}`);
 				}
 			}
+			const emptyDraft = draftSoapFromNomenclatureServices([], "Тест", null);
+			assert.equal(emptyDraft.assessment.icd10Code, "", "Empty service list must not fabricate K02.1 caries");
+			assert.equal(emptyDraft.assessment.validationStatus, "invalid");
+			assert.equal(emptyDraft.toothNumber, undefined);
+			assert.ok(emptyDraft.form043Text.includes("[Укажите зуб]"));
 			const surg = draftSoapFromNomenclatureServices([{ code: "A16.07.001.002", title: "Удаление зуба" }], "Тест", "48");
 			assert.ok(surg.plan.materials.some((m) => m.includes("Рассасывающийся шовный материал 4-0")));
 		});
