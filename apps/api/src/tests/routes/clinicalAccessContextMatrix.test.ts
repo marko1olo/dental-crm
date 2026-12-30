@@ -1,9 +1,7 @@
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
-import Fastify, { type FastifyInstance } from "fastify";
+import type { FastifyInstance } from "fastify";
 import { eq } from "drizzle-orm";
-import { dbRaw } from "../../db/client.js";
-import { withTenantWriteCtx } from "../../db/rls.js";
 import {
 	electronicPrescriptions,
 	generatedDocuments,
@@ -27,29 +25,42 @@ import {
 	verifyPlanReadAccess,
 	verifyPlanWriteAccess,
 } from "../../routes/odontogram/planHelpers.js";
-import {
-	authTokenSecret,
-	resetAuthSecretCacheForTests,
-} from "../../security/authSecret.js";
+import { resetAuthSecretCacheForTests } from "../../security/authSecret.js";
 import {
 	CLINIC_TOKEN_HEADER,
+	invalidateStaffSessionCache,
 	STAFF_TOKEN_HEADER,
 } from "../../security/identity.js";
+import { signTokenWithKeyRing } from "../../security/keyRing.js";
+import {
+	issueStaffSession,
+	type IssuedStaffSession,
+} from "../../security/staffSessionService.js";
 import { signToken } from "../../utils/cryptoHelper.js";
+import {
+	fixtureUuid,
+	purgeFixtureOrganizations,
+	withFixtureTenant,
+} from "../support/fixtureOrganizations.js";
+import { withTxLocalRlsTesterRole } from "../support/rlsTesterRole.js";
+import { createTenantTestApp } from "../support/tenantTestApp.js";
 
-const ORG_ID = "d4110000-0000-4000-8000-000000000001";
-const PATIENT_ID = "d4110000-0000-4000-8000-000000000002";
-const VISIT_ID = "d4110000-0000-4000-8000-000000000003";
-const PRESCRIPTION_ID = "d4110000-0000-4000-8000-000000000004";
-const CLINICAL_DOC_ID = "d4110000-0000-4000-8000-000000000005";
-const PLAN_ID = "d4110000-0000-4000-8000-000000000006";
+const FIXTURE_NS = "clinicalAccessContextMatrix";
+const ORG_ID = fixtureUuid(FIXTURE_NS, 1);
+const OTHER_ORG_ID = fixtureUuid(FIXTURE_NS, 101);
+const PATIENT_ID = fixtureUuid(FIXTURE_NS, 2);
+const VISIT_ID = fixtureUuid(FIXTURE_NS, 3);
+const PRESCRIPTION_ID = fixtureUuid(FIXTURE_NS, 4);
+const CLINICAL_DOC_ID = fixtureUuid(FIXTURE_NS, 5);
+const PLAN_ID = fixtureUuid(FIXTURE_NS, 6);
 
-const USER_OWNER_INVESTOR_ID = "d4110000-0000-4000-8000-000000000011";
-const USER_OWNER_DOCTOR_ID = "d4110000-0000-4000-8000-000000000012";
-const USER_DOCTOR_ID = "d4110000-0000-4000-8000-000000000013";
-const USER_ADMIN_ID = "d4110000-0000-4000-8000-000000000014";
-const USER_CURATOR_ID = "d4110000-0000-4000-8000-000000000015";
-const FAKE_VERIFY_ID = "d4110000-0000-4000-8000-000000000099";
+const USER_OWNER_INVESTOR_ID = fixtureUuid(FIXTURE_NS, 11);
+const USER_OWNER_DOCTOR_ID = fixtureUuid(FIXTURE_NS, 12);
+const USER_DOCTOR_ID = fixtureUuid(FIXTURE_NS, 13);
+const USER_ADMIN_ID = fixtureUuid(FIXTURE_NS, 14);
+const USER_CURATOR_ID = fixtureUuid(FIXTURE_NS, 15);
+const OTHER_DOCTOR_ID = fixtureUuid(FIXTURE_NS, 113);
+const FAKE_VERIFY_ID = fixtureUuid(FIXTURE_NS, 99);
 
 const TEST_SECRET = "clinical-access-matrix-secret-32c!".padEnd(48, "x");
 
@@ -60,54 +71,77 @@ interface TokenOverrides {
 	specialties?: string[];
 }
 
+const issuedSessions = new Map<string, IssuedStaffSession>();
+
 function makeHeaders(
 	userId: string,
 	role: string,
 	extra?: TokenOverrides,
+	orgId = ORG_ID,
 ): Record<string, string> {
-	const secret = authTokenSecret();
+	const session = issuedSessions.get(userId);
+	if (!session) {
+		throw new Error(`Missing issued staff session for user ${userId}`);
+	}
+	const clinicToken = signToken({ organizationId: orgId }, TEST_SECRET, 3600);
+	if (!extra) {
+		return {
+			[CLINIC_TOKEN_HEADER]: clinicToken,
+			[STAFF_TOKEN_HEADER]: session.staffToken,
+		};
+	}
+	const { token } = signTokenWithKeyRing(
+		{
+			organizationId: orgId,
+			userId,
+			role,
+			type: "staff",
+			sessionId: session.sessionId,
+			...extra,
+		},
+		3600,
+	);
 	return {
-		[CLINIC_TOKEN_HEADER]: signToken({ organizationId: ORG_ID }, secret, 3600),
-		[STAFF_TOKEN_HEADER]: signToken(
-			{
-				organizationId: ORG_ID,
-				userId,
-				role,
-				type: "staff",
-				...(extra ?? {}),
-			},
-			secret,
-			3600,
-		),
+		[CLINIC_TOKEN_HEADER]: clinicToken,
+		[STAFF_TOKEN_HEADER]: token,
 	};
 }
 
 function makeClinicOnlyHeaders(): Record<string, string> {
-	const secret = authTokenSecret();
 	return {
-		[CLINIC_TOKEN_HEADER]: signToken({ organizationId: ORG_ID }, secret, 3600),
+		[CLINIC_TOKEN_HEADER]: signToken({ organizationId: ORG_ID }, TEST_SECRET, 3600),
 	};
 }
 
 describe("Clinical Access Context Matrix (2-arg evaluateClinicalAccess & env-sniff ban)", () => {
-	const originalEnv = { ...process.env };
+	const savedEnv = {
+		NODE_ENV: process.env.NODE_ENV,
+		DENTE_DEV_ALLOW_HEADER_ORG: process.env.DENTE_DEV_ALLOW_HEADER_ORG,
+		AUTH_TOKEN_SECRET: process.env.AUTH_TOKEN_SECRET,
+		DENTE_CLINICAL_ADMIN_SECRET: process.env.DENTE_CLINICAL_ADMIN_SECRET,
+		DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS:
+			process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS,
+		DENTE_CLINICAL_ALLOW_UNGUARDED_READS:
+			process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS,
+	};
 	let app: FastifyInstance;
 
 	before(async () => {
-		process.env.NODE_ENV = "development";
-		process.env.DENTE_DEV_ALLOW_HEADER_ORG = "1";
+		process.env.NODE_ENV = "test";
+		process.env.DENTE_DEV_ALLOW_HEADER_ORG = "0";
+		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS = "0";
+		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS = "0";
 		process.env.AUTH_TOKEN_SECRET = TEST_SECRET;
-		delete process.env.DENTE_CLINICAL_ADMIN_SECRET;
-		delete process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS;
-		delete process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS;
+		Reflect.deleteProperty(process.env, "DENTE_CLINICAL_ADMIN_SECRET");
 		resetAuthSecretCacheForTests();
 
-		await dbRaw
-			.insert(organizations)
-			.values({ id: ORG_ID, name: "Clinical Matrix Test Clinic" })
-			.onConflictDoNothing();
+		await purgeFixtureOrganizations([ORG_ID, OTHER_ORG_ID]);
 
-		await withTenantWriteCtx(ORG_ID, async (tx) => {
+		await withFixtureTenant(ORG_ID, async (tx) => {
+			await tx
+				.insert(organizations)
+				.values({ id: ORG_ID, name: "Clinical Matrix Test Clinic" })
+				.onConflictDoNothing();
 			await tx
 				.insert(users)
 				.values([
@@ -115,7 +149,7 @@ describe("Clinical Access Context Matrix (2-arg evaluateClinicalAccess & env-sni
 						id: USER_OWNER_INVESTOR_ID,
 						organizationId: ORG_ID,
 						fullName: "Владелец Инвестор",
-						email: "owner-investor@matrix.local",
+						email: "owner-investor@matrix-b225.local",
 						passwordHash: "synthetic-hash",
 						role: "owner",
 						isMedicalWorker: false,
@@ -126,7 +160,7 @@ describe("Clinical Access Context Matrix (2-arg evaluateClinicalAccess & env-sni
 						id: USER_OWNER_DOCTOR_ID,
 						organizationId: ORG_ID,
 						fullName: "Владелец Врач",
-						email: "owner-doctor@matrix.local",
+						email: "owner-doctor@matrix-b225.local",
 						passwordHash: "synthetic-hash",
 						role: "owner",
 						isMedicalWorker: true,
@@ -137,7 +171,7 @@ describe("Clinical Access Context Matrix (2-arg evaluateClinicalAccess & env-sni
 						id: USER_DOCTOR_ID,
 						organizationId: ORG_ID,
 						fullName: "Врач Тестовый",
-						email: "doctor@matrix.local",
+						email: "doctor@matrix-b225.local",
 						passwordHash: "synthetic-hash",
 						role: "doctor",
 						isMedicalWorker: true,
@@ -148,7 +182,7 @@ describe("Clinical Access Context Matrix (2-arg evaluateClinicalAccess & env-sni
 						id: USER_ADMIN_ID,
 						organizationId: ORG_ID,
 						fullName: "Администратор Тестовый",
-						email: "admin@matrix.local",
+						email: "admin@matrix-b225.local",
 						passwordHash: "synthetic-hash",
 						role: "admin",
 						isMedicalWorker: false,
@@ -159,7 +193,7 @@ describe("Clinical Access Context Matrix (2-arg evaluateClinicalAccess & env-sni
 						id: USER_CURATOR_ID,
 						organizationId: ORG_ID,
 						fullName: "Куратор Тестовый",
-						email: "curator@matrix.local",
+						email: "curator@matrix-b225.local",
 						passwordHash: "synthetic-hash",
 						role: "curator",
 						isMedicalWorker: false,
@@ -239,7 +273,94 @@ describe("Clinical Access Context Matrix (2-arg evaluateClinicalAccess & env-sni
 				.onConflictDoNothing();
 		});
 
-		app = Fastify({ logger: false });
+		await withFixtureTenant(OTHER_ORG_ID, async (tx) => {
+			await tx
+				.insert(organizations)
+				.values({ id: OTHER_ORG_ID, name: "Clinical Matrix Other Clinic" })
+				.onConflictDoNothing();
+			await tx
+				.insert(users)
+				.values({
+					id: OTHER_DOCTOR_ID,
+					organizationId: OTHER_ORG_ID,
+					fullName: "Врач Чужой Клиники",
+					email: "other-doctor@matrix-b225.local",
+					passwordHash: "synthetic-hash",
+					role: "doctor",
+					isMedicalWorker: true,
+					canSignMedicalRecords: true,
+					isActive: true,
+				})
+				.onConflictDoNothing();
+		});
+
+		issuedSessions.clear();
+		for (const seed of [
+			{
+				orgId: ORG_ID,
+				id: USER_OWNER_INVESTOR_ID,
+				fullName: "Владелец Инвестор",
+				role: "owner",
+				isMedicalWorker: false,
+				canSignMedicalRecords: false,
+			},
+			{
+				orgId: ORG_ID,
+				id: USER_OWNER_DOCTOR_ID,
+				fullName: "Владелец Врач",
+				role: "owner",
+				isMedicalWorker: true,
+				canSignMedicalRecords: true,
+			},
+			{
+				orgId: ORG_ID,
+				id: USER_DOCTOR_ID,
+				fullName: "Врач Тестовый",
+				role: "doctor",
+				isMedicalWorker: true,
+				canSignMedicalRecords: true,
+			},
+			{
+				orgId: ORG_ID,
+				id: USER_ADMIN_ID,
+				fullName: "Администратор Тестовый",
+				role: "admin",
+				isMedicalWorker: false,
+				canSignMedicalRecords: false,
+			},
+			{
+				orgId: ORG_ID,
+				id: USER_CURATOR_ID,
+				fullName: "Куратор Тестовый",
+				role: "curator",
+				isMedicalWorker: false,
+				canSignMedicalRecords: false,
+			},
+			{
+				orgId: OTHER_ORG_ID,
+				id: OTHER_DOCTOR_ID,
+				fullName: "Врач Чужой Клиники",
+				role: "doctor",
+				isMedicalWorker: true,
+				canSignMedicalRecords: true,
+			},
+		]) {
+			issuedSessions.set(
+				seed.id,
+				await issueStaffSession({
+					organizationId: seed.orgId,
+					user: {
+						id: seed.id,
+						fullName: seed.fullName,
+						role: seed.role,
+						isMedicalWorker: seed.isMedicalWorker,
+						canSignMedicalRecords: seed.canSignMedicalRecords,
+					},
+				}),
+			);
+		}
+
+		app = createTenantTestApp();
 		await registerAiAnalysisRoutes(app);
 		await registerStudiesRoutes(app);
 		await registerPrescriptionRoutes(app);
@@ -254,17 +375,22 @@ describe("Clinical Access Context Matrix (2-arg evaluateClinicalAccess & env-sni
 	});
 
 	after(async () => {
+		invalidateStaffSessionCache(USER_OWNER_INVESTOR_ID, ORG_ID);
+		invalidateStaffSessionCache(USER_OWNER_DOCTOR_ID, ORG_ID);
+		invalidateStaffSessionCache(USER_DOCTOR_ID, ORG_ID);
+		invalidateStaffSessionCache(USER_ADMIN_ID, ORG_ID);
+		invalidateStaffSessionCache(USER_CURATOR_ID, ORG_ID);
+		invalidateStaffSessionCache(OTHER_DOCTOR_ID, OTHER_ORG_ID);
+		issuedSessions.clear();
 		await app.close();
-		// audit_events is append-only (FSTEC #21 trigger blocks DELETE), so we clean
-		// mutable test fixtures while leaving synthetic users/org intact if referenced.
-		await withTenantWriteCtx(ORG_ID, async (tx) => {
-			await tx.delete(electronicPrescriptions).where(eq(electronicPrescriptions.organizationId, ORG_ID));
-			await tx.delete(generatedDocuments).where(eq(generatedDocuments.organizationId, ORG_ID));
-			await tx.delete(treatmentPlans).where(eq(treatmentPlans.organizationId, ORG_ID));
-			await tx.delete(visits).where(eq(visits.organizationId, ORG_ID));
-			await tx.delete(patients).where(eq(patients.organizationId, ORG_ID));
-		});
-		process.env = { ...originalEnv };
+		await purgeFixtureOrganizations([ORG_ID, OTHER_ORG_ID]);
+		for (const [k, v] of Object.entries(savedEnv)) {
+			if (v === undefined) {
+				Reflect.deleteProperty(process.env, k);
+			} else {
+				process.env[k] = v;
+			}
+		}
 		resetAuthSecretCacheForTests();
 	});
 
@@ -600,6 +726,108 @@ describe("Clinical Access Context Matrix (2-arg evaluateClinicalAccess & env-sni
 		assert.equal(
 			(await app.inject({ method: "GET", url: "/api/clinical/implants", headers: signingAdmin })).statusCode,
 			200,
+		);
+	});
+
+	test("6. FORCE RLS & spoofed x-organization-id isolate clinical records across tenants", async () => {
+		const unauthRes = await app.inject({
+			method: "GET",
+			url: "/api/prescriptions",
+			headers: {
+				"x-organization-id": ORG_ID,
+				organizationid: ORG_ID,
+			},
+		});
+		assert.equal(unauthRes.statusCode, 401, unauthRes.body);
+
+		const spoofHeaders = {
+			...makeHeaders(OTHER_DOCTOR_ID, "doctor", undefined, OTHER_ORG_ID),
+			"x-organization-id": ORG_ID,
+			organizationid: ORG_ID,
+		};
+
+		const rxSpoof = await app.inject({
+			method: "GET",
+			url: "/api/prescriptions",
+			headers: spoofHeaders,
+		});
+		assert.equal(rxSpoof.statusCode, 200, rxSpoof.body);
+		assert.equal(rxSpoof.body.includes(PRESCRIPTION_ID), false);
+		assert.equal(rxSpoof.body.includes("RX-MATRIX-001"), false);
+
+		const recordsSpoof = await app.inject({
+			method: "GET",
+			url: `/api/patients/${PATIENT_ID}/records`,
+			headers: spoofHeaders,
+		});
+		assert.ok(recordsSpoof.statusCode === 404 || recordsSpoof.statusCode === 200, recordsSpoof.body);
+		assert.equal(recordsSpoof.body.includes(PATIENT_ID), false);
+		assert.equal(recordsSpoof.body.includes(VISIT_ID), false);
+
+		const planSpoof = await app.inject({
+			method: "GET",
+			url: `/api/treatment-plans/${PLAN_ID}`,
+			headers: spoofHeaders,
+		});
+		assert.equal(planSpoof.statusCode, 404, planSpoof.body);
+
+		const voidSpoof = await app.inject({
+			method: "POST",
+			url: `/api/documents/${CLINICAL_DOC_ID}/void`,
+			headers: { ...spoofHeaders, "content-type": "application/json" },
+			payload: { voidAttestation: { reason: "Межтенантная проверка" } },
+		});
+		assert.equal(voidSpoof.statusCode, 404, voidSpoof.body);
+
+		await withTxLocalRlsTesterRole(
+			{
+				tenantId: OTHER_ORG_ID,
+				selectTables: [
+					"electronic_prescriptions",
+					"generated_documents",
+					"treatment_plans",
+					"patients",
+					"visits",
+				],
+			},
+			async (tx) => {
+				assert.equal(
+					(
+						await tx
+							.select({ id: electronicPrescriptions.id })
+							.from(electronicPrescriptions)
+							.where(eq(electronicPrescriptions.id, PRESCRIPTION_ID))
+					).length,
+					0,
+				);
+				assert.equal(
+					(
+						await tx
+							.select({ id: generatedDocuments.id })
+							.from(generatedDocuments)
+							.where(eq(generatedDocuments.id, CLINICAL_DOC_ID))
+					).length,
+					0,
+				);
+				assert.equal(
+					(
+						await tx
+							.select({ id: treatmentPlans.id })
+							.from(treatmentPlans)
+							.where(eq(treatmentPlans.id, PLAN_ID))
+					).length,
+					0,
+				);
+				assert.equal(
+					(await tx.select({ id: patients.id }).from(patients).where(eq(patients.id, PATIENT_ID)))
+						.length,
+					0,
+				);
+				assert.equal(
+					(await tx.select({ id: visits.id }).from(visits).where(eq(visits.id, VISIT_ID))).length,
+					0,
+				);
+			},
 		);
 	});
 });

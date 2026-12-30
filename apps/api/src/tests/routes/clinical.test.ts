@@ -1,10 +1,11 @@
 import assert from "node:assert";
 import { after, afterEach, before, beforeEach, describe, test } from "node:test";
 import { generateUuidV7 } from "@dental/shared";
-import Fastify from "fastify";
-import { organizations, users } from "../../db/schema.js";
+import { eq } from "drizzle-orm";
+import type { FastifyInstance } from "fastify";
+import { clinicalRules, organizations, users } from "../../db/schema.js";
 import { registerClinicalRoutes } from "../../routes/clinical.js";
-import { authTokenSecret } from "../../security/authSecret.js";
+import { resetAuthSecretCacheForTests } from "../../security/authSecret.js";
 import {
 	CLINIC_TOKEN_HEADER,
 	invalidateStaffSessionCache,
@@ -17,6 +18,8 @@ import {
 	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "../support/fixtureOrganizations.js";
+import { withTxLocalRlsTesterRole } from "../support/rlsTesterRole.js";
+import { createTenantTestApp } from "../support/tenantTestApp.js";
 
 /**
  * Интеграционный тест клинических правил поверх живой PG18 (FORCE RLS).
@@ -25,13 +28,24 @@ import {
  * withTenantWriteCtx(tx) -> clinicalQuery -> PostgreSQL 18.
  */
 const ORG_ID = fixtureUuid("clinicalRoutes", 1);
+const OTHER_ORG_ID = fixtureUuid("clinicalRoutes", 101);
 const PATIENT_ID = fixtureUuid("clinicalRoutes", 2);
 const DOCTOR_ID = fixtureUuid("clinicalRoutes", 3);
-const RAW_ORG_HEADERS = { "x-organization-id": ORG_ID };
+const OTHER_DOCTOR_ID = fixtureUuid("clinicalRoutes", 103);
+const TEST_SECRET = "c".repeat(48);
+const RAW_ORG_HEADERS = {
+	"x-organization-id": ORG_ID,
+	organizationid: ORG_ID,
+};
 let doctorStaffToken = "";
+let otherDoctorStaffToken = "";
 const ORG_HEADERS = () => ({
-	[CLINIC_TOKEN_HEADER]: signToken({ organizationId: ORG_ID }, authTokenSecret()),
+	[CLINIC_TOKEN_HEADER]: signToken({ organizationId: ORG_ID }, TEST_SECRET, 3600),
 	[STAFF_TOKEN_HEADER]: doctorStaffToken,
+});
+const OTHER_ORG_HEADERS = () => ({
+	[CLINIC_TOKEN_HEADER]: signToken({ organizationId: OTHER_ORG_ID }, TEST_SECRET, 3600),
+	[STAFF_TOKEN_HEADER]: otherDoctorStaffToken,
 });
 const ORG_MUTATION_HEADERS = () => ({
 	...ORG_HEADERS(),
@@ -39,8 +53,16 @@ const ORG_MUTATION_HEADERS = () => ({
 });
 
 describe("clinical routes integration", () => {
-	let app: import("fastify").FastifyInstance;
-	const originalEnv = process.env;
+	let app: FastifyInstance;
+	const savedEnv = {
+		NODE_ENV: process.env.NODE_ENV,
+		DENTE_DEV_ALLOW_HEADER_ORG: process.env.DENTE_DEV_ALLOW_HEADER_ORG,
+		DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS:
+			process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS,
+		DENTE_CLINICAL_ALLOW_UNGUARDED_READS:
+			process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS,
+		AUTH_TOKEN_SECRET: process.env.AUTH_TOKEN_SECRET,
+	};
 
 	async function createRuleInPg(overrides: Record<string, unknown> = {}) {
 		const res = await app.inject({
@@ -82,7 +104,14 @@ describe("clinical routes integration", () => {
 	}
 
 	before(async () => {
-		await purgeFixtureOrganizations([ORG_ID]);
+		process.env.NODE_ENV = "test";
+		process.env.DENTE_DEV_ALLOW_HEADER_ORG = "0";
+		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS = "0";
+		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS = "0";
+		process.env.AUTH_TOKEN_SECRET = TEST_SECRET;
+		resetAuthSecretCacheForTests();
+
+		await purgeFixtureOrganizations([ORG_ID, OTHER_ORG_ID]);
 		await withFixtureTenant(ORG_ID, async (tx) => {
 			await tx.insert(organizations).values({
 				id: ORG_ID,
@@ -102,6 +131,21 @@ describe("clinical routes integration", () => {
 				isActive: true,
 			});
 		});
+		await withFixtureTenant(OTHER_ORG_ID, async (tx) => {
+			await tx.insert(organizations).values({
+				id: OTHER_ORG_ID,
+				name: "Чужая Клиника Правил",
+			});
+			await tx.insert(users).values({
+				id: OTHER_DOCTOR_ID,
+				organizationId: OTHER_ORG_ID,
+				fullName: "Врач Чужих Правил",
+				role: "doctor",
+				isMedicalWorker: true,
+				canSignMedicalRecords: true,
+				isActive: true,
+			});
+		});
 		doctorStaffToken = (
 			await issueStaffSession({
 				organizationId: ORG_ID,
@@ -114,26 +158,41 @@ describe("clinical routes integration", () => {
 				},
 			})
 		).staffToken;
+		otherDoctorStaffToken = (
+			await issueStaffSession({
+				organizationId: OTHER_ORG_ID,
+				user: {
+					id: OTHER_DOCTOR_ID,
+					fullName: "Врач Чужих Правил",
+					role: "doctor",
+					isMedicalWorker: true,
+					canSignMedicalRecords: true,
+				},
+			})
+		).staffToken;
 	});
 
 	after(async () => {
 		invalidateStaffSessionCache(DOCTOR_ID, ORG_ID);
-		await purgeFixtureOrganizations([ORG_ID]);
+		invalidateStaffSessionCache(OTHER_DOCTOR_ID, OTHER_ORG_ID);
+		await purgeFixtureOrganizations([ORG_ID, OTHER_ORG_ID]);
+		for (const [k, v] of Object.entries(savedEnv)) {
+			if (v === undefined) {
+				Reflect.deleteProperty(process.env, k);
+			} else {
+				process.env[k] = v;
+			}
+		}
+		resetAuthSecretCacheForTests();
 	});
 
 	beforeEach(async () => {
-		process.env = { ...originalEnv };
-		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS = "1";
-		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS = "1";
-		process.env.DENTE_DEV_ALLOW_HEADER_ORG = "1";
-		process.env.NODE_ENV = "development";
-		app = Fastify();
+		app = createTenantTestApp();
 		await registerClinicalRoutes(app);
 	});
 
 	afterEach(async () => {
 		await app.close();
-		process.env = originalEnv;
 	});
 
 	test("POST /api/clinical/rules/evaluate validates input", async () => {
@@ -167,8 +226,6 @@ describe("clinical routes integration", () => {
 	});
 
 	test("POST /api/clinical/rules/evaluate игнорирует заголовок организации без DENTE_DEV_ALLOW_HEADER_ORG", async () => {
-		delete process.env.DENTE_DEV_ALLOW_HEADER_ORG;
-
 		const response = await app.inject({
 			method: "POST",
 			url: "/api/clinical/rules/evaluate",
@@ -394,6 +451,79 @@ describe("clinical routes integration", () => {
 			assert.strictEqual(listed.length, 1);
 			assert.strictEqual(listed[0]?.id, created.id);
 			assert.strictEqual(listed[0]?.title, "Обновлённый контроль анестезии");
+		} finally {
+			await deleteRuleIfExists(created.id);
+		}
+	});
+
+	test("FORCE RLS & spoofed x-organization-id isolate clinical_rules across tenants", async () => {
+		const created = await createRuleInPg({ title: "Изолированное правило ОРГ А" });
+		try {
+			const spoofHeaders = {
+				...OTHER_ORG_HEADERS(),
+				...RAW_ORG_HEADERS,
+			};
+
+			const listRes = await app.inject({
+				method: "GET",
+				url: "/api/clinical/rules",
+				headers: spoofHeaders,
+			});
+			assert.strictEqual(listRes.statusCode, 200, listRes.body);
+			assert.strictEqual(listRes.body.includes(created.id), false);
+			assert.strictEqual(listRes.body.includes(ORG_ID), false);
+
+			const evalRes = await app.inject({
+				method: "POST",
+				url: "/api/clinical/rules/evaluate",
+				headers: spoofHeaders,
+				payload: {
+					patientId: PATIENT_ID,
+					scenarioId: null,
+					serviceIds: ["srv-extract"],
+					completedServiceIds: [],
+				},
+			});
+			assert.strictEqual(evalRes.statusCode, 200, evalRes.body);
+			assert.strictEqual(evalRes.body.includes(created.id), false);
+			assert.strictEqual(JSON.parse(evalRes.body).evaluations.length, 0);
+
+			const patchRes = await app.inject({
+				method: "PATCH",
+				url: `/api/clinical/rules/${created.id}`,
+				headers: { ...spoofHeaders, "idempotency-key": generateUuidV7() },
+				payload: { title: "Подмена чужого правила" },
+			});
+			assert.strictEqual(patchRes.statusCode, 404, patchRes.body);
+
+			const delRes = await app.inject({
+				method: "DELETE",
+				url: `/api/clinical/rules/${created.id}`,
+				headers: { ...spoofHeaders, "idempotency-key": generateUuidV7() },
+			});
+			assert.strictEqual(delRes.statusCode, 404, delRes.body);
+
+			await withTxLocalRlsTesterRole(
+				{ tenantId: OTHER_ORG_ID, selectTables: ["clinical_rules"] },
+				async (tx) => {
+					const leaked = await tx
+						.select({ id: clinicalRules.id })
+						.from(clinicalRules)
+						.where(eq(clinicalRules.id, created.id));
+					assert.strictEqual(leaked.length, 0);
+				},
+			);
+
+			await withTxLocalRlsTesterRole(
+				{ tenantId: ORG_ID, selectTables: ["clinical_rules"] },
+				async (tx) => {
+					const visible = await tx
+						.select({ id: clinicalRules.id })
+						.from(clinicalRules)
+						.where(eq(clinicalRules.id, created.id));
+					assert.strictEqual(visible.length, 1);
+				},
+			);
 		} finally {
 			await deleteRuleIfExists(created.id);
 		}

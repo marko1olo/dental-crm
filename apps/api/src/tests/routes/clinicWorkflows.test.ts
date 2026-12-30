@@ -1,133 +1,167 @@
-import assert from "node:assert";
-import { afterEach, beforeEach, describe, mock, test } from "node:test";
+import assert from "node:assert/strict";
+import { after, before, describe, test } from "node:test";
+import { generateUuidV7 } from "@dental/shared";
 import { and, eq } from "drizzle-orm";
-import Fastify from "fastify";
-import { dbRaw } from "../../db/client.js";
-import * as schema from "../../db/schema.js";
+import type { FastifyInstance } from "fastify";
+import { clinicWorkflows, organizations, users } from "../../db/schema.js";
 import { registerClinicWorkflowsRoutes } from "../../routes/clinicWorkflows.js";
-import { authTokenSecret, resetAuthSecretCacheForTests } from "../../security/authSecret.js";
+import { resetAuthSecretCacheForTests } from "../../security/authSecret.js";
+import {
+	CLINIC_TOKEN_HEADER,
+	invalidateStaffSessionCache,
+	STAFF_TOKEN_HEADER,
+} from "../../security/identity.js";
+import { issueStaffSession } from "../../security/staffSessionService.js";
 import { signToken } from "../../utils/cryptoHelper.js";
+import {
+	fixtureUuid,
+	purgeFixtureOrganizations,
+	withFixtureTenant,
+} from "../support/fixtureOrganizations.js";
+import { withTxLocalRlsTesterRole } from "../support/rlsTesterRole.js";
+import { createTenantTestApp } from "../support/tenantTestApp.js";
 
-const ORG_A = "11111111-1111-1111-1111-111111111111";
-const ORG_B = "22222222-2222-2222-2222-222222222222";
-const WORKFLOW_ID_A = "33333333-3333-3333-3333-333333333333";
+const FIXTURE_NS = "clinicWorkflows";
+const ORG_A = fixtureUuid(FIXTURE_NS, 1);
+const ORG_B = fixtureUuid(FIXTURE_NS, 2);
+const OWNER_A_ID = fixtureUuid(FIXTURE_NS, 11);
+const OWNER_B_ID = fixtureUuid(FIXTURE_NS, 12);
+const WORKFLOW_ID_A = fixtureUuid(FIXTURE_NS, 21);
+const TEST_SECRET = "w".repeat(48);
 
-type WorkflowRow = typeof schema.clinicWorkflows.$inferSelect;
+describe("Clinic Workflows API Routes (PG18 FORCE RLS)", () => {
+	const savedEnv = {
+		NODE_ENV: process.env.NODE_ENV,
+		DENTE_DEV_ALLOW_HEADER_ORG: process.env.DENTE_DEV_ALLOW_HEADER_ORG,
+		DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS:
+			process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS,
+		DENTE_CLINICAL_ALLOW_UNGUARDED_READS:
+			process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS,
+		AUTH_TOKEN_SECRET: process.env.AUTH_TOKEN_SECRET,
+	};
 
-describe("Clinic Workflows API Routes", () => {
-	let app: import("fastify").FastifyInstance;
-	let rows: WorkflowRow[];
-	const originalEnv = process.env;
+	let app: FastifyInstance;
+	let clinicTokenA: string;
+	let clinicTokenB: string;
+	let staffTokenA: string;
+	let staffTokenB: string;
 
-	beforeEach(async () => {
-		process.env = { ...originalEnv };
-		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS = "1";
-		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS = "1";
-		process.env.DENTE_DEV_ALLOW_HEADER_ORG = "1";
-		process.env.NODE_ENV = "development";
+	before(async () => {
+		process.env.NODE_ENV = "test";
+		process.env.DENTE_DEV_ALLOW_HEADER_ORG = "0";
+		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS = "0";
+		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS = "0";
+		process.env.AUTH_TOKEN_SECRET = TEST_SECRET;
+		resetAuthSecretCacheForTests();
 
-		rows = [
-			{
+		await purgeFixtureOrganizations([ORG_A, ORG_B]);
+
+		await withFixtureTenant(ORG_A, async (tx) => {
+			await tx.insert(organizations).values({
+				id: ORG_A,
+				name: "Клиника Сценариев А",
+			});
+			await tx.insert(users).values({
+				id: OWNER_A_ID,
+				organizationId: ORG_A,
+				fullName: "Владелец Сценариев А",
+				role: "owner",
+				isActive: true,
+				email: "owner-a.workflows-b225@clinic.local",
+			});
+			await tx.insert(clinicWorkflows).values({
 				id: WORKFLOW_ID_A,
 				organizationId: ORG_A,
 				name: "Приветственное сообщение",
 				trigger: "patient_registered",
 				definition: { step: 1, action: "send_sms" },
 				active: true,
-				createdAt: new Date("2026-08-01T10:00:00Z"),
-				updatedAt: new Date("2026-08-01T10:00:00Z"),
-			},
-		];
+			});
+		});
 
-		const txMock = {
-			select: () => ({
-				from: () => ({
-					where: () => {
-						const selectResult = {
-							orderBy: async () => rows.filter((r) => r.organizationId === ORG_A),
-							limit: async (l: number) => rows.filter((r) => r.organizationId === ORG_A).slice(0, l),
-						};
-						return {
-							...selectResult,
-							for: () => selectResult,
-						};
-					},
-				}),
-			}),
-			insert: () => ({
-				values: (vals: Partial<WorkflowRow>) => ({
-					returning: async () => {
-						const created: WorkflowRow = {
-							id: "44444444-4444-4444-4444-444444444444",
-							organizationId: vals.organizationId ?? ORG_A,
-							name: vals.name ?? "",
-							trigger: vals.trigger ?? "manual",
-							definition: vals.definition ?? {},
-							active: vals.active ?? false,
-							createdAt: new Date(),
-							updatedAt: new Date(),
-						};
-						rows.push(created);
-						return [created];
-					},
-				}),
-			}),
-			update: () => ({
-				set: (updates: Partial<WorkflowRow>) => ({
-					where: () => ({
-						returning: async () => {
-							const match = rows.find((r) => r.id === WORKFLOW_ID_A && r.organizationId === ORG_A);
-							if (!match) return [];
-							if (typeof updates.active === "boolean") match.active = updates.active;
-							if (updates.updatedAt) match.updatedAt = updates.updatedAt as Date;
-							return [match];
-						},
-					}),
-				}),
-			}),
-			delete: () => ({
-				where: () => ({
-					returning: async () => {
-						const idx = rows.findIndex((r) => r.id === WORKFLOW_ID_A && r.organizationId === ORG_A);
-						if (idx === -1) return [];
-						const deleted = rows[idx];
-						if (!deleted) return [];
-						rows.splice(idx, 1);
-						return [{ id: deleted.id }];
-					},
-				}),
-			}),
-			execute: async () => ({ rows: [] }),
-		};
+		await withFixtureTenant(ORG_B, async (tx) => {
+			await tx.insert(organizations).values({
+				id: ORG_B,
+				name: "Клиника Сценариев Б",
+			});
+			await tx.insert(users).values({
+				id: OWNER_B_ID,
+				organizationId: ORG_B,
+				fullName: "Владелец Сценариев Б",
+				role: "owner",
+				isActive: true,
+				email: "owner-b.workflows-b225@clinic.local",
+			});
+		});
 
-		mock.method(dbRaw, "transaction", async (cb: (tx: unknown) => Promise<unknown>) =>
-			cb(txMock),
-		);
+		clinicTokenA = signToken({ organizationId: ORG_A }, TEST_SECRET, 3600);
+		clinicTokenB = signToken({ organizationId: ORG_B }, TEST_SECRET, 3600);
+		staffTokenA = (
+			await issueStaffSession({
+				organizationId: ORG_A,
+				user: {
+					id: OWNER_A_ID,
+					fullName: "Владелец Сценариев А",
+					role: "owner",
+				},
+			})
+		).staffToken;
+		staffTokenB = (
+			await issueStaffSession({
+				organizationId: ORG_B,
+				user: {
+					id: OWNER_B_ID,
+					fullName: "Владелец Сценариев Б",
+					role: "owner",
+				},
+			})
+		).staffToken;
 
-		app = Fastify();
+		app = createTenantTestApp();
 		await registerClinicWorkflowsRoutes(app);
+		await app.ready();
 	});
 
-	afterEach(async () => {
-		await app.close();
-		process.env = originalEnv;
-		mock.restoreAll();
+	after(async () => {
+		invalidateStaffSessionCache(OWNER_A_ID, ORG_A);
+		invalidateStaffSessionCache(OWNER_B_ID, ORG_B);
+		await app?.close();
+		await purgeFixtureOrganizations([ORG_A, ORG_B]);
+		for (const [k, v] of Object.entries(savedEnv)) {
+			if (v === undefined) {
+				Reflect.deleteProperty(process.env, k);
+			} else {
+				process.env[k] = v;
+			}
+		}
+		resetAuthSecretCacheForTests();
 	});
 
-	test("GET /api/clinic/workflows requires auth / organizationId", async () => {
-		const response = await app.inject({
+	test("GET /api/clinic/workflows requires auth / rejects unauth spoofed headers with 401", async () => {
+		const bareRes = await app.inject({
 			method: "GET",
 			url: "/api/clinic/workflows",
 		});
-		assert.strictEqual(response.statusCode, 401);
+		assert.equal(bareRes.statusCode, 401, bareRes.body);
+
+		const spoofRes = await app.inject({
+			method: "GET",
+			url: "/api/clinic/workflows",
+			headers: {
+				"x-organization-id": ORG_A,
+				organizationid: ORG_A,
+			},
+		});
+		assert.equal(spoofRes.statusCode, 401, spoofRes.body);
 	});
 
-	test("POST /api/clinic/workflows rejects unverified x-organization-id with 401 and creates workflow with default trigger 'manual' for signed clinic token", async () => {
+	test("POST /api/clinic/workflows rejects spoofed x-organization-id with 401 and creates workflow with default trigger 'manual' for signed clinic token", async () => {
 		const unverifiedRes = await app.inject({
 			method: "POST",
 			url: "/api/clinic/workflows",
 			headers: {
 				"x-organization-id": ORG_A,
+				organizationid: ORG_A,
 				"content-type": "application/json",
 			},
 			payload: {
@@ -135,38 +169,131 @@ describe("Clinic Workflows API Routes", () => {
 				definition: { type: "survey" },
 			},
 		});
-		assert.strictEqual(unverifiedRes.statusCode, 401, unverifiedRes.body);
-		assert.strictEqual(unverifiedRes.json().error, "UnverifiedOrganizationCannotMutate");
+		assert.equal(unverifiedRes.statusCode, 401, unverifiedRes.body);
 
-		const prevAuthSecret = process.env.AUTH_TOKEN_SECRET;
-		const mutatedAuthSecret = !prevAuthSecret;
-		try {
-			if (!prevAuthSecret) {
-				process.env.AUTH_TOKEN_SECRET = "test-only-synthetic-secret-32chars-min";
-			}
-			const clinicToken = signToken({ organizationId: ORG_A, kind: "clinic" }, authTokenSecret(), 3600);
-			const response = await app.inject({
-				method: "POST",
-				url: "/api/clinic/workflows",
-				headers: {
-					"x-dente-clinic-token": clinicToken,
-					"content-type": "application/json",
-				},
-				payload: {
-					name: "Автоматический опрос",
-					definition: { type: "survey" },
-				},
-			});
-			assert.strictEqual(response.statusCode, 201, response.body);
-			const body = response.json();
-			assert.strictEqual(body.workflow.name, "Автоматический опрос");
-			assert.strictEqual(body.workflow.trigger, "manual");
-			assert.strictEqual(body.workflow.active, false);
-			assert.strictEqual(rows.length, 2);
-		} finally {
-			if (prevAuthSecret === undefined) delete process.env.AUTH_TOKEN_SECRET;
-			else process.env.AUTH_TOKEN_SECRET = prevAuthSecret;
-			if (mutatedAuthSecret) resetAuthSecretCacheForTests();
-		}
+		const response = await app.inject({
+			method: "POST",
+			url: "/api/clinic/workflows",
+			headers: {
+				[CLINIC_TOKEN_HEADER]: clinicTokenA,
+				"idempotency-key": generateUuidV7(),
+				"content-type": "application/json",
+			},
+			payload: {
+				name: "Автоматический опрос",
+				definition: { type: "survey" },
+			},
+		});
+		assert.equal(response.statusCode, 201, response.body);
+		const body = response.json();
+		assert.equal(body.workflow.organizationId, ORG_A);
+		assert.equal(body.workflow.name, "Автоматический опрос");
+		assert.equal(body.workflow.trigger, "manual");
+		assert.equal(body.workflow.active, false);
+
+		const listRes = await app.inject({
+			method: "GET",
+			url: "/api/clinic/workflows",
+			headers: {
+				[CLINIC_TOKEN_HEADER]: clinicTokenA,
+				[STAFF_TOKEN_HEADER]: staffTokenA,
+			},
+		});
+		assert.equal(listRes.statusCode, 200, listRes.body);
+		const listBody = listRes.json();
+		assert.equal(listBody.workflows.length, 2);
+	});
+
+	test("OTHER_ORG signed session + spoofed x-organization-id cannot read, mutate, or delete ORG_A workflows (FORCE RLS)", async () => {
+		const spoofHeaders = {
+			[CLINIC_TOKEN_HEADER]: clinicTokenB,
+			[STAFF_TOKEN_HEADER]: staffTokenB,
+			"x-organization-id": ORG_A,
+			organizationid: ORG_A,
+		};
+
+		const listRes = await app.inject({
+			method: "GET",
+			url: "/api/clinic/workflows",
+			headers: spoofHeaders,
+		});
+		assert.equal(listRes.statusCode, 200, listRes.body);
+		assert.equal(listRes.body.includes(WORKFLOW_ID_A), false);
+		assert.equal(listRes.body.includes("Приветственное сообщение"), false);
+		assert.equal(listRes.body.includes(ORG_A), false);
+
+		const toggleRes = await app.inject({
+			method: "POST",
+			url: `/api/clinic/workflows/${WORKFLOW_ID_A}/toggle`,
+			headers: {
+				...spoofHeaders,
+				"content-type": "application/json",
+				"idempotency-key": generateUuidV7(),
+			},
+			payload: { active: false },
+		});
+		assert.equal(toggleRes.statusCode, 404, toggleRes.body);
+
+		const deleteRes = await app.inject({
+			method: "DELETE",
+			url: `/api/clinic/workflows/${WORKFLOW_ID_A}`,
+			headers: spoofHeaders,
+		});
+		assert.equal(deleteRes.statusCode, 404, deleteRes.body);
+
+		const spoofName = "Сценарий Чужой Клиники B225";
+		const createRes = await app.inject({
+			method: "POST",
+			url: "/api/clinic/workflows",
+			headers: {
+				...spoofHeaders,
+				"content-type": "application/json",
+				"idempotency-key": generateUuidV7(),
+			},
+			payload: { name: spoofName, definition: { action: "noop" } },
+		});
+		assert.equal(createRes.statusCode, 201, createRes.body);
+		assert.equal(createRes.json().workflow.organizationId, ORG_B);
+
+		await withTxLocalRlsTesterRole(
+			{ tenantId: ORG_B, selectTables: ["clinic_workflows"] },
+			async (tx) => {
+				const leakedA = await tx
+					.select({ id: clinicWorkflows.id })
+					.from(clinicWorkflows)
+					.where(eq(clinicWorkflows.id, WORKFLOW_ID_A));
+				assert.equal(leakedA.length, 0);
+
+				const ownB = await tx
+					.select({ organizationId: clinicWorkflows.organizationId })
+					.from(clinicWorkflows)
+					.where(eq(clinicWorkflows.name, spoofName));
+				assert.equal(ownB.length, 1);
+				assert.equal(ownB[0]?.organizationId, ORG_B);
+			},
+		);
+
+		await withTxLocalRlsTesterRole(
+			{ tenantId: ORG_A, selectTables: ["clinic_workflows"] },
+			async (tx) => {
+				const intactA = await tx
+					.select({ id: clinicWorkflows.id, active: clinicWorkflows.active })
+					.from(clinicWorkflows)
+					.where(eq(clinicWorkflows.id, WORKFLOW_ID_A));
+				assert.equal(intactA.length, 1);
+				assert.equal(intactA[0]?.active, true);
+
+				const leakedB = await tx
+					.select({ id: clinicWorkflows.id })
+					.from(clinicWorkflows)
+					.where(
+						and(
+							eq(clinicWorkflows.organizationId, ORG_A),
+							eq(clinicWorkflows.name, spoofName),
+						),
+					);
+				assert.equal(leakedB.length, 0);
+			},
+		);
 	});
 });

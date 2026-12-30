@@ -27,18 +27,28 @@ import {
 } from "../../routes/orthodontics/orthoPricelistResolver.js";
 import { createInvoiceForApprovedPlan } from "../../routes/treatmentPlan/handlers/mutations/planApprovedInvoiceService.js";
 import { syncUpsertPlanLedgerItems } from "../../routes/treatmentPlan/handlers/mutations/planLedgerSync.js";
-import { authTokenSecret } from "../../security/authSecret.js";
+import { resetAuthSecretCacheForTests } from "../../security/authSecret.js";
+import {
+	CLINIC_TOKEN_HEADER,
+	invalidateStaffSessionCache,
+	STAFF_TOKEN_HEADER,
+} from "../../security/identity.js";
+import { issueStaffSession } from "../../security/staffSessionService.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 import {
 	fixtureUuid,
 	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "../support/fixtureOrganizations.js";
+import { withTxLocalRlsTesterRole } from "../support/rlsTesterRole.js";
 import { createTenantTestApp } from "../support/tenantTestApp.js";
 
 const NS = "batch59BundlesOrthoDay1";
 const ORG_ID = fixtureUuid(NS, 1);
+const OTHER_ORG_ID = fixtureUuid(NS, 101);
 const DOCTOR_ID = fixtureUuid(NS, 2);
+const OTHER_DOCTOR_ID = fixtureUuid(NS, 102);
+const TEST_SECRET = "b".repeat(48);
 const PATIENT_ID = fixtureUuid(NS, 3);
 const VISIT_ALIGNER_ID = fixtureUuid(NS, 4);
 const VISIT_ARCHWIRE_ID = fixtureUuid(NS, 5);
@@ -53,29 +63,43 @@ const SERVICE_ARCHWIRE_ID = fixtureUuid(NS, 13);
 const INV_ITEM_UNRELATED_ID = fixtureUuid(NS, 14);
 
 async function cleanupFixture(): Promise<void> {
-	await withFixtureTenant(ORG_ID, async (tx) => {
-		await tx.delete(invoiceItems).where(eq(invoiceItems.organizationId, ORG_ID));
-		await tx.delete(patientInvoices).where(eq(patientInvoices.organizationId, ORG_ID));
-		await tx.delete(treatmentItems).where(eq(treatmentItems.organizationId, ORG_ID));
-		await tx.delete(treatmentPlanItemsNew).where(eq(treatmentPlanItemsNew.organizationId, ORG_ID));
-		await tx.delete(treatmentPlans).where(eq(treatmentPlans.organizationId, ORG_ID));
-		await tx.delete(visits).where(eq(visits.organizationId, ORG_ID));
-		await tx.delete(inventoryItems).where(eq(inventoryItems.organizationId, ORG_ID));
-		await tx.delete(serviceCatalogItems).where(eq(serviceCatalogItems.organizationId, ORG_ID));
-		await tx.delete(patients).where(eq(patients.organizationId, ORG_ID));
-	});
-	await purgeFixtureOrganizations([ORG_ID]);
+	for (const orgId of [ORG_ID, OTHER_ORG_ID]) {
+		await withFixtureTenant(orgId, async (tx) => {
+			await tx.delete(invoiceItems).where(eq(invoiceItems.organizationId, orgId));
+			await tx.delete(patientInvoices).where(eq(patientInvoices.organizationId, orgId));
+			await tx.delete(treatmentItems).where(eq(treatmentItems.organizationId, orgId));
+			await tx.delete(treatmentPlanItemsNew).where(eq(treatmentPlanItemsNew.organizationId, orgId));
+			await tx.delete(treatmentPlans).where(eq(treatmentPlans.organizationId, orgId));
+			await tx.delete(visits).where(eq(visits.organizationId, orgId));
+			await tx.delete(inventoryItems).where(eq(inventoryItems.organizationId, orgId));
+			await tx.delete(serviceCatalogItems).where(eq(serviceCatalogItems.organizationId, orgId));
+			await tx.delete(patients).where(eq(patients.organizationId, orgId));
+		});
+	}
+	await purgeFixtureOrganizations([ORG_ID, OTHER_ORG_ID]);
 }
 
 describe("Batch59: Ortho Day-1 null pricing & priceId/serviceCode UUID seam (PG18 6G)", () => {
+	const savedEnv = {
+		NODE_ENV: process.env.NODE_ENV,
+		DENTE_DEV_ALLOW_HEADER_ORG: process.env.DENTE_DEV_ALLOW_HEADER_ORG,
+		DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS:
+			process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS,
+		DENTE_CLINICAL_ALLOW_UNGUARDED_READS:
+			process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS,
+		AUTH_TOKEN_SECRET: process.env.AUTH_TOKEN_SECRET,
+	};
 	let app: FastifyInstance;
 	let authHeaders: Record<string, string>;
+	let otherAuthHeaders: Record<string, string>;
 
 	before(async () => {
-		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS = "1";
-		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS = "1";
-		process.env.DENTE_DEV_ALLOW_HEADER_ORG = "1";
-		process.env.NODE_ENV = "development";
+		process.env.NODE_ENV = "test";
+		process.env.DENTE_DEV_ALLOW_HEADER_ORG = "0";
+		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS = "0";
+		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS = "0";
+		process.env.AUTH_TOKEN_SECRET = TEST_SECRET;
+		resetAuthSecretCacheForTests();
 
 		await cleanupFixture();
 
@@ -171,31 +195,79 @@ describe("Batch59: Ortho Day-1 null pricing & priceId/serviceCode UUID seam (PG1
 			});
 		});
 
+		await withFixtureTenant(OTHER_ORG_ID, async (tx) => {
+			await tx
+				.insert(organizations)
+				.values({
+					id: OTHER_ORG_ID,
+					name: "Чужая клиника Batch59",
+				})
+				.onConflictDoNothing();
+			await tx
+				.insert(users)
+				.values({
+					id: OTHER_DOCTOR_ID,
+					organizationId: OTHER_ORG_ID,
+					email: "batch59_other_doctor@example.com",
+					passwordHash: "synthetic_hash",
+					fullName: "Врач Чужой Клиники",
+					role: "doctor",
+					isMedicalWorker: true,
+					canSignMedicalRecords: true,
+					isActive: true,
+				})
+				.onConflictDoNothing();
+		});
+
 		app = createTenantTestApp();
 		registerAlignerRoutes(app);
 		registerArchwireRoutes(app);
 		await app.register(registerInvoiceRoutes);
 		await app.ready();
 
-		const token = signToken(
-			{
-				userId: DOCTOR_ID,
-				organizationId: ORG_ID,
+		const doctorSession = await issueStaffSession({
+			organizationId: ORG_ID,
+			user: {
+				id: DOCTOR_ID,
+				fullName: "Врач Ортодонт Тестов",
 				role: "doctor",
+				isMedicalWorker: true,
+				canSignMedicalRecords: true,
 			},
-			authTokenSecret(),
-			3600,
-		);
+		});
+		const otherDoctorSession = await issueStaffSession({
+			organizationId: OTHER_ORG_ID,
+			user: {
+				id: OTHER_DOCTOR_ID,
+				fullName: "Врач Чужой Клиники",
+				role: "doctor",
+				isMedicalWorker: true,
+				canSignMedicalRecords: true,
+			},
+		});
 		authHeaders = {
-			authorization: `Bearer ${token}`,
-			"x-dente-staff-token": token,
-			"x-dente-organization-id": ORG_ID,
+			[CLINIC_TOKEN_HEADER]: signToken({ organizationId: ORG_ID }, TEST_SECRET, 3600),
+			[STAFF_TOKEN_HEADER]: doctorSession.staffToken,
+		};
+		otherAuthHeaders = {
+			[CLINIC_TOKEN_HEADER]: signToken({ organizationId: OTHER_ORG_ID }, TEST_SECRET, 3600),
+			[STAFF_TOKEN_HEADER]: otherDoctorSession.staffToken,
 		};
 	});
 
 	after(async () => {
+		invalidateStaffSessionCache(DOCTOR_ID, ORG_ID);
+		invalidateStaffSessionCache(OTHER_DOCTOR_ID, OTHER_ORG_ID);
 		if (app) await app.close();
 		await cleanupFixture();
+		for (const [k, v] of Object.entries(savedEnv)) {
+			if (v === undefined) {
+				Reflect.deleteProperty(process.env, k);
+			} else {
+				process.env[k] = v;
+			}
+		}
+		resetAuthSecretCacheForTests();
 	});
 
 	test("1. resolveOrthoServicePrice & resolveOrthoMaterialCost enforce double demo lock and preserve 0n as null in prod", async () => {
@@ -342,9 +414,21 @@ describe("Batch59: Ortho Day-1 null pricing & priceId/serviceCode UUID seam (PG1
 					.select({ administrativeProfile: patients.administrativeProfile })
 					.from(patients)
 					.where(and(eq(patients.id, PATIENT_ID), eq(patients.organizationId, ORG_ID)));
-				assert.ok(pat?.administrativeProfile);
-				const ortho = (pat.administrativeProfile as Record<string, unknown>).orthodonticProgress as Record<string, unknown>;
-				assert.ok(ortho?.upperArchwire);
+				const adminProfile =
+					pat?.administrativeProfile &&
+					typeof pat.administrativeProfile === "object" &&
+					!Array.isArray(pat.administrativeProfile)
+						? pat.administrativeProfile
+						: null;
+				const ortho =
+					adminProfile &&
+					"orthodonticProgress" in adminProfile &&
+					adminProfile.orthodonticProgress &&
+					typeof adminProfile.orthodonticProgress === "object" &&
+					!Array.isArray(adminProfile.orthodonticProgress)
+						? adminProfile.orthodonticProgress
+						: null;
+				assert.ok(ortho && "upperArchwire" in ortho && ortho.upperArchwire);
 
 				// Now price the archwire service in catalog
 				await tx.insert(serviceCatalogItems).values({
@@ -605,5 +689,115 @@ describe("Batch59: Ortho Day-1 null pricing & priceId/serviceCode UUID seam (PG1
 		});
 		assert.equal(built.length, 1);
 		assert.equal(built[0]?.planUnitPriceKopecks, 0, "A16.07.002 must not inherit price of A16.07.002.010");
+	});
+
+	test("5. FORCE RLS & spoofed x-organization-id isolation for ortho and invoice routes", async () => {
+		const unauthRes = await app.inject({
+			method: "POST",
+			url: `/api/orthodontics/${PATIENT_ID}/aligners/issue-set`,
+			headers: {
+				"x-organization-id": ORG_ID,
+				organizationid: ORG_ID,
+				"idempotency-key": generateUuidV7(),
+			},
+			payload: {
+				alignerCount: 1,
+				wearDaysPerAligner: 14,
+				totalAligners: 10,
+			},
+		});
+		assert.equal(unauthRes.statusCode, 401, unauthRes.body);
+
+		const unauthInvoice = await app.inject({
+			method: "POST",
+			url: "/api/invoices/generate-from-plan",
+			headers: {
+				"x-organization-id": ORG_ID,
+				organizationid: ORG_ID,
+				"idempotency-key": generateUuidV7(),
+			},
+			payload: {
+				patientId: PATIENT_ID,
+				planId: PLAN_CODE_ID,
+				documentType: "invoice",
+				items: [],
+			},
+		});
+		assert.equal(unauthInvoice.statusCode, 401, unauthInvoice.body);
+
+		const spoofHeaders = {
+			...otherAuthHeaders,
+			"x-organization-id": ORG_ID,
+			organizationid: ORG_ID,
+		};
+
+		const alignerSpoof = await app.inject({
+			method: "POST",
+			url: `/api/orthodontics/${PATIENT_ID}/aligners/issue-set`,
+			headers: { ...spoofHeaders, "idempotency-key": generateUuidV7() },
+			payload: {
+				alignerCount: 1,
+				wearDaysPerAligner: 14,
+				totalAligners: 10,
+			},
+		});
+		assert.equal(alignerSpoof.statusCode, 404, alignerSpoof.body);
+
+		const archwireSpoof = await app.inject({
+			method: "POST",
+			url: `/api/orthodontics/${PATIENT_ID}/archwire-change`,
+			headers: { ...spoofHeaders, "idempotency-key": generateUuidV7() },
+			payload: {
+				material: "NiTi",
+				section: "0.014",
+				arch: "upper",
+				isWireChange: false,
+			},
+		});
+		assert.equal(archwireSpoof.statusCode, 404, archwireSpoof.body);
+
+		const progressSpoof = await app.inject({
+			method: "GET",
+			url: `/api/orthodontics/${PATIENT_ID}/progress`,
+			headers: spoofHeaders,
+		});
+		assert.equal(progressSpoof.statusCode, 404, progressSpoof.body);
+
+		await withTxLocalRlsTesterRole(
+			{
+				tenantId: OTHER_ORG_ID,
+				selectTables: [
+					"patients",
+					"treatment_plans",
+					"patient_invoices",
+					"service_catalog_items",
+				],
+			},
+			async (tx) => {
+				const leakedPatients = await tx
+					.select({ id: patients.id })
+					.from(patients)
+					.where(eq(patients.id, PATIENT_ID));
+				assert.equal(leakedPatients.length, 0);
+
+				const leakedPlans = await tx
+					.select({ id: treatmentPlans.id })
+					.from(treatmentPlans)
+					.where(eq(treatmentPlans.id, PLAN_CODE_ID));
+				assert.equal(leakedPlans.length, 0);
+
+				const leakedInvoices = await tx
+					.select({ id: patientInvoices.id })
+					.from(patientInvoices)
+					.where(eq(patientInvoices.organizationId, ORG_ID));
+				assert.equal(leakedInvoices.length, 0);
+
+				const leakedServices = await tx
+					.select({ id: serviceCatalogItems.id })
+					.from(serviceCatalogItems)
+					.where(eq(serviceCatalogItems.id, SERVICE_HYGIENE_ID));
+				assert.equal(leakedServices.length, 0);
+			},
+		);
 	});
 });
