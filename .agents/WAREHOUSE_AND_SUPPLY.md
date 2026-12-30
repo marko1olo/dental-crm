@@ -1,6 +1,10 @@
 # 📦 Warehouse, Supply Chain & Clinical Consumables Highway
 
-> **Срез синхронизации `2026-12-30` (`HEAD = 4a9d8c10e8`, `DocsSync-Wave31` — `B297`, `B299`, `B277` ✅):**
+> **Срез синхронизации `2026-12-31` (`HEAD = 54e0e3bfa2`, `DocsSync-Wave33` — `B321` ✅):**
+> - **✅ `345615ddab` (`B321`, `7` ф., `12/12 mut`, `@dental/shared` rebuilt):** `ServiceBomEditorSection.tsx` переведён на отображение точных копеек и строгую валидацию количества через `parseStrictFiniteNumber` (поверх `pricelistBomQueries.ts` `B299`); `assertWholeKopecks` в `packages/shared/src/money.ts` бросает `RangeError`.
+> - **🟡 Открыто (`Wave33`):** `procedure_material_rules.organization_id` (`apps/api/src/db/schema/inventory/inventoryTechCardsTable.ts:23`) остаётся nullable (без `.notNull()`); `var(--success|--success-soft,)` (`DentalLabOrdersKanbanBoard.tsx:45`, `ViewerCanvasViewport.tsx:135`).
+>
+> *Предыдущий срез синхронизации `2026-12-30` (`HEAD = 4a9d8c10e8`, `DocsSync-Wave31` — `B297`, `B299`, `B277` ✅):*
 > - **✅ `04601ff82b` (`B297`, `13` ф., `12/12 mut`, `6/6 ×2`, `66/66` regress) · `d5bf8b168c` (`B299`, `8` ф., `10/10 mut`, `5/5 ×2`) · `671a3904be` (`B277`, `12` ф., `11/11 mut`):** **`apps/api/src/services/inventory/` (`2→0`: `batchReceiving.ts`, `fefoDeficitResolver.ts`), `routes/inventory/` (`0/0`), `db/` (`0/0`) и `ai/` (`22→0`) `\bNumber\([^;\n]*Kopecks` → `0/0`** через единый SSOT `requireSafeKopecksNumber` (`apps/api/src/core/safeJson.ts:51-57`); `pricelistBomQueries.ts:30-90` отдаёт точные `costKopecks`, `totalMaterialsCostKopecks` и `isSafeExactRub`.
 > - **🟡 Открыто (`Wave31`):** `procedure_material_rules.organization_id` (`apps/api/src/db/schema/inventory/inventoryTechCardsTable.ts:23`) остаётся nullable (без `.notNull()`; доля `5/50 NULL` из заметки `B295` по SQL не переснималась).
 >
