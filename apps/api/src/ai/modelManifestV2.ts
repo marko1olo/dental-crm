@@ -16,6 +16,11 @@ import {
 	type ModelRouteSlotKind,
 	type ModelUnavailableReason,
 } from "@dental/shared";
+import {
+	ModelCapabilitiesEntrySchema,
+	ModelCapabilitiesMapSchema,
+	type ModelCapabilitiesEntry,
+} from "@dental/shared/ai";
 import { BoundedTtlMap } from "../lib/boundedTtlMap.js";
 import { createApiLogger, safeLogError } from "../observability/logger.js";
 import {
@@ -41,15 +46,9 @@ export type ModelPricingKopecksEntry = z.infer<
 	typeof modelPricingKopecksEntrySchema
 >;
 
-export const modelCapabilitiesEntrySchema = z
-	.object({
-		forbidsTemperature: z.boolean().optional(),
-	})
-	.strict();
+export const modelCapabilitiesEntrySchema = ModelCapabilitiesEntrySchema;
 
-export type ModelCapabilitiesEntry = z.infer<
-	typeof modelCapabilitiesEntrySchema
->;
+export type { ModelCapabilitiesEntry };
 
 export const modelManifestSlotSchema = ModelManifestSlotEntrySchema;
 
@@ -70,9 +69,7 @@ export const modelManifestV2Schema = z
 		providerDefaults: ModelProviderDefaultsSchema.optional(),
 		decisionModels: z.array(z.string().min(1).max(120)).min(1).max(8).optional(),
 		modelProviders: z.record(z.string().min(1).max(160), z.string().min(1).max(64)).optional(),
-		modelCapabilities: z
-			.record(z.string().min(1).max(160), modelCapabilitiesEntrySchema)
-			.optional(),
+		modelCapabilities: ModelCapabilitiesMapSchema.optional(),
 		pricingKopecksPer1M: z
 			.record(z.string().min(1).max(160), modelPricingKopecksEntrySchema)
 			.optional(),

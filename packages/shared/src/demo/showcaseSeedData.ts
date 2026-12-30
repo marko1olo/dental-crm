@@ -126,7 +126,7 @@ export const SHOWCASE_DOCTORS: readonly ShowcaseDoctor[] = [
 		specialization: "Стоматолог-терапевт, эндодонтист",
 		experienceYears: 14,
 		avatarUrl: "https://images.unsplash.com/photo-1622253692010-333f2da6031d?w=150&auto=format&fit=crop&q=80",
-		color: "var(--teal, #0d9488)",
+		color: "var(--teal, #0f766e)",
 		phone: "+7 916 111-22-33",
 		email: "sokolov@dente-clinic.ru",
 	},

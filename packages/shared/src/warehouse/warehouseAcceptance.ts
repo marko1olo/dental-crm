@@ -175,7 +175,7 @@ export function calculateFefoStatus(
 	return {
 		fefoStatus: "fresh",
 		badgeLabelRu: `Свежая партия`,
-		hexColor: "var(--teal, #0d9488)",
+		hexColor: "var(--teal, #0f766e)",
 		bgSoft: "rgba(13, 148, 136, 0.12)",
 		daysRemaining: days,
 	};

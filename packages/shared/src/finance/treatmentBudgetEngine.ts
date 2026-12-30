@@ -452,8 +452,32 @@ function toIsoDateString(d: Date, ianaTz?: string | null): string {
 }
 
 function addDaysYmdUtc(dateYmd: string, daysToAdd: number): string {
-	const parts = dateYmd.split("-").map(Number);
-	const shifted = new Date(Date.UTC(parts[0] ?? 2026, (parts[1] ?? 1) - 1, (parts[2] ?? 1) + daysToAdd));
+	if (!Number.isInteger(daysToAdd)) {
+		throw new RangeError(
+			`daysToAdd must be an integer, received ${String(daysToAdd)}.`,
+		);
+	}
+	const trimmed = dateYmd.trim();
+	if (!PURE_YMD_DATE_RE.test(trimmed)) {
+		throw new RangeError(
+			`Invalid calendar dateYmd: ${JSON.stringify(dateYmd)}. Expected YYYY-MM-DD.`,
+		);
+	}
+	const [yearStr = "", monthStr = "", dayStr = ""] = trimmed.split("-");
+	const year = Number.parseInt(yearStr, 10);
+	const month = Number.parseInt(monthStr, 10);
+	const day = Number.parseInt(dayStr, 10);
+	const probe = new Date(Date.UTC(year, month - 1, day));
+	if (
+		probe.getUTCFullYear() !== year ||
+		probe.getUTCMonth() !== month - 1 ||
+		probe.getUTCDate() !== day
+	) {
+		throw new RangeError(
+			`Non-existent calendar dateYmd: ${JSON.stringify(dateYmd)}.`,
+		);
+	}
+	const shifted = new Date(Date.UTC(year, month - 1, day + daysToAdd));
 	return `${String(shifted.getUTCFullYear()).padStart(4, "0")}-${String(shifted.getUTCMonth() + 1).padStart(2, "0")}-${String(shifted.getUTCDate()).padStart(2, "0")}`;
 }
 

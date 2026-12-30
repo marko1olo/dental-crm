@@ -72,6 +72,7 @@ import {
 	evaluatePreFlightProviderGuard,
 	getCloptimaBaseUrl,
 	getDlNewBaseUrl,
+	getGeminiBaseUrl,
 	getModularBaseUrl,
 	isCloptimaModel,
 	isGeminiModel,
@@ -338,6 +339,111 @@ function defaultAbortableSleep(ms: number, signal?: AbortSignal): Promise<void> 
 	});
 }
 
+const BYOK_DEFAULT_BASE_URL_ERROR =
+	"Укажите адрес сервера (Base URL) для выбранного провайдера";
+
+interface ResolvedChatBaseUrl {
+	readonly effectiveBaseUrl: string;
+	readonly honorExplicitBaseUrl: boolean;
+}
+
+function resolveEffectiveChatBaseUrl(params: {
+	readonly normalizedProvider: string;
+	readonly isDlNewProvider: boolean;
+	readonly trimmedBaseUrl: string;
+	readonly targetModel: string;
+	readonly defaultBaseUrl: string;
+	readonly hasByokKey: boolean;
+	readonly rfProviderKind: ReturnType<typeof normalizeRfOrLocalChatProvider>;
+}): ResolvedChatBaseUrl {
+	const {
+		normalizedProvider,
+		isDlNewProvider,
+		trimmedBaseUrl,
+		targetModel,
+		defaultBaseUrl,
+		hasByokKey,
+		rfProviderKind,
+	} = params;
+
+	if (trimmedBaseUrl) {
+		const normalizedUrl =
+			normalizedProvider === "openrouter" &&
+			trimmedBaseUrl === "https://openrouter.ai"
+				? "https://openrouter.ai/api/v1"
+				: trimmedBaseUrl;
+		return { effectiveBaseUrl: normalizedUrl, honorExplicitBaseUrl: true };
+	}
+
+	if (isDlNewProvider) {
+		return { effectiveBaseUrl: getDlNewBaseUrl(), honorExplicitBaseUrl: true };
+	}
+	if (normalizedProvider === "modular") {
+		return { effectiveBaseUrl: getModularBaseUrl(), honorExplicitBaseUrl: true };
+	}
+	if (normalizedProvider === "cloptima") {
+		return { effectiveBaseUrl: getCloptimaBaseUrl(), honorExplicitBaseUrl: true };
+	}
+	if (normalizedProvider === "openai") {
+		return {
+			effectiveBaseUrl: "https://api.openai.com/v1",
+			honorExplicitBaseUrl: true,
+		};
+	}
+	if (normalizedProvider === "openrouter") {
+		return {
+			effectiveBaseUrl: "https://openrouter.ai/api/v1",
+			honorExplicitBaseUrl: true,
+		};
+	}
+	if (normalizedProvider === "deepseek") {
+		return {
+			effectiveBaseUrl: "https://api.deepseek.com/v1",
+			honorExplicitBaseUrl: true,
+		};
+	}
+	if (normalizedProvider === "groq") {
+		return {
+			effectiveBaseUrl: "https://api.groq.com/openai/v1",
+			honorExplicitBaseUrl: true,
+		};
+	}
+	if (normalizedProvider === "anthropic") {
+		return {
+			effectiveBaseUrl: "https://api.anthropic.com/v1",
+			honorExplicitBaseUrl: true,
+		};
+	}
+	if (normalizedProvider === "gemini" || normalizedProvider === "google") {
+		return {
+			effectiveBaseUrl: getGeminiBaseUrl(),
+			// Keep false for native Gemini models so resolveRequestEndpoint attaches x-goog-api-key;
+			// set true when model maps to Cloptima/Modular so a direct Google key is never hijacked.
+			honorExplicitBaseUrl:
+				isCloptimaModel(targetModel) || isModularModel(targetModel),
+		};
+	}
+	if (normalizedProvider === "agentrouter") {
+		return { effectiveBaseUrl: defaultBaseUrl, honorExplicitBaseUrl: false };
+	}
+	if (!normalizedProvider) {
+		if (isModularModel(targetModel)) {
+			return { effectiveBaseUrl: getModularBaseUrl(), honorExplicitBaseUrl: true };
+		}
+		if (isCloptimaModel(targetModel)) {
+			return { effectiveBaseUrl: getCloptimaBaseUrl(), honorExplicitBaseUrl: true };
+		}
+		return { effectiveBaseUrl: defaultBaseUrl, honorExplicitBaseUrl: false };
+	}
+	if (rfProviderKind) {
+		return { effectiveBaseUrl: defaultBaseUrl, honorExplicitBaseUrl: false };
+	}
+	if (hasByokKey) {
+		return { effectiveBaseUrl: "", honorExplicitBaseUrl: true };
+	}
+	return { effectiveBaseUrl: defaultBaseUrl, honorExplicitBaseUrl: false };
+}
+
 export class AgentRouterClient {
 	private readonly baseUrl: string;
 	private readonly explicitDefaultModel: string | undefined;
@@ -486,15 +592,32 @@ export class AgentRouterClient {
 		const normalizedProvider = (params.provider ?? "").trim().toLowerCase();
 		const isDlNewProvider =
 			normalizedProvider === "dl_new" || normalizedProvider === "dl.new";
-		let effectiveBaseUrl =
-			params.baseUrl ||
-			(isDlNewProvider
-				? getDlNewBaseUrl()
-				: normalizedProvider === "modular" || (!normalizedProvider && isModularModel(targetModel))
-					? getModularBaseUrl()
-					: normalizedProvider === "cloptima" || (!normalizedProvider && isCloptimaModel(targetModel))
-						? getCloptimaBaseUrl()
-						: this.baseUrl);
+		const trimmedBaseUrl = params.baseUrl?.trim().replace(/\/+$/, "") || "";
+		const hasByokKey = Boolean(params.apiKey && params.apiKey.trim().length > 0);
+		const rfProviderKind = normalizeRfOrLocalChatProvider(
+			params.provider,
+			targetModel,
+			trimmedBaseUrl || undefined,
+		);
+		const isAuthOptionalLocal = rfProviderKind === "ollama";
+		const useSealedRelay = this.shouldUseSealedRelay(
+			params,
+			isAuthOptionalLocal,
+			rfProviderKind,
+		);
+		const baseUrlResolution = resolveEffectiveChatBaseUrl({
+			normalizedProvider,
+			isDlNewProvider,
+			trimmedBaseUrl,
+			targetModel,
+			defaultBaseUrl: this.baseUrl,
+			hasByokKey,
+			rfProviderKind,
+		});
+		if (!useSealedRelay && !rfProviderKind && hasByokKey && !baseUrlResolution.effectiveBaseUrl) {
+			throw new Error(BYOK_DEFAULT_BASE_URL_ERROR);
+		}
+		let effectiveBaseUrl = baseUrlResolution.effectiveBaseUrl;
 		const isCloptimaTarget =
 			!isDlNewProvider &&
 			(normalizedProvider === "cloptima" ||
@@ -506,23 +629,12 @@ export class AgentRouterClient {
 		const poolModelKey = isCloptimaTarget
 			? normalizeCloptimaModelName(targetModel)
 			: targetModel;
-		const rfProviderKind = normalizeRfOrLocalChatProvider(
-			params.provider,
-			targetModel,
-			params.baseUrl,
-		);
-		const isAuthOptionalLocal = rfProviderKind === "ollama";
-		const useSealedRelay = this.shouldUseSealedRelay(
-			params,
-			isAuthOptionalLocal,
-			rfProviderKind,
-		);
 		const useDirectRfProvider = Boolean(rfProviderKind) && !useSealedRelay;
 		if (useSealedRelay) {
 			const requireManifestModel = params.enforceSealedRelay === true;
 			effectiveBaseUrl =
-				params.baseUrl && isSealedGatewayUrl(params.baseUrl) && !requireManifestModel
-					? params.baseUrl.replace(/\/+$/, "")
+				trimmedBaseUrl && isSealedGatewayUrl(trimmedBaseUrl) && !requireManifestModel
+					? trimmedBaseUrl
 					: this.resolveEnforcedSealedRelayBaseUrl(
 							targetModel,
 							params.privacyMode,
@@ -534,14 +646,14 @@ export class AgentRouterClient {
 			: params.apiKey
 				? [params.apiKey]
 				: isAuthOptionalLocal
-					? resolveEffectiveKeys(targetModel, [], params.provider, params.baseUrl)
+					? resolveEffectiveKeys(targetModel, [], params.provider, trimmedBaseUrl || undefined)
 					: this.hasExplicitApiKeys
 						? [...this.keyPool.getKeys()]
 						: resolveEffectiveKeys(
 								targetModel,
 								this.keyPool.getKeys(),
 								params.provider,
-								params.baseUrl,
+								trimmedBaseUrl || undefined,
 							);
 
 		const attemptsLimit =
@@ -553,10 +665,9 @@ export class AgentRouterClient {
 		const defaultTimeout = isFastModel ? DEFAULT_CHAIRSIDE_TIMEOUT_MS : DEFAULT_TIMEOUT_MS;
 		const timeoutMs = params.timeoutMs ?? defaultTimeout;
 
-		const hasByokKey = Boolean(params.apiKey && params.apiKey.trim().length > 0);
 		const ownsGuard = !params.preparedGuard;
 		const guardBaseUrl =
-			useDirectRfProvider && !params.baseUrl
+			useDirectRfProvider && !trimmedBaseUrl
 				? undefined
 				: effectiveBaseUrl;
 		const guard =
@@ -589,11 +700,7 @@ export class AgentRouterClient {
 		};
 
 		const honorExplicitBaseUrl =
-			useSealedRelay ||
-			Boolean(params.baseUrl) ||
-			isDlNewProvider ||
-			normalizedProvider === "modular" ||
-			normalizedProvider === "cloptima";
+			useSealedRelay || baseUrlResolution.honorExplicitBaseUrl;
 		const previewEndpoint = resolveRequestEndpoint(
 			targetModel,
 			effectiveBaseUrl,
@@ -1170,15 +1277,34 @@ export class AgentRouterClient {
 		const normalizedProvider = (params.provider ?? "").trim().toLowerCase();
 		const isDlNewProvider =
 			normalizedProvider === "dl_new" || normalizedProvider === "dl.new";
-		let effectiveBaseUrl =
-			params.baseUrl ||
-			(isDlNewProvider
-				? getDlNewBaseUrl()
-				: normalizedProvider === "modular" || (!normalizedProvider && isModularModel(targetModel))
-					? getModularBaseUrl()
-					: normalizedProvider === "cloptima" || (!normalizedProvider && isCloptimaModel(targetModel))
-						? getCloptimaBaseUrl()
-						: this.baseUrl);
+		const trimmedBaseUrl = params.baseUrl?.trim().replace(/\/+$/, "") || "";
+		const hasByokKey = Boolean(params.apiKey && params.apiKey.trim().length > 0);
+		const rfProviderKind = normalizeRfOrLocalChatProvider(
+			params.provider,
+			targetModel,
+			trimmedBaseUrl || undefined,
+		);
+		const isAuthOptionalLocal = rfProviderKind === "ollama";
+		const useSealedRelay = this.shouldUseSealedRelay(
+			params,
+			isAuthOptionalLocal,
+			rfProviderKind,
+		);
+		const baseUrlResolution = resolveEffectiveChatBaseUrl({
+			normalizedProvider,
+			isDlNewProvider,
+			trimmedBaseUrl,
+			targetModel,
+			defaultBaseUrl: this.baseUrl,
+			hasByokKey,
+			rfProviderKind,
+		});
+		if (!useSealedRelay && !rfProviderKind && hasByokKey && !baseUrlResolution.effectiveBaseUrl) {
+			const baseUrlErr = new Error(BYOK_DEFAULT_BASE_URL_ERROR);
+			callbacks.onError?.(baseUrlErr);
+			throw baseUrlErr;
+		}
+		let effectiveBaseUrl = baseUrlResolution.effectiveBaseUrl;
 		const isCloptimaTarget =
 			!isDlNewProvider &&
 			(normalizedProvider === "cloptima" ||
@@ -1190,23 +1316,12 @@ export class AgentRouterClient {
 		const poolModelKey = isCloptimaTarget
 			? normalizeCloptimaModelName(targetModel)
 			: targetModel;
-		const rfProviderKind = normalizeRfOrLocalChatProvider(
-			params.provider,
-			targetModel,
-			params.baseUrl,
-		);
-		const isAuthOptionalLocal = rfProviderKind === "ollama";
-		const useSealedRelay = this.shouldUseSealedRelay(
-			params,
-			isAuthOptionalLocal,
-			rfProviderKind,
-		);
 		const useDirectRfProvider = Boolean(rfProviderKind) && !useSealedRelay;
 		if (useSealedRelay) {
 			const requireManifestModel = params.enforceSealedRelay === true;
 			effectiveBaseUrl =
-				params.baseUrl && isSealedGatewayUrl(params.baseUrl) && !requireManifestModel
-					? params.baseUrl.replace(/\/+$/, "")
+				trimmedBaseUrl && isSealedGatewayUrl(trimmedBaseUrl) && !requireManifestModel
+					? trimmedBaseUrl
 					: this.resolveEnforcedSealedRelayBaseUrl(
 							targetModel,
 							params.privacyMode,
@@ -1218,14 +1333,14 @@ export class AgentRouterClient {
 			: params.apiKey
 				? [params.apiKey]
 				: isAuthOptionalLocal
-					? resolveEffectiveKeys(targetModel, [], params.provider, params.baseUrl)
+					? resolveEffectiveKeys(targetModel, [], params.provider, trimmedBaseUrl || undefined)
 					: this.hasExplicitApiKeys
 						? [...this.keyPool.getKeys()]
 						: resolveEffectiveKeys(
 								targetModel,
 								this.keyPool.getKeys(),
 								params.provider,
-								params.baseUrl,
+								trimmedBaseUrl || undefined,
 							);
 
 		const attemptsLimit =
@@ -1237,10 +1352,9 @@ export class AgentRouterClient {
 		const defaultTimeout = isFastModel ? DEFAULT_CHAIRSIDE_TIMEOUT_MS : DEFAULT_TIMEOUT_MS;
 		const timeoutMs = params.timeoutMs ?? defaultTimeout;
 
-		const hasByokKey = Boolean(params.apiKey && params.apiKey.trim().length > 0);
 		const ownsGuard = !params.preparedGuard;
 		const guardBaseUrl =
-			useDirectRfProvider && !params.baseUrl
+			useDirectRfProvider && !trimmedBaseUrl
 				? undefined
 				: effectiveBaseUrl;
 		const guard =
@@ -1275,11 +1389,7 @@ export class AgentRouterClient {
 		};
 
 		const honorExplicitBaseUrl =
-			useSealedRelay ||
-			Boolean(params.baseUrl) ||
-			isDlNewProvider ||
-			normalizedProvider === "modular" ||
-			normalizedProvider === "cloptima";
+			useSealedRelay || baseUrlResolution.honorExplicitBaseUrl;
 		const previewEndpoint = resolveRequestEndpoint(
 			targetModel,
 			effectiveBaseUrl,

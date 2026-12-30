@@ -37,7 +37,7 @@ export const EXECUTIVE_DEPARTMENT_DEFINITIONS: readonly ExecutiveDepartmentDefin
 		titleRu: "Терапевтическая стоматология",
 		shortTitleRu: "Терапия",
 		defaultShareTargetPercent: 30,
-		accentColor: "var(--teal, #0d9488)",
+		accentColor: "var(--teal, #0f766e)",
 		description: "Лечение кариеса, пульпита, периодонтита, эндодонтия под микроскопом, эстетическая реставрация",
 	},
 	{
