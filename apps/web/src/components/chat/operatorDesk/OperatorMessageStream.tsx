@@ -238,7 +238,7 @@ export function OperatorMessageStream({
 				{isLoadingMessages ? (
 					<div className="h-full flex items-center justify-center text-xs text-[var(--muted,#64748b)]">
 						<RefreshCw size={18} className="animate-spin text-[var(--primary-text)] mr-2" />
-						<span>Загрузка сообщений...</span>
+						<span>Загружаем сообщения</span>
 					</div>
 				) : messages.length === 0 ? (
 					<div className="h-full flex flex-col items-center justify-center text-center text-[var(--muted,#64748b)] gap-2">

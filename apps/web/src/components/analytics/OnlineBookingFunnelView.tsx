@@ -139,7 +139,7 @@ export function OnlineBookingFunnelView({
 								<DenteMoney kopecks={onlineSummary.avgCheckKopecks || (0 as Kopecks)} size="xs" align="left" />
 							</span>
 						),
-						color: "bg-[var(--teal)]/10 text-[var(--teal-text)] font-bold border-[var(--teal)]/30",
+						color: "bg-[var(--teal-surface)] text-[var(--teal-text)] font-bold border-[var(--teal)]/30",
 					},
 				].map((item) => (
 					<div

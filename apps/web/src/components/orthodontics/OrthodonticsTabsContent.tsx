@@ -771,12 +771,12 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 					{showTracingPreview ? (
 						<div
 							data-testid="ceph-darkroom-stage"
-							className="rounded-2xl border border-[#1f2c3a] bg-[#0b1218] text-slate-100 p-2 sm:p-2.5 space-y-2"
+							className="rounded-2xl border border-[rgba(150,180,172,0.28)] bg-[var(--palette-graphite-950)] text-[var(--palette-graphite-100)] p-2 sm:p-2.5 space-y-2"
 						>
 							<div className="flex items-center justify-between gap-2">
 								<div className="min-w-0">
 									<div className="flex flex-wrap items-center gap-1.5">
-										<div className="text-xs font-semibold text-slate-100 truncate">
+										<div className="text-xs font-semibold text-[var(--palette-graphite-100)] truncate">
 											{cephStudy?.imageUrl ? "Боковая ТРГ пациента" : "Шаблонная схема боковой ТРГ"}
 										</div>
 										{isTemplateLandmarks ? (
@@ -788,7 +788,7 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 											</span>
 										) : null}
 									</div>
-									<div className="hidden sm:block text-[11px] text-slate-400">
+									<div className="hidden sm:block text-[11px] text-[var(--palette-graphite-300)]">
 										{isTemplateLandmarks
 											? "Точки шаблона не считаются измерениями пациента — углы появятся только после разметки нужных ориентиров"
 											: "Перетащите ориентиры на снимке для пересчёта углов"}
@@ -799,7 +799,7 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 									variant="secondary"
 									size="sm"
 									onClick={onOpenCephModal}
-									className="shrink-0 max-sm:min-h-[44px] max-sm:px-2.5 !bg-[#16212c] !border-[#2a394a] !text-slate-100"
+									className="shrink-0 max-sm:min-h-[44px] max-sm:px-2.5 !bg-[var(--palette-graphite-800)] !border-[rgba(150,180,172,0.28)] !text-[var(--palette-graphite-100)] hover:!bg-[var(--palette-graphite-750)]"
 								>
 									Загрузить ТРГ
 								</DenteButton>
@@ -837,7 +837,7 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 										});
 									}
 								}}
-								className="w-full sm:max-w-[440px] mx-auto rounded-xl border border-[#1f2c3a]"
+								className="w-full sm:max-w-[440px] mx-auto rounded-xl border border-[rgba(150,180,172,0.28)]"
 							/>
 						</div>
 					) : null}

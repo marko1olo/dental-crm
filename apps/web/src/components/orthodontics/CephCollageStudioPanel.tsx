@@ -3,6 +3,7 @@ import { CheckCircle2, Printer, ShieldAlert, SlidersHorizontal, Sparkles } from 
 import {
 	cephCriticAdvisorySchema,
 	computeSnSuperpositionTransform,
+	formatClinicDate,
 	type CephCriticAdvisory,
 	type CephLandmarkCoord,
 	type CephMethod,
@@ -20,6 +21,7 @@ import { buildSwissPrintHtml, printHtmlViaDenteEngine } from "../print/DentePrin
 import { DenteButton } from "../ui/DenteButton";
 import { DenteInput } from "../ui/DenteInput";
 import { DenteSegmented } from "../ui/DenteSegmented";
+import { useAppStore } from "../../store/appStore";
 
 export interface CephCollageStudioPanelProps {
 	readonly patientId: string;
@@ -102,6 +104,9 @@ export const CephCollageStudioPanel: React.FC<CephCollageStudioPanelProps> = ({
 	const snaVal = toFiniteAngle(snaDeg);
 	const snbVal = toFiniteAngle(snbDeg);
 	const anbVal = toFiniteAngle(anbDeg);
+	const clinicTimezone = useAppStore(
+		(s) => s.clinicProfileDraft?.timezone ?? s.dashboard?.clinicSettings?.profile?.timezone ?? null,
+	);
 	const [method, setMethod] = useState<CephMethod>("steiner");
 	const [rulerMmPerPx, setRulerMmPerPx] = useState<number>(0.125);
 	const [showCalibration, setShowCalibration] = useState(false);
@@ -276,14 +281,14 @@ export const CephCollageStudioPanel: React.FC<CephCollageStudioPanelProps> = ({
 	return (
 		<section
 			data-testid="ceph-collage-studio-panel"
-			className="rounded-xl border border-[#1f2c3a] bg-[#0b1218] text-slate-100 p-3 space-y-3"
+			className="rounded-xl border border-[rgba(150,180,172,0.28)] bg-[var(--palette-graphite-950)] text-[var(--palette-graphite-100)] p-3 space-y-3"
 		>
 			<div className="flex flex-wrap items-center justify-between gap-2">
 				<div>
-					<h4 className="text-sm font-semibold text-slate-100">
+					<h4 className="text-sm font-semibold text-[var(--palette-graphite-100)]">
 						Расчёт боковой ТРГ и наложение по линии S-N
 					</h4>
-					<p className="text-xs text-slate-400">
+					<p className="text-xs text-[var(--palette-graphite-300)]">
 						Масштаб линейки {rulerMmPerPx.toFixed(3)} мм/пикс
 					</p>
 				</div>
@@ -315,16 +320,16 @@ export const CephCollageStudioPanel: React.FC<CephCollageStudioPanelProps> = ({
 			) : null}
 
 			<div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-				<div className="rounded-lg border border-[#243342] bg-[#111b24] p-2.5 flex flex-col justify-between">
-					<span className="text-slate-400">Углы SNA / SNB / ANB</span>
-					<span className="font-mono font-semibold text-sm text-slate-100">
+				<div className="rounded-lg border border-[rgba(150,180,172,0.28)] bg-[var(--palette-graphite-900)] p-2.5 flex flex-col justify-between">
+					<span className="text-[var(--palette-graphite-300)]">Углы SNA / SNB / ANB</span>
+					<span className="font-mono font-semibold text-sm text-[var(--palette-graphite-100)]">
 						{formatAngleDeg(snaVal)} / {formatAngleDeg(snbVal)} / {formatAngleDeg(anbVal)}
 					</span>
 				</div>
-				<div className="rounded-lg border border-[#243342] bg-[#111b24] p-2.5 flex items-center justify-between gap-2">
+				<div className="rounded-lg border border-[rgba(150,180,172,0.28)] bg-[var(--palette-graphite-900)] p-2.5 flex items-center justify-between gap-2">
 					<div>
-						<div className="text-slate-400">Наложение по S-N</div>
-						<div className="font-mono font-semibold text-slate-100">
+						<div className="text-[var(--palette-graphite-300)]">Наложение по S-N</div>
+						<div className="font-mono font-semibold text-[var(--palette-graphite-100)]">
 							{snSuperposition
 								? `Δ ${snSuperposition.rotateDeg}° · ${snSuperposition.snBaselineMm ?? "—"} мм`
 								: isTemplateMode
@@ -340,8 +345,8 @@ export const CephCollageStudioPanel: React.FC<CephCollageStudioPanelProps> = ({
 							onClick={() => setShowSuperposition((v) => !v)}
 							className={
 								showSuperposition
-									? "!border-[var(--primary)] !bg-[#123333] !text-[#5eead4]"
-									: "!border-[#2a394a] !bg-[#16212c] !text-slate-200"
+									? "!border-[var(--palette-teal-300)] !bg-[var(--palette-teal-900)] !text-[var(--palette-teal-300)]"
+									: "!border-[rgba(150,180,172,0.28)] !bg-[var(--palette-graphite-800)] !text-[var(--palette-graphite-200)]"
 							}
 						>
 							{showSuperposition ? "Скрыть S-N" : "Наложить S-N"}
@@ -357,13 +362,13 @@ export const CephCollageStudioPanel: React.FC<CephCollageStudioPanelProps> = ({
 					size="sm"
 					onClick={() => setShowCalibration((v) => !v)}
 					leftIcon={<SlidersHorizontal className="w-3.5 h-3.5" />}
-					className="!text-slate-300 hover:!text-white max-md:min-h-[44px]"
+					className="!text-[var(--palette-graphite-200)] hover:!text-[var(--palette-graphite-100)] hover:!bg-[var(--palette-graphite-800)] max-md:min-h-[44px]"
 				>
 					{showCalibration ? "Скрыть точную калибровку" : "Точная калибровка линейки"}
 				</DenteButton>
 
 				{showCalibration ? (
-					<div className="block rounded-lg border border-[#243342] bg-[#111b24] p-2.5 max-w-xs">
+					<div className="ortho-darkroom-tokens block rounded-lg border border-[rgba(150,180,172,0.28)] bg-[var(--palette-graphite-900)] p-2.5 max-w-xs">
 						<DenteInput
 							type="number"
 							step="0.005"
@@ -377,7 +382,7 @@ export const CephCollageStudioPanel: React.FC<CephCollageStudioPanelProps> = ({
 									setRulerMmPerPx(parsed);
 								}
 							}}
-							className="!h-8 max-md:!h-10 !px-2 rounded border-[#2a394a] bg-[#0b1218] text-slate-100 font-mono text-xs"
+							className="!h-8 max-md:!h-10 !px-2 rounded border-[rgba(150,180,172,0.28)] bg-[var(--palette-graphite-950)] text-[var(--palette-graphite-100)] font-mono text-xs"
 						/>
 					</div>
 				) : null}
@@ -390,8 +395,8 @@ export const CephCollageStudioPanel: React.FC<CephCollageStudioPanelProps> = ({
 					size="sm"
 					loading={checkingCritic}
 					onClick={() => void handleRunAdvisoryCritic()}
-					leftIcon={<Sparkles className="w-3.5 h-3.5 text-[#5eead4]" />}
-					className="max-md:min-h-[44px] !bg-[#16212c] !border-[#2a394a] !text-slate-100"
+					leftIcon={<Sparkles className="w-3.5 h-3.5 text-[var(--palette-teal-300)]" />}
+					className="max-md:min-h-[44px] !bg-[var(--palette-graphite-800)] !border-[rgba(150,180,172,0.28)] !text-[var(--palette-graphite-100)] hover:!bg-[var(--palette-graphite-750)]"
 				>
 					Проверить разметку ориентиров
 				</DenteButton>
@@ -401,11 +406,11 @@ export const CephCollageStudioPanel: React.FC<CephCollageStudioPanelProps> = ({
 					size="sm"
 					loading={saving}
 					onClick={() => void handleSaveAndVerify()}
-					leftIcon={<CheckCircle2 className="w-3.5 h-3.5 text-[#5eead4]" />}
+					leftIcon={<CheckCircle2 className="w-3.5 h-3.5 text-[var(--palette-teal-300)]" />}
 					className={`max-md:min-h-[44px] ${
 						verified
-							? "!border-[var(--primary)] !bg-[#123333] !text-[#5eead4]"
-							: "!bg-[#16212c] !border-[#2a394a] !text-slate-100"
+							? "!border-[var(--palette-teal-300)] !bg-[var(--palette-teal-900)] !text-[var(--palette-teal-300)]"
+							: "!bg-[var(--palette-graphite-800)] !border-[rgba(150,180,172,0.28)] !text-[var(--palette-graphite-100)] hover:!bg-[var(--palette-graphite-750)]"
 					}`}
 				>
 					{verified ? "Подтверждено врачом" : "Подтвердить расчёт ТРГ"}
@@ -416,7 +421,7 @@ export const CephCollageStudioPanel: React.FC<CephCollageStudioPanelProps> = ({
 					size="sm"
 					onClick={handlePrintCephA4}
 					leftIcon={<Printer className="w-3.5 h-3.5" />}
-					className="max-md:min-h-[44px] !text-slate-200 hover:!text-white"
+					className="max-md:min-h-[44px] !text-[var(--palette-graphite-200)] hover:!text-[var(--palette-graphite-100)] hover:!bg-[var(--palette-graphite-800)]"
 				>
 					Печать A4
 				</DenteButton>
@@ -428,9 +433,9 @@ export const CephCollageStudioPanel: React.FC<CephCollageStudioPanelProps> = ({
 						<ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" />
 						<span>{advisory.advisoryOnlyNoticeRu}</span>
 					</div>
-					<div className="text-slate-200">{advisory.measurementSummaryDraftRu}</div>
+					<div className="text-[var(--palette-graphite-200)]">{advisory.measurementSummaryDraftRu}</div>
 					{advisory.attentionRegions.length > 0 ? (
-						<ul className="space-y-1 text-slate-300 list-disc pl-4">
+						<ul className="space-y-1 text-[var(--palette-graphite-200)] list-disc pl-4">
 							{advisory.attentionRegions.map((reg) => (
 								<li key={reg.landmarkKey}>
 									<strong>{reg.regionLabelRu}:</strong> {reg.reasonRu}
@@ -448,7 +453,7 @@ export const CephCollageStudioPanel: React.FC<CephCollageStudioPanelProps> = ({
 						variant="secondary"
 						size="sm"
 						onClick={() => void loadSavedAnalyses()}
-						className="!bg-[#16212c] !border-[#2a394a] !text-slate-100"
+						className="!bg-[var(--palette-graphite-800)] !border-[rgba(150,180,172,0.28)] !text-[var(--palette-graphite-100)] hover:!bg-[var(--palette-graphite-750)]"
 					>
 						Повторить
 					</DenteButton>
@@ -458,23 +463,23 @@ export const CephCollageStudioPanel: React.FC<CephCollageStudioPanelProps> = ({
 			{savedAnalyses.length > 0 ? (
 				<div
 					data-testid="ceph-saved-analyses-list"
-					className="rounded-lg border border-[#243342] bg-[#111b24] p-2.5 space-y-1.5 text-xs"
+					className="rounded-lg border border-[rgba(150,180,172,0.28)] bg-[var(--palette-graphite-900)] p-2.5 space-y-1.5 text-xs"
 				>
-					<div className="font-semibold text-slate-200">
+					<div className="font-semibold text-[var(--palette-graphite-100)]">
 						Сохранённые расчёты ТРГ ({savedAnalyses.length})
 					</div>
 					<ul className="m-0 p-0 list-none space-y-1">
 						{savedAnalyses.slice(0, 5).map((item) => (
 							<li
 								key={item.id}
-								className="flex flex-wrap items-center justify-between gap-2 text-slate-300"
+								className="flex flex-wrap items-center justify-between gap-2 text-[var(--palette-graphite-200)]"
 							>
 								<span>
 									{item.method.toUpperCase()} ·{" "}
 									{item.doctorVerifiedAt ? "Подтверждён врачом" : "Черновик"}
 								</span>
-								<span className="text-slate-400 font-mono">
-									{item.createdAt.slice(0, 10)}
+								<span className="text-[var(--palette-graphite-300)] font-mono">
+									{formatClinicDate(item.createdAt, { timeZone: clinicTimezone })}
 								</span>
 							</li>
 						))}

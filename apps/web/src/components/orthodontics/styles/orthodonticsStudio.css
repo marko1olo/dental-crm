@@ -263,13 +263,13 @@
 }
 
 .ortho-darkroom-tokens {
-	--paper: #162230;
-	--paper-soft: #0f1822;
-	--surface-l1: #1e2d3b;
-	--surface-l2: #0f1822;
-	--ink: #f1f5f9;
-	--ink-muted: #94a3b8;
-	--line: #243342;
+	--paper: var(--palette-graphite-800);
+	--paper-soft: var(--palette-graphite-900);
+	--surface-l1: var(--palette-graphite-750);
+	--surface-l2: var(--palette-graphite-900);
+	--ink: var(--palette-graphite-100);
+	--ink-muted: var(--palette-graphite-300);
+	--line: rgba(150, 180, 172, 0.28);
 }
 
 .ortho-content-body {

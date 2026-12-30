@@ -40,7 +40,7 @@ export const CopilotThinkingMessage: React.FC<CopilotThinkingMessageProps> = ({ 
         size="sm"
         fullWidth
         onClick={() => setExpanded(!expanded)}
-        className="h-auto p-2.5 px-3 justify-between text-left hover:bg-[var(--primary)]/5"
+        className="h-auto p-2.5 px-3 justify-between text-left hover:bg-[var(--teal-surface)]"
         aria-expanded={expanded}
         rightIcon={<ChevronDown size={14} className={`text-[var(--muted,#64748b)] transition-transform duration-200 ${expanded ? 'rotate-180' : ''}`} />}
       >

@@ -66,7 +66,7 @@ export const NetworkHqDashboardTab: React.FC = () => {
 		isMultiBranch,
 		canViewExecutiveHq,
 		activeClinicId,
-		activeBranch,
+		effectiveTimezone,
 		selectActiveClinic,
 	} = useActiveBranchContext();
 
@@ -221,7 +221,7 @@ export const NetworkHqDashboardTab: React.FC = () => {
 							onChange={(next) => {
 								if (next) setFromDate(next);
 							}}
-							clinicTimezone={activeBranch?.timezone}
+							clinicTimezone={effectiveTimezone}
 							containerClassName="w-40 shrink-0"
 							data-testid="network-hq-date-from"
 						/>
@@ -233,7 +233,7 @@ export const NetworkHqDashboardTab: React.FC = () => {
 							onChange={(next) => {
 								if (next) setToDate(next);
 							}}
-							clinicTimezone={activeBranch?.timezone}
+							clinicTimezone={effectiveTimezone}
 							containerClassName="w-40 shrink-0"
 							data-testid="network-hq-date-to"
 						/>
@@ -413,7 +413,7 @@ export const NetworkHqDashboardTab: React.FC = () => {
 				</>
 			)}
 
-			<CrossOrgEmrConsentsCard showFranchiseLinks />
+			<CrossOrgEmrConsentsCard showFranchiseLinks clinicTimezone={effectiveTimezone} />
 		</div>
 	);
 };

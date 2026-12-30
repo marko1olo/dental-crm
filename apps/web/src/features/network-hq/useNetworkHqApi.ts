@@ -73,6 +73,7 @@ export interface ActiveBranchContextResult {
 	readonly branches: readonly NetworkBranchItem[];
 	readonly activeClinicId: string | null;
 	readonly activeBranch: NetworkBranchItem | null;
+	readonly effectiveTimezone: string | null;
 	readonly isSoloDoctor: boolean;
 	readonly isMultiBranch: boolean;
 	readonly isSingleOrSolo: boolean;
@@ -82,8 +83,29 @@ export interface ActiveBranchContextResult {
 	readonly selectActiveClinic: (clinicId: string | null) => void;
 }
 
+export function resolveActiveBranchTimeZone(params: {
+	readonly explicitTimezone?: string | null | undefined;
+	readonly activeBranchTimezone?: string | null | undefined;
+	readonly dashboardProfileTimezone?: string | null | undefined;
+	readonly draftProfileTimezone?: string | null | undefined;
+}): string | null {
+	return (
+		params.explicitTimezone?.trim() ||
+		params.activeBranchTimezone?.trim() ||
+		params.dashboardProfileTimezone?.trim() ||
+		params.draftProfileTimezone?.trim() ||
+		null
+	);
+}
+
 export function useActiveBranchContext(): ActiveBranchContextResult {
 	const profileMode = useAppStore((s) => s.dashboard?.clinicSettings?.profile?.mode);
+	const dashboardProfileTimezone = useAppStore(
+		(s) => s.dashboard?.clinicSettings?.profile?.timezone ?? null,
+	);
+	const draftProfileTimezone = useAppStore(
+		(s) => s.clinicProfileDraft?.timezone ?? null,
+	);
 	const selectedRole = useAppStore((s) => s.selectedWorkspaceRole);
 	const activeClinicId = useAppStore((s) => s.activeClinicId);
 	const setActiveClinicId = useAppStore((s) => s.setActiveClinicId);
@@ -105,6 +127,12 @@ export function useActiveBranchContext(): ActiveBranchContextResult {
 		if (!activeClinicId || activeClinicId === "all") return null;
 		return branches.find((b) => b.id === activeClinicId) ?? null;
 	}, [activeClinicId, branches]);
+
+	const effectiveTimezone = resolveActiveBranchTimeZone({
+		activeBranchTimezone: activeBranch?.timezone,
+		dashboardProfileTimezone,
+		draftProfileTimezone,
+	});
 
 	const selectActiveClinic = (nextClinicId: string | null) => {
 		const normalized =
@@ -131,6 +159,7 @@ export function useActiveBranchContext(): ActiveBranchContextResult {
 		branches,
 		activeClinicId,
 		activeBranch,
+		effectiveTimezone,
 		isSoloDoctor,
 		isMultiBranch,
 		isSingleOrSolo,

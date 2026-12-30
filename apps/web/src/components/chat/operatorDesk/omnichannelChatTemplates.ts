@@ -30,7 +30,7 @@ export const OMNICHANNEL_TEMPLATES: OmnichannelTemplate[] = [
 		id: "clinic_parking",
 		title: "Схема проезда и парковки",
 		category: "navigation",
-		text: "Здравствуйте, {name}! Схема проезда в клинику: ул. Арбат, 24. Для пациентов открыта бесплатная гостевая парковка со стороны главного входа (шлагбаум открывается по звонку на ресепшн). Ждём вас!",
+		text: "Здравствуйте, {name}! Для пациентов открыта бесплатная гостевая парковка со стороны главного входа — шлагбаум откроем по звонку на ресепшн. Адрес клиники: {address}. Ждём вас!",
 		channel: "all",
 	},
 	{
@@ -63,12 +63,14 @@ export function applyTemplateVariables(
 		time?: string;
 		date?: string;
 		doctor?: string;
+		address?: string;
 	},
 ): string {
 	const name = (variables.name ?? "").trim();
 	const time = variables.time || "14:00";
 	const date = variables.date || "завтра";
 	const doctor = (variables.doctor ?? "").trim();
+	const address = (variables.address ?? "").trim();
 
 	let result = templateText;
 	if (name) {
@@ -82,6 +84,13 @@ export function applyTemplateVariables(
 		result = result
 			.replace(/\s+к доктору\s+\{doctor\}/g, "")
 			.replace(/\{doctor\}/g, "");
+	}
+	if (address) {
+		result = result.replace(/\{address\}/g, address);
+	} else {
+		result = result
+			.replace(/\s*Адрес клиники:\s*\{address\}\./g, "")
+			.replace(/\{address\}/g, "");
 	}
 	return result.replace(/\{time\}/g, time).replace(/\{date\}/g, date);
 }

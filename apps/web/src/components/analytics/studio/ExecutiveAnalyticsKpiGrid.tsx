@@ -55,7 +55,7 @@ export const ExecutiveAnalyticsKpiGrid: React.FC<ExecutiveAnalyticsKpiGridProps>
 						<span className="text-xs font-semibold text-[var(--ink-muted)]">
 							Выручка кассы
 						</span>
-						<span className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-[var(--primary)]/10 text-[var(--primary-text)]">
+						<span className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-[var(--teal-surface)] text-[var(--primary-text)]">
 							{data.periodLabel}
 						</span>
 					</div>

@@ -319,8 +319,74 @@ describe("Batch83 Analytics WCAG AA text tokens & Primary CTA preservation", () 
 		);
 		assert.equal(selfBookingHtml.includes("teal-500"), false);
 		assert.equal(selfBookingHtml.includes("border-[var(--teal)]/30"), true);
-		assert.equal(selfBookingHtml.includes("bg-[var(--teal)]/10"), true);
-		assert.equal(selfBookingHtml.includes("bg-[var(--teal)]/15"), true);
+		assert.equal(selfBookingHtml.includes("bg-[var(--teal-surface)]"), true);
+		assert.equal(selfBookingHtml.includes("bg-[var(--teal)]/10"), false);
+		assert.equal(selfBookingHtml.includes("bg-[var(--teal)]/15"), false);
+
+		// Strict 11-theme WCAG 2.1 AA proof for --teal-text / --primary-text over --teal-surface and --teal-soft
+		const tokensCss = fs.readFileSync(
+			path.resolve(process.cwd(), "apps/web/src/styles/layers/01-tokens.css"),
+			"utf8",
+		);
+		const parseRgba = (raw: string): [number, number, number, number] => {
+			const trimmed = raw.trim();
+			const hex = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(trimmed);
+			if (hex?.[1]) {
+				const d = hex[1].length === 3 ? [...hex[1]].map((c) => c + c).join("") : hex[1];
+				return [
+					Number.parseInt(d.slice(0, 2), 16),
+					Number.parseInt(d.slice(2, 4), 16),
+					Number.parseInt(d.slice(4, 6), 16),
+					1,
+				];
+			}
+			const rgb = /^rgba?\(\s*([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)(?:[\s,/]+([\d.]+))?\s*\)$/i.exec(trimmed);
+			assert.ok(rgb, `Unsupported color: ${raw}`);
+			return [Number(rgb[1]), Number(rgb[2]), Number(rgb[3]), rgb[4] === undefined ? 1 : Number(rgb[4])];
+		};
+		const toHex = ([r, g, b]: [number, number, number, number]) =>
+			`#${[r, g, b].map((c) => Math.round(c).toString(16).padStart(2, "0")).join("")}`;
+		const blend = (top: [number, number, number, number], bot: [number, number, number, number]): [number, number, number, number] => [
+			top[3] * top[0] + (1 - top[3]) * bot[0],
+			top[3] * top[1] + (1 - top[3]) * bot[1],
+			top[3] * top[2] + (1 - top[3]) * bot[2],
+			1,
+		];
+		const themeRe = /:root\[data-theme="([^"]+)"\][^{]*\{([^}]*)\}/g;
+		let checkedTints = 0;
+		for (const m of tokensCss.matchAll(themeRe)) {
+			const theme = m[1] ?? "";
+			const body = m[2] ?? "";
+			const paper = /--paper:\s*([^;]+);/.exec(body)?.[1];
+			const paperSoft = /--paper-soft:\s*([^;]+);/.exec(body)?.[1];
+			const tealText = /--teal-text:\s*([^;]+);/.exec(body)?.[1];
+			const primaryText = /--primary-text:\s*([^;]+);/.exec(body)?.[1];
+			const tealSurface = /--teal-surface:\s*([^;]+);/.exec(body)?.[1];
+			const tealSoft = /--teal-soft:\s*([^;]+);/.exec(body)?.[1];
+			if (!paper || !paperSoft || !tealText || !primaryText || !tealSurface || !tealSoft) continue;
+			checkedTints += 1;
+			for (const bgToken of [
+				{ name: "--teal-surface", raw: tealSurface },
+				{ name: "--teal-soft", raw: tealSoft },
+			]) {
+				const rawBg = parseRgba(bgToken.raw);
+				const bases = rawBg[3] < 1 ? [parseRgba(paper), parseRgba(paperSoft)] : [rawBg];
+				for (const base of bases) {
+					const compHex = toHex(rawBg[3] < 1 ? blend(rawBg, base) : rawBg);
+					for (const [fgName, fgRaw] of [
+						["--teal-text", tealText],
+						["--primary-text", primaryText],
+					] as const) {
+						const ratio = contrastRatio(toHex(parseRgba(fgRaw)), compHex);
+						assert.ok(
+							ratio >= 4.5,
+							`${theme}: ${fgName} (${fgRaw}) on ${bgToken.name} (${compHex}) = ${ratio.toFixed(2)}:1 < 4.5:1`,
+						);
+					}
+				}
+			}
+		}
+		assert.ok(checkedTints >= 11, `Expected >=11 themes checked for teal tints, got ${checkedTints}`);
 
 		const telephonyHtml = renderToStaticMarkup(
 			React.createElement(AdminTelephonyCard, {

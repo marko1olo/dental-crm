@@ -12,7 +12,9 @@
  *    - `--primary` / `--primary-strong` / `--primary-hover` text on dark `--paper` surfaces;
  *    - `--primary-hover` (`#115e59`) on light-theme permanent darkroom `#0f172a` badge (`<2:1`);
  *    - `color-mix(in srgb, var(--primary) 15%, transparent)` over light `--paper` (`4.43:1`);
- *    - `--teal-dark` border-only files remain untouched for borders while `color: var(--teal-dark)` = 0.
+ *    - `--teal-dark` border-only files remain untouched for borders while `color: var(--teal-dark)` = 0;
+ *    - lab files migrated in B98 (`dentalLabShades.css`, `dentalLabTeeth.css`) use `--primary` / `--primary-fg` /
+ *      `--primary-strong` with zero `!important` and pass WCAG 2.1 AA across all 11 themes.
  */
 
 import assert from "node:assert/strict";
@@ -94,10 +96,13 @@ const MIGRATED_40_CSS_FILES = [
 
 const BORDER_ONLY_TEAL_DARK_FILES = [
 	"components/audio/CanvasWaveform.css",
-	"components/lab/styles/dentalLabShades.css",
-	"components/lab/styles/dentalLabTeeth.css",
 	"components/workspaceActions/workspaceActionStyles/controls.css",
 	"styles/chips.css",
+] as const;
+
+const MIGRATED_PRIMARY_STRONG_BORDER_FILES = [
+	"components/lab/styles/dentalLabShades.css",
+	"components/lab/styles/dentalLabTeeth.css",
 ] as const;
 
 function stripComments(css: string): string {
@@ -159,7 +164,7 @@ describe("Batch 36: Complete 11-theme --primary-text contrast sweep", () => {
 			}
 		}
 
-		// Verify the 5 border-only --teal-dark files really have zero `color: var(--teal-dark)`
+		// Verify the 3 remaining border-only --teal-dark files really have zero `color: var(--teal-dark)`
 		for (const relPath of BORDER_ONLY_TEAL_DARK_FILES) {
 			const clean = readCss(relPath);
 			assert.equal(
@@ -174,6 +179,37 @@ describe("Batch 36: Complete 11-theme --primary-text contrast sweep", () => {
 			);
 		}
 
+		// Verify lab shade/tooth files migrated in B98 use semantic --primary/--primary-fg/--primary-strong (zero !important)
+		for (const relPath of MIGRATED_PRIMARY_STRONG_BORDER_FILES) {
+			const clean = readCss(relPath);
+			assertBalancedBraces(clean, relPath);
+			assert.equal(
+				/(?:^|[^-\w])color\s*:\s*var\(\s*--teal-dark\b/m.test(clean),
+				false,
+				`Unexpected color: var(--teal-dark) in ${relPath}`,
+			);
+			assert.equal(
+				/background\s*:\s*var\(\s*--primary\s*\)/m.test(clean),
+				true,
+				`Expected background: var(--primary) in ${relPath}`,
+			);
+			assert.equal(
+				/(?:^|[^-\w])color\s*:\s*var\(\s*--primary-fg\s*\)/m.test(clean),
+				true,
+				`Expected color: var(--primary-fg) in ${relPath}`,
+			);
+			assert.equal(
+				/border-color\s*:\s*var\(\s*--primary-strong\s*\)/m.test(clean),
+				true,
+				`Expected border-color: var(--primary-strong) in ${relPath}`,
+			);
+			assert.equal(
+				clean.includes("!important"),
+				false,
+				`Expected zero !important after B98 migration in ${relPath}`,
+			);
+		}
+
 		// Exercise live token resolver & WCAG evaluator across all 11 themes
 		for (const theme of ALL_11_THEMES) {
 			const resolved = resolveToken(PARSED_TOKENS, "--primary-text", theme);
@@ -181,10 +217,14 @@ describe("Batch 36: Complete 11-theme --primary-text contrast sweep", () => {
 			const fails = collectWcagFailures(
 				PARSED_TOKENS,
 				theme,
-				[["--primary-text", "--paper"]],
+				[
+					["--primary-text", "--paper"],
+					["--primary-fg", "--primary"],
+					["--primary-fg", "--primary-strong"],
+				],
 				SOLID_BACKDROPS,
 			);
-			assert.deepEqual(fails, [], `--primary-text on --paper failed in ${theme}: ${fails.join("; ")}`);
+			assert.deepEqual(fails, [], `--primary-text/--primary-fg failed in ${theme}: ${fails.join("; ")}`);
 		}
 	});
 

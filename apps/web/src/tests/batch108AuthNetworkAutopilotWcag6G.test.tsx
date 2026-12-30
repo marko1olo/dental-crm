@@ -600,9 +600,29 @@ describe("Batch 108: auth/, network-hq/, revenue-autopilot/, medlegal VKK, Tg/Vk
 		assert.equal(avatarCard.includes("color:var(--primary-fg)"), true);
 		// Day-1 KPI strip stays honest ("—" instead of fake NPS rating)
 		assert.equal(byName.get("RevenueKpiStrip:day1")?.includes("—"), true);
-		// CrossOrgEmrConsentsCard uses formatClinicDate (UTC fallback in SSR where activeBranch is null, clinic TZ on client)
-		const consentHtml = byName.get("CrossOrgEmrConsentsCard") ?? "";
+		// CrossOrgEmrConsentsCard resolves org/branch timezone (in SSR with default Europe/Moscow profile draft, 22:30Z -> 02.12.2026)
+		const consentHtml = renderToStaticMarkup(
+			wrapQuery(
+				<CrossOrgEmrConsentsCard
+					patientId="pat-108"
+					showFranchiseLinks
+					forceVisible
+					clinicTimezone="UTC"
+				/>,
+			),
+		);
 		assert.equal(consentHtml.includes("01.12.2026"), true);
+		const consentVladHtml = renderToStaticMarkup(
+			wrapQuery(
+				<CrossOrgEmrConsentsCard
+					patientId="pat-108"
+					showFranchiseLinks
+					forceVisible
+					clinicTimezone="Asia/Vladivostok"
+				/>,
+			),
+		);
+		assert.equal(consentVladHtml.includes("02.12.2026"), true);
 		assert.equal(
 			formatClinicDate("2026-12-01T22:30:00.000Z", { timeZone: "Asia/Vladivostok" }),
 			"02.12.2026",

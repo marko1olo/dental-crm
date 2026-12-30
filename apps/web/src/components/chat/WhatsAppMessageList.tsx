@@ -37,7 +37,7 @@ export function WhatsAppMessageList({
 				isLoading ? (
 					<div className="my-auto py-16 text-center text-xs text-[var(--muted,#94a3b8)] flex flex-col items-center justify-center gap-2">
 						<RefreshCw size={22} className="animate-spin text-[var(--primary-text)]" />
-						<span>Загрузка переписки...</span>
+						<span>Загружаем переписку</span>
 					</div>
 				) : searchQuery ? (
 					<div className="my-auto py-16 text-center text-xs text-[var(--muted,#94a3b8)] flex flex-col items-center justify-center gap-2">

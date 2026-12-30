@@ -173,7 +173,7 @@ export const CbctProblemReportModal: React.FC<CbctProblemReportModalProps> = ({
 					<div
 						aria-hidden="true"
 						data-testid="cbct-problem-report-capture-frame"
-						className="fixed inset-2 z-[90] pointer-events-none rounded-2xl border-2 border-dashed border-[var(--primary)] bg-[var(--primary)]/5 flex items-start justify-center pt-3"
+						className="fixed inset-2 z-[90] pointer-events-none rounded-2xl border-2 border-dashed border-[var(--primary)] bg-[var(--teal-surface)] flex items-start justify-center pt-3"
 					>
 						<span className="px-3 py-1 rounded-full bg-[var(--paper)] border border-[var(--primary)] text-xs font-medium text-[var(--ink)] shadow-sm">
 							Выделена область окна без имён пациентов

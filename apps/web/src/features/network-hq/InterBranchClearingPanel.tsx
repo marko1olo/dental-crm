@@ -71,6 +71,7 @@ export function evaluateInterBranchInnShield(
 export interface InterBranchClearingPanelProps {
 	readonly defaultPatientId?: string | undefined;
 	readonly forceVisible?: boolean | undefined;
+	readonly clinicTimezone?: string | null | undefined;
 }
 
 const CLEARING_KIND_LABELS: Record<string, string> = {
@@ -87,9 +88,11 @@ const EMPTY_DOCTORS: readonly { readonly id: string; readonly fullName?: string 
 export const InterBranchClearingPanel: React.FC<InterBranchClearingPanelProps> = ({
 	defaultPatientId,
 	forceVisible = false,
+	clinicTimezone,
 }) => {
-	const { isSoloDoctor, isMultiBranch, branches, activeClinicId } =
+	const { isSoloDoctor, isMultiBranch, branches, activeClinicId, effectiveTimezone } =
 		useActiveBranchContext();
+	const resolvedTimeZone = clinicTimezone?.trim() || effectiveTimezone;
 	const patients = useAppStore((s) => s.dashboard?.patients) ?? EMPTY_PATIENTS;
 	const rawStaff = useAppStore((s) => s.dashboard?.clinicSettings?.staff);
 	const doctors = useMemo(
@@ -305,7 +308,7 @@ export const InterBranchClearingPanel: React.FC<InterBranchClearingPanelProps> =
 			widthClass: "w-[130px]",
 			render: (row) => (
 				<span className="text-xs text-[var(--ink-muted)]">
-					{formatClinicDateTime(row.createdAt)}
+					{formatClinicDateTime(row.createdAt, { timeZone: resolvedTimeZone })}
 				</span>
 			),
 		},

@@ -48,7 +48,7 @@ export function MarketingSourceCard({ metric, onOpenChannelFunnel }: MarketingSo
 
 			<div className="marketing-source-card-metrics pt-2 border-t border-[var(--line)]">
 				<div className="flex items-center gap-1.5 min-w-0 flex-wrap">
-					<Users size={13} className="text-[var(--primary)] shrink-0" />
+					<Users size={13} className="text-[var(--primary-text)] shrink-0" />
 					<span className="truncate">Первичных:</span>
 					<strong className="text-[var(--ink)] tabular-nums whitespace-nowrap">{metric.primaryPatientsCount} чел.</strong>
 				</div>

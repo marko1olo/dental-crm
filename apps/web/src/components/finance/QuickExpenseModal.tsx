@@ -403,7 +403,7 @@ export const QuickExpenseModal: React.FC<QuickExpenseModalProps> = ({
 				<DenteTextarea
 					id="quick-expense-desc"
 					label="Назначение платежа / Примечание"
-					placeholder="Краткое описание закупки или счета..."
+					placeholder="Например: перчатки нитриловые, счёт за апрель"
 					value={description}
 					onChange={(e) => setDescription(e.target.value)}
 					rows={2}

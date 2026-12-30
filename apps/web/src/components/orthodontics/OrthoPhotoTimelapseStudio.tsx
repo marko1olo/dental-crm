@@ -1,5 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { Film, ShieldCheck } from "lucide-react";
+import { formatClinicDate } from "@dental/shared";
+import { useAppStore } from "../../store/appStore";
 import { clientLogger } from "../../services/logging/clientLogger";
 import {
 	exportOrthoTimelapseApi,
@@ -48,6 +50,9 @@ export const OrthoPhotoTimelapseStudio: React.FC<OrthoPhotoTimelapseStudioProps>
 	const [errorMessage, setErrorMessage] = useState<string | null>(null);
 	const [savedExports, setSavedExports] = useState<readonly OrthoTimelapseExportRecord[]>([]);
 	const [historyError, setHistoryError] = useState<string | null>(null);
+	const clinicTimezone = useAppStore(
+		(s) => s.clinicProfileDraft?.timezone ?? s.dashboard?.clinicSettings?.profile?.timezone ?? null,
+	);
 
 	const loadSavedTimelapses = useCallback(
 		async (signal?: AbortSignal) => {
@@ -194,25 +199,25 @@ export const OrthoPhotoTimelapseStudio: React.FC<OrthoPhotoTimelapseStudioProps>
 				</div>
 			</div>
 
-			<div className="rounded-xl border border-[#1f2c3a] bg-[#0b1218] text-slate-100 p-3 space-y-3" data-testid="ortho-timelapse-preview">
+			<div className="rounded-xl border border-[rgba(150,180,172,0.28)] bg-[var(--palette-graphite-950)] text-[var(--palette-graphite-100)] p-3 space-y-3" data-testid="ortho-timelapse-preview">
 				<div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-					<span className="font-semibold text-slate-100">
+					<span className="font-semibold text-[var(--palette-graphite-100)]">
 						Предпросмотр динамики: {activeMilestone?.labelRu ?? "Финал"}
 					</span>
-					<span className="text-slate-400">
+					<span className="text-[var(--palette-graphite-300)]">
 						{activeMilestone?.subtitleRu ?? "Выровненный ряд"} · выравнивание {activeMilestone?.alignmentPct ?? 98}%
 					</span>
 				</div>
 
 				<div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-					<div className="rounded-lg border border-[#243342] bg-[#101820] p-2.5 space-y-1.5">
-						<div className="flex items-center justify-between text-[11px] text-slate-400">
+					<div className="rounded-lg border border-[rgba(150,180,172,0.28)] bg-[var(--palette-graphite-900)] p-2.5 space-y-1.5">
+						<div className="flex items-center justify-between text-[11px] text-[var(--palette-graphite-300)]">
 							<span>До (Старт)</span>
 							<span>Исходная дуга</span>
 						</div>
-						<svg viewBox="0 0 260 96" className="w-full h-24 rounded bg-[#070b10]" role="img" aria-label="Кадр до начала лечения">
+						<svg viewBox="0 0 260 96" className="w-full h-24 rounded bg-[var(--palette-graphite-950)]" role="img" aria-label="Кадр до начала лечения">
 							{cropPreset === "full_face_blurred" ? (
-								<rect x="44" y="10" width="172" height="18" rx="6" fill="#243342" opacity="0.7" />
+								<rect x="44" y="10" width="172" height="18" rx="6" fill="var(--palette-graphite-750)" opacity="0.7" />
 							) : null}
 							<path
 								d="M 38 66 Q 130 34 222 66"
@@ -245,12 +250,12 @@ export const OrthoPhotoTimelapseStudio: React.FC<OrthoPhotoTimelapseStudioProps>
 						</svg>
 					</div>
 
-					<div className="rounded-lg border border-[#1a4341] bg-[#101820] p-2.5 space-y-1.5">
-						<div className="flex items-center justify-between text-[11px] text-[#5eead4]">
+					<div className="rounded-lg border border-[var(--palette-teal-800)] bg-[var(--palette-graphite-900)] p-2.5 space-y-1.5">
+						<div className="flex items-center justify-between text-[11px] text-[var(--palette-teal-300)]">
 							<span>{activeMilestone?.labelRu ?? "Финал"}</span>
 							<span>{cropPreset === "full_face_blurred" ? "Скрытие зоны глаз" : "Выбранный этап"}</span>
 						</div>
-						<svg viewBox="0 0 260 96" className="w-full h-24 rounded bg-[#070b10]" role="img" aria-label="Кадр выбранного этапа лечения">
+						<svg viewBox="0 0 260 96" className="w-full h-24 rounded bg-[var(--palette-graphite-950)]" role="img" aria-label="Кадр выбранного этапа лечения">
 							{cropPreset === "full_face_blurred" ? (
 								<rect x="44" y="10" width="172" height="18" rx="6" fill="#14b8a6" opacity="0.35" />
 							) : null}
@@ -306,8 +311,8 @@ export const OrthoPhotoTimelapseStudio: React.FC<OrthoPhotoTimelapseStudioProps>
 								onClick={() => setActiveMilestoneIdx(idx)}
 								className={`max-md:min-h-[44px] ${
 									activeMilestoneIdx === idx
-										? "!border-[var(--primary)] !bg-[#123333] !text-[#5eead4] font-semibold"
-										: "!border-[#2a394a] !bg-[#16212c] !text-slate-300"
+										? "!border-[var(--palette-teal-300)] !bg-[var(--palette-teal-900)] !text-[var(--palette-teal-300)] font-semibold"
+										: "!border-[rgba(150,180,172,0.28)] !bg-[var(--palette-graphite-800)] !text-[var(--palette-graphite-200)] hover:!bg-[var(--palette-graphite-750)]"
 								}`}
 							>
 								{ms.labelRu}
@@ -386,7 +391,7 @@ export const OrthoPhotoTimelapseStudio: React.FC<OrthoPhotoTimelapseStudioProps>
 										? "Портфолио клиники"
 										: "Личный архив"}
 								</span>
-								<span className="font-mono">{item.createdAt.slice(0, 10)}</span>
+								<span className="font-mono">{formatClinicDate(item.createdAt, { timeZone: clinicTimezone })}</span>
 							</li>
 						))}
 					</ul>

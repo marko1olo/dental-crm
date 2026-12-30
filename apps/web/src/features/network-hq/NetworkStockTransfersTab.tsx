@@ -8,7 +8,7 @@
 
 import React, { useMemo, useState } from "react";
 import { ArrowRight, CheckCircle2, Eye, PackageCheck, Plus, RefreshCw, Truck } from "lucide-react";
-import { formatClinicDateTime, formatShortEntityCode } from "@dental/shared";
+import { formatClinicDate, formatClinicDateTime, formatShortEntityCode } from "@dental/shared";
 import {
 	DenteBadge,
 	DenteButton,
@@ -46,14 +46,17 @@ const TRANSFER_STATUS_META: Record<
 export interface NetworkStockTransfersTabProps {
 	readonly inventoryItems: readonly InventoryItem[];
 	readonly onRefreshStock?: (() => Promise<void> | void) | undefined;
+	readonly clinicTimezone?: string | null | undefined;
 }
 
 export const NetworkStockTransfersTab: React.FC<NetworkStockTransfersTabProps> = ({
 	inventoryItems,
 	onRefreshStock,
+	clinicTimezone,
 }) => {
-	const { isSoloDoctor, isMultiBranch, branches, activeClinicId } =
+	const { isSoloDoctor, isMultiBranch, branches, activeClinicId, effectiveTimezone } =
 		useActiveBranchContext();
+	const resolvedTimeZone = clinicTimezone?.trim() || effectiveTimezone;
 
 	const visible = !isSoloDoctor && isMultiBranch;
 	const [statusFilter, setStatusFilter] = useState<string>("all");
@@ -428,7 +431,7 @@ export const NetworkStockTransfersTab: React.FC<NetworkStockTransfersTabProps> =
 															)}
 															{item.expiresAt && (
 																<span className="ml-2 text-[var(--ink-muted)]">
-																	Годен до: {item.expiresAt.slice(0, 10)}
+																	Годен до: {formatClinicDate(item.expiresAt, { timeZone: resolvedTimeZone })}
 																</span>
 															)}
 														</div>
@@ -508,7 +511,7 @@ export const NetworkStockTransfersTab: React.FC<NetworkStockTransfersTabProps> =
 														Отгружено:{" "}
 														<strong className="text-[var(--ink)]">
 															{detailQuery.data.dispatchedAt
-																? formatClinicDateTime(detailQuery.data.dispatchedAt)
+																? formatClinicDateTime(detailQuery.data.dispatchedAt, { timeZone: resolvedTimeZone })
 																: "Ожидает отгрузки"}
 														</strong>
 													</div>
@@ -516,7 +519,7 @@ export const NetworkStockTransfersTab: React.FC<NetworkStockTransfersTabProps> =
 														Принято:{" "}
 														<strong className="text-[var(--ink)]">
 															{detailQuery.data.receivedAt
-																? formatClinicDateTime(detailQuery.data.receivedAt)
+																? formatClinicDateTime(detailQuery.data.receivedAt, { timeZone: resolvedTimeZone })
 																: "Не принято"}
 														</strong>
 													</div>

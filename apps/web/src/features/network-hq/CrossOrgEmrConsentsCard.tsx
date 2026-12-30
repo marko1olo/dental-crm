@@ -41,6 +41,7 @@ export interface CrossOrgEmrConsentsCardProps {
 	readonly patientName?: string | undefined;
 	readonly showFranchiseLinks?: boolean | undefined;
 	readonly forceVisible?: boolean | undefined;
+	readonly clinicTimezone?: string | null | undefined;
 }
 
 export function CrossOrgEmrConsentsCard({
@@ -48,8 +49,10 @@ export function CrossOrgEmrConsentsCard({
 	patientName,
 	showFranchiseLinks = false,
 	forceVisible = false,
+	clinicTimezone,
 }: CrossOrgEmrConsentsCardProps) {
-	const { isSoloDoctor, isMultiBranch, activeBranch } = useActiveBranchContext();
+	const { isSoloDoctor, isMultiBranch, effectiveTimezone } = useActiveBranchContext();
+	const resolvedTimeZone = clinicTimezone?.trim() || effectiveTimezone;
 	const [targetOrgId, setTargetOrgId] = useState("");
 	const [scope, setScope] = useState("full_emr");
 	const [royaltyPct, setRoyaltyPct] = useState("5");
@@ -261,7 +264,7 @@ export function CrossOrgEmrConsentsCard({
 										</DenteBadge>
 									</div>
 									<div className="text-xs text-[var(--ink-muted)]">
-										Выдано: {formatClinicDate(consent.grantedAt, { timeZone: activeBranch?.timezone })}
+										Выдано: {formatClinicDate(consent.grantedAt, { timeZone: resolvedTimeZone })}
 									</div>
 								</div>
 								{isActive && (

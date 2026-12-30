@@ -571,10 +571,10 @@ export const CephalometricCanvas: React.FC<CephalometricCanvasProps> = ({
 				<div
 					role="alert"
 					data-testid="ceph-image-load-error"
-					className="m-4 max-w-md rounded-xl border border-amber-500/40 bg-[#0e1620] p-4 text-center text-xs text-slate-200 space-y-2"
+					className="m-4 max-w-md rounded-xl border border-amber-500/40 bg-[var(--palette-graphite-900)] p-4 text-center text-xs text-[var(--palette-graphite-200)] space-y-2"
 				>
 					<div className="font-semibold text-amber-300">Не удалось отобразить снимок ТРГ</div>
-					<p className="m-0 text-slate-400">Проверьте формат файла и загрузите снимок снова (PNG, JPEG, DICOM или PDF).</p>
+					<p className="m-0 text-[var(--palette-graphite-300)]">Проверьте формат файла и загрузите снимок снова (PNG, JPEG, DICOM или PDF).</p>
 					<DenteFileDropzone
 						testId="ceph-dropzone-retry"
 						accept="image/*,.dcm,.pdf,application/pdf"
@@ -906,13 +906,13 @@ export const CephalometricCanvas: React.FC<CephalometricCanvasProps> = ({
 			{isCalibrating && imageUrl && (
 				<div
 					data-testid="ceph-calibration-panel"
-					className="absolute top-2.5 left-1/2 -translate-x-1/2 z-20 flex flex-wrap items-center gap-2 p-2 rounded-xl backdrop-blur-md shadow-xl text-xs max-w-[94vw] bg-[#0e1620]/95 border border-[#2a394a] text-slate-100"
+					className="absolute top-2.5 left-1/2 -translate-x-1/2 z-20 flex flex-wrap items-center gap-2 p-2 rounded-xl backdrop-blur-md shadow-xl text-xs max-w-[94vw] bg-[var(--palette-graphite-900)] border border-[rgba(150,180,172,0.28)] text-[var(--palette-graphite-100)]"
 				>
 					<div className="flex items-center gap-1.5 font-medium pl-1">
 						<Ruler className="w-4 h-4 text-[var(--palette-teal-300)] shrink-0" />
 						<span>Калибровка масштаба:</span>
 					</div>
-					<div className="flex items-center p-0.5 rounded-xl border bg-[#162230] border-[#2a394a]">
+					<div className="flex items-center p-0.5 rounded-xl border bg-[var(--palette-graphite-950)] border-[rgba(150,180,172,0.28)]">
 						<DenteButton
 							type="button"
 							variant="ghost"
@@ -920,8 +920,8 @@ export const CephalometricCanvas: React.FC<CephalometricCanvasProps> = ({
 							onClick={() => setCalibDistanceMm(10)}
 							className={`h-7 min-h-0 px-2.5 rounded-lg font-medium ${
 								calibDistanceMm === 10
-									? "bg-[#0e1620] text-slate-100"
-									: "text-slate-400 hover:text-slate-100"
+									? "!bg-[var(--palette-graphite-750)] !text-[var(--palette-graphite-100)]"
+									: "!text-[var(--palette-graphite-300)] hover:!text-[var(--palette-graphite-100)] hover:!bg-[var(--palette-graphite-850)]"
 							}`}
 						>
 							10 мм
@@ -933,21 +933,21 @@ export const CephalometricCanvas: React.FC<CephalometricCanvasProps> = ({
 							onClick={() => setCalibDistanceMm(50)}
 							className={`h-7 min-h-0 px-2.5 rounded-lg font-medium ${
 								calibDistanceMm === 50
-									? "bg-[#0e1620] text-slate-100"
-									: "text-slate-400 hover:text-slate-100"
+									? "!bg-[var(--palette-graphite-750)] !text-[var(--palette-graphite-100)]"
+									: "!text-[var(--palette-graphite-300)] hover:!text-[var(--palette-graphite-100)] hover:!bg-[var(--palette-graphite-850)]"
 							}`}
 						>
 							50 мм
 						</DenteButton>
 					</div>
-					<div className="font-mono tabular-nums px-1 text-slate-300">
-						{calibPixelDist.toFixed(1)} пикс. → <strong className="text-[#5eead4]">{calculatedScale !== undefined && Number.isFinite(calculatedScale) && calculatedScale > 0 ? `${calculatedScale.toFixed(4)} мм/пикс.` : "—"}</strong>
+					<div className="font-mono tabular-nums px-1 text-[var(--palette-graphite-200)]">
+						{calibPixelDist.toFixed(1)} пикс. → <strong className="text-[var(--palette-teal-300)]">{calculatedScale !== undefined && Number.isFinite(calculatedScale) && calculatedScale > 0 ? `${calculatedScale.toFixed(4)} мм/пикс.` : "—"}</strong>
 					</div>
 					{detectedTicks && (
 						<div
 							role="status"
 							data-testid="ceph-ruler-ticks-result"
-							className="w-full flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#2a394a] bg-[#162230] px-2.5 py-1.5 text-[11px] text-slate-200"
+							className="w-full flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[rgba(150,180,172,0.28)] bg-[var(--palette-graphite-850)] px-2.5 py-1.5 text-[11px] text-[var(--palette-graphite-200)]"
 						>
 							<span>
 								Найдено {detectedTicks.tickCount} делений · шаг {detectedTicks.tickStepPx.toFixed(1).replace(".", ",")} пикс.
@@ -959,7 +959,7 @@ export const CephalometricCanvas: React.FC<CephalometricCanvasProps> = ({
 									size="sm"
 									data-testid="ceph-apply-tick-1mm-btn"
 									onClick={handleApplyDetectedTickAs1Mm}
-									className="h-7 min-h-0 px-2 rounded-md text-[11px] !bg-[#0e1620] !border-[#2a394a] !text-[#5eead4]"
+									className="h-7 min-h-0 px-2 rounded-md text-[11px] !bg-[var(--palette-graphite-900)] !border-[rgba(150,180,172,0.28)] !text-[var(--palette-teal-300)]"
 								>
 									Задать как 1 мм
 								</DenteButton>
@@ -982,7 +982,7 @@ export const CephalometricCanvas: React.FC<CephalometricCanvasProps> = ({
 							size="sm"
 							data-testid="ceph-detect-ruler-ticks-btn"
 							onClick={handleDetectRulerTicks}
-							className="h-8 min-h-0 px-2.5 rounded-lg !bg-[#162230] !border-[#2a394a] !text-slate-200 hover:!text-white"
+							className="h-8 min-h-0 px-2.5 rounded-lg !bg-[var(--palette-graphite-800)] !border-[rgba(150,180,172,0.28)] !text-[var(--palette-graphite-200)] hover:!text-[var(--palette-graphite-100)] hover:!bg-[var(--palette-graphite-750)]"
 							title="Найти повторяющиеся риски вдоль проведённого отрезка линейки"
 						>
 							Найти деления
@@ -1005,11 +1005,7 @@ export const CephalometricCanvas: React.FC<CephalometricCanvasProps> = ({
 								setDetectedTicks(null);
 								setCalibErrorRu(null);
 							}}
-							className={`h-8 min-h-0 px-2.5 rounded-lg ${
-								darkroom
-									? "!bg-[#162230] !border-[#2a394a] !text-slate-200"
-									: "text-[var(--ink-muted)] hover:text-[var(--ink)]"
-							}`}
+							className="h-8 min-h-0 px-2.5 rounded-lg !bg-[var(--palette-graphite-800)] !border-[rgba(150,180,172,0.28)] !text-[var(--palette-graphite-200)] hover:!text-[var(--palette-graphite-100)] hover:!bg-[var(--palette-graphite-750)]"
 						>
 							Отмена
 						</DenteButton>
@@ -1023,8 +1019,8 @@ export const CephalometricCanvas: React.FC<CephalometricCanvasProps> = ({
 		<div
 					className={
 						darkroom
-							? "w-full flex items-center justify-between gap-1 px-2 sm:px-2.5 py-1.5 border-t border-[#1f2c3a] bg-[#0e1620] text-slate-200"
-							: "absolute bottom-3 left-3 z-10 flex items-center gap-1.5 p-1.5 rounded-xl bg-[#0e1620]/90 border border-[#2a394a] text-slate-200 backdrop-blur-md shadow-lg"
+							? "w-full flex items-center justify-between gap-1 px-2 sm:px-2.5 py-1.5 border-t border-[rgba(150,180,172,0.28)] bg-[var(--palette-graphite-900)] text-[var(--palette-graphite-200)]"
+							: "absolute bottom-3 left-3 z-10 flex items-center gap-1.5 p-1.5 rounded-xl bg-[var(--palette-graphite-900)] border border-[rgba(150,180,172,0.28)] text-[var(--palette-graphite-200)] backdrop-blur-md shadow-lg"
 					}
 				>
 					<div className="flex items-center gap-0.5 sm:gap-1 min-w-0">
@@ -1041,7 +1037,7 @@ export const CephalometricCanvas: React.FC<CephalometricCanvasProps> = ({
 							} ${
 								isHandToolActive
 									? "shadow-xs"
-									: "!text-slate-300 hover:!text-white hover:!bg-[#1b2736]"
+									: "!text-[var(--palette-graphite-200)] hover:!text-[var(--palette-graphite-100)] hover:!bg-[var(--palette-graphite-750)]"
 							}`}
 							leftIcon={<Hand size={darkroom ? 16 : 18} />}
 							title="Режим панорамирования (Рука / Space / Колесико)"
@@ -1052,7 +1048,7 @@ export const CephalometricCanvas: React.FC<CephalometricCanvasProps> = ({
 							variant="ghost"
 							size={darkroom ? "sm" : "md"}
 							onClick={() => setZoom((z) => Math.min(3, z + 0.2))}
-							className="min-h-[36px] max-md:min-h-[44px] min-w-[36px] max-md:w-11 max-md:min-w-[44px] !px-0 rounded-lg !text-slate-300 hover:!text-white hover:!bg-[#1b2736]"
+							className="min-h-[36px] max-md:min-h-[44px] min-w-[36px] max-md:w-11 max-md:min-w-[44px] !px-0 rounded-lg !text-[var(--palette-graphite-200)] hover:!text-[var(--palette-graphite-100)] hover:!bg-[var(--palette-graphite-750)]"
 							leftIcon={<ZoomIn size={darkroom ? 16 : 18} />}
 							title="Увеличить снимок"
 							aria-label="Увеличить снимок"
@@ -1062,7 +1058,7 @@ export const CephalometricCanvas: React.FC<CephalometricCanvasProps> = ({
 							variant="ghost"
 							size={darkroom ? "sm" : "md"}
 							onClick={() => setZoom((z) => Math.max(0.5, z - 0.2))}
-							className="min-h-[36px] max-md:min-h-[44px] min-w-[36px] max-md:w-11 max-md:min-w-[44px] !px-0 rounded-lg !text-slate-300 hover:!text-white hover:!bg-[#1b2736]"
+							className="min-h-[36px] max-md:min-h-[44px] min-w-[36px] max-md:w-11 max-md:min-w-[44px] !px-0 rounded-lg !text-[var(--palette-graphite-200)] hover:!text-[var(--palette-graphite-100)] hover:!bg-[var(--palette-graphite-750)]"
 							leftIcon={<ZoomOut size={darkroom ? 16 : 18} />}
 							title="Уменьшить снимок"
 							aria-label="Уменьшить снимок"
@@ -1075,7 +1071,7 @@ export const CephalometricCanvas: React.FC<CephalometricCanvasProps> = ({
 								setZoom(1);
 								setPan({ x: 0, y: 0 });
 							}}
-							className="min-h-[36px] max-md:min-h-[44px] min-w-[36px] max-md:w-11 max-md:min-w-[44px] !px-0 rounded-lg !text-slate-300 hover:!text-white hover:!bg-[#1b2736]"
+							className="min-h-[36px] max-md:min-h-[44px] min-w-[36px] max-md:w-11 max-md:min-w-[44px] !px-0 rounded-lg !text-[var(--palette-graphite-200)] hover:!text-[var(--palette-graphite-100)] hover:!bg-[var(--palette-graphite-750)]"
 							leftIcon={<RotateCcw size={darkroom ? 16 : 18} />}
 							title="Сбросить зум и панорамирование"
 							aria-label="Сбросить зум и панорамирование"
@@ -1094,7 +1090,7 @@ export const CephalometricCanvas: React.FC<CephalometricCanvasProps> = ({
 							} ${
 								isCalibrating
 									? "shadow-xs"
-									: "!text-slate-200 hover:!text-white hover:!bg-[#1b2736]"
+									: "!text-[var(--palette-graphite-200)] hover:!text-[var(--palette-graphite-100)] hover:!bg-[var(--palette-graphite-750)]"
 							}`}
 							title="Интерактивная двухточечная калибровка линейки (10/50 мм)"
 							aria-label="Калибровка линейки"
@@ -1104,7 +1100,7 @@ export const CephalometricCanvas: React.FC<CephalometricCanvasProps> = ({
 							</span>
 						</DenteButton>
 					</div>
-					<span className="text-xs font-mono px-1.5 font-semibold tabular-nums shrink-0 text-[#5eead4]">
+					<span className="text-xs font-mono px-1.5 font-semibold tabular-nums shrink-0 text-[var(--palette-teal-300)]">
 						{Math.round(zoom * 100)}%
 					</span>
 		</div>
@@ -1116,8 +1112,8 @@ export const CephalometricCanvas: React.FC<CephalometricCanvasProps> = ({
 			data-testid="cephalometric-canvas"
 			className={
 				darkroom
-					? `w-full relative select-none overflow-hidden flex flex-col ceph-canvas-dark bg-[#070b10] text-slate-100 ${className || ""}`
-					: `w-full h-full relative select-none overflow-hidden flex items-center justify-center ceph-canvas-dark bg-[#070b10] text-slate-100 ${className || ""}`
+					? `w-full relative select-none overflow-hidden flex flex-col ceph-canvas-dark bg-[var(--palette-graphite-950)] text-[var(--palette-graphite-100)] ${className || ""}`
+					: `w-full h-full relative select-none overflow-hidden flex items-center justify-center ceph-canvas-dark bg-[var(--palette-graphite-950)] text-[var(--palette-graphite-100)] ${className || ""}`
 			}
 		>
 			{stageViewport}
