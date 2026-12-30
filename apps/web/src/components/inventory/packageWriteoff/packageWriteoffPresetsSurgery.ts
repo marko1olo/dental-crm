@@ -62,12 +62,12 @@ export const CARPULE_QUICK_PACKAGE: ClinicalWriteoffPackage = {
 export const STERILIZATION_KIT_PACKAGE: ClinicalWriteoffPackage = {
 	id: "sterilization_kit",
 	title: "Набор стерилизации: 1 лоток + перчатки",
-	description: "1 лоток стерилизации со смотровым инструментом в крафт-пакете + 2 пары перчаток + салфетка",
+	description: "1 лоток стерилизации со смотровым инструментом в стерилизационной упаковке + 2 пары перчаток + салфетка",
 	buttonClass: "btn-writeoff-sterilization-kit",
 	testId: "btn-writeoff-sterilization-kit",
 	items: [
 		{
-			id: "sterilization_tray_kraft", sku: "STER-TRAY-01", nameRu: "Стерилизационный лоток со смотровым набором (крафт-пакет V-класса)",
+			id: "sterilization_tray_kraft", sku: "STER-TRAY-01", nameRu: "Стерилизационный лоток со смотровым набором (стерилизационная упаковка 5 класса)",
 			category: "auxiliary", unit: "лоток", standardQuantity: 1, unitCostKopecks: 8500,
 			defaultLotNumber: "LOT-KRAFT-2026", defaultExpDate: "2027-01",
 		},

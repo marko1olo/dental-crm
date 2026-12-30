@@ -83,7 +83,7 @@ export function useSanPinPrintExport(
 			"Экспозиция мин",
 			"Индикатор",
 			"Результат",
-			"Крафт-пакеты",
+			"Стерилизационная упаковка",
 			"Оператор",
 		]
 			.map((h) => escapeCsvCell(h, { delimiter: "," }))

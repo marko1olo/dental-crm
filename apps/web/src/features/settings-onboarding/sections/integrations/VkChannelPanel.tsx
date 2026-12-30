@@ -65,12 +65,25 @@ export function resolveVkConnectionBadgeState(params: {
 	readonly isLoadingSettings: boolean;
 	readonly hasVerifiedProbe: boolean;
 	readonly probeFailed: boolean;
+	readonly isEnabled?: boolean | undefined;
 }): {
 	readonly label: string;
 	readonly tone: "success" | "neutral" | "danger";
 } {
 	if (params.probeFailed) {
 		return { label: "Ошибка проверки", tone: "danger" };
+	}
+	if (params.isEnabled === false) {
+		if (params.hasVerifiedProbe) {
+			return { label: "Проверено (выключено)", tone: "neutral" };
+		}
+		if (params.configured) {
+			return { label: "Отключено", tone: "neutral" };
+		}
+		if (params.isLoadingSettings) {
+			return { label: "Загружаем", tone: "neutral" };
+		}
+		return { label: "Не подключено", tone: "neutral" };
 	}
 	if (params.hasVerifiedProbe) {
 		return { label: "Подключено", tone: "success" };
@@ -92,6 +105,7 @@ export const VkChannelPanel: React.FC<VkChannelPanelProps> = ({
 	const [secretKeyDraft, setSecretKeyDraft] = useState("");
 	const [serverWebhookUrl, setServerWebhookUrl] = useState<string | null>(null);
 	const [configured, setConfigured] = useState(false);
+	const [isEnabled, setIsEnabled] = useState<boolean | undefined>(undefined);
 	const [probeStatus, setProbeStatus] = useState<"unknown" | "verified" | "failed">("unknown");
 	const [hasStoredSecretKey, setHasStoredSecretKey] = useState(false);
 	const [secretKeyMasked, setSecretKeyMasked] = useState<string | null>(null);
@@ -120,6 +134,7 @@ export const VkChannelPanel: React.FC<VkChannelPanelProps> = ({
 		testerOverview?.find((item) => item.target === "messenger_vk") ?? null;
 	const badgeState = resolveVkConnectionBadgeState({
 		configured,
+		isEnabled,
 		isLoadingSettings,
 		hasVerifiedProbe:
 			probeStatus === "verified" ||
@@ -137,6 +152,7 @@ export const VkChannelPanel: React.FC<VkChannelPanelProps> = ({
 		try {
 			const settings = await fetchVkBotSettings();
 			setConfigured(settings.configured);
+			setIsEnabled(settings.configured ? settings.isEnabled : undefined);
 			setTokenMasked(settings.tokenMasked);
 			setHasStoredSecretKey(settings.hasSecretKey || Boolean(settings.secretKeyMasked));
 			setSecretKeyMasked(settings.secretKeyMasked);
@@ -209,7 +225,9 @@ export const VkChannelPanel: React.FC<VkChannelPanelProps> = ({
 				...(secretKeyDraft.trim() ? { secretKey: secretKeyDraft.trim() } : {}),
 				isEnabled: true,
 			});
+			const nextEnabled = result.isEnabled ?? true;
 			setConfigured(true);
+			setIsEnabled(nextEnabled);
 			setProbeStatus("verified");
 			setSecretKeyDraft("");
 			if (result.webhookUrl) {
@@ -227,10 +245,14 @@ export const VkChannelPanel: React.FC<VkChannelPanelProps> = ({
 				setConfirmationCode(result.confirmationCode);
 			}
 			showToast(
-				result.group?.name
-					? `Настройки сообщества «${result.group.name}» сохранены`
-					: "Настройки сообщества ВКонтакте сохранены",
-				"success",
+				nextEnabled
+					? result.group?.name
+						? `Настройки сообщества «${result.group.name}» сохранены`
+						: "Настройки сообщества ВКонтакте сохранены"
+					: result.group?.name
+						? `Сообщество «${result.group.name}» проверено, но выключено`
+						: "Настройки ВКонтакте сохранены, сообщество выключено",
+				nextEnabled ? "success" : "info",
 			);
 			await loadSettings(true);
 		} catch (err: unknown) {

@@ -63,7 +63,7 @@ describe("HUMANIZE RUSSIAN ERROR & DANGER GUARD SANITY (WAVE 295)", () => {
 			const err = new Error("Брак поставки расходных материалов");
 			const humanized = humanizeRussianError(err);
 
-			assert.notEqual(humanized.titleRu, "Использование крафт-пакета заблокировано СанПиН");
+			assert.notEqual(humanized.titleRu, "Стерилизационная упаковка не прошла проверку");
 			assert.ok(!humanized.titleRu.includes("крафт-пакет"));
 		});
 
@@ -75,18 +75,20 @@ describe("HUMANIZE RUSSIAN ERROR & DANGER GUARD SANITY (WAVE 295)", () => {
 			assert.ok(humanized.actionAdviceRu.includes("гарантийной переделки"));
 		});
 
-		it("Крафт-пакетная ошибка срабатывает ТОЛЬКО при явном указании kraft/стерилизац", () => {
+		it("Ошибка стерилизационной упаковки срабатывает ТОЛЬКО при явном указании kraft/стерилизац", () => {
 			const kraftErr = new Error("kraft package expired");
 			const humanizedKraft = humanizeRussianError(kraftErr);
-			assert.equal(humanizedKraft.titleRu, "Использование крафт-пакета заблокировано СанПиН");
+			assert.equal(humanizedKraft.titleRu, "Стерилизационная упаковка не прошла проверку");
+			assert.equal(humanizedKraft.titleRu.includes("крафт-пакет"), false);
+			assert.equal(humanizedKraft.actionAdviceRu.includes("крафт-пакет"), false);
 
 			const sterilErr = new Error("Срок стерилизации пакета истёк");
 			const humanizedSteril = humanizeRussianError(sterilErr);
-			assert.equal(humanizedSteril.titleRu, "Использование крафт-пакета заблокировано СанПиН");
+			assert.equal(humanizedSteril.titleRu, "Стерилизационная упаковка не прошла проверку");
 
 			const breachErr = new Error("SanPiN breach of kraft seal");
 			const humanizedBreach = humanizeRussianError(breachErr);
-			assert.equal(humanizedBreach.titleRu, "Использование крафт-пакета заблокировано СанПиН");
+			assert.equal(humanizedBreach.titleRu, "Стерилизационная упаковка не прошла проверку");
 		});
 
 		it("Истечение срока предварительной сметы не блокирует приём (Мандат 8e)", () => {

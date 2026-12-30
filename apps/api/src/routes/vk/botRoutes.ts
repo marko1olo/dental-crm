@@ -247,6 +247,8 @@ export function registerVkBotRoutes(server: FastifyInstance): void {
 				secretKeyMasked: OmnichannelTokenVault.maskToken(effectiveSecretKey),
 				confirmationCode: effectiveConfirmationCode,
 				tokenMasked: OmnichannelTokenVault.maskToken(effectiveGroupToken),
+				isEnabled,
+				isActive: isEnabled,
 			});
 		},
 	});

@@ -204,6 +204,9 @@ export async function upsertClinicSecret(input: {
 					...(input.allowedEgressHosts !== undefined
 						? { allowedEgressHosts: normalizedEgressHosts }
 						: {}),
+					lastVerifiedAt: null,
+					lastVerifyOk: null,
+					lastVerifyMessage: null,
 					updatedByUserId: input.actorUserId ?? null,
 					updatedAt: now,
 				},

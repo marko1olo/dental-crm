@@ -298,26 +298,28 @@ describe("FOOLPROOF & SENIOR NURSE UX SIMPLIFIER («БАБУШКА-PROOF»)", ()
 			assert.equal(humanizedPromo.titleRu, "Срок действия скидки или промокода истёк");
 		});
 
-		it("Срабатывает на СанПиН крафт-пакеты ТОЛЬКО при явном указании kraft или стерилизации", () => {
+		it("Срабатывает на стерилизационную упаковку ТОЛЬКО при явном указании kraft или стерилизации", () => {
 			const kraftErr = new Error("kraft package expired");
 			const humanizedKraft = humanizeRussianError(kraftErr);
-			assert.equal(humanizedKraft.titleRu, "Использование крафт-пакета заблокировано СанПиН");
+			assert.equal(humanizedKraft.titleRu, "Стерилизационная упаковка не прошла проверку");
+			assert.equal(humanizedKraft.titleRu.includes("крафт-пакет"), false);
+			assert.equal(humanizedKraft.actionAdviceRu.includes("крафт-пакет"), false);
 
 			const sterilErr = new Error("Срок стерилизации истёк");
 			const humanizedSteril = humanizeRussianError(sterilErr);
-			assert.equal(humanizedSteril.titleRu, "Использование крафт-пакета заблокировано СанПиН");
+			assert.equal(humanizedSteril.titleRu, "Стерилизационная упаковка не прошла проверку");
 
-			// Слово "брак" само по себе НЕ должно вызывать блокировку крафт-пакета
+			// Слово "брак" само по себе НЕ должно вызывать блокировку стерилизационной упаковки
 			const generalDefectErr = new Error("Обнаружен брак в поставке канцтоваров");
 			const humanizedGeneral = humanizeRussianError(generalDefectErr);
-			assert.notEqual(humanizedGeneral.titleRu, "Использование крафт-пакета заблокировано СанПиН");
+			assert.notEqual(humanizedGeneral.titleRu, "Стерилизационная упаковка не прошла проверку");
 		});
 
-		it("Переводит блокировку СанПиН по просроченному крафт-пакету", () => {
+		it("Переводит сообщение о просроченной стерилизационной упаковке без крафт-пакетного жаргона", () => {
 			const err = new Error("SanpinViolation: kraft package expired");
 			const humanized = humanizeRussianError(err);
 
-			assert.equal(humanized.titleRu, "Использование крафт-пакета заблокировано СанПиН");
+			assert.equal(humanized.titleRu, "Стерилизационная упаковка не прошла проверку");
 			assert.ok(humanized.actionAdviceRu.includes("стерилизацию"));
 		});
 	});

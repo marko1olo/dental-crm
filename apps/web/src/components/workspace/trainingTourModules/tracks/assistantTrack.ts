@@ -45,7 +45,7 @@ export const ASSISTANT_TRACK_STEPS: readonly QuestStep[] = [
 		description:
 			"В конце смены откройте журнал автоклавирования и закройте циклы стерилизации пакетом.",
 		clinicalTip:
-			"Учёт крафт-пакетов и журналов ведётся батчами без поштучных задержек у кресла.",
+			"Журналы стерилизации заполняются партиями на смену — без поштучного учёта у кресла.",
 		shortcutBadge: "Пакетный ввод смены",
 		targetSelector: 'a[href="#scanner"], a[href="#inventory"]',
 		fallbackTargetSelector: 'a[href="#shift"]',

@@ -463,6 +463,37 @@ export async function readApiErrorPayload(res: Response): Promise<unknown> {
 	}
 }
 
+/**
+ * Converts an unknown value into a shallow plain record, returning `null` for
+ * primitives, arrays, and null/undefined.
+ */
+export function toPlainRecordOrNull(value: unknown): Record<string, unknown> | null {
+	if (!isPlainRecord(value)) return null;
+	return Object.fromEntries(Object.entries(value));
+}
+
+/**
+ * Softly parses a fetch `Response` body into a plain JSON object without silent catches:
+ * returns `null` for empty bodies, non-object JSON, or malformed JSON (logged via `clientLogger.warn`).
+ */
+export async function safeReadJsonRecord(
+	res: Response,
+	logModule = "Network",
+): Promise<Record<string, unknown> | null> {
+	try {
+		const text = await res.text();
+		if (!text.trim()) return null;
+		const parsed: unknown = JSON.parse(text);
+		return toPlainRecordOrNull(parsed);
+	} catch (err: unknown) {
+		clientLogger.warn(`[${logModule}] Failed to parse JSON response`, err, {
+			module: logModule,
+			status: res.status,
+		});
+		return null;
+	}
+}
+
 export async function readApiErrorMessage(
 	res: Response,
 	fallbackMessage = "Ошибка выполнения запроса",

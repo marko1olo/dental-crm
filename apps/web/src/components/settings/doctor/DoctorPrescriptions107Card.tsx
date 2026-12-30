@@ -68,7 +68,7 @@ export const DoctorPrescriptions107Card: React.FC<
 				<div className="p-3 rounded-lg bg-amber-500/10 border border-amber-500/20 text-xs space-y-1">
 					<div className="flex items-center gap-1.5 font-bold text-amber-800 dark:text-amber-300">
 						<AlertTriangle size={14} />
-						<span>Защита от передозировки и риски:</span>
+						<span>Важные ограничения:</span>
 					</div>
 					<p className="m-0 text-[var(--ink)] text-[11px] leading-relaxed">
 						{currentMed.overdoseWarning ||

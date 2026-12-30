@@ -645,6 +645,39 @@ describe("Horizon-B Backend Contracts: Bootstrap, Keyset+409, Catalogs ETag, 10 
 		assert.ok(secretRow?.lastVerifiedAt);
 		assert.equal(secretRow?.lastVerifyOk, true);
 
+		// Replacing a secret value must clear stale verification flags so UI never shows green "Подключено"
+		await withFixtureTenant(ORG_CLINIC_ID, async (tx) => {
+			await upsertClinicSecret({
+				organizationId: ORG_CLINIC_ID,
+				scopeType: "org",
+				scopeId: ORG_CLINIC_ID,
+				secretKey: "integrations.telegram.bot_token",
+				providerGroup: "messengers",
+				plaintextValue: "654321:ROTATED_TEST_BOT_TOKEN",
+				actorUserId: OWNER_ID,
+				tx,
+			});
+		});
+
+		const [resetSecretRow] = await withFixtureTenant(ORG_CLINIC_ID, (tx) =>
+			tx
+				.select({
+					lastVerifiedAt: clinicEncryptedSecrets.lastVerifiedAt,
+					lastVerifyOk: clinicEncryptedSecrets.lastVerifyOk,
+					lastVerifyMessage: clinicEncryptedSecrets.lastVerifyMessage,
+				})
+				.from(clinicEncryptedSecrets)
+				.where(
+					and(
+						eq(clinicEncryptedSecrets.organizationId, ORG_CLINIC_ID),
+						eq(clinicEncryptedSecrets.secretKey, "integrations.telegram.bot_token"),
+					),
+				),
+		);
+		assert.equal(resetSecretRow?.lastVerifiedAt, null);
+		assert.equal(resetSecretRow?.lastVerifyOk, null);
+		assert.equal(resetSecretRow?.lastVerifyMessage, null);
+
 		mockFetchBehaviour = "timeout";
 		const tgTimeoutRes = await app.inject({
 			method: "POST",

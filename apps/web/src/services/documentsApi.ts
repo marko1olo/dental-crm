@@ -26,6 +26,8 @@ import {
 	HttpResponseError,
 	isPlainRecord,
 	readApiErrorMessage,
+	safeReadJsonRecord,
+	toPlainRecordOrNull,
 	unwrapApiEnvelope,
 } from "../lib/apiResponseHandler";
 import {
@@ -62,25 +64,6 @@ function buildDocumentsMutationHeaders(
 			cleaned["Idempotency-Key"]?.trim() ||
 			generateUuidV7(),
 	});
-}
-
-function toPlainRecord(value: unknown): Record<string, unknown> | null {
-	if (!isPlainRecord(value)) return null;
-	return Object.fromEntries(Object.entries(value));
-}
-
-async function safeReadJsonRecord(res: Response): Promise<Record<string, unknown> | null> {
-	try {
-		const text = await res.text();
-		if (!text.trim()) return null;
-		const parsed: unknown = JSON.parse(text);
-		return toPlainRecord(parsed);
-	} catch (err: unknown) {
-		clientLogger.warn("[documentsApi] Failed to parse JSON response", err, {
-			status: res.status,
-		});
-		return null;
-	}
 }
 
 async function sendCreateDocumentRequest(
@@ -158,8 +141,8 @@ export async function createClinicDocumentResult(
 	options?: DocumentsRequestOptions,
 ): Promise<JsonMutationResult> {
 	const res = await sendCreateDocumentRequest(payload, options);
-	const raw = await safeReadJsonRecord(res);
-	const unwrapped = raw ? toPlainRecord(unwrapApiEnvelope(raw)) ?? raw : null;
+	const raw = await safeReadJsonRecord(res, "documentsApi");
+	const unwrapped = raw ? toPlainRecordOrNull(unwrapApiEnvelope(raw)) ?? raw : null;
 	if (!res.ok) {
 		const msg =
 			(typeof raw?.message === "string" && raw.message.trim()) ||

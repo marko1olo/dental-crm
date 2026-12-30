@@ -152,6 +152,40 @@ describe("VK Integration: Community Bot, Personal Account & Webhook", () => {
 		assert.equal(body.group.id, 220000123);
 		assert.equal(body.secretKey, "test_secret_key_123");
 		assert.equal(body.confirmationCode, "confirm77");
+		assert.equal(body.isEnabled, true);
+		assert.equal(body.isActive, true);
+	});
+
+	test("POST /api/vk/bot/connect с isEnabled: false честно возвращает isEnabled=false и isActive=false", async () => {
+		const res = await app.inject({
+			method: "POST",
+			url: "/api/vk/bot/connect",
+			headers: {
+				"content-type": "application/json",
+				[CLINIC_TOKEN_HEADER]: clinicToken,
+			},
+			payload: {
+				groupId: "220000123",
+				groupToken: "KEEP_EXISTING",
+				isEnabled: false,
+			},
+		});
+
+		assert.equal(res.statusCode, 200);
+		const body = JSON.parse(res.body);
+		assert.equal(body.ok, true);
+		assert.equal(body.isEnabled, false);
+		assert.equal(body.isActive, false);
+
+		const settingsRes = await app.inject({
+			method: "GET",
+			url: "/api/vk/bot/settings",
+			headers: { [CLINIC_TOKEN_HEADER]: clinicToken },
+		});
+		assert.equal(settingsRes.statusCode, 200);
+		const settingsBody = JSON.parse(settingsRes.body);
+		assert.equal(settingsBody.isEnabled, false);
+		assert.equal(settingsBody.isActive, false);
 	});
 
 	test("POST /api/vk/bot/verify — проверяет активное подключение сообщества из БД", async () => {

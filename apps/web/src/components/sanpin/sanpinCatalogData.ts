@@ -106,9 +106,9 @@ export const CHEMICAL_INDICATORS = [
 ] as const;
 
 export const STERILIZATION_PACKAGING = [
-	{ id: "kraft_100x200", title: "Крафт-пакеты самоклеящиеся 100×200 мм", shelfLifeDays: 50 },
-	{ id: "kraft_75x150", title: "Крафт-пакеты самоклеящиеся 75×150 мм", shelfLifeDays: 50 },
-	{ id: "kraft_150x250", title: "Крафт-пакеты самоклеящиеся 150×250 мм", shelfLifeDays: 50 },
+	{ id: "kraft_100x200", title: "Пакеты для стерилизации бумажные самоклеящиеся 100×200 мм", shelfLifeDays: 50 },
+	{ id: "kraft_75x150", title: "Пакеты для стерилизации бумажные самоклеящиеся 75×150 мм", shelfLifeDays: 50 },
+	{ id: "kraft_150x250", title: "Пакеты для стерилизации бумажные самоклеящиеся 150×250 мм", shelfLifeDays: 50 },
 	{ id: "roll_heat_seal", title: "Рулон комбинированный прозрачный с термосваркой", shelfLifeDays: 180 },
 ] as const;
 

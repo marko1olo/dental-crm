@@ -353,6 +353,8 @@ const connectVkBotResponseSchema = z.object({
 	secretKeyMasked: z.string().nullable().optional().default(null),
 	confirmationCode: z.string().nullable().optional().transform((v) => v ?? null),
 	tokenMasked: z.string().nullable().optional().default(null),
+	isEnabled: z.boolean().optional(),
+	isActive: z.boolean().optional(),
 });
 
 export type ConnectVkBotResult = z.infer<typeof connectVkBotResponseSchema>;

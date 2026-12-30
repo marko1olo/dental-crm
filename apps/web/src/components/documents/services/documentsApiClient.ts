@@ -11,13 +11,14 @@ import {
 	isPlainRecord,
 	parseJsonEnvelope,
 	readApiErrorMessage,
+	safeReadJsonRecord,
+	toPlainRecordOrNull,
 	unwrapApiEnvelope,
 } from "../../../lib/apiResponseHandler";
 import {
 	denteClinicalMutationHeaders,
 	denteClinicalReadHeaders,
 } from "../../../lib/denteRequestHeaders";
-import { clientLogger } from "../../../services/logging/clientLogger";
 
 export interface PatientConsentsResponse {
 	readonly consents?: ReadonlyArray<{ kind?: string; grantedAt?: string }> | undefined;
@@ -47,11 +48,6 @@ export interface JsonMutationResult {
 	readonly errorMessage: string | null;
 }
 
-function toPlainRecord(value: unknown): Record<string, unknown> | null {
-	if (!isPlainRecord(value)) return null;
-	return Object.fromEntries(Object.entries(value));
-}
-
 function isPatientPayload(value: unknown): value is Patient {
 	if (!isPlainRecord(value)) return false;
 	return typeof value.id === "string" && typeof value.fullName === "string";
@@ -77,20 +73,6 @@ function isUkepDocumentsListResponse(
 		return false;
 	}
 	return true;
-}
-
-async function safeReadJsonRecord(res: Response): Promise<Record<string, unknown> | null> {
-	try {
-		const text = await res.text();
-		if (!text.trim()) return null;
-		const parsed: unknown = JSON.parse(text);
-		return toPlainRecord(parsed);
-	} catch (err: unknown) {
-		clientLogger.warn("[documentsApiClient] Failed to parse JSON response", err, {
-			status: res.status,
-		});
-		return null;
-	}
 }
 
 export async function fetchPatientRecordById(
@@ -162,8 +144,8 @@ export async function createPatientConsentMutationApi(
 	idempotencyKey: string = generateUuidV7(),
 ): Promise<JsonMutationResult> {
 	const res = await createPatientConsentRawResponse(patientId, payload, { idempotencyKey });
-	const raw = await safeReadJsonRecord(res);
-	const unwrapped = raw ? toPlainRecord(unwrapApiEnvelope(raw)) ?? raw : null;
+	const raw = await safeReadJsonRecord(res, "documentsApiClient");
+	const unwrapped = raw ? toPlainRecordOrNull(unwrapApiEnvelope(raw)) ?? raw : null;
 	if (!res.ok) {
 		const msg =
 			(typeof raw?.message === "string" && raw.message.trim()) ||
@@ -218,8 +200,8 @@ export async function postDocumentMutation(
 		}),
 		body: JSON.stringify(payload),
 	});
-	const raw = await safeReadJsonRecord(res);
-	const unwrapped = raw ? toPlainRecord(unwrapApiEnvelope(raw)) ?? raw : null;
+	const raw = await safeReadJsonRecord(res, "documentsApiClient");
+	const unwrapped = raw ? toPlainRecordOrNull(unwrapApiEnvelope(raw)) ?? raw : null;
 	if (!res.ok) {
 		const msg =
 			(typeof raw?.message === "string" && raw.message.trim()) ||
@@ -291,7 +273,7 @@ export async function postPepDocumentSignature(
 		const msg = await readApiErrorMessage(res, "Не удалось сохранить электронную подпись в системе");
 		throw new Error(msg);
 	}
-	return (await safeReadJsonRecord(res)) ?? {};
+	return (await safeReadJsonRecord(res, "documentsApiClient")) ?? {};
 }
 
 export async function fetchIssuedDocumentPdfResponse(
