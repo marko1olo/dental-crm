@@ -1158,33 +1158,39 @@ export function resolveSealedAiGatewayRoute(
 			input.slot === "photo_triage_vision"
 				? "rf_clinical_vision"
 				: "rf_chairside_fast";
-		const rfSlot = manifest.slots[rfSlotKey] ?? SEED_MODEL_MANIFEST_V2.slots.rf_chairside_fast;
-	const rfRelay =
-		input.sealedGatewayUrlOverride?.trim() ||
-		process.env.DENTE_RF_AI_GATEWAY_URL?.trim() ||
-		process.env.DENTE_RF_GATEWAY_URL?.trim() ||
-		manifest.rfRelayBaseUrl ||
-		undefined;
-		const model =
-			rfSlot?.models.find((m) => !(input.isModelBanned?.(m) ?? false)) ??
-			rfSlot?.models[0] ??
-			"yandexgpt-lite";
+		const rfSlot = manifest.slots[rfSlotKey] ?? SEED_MODEL_MANIFEST_V2.slots[rfSlotKey];
+		const rfRelay =
+			input.sealedGatewayUrlOverride?.trim() ||
+			process.env.DENTE_RF_AI_GATEWAY_URL?.trim() ||
+			process.env.DENTE_RF_GATEWAY_URL?.trim() ||
+			manifest.rfRelayBaseUrl ||
+			undefined;
+		const rfProvider = rfSlot?.provider ?? "";
 
 		if (
 			rfRelay &&
-			(!isRfOrLocalUrl(rfRelay) || !isRfOrLocalAiTarget(rfSlot?.provider ?? "yandexgpt", rfRelay))
+			(!isRfOrLocalUrl(rfRelay) || !isRfOrLocalAiTarget(rfProvider || "yandexgpt", rfRelay))
 		) {
 			throw new AiPrivacyBlockedError(
 				"AI_PRIVACY_RF_ONLY_BLOCKED",
 				"В режиме 152-ФЗ rf_only запрещён failover за пределы РФ.",
 				"rf_only",
-				rfSlot?.provider ?? "yandexgpt",
+				rfProvider || "yandexgpt",
 			);
 		}
 
+		const deprecatedSet = new Set(rfSlot?.deprecatedModels ?? []);
+		const model =
+			rfSlot?.models.find(
+				(m) =>
+					!deprecatedSet.has(m) &&
+					!(input.isModelBanned?.(m) ?? false) &&
+					!isRecordedModelUnavailable(rfSlotKey, m),
+			) ?? "";
+
 		return {
 			model,
-			provider: rfSlot?.provider ?? "yandexgpt",
+			provider: rfProvider,
 			baseUrl: rfRelay,
 			usedSealedRelay: Boolean(rfRelay),
 			isByok: false,
@@ -1196,10 +1202,11 @@ export function resolveSealedAiGatewayRoute(
 	const deprecatedSet = new Set(slotDef?.deprecatedModels ?? []);
 	const selectedModel =
 		slotDef?.models.find(
-			(m) => !deprecatedSet.has(m) && !(input.isModelBanned?.(m) ?? false),
-		) ??
-		slotDef?.models[0] ??
-		"";
+			(m) =>
+				!deprecatedSet.has(m) &&
+				!(input.isModelBanned?.(m) ?? false) &&
+				!isRecordedModelUnavailable(input.slot, m),
+		) ?? "";
 	const configuredSealedRelay =
 		input.sealedGatewayUrlOverride?.trim() ||
 		process.env.DENTE_AI_GATEWAY_URL?.trim() ||

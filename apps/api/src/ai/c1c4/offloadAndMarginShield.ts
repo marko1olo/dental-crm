@@ -264,6 +264,25 @@ export async function offloadResearchTask(
 		throw err;
 	}
 
+	if (!route.model) {
+		logger.warn(
+			{
+				organizationId: input.organizationId,
+				provider: route.provider,
+				privacyMode: policy.privacyMode,
+			},
+			"[offloadAndMarginShield] No active model available in manifest slot, using offline extractive summary",
+		);
+		return buildOfflineFallbackResult({
+			topic: input.topic,
+			contextText: input.rawContext,
+			maxSummaryTokens,
+			model: "offline_extractive",
+			provider: "local",
+			fallbackReason: "model_unavailable",
+		});
+	}
+
 	if (
 		policy.privacyMode === "rf_only" &&
 		!isRfOrLocalAiTarget(route.provider, route.baseUrl)

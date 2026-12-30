@@ -532,6 +532,9 @@ export async function executeScheduledTaskNow(input: {
 			privacyMode: privacy.privacyMode,
 			routingMode: privacy.routingMode,
 		});
+		if (!route.model) {
+			throw new Error("MODEL_UNAVAILABLE: нет активной модели в серверном реестре.");
+		}
 
 		let summaryRu = `${task.title}: ${precheck.detailsSummaryRu}`;
 		let promptTokens = 0;

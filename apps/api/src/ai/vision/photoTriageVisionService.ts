@@ -22,6 +22,7 @@ import { createApiLogger, safeLogError } from "../../observability/logger.js";
 import { wsBroker } from "../../services/websocketBroker.js";
 import {
 	getActiveModelManifestV2,
+	isRecordedModelUnavailable,
 	recordModelCallOutcome,
 	resolveSealedAiGatewayRoute,
 	SEED_MODEL_MANIFEST_V2,
@@ -253,12 +254,23 @@ function buildVisionCandidateSlots(input: {
 	});
 
 	const manifest = getActiveModelManifestV2();
+	const rfSlotKey: "rf_clinical_vision" = "rf_clinical_vision";
+	const slotKey = input.privacyMode === "rf_only" ? rfSlotKey : "photo_triage_vision";
 	const slotDef =
 		input.privacyMode === "rf_only"
 			? manifest.slots.rf_clinical_vision
 			: manifest.slots.photo_triage_vision ?? SEED_MODEL_MANIFEST_V2.slots.photo_triage_vision;
+	const deprecatedSet = new Set(slotDef?.deprecatedModels ?? []);
 
-	const candidateModels = slotDef?.models?.length ? slotDef.models : [decision.model];
+	const activeSlotModels = (slotDef?.models ?? []).filter(
+		(m) => !deprecatedSet.has(m) && !isRecordedModelUnavailable(slotKey, m),
+	);
+	const candidateModels =
+		activeSlotModels.length > 0
+			? activeSlotModels
+			: decision.model
+				? [decision.model]
+				: [];
 	const slots: TriageVisionCandidateSlot[] = [];
 
 	for (const model of candidateModels) {
@@ -298,7 +310,7 @@ function buildVisionCandidateSlots(input: {
 		});
 	}
 
-	if (slots.length === 0) {
+	if (slots.length === 0 && decision.model) {
 		const fallbackProvider = input.privacyMode === "rf_only" ? "gigachat" : "gemini";
 		const resolvedFallback = resolveOutboundAiBaseUrl({
 			provider: fallbackProvider,
