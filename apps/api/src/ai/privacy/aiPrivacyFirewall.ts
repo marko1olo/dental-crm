@@ -1,3 +1,4 @@
+import { getSettingDefinition } from "@dental/shared";
 import { AsyncLocalStorage } from "node:async_hooks";
 import dicomParser from "dicom-parser";
 import { and, eq, inArray } from "drizzle-orm";
@@ -81,15 +82,37 @@ export function normalizeAiPrivacyMode(raw: unknown): AiPrivacyMode | null {
 	return null;
 }
 
+export function normalizeSttProviderId(raw: unknown): string | null {
+	if (typeof raw !== "string") return null;
+	const normalized = raw.trim().toLowerCase();
+	const schema = getSettingDefinition("ai.voice.stt_provider")?.schema;
+	if (!schema || !schema.safeParse(normalized).success) {
+		return null;
+	}
+	return normalized;
+}
+
+export function resolvePreferredSttProvider(
+	rawSttProvider: unknown,
+	privacyMode: AiPrivacyMode,
+): string {
+	// Default STT is Gemini Live through the server/Sealed Relay pipeline; explicit rf_only/disabled
+	// opt-in downgrades foreign or unknown STT providers to on-device local STT (whisper_local).
+	const normalized = normalizeSttProviderId(rawSttProvider) ?? "gemini_live";
+	if (
+		(privacyMode === "rf_only" || privacyMode === "disabled") &&
+		!isRfOrLocalAiTarget(normalized)
+	) {
+		return "whisper_local";
+	}
+	return normalized;
+}
+
 export interface ResolvedAiPrivacyPolicy {
 	readonly privacyMode: AiPrivacyMode;
 	readonly maskPatientPhi: boolean;
 	readonly routingMode: "server_managed" | "custom_byok";
-	readonly preferredSttProvider:
-		| "gemini_live"
-		| "yandex_speechkit"
-		| "whisper_local"
-		| "browser_fallback";
+	readonly preferredSttProvider: string;
 }
 
 const PRIVACY_ORG_UUID_RE =
@@ -171,25 +194,10 @@ export async function resolveClinicAiPrivacyPolicyInTx(
 		routingMode = "custom_byok";
 	}
 
-	// Default STT is Gemini Live through the server/Sealed Relay pipeline; explicit rf_only/disabled
-	// opt-in downgrades foreign gemini_live to on-device local STT (whisper_local).
-	let preferredSttProvider: ResolvedAiPrivacyPolicy["preferredSttProvider"] =
-		"gemini_live";
-	const sttRaw = byKey.get("ai.voice.stt_provider");
-	if (
-		sttRaw === "gemini_live" ||
-		sttRaw === "yandex_speechkit" ||
-		sttRaw === "whisper_local" ||
-		sttRaw === "browser_fallback"
-	) {
-		preferredSttProvider = sttRaw;
-	}
-	if (
-		(privacyMode === "rf_only" || privacyMode === "disabled") &&
-		preferredSttProvider === "gemini_live"
-	) {
-		preferredSttProvider = "whisper_local";
-	}
+	const preferredSttProvider = resolvePreferredSttProvider(
+		byKey.get("ai.voice.stt_provider"),
+		privacyMode,
+	);
 
 	return {
 		privacyMode,

@@ -142,6 +142,21 @@ export const ModelProviderDefaultsSchema = z
 
 export type ModelProviderDefaults = z.infer<typeof ModelProviderDefaultsSchema>;
 
+export const ModelCapabilitiesEntrySchema = z
+	.object({
+		forbidsTemperature: z.boolean().optional(),
+	})
+	.strict();
+
+export type ModelCapabilitiesEntry = z.infer<typeof ModelCapabilitiesEntrySchema>;
+
+export const ModelCapabilitiesMapSchema = z.record(
+	z.string().min(1).max(160),
+	ModelCapabilitiesEntrySchema,
+);
+
+export type ModelCapabilitiesMap = z.infer<typeof ModelCapabilitiesMapSchema>;
+
 export const ModelManifestV2Schema = z
 	.object({
 		manifestVersion: z.literal(2),
@@ -157,6 +172,7 @@ export const ModelManifestV2Schema = z
 		sttPackages: z.array(SttPackageManifestEntrySchema).max(16).optional(),
 		thirdPartyStt: ThirdPartySttModelsSchema.optional(),
 		providerDefaults: ModelProviderDefaultsSchema.optional(),
+		modelCapabilities: ModelCapabilitiesMapSchema.optional(),
 		slots: z
 			.object({
 				chairside_fast: ModelManifestSlotEntrySchema,

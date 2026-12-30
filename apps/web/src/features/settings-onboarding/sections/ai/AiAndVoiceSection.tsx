@@ -6,10 +6,17 @@ import {
 	Sliders,
 	Sparkles,
 } from "lucide-react";
-import React, { useEffect, useState } from "react";
-import type { DoctorClinicalStyleProfileDto } from "@dental/shared";
+import React, { useEffect, useMemo, useState } from "react";
+import {
+	getSettingDefinition,
+	type DoctorClinicalStyleProfileDto,
+} from "@dental/shared";
 import { CopilotSettingsMemoryTab } from "../../../../components/copilot/settings/CopilotSettingsMemoryTab";
 import { useIsMobile } from "../../../../hooks/useIsMobile";
+import {
+	fetchSanitizedModelManifest,
+	type LiveSttProviderOption,
+} from "../../../../services/ai/modelManifestClient";
 import { clientLogger } from "../../../../services/logging/clientLogger";
 import { fetchSpeechLiveStatusApi } from "../../../../services/systemStatusApi";
 import { AiSkillsAndTasksPanels } from "./AiSkillsAndTasksPanels";
@@ -41,6 +48,82 @@ export interface AiAndVoiceSectionProps {
 	readonly onChangeRegistryValue?: ((key: string, value: unknown) => void) | undefined;
 	readonly renderRegistryList: () => React.ReactNode;
 	readonly initialStyleProfile?: DoctorClinicalStyleProfileDto | null | undefined;
+	readonly initialSttProviders?: readonly LiveSttProviderOption[] | undefined;
+	readonly skipManifestFetch?: boolean | undefined;
+}
+
+export const BASE_STT_PROVIDER_OPTIONS: readonly { readonly value: string; readonly label: string }[] =
+	Object.freeze([
+		{ value: "gemini_live", label: "Потоковая диктовка (основная)" },
+		{ value: "yandex_speechkit", label: "Российский голосовой шлюз" },
+		{ value: "whisper_local", label: "Свой сервер распознавания" },
+		{ value: "browser_fallback", label: "Резервный ввод браузера" },
+	]);
+
+const RF_OR_LOCAL_STT_IDS = new Set<string>([
+	"yandex_speechkit",
+	"whisper_local",
+	"local_whisper",
+	"on_device_stt",
+	"vosk_local",
+	"vosk",
+	"salutespeech",
+	"salute_speech",
+	"browser_fallback",
+]);
+
+const FOREIGN_STT_SUBSTRINGS = [
+	"gemini",
+	"google",
+	"openai",
+	"groq",
+	"deepgram",
+	"cloudflare",
+	"assemblyai",
+	"elevenlabs",
+	"anthropic",
+	"claude",
+] as const;
+
+export function isRfOrLocalSttChoice(providerId: string): boolean {
+	const normalized = providerId.trim().toLowerCase();
+	if (!normalized) return false;
+	if (FOREIGN_STT_SUBSTRINGS.some((token) => normalized.includes(token))) {
+		return false;
+	}
+	return (
+		RF_OR_LOCAL_STT_IDS.has(normalized) ||
+		normalized.includes("yandex") ||
+		normalized.includes("salute") ||
+		normalized.includes("gigachat") ||
+		normalized.includes("vosk") ||
+		normalized.includes("whisper_local") ||
+		normalized.includes("on_device_stt")
+	);
+}
+
+export function buildSttProviderOptions(
+	manifestProviders: readonly LiveSttProviderOption[],
+	currentProvider: string,
+): Array<{ value: string; label: string }> {
+	const options: Array<{ value: string; label: string }> = BASE_STT_PROVIDER_OPTIONS.map(
+		(item) => ({ value: item.value, label: item.label }),
+	);
+	const seen = new Set<string>(options.map((opt) => opt.value));
+	for (const entry of manifestProviders) {
+		const id = entry.id.trim().toLowerCase();
+		if (!id || seen.has(id)) continue;
+		seen.add(id);
+		options.push({ value: id, label: entry.label });
+	}
+	const trimmedCurrent = currentProvider.trim().toLowerCase();
+	if (trimmedCurrent && !seen.has(trimmedCurrent)) {
+		options.push({
+			value: trimmedCurrent,
+			label: `Сохранённый сервис (${trimmedCurrent})`,
+		});
+	}
+	return options;
 }
 
 function parsePrivacyMode(val: unknown): "disabled" | "rf_only" | "anonymized_cloud" {
@@ -50,17 +133,17 @@ function parsePrivacyMode(val: unknown): "disabled" | "rf_only" | "anonymized_cl
 	return "anonymized_cloud";
 }
 
-function parseSttPriority(val: unknown): string {
-	if (
-		val === "gemini_live" ||
-		val === "yandex_speechkit" ||
-		val === "whisper_local" ||
-		val === "browser_fallback"
-	) {
-		return val;
+export function parseSttPriority(val: unknown): string {
+	if (typeof val !== "string") return "gemini_live";
+	const normalized = val.trim().toLowerCase();
+	const schema = getSettingDefinition("ai.voice.stt_provider")?.schema;
+	if (schema && schema.safeParse(normalized).success) {
+		return normalized;
 	}
 	return "gemini_live";
 }
+
+const EMPTY_STT_PROVIDERS: readonly LiveSttProviderOption[] = Object.freeze([]);
 
 /**
  * Домен 8 (S4-B): Центр ИИ-ассистента, 152-ФЗ приватности, голосовой диктовки,
@@ -72,11 +155,40 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
 	onChangeRegistryValue,
 	renderRegistryList,
 	initialStyleProfile = null,
+	initialSttProviders,
+	skipManifestFetch = false,
 }) => {
 	const isMobile = useIsMobile(768);
 	const [subView, setSubView] = useState<AiConfiguratorSubView>("main");
 	const [dictationStatusLabel, setDictationStatusLabel] = useState<string>("Диктовка готова");
 	const [dictationReadyTone, setDictationReadyTone] = useState<"success" | "neutral">("success");
+	const [manifestSttProviders, setManifestSttProviders] = useState<readonly LiveSttProviderOption[]>(
+		initialSttProviders ?? EMPTY_STT_PROVIDERS,
+	);
+
+	useEffect(() => {
+		if (initialSttProviders === undefined) return;
+		setManifestSttProviders(initialSttProviders);
+	}, [initialSttProviders]);
+
+	useEffect(() => {
+		if (skipManifestFetch || typeof fetch !== "function") return;
+		const controller = new AbortController();
+		void fetchSanitizedModelManifest({ signal: controller.signal })
+			.then((res) => {
+				if (controller.signal.aborted) return;
+				if (res.ok && res.sttProviders.length > 0) {
+					setManifestSttProviders(res.sttProviders);
+				}
+			})
+			.catch((err: unknown) => {
+				if (controller.signal.aborted) return;
+				clientLogger.warn("[AiAndVoiceSection] Manifest STT provider load skipped", err, {
+					module: "AiAndVoiceSection",
+				});
+			});
+		return () => controller.abort();
+	}, [skipManifestFetch]);
 
 	useEffect(() => {
 		if (typeof fetch !== "function") return;
@@ -119,6 +231,13 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
 		getEffectiveSettingValue?.("ai.voice.stt_provider") ??
 			getEffectiveSettingValue?.("ai.voice.stt_priority"),
 	);
+	const sttProviderOptions = useMemo(
+		() => buildSttProviderOptions(manifestSttProviders, sttPriority),
+		[manifestSttProviders, sttPriority],
+	);
+	const showRfSttFallbackHint =
+		(privacyMode === "rf_only" || privacyMode === "disabled") &&
+		!isRfOrLocalSttChoice(sttPriority);
 	const monthlyQuotaRaw =
 		getEffectiveSettingValue?.("ai.llm.monthly_token_budget") ??
 		getEffectiveSettingValue?.("ai.copilot.monthly_budget_limit");
@@ -361,13 +480,18 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
 									onChange={(val) =>
 										onChangeRegistryValue?.("ai.voice.stt_provider", val)
 									}
-									options={[
-										{ value: "gemini_live", label: "Потоковая диктовка (основная)" },
-										{ value: "yandex_speechkit", label: "Российский голосовой шлюз" },
-										{ value: "whisper_local", label: "Свой сервер распознавания" },
-										{ value: "browser_fallback", label: "Резервный ввод браузера" },
-									]}
+									options={sttProviderOptions}
 								/>
+								{showRfSttFallbackHint ? (
+									<p
+										className="text-xs text-[var(--ink-muted)] m-0 mt-1"
+										data-testid="ai-stt-rf-fallback-hint"
+									>
+										{privacyMode === "disabled"
+											? "Когда ассистент отключён, внешние сервисы распознавания речи не используются."
+											: "В режиме «Только РФ» выбранный сервис не используется — диктовка автоматически переключится на свой сервер распознавания."}
+									</p>
+								) : null}
 							</label>
 
 							<div className="p-3 rounded-xl bg-[var(--paper-soft)] flex items-center justify-between gap-2">

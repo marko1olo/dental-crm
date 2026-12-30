@@ -1,4 +1,4 @@
-import { ROLE_REGISTRY, formatShortEntityCode } from "@dental/shared";
+import { ROLE_REGISTRY, formatBotChannelLabel, formatShortEntityCode } from "@dental/shared";
 import type {
 	AiRecognitionTarget,
 	Appointment,
@@ -287,13 +287,13 @@ export const communicationChannelLabels: Record<
 	string
 > = {
 	phone: "Звонок",
-	sms: "SMS",
-	whatsapp: "WhatsApp",
-	telegram: "Телеграм",
-	email: "Email",
+	sms: formatBotChannelLabel("sms"),
+	whatsapp: formatBotChannelLabel("whatsapp"),
+	telegram: formatBotChannelLabel("telegram"),
+	email: formatBotChannelLabel("email"),
 	in_person: "В кабинете",
-	vk: "ВКонтакте",
-	max: "MAX",
+	vk: formatBotChannelLabel("vk"),
+	max: formatBotChannelLabel("max"),
 };
 
 export const communicationIntentLabels: Record<string, string> = {

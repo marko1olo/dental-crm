@@ -2,17 +2,18 @@
  * constants.ts — Layer 0: Константы, метки и чистые утилиты форматирования
  */
 
+import { formatBotChannelLabel, minutesToClockTime, parseTimeToMinutes } from "@dental/shared";
 import { actionFailureToast, requestFailureCause } from "../../../lib/panelStateText";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { showToast } from "../../GlobalToast";
 
 export const channelLabels: Record<string, string> = {
-	sms: "SMS",
+	sms: formatBotChannelLabel("sms"),
 	email: "Почта",
-	whatsapp: "WhatsApp",
-	telegram: "Телеграм",
-	vk: "ВКонтакте",
-	max: "MAX",
+	whatsapp: formatBotChannelLabel("whatsapp"),
+	telegram: formatBotChannelLabel("telegram"),
+	vk: formatBotChannelLabel("vk"),
+	max: formatBotChannelLabel("max"),
 	phone: "Звонок",
 	in_person: "В кабинете",
 };
@@ -52,8 +53,6 @@ export const statusTone: Record<string, "ok" | "warn" | "bad" | "info" | "muted"
 	cancelled: "muted",
 	suppressed: "warn",
 };
-
-import { minutesToClockTime, parseTimeToMinutes } from "@dental/shared";
 
 export const minutesToTime = minutesToClockTime;
 export const timeToMinutes = parseTimeToMinutes;

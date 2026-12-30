@@ -7,12 +7,14 @@
 import { createHash, type KeyObject } from "node:crypto";
 import { z } from "zod";
 import {
+	ModelCapabilitiesMapSchema,
 	ModelManifestLlmRouteSchema,
 	ModelManifestSlotEntrySchema,
 	ModelManifestV2Schema,
 	ModelProviderDefaultsSchema,
 	SttPackageManifestEntrySchema,
 	ThirdPartySttModelsSchema,
+	type ModelCapabilitiesMap,
 	type ModelProviderDefaults,
 	type ThirdPartySttModels,
 } from "@dental/shared/ai";
@@ -95,6 +97,7 @@ export interface RelayModelManifestV2 {
 	readonly sttPackages: readonly RelaySttPackageDescriptor[];
 	readonly thirdPartyStt?: ThirdPartySttModels | undefined;
 	readonly providerDefaults?: ModelProviderDefaults | undefined;
+	readonly modelCapabilities?: ModelCapabilitiesMap | undefined;
 	readonly slots: {
 		readonly chairside_fast: RelayManifestSlotDescriptor;
 		readonly clinical_reasoning: RelayManifestSlotDescriptor;
@@ -125,6 +128,7 @@ export const relayManifestCatalogPatchSchema = z
 		llmRoutes: z.array(ModelManifestLlmRouteSchema).max(16).optional(),
 		thirdPartyStt: ThirdPartySttModelsSchema.nullable().optional(),
 		providerDefaults: ModelProviderDefaultsSchema.nullable().optional(),
+		modelCapabilities: ModelCapabilitiesMapSchema.nullable().optional(),
 		ttsCloudSlot: ModelManifestSlotEntrySchema.nullable().optional(),
 		sttLiveTranslateSlot: ModelManifestSlotEntrySchema.nullable().optional(),
 		manifestSeq: z.number().int().min(1).optional(),
@@ -145,6 +149,7 @@ export interface ManifestSignerConfig {
 	readonly llmRoutes?: readonly RelayLlmRouteDescriptor[] | undefined;
 	readonly thirdPartyStt?: ThirdPartySttModels | null | undefined;
 	readonly providerDefaults?: ModelProviderDefaults | null | undefined;
+	readonly modelCapabilities?: ModelCapabilitiesMap | null | undefined;
 	readonly ttsCloudSlot?: RelayManifestSlotDescriptor | null | undefined;
 	readonly sttLiveTranslateSlot?: RelayManifestSlotDescriptor | null | undefined;
 }
@@ -493,6 +498,7 @@ export class ManifestSignerService {
 	private llmRoutes: readonly RelayLlmRouteDescriptor[];
 	private thirdPartyStt: ThirdPartySttModels | undefined;
 	private providerDefaults: ModelProviderDefaults | undefined;
+	private modelCapabilities: ModelCapabilitiesMap | undefined;
 	private ttsCloudSlot: RelayManifestSlotDescriptor | undefined;
 	private sttLiveTranslateSlot: RelayManifestSlotDescriptor | undefined;
 	private cachedSnapshot: {
@@ -540,6 +546,10 @@ export class ManifestSignerService {
 				: config.providerDefaults !== undefined
 					? ModelProviderDefaultsSchema.parse(config.providerDefaults)
 					: DEFAULT_RELAY_PROVIDER_DEFAULTS;
+		this.modelCapabilities =
+			config.modelCapabilities === null || config.modelCapabilities === undefined
+				? undefined
+				: ModelCapabilitiesMapSchema.parse(config.modelCapabilities);
 		this.ttsCloudSlot =
 			config.ttsCloudSlot === null
 				? undefined
@@ -638,6 +648,9 @@ export class ManifestSignerService {
 		if (parsed.providerDefaults !== undefined) {
 			this.providerDefaults = parsed.providerDefaults ?? undefined;
 		}
+		if (parsed.modelCapabilities !== undefined) {
+			this.modelCapabilities = parsed.modelCapabilities ?? undefined;
+		}
 		if (parsed.ttsCloudSlot !== undefined) {
 			this.ttsCloudSlot = parsed.ttsCloudSlot ?? undefined;
 		}
@@ -691,6 +704,7 @@ export class ManifestSignerService {
 			sttPackages: this.sttPackages,
 			...(this.thirdPartyStt ? { thirdPartyStt: this.thirdPartyStt } : {}),
 			...(this.providerDefaults ? { providerDefaults: this.providerDefaults } : {}),
+			...(this.modelCapabilities ? { modelCapabilities: this.modelCapabilities } : {}),
 			slots: {
 				chairside_fast: {
 					models: [

@@ -5,6 +5,7 @@
  */
 
 import { z } from "zod";
+import { getSettingDefinition } from "@dental/shared";
 import {
 	modelAvailabilitySummarySchema,
 	modelManifestSyncResultSchema,
@@ -297,11 +298,86 @@ export function extractManifestModelOptions(
 	return result;
 }
 
+export interface LiveSttProviderOption {
+	readonly id: string;
+	readonly label: string;
+}
+
+const KNOWN_STT_PROVIDER_LABELS: Readonly<Record<string, string>> = {
+	groq_whisper: "Облачное распознавание речи (Groq)",
+	openai_transcribe: "Облачное распознавание речи (OpenAI)",
+	deepgram_streaming: "Потоковое распознавание речи (Deepgram)",
+	cloudflare_whisper: "Облачное распознавание речи (Cloudflare)",
+};
+
+const liveThirdPartySttLooseSchema = z
+	.record(z.string().min(1), z.unknown())
+	.optional();
+
+const liveManifestSttLooseSchema = z
+	.object({
+		thirdPartyStt: liveThirdPartySttLooseSchema,
+		slots: z.record(z.string(), liveModelSlotLooseSchema).optional().catch(undefined),
+	})
+	.passthrough();
+
+/**
+ * Forward-compatible extractor for server-supported STT providers from `GET /api/ai/model-manifest`.
+ * Pulls keys from `thirdPartyStt` (and any non-default `slots.stt_cloud_live.provider`) without
+ * leaking VAD detectors or Electron-only ONNX package IDs into the server provider selector.
+ */
+export function extractManifestSttProviderOptions(
+	manifest: Record<string, unknown> | null | undefined,
+): LiveSttProviderOption[] {
+	if (!manifest) return [];
+	const parsed = liveManifestSttLooseSchema.safeParse(manifest);
+	if (!parsed.success) {
+		logger.warn(
+			"[modelManifestClient] Invalid manifest shape while extracting STT providers:",
+			parsed.error.issues,
+		);
+		return [];
+	}
+	const idSchema = getSettingDefinition("ai.voice.stt_provider")?.schema;
+	const result: LiveSttProviderOption[] = [];
+	const seen = new Set<string>();
+	const pushOption = (rawId: string) => {
+		const id = rawId.trim().toLowerCase();
+		if (!id || seen.has(id)) return;
+		if (idSchema) {
+			const idCheck = idSchema.safeParse(id);
+			if (!idCheck.success) {
+				logger.warn(
+					`[modelManifestClient] Skipping invalid STT provider id "${id}":`,
+					idCheck.error.issues,
+				);
+				return;
+			}
+		}
+		seen.add(id);
+		result.push({
+			id,
+			label: KNOWN_STT_PROVIDER_LABELS[id] ?? `Серверный профиль (${id})`,
+		});
+	};
+	if (parsed.data.thirdPartyStt) {
+		for (const key of Object.keys(parsed.data.thirdPartyStt)) {
+			pushOption(key);
+		}
+	}
+	const cloudSlotProvider = parsed.data.slots?.stt_cloud_live?.provider?.trim().toLowerCase();
+	if (cloudSlotProvider && cloudSlotProvider !== "gemini" && cloudSlotProvider !== "custom") {
+		pushOption(cloudSlotProvider);
+	}
+	return result;
+}
+
 export interface ParsedLiveModelManifest {
 	readonly ok: boolean;
 	readonly manifest: Record<string, unknown> | null;
 	readonly availability: ModelAvailabilitySummary | null;
 	readonly models: readonly LiveModelManifestOption[];
+	readonly sttProviders: readonly LiveSttProviderOption[];
 }
 
 export function parseLiveModelManifestResponse(rawJson: unknown): ParsedLiveModelManifest {
@@ -331,12 +407,14 @@ export function parseLiveModelManifestResponse(rawJson: unknown): ParsedLiveMode
 		);
 	}
 	const models = extractManifestModelOptions(manifest, availRecord);
+	const sttProviders = extractManifestSttProviderOptions(manifest);
 	const hasAnyData = manifest !== null || availRecord !== null;
 	return {
 		ok: hasAnyData,
 		manifest,
 		availability,
 		models,
+		sttProviders,
 	};
 }
 
@@ -350,6 +428,7 @@ export async function fetchSanitizedModelManifest(options?: {
 	readonly manifest: Record<string, unknown> | null;
 	readonly availability: ModelAvailabilitySummary | null;
 	readonly models: readonly LiveModelManifestOption[];
+	readonly sttProviders: readonly LiveSttProviderOption[];
 	readonly errorMessage?: string | null | undefined;
 }> {
 	if (!hasAuthenticatedSession()) {
@@ -358,6 +437,7 @@ export async function fetchSanitizedModelManifest(options?: {
 			manifest: null,
 			availability: null,
 			models: [],
+			sttProviders: [],
 			errorMessage: "Войдите в профиль клиники, чтобы загрузить актуальный список моделей.",
 		};
 	}
@@ -381,6 +461,7 @@ export async function fetchSanitizedModelManifest(options?: {
 				manifest: null,
 				availability: null,
 				models: [],
+				sttProviders: [],
 				errorMessage: null,
 			};
 		}
@@ -391,6 +472,7 @@ export async function fetchSanitizedModelManifest(options?: {
 				manifest: null,
 				availability: null,
 				models: [],
+				sttProviders: [],
 				errorMessage:
 					res.status === 429
 						? "Слишком много запросов к серверу. Повторите попытку чуть позже."
@@ -406,6 +488,7 @@ export async function fetchSanitizedModelManifest(options?: {
 			manifest: parsed.manifest,
 			availability: parsed.availability,
 			models: parsed.models,
+			sttProviders: parsed.sttProviders,
 			errorMessage: parsed.ok
 				? null
 				: "Сервер вернул неожиданный формат списка моделей. Можно указать идентификатор вручную.",
@@ -417,6 +500,7 @@ export async function fetchSanitizedModelManifest(options?: {
 				manifest: null,
 				availability: null,
 				models: [],
+				sttProviders: [],
 				errorMessage: null,
 			};
 		}
@@ -426,6 +510,7 @@ export async function fetchSanitizedModelManifest(options?: {
 			manifest: null,
 			availability: null,
 			models: [],
+			sttProviders: [],
 			errorMessage: "Нет связи с сервером. Можно указать идентификатор модели вручную или повторить попытку.",
 		};
 	}

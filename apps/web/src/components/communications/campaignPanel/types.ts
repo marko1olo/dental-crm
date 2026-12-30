@@ -1,3 +1,4 @@
+import { formatBotChannelLabel } from "@dental/shared";
 import { actionFailureToast } from "../../../lib/panelStateText";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { showToast } from "../../GlobalToast";
@@ -106,10 +107,10 @@ export const campaignStatusLabels: Record<string, string> = {
 };
 
 export const channelLabels: Record<string, string> = {
-	sms: "SMS",
+	sms: formatBotChannelLabel("sms"),
 	email: "Почта",
-	whatsapp: "WhatsApp",
-	telegram: "Телеграм",
+	whatsapp: formatBotChannelLabel("whatsapp"),
+	telegram: formatBotChannelLabel("telegram"),
 };
 
 function extractHttpStatus(error: unknown): number | null {
