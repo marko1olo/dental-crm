@@ -25,6 +25,17 @@ export function clearRingingTimer(callId: string | null | undefined): void {
 	}
 }
 
+export function clearAllRingingTimers(): void {
+	for (const timer of ringingTimers.values()) {
+		clearTimeout(timer);
+	}
+	ringingTimers.clear();
+}
+
+export function getActiveRingingTimerCount(): number {
+	return ringingTimers.size;
+}
+
 function syncLineMicrophoneMute(muted: boolean): void {
 	try {
 		getSharedTelephonyAudioStreamManager().setMicrophoneMute(muted);
@@ -168,20 +179,29 @@ export function createCallLineManagementActions(set: SetState, get: GetState) {
 			let assignedLineId: 1 | 2 = 1;
 			let updatedLine1 = { ...state.line1 };
 			let updatedLine2 = { ...state.line2 };
+			let replacedCallId: string | null = null;
 
 			if (state.line1.state === "idle") {
 				assignedLineId = 1;
+				replacedCallId = state.line1.call?.id || state.line1.call?.callId || null;
 				updatedLine1 = { lineId: 1, call: incomingPayload, state: "ringing", durationSeconds: 0, isMuted: false };
 			} else if (state.line2.state === "idle") {
 				assignedLineId = 2;
+				replacedCallId = state.line2.call?.id || state.line2.call?.callId || null;
 				updatedLine2 = { lineId: 2, call: incomingPayload, state: "ringing", durationSeconds: 0, isMuted: false };
 			} else {
 				assignedLineId = state.activeLineId === 1 ? 2 : 1;
 				if (assignedLineId === 2) {
+					replacedCallId = state.line2.call?.id || state.line2.call?.callId || null;
 					updatedLine2 = { lineId: 2, call: incomingPayload, state: "ringing", durationSeconds: 0, isMuted: false };
 				} else {
+					replacedCallId = state.line1.call?.id || state.line1.call?.callId || null;
 					updatedLine1 = { lineId: 1, call: incomingPayload, state: "ringing", durationSeconds: 0, isMuted: false };
 				}
+			}
+
+			if (replacedCallId && replacedCallId !== id) {
+				clearRingingTimer(replacedCallId);
 			}
 
 			const isCurrentlyInCall = Boolean(
@@ -239,6 +259,9 @@ export function createCallLineManagementActions(set: SetState, get: GetState) {
 						});
 					}
 				}, 90_000);
+				if (typeof timer === "object" && timer !== null && "unref" in timer && typeof timer.unref === "function") {
+					timer.unref();
+				}
 				ringingTimers.set(id, timer);
 			}
 		},
@@ -271,20 +294,29 @@ export function createCallLineManagementActions(set: SetState, get: GetState) {
 			let assignedLineId: 1 | 2 = 1;
 			let updatedLine1 = { ...state.line1 };
 			let updatedLine2 = { ...state.line2 };
+			let replacedCallId: string | null = null;
 
 			if (state.line1.state === "idle") {
 				assignedLineId = 1;
+				replacedCallId = state.line1.call?.id || state.line1.call?.callId || null;
 				updatedLine1 = { lineId: 1, call: outboundPayload, state: "ringing", durationSeconds: 0, isMuted: false };
 			} else if (state.line2.state === "idle") {
 				assignedLineId = 2;
+				replacedCallId = state.line2.call?.id || state.line2.call?.callId || null;
 				updatedLine2 = { lineId: 2, call: outboundPayload, state: "ringing", durationSeconds: 0, isMuted: false };
 			} else {
 				assignedLineId = state.activeLineId === 1 ? 1 : 2;
 				if (assignedLineId === 2) {
+					replacedCallId = state.line2.call?.id || state.line2.call?.callId || null;
 					updatedLine2 = { lineId: 2, call: outboundPayload, state: "ringing", durationSeconds: 0, isMuted: false };
 				} else {
+					replacedCallId = state.line1.call?.id || state.line1.call?.callId || null;
 					updatedLine1 = { lineId: 1, call: outboundPayload, state: "ringing", durationSeconds: 0, isMuted: false };
 				}
+			}
+
+			if (replacedCallId && replacedCallId !== id) {
+				clearRingingTimer(replacedCallId);
 			}
 
 			set({

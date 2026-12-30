@@ -32,6 +32,7 @@ export class TelephonyAudioStreamManager {
 	private isMuted = false;
 	private volume = 1.0;
 	private microphoneError: string | null = null;
+	private mediaSessionEpoch = 0;
 
 	private cachedJitterMs = 0;
 	private cachedPacketsLost = 0;
@@ -59,7 +60,13 @@ export class TelephonyAudioStreamManager {
 	private initAudioLockChannel(): void {
 		if (typeof BroadcastChannel === "undefined") return;
 		try {
-			this.audioLockChannel = new BroadcastChannel("dente_softphone_audio_lock");
+			const bc: BroadcastChannel & { unref?: (() => void) | undefined } = new BroadcastChannel(
+				"dente_softphone_audio_lock",
+			);
+			if (typeof bc.unref === "function") {
+				bc.unref();
+			}
+			this.audioLockChannel = bc;
 			this.audioLockChannel.onmessage = (event: MessageEvent) => {
 				const data = event.data as { type?: string; tabId?: string } | undefined;
 				if (!data || data.tabId === this.tabId) return;
@@ -204,6 +211,15 @@ export class TelephonyAudioStreamManager {
 			return null;
 		}
 
+		// Release any prior capture and pin epoch so stale getUserMedia resolves cannot leak tracks after dispose/retry.
+		if (this.localStream) {
+			for (const track of this.localStream.getTracks()) {
+				track.stop();
+			}
+			this.localStream = null;
+		}
+		const sessionEpoch = ++this.mediaSessionEpoch;
+
 		// Acquire tab audio lock prior to capturing hardware microphone
 		this.requestAudioLock();
 
@@ -219,6 +235,12 @@ export class TelephonyAudioStreamManager {
 				video: false,
 			};
 			const stream = await navigator.mediaDevices.getUserMedia(constraints);
+			if (sessionEpoch !== this.mediaSessionEpoch) {
+				for (const track of stream.getTracks()) {
+					track.stop();
+				}
+				return null;
+			}
 			this.localStream = stream;
 			this.microphoneError = null;
 
@@ -254,6 +276,9 @@ export class TelephonyAudioStreamManager {
 			this.applyMuteStateToTracks();
 			return stream;
 		} catch (err: unknown) {
+			if (sessionEpoch !== this.mediaSessionEpoch) {
+				return null;
+			}
 			this.releaseAudioLock();
 			const errorObj = err as Error;
 			if (errorObj?.name === "NotAllowedError" || errorObj?.name === "PermissionDeniedError") {
@@ -273,6 +298,7 @@ export class TelephonyAudioStreamManager {
 	 * Releases microphone capture and frees tab audio lock.
 	 */
 	public releaseLocalAudioStream(): void {
+		this.mediaSessionEpoch += 1;
 		if (this.localStream) {
 			for (const track of this.localStream.getTracks()) {
 				track.stop();
@@ -692,6 +718,7 @@ export class TelephonyAudioStreamManager {
 	 * Disposes all media streams, WebRTC connections, audio nodes, and context (Zero Leaks).
 	 */
 	public dispose(): void {
+		this.mediaSessionEpoch += 1;
 		this.stopStatsPolling();
 		this.detachRemoteAudio();
 
@@ -787,9 +814,13 @@ export class TelephonyAudioStreamManager {
 
 	private startStatsPolling(): void {
 		if (this.statsPollingTimer) return;
-		this.statsPollingTimer = setInterval(() => {
+		const timer = setInterval(() => {
 			void this.pollWebRtcStats();
 		}, 1000);
+		if (typeof timer === "object" && timer !== null && "unref" in timer && typeof timer.unref === "function") {
+			timer.unref();
+		}
+		this.statsPollingTimer = timer;
 	}
 
 	private stopStatsPolling(): void {

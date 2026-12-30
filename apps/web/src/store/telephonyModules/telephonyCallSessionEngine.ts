@@ -251,7 +251,8 @@ export function buildTelephonyCallerCard(params: {
 	insuranceContracts?: InsuranceContract[] | null | undefined;
 	treatmentPlanItems?: TreatmentPlanItem[] | null | undefined;
 	treatmentPlanScenarios?: TreatmentPlanScenario[] | null | undefined;
-	nowIso?: string;
+	nowIso?: string | undefined;
+	clinicTimezone?: string | undefined;
 }): TelephonyCallerCard {
 	const {
 		phone,
@@ -263,6 +264,7 @@ export function buildTelephonyCallerCard(params: {
 		treatmentPlanItems,
 		treatmentPlanScenarios,
 		nowIso = new Date().toISOString(),
+		clinicTimezone,
 	} = params;
 
 	const patientId = patient?.id ?? null;
@@ -271,7 +273,7 @@ export function buildTelephonyCallerCard(params: {
 
 	const financial = calculatePatientFinancialStatus(patient, insight, insuranceContracts);
 	const lastVisit = resolvePatientLastVisit(patientId, appointments, staff, nowIso);
-	const upcomingAppointment = resolvePatientUpcomingAppointment(patientId, appointments, staff, nowIso);
+	const upcomingAppointment = resolvePatientUpcomingAppointment(patientId, appointments, staff, nowIso, clinicTimezone);
 	const nextVisit = resolvePatientNextVisit(patientId, appointments, staff, nowIso);
 	const activePlan = resolvePatientActiveTreatmentPlan(patientId, treatmentPlanItems, treatmentPlanScenarios);
 	const somaticAlerts = resolvePatientSomaticAlerts(patient, insight);

@@ -47,14 +47,16 @@ export function useWhatsAppPatientDetails({
 		);
 	}, [patient, dashboard?.patientInsights, dashboard?.insuranceContracts]);
 
+	const clinicTimezone = dashboard?.clinicSettings?.profile?.timezone?.trim() || undefined;
 	const upcomingAppointment = useMemo(() => {
 		return resolvePatientUpcomingAppointment(
 			patient?.id || null,
 			dashboard?.appointments,
 			dashboard?.clinicSettings?.staff,
 			dashboard?.todayIso,
+			clinicTimezone,
 		);
-	}, [patient?.id, dashboard?.appointments, dashboard?.clinicSettings?.staff, dashboard?.todayIso]);
+	}, [patient?.id, dashboard?.appointments, dashboard?.clinicSettings?.staff, dashboard?.todayIso, clinicTimezone]);
 
 	const activeTreatmentPlan = useMemo(() => {
 		const planItems = dashboard?.treatmentPlanItems?.filter((pi) => pi.patientId === patient?.id);

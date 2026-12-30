@@ -14,6 +14,7 @@ export interface WhatsappTemplateContext {
 	nameHint: string;
 	clinicName: string;
 	clinicAddress?: string | null | undefined;
+	clinicTimezone?: string | undefined;
 	directionsNote?: string | null | undefined;
 	mapUrl?: string | null | undefined;
 	upcomingAppointment?: WhatsappUpcomingAppointment | null | undefined;
@@ -21,29 +22,39 @@ export interface WhatsappTemplateContext {
 
 export function getWhatsappTemplateText(
 	type: WhatsappTemplateType,
-	{ nameHint, clinicName, clinicAddress, directionsNote, mapUrl, upcomingAppointment }: WhatsappTemplateContext,
+	{ nameHint, clinicName, clinicAddress, clinicTimezone, directionsNote, mapUrl, upcomingAppointment }: WhatsappTemplateContext,
 ): string {
 	const cleanName = nameHint.trim();
 	const cleanClinic = clinicName.trim();
 	const greeting = cleanName ? `Здравствуйте, ${cleanName}!` : "Здравствуйте!";
 	const doctor = upcomingAppointment?.doctorName?.trim() || "";
-	const dateStr = upcomingAppointment
-		? `${upcomingAppointment.isToday ? "сегодня" : upcomingAppointment.isTomorrow ? "завтра" : upcomingAppointment.formattedDate} в ${upcomingAppointment.formattedTime}`
+	const dateLabel = upcomingAppointment
+		? upcomingAppointment.isToday
+			? "сегодня"
+			: upcomingAppointment.isTomorrow
+				? "завтра"
+				: upcomingAppointment.formattedDate?.trim() || ""
 		: "";
+	const timeLabel = upcomingAppointment?.formattedTime?.trim() || "";
+	const dateStr = dateLabel && timeLabel ? `${dateLabel} в ${timeLabel}` : dateLabel;
 
 	switch (type) {
-		case "reminder":
-			return upcomingAppointment
-				? generateAppointmentConfirmationMessage({
-						patientName: cleanName,
-						doctorName: upcomingAppointment.doctorName ?? undefined,
-						appointmentStartsAt: upcomingAppointment.startsAt || new Date().toISOString(),
-						clinicName: cleanClinic || "стоматологической клинике",
-						templateType: "reminder",
-					}).replace(/^Здравствуйте,\s*!/, "Здравствуйте!")
-				: `${greeting} Напоминаем о вашем визите ${cleanClinic ? `в ${cleanClinic}` : "в стоматологическую клинику"}. Пожалуйста, приходите за 5–10 минут до начала приёма.`;
+		case "reminder": {
+			const startsAt = upcomingAppointment?.startsAt?.trim() || "";
+			if (upcomingAppointment && startsAt && Number.isFinite(Date.parse(startsAt))) {
+				return generateAppointmentConfirmationMessage({
+					patientName: cleanName,
+					doctorName: upcomingAppointment.doctorName ?? undefined,
+					appointmentStartsAt: startsAt,
+					clinicName: cleanClinic || undefined,
+					clinicTimezone,
+					templateType: "reminder",
+				});
+			}
+			return `${greeting} Напоминаем о вашем визите ${cleanClinic ? `в ${cleanClinic}` : "в стоматологическую клинику"}. Пожалуйста, приходите за 5–10 минут до начала приёма.`;
+		}
 		case "confirmation":
-			return upcomingAppointment
+			return upcomingAppointment && dateStr
 				? `${greeting} Напоминаем: вы записаны ${cleanClinic ? `в ${cleanClinic}` : "в нашу клинику"} на ${dateStr}${doctor ? ` к доктору ${doctor}` : ""}. Пожалуйста, подтвердите визит ответным сообщением ДА или позвоните нам.`
 				: `${greeting} Подтверждаем вашу запись ${cleanClinic ? `в ${cleanClinic}` : "в нашу клинику"}. Ждём вас на приём!`;
 		case "hygiene":

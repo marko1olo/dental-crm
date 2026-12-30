@@ -6,6 +6,7 @@ import {
 } from "../lib/wsUrlResolver";
 import { logger } from "../utils/logger";
 import { getSharedTelephonyAudioStreamManager } from "./telephonyModules/telephonyAudioStreamManager";
+import { clearAllRingingTimers } from "./telephonyModules/callActions/callLineManagement";
 import { createTelephonyCallActions } from "./telephonyModules/telephonyCallActions";
 import {
 	type PlaybackSpeed,
@@ -92,7 +93,10 @@ export const useTelephonyStore = create<TelephonyStore>((set, get) => ({
 			isPlayingRecording: false,
 		}),
 
-	clearHistory: () => set({ callHistory: [] }),
+	clearHistory: () => {
+		clearAllRingingTimers();
+		set({ callHistory: [] });
+	},
 
 	updateCallNote: (callId: string, note: string) =>
 		set((state) => ({

@@ -65,6 +65,7 @@ export function useResolvedClinicalSummaries(
 		dashboard?.todayIso,
 	]);
 
+	const clinicTimezone = dashboard?.clinicSettings?.profile?.timezone?.trim() || undefined;
 	const upcomingAppointment: PatientUpcomingAppointmentSummary | null = useMemo(() => {
 		if (serverLookup?.found && serverLookup.upcomingAppointment !== undefined) {
 			return serverLookup.upcomingAppointment;
@@ -74,6 +75,7 @@ export function useResolvedClinicalSummaries(
 			dashboard?.appointments,
 			dashboard?.clinicSettings?.staff,
 			dashboard?.todayIso,
+			clinicTimezone,
 		);
 	}, [
 		serverLookup,
@@ -81,6 +83,7 @@ export function useResolvedClinicalSummaries(
 		dashboard?.appointments,
 		dashboard?.clinicSettings?.staff,
 		dashboard?.todayIso,
+		clinicTimezone,
 	]);
 
 	const patientCategory: TelephonyPatientCategory = useMemo(() => {

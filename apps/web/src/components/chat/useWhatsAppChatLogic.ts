@@ -73,7 +73,7 @@ export function useWhatsAppChatLogic(props: WhatsAppChatPanelProps) {
 				const senderName: string =
 					m.direction === "inbound"
 						? String(m.patientName || effectiveName || "Пациент клиники")
-						: "DENTE Администратор";
+						: "Администратор клиники";
 				const status =
 					m.direction === "inbound"
 						? undefined
@@ -109,9 +109,10 @@ export function useWhatsAppChatLogic(props: WhatsAppChatPanelProps) {
 	const quickTemplates = useMemo(() => {
 		const profile = dashboard?.clinicSettings?.profile;
 		return buildQuickTemplates({
-			clinicName: profile?.clinicName || dashboard?.clinicName || "стоматологии",
-			clinicAddress: profile?.address || "Адрес клиники",
+			clinicName: profile?.clinicName?.trim() || dashboard?.clinicName?.trim() || "",
+			clinicAddress: profile?.address?.trim() || "",
 			clinicPhone: profile?.phone ?? undefined,
+			clinicTimezone: profile?.timezone?.trim() || undefined,
 			effectiveName,
 			upcomingAppointment,
 			financialSummary,
@@ -141,7 +142,7 @@ export function useWhatsAppChatLogic(props: WhatsAppChatPanelProps) {
 		const newMsg: ChatMessage = {
 			id: newMsgId,
 			sender: "clinic",
-			senderName: "DENTE Администратор",
+			senderName: "Администратор клиники",
 			text,
 			timestamp: new Date().toISOString(),
 			status: "sent",

@@ -71,14 +71,16 @@ export function useMobileMessengerLogic({
 		);
 	}, [patientObj, patientInsight, dashboard?.insuranceContracts]);
 
+	const clinicTimezone = dashboard?.clinicSettings?.profile?.timezone?.trim() || undefined;
 	const upcomingAppointment = useMemo(() => {
 		return resolvePatientUpcomingAppointment(
 			selectedPatientId,
 			dashboard?.appointments,
 			dashboard?.clinicSettings?.staff,
 			dashboard?.todayIso,
+			clinicTimezone,
 		);
-	}, [selectedPatientId, dashboard?.appointments, dashboard?.clinicSettings?.staff, dashboard?.todayIso]);
+	}, [selectedPatientId, dashboard?.appointments, dashboard?.clinicSettings?.staff, dashboard?.todayIso, clinicTimezone]);
 
 	const activeTreatmentPlan = useMemo(() => {
 		if (!patientInsight || typeof patientInsight !== "object") return null;
@@ -93,9 +95,10 @@ export function useMobileMessengerLogic({
 
 	const quickTemplates = useMemo(() => {
 		return buildQuickTemplates({
-			clinicName: dashboard?.clinicSettings?.profile?.clinicName || "нашу клинику",
-			clinicAddress: dashboard?.clinicSettings?.profile?.address || "",
+			clinicName: dashboard?.clinicSettings?.profile?.clinicName?.trim() || "",
+			clinicAddress: dashboard?.clinicSettings?.profile?.address?.trim() || "",
 			clinicPhone: dashboard?.clinicSettings?.profile?.phone || "",
+			clinicTimezone,
 			effectiveName: activePatient?.fullName || "",
 			upcomingAppointment,
 			financialSummary: { formattedDebt: financialSummary?.formattedDebt || "0 ₽" },
@@ -103,6 +106,7 @@ export function useMobileMessengerLogic({
 		});
 	}, [
 		dashboard?.clinicSettings,
+		clinicTimezone,
 		activePatient,
 		upcomingAppointment,
 		financialSummary,

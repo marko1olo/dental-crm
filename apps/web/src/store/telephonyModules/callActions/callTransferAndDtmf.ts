@@ -7,6 +7,7 @@ import {
 	readDenteStaffToken,
 } from "../../../lib/safeLocalStorage";
 import { getSharedTelephonyAudioStreamManager } from "../telephonyAudioStreamManager";
+import { clearRingingTimer } from "./callLineManagement";
 import {
 	type CallHistoryItem,
 	type CallTransferType,
@@ -35,6 +36,7 @@ export function createCallTransferAndDtmfActions(set: SetState, get: GetState) {
 
 			const endedAt = Date.now();
 			const updatedCallId = activeCall.id || activeCall.callId;
+			clearRingingTimer(updatedCallId);
 			const resolvedRecUrl = recordingUrl || activeCall.recordingUrl || undefined;
 			const finalDuration =
 				typeof activeCall.durationSeconds === "number" && activeCall.durationSeconds > 0
@@ -112,7 +114,7 @@ export function createCallTransferAndDtmfActions(set: SetState, get: GetState) {
 		},
 
 		recordCallOutcome: (outcome: NonNullable<CallHistoryItem["outcome"]>, note?: string) => {
-			const { activeCall, callHistory } = get();
+			const { activeCall, callHistory, activeLineId, line1, line2 } = get();
 			const now = Date.now();
 			const callbackDueAt =
 				outcome === "callback_15m"
@@ -120,8 +122,13 @@ export function createCallTransferAndDtmfActions(set: SetState, get: GetState) {
 					: undefined;
 
 			let updatedHistory = [...callHistory];
+			let nextL1 = line1;
+			let nextL2 = line2;
 			if (activeCall) {
 				const updatedCallId = activeCall.id || activeCall.callId;
+				clearRingingTimer(updatedCallId);
+				nextL1 = activeLineId === 1 ? initialLine1 : line1;
+				nextL2 = activeLineId === 2 ? initialLine2 : line2;
 				let found = false;
 				updatedHistory = callHistory.map((item) => {
 					if (
@@ -156,6 +163,8 @@ export function createCallTransferAndDtmfActions(set: SetState, get: GetState) {
 
 			set({
 				activeCall: null,
+				line1: nextL1,
+				line2: nextL2,
 				callHistory: updatedHistory,
 				transferState: initialTransferState,
 			});
@@ -183,6 +192,7 @@ export function createCallTransferAndDtmfActions(set: SetState, get: GetState) {
 			const { activeCall, callHistory, activeLineId, line1, line2 } = get();
 			const updatedCallId = activeCall?.id || activeCall?.callId;
 			if (transferType === "blind") {
+				clearRingingTimer(updatedCallId);
 				const updatedHistory = callHistory.map((item) =>
 					(updatedCallId && (item.id === updatedCallId || item.callId === updatedCallId)) ||
 					(activeCall && item.phone === activeCall.phone)
