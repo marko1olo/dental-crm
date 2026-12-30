@@ -182,7 +182,10 @@ describe("Omnichannel FSM Dialog & Slot Matcher Engine", () => {
 			};
 			const reply4 = manager.handleMessage(msg4, sampleSlots);
 			assert.equal(reply4.actionExecuted, "APPOINTMENT_BOOKED");
-			assert.ok(reply4.text.includes("успешно подтверждена"));
+			assert.ok(reply4.text.includes("Запись подтверждена!"));
+			assert.equal(reply4.text.includes("успешно"), false);
+			assert.ok(reply4.text.includes("д-р Иванов И.И."));
+			assert.ok(reply4.text.includes("10:00"));
 		});
 
 		it("3.2 acute emergency triggers immediate CITO escalation and alerts clinic", () => {
@@ -236,7 +239,8 @@ describe("Omnichannel FSM Dialog & Slot Matcher Engine", () => {
 				organizationId: "org-test-1",
 			};
 			const reply2 = manager.handleMessage(msg2, sampleSlots);
-			assert.ok(reply2.text.includes("профгигиена"));
+			assert.ok(reply2.text.includes("врач назовёт после осмотра"));
+			assert.equal(/\d+\s*₽/.test(reply2.text), false);
 		});
 
 		it("3.4 evicts expired sessions based on TTL", () => {

@@ -8,7 +8,6 @@ import { describe, it } from "node:test";
 import {
 	DEFAULT_STATUTORY_INSURANCE_CONTRACTS,
 	DEFAULT_MONTHLY_DMS_REGISTRY_RECORDS,
-	DEFAULT_CLINIC_PROFILE,
 	formatKopecksToRub,
 	formatRubInt,
 	generateDmsRegistryXml,
@@ -16,6 +15,15 @@ import {
 	convertRecordsToDmsRegistryData,
 	generateDmsA4PrintableHtml,
 } from "@dental/shared";
+
+const TEST_CLINIC_PROFILE = {
+	name: "ООО «Тестовая клиника»",
+	inn: "7700000001",
+	ogrn: "1027700000001",
+	address: "г. Москва, ул. Тестовая, д. 1",
+	chiefDoctor: "Тестов А.А.",
+	headNurse: "Тестова Б.Б.",
+};
 
 describe("DmsClaimRegistryExport — Statutory Insurance Contracts Catalog", () => {
 	it("1.1 Contains top Russian insurance companies with contract numbers and franchise rates", () => {
@@ -53,7 +61,7 @@ describe("DmsClaimRegistryExport — 1-Click Export Engines (XML, CSV, A4 HTML)"
 	it("2.1 Generates valid electronic XML registry conforming to Russian DMS interchange standards", () => {
 		const regData = convertRecordsToDmsRegistryData(
 			DEFAULT_MONTHLY_DMS_REGISTRY_RECORDS,
-			DEFAULT_CLINIC_PROFILE,
+			TEST_CLINIC_PROFILE,
 			DEFAULT_STATUTORY_INSURANCE_CONTRACTS[0],
 			"Август 2026 г.",
 			"РЕЕСТР-2026-08/SOGAZ",
@@ -63,15 +71,15 @@ describe("DmsClaimRegistryExport — 1-Click Export Engines (XML, CSV, A4 HTML)"
 		assert.ok(xml.startsWith('<?xml version="1.0" encoding="UTF-8"?>'));
 		assert.ok(xml.includes("<РеестрСчетовДМС"));
 		assert.ok(xml.includes("<НомерРеестра>РЕЕСТР-2026-08/SOGAZ</НомерРеестра>"));
-		assert.ok(xml.includes("<Наименование>ООО «Стоматологический Центр «ДЕНТЕ»</Наименование>"));
-		assert.ok(xml.includes("<ИНН>7701984210</ИНН>"));
+		assert.ok(xml.includes("<Наименование>ООО «Тестовая клиника»</Наименование>"));
+		assert.ok(xml.includes("<ИНН>7700000001</ИНН>"));
 		assert.ok(xml.includes("<Код804н>A16.07.002.001</Код804н>"));
 	});
 
 	it("2.2 Generates RFC 4180 CSV registry with UTF-8 BOM for Microsoft Excel / 1C", () => {
 		const regData = convertRecordsToDmsRegistryData(
 			DEFAULT_MONTHLY_DMS_REGISTRY_RECORDS,
-			DEFAULT_CLINIC_PROFILE,
+			TEST_CLINIC_PROFILE,
 			DEFAULT_STATUTORY_INSURANCE_CONTRACTS[0],
 			"Август 2026 г.",
 			"РЕЕСТР-2026-08/SOGAZ",
@@ -88,7 +96,7 @@ describe("DmsClaimRegistryExport — 1-Click Export Engines (XML, CSV, A4 HTML)"
 	it("2.3 Generates A4 Printable HTML consolidated invoice-registry and bilateral acceptance act", () => {
 		const html = generateDmsA4PrintableHtml(
 			DEFAULT_MONTHLY_DMS_REGISTRY_RECORDS,
-			DEFAULT_CLINIC_PROFILE,
+			TEST_CLINIC_PROFILE,
 			DEFAULT_STATUTORY_INSURANCE_CONTRACTS[0],
 			"Август 2026 г.",
 			"РЕЕСТР-2026-08/SOGAZ",
@@ -96,7 +104,7 @@ describe("DmsClaimRegistryExport — 1-Click Export Engines (XML, CSV, A4 HTML)"
 
 		assert.ok(html.includes("<!DOCTYPE html>"));
 		assert.ok(html.includes("СЧЕТ-РЕЕСТР МЕДИЦИНСКИХ УСЛУГ ПО ДМС № РЕЕСТР-2026-08/SOGAZ"));
-		assert.ok(html.includes("ООО «Стоматологический Центр «ДЕНТЕ»"));
+		assert.ok(html.includes("ООО «Тестовая клиника»"));
 		assert.ok(html.includes("ДВУСТОРОННИЙ АКТ СДАЧИ-ПРИЕМКИ ОКАЗАННЫХ УСЛУГ"));
 	});
 

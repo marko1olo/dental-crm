@@ -103,7 +103,7 @@ export const DYNAMIC_MESSAGE_MACROS: readonly DynamicMacroMetadata[] = [
 		label: "Название клиники",
 		category: "clinic",
 		description: "Официальное наименование клиники",
-		example: "ДЕНТЕ Премиум",
+		example: "Ваша клиника",
 		aliases: ["clinic"],
 	},
 	{
@@ -119,7 +119,7 @@ export const DYNAMIC_MESSAGE_MACROS: readonly DynamicMacroMetadata[] = [
 		label: "Телефон клиники",
 		category: "clinic",
 		description: "Номер контактного телефона регистратуры",
-		example: "+7 (495) 123-45-67",
+		example: "+7 (000) 000-00-00",
 		aliases: ["phone"],
 	},
 	{
@@ -127,7 +127,7 @@ export const DYNAMIC_MESSAGE_MACROS: readonly DynamicMacroMetadata[] = [
 		label: "Ссылка СБП",
 		category: "finance",
 		description: "Прямая платёжная ссылка Системы Быстрых Платежей",
-		example: "https://sbp.nspk.ru/pay?id=dente-8472",
+		example: "https://sbp.nspk.ru/pay?id=example-payment",
 		aliases: ["sbp_link", "payment_link"],
 	},
 	{
@@ -135,7 +135,7 @@ export const DYNAMIC_MESSAGE_MACROS: readonly DynamicMacroMetadata[] = [
 		label: "Личный кабинет / Подтверждение",
 		category: "clinic",
 		description: "Ссылка на пациентский веб-портал или подтверждение визита",
-		example: "https://dente.clinic/portal/p-8492",
+		example: "https://clinic.example/portal/p-example",
 		aliases: ["link", "confirm_link", "confirmLink"],
 	},
 ] as const;

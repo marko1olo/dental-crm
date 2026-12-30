@@ -41,11 +41,11 @@ export function generateDmsRegistryA4Html(data: DmsRegistryData): string {
 <body>
 	<div class="header">
 		<div class="clinic-info">
-			<div class="clinic-title">${escapeXml(data.clinic.nameRu)}</div>
+			<div class="clinic-title">${escapeXml(data.clinic.nameRu.trim() || "Не указано")}</div>
 			<div class="clinic-details">
-				ИНН: ${escapeXml(data.clinic.inn)} | КПП: ${escapeXml(data.clinic.kpp || "—")} | ОГРН: ${escapeXml(data.clinic.ogrn)}<br>
-				Адрес: ${escapeXml(data.clinic.addressRu)}<br>
-				Лицензия: ${escapeXml(data.clinic.medicalLicenseNumber)} | Тел: ${escapeXml(data.clinic.phone)}
+				ИНН: ${escapeXml(data.clinic.inn.trim() || "—")} | КПП: ${escapeXml(data.clinic.kpp?.trim() || "—")} | ОГРН: ${escapeXml(data.clinic.ogrn.trim() || "—")}<br>
+				Адрес: ${escapeXml(data.clinic.addressRu.trim() || "—")}<br>
+				Лицензия: ${escapeXml(data.clinic.medicalLicenseNumber.trim() || "—")} | Тел: ${escapeXml(data.clinic.phone.trim() || "—")}
 			</div>
 		</div>
 		<div class="insurer-info">

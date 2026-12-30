@@ -37,10 +37,10 @@ export function generateDmsAcceptanceActA4Html(data: DmsRegistryData): string {
 	<div class="act-header">
 		<div class="party-box">
 			<div class="party-title">Исполнитель (Медицинская организация):</div>
-			<b>${escapeXml(data.clinic.nameRu)}</b><br>
-			ИНН: ${escapeXml(data.clinic.inn)} | КПП: ${escapeXml(data.clinic.kpp || "—")} | ОГРН: ${escapeXml(data.clinic.ogrn)}<br>
-			Адрес: ${escapeXml(data.clinic.addressRu)}<br>
-			Лицензия № ${escapeXml(data.clinic.medicalLicenseNumber)} | Тел: ${escapeXml(data.clinic.phone)}
+			<b>${escapeXml(data.clinic.nameRu.trim() || "Не указано")}</b><br>
+			ИНН: ${escapeXml(data.clinic.inn.trim() || "—")} | КПП: ${escapeXml(data.clinic.kpp?.trim() || "—")} | ОГРН: ${escapeXml(data.clinic.ogrn.trim() || "—")}<br>
+			Адрес: ${escapeXml(data.clinic.addressRu.trim() || "—")}<br>
+			Лицензия № ${escapeXml(data.clinic.medicalLicenseNumber.trim() || "—")} | Тел: ${escapeXml(data.clinic.phone.trim() || "—")}
 		</div>
 		<div class="party-box" style="text-align: right;">
 			<div class="party-title">Заказчик (Страховщик):</div>

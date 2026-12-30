@@ -227,12 +227,12 @@ export const DMS_PROGRAMS = {
 } as const;
 
 export const DEFAULT_CLINIC_PROFILE: ClinicLegalInfo = {
-	name: "ООО «Стоматологический Центр «ДЕНТЕ»",
-	inn: "7701984210",
-	ogrn: "1027700198421",
-	address: "г. Москва, ул. Арбат, д. 20",
-	chiefDoctor: "Смирнов В.А.",
-	headNurse: "Иванова Е.С.",
+	name: "",
+	inn: "",
+	ogrn: "",
+	address: "",
+	chiefDoctor: "",
+	headNurse: "",
 };
 
 export const DEFAULT_STATUTORY_INSURANCE_CONTRACTS: readonly StatutoryInsuranceContract[] = [

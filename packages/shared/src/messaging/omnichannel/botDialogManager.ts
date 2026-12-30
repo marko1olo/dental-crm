@@ -18,6 +18,7 @@ import {
 	type IncomingBotMessage,
 	type OmnichannelChannel,
 } from "./types.js";
+import { generateSecureAlphanumericId } from "../../utils/idGenerators.js";
 import { classifyDetailedIntent } from "./intentClassifier.js";
 import { findAvailableSlots } from "./appointmentSlotMatcher.js";
 import { OperatorHandoverService } from "./operatorHandoverService.js";
@@ -64,7 +65,7 @@ export class BotDialogManager {
 		}
 
 		const newContext: BotDialogContext = {
-			dialogId: `dlg_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
+			dialogId: `dlg_${Date.now()}_${generateSecureAlphanumericId(5)}`,
 			organizationId,
 			patientPhone: senderId,
 			patientName: senderName,

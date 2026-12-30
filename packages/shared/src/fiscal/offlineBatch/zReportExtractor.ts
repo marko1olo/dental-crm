@@ -9,6 +9,7 @@
 import type { Ffd12OperationType } from "../ffd12Types.js";
 import { kopecksToRub } from "../kopecksArithmetic.js";
 import { computePayloadHash } from "../../sync/hashing.js";
+import { getClinicWallClockParts, resolveClinicTimeZone } from "../../time/clinicTime.js";
 import type {
 	FiscalShiftZReportData,
 	ProcessedFiscalReceiptRecord,
@@ -35,19 +36,23 @@ export function buildFnsQrString(params: {
 	readonly fiscalDocNumber: number;
 	readonly fiscalSign: string;
 	readonly operationType: Ffd12OperationType;
+	readonly timeZone?: string | undefined;
 }): string {
-	const dateObj = new Date(params.issuedAtIso);
-	const year = dateObj.getFullYear();
-	const month = String(dateObj.getMonth() + 1).padStart(2, "0");
-	const day = String(dateObj.getDate()).padStart(2, "0");
-	const hours = String(dateObj.getHours()).padStart(2, "0");
-	const minutes = String(dateObj.getMinutes()).padStart(2, "0");
-	const t = `${year}${month}${day}T${hours}${minutes}`;
-	const s = params.totalRubFormatted;
 	const fn = params.fnSerial.trim();
 	if (!fn) {
 		return "";
 	}
+	const wall = getClinicWallClockParts(
+		params.issuedAtIso,
+		resolveClinicTimeZone(params.timeZone),
+	);
+	const year = String(wall.year).padStart(4, "0");
+	const month = String(wall.month).padStart(2, "0");
+	const day = String(wall.day).padStart(2, "0");
+	const hours = String(wall.hour).padStart(2, "0");
+	const minutes = String(wall.minute).padStart(2, "0");
+	const t = `${year}${month}${day}T${hours}${minutes}`;
+	const s = params.totalRubFormatted;
 	const i = String(params.fiscalDocNumber);
 	const fp = params.fiscalSign;
 	const n = params.operationType === "income_return" ? "2" : "1";

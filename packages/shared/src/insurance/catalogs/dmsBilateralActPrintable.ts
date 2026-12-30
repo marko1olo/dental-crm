@@ -3,7 +3,7 @@
  * Compliant with Mandate 8b (< 300 lines).
  */
 
-import { escapeXml } from "../../cda/c14n.js";
+import { escapeHtml } from "../../utils/strings.js";
 import type { ClinicLegalInfo } from "../../sanpin/index.js";
 import { rublesToKopecks } from "../../money.js";
 import {
@@ -41,11 +41,15 @@ export function generateBilateralAcceptanceActHtml(params: {
 }): string {
 	if (params.registryNumber && !params.summary) {
 		const insurerName = params.insurerInfo?.name || DEFAULT_STATUTORY_INSURANCE_CONTRACT.insurerShortName;
-		return `<!DOCTYPE html><html><body><h1>АКТ СДАЧИ-ПРИЕМКИ</h1><p>№ ${escapeXml(params.registryNumber)}</p><p>Страховщик: ${escapeXml(insurerName)}</p><p>Освобождено от НДС (ст. 149 НК РФ)</p></body></html>`;
+		return `<!DOCTYPE html><html><body><h1>АКТ СДАЧИ-ПРИЕМКИ</h1><p>№ ${escapeHtml(params.registryNumber)}</p><p>Страховщик: ${escapeHtml(insurerName)}</p><p>Освобождено от НДС (ст. 149 НК РФ)</p></body></html>`;
 	}
 
 	const records = params.records || [];
 	const clinic = params.clinicInfo || DEFAULT_CLINIC_PROFILE;
+	const clinicNameDisplay = clinic.name.trim() || "Не указано";
+	const clinicInnPart = clinic.inn.trim()
+		? `, ИНН ${escapeHtml(clinic.inn.trim())}`
+		: ", ИНН не указан";
 	const insurer = params.insurerInfo || {
 		name: DEFAULT_STATUTORY_INSURANCE_CONTRACT.insurerShortName,
 		representative: "Куратор ДМС",
@@ -55,8 +59,8 @@ export function generateBilateralAcceptanceActHtml(params: {
 	const actNum = params.actNumber || "АКТ-001";
 	const summary = params.summary || calculateRegistryTotals(records, insurer.name);
 
-	const rows = records.map((r, i) => `<tr><td style="text-align:center;border:1px solid #000;padding:4px;">${i + 1}</td><td style="border:1px solid #000;padding:4px;">${escapeXml(r.visitDate)}</td><td style="border:1px solid #000;padding:4px;font-weight:600;">${escapeXml(r.patientFullName)}</td><td style="border:1px solid #000;padding:4px;">${escapeXml(r.policyNumber)}</td><td style="border:1px solid #000;padding:4px;text-align:center;">${escapeXml(r.letterNumber || "—")}</td><td style="border:1px solid #000;padding:4px;">${escapeXml(r.serviceName)}</td><td style="text-align:center;border:1px solid #000;padding:4px;">${r.quantity || 1}</td><td style="text-align:right;border:1px solid #000;padding:4px;">${escapeXml(formatRubKopecks(r.unitPriceRub || 0))}</td><td style="text-align:right;border:1px solid #000;padding:4px;font-weight:bold;">${escapeXml(formatRubKopecks(r.dmsCoveredRub || 0))}</td><td style="text-align:right;border:1px solid #000;padding:4px;">${escapeXml(formatRubKopecks(r.patientPaidRub || 0))}</td></tr>`).join("");
-	return `<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><title>Акт сдачи-приемки № ${escapeXml(actNum)}</title><style>@page{size:A4 portrait;margin:15mm;}body{font-family:'Times New Roman',serif;font-size:11pt;line-height:1.3;color:#000;padding:10px;}table{width:100%;border-collapse:collapse;margin:12px 0;font-size:9.5pt;}th{border:1px solid #000;background:#f0f0f0;padding:5px;}</style></head><body><h2 style="text-align:center;">АКТ СДАЧИ-ПРИЕМКИ № ${escapeXml(actNum)}</h2><p>По Договору ДМС № ${escapeXml(insurer.contractNumber)}${insurer.contractDate ? ` от ${escapeXml(insurer.contractDate)} г.` : ""}</p><p>Исполнитель: ${escapeXml(clinic.name)}, ИНН ${escapeXml(clinic.inn)}. Заказчик: ${escapeXml(insurer.name)}</p><table><thead><tr><th>№</th><th>Дата</th><th>Пациент</th><th>Полис</th><th>Гар. письмо</th><th>Услуга</th><th>Кол-во</th><th>Тариф</th><th>ДМС</th><th>Пациент</th></tr></thead><tbody>${rows}</tbody></table><p>Всего к оплате Страховщиком: <strong>${escapeXml(formatRubKopecks(summary.totalDmsCoveredRub))}</strong>. Оплачено пациентом: <strong>${escapeXml(formatRubKopecks(summary.totalPatientPaidRub))}</strong>.</p><div style="display:flex;justify-content:space-between;margin-top:20px;"><div><strong>ОТ ИСПОЛНИТЕЛЯ:</strong> ${escapeXml(clinic.name)}</div><div><strong>ОТ ЗАКАЗЧИКА:</strong> ${escapeXml(insurer.name)}</div></div></body></html>`;
+	const rows = records.map((r, i) => `<tr><td style="text-align:center;border:1px solid #000;padding:4px;">${i + 1}</td><td style="border:1px solid #000;padding:4px;">${escapeHtml(r.visitDate)}</td><td style="border:1px solid #000;padding:4px;font-weight:600;">${escapeHtml(r.patientFullName)}</td><td style="border:1px solid #000;padding:4px;">${escapeHtml(r.policyNumber)}</td><td style="border:1px solid #000;padding:4px;text-align:center;">${escapeHtml(r.letterNumber || "—")}</td><td style="border:1px solid #000;padding:4px;">${escapeHtml(r.serviceName)}</td><td style="text-align:center;border:1px solid #000;padding:4px;">${r.quantity || 1}</td><td style="text-align:right;border:1px solid #000;padding:4px;">${escapeHtml(formatRubKopecks(r.unitPriceRub || 0))}</td><td style="text-align:right;border:1px solid #000;padding:4px;font-weight:bold;">${escapeHtml(formatRubKopecks(r.dmsCoveredRub || 0))}</td><td style="text-align:right;border:1px solid #000;padding:4px;">${escapeHtml(formatRubKopecks(r.patientPaidRub || 0))}</td></tr>`).join("");
+	return `<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><title>Акт сдачи-приемки № ${escapeHtml(actNum)}</title><style>@page{size:A4 portrait;margin:15mm;}body{font-family:'Times New Roman',serif;font-size:11pt;line-height:1.3;color:#000;padding:10px;}table{width:100%;border-collapse:collapse;margin:12px 0;font-size:9.5pt;}th{border:1px solid #000;background:#f0f0f0;padding:5px;}</style></head><body><h2 style="text-align:center;">АКТ СДАЧИ-ПРИЕМКИ № ${escapeHtml(actNum)}</h2><p>По Договору ДМС № ${escapeHtml(insurer.contractNumber)}${insurer.contractDate ? ` от ${escapeHtml(insurer.contractDate)} г.` : ""}</p><p>Исполнитель: ${escapeHtml(clinicNameDisplay)}${clinicInnPart}. Заказчик: ${escapeHtml(insurer.name)}</p><table><thead><tr><th>№</th><th>Дата</th><th>Пациент</th><th>Полис</th><th>Гар. письмо</th><th>Услуга</th><th>Кол-во</th><th>Тариф</th><th>ДМС</th><th>Пациент</th></tr></thead><tbody>${rows}</tbody></table><p>Всего к оплате Страховщиком: <strong>${escapeHtml(formatRubKopecks(summary.totalDmsCoveredRub))}</strong>. Оплачено пациентом: <strong>${escapeHtml(formatRubKopecks(summary.totalPatientPaidRub))}</strong>.</p><div style="display:flex;justify-content:space-between;margin-top:20px;"><div><strong>ОТ ИСПОЛНИТЕЛЯ:</strong> ${escapeHtml(clinicNameDisplay)}</div><div><strong>ОТ ЗАКАЗЧИКА:</strong> ${escapeHtml(insurer.name)}</div></div></body></html>`;
 }
 
 export type DmsClinicLegalInfo = ClinicLegalInfo & {
@@ -136,11 +140,13 @@ export function generateDmsA4PrintableHtml(
 ): string {
 	const regData = convertRecordsToDmsRegistryData(records, clinic, contract, period, regNum);
 	const rawHtml = generateDmsRegistryA4Html(regData);
+	const clinicNameDisplay = clinic.name.trim() || "Не указано";
+	const clinicInnDisplay = clinic.inn.trim() || "не указан";
 	const actSection = `
 	<div class="act-section" style="page-break-before: always; margin-top: 30px; border-top: 2px dashed #333; padding-top: 20px;">
 		<h2 style="text-align: center; margin-bottom: 8px;">ДВУСТОРОННИЙ АКТ СДАЧИ-ПРИЕМКИ ОКАЗАННЫХ УСЛУГ</h2>
-		<p style="text-align: center; font-size: 10pt; color: #555;">к Договору ДМС № ${escapeXml(contract.contractNumber)} (${escapeXml(period)}) по Реестру № ${escapeXml(regNum)}</p>
-		<p style="margin-top: 15px;">Мы, нижеподписавшиеся, Исполнитель <b>${escapeXml(clinic.name)}</b> (ИНН ${escapeXml(clinic.inn)}) в лице руководителя и Заказчик <b>${escapeXml(contract.insurerShortName)}</b> (ИНН ${escapeXml(contract.inn)}), составили настоящий акт о том, что услуги по счет-реестру оказаны в полном объеме, претензий стороны не имеют.</p>
+		<p style="text-align: center; font-size: 10pt; color: #555;">к Договору ДМС № ${escapeHtml(contract.contractNumber)} (${escapeHtml(period)}) по Реестру № ${escapeHtml(regNum)}</p>
+		<p style="margin-top: 15px;">Мы, нижеподписавшиеся, Исполнитель <b>${escapeHtml(clinicNameDisplay)}</b> (ИНН ${escapeHtml(clinicInnDisplay)}) в лице руководителя и Заказчик <b>${escapeHtml(contract.insurerShortName)}</b> (ИНН ${escapeHtml(contract.inn)}), составили настоящий акт о том, что услуги по счет-реестру оказаны в полном объеме, претензий стороны не имеют.</p>
 	</div>
 </body>`;
 	return rawHtml
