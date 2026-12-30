@@ -49,7 +49,7 @@ export function generateWarrantyRemediationActHtml(order: WarrantyRemediationOrd
     </div>
     <div class="act-grid">
       <div>
-        <div class="field"><div class="lbl">Пациент:</div><div class="val">${escapeHtml(patientFullName)} (карта № ${escapeHtml(order.patientCardNumber || "—")})</div></div>
+        <div class="field"><div class="lbl">Пациент:</div><div class="val">${escapeHtml(patientFullName)}${order.patientCardNumber?.trim() ? ` (карта № ${escapeHtml(order.patientCardNumber.trim())})` : ""}</div></div>
         <div class="field"><div class="lbl">Лечащий врач:</div><div class="val">${escapeHtml(doctorName)}</div></div>
       </div>
       <div>

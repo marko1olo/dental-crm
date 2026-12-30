@@ -20,13 +20,25 @@ export function generateWarrantyPatientMemo(data: WarrantyCertificateData): stri
 		.join("\n");
 
 	const serviceLifeYears = (calculation.adjustedServiceLifeMonths / 12).toFixed(1);
+	const cleanClinicName = clinic.name.trim();
+	const cleanClinicPhone = clinic.phone.trim();
+	const cleanPatientName = patient.fullName.trim();
+	const cleanCardNumber = patient.cardNumber.trim();
+	const cleanDoctorName = doctor.fullName.trim();
+	const patientLine = cleanPatientName
+		? cleanCardNumber
+			? `${cleanPatientName} (карта № ${cleanCardNumber})`
+			: cleanPatientName
+		: cleanCardNumber
+			? `карта № ${cleanCardNumber}`
+			: "";
 
 	return [
 		`ГАРАНТИЙНЫЙ ПАСПОРТ СТОМАТОЛОГИЧЕСКОГО ЛЕЧЕНИЯ`,
-		`Клиника: ${clinic.name}`,
-		`Телефон: ${clinic.phone}`,
-		`Пациент: ${patient.fullName} (карта № ${patient.cardNumber})`,
-		`Лечащий врач: ${doctor.fullName}`,
+		...(cleanClinicName ? [`Клиника: ${cleanClinicName}`] : []),
+		...(cleanClinicPhone ? [`Телефон: ${cleanClinicPhone}`] : []),
+		...(patientLine ? [`Пациент: ${patientLine}`] : []),
+		...(cleanDoctorName ? [`Лечащий врач: ${cleanDoctorName}`] : []),
 		`Сертификат: № ${certificateId} от ${formatRussianDate(issueDate)}`,
 		``,
 		`ВЫПОЛНЕННЫЕ РАБОТЫ И ГАРАНТИЙНЫЕ ОБЯЗАТЕЛЬСТВА:`,

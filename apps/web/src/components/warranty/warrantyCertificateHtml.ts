@@ -70,9 +70,9 @@ ${WARRANTY_CERTIFICATE_TABLE_CSS}
       <h2>Гарантийный паспорт и Сертификат качества</h2>
       <p>Официальные гарантийные обязательства в соответствии с Законом РФ «О защите прав потребителей» и Положением СтАР</p>
     </div>
-    <div class="patient-card-strip">
+    <div class="patient-card-strip"${patientCardNumber ? "" : ' style="grid-template-columns: 2fr 1fr;"'}>
       <div><div class="label">Пациент:</div><div class="val">${escapeHtml(patientFullName)}</div></div>
-      <div><div class="label">Медицинская карта:</div><div class="val">${escapeHtml(patientCardNumber)}</div></div>
+      ${patientCardNumber ? `<div><div class="label">Медицинская карта:</div><div class="val">${escapeHtml(patientCardNumber)}</div></div>` : ""}
       <div><div class="label">Лечащий врач:</div><div class="val">${escapeHtml(doctorFullName)}</div></div>
     </div>
     <table class="items-table">

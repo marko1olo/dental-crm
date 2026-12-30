@@ -53,6 +53,12 @@
 	--line: #d1d5db;
 	--line-strong: #9ca3af;
 	--print-brand: #0f766e;
+	--ok-fg: #15803d;
+	--warn-fg: #b45309;
+	--bad-fg: #b91c1c;
+	--info-fg: #0369a1;
+	--primary-text: #0f766e;
+	--teal-text: #0f766e;
 	--warning: #d97706;
 	--warning-ink: #92400e;
 	--warning-soft: #fef3c7;
@@ -463,6 +469,12 @@
 		--muted: #4b5563;
 		--line: #d1d5db;
 		--line-strong: #9ca3af;
+		--ok-fg: #15803d;
+		--warn-fg: #b45309;
+		--bad-fg: #b91c1c;
+		--info-fg: #0369a1;
+		--primary-text: #0f766e;
+		--teal-text: #0f766e;
 		color-scheme: light !important;
 		background: #ffffff !important;
 		background-color: #ffffff !important;

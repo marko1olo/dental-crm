@@ -51,8 +51,8 @@ export function useWarrantyRemediationState({
 		const matchedItem = items.find((it) => it.toothNumber === tooth);
 		const order = createWarrantyRemediationOrder({
 			certificateId, toothNumber: tooth, originalWorkTitle: matchedItem?.clinicalWorkTitle || "Ранее выполненная работа",
-			defectType: selectedDefectType, doctorName: doctorName || "Лечащий врач-стоматолог", doctorSpecialty: doctorSpecialty || "Врач-стоматолог",
-			patientFullName: patient?.fullName || "Пациент стоматологической клиники", patientCardNumber: patient?.cardNumber || "МК-2026",
+			defectType: selectedDefectType, doctorName: (doctorName ?? "").trim(), doctorSpecialty: (doctorSpecialty ?? "").trim() || undefined,
+			patientFullName: (patient?.fullName ?? "").trim(), patientCardNumber: (patient?.cardNumber ?? "").trim(),
 			clinicName: (clinicName ?? "").trim(), customFinding: customRemediationFinding,
 			customAction: customRemediationAction, materials: remediationMaterials, notes: remediationNotes,
 		});

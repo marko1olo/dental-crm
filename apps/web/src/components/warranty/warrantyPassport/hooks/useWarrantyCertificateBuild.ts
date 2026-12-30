@@ -49,10 +49,10 @@ export function useWarrantyCertificateBuild({
 	const doctorSpecialty = rawDoctorSpecialty || "Врач-стоматолог";
 	const clinicName = (rawClinicName ?? "").trim();
 	const clinicLegalName = (rawClinicLegalName ?? "").trim();
-	const clinicLicenseNumber = rawClinicLicenseNumber || "Лицензия на медицинскую деятельность";
-	const clinicAddress = rawClinicAddress || "Адрес клиники";
-	const clinicPhone = rawClinicPhone || "Телефон клиники";
-	const clinicWebsite = rawClinicWebsite || "";
+	const clinicLicenseNumber = (rawClinicLicenseNumber ?? "").trim();
+	const clinicAddress = (rawClinicAddress ?? "").trim();
+	const clinicPhone = (rawClinicPhone ?? "").trim();
+	const clinicWebsite = (rawClinicWebsite ?? "").trim();
 	const clinicTz = useAppStore((s) => s.dashboard?.clinicSettings?.profile?.timezone) || DEFAULT_CLINIC_TIMEZONE;
 	const [certificateId, setCertificateId] = useState(() => generateCertificateId("WAR"));
 	const [issueDate, setIssueDate] = useState(() => getClinicTodayYmd(clinicTz));
@@ -66,12 +66,13 @@ export function useWarrantyCertificateBuild({
 	}, [items, riskFactors, issueDate]);
 
 	const certificateData: WarrantyCertificateData = useMemo(() => {
-		const pName = patient?.fullName || "Пациент стоматологической клиники";
+		const pName = (patient?.fullName ?? "").trim();
 		const shortPatientCardCode = formatShortEntityCode(patient?.id, 6);
-		const pCard = patient?.cardNumber || (shortPatientCardCode ? `МК-${shortPatientCardCode}` : "МК-2026");
+		const pCard = (patient?.cardNumber ?? "").trim() || (shortPatientCardCode ? `МК-${shortPatientCardCode}` : "");
+		const cardParam = pCard ? `&card=${encodeURIComponent(pCard)}` : "";
 		const vUrl = clinicWebsite
-			? `${clinicWebsite}/portal/warranty?cert=${certificateId}&card=${encodeURIComponent(pCard)}`
-			: `/portal/warranty?cert=${certificateId}&card=${encodeURIComponent(pCard)}`;
+			? `${clinicWebsite}/portal/warranty?cert=${certificateId}${cardParam}`
+			: `/portal/warranty?cert=${certificateId}${cardParam}`;
 		const qr = generateQrCodeSvg(vUrl, { size: 140 });
 
 		const rawForHash = `${certificateId}|${issueDate}|${pName}|${pCard}|${doctorName}|${items.map((i) => `${i.toothNumber}:${i.category}:${i.materialName}:${i.lotNumber || ""}:${i.serviceCode804n || ""}`).join(";")}|${calculation.adjustedWarrantyMonths}|${calculation.totalRiskMultiplier}`;

@@ -132,7 +132,9 @@ describe("ROT-061 Wave 3: Canonical A5 Prescription SSOT (6Г & mutation coverag
 		assert.equal(plain.includes("Лечащий врач"), false);
 		assert.equal(/<button[^>]*\sdisabled(?:=""|=|\s|>)/i.test(html), false);
 		assert.equal(CLINICAL_FAST_SETS.length, 6);
-		assert.equal(CANONICAL_DENTAL_DRUGS.length, 20);
+		assert.equal(CANONICAL_DENTAL_DRUGS.length, 19);
+		assert.equal(findDrugById("solcoseryl_dental"), undefined, "Withdrawn solcoseryl_dental must stay absent");
+		assert.equal(CANONICAL_DENTAL_DRUGS.some((d) => d.id.includes("solcoseryl")), false);
 	});
 
 	it("generatePatientMemoPrintHtml escapes XSS payloads and keeps red-flag care guidance", () => {
