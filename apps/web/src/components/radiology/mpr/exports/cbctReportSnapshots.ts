@@ -9,6 +9,7 @@
  */
 
 import type React from "react";
+import { generateUuidV7 } from "@dental/shared";
 import {
 	DEFAULT_CLINIC_TIMEZONE,
 	formatInClinicTz,
@@ -134,8 +135,7 @@ export function estimateDataUrlBytes(dataUrl: string): number {
 function makeShotId(capturedAtIso: string, indexHint: number): string {
 	const ms = Date.parse(capturedAtIso);
 	const stamp = Number.isFinite(ms) ? ms : Date.now();
-	const rand = Math.random().toString(36).slice(2, 7);
-	return `shot-${stamp}-${indexHint}-${rand}`;
+	return `shot-${stamp}-${indexHint}-${generateUuidV7(stamp)}`;
 }
 
 export function addReportSnapshot(

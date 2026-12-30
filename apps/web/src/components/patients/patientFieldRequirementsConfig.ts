@@ -14,6 +14,7 @@ import {
 	DEFAULT_PATIENT_FIELD_REQUIREMENTS,
 	PATIENT_FIELD_REQUIREMENTS_STORAGE_KEY,
 	type PatientFieldRequirements,
+	generateUuidV7,
 	patientFieldRequirementsSchema,
 	validateStaffSnils,
 } from "@dental/shared";
@@ -196,20 +197,20 @@ export async function fetchPatientFieldRequirementsFromServer(
 export async function syncPatientFieldRequirementsToServer(
 	requirements: PatientFieldRequirements,
 	requestHeaders?: HeadersInit,
+	idempotencyKey: string = generateUuidV7(),
 ): Promise<PatientFieldRequirements> {
-	savePatientFieldRequirements(requirements);
+	const parsedInput = patientFieldRequirementsSchema.parse(requirements);
 	try {
-		const validated = await updatePatientFieldRequirementsApi(requirements, {
+		const validated = await updatePatientFieldRequirementsApi(parsedInput, {
 			headers: requestHeaders,
+			idempotencyKey,
 		});
-		if (validated) {
-			savePatientFieldRequirements(validated);
-			return validated;
-		}
+		savePatientFieldRequirements(validated);
+		return validated;
 	} catch (err) {
 		clientLogger.warn("[patientFieldRequirementsConfig] Failed to sync requirements to server:", err);
+		throw err;
 	}
-	return requirements;
 }
 
 // ─── 4. НЕБЛОКИРУЮЩАЯ ВАЛИДАЦИЯ ДЛЯ БЫСТРОГО ИНТЕЙКА (МАНДАТ 8e, 8n) ──────────

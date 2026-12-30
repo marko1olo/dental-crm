@@ -3,6 +3,7 @@
  * Mandate 8b/8c: <= 250 строк, 4 MB чанки, concurrency = 1 для HDD, нулевое чтение всего файла в RAM (только file.slice).
  */
 
+import { generateUuidV7 } from "@dental/shared";
 import {
 	completeImagingChunkUploadApi,
 	fetchImagingChunkUploadStatusApi,
@@ -227,9 +228,7 @@ async function computeSha256Hex(buffer: ArrayBuffer): Promise<string> {
 }
 
 function makeUuid(): string {
-	return typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
-		? crypto.randomUUID()
-		: `chunk-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+	return generateUuidV7();
 }
 
 async function sleepMs(ms: number, signal?: AbortSignal | undefined): Promise<void> {

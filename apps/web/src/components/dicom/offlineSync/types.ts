@@ -2,6 +2,7 @@
  * types.ts — Константы и интерфейсы IndexedDB офлайн-хранилища DICOM (Мандат 8b <= 120 строк).
  */
 
+import { generateUuidV7 } from "@dental/shared";
 import {
 	DICOM_LOCAL_SLICES_STORE_NAME,
 	DICOM_LOCAL_STUDIES_STORE_NAME,
@@ -20,10 +21,7 @@ export const DICOM_SLICES_STORE_NAME = DICOM_LOCAL_SLICES_STORE_NAME;
 export type DicomSyncStatus = "pending_sync" | "synced" | "sync_failed";
 
 export function generateRecordId(): string {
-	if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
-		return crypto.randomUUID();
-	}
-	return `id_${Date.now()}_${Math.random().toString(36).slice(2, 11)}`;
+	return generateUuidV7();
 }
 
 export interface OfflineDicomRecord {

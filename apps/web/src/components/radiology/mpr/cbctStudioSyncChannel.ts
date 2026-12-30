@@ -7,6 +7,7 @@
  * - Zero-Manual-F5: Real-time synchronization between pop-out window and CRM parent tab via BroadcastChannel + Storage fallback.
  */
 
+import { generateUuidV7 } from "@dental/shared";
 import { logger } from "../../../utils/logger";
 import {
 	safeLocalStorageGetItem,
@@ -227,7 +228,7 @@ export function publishCbctSyncEvent<T = unknown>(
 	metadata?: Partial<Omit<CbctStudioSyncMessage<T>, "id" | "type" | "timestamp" | "payload">>,
 ): CbctStudioSyncMessage<T> {
 	const message: CbctStudioSyncMessage<T> = {
-		id: `cbct_sync_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+		id: `cbct_sync_${generateUuidV7()}`,
 		type,
 		studyId: metadata?.studyId,
 		patientId: metadata?.patientId,

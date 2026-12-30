@@ -3,6 +3,7 @@
  */
 
 import { useState, useEffect, useRef, useCallback } from 'react';
+import { generateUuidV7 } from '@dental/shared';
 import {
 	DENTE_PATIENT_DISPLAY_CHANNEL,
 	DENTE_PRESENTATION_SYNC_CHANNEL,
@@ -91,7 +92,7 @@ export function usePresentationState(props: PatientPresentationStandaloneViewPro
 	}, [theme]);
 
 	const channelsRef = useRef<BroadcastChannel[]>([]);
-	const senderIdRef = useRef<string>(`disp-${Math.random().toString(36).slice(2, 10)}`);
+	const senderIdRef = useRef<string>(`disp-${generateUuidV7()}`);
 	const latestSnapshotRef = useRef<PresentationSyncPayload>({});
 	const sliderContainerRef = useRef<HTMLDivElement | null>(null);
 	const isDraggingRef = useRef(false);

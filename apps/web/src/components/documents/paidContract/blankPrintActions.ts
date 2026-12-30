@@ -33,7 +33,7 @@ export async function printBlankMedicalContract(
 	if (hasValidPatientUuid && patientId) {
 		try {
 			const todayIso = getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE);
-			const contractNum = options?.contractNumber?.trim() || `БЛАНК-${Date.now().toString().slice(-6)}`;
+			const contractNum = options?.contractNumber?.trim() || "БЛАНК-________";
 			const res = await createClinicDocumentResult({
 				patientId,
 				kind: "paid_medical_services_contract",

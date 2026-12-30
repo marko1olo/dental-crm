@@ -10,6 +10,7 @@
  * Mandate 8b: Декомпозиция монолитов (строго <= 800 строк).
  */
 
+import { generateUuidV7 } from "@dental/shared";
 import type { CbctVoxelVolume, Point3D } from "./cbctMprMath.js";
 import { clientLogger } from "../../services/logging/clientLogger";
 import type {
@@ -146,7 +147,7 @@ export class CbctNerveWorkerBridge {
 			);
 		}
 
-		const requestId = `nerve_req_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+		const requestId = `nerve_req_${generateUuidV7()}`;
 		const timeoutMs = this.options.timeoutMs ?? 10000;
 
 		const payload: NerveWorkerComputePayload = {

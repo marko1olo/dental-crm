@@ -119,6 +119,10 @@ export const OneCExportButton: React.FC<OneCExportButtonProps> = ({
       showToast('Не указан идентификатор пациента для выгрузки в 1С', 'warning');
       return;
     }
+    if (!clinicName.trim()) {
+      showToast('Укажите название клиники в настройках перед выгрузкой в 1С', 'warning');
+      return;
+    }
 
     setIsExporting(true);
     try {

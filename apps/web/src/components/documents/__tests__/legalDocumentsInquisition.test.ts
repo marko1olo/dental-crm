@@ -40,7 +40,8 @@ describe("Legal Documents, Consents & Anti-Blockers Red Team Inquisition", () =>
 				disablePortal: true,
 			}),
 		);
-		assert.ok(openHtml.includes("Рецептурный бланк"));
+		assert.ok(openHtml.includes("Рецепт и лист назначений"));
+		assert.ok(openHtml.includes("Лист назначений и рецепт А5"));
 		assert.ok(openHtml.includes('data-testid="med-rx-issue-btn"'));
 		assert.strictEqual(/043\/у|804н|1051н/.test(openHtml), false);
 		assert.strictEqual(/<button[^>]*\sdisabled(?:=""|=|\s|>)/i.test(openHtml), false);

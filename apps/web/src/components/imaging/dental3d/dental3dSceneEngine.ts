@@ -10,6 +10,7 @@
  */
 
 import * as THREE from "three";
+import { generateUuidV7 } from "@dental/shared";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { STLLoader } from "three/examples/jsm/loaders/STLLoader.js";
 import { OBJLoader } from "three/examples/jsm/loaders/OBJLoader.js";
@@ -41,7 +42,7 @@ export class Dental3DSceneEngine {
 	private controls: OrbitControls | null = null;
 	private rootGroup: THREE.Group;
 	private rafId: number | null = null;
-	private readonly webglLeaseId = `dental3d-${Math.random().toString(36).slice(2, 10)}`;
+	private readonly webglLeaseId = `dental3d-${generateUuidV7()}`;
 	private releaseWebGlLease: (() => void) | null = null;
 	private isDisposed = false;
 

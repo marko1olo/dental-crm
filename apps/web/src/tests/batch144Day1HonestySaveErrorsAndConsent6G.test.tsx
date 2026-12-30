@@ -332,6 +332,7 @@ describe("Batch144: Day-1 honesty, save error surfacing, timer cleanup & UUIDv7 
 			React.createElement(OneCExportButton, {
 				actNumber: "144-01",
 				documentDate: "2026-10-12",
+				clinicName: "Клиника Тест",
 				patientId: "pat-144",
 				patientName: "Тестовый Пациент",
 				items: sampleItems,

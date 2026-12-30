@@ -1,5 +1,5 @@
 import type { OneCDocumentType, OneCExportParams } from "@dental/shared";
-import { rublesToKopecks } from "@dental/shared";
+import { generateUuidV7, rublesToKopecks } from "@dental/shared";
 import type { OneCExportItem } from "../OneCExportButton";
 
 export interface BuildOneCExportParamsInput {
@@ -29,19 +29,15 @@ export function buildOneCExportParams(p: BuildOneCExportParamsInput): OneCExport
 	const resolvedClinicId = p.clinicId?.trim() || p.clinicInn.trim() || "clinic";
 	const resolvedClinicAddress = p.clinicAddress?.trim() || "";
 	const resolvedClinicPhone = p.clinicPhone?.trim() || "";
-	const resolvedExportId =
-		p.exportId?.trim() ||
-		(typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
-			? crypto.randomUUID()
-			: `00000000-0000-4000-8000-${String(Date.now()).padStart(12, "0").slice(-12)}`);
+	const resolvedExportId = p.exportId?.trim() || generateUuidV7();
 
 	return {
 		exportId: resolvedExportId,
 		generatedAt: new Date().toISOString(),
 		clinic: {
 			id: resolvedClinicId,
-			name: resolvedClinicName || "Стоматологическая клиника",
-			fullName: resolvedClinicName || "Стоматологическая клиника",
+			name: resolvedClinicName,
+			fullName: resolvedClinicName || null,
 			inn: p.clinicInn,
 			kpp: p.clinicKpp,
 			isLegalEntity: true,
