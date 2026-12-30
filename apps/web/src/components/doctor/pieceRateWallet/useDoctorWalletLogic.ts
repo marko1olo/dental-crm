@@ -147,9 +147,7 @@ export function useDoctorWalletLogic(
 				data.summary.netPayoutToDoctorKop ??
 				Math.max(0, earnedKop - ndflKop - priorDebtDeductedKop);
 
-			const clinicName =
-				useDocumentBrandingStore.getState().clinicName ||
-				"Стоматологическая клиника";
+			const clinicName = (useDocumentBrandingStore.getState().clinicName || "").trim();
 			const html = generateDoctorEarningsPayslipHtml({
 				organizationName: clinicName,
 				doctorName: data.doctorName,

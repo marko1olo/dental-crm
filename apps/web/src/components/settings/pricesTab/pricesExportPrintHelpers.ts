@@ -246,7 +246,7 @@ export function printPricelistA4(
 	const effectiveDateRu = y && m && d ? `${d}.${m}.${y}` : new Date().toLocaleDateString("ru-RU");
 	const printHtml = generatePrintablePricelistHtml(
 		{
-			clinicName: clinicSettings?.name || "Стоматологическая клиника",
+			clinicName: (clinicSettings?.name || "").trim(),
 			clinicAddress: clinicSettings?.address || "",
 			clinicPhone: clinicSettings?.phone || "",
 			clinicLicense: clinicSettings?.license || "",

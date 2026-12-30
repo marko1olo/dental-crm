@@ -184,7 +184,7 @@ export async function generateYandexMedicineYmlFeed(
 			409,
 		);
 	}
-	const baseUrl = (params.basePublicUrl || org?.website || "https://dente-clinic.ru").replace(/\/+$/, "");
+	const baseUrl = (params.basePublicUrl?.trim() || org?.website?.trim() || "").replace(/\/+$/, "");
 	const clinicPhone = clinic?.phone || "";
 	const clinicId = clinic?.id || params.organizationId;
 
@@ -206,7 +206,7 @@ export async function generateYandexMedicineYmlFeed(
 			const specName = DENTAL_SPECIALTIES_RU[specCode] ?? "Врач-стоматолог";
 			setsById.set(slug, {
 				name: specName,
-				url: `${baseUrl}/doctors/${encodeURIComponent(slug)}`,
+				url: baseUrl ? `${baseUrl}/doctors/${encodeURIComponent(slug)}` : "",
 			});
 		}
 		return slug;
@@ -232,11 +232,10 @@ export async function generateYandexMedicineYmlFeed(
 		const specialtyRu =
 			DENTAL_SPECIALTIES_RU[item.specialty] ?? "Врач-стоматолог";
 		const serviceCode = item.order804nCode || item.code;
-		const serviceUrl = `${baseUrl}/services/${encodeURIComponent(item.id)}`;
+		const serviceUrl = baseUrl ? `${baseUrl}/services/${encodeURIComponent(item.id)}` : "";
 
 		offersLines.push(`      <offer id="srv-${escapeYmlXml(item.id)}" available="true">
-        <name>${escapeYmlXml(item.title)}</name>
-        <url>${escapeYmlXml(serviceUrl)}</url>
+        <name>${escapeYmlXml(item.title)}</name>${serviceUrl ? `\n        <url>${escapeYmlXml(serviceUrl)}</url>` : ""}
         <price>${priceRub}</price>
         <currencyId>RUR</currencyId>
         <categoryId>${escapeYmlXml(categoryId)}</categoryId>
@@ -276,7 +275,7 @@ export async function generateYandexMedicineYmlFeed(
 			? readBigIntPrice(docConsult.priceKopecks, docConsult.basePriceKopecks)
 			: fallbackConsultPrice;
 		const docPriceRub = formatBigIntKopecksToDecimalRub(docPriceKop);
-		const doctorPageUrl = `${baseUrl}/doctors/${encodeURIComponent(doc.id)}`;
+		const doctorPageUrl = baseUrl ? `${baseUrl}/doctors/${encodeURIComponent(doc.id)}` : "";
 		const nameParts = doc.fullName.trim().split(/\s+/).filter(Boolean);
 		const lastName = nameParts[0] ?? doc.fullName;
 		const firstName = nameParts[1] ?? "";
@@ -289,8 +288,7 @@ export async function generateYandexMedicineYmlFeed(
 			typeof expYears === "number" && Number.isInteger(expYears) && expYears >= 0;
 
 		offersLines.push(`      <offer id="doc-${escapeYmlXml(doc.id)}" group_id="doc-${escapeYmlXml(doc.id)}" available="true">
-        <name>${escapeYmlXml(`${doc.fullName} — ${specialtyRu}`)}</name>
-        <url>${escapeYmlXml(doctorPageUrl)}</url>
+        <name>${escapeYmlXml(`${doc.fullName} — ${specialtyRu}`)}</name>${doctorPageUrl ? `\n        <url>${escapeYmlXml(doctorPageUrl)}</url>` : ""}
         <price>${docPriceRub}</price>
         <currencyId>RUR</currencyId>
         <set-ids>${escapeYmlXml(setIds.join(","))}</set-ids>
@@ -316,8 +314,7 @@ export async function generateYandexMedicineYmlFeed(
 	const setsXml = [...setsById.entries()]
 		.map(
 			([id, set]) => `      <set id="${escapeYmlXml(id)}">
-        <name>${escapeYmlXml(set.name)}</name>
-        <url>${escapeYmlXml(set.url)}</url>
+        <name>${escapeYmlXml(set.name)}</name>${set.url ? `\n        <url>${escapeYmlXml(set.url)}</url>` : ""}
       </set>`,
 		)
 		.join("\n");
@@ -326,8 +323,7 @@ export async function generateYandexMedicineYmlFeed(
 <yml_catalog date="${escapeYmlXml(ymlDate)}">
   <shop>
     <name>${escapeYmlXml(clinicName)}</name>
-    <company>${escapeYmlXml(companyName)}</company>
-    <url>${escapeYmlXml(baseUrl)}</url>
+    <company>${escapeYmlXml(companyName)}</company>${baseUrl ? `\n    <url>${escapeYmlXml(baseUrl)}</url>` : ""}
     ${clinicPhone ? `<phone>${escapeYmlXml(clinicPhone)}</phone>` : ""}
     <currencies>
       <currency id="RUR" rate="1"/>

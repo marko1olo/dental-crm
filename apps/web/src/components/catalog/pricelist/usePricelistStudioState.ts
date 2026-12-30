@@ -731,7 +731,7 @@ export function usePricelistStudioState({
 
 		printPricelistA4(
 			{
-				name: clinicName || "Стоматологическая клиника",
+				name: clinicName.trim(),
 				address: clinicAddress || "",
 				phone: clinicPhone || "",
 				license: clinicLicense || "",

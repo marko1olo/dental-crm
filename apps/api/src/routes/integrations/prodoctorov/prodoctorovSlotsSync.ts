@@ -273,7 +273,7 @@ export async function generatePricelistXml(
 			),
 		);
 
-	const clinicUrl = org?.website || "https://dente-clinic.ru";
+	const clinicUrl = (org?.website ?? "").trim();
 	const clinicPhone = clinic?.phone || "";
 
 	const clinicTz = resolveValidTimeZone(clinic?.timezone);
@@ -327,8 +327,7 @@ export async function generatePricelistXml(
 <yml_catalog date="${dateStr}">
   <shop>
     <name>${escapeXml(clinicName)}</name>
-    <company>${escapeXml(companyName)}</company>
-    <url>${escapeXml(clinicUrl)}</url>
+    <company>${escapeXml(companyName)}</company>${clinicUrl ? `\n    <url>${escapeXml(clinicUrl)}</url>` : ""}
     <phone>${escapeXml(clinicPhone)}</phone>
     <currencies>
       <currency id="RUR" rate="1"/>

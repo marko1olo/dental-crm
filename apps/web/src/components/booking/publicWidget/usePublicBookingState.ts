@@ -141,7 +141,7 @@ export function usePublicBookingState(props: PublicBookingWidgetProps) {
 		}
 		return null;
 	}, [activeDoctors, selectedDoctorId, avail.selectedSlot]);
-	const selectedBranch: ClinicBranch = useMemo(() => (customBranches.length > 0 && ((initialBranchId && customBranches.find((b) => b.id === initialBranchId)) || customBranches[0])) || { id: "main-branch", name: props.clinicName?.trim() || "Стоматологическая клиника", address: "", phone: "", workHours: "", isMain: true }, [customBranches, initialBranchId, props.clinicName]);
+	const selectedBranch: ClinicBranch = useMemo(() => (customBranches.length > 0 && ((initialBranchId && customBranches.find((b) => b.id === initialBranchId)) || customBranches[0])) || { id: "main-branch", name: props.clinicName?.trim() || "", address: "", phone: "", workHours: "", isMain: true }, [customBranches, initialBranchId, props.clinicName]);
 
 	const handleStepChange = useCallback((newStep: number) => { setStep(newStep); onStepChange?.(newStep); }, [onStepChange]);
 

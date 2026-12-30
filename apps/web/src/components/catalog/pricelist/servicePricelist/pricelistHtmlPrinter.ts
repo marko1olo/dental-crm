@@ -17,7 +17,7 @@ export function generatePrintablePricelistHtml(
 	tier: PriceTierKind = "standard",
 ): string {
 	const categorySectionsHtml = generateCategorySectionsHtml(items, tier);
-	const safeClinicName = escapeHtml(clinicInfo.clinicName);
+	const safeClinicName = escapeHtml((clinicInfo.clinicName || "").trim());
 	const safeClinicAddress = escapeHtml(clinicInfo.clinicAddress);
 	const safeClinicPhone = escapeHtml(clinicInfo.clinicPhone);
 	const safeClinicLicense = escapeHtml(clinicInfo.clinicLicense);
@@ -32,7 +32,7 @@ export function generatePrintablePricelistHtml(
 <html lang="ru">
 <head>
 	<meta charset="utf-8">
-	<title>Прейскурант стоматологических услуг — ${safeClinicName}</title>
+	<title>Прейскурант стоматологических услуг${safeClinicName ? ` — ${safeClinicName}` : ""}</title>
 	<style>
 		${PRICELIST_PRINT_CSS}
 	</style>
@@ -40,7 +40,7 @@ export function generatePrintablePricelistHtml(
 <body>
 	<div class="header">
 		<div class="clinic-info">
-			<h1>${safeClinicName}</h1>
+			${safeClinicName ? `<h1>${safeClinicName}</h1>` : ""}
 			<div class="clinic-details">
 				<div>${safeClinicAddress}${clinicInfo.clinicPhone ? ` · Тел: ${safeClinicPhone}` : ""}</div>
 				<div>Лицензия на осуществление медицинской деятельности: ${safeClinicLicense}</div>

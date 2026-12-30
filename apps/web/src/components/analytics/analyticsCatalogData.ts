@@ -198,19 +198,22 @@ export function getRebookingStatus(percent: number): "critical" | "warning" | "h
 export function generatePatientRecallWhatsAppMessage(
 	patientName: string,
 	doctorName: string,
-	clinicName: string = "Стоматологическая клиника",
+	clinicName: string = "",
 	monthsInactive: number = 6,
 ): string {
 	const cleanPatient = patientName.trim();
 	const cleanDoctor = doctorName.trim() || "лечащего врача";
+	const cleanClinic = clinicName.trim();
 	const dayGreeting = cleanPatient ? `${cleanPatient}, добрый день!` : "Добрый день!";
 	const helloGreeting = cleanPatient ? `${cleanPatient}, здравствуйте!` : "Здравствуйте!";
 
 	if (monthsInactive <= 3) {
-		return `${dayGreeting} Напоминаем о плановом контрольном осмотре у ${cleanDoctor} в клинике «${clinicName}». Проверим состояние реставраций и эмали.`;
+		const clinicPart = cleanClinic ? ` в клинике «${cleanClinic}»` : "";
+		return `${dayGreeting} Напоминаем о плановом контрольном осмотре у ${cleanDoctor}${clinicPart}. Проверим состояние реставраций и эмали.`;
 	}
 	if (monthsInactive <= 6) {
-		return `${helloGreeting} Прошло 6 месяцев после завершения лечения в «${clinicName}». Самое время пройти профессиональную гигиену полости рта у ${cleanDoctor} для сохранения гарантии.`;
+		const clinicPart = cleanClinic ? ` в «${cleanClinic}»` : "";
+		return `${helloGreeting} Прошло 6 месяцев после завершения лечения${clinicPart}. Самое время пройти профессиональную гигиену полости рта у ${cleanDoctor} для сохранения гарантии.`;
 	}
 	const monthsLabel = formatPlural("ru-RU", monthsInactive, {
 		one: "{count} месяца",
@@ -218,7 +221,8 @@ export function generatePatientRecallWhatsAppMessage(
 		many: "{count} месяцев",
 		other: "{count} месяцев",
 	});
-	return `${helloGreeting} Прошло более ${monthsLabel} с вашего последнего визита к ${cleanDoctor} в «${clinicName}». Приглашаем на годовой профосмотр и диагностику для ранней профилактики.`;
+	const clinicPart = cleanClinic ? ` в «${cleanClinic}»` : "";
+	return `${helloGreeting} Прошло более ${monthsLabel} с вашего последнего визита к ${cleanDoctor}${clinicPart}. Приглашаем на годовой профосмотр и диагностику для ранней профилактики.`;
 }
 
 /**

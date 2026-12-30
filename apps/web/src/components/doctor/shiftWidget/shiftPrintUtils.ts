@@ -23,9 +23,7 @@ export function printShiftPayslip(
 	}
 
 	try {
-		const clinicName =
-			useDocumentBrandingStore.getState().clinicName ||
-			"Стоматологическая клиника";
+		const clinicName = (useDocumentBrandingStore.getState().clinicName || "").trim();
 		const earnedKop = summary.totalEarnedPayoutKop;
 		const ndflKop = calculateProgressiveNdflTax(earnedKop).ndflTaxKop;
 		const netPayoutKop = Math.max(0, earnedKop - ndflKop);
