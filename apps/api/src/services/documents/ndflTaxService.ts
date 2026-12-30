@@ -109,6 +109,115 @@ function kopecksFromStrictNumber(value: number, field: string): bigint {
 	return BigInt(value);
 }
 
+/**
+ * Безопасное приведение копеек (`bigint | number`) к `number` через SSOT `toSafeKopecksNumber`.
+ * Любые `NaN`, `Infinity`, дробные копейки и значения вне `±Number.MAX_SAFE_INTEGER` падают с `RangeError`.
+ */
+function toStrictSafeKopecks(
+	value: number | bigint | null | undefined,
+	field: string,
+): number {
+	if (typeof value === "number" && !Number.isSafeInteger(value)) {
+		throw new RangeError(
+			`${field}: ожиданы безопасные целые копейки, получено ${String(value)}.`,
+		);
+	}
+	let safe: number;
+	try {
+		safe = toSafeKopecksNumber(value, Number.NaN);
+	} catch (err: unknown) {
+		if (err instanceof RangeError) {
+			throw new RangeError(`${field}: ${err.message}`, { cause: err });
+		}
+		throw err;
+	}
+	if (!Number.isFinite(safe) || !Number.isSafeInteger(safe)) {
+		throw new RangeError(
+			`${field}: значение копеек вне безопасного целочисленного диапазона (${String(value)}).`,
+		);
+	}
+	return safe;
+}
+
+/**
+ * Разбор явных legacy-сумм Код 1 / Код 2 в `bigint` с отказом на `NaN`/`Infinity`/дробных/небезопасных числах.
+ * Отрицательные и нулевые конечные значения по-прежнему трактуются как `0n`.
+ */
+function parseExplicitCodeKopecksBigInt(
+	value: number | undefined,
+	field: string,
+): bigint {
+	if (value === undefined) return 0n;
+	if (!Number.isFinite(value) || !Number.isSafeInteger(value)) {
+		throw new RangeError(
+			`${field}: ожиданы безопасные целые копейки, получено ${String(value)}.`,
+		);
+	}
+	return value > 0 ? BigInt(value) : 0n;
+}
+
+/**
+ * Перевод количества позиции в тысячные доли (`bigint`) с проверкой конечности и безопасного диапазона.
+ */
+function quantityToMilliUnitsBigInt(
+	rawQuantity: number | undefined,
+	field: string,
+): bigint {
+	const qty = rawQuantity ?? 1;
+	if (!Number.isFinite(qty)) {
+		throw new RangeError(
+			`${field}: количество должно быть конечным числом, получено ${String(qty)}.`,
+		);
+	}
+	const scaled = Math.round(qty * 1000);
+	if (!Number.isFinite(scaled) || !Number.isSafeInteger(scaled)) {
+		throw new RangeError(
+			`${field}: масштабированное количество вне безопасного диапазона (${String(qty)}).`,
+		);
+	}
+	return BigInt(scaled);
+}
+
+/**
+ * Ловит нефинитные `NaN`/`Infinity` в legacy-полях разбиения чека до того, как `safeParse`
+ * молча сбросит `payMeta` в `{}` и потеряет ошибку данных.
+ */
+function assertNoNonFiniteLegacySplitNumbers(raw: unknown): void {
+	if (!isPlainRecord(raw)) return;
+	for (const key of [
+		"code1AmountKopecks",
+		"code2AmountKopecks",
+		"code1AmountRub",
+		"code2AmountRub",
+	] as const) {
+		const val = raw[key];
+		if (typeof val === "number" && !Number.isFinite(val)) {
+			throw new RangeError(
+				`ndfl.${key}: значение должно быть конечным числом, получено ${String(val)}.`,
+			);
+		}
+	}
+	const listCandidates: unknown[] = [raw["items"], raw["positions"], raw["serviceLines"]];
+	const fr = raw["fiscalReceipt"];
+	if (isPlainRecord(fr)) {
+		listCandidates.push(fr["items"]);
+	}
+	for (const list of listCandidates) {
+		if (!Array.isArray(list)) continue;
+		for (const item of list) {
+			if (!isPlainRecord(item)) continue;
+			for (const numKey of ["quantity", "amountKopecks", "priceRub"] as const) {
+				const val = item[numKey];
+				if (typeof val === "number" && !Number.isFinite(val)) {
+					throw new RangeError(
+						`receiptItem.${numKey}: значение должно быть конечным числом, получено ${String(val)}.`,
+					);
+				}
+			}
+		}
+	}
+}
+
 const receiptItemLikeSchema = z.object({
 	id: z.string().optional(),
 	name: z.string().optional(),
@@ -117,9 +226,9 @@ const receiptItemLikeSchema = z.object({
 	// Копейки — только целые: дробное значение на входе НДФЛ-расчёта — грязные
 	// данные, а не повод для тихого округления (мандат 8bm).
 	amountKopecks: z.number().int().optional(),
-	amountRub: z.union([z.number(), z.string()]).optional(),
-	priceRub: z.number().optional(),
-	quantity: z.number().optional(),
+	amountRub: z.union([z.number().finite(), z.string()]).optional(),
+	priceRub: z.number().finite().optional(),
+	quantity: z.number().finite().optional(),
 });
 
 const paymentSplitMetadataSchema = z.object({
@@ -130,9 +239,9 @@ const paymentSplitMetadataSchema = z.object({
 	category: z.string().optional(),
 	code804n: z.string().optional(),
 	code1AmountKopecks: z.number().int().optional(),
-	code1AmountRub: z.number().optional(),
+	code1AmountRub: z.number().finite().optional(),
 	code2AmountKopecks: z.number().int().optional(),
-	code2AmountRub: z.number().optional(),
+	code2AmountRub: z.number().finite().optional(),
 	items: z.array(receiptItemLikeSchema).optional(),
 	positions: z.array(receiptItemLikeSchema).optional(),
 	serviceLines: z.array(receiptItemLikeSchema).optional(),
@@ -320,11 +429,9 @@ export class NdflTaxService {
 		// 1. Проверка задолженности и анонимности (ст. 219 НК РФ, Приказ ФНС от 08.11.2023 № ЕА-7-11/824@)
 		const patientBalanceKop = Reflect.get(patient, "balanceKopecks");
 		const rawBalanceKop =
-			typeof patientBalanceKop === "number"
-				? patientBalanceKop
-				: typeof patientBalanceKop === "bigint"
-					? Number(patientBalanceKop)
-					: parseKopecks(patient.balanceRub);
+			typeof patientBalanceKop === "number" || typeof patientBalanceKop === "bigint"
+				? toStrictSafeKopecks(patientBalanceKop, "patient.balanceKopecks")
+				: parseKopecks(patient.balanceRub);
 		const debtRub = rawBalanceKop < 0 ? rublesFromKopecks(Math.abs(rawBalanceKop)) : 0;
 		let isBlocked = false;
 		let blockReason: string | null = null;
@@ -546,6 +653,9 @@ export class NdflTaxService {
 		for (const pay of periodPayments) {
 			const fallbackReceiptCode = formatShortEntityCode(pay.id, 8);
 			const parsedMeta = paymentSplitMetadataSchema.safeParse(pay);
+			if (!parsedMeta.success) {
+				assertNoNonFiniteLegacySplitNumbers(pay);
+			}
 			const payMeta = parsedMeta.success ? parsedMeta.data : {};
 
 			const serviceName =
@@ -936,8 +1046,8 @@ export class NdflTaxService {
 			const items: ReceiptItemLike[] = payMeta.items || payMeta.positions || payMeta.serviceLines || payMeta.fiscalReceipt?.items || [];
 
 			if (c1Explicit !== undefined || c2Explicit !== undefined) {
-				const c1RawBi = c1Explicit !== undefined && c1Explicit > 0 ? BigInt(Math.round(c1Explicit)) : 0n;
-				const c2RawBi = c2Explicit !== undefined && c2Explicit > 0 ? BigInt(Math.round(c2Explicit)) : 0n;
+				const c1RawBi = parseExplicitCodeKopecksBigInt(c1Explicit, "ndfl.code1AmountKopecks");
+				const c2RawBi = parseExplicitCodeKopecksBigInt(c2Explicit, "ndfl.code2AmountKopecks");
 				let splitCode1KopBi = 0n;
 				let splitCode2KopBi = 0n;
 				if (c1Explicit !== undefined && c2Explicit !== undefined) {
@@ -969,7 +1079,9 @@ export class NdflTaxService {
 						receiptDate,
 						serviceName: `${serviceName} (Код 1: стандартное лечение)`,
 						deductionCode: "1",
-						amountRub: rublesFromKopecks(Number(splitCode1KopBi)),
+						amountRub: rublesFromKopecks(
+							toStrictSafeKopecks(splitCode1KopBi, "ndfl.splitCode1Kopecks"),
+						),
 						isExcluded: false,
 					});
 				}
@@ -982,7 +1094,9 @@ export class NdflTaxService {
 						receiptDate,
 						serviceName: `${serviceName} (Код 2: дорогостоящее лечение, ПП РФ №458)`,
 						deductionCode: "2",
-						amountRub: rublesFromKopecks(Number(splitCode2KopBi)),
+						amountRub: rublesFromKopecks(
+							toStrictSafeKopecks(splitCode2KopBi, "ndfl.splitCode2Kopecks"),
+						),
 						isExcluded: false,
 					});
 				}
@@ -1003,7 +1117,7 @@ export class NdflTaxService {
 								? BigInt(parseKopecks(item.amountRub))
 								: typeof item.priceRub === "number"
 									? (BigInt(parseKopecks(item.priceRub)) *
-											BigInt(Math.round((item.quantity ?? 1) * 1000)) +
+											quantityToMilliUnitsBigInt(item.quantity, "receiptItem.quantity") +
 											500n) /
 										1000n
 									: 0n;
@@ -1019,7 +1133,9 @@ export class NdflTaxService {
 							receiptDate,
 							serviceName: item.name || "Сопутствующий товар",
 							deductionCode: "1",
-							amountRub: rublesFromKopecks(Number(itemKopBi)),
+							amountRub: rublesFromKopecks(
+								toStrictSafeKopecks(itemKopBi, "ndfl.excludedItemKopecks"),
+							),
 							isExcluded: true,
 							exclusionReason: "Сопутствующий товар (ст. 219 НК РФ)",
 						});
@@ -1062,7 +1178,9 @@ export class NdflTaxService {
 							receiptDate,
 							serviceName: entry.name,
 							deductionCode: entry.code,
-							amountRub: rublesFromKopecks(Number(scaledKopBi)),
+							amountRub: rublesFromKopecks(
+								toStrictSafeKopecks(scaledKopBi, "ndfl.scaledItemKopecks"),
+							),
 							isExcluded: false,
 						});
 					}
@@ -1089,20 +1207,26 @@ export class NdflTaxService {
 		}
 
 		const splitSummary = calculateNdflDeductionSplitBigInt(splitLines, targetYear);
-		const code1TotalRub = rublesFromKopecks(Number(splitSummary.code1NetKopecks));
-		const code2TotalRub = rublesFromKopecks(Number(splitSummary.code2NetKopecks));
-		const totalEligibleRub = rublesFromKopecks(
-			Number(splitSummary.totalPaidNetKopecks),
+		const code1TotalRub = rublesFromKopecks(
+			toStrictSafeKopecks(splitSummary.code1NetKopecks, "ndfl.code1NetKopecks"),
 		);
-		const code1LimitRub = rublesFromKopecks(Number(splitSummary.code1LimitKopecks));
+		const code2TotalRub = rublesFromKopecks(
+			toStrictSafeKopecks(splitSummary.code2NetKopecks, "ndfl.code2NetKopecks"),
+		);
+		const totalEligibleRub = rublesFromKopecks(
+			toStrictSafeKopecks(splitSummary.totalPaidNetKopecks, "ndfl.totalPaidNetKopecks"),
+		);
+		const code1LimitRub = rublesFromKopecks(
+			toStrictSafeKopecks(splitSummary.code1LimitKopecks, "ndfl.code1LimitKopecks"),
+		);
 		const code1EligibleRub = rublesFromKopecks(
-			Number(splitSummary.code1EligibleKopecks),
+			toStrictSafeKopecks(splitSummary.code1EligibleKopecks, "ndfl.code1EligibleKopecks"),
 		);
 		const refund13 = rublesFromKopecks(
-			Number(splitSummary.estimatedRefund13Kopecks),
+			toStrictSafeKopecks(splitSummary.estimatedRefund13Kopecks, "ndfl.estimatedRefund13Kopecks"),
 		);
 		const refund15 = rublesFromKopecks(
-			Number(splitSummary.estimatedRefund15Kopecks),
+			toStrictSafeKopecks(splitSummary.estimatedRefund15Kopecks, "ndfl.estimatedRefund15Kopecks"),
 		);
 
 		const validationIssues: FnsPreflightIssue[] = [];
@@ -1158,9 +1282,13 @@ export class NdflTaxService {
 			totalEligibleKopecks: splitSummary.totalEligibleKopecks.toString(),
 			estimatedRefund13Kopecks: splitSummary.estimatedRefund13Kopecks.toString(),
 			estimatedRefund15Kopecks: splitSummary.estimatedRefund15Kopecks.toString(),
-			excludedNonMedicalGoodsRub: rublesFromKopecks(Number(excludedNonMedicalKopecks)),
+			excludedNonMedicalGoodsRub: rublesFromKopecks(
+				toStrictSafeKopecks(excludedNonMedicalKopecks, "ndfl.excludedNonMedicalKopecks"),
+			),
 			excludedNonMedicalCount,
-			excludedDmsInsuranceRub: rublesFromKopecks(Number(excludedDmsKopecks)),
+			excludedDmsInsuranceRub: rublesFromKopecks(
+				toStrictSafeKopecks(excludedDmsKopecks, "ndfl.excludedDmsKopecks"),
+			),
 			excludedDmsCount,
 			receipts,
 			validationIssues,

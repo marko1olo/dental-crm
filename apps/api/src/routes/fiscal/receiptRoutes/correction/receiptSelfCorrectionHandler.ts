@@ -49,10 +49,14 @@ export async function handleFiscalSelfCorrection(
 		rawBody && typeof rawBody === "object" && !Array.isArray(rawBody)
 			? Object.fromEntries(Object.entries(rawBody))
 			: {};
-	const rawDocDate =
-		typeof body["correctionDocDate"] === "string"
-			? body["correctionDocDate"]
-			: todayDateKeyInTimeZone(resolveValidIanaTimeZone(await clinicTimeZone(orgId)));
+	let knownClinicTimeZone: string | null | undefined;
+	let rawDocDate: string;
+	if (typeof body["correctionDocDate"] === "string") {
+		rawDocDate = body["correctionDocDate"];
+	} else {
+		knownClinicTimeZone = await clinicTimeZone(orgId);
+		rawDocDate = todayDateKeyInTimeZone(resolveValidIanaTimeZone(knownClinicTimeZone));
+	}
 	// Приказ ФНС от 14.09.2020 № ЕД-7-20/662@, Табл. 122 прим. 2: при самостоятельной коррекции в ФФД 1.2
 	// тег 1179 не заполняется (передаём null, без фейкового номера «АКТ-САМОКОРРЕКЦИЯ»).
 	const normalizedInput = {
@@ -189,7 +193,12 @@ export async function handleFiscalSelfCorrection(
 			})
 			.returning();
 
-		return { kind: "buffered" as const, queueRow };
+		const timeZone =
+			knownClinicTimeZone !== undefined
+				? knownClinicTimeZone
+				: await clinicTimeZone(orgId, tx);
+
+		return { kind: "buffered" as const, queueRow, timeZone };
 	});
 
 	if (preflight.kind === "conflict") {
@@ -215,7 +224,10 @@ export async function handleFiscalSelfCorrection(
 	const queueRow = preflight.queueRow;
 
 	// Phase 2: Hardware Network I/O OUTSIDE database transaction
-	const printResult = await LanKktDriverService.printFiscalReceipt(compiled);
+	const printResult = await LanKktDriverService.printFiscalReceipt(
+		compiled,
+		preflight.timeZone ? { timeZone: preflight.timeZone } : undefined,
+	);
 	const isOffline = printResult.status === "hardware_offline";
 	const now = new Date();
 

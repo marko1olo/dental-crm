@@ -109,6 +109,7 @@ async function executeShiftAction(
 					fiscalDocNumber,
 					fiscalSign,
 					operationType: 1,
+					...(cfg.timeZone ? { timeZone: cfg.timeZone } : {}),
 				});
 			}
 
@@ -136,7 +137,7 @@ async function executeShiftAction(
 					errorCode: cmdRes.errorCode ? `SHTRIKH_ERR_${cmdRes.errorCode}` : labels.shtrikhErr,
 					errorMessage:
 						cmdRes.errorMessage ||
-						`Ошибка выполнения операции ${action} на ШТРИХ-М (${cfg.host}:${cfg.port})`,
+						`Ошибка взаимодействия со ШТРИХ-М ${labels.ctx} (${cfg.host}:${cfg.port})`,
 				};
 			}
 
@@ -175,6 +176,7 @@ async function executeShiftAction(
 							fiscalDocNumber,
 							fiscalSign,
 							operationType: 1,
+							...(cfg.timeZone ? { timeZone: cfg.timeZone } : {}),
 						})
 					: undefined;
 

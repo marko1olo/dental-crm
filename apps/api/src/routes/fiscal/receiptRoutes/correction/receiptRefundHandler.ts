@@ -33,6 +33,7 @@ import {
 import { ensureOrganizationCashBoxes } from "../../../../db/seeds/seed_cash_and_reasons.js";
 import { LanKktDriverService } from "../../../../services/hardware/index.js";
 import { FiscalReceiptFactory } from "../../../../services/kkt/FiscalReceiptFactory.js";
+import { clinicTimeZone } from "../../../../services/reports/managerReports/timezone.js";
 import { isValidUuid } from "../../../../utils/httpIdempotency.js";
 import { revertTreatmentItemsOnFullRefundTx } from "../../../billingRoutes/invoiceBalanceReconciler.js";
 import { reconcileInvoiceBalanceInDb } from "../../../payments/sberWebhook/paymentStateTransition.js";
@@ -692,11 +693,14 @@ export async function handleFiscalRefund(
 			})
 			.returning();
 
+		const timeZone = await clinicTimeZone(orgId, tx);
+
 		return {
 			kind: "buffered" as const,
 			queueRow,
 			compiled,
 			originalPaymentMethod,
+			timeZone,
 		};
 	});
 
@@ -767,7 +771,10 @@ export async function handleFiscalRefund(
 	const compiled = preflight.compiled;
 
 	// Phase 2: Physical KKT network I/O strictly OUTSIDE database transaction
-	const printResult = await LanKktDriverService.printFiscalReceipt(compiled);
+	const printResult = await LanKktDriverService.printFiscalReceipt(
+		compiled,
+		preflight.timeZone ? { timeZone: preflight.timeZone } : undefined,
+	);
 	const isOffline = printResult.status === "hardware_offline";
 	const now = new Date();
 
