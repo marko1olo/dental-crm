@@ -121,7 +121,7 @@
 	align-items: center;
 	gap: 0.5rem;
 	padding: 0.5rem 1rem;
-	background: var(--warn-bg, var(--warning-soft));
+	background: var(--warn-bg);
 	color: var(--warn-fg);
 	font-size: 0.8125rem;
 	border-bottom: 1px solid var(--line);

@@ -34,7 +34,7 @@
 	align-items: center;
 	justify-content: center;
 	margin: 0 auto 12px;
-	background: var(--bad-bg, var(--rust-soft));
+	background: var(--bad-bg);
 	color: var(--bad-fg);
 	border: 1px solid var(--line);
 }

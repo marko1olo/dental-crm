@@ -373,12 +373,12 @@
 
 .dnt-pill-dot--busy {
 	background: var(--bad-fg);
-	box-shadow: 0 0 0 2px var(--bad-bg, rgba(239, 68, 68, 0.18));
+	box-shadow: 0 0 0 2px var(--bad-bg);
 }
 
 .dnt-pill-dot--pause {
 	background: var(--warn-fg);
-	box-shadow: 0 0 0 2px var(--warn-bg, rgba(245, 158, 11, 0.2));
+	box-shadow: 0 0 0 2px var(--warn-bg);
 }
 
 .dnt-pill-dot--offline {

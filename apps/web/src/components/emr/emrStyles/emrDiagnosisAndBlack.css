@@ -42,4 +42,4 @@
 }
 .emr-studio-status-badge.approved { background: var(--ok-bg); color: var(--ok-fg); border: 1px solid var(--ok-border); }
 .emr-studio-status-badge.rejected_with_remarks { background: var(--danger-bg, rgba(239, 68, 68, 0.15)); color: var(--danger-fg, #b91c1c); border: 1px solid var(--danger-border, #fca5a5); }
-.emr-studio-status-badge.pending { background: var(--warn-bg, rgba(245, 158, 11, 0.15)); color: var(--warn-fg); border: 1px solid var(--warn-border, #fde68a); }
+.emr-studio-status-badge.pending { background: var(--warn-bg); color: var(--warn-fg); border: 1px solid var(--warn-border, #fde68a); }

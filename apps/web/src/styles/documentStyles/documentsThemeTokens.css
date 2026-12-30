@@ -17,7 +17,7 @@
 	--doc-accent: var(--teal);
 	--doc-accent-hover: var(--teal-dark, #0f766e);
 	--doc-accent-surface: var(--teal-surface, rgba(13, 148, 136, 0.08));
-	--doc-badge-draft-bg: var(--warn-bg, rgba(245, 158, 11, 0.1));
+	--doc-badge-draft-bg: var(--warn-bg);
 	--doc-badge-draft-fg: var(--warn-fg);
 	--doc-badge-issued-bg: var(--ok-bg);
 	--doc-badge-issued-fg: var(--ok-fg);

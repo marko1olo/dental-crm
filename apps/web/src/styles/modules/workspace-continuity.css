@@ -5,7 +5,7 @@
    LAN/Offline synchronization indicators, telegram handoff, hero guidance.
    ========================================================================== */
 .hero-call-guidance {
-	background: var(--warn-bg, #fef3c7);
+	background: var(--warn-bg);
 	border: 1px solid var(--warn-border, rgba(217, 119, 6, 0.3));
 	border-radius: 8px;
 	color: var(--warn-fg);

@@ -19,14 +19,14 @@
 }
 
 .mdlp-status-badge.warning {
-	background: var(--warn-bg, var(--warning-soft));
+	background: var(--warn-bg);
 	color: var(--warn-fg);
 	border-color: var(--warn-fg);
 }
 
 .mdlp-status-badge.expired,
 .mdlp-status-badge.invalid {
-	background: var(--bad-bg, var(--danger-soft));
+	background: var(--bad-bg);
 	color: var(--bad-fg);
 	border-color: var(--bad-fg);
 }

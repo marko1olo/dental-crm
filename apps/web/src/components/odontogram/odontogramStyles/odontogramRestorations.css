@@ -35,13 +35,13 @@
 }
 
 .tooth-menu-btn.implant {
-	background-color: var(--warn-bg, rgba(245, 158, 11, 0.12));
+	background-color: var(--warn-bg);
 	color: var(--warn-fg);
 	border-color: var(--warn-fg);
 }
 
 .tooth-menu-btn.implant:hover {
-	background-color: var(--warn-bg, rgba(245, 158, 11, 0.2));
+	background-color: var(--warn-bg);
 	border-color: var(--warn-fg);
 	opacity: 0.9;
 }

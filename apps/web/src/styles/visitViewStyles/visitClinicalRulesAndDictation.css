@@ -29,7 +29,7 @@
 /* Dictation Recording State */
 .recording-icon-pulse {
 	border-radius: 50%;
-	background-color: var(--bad-bg, rgba(239, 68, 68, 0.1));
+	background-color: var(--bad-bg);
 	color: var(--bad-fg);
 }
 

@@ -38,13 +38,13 @@
 }
 
 .tooth-menu-btn.caries {
-	background-color: var(--bad-bg, rgba(239, 68, 68, 0.1));
+	background-color: var(--bad-bg);
 	color: var(--bad-fg);
 	border-color: var(--bad-fg);
 }
 
 .tooth-menu-btn.caries:hover {
-	background-color: var(--bad-bg, rgba(239, 68, 68, 0.15));
+	background-color: var(--bad-bg);
 	border-color: var(--bad-fg);
 	opacity: 0.9;
 }

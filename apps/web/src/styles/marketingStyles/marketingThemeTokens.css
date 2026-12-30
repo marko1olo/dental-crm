@@ -13,9 +13,9 @@
 	--mkt-paper-soft: var(--paper-soft, #f8fafc);
 	--mkt-badge-ok-bg: var(--ok-bg);
 	--mkt-badge-ok-fg: var(--ok-fg);
-	--mkt-badge-warn-bg: var(--warn-bg, rgba(245, 158, 11, 0.12));
+	--mkt-badge-warn-bg: var(--warn-bg);
 	--mkt-badge-warn-fg: var(--warn-fg);
-	--mkt-badge-danger-bg: var(--bad-bg, rgba(239, 68, 68, 0.12));
+	--mkt-badge-danger-bg: var(--bad-bg);
 	--mkt-badge-danger-fg: var(--bad-fg);
 }
 
@@ -29,12 +29,6 @@
 	--mkt-paper-card: var(--paper);
 	--mkt-paper-soft: var(--paper-soft, rgba(255, 255, 255, 0.04));
 	--mkt-accent-surface: rgba(13, 148, 136, 0.18);
-	--mkt-badge-ok-bg: rgba(16, 185, 129, 0.2);
-	--mkt-badge-ok-fg: #34d399;
-	--mkt-badge-warn-bg: rgba(245, 158, 11, 0.2);
-	--mkt-badge-warn-fg: #fbbf24;
-	--mkt-badge-danger-bg: rgba(239, 68, 68, 0.2);
-	--mkt-badge-danger-fg: #f87171;
 }
 
 .marketing-zone {

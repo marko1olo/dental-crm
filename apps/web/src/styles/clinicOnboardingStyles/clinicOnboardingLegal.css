@@ -43,7 +43,7 @@
 }
 
 .save-state-error {
-	background: var(--bad-bg, #fff1ee);
+	background: var(--bad-bg);
 	color: var(--red, #8f2f20);
 }
 

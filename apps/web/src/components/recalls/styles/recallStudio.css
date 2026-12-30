@@ -251,7 +251,7 @@
 }
 
 .recall-studio-badge--due {
-	background: var(--warn-bg, var(--paper-soft));
+	background: var(--warn-bg);
 	color: var(--warn-fg);
 	border-color: var(--warn-fg);
 }

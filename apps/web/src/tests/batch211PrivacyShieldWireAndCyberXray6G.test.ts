@@ -595,14 +595,38 @@ describe("Batch 211: Privacy Shield CSS wiring, DOM lifecycle & cyber_xray canon
 		}
 		assert.deepEqual(typos, [], `Residual cyber-xray typos found: ${typos.join(", ")}`);
 
-		// marketingThemeTokens.css cyber_xray rule & badge contrast on cyber_xray surfaces
+		// marketingThemeTokens.css cyber_xray rule & badge contrast on cyber_xray surfaces (resolved from :root + 01-tokens.css)
 		const mktAst = parseCssFile(path.join(WEB_SRC, "styles/marketingStyles/marketingThemeTokens.css"));
+		let mktRootRule: Rule | null = null;
 		let mktCyberRule: Rule | null = null;
 		mktAst.walkRules((rule) => {
+			if (rule.selector.trim() === ":root") mktRootRule = rule;
 			if (rule.selector.includes('[data-theme="cyber_xray"]')) mktCyberRule = rule;
 		});
+		assert.ok(mktRootRule, "marketingThemeTokens.css missing :root rule");
 		assert.ok(mktCyberRule, "marketingThemeTokens.css missing [data-theme=\"cyber_xray\"] rule");
-		const mktDecls = getDeclMap(mktCyberRule);
+		const mktRootDecls = getDeclMap(mktRootRule);
+		const mktCyberDecls = getDeclMap(mktCyberRule);
+		const resolveMktCyber = (prop: string) => {
+			const raw = mktCyberDecls.get(prop) ?? mktRootDecls.get(prop) ?? "";
+			const varMatch = /^var\(\s*(--[^,)\s]+)\s*\)$/.exec(raw);
+			const tok = varMatch?.[1];
+			return parseColor(tok ? (resolveToken(PARSED_TOKENS, tok, "cyber_xray")?.value ?? "") : raw);
+		};
+		for (const badgeProp of [
+			"--mkt-badge-ok-bg",
+			"--mkt-badge-ok-fg",
+			"--mkt-badge-warn-bg",
+			"--mkt-badge-warn-fg",
+			"--mkt-badge-danger-bg",
+			"--mkt-badge-danger-fg",
+		] as const) {
+			assert.equal(
+				mktCyberDecls.has(badgeProp),
+				false,
+				`marketingThemeTokens.css dark block must not override ${badgeProp} with stale raw literal`,
+			);
+		}
 		for (const surfaceTok of ["--paper", "--paper-strong"] as const) {
 			const base = parseColor(resolveToken(PARSED_TOKENS, surfaceTok, "cyber_xray")?.value ?? "");
 			for (const [fgTok, bgTok] of [
@@ -610,8 +634,8 @@ describe("Batch 211: Privacy Shield CSS wiring, DOM lifecycle & cyber_xray canon
 				["--mkt-badge-warn-fg", "--mkt-badge-warn-bg"],
 				["--mkt-badge-danger-fg", "--mkt-badge-danger-bg"],
 			] as const) {
-				const fg = parseColor(mktDecls.get(fgTok) ?? "");
-				const bgOverlay = parseColor(mktDecls.get(bgTok) ?? "");
+				const fg = resolveMktCyber(fgTok);
+				const bgOverlay = resolveMktCyber(bgTok);
 				const bg = alphaOver(bgOverlay, base);
 				const ratio = contrastRatio(fg, bg);
 				assert.ok(ratio >= 4.5, `cyber_xray marketing ${fgTok} on ${bgTok}/${surfaceTok} = ${ratio.toFixed(2)}:1 < 4.5:1`);

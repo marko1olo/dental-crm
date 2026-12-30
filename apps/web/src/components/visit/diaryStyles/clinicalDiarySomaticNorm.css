@@ -70,12 +70,12 @@
 .clinical-diary__btn--danger,
 .vde-043__btn--danger {
 	color: var(--bad-fg);
-	border-color: var(--bad-bg, rgba(185, 28, 28, 0.25));
+	border-color: var(--bad-bg);
 	background: transparent;
 }
 
 .clinical-diary__btn--danger:hover:not(:disabled),
 .vde-043__btn--danger:hover:not(:disabled) {
-	background: var(--bad-bg, rgba(185, 28, 28, 0.1));
+	background: var(--bad-bg);
 	color: var(--bad-fg);
 }

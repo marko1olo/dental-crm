@@ -104,7 +104,7 @@
 }
 
 .audit-integrity-banner.invalid {
-	background: var(--bad-bg, rgba(239, 68, 68, 0.12));
+	background: var(--bad-bg);
 	color: var(--bad-fg);
 }
 
@@ -214,8 +214,8 @@
 
 /* Anomalies Alert Box */
 .audit-anomalies-box {
-	background: var(--warn-bg, rgba(245, 158, 11, 0.08));
-	border: 1px solid var(--warn-bg, rgba(245, 158, 11, 0.3));
+	background: var(--warn-bg);
+	border: 1px solid var(--warn-bg);
 	border-radius: 8px;
 	padding: 0.5rem 0.75rem;
 	display: flex;
@@ -316,7 +316,7 @@
 }
 
 .audit-filter-toggle-btn.active {
-	background: var(--bad-bg, rgba(239, 68, 68, 0.12));
+	background: var(--bad-bg);
 	color: var(--bad-fg);
 	border-color: rgba(239, 68, 68, 0.4);
 }
