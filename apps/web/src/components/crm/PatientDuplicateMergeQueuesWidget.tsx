@@ -173,7 +173,7 @@ export const PatientDuplicateMergeQueuesWidget: React.FC<PatientDuplicateMergeQu
 
 			{error ? (
 				<div className="ops-notice ops-notice--error flex flex-wrap items-center justify-between gap-2" role="alert">
-					<span>Не удалось загрузить дубли: {error}</span>
+					<span>{error}</span>
 					<DenteButton
 						type="button"
 						variant="secondary"

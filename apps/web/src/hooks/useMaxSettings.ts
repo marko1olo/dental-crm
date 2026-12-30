@@ -42,7 +42,7 @@ import { logger } from "../utils/logger";
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { isPlainRecord, unwrapApiEnvelope } from "../lib/apiResponseHandler";
+import { getErrorStatus, isPlainRecord, unwrapApiEnvelope } from "../lib/apiResponseHandler";
 
 import {
 	denteClinicalMutationHeaders,
@@ -167,12 +167,6 @@ function isPlainObject(value: unknown): value is object {
 
 function propOf(value: unknown, key: string): unknown {
 	return isPlainObject(value) ? Reflect.get(value, key) : undefined;
-}
-
-function extractHttpStatus(err: unknown): number | null {
-	return typeof err === "object" && err !== null && "status" in err && typeof err.status === "number"
-		? err.status
-		: null;
 }
 
 /** Непустая строка или заранее заданная подпись. Никогда не undefined. */
@@ -379,7 +373,7 @@ export function useMaxSettings() {
 			showToast(
 				actionFailureToast(
 					"Настройки MAX не загружены",
-					extractHttpStatus(err),
+					getErrorStatus(err),
 				),
 				"error",
 			);
@@ -479,7 +473,7 @@ export function useMaxSettings() {
 			showToast(
 				actionFailureToast(
 					"Настройки MAX не сохранены",
-					extractHttpStatus(err),
+					getErrorStatus(err),
 				),
 				"error",
 			);

@@ -207,7 +207,11 @@ describe("patientDuplicatesApi runtime Zod contract validation", () => {
 					(err: unknown) =>
 						err instanceof HttpResponseError &&
 						err.status === 500 &&
-						err.message === "Сервер ответил 500",
+						err.code === "NO_SERVER_MESSAGE" &&
+						err.message.includes("Список дублей не загружен") &&
+						err.message.includes("сервер не смог выполнить запрос") &&
+						!err.message.includes("Сервер ответил") &&
+						!err.message.includes("500"),
 				);
 			},
 		);

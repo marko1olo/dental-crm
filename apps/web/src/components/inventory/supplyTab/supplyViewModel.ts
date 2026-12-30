@@ -1,6 +1,6 @@
 import type { ReorderSuggestionsResponse } from "@dental/shared";
 import { formatKopecksHumanRu } from "@dental/shared";
-import { HttpResponseError, sanitizeServerErrorMessage } from "../../../lib/apiResponseHandler.js";
+import { HttpResponseError, getErrorStatus, sanitizeServerErrorMessage } from "../../../lib/apiResponseHandler.js";
 import type {
 	ProcurementForecastData,
 	ProcurementForecastItem,
@@ -149,13 +149,6 @@ export function getDocumentChannelLabel(
 	}
 }
 
-export function extractHttpStatus(err: unknown): number | null {
-	if (err instanceof HttpResponseError) {
-		return err.status;
-	}
-	return null;
-}
-
 export function isAbortRequestError(err: unknown): boolean {
 	return err instanceof Error && err.name === "AbortError";
 }
@@ -174,7 +167,7 @@ export function toSectionFailureState<T>(
 	err: unknown,
 	fallbackMessage: string,
 ): SupplySectionState<T> {
-	const status = extractHttpStatus(err);
+	const status = getErrorStatus(err);
 	if (status === 403) {
 		return {
 			status: "forbidden",

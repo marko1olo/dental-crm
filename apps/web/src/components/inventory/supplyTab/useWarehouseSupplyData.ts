@@ -14,9 +14,9 @@ import {
 	type UpsertSupplierSkuMappingPayload,
 } from "../../../lib/managerialPnlApi.js";
 import { fetchInventoryReorderSuggestionsApi } from "../../../services/inventoryApi.js";
+import { getErrorStatus } from "../../../lib/apiResponseHandler.js";
 import { clientLogger } from "../../../services/logging/clientLogger.js";
 import {
-	extractHttpStatus,
 	isAbortRequestError,
 	toSectionFailureState,
 	type SupplyDataBundle,
@@ -45,7 +45,7 @@ function logSupplyFetchFailure(
 	organizationId: string,
 ): void {
 	// 403 is an expected RBAC outcome for non-executive roles: no toast or noisy error log.
-	if (extractHttpStatus(err) === 403 || isAbortRequestError(err)) {
+	if (getErrorStatus(err) === 403 || isAbortRequestError(err)) {
 		return;
 	}
 	clientLogger.warn(`[useWarehouseSupplyData] Ошибка загрузки ${sectionLabel}`, err, {

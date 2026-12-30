@@ -1,6 +1,7 @@
 import type { PatientRecallRecord } from "./recallRecordTypes";
 import { clientLogger } from "../../services/logging/clientLogger";
-import { isPlainRecord, unwrapApiEnvelope } from "../../lib/apiResponseHandler";
+import { HttpResponseError, isPlainRecord, unwrapApiEnvelope } from "../../lib/apiResponseHandler";
+import { actionFailureToast } from "../../lib/panelStateText";
 import type { RecallInviteRequest, RecallInviteResponse } from "@dental/shared/recalls";
 import {
 	checkNotificationSpamCollision,
@@ -46,26 +47,48 @@ export async function sendRecallCandidateInvite(
 	});
 
 	let raw: unknown = {};
+	let jsonParseFailed = false;
 	try {
 		raw = await response.json();
 	} catch (parseErr) {
+		jsonParseFailed = true;
 		clientLogger.warn("[recallMessagingApi] Failed to parse response JSON:", parseErr);
 	}
 	const unwrapped = unwrapApiEnvelope(raw);
 	const payload = isPlainRecord(unwrapped) ? unwrapped : null;
-	const payloadMessage = typeof payload?.message === "string" ? payload.message : undefined;
+	const trimmedMessage =
+		typeof payload?.message === "string" && payload.message.trim().length > 0
+			? payload.message.trim()
+			: undefined;
 	if (!response.ok) {
-		throw new Error(payloadMessage || `Сервер ответил ошибкой ${response.status}`);
+		if (trimmedMessage !== undefined) {
+			throw new HttpResponseError(trimmedMessage, response.status);
+		}
+		throw new HttpResponseError(
+			actionFailureToast("Не удалось отправить приглашение", response.status),
+			response.status,
+			{ code: "NO_SERVER_MESSAGE" },
+		);
+	}
+	if (jsonParseFailed) {
+		throw new HttpResponseError(
+			"Не удалось прочитать ответ сервера — проверьте, ушло ли приглашение, перед повторной отправкой.",
+			response.status,
+			{ code: "NO_SERVER_MESSAGE" },
+		);
 	}
 
 	const outboxId = typeof payload?.outboxId === "string" ? payload.outboxId : undefined;
 	const duplicate = typeof payload?.duplicate === "boolean" ? payload.duplicate : undefined;
+	const ok = Boolean(payload?.ok);
 	return {
-		ok: Boolean(payload?.ok),
+		ok,
 		outboxId,
 		duplicate,
-		message: payloadMessage || (duplicate
+		message: trimmedMessage || (duplicate
 			? "Этого пациента уже приглашали в этом месяце — повторное сообщение не отправлено."
-			: "Приглашение поставлено в очередь."),
+			: ok
+				? "Приглашение поставлено в очередь."
+				: "Не удалось подтвердить отправку приглашения — проверьте журнал сообщений."),
 	};
 }

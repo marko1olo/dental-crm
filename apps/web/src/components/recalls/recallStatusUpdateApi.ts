@@ -1,5 +1,6 @@
 import { clientLogger } from "../../services/logging/clientLogger";
-import { isPlainRecord, unwrapApiEnvelope } from "../../lib/apiResponseHandler";
+import { HttpResponseError, isPlainRecord, unwrapApiEnvelope } from "../../lib/apiResponseHandler";
+import { actionFailureToast } from "../../lib/panelStateText";
 
 export interface RecallStatusUpdateRequest {
 	readonly patientId: string;
@@ -34,22 +35,41 @@ export async function sendRecallCandidateStatusUpdate(
 		},
 	);
 	let raw: unknown = {};
+	let jsonParseFailed = false;
 	try {
 		raw = await response.json();
 	} catch (parseErr) {
+		jsonParseFailed = true;
 		clientLogger.warn("[recallStatusUpdateApi] Failed to parse response JSON:", parseErr);
 	}
 	const unwrapped = unwrapApiEnvelope(raw);
 	const payload = isPlainRecord(unwrapped) ? unwrapped : null;
-	const payloadMessage = typeof payload?.message === "string" ? payload.message : undefined;
+	const trimmedMessage =
+		typeof payload?.message === "string" && payload.message.trim().length > 0
+			? payload.message.trim()
+			: undefined;
 	if (!response.ok) {
-		throw new Error(payloadMessage || `Сервер ответил ошибкой ${response.status}`);
+		if (trimmedMessage !== undefined) {
+			throw new HttpResponseError(trimmedMessage, response.status);
+		}
+		throw new HttpResponseError(
+			actionFailureToast("Статус приглашения не обновлён", response.status),
+			response.status,
+			{ code: "NO_SERVER_MESSAGE" },
+		);
+	}
+	if (jsonParseFailed) {
+		throw new HttpResponseError(
+			"Не удалось прочитать ответ сервера — обновите список и проверьте статус приглашения.",
+			response.status,
+			{ code: "NO_SERVER_MESSAGE" },
+		);
 	}
 	return {
 		ok: Boolean(payload?.ok),
 		patientId: typeof payload?.patientId === "string" ? payload.patientId : params.patientId,
 		status: typeof payload?.status === "string" ? payload.status : params.status,
 		updatedAt: typeof payload?.updatedAt === "string" ? payload.updatedAt : new Date().toISOString(),
-		message: payloadMessage,
+		message: trimmedMessage,
 	};
 }

@@ -5,6 +5,7 @@
  */
 
 import { isPlainRecord } from "../lib/apiResponseHandler.js";
+import { actionFailureToast } from "../lib/panelStateText.js";
 import type { HeatmapCellDatum } from "../components/ui/charts/DenteHeatmapGrid.js";
 import {
 	EMPTY_BODY_MESSAGE,
@@ -26,7 +27,7 @@ function statusMessage(status: number): string {
 	if (status === 401 || status === 403) {
 		return "Нет доступа к аналитике клиники. Войдите заново или обратитесь к администратору.";
 	}
-	return `Сервер ответил ${status}. Данные не потеряны — повторите запрос.`;
+	return actionFailureToast("Аналитика не загружена", status);
 }
 
 function asRecord(value: unknown): Record<string, unknown> | null {

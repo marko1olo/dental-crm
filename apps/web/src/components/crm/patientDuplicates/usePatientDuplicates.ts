@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { generateUuidV7 } from "@dental/shared";
 import { useAppLogicContext } from "../../../contexts/AppLogicContext";
+import { HttpResponseError, getErrorStatus } from "../../../lib/apiResponseHandler";
 import { emitClinicEvent } from "../../../lib/clinicEventBus";
 import { actionFailureToast } from "../../../lib/panelStateText";
 import {
@@ -18,11 +19,14 @@ import { usePatientStore } from "../../../store/patientStore";
 import { showToast } from "../../GlobalToast";
 import type { DuplicateConfirmState } from "./types";
 
-function extractHttpStatus(err: unknown): number | null {
-	if (err && typeof err === "object" && "status" in err && typeof err.status === "number") {
-		return err.status;
+function formatDuplicatesErrorMessage(err: unknown, action: string): string {
+	if (err instanceof HttpResponseError && err.code === "NO_SERVER_MESSAGE") {
+		return err.message;
 	}
-	return null;
+	if (err instanceof HttpResponseError && err.message.trim().length > 0) {
+		return `${action}: ${err.message.trim()}`;
+	}
+	return actionFailureToast(action, getErrorStatus(err));
 }
 
 function redirectActivePatientContextAfterMerge(
@@ -125,15 +129,13 @@ export function usePatientDuplicates(
 			) {
 				return;
 			}
-			showToast(
-				actionFailureToast(
-					"Не удалось загрузить список дублей",
-					extractHttpStatus(loadError),
-				),
-				"error",
+			const msg = formatDuplicatesErrorMessage(
+				loadError,
+				"Не удалось загрузить список дублей",
 			);
+			showToast(msg, "error");
 			setReport(null);
-			setError(loadError instanceof Error ? loadError.message : String(loadError));
+			setError(msg);
 		} finally {
 			if (seq === requestSeqRef.current && !signal.aborted) {
 				setLoading(false);
@@ -181,14 +183,12 @@ export function usePatientDuplicates(
 			showToast(data.summary, "success");
 			await load();
 		} catch (mergeError) {
-			showToast(
-				actionFailureToast(
-					"Не удалось объединить карточки",
-					extractHttpStatus(mergeError),
-				),
-				"error",
+			const msg = formatDuplicatesErrorMessage(
+				mergeError,
+				"Не удалось объединить карточки",
 			);
-			setNotice(mergeError instanceof Error ? mergeError.message : String(mergeError));
+			showToast(msg, "error");
+			setNotice(msg);
 		} finally {
 			setBusyPair(null);
 		}
@@ -215,14 +215,12 @@ export function usePatientDuplicates(
 			setConfirming((prev) => (prev?.key === key ? null : prev));
 			await load();
 		} catch (dismissError) {
-			showToast(
-				actionFailureToast(
-					"Не удалось скрыть пару дублей",
-					extractHttpStatus(dismissError),
-				),
-				"error",
+			const msg = formatDuplicatesErrorMessage(
+				dismissError,
+				"Не удалось скрыть пару дублей",
 			);
-			setNotice(dismissError instanceof Error ? dismissError.message : String(dismissError));
+			showToast(msg, "error");
+			setNotice(msg);
 		} finally {
 			setBusyPair(null);
 		}

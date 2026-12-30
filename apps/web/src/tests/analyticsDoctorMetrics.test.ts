@@ -208,7 +208,12 @@ test("русское сообщение сервера доходит до эк�
 test("503 с пустым телом сообщает о сбое, а не о пустом ответе", () => {
 	const result = parseDashboardPayload(503, "");
 	assert.equal(result.ok, false);
-	assert.ok(result.ok === false && result.message.includes("503"));
+	if (result.ok) return;
+	assert.notEqual(result.message, EMPTY_BODY_MESSAGE);
+	assert.ok(result.message.includes("Аналитика не загружена"));
+	assert.ok(result.message.includes("сервер не смог выполнить запрос"));
+	assert.equal(result.message.includes("503"), false);
+	assert.equal(result.message.includes("Сервер ответил"), false);
 });
 
 test("401 объясняется доступом, а не кодом", () => {

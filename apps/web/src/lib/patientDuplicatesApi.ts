@@ -44,6 +44,7 @@ import { generateUuidV7 } from "@dental/shared";
 import { z } from "zod";
 import { logger } from "../utils/logger";
 import { HttpResponseError, isPlainRecord } from "./apiResponseHandler";
+import { actionFailureToast } from "./panelStateText";
 
 import type {
 	DuplicateCandidate,
@@ -146,6 +147,7 @@ async function readJson<T>(
 	response: Response,
 	schema: z.ZodType<T, z.ZodTypeDef, unknown>,
 	actionLabel: string,
+	failureAction: string,
 ): Promise<T> {
 	let payload: unknown = null;
 	let parseError: unknown = null;
@@ -159,18 +161,26 @@ async function readJson<T>(
 		);
 	}
 	if (!response.ok) {
-		const message =
+		const serverMessage =
 			isPlainRecord(payload) &&
 			typeof payload.message === "string" &&
 			payload.message.trim().length > 0
-				? payload.message
-				: `Сервер ответил ${response.status}`;
-		throw new HttpResponseError(message, response.status);
+				? payload.message.trim()
+				: null;
+		if (serverMessage !== null) {
+			throw new HttpResponseError(serverMessage, response.status);
+		}
+		throw new HttpResponseError(
+			actionFailureToast(failureAction, response.status),
+			response.status,
+			{ code: "NO_SERVER_MESSAGE" },
+		);
 	}
 	if (parseError !== null) {
 		throw new HttpResponseError(
 			`Не удалось прочитать ответ сервера (${actionLabel}). Повторите попытку.`,
 			response.status,
+			{ code: "NO_SERVER_MESSAGE" },
 		);
 	}
 	const parsed = schema.safeParse(payload);
@@ -199,6 +209,7 @@ export async function fetchDuplicateReport(
 		}),
 		duplicateReportSchema,
 		"список дублей",
+		"Список дублей не загружен",
 	);
 }
 
@@ -215,6 +226,7 @@ export async function fetchDuplicatesForPatient(
 		}),
 		patientDuplicatesResponseSchema,
 		"дубли карточки",
+		"Дубли карточки не загружены",
 	);
 	return payload.candidates;
 }
@@ -251,6 +263,7 @@ export async function mergeDuplicatePair(
 		}),
 		mergeDuplicateResponseSchema,
 		"объединение карточек",
+		"Карточки не объединены",
 	);
 	return { summary: result.summary };
 }
@@ -284,6 +297,7 @@ export async function dismissDuplicatePair(
 		}),
 		dismissDuplicateResponseSchema,
 		"отметка разных людей",
+		"Пара дублей не скрыта",
 	);
 	return { message: result.message };
 }
