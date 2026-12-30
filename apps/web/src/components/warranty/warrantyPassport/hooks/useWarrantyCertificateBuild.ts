@@ -46,7 +46,7 @@ export function useWarrantyCertificateBuild({
 	remediations,
 }: UseWarrantyCertificateBuildParams) {
 	const doctorName = rawDoctorName?.trim() || "";
-	const doctorSpecialty = rawDoctorSpecialty || "Врач-стоматолог";
+	const doctorSpecialty = rawDoctorSpecialty?.trim() || "";
 	const clinicName = (rawClinicName ?? "").trim();
 	const clinicLegalName = (rawClinicLegalName ?? "").trim();
 	const clinicLicenseNumber = (rawClinicLicenseNumber ?? "").trim();

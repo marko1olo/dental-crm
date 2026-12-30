@@ -358,7 +358,7 @@ export const MessengerBridgesSettingsCard: React.FC = () => {
 
 							{greenApiSaveNotice ? (
 								<p className="text-xs font-medium text-[var(--ink)] m-0" role="status" data-testid="green-api-save-notice">
-									<CheckCircle2 className="w-3.5 h-3.5 inline mr-1 text-[var(--ok-fg,var(--primary))]" aria-hidden="true" />
+									<CheckCircle2 className="w-3.5 h-3.5 inline mr-1 text-[var(--ok-fg)]" aria-hidden="true" />
 									{greenApiSaveNotice}
 								</p>
 							) : null}

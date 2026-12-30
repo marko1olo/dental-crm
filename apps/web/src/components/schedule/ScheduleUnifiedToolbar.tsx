@@ -133,13 +133,15 @@ export function ScheduleUnifiedToolbar(props: ScheduleUnifiedToolbarProps): Reac
 		const handleKeyDown = (e: KeyboardEvent) => {
 			if (e.key === "Escape") setIsOptionsMenuOpen(false);
 		};
-		if (isOptionsMenuOpen) {
+		if (isOptionsMenuOpen && typeof document !== "undefined") {
 			document.addEventListener("mousedown", handleOutside);
 			document.addEventListener("keydown", handleKeyDown);
 		}
 		return () => {
-			document.removeEventListener("mousedown", handleOutside);
-			document.removeEventListener("keydown", handleKeyDown);
+			if (typeof document !== "undefined") {
+				document.removeEventListener("mousedown", handleOutside);
+				document.removeEventListener("keydown", handleKeyDown);
+			}
 		};
 	}, [isOptionsMenuOpen]);
 
@@ -298,6 +300,10 @@ export function ScheduleUnifiedToolbar(props: ScheduleUnifiedToolbarProps): Reac
 						onOpenTomorrowReminders={props.onOpenTomorrowReminders}
 						onToggleConfirmations={props.onToggleConfirmations}
 						showConfirmationsPanel={props.showConfirmationsPanel}
+						onToggleFreedSlots={props.onToggleFreedSlots}
+						showFreedSlotsPanel={props.showFreedSlotsPanel}
+						onToggleClipboard={props.onToggleClipboard}
+						showClipboardPanel={props.showClipboardPanel}
 						onOpenRecallsHub={props.onOpenRecallsHub ?? props.onOpenPreventiveInspection}
 						recallsCount={props.recallsCount ?? props.preventiveInspectionCount}
 						onGridStepChange={props.onGridStepChange}

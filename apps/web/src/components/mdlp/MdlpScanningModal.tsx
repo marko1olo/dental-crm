@@ -350,7 +350,7 @@ export const MdlpScanningModal: React.FC<MdlpScanningModalProps> = ({
 
 	const statusDotClass =
 		crptStatus === "online"
-			? "bg-[var(--ok-fg,var(--success-ink))]"
+			? "bg-[var(--ok-fg)]"
 			: crptStatus === "degraded"
 				? "bg-[var(--warn-fg,var(--warning-ink))]"
 				: "bg-[var(--ink-muted)]";

@@ -113,7 +113,7 @@ export function useWarrantyRemediationState({
 		}
 
 		setRemediationSuccessNotice(
-			`Акт ${order.orderNumber} (0 ₽) успешно сформирован!${isLab ? " Рекламация в ЗТЛ создана." : ""} ${
+			`Акт ${order.orderNumber} (0 ₽) сформирован.${isLab ? " Рекламация в ЗТЛ создана." : ""} ${
 				stockDeductedOnServer ? "Материалы списаны со склада." : "Списание со склада ожидает синхронизации."
 			}`,
 		);

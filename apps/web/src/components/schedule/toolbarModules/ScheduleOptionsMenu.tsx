@@ -11,6 +11,8 @@ import {
 	Bell,
 	Lock,
 	PhoneCall,
+	CalendarPlus,
+	ClipboardList,
 } from "lucide-react";
 import { DenteButton, DenteSegmented } from "../../ui";
 
@@ -45,6 +47,10 @@ export interface ScheduleOptionsMenuProps {
 	onOpenTomorrowReminders?: (() => void) | undefined;
 	onToggleConfirmations?: (() => void) | undefined;
 	showConfirmationsPanel?: boolean | undefined;
+	onToggleFreedSlots?: (() => void) | undefined;
+	showFreedSlotsPanel?: boolean | undefined;
+	onToggleClipboard?: (() => void) | undefined;
+	showClipboardPanel?: boolean | undefined;
 	onOpenRecallsHub?: (() => void) | undefined;
 	recallsCount?: number | undefined;
 	onOpenPreventiveInspection?: (() => void) | undefined;
@@ -80,6 +86,10 @@ export function ScheduleOptionsMenu({
 	onOpenTomorrowReminders,
 	onToggleConfirmations,
 	showConfirmationsPanel,
+	onToggleFreedSlots,
+	showFreedSlotsPanel,
+	onToggleClipboard,
+	showClipboardPanel,
 	onOpenRecallsHub,
 	recallsCount,
 	onOpenPreventiveInspection,
@@ -471,6 +481,50 @@ export function ScheduleOptionsMenu({
 							title="Список пациентов для подтверждения записи"
 						>
 							Обзвон и подтверждения
+						</DenteButton>
+					)}
+
+					{onToggleFreedSlots && (
+						<DenteButton
+							type="button"
+							variant="ghost"
+							size="sm"
+							fullWidth
+							leftIcon={<CalendarPlus size={13} className="text-[var(--muted)]" aria-hidden="true" />}
+							onClick={() => {
+								onClose();
+								onToggleFreedSlots();
+							}}
+							className={`justify-start text-[var(--ink)] ${
+								showFreedSlotsPanel ? "bg-[var(--paper-soft)] font-semibold" : ""
+							}`}
+							role="menuitem"
+							data-testid="schedule-options-freed-slots-btn"
+							title="Окна после отмены или неявки с подбором пациентов"
+						>
+							Освободившиеся окна
+						</DenteButton>
+					)}
+
+					{onToggleClipboard && (
+						<DenteButton
+							type="button"
+							variant="ghost"
+							size="sm"
+							fullWidth
+							leftIcon={<ClipboardList size={13} className="text-[var(--muted)]" aria-hidden="true" />}
+							onClick={() => {
+								onClose();
+								onToggleClipboard();
+							}}
+							className={`justify-start text-[var(--ink)] ${
+								showClipboardPanel ? "bg-[var(--paper-soft)] font-semibold" : ""
+							}`}
+							role="menuitem"
+							data-testid="schedule-options-clipboard-btn"
+							title="Скопированные приёмы для вставки на другое время"
+						>
+							Буфер расписания
 						</DenteButton>
 					)}
 				</div>

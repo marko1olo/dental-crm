@@ -92,7 +92,7 @@ export const EgiszXmlPreviewTab: React.FC<EgiszXmlPreviewTabProps> = ({
 						className={
 							isUnsavedDraft
 								? "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-[var(--warn-bg)] text-[var(--warn-fg)]"
-								: "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-[var(--ok-bg,var(--success-soft))] text-[var(--ok-fg,var(--success-ink))]"
+								: "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-[var(--ok-bg)] text-[var(--ok-fg)]"
 						}
 						data-testid="egisz-status-badge"
 					>

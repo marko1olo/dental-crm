@@ -24,7 +24,10 @@ function defaultPasteLocalValue(clinicTimezone: string): string {
 	return `${dateKey}T${normalizedHour}:00`;
 }
 
-export function useScheduleClipboard(onPasted?: (dashboard: unknown) => void) {
+export function useScheduleClipboard(
+	onPasted?: (dashboard: unknown) => void,
+	reloadToken?: number,
+) {
 	const appLogic = useOptionalAppLogicContext();
 	const authRef = useRef(appLogic?.auth);
 	authRef.current = appLogic?.auth;
@@ -78,6 +81,13 @@ export function useScheduleClipboard(onPasted?: (dashboard: unknown) => void) {
 			loadAbortRef.current?.abort();
 		};
 	}, [load]);
+
+	const prevReloadTokenRef = useRef(reloadToken);
+	useEffect(() => {
+		if (reloadToken === undefined || reloadToken === prevReloadTokenRef.current) return;
+		prevReloadTokenRef.current = reloadToken;
+		void load();
+	}, [reloadToken, load]);
 
 	const clearItem = async (item: ClipboardItem) => {
 		if (busyId) return;

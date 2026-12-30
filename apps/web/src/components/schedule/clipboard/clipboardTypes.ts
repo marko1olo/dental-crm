@@ -14,4 +14,5 @@ export type ScheduleClipboardPanelProps = {
 	onPasted?: (dashboard: unknown) => void;
 	/** Внешний сигнал перечитать список (после «В буфер» с карточки). */
 	reloadToken?: number;
+	onClose?: (() => void) | undefined;
 };

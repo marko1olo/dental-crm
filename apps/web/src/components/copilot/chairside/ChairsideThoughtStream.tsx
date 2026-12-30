@@ -33,11 +33,11 @@ export const ChairsideThoughtStream: React.FC<ChairsideThoughtStreamProps> = ({
           <Sparkles size={13} className="text-[var(--primary-text,var(--primary))] shrink-0" /> Ассистент
         </span>
         {isExecutingAgent ? (
-          <span className="text-xs text-[var(--ok-fg,var(--primary-text))] bg-[var(--teal-soft)] px-1.5 py-0.5 rounded font-medium inline-flex items-center gap-1 animate-pulse">
+          <span className="text-xs text-[var(--ok-fg)] bg-[var(--teal-soft)] px-1.5 py-0.5 rounded font-medium inline-flex items-center gap-1 animate-pulse">
             <span>Думаю</span>
           </span>
         ) : (
-          <span className="text-xs text-[var(--ok-fg,var(--primary-text))] bg-[var(--teal-soft)] px-1.5 py-0.5 rounded font-medium">
+          <span className="text-xs text-[var(--ok-fg)] bg-[var(--teal-soft)] px-1.5 py-0.5 rounded font-medium">
             готово
           </span>
         )}

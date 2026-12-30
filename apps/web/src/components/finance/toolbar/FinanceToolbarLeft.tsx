@@ -70,7 +70,7 @@ export function FinanceToolbarLeft({
 				onClick={onToggleCashShift}
 				className={`border-0 shadow-none rounded-full px-2.5 h-6 min-h-[24px] max-[769px]:min-h-[44px] max-[769px]:h-11 text-xs font-medium shrink-0 ${
 					isShiftOpen
-						? "bg-[var(--ok-bg,rgba(16,185,129,0.12))] text-[var(--ok-fg)]"
+						? "bg-[var(--ok-bg)] text-[var(--ok-fg)]"
 						: isCashShiftOpen
 							? "bg-[var(--teal-surface)] text-[var(--primary-text)]"
 							: "bg-[var(--paper-soft)] text-[var(--ink-muted)]"

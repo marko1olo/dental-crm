@@ -1,8 +1,9 @@
 import React, { useMemo, useState } from "react";
-import { CalendarPlus } from "lucide-react";
+import { CalendarPlus, X } from "lucide-react";
 import { useAppLogicContext } from "../../contexts/AppLogicContext";
 import {
 	DenteBadge,
+	DenteButton,
 	DenteEmptyState,
 	DenteVirtualTable,
 	type DenteVirtualColumn,
@@ -12,7 +13,11 @@ import { type FreedSlot, formatDuration, formatMoment } from "./freedSlots/types
 import { FreedSlotCandidateDispatcher } from "./freedSlots/FreedSlotCandidateDispatcher";
 import { FreedSlotsEmptyState, FreedSlotsErrorNotice } from "./freedSlots/FreedSlotsEmptyOrError";
 
-export const FreedSlotsPanel: React.FC = () => {
+export interface FreedSlotsPanelProps {
+	onClose?: (() => void) | undefined;
+}
+
+export const FreedSlotsPanel: React.FC<FreedSlotsPanelProps> = ({ onClose }) => {
 	const appLogic = useAppLogicContext();
 	const { report, error, loading, reload } = useFreedSlotsReport();
 	const [called, setCalled] = useState<Set<string>>(new Set());
@@ -77,17 +82,31 @@ export const FreedSlotsPanel: React.FC = () => {
 	);
 
 	if (report !== null && slots.length === 0 && !error) {
-		return <FreedSlotsEmptyState />;
+		return <FreedSlotsEmptyState onClose={onClose} />;
 	}
 
 	return (
 		<section className="panel ops-panel" data-testid="freed-slots-panel">
-			<div className="panel-heading">
-				<h2>Освободившиеся окна</h2>
-				{report ? (
-					<DenteBadge tone={slots.length > 0 ? "success" : "info"}>
-						{slots.length}
-					</DenteBadge>
+			<div className="panel-heading flex items-center justify-between gap-2">
+				<div className="flex items-center gap-2 min-w-0 flex-wrap">
+					<h2>Освободившиеся окна</h2>
+					{report ? (
+						<DenteBadge tone={slots.length > 0 ? "success" : "info"}>
+							{slots.length}
+						</DenteBadge>
+					) : null}
+				</div>
+				{onClose ? (
+					<DenteButton
+						type="button"
+						variant="ghost"
+						size="sm"
+						onClick={onClose}
+						aria-label="Закрыть панель освободившихся окон"
+						title="Закрыть"
+						data-testid="freed-slots-close-btn"
+						leftIcon={<X className="w-4 h-4 shrink-0" aria-hidden="true" />}
+					/>
 				) : null}
 			</div>
 

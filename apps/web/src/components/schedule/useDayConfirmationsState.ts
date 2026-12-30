@@ -43,13 +43,21 @@ export function useDayConfirmationsState() {
   const [handled, setHandled] = useState<Set<string>>(new Set());
   const [statusUpdatingId, setStatusUpdatingId] = useState<string | null>(null);
   const liveRegion = useRef<HTMLParagraphElement | null>(null);
+  const loadAbortRef = useRef<AbortController | null>(null);
 
   const load = useCallback(async () => {
+    loadAbortRef.current?.abort();
+    const controller = new AbortController();
+    loadAbortRef.current = controller;
     setLoading(true);
     setError(null);
     try {
       const headers = authRef.current ? authRef.current.denteClinicalReadHeaders() : undefined;
-      const raw = await fetchDayConfirmationsRaw(dayConfirmationsRequestPath(requestedDate), { headers });
+      const raw = await fetchDayConfirmationsRaw(dayConfirmationsRequestPath(requestedDate), {
+        headers,
+        signal: controller.signal,
+      });
+      if (controller.signal.aborted) return;
       const payload = unwrapApiEnvelope(raw);
       if (!isDayConfirmationsPayload(payload)) {
         throw new Error("Некорректный формат списка подтверждений");
@@ -57,15 +65,29 @@ export function useDayConfirmationsState() {
       setData(payload);
       setHandled(new Set());
     } catch (loadError) {
+      if (
+        controller.signal.aborted ||
+        (typeof loadError === "object" && loadError !== null && "name" in loadError && loadError.name === "AbortError")
+      ) {
+        return;
+      }
       showToast(actionFailureToast("Ошибка выполнения операции", readErrorStatus(loadError)), "error");
       setData(null);
       setError(loadError instanceof Error ? loadError.message : String(loadError));
     } finally {
-      setLoading(false);
+      if (loadAbortRef.current === controller) {
+        loadAbortRef.current = null;
+        setLoading(false);
+      }
     }
   }, [requestedDate]);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    void load();
+    return () => {
+      loadAbortRef.current?.abort();
+    };
+  }, [load]);
 
   const visibleRows = useMemo(() => {
     if (!data) return [];

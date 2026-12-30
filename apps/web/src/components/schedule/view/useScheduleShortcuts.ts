@@ -44,7 +44,9 @@ export interface UseScheduleShortcutsParams {
   focusNewAppointmentEditor: () => void;
   patientName?: ((patients: Dashboard["patients"], id: string | null) => string) | undefined;
   setUseManualSelects: (use: boolean) => void;
+  showClipboardPanel?: boolean | undefined;
   setShowClipboardPanel: (show: boolean) => void;
+  showFreedSlotsPanel?: boolean | undefined;
   setShowFreedSlotsPanel: (show: boolean) => void;
   showConfirmationsPanel?: boolean | undefined;
   setShowConfirmationsPanel: (show: boolean) => void;
@@ -75,7 +77,9 @@ export function useScheduleShortcuts({
   focusNewAppointmentEditor,
   patientName,
   setUseManualSelects,
+  showClipboardPanel,
   setShowClipboardPanel,
+  showFreedSlotsPanel,
   setShowFreedSlotsPanel,
   showConfirmationsPanel,
   setShowConfirmationsPanel,
@@ -205,6 +209,14 @@ export function useScheduleShortcuts({
         }
         if (showCreateForm) {
           setShowCreateForm(false);
+          return true;
+        }
+        if (showClipboardPanel) {
+          setShowClipboardPanel(false);
+          return true;
+        }
+        if (showFreedSlotsPanel) {
+          setShowFreedSlotsPanel(false);
           return true;
         }
         if (showConfirmationsPanel) {

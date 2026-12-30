@@ -472,7 +472,7 @@ export const TelegramChannelPanel: React.FC<TelegramChannelPanelProps> = ({
 							<p
 								role="status"
 								data-testid="telegram-verify-token-result"
-								className="text-xs font-medium text-[var(--ok-fg,var(--primary))] m-0"
+								className="text-xs font-medium text-[var(--ok-fg)] m-0"
 							>
 								{verifyResult.message}
 							</p>

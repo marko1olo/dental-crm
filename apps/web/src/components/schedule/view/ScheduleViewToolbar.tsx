@@ -11,7 +11,9 @@ export function ScheduleViewToolbar(props: ScheduleViewToolbarProps) {
     showConfirmationsPanel,
     setShowConfirmationsPanel,
     showFreedSlotsPanel,
+    setShowFreedSlotsPanel,
     showClipboardPanel,
+    setShowClipboardPanel,
     showShiftAnalytics,
     clipboardReloadToken,
     loadDashboard,
@@ -40,7 +42,9 @@ export function ScheduleViewToolbar(props: ScheduleViewToolbarProps) {
         showConfirmationsPanel={showConfirmationsPanel}
         onCloseConfirmations={() => setShowConfirmationsPanel(false)}
         showFreedSlotsPanel={showFreedSlotsPanel}
+        onCloseFreedSlots={() => setShowFreedSlotsPanel(false)}
         showClipboardPanel={showClipboardPanel}
+        onCloseClipboard={() => setShowClipboardPanel(false)}
         showShiftAnalytics={showShiftAnalytics}
         clipboardReloadToken={clipboardReloadToken}
         loadDashboard={loadDashboard}

@@ -8,6 +8,8 @@ import { useScheduleClipboard } from "./clipboard/useScheduleClipboard";
 
 export const ScheduleClipboardPanel: React.FC<ScheduleClipboardPanelProps> = ({
 	onPasted,
+	reloadToken,
+	onClose,
 }) => {
 	const [isCollapsed, setIsCollapsed] = useState(false);
 	const {
@@ -20,12 +22,12 @@ export const ScheduleClipboardPanel: React.FC<ScheduleClipboardPanelProps> = ({
 		load,
 		clearItem,
 		pasteItem,
-	} = useScheduleClipboard(onPasted);
+	} = useScheduleClipboard(onPasted, reloadToken);
 
 	return (
 		<section
 			className={[
-				"panel ops-panel fixed bottom-4 right-4 z-50 w-[min(380px,calc(100%-32px))]",
+				"panel ops-panel fixed bottom-4 max-md:bottom-[calc(76px+env(safe-area-inset-bottom))] right-4 z-50 w-[min(380px,calc(100%-32px))]",
 				"rounded-xl border border-[var(--line-strong)] bg-[var(--paper)] shadow-2xl",
 				"transition-[max-height] duration-300 ease-out",
 				isCollapsed
@@ -38,6 +40,7 @@ export const ScheduleClipboardPanel: React.FC<ScheduleClipboardPanelProps> = ({
 				isCollapsed={isCollapsed}
 				onToggleCollapse={() => setIsCollapsed(!isCollapsed)}
 				itemCount={items.length}
+				onClose={onClose}
 			/>
 
 			<ScheduleClipboardNotices

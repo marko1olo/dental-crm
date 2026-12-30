@@ -11,7 +11,9 @@ export interface ScheduleToolbarPanelsProps {
   showConfirmationsPanel: boolean;
   onCloseConfirmations?: (() => void) | undefined;
   showFreedSlotsPanel: boolean;
+  onCloseFreedSlots?: (() => void) | undefined;
   showClipboardPanel: boolean;
+  onCloseClipboard?: (() => void) | undefined;
   showShiftAnalytics: boolean;
   clipboardReloadToken: number;
   loadDashboard?: ((options?: { adminSecret?: string }) => void | Promise<void>) | undefined;
@@ -26,7 +28,9 @@ export function ScheduleToolbarPanels({
   showConfirmationsPanel,
   onCloseConfirmations,
   showFreedSlotsPanel,
+  onCloseFreedSlots,
   showClipboardPanel,
+  onCloseClipboard,
   showShiftAnalytics,
   clipboardReloadToken,
   dashboard,
@@ -39,10 +43,11 @@ export function ScheduleToolbarPanels({
   return (
     <>
       {showConfirmationsPanel && <DayConfirmationsPanel onClose={onCloseConfirmations} />}
-      {showFreedSlotsPanel && <FreedSlotsPanel />}
+      {showFreedSlotsPanel && <FreedSlotsPanel onClose={onCloseFreedSlots} />}
       {showClipboardPanel && (
         <ScheduleClipboardPanel
           reloadToken={clipboardReloadToken}
+          onClose={onCloseClipboard}
           onPasted={() => {
             void invalidateDomains(["schedule"]);
           }}

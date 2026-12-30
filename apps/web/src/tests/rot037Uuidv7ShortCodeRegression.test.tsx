@@ -659,7 +659,7 @@ describe("ROT-037 — 2-UUIDv7 Same-Prefix Short Entity Code Regression Suite", 
 		assert.equal(printA.includes("01a21400"), false);
 		assert.ok(printWs.includes("№ Медкарты: —"));
 
-		// 2. useSurgeryHubState
+		// 2. useSurgeryHubState (commit bf519632df removed phantom "Пациент" actor prefix -> "Карта <suffix>")
 		const surgeryNames: string[] = [];
 		function SurgeryNameProbe({ patientId }: { readonly patientId: string }) {
 			const state = useSurgeryHubState({
@@ -672,7 +672,8 @@ describe("ROT-037 — 2-UUIDv7 Same-Prefix Short Entity Code Regression Suite", 
 		}
 		renderToStaticMarkup(<SurgeryNameProbe patientId={UUID_V7_A} />);
 		renderToStaticMarkup(<SurgeryNameProbe patientId={UUID_V7_B} />);
-		assert.deepEqual(surgeryNames, ["Пациент (0000AA11)", "Пациент (0000BB22)"]);
+		renderToStaticMarkup(<SurgeryNameProbe patientId="   " />);
+		assert.deepEqual(surgeryNames, ["Карта 0000AA11", "Карта 0000BB22", "Пациент не выбран"]);
 
 		// 3. validateDentalMedicalCard043U (same-ms UUIDv7 card tokens + no phantom "PATIENT" on blank id)
 		const seenCardNumbers: string[] = [];
