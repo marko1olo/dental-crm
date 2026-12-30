@@ -12,12 +12,14 @@ import type { NerveCanalSide } from "../../mpr/cbctStudioTypes";
 
 export type PanoTroughPreset = "1mm" | "6.5mm" | "12mm" | "variable" | "25mm";
 
+const TROUGH_TOLERANCE_EPS = 1e-9;
+
 export function resolveFixedPanoTroughPreset(
 	thicknessMm: number,
 ): Exclude<PanoTroughPreset, "variable"> {
-	if (Math.abs(thicknessMm - 1.0) <= 0.15) return "1mm";
-	if (Math.abs(thicknessMm - 12.0) <= 0.25) return "12mm";
-	if (Math.abs(thicknessMm - 25.0) <= 0.5) return "25mm";
+	if (Math.abs(thicknessMm - 1.0) <= 0.15 + TROUGH_TOLERANCE_EPS) return "1mm";
+	if (Math.abs(thicknessMm - 12.0) <= 0.25 + TROUGH_TOLERANCE_EPS) return "12mm";
+	if (Math.abs(thicknessMm - 25.0) <= 0.5 + TROUGH_TOLERANCE_EPS) return "25mm";
 	return "6.5mm";
 }
 
@@ -27,10 +29,10 @@ export function resolveVariableTroughThicknessMm(optimalThicknessMm?: number | n
 		optimalThicknessMm === undefined ||
 		optimalThicknessMm === null ||
 		!Number.isFinite(optimalThicknessMm) ||
-		Math.abs(optimalThicknessMm - 1.0) <= 0.15 ||
-		Math.abs(optimalThicknessMm - 6.5) <= 0.25 ||
-		Math.abs(optimalThicknessMm - 12.0) <= 0.25 ||
-		Math.abs(optimalThicknessMm - 25.0) <= 0.5
+		Math.abs(optimalThicknessMm - 1.0) <= 0.15 + TROUGH_TOLERANCE_EPS ||
+		Math.abs(optimalThicknessMm - 6.5) <= 0.25 + TROUGH_TOLERANCE_EPS ||
+		Math.abs(optimalThicknessMm - 12.0) <= 0.25 + TROUGH_TOLERANCE_EPS ||
+		Math.abs(optimalThicknessMm - 25.0) <= 0.5 + TROUGH_TOLERANCE_EPS
 	) {
 		return 14.0;
 	}

@@ -22,7 +22,9 @@ import {
 } from "./mpr/measurements/cbctMeasurementsPersistence";
 import { showToast } from "../GlobalToast";
 import { DentalLabStudioModal } from "../lab/DentalLabStudioModal";
+import { clientLogger } from "../../services/logging/clientLogger";
 import type { CbctVoxelVolume } from "./cbctMprMath";
+import { setDefaultDecompressDebugLogger } from "./mpr/niftiIo/streamDecompress";
 import type { RadiologyStudy } from "./types.js";
 import { useCbctStudioModalState } from "./studioModal/useCbctStudioModalState";
 import { useCbctStudioController } from "./studioModal/useCbctStudioController";
@@ -94,6 +96,17 @@ export const CbctMprImplantStudioModal: React.FC<
 	const [showStlContours, setShowStlContours] = useState(true);
 	const [embedded2DStudy, setEmbedded2DStudy] = useState<ImagingStudy | null>(null);
 	const [cephLaunchPayload, setCephLaunchPayload] = useState<CbctCephLaunchPayload | null>(null);
+
+	useEffect(() => {
+		if (!isOpen) return;
+		setDefaultDecompressDebugLogger((err, ctx) => {
+			clientLogger.debug(
+				`[streamDecompress] Не удалось отменить поток распаковки (${ctx.format})`,
+				err,
+				{ module: ctx.module },
+			);
+		});
+	}, [isOpen]);
 
 	const hydratedScopeRef = useRef<string | null>(null);
 	const prevMeasurementScopeRef = useRef<string>(`${patientId ?? ""}|${study?.id ?? ""}`);

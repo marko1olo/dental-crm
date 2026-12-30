@@ -11,9 +11,26 @@ import {
 	readDenteClinicToken,
 	readDenteStaffToken,
 } from "./safeLocalStorage";
-import { isPlainRecord } from "./apiResponseHandler";
-import { clientLogger } from "../services/logging/clientLogger";
+import { isPlainRecord } from "../utils/typeGuards";
 import { isDemoShowcaseMode } from "../utils/demoModeModules/predicates";
+
+export type DenteRequestHeaderDebugLogger = (
+	message: string,
+	error: unknown,
+	context: { readonly module: "Auth" },
+) => void;
+
+let requestHeaderDebugLogger: DenteRequestHeaderDebugLogger | undefined;
+
+/**
+ * Optional DI hook so upper layers (e.g. `clientLogger`) observe malformed token payloads
+ * without introducing a circular import from `lib/denteRequestHeaders.ts` into `services/logging/`.
+ */
+export function setDenteRequestHeaderDebugLogger(
+	handler: DenteRequestHeaderDebugLogger | undefined,
+): void {
+	requestHeaderDebugLogger = handler;
+}
 
 export interface StaffTokenClaims {
 	readonly role: string | null;
@@ -44,11 +61,13 @@ function parseBase64UrlTokenPayload(token: string): Record<string, unknown> | nu
 		const parsed: unknown = JSON.parse(decoded);
 		return isPlainRecord(parsed) ? parsed : null;
 	} catch (err: unknown) {
-		clientLogger.debug(
-			"[denteRequestHeaders] Не удалось декодировать payload токена сотрудника",
-			err,
-			{ module: "Auth" },
-		);
+		if (requestHeaderDebugLogger) {
+			requestHeaderDebugLogger(
+				"[denteRequestHeaders] Не удалось декодировать payload токена сотрудника",
+				err,
+				{ module: "Auth" },
+			);
+		}
 		return null;
 	}
 }

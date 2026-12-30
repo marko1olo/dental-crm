@@ -20,6 +20,8 @@ import {
 	sanitizeString,
 } from "@dental/shared/logging";
 import { generateUuidV7 } from "@dental/shared/sync/hashing";
+import { setDenteRequestHeaderDebugLogger } from "../../lib/denteRequestHeaders.js";
+import { setDemoPredicateDebugLogger } from "../../utils/demoModeModules/predicates.js";
 import {
 	staffTelemetryService,
 	registerTelemetryLoggerBridge,
@@ -48,6 +50,12 @@ class ClientLoggerService {
 
 	constructor() {
 		registerTelemetryLoggerBridge(this);
+		setDenteRequestHeaderDebugLogger((message, err, context) => {
+			this.debug(message, err, context);
+		});
+		setDemoPredicateDebugLogger((message, err) => {
+			this.debug(message, err, { module: "DemoMode" });
+		});
 		if (typeof window !== "undefined" && typeof window.document !== "undefined") {
 			queueMicrotask(() => {
 				this.loadOfflineAuditBuffer();

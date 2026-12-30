@@ -9,7 +9,20 @@ import {
 	DEMO_SHOWCASE_ORG_ID,
 	DEMO_STUDY_INSTANCE_UID,
 } from "../demo/demoConstants.js";
-import { logger } from "../logger.js";
+
+export type DemoPredicateDebugLogger = (message: string, error: unknown) => void;
+
+let demoPredicateDebugLogger: DemoPredicateDebugLogger | undefined;
+
+/**
+ * Optional DI hook so upper layers (e.g. `clientLogger`) observe storage/location access failures
+ * without importing `utils/logger.ts` -> `clientLogger.ts` into this leaf predicate module.
+ */
+export function setDemoPredicateDebugLogger(
+	handler: DemoPredicateDebugLogger | undefined,
+): void {
+	demoPredicateDebugLogger = handler;
+}
 
 let _runtimeDemoOverride: boolean | null = null;
 
@@ -26,7 +39,12 @@ export function setRuntimeDemoMode(enabled: boolean | null): void {
 				localStorage.removeItem("dente_demo_showcase");
 			}
 		} catch (err: unknown) {
-			logger.debug("[demoMode/predicates] localStorage unavailable when setting demo mode:", err);
+			if (demoPredicateDebugLogger) {
+				demoPredicateDebugLogger(
+					"[demoMode/predicates] localStorage unavailable when setting demo mode:",
+					err,
+				);
+			}
 		}
 	}
 }
@@ -118,7 +136,12 @@ export function isDemoShowcaseMode(explicitOverride?: boolean): boolean {
 				return true;
 			}
 		} catch (err: unknown) {
-			logger.debug("[demoMode/predicates] Window/storage demo mode check skipped:", err);
+			if (demoPredicateDebugLogger) {
+				demoPredicateDebugLogger(
+					"[demoMode/predicates] Window/storage demo mode check skipped:",
+					err,
+				);
+			}
 		}
 	}
 
