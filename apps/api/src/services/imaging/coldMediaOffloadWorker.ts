@@ -29,6 +29,7 @@ import {
 	sql,
 } from "drizzle-orm";
 import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
+import { combineAbortSignals } from "../../lib/outboundCircuitBreaker.js";
 import {
 	imagingStudies,
 	type MigrationMediaBackfillJob,
@@ -296,58 +297,62 @@ async function streamUploadViaNodeHttp(params: {
 		);
 	}
 	const transport = parsed.protocol === "https:" ? https : http;
-	const signal = AbortSignal.timeout(params.timeoutMs);
+	const { signal, cleanup } = combineAbortSignals(params.timeoutMs);
 
-	await new Promise<void>((resolve, reject) => {
-		const req = transport.request(
-			parsed,
-			{
-				method: "PUT",
-				signal,
-				headers: {
-					"Content-Type": "application/octet-stream",
-					"Content-Length": String(params.fileSizeBytes),
-					"X-Dente-Sha256": params.sha256,
+	try {
+		await new Promise<void>((resolve, reject) => {
+			const req = transport.request(
+				parsed,
+				{
+					method: "PUT",
+					signal,
+					headers: {
+						"Content-Type": "application/octet-stream",
+						"Content-Length": String(params.fileSizeBytes),
+						"X-Dente-Sha256": params.sha256,
+					},
 				},
-			},
-			(res) => {
-				res.resume();
-				const status = res.statusCode ?? 500;
-				if (status >= 200 && status < 300) {
-					resolve();
-					return;
-				}
-				if (status === 503 || status === 429 || status >= 500) {
-					reject(
-						new ColdMediaTransientError(
-							status,
-							`Сервер холодного архива временно недоступен (HTTP ${status}).`,
-						),
-					);
-					return;
-				}
-				reject(new Error(`Ошибка выгрузки в холодное хранилище: HTTP ${status}`));
-			},
-		);
-
-		req.on("error", (err) => {
-			if (err instanceof ColdMediaTransientError) {
-				reject(err);
-				return;
-			}
-			reject(
-				new ColdMediaTransientError(
-					503,
-					`Сетевая ошибка выгрузки в холодное хранилище: ${err.message}`,
-				),
+				(res) => {
+					res.resume();
+					const status = res.statusCode ?? 500;
+					if (status >= 200 && status < 300) {
+						resolve();
+						return;
+					}
+					if (status === 503 || status === 429 || status >= 500) {
+						reject(
+							new ColdMediaTransientError(
+								status,
+								`Сервер холодного архива временно недоступен (HTTP ${status}).`,
+							),
+						);
+						return;
+					}
+					reject(new Error(`Ошибка выгрузки в холодное хранилище: HTTP ${status}`));
+				},
 			);
-		});
 
-		pipeline(createReadStream(params.filePath), req).catch((err: unknown) => {
-			req.destroy();
-			reject(err);
+			req.on("error", (err) => {
+				if (err instanceof ColdMediaTransientError) {
+					reject(err);
+					return;
+				}
+				reject(
+					new ColdMediaTransientError(
+						503,
+						`Сетевая ошибка выгрузки в холодное хранилище: ${err.message}`,
+					),
+				);
+			});
+
+			pipeline(createReadStream(params.filePath), req).catch((err: unknown) => {
+				req.destroy();
+				reject(err);
+			});
 		});
-	});
+	} finally {
+		cleanup();
+	}
 }
 
 async function streamUploadToColdTarget(params: {
@@ -492,45 +497,50 @@ async function streamDownloadAndVerifySha256(params: {
 		} else {
 			const fetchImpl = params.deps.fetchFn ?? fetch;
 			const timeoutMs = params.deps.timeoutMs ?? DEFAULT_TRANSFER_TIMEOUT_MS;
-			let response: Response;
+			const { signal, cleanup } = combineAbortSignals(timeoutMs);
 			try {
-				response = await fetchImpl(params.remoteUrl, {
-					method: "GET",
-					signal: AbortSignal.timeout(timeoutMs),
-				});
-			} catch (err: unknown) {
-				const msg = err instanceof Error ? err.message : String(err);
-				throw new ColdMediaTransientError(
-					503,
-					`Сетевой сбой при скачивании холодного снимка: ${msg}`,
-				);
-			}
+				let response: Response;
+				try {
+					response = await fetchImpl(params.remoteUrl, {
+						method: "GET",
+						signal,
+					});
+				} catch (err: unknown) {
+					const msg = err instanceof Error ? err.message : String(err);
+					throw new ColdMediaTransientError(
+						503,
+						`Сетевой сбой при скачивании холодного снимка: ${msg}`,
+					);
+				}
 
-			if (
-				response.status === 503 ||
-				response.status === 429 ||
-				response.status >= 500
-			) {
-				await response.body?.cancel().catch((cancelErr: unknown) => {
-					logger.debug({ err: safeLogError(cancelErr) }, "Failed to cancel error response stream");
-				});
-				throw new ColdMediaTransientError(
-					response.status,
-					`Источник холодного снимка вернул HTTP ${response.status}`,
-				);
-			}
+				if (
+					response.status === 503 ||
+					response.status === 429 ||
+					response.status >= 500
+				) {
+					await response.body?.cancel().catch((cancelErr: unknown) => {
+						logger.debug({ err: safeLogError(cancelErr) }, "Failed to cancel error response stream");
+					});
+					throw new ColdMediaTransientError(
+						response.status,
+						`Источник холодного снимка вернул HTTP ${response.status}`,
+					);
+				}
 
-			if (!response.ok || !response.body) {
-				await response.body?.cancel().catch((cancelErr: unknown) => {
-					logger.debug({ err: safeLogError(cancelErr) }, "Failed to cancel non-ok response stream");
-				});
-				throw new Error(
-					`Не удалось скачать холодный снимок: HTTP ${response.status}`,
-				);
-			}
+				if (!response.ok || !response.body) {
+					await response.body?.cancel().catch((cancelErr: unknown) => {
+						logger.debug({ err: safeLogError(cancelErr) }, "Failed to cancel non-ok response stream");
+					});
+					throw new Error(
+						`Не удалось скачать холодный снимок: HTTP ${response.status}`,
+					);
+				}
 
-			const bodyStream = Readable.from(iterateWebReadableStream(response.body));
-			await pipeline(bodyStream, hasher, createWriteStream(tempAbsPath));
+				const bodyStream = Readable.from(iterateWebReadableStream(response.body));
+				await pipeline(bodyStream, hasher, createWriteStream(tempAbsPath));
+			} finally {
+				cleanup();
+			}
 		}
 
 		const actualSha256 = hash.digest("hex");

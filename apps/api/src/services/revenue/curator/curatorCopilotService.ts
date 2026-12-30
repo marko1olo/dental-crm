@@ -23,6 +23,7 @@ import {
 	treatmentItems,
 	treatmentPlans,
 } from "../../../db/schema.js";
+import { combineAbortSignals } from "../../../lib/outboundCircuitBreaker.js";
 import { createApiLogger, safeLogError } from "../../../observability/logger.js";
 import {
 	clinicTimeZone,
@@ -250,29 +251,34 @@ export async function generateCuratorPreCallBrief(
 				organizationId: input.organizationId,
 				privacyMode: privacyPolicy.privacyMode,
 			});
-			const resp = await runWithAiPrivacyContext(
-				{
-					organizationId: input.organizationId,
-					privacyMode: privacyPolicy.privacyMode,
-					feature: "curator_pre_call_brief",
-					knownPiiNames: [snapshot.patientFullName],
-				},
-				() =>
-					createChatCompletion({
-						messages: [
-							{ role: "system", content: systemPrompt },
-							{ role: "user", content: maskedContext },
-						],
-						model: routed.model,
-						baseUrl: routed.baseUrl,
-						temperature: 0.2,
-						max_tokens: 450,
-						timeoutMs: 5_000,
-						signal: AbortSignal.timeout(8_000),
-					}),
-			);
-			modelUsed = routed.model;
-			summaryText = resp.choices?.[0]?.message?.content?.trim() || "";
+			const { signal, cleanup } = combineAbortSignals(8_000);
+			try {
+				const resp = await runWithAiPrivacyContext(
+					{
+						organizationId: input.organizationId,
+						privacyMode: privacyPolicy.privacyMode,
+						feature: "curator_pre_call_brief",
+						knownPiiNames: [snapshot.patientFullName],
+					},
+					() =>
+						createChatCompletion({
+							messages: [
+								{ role: "system", content: systemPrompt },
+								{ role: "user", content: maskedContext },
+							],
+							model: routed.model,
+							baseUrl: routed.baseUrl,
+							temperature: 0.2,
+							max_tokens: 450,
+							timeoutMs: 5_000,
+							signal,
+						}),
+				);
+				modelUsed = routed.model;
+				summaryText = resp.choices?.[0]?.message?.content?.trim() || "";
+			} finally {
+				cleanup();
+			}
 		} catch (err) {
 			curatorLogger.warn(
 				{ err: safeLogError(err), organizationId: input.organizationId, planId: input.planId },

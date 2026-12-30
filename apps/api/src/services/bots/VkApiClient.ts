@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import { createApiLogger } from "../../observability/logger.js";
+import { combineAbortSignals } from "../../lib/outboundCircuitBreaker.js";
 import { isPlainRecord, parseResponseJsonSafe } from "../../lib/safeHttpJson.js";
 
 const logger = createApiLogger("vkApiClient");
@@ -75,6 +76,7 @@ export class VkApiClient {
 			v: this.API_VERSION,
 		});
 
+		const { signal, cleanup } = combineAbortSignals(this.REQUEST_TIMEOUT_MS);
 		try {
 			const response = await fetch(`${this.API_BASE}/groups.getById`, {
 				method: "POST",
@@ -83,7 +85,7 @@ export class VkApiClient {
 				},
 				body: params.toString(),
 				redirect: "error",
-				signal: AbortSignal.timeout(this.REQUEST_TIMEOUT_MS),
+				signal,
 			});
 
 			if (!response.ok) {
@@ -129,6 +131,8 @@ export class VkApiClient {
 			if (err instanceof VkApiError) throw err;
 			const safeReason = err instanceof Error ? err.name : "NetworkError";
 			throw new VkApiError(`Не удалось связаться с серверами ВКонтакте (${safeReason}).`);
+		} finally {
+			cleanup();
 		}
 	}
 
@@ -152,6 +156,7 @@ export class VkApiClient {
 
 		const params = new URLSearchParams(bodyRecord);
 
+		const { signal, cleanup } = combineAbortSignals(this.REQUEST_TIMEOUT_MS);
 		try {
 			const response = await fetch(`${this.API_BASE}/users.get`, {
 				method: "POST",
@@ -160,7 +165,7 @@ export class VkApiClient {
 				},
 				body: params.toString(),
 				redirect: "error",
-				signal: AbortSignal.timeout(this.REQUEST_TIMEOUT_MS),
+				signal,
 			});
 
 			if (!response.ok) {
@@ -205,6 +210,8 @@ export class VkApiClient {
 			if (err instanceof VkApiError) throw err;
 			const safeReason = err instanceof Error ? err.name : "NetworkError";
 			throw new VkApiError(`Не удалось связаться с серверами ВКонтакте (${safeReason}).`);
+		} finally {
+			cleanup();
 		}
 	}
 
@@ -277,6 +284,7 @@ export class VkApiClient {
 			v: this.API_VERSION,
 		});
 
+		const { signal, cleanup } = combineAbortSignals(this.REQUEST_TIMEOUT_MS);
 		try {
 			const response = await fetch(`${this.API_BASE}/messages.send`, {
 				method: "POST",
@@ -285,7 +293,7 @@ export class VkApiClient {
 				},
 				body: params.toString(),
 				redirect: "error",
-				signal: AbortSignal.timeout(this.REQUEST_TIMEOUT_MS),
+				signal,
 			});
 
 			if (!response.ok) {
@@ -315,6 +323,8 @@ export class VkApiClient {
 			if (err instanceof VkApiError) throw err;
 			const safeReason = err instanceof Error ? err.name : "NetworkError";
 			throw new VkApiError(`Не удалось отправить сообщение ВКонтакте (${safeReason}).`);
+		} finally {
+			cleanup();
 		}
 	}
 }

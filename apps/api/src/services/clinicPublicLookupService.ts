@@ -13,6 +13,7 @@ import {
 	clinicPublicLookupResponseSchema,
 	updateClinicProfileSchema,
 } from "@dental/shared";
+import { combineAbortSignals } from "../lib/outboundCircuitBreaker.js";
 import { createApiLogger, safeLogError } from "../observability/logger.js";
 
 const logger = createApiLogger("clinicPublicLookupService");
@@ -395,6 +396,7 @@ export async function fetchDadataClinicSuggestions(
 	const body = exactQuery
 		? { query: exactQuery }
 		: { query: safeQuery, count: 5 };
+	const { signal, cleanup } = combineAbortSignals(4500);
 	try {
 		const response = await fetch(endpoint, {
 			method: "POST",
@@ -404,7 +406,7 @@ export async function fetchDadataClinicSuggestions(
 				Authorization: `Token ${token}`,
 			},
 			body: JSON.stringify(body),
-			signal: AbortSignal.timeout(4500),
+			signal,
 		});
 		if (!response.ok) {
 			return {
@@ -415,7 +417,7 @@ export async function fetchDadataClinicSuggestions(
 				],
 			};
 		}
-		const payload = (await response.json()) as unknown;
+		const payload: unknown = await response.json();
 		const rawSuggestions = dadataObject(payload)?.suggestions;
 		const suggestions = (Array.isArray(rawSuggestions) ? rawSuggestions : [])
 			.map(mapDadataPartySuggestion)
@@ -439,6 +441,8 @@ export async function fetchDadataClinicSuggestions(
 				"Поиск реквизитов временно недоступен; используйте подготовленные публичные ссылки для ручной сверки.",
 			],
 		};
+	} finally {
+		cleanup();
 	}
 }
 

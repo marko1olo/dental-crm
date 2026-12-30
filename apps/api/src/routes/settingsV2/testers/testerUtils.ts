@@ -4,7 +4,6 @@ import {
 	type ConnectionTestStatus,
 } from "@dental/shared";
 import {
-	combineAbortSignals,
 	isCircuitBreakerOpenError,
 	outboundCircuitBreakerRegistry,
 } from "../../../lib/outboundCircuitBreaker.js";
@@ -295,40 +294,41 @@ export async function probeHttpEndpointWithTimeout(params: {
 > {
 	const endpointRedacted = redactedUrl(params.url);
 	try {
-		const timeoutSignal = AbortSignal.timeout(TESTER_TIMEOUT_MS);
-		const response = await outboundCircuitBreakerRegistry.execute<Response>(
+		const { statusCode, bodyText } = await outboundCircuitBreakerRegistry.execute<{
+			statusCode: number;
+			bodyText: string;
+		}>(
 			params.circuitKey,
 			async (breakerSignal) => {
-				const { signal: combinedSignal, cleanup: cleanupAbort } = combineAbortSignals(
-					TESTER_TIMEOUT_MS,
-					breakerSignal,
-				);
+				const response = await params.fetchFn(params.url.toString(), {
+					method: params.method ?? "GET",
+					...(params.headers ? { headers: params.headers } : {}),
+					...(params.body !== undefined ? { body: params.body } : {}),
+					signal: breakerSignal,
+				});
+				let text = "";
 				try {
-					return await params.fetchFn(params.url.toString(), {
-						method: params.method ?? "GET",
-						...(params.headers ? { headers: params.headers } : {}),
-						...(params.body !== undefined ? { body: params.body } : {}),
-						signal: combinedSignal,
-					});
-				} finally {
-					cleanupAbort();
+					text = await response.text();
+				} catch (readErr) {
+					if (breakerSignal.aborted) {
+						throw readErr;
+					}
+					logger.debug(
+						{ err: safeLogError(readErr), endpointRedacted },
+						"[testerUtils] Failed to read tester response body",
+					);
+					text = readErr instanceof Error ? readErr.message : "";
 				}
+				return {
+					statusCode: response.status,
+					bodyText: text,
+				};
 			},
-			{ requestTimeoutMs: TESTER_TIMEOUT_MS, signal: timeoutSignal },
+			{ requestTimeoutMs: TESTER_TIMEOUT_MS },
 		);
-		let bodyText = "";
-		try {
-			bodyText = await response.text();
-		} catch (readErr) {
-			logger.debug(
-				{ err: safeLogError(readErr), endpointRedacted },
-				"[testerUtils] Failed to read tester response body",
-			);
-			bodyText = readErr instanceof Error ? readErr.message : "";
-		}
 		return {
 			ok: true,
-			statusCode: response.status,
+			statusCode,
 			bodyText,
 			endpointRedacted,
 		};

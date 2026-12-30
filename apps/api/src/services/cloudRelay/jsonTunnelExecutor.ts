@@ -1,4 +1,5 @@
 import type { FastifyInstance } from "fastify";
+import { combineAbortSignals } from "../../lib/outboundCircuitBreaker.js";
 import { isRouteAllowedForTunnel, sanitizeTunnelHeaders } from "./relaySecurity.js";
 import {
 	type CloudRelayConfig,
@@ -111,7 +112,9 @@ export async function processJsonTunnelRequest(
 				req.url,
 				ctx.config.localBaseUrl || `http://127.0.0.1:${defaultPort}`,
 			).toString();
-			const timeoutSignal = AbortSignal.timeout(ctx.config.requestTimeoutMs ?? 30_000);
+			const { signal: timeoutSignal, cleanup: cleanupTimeout } = combineAbortSignals(
+				ctx.config.requestTimeoutMs ?? 30_000,
+			);
 			const requestBody =
 				req.body && req.method !== "GET" && req.method !== "HEAD"
 					? req.isBase64
@@ -119,30 +122,34 @@ export async function processJsonTunnelRequest(
 						: req.body
 					: undefined;
 
-			const res = await fetch(targetUrl, {
-				method: req.method,
-				headers: sanitizedHeaders,
-				signal: timeoutSignal,
-				...(requestBody !== undefined ? { body: requestBody } : {}),
-			});
-			statusCode = res.status;
+			try {
+				const res = await fetch(targetUrl, {
+					method: req.method,
+					headers: sanitizedHeaders,
+					signal: timeoutSignal,
+					...(requestBody !== undefined ? { body: requestBody } : {}),
+				});
+				statusCode = res.status;
 
-			responseHeaders = {};
-			res.headers.forEach((val, key) => {
-				responseHeaders[key] = val;
-			});
+				responseHeaders = {};
+				res.headers.forEach((val, key) => {
+					responseHeaders[key] = val;
+				});
 
-			const contentType = res.headers.get("content-type") || "";
-			if (
-				contentType.includes("image/") ||
-				contentType.includes("octet-stream") ||
-				contentType.includes("model/")
-			) {
-				const arrayBuffer = await res.arrayBuffer();
-				responseBody = Buffer.from(arrayBuffer).toString("base64");
-				isBase64 = true;
-			} else {
-				responseBody = await res.text();
+				const contentType = res.headers.get("content-type") || "";
+				if (
+					contentType.includes("image/") ||
+					contentType.includes("octet-stream") ||
+					contentType.includes("model/")
+				) {
+					const arrayBuffer = await res.arrayBuffer();
+					responseBody = Buffer.from(arrayBuffer).toString("base64");
+					isBase64 = true;
+				} else {
+					responseBody = await res.text();
+				}
+			} finally {
+				cleanupTimeout();
 			}
 		}
 

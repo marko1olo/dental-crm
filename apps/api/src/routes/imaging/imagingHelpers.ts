@@ -2,7 +2,10 @@ import { setImmediate as yieldImmediate } from "node:timers/promises";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import type { TenantTxRunner } from "../../core/routeFactories.js";
 import type { TenantDb } from "../../db/rls.js";
-import { combineAbortSignals } from "../../lib/outboundCircuitBreaker.js";
+import {
+	combineAbortSignals,
+	createResponseCloseAbortScope,
+} from "../../lib/outboundCircuitBreaker.js";
 import {
 	requireVerifiedPrincipal,
 	type VerifiedPrincipal,
@@ -133,7 +136,16 @@ export interface ImagingRequestAbortScope {
 
 export function createImagingRequestAbortScope(
 	request: FastifyRequest,
+	reply?: FastifyReply | undefined,
 ): ImagingRequestAbortScope {
+	const replyRaw = reply?.raw;
+	if (
+		replyRaw &&
+		typeof replyRaw.once === "function" &&
+		typeof replyRaw.removeListener === "function"
+	) {
+		return createResponseCloseAbortScope(replyRaw);
+	}
 	const controller = new AbortController();
 	const onClose = (): void => {
 		if (
@@ -154,8 +166,11 @@ export function createImagingRequestAbortScope(
 	return { signal: controller.signal, cleanup };
 }
 
-export function createImagingRequestAbortSignal(request: FastifyRequest): AbortSignal {
-	return createImagingRequestAbortScope(request).signal;
+export function createImagingRequestAbortSignal(
+	request: FastifyRequest,
+	reply?: FastifyReply | undefined,
+): AbortSignal {
+	return createImagingRequestAbortScope(request, reply).signal;
 }
 
 export function throwIfApiDicomScanAborted(signal?: AbortSignal) {
@@ -203,7 +218,7 @@ export async function runAbortableImagingScan<T>(
 	reply: FastifyReply,
 	operation: (options: ApiDicomScanOptions) => Promise<T>,
 ) {
-	const requestAbort = createImagingRequestAbortScope(request);
+	const requestAbort = createImagingRequestAbortScope(request, reply);
 	const { signal, cleanup: cleanupAbort } = combineAbortSignals(300_000, requestAbort.signal);
 
 	try {

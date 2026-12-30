@@ -53,6 +53,7 @@ import {
 	UUID_REGEX,
 } from "../../ai/session/copilotSessionTypes.js";
 import { isPlainRecord, toPlainRecord } from "../../lib/safeHttpJson.js";
+import { createResponseCloseAbortScope } from "../../lib/outboundCircuitBreaker.js";
 import { schedulePostTurnMemoryEvaluation } from "../../ai/router/memoryCandidateFilter.js";
 import { generateUuidV7 } from "../../services/lanMeshModules/lanMeshEnvelope.pure.js";
 import {
@@ -986,11 +987,21 @@ export async function registerAgentChatRoutes(
 			}
 			const sessionHasPersistedTaint = hydratedContext.taintedLabels.length > 0;
 
-			request.raw.on("close", () => {
-				if (!reply.raw.writableEnded) {
-					abortController.abort();
-				}
-			});
+			const responseAbortScope = createResponseCloseAbortScope(reply.raw);
+			const onResponseAbort = (): void => {
+				abortController.abort();
+			};
+			if (responseAbortScope.signal.aborted) {
+				abortController.abort();
+			} else {
+				responseAbortScope.signal.addEventListener("abort", onResponseAbort, {
+					once: true,
+				});
+			}
+			const cleanupResponseAbortScope = (): void => {
+				responseAbortScope.signal.removeEventListener("abort", onResponseAbort);
+				responseAbortScope.cleanup();
+			};
 
 			// Cross-device run lifecycle & event log helpers (RT-AG-03 / RT-AG-04)
 			// Strictly short PG18 transactions outside any LLM fetch (pg.Pool max:10 safe).
@@ -1283,21 +1294,26 @@ export async function registerAgentChatRoutes(
 
 			// STREAMING SSE MODE
 			if (isSseRequested) {
-				reply.raw.setHeader("Content-Type", "text/event-stream; charset=utf-8");
-				reply.raw.setHeader("Cache-Control", "no-cache, no-transform");
-				reply.raw.setHeader("Connection", "keep-alive");
-				reply.raw.setHeader("X-Accel-Buffering", "no");
-				reply.raw.flushHeaders?.();
+				try {
+					reply.raw.setHeader("Content-Type", "text/event-stream; charset=utf-8");
+					reply.raw.setHeader("Cache-Control", "no-cache, no-transform");
+					reply.raw.setHeader("Connection", "keep-alive");
+					reply.raw.setHeader("X-Accel-Buffering", "no");
+					reply.raw.flushHeaders?.();
 
-				await startTrackedRun();
-				if (!reply.raw.writableEnded) {
-					reply.raw.write(
-						formatSseMessage("run_started", {
-							runId,
-							sessionId: effectiveSessionId,
-							runtimeMode,
-						}),
-					);
+					await startTrackedRun();
+					if (!reply.raw.writableEnded) {
+						reply.raw.write(
+							formatSseMessage("run_started", {
+								runId,
+								sessionId: effectiveSessionId,
+								runtimeMode,
+							}),
+						);
+					}
+				} catch (sseSetupErr: unknown) {
+					cleanupResponseAbortScope();
+					throw sseSetupErr;
 				}
 
 				let sseRunStatus: "completed" | "failed" | "cancelled" = "completed";
@@ -1538,21 +1554,30 @@ export async function registerAgentChatRoutes(
 						reply.raw.write(formatSseMessage("error", { error: msg }));
 					}
 				} finally {
-					await finishTrackedRun({
-						status: sseRunStatus,
-						toolCallsCount: sseToolCallsCount,
-						iterations: sseIterations,
-						errorMessage: sseErrorMessage,
-					});
-					if (!reply.raw.writableEnded) {
-						reply.raw.end();
+					try {
+						await finishTrackedRun({
+							status: sseRunStatus,
+							toolCallsCount: sseToolCallsCount,
+							iterations: sseIterations,
+							errorMessage: sseErrorMessage,
+						});
+					} finally {
+						cleanupResponseAbortScope();
+						if (!reply.raw.writableEnded) {
+							reply.raw.end();
+						}
 					}
 				}
 				return reply;
 			}
 
 			// STANDARD JSON MODE
-			await startTrackedRun();
+			try {
+				await startTrackedRun();
+			} catch (jsonSetupErr: unknown) {
+				cleanupResponseAbortScope();
+				throw jsonSetupErr;
+			}
 			let jsonRunStatus: "completed" | "failed" | "cancelled" = "completed";
 			let jsonToolCallsCount = 0;
 			let jsonIterations = 0;
@@ -1723,6 +1748,7 @@ export async function registerAgentChatRoutes(
 					});
 				}
 
+				cleanupResponseAbortScope();
 				return reply.code(200).send({
 					runId,
 					...(targetSessionId ? { sessionId: targetSessionId } : {}),
@@ -1746,23 +1772,29 @@ export async function registerAgentChatRoutes(
 					err instanceof AiQuotaOrganizationRequiredError ||
 					err instanceof AiPrivacyBlockedError
 				) {
+					cleanupResponseAbortScope();
 					return reply.code(err.statusCode).send({
 						error: err.code,
 						message: err.message,
 					});
 				}
 				request.log.error({ err, organizationId, sessionId: effectiveSessionId }, "[agentChatRoutes] JSON agent execution failed");
+				cleanupResponseAbortScope();
 				return reply.code(500).send({
 					error: "AgentExecutionError",
 					message: "Не удалось выполнить запрос к ИИ-ассистенту. Повторите попытку.",
 				});
 			} finally {
-				await finishTrackedRun({
-					status: jsonRunStatus,
-					toolCallsCount: jsonToolCallsCount,
-					iterations: jsonIterations,
-					errorMessage: jsonErrorMessage,
-				});
+				try {
+					await finishTrackedRun({
+						status: jsonRunStatus,
+						toolCallsCount: jsonToolCallsCount,
+						iterations: jsonIterations,
+						errorMessage: jsonErrorMessage,
+					});
+				} finally {
+					cleanupResponseAbortScope();
+				}
 			}
 		},
 	});

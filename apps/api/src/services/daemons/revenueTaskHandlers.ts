@@ -16,6 +16,7 @@ import {
 	uisCallSpeechTranscripts,
 	users,
 } from "../../db/schema.js";
+import { combineAbortSignals } from "../../lib/outboundCircuitBreaker.js";
 import { isPlainRecord } from "../../lib/safeHttpJson.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
 import {
@@ -363,11 +364,19 @@ export function registerRevenueTaskHandlers(): void {
 		}
 
 		// Скачивание аудио и вызов STT строго ВНЕ транзакции PG18
-		const resp = await fetch(recordingUrl, { signal: AbortSignal.timeout(25_000) });
-		if (!resp.ok) {
-			throw new Error(`Recording fetch failed with HTTP ${resp.status}`);
+		const { signal, cleanup } = combineAbortSignals(25_000);
+		let audioBuffer: Buffer | null;
+		let contentType: string;
+		try {
+			const resp = await fetch(recordingUrl, { signal });
+			if (!resp.ok) {
+				throw new Error(`Recording fetch failed with HTTP ${resp.status}`);
+			}
+			audioBuffer = await readResponseBufferWithLimit(resp, MAX_RECORDING_BYTES);
+			contentType = resp.headers.get("content-type")?.split(";")[0]?.trim() || "audio/mpeg";
+		} finally {
+			cleanup();
 		}
-		const audioBuffer = await readResponseBufferWithLimit(resp, MAX_RECORDING_BYTES);
 		if (!audioBuffer) {
 			logger.warn({ orgId, callId }, "[telephony.transcribe_recording] Recording exceeds 25MB limit");
 			return { skipped: "recording_too_large" };
@@ -375,8 +384,6 @@ export function registerRevenueTaskHandlers(): void {
 		if (audioBuffer.byteLength === 0) {
 			return { skipped: "empty_audio" };
 		}
-
-		const contentType = resp.headers.get("content-type")?.split(";")[0]?.trim() || "audio/mpeg";
 		let sttResult: Awaited<ReturnType<typeof transcribeGeminiBatch>>;
 		try {
 			sttResult = await transcribeGeminiBatch({

@@ -9,6 +9,7 @@ import { and, eq, inArray } from "drizzle-orm";
 import type { TenantDb } from "../../db/client.js";
 import { withTenantReadCtx } from "../../db/rls.js";
 import { clinicSettingsV2 } from "../../db/schema/settingsV2.js";
+import { combineAbortSignals } from "../../lib/outboundCircuitBreaker.js";
 import { resolveOperationalVaultSecret } from "../settings/clinicSecretVaultService.js";
 import type {
 	CloudBackupObjectInfo,
@@ -295,18 +296,45 @@ export class NativeS3Adapter implements IS3StorageAdapter {
 	async download(key: string): Promise<Readable> {
 		const url = this.getEndpointUrl(key);
 		const signedHeaders = this.signRequest("GET", url, "UNSIGNED-PAYLOAD");
-		const response = await fetch(url.toString(), {
-			method: "GET",
-			headers: signedHeaders,
-			signal: AbortSignal.timeout(DEFAULT_S3_TIMEOUT_MS * 4),
-		});
+		const { signal, cleanup } = combineAbortSignals(this.getTimeoutMs(4));
+		let response: Response;
+		try {
+			response = await fetch(url.toString(), {
+				method: "GET",
+				headers: signedHeaders,
+				signal,
+			});
+		} catch (err) {
+			cleanup();
+			throw err;
+		}
 		if (!response.ok) {
+			cleanup();
 			throw new Error(`S3 download failed HTTP ${response.status} for ${key}`);
 		}
 		if (response.body) {
-			return Readable.fromWeb(response.body);
+			try {
+				const nodeStream = Readable.fromWeb(response.body);
+				const finishCleanup = (): void => {
+					nodeStream.removeListener("end", finishCleanup);
+					nodeStream.removeListener("close", finishCleanup);
+					nodeStream.removeListener("error", finishCleanup);
+					cleanup();
+				};
+				nodeStream.once("end", finishCleanup);
+				nodeStream.once("close", finishCleanup);
+				nodeStream.once("error", finishCleanup);
+				return nodeStream;
+			} catch (err) {
+				cleanup();
+				throw err;
+			}
 		}
-		return Readable.from(Buffer.from(await response.arrayBuffer()));
+		try {
+			return Readable.from(Buffer.from(await response.arrayBuffer()));
+		} finally {
+			cleanup();
+		}
 	}
 
 	async downloadBuffer(key: string): Promise<Buffer> {
@@ -333,39 +361,54 @@ export class NativeS3Adapter implements IS3StorageAdapter {
 		const url = this.getEndpointUrl();
 		url.searchParams.set("list-type", "2");
 		if (prefix) url.searchParams.set("prefix", prefix);
-		const response = await fetch(url.toString(), {
-			method: "GET",
-			headers: this.signRequest("GET", url, "UNSIGNED-PAYLOAD"),
-			signal: AbortSignal.timeout(DEFAULT_S3_TIMEOUT_MS),
-		});
-		if (!response.ok) {
-			throw new Error(
-				`S3 list failed HTTP ${response.status} for prefix ${prefix}`,
-			);
+		const { signal, cleanup } = combineAbortSignals(this.getTimeoutMs(1));
+		try {
+			const response = await fetch(url.toString(), {
+				method: "GET",
+				headers: this.signRequest("GET", url, "UNSIGNED-PAYLOAD"),
+				signal,
+			});
+			if (!response.ok) {
+				throw new Error(
+					`S3 list failed HTTP ${response.status} for prefix ${prefix}`,
+				);
+			}
+			return parseS3ListXml(await response.text());
+		} finally {
+			cleanup();
 		}
-		return parseS3ListXml(await response.text());
 	}
 
 	async delete(key: string): Promise<void> {
 		const url = this.getEndpointUrl(key);
-		const res = await fetch(url.toString(), {
-			method: "DELETE",
-			headers: this.signRequest("DELETE", url, "UNSIGNED-PAYLOAD"),
-			signal: AbortSignal.timeout(DEFAULT_S3_TIMEOUT_MS),
-		});
-		if (!res.ok && res.status !== 404) {
-			throw new Error(`S3 delete failed HTTP ${res.status} for ${key}`);
+		const { signal, cleanup } = combineAbortSignals(this.getTimeoutMs(1));
+		try {
+			const res = await fetch(url.toString(), {
+				method: "DELETE",
+				headers: this.signRequest("DELETE", url, "UNSIGNED-PAYLOAD"),
+				signal,
+			});
+			if (!res.ok && res.status !== 404) {
+				throw new Error(`S3 delete failed HTTP ${res.status} for ${key}`);
+			}
+		} finally {
+			cleanup();
 		}
 	}
 
 	async exists(key: string): Promise<boolean> {
 		const url = this.getEndpointUrl(key);
-		const res = await fetch(url.toString(), {
-			method: "HEAD",
-			headers: this.signRequest("HEAD", url, "UNSIGNED-PAYLOAD"),
-			signal: AbortSignal.timeout(DEFAULT_S3_TIMEOUT_MS),
-		});
-		return res.ok;
+		const { signal, cleanup } = combineAbortSignals(this.getTimeoutMs(1));
+		try {
+			const res = await fetch(url.toString(), {
+				method: "HEAD",
+				headers: this.signRequest("HEAD", url, "UNSIGNED-PAYLOAD"),
+				signal,
+			});
+			return res.ok;
+		} finally {
+			cleanup();
+		}
 	}
 }
 

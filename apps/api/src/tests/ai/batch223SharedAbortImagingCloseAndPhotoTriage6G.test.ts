@@ -188,14 +188,29 @@ function makeFakeFastifyRequest(rawFlags?: {
 	return { raw, request: { raw } as FastifyRequest };
 }
 
-function makeFakeFastifyReply(): {
+function makeFakeFastifyReply(rawFlags?: {
+	writableEnded?: boolean;
+	writableFinished?: boolean;
+	destroyed?: boolean;
+}): {
+	raw: EventEmitter & {
+		writableEnded: boolean;
+		writableFinished: boolean;
+		destroyed: boolean;
+	};
 	getStatus: () => number;
 	getBody: () => unknown;
 	reply: FastifyReply;
 } {
+	const raw = Object.assign(new EventEmitter(), {
+		writableEnded: rawFlags?.writableEnded ?? false,
+		writableFinished: rawFlags?.writableFinished ?? false,
+		destroyed: rawFlags?.destroyed ?? false,
+	});
 	let status = 200;
 	let body: unknown = undefined;
 	const replyObj = {
+		raw,
 		code(next: number) {
 			status = next;
 			return replyObj;
@@ -206,6 +221,7 @@ function makeFakeFastifyReply(): {
 		},
 	};
 	return {
+		raw,
 		getStatus: () => status,
 		getBody: () => body,
 		reply: replyObj as FastifyReply,
@@ -473,18 +489,22 @@ describe("Batch223 — Shared httpClient AbortSignal, Imaging close leak & Photo
 		assert.equal(compatSignal.aborted, true);
 		assert.equal(rawPremature.listenerCount("close"), 0);
 
-		// 3b. runAbortableImagingScan leaves listenerCount("close") == baseline in all 3 exits
-		const okCtx = makeFakeFastifyRequest({ destroyed: false, readableEnded: true });
+		// 3b. runAbortableImagingScan binds to reply.raw (not request.raw) and leaves 0 listeners in all 3 exits
+		const okCtx = makeFakeFastifyRequest({ destroyed: true, readableEnded: true });
 		const okReply = makeFakeFastifyReply();
 		const okRes = await runAbortableImagingScan(okCtx.request, okReply.reply, async ({ signal }) => {
-			assert.equal(okCtx.raw.listenerCount("close"), 1);
+			assert.equal(okCtx.raw.listenerCount("close"), 0);
+			assert.equal(okReply.raw.listenerCount("close"), 1);
+			assert.equal(okReply.raw.listenerCount("finish"), 1);
 			assert.equal(signal.aborted, false);
 			return { files: 3 };
 		});
 		assert.deepEqual(okRes, { files: 3 });
 		assert.equal(okCtx.raw.listenerCount("close"), 0);
+		assert.equal(okReply.raw.listenerCount("close"), 0);
+		assert.equal(okReply.raw.listenerCount("finish"), 0);
 
-		const boomCtx = makeFakeFastifyRequest({ destroyed: false, readableEnded: true });
+		const boomCtx = makeFakeFastifyRequest({ destroyed: true, readableEnded: true });
 		const boomReply = makeFakeFastifyReply();
 		await assert.rejects(
 			() =>
@@ -494,11 +514,13 @@ describe("Batch223 — Shared httpClient AbortSignal, Imaging close leak & Photo
 			/DISK_IO_FAIL/,
 		);
 		assert.equal(boomCtx.raw.listenerCount("close"), 0);
+		assert.equal(boomReply.raw.listenerCount("close"), 0);
+		assert.equal(boomReply.raw.listenerCount("finish"), 0);
 
-		const abortCtx = makeFakeFastifyRequest({ destroyed: false, readableEnded: false });
+		const abortCtx = makeFakeFastifyRequest({ destroyed: true, readableEnded: true });
 		const abortReply = makeFakeFastifyReply();
 		await runAbortableImagingScan(abortCtx.request, abortReply.reply, async ({ signal }) => {
-			abortCtx.raw.emit("close");
+			abortReply.raw.emit("close");
 			assert.equal(signal.aborted, true);
 			const abortErr = new Error("Aborted");
 			abortErr.name = "AbortError";
@@ -506,6 +528,8 @@ describe("Batch223 — Shared httpClient AbortSignal, Imaging close leak & Photo
 		});
 		assert.equal(abortReply.getStatus(), 499);
 		assert.equal(abortCtx.raw.listenerCount("close"), 0);
+		assert.equal(abortReply.raw.listenerCount("close"), 0);
+		assert.equal(abortReply.raw.listenerCount("finish"), 0);
 
 		// 3c. Real Fastify inject sanity check
 		const app = Fastify();

@@ -1,6 +1,7 @@
 import { createHash, createHmac, randomBytes } from "node:crypto";
 import * as net from "node:net";
 import { withTenantReadCtx } from "../../../db/rls.js";
+import { combineAbortSignals } from "../../../lib/outboundCircuitBreaker.js";
 import { readResponseTextBounded, toPlainRecord } from "../../../lib/safeHttpJson.js";
 import { safeLogError } from "../../../observability/logger.js";
 import { BeelineVpbxAdapter } from "../providers/beelineVpbxAdapter.js";
@@ -83,26 +84,31 @@ export async function dispatchMangoCallback(params: {
 		json: jsonPayload,
 	});
 
-	const response = await fetch(
-		"https://app.mango-office.ru/vpbx/commands/callback",
-		{
-			method: "POST",
-			headers: { "Content-Type": "application/x-www-form-urlencoded" },
-			body: body.toString(),
-			redirect: "error",
-			signal: AbortSignal.timeout(5000),
-		},
-	);
-
-	if (!response.ok) {
-		const text = await readTextSafely(response, "Mango error body");
-		throw new Error(
-			`Mango HTTP ${response.status}: ${text || response.statusText}`,
+	const { signal, cleanup } = combineAbortSignals(5000);
+	try {
+		const response = await fetch(
+			"https://app.mango-office.ru/vpbx/commands/callback",
+			{
+				method: "POST",
+				headers: { "Content-Type": "application/x-www-form-urlencoded" },
+				body: body.toString(),
+				redirect: "error",
+				signal,
+			},
 		);
-	}
 
-	const data = await readJsonRecordSafely(response, "Mango success body");
-	return { success: true, data };
+		if (!response.ok) {
+			const text = await readTextSafely(response, "Mango error body");
+			throw new Error(
+				`Mango HTTP ${response.status}: ${text || response.statusText}`,
+			);
+		}
+
+		const data = await readJsonRecordSafely(response, "Mango success body");
+		return { success: true, data };
+	} finally {
+		cleanup();
+	}
 }
 
 function encodeRfc1738(value: string): string {
@@ -131,31 +137,36 @@ export async function dispatchZadarmaCallback(params: {
 		.update(dataToSign)
 		.digest("base64");
 
-	const response = await fetch(
-		`https://api.zadarma.com/v1/request/callback/?${paramsStr}`,
-		{
-			method: "GET",
-			headers: {
-				Authorization: `${params.apiKey}:${signature}`,
+	const { signal, cleanup } = combineAbortSignals(5000);
+	try {
+		const response = await fetch(
+			`https://api.zadarma.com/v1/request/callback/?${paramsStr}`,
+			{
+				method: "GET",
+				headers: {
+					Authorization: `${params.apiKey}:${signature}`,
+				},
+				redirect: "error",
+				signal,
 			},
-			redirect: "error",
-			signal: AbortSignal.timeout(5000),
-		},
-	);
-
-	if (!response.ok) {
-		const text = await readTextSafely(response, "Zadarma error body");
-		throw new Error(
-			`Zadarma HTTP ${response.status}: ${text || response.statusText}`,
 		);
-	}
 
-	const data = await readJsonRecordSafely(response, "Zadarma success body");
-	if (data.status === "error") {
-		const msg = typeof data.message === "string" ? data.message : "unknown error";
-		throw new Error(`Zadarma API error: ${msg}`);
+		if (!response.ok) {
+			const text = await readTextSafely(response, "Zadarma error body");
+			throw new Error(
+				`Zadarma HTTP ${response.status}: ${text || response.statusText}`,
+			);
+		}
+
+		const data = await readJsonRecordSafely(response, "Zadarma success body");
+		if (data.status === "error") {
+			const msg = typeof data.message === "string" ? data.message : "unknown error";
+			throw new Error(`Zadarma API error: ${msg}`);
+		}
+		return { success: true, data };
+	} finally {
+		cleanup();
 	}
-	return { success: true, data };
 }
 
 // Official UIS Call API v4.0: https://callapi.uiscom.ru/v4.0 method `start.employee_call`
@@ -199,30 +210,35 @@ export async function dispatchUisCallback(params: {
 		},
 	};
 
-	const response = await fetch("https://callapi.uiscom.ru/v4.0", {
-		method: "POST",
-		headers: { "Content-Type": "application/json" },
-		body: JSON.stringify(payload),
-		redirect: "error",
-		signal: AbortSignal.timeout(5000),
-	});
+	const { signal, cleanup } = combineAbortSignals(5000);
+	try {
+		const response = await fetch("https://callapi.uiscom.ru/v4.0", {
+			method: "POST",
+			headers: { "Content-Type": "application/json" },
+			body: JSON.stringify(payload),
+			redirect: "error",
+			signal,
+		});
 
-	if (!response.ok) {
-		const text = await readTextSafely(response, "UIS error body");
-		throw new Error(
-			`UIS HTTP ${response.status}: ${text || response.statusText}`,
-		);
-	}
+		if (!response.ok) {
+			const text = await readTextSafely(response, "UIS error body");
+			throw new Error(
+				`UIS HTTP ${response.status}: ${text || response.statusText}`,
+			);
+		}
 
-	const data = await readJsonRecordSafely(response, "UIS success body");
-	if (typeof data.error === "object" && data.error !== null) {
-		const errMsg =
-			"message" in data.error && typeof data.error.message === "string"
-				? data.error.message
-				: JSON.stringify(data.error);
-		throw new Error(`UIS API error: ${errMsg}`);
+		const data = await readJsonRecordSafely(response, "UIS success body");
+		if (typeof data.error === "object" && data.error !== null) {
+			const errMsg =
+				"message" in data.error && typeof data.error.message === "string"
+					? data.error.message
+					: JSON.stringify(data.error);
+			throw new Error(`UIS API error: ${errMsg}`);
+		}
+		return { success: true, data };
+	} finally {
+		cleanup();
 	}
-	return { success: true, data };
 }
 
 export async function dispatchAsteriskOriginate(params: {

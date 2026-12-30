@@ -2,7 +2,10 @@ import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { outboundCircuitBreakerRegistry } from "../../lib/outboundCircuitBreaker.js";
+import {
+	combineAbortSignals,
+	outboundCircuitBreakerRegistry,
+} from "../../lib/outboundCircuitBreaker.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
 import { validateSsrfSafeRecordingUrl } from "./telephonySecurity.js";
 
@@ -105,25 +108,18 @@ export async function withDownloadedRecordingFile<T>(
 			}
 		}
 
-		const fetchImpl: FetchLike =
-			params.fetchFn ??
-			((url, init) =>
-				fetch(url, {
-					...init,
-					signal: init?.signal ?? AbortSignal.timeout(timeoutMs),
-				}));
+		const fetchImpl: FetchLike = params.fetchFn ?? ((url, init) => fetch(url, init));
 
 		let downloadOutcome: RecordingDownloadOutcome;
 		try {
 			downloadOutcome = await outboundCircuitBreakerRegistry.execute(
 				`telephony_recording:${providerKey}`,
-				async () => {
-					const controller = new AbortController();
-					const timer = setTimeout(() => controller.abort(), timeoutMs);
+				async (breakerSignal) => {
+					const { signal, cleanup } = combineAbortSignals(timeoutMs, breakerSignal);
 					let writeStream: fs.WriteStream | null = null;
 					try {
 						const resp = await fetchImpl(params.recordingUrl, {
-							signal: controller.signal,
+							signal,
 							redirect: "error",
 							...(params.headers ? { headers: params.headers } : {}),
 						});
@@ -211,12 +207,13 @@ export async function withDownloadedRecordingFile<T>(
 							byteSize,
 						} satisfies RecordingDownloadSuccess;
 					} finally {
-						clearTimeout(timer);
+						cleanup();
 						if (writeStream) {
 							await closeWriteStreamSafely(writeStream);
 						}
 					}
 				},
+				{ requestTimeoutMs: timeoutMs },
 			);
 		} catch (err) {
 			downloadLogger.warn(

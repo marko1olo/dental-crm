@@ -8,7 +8,7 @@
  *   - Skips `thought === true` parts; supports both `inlineData`/`mimeType` and `inline_data`/`mime_type`.
  *   - Encodes `audio/L16` / PCM via `encodeL16PcmToWav` (odd-byte guard, 15ms fade-out, 60ms silence pad).
  *   - Strictly sanitizes all provider error text via `sanitizeProviderErrorMessage` BEFORE truncation.
- *   - Sends API key via `x-goog-api-key` header (never in query string) + `AbortSignal.timeout(12_000)`.
+ *   - Sends API key via `x-goog-api-key` header (never in query string) + `combineAbortSignals(12_000)`.
  */
 
 import {

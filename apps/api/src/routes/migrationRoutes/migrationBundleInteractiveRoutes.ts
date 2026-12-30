@@ -47,6 +47,7 @@ import {
 	reconcileBundle,
 } from "../../migration/reconcile.js";
 import { VENDOR_PROFILES } from "../../migration/vendorProfiles/profiles/allProfiles.js";
+import { createResponseCloseAbortScope } from "../../lib/outboundCircuitBreaker.js";
 import { safeLogError } from "../../observability/logger.js";
 
 function handleBundleInteractiveError(
@@ -313,11 +314,19 @@ export async function registerMigrationBundleInteractiveRoutes(
 			let closed = false;
 			let unsubscribe: (() => void) | null = null;
 			let keepAliveTimer: ReturnType<typeof setInterval> | null = null;
+			const responseAbortScope = createResponseCloseAbortScope(reply.raw);
+			const onResponseAbort = (): void => {
+				cleanup();
+			};
 
 			const cleanup = (): void => {
 				if (closed) return;
 				closed = true;
 				activeSseCleanups.delete(cleanup);
+				responseAbortScope.signal.removeEventListener("abort", onResponseAbort);
+				responseAbortScope.cleanup();
+				request.raw.removeListener("aborted", cleanup);
+				reply.raw.removeListener("finish", cleanup);
 				if (unsubscribe) {
 					unsubscribe();
 					unsubscribe = null;
@@ -330,6 +339,10 @@ export async function registerMigrationBundleInteractiveRoutes(
 					reply.raw.end();
 				}
 			};
+			if (responseAbortScope.signal.aborted || request.raw.aborted) {
+				cleanup();
+				return reply;
+			}
 			activeSseCleanups.add(cleanup);
 
 			unsubscribe = subscribeBundleProgress(params.bundleId, (ev) => {
@@ -370,8 +383,11 @@ export async function registerMigrationBundleInteractiveRoutes(
 			pingTimer.unref();
 			keepAliveTimer = pingTimer;
 
-			request.raw.on("close", cleanup);
-			reply.raw.on("close", cleanup);
+			responseAbortScope.signal.addEventListener("abort", onResponseAbort, {
+				once: true,
+			});
+			request.raw.once("aborted", cleanup);
+			reply.raw.once("finish", cleanup);
 			return reply;
 		},
 	});

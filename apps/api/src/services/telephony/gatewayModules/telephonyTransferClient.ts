@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import * as net from "node:net";
+import { combineAbortSignals } from "../../../lib/outboundCircuitBreaker.js";
 import { readResponseTextBounded, toPlainRecord } from "../../../lib/safeHttpJson.js";
 import { safeLogError } from "../../../observability/logger.js";
 import { wsBroker } from "../../websocketBroker.js";
@@ -126,30 +127,35 @@ async function callUisCallApiV4(
 	params: Record<string, unknown>,
 	log: { warn: (obj: unknown, msg?: string) => void },
 ): Promise<void> {
-	const response = await fetch("https://callapi.uiscom.ru/v4.0", {
-		method: "POST",
-		headers: { "Content-Type": "application/json" },
-		body: JSON.stringify({
-			jsonrpc: "2.0",
-			id,
-			method,
-			params,
-		}),
-		redirect: "error",
-		signal: AbortSignal.timeout(5000),
-	});
-	if (!response.ok) {
-		const text = await safeReadErrorText(response, "uis", log);
-		throw new Error(`UIS HTTP ${response.status}: ${text || response.statusText}`);
-	}
-	const data = await safeReadJsonRecord(response, "uis", log);
-	if (data.error && typeof data.error === "object") {
-		const errObj = data.error;
-		const errMessage =
-			"message" in errObj && typeof errObj.message === "string"
-				? errObj.message
-				: JSON.stringify(errObj);
-		throw new Error(`UIS API error (${method}): ${errMessage}`);
+	const { signal, cleanup } = combineAbortSignals(5000);
+	try {
+		const response = await fetch("https://callapi.uiscom.ru/v4.0", {
+			method: "POST",
+			headers: { "Content-Type": "application/json" },
+			body: JSON.stringify({
+				jsonrpc: "2.0",
+				id,
+				method,
+				params,
+			}),
+			redirect: "error",
+			signal,
+		});
+		if (!response.ok) {
+			const text = await safeReadErrorText(response, "uis", log);
+			throw new Error(`UIS HTTP ${response.status}: ${text || response.statusText}`);
+		}
+		const data = await safeReadJsonRecord(response, "uis", log);
+		if (data.error && typeof data.error === "object") {
+			const errObj = data.error;
+			const errMessage =
+				"message" in errObj && typeof errObj.message === "string"
+					? errObj.message
+					: JSON.stringify(errObj);
+			throw new Error(`UIS API error (${method}): ${errMessage}`);
+		}
+	} finally {
+		cleanup();
 	}
 }
 
@@ -269,21 +275,26 @@ export async function transferCall(params: {
 				sign,
 				json: jsonPayload,
 			});
-			const response = await fetch(
-				"https://app.mango-office.ru/vpbx/commands/transfer",
-				{
-					method: "POST",
-					headers: { "Content-Type": "application/x-www-form-urlencoded" },
-					body: body.toString(),
-					redirect: "error",
-					signal: AbortSignal.timeout(5000),
-				},
-			);
-			if (!response.ok) {
-				const text = await safeReadErrorText(response, "mango", log);
-				throw new Error(
-					`Mango HTTP ${response.status}: ${text || response.statusText}`,
+			const { signal, cleanup } = combineAbortSignals(5000);
+			try {
+				const response = await fetch(
+					"https://app.mango-office.ru/vpbx/commands/transfer",
+					{
+						method: "POST",
+						headers: { "Content-Type": "application/x-www-form-urlencoded" },
+						body: body.toString(),
+						redirect: "error",
+						signal,
+					},
 				);
+				if (!response.ok) {
+					const text = await safeReadErrorText(response, "mango", log);
+					throw new Error(
+						`Mango HTTP ${response.status}: ${text || response.statusText}`,
+					);
+				}
+			} finally {
+				cleanup();
 			}
 		} else if (activeProvider === "uis" && uisKey) {
 			// Official UIS Call API v4.0 state machine: hold.call -> make.call -> transfer.talk.
