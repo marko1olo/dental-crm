@@ -7,7 +7,7 @@ import {
 } from "@dental/shared/time/clinicTime";
 import { operatorReadableErrorDetailFromUnknown } from "../../../AppHelpers";
 import { useAppLogicContext } from "../../../contexts/AppLogicContext";
-import { getErrorStatus } from "../../../lib/apiResponseHandler";
+import { HttpResponseError, getErrorStatus } from "../../../lib/apiResponseHandler";
 import { useAppStore } from "../../../store/appStore";
 import { actionFailureToast, requestFailureCause } from "../../../lib/panelStateText";
 import { showToast } from "../../GlobalToast";
@@ -91,7 +91,8 @@ export function useCampaignPanel(initialProps: CampaignPanelProps = {}) {
 			await exec.openPreview(resData.campaign.id);
 		} catch (error) {
 			const status = getErrorStatus(error);
-			const serverDetail = operatorReadableErrorDetailFromUnknown(error);
+			const isFallbackMessage = error instanceof HttpResponseError && error.code === "NO_SERVER_MESSAGE";
+			const serverDetail = isFallbackMessage ? null : operatorReadableErrorDetailFromUnknown(error);
 			const cleanDetail = serverDetail && !/^Сервер ответил \d{3}$/.test(serverDetail) ? serverDetail : null;
 			const failedAction = "Рассылка не создана — никому ничего не отправлено";
 			showToast(

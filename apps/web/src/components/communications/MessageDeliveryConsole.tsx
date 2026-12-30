@@ -23,7 +23,7 @@ export function MessageDeliveryConsole(props?: MessageDeliveryConsoleProps) {
 			<section className="ops-panel" data-testid="message-delivery-console">
 				<div className="panel-heading"><h2>Отправка сообщений</h2></div>
 				<p className="ops-notice ops-notice--error" role="alert">
-					Не удалось получить данные: {consoleState.loadError}
+					{consoleState.loadError}
 				</p>
 				<DenteButton variant="secondary" size="sm" type="button" onClick={() => void consoleState.loadAll()}>
 					Повторить

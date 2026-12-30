@@ -6,6 +6,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { isDemoShowcaseMode } from "../../../lib/demoMode.js";
+import { useEffectiveClinicTimezone } from "../../../lib/effectiveClinicTimezone.js";
 import { teardownViewportCanvases } from "../../../utils/viewportTeardownHelper.js";
 import {
 	type ConsultationSlot,
@@ -55,7 +56,9 @@ export function useRadiologyConsultationSplitController(props: RadiologyConsulta
 		onClose,
 		onInsertProtocol,
 		onSaveSnapshot,
+		clinicTimezone,
 	} = props;
+	const resolvedClinicTz = useEffectiveClinicTimezone(clinicTimezone);
 
 	const effectiveLeftStudy = initialLeftStudy ?? currentStudy;
 	const effectiveRightStudy = initialRightStudy ?? candidateStudy;
@@ -85,6 +88,7 @@ export function useRadiologyConsultationSplitController(props: RadiologyConsulta
 			initialLeftStudy: effectiveLeftStudy,
 			effectiveStudies: effectivePatientStudies,
 			activeToothFdi,
+			clinicTimezone: resolvedClinicTz,
 		}),
 	);
 
@@ -94,6 +98,7 @@ export function useRadiologyConsultationSplitController(props: RadiologyConsulta
 			effectiveStudies: effectivePatientStudies,
 			splitMode,
 			activeToothFdi,
+			clinicTimezone: resolvedClinicTz,
 		}),
 	);
 
@@ -139,6 +144,7 @@ export function useRadiologyConsultationSplitController(props: RadiologyConsulta
 		setRightViewport,
 		activeSlot,
 		setActiveSlot,
+		clinicTimezone: resolvedClinicTz,
 	});
 
 	// 3. Subcontroller: Export, Snapshot, Notes, Consilium Protocol
@@ -432,7 +438,7 @@ export function useRadiologyConsultationSplitController(props: RadiologyConsulta
 				imageSrc: postStudy?.imageUrl || postStudy?.thumbnailUrl || (isDemoShowcaseMode() ? "/radiology/sample_rvg_tooth16.jpg" : ""),
 				title: getStudyTitle(postStudy, "Контроль ПОСЛЕ лечения (Обтурация каналов)"),
 				subtitle: postStudy?.studyDate
-					? formatFilmstripDateTime(postStudy.studyDate).dateStr
+					? formatFilmstripDateTime(postStudy.studyDate, resolvedClinicTz).dateStr
 					: (isDemoShowcaseMode() ? "16.05.2024" : "Снимок не выбран"),
 				toothCode: postStudy?.teethFdi?.[0] || rv.toothCode,
 				zoom: 1.0,
@@ -442,7 +448,7 @@ export function useRadiologyConsultationSplitController(props: RadiologyConsulta
 			}));
 			showToast("Клиническое сравнение «До / После» активировано", "info");
 		}
-	}, [splitMode, effectivePatientStudies, activeToothFdi]);
+	}, [splitMode, effectivePatientStudies, activeToothFdi, resolvedClinicTz]);
 
 	// Current active study image source for bottom dock highlight
 	const activeStudySrc = activeSlot === "left" ? leftViewport.imageSrc : rightViewport.imageSrc;
@@ -454,6 +460,7 @@ export function useRadiologyConsultationSplitController(props: RadiologyConsulta
 		patientAge,
 		resolvedGender,
 		activeToothFdi,
+		resolvedClinicTz,
 		onClose,
 		splitMode,
 		setSplitMode,

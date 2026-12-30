@@ -123,6 +123,7 @@ export const RadiologyConsultationSplit: React.FC<RadiologyConsultationSplitProp
 				onSelectPathology={ctrl.handleSelectPathology}
 				splitMode={ctrl.splitMode}
 				onAssignStudyToSlot={ctrl.handleAssignStudyToSlot}
+				clinicTimezone={ctrl.resolvedClinicTz}
 			/>
 		</div>
 	);

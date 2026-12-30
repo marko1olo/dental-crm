@@ -3,9 +3,9 @@
  */
 
 import { formatBotChannelLabel, minutesToClockTime, parseTimeToMinutes } from "@dental/shared";
-import { actionFailureToast, requestFailureCause } from "../../../lib/panelStateText";
+import { HttpResponseError } from "../../../lib/apiResponseHandler";
+import { actionFailureToast } from "../../../lib/panelStateText";
 import { clientLogger } from "../../../services/logging/clientLogger";
-import { showToast } from "../../GlobalToast";
 
 export const channelLabels: Record<string, string> = {
 	sms: formatBotChannelLabel("sms"),
@@ -57,37 +57,39 @@ export const statusTone: Record<string, "ok" | "warn" | "bad" | "info" | "muted"
 export const minutesToTime = minutesToClockTime;
 export const timeToMinutes = parseTimeToMinutes;
 
-export function extractHttpStatus(error: unknown): number | null {
-	if (typeof error === "object" && error !== null && "status" in error) {
-		const s = (error as { status: unknown }).status;
-		if (typeof s === "number") return s;
-	}
-	return null;
-}
-
 export async function readJson<T>(response: Response): Promise<T> {
 	let payload: unknown = null;
+	let jsonParseFailed = false;
 	try {
 		payload = await response.json();
 	} catch (err: unknown) {
-		clientLogger.warn("[deliveryConsole] JSON parse failed", { status: response.status, error: String(err) });
-		showToast(
-			actionFailureToast(
-				"Не удалось прочитать ответ сервера",
-				extractHttpStatus(err) ?? response.status,
-			),
-			"error",
-		);
+		jsonParseFailed = true;
+		clientLogger.warn("[communications] JSON parse failed", { status: response.status, error: String(err) });
 	}
 	if (!response.ok) {
-		const message =
+		const serverMessage =
 			payload &&
 			typeof payload === "object" &&
 			"message" in payload &&
-			typeof payload.message === "string"
-				? payload.message
-				: `Не удалось выполнить запрос: ${requestFailureCause(response.status)}.`;
-		throw new Error(message);
+			typeof payload.message === "string" &&
+			payload.message.trim().length > 0
+				? payload.message.trim()
+				: null;
+		if (serverMessage) {
+			throw new HttpResponseError(serverMessage, response.status);
+		}
+		throw new HttpResponseError(
+			actionFailureToast("Не удалось выполнить запрос", response.status),
+			response.status,
+			{ code: "NO_SERVER_MESSAGE" },
+		);
+	}
+	if (jsonParseFailed) {
+		throw new HttpResponseError(
+			"Не удалось прочитать ответ сервера — повторите попытку.",
+			response.status,
+			{ code: "NO_SERVER_MESSAGE" },
+		);
 	}
 	return payload as T;
 }

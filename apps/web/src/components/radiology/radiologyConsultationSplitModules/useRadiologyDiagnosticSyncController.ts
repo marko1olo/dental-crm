@@ -27,6 +27,7 @@ export interface UseRadiologyDiagnosticSyncControllerProps {
 	readonly setRightViewport: React.Dispatch<React.SetStateAction<ViewportState>>;
 	readonly activeSlot: ConsultationSlot;
 	readonly setActiveSlot: (slot: ConsultationSlot) => void;
+	readonly clinicTimezone?: string | null | undefined;
 }
 
 function extractStudyTitle(
@@ -74,6 +75,7 @@ export function useRadiologyDiagnosticSyncController({
 	setRightViewport,
 	activeSlot,
 	setActiveSlot,
+	clinicTimezone,
 }: UseRadiologyDiagnosticSyncControllerProps) {
 	// 8 Dental Disciplines State
 	const [selectedDiscipline, setSelectedDiscipline] = useState<DentalDisciplineId>("conservative");
@@ -102,7 +104,7 @@ export function useRadiologyDiagnosticSyncController({
 		(study: RadiologyStudy | RadiologyFilmstripItem) => {
 			const imgSrc = study.imageUrl || study.thumbnailUrl || "";
 			const title = extractStudyTitle(study, "Рентген визиографа");
-			const dateStr = formatFilmstripDateTime(study.studyDate).dateStr;
+			const dateStr = formatFilmstripDateTime(study.studyDate, clinicTimezone).dateStr;
 			const targetTooth = study.teethFdi?.[0];
 
 			const targetUpdater = (prev: ViewportState) => ({
@@ -132,7 +134,7 @@ export function useRadiologyDiagnosticSyncController({
 				"info",
 			);
 		},
-		[activeSlot, setLeftViewport, setRightViewport, syncToothWithEhr],
+		[activeSlot, clinicTimezone, setLeftViewport, setRightViewport, syncToothWithEhr],
 	);
 
 	/**
@@ -255,7 +257,7 @@ export function useRadiologyDiagnosticSyncController({
 	const handleAssignStudyToSlot = useCallback(
 		(study: RadiologyStudy | RadiologyFilmstripItem, slot: ConsultationSlot) => {
 			const imgSrc = study.imageUrl || study.thumbnailUrl || "";
-			const dateStr = formatFilmstripDateTime(study.studyDate).dateStr;
+			const dateStr = formatFilmstripDateTime(study.studyDate, clinicTimezone).dateStr;
 			const fallbackTitle =
 				slot === "left" ? "Снимок ДО лечения" : "Контроль ПОСЛЕ лечения";
 			const title = extractStudyTitle(study, fallbackTitle);
@@ -288,7 +290,7 @@ export function useRadiologyDiagnosticSyncController({
 				"info",
 			);
 		},
-		[setActiveSlot, setLeftViewport, setRightViewport, syncToothWithEhr],
+		[clinicTimezone, setActiveSlot, setLeftViewport, setRightViewport, syncToothWithEhr],
 	);
 
 	return {

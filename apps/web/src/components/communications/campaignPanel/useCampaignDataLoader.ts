@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { operatorReadableErrorDetailFromUnknown } from "../../../AppHelpers";
+import { HttpResponseError, getErrorStatus } from "../../../lib/apiResponseHandler";
 import { isDemoShowcaseMode } from "../../../lib/demoMode";
 import { actionFailureToast } from "../../../lib/panelStateText";
 import { showToast } from "../../GlobalToast";
-import { extractHttpStatus } from "../deliveryConsole/constants.js";
 import {
 	type CampaignCommQueries,
 	type CampaignItem,
@@ -46,8 +46,9 @@ export function useCampaignDataLoader(commQueries: CampaignCommQueries | null | 
 				setLoadError(null);
 				return;
 			}
-			const status = extractHttpStatus(error);
-			const serverDetail = operatorReadableErrorDetailFromUnknown(error);
+			const status = getErrorStatus(error);
+			const isFallbackMessage = error instanceof HttpResponseError && error.code === "NO_SERVER_MESSAGE";
+			const serverDetail = isFallbackMessage ? null : operatorReadableErrorDetailFromUnknown(error);
 			const cleanDetail = serverDetail && !/^Сервер ответил \d{3}$/.test(serverDetail) ? serverDetail : null;
 			const msg = cleanDetail ?? actionFailureToast("Рассылки и шаблоны не загружены", status);
 			showToast(msg, "error");

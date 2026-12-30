@@ -55,13 +55,13 @@ export function AuditTrailMetricsGrid({ metrics }: AuditTrailMetricsGridProps): 
 			<div
 				className="audit-metric-card col-span-2 sm:col-span-1 min-w-0"
 				style={{
-					borderColor: metrics.anomaliesCount > 0 ? 'var(--warn-fg, #f59e0b)' : undefined,
+					borderColor: metrics.anomaliesCount > 0 ? 'var(--warn-fg)' : undefined,
 				}}
 			>
 				<div
 					className="audit-metric-icon-box shrink-0"
 					style={{
-						color: metrics.anomaliesCount > 0 ? 'var(--bad-fg, #ef4444)' : 'var(--ok-fg)',
+						color: metrics.anomaliesCount > 0 ? 'var(--bad-fg)' : 'var(--ok-fg)',
 					}}
 				>
 					<AlertOctagon className="w-4 h-4 sm:w-5 sm:h-5" />
@@ -71,7 +71,7 @@ export function AuditTrailMetricsGrid({ metrics }: AuditTrailMetricsGridProps): 
 					<div
 						className="audit-metric-val"
 						style={{
-							color: metrics.anomaliesCount > 0 ? 'var(--bad-fg, #ef4444)' : undefined,
+							color: metrics.anomaliesCount > 0 ? 'var(--bad-fg)' : undefined,
 						}}
 					>
 						{metrics.anomaliesCount}

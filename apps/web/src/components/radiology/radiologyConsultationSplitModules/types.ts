@@ -98,4 +98,5 @@ export interface RadiologyConsultationSplitProps {
 	readonly onClose?: (() => void) | undefined;
 	readonly onInsertProtocol?: ((note: string) => void) | undefined;
 	readonly onSaveSnapshot?: ((dataUrl: string) => void) | undefined;
+	readonly clinicTimezone?: string | null | undefined;
 }

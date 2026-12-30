@@ -1,8 +1,9 @@
 import { useMemo, useState } from "react";
+import { getErrorStatus } from "../../../lib/apiResponseHandler";
 import { actionFailureToast } from "../../../lib/panelStateText";
 import { showToast } from "../../GlobalToast";
 import { failNotice, type Notice } from "../deliveryReportNotice.js";
-import { extractHttpStatus, readJson } from "./constants";
+import { readJson } from "./constants";
 import type { DeliveryCommQueries, MessageDeliveryConsoleProps, TemplateItem } from "./types";
 
 export function useDeliveryEnqueueMessage(
@@ -81,7 +82,7 @@ export function useDeliveryEnqueueMessage(
 			setEnqueueSubject("");
 			await loadAll();
 		} catch (error) {
-			showToast(actionFailureToast("Сообщение не поставлено в очередь", extractHttpStatus(error)), "error");
+			showToast(actionFailureToast("Сообщение не поставлено в очередь", getErrorStatus(error)), "error");
 			setNotice(failNotice(error, "Сообщение не поставлено в очередь. Текст и адрес не пропали — исправьте и нажмите ещё раз."));
 		} finally {
 			setEnqueueBusy(false);

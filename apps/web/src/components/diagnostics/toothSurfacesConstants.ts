@@ -30,11 +30,11 @@ export const RESTORATIVE_MATERIALS: ReadonlyArray<{ id: RestorativeMaterialKey; 
 
 export const TOOTH_STATES: ReadonlyArray<{ id: ToothState; label: string; color: string }> = [
 	{ id: "Healthy", label: "Здоров", color: "var(--brand-primary, var(--teal))" },
-	{ id: "Caries", label: "Кариес", color: "var(--bad-fg, #ef4444)" },
-	{ id: "Pulpitis", label: "Пульпит", color: "var(--bad-fg, #dc2626)" },
-	{ id: "Periodontitis", label: "Периодонтит", color: "var(--warn-fg, #ea580c)" },
+	{ id: "Caries", label: "Кариес", color: "var(--bad-fg)" },
+	{ id: "Pulpitis", label: "Пульпит", color: "var(--bad-fg)" },
+	{ id: "Periodontitis", label: "Периодонтит", color: "var(--warn-fg)" },
 	{ id: "Filled", label: "Пломба", color: "var(--brand-primary, var(--teal))" },
 	{ id: "Crown", label: "Коронка", color: "var(--info-fg)" },
-	{ id: "Implant", label: "Имплантат", color: "var(--muted, #64748b)" },
-	{ id: "Missing", label: "Удален", color: "var(--bad-fg, #e11d48)" },
+	{ id: "Implant", label: "Имплантат", color: "var(--muted)" },
+	{ id: "Missing", label: "Удален", color: "var(--bad-fg)" },
 ];

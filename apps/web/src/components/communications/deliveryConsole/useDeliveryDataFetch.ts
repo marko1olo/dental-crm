@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
 import { z } from "zod";
-import { isPlainRecord } from "../../../lib/apiResponseHandler";
+import { operatorReadableErrorDetailFromUnknown } from "../../../AppHelpers";
+import { HttpResponseError, getErrorStatus, isPlainRecord } from "../../../lib/apiResponseHandler";
 import { isDemoShowcaseMode } from "../../../lib/demoMode";
 import { actionFailureToast } from "../../../lib/panelStateText";
 import { showToast } from "../../GlobalToast";
-import { extractHttpStatus, readJson } from "./constants";
+import { readJson } from "./constants";
 import type {
 	CommunicationSettings, DeliveryCommQueries, GatewayStatus, MessageDeliveryConsoleProps,
 	OutboxItem, TemplateItem, TemplateVariable,
@@ -304,8 +305,12 @@ export function useDeliveryDataFetch(
 				setLoadError(null);
 				return;
 			}
-			showToast(actionFailureToast("Не удалось загрузить данные отправки сообщений", extractHttpStatus(error)), "error");
-			setLoadError(error instanceof Error ? error.message : String(error));
+			const status = getErrorStatus(error);
+			const isFallbackMessage = error instanceof HttpResponseError && error.code === "NO_SERVER_MESSAGE";
+			const serverDetail = isFallbackMessage ? null : operatorReadableErrorDetailFromUnknown(error);
+			const msg = serverDetail ?? actionFailureToast("Не удалось загрузить данные отправки сообщений", status);
+			showToast(msg, "error");
+			setLoadError(msg);
 		}
 	}, [statusFilter, commQueries]);
 

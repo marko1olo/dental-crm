@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { operatorReadableErrorDetailFromUnknown } from "../../../AppHelpers";
+import { HttpResponseError, getErrorStatus } from "../../../lib/apiResponseHandler";
 import { actionFailureToast, requestFailureCause } from "../../../lib/panelStateText";
 import { showToast } from "../../GlobalToast";
-import { extractHttpStatus } from "../deliveryConsole/constants.js";
 import { failNotice, type Notice } from "../deliveryReportNotice.js";
 import {
 	type CampaignCommQueries,
@@ -40,8 +40,9 @@ export function useCampaignExecution(
 			const data = await readJson<{ byStatus?: Record<string, number>; total?: number }>(response);
 			setProgress({ byStatus: data.byStatus ?? {}, total: typeof data.total === "number" ? data.total : 0 });
 		} catch (error) {
-			const status = extractHttpStatus(error);
-			const serverDetail = operatorReadableErrorDetailFromUnknown(error);
+			const status = getErrorStatus(error);
+			const isFallbackMessage = error instanceof HttpResponseError && error.code === "NO_SERVER_MESSAGE";
+			const serverDetail = isFallbackMessage ? null : operatorReadableErrorDetailFromUnknown(error);
 			const cleanDetail = serverDetail && !/^Сервер ответил \d{3}$/.test(serverDetail) ? serverDetail : null;
 			const msg = cleanDetail ?? actionFailureToast("Ход рассылки не загружен", status);
 			showToast(msg, "error");
@@ -63,8 +64,9 @@ export function useCampaignExecution(
 			const response = await commQueries.previewCampaign(campaignId);
 			setPreview(await readJson<CampaignPreview>(response));
 		} catch (error) {
-			const status = extractHttpStatus(error);
-			const serverDetail = operatorReadableErrorDetailFromUnknown(error);
+			const status = getErrorStatus(error);
+			const isFallbackMessage = error instanceof HttpResponseError && error.code === "NO_SERVER_MESSAGE";
+			const serverDetail = isFallbackMessage ? null : operatorReadableErrorDetailFromUnknown(error);
 			const cleanDetail = serverDetail && !/^Сервер ответил \d{3}$/.test(serverDetail) ? serverDetail : null;
 			const msg = cleanDetail ?? actionFailureToast("Предпросмотр рассылки не загружен", status);
 			showToast(msg, "error");
@@ -100,8 +102,9 @@ export function useCampaignExecution(
 			if (previewFor === campaignId) await openPreview(campaignId);
 			else void loadProgress(campaignId);
 		} catch (error) {
-			const status = extractHttpStatus(error);
-			const serverDetail = operatorReadableErrorDetailFromUnknown(error);
+			const status = getErrorStatus(error);
+			const isFallbackMessage = error instanceof HttpResponseError && error.code === "NO_SERVER_MESSAGE";
+			const serverDetail = isFallbackMessage ? null : operatorReadableErrorDetailFromUnknown(error);
 			const cleanDetail = serverDetail && !/^Сервер ответил \d{3}$/.test(serverDetail) ? serverDetail : null;
 			const failedAction = action === "launch"
 				? "Рассылка не запущена — в очередь ничего не поставлено"

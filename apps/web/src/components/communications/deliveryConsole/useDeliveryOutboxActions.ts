@@ -1,3 +1,4 @@
+import { getErrorStatus } from "../../../lib/apiResponseHandler";
 import { actionFailureToast } from "../../../lib/panelStateText";
 import { showToast } from "../../GlobalToast";
 import {
@@ -8,7 +9,7 @@ import {
 	describeReminderReport,
 	failNotice,
 } from "../deliveryReportNotice.js";
-import { extractHttpStatus, readJson } from "./constants";
+import { readJson } from "./constants";
 import type { CommunicationSettings, DeliveryCommQueries } from "./types";
 
 export function useDeliveryOutboxActions(
@@ -38,7 +39,7 @@ export function useDeliveryOutboxActions(
 					action === "cancel"
 						? "Не удалось отменить сообщение"
 						: "Не удалось вернуть сообщение в очередь",
-					extractHttpStatus(error),
+					getErrorStatus(error),
 				),
 				"error",
 			);
@@ -60,7 +61,7 @@ export function useDeliveryOutboxActions(
 			setNotice(describeDispatchReport(data.report));
 			await loadAll();
 		} catch (error) {
-			showToast(actionFailureToast("Не удалось отправить сообщения из очереди", extractHttpStatus(error)), "error");
+			showToast(actionFailureToast("Не удалось отправить сообщения из очереди", getErrorStatus(error)), "error");
 			setNotice(failNotice(error, "Из очереди ничего не отправлено. Попробуйте ещё раз; проверьте каналы связи."));
 		} finally {
 			setBusy(false);
@@ -79,7 +80,7 @@ export function useDeliveryOutboxActions(
 			setNotice(describeReminderReport(data.report));
 			await loadAll();
 		} catch (error) {
-			showToast(actionFailureToast("Не удалось поставить напоминания", extractHttpStatus(error)), "error");
+			showToast(actionFailureToast("Не удалось поставить напоминания", getErrorStatus(error)), "error");
 			setNotice(failNotice(error, "Напоминания не поставлены. Попробуйте ещё раз."));
 		} finally {
 			setBusy(false);
@@ -98,7 +99,7 @@ export function useDeliveryOutboxActions(
 			setSettings(data.settings);
 			setNotice({ kind: "done", text: "Правила рассылки сохранены." });
 		} catch (error) {
-			showToast(actionFailureToast("Не удалось сохранить правила рассылки", extractHttpStatus(error)), "error");
+			showToast(actionFailureToast("Не удалось сохранить правила рассылки", getErrorStatus(error)), "error");
 			setNotice(failNotice(error, "Правила не сохранены, на сервере осталось прежнее. Попробуйте ещё раз."));
 		} finally {
 			setBusy(false);

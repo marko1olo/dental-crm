@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
+import { getErrorStatus } from "../../../lib/apiResponseHandler";
 import { actionFailureToast } from "../../../lib/panelStateText";
 import { showToast } from "../../GlobalToast";
 import { failNotice, type Notice } from "../deliveryReportNotice.js";
-import { channelLabels, extractHttpStatus, intentLabels, readJson } from "./constants";
+import { channelLabels, intentLabels, readJson } from "./constants";
 import type { ChannelCode, DeliveryCommQueries, PreviewResult } from "./types";
 
 export function useDeliveryTemplateEditor(
@@ -38,7 +39,7 @@ export function useDeliveryTemplateEditor(
 					setPreview(await readJson<PreviewResult>(response));
 					setPreviewError(null);
 				} catch (error) {
-					showToast(actionFailureToast("Не удалось обновить предпросмотр шаблона", extractHttpStatus(error)), "error");
+					showToast(actionFailureToast("Не удалось обновить предпросмотр шаблона", getErrorStatus(error)), "error");
 					setPreview(null);
 					setPreviewError(error instanceof Error ? error.message : String(error));
 				}
@@ -113,7 +114,7 @@ export function useDeliveryTemplateEditor(
 			resetDraft();
 			await loadAll();
 		} catch (error) {
-			showToast(actionFailureToast(editingId ? "Не удалось сохранить шаблон" : "Не удалось создать шаблон", extractHttpStatus(error)), "error");
+			showToast(actionFailureToast(editingId ? "Не удалось сохранить шаблон" : "Не удалось создать шаблон", getErrorStatus(error)), "error");
 			setNotice(failNotice(error, editingId ? "Шаблон не сохранён, остались прежние правки. Текст ниже не пропал." : "Шаблон не создан. Текст ниже не пропал."));
 		} finally {
 			setBusy(false);

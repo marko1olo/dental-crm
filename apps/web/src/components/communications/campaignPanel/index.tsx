@@ -46,7 +46,7 @@ export function CampaignPanel(props: CampaignPanelProps = {}) {
 					<h2>Рассылки</h2>
 				</div>
 				<p className="ops-notice ops-notice--error" role="alert">
-					Не удалось получить рассылки: {loadError}
+					{loadError}
 				</p>
 				<DenteButton
 					variant="secondary"
