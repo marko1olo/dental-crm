@@ -1,37 +1,36 @@
 # 🏛️ АРХИТЕКТУРА И ИНСТРУМЕНТАЛЬНЫЙ ХАРНЕСС ИИ-АССИСТЕНТА DENTE (AI HARNESS & ARCHITECTURE SPECIFICATION)
 
-> 🧭 **Навигация:** [🗺️ Главный Индекс (.agents/INDEX.md)](file:///C:/Clinic_MVP/dental-crm/.agents/INDEX.md) | [📜 Конституция ИИ-Правил (.agents/AI_ASSISTANT_RULES.md)](file:///C:/Clinic_MVP/dental-crm/.agents/AI_ASSISTANT_RULES.md) | [🎙️ Стенографист и Sentinel (.agents/AI_ASSISTANT_CHAIRSIDE_SENTINEL.md)](file:///C:/Clinic_MVP/dental-crm/.agents/AI_ASSISTANT_CHAIRSIDE_SENTINEL.md) | [⚡ Спецификация Харнесса (.agents/AI_ASSISTANT_HARNESS_SPEC.md)](file:///C:/Clinic_MVP/dental-crm/.agents/AI_ASSISTANT_HARNESS_SPEC.md) | [🛠️ Реестр 29 Инструментов (.agents/AI_ASSISTANT_TOOL_REGISTRY.md)](file:///C:/Clinic_MVP/dental-crm/.agents/AI_ASSISTANT_TOOL_REGISTRY.md) | [🖥️ Десктопный Харнесс и MCP (.agents/AI_ASSISTANT_DESKTOP_MCP.md)](file:///C:/Clinic_MVP/dental-crm/.agents/AI_ASSISTANT_DESKTOP_MCP.md) | [🐝 Мультиагентный рой (.agents/AI_ASSISTANT_SUBAGENT_SWARM.md)](file:///C:/Clinic_MVP/dental-crm/.agents/AI_ASSISTANT_SUBAGENT_SWARM.md) | [⚙️ Правила ИИ (rules/ai_assistant.md)](file:///C:/Users/Admin/.gemini/config/rules/ai_assistant.md) | [🔨 ВЫСШАЯ КОНСТИТУЦИЯ (THE_HAMMER_MASTER_PROMPT.md)](file:///C:/Clinic_MVP/dental-crm/.agents/THE_HAMMER_MASTER_PROMPT.md) | [🏗️ Общая Архитектура (.agents/ARCHITECTURE.md)](file:///C:/Clinic_MVP/dental-crm/.agents/ARCHITECTURE.md)  
-> Канонический статус: Центральная техническая спецификация когнитивного ядра, агентного харнесса, протоколов диктовки, арсенала стоматологических инструментов и интеграционных шин искусственного интеллекта в DENTE Dental CRM.
+> **Навигация:** [Главный индекс (.agents/INDEX.md)](file:///C:/Clinic_MVP/dental-crm/.agents/INDEX.md) | [Конституция ИИ-правил (.agents/AI_ASSISTANT_RULES.md)](file:///C:/Clinic_MVP/dental-crm/.agents/AI_ASSISTANT_RULES.md) | [Стенографист (.agents/AI_ASSISTANT_CHAIRSIDE_SENTINEL.md)](file:///C:/Clinic_MVP/dental-crm/.agents/AI_ASSISTANT_CHAIRSIDE_SENTINEL.md) | [Спецификация харнесса (.agents/AI_ASSISTANT_HARNESS_SPEC.md)](file:///C:/Clinic_MVP/dental-crm/.agents/AI_ASSISTANT_HARNESS_SPEC.md) | [Реестр инструментов (.agents/AI_ASSISTANT_TOOL_REGISTRY.md)](file:///C:/Clinic_MVP/dental-crm/.agents/AI_ASSISTANT_TOOL_REGISTRY.md) | [Десктопный харнесс и MCP (.agents/AI_ASSISTANT_DESKTOP_MCP.md)](file:///C:/Clinic_MVP/dental-crm/.agents/AI_ASSISTANT_DESKTOP_MCP.md) | [Мультиагентный режим (.agents/AI_ASSISTANT_SUBAGENT_SWARM.md)](file:///C:/Clinic_MVP/dental-crm/.agents/AI_ASSISTANT_SUBAGENT_SWARM.md) | [Правила ИИ (rules/ai_assistant.md)](file:///C:/Clinic_MVP/dental-crm/.agents/rules/ai_assistant.md) | [Высшая конституция (THE_HAMMER_MASTER_PROMPT.md)](file:///C:/Clinic_MVP/dental-crm/.agents/THE_HAMMER_MASTER_PROMPT.md) | [Общая архитектура (.agents/ARCHITECTURE.md)](file:///C:/Clinic_MVP/dental-crm/.agents/ARCHITECTURE.md)
+> **Обновлено:** `2026-12-30` (синхронизировано с живым `apps/api/src/ai/`, `dentalTools/`, `modelManifestV2.ts` и принципом Part 20 Timeless Server-Driven Runtime).
+> Канонический статус: центральная техническая спецификация когнитивного ядра, агентного харнесса, диктовки, динамического реестра инструментов и интеграционных шин ИИ в DENTE Dental CRM.
 
 ---
 
-## 🏛️ 1. ОБЩИЙ АРХИТЕКТУРНЫЙ ЛАНДШАФТ И 3 КОНТУРА ВЗАИМОДЕЙСТВИЯ
+## 1. Общий архитектурный ландшафт и 3 контура взаимодействия
 
-ИИ в DENTE не является внешней изолированной «игрушкой» или чат-ботом на отдельной странице. Он глубоко интегрирован во все 3 слоя взаимодействия клиники по принципу 3-Tier Interaction Doctrine (`.agents/UI_STANDARDS.md`):
+ИИ в DENTE работает не как изолированный чат-бот, а как единый агент поверх живого контекста CRM (экран, пациент, визит, формула, смета, расписание, снимки, настройки):
 
 ```
 ┌────────────────────────────────────────────────────────────────────────────────────────┐
-│ TIER 1: HOT PATH / CHAIRSIDE COCKPIT (0–1 КЛИК / ВРАЧ У КРЕСЛА)                         │
-│ • Голосовой стенографист диктовки зубной формулы FDI (11–48 / 51–85) и SOAP дневника    │
-│ • Автоматический расчёт дозировок анестетиков по массе тела и соматике (артикаин/адреналин)│
-│ • Фоновый мониторинг рисков Chairside Sentinel (аллергии, стоп-факторы, норма в 1 клик) │
-│ • Быстрый кассовый чек с формированием пакета услуг из прейскуранта          │
+│ УРОВЕНЬ 1: РАБОТА У КРЕСЛА (БЫСТРЫЙ ПУТЬ)                                              │
+│ • Голосовой стенографист диктовки зубной формулы FDI (11–48 / 51–85) и дневника приёма │
+│ • Спокойная фиксация нормы и отмеченных врачом стоп-факторов (без алертов аллергий)    │
+│ • Черновик счёта и пакета услуг из прейскуранта клиники                                │
 └─────────────────────────────────────────┬──────────────────────────────────────────────┘
-                                          │ Двухсторонний контекстный снепшот
+                                          │ Двухсторонний контекстный снимок
 ┌─────────────────────────────────────────▼──────────────────────────────────────────────┐
-│ TIER 2: WARM CONTEXT / COPILOT DRAWERS & MODALS (1 КЛИК / ПЛАНИРОВАНИЕ И СМЕТЫ)         │
-│ • TreatmentPlanCopilot: Генерация 3 сценариев (Эконом, Оптимальный, Премиум)           │
-│ • Контекстный Copilot Drawer: Интерактивный диалог с врачом по клиническому случаю    │
-│ • Валидация протоколов эндодонтии и ортопедии с детекцией слепых зон и рисков          │
-│ • Персонализация пост-визитных памяток для пациента (Telegram / печать)                │
+│ УРОВЕНЬ 2: КОНТЕКСТНЫЕ ШТОРКИ И МОДАЛКИ (ПЛАНИРОВАНИЕ И СМЕТЫ)                         │
+│ • Помощник планов лечения: 3 варианта (Эконом, Оптимум, Премиум)                       │
+│ • Контекстный Copilot Studio: диалог с врачом и ReAct-цепочки по клиническому случаю   │
+│ • Подготовка памяток для пациента (мессенджеры и печать A4)                            │
 └─────────────────────────────────────────┬──────────────────────────────────────────────┘
                                           │ Фоновые асинхронные задачи
 ┌─────────────────────────────────────────▼──────────────────────────────────────────────┐
-│ TIER 3: COLD BACKOFFICE / RECEPTION & RADIOLOGY (ФОН / РЕГИСТРАТУРА И ДИАГНОСТИКА)     │
-│ • Распознавание радиовизиограмм (RVG) и томограмм КЛКТ (детекция кариеса, апексов)     │
-│ • Предиктивный скоринг риска неявки пациента (No-Show Risk Engine по реальной истории)  │
-│ • Интеллектуальный импорт и матчинг Excel-прайс-листов с каталогом услуг     │
-│ • Интеллектуальный триаж входящих обращений в мессенджерах (Telegram, WhatsApp, MAX)    │
+│ УРОВЕНЬ 3: ФОНОВЫЙ БЭК-ОФИС (РЕГИСТРАТУРА И ДИАГНОСТИКА)                               │
+│ • Анализ прицельных снимков (RVG), ОПТГ и КЛКТ (в т.ч. Vision-каскад с сервера)        │
+│ • Оценка риска неявки пациента по реальной истории визитов                             │
+│ • Пакетный импорт и сопоставление CSV/XLSX-прайс-листов с каталогом услуг              │
+│ • Триаж входящих обращений из каналов связи (Telegram, WhatsApp, MAX)                  │
 └────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -80,42 +79,23 @@
 
 ---
 
-## 🛠️ 3. ИНСТРУМЕНТАЛЬНЫЙ ХАРНЕСС (DENTAL TOOL ARSENAL — 29 ИНСТРУМЕНТОВ)
+## 3. Инструментальный харнесс (`dentalToolsRegistry` — динамический реестр)
 
-Единый реестр стоматологических и системных инструментов определен в `apps/api/src/ai/dentalTools/index.ts`. Инструменты строго типизированы через схемы Zod / OpenAI Function Calling.
+Единый реестр инструментов собирается динамически в `apps/api/src/ai/dentalTools/index.ts` (функция `getDentalTools(runtimeMode)` фильтрует схемы по среде `web_browser` | `desktop_native` | `android_capacitor`, а мета-поиск `crm_discover` / `crm_call` открывает операции по доменам CRM через Okapi BM25 с проверкой RBAC и `solo_doctor`).
 
-### Реестр инструментов по категориям:
+> **Принцип Part 20 (Timeless Server-Driven Runtime):** точное число инструментов и доменов не фиксируется в промптах и клиентском UI — актуальный состав и схемы отдаются с сервера в рантайме (`dentalToolsRegistry`, `apps/api/src/ai/dentalTools/crmCoreMetaTools.ts`, `GET /api/ai/model-manifest`).
 
-| Категория | Имя инструмента (`toolName`) | Назначение | Уровень доступа / Деструктивность |
+### Основные группы инструментов (`apps/api/src/ai/dentalTools/`):
+
+| Категория | Канонические инструменты (`toolName`) | Назначение | Уровень доступа / Подтверждение |
 |---|---|---|---|
-| **Клинический** | `calculateAnesthesiaTool` | Расчет предельных карпул артикаина/мепивакаина по массе и соматике | Read-Only (Безопасно) |
-| **Клинический** | `checkSomaticRisksTool` | Проверка аллергий, стоп-факторов и лекарственных взаимодействий | Read-Only (Безопасно) |
-| **Клинический** | `chairsideEmergencyTool` | Алгоритмы неотложной помощи у кресла (анафилаксия, коллапс, токсичность) | Read-Only (Безопасно) |
-| **Клинический** | `getPatientEmrTool` | Чтение истории визитов, аллергостатуса и зубов из ЭМК | Read-Only (Безопасно) |
-| **Клинический** | `generateForm043Tool` | Генерация дневника первичного/повторного приёма по стандарту SOAP | Read-Only (Безопасно) |
-| **Клинический** | `translatePatientComplaintTool` | Перевод обывательской жалобы пациента на строгий диагноз МКБ-10 | Read-Only (Безопасно) |
-| **Клинический** | `compareDentalMaterialsTool` | Сравнение физико-химических свойств пломбировочных и костных материалов | Read-Only (Безопасно) |
-| **Клинический** | `multidisciplinaryConciliumTool` | Симуляция междисциплинарного консилиума (терапевт + ортопед + хирург) | Read-Only (Безопасно) |
-| **Клинический** | `searchServicesTool` | Поиск услуг в прейскуранте клиники и справочнике услуг | Read-Only (Безопасно) |
-| **CRM** | `updateToothStatusTool` | Обновление клинического состояния зуба в одонтограмме | **State Mutation (Требует подтверждения)** |
-| **CRM** | `createAppointmentTool` | Создание слота записи пациента в сетке расписания | **State Mutation (Требует подтверждения)** |
-| **CRM** | `createInvoiceDraftTool` | Формирование черновика счета и кассового чека | **State Mutation (Требует подтверждения)** |
-| **CRM** | `printDocumentTool` | Отправка бланка (ИДС, договор, акт) на печать | **State Mutation (Требует подтверждения)** |
-| **Рабочая станция** | `readClinicalFileTool` | Чтение локального протокола/DICOM со срезом строк (`startLine`, `endLine`) | Системный вызов (`desktop_native`) |
-| **Рабочая станция** | `writeClinicalFileTool` | Безопасная запись выписок, протоколов и бинарных снимков | Системный вызов (`desktop_native`) |
-| **Рабочая станция** | `listPatientStudyDirectoryTool`| Листинг папки снимков пациента с авто-классификацией модальностей | Системный вызов (`desktop_native`) |
-| **Рабочая станция** | `openPatientDropzoneFolderTool`| Открытие папки снимков пациента в Проводнике Windows | Системный вызов (`desktop_native`) |
-| **Рабочая станция** | `runWorkstationCommandTool` | Выполнение команд с `WaitMsBeforeAsync` и уходом в фон | Системный вызов (`desktop_native`) |
-| **Рабочая станция** | `manageTaskTool` | Менеджер фоновых задач (`list`, `status`, `kill`, `send_input`) | Системный вызов (`desktop_native`) |
-| **Рабочая станция** | `scheduleTool` | Планировщик однократных таймеров и периодических cron-задач | Системный вызов (`desktop_native`) |
-| **Рабочая станция** | `launchWorkstationAppTool` | Запуск Romexis, EzDent, EasyDent, Sidexis, 3Shape, Exocad | Системный вызов (`desktop_native`) |
-| **Рабочая станция** | `captureWorkstationScreenTool` | Захват снимка экрана или ROI датчика для мультимодального анализа | Системный вызов (`desktop_native`) |
-| **Рабочая станция** | `callLocalMcpToolTool` | Вызов инструментов локальных серверов MCP (Атол, Штрих-М, TWAIN) | Системный вызов (`desktop_native`) |
-| **Рабочая станция** | `listLocalMcpToolsTool` | Каталог доступных локальных инструментов оборудования MCP | Системный вызов (`desktop_native`) |
-| **Рабочая станция** | `readLocalMcpResourceTool` | Чтение телеметрии и ресурсов локального оборудования MCP | Системный вызов (`desktop_native`) |
-| **Рабочая станция** | `searchWorkstationFilesTool` | Поиск файлов по glob, regex или расширению в каталогах клиники | Системный вызов (`desktop_native`) |
-| **Рабочая станция** | `configureClinicSetupTool` | Настройка параметров клиники, путей к оборудованию и системных интеграций | **State Mutation (Требует подтверждения)** |
-| **Рабочая станция** | `importClinicDataFileTool` | Импорт прейскурантов, номенклатуры или остатков склада из CSV/XLSX/JSON | **State Mutation (Требует подтверждения)** |
+| **Планирование и поиск** | `manage_task_plan`, `crm_discover`, `crm_call`, `mcp_gateway`, `mobile_ops` | Многошаговый план, BM25-поиск операций CRM, шлюз к MCP-серверам и мобильным действиям | Зависит от целевой операции и RBAC |
+| **Клинический** | `patient_search`, `get_patient_emr_and_odontogram`, `search_clinic_services_and_prices`, `generate_clinical_protocol_entry`, `translate_patient_complaint`, `compare_dental_materials`, `multidisciplinary_concilium` | Чтение ЭМК и прейскуранта, дневник приёма, перевод жалоб в МКБ-10, сравнение материалов и междисциплинарный разбор | Read-Only (калькуляторы токсичности анестезии и бланки `043/у` снесены по мандатам `8x`/`8y`) |
+| **Мутации CRM** | `update_tooth_status`, `record_treatment`, `create_appointment`, `update_appointment_status_or_reschedule`, `create_invoice_draft`, `print_document`, `manage_patient`, `manage_treatment_plans`, `manage_billing_and_cashbox`, `manage_documents_and_consents`, `manage_inventory_and_lab`, `manage_clinical_specialties`, `manage_staff_and_analytics`, `manage_communications`, `manage_clinic_settings_and_catalog` | Изменения одонтограммы, визитов, расписания, счетов, кассы, склада, лаборатории, документов и настроек | State Mutation (двухфазное подтверждение по `trustLevel` и `HARD_LOCK` для денег/удалений/внешних отправок) |
+| **Настройка и миграция** | `configure_clinic_setup`, `import_clinic_data_file`, `migration_*` | Настройка клиники, импорт CSV/XLSX/JSON и конвейер миграции данных | State Mutation / Dry-Run |
+| **Рабочая станция (`desktop_native`)** | `read_clinical_file`, `read_local_clinical_file`, `write_clinical_file`, `replace_file_content`, `search_workstation_files`, `list_patient_study_directory`, `open_patient_dropzone_folder`, `run_workstation_command`, `manage_task`, `schedule`, `launch_workstation_app`, `capture_workstation_screen`, `call_local_mcp_tool`, `list_local_mcp_tools`, `read_local_mcp_resource`, `desktop_windows`, `desktop_clipboard`, `desktop_input`, `desktop_ui_tree`, `desktop_processes`, `desktop_system_status` | Работа с ФС, снимками, процессами, окнами, буфером, UIA и локальным MCP-мостом оборудования | Только `desktop_native` (в вебе и Android возвращается `DESKTOP_DENIED`) |
+
+*(Удалённые легаси-имена `calculateAnesthesiaTool` и `generateForm043Tool` в `apps/api/src/` отсутствуют; старые псевдонимы формы `generate_form_043` в `normalizeToolName` сводятся к `generate_clinical_protocol_entry`.)*
 
 ### Двухфазное подтверждение (`Two-Phase Execution Guard`):
 Фронтенд Copilot (`apps/web/src/components/copilot/`, `copilotStore.ts`; прежнего `copilotActionRunner.ts` нет) перехватывает вызовы со статусом `destructive: true`. В интерфейсе появляется нативная плашка подтверждения:
@@ -137,21 +117,14 @@
 
 ---
 
-## 🛡️ 4. CHAIRSIDE SENTINEL ENGINE (СТРАЖ БЕЗОПАСНОСТИ У КРЕСЛА)
+## 4. Фоновый клинический контроль (проактивные оповещения)
 
-Фоновый страж безопасности реализован в виде декомпозированного графа правил `apps/api/src/services/agent/chairsideSentinel/`:
+*(Прежний каталог `apps/api/src/services/agent/chairsideSentinel/` снесён; проактивные карточки и проверки живут в `apps/api/src/db/schema/aiOps.ts` — таблица `proactive_clinical_alerts`, а также в `apps/api/src/routes/agent/agentProactiveAndNudgeRoutes.ts`.)*
 
-1. **`allergyAndDrugRules.ts`**:
-   - Контроль перекрестной аллергии между бета-лактамами (пенициллины, цефалоспорины).
-   - Запрет НПВП (аспирин, кеторолак) при язвенной болезни в фазе обострения и дефектах гемостаза.
-   - Запрет адреналиносодержащих анестетиков (1:100 000) при некомпенсированной артериальной гипертензии, феохромоцитоме и тиреотоксикозе (автоматическая рекомендация: Мепивакаин 3% без вазоконстриктора).
-2. **`somaticGuardRules.ts`**:
-   - Оценка рисков дентальной имплантации при сахарном диабете (уровень HbA1c > 7.5% требует предварительной компенсации у эндокринолога).
-   - Риск бисфосфонатного остеонекроза челюсти (MRONJ) при приеме золедроновой кислоты или деносумаба.
-   - Физиологическая норма по умолчанию (`NORM_SOMATIC_MARKERS`): если соматический анамнез пуст или отмечен флаг «Здоров», система выставляет статус «✓ Соматически сохранен» без вывешивания красных алертов.
-3. **`protocolCompletenessRules.ts`**:
-   - Автоматическая трансляция манипуляций в позиции прейскуранта клиники (например: `A16.07.002.001` — Наложение пломбы светового отверждения).
-   - Генерация клинического протокола медицинской карты (ЭМК) по стандарту SOAP (Subjective, Objective, Assessment, Plan).
+Инварианты поведения у кресла (мандаты `8e`, `8y`):
+1. Спокойное отображение соматики и аллергий только если они заполнены в карте (без блокирующих алертов и калькуляторов токсичности анестезии).
+2. Физиологическая норма по умолчанию занимает 0px шума.
+3. Перевод выполненных манипуляций в позиции прейскуранта и структурированный дневник визита без бюрократических шифров в UI.
 
 ---
 
@@ -199,139 +172,56 @@
 
 ---
 
-## 🗄️ 8. СХЕМА ДАННЫХ И ТЕЛЕМЕТРИЯ (POSTGRESQL 18)
+## 8. Схема данных в PostgreSQL 18 (живые таблицы)
 
-Вся активность ИИ персистируется в PostgreSQL 18 для обеспечения прозрачного клинического и финансового аудита:
+Точные определения таблиц находятся в файлах `apps/api/src/db/schema/copilot.ts`, `apps/api/src/db/schema/aiOps.ts` и `apps/api/src/db/schema/imaging.ts` (ниже приведён краткий индекс без дублирующего SQL):
 
-```sql
--- Таблица сессий ИИ-Копайлота
-CREATE TABLE copilot_sessions (
-    id UUID PRIMARY KEY DEFAULT uuidv7(),
-    organization_id UUID NOT NULL REFERENCES organizations(id),
-    doctor_id UUID REFERENCES staff(id),
-    patient_id UUID REFERENCES patients(id),
-    title VARCHAR(255) NOT NULL DEFAULT 'Сессия приёма',
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
+| Таблица PG18 | Файл схемы Drizzle | Назначение |
+|---|---|---|
+| `copilot_sessions` | `apps/api/src/db/schema/copilot.ts` | Сессии диалога, `last_seq`, `hlc_ts`, `run_status`, `tainted_labels` |
+| `copilot_messages` | `apps/api/src/db/schema/copilot.ts` | Сообщения диалога, `seq`, `device_id`, `runtime_mode`, `tool_calls` |
+| `copilot_event_log` | `apps/api/src/db/schema/copilot.ts` | Append-only журнал событий кросс-девайс синхронизации (`afterSeq`) |
+| `copilot_pending_actions` | `apps/api/src/db/schema/copilot.ts` | Двухфазные подтверждения инструментов |
+| `copilot_hitl_cards` | `apps/api/src/db/schema/copilot.ts` | Карточки подтверждения черновиков ответов во входящих каналах |
+| `ai_usage_ledger` | `apps/api/src/db/schema/aiOps.ts` | Учёт вызовов, токенов, `estimated_cost_kopecks` (`BIGINT`), `routing_tier`, `privacy_mode` |
+| `proactive_clinical_alerts` | `apps/api/src/db/schema/aiOps.ts` | Проактивные клинические оповещения |
+| `ai_jobs`, `imaging_annotations`, `radiology_ai_findings`, `radiology_ai_reports` | `apps/api/src/db/schema/imaging.ts` | Задания распознавания, аннотации снимков и отчёты анализа |
 
--- Таблица сообщений диалога и ReAct-трейсов
-CREATE TABLE copilot_messages (
-    id UUID PRIMARY KEY DEFAULT uuidv7(),
-    session_id UUID NOT NULL REFERENCES copilot_sessions(id) ON DELETE CASCADE,
-    role VARCHAR(20) NOT NULL, -- 'user', 'assistant', 'system'
-    content TEXT NOT NULL,
-    thoughts JSONB,
-    tool_calls JSONB,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
-
--- Таблица Human-in-the-Loop (HitL) карточек проактивных предложений
-CREATE TABLE copilot_hitl_cards (
-    id UUID PRIMARY KEY DEFAULT uuidv7(),
-    organization_id UUID NOT NULL REFERENCES organizations(id),
-    patient_id UUID REFERENCES patients(id),
-    visit_id UUID REFERENCES visits(id),
-    doctor_id UUID REFERENCES staff(id),
-    category VARCHAR(50) NOT NULL, -- 'clinical_soap', 'sanpin_kraft', 'billing_anomaly', 'recall_gap'
-    title VARCHAR(255) NOT NULL,
-    description TEXT,
-    payload JSONB NOT NULL DEFAULT '{}'::jsonb,
-    status VARCHAR(30) NOT NULL DEFAULT 'pending', -- 'pending', 'approved', 'rejected'
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    resolved_at TIMESTAMPTZ
-);
-
--- Таблица отложенных действий и двухфазного подтверждения
-CREATE TABLE copilot_pending_actions (
-    id UUID PRIMARY KEY DEFAULT uuidv7(),
-    session_id UUID REFERENCES copilot_sessions(id) ON DELETE CASCADE,
-    tool_name VARCHAR(100) NOT NULL,
-    payload JSONB NOT NULL,
-    requires_confirmation BOOLEAN NOT NULL DEFAULT TRUE,
-    status VARCHAR(30) NOT NULL DEFAULT 'pending', -- 'pending', 'confirmed', 'cancelled'
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
-
--- Таблица заданий распознавания ИИ
-CREATE TABLE ai_recognition_jobs (
-    id UUID PRIMARY KEY DEFAULT uuidv7(),
-    organization_id UUID NOT NULL REFERENCES organizations(id),
-    patient_id UUID REFERENCES patients(id),
-    imaging_study_id UUID REFERENCES imaging_studies(id),
-    job_type VARCHAR(50) NOT NULL, -- 'rvg_caries', 'cbct_bone_density', 'dictation_emk'
-    status VARCHAR(30) NOT NULL DEFAULT 'pending', -- 'pending', 'processing', 'completed', 'failed'
-    input_payload JSONB NOT NULL,
-    result_payload JSONB,
-    error_message TEXT,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
-
--- Таблица телеметрии и аудита вызовов LLM
-CREATE TABLE ai_telemetry_logs (
-    id UUID PRIMARY KEY DEFAULT uuidv7(),
-    organization_id UUID NOT NULL REFERENCES organizations(id),
-    staff_id UUID REFERENCES staff(id),
-    prompt_tokens INT NOT NULL,
-    completion_tokens INT NOT NULL,
-    model_name VARCHAR(100) NOT NULL,
-    latency_ms INT NOT NULL,
-    endpoint VARCHAR(100) NOT NULL,
-    has_clinical_alert BOOLEAN NOT NULL DEFAULT FALSE,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
-```
+*(Старые имена из раннего черновика `ai_recognition_jobs` и `ai_telemetry_logs` в текущей схеме Drizzle отсутствуют; их место заняли `ai_jobs` и `ai_usage_ledger`.)*
 
 ---
 
-## 🧭 8.1. КАНОНИЧЕСКИЙ SSOT КЛИНИЧЕСКОГО КОПАЙЛОТА И КОКПИТА (MANDATES 8b, 8e, 8al, 8bf)
+## 8.1. Канонический хост копайлота и кокпита
 
-1. **Единый канонический SSOT хоста и шторки (`CopilotGlobalHost`, `CopilotStudioModal`, `ChairsideCopilotHUD`):**
-   - Устранен архитектурный дубликат: устаревший каталог `apps/web/src/components/ai/` (включая `DentalAgentCockpit.tsx` и `dentalAgentCockpitLogic.ts`) и легаси-сервисы `apps/web/src/services/ai/assistant/` физически искоренены из репозитория (`git rm`).
-   - `CopilotGlobalHost.tsx` (в `AppShell.tsx:368`) является единственной точкой входа и плавающей кнопкой вызова ассистента в клинической системе.
-   - Студия копайлота (`CopilotStudioModal.tsx`) и кресельный кокпит (`ChairsideCopilotHUD.tsx`) реализуют суверенный интерфейс solo-ассистента: эргономичные Bottom Sheets на смартфонах (390×844) со скруглением 24px, тактильным Drag Handle 36×5px и тач-таргетами $\ge 44$px по Apple HIG.
-   - Стили триггера вынесены в чистый модуль `styles/copilotTrigger.css` без деструктивных перезаписей.
+1. Единый хост и шторка (`CopilotGlobalHost`, `CopilotStudioModal`, `ChairsideCopilotHUD`):
+   - `apps/web/src/components/copilot/CopilotGlobalHost.tsx` (`163L`), `CopilotStudioModal.tsx` (`27L`) и `ChairsideCopilotHUD.tsx` (`698L`) — единая точка входа ассистента (всего `149` prod `.ts/.tsx` файлов в `apps/web/src/components/copilot/`).
+   - Устаревший `styles/copilotTrigger.css` удалён; стили разложены по `apps/web/src/components/copilot/hudStyles/`, `actionStyles/` и `cardsStyles/`.
+   - На мобильных (`<=768px`) используется `BottomSheetSurface` (`rounded-t-[24px]`, тач-цели `>=44px`).
 
-2. **Сужение 2-фазного Guard (`CopilotActionConfirm`) по Мандату 8e:**
-   - 2-фазный барьер подтверждения ограничен СТРОГО деструктивными операциями (удаление зуба, списание кассы, аннулирование чека).
-   - Врачебные протоколы (дневник приёма / ЭМК, назначение услуг из прейскуранта, расчет смет) применяются мгновенно в 1 клик как черновики без блокирующих подтверждений.
-
-3. Модульная архитектура и здоровый бюджет строк (целевой 200–300 строк):
-   - Компоненты копайлота структурированы в связные функциональные модули (целевой диапазон 200–300 строк, максимум $\le 500$ строк для сложных панелей).
-   - Запрещен искусственный «файловый шредер» (микрофрагментация логики на микро-файлы <100 строк), сохраняя целостность стейта и читаемость кода.
+2. Двухфазное подтверждение (`CopilotActionConfirm`):
+   - Определяется `trustLevel` и политикой `HARD_LOCK` (реальные деньги/возвраты, необратимое удаление, внешние отправки, настройки/права и `tainted` сессии); чтение и обычные черновики не блокируют врача.
 
 ---
 
-## ⚡ 8.2. СЕРВЕРНЫЙ РАНТАЙМ FASTIFY И ИНСТРУМЕНТАЛЬНЫЕ МОДУЛИ (МАНДАТЫ 8b, 8ap, 8an)
+## 8.2. Серверные роуты Fastify (`apps/api/src/routes/agent/`)
 
-1. Декомпозиция Fastify-контроллеров Copilot (Мандат 8b):
-   - **`actionRoutes.ts` (121 строка)**: Тонкий роутер подтверждения действий врача, делегирующий исполнение в специализированные модули:
-     * `actionConfirmationHandler.ts` (224 строки) — Двухфазный барьер подтверждения, сессионная история и ReAct Stream Closure.
-     * `clinicalToolRoutes.ts` (158 строк) — Прямые вызовы инструментов дневника приёма, рецептов, 3-уровневых планов и аудита лекарственных взаимодействий (DDI).
-   - **`proactiveRoutes.ts` (18 строк)**: Мастер-плагин, объединяющий фоновую реактивность и демоны:
-     * `proactiveStreamRoutes.ts` (397 строк) — Постоянный SSE-хаб, очереди HitL-карточек, триаж и 1-клик аппрув/реджект.
-     * `daemonSchedulerRoutes.ts` (189 строк) — Планировщик демонов (ZTL Look-Ahead, EMR Savior, Retention Hunter, Gap-Filler) и запуск Autonomous ReAct Engine.
-
-2. Очищение от бюрократических приказов и точный биллинг (Мандат 8ap):
-   - Канонический прейскурант переведён на чистый доменный язык: `priceCatalogServices.ts` с обязательной фиксацией стоимости в целочисленных копейках (`priceKopecks`, `BIGINT`).
-   - Добавлены канонические стоматологические инструменты: `get_patient_outpatient_record`, `calculate_services_estimate`, `draft_soap_diary`.
-   - Устранён баг ложного перехвата в `clinicalFallbackRouter.ts`: удалено голое слово «статус», блокировавшее проверку кассовой смены `crm.check_cashier_shift`.
-
-3. Верификация и машинные гейты (October 2026 Audit):
-   - Ликвидация RBAC 403 Forbidden: Права `agent.read`, `agent.write`, `workstation.read`, `workstation.write` зафиксированы в `aiRbacGuard.ts` и `permissions.ts` для врачебного и административного контуров.
-   - Google Gemini REST ReAct Fix: В `geminiFormatter.ts` поле `functionResponse.name` строго приведено к зарегистрированному имени инструмента (`block.name`), ликвидируя `400 Invalid argument`.
-   - Two-Phase Confirmation Engine: Протестирован и доказан в бою контур `POST /api/v1/copilot/confirm` со стримингом SSE `tool_confirmation_required` и мгновенной фиксацией состояния в PostgreSQL 18.
-   - Сквозные Unit & E2E тесты: 62 целевых теста (`CopilotDrawer`, `ChairsideCopilotHUD`, `CopilotVoiceStenographer`, `aiRbacGuard`, `voiceAndTelephonyAutonomyInquisition`) проходят со 100% успехом (Exit Code 0).
-   - 4-State Visual Proofs: 7 подтвержденных скриншотов в `docs/proofs/copilot_ai/` (PC Light/Dark 1440x900, Mobile Light/Dark 390x844 Bottom Sheet, Chairside HUD, Voice Stenographer).
-   - TypeScript компиляция в скоупе агента: 0 ошибок.
+Актуальные файлы плагинов Fastify (прежние `actionRoutes.ts`, `proactiveRoutes.ts`, `actionConfirmationHandler.ts`, `clinicalToolRoutes.ts`, `proactiveStreamRoutes.ts`, `daemonSchedulerRoutes.ts`, `clinicalFallbackRouter.ts`, `geminiFormatter.ts` и `aiRbacGuard.ts` в дереве `apps/api/src/` отсутствуют):
+- `apps/api/src/routes/agent/agentChatRoutes.ts` — диалог, потоковый SSE и выбор `runtimeMode`.
+- `apps/api/src/routes/agent/agentToolsAndActionRoutes.ts` (`358L`) — каталог инструментов, запуск и двухфазные подтверждения (`defineStreamRoute`).
+- `apps/api/src/routes/agent/agentProactiveAndNudgeRoutes.ts` (`742L`) — проактивные оповещения, очереди и nudge-карточки.
+- `apps/api/src/routes/agent/agentSettingsAndMemoryRoutes.ts` — настройки, `trustLevel` и память врача.
+- `apps/api/src/routes/agent/agentC1C4Routes.ts` — навыки, правила, хуки и MCP-конфигуратор.
+- `apps/api/src/routes/agent/agentV2V5BrainRoutes.ts` — расширенный контур когнитивных маршрутов.
+- `apps/api/src/routes/agent/copilotByokVault.ts` — хранилище ключей клиники.
+- Права проверяются через общий реестр `PERMISSIONS` (`apps/api/src/security/permissionsModules/`), а инструменты прейскуранта лежат в `apps/api/src/ai/dentalTools/databaseModules/servicePriceListTool.ts`.
+- Исторические визуальные доказательства: `docs/proofs/copilot_ai/` (`7` PNG).
 
 ---
 
 ## 🧠 8.3. ЛОГИЧЕСКИЙ КРИТИК ОПЕРАЦИОННОЙ РЕАЛЬНОСТИ И МАТРИЦА 5 НЕУДОБНЫХ ВОПРОСОВ (МАНДАТ 8av)
 
 Перед написанием любого кода, проектированием экранов или утверждением ответов ассистент и инженер ОБЯЗАНЫ провести автономный контр-допрос по 5 осям:
-1. Пакетные макро-потоки в 1 клик вместо процедурного онанизма поштучных шагов: Врач отмечает группу находок на формуле, ассистент мгновенно формирует комплексный пакет (SOAP + смета) с одной кнопкой утверждения.
+1. Пакетные макро-потоки вместо поштучных шагов: врач отмечает группу находок на формуле, ассистент формирует комплексный пакет (дневник приёма + смета) с одной кнопкой утверждения.
 2. Инверсия 99% нормы и 1% патологий (Zero-Noise Invariant): Здоровые состояния занимают ровно 0px площади (`return null`). Запрещен визуальный мусор вида «аллергий не обнаружено» у здоровых пациентов.
 3. Сквозной естественный ввод (голос, свободный текст) вместо кликабельного рабства: Автоматический разбор свободной клинической речи в одонтограмму, дневник и кассу.
 4. Полная гидратация состояния без пустых экранов и амнезии: Мгновенное слияние данных визита и долговременной одонтограммы пациента при открытии шторки.
@@ -339,28 +229,25 @@ CREATE TABLE ai_telemetry_logs (
 
 ---
 
-## 🔄 8.4. КАСКАДЫ МОДЕЛЕЙ, БОЕВАЯ РОТАЦИЯ КЛЮЧЕЙ И ОЧИСТКА РЕЗОНИНГА (STOMCHAT & DVACHBOT ARCHITECTURE)
+## 8.4. Серверный манифест моделей, очистка рассуждений и ротация ключей (Part 20)
 
-Архитектура инференса DENTE CRM вобрала в себя многолетний опыт боевых систем stomchat и dvachbot:
-1. Иерархический каскад LLM (`modelManifestV2.ts` `SEED_MODEL_MANIFEST_V2` + `modelCapabilitiesRegistry.ts` SSOT):
-   - Smart / Reasoning / Vision: `gemini-4-hydrogen`, `gemini-4-neon`, `gemini-4-carbon`, `gemini-4-argon`, `gemini-3.8-flash`, `gemini-3.6-flash`, `gpt-6.2-sol` — глубокий анализ, ортопантомограммы, хирургия.
-   - Ultra-Fast Triage (`POST /v1beta/decisions`): `gemini-decision-2` → `gemini-decision-1` (`googleDecisionsClient.ts`).
-   - Chairside Fast & High-Throughput: `deepseek-v4.1-flash`, `openai/gpt-oss-120b`, `qwen/qwen3.8-27b`, `gemini-3.5-flash-lite`, `gemini-3.1-flash-lite`.
-   - Резерв 152-ФЗ (`rf_only`, opt-in): `yandexgpt-lite`, `GigaChat-2`, `GigaChat-2-Max`, локальные Ollama/vLLM/SGLang (`localSelfHostedConfirmedRf: true`).
-2. **Изоляция и выкос Chain-of-Thought (`stripReasoning`)**:
+1. **Серверная маршрутизация без хардкода в промптах и UI (`apps/api/src/ai/modelManifestV2.ts`):**
+   - Актуальные профили моделей (тяжёлое рассуждение/зрение, быстрый профиль у кресла, быстрый триаж, opt-in `rf_only` и локальные self-hosted модели) живут в серверном манифесте и отдаются клиенту через `GET /api/ai/model-manifest` с горячим обновлением (`ETag`, без рестарта и пересборки).
+   - В системных промптах (`apps/api/src/ai/harness/systemPromptBuilder.ts`) и клиентском UI запрещено зашивать имена/версии конкретных моделей и фиксированные счётчики инструментов.
+2. **Изоляция и очистка Chain-of-Thought (`stripReasoning`):**
    - Исключена утечка тегов `<think>...</think>`, `<thought>...</thought>`, `<reasoning>...</reasoning>` в пользовательский интерфейс.
-   - `StreamingReasoningFilter` разделяет поток в реальном времени: reasoning уходит в `thought_delta` / UI-аккордеон размышлений, а чистый ответ — в `text_delta`.
-   - `generateStructuredJson` автоматически очищается от CoT перед валидацией JSON по Zod-схеме.
-3. Пулы ключей и защита от банов (Key Pool Cooldown & Pacing):
-   - Экспоненциальный бэкофф при 429: $60\text{с} \times 2^{(failures - 1)}$ до 16x.
-   - Мгновенная ротация: при 429 запрос переключается на следующий свободный ключ из пула без падения интерфейса.
-   - Разделение ошибок 402: при исчерпании бюджетного пула банится модель на 1800с, а API-ключ остается активным для других моделей.
+   - `StreamingReasoningFilter` разделяет поток в реальном времени: размышления уходят в `thought_delta`, а чистый ответ — в `text_delta`.
+   - `generateStructuredJson` очищает текст от CoT перед валидацией JSON по Zod-схеме.
+3. Пулы ключей и защита от ограничений (`keyPoolManager.ts`):
+   - Экспоненциальный бэкофф при `429`: $60\text{с} \times 2^{(failures - 1)}$ до 16x.
+   - Переключение на следующий свободный ключ из пула при `429` без остановки интерфейса.
+   - Разделение ошибок `402`: при исчерпании квоты модели временно ставится пауза на модель, а API-ключ остаётся активным для других моделей.
 
 ---
 
-## 🔗 9. ИНТЕРТЕКСТУАЛЬНЫЕ СВЯЗИ И НАВИГАЦИОННАЯ КАРТА
+## 9. Связанные документы
 
-Данная архитектура напрямую связана со следующими документами проекта:
+Архитектура связана со следующими документами проекта:
 - **[THE_HAMMER_MASTER_PROMPT.md](file:///C:/Clinic_MVP/dental-crm/.agents/THE_HAMMER_MASTER_PROMPT.md)** — Разделы VII, XI, XIV: Приоритет автономии врача, ЦРМ != симулятор реальности, суверенитет соло-врача.
 - **[AI_ASSISTANT_RULES.md](file:///C:/Clinic_MVP/dental-crm/.agents/AI_ASSISTANT_RULES.md)** — Высшая конституция правил и 15 законов мышления модели.
 - **[ai_assistant.md](file:///C:/Clinic_MVP/dental-crm/.agents/rules/ai_assistant.md)** — Проектные правила мудрого соло-ассистента DENTE у кресла врача.

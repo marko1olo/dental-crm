@@ -1,8 +1,9 @@
 # 🖥️ АРХИТЕКТУРА ДЕСКТОПНОГО ХАРНЕССА И АППАРАТНОГО MCP-МОСТА (DESKTOP NATIVE HARNESS & HARDWARE MCP BRIDGE)
 
-> 🧭 **Навигация:** [🗺️ Главный Индекс (.agents/INDEX.md)](file:///C:/Clinic_MVP/dental-crm/.agents/INDEX.md) | [🔨 ВЫСШАЯ КОНСТИТУЦИЯ (THE_HAMMER_MASTER_PROMPT.md)](file:///C:/Clinic_MVP/dental-crm/.agents/THE_HAMMER_MASTER_PROMPT.md) | [📜 Конституция ИИ-Правил (.agents/AI_ASSISTANT_RULES.md)](file:///C:/Clinic_MVP/dental-crm/.agents/AI_ASSISTANT_RULES.md) | [🏛️ Архитектура ИИ (.agents/AI_ASSISTANT_ARCHITECTURE.md)](file:///C:/Clinic_MVP/dental-crm/.agents/AI_ASSISTANT_ARCHITECTURE.md) | [⚡ Спецификация Харнесса (.agents/AI_ASSISTANT_HARNESS_SPEC.md)](file:///C:/Clinic_MVP/dental-crm/.agents/AI_ASSISTANT_HARNESS_SPEC.md) | [🛠️ Реестр 29 Инструментов (.agents/AI_ASSISTANT_TOOL_REGISTRY.md)](file:///C:/Clinic_MVP/dental-crm/.agents/AI_ASSISTANT_TOOL_REGISTRY.md) | [🦷 Соло-копайлот DENTE (.agents/AI_ASSISTANT_SUBAGENT_SWARM.md)](file:///C:/Clinic_MVP/dental-crm/.agents/AI_ASSISTANT_SUBAGENT_SWARM.md) | [🎙️ Стенографист и Sentinel (.agents/AI_ASSISTANT_CHAIRSIDE_SENTINEL.md)](file:///C:/Clinic_MVP/dental-crm/.agents/AI_ASSISTANT_CHAIRSIDE_SENTINEL.md) | [🏗️ Общая Архитектура (.agents/ARCHITECTURE.md)](file:///C:/Clinic_MVP/dental-crm/.agents/ARCHITECTURE.md) | [🗄️ База Данных (.agents/DATABASE.md)](file:///C:/Clinic_MVP/dental-crm/.agents/DATABASE.md)  
-> Канонический статус: Центральная системная и нормативная спецификация нативного десктопного харнесса (Electron: Windows / macOS / Linux; `denteHwAgentServer.cjs` `127.0.0.1:4190`, честный `GET /health` с `platform` и `capabilities`) и локального аппаратного моста Model Context Protocol (MCP) для интеграции с медицинским и кассовым оборудованием стоматологической клиники DENTE.  
-> Философия харнесса: ИИ-ассистент DENTE на рабочей станции врача обладает инструментальной суверенностью и полнотой операционного контроля уровня передовых инженерных CLI/Desktop харнессов (Google Antigravity, Open-Interpreter, Claude Computer Use), адаптированных под жесткие клинические регламенты доказательной стоматологии, закон о защите персональных данных (152-ФЗ), фискальные стандарты (ФФД 1.2) и маркировку медикаментов Честный ЗНАК (МДЛП).
+> **Навигация:** [Главный индекс (.agents/INDEX.md)](file:///C:/Clinic_MVP/dental-crm/.agents/INDEX.md) | [Высшая конституция (THE_HAMMER_MASTER_PROMPT.md)](file:///C:/Clinic_MVP/dental-crm/.agents/THE_HAMMER_MASTER_PROMPT.md) | [Конституция ИИ-правил (.agents/AI_ASSISTANT_RULES.md)](file:///C:/Clinic_MVP/dental-crm/.agents/AI_ASSISTANT_RULES.md) | [Архитектура ИИ (.agents/AI_ASSISTANT_ARCHITECTURE.md)](file:///C:/Clinic_MVP/dental-crm/.agents/AI_ASSISTANT_ARCHITECTURE.md) | [Спецификация харнесса (.agents/AI_ASSISTANT_HARNESS_SPEC.md)](file:///C:/Clinic_MVP/dental-crm/.agents/AI_ASSISTANT_HARNESS_SPEC.md) | [Реестр инструментов (.agents/AI_ASSISTANT_TOOL_REGISTRY.md)](file:///C:/Clinic_MVP/dental-crm/.agents/AI_ASSISTANT_TOOL_REGISTRY.md) | [Соло-копайлот DENTE (.agents/AI_ASSISTANT_SUBAGENT_SWARM.md)](file:///C:/Clinic_MVP/dental-crm/.agents/AI_ASSISTANT_SUBAGENT_SWARM.md) | [Стенографист (.agents/AI_ASSISTANT_CHAIRSIDE_SENTINEL.md)](file:///C:/Clinic_MVP/dental-crm/.agents/AI_ASSISTANT_CHAIRSIDE_SENTINEL.md) | [Общая архитектура (.agents/ARCHITECTURE.md)](file:///C:/Clinic_MVP/dental-crm/.agents/ARCHITECTURE.md) | [База данных (.agents/DATABASE.md)](file:///C:/Clinic_MVP/dental-crm/.agents/DATABASE.md)
+> **Обновлено:** `2026-12-30` (синхронизировано с `apps/api/src/ai/dentalTools/desktopModules/`, `electron/src/denteHwAgentServer.cjs` и Part 20).
+> Канонический статус: системная спецификация нативного десктопного харнесса (`electron/src/denteHwAgentServer.cjs`, `127.0.0.1:4190`, `GET /health` с `platform` и `capabilities`) и локального аппаратного моста MCP для подключения медицинского и кассового оборудования.
+> Назначение: ассистент на локальной станции врача управляет файлами, процессами, окнами и периферией через `dente-hw-agent` с соблюдением 152-ФЗ, фискальных требований к кассовому чеку и маркировки препаратов.
 
 ---
 
@@ -26,7 +27,7 @@
 │ • Счета и сметы (createInvoiceDraft)      │ • Таймеры и cron-задачи (schedule)         │
 │ • Клинические протоколы приёма (ЭМК SOAP) │ • Запуск томографов (Romexis, EzDent, etc) │
 │ • Печать бланков и ИДС (printDocument)    │ • Захват экрана визиографа (Vision ROI)    │
-│ • Калькуляторы анестезии и соматики       │ • Аппаратный MCP-мост (Атол, Штрих, TWAIN) │
+│ • Чтение ЭМК и соматики (без алертов)     │ • Аппаратный MCP-мост (Атол, Штрих, TWAIN) │
 └───────────────────────────────────────────┴────────────────────────────────────────────┘
 ```
 
@@ -97,7 +98,7 @@ $$\text{Path} = \text{BaseDropzone} \;\backslash\; \text{Sanitized}(\text{organi
 
 ### 🛑 2. Барьер защищенных системных файлов (Path Safety Guard — `isPathSafe`)
 Кросс-платформенная нормализация путей со слэшами (`/` и `\`) гарантирует блокировку доступа к критическим ресурсам ОС:
-- Учётные записи и пароли: `SAM`, `SYSTEM`, `SECURITY`, `SOFTWARE`, `ntuser.dat`, `/etc/shadow`, `/etc/passwd`, `/etc/sudoers`.
+- Системные учётные файлы ОС: `SAM`, `SYSTEM`, `SECURITY`, `SOFTWARE`, `ntuser.dat`, `/etc/shadow`, `/etc/passwd`, `/etc/sudoers`.
 - Файлы подкачки и гибернации: `pagefile.sys`, `hiberfil.sys`, `swapfile.sys`.
 - Криптографические ключи и токены: `.ssh`, `.aws`, `id_rsa`, `id_ed25519`.
 - Секреты репозитория и окружения: `.env`, `.git`, `.bashrc`, `.bash_history`, `.zshrc`.
@@ -224,7 +225,7 @@ $$\text{BlockedExtensions} = \{ \text{.exe, .bat, .cmd, .ps1, .vbs, .vbe, .js, .
 ### 1. Сервер ККТ АТОЛ (`kkt_atol`)
 - Интеграция: Прямой протокол ДККТ 10 (Драйвер ККТ АТОЛ) по USB/COM/TCP.
 - **Инструмент `print_receipt`**:
-  * Соответствие ФФД 1.2 и кассовым стандартам.
+  * Формирование фискального чека (без технических кодов формата в пользовательском интерфейсе).
   * Целочисленные копейки (Mandate 8i): Сумма `totalKopecks` обязана быть неотрицательным целым числом (`Number.isInteger`). Запрещены плавающие точки (IEEE-754).
   * **Канонические типы оплат (`packages/shared/src/fiscal/tenderTypes.ts`)**: `cash` (наличные, тег 1031), `card` (банковская карта, тег 1081), `sbp` (СБП, тег 1081), `deposit` (аванс, тег 1215), `family_wallet` (семейный кошелек, тег 1215), `credit` (рассрочка, тег 1216).
   * Мандат автономии врача (Mandate 8e): Запрещено требовать ИНН физического лица при приеме оплаты.
@@ -247,35 +248,18 @@ $$\text{BlockedExtensions} = \{ \text{.exe, .bat, .cmd, .ps1, .vbs, .vbe, .js, .
 
 ---
 
-## 🗄️ 7. СХЕМА ДАННЫХ И АУДИТ ТЕЛЕМЕТРИИ MCP (POSTGRESQL 18)
+## 7. Схема данных и аудит в PostgreSQL 18
 
-Все транзакции десктопного харнесса и аппаратного моста персистируются в PostgreSQL 18 в таблицах модулей `copilot.ts` и `aiTelemetry.ts`:
-
-```sql
--- Аудит системных команд и вызовов оборудования
-CREATE TABLE workstation_device_audit_logs (
-    id UUID PRIMARY KEY DEFAULT uuidv7(),
-    organization_id UUID NOT NULL REFERENCES organizations(id),
-    staff_id UUID REFERENCES users(id),
-    workstation_hostname VARCHAR(100) NOT NULL,
-    device_type VARCHAR(50) NOT NULL, -- 'kkt_atol', 'shtrih_m', 'datamatrix_scanner', 'twain_sensor'
-    operation_name VARCHAR(100) NOT NULL,
-    request_payload JSONB NOT NULL,
-    response_payload JSONB,
-    is_success BOOLEAN NOT NULL DEFAULT TRUE,
-    error_details TEXT,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
-
--- Индекс по клинике и оборудованию для мгновенной аналитики
-CREATE INDEX idx_workstation_device_audit ON workstation_device_audit_logs (organization_id, device_type, created_at DESC);
-```
+*(Проверенная схема: в `apps/api/src/db/schema/hardware.ts` и `apps/api/src/db/schema/aiOps.ts` отсутствуют таблицы с именем `workstation_device_audit_logs` и `ai_telemetry_logs`. Реальное состояние оборудования, фискальных проверок и вызовов ИИ хранится в следующих таблицах Drizzle:)*
+- `clinic_hardware_devices`, `dicom_ae_routes`, `fiscal_marking_checks`, `payment_execution_sagas`, `autoclave_import_batches` — `apps/api/src/db/schema/hardware.ts`.
+- `ai_usage_ledger`, `proactive_clinical_alerts` — `apps/api/src/db/schema/aiOps.ts`.
+- `copilot_sessions`, `copilot_messages`, `copilot_event_log`, `copilot_pending_actions`, `copilot_hitl_cards` — `apps/api/src/db/schema/copilot.ts`.
 
 ---
 
-## 🔗 8. ИНТЕРТЕКСТУАЛЬНЫЕ СВЯЗИ И СИСТЕМНЫЙ ИНДЕКС
+## 8. Связанные документы
 
-Настоящий документ является обязательным для исполнения и напрямую связан со следующими стандартами репозитория:
+Документ обязателен при работе с десктопным харнессом и связан с этими стандартами репозитория:
 - **[THE_HAMMER_MASTER_PROMPT.md](file:///C:/Clinic_MVP/dental-crm/.agents/THE_HAMMER_MASTER_PROMPT.md)** — Часть 1 п. 7 и Часть 2 п. 24: Запрет на циклический поллинг фоновых задач (Anti-Busy-Wait), протокол пропорционального таймера, презумпция брака 100%.
 - **[AI_ASSISTANT_RULES.md](file:///C:/Clinic_MVP/dental-crm/.agents/AI_ASSISTANT_RULES.md)** — Раздел VII: Двухрежимный харнесс Web CRM vs Desktop Native EXE, T.A.R.S. протокол 100% честности.
 - **[AI_ASSISTANT_ARCHITECTURE.md](file:///C:/Clinic_MVP/dental-crm/.agents/AI_ASSISTANT_ARCHITECTURE.md)** — Раздел 3: Dental Tool Arsenal, системные вызовы рабочей станции, двухфазный Guard подтверждения.

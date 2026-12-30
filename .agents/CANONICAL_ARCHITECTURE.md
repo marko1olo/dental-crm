@@ -1,6 +1,6 @@
 # 🏛️ CANONICAL_ARCHITECTURE.md — Живая каноническая архитектура DENTE Dental CRM
 
-> **Статус:** АКТУАЛЬНЫЙ SSOT-УКАЗАТЕЛЬ | **Обновлено:** `2026-12-27` (`HEAD = d6b246a825`, `DDL 0359 APPLIED`, next free `0360`)
+> **Статус:** АКТУАЛЬНЫЙ SSOT-УКАЗАТЕЛЬ | **Обновлено:** `2026-12-30` (`HEAD = 06482af4f6`, последний SQL-файл `apps/api/drizzle/0364_sync_tombstone_seq_trigger_and_hot_fks.sql`)
 > **Высшие конституции (читать там, не здесь):** [`GEMINI.md`](file:///C:/Clinic_MVP/dental-crm/GEMINI.md) · [`.agents/AGENTS.md`](file:///C:/Clinic_MVP/dental-crm/.agents/AGENTS.md) · [`.agents/THE_HAMMER_MASTER_PROMPT.md`](file:///C:/Clinic_MVP/dental-crm/.agents/THE_HAMMER_MASTER_PROMPT.md) · [`.agents/rules/dente_doc_radar.md`](file:///C:/Clinic_MVP/dental-crm/.agents/rules/dente_doc_radar.md)
 > **📦 Архив 1:1 (без потерь):** строки `1..1546` (историческое зеркало старого `AGENTS.md`, полные тексты `8a–8bd` и замеры `2026-07-28`) перенесены 1:1 в [`.agents/_archive/CANONICAL_ARCHITECTURE_ARCHIVE.md`](file:///C:/Clinic_MVP/dental-crm/.agents/_archive/CANONICAL_ARCHITECTURE_ARCHIVE.md). В рутинной работе архив **НЕ читать**.
 
@@ -18,23 +18,23 @@
 
 ---
 
-## 2. Живые размеры бывших монолитов (`2026-12-27`, замерено `node`)
+## 2. Живые размеры бывших монолитов (`2026-12-30`, замерено `node`)
 
-| Файл | Было (`2026-07-28`) | Факт (`2026-12-27`) | Статус |
+| Файл | Было (`2026-07-28`) | Факт (`2026-12-30`) | Статус |
 |---|---:|---:|---|
 | `apps/web/src/useAppLogic.tsx` | `14 557` L | **`13` L** | Фасад поверх `hooks/appLogic/` |
 | `apps/web/src/AppHelpers.tsx` | `6 158` L | **`5` L** | Фасад |
-| `apps/web/src/App.tsx` | `4 876` L | **`193` L** | Декомпозирован в `router/` + `workspaceShellModules/` |
-| `apps/web/src/DocumentsView.tsx` | `4 187` L | **`140` L** | Декомпозирован |
+| `apps/web/src/App.tsx` | `4 876` L | **`270` L** | Декомпозирован в `router/` + `app/ModalOrchestrator.tsx` |
+| `apps/web/src/DocumentsView.tsx` | `4 187` L | **`152` L** | Декомпозирован |
 | `apps/web/src/components/settings/SettingsImportsTab.tsx` | `4 149` L | **`MISSING`** | Вытеснен `MigrationWizard.tsx` |
-| `apps/api/src/db/schema.ts` | монолит | **`7` L** | Фасад поверх `apps/api/src/db/schema/**` (`313` табл. Drizzle = `314` DDL, `4 932` кол., `49` enum, `drift = 0`) |
+| `apps/api/src/db/schema.ts` | монолит | **`7` L** | Фасад поверх `apps/api/src/db/schema/**` (`105` прод `.ts`-файлов, `313` `pgTable(`, `49` `pgEnum(`) |
 
 ---
 
-## 3. Актуальный стек и 3-Shell топология (`2026-12-27`)
+## 3. Актуальный стек и 3-Shell топология (`2026-12-30`)
 
-- **Frontend (`apps/web`):** React 19, TypeScript (`exactOptionalPropertyTypes: true`), Vite, Tailwind CSS v4 (6-слойный CSS DAG в `styles/index.css`), Zustand v5 + TanStack Query, `7` локалей / `70` ns (`check:i18n`: `6 699` ключей, `7 469` ICU, `63 → 2` оставшиеся регрессии `LOCALIZED_DOMAINS` в `WorkspaceTopBarStatusAndSearch.tsx` + `WorkspacePerspectiveSwitcher.tsx`).
-- **Backend (`apps/api`):** Fastify, TypeScript, Drizzle ORM, нативный PostgreSQL 18 (`127.0.0.1:5432`, `pg.Pool`, `FORCE RLS`, `NOSUPERUSER NOBYPASSRLS`, `DDL 0359 APPLIED`), `check:route-factories = 0` (`1 568` фабричных вызовов: Query `454` / Mutation `557` / Stream `291` / Public `227` / Webhook `39`).
+- **Frontend (`apps/web`):** React 19, TypeScript (`exactOptionalPropertyTypes: true`), Vite, Tailwind CSS v4 (6-слойный CSS DAG в `styles/index.css`), Zustand v5 + TanStack Query, `7` локалей / `70` ns.
+- **Backend (`apps/api`):** Fastify, TypeScript, Drizzle ORM, нативный PostgreSQL 18 (`127.0.0.1:5432`, `pg.Pool`, `FORCE RLS`, `NOSUPERUSER NOBYPASSRLS`), `47` корневых SQL-миграций в `apps/api/drizzle/` (`0000_canonical_baseline.sql` .. `0364_sync_tombstone_seq_trigger_and_hot_fks.sql`), `1 535` фабричных вызовов по `apps/api/src/routes/` (Query `440` / Mutation `544` / Stream `285` / Public `227` / Webhook `39`). *(Прим.: `check:migration-drift` и фактическая применяемость DDL к БД проверяются отдельно при прогоне на стенде.)*
 - **Relay & Control Plane:** `apps/cloud-relay` (Sealed AI Gateway + `providerKeyPool.ts` + `/ws/gemini-live`), `apps/control-plane` (`_cp_migrations`, `0002_fleet_releases.sql`, `releaseManager.ts`).
 - **Клиенты и обновления:** Web PWA (`public/sw.js`, `lazyWithRetry`, `pwaUpdateReload.ts`), Electron `.exe` (`denteHwAgentServer.cjs :4190`, `updater/`, `bin/dente-migrate.cjs`), Android Capacitor APK (`8.8 МБ`).
 - **Инструменты проверки:** `scripts/pre-commit.mjs` (параллельный `Iron Gate` + `scripts/hooks`), `node:test`, Playwright Chromium (4-State Light/Dark `1440×900` + `390×844` + `1280×720` + `768×1024`).
@@ -48,10 +48,10 @@
 > 🌐 ЕДИНЫЙ ЭТАЛОН ПАЦИЕНТСКОГО ДОМЕНА (SSOT ONLINE BOOKING & PORTAL):  
 > Онлайн-запись пациентов с сайта, виджет, Личный кабинет и Telegram Mini App работают строго как единый комплекс на реальном PostgreSQL 18.  
 > 1. Публичная страница и виджет: `apps/web/src/pages/PublicBookingPage.tsx` и `apps/web/src/components/booking/PublicBookingWidget.tsx`. Получение свободных слотов строго через `/api/public/booking/available-slots`.  
-> 2. Личный кабинет пациента: `apps/web/src/components/portal/patientCabinet/PatientCabinetModal.tsx`. Авторизация по SMS/OTP, скачивание справки на налоговый вычет 13% НДФЛ (ФНС КНД 1151156), электронные чеки 54-ФЗ, 1-тап перенос визитов.  
+> 2. Личный кабинет пациента: `apps/web/src/components/portal/patientCabinet/PatientCabinetModal.tsx`. Авторизация по SMS/OTP, скачивание справки на налоговый вычет 13% НДФЛ, электронные чеки, быстрый перенос визитов.  
 > 3. Telegram Mini App (Карманная клиника): `apps/web/src/components/portal/telegramMiniApp/TelegramMiniAppView.tsx`.  
 > 4. Согласование сметы пациентом: `apps/web/src/pages/public/PublicBudgetSignPage.tsx`.  
-> 5. Персистентность SMS OTP: Все коды верификации пациентов сохраняются и проверяются через реляционную таблицу PostgreSQL 18 `portal_otp_codes`. Любые in-memory хранилища (`Map`) ликвидированы.  
+> 5. Персистентность SMS OTP: все коды проверки пациентов хранятся и проверяются в таблице PostgreSQL 18 `portal_otp_codes` (`apps/api/src/db/schema/auth.ts`). Хранилища в памяти (`Map`) удалены.  
 > 6. Транзакционная защита от Double-Booking: Запись на прием из любых каналов (веб, Telegram WebApp, виджет) исполняется строго через `executeBookingTransaction` со взаимной иерархической блокировкой `SELECT FOR UPDATE` (Chair -> Doctor -> Patient).  
 > 7. Запрет моков и дубликатов: Удалены все псевдо-студии и параллельные файлы (`PublicBookingStudioModal`, `onlineBookingCatalogData`, `PublicOnlineBookingWidget`, сироты `budgetSign/`). Список врачей `DEFAULT_DOCTORS_LIST` в контрактах строго пуст (`[]`) по Мандату 8z.
 
@@ -62,20 +62,20 @@
 > 🦷 ЕДИНЫЙ ЭТАЛОН ПАРОДОНТОЛОГИИ И ГИГИЕНЫ ПОЛОСТИ РТА:  
 > Кабинет пародонтологии, экспресс-скрининг PSR по 6 секстантам, детальная перио-карта (6 точек на зуб: DB, B, MB, DL, L, ML) и протоколы гигиены у кресла сведены к единому каноническому эталону.  
 > 1. Frontend SSOT:  
->    - Кабинет пародонтологии: `apps/web/src/components/perio/PerioStudioModal.tsx` (вмонтирован через `DirectPerioLauncher.tsx` в `AppShell.tsx`, слушает события `dente:open-perio`, `dente:open-psr`, маршруты `#perio`, `#psr`, `#periodontics`, `?perio=1`).  
->    - Студия профгигиены и индексов: `apps/web/src/components/hygiene/HygieneStudioModal.tsx` и `HygieneIndicesPanel.tsx`.  
->    - Интеграция в ЭМК визита: `apps/web/src/components/visit/emk/EmkPerioSection.tsx`.  
-> 2. Backend Fastify SSOT: `apps/api/src/routes/periodontogram/index.ts` и `periodontogramService.ts`. Реальная персистентность в таблице `periodontogram_snapshots` PostgreSQL 18.  
-> 3. Пакетные макро-батчи в 1 клик (Мандат 8e / 8ba):  
->    - Врач не кликает 168 точек поштучно. Здоровое состояние выставляется макро-пакетами: «✓ 1-клик: Здоровый пародонт (Норма)», «✓ ВЧ 1–2 мм», «✓ НЧ 1–2 мм», «✓ BOP 0%», «✓ Без налета и камня».  
-> 4. Списание расходников со склада (Мандат 8n / 8v):  
->    - Реальное списание через канонический роут `/api/warehouse/soft-overdraft-deduct` с поддержкой мягкого отрицательного остатка (Soft Negative Stock).  
+>    - Кабинет пародонтологии: `apps/web/src/components/perio/PerioStudioModal.tsx` (подключается через `apps/web/src/app/orchestratorModules/renderClinicalSurface.tsx` внутри `ModalOrchestrator.tsx`; прежний `DirectPerioLauncher.tsx` удалён).
+>    - Студия профгигиены и индексов: `apps/web/src/components/hygiene/HygieneStudioModal.tsx` и `HygieneIndicesPanel.tsx`.
+>    - Интеграция в ЭМК визита: `apps/web/src/components/visit/emk/EmkPerioSection.tsx`.
+> 2. Backend Fastify SSOT: `apps/api/src/routes/periodontogram/index.ts` и таблица `periodontogram_snapshots` (`apps/api/src/db/schema/periodontogram.ts`).
+> 3. Пакетные макро-действия (Мандат 8e / 8ba):
+>    - Врач не отмечает 168 точек поштучно: здоровое состояние выставляется макро-пакетами («Здоровый пародонт», «ВЧ 1–2 мм», «НЧ 1–2 мм», «BOP 0%», «Без налёта и камня»).
+> 4. Списание расходников со склада (Мандат 8n / 8v):
+>    - Списание идёт через роут `soft-overdraft-deduct` (`apps/api/src/routes/inventory/writeOffModules/writeOffSoftOverdraft.ts`) с поддержкой мягкого отрицательного остатка (Soft Negative Stock).  
 > 5. **Ликвидация 16 файлов-клонов и сирот (`git rm`):**  
 >    - Физически удалены все параллельные компоненты-сироты: `PeriodontalDetailedChart.tsx`, `PerioPsrExpressScreening.tsx`, `PerioStandaloneWorkspace.tsx`, `PeriodontogramChart.tsx`, `PerioChartModal.tsx`, `PerioWorkspaceModal.tsx`, `PeriodontalPocketDepthModal.tsx`, микро-шредеры `perioMath*.ts`, `perioPsrEngine.ts`, `periodontalQuickScreening.ts`, а также устаревшие роуты `apps/api/src/routes/perio.ts`, `periodontogramMutations.ts`, `odontogram/periodontalRoutes.ts`.  
 > 6. Очистка от коммерческих брендов-контаминантов (Мандат 8x / 8ap):  
 >    - Curaprox, Vector, Florida Probe, Coe-Pak, Ribbond, Prolene заменены на чистые клинические категории.  
 > 7. 4-State Visual Proof:  
->    - Верифицировано на живом стенде: `01_perio_studio_pc_light_1440x900.png` (86.9 KB), `02_perio_studio_pc_dark_1440x900.png` (86.8 KB), `03_perio_studio_mobile_light_390x844.png` (35.0 KB), `04_perio_studio_mobile_dark_390x844.png` (35.7 KB).
+>    - Проверено на живом стенде: `01_perio_studio_pc_light_1440x900.png` (86.9 KB), `02_perio_studio_pc_dark_1440x900.png` (86.8 KB), `03_perio_studio_mobile_light_390x844.png` (35.0 KB), `04_perio_studio_mobile_dark_390x844.png` (35.7 KB).
 
 ---
 
@@ -85,13 +85,13 @@
 > Полная ликвидация потемкинских симуляций и привязка к реальному реляционному контуру PostgreSQL 18.  
 > 1. База данных PostgreSQL 18: `crmLeads` и `crmLeadStageHistory` в `apps/api/src/db/schema/communications/messagesSchema.ts`. Хранение сквозной атрибуции в структурированном реляционном JSONB поле `metadata` (`utm_source`, `utm_medium`, `utm_campaign`, `utm_content`, `utm_term`, `referrer`).  
 > 2. Ликвидация майнинга свободных заметок (Anti-Regex Text-Mining Mandate 8ap): Полностью вырезан нищий regex-парсинг клинических заметок (`lead.notes`) в `apps/api/src/routes/leadsConversionModules/conversionValidator.ts`. Извлечение параметров атрибуции происходит СТРОГО из реляционной структуры `lead.metadata` (JSONB) или канонического `lead.source` через стандартный `URLSearchParams` без обращения к клиническим заметкам пациента.  
-> 3. Персистентная Студия Маркетинга (Mandate 8wy Zero-Mocks): В `apps/web/src/components/marketing/MarketingStudioModal.tsx` ликвидированы все потемкинские статические моки. Модалка подключена к живым API-роутам:  
->    - `GET /api/marketing/promos` — загрузка актуальных акций из базы данных;  
->    - `POST /api/marketing/promos` — создание и публикация новых акций с автоматической генерацией промокодов и сохранением в PostgreSQL 18;  
->    - `PATCH /api/marketing/promos/:id/status` — мгновенная смена статуса активности акции.  
-> 4. Канбан-доска обращений (Leads Kanban SSOT): `apps/web/src/components/leads/LeadsKanbanView.tsx` (`kanbanView/index.tsx`) и стор `useLeadsStore`. Drag-and-drop обращений шлет реальный `PATCH /api/leads/:id/status` в PostgreSQL 18 с WebSockets-бродкастом.  
-> 5. Сквозная конверсия (Lead-to-Patient & Appointment Bridge): Конверсия лида в пациента и создание талона записи через `patientCreationBridge.ts` и `appointmentCreationBridge.ts` передают структурированные метаданные и метки атрибуции непосредственно в административный профиль пациента (`administrativeProfile.acquisitionChannel`).  
-> 6. 4-State Visual Proofs: Верифицировано на живом стенде с реальными данными (все файлы > 90 КБ):  
+> 3. Экран маркетинга и акций (Mandate 8wy Zero-Mocks): в `apps/web/src/MarketingView.tsx` и `apps/web/src/components/marketing/useMarketingPromos.ts` (прежний `MarketingStudioModal.tsx` отсутствует) акции читаются и обновляются через `apps/api/src/routes/marketingModules/promos/marketingPromoHandlers.ts`:
+>    - `GET /api/marketing/promos` — загрузка акций из БД;
+>    - `POST /api/marketing/promos` — создание и публикация новых акций с промокодом в PostgreSQL 18;
+>    - `PATCH /api/marketing/promos/:id/status` — смена статуса активности акции.
+> 4. Канбан-доска обращений (Leads Kanban SSOT): `apps/web/src/components/leads/LeadsKanbanView.tsx` (`kanbanView/index.tsx`) и стор `useLeadsStore`. Перетаскивание обращений шлёт `PATCH /api/leads/:id/status` в PostgreSQL 18 с рассылкой по WebSocket.
+> 5. Сквозная конверсия (Lead-to-Patient & Appointment Bridge): `patientCreationBridge.ts` и `appointmentCreationBridge.ts` передают метки атрибуции в профиль пациента (`administrativeProfile.acquisitionChannel`).
+> 6. Исторические 4-State снимки (`> 90 КБ`):  
 >    - Канбан лидов: `01_leads_kanban_pc_light_1440x900.png` (129 КБ), `02_leads_kanban_pc_dark_1440x900.png` (112 КБ), `03_leads_mobile_feed_light_390x844.png` (149 КБ), `04_leads_mobile_feed_dark_390x844.png` (143 КБ).  
 >    - Студия маркетинга и акций: `01_marketing_studio_pc_light_1440x900.png` (122 КБ), `02_marketing_studio_pc_dark_1440x900.png` (122 КБ), `03_marketing_studio_mobile_light_390x844.png` (206 КБ), `04_marketing_studio_mobile_dark_390x844.png` (203 КБ).
 
@@ -101,7 +101,7 @@
 
 > 💎 ЕДИНЫЙ ЭТАЛОН ПРЕЙСКУРАНТА И КАТАЛОГА УСЛУГ КЛИНИКИ:  
 > Прейскурант, номенклатурные позиции, пакеты услуг «Под ключ», расчет маржинальности и экспорт/печать работают строго как единый комплекс на реальном PostgreSQL 18.  
-> 1. Канонический Frontend SSOT: `apps/web/src/components/catalog/PricelistStudioModal.tsx`, `PricelistItemDrawer.tsx`, `DirectPricelistLauncher.tsx` и данные `pricelistCatalogData.ts`.  
+> 1. Канонический Frontend SSOT: `apps/web/src/components/catalog/PricelistStudioModal.tsx` (прежний `DirectPricelistLauncher.tsx` и `PricelistItemDrawer.tsx` в текущем дереве отсутствуют; состояние — `apps/web/src/components/catalog/pricelist/usePricelistStudioState.ts`).  
 > 2. Математическое ядро и пресеты: `apps/web/src/components/catalog/pricelist/servicePricelistEngine.ts` и `servicePricelistPresets.ts`.  
 > 3. **Физический снос 65 сиротских файлов (`git rm`):**  
 >    - Удалены все устаревшие файлы старой модалки `ServicePricelistManagerModal` в `apps/web/src/components/catalog/pricelist/` (включая мертвый CSS `serviceCatalog.css` на 36.7 KB).  
@@ -111,7 +111,7 @@
 >    - Реализован двусторонний маппинг `normalizeCategoryToBackend` и `normalizeCategoryFromBackend` (`orthopedics` <-> `prosthetics`, `diagnostics` <-> `imaging`, `implantology` <-> `surgery`, `pediatric` <-> `therapy`).  
 >    - В `apps/web/src/components/settings/pricesTab/useSettingsPricesLogic.ts` фильтрация каталога поддерживает синонимы («Ортопедия» находит и `orthopedics` и `prosthetics`, «Рентген / КТ» находит и `radiology` и `imaging`/`diagnostics`).  
 > 5. Динамическая специальность вместо хардкода (DEF-PRICE-04):  
->    - Ликвидирован хардкод `specialty: "therapist"` для 100% услуг. Функция `getSpecialtyForCategory` вычисляет специальность по клинической категории (хирург, ортопед, ортодонт, гигиенист, рентгенолог).  
+>    - Убрана заглушка `specialty: "therapist"` для всех услуг: `getSpecialtyForCategory` подбирает специальность по клинической категории (хирург, ортопед, ортодонт, гигиенист, рентгенолог).  
 > 6. Устранение бага нулевой цены (DEF-PRICE-05):  
 >    - В `PricelistStudioModal.tsx` нестрогие тернарники заменены на явную проверку типов и конечности чисел (`typeof item.priceRub === "number"`). Бесплатные услуги 0 ₽ остаются 0 ₽ и не мутируют в 3500 ₽.  
 > 7. Чистота клинического языка (Мандат 8x / DEF-PRICE-03):  

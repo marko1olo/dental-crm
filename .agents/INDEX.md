@@ -50,7 +50,7 @@
 
 ### 1. Конституция и Системное Управление (`.agents/`)
 1. **[THE_HAMMER_MASTER_PROMPT.md](file:///C:/Clinic_MVP/dental-crm/.agents/THE_HAMMER_MASTER_PROMPT.md)** — Высшая Конституция проекта (CTO Supremacy, бремя доказательства и 7 смертных грехов UI, запрет сикофантии, стандарты macOS/iOS HIG, мандат автономии врачей 8e, стоп-линия DoD).
-2. **[MASTER_PROMPT.md](file:///C:/Clinic_MVP/dental-crm/.agents/MASTER_PROMPT.md)** — Идентичное зеркало Высшей Конституции.
+2. **[MASTER_PROMPT.md](file:///C:/Clinic_MVP/dental-crm/.agents/MASTER_PROMPT.md)** — *(удалён; единый канон — `THE_HAMMER_MASTER_PROMPT.md`)*
 3. **[AGENTS.md (.agents)](file:///C:/Clinic_MVP/dental-crm/.agents/AGENTS.md)** — Системный закон монорепозитория: мандаты 1..11, PostgreSQL 18 на 127.0.0.1:5432, правила компиляторов, ast-grep read/write split, пофайловый git add, точность денег до копейки.
 4. **[AGENTS.md (Корневой)](file:///C:/Clinic_MVP/dental-crm/AGENTS.md)** — Точка входа для агентов (Codex, Copilot, Windsurf, Claude).
 5. **[AI_ASSISTANT_RULES.md](file:///C:/Clinic_MVP/dental-crm/.agents/AI_ASSISTANT_RULES.md)** — Мудрый соло-ассистент врача DENTE: клинические законы, T.A.R.S. 100% честность, автономия врача (Мандат 8e), 2-фазный Guard деструктивных тулзов, суверенитет соло-врача (Мандат 8n), ноль внутренних роев.
@@ -58,27 +58,27 @@
 7. **[ai_assistant.md (Rules)](file:///C:/Clinic_MVP/dental-crm/.agents/rules/ai_assistant.md)** — Проектный файл правил поведения мудрого соло-ассистента DENTE.
 8. **[GEMINI.md](file:///C:/Clinic_MVP/dental-crm/GEMINI.md)** — Платформенный шим для агентов Google Gemini / Antigravity.
 9. **[CLAUDE.md](file:///C:/Clinic_MVP/dental-crm/CLAUDE.md)** — Платформенный шим для агентов Anthropic Claude Code.
-10. **[BRIEFING.md](file:///C:/Clinic_MVP/dental-crm/.agents/BRIEFING.md)** — Постоянный операционный брифинг и протоколы передачи управления.
-11. **[ORIGINAL_REQUEST.md](file:///C:/Clinic_MVP/dental-crm/.agents/ORIGINAL_REQUEST.md)** — Летопись требований и спринтов (NIGHT WATCH, Red Team, Клинический аудит).
+10. **[BRIEFING.md](file:///C:/Clinic_MVP/dental-crm/.agents/BRIEFING.md)** — Исторический брифинг Wave 200 (`2026-11-22`; кандидат на перенос в `.agents/_archive/`).
+11. **[ORIGINAL_REQUEST.md](file:///C:/Clinic_MVP/dental-crm/.agents/ORIGINAL_REQUEST.md)** — *(в корне `.agents/` отсутствует; корневой файл — `ORIGINAL_REQUEST.md`)*
 12. **[MOBILE_DESIGN_APPLE_HIG.md](file:///C:/Clinic_MVP/dental-crm/.agents/MOBILE_DESIGN_APPLE_HIG.md)** — Высший стандарт мобильного дизайна Apple iOS HIG, сенсорная эргономика 44x44px, запрет гнилого зерна «ужатого десктопа», нативные Bottom Sheets и Grouped Cards.
 13. **[RUSSIAN_BUREAUCRATIC_DOCUMENTS_STANDARD.md](file:///C:/Clinic_MVP/dental-crm/.agents/RUSSIAN_BUREAUCRATIC_DOCUMENTS_STANDARD.md)** — Стандарт российского медицинского документооборота A4 (ГОСТ Р 7.0.97-2016, ПП РФ № 736, 1051н, 804н, 152-ФЗ, запрет карго-культа, запрет мультяшных бланков, железный барьер против протекания мок-данных в прод).
 14. **[ODONTOGRAM_CLINICAL_ARTISTRY_BIBLE.md](file:///C:/Clinic_MVP/dental-crm/.agents/ODONTOGRAM_CLINICAL_ARTISTRY_BIBLE.md)** — Канонический стандарт клинической художественной оцифровки одонтограммы 2.5D Apple HIG: анатомический атлас зуба 46 (Wheeler Ch. 11/12), матрица 40+ стоматологических патологий и степеней, протоколы Red Team инквизиции и универсальная параметрическая архитектура.
 
 ### 2. Техническая Архитектура, API и База Данных (`.agents/`)
 14. **[ARCHITECTURE.md](file:///C:/Clinic_MVP/dental-crm/.agents/ARCHITECTURE.md)** — Архитектура монорепозитория (`apps/api`, `apps/web`, `packages/shared`), Fastify API, React 19, WebSocket-брокер, ALS тенант-контекст `withTenantCtx`.
-15. **[AI_ASSISTANT_HARNESS_SPEC.md](file:///C:/Clinic_MVP/dental-crm/.agents/AI_ASSISTANT_HARNESS_SPEC.md)** — Спецификация ReAct харнесса ИИ: конечный автомат, потоковый SSE протокол, мгновенная отмена AbortSignal, Max Iterations Guard (6 итераций), двухфазный Guard подтверждения, маскирование API-ключей.
-16. **[AI_ASSISTANT_TOOL_REGISTRY.md](file:///C:/Clinic_MVP/dental-crm/.agents/AI_ASSISTANT_TOOL_REGISTRY.md)** — Полный технический реестр 29 инструментов (13 Web CRM + 16 Desktop Native): Zod-схемы, JSON Schema, контракты ответов, деструктивные флаги и права доступа.
-17. **[AI_ASSISTANT_ARCHITECTURE.md](file:///C:/Clinic_MVP/dental-crm/.agents/AI_ASSISTANT_ARCHITECTURE.md)** — Архитектура и инструментальный харнесс ИИ-ассистента: 3-уровневый контур, Dental Tool Arsenal (29 инструментов), Chairside Sentinel, речевой стенографист FDI, копайлот планов лечения, анализ снимков RVG/CBCT, телеметрия PostgreSQL 18.
-18. **[AI_ASSISTANT_CHAIRSIDE_SENTINEL.md](file:///C:/Clinic_MVP/dental-crm/.agents/AI_ASSISTANT_CHAIRSIDE_SENTINEL.md)** — Стенографист приёма, грамматика зубной формулы FDI (11–48 / 51–85), акустическая очистка шума турбины/слюноотсоса, синтез SOAP дневников приёма (ЭМК) и страж Chairside Sentinel.
-19. **[AI_ASSISTANT_DESKTOP_MCP.md](file:///C:/Clinic_MVP/dental-crm/.agents/AI_ASSISTANT_DESKTOP_MCP.md)** — Архитектура десктопного харнесса (.EXE / Windows), файловый движок клиники, фоновые задачи (schedule/manage_task), управление софтом томографов (Romexis, EzDent, Sidexis, 3Shape), оптический захват экрана визиографа и аппаратный MCP-мост (Атол, Штрих-М, Честный Знак, TWAIN).
-20. **[DATABASE.md](file:///C:/Clinic_MVP/dental-crm/.agents/DATABASE.md)** — Drizzle ORM PostgreSQL 18.4 (`.data/pg18`, порт 5432), пул соединений, RLS `withTenantReadCtx`/`withTenantWriteCtx`, 79 файлов схем, **195 таблиц `pgTable`**, 292 DDL-миграции (`2026-11-27`) + 195-table DR `DENTETB2`.
-20a. **[GLOBAL_ARCHITECTURAL_REMEDIATION_PLAN.md](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/GLOBAL_ARCHITECTURAL_REMEDIATION_PLAN.md)** — Генеральный План Карбона + актуальный `Live Execution Tracker` (`✅ DONE` / `🔒 IN PROGRESS` / `⏳ OPEN` по волнам 0–7).
-20. **[DATABASE_SETUP.md](file:///C:/Clinic_MVP/dental-crm/.agents/DATABASE_SETUP.md)** — Развёртывание PostgreSQL, обход ошибки `0040`, PL/pgSQL полифилл `uuidv7()`.
-21. **[COMMANDS_AND_TESTS.md](file:///C:/Clinic_MVP/dental-crm/.agents/COMMANDS_AND_TESTS.md)** — Справочник команд сборки, 5-этапный typecheck, проверка кодировок UTF-8 и E2E smoke-тесты.
-22. **[API_ROUTES_CATALOG.md](file:///C:/Clinic_MVP/dental-crm/.agents/API_ROUTES_CATALOG.md)** — Исчерпывающий каталог всех 771 роутов Fastify (14 доменов, параметры, Zod-валидация, RBAC, коды ответов).
-23. **[UI_STANDARDS.md](file:///C:/Clinic_MVP/dental-crm/.agents/UI_STANDARDS.md)** — Стандарты 3-уровневой компоновки (Tier 1 Hot Path / Tier 2 Warm Context / Tier 3 Cold Backoffice), macOS/iOS HIG, правила God Context `useAppLogic.tsx`.
-24. **[FRONTEND_VIEWS_MAP.md](file:///C:/Clinic_MVP/dental-crm/.agents/FRONTEND_VIEWS_MAP.md)** — Полная карта всех 14 экранов, контекстных шторок (Drawers) и модальных окон клиентского приложения.
-25. **[NETWORK_TOPOLOGY.md](file:///C:/Clinic_MVP/dental-crm/.agents/NETWORK_TOPOLOGY.md)** — Сетевая топология клиники, маршрутизация WireGuard/AmneziaWG, карта IP-адресов, порты WinRM/SMB, регламент удаленного доступа.
+15. **[AI_ASSISTANT_HARNESS_SPEC.md](file:///C:/Clinic_MVP/dental-crm/.agents/AI_ASSISTANT_HARNESS_SPEC.md)** — Спецификация ReAct харнесса ИИ: конечный автомат, потоковый SSE протокол, мгновенная отмена AbortSignal, Max Iterations Guard, двухфазный Guard подтверждения, маскирование API-ключей.
+16. **[AI_ASSISTANT_TOOL_REGISTRY.md](file:///C:/Clinic_MVP/dental-crm/.agents/AI_ASSISTANT_TOOL_REGISTRY.md)** — Исторический каталог базовых инструментов (актуальный динамический реестр — `apps/api/src/ai/dentalTools/index.ts`, `85` прод `.ts`-файлов, `67` уникальных `snake_case` имён, плюс `crm_discover`/`crm_call`; Part 20 — без хардкода счётчиков в промптах и UI).
+17. **[AI_ASSISTANT_ARCHITECTURE.md](file:///C:/Clinic_MVP/dental-crm/.agents/AI_ASSISTANT_ARCHITECTURE.md)** — Архитектура и инструментальный харнесс ИИ-ассистента: динамический реестр `dentalToolsRegistry`, `modelManifestV2.ts`, речевой стенографист FDI, копайлот планов лечения, анализ снимков RVG/CBCT, таблицы PostgreSQL 18 (`copilot_*`, `ai_usage_ledger`, `ai_jobs`).
+18. **[AI_ASSISTANT_CHAIRSIDE_SENTINEL.md](file:///C:/Clinic_MVP/dental-crm/.agents/AI_ASSISTANT_CHAIRSIDE_SENTINEL.md)** — Стенографист приёма, грамматика зубной формулы FDI (11–48 / 51–85), акустическая очистка шума и синтез дневника визита.
+19. **[AI_ASSISTANT_DESKTOP_MCP.md](file:///C:/Clinic_MVP/dental-crm/.agents/AI_ASSISTANT_DESKTOP_MCP.md)** — Архитектура десктопного харнесса (Electron: Windows / macOS / Linux, `127.0.0.1:4190`), файловый движок клиники, фоновые задачи (`schedule`/`manage_task`), запуск ПО томографов, захват экрана визиографа и аппаратный MCP-мост.
+20. **[DATABASE.md](file:///C:/Clinic_MVP/dental-crm/.agents/DATABASE.md)** — Drizzle ORM PostgreSQL 18 (`.data/pg18`, порт 5432), пул соединений, RLS `withTenantReadCtx`/`withTenantWriteCtx`, `105` прод `.ts`-файлов схем, **`313` `pgTable(`** (`49` `pgEnum(`), `47` корневых SQL-миграций (`0000_canonical_baseline.sql` .. `0364_sync_tombstone_seq_trigger_and_hot_fks.sql`) и DR `DENTETB2`.
+20a. **[GLOBAL_ARCHITECTURAL_REMEDIATION_PLAN.md](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/GLOBAL_ARCHITECTURAL_REMEDIATION_PLAN.md)** — Генеральный план и актуальный `Live Execution Tracker`.
+20b. **[DATABASE_SETUP.md](file:///C:/Clinic_MVP/dental-crm/.agents/DATABASE_SETUP.md)** — Развёртывание PostgreSQL, обход ошибки `0040`, PL/pgSQL полифилл `uuidv7()`.
+21. **[COMMANDS_AND_TESTS.md](file:///C:/Clinic_MVP/dental-crm/.agents/COMMANDS_AND_TESTS.md)** — Справочник команд сборки, typecheck, проверка кодировок UTF-8 и E2E smoke-тесты.
+22. **[API_ROUTES_CATALOG.md](file:///C:/Clinic_MVP/dental-crm/.agents/API_ROUTES_CATALOG.md)** — Каталог маршрутов Fastify (`1 535` фабричных вызовов `define*Route` в `1 143` прод `.ts`-файлах `apps/api/src/routes/`: Query `440` / Mutation `544` / Stream `285` / Public `227` / Webhook `39`).
+23. **[UI_STANDARDS.md](file:///C:/Clinic_MVP/dental-crm/.agents/UI_STANDARDS.md)** — Стандарты компоновки, 6-слойного CSS DAG, токенов и интерфейсных примитивов `Dente*`.
+24. **[FRONTEND_VIEWS_MAP.md](file:///C:/Clinic_MVP/dental-crm/.agents/FRONTEND_VIEWS_MAP.md)** — Карта экранов, контекстных шторок и модальных окон (`WorkspaceStudioOverlayHost` → `ModalOrchestrator.tsx`; прежние `DirectPerioLauncher.tsx` / `DirectPricelistLauncher.tsx` удалены).
+25. **[NETWORK_TOPOLOGY.md](file:///C:/Clinic_MVP/dental-crm/.agents/NETWORK_TOPOLOGY.md)** — Санитизированный шаблон сетевой топологии клиники (WireGuard/AmneziaWG, WinRM/SMB, плейсхолдеры вместо реальных кредов; `2026-12-30`).
 
 ### 3. Функциональные Модули CRM (`.agents/`)
 17. **[CLINICAL_RULES.md](file:///C:/Clinic_MVP/dental-crm/.agents/CLINICAL_RULES.md)** — Движок клинических правил, проверка противопоказаний, триггеры услуг и связывание с Мандатом 8e (Zero-Friction для врача).
@@ -173,12 +173,12 @@
 2. Мандат 8e: Запрет на палки в колёса врачам и персоналу (Doctor Autonomy):
    - Софт обязан помогать врачу лечить людей, а не служить бюрократическим цербером.
    - Кнопки «Сохранить», «Завершить приём», «Добавить услугу», «Печать» НИКОГДА не блокируются (`disabled`) из-за незаполненных второстепенных полей.
-   - Физиологическая норма («Соматически здоров / Осмотр в норме») заполняется в 1 клик.
+   - Физиологическая норма («Соматически здоров / Осмотр в норме») выставляется одним действием.
    - Свобода черновиков ЭМК с debounced autosave. Смена вкладки или звонок никогда не уничтожают черновик.
    - Печать документов в любой момент (незакрытый приём — штамп «ЧЕРНОВИК», закрытый — «ПОДПИСАНО ВРАЧОМ»).
    - Врач свободно применяет скидки до 100% на переделки и персонал без мастер-паролей администратора.
-   - Касса не требует ИНН с физических лиц при оплате налом/картой; принимает комбинированную оплату в 1 клик.
-   - Списание ресурсов и расходников выполняется автоматически или в 1 клик без бюрократических комиссий.
+   - Касса не требует ИНН с физических лиц при оплате налом/картой; принимает комбинированную оплату.
+   - Списание ресурсов и расходников идёт автоматически или пакетно на смену без бюрократических комиссий.
 3. Стандарты Эргономики и Верстки Apple & Mac (Studio Clinical HIG):
    - 80% Десктоп ПК: Плотная профессиональная вёрстка (панель пилота), компактные тулбары 32–36px, быстрые хоткеи (`Cmd/Ctrl+K`, `Esc`), 150ms Hover HUD, 0-клик касса клиники.
    - 10% Планшет у кресла: Тач-таргеты строго >= 44x44px, нативный Segmented Control вместо 2500px скролла смет.

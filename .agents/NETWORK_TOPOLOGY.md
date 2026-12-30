@@ -1,163 +1,168 @@
-# 🌐 Сетевая Топология, Инфраструктура и Регламент Доступа Клиники (DENTE Network Topology)
+# Сетевая топология, инфраструктура и регламент доступа клиники (DENTE Network Topology)
 
-> СТАТУС: Проверено инструментально и зафиксировано в памяти системы.  
-> ПОСЛЕДНЯЯ ВЕРИФИКАЦИЯ: Октябрь 2026 г.  
-> **СВЯЗАННЫЕ ДОКУМЕНТЫ:** [.agents/INDEX.md](file:///C:/Clinic_MVP/dental-crm/.agents/INDEX.md) | [.agents/ARCHITECTURE.md](file:///C:/Clinic_MVP/dental-crm/.agents/ARCHITECTURE.md) | [THE_HAMMER_MASTER_PROMPT.md](file:///C:/Clinic_MVP/dental-crm/.agents/THE_HAMMER_MASTER_PROMPT.md)
+> **ВАЖНО (P0 — ОБЯЗАТЕЛЬНАЯ РОТАЦИЯ УЧЁТНЫХ ДАННЫХ):**
+> Предыдущая ревизия этого файла попала в историю Git с открытыми паролями, публичным IP VPS, email панели провайдера, именами хостов и локальными путями. Все реальные значения заменены на плейсхолдеры (`<...>`).
+> **Необходимые действия владельца:**
+> 1. Сменить все пароли локальных учётных записей Windows, пароль и Wi-Fi PSK роутера, а также пароль панели VPS-провайдера.
+> 2. Перевыпустить пару SSH-ключей VPS и ключи пиров WireGuard/AmneziaWG; удалить старые открытые ключи с сервера.
+> 3. Хранить реальные IP, логины, пароли и пути к ключам строго в менеджере паролей — не в репозитории и не в открытых `.txt`-файлах на рабочем столе.
+> 4. При необходимости вычистить прежние коммиты из истории Git (по согласованию владельца).
+
+> СТАТУС: Санитизированный шаблон топологии (без реальных секретов и адресов).
+> ПОСЛЕДНЯЯ ПРАВКА: `2026-12-30` (P0 санитария утечки учётных данных).
+> **СВЯЗАННЫЕ ДОКУМЕНТЫ:** [`.agents/INDEX.md`](file:///C:/Clinic_MVP/dental-crm/.agents/INDEX.md) | [`.agents/ARCHITECTURE.md`](file:///C:/Clinic_MVP/dental-crm/.agents/ARCHITECTURE.md) | [`THE_HAMMER_MASTER_PROMPT.md`](file:///C:/Clinic_MVP/dental-crm/.agents/THE_HAMMER_MASTER_PROMPT.md)
 
 ---
 
-## 1. Схема Сетевой Инфраструктуры
+## 1. Схема сетевой инфраструктуры (шаблон)
 
-Сеть клиники состоит из локального сегмента Wi-Fi (`192.168.0.0/24`) под управлением роутера TP-Link и объединенного зашифрованного VPN-туннеля через облачный VPS (`62.84.100.97`), объединяющего две подсети:
-- **`10.77.0.0/24`** — WireGuard (legacy: Dell Vostro, Старый ноутбук Celeron, мобильные устройства).
-- **`10.88.0.0/24`** — AmneziaWG (ПК 240 / GIGABYTE AORUS с обфускацией пакетов).
+Сеть клиники строится из локального сегмента Wi-Fi (`192.168.x.0/24`) за роутером и зашифрованного VPN-туннеля через облачный VPS (`<VPS_PUBLIC_IP>`), объединяющего две приватные подсети (`10.x.x.0/24`):
+- **`10.x.x.0/24` (подсеть A)** — WireGuard (клинический ноутбук, станция ресепшен/визиографа, мобильные устройства).
+- **`10.x.y.0/24` (подсеть B)** — AmneziaWG (основная рабочая станция / сервер разработки с обфускацией пакетов).
 
 ```mermaid
 graph TD
-    subgraph Cloud [Облачный Шлюз Маршрутизации]
-        VPS["VPS 62.84.100.97 (Ubuntu 22.04)<br/>WireGuard (wg0: 10.77.0.1)<br/>AmneziaWG (awg0: 10.88.0.1)<br/>UFW Forwarding: 10.0.0.0/8 ACCEPT"]
+    subgraph Cloud ["Облачный шлюз маршрутизации"]
+        VPS["VPS <VPS_PUBLIC_IP> (Ubuntu 22.04)<br/>WireGuard (wg0: 10.x.x.1)<br/>AmneziaWG (awg0: 10.x.y.1)<br/>UFW Forwarding: 10.0.0.0/8 ACCEPT"]
     end
 
-    subgraph LocalLAN [Локальная Сеть Клиники 192.168.0.0/24]
-        Router["Wi-Fi Роутер TP-Link Archer A5/C50<br/>192.168.0.1<br/>SSID: DENT-5G / DENT"]
-        PC240["ПК 240: GIGABYTE AORUS 5 KE<br/>LAN: 192.168.0.240<br/>AmneziaWG: 10.88.0.5<br/>Radmin: 26.131.232.129<br/>Core i7-12700H / 32GB RAM / RTX 3060"]
-        PC136["ПК 136: Dell Vostro 15 3510<br/>LAN: 192.168.0.136<br/>WireGuard: 10.77.0.4<br/>Core i7-1165G7 / 16GB RAM / NVMe"]
-        PC233["ПК 233: Старый ноутбук (ADMIN)<br/>LAN: 192.168.0.233<br/>WireGuard: 10.77.0.6<br/>Celeron N2830 / 2GB RAM / Win 8.1 x64"]
+    subgraph LocalLAN ["Локальная сеть клиники 192.168.x.0/24"]
+        Router["Wi-Fi роутер TP-Link Archer<br/>192.168.x.1<br/>SSID: <CLINIC_WIFI_5G> / <CLINIC_WIFI_2G>"]
+        PC1["Станция разработки<br/>LAN: 192.168.x.10<br/>AmneziaWG: 10.x.y.5<br/>Доп. VPN: <OVERLAY_VPN_IP>"]
+        PC2["Основной клинический ноутбук<br/>LAN: 192.168.x.11<br/>WireGuard: 10.x.x.4"]
+        PC3["Станция ресепшен / визиографа<br/>LAN: 192.168.x.12<br/>WireGuard: 10.x.x.6"]
     end
 
-    Router --- PC240
-    Router --- PC136
-    Router --- PC233
+    Router --- PC1
+    Router --- PC2
+    Router --- PC3
 
-    PC240 <==> |AmneziaWG 10.88.0.5| VPS
-    PC136 <==> |WireGuard 10.77.0.4| VPS
-    PC233 <==> |WireGuard 10.77.0.6| VPS
+    PC1 <==> |"AmneziaWG 10.x.y.5"| VPS
+    PC2 <==> |"WireGuard 10.x.x.4"| VPS
+    PC3 <==> |"WireGuard 10.x.x.6"| VPS
 
-    PC240 -.-> |WinRM 5985 / SMB 445 через VPN| PC136
-    PC240 -.-> |WinRM 5985 / SMB 445 через VPN| PC233
+    PC1 -.-> |"WinRM 5985 / SMB 445 через VPN"| PC2
+    PC1 -.-> |"WinRM 5985 / SMB 445 через VPN"| PC3
 ```
 
 ---
 
-## 2. Паспорт Устройств и Учетные Данные
+## 2. Паспорт узлов (шаблон, реальные значения — в менеджере паролей)
 
-### 🖥️ 1. ПК 240 (Текущая Рабочая Машина / Сервер Разработки)
-- Модель: GIGABYTE AORUS 5 KE
-- Характеристики: Intel Core i7-12700H (14 ядер, 20 потоков), 32 GB DDR4 RAM, NVIDIA GeForce RTX 3060 Laptop GPU (6 GB VRAM), NVMe SSD 1 TB.
-- ОС: Windows 11 Pro 64-bit (Hostname: `DESKTOP-RAR7JQB`).
-- Сетевые адреса:
-  - Локальный Wi-Fi: `192.168.0.240`
-  - AmneziaWG VPN: `10.88.0.5` (интерфейс `hades-awg-5`)
-  - Radmin VPN: `26.131.232.129`
-- Учетная запись Windows:
-  - Логин: `desktop-rar7jqb\admin`
-  - Пароль: `2580`
+### 1. Станция разработки / основной ПК (`<HOST_DEV>`)
+- Профиль: Intel Core i7, 32 ГБ RAM, дискретный GPU 6 ГБ VRAM, NVMe SSD 1 ТБ.
+- ОС: Windows 11 Pro 64-bit (`Hostname: <HOST_DEV>`).
+- Сетевые адреса (пример):
+  - Локальный Wi-Fi: `192.168.x.10`
+  - AmneziaWG VPN: `10.x.y.5` (интерфейс `<AWG_IFACE_DEV>`)
+  - Дополнительный оверлей-VPN (при использовании): `<OVERLAY_VPN_IP>`
+- Учётная запись Windows:
+  - Логин: `<WIN_ACCOUNT_DEV>`
+  - Пароль: `<SET_IN_PASSWORD_MANAGER>`
 - Службы управления:
-  - WinRM (WS-Management): Status: Running, StartType: Automatic, порт `5985` слушает на всех интерфейсах (`0.0.0.0:5985`).
-  - Реестр: `LocalAccountTokenFilterPolicy = 1` в `HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System`.
-- Локальные ресурсы Vatech:
-  - Папка `C:\Users\Admin\Desktop\VATECH_DISTRIB` (27.18 GB, 39 687 файлов).
-  - Содержит: EzDent-i v3.4.5, Ez3D-i v5.3.3, дистрибутив PostgreSQL 14.5 x64 под Vatech базы, драйверы сенсоров EzSensor/EzSensor-HD, утилиты калибровки.
+  - WinRM (WS-Management): `Automatic`, порт `5985` (ограничить доступ firewall-правилом строго под доверенную VPN-подсеть, не открывать в публичный интернет).
+  - Реестр для локальных учётных записей: `LocalAccountTokenFilterPolicy = 1` в `HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System` (включать только при закрытой VPN-сети).
+- Локальные дистрибутивы рентген-ПО:
+  - Путь: `C:\Users\<WIN_USER>\Desktop\<VATECH_DISTRIB_DIR>` (дистрибутивы EzDent-i, Ez3D-i, PostgreSQL для базы рентген-ПО, драйверы датчиков и утилиты калибровки).
 
 ---
 
-### 💻 2. ПК 136 (Dell Vostro 15 3510 — Основной Клинический Ноутбук)
-- Модель: Dell Vostro 15 3510
-- Характеристики: Intel Core i7-1165G7 (4 ядра, 8 потоков), 16 GB RAM, NVMe SSD (216.8 GB свободно).
-- ОС: Windows 11 Pro 64-bit (Hostname: `VOSTRO`).
-- Сетевые адреса:
-  - Локальный Wi-Fi: `192.168.0.136`
-  - WireGuard VPN: `10.77.0.4` (интерфейс `hades-wg-4`)
-- Учетная запись Windows:
-  - Логин: `vostro\dell` (или `dell`)
-  - Пароль: `2580`
+### 2. Основной клинический ноутбук (`<HOST_CLINICAL>`)
+- Профиль: Intel Core i7, 16 ГБ RAM, NVMe SSD.
+- ОС: Windows 11 Pro 64-bit (`Hostname: <HOST_CLINICAL>`).
+- Сетевые адреса (пример):
+  - Локальный Wi-Fi: `192.168.x.11`
+  - WireGuard VPN: `10.x.x.4` (интерфейс `<WG_IFACE_CLINICAL>`)
+- Учётная запись Windows:
+  - Логин: `<WIN_ACCOUNT_CLINICAL>`
+  - Пароль: `<SET_IN_PASSWORD_MANAGER>`
 - Службы управления и базы данных:
-  - WinRM (WS-Management): Status: Running, порт `5985` открыт и проверен (`TcpTestSucceeded: True`).
-  - PostgreSQL 9.2: Status: Running, обслуживает клиническую базу Vatech.
-  - WireGuardTunnel$hades-wg-4: Status: Running (Automatic), настроен авто-перезапуск при сбоях (задержка 3000 мс).
-  - Сторожевой таймер (Watchdog): Служба `ClinicWireGuardWatchdog` в Task Scheduler проверяет шлюз `10.77.0.1` каждые 2 минуты.
-  - Электропитание: Схема «Сбалансированная», при закрытии крышки уходит в СОН (`LIDACTION = 1`, перегрев исключен).
-- Статус доступа:
-  - WinRM: 100% ДОСТУПЕН (выполняет удаленные команды от `vostro\dell`).
-  - SMB: 100% ДОСТУПЕН (`\\10.77.0.4\c$` монтируется как диск `Y:`).
+  - WinRM (WS-Management): `Running`, порт `5985` через VPN.
+  - PostgreSQL (экземпляр стороннего рентген-ПО): `Running`.
+  - Служба WireGuard (`<WG_SERVICE_CLINICAL>`): `Automatic`, автоперезапуск при сбое (задержка 3 000 мс).
+  - Сторожевая задача в Task Scheduler (`<WG_WATCHDOG_TASK>`): проверяет шлюз `10.x.x.1` каждые 2 минуты.
+  - Электропитание: схема «Сбалансированная», переход в сон при закрытии крышки (`LIDACTION = 1`).
+- Ожидаемый доступ:
+  - WinRM: удалённые команды от `<WIN_ACCOUNT_CLINICAL>`.
+  - SMB: административная шара `\\10.x.x.4\c$` через VPN (монтирование на локальный диск по необходимости).
 
 ---
 
-### 💻 3. ПК 233 (Старый Ноутбук — ADMIN / Celeron N2830 / Win 8.1)
-- Модель: Ноутбук Celeron (использовался под визиограф/рецепцию).
-- Характеристики: Intel Celeron N2830 (2 ядра, 2.16 GHz), 2 GB RAM.
-- ОС: Windows 8.1 Pro 64-bit (build 9600), Hostname: `ADMIN`.
-- Сетевые адреса:
-  - Локальный Wi-Fi: `192.168.0.233`
-  - WireGuard VPN: `10.77.0.6` (интерфейс `hades-wg-6`)
-- Учетная запись Windows:
-  - Логин: `ADMIN\админ`
-  - Пароль: `12345`
-- Статус сетевых портов и шар:
-  - TCP `5985` (WinRM): ОТКРЫТ И ДОСТУПЕН (`TcpTestSucceeded: True` по `192.168.0.233` и `10.77.0.6`).
-  - TCP `445` (SMB): ОТКРЫТ И АКТИВЕН.
-  - Доступ к административной шаре `\\192.168.0.233\c$` и `\\10.77.0.6\c$` подтвержден на 100%.
+### 3. Станция ресепшен / визиографа (`<HOST_RECEPTION>`)
+- Профиль: Intel Celeron, 2 ГБ RAM.
+- ОС: Windows 8.1 Pro 64-bit (`Hostname: <HOST_RECEPTION>`).
+- Сетевые адреса (пример):
+  - Локальный Wi-Fi: `192.168.x.12`
+  - WireGuard VPN: `10.x.x.6` (интерфейс `<WG_IFACE_RECEPTION>`)
+- Учётная запись Windows:
+  - Логин: `<WIN_ACCOUNT_RECEPTION>`
+  - Пароль: `<SET_IN_PASSWORD_MANAGER>`
+- Ожидаемые порты и шары (строго внутри LAN/VPN):
+  - TCP `5985` (WinRM) — через `192.168.x.12` и `10.x.x.6`.
+  - TCP `445` (SMB) — шара `\\192.168.x.12\c$` и `\\10.x.x.6\c$` (рекомендуется ограничить права доступа отдельной учётной записью вместо встроенного администратора).
 
 ---
 
-### 🌐 4. Роутер Клиники (Wi-Fi AP)
-- Модель: TP-Link Archer A5 / Archer C50 v6.20
-- Локальный IP: `192.168.0.1`
-- Wi-Fi сети: `DENT-5G` (5 GHz), `DENT` (2.4 GHz).
-- Админка роутера: `http://192.168.0.1/`
-  - Логин: `admin`
-  - Возможные пароли: `Admin1234!`, `25802580`, `admin`
+### 4. Роутер клиники (Wi-Fi AP)
+- Модель: TP-Link Archer (ориентировочно A5 / C50).
+- Локальный IP: `192.168.x.1`
+- Wi-Fi сети: `<CLINIC_WIFI_5G>` (5 GHz), `<CLINIC_WIFI_2G>` (2.4 GHz), ключи PSK — в `<SET_IN_PASSWORD_MANAGER>`.
+- Панель управления: `http://192.168.x.1/`
+  - Логин: `<ROUTER_USER>`
+  - Пароль: `<ROUTER_PASS>` (задать уникальный стойкий пароль в менеджере паролей; штатные комбинации запрещены).
 
 ---
 
-### ☁️ 5. VPS Маршрутизатор (VDSina Cloud)
-- Внешний IP: `62.84.100.97`
+### 5. Облачный VPS-маршрутизатор
+- Внешний IP: `<VPS_PUBLIC_IP>`
 - ОС: Ubuntu 22.04 LTS
-- SSH доступ: порт 22, пользователь `root`, ключ `C:\Users\Admin\.ssh\dente_proxy_key`.
+- SSH-доступ: порт `<SSH_PORT>`, пользователь `<SSH_USER>`, ключ `<SSH_KEY_PATH>` (рекомендуется отдельный не-root пользователь и запрет входа по паролю).
   ```powershell
-  ssh -i C:\Users\Admin\.ssh\dente_proxy_key root@62.84.100.97
+  ssh -i <SSH_KEY_PATH> <SSH_USER>@<VPS_PUBLIC_IP>
   ```
-- Панель VDSina: логин `ihinib81@gmail.com` (пароль сохранен в файле `C:\Users\Admin\Desktop\VDSINA_CREDENTIALS.txt`).
-- Сетевая конфигурация туннелей:
-  - `wg0`: `10.77.0.1/24` (WireGuard)
-  - `awg0`: `10.88.0.1/24` (AmneziaWG)
-  - В `/etc/ufw/before.rules` прописано сквозное разрешение форвардинга:
+- Панель облачного провайдера: логин `<PROVIDER_EMAIL>`, пароль и 2FA — `<SET_IN_PASSWORD_MANAGER>`.
+- Сетевая конфигурация туннелей (пример):
+  - `wg0`: `10.x.x.1/24` (WireGuard)
+  - `awg0`: `10.x.y.1/24` (AmneziaWG)
+  - В `/etc/ufw/before.rules` правило форвардинга между VPN-подсетями:
     `-A ufw-before-forward -s 10.0.0.0/8 -d 10.0.0.0/8 -j ACCEPT`
-  - Сервис изоляции `wg-isolate.service` разрешает трафик между пирами:
-    `for me in 4 5 6 9 11; do iptables -A WG-ISOLATE -s 10.77.0.$me/32 -j RETURN; done`
-  - Правила персистентно сохранены в `/etc/iptables/rules.v4` через `netfilter-persistent`.
+  - Сервис изоляции `wg-isolate.service` разрешает обмен только для доверенных пиров:
+    `for peer_octet in <ALLOWED_PEER_OCTETS>; do iptables -A WG-ISOLATE -s 10.x.x.$peer_octet/32 -j RETURN; done`
+  - Персистентное сохранение правил: `/etc/iptables/rules.v4` через `netfilter-persistent`.
 
 ---
 
-## 3. Рецепты и Команды Быстрого Подключения (Playbook)
+## 3. Команды быстрого подключения (шаблон)
 
-### Подключение сетевых дисков через WireGuard VPN (из любой точки мира)
-- Старый ноутбук (10.77.0.6):
+### Подключение сетевых дисков через WireGuard VPN
+Перед выполнением подставьте логин и пароль из менеджера паролей (не сохраняйте пароль в истории команд или репозитории).
+- Станция ресепшен (`10.x.x.6`):
   ```powershell
-  net use Z: \\10.77.0.6\c$ 12345 /user:админ /persistent:no
+  net use Z: \\10.x.x.6\c$ /user:<WIN_ACCOUNT_RECEPTION> * /persistent:no
   ```
-- Dell Vostro (10.77.0.4):
+- Клинический ноутбук (`10.x.x.4`):
   ```powershell
-  net use Y: \\10.77.0.4\c$ 2580 /user:vostro\dell /persistent:no
+  net use Y: \\10.x.x.4\c$ /user:<WIN_ACCOUNT_CLINICAL> * /persistent:no
   ```
+*(Ключ `*` в `net use` запрашивает пароль интерактивно, чтобы он не осел в логах и истории PowerShell.)*
 
-### Сводный опрос всего парка компьютеров (Телеметрия в 1 клик):
+### Сводная телеметрия парка компьютеров
 ```powershell
-powershell -ExecutionPolicy Bypass -File C:\Users\Admin\Desktop\MANAGE_CLINIC_NETWORK.ps1 summary
+powershell -ExecutionPolicy Bypass -File <NETWORK_MANAGER_SCRIPT_PATH> summary
 ```
 
-### Вход в интерактивную консоль WinRM:
-- К Старому ноутбуку (10.77.0.6):
+### Интерактивная консоль WinRM
+- Станция ресепшен (`10.x.x.6`):
   ```powershell
-  powershell -ExecutionPolicy Bypass -File C:\Users\Admin\Desktop\MANAGE_CLINIC_NETWORK.ps1 winrm-old
+  powershell -ExecutionPolicy Bypass -File <NETWORK_MANAGER_SCRIPT_PATH> winrm-old
   ```
-- К Dell Vostro (10.77.0.4):
+- Клинический ноутбук (`10.x.x.4`):
   ```powershell
-  powershell -ExecutionPolicy Bypass -File C:\Users\Admin\Desktop\MANAGE_CLINIC_NETWORK.ps1 winrm-dell
+  powershell -ExecutionPolicy Bypass -File <NETWORK_MANAGER_SCRIPT_PATH> winrm-dell
   ```
 
-### Выполнение команд в 1 строку через WireGuard:
+### Выполнение одной команды через WireGuard
 ```powershell
-powershell -ExecutionPolicy Bypass -File C:\Users\Admin\Desktop\MANAGE_CLINIC_NETWORK.ps1 cmd-dell "hostname; whoami"
-powershell -ExecutionPolicy Bypass -File C:\Users\Admin\Desktop\MANAGE_CLINIC_NETWORK.ps1 cmd-old "hostname; whoami"
+powershell -ExecutionPolicy Bypass -File <NETWORK_MANAGER_SCRIPT_PATH> cmd-dell "hostname; whoami"
+powershell -ExecutionPolicy Bypass -File <NETWORK_MANAGER_SCRIPT_PATH> cmd-old "hostname; whoami"
 ```
