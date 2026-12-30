@@ -105,7 +105,7 @@
 }
 .curator-toggle-filter-btn.active {
 	background-color: rgba(245, 158, 11, 0.12);
-	color: var(--warn-fg, #b45309);
-	border-color: var(--warn-fg, #f59e0b);
+	color: var(--warn-fg);
+	border-color: var(--warn-fg);
 	font-weight: 700;
 }

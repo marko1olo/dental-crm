@@ -95,14 +95,14 @@
 
 .icd10-severity-badge.critical {
 	background: var(--bad-bg, rgba(239, 68, 68, 0.15));
-	color: var(--bad-fg, #ef4444);
-	border: 1px solid var(--bad-fg, #ef4444);
+	color: var(--bad-fg);
+	border: 1px solid var(--bad-fg);
 }
 
 .icd10-severity-badge.high {
 	background: var(--warn-bg, rgba(245, 158, 11, 0.15));
-	color: var(--warn-fg, #f59e0b);
-	border: 1px solid var(--warn-fg, #f59e0b);
+	color: var(--warn-fg);
+	border: 1px solid var(--warn-fg);
 }
 
 .icd10-severity-badge.medium {
@@ -112,7 +112,7 @@
 }
 
 .icd10-severity-badge.low {
-	background: var(--ok-bg, rgba(16, 185, 129, 0.15));
+	background: var(--ok-bg);
 	color: var(--ok-fg);
 	border: 1px solid var(--ok-fg);
 }

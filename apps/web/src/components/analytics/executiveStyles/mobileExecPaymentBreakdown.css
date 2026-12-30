@@ -45,7 +45,7 @@
 }
 
 .segment-deposit {
-	background: var(--warn-fg, #f59e0b);
+	background: var(--warn-fg);
 }
 
 .exec-payments-legend {
@@ -87,7 +87,7 @@
 }
 
 .dot-deposit {
-	background: var(--warn-fg, #f59e0b);
+	background: var(--warn-fg);
 }
 
 .exec-legend-label {

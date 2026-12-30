@@ -5,7 +5,7 @@
 	border-radius: 6px;
 	border: none;
 	background: transparent;
-	color: var(--muted, #64748b);
+	color: var(--muted);
 	font-size: 12px;
 	font-weight: 600;
 	display: inline-flex;
@@ -66,9 +66,9 @@
 	height: 32px;
 	width: 32px;
 	border-radius: 8px;
-	border: 1px solid var(--line, #e2e8f0);
+	border: 1px solid var(--line);
 	background: var(--paper);
-	color: var(--muted, #64748b);
+	color: var(--muted);
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
@@ -87,7 +87,7 @@
 	align-items: center;
 	justify-content: space-between;
 	padding: 6px 14px;
-	border-bottom: 1px solid var(--line, #e2e8f0);
+	border-bottom: 1px solid var(--line);
 	background: var(--paper);
 	gap: 10px;
 	flex-shrink: 0;

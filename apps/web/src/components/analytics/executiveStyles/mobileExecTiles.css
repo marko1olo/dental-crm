@@ -62,7 +62,7 @@
 }
 .exec-tile-icon.icon-amber {
 	background: rgba(245, 158, 11, 0.12);
-	color: var(--warn-fg, #f59e0b);
+	color: var(--warn-fg);
 }
 .exec-tile-icon.icon-emerald {
 	background: rgba(16, 185, 129, 0.12);

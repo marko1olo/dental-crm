@@ -97,11 +97,11 @@
 }
 
 .sanpin-progress-fill.warning {
-	background: var(--warn-fg, #f59e0b);
+	background: var(--warn-fg);
 }
 
 .sanpin-progress-fill.expired {
-	background: var(--bad-fg, #ef4444);
+	background: var(--bad-fg);
 }
 
 .sanpin-table tbody tr,

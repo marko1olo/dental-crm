@@ -20,7 +20,7 @@
 }
 
 .icd10-tooth-required-star {
-	color: var(--bad-fg, #ef4444);
+	color: var(--bad-fg);
 	font-weight: 800;
 }
 

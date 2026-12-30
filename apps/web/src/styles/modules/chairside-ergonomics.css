@@ -65,8 +65,14 @@
 	pointer-events: none;
 }
 
-body:has([data-testid="chairside-ergonomics-host"]) [data-testid="global-toast"] {
-	bottom: 118px !important;
+body:has([data-testid="chairside-ergonomics-host"]):not(:has([role="dialog"], [aria-modal="true"], .payment-modal-backdrop, .payment-modal, [data-radiology-darkroom="true"], [data-testid="cbct-studio-modal"])) [data-testid="global-toast"]:not(.sa-toast--modal-active) {
+	bottom: calc(118px + env(safe-area-inset-bottom, 0px));
+}
+
+@media (max-width: 767.98px) {
+	body:has([data-testid="chairside-ergonomics-host"]):not(:has([role="dialog"], [aria-modal="true"], .payment-modal-backdrop, .payment-modal, [data-radiology-darkroom="true"], [data-testid="cbct-studio-modal"])) [data-testid="global-toast"]:not(.sa-toast--modal-active) {
+		bottom: calc(max(118px, 4.75rem + 82px) + env(safe-area-inset-bottom, 0px));
+	}
 }
 
 body:has(.chairside-privacy-bottom-badge) .chairside-toast-container {

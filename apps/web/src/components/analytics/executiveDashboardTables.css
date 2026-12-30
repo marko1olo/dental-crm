@@ -77,7 +77,7 @@
 
 .rank-badge.rank-1 {
 	background: rgba(245, 158, 11, 0.15);
-	color: var(--warn-fg, #f59e0b);
+	color: var(--warn-fg);
 	border: 1px solid rgba(245, 158, 11, 0.3);
 }
 

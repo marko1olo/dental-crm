@@ -12,7 +12,7 @@
 	overflow-y: auto;
 	overflow-x: hidden;
 	padding: 12px 16px;
-	background: var(--slate-100, #f1f5f9);
+	background: var(--slate-100);
 	display: flex;
 	justify-content: center;
 	align-items: flex-start;
