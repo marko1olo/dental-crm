@@ -103,7 +103,7 @@ export const PricesImportDropzone: React.FC<PricesImportDropzoneProps> = ({
 								/>
 							</div>
 							<span style={{ fontSize: "13px", color: "var(--muted)" }}>
-								Анализ книги, распознавание колонок и сопоставление услуг...
+								Анализируем книгу, распознаём колонки и сопоставляем услуги
 							</span>
 						</div>
 					)}
@@ -114,7 +114,7 @@ export const PricesImportDropzone: React.FC<PricesImportDropzoneProps> = ({
 			{activeSourceMode === "text" && (
 				<div className="pricelist-input-group">
 					<DenteTextarea
-						placeholder="Вставьте сюда строки прейскуранта (например, из буфера обмена или таблицы)..."
+						placeholder="Вставьте строки прейскуранта из буфера обмена или таблицы"
 						rows={8}
 						value={pricelistText}
 						onChange={(e) => setPricelistText?.(e.target.value)}
@@ -129,7 +129,7 @@ export const PricesImportDropzone: React.FC<PricesImportDropzoneProps> = ({
 							onClick={analyzePricelist}
 							leftIcon={<Sparkles size={16} className="mr-1 inline" />}
 						>
-							{isPricelistAnalyzing ? "Анализ..." : "Распознать текст"}
+							{isPricelistAnalyzing ? "Анализируем" : "Распознать текст"}
 						</DenteButton>
 					</div>
 				</div>

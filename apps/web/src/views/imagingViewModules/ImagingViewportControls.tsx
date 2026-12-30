@@ -90,7 +90,7 @@ export function ImagingViewportControls(props: ImagingViewportControlsProps) {
 						title="ИИ-поиск патологий (кариес, периодонтит, костные карманы)"
 						leftIcon={<Activity size={13} className={`text-[var(--primary)] shrink-0 ${isAnalyzingAI ? "animate-pulse" : ""}`} />}
 					>
-						{isAnalyzingAI ? "Анализ..." : "ИИ-разметка"}
+						{isAnalyzingAI ? "Анализируем" : "ИИ-разметка"}
 					</DenteButton>
 				) : null}
 

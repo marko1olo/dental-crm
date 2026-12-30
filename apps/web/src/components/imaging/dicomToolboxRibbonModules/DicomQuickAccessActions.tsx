@@ -47,7 +47,7 @@ export const DicomQuickAccessActions: React.FC<DicomQuickAccessActionsProps> = (
 					title="Подсветить области внимания на снимке"
 					leftIcon={<Sparkles size={13} />}
 				>
-					{isAiAnalyzing ? "Анализ..." : aiReport ? "ИИ-повтор" : "ИИ-анализ"}
+					{isAiAnalyzing ? "Анализируем" : aiReport ? "ИИ-повтор" : "ИИ-анализ"}
 				</DenteButton>
 			)}
 			{hasAiFindings && onToggleFindingsDrawer && (

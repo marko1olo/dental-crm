@@ -83,6 +83,31 @@ function mergeViewerStateIntoStore(
 	};
 }
 
+export function ImagingMobileAiAnalyzeButton({
+	isAnalyzingAI,
+	onAnalyzeAI,
+}: {
+	readonly isAnalyzingAI: boolean;
+	readonly onAnalyzeAI: () => void;
+}) {
+	return (
+		<div className="fixed top-[104px] left-3 z-[32] pointer-events-auto">
+			<DenteButton
+				type="button"
+				variant="secondary"
+				size="sm"
+				loading={isAnalyzingAI}
+				onClick={onAnalyzeAI}
+				data-testid="btn-imaging-ai-analyze"
+				className="min-h-[44px] bg-[#141c19]/95 border-[#293732] text-[#f1f5f9] hover:bg-[#1c2623]"
+				leftIcon={<Sparkles className="w-4 h-4 text-[#5eead4] shrink-0" />}
+			>
+				{isAnalyzingAI ? "Анализируем" : "Анализ снимка"}
+			</DenteButton>
+		</div>
+	);
+}
+
 export function ImagingView(props: ImagingViewProps) {
 	const appLogic = useAppLogicContext();
 	const liveImagingState = useImagingStore(
@@ -302,20 +327,10 @@ export function ImagingView(props: ImagingViewProps) {
 								} as React.CSSProperties
 							}
 						>
-							<div className="fixed top-[104px] left-3 z-[32] pointer-events-auto">
-								<DenteButton
-									type="button"
-									variant="secondary"
-									size="sm"
-									loading={viewState.isAnalyzingAI}
-									onClick={viewState.handleAnalyzeAI}
-									data-testid="btn-imaging-ai-analyze"
-									className="min-h-[44px] bg-[#141c19]/95 border-[#293732] text-[#f1f5f9] hover:bg-[#1c2623]"
-									leftIcon={<Sparkles className="w-4 h-4 text-[#5eead4] shrink-0" />}
-								>
-									{viewState.isAnalyzingAI ? "Анализ..." : "Анализ снимка"}
-								</DenteButton>
-							</div>
+							<ImagingMobileAiAnalyzeButton
+								isAnalyzingAI={viewState.isAnalyzingAI}
+								onAnalyzeAI={viewState.handleAnalyzeAI}
+							/>
 							{(viewState.viewer2dProps.selectedStudyAttentionZones?.length ?? 0) > 0 && (
 								<div className="pointer-events-none fixed top-28 bottom-36 left-3 right-3 z-[105]">
 									<VisionOverlayLayer

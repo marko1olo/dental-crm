@@ -4,7 +4,7 @@
  * 6G Behavioral Verification for:
  * 1. 6 Sync Admin/Reconcile routes wired 1:1 into ItAdminSyncControlCard / ItAdminQueuesTab (+ RBAC 0px isolation + zero 8zg jargon).
  * 2. LAN Auto-Join PIN rotation (`POST /api/network/mesh/auto-join/rotate`) + `LanQrCodeSvg` UI button.
- * 3. 3 MDLP routes (`queue/remove`, `queue/clear`, `disposal-act`) + `MdlpOfflineDrawer` UI controls.
+ * 3. Live batch-only MDLP client facade (`scan`, `status`, `items`, `batch-disposal`) after ROT-061 W2 purge of `MdlpOfflineDrawer` & queue/act routes.
  * 4. Consolidated SSOT fetch facades: `fetchHardwareSensorStatusApi`, `saveToothEndoProtocolApi`, `searchPatientsList` & `createPatientRecord`.
  * 5. RFC 9562 UUIDv7 `Idempotency-Key` on all POST mutations + honest `403` / `500` error propagation.
  */
@@ -35,12 +35,11 @@ import {
 import { LanQrCodeSvg } from "../components/network/lanQrModal/LanQrCodeSvg.js";
 import { canRotateLanAutoJoinPin } from "../components/network/LanQrConnectionModal.js";
 import {
-	clearMdlpQueueApi,
-	generateMdlpDisposalActApi,
-	removeMdlpQueueItemApi,
-	syncMdlpQueueToBackend,
+	fetchMdlpInStockItems,
+	fetchMdlpStatus,
+	submitMdlpBarcodeScan,
+	submitMdlpBatchDisposalRawApi,
 } from "../components/mdlp/mdlpApiClient.js";
-import { MdlpOfflineDrawer } from "../components/mdlp/mdlpModal/MdlpOfflineDrawer.js";
 import {
 	createDefaultDeviceConfig,
 	fetchHardwareSensorStatusApi,
@@ -408,132 +407,111 @@ describe("2. LAN Auto-Join Rotate (POST /api/network/mesh/auto-join/rotate + Lan
 	});
 });
 
-describe("3. MDLP Queue Remove / Clear & Disposal Act (3 wired routes + MdlpOfflineDrawer)", () => {
-	it("calls queue/remove, queue/clear and disposal-act with UUIDv7 Idempotency-Key and throws on 403/500", async () => {
+describe("3. Live Batch-Only MDLP Client Facade (ROT-061 W2)", () => {
+	it("calls scan, status, items and batch-disposal with UUIDv7 Idempotency-Key and unwraps envelopes", async () => {
+		const sampleSgtin = "010460700000001021ABC1234567890";
 		const calls = mockFetchSequence((call) => {
-			if (call.url === "/api/mdlp/queue/remove") {
-				return jsonResponse({ data: { removed: true, id: "pkg-42" } });
-			}
-			if (call.url === "/api/mdlp/queue/clear") {
-				return jsonResponse({ data: { clearedCount: 3 } });
-			}
-			if (call.url === "/api/mdlp/disposal-act") {
+			if (call.url === "/api/mdlp/status") {
 				return jsonResponse({
 					data: {
-						html: "<html><body>Акт списания АКТ-2026-01</body></html>",
-						actData: { actNumber: "АКТ-2026-01", totalPackages: 2 },
+						status: "online",
+						mode: "live",
+						isConnected: true,
+						message: "Шлюз доступен",
+						registeredItemsCount: 12,
+						disposedItemsCount: 5,
+						pendingQueueCount: 0,
+						lastCheckAt: "2026-12-30T10:00:00.000Z",
 					},
 				});
 			}
-			return jsonResponse({ message: "Ошибка" }, 500);
-		});
-
-		const removed = await removeMdlpQueueItemApi("pkg-42");
-		assert.equal(removed.removed, true);
-		const cleared = await clearMdlpQueueApi();
-		assert.equal(cleared.clearedCount, 3);
-		const act = await generateMdlpDisposalActApi({
-			actNumber: "АКТ-2026-01",
-			organizationName: "Клиника ДЕНТЕ",
-			seniorNurseName: "Иванова А.В.",
-			items: [{ sgtin: "046070000000100000000000001", costRub: 1200 }],
-		});
-		assert.ok(act.html.includes("Акт списания"));
-		assert.equal(act.actData?.actNumber, "АКТ-2026-01");
-
-		assert.equal(calls.length, 3);
-		for (const c of calls) {
-			assert.equal(c.method, "POST");
-			assert.match(c.headers["idempotency-key"] ?? "", UUID_V7_RE);
-		}
-
-		mockFetchSequence(() => jsonResponse({ message: "Нет прав" }, 403));
-		await assert.rejects(() => clearMdlpQueueApi(), /Нет прав|403|очередь/i);
-	});
-
-	it("renders remove and clear buttons inside MdlpOfflineDrawer", () => {
-		const html = renderToStaticMarkup(
-			React.createElement(MdlpOfflineDrawer, {
-				show: true,
-				offlineQueue: [
-					{
-						id: "pkg-1",
-						createdAt: "2026-12-24T10:00:00.000Z",
-						docNum: "АКТ-2026-001",
-						docDate: "2026-12-24",
-						mode: "care_dispense",
-						itemsCount: 1,
-						totalCostRub: 1200,
-						items: [],
-						status: "queued",
-						reason: "Списание карпул (кабинет)",
+			if (call.url === "/api/mdlp/scan") {
+				return jsonResponse({
+					data: {
+						status: "in_stock",
+						item: { sgtin: sampleSgtin },
+						parsed: { gtin: "04607000000010" },
 					},
-				],
-				onToggle: NOOP,
-				onSyncOfflineQueue: NOOP,
-				onRemoveOfflinePackage: NOOP,
-				onClearOfflineQueue: NOOP,
-			}),
-		);
-		assert.ok(html.includes('data-testid="clear-offline-queue-btn"'));
-		assert.ok(html.includes('data-testid="remove-offline-pkg-pkg-1"'));
-		assert.ok(html.includes("Очистить очередь"));
-		assert.ok(html.includes("Убрать из очереди"));
-	});
-
-	it("preserves already-synced MDLP packages on partial 409 failure and retries only failed item with stable UUIDv7 Idempotency-Key", async () => {
-		let attempt = 0;
-		const calls = mockFetchSequence((call) => {
+				});
+			}
+			if (call.url === "/api/mdlp/items?status=in_stock&limit=20") {
+				return jsonResponse({
+					data: {
+						items: [
+							{ rawBarcode: sampleSgtin, costRub: "1250.5" },
+							{ rawBarcode: "010460700000002721XYZ9876543210", costRub: "not-a-number" },
+						],
+					},
+				});
+			}
 			if (call.url === "/api/mdlp/batch-disposal") {
-				attempt += 1;
-				if (attempt === 1) return jsonResponse({ data: { ok: true } }, 200);
-				if (attempt === 2) return jsonResponse({ message: "Уже выведено из оборота" }, 409);
-				return jsonResponse({ data: { ok: true } }, 200);
+				return jsonResponse({ data: { success: true, disposedCount: 1 } });
 			}
 			return jsonResponse({ message: "unexpected" }, 404);
 		});
 
-		const initialQueue = [
-			{
-				id: "pkg-ok-1",
-				createdAt: "10:00",
-				docNum: "АКТ-1",
-				docDate: "2026-12-24",
-				mode: "care_dispense" as const,
-				itemsCount: 1,
-				totalCostRub: 500,
-				items: [],
-				status: "queued" as const,
-				reason: "Списание",
-			},
-			{
-				id: "pkg-conflict-2",
-				createdAt: "10:01",
-				docNum: "АКТ-2",
-				docDate: "2026-12-24",
-				mode: "care_dispense" as const,
-				itemsCount: 1,
-				totalCostRub: 600,
-				items: [],
-				status: "queued" as const,
-				reason: "Списание",
-			},
-		];
+		const status = await fetchMdlpStatus();
+		assert.equal(status.status, "online");
+		assert.equal(status.isConnected, true);
+		assert.equal(status.registeredItemsCount, 12);
 
-		const firstPass = await syncMdlpQueueToBackend(initialQueue);
-		assert.equal(firstPass.syncedCount, 1);
-		assert.equal(firstPass.failedCount, 1);
-		assert.equal(firstPass.updatedQueue[0]?.status, "synced");
-		assert.equal(firstPass.updatedQueue[1]?.status, "queued");
-		const retryKey = firstPass.updatedQueue[1]?.idempotencyKey;
-		assert.match(retryKey ?? "", UUID_V7_RE);
+		const scan = await submitMdlpBarcodeScan(sampleSgtin, true);
+		assert.equal(scan.success, true);
+		assert.equal(scan.status, "in_stock");
+		assert.equal(scan.item?.sgtin, sampleSgtin);
 
-		// Second pass must skip pkg-ok-1 and retry ONLY pkg-conflict-2 with the exact same Idempotency-Key
-		const secondPass = await syncMdlpQueueToBackend(firstPass.updatedQueue);
-		assert.equal(secondPass.syncedCount, 1);
-		assert.equal(secondPass.failedCount, 0);
-		assert.equal(calls.length, 3);
-		assert.equal(calls[2]?.headers["idempotency-key"], retryKey);
+		const stock = await fetchMdlpInStockItems(20);
+		assert.equal(stock.length, 2);
+		assert.equal(stock[0]?.costRub, 1250.5);
+		assert.equal(stock[1]?.costRub, null);
+
+		const batchRes = await submitMdlpBatchDisposalRawApi({ items: [{ sgtin: sampleSgtin }] });
+		assert.equal(batchRes.ok, true);
+
+		const stableRetryKey = "01950000-0000-7000-8000-000000000099";
+		const retryRes = await submitMdlpBatchDisposalRawApi(
+			{ items: [{ sgtin: sampleSgtin }] },
+			{ idempotencyKey: stableRetryKey },
+		);
+		assert.equal(retryRes.ok, true);
+
+		assert.equal(calls.length, 5);
+		assert.equal(calls[1]?.method, "POST");
+		assert.match(calls[1]?.headers["idempotency-key"] ?? "", UUID_V7_RE);
+		assert.equal(calls[1]?.headers["x-idempotency-key"], calls[1]?.headers["idempotency-key"]);
+		assert.equal(calls[3]?.method, "POST");
+		assert.match(calls[3]?.headers["idempotency-key"] ?? "", UUID_V7_RE);
+		assert.equal(calls[4]?.headers["idempotency-key"], stableRetryKey);
+		assert.equal(calls[4]?.headers["x-idempotency-key"], stableRetryKey);
+	});
+
+	it("propagates 403/500/409 honestly without masking failures or throwing unhandled parse errors", async () => {
+		mockFetchSequence((call) => {
+			if (call.url === "/api/mdlp/status") {
+				return jsonResponse({ message: "Нет прав" }, 403);
+			}
+			if (call.url.startsWith("/api/mdlp/items")) {
+				return jsonResponse({ message: "Сбой сервера" }, 500);
+			}
+			if (call.url === "/api/mdlp/scan") {
+				return new Response("not-json", { status: 403 });
+			}
+			if (call.url === "/api/mdlp/batch-disposal") {
+				return jsonResponse({ message: "Уже выведено из оборота" }, 409);
+			}
+			return jsonResponse({ message: "unexpected" }, 404);
+		});
+
+		await assert.rejects(() => fetchMdlpStatus(), /403/);
+		await assert.rejects(() => fetchMdlpInStockItems(20), /500/);
+
+		const deniedScan = await submitMdlpBarcodeScan("010460700000001021ABC", true);
+		assert.equal(deniedScan.success, false);
+		assert.match(deniedScan.error ?? "", /403/);
+
+		const conflictBatch = await submitMdlpBatchDisposalRawApi({ items: [] });
+		assert.equal(conflictBatch.ok, false);
+		assert.equal(conflictBatch.status, 409);
 	});
 });
 

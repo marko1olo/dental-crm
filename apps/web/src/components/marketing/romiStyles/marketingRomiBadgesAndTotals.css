@@ -22,13 +22,13 @@
 .romi-badge.organic {
 	background: var(--info-bg);
 	color: var(--info-fg);
-	border: 1px solid var(--info-border, var(--teal));
+	border: 1px solid var(--info-border);
 }
 
 :is([data-theme="dark"], [data-theme="night"], .dark) .romi-badge.organic {
 	background: var(--info-bg);
 	color: var(--info-fg);
-	border-color: var(--info-border, var(--teal-dark));
+	border-color: var(--info-border);
 }
 
 .romi-badge.negative {

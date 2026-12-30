@@ -20,6 +20,7 @@ import {
 	type DentalDisciplineId,
 	type ConsultationPathologyItem,
 } from "./ConsultationPathologyLibrary.js";
+import { useEffectiveClinicTimezone } from "../../lib/effectiveClinicTimezone.js";
 import {
 	formatFilmstripDateTime,
 	getModalityBadge,
@@ -41,6 +42,7 @@ export interface ConsultationBottomDockProps {
 	readonly onAssignStudyToSlot?: (
 		(study: RadiologyStudy | RadiologyFilmstripItem, slot: ConsultationSlot) => void
 	) | undefined;
+	readonly clinicTimezone?: string | null | undefined;
 }
 
 export const ConsultationBottomDock: React.FC<ConsultationBottomDockProps> = ({
@@ -53,7 +55,9 @@ export const ConsultationBottomDock: React.FC<ConsultationBottomDockProps> = ({
 	onSelectPathology,
 	splitMode = "comparison",
 	onAssignStudyToSlot,
+	clinicTimezone,
 }) => {
+	const resolvedClinicTz = useEffectiveClinicTimezone(clinicTimezone);
 	const [disciplineDropdownOpen, setDisciplineDropdownOpen] = useState<boolean>(false);
 	const disciplineRef = useRef<HTMLDivElement>(null);
 
@@ -119,7 +123,7 @@ export const ConsultationBottomDock: React.FC<ConsultationBottomDockProps> = ({
 						</div>
 					) : (
 						effectivePatientStudies.map((st) => {
-							const { dateStr } = formatFilmstripDateTime(st.studyDate);
+							const { dateStr } = formatFilmstripDateTime(st.studyDate, resolvedClinicTz);
 							const badge = getModalityBadge(st.modality || "rvg");
 							const tooth = st.teethFdi?.[0];
 							const src = st.thumbnailUrl || st.imageUrl || "";
@@ -238,7 +242,7 @@ export const ConsultationBottomDock: React.FC<ConsultationBottomDockProps> = ({
 
 						<div className="flex items-center gap-2 pt-1.5 overflow-x-auto overflow-y-hidden scrollbar-thin scrollbar-thumb-[var(--line)] flex-1">
 							{effectivePatientStudies.map((st) => {
-								const { dateStr } = formatFilmstripDateTime(st.studyDate);
+								const { dateStr } = formatFilmstripDateTime(st.studyDate, resolvedClinicTz);
 								const badge = getModalityBadge(st.modality || "rvg");
 								const tooth = st.teethFdi?.[0];
 								const src = st.thumbnailUrl || st.imageUrl || "";

@@ -174,7 +174,7 @@ export function SmartMicrophoneButton({
 						whiteSpace: "nowrap",
 						pointerEvents: "none",
 						background: "var(--info-bg)",
-						border: "1px solid var(--info-border, var(--line))",
+						border: "1px solid var(--info-border)",
 						color: "var(--info-fg)",
 					}}
 					className="px-2.5 py-1 rounded-lg text-xs font-semibold italic animate-pulse shadow-md"

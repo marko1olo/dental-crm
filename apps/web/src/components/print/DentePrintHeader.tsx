@@ -1,4 +1,5 @@
 import React from "react";
+import { sanitizePrintImageUrl } from "@dental/shared";
 import { useShallow } from "zustand/react/shallow";
 import { useClinicLocale } from "../../i18n/ClinicLocaleContext.js";
 import { useOptionalClinicBranding } from "../../providers/ClinicBrandingProvider.js";
@@ -80,6 +81,7 @@ export const DentePrintHeader: React.FC<DentePrintHeaderProps> = ({
 			: providerBranding
 				? (providerBranding.logoUrl ?? storeBranding.logoUrl)
 				: storeBranding.logoUrl;
+	const safeResolvedLogo = sanitizePrintImageUrl(resolvedLogo);
 	const resolvedShowLogo =
 		showLogo ?? providerBranding?.showClinicLogo ?? storeBranding.showClinicLogo;
 	const resolvedShowRequisites =
@@ -120,10 +122,10 @@ export const DentePrintHeader: React.FC<DentePrintHeaderProps> = ({
 	return (
 		<header className="dente-print-header print-paper-sheet">
 			<div className="dente-print-header-brand">
-				{resolvedShowLogo && resolvedLogo ? (
+				{resolvedShowLogo && safeResolvedLogo ? (
 					<img
 						className="dente-print-logo"
-						src={resolvedLogo}
+						src={safeResolvedLogo}
 						alt={resolvedName}
 					/>
 				) : null}
