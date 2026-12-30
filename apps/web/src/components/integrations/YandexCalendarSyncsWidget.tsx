@@ -24,6 +24,7 @@ import {
 	isPlainRecord,
 	unwrapApiEnvelope,
 } from "../../lib/apiResponseHandler";
+import { createCombinedAbortSignal } from "../../lib/query/combinedAbortSignal";
 import { clientLogger } from "../../services/logging/clientLogger";
 import { showToast } from "../GlobalToast";
 import { parseProfilePayload } from "../settings/settingsProfileLoad";
@@ -36,7 +37,7 @@ import { copyToClinicClipboard, DenteButton, DenteSegmented } from "../ui";
  * 1. Горизонт показа: 8 дней вперёд (текущая смена + неделя вперёд).
  * 2. Честный статус при `not_configured`: только выгрузка по ссылке `.ics` без ложных обещаний.
  * 3. Таймзоны: поддержка МСК (UTC+3) и времени устройства без смещения часов.
- * 4. Неблокирующее фоновое обновление с AbortSignal.timeout(8000) и автоочисткой при unmount.
+ * 4. Неблокирующее фоновое обновление через createCombinedAbortSignal (таймаут 8 сек) с гарантированной очисткой в finally и при unmount.
  * 5. Без матрешек (глубина карточек <= 1), строгие токены var(--paper), var(--ink), var(--line).
  */
 
@@ -518,10 +519,7 @@ export const YandexCalendarSyncsWidget: React.FC<YandexCalendarSyncsWidgetProps>
 				? { kind: "loading" }
 				: prev,
 		);
-		const timeoutSignal = AbortSignal.timeout(8000);
-		const effectiveSignal = signal
-			? AbortSignal.any([signal, timeoutSignal])
-			: timeoutSignal;
+		const { signal: effectiveSignal, cleanup } = createCombinedAbortSignal(signal, 8000);
 
 		try {
 			const res = await fetch("/api/integrations/yandex-calendar-syncs", {
@@ -535,6 +533,7 @@ export const YandexCalendarSyncsWidget: React.FC<YandexCalendarSyncsWidgetProps>
 					try {
 						raw501 = await res.json();
 					} catch (parseErr: unknown) {
+						if (signal?.aborted) return;
 						clientLogger.warn("[YandexCalendarSyncsWidget] Non-JSON 501 response", parseErr);
 					}
 					if (signal?.aborted) return;
@@ -561,6 +560,8 @@ export const YandexCalendarSyncsWidget: React.FC<YandexCalendarSyncsWidgetProps>
 			if (signal?.aborted) return;
 			clientLogger.warn("[YandexCalendarSyncsWidget] Network error loading calendar syncs", err);
 			setState({ kind: "network" });
+		} finally {
+			cleanup();
 		}
 	}, []);
 
@@ -585,8 +586,8 @@ export const YandexCalendarSyncsWidget: React.FC<YandexCalendarSyncsWidgetProps>
 	const handleLoadIcsFeed = useCallback(async () => {
 		if (isLoadingIcsFeed) return;
 		setIsLoadingIcsFeed(true);
+		const { signal: timeoutSignal, cleanup } = createCombinedAbortSignal(undefined, 8000);
 		try {
-			const timeoutSignal = AbortSignal.timeout(8000);
 			let targetDoctorId = doctorUserId?.trim() || "";
 			if (!targetDoctorId) {
 				const meRes = await fetch("/api/auth/user/me", {
@@ -646,6 +647,7 @@ export const YandexCalendarSyncsWidget: React.FC<YandexCalendarSyncsWidgetProps>
 				"error",
 			);
 		} finally {
+			cleanup();
 			setIsLoadingIcsFeed(false);
 		}
 	}, [doctorUserId, isLoadingIcsFeed]);
@@ -675,8 +677,8 @@ export const YandexCalendarSyncsWidget: React.FC<YandexCalendarSyncsWidgetProps>
 				return;
 			}
 			setIsReconnecting(true);
+			const { signal: timeoutSignal, cleanup } = createCombinedAbortSignal(undefined, 8000);
 			try {
-				const timeoutSignal = AbortSignal.timeout(8000);
 				const res = await fetch("/api/integrations/yandex-calendar/auth", {
 					method: "GET",
 					headers: auth.denteClinicalReadHeaders(),
@@ -751,6 +753,7 @@ export const YandexCalendarSyncsWidget: React.FC<YandexCalendarSyncsWidgetProps>
 					"error",
 				);
 			} finally {
+				cleanup();
 				setIsReconnecting(false);
 			}
 		},
@@ -761,8 +764,8 @@ export const YandexCalendarSyncsWidget: React.FC<YandexCalendarSyncsWidgetProps>
 	const handleTriggerManualSync = async () => {
 		if (isBackgroundSyncing) return;
 		setIsBackgroundSyncing(true);
+		const { signal: timeoutSignal, cleanup } = createCombinedAbortSignal(undefined, 8000);
 		try {
-			const timeoutSignal = AbortSignal.timeout(8000);
 			const res = await fetch("/api/integrations/yandex-calendar/sync", {
 				method: "POST",
 				headers: auth.denteClinicalMutationHeaders({
@@ -825,6 +828,7 @@ export const YandexCalendarSyncsWidget: React.FC<YandexCalendarSyncsWidgetProps>
 			clientLogger.warn("[YandexCalendarSyncsWidget] Manual sync network error", err);
 			showToast("Не удалось связаться с сервером синхронизации. Проверьте сеть и повторите.", "error");
 		} finally {
+			cleanup();
 			setIsBackgroundSyncing(false);
 		}
 	};

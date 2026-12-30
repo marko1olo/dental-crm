@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { auth } from "../../../AppConstants";
 import { isPlainRecord, unwrapApiEnvelope } from "../../../lib/apiResponseHandler";
 import { useEffectiveClinicTimezone } from "../../../lib/effectiveClinicTimezone";
+import { createCombinedAbortSignal } from "../../../lib/query/combinedAbortSignal";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { showToast } from "../../GlobalToast";
 import { DenteButton } from "../../ui";
@@ -21,24 +22,28 @@ export const EgiszBlankPermissionsWidget: React.FC = () => {
 
 	const load = useCallback(async (signal?: AbortSignal) => {
 		setOutcome(null);
-		const timeoutSignal = AbortSignal.timeout(8000);
-		const effectiveSignal = signal ? AbortSignal.any([signal, timeoutSignal]) : timeoutSignal;
+		const { signal: effectiveSignal, cleanup } = createCombinedAbortSignal(signal, 8000);
 
 		try {
 			const res = await fetch("/api/integrations/egisz-blank-permissions", {
 				headers: auth.denteClinicalReadHeaders(),
 				signal: effectiveSignal,
 			});
+			if (signal?.aborted) return;
 			if (!res.ok) {
 				clientLogger.warn("[EgiszBlankPermissionsWidget] Failed to load blank permissions", { status: res.status });
 				setOutcome(classifyFailedHttpStatus(res.status));
 				return;
 			}
-			setOutcome(readBlankPermissions(unwrapApiEnvelope(await res.json())));
+			const payload: unknown = await res.json();
+			if (signal?.aborted) return;
+			setOutcome(readBlankPermissions(unwrapApiEnvelope(payload)));
 		} catch (err: unknown) {
 			if (signal?.aborted) return;
 			clientLogger.warn("[EgiszBlankPermissionsWidget] Network error loading blank permissions", err);
 			setOutcome({ kind: "network" });
+		} finally {
+			cleanup();
 		}
 	}, []);
 

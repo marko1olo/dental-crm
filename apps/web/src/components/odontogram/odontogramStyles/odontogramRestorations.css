@@ -11,13 +11,13 @@
 }
 
 .tooth-menu-btn.crown {
-	background-color: var(--info-bg, rgba(59, 130, 246, 0.1));
+	background-color: var(--info-bg);
 	color: var(--info-fg);
 	border-color: var(--info-fg);
 }
 
 .tooth-menu-btn.crown:hover {
-	background-color: var(--info-bg, rgba(59, 130, 246, 0.2));
+	background-color: var(--info-bg);
 	border-color: var(--info-fg);
 	opacity: 0.9;
 }

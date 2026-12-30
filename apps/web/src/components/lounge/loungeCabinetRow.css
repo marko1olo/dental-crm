@@ -59,7 +59,7 @@
 }
 
 .lounge-status-badge--treatment {
-	background: var(--info-bg, rgba(56, 189, 248, 0.2));
+	background: var(--info-bg);
 	color: var(--info-fg);
 	border: 1px solid var(--info-border, rgba(56, 189, 248, 0.4));
 }

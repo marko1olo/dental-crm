@@ -13,6 +13,15 @@ export function createCombinedAbortSignal(
 	externalSignal: AbortSignal | null | undefined,
 	timeoutMs: number,
 ): CombinedAbortSignalResult {
+	if (externalSignal?.aborted) {
+		const controller = new AbortController();
+		controller.abort(externalSignal.reason);
+		return {
+			signal: controller.signal,
+			cleanup: () => {},
+		};
+	}
+
 	const safeTimeoutMs =
 		Number.isFinite(timeoutMs) && timeoutMs > 0
 			? timeoutMs
@@ -36,7 +45,35 @@ export function createCombinedAbortSignal(
 	}
 
 	const controller = new AbortController();
-	let timer: ReturnType<typeof setTimeout> | null = setTimeout(() => {
+	let timer: ReturnType<typeof setTimeout> | null = null;
+	let cleaned = false;
+
+	const cleanup = () => {
+		if (cleaned) return;
+		cleaned = true;
+		if (timer !== null) {
+			clearTimeout(timer);
+			timer = null;
+		}
+		if (externalSignal) {
+			externalSignal.removeEventListener("abort", onExternalAbort);
+		}
+	};
+
+	const onExternalAbort = () => {
+		const reason = externalSignal?.reason;
+		cleanup();
+		controller.abort(reason);
+	};
+
+	if (externalSignal) {
+		externalSignal.addEventListener("abort", onExternalAbort, {
+			once: true,
+		});
+	}
+
+	timer = setTimeout(() => {
+		cleanup();
 		controller.abort(
 			new DOMException("The operation timed out.", "TimeoutError"),
 		);
@@ -49,30 +86,6 @@ export function createCombinedAbortSignal(
 	) {
 		timer.unref();
 	}
-
-	const onExternalAbort = () => {
-		controller.abort(externalSignal?.reason);
-	};
-
-	if (externalSignal) {
-		if (externalSignal.aborted) {
-			controller.abort(externalSignal.reason);
-		} else {
-			externalSignal.addEventListener("abort", onExternalAbort, {
-				once: true,
-			});
-		}
-	}
-
-	const cleanup = () => {
-		if (timer) {
-			clearTimeout(timer);
-			timer = null;
-		}
-		if (externalSignal) {
-			externalSignal.removeEventListener("abort", onExternalAbort);
-		}
-	};
 
 	return { signal: controller.signal, cleanup };
 }
