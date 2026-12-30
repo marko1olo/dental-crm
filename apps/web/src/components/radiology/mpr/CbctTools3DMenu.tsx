@@ -28,9 +28,12 @@ import type { CbctVoxelVolume, Point3D } from "../cbctMprMath";
 import { showToast } from "../../GlobalToast";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { DenteButton, DenteFileDropzone } from "../../ui";
+import { classifyNiftiFileName } from "./cbctNiftiIo";
 import {
+	MAX_COMPARE_VOLUME_BYTES,
 	type CbctToolFeedback,
 	downloadCbctBinaryArtifact,
+	formatBytesRu,
 	runAutoContrastPreset,
 	runBoneStlExport,
 	runCompareVolumeBufferAsync,
@@ -511,11 +514,67 @@ export const CbctTools3DMenu: React.FC<CbctTools3DMenuProps> = ({
 		[cancelActiveWork, volume],
 	);
 
+	const handleCompareFileRejected = useCallback(
+		(reason: string) => {
+			cancelActiveWork();
+			const limitLabel = formatBytesRu(MAX_COMPARE_VOLUME_BYTES).replace(",00", "");
+			const next: CbctToolFeedback = {
+				ok: false,
+				tone: "warning",
+				titleRu: "Не удалось выбрать второй снимок",
+				detailRu: `${reason} Выберите файл .nii или .nii.gz до ${limitLabel}.`,
+			};
+			setFeedback(next);
+			showToast(`${next.titleRu}. ${next.detailRu}`, next.tone);
+		},
+		[cancelActiveWork],
+	);
+
 	const handleCompareFileSelected = useCallback(
 		async (files: File[]) => {
 			const file = files[0];
 			if (!file) return;
 			cancelActiveWork();
+			if (file.size === 0) {
+				const emptyFeedback: CbctToolFeedback = {
+					ok: false,
+					tone: "warning",
+					titleRu: "Файл пуст",
+					detailRu: "Выбранный файл исследования пуст. Выгрузите КТ ещё раз и выберите файл .nii или .nii.gz.",
+				};
+				setFeedback(emptyFeedback);
+				showToast(`${emptyFeedback.titleRu}. ${emptyFeedback.detailRu}`, emptyFeedback.tone);
+				return;
+			}
+			const fileKind = classifyNiftiFileName(file.name);
+			if (file.size > MAX_COMPARE_VOLUME_BYTES) {
+				const sizeLabel = formatBytesRu(file.size).replace(",00", "");
+				const limitLabel = formatBytesRu(MAX_COMPARE_VOLUME_BYTES).replace(",00", "");
+				const hintRu =
+					fileKind === "nifti_gzip"
+						? "Выберите исследование меньшего размера."
+						: "Выберите исследование меньшего размера или сжатый файл .nii.gz.";
+				const tooLargeFeedback: CbctToolFeedback = {
+					ok: false,
+					tone: "warning",
+					titleRu: "Файл слишком большой",
+					detailRu: `Файл «${file.name}» занимает ${sizeLabel}, а для сравнения в браузере доступно до ${limitLabel}. ${hintRu}`,
+				};
+				setFeedback(tooLargeFeedback);
+				showToast(`${tooLargeFeedback.titleRu}. ${tooLargeFeedback.detailRu}`, tooLargeFeedback.tone);
+				return;
+			}
+			if (fileKind !== "nifti" && fileKind !== "nifti_gzip") {
+				const badFormatFeedback: CbctToolFeedback = {
+					ok: false,
+					tone: "warning",
+					titleRu: "Неподдерживаемый формат файла",
+					detailRu: "Выберите обезличенный файл 3D-объёма (.nii или .nii.gz), выгруженный из этой студии.",
+				};
+				setFeedback(badFormatFeedback);
+				showToast(`${badFormatFeedback.titleRu}. ${badFormatFeedback.detailRu}`, badFormatFeedback.tone);
+				return;
+			}
 			const seq = requestSeqRef.current;
 			const controller = new AbortController();
 			abortControllerRef.current = controller;
@@ -810,8 +869,10 @@ export const CbctTools3DMenu: React.FC<CbctTools3DMenuProps> = ({
 				<DenteFileDropzone
 					compact
 					accept=".nii,.nii.gz"
+					maxBytes={MAX_COMPARE_VOLUME_BYTES}
 					selectLabel="Выбрать второй файл КТ для сравнения"
 					testId="cbct-tools-3d-compare-input"
+					onReject={handleCompareFileRejected}
 					onFilesSelected={(files) => {
 						void handleCompareFileSelected(files);
 					}}

@@ -1588,45 +1588,96 @@ export function computeRigidRegistrationIcp(
 	return primary;
 }
 
+interface VolumePhysicalBounds {
+	readonly ox: number;
+	readonly oy: number;
+	readonly oz: number;
+	readonly maxX: number;
+	readonly maxY: number;
+	readonly maxZ: number;
+	readonly epsX: number;
+	readonly epsY: number;
+	readonly epsZ: number;
+}
+
+function computeAxisBoundEpsilonMm(minVal: number, maxVal: number, spacingMm: number): number {
+	const absSpacing = Math.abs(spacingMm);
+	if (!Number.isFinite(absSpacing) || absSpacing <= 0) return 0;
+	const coordScale = Math.max(Math.abs(minVal), Math.abs(maxVal), Math.abs(maxVal - minVal));
+	// Scale-invariant tolerance covering float32 NIfTI-1 origin/spacing rounding (~1.2e-7 relative)
+	// and tiny ICP residuals while staying <= 0.25 voxel (so nearest-voxel sampling never returns null).
+	const rawEps = Math.max(1e-6, absSpacing * 1e-3, coordScale * 2e-6);
+	return Math.min(absSpacing * 0.25, rawEps);
+}
+
+function getVolumePhysicalBounds(volume: CbctVoxelVolume): VolumePhysicalBounds {
+	const ox = Number.isFinite(volume.originMm.x) ? volume.originMm.x : 0;
+	const oy = Number.isFinite(volume.originMm.y) ? volume.originMm.y : 0;
+	const oz = Number.isFinite(volume.originMm.z) ? volume.originMm.z : 0;
+	const maxX = ox + (volume.dimensions.width - 1) * volume.spacingMm.x;
+	const maxY = oy + (volume.dimensions.height - 1) * volume.spacingMm.y;
+	const maxZ = oz + (volume.dimensions.depth - 1) * volume.spacingMm.z;
+	return {
+		ox,
+		oy,
+		oz,
+		maxX,
+		maxY,
+		maxZ,
+		epsX: computeAxisBoundEpsilonMm(ox, maxX, volume.spacingMm.x),
+		epsY: computeAxisBoundEpsilonMm(oy, maxY, volume.spacingMm.y),
+		epsZ: computeAxisBoundEpsilonMm(oz, maxZ, volume.spacingMm.z),
+	};
+}
+
+function isPointInsideBounds(bounds: VolumePhysicalBounds, pt: Point3D): boolean {
+	return (
+		pt.x >= bounds.ox - bounds.epsX &&
+		pt.x <= bounds.maxX + bounds.epsX &&
+		pt.y >= bounds.oy - bounds.epsY &&
+		pt.y <= bounds.maxY + bounds.epsY &&
+		pt.z >= bounds.oz - bounds.epsZ &&
+		pt.z <= bounds.maxZ + bounds.epsZ
+	);
+}
+
 function sampleVolumeHuNearest(volume: CbctVoxelVolume & { data: Int16Array }, worldPt: Point3D): number | null {
 	const ox = Number.isFinite(volume.originMm.x) ? volume.originMm.x : 0;
 	const oy = Number.isFinite(volume.originMm.y) ? volume.originMm.y : 0;
 	const oz = Number.isFinite(volume.originMm.z) ? volume.originMm.z : 0;
-	const vx = Math.round((worldPt.x - ox) / volume.spacingMm.x);
-	const vy = Math.round((worldPt.y - oy) / volume.spacingMm.y);
-	const vz = Math.round((worldPt.z - oz) / volume.spacingMm.z);
+	const rawVx = Math.round((worldPt.x - ox) / volume.spacingMm.x);
+	const rawVy = Math.round((worldPt.y - oy) / volume.spacingMm.y);
+	const rawVz = Math.round((worldPt.z - oz) / volume.spacingMm.z);
+	const vx = rawVx === 0 ? 0 : rawVx;
+	const vy = rawVy === 0 ? 0 : rawVy;
+	const vz = rawVz === 0 ? 0 : rawVz;
 	const { width, height, depth } = volume.dimensions;
-	if (vx < 0 || vx >= width || vy < 0 || vy >= height || vz < 0 || vz >= depth) {
+	if (
+		!Number.isFinite(vx) ||
+		!Number.isFinite(vy) ||
+		!Number.isFinite(vz) ||
+		vx < 0 ||
+		vx >= width ||
+		vy < 0 ||
+		vy >= height ||
+		vz < 0 ||
+		vz >= depth
+	) {
 		return null;
 	}
 	return volume.data[vz * width * height + vy * width + vx] ?? null;
 }
 
-function isInsidePhysicalBounds(volume: CbctVoxelVolume, pt: Point3D): boolean {
-	const ox = Number.isFinite(volume.originMm.x) ? volume.originMm.x : 0;
-	const oy = Number.isFinite(volume.originMm.y) ? volume.originMm.y : 0;
-	const oz = Number.isFinite(volume.originMm.z) ? volume.originMm.z : 0;
-	const maxX = ox + (volume.dimensions.width - 1) * volume.spacingMm.x;
-	const maxY = oy + (volume.dimensions.height - 1) * volume.spacingMm.y;
-	const maxZ = oz + (volume.dimensions.depth - 1) * volume.spacingMm.z;
-	return pt.x >= ox && pt.x <= maxX && pt.y >= oy && pt.y <= maxY && pt.z >= oz && pt.z <= maxZ;
-}
-
 function minDistanceToVolumeEdgeMm(volume: CbctVoxelVolume, pt: Point3D): number {
-	const ox = Number.isFinite(volume.originMm.x) ? volume.originMm.x : 0;
-	const oy = Number.isFinite(volume.originMm.y) ? volume.originMm.y : 0;
-	const oz = Number.isFinite(volume.originMm.z) ? volume.originMm.z : 0;
-	const maxX = ox + (volume.dimensions.width - 1) * volume.spacingMm.x;
-	const maxY = oy + (volume.dimensions.height - 1) * volume.spacingMm.y;
-	const maxZ = oz + (volume.dimensions.depth - 1) * volume.spacingMm.z;
-	return Math.min(
-		pt.x - ox,
-		maxX - pt.x,
-		pt.y - oy,
-		maxY - pt.y,
-		pt.z - oz,
-		maxZ - pt.z,
-	);
+	const { ox, oy, oz, maxX, maxY, maxZ, epsX, epsY, epsZ } = getVolumePhysicalBounds(volume);
+	const rawDx = Math.min(pt.x - ox, maxX - pt.x);
+	const rawDy = Math.min(pt.y - oy, maxY - pt.y);
+	const rawDz = Math.min(pt.z - oz, maxZ - pt.z);
+	// Snap float32 face jitter [-epsAxis, 0) to 0 so boundary points stay classified as near-edge
+	const dx = rawDx < 0 && rawDx >= -epsX ? 0 : rawDx;
+	const dy = rawDy < 0 && rawDy >= -epsY ? 0 : rawDy;
+	const dz = rawDz < 0 && rawDz >= -epsZ ? 0 : rawDz;
+	return Math.min(dx, dy, dz);
 }
 
 /**
@@ -1666,12 +1717,15 @@ export function evaluateCompareOverlap(
 	let sharedBoneSamples = 0;
 	const totalSamples = res * res * res;
 
-	const fox = Number.isFinite(fixedVolume.originMm.x) ? fixedVolume.originMm.x : 0;
-	const foy = Number.isFinite(fixedVolume.originMm.y) ? fixedVolume.originMm.y : 0;
-	const foz = Number.isFinite(fixedVolume.originMm.z) ? fixedVolume.originMm.z : 0;
-	const fSpanX = Math.max(0, (fixedVolume.dimensions.width - 1) * fixedVolume.spacingMm.x);
-	const fSpanY = Math.max(0, (fixedVolume.dimensions.height - 1) * fixedVolume.spacingMm.y);
-	const fSpanZ = Math.max(0, (fixedVolume.dimensions.depth - 1) * fixedVolume.spacingMm.z);
+	const fixedBounds = getVolumePhysicalBounds(fixedVolume);
+	const movingBounds = getVolumePhysicalBounds(movingVolume);
+
+	const fox = fixedBounds.ox;
+	const foy = fixedBounds.oy;
+	const foz = fixedBounds.oz;
+	const fSpanX = Math.max(0, fixedBounds.maxX - fixedBounds.ox);
+	const fSpanY = Math.max(0, fixedBounds.maxY - fixedBounds.oy);
+	const fSpanZ = Math.max(0, fixedBounds.maxZ - fixedBounds.oz);
 
 	for (let iz = 0; iz < res; iz++) {
 		const fz = foz + (fSpanZ * iz) / (res - 1);
@@ -1681,7 +1735,7 @@ export function evaluateCompareOverlap(
 				const fx = fox + (fSpanX * ix) / (res - 1);
 				const fPt: Point3D = { x: fx, y: fy, z: fz };
 				const mPt = applyTransformToPoint(inv, fPt);
-				if (isInsidePhysicalBounds(movingVolume, mPt)) {
+				if (isPointInsideBounds(movingBounds, mPt)) {
 					fixedInMovingCount++;
 					const fHu = sampleVolumeHuNearest(fixedVolume, fPt);
 					const mHu = sampleVolumeHuNearest(movingVolume, mPt);
@@ -1695,12 +1749,12 @@ export function evaluateCompareOverlap(
 
 	// 2. Sample moving volume grid → transform into fixed frame
 	let movingInFixedCount = 0;
-	const mox = Number.isFinite(movingVolume.originMm.x) ? movingVolume.originMm.x : 0;
-	const moy = Number.isFinite(movingVolume.originMm.y) ? movingVolume.originMm.y : 0;
-	const moz = Number.isFinite(movingVolume.originMm.z) ? movingVolume.originMm.z : 0;
-	const mSpanX = Math.max(0, (movingVolume.dimensions.width - 1) * movingVolume.spacingMm.x);
-	const mSpanY = Math.max(0, (movingVolume.dimensions.height - 1) * movingVolume.spacingMm.y);
-	const mSpanZ = Math.max(0, (movingVolume.dimensions.depth - 1) * movingVolume.spacingMm.z);
+	const mox = movingBounds.ox;
+	const moy = movingBounds.oy;
+	const moz = movingBounds.oz;
+	const mSpanX = Math.max(0, movingBounds.maxX - movingBounds.ox);
+	const mSpanY = Math.max(0, movingBounds.maxY - movingBounds.oy);
+	const mSpanZ = Math.max(0, movingBounds.maxZ - movingBounds.oz);
 
 	for (let iz = 0; iz < res; iz++) {
 		const mz = moz + (mSpanZ * iz) / (res - 1);
@@ -1709,7 +1763,7 @@ export function evaluateCompareOverlap(
 			for (let ix = 0; ix < res; ix++) {
 				const mx = mox + (mSpanX * ix) / (res - 1);
 				const fPt = applyTransformToPoint(transform4x4, { x: mx, y: my, z: mz });
-				if (isInsidePhysicalBounds(fixedVolume, fPt)) {
+				if (isPointInsideBounds(fixedBounds, fPt)) {
 					movingInFixedCount++;
 				}
 			}
