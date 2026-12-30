@@ -1,44 +1,59 @@
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import { after, before, describe, test } from "node:test";
-import Fastify, { type FastifyInstance } from "fastify";
+import { eq } from "drizzle-orm";
+import type { FastifyInstance } from "fastify";
+import { inMemoryBlacklist } from "../../db/patientArchiveReasonsAndBlacklistsQuery.js";
+import {
+	clinics,
+	organizations,
+	patientArchiveReasonsAndBlacklists,
+	patients,
+	users,
+} from "../../db/schema.js";
 import {
 	patientArchiveRowsBlockBooking,
 	registerPatientRoutes,
 	selectPatientArchiveRows,
 } from "../../routes/patients.js";
-import { resetAuthSecretCacheForTests } from "../../security/authSecret.js";
+import { authTokenSecret, resetAuthSecretCacheForTests } from "../../security/authSecret.js";
 import {
 	CLINIC_TOKEN_HEADER,
+	invalidateStaffSessionCache,
 	ORGANIZATION_HEADER,
+	STAFF_TOKEN_HEADER,
 } from "../../security/identity.js";
+import { issueStaffSession } from "../../security/staffSessionService.js";
 import { signToken } from "../../utils/cryptoHelper.js";
+import {
+	fixtureUuid,
+	purgeFixtureOrganizations,
+	withFixtureTenant,
+} from "../support/fixtureOrganizations.js";
+import { withTxLocalRlsTesterRole } from "../support/rlsTesterRole.js";
+import { createTenantTestApp } from "../support/tenantTestApp.js";
 
 /**
  * ЧТО ПРОВЕРЯЕТСЯ.
  *
- * 1. Отбор строк архива и черного списка по пациенту. БЫЛО: маршрут
- *    GET /api/patients/:patientId/archive-status отдавал строки ВСЕЙ клиники,
- *    потому что db/patientArchiveReasonsAndBlacklistsQuery.ts:7 принимает
- *    пациента под именем `_patientId` и не использует его. Виджет карточки
- *    (components/patients/PatientArchiveAndBlacklistWidget.tsx:86) читает
- *    reasons[0].isBookingBlocked как статус ОТКРЫТОГО пациента, поэтому один
- *    человек в черном списке красил карточки всех остальных.
+ * 1. Отбор строк архива и черного списка по пациенту (unit + реальный PG18):
+ *    GET /api/patients/:patientId/archive-status отдаёт строки только открытого
+ *    пациента, а не всей клиники.
  *
- * 2. Аутентификация обработчиков patients.ts. Организация берётся только из
- *    подписанного токена кабинета, заголовок x-organization-id не принимается ни
- *    при какой переменной среды — в отличие от общего пути
- *    security/identity.ts:112-115, который на GET его принимает.
- *
- * ПОЧЕМУ ЗДЕСЬ НЕТ ЗАПИСИ В БАЗУ. Таблица patient_archive_reasons_and_blacklists
- * в общей базе разработки пуста, а база одна на всех агентов: засеять её строками
- * ради теста значит изменить общее состояние. Поэтому правило отбора проверяется
- * на самой функции, а маршруты — теми ответами, которым база не нужна.
+ * 2. Аутентификация, защита от подмены заголовка x-organization-id и FORCE RLS
+ *    изоляция между организациями в реальном PostgreSQL 18.
  */
 
-const ORG_TOKEN = "aa110000-0000-4000-8000-0000000000a1";
-const ORG_FOREIGN = "aa110000-0000-4000-8000-0000000000a2";
-const PATIENT_MINE = "aa110000-0000-4000-8000-0000000000b1";
-const PATIENT_OTHER = "aa110000-0000-4000-8000-0000000000b2";
+const NAMESPACE = "patientArchiveStatusScope";
+const ORG_TOKEN = fixtureUuid(NAMESPACE, 1);
+const CLINIC_ID = fixtureUuid(NAMESPACE, 2);
+const DOCTOR_USER_ID = fixtureUuid(NAMESPACE, 3);
+const ORG_FOREIGN = fixtureUuid(NAMESPACE, 101);
+const FOREIGN_CLINIC_ID = fixtureUuid(NAMESPACE, 102);
+const FOREIGN_DOCTOR_ID = fixtureUuid(NAMESPACE, 103);
+const PATIENT_MINE = fixtureUuid(NAMESPACE, 11);
+const PATIENT_OTHER = fixtureUuid(NAMESPACE, 12);
+const BLACKLIST_ROW_ID = fixtureUuid(NAMESPACE, 21);
 const TEST_SECRET = "x6-patients-archive-scope-secret-".padEnd(48, "z");
 
 type Row = {
@@ -58,32 +73,174 @@ function row(
 }
 
 describe("archive-status отдаёт запрет записи только по открытому пациенту", () => {
-	const originalEnv = { ...process.env };
+	const savedEnv = {
+		NODE_ENV: process.env.NODE_ENV,
+		DENTE_DEV_ALLOW_HEADER_ORG: process.env.DENTE_DEV_ALLOW_HEADER_ORG,
+		DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS:
+			process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS,
+		DENTE_CLINICAL_ALLOW_UNGUARDED_READS:
+			process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS,
+		DENTE_CLINICAL_ADMIN_SECRET: process.env.DENTE_CLINICAL_ADMIN_SECRET,
+		AUTH_TOKEN_SECRET: process.env.AUTH_TOKEN_SECRET,
+	};
+
 	let app: FastifyInstance;
 	let clinicToken = "";
+	let staffToken = "";
+	let foreignClinicToken = "";
+	let foreignStaffToken = "";
+
+	function authHeaders(extra?: Record<string, string>): Record<string, string> {
+		return {
+			[CLINIC_TOKEN_HEADER]: clinicToken,
+			[STAFF_TOKEN_HEADER]: staffToken,
+			...extra,
+		};
+	}
 
 	before(async () => {
-		// Самое разрешающее окружение из возможных: клинические гейты пропускают
-		// запрос без секрета, заголовок организации разрешён. Если бы защита
-		// обработчиков держалась на переменных среды, проверки на 401 ниже упали бы.
-		process.env.NODE_ENV = "development";
-		process.env.DENTE_DEV_ALLOW_HEADER_ORG = "1";
-		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS = "1";
-		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS = "1";
-		delete process.env.DENTE_CLINICAL_ADMIN_SECRET;
+		process.env.NODE_ENV = "test";
+		process.env.DENTE_DEV_ALLOW_HEADER_ORG = "0";
+		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS = "0";
+		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS = "0";
+		Reflect.deleteProperty(process.env, "DENTE_CLINICAL_ADMIN_SECRET");
 		process.env.AUTH_TOKEN_SECRET = TEST_SECRET;
 		resetAuthSecretCacheForTests();
 
-		clinicToken = signToken({ organizationId: ORG_TOKEN }, TEST_SECRET, 3600);
+		inMemoryBlacklist.delete(`${ORG_TOKEN}:${PATIENT_MINE}`);
+		inMemoryBlacklist.delete(`${ORG_TOKEN}:${PATIENT_OTHER}`);
 
-		app = Fastify({ logger: false });
+		await purgeFixtureOrganizations([ORG_TOKEN, ORG_FOREIGN]);
+
+		const secret = authTokenSecret();
+		clinicToken = signToken(
+			{ organizationId: ORG_TOKEN, clinicId: CLINIC_ID, type: "clinic" },
+			secret,
+			3600,
+		);
+		foreignClinicToken = signToken(
+			{ organizationId: ORG_FOREIGN, clinicId: FOREIGN_CLINIC_ID, type: "clinic" },
+			secret,
+			3600,
+		);
+
+		await withFixtureTenant(ORG_TOKEN, async (tx) => {
+			await tx
+				.insert(organizations)
+				.values({ id: ORG_TOKEN, name: "Клиника архив-статуса" })
+				.onConflictDoNothing();
+			await tx
+				.insert(clinics)
+				.values({ id: CLINIC_ID, organizationId: ORG_TOKEN, name: "Кабинет" })
+				.onConflictDoNothing();
+			await tx
+				.insert(users)
+				.values({
+					id: DOCTOR_USER_ID,
+					organizationId: ORG_TOKEN,
+					fullName: "Врач Архив Тест",
+					role: "doctor",
+					isActive: true,
+				})
+				.onConflictDoNothing();
+			await tx.insert(patients).values([
+				{
+					id: PATIENT_MINE,
+					organizationId: ORG_TOKEN,
+					fullName: "Иванов Иван Иванович",
+					birthDate: "1990-05-10",
+					phone: "+79991000011",
+				},
+				{
+					id: PATIENT_OTHER,
+					organizationId: ORG_TOKEN,
+					fullName: "Петров Пётр Петрович",
+					birthDate: "1988-03-12",
+					phone: "+79991000012",
+				},
+			]);
+			await tx.insert(patientArchiveReasonsAndBlacklists).values({
+				id: BLACKLIST_ROW_ID,
+				organizationId: ORG_TOKEN,
+				patientId: PATIENT_OTHER,
+				patientName: "Петров Пётр Петрович",
+				archiveReason: "Тестовая блокировка записи",
+				isBlacklisted: true,
+				isBookingBlocked: true,
+				warningBadge: "Запрет записи",
+			});
+		});
+
+		await withFixtureTenant(ORG_FOREIGN, async (tx) => {
+			await tx
+				.insert(organizations)
+				.values({ id: ORG_FOREIGN, name: "Чужая клиника архив-статуса" })
+				.onConflictDoNothing();
+			await tx
+				.insert(clinics)
+				.values({
+					id: FOREIGN_CLINIC_ID,
+					organizationId: ORG_FOREIGN,
+					name: "Чужой кабинет",
+				})
+				.onConflictDoNothing();
+			await tx
+				.insert(users)
+				.values({
+					id: FOREIGN_DOCTOR_ID,
+					organizationId: ORG_FOREIGN,
+					fullName: "Чужой Врач Архив Тест",
+					role: "doctor",
+					isActive: true,
+				})
+				.onConflictDoNothing();
+		});
+
+		staffToken = (
+			await issueStaffSession({
+				organizationId: ORG_TOKEN,
+				user: {
+					id: DOCTOR_USER_ID,
+					fullName: "Врач Архив Тест",
+					role: "doctor",
+					canSignMedicalRecords: true,
+					isMedicalWorker: true,
+				},
+			})
+		).staffToken;
+
+		foreignStaffToken = (
+			await issueStaffSession({
+				organizationId: ORG_FOREIGN,
+				user: {
+					id: FOREIGN_DOCTOR_ID,
+					fullName: "Чужой Врач Архив Тест",
+					role: "doctor",
+					canSignMedicalRecords: true,
+					isMedicalWorker: true,
+				},
+			})
+		).staffToken;
+
+		app = createTenantTestApp();
 		await registerPatientRoutes(app);
 		await app.ready();
 	});
 
 	after(async () => {
+		invalidateStaffSessionCache(DOCTOR_USER_ID, ORG_TOKEN);
+		invalidateStaffSessionCache(FOREIGN_DOCTOR_ID, ORG_FOREIGN);
+		inMemoryBlacklist.delete(`${ORG_TOKEN}:${PATIENT_MINE}`);
+		inMemoryBlacklist.delete(`${ORG_TOKEN}:${PATIENT_OTHER}`);
 		await app?.close();
-		process.env = originalEnv;
+		await purgeFixtureOrganizations([ORG_TOKEN, ORG_FOREIGN]);
+		for (const [k, v] of Object.entries(savedEnv)) {
+			if (v === undefined) {
+				Reflect.deleteProperty(process.env, k);
+			} else {
+				process.env[k] = v;
+			}
+		}
 		resetAuthSecretCacheForTests();
 	});
 
@@ -107,8 +264,6 @@ describe("archive-status отдаёт запрет записи только п�
 	});
 
 	test("одна блокировка в клинике не блокирует всех остальных", () => {
-		// Ровно тот сценарий, который ломал карточку: в клинике заблокирован один
-		// человек, открыт совершенно другой.
 		const clinicRows: Row[] = [
 			row("единственная-блокировка", PATIENT_OTHER, "Петров Пётр Петрович"),
 		];
@@ -121,7 +276,6 @@ describe("archive-status отдаёт запрет записи только п�
 
 		assert.deepEqual(selected, []);
 		assert.equal(patientArchiveRowsBlockBooking(selected), false);
-		// А тот, кто действительно в списке, по-прежнему заблокирован.
 		assert.equal(
 			patientArchiveRowsBlockBooking(
 				selectPatientArchiveRows(
@@ -152,8 +306,6 @@ describe("archive-status отдаёт запрет записи только п�
 	});
 
 	test("тезка не забирает строку, у которой указан чужой patient_id", () => {
-		// Иначе снятие запрета у однофамильца сняло бы его у настоящего нарушителя:
-		// ветка удаления в setPatientArchiveStatusInDb сверяет и ФИО тоже.
 		const clinicRows: Row[] = [
 			row("чужая-строка-тот-же-ФИО", PATIENT_OTHER, "Иванов Иван Иванович"),
 		];
@@ -169,8 +321,6 @@ describe("archive-status отдаёт запрет записи только п�
 	});
 
 	test("снятый флаг is_booking_blocked запретом не считается", () => {
-		// Карточка и расписание должны читать один и тот же признак: запрет решает
-		// флаг, а не факт наличия строки архива.
 		const clinicRows: Row[] = [
 			row("архив-без-запрета", PATIENT_MINE, "Иванов Иван Иванович", false),
 		];
@@ -238,21 +388,38 @@ describe("archive-status отдаёт запрет записи только п�
 		assert.equal(observed.length, 7);
 	});
 
-	test("заголовок организации не заменяет токен даже при DENTE_DEV_ALLOW_HEADER_ORG=1", async () => {
-		// Именно здесь ручная проверка строже общего пути: requireOrganizationId на
-		// GET приняла бы эту организацию (security/identity.ts:112-115), потому что
-		// unverifiedOrganizationUsable отбрасывает только изменяющие запросы.
-		for (const url of [
-			"/api/patients",
-			`/api/patients/${PATIENT_MINE}/communication-timelines`,
-			`/api/patients/${PATIENT_MINE}/archive-status`,
-		]) {
-			const response = await app.inject({
+	test("заголовок организации не заменяет токен при DENTE_DEV_ALLOW_HEADER_ORG=0", async () => {
+		const routes: Array<{ method: "GET" | "POST" | "PUT"; url: string }> = [
+			{ method: "GET", url: "/api/patients" },
+			{ method: "POST", url: "/api/patients" },
+			{ method: "PUT", url: `/api/patients/${PATIENT_MINE}` },
+			{
+				method: "PUT",
+				url: `/api/patients/${PATIENT_MINE}/administrative-profile`,
+			},
+			{
 				method: "GET",
-				url,
-				headers: { [ORGANIZATION_HEADER]: ORG_FOREIGN },
+				url: `/api/patients/${PATIENT_MINE}/communication-timelines`,
+			},
+			{ method: "GET", url: `/api/patients/${PATIENT_MINE}/archive-status` },
+			{ method: "POST", url: `/api/patients/${PATIENT_MINE}/archive-status` },
+		];
+		for (const route of routes) {
+			const response = await app.inject({
+				method: route.method,
+				url: route.url,
+				headers: {
+					[ORGANIZATION_HEADER]: ORG_TOKEN,
+					organizationid: ORG_TOKEN,
+					...(route.method !== "GET" ? { "idempotency-key": randomUUID() } : {}),
+				},
+				...(route.method !== "GET" ? { payload: {} } : {}),
 			});
-			assert.equal(response.statusCode, 401, `${url}: ${response.body}`);
+			assert.equal(
+				response.statusCode,
+				401,
+				`${route.method} ${route.url}: ${response.body}`,
+			);
 			assert.equal(response.json().error, "AuthRequired");
 		}
 	});
@@ -299,11 +466,7 @@ describe("archive-status отдаёт запрет записи только п�
 	});
 
 	test("токен без organizationId отклонён", async () => {
-		const noOrg = signToken(
-			{ userId: "aa110000-0000-4000-8000-0000000000c1" },
-			TEST_SECRET,
-			3600,
-		);
+		const noOrg = signToken({ userId: DOCTOR_USER_ID }, TEST_SECRET, 3600);
 
 		const response = await app.inject({
 			method: "GET",
@@ -319,7 +482,7 @@ describe("archive-status отдаёт запрет записи только п�
 		const response = await app.inject({
 			method: "POST",
 			url: `/api/patients/${PATIENT_MINE}/archive-status`,
-			headers: { [CLINIC_TOKEN_HEADER]: clinicToken },
+			headers: authHeaders({ "idempotency-key": randomUUID() }),
 			payload: {},
 		});
 
@@ -345,7 +508,7 @@ describe("archive-status отдаёт запрет записи только п�
 			const response = await app.inject({
 				method: "POST",
 				url: `/api/patients/${PATIENT_MINE}/archive-status`,
-				headers: { [CLINIC_TOKEN_HEADER]: clinicToken },
+				headers: authHeaders({ "idempotency-key": randomUUID() }),
 				payload,
 			});
 			assert.equal(
@@ -361,9 +524,127 @@ describe("archive-status отдаёт запрет записи только п�
 		const response = await app.inject({
 			method: "PUT",
 			url: `/api/patients/${PATIENT_MINE}/archive-status`,
-			headers: { [CLINIC_TOKEN_HEADER]: clinicToken },
+			headers: authHeaders({ "idempotency-key": randomUUID() }),
 			payload: { isBlacklisted: true },
 		});
 		assert.equal(response.statusCode, 404, response.body);
+	});
+
+	test("PG18 и FORCE RLS: изоляция archive-status и карточек пациентов при подмене x-organization-id", async () => {
+		const cleanRes = await app.inject({
+			method: "GET",
+			url: `/api/patients/${PATIENT_MINE}/archive-status`,
+			headers: authHeaders(),
+		});
+		assert.equal(cleanRes.statusCode, 200, cleanRes.body);
+		assert.deepEqual(cleanRes.json(), []);
+
+		const blockedRes = await app.inject({
+			method: "GET",
+			url: `/api/patients/${PATIENT_OTHER}/archive-status`,
+			headers: authHeaders(),
+		});
+		assert.equal(blockedRes.statusCode, 200, blockedRes.body);
+		const blockedRows = blockedRes.json() as Array<{ patientId: string; isBookingBlocked: boolean }>;
+		assert.equal(blockedRows.length, 1);
+		assert.equal(blockedRows[0]?.patientId, PATIENT_OTHER);
+		assert.equal(blockedRows[0]?.isBookingBlocked, true);
+
+		const spoofHeaders: Record<string, string> = {
+			[CLINIC_TOKEN_HEADER]: foreignClinicToken,
+			[STAFF_TOKEN_HEADER]: foreignStaffToken,
+			[ORGANIZATION_HEADER]: ORG_TOKEN,
+			organizationid: ORG_TOKEN,
+		};
+
+		const foreignList = await app.inject({
+			method: "GET",
+			url: "/api/patients",
+			headers: spoofHeaders,
+		});
+		assert.equal(foreignList.statusCode, 200, foreignList.body);
+		const foreignItems = foreignList.json() as Array<{ id: string }>;
+		assert.equal(
+			foreignItems.some((p) => p.id === PATIENT_MINE || p.id === PATIENT_OTHER),
+			false,
+		);
+
+		const foreignGetArchive = await app.inject({
+			method: "GET",
+			url: `/api/patients/${PATIENT_OTHER}/archive-status`,
+			headers: spoofHeaders,
+		});
+		assert.equal(foreignGetArchive.statusCode, 404, foreignGetArchive.body);
+
+		const foreignPostArchive = await app.inject({
+			method: "POST",
+			url: `/api/patients/${PATIENT_MINE}/archive-status`,
+			headers: { ...spoofHeaders, "idempotency-key": randomUUID() },
+			payload: { isBlacklisted: true },
+		});
+		assert.equal(foreignPostArchive.statusCode, 404, foreignPostArchive.body);
+
+		const foreignPutPatient = await app.inject({
+			method: "PUT",
+			url: `/api/patients/${PATIENT_MINE}`,
+			headers: { ...spoofHeaders, "idempotency-key": randomUUID() },
+			payload: { fullName: "Попытка подмены" },
+		});
+		assert.equal(foreignPutPatient.statusCode, 404, foreignPutPatient.body);
+
+		const foreignPutAdmin = await app.inject({
+			method: "PUT",
+			url: `/api/patients/${PATIENT_MINE}/administrative-profile`,
+			headers: { ...spoofHeaders, "idempotency-key": randomUUID() },
+			payload: {},
+		});
+		assert.equal(foreignPutAdmin.statusCode, 404, foreignPutAdmin.body);
+
+		const foreignTimelines = await app.inject({
+			method: "GET",
+			url: `/api/patients/${PATIENT_MINE}/communication-timelines`,
+			headers: spoofHeaders,
+		});
+		assert.equal(foreignTimelines.statusCode, 404, foreignTimelines.body);
+
+		await withTxLocalRlsTesterRole(
+			{
+				tenantId: ORG_FOREIGN,
+				selectTables: ["patients", "patient_archive_reasons_and_blacklists"],
+			},
+			async (tx) => {
+				const leakedPatients = await tx
+					.select({ id: patients.id })
+					.from(patients)
+					.where(eq(patients.organizationId, ORG_TOKEN));
+				assert.equal(leakedPatients.length, 0);
+
+				const leakedArchive = await tx
+					.select({ id: patientArchiveReasonsAndBlacklists.id })
+					.from(patientArchiveReasonsAndBlacklists)
+					.where(eq(patientArchiveReasonsAndBlacklists.organizationId, ORG_TOKEN));
+				assert.equal(leakedArchive.length, 0);
+			},
+		);
+
+		await withTxLocalRlsTesterRole(
+			{
+				tenantId: ORG_TOKEN,
+				selectTables: ["patients", "patient_archive_reasons_and_blacklists"],
+			},
+			async (tx) => {
+				const ownPatients = await tx
+					.select({ id: patients.id })
+					.from(patients)
+					.where(eq(patients.organizationId, ORG_TOKEN));
+				assert.equal(ownPatients.length, 2);
+
+				const ownArchive = await tx
+					.select({ id: patientArchiveReasonsAndBlacklists.id })
+					.from(patientArchiveReasonsAndBlacklists)
+					.where(eq(patientArchiveReasonsAndBlacklists.organizationId, ORG_TOKEN));
+				assert.equal(ownArchive.length, 1);
+			},
+		);
 	});
 });

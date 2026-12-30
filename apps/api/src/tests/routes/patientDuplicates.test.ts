@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import { after, before, describe, test } from "node:test";
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { db } from "../../db/client.js";
 import { patientDuplicateDecisions } from "../../db/patientsSchema.js";
+import { withSuperuserBypass } from "../../db/rls.js";
 import {
 	appointments,
 	clinics,
@@ -16,26 +18,27 @@ import {
 	visits,
 } from "../../db/schema.js";
 import { registerPatientDuplicateRoutes } from "../../routes/patientDuplicates.js";
+import { authTokenSecret, resetAuthSecretCacheForTests } from "../../security/authSecret.js";
+import {
+	CLINIC_TOKEN_HEADER,
+	invalidateStaffSessionCache,
+	ORGANIZATION_HEADER,
+	STAFF_TOKEN_HEADER,
+} from "../../security/identity.js";
+import { issueStaffSession } from "../../security/staffSessionService.js";
 import { nameKey } from "../../services/patients/duplicateDetection.js";
 import { patientReferenceColumns } from "../../services/patients/patientMerge.js";
-import { withSuperuserBypass } from "../../db/rls.js";
+import { signToken } from "../../utils/cryptoHelper.js";
 import {
+	fixtureUuid,
 	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "../support/fixtureOrganizations.js";
+import { withTxLocalRlsTesterRole } from "../support/rlsTesterRole.js";
 import { createTenantTestApp } from "../support/tenantTestApp.js";
-import { signToken } from "../../utils/cryptoHelper.js";
-import { authTokenSecret } from "../../security/authSecret.js";
-import { invalidateStaffSessionCache } from "../../security/identity.js";
-import { issueStaffSession } from "../../security/staffSessionService.js";
 
 /**
- * Разбор дублей пациентов.
- *
- * ЗАЧЕМ ПО ЖИВОЙ БАЗЕ. Слияние переносит ссылки в 46 колонках, и список
- * берётся из каталога базы в момент выполнения. На моках проверялся бы сам мок,
- * а не то, что после слияния приёмы, оплаты и визиты действительно оказались в
- * оставшейся карточке.
+ * Разбор дублей пациентов по живому PostgreSQL 18.
  *
  * ГЛАВНОЕ, ЧТО ПРОВЕРЯЕТСЯ:
  *   1. Совпадение телефона само по себе дублем не считается — родственники
@@ -44,36 +47,34 @@ import { issueStaffSession } from "../../security/staffSessionService.js";
  *   3. После слияния ни одна запись не потеряна и не осталась у дубля.
  *   4. Карточка не удаляется, а становится архивной ссылкой.
  *   5. Заполненные поля основной карточки не перетираются.
+ *   6. Подписанные токены, запрет подмены x-organization-id и FORCE RLS.
  */
 
-const ORG_ID = "dce70000-0000-4000-8000-000000000801";
-const CLINIC_ID = "dce70000-0000-4000-8000-000000000802";
-const DOCTOR_ID = "dce70000-0000-4000-8000-000000000803";
-const ALIEN_ORG_ID = "dce70000-0000-4000-8000-0000000008ff";
-const ALIEN_DOCTOR_ID = "dce70000-0000-4000-8000-0000000008fe";
-const ORG_HEADERS: Record<string, string> = {
-	"x-organization-id": ORG_ID,
-};
-const ALIEN_ORG_HEADERS: Record<string, string> = {
-	"x-organization-id": ALIEN_ORG_ID,
-};
+const NAMESPACE = "patientDuplicates";
+const TEST_SECRET = "patient-duplicates-route-secret-".padEnd(48, "d");
+
+const ORG_ID = fixtureUuid(NAMESPACE, 1);
+const CLINIC_ID = fixtureUuid(NAMESPACE, 2);
+const DOCTOR_ID = fixtureUuid(NAMESPACE, 3);
+const ALIEN_ORG_ID = fixtureUuid(NAMESPACE, 101);
+const ALIEN_CLINIC_ID = fixtureUuid(NAMESPACE, 102);
+const ALIEN_DOCTOR_ID = fixtureUuid(NAMESPACE, 103);
 
 // Пара настоящих дублей: то же имя, та же дата рождения.
-const DUP_PRIMARY = "dce70000-0000-4000-8000-000000000811";
-const DUP_SECOND = "dce70000-0000-4000-8000-000000000812";
+const DUP_PRIMARY = fixtureUuid(NAMESPACE, 11);
+const DUP_SECOND = fixtureUuid(NAMESPACE, 12);
 // Родственники: один телефон, разные имена и даты рождения.
-const KIN_MOTHER = "dce70000-0000-4000-8000-000000000821";
-const KIN_CHILD = "dce70000-0000-4000-8000-000000000822";
+const KIN_MOTHER = fixtureUuid(NAMESPACE, 21);
+const KIN_CHILD = fixtureUuid(NAMESPACE, 22);
 // Полные тёзки с разными датами рождения — разные люди.
-const TWIN_A = "dce70000-0000-4000-8000-000000000831";
-const TWIN_B = "dce70000-0000-4000-8000-000000000832";
+const TWIN_A = fixtureUuid(NAMESPACE, 31);
+const TWIN_B = fixtureUuid(NAMESPACE, 32);
 
-function isMissingDatabase(error: unknown): boolean {
-	const message = error instanceof Error ? error.message : String(error);
-	return /ECONNREFUSED|ENOTFOUND|password authentication|does not exist|getaddrinfo|Connection terminated/i.test(
-		message,
-	);
-}
+const VISIT_ID = fixtureUuid(NAMESPACE, 41);
+const APPOINTMENT_ID = fixtureUuid(NAMESPACE, 51);
+const PAYMENT_ID = fixtureUuid(NAMESPACE, 61);
+const PAT_X = fixtureUuid(NAMESPACE, 71);
+const PAT_Y = fixtureUuid(NAMESPACE, 72);
 
 describe("нормализация имени", () => {
 	test("регистр, «ё» и лишние пробелы не мешают сравнению", () => {
@@ -82,7 +83,6 @@ describe("нормализация имени", () => {
 			nameKey("иванов петр сергеевич"),
 		);
 		assert.equal(nameKey("СЕМЁНОВА Анна"), nameKey("Семенова Анна"));
-		// Знаки препинания выкидываются, дефис нормализуется в пробел с сортировкой токенов.
 		assert.equal(nameKey("Петрова-Водкина, Анна"), "анна водкина петрова");
 		assert.equal(
 			nameKey("Петрова-Водкина, Анна"),
@@ -92,20 +92,9 @@ describe("нормализация имени", () => {
 });
 
 describe("связи карточки пациента в базе", () => {
-	let databaseAvailable = true;
-
 	test("список ссылок берётся из каталога и не пуст", async () => {
-		let columns: Awaited<ReturnType<typeof patientReferenceColumns>>;
-		try {
-			columns = await withSuperuserBypass((tx) => patientReferenceColumns(tx));
-		} catch (error) {
-			if (!isMissingDatabase(error)) throw error;
-			databaseAvailable = false;
-			assert.fail("PostgreSQL 18 недоступен для теста");
-		}
+		const columns = await withSuperuserBypass((tx) => patientReferenceColumns(tx));
 
-		// Зашивать список в код нельзя: добавят таблицу — слияние начнёт оставлять
-		// сирот. Проверяем, что каталог читается и в нём есть ключевые таблицы.
 		assert.ok(
 			columns.length >= 30,
 			`найдено всего ${columns.length} ссылок — каталог прочитан не полностью`,
@@ -123,250 +112,242 @@ describe("связи карточки пациента в базе", () => {
 		]) {
 			assert.ok(names.has(required), `в списке ссылок нет ${required}`);
 		}
-		void databaseAvailable;
 	});
 });
 
 describe("поиск и слияние дублей", () => {
-	let app: FastifyInstance;
-	let databaseAvailable = true;
-	const originalEnv = { ...process.env };
-	const visitId = "dce70000-0000-4000-8000-000000000841";
-	const paymentId = "dce70000-0000-4000-8000-000000000861";
+	const savedEnv = {
+		NODE_ENV: process.env.NODE_ENV,
+		DENTE_DEV_ALLOW_HEADER_ORG: process.env.DENTE_DEV_ALLOW_HEADER_ORG,
+		DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS:
+			process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS,
+		DENTE_CLINICAL_ALLOW_UNGUARDED_READS:
+			process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS,
+		DENTE_CLINICAL_ADMIN_SECRET: process.env.DENTE_CLINICAL_ADMIN_SECRET,
+		AUTH_TOKEN_SECRET: process.env.AUTH_TOKEN_SECRET,
+	};
 
-	/**
-	 * Одна и та же уборка до засева и после прогона — иначе она не уборка.
-	 *
-	 * Под тенант-контекстом: без `app.current_tenant` под FORCE RLS ни `DELETE`,
-	 * ни `UPDATE` не видят ни одной строки клиники и снимают ноль, ошибкой это не
-	 * считается. Контекст заодно сужает удаление до своего арендатора.
-	 */
-	async function purgeFixtures(): Promise<void> {
+	let app: FastifyInstance;
+	let clinicToken = "";
+	let staffToken = "";
+	let alienClinicToken = "";
+	let alienStaffToken = "";
+
+	function orgHeaders(withIdempotency = false): Record<string, string> {
+		return {
+			[CLINIC_TOKEN_HEADER]: clinicToken,
+			[STAFF_TOKEN_HEADER]: staffToken,
+			...(withIdempotency ? { "idempotency-key": randomUUID() } : {}),
+		};
+	}
+
+	function alienHeaders(
+		withIdempotency = false,
+		spoofOrgId?: string,
+	): Record<string, string> {
+		return {
+			[CLINIC_TOKEN_HEADER]: alienClinicToken,
+			[STAFF_TOKEN_HEADER]: alienStaffToken,
+			...(withIdempotency ? { "idempotency-key": randomUUID() } : {}),
+			...(spoofOrgId
+				? { [ORGANIZATION_HEADER]: spoofOrgId, organizationid: spoofOrgId }
+				: {}),
+		};
+	}
+
+	async function resetPatientsAndPurge(): Promise<void> {
 		await withFixtureTenant(ORG_ID, async () => {
-			await db
-				.delete(patientDuplicateDecisions)
-				.where(eq(patientDuplicateDecisions.organizationId, ORG_ID));
-			await db
-				.delete(patientArchiveReasonsAndBlacklists)
-				.where(eq(patientArchiveReasonsAndBlacklists.organizationId, ORG_ID));
-			await db
-				.delete(patientCommunicationConsents)
-				.where(eq(patientCommunicationConsents.organizationId, ORG_ID));
-			await db.delete(payments).where(eq(payments.organizationId, ORG_ID));
-			await db.delete(visits).where(eq(visits.organizationId, ORG_ID));
-			await db
-				.delete(appointments)
-				.where(eq(appointments.organizationId, ORG_ID));
-			// Ссылка карточки на карточку снимается до удаления: иначе своя же FK.
+			// Ссылка карточки на карточку снимается до каталожной уборки.
 			await db
 				.update(patients)
 				.set({ mergedIntoPatientId: null })
 				.where(eq(patients.organizationId, ORG_ID));
-			await db.delete(patients).where(eq(patients.organizationId, ORG_ID));
-			// audit_events открыт только на дозапись (триггер audit_log_append_only_guard),
-			// поэтому статические фикстуры users/clinics/organizations сохраняем между прогонами
-			// (перед засевом используются вставки с onConflictDoNothing).
 		});
+		await purgeFixtureOrganizations([ORG_ID, ALIEN_ORG_ID]);
 	}
 
 	before(async () => {
-		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS = "1";
-		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS = "1";
-		process.env.DENTE_DEV_ALLOW_HEADER_ORG = "1";
-		process.env.NODE_ENV = "development";
+		process.env.NODE_ENV = "test";
+		process.env.DENTE_DEV_ALLOW_HEADER_ORG = "0";
+		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS = "0";
+		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS = "0";
+		Reflect.deleteProperty(process.env, "DENTE_CLINICAL_ADMIN_SECRET");
+		process.env.AUTH_TOKEN_SECRET = TEST_SECRET;
+		resetAuthSecretCacheForTests();
 
-		// Оба хука боевого server.ts: организация из запроса кладётся в
-		// request.tenantId, а обработчик оборачивается в withTenantReadCtx/withTenantWriteCtx. Без второго
-		// маршрут под FORCE RLS не увидел бы ни одной карточки и списки дублей
-		// приходили бы пустыми.
 		app = createTenantTestApp();
 		await registerPatientDuplicateRoutes(app);
+		await app.ready();
 
-		try {
-			/*
-			 * Уборка ПЕРЕД засевом. Здесь она критична вдвойне: слияние ПЕРЕПИСЫВАЕТ
-			 * фикстуры — переносит ссылки, ставит карточке статус archived и
-			 * mergedIntoPatientId. Остаток от упавшего прогона означает, что второй
-			 * прогон начинает с УЖЕ ОБЪЕДИНЁННЫХ карточек, и onConflictDoNothing по
-			 * их id молча оставляет их такими: «слияние переносит все записи»
-			 * получает 409 «уже объединена» вместо 200.
-			 */
-			await purgeFixtures();
+		await resetPatientsAndPurge();
 
-			/*
-			 * Весь сев — под тенант-контекстом клиники. Под FORCE RLS в WITH CHECK
-			 * тенант-таблиц дизъюнкта обхода нет: вставка без `app.current_tenant`
-			 * отвергается кодом 42501 на каждой из этих таблиц.
-			 */
-			await withFixtureTenant(ORG_ID, async () => {
-				await db
-					.insert(organizations)
-					.values({ id: ORG_ID, name: "Клиника дублей" })
-					.onConflictDoNothing();
-				await db
-					.insert(clinics)
-					.values({
-						id: CLINIC_ID,
-						organizationId: ORG_ID,
-						name: "Главная",
-						timezone: "Europe/Moscow",
-					})
-					.onConflictDoNothing();
-				await db
-					.insert(users)
-					.values({
-						id: DOCTOR_ID,
-						organizationId: ORG_ID,
-						fullName: "Врач Тестовый",
-						role: "doctor",
-						isActive: true,
-					})
-					.onConflictDoNothing();
+		await withFixtureTenant(ORG_ID, async () => {
+			await db
+				.insert(organizations)
+				.values({ id: ORG_ID, name: "Клиника дублей" })
+				.onConflictDoNothing();
+			await db
+				.insert(clinics)
+				.values({
+					id: CLINIC_ID,
+					organizationId: ORG_ID,
+					name: "Главная",
+					timezone: "Europe/Moscow",
+				})
+				.onConflictDoNothing();
+			await db
+				.insert(users)
+				.values({
+					id: DOCTOR_ID,
+					organizationId: ORG_ID,
+					fullName: "Врач Тестовый",
+					role: "doctor",
+					isActive: true,
+				})
+				.onConflictDoNothing();
 
-				await db
-					.insert(patients)
-					.values([
-						// Дубли: то же имя, та же дата рождения. У основной нет телефона —
-						// проверим, что он подтянется из дубля.
-						{
-							id: DUP_PRIMARY,
-							organizationId: ORG_ID,
-							fullName: "Орлова Марина Петровна",
-							birthDate: "1985-04-12",
-							phone: null,
-							notes: "Аллергия на лидокаин",
-						},
-						{
-							id: DUP_SECOND,
-							organizationId: ORG_ID,
-							fullName: "орлова  марина петровна",
-							birthDate: "1985-04-12",
-							phone: "+7 916 500-10-20",
-							email: "orlova@example.ru",
-						},
-						// Родственники на одном номере.
-						{
-							id: KIN_MOTHER,
-							organizationId: ORG_ID,
-							fullName: "Ковалёва Ольга Ивановна",
-							birthDate: "1978-02-03",
-							phone: "+7 916 700-30-40",
-						},
-						{
-							id: KIN_CHILD,
-							organizationId: ORG_ID,
-							fullName: "Ковалёв Артём Сергеевич",
-							birthDate: "2012-09-15",
-							phone: "89167003040",
-						},
-						// Полные тёзки, даты рождения разные.
-						{
-							id: TWIN_A,
-							organizationId: ORG_ID,
-							fullName: "Смирнов Иван Иванович",
-							birthDate: "1990-01-01",
-						},
-						{
-							id: TWIN_B,
-							organizationId: ORG_ID,
-							fullName: "Смирнов Иван Иванович",
-							birthDate: "1975-06-20",
-						},
-					])
-					.onConflictDoNothing();
+			await db
+				.insert(patients)
+				.values([
+					{
+						id: DUP_PRIMARY,
+						organizationId: ORG_ID,
+						fullName: "Орлова Марина Петровна",
+						birthDate: "1985-04-12",
+						phone: null,
+						notes: "Аллергия на лидокаин",
+					},
+					{
+						id: DUP_SECOND,
+						organizationId: ORG_ID,
+						fullName: "орлова  марина петровна",
+						birthDate: "1985-04-12",
+						phone: "+7 916 500-10-20",
+						email: "orlova@example.ru",
+					},
+					{
+						id: KIN_MOTHER,
+						organizationId: ORG_ID,
+						fullName: "Ковалёва Ольга Ивановна",
+						birthDate: "1978-02-03",
+						phone: "+7 916 700-30-40",
+					},
+					{
+						id: KIN_CHILD,
+						organizationId: ORG_ID,
+						fullName: "Ковалёв Артём Сергеевич",
+						birthDate: "2012-09-15",
+						phone: "89167003040",
+					},
+					{
+						id: TWIN_A,
+						organizationId: ORG_ID,
+						fullName: "Смирнов Иван Иванович",
+						birthDate: "1990-01-01",
+					},
+					{
+						id: TWIN_B,
+						organizationId: ORG_ID,
+						fullName: "Смирнов Иван Иванович",
+						birthDate: "1975-06-20",
+					},
+				])
+				.onConflictDoNothing();
 
-				// У дубля есть приём, визит, оплата и согласие — всё это должно
-				// оказаться в основной карточке.
-				await db
-					.insert(appointments)
-					.values({
-						id: "dce70000-0000-4000-8000-000000000851",
+			await db
+				.insert(appointments)
+				.values({
+					id: APPOINTMENT_ID,
+					organizationId: ORG_ID,
+					patientId: DUP_SECOND,
+					doctorUserId: DOCTOR_ID,
+					status: "completed",
+					startsAt: new Date("2026-07-10T09:00:00Z"),
+					endsAt: new Date("2026-07-10T10:00:00Z"),
+				})
+				.onConflictDoNothing();
+			await db
+				.insert(visits)
+				.values({
+					id: VISIT_ID,
+					organizationId: ORG_ID,
+					patientId: DUP_SECOND,
+					status: "signed",
+				})
+				.onConflictDoNothing();
+			await db
+				.insert(payments)
+				.values({
+					id: PAYMENT_ID,
+					organizationId: ORG_ID,
+					patientId: DUP_SECOND,
+					visitId: VISIT_ID,
+					amountKopecks: 540_000n,
+					status: "paid",
+				})
+				.onConflictDoNothing();
+			await db
+				.insert(patientCommunicationConsents)
+				.values([
+					{
 						organizationId: ORG_ID,
-						patientId: DUP_SECOND,
-						doctorUserId: DOCTOR_ID,
-						status: "completed",
-						startsAt: new Date("2026-07-10T09:00:00Z"),
-						endsAt: new Date("2026-07-10T10:00:00Z"),
-					})
-					.onConflictDoNothing();
-				await db
-					.insert(visits)
-					.values({
-						id: visitId,
-						organizationId: ORG_ID,
-						patientId: DUP_SECOND,
-						status: "signed",
-					})
-					.onConflictDoNothing();
-				/*
-				 * У ОПЛАТЫ ИДЕНТИФИКАТОР ЗАДАН ЯВНО.
-				 *
-				 * У payments только первичный ключ defaultRandom() и НИ ОДНОГО
-				 * уникального ограничения — есть лишь обычный индекс по (org, paid_at).
-				 * Без явного id вставка каждый раз получала новый ключ, конфликта не
-				 * возникало никогда, и onConflictDoNothing() не отсекал ничего. Прогон,
-				 * упавший до after(), оставлял оплату в базе, следующий добавлял вторую —
-				 * а ниже стоит `movedPayments.length === 1`, то есть тест краснел бы на
-				 * верном слиянии.
-				 *
-				 * Согласия ниже трогать не нужно: у patient_communication_consents есть
-				 * unique(org, patient, channel, scope), по нему onConflictDoNothing()
-				 * действительно срабатывает и без id.
-				 */
-				await db
-					.insert(payments)
-					.values({
-						id: paymentId,
+						patientId: DUP_PRIMARY,
+						channel: "sms",
+						scope: "service",
+						state: "granted",
+						source: "contract",
+					},
+					{
 						organizationId: ORG_ID,
 						patientId: DUP_SECOND,
-						visitId,
-						amountKopecks: 540_000n,
-						status: "paid",
-					})
-					.onConflictDoNothing();
-				// Согласие есть у ОБОИХ по одному каналу — это конфликт уникальности,
-				// который слияние обязано разобрать.
-				await db
-					.insert(patientCommunicationConsents)
-					.values([
-						{
-							organizationId: ORG_ID,
-							patientId: DUP_PRIMARY,
-							channel: "sms",
-							scope: "service",
-							state: "granted",
-							source: "contract",
-						},
-						{
-							organizationId: ORG_ID,
-							patientId: DUP_SECOND,
-							channel: "sms",
-							scope: "service",
-							state: "revoked",
-							source: "staff",
-						},
-					])
-					.onConflictDoNothing();
-			});
+						channel: "sms",
+						scope: "service",
+						state: "revoked",
+						source: "staff",
+					},
+				])
+				.onConflictDoNothing();
+		});
 
-			await withFixtureTenant(ALIEN_ORG_ID, async (tx) => {
-				await tx
-					.insert(organizations)
-					.values({ id: ALIEN_ORG_ID, name: "Чужая клиника дублей" })
-					.onConflictDoNothing();
-				await tx
-					.insert(users)
-					.values({
-						id: ALIEN_DOCTOR_ID,
-						organizationId: ALIEN_ORG_ID,
-						fullName: "Чужой Врач Тестовый",
-						role: "doctor",
-						isActive: true,
-					})
-					.onConflictDoNothing();
-			});
+		await withFixtureTenant(ALIEN_ORG_ID, async (tx) => {
+			await tx
+				.insert(organizations)
+				.values({ id: ALIEN_ORG_ID, name: "Чужая клиника дублей" })
+				.onConflictDoNothing();
+			await tx
+				.insert(clinics)
+				.values({
+					id: ALIEN_CLINIC_ID,
+					organizationId: ALIEN_ORG_ID,
+					name: "Чужой филиал",
+				})
+				.onConflictDoNothing();
+			await tx
+				.insert(users)
+				.values({
+					id: ALIEN_DOCTOR_ID,
+					organizationId: ALIEN_ORG_ID,
+					fullName: "Чужой Врач Тестовый",
+					role: "doctor",
+					isActive: true,
+				})
+				.onConflictDoNothing();
+		});
 
-			const doctorSession = await issueStaffSession({
+		const secret = authTokenSecret();
+		clinicToken = signToken(
+			{ organizationId: ORG_ID, clinicId: CLINIC_ID, type: "clinic" },
+			secret,
+			3600,
+		);
+		alienClinicToken = signToken(
+			{ organizationId: ALIEN_ORG_ID, clinicId: ALIEN_CLINIC_ID, type: "clinic" },
+			secret,
+			3600,
+		);
+
+		staffToken = (
+			await issueStaffSession({
 				organizationId: ORG_ID,
 				user: {
 					id: DOCTOR_ID,
@@ -375,14 +356,11 @@ describe("поиск и слияние дублей", () => {
 					isMedicalWorker: true,
 					canSignMedicalRecords: true,
 				},
-			});
-			ORG_HEADERS["x-dente-clinic-token"] = signToken(
-				{ organizationId: ORG_ID },
-				authTokenSecret(),
-			);
-			ORG_HEADERS["x-dente-staff-token"] = doctorSession.staffToken;
+			})
+		).staffToken;
 
-			const alienSession = await issueStaffSession({
+		alienStaffToken = (
+			await issueStaffSession({
 				organizationId: ALIEN_ORG_ID,
 				user: {
 					id: ALIEN_DOCTOR_ID,
@@ -391,36 +369,30 @@ describe("поиск и слияние дублей", () => {
 					isMedicalWorker: true,
 					canSignMedicalRecords: true,
 				},
-			});
-			ALIEN_ORG_HEADERS["x-dente-clinic-token"] = signToken(
-				{ organizationId: ALIEN_ORG_ID },
-				authTokenSecret(),
-			);
-			ALIEN_ORG_HEADERS["x-dente-staff-token"] = alienSession.staffToken;
-		} catch (error) {
-			if (!isMissingDatabase(error)) throw error;
-			databaseAvailable = false;
-		}
+			})
+		).staffToken;
 	});
 
 	after(async () => {
 		invalidateStaffSessionCache(DOCTOR_ID, ORG_ID);
 		invalidateStaffSessionCache(ALIEN_DOCTOR_ID, ALIEN_ORG_ID);
-		if (databaseAvailable) {
-			await purgeFixtures();
-			await purgeFixtureOrganizations([ALIEN_ORG_ID]);
+		await resetPatientsAndPurge();
+		await app?.close();
+		for (const [k, v] of Object.entries(savedEnv)) {
+			if (v === undefined) {
+				Reflect.deleteProperty(process.env, k);
+			} else {
+				process.env[k] = v;
+			}
 		}
-		await app.close();
-		process.env = originalEnv;
+		resetAuthSecretCacheForTests();
 	});
 
 	test("настоящий дубль находится с высокой уверенностью", async () => {
-		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
-
 		const response = await app.inject({
 			method: "GET",
 			url: "/api/patients/duplicates",
-			headers: ORG_HEADERS,
+			headers: orgHeaders(),
 		});
 		assert.equal(response.statusCode, 200, response.body);
 		const body = JSON.parse(response.body);
@@ -441,12 +413,10 @@ describe("поиск и слияние дублей", () => {
 	});
 
 	test("родственники на одном номере — не дубль, и это сказано словами", async () => {
-		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
-
 		const response = await app.inject({
 			method: "GET",
 			url: "/api/patients/duplicates",
-			headers: ORG_HEADERS,
+			headers: orgHeaders(),
 		});
 		const body = JSON.parse(response.body);
 
@@ -457,7 +427,6 @@ describe("поиск и слияние дублей", () => {
 				) &&
 				[candidate.leftPatientId, candidate.rightPatientId].includes(KIN_CHILD),
 		);
-		// Даты рождения разные — такую пару вообще не предлагаем.
 		assert.equal(
 			pair,
 			undefined,
@@ -467,12 +436,10 @@ describe("поиск и слияние дублей", () => {
 	});
 
 	test("полные тёзки с разными датами рождения не предлагаются", async () => {
-		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
-
 		const response = await app.inject({
 			method: "GET",
 			url: "/api/patients/duplicates",
-			headers: ORG_HEADERS,
+			headers: orgHeaders(),
 		});
 		const body = JSON.parse(response.body);
 		const pair = body.candidates.find(
@@ -484,12 +451,10 @@ describe("поиск и слияние дублей", () => {
 	});
 
 	test("«это разные люди» запоминается и пара исчезает из списка", async () => {
-		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
-
 		const dismissed = await app.inject({
 			method: "POST",
 			url: "/api/patients/duplicates/dismiss",
-			headers: ORG_HEADERS,
+			headers: orgHeaders(true),
 			payload: {
 				leftPatientId: TWIN_A,
 				rightPatientId: TWIN_B,
@@ -501,18 +466,16 @@ describe("поиск и слияние дублей", () => {
 		const response = await app.inject({
 			method: "GET",
 			url: "/api/patients/duplicates",
-			headers: ORG_HEADERS,
+			headers: orgHeaders(),
 		});
 		assert.ok(JSON.parse(response.body).dismissedPairs >= 1);
 	});
 
 	test("слияние переносит все записи и ничего не теряет", async () => {
-		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
-
 		const response = await app.inject({
 			method: "POST",
 			url: "/api/patients/duplicates/merge",
-			headers: ORG_HEADERS,
+			headers: orgHeaders(true),
 			payload: {
 				primaryPatientId: DUP_PRIMARY,
 				duplicatePatientId: DUP_SECOND,
@@ -523,12 +486,6 @@ describe("поиск и слияние дублей", () => {
 		const body = JSON.parse(response.body);
 		assert.equal(body.ok, true);
 
-		/*
-		 * Сверка по базе идёт под тенант-контекстом клиники. Без него SELECT под
-		 * FORCE RLS не видит ни одной строки: «перенесено» читалось бы как ноль
-		 * строк у основной карточки, а «у дубля не осталось ничего» проходило бы
-		 * при любом содержимом базы — то есть перестало бы быть проверкой.
-		 */
 		const movedAppointments = await withFixtureTenant(ORG_ID, async () =>
 			db
 				.select({ id: appointments.id })
@@ -569,7 +526,6 @@ describe("поиск и слияние дублей", () => {
 		);
 		assert.equal(movedVisits.length, 1);
 
-		// У дубля не осталось ничего.
 		const leftoverAppointments = await withFixtureTenant(ORG_ID, async () =>
 			db
 				.select({ id: appointments.id })
@@ -585,7 +541,6 @@ describe("поиск и слияние дублей", () => {
 		);
 		assert.equal(leftoverPayments.length, 0);
 
-		// Ответ перечисляет перенесённое, а не говорит «готово».
 		assert.ok(
 			body.movedRows["appointments.patient_id"] >= 1,
 			JSON.stringify(body.movedRows),
@@ -594,13 +549,6 @@ describe("поиск и слияние дублей", () => {
 	});
 
 	test("конфликт согласий разобран в пользу основной карточки", async () => {
-		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
-
-		// У обоих было согласие по SMS: у основной granted, у дубля revoked.
-		// Уникальность не позволяет держать оба — остаться должно согласие
-		// основной карточки, ту, которую администратор оставляет жить.
-		// Чтение под контекстом: без него список согласий пришёл бы пустым, и
-		// `consents.length === 1` упало бы на верно разобранном конфликте.
 		const consents = await withFixtureTenant(ORG_ID, async () =>
 			db
 				.select({ state: patientCommunicationConsents.state })
@@ -618,10 +566,6 @@ describe("поиск и слияние дублей", () => {
 	});
 
 	test("карточка не удалена, а стала архивной ссылкой", async () => {
-		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
-
-		// Под контекстом клиники: без него карточка не видна, и «карточка дубля
-		// удалена — этого делать нельзя» прозвучало бы о политике, а не о слиянии.
 		const [merged] = await withFixtureTenant(ORG_ID, async () =>
 			db
 				.select({
@@ -633,8 +577,6 @@ describe("поиск и слияние дублей", () => {
 				.where(eq(patients.id, DUP_SECOND)),
 		);
 
-		// Медицинские данные не удаляются: карточка остаётся и объясняет, куда
-		// объединена.
 		assert.ok(merged, "карточка дубля удалена — этого делать нельзя");
 		assert.equal(merged?.status, "archived");
 		assert.equal(merged?.mergedInto, DUP_PRIMARY);
@@ -642,10 +584,6 @@ describe("поиск и слияние дублей", () => {
 	});
 
 	test("пустые поля основной карточки дозаполнены, заполненные не тронуты", async () => {
-		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
-
-		// Тот же контекст, что и у маршрута: иначе основная карточка не читается
-		// вовсе и сверять дозаполненные поля было бы не с чем.
 		const [primary] = await withFixtureTenant(ORG_ID, async () =>
 			db
 				.select({
@@ -657,10 +595,8 @@ describe("поиск и слияние дублей", () => {
 				.where(eq(patients.id, DUP_PRIMARY)),
 		);
 
-		// Телефона и почты не было — подтянулись из дубля.
 		assert.equal(primary?.phone, "+7 916 500-10-20");
 		assert.equal(primary?.email, "orlova@example.ru");
-		// Заметка про аллергию сохранена: её нельзя терять ни при каких условиях.
 		assert.ok(
 			primary?.notes?.includes("Аллергия на лидокаин"),
 			primary?.notes ?? "",
@@ -668,12 +604,10 @@ describe("поиск и слияние дублей", () => {
 	});
 
 	test("повторное слияние той же карточки отклоняется", async () => {
-		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
-
 		const response = await app.inject({
 			method: "POST",
 			url: "/api/patients/duplicates/merge",
-			headers: ORG_HEADERS,
+			headers: orgHeaders(true),
 			payload: {
 				primaryPatientId: DUP_PRIMARY,
 				duplicatePatientId: DUP_SECOND,
@@ -684,24 +618,20 @@ describe("поиск и слияние дублей", () => {
 	});
 
 	test("слияние карточки с самой собой отклоняется", async () => {
-		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
-
 		const response = await app.inject({
 			method: "POST",
 			url: "/api/patients/duplicates/merge",
-			headers: ORG_HEADERS,
+			headers: orgHeaders(true),
 			payload: { primaryPatientId: KIN_MOTHER, duplicatePatientId: KIN_MOTHER },
 		});
 		assert.equal(response.statusCode, 400, response.body);
 	});
 
 	test("карточка чужой организации не сливается", async () => {
-		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
-
 		const response = await app.inject({
 			method: "POST",
 			url: "/api/patients/duplicates/merge",
-			headers: ALIEN_ORG_HEADERS,
+			headers: alienHeaders(true, ORG_ID),
 			payload: { primaryPatientId: KIN_MOTHER, duplicatePatientId: KIN_CHILD },
 		});
 		assert.equal(response.statusCode, 409, response.body);
@@ -709,25 +639,20 @@ describe("поиск и слияние дублей", () => {
 	});
 
 	test("дубли конкретной карточки доступны отдельно", async () => {
-		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
-
 		const response = await app.inject({
 			method: "GET",
 			url: `/api/patients/${KIN_MOTHER}/duplicates`,
-			headers: ORG_HEADERS,
+			headers: orgHeaders(),
 		});
 		assert.equal(response.statusCode, 200, response.body);
 		assert.equal(JSON.parse(response.body).patientId, KIN_MOTHER);
 	});
 
 	test("обратное слияние в уже объединённую карточку (B -> A) отклоняется", async () => {
-		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
-
-		// Попытка объединить DUP_PRIMARY в DUP_SECOND (где DUP_SECOND уже объединен в DUP_PRIMARY)
 		const response = await app.inject({
 			method: "POST",
 			url: "/api/patients/duplicates/merge",
-			headers: ORG_HEADERS,
+			headers: orgHeaders(true),
 			payload: {
 				primaryPatientId: DUP_SECOND,
 				duplicatePatientId: DUP_PRIMARY,
@@ -743,11 +668,6 @@ describe("поиск и слияние дублей", () => {
 	});
 
 	test("параллельные встречные слияния (A -> B и B -> A) не вызывают deadlock и не создают цикл", async () => {
-		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
-
-		const PAT_X = "dce70000-0000-4000-8000-000000000841";
-		const PAT_Y = "dce70000-0000-4000-8000-000000000842";
-
 		await withFixtureTenant(ORG_ID, async () => {
 			await db.insert(patients).values([
 				{
@@ -767,12 +687,11 @@ describe("поиск и слияние дублей", () => {
 			]);
 		});
 
-		// Одновременно запускаем слияние X -> Y и Y -> X
 		const [res1, res2] = await Promise.all([
 			app.inject({
 				method: "POST",
 				url: "/api/patients/duplicates/merge",
-				headers: ORG_HEADERS,
+				headers: orgHeaders(true),
 				payload: {
 					primaryPatientId: PAT_Y,
 					duplicatePatientId: PAT_X,
@@ -781,7 +700,7 @@ describe("поиск и слияние дублей", () => {
 			app.inject({
 				method: "POST",
 				url: "/api/patients/duplicates/merge",
-				headers: ORG_HEADERS,
+				headers: orgHeaders(true),
 				payload: {
 					primaryPatientId: PAT_X,
 					duplicatePatientId: PAT_Y,
@@ -796,12 +715,20 @@ describe("поиск и слияние дублей", () => {
 			`Ожидались статусы [200, 409], получены: [${res1.statusCode}, ${res2.statusCode}]`,
 		);
 
-		// Проверяем физическое состояние в БД: отсутствие циклов!
 		const dbRows = await withFixtureTenant(ORG_ID, async () =>
 			db
-				.select({ id: patients.id, mergedInto: patients.mergedIntoPatientId, status: patients.status })
+				.select({
+					id: patients.id,
+					mergedInto: patients.mergedIntoPatientId,
+					status: patients.status,
+				})
 				.from(patients)
-				.where(and(eq(patients.organizationId, ORG_ID), sql`${patients.id} in (${PAT_X}, ${PAT_Y})`)),
+				.where(
+					and(
+						eq(patients.organizationId, ORG_ID),
+						inArray(patients.id, [PAT_X, PAT_Y]),
+					),
+				),
 		);
 
 		const dbX = dbRows.find((r) => r.id === PAT_X);
@@ -812,6 +739,146 @@ describe("поиск и слияние дублей", () => {
 		assert.ok(
 			!(dbX.mergedInto === PAT_Y && dbY.mergedInto === PAT_X),
 			"КРИТИЧЕСКИЙ БРАК: Обнаружен взаимный цикл слияния X <-> Y!",
+		);
+	});
+
+	test("FORCE RLS и защита от подмены x-organization-id для всех 4 маршрутов дублей", async () => {
+		for (const req of [
+			{ method: "GET" as const, url: "/api/patients/duplicates" },
+			{ method: "GET" as const, url: `/api/patients/${KIN_MOTHER}/duplicates` },
+			{
+				method: "POST" as const,
+				url: "/api/patients/duplicates/merge",
+				payload: { primaryPatientId: KIN_MOTHER, duplicatePatientId: KIN_CHILD },
+			},
+			{
+				method: "POST" as const,
+				url: "/api/patients/duplicates/dismiss",
+				payload: { leftPatientId: KIN_MOTHER, rightPatientId: KIN_CHILD },
+			},
+		]) {
+			const unauth = await app.inject({
+				method: req.method,
+				url: req.url,
+				headers: {
+					[ORGANIZATION_HEADER]: ORG_ID,
+					organizationid: ORG_ID,
+					...(req.method === "POST" ? { "idempotency-key": randomUUID() } : {}),
+				},
+				...(req.payload ? { payload: req.payload } : {}),
+			});
+			assert.equal(unauth.statusCode, 401, `${req.method} ${req.url}: ${unauth.body}`);
+		}
+
+		const foreignList = await app.inject({
+			method: "GET",
+			url: "/api/patients/duplicates",
+			headers: alienHeaders(false, ORG_ID),
+		});
+		assert.equal(foreignList.statusCode, 200, foreignList.body);
+		const foreignBody = foreignList.json() as {
+			candidates: Array<{ leftPatientId: string; rightPatientId: string }>;
+			dismissedPairs: number;
+		};
+		assert.equal(foreignBody.candidates.length, 0);
+		assert.equal(foreignBody.dismissedPairs, 0);
+
+		const foreignByPatient = await app.inject({
+			method: "GET",
+			url: `/api/patients/${KIN_MOTHER}/duplicates`,
+			headers: alienHeaders(false, ORG_ID),
+		});
+		assert.equal(foreignByPatient.statusCode, 404, foreignByPatient.body);
+
+		const foreignDismiss = await app.inject({
+			method: "POST",
+			url: "/api/patients/duplicates/dismiss",
+			headers: alienHeaders(true, ORG_ID),
+			payload: { leftPatientId: KIN_MOTHER, rightPatientId: KIN_CHILD },
+		});
+		assert.equal(foreignDismiss.statusCode, 404, foreignDismiss.body);
+
+		const foreignMerge = await app.inject({
+			method: "POST",
+			url: "/api/patients/duplicates/merge",
+			headers: alienHeaders(true, ORG_ID),
+			payload: { primaryPatientId: KIN_MOTHER, duplicatePatientId: KIN_CHILD },
+		});
+		assert.equal(foreignMerge.statusCode, 409, foreignMerge.body);
+
+		const tables = [
+			"patients",
+			"patient_duplicate_decisions",
+			"patient_archive_reasons_and_blacklists",
+			"appointments",
+			"visits",
+			"payments",
+			"patient_communication_consents",
+		];
+
+		await withTxLocalRlsTesterRole(
+			{ tenantId: ALIEN_ORG_ID, selectTables: tables },
+			async (tx) => {
+				assert.equal(
+					(await tx.select({ id: patients.id }).from(patients).where(eq(patients.organizationId, ORG_ID))).length,
+					0,
+				);
+				assert.equal(
+					(await tx.select({ id: patientDuplicateDecisions.id }).from(patientDuplicateDecisions).where(eq(patientDuplicateDecisions.organizationId, ORG_ID))).length,
+					0,
+				);
+				assert.equal(
+					(await tx.select({ id: patientArchiveReasonsAndBlacklists.id }).from(patientArchiveReasonsAndBlacklists).where(eq(patientArchiveReasonsAndBlacklists.organizationId, ORG_ID))).length,
+					0,
+				);
+				assert.equal(
+					(await tx.select({ id: appointments.id }).from(appointments).where(eq(appointments.organizationId, ORG_ID))).length,
+					0,
+				);
+				assert.equal(
+					(await tx.select({ id: visits.id }).from(visits).where(eq(visits.organizationId, ORG_ID))).length,
+					0,
+				);
+				assert.equal(
+					(await tx.select({ id: payments.id }).from(payments).where(eq(payments.organizationId, ORG_ID))).length,
+					0,
+				);
+				assert.equal(
+					(await tx.select({ id: patientCommunicationConsents.id }).from(patientCommunicationConsents).where(eq(patientCommunicationConsents.organizationId, ORG_ID))).length,
+					0,
+				);
+			},
+		);
+
+		await withTxLocalRlsTesterRole(
+			{ tenantId: ORG_ID, selectTables: tables },
+			async (tx) => {
+				assert.ok(
+					(await tx.select({ id: patients.id }).from(patients).where(eq(patients.organizationId, ORG_ID))).length >= 6,
+				);
+				assert.ok(
+					(await tx.select({ id: patientDuplicateDecisions.id }).from(patientDuplicateDecisions).where(eq(patientDuplicateDecisions.organizationId, ORG_ID))).length >= 2,
+				);
+				assert.ok(
+					(await tx.select({ id: patientArchiveReasonsAndBlacklists.id }).from(patientArchiveReasonsAndBlacklists).where(eq(patientArchiveReasonsAndBlacklists.organizationId, ORG_ID))).length >= 1,
+				);
+				assert.equal(
+					(await tx.select({ id: appointments.id }).from(appointments).where(eq(appointments.organizationId, ORG_ID))).length,
+					1,
+				);
+				assert.equal(
+					(await tx.select({ id: visits.id }).from(visits).where(eq(visits.organizationId, ORG_ID))).length,
+					1,
+				);
+				assert.equal(
+					(await tx.select({ id: payments.id }).from(payments).where(eq(payments.organizationId, ORG_ID))).length,
+					1,
+				);
+				assert.equal(
+					(await tx.select({ id: patientCommunicationConsents.id }).from(patientCommunicationConsents).where(eq(patientCommunicationConsents.organizationId, ORG_ID))).length,
+					1,
+				);
+			},
 		);
 	});
 });

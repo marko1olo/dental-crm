@@ -2,61 +2,106 @@
  * СТОРОЖ ТЕЛА: рекламации / задачи / чёрный список.
  *
  * Раньше тела читались bare cast'ом `request.body as { … } | null | undefined`.
- * Zod safeParse после AUTH (requireClinicOrganizationId) → 400 с прежними RU
- * текстами. Без токена — 401 AuthRequired (не 400 body oracle).
- *
- * База не нужна: все 400-пути выходят до getPatientByIdFromDb.
+ * Zod safeParse после AUTH → 400 с прежними RU текстами.
+ * Без токена (включая подменённый x-organization-id) — 401 AuthRequired.
+ * Для межтенантной изоляции проверяются чужая организация и FORCE RLS.
  */
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import { after, before, describe, test } from "node:test";
-import Fastify, { type FastifyInstance } from "fastify";
+import { eq } from "drizzle-orm";
+import type { FastifyInstance } from "fastify";
+import { inMemoryBlacklist } from "../../db/patientArchiveReasonsAndBlacklistsQuery.js";
+import {
+	clinics,
+	organizations,
+	patientArchiveReasonsAndBlacklists,
+	patientReclamations,
+	patients,
+	patientTaskTickets,
+	users,
+} from "../../db/schema.js";
 import { registerPatientRoutes } from "../../routes/patients.js";
-import { resetAuthSecretCacheForTests } from "../../security/authSecret.js";
-import { CLINIC_TOKEN_HEADER } from "../../security/identity.js";
+import { authTokenSecret, resetAuthSecretCacheForTests } from "../../security/authSecret.js";
+import {
+	CLINIC_TOKEN_HEADER,
+	invalidateStaffSessionCache,
+	ORGANIZATION_HEADER,
+	STAFF_TOKEN_HEADER,
+} from "../../security/identity.js";
+import { issueStaffSession } from "../../security/staffSessionService.js";
 import { signToken } from "../../utils/cryptoHelper.js";
-import { fixtureUuid } from "../support/fixtureOrganizations.js";
+import {
+	fixtureUuid,
+	purgeFixtureOrganizations,
+	withFixtureTenant,
+} from "../support/fixtureOrganizations.js";
+import { withTxLocalRlsTesterRole } from "../support/rlsTesterRole.js";
+import { createTenantTestApp } from "../support/tenantTestApp.js";
 
-const ORG_TOKEN = fixtureUuid("patientCardBody", 1);
-const PATIENT_ID = fixtureUuid("patientCardBody", 2);
-const RECORD_ID = fixtureUuid("patientCardBody", 3);
+const NAMESPACE = "patientCardBody";
+const ORG_ID = fixtureUuid(NAMESPACE, 1);
+const CLINIC_ID = fixtureUuid(NAMESPACE, 2);
+const HEAD_DOCTOR_ID = fixtureUuid(NAMESPACE, 3);
+const OTHER_ORG_ID = fixtureUuid(NAMESPACE, 101);
+const OTHER_CLINIC_ID = fixtureUuid(NAMESPACE, 102);
+const OTHER_HEAD_DOCTOR_ID = fixtureUuid(NAMESPACE, 103);
+const PATIENT_ID = fixtureUuid(NAMESPACE, 10);
+const RECORD_ID = fixtureUuid(NAMESPACE, 11);
 const TEST_SECRET = "jj4-patient-card-body-secret-".padEnd(48, "z");
 
-describe("пациент карта — Zod body (AUTH-first 401; empty → 400 ≠ 500)", () => {
-	const originalEnv = { ...process.env };
+describe("пациент карта — Zod body (AUTH-first 401; empty → 400 ≠ 500; FORCE RLS)", () => {
+	const savedEnv = {
+		NODE_ENV: process.env.NODE_ENV,
+		DENTE_DEV_ALLOW_HEADER_ORG: process.env.DENTE_DEV_ALLOW_HEADER_ORG,
+		DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS:
+			process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS,
+		DENTE_CLINICAL_ALLOW_UNGUARDED_READS:
+			process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS,
+		DENTE_CLINICAL_ADMIN_SECRET: process.env.DENTE_CLINICAL_ADMIN_SECRET,
+		AUTH_TOKEN_SECRET: process.env.AUTH_TOKEN_SECRET,
+	};
+
 	let app: FastifyInstance;
 	let clinicToken = "";
+	let staffToken = "";
+	let otherClinicToken = "";
+	let otherStaffToken = "";
 
 	async function inject(
 		method: "POST" | "PUT",
 		url: string,
 		opts: {
-			body?: unknown;
+			body?: Record<string, unknown>;
 			rawPayload?: string | Buffer | null;
 			withAuth?: boolean;
+			headers?: Record<string, string>;
 		} = {},
 	) {
 		const headers: Record<string, string> = {
 			"content-type": "application/json",
+			"idempotency-key": randomUUID(),
+			...opts.headers,
 		};
 		if (opts.withAuth !== false) {
 			headers[CLINIC_TOKEN_HEADER] = clinicToken;
+			headers[STAFF_TOKEN_HEADER] = staffToken;
 		}
-		const injectOpts: {
-			method: "POST" | "PUT";
-			url: string;
-			headers: Record<string, string>;
-			// biome-ignore lint/suspicious/noExplicitAny: automated suppression
-			payload?: any;
-		} = { method, url, headers };
-		if (opts.rawPayload !== undefined) {
-			if (opts.rawPayload !== null) injectOpts.payload = opts.rawPayload;
-		} else if (opts.body !== undefined) {
-			injectOpts.payload = opts.body;
-		}
-		const response = await app.inject(injectOpts);
+		const payload =
+			opts.rawPayload !== undefined
+				? (opts.rawPayload ?? undefined)
+				: opts.body;
+		const response = await app.inject(
+			payload === undefined
+				? { method, url, headers }
+				: { method, url, headers, payload },
+		);
 		let json: Record<string, unknown> = {};
 		try {
-			json = JSON.parse(response.body) as Record<string, unknown>;
+			const parsed: unknown = JSON.parse(response.body);
+			if (typeof parsed === "object" && parsed !== null && !Array.isArray(parsed)) {
+				json = parsed;
+			}
 		} catch {
 			json = {};
 		}
@@ -64,31 +109,130 @@ describe("пациент карта — Zod body (AUTH-first 401; empty → 400 
 	}
 
 	before(async () => {
-		process.env.NODE_ENV = "development";
-		process.env.DENTE_DEV_ALLOW_HEADER_ORG = "1";
-		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS = "1";
-		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS = "1";
-		delete process.env.DENTE_CLINICAL_ADMIN_SECRET;
+		process.env.NODE_ENV = "test";
+		process.env.DENTE_DEV_ALLOW_HEADER_ORG = "0";
+		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS = "0";
+		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS = "0";
+		Reflect.deleteProperty(process.env, "DENTE_CLINICAL_ADMIN_SECRET");
 		process.env.AUTH_TOKEN_SECRET = TEST_SECRET;
 		resetAuthSecretCacheForTests();
 
-		clinicToken = signToken({ organizationId: ORG_TOKEN }, TEST_SECRET, 3600);
+		inMemoryBlacklist.delete(`${ORG_ID}:${PATIENT_ID}`);
+		await purgeFixtureOrganizations([ORG_ID, OTHER_ORG_ID]);
 
-		app = Fastify({ logger: false });
+		const secret = authTokenSecret();
+		clinicToken = signToken(
+			{ organizationId: ORG_ID, clinicId: CLINIC_ID, type: "clinic" },
+			secret,
+			3600,
+		);
+		otherClinicToken = signToken(
+			{ organizationId: OTHER_ORG_ID, clinicId: OTHER_CLINIC_ID, type: "clinic" },
+			secret,
+			3600,
+		);
+
+		await withFixtureTenant(ORG_ID, async (tx) => {
+			await tx
+				.insert(organizations)
+				.values({ id: ORG_ID, name: "Клиника валидации карты" })
+				.onConflictDoNothing();
+			await tx
+				.insert(clinics)
+				.values({ id: CLINIC_ID, organizationId: ORG_ID, name: "Кабинет" })
+				.onConflictDoNothing();
+			await tx
+				.insert(users)
+				.values({
+					id: HEAD_DOCTOR_ID,
+					organizationId: ORG_ID,
+					fullName: "Главный Врач Валидации",
+					role: "head_doctor",
+					isActive: true,
+				})
+				.onConflictDoNothing();
+			await tx.insert(patients).values({
+				id: PATIENT_ID,
+				organizationId: ORG_ID,
+				fullName: "Тестов Карты Пациент",
+				birthDate: "1991-02-03",
+				phone: "+79992000010",
+			});
+		});
+
+		await withFixtureTenant(OTHER_ORG_ID, async (tx) => {
+			await tx
+				.insert(organizations)
+				.values({ id: OTHER_ORG_ID, name: "Чужая клиника валидации" })
+				.onConflictDoNothing();
+			await tx
+				.insert(clinics)
+				.values({ id: OTHER_CLINIC_ID, organizationId: OTHER_ORG_ID, name: "Чужой кабинет" })
+				.onConflictDoNothing();
+			await tx
+				.insert(users)
+				.values({
+					id: OTHER_HEAD_DOCTOR_ID,
+					organizationId: OTHER_ORG_ID,
+					fullName: "Чужой Главный Врач",
+					role: "head_doctor",
+					isActive: true,
+				})
+				.onConflictDoNothing();
+		});
+
+		staffToken = (
+			await issueStaffSession({
+				organizationId: ORG_ID,
+				user: {
+					id: HEAD_DOCTOR_ID,
+					fullName: "Главный Врач Валидации",
+					role: "head_doctor",
+					canSignMedicalRecords: true,
+					isMedicalWorker: true,
+				},
+			})
+		).staffToken;
+
+		otherStaffToken = (
+			await issueStaffSession({
+				organizationId: OTHER_ORG_ID,
+				user: {
+					id: OTHER_HEAD_DOCTOR_ID,
+					fullName: "Чужой Главный Врач",
+					role: "head_doctor",
+					canSignMedicalRecords: true,
+					isMedicalWorker: true,
+				},
+			})
+		).staffToken;
+
+		app = createTenantTestApp();
 		await registerPatientRoutes(app);
 		await app.ready();
 	});
 
 	after(async () => {
+		invalidateStaffSessionCache(HEAD_DOCTOR_ID, ORG_ID);
+		invalidateStaffSessionCache(OTHER_HEAD_DOCTOR_ID, OTHER_ORG_ID);
+		inMemoryBlacklist.delete(`${ORG_ID}:${PATIENT_ID}`);
 		await app?.close();
-		process.env = originalEnv;
+		await purgeFixtureOrganizations([ORG_ID, OTHER_ORG_ID]);
+		for (const [k, v] of Object.entries(savedEnv)) {
+			if (v === undefined) {
+				Reflect.deleteProperty(process.env, k);
+			} else {
+				process.env[k] = v;
+			}
+		}
 		resetAuthSecretCacheForTests();
 	});
 
-	test("POST reclamations без токена → 401 AuthRequired (не 400 body)", async () => {
+	test("POST reclamations без токена (и с подменённым x-organization-id) → 401 AuthRequired", async () => {
 		const r = await inject("POST", `/api/patients/${PATIENT_ID}/reclamations`, {
 			body: {},
 			withAuth: false,
+			headers: { [ORGANIZATION_HEADER]: ORG_ID, organizationid: ORG_ID },
 		});
 		assert.equal(r.statusCode, 401, r.body);
 		assert.equal(r.json.error, "AuthRequired");
@@ -104,13 +248,28 @@ describe("пациент карта — Zod body (AUTH-first 401; empty → 400 
 		assert.match(String(r.json.message), /суть жалобы|осложнения/i);
 	});
 
-	test("POST reclamations details без врача → 400 (врач)", async () => {
+	test("POST reclamations details без doctorId: со staff-токеном подставляет principal.userId (201), без staff-токена → 400", async () => {
 		const r = await inject("POST", `/api/patients/${PATIENT_ID}/reclamations`, {
-			body: { complicationDetails: "отёк после удаления" },
+			body: { complicationDetails: "отёк после удаления", doctorId: null },
 		});
-		assert.equal(r.statusCode, 400, r.body);
-		assert.equal(r.json.error, "ValidationError");
-		assert.match(String(r.json.message), /врач/i);
+		// При действующем staff-токене маршрут подставляет principal.userId как автора,
+		// поэтому проверяем clinic-токен без staff (где doctorId отсутствует и обязан быть 400).
+		assert.equal(r.statusCode, 201, r.body);
+
+		const clinicOnlyRes = await app.inject({
+			method: "POST",
+			url: `/api/patients/${PATIENT_ID}/reclamations`,
+			headers: {
+				"content-type": "application/json",
+				"idempotency-key": randomUUID(),
+				[CLINIC_TOKEN_HEADER]: clinicToken,
+			},
+			payload: { complicationDetails: "отёк после удаления" },
+		});
+		assert.equal(clinicOnlyRes.statusCode, 400, clinicOnlyRes.body);
+		const clinicOnlyBody = clinicOnlyRes.json() as { error?: string; message?: string };
+		assert.equal(clinicOnlyBody.error, "ValidationError");
+		assert.match(String(clinicOnlyBody.message), /врач/i);
 	});
 
 	test("PUT reclamation status {} → 400 (состояние инцидента)", async () => {
@@ -160,9 +319,7 @@ describe("пациент карта — Zod body (AUTH-first 401; empty → 400 
 		const r = await inject(
 			"POST",
 			`/api/patients/${PATIENT_ID}/archive-status`,
-			{
-				body: {},
-			},
+			{ body: {} },
 		);
 		assert.equal(r.statusCode, 400, r.body);
 		assert.notEqual(r.statusCode, 500);
@@ -174,9 +331,7 @@ describe("пациент карта — Zod body (AUTH-first 401; empty → 400 
 		const r = await inject(
 			"POST",
 			`/api/patients/${PATIENT_ID}/archive-status`,
-			{
-				body: { isBlacklisted: "true" },
-			},
+			{ body: { isBlacklisted: "true" } },
 		);
 		assert.equal(r.statusCode, 400, r.body);
 		assert.equal(r.json.error, "ValidationError");
@@ -189,9 +344,145 @@ describe("пациент карта — Zod body (AUTH-first 401; empty → 400 
 			{
 				body: { isBlacklisted: true },
 				withAuth: false,
+				headers: { [ORGANIZATION_HEADER]: ORG_ID, organizationid: ORG_ID },
 			},
 		);
 		assert.equal(r.statusCode, 401, r.body);
 		assert.equal(r.json.error, "AuthRequired");
+	});
+
+	test("FORCE RLS и защита от подмены x-organization-id для всех 5 мутаций карточки", async () => {
+		const createdRec = await inject("POST", `/api/patients/${PATIENT_ID}/reclamations`, {
+			body: { complicationDetails: "Инцидент для RLS", doctorId: HEAD_DOCTOR_ID },
+		});
+		assert.equal(createdRec.statusCode, 201, createdRec.body);
+		const recId = String(createdRec.json.id);
+
+		const createdTicket = await inject("POST", `/api/patients/${PATIENT_ID}/tickets`, {
+			body: { title: "Задача для RLS", assignedToId: HEAD_DOCTOR_ID },
+		});
+		assert.equal(createdTicket.statusCode, 201, createdTicket.body);
+		const ticketId = String(createdTicket.json.id);
+
+		const createdBlock = await inject("POST", `/api/patients/${PATIENT_ID}/archive-status`, {
+			body: { isBlacklisted: true },
+		});
+		assert.equal(createdBlock.statusCode, 200, createdBlock.body);
+
+		for (const probe of [
+			{ method: "POST" as const, url: `/api/patients/${PATIENT_ID}/reclamations`, body: { complicationDetails: "x" } },
+			{ method: "PUT" as const, url: `/api/patients/${PATIENT_ID}/reclamations/${recId}`, body: { status: "resolved" } },
+			{ method: "POST" as const, url: `/api/patients/${PATIENT_ID}/tickets`, body: { title: "x", assignedToId: HEAD_DOCTOR_ID } },
+			{ method: "PUT" as const, url: `/api/patients/${PATIENT_ID}/tickets/${ticketId}`, body: { status: "completed" } },
+			{ method: "POST" as const, url: `/api/patients/${PATIENT_ID}/archive-status`, body: { isBlacklisted: false } },
+		]) {
+			const unauth = await inject(probe.method, probe.url, {
+				body: probe.body,
+				withAuth: false,
+				headers: { [ORGANIZATION_HEADER]: ORG_ID, organizationid: ORG_ID },
+			});
+			assert.equal(unauth.statusCode, 401, `${probe.method} ${probe.url}: ${unauth.body}`);
+		}
+
+		const otherHeaders: Record<string, string> = {
+			[CLINIC_TOKEN_HEADER]: otherClinicToken,
+			[STAFF_TOKEN_HEADER]: otherStaffToken,
+			[ORGANIZATION_HEADER]: ORG_ID,
+			organizationid: ORG_ID,
+		};
+
+		for (const probe of [
+			{
+				method: "POST" as const,
+				url: `/api/patients/${PATIENT_ID}/reclamations`,
+				body: { complicationDetails: "Чужая претензия", doctorId: OTHER_HEAD_DOCTOR_ID },
+			},
+			{
+				method: "PUT" as const,
+				url: `/api/patients/${PATIENT_ID}/reclamations/${recId}`,
+				body: { status: "resolved" },
+			},
+			{
+				method: "POST" as const,
+				url: `/api/patients/${PATIENT_ID}/tickets`,
+				body: { title: "Чужая задача", assignedToId: OTHER_HEAD_DOCTOR_ID },
+			},
+			{
+				method: "PUT" as const,
+				url: `/api/patients/${PATIENT_ID}/tickets/${ticketId}`,
+				body: { status: "completed" },
+			},
+			{
+				method: "POST" as const,
+				url: `/api/patients/${PATIENT_ID}/archive-status`,
+				body: { isBlacklisted: false },
+			},
+		]) {
+			const crossRes = await inject(probe.method, probe.url, {
+				body: probe.body,
+				withAuth: false,
+				headers: otherHeaders,
+			});
+			assert.equal(crossRes.statusCode, 404, `${probe.method} ${probe.url}: ${crossRes.body}`);
+		}
+
+		await withTxLocalRlsTesterRole(
+			{
+				tenantId: OTHER_ORG_ID,
+				selectTables: [
+					"patients",
+					"patient_reclamations",
+					"patient_task_tickets",
+					"patient_archive_reasons_and_blacklists",
+				],
+			},
+			async (tx) => {
+				assert.equal(
+					(await tx.select({ id: patients.id }).from(patients).where(eq(patients.organizationId, ORG_ID))).length,
+					0,
+				);
+				assert.equal(
+					(await tx.select({ id: patientReclamations.id }).from(patientReclamations).where(eq(patientReclamations.organizationId, ORG_ID))).length,
+					0,
+				);
+				assert.equal(
+					(await tx.select({ id: patientTaskTickets.id }).from(patientTaskTickets).where(eq(patientTaskTickets.organizationId, ORG_ID))).length,
+					0,
+				);
+				assert.equal(
+					(await tx.select({ id: patientArchiveReasonsAndBlacklists.id }).from(patientArchiveReasonsAndBlacklists).where(eq(patientArchiveReasonsAndBlacklists.organizationId, ORG_ID))).length,
+					0,
+				);
+			},
+		);
+
+		await withTxLocalRlsTesterRole(
+			{
+				tenantId: ORG_ID,
+				selectTables: [
+					"patients",
+					"patient_reclamations",
+					"patient_task_tickets",
+					"patient_archive_reasons_and_blacklists",
+				],
+			},
+			async (tx) => {
+				assert.equal(
+					(await tx.select({ id: patients.id }).from(patients).where(eq(patients.organizationId, ORG_ID))).length,
+					1,
+				);
+				assert.ok(
+					(await tx.select({ id: patientReclamations.id }).from(patientReclamations).where(eq(patientReclamations.organizationId, ORG_ID))).length >= 1,
+				);
+				assert.equal(
+					(await tx.select({ id: patientTaskTickets.id }).from(patientTaskTickets).where(eq(patientTaskTickets.organizationId, ORG_ID))).length,
+					1,
+				);
+				assert.equal(
+					(await tx.select({ id: patientArchiveReasonsAndBlacklists.id }).from(patientArchiveReasonsAndBlacklists).where(eq(patientArchiveReasonsAndBlacklists.organizationId, ORG_ID))).length,
+					1,
+				);
+			},
+		);
 	});
 });
