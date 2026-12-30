@@ -8,6 +8,7 @@ import {
 	dicomAeRouteUpsertSchema,
 	externalCtImportRequestSchema,
 	externalCtScanRequestSchema,
+	resolveRoleStrict,
 } from "@dental/shared";
 import type { FastifyInstance, FastifyReply } from "fastify";
 import { z } from "zod";
@@ -28,7 +29,7 @@ import {
 	vatechDirectBridgeService,
 } from "../../services/dicom/index.js";
 
-const DICOM_ADMIN_ROLES = new Set(["owner", "admin", "director", "superadmin"]);
+const DICOM_ADMIN_ROLES = new Set(["owner", "admin"]);
 const RADIOLOGY_AUTH = {
 	allowClinicTokenWithoutStaff: true,
 } as const;
@@ -41,7 +42,8 @@ function requireDicomServiceAdminAccess(
 	reply: FastifyReply,
 	protectedArea: string,
 ): boolean {
-	if (principal.role === "doctor") {
+	const resolvedRole = resolveRoleStrict(principal.role);
+	if (resolvedRole === "doctor") {
 		reply.code(403).send({
 			error: "DoctorsNotAllowed",
 			protectedArea,
@@ -51,7 +53,7 @@ function requireDicomServiceAdminAccess(
 		});
 		return false;
 	}
-	if (!principal.userId || !principal.role || !DICOM_ADMIN_ROLES.has(principal.role)) {
+	if (!principal.userId || !resolvedRole || !DICOM_ADMIN_ROLES.has(resolvedRole)) {
 		reply.code(403).send({
 			error: "AdminRoleRequired",
 			protectedArea,

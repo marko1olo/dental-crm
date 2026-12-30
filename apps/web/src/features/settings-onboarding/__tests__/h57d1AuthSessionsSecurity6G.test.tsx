@@ -335,6 +335,9 @@ describe("H-57D ч.1: authApi (7 эндпоинтов), Zod-границы, UUID
 		assert.equal(canManageClinicSecurity("assistant"), false);
 		assert.equal(canManageClinicSecurity("registrar"), false);
 		assert.equal(canManageClinicSecurity("head_doctor"), false);
+		assert.equal(canManageClinicSecurity("bogus"), false);
+		assert.equal(canManageClinicSecurity("superadmin"), false);
+		assert.equal(canManageClinicSecurity(""), false);
 
 		assert.equal(
 			canInspectTeamSecurity({ role: "owner", clinicMode: "small_clinic" }),

@@ -193,7 +193,7 @@ export class TelegramStaffCockpitService {
 		success: boolean;
 		staffUserId: string | null;
 		staffName: string;
-		role: StaffCockpitRole;
+		role: StaffCockpitRole | "unknown";
 		roleLabel: string;
 		message: string;
 		replyMarkup: Record<string, unknown>;
@@ -242,7 +242,7 @@ export class TelegramStaffCockpitService {
 						staffUserId: dbCode.subjectId,
 						organizationId: dbCode.organizationId,
 						clinicId: dbCode.clinicId,
-						role: userRow?.role || "doctor",
+						role: userRow?.role ?? "",
 						fullName: userRow?.fullName || "Сотрудник клиники",
 						expiresAt: dbCode.expiresAt,
 						usedAt: dbCode.usedAt,
@@ -261,7 +261,7 @@ export class TelegramStaffCockpitService {
 				success: false,
 				staffUserId: null,
 				staffName: "",
-				role: "dentist",
+				role: "unknown",
 				roleLabel: "Сотрудник",
 				message: "❌ Одноразовая ссылка авторизации сотрудника недействительна или не найдена. Сгенерируйте новый QR-код в вашем профиле CRM клиники.",
 				replyMarkup: { inline_keyboard: [] },
@@ -462,7 +462,7 @@ export class TelegramStaffCockpitService {
 	 * Ролевая клавиатура кокпита персонала.
 	 */
 	static buildStaffRoleMenuKeyboard(
-		role: StaffCockpitRole,
+		role: StaffCockpitRole | "unknown",
 		crmBaseUrl: string,
 		options?: { isSoloDoctor?: boolean },
 	): { inline_keyboard: Array<Array<{ text: string; url?: string; callback_data?: string }>> } {

@@ -44,6 +44,7 @@ import {
 	canRoleUseItAdminMode,
 	getVisibleSettingsSections,
 	getVisibleSubTabsForSection,
+	normalizeStaffRoleForShell,
 	resolveSubTabForSetting,
 } from "../types.js";
 import { resolveTargetScopeForSetting } from "../useSettingsV2.js";
@@ -171,6 +172,32 @@ describe("Wave S3-A: SettingsWorkspaceShell RBAC (12+ ролей и solo_doctor)
 			showItAdmin: true,
 		}).map((s) => s.id);
 		assert.equal(doctorWithItAttempt.includes("it_admin"), false);
+	});
+
+	it("fail-closed: неизвестные и пустые роли в shell не получают права doctor", () => {
+		for (const badRole of ["bogus", "superadmin", "", "   ", null, undefined]) {
+			assert.equal(normalizeStaffRoleForShell(badRole), "unknown");
+			assert.deepEqual(
+				getVisibleSettingsSections({
+					role: badRole,
+					clinicMode: "small_clinic",
+					showItAdmin: true,
+				}),
+				[],
+			);
+			assert.equal(canRoleUseItAdminMode(badRole), false);
+			assert.deepEqual(
+				searchSettingsRegistry({
+					query: "атол",
+					role: normalizeStaffRoleForShell(badRole),
+				}),
+				[],
+			);
+		}
+		assert.equal(normalizeStaffRoleForShell("chief_doctor"), "head_doctor");
+		assert.equal(normalizeStaffRoleForShell("nurse"), "senior_nurse");
+		assert.equal(normalizeStaffRoleForShell("director"), "owner");
+		assert.equal(normalizeStaffRoleForShell("receptionist"), "registrar");
 	});
 
 	it("реальный рендер SettingsWorkspaceShell изолирует навигацию для assistant, registrar и owner", () => {

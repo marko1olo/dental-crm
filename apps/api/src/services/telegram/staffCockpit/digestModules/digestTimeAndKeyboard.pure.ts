@@ -67,7 +67,7 @@ export function toBigIntKopecksSafe(raw: unknown): bigint | null {
 }
 
 export function buildStaffRoleMenuKeyboard(
-	role: StaffCockpitRole,
+	role: StaffCockpitRole | "unknown",
 	crmBaseUrl: string,
 	options?: { isSoloDoctor?: boolean },
 ): {
@@ -75,6 +75,9 @@ export function buildStaffRoleMenuKeyboard(
 		Array<{ text: string; url?: string; callback_data?: string }>
 	>;
 } {
+	if (role === "unknown") {
+		return { inline_keyboard: [] };
+	}
 	const cleanBaseUrl = crmBaseUrl.trim().replace(/\/+$/, "");
 	const crmRow = (text: string): Array<Array<{ text: string; url?: string; callback_data?: string }>> =>
 		cleanBaseUrl ? [[{ text, url: cleanBaseUrl }]] : [];

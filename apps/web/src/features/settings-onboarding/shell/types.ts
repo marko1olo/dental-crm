@@ -1,4 +1,4 @@
-import type { ClinicMode } from "@dental/shared";
+import { resolveRoleStrict, type ClinicMode } from "@dental/shared";
 import {
 	SETTINGS_SECTIONS,
 	canRoleAccessSetting,
@@ -268,14 +268,15 @@ function isSettingsStaffRole(value: string): value is SettingsStaffRole {
 	return Object.prototype.hasOwnProperty.call(ROLE_VISIBLE_SECTIONS, value);
 }
 
-export function normalizeStaffRoleForShell(rawRole?: string | null): SettingsStaffRole {
+export function normalizeStaffRoleForShell(
+	rawRole?: string | null,
+): SettingsStaffRole | "unknown" {
 	const normalized = (rawRole ?? "").trim().toLowerCase();
+	if (!normalized) return "unknown";
 	if (isSettingsStaffRole(normalized)) {
 		return normalized;
 	}
-	if (normalized === "receptionist") return "registrar";
-	if (normalized === "director") return "owner";
-	return "doctor";
+	return resolveRoleStrict(normalized) ?? "unknown";
 }
 
 export function canRoleUseItAdminMode(rawRole?: string | null): boolean {
@@ -295,6 +296,7 @@ export function getVisibleSettingsSections(
 	ctx: SettingsVisibilityContext,
 ): readonly SettingsSectionBlueprint[] {
 	const role = normalizeStaffRoleForShell(ctx.role);
+	if (role === "unknown") return [];
 	const isSolo = isSoloClinicContext(ctx);
 	const allowItAdmin = Boolean(ctx.showItAdmin && canRoleUseItAdminMode(role));
 
@@ -346,7 +348,7 @@ export function canRoleViewAuditJournal(ctx: SettingsVisibilityContext): boolean
 	const hasExplicitRole = Boolean(ctx.role && ctx.role.trim().length > 0);
 	if (!hasExplicitRole) return true;
 	const role = normalizeStaffRoleForShell(ctx.role);
-	return AUDIT_ADMIN_ROLES.has(role);
+	return role !== "unknown" && AUDIT_ADMIN_ROLES.has(role);
 }
 
 export function getVisibleSubTabsForSection(
@@ -358,7 +360,9 @@ export function getVisibleSubTabsForSection(
 	const hasExplicitRole = Boolean(ctx.role && ctx.role.trim().length > 0);
 	const role = normalizeStaffRoleForShell(ctx.role);
 	const canViewAdminInfra =
-		isSolo || !hasExplicitRole || DIAGNOSTICS_ADMIN_ROLES.has(role);
+		isSolo ||
+		!hasExplicitRole ||
+		(role !== "unknown" && DIAGNOSTICS_ADMIN_ROLES.has(role));
 	const canViewAudit = canRoleViewAuditJournal(ctx);
 	const list = SETTINGS_SECTION_SUBTABS[sectionId] ?? [];
 	return list.filter((tab) => {

@@ -3,7 +3,6 @@ import type React from "react";
 
 export type MatrixRoleId =
 	| GranularStaffRole
-	| "marketer"
 	| "lab_technician"
 	| "system_admin";
 

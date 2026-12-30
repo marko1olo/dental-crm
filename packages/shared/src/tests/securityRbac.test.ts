@@ -82,11 +82,15 @@ describe("Enterprise RBAC & Granular Access Matrix", () => {
 		assert.strictEqual(normalizeStaffRole("dental_technician"), "dental_technician");
 		assert.strictEqual(normalizeStaffRole("lab_technician"), "dental_technician");
 		/*
-		 * S14-3: легаси-обёртка сохраняет дефолт для путей отображения, но
-		 * строгая нормализация (и все серверные проверки прав) неизвестную
-		 * роль не маппит ни на одну гранулярную — см. тест ниже.
+		 * Fail-closed: ни normalizeStaffRole, ни normalizeStaffRoleStrict больше
+		 * не маппят незнакомую/пустую роль на registrar (с полным ПДн-доступом).
 		 */
-		assert.strictEqual(normalizeStaffRole("unknown_role"), "registrar");
+		assert.strictEqual(normalizeStaffRole("unknown_role"), null);
+		assert.strictEqual(normalizeStaffRole(""), null);
+		assert.strictEqual(normalizeStaffRole(null), null);
+		assert.strictEqual(normalizeStaffRole("superadmin"), null);
+		assert.strictEqual(normalizeStaffRole("chief_doctor"), "head_doctor");
+		assert.strictEqual(normalizeStaffRole("nurse"), "senior_nurse");
 		assert.strictEqual(normalizeStaffRoleStrict("unknown_role"), null);
 		assert.strictEqual(normalizeStaffRoleStrict("owner"), "owner");
 		assert.strictEqual(normalizeStaffRoleStrict(null), null);

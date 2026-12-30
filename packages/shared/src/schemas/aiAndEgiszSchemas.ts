@@ -1,4 +1,11 @@
 import { z } from "zod";
+import {
+	STAFF_ROLE_VALUES,
+	staffRoleSchema,
+	type StaffRole,
+} from "../security/roleRegistry.js";
+
+export { STAFF_ROLE_VALUES, staffRoleSchema, type StaffRole };
 
 export const aiJobKindSchema = z.enum([
 	"voice_transcription",
@@ -87,27 +94,6 @@ export const clinicModeSchema = z.enum([
 ]);
 
 export type ClinicMode = z.infer<typeof clinicModeSchema>;
-
-export const staffRoleSchema = z.enum([
-	"owner",
-	"admin",
-	"system_admin",
-	"head_doctor",
-	"manager",
-	"accountant",
-	"senior_admin",
-	"administrator",
-	"registrar",
-	"doctor",
-	"senior_nurse",
-	"assistant",
-	"curator",
-	"call_center_operator",
-	"marketer",
-	"dental_technician",
-]);
-
-export type StaffRole = z.infer<typeof staffRoleSchema>;
 
 export const dentalSpecialtySchema = z.enum([
 	"therapist",

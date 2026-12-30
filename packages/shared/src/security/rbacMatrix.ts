@@ -708,18 +708,15 @@ export function normalizeStaffRoleStrict(
 }
 
 /**
- * Нормализует строковое значение роли к гранулярному перечислению.
+ * Нормализует строковое значение роли к гранулярному перечислению (fail-closed).
  *
- * Легаси-обёртка для путей отображения и соло-режимов: неизвестная роль
- * по-прежнему даёт registrar (сотрудник ещё не настроен), но серверные
- * проверки прав и ПДн используют `normalizeStaffRoleStrict` — там
- * неизвестная роль не получает ничего (S14-3).
+ * Возвращает `null` для пустой или неизвестной роли — выдача роли `registrar`
+ * по умолчанию устранена, так как она несёт полный доступ к ПДн (`patients.pii_full`).
  */
-export function normalizeStaffRole(rawRole: string | null | undefined): GranularStaffRole {
-	const strict = normalizeStaffRoleStrict(rawRole);
-	if (strict) return strict;
-	// Пустая роль — «сотрудник ещё не настроен», легаси-дефолт сохранён.
-	return "registrar";
+export function normalizeStaffRole(
+	rawRole: string | null | undefined,
+): GranularStaffRole | null {
+	return normalizeStaffRoleStrict(rawRole);
 }
 
 /**

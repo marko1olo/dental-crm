@@ -142,7 +142,7 @@ describe("Radiology Fixer Defects Suite (SEV-1, SEV-2, SEV-3)", () => {
 			await app.close();
 		});
 
-		it("POST /api/radiology/dicom/bridge/scan-now блокирует doctor с 403 DoctorsNotAllowed", async () => {
+		it("POST /api/radiology/dicom/bridge/scan-now блокирует doctor (403 DoctorsNotAllowed), superadmin (403) и принимает director", async () => {
 			const app = Fastify();
 			await registerRadiologyDicomRoutes(app);
 
@@ -152,9 +152,34 @@ describe("Radiology Fixer Defects Suite (SEV-1, SEV-2, SEV-3)", () => {
 				headers: createAuthHeader("doctor"),
 				payload: {},
 			});
-
 			assert.strictEqual(res.statusCode, 403);
 			assert.strictEqual(res.json().error, "DoctorsNotAllowed");
+
+			const therapistRes = await app.inject({
+				method: "POST",
+				url: "/api/radiology/dicom/bridge/scan-now",
+				headers: createAuthHeader("therapist"),
+				payload: {},
+			});
+			assert.strictEqual(therapistRes.statusCode, 403);
+			assert.strictEqual(therapistRes.json().error, "DoctorsNotAllowed");
+
+			const superadminRes = await app.inject({
+				method: "POST",
+				url: "/api/radiology/dicom/bridge/scan-now",
+				headers: createAuthHeader("superadmin"),
+				payload: { directoryPath: "../../invalid" },
+			});
+			assert.strictEqual(superadminRes.statusCode, 403);
+
+			const directorRes = await app.inject({
+				method: "POST",
+				url: "/api/radiology/dicom/bridge/scan-now",
+				headers: createAuthHeader("director"),
+				payload: { directoryPath: "../../invalid" },
+			});
+			assert.strictEqual(directorRes.statusCode, 400);
+			assert.strictEqual(directorRes.json().error, "PathValidationError");
 			await app.close();
 		});
 

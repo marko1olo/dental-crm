@@ -27,10 +27,28 @@ describe("TelegramStaffCockpitService Suite — Staff Dispatcher & Doctor Chairs
 		it("maps internal roles to staff cockpit roles and human-readable Russian labels", () => {
 			assert.strictEqual(mapUserRoleToStaffCockpitRole("owner"), "chief_doctor");
 			assert.strictEqual(mapUserRoleToStaffCockpitRole("admin"), "chief_doctor");
+			assert.strictEqual(mapUserRoleToStaffCockpitRole("head_doctor"), "chief_doctor");
+			assert.strictEqual(mapUserRoleToStaffCockpitRole("chief_doctor"), "chief_doctor");
 			assert.strictEqual(mapUserRoleToStaffCockpitRole("doctor"), "dentist");
 			assert.strictEqual(mapUserRoleToStaffCockpitRole("assistant"), "assistant");
+			assert.strictEqual(mapUserRoleToStaffCockpitRole("senior_nurse"), "assistant");
 			assert.strictEqual(mapUserRoleToStaffCockpitRole("administrator"), "administrator");
+			assert.strictEqual(mapUserRoleToStaffCockpitRole("senior_admin"), "administrator");
+			assert.strictEqual(mapUserRoleToStaffCockpitRole("registrar"), "administrator");
 			assert.strictEqual(mapUserRoleToStaffCockpitRole("manager"), "manager");
+
+			// Fail-closed: unknown/non-cockpit roles never fall back to "dentist"
+			assert.strictEqual(mapUserRoleToStaffCockpitRole("unknown_role"), "unknown");
+			assert.strictEqual(mapUserRoleToStaffCockpitRole("superadmin"), "unknown");
+			assert.strictEqual(mapUserRoleToStaffCockpitRole("marketer"), "unknown");
+			assert.strictEqual(mapUserRoleToStaffCockpitRole("dental_technician"), "unknown");
+			assert.strictEqual(mapUserRoleToStaffCockpitRole(""), "unknown");
+			assert.strictEqual(mapUserRoleToStaffCockpitRole(null), "unknown");
+			assert.strictEqual(mapUserRoleToStaffCockpitRole(undefined), "unknown");
+			assert.deepStrictEqual(
+				TelegramStaffCockpitService.buildStaffRoleMenuKeyboard("unknown", "https://crm.example.test"),
+				{ inline_keyboard: [] },
+			);
 
 			assert.strictEqual(formatStaffRoleLabel("chief_doctor"), "Главный врач");
 			assert.strictEqual(formatStaffRoleLabel("doctor"), "Врач-стоматолог");

@@ -14,25 +14,14 @@ import { z } from "zod";
 import { formatDateKeyInTimeZone } from "../datetime/index.js";
 import { isValidSnils } from "../utils/snils.js";
 
-export const staffRoleEnumValues = [
-	"owner",
-	"admin",
-	"system_admin",
-	"head_doctor",
-	"manager",
-	"accountant",
-	"senior_admin",
-	"administrator",
-	"registrar",
-	"doctor",
-	"senior_nurse",
-	"assistant",
-	"curator",
-	"call_center_operator",
-	"marketer",
-	"dental_technician",
-] as const;
-export const staffRoleSchema = z.enum(staffRoleEnumValues);
+import {
+	STAFF_ROLE_VALUES,
+	staffRoleSchema,
+	type StaffRole,
+} from "./roleRegistry.js";
+
+export const staffRoleEnumValues = STAFF_ROLE_VALUES;
+export { staffRoleSchema, type StaffRole };
 
 export const dentalSpecialtyEnumValues = [
 	"therapist",

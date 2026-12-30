@@ -5,6 +5,7 @@
  * форматирование ролей персонала и хранилище одноразовых токенов в памяти.
  */
 
+import { resolveRoleStrict } from "@dental/shared";
 import { BoundedTtlMap } from "../../../lib/boundedTtlMap.js";
 import type {
 	MedicalSecrecySanitizeResult,
@@ -16,22 +17,29 @@ import type {
 // РОЛЕВАЯ МОДЕЛЬ ПЕРСОНАЛА В ТЕЛЕГРАМ-КОКПИТЕ
 // ============================================================================
 
-export function mapUserRoleToStaffCockpitRole(role: string): StaffCockpitRole {
-	switch (role.toLowerCase()) {
+export function mapUserRoleToStaffCockpitRole(
+	role: string | null | undefined,
+): StaffCockpitRole | "unknown" {
+	const resolved = resolveRoleStrict(role);
+	if (!resolved) return "unknown";
+	switch (resolved) {
 		case "owner":
 		case "admin":
+		case "head_doctor":
 			return "chief_doctor";
 		case "doctor":
 			return "dentist";
 		case "assistant":
+		case "senior_nurse":
 			return "assistant";
 		case "administrator":
-		case "reception":
+		case "senior_admin":
+		case "registrar":
 			return "administrator";
 		case "manager":
 			return "manager";
 		default:
-			return "dentist";
+			return "unknown";
 	}
 }
 
