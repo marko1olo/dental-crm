@@ -1,7 +1,8 @@
 # 🔩 Имплантология: Паспорт имплантата, Протокол фиксации и SSOT спецификации торка
 
 > Статус: Внедрено в боевой UI (Мандаты 8b, 8e, 8n, 8am, 8aq)  
-> Дата: 25 октября 2026  
+> Дата: 25 октября 2026 (срез синхронизации кода: `2026-12-30`, `HEAD = a8ac398881`)  
+> **Обновление `B270` (`1e67f145aa`) + `B286` (`8cf8ca06fd`):** `ImplantPassportCard.tsx` (`704` строки) очищен от фантомных строк клиники (`ClinicBrandingProvider` + `useDocumentBrandingStore`), использует `brand?.trim()` в `AnatomicalJawArchSchema` и карточке паспорта (`:56,192,465`), а пустые поля бренда не подменяются выдуманным производителем. `packages/shared/src/lab/orders/labWarrantyAndA4Formatter.ts` также очищен от фантомных имён клиники (`@dental/shared` пересобран).  
 > Вьюпорты: Desktop 1440×900, Mobile 390×844 (Apple HIG, 4-State Visual Proofs)
 
 ---

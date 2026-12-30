@@ -1,5 +1,10 @@
 # Спецификация табло зоны ожидания и электронной очереди (Waiting Lounge & Queue Billboard)
 
+> **Срез синхронизации `2026-12-30` (`HEAD = a8ac398881`, `B270 1e67f145aa` + `B286 8cf8ca06fd`):**
+> - `WaitingLoungeSignage.tsx` и `LoungeHeader.tsx` очищены от фантомных названий клиник и подключены к `ClinicBrandingProvider` (`scopeToContainer`, пустое имя в `LoungeHeader` → `"Табло ожидания"`).
+> - `useLoungeQueueState.ts` (`246` строк) опрашивает **`/api/dashboard/lounge-queue`** с `AbortController` и generation-гардом, а при смене сессии, потере авторизации или пустом имени клиники сбрасывает `clinicDisplayName`, `clinicDisplayPhone` и `clinicWifiName` в `null`.
+> - Примечание: строки с подсчётом строк ниже — исторический срез; актуальный размер `useLoungeQueueState.ts` — `246` строк, `WaitingLoungeSignage.tsx` — `142` строки, `LoungeHeader.tsx` — `94` строки.
+
 ## 1. Архитектурная цель и клинические инварианты
 Табло зала ожидания клиники DENTE предназначено для комфортной и конфиденциальной координации пациентов:
 1. Защита персональных данных (152-ФЗ, Мандаты 8x и 8ap):
@@ -29,7 +34,7 @@
 - `loungeHeader.css` (87 строк) — стили верхней панели и сенсорные области $\ge 44\times 44$px.
 - `loungeTypes.ts` (65 строк) — типизированные контракты и изолированные демо-пресеты.
 - `patientNameMasker.ts` (47 строк) — чистые функции маскирования по 152-ФЗ.
-- `useLoungeQueueState.ts` (115 строк) — хук синхронизации состояния, опрос `/api/dashboard` и триггер звука.
+- `useLoungeQueueState.ts` (246 строк) — хук синхронизации состояния, опрос `/api/dashboard/lounge-queue`, сброс `clinicDisplayName` в `null` и триггер звука.
 - `waitingLoungeSignage.css` (98 строк) — общая раскладка, стеклянные панели и бегущая строка.
 
 ### Модули очереди холла (`apps/web/src/components/queue/`):

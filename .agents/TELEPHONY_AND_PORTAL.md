@@ -1,6 +1,10 @@
 # 📞 Telephony Highway, Doctor Sterile Zone & Patient Self-Checkin Portal
 
-> **Срез синхронизации `2026-12-30` (`HEAD = 5f988ce2e8`, `DocsSync-Wave28` — `B263`, `B264`, `B268` ✅):**
+> **Срез синхронизации `2026-12-30` (`HEAD = a8ac398881`, `DocsSync-Wave29` — `B283`, `B278`, `B286`, `B270`, `B274` ✅):**
+> - **✅ `a8ac398881` (`B283`, `9/9 mut`, `11/11 ×2`, `@dental/shared` rebuilt, `HEAD`) · `bc1dc2168e` (`B278`, `15/15 mut`, `9/9 ×2`) · `8cf8ca06fd` (`B286`, `10/10 mut`, `53/53` regress) · `1e67f145aa` (`B270`, `10/10 mut`) · `b2a631dcfc` (`B274`, `11/11 mut`):** `PatientFinancialSummary.{balanceRub,debtRub}` widened до `number | null`, `IncomingCallerCardCompact`/`IncomingCallerFinancialStatus`/`TelephonyDrawerFinancialAndUpcoming` выводят `"Не рассчитан"` + runtime-гард `isCallerLookupResult`; **`dente-clinic.ru` в `apps/api/src/routes/integrations/` → `0/0`** (`1f/1h` demo seeder `insuranceIntegrationsSeederModule.ts:286`); `useMaxSettings` синхронизирует статус ошибки, `useRecallHubActions`/`recall*Api` поддерживают `AbortSignal` при размонтировании, `useLoungeQueueState` сбрасывает `clinicDisplayName → null` на пустой клинике, `ClinicBrandingProvider`/`WaitingLoungeSignage`/`LoungeHeader`; **`function extractHttpStatus` в `apps/web/src` → `0/0`** (`getErrorStatus` SSOT), `4` API-парсера без сырых `"Сервер ответил <status>"`.
+> - **🟡 Открыто (`Wave29`):** `telegramCareRequestsAndCallbacks.ts:165,205` (`actorUserId: null`, единственный остаток в `apps/api/src/routes/`).
+>
+> *Предыдущий срез синхронизации `2026-12-30` (`HEAD = 5f988ce2e8`, `DocsSync-Wave28` — `B263`, `B264`, `B268` ✅):*
 > - **✅ `7e54df82c6` (`B263`, `19` ф., `10/10 mut`, `5/5 ×2`, `30/30` regress) · `585c54076b` (`B264`, `10/10 mut`, `7/7 ×2`) · `066e3b86b1` (`B268`, `5/5 mut`, `74/74 ×2`):** единый `readJson` SSOT без побочных `showToast`/`null as T`, `function extractHttpStatus` в `apps/web/src` → **`0/0`** (`getErrorStatus` SSOT); `409 ClinicNameRequired` в `yandexMedicineYmlFeed`, `prodoctorovSlotsSync`, `publicBookingMutations`; `telegramPlanCloserRoutes` и `telegramReferralLoyalty` переведены на `issueStaffSession` + `FORCE RLS`.
 > - **🟡 Открыто (`Wave28`):** `dente-clinic.ru` в `yandexMedicineYmlFeed.ts:187` и `prodoctorovSlotsSync.ts:276` (+ demo `insuranceIntegrationsSeederModule.ts:286`).
 >

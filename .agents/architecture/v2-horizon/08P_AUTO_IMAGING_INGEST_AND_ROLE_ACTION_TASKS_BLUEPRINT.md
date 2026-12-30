@@ -1,6 +1,9 @@
 # 🩻📋 Том 08P — Авто-подхват КТ/Рентгенов (`Watch Folder` + `MatchConfidenceEngine` + `Unmatched Radiology Inbox`) и Ролевой Центр Задач Клиники (`Clinical & Operational Action Inbox`)
 
-> **Срез `2026-12-30` (`HEAD = 5f988ce2e8`, `DocsSync-Wave28` — `B269`, `B263` ✅):**
+> **Срез `2026-12-30` (`HEAD = a8ac398881`, `DocsSync-Wave29` — `B281`, `B273`, `B286` ✅):**
+> - **✅ `1aaf98e0e0` (`B281`, `13` ф., `11/11 mut`, `4/4 ×2`, `49/49` regress) · `26de0f58d0` (`B273`, `10/10 mut`, `101/101` regress) · `8cf8ca06fd` (`B286`, `10/10 mut`, `53/53` regress):** сохранён `ResponseSizeLimitError` в `CbctEmptyVolumeDropzone` и `skipCorruptSlices` (`realDicomWebClient`); тексты `dicomwebRegistration` `403/503` выровнены под личный вход клинической роли; `useRecallHubActions`/`recall*Api` передают `AbortSignal` при размонтировании.
+>
+> *Предыдущий срез `2026-12-30` (`HEAD = 5f988ce2e8`, `DocsSync-Wave28` — `B269`, `B263` ✅):**
 > - **✅ `5e4e324f15` (`B269`, `8` ф., `11/11 mut`, `7/7 ×2`, `83/83` regress) · `7e54df82c6` (`B263`, `19` ф., `10/10 mut`, `5/5 ×2`, `30/30` regress):** `maxBytes` + `cancelResponseBodyQuietly` в `realDicomWebClient.ts:147,154` и `sourceLoadPipelines.ts`, `SIZE_LIMIT_EXCEEDED` (`ResponseSizeLimitError`) в pure `cbctHumanErrorMessages.ts:25,119,141`, `cancelSliceResponseBodyQuietly` → `0/0`; `clinicTimezone` проброшен через `RadiologyConsultationSplit*`.
 > - **🟡 Открыто (`Wave28`):** `CbctEmptyVolumeDropzone.tsx:16-17` (`RAW_TECHNICAL_ERROR_RE` теряет `ResponseSizeLimitError.name`) и `realDicomWebClient.ts:180` (`skipCorruptSlices` на срезе `>256 МБ`).
 >
