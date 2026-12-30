@@ -5,7 +5,7 @@
 import React, { useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Settings2, Sliders, SunMoon, X } from "lucide-react";
-import { OVERLAY_PRIORITY, useOverlayEscapeStack } from "../hooks/useOverlayEscapeStack";
+import { OVERLAY_PRIORITY, useOverlayEscapeStack } from "../../hooks/useOverlayEscapeStack";
 import {
 	CBCT_COLORMAP_PRESETS,
 	CbctColormapFlyout,
