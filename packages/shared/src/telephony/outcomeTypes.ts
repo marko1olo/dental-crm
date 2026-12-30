@@ -36,7 +36,7 @@ export const CALL_OUTCOME_PRESETS: Record<
 		label: "Записан на прием",
 		shortLabel: "Записан",
 		iconName: "CalendarCheck",
-		color: "#0d9488",
+		color: "#0f766e",
 		badgeBg: "rgba(13, 148, 136, 0.12)",
 		badgeBorder: "rgba(13, 148, 136, 0.35)",
 		descriptionRu: "Пациент записан на прием в клинику",

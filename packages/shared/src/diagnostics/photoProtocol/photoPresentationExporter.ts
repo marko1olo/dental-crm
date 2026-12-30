@@ -161,7 +161,7 @@ export function renderOrthodonticPresentationHtml(
 			--ink: #0f172a;
 			--muted: #64748b;
 			--line: #e2e8f0;
-			--teal: #0d9488;
+			--teal: #0f766e;
 			--blue: #2563eb;
 			--amber: #d97706;
 			--emerald: #059669;

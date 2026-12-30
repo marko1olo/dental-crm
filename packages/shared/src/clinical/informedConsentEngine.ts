@@ -384,13 +384,13 @@ export function generatePaperVerifiedSignatureSvg(options: {
 		: "Бумажный оригинал подписан пациентом (подшит в архив медицинской карты)";
 
 	return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}">
-  <rect width="100%" height="100%" fill="#f8fafc" stroke="#0d9488" stroke-width="2" rx="8"/>
+  <rect width="100%" height="100%" fill="#f8fafc" stroke="#0f766e" stroke-width="2" rx="8"/>
   <rect x="10" y="10" width="${w - 20}" height="${h - 20}" fill="none" stroke="#99f6e4" stroke-width="1" stroke-dasharray="4,4" rx="6"/>
   <text x="20" y="32" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="12" font-weight="bold" fill="#0f766e">ПОДПИСАНО НА БУМАЖНОМ НОСИТЕЛЕ</text>
   <text x="20" y="52" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="10.5" fill="#0f172a">Пациент: ${options.patientFullName} • Дата: ${dtFormatted}</text>
   <text x="20" y="70" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="10" fill="#334155">${scanDetail}</text>
-  <text x="20" y="88" font-family="monospace" font-size="9.5" fill="#0d9488">SHA-256: ${hashShort}...</text>
-  <text x="20" y="108" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="9" fill="#0d9488">323-ФЗ ст. 20 • Приказ МЗ РФ № 1051н • Медицинская карта стоматологического пациента (25 лет хранения)${clinic}</text>
+  <text x="20" y="88" font-family="monospace" font-size="9.5" fill="#0f766e">SHA-256: ${hashShort}...</text>
+  <text x="20" y="108" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="9" fill="#0f766e">323-ФЗ ст. 20 • Приказ МЗ РФ № 1051н • Медицинская карта стоматологического пациента (25 лет хранения)${clinic}</text>
 </svg>`;
 }
 

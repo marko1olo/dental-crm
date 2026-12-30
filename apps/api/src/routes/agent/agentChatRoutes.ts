@@ -44,7 +44,7 @@ import {
 } from "../../ai/session/copilotEventLogDb.js";
 import { addMessageToDb } from "../../ai/session/copilotMessageDb.js";
 import { getOrCreateSessionInDb } from "../../ai/session/copilotSessionDb.js";
-import { formatEffectiveMaterialStackHint, resolveEffectiveMaterialStack } from "@dental/shared";
+import { AI_PROVIDER_ID_SCHEMA, formatEffectiveMaterialStackHint, resolveEffectiveMaterialStack } from "@dental/shared";
 import { getDoctorClinicalStyleProfile, getDoctorStylePromptHintForHarness } from "../../ai/memory/doctorClinicalStyleService.js";
 import { readClinicMaterialStackLayers } from "../../services/settings/clinicMaterialStackService.js";
 import {
@@ -180,7 +180,7 @@ export const agentChatBodySchema = z
 		somaticHistory: z.union([z.string(), z.array(z.string())]).optional(),
 		fallbackToDeterministicAgent: z.boolean().optional(),
 		modelRoutingMode: z.enum(["server_managed", "custom_byok"]).optional(),
-		byokProvider: z.string().optional(),
+		byokProvider: AI_PROVIDER_ID_SCHEMA.optional(),
 		byokApiKey: z.string().max(500).optional(),
 		byokModel: z.string().optional(),
 		byokBaseUrl: z.string().max(500).optional(),

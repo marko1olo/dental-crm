@@ -391,6 +391,17 @@ export function routeClinicalTask(params: ClinicalRoutingParams): ClinicalRoutin
 				SEED_MODEL_MANIFEST_V2.providerDefaults?.deepseek ||
 				"";
 			effectiveBaseUrl = byokBaseUrl || "https://api.deepseek.com/v1";
+		} else if (provider === "openrouter") {
+			effectiveModel =
+				byokModel ||
+				resolveActivePreferredModelForProvider("openrouter", { manifest: activeManifest }) ||
+				SEED_MODEL_MANIFEST_V2.providerDefaults?.openrouter ||
+				"";
+			const normalizedOrBase = byokBaseUrl?.trim().replace(/\/+$/, "");
+			effectiveBaseUrl =
+				normalizedOrBase === "https://openrouter.ai"
+					? "https://openrouter.ai/api/v1"
+					: normalizedOrBase || "https://openrouter.ai/api/v1";
 		} else if (provider === "yandex" || provider === "yandexgpt") {
 			effectiveModel =
 				byokModel ||

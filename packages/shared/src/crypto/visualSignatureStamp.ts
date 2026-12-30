@@ -169,7 +169,7 @@ export function renderDigitalSignatureStampHtml(params: VisualSignatureStampPara
 <div class="gost-digital-stamp gost-stamp-simple" style="
   box-sizing: border-box;
   display: inline-block;
-  border: 2px solid #0d9488;
+  border: 2px solid #0f766e;
   border-radius: 4px;
   padding: 8px 12px;
   background-color: #f0fdfa;
@@ -187,13 +187,13 @@ export function renderDigitalSignatureStampHtml(params: VisualSignatureStampPara
     display: flex;
     align-items: center;
     gap: 8px;
-    border-bottom: 1px solid #0d9488;
+    border-bottom: 1px solid #0f766e;
     padding-bottom: 4px;
     margin-bottom: 6px;
   ">
     <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" style="flex-shrink: 0;" aria-label="ПЭП врача">
-      <path d="M12 2L4 5V11C4 16.52 7.41 21.61 12 22.88C16.59 21.61 20 16.52 20 11V5L12 2Z" fill="#0d9488" fill-opacity="0.12" stroke="#0d9488" stroke-width="1.6" stroke-linejoin="round"/>
-      <path d="M9 12L11 14L15 10" stroke="#0d9488" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M12 2L4 5V11C4 16.52 7.41 21.61 12 22.88C16.59 21.61 20 16.52 20 11V5L12 2Z" fill="#0f766e" fill-opacity="0.12" stroke="#0f766e" stroke-width="1.6" stroke-linejoin="round"/>
+      <path d="M9 12L11 14L15 10" stroke="#0f766e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
     </svg>
     <div style="flex: 1;">
       <div style="font-size: 8.5pt; font-weight: 800; text-transform: uppercase; letter-spacing: 0.3px; line-height: 1.15; color: #0f766e;">

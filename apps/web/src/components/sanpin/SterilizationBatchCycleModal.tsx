@@ -6,15 +6,14 @@
  * - Быстрые пресеты [4, 8, 12, 16, 24] пакетов, индикатор 4/5 класса.
  * - Отметка проб очистки (азопирамовая и фенолфталеиновая) без навязанных дефолтов.
  * - Автоматическое фоновое списание со склада (Soft Negative Stock, Мандат 8n).
- * - Печать журнала контроля стерилизации.
+ * - Печать журнала контроля стерилизации вынесена в тулбар SanPinSterilizationJournal.
  * - Размер строго 250–350 строк (Мандат 8b Sweet Spot).
  */
 
 import React, { useState, useCallback, useMemo, useEffect } from "react";
 import { generateUuidV7 } from "@dental/shared";
-import { ShieldCheck, User, CheckCircle2, PackageCheck, FlaskConical, Printer } from "lucide-react";
+import { ShieldCheck, User, CheckCircle2 } from "lucide-react";
 import { DenteBadge, DenteButton, DenteCard, DenteInput, DenteSegmented, DenteSelect, ResponsiveModalSurface } from "../ui/index.js";
-import { readApiErrorMessage } from "../../lib/apiResponseHandler";
 import { denteClinicalMutationHeaders } from "../../lib/denteRequestHeaders";
 import { createSterilizationQuickNormApi } from "../../services/sanpinApi";
 import { clientLogger } from "../../services/logging/clientLogger";
@@ -24,16 +23,7 @@ import { useOptionalAppLogicContext } from "../../contexts/AppLogicContext";
 import { useAppSessionBridgeStore } from "../../store/appSessionBridgeStore";
 import { getCachedActiveStaffUser } from "../../services/offline/offlineStorage";
 import { isPlainRecord, readOptionalStringProp } from "../../utils/typeGuards";
-import { DentePrintEngine } from "../print/DentePrintEngine";
 import { AutoclaveLogImportCard } from "./AutoclaveLogImportCard";
-import {
-	buildSanpinJournalPrintRecords,
-	createDraftSterilizationCycleRecord,
-	generateSanpinPrintHtml,
-	isDraftSterilizationRecord,
-	mapApiSterilizationLogToRecord,
-	type SterilizationBatchCycleRecord,
-} from "./sanpinCatalogData";
 import "./sanpin.css";
 
 export interface SterilizationBatchCycleModalProps {
@@ -122,14 +112,12 @@ export function SterilizationBatchCycleModal({
 	const [indicatorStatus, setIndicatorStatus] = useState<"unchecked" | "passed" | "failed">("unchecked");
 	const [isSubmitting, setIsSubmitting] = useState(false);
 	const [feedbackToast, setFeedbackToast] = useState<string | null>(null);
-	const [savedCycles, setSavedCycles] = useState<readonly SterilizationBatchCycleRecord[]>([]);
 	const [activeSectionTab, setActiveSectionTab] = useState<"cycle" | "import">(
 		_initialTab === "import" ? "import" : "cycle",
 	);
 
 	useEffect(() => {
 		if (!isOpen) {
-			setSavedCycles([]);
 			setFeedbackToast(null);
 			setSelectedTemplateId("");
 			setItemsDescription("");
@@ -160,45 +148,12 @@ export function SterilizationBatchCycleModal({
 		setItemsDescription(tpl.desc);
 	};
 
-	const handlePrintJournal = useCallback(() => {
-		const tempCelsius = isDelicate ? 121 : 134;
-		const pressureBar = isDelicate ? 1.15 : 2.1;
-		const durationMin = isDelicate ? 20 : isPrion ? 18 : regime === "quick_134" ? 3 : 5;
-		const programId = isPrion ? "prion_134" : isDelicate ? "delicate_121" : isStandard ? "standard_134" : "flash_134";
-		const draftRecord = savedCycles.length === 0
-			? createDraftSterilizationCycleRecord({
-					autoclaveId,
-					autoclaveName: deviceName,
-					programId,
-					temperatureCelsius: tempCelsius,
-					pressureBar,
-					exposureMinutes: durationMin,
-					packagesCount,
-					operatorName,
-					itemsDescription,
-				})
-			: undefined;
-		const records = buildSanpinJournalPrintRecords({
-			savedRecords: savedCycles,
-			draftCandidate: draftRecord,
-			isDemo: isDemoMode,
-		});
-		const html = generateSanpinPrintHtml(records);
-		DentePrintEngine.printHtml(html, {
-			title: "Журнал контроля стерилизации",
-		});
-		if (records.some(isDraftSterilizationRecord)) {
-			showToast("Распечатан черновик журнала — цикл ещё не сохранён", "info");
-		}
-	}, [isDelicate, isPrion, regime, autoclaveId, deviceName, packagesCount, operatorName, itemsDescription, isStandard, savedCycles, isDemoMode]);
-
 	const handleLaunchCycle = useCallback(async () => {
 		setIsSubmitting(true);
 		setFeedbackToast(null);
 		const tempCelsius = isDelicate ? 121 : 134;
 		const pressureBar = isDelicate ? 1.15 : 2.1;
 		const durationMin = isDelicate ? 20 : isPrion ? 18 : regime === "quick_134" ? 3 : 5;
-		const programId = isPrion ? "prion_134" : isDelicate ? "delicate_121" : isStandard ? "standard_134" : "flash_134";
 		const indicatorSuffix =
 			indicatorStatus === "failed"
 				? " | Индикатор: брак"
@@ -237,21 +192,7 @@ export function SterilizationBatchCycleModal({
 		};
 		try {
 			const idempotencyKey = generateUuidV7();
-			const apiResponse = await createSterilizationQuickNormApi(apiPayload, { idempotencyKey });
-			const verifiedRecord = mapApiSterilizationLogToRecord(apiResponse, {
-				autoclaveId,
-				autoclaveName: deviceName,
-				programId,
-				temperatureCelsius: tempCelsius,
-				pressureBar,
-				exposureMinutes: durationMin,
-				packagesCount,
-				operatorName,
-				itemsDescription: effectiveItemsDescription,
-			});
-			if (verifiedRecord) {
-				setSavedCycles((prev) => [verifiedRecord, ...prev]);
-			}
+			await createSterilizationQuickNormApi(apiPayload, { idempotencyKey });
 			setFeedbackToast(`Цикл стерилизации сохранён: ${packagesCount} пакетов списано со склада`);
 			setTimeout(() => { onSuccess?.(); onCycleApproved?.(callbackPayload); onCycleCompleted?.(callbackPayload); onCycleCreated?.(callbackPayload); onClose(); }, 250);
 		} catch (err) {

@@ -830,8 +830,21 @@ export async function validateUniversalApiKeyLive(
 				? "https://openrouter.ai/api/v1"
 				: prov === "groq"
 					? "https://api.groq.com/openai/v1"
-					: "https://api.openai.com/v1")
+					: prov === "openai"
+						? "https://api.openai.com/v1"
+						: "")
 	).replace(/\/+$/, "");
+	if (!baseUrl) {
+		return {
+			valid: false,
+			provider: prov,
+			model: targetModel || "default",
+			keyMask,
+			latencyMs: Date.now() - start,
+			baseUrl: "",
+			error: "Укажите адрес сервера (Base URL) для выбранного провайдера",
+		};
+	}
 	const model =
 		targetModel ||
 		(prov === "deepseek"
@@ -846,9 +859,11 @@ export async function validateUniversalApiKeyLive(
 					? resolveActivePreferredModelForProvider("groq") ||
 						SEED_MODEL_MANIFEST_V2.providerDefaults?.groq ||
 						""
-					: resolveActivePreferredModelForProvider("openai") ||
-						SEED_MODEL_MANIFEST_V2.providerDefaults?.openai ||
-						"");
+					: prov === "openai"
+						? resolveActivePreferredModelForProvider("openai") ||
+							SEED_MODEL_MANIFEST_V2.providerDefaults?.openai ||
+							""
+						: resolveActivePreferredModelForProvider(prov) || "");
 
 	try {
 		const controller = new AbortController();
