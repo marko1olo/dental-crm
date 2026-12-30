@@ -1,7 +1,11 @@
 # Оформление под брендом клиники, мобильные приложения и встраивание на сайт (`BL-1..BL-5`)
 
 > **Статус:** Архитектурный чертёж (объединяет разрозненные контуры `F10-B` и `G1` в единую систему).
-> **Срез `2026-12-30` (`HEAD = da32d733e5`, `DocsSync-Wave19` — `B162` ✅ + `Wave18`):**
+> **Срез `2026-12-30` (`HEAD = d3ecc3352a`, `DocsSync-Wave20` — `B175` + `B184` + `B186` + `B190` ✅):**
+> - **✅ `f8405ae013` (`Batch175`, `9/9 mut`, `5/5 ×2`):** `#0f766e` на `apps/web/public/manifest.json`, `manifest.webmanifest`, `apps/web/index.html`, `offline.html`, `android/app/src/main/res/values/styles.xml`, `tier1-feature-coverage.test.ts:892`.
+> - **🟡 Остаётся DDL:** `apps/api/drizzle/0332_g1_m7_whitelabel_pwa_push_and_migration_trojan.sql:11` (`DEFAULT '#0D9488'` → `'#0F766E'`, ждёт решения владельца).
+>
+> *Предыдущий срез `2026-12-30` (`HEAD = da32d733e5`, `DocsSync-Wave19` — `B162` ✅ + `Wave18`):*
 > - **✅ `e3f052b40c` (`Batch162`, `11/11 mut`, `@dental/shared` rebuilt):** Layer-0 `#0f766e` в `packages/shared/src/settings/domains/clinicBranches.ts` и `packages/shared/src/whitelabel/contracts.ts`.
 > - **🟡 Открытые хвосты (`Wave19`):** `apps/api/drizzle/0332_g1_m7_whitelabel_pwa_push_and_migration_trojan.sql:11` (`DEFAULT '#0D9488'` → нужна DDL-миграция на `'#0F766E'`, ждёт решения владельца); `apps/web/public/manifest.json:13`, `apps/api/src/tests/e2e/tier1-feature-coverage.test.ts:892`, `android/app/src/main/res/values/styles.xml:6` в `HEAD` всё ещё `#0d9488` (`B175` в работе).
 >

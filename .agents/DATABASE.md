@@ -30,7 +30,11 @@ This document details the database architecture, migration mechanism, and table 
 
 <!-- DOCS_DRIFT_METRICS: measured_at=2026-12-20 schema_files=105 pg_tables=324 pg_enums=49 columns=5091 ddl_top_sql=31 ddl_archive_sql=302 ddl_total_sql=333 ddl_parsed_tables=325 ddl_max=0348 -->
 
-> **Срез синхронизации БД `2026-12-30` (`HEAD = da32d733e5`, `DocsSync-Wave19` — `B173/164/162` + `Wave18`):**
+> **Срез синхронизации БД `2026-12-30` (`HEAD = 472deaafdb`, `DocsSync-Wave20` — `B181` ✅ + `B170` ✅ + `Wave19`):**
+> - **✅ `734960a86f` (`Batch181`, `19` ф., `16/16 mut`, `2× PASS`):** удалены все `16` оставшихся легаси OpenAPI/Zod header-схем `organizationid`/`x-organization-id` в `apps/api/src/routes` и `apps/web/src` (`0` left; Sber `resolveSberOrderOrganizationId`, `FORCE RLS` spoof-тест + `n3EmptyKey` `400`, `check-route-factories PASS`). *В работе `B194`:* `routes/mdlp.test.ts:51`, `routes/sync.test.ts:77`, `reservationMutationSchema` (`scheduleTimeReservationsRoutes.ts:55`), `templateSync*` (`templateManagerRoutes.ts:58,72`).
+> - **✅ `d721ba2f0d` (`Batch170`, `10/11 mut`, `FORCE RLS` M1, `39/39 + 6/6 ×2`):** декомпозиция `portalPaymentsRoutes.ts` (`1050L → 51L` / `46` non-empty фасад + `5` DAG-модулей в `apps/api/src/routes/portal/payments/`, включая `portalPaymentQueries.ts` `35L` с `BigInt` `computeInvoiceNetPaidKopecks` и `isNotSandboxPaymentSql` / `isNotVoidedOrCancelledInvoicePaymentSql(orgId)`); закрыт `ROT-058` unbounded select в `handleGetPaymentStatus` (`sbpQrAndStatusHandlers.ts:254-315`). *`11` находок `B170` в работе `B185`.*
+>
+> *Предыдущий срез синхронизации БД `2026-12-30` (`HEAD = da32d733e5`, `DocsSync-Wave19` — `B173/164/162` + `Wave18`):*
 > - **✅ `7ba8ae2a6f` (`Batch173`, `9/9 mut`, `FORCE RLS`) · `723b98ba47` (`Batch164`, `12/12 mut`):** удалён легаси-заголовок `organizationid` из Zod-схем `egisz/outbox/outboxActionHandlers.ts` (+ реальный `FORCE RLS` spoof-тест); `apps/api/src` non-test `#0d9488 = 0`.
 > - **🟡 Открытые хвосты БД (`Wave19`):** `apps/api/drizzle/0332_g1_m7_whitelabel_pwa_push_and_migration_trojan.sql:11` (`theme_color` `DEFAULT '#0D9488'` → нужна DDL-миграция на `'#0F766E'`, ждёт решения владельца вместе с `DDL 0365`); `16` non-test файлов / `17` хитов `organizationid` OpenAPI/Zod header-схем в `apps/api/src/routes/`; проверить `dashboard.todayIso` на бэкенде для `activeClinicId`.
 >

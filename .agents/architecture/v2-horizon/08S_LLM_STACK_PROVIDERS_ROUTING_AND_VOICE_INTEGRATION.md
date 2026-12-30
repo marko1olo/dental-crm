@@ -1,6 +1,12 @@
 # Том 08S-LLM — Стек провайдеров, маршрутизация квот, перенос `llm_stack_export_20261226`, Keenable MCP и голосовой контур (TTS) ИИ-ассистента DENTE CRM
 
-> **Срез `2026-12-30` (`HEAD = 6258a17a4e`, `DocsSync-Wave19` — `B176` ✅ + `B167` ✅):**
+> **Срез `2026-12-30` (`HEAD = 472deaafdb`, `DocsSync-Wave20` — `B177` + `B183` + `B186` ✅):**
+> - **✅ `472deaafdb` (`Batch186`, `9/9 mut`, `6/6 ×2`, `@dental/shared` rebuilt):** P0 BYOK key leak в `agentRouterCore.ts` (stream+non-stream fail-closed ДО `prepareGuard`/`fetch` + блок Google/Cloptima hijack), дедуп `ModelCapabilitiesEntrySchema` в `modelManifestV2.ts` → `@dental/shared/ai` (`batch186AgentRouterByokAndSharedTail6G.test.ts`).
+> - **✅ `4e58599dfc` (`Batch183`, `9/9 mut`, `relay tsc OK`):** `parseStrictJsonEnv` на `5` JSON env в `apps/cloud-relay/src/server.ts` (`0` утечек `SyntaxError`), `evictedModelIds` tracking, manifest-driven `resolveFailoverModelId` (+`AI_GATEWAY_FAILOVER_MODEL_ALIASES_JSON`) в `aiGateway.ts` и `manifestSigner.ts`, `runnerLayoutDdl.test.ts` **`9.4s → 1.15s` (~8×)**. *Хвост:* `slots.*` auto-sync в `manifestSigner.ts:708-735` (`updateCatalog` `:732`).
+> - **✅ `f58e6f3176` (`Batch177`, `9/9 mut`, `2× PASS`):** закрыта P0 утечка BYOK-ключа в `modelAdapters.ts:833` (fail-closed для неизвестного провайдера без Base URL вместо отправки в OpenAI), добавлена ветка `openrouter` в `clinicalModelRouter.ts:394-404`, `AI_PROVIDER_ID_SCHEMA` на `agentChatRoutes.ts:47,183` (`batch177ByokKeyLeakAndChatSchema6G.test.ts`).
+> - **🟡 В работе (`B195`):** архитектурный стык Anthropic BYOK (`/v1/chat/completions` vs `/v1/messages`).
+>
+> *Предыдущий срез `2026-12-30` (`HEAD = 6258a17a4e`, `DocsSync-Wave19` — `B176` ✅ + `B167` ✅):*
 > - **✅ `6258a17a4e` (`Batch176`, `12/12 mut`, `89/89 cloud-relay`, `HEAD`):** `[ПРОВЕРЕНО: ЧИСТО]` `aiGateway.ts:437` (`refreshAllowedModels()` уже в `ce76e653cc`, покрыт `batch176RelayAllowedModels6G` `5/5 ×2`). *Новые находки (часть в `B183`/`B184`):* `apps/cloud-relay/src/server.ts:1597-1603` (`AI_GATEWAY_ALLOWED_MODELS_JSON`), `apps/cloud-relay/src/routes/aiGateway.ts:613` (`DEFAULT_ALLOWED_MODELS` seed), `aiGateway.ts:1458-1461` (`deepseek-v4.1-flash` failover hardcode), `apps/cloud-relay/tests/runnerLayoutDdl.test.ts` (`10.4–13.8s` timeout).
 > - **✅ `da32d733e5` (`Batch167`, `13/13 mut`, `@dental/shared` rebuilt):** паритет `modelCapabilities.forbidsTemperature` (`shared ↔ cloud-relay ↔ api`), динамический `stt_provider` с fail-closed `whisper_local` в `rf_only`/`disabled` (`logger.warn` на битом `thirdPartyStt`, `EMPTY_STT_PROVIDERS`).
 >

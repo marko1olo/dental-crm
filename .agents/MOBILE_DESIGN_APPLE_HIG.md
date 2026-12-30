@@ -1,6 +1,13 @@
 # 📱 DENTE MOBILE HUMAN INTERFACE GUIDELINES (iOS / iPadOS) & ANTI-DESKTOP-SQUEEZE MANIFESTO
 
-> **Срез `2026-12-30` (`HEAD = 6258a17a4e`, `DocsSync-Wave19` — `B172/176` ✅):**
+> **Срез `2026-12-30` (`HEAD = d3ecc3352a`, `DocsSync-Wave20` — `B175` + `B184` + `B180` + `B187` + `B190` ✅):**
+> - **✅ `d3ecc3352a` (`B190`, `10/10 mut`, `54/54 PASS`):** `LeadMobileSheetContactCard.tsx:71` `#25D366 → #15803d / #166534` (`0` прод-хитов `#25d366`/`#25D366`), `GlobalToast.tsx` `0` inline `style=` + `1` SSOT `.sa-toast*` (`0 !important`, `11/11` AA `>=4.84:1`), **`0/1136` CSS self-ref**.
+> - **✅ `a300145a47` (`B187`, `5/5 mut`, `46/46 regress`) · `db5b0e18ae` (`B180`, `9/9 mut`, `6/6 ×2`):** `CommunicationsConversationsList pCTA 2 → 1`; `cbctAreaArrowTools.ts` перенос подписей без `...` + bounds clamp, `RadiologyPatientResultsList.tsx:55` (`isToday` TZ).
+> - **✅ `c3a26b9db8` (`B184`, `8/8 mut`, `5/5 ×2`):** `#25d366` в `apps/web/src/**/*.css` **`2 → 0`** (`mobileFeedSheet.css:45` + `oled` AA, `copilotHitlHeader.css:3`), снята самоссылка `mobile-patients-list.css:149` (`1 → 0`; ранее в заметке было `:154`), `.sa-toast--success` объединён в `premiumCardSurfaces.css:67-71` (`0 !important`).
+> - **✅ `f8405ae013` (`B175`, `9/9 mut`, `5/5 ×2`):** `#0f766e` на `apps/web/public/manifest.json`, `manifest.webmanifest`, `apps/web/index.html`, `offline.html`, `android/app/src/main/res/values/styles.xml`, `tier1-feature-coverage.test.ts:892`.
+> - **🟡 В работе (`B198`):** `chairside-ergonomics.css:69` (`bottom: 118px !important` конфликт с `hasMobileStickyCta ~158px`).
+>
+> *Предыдущий срез `2026-12-30` (`HEAD = 6258a17a4e`, `DocsSync-Wave19` — `B172/176` ✅):*
 > - **✅ `6258a17a4e` (`B176`, `12/12 mut`):** `mobile-patients-list.css:307` очищен от fallback `#15803d`. *Хвост:* самоссылка `mobile-patients-list.css:149` (`var(--primary-text, var(--primary-text))`).
 > - **✅ `123985f0c3` (`B172`, `14/14 mut`, `5/5 ×2`):** Light Mode текст `A2hsPromptModal.tsx:64,130` (`pwaModal.css` `88dvh`), `cabinetCareWhatsApp.css` (`1.98:1 → 5.02:1/7.13:1`). *Хвост:* `apps/web/src/components/leads/styles/mobileFeedSheet.css:45` (`#25d366`).
 > - **✅ `aae88d40d7` (`B161`, `14/14 mut`) · `e3f052b40c` (`B162`, `11/11 mut`) · `723b98ba47` (`B164`, `12/12 mut`):** `MobileTabBar.tsx`, `ScheduleUnifiedToolbar --primary-fg`, `22` `ok-fg` TSX, `9` файлов `visit/` (вкл. `ChairsideProtocolsSection.tsx`) на `effectiveClinicTimezone`, Layer-0 `#0f766e` в `clinicBranches` и `whitelabel/contracts`. *Хвосты mobile:* `apps/web/public/manifest.json:13` и `android/app/src/main/res/values/styles.xml:6` (`#0d9488` в `HEAD`, очередь `B175` в работе), `0332_g1_m7_whitelabel_pwa_push_and_migration_trojan.sql:11` (`DEFAULT '#0D9488'`, нужен DDL).

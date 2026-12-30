@@ -1,7 +1,10 @@
 # 🦷 ТОМ 08K — ОДОНТОГРАММА МИРОВОГО КЛАССА: ФОТОРЕАЛИСТИЧНАЯ АНАТОМИЯ + ПОЛНАЯ ПЕРЕКАЛИБРОВКА ВСЕХ КЛИНИЧЕСКИХ СЛОЁВ (КАНАЛЫ, АПЕКСЫ, КАРИЕС, ПЛОМБЫ, ИМПЛАНТАТЫ, КОРОНКИ, ДЕСНА)
 
 > **Эшелон XI — Волны `W57A → W57C` (от мгновенного снятия «голубого пластика» до фотореалистичного 3D-гибрида / переработанных 2.5D-форм со 100% подгонкой всей эндодонтии и патологий)**
-> **Срез синхронизации `2026-12-30` (`HEAD = da32d733e5`, `DocsSync-Wave19` — `B161/164/166/173` ✅):**
+> **Срез синхронизации `2026-12-30` (`HEAD = 472deaafdb`, `DocsSync-Wave20` — `B179` ✅ + `B182` ✅ + `B177` ✅ + `B186` ✅):**
+> - **✅ `472deaafdb` (`B186`, `9/9 mut`, `@dental/shared` rebuilt) · `8d3aa0f0b4` (`B179`, `10/10 mut`, `12/12 ×2`) · `e77c33677c` (`B182`, `8/8 mut`, `116+` тестов PASS) · `f58e6f3176` (`B177`, `9/9 mut`):** `packages/shared/src/clinical/dentalFormulaStates.ts` переведён на `#0f766e` (`0` боевых `#0d9488` в `packages/shared/src`); декомпозированы смежные КЛКТ-модули `useCbctDicomLoader.ts` (`1240L → 285L` + `5` DAG-модулей, `6` edge-фиксов) и `dicomSliceHeaderParser.ts` (`780L cog 1329 → 109L` + `4` zero-copy DAG-модуля); кандидаты `/decomposer` (`mpr/cbctMetaNrrdIo.ts` `1050L`, `mpr/cbctNiftiIo.ts` `839L`, `studioModal/useCbctStudioController.tsx` `1086L`, `CbctMprImplantStudioModal.tsx` `1190L`) и `dicomMultiFrameParser.ts` (`762L`, **в работе `B191`**).
+>
+> *Предыдущий срез синхронизации `2026-12-30` (`HEAD = da32d733e5`, `DocsSync-Wave19` — `B161/164/166/173` ✅):*
 > - **✅ `aae88d40d7` (`B161`, `14/14 mut`) · `723b98ba47` (`B164`, `12/12 mut`) · `a44f14a606` (`B166`, `12/12 mut`) · `7ba8ae2a6f` (`B173`, `9/9 mut`):** `OdontogramModule` переведён на `effectiveClinicTimezone` Part 3 (+ nerve darkroom RGBA test); `9` файлов `visit/` на `effectiveClinicTimezone`; `08AA-W1` sidecar `.strict()` Zod (`isManual`), `08AA-W5b` `R`/`T` MPR + GLSL `cbctPanoramicMprShaders.ts:379,407`; `radiologyPatientSearch/utils.ts` без фантомных дат/актёров. *Хвосты:* бренды в `implantBrandTypes.ts:46,54,62,70,86,94,104-110` и `implantCatalogData.ts`; `R`/`T` на `curvedOverlay`/`curvedViewport`.
 >
 > *Предыдущий срез синхронизации `2026-12-30` (`HEAD = origin/main = 642519b37e`)*

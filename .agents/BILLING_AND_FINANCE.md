@@ -1,6 +1,12 @@
 # 💰 Billing, 54-FZ Fiscal Cashiering & Integrations Highway
 
-> **Срез синхронизации `2026-12-30` (`HEAD = 6258a17a4e`, `DocsSync-Wave19` — `B169/161/162/173` + `Wave18`):**
+> **Срез синхронизации `2026-12-30` (`HEAD = 472deaafdb`, `DocsSync-Wave20` — `B181` + `B186` + `B170` + `B174` + `B175` ✅):**
+> - **✅ `472deaafdb` (`Batch186`, `9/9 mut`, `6/6 ×2`, `@dental/shared` rebuilt):** `packages/shared/src/finance/treatmentBudgetEngine.ts:456` (`hardcoded_year_array_or_default: 1 → 0`, `check-systemic-hygiene = 0`). *Хвост:* `treatmentBudgetEngine.ts:705` (`DEFAULT_CLINIC_TIMEZONE` в A4).
+> - **✅ `734960a86f` (`Batch181`, `16/16 mut`):** снят легаси header `organizationid` в `payments/sberWebhook/index.ts:28` (`0` left в `apps/api/src/routes`).
+> - **✅ `d721ba2f0d` (`Batch170`, `10/11 mut`, `FORCE RLS` M1):** `portalPaymentsRoutes.ts` (`1050L → 51L` / `46` non-empty + `5` DAG-модулей в `apps/api/src/routes/portal/payments/`), `computeInvoiceNetPaidKopecks` (`BigInt`, `portalPaymentQueries.ts`), фикс `ROT-058` в `handleGetPaymentStatus`. *`11` находок в работе `B185`.*
+> - **✅ `e296cd9f06` (`Batch174`, `12/12 mut`, `4/4 ×2`):** снят последний hex-фолбэк `FinanceToolbarLeft.tsx:73` (`var(--ok-fg)`), сброшены `6` семантических `-fg` токенов для A4-печати.
+>
+> *Предыдущий срез синхронизации `2026-12-30` (`HEAD = 6258a17a4e`, `DocsSync-Wave19` — `B169/161/162/173` + `Wave18`):*
 > - **✅ `b35fa0e63c` (`Batch169`, `14/15 mut`, `2× PASS`, `@dental/shared` rebuilt):** P0 ст. 219 НК РФ — исключены розничные немедицинские товары из семейного налогового вычета КНД 1151156 (`familyFnsTaxService.ts`, `BIGINT`-пропорция смешанных чеков, фикс `ё`/границы слова «нить» в `serviceCodeClassifier.ts`, `taxPaymentSnapshot.ts`); добавлены `Retry`, сброс устаревшего XML и `requestSeqRef` в экспорте 1С (`Billing1CExportModal.tsx`, `useOneCExportModalState.ts`, `createPortal` в `reactHookTestRunner.ts`).
 > - **✅ `aae88d40d7` (`Batch161`, `14/14 mut`) · `e3f052b40c` (`Batch162`, `11/11 mut`) · `7ba8ae2a6f` (`Batch173`, `9/9 mut`):** `ReceiptPrintPayments` `print:text-emerald-800`; очищены фантомные названия клиник в гарантийных документах; `apps/api/src` non-test `#0d9488 = 0`.
 > - **🟡 Открытые хвосты (`Wave19`):** `payments/sberWebhook/index.ts:28` в списке `16/17` оставшихся `organizationid` OpenAPI/Zod header-схем.

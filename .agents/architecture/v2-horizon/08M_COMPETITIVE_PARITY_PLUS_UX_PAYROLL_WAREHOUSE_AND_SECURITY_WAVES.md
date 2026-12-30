@@ -1,6 +1,14 @@
 # 📦 Том `08M` — Эшелон XIII (`W61 → W65`): Безопасность экспортов, Клинический UI/Доступность, Расписание 2.0 + Перерывы, Склад `⇄ У кресел`, Зарплата/Налоги клиники & Усиление Одонтограммы/Карты
 
-> **Срез `2026-12-30` (`HEAD = 6258a17a4e`, `DocsSync-Wave19` — `B169/162/164/168/173` + `Wave18`):**
+> **Срез `2026-12-30` (`HEAD = 472deaafdb`, `DocsSync-Wave20` — `B186` + `B181` + `B174` + `B175` + `B177` ✅):**
+> - **✅ `472deaafdb` (`Batch186`, `9/9 mut`, `@dental/shared` rebuilt):** `warehouseAcceptance.ts:178` → `#0f766e`, `treatmentBudgetEngine.ts:456` (`hardcoded_year_array_or_default: 1 → 0`, хвост `:705`).
+> - **✅ `734960a86f` (`Batch181`, `16/16 mut`):** сняты легаси header-схемы `organizationid` в `scheduleTimeReservationsRoutes.ts:63` и `sanpin/*` (в работе `B194`: `reservationMutationSchema` `:55`).
+> - **✅ `f8405ae013` (`Batch175`, `9/9 mut`, `5/5 ×2`):** `DayConfirmationsPanel` возвращена в `ScheduleOptionsMenu.tsx:455-466` (`+[X]` и `Escape`); снят `classBWasteIdentifiers.ts` из `systemic-hygiene-baseline.json` (`224 → 221`).
+> - **✅ `f58e6f3176` (`Batch177`, `9/9 mut`, `2× PASS`):** удалено `59L` мёртвого печатного кода в `SterilizationBatchCycleModal.tsx`.
+> - **✅ `e296cd9f06` (`Batch174`, `12/12 mut`, `4/4 ×2`):** очищены фантомные заглушки гарантий + схлопывание пустых строк (`warrantyCertificateHtml.ts`, `warrantyPatientMemo.ts`, `warrantyRemediationActHtml.ts`, `useWarrantyCertificateBuild.ts`, `useWarrantyRemediationState.ts`).
+> - **🟡 В работе:** **`B189`** (`onToggleFreedSlots`/`onToggleClipboard`, `useWarranty*`), **`B187`** (`AppointmentQuickActions.test.ts:12`, `quickActionConfig.tsx:96,105`), **`B194`** (`reservationMutationSchema`).
+>
+> *Предыдущий срез `2026-12-30` (`HEAD = 6258a17a4e`, `DocsSync-Wave19` — `B169/162/164/168/173` + `Wave18`):*
 > - **✅ `b35fa0e63c` (`Batch169`, `14/15 mut`, `@dental/shared` rebuilt):** P0 ст. 219 НК РФ — исключены немедицинские розничные товары из КНД 1151156 (`familyFnsTaxService.ts`, `BIGINT`-пропорция смешанных чеков, «нить»/`ё` в `serviceCodeClassifier.ts`), добавлены `Retry` / сброс XML / `requestSeqRef` в экспорте 1С.
 > - **✅ `05adeb624b` (`Batch168`, `8/8 mut`) · `e3f052b40c` (`Batch162`, `11/11 mut`) · `723b98ba47` (`Batch164`, `12/12 mut`) · `7ba8ae2a6f` (`Batch173`, `9/9 mut`):** сняты `8` коммерческих брендов оборудования в `cabinetsCatalog.ts` и синхронизированы `3` теста стерилизации (`10/10`); очищены `7` фантомных названий клиник в Rx/warranty/presentation; `9` файлов `visit/` переведены на `effectiveClinicTimezone` SSOT; `apps/api/src` non-test `#0d9488 = 0`. *Хвост:* `scripts/config/systemic-hygiene-baseline.json:198` (`classBWasteIdentifiers.ts`, `B175` в работе).
 >

@@ -1,6 +1,10 @@
 # 🛣️ Fastify API Routes Catalog & Highway Architecture — DENTE Dental CRM
 
-> **Срез `2026-12-30` (`HEAD = da32d733e5`, `DocsSync-Wave19` — `B167` + `B168` + `B173` + `B160` ✅):**
+> **Срез `2026-12-30` (`HEAD = 472deaafdb`, `DocsSync-Wave20` — `B181` ✅ + `B170` ✅):**
+> - **✅ `734960a86f` (`Batch181`, `16/16 mut`, `2× PASS`):** **`0` оставшихся** легаси OpenAPI/Zod header-схем `organizationid`/`x-organization-id` в `apps/api/src/routes` и `apps/web/src` (`16 → 0`; Sber `resolveSberOrderOrganizationId`, `FORCE RLS` spoof-тест + `n3EmptyKey` `400`, `check-route-factories PASS`). *В работе `B194`:* `routes/mdlp.test.ts:51`, `routes/sync.test.ts:77`, `reservationMutationSchema` (`scheduleTimeReservationsRoutes.ts:55`), `templateSync*` (`templateManagerRoutes.ts:58,72`).
+> - **✅ `d721ba2f0d` (`Batch170`, `10/11 mut`, `FORCE RLS` M1):** `portalPaymentsRoutes.ts` разбит на `51L` (`46` non-empty) фасад + `5` DAG-модулей в `apps/api/src/routes/portal/payments/` (`4` маршрута без изменений).
+>
+> *Предыдущий срез `2026-12-30` (`HEAD = da32d733e5`, `DocsSync-Wave19` — `B167` + `B168` + `B173` + `B160` ✅):*
 > - **✅ `05adeb624b` (`Batch168`, `8/8 mut`, `2× PASS`, `@dental/shared` rebuilt) · `7ba8ae2a6f` (`Batch173`, `9/9 mut`, `FORCE RLS`):** `PUT /api/agent/settings` и `validate-key` переведены на `AI_PROVIDER_ID_SCHEMA`; из Zod-схем `egisz/outbox/outboxActionHandlers.ts` удалён легаси-заголовок `organizationid` (+ spoof-тест); `apps/api/src` non-test `#0d9488 = 0`. *Хвост:* `16` non-test файлов / `17` хитов `organizationid` OpenAPI/Zod header-схем в `apps/api/src/routes/` (список — в `SYSTEMIC_ROT_RATCHET.md`).
 >
 > *Предыдущий срез (`HEAD = 2d997337c6`, `DocsSync-Wave18`)*

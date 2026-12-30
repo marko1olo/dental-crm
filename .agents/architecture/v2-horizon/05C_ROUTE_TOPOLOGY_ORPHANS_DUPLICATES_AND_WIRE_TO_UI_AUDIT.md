@@ -1,6 +1,12 @@
 # 🕸️ Том 05C — Топология Маршрутов, Живой `--live` Аудит Fastify, Сироты (`665 → 0`), Динамические `fetch(url)` (`314 → 14`), Клиентские Дубли (`231`) и `Wire to UI` (`H-57` / `MINE-44`)
 
-> **Срез `2026-12-30` (`HEAD = da32d733e5`, `DocsSync-Wave19`: `B168` + `B173` + `B167` + `Wave18`):**
+> **Срез `2026-12-30` (`HEAD = 734960a86f`, `DocsSync-Wave20`: `B181` + `B170` + `B175` + `B177` ✅):**
+> - **✅ `734960a86f` (`B181`, `19` ф., `16/16 mut`, `2× PASS`):** `0` оставшихся легаси OpenAPI/Zod header-схем `organizationid`/`x-organization-id` в `apps/api/src/routes` (`16 → 0`; `FORCE RLS` spoof-тест + `n3EmptyKey`).
+> - **✅ `d721ba2f0d` (`B170`, `10/11 mut`, `FORCE RLS` M1):** `portalPaymentsRoutes.ts` (`1050L → 51L` / `46` non-empty фасад + `5` DAG-модулей в `apps/api/src/routes/portal/payments/`, состав `4` маршрутов без изменений, макс. `cognitive 180 → 41`). *`11` находок в работе `B185`.*
+> - **✅ `f8405ae013` (`B175`, `9/9 mut`, `5/5 ×2`):** **`DayConfirmationsPanel` больше не сирота** — подключена в `ScheduleOptionsMenu.tsx:455-466` (`+[X]` и `Escape`). *В работе `B189`:* `onToggleFreedSlots`/`onToggleClipboard` (`toolbarTypes.ts:83,87`, `ScheduleViewFilterStripSection.tsx:108,110`).
+> - **✅ `f58e6f3176` (`B177`, `9/9 mut`):** `AI_PROVIDER_ID_SCHEMA` на `POST /api/agent/chat` (`agentChatRoutes.ts:47,183`), `-59L` мёртвого печатного кода в `SterilizationBatchCycleModal.tsx`.
+>
+> *Предыдущий срез `2026-12-30` (`HEAD = da32d733e5`, `DocsSync-Wave19`: `B168` + `B173` + `B167` + `Wave18`):*
 > - **✅ `05adeb624b` (`B168`, `8/8 mut`, `@dental/shared` rebuilt) · `7ba8ae2a6f` (`B173`, `9/9 mut`, `FORCE RLS`) · `da32d733e5` (`B167`, `13/13 mut`):** `PUT /api/agent/settings` и `validate-key` на `AI_PROVIDER_ID_SCHEMA`; удалён легаси `organizationid` из Zod-схем `egisz/outbox/outboxActionHandlers.ts` (+ spoof-тест); сведены `3` последних ярлыка Telegram в `formatBotChannelLabel`. *Хвост:* `16` non-test файлов / `17` хитов `organizationid` OpenAPI/Zod header-схем в `apps/api/src/routes/`.
 >
 > *Предыдущий срез `2026-12-30` (`HEAD = 2d997337c6`, `DocsSync-Wave18`)*

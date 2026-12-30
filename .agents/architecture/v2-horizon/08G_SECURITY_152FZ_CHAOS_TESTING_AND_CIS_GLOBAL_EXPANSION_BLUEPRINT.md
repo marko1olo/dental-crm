@@ -1,6 +1,9 @@
 # 🛡️ Том 08G — Кибербезопасность 152-ФЗ / 420-ФЗ, Хаос- и Soak-Тестирование (`k6`), Матрица СНГ/Мирового Экспорта, Математика `Per-Tooth 3-Way Merge` и Операционный Runbook Поддержки (`1 000+` Клиник)
 
-> **Статус:** Канонический Инженерный Том №7 (`08G`, **обновлено `2026-12-30`, `HEAD = da32d733e5`, `DocsSync-Wave19`**)
+> **Статус:** Канонический Инженерный Том №7 (`08G`, **обновлено `2026-12-30`, `HEAD = 472deaafdb`, `DocsSync-Wave20`**)
+> - **✅ `472deaafdb` (`B186`, `9/9 mut`, `6/6 ×2`) · `734960a86f` (`B181`, `16/16 mut`, `2× PASS`) · `4e58599dfc` (`B183`, `9/9 mut`, `relay tsc OK`) · `f58e6f3176` (`B177`, `9/9 mut`):** P0 fail-closed BYOK в `agentRouterCore.ts` (stream+non-stream + блок Google/Cloptima hijack) и `modelAdapters.ts:833`; удалены все `16` оставшихся OpenAPI/Zod header-схем `organizationid`/`x-organization-id` в `apps/api/src/routes` и `apps/web/src` (`0` left, Sber `resolveSberOrderOrganizationId`, `FORCE RLS` spoof-тест + `n3EmptyKey` `400`); `parseStrictJsonEnv` на `5` JSON env в `cloud-relay/src/server.ts` (`0` утечек `SyntaxError` с секретами). *В работе:* `B194` (`mdlp.test:51`/`sync.test:77`/мёртвые схемы), `B195` (Anthropic BYOK).
+>
+> *Предыдущий срез (`2026-12-30`, `HEAD = da32d733e5`, `DocsSync-Wave19`):*
 > - **✅ `da32d733e5` (`B167`, `13/13 mut`) · `7ba8ae2a6f` (`B173`, `9/9 mut`, `FORCE RLS`) · `05adeb624b` (`B168`, `8/8 mut`) · `e3f052b40c` (`B162`, `11/11 mut`):** fail-closed `whisper_local` при `rf_only`/`disabled` (`aiPrivacyFirewall.ts`) + `logger.warn` на невалидный `thirdPartyStt`; удалён легаси-заголовок `organizationid` из `egisz/outbox/outboxActionHandlers.ts` (+ реальный `FORCE RLS` spoof-тест); честный `403` без retry-шторма в `PatientAttachmentsPanel` (`+attachmentErrorState.ts`); сняты `8` коммерческих брендов оборудования в `cabinetsCatalog.ts` и `7` фантомных названий клиник в Rx/warranty/presentation.
 > - **🟡 Открытые риски ИБ (`Wave19`):** `16` non-test файлов / `17` хитов `organizationid` OpenAPI/Zod header-схем в `apps/api/src/routes/`; **ротация GitHub PAT в `.git/config` (P0 владельцу)**.
 >

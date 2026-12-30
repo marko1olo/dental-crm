@@ -1,6 +1,12 @@
 # 📦 Warehouse, Supply Chain & Clinical Consumables Highway
 
-> **Срез синхронизации `2026-12-30` (`HEAD = 413804c5ab` — `B95/81/84/91` + `B72/79/74`):**
+> **Срез синхронизации `2026-12-30` (`HEAD = 472deaafdb`, `DocsSync-Wave20` — `B186` + `B181` + `B177` + `B175` ✅):**
+> - **✅ `472deaafdb` (`Batch186`, `9/9 mut`, `@dental/shared` rebuilt):** `packages/shared/src/warehouse/warehouseAcceptance.ts:178` переведён с `#0d9488` на `#0f766e` (`0` боевых `#0d9488` в `packages/shared/src`).
+> - **✅ `734960a86f` (`Batch181`, `16/16 mut`):** сняты легаси header-схемы `organizationid` в `sanpin/shiftAutofillRoutes.ts:47` и `sanpin/sterilizationRoutes.ts:39` (`0` left в `apps/api/src/routes`).
+> - **✅ `f58e6f3176` (`Batch177`, `9/9 mut`, `2× PASS`):** удалено `59L` мёртвого печатного кода в `apps/web/src/components/sanpin/SterilizationBatchCycleModal.tsx` (печать вынесена в тулбар `SanPinSterilizationJournal`).
+> - **✅ `f8405ae013` (`Batch175`, `9/9 mut`, `5/5 ×2`):** снят мёртвый `classBWasteIdentifiers.ts` из `scripts/config/systemic-hygiene-baseline.json` (`local_date_year_or_parts: 224 → 221`).
+>
+> *Предыдущий срез синхронизации `2026-12-30` (`HEAD = 413804c5ab` — `B95/81/84/91` + `B72/79/74`):*
 > - **✅ `413804c5ab` (`Batch95`, `81` ф., `+1005/-225`, `9/9 mut`):** дедуп `quick-writeoff-package` SSOT (`check:route-callers PASS`), `0` accent fg/тинтов/dark-only CSS в `inventory`, изоляция `orgId`.
 > - **✅ `260ad594c4` (`Batch81`, `19` ф., `9/9 mut`) + `e8f1d555e4` (`Batch84`, `5` ф., `9/9 mut`) + `8ad597dfd3` (`Batch91`, `40` ф., `12/12 mut`):** вычищены `6` строк крафт-пакетов + заголовок предупреждения Rx; `dailyFactsWarehouseService` (PG `42702` `k.resolved_clinic_id`) и `fraudDetectionEngine`; дебренд `clinicalMaterialWriteoffEngine` и `consumableRegistry`.
 > - **✅ `d8ff7d2d1b` (`Batch72`, `12` ф., `+342/-51`, `8/8 mut`):** удалён клон `readSterilizerJsonStrict` в пользу `readJsonPayloadStrict` (`sterilizerEquipmentFormApi.ts`), очищены `5` строк крафт-пакетов + `IND-CLASS5-MEDIS` SKU (`InventoryOperationsQuickGroup`, `sanpinCatalogData`, `PrinterSanpinForm`, `ScannerHeader`, `hardwareScannerEngine`), честный VK-бейдж до пробы.
