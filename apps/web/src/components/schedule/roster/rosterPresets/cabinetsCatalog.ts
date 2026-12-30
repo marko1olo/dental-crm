@@ -10,8 +10,8 @@ export const CLINIC_CABINETS_CATALOG: CabinetDefinition[] = [
 		name: "Кабинет 1 (Терапия и эндодонтия)",
 		specialty: "Терапия",
 		chairs: [
-			{ id: "chair-1a", name: "Кресло 1А (A-dec 500)", equipment: "Микроскоп Leica M320, Эндомотор" },
-			{ id: "chair-1b", name: "Кресло 1Б (Stern Weber)", equipment: "УЗ-скейлер, Бинокуляры" },
+			{ id: "chair-1a", name: "Кресло 1А (терапевтическая установка)", equipment: "Операционный микроскоп, эндомотор" },
+			{ id: "chair-1b", name: "Кресло 1Б (терапевтическая установка)", equipment: "Ультразвуковой скейлер, бинокуляры" },
 		],
 	},
 	{
@@ -20,7 +20,7 @@ export const CLINIC_CABINETS_CATALOG: CabinetDefinition[] = [
 		name: "Кабинет 2 (Хирургия и имплантация)",
 		specialty: "Хирургия",
 		chairs: [
-			{ id: "chair-2", name: "Кресло 2 (KaVo ESTETICA E80)", equipment: "Физиодиспенсер NSK, Пьезотом" },
+			{ id: "chair-2", name: "Кресло 2 (хирургическая установка)", equipment: "Физиодиспенсер, пьезотом" },
 		],
 	},
 	{
@@ -29,7 +29,7 @@ export const CLINIC_CABINETS_CATALOG: CabinetDefinition[] = [
 		name: "Кабинет 3 (Ортопедия и гнатология)",
 		specialty: "Ортопедия",
 		chairs: [
-			{ id: "chair-3", name: "Кресло 3 (Planmeca Compact i5)", equipment: "Интраоральный сканер 3Shape TRIOS" },
+			{ id: "chair-3", name: "Кресло 3 (ортопедическая установка)", equipment: "Интраоральный 3D-сканер" },
 		],
 	},
 	{
@@ -38,7 +38,7 @@ export const CLINIC_CABINETS_CATALOG: CabinetDefinition[] = [
 		name: "Кабинет 4 (Детский и ортодонтия)",
 		specialty: "Детство и ортодонтия",
 		chairs: [
-			{ id: "chair-4", name: "Кресло 4 (Dentsply Sirona Intego)", equipment: "Закись азота седация, Экран" },
+			{ id: "chair-4", name: "Кресло 4 (детская установка)", equipment: "Ингаляционная седация, экран для пациента" },
 		],
 	},
 ];

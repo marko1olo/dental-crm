@@ -14,7 +14,7 @@ export { clinicalEmrSettings } from "./domains/clinicalEmr.js";
 export { financeCashboxSettings } from "./domains/financeCashbox.js";
 export { hardwareLanSettings } from "./domains/hardwareLan.js";
 export { integrationsChannelsSettings } from "./domains/integrationsChannels.js";
-export { aiVoiceSettings } from "./domains/aiVoice.js";
+export { AI_PROVIDER_ID_SCHEMA, aiVoiceSettings } from "./domains/aiVoice.js";
 export { dataBackupSecuritySettings } from "./domains/dataBackupSecurity.js";
 export {
 	bcp47LocaleSchema,

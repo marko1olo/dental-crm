@@ -6,6 +6,7 @@
 
 import type { FastifyInstance, FastifyReply } from "fastify";
 import { z } from "zod";
+import { getSettingDefinition } from "@dental/shared";
 import {
 	defineStreamRoute,
 	defineTenantMutation,
@@ -78,13 +79,36 @@ const granularPermissionsPatchSchema = z
 	})
 	.strict();
 
+const aiProviderIdSchema = z.string().transform((raw, ctx) => {
+	const def = getSettingDefinition("ai.llm.provider");
+	if (!def) {
+		ctx.addIssue({
+			code: z.ZodIssueCode.custom,
+			message: "Реестр настроек не содержит определение ai.llm.provider.",
+		});
+		return z.NEVER;
+	}
+	const parsed = def.schema.safeParse(raw);
+	if (!parsed.success || typeof parsed.data !== "string") {
+		ctx.addIssue({
+			code: z.ZodIssueCode.custom,
+			message: parsed.success
+				? "Укажите корректный идентификатор провайдера ИИ."
+				: (parsed.error.issues[0]?.message ??
+					"Укажите корректный идентификатор провайдера ИИ."),
+		});
+		return z.NEVER;
+	}
+	return parsed.data;
+});
+
 const copilotSettingsPatchSchema = z
 	.object({
 		trustLevel: z.enum(["confirm_all", "balanced", "autonomous"]).optional(),
-		provider: z.enum(["gemini", "openai", "anthropic", "deepseek", "custom", "groq", "yandexgpt", "gigachat", "ollama", "local_ollama"]).optional(),
+		provider: aiProviderIdSchema.optional(),
 		model: z.string().max(200).optional(),
 		modelRoutingMode: z.enum(["server_managed", "custom_byok"]).optional(),
-		byokProvider: z.enum(["gemini", "openai", "anthropic", "deepseek", "custom", "groq", "yandexgpt", "gigachat", "ollama", "local_ollama"]).optional(),
+		byokProvider: aiProviderIdSchema.optional(),
 		byokApiKey: z.string().max(500).optional(),
 		byokModel: z.string().max(200).optional(),
 		byokBaseUrl: z.string().max(500).optional(),
@@ -157,7 +181,7 @@ export async function registerAgentSettingsAndMemoryRoutes(
 		handler: async ({ request, reply }) => {
 			const bodySchema = z
 				.object({
-					provider: z.enum(["gemini", "openai", "anthropic", "deepseek", "custom", "groq", "yandexgpt", "gigachat", "ollama", "local_ollama"]),
+					provider: aiProviderIdSchema,
 					apiKey: z.string().optional().default(""),
 					model: z.string().optional(),
 					baseUrl: z.string().optional(),

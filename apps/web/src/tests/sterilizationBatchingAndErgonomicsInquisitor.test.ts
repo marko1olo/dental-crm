@@ -102,13 +102,20 @@ describe("Red Team Inquisitor: Стерилизация и пакетное ав
 			const batch = createOneClickShiftBatch({ packagesCount: 16 });
 			assert.ok(batch.deductedStock.length >= 2, "Должно списываться не менее 2 позиций расходников");
 
-			const kraftPacks = batch.deductedStock.find((s) => s.sku.includes("kraft") || s.title.includes("Крафт"));
-			const indicator = batch.deductedStock.find((s) => s.sku.includes("indicator") || s.title.includes("индикатор"));
+			const packItems = batch.deductedStock.find(
+				(s) => s.sku === "KRAFT-100X200" || s.title.includes("Пакеты для стерилизации"),
+			);
+			const indicator = batch.deductedStock.find(
+				(s) => s.sku === "IND-CLASS5" || s.title.includes("индикатор"),
+			);
 
-			assert.ok(kraftPacks, "Крафт-пакеты должны быть в списке списания");
-			assert.equal(kraftPacks.quantity, 16);
+			assert.ok(packItems, "Пакеты для стерилизации должны быть в списке списания");
+			assert.equal(packItems.sku, "KRAFT-100X200");
+			assert.equal(packItems.quantity, 16);
+			assert.equal(packItems.unit, "шт");
 
 			assert.ok(indicator, "Химический индикатор 5 класса должен быть в списке списания");
+			assert.equal(indicator.sku, "IND-CLASS5");
 			assert.ok(indicator.quantity >= 1, "Количество индикаторов должно быть >= 1");
 		});
 
@@ -131,17 +138,21 @@ describe("Red Team Inquisitor: Стерилизация и пакетное ав
 			);
 
 			assert.ok(
-				html.includes("Запустить цикл стерилизации"),
-				"Кнопка запуска должна содержать «Запустить цикл стерилизации»",
+				html.includes("Сохранить цикл"),
+				"Основная кнопка должна содержать актуальную подпись «Сохранить цикл»",
 			);
 			assert.ok(html.includes('data-testid="confirm-sterilization-cycle-btn"'));
-			assert.ok(
-				html.includes('data-testid="sterilization-print-journal-btn"'),
-				"Кнопка быстрой печати журнала должна присутствовать",
+			assert.equal(
+				html.match(/sanpin-primary-cta/g)?.length,
+				1,
+				"В модалке должна быть ровно 1 Primary CTA",
 			);
+			assert.ok(html.includes('data-testid="tab-sterilization-cycle"'));
+			assert.ok(html.includes('data-testid="tab-sterilization-autoclave-import"'));
 			assert.ok(html.includes("drawer-preset-btn-prion_134_18"), "Кнопка выбора прионного режима");
 			assert.ok(html.includes("drawer-preset-btn-standard_134_5"), "Кнопка выбора стандартного режима");
 			assert.ok(html.includes("drawer-preset-btn-delicate_121_20"), "Кнопка выбора бережного режима");
+			assert.ok(html.includes("drawer-preset-btn-quick_134_3"), "Кнопка выбора экспресс режима");
 
 			const disabledBtns = findDisabledButtonTags(html);
 			assert.equal(disabledBtns.length, 0, "Никаких заблокированных кнопок (Мандат 8e)");
@@ -172,7 +183,14 @@ describe("Red Team Inquisitor: Стерилизация и пакетное ав
 				}),
 			);
 
-			const forbiddenStrings = ["СанПиН 3.3686-21", "МУ 287-113", "Форма 257/у", "Форма 366/у"];
+			const forbiddenStrings = [
+				"СанПиН 3.3686-21",
+				"МУ 287-113",
+				"Форма 257/у",
+				"Форма 366/у",
+				"крафт-пакет",
+				"100% норма",
+			];
 			for (const forbidden of forbiddenStrings) {
 				assert.equal(
 					html.includes(forbidden),
@@ -181,10 +199,13 @@ describe("Red Team Inquisitor: Стерилизация и пакетное ав
 				);
 			}
 
-			assert.ok(html.includes("Журнал стерилизации"));
-			assert.ok(html.includes("Утвердить цикл стерилизации"));
-			assert.ok(html.includes("крафт-пакетов"));
-			assert.ok(html.includes("Тест Бови-Дика"));
+			assert.ok(html.includes("Запуск цикла стерилизации"));
+			assert.ok(html.includes("Сохранить цикл"));
+			assert.ok(html.includes("журналов автоклава"));
+			assert.ok(html.includes("наборов"));
+			assert.ok(html.includes("Химический индикатор"));
+			assert.ok(html.includes("5 кл."));
+			assert.ok(html.includes("4 кл."));
 		});
 	});
 

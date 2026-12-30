@@ -4,7 +4,7 @@ import { defineSetting, type SettingDefinition } from "../registryTypes.js";
 const DOMAIN = "ai_voice" as const;
 const SECTION = "ai" as const;
 
-const AI_PROVIDER_ID_SCHEMA = z
+export const AI_PROVIDER_ID_SCHEMA = z
 	.string()
 	.trim()
 	.min(1)
