@@ -40,15 +40,11 @@ export function buildFnsPayloadForSubmission(params: {
 	code2Kopecks: number;
 }): FnsTaxPayload {
 	const clinicInn = cleanDigits(params.clinicProfile.inn);
-	const clinicDirector =
-		params.clinicProfile.signatoryName?.trim() ||
-		params.clinicProfile.legalName?.trim() ||
-		params.clinicProfile.clinicName?.trim() ||
-		"Руководитель клиники";
+	const clinicDirector = params.clinicProfile.signatoryName?.trim() || "";
 	const clinicName =
 		params.clinicProfile.legalName?.trim() ||
 		params.clinicProfile.clinicName?.trim() ||
-		"Стоматологическая клиника";
+		"";
 
 	return {
 		documentNumber: cleanDigits(params.certificateNumber) || "1",
@@ -67,7 +63,9 @@ export function buildFnsPayloadForSubmission(params: {
 			name: clinicName,
 			isIndividualEntrepreneur: clinicInn.length === 12,
 			ipFullName:
-				clinicInn.length === 12 ? parseFio(clinicDirector) : undefined,
+				clinicInn.length === 12 && clinicDirector
+					? parseFio(clinicDirector)
+					: undefined,
 			directorName: clinicDirector,
 			license: params.clinicProfile.medicalLicenseNumber
 				? {
@@ -114,6 +112,24 @@ export function buildValidatedTaxXml(params: {
 	payload: FnsTaxPayload;
 	xmlEncoding: "windows-1251" | "UTF-8";
 }): BuiltValidatedTaxXml {
+	const clinicInnDigits = cleanDigits(params.payload.clinic.inn);
+	const isLegalEntity =
+		!params.payload.clinic.isIndividualEntrepreneur &&
+		clinicInnDigits.length !== 12;
+	if (
+		isLegalEntity &&
+		!(
+			params.payload.clinic.name?.trim() ||
+			params.payload.clinic.organizationName?.trim()
+		)
+	) {
+		throw new MedLegalDomainError(
+			409,
+			"TaxPayloadPreflightFailed",
+			"Для XML КНД 1151156 укажите наименование клиники в настройках организации.",
+		);
+	}
+
 	const preflightIssues = preflightValidatePayload(params.payload);
 	const preflightErrors = preflightIssues.filter((i) => i.severity === "error");
 	if (preflightErrors.length > 0) {

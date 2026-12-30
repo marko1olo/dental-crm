@@ -17,6 +17,7 @@ import {
 	formatShortEntityCode,
 	isNonMedicalGood,
 	kopecksToRubles,
+	normalizeTaxDeductionCode,
 	rublesToKopecks,
 	normalizePaymentsForTaxCertificate,
 	type KndAllocationProjection,
@@ -86,12 +87,6 @@ interface NormalizedTaxLineInput {
 	readonly amountKopecks: bigint;
 }
 
-function normalizePflaTaxCode(rawCode: string | null | undefined): "01" | "02" | null {
-	if (rawCode === "2" || rawCode === "02" || rawCode === "code_2_expensive_treatment") return "02";
-	if (rawCode === "1" || rawCode === "01" || rawCode === "code_1_standard") return "01";
-	return null;
-}
-
 function readRefundParentPaymentId(payment: {
 	readonly parentPaymentId: string | null;
 	readonly note: string | null;
@@ -113,7 +108,7 @@ function resolvePflaRowTaxCode(
 	row: PaymentFiscalLineAllocationRow,
 	explicitPaymentCode: "1" | "2" | null,
 ): "01" | "02" {
-	const explicitRowCode = normalizePflaTaxCode(row.taxDeductionCode);
+	const explicitRowCode = normalizeTaxDeductionCode(row.taxDeductionCode);
 	if (explicitRowCode !== null) return explicitRowCode;
 	if (explicitPaymentCode === "2") return "02";
 	if (explicitPaymentCode === "1") return "01";
@@ -247,8 +242,9 @@ function invoiceRowToTaxLine(row: FamilyTaxInvoiceItemRow): NormalizedTaxLineInp
 }
 
 function resolveLineTaxCode(line: NormalizedTaxLineInput, explicitPaymentCode: "1" | "2" | null): "1" | "2" {
-	if (line.taxDeductionCode === "2" || line.taxDeductionCode === "02") return "2";
-	if (line.taxDeductionCode === "1" || line.taxDeductionCode === "01") return "1";
+	const normalizedLineCode = normalizeTaxDeductionCode(line.taxDeductionCode);
+	if (normalizedLineCode === "02") return "2";
+	if (normalizedLineCode === "01") return "1";
 	if (explicitPaymentCode !== null) return explicitPaymentCode;
 	return classifyTaxDeduction804n(line.code804n, line.name).categoryCode === "2" ||
 		classifyNdflServiceCode(line.name, line.code804n) === "2"
@@ -613,7 +609,7 @@ export async function generateFnsTaxCertificatesForFamilyLogic(params: {
 			}
 			const amtKop = rawAmtKop;
 
-			const normalizedExplicitCode = normalizePflaTaxCode(p.taxDeductionCode);
+			const normalizedExplicitCode = normalizeTaxDeductionCode(p.taxDeductionCode);
 			const explicitCode =
 				normalizedExplicitCode === "02"
 					? "2"

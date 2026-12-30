@@ -1,5 +1,6 @@
 import {
 	isNonMedicalGood,
+	normalizeTaxDeductionCode,
 	resolveTaxDeductionCategoryShared,
 	type TaxFinancingKind,
 } from "@dental/shared";
@@ -88,26 +89,6 @@ export function resolveFinancingKind(
 		return "bank_pos_credit";
 	}
 	return "direct_cash_card_sbp";
-}
-
-function classifyCodeToken(
-	rawCode: string | null | undefined,
-): "1" | "2" | null {
-	if (
-		rawCode === "2" ||
-		rawCode === "02" ||
-		rawCode === "code_2_expensive_treatment"
-	) {
-		return "2";
-	}
-	if (
-		rawCode === "1" ||
-		rawCode === "01" ||
-		rawCode === "code_1_standard"
-	) {
-		return "1";
-	}
-	return null;
 }
 
 function scaleSplitToNetCapBigInt(
@@ -214,13 +195,16 @@ export function splitPaymentDeductionKopecks(
 
 			const explicitItemCode =
 				typeof item.taxDeductionCode === "string"
-					? classifyCodeToken(item.taxDeductionCode)
+					? normalizeTaxDeductionCode(item.taxDeductionCode)
 					: null;
-			const paymentLevelCode = classifyCodeToken(payment.taxDeductionCode);
+			const paymentLevelCode = normalizeTaxDeductionCode(payment.taxDeductionCode);
+			const effectiveCode = explicitItemCode ?? paymentLevelCode;
 			const resolvedCode =
-				explicitItemCode ??
-				paymentLevelCode ??
-				resolveTaxDeductionCategoryShared(itemCode804n, itemName);
+				effectiveCode === "02"
+					? "2"
+					: effectiveCode === "01"
+						? "1"
+						: resolveTaxDeductionCategoryShared(itemCode804n, itemName);
 
 			if (resolvedCode === "2") {
 				code2 += lineKop;
@@ -241,7 +225,7 @@ export function splitPaymentDeductionKopecks(
 				? netCapKopecks
 				: 0n
 			: rawAmount;
-	if (classifyCodeToken(payment.taxDeductionCode) === "2") {
+	if (normalizeTaxDeductionCode(payment.taxDeductionCode) === "02") {
 		return { code1Kopecks: 0, code2Kopecks: Number(effectiveAmount) };
 	}
 	return { code1Kopecks: Number(effectiveAmount), code2Kopecks: 0 };

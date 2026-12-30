@@ -1,3 +1,4 @@
+import { normalizeTaxDeductionCode } from "@dental/shared";
 import { and, asc, eq, inArray } from "drizzle-orm";
 import type { TenantDb } from "../../../db/rls.js";
 import {
@@ -184,11 +185,7 @@ export async function loadItemScopedRefundBreakdownInTx(
 				row.fiscalCategory === "advance_deposit"
 			) {
 				nonMed += lineKop;
-			} else if (
-				row.taxDeductionCode === "02" ||
-				row.taxDeductionCode === "2" ||
-				row.taxDeductionCode === "code_2_expensive_treatment"
-			) {
+			} else if (normalizeTaxDeductionCode(row.taxDeductionCode) === "02") {
 				c2 += lineKop;
 			} else {
 				c1 += lineKop;
@@ -259,14 +256,13 @@ export async function loadItemScopedRefundBreakdownInTx(
 					? computedLine
 					: 0n;
 		if (lineKop <= 0n) continue;
+		const itemTaxCode = normalizeTaxDeductionCode(row.taxDeductionCode);
+		const origPaymentTaxCode = normalizeTaxDeductionCode(origPayment?.taxDeductionCode);
 		if (row.taxDeductible === false || row.isMedicalTaxDeductible === false) {
 			nonMed += lineKop;
-		} else if (row.taxDeductionCode === "2" || row.isDecree458Expensive) {
+		} else if (itemTaxCode === "02" || row.isDecree458Expensive) {
 			c2 += lineKop;
-		} else if (
-			row.taxDeductionCode === "1" ||
-			origPayment?.taxDeductionCode !== "2"
-		) {
+		} else if (itemTaxCode === "01" || origPaymentTaxCode !== "02") {
 			c1 += lineKop;
 		} else {
 			c2 += lineKop;

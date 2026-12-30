@@ -96,6 +96,7 @@ describe("RT-4 Red-Team Security Hardening 6G (SSRF, HMAC, Replay, BOLA, DMS, Cr
 					inn: "7707083893",
 					kpp: "770701001",
 					ogrn: "1027700132195",
+					signatoryName: "Соколов Алексей Викторович",
 					website: "https://clinic-site-must-not-be-phone.example",
 				})
 				.onConflictDoUpdate({
@@ -106,6 +107,7 @@ describe("RT-4 Red-Team Security Hardening 6G (SSRF, HMAC, Replay, BOLA, DMS, Cr
 						inn: "7707083893",
 						kpp: "770701001",
 						ogrn: "1027700132195",
+						signatoryName: "Соколов Алексей Викторович",
 						website: "https://clinic-site-must-not-be-phone.example",
 					},
 				});
