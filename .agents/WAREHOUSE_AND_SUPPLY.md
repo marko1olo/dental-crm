@@ -1,6 +1,10 @@
 # 📦 Warehouse, Supply Chain & Clinical Consumables Highway
 
-> **Срез синхронизации `2026-12-30` (`HEAD = 5f988ce2e8`, `DocsSync-Wave28` — `B267`, `B275` ✅):**
+> **Срез синхронизации `2026-12-30` (`HEAD = 4a9d8c10e8`, `DocsSync-Wave31` — `B297`, `B299`, `B277` ✅):**
+> - **✅ `04601ff82b` (`B297`, `13` ф., `12/12 mut`, `6/6 ×2`, `66/66` regress) · `d5bf8b168c` (`B299`, `8` ф., `10/10 mut`, `5/5 ×2`) · `671a3904be` (`B277`, `12` ф., `11/11 mut`):** **`apps/api/src/services/inventory/` (`2→0`: `batchReceiving.ts`, `fefoDeficitResolver.ts`), `routes/inventory/` (`0/0`), `db/` (`0/0`) и `ai/` (`22→0`) `\bNumber\([^;\n]*Kopecks` → `0/0`** через единый SSOT `requireSafeKopecksNumber` (`apps/api/src/core/safeJson.ts:51-57`); `pricelistBomQueries.ts:30-90` отдаёт точные `costKopecks`, `totalMaterialsCostKopecks` и `isSafeExactRub`.
+> - **🟡 Открыто (`Wave31`):** `procedure_material_rules.organization_id` (`apps/api/src/db/schema/inventory/inventoryTechCardsTable.ts:23`) остаётся nullable (без `.notNull()`; доля `5/50 NULL` из заметки `B295` по SQL не переснималась).
+>
+> *Предыдущий срез синхронизации `2026-12-30` (`HEAD = 5f988ce2e8`, `DocsSync-Wave28` — `B267`, `B275` ✅):*
 > - **✅ `bf9112e506` (`B267`, `9/9 mut`, `4/4 ×2`) · `5f988ce2e8` (`B275`, `9/9 mut`, `5/5 ×2`):** `procedureRuleRoutes.ts` переведён на `toSafeKopecksNumber`/`requireSafeKopecksNumber`; в `desktopStockBadges.css` снят `--bad-line` (но на `:33` остался пропуск `--warn-line`!).
 > - **🟡 Открыто (`Wave28`):** `6` роут-файлов / `16` хитов `Number(*Kopecks)` в `apps/api/src/routes/inventory/` (`techCardNormHandlers.ts:42-49`, `itemCatalogQueries.ts:74`, `stockLedgerRoutes.ts:410,412`, `invoiceDraftAndItems.ts:145,146,157,331`, `invoiceStatusAndApproval.ts:114-116`, `writeOffFefoExecution.ts:67`) + `2` сервиса (`batchReceiving.ts:109`, `fefoDeficitResolver.ts:48`); `desktopStockBadges.css:33` (`var(--warn-line, rgba(245, 158, 11, 0.35))`).
 >

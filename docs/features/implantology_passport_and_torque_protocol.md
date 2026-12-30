@@ -1,8 +1,8 @@
 # 🔩 Имплантология: Паспорт имплантата, Протокол фиксации и SSOT спецификации торка
 
 > Статус: Внедрено в боевой UI (Мандаты 8b, 8e, 8n, 8am, 8aq)  
-> Дата: 25 октября 2026 (срез синхронизации кода: `2026-12-30`, `HEAD = a8ac398881`)  
-> **Обновление `B270` (`1e67f145aa`) + `B286` (`8cf8ca06fd`):** `ImplantPassportCard.tsx` (`704` строки) очищен от фантомных строк клиники (`ClinicBrandingProvider` + `useDocumentBrandingStore`), использует `brand?.trim()` в `AnatomicalJawArchSchema` и карточке паспорта (`:56,192,465`), а пустые поля бренда не подменяются выдуманным производителем. `packages/shared/src/lab/orders/labWarrantyAndA4Formatter.ts` также очищен от фантомных имён клиники (`@dental/shared` пересобран).  
+> Дата: 25 октября 2026 (срез синхронизации кода: `2026-12-30`, `HEAD = 4a9d8c10e8`)  
+> **Обновление `B299` (`d5bf8b168c`) + `B296` (`beaeb57f12`) + `B284` (`43d3f6b3d6`) + `B270` (`1e67f145aa`) + `B286` (`8cf8ca06fd`):** `ImplantPassportCard.tsx:151-196` приоритезирует `qrPublicPath`/`qrToken` без фолбэка `"PASSPORT"` и скрывает QR при пустом токене; публичная страница `PublicImplantPassportPage.tsx` (`/implant-passport/<code>`, минимум полей по 152-ФЗ, скрыт пустой `clinicDisplayName`, 4-State PNG запланирован в тихом окне `24 экрана`) защищена лимитом `5/мин` (`apps/api/src/security/rateLimit.ts:82-83`); карточка очищена от фантомных строк клиники (`ClinicBrandingProvider` + `useDocumentBrandingStore`), использует `brand?.trim()`, пустой бренд не подменяется выдуманным производителем. `packages/shared/src/lab/orders/labWarrantyAndA4Formatter.ts` также очищен от фантомных имён клиники (`@dental/shared` пересобран).  
 > Вьюпорты: Desktop 1440×900, Mobile 390×844 (Apple HIG, 4-State Visual Proofs)
 
 ---

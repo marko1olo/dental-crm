@@ -1,7 +1,11 @@
 # 🧠 КОНСТИТУЦИЯ И ПРАВИЛА ПОВЕДЕНИЯ ИИ-АССИСТЕНТА DENTE (AI ASSISTANT SUPREME LAW)
 
 > 🧭 **Навигация:** [🗺️ Главный Индекс (.agents/INDEX.md)](file:///C:/Clinic_MVP/dental-crm/.agents/INDEX.md) | [🔨 ВЫСШАЯ КОНСТИТУЦИЯ (THE_HAMMER_MASTER_PROMPT.md)](file:///C:/Clinic_MVP/dental-crm/.agents/THE_HAMMER_MASTER_PROMPT.md) | [⚙️ Правила ИИ-ассистента (.agents/rules/ai_assistant.md)](file:///C:/Clinic_MVP/dental-crm/.agents/rules/ai_assistant.md) | [🏛️ Каноническая архитектура (.agents/CANONICAL_ARCHITECTURE.md)](file:///C:/Clinic_MVP/dental-crm/.agents/CANONICAL_ARCHITECTURE.md) | [🛠️ Реестр инструментов ИИ (apps/api/src/ai/dentalTools/index.ts)](file:///C:/Clinic_MVP/dental-crm/apps/api/src/ai/dentalTools/index.ts) | [⚙️ Глобальные правила ИИ (rules/ai_assistant.md)](file:///C:/Users/Admin/.gemini/config/rules/ai_assistant.md)
-> **Срез `2026-12-30` (`HEAD = a8ac398881`, `DocsSync-Wave29` — `B280`, `B274`, `B285` ✅):**
+> **Срез `2026-12-30` (`HEAD = 4a9d8c10e8`, `DocsSync-Wave31` — `B297`, `B291`, `B309` ✅):**
+> - **✅ `c52d6aa684` (`B309`, `21` ф., `10/10 mut`, `4/4 ×2`, `7/7` regress) · `04601ff82b` (`B297`, `13` ф., `12/12 mut`, `6/6 ×2`, `66/66` regress) · `c9bd3bb6b2` (`B291`, `15` ф., `13/13 mut`, `5/5 ×2`):** **`apps/api/src/ai/` `\bNumber\([^;\n]*Kopecks` `22 → 0`** через SSOT `requireSafeKopecksNumber` (`apps/api/src/core/safeJson.ts:51-57`), прямой `bigint` в `kopecksToNumericString` (`7 → 0`), строгая проверка аргументов `mcpFiscalHandlers.ts`; в Copilot (`copilotActionConfirmCard.css`, `copilotProactiveAlertBody.css`, `copilotProactiveAlertHeader.css`) исправлен контраст WCAG AA во всех `11` темах и удалены `3` пустых CSS-блока; в `B309` белый текст в `CopilotVoiceStenographer.css` и `copilotStudio.css` заменён на `--bad-bg`/`--bad-fg` (`>=5.24:1`).
+> - **🟡 Открыто (`Wave31`):** `B312` (`batch312AiBigIntDedupAndBudgetMeshSecrets6G.test.ts`, сдан, в очереди коммита L1); 4-State PNG Copilot — в тихом окне `24 экрана`.
+>
+> *Предыдущий срез `2026-12-30` (`HEAD = a8ac398881`, `DocsSync-Wave29` — `B280`, `B274`, `B285` ✅):**
 > - **✅ `0297dece7b` (`B280`, `12/12 mut`, `6/6 ×2`, `52/52` regress) · `b2a631dcfc` (`B274`, `11/11 mut`) · `a4b2351940` (`B285`, `6/6 mut`):** `mcpFiscalHandlers.ts` переведён на филиальный `clinicTimeZone` в QR ККТ + локализованный fail-fast `UNSUPPORTED_KKT_MODEL`; `function extractHttpStatus` в `apps/web/src` → **`0/0`** (`getErrorStatus` SSOT); **`DENTE_DEV_ALLOW_HEADER_ORG` (`=`/`:`) долг → `0/0`**.
 >
 > *Предыдущий срез `2026-12-30` (`HEAD = 1850ef0ff8`, `DocsSync-Wave26` — `B240`, `B250` ✅):*
