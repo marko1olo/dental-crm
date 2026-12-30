@@ -324,7 +324,7 @@ export const deDeNav = {
 	leadsDisabledTitle: "Bereich im aktuellen Praxismodus nicht verfügbar",
 	leadsDisabledBody: "Die Anfragen-Pipeline ist in der Einzelpraxis deaktiviert: Termine werden direkt im Plan angelegt.",
 	roleOwner: "Inhaber",
-	roleAdmin: "Systemadministrator",
+	roleAdmin: "Praxisadministrator",
 	roleSystemAdmin: "System-Admin",
 	roleHeadDoctor: "Chefarzt",
 	roleManager: "Praxismanager",

@@ -29,7 +29,7 @@ export const DrawerSoapSection: React.FC<DrawerSoapSectionProps> = ({ visit }) =
 
 			<div className="clinical-soap-card">
 				<div className="clinical-soap-title">
-					<Stethoscope className="w-3 h-3 text-teal-500" />
+					<Stethoscope className="w-3 h-3 text-[var(--teal-text)]" />
 					<span>Объективно (Status Localis)</span>
 				</div>
 				<div className="clinical-soap-body">

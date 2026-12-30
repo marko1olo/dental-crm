@@ -57,7 +57,7 @@ export const HistoryTimelineDesktopRow: React.FC<HistoryTimelineDesktopRowProps>
 				)}
 
 				<span className="clinical-pill clinical-pill-diagnosis" title={`${visit.diagnosisCode} ${visit.diagnosisTitle}`}>
-					<span className="font-mono text-teal-700 dark:text-teal-400 font-black">
+					<span className="font-mono text-[var(--teal-text)] font-black">
 						{visit.diagnosisCode}
 					</span>
 					<span className="truncate">{visit.diagnosisTitle}</span>

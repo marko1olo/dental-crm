@@ -21,7 +21,7 @@ export const MarketingSourceCard: React.FC<MarketingSourceCardProps> = ({
 					<span className="font-bold text-xs text-[var(--ink)]">Канал привлечения пациента (Маркетинг):</span>
 				</div>
 				{patient?.acquisitionSource && (
-					<span className="text-[11px] px-2 py-0.5 rounded-full font-bold bg-teal-100 text-teal-800 dark:bg-teal-950 dark:text-teal-300">
+					<span className="text-[11px] px-2 py-0.5 rounded-full font-bold bg-[var(--teal-soft)] text-[var(--teal-text)]">
 						{patient.acquisitionSource}
 					</span>
 				)}

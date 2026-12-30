@@ -52,7 +52,7 @@ export const HistoryTimelineMobileHeader: React.FC<HistoryTimelineMobileHeaderPr
 
 			<div className="clinical-mobile-diagnosis-row">
 				<div className="clinical-mobile-diagnosis">
-					<span className="clinical-diagnosis-code font-mono font-black text-teal-600 dark:text-teal-400">
+					<span className="clinical-diagnosis-code font-mono font-black text-[var(--teal-text)]">
 						{visit.diagnosisCode}
 					</span>
 					<span className="clinical-diagnosis-title font-semibold text-[var(--ink)]">

@@ -48,7 +48,7 @@ export const HistoryFinancialSummary: React.FC<HistoryFinancialSummaryProps> = R
 					className="gap-1.5 px-2.5 bg-[var(--paper-soft)] hover:bg-[var(--paper-strong)] text-[11px] font-medium"
 					data-testid="btn-tax-deduction-summary"
 					title="Сформировать комплект документов для налогового вычета по лечению"
-					leftIcon={<FileText className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />}
+					leftIcon={<FileText className="w-3.5 h-3.5 text-[var(--teal-text)]" />}
 				>
 					<span>Справка для налоговой</span>
 				</DenteButton>

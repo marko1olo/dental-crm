@@ -5,8 +5,8 @@
  */
 
 import type React from "react";
-import type { StaffRole } from "@dental/shared";
 import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd } from "@dental/shared/time/clinicTime";
+import { staffRoleLabels as defaultStaffRoleLabels } from "./workspaceUiLabels";
 import {
 	WorkspaceContentArea,
 	WorkspaceEmergencyBar,
@@ -82,25 +82,6 @@ export function WorkspaceShell({
 	staffRoleLabels,
 	children,
 }: WorkspaceShellProps) {
-	const defaultStaffRoleLabels: Record<StaffRole, string> = {
-		owner: "Владелец",
-		admin: "Администратор системы",
-		system_admin: "Системный администратор",
-		head_doctor: "Главный врач",
-		manager: "Управляющий",
-		accountant: "Бухгалтер",
-		senior_admin: "Старший администратор",
-		administrator: "Администратор",
-		registrar: "Регистратор",
-		doctor: "Врач",
-		senior_nurse: "Старшая медсестра",
-		assistant: "Ассистент",
-		curator: "Куратор",
-		call_center_operator: "Оператор колл-центра",
-		marketer: "Маркетолог",
-		dental_technician: "Зубной техник",
-	};
-
 	return (
 		<div
 			className={`workspace-shell view-${currentView} flex h-screen w-screen overflow-hidden bg-[var(--paper)] text-[var(--ink)]`}

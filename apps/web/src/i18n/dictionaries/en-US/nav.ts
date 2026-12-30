@@ -324,7 +324,7 @@ export const enUsNav = {
 	leadsDisabledTitle: "Section unavailable in current clinic mode",
 	leadsDisabledBody: "Lead funnel is disabled for solo practice: incoming bookings go straight to the schedule.",
 	roleOwner: "Owner",
-	roleAdmin: "System administrator",
+	roleAdmin: "Clinic administrator",
 	roleSystemAdmin: "System admin",
 	roleHeadDoctor: "Head doctor",
 	roleManager: "Manager",

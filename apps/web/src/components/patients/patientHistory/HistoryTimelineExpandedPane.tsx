@@ -34,11 +34,11 @@ export const HistoryTimelineExpandedPane: React.FC<HistoryTimelineExpandedPanePr
 
 				<div className="clinical-actions-btn-group">
 					{onOpenDetailDrawer && (
-						<DenteButton type="button" variant="secondary" size="sm" onClick={() => onOpenDetailDrawer(visit)} className="clinical-btn-print" data-testid={`btn-detail-drawer-${visit.id}`} title="Открыть подробный протокол в боковой панели" leftIcon={<PanelRight className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400 shrink-0" />}>
+						<DenteButton type="button" variant="secondary" size="sm" onClick={() => onOpenDetailDrawer(visit)} className="clinical-btn-print" data-testid={`btn-detail-drawer-${visit.id}`} title="Открыть подробный протокол в боковой панели" leftIcon={<PanelRight className="w-3.5 h-3.5 text-[var(--teal-text)] shrink-0" />}>
 							<span>Шторка протокола</span>
 						</DenteButton>
 					)}
-					<DenteButton type="button" variant="secondary" size="sm" onClick={() => handleExtract?.(visit)} className="clinical-btn-print" data-testid={`btn-extract-record-${visit.id}`} title="Сформировать медицинскую выписку из карты" leftIcon={<Printer className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400 shrink-0" />}>
+					<DenteButton type="button" variant="secondary" size="sm" onClick={() => handleExtract?.(visit)} className="clinical-btn-print" data-testid={`btn-extract-record-${visit.id}`} title="Сформировать медицинскую выписку из карты" leftIcon={<Printer className="w-3.5 h-3.5 text-[var(--teal-text)] shrink-0" />}>
 						<span>Выписка из карты</span>
 					</DenteButton>
 					<DenteButton type="button" variant="secondary" size="sm" onClick={() => onAddToTreatmentPlan(visit)} className="clinical-btn-plan" data-testid={`btn-add-to-plan-${visit.id}`} title="Включить клинический диагноз и манипуляцию в план лечения" leftIcon={<ClipboardList className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 shrink-0" />}>

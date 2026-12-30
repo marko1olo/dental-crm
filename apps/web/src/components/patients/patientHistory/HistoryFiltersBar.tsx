@@ -77,7 +77,7 @@ export const HistoryFiltersBar: React.FC<HistoryFiltersBarProps> = React.memo(
 							className="clinical-timeline-toggle-btn clinical-timeline-expand-all-btn"
 							title="Развернуть протоколы всех визитов"
 							data-testid="btn-timeline-expand-all"
-							leftIcon={<SquarePlus className="clinical-toggle-icon text-teal-600 dark:text-teal-400" />}
+							leftIcon={<SquarePlus className="clinical-toggle-icon text-[var(--teal-text)]" />}
 						>
 							<span>Развернуть всё</span>
 						</DenteButton>

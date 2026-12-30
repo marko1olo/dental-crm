@@ -25,7 +25,7 @@ export const DrawerFooter: React.FC<DrawerFooterProps> = ({
 				onClick={() => handleExtract?.(visit)}
 				className="clinical-btn-print"
 				title="Сформировать медицинскую выписку из карты"
-				leftIcon={<Printer className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400 shrink-0" />}
+				leftIcon={<Printer className="w-3.5 h-3.5 text-[var(--teal-text)] shrink-0" />}
 			>
 				<span>Выписка из карты</span>
 			</DenteButton>

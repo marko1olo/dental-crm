@@ -323,7 +323,7 @@ export const uzLatnUzNav = {
 	leadsDisabledTitle: "Boʻlim joriy klinika rejimida mavjud emas",
 	leadsDisabledBody: "Yakka kabinetda murojaatlar voronkasi oʻchirilgan: yozuvlar darhol jadvalga kiritiladi.",
 	roleOwner: "Egasi",
-	roleAdmin: "Tizim administratori",
+	roleAdmin: "Klinika administratori",
 	roleSystemAdmin: "Tizim boshqaruvchisi",
 	roleHeadDoctor: "Bosh shifokor",
 	roleManager: "Boshqaruvchi",

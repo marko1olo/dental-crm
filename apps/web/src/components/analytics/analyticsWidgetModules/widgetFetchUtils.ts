@@ -75,18 +75,12 @@ export function numberOrNull(value: unknown): number | null {
 
 export const UNKNOWN_VALUE_TEXT = "—";
 
-const ROLE_KEY_ALIASES: Record<string, keyof typeof staffRoleLabels> = {
-	admin: "administrator",
-	administrator: "administrator",
-	doctor: "doctor",
-	assistant: "assistant",
-	owner: "owner",
-	manager: "manager",
-};
+const STAFF_ROLE_LABEL_MAP = new Map<string, string>(
+	Object.entries(staffRoleLabels),
+);
 
 export function roleLabel(value: unknown, fallback = "роль не указана"): string {
 	const raw = typeof value === "string" ? value.trim() : "";
 	if (raw.length === 0) return fallback;
-	const key = ROLE_KEY_ALIASES[raw.toLowerCase()];
-	return key ? staffRoleLabels[key] : raw;
+	return STAFF_ROLE_LABEL_MAP.get(raw.toLowerCase()) ?? raw;
 }

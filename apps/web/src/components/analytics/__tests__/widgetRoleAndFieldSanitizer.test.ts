@@ -11,10 +11,13 @@ import {
 	textOr,
 } from "../analyticsWidgetData.js";
 
-test("роль переводится по общей карте названий, сокращение ADMIN тоже", () => {
+test("роль переводится по общей карте названий staffRoleLabels без подмены admin на administrator", () => {
 	assert.equal(roleLabel("DOCTOR"), "Врач");
-	assert.equal(roleLabel("ADMIN"), "Администратор");
+	assert.equal(roleLabel("ADMIN"), "Администратор клиники");
 	assert.equal(roleLabel("ADMINISTRATOR"), "Администратор");
+	assert.equal(roleLabel("SYSTEM_ADMIN"), "Системный администратор");
+	assert.equal(roleLabel("registrar"), "Регистратор");
+	assert.equal(roleLabel("curator"), "Куратор");
 	assert.equal(roleLabel("assistant"), "Ассистент");
 	assert.equal(roleLabel("OWNER"), "Владелец");
 	assert.equal(roleLabel("manager"), "Управляющий");
@@ -28,8 +31,9 @@ test("пустая роль не роняет виджет и не печата�
 	assert.equal(roleLabel(42), "роль не указана");
 });
 
-test("незнакомая роль показывается как есть, а не прячется", () => {
+test("незнакомая роль и ключи прототипа показываются безопасно как есть", () => {
 	assert.equal(roleLabel("куратор"), "куратор");
+	assert.equal(roleLabel("constructor"), "constructor");
 });
 
 test("текст поля: непустая строка или подпись вместо пустоты", () => {

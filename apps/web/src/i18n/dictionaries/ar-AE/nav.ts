@@ -324,7 +324,7 @@ export const arAeNav = {
 	leadsDisabledTitle: "القسم غير متاح في وضع العيادة الحالي",
 	leadsDisabledBody: "مسار الطلبات معطّل للعيادة الفردية وتُضاف الحجوزات مباشرة إلى الجدول.",
 	roleOwner: "المالك",
-	roleAdmin: "مدير النظام",
+	roleAdmin: "مدير العيادة",
 	roleSystemAdmin: "مشرف النظام",
 	roleHeadDoctor: "الطبيب الرئيسي",
 	roleManager: "المدير",

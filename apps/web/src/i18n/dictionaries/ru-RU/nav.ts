@@ -324,7 +324,7 @@ export const ruRuNav = {
 	leadsDisabledTitle: "Раздел недоступен в текущем режиме клиники",
 	leadsDisabledBody: "Воронка обращений отключена для частного кабинета: входящие обращения сразу оформляются в расписании.",
 	roleOwner: "Владелец",
-	roleAdmin: "Администратор системы",
+	roleAdmin: "Администратор клиники",
 	roleSystemAdmin: "Системный администратор",
 	roleHeadDoctor: "Главный врач",
 	roleManager: "Управляющий",

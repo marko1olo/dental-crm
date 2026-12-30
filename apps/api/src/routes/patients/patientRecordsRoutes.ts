@@ -1,7 +1,7 @@
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { defineTenantQuery } from "../../core/routeFactories.js";
-import { visitDiaries, visits } from "../../db/schema.js";
+import { appointments, users, visitDiaries, visits } from "../../db/schema.js";
 import { getPatientByIdFromDb } from "../../db/patientsQuery.js";
 import { auditMedicalAccessFromRequest } from "../../security/medicalAuditTrail.js";
 import { evaluateClinicalAccess } from "../../security/medicalSecrecyWarden.js";
@@ -84,7 +84,7 @@ export function registerPatientRecordsRoutes(app: FastifyInstance) {
 						});
 					});
 
-					const patientVisits = await tx
+					const rawPatientVisits = await tx
 						.select({
 							id: visits.id,
 							appointmentId: visits.appointmentId,
@@ -94,21 +94,48 @@ export function registerPatientRecordsRoutes(app: FastifyInstance) {
 							objectiveStatus: visits.objectiveStatus,
 							diagnosis: visits.diagnosis,
 							treatmentPlan: visits.treatmentPlan,
+							doctorName: users.fullName,
 							status: visits.status,
 							createdAt: visits.createdAt,
 						})
 						.from(visits)
+						.leftJoin(
+							appointments,
+							and(
+								eq(appointments.id, visits.appointmentId),
+								eq(appointments.organizationId, orgId),
+							),
+						)
+						.leftJoin(
+							users,
+							and(
+								eq(users.id, appointments.doctorUserId),
+								eq(users.organizationId, orgId),
+							),
+						)
 						.where(and(eq(visits.patientId, patientId), eq(visits.organizationId, orgId)))
 						.orderBy(desc(visits.createdAt))
 						.limit(200);
 
-					const patientDiaries = await tx
+					const trimDoctorName = (name: string | null | undefined): string | null => {
+						if (typeof name !== "string") return null;
+						const trimmed = name.trim();
+						return trimmed.length > 0 ? trimmed : null;
+					};
+
+					const patientVisits = rawPatientVisits.map((row) => ({
+						...row,
+						doctorName: trimDoctorName(row.doctorName),
+					}));
+
+					const rawPatientDiaries = await tx
 						.select({
 							id: visitDiaries.id,
 							visitId: visitDiaries.visitId,
 							patientId: visitDiaries.patientId,
 							doctorId: visitDiaries.doctorId,
 							authorId: visitDiaries.authorId,
+							draftAuthorId: visitDiaries.draftAuthorId,
 							complaint: visitDiaries.complaint,
 							anamnesis: visitDiaries.anamnesis,
 							statusLocalis: visitDiaries.statusLocalis,
@@ -129,6 +156,41 @@ export function registerPatientRecordsRoutes(app: FastifyInstance) {
 						.where(and(eq(visitDiaries.patientId, patientId), eq(visitDiaries.organizationId, orgId)))
 						.orderBy(desc(visitDiaries.createdAt))
 						.limit(200);
+
+					// Fail-closed: pick the single highest-priority user reference per diary row.
+					// If doctorId points to another org's user, FORCE RLS + org filter yields null (no misattribution).
+					const diaryDoctorIds = Array.from(
+						new Set(
+							rawPatientDiaries
+								.map((d) => d.doctorId ?? d.lockedByUserId ?? d.authorId ?? d.draftAuthorId ?? null)
+								.filter((id): id is string => typeof id === "string" && id.trim().length > 0),
+						),
+					);
+
+					const doctorNameById = new Map<string, string>();
+					if (diaryDoctorIds.length > 0) {
+						const doctorRows = await tx
+							.select({
+								id: users.id,
+								fullName: users.fullName,
+							})
+							.from(users)
+							.where(and(eq(users.organizationId, orgId), inArray(users.id, diaryDoctorIds)));
+						for (const doc of doctorRows) {
+							const cleanName = trimDoctorName(doc.fullName);
+							if (cleanName) {
+								doctorNameById.set(doc.id, cleanName);
+							}
+						}
+					}
+
+					const patientDiaries = rawPatientDiaries.map(({ draftAuthorId, ...diary }) => {
+						const resolvedUserId = diary.doctorId ?? diary.lockedByUserId ?? diary.authorId ?? draftAuthorId ?? null;
+						return {
+							...diary,
+							doctorName: resolvedUserId ? (doctorNameById.get(resolvedUserId) ?? null) : null,
+						};
+					});
 
 					return {
 						patientId,

@@ -13,7 +13,7 @@ export const DrawerHeader: React.FC<DrawerHeaderProps> = ({ visit, formattedDate
 	return (
 		<div className="p-4 border-b border-[var(--line)] flex items-center justify-between gap-3 bg-[var(--paper-soft)]">
 			<div className="flex items-center gap-2 min-w-0">
-				<div className="w-8 h-8 rounded-lg bg-teal-500/10 text-teal-600 dark:text-teal-400 flex items-center justify-center shrink-0">
+				<div className="w-8 h-8 rounded-lg bg-[var(--teal-surface)] text-[var(--teal-text)] flex items-center justify-center shrink-0">
 					<Stethoscope className="w-4 h-4" />
 				</div>
 				<div className="min-w-0">

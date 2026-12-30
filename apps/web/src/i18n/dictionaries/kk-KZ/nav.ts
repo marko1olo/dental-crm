@@ -323,7 +323,7 @@ export const kkKzNav = {
 	leadsDisabledTitle: "Бөлім клиниканың ағымдағы режимінде қолжетімсіз",
 	leadsDisabledBody: "Жеке кабинетте өтініштер тізбегі өшірілген: барлық жазбалар бірден кестеге түседі.",
 	roleOwner: "Иесі",
-	roleAdmin: "Жүйе әкімшісі",
+	roleAdmin: "Клиника әкімшісі",
 	roleSystemAdmin: "Жүйелік әкімші",
 	roleHeadDoctor: "Бас дәрігер",
 	roleManager: "Басқарушы",

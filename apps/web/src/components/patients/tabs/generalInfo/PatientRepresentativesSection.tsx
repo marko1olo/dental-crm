@@ -22,7 +22,7 @@ export const PatientRepresentativesSection: React.FC<PatientRepresentativesSecti
 				<div className="flex flex-col gap-5 p-4 sm:p-5 bg-[var(--paper)] rounded-2xl border border-[var(--glass-border)] shadow-xs">
 					<div className="flex items-center justify-between pb-3 border-b border-[var(--glass-border)]">
 						<div className="flex items-center gap-2.5">
-							<div className="w-7 h-7 rounded-lg bg-teal-500/10 text-teal-600 flex items-center justify-center shrink-0">
+							<div className="w-7 h-7 rounded-lg bg-[var(--teal-surface)] text-[var(--teal-text)] flex items-center justify-center shrink-0">
 								<Users className="w-4 h-4" />
 							</div>
 							<div>
@@ -34,7 +34,7 @@ export const PatientRepresentativesSection: React.FC<PatientRepresentativesSecti
 								</p>
 							</div>
 						</div>
-						<span className="text-[11px] px-2 py-0.5 rounded-full font-bold bg-teal-50 dark:bg-teal-950/50 text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-teal-800 shrink-0">
+						<span className="text-[11px] px-2 py-0.5 rounded-full font-bold bg-[var(--teal-soft)] text-[var(--teal-text)] border border-[var(--teal-border)] shrink-0">
 							Семейный статус
 						</span>
 					</div>

@@ -10,7 +10,7 @@ export const HistoryFinancialMetrics: React.FC<HistoryFinancialMetricsProps> = (
 	return (
 		<div className="flex flex-wrap items-center gap-4">
 			<div className="flex items-center gap-2">
-				<div className="w-7 h-7 rounded-lg bg-teal-500/10 text-teal-600 dark:text-teal-400 flex items-center justify-center shrink-0">
+				<div className="w-7 h-7 rounded-lg bg-[var(--teal-surface)] text-[var(--teal-text)] flex items-center justify-center shrink-0">
 					<Receipt className="w-3.5 h-3.5" />
 				</div>
 				<div>

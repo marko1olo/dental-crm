@@ -68,7 +68,7 @@ export const HistoryDetailDrawer: React.FC<HistoryDetailDrawerProps> = React.mem
 							</span>
 						)}
 						<span className="clinical-pill clinical-pill-diagnosis">
-							<span className="font-mono text-teal-700 dark:text-teal-400 font-black">{visit.diagnosisCode}</span>
+							<span className="font-mono text-[var(--teal-text)] font-black">{visit.diagnosisCode}</span>
 							<span>{visit.diagnosisTitle}</span>
 						</span>
 						<span className="clinical-pill clinical-pill-amount ml-auto">

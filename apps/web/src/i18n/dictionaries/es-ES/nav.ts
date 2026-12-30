@@ -324,7 +324,7 @@ export const esEsNav = {
 	leadsDisabledTitle: "Sección no disponible en el modo actual",
 	leadsDisabledBody: "El embudo de solicitudes está desactivado en consulta individual: las citas entran directamente en la agenda.",
 	roleOwner: "Propietario",
-	roleAdmin: "Administrador del sistema",
+	roleAdmin: "Administrador de la clínica",
 	roleSystemAdmin: "Admin. sistema",
 	roleHeadDoctor: "Director médico",
 	roleManager: "Gerente",
