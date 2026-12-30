@@ -365,13 +365,27 @@ export function rublesToKopecks(rubles: number): Kopecks {
 /** Алиас rublesToKopecks для обратной совместимости и быстрого импорта */
 export const rubToKopecks = rublesToKopecks;
 
+const MAX_SAFE_KOPECKS_BIGINT = BigInt(Number.MAX_SAFE_INTEGER);
+const MIN_SAFE_KOPECKS_BIGINT = BigInt(Number.MIN_SAFE_INTEGER);
+
 /**
  * Преобразование целочисленных копеек в число рублей с плавающей точкой (округление до 2 знаков).
+ * Для NaN/Infinity сохраняет контракт (возвращает 0); для bigint сохраняет совместимость с
+ * существующими callers (например pricelistBomQueries.ts:442); для небезопасных конечных number
+ * вне диапазона Number.isSafeInteger бросает RangeError.
  */
 export function kopecksToRubles(kopecks: number | bigint): number {
-	const num = typeof kopecks === "bigint" ? Number(kopecks) : kopecks;
-	if (typeof num !== "number" || !Number.isFinite(num) || Number.isNaN(num)) return 0;
-	return Math.round(num) / KOPECKS_IN_RUBLE;
+	if (typeof kopecks === "bigint") {
+		return Number(kopecks) / KOPECKS_IN_RUBLE;
+	}
+	if (typeof kopecks !== "number" || !Number.isFinite(kopecks) || Number.isNaN(kopecks)) return 0;
+	const rounded = Math.round(kopecks);
+	if (!Number.isSafeInteger(rounded)) {
+		throw new RangeError(
+			`Сумма ${kopecks} копеек выходит за пределы безопасного диапазона целых чисел (Number.isSafeInteger).`,
+		);
+	}
+	return rounded / KOPECKS_IN_RUBLE;
 }
 
 /** Алиас kopecksToRubles для обратной совместимости и быстрого импорта */
@@ -402,12 +416,17 @@ export function kopecksToWholeRubles(kopecks: Kopecks | bigint): number {
 	return num / KOPECKS_IN_RUBLE;
 }
 
-/** Сумма нескольких значений. Точная: складываются целые. */
-export function sumKopecks(values: readonly Kopecks[]): Kopecks {
-	let total = 0;
+/** Сумма нескольких значений. Точная: аккумулятор BigInt исключает потерю битов IEEE-754. */
+export function sumKopecks(values: readonly (Kopecks | bigint)[]): Kopecks {
+	let total = 0n;
 	for (const value of values) {
 		assertWholeKopecks(value);
-		total += value;
+		total += typeof value === "bigint" ? value : BigInt(value);
+	}
+	if (total > MAX_SAFE_KOPECKS_BIGINT || total < MIN_SAFE_KOPECKS_BIGINT) {
+		throw new RangeError(
+			`Сумма ${total} копеек выходит за пределы безопасного диапазона целых чисел (Number.isSafeInteger).`,
+		);
 	}
 	return toExactKopecks(total);
 }

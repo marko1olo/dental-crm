@@ -93,11 +93,7 @@ const defaultStructuredLogger = {
 	},
 };
 
-export interface CallerLookupFinancialSummary
-	extends Omit<PatientFinancialSummary, "balanceRub" | "debtRub"> {
-	balanceRub: number | null;
-	debtRub: number | null;
-}
+export type CallerLookupFinancialSummary = PatientFinancialSummary;
 
 function requireSafeKopecks(value: bigint | number, field: string): number {
 	const safe = toSafeKopecksNumber(value, Number.NaN);

@@ -34,20 +34,25 @@ export const IncomingCallerFinancialStatus: React.FC<IncomingCallerFinancialStat
 					<span className="text-[10px] text-[var(--muted,#64748b)] block">Баланс</span>
 					<span
 						className={`dente-money text-sm font-sans tracking-tight tabular-nums font-medium ${
-							hasDebt
-								? "text-[var(--danger)]"
-								: (financialSummary.balanceRub || 0) > 0
-									? "text-[var(--success-ink)]"
-									: "text-[var(--ink)]"
+							financialSummary.balanceRub === null
+								? "text-[var(--muted)]"
+								: hasDebt
+									? "text-[var(--danger)]"
+									: financialSummary.balanceRub > 0
+										? "text-[var(--success-ink)]"
+										: "text-[var(--ink)]"
 						}`}
+						data-testid={financialSummary.balanceRub === null ? "incoming-caller-financial-balance-unverified" : undefined}
 					>
-						{hasDebt
-							? financialSummary.formattedDebt
-								? `-${financialSummary.formattedDebt}`
-								: financialSummary.debtRub && financialSummary.debtRub > 0
-									? `-${Math.abs(financialSummary.debtRub)} ₽`
-									: "Есть задолженность"
-							: (financialSummary.formattedBalance || `${financialSummary.balanceRub || 0} ₽`)}
+						{financialSummary.balanceRub === null
+							? "Не рассчитан"
+							: hasDebt
+								? financialSummary.formattedDebt
+									? `-${financialSummary.formattedDebt}`
+									: financialSummary.debtRub !== null && financialSummary.debtRub > 0
+										? `-${Math.abs(financialSummary.debtRub)} ₽`
+										: "Есть задолженность"
+								: (financialSummary.formattedBalance || `${financialSummary.balanceRub} ₽`)}
 					</span>
 				</div>
 				<div className="p-2.5 rounded-lg bg-[var(--paper-strong,var(--paper,#ffffff))] border border-[var(--line,#e2e8f0)]">

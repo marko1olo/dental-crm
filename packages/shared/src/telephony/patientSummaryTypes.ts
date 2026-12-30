@@ -3,10 +3,10 @@
  */
 
 export interface PatientFinancialSummary {
-	balanceRub: number;
+	balanceRub: number | null;
 	formattedBalance: string;
 	hasDebt: boolean;
-	debtRub: number;
+	debtRub: number | null;
 	formattedDebt: string;
 	hasInsurance: boolean;
 	insuranceName: string | null;

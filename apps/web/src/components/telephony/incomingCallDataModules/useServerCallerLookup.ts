@@ -2,11 +2,17 @@ import { useEffect, useState } from "react";
 import { isPlainRecord, unwrapApiEnvelope } from "../../../lib/apiResponseHandler";
 import type { CallerLookupResult, IncomingCallPayload } from "../../../store/telephonyTypes";
 
-function isCallerLookupResult(value: unknown): value is CallerLookupResult {
+function isNullableFiniteNumber(value: unknown): value is number | null {
+	return value === null || (typeof value === "number" && Number.isFinite(value));
+}
+
+export function isCallerLookupResult(value: unknown): value is CallerLookupResult {
 	return (
 		isPlainRecord(value) &&
 		typeof value.found === "boolean" &&
 		isPlainRecord(value.financialSummary) &&
+		isNullableFiniteNumber(value.financialSummary.balanceRub) &&
+		isNullableFiniteNumber(value.financialSummary.debtRub) &&
 		Array.isArray(value.somaticAlerts) &&
 		Array.isArray(value.allergyAlerts) &&
 		Array.isArray(value.acutePainAlerts)

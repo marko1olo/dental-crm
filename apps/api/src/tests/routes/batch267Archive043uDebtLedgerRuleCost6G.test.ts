@@ -433,35 +433,35 @@ describe(
 				MoneyPrecisionError,
 			);
 
-			// Intermediate float cancellation loss in payments: [MAX_SAFE, 2, -2]
-			assert.throws(
-				() =>
-					buildPatientLedgers(
-						[],
-						[
-							{
-								patientId: "p-cancel",
-								organizationId: ORG_A,
-								status: "paid",
-								amountKopecks: MAX_SAFE,
-							},
-							{
-								patientId: "p-cancel",
-								organizationId: ORG_A,
-								status: "paid",
-								amountKopecks: 2n,
-							},
-							{
-								patientId: "p-cancel",
-								organizationId: ORG_A,
-								status: "refunded",
-								amountKopecks: -2n,
-							},
-						],
-						{ organizationId: ORG_A },
-					),
-				MoneyPrecisionError,
+			// Intermediate cancellation [MAX_SAFE, 2, -2]: exact BigInt sumKopecks (Batch283) preserves LSB without MoneyPrecisionError
+			const cancelLedgers = buildPatientLedgers(
+				[],
+				[
+					{
+						patientId: "p-cancel",
+						organizationId: ORG_A,
+						status: "paid",
+						amountKopecks: MAX_SAFE,
+					},
+					{
+						patientId: "p-cancel",
+						organizationId: ORG_A,
+						status: "paid",
+						amountKopecks: 2n,
+					},
+					{
+						patientId: "p-cancel",
+						organizationId: ORG_A,
+						status: "refunded",
+						amountKopecks: -2n,
+					},
+				],
+				{ organizationId: ORG_A },
 			);
+			const cancelLedger = cancelLedgers.get("p-cancel");
+			assert.ok(cancelLedger);
+			assert.equal(cancelLedger.paidKopecks, Number.MAX_SAFE_INTEGER);
+			assert.equal(cancelLedger.balanceKopecks, -Number.MAX_SAFE_INTEGER);
 
 			// Balance subtraction overflow: MAX_SAFE charged minus (-1 refunded)
 			assert.throws(

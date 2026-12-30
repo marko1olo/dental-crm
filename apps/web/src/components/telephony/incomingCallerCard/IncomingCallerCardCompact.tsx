@@ -41,7 +41,12 @@ export const IncomingCallerCardCompact: React.FC<CompactProps> = ({
 	className = "",
 }) => {
 	const doctor = upcomingAppointment?.doctorName || lastVisitSummary?.doctorName;
-	const showFinancialTile = hasDebt || (financialSummary.balanceRub || 0) > 0 || hasDms;
+	const isBalanceUnverified = financialSummary.balanceRub === null;
+	const showFinancialTile =
+		hasDebt ||
+		isBalanceUnverified ||
+		(financialSummary.balanceRub !== null && financialSummary.balanceRub > 0) ||
+		hasDms;
 
 	return (
 		<div className={`space-y-2 ${className}`}>
@@ -103,17 +108,28 @@ export const IncomingCallerCardCompact: React.FC<CompactProps> = ({
 							)}
 						</div>
 						<div className="pt-0.5">
-							{hasDebt ? (
+							{isBalanceUnverified ? (
+								<span
+									className="text-xs font-medium text-[var(--muted)]"
+									data-testid="incoming-caller-balance-unverified"
+								>
+									Не рассчитан
+								</span>
+							) : hasDebt ? (
 								<span className="text-xs font-bold text-[var(--danger)]">
 									Долг:{" "}
 									{financialSummary.formattedDebt ||
-										(financialSummary.debtRub && financialSummary.debtRub > 0
+										(financialSummary.debtRub !== null && financialSummary.debtRub > 0
 											? `${Math.abs(financialSummary.debtRub)} ₽`
 											: "уточните в карте")}
 								</span>
-							) : (
+							) : financialSummary.balanceRub !== null && financialSummary.balanceRub > 0 ? (
 								<span className="text-xs font-bold text-[var(--success)]">
-									Аванс: {financialSummary.formattedBalance || (financialSummary.balanceRub ? `+${financialSummary.balanceRub} ₽` : "0 ₽")}
+									Аванс: {financialSummary.formattedBalance || `+${financialSummary.balanceRub} ₽`}
+								</span>
+							) : (
+								<span className="text-xs font-medium text-[var(--ink)]">
+									{financialSummary.formattedBalance || "0 ₽"}
 								</span>
 							)}
 						</div>
