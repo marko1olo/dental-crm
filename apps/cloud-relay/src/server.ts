@@ -69,6 +69,7 @@ import { AiGatewayRouter, type AiGatewayRouterConfig } from "./routes/aiGateway.
 import { GeminiLiveProxy, type GeminiLiveProxyConfig } from "./routes/geminiLiveProxy.js";
 import { resolveEgressProxyUrlFromEnv } from "./services/egressProxy.js";
 import type { RegisteredAiGatewayLicense } from "./services/licenseAuthGuard.js";
+import { failoverModelAliasesSchema } from "./services/manifestSigner.js";
 
 export interface CloudRelayServerConfig {
 	readonly host?: string | undefined;
@@ -1555,59 +1556,88 @@ export async function computeStreamSha256(chunks: AsyncIterable<Uint8Array>): Pr
 	return { totalBytes, sha256: hash.digest("hex") };
 }
 
-export function loadCloudRelayServerConfigFromEnv(): CloudRelayServerConfig {
-	const clinicKeysRaw = process.env.CLOUD_RELAY_CLINIC_PUBLIC_KEYS_JSON;
-	let clinicPublicKeys: Record<string, string> | undefined;
-	if (clinicKeysRaw && clinicKeysRaw.trim().length > 0) {
-		const parsed: unknown = JSON.parse(clinicKeysRaw);
-		const validated = z.record(z.string()).safeParse(parsed);
-		if (validated.success) {
-			clinicPublicKeys = validated.data;
-		}
+function parseStrictJsonEnv<T>(
+	envName: string,
+	raw: string | undefined,
+	schema: z.ZodType<T>,
+): T | undefined {
+	const trimmed = raw?.trim();
+	if (!trimmed) return undefined;
+	let parsed: unknown;
+	try {
+		parsed = JSON.parse(trimmed);
+	} catch {
+		// Do not interpolate SyntaxError.message: Node quotes snippets of raw env input.
+		throw new Error(`Invalid ${envName}: malformed JSON`);
 	}
+	const validated = schema.safeParse(parsed);
+	if (!validated.success) {
+		const issueSummary = validated.error.issues
+			.map((issue) => `${issue.path.join(".") || "<root>"}: ${issue.code}`)
+			.slice(0, 5)
+			.join("; ");
+		throw new Error(`Invalid ${envName}: schema validation failed (${issueSummary})`);
+	}
+	return validated.data;
+}
 
-	const releaseRootKeysRaw = process.env.CONTROL_PLANE_RELEASE_ROOT_PUBLIC_KEYS_JSON;
-	let releaseRootPublicKeys: Record<string, string> | undefined;
-	if (releaseRootKeysRaw && releaseRootKeysRaw.trim().length > 0) {
-		const parsed: unknown = JSON.parse(releaseRootKeysRaw);
-		const validated = z.record(z.string()).safeParse(parsed);
-		if (validated.success) {
-			releaseRootPublicKeys = validated.data;
-		}
-	}
+const allowedModelsJsonSchema = z.array(z.string().trim().min(1));
+
+export function loadCloudRelayServerConfigFromEnv(): CloudRelayServerConfig {
+	const clinicPublicKeys = parseStrictJsonEnv(
+		"CLOUD_RELAY_CLINIC_PUBLIC_KEYS_JSON",
+		process.env.CLOUD_RELAY_CLINIC_PUBLIC_KEYS_JSON,
+		z.record(z.string()),
+	);
+	const releaseRootPublicKeys = parseStrictJsonEnv(
+		"CONTROL_PLANE_RELEASE_ROOT_PUBLIC_KEYS_JSON",
+		process.env.CONTROL_PLANE_RELEASE_ROOT_PUBLIC_KEYS_JSON,
+		z.record(z.string()),
+	);
 	const releaseAllowedHostsRaw = process.env.DENTE_RELEASE_ALLOWED_ARTIFACT_HOSTS?.trim();
 	const releaseAllowedArtifactHosts = releaseAllowedHostsRaw
 		? releaseAllowedHostsRaw.split(",").map((h) => h.trim()).filter((h) => h.length > 0)
 		: undefined;
 
-	const sessionKeysRaw = process.env.GATEWAY_SESSION_TOKEN_PUBLIC_KEYS_JSON;
-	let sessionTokenPublicKeys: Record<string, string> | undefined;
-	if (sessionKeysRaw && sessionKeysRaw.trim().length > 0) {
-		const parsed: unknown = JSON.parse(sessionKeysRaw);
-		const validated = z.record(z.string()).safeParse(parsed);
-		if (validated.success) {
-			sessionTokenPublicKeys = validated.data;
-		}
-	}
+	const sessionTokenPublicKeys = parseStrictJsonEnv(
+		"GATEWAY_SESSION_TOKEN_PUBLIC_KEYS_JSON",
+		process.env.GATEWAY_SESSION_TOKEN_PUBLIC_KEYS_JSON,
+		z.record(z.string()),
+	);
 
-	const allowedModelsRaw =
-		process.env.AI_GATEWAY_ALLOWED_MODELS_JSON?.trim() ||
-		process.env.AI_GATEWAY_MODELS?.trim();
+	const allowedModelsJsonRaw = process.env.AI_GATEWAY_ALLOWED_MODELS_JSON?.trim();
+	const allowedModelsCsvRaw = process.env.AI_GATEWAY_MODELS?.trim();
 	let allowedModels: string[] | undefined;
-	if (allowedModelsRaw) {
-		if (allowedModelsRaw.startsWith("[")) {
-			const parsed: unknown = JSON.parse(allowedModelsRaw);
-			const validated = z.array(z.string().min(1)).safeParse(parsed);
-			if (validated.success) {
-				allowedModels = validated.data;
-			}
+	if (allowedModelsJsonRaw) {
+		allowedModels = parseStrictJsonEnv(
+			"AI_GATEWAY_ALLOWED_MODELS_JSON",
+			allowedModelsJsonRaw,
+			allowedModelsJsonSchema,
+		);
+	} else if (allowedModelsCsvRaw) {
+		if (
+			allowedModelsCsvRaw.startsWith("[") ||
+			allowedModelsCsvRaw.startsWith("{") ||
+			allowedModelsCsvRaw.startsWith('"')
+		) {
+			allowedModels = parseStrictJsonEnv(
+				"AI_GATEWAY_MODELS",
+				allowedModelsCsvRaw,
+				allowedModelsJsonSchema,
+			);
 		} else {
-			allowedModels = allowedModelsRaw
+			allowedModels = allowedModelsCsvRaw
 				.split(",")
 				.map((s) => s.trim())
 				.filter((s) => s.length > 0);
 		}
 	}
+
+	const failoverModelAliases = parseStrictJsonEnv(
+		"AI_GATEWAY_FAILOVER_MODEL_ALIASES_JSON",
+		process.env.AI_GATEWAY_FAILOVER_MODEL_ALIASES_JSON,
+		failoverModelAliasesSchema,
+	);
 
 	const licensesFromKeys: RegisteredAiGatewayLicense[] = clinicPublicKeys
 		? Object.entries(clinicPublicKeys).map(([licenseId, publicKeyPem]) => ({
@@ -1668,6 +1698,7 @@ export function loadCloudRelayServerConfigFromEnv(): CloudRelayServerConfig {
 				publicKeyPem: process.env.RELAY_MANIFEST_ED25519_PUBLIC_KEY || undefined,
 				sealedRelayBaseUrl: process.env.SEALED_RELAY_BASE_URL || undefined,
 				rfRelayBaseUrl: process.env.RF_RELAY_BASE_URL || undefined,
+				failoverModelAliases,
 			},
 			auth: {
 				licenses: licensesFromKeys,

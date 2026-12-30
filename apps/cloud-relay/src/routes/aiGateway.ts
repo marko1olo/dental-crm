@@ -611,6 +611,9 @@ export class AiGatewayRouter {
 			return this.cachedAllowedModels;
 		}
 		const allowed = new Set<string>(DEFAULT_ALLOWED_MODELS);
+		for (const evictedId of this.manifestSigner.getEvictedModelIds()) {
+			allowed.delete(evictedId);
+		}
 		for (const disabledId of this.manifestSigner.getDisabledModelIds()) {
 			allowed.delete(disabledId);
 		}
@@ -1451,13 +1454,17 @@ export class AiGatewayRouter {
 			}
 
 			// Same-model provider failover on non-RF traffic:
-			//   - agentrouter (deepseek-v4.1-flash) -> dl.new (deepseek/deepseek-v4.1-flash-1214) -> Modular (13 keys)
-			//   - dl.new (2 keys) -> Modular (13 keys)
+			//   - agentrouter -> dl.new -> Modular (alias resolved from manifest/config, never hardcoded)
+			//   - dl.new -> Modular
 			if (!enforceRfOnly && rfRoute.target.provider === "agentrouter") {
+				const resolvedAlias = this.manifestSigner.resolveFailoverModelId(
+					rfRoute.target.model,
+					rfRoute.target.provider,
+				);
 				const arFallbackModel =
-					rfRoute.target.model.trim().toLowerCase() === "deepseek-v4.1-flash" ||
-					rfRoute.target.model.trim().toLowerCase() === "deepseek-v4.1-flash-1214"
-						? "deepseek/deepseek-v4.1-flash-1214"
+					resolvedAlias !== rfRoute.target.model &&
+					this.getAllowedModels().has(resolvedAlias)
+						? resolvedAlias
 						: rfRoute.target.model;
 				for (const fbProvider of ["dl_new", "modular"] as const) {
 					const fbKeys = collectRelayProviderKeys(fbProvider, this.providerKeys);

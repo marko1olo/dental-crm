@@ -37,7 +37,9 @@ async function buildRunnerLayout(withDrizzle: boolean): Promise<string> {
 	await mkdir(path.join(appDir, "apps", "control-plane"), { recursive: true });
 	await mkdir(path.join(appDir, "packages", "shared"), { recursive: true });
 
-	// Same COPY set as the Dockerfile runner stage: package.json + dist (+ shared).
+	// Same COPY set as the Dockerfile runner stage: package.json + dist for
+	// cloud-relay and control-plane. @dental/shared carries no control-plane
+	// DDL, so it is symlinked directly below instead of copying ~2.4k files twice.
 	await cp(
 		path.join(repoRoot, "apps", "cloud-relay", "dist"),
 		path.join(appDir, "apps", "cloud-relay", "dist"),
@@ -56,15 +58,6 @@ async function buildRunnerLayout(withDrizzle: boolean): Promise<string> {
 		path.join(repoRoot, "apps", "control-plane", "package.json"),
 		path.join(appDir, "apps", "control-plane", "package.json"),
 	);
-	await cp(
-		path.join(repoRoot, "packages", "shared", "dist"),
-		path.join(appDir, "packages", "shared", "dist"),
-		{ recursive: true },
-	);
-	await cp(
-		path.join(repoRoot, "packages", "shared", "package.json"),
-		path.join(appDir, "packages", "shared", "package.json"),
-	);
 	if (withDrizzle) {
 		// The Dockerfile fix: ship the DDL SSOT into the runner layout.
 		await cp(
@@ -74,9 +67,9 @@ async function buildRunnerLayout(withDrizzle: boolean): Promise<string> {
 		);
 	}
 
-	// Self-contained node_modules: the workspace package points at the temp
-	// copy (so the DDL resolves INSIDE the temp layout), runtime deps point
-	// at the real root node_modules.
+	// Self-contained node_modules: @dental/control-plane points at the temp
+	// copy (so the DDL resolves INSIDE the temp layout), while @dental/shared
+	// and runtime deps point at the real root packages.
 	const nm = path.join(appDir, "node_modules");
 	await mkdir(path.join(nm, "@dental"), { recursive: true });
 	await symlink(
@@ -84,7 +77,7 @@ async function buildRunnerLayout(withDrizzle: boolean): Promise<string> {
 		path.join(nm, "@dental", "control-plane"),
 	);
 	await symlink(
-		path.join(appDir, "packages", "shared"),
+		path.join(repoRoot, "packages", "shared"),
 		path.join(nm, "@dental", "shared"),
 	);
 	for (const dep of ["pg", "zod"]) {

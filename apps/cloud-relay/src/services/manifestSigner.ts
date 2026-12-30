@@ -137,6 +137,20 @@ export const relayManifestCatalogPatchSchema = z
 
 export type RelayManifestCatalogPatch = z.infer<typeof relayManifestCatalogPatchSchema>;
 
+export const failoverModelAliasesSchema = z.record(
+	z.string().trim().min(1).max(160),
+	z
+		.string()
+		.trim()
+		.min(1)
+		.max(160)
+		.refine((val) => !val.includes("..") && !val.includes("\\"), {
+			message: "Model alias target must not contain path traversal characters",
+		}),
+);
+
+export type FailoverModelAliases = z.infer<typeof failoverModelAliasesSchema>;
+
 export interface ManifestSignerConfig {
 	readonly privateKeyPem?: string | undefined;
 	readonly publicKeyPem?: string | undefined;
@@ -152,6 +166,7 @@ export interface ManifestSignerConfig {
 	readonly modelCapabilities?: ModelCapabilitiesMap | null | undefined;
 	readonly ttsCloudSlot?: RelayManifestSlotDescriptor | null | undefined;
 	readonly sttLiveTranslateSlot?: RelayManifestSlotDescriptor | null | undefined;
+	readonly failoverModelAliases?: Readonly<Record<string, string>> | undefined;
 }
 
 export const PENDING_RELEASE_SHA256 = "0".repeat(64);
@@ -501,6 +516,8 @@ export class ManifestSignerService {
 	private modelCapabilities: ModelCapabilitiesMap | undefined;
 	private ttsCloudSlot: RelayManifestSlotDescriptor | undefined;
 	private sttLiveTranslateSlot: RelayManifestSlotDescriptor | undefined;
+	private readonly evictedModelIds = new Set<string>();
+	private readonly failoverModelAliases = new Map<string, string>();
 	private cachedSnapshot: {
 		readonly seq: number;
 		readonly issuedBucketSec: number;
@@ -562,6 +579,37 @@ export class ManifestSignerService {
 				: config.sttLiveTranslateSlot !== undefined
 					? ModelManifestSlotEntrySchema.parse(config.sttLiveTranslateSlot)
 					: DEFAULT_RELAY_STT_LIVE_TRANSLATE_SLOT;
+		if (config.failoverModelAliases !== undefined) {
+			const parsedAliases = failoverModelAliasesSchema.parse(config.failoverModelAliases);
+			for (const [src, dst] of Object.entries(parsedAliases)) {
+				this.failoverModelAliases.set(src.toLowerCase(), dst);
+			}
+		}
+		const activeAtInit = this.getAllowedModelIds();
+		if (config.llmRoutes !== undefined) {
+			for (const route of DEFAULT_RELAY_LLM_ROUTES) {
+				if (!route.enabled) continue;
+				for (const model of route.models) {
+					if (!activeAtInit.has(model)) {
+						this.evictedModelIds.add(model);
+					}
+				}
+			}
+		}
+		if (config.ttsCloudSlot === null) {
+			for (const model of DEFAULT_RELAY_TTS_CLOUD_SLOT.models) {
+				if (!activeAtInit.has(model)) {
+					this.evictedModelIds.add(model);
+				}
+			}
+		}
+		if (config.sttLiveTranslateSlot === null) {
+			for (const model of DEFAULT_RELAY_STT_LIVE_TRANSLATE_SLOT.models) {
+				if (!activeAtInit.has(model)) {
+					this.evictedModelIds.add(model);
+				}
+			}
+		}
 	}
 
 	public getPublicKeyPem(): string {
@@ -607,6 +655,53 @@ export class ManifestSignerService {
 		return disabled;
 	}
 
+	public getEvictedModelIds(): Set<string> {
+		return new Set<string>(this.evictedModelIds);
+	}
+
+	/**
+	 * Resolves a provider-failover target model ID without hardcoding model versions in routers:
+	 * 1. Explicit operator/env alias map (`failoverModelAliases`).
+	 * 2. Enabled manifest `llmRoutes` entry for `sourceProvider` containing a namespaced
+	 *    `<vendor>/<slug>` twin whose slug equals `model` or adds only a numeric date/snapshot
+	 *    suffix (4-8 digits, avoiding cross-tier matches such as `flash` -> `flash-lite`).
+	 * 3. Returns `model` unchanged when no alias applies.
+	 */
+	public resolveFailoverModelId(model: string, sourceProvider: string): string {
+		const raw = model.trim();
+		if (!raw) return raw;
+		const norm = raw.toLowerCase();
+		const explicit = this.failoverModelAliases.get(norm);
+		if (explicit) {
+			return explicit;
+		}
+		const normProvider = sourceProvider.trim().toLowerCase();
+		const disabled = this.getDisabledModelIds();
+		for (const route of this.llmRoutes) {
+			if (!route.enabled || route.provider.trim().toLowerCase() !== normProvider) {
+				continue;
+			}
+			for (const candidate of route.models) {
+				if (disabled.has(candidate)) continue;
+				const slashIdx = candidate.indexOf("/");
+				if (slashIdx <= 0 || slashIdx >= candidate.length - 1) continue;
+				const prefix = candidate.slice(0, slashIdx).toLowerCase();
+				if (prefix === "vertex_ai") continue;
+				const slug = candidate.slice(slashIdx + 1).toLowerCase();
+				if (slug === norm) {
+					return candidate;
+				}
+				if (slug.startsWith(`${norm}-`)) {
+					const suffix = slug.slice(norm.length + 1);
+					if (/^\d{4}(?:\d{2,4})?$/.test(suffix)) {
+						return candidate;
+					}
+				}
+			}
+		}
+		return raw;
+	}
+
 	public getDefaultLiveModelId(): string | undefined {
 		const sttRoute = this.llmRoutes.find((r) => r.role === "stt_live" && r.enabled);
 		return sttRoute?.models[0];
@@ -636,6 +731,7 @@ export class ManifestSignerService {
 
 	public updateCatalog(patch: RelayManifestCatalogPatch): number {
 		const parsed = relayManifestCatalogPatchSchema.parse(patch);
+		const previousActive = this.getAllowedModelIds();
 		if (parsed.sttPackages) {
 			this.sttPackages = parsed.sttPackages;
 		}
@@ -656,6 +752,15 @@ export class ManifestSignerService {
 		}
 		if (parsed.sttLiveTranslateSlot !== undefined) {
 			this.sttLiveTranslateSlot = parsed.sttLiveTranslateSlot ?? undefined;
+		}
+		const nextActive = this.getAllowedModelIds();
+		for (const prevId of previousActive) {
+			if (!nextActive.has(prevId)) {
+				this.evictedModelIds.add(prevId);
+			}
+		}
+		for (const nextId of nextActive) {
+			this.evictedModelIds.delete(nextId);
 		}
 		return this.bumpManifestSeq(parsed.manifestSeq);
 	}
