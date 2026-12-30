@@ -15,6 +15,12 @@ import { clientLogger } from "../../../services/logging/clientLogger";
 import type { CbctVoxelVolume } from "../cbctMprMath";
 import type { DentalArchCurve } from "../dentalCurveEngine";
 import {
+	ResponseSizeLimitError,
+	cancelResponseBodyQuietly,
+	formatByteLimitExceededRu,
+	readResponseArrayBufferWithProgress,
+} from "../dicomLoader/realDicomTypes";
+import {
 	DEFAULT_MANDIBULAR_ARCH_ANCHORS,
 	autoDetectDentalArch,
 	buildDentalArchCurve,
@@ -95,6 +101,168 @@ const PATIENTS_LOAD_ERROR_MESSAGE =
 	"Не удалось загрузить список КТ — проверьте подключение и нажмите «Повторить».";
 const VOLUME_LOAD_ERROR_MESSAGE =
 	"Не удалось загрузить КТ — проверьте подключение и нажмите «Повторить».";
+const VOLUME_DIMENSIONS_ERROR_MESSAGE =
+	"Сервер вернул некорректные параметры объёма КЛКТ. Нажмите «Повторить».";
+const VOLUME_SIZE_MISMATCH_ERROR_MESSAGE =
+	"Получен повреждённый объём КЛКТ — размер данных не совпадает с параметрами исследования. Нажмите «Повторить».";
+
+/**
+ * Max binary Int16 CBCT volume size (512 MB): accommodates large studies (e.g. 640x640x400 ~328 MB)
+ * while protecting 4 GB RAM hosts from unbounded OOM allocations.
+ */
+export const MAX_CBCT_TUNER_VOLUME_BYTES = 512 * 1024 * 1024;
+
+export class CbctTunerVolumeFormatError extends Error {
+	constructor(message: string) {
+		super(message);
+		this.name = "CbctTunerVolumeFormatError";
+	}
+}
+
+export interface CbctTunerVolumeMetadata {
+	readonly dimX: number;
+	readonly dimY: number;
+	readonly dimZ: number;
+	readonly spX: number;
+	readonly spY: number;
+	readonly spZ: number;
+	readonly minHU: number;
+	readonly maxHU: number;
+	readonly expectedBytes: number;
+}
+
+export interface CbctTunerVolumePayload extends CbctTunerVolumeMetadata {
+	readonly data: Int16Array;
+}
+
+function parseStrictPositiveIntHeader(headers: Headers, name: string): number | null {
+	const raw = headers.get(name);
+	if (!raw) return null;
+	const trimmed = raw.trim();
+	if (!/^\d+$/.test(trimmed)) return null;
+	const parsed = Number(trimmed);
+	return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : null;
+}
+
+function parsePositiveFloatHeader(headers: Headers, name: string, fallback: number): number {
+	const raw = headers.get(name);
+	if (!raw) return fallback;
+	const parsed = Number(raw.trim());
+	return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
+}
+
+function parseFiniteNumberHeader(headers: Headers, name: string, fallback: number): number {
+	const raw = headers.get(name);
+	if (!raw) return fallback;
+	const parsed = Number(raw.trim());
+	return Number.isFinite(parsed) ? parsed : fallback;
+}
+
+/** Parses and validates `/api/cbct-tuner/volume-binary` dimension headers before reading any body bytes. */
+export function parseCbctTunerVolumeHeaders(
+	headers: Headers,
+	maxBytes: number = MAX_CBCT_TUNER_VOLUME_BYTES,
+): CbctTunerVolumeMetadata {
+	const dimX = parseStrictPositiveIntHeader(headers, "x-cbct-dim-x");
+	const dimY = parseStrictPositiveIntHeader(headers, "x-cbct-dim-y");
+	const dimZ = parseStrictPositiveIntHeader(headers, "x-cbct-dim-z");
+	if (dimX === null || dimY === null || dimZ === null) {
+		throw new CbctTunerVolumeFormatError(VOLUME_DIMENSIONS_ERROR_MESSAGE);
+	}
+	const expectedBytes = dimX * dimY * dimZ * 2;
+	if (!Number.isSafeInteger(expectedBytes) || expectedBytes <= 0) {
+		throw new CbctTunerVolumeFormatError(VOLUME_DIMENSIONS_ERROR_MESSAGE);
+	}
+	if (expectedBytes > maxBytes) {
+		throw new ResponseSizeLimitError(
+			formatByteLimitExceededRu(expectedBytes, maxBytes, "Объём КЛКТ"),
+		);
+	}
+	return {
+		dimX,
+		dimY,
+		dimZ,
+		spX: parsePositiveFloatHeader(headers, "x-cbct-sp-x", 0.25),
+		spY: parsePositiveFloatHeader(headers, "x-cbct-sp-y", 0.25),
+		spZ: parsePositiveFloatHeader(headers, "x-cbct-sp-z", 0.25),
+		minHU: parseFiniteNumberHeader(headers, "x-cbct-min-hu", -1000),
+		maxHU: parseFiniteNumberHeader(headers, "x-cbct-max-hu", 3000),
+		expectedBytes,
+	};
+}
+
+/** Validates exact even Int16 byte size BEFORE calling `new Int16Array(arrayBuffer)` to prevent RangeError. */
+export function validateCbctTunerVolumeBuffer(
+	arrayBuffer: ArrayBuffer,
+	dims: { readonly dimX: number; readonly dimY: number; readonly dimZ: number },
+	maxBytes: number = MAX_CBCT_TUNER_VOLUME_BYTES,
+): Int16Array {
+	const { dimX, dimY, dimZ } = dims;
+	if (
+		!Number.isSafeInteger(dimX) || dimX <= 0 ||
+		!Number.isSafeInteger(dimY) || dimY <= 0 ||
+		!Number.isSafeInteger(dimZ) || dimZ <= 0
+	) {
+		throw new CbctTunerVolumeFormatError(VOLUME_DIMENSIONS_ERROR_MESSAGE);
+	}
+	const expectedBytes = dimX * dimY * dimZ * 2;
+	if (!Number.isSafeInteger(expectedBytes) || expectedBytes <= 0) {
+		throw new CbctTunerVolumeFormatError(VOLUME_DIMENSIONS_ERROR_MESSAGE);
+	}
+	if (expectedBytes > maxBytes || arrayBuffer.byteLength > maxBytes) {
+		throw new ResponseSizeLimitError(
+			formatByteLimitExceededRu(
+				Math.max(expectedBytes, arrayBuffer.byteLength),
+				maxBytes,
+				"Объём КЛКТ",
+			),
+		);
+	}
+	if (
+		arrayBuffer.byteLength <= 0 ||
+		arrayBuffer.byteLength % 2 !== 0 ||
+		arrayBuffer.byteLength !== expectedBytes
+	) {
+		throw new CbctTunerVolumeFormatError(VOLUME_SIZE_MISMATCH_ERROR_MESSAGE);
+	}
+	return new Int16Array(arrayBuffer);
+}
+
+/** Streams and validates a `/api/cbct-tuner/volume-binary` HTTP response with bounded memory and exact size checks. */
+export async function readCbctTunerVolumeResponse(
+	res: Response,
+	options?: {
+		readonly signal?: AbortSignal | undefined;
+		readonly maxBytes?: number | undefined;
+	},
+): Promise<CbctTunerVolumePayload> {
+	if (!res.ok) {
+		await cancelResponseBodyQuietly(res, `cbct-tuner HTTP ${res.status}`, "CbctTunerData");
+		throw new Error(VOLUME_LOAD_ERROR_MESSAGE);
+	}
+	const effectiveMaxBytes =
+		typeof options?.maxBytes === "number" &&
+		Number.isFinite(options.maxBytes) &&
+		options.maxBytes > 0
+			? Math.floor(options.maxBytes)
+			: MAX_CBCT_TUNER_VOLUME_BYTES;
+
+	let meta: CbctTunerVolumeMetadata;
+	try {
+		meta = parseCbctTunerVolumeHeaders(res.headers, effectiveMaxBytes);
+	} catch (err: unknown) {
+		await cancelResponseBodyQuietly(res, "invalid cbct-tuner headers", "CbctTunerData");
+		throw err;
+	}
+
+	const arrayBuffer = await readResponseArrayBufferWithProgress(res, {
+		...(options?.signal !== undefined ? { signal: options.signal } : {}),
+		maxBytes: meta.expectedBytes,
+		limitLabel: "Объём КЛКТ",
+	});
+	const data = validateCbctTunerVolumeBuffer(arrayBuffer, meta, effectiveMaxBytes);
+	return { ...meta, data };
+}
 
 /**
  * Loads the clinic's CBCT/OPG studies list from `/api/cbct-tuner/patients`.
@@ -279,23 +447,19 @@ export function useCbctTunerData(initialPatientId = "", enabled = true) {
 				headers: denteClinicalReadHeaders(),
 				signal: controller.signal,
 			});
-			if (currentLoadId !== activeLoadIdRef.current || controller.signal.aborted) return;
+			if (currentLoadId !== activeLoadIdRef.current || controller.signal.aborted) {
+				await cancelResponseBodyQuietly(res, "aborted", "CbctTunerData");
+				return;
+			}
 
 			if (res.ok) {
 				setLoadStatus("Открываем объём КЛКТ");
-				const dimX = Number(res.headers.get("x-cbct-dim-x")) || 512;
-				const dimY = Number(res.headers.get("x-cbct-dim-y")) || 512;
-				const dimZ = Number(res.headers.get("x-cbct-dim-z")) || 300;
-				const spX = Number(res.headers.get("x-cbct-sp-x")) || 0.25;
-				const spY = Number(res.headers.get("x-cbct-sp-y")) || 0.25;
-				const spZ = Number(res.headers.get("x-cbct-sp-z")) || 0.25;
-				const minHU = Number(res.headers.get("x-cbct-min-hu")) || -1000;
-				const maxHU = Number(res.headers.get("x-cbct-max-hu")) || 3000;
-
-				const arrayBuffer = await res.arrayBuffer();
+				const { dimX, dimY, dimZ, spX, spY, spZ, minHU, maxHU, data } =
+					await readCbctTunerVolumeResponse(res, {
+						signal: controller.signal,
+					});
 				if (currentLoadId !== activeLoadIdRef.current || controller.signal.aborted) return;
 
-				const data = new Int16Array(arrayBuffer);
 				const vol: CbctVoxelVolume = {
 					id: `cbct-${trimmedId}-${Date.now()}`,
 					dimensions: { width: dimX, height: dimY, depth: dimZ },
@@ -330,6 +494,7 @@ export function useCbctTunerData(initialPatientId = "", enabled = true) {
 				return;
 			}
 
+			await cancelResponseBodyQuietly(res, `cbct-tuner HTTP ${res.status}`, "CbctTunerData");
 			clientLogger.warn("[CbctTunerData] Binary CBCT endpoint returned non-OK status", {
 				patientId: trimmedId,
 				status: res.status,
@@ -342,7 +507,10 @@ export function useCbctTunerData(initialPatientId = "", enabled = true) {
 				const manifestRes = await fetch("/radiology/demo_cbct/manifest.json", {
 					signal: controller.signal,
 				});
-				if (currentLoadId !== activeLoadIdRef.current || controller.signal.aborted) return;
+				if (currentLoadId !== activeLoadIdRef.current || controller.signal.aborted) {
+					await cancelResponseBodyQuietly(manifestRes, "demo manifest aborted", "CbctTunerData");
+					return;
+				}
 				if (manifestRes.ok) {
 					const manifest: unknown = unwrapApiEnvelope(await manifestRes.json());
 					const sliceNames =
@@ -354,17 +522,23 @@ export function useCbctTunerData(initialPatientId = "", enabled = true) {
 						const midRes = await fetch(`/radiology/demo_cbct/${midSliceName}`, {
 							signal: controller.signal,
 						});
-						if (currentLoadId !== activeLoadIdRef.current || controller.signal.aborted) return;
+						if (currentLoadId !== activeLoadIdRef.current || controller.signal.aborted) {
+							await cancelResponseBodyQuietly(midRes, "demo mid slice aborted", "CbctTunerData");
+							return;
+						}
 						if (midRes.ok) {
+							await cancelResponseBodyQuietly(midRes, "demo mid slice probe", "CbctTunerData");
 							setLoadStatus(null);
 							return;
 						}
+						await cancelResponseBodyQuietly(midRes, `demo mid slice HTTP ${midRes.status}`, "CbctTunerData");
 						clientLogger.warn("[CbctTunerData] Demo CBCT mid slice request failed", {
 							status: midRes.status,
 							slice: midSliceName,
 						});
 					}
 				} else {
+					await cancelResponseBodyQuietly(manifestRes, `demo manifest HTTP ${manifestRes.status}`, "CbctTunerData");
 					clientLogger.warn("[CbctTunerData] Demo CBCT manifest request failed", {
 						status: manifestRes.status,
 					});
@@ -375,10 +549,14 @@ export function useCbctTunerData(initialPatientId = "", enabled = true) {
 			setVolumeError(VOLUME_LOAD_ERROR_MESSAGE);
 			setLoadStatus(null);
 		} catch (err: unknown) {
-			if (isAbortError(err) || currentLoadId !== activeLoadIdRef.current) return;
+			if (isAbortError(err, controller.signal) || currentLoadId !== activeLoadIdRef.current) return;
 			clientLogger.error("[CbctTunerData] Failed to load volume", err, { module: "CbctTunerData" });
 			setVolume(null);
-			setVolumeError(VOLUME_LOAD_ERROR_MESSAGE);
+			setVolumeError(
+				err instanceof ResponseSizeLimitError || err instanceof CbctTunerVolumeFormatError
+					? err.message
+					: VOLUME_LOAD_ERROR_MESSAGE,
+			);
 			setLoadStatus(null);
 		} finally {
 			if (currentLoadId === activeLoadIdRef.current) {

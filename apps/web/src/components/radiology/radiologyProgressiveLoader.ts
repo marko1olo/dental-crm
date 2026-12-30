@@ -5,8 +5,14 @@
  * Modular decomposition <= 120 lines (Mandate 8b).
  */
 
+import { isAbortError } from "../../lib/abortError.js";
 import { denteClinicalReadHeaders } from "../../lib/denteRequestHeaders.js";
 import { clientLogger } from "../../services/logging/clientLogger.js";
+import {
+	cancelResponseBodyQuietly,
+	readResponseArrayBufferWithProgress,
+} from "./dicomLoader/realDicomTypes.js";
+import { MAX_SINGLE_RVG_FILE_BYTES } from "./directRvgFileValidation.js";
 
 export interface VisiographProgressiveConfig {
 	readonly zoomThreshold?: number | undefined;
@@ -101,7 +107,9 @@ export function convert16BitToRgbaImageData(
 export class ProgressiveVisiographController {
 	private state: ProgressiveScanState;
 	private readonly zoomThreshold: number;
+	private readonly maxRawBytes: number;
 	private readonly rawBufferFetcher?: (() => Promise<Uint16Array | ArrayBuffer>) | undefined;
+	private loadGeneration = 0;
 
 	constructor(
 		previewUrl: string,
@@ -111,9 +119,16 @@ export class ProgressiveVisiographController {
 			raw16BitUrl?: string | undefined;
 			rawBufferFetcher?: (() => Promise<Uint16Array | ArrayBuffer>) | undefined;
 			zoomThreshold?: number | undefined;
+			maxRawBytes?: number | undefined;
 		} | undefined,
 	) {
 		this.zoomThreshold = options?.zoomThreshold ?? DEFAULT_VISIOGRAPH_ZOOM_THRESHOLD;
+		this.maxRawBytes =
+			typeof options?.maxRawBytes === "number" &&
+			Number.isFinite(options.maxRawBytes) &&
+			options.maxRawBytes > 0
+				? Math.floor(options.maxRawBytes)
+				: MAX_SINGLE_RVG_FILE_BYTES;
 		this.rawBufferFetcher = options?.rawBufferFetcher;
 		this.state = {
 			previewUrl,
@@ -132,6 +147,7 @@ export class ProgressiveVisiographController {
 
 	public async onZoomChanged(zoomLevel: number, signal?: AbortSignal): Promise<boolean> {
 		if (
+			signal?.aborted ||
 			!shouldLoad16BitBuffer(zoomLevel, this.zoomThreshold) ||
 			this.state.is16BitLoaded ||
 			this.state.isLoading16Bit
@@ -143,24 +159,69 @@ export class ProgressiveVisiographController {
 			return false;
 		}
 
+		const generation = this.loadGeneration;
 		this.state.isLoading16Bit = true;
 		try {
 			let buffer: Uint16Array;
 			if (this.rawBufferFetcher) {
 				const res = await this.rawBufferFetcher();
-				buffer = res instanceof Uint16Array ? res : new Uint16Array(res);
+				if (signal?.aborted || generation !== this.loadGeneration) {
+					if (generation === this.loadGeneration) {
+						this.state.isLoading16Bit = false;
+					}
+					return false;
+				}
+				if (res.byteLength > this.maxRawBytes) {
+					throw new Error("Размер 16-битного снимка превышает допустимый лимит.");
+				}
+				if (res instanceof Uint16Array) {
+					buffer = res;
+				} else {
+					if (res.byteLength % 2 !== 0) {
+						throw new Error("Получен повреждённый 16-битный снимок — неверный формат данных.");
+					}
+					buffer = new Uint16Array(res);
+				}
 			} else if (this.state.raw16BitUrl && typeof fetch === "function") {
 				const res = await fetch(this.state.raw16BitUrl, {
 					...(signal ? { signal } : {}),
 					headers: denteClinicalReadHeaders(),
 				});
 				if (!res.ok) {
+					await cancelResponseBodyQuietly(res, `HTTP ${res.status}`, "radiologyProgressiveLoader");
 					throw new Error(`HTTP ${res.status} loading 16-bit buffer`);
 				}
-				const arrayBuf = await res.arrayBuffer();
+				if (signal?.aborted || generation !== this.loadGeneration) {
+					await cancelResponseBodyQuietly(res, "aborted", "radiologyProgressiveLoader");
+					if (generation === this.loadGeneration) {
+						this.state.isLoading16Bit = false;
+					}
+					return false;
+				}
+				const arrayBuf = await readResponseArrayBufferWithProgress(res, {
+					...(signal ? { signal } : {}),
+					maxBytes: this.maxRawBytes,
+					limitLabel: "16-битный снимок",
+				});
+				if (signal?.aborted || generation !== this.loadGeneration) {
+					if (generation === this.loadGeneration) {
+						this.state.isLoading16Bit = false;
+					}
+					return false;
+				}
+				if (arrayBuf.byteLength % 2 !== 0) {
+					throw new Error("Получен повреждённый 16-битный снимок — неверный формат данных.");
+				}
 				buffer = new Uint16Array(arrayBuf);
 			} else {
 				this.state.isLoading16Bit = false;
+				return false;
+			}
+
+			if (signal?.aborted || generation !== this.loadGeneration) {
+				if (generation === this.loadGeneration) {
+					this.state.isLoading16Bit = false;
+				}
 				return false;
 			}
 
@@ -169,15 +230,24 @@ export class ProgressiveVisiographController {
 			this.state.isLoading16Bit = false;
 			return true;
 		} catch (err: unknown) {
-			clientLogger.warn("[ProgressiveVisiographController] Failed to load 16-bit buffer", err, {
-				module: "radiologyProgressiveLoader",
-			});
-			this.state.isLoading16Bit = false;
+			if (isAbortError(err, signal)) {
+				clientLogger.debug("[ProgressiveVisiographController] 16-bit buffer load aborted", err, {
+					module: "radiologyProgressiveLoader",
+				});
+			} else {
+				clientLogger.warn("[ProgressiveVisiographController] Failed to load 16-bit buffer", err, {
+					module: "radiologyProgressiveLoader",
+				});
+			}
+			if (generation === this.loadGeneration) {
+				this.state.isLoading16Bit = false;
+			}
 			return false;
 		}
 	}
 
 	public releaseRawBuffer(): void {
+		this.loadGeneration += 1;
 		this.state.raw16BitBuffer = null;
 		this.state.is16BitLoaded = false;
 		this.state.isLoading16Bit = false;

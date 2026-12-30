@@ -4,6 +4,12 @@ import { calibrateWlFromVolumeData } from "../../cbctLutMath";
 import { clientLogger } from "../../../../services/logging/clientLogger";
 import { isAbortError } from "../../../../lib/abortError";
 import {
+	MAX_SINGLE_DICOM_FILE_BYTES,
+	ResponseSizeLimitError,
+	cancelResponseBodyQuietly,
+	readResponseArrayBufferWithProgress,
+} from "../../realDicomVolumeLoader";
+import {
 	DEMO_CBCT_FALLBACK_SLICE_URL,
 	DEMO_CBCT_MANIFEST_URL,
 	DEMO_MANIFEST_TIMEOUT_MS,
@@ -35,6 +41,7 @@ export interface DemoCbctLoadDeps extends CbctLoaderVolumeCallbacks {
 	readonly onLoadFallbackFiles: (files: File[]) => Promise<void>;
 	readonly fetchImpl?: typeof fetch | undefined;
 	readonly workerBridge?: DemoSliceWorkerBridgeLike | undefined;
+	readonly maxSliceBytes?: number | undefined;
 }
 
 function shouldStayInQuickPreviewMode(): boolean {
@@ -69,6 +76,7 @@ export async function executeDemoCbctLoad(deps: DemoCbctLoadDeps): Promise<void>
 		onLoadFallbackFiles,
 		fetchImpl = fetch,
 		workerBridge,
+		maxSliceBytes = MAX_SINGLE_DICOM_FILE_BYTES,
 	} = deps;
 
 	setDicomLoadingStatus("Читаем данные исследования КЛКТ…");
@@ -84,9 +92,15 @@ export async function executeDemoCbctLoad(deps: DemoCbctLoadDeps): Promise<void>
 				DEMO_MANIFEST_TIMEOUT_MS,
 				fetchImpl,
 			);
+			if (signal.aborted || !isCurrentLoad()) {
+				await cancelResponseBodyQuietly(res, "demo manifest aborted", "useCbctDicomLoader");
+				return;
+			}
 			if (res.ok) {
 				const data: unknown = await res.json();
 				manifest = parseDemoCbctManifest(data);
+			} else {
+				await cancelResponseBodyQuietly(res, `demo manifest HTTP ${res.status}`, "useCbctDicomLoader");
 			}
 		} catch (err: unknown) {
 			if (signal.aborted || !isCurrentLoad()) return;
@@ -119,10 +133,19 @@ export async function executeDemoCbctLoad(deps: DemoCbctLoadDeps): Promise<void>
 				DEMO_SLICE_TIMEOUT_MS,
 				fetchImpl,
 			);
+			if (signal.aborted || !isCurrentLoad()) {
+				await cancelResponseBodyQuietly(centerRes, "demo center slice aborted", "useCbctDicomLoader");
+				return;
+			}
 			if (!centerRes.ok) {
+				await cancelResponseBodyQuietly(centerRes, `demo center slice HTTP ${centerRes.status}`, "useCbctDicomLoader");
 				throw new Error(`Не удалось загрузить центральный срез: ${centerRes.statusText}`);
 			}
-			const centerBuf = await centerRes.arrayBuffer();
+			const centerBuf = await readResponseArrayBufferWithProgress(centerRes, {
+				signal,
+				maxBytes: maxSliceBytes,
+				limitLabel: "Центральный срез КЛКТ",
+			});
 			if (signal.aborted || !isCurrentLoad()) return;
 
 			const assembly = buildDemoPreviewVolumeFromCenterSlice({
@@ -184,6 +207,7 @@ export async function executeDemoCbctLoad(deps: DemoCbctLoadDeps): Promise<void>
 				setDicomLoadingStatus,
 				fetchImpl,
 				workerBridge,
+				maxSliceBytes,
 			});
 			if (!stats || signal.aborted || !isCurrentLoad()) return;
 
@@ -236,13 +260,21 @@ export async function executeDemoCbctLoad(deps: DemoCbctLoadDeps): Promise<void>
 			DEMO_SLICE_TIMEOUT_MS,
 			fetchImpl,
 		);
-		if (signal.aborted || !isCurrentLoad()) return;
+		if (signal.aborted || !isCurrentLoad()) {
+			await cancelResponseBodyQuietly(fallbackRes, "demo fallback slice aborted", "useCbctDicomLoader");
+			return;
+		}
 		if (!fallbackRes.ok) {
+			await cancelResponseBodyQuietly(fallbackRes, `demo fallback slice HTTP ${fallbackRes.status}`, "useCbctDicomLoader");
 			throw new Error(`Не удалось загрузить демо-файл: ${fallbackRes.statusText}`);
 		}
-		const blob = await fallbackRes.blob();
+		const fallbackBuf = await readResponseArrayBufferWithProgress(fallbackRes, {
+			signal,
+			maxBytes: maxSliceBytes,
+			limitLabel: "Резервный снимок КЛКТ",
+		});
 		if (signal.aborted || !isCurrentLoad()) return;
-		const file = new File([blob], "kavo_op300_cbct_slice.dcm", {
+		const file = new File([fallbackBuf], "kavo_op300_cbct_slice.dcm", {
 			type: "application/dicom",
 		});
 		await onLoadFallbackFiles([file]);
@@ -254,6 +286,6 @@ export async function executeDemoCbctLoad(deps: DemoCbctLoadDeps): Promise<void>
 		clientLogger.warn("[useCbctDicomLoader] Demo CBCT load failed", err, {
 			module: "useCbctDicomLoader",
 		});
-		setDicomLoadError(formatCbctLoadErrorRu(err));
+		setDicomLoadError(err instanceof ResponseSizeLimitError ? err.message : formatCbctLoadErrorRu(err));
 	}
 }

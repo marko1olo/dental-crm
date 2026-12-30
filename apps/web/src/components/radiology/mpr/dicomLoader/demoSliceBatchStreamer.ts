@@ -3,8 +3,11 @@ import type { CbctVoxelVolume } from "../../cbctMprMath";
 import { detectIntelUhdOrLowSpecProfile } from "../../cbctMemoryPurge";
 import { computeSliceNormalDistance } from "../../dicomSliceHeaderParser";
 import {
+	MAX_SINGLE_DICOM_FILE_BYTES,
+	cancelResponseBodyQuietly,
 	isLocalizerOrScoutSlice,
 	parseDicomSliceHeader,
+	readResponseArrayBufferWithProgress,
 	resolveAdaptiveDicomConcurrency,
 } from "../../realDicomVolumeLoader";
 import {
@@ -53,6 +56,7 @@ export interface StreamDemoSlicesParams {
 	readonly setDicomLoadingStatus: React.Dispatch<React.SetStateAction<string | null>>;
 	readonly fetchImpl: typeof fetch;
 	readonly workerBridge?: DemoSliceWorkerBridgeLike | undefined;
+	readonly maxSliceBytes?: number | undefined;
 }
 
 function nowMs(): number {
@@ -80,6 +84,7 @@ export async function streamAndDecodeDemoSlices(
 		setDicomLoadingStatus,
 		fetchImpl,
 		workerBridge = getSharedCbctWorkerBridge(),
+		maxSliceBytes = MAX_SINGLE_DICOM_FILE_BYTES,
 	} = params;
 
 	const {
@@ -275,8 +280,19 @@ export async function streamAndDecodeDemoSlices(
 					undefined,
 					fetchImpl,
 				);
-				if (!res.ok) throw new Error(`HTTP ${res.status} при загрузке среза ${idx + 1}`);
-				const ab = await res.arrayBuffer();
+				if (!res.ok) {
+					await cancelResponseBodyQuietly(res, `demo slice HTTP ${res.status}`, "useCbctDicomLoader");
+					throw new Error(`HTTP ${res.status} при загрузке среза ${idx + 1}`);
+				}
+				if (signal.aborted || batchAbort.signal.aborted || !isCurrentLoad()) {
+					await cancelResponseBodyQuietly(res, "demo slice aborted", "useCbctDicomLoader");
+					return;
+				}
+				const ab = await readResponseArrayBufferWithProgress(res, {
+					signal: batchAbort.signal,
+					maxBytes: maxSliceBytes,
+					limitLabel: "Срез КЛКТ",
+				});
 				if (signal.aborted || batchAbort.signal.aborted || !isCurrentLoad()) return;
 
 				pendingDecodeQueue.push({ idx, ab, header: parseDicomSliceHeader(ab) });

@@ -9,12 +9,136 @@ import {
 } from "../hotFolderTypes";
 import { isDemoShowcaseMode } from "../../../lib/demoMode";
 import { watchDesktopDicomFolder } from "../../../native/desktopBridge";
+import { clientLogger } from "../../../services/logging/clientLogger";
+import { formatByteLimitExceededRu } from "../dicomLoader/realDicomTypes";
+import { MAX_SINGLE_DICOM_FILE_BYTES } from "../dicomLoader/realDicomZipLoader";
 import {
+	MAX_SINGLE_RVG_FILE_BYTES,
 	convertDicomBufferToDataUrl,
 	detectRadiologySensorBrand,
 	extractTeethFromRadiologyFilename,
 	validateRadiologyUploadFile,
 } from "../directRvgFileValidation";
+
+export type HotFolderDropFileValidationResult =
+	| {
+			readonly ok: true;
+			readonly format: "dicom" | "tiff" | "image";
+			readonly maxBytes: number;
+	  }
+	| {
+			readonly ok: false;
+			readonly error: string;
+	  };
+
+/** Validates file format, non-empty size, and per-type byte limit before instantiating FileReader. */
+export function validateHotFolderDropFile(file: {
+	readonly name: string;
+	readonly type?: string | undefined;
+	readonly size: number;
+}): HotFolderDropFileValidationResult {
+	const validation = validateRadiologyUploadFile(
+		file.type !== undefined ? { name: file.name, type: file.type } : { name: file.name },
+	);
+	if (!validation.isValid || validation.format === "unsupported") {
+		return {
+			ok: false,
+			error: `Неподдерживаемый формат файла: ${file.name}. Допустимы DICOM (.dcm), TIFF, PNG, JPG, BMP.`,
+		};
+	}
+	if (!Number.isFinite(file.size) || file.size <= 0) {
+		return {
+			ok: false,
+			error: `Файл «${file.name}» пуст. Выберите другой снимок.`,
+		};
+	}
+	const maxBytes =
+		validation.format === "dicom" ? MAX_SINGLE_DICOM_FILE_BYTES : MAX_SINGLE_RVG_FILE_BYTES;
+	if (file.size > maxBytes) {
+		return {
+			ok: false,
+			error: formatByteLimitExceededRu(file.size, maxBytes, `Файл «${file.name}»`),
+		};
+	}
+	return { ok: true, format: validation.format, maxBytes };
+}
+
+/** Reads a dropped hot-folder file with pre-read size checks and bounded DICOM DataURL fallback. */
+export function readHotFolderDropFile(
+	file: File,
+	callbacks: {
+		readonly onSuccess: (imageUrl: string) => void;
+		readonly onError: (message: string) => void;
+	},
+): boolean {
+	const validation = validateHotFolderDropFile(file);
+	if (!validation.ok) {
+		callbacks.onError(validation.error);
+		return false;
+	}
+
+	if (validation.format === "dicom") {
+		const reader = new FileReader();
+		reader.onload = () => {
+			if (reader.result instanceof ArrayBuffer) {
+				const decodedUrl = convertDicomBufferToDataUrl(reader.result);
+				if (decodedUrl) {
+					callbacks.onSuccess(decodedUrl);
+					return;
+				}
+			}
+			if (file.size > MAX_SINGLE_RVG_FILE_BYTES) {
+				callbacks.onError(
+					`${formatByteLimitExceededRu(file.size, MAX_SINGLE_RVG_FILE_BYTES, `Файл «${file.name}»`)} Не удалось показать превью 2D — откройте 3D-просмотрщик КЛКТ.`,
+				);
+				return;
+			}
+			const fallbackReader = new FileReader();
+			fallbackReader.onload = () => {
+				if (typeof fallbackReader.result === "string") {
+					callbacks.onSuccess(fallbackReader.result);
+				} else {
+					callbacks.onError(`Ошибка чтения DICOM файла: ${file.name}`);
+				}
+			};
+			fallbackReader.onerror = () => {
+				clientLogger.warn("[useHotFolderScanner] Fallback DataURL FileReader failed", fallbackReader.error, {
+					module: "useHotFolderScanner",
+					fileName: file.name,
+				});
+				callbacks.onError(`Ошибка чтения DICOM файла: ${file.name}`);
+			};
+			fallbackReader.readAsDataURL(file);
+		};
+		reader.onerror = () => {
+			clientLogger.warn("[useHotFolderScanner] DICOM ArrayBuffer FileReader failed", reader.error, {
+				module: "useHotFolderScanner",
+				fileName: file.name,
+			});
+			callbacks.onError(`Ошибка чтения DICOM файла: ${file.name}`);
+		};
+		reader.readAsArrayBuffer(file);
+		return true;
+	}
+
+	const reader = new FileReader();
+	reader.onload = () => {
+		if (typeof reader.result === "string") {
+			callbacks.onSuccess(reader.result);
+		} else {
+			callbacks.onError(`Ошибка чтения файла: ${file.name}`);
+		}
+	};
+	reader.onerror = () => {
+		clientLogger.warn("[useHotFolderScanner] Image FileReader failed", reader.error, {
+			module: "useHotFolderScanner",
+			fileName: file.name,
+		});
+		callbacks.onError(`Ошибка чтения файла: ${file.name}`);
+	};
+	reader.readAsDataURL(file);
+	return true;
+}
 
 export interface UseHotFolderScannerProps {
 	readonly patientName?: string;
@@ -48,25 +172,24 @@ export function useHotFolderScanner({
 			setLastScanTime("только что");
 			showToast(
 				watchRes?.success
-					? "Папка автозахвата снимков успешно синхронизирована (DENTE Desktop)"
-					: "Папка автозахвата снимков актуализирована (Визиографы, КТ)",
-				"success",
+					? "Папка снимков обновлена"
+					: "Не удалось подключить папку снимков. Проверьте настольное приложение.",
+				watchRes?.success ? "success" : "info",
 			);
-		} catch {
+		} catch (err: unknown) {
+			clientLogger.warn("[useHotFolderScanner] Failed to rescan hot folder", err, {
+				module: "useHotFolderScanner",
+			});
 			setIsScanning(false);
-			setLastScanTime("только что");
-			showToast("Папка автозахвата снимков актуализирована", "info");
+			showToast("Не удалось обновить папку снимков. Проверьте подключение и повторите попытку.", "error");
 		}
 	};
 
 	const handleDropFile = useCallback(
 		(file: File) => {
-			const validation = validateRadiologyUploadFile(file);
-			if (!validation.isValid) {
-				showToast(
-					`Неподдерживаемый формат файла: ${file.name}. Допустимы DICOM (.dcm), TIFF, PNG, JPG, BMP.`,
-					"error",
-				);
+			const validation = validateHotFolderDropFile(file);
+			if (!validation.ok) {
+				showToast(validation.error, "error");
 				return;
 			}
 
@@ -141,29 +264,10 @@ export function useHotFolderScanner({
 				showToast(`Файл ${file.name} загружен и привязан (${detectedSensor})`, "success");
 			};
 
-			if (validation.format === "dicom") {
-				const reader = new FileReader();
-				reader.onload = () => {
-					if (reader.result instanceof ArrayBuffer) {
-						const decodedUrl = convertDicomBufferToDataUrl(reader.result);
-						if (decodedUrl) return createAndInsertItem(decodedUrl);
-					}
-					const fallbackReader = new FileReader();
-					fallbackReader.onload = () => {
-						if (typeof fallbackReader.result === "string") createAndInsertItem(fallbackReader.result);
-					};
-					fallbackReader.readAsDataURL(file);
-				};
-				reader.onerror = () => showToast(`Ошибка чтения DICOM файла: ${file.name}`, "error");
-				reader.readAsArrayBuffer(file);
-			} else {
-				const reader = new FileReader();
-				reader.onload = () => {
-					if (typeof reader.result === "string") createAndInsertItem(reader.result);
-				};
-				reader.onerror = () => showToast(`Ошибка чтения файла: ${file.name}`, "error");
-				reader.readAsDataURL(file);
-			}
+			readHotFolderDropFile(file, {
+				onSuccess: createAndInsertItem,
+				onError: (msg) => showToast(msg, "error"),
+			});
 		},
 		[patientName, patientCardNumber, onTeethDetected],
 	);
