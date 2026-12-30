@@ -7,9 +7,10 @@
 
 import { formatDateKeyInTimeZone } from "@dental/shared";
 import { useCallback, useEffect, useState } from "react";
+import { operatorReadableErrorDetailFromUnknown } from "../../../AppHelpers";
 import { useWorkspaceProfile } from "../../../hooks/useWorkspaceProfile";
 import { useEffectiveClinicTimezone } from "../../../lib/effectiveClinicTimezone";
-import { HttpResponseError, isPlainRecord } from "../../../lib/apiResponseHandler";
+import { getErrorStatus, isPlainRecord } from "../../../lib/apiResponseHandler";
 import { actionFailureToast } from "../../../lib/panelStateText";
 import {
 	settingsRequestRawResult,
@@ -123,13 +124,13 @@ export function useInsuranceContractsController() {
 			setContracts(outcome.contracts);
 			setLoadState({ phase: "ready" });
 		} catch (err) {
-			const errStatus = err instanceof HttpResponseError ? err.status : null;
+			const errStatus = getErrorStatus(err);
 			showToast(
-				actionFailureToast("Ошибка выполнения операции", errStatus),
+				actionFailureToast("Договоры ДМС не загружены", errStatus),
 				"error",
 			);
 			logger.error("[договоры ДМС] запрос не дошёл до сервера", err);
-			setLoadState({ phase: "failed", status: null });
+			setLoadState({ phase: "failed", status: errStatus });
 		}
 	}, []);
 
@@ -148,7 +149,11 @@ export function useInsuranceContractsController() {
 				);
 			} catch (err) {
 				logger.error("[договоры ДМС] ошибка выгрузки реестра", err);
-				showToast("Ошибка при выгрузке реестра счетов ДМС", "error");
+				const detail = operatorReadableErrorDetailFromUnknown(err);
+				showToast(
+					detail ?? actionFailureToast("Реестр оказанных услуг ДМС не выгружен", getErrorStatus(err)),
+					"error",
+				);
 			}
 		},
 		[clinicTimezone],

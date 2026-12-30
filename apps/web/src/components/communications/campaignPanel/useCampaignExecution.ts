@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import { actionFailureToast } from "../../../lib/panelStateText";
+import { operatorReadableErrorDetailFromUnknown } from "../../../AppHelpers";
+import { actionFailureToast, requestFailureCause } from "../../../lib/panelStateText";
 import { showToast } from "../../GlobalToast";
 import { extractHttpStatus } from "../deliveryConsole/constants.js";
 import { failNotice, type Notice } from "../deliveryReportNotice.js";
@@ -39,9 +40,13 @@ export function useCampaignExecution(
 			const data = await readJson<{ byStatus?: Record<string, number>; total?: number }>(response);
 			setProgress({ byStatus: data.byStatus ?? {}, total: typeof data.total === "number" ? data.total : 0 });
 		} catch (error) {
-			showToast(actionFailureToast("Ошибка выполнения операции", extractHttpStatus(error)), "error");
+			const status = extractHttpStatus(error);
+			const serverDetail = operatorReadableErrorDetailFromUnknown(error);
+			const cleanDetail = serverDetail && !/^Сервер ответил \d{3}$/.test(serverDetail) ? serverDetail : null;
+			const msg = cleanDetail ?? actionFailureToast("Ход рассылки не загружен", status);
+			showToast(msg, "error");
 			setProgress(null);
-			setProgressError(error instanceof Error ? error.message : String(error));
+			setProgressError(msg);
 		} finally {
 			setProgressLoading(false);
 		}
@@ -58,8 +63,12 @@ export function useCampaignExecution(
 			const response = await commQueries.previewCampaign(campaignId);
 			setPreview(await readJson<CampaignPreview>(response));
 		} catch (error) {
-			showToast(actionFailureToast("Ошибка выполнения операции", extractHttpStatus(error)), "error");
-			setPreviewError(error instanceof Error ? error.message : String(error));
+			const status = extractHttpStatus(error);
+			const serverDetail = operatorReadableErrorDetailFromUnknown(error);
+			const cleanDetail = serverDetail && !/^Сервер ответил \d{3}$/.test(serverDetail) ? serverDetail : null;
+			const msg = cleanDetail ?? actionFailureToast("Предпросмотр рассылки не загружен", status);
+			showToast(msg, "error");
+			setPreviewError(msg);
 		}
 		void loadProgress(campaignId);
 	}, [commQueries, loadProgress]);
@@ -91,10 +100,27 @@ export function useCampaignExecution(
 			if (previewFor === campaignId) await openPreview(campaignId);
 			else void loadProgress(campaignId);
 		} catch (error) {
-			showToast(actionFailureToast("Ошибка выполнения операции", extractHttpStatus(error)), "error");
-			setNotice(failNotice(error, action === "launch"
+			const status = extractHttpStatus(error);
+			const serverDetail = operatorReadableErrorDetailFromUnknown(error);
+			const cleanDetail = serverDetail && !/^Сервер ответил \d{3}$/.test(serverDetail) ? serverDetail : null;
+			const failedAction = action === "launch"
+				? "Рассылка не запущена — в очередь ничего не поставлено"
+				: "Рассылка не остановлена — она продолжает отправляться";
+			showToast(
+				cleanDetail
+					? `${failedAction}: ${cleanDetail}`
+					: actionFailureToast(failedAction, status),
+				"error",
+			);
+			const noticeHint = action === "launch"
 				? "Рассылка не запущена: в очередь ничего не поставлено, пациентам ничего не ушло. Проверьте предпросмотр и попробуйте ещё раз."
-				: "Рассылка не остановлена — она продолжает отправляться. Попробуйте ещё раз."));
+				: "Рассылка не остановлена — она продолжает отправляться. Попробуйте ещё раз.";
+			setNotice(
+				failNotice(
+					new Error(cleanDetail ?? `${requestFailureCause(status)}.`),
+					noticeHint,
+				),
+			);
 		} finally {
 			setBusy(false);
 		}

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { operatorReadableErrorDetailFromUnknown } from "../../../AppHelpers";
 import { isDemoShowcaseMode } from "../../../lib/demoMode";
 import { actionFailureToast } from "../../../lib/panelStateText";
 import { showToast } from "../../GlobalToast";
@@ -45,8 +46,12 @@ export function useCampaignDataLoader(commQueries: CampaignCommQueries | null | 
 				setLoadError(null);
 				return;
 			}
-			showToast(actionFailureToast("Ошибка выполнения операции", extractHttpStatus(error)), "error");
-			setLoadError(error instanceof Error ? error.message : String(error));
+			const status = extractHttpStatus(error);
+			const serverDetail = operatorReadableErrorDetailFromUnknown(error);
+			const cleanDetail = serverDetail && !/^Сервер ответил \d{3}$/.test(serverDetail) ? serverDetail : null;
+			const msg = cleanDetail ?? actionFailureToast("Рассылки и шаблоны не загружены", status);
+			showToast(msg, "error");
+			setLoadError(msg);
 		}
 	}, [commQueries]);
 

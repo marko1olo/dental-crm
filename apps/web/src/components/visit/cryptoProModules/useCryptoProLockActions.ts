@@ -1,3 +1,4 @@
+import { getErrorStatus } from "../../../lib/apiResponseHandler";
 import { type CertificateInfo, signatureService } from "../../../lib/cryptopro";
 import { actionFailureToast } from "../../../lib/panelStateText";
 import { logger } from "../../../utils/logger";
@@ -45,7 +46,10 @@ export function useCryptoProLockActions(params: UseCryptoProLockActionsParams) {
 			setCertificatesLoaded(true);
 			if (certs.length > 0) setSelectedCert(certs[0]?.thumbprint ?? "");
 		} catch (error) {
-			showToast(actionFailureToast("Ошибка выполнения операции", (error as { status?: number })?.status ?? null), "error");
+			showToast(
+				actionFailureToast("Список сертификатов не загружен", getErrorStatus(error)),
+				"error",
+			);
 			logger.error("[ЭЦП] список сертификатов не прочитан:", error);
 			setCertificates([]);
 			setCertificatesLoaded(true);
@@ -64,7 +68,10 @@ export function useCryptoProLockActions(params: UseCryptoProLockActionsParams) {
 			setPinCode("");
 			setAwaitingLockConfirmation(true);
 		} catch (error) {
-			showToast(actionFailureToast("Ошибка выполнения операции", (error as { status?: number })?.status ?? null), "error");
+			showToast(
+				actionFailureToast("Запись не подписана — набранный текст на месте", getErrorStatus(error)),
+				"error",
+			);
 			logger.error("[ЭЦП] подписание сессией врача не выполнено:", error);
 			setFailureText(readableSigningFailure(error));
 		} finally {
@@ -94,7 +101,13 @@ export function useCryptoProLockActions(params: UseCryptoProLockActionsParams) {
 				setPinCode("");
 				setAwaitingLockConfirmation(true);
 			} catch (error) {
-				showToast(actionFailureToast("Ошибка выполнения операции", (error as { status?: number })?.status ?? null), "error");
+				showToast(
+					actionFailureToast(
+						"Запись не подписана электронной подписью — набранный текст на месте",
+						getErrorStatus(error),
+					),
+					"error",
+				);
 				logger.error("[ЭЦП] подписание не выполнено:", error);
 				setFailureText(readableSigningFailure(error));
 			} finally {
@@ -110,7 +123,13 @@ export function useCryptoProLockActions(params: UseCryptoProLockActionsParams) {
 			setPinCode("");
 			setAwaitingLockConfirmation(true);
 		} catch (error) {
-			showToast(actionFailureToast("Ошибка выполнения операции", (error as { status?: number })?.status ?? null), "error");
+			showToast(
+				actionFailureToast(
+					"Запись не подписана по ПИН-коду — набранный текст на месте",
+					getErrorStatus(error),
+				),
+				"error",
+			);
 			logger.error("[ЭЦП] простое подписание не выполнено:", error);
 			setFailureText(readableSigningFailure(error));
 		} finally {

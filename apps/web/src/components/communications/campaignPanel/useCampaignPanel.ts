@@ -5,9 +5,11 @@ import {
 	getClinicWallClockParts,
 	resolveClinicTimeZone,
 } from "@dental/shared/time/clinicTime";
+import { operatorReadableErrorDetailFromUnknown } from "../../../AppHelpers";
 import { useAppLogicContext } from "../../../contexts/AppLogicContext";
+import { getErrorStatus } from "../../../lib/apiResponseHandler";
 import { useAppStore } from "../../../store/appStore";
-import { actionFailureToast } from "../../../lib/panelStateText";
+import { actionFailureToast, requestFailureCause } from "../../../lib/panelStateText";
 import { showToast } from "../../GlobalToast";
 import { failNotice, type Notice } from "../deliveryReportNotice.js";
 import { type CampaignCriteria, type CampaignItem, type CampaignPanelProps, readJson } from "./types.js";
@@ -88,8 +90,22 @@ export function useCampaignPanel(initialProps: CampaignPanelProps = {}) {
 			await data.load();
 			await exec.openPreview(resData.campaign.id);
 		} catch (error) {
-			showToast(actionFailureToast("Ошибка выполнения операции", (error as { status?: number })?.status ?? null), "error");
-			setNotice(failNotice(error, "Рассылка не создана, никому ничего не отправлено. Заполненное ниже не пропало — исправьте и нажмите ещё раз."));
+			const status = getErrorStatus(error);
+			const serverDetail = operatorReadableErrorDetailFromUnknown(error);
+			const cleanDetail = serverDetail && !/^Сервер ответил \d{3}$/.test(serverDetail) ? serverDetail : null;
+			const failedAction = "Рассылка не создана — никому ничего не отправлено";
+			showToast(
+				cleanDetail
+					? `${failedAction}: ${cleanDetail}`
+					: actionFailureToast(failedAction, status),
+				"error",
+			);
+			setNotice(
+				failNotice(
+					new Error(cleanDetail ?? `${requestFailureCause(status)}.`),
+					"Рассылка не создана, никому ничего не отправлено. Заполненное ниже не пропало — исправьте и нажмите ещё раз.",
+				),
+			);
 		} finally {
 			setBusy(false);
 		}

@@ -4,13 +4,14 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { operatorReadableErrorDetailFromUnknown } from "../../AppHelpers";
 import { useAppLogicContext } from "../../contexts/AppLogicContext";
 import {
   fetchDayConfirmationsRaw,
   updateScheduleAppointmentStatus,
 } from "../../services/scheduleApi";
 import { actionFailureToast } from "../../lib/panelStateText";
-import { unwrapApiEnvelope } from "../../lib/apiResponseHandler";
+import { getErrorStatus, unwrapApiEnvelope } from "../../lib/apiResponseHandler";
 import { showToast } from "../GlobalToast";
 import {
   type ConfirmationRow,
@@ -22,11 +23,6 @@ import { isPlainRecord } from "../../utils/typeGuards";
 
 function isDayConfirmationsPayload(value: unknown): value is DayConfirmations {
   return isPlainRecord(value) && Array.isArray(value.rows) && isPlainRecord(value.summary);
-}
-
-function readErrorStatus(err: unknown): number | null {
-  if (!isPlainRecord(err)) return null;
-  return typeof err.status === "number" ? err.status : null;
 }
 
 export function useDayConfirmationsState() {
@@ -71,9 +67,13 @@ export function useDayConfirmationsState() {
       ) {
         return;
       }
-      showToast(actionFailureToast("Ошибка выполнения операции", readErrorStatus(loadError)), "error");
+      const status = getErrorStatus(loadError);
+      const msg =
+        operatorReadableErrorDetailFromUnknown(loadError) ??
+        actionFailureToast("Список подтверждений не загружен", status);
+      showToast(msg, "error");
       setData(null);
-      setError(loadError instanceof Error ? loadError.message : String(loadError));
+      setError(msg);
     } finally {
       if (loadAbortRef.current === controller) {
         loadAbortRef.current = null;
@@ -136,7 +136,7 @@ export function useDayConfirmationsState() {
         }
       }
     } catch (err) {
-      showToast(actionFailureToast("Не удалось обновить статус визита", readErrorStatus(err)), "error");
+      showToast(actionFailureToast("Не удалось обновить статус визита", getErrorStatus(err)), "error");
     } finally {
       setStatusUpdatingId(null);
     }

@@ -39,7 +39,7 @@ import { showToast } from "../GlobalToast";
  * Тот же приём, что в `settingsInviteRoles.ts` и `lib/panelStateText.ts`.
  */
 
-import { HttpResponseError } from "../../lib/apiResponseHandler";
+import { getErrorStatus } from "../../lib/apiResponseHandler";
 import {
 	denteClinicalMutationHeaders,
 	denteClinicalReadHeaders,
@@ -150,9 +150,9 @@ export async function requestStaffMutation(
 			{ headers: staffMutationHeaders(request.accessHeaders) },
 		);
 	} catch (error) {
-		const errStatus = error instanceof HttpResponseError ? error.status : null;
+		const errStatus = getErrorStatus(error);
 		showToast(
-			actionFailureToast("Ошибка выполнения операции", errStatus),
+			actionFailureToast("Изменение сотрудника не отправлено — данные не изменены", errStatus),
 			"error",
 		);
 		// Текст исключения наружу не идёт: он английский («Failed to fetch»).
@@ -160,7 +160,7 @@ export async function requestStaffMutation(
 			`[персонал] ${request.logLabel}: запрос не дошёл до сервера`,
 			error,
 		);
-		return { ok: false, status: null, message: null };
+		return { ok: false, status: errStatus, message: null };
 	}
 
 	const outcome = parseStaffMutationPayload(result.status, result.text);
@@ -189,10 +189,10 @@ export async function reloadStaffList(
 		await Promise.resolve(loadDashboard());
 		return true;
 	} catch (error) {
-		const errStatus = error instanceof HttpResponseError ? error.status : null;
+		const errStatus = getErrorStatus(error);
 		showToast(
-			actionFailureToast("Ошибка выполнения операции", errStatus),
-			"error",
+			actionFailureToast("Список сотрудников не обновлён — изменения сохранены", errStatus),
+			"warning",
 		);
 		logger.error(
 			"[персонал] список сотрудников не перечитан после изменения",

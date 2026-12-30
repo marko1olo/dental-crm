@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { operatorReadableErrorDetail } from "../../../AppHelpers";
+import {
+	operatorReadableErrorDetail,
+	operatorReadableErrorDetailFromUnknown,
+} from "../../../AppHelpers";
 import { useOptionalAppLogicContext } from "../../../contexts/AppLogicContext";
 import { getErrorStatus, isPlainRecord } from "../../../lib/apiResponseHandler";
-import { actionFailureToast, requestFailureCause } from "../../../lib/panelStateText";
+import { actionFailureToast } from "../../../lib/panelStateText";
 import { readDenteClinicToken, readDenteStaffToken } from "../../../lib/safeLocalStorage";
 import {
 	createPatientConsentShareLinkApi,
@@ -83,12 +86,19 @@ export function useCommunicationConsents(patientId?: string | null) {
 			loadedPatientIdRef.current = pid;
 			setMatrix(next); setBaseline({ ...next }); setLoaded(true);
 		} catch (e) {
-			if (seq !== requestSeqRef.current || signal?.aborted) return;
-			if (e instanceof DOMException && e.name === "AbortError") return;
+			if (
+				seq !== requestSeqRef.current ||
+				signal?.aborted ||
+				(typeof e === "object" && e !== null && "name" in e && e.name === "AbortError")
+			) {
+				return;
+			}
 			const errStatus = getErrorStatus(e);
-			showToast(actionFailureToast("Ошибка выполнения операции", errStatus), "error");
+			const detail = operatorReadableErrorDetailFromUnknown(e);
+			const msg = detail ?? actionFailureToast("Согласия на связь не загружены", errStatus);
+			showToast(msg, "error");
 			logger.error("[comm-consents] load failed", e);
-			setError(`Согласия не загружены: ${requestFailureCause(null)}.`); setLoaded(false);
+			setError(msg); setLoaded(false);
 		} finally {
 			if (seq === requestSeqRef.current && !signal?.aborted) {
 				setLoading(false);
@@ -156,7 +166,9 @@ export function useCommunicationConsents(patientId?: string | null) {
 			setBaseline({ ...matrix }); showToast("Согласия на связь сохранены.", "success", 7000); void load();
 		} catch (e) {
 			logger.error("[comm-consents] save failed", e);
-			const msg = `Согласия не сохранены: ${requestFailureCause(null)}.`; setError(msg); showToast(msg, "error", 12000);
+			const detail = operatorReadableErrorDetailFromUnknown(e);
+			const msg = detail ?? actionFailureToast("Согласия на связь не сохранены", getErrorStatus(e));
+			setError(msg); showToast(msg, "error", 12000);
 		} finally { setSaving(false); }
 	}, [baseline, load, matrix, loaded, patientId]);
 
@@ -198,10 +210,8 @@ export function useCommunicationConsents(patientId?: string | null) {
 			);
 		} catch (e: unknown) {
 			logger.error("[comm-consents] create share-link failed", e);
-			const msg =
-				e instanceof Error
-					? e.message
-					: `Не удалось создать ссылку на согласие: ${requestFailureCause(null)}.`;
+			const detail = operatorReadableErrorDetailFromUnknown(e);
+			const msg = detail ?? actionFailureToast("Ссылка на согласие не создана", getErrorStatus(e));
 			setError(msg);
 			showToast(msg, "error");
 		} finally {

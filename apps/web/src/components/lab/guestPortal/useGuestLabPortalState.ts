@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
+import { operatorReadableErrorDetailFromUnknown } from "../../../AppHelpers.js";
 import { showToast } from "../../GlobalToast.js";
-import { actionFailureToast } from "../../../lib/panelStateText.js";
-import { unwrapApiEnvelope } from "../../../lib/apiResponseHandler.js";
+import { getErrorStatus, unwrapApiEnvelope } from "../../../lib/apiResponseHandler.js";
 import { isPlainRecord, readOptionalStringProp } from "../../../utils/typeGuards.js";
 import {
 	type LabOrderData,
@@ -64,26 +64,45 @@ export function useGuestLabPortalState(token: string) {
 	const [showCourierWaybill, setShowCourierWaybill] = useState(false);
 
 	useEffect(() => {
+		const controller = new AbortController();
 		let cancelled = false;
 		setIsLoading(true);
 		setError(null);
 		void (async () => {
 			try {
-				const res = await fetch(`/api/portal/lab-order/${encodeURIComponent(token)}`);
+				const res = await fetch(`/api/portal/lab-order/${encodeURIComponent(token)}`, {
+					signal: controller.signal,
+				});
 				if (!res.ok) throw new Error(labOrderLoadFailureText(res.status));
 				const rawData: unknown = unwrapApiEnvelope(await res.json());
 				const parsedOrder = toLabOrderData(rawData);
 				if (!parsedOrder) throw new Error(labOrderLoadFailureText(res.status));
 				if (!cancelled) setOrder(parsedOrder);
 			} catch (e: unknown) {
-				const errStatus = typeof e === "object" && e !== null && "status" in e && typeof e.status === "number" ? e.status : null;
-				showToast(actionFailureToast("Ошибка выполнения операции", errStatus), "error");
-				if (!cancelled) setError(e instanceof Error ? e.message : NETWORK_FAILURE_TEXT);
+				if (
+					cancelled ||
+					controller.signal.aborted ||
+					(typeof e === "object" && e !== null && "name" in e && e.name === "AbortError")
+				) {
+					return;
+				}
+				const errStatus = getErrorStatus(e);
+				const detail = operatorReadableErrorDetailFromUnknown(e);
+				const msg =
+					detail ??
+					(errStatus === null
+						? NETWORK_FAILURE_TEXT
+						: labOrderLoadFailureText(errStatus));
+				showToast(msg, "error");
+				setError(msg);
 			} finally {
 				if (!cancelled) setIsLoading(false);
 			}
 		})();
-		return () => { cancelled = true; };
+		return () => {
+			cancelled = true;
+			controller.abort();
+		};
 	}, [token]);
 
 	const updateStatus = async (newStatus: string, comments?: string) => {
@@ -121,7 +140,8 @@ export function useGuestLabPortalState(token: string) {
 				showToast("Статус заказа сохранён, врач увидит его в расписании клиники", "success");
 			}
 		} catch (e: unknown) {
-			showToast(e instanceof Error ? e.message : statusSaveFailureText(0), "error");
+			const detail = operatorReadableErrorDetailFromUnknown(e);
+			showToast(detail ?? statusSaveFailureText(getErrorStatus(e) ?? 0), "error");
 		} finally {
 			setIsUpdating(false);
 		}
@@ -155,9 +175,13 @@ export function useGuestLabPortalState(token: string) {
 			});
 			if (!res.ok) throw new Error("Не удалось загрузить фото работы в клинику.");
 			setOrder({ ...order, attachedImageUrl: dataUrl });
-			showToast("Фотография работы успешно передана врачу в клинику!", "success");
+			showToast("Фотография работы передана врачу в клинику", "success");
 		} catch (err: unknown) {
-			showToast(err instanceof Error ? err.message : "Ошибка загрузки фотографии", "error");
+			const detail = operatorReadableErrorDetailFromUnknown(err);
+			showToast(
+				detail ?? "Фотография работы не загружена — проверьте интернет и повторите попытку",
+				"error",
+			);
 		} finally {
 			setIsUploadingPhoto(false);
 		}

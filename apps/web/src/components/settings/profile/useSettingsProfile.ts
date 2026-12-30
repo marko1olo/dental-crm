@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { HttpResponseError } from "../../../lib/apiResponseHandler";
+import { getErrorStatus } from "../../../lib/apiResponseHandler";
 import { actionFailureToast } from "../../../lib/panelStateText";
 import { readDenteStaffToken } from "../../../lib/safeLocalStorage";
 import { settingsRequestRawResult } from "../../../services/settingsApi";
@@ -35,13 +35,13 @@ export function useSettingsProfile(initialProfile?: StaffProfile | null) {
 			setProfile(outcome.profile);
 			setLoadState({ phase: "ready" });
 		} catch (err) {
-			const errStatus = err instanceof HttpResponseError ? err.status : null;
+			const errStatus = getErrorStatus(err);
 			showToast(
-				actionFailureToast("Ошибка выполнения операции", errStatus),
+				actionFailureToast("Профиль сотрудника не загружен", errStatus),
 				"error",
 			);
 			logger.error("[мой профиль] запрос не дошёл до сервера", err);
-			setLoadState({ phase: "failed", status: null });
+			setLoadState({ phase: "failed", status: errStatus });
 		}
 	}, []);
 

@@ -311,7 +311,12 @@ export function useOdontogramSync({
 				setTeethData(defaultBaseline);
 				setTeethLoad({ phase: "ready" });
 			} else {
-				if (shouldToast) showToast(actionFailureToast("Ошибка выполнения операции", errStatus), "error");
+				if (shouldToast) {
+					showToast(
+						actionFailureToast("Зубная формула не загружена — показан базовый шаблон", errStatus),
+						"error",
+					);
+				}
 				setTeethData(defaultBaseline);
 				setTeethLoad({ phase: "failed", status: errStatus });
 			}
@@ -353,7 +358,13 @@ export function useOdontogramSync({
 				persistTeethLocally(patientId, finalTeeth);
 				setTeethLoad({ phase: "ready" });
 			} catch (err: unknown) {
-				if (cancelled || (err instanceof Error && err.name === "AbortError")) return;
+				if (
+					cancelled ||
+					controller.signal.aborted ||
+					(typeof err === "object" && err !== null && "name" in err && err.name === "AbortError")
+				) {
+					return;
+				}
 				logger.error("[tooth states] запрос не выполнен", err);
 				const rawStatus = typeof err === "object" && err !== null ? Reflect.get(err, "status") : null;
 				applyFallback(typeof rawStatus === "number" ? rawStatus : null, true);
