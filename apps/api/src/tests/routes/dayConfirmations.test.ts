@@ -18,14 +18,21 @@ import {
 	registerDayConfirmationRoutes,
 	tomorrowInTimeZone,
 } from "../../routes/dayConfirmations.js";
-import { invalidateStaffSessionCache } from "../../security/identity.js";
+import { resetAuthSecretCacheForTests } from "../../security/authSecret.js";
+import {
+	CLINIC_TOKEN_HEADER,
+	STAFF_TOKEN_HEADER,
+	invalidateStaffSessionCache,
+} from "../../security/identity.js";
 import { issueStaffSession } from "../../security/staffSessionService.js";
+import { signToken } from "../../utils/cryptoHelper.js";
 import {
 	fixtureUuid,
 	isDatabaseUnavailable,
 	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "../support/fixtureOrganizations.js";
+import { withTxLocalRlsTesterRole } from "../support/rlsTesterRole.js";
 import { createTenantTestApp } from "../support/tenantTestApp.js";
 
 /**
@@ -78,7 +85,18 @@ const NO_REMINDER_APPOINTMENT = fixtureUuid(FIXTURE, 0x24);
 /** Чужая организация для проверки изоляции: своя же, но с другим слотом. */
 const FOREIGN_ORG = fixtureUuid(FIXTURE, 0xff);
 const FOREIGN_ADMIN_ID = fixtureUuid(FIXTURE, 0xfe);
+const TEST_SECRET = "day-confirmations-rls-test-secret-".padEnd(48, "d");
 let foreignHeaders: Record<string, string> = {};
+
+function restoreEnv(saved: Record<string, string | undefined>): void {
+	for (const [key, value] of Object.entries(saved)) {
+		if (value === undefined) {
+			Reflect.deleteProperty(process.env, key);
+		} else {
+			process.env[key] = value;
+		}
+	}
+}
 
 /*
  * Ответ маршрута в том виде, в каком его читают проверки ниже. Без этого
@@ -236,10 +254,18 @@ describe("границы дня в часовом поясе клиники", ()
 	});
 });
 
-describe("список подтверждений на день", () => {
+describe("список подтверждений на день", { concurrency: 1 }, () => {
 	let app: FastifyInstance;
 	let databaseAvailable = true;
-	const originalEnv = { ...process.env };
+	const savedEnv = {
+		NODE_ENV: process.env.NODE_ENV,
+		AUTH_TOKEN_SECRET: process.env.AUTH_TOKEN_SECRET,
+		DENTE_DEV_ALLOW_HEADER_ORG: process.env.DENTE_DEV_ALLOW_HEADER_ORG,
+		DENTE_CLINICAL_ALLOW_UNGUARDED_READS:
+			process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS,
+		DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS:
+			process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS,
+	};
 	/*
 	 * Приёмы ставятся на завтра: обзвон делают накануне, и это же значение по
 	 * умолчанию у маршрута.
@@ -275,9 +301,12 @@ describe("список подтверждений на день", () => {
 		.slice(0, 10);
 
 	before(async () => {
-		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS = "1";
-		process.env.DENTE_DEV_ALLOW_HEADER_ORG = "1";
-		process.env.NODE_ENV = "development";
+		process.env.NODE_ENV = "test";
+		process.env.AUTH_TOKEN_SECRET = TEST_SECRET;
+		process.env.DENTE_DEV_ALLOW_HEADER_ORG = "0";
+		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS = "0";
+		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS = "0";
+		resetAuthSecretCacheForTests();
 
 		/*
 		 * Приложение собирается с теми же двумя хуками изоляции, что вешает боевой
@@ -483,7 +512,10 @@ describe("список подтверждений на день", () => {
 					role: "admin",
 				},
 			});
-			orgHeaders = { "x-dente-staff-token": docSession.staffToken };
+			orgHeaders = {
+				[CLINIC_TOKEN_HEADER]: signToken({ organizationId: ORG_ID }, TEST_SECRET, 3600),
+				[STAFF_TOKEN_HEADER]: docSession.staffToken,
+			};
 			const foreignSession = await issueStaffSession({
 				organizationId: FOREIGN_ORG,
 				user: {
@@ -492,7 +524,10 @@ describe("список подтверждений на день", () => {
 					role: "admin",
 				},
 			});
-			foreignHeaders = { "x-dente-staff-token": foreignSession.staffToken };
+			foreignHeaders = {
+				[CLINIC_TOKEN_HEADER]: signToken({ organizationId: FOREIGN_ORG }, TEST_SECRET, 3600),
+				[STAFF_TOKEN_HEADER]: foreignSession.staffToken,
+			};
 		} catch (error) {
 			if (!isDatabaseUnavailable(error)) throw error;
 			databaseAvailable = false;
@@ -500,13 +535,14 @@ describe("список подтверждений на день", () => {
 	});
 
 	after(async () => {
+		invalidateStaffSessionCache(DOCTOR_ID, ORG_ID);
+		invalidateStaffSessionCache(FOREIGN_ADMIN_ID, FOREIGN_ORG);
+		await app.close();
 		if (databaseAvailable) {
-			invalidateStaffSessionCache(DOCTOR_ID, ORG_ID);
-			invalidateStaffSessionCache(FOREIGN_ADMIN_ID, FOREIGN_ORG);
 			await purgeFixtureOrganizations([ORG_ID, FOREIGN_ORG]);
 		}
-		await app.close();
-		process.env = originalEnv;
+		restoreEnv(savedEnv);
+		resetAuthSecretCacheForTests();
 	});
 
 	test("по умолчанию берётся завтрашний день в поясе клиники", async () => {
@@ -639,12 +675,66 @@ describe("список подтверждений на день", () => {
 	test("данные чужой организации не видны", async () => {
 		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
 
+		const spoofHeaders = {
+			"x-organization-id": ORG_ID,
+			organizationid: ORG_ID,
+		};
+
+		const unauth = await app.inject({
+			method: "GET",
+			url: `/api/schedule/day-confirmations?date=${isoDate}`,
+			headers: spoofHeaders,
+		});
+		assert.equal(unauth.statusCode, 401, unauth.body);
+
 		const response = await app.inject({
 			method: "GET",
 			url: `/api/schedule/day-confirmations?date=${isoDate}`,
-			headers: foreignHeaders,
+			headers: { ...foreignHeaders, ...spoofHeaders },
 		});
 		assert.equal(response.statusCode, 200, response.body);
 		assert.equal(JSON.parse(response.body).summary.total, 0);
+		assert.equal(response.body.includes(CONFIRMED_APPOINTMENT), false);
+		assert.equal(response.body.includes(ORG_ID), false);
+
+		await withTxLocalRlsTesterRole(
+			{
+				tenantId: FOREIGN_ORG,
+				selectTables: ["appointments", "communication_outbox", "patients"],
+			},
+			async (tx) => {
+				const leakedAppointments = await tx
+					.select({ id: appointments.id })
+					.from(appointments)
+					.where(eq(appointments.organizationId, ORG_ID));
+				assert.equal(leakedAppointments.length, 0);
+
+				const leakedOutbox = await tx
+					.select({ id: communicationOutbox.id })
+					.from(communicationOutbox)
+					.where(eq(communicationOutbox.organizationId, ORG_ID));
+				assert.equal(leakedOutbox.length, 0);
+
+				const leakedPatients = await tx
+					.select({ id: patients.id })
+					.from(patients)
+					.where(eq(patients.organizationId, ORG_ID));
+				assert.equal(leakedPatients.length, 0);
+			},
+		);
+
+		await withTxLocalRlsTesterRole(
+			{
+				tenantId: ORG_ID,
+				selectTables: ["appointments"],
+			},
+			async (tx) => {
+				const ownAppointments = await tx
+					.select({ id: appointments.id })
+					.from(appointments)
+					.where(eq(appointments.organizationId, ORG_ID));
+				assert.equal(ownAppointments.length, 4);
+			},
+		);
 	});
 });

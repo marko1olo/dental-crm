@@ -9,25 +9,75 @@
  */
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
-import Fastify, { type FastifyInstance } from "fastify";
+import { eq } from "drizzle-orm";
+import type { FastifyInstance } from "fastify";
+import {
+	denteVkBotConfigs,
+	organizations,
+	users,
+} from "../../db/schema.js";
 import registerEgiszRoutes from "../../routes/egisz.js";
 import { registerVkRoutes } from "../../routes/vk.js";
 import { workspaceProfileRoutes } from "../../routes/workspaceProfile.js";
 import { resetAuthSecretCacheForTests } from "../../security/authSecret.js";
-import { CLINIC_TOKEN_HEADER } from "../../security/identity.js";
+import {
+	CLINIC_TOKEN_HEADER,
+	STAFF_TOKEN_HEADER,
+	invalidateStaffSessionCache,
+} from "../../security/identity.js";
+import { issueStaffSession } from "../../security/staffSessionService.js";
 import { signToken } from "../../utils/cryptoHelper.js";
+import {
+	fixtureUuid,
+	isDatabaseUnavailable,
+	purgeFixtureOrganizations,
+	withFixtureTenant,
+} from "../support/fixtureOrganizations.js";
+import { withTxLocalRlsTesterRole } from "../support/rlsTesterRole.js";
+import { createTenantTestApp } from "../support/tenantTestApp.js";
 
-const ORG_ID = "ee550000-0000-4000-8000-0000000000e1";
-const TEST_SECRET = "k".repeat(48);
+const FIXTURE_NS = "egiszVkBody";
+const ORG_ID = fixtureUuid(FIXTURE_NS, 1);
+const OTHER_ORG_ID = fixtureUuid(FIXTURE_NS, 2);
+const OWNER_ID = fixtureUuid(FIXTURE_NS, 10);
+const OTHER_OWNER_ID = fixtureUuid(FIXTURE_NS, 11);
+const TEST_SECRET = "egisz-vk-body-rls-test-secret-value-".padEnd(48, "v");
+const VK_TEST_SECRET = "vk-callback-fixture-secret-value-32";
 /** Pre-checksum-era SNILS (number part ≤ 001001998) — valid without checksum math. */
 const VALID_SNILS_EARLY = "00000000100";
 /** 11 digits that fail checksum (and not all-same). */
 const BAD_CHECKSUM_SNILS = "12345678901";
 
-describe("egisz + vk + workspace preset — body guards (AUTH-first; inject)", () => {
-	const originalEnv = { ...process.env };
+function restoreEnv(saved: Record<string, string | undefined>): void {
+	for (const [key, value] of Object.entries(saved)) {
+		if (value === undefined) {
+			Reflect.deleteProperty(process.env, key);
+		} else {
+			process.env[key] = value;
+		}
+	}
+}
+
+describe("egisz + vk + workspace preset — body guards (AUTH-first; inject)", { concurrency: 1 }, () => {
+	const savedEnv = {
+		NODE_ENV: process.env.NODE_ENV,
+		AUTH_TOKEN_SECRET: process.env.AUTH_TOKEN_SECRET,
+		DENTE_DEV_ALLOW_HEADER_ORG: process.env.DENTE_DEV_ALLOW_HEADER_ORG,
+		DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS:
+			process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS,
+		DENTE_CLINICAL_ALLOW_UNGUARDED_READS:
+			process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS,
+		DENTE_CLINICAL_ADMIN_SECRET: process.env.DENTE_CLINICAL_ADMIN_SECRET,
+		VK_WEBHOOK_SECRET: process.env.VK_WEBHOOK_SECRET,
+		DENTE_WEBHOOK_SECRET: process.env.DENTE_WEBHOOK_SECRET,
+		VK_CONFIRMATION_TOKEN: process.env.VK_CONFIRMATION_TOKEN,
+	};
 	let app: FastifyInstance;
+	let databaseAvailable = true;
 	let clinicToken = "";
+	let staffToken = "";
+	let otherClinicToken = "";
+	let otherStaffToken = "";
 
 	async function inject(
 		method: "POST" | "GET",
@@ -36,6 +86,8 @@ describe("egisz + vk + workspace preset — body guards (AUTH-first; inject)", (
 			body?: unknown;
 			rawPayload?: string | Buffer | null;
 			withClinic?: boolean;
+			token?: string;
+			staff?: string;
 			extraHeaders?: Record<string, string>;
 		} = {},
 	) {
@@ -44,14 +96,17 @@ describe("egisz + vk + workspace preset — body guards (AUTH-first; inject)", (
 			...(opts.extraHeaders ?? {}),
 		};
 		if (opts.withClinic !== false) {
-			headers[CLINIC_TOKEN_HEADER] = clinicToken;
+			headers[CLINIC_TOKEN_HEADER] = opts.token ?? clinicToken;
+			const resolvedStaff = opts.staff ?? staffToken;
+			if (resolvedStaff) {
+				headers[STAFF_TOKEN_HEADER] = resolvedStaff;
+			}
 		}
 		const injectOpts: {
 			method: "POST" | "GET";
 			url: string;
 			headers: Record<string, string>;
-			// biome-ignore lint/suspicious/noExplicitAny: automated suppression
-			payload?: any;
+			payload?: unknown;
 		} = { method, url, headers };
 		if (opts.rawPayload !== undefined) {
 			if (opts.rawPayload !== null) injectOpts.payload = opts.rawPayload;
@@ -61,7 +116,10 @@ describe("egisz + vk + workspace preset — body guards (AUTH-first; inject)", (
 		const response = await app.inject(injectOpts);
 		let json: Record<string, unknown> = {};
 		try {
-			json = JSON.parse(response.body) as Record<string, unknown>;
+			const parsed: unknown = JSON.parse(response.body);
+			if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+				json = parsed as Record<string, unknown>;
+			}
 		} catch {
 			json = {};
 		}
@@ -73,61 +131,107 @@ describe("egisz + vk + workspace preset — body guards (AUTH-first; inject)", (
 	}
 
 	before(async () => {
-		process.env.NODE_ENV = "development";
-		process.env.DENTE_DEV_ALLOW_HEADER_ORG = "1";
-		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS = "1";
-		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS = "1";
-		delete process.env.DENTE_CLINICAL_ADMIN_SECRET;
+		process.env.NODE_ENV = "test";
 		process.env.AUTH_TOKEN_SECRET = TEST_SECRET;
-		// VK: no secret → dev warn path accepts (same as messengerWebhookBody).
-		delete process.env.VK_WEBHOOK_SECRET;
-		delete process.env.DENTE_WEBHOOK_SECRET;
-		delete process.env.VK_CONFIRMATION_TOKEN;
+		process.env.DENTE_DEV_ALLOW_HEADER_ORG = "0";
+		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS = "0";
+		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS = "0";
+		Reflect.deleteProperty(process.env, "DENTE_CLINICAL_ADMIN_SECRET");
+		Reflect.deleteProperty(process.env, "VK_WEBHOOK_SECRET");
+		Reflect.deleteProperty(process.env, "DENTE_WEBHOOK_SECRET");
+		Reflect.deleteProperty(process.env, "VK_CONFIRMATION_TOKEN");
 		resetAuthSecretCacheForTests();
 
 		clinicToken = signToken({ organizationId: ORG_ID }, TEST_SECRET, 3600);
+		otherClinicToken = signToken({ organizationId: OTHER_ORG_ID }, TEST_SECRET, 3600);
 
-		app = Fastify({ logger: false });
+		app = createTenantTestApp();
 		await registerEgiszRoutes(app);
 		await registerVkRoutes(app);
 		await workspaceProfileRoutes(app);
 		await app.ready();
+
+		try {
+			await purgeFixtureOrganizations([ORG_ID, OTHER_ORG_ID]);
+
+			await withFixtureTenant(ORG_ID, async (tx) => {
+				await tx.insert(organizations).values({
+					id: ORG_ID,
+					name: "Клиника ЕГИСЗ ВК",
+				});
+				await tx.insert(users).values({
+					id: OWNER_ID,
+					organizationId: ORG_ID,
+					fullName: "Владелец ЕГИСЗ ВК",
+					role: "owner",
+					isActive: true,
+				});
+				await tx.insert(denteVkBotConfigs).values({
+					organizationId: ORG_ID,
+					botConfigId: "default",
+					secretKey: VK_TEST_SECRET,
+					isEnabled: true,
+					isActive: true,
+				});
+			});
+
+			await withFixtureTenant(OTHER_ORG_ID, async (tx) => {
+				await tx.insert(organizations).values({
+					id: OTHER_ORG_ID,
+					name: "Чужая клиника ЕГИСЗ ВК",
+				});
+				await tx.insert(users).values({
+					id: OTHER_OWNER_ID,
+					organizationId: OTHER_ORG_ID,
+					fullName: "Владелец чужой ЕГИСЗ ВК",
+					role: "owner",
+					isActive: true,
+				});
+			});
+
+			const ownerSession = await issueStaffSession({
+				organizationId: ORG_ID,
+				user: { id: OWNER_ID, fullName: "Владелец ЕГИСЗ ВК", role: "owner" },
+			});
+			const otherOwnerSession = await issueStaffSession({
+				organizationId: OTHER_ORG_ID,
+				user: { id: OTHER_OWNER_ID, fullName: "Владелец чужой ЕГИСЗ ВК", role: "owner" },
+			});
+			staffToken = ownerSession.staffToken;
+			otherStaffToken = otherOwnerSession.staffToken;
+		} catch (error) {
+			if (!isDatabaseUnavailable(error)) throw error;
+			databaseAvailable = false;
+		}
 	});
 
 	after(async () => {
+		invalidateStaffSessionCache(OWNER_ID, ORG_ID);
+		invalidateStaffSessionCache(OTHER_OWNER_ID, OTHER_ORG_ID);
 		await app?.close();
-		process.env = originalEnv;
+		if (databaseAvailable) {
+			await purgeFixtureOrganizations([ORG_ID, OTHER_ORG_ID]);
+		}
+		restoreEnv(savedEnv);
 		resetAuthSecretCacheForTests();
 	});
 
 	// ── egisz validate-doctor-snils ──────────────────────────────────────────
 
 	test("POST egisz snils without auth → AUTH gate (not 400 body)", async () => {
-		// Strict AUTH: unguarded reads would let anonymous through to body/200.
-		// Without admin secret, gate may be 401/403 or 503 ClinicalReadSecretMissing —
-		// any of those is AUTH-first; body oracle (400) is the failure mode.
-		const prev = process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS;
-		delete process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS;
-		try {
-			const r = await inject(
-				"POST",
-				"/api/clinical/egisz/validate-doctor-snils",
-				{ body: { snils: VALID_SNILS_EARLY }, withClinic: false },
-			);
-			assert.ok(
-				r.statusCode === 401 || r.statusCode === 403 || r.statusCode === 503,
-				r.body,
-			);
-			assert.notEqual(r.statusCode, 400);
-			assert.notEqual(r.statusCode, 200);
-			assert.notEqual(r.statusCode, 500);
-		} finally {
-			if (prev === undefined) {
-				process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS = "1";
-			} else {
-				process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS = prev;
-			}
-		}
+		const r = await inject(
+			"POST",
+			"/api/clinical/egisz/validate-doctor-snils",
+			{
+				body: { snils: VALID_SNILS_EARLY },
+				withClinic: false,
+				extraHeaders: {
+					"x-organization-id": ORG_ID,
+					organizationid: ORG_ID,
+				},
+			},
+		);
+		assert.equal(r.statusCode, 401, r.body);
 	});
 
 	test("POST egisz snils array body → 400 ValidationError ≠ 500", async () => {
@@ -153,16 +257,28 @@ describe("egisz + vk + workspace preset — body guards (AUTH-first; inject)", (
 		assert.equal(r.json.error, "ValidationError");
 	});
 
-	test("POST egisz snils missing field → 400 InvalidSnilsFormat (preserved)", async () => {
+	test("POST egisz snils missing field with clinic token only → 400 InvalidSnilsFormat (preserved)", async () => {
 		const r = await inject(
 			"POST",
 			"/api/clinical/egisz/validate-doctor-snils",
-			{ body: {} },
+			{ body: {}, staff: "" },
 		);
 		assert.equal(r.statusCode, 400, r.body);
 		assert.notEqual(r.statusCode, 500);
 		assert.equal(r.json.error, "InvalidSnilsFormat");
 		assert.match(String(r.json.message), /11 цифр|СНИЛС/i);
+	});
+
+	test("POST egisz snils missing field with staff session → 200 DoctorProfileIncomplete", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
+		const r = await inject(
+			"POST",
+			"/api/clinical/egisz/validate-doctor-snils",
+			{ body: {} },
+		);
+		assert.equal(r.statusCode, 200, r.body);
+		assert.equal(r.json.ok, false);
+		assert.equal(r.json.error, "DoctorProfileIncomplete");
 	});
 
 	test("POST egisz snils bad checksum → 400 InvalidSnilsChecksum (preserved)", async () => {
@@ -193,27 +309,42 @@ describe("egisz + vk + workspace preset — body guards (AUTH-first; inject)", (
 
 	const vkUrl = `/api/public/${ORG_ID}/vk/webhook`;
 
-	test("POST vk webhook JSON null → 200 ok string, no throw", async () => {
+	test("POST vk webhook unconfigured org → 403 VkBotNotConfigured (fail-closed)", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
+		const r = await inject("POST", `/api/public/${OTHER_ORG_ID}/vk/webhook`, {
+			body: {},
+			withClinic: false,
+		});
+		assert.equal(r.statusCode, 403, r.body);
+		assert.equal(r.json.error, "VkBotNotConfigured");
+	});
+
+	test("POST vk webhook JSON null with valid secret header → 200 ok string, no throw", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
 		const r = await inject("POST", vkUrl, {
 			rawPayload: "null",
 			withClinic: false,
+			extraHeaders: { "x-vk-secret": VK_TEST_SECRET },
 		});
 		assert.equal(r.statusCode, 200, r.body);
 		assert.equal(r.body, "ok");
 	});
 
-	test("POST vk webhook array body → 200 ok string, no throw", async () => {
+	test("POST vk webhook array body with valid secret header → 200 ok string, no throw", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
 		const r = await inject("POST", vkUrl, {
 			body: [1, 2],
 			withClinic: false,
+			extraHeaders: { "x-vk-secret": VK_TEST_SECRET },
 		});
 		assert.equal(r.statusCode, 200, r.body);
 		assert.equal(r.body, "ok");
 	});
 
-	test("POST vk webhook empty object → 200 ok (no event type)", async () => {
+	test("POST vk webhook empty object with valid secret → 200 ok (no event type)", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
 		const r = await inject("POST", vkUrl, {
-			body: {},
+			body: { secret: VK_TEST_SECRET },
 			withClinic: false,
 		});
 		assert.equal(r.statusCode, 200, r.body);
@@ -291,16 +422,104 @@ describe("egisz + vk + workspace preset — body guards (AUTH-first; inject)", (
 		assert.equal(r.json.error, "ValidationError");
 	});
 
-	test("POST workspace profile null body → not 500 (empty partial OK or 404 org)", async () => {
-		// null coerced to {} by handler. Org may be missing in inject DB → 404;
-		// must never be 500 from body cast.
+	test("POST workspace profile null body → 200 ok for seeded org", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
 		const r = await inject("POST", "/api/workspace/profile", {
 			rawPayload: "null",
 		});
-		assert.notEqual(r.statusCode, 500, r.body);
-		assert.ok(
-			r.statusCode === 200 || r.statusCode === 404 || r.statusCode === 400,
-			r.body,
+		assert.equal(r.statusCode, 200, r.body);
+		assert.equal(r.json.ok, true);
+	});
+
+	test("spoofed x-organization-id cannot bypass 401/RLS across workspace and vk configs", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
+
+		const spoofHeaders = {
+			"x-organization-id": ORG_ID,
+			organizationid: ORG_ID,
+		};
+
+		for (const req of [
+			{ method: "GET" as const, url: "/api/workspace/profile" },
+			{
+				method: "POST" as const,
+				url: "/api/workspace/profile",
+				body: { hasInventoryModule: false },
+			},
+			{
+				method: "POST" as const,
+				url: "/api/workspace/preset/solo_therapist",
+				body: { hasPediatricMode: true },
+			},
+		]) {
+			const unauth = await inject(req.method, req.url, {
+				body: req.body,
+				withClinic: false,
+				extraHeaders: spoofHeaders,
+			});
+			assert.equal(unauth.statusCode, 401, `${req.method} ${req.url}: ${unauth.body}`);
+		}
+
+		const markMine = await inject("POST", "/api/workspace/profile", {
+			body: { hasPediatricMode: true },
+		});
+		assert.equal(markMine.statusCode, 200, markMine.body);
+
+		const spoofWrite = await inject("POST", "/api/workspace/profile", {
+			token: otherClinicToken,
+			staff: otherStaffToken,
+			extraHeaders: spoofHeaders,
+			body: { hasPediatricMode: false },
+		});
+		assert.equal(spoofWrite.statusCode, 200, spoofWrite.body);
+
+		const readMine = await inject("GET", "/api/workspace/profile");
+		assert.equal(readMine.statusCode, 200, readMine.body);
+		assert.equal(readMine.json.hasPediatricMode, true);
+
+		const wrongSecretVk = await inject("POST", vkUrl, {
+			body: { secret: VK_TEST_SECRET },
+			withClinic: false,
+			extraHeaders: {
+				"x-organization-id": OTHER_ORG_ID,
+				"x-vk-secret": "wrong-secret",
+			},
+		});
+		assert.equal(wrongSecretVk.statusCode, 200, wrongSecretVk.body);
+
+		await withTxLocalRlsTesterRole(
+			{
+				tenantId: OTHER_ORG_ID,
+				selectTables: ["dente_vk_bot_configs", "organizations"],
+			},
+			async (tx) => {
+				const leakedVk = await tx
+					.select({ id: denteVkBotConfigs.id })
+					.from(denteVkBotConfigs)
+					.where(eq(denteVkBotConfigs.organizationId, ORG_ID));
+				assert.equal(leakedVk.length, 0);
+
+				const leakedOrgs = await tx
+					.select({ id: organizations.id })
+					.from(organizations)
+					.where(eq(organizations.id, ORG_ID));
+				assert.equal(leakedOrgs.length, 0);
+			},
+		);
+
+		await withTxLocalRlsTesterRole(
+			{
+				tenantId: ORG_ID,
+				selectTables: ["dente_vk_bot_configs"],
+			},
+			async (tx) => {
+				const ownVk = await tx
+					.select({ organizationId: denteVkBotConfigs.organizationId })
+					.from(denteVkBotConfigs)
+					.where(eq(denteVkBotConfigs.organizationId, ORG_ID));
+				assert.equal(ownVk.length, 1);
+				assert.equal(ownVk[0]?.organizationId, ORG_ID);
+			},
 		);
 	});
 });

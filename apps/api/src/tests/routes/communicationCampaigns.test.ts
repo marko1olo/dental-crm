@@ -7,21 +7,31 @@ import { communicationCampaigns } from "../../db/communicationsSchema.js";
 import {
 	appointments,
 	communicationOutbox,
-	communicationSettings,
-	communicationTemplates,
 	organizations,
 	patientCommunicationConsents,
 	patients,
-	staffSessions,
 	users,
 } from "../../db/schema.js";
 import { registerCommunicationOutboxRoutes } from "../../routes/communicationsOutbox.js";
+import { resetAuthSecretCacheForTests } from "../../security/authSecret.js";
+import {
+	CLINIC_TOKEN_HEADER,
+	STAFF_TOKEN_HEADER,
+	invalidateStaffSessionCache,
+} from "../../security/identity.js";
 import { issueStaffSession } from "../../security/staffSessionService.js";
 import {
 	estimateAudienceCost,
 	resolveAudience,
 } from "../../services/communications/audience.js";
-import { withFixtureTenant } from "../support/fixtureOrganizations.js";
+import { signToken } from "../../utils/cryptoHelper.js";
+import {
+	fixtureUuid,
+	isDatabaseUnavailable,
+	purgeFixtureOrganizations,
+	withFixtureTenant,
+} from "../support/fixtureOrganizations.js";
+import { withTxLocalRlsTesterRole } from "../support/rlsTesterRole.js";
 import { createTenantTestApp } from "../support/tenantTestApp.js";
 
 /**
@@ -35,129 +45,87 @@ import { createTenantTestApp } from "../support/tenantTestApp.js";
  * и это видно в предпросмотре ДО запуска, а не по факту «отправлено 0 из 3».
  */
 
-const ORG_ID = "dce70000-0000-4000-8000-000000000201";
-const OWNER_ID = "dce70000-0000-4000-8000-000000000299";
-const OTHER_ORG_ID = "dce70000-0000-4000-8000-0000000002ff";
-const OTHER_OWNER_ID = "dce70000-0000-4000-8000-0000000002fe";
-const ORG_HEADERS: Record<string, string> = {};
+const FIXTURE_NS = "communicationCampaigns";
+const ORG_ID = fixtureUuid(FIXTURE_NS, 1);
+const OWNER_ID = fixtureUuid(FIXTURE_NS, 2);
+const OTHER_ORG_ID = fixtureUuid(FIXTURE_NS, 3);
+const OTHER_OWNER_ID = fixtureUuid(FIXTURE_NS, 4);
+const TEST_SECRET = "communication-campaigns-rls-secret-".padEnd(48, "m");
+let ORG_HEADERS: Record<string, string> = {};
 const OTHER_ORG_HEADERS: Record<string, string> = {};
 
 // Трое пациентов: с согласием, без согласия и без телефона.
-const CONSENTED = "dce70000-0000-4000-8000-000000000202";
-const NO_CONSENT = "dce70000-0000-4000-8000-000000000203";
-const NO_PHONE = "dce70000-0000-4000-8000-000000000204";
-const OLD_VISIT_APPOINTMENT = "dce70000-0000-4000-8000-000000000205";
+const CONSENTED = fixtureUuid(FIXTURE_NS, 11);
+const NO_CONSENT = fixtureUuid(FIXTURE_NS, 12);
+const NO_PHONE = fixtureUuid(FIXTURE_NS, 13);
+const OLD_VISIT_APPOINTMENT = fixtureUuid(FIXTURE_NS, 14);
 
-function isMissingDatabase(error: unknown): boolean {
-	const message = error instanceof Error ? error.message : String(error);
-	return /ECONNREFUSED|ENOTFOUND|password authentication|does not exist|getaddrinfo|Connection terminated/i.test(
-		message,
-	);
+function restoreEnv(saved: Record<string, string | undefined>): void {
+	for (const [key, value] of Object.entries(saved)) {
+		if (value === undefined) {
+			Reflect.deleteProperty(process.env, key);
+		} else {
+			process.env[key] = value;
+		}
+	}
 }
 
-/**
- * Одна и та же уборка ДО засева и после прогона — иначе она не уборка.
- *
- * ЧТО ЛОМАЛОСЬ. Уборка стояла только в `after`. Прогон, оборванный до него
- * (Ctrl+C, закрытая труба вида `| head`, убитый процесс, падение соединения),
- * оставлял строки фикстуры в живой базе, и засев следующего прогона наследовал
- * их: у `patient_communication_consents` есть unique(org, patient, channel,
- * scope), поэтому `onConflictDoNothing` попадал в конфликт и молча оставлял
- * ЧУЖОЕ согласие вместо своего выданного. Отозванное согласие от прошлого
- * прогона переживало засев, и `resolveAudience` честно отвечал
- * `deliverable: 0`, `no_consent: 2`.
- *
- * ЗАМЕРЕНО НА ЭТОМ ФАЙЛЕ: чистый прогон 15/15 зелёных (код выхода 0), после
- * подложенного остатка — 6 упавших из 15 (код выхода 1), причём падали
- * проверки отбора, предпросмотра, запуска, повторного запуска, снимка
- * аудитории и отмены. Ни одна из них не касается кода, который якобы проверяет.
- *
- * Удаление идёт по organization_id тестовой клиники `dce70000-…-02xx`, поэтому
- * чужих данных оно не задевает.
- */
 async function purgeFixtures(): Promise<void> {
-	/*
-	 * Уборка идёт под тенант-контекстом клиники: под FORCE RLS DELETE без
-	 * `app.current_tenant` не видит своих строк и снимает НОЛЬ, ошибки при этом
-	 * нет — отозванное согласие прошлого прогона пережило бы «успешную» уборку.
-	 */
-	await withFixtureTenant(ORG_ID, async () => {
-		await db
-			.delete(communicationOutbox)
-			.where(eq(communicationOutbox.organizationId, ORG_ID));
-		await db
-			.delete(communicationCampaigns)
-			.where(eq(communicationCampaigns.organizationId, ORG_ID));
-		await db
-			.delete(patientCommunicationConsents)
-			.where(eq(patientCommunicationConsents.organizationId, ORG_ID));
-		await db
-			.delete(appointments)
-			.where(eq(appointments.organizationId, ORG_ID));
-		await db
-			.delete(communicationTemplates)
-			.where(eq(communicationTemplates.organizationId, ORG_ID));
-		await db
-			.delete(communicationSettings)
-			.where(eq(communicationSettings.organizationId, ORG_ID));
-		await db.delete(patients).where(eq(patients.organizationId, ORG_ID));
-		await db.delete(staffSessions).where(eq(staffSessions.organizationId, ORG_ID));
-		await db.delete(users).where(eq(users.organizationId, ORG_ID));
-		await db.delete(organizations).where(eq(organizations.id, ORG_ID));
-	});
-	await withFixtureTenant(OTHER_ORG_ID, async () => {
-		await db
-			.delete(staffSessions)
-			.where(eq(staffSessions.organizationId, OTHER_ORG_ID));
-		await db.delete(users).where(eq(users.organizationId, OTHER_ORG_ID));
-		await db.delete(organizations).where(eq(organizations.id, OTHER_ORG_ID));
-	});
+	await purgeFixtureOrganizations([ORG_ID, OTHER_ORG_ID]);
 }
 
-describe("рассылки пациентам", () => {
+describe("рассылки пациентам", { concurrency: 1 }, () => {
 	let app: FastifyInstance;
 	let databaseAvailable = true;
-	const originalEnv = { ...process.env };
+	const savedEnv = {
+		NODE_ENV: process.env.NODE_ENV,
+		AUTH_TOKEN_SECRET: process.env.AUTH_TOKEN_SECRET,
+		DENTE_DEV_ALLOW_HEADER_ORG: process.env.DENTE_DEV_ALLOW_HEADER_ORG,
+		DENTE_CLINICAL_ALLOW_UNGUARDED_READS:
+			process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS,
+		DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS:
+			process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS,
+		DENTE_SMS_PROVIDER: process.env.DENTE_SMS_PROVIDER,
+		DENTE_SMS_API_ID: process.env.DENTE_SMS_API_ID,
+		DENTE_SMS_LOGIN: process.env.DENTE_SMS_LOGIN,
+		DENTE_SMS_PASSWORD: process.env.DENTE_SMS_PASSWORD,
+	};
 	const now = new Date();
 
 	before(async () => {
-		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS = "1";
-		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS = "1";
-		process.env.DENTE_DEV_ALLOW_HEADER_ORG = "1";
-		process.env.NODE_ENV = "development";
+		process.env.NODE_ENV = "test";
+		process.env.AUTH_TOKEN_SECRET = TEST_SECRET;
+		process.env.DENTE_DEV_ALLOW_HEADER_ORG = "0";
+		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS = "0";
+		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS = "0";
 		for (const key of [
 			"DENTE_SMS_PROVIDER",
 			"DENTE_SMS_API_ID",
 			"DENTE_SMS_LOGIN",
 			"DENTE_SMS_PASSWORD",
 		]) {
-			delete process.env[key];
+			Reflect.deleteProperty(process.env, key);
 		}
+		resetAuthSecretCacheForTests();
 
 		app = createTenantTestApp();
 		await registerCommunicationOutboxRoutes(app);
 
 		try {
-			// Сначала расчистить место за оборванным прогоном, потом сеять.
 			await purgeFixtures();
 
-			/*
-			 * Сев под тенант-контекстом: в WITH CHECK тенант-таблиц стоит только
-			 * `organization_id = current_tenant`, поэтому INSERT без контекста
-			 * отвергается кодом 42501, и обход RLS этого не лечит.
-			 */
-			await withFixtureTenant(ORG_ID, async () => {
-				await db
+			await withFixtureTenant(ORG_ID, async (tx) => {
+				await tx
 					.insert(organizations)
 					.values({ id: ORG_ID, name: "Клиника рассылок" });
-				await db.insert(users).values({
+				await tx.insert(users).values({
 					id: OWNER_ID,
 					organizationId: ORG_ID,
 					fullName: "Владелец рассылок",
 					role: "owner",
 					isActive: true,
 				});
-				await db.insert(patients).values([
+				await tx.insert(patients).values([
 					{
 						id: CONSENTED,
 						organizationId: ORG_ID,
@@ -178,9 +146,8 @@ describe("рассылки пациентам", () => {
 					},
 				]);
 
-				// Приём годичной давности — для отбора «давно не были».
 				const yearAgo = new Date(now.getTime() - 365 * 24 * 60 * 60 * 1000);
-				await db.insert(appointments).values({
+				await tx.insert(appointments).values({
 					id: OLD_VISIT_APPOINTMENT,
 					organizationId: ORG_ID,
 					patientId: CONSENTED,
@@ -189,15 +156,7 @@ describe("рассылки пациентам", () => {
 					endsAt: new Date(yearAgo.getTime() + 3_600_000),
 				});
 
-				/*
-				 * Согласие на рекламу есть только у одного пациента.
-				 *
-				 * Без onConflictDoNothing НАМЕРЕННО: место расчищено выше, и конфликт
-				 * по unique(org, patient, channel, scope) здесь означал бы, что уборка
-				 * не сработала. Прежде он молчал и подменял выданное согласие остатком
-				 * прошлого прогона — см. purgeFixtures выше.
-				 */
-				await db.insert(patientCommunicationConsents).values({
+				await tx.insert(patientCommunicationConsents).values({
 					organizationId: ORG_ID,
 					patientId: CONSENTED,
 					channel: "sms",
@@ -206,11 +165,11 @@ describe("рассылки пациентам", () => {
 					source: "contract",
 				});
 			});
-			await withFixtureTenant(OTHER_ORG_ID, async () => {
-				await db
+			await withFixtureTenant(OTHER_ORG_ID, async (tx) => {
+				await tx
 					.insert(organizations)
 					.values({ id: OTHER_ORG_ID, name: "Чужая клиника рассылок" });
-				await db.insert(users).values({
+				await tx.insert(users).values({
 					id: OTHER_OWNER_ID,
 					organizationId: OTHER_ORG_ID,
 					fullName: "Владелец чужой клиники",
@@ -222,9 +181,10 @@ describe("рассылки пациентам", () => {
 				organizationId: ORG_ID,
 				user: { id: OWNER_ID, fullName: "Владелец рассылок", role: "owner" },
 			});
-			Object.assign(ORG_HEADERS, {
-				"x-dente-staff-token": ownerSession.staffToken,
-			});
+			ORG_HEADERS = {
+				[CLINIC_TOKEN_HEADER]: signToken({ organizationId: ORG_ID }, TEST_SECRET, 3600),
+				[STAFF_TOKEN_HEADER]: ownerSession.staffToken,
+			};
 			const otherOwnerSession = await issueStaffSession({
 				organizationId: OTHER_ORG_ID,
 				user: {
@@ -234,20 +194,24 @@ describe("рассылки пациентам", () => {
 				},
 			});
 			Object.assign(OTHER_ORG_HEADERS, {
-				"x-dente-staff-token": otherOwnerSession.staffToken,
+				[CLINIC_TOKEN_HEADER]: signToken({ organizationId: OTHER_ORG_ID }, TEST_SECRET, 3600),
+				[STAFF_TOKEN_HEADER]: otherOwnerSession.staffToken,
 			});
 		} catch (error) {
-			if (!isMissingDatabase(error)) throw error;
+			if (!isDatabaseUnavailable(error)) throw error;
 			databaseAvailable = false;
 		}
 	});
 
 	after(async () => {
+		invalidateStaffSessionCache(OWNER_ID, ORG_ID);
+		invalidateStaffSessionCache(OTHER_OWNER_ID, OTHER_ORG_ID);
+		await app.close();
 		if (databaseAvailable) {
 			await purgeFixtures();
 		}
-		await app.close();
-		process.env = originalEnv;
+		restoreEnv(savedEnv);
+		resetAuthSecretCacheForTests();
 	});
 
 	test("стоимость SMS считается по сегментам, а не по числу получателей", () => {
@@ -628,5 +592,83 @@ describe("рассылки пациентам", () => {
 		});
 		assert.equal(launch.statusCode, 400, launch.body);
 		assert.ok(JSON.parse(launch.body).message.includes("не найдена"));
+	});
+
+	test("подмена x-organization-id не обходит 401/RLS и не раскрывает рассылки", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
+
+		const spoofHeaders = {
+			"x-organization-id": ORG_ID,
+			organizationid: ORG_ID,
+		};
+
+		for (const req of [
+			{ method: "GET" as const, url: "/api/communications/campaigns" },
+			{ method: "GET" as const, url: `/api/communications/campaigns/${campaignId}/preview` },
+			{ method: "POST" as const, url: `/api/communications/campaigns/${campaignId}/launch` },
+		]) {
+			const unauth = await app.inject({
+				method: req.method,
+				url: req.url,
+				headers: spoofHeaders,
+			});
+			assert.equal(unauth.statusCode, 401, `${req.method} ${req.url}: ${unauth.body}`);
+		}
+
+		const foreignList = await app.inject({
+			method: "GET",
+			url: "/api/communications/campaigns",
+			headers: { ...OTHER_ORG_HEADERS, ...spoofHeaders },
+		});
+		assert.equal(foreignList.statusCode, 200, foreignList.body);
+		assert.equal(foreignList.body.includes(campaignId), false);
+		assert.equal(foreignList.body.includes(ORG_ID), false);
+
+		const foreignPreview = await app.inject({
+			method: "GET",
+			url: `/api/communications/campaigns/${campaignId}/preview`,
+			headers: { ...OTHER_ORG_HEADERS, ...spoofHeaders },
+		});
+		assert.equal(foreignPreview.statusCode, 404, foreignPreview.body);
+
+		await withTxLocalRlsTesterRole(
+			{
+				tenantId: OTHER_ORG_ID,
+				selectTables: ["communication_campaigns", "communication_outbox", "patients"],
+			},
+			async (tx) => {
+				const leakedCampaigns = await tx
+					.select({ id: communicationCampaigns.id })
+					.from(communicationCampaigns)
+					.where(eq(communicationCampaigns.organizationId, ORG_ID));
+				assert.equal(leakedCampaigns.length, 0);
+
+				const leakedPatients = await tx
+					.select({ id: patients.id })
+					.from(patients)
+					.where(eq(patients.id, CONSENTED));
+				assert.equal(leakedPatients.length, 0);
+
+				const leakedOutbox = await tx
+					.select({ id: communicationOutbox.id })
+					.from(communicationOutbox)
+					.where(eq(communicationOutbox.organizationId, ORG_ID));
+				assert.equal(leakedOutbox.length, 0);
+			},
+		);
+
+		await withTxLocalRlsTesterRole(
+			{
+				tenantId: ORG_ID,
+				selectTables: ["communication_campaigns"],
+			},
+			async (tx) => {
+				const ownCampaign = await tx
+					.select({ id: communicationCampaigns.id })
+					.from(communicationCampaigns)
+					.where(eq(communicationCampaigns.id, campaignId));
+				assert.equal(ownCampaign.length, 1);
+			},
+		);
 	});
 });

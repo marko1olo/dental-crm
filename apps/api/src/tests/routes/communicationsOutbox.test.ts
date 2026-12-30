@@ -8,21 +8,25 @@ import {
 	communicationSettings,
 	communicationTemplates,
 	organizations,
-	patientCommunicationConsents,
 	patients,
-	staffSessions,
 	users,
 } from "../../db/schema.js";
 import { registerCommunicationOutboxRoutes } from "../../routes/communicationsOutbox.js";
-import { authTokenSecret } from "../../security/authSecret.js";
-import { invalidateStaffSessionCache } from "../../security/identity.js";
+import { resetAuthSecretCacheForTests } from "../../security/authSecret.js";
+import {
+	CLINIC_TOKEN_HEADER,
+	STAFF_TOKEN_HEADER,
+	invalidateStaffSessionCache,
+} from "../../security/identity.js";
 import { issueStaffSession } from "../../security/staffSessionService.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 import {
 	fixtureUuid,
+	isDatabaseUnavailable,
 	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "../support/fixtureOrganizations.js";
+import { withTxLocalRlsTesterRole } from "../support/rlsTesterRole.js";
 import { createTenantTestApp } from "../support/tenantTestApp.js";
 
 /**
@@ -43,43 +47,54 @@ const FIXTURE_NS = "communicationsOutbox";
 const ORG_ID = fixtureUuid(FIXTURE_NS, 1);
 const PATIENT_ID = fixtureUuid(FIXTURE_NS, 2);
 const ADMIN_USER_ID = fixtureUuid(FIXTURE_NS, 3);
-const SECRET = authTokenSecret();
+const OTHER_ORG_ID = fixtureUuid(FIXTURE_NS, 10);
+const OTHER_OWNER_ID = fixtureUuid(FIXTURE_NS, 11);
+const TEST_SECRET = "communications-outbox-rls-secret-".padEnd(48, "o");
 let ORG_HEADERS: Record<string, string> = {};
+let OTHER_ORG_HEADERS: Record<string, string> = {};
 
-function isMissingDatabase(error: unknown): boolean {
-	const message = error instanceof Error ? error.message : String(error);
-	return /ECONNREFUSED|ENOTFOUND|password authentication|does not exist|getaddrinfo|Connection terminated/i.test(
-		message,
-	);
+function restoreEnv(saved: Record<string, string | undefined>): void {
+	for (const [key, value] of Object.entries(saved)) {
+		if (value === undefined) {
+			Reflect.deleteProperty(process.env, key);
+		} else {
+			process.env[key] = value;
+		}
+	}
 }
 
-/**
- * Одна и та же уборка ДО засева и после прогона — иначе она не уборка.
- *
- * ЧТО ЛОМАЛОСЬ. Уборка стояла только в `after`. Прогон, оборванный до него
- * (Ctrl+C, закрытая труба вида `| head`, убитый процесс, падение соединения),
- * оставлял строки фикстуры в живой базе, а `onConflictDoNothing` на засеве
- * следующего прогона молча оставлял их как есть — то есть тест продолжал на
- * данных, которых сам не создавал. Особенно дорого это стоило в
- * `communication_outbox`: остаток сообщений от прошлого прогона попадает в
- * журнал и в разбор очереди, а проверки здесь считают строки.
- *
- * Порядок удаления — от зависимых строк к организации.
- */
 async function purgeFixtures(): Promise<void> {
-	await purgeFixtureOrganizations([ORG_ID]);
+	await purgeFixtureOrganizations([ORG_ID, OTHER_ORG_ID]);
 }
 
 describe("маршруты сообщений пациентам", { concurrency: 1 }, () => {
 	let app: FastifyInstance;
 	let databaseAvailable = true;
-	const originalEnv = { ...process.env };
+	const savedEnv = {
+		NODE_ENV: process.env.NODE_ENV,
+		AUTH_TOKEN_SECRET: process.env.AUTH_TOKEN_SECRET,
+		DENTE_DEV_ALLOW_HEADER_ORG: process.env.DENTE_DEV_ALLOW_HEADER_ORG,
+		DENTE_CLINICAL_ALLOW_UNGUARDED_READS:
+			process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS,
+		DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS:
+			process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS,
+		DENTE_SMS_PROVIDER: process.env.DENTE_SMS_PROVIDER,
+		DENTE_SMS_API_ID: process.env.DENTE_SMS_API_ID,
+		DENTE_SMS_LOGIN: process.env.DENTE_SMS_LOGIN,
+		DENTE_SMS_PASSWORD: process.env.DENTE_SMS_PASSWORD,
+		DENTE_SMTP_HOST: process.env.DENTE_SMTP_HOST,
+		DENTE_SMTP_USER: process.env.DENTE_SMTP_USER,
+		DENTE_SMTP_PASSWORD: process.env.DENTE_SMTP_PASSWORD,
+		DENTE_TELEGRAM_BOT_TOKEN: process.env.DENTE_TELEGRAM_BOT_TOKEN,
+		TELEGRAM_BOT_TOKEN: process.env.TELEGRAM_BOT_TOKEN,
+	};
 
 	before(async () => {
-		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS = "1";
-		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS = "1";
-		process.env.DENTE_DEV_ALLOW_HEADER_ORG = "1";
-		process.env.NODE_ENV = "development";
+		process.env.NODE_ENV = "test";
+		process.env.AUTH_TOKEN_SECRET = TEST_SECRET;
+		process.env.DENTE_DEV_ALLOW_HEADER_ORG = "0";
+		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS = "0";
+		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS = "0";
 		// Шлюзы должны быть заведомо не настроены: тест не отправляет наружу.
 		for (const key of [
 			"DENTE_SMS_PROVIDER",
@@ -92,14 +107,14 @@ describe("маршруты сообщений пациентам", { concurrency
 			"DENTE_TELEGRAM_BOT_TOKEN",
 			"TELEGRAM_BOT_TOKEN",
 		]) {
-			delete process.env[key];
+			Reflect.deleteProperty(process.env, key);
 		}
+		resetAuthSecretCacheForTests();
 
 		app = createTenantTestApp();
 		await registerCommunicationOutboxRoutes(app);
 
 		try {
-			// Сначала расчистить место за оборванным прогоном, потом сеять.
 			await purgeFixtures();
 
 			await withFixtureTenant(ORG_ID, async (tx) => {
@@ -158,6 +173,29 @@ describe("маршруты сообщений пациентам", { concurrency
 						},
 					});
 			});
+			await withFixtureTenant(OTHER_ORG_ID, async (tx) => {
+				await tx
+					.insert(organizations)
+					.values({ id: OTHER_ORG_ID, name: "Чужая клиника Outbox" })
+					.onConflictDoNothing();
+				await tx
+					.insert(users)
+					.values({
+						id: OTHER_OWNER_ID,
+						organizationId: OTHER_ORG_ID,
+						fullName: "Владелец чужой Outbox",
+						role: "owner",
+						isActive: true,
+					})
+					.onConflictDoUpdate({
+						target: users.id,
+						set: {
+							fullName: "Владелец чужой Outbox",
+							role: "owner",
+							isActive: true,
+						},
+					});
+			});
 			const ownerSession = await issueStaffSession({
 				organizationId: ORG_ID,
 				user: {
@@ -166,23 +204,37 @@ describe("маршруты сообщений пациентам", { concurrency
 					role: "owner",
 				},
 			});
+			const otherOwnerSession = await issueStaffSession({
+				organizationId: OTHER_ORG_ID,
+				user: {
+					id: OTHER_OWNER_ID,
+					fullName: "Владелец чужой Outbox",
+					role: "owner",
+				},
+			});
 			ORG_HEADERS = {
-				"x-dente-clinic-token": signToken({ organizationId: ORG_ID }, SECRET, 3600),
-				"x-dente-staff-token": ownerSession.staffToken,
+				[CLINIC_TOKEN_HEADER]: signToken({ organizationId: ORG_ID }, TEST_SECRET, 3600),
+				[STAFF_TOKEN_HEADER]: ownerSession.staffToken,
+			};
+			OTHER_ORG_HEADERS = {
+				[CLINIC_TOKEN_HEADER]: signToken({ organizationId: OTHER_ORG_ID }, TEST_SECRET, 3600),
+				[STAFF_TOKEN_HEADER]: otherOwnerSession.staffToken,
 			};
 		} catch (error) {
-			if (!isMissingDatabase(error)) throw error;
+			if (!isDatabaseUnavailable(error)) throw error;
 			databaseAvailable = false;
 		}
 	});
 
 	after(async () => {
+		invalidateStaffSessionCache(ADMIN_USER_ID, ORG_ID);
+		invalidateStaffSessionCache(OTHER_OWNER_ID, OTHER_ORG_ID);
+		await app.close();
 		if (databaseAvailable) {
-			invalidateStaffSessionCache(ADMIN_USER_ID, ORG_ID);
 			await purgeFixtures();
 		}
-		await app.close();
-		process.env = originalEnv;
+		restoreEnv(savedEnv);
+		resetAuthSecretCacheForTests();
 	});
 
 	test("шаблон с опечаткой в переменной не сохраняется", async () => {
@@ -602,5 +654,93 @@ describe("маршруты сообщений пациентам", { concurrency
 		// Обе строки принадлежат тестовой организации: маршрут не мог бы
 		// подтянуть чужие, потому что фильтр по организации обязателен.
 		assert.ok(rows.every((row) => row.organizationId === ORG_ID));
+	});
+
+	test("подмена x-organization-id не обходит 401/RLS и не раскрывает журнал или шаблоны", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
+
+		const spoofHeaders = {
+			"x-organization-id": ORG_ID,
+			organizationid: ORG_ID,
+		};
+
+		for (const req of [
+			{ method: "GET" as const, url: "/api/communications/outbox" },
+			{ method: "POST" as const, url: "/api/communications/outbox/dispatch", payload: { batchSize: 5 } },
+			{ method: "GET" as const, url: "/api/communications/templates" },
+		]) {
+			const unauth = await app.inject({
+				method: req.method,
+				url: req.url,
+				headers: spoofHeaders,
+				...(req.payload ? { payload: req.payload } : {}),
+			});
+			assert.equal(unauth.statusCode, 401, `${req.method} ${req.url}: ${unauth.body}`);
+		}
+
+		const foreignOutbox = await app.inject({
+			method: "GET",
+			url: "/api/communications/outbox",
+			headers: { ...OTHER_ORG_HEADERS, ...spoofHeaders },
+		});
+		assert.equal(foreignOutbox.statusCode, 200, foreignOutbox.body);
+		assert.equal(foreignOutbox.body.includes(outboxId), false);
+		assert.equal(foreignOutbox.body.includes(PATIENT_ID), false);
+		assert.equal(foreignOutbox.body.includes(ORG_ID), false);
+
+		const foreignTemplates = await app.inject({
+			method: "GET",
+			url: "/api/communications/templates",
+			headers: { ...OTHER_ORG_HEADERS, ...spoofHeaders },
+		});
+		assert.equal(foreignTemplates.statusCode, 200, foreignTemplates.body);
+		assert.equal(JSON.parse(foreignTemplates.body).templates.length, 0);
+
+		const foreignCancel = await app.inject({
+			method: "POST",
+			url: `/api/communications/outbox/${outboxId}/cancel`,
+			headers: { ...OTHER_ORG_HEADERS, ...spoofHeaders },
+		});
+		assert.equal(foreignCancel.statusCode, 409, foreignCancel.body);
+
+		await withTxLocalRlsTesterRole(
+			{
+				tenantId: OTHER_ORG_ID,
+				selectTables: ["communication_outbox", "communication_templates", "patients"],
+			},
+			async (tx) => {
+				const leakedOutbox = await tx
+					.select({ id: communicationOutbox.id })
+					.from(communicationOutbox)
+					.where(eq(communicationOutbox.organizationId, ORG_ID));
+				assert.equal(leakedOutbox.length, 0);
+
+				const leakedTemplates = await tx
+					.select({ id: communicationTemplates.id })
+					.from(communicationTemplates)
+					.where(eq(communicationTemplates.organizationId, ORG_ID));
+				assert.equal(leakedTemplates.length, 0);
+
+				const leakedPatients = await tx
+					.select({ id: patients.id })
+					.from(patients)
+					.where(eq(patients.id, PATIENT_ID));
+				assert.equal(leakedPatients.length, 0);
+			},
+		);
+
+		await withTxLocalRlsTesterRole(
+			{
+				tenantId: ORG_ID,
+				selectTables: ["communication_outbox"],
+			},
+			async (tx) => {
+				const ownOutbox = await tx
+					.select({ id: communicationOutbox.id })
+					.from(communicationOutbox)
+					.where(eq(communicationOutbox.id, outboxId));
+				assert.equal(ownOutbox.length, 1);
+			},
+		);
 	});
 });
