@@ -80,8 +80,6 @@ export interface ScheduleFilterStripProps {
 	onOpenTimeReservation?: (() => void) | undefined;
 	onOpenWaitlist?: (() => void) | undefined;
 	waitlistCount?: number | undefined;
-	onToggleConfirmations?: (() => void) | undefined;
-	showConfirmationsPanel?: boolean | undefined;
 	onToggleFreedSlots?: (() => void) | undefined;
 	showFreedSlotsPanel?: boolean | undefined;
 	onToggleClipboard?: (() => void) | undefined;

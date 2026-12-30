@@ -80,7 +80,8 @@ describe("Egisz Frontend Modules — Unit Tests", () => {
 			assert.equal(style.headline.includes("text-"), true, `${tone}.headline must define text utility`);
 			assert.equal(style.icon.includes("text-"), true, `${tone}.icon must define text utility`);
 		}
-		assert.equal(TONE_STYLES.info.icon.includes("--teal"), true);
+		assert.equal(TONE_STYLES.info.icon, "text-[var(--primary-text)]");
+		assert.equal(TONE_STYLES.info.icon.includes("text-[var(--teal)]"), false);
 		assert.equal(TONE_STYLES.danger.icon, "text-rose-500");
 		assert.equal(TONE_STYLES.success.icon, "text-emerald-500");
 	});

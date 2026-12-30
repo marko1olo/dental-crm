@@ -30,7 +30,7 @@ test("Desktop Ergonomics — ScheduleUnifiedToolbar solo mode hides multi-chair 
 			onQuickBooking: () => {},
 			isSoloDoctor: true,
 			chairs: [{ id: "c1", name: "Кресло 1" }, { id: "c2", name: "Кресло 2" }],
-			scheduleViewMode: "day",
+			scheduleViewMode: "timeline",
 			setScheduleViewMode: () => {},
 		}),
 	);
@@ -228,16 +228,15 @@ test("Desktop Ergonomics — PatientsMasterList & PatientRowContextMenu enforce 
 	const toolbarHtml = renderToStaticMarkup(
 		React.createElement(ScheduleUnifiedToolbar, {
 			onQuickBooking: () => {},
-			onToggleConfirmations: () => {},
 			isSoloDoctor: false,
 			chairs: [{ id: "c1", name: "Кресло 1" }, { id: "c2", name: "Кресло 2" }],
-			scheduleViewMode: "day",
+			scheduleViewMode: "timeline",
 			setScheduleViewMode: () => {},
 		}),
 	);
 	assert.ok(toolbarHtml.includes('data-testid="schedule-toolbar"'));
 	assert.ok(toolbarHtml.includes("Моё кресло"));
-	assert.ok(toolbarHtml.includes("Автодозвон"));
+	assert.ok(!toolbarHtml.includes("Автодозвон"), "Автодозвон chip remains removed per R8 compact toolbar acceptance");
 	assert.ok(!toolbarHtml.includes("📞"), "Schedule toolbar must stay emoji-free");
 
 	const samplePatient = {

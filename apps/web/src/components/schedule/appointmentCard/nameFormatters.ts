@@ -64,7 +64,7 @@ export function parseTeethInput(raw: string | null | undefined): string[] {
 }
 
 const NON_DENTAL_PREFIX_RE = /(?:каб(?:инет)?\.?|кресл[оа]|этап|шаг|№|дом|кв\.?|тел\.?|через|от|до|корп(?:ус)?|стр(?:оение)?|офис)\s*$/i;
-const NON_DENTAL_DOTTED_PREFIX_RE = /(?:рн|ph|p\.?h\.?|верси[яию]|в\.|v\.?|п\.|раздел|гл\.|табл\.|рис\.|торк|ш[ии]р\.?|дл\.?|диам\.?|темп\.?|р-р|р\/р|раствор|шприц|файл|бор|имплант\p{L}*|т\.|ø)\s*$/iu;
+const NON_DENTAL_DOTTED_PREFIX_RE = /(?:рн|ph|p\.?h\.?|верси[яию]|в\.|v\.?|п\.|раздел|гл\.|табл\.|рис\.|торк|ш[ии]р(?:ин\p{L}*)?\.?|дл(?:ин\p{L}*)?\.?|диам(?:етр\p{L}*)?\.?|темп(?:ератур\p{L}*)?\.?|р-р|р\/р|раствор|шприц|файл|бор|имплант\p{L}*|т\.|ø)\s*$/iu;
 const NON_DENTAL_SUFFIX_RE = /^\s*(?:[-–—]?\s*(?:шв(?:а|ов|о)?|дн(?:я|ей)?|сут(?:ок)?|нед(?:ел[иья])?|мес(?:яц(?:а|ев)?)?|год(?:а|ов)?|лет|мин(?:ут)?|ч(?:ас(?:а|ов)?)?|сек(?:унд)?|мкм|н·см|н\*см|нсм|бар|атм|град|°|мм|см|мл|мг|кг|шт|ед|%|₽|руб\.?|[гмлсчр](?=$|[\s,;.)\u0021?\-–—])|раз(?:а)?|этап)|[xх×]\s*\d|[:.]\d)/i;
 
 function extractTeethFromClinicalText(text: string, allowStandalone: boolean): string[] {
@@ -98,23 +98,46 @@ function extractTeethFromClinicalText(text: string, allowStandalone: boolean): s
 		return out;
 	}
 
-	// 2. Standalone FDI numbers, dotted FDI (e.g. "2.4"), or ranges in reason/serviceTitle (guarded against non-dental numbers)
-	const standaloneRe = /(?<![\d.,:+\-])((?:[1-4][1-8]|[5-8][1-5]|[1-4]\.[1-8]|[5-8]\.[1-5])(?:\s*[–—-]\s*(?:[1-4][1-8]|[5-8][1-5]|[1-4]\.[1-8]|[5-8]\.[1-5]))?)(?![\d.,:+\-хx×])/g;
+	// 2. Standalone FDI numbers, dotted FDI (e.g. "2.4"), ranges, or comma/semicolon lists in reason/serviceTitle
+	//    (guarded against decimals like "4.1" after implant, "3,14", "12,5", "14,15 мм", sizes "16×10", times "14:30", and phones)
+	const fdiTokenSrc = "(?:[1-4][1-8]|[5-8][1-5]|[1-4]\\.[1-8]|[5-8]\\.[1-5])(?:\\s*[–—-]\\s*(?:[1-4][1-8]|[5-8][1-5]|[1-4]\\.[1-8]|[5-8]\\.[1-5]))?";
+	const standaloneRe = new RegExp(
+		`(?<![\\d.,:+\\-])(${fdiTokenSrc}(?:\\s*[,;]\\s*${fdiTokenSrc})*)(?![\\d.:+\\-хx×]|,\\d)`,
+		"g",
+	);
+	const chunkTokenRe = new RegExp(fdiTokenSrc, "g");
 	while ((match = standaloneRe.exec(text)) !== null) {
-		const candidate = match[1];
-		if (!candidate) continue;
-		const before = text.slice(Math.max(0, match.index - 24), match.index);
-		const after = text.slice(match.index + match[0].length, match.index + match[0].length + 24);
+		const chunk = match[1];
+		if (!chunk) continue;
+		const chunkBefore = text.slice(Math.max(0, match.index - 24), match.index);
+		const chunkAfter = text.slice(match.index + match[0].length, match.index + match[0].length + 24);
+		if (NON_DENTAL_PREFIX_RE.test(chunkBefore)) {
+			continue;
+		}
 		if (
-			NON_DENTAL_PREFIX_RE.test(before) ||
-			(candidate.includes(".") && NON_DENTAL_DOTTED_PREFIX_RE.test(before)) ||
-			NON_DENTAL_SUFFIX_RE.test(after)
+			/,\d/.test(chunk) &&
+			(NON_DENTAL_DOTTED_PREFIX_RE.test(chunkBefore) || NON_DENTAL_SUFFIX_RE.test(chunkAfter))
 		) {
 			continue;
 		}
-		const normalized = normalizeFdiToken(candidate);
-		if (normalized) {
-			pushUniqueTooth(out, seen, normalized);
+		chunkTokenRe.lastIndex = 0;
+		let tokenMatch: RegExpExecArray | null;
+		while ((tokenMatch = chunkTokenRe.exec(chunk)) !== null) {
+			const candidate = tokenMatch[0];
+			const tokenStart = match.index + tokenMatch.index;
+			const tokenEnd = tokenStart + candidate.length;
+			const before = text.slice(Math.max(0, tokenStart - 24), tokenStart);
+			const after = text.slice(tokenEnd, tokenEnd + 24);
+			if (
+				(candidate.includes(".") && NON_DENTAL_DOTTED_PREFIX_RE.test(before)) ||
+				NON_DENTAL_SUFFIX_RE.test(after)
+			) {
+				continue;
+			}
+			const normalized = normalizeFdiToken(candidate);
+			if (normalized) {
+				pushUniqueTooth(out, seen, normalized);
+			}
 		}
 	}
 

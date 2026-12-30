@@ -81,7 +81,7 @@ export const CHANNEL_CONFIGS: Record<
 		borderColor: "rgba(22, 163, 74, 0.35)",
 	},
 	max: {
-		name: "MAX (1С)",
+		name: "MAX",
 		badge: "MAX",
 		color: "#7c3aed",
 		bgColor: "rgba(124, 58, 237, 0.12)",

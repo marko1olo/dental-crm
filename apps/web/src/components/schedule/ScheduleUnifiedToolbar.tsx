@@ -7,13 +7,13 @@
  *
  * Architecture (Mandate 8b: Modular Orchestrator <= 300 lines):
  * - Island 1 (Left): DateNavigator (Date Stepper + "Сегодня" + Mini-Calendar)
- * - Island 2 (Center): ScheduleFilterChips (Wheel Scrollable Doctor & Chair Chips + Моё кресло + Автодозвон)
+ * - Island 2 (Center): ScheduleFilterChips (Wheel Scrollable Doctor & Chair Chips + Моё кресло)
  * - Island 3 (Right): Exactly 1 Primary CTA ("+ Запись", #0d9488) + ScheduleViewModeSwitch + ScheduleOptionsMenu
  *
  * Invariants:
  * - Desktop height: sm:min-h-[36px] sm:h-9 sm:max-h-9
  * - Horizontal wheel scroll: e.currentTarget.scrollLeft += e.deltaY
- * - Tools & Chips: Автодозвон, Моё кресло
+ * - Tools & Chips: Моё кресло
  * - Zero multi-row wrapping (flex-nowrap, overflow-hidden)
  * - Zero hardcoded hex colors, 100% design tokens (var(--paper), var(--ink), var(--line), var(--teal))
  */
@@ -248,7 +248,6 @@ export function ScheduleUnifiedToolbar(props: ScheduleUnifiedToolbarProps): Reac
 						myChair={myChair}
 						isMyChairActive={isMyChairActive}
 						onSelectMyChair={handleSelectMyChair}
-						onToggleConfirmations={props.onToggleConfirmations}
 						onOpenAddChair={handleOpenAddChair}
 						activeFilterSummary={props.activeFilterSummary}
 						daySummaryText={props.daySummaryText}

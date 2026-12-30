@@ -27,7 +27,6 @@ export interface ScheduleFilterChipsProps {
 	myChair: ScheduleChair | null;
 	isMyChairActive: boolean;
 	onSelectMyChair: () => void;
-	onToggleConfirmations?: (() => void) | undefined;
 	onOpenAddChair: () => void;
 	activeFilterSummary?: React.ReactNode | undefined;
 	daySummaryText?: string | undefined;
@@ -49,7 +48,6 @@ export function ScheduleFilterChips({
 	myChair,
 	isMyChairActive,
 	onSelectMyChair,
-	onToggleConfirmations: _onToggleConfirmations,
 	onOpenAddChair,
 	activeFilterSummary,
 	daySummaryText,

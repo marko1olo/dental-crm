@@ -104,7 +104,14 @@ describe("Wave 7 Schedule, Bots, Telephony & Timezones Web Regression Suite", ()
 			}),
 		);
 		assert.ok(html.includes("Завтра"));
-		assert.equal(/<button[^>]*disabled/i.test(html), false);
+		const buttonTags = html.match(/<button\b[^>]*>/gi) ?? [];
+		assert.ok(buttonTags.length > 0, "ScheduleOptionsMenu must render buttons");
+		const hasDisabledAttr = buttonTags.some((tag) => {
+			if (/\saria-disabled\s*=\s*["']?true["']?/i.test(tag)) return true;
+			const attrNamesOnly = tag.replace(/="[^"]*"|='[^']*'/g, "");
+			return /\sdisabled(?=[\s/>])/i.test(attrNamesOnly);
+		});
+		assert.equal(hasDisabledAttr, false);
 	});
 
 	it("5. launchMarketingCampaign always uses scope='marketing' for promos (never bypasses 152-FZ via service scope)", async () => {
