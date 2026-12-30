@@ -1,7 +1,7 @@
 # Живая лаборатория: КЛКТ-коллажи, оптимальность ОПТГ и модульный VLM-пайплайн (`OPEN / NEVER AUTO-CLOSE`)
 
 > **Статус темы:** `🔬 АКТИВНОЕ ИССЛЕДОВАНИЕ — НЕ ЗАКРЫВАТЬ!` К этому документу возвращаемся итеративно на каждой радиологической и AI-волне.  
-> **Дата создания:** `2026-12-28` (`HEAD = e6d81b4b5b`) · **Обновлено:** `2026-12-30` (`HEAD = 720592d4ef`, `Batch55 = a0ed963427`)  
+> **Дата создания:** `2026-12-28` (`HEAD = e6d81b4b5b`) · **Обновлено:** `2026-12-30` (`HEAD = 5588bf7d75`, `Batch55 = a0ed963427`, `Batch73 = 59fb037712`, `Batch76 = f5a7c9e210`, `Batch83 = 5588bf7d75`)  
 > **Связанные SSOT:** [`08J_AI_EVAL_FLYWHEEL_VOICE_CLINICAL_BENCHMARK_AND_ZERO_HALLUCINATION_ARCHITECTURE.md`](./08J_AI_EVAL_FLYWHEEL_VOICE_CLINICAL_BENCHMARK_AND_ZERO_HALLUCINATION_ARCHITECTURE.md) · [`CLINICAL_AI_BRAIN_AND_DENTAL_VISION_BLUEPRINT.md`](./CLINICAL_AI_BRAIN_AND_DENTAL_VISION_BLUEPRINT.md) · [`08P_AUTO_IMAGING_INGEST_AND_ROLE_ACTION_TASKS_BLUEPRINT.md`](./08P_AUTO_IMAGING_INGEST_AND_ROLE_ACTION_TASKS_BLUEPRINT.md) · [`SYSTEMIC_ROT_RATCHET.md`](../../../SYSTEMIC_ROT_RATCHET.md) · [`00_MASTER_EXECUTION_ORDER.md`](./00_MASTER_EXECUTION_ORDER.md)  
 > **Архивные ревью V2 / V3.1:** `docs/proofs/cbct-collage-v3-lab/` (`98bbb7a64d`, `ACCEPT 9.5/10` по визуальной чистоте — **НЕ** доказывает, что ОПТГ-раскладка оптимальна для диагностической точности слабой/быстрой VLM!).
 
@@ -99,3 +99,10 @@
 - **Выжжены старые регрессии:** удалены **`compressMetalHuForOpg`** и **`24/255` air fog** из CPU/shared, исправлен TS2322 в `opgR4SynthTone.ts`, добавлены `NaN` spacing и manual curve guards.
 - **Новые открытые хвосты (после `a0ed963427`):** legacy WebGL2 шейдеры `cbctPanoramicMprShaders.ts:111,310,437`, `cbctLutMath.ts:592` (`panoThicknessMm: 12.0`), `v3f7CbctAutoArchV2StressPhantoms.test.ts:269`, `scratch/render_cbct_ablation_v8_sharp_roots.ts`, монолит `cbctPanoramicCpuEngine.ts` (**`946L`**, кандидат `/decomposer`).
 - **⛔ Замок `DeepSeek 4.1` (AgentRouter):** остаётся **СТРОГО ЗАКРЫТ** до прохождения слепого `P0→P3` (`flash` + `flash_lite`).
+
+### 13.27. `Batch73` (`08AA-W1` проводка + живой adaptive trough) + `Batch76` + `Batch83` (`2026-12-30`, `HEAD = 5588bf7d75`)
+- **✅ `59fb037712` (`Batch73`, `20` ф., `+1546/-34`, `10/10 mut`):** подключены все `15` пропсов `PanoramicWorkspace`, проброшены `tilt`/`height`/`offset`/`sharpness` в `R4_SYNTH` (`maxAbsDiff=0` по умолчанию), добавлен живой пересчёт `remeasureArchCurveAdaptiveTrough` на `pointerup` и `Clear→Draw` с сохранением `isManual`.
+- **✅ `f5a7c9e210` (`Batch76`, `13` ф., `9/9 mut`):** `CbctProblemReportModal` смонтирован в шапке и мобильном меню, darkroom-токены исправлены в Light/`sakura`/`warm_sand`.
+- **✅ `5588bf7d75` (`Batch83`, `36` ф., `8/8 mut`):** `electron/src/imagingFilenameParser.cjs` (`35/35` CJS parity против `@dental/shared`).
+- **Открытые хвосты `08AA`/`CBCT`:** **`panoThicknessMm: 12.0` (`16.0`!)** в `cbctLutMath.ts:103..592` и `CbctContrastPopover.tsx:134,502` vs эталон **`6.0–6.5 мм`** (проверяет `B90 ⏳`); sidecar persistence для `panoTiltMode`/`panoSharpnessAmount`/`panoHeightMm`/`panoLayerOffsetMm`; `useCbctDicomLoader.ts:58` (клон `isAbortError`); `R`/`T` (`area`/`arrow_label`) без drawing handlers.
+- **⛔ Замок `DeepSeek 4.1` (AgentRouter):** остаётся **СТРОГО ЗАКРЫТ**.

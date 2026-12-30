@@ -1,6 +1,14 @@
 # 🕸️ Том 05C — Топология Маршрутов, Живой `--live` Аудит Fastify, Сироты (`665 → 0`), Динамические `fetch(url)` (`314 → 14`), Клиентские Дубли (`231`) и `Wire to UI` (`H-57` / `MINE-44`)
 
-> **Срез `2026-12-30` (`HEAD = 720592d4ef`, `B63/B65/B69/B66/B67/B56..48`):**
+> **Срез `2026-12-30` (`HEAD = 5588bf7d75`, `B63/68/71/76/78/79/80/83`):**
+> - **✅ `check:route-callers` (`a7f7e7bedf`, `Batch63`):** подтверждён **`EXIT 0`** (**`0`** внутренних сирот, **`multi = 226/226`**, **`ZERO_UI = 0`**). **⚠️ Живой прогон на текущем грязном worktree (`B77..B91 in-flight`, `2026-12-30`):** `0` внутренних сирот, `ZERO_UI = 0/1125` (`91` ф., `1041` прямых + `84` транзитивных), `15` dynamic URL, **`multi = 227 > 226` (+1 дубль от незакоммиченных правок пира — проверить перед коммитом!)**.
+> - **✅ `ff86bba24a` (`Batch68`, `10/10 mut`) + `3fbf6cf172` (`Batch71`, `8/8 mut`):** `dicomRoutes.ts:66` (`=== "solo_doctor"`), `fetchRoleMatrixOverrides` `503` fail-closed (+WS `1011` в `speechLive.ts`), `domainToolGuards.ts:33` (`isSoloCashboxClinicMode`). **⚠️ Конфликт политики владельца `DEFAULT_CLINIC_MODE`:** `_common.ts:388` = `"one_chair"` (`auth.ts:62`); `dicomRoutes.ts:66` и `agentC1C4Routes.ts:119` требуют `=== "solo_doctor"`, а `cashboxAccessGuard.ts:31` и `domainToolGuards.ts:33` разрешают `solo_doctor || one_chair`.
+> - **✅ `452f8107d4` (`Batch79`, `8/8 mut`):** `useOrthopedicsChairsideActions` → `quickWriteoffApiClient` (убран `allowOverdraft` из `.strict()` тела запроса).
+> - **✅ `f5a7c9e210` (`Batch76`, `9/9 mut`):** живое чтение `orgScope.ts` + stale race `503` (`pricelistCatalogStorage`, `usePricelistStudioState`, `radiologyPriceSource`).
+> - **✅ `b9db03cc9b` (`Batch78`, `8/8 mut`):** Warm Standby `hasMore` пагинация, сериализованная очередь TWAIN/WIA IPC, общий `apps/web/src/lib/abortError.ts` (`8` вызывающих).
+> - **Хвосты:** `enforcePermissionWhenStaffKnown` (`paymentCreateHandler`, `familyWallet*`, `reportsShared`, `settingsGuards`, `permissionGuards`); `knowledgeBaseHub.test.ts` (`--accept-test-removal`).
+>
+> **Предыдущий срез `2026-12-30` (`HEAD = 720592d4ef`, `B63/B65/B69/B66/B67/B56..48`):**
 > - **✅ `a7f7e7bedf` (`Batch63`, `8` ф., `+680/-66`, `7/7 mut KILLED`):** починен fallback arg guard в `scripts/lib/route-topology.mjs` (**`check:route-callers EXIT 0`, `0` сирот, `226/226` дублей!**), общие `BACKUP_*` константы + харденинг `/api/backup/media-vault/delta` и `/chunks`, `AbortController+requestId+welcomeText` в `TelegramStudioModal.tsx`. *В работе `Batch78`: `hasMore` цикл, `twainWiaScannerBridge` очередь, `isAbortError` SSOT.*
 > - **✅ `0ae91d9a5e` (`Batch65`, `7/7 mut`):** **`9 → 0`** `dente_whatsapp_bot_configs` `.limit(1)` → `whatsappBotConfigSelector.ts`; в `waveB2RouteFactoriesBatch2.test.ts:471` сохранён **`422 MarketingConsentRequired`** (`+201 service`).
 > - **✅ `c50dfc4691` (`Batch69`, `9/9 mut KILLED`):** снят `"superadmin"` из `DICOM_ADMIN_ROLES` (`dicomReceiverRoutes.ts`), новый `roleRegistry.ts`. *В работе `Batch77`: Commit 2 + дедуп `botConfigs`/`channelOverview`/`connectionTesters`.*

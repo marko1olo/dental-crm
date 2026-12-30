@@ -1,7 +1,13 @@
 # 🎨 Web UI Standards, 3-Tier Architecture & Clinical Ergonomics
 
 
-> **Срез `2026-12-30` (`HEAD = 720592d4ef` — `B64/66/67/65/69/63/70` + `B52..62`):**
+> **Срез `2026-12-30` (`HEAD = 5588bf7d75` — `B74/75/76/78/83` + `B64..70`):**
+> - **✅ `5588bf7d75` (`Batch83`, `36` ф., `8/8 mut`):** **`analytics/` `90` WCAG замен = `69` `primary` + `21` `teal` → `*-text` (`0/0` non-test!)** + `batch83AnalyticsWcag6G.test.tsx`. **Системный хвост (`apps/web/src` non-test):** **`text-[var(--teal)] = 114 ф. / 175 хитов`** (`Omnibar`, `FamilyWalletTaxSection`, `StatusBlockQuickActions`, `odontogram/radialMenu/*`, `documents/tabs/*` и др.) и **`text-[var(--primary)] = 760 ф. / 1694 хита`** (`visit/surgery/ = 0/0`, `analytics/ = 0/0`). *Мелочи:* `OnlineSelfBookingCard.tsx:20,23,35` (`teal-500`), `AdminTelephonyCard.tsx:53` (`«на прием»`).
+> - **✅ `5b984f34a8` (`Batch74`, `38` ф., `8/8 mut`):** `17` `cabinetStyles/*.css`, фикс специфичности **`html.dark:not([data-theme="light"])`** + `5` недостающих тем (`AA>=4.5:1`), последние `6` `--primary-rgb` → `0`, `implant`/`surgery` `primary-text`, атомарная `ё` в `9` файлах. *Хвост:* `3` `border-color: var(--pc-primary, #0d9488)` фолбэка (`cabinetConsentsAndHotline.css:63`, `cabinetInvoices.css:88,128`).
+> - **✅ `10fb211e0a` (`Batch75`, `25` ф., `10/10 mut`):** `ChairsidePackageHeader pCTA=1`, `multiline` в `ChairsideExpressGrid`, Day-1 `«—»` + `requiresManualPricing`. *Хвост:* `47` строк `h-auto` в `visit/`.
+> - **✅ `f5a7c9e210` (`Batch76`, `13` ф., `9/9 mut`):** darkroom-токены в Light/`sakura`/`warm_sand`, 5-шаговый трек `call_center_operator`, монтаж `CbctProblemReportModal`.
+>
+> **Предыдущий срез `2026-12-30` (`HEAD = 720592d4ef` — `B64/66/67/65/69/63/70` + `B52..62`):**
 > - **✅ `7fb2d3d58c` (`Batch64`, `11` ф., `+535/-61`, `9/9 mut`, `css_important 1786/1873`):** `ImplantPassportCard` (`11` `primary-text`, `--primary-rgb`, **правило SVG `fill="var(--primary-fg)"`**), **`-15 !important` в `layer(legacy)`** (`dente-redesign.css` + `modules/dente/documents.css` — **бан `!important` в `layer(legacy)`**, перебивающего `layer(overrides)`!), `documentsPayloadCard`/`AuditTrailMetricsGrid`/`cabinetButtons` AA 11 тем, `ё` в швах. *Очередь `B74`:* `17` файлов/`19` хитов `--pc-primary`, `cabinetThemeOverrides.css`, `7` `--primary-rgb`, `implantCatalogData:290`/`implantClinicalGeometry:308`, `Плетеный`/`шелк`. *Прочие:* `docNavPart09.css:5-18`, `.compact-top-button` (тест `workspaceTopbarActions:154-161`).
 > - **✅ `38008589d4` (`Batch66`, `15` ф., `9/9 mut`):** Day-1 пакеты визита с `«—»` и неблокируемой кнопкой (`ChairsideDiagnosisPackageCard`, `ChairsidePackageServiceList`, `EmkServicesSection`). *Очередь `B75`:* `ChairsidePackageHeader:48-61` `pCTA`.
 > - **✅ `20f3f583d8` (`Batch67`, `17` ф., `8/8 mut`):** Empty State «Загрузить типовой прайс» в `PricelistStudioModal`/`PricelistStudioTableView` + 5-шаговый трек `curator` в `WelcomeSlideshowModal`.

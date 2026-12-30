@@ -409,3 +409,17 @@
 
 ---
 
+
+> 📦 **Архив 1:1 (`DocsSync-Wave9`, `2026-12-30`, срез `b66134a7e3..0f31cb579d` из `00_MASTER_EXECUTION_ORDER.md`):**
+> **Предыдущий срез (`2026-12-30`, `b66134a7e3..0f31cb579d`):**
+> - **✅ `0f31cb579d` (`Batch56`, `25` ф., `+858/-146`, `HEAD`, `12/12 mut`):** `35` фин. REST-роутов → `CASHBOX_*_PERMISSION` (`sbp/*` `requireStaffToken: true`), `12` модулей ИИ-тулов → `*WithOverrides` внутри `withTenantReadCtx` (`FORCE RLS`), дедуп `executiveAccessGuard.ts`, закрыта эскалация `roleMatrixOverrides.unknown` (`permissionChecks.ts:175`, `domainToolGuards.ts:183`).
+> - **✅ `a10aa29965` (`Batch62`, `12` ф., `+344/-81`, `10/10 mut`):** `clinicalPricelistSurgeryData.ts:89,92` (`A15.07.004`/`A16.07.059`) + `order804nCodeValidation.ts:163,176` + `serviceCategoryDetector.ts:69,80`; снесены мёртвые `inventory:writeoff-batch` и `warehouse:material-deducted`, списание объединено в `endoMaterialsSync.ts` (`generateUuidV7()`, `inventory:reload` + RQ invalidation); `knowledgeBaseHub.test.ts` подтверждён 2FP (ждёт `--accept-test-removal`); `packages/shared tsc = 0` (`opgR4SynthTone.ts:314` починен в `B55`).
+> - **✅ `d360033497` (`Batch48`, `31` ф., `+1691/-341`, `9/9 mut`):** мобильный `CopilotStudioHeaderAndTabs` (`copilot-history-trigger` + `copilot-mobile-mode-toggle >=44px`), `contextStoreReader` → `useModalOrchestratorStore` (`.strict()` 8 ключей), SSOT `deriveDefaultStaffAuthorityFlags` (`StaffRole | ""`), 5-шаговые треки `accountant`/`marketer`/`dental_technician`, `loadStoredCanonicalPricelist()` + Day-1 `null` цены в радио/имплант/эндо мостах. *Очередь `Batch67`: `questCatalogTracks:190`, `curator`, `loadCanonicalPricelist` вне `visit/`, `implantTiBaseCatalog`.*
+> - **✅ `00a7cb07f6` (`Batch59`, `21` ф., `+1301/-158`, `106/106 ×2`, `10/10 mut`):** fail-closed прайс комплексов, двойной demo-lock `orthoPricelistResolver`, регистронезависимый resolve `804н` (`planLedgerSync`, `planApprovedInvoiceService`, `invoiceItemsDbBuilder`, орто-роуты).
+> - **✅ `2b66bf51d6` (`Batch57`, `15` ф., `+999/-179`, `12/12 mut`):** `whatsappConfigs[]` + маска `greenApiToken`, fail-closed `"unknown"` в `SettingsStaffTab`, чистка `DicomHotFolderPanel`/`botZipGenerator`/`BotMessagePreviewCard`, `b2bDeadFormsAndFakeCards6G 6/6`.
+> - **✅ `7978ace329` (`Batch61`, `42` ф., `+707/-282`, `22/22 ×2`, `11/11 mut`):** `41` CSS (`-99` slate hex, `-16` rgba, `-13` fg `var(--teal)`, `-5` `#0d9488`, **`-15 !important`**), `cyber_xray` **`1.43→5.36`**.
+> - **✅ `abd98dcf65` (`Batch53`, `16` ф., `93 ×2`, `9/9 mut`):** `12` ф. `visit/surgery/` → `text-[var(--primary-text)]` (`0/0`), `--primary-rgb`, `ё`, `createDefaultPassportRecord` без `0/0n`.
+> - **✅ `351f5b5443` (`Batch58`, `48` ф., `+50/-3095`):** `backendPresetId` (закрыты `404`/`400`), **`git rm 40` файлов** (`botPresets/*` + `TelegramBotStudio.css` + `29` `botStudio*.css`), снят `BotTokenStep|`, `MAX_MULTIPLE_IMPLEMENTATIONS 227→226`.
+> - **✅ `259ffabdfa` (`Batch54`, `8` ф., `67/67 ×2`, `7/7 mut`):** снос `"Soft Overdraft"` в `endo/`, `clinicTimezone` в `generateEndoCardPrintHtml`, `STAGE_TO_DB_STATUS` тест, `surgeryRegistry A16.07.011`.
+> - **✅ `a6c9b0805d` (`Batch51`, `14` ф., `127/127 ×2`, `12/12 mut`):** `clinicTimezone` в телефонии/ЗТЛ/портале, снос `DENTE`/фейк-дат/URL и `|| 30`/`|| 5` в онбординге.
+> - **✅ `2442fe9bf0` (`Batch52`, `10` ф., `59/59 ×2`, `8/8 mut`):** `POST /api/clinical-bundles/apply` SQL-матчинг + двойной demo-lock, `bundleInvoiceExporter`, `batch23` badge, дебренд `manipulations804n.ts`.

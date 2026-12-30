@@ -1,6 +1,12 @@
 # 📄 Outpatient Documents, Legal Forms & PDF Lifecycle
 
-> **Срез синхронизации `2026-12-30` (`HEAD = d360033497`):**
+> **Срез синхронизации `2026-12-30` (`HEAD = 5588bf7d75` — `B83/80/74` + `B54/51`):**
+> - **✅ `5588bf7d75` (`Batch83`, `36` ф., `8/8 mut`):** в `apps/api/src/ai/clinicalNotes/soapDiaryRenderer.ts` фантомные фолбэки заменены на `"—"`. *Хвосты:* `soapDiaryRenderer.ts:144` (`volumeMl ?? 1.7`), `apps/api/src/ai/dentalTools/calculatorModules/clinicalProtocolTool.ts:57` (`«бледно-розовая»`).
+> - **✅ `6fc1b8c8f4` (`Batch80`, `15` ф., `8/8 mut`):** `generateCareMemo` и `patientCareInstructionsEngine.ts` очищены от `dente.ru` QR-фолбэка, `7` локалей напоминаний дебрендированы.
+> - **✅ `5b984f34a8` (`Batch74`, `38` ф., `8/8 mut`):** атомарная `ё` в `OrthodonticPatientCardForm.tsx` и фикс `17` `cabinetStyles/*.css`.
+> - **Открытые хвосты:** `apps/web/src/tests/knowledgeBaseHub.test.ts` (`--accept-test-removal`); `scripts/check-staged-safety.mjs:449` (фильтр `soap` в `ANTI_BLIND_DEV_JARGON` даёт ложный триггер на имя TS-параметра `soap` вне UI); **`DENTE` в `packages/shared/src` = `33` брендированных файла** (`45` non-comment, `257` raw → `B91 ⏳`).
+>
+> **Предыдущий срез синхронизации `2026-12-30` (`HEAD = d360033497`):**
 > - **✅ `259ffabdfa` (`Batch54`, `8` ф., `67/67 ×2`, `7/7 mut`):** `apps/web/src/components/endo/studioModules/generateEndoCardPrintHtml.ts` переведён на `clinicTimezone` (предыдущий хвост `:22` закрыт!).
 > - **✅ `a6c9b0805d` (`Batch51`, `14` ф., `127/127 ×2`, `12/12 mut`):** проброс `clinicTimezone` в печать/календарь/ЗТЛ (`BookingCalendarExport`, `BookingConfirmationDetails/View`, `DentalLabReadyInClinicModal`, `useLabOrdersModals`).
 > - **Открытые CSS-хвосты документов (`2026-12-30`):** `apps/web/src/styles/dente-redesign.css:20,40-43` (`!important` на `.compact-top-button` и `.document-payload-collapsed-content` в `layer(legacy)` перебивает `layer(overrides)` `apps/web/src/styles/modules/dente/documents.css:2,10,17-24,27-32`); `apps/web/src/styles/documentStyles/documentsPayloadCard.css:53-60` (тёмный оверрайд `var(--teal-text)`).

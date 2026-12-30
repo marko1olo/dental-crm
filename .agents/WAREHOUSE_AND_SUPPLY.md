@@ -1,6 +1,12 @@
 # 📦 Warehouse, Supply Chain & Clinical Consumables Highway
 
-> **Срез синхронизации `2026-12-30` (`HEAD = 720592d4ef`):**
+> **Срез синхронизации `2026-12-30` (`HEAD = 5588bf7d75` — `B72/79/74` + `B70/65/62/54/52`):**
+> - **✅ `d8ff7d2d1b` (`Batch72`, `12` ф., `+342/-51`, `8/8 mut`):** удалён клон `readSterilizerJsonStrict` в пользу `readJsonPayloadStrict` (`sterilizerEquipmentFormApi.ts`), очищены `5` строк крафт-пакетов + `IND-CLASS5-MEDIS` SKU (`InventoryOperationsQuickGroup`, `sanpinCatalogData`, `PrinterSanpinForm`, `ScannerHeader`, `hardwareScannerEngine`), честный VK-бейдж до пробы.
+> - **✅ `452f8107d4` (`Batch79`, `12` ф., `8/8 mut`):** `useOrthopedicsChairsideActions` переведён на `quickWriteoffApiClient` (убран `allowOverdraft` из `.strict()` тела), починены `hygiene` `A16.07.051` и `orthopedicsAutonomyWave41`.
+> - **✅ `5b984f34a8` (`Batch74`, `38` ф., `8/8 mut`):** атомарная `ё` в `clinicalWriteoffMaterials.ts`, `orthodonticBoms.ts`, `surgicalBoms.ts`.
+> - **Открытые хвосты:** дубль-сверка `packages/shared/src/clinical/bundles/surgeryBundles.ts` и twin `orthopedicPresets.ts` (`apps/web/src/components/treatment-plans/bundlesPresets/orthopedicPresets.ts` vs `apps/web/src/components/visit/presets/orthopedicPresets.ts`).
+>
+> **Предыдущий срез синхронизации `2026-12-30` (`HEAD = 720592d4ef`):**
 > - **✅ `720592d4ef` (`Batch70`, `14` ф., `9/9 mut KILLED`, `tsc-shared Exit 0`):** снят мёртвый `inventory:writeoff` (`clinicEventBus.ts`). *Очередь `B79`: подключение **`warehouseBundleType`**.*
 > - **✅ `0ae91d9a5e` (`Batch65`, `14` ф., `+943/-488`, `7/7 mut`):** 2FP снос мёртвых **`apps/web/src/components/inventory/styles/warehouseStudio.css` (`324L`)** и **`apps/web/src/components/inventory/warehouse.css` (`6L`)** (`0` ссылок в TSX).
 > - **✅ `a10aa29965` (`Batch62`, `12` ф., `+344/-81`, `10/10 mut`):** удалены мёртвые события **`inventory:writeoff-batch`** и **`warehouse:material-deducted`** (`clinicEventBus.ts`, `EndodonticStudioModal.tsx`, `ChairsideEndoQuickBar.tsx`); списание объединено в **`endoMaterialsSync.ts`** (`generateUuidV7()`, пост-серверный `inventory:reload` + RQ invalidation, чистый `reason` без `"Soft Negative Stock"`).
