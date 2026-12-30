@@ -1,13 +1,17 @@
 # 08R — Единый защищённый ИИ-шлюз на Linux VPS (Sealed AI Gateway): архитектура, модель угроз, Runbook и досье реализации
 
-> **Срез `2026-12-30` (`HEAD = 6b78c07c4b`, сверка `ce76e653cc`):**
+> **Срез `2026-12-30` (`HEAD = d134816f1d`, `DocsSync-Wave21` — `B192` + `B195` ✅):**
+> - **✅ `d134816f1d` (`B192`, `8/8 mut`, `relay tsc OK`, `HEAD`):** динамический `resolveSlotDescriptor` в `apps/cloud-relay/src/services/manifestSigner.ts` (`RF_SAFE_SLOT_PROVIDERS` + `FOREIGN_CLOUD_MODEL_RE` по границе слова — фикс ложного `"gpt"` в `"yandexgpt-lite"`), честный `AI_VOICE_PROBE_UNSUPPORTED` в `networkIntegrationTesters.ts` (+ фикс утечки `groq` BYOK в Google). *В работе `B202`:* `apps/api/src/ai/modelManifestV2.ts:1170` (`rf_only`).
+> - **✅ `d81bec34c4` (`B195`, `9/9 mut`, `7/7 suites PASS`):** WebTruth Anthropic BYOK (`/v1/messages` + OpenAI-compat `/v1/chat/completions`, `maskKeysInText` + `clearTimeout` в `validateUniversalApiKeyLive`). *Хвосты:* `modelAdapters.ts:855-914`, `anthropic-workspace-id` / нативный `/v1/messages` SSE.
+>
+> *Предыдущий срез `2026-12-30` (`HEAD = 6b78c07c4b`, сверка `ce76e653cc`):*
 > - **✅ `ce76e653cc` (hot-reload allowlist в `apps/cloud-relay`):** добавлен `refreshAllowedModels()` (`apps/cloud-relay/src/routes/aiGateway.ts:574,605,626`) — список разрешённых моделей перечитывается на лету при обновлении `ModelManifestV2` без перезапуска процесса (`smartFallbacksAndGoogle13KeyPool6G.test.ts`).
 > - **🟡 Хвост `defaultAudioModel` (`aiGateway.ts:1018-1020,1093` → `manifestSigner.ts:605`):** при отсутствии `stt_live`-маршрута `getDefaultAudioModelId() ?? ""` отдаёт пустую строку `""` (проверить fail-closed ответ с явным кодом ошибки вместо пустого `model`).
 >
 > **Предыдущий срез `2026-12-27 (20:35)` (`HEAD = d7a5c39509`, ветка `main`):** **`c157e7ac1e`** выровнял `manifestSigner.ts:372` (`stt_live`) **и** `:600` (`stt_cloud_live`) с `DEFAULT_ALLOWED_MODELS` (`smartFallbacksAndGoogle13KeyPool6G.test.ts 11/11 ×2`, `relay tsc = 0`); **`a5c3b25b9c`** добавил `apps/cloud-relay/src/controlPlane/releaseRoutes.ts` (`fleetReleasesRoutesU3.test.ts`, `cloud-relay 21/21 ×2`). *Проверка в работе у `1e8f1c3b`:* `providerKeyPool.ts:62` (`BUDGET_OR_QUOTA_403_RE` на decimal-точку в `$7000.00`). Ранее **`ec8809ae00`** (`25` ф., `8/8` мутантов): `geminiLiveProxy.ts` сверяет `DEFAULT_ALLOWED_MODELS` ДО открытия upstream WS (`1008 MODEL_NOT_ALLOWED`, `0` биллинга до `upstreamOpened`) + снимает listeners на teardown; `providerKeyPool.ts` + `aiGateway.ts` классифицируют `402/403 budget/quota exceeded` в глобальный cooldown (1ч/24ч) и вырезают сырой `litellm`/`OpenrouterException` в `UPSTREAM_BUDGET_EXCEEDED`; `rfPolicyRouter.ts` изолирует `Cloptima k1=3 / k2=16` и контуры `audio`/`tts`/`live`. Закрытое предреализационное досье (`§1.2` и `§5`) — в [`_archive/08R_SEALED_VPS_AI_GATEWAY_ARCHITECTURE_AND_RUNBOOK_ARCHIVE.md`](./_archive/08R_SEALED_VPS_AI_GATEWAY_ARCHITECTURE_AND_RUNBOOK_ARCHIVE.md). В живом томе сохранены 100% команд Runbook (`docker-compose`, `Caddyfile`, `.env.example`, `systemd`, `deploy.sh`), модель угроз и боевые апстримы. **Фактический статус в `HEAD`:** `relayRouteAllowlist.ts:22` исправлен; созданы `geminiLiveProxy.ts`, `egressProxy.ts`, `usagePersistence.ts`, `sealedGatewayTransport.ts` и `deploy/sealed-vps/{docker-compose.yml,Caddyfile,dente-ai-gateway.service,deploy.sh}`. Коммитом `9a835380ed` добавлены `ca-certificates` в `apps/api/Dockerfile`, сеть `dente-api-egress-net` + опциональный mount публичного `RU_TRUSTED_CA_BUNDLE_PATH` (CA Минцифры) в `deploy/rf-prod/docker-compose.prod.yml` и TLS-проверки в `deploy/rf-prod/scripts/preflight-env-check.mjs`.
 
 
-> **Статус:** Архитектурный проект и верифицированное досье для реализации (Read-Only разведка завершена)
+> **Статус:** Архитектурный проект и проверенное досье для реализации (Read-Only разведка завершена)
 > **Дата:** `2026-12-21` (ветка `main`)
 > **Принцип SSOT (`8bf`):** Расширение существующего `@dental/cloud-relay` (`apps/cloud-relay/`), без создания дублирующего сервиса-клона.
 > **Связанные документы:** [`05B_DEEP_MINES_REMEDIATION_AND_CONTROL_PLANE_BLUEPRINT.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/05B_DEEP_MINES_REMEDIATION_AND_CONTROL_PLANE_BLUEPRINT.md), [`06_DEPLOYMENT_RUNBOOK_RF_AND_P0_SLIPPERY_FIX_CONTRACTS.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/06_DEPLOYMENT_RUNBOOK_RF_AND_P0_SLIPPERY_FIX_CONTRACTS.md), [`AI_ASSISTANT_RULES.md`](file:///C:/Clinic_MVP/dental-crm/.agents/AI_ASSISTANT_RULES.md)
@@ -138,7 +142,7 @@ flowchart LR
 
 ### 3.1. Почему на клиенте ноль провайдерских ключей (даже зашифрованных)
 
-Любой ключ внутри Electron `.exe`, `app.asar`, Android APK или веб-бандла — даже обфусцированный или зашифрованный симметричным ключом — расшифровывается в оперативной памяти клиентского процесса во время HTTP/WS-запроса и тривиально извлекается через DevTools, mitmproxy, `frida` или дамп памяти. Поэтому:
+Любой ключ внутри Electron `.exe`, `app.asar`, Android APK или веб-бандла — даже скрытый или зашифрованный симметричным ключом — расшифровывается в оперативной памяти клиентского процесса во время HTTP/WS-запроса и тривиально извлекается через DevTools, mitmproxy, `frida` или дамп памяти. Поэтому:
 - Клиент (`apps/web`, `electron`, `android`) **никогда** не получает и не хранит `GEMINI_API_KEY`, `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GROQ_API_KEY`, `YANDEX_API_KEY`, `GIGACHAT_API_KEY`, `SALUTESPEECH_API_KEY`.
 - Единственный секрет на стороне клиента — либо **короткоживущий подписанный токен сессии/устройства** (`TTL <= 24 ч`), либо **персональный Ed25519-ключ конкретного рабочего места/клиники**, который можно мгновенно отозвать без перевыпуска ключей провайдеров.
 
@@ -494,7 +498,7 @@ CONTROL_PLANE_DATABASE_URL=
   - `GET https://api.modular.com/v1/models` (`$0.00`, проверка здоровья пула ключей)
   - `POST https://api.modular.com/v1/chat/completions` (JSON + SSE + OpenAI `tools` / `tool_choice`)
 - **Аутентификация:** `Authorization: Bearer <MODULAR_API_KEY>` (формат `sk-mod-o-<org>-<hex>`)
-- **Живой каталог моделей (8 моделей, верифицировано на всех 13 ключах пула `200 OK`):**
+- **Живой каталог моделей (8 моделей, проверено на всех 13 ключах пула `200 OK`):**
   1. **`deepseek/deepseek-v4.1-flash-1214`** — **основная модель агентного харнесса DENTE** (в ответе возвращает `model: "deepseek-ai/DeepSeek-V4.1-Flash-1214"`, живая проба `tool_calls`: `HTTP 200`, `1891 ms`, корректный JSON-вызов `patient_search`, авто-кэширование `prompt_tokens_details.cached_tokens`, `completion_tokens_details.reasoning_tokens` и `message.reasoning_content`!).
   2. `deepseek/deepseek-v4.1-flash-1017` — резервная ревизия DeepSeek Flash.
   3. `qwen/qwen3.8-27b` — быстрый резерв / дешёвый суммаризатор для Tier-2 компакции.

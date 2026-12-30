@@ -23,15 +23,17 @@ This document describes the structure, data flows, and architectural conventions
 * 📋 **[AGENTS.md](file:///C:/Clinic_MVP/dental-crm/.agents/AGENTS.md)** — Core Identity, Standards, Mojibake Prevention Rules, and General Constraints.
 * 🗺️ **[INDEX.md](file:///C:/Clinic_MVP/dental-crm/.agents/INDEX.md)** — Central Documentation Index.
 * 📚 **[docs/README.md](file:///C:/Clinic_MVP/dental-crm/docs/README.md)** — Documentation Knowledge Hub & Specifications Gateway.
-* 🛣️ **[API_ROUTES_CATALOG.md](file:///C:/Clinic_MVP/dental-crm/.agents/API_ROUTES_CATALOG.md)** — Comprehensive Fastify API Routes Catalog (771 endpoints, 14 domains, Zod validation, RBAC, DB tables).
-* 🗄️ **[DATABASE.md](file:///C:/Clinic_MVP/dental-crm/.agents/DATABASE.md)** — PostgreSQL 18.4 engine, Drizzle ORM schema (**195 `pgTable`** across 79 schema files, **292 migrations** as of `2026-11-27`), RLS `withTenantReadCtx`/`withTenantWriteCtx`, `DENTETB2` full DR backup, and migration pipeline.
+> **Сверка путей и счётчиков (`2026-12-30`, `HEAD = d134816f1d`):** исторический обзор ниже частично обновлён. Живые SSOT-цифры — в [`API_ROUTES_CATALOG.md`](file:///C:/Clinic_MVP/dental-crm/.agents/API_ROUTES_CATALOG.md) (`1 469` `/api` маршрутов на срезе `2026-12-20`, `1 416` OpenAPI paths / `1 634` ops), [`DATABASE.md`](file:///C:/Clinic_MVP/dental-crm/.agents/DATABASE.md) (`324` `pgTable` в `105` файлах схем, `333` SQL-миграции до `0348` в базовом замере; актуальная вершина журнала — `0364`) и [`AI_ASSISTANT_RULES.md`](file:///C:/Clinic_MVP/dental-crm/.agents/AI_ASSISTANT_RULES.md). Старый `apps/api/src/routes/portal.ts` разбит на пакет `apps/api/src/routes/portal/index.ts`; `DirectShiftLauncher.tsx` удалён.
+
+* 🛣️ **[API_ROUTES_CATALOG.md](file:///C:/Clinic_MVP/dental-crm/.agents/API_ROUTES_CATALOG.md)** — Fastify API Routes Catalog (SSOT: `apps/api/openapi.generated.json` и `check:route-callers`).
+* 🗄️ **[DATABASE.md](file:///C:/Clinic_MVP/dental-crm/.agents/DATABASE.md)** — PostgreSQL 18.4 engine, Drizzle ORM schema (актуальные счётчики и `FORCE RLS` см. в `DATABASE.md`), `DENTETB2` full DR backup.
 * 💳 **[BILLING_AND_FINANCE.md](file:///C:/Clinic_MVP/dental-crm/.agents/BILLING_AND_FINANCE.md)** — 54-FZ fiscal receipts, cashboxes, family shared balances, and payment idempotency.
 * ⚕️ **[CLINICAL_RULES.md](file:///C:/Clinic_MVP/dental-crm/.agents/CLINICAL_RULES.md)** — Clinical rules engine, triggers matching, prerequisite checks, and warning/blocking actions.
 * 📞 **[TELEPHONY_AND_PORTAL.md](file:///C:/Clinic_MVP/dental-crm/.agents/TELEPHONY_AND_PORTAL.md)** — Mango/Zadarma/UIS Telephony webhooks, WebSocket broadcasts, Patient Portal OTP auth, and PWA setup.
 * 📄 **[DOCUMENTS_LIFECYCLE.md](file:///C:/Clinic_MVP/dental-crm/.agents/DOCUMENTS_LIFECYCLE.md)** — HTML-to-PDF rendering, Edge/Chrome headless spawning, and SHA-256 integrity document signing.
 * 💬 **[MESSENGERS.md](file:///C:/Clinic_MVP/dental-crm/.agents/MESSENGERS.md)** — Config schemas, API routes, hooks, UI panels, and setup rules for WhatsApp Cloud API & VK MAX bots.
 * 🧠 **[AI_ASSISTANT_RULES.md](file:///C:/Clinic_MVP/dental-crm/.agents/AI_ASSISTANT_RULES.md)** — Высшая конституция, правила поведения и T.A.R.S. протокол ИИ-ассистента DENTE.
-* 🏛️ **[AI_ASSISTANT_ARCHITECTURE.md](file:///C:/Clinic_MVP/dental-crm/.agents/AI_ASSISTANT_ARCHITECTURE.md)** — Архитектура ИИ-ассистента, 3 контура взаимодействия, Dual-Harness (Web vs Desktop) и 29 инструментов.
+* 🏛️ **[AI_ASSISTANT_ARCHITECTURE.md](file:///C:/Clinic_MVP/dental-crm/.agents/AI_ASSISTANT_ARCHITECTURE.md)** — Архитектура ИИ-ассистента, 3 контура взаимодействия, Dual-Harness (Web vs Desktop) и актуальный реестр инструментов (Frozen Core + `crm_discover`/`crm_call`).
 * 🖥️ **[AI_ASSISTANT_DESKTOP_MCP.md](file:///C:/Clinic_MVP/dental-crm/.agents/AI_ASSISTANT_DESKTOP_MCP.md)** — Архитектура десктопного харнесса (.EXE / Windows), файловый движок, фоновые задачи (schedule/manage_task), управление софтом томографов и аппаратный MCP-мост оборудования.
 * 🛡️ **[TEST_SUITES_INQUISITION_REGISTRY.md](file:///C:/Clinic_MVP/dental-crm/docs/testing/TEST_SUITES_INQUISITION_REGISTRY.md)** — Реестр Red Team инквизиции тестов, искоренение regex-проверок исходников (Ось №7 Мандата 8aj), ликвидация глотания ошибок и честный рантайм.
 
@@ -53,7 +55,7 @@ The backend is built with Fastify and uses Drizzle ORM for PostgreSQL interactio
 
 ### 🛣️ API Routes Highway Architecture
 All backend endpoints are modularized under `apps/api/src/routes/` and registered in `apps/api/src/server.ts`.
-For an exhaustive, machine-verified catalog of all 771 endpoints with method, path, handler, Zod schema, RBAC guards, and DB tables, see **[API_ROUTES_CATALOG.md](file:///C:/Clinic_MVP/dental-crm/.agents/API_ROUTES_CATALOG.md)**.
+For an exhaustive, machine-verified catalog of endpoints with method, path, handler, Zod schema, RBAC guards, and DB tables, see **[API_ROUTES_CATALOG.md](file:///C:/Clinic_MVP/dental-crm/.agents/API_ROUTES_CATALOG.md)** and `apps/api/openapi.generated.json`.
 
 #### Functional Domains (14 Subsystems):
 1.  Auth & Identity: Staff credentials, PIN switch, sessions, and guest patient OTP portal (`routes/auth.ts`, `routes/portal.ts`, `routes/staff.ts`).
@@ -112,7 +114,7 @@ DENTE integrates automated voice dictation for dental visits.
 ## 🗄️ Database Integration Layer (`apps/api/src/db`)
 
 *   Native PostgreSQL 18.4 Engine: Connected over TCP at `127.0.0.1:5432` via `pg.Pool`. Requires valid `DATABASE_URL`.
-*   Modular Drizzle Schema: `apps/api/src/db/schema.ts` re-exports domain schema modules under `apps/api/src/db/schema/` (79 files defining **195 `pgTable`** entities, 292 SQL migrations in `apps/api/drizzle/` as of `2026-11-27`; 24 dead tables dropped in `0303` / `58aecfe055`).
+*   Modular Drizzle Schema: `apps/api/src/db/schema.ts` re-exports domain schema modules under `apps/api/src/db/schema/` (actual table and migration counts live in [`DATABASE.md`](file:///C:/Clinic_MVP/dental-crm/.agents/DATABASE.md)).
 *   ALS Proxy Client & Phase-1 Trap: `db` (`apps/api/src/db/client.ts`) proxies queries directly to the active `AsyncLocalStorage` transaction opened by `withTenantReadCtx`/`withTenantWriteCtx`/`withTenantCtx` and flags unscoped tenant accesses under `strictUnscopedDbTrapStorage`.
 
 ---
@@ -135,4 +137,4 @@ The frontend is a Single Page Application (SPA) built with React 19 and Vite.
 To prevent route-change lags in the custom UI shell, all core views (Schedule, Patients, Documents, Finance, Communications, Settings) are imported at app initialization.
 * **Shared Route Contracts (`packages/shared/src/navigation/workspaceRoutes.ts`):** Defines `PrimaryWorkspaceView`, `WorkspaceOverlayStudio`, `ResolvedClinicRoute`, and `TopLevelSurface`.
 * **Unified URL Resolver & Top-Level Contours (`apps/web/src/router/routeResolver.ts`, `TopLevelSurfaceRouters.tsx`):** `main.tsx` mounts strictly 3 isolated top-level contours (`public_portal`, `aux_display`, `clinic_workspace`), keeping `AppShell` and `AppNavigationShell` persistent across deep-link studios.
-* **Event Bus & Depth-1 Studio Overlay Host (`apps/web/src/lib/clinicEventBus.ts`, `apps/web/src/components/appLayout/WorkspaceStudioOverlayHost.tsx`):** Replaces 35 standalone `<Direct*Launcher />` wrappers with a single flat `depth = 1` overlay host, keyed remount on `patientId`, and zero fake fallback patients (preserving `DirectShiftLauncher.tsx` for `#shift-closing`).
+* **Event Bus & Depth-1 Studio Overlay Host (`apps/web/src/lib/clinicEventBus.ts`, `apps/web/src/components/appLayout/WorkspaceStudioOverlayHost.tsx`):** Replaces legacy standalone `<Direct*Launcher />` wrappers with a single flat `depth = 1` overlay host, keyed remount on `patientId`, and zero fake fallback patients (`DirectShiftLauncher.tsx` removed).

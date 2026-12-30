@@ -1,7 +1,10 @@
 # 🛣️ Fastify API Routes Catalog & Highway Architecture — DENTE Dental CRM
 
-> **Срез `2026-12-30` (`HEAD = 472deaafdb`, `DocsSync-Wave20` — `B181` ✅ + `B170` ✅):**
-> - **✅ `734960a86f` (`Batch181`, `16/16 mut`, `2× PASS`):** **`0` оставшихся** легаси OpenAPI/Zod header-схем `organizationid`/`x-organization-id` в `apps/api/src/routes` и `apps/web/src` (`16 → 0`; Sber `resolveSberOrderOrganizationId`, `FORCE RLS` spoof-тест + `n3EmptyKey` `400`, `check-route-factories PASS`). *В работе `B194`:* `routes/mdlp.test.ts:51`, `routes/sync.test.ts:77`, `reservationMutationSchema` (`scheduleTimeReservationsRoutes.ts:55`), `templateSync*` (`templateManagerRoutes.ts:58,72`).
+> **Срез `2026-12-30` (`HEAD = 6e642246e7`, `DocsSync-Wave21` — `B185` + `B194` + `B192` + `B181` + `B170` ✅):**
+> - **✅ `6e642246e7` (`Batch185`, `10/10 mut`, `7/7 ×2 FORCE RLS`):** закрыты `11` находок `B170` в `portal/payments/*` (`409 DuplicatePaymentConflict + audit`, B-tree PK `eq(...)`, `preSberTx.invoiceId !== preInv.id` до банка, честные `502/503` vs `402`, `409 CardOrderAlreadyPending`). *В работе `B204`:* `portalTaxCertRoutes`, `sberbankPayRoute:277`, `role9:748`.
+> - **✅ `0683b50bf1` (`Batch194`, `6/6 mut`, `29/29 ×2`):** 2FP-удалены `2` мёртвых header-константы (`scheduleTimeReservationsRoutes.ts:55`, `templateManagerRoutes.ts:58,72`), `mdlp.test.ts` и `sync.test.ts` переведены на подписанный `issueStaffSession` + `FORCE RLS` spoof-проверки. *Остаток:* `85` не-spoof API-тестов / `180` вхождений `x-organization-id` (`B201`: 5 тестов в работе).
+> - **✅ `d134816f1d` (`Batch192`, `8/8 mut`):** `networkIntegrationTesters.ts` возвращает честный `AI_VOICE_PROBE_UNSUPPORTED` для непроверенных STT-проб (+ фикс утечки `groq` settings BYOK в Google).
+> - **✅ `734960a86f` (`Batch181`, `16/16 mut`, `2× PASS`):** **`0` оставшихся** легаси OpenAPI/Zod header-схем `organizationid`/`x-organization-id` в `apps/api/src/routes` и `apps/web/src` (`16 → 0`; Sber `resolveSberOrderOrganizationId`, `FORCE RLS` spoof-тест + `n3EmptyKey` `400`, `check-route-factories PASS`).
 > - **✅ `d721ba2f0d` (`Batch170`, `10/11 mut`, `FORCE RLS` M1):** `portalPaymentsRoutes.ts` разбит на `51L` (`46` non-empty) фасад + `5` DAG-модулей в `apps/api/src/routes/portal/payments/` (`4` маршрута без изменений).
 >
 > *Предыдущий срез `2026-12-30` (`HEAD = da32d733e5`, `DocsSync-Wave19` — `B167` + `B168` + `B173` + `B160` ✅):*

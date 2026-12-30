@@ -1,5 +1,7 @@
 # ПЛАН И РУКОВОДСТВО ПО ВНЕДРЕНИЮ 3D-СКАНЕРОВ RUNYES И ВИЗИОГРАФОВ XVSENSOR В DENTE CRM
 
+> **Сверка путей (`2026-12-30`, `HEAD = d134816f1d`):** `apps/api/src/services/scanner/scannerLodGenerator.ts`, `apps/api/src/routes/intraoralScansRoutes.ts` и `apps/web/src/components/imaging/dental3d/` (`dental3dSceneEngine.ts`, `Dental3dToolbar.tsx` и др., вместо несуществующего `DentalJaw3DViewer.tsx`) **уже существуют в репозитории**; `rvgViewerEngine.ts` находится в `apps/web/src/components/imaging/rvgViewerEngine.ts` (а не в `components/radiology/`).
+
 > ДОКУМЕНТ: Пошаговая инженерная дорожная карта и руководство по интеграции аппаратных данных интраорального сканирования и радиовизиографии в кодовую базу монорепозитория DENTE CRM (`packages/shared`, `apps/api`, `apps/web`).  
 > ОСНОВАНО НА РЕАЛЬНЫХ ДАННЫХ: Извлеченные базы данных `workspace2.0.db` и `xvsensor_XPECT.Mammo.db`, CLI-утилиты `AssbinTool.exe` и `MeshSimplify.exe`, доменные модели `dental_domain_models.cs`.
 
@@ -89,7 +91,7 @@ flowchart LR
    - Автоматическая синхронизация с `OrthopedicsVitaShadePicker.tsx`: при выборе цвета в сканере оттенок Vita подставляется в наряд зубного техника.
    - Вывод PDF-наряда зуботехнической лаборатории в `OrthopedicPassportA4Modal.tsx`.
 
-3. **Интеграция калибровок визиографа в `rvgViewerEngine.ts`:**
+3. **Интеграция калибровок визиографа в `apps/web/src/components/imaging/rvgViewerEngine.ts`:**
    - Применить аппаратные параметры из `xvsensor_XPECT.Mammo.db`:
      - Динамический диапазон серого: `Window Width = 10`
      - Яркость/уровень: `Window Level = 5`
@@ -106,7 +108,7 @@ flowchart LR
      pyinstaller --onefile --noconsole --name "dental-sync-daemon" crm_ingest_watcher.py
      ```
 2. Установка на кресельный моноблок сканера:
-   - Мониторит папку: `C:\Users\Dentalia\Desktop\Сканы пациентов\`
+   - Отслеживает папку: `C:\Users\Dentalia\Desktop\Сканы пациентов\`
    - Автоматический запуск при старте Windows через автозагрузку или службу `sc.exe`.
    - При завершении сканирования файл отправляется в CRM без единого клика со стороны врача.
 

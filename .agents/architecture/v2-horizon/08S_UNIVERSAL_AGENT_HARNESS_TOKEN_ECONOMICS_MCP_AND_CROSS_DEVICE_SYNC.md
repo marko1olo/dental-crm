@@ -1,6 +1,10 @@
 # Том 08S — Универсальный Agent Harness v2: экономика токенов (DeepSeek / мульти-LLM Relay), модульный MCP, 3 среды и кросс-девайсная синхронизация
 
-> **Синхронизация `2026-12-30` (`HEAD = 472deaafdb`, `DocsSync-Wave20` — `B177` + `B183` + `B184` + `B186` ✅):**
+> **Синхронизация `2026-12-30` (`HEAD = d134816f1d`, `DocsSync-Wave21` — `B192` + `B195` + `B177` + `B183` + `B184` + `B186` ✅):**
+> - **✅ `d134816f1d` (`Batch192`, `8/8 mut`, `relay tsc OK`, `HEAD`):** динамический `resolveSlotDescriptor` в `apps/cloud-relay/src/services/manifestSigner.ts` (`RF_SAFE_SLOT_PROVIDERS` + `FOREIGN_CLOUD_MODEL_RE`), честный `AI_VOICE_PROBE_UNSUPPORTED` + фикс утечки `groq` BYOK в `networkIntegrationTesters.ts`. *В работе `B202`:* `modelManifestV2.ts:1170` (`rf_only`).
+> - **✅ `d81bec34c4` (`Batch195`, `9/9 mut`, `7/7 suites PASS`):** WebTruth Anthropic BYOK (`/v1/messages` + OpenAI-compat `/v1/chat/completions`, `include_usage`, `maskKeysInText` + `clearTimeout`). *Хвосты:* `modelAdapters.ts:855-914`, `anthropic-workspace-id` / нативный `/v1/messages` SSE.
+>
+> *Предыдущая синхронизация `2026-12-30` (`HEAD = 472deaafdb`, `DocsSync-Wave20` — `B177` + `B183` + `B184` + `B186` ✅):*
 > - **✅ `472deaafdb` (`Batch186`, `9/9 mut`, `6/6 ×2`, `@dental/shared` rebuilt):** P0 BYOK key leak в `agentRouterCore.ts` (stream+non-stream fail-closed + блок Google/Cloptima hijack), дедуп `ModelCapabilitiesEntrySchema` → `@dental/shared/ai`. *В работе `B195`:* Anthropic BYOK (`/v1/chat/completions` vs `/v1/messages`).
 > - **✅ `4e58599dfc` (`Batch183`, `9/9 mut`, `relay tsc OK`):** `parseStrictJsonEnv` на `5` JSON env в `cloud-relay/src/server.ts`, `evictedModelIds`, manifest-driven `resolveFailoverModelId` (+`AI_GATEWAY_FAILOVER_MODEL_ALIASES_JSON`), `runnerLayoutDdl.test.ts` **`9.4s → 1.15s` (~8×)**. *Хвост:* `slots.*` auto-sync в `manifestSigner.ts:708-735`.
 > - **✅ `f58e6f3176` (`Batch177`, `9/9 mut`, `2× PASS`):** P0 fail-closed BYOK без Base URL (`modelAdapters.ts:833`), ветка `openrouter` (`clinicalModelRouter.ts:394-404`), `AI_PROVIDER_ID_SCHEMA` на `agentChatRoutes.ts:47,183`.

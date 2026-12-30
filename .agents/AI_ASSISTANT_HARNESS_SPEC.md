@@ -1,7 +1,7 @@
 # 🏛️ СПЕЦИФИКАЦИЯ АГЕНТНОГО ХАРНЕССА И ДВИЖКА REACT ИИ DENTE (AI AGENT HARNESS & REACT ENGINE SPECIFICATION)
 
 > 🧭 **Навигация:** [🗺️ Главный Индекс (.agents/INDEX.md)](file:///C:/Clinic_MVP/dental-crm/.agents/INDEX.md) | [🔨 ВЫСШАЯ КОНСТИТУЦИЯ (THE_HAMMER_MASTER_PROMPT.md)](file:///C:/Clinic_MVP/dental-crm/.agents/THE_HAMMER_MASTER_PROMPT.md) | [📜 Конституция Правил ИИ (.agents/AI_ASSISTANT_RULES.md)](file:///C:/Clinic_MVP/dental-crm/.agents/AI_ASSISTANT_RULES.md) | [🛠️ Полный Реестр Инструментов (.agents/AI_ASSISTANT_TOOL_REGISTRY.md)](file:///C:/Clinic_MVP/dental-crm/.agents/AI_ASSISTANT_TOOL_REGISTRY.md) | [🏗️ Общая Архитектура (.agents/AI_ASSISTANT_ARCHITECTURE.md)](file:///C:/Clinic_MVP/dental-crm/.agents/AI_ASSISTANT_ARCHITECTURE.md) | [🖥️ Десктопный Харнесс и MCP (.agents/AI_ASSISTANT_DESKTOP_MCP.md)](file:///C:/Clinic_MVP/dental-crm/.agents/AI_ASSISTANT_DESKTOP_MCP.md)  
-> Канонический статус: Центральный технический эталон архитектуры автономного агентного харнесса, протокола ReAct (Reasoning + Acting), потоковой передачи Server-Sent Events (SSE), двухфазного подтверждения операций и отказоустойчивости когнитивного ядра DENTE Dental CRM.  
+> Канонический статус: историческая базовая спецификация (`2026-12-16`, проверено `2026-12-30` на `HEAD = d134816f1d`). **Актуальная эволюция** (`Frozen Core` + `crm_discover`/`crm_call`, `sessionLifecycle.ts` разбит на `sessionLifecycle/*`, **`21` когнитивный закон** без калькуляторов токсичности анестезии по Мандату `8y`, серверный `ModelManifestV2`) описана в [`.agents/AI_ASSISTANT_RULES.md`](file:///C:/Clinic_MVP/dental-crm/.agents/AI_ASSISTANT_RULES.md) и [`08S_UNIVERSAL_AGENT_HARNESS_TOKEN_ECONOMICS_MCP_AND_CROSS_DEVICE_SYNC.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/08S_UNIVERSAL_AGENT_HARNESS_TOKEN_ECONOMICS_MCP_AND_CROSS_DEVICE_SYNC.md). Пример `calculate_anesthesia` ниже — историческая схема до удаления модуля (`8y`).
 > Философия разработки: Никаких мокапов, синтетических заглушек и процедурных симуляций. Агентный движок DENTE спроектирован по стандартам передовых открытых агентных платформ (Cline, OpenHands, Goose, Aider, Antigravity Harness) с бескомпромиссной специализацией на доказательной амбулаторной стоматологии РФ (СтАР, ЕГИСЗ, клинические протоколы, касса, FDI 11–48/51–85) и суверенитете врача (Мандаты 8e и 8n).
 
 ---
@@ -170,7 +170,7 @@ stateDiagram-v2
 - Включает 15 когнитивных законов клинического мышления (`clinicalCognitiveCore.ts`): аудит скрытых предпосылок, доказательная медицина (EBM), радар слепых зон, шоковая рационализация, T.A.R.S. протокол честности 100%.
 - Подключает специфическую директиву среды выполнения (`web_browser` vs `desktop_native`).
 - Инъецирует активный контекст пациента (`patientId`), позволяя агенту обращаться к ЭМК без лишних переспрашиваний.
-- Запрещает сикофантию («Рад помочь!», «Отличный вопрос!») и требует входа сразу в клиническую суть.
+- Запрещает угодливые формулы (клинические примеры в правилах `AI_ASSISTANT_RULES.md`) и требует входа сразу в клиническую суть.
 
 ---
 

@@ -1,7 +1,9 @@
 # 💰 Billing, 54-FZ Fiscal Cashiering & Integrations Highway
 
-> **Срез синхронизации `2026-12-30` (`HEAD = 472deaafdb`, `DocsSync-Wave20` — `B181` + `B186` + `B170` + `B174` + `B175` ✅):**
-> - **✅ `472deaafdb` (`Batch186`, `9/9 mut`, `6/6 ×2`, `@dental/shared` rebuilt):** `packages/shared/src/finance/treatmentBudgetEngine.ts:456` (`hardcoded_year_array_or_default: 1 → 0`, `check-systemic-hygiene = 0`). *Хвост:* `treatmentBudgetEngine.ts:705` (`DEFAULT_CLINIC_TIMEZONE` в A4).
+> **Срез синхронизации `2026-12-30` (`HEAD = 6e642246e7`, `DocsSync-Wave21` — `B185` + `B195` + `B181` + `B186` + `B170` + `B174` ✅):**
+> - **✅ `6e642246e7` (`Batch185`, `10/10 mut`, `7/7 ×2 FORCE RLS`):** закрыты `11` находок `B170` в `portal/payments/*` (`409 DuplicatePaymentConflict + audit`, `paidAmountKopecks` + `"deposited"`, `toSafeKopecksNumber`, `preSberTx.invoiceId !== preInv.id` до банка, `409 CardOrderAlreadyPending`). *В работе `B204`:* `portalTaxCertRoutes`, `sberbankPayRoute:277`, `role9:748`.
+> - **✅ `d81bec34c4` (`Batch195`, `9/9 mut`, `7/7 suites PASS`, `@dental/shared` rebuilt):** в `generateStatutoryEstimateA4Html` (`packages/shared/src/finance/treatmentBudgetEngine.ts`) добавлена опция `options.clinicTimezone` (убран жёсткий `DEFAULT_CLINIC_TIMEZONE` на печатной A4-смете).
+> - **✅ `472deaafdb` (`Batch186`, `9/9 mut`, `6/6 ×2`, `@dental/shared` rebuilt):** `packages/shared/src/finance/treatmentBudgetEngine.ts:456` (`hardcoded_year_array_or_default: 1 → 0`, `check-systemic-hygiene = 0`).
 > - **✅ `734960a86f` (`Batch181`, `16/16 mut`):** снят легаси header `organizationid` в `payments/sberWebhook/index.ts:28` (`0` left в `apps/api/src/routes`).
 > - **✅ `d721ba2f0d` (`Batch170`, `10/11 mut`, `FORCE RLS` M1):** `portalPaymentsRoutes.ts` (`1050L → 51L` / `46` non-empty + `5` DAG-модулей в `apps/api/src/routes/portal/payments/`), `computeInvoiceNetPaidKopecks` (`BigInt`, `portalPaymentQueries.ts`), фикс `ROT-058` в `handleGetPaymentStatus`. *`11` находок в работе `B185`.*
 > - **✅ `e296cd9f06` (`Batch174`, `12/12 mut`, `4/4 ×2`):** снят последний hex-фолбэк `FinanceToolbarLeft.tsx:73` (`var(--ok-fg)`), сброшены `6` семантических `-fg` токенов для A4-печати.
