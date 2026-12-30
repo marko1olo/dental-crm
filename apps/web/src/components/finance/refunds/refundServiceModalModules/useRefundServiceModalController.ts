@@ -17,9 +17,9 @@ import {
 	isPlainRecord,
 	unwrapApiEnvelope,
 } from "../../../../lib/apiResponseHandler";
-import { denteClinicalMutationHeaders } from "../../../../lib/denteRequestHeaders";
 import { showToast } from "../../../GlobalToast";
 import { clientLogger } from "../../../../services/logging/clientLogger";
+import { createCashboxRefundResponseApi } from "../../../../services/patientsApi";
 import { isDemoShowcaseMode } from "../../../../lib/demoMode.js";
 import { StaffActionAuditService } from "../../../../services/audit/staffActionAuditService";
 import { KktLanPrinterService } from "../../../../services/hardware/kktLanPrinter";
@@ -123,16 +123,10 @@ export interface ExecuteCashboxRefundResult {
 export async function executeCashboxRefundApiCall(
 	params: BuildCashboxRefundRequestBodyParams & { readonly fnSerial?: string | undefined },
 ): Promise<ExecuteCashboxRefundResult> {
-	const headers = denteClinicalMutationHeaders({
-		"Content-Type": "application/json",
-		"Idempotency-Key": params.clientMutationId,
-	});
 	const refundCashboxPayload = buildCashboxRefundRequestBody(params);
 
-	const res = await fetch("/api/cashbox/refund", {
-		method: "POST",
-		headers,
-		body: JSON.stringify(refundCashboxPayload),
+	const res = await createCashboxRefundResponseApi(refundCashboxPayload, {
+		idempotencyKey: params.clientMutationId,
 	});
 
 	if (res.ok) {
@@ -173,7 +167,7 @@ export async function executeCashboxRefundApiCall(
 			error: String(parseErr),
 		}, { module: "Finance" });
 	}
-	clientLogger.warn("[useRefundServiceModalController] /api/cashbox/refund returned error status", {
+	clientLogger.warn("[useRefundServiceModalController] cashbox refund returned error status", {
 		status: res.status,
 		errData,
 	}, { module: "Finance" });

@@ -6,8 +6,7 @@ import {
 	readApiErrorPayload,
 	sanitizeServerErrorMessage,
 } from "../../../lib/apiResponseHandler.js";
-import { denteClinicalMutationHeaders } from "../../../lib/denteRequestHeaders.js";
-import { stornoInventoryApi } from "../../../services/inventoryApi.js";
+import { adjustInventoryStockRawApi, stornoInventoryApi } from "../../../services/inventoryApi.js";
 import { logger } from "../../../utils/logger.js";
 import { parseStrictFiniteNumber } from "../../../utils/strictNumberParsing.js";
 import { showToast } from "../../GlobalToast.js";
@@ -106,15 +105,13 @@ export async function submitInventoryStockAdjustment({
 	const adjustment = adjustType === "in" ? parsedAmount : -parsedAmount;
 
 	try {
-		const res = await fetch(
-			`/api/inventory/${encodeURIComponent(effectiveOrgId)}/${encodeURIComponent(item.id)}/stock`,
+		const res = await adjustInventoryStockRawApi(
+			effectiveOrgId,
+			item.id,
+			{ adjustment, allowOverdraft: true },
 			{
-				method: "PATCH",
-				headers: denteClinicalMutationHeaders({
-					...getHeaders({ "Content-Type": "application/json" }),
-					"Idempotency-Key": idempotencyKey,
-				}),
-				body: JSON.stringify({ adjustment, allowOverdraft: true }),
+				headers: getHeaders({ "Content-Type": "application/json" }),
+				idempotencyKey,
 			},
 		);
 

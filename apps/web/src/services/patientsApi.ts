@@ -911,16 +911,25 @@ export async function createFinancePaymentApi(
 	return readJsonPayloadStrict(res, "Ошибка проведения финансовой операции");
 }
 
-export async function createCashboxRefundApi(
+export async function createCashboxRefundResponseApi(
 	payload: Record<string, unknown>,
 	options?: PatientsRequestOptions,
-): Promise<unknown> {
-	const res = await fetch("/api/cashbox/refund", {
+): Promise<Response> {
+	const fetcher = options?.fetchImpl ?? fetch;
+	const prefix = options?.apiUrlPrefix ? options.apiUrlPrefix.replace(/\/+$/, "") : "";
+	return fetcher(`${prefix}/api/cashbox/refund`, {
 		method: "POST",
 		headers: buildPatientsMutationHeaders(options?.headers, options?.idempotencyKey),
 		body: JSON.stringify(payload),
 		...(options?.signal ? { signal: options.signal } : {}),
 	});
+}
+
+export async function createCashboxRefundApi(
+	payload: Record<string, unknown>,
+	options?: PatientsRequestOptions,
+): Promise<unknown> {
+	const res = await createCashboxRefundResponseApi(payload, options);
 	return readJsonPayloadStrict(res, "Ошибка списания аванса");
 }
 

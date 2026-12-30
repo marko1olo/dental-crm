@@ -609,16 +609,29 @@ export async function confirmTelegramFamilyAppointmentApi(
 	return { ok: res.ok, status: res.status };
 }
 
-export async function fetchPublicBookingConfigApi(
+export async function fetchPublicBookingClinicInfoResponseApi(
 	orgId: string,
-): Promise<Record<string, unknown> | null> {
-	const res = await fetch(
-		apiPath(`/api/public/booking/${encodeURIComponent(orgId)}/clinic-info`),
+	options?: { readonly signal?: AbortSignal | undefined },
+): Promise<Response> {
+	const trimmedOrg = orgId.trim();
+	if (!trimmedOrg) {
+		throw new HttpResponseError("Не указана клиника для загрузки расписания.", 400);
+	}
+	return fetch(
+		apiPath(`/api/public/booking/${encodeURIComponent(trimmedOrg)}/clinic-info`),
 		{
 			method: "GET",
 			headers: { Accept: "application/json" },
+			...(options?.signal ? { signal: options.signal } : {}),
 		},
 	);
+}
+
+export async function fetchPublicBookingConfigApi(
+	orgId: string,
+	options?: { readonly signal?: AbortSignal | undefined },
+): Promise<Record<string, unknown> | null> {
+	const res = await fetchPublicBookingClinicInfoResponseApi(orgId, options);
 	if (!res.ok) {
 		return null;
 	}

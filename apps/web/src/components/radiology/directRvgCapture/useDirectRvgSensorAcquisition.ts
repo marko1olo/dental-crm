@@ -19,6 +19,7 @@ import {
 import type { RvgSensorDeviceOption } from "./types";
 import { VisiographPacsWatcherService } from "../../../services/hardware/visiographPacsWatcher";
 import { useWebsocket } from "../../../hooks/useWebsocket";
+import { resolveClinicWsUrl } from "../../../lib/wsUrlResolver";
 
 export interface UseDirectRvgSensorAcquisitionProps {
 	readonly initialImageUrl?: string | undefined;
@@ -60,13 +61,7 @@ export function useDirectRvgSensorAcquisition({
 	const [isCatalogOpen, setIsCatalogOpen] = useState<boolean>(false);
 
 	// WebSocket connection for real-time IMAGING_STUDY_INGESTED broadcast (<50ms auto-capture)
-	const wsUrl = useMemo(() => {
-		const configured = import.meta.env?.VITE_WS_URL;
-		if (configured) return configured;
-		if (typeof window === "undefined") return "";
-		const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
-		return `${protocol}//${window.location.host}/api/ws/schedule`;
-	}, []);
+	const wsUrl = useMemo(() => resolveClinicWsUrl("/api/ws/schedule"), []);
 
 	const { lastMessage } = useWebsocket(wsUrl);
 

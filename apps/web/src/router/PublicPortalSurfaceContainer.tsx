@@ -13,6 +13,7 @@ import { isPlainRecord, unwrapApiEnvelope } from "../lib/apiResponseHandler.js";
 import type { PublicPortalRoute } from "../lib/publicPortalRoute.js";
 import { lazyWithRetry } from "../lib/lazyWithRetry.js";
 import { clientLogger } from "../services/logging/clientLogger.js";
+import { fetchPublicBookingClinicInfoResponseApi } from "../services/portalApi.js";
 
 const GuestLabPortal = lazyWithRetry(() =>
 	import("../GuestLabPortal.js").then((m) => ({ default: m.GuestLabPortal })),
@@ -128,10 +129,9 @@ function useResolvedPublicClinicMeta(organizationIdOrSlug: string | null) {
 		setIsNotFound(false);
 		void (async () => {
 			try {
-				const res = await fetch(
-					`/api/public/booking/${encodeURIComponent(trimmedTarget)}/clinic-info`,
-					{ signal: controller.signal },
-				);
+				const res = await fetchPublicBookingClinicInfoResponseApi(trimmedTarget, {
+					signal: controller.signal,
+				});
 				if (controller.signal.aborted) return;
 				if (!res.ok) {
 					setResolved(null);

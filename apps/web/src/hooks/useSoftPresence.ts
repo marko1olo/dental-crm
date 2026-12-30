@@ -14,6 +14,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useWebsocket } from "./useWebsocket";
 import { safeLocalStorageGetItem } from "../lib/safeLocalStorage";
+import { resolveClinicWsUrl } from "../lib/wsUrlResolver";
 import { logger } from "../utils/logger";
 
 export interface SoftPeerPresence {
@@ -49,11 +50,7 @@ export interface UseSoftPresenceResult {
 }
 
 function resolveWsUrl(): string {
-	const configured = import.meta.env?.VITE_WS_URL;
-	if (configured) return configured;
-	if (typeof window === "undefined") return "";
-	const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
-	return `${protocol}//${window.location.host}/api/ws/schedule`;
+	return resolveClinicWsUrl("/api/ws/schedule");
 }
 
 /**

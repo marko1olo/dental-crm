@@ -5,6 +5,7 @@ import { showToast } from "../components/GlobalToast";
 import type { TargetSlotInfo } from "../components/schedule/waitlist/waitlistTypes";
 import { emitClinicEvent } from "../lib/clinicEventBus";
 import { onClinicEvent } from "../lib/clinicEventBus";
+import { resolveClinicWsUrl } from "../lib/wsUrlResolver";
 
 /**
  * Подписка расписания на живые обновления.
@@ -45,15 +46,7 @@ const REFRESH_DEBOUNCE_MS = 600;
 export function useScheduleRealtime(
 	onScheduleChanged: (() => void) | undefined,
 ) {
-	const wsUrl = (() => {
-		const configured = import.meta.env?.VITE_WS_URL;
-		if (configured) return configured;
-		if (typeof window === "undefined") return "";
-		// Через хост страницы, а не жёстко на :4100: так работает и прокси
-		// разработки, и боевая сборка за одним доменом.
-		const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
-		return `${protocol}//${window.location.host}/api/ws/schedule`;
-	})();
+	const wsUrl = resolveClinicWsUrl("/api/ws/schedule");
 
 	const { lastMessage } = useWebsocket(wsUrl);
 

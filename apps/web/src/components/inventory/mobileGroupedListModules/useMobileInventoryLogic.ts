@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from "react";
 import { generateUuidV7 } from "@dental/shared";
-import { denteClinicalMutationHeaders } from "../../../lib/denteRequestHeaders.js";
+import { adjustInventoryStockRawApi } from "../../../services/inventoryApi.js";
 import { showToast } from "../../GlobalToast.js";
 import { clientLogger } from "../../../services/logging/clientLogger.js";
 import { parseStrictFiniteNumber } from "../../../utils/strictNumberParsing.js";
@@ -115,15 +115,15 @@ export function useMobileInventoryLogic(
 			if (onQuickDeduct) {
 				await onQuickDeduct(item, 1);
 			} else {
-				const headers = denteClinicalMutationHeaders({
-					...(getHeaders ? getHeaders({ "Content-Type": "application/json" }) : { "Content-Type": "application/json" }),
-					"Idempotency-Key": generateUuidV7(),
-				});
-				const res = await fetch(`/api/inventory/${organizationId}/${item.id}/stock`, {
-					method: "PATCH",
-					headers,
-					body: JSON.stringify({ adjustment: -1, allowOverdraft: true, reason: "Быстрое списание у кресла врача" }),
-				});
+				const res = await adjustInventoryStockRawApi(
+					organizationId,
+					item.id,
+					{ adjustment: -1, allowOverdraft: true, reason: "Быстрое списание у кресла врача" },
+					{
+						headers: getHeaders ? getHeaders({ "Content-Type": "application/json" }) : undefined,
+						idempotencyKey: generateUuidV7(),
+					},
+				);
 				if (res.ok) {
 					const isDeficit = item.stockQuantity <= 1;
 					showToast(

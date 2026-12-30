@@ -10,6 +10,7 @@ import { isPlainRecord, readApiErrorMessage, unwrapApiEnvelope } from "../lib/ap
 import { denteClinicalMutationHeaders, denteClinicalReadHeaders } from "../lib/denteRequestHeaders";
 import { generateUuidV7 } from "@dental/shared";
 import { clientLogger } from "../services/logging/clientLogger";
+import { fetchPublicBookingClinicInfoResponseApi } from "../services/portalApi";
 import {
 	BRAND_COLOR_PALETTES,
 	type DocumentBrandColor,
@@ -465,25 +466,27 @@ export function ClinicBrandingProvider({
 
 		const shouldFetchStaff = mode === "staff" && hasSessionAuthHeaders();
 		const orgIdClean = organizationId?.trim() || "";
-		const targetUrl = shouldFetchStaff
-			? "/api/settings/branding"
-			: orgIdClean
-				? `/api/public/booking/${encodeURIComponent(orgIdClean)}/clinic-info`
-				: mode === "public"
-					? "/api/public/booking/default-clinic?allowDefault=1"
-					: null;
-
-		if (!targetUrl) return;
+		if (!shouldFetchStaff && !orgIdClean && mode !== "public") return;
 
 		setIsLoading(true);
 		setError(null);
 		const controller = new AbortController();
 		try {
-			const res = await fetch(targetUrl, {
-				method: "GET",
-				headers: shouldFetchStaff ? denteClinicalReadHeaders() : { Accept: "application/json" },
-				signal: controller.signal,
-			});
+			const res = shouldFetchStaff
+				? await fetch("/api/settings/branding", {
+						method: "GET",
+						headers: denteClinicalReadHeaders(),
+						signal: controller.signal,
+					})
+				: orgIdClean
+					? await fetchPublicBookingClinicInfoResponseApi(orgIdClean, {
+							signal: controller.signal,
+						})
+					: await fetch("/api/public/booking/default-clinic?allowDefault=1", {
+							method: "GET",
+							headers: { Accept: "application/json" },
+							signal: controller.signal,
+						});
 			if (!res.ok) {
 				setError(`Не удалось загрузить оформление клиники (${res.status})`);
 				return;

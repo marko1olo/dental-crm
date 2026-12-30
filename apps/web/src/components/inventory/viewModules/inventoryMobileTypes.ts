@@ -1,6 +1,7 @@
 import type React from "react";
 import { generateUuidV7 } from "@dental/shared";
-import { denteClinicalMutationHeaders } from "../../../lib/denteRequestHeaders.js";
+import { adjustInventoryStockRawApi } from "../../../services/inventoryApi.js";
+import { clientLogger } from "../../../services/logging/clientLogger.js";
 import type { InventoryItem } from "../useInventoryLogic.js";
 import type { InventoryStockAdjustMode } from "../InventoryStockAdjustTypeToggle.js";
 import type { WarehouseInventoryAuditDocument } from "../warehouseInventoryEngine.js";
@@ -107,15 +108,23 @@ export async function mobileQuickDeduct(
 	getHeaders: (h?: Record<string, string>) => Record<string, string>,
 	fetchItems: () => Promise<void> | void,
 ) {
-	const res = await fetch(`/api/inventory/${organizationId}/${itemId}/stock`, {
-		method: "PATCH",
-		headers: denteClinicalMutationHeaders({
-			...getHeaders({ "Content-Type": "application/json" }),
-			"Idempotency-Key": generateUuidV7(),
-		}),
-		body: JSON.stringify({ adjustment: -(qty || 1), allowOverdraft: true }),
-	});
-	if (res.ok) fetchItems();
+	const res = await adjustInventoryStockRawApi(
+		organizationId,
+		itemId,
+		{ adjustment: -(qty || 1), allowOverdraft: true },
+		{
+			headers: getHeaders({ "Content-Type": "application/json" }),
+			idempotencyKey: generateUuidV7(),
+		},
+	);
+	if (res.ok) {
+		fetchItems();
+	} else {
+		clientLogger.warn("[inventoryMobileTypes] Quick deduct failed", {
+			status: res.status,
+			itemId,
+		});
+	}
 }
 
 export async function mobileReceiveItem(
@@ -127,18 +136,26 @@ export async function mobileReceiveItem(
 	getHeaders: (h?: Record<string, string>) => Record<string, string>,
 	fetchItems: () => Promise<void> | void,
 ) {
-	const res = await fetch(`/api/inventory/${organizationId}/${itemId}/stock`, {
-		method: "PATCH",
-		headers: denteClinicalMutationHeaders({
-			...getHeaders({ "Content-Type": "application/json" }),
-			"Idempotency-Key": generateUuidV7(),
-		}),
-		body: JSON.stringify({
+	const res = await adjustInventoryStockRawApi(
+		organizationId,
+		itemId,
+		{
 			adjustment: qty || 1,
 			allowOverdraft: true,
-			lotNumber,
-			expirationDate: expDate,
-		}),
-	});
-	if (res.ok) fetchItems();
+			...(lotNumber !== undefined ? { lotNumber } : {}),
+			...(expDate !== undefined ? { expirationDate: expDate } : {}),
+		},
+		{
+			headers: getHeaders({ "Content-Type": "application/json" }),
+			idempotencyKey: generateUuidV7(),
+		},
+	);
+	if (res.ok) {
+		fetchItems();
+	} else {
+		clientLogger.warn("[inventoryMobileTypes] Mobile receive failed", {
+			status: res.status,
+			itemId,
+		});
+	}
 }

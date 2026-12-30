@@ -312,6 +312,46 @@ export interface StornoInventoryPayload {
 	readonly notes?: string | undefined;
 }
 
+export interface AdjustInventoryStockPayload {
+	readonly adjustment: number;
+	readonly allowOverdraft?: boolean | undefined;
+	readonly reason?: string | undefined;
+	readonly lotNumber?: string | undefined;
+	readonly expirationDate?: string | undefined;
+}
+
+/**
+ * Изменяет остаток позиции склада (`PATCH /api/inventory/:organizationId/:itemId/stock`).
+ * SSOT для всех складских экранов: нормализует URL-кодирование, заголовки и RFC 9562 Idempotency-Key.
+ */
+export async function adjustInventoryStockRawApi(
+	organizationId: string,
+	itemId: string,
+	payload: AdjustInventoryStockPayload,
+	options?: ClinicalRequestOptions,
+): Promise<Response> {
+	const orgSegment = encodeURIComponent(organizationId.trim());
+	const itemSegment = encodeURIComponent(itemId.trim());
+	if (!orgSegment || !itemSegment) {
+		throw new HttpResponseError("Не указаны клиника или позиция склада для изменения остатка.", 400);
+	}
+	const body: Record<string, unknown> = {
+		adjustment: payload.adjustment,
+	};
+	if (payload.allowOverdraft !== undefined) body.allowOverdraft = payload.allowOverdraft;
+	if (payload.reason !== undefined) body.reason = payload.reason;
+	if (payload.lotNumber !== undefined) body.lotNumber = payload.lotNumber;
+	if (payload.expirationDate !== undefined) body.expirationDate = payload.expirationDate;
+
+	return fetch(resolveApiUrl(`/api/inventory/${orgSegment}/${itemSegment}/stock`), {
+		method: "PATCH",
+		headers: buildClinicalMutationHeaders(options?.headers, options?.idempotencyKey),
+		...(options?.credentials ? { credentials: options.credentials } : {}),
+		body: JSON.stringify(body),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+}
+
 export async function stornoInventoryApi(
 	payload: StornoInventoryPayload,
 	options?: ClinicalRequestOptions,

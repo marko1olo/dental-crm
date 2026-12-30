@@ -30,6 +30,7 @@ import {
 	type ClinicBrandingConfig,
 } from "../providers/ClinicBrandingProvider";
 import { clientLogger } from "../services/logging/clientLogger";
+import { fetchPublicBookingClinicInfoResponseApi } from "../services/portalApi";
 import { AuthArtBackground } from "../components/auth/AuthArtBackground";
 import "./PublicBookingWidget.css";
 
@@ -153,11 +154,12 @@ export const PublicBookingPage: React.FC<PublicBookingPageProps> = ({
 
 	useEffect(() => {
 		let cancelled = false;
-		const targetUrl = organizationId
-			? `/api/public/booking/${organizationId}/clinic-info`
-			: "/api/public/booking/default-clinic?allowDefault=1";
+		const controller = new AbortController();
+		const clinicInfoPromise = organizationId
+			? fetchPublicBookingClinicInfoResponseApi(organizationId, { signal: controller.signal })
+			: fetch("/api/public/booking/default-clinic?allowDefault=1", { signal: controller.signal });
 
-		fetch(targetUrl)
+		clinicInfoPromise
 			.then((res) => {
 				if (!res.ok) {
 					clientLogger.warn("[PublicBookingPage] Clinic info request returned non-OK", {
@@ -206,7 +208,10 @@ export const PublicBookingPage: React.FC<PublicBookingPageProps> = ({
 				}
 				setIsResolvingClinic(false);
 			})
-			.catch((err) => {
+			.catch((err: unknown) => {
+				if (controller.signal.aborted || (err instanceof Error && err.name === "AbortError")) {
+					return;
+				}
 				clientLogger.warn("[PublicBookingPage] Failed to resolve clinic info", err, {
 					module: "PublicBookingPage",
 				});
@@ -217,6 +222,7 @@ export const PublicBookingPage: React.FC<PublicBookingPageProps> = ({
 			});
 		return () => {
 			cancelled = true;
+			controller.abort();
 		};
 	}, [organizationId]);
 

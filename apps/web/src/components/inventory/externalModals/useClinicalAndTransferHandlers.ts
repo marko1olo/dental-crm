@@ -1,4 +1,5 @@
 import { generateUuidV7 } from "@dental/shared";
+import { adjustInventoryStockRawApi } from "../../../services/inventoryApi.js";
 import { clientLogger } from "../../../services/logging/clientLogger.js";
 import { showToast } from "../../GlobalToast.js";
 import type { InventoryItem } from "../useInventoryLogic.js";
@@ -23,19 +24,17 @@ export function useClinicalAndTransferHandlers(
 					(it) => it.name.toLowerCase() === line.nameRu.toLowerCase(),
 				);
 				if (matchingItem) {
-					const res = await fetch(
-						`/api/inventory/${organizationId}/${matchingItem.id}/stock`,
+					const res = await adjustInventoryStockRawApi(
+						organizationId,
+						matchingItem.id,
 						{
-							method: "PATCH",
-							headers: getHeaders({
-								"Content-Type": "application/json",
-								"Idempotency-Key": generateUuidV7(),
-							}),
-							body: JSON.stringify({
-								adjustment: -line.actualQuantity,
-								allowOverdraft: true,
-								reason: `Акт ${doc.actNumber}: ${line.nameRu}`,
-							}),
+							adjustment: -line.actualQuantity,
+							allowOverdraft: true,
+							reason: `Акт ${doc.actNumber}: ${line.nameRu}`,
+						},
+						{
+							headers: getHeaders({ "Content-Type": "application/json" }),
+							idempotencyKey: generateUuidV7(),
 						},
 					);
 					if (res.ok) {
