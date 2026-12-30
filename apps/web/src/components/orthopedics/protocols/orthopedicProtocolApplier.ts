@@ -108,14 +108,6 @@ export function applyOrthopedicProtocolToVisit(params: ApplyOrthopedicProtocolPa
 		});
 	}
 
-	if (protocol.warehouseBundleType && typeof window !== "undefined") {
-		try {
-			emitClinicEvent("inventory:writeoff", { protocolId: protocol.id, bundleType: protocol.warehouseBundleType, toothNumber: teethNumbers[0], teethNumbers, consumables: protocol.consumables });
-		} catch (err) {
-			clientLogger.warn("Failed to dispatch inventory writeoff event", err, { module: "orthopedicProtocolApplier" });
-		}
-	}
-
 	if (params.showNotification !== false) {
 		if (hasPartialError) {
 			showToast(`Протокол «${protocol.shortLabel}» применён частично: не все разделы карты или сметы обновились`, "warning", 4000);

@@ -1,6 +1,6 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-import { onClinicEvent } from "../../../lib/clinicEventBus.js";
+import { onAnyClinicEvent, onClinicEvent } from "../../../lib/clinicEventBus.js";
 import {
 	ORTHOPEDIC_CANONICAL_PROTOCOLS,
 	formatOrthopedicProtocolStatement,
@@ -87,6 +87,7 @@ describe("Orthopedic Protocols & Dental Lab Chairside Engine (Mandate 8e, 8i, 8k
 	test("applyOrthopedicProtocolToVisit генерирует CustomEvents для Формы 043/у, формулы, сметы и счёта (dente-add-services-to-invoice)", () => {
 		const cementProto = ORTHOPEDIC_CANONICAL_PROTOCOLS.find((p) => p.id === "ortho_permanent_cementation")!;
 		const eventsDispatched: Array<{ type: string; detail: unknown }> = [];
+		const allEventNames: string[] = [];
 		let callbackServices: unknown = null;
 
 		const originalWindow = globalThis.window;
@@ -94,6 +95,7 @@ describe("Orthopedic Protocols & Dental Lab Chairside Engine (Mandate 8e, 8i, 8k
 		try {
 			Reflect.set(globalThis, "window", {});
 			unsubs.push(
+				onAnyClinicEvent((name) => allEventNames.push(String(name))),
 				onClinicEvent("soap:apply-protocol", (detail) => eventsDispatched.push({ type: "dente-apply-soap-protocol", detail })),
 				onClinicEvent("odontogram:update", (detail) => eventsDispatched.push({ type: "dente-odontogram-update", detail })),
 				onClinicEvent("estimate:stage-add", (detail) => eventsDispatched.push({ type: "dente-estimate-stage-add", detail })),
@@ -122,6 +124,16 @@ describe("Orthopedic Protocols & Dental Lab Chairside Engine (Mandate 8e, 8i, 8k
 			assert.ok(
 				eventsDispatched.some((e) => e.type === "dente-add-services-to-invoice"),
 				"Событие dente-add-services-to-invoice должно быть отправлено для немедленной оплаты у кресла",
+			);
+			assert.equal(
+				allEventNames.includes("inventory:writeoff"),
+				false,
+				"Мёртвое событие inventory:writeoff (0 подписчиков) не должно отправляться",
+			);
+			assert.equal(
+				allEventNames.includes("inventory:reload"),
+				false,
+				"inventory:reload не должен отправляться без реального серверного списания",
 			);
 
 			const estimateEvent = eventsDispatched.find((e) => e.type === "dente-estimate-stage-add");

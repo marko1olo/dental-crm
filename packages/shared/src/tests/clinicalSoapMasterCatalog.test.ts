@@ -154,6 +154,8 @@ describe("Single Source of Truth (SSOT) Clinical SOAP Protocols Catalog", () => 
 
 			const airflow = findSoapProtocolById("hygiene_airflow_glycine");
 			assert.ok(airflow !== undefined);
+			// В федеральном Приказе № 804н подкод .001 для Air-Flow не закреплён (это локальное расширение в каталогах order804n.ts/hygieneRegistry.ts);
+			// клинический SOAP-протокол сохраняет базовый федеральный код A16.07.051.
 			assert.equal(airflow.service804n?.code804n, "A16.07.051");
 			assert.notEqual(airflow.service804n?.code804n, "A16.07.051.001");
 

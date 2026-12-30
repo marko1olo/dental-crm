@@ -108,7 +108,11 @@ export const PERIODONTOLOGY_804N_CATALOG: readonly StatutoryNomenclatureEntry[] 
 		category: "periodontology",
 		specialty: "periodontist",
 		primaryKeywords: [
-			/ультразвук.*удаление.*зубн.*отложен/i,
+			/ультразвук/i,
+			/уз[-\s]?скейлинг/i,
+			/уз[-\s]?чистк/i,
+			/скейлинг/i,
+			/ультразвук.*удален.*отложен/i,
 			/поддеснев.*скейлинг/i,
 			/vector[-\s]?терапи/i,
 			/вектор[-\s]?терапи/i,

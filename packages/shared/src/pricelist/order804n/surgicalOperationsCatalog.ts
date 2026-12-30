@@ -76,4 +76,20 @@ export const SURGICAL_OPERATIONS_804N_CATALOG: readonly StatutoryNomenclatureEnt
 		defaultDurationMinutes: 30,
 		taxDeductible: true,
 	},
+	{
+		code: "A16.07.059",
+		title: "Гемисекция зуба",
+		category: "surgery",
+		specialty: "surgeon",
+		primaryKeywords: [
+			/гемисекци/i,
+			/ампутаци.*корн/i,
+			/коронаро[-\s]?радикулярн.*сепараци/i,
+		],
+		secondaryKeywords: [/зубосохраняющ/i, /удаление.*корн.*моляр/i],
+		defaultPriceRub: 4500,
+		defaultPriceKopecks: 450000n,
+		defaultDurationMinutes: 45,
+		taxDeductible: true,
+	},
 ];

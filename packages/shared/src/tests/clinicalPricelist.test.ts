@@ -135,6 +135,46 @@ describe("Canonical DENTE Pricelist & 804n Harmonizer Catalog", () => {
 			assert.equal(resolveOrder804nCodeCategory("A15.07.004"), "surgery");
 		});
 
+		test("aligns surgery procedures with statutory Order 804n codes, fixes OCR typos, and removes Class B implant brands", () => {
+			const expectedCodes: ReadonlyArray<readonly [number, string]> = [
+				[479, "A16.07.041"],
+				[546, "A16.07.017.002"],
+				[547, "A16.07.017.002"],
+				[559, "A16.30.033"],
+				[562, "A16.07.027"],
+				[564, "A16.30.069"],
+				[566, "A16.30.026"],
+				[567, "A16.30.026"],
+				[579, "A16.07.026"],
+			];
+			for (const [id, statutoryCode] of expectedCodes) {
+				const proc = findClinicalProcedureByCode(id);
+				assert.ok(proc, `Procedure ${id} must exist`);
+				assert.equal(proc.code, statutoryCode, `Procedure ${id} code must be ${statutoryCode}`);
+				assert.equal(proc.code804n, statutoryCode, `Procedure ${id} code804n must be ${statutoryCode}`);
+			}
+			assert.equal(findClinicalProcedureByCode(479)?.name, "Остеопластика");
+
+			const forbiddenPatterns = [
+				/Dsentium/i,
+				/Shtrauman/i,
+				/Neo-?Dent/i,
+				/Straumann/i,
+				/Dentium/i,
+				/Осеопластика/i,
+				/внутрнканалыюго/i,
+				/хнрурга/i,
+				/разьединением/i,
+				/Вестибулонластика/i,
+				/Улаление/i,
+			];
+			for (const proc of CLINICAL_SURGERY_PROCEDURES) {
+				for (const re of forbiddenPatterns) {
+					assert.equal(re.test(proc.name), false, `Procedure ${proc.id} name contains forbidden token ${re}: ${proc.name}`);
+				}
+			}
+		});
+
 		test("searches procedures by free-text with filter support", () => {
 			const cariesList = searchClinicalProcedures("кариес");
 			assert.ok(cariesList.length > 0);

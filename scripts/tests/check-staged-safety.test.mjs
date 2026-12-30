@@ -4101,6 +4101,15 @@ test("Guard-Hardener Wave 9: Order 804n fake subcodes (Class A) and semantic mis
 			`Class B mismatch ${code} <-> "${title}" MUST be blocked`,
 		);
 	}
+	const perioHits = checkRot058AstDiffGuards(
+		diffWith("apps/web/src/components/visit/BadPerio.ts", 'export const P = { code: "A16.07.006", title: "Вскрытие абсцесса (периостотомия)" };'),
+		noDiskIo,
+	);
+	assert.equal(
+		perioHits.some((v) => v.pattern?.message?.includes("A16.07.011") && !v.pattern?.message?.includes("A16.07.017")),
+		true,
+		"Periostotomy semantic mismatch hint must recommend A16.07.011 (not A16.07.017)",
+	);
 
 	// Valid same-literal combinations, cement filling for A16.07.002.001, tests, comments, and explicit migration markers MUST pass
 	const validDiff = [

@@ -11,35 +11,28 @@
  */
 
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import path from "node:path";
 import { describe, it } from "node:test";
-import { fileURLToPath } from "node:url";
 import React from "react";
 import { renderToString } from "react-dom/server";
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-
 import {
-	CLINICAL_GUIDES,
 	CLINICAL_HOTKEYS_REGISTRY,
-	ClinicalGuideRenderer,
 	ClinicalHelpHotkeyBadge,
 	GUIDE_CATEGORIES,
+	ILLUSTRATED_KB_ARTICLES,
+	IllustratedKnowledgeArticleView,
 	getCategoryById,
-	getGuideById,
-	getGuidesByCategory,
 	getHotkeysByCategory,
 	normalizeSearchTerm,
 	searchClinicalGuides,
+	type ClinicalGuideCategory,
 } from "../components/help";
 
 describe("1. Clinical Help Micro-Modules — Category & Data Registry", () => {
 	it("provides all 5 operational categories with clean Russian language", () => {
 		assert.equal(GUIDE_CATEGORIES.length, 5);
 
-		const expectedCategories = [
+		const expectedCategories: readonly { readonly id: ClinicalGuideCategory; readonly label: string }[] = [
 			{ id: "clinical", label: "Приём врача" },
 			{ id: "finance", label: "Касса и чеки" },
 			{ id: "diagnostics", label: "Диагностика и снимки" },
@@ -48,7 +41,7 @@ describe("1. Clinical Help Micro-Modules — Category & Data Registry", () => {
 		];
 
 		for (const exp of expectedCategories) {
-			const found = getCategoryById(exp.id as any);
+			const found = getCategoryById(exp.id);
 			assert.ok(found, `Category ${exp.id} must be found`);
 			assert.equal(found.label, exp.label);
 			assert.ok(!found.description.includes("54-ФЗ"), "Description must not have raw 54-ФЗ");
@@ -92,15 +85,11 @@ describe("3. SSR Rendering of Decomposed React Components", () => {
 		assert.ok(html.includes("<kbd"));
 	});
 
-	it("renders ClinicalGuideRenderer for schedule and odontogram tabs without throwing", () => {
-		const scheduleHtml = renderToString(
-			React.createElement(ClinicalGuideRenderer, { activeTab: "schedule" }),
-		);
-		assert.ok(scheduleHtml.includes("Расписание"));
-
-		const odontogramHtml = renderToString(
-			React.createElement(ClinicalGuideRenderer, { activeTab: "odontogram" }),
-		);
-		assert.ok(odontogramHtml.includes("Зубная формула"));
+	it("renders IllustratedKnowledgeArticleView for a live KB article without throwing", () => {
+		const article = ILLUSTRATED_KB_ARTICLES[0];
+		assert.ok(article, "ILLUSTRATED_KB_ARTICLES must contain at least one article");
+		const html = renderToString(React.createElement(IllustratedKnowledgeArticleView, { article }));
+		assert.ok(html.includes(article.title));
+		assert.ok(html.includes(`data-testid="kb-article-${article.id}"`));
 	});
 });

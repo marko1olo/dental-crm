@@ -38,8 +38,8 @@ import { matchOrder804nNomenclature } from "../pricelist/matcher804n.js";
 
 describe("Minzdrav Order 804n Statutory Registry Decomposition Suite (6G Live SUT)", () => {
 	it("1. Behavioral Conservation: exact count and identity between facade and registry", () => {
-		assert.equal(ORDER_804N_STATUTORY_REGISTRY.length, 77, "Registry must contain statutory services");
-		assert.equal(FACADE_REGISTRY.length, 77, "Facade must export statutory services");
+		assert.equal(ORDER_804N_STATUTORY_REGISTRY.length, 78, "Registry must contain statutory services");
+		assert.equal(FACADE_REGISTRY.length, 78, "Facade must export statutory services");
 		assert.deepEqual(FACADE_REGISTRY, ORDER_804N_STATUTORY_REGISTRY, "Facade and decomposed registry must be 100% identical");
 		const allCodes = ORDER_804N_STATUTORY_REGISTRY.map((s) => s.code);
 		const duplicateCodes = allCodes.filter((code, idx) => allCodes.indexOf(code) !== idx);
@@ -67,6 +67,15 @@ describe("Minzdrav Order 804n Statutory Registry Decomposition Suite (6G Live SU
 		assert.equal(ORDER_804N_STATUTORY_REGISTRY.some((s) => s.code === "A16.07.027"), false, "Must not map A16.07.027 osteotomy as pocket medication");
 		assert.equal(ORDER_804N_STATUTORY_REGISTRY.some((s) => s.code === "A16.07.091"), false, "Must not map A16.07.091 temp filling removal as Ca(OH)2");
 		assert.equal(ORDER_804N_STATUTORY_REGISTRY.some((s) => s.code === "A16.07.030.003"), true, "Must map Ca(OH)2 temp medication to A16.07.030.003");
+		assert.equal(matchOrder804nNomenclature("Гемисекция зуба 36").code804n, "A16.07.059", "Hemisection must match A16.07.059, not complex extraction A16.07.001.003");
+		assert.equal(matchOrder804nNomenclature("Ультразвуковой скейлинг").code804n, "A22.07.002", "Ultrasonic scaling must match A22.07.002");
+		assert.equal(matchOrder804nNomenclature("Ультразвуковое удаление зубных отложений").code804n, "A22.07.002", "Ultrasonic calculus removal must match A22.07.002");
+		assert.equal(matchOrder804nNomenclature("Ультразвуковое удаление наддесневых и поддесневых зубных отложений").code804n, "A22.07.002", "Full ultrasonic calculus removal must match A22.07.002");
+		assert.equal(matchOrder804nNomenclature("Удаление зубных отложений ультразвуком").code804n, "A22.07.002", "Reversed word order ultrasonic calculus removal must match A22.07.002");
+		assert.equal(matchOrder804nNomenclature("Удаление зубного камня ультразвуком").code804n, "A22.07.002", "Ultrasonic tartar removal must match A22.07.002");
+		assert.equal(matchOrder804nNomenclature("Удаление зубных отложений ручным методом кюретами").code804n, "A16.07.020", "Manual calculus removal must match A16.07.020");
+		assert.equal(matchOrder804nNomenclature("Удаление наддесневых зубных отложений").code804n, "A16.07.020", "Generic supragingival calculus removal must match A16.07.020");
+		assert.equal(/ультразвук/i.test(find804nEntryByCode("A16.07.020")?.title ?? ""), false, "A16.07.020 title must not claim ultrasonic method");
 		// Official Order 804n (zdravmedinform.ru): A16.07.003 = inlays/veneers/half-crown, A16.07.005 = fixed bridges
 		assert.ok(ORDER_804N_STATUTORY_REGISTRY.some((s) => s.code === "A16.07.003" && /винир/i.test(s.title) && /вкладк/i.test(s.title)), "A16.07.003 must map to inlays/veneers/half-crown");
 		assert.ok(ORDER_804N_STATUTORY_REGISTRY.some((s) => s.code === "A16.07.005" && /мостовидн/i.test(s.title)), "A16.07.005 must map to fixed bridge prostheses");
@@ -96,7 +105,7 @@ describe("Minzdrav Order 804n Statutory Registry Decomposition Suite (6G Live SU
 		assert.equal(PEDIATRIC_804N_CATALOG.length, 10, "Pediatric catalog has 10 items");
 		assert.equal(THERAPEUTIC_AND_DIAGNOSTIC_804N_CATALOG.length, 45, "Combined therapeutic catalog has 45 items");
 
-		assert.equal(SURGICAL_AND_ORTHO_804N_CATALOG.length, 32, "Combined surgical & ortho catalog has 32 items");
+		assert.equal(SURGICAL_AND_ORTHO_804N_CATALOG.length, 33, "Combined surgical & ortho catalog has 33 items");
 		assert.equal(
 			SURGICAL_804N_CATALOG.length + ORTHO_AND_PROSTHETIC_804N_CATALOG.length,
 			SURGICAL_AND_ORTHO_804N_CATALOG.length,
@@ -104,8 +113,8 @@ describe("Minzdrav Order 804n Statutory Registry Decomposition Suite (6G Live SU
 
 		assert.equal(
 			THERAPEUTIC_AND_DIAGNOSTIC_804N_CATALOG.length + SURGICAL_AND_ORTHO_804N_CATALOG.length,
-			77,
-			"Sum of modular catalogs must equal 77",
+			78,
+			"Sum of modular catalogs must equal 78",
 		);
 	});
 

@@ -62,7 +62,6 @@ export const SURGICAL_EXTRACTIONS_804N_CATALOG: readonly StatutoryNomenclatureEn
 			/разъединение.*корней/i,
 			/сепарация.*корней/i,
 			/выпиливание.*фрагмент/i,
-			/гемисекция/i,
 		],
 		secondaryKeywords: [/бормашина/i, /наконечник/i, /элеватор.*леклюза/i],
 		defaultPriceRub: 5500,
