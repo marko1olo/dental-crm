@@ -46,7 +46,7 @@ function describeSagaState(state: PaymentSagaState): {
 		case "FISCAL_PRINTING":
 			return {
 				label: "Одобрено терминалом",
-				toneClass: "bg-[var(--primary-soft)] text-[var(--primary)] border-[var(--primary)]/20",
+				toneClass: "bg-[var(--teal-soft)] text-[var(--primary-text)] border-[var(--teal-border)]",
 			};
 		case "FISCAL_DEFERRED":
 			return {
@@ -263,7 +263,7 @@ export const PaymentSagaAndMarkingPanel: React.FC<PaymentSagaAndMarkingPanelProp
 				<div className="flex items-center justify-between gap-2">
 					<div className="min-w-0">
 						<div className="text-xs sm:text-sm font-semibold text-[var(--ink)] flex items-center gap-1.5">
-							<CreditCard className="w-4 h-4 shrink-0 text-[var(--primary)]" />
+							<CreditCard className="w-4 h-4 shrink-0 text-[var(--primary-text)]" />
 							<span>Сверка обрывов терминала и маркировки</span>
 							{pendingReconcileCount > 0 && (
 								<span className="h-5 px-2 rounded-full bg-[var(--warning-soft)] text-[var(--warning-ink,var(--warning))] text-xs font-semibold inline-flex items-center">
@@ -512,7 +512,7 @@ export const PaymentSagaAndMarkingPanel: React.FC<PaymentSagaAndMarkingPanelProp
 					{/* Тихая неблокирующая проверка маркировки */}
 					<div className="pt-2.5 border-t border-[var(--line)] space-y-1.5">
 						<div className="text-xs font-semibold text-[var(--ink)] flex items-center gap-1.5">
-							<ScanBarcode className="w-4 h-4 shrink-0 text-[var(--primary)]" />
+							<ScanBarcode className="w-4 h-4 shrink-0 text-[var(--primary-text)]" />
 							<span>Маркировка (не блокирует закрытие смены)</span>
 						</div>
 
@@ -551,7 +551,7 @@ export const PaymentSagaAndMarkingPanel: React.FC<PaymentSagaAndMarkingPanelProp
 								data-testid="marking-validation-result"
 							>
 								<div className="flex items-center gap-1.5 font-medium">
-									<ShieldCheck className="w-4 h-4 shrink-0 text-[var(--primary)]" />
+									<ShieldCheck className="w-4 h-4 shrink-0 text-[var(--primary-text)]" />
 									<span>
 										{markingResult.allAllowed
 											? "Все коды разрешены к отпуску"

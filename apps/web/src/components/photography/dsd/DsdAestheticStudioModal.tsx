@@ -8,7 +8,7 @@
  * - Полная гидратация состояния без амнезии (localStorage + бэкенд)
  * - Память: WebP-сжатие до 1920x1080 и немедленный revokeObjectURL при смене фото (PHO-04)
  * - Сенсорные тач-мишени >= 44x44px по Apple HIG
- * - Ровно 1 Primary CTA (#0d9488), никогда не disabled (Мандат 8e)
+ * - Ровно 1 Primary CTA (var(--primary)), никогда не disabled (Мандат 8e)
  */
 
 import React, { useState, useCallback, useRef, useEffect, useMemo } from 'react';
@@ -553,7 +553,7 @@ export const DsdAestheticStudioModal: React.FC<DsdAestheticStudioModalProps> = (
 							onClick={() => setActiveMobileTab('canvas')}
 							className={`!px-1 text-xs font-bold rounded-lg ${
 								activeMobileTab === 'canvas'
-									? 'bg-[var(--paper)] text-[var(--primary)] shadow-xs'
+									? 'bg-[var(--paper)] text-[var(--primary-text)] shadow-xs'
 									: 'text-[var(--muted)]'
 							}`}
 						>
@@ -566,7 +566,7 @@ export const DsdAestheticStudioModal: React.FC<DsdAestheticStudioModalProps> = (
 							onClick={() => setActiveMobileTab('metrics')}
 							className={`text-xs font-bold rounded-lg ${
 								activeMobileTab === 'metrics'
-									? 'bg-[var(--paper)] text-[var(--primary)] shadow-xs'
+									? 'bg-[var(--paper)] text-[var(--primary-text)] shadow-xs'
 									: 'text-[var(--muted)]'
 							}`}
 						>

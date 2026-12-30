@@ -119,7 +119,7 @@ export function CallAudioPlaybackControls({
 					leftIcon={<RotateCw size={16} className="shrink-0 text-current" />}
 				/>
 
-				<span className="font-mono text-xs text-[var(--ink,#0f172a)] font-bold pl-1">
+				<span className="font-mono text-xs text-[var(--ink)] font-bold pl-1">
 					{formatDurationTimer(currentTime)} / {formatDurationTimer(audioDuration)}
 				</span>
 			</div>

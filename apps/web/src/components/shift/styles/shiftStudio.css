@@ -4,7 +4,7 @@
  * Design tokens and Apple HIG styling for ShiftStudioModal and Cashier Shift Management.
  * Governed by:
  * - Mandate 8e: Doctor & Cashier Autonomy.
- * - Mandate 8am: Strict button styling, unified teal (#0d9488) Primary CTA.
+ * - Mandate 8am: Strict button styling, unified primary CTA (var(--primary)).
  * - Apple HIG: Native Mobile Bottom Sheet, 36x5px Drag Handle, >=44x44px touch targets.
  * - Sweet Spot size: 250-350 lines.
  */
@@ -13,13 +13,13 @@
 	--shift-teal: var(--primary);
 	--shift-teal-hover: var(--primary-hover);
 	--shift-teal-subtle: color-mix(in srgb, var(--shift-teal) 12%, transparent);
-	--shift-paper: var(--paper, #ffffff);
-	--shift-paper-soft: var(--paper-soft, #f8fafc);
-	--shift-paper-strong: var(--paper-strong, #ffffff);
-	--shift-ink: var(--ink, #0f172a);
-	--shift-muted: var(--muted, #64748b);
-	--shift-line: var(--line, #e2e8f0);
-	--shift-line-subtle: var(--line-subtle, rgba(226, 232, 240, 0.7));
+	--shift-paper: var(--paper);
+	--shift-paper-soft: var(--paper-soft);
+	--shift-paper-strong: var(--paper-strong);
+	--shift-ink: var(--ink);
+	--shift-muted: var(--muted);
+	--shift-line: var(--line);
+	--shift-line-subtle: var(--line-subtle);
 	--shift-radius-modal: 20px;
 	--shift-radius-card: 14px;
 	--shift-radius-btn: 10px;
@@ -33,7 +33,7 @@
 	display: flex;
 	flex-direction: column;
 	justify-content: flex-end;
-	background: rgba(15, 23, 42, 0.65);
+	background: var(--backdrop);
 	backdrop-filter: blur(8px);
 	-webkit-backdrop-filter: blur(8px);
 	overflow-x: clip;
@@ -131,6 +131,7 @@
 	flex-shrink: 0;
 }
 
+button.shift-studio-close-btn,
 .shift-studio-close-btn {
 	width: 36px;
 	height: 36px;
@@ -138,16 +139,17 @@
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	background: transparent !important;
-	color: var(--shift-muted) !important;
+	background: transparent;
+	color: var(--shift-muted);
 	border: 1px solid var(--shift-line-subtle);
 	cursor: pointer;
 	transition: all 0.15s ease;
 }
 
+button.shift-studio-close-btn:hover,
 .shift-studio-close-btn:hover {
-	background: var(--shift-paper-soft) !important;
-	color: var(--shift-ink) !important;
+	background: var(--shift-paper-soft);
+	color: var(--shift-ink);
 	border-color: var(--shift-line);
 }
 
@@ -190,7 +192,7 @@
 }
 
 .shift-studio-tab-btn.active {
-	color: var(--shift-teal);
+	color: var(--primary-text);
 	background: var(--shift-paper);
 	border-color: var(--shift-line);
 	box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
@@ -259,7 +261,8 @@
 	justify-content: center;
 }
 
-/* Primary CTA Button (Mandate 8am: #0d9488 Teal) */
+/* Primary CTA Button (Mandate 8am: var(--primary)) */
+button.shift-primary-cta,
 .shift-primary-cta {
 	display: inline-flex;
 	align-items: center;
@@ -268,7 +271,7 @@
 	min-height: 44px;
 	padding: 10px 20px;
 	background: var(--shift-teal);
-	color: #ffffff !important;
+	color: var(--primary-fg);
 	font-size: 14px;
 	font-weight: 700;
 	border-radius: var(--shift-radius-btn);

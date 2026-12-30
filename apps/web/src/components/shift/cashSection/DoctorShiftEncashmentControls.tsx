@@ -61,7 +61,7 @@ export const DoctorShiftEncashmentControls: React.FC<DoctorShiftEncashmentContro
 		<div style={{ paddingTop: "12px", borderTop: "1px solid var(--line)", display: "flex", flexDirection: "column", gap: "10px" }}>
 			<div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "8px" }}>
 				<div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-					<Wallet size={15} className="text-[var(--primary)] shrink-0" aria-hidden="true" />
+					<Wallet size={15} className="text-[var(--primary-text)] shrink-0" aria-hidden="true" />
 					<span style={{ fontSize: "12.5px", fontWeight: 700, color: "var(--ink)" }}>
 						{t("nav.shiftEncashHeading")}
 					</span>

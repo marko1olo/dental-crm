@@ -25,7 +25,7 @@ export const DsdEmptyState: React.FC<DsdEmptyStateProps> = ({
 			data-testid="dsd-empty-state"
 			className="flex flex-col items-center justify-center gap-3 p-8 text-center rounded-2xl bg-[var(--paper-soft)] border-2 border-dashed border-[var(--line)] max-w-md w-full mx-4 shadow-xl"
 		>
-			<div className="w-14 h-14 rounded-full bg-[var(--primary-soft)] text-[var(--primary)] flex items-center justify-center">
+			<div className="w-14 h-14 rounded-full bg-[var(--teal-soft)] text-[var(--primary-text)] flex items-center justify-center">
 				<Camera size={28} />
 			</div>
 			<div className="flex flex-col gap-1">
@@ -43,7 +43,7 @@ export const DsdEmptyState: React.FC<DsdEmptyStateProps> = ({
 					size="lg"
 					onClick={onUploadClick}
 					leftIcon={<Upload size={16} />}
-					className="text-xs font-bold rounded-xl border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)]"
+					className="text-xs font-bold rounded-xl border-[var(--primary)] bg-[var(--teal-soft)] text-[var(--primary-text)]"
 					data-testid="btn-upload-dsd-from-empty"
 				>
 					Загрузить фото

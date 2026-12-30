@@ -55,9 +55,9 @@ export const PresentationSplitViewport: React.FC<PresentationSplitViewportProps>
 			}}>
 				<div style={{
 					position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%, -50%)',
-					width: '44px', height: '44px', borderRadius: '50%', backgroundColor: 'var(--primary, #0d9488)',
+					width: '44px', height: '44px', borderRadius: '50%', backgroundColor: 'var(--primary)',
 					border: '3px solid #ffffff', boxShadow: '0 4px 16px rgba(0, 0, 0, 0.45), 0 0 12px rgba(13, 148, 136, 0.5)',
-					display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#ffffff',
+					display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--primary-fg)',
 				}}>
 					{splitDirection === 'vertical' ? <MoveHorizontal size={18} /> : <MoveVertical size={18} />}
 				</div>
@@ -79,9 +79,9 @@ export const PresentationSplitViewport: React.FC<PresentationSplitViewportProps>
 				className="bottom-3 right-3 sm:bottom-4 sm:right-4 max-sm:px-2.5 max-sm:py-1 sm:px-3.5 sm:py-1.5 max-sm:text-[11px] sm:text-xs"
 				style={{
 					position: 'absolute', pointerEvents: 'none',
-					borderRadius: '10px', backgroundColor: 'var(--primary, #0d9488)',
+					borderRadius: '10px', backgroundColor: 'var(--primary)',
 					backdropFilter: 'blur(10px)', border: '1px solid rgba(255, 255, 255, 0.2)',
-					fontWeight: 700, color: '#ffffff', boxShadow: '0 4px 12px rgba(13, 148, 136, 0.3)',
+					fontWeight: 700, color: 'var(--primary-fg)', boxShadow: '0 4px 12px rgba(13, 148, 136, 0.3)',
 				}}
 			>
 				{afterLabel} {afterShade ? `(${afterShade})` : ''}

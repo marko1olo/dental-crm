@@ -72,7 +72,7 @@ export function TelephonyPopoverDialer({
 						onClick={() => handleDigit(digit)}
 						className="min-h-[52px] h-[52px] sm:min-h-[40px] sm:h-auto rounded-xl flex-col py-1.5 group"
 					>
-						<span className="text-sm font-bold text-[var(--ink)] group-hover:text-[var(--primary)]">{digit}</span>
+						<span className="text-sm font-bold text-[var(--ink)] group-hover:text-[var(--primary-text)]">{digit}</span>
 						{sub && <span className="text-[9px] font-mono text-[var(--ink-muted)] -mt-0.5 leading-none">{sub}</span>}
 					</DenteButton>
 				))}

@@ -85,7 +85,7 @@ export const ShiftZReportPreview: React.FC<ShiftZReportPreviewProps> = ({
 		<div className="shift-card space-y-3" data-testid="shift-z-report-preview">
 			<div className="flex items-center justify-between text-xs sm:text-sm font-semibold text-[var(--ink)]">
 				<span className="flex items-center gap-1.5">
-					<FileText className="w-4 h-4 text-[var(--primary)]" />
+					<FileText className="w-4 h-4 text-[var(--primary-text)]" />
 					Предпросмотр фискального Z-отчёта (Кассовый чек закрытия)
 				</span>
 				<div className="flex items-center gap-2">
@@ -109,7 +109,7 @@ export const ShiftZReportPreview: React.FC<ShiftZReportPreviewProps> = ({
 							size="sm"
 							onClick={onPrint}
 							title="Печать бумажного Z-отчёта"
-							leftIcon={<Printer className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />}
+							leftIcon={<Printer className="w-3.5 h-3.5 text-[var(--primary-text)] shrink-0" />}
 						>
 							<span>Печать</span>
 						</DenteButton>
@@ -163,7 +163,7 @@ export const ShiftZReportPreview: React.FC<ShiftZReportPreviewProps> = ({
 					</div>
 					<div className="flex justify-between text-xs font-bold pt-1 border-t border-dashed border-[var(--line)]">
 						<span>Итог выручки:</span>
-						<span className="dente-money font-sans tabular-nums whitespace-nowrap text-[var(--primary)]">{formatKopecksHumanRu(rublesToKopecks(zData.grossRevenueRub))}</span>
+						<span className="dente-money font-sans tabular-nums whitespace-nowrap text-[var(--primary-text)]">{formatKopecksHumanRu(rublesToKopecks(zData.grossRevenueRub))}</span>
 					</div>
 				</div>
 

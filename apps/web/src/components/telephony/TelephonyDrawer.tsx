@@ -85,7 +85,7 @@ export function TelephonyDrawer(props: TelephonyDrawerProps = {}): React.JSX.Ele
 					<DenteButton variant="secondary" size="md" type="button" onClick={handleClose} className="min-h-[44px] text-xs font-medium">
 						Закрыть шторку
 					</DenteButton>
-					<DenteButton variant="ghost" size="md" type="button" onClick={handleOpenFullPatientView} className="text-xs font-semibold text-[var(--primary)] hover:text-[var(--primary-hover)] min-h-[44px]" title="Перейти в реестр пациентов">
+					<DenteButton variant="ghost" size="md" type="button" onClick={handleOpenFullPatientView} className="text-xs font-semibold text-[var(--primary-text)] hover:text-[var(--primary-hover)] min-h-[44px]" title="Перейти в реестр пациентов">
 						<span>Открыть в реестре</span>
 						<ExternalLink size={12} />
 					</DenteButton>

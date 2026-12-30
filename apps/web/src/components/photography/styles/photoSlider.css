@@ -56,8 +56,8 @@
 	width: 48px;
 	height: 48px;
 	border-radius: 50%;
-	background: var(--paper, #ffffff);
-	color: var(--ink, #0f172a);
+	background: var(--paper);
+	color: var(--ink);
 	display: flex;
 	align-items: center;
 	justify-content: center;

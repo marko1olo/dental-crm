@@ -26,7 +26,7 @@ export const PresentationBlendViewport: React.FC<{ state: PatientPresentationSta
 				backdropFilter: 'blur(10px)', border: '1px solid rgba(255, 255, 255, 0.12)',
 				fontSize: '13px', color: '#e9f2ef',
 			}}>
-				Наложение: <strong style={{ color: 'var(--accent-text, #2dd4bf)' }}>{Math.round(blendOpacity * 100)}%</strong> ({afterLabel})
+				Наложение: <strong style={{ color: 'var(--palette-teal-300)' }}>{Math.round(blendOpacity * 100)}%</strong> ({afterLabel})
 			</div>
 		</div>
 	);

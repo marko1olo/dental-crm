@@ -1,6 +1,6 @@
 /**
  * prescriptionFooterActions.tsx — Single Primary CTA footer for A5 prescription modal.
- * Zero disabled buttons (Mandate 8e), exactly 1 Primary CTA #0d9488 (Mandate 8am).
+ * Zero disabled buttons (Mandate 8e), exactly 1 Primary CTA var(--primary) (Mandate 8am).
  */
 
 import React from "react";

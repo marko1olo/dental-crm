@@ -80,7 +80,7 @@ export const TelephonyCallList: React.FC<TelephonyCallListProps> = ({
 							onClick={() => onFilterChange(tab.id)}
 							className={`px-2.5 py-1 h-7 max-md:min-h-[44px] min-h-0 text-xs font-medium rounded-lg border shrink-0 ${
 								activeFilter === tab.id
-									? "border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)]"
+									? "border-[var(--primary)] bg-[var(--teal-soft)] text-[var(--primary-text)]"
 									: "border-[var(--line)] bg-[var(--paper)] text-[var(--ink-secondary)] hover:bg-[var(--paper-secondary)]"
 							}`}
 						>
@@ -122,7 +122,7 @@ export const TelephonyCallList: React.FC<TelephonyCallListProps> = ({
 									{typeCfg.isMissed ? (
 										<PhoneMissed className="w-3.5 h-3.5 text-[var(--danger,#ef4444)]" />
 									) : typeCfg.isIncoming ? (
-										<PhoneIncoming className="w-3.5 h-3.5 text-[var(--primary)]" />
+										<PhoneIncoming className="w-3.5 h-3.5 text-[var(--primary-text)]" />
 									) : (
 										<PhoneOutgoing className="w-3.5 h-3.5 text-[var(--ink-secondary)]" />
 									)}

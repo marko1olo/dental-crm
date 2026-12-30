@@ -45,7 +45,7 @@ export const DoctorShiftCloseCompensationModel: React.FC<DoctorShiftCloseCompens
 		<div className="border border-[var(--line)] rounded-xl p-3.5 sm:p-4 bg-[var(--paper-soft)] space-y-3">
 			<div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
 				<span className="text-xs font-semibold text-[var(--ink)] flex items-center gap-1.5">
-					<Calculator className="w-3.5 h-3.5 text-[var(--primary)]" /> Модель расчёта заработка
+					<Calculator className="w-3.5 h-3.5 text-[var(--primary-text)]" /> Модель расчёта заработка
 				</span>
 				<DenteSegmented<CompensationModelType>
 					size="sm"
@@ -89,7 +89,7 @@ export const DoctorShiftCloseCompensationModel: React.FC<DoctorShiftCloseCompens
 					<span className="text-xs font-semibold text-[var(--ink)]">
 						Начисленный заработок врача за смену
 					</span>
-					<span className="text-xs font-semibold px-2 py-0.5 rounded-md bg-[var(--paper)] text-[var(--primary)] border border-[var(--line)]">
+					<span className="text-xs font-semibold px-2 py-0.5 rounded-md bg-[var(--paper)] text-[var(--primary-text)] border border-[var(--line)]">
 						{compensationModel === "chair_rental"
 							? "Аренда кресла (Соло)"
 							: compensationModel === "salary_plus_bonus"
@@ -102,7 +102,7 @@ export const DoctorShiftCloseCompensationModel: React.FC<DoctorShiftCloseCompens
 					</span>
 				</div>
 				<div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-1">
-					<span className="text-xs text-[var(--muted,#64748b)]">
+					<span className="text-xs text-[var(--muted)]">
 						{compensationModel === "chair_rental"
 							? `Чистая выручка ${money(revenueRub)} - аренда ${money(fixedRentRub)} - ЗТЛ ${money(labDeductionsRub)}`
 							: !isRateConfigured && compensationModel === "piece_rate"
@@ -111,7 +111,7 @@ export const DoctorShiftCloseCompensationModel: React.FC<DoctorShiftCloseCompens
 									? `Сдельная база за вычетом ЗТЛ: ${money(netBaseAfterLab)}`
 									: "Чистая сдельная база (без ЗТЛ и материалов)"}
 					</span>
-					<span className="text-xl sm:text-2xl font-extrabold text-[var(--ink,#0f172a)]" data-testid="shift-close-calculated-payout">
+					<span className="dente-money font-sans tabular-nums text-right text-xl sm:text-2xl font-extrabold text-[var(--ink)]" data-testid="shift-close-calculated-payout">
 						{money(calculatedPayoutRub)}
 					</span>
 				</div>

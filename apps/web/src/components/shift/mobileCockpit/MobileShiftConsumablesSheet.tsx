@@ -27,7 +27,7 @@ export const MobileShiftConsumablesSheet: React.FC<MobileShiftConsumablesSheetPr
 				<div className="mobile-shift-sheet-handle" />
 				<div className="mobile-shift-sheet-header">
 					<div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-						<Package size={18} className="text-teal-600" />
+						<Package size={18} className="text-[var(--primary-text)]" />
 						<h3 className="mobile-shift-sheet-title">{t("nav.shiftMobileConsumablesTitle")}</h3>
 					</div>
 					<DenteButton

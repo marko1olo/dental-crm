@@ -376,15 +376,15 @@ export const ChairsidePhotoQrBridgeModal: React.FC<ChairsidePhotoQrBridgeModalPr
 			<div className="bg-[var(--paper-soft)] flex flex-col items-center gap-4 -mx-6 -my-5 px-6 py-5">
 					{isLoading ? (
 						<div className="flex flex-col items-center justify-center py-12 gap-3">
-							<RefreshCw size={32} className="animate-spin text-[var(--primary)]" />
+							<RefreshCw size={32} className="animate-spin text-[var(--primary-text)]" />
 							<span className="text-sm font-semibold text-[var(--ink-muted)]">Подготовка защищённого QR-кода...</span>
 						</div>
 					) : error ? (
 						<div className="flex flex-col items-center justify-center py-8 gap-3 text-center">
-							<div className="w-12 h-12 rounded-full bg-[var(--danger-soft,rgba(239,68,68,0.1))] text-[var(--danger,#ef4444)] flex items-center justify-center border border-[var(--danger,rgba(239,68,68,0.2))]">
+							<div className="w-12 h-12 rounded-full bg-[var(--bad-bg)] text-[var(--bad-fg)] flex items-center justify-center border border-[var(--bad-fg)]/20">
 								<AlertCircle size={24} />
 							</div>
-							<p className="text-sm font-semibold text-[var(--danger,#ef4444)] max-w-xs m-0">{error}</p>
+							<p className="text-sm font-semibold text-[var(--bad-fg)] max-w-xs m-0">{error}</p>
 							<DenteButton
 								type="button"
 								variant="primary"
@@ -407,10 +407,10 @@ export const ChairsidePhotoQrBridgeModal: React.FC<ChairsidePhotoQrBridgeModalPr
 									<div
 										className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
 											transportDiag?.channel === "lan"
-												? "bg-[var(--success-soft,rgba(16,185,129,0.12))] text-[var(--success,#059669)]"
+												? "bg-[var(--ok-bg)] text-[var(--ok-fg)]"
 												: transportDiag?.channel === "offline"
-													? "bg-[var(--danger-soft,rgba(239,68,68,0.12))] text-[var(--danger,#dc2626)]"
-													: "bg-[var(--primary-soft)] text-[var(--primary)]"
+													? "bg-[var(--bad-bg)] text-[var(--bad-fg)]"
+													: "bg-[var(--teal-soft)] text-[var(--primary-text)]"
 										}`}
 									>
 										{isCheckingTransport ? (
@@ -516,7 +516,7 @@ export const ChairsidePhotoQrBridgeModal: React.FC<ChairsidePhotoQrBridgeModalPr
 							{/* Live Incoming Photos Gallery */}
 							{receivedPhotos.length > 0 && (
 								<div className="w-full bg-[var(--paper)] rounded-xl border border-[var(--primary)]/30 p-3 flex flex-col gap-2">
-									<div className="flex items-center justify-between text-xs font-bold text-[var(--primary)]">
+									<div className="flex items-center justify-between text-xs font-bold text-[var(--primary-text)]">
 										<span className="flex items-center gap-1.5">
 											<CheckCircle size={14} className="text-green-500" />
 											<span>Принято со смартфона ({receivedPhotos.length})</span>

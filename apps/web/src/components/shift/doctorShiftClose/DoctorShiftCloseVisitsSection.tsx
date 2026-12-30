@@ -31,7 +31,7 @@ export const DoctorShiftCloseVisitsSection: React.FC<DoctorShiftCloseVisitsSecti
 			<div className="border border-[var(--line,#e2e8f0)] rounded-xl p-3 sm:p-3.5 bg-[var(--paper-soft,#f8fafc)]">
 				<div className="flex items-center justify-between mb-2.5">
 					<span className="text-xs font-bold text-[var(--muted,#64748b)] flex items-center gap-1.5">
-						<Users className="w-3.5 h-3.5 text-[var(--teal,#0d9488)]" /> Прием пациентов
+						<Users className="w-3.5 h-3.5 text-[var(--primary-text)]" /> Прием пациентов
 					</span>
 					<span className="text-xs font-medium text-[var(--muted,#64748b)]">
 						По плану: {shiftStats.totalAppointments}
@@ -39,7 +39,7 @@ export const DoctorShiftCloseVisitsSection: React.FC<DoctorShiftCloseVisitsSecti
 				</div>
 				<div className="grid grid-cols-3 gap-2">
 					<div className="p-2 sm:p-2.5 rounded-lg bg-[var(--paper,#ffffff)] border border-[var(--line,#e2e8f0)] text-center">
-						<div className="text-base sm:text-lg font-bold text-[var(--teal,#0d9488)]">
+						<div className="text-base sm:text-lg font-bold text-[var(--primary-text)]">
 							{shiftStats.completedCount}
 						</div>
 						<div className="text-[11px] text-[var(--muted,#64748b)]">Завершено</div>

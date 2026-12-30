@@ -124,7 +124,7 @@ const DarkroomPane: React.FC<DarkroomPaneProps> = ({
 	return (
 		<div
 			className={`relative flex flex-col min-h-[260px] h-full rounded-xl overflow-hidden bg-[#090d0c] border ${
-				isPrimarySlot ? "border-[#0d9488]" : "border-[#1f2926]"
+				isPrimarySlot ? "border-[var(--palette-teal-500)]" : "border-[#1f2926]"
 			}`}
 			data-radiology-darkroom="true"
 			data-testid={`darkroom-pane-${slotIndex}`}

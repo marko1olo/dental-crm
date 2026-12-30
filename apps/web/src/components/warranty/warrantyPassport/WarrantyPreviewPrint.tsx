@@ -36,7 +36,7 @@ export const WarrantyPreviewPrint: React.FC<WarrantyPreviewPrintProps> = ({
 		<div className="warranty-preview-container">
 			<div className="warranty-preview-toolbar">
 				<div className="warranty-preview-toolbar-left">
-					<FileText size={16} className="text-[var(--teal)]" />
+					<FileText size={16} className="text-[var(--primary-text)]" />
 					<span className="warranty-preview-format-pill">Формат: А4 / А5 (Печатный сертификат)</span>
 				</div>
 				{onPrint && (

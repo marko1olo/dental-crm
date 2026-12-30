@@ -364,7 +364,7 @@ export const MobilePhotoUploadPage: React.FC<MobilePhotoUploadPageProps> = ({ to
 	if (isLoadingSession) {
 		return (
 			<div className="min-h-screen bg-[var(--paper)] text-[var(--ink)] flex flex-col items-center justify-center p-6 gap-3">
-				<RefreshCw size={36} className="animate-spin text-[var(--primary)]" />
+				<RefreshCw size={36} className="animate-spin text-[var(--primary-text)]" />
 				<h2 className="text-base font-bold m-0">Подключение к креслу врача...</h2>
 				<p className="text-xs text-[var(--muted)] m-0">Синхронизация карты пациента</p>
 			</div>
@@ -374,10 +374,10 @@ export const MobilePhotoUploadPage: React.FC<MobilePhotoUploadPageProps> = ({ to
 	if (error) {
 		return (
 			<div className="min-h-screen bg-[var(--paper)] text-[var(--ink)] flex flex-col items-center justify-center p-6 text-center gap-4">
-				<div className="w-14 h-14 rounded-full bg-[var(--danger-soft,rgba(239,68,68,0.1))] text-[var(--danger,#ef4444)] flex items-center justify-center border border-[var(--danger,rgba(239,68,68,0.2))]">
+				<div className="w-14 h-14 rounded-full bg-[var(--bad-bg)] text-[var(--bad-fg)] flex items-center justify-center border border-[var(--bad-fg)]/20">
 					<AlertCircle size={32} />
 				</div>
-				<h2 className="text-lg font-bold m-0 text-[var(--danger,#ef4444)]">Сессия не активна</h2>
+				<h2 className="text-lg font-bold m-0 text-[var(--bad-fg)]">Сессия не активна</h2>
 				<p className="text-sm text-[var(--muted)] max-w-xs m-0 leading-relaxed">{error}</p>
 				<DenteButton
 					type="button"
@@ -401,7 +401,7 @@ export const MobilePhotoUploadPage: React.FC<MobilePhotoUploadPageProps> = ({ to
 			{/* Мобильная шапка Apple HIG (<= 56px, 1 строка) */}
 			<header className="sticky top-0 z-30 flex items-center justify-between px-4 h-14 bg-[var(--paper)]/95 backdrop-blur-md border-b border-[var(--line)]">
 				<div className="flex items-center gap-2.5 truncate">
-					<div className="w-8 h-8 rounded-lg bg-[var(--primary-soft)] text-[var(--primary)] flex items-center justify-center border border-[var(--primary)]/20 shrink-0">
+					<div className="w-8 h-8 rounded-lg bg-[var(--teal-soft)] text-[var(--primary-text)] flex items-center justify-center border border-[var(--teal-border)] shrink-0">
 						<Smartphone size={16} />
 					</div>
 					<div className="truncate">
@@ -435,10 +435,10 @@ export const MobilePhotoUploadPage: React.FC<MobilePhotoUploadPageProps> = ({ to
 						<div
 							className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
 								transportDiag?.channel === "lan"
-									? "bg-[var(--success-soft,rgba(16,185,129,0.12))] text-[var(--success,#059669)]"
+									? "bg-[var(--ok-bg)] text-[var(--ok-fg)]"
 									: transportDiag?.channel === "offline"
-										? "bg-[var(--danger-soft,rgba(239,68,68,0.12))] text-[var(--danger,#dc2626)]"
-										: "bg-[var(--primary-soft)] text-[var(--primary)]"
+										? "bg-[var(--bad-bg)] text-[var(--bad-fg)]"
+										: "bg-[var(--teal-soft)] text-[var(--primary-text)]"
 							}`}
 						>
 							{isCheckingTransport ? (
@@ -478,11 +478,11 @@ export const MobilePhotoUploadPage: React.FC<MobilePhotoUploadPageProps> = ({ to
 				{/* Повтор отправки последнего снимка при временном обрыве связи */}
 				{pendingRetry && (
 					<div
-						className="p-3.5 rounded-2xl bg-[var(--danger-soft,rgba(239,68,68,0.08))] border border-[var(--danger,#ef4444)]/30 flex items-center justify-between gap-3"
+						className="p-3.5 rounded-2xl bg-[var(--bad-bg)] border border-[var(--bad-fg)]/30 flex items-center justify-between gap-3"
 						data-testid="mobile-photo-retry-banner"
 					>
 						<div className="min-w-0">
-							<div className="text-xs font-bold text-[var(--danger,#dc2626)]">
+							<div className="text-xs font-bold text-[var(--bad-fg)]">
 								Снимок не отправлен
 							</div>
 							<div className="text-xs text-[var(--ink-muted)] truncate">
@@ -565,7 +565,7 @@ export const MobilePhotoUploadPage: React.FC<MobilePhotoUploadPageProps> = ({ to
 
 										<div className="shrink-0">
 											{isDone ? (
-												<div className="w-7 h-7 rounded-full bg-[var(--primary)] text-white flex items-center justify-center">
+												<div className="w-7 h-7 rounded-full bg-[var(--primary)] text-[var(--primary-fg)] flex items-center justify-center">
 													<Check size={14} />
 												</div>
 											) : (

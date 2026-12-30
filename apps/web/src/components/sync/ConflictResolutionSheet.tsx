@@ -530,7 +530,7 @@ export const ConflictResolutionSheet: React.FC<ConflictResolutionSheetProps> = (
 					{/* 2-column desktop header legend */}
 					<div className="hidden md:grid md:grid-cols-2 gap-3 px-1">
 						<div className="text-xs font-semibold text-[var(--ink)] flex items-center gap-1.5 min-w-0">
-							<UserCheck className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" strokeWidth={1.75} />
+							<UserCheck className="w-3.5 h-3.5 text-[var(--primary-text)] shrink-0" strokeWidth={1.75} />
 							<span className="break-words">{localColumnHeader}</span>
 						</div>
 						<div className="text-xs font-semibold text-[var(--ink)] flex items-center gap-1.5 min-w-0">

@@ -26,13 +26,13 @@ export function generateBeforeAfterPrintableHtml(payload: BeforeAfterCollagePayl
 	<style>
 		@page { size: A4 landscape; margin: 10mm; }
 		* { box-sizing: border-box; margin: 0; padding: 0; }
-		body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; background: #f8fafc; color: #0f172a; line-height: 1.4; padding: 16px; }
+		body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; background: #f8fafc; color: #0b1110; line-height: 1.4; padding: 16px; }
 		.sheet-container { max-width: 1200px; margin: 0 auto; background: #ffffff; border: 1px solid #cbd5e1; border-radius: 12px; padding: 24px; box-shadow: 0 4px 16px rgba(0,0,0,0.06); }
-		.sheet-header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #0f172a; padding-bottom: 12px; margin-bottom: 20px; }
-		.clinic-brand { font-size: 22px; font-weight: 800; color: #0f172a; letter-spacing: -0.02em; }
+		.sheet-header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #0b1110; padding-bottom: 12px; margin-bottom: 20px; }
+		.clinic-brand { font-size: 22px; font-weight: 800; color: #0b1110; letter-spacing: -0.02em; }
 		.sheet-subtitle { font-size: 13px; color: #64748b; margin-top: 2px; }
-		.patient-block { text-align: right; font-size: 12px; color: #334155; }
-		.patient-name { font-size: 15px; font-weight: 700; color: #0f172a; }
+		.patient-block { text-align: right; font-size: 12px; color: #3f544f; }
+		.patient-name { font-size: 15px; font-weight: 700; color: #0b1110; }
 		.photos-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 20px; }
 		.photo-box { background: #020617; border-radius: 10px; overflow: hidden; height: 380px; display: flex; flex-direction: column; position: relative; }
 		.photo-tag { position: absolute; top: 12px; left: 12px; background: rgba(15, 23, 42, 0.85); backdrop-filter: blur(4px); border: 1px solid rgba(255,255,255,0.2); color: #ffffff; padding: 4px 12px; border-radius: 6px; font-size: 13px; font-weight: 700; z-index: 2; }

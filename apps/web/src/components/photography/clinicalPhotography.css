@@ -33,9 +33,9 @@
 
 .photo-protocol-modal {
 	position: relative;
-	background: var(--paper, #ffffff);
-	color: var(--ink, #0f172a);
-	border: 1px solid var(--line, #e2e8f0);
+	background: var(--paper);
+	color: var(--ink);
+	border: 1px solid var(--line);
 	border-radius: 16px;
 	width: 100%;
 	max-width: 1400px;
@@ -65,7 +65,7 @@
 }
 
 .photo-protocol-badge-icon {
-	color: var(--primary-text, #0f766e);
+	color: var(--primary-text);
 }
 
 .photo-touch-btn.danger {

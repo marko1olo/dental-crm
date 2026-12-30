@@ -25,7 +25,7 @@ export const DsdStudioHeader: React.FC<DsdStudioHeaderProps> = ({
 	return (
 		<header className="px-3 sm:px-6 py-2.5 sm:py-3 border-b border-[var(--line)] bg-[var(--paper)] flex flex-wrap items-center justify-between gap-2 shrink-0">
 			<div className="flex items-center gap-2 sm:gap-3 min-w-0">
-				<div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-[var(--primary-soft)] text-[var(--primary)] flex items-center justify-center shrink-0 border border-[var(--primary)]/20">
+				<div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-[var(--teal-soft)] text-[var(--primary-text)] flex items-center justify-center shrink-0 border border-[var(--teal-border)]">
 					<Sparkles className="w-4 h-4 sm:w-5 sm:h-5" />
 				</div>
 				<div>
@@ -63,7 +63,7 @@ export const DsdStudioHeader: React.FC<DsdStudioHeaderProps> = ({
 							leftIcon={<ImageIcon className="w-3 h-3" />}
 							className={`px-2.5 py-1 text-xs rounded-lg ${
 								activePhotoUrl === photo.url
-									? 'bg-[var(--paper)] text-[var(--primary)] shadow-xs font-bold'
+									? 'bg-[var(--paper)] text-[var(--primary-text)] shadow-xs font-bold'
 									: 'text-[var(--muted)] hover:text-[var(--ink)] font-medium'
 							}`}
 						>

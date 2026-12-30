@@ -5,13 +5,14 @@ import { DenteButton } from "../ui/DenteButton";
 export interface ScannerHeaderBarProps {
 	readonly activeSubTab: "scanner" | "sanpin";
 	readonly onSelectSubTab: (tab: "scanner" | "sanpin") => void;
+	readonly isCameraReady?: boolean | undefined;
 }
 
 /**
  * Шапка сканера документов и журналов стерилизации (Мандаты 8b, 8am, 8ze <= 120 строк).
  * На смартфонах: адаптивный 2-колоночный таб-бар на 100% ширины без вылезания за правый край.
  */
-export function ScannerHeaderBar({ activeSubTab, onSelectSubTab }: ScannerHeaderBarProps) {
+export function ScannerHeaderBar({ activeSubTab, onSelectSubTab, isCameraReady = false }: ScannerHeaderBarProps) {
 	const isSanpin = activeSubTab === "sanpin";
 	return (
 		<header
@@ -21,7 +22,7 @@ export function ScannerHeaderBar({ activeSubTab, onSelectSubTab }: ScannerHeader
 		>
 			{!isSanpin ? (
 				<div className="scanner-header-title-group flex items-center gap-3">
-					<div className="scanner-header-icon w-9 h-9 rounded-xl bg-[var(--primary-soft)] text-[var(--primary)] flex items-center justify-center shrink-0">
+					<div className="scanner-header-icon w-9 h-9 rounded-xl bg-[var(--teal-soft)] text-[var(--primary-text)] flex items-center justify-center shrink-0">
 						<Camera size={20} />
 					</div>
 					<div className="min-w-0">
@@ -53,7 +54,7 @@ export function ScannerHeaderBar({ activeSubTab, onSelectSubTab }: ScannerHeader
 					leftIcon={<Sparkles size={15} className="shrink-0" />}
 					className={`min-h-[44px] sm:min-h-[32px] rounded-lg px-2.5 sm:px-3.5 text-xs sm:text-[13px] font-semibold ${
 						isSanpin
-							? "bg-[var(--paper-soft)] text-[var(--primary)] shadow-xs"
+							? "bg-[var(--paper-soft)] text-[var(--primary-text)] shadow-xs"
 							: "text-[var(--ink-secondary)] hover:text-[var(--ink)]"
 					}`}
 				>
@@ -71,7 +72,7 @@ export function ScannerHeaderBar({ activeSubTab, onSelectSubTab }: ScannerHeader
 					leftIcon={<FileText size={15} className="shrink-0" />}
 					className={`min-h-[44px] sm:min-h-[32px] rounded-lg px-2.5 sm:px-3.5 text-xs sm:text-[13px] font-semibold ${
 						!isSanpin
-							? "bg-[var(--paper-soft)] text-[var(--primary)] shadow-xs"
+							? "bg-[var(--paper-soft)] text-[var(--primary-text)] shadow-xs"
 							: "text-[var(--ink-secondary)] hover:text-[var(--ink)]"
 					}`}
 				>
@@ -82,12 +83,14 @@ export function ScannerHeaderBar({ activeSubTab, onSelectSubTab }: ScannerHeader
 
 			{!isSanpin ? (
 				<div className="scanner-header-telemetry hidden md:flex items-center gap-2">
-					<div className="scanner-status-chip">
-						<span className="scanner-status-dot" />
-						<span>Сканер активен</span>
+					<div className="scanner-status-chip" data-testid="scanner-camera-status-chip">
+						<span
+							className={`scanner-status-dot ${isCameraReady ? "!bg-[var(--primary)]" : "!bg-[var(--muted)]"}`}
+						/>
+						<span>{isCameraReady ? "Камера подключена" : "Ожидание камеры"}</span>
 					</div>
 					<div className="scanner-status-chip">
-						<ShieldCheck size={13} className="text-[var(--primary)]" />
+						<ShieldCheck size={13} className="text-[var(--primary-text)]" />
 						<span>Защита данных пациентов</span>
 					</div>
 				</div>

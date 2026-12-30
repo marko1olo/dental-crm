@@ -20,20 +20,35 @@ import { TELEPHONY_CATALOG_DATA, formatPhoneRu } from "../telephonyCatalogData";
 
 describe("Telephony Studio Decomposed Architecture (Wave 26)", () => {
 	describe("1. TelephonyStudioHeader (Apple HIG, 1-line)", () => {
-		it("renders header with drag handle, title, status and close button", () => {
-			const html = renderToString(
+		it("renders header with drag handle, title, honest connection status and close button", () => {
+			const offlineHtml = renderToString(
 				<TelephonyStudioHeader
 					activeLineId="2"
+					isWsConnected={false}
 					activeMobileTab="journal"
 					onTabChange={() => {}}
 					onClose={() => {}}
 				/>,
 			);
 
-			assert.ok(html.includes("dnt-telephony-mobile-drag-handle"));
-			assert.ok(html.includes("Телефония и журнал звонков"));
-			assert.ok(html.includes("Линия 2: онлайн (SIP АТС подключена)"));
-			assert.ok(html.includes('data-testid="telephony-studio-close-btn"'));
+			assert.ok(offlineHtml.includes("dnt-telephony-mobile-drag-handle"));
+			assert.ok(offlineHtml.includes("Телефония и журнал звонков"));
+			assert.ok(offlineHtml.includes("Линия 2: нет связи с АТС"));
+			assert.ok(offlineHtml.includes("Офлайн"));
+			assert.equal(offlineHtml.includes("SIP АТС подключена"), false);
+			assert.ok(offlineHtml.includes('data-testid="telephony-studio-close-btn"'));
+
+			const onlineHtml = renderToString(
+				<TelephonyStudioHeader
+					activeLineId="2"
+					isWsConnected={true}
+					activeMobileTab="journal"
+					onTabChange={() => {}}
+					onClose={() => {}}
+				/>,
+			);
+			assert.ok(onlineHtml.includes("Линия 2: онлайн (АТС подключена)"));
+			assert.ok(onlineHtml.includes("Онлайн"));
 		});
 	});
 

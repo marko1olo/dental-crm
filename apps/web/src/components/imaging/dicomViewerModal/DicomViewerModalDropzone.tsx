@@ -40,7 +40,7 @@ export const DicomViewerModalDropzone: React.FC<DicomViewerModalDropzoneProps> =
 				isDragOver ? "bg-[#151e26] border-[var(--primary)]" : "bg-[#090d11] border-[#243240]"
 			}`}
 		>
-			<div className="w-16 h-16 rounded-full bg-teal-500/10 border border-teal-500/30 flex items-center justify-center mb-4 text-[var(--palette-teal-300)]">
+			<div className="w-16 h-16 rounded-full bg-[rgba(45,212,191,0.12)] border border-[rgba(94,234,212,0.3)] flex items-center justify-center mb-4 text-[var(--palette-teal-300)]">
 				<UploadCloud size={32} />
 			</div>
 			<div className="text-base font-bold text-slate-100 mb-1.5">
@@ -55,7 +55,7 @@ export const DicomViewerModalDropzone: React.FC<DicomViewerModalDropzoneProps> =
 					variant="secondary"
 					size="sm"
 					data-testid="btn-dicom-connect-rvg"
-					leftIcon={<Activity size={14} className="text-[var(--primary-text)]" />}
+					leftIcon={<Activity size={14} className="text-[var(--palette-teal-300)]" />}
 					onClick={() => {
 						if (onConnectRvg) onConnectRvg();
 						else {

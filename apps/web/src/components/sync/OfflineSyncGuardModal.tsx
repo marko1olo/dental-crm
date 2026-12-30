@@ -921,7 +921,7 @@ export const OfflineSyncGuardModal: React.FC<OfflineSyncGuardModalProps> = ({
 									padding="sm"
 									title="Память на устройстве"
 									headerActions={
-										<HardDrive className="w-4 h-4 text-[var(--primary)] shrink-0" />
+										<HardDrive className="w-4 h-4 text-[var(--primary-text)] shrink-0" />
 									}
 								>
 									<div className="space-y-2">
@@ -996,7 +996,7 @@ export const OfflineSyncGuardModal: React.FC<OfflineSyncGuardModalProps> = ({
 								padding="sm"
 								title="Гарантии автономной работы клиники"
 								headerActions={
-									<ShieldCheck className="w-4 h-4 text-[var(--primary)] shrink-0" />
+									<ShieldCheck className="w-4 h-4 text-[var(--primary-text)] shrink-0" />
 								}
 							>
 								<ul className="space-y-1.5 text-xs text-[var(--ink-muted)] leading-relaxed">

@@ -37,7 +37,7 @@ export const DocumentCameraScannerModal: React.FC<DocumentCameraScannerModalProp
 		>
 			<div className="flex flex-col rounded-xl border border-[var(--line)] bg-[var(--paper)] overflow-hidden">
 				<div className="flex items-center gap-2 border-b border-[var(--line)] px-4 py-2 bg-[var(--paper-soft)]">
-					<span className="flex items-center justify-center text-[var(--primary)] shrink-0" aria-hidden="true">
+					<span className="flex items-center justify-center text-[var(--primary-text)] shrink-0" aria-hidden="true">
 						{renderPresetIcon(m.preset.icon, 18)}
 					</span>
 					<span className="text-xs font-medium text-[var(--ink-muted)]">{m.preset.shortTitle}</span>

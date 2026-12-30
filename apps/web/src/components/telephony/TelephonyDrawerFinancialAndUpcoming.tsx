@@ -39,7 +39,7 @@ export function TelephonyDrawerFinancialAndUpcoming({
 			<div className="p-3.5 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] space-y-2">
 				<div className="flex items-center justify-between">
 					<span className="font-semibold text-xs text-[var(--muted)] flex items-center gap-1.5">
-						<CreditCard size={12} className="text-[var(--primary)]" />Финансовый статус:
+						<CreditCard size={12} className="text-[var(--primary-text)]" />Финансовый статус:
 					</span>
 					{hasDms && (
 						<span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-sky-50 dark:bg-sky-950 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800 flex items-center gap-1">
@@ -63,13 +63,13 @@ export function TelephonyDrawerFinancialAndUpcoming({
 
 			{/* Upcoming Appointment */}
 			{upcomingAppointment && (
-				<div className="p-3.5 rounded-xl bg-[var(--primary-soft)] border border-[var(--line)] space-y-2">
+				<div className="p-3.5 rounded-xl bg-[var(--teal-soft)] border border-[var(--teal-border)] space-y-2">
 					<div className="flex items-center justify-between gap-2">
-						<span className="font-semibold text-xs text-[var(--primary)] flex items-center gap-1.5">
+						<span className="font-semibold text-xs text-[var(--primary-text)] flex items-center gap-1.5">
 							<CalendarCheck size={13} />Предстоящий приём:
 						</span>
 						<div className="flex items-center gap-1">
-							<span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[var(--primary)] text-white">
+							<span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[var(--primary)] text-[var(--primary-fg)]">
 								{upcomingAppointment.isToday ? "Сегодня" : upcomingAppointment.isTomorrow ? "Завтра" : upcomingAppointment.formattedDate}
 							</span>
 							{onConfirmAppointment && (
@@ -106,7 +106,7 @@ export function TelephonyDrawerFinancialAndUpcoming({
 			{lastVisitSummary && (
 				<div className="p-3 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] space-y-1">
 					<span className="font-semibold text-[11px] text-[var(--muted)] flex items-center gap-1">
-						<Clock size={11} className="text-[var(--primary)]" />Предыдущий визит:
+						<Clock size={11} className="text-[var(--primary-text)]" />Предыдущий визит:
 					</span>
 					<div className="text-xs text-[var(--ink)]">
 						<span className="font-semibold">{lastVisitSummary.formattedLastVisit}</span>

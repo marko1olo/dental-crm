@@ -32,24 +32,24 @@ export const PresentationSubBar: React.FC<PresentationSubBarProps> = ({
 						backgroundColor: 'var(--paper-soft)', padding: '4px 12px',
 						borderRadius: '8px', border: '1px solid var(--line)',
 					}}>
-						<span style={{ color: 'var(--ink-muted, #94a3b8)' }}>Цвет эмали:</span>
-						<span style={{ color: 'var(--warn-fg, #d97706)', fontWeight: 700 }}>{beforeShade}</span>
-						<span style={{ color: 'var(--ink-muted, #64748b)' }}>→</span>
-						<span style={{ color: 'var(--accent-text, #0d9488)', fontWeight: 700 }}>{afterShade}</span>
+						<span style={{ color: 'var(--ink-muted)' }}>Цвет эмали:</span>
+						<span style={{ color: 'var(--warn-fg)', fontWeight: 700 }}>{beforeShade}</span>
+						<span style={{ color: 'var(--ink-muted)' }}>→</span>
+						<span style={{ color: 'var(--primary-text)', fontWeight: 700 }}>{afterShade}</span>
 					</div>
 				) : (
-					<span style={{ color: 'var(--ink-muted, #64748b)' }}>Интерактивное сопоставление клинических результатов</span>
+					<span style={{ color: 'var(--ink-muted)' }}>Интерактивное сопоставление клинических результатов</span>
 				)}
 			</div>
 
 			<div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
 				{mode === 'split' && (
 					<div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-						<span style={{ color: 'var(--ink-muted, #94a3b8)', fontSize: '12px' }}>Направление шторки:</span>
+						<span style={{ color: 'var(--ink-muted)', fontSize: '12px' }}>Направление шторки:</span>
 						<DenteButton type="button" variant="secondary" size="sm" onClick={onSplitDirectionToggle} leftIcon={splitDirection === 'vertical' ? <MoveHorizontal size={14} /> : <MoveVertical size={14} />} className="text-xs">
 							{splitDirection === 'vertical' ? 'По вертикали' : 'По горизонтали'}
 						</DenteButton>
-						<span style={{ color: 'var(--accent-text, #0d9488)', fontWeight: 700, fontSize: '12px', marginLeft: '8px', fontVariantNumeric: 'tabular-nums' }}>
+						<span style={{ color: 'var(--primary-text)', fontWeight: 700, fontSize: '12px', marginLeft: '8px', fontVariantNumeric: 'tabular-nums' }}>
 							{splitPercent}%
 						</span>
 					</div>

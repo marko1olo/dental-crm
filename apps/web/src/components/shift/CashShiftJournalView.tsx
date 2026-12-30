@@ -204,7 +204,7 @@ export const CashShiftJournalView: React.FC<CashShiftJournalViewProps> = ({
 			{/* Top Bar / Header */}
 			<div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-2xl bg-[var(--paper)] border border-[var(--line)] shadow-xs">
 				<div className="flex items-center gap-3">
-					<div className="w-10 h-10 rounded-xl flex items-center justify-center bg-[var(--primary)]/10 text-[var(--primary)] shrink-0">
+					<div className="w-10 h-10 rounded-xl flex items-center justify-center bg-[var(--teal-soft)] text-[var(--primary-text)] shrink-0">
 						<Layers className="w-5 h-5" />
 					</div>
 					<div>
@@ -567,7 +567,7 @@ export const CashShiftJournalView: React.FC<CashShiftJournalViewProps> = ({
 										<span className="text-slate-600">Зачёт авансов:</span>
 										<span className="dente-money font-semibold font-sans tabular-nums">{formatKopecksHumanRu(rublesToKopecks(activeShiftForPrint.shift.advanceOffsetRub))}</span>
 									</div>
-									<div className="flex justify-between text-xs font-semibold pt-1 border-t border-dashed border-slate-300 text-[var(--primary-text,var(--accent-text))]">
+									<div className="flex justify-between text-xs font-semibold pt-1 border-t border-dashed border-slate-300 text-[#0f766e]">
 										<span>Итог выручки:</span>
 										<span className="dente-money font-sans tabular-nums">{formatKopecksHumanRu(rublesToKopecks(activeShiftForPrint.shift.incomeTotalRub))}</span>
 									</div>

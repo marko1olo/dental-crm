@@ -52,7 +52,7 @@ export const WarrantyShareMenu: React.FC<WarrantyShareMenuProps> = ({
 						size="md"
 						className="!w-full !justify-start !h-auto !py-2 !px-2.5 text-left"
 						onClick={onShareWhatsApp}
-						leftIcon={<Send className="w-3.5 h-3.5 text-[var(--primary)]" strokeWidth={1.75} />}
+						leftIcon={<Send className="w-3.5 h-3.5 text-[var(--primary-text)]" strokeWidth={1.75} />}
 					>
 						<div className="min-w-0 text-left">
 							<div className="text-xs font-semibold text-[var(--ink)]">Отправить в WhatsApp</div>
@@ -66,7 +66,7 @@ export const WarrantyShareMenu: React.FC<WarrantyShareMenuProps> = ({
 						size="md"
 						className="!w-full !justify-start !h-auto !py-2 !px-2.5 text-left"
 						onClick={onShareTelegram}
-						leftIcon={<Share2 className="w-3.5 h-3.5 text-[var(--primary)]" strokeWidth={1.75} />}
+						leftIcon={<Share2 className="w-3.5 h-3.5 text-[var(--primary-text)]" strokeWidth={1.75} />}
 					>
 						<div className="min-w-0 text-left">
 							<div className="text-xs font-semibold text-[var(--ink)]">Поделиться в Telegram</div>

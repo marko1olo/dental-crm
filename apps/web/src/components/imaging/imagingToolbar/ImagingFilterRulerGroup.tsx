@@ -31,7 +31,7 @@ export const ImagingFilterRulerGroup: React.FC<ImagingFilterRulerGroupProps> = (
 	const isBoneActive = Math.abs((imagingViewerState.contrast ?? 1) - 1.45) < 0.05 && Math.abs((imagingViewerState.brightness ?? 1) - 1.10) < 0.05;
 	const isEndoActive = Math.abs((imagingViewerState.contrast ?? 1) - 1.60) < 0.05 && Math.abs((imagingViewerState.brightness ?? 1) - 1.15) < 0.05;
 
-	const activeToggleCls = "border border-[#0d9488] bg-[#143d38] text-[#ccfbf1] shadow-2xs font-bold";
+	const activeToggleCls = "border border-[var(--palette-teal-500)] bg-[#143d38] text-[#ccfbf1] shadow-2xs font-bold";
 	const idleToggleCls = "text-[#e2e8f0] hover:bg-[#1d2824]";
 
 	return (
@@ -113,7 +113,7 @@ export const ImagingFilterRulerGroup: React.FC<ImagingFilterRulerGroupProps> = (
 			>
 				<span>Линейка</span>
 				{rulerMeasurements.length > 0 && (
-					<span className="ml-0.5 px-1.5 py-0.5 bg-[var(--teal-strong,#0f766e)] text-[10px] rounded-full text-white font-bold">
+					<span className="ml-0.5 px-1.5 py-0.5 bg-[var(--palette-teal-700)] text-[10px] rounded-full text-white font-bold">
 						{rulerMeasurements.length}
 					</span>
 				)}

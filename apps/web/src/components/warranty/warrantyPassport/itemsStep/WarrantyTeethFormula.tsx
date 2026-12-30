@@ -48,7 +48,7 @@ export const WarrantyTeethFormula: React.FC<WarrantyTeethFormulaProps> = ({
 					isSel
 						? "border-[var(--primary)] bg-[var(--paper-soft)] shadow-xs text-[var(--ink)]"
 						: hasW
-							? "border border-[var(--primary)]/40 text-[var(--primary)]"
+							? "border border-[var(--teal-border)] text-[var(--primary-text)]"
 							: "border border-[var(--line)]"
 				}`}
 				onClick={() => onToggleTooth(cleanTooth)}

@@ -36,8 +36,8 @@ export const DoctorShiftCloseReconciliationCard: React.FC<DoctorShiftCloseReconc
 	return (
 		<div className="border border-[var(--line,#e2e8f0)] rounded-xl p-3 sm:p-3.5 bg-[var(--paper,#ffffff)] shadow-xs space-y-2.5">
 			<div className="flex items-center justify-between">
-				<span className="text-xs font-semibold text-[var(--ink,#0f172a)] flex items-center gap-1.5">
-					<ShieldCheck className="w-4 h-4 text-[var(--ok-fg,#059669)]" />
+				<span className="text-xs font-semibold text-[var(--ink)] flex items-center gap-1.5">
+					<ShieldCheck className="w-4 h-4 text-[var(--ok-fg)]" />
 					Сверка кассы и фискальный Z-отчёт
 				</span>
 				<span className="text-[11px] font-mono text-[var(--muted,#64748b)] truncate max-w-[200px]" title={cashboxName}>
@@ -51,7 +51,7 @@ export const DoctorShiftCloseReconciliationCard: React.FC<DoctorShiftCloseReconc
 			<div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
 				<div className="p-2.5 rounded-lg bg-[var(--paper-soft,#f8fafc)] border border-[var(--line,#e2e8f0)]">
 					<div className="text-[11px] text-[var(--muted,#64748b)]">Учетная наличность (по чекам)</div>
-					<div className="text-base font-bold text-[var(--ink,#0f172a)]">{money(cashRub)}</div>
+					<div className="dente-money font-sans tabular-nums text-left text-base font-bold text-[var(--ink)]">{money(cashRub)}</div>
 				</div>
 				<div className="p-2.5 rounded-lg bg-[var(--paper-soft,#f8fafc)] border border-[var(--line,#e2e8f0)] flex flex-col justify-between">
 					<div className="flex items-center justify-between">
@@ -117,7 +117,7 @@ export const DoctorShiftCloseReconciliationCard: React.FC<DoctorShiftCloseReconc
 						className={isEncashmentDone ? "!bg-[var(--teal-surface)] !text-[var(--primary-text,var(--primary))] !border-[var(--primary)]/30" : ""}
 						title="Сформировать чистый акт передачи денег владельцу клиники или банку"
 						data-testid="btn-modal-encashment"
-						leftIcon={<Wallet className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />}
+						leftIcon={<Wallet className="w-3.5 h-3.5 text-[var(--primary-text)] shrink-0" />}
 					>
 						<span>
 							{isEncashmentDone

@@ -40,8 +40,8 @@ export function BadgeMenuBookingActions({
 					type="button"
 					onClick={() => { onCaptureLead(); onClose(); }}
 					aria-busy={isCapturingLead}
-					leftIcon={<UserPlus size={14} className="text-[var(--primary)] shrink-0" />}
-					className="w-full justify-start text-left bg-[var(--primary-soft)] text-[var(--primary)] font-bold border-[var(--line)] mb-1"
+					leftIcon={<UserPlus size={14} className="text-[var(--primary-text)] shrink-0" />}
+					className="w-full justify-start text-left bg-[var(--teal-soft)] text-[var(--primary-text)] font-bold border-[var(--teal-border)] mb-1"
 					data-testid="badge-action-capture-lead"
 					title={`Захват в лиды с авторазметкой канала (${callAttribution.channelLabel})`}
 				>
@@ -66,7 +66,7 @@ export function BadgeMenuBookingActions({
 				size="sm"
 				type="button"
 				onClick={() => { onQuickBook("tomorrow"); onClose(); }}
-				leftIcon={<Calendar size={13} className="text-[var(--primary)]" />}
+				leftIcon={<Calendar size={13} className="text-[var(--primary-text)]" />}
 				className="w-full justify-start text-left text-[var(--ink)] font-medium"
 			>
 				Запись на завтра ({tomorrowTime})
@@ -141,7 +141,7 @@ export function BadgeMenuTelephonyActions({
 					size="sm"
 					type="button"
 					onClick={() => { onToggleTransferPanel(); onClose(); }}
-					leftIcon={<PhoneForwarded size={13} className="text-[var(--primary)]" />}
+					leftIcon={<PhoneForwarded size={13} className="text-[var(--primary-text)]" />}
 					className="w-full justify-start text-left text-[var(--ink)] font-medium"
 				>
 					Перевод на врача
@@ -166,7 +166,7 @@ export function BadgeMenuTelephonyActions({
 				size="sm"
 				type="button"
 				onClick={() => { onToggleMute(); onClose(); }}
-				leftIcon={isMuted ? <Volume2 size={13} className="text-[var(--primary)]" /> : <VolumeX size={13} className="text-rose-500" />}
+				leftIcon={isMuted ? <Volume2 size={13} className="text-[var(--primary-text)]" /> : <VolumeX size={13} className="text-rose-500" />}
 				className="w-full justify-start text-left text-[var(--ink)] font-medium"
 			>
 				{isMuted ? "Включить звук звонка" : "Заглушить звук звонка"}
@@ -177,7 +177,7 @@ export function BadgeMenuTelephonyActions({
 				size="sm"
 				type="button"
 				onClick={() => { onToggleDnd(); onClose(); }}
-				leftIcon={isDndActive ? <Bell size={13} className="text-[var(--primary)]" /> : <BellOff size={13} className="text-rose-500" />}
+				leftIcon={isDndActive ? <Bell size={13} className="text-[var(--primary-text)]" /> : <BellOff size={13} className="text-rose-500" />}
 				className="w-full justify-start text-left text-[var(--ink)] font-medium"
 			>
 				{isDndActive ? "Выключить режим DND" : "Включить «Не беспокоить» (DND)"}
@@ -188,7 +188,7 @@ export function BadgeMenuTelephonyActions({
 				size="sm"
 				type="button"
 				onClick={() => { onToggleOutcomePanel(); onClose(); }}
-				leftIcon={<Check size={13} className="text-[var(--primary)]" />}
+				leftIcon={<Check size={13} className="text-[var(--primary-text)]" />}
 				className="w-full justify-start text-left text-[var(--ink)] font-medium"
 			>
 				Фиксация исхода
@@ -217,7 +217,7 @@ export function BadgeMenuTelephonyActions({
 				type="button"
 				onClick={() => { onOpenFullPatientView(); onClose(); }}
 				leftIcon={<ExternalLink size={13} />}
-				className="w-full justify-start text-left text-[var(--primary)] font-medium"
+				className="w-full justify-start text-left text-[var(--primary-text)] font-medium"
 			>
 				Открыть в общем списке
 			</DenteButton>

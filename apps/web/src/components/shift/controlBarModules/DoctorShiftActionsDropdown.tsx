@@ -79,7 +79,7 @@ export const DoctorShiftActionsDropdown: React.FC<DoctorShiftActionsDropdownProp
 				data-testid="shift-action-timesheet"
 				data-alias="shift-action-t13"
 				aria-label={t("nav.shiftActionTimesheet")}
-				leftIcon={<Calendar className="w-4 h-4 text-[var(--primary)] shrink-0" />}
+				leftIcon={<Calendar className="w-4 h-4 text-[var(--primary-text)] shrink-0" />}
 			>
 				<span>{t("nav.shiftActionTimesheet")}</span>
 			</DenteButton>
@@ -95,7 +95,7 @@ export const DoctorShiftActionsDropdown: React.FC<DoctorShiftActionsDropdownProp
 			}}
 			className="!w-full !justify-start !px-2.5"
 			data-testid="shift-action-clinical-tasks"
-			leftIcon={<ClipboardCheck className="w-4 h-4 text-[var(--primary)] shrink-0" />}
+			leftIcon={<ClipboardCheck className="w-4 h-4 text-[var(--primary-text)] shrink-0" />}
 		>
 			<span>{t("nav.shiftActionClinicalTasks")}</span>
 		</DenteButton>
@@ -110,7 +110,7 @@ export const DoctorShiftActionsDropdown: React.FC<DoctorShiftActionsDropdownProp
 			}}
 			className="!w-full !justify-start !px-2.5"
 			data-testid="shift-action-recalls-hub"
-			leftIcon={<RotateCcw className="w-4 h-4 text-[var(--primary)] shrink-0" />}
+			leftIcon={<RotateCcw className="w-4 h-4 text-[var(--primary-text)] shrink-0" />}
 		>
 			<span>{t("nav.shiftActionRecallsHub")}</span>
 		</DenteButton>

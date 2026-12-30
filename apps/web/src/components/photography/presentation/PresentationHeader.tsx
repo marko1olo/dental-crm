@@ -32,8 +32,8 @@ export const PresentationHeader: React.FC<PresentationHeaderProps> = ({
 				<div style={{
 					display: 'flex', alignItems: 'center', justifyContent: 'center',
 					width: '36px', height: '36px', borderRadius: '10px',
-					backgroundColor: 'var(--primary, #0d9488)',
-					color: 'var(--primary-fg, #ffffff)',
+					backgroundColor: 'var(--primary)',
+					color: 'var(--primary-fg)',
 				}}>
 					<Sparkles size={20} />
 				</div>
@@ -54,13 +54,13 @@ export const PresentationHeader: React.FC<PresentationHeaderProps> = ({
 			</div>
 
 			<div className="p-1 bg-[var(--paper-soft)] rounded-xl border border-[var(--line)] inline-flex flex-wrap items-center gap-1 max-w-full">
-				<DenteButton type="button" variant="ghost" size="sm" onClick={() => onModeChange('split')} leftIcon={<MoveHorizontal size={15} />} className={mode === 'split' ? 'bg-[var(--primary-soft)] text-[var(--primary)] font-semibold' : ''}>
+				<DenteButton type="button" variant="ghost" size="sm" onClick={() => onModeChange('split')} leftIcon={<MoveHorizontal size={15} />} className={mode === 'split' ? 'bg-[var(--teal-soft)] text-[var(--primary-text)] font-semibold' : ''}>
 					Шторка До / После
 				</DenteButton>
-				<DenteButton type="button" variant="ghost" size="sm" onClick={() => onModeChange('side_by_side')} leftIcon={<Columns size={15} />} className={mode === 'side_by_side' ? 'bg-[var(--primary-soft)] text-[var(--primary)] font-semibold' : ''}>
+				<DenteButton type="button" variant="ghost" size="sm" onClick={() => onModeChange('side_by_side')} leftIcon={<Columns size={15} />} className={mode === 'side_by_side' ? 'bg-[var(--teal-soft)] text-[var(--primary-text)] font-semibold' : ''}>
 					Бок о бок
 				</DenteButton>
-				<DenteButton type="button" variant="ghost" size="sm" onClick={() => onModeChange('blend')} leftIcon={<Layers size={15} />} className={mode === 'blend' ? 'bg-[var(--primary-soft)] text-[var(--primary)] font-semibold' : ''}>
+				<DenteButton type="button" variant="ghost" size="sm" onClick={() => onModeChange('blend')} leftIcon={<Layers size={15} />} className={mode === 'blend' ? 'bg-[var(--teal-soft)] text-[var(--primary-text)] font-semibold' : ''}>
 					Наложение
 				</DenteButton>
 			</div>

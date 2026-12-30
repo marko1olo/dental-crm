@@ -193,7 +193,7 @@ export const PrescriptionDrugList: React.FC<PrescriptionDrugListProps> = ({
 								<div className="rx-drug-card-info flex-1 min-w-0 text-left">
 									<div className="rx-drug-card-name">
 										{isSelected ? (
-											<Check className="w-3.5 h-3.5 text-[var(--primary)] inline mr-1 shrink-0" aria-hidden="true" />
+											<Check className="w-3.5 h-3.5 text-[var(--primary-text)] inline mr-1 shrink-0" aria-hidden="true" />
 										) : null}
 										{drug.tradeName}
 									</div>

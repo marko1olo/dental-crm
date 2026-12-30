@@ -31,7 +31,7 @@ export function TelephonyCallLogItemHeader({
 					className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 border mt-0.5 ${
 						kind === "missed"
 							? "bg-rose-50 dark:bg-rose-950/50 border-rose-200 dark:border-rose-800 text-rose-600 dark:text-rose-400"
-							: "bg-[var(--paper-strong)] border-[var(--line)] text-[var(--teal)]"
+							: "bg-[var(--paper-strong)] border-[var(--line)] text-[var(--primary-text)]"
 					}`}
 				>
 					{kind === "missed" ? (
@@ -49,7 +49,7 @@ export function TelephonyCallLogItemHeader({
 							size="sm"
 							type="button"
 							onClick={onOpenPatient}
-							className="h-auto min-h-0 px-0 py-0 text-xs font-bold text-[var(--ink)] hover:text-[var(--primary)] truncate text-left"
+							className="h-auto min-h-0 px-0 py-0 text-xs font-bold text-[var(--ink)] hover:text-[var(--primary-text)] break-words text-left"
 						>
 							{displayName}
 						</DenteButton>

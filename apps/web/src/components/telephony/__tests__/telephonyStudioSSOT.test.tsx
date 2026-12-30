@@ -31,7 +31,8 @@ describe("TelephonyStudioModal & SSOT Architecture", () => {
 
 		assert.ok(html.includes('data-testid="telephony-studio-modal-root"'));
 		assert.ok(html.includes("Телефония и журнал звонков"));
-		assert.ok(html.includes("SIP АТС подключена"));
+		assert.ok(html.includes("Линия 1: нет связи с АТС") || html.includes("АТС подключена"));
+		assert.equal(html.includes("SIP АТС подключена"), false);
 		assert.ok(html.includes('data-testid="telephony-studio-close-btn"'));
 		assert.ok(html.includes('data-testid="telephony-search-input"'));
 		assert.ok(html.includes('data-testid="telephony-primary-cta-btn"'));

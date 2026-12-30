@@ -31,13 +31,13 @@ export const IncomingCallerCardFull: React.FC<FullProps> = ({
 				</div>
 				<div className="min-w-0 flex-1">
 					<div className="flex items-center gap-2 flex-wrap">
-						<h3 className="text-base font-bold text-[var(--ink,#0f172a)] break-words leading-tight" title={callerName}>
+						<h3 className="text-base font-bold text-[var(--ink)] break-words leading-tight" title={callerName}>
 							{callerName}
 						</h3>
 						<IncomingCallerStatusBadge isKnownPatient={isKnownPatient} resolvedCategory={resolvedCategory} />
 					</div>
 					<div className="flex items-center gap-2 mt-0.5 flex-wrap">
-						<span className="font-mono font-bold text-xs text-[var(--primary)]">{formattedPhone}</span>
+						<span className="font-mono font-bold text-xs text-[var(--primary-text)]">{formattedPhone}</span>
 						{onCopyPhone && (
 							<DenteButton variant="ghost" size="sm" type="button" onClick={onCopyPhone} className="h-auto min-h-0 px-1 py-0 text-[10px] text-[var(--muted)] hover:text-[var(--ink)] underline">
 								<Copy size={11} /> копировать
@@ -64,13 +64,13 @@ export const IncomingCallerCardFull: React.FC<FullProps> = ({
 			<IncomingCallerFinancialStatus financialSummary={financialSummary} isKnownPatient={isKnownPatient} hasDebt={hasDebt} hasDms={hasDms} />
 
 			{upcomingAppointment && (
-				<div className="p-3.5 rounded-xl bg-[var(--primary-soft)] border border-[var(--line)] space-y-2">
+				<div className="p-3.5 rounded-xl bg-[var(--teal-soft)] border border-[var(--teal-border)] space-y-2">
 					<div className="flex items-center justify-between">
-						<span className="font-semibold text-xs text-[var(--primary)] flex items-center gap-1.5">
+						<span className="font-semibold text-xs text-[var(--primary-text)] flex items-center gap-1.5">
 							<CalendarCheck size={13} /> Предстоящий приём:
 						</span>
 						<div className="flex items-center gap-1">
-							<span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[var(--primary)] text-white">
+							<span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[var(--primary)] text-[var(--primary-fg)]">
 								{upcomingAppointment.isToday ? "Сегодня" : upcomingAppointment.isTomorrow ? "Завтра" : upcomingAppointment.formattedDate}
 							</span>
 							{onSendWhatsApp && (
@@ -85,7 +85,7 @@ export const IncomingCallerCardFull: React.FC<FullProps> = ({
 							)}
 						</div>
 					</div>
-					<div className="text-xs text-[var(--ink,#0f172a)] space-y-0.5">
+					<div className="text-xs text-[var(--ink)] space-y-0.5">
 						<div className="font-bold">Время: {upcomingAppointment.formattedTime}</div>
 						<div className="text-[var(--muted,#64748b)]">Врач: {upcomingAppointment.doctorName}</div>
 					</div>
@@ -95,9 +95,9 @@ export const IncomingCallerCardFull: React.FC<FullProps> = ({
 			{lastVisitSummary && (
 				<div className="p-3 rounded-xl bg-[var(--paper-subtle,var(--paper-soft,#f8fafc))] border border-[var(--line,#e2e8f0)] space-y-1">
 					<span className="font-semibold text-[11px] text-[var(--muted,#64748b)] flex items-center gap-1">
-						<Clock size={11} className="text-[var(--primary)]" /> Предыдущий визит:
+						<Clock size={11} className="text-[var(--primary-text)]" /> Предыдущий визит:
 					</span>
-					<div className="text-xs text-[var(--ink,#0f172a)]">
+					<div className="text-xs text-[var(--ink)]">
 						<span className="font-semibold">{lastVisitSummary.formattedLastVisit}</span>
 						{lastVisitSummary.doctorName && <span className="text-[var(--muted,#64748b)]"> · Врач: {lastVisitSummary.doctorName}</span>}
 					</div>

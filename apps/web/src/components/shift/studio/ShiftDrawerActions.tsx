@@ -64,7 +64,7 @@ export const ShiftDrawerActions: React.FC<ShiftDrawerActionsProps> = ({
 			<div className="shift-card space-y-3">
 				<div className="flex items-center justify-between text-xs sm:text-sm font-semibold text-[var(--ink)]">
 					<span className="flex items-center gap-1.5">
-						<Banknote className="w-4 h-4 text-[var(--primary)]" />
+						<Banknote className="w-4 h-4 text-[var(--primary-text)]" />
 						Сверка фактической наличности
 					</span>
 					<span className="text-xs text-[var(--muted)]">
@@ -115,7 +115,7 @@ export const ShiftDrawerActions: React.FC<ShiftDrawerActionsProps> = ({
 						onClick={() => setIsTerminalReconciled(!isTerminalReconciled)}
 						className={
 							isTerminalReconciled
-								? "!border-[var(--primary)] !bg-[var(--primary)]/10 !text-[var(--primary-text,var(--primary))]"
+								? "!border-[var(--primary)] !bg-[var(--teal-surface)] !text-[var(--primary-text)]"
 								: ""
 						}
 						leftIcon={<CheckCircle2 className="w-3.5 h-3.5 shrink-0" />}
@@ -128,7 +128,7 @@ export const ShiftDrawerActions: React.FC<ShiftDrawerActionsProps> = ({
 			{/* Encashment Options */}
 			<div className="shift-card space-y-2.5">
 				<span className="text-xs font-semibold text-[var(--ink)] flex items-center gap-1.5">
-					<ArrowDownToLine className="w-4 h-4 text-[var(--primary)]" />
+					<ArrowDownToLine className="w-4 h-4 text-[var(--primary-text)]" />
 					Инкассация наличной выручки
 				</span>
 
@@ -139,7 +139,7 @@ export const ShiftDrawerActions: React.FC<ShiftDrawerActionsProps> = ({
 						onClick={() => setEncashmentOption("retain_change")}
 						className={`!min-h-[44px] !h-auto !p-2.5 !rounded-xl !flex-col !items-start !justify-center !text-left ${
 							encashmentOption === "retain_change"
-								? "!border-[var(--primary)] !bg-[var(--primary)]/10 !text-[var(--primary-text,var(--primary))]"
+								? "!border-[var(--primary)] !bg-[var(--teal-surface)] !text-[var(--primary-text)]"
 								: ""
 						}`}
 					>
@@ -155,7 +155,7 @@ export const ShiftDrawerActions: React.FC<ShiftDrawerActionsProps> = ({
 						onClick={() => setEncashmentOption("full")}
 						className={`!min-h-[44px] !h-auto !p-2.5 !rounded-xl !flex-col !items-start !justify-center !text-left ${
 							encashmentOption === "full"
-								? "!border-[var(--primary)] !bg-[var(--primary)]/10 !text-[var(--primary-text,var(--primary))]"
+								? "!border-[var(--primary)] !bg-[var(--teal-surface)] !text-[var(--primary-text)]"
 								: ""
 						}`}
 					>
@@ -194,7 +194,7 @@ export const ShiftDrawerActions: React.FC<ShiftDrawerActionsProps> = ({
 							variant="secondary"
 							onClick={onPrintXReport || (() => window.print())}
 							title="Печать промежуточного X-отчёта без гашения"
-							leftIcon={<Printer className="w-4 h-4 text-[var(--primary)] shrink-0" />}
+							leftIcon={<Printer className="w-4 h-4 text-[var(--primary-text)] shrink-0" />}
 						>
 							<span>Промежуточный X-отчёт</span>
 						</DenteButton>

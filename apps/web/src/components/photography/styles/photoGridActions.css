@@ -25,7 +25,7 @@
 }
 
 .photo-slot-card:hover .photo-silhouette-svg {
-	stroke: var(--teal, #0d9488);
+	stroke: var(--primary);
 	opacity: 1;
 	transform: scale(1.05);
 }
@@ -57,9 +57,9 @@
 	min-height: 44px;
 	padding: 8px 12px;
 	border-radius: 8px;
-	border: 1px solid var(--line, #e2e8f0);
-	background: var(--paper, #ffffff);
-	color: var(--ink, #0f172a);
+	border: 1px solid var(--line);
+	background: var(--paper);
+	color: var(--ink);
 	font-size: 13px;
 	font-weight: 500;
 	cursor: pointer;
@@ -79,24 +79,24 @@
 }
 
 .photo-touch-btn:hover {
-	border-color: var(--teal, #0d9488);
-	color: var(--teal, #0d9488);
-	background: var(--teal-soft, rgba(13, 148, 136, 0.08));
+	border-color: var(--primary);
+	color: var(--primary-text);
+	background: var(--teal-soft);
 }
 
 .photo-touch-btn.primary,
 [data-theme="dark"] .photo-touch-btn.primary,
 .dark .photo-touch-btn.primary {
-	background: var(--primary, #0d9488);
-	color: #ffffff;
-	border-color: var(--primary, #0d9488);
+	background: var(--primary);
+	color: var(--primary-fg);
+	border-color: var(--primary);
 }
 
 .photo-touch-btn.primary:hover,
 [data-theme="dark"] .photo-touch-btn.primary:hover,
 .dark .photo-touch-btn.primary:hover {
-	background: var(--primary-hover, #0f766e);
-	color: #ffffff;
+	background: var(--primary-hover);
+	color: var(--primary-fg);
 }
 
 .photo-touch-btn.danger {

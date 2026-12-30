@@ -118,7 +118,7 @@ export const PrescriptionPrintSheet: React.FC<PrescriptionPrintSheetProps> = ({
 						</div>
 					) : null}
 					<span
-						className={`text-xs font-medium ${resolvedSeriesNumber ? "mt-1" : ""} ${isSpecial ? "text-rose-600 dark:text-rose-400 font-semibold" : "text-[var(--primary)]"}`}
+						className={`text-xs font-medium ${resolvedSeriesNumber ? "mt-1" : ""} ${isSpecial ? "text-rose-600 dark:text-rose-400 font-semibold" : "text-[var(--primary-text)]"}`}
 					>
 						{isMemoMode
 							? "Памятка пациента"
@@ -238,7 +238,7 @@ export const PrescriptionPrintSheet: React.FC<PrescriptionPrintSheetProps> = ({
 				<div className="flex items-center gap-4">
 					<div className="flex flex-col items-end text-right text-xs">
 						<div className="flex items-center gap-1.5 text-[var(--ink)] font-semibold">
-							<CheckCircle2 className="w-4 h-4 text-[var(--primary)] shrink-0" aria-hidden="true" />
+							<CheckCircle2 className="w-4 h-4 text-[var(--primary-text)] shrink-0" aria-hidden="true" />
 							<span>Печать клиники и подпись врача</span>
 						</div>
 						<span className="text-xs text-[var(--rx-ink-muted,var(--ink-2))] mt-0.5">

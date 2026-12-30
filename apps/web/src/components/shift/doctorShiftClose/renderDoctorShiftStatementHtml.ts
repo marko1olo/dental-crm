@@ -78,8 +78,8 @@ const fmtRub = (value: number): string => escapeHtml(formatKopecksHumanRu(rubles
 <style>
 @page { size: A4; margin: 15mm; }
 body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 11pt; color: #111827; margin: 0; padding: 10px; }
-.header { text-align: center; border-bottom: 2px solid #0d9488; padding-bottom: 8px; margin-bottom: 16px; }
-.header h1 { font-size: 15pt; margin: 0 0 4px 0; color: #0f172a; }
+.header { text-align: center; border-bottom: 2px solid #0f766e; padding-bottom: 8px; margin-bottom: 16px; }
+.header h1 { font-size: 15pt; margin: 0 0 4px 0; color: #0b1110; }
 .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 16px; background: #f8fafc; padding: 10px; border-radius: 6px; font-size: 10pt; }
 .table { width: 100%; border-collapse: collapse; margin-bottom: 16px; }
 .table th, .table td { border: 1px solid #cbd5e1; padding: 6px 8px; text-align: left; }
@@ -87,7 +87,7 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-
 .table td.num { text-align: right; }
 .total-box { background: #f0fdfa; border: 1px solid #99f6e4; padding: 12px; border-radius: 6px; margin-bottom: 20px; }
 .total-row { display: flex; justify-content: space-between; padding: 4px 0; font-size: 11pt; }
-.total-row.highlight { font-size: 13pt; font-weight: bold; border-top: 1px solid #0d9488; padding-top: 6px; color: #0f766e; }
+.total-row.highlight { font-size: 13pt; font-weight: bold; border-top: 1px solid #0f766e; padding-top: 6px; color: #0f766e; }
 .signatures { display: flex; justify-content: space-between; margin-top: 40px; font-size: 10pt; }
 .signature-line { width: 200px; border-bottom: 1px solid #475569; margin-top: 25px; }
 </style></head><body>

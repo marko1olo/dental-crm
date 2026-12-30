@@ -30,8 +30,8 @@ const CHAIR_STATUS_OPTIONS: readonly StatusItem[] = [
 		id: "in_treatment",
 		labelKey: "nav.shiftChairInTreatment",
 		icon: Activity,
-		activeColor: "var(--teal, #0d9488)",
-		activeBg: "var(--teal-soft, rgba(13, 148, 136, 0.1))",
+		activeColor: "var(--primary-text)",
+		activeBg: "var(--teal-soft)",
 	},
 	{
 		id: "disinfection",

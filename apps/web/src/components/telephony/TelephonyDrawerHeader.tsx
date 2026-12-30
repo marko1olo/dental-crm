@@ -34,7 +34,7 @@ export function TelephonyDrawerHeader({
 	return (
 		<div className="shrink-0 p-4 border-b border-[var(--line)] flex items-center justify-between gap-3 bg-[var(--paper-soft)]">
 			<div className="flex items-center gap-2">
-				<User className="text-[var(--teal)] shrink-0" size={18} />
+				<User className="text-[var(--primary-text)] shrink-0" size={18} />
 				<div>
 					<h2 className="text-sm font-bold text-[var(--ink)] leading-none">Карточка звонящего</h2>
 					{upcomingAppointment ? (

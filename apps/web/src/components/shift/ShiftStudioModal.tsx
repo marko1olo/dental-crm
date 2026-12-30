@@ -510,7 +510,7 @@ export const ShiftStudioModal: React.FC<ShiftStudioModalProps> = ({
 				{/* Header */}
 				<div className="shift-studio-header">
 					<div className="flex items-center gap-3">
-						<div className="w-9 h-9 rounded-xl flex items-center justify-center bg-[var(--primary)]/10 text-[var(--primary)] shrink-0">
+						<div className="w-9 h-9 rounded-xl flex items-center justify-center bg-[var(--teal-soft)] text-[var(--primary-text)] shrink-0">
 							<ShieldCheck className="w-5 h-5" />
 						</div>
 						<div>

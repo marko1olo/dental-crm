@@ -193,7 +193,7 @@ export const WarrantyCategoryPresetsBar: React.FC<WarrantyCategoryPresetsBarProp
 						</div>
 						<div className="card-meta">
 							<span>Гарантия: <strong>{formatWarrantyDurationRu(implantQp.warrantyMonths)} (клиника)</strong></span>
-							<span className="text-[var(--primary)] font-semibold">По договору</span>
+							<span className="text-[var(--primary-text)] font-semibold">По договору</span>
 						</div>
 					</DenteButton>
 				)}

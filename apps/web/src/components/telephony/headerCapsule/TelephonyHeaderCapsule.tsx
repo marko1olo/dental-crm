@@ -127,7 +127,7 @@ export function TelephonyHeaderCapsule({
 	const shouldShowActionButtons = isRinging && !isFullBannerActive;
 
 	const dotClass = activeCall
-		? isRinging ? "bg-emerald-400 animate-ping" : "bg-teal-400 animate-pulse"
+		? isRinging ? "bg-emerald-400 animate-ping" : "bg-[var(--palette-teal-400)] animate-pulse"
 		: agentState === "online" ? "bg-emerald-500" : agentState === "dnd" ? "bg-rose-500" : "bg-amber-500";
 
 	const buttonStyle = activeCall
@@ -165,7 +165,7 @@ export function TelephonyHeaderCapsule({
 								isRinging ? (
 									<PhoneIncoming className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 animate-pulse shrink-0" aria-hidden="true" />
 								) : (
-									<PhoneCall className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" aria-hidden="true" />
+									<PhoneCall className="w-3.5 h-3.5 text-[var(--primary-text)] shrink-0" aria-hidden="true" />
 								)
 							) : (
 								<Headphones className="w-3.5 h-3.5 text-current shrink-0" aria-hidden="true" />

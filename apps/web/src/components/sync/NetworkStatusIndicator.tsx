@@ -289,7 +289,7 @@ export const NetworkStatusIndicator: React.FC<NetworkStatusIndicatorProps> = ({
 				sublabel: `${pendingMutationCount} в очереди`,
 				icon: RefreshCw,
 				spin: true,
-				dotStyle: { background: "var(--primary, #0d9488)" },
+				dotStyle: { background: "var(--primary)" },
 			};
 		}
 
@@ -307,7 +307,7 @@ export const NetworkStatusIndicator: React.FC<NetworkStatusIndicatorProps> = ({
 						: "Буферизация активна",
 				icon: WifiOff,
 				spin: false,
-				dotStyle: { background: "var(--danger-fg, #dc2626)" },
+				dotStyle: { background: "var(--danger-fg)" },
 			};
 		}
 
@@ -319,7 +319,7 @@ export const NetworkStatusIndicator: React.FC<NetworkStatusIndicatorProps> = ({
 				sublabel: effectiveError,
 				icon: AlertTriangle,
 				spin: false,
-				dotStyle: { background: "var(--warn-fg, #d97706)" },
+				dotStyle: { background: "var(--warn-fg)" },
 			};
 		}
 
@@ -334,7 +334,7 @@ export const NetworkStatusIndicator: React.FC<NetworkStatusIndicatorProps> = ({
 				sublabel: "Главный компьютер клиники доступен",
 				icon: Activity,
 				spin: false,
-				dotStyle: { background: "var(--primary, #0d9488)" },
+				dotStyle: { background: "var(--primary)" },
 			};
 		}
 
@@ -352,7 +352,7 @@ export const NetworkStatusIndicator: React.FC<NetworkStatusIndicatorProps> = ({
 						: "Связь стабильна",
 				icon: Wifi,
 				spin: false,
-				dotStyle: { background: "var(--ok-fg, #059669)" },
+				dotStyle: { background: "var(--ok-fg)" },
 			};
 		}
 

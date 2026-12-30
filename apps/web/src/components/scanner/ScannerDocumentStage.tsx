@@ -170,10 +170,10 @@ export const ScannerDocumentStage: React.FC<ScannerDocumentStageProps> = ({ cock
 						<>
 							{cameraError ? (
 								<div className="flex flex-col items-center justify-center p-8 text-center text-white">
-									<p className="text-sm font-semibold text-[var(--danger,#ef4444)] mb-2">
+									<p className="text-sm font-semibold text-[#fca5a5] mb-2">
 										{cameraError}
 									</p>
-									<p className="text-xs text-[var(--muted)] mb-4 max-w-sm">
+									<p className="text-xs text-[#cbd5e1] mb-4 max-w-sm">
 										Подключите веб-камеру/документ-сканер либо загрузите PDF или изображение документа с диска:
 									</p>
 									<DenteButton
@@ -227,7 +227,7 @@ export const ScannerDocumentStage: React.FC<ScannerDocumentStageProps> = ({ cock
 								(capturedBlob.type === "application/pdf" ||
 									(capturedBlob as File).name?.toLowerCase().endsWith(".pdf")) ? (
 								<div className="scanner-pdf-card">
-									<FileText size={44} className="text-[var(--primary)] mb-3" />
+									<FileText size={44} className="text-[var(--primary-text)] mb-3" />
 									<span className="text-sm font-bold text-[var(--ink)] mb-1">
 										{(capturedBlob as File).name || `${preset.shortTitle}.pdf`}
 									</span>
@@ -250,7 +250,7 @@ export const ScannerDocumentStage: React.FC<ScannerDocumentStageProps> = ({ cock
 
 				{/* OCR Telemetry Strip */}
 				{ocrSummary && (
-					<div className="flex items-center gap-2 border-t border-[var(--line)] bg-[var(--primary-soft)] px-4 py-2.5 text-xs text-[var(--primary)] font-medium">
+					<div className="flex items-center gap-2 border-t border-[var(--line)] bg-[var(--teal-soft)] px-4 py-2.5 text-xs text-[var(--primary-text)] font-medium">
 						<Info size={15} className="shrink-0" />
 						<span>{ocrSummary}</span>
 					</div>

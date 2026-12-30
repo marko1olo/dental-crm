@@ -33,7 +33,7 @@ export const CLINICAL_IMAGING_COLORS = {
 	rulerCyan: "#38bdf8",
 	rulerDraftAmber: "#f59e0b",
 	viewportDarkBg: "#020617",
-	panelDarkBg: "#0f172a",
+	panelDarkBg: "#111918",
 } as const;
 
 export interface HuProfileSample {

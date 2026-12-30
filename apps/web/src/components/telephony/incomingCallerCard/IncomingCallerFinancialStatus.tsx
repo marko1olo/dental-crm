@@ -19,7 +19,7 @@ export const IncomingCallerFinancialStatus: React.FC<IncomingCallerFinancialStat
 		<div className="p-3.5 rounded-xl bg-[var(--paper-subtle,var(--paper-soft,#f8fafc))] border border-[var(--line,#e2e8f0)] space-y-2">
 			<div className="flex items-center justify-between">
 				<span className="font-semibold text-xs text-[var(--muted,#64748b)] flex items-center gap-1.5">
-					<CreditCard size={12} className="text-[var(--primary)]" />
+					<CreditCard size={12} className="text-[var(--primary-text)]" />
 					Финансовый статус:
 				</span>
 				{hasDms && (
@@ -38,7 +38,7 @@ export const IncomingCallerFinancialStatus: React.FC<IncomingCallerFinancialStat
 								? "text-[var(--danger)]"
 								: (financialSummary.balanceRub || 0) > 0
 									? "text-[var(--success-ink)]"
-									: "text-[var(--ink,#0f172a)]"
+									: "text-[var(--ink)]"
 						}`}
 					>
 						{hasDebt
@@ -52,7 +52,7 @@ export const IncomingCallerFinancialStatus: React.FC<IncomingCallerFinancialStat
 				</div>
 				<div className="p-2.5 rounded-lg bg-[var(--paper-strong,var(--paper,#ffffff))] border border-[var(--line,#e2e8f0)]">
 					<span className="text-[10px] text-[var(--muted,#64748b)] block">Статус договора</span>
-					<span className="text-sm font-bold text-[var(--ink,#0f172a)]">
+					<span className="text-sm font-bold text-[var(--ink)]">
 						{isKnownPatient ? "Проверьте в карте" : "Не оформлен"}
 					</span>
 				</div>

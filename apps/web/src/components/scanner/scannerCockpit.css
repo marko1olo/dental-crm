@@ -63,7 +63,7 @@
 }
 
 .scanner-header-icon {
-	color: var(--teal);
+	color: var(--primary-text);
 	display: flex;
 	align-items: center;
 	justify-content: center;
@@ -108,7 +108,7 @@
 	width: 6px;
 	height: 6px;
 	border-radius: 50%;
-	background: var(--teal);
+	background: var(--primary);
 }
 
 /* 2-Column Responsive Cockpit Grid */
@@ -176,9 +176,9 @@
 }
 
 .scanner-preset-btn.active {
-	background: var(--teal);
-	color: #ffffff;
-	border-color: var(--teal);
+	background: var(--primary);
+	color: var(--primary-fg);
+	border-color: var(--primary);
 	box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
 }
 
@@ -428,8 +428,8 @@
 	width: 40px;
 	height: 40px;
 	border-radius: 50%;
-	background: var(--teal);
-	color: #ffffff;
+	background: var(--primary);
+	color: var(--primary-fg);
 	display: flex;
 	align-items: center;
 	justify-content: center;
@@ -466,8 +466,8 @@
 	flex-direction: column;
 	gap: 8px;
 	padding: 12px;
-	background: var(--teal-surface, rgba(13, 148, 136, 0.08));
-	border: 1px solid var(--teal);
+	background: var(--teal-surface);
+	border: 1px solid var(--teal-border);
 	border-radius: 12px;
 }
 
@@ -477,7 +477,7 @@
 	justify-content: space-between;
 	font-size: 12px;
 	font-weight: 700;
-	color: var(--primary-text, #0f766e);
+	color: var(--primary-text);
 }
 
 .scanner-ocr-field-row {
@@ -550,8 +550,8 @@
 	border-radius: 12px;
 	font-size: 13px;
 	font-weight: 700;
-	background: var(--teal);
-	color: #ffffff;
+	background: var(--primary);
+	color: var(--primary-fg);
 	border: none;
 	cursor: pointer;
 	box-shadow: 0 2px 6px rgba(13, 148, 136, 0.25);
@@ -559,7 +559,7 @@
 }
 
 .scanner-primary-cta:hover {
-	background: var(--teal-dark, #0f766e);
+	background: var(--primary-hover);
 	transform: translateY(-1px);
 	box-shadow: 0 4px 10px rgba(13, 148, 136, 0.35);
 }

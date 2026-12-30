@@ -57,7 +57,7 @@ export const ImagingZoomPanGroup: React.FC<ImagingZoomPanGroupProps> = ({
 			<DenteButton
 				variant="ghost"
 				size="sm"
-				className={`${btnBase} ${isPanActive ? "border border-[#0d9488] bg-[#143d38] text-[#ccfbf1] shadow-2xs" : "text-[#e2e8f0] hover:bg-[#1d2824]"}`}
+				className={`${btnBase} ${isPanActive ? "border border-[var(--palette-teal-500)] bg-[#143d38] text-[#ccfbf1] shadow-2xs" : "text-[#e2e8f0] hover:bg-[#1d2824]"}`}
 				type="button"
 				title="Панорамирование (перетаскивание снимка)"
 				aria-label="Панорамирование снимка"

@@ -9,7 +9,7 @@ export const WARRANTY_REMEDIATION_ACT_CSS = `
     body {
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
       font-size: 10.5pt;
-      color: #0f172a;
+      color: #0b1110;
       background: #ffffff;
       padding: 15px;
     }
@@ -60,11 +60,11 @@ export const WARRANTY_REMEDIATION_ACT_CSS = `
     }
     .act-grid .field { margin-bottom: 4px; }
     .act-grid .lbl { font-size: 8pt; color: #64748b; font-weight: 700; }
-    .act-grid .val { font-weight: 700; color: #0f172a; }
+    .act-grid .val { font-weight: 700; color: #0b1110; }
     .section-title {
       font-size: 10pt;
       font-weight: 800;
-      color: #0f172a;
+      color: #0b1110;
       margin: 14px 0 6px 0;
     }
     .box {

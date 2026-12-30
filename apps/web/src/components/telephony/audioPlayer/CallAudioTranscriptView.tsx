@@ -23,12 +23,12 @@ export function CallAudioTranscriptView({
 					onClick={onToggleShowTranscript}
 					data-testid="audio-transcript-toggle"
 					leftIcon={<Sparkles size={14} className="text-[var(--warning,#f59e0b)]" />}
-					className="min-h-[44px] sm:min-h-[32px] text-xs font-bold text-[var(--ink)] hover:text-[var(--primary)]"
+					className="min-h-[44px] sm:min-h-[32px] text-xs font-bold text-[var(--ink)] hover:text-[var(--primary-text)]"
 					aria-expanded={showTranscript}
 				>
 					{showTranscript
 						? "Скрыть расшифровку речи"
-						: "Показать расшифровку речи (AI STT)"}
+						: "Показать расшифровку речи"}
 				</DenteButton>
 
 				{showTranscript && transcriptUtterances.length > 0 && (
@@ -37,7 +37,7 @@ export function CallAudioTranscriptView({
 						size="sm"
 						type="button"
 						onClick={onCopyTranscript}
-						leftIcon={copiedTranscript ? <Check size={14} className="text-[var(--primary)]" /> : <Copy size={14} />}
+						leftIcon={copiedTranscript ? <Check size={14} className="text-[var(--primary-text)]" /> : <Copy size={14} />}
 						className="min-h-[44px] sm:min-h-[32px] text-xs font-bold"
 						title="Скопировать текст диалога"
 					>
@@ -84,8 +84,8 @@ export function CallAudioTranscriptView({
 											<span
 												className={`px-2 py-0.5 rounded-md text-[10px] font-bold ${
 													u.speaker === "operator"
-														? "bg-[var(--teal-surface)] text-[var(--teal)] border border-[var(--teal-soft)]"
-														: "bg-[var(--accent-subtle,var(--paper-soft,#f1f5f9))] text-[var(--ink,#0f172a)] border border-[var(--line,#e2e8f0)]"
+														? "bg-[var(--teal-surface)] text-[var(--primary-text)] border border-[var(--teal-border)]"
+														: "bg-[var(--accent-subtle,var(--paper-soft))] text-[var(--ink)] border border-[var(--line)]"
 												}`}
 											>
 												{u.speaker === "operator" ? "Оператор" : "Пациент"}
@@ -101,7 +101,7 @@ export function CallAudioTranscriptView({
 											</span>
 										)}
 									</div>
-									<p className="text-[var(--ink,#0f172a)] text-xs leading-relaxed">
+									<p className="text-[var(--ink)] text-xs leading-relaxed">
 										{u.text || ""}
 									</p>
 								</div>

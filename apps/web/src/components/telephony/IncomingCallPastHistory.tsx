@@ -90,9 +90,9 @@ export function IncomingCallTransferPanel({
 				size="md"
 				type="button"
 				onClick={onToggleTransferPanel}
-				leftIcon={<PhoneForwarded size={15} className="text-[var(--primary)]" />}
+				leftIcon={<PhoneForwarded size={15} className="text-[var(--primary-text)]" />}
 				rightIcon={<ChevronDown size={16} className={`transition-transform duration-200 ${showTransferPanel ? "rotate-180" : ""}`} />}
-				className="w-full min-h-[40px] justify-between text-xs font-bold text-[var(--primary)]"
+				className="w-full min-h-[40px] justify-between text-xs font-bold text-[var(--primary-text)]"
 			>
 				{showTransferPanel ? "Скрыть перевод" : "Перевод на врача"}
 			</DenteButton>
@@ -164,9 +164,9 @@ export function IncomingCallOutcomePanel({
 				size="sm"
 				type="button"
 				onClick={onToggleOutcomePanel}
-				leftIcon={<History size={13} className="text-[var(--primary)]" />}
+				leftIcon={<History size={13} className="text-[var(--primary-text)]" />}
 				rightIcon={<ChevronDown size={14} className={`transition-transform duration-200 ${showOutcomePanel ? "rotate-180" : ""}`} />}
-				className="w-full min-h-[40px] px-3 py-2 justify-between text-[11px] font-bold text-[var(--muted,#64748b)] hover:text-[var(--ink,#0f172a)]"
+				className="w-full min-h-[40px] px-3 py-2 justify-between text-[11px] font-bold text-[var(--muted)] hover:text-[var(--ink)]"
 			>
 				Фиксация исхода звонка
 			</DenteButton>

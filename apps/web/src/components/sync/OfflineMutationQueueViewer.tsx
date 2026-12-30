@@ -384,7 +384,7 @@ export const OfflineMutationQueueViewer: React.FC<OfflineMutationQueueViewerProp
 			{!hideHeader ? (
 				<div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 border-b border-[var(--line)] bg-[var(--paper-soft)]">
 					<div className="flex items-center gap-2.5 min-w-0">
-						<div className="p-2 rounded-lg bg-[var(--primary)]/10 text-[var(--primary)] shrink-0">
+						<div className="p-2 rounded-lg bg-[var(--teal-surface)] text-[var(--primary-text)] shrink-0">
 							<Layers className="w-4 h-4 shrink-0" strokeWidth={1.75} />
 						</div>
 						<div className="min-w-0">

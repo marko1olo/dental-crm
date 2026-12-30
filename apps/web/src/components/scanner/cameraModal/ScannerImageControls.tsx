@@ -31,8 +31,8 @@ export const ScannerImageControls: React.FC<ScannerImageControlsProps> = ({
 	return (
 		<div className="flex flex-col border-t border-[var(--line)]">
 			{ocrSummary && (
-				<div className="flex items-center gap-2 bg-[var(--primary-soft)] px-4 py-2 text-xs text-[var(--primary)] font-medium border-b border-[var(--line)]">
-					<Info size={14} className="text-[var(--primary)] shrink-0" />
+				<div className="flex items-center gap-2 bg-[var(--teal-soft)] px-4 py-2 text-xs text-[var(--primary-text)] font-medium border-b border-[var(--line)]">
+					<Info size={14} className="text-[var(--primary-text)] shrink-0" />
 					<span>{ocrSummary}</span>
 				</div>
 			)}

@@ -38,7 +38,7 @@ export const QUICK_SLOT_PRESETS: QuickSlotOption[] = [
 		title: "Сегодня 10:00",
 		subtitle: "Острая боль",
 		time: "10:00",
-		badgeClass: "text-[var(--primary)]",
+		badgeClass: "text-[var(--primary-text)]",
 		buttonClass:
 			"bg-[var(--paper-soft)] hover:bg-[var(--paper)] border border-[var(--line)] hover:border-[var(--primary)] text-[var(--ink)]",
 	},
@@ -47,7 +47,7 @@ export const QUICK_SLOT_PRESETS: QuickSlotOption[] = [
 		title: "Сегодня 14:30",
 		subtitle: "Консультация",
 		time: "14:30",
-		badgeClass: "text-[var(--primary)]",
+		badgeClass: "text-[var(--primary-text)]",
 		buttonClass:
 			"bg-[var(--paper-soft)] hover:bg-[var(--paper)] border border-[var(--line)] hover:border-[var(--primary)] text-[var(--ink)]",
 	},
@@ -133,7 +133,7 @@ export function computeQuickBookingSlots(
 			title: `Сегодня ${urgentTimeDisplay}`,
 			subtitle: "Острая боль",
 			time: urgentTimeDisplay,
-			badgeClass: "text-[var(--primary)]",
+			badgeClass: "text-[var(--primary-text)]",
 			buttonClass:
 				"bg-[var(--paper-soft)] hover:bg-[var(--paper)] border border-[var(--line)] hover:border-[var(--primary)] text-[var(--ink)]",
 		},
@@ -142,7 +142,7 @@ export function computeQuickBookingSlots(
 			title: `Сегодня ${standardTimeDisplay}`,
 			subtitle: "Консультация",
 			time: standardTimeDisplay,
-			badgeClass: "text-[var(--primary)]",
+			badgeClass: "text-[var(--primary-text)]",
 			buttonClass:
 				"bg-[var(--paper-soft)] hover:bg-[var(--paper)] border border-[var(--line)] hover:border-[var(--primary)] text-[var(--ink)]",
 		},
@@ -186,7 +186,7 @@ export function IncomingCallQuickBooking({
 			className={`p-3.5 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] space-y-2 animate-in fade-in ${className}`}
 			data-testid="incoming-call-quick-booking-slots"
 		>
-			<div className="flex items-center justify-between text-xs font-semibold text-[var(--primary)] mb-1">
+			<div className="flex items-center justify-between text-xs font-semibold text-[var(--primary-text)] mb-1">
 				<div className="flex items-center gap-1.5">
 					<Calendar size={13} />
 					<span>Быстрая запись</span>
@@ -219,7 +219,7 @@ export function IncomingCallQuickBooking({
 					>
 						<div className="flex items-center justify-between w-full">
 							<span className={`text-[10px] font-semibold flex items-center gap-1 ${slot.badgeClass}`}>
-								{slot.type === "today_urgent" ? <Zap size={11} className="text-[var(--primary)]" /> : <Clock size={11} />}
+								{slot.type === "today_urgent" ? <Zap size={11} className="text-[var(--primary-text)]" /> : <Clock size={11} />}
 								<span>{slot.subtitle}</span>
 							</span>
 							<span className="text-[11px] font-mono font-bold">{slot.time}</span>

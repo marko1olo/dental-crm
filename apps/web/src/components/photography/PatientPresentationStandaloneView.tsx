@@ -137,8 +137,8 @@ export const PatientPresentationStandaloneView: React.FC<PatientPresentationStan
 								width: '64px',
 								height: '64px',
 								borderRadius: '50%',
-								backgroundColor: 'var(--primary-soft, rgba(13, 148, 136, 0.15))',
-								color: 'var(--primary, #0d9488)',
+								backgroundColor: 'var(--teal-soft)',
+								color: 'var(--primary-text)',
 								display: 'flex',
 								alignItems: 'center',
 								justifyContent: 'center',
@@ -202,14 +202,14 @@ export const PatientPresentationStandaloneView: React.FC<PatientPresentationStan
 											key={stage.id}
 											style={{
 												backgroundColor: state.colors.cardBg,
-												borderColor: isActive ? 'var(--primary, #0d9488)' : state.colors.frameBorder,
+												borderColor: isActive ? 'var(--primary)' : state.colors.frameBorder,
 												color: state.colors.text,
 											}}
 											className="rounded-xl border px-3.5 py-2.5 flex items-start gap-2.5 shadow-xs"
 										>
 											<span
 												style={{
-													color: isDone || isActive ? 'var(--primary, #0d9488)' : state.colors.mutedText,
+													color: isDone || isActive ? 'var(--primary-text)' : state.colors.mutedText,
 												}}
 												className="mt-0.5 shrink-0"
 											>
@@ -217,7 +217,7 @@ export const PatientPresentationStandaloneView: React.FC<PatientPresentationStan
 											</span>
 											<div className="min-w-0">
 												{stage.durationLabel && (
-													<div style={{ color: isActive ? 'var(--accent-text, #0d9488)' : state.colors.mutedText }} className="text-[11px] font-semibold">
+													<div style={{ color: isActive ? 'var(--primary-text)' : state.colors.mutedText }} className="text-[11px] font-semibold">
 														{stage.durationLabel}
 													</div>
 												)}

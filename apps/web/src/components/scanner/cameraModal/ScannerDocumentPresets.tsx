@@ -50,7 +50,7 @@ export const ScannerDocumentPresets: React.FC<ScannerDocumentPresetsProps> = ({
 						leftIcon={renderPresetIcon(p.icon, 14, "shrink-0")}
 						className={`rounded-xl px-3 text-xs font-semibold whitespace-nowrap ${
 							selectedDocType === p.id
-								? "border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)] shadow-2xs"
+								? "border-[var(--primary)] bg-[var(--teal-soft)] text-[var(--primary-text)] shadow-2xs"
 								: ""
 						}`}
 					>

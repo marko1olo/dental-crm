@@ -239,7 +239,7 @@ export const VisionOverlayLayer: React.FC<VisionOverlayLayerProps> = ({
 							borderStyle: isDashed ? "dashed" : "solid",
 							borderWidth: isSelected ? "2px" : "1.5px",
 						}}
-						className="pointer-events-auto absolute rounded-md bg-transparent cursor-pointer transition-colors hover:bg-teal-500/10 focus:outline-none focus:ring-2 focus:ring-[#14b8a6]"
+						className="pointer-events-auto absolute rounded-md bg-transparent cursor-pointer transition-colors hover:bg-[rgba(45,212,191,0.12)] focus:outline-none focus:ring-2 focus:ring-[var(--palette-teal-500)]"
 					>
 						<span className="absolute -top-6 left-0 px-1.5 py-0.5 rounded bg-[#090d0c]/92 text-[11px] font-medium text-[#f1f5f9] whitespace-nowrap shadow-sm">
 							{effectiveTooth ? `Зуб ${effectiveTooth}` : zone.label}
@@ -256,7 +256,7 @@ export const VisionOverlayLayer: React.FC<VisionOverlayLayerProps> = ({
 				>
 					<div className="flex items-start justify-between gap-2">
 						<div className="min-w-0">
-							<div className="font-semibold text-[var(--ink)] flex items-center gap-1.5">
+							<div className="font-semibold text-[#f1f5f9] flex items-center gap-1.5">
 								<span>
 									{reassignedTeeth[selectedEntry.key] ?? selectedEntry.zone.toothCode
 										? `Область внимания · Зуб ${reassignedTeeth[selectedEntry.key] ?? selectedEntry.zone.toothCode}`
@@ -266,7 +266,7 @@ export const VisionOverlayLayer: React.FC<VisionOverlayLayerProps> = ({
 									<DenteBadge tone="success">Подтверждено</DenteBadge>
 								)}
 							</div>
-							<div className="text-[11px] text-[var(--ink-muted)] mt-0.5">
+							<div className="text-[11px] text-[#9eb3ad] mt-0.5">
 								{selectedEntry.zone.label}
 								{selectedEntry.conf < 0.55 ? " · требует уточнения" : ""}
 							</div>

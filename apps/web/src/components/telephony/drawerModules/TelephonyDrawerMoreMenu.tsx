@@ -37,8 +37,8 @@ export function TelephonyDrawerMoreMenu({
 					type="button"
 					onClick={() => { onCaptureLead(); onClose(); }}
 					aria-busy={isCapturingLead}
-					leftIcon={currentCall?.isLeadCaptured ? <Check size={14} className="text-emerald-500 shrink-0" /> : <UserPlus size={14} className="text-[var(--primary)] shrink-0" />}
-					className="w-full justify-start text-left bg-[var(--primary-soft)] text-[var(--primary)] font-bold border-[var(--primary)]/25 mb-1"
+					leftIcon={currentCall?.isLeadCaptured ? <Check size={14} className="text-emerald-500 shrink-0" /> : <UserPlus size={14} className="text-[var(--primary-text)] shrink-0" />}
+					className="w-full justify-start text-left bg-[var(--teal-soft)] text-[var(--primary-text)] font-bold border-[var(--teal-border)] mb-1"
 					data-testid="drawer-more-action-capture-lead"
 					title={`Захват в лиды с авторазметкой канала (${callAttribution.channelLabel})`}
 				>
@@ -77,15 +77,15 @@ export function TelephonyDrawerMoreMenu({
 				Копировать номер
 			</DenteButton>
 			{isCallAnswered && (
-				<DenteButton variant="ghost" size="sm" type="button" onClick={() => { onToggleTransferPanel(); onClose(); }} leftIcon={<PhoneForwarded size={13} className="text-[var(--primary)]" />} className="w-full justify-start text-left text-[var(--ink)] font-medium">
+				<DenteButton variant="ghost" size="sm" type="button" onClick={() => { onToggleTransferPanel(); onClose(); }} leftIcon={<PhoneForwarded size={13} className="text-[var(--primary-text)]" />} className="w-full justify-start text-left text-[var(--ink)] font-medium">
 					Перевод на врача
 				</DenteButton>
 			)}
-			<DenteButton variant="ghost" size="sm" type="button" onClick={() => { onToggleOutcomePanel(); onClose(); }} leftIcon={<Check size={13} className="text-[var(--primary)]" />} className="w-full justify-start text-left text-[var(--ink)] font-medium">
+			<DenteButton variant="ghost" size="sm" type="button" onClick={() => { onToggleOutcomePanel(); onClose(); }} leftIcon={<Check size={13} className="text-[var(--primary-text)]" />} className="w-full justify-start text-left text-[var(--ink)] font-medium">
 				Фиксация исхода
 			</DenteButton>
 			<div className="my-1 border-t border-[var(--line)]" />
-			<DenteButton variant="ghost" size="sm" type="button" onClick={() => { onOpenFullPatientView(); onClose(); }} leftIcon={<ExternalLink size={13} />} className="w-full justify-start text-left text-[var(--primary)] font-medium">
+			<DenteButton variant="ghost" size="sm" type="button" onClick={() => { onOpenFullPatientView(); onClose(); }} leftIcon={<ExternalLink size={13} />} className="w-full justify-start text-left text-[var(--primary-text)] font-medium">
 				Открыть в общем списке
 			</DenteButton>
 		</div>

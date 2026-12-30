@@ -25,7 +25,7 @@ export const IncomingCallerLeadCapture: React.FC<IncomingCallerLeadCaptureProps>
 			data-testid="telephony-lead-capture-card"
 		>
 			<div className="flex items-center justify-between gap-1 flex-wrap">
-				<div className="flex items-center gap-1.5 text-xs font-bold text-[var(--ink,#0f172a)]">
+				<div className="flex items-center gap-1.5 text-xs font-bold text-[var(--ink)]">
 					<Sparkles size={14} className="text-amber-500 shrink-0" />
 					<span>Захват в CRM-лиды</span>
 				</div>
@@ -46,7 +46,7 @@ export const IncomingCallerLeadCapture: React.FC<IncomingCallerLeadCaptureProps>
 				{callAttribution.virtualNumberDisplay && (
 					<div className="flex items-center justify-between">
 						<span>Номер ВАТС:</span>
-						<span className="font-mono font-semibold text-[var(--ink,#0f172a)]">
+						<span className="font-mono font-semibold text-[var(--ink)]">
 							{callAttribution.virtualNumberDisplay}
 						</span>
 					</div>
@@ -54,7 +54,7 @@ export const IncomingCallerLeadCapture: React.FC<IncomingCallerLeadCaptureProps>
 				{callAttribution.utmSummary && (
 					<div className="flex items-start justify-between gap-1">
 						<span className="shrink-0">UTM-метки:</span>
-						<span className="font-mono text-[10px] text-[var(--primary)] text-right break-all">
+						<span className="font-mono text-[10px] text-[var(--primary-text)] text-right break-all">
 							{callAttribution.utmSummary}
 						</span>
 					</div>

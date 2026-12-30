@@ -59,7 +59,7 @@ export interface TelephonyCallTypeConfig {
 export const TELEPHONY_CALL_TYPES: Record<TelephonyCallType, TelephonyCallTypeConfig> = {
 	incoming_answered: {
 		id: "incoming_answered", label: "Входящий принятый", shortLabel: "Входящий",
-		badgeClass: "bg-[var(--primary-soft)] text-[var(--primary)] border-[var(--primary)]/20",
+		badgeClass: "bg-[var(--teal-soft)] text-[var(--primary-text)] border-[var(--teal-border)]",
 		dotClass: "bg-[var(--primary)]", isMissed: false, isIncoming: true,
 	},
 	incoming_missed: {

@@ -45,7 +45,7 @@ export function generatePatientMemoPrintHtml(opts: PatientMemoPrintHtmlOptions):
 		.map((item, idx) => {
 			const humanSigna = cleanHumanInstruction(item.signaRussian);
 			const details = [item.form || item.formRu, item.dosage || item.dosageRu].filter(Boolean).join(" · ");
-			return `<div style="border:1px solid #d1d5db;border-left:4px solid #0d9488;background:#fff;border-radius:6px;padding:8px 12px;margin-bottom:8px;">
+			return `<div style="border:1px solid #d1d5db;border-left:4px solid #0f766e;background:#fff;border-radius:6px;padding:8px 12px;margin-bottom:8px;">
 				<div style="font-size:11pt;font-weight:700;color:#111827;">${idx + 1}. ${escapeHtml(item.tradeName)}</div>
 				${details ? `<div style="font-size:9pt;color:#4b5563;">Форма: ${escapeHtml(details)}</div>` : ""}
 				<div style="margin-top:4px;font-size:10pt;color:#1f2937;font-weight:600;background:#f0fdf4;padding:4px 8px;border-radius:4px;">Способ применения: ${escapeHtml(humanSigna)}</div>
@@ -74,7 +74,7 @@ export function generatePatientMemoPrintHtml(opts: PatientMemoPrintHtmlOptions):
 	<style>
 		@page { size: A5 portrait; margin: 8mm; }
 		body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; font-size: 10pt; color: #111; margin: 0; padding: 0; }
-		.header { border-bottom: 2px solid #0d9488; padding-bottom: 6px; margin-bottom: 10px; }
+		.header { border-bottom: 2px solid #0f766e; padding-bottom: 6px; margin-bottom: 10px; }
 		.alert-box { margin-top: 10px; background: #fffbeb; border-left: 4px solid #f59e0b; padding: 6px 10px; font-size: 8.5pt; color: #92400e; }
 	</style></head><body>
 	<div class="header">

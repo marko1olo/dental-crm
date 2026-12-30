@@ -32,10 +32,10 @@ export function IncomingCallHeaderBar({ ctrl }: IncomingCallHeaderBarProps): Rea
 					<span className={`animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ${isCallAnswered ? "bg-[var(--primary)]" : "bg-emerald-400"}`} />
 					<span className={`relative inline-flex rounded-full h-2.5 w-2.5 ${isCallAnswered ? "bg-[var(--primary)]" : "bg-emerald-500"}`} />
 				</span>
-				<span className="hidden sm:inline text-xs font-semibold text-[var(--ink,#0f172a)] shrink-0 whitespace-nowrap">
+				<span className="hidden sm:inline text-xs font-semibold text-[var(--ink)] shrink-0 whitespace-nowrap">
 					{isCallEnded ? "Завершён" : isCallAnswered ? "Разговор" : "Входящий"}
 				</span>
-				<span className="hidden md:inline-flex text-[9px] font-semibold px-1.5 py-0.5 rounded-full bg-[var(--primary-soft)] text-[var(--primary)] border border-[var(--line)] shrink-0 whitespace-nowrap items-center" title={`Провайдер телефонии: ${providerLabel}`}>
+				<span className="hidden md:inline-flex text-[9px] font-semibold px-1.5 py-0.5 rounded-full bg-[var(--teal-soft)] text-[var(--primary-text)] border border-[var(--teal-border)] shrink-0 whitespace-nowrap items-center" title={`Провайдер телефонии: ${providerLabel}`}>
 					{formatProviderBadge(activeCall?.provider)}
 				</span>
 				<span className={`hidden md:inline-block w-2 h-2 rounded-full shrink-0 ${isConnected ? "bg-emerald-500" : "bg-amber-400 animate-pulse"}`} title={isConnected ? "Телефония клиники подключена" : "Подключение к телефонии..."} />
@@ -43,7 +43,7 @@ export function IncomingCallHeaderBar({ ctrl }: IncomingCallHeaderBarProps): Rea
 
 			<div className="flex items-center gap-1 shrink-0">
 				<div className="hidden sm:flex items-center gap-1 font-mono text-[11px] font-bold text-[var(--muted,#64748b)] bg-[var(--paper-subtle,var(--paper-soft,#f1f5f9))] px-1.5 py-0.5 rounded-md border border-[var(--line,#e2e8f0)]">
-					<Clock size={11} className="text-[var(--primary)]" /><span>{formatDurationTimer(elapsedSeconds)}</span>
+					<Clock size={11} className="text-[var(--primary-text)]" /><span>{formatDurationTimer(elapsedSeconds)}</span>
 				</div>
 				{!isCallAnswered ? (
 					<>

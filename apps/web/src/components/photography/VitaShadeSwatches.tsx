@@ -27,7 +27,7 @@ export const VitaShadeSwatches: React.FC<VitaShadeSwatchesProps> = ({ shades, se
 						variant="secondary"
 						size="md"
 						className={`photo-touch-btn min-h-[44px] min-w-[44px] px-0.5 py-1 flex-col gap-0.5 ${
-							isSel ? 'border-2 border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)]' : 'bg-[var(--paper-soft)]'
+							isSel ? 'border-2 border-[var(--primary)] bg-[var(--teal-soft)] text-[var(--primary-text)]' : 'bg-[var(--paper-soft)]'
 						}`}
 						onClick={() => onSelect(s.code)}
 						title={`${s.code} (${s.nameRu})`}

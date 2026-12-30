@@ -27,11 +27,11 @@ export const IncomingCallerStatusBadge: React.FC<IncomingCallerStatusBadgeProps>
 		if (resolvedCategory === "Первичный") {
 			return (
 				<span
-					className="text-xs font-medium px-2 py-0.5 rounded-full shrink-0 bg-[var(--primary-soft,var(--paper-soft))] text-[var(--primary)] border border-[var(--primary-soft,var(--line))] inline-flex items-center gap-1"
+					className="text-xs font-medium px-2 py-0.5 rounded-full shrink-0 bg-[var(--teal-soft)] text-[var(--primary-text)] border border-[var(--teal-border)] inline-flex items-center gap-1"
 					data-testid="incoming-caller-status-new"
 					title="Первичный пациент"
 				>
-					<UserPlus size={11} className="text-[var(--primary)]" />
+					<UserPlus size={11} className="text-[var(--primary-text)]" />
 					Первичный
 				</span>
 			);

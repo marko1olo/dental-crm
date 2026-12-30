@@ -40,7 +40,7 @@ export const ImagingOrientationGroup: React.FC<ImagingOrientationGroupProps> = (
 			<DenteButton
 				variant="ghost"
 				size="sm"
-				className={`${btnBase} ${isFlipped ? "border border-[#0d9488] bg-[#143d38] text-[#ccfbf1] shadow-2xs" : "text-[#e2e8f0] hover:bg-[#1d2824]"}`}
+				className={`${btnBase} ${isFlipped ? "border border-[var(--palette-teal-500)] bg-[#143d38] text-[#ccfbf1] shadow-2xs" : "text-[#e2e8f0] hover:bg-[#1d2824]"}`}
 				type="button"
 				title="Зеркально"
 				aria-label="Зеркально отразить снимок"

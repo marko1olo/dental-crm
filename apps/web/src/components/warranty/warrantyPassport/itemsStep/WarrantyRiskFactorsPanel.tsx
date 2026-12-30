@@ -58,7 +58,7 @@ export const WarrantyRiskFactorsPanel: React.FC<WarrantyRiskFactorsPanelProps> =
 				}}
 			>
 				<div className="warranty-risk-header-left">
-					<Activity className="w-4 h-4 text-[var(--primary)] shrink-0" strokeWidth={1.75} />
+					<Activity className="w-4 h-4 text-[var(--primary-text)] shrink-0" strokeWidth={1.75} />
 					<span className="font-semibold text-sm text-[var(--ink)] truncate">
 						<span className="md:hidden">Факторы риска</span>
 						<span className="hidden md:inline">Клинические условия и факторы риска:</span>
@@ -68,7 +68,7 @@ export const WarrantyRiskFactorsPanel: React.FC<WarrantyRiskFactorsPanelProps> =
 						<span className="hidden md:inline">{riskBadgeText} ({Math.round(calculation.totalRiskMultiplier * 100)}%)</span>
 					</span>
 					{hasNonStandardFactors && (
-						<span className="text-xs px-2 py-0.5 rounded-full bg-[var(--warn-bg,rgba(245,158,11,0.15))] text-[var(--warn-fg,#d97706)] font-medium">
+						<span className="text-xs px-2 py-0.5 rounded-full bg-[var(--warn-bg)] text-[var(--warn-fg)] font-medium">
 							Особые условия
 						</span>
 					)}
@@ -260,7 +260,7 @@ export const WarrantyRiskFactorsPanel: React.FC<WarrantyRiskFactorsPanelProps> =
 						</div>
 						<div className="warranty-hud-row">
 							<span className="lbl">Следующий осмотр:</span>
-							<span className="val" style={{ color: "var(--teal)" }}>
+							<span className="val" style={{ color: "var(--primary-text)" }}>
 								{formatShortDate(calculation.nextCheckupDueDate)}
 							</span>
 						</div>

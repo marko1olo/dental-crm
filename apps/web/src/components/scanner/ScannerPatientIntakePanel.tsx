@@ -128,7 +128,7 @@ export const ScannerPatientIntakePanel: React.FC<ScannerPatientIntakePanelProps>
 										{recentAttachments.map((att) => (
 											<div key={att.id} className="scanner-attachment-item">
 												<div className="flex items-center gap-2 overflow-hidden">
-													<FileText size={14} className="text-[var(--primary)] shrink-0" />
+													<FileText size={14} className="text-[var(--primary-text)] shrink-0" />
 													<span className="truncate">{att.fileName}</span>
 												</div>
 												{att.url && (
@@ -136,7 +136,7 @@ export const ScannerPatientIntakePanel: React.FC<ScannerPatientIntakePanelProps>
 														href={att.url}
 														target="_blank"
 														rel="noreferrer"
-														className="text-xs font-semibold text-[var(--primary)] hover:underline shrink-0 ml-2"
+														className="text-xs font-semibold text-[var(--primary-text)] hover:underline shrink-0 ml-2"
 													>
 														Открыть
 													</a>
@@ -179,11 +179,11 @@ export const ScannerPatientIntakePanel: React.FC<ScannerPatientIntakePanelProps>
 											size="sm"
 											fullWidth
 											onClick={() => handleSelectPatient(p)}
-											rightIcon={<Plus size={14} className="text-[var(--primary)] shrink-0 ml-2" />}
+											rightIcon={<Plus size={14} className="text-[var(--primary-text)] shrink-0 ml-2" />}
 											className="justify-between p-2 h-auto rounded-lg bg-[var(--paper-soft)] hover:bg-[var(--line)] border border-transparent hover:border-[var(--line)] text-left"
 										>
 											<div className="flex items-center gap-2 min-w-0 text-left">
-												<User size={14} className="text-[var(--primary)] shrink-0" />
+												<User size={14} className="text-[var(--primary-text)] shrink-0" />
 												<div className="truncate">
 													<span className="text-xs font-semibold text-[var(--ink)] block truncate">
 														{p.fullName}
@@ -237,9 +237,9 @@ export const ScannerPatientIntakePanel: React.FC<ScannerPatientIntakePanelProps>
 							size="sm"
 							fullWidth
 							onClick={applyOcrToNewPatientForm}
-							leftIcon={<Sparkles size={14} className="text-[var(--primary)]" />}
+							leftIcon={<Sparkles size={14} className="text-[var(--primary-text)]" />}
 							rightIcon={<CheckCircle size={14} />}
-							className="justify-between p-2.5 h-auto rounded-xl bg-[var(--primary-soft)] border-[var(--primary)] text-xs text-[var(--primary)] font-semibold"
+							className="justify-between p-2.5 h-auto rounded-xl bg-[var(--teal-soft)] border-[var(--teal-border)] text-xs text-[var(--primary-text)] font-semibold"
 						>
 							Заполнить реквизиты из распознанного скана
 						</DenteButton>
@@ -380,9 +380,9 @@ export const ScannerPatientIntakePanel: React.FC<ScannerPatientIntakePanelProps>
 							<span className="scanner-ocr-val">
 								{extractedSnils.formatted}{" "}
 								{extractedSnils.isValidChecksum ? (
-									<span className="text-[var(--primary)] font-bold ml-1">(верно)</span>
+									<span className="text-[var(--primary-text)] font-bold ml-1">(верно)</span>
 								) : (
-									<span className="text-[var(--warn-fg,#f59e0b)] font-bold ml-1">(проверить)</span>
+									<span className="text-[var(--warn-fg)] font-bold ml-1">(проверить)</span>
 								)}
 							</span>
 						</div>

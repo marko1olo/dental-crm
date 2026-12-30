@@ -69,7 +69,7 @@ export function TelephonySoftphonePopover({ onClose, isMobile, isStandalone, cla
 			{isMobile && <div className="w-9 h-[5px] rounded-full bg-[var(--line-strong,var(--line))] mx-auto -mt-1 mb-1.5 shrink-0" aria-hidden="true" />}
 			<div className="flex items-center justify-between gap-2 pb-1.5 border-b border-[var(--line)]">
 				<div className="flex items-center gap-1.5">
-					<Headphones size={15} className="text-[var(--primary)]" />
+					<Headphones size={15} className="text-[var(--primary-text)]" />
 					<span className="text-xs font-bold text-[var(--ink)]">{`АТС · Л${tel.activeLineId}`}</span>
 				</div>
 				<div className="flex items-center gap-1">
@@ -120,11 +120,11 @@ export function TelephonySoftphonePopover({ onClose, isMobile, isStandalone, cla
 			</div>
 
 			{tel.activeCall && (
-				<div className="flex flex-col gap-2 p-2.5 rounded-xl bg-[var(--primary)]/10 border border-[var(--primary)]/30">
+				<div className="flex flex-col gap-2 p-2.5 rounded-xl bg-[var(--teal-surface)] border border-[var(--teal-border)]">
 					<div className="flex items-center justify-between gap-2">
 						<div className="min-w-0">
 							<p className="text-xs font-bold text-[var(--ink)] truncate">{tel.activeCall.patientName || tel.activeCall.phone}</p>
-							<p className="text-[11px] font-mono text-[var(--primary)] font-bold">{formatDurationTimer(Math.floor((Date.now() - (tel.activeCall.callStartedAt || Date.now())) / 1000))}</p>
+							<p className="text-[11px] font-mono text-[var(--primary-text)] font-bold">{formatDurationTimer(Math.floor((Date.now() - (tel.activeCall.callStartedAt || Date.now())) / 1000))}</p>
 						</div>
 						<DenteButton
 							variant="destructive-ghost"
@@ -162,7 +162,7 @@ export function TelephonySoftphonePopover({ onClose, isMobile, isStandalone, cla
 					onClick={() => setActiveTab("dialer")}
 					className={`flex-1 min-h-[44px] sm:min-h-[32px] rounded-none py-1.5 text-xs font-bold text-center border-b-2 ${
 						activeTab === "dialer"
-							? "border-[var(--primary)] text-[var(--primary)]"
+							? "border-[var(--primary)] text-[var(--primary-text)]"
 							: "border-transparent text-[var(--ink-muted)] hover:text-[var(--ink)]"
 					}`}
 				>
@@ -175,7 +175,7 @@ export function TelephonySoftphonePopover({ onClose, isMobile, isStandalone, cla
 					onClick={() => setActiveTab("history")}
 					className={`flex-1 min-h-[44px] sm:min-h-[32px] rounded-none py-1.5 text-xs font-bold text-center border-b-2 ${
 						activeTab === "history"
-							? "border-[var(--primary)] text-[var(--primary)]"
+							? "border-[var(--primary)] text-[var(--primary-text)]"
 							: "border-transparent text-[var(--ink-muted)] hover:text-[var(--ink)]"
 					}`}
 				>

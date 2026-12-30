@@ -33,7 +33,7 @@ export const DoctorShiftPrimaryButtons: React.FC<DoctorShiftPrimaryButtonsProps>
 					onClick={onToggleShift}
 					title={isShiftOpen ? t("nav.shiftToggleCloseTitle") : t("nav.shiftToggleOpenTitle")}
 					data-testid="shift-toggle-btn"
-					leftIcon={<Zap className={`w-3.5 h-3.5 shrink-0 ${isShiftOpen ? "text-[var(--ink-muted)]" : "text-[var(--primary)]"}`} aria-hidden="true" />}
+					leftIcon={<Zap className={`w-3.5 h-3.5 shrink-0 ${isShiftOpen ? "text-[var(--ink-muted)]" : "text-[var(--primary-text)]"}`} aria-hidden="true" />}
 				>
 					<span>{isShiftOpen ? t("nav.shiftToggleCloseBtn") : t("nav.shiftToggleOpenBtn")}</span>
 				</DenteButton>

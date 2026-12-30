@@ -5,43 +5,25 @@
  */
 
 :root {
-	--rx-paper: var(--paper, #ffffff);
-	--rx-paper-soft: var(--paper-soft, #f8fafc);
-	--rx-paper-strong: var(--paper-strong, #f1f5f9);
-	--rx-ink: var(--ink, #0f172a);
-	--rx-ink-muted: var(--ink-2, #475569);
-	--rx-line: var(--line, #e2e8f0);
-	--rx-primary: var(--primary, #0d9488);
-	--rx-primary-hover: var(--primary-hover, #0f766e);
-	--rx-teal: var(--primary, #0d9488);
-	--rx-teal-hover: var(--primary-hover, #0f766e);
-	--rx-teal-subtle: var(--primary-soft, rgba(13, 148, 136, 0.12));
-	--rx-amber: var(--amber, #f59e0b);
-	--rx-amber-subtle: rgba(245, 158, 11, 0.12);
-	--rx-amber-line: rgba(245, 158, 11, 0.3);
-}
-
-:root[data-theme="dark"],
-.dark {
-	--rx-paper: var(--paper, #0f172a);
-	--rx-paper-soft: var(--paper-soft, #020617);
-	--rx-paper-strong: var(--paper-strong, #1e293b);
-	--rx-ink: var(--ink, #f8fafc);
-	--rx-ink-muted: var(--ink-2, #cbd5e1);
-	--rx-line: var(--line, rgba(204, 251, 241, 0.16));
-	--rx-primary: var(--primary, #0d9488);
-	--rx-primary-hover: var(--primary-hover, #0f766e);
-	--rx-teal: var(--primary, #0d9488);
-	--rx-teal-hover: var(--primary-hover, #0f766e);
-	--rx-teal-subtle: var(--primary-soft, rgba(13, 148, 136, 0.14));
-	--rx-amber: var(--amber, #fbbf24);
-	--rx-amber-subtle: rgba(251, 191, 36, 0.15);
-	--rx-amber-line: rgba(251, 191, 36, 0.35);
+	--rx-paper: var(--paper);
+	--rx-paper-soft: var(--paper-soft);
+	--rx-paper-strong: var(--paper-strong);
+	--rx-ink: var(--ink);
+	--rx-ink-muted: var(--ink-2);
+	--rx-line: var(--line);
+	--rx-primary: var(--primary);
+	--rx-primary-hover: var(--primary-hover);
+	--rx-teal: var(--primary);
+	--rx-teal-hover: var(--primary-hover);
+	--rx-teal-subtle: var(--teal-soft);
+	--rx-amber: var(--warn-fg);
+	--rx-amber-subtle: var(--warn-bg);
+	--rx-amber-line: var(--warn-border);
 }
 
 /* Studio Inner Container (hosted inside ResponsiveModalSurface scrollable body — zero nested overlap with footer) */
 [data-testid="prescription-modal"] {
-	background-color: var(--paper, #ffffff);
+	background-color: var(--paper);
 	opacity: 1;
 }
 .rx-studio-inner {
@@ -190,7 +172,7 @@
 	box-sizing: border-box;
 	display: inline-flex; align-items: center; justify-content: center;
 	height: 36px; min-height: 36px; padding: 0 16px; font-size: 14px; font-weight: 600;
-	border-radius: 8px; border: 1px solid transparent; background: var(--rx-primary); color: #ffffff;
+	border-radius: 8px; border: 1px solid transparent; background: var(--rx-primary); color: var(--primary-fg);
 	cursor: pointer; transition: all 0.15s ease; gap: 8px;
 }
 .rx-primary-cta-btn:hover { background: var(--rx-primary-hover); }

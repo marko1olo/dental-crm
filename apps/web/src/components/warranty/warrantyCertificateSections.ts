@@ -84,7 +84,7 @@ export function renderCertificateRemediations(remediations?: WarrantyRemediation
 
 	return `
     <div class="remediations-section" style="margin-bottom: 18px; position: relative; z-index: 1;">
-      <h4 style="font-size: 9.5pt; font-weight: 800; color: #0f172a; margin-bottom: 6px;">
+      <h4 style="font-size: 9.5pt; font-weight: 800; color: #0b1110; margin-bottom: 6px;">
         Гарантийные рекламации и устранение дефектов (0 ₽):
       </h4>
       <table class="items-table" style="margin-bottom: 8px;">
@@ -105,7 +105,7 @@ export function renderCertificateRemediations(remediations?: WarrantyRemediation
               <td>${escapeHtml(formatShortDate(r.performedAtIso.slice(0, 10)))}</td>
               <td style="color: #0f766e; font-weight: 800;">${escapeHtml(r.toothNumber)}</td>
               <td>
-                <div style="font-weight: 700; color: #0f172a;">${escapeHtml(r.defectTitle)}</div>
+                <div style="font-weight: 700; color: #0b1110;">${escapeHtml(r.defectTitle)}</div>
                 <div style="font-size: 8pt; color: #475569;">${escapeHtml(r.remediationAction)}</div>
               </td>
               <td style="font-size: 8pt; color: #475569;">

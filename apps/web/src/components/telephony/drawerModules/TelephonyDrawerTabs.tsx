@@ -17,12 +17,12 @@ export function TelephonyDrawerTabs({ activeTab, onSelectTab }: TelephonyDrawerT
 				role="tab"
 				aria-selected={activeTab === "call"}
 				onClick={() => onSelectTab("call")}
-				className={`min-h-[34px] text-xs font-bold ${
+				className={`min-h-[34px] max-md:min-h-[44px] text-xs font-bold ${
 					activeTab === "call" ? "bg-[var(--paper-strong)] text-[var(--ink)] shadow-xs border-[var(--line)]" : "text-[var(--muted)] hover:text-[var(--ink)]"
 				}`}
 				data-testid="telephony-tab-call"
 			>
-				<PhoneCall size={13} className="text-[var(--primary)]" />
+				<PhoneCall size={13} className="text-[var(--primary-text)]" />
 				<span>Текущий вызов</span>
 			</DenteButton>
 			<DenteButton
@@ -32,7 +32,7 @@ export function TelephonyDrawerTabs({ activeTab, onSelectTab }: TelephonyDrawerT
 				role="tab"
 				aria-selected={activeTab === "journal"}
 				onClick={() => onSelectTab("journal")}
-				className={`min-h-[34px] text-xs font-bold ${
+				className={`min-h-[34px] max-md:min-h-[44px] text-xs font-bold ${
 					activeTab === "journal" ? "bg-[var(--paper-strong)] text-[var(--ink)] shadow-xs border-[var(--line)]" : "text-[var(--muted)] hover:text-[var(--ink)]"
 				}`}
 				data-testid="telephony-tab-journal"

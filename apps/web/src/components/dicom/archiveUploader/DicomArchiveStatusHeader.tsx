@@ -23,7 +23,7 @@ export const DicomArchiveStatusHeader: React.FC<Props> = ({
 	return (
 		<>
 			<div className="flex flex-col items-center gap-1 sm:gap-2 mb-1 sm:mb-2">
-				<div className="w-8 h-8 sm:w-12 sm:h-12 rounded-lg sm:rounded-xl bg-teal-500/10 text-teal-600 dark:text-teal-400 flex items-center justify-center mb-0.5 sm:mb-1 shrink-0">
+				<div className="w-8 h-8 sm:w-12 sm:h-12 rounded-lg sm:rounded-xl bg-[var(--teal-soft)] text-[var(--primary-text)] flex items-center justify-center mb-0.5 sm:mb-1 shrink-0">
 					<Archive className="w-4 h-4 sm:w-6 sm:h-6" />
 				</div>
 				<div
@@ -36,9 +36,9 @@ export const DicomArchiveStatusHeader: React.FC<Props> = ({
 					<div
 						className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium mt-1 transition-all"
 						style={{
-							background: syncBadge.type === "synced" ? "var(--teal-soft, rgba(20,184,166,0.12))" : "var(--amber-soft, rgba(245,158,11,0.12))",
-							color: syncBadge.type === "synced" ? "var(--teal, #14b8a6)" : "var(--amber, #d97706)",
-							border: `1px solid ${syncBadge.type === "synced" ? "var(--teal-soft, rgba(20,184,166,0.3))" : "var(--amber-soft, rgba(245,158,11,0.3))"}`,
+							background: syncBadge.type === "synced" ? "var(--teal-soft)" : "var(--warn-bg)",
+							color: syncBadge.type === "synced" ? "var(--primary-text)" : "var(--warn-fg)",
+							border: `1px solid ${syncBadge.type === "synced" ? "var(--teal-border)" : "var(--warn-border)"}`,
 						}}
 					>
 						<span className="w-1.5 h-1.5 rounded-full bg-current" />

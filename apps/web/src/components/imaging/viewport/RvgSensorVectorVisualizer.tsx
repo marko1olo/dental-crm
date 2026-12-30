@@ -60,7 +60,7 @@ export function RvgSensorVectorVisualizer({
 				className="w-full max-w-md p-5 sm:p-6 rounded-xl border border-dashed flex flex-col items-center text-center gap-3 transition-colors shadow-xs"
 				style={{ borderColor: "#24302c", background: "#111715" }}
 			>
-				<div className="w-12 h-12 rounded-xl flex items-center justify-center bg-teal-500/15 text-[var(--palette-teal-300)] border border-teal-500/25 shadow-inner">
+				<div className="w-12 h-12 rounded-xl flex items-center justify-center bg-[rgba(45,212,191,0.14)] text-[var(--palette-teal-300)] border border-[rgba(94,234,212,0.28)] shadow-inner">
 					<UploadCloud className="w-6 h-6" />
 				</div>
 				<div className="flex flex-col gap-1">

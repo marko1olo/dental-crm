@@ -128,7 +128,7 @@ export const WarrantyRemediationForm: React.FC<WarrantyRemediationFormProps> = (
 					variant="secondary"
 					size="md"
 					onClick={onCreateRemediation}
-					leftIcon={<CheckCircle2 className="w-4 h-4 text-[var(--primary)]" strokeWidth={1.75} />}
+					leftIcon={<CheckCircle2 className="w-4 h-4 text-[var(--primary-text)]" strokeWidth={1.75} />}
 				>
 					Оформить гарантийную переделку (0 ₽) и списать материалы
 				</DenteButton>

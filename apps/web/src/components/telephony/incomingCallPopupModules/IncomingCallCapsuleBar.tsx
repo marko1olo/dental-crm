@@ -21,7 +21,7 @@ export function IncomingCallCapsuleBar({ ctrl }: IncomingCallHeaderBarProps): Re
 
 	return (
 		<section
-			className="dnt-incoming-call-capsule pointer-events-auto flex items-center justify-between gap-1 sm:gap-2 h-9 max-h-[36px] px-2 sm:px-3 py-1 rounded-full border border-[var(--line-strong,var(--line,#e2e8f0))] bg-[var(--paper-strong,var(--paper,#ffffff))] text-[var(--ink,#0f172a)] shadow-xl backdrop-blur-xl animate-badge-drop w-auto max-w-full box-border overflow-hidden"
+			className="dnt-incoming-call-capsule pointer-events-auto flex items-center justify-between gap-1 sm:gap-2 h-9 max-h-[36px] px-2 sm:px-3 py-1 rounded-full border border-[var(--line-strong)] bg-[var(--paper-strong)] text-[var(--ink)] shadow-xl backdrop-blur-xl animate-badge-drop w-auto max-w-full box-border overflow-hidden"
 			aria-label="Входящий звонок телефонии (компактный режим)"
 			data-testid="incoming-call-capsule"
 		>
@@ -31,7 +31,7 @@ export function IncomingCallCapsuleBar({ ctrl }: IncomingCallHeaderBarProps): Re
 					<span className={`relative inline-flex rounded-full h-2.5 w-2.5 ${isCallAnswered ? "bg-[var(--primary)]" : "bg-emerald-500"}`} />
 				</span>
 				<div className="flex items-center gap-1 min-w-0 shrink-0">
-					<span className="text-xs font-black text-[var(--ink,#0f172a)] truncate max-w-[110px] sm:max-w-[200px] whitespace-nowrap" title={callerName}>
+					<span className="text-xs font-black text-[var(--ink)] truncate max-w-[110px] sm:max-w-[200px] whitespace-nowrap" title={callerName}>
 						{isCallAnswered ? `Разговор ${formatDurationTimer(elapsedSeconds)} • ${formatShortCallerName(callerName)}` : formatShortCallerName(callerName)}
 					</span>
 					{!isCallAnswered && <span className="text-[11px] font-mono text-[var(--muted,#64748b)] hidden lg:inline shrink-0 whitespace-nowrap">{formattedPhone}</span>}
@@ -46,13 +46,13 @@ export function IncomingCallCapsuleBar({ ctrl }: IncomingCallHeaderBarProps): Re
 				)}
 			</div>
 			{!isCallAnswered && (
-				<span className="font-mono text-[11px] font-bold text-[var(--primary)] hidden sm:inline-flex items-center gap-0.5 bg-[var(--paper-soft)] px-1.5 py-0.5 rounded-lg border border-[var(--line)] shrink-0">
+				<span className="font-mono text-[11px] font-bold text-[var(--primary-text)] hidden sm:inline-flex items-center gap-0.5 bg-[var(--paper-soft)] px-1.5 py-0.5 rounded-lg border border-[var(--line)] shrink-0">
 					<Clock size={11} />{formatDurationTimer(elapsedSeconds)}
 				</span>
 			)}
 			<div className="flex items-center gap-1 shrink-0">
 				{secondaryLine?.call && secondaryLine.state === "ringing" && (
-					<DenteButton variant="secondary" size="sm" type="button" onClick={() => handleSwitchAndAnswerSecondaryLine("capsule")} className="px-2 py-1 h-8 min-h-[32px] rounded-full bg-[var(--warning,#f59e0b)] text-white border-transparent text-[11px] font-bold" data-testid="capsule-switch-secondary-line-btn">
+					<DenteButton variant="secondary" size="sm" type="button" onClick={() => handleSwitchAndAnswerSecondaryLine("capsule")} className="px-2 py-1 h-8 min-h-[32px] rounded-full bg-[var(--warn-bg)] text-[var(--warn-fg)] border border-[var(--warn-border)] text-[11px] font-bold" data-testid="capsule-switch-secondary-line-btn">
 						<PhoneCall size={12} /><span>Л{secondaryLine.lineId}: Ответить</span>
 					</DenteButton>
 				)}
@@ -80,7 +80,7 @@ export function IncomingCallCapsuleBar({ ctrl }: IncomingCallHeaderBarProps): Re
 					</DenteButton>
 				)}
 				<DenteButton variant="secondary" size="sm" type="button" onClick={handleToggleCardDrawer} className="px-2 sm:px-2.5 py-1 h-8 min-h-[32px] rounded-full text-[11px] sm:text-xs font-bold" title="Открыть карточку пациента" data-testid="capsule-open-card-btn">
-					<UserCheck size={12} className="text-[var(--primary)]" />
+					<UserCheck size={12} className="text-[var(--primary-text)]" />
 					<span className="hidden sm:inline">Открыть карту</span>
 					<span className="sm:hidden">Карта</span>
 				</DenteButton>

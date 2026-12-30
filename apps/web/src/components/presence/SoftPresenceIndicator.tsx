@@ -176,7 +176,7 @@ export const SoftPresenceIndicator: React.FC<SoftPresenceIndicatorProps> = ({
 			className={`${coords ? "" : "absolute left-0 top-full mt-1 w-64 "}overflow-y-auto p-2.5 rounded-xl border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] shadow-xl z-50 text-xs animate-in fade-in zoom-in-95 duration-100`}
 			role="tooltip"
 		>
-			<div className="flex items-start gap-1.5 mb-1 text-[var(--primary)] font-semibold">
+			<div className="flex items-start gap-1.5 mb-1 text-[var(--primary-text)] font-semibold">
 				<Users className="w-3.5 h-3.5 shrink-0 mt-0.5" aria-hidden="true" />
 				<span>Совместный просмотр карты</span>
 			</div>
@@ -217,7 +217,7 @@ export const SoftPresenceIndicator: React.FC<SoftPresenceIndicatorProps> = ({
 				leftIcon={
 					<span className="inline-flex items-center gap-1 shrink-0">
 						<span className="relative inline-flex rounded-full h-2 w-2 bg-[var(--primary)]" />
-						<Eye className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" aria-hidden="true" />
+						<Eye className="w-3.5 h-3.5 text-[var(--primary-text)] shrink-0" aria-hidden="true" />
 					</span>
 				}
 				aria-label={peerTitle}

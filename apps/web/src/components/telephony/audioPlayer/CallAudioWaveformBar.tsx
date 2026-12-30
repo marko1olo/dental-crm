@@ -65,7 +65,7 @@ export function CallAudioWaveformBar({
 							style={{ height: `${barHeight}px` }}
 							className={`flex-1 rounded-full transition-colors ${
 								isPast
-									? "bg-[var(--teal,#0d9488)] shadow-[0_0_4px_rgba(13,148,136,0.5)]"
+									? "bg-[var(--primary)] shadow-[0_0_4px_rgba(13,148,136,0.5)]"
 									: "bg-[var(--line-strong,#cbd5e1)] hover:bg-[var(--muted,#94a3b8)]"
 							}`}
 						/>
@@ -73,13 +73,13 @@ export function CallAudioWaveformBar({
 				})}
 
 				<div
-					className="absolute top-0 bottom-0 w-[2px] bg-[var(--teal,#0d9488)] pointer-events-none transition-all shadow-[0_0_6px_var(--teal-soft,rgba(13,148,136,0.5))]"
+					className="absolute top-0 bottom-0 w-[2px] bg-[var(--primary)] pointer-events-none transition-all shadow-[0_0_6px_var(--teal-soft)]"
 					style={{ left: `${progressPct}%` }}
 				/>
 			</div>
 
 			{hoverTime !== null && (
-				<div className="text-[10px] text-[var(--teal,#0d9488)] font-mono self-end font-bold">
+				<div className="text-[10px] text-[var(--primary-text)] font-mono self-end font-bold">
 					Перемотка: {formatDurationTimer(hoverTime)}
 				</div>
 			)}

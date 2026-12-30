@@ -220,7 +220,7 @@ export const DsdMetricsSidebar: React.FC<DsdMetricsSidebarProps> = ({
 				<div className="px-3 py-1.5 border-b border-[var(--line)] flex flex-col gap-1.5 shrink-0">
 					<div className="flex items-center justify-between gap-2">
 						<div className="flex items-center gap-2 min-w-0">
-							<Sparkles className="w-4 h-4 text-[var(--primary)] shrink-0" />
+							<Sparkles className="w-4 h-4 text-[var(--primary-text)] shrink-0" />
 							<h3 className="text-sm font-bold truncate">Анализ улыбки</h3>
 						</div>
 						{hasPhoto && (
@@ -287,7 +287,7 @@ export const DsdMetricsSidebar: React.FC<DsdMetricsSidebarProps> = ({
 								rightIcon={hasPhoto && guides.bipupillary ? <Check className="w-3.5 h-3.5" /> : undefined}
 								className={`text-xs px-2 justify-between font-medium ${
 									hasPhoto && guides.bipupillary
-										? 'bg-[var(--paper)] border-[var(--primary)] text-[var(--primary)] font-semibold'
+										? 'bg-[var(--paper)] border-[var(--primary)] text-[var(--primary-text)] font-semibold'
 										: 'opacity-65'
 								}`}
 							>
@@ -303,7 +303,7 @@ export const DsdMetricsSidebar: React.FC<DsdMetricsSidebarProps> = ({
 							rightIcon={hasPhoto && guides.midline ? <Check className="w-3.5 h-3.5" /> : undefined}
 							className={`text-xs px-2 justify-between font-medium ${
 								hasPhoto && guides.midline
-									? 'bg-[var(--paper)] border-[var(--primary)] text-[var(--primary)] font-semibold'
+									? 'bg-[var(--paper)] border-[var(--primary)] text-[var(--primary-text)] font-semibold'
 									: 'opacity-65'
 							}`}
 						>
@@ -318,7 +318,7 @@ export const DsdMetricsSidebar: React.FC<DsdMetricsSidebarProps> = ({
 							rightIcon={hasPhoto && guides.smileArc ? <Check className="w-3.5 h-3.5" /> : undefined}
 							className={`text-xs px-2 justify-between font-medium ${
 								hasPhoto && guides.smileArc
-									? 'bg-[var(--paper)] border-[var(--primary)] text-[var(--primary)] font-semibold'
+									? 'bg-[var(--paper)] border-[var(--primary)] text-[var(--primary-text)] font-semibold'
 									: 'opacity-65'
 							}`}
 						>
@@ -333,7 +333,7 @@ export const DsdMetricsSidebar: React.FC<DsdMetricsSidebarProps> = ({
 							rightIcon={hasPhoto && guides.goldenRatio ? <Check className="w-3.5 h-3.5" /> : undefined}
 							className={`text-xs px-2 justify-between font-medium ${
 								hasPhoto && guides.goldenRatio
-									? 'bg-[var(--paper)] border-[var(--primary)] text-[var(--primary)] font-semibold'
+									? 'bg-[var(--paper)] border-[var(--primary)] text-[var(--primary-text)] font-semibold'
 									: 'opacity-65'
 							}`}
 						>
@@ -361,7 +361,7 @@ export const DsdMetricsSidebar: React.FC<DsdMetricsSidebarProps> = ({
 				<div className="px-2 py-1.5 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] space-y-1">
 					<div className="flex items-center justify-between text-xs">
 						<span className="font-semibold text-[var(--ink-muted)]">Ориентация фото:</span>
-						<span className="font-mono text-[var(--primary)] font-bold">
+						<span className="font-mono text-[var(--primary-text)] font-bold">
 							{hasPhoto ? `${normalizedRotation.toFixed(1)}°` : '—'}
 						</span>
 					</div>
@@ -376,7 +376,7 @@ export const DsdMetricsSidebar: React.FC<DsdMetricsSidebarProps> = ({
 								variant="secondary"
 								size="sm"
 								onClick={onAutoLevel}
-								leftIcon={<Sliders className="w-3.5 h-3.5 text-[var(--primary)]" />}
+								leftIcon={<Sliders className="w-3.5 h-3.5 text-[var(--primary-text)]" />}
 								className="flex-1 px-2 text-xs font-semibold"
 								title="Автоматически повернуть фото строго параллельно зрачковой линии"
 							>
@@ -519,7 +519,7 @@ export const DsdMetricsSidebar: React.FC<DsdMetricsSidebarProps> = ({
 								/>
 							</div>
 							<div>
-								<label className="text-[11px] text-[var(--muted,#64748b)] block mb-1">
+								<label className="text-[11px] text-[var(--muted)] block mb-1">
 									Цвет VITA {selectedVitaShade ? `(${selectedVitaShade})` : '(не выбран)'}
 								</label>
 								<div className="flex flex-wrap gap-1.5">
@@ -534,7 +534,7 @@ export const DsdMetricsSidebar: React.FC<DsdMetricsSidebarProps> = ({
 											onClick={() => setSelectedVitaShade((prev) => (prev === shade ? '' : shade))}
 											className={`flex-1 min-w-[44px] text-xs font-bold ${
 												selectedVitaShade === shade
-													? 'bg-[var(--paper)] text-[var(--primary)] border-[var(--primary)]'
+													? 'bg-[var(--paper)] text-[var(--primary-text)] border-[var(--primary)]'
 													: ''
 											}`}
 										>
@@ -568,7 +568,7 @@ export const DsdMetricsSidebar: React.FC<DsdMetricsSidebarProps> = ({
 							size="sm"
 							fullWidth={!hideInternalHeader}
 							onClick={handleCopySummary}
-							leftIcon={isCopied ? <Check className="w-3.5 h-3.5 text-[var(--primary)]" /> : <Copy className="w-3.5 h-3.5" />}
+							leftIcon={isCopied ? <Check className="w-3.5 h-3.5 text-[var(--primary-text)]" /> : <Copy className="w-3.5 h-3.5" />}
 							className={`text-xs font-semibold ${hideInternalHeader ? 'shrink-0 max-md:!px-2.5' : ''}`}
 						>
 							{isCopied ? 'Скопировано' : 'Копировать замеры'}

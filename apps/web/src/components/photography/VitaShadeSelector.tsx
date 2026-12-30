@@ -133,14 +133,14 @@ export const VitaShadeSelector: React.FC<VitaShadeSelectorProps> = ({
 		<div className="vita-shade-selector-root" style={{ display: 'flex', flexDirection: 'column', gap: '8px', width: '100%' }}>
 			<div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
 				<div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-					<DenteButton type="button" variant="secondary" size="sm" className={`photo-touch-btn min-w-[44px] text-xs ${activeTarget === 'before' ? 'border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)] font-semibold' : ''}`} onClick={() => setActiveTarget('before')}>До: {beforeShadeCode || '—'}</DenteButton>
+					<DenteButton type="button" variant="secondary" size="sm" className={`photo-touch-btn min-w-[44px] text-xs ${activeTarget === 'before' ? 'border-[var(--primary)] bg-[var(--teal-soft)] text-[var(--primary-text)] font-semibold' : ''}`} onClick={() => setActiveTarget('before')}>До: {beforeShadeCode || '—'}</DenteButton>
 					<ArrowRight size={14} />
-					<DenteButton type="button" variant="secondary" size="sm" className={`photo-touch-btn min-w-[44px] text-xs ${activeTarget === 'after' ? 'border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)] font-semibold' : ''}`} onClick={() => setActiveTarget('after')}>После: {afterShadeCode || '—'}</DenteButton>
+					<DenteButton type="button" variant="secondary" size="sm" className={`photo-touch-btn min-w-[44px] text-xs ${activeTarget === 'after' ? 'border-[var(--primary)] bg-[var(--teal-soft)] text-[var(--primary-text)] font-semibold' : ''}`} onClick={() => setActiveTarget('after')}>После: {afterShadeCode || '—'}</DenteButton>
 					<span style={{ fontSize: '11px', padding: '2px 6px', borderRadius: '4px', background: 'var(--surface, #f1f5f9)', fontWeight: 700 }}>ΔE: {delta ? delta.deltaE00.toFixed(1) : '—'}</span>
 				</div>
 				<div style={{ display: 'flex', gap: '4px' }}>
-					<DenteButton type="button" variant="secondary" size="sm" className={`photo-touch-btn min-w-[44px] text-xs ${activeSystem === 'classical' ? 'border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)] font-semibold' : ''}`} onClick={() => setActiveSystem('classical')}>Classical</DenteButton>
-					<DenteButton type="button" variant="secondary" size="sm" className={`photo-touch-btn min-w-[44px] text-xs ${activeSystem === '3d_master' ? 'border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)] font-semibold' : ''}`} onClick={() => setActiveSystem('3d_master')}>3D-Master</DenteButton>
+					<DenteButton type="button" variant="secondary" size="sm" className={`photo-touch-btn min-w-[44px] text-xs ${activeSystem === 'classical' ? 'border-[var(--primary)] bg-[var(--teal-soft)] text-[var(--primary-text)] font-semibold' : ''}`} onClick={() => setActiveSystem('classical')}>Classical</DenteButton>
+					<DenteButton type="button" variant="secondary" size="sm" className={`photo-touch-btn min-w-[44px] text-xs ${activeSystem === '3d_master' ? 'border-[var(--primary)] bg-[var(--teal-soft)] text-[var(--primary-text)] font-semibold' : ''}`} onClick={() => setActiveSystem('3d_master')}>3D-Master</DenteButton>
 					<DenteButton type="button" variant="secondary" size="sm" className="photo-touch-btn min-w-[44px] text-xs font-bold" data-testid="btn-transfer-vita-to-lab" onClick={handleTransferToLab} leftIcon={<Send size={13} />}>В ЗТЛ</DenteButton>
 				</div>
 			</div>
@@ -152,7 +152,7 @@ export const VitaShadeSelector: React.FC<VitaShadeSelectorProps> = ({
 					onChange={(e) => setSearchQuery(e.target.value)}
 					className="flex-1"
 				/>
-				<DenteButton type="button" variant="secondary" size="sm" className={`photo-touch-btn min-w-[44px] text-xs ${showStrat ? 'border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)] font-semibold' : ''}`} onClick={() => setShowStrat(!showStrat)}>Стратификация</DenteButton>
+				<DenteButton type="button" variant="secondary" size="sm" className={`photo-touch-btn min-w-[44px] text-xs ${showStrat ? 'border-[var(--primary)] bg-[var(--teal-soft)] text-[var(--primary-text)] font-semibold' : ''}`} onClick={() => setShowStrat(!showStrat)}>Стратификация</DenteButton>
 			</div>
 
 			{showStrat && <VitaStratificationPanel strat={activeStrat} onChange={updateStrat} />}

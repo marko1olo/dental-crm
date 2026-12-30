@@ -73,7 +73,7 @@ export function ImagingToolbar(props: ImagingToolbarProps) {
 	const previewSrc = effectivePreviewUrl || selectedImagingStudy?.previewUrl;
 	const { isCorrectionOpen = false } = props;
 	const railBtnCls = "rounded-lg justify-center text-[#e2e8f0] hover:bg-[#1d2824]";
-	const activeRailCls = "rounded-lg justify-center border border-[#0d9488] bg-[#143d38] text-[#ccfbf1]";
+	const activeRailCls = "rounded-lg justify-center border border-[var(--palette-teal-500)] bg-[#143d38] text-[#ccfbf1]";
 
 	return (
 		<div className="imaging-darkroom-rail-wrap flex h-full shrink-0" role="toolbar" aria-label="Настройки снимка">

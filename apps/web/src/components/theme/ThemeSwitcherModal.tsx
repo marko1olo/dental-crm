@@ -217,7 +217,7 @@ export function ThemeSwitcherModal({
 					<div className="flex items-start justify-between gap-2">
 						<div className="min-w-0">
 							<h3 id="atmosphere-section-title" className="text-sm font-semibold text-[var(--ink)] flex items-center gap-2">
-								<ImageIcon className="w-4 h-4 text-[var(--primary)] shrink-0" aria-hidden="true" />
+								<ImageIcon className="w-4 h-4 text-[var(--primary-text)] shrink-0" aria-hidden="true" />
 								<span>Фоновая атмосфера экранов</span>
 							</h3>
 							<p className="text-xs text-[var(--ink-muted)] mt-0.5 leading-snug">
@@ -274,10 +274,10 @@ export function ThemeSwitcherModal({
 											) : option.packKey === "off" ? (
 												<EyeOff className="w-5 h-5 text-[var(--ink-muted)]" aria-hidden="true" />
 											) : (
-												<Sparkles className="w-5 h-5 text-[var(--primary)]" aria-hidden="true" />
+												<Sparkles className="w-5 h-5 text-[var(--primary-text)]" aria-hidden="true" />
 											)}
 											{isSelected && (
-												<span className="absolute top-1.5 right-1.5 w-5 h-5 rounded-full bg-[var(--primary)] text-white flex items-center justify-center shadow-xs">
+												<span className="absolute top-1.5 right-1.5 w-5 h-5 rounded-full bg-[var(--primary)] text-[var(--primary-fg)] flex items-center justify-center shadow-xs">
 													<Check className="w-3 h-3 stroke-[3]" aria-hidden="true" />
 												</span>
 											)}
@@ -410,7 +410,7 @@ export function ThemeSwitcherModal({
 												<Icon
 													size={15}
 													className="shrink-0 opacity-85"
-													style={{ color: isSelected ? "var(--primary)" : "var(--ink-2)" }}
+													style={{ color: isSelected ? "var(--primary-text)" : "var(--ink-2)" }}
 													aria-hidden="true"
 												/>
 												<span className="font-semibold text-xs sm:text-sm leading-snug">
@@ -423,7 +423,7 @@ export function ThemeSwitcherModal({
 													{theme.badge}
 												</span>
 												{isSelected && (
-													<span className="w-4 h-4 rounded-full bg-[var(--primary)] text-white shrink-0 flex items-center justify-center">
+													<span className="w-4 h-4 rounded-full bg-[var(--primary)] text-[var(--primary-fg)] shrink-0 flex items-center justify-center">
 														<Check className="w-2.5 h-2.5 stroke-[3]" aria-hidden="true" />
 													</span>
 												)}

@@ -39,7 +39,7 @@ export function TelephonySlaBanner({
 							? hasOverdue
 								? "bg-rose-100 dark:bg-rose-900/50 border-rose-300 dark:border-rose-700 text-rose-700 dark:text-rose-300"
 								: "bg-amber-100 dark:bg-amber-900/50 border-amber-300 dark:border-amber-700 text-amber-700 dark:text-amber-300"
-							: "bg-[var(--paper-strong)] border-[var(--line)] text-[var(--primary)]"
+							: "bg-[var(--paper-strong)] border-[var(--line)] text-[var(--primary-text)]"
 					}`}
 				>
 					{hasUnhandled ? <PhoneMissed size={15} /> : <CheckCircle2 size={15} />}
@@ -70,11 +70,11 @@ export function TelephonySlaBanner({
 							activeFilter === "missed_unhandled" ? "all" : "missed_unhandled",
 						)
 					}
-					className="shrink-0 min-h-[34px] text-[11px] font-bold"
+					className="shrink-0 min-h-[34px] max-md:min-h-[44px] text-[11px] font-bold"
 					data-testid="telephony-sla-countdown-chip"
 					title="Отфильтровать необработанные звонки по SLA 15 минут"
 				>
-					<Clock size={12} className="text-[var(--primary)] shrink-0" />
+					<Clock size={12} className="text-[var(--primary-text)] shrink-0" />
 					<span className="font-mono">
 						{slaSummary.nearestRemainingSeconds !== null
 							? `SLA ${formatDurationTimer(slaSummary.nearestRemainingSeconds)}`

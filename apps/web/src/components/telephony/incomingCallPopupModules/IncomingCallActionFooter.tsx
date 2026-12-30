@@ -49,7 +49,7 @@ export function IncomingCallActionFooter({
 
 	return (
 		<div className="flex flex-col gap-2 pt-1.5 border-t border-[var(--line,#e2e8f0)]" data-testid="incoming-call-action-footer">
-			{/* Action Buttons Row: Strictly 1 Primary CTA button (#0d9488) + neutral secondary actions */}
+			{/* Action Buttons Row: Strictly 1 Primary CTA button (var(--primary)) + neutral secondary actions */}
 			<div className="flex items-center gap-1.5 sm:gap-2">
 				{/* 1. Primary CTA: Single teal button for instant booking */}
 				<DenteButton

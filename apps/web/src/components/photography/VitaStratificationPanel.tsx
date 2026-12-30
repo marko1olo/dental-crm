@@ -20,7 +20,7 @@ export const VitaStratificationPanel: React.FC<VitaStratificationPanelProps> = (
 	return (
 		<div className="vita-stratification-panel" style={{ display: 'flex', flexDirection: 'column', gap: '8px', padding: '10px', background: 'var(--surface-l2)', borderRadius: '10px', border: '1px solid var(--line)' }}>
 			<div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', fontWeight: 700 }}>
-				<Layers size={14} style={{ color: 'var(--primary, #0d9488)' }} /> 3-Зонная стратификация коронки (ЗТЛ):
+				<Layers size={14} style={{ color: 'var(--primary-text)' }} /> 3-Зонная стратификация коронки (ЗТЛ):
 			</div>
 			<div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: '8px' }}>
 				{zones.map((z) => (

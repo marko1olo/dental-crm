@@ -452,7 +452,7 @@ export const ClinicalPhotoProtocolModal: React.FC<ClinicalPhotoProtocolModalProp
 												data-testid="dsd-empty-prompt"
 												className="flex flex-col items-center justify-center w-full h-full text-[var(--ink-muted)] gap-3 p-6 text-center"
 											>
-												<div className="w-16 h-16 rounded-2xl bg-[var(--paper)] border border-[var(--line)] flex items-center justify-center text-[var(--primary)]">
+												<div className="w-16 h-16 rounded-2xl bg-[var(--paper)] border border-[var(--line)] flex items-center justify-center text-[var(--primary-text)]">
 													<Camera size={32} />
 												</div>
 												<div className="text-base font-semibold text-[var(--ink)]">
@@ -540,7 +540,7 @@ export const ClinicalPhotoProtocolModal: React.FC<ClinicalPhotoProtocolModalProp
 													aria-pressed={activeGuides.bipupillary}
 													leftIcon={activeGuides.bipupillary ? <Check className="w-3.5 h-3.5" /> : undefined}
 													onClick={() => setDsdGuides((prev) => ({ ...prev, bipupillary: !prev.bipupillary }))}
-													className={`shrink-0 text-xs ${activeGuides.bipupillary ? 'bg-[var(--primary-soft)] border-[var(--primary)] text-[var(--primary)] font-semibold' : 'opacity-70 font-medium'}`}
+													className={`shrink-0 text-xs ${activeGuides.bipupillary ? 'bg-[var(--teal-soft)] border-[var(--primary)] text-[var(--primary-text)] font-semibold' : 'opacity-70 font-medium'}`}
 												>
 													Зрачки
 												</DenteButton>
@@ -552,7 +552,7 @@ export const ClinicalPhotoProtocolModal: React.FC<ClinicalPhotoProtocolModalProp
 												aria-pressed={activeGuides.midline}
 												leftIcon={activeGuides.midline ? <Check className="w-3.5 h-3.5" /> : undefined}
 												onClick={() => setDsdGuides((prev) => ({ ...prev, midline: !prev.midline }))}
-												className={`shrink-0 text-xs ${activeGuides.midline ? 'bg-[var(--primary-soft)] border-[var(--primary)] text-[var(--primary)] font-semibold' : 'opacity-70 font-medium'}`}
+												className={`shrink-0 text-xs ${activeGuides.midline ? 'bg-[var(--teal-soft)] border-[var(--primary)] text-[var(--primary-text)] font-semibold' : 'opacity-70 font-medium'}`}
 											>
 												Средняя
 											</DenteButton>
@@ -563,7 +563,7 @@ export const ClinicalPhotoProtocolModal: React.FC<ClinicalPhotoProtocolModalProp
 												aria-pressed={activeGuides.smileArc}
 												leftIcon={activeGuides.smileArc ? <Check className="w-3.5 h-3.5" /> : undefined}
 												onClick={() => setDsdGuides((prev) => ({ ...prev, smileArc: !prev.smileArc }))}
-												className={`shrink-0 text-xs ${activeGuides.smileArc ? 'bg-[var(--primary-soft)] border-[var(--primary)] text-[var(--primary)] font-semibold' : 'opacity-70 font-medium'}`}
+												className={`shrink-0 text-xs ${activeGuides.smileArc ? 'bg-[var(--teal-soft)] border-[var(--primary)] text-[var(--primary-text)] font-semibold' : 'opacity-70 font-medium'}`}
 											>
 												Дуга
 											</DenteButton>
@@ -574,7 +574,7 @@ export const ClinicalPhotoProtocolModal: React.FC<ClinicalPhotoProtocolModalProp
 												aria-pressed={activeGuides.goldenRatio}
 												leftIcon={activeGuides.goldenRatio ? <Check className="w-3.5 h-3.5" /> : undefined}
 												onClick={() => setDsdGuides((prev) => ({ ...prev, goldenRatio: !prev.goldenRatio }))}
-												className={`shrink-0 text-xs ${activeGuides.goldenRatio ? 'bg-[var(--primary-soft)] border-[var(--primary)] text-[var(--primary)] font-semibold' : 'opacity-70 font-medium'}`}
+												className={`shrink-0 text-xs ${activeGuides.goldenRatio ? 'bg-[var(--teal-soft)] border-[var(--primary)] text-[var(--primary-text)] font-semibold' : 'opacity-70 font-medium'}`}
 											>
 												Пропорции
 											</DenteButton>
@@ -585,7 +585,7 @@ export const ClinicalPhotoProtocolModal: React.FC<ClinicalPhotoProtocolModalProp
 												aria-pressed={activeGuides.calibration}
 												leftIcon={activeGuides.calibration ? <Check className="w-3.5 h-3.5" /> : undefined}
 												onClick={() => setDsdGuides((prev) => ({ ...prev, calibration: !prev.calibration }))}
-												className={`shrink-0 text-xs ${activeGuides.calibration ? 'bg-[var(--primary-soft)] border-[var(--primary)] text-[var(--primary)] font-semibold' : 'opacity-70 font-medium'}`}
+												className={`shrink-0 text-xs ${activeGuides.calibration ? 'bg-[var(--teal-soft)] border-[var(--primary)] text-[var(--primary-text)] font-semibold' : 'opacity-70 font-medium'}`}
 											>
 												Линейка
 											</DenteButton>

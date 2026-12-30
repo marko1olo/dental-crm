@@ -1,5 +1,5 @@
 /**
- * photoProtocolGridExport.ts — High-resolution 1-click PNG collage export engine.
+ * photoProtocolGridExport.ts — High-resolution PNG collage export engine.
  * Unified Canvas rendering engine for clinical photo grids and documentation.
  */
 
@@ -38,7 +38,7 @@ export function drawGridHeader(
 	headerHeight: number,
 	padding: number,
 ) {
-	ctx.fillStyle = '#1e293b';
+	ctx.fillStyle = '#15211f';
 	ctx.fillRect(0, 0, width, headerHeight);
 
 	ctx.fillStyle = '#ffffff';
@@ -81,8 +81,8 @@ export function drawGridSlots(
 		const x = padding + col * (slotWidth + gap);
 		const y = headerHeight + padding + row * (slotHeight + gap);
 
-		ctx.fillStyle = '#1e293b';
-		ctx.strokeStyle = '#334155';
+		ctx.fillStyle = '#15211f';
+		ctx.strokeStyle = '#1c2926';
 		ctx.lineWidth = 1;
 		ctx.fillRect(x, y, slotWidth, slotHeight);
 		ctx.strokeRect(x, y, slotWidth, slotHeight);
@@ -92,7 +92,7 @@ export function drawGridSlots(
 		if (img) {
 			ctx.drawImage(img, x, y, slotWidth, imgHeight);
 		} else {
-			ctx.fillStyle = '#334155';
+			ctx.fillStyle = '#1c2926';
 			ctx.fillRect(x, y, slotWidth, imgHeight);
 			ctx.fillStyle = '#94a3b8';
 			ctx.font = '13px sans-serif';
@@ -101,7 +101,7 @@ export function drawGridSlots(
 			ctx.textAlign = 'left';
 		}
 
-		ctx.fillStyle = '#0f172a';
+		ctx.fillStyle = '#0b1110';
 		ctx.fillRect(x, y + imgHeight, slotWidth, 36);
 		ctx.fillStyle = '#f8fafc';
 		ctx.font = 'bold 13px sans-serif';
@@ -154,7 +154,7 @@ export async function exportProtocolGridAsPng(payload: ProtocolGridExportPayload
 	const ctx = canvas.getContext('2d');
 	if (!ctx) return '';
 
-	ctx.fillStyle = '#0f172a';
+	ctx.fillStyle = '#0b1110';
 	ctx.fillRect(0, 0, canvas.width, canvas.height);
 
 	drawGridHeader(ctx, payload, canvas.width, headerHeight, padding);

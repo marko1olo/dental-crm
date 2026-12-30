@@ -58,7 +58,7 @@ export const ShiftSummaryCard: React.FC<ShiftSummaryCardProps> = ({
 			<div className="shift-tenders-grid">
 				<div className="shift-tender-card">
 					<div className="flex items-center gap-1.5 text-xs text-[var(--muted)]">
-						<Banknote className="w-4 h-4 text-[var(--primary)]" />
+						<Banknote className="w-4 h-4 text-[var(--primary-text)]" />
 						<span>Наличные</span>
 					</div>
 					<span className="text-sm font-bold text-[var(--ink)]">
@@ -102,7 +102,7 @@ export const ShiftSummaryCard: React.FC<ShiftSummaryCardProps> = ({
 				<div className="shift-card space-y-2.5">
 					<div className="flex items-center justify-between text-xs font-semibold text-[var(--ink)]">
 						<span className="flex items-center gap-1.5">
-							<Users className="w-4 h-4 text-[var(--primary)]" />
+							<Users className="w-4 h-4 text-[var(--primary-text)]" />
 							Начисления врачам за смену (Net Revenue)
 						</span>
 						<span className="text-xs text-[var(--muted)]">

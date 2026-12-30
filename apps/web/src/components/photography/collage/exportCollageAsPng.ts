@@ -12,11 +12,11 @@ export async function exportCollageAsPng(payload: BeforeAfterCollagePayload): Pr
 	const ctx = canvas.getContext('2d');
 	if (!ctx) throw new Error('Canvas 2D context is unavailable');
 
-	ctx.fillStyle = '#0f172a';
+	ctx.fillStyle = '#0b1110';
 	ctx.fillRect(0, 0, canvas.width, canvas.height);
 
 	const headerHeight = Math.round(canvas.height * 0.12);
-	ctx.fillStyle = '#1e293b';
+	ctx.fillStyle = '#15211f';
 	ctx.fillRect(0, 0, canvas.width, headerHeight);
 
 	ctx.fillStyle = '#ffffff';
@@ -53,7 +53,7 @@ export async function exportCollageAsPng(payload: BeforeAfterCollagePayload): Pr
 	if (imgBefore) {
 		ctx.drawImage(imgBefore, 24, contentY, colWidth, contentHeight);
 	} else {
-		ctx.fillStyle = '#1e293b';
+		ctx.fillStyle = '#15211f';
 		ctx.fillRect(24, contentY, colWidth, contentHeight);
 		ctx.fillStyle = '#64748b';
 		ctx.font = 'bold 20px sans-serif';
@@ -61,7 +61,7 @@ export async function exportCollageAsPng(payload: BeforeAfterCollagePayload): Pr
 		ctx.fillText(`Кадр «До» не загружен (${payload.beforeTitle})`, 24 + colWidth / 2, contentY + contentHeight / 2);
 		ctx.textAlign = 'left';
 	}
-	ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+	ctx.fillStyle = 'rgba(11, 17, 16, 0.85)';
 	ctx.fillRect(36, contentY + 16, 260, 42);
 	ctx.fillStyle = '#38bdf8';
 	ctx.font = 'bold 20px sans-serif';
@@ -71,7 +71,7 @@ export async function exportCollageAsPng(payload: BeforeAfterCollagePayload): Pr
 	if (imgAfter) {
 		ctx.drawImage(imgAfter, afterColX, contentY, colWidth, contentHeight);
 	} else {
-		ctx.fillStyle = '#1e293b';
+		ctx.fillStyle = '#15211f';
 		ctx.fillRect(afterColX, contentY, colWidth, contentHeight);
 		ctx.fillStyle = '#64748b';
 		ctx.font = 'bold 20px sans-serif';
@@ -79,7 +79,7 @@ export async function exportCollageAsPng(payload: BeforeAfterCollagePayload): Pr
 		ctx.fillText(`Кадр «После» не загружен (${payload.afterTitle})`, afterColX + colWidth / 2, contentY + contentHeight / 2);
 		ctx.textAlign = 'left';
 	}
-	ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+	ctx.fillStyle = 'rgba(11, 17, 16, 0.85)';
 	ctx.fillRect(afterColX + 12, contentY + 16, 260, 42);
 	ctx.fillStyle = '#4ade80';
 	ctx.font = 'bold 20px sans-serif';

@@ -2,7 +2,7 @@
  * apps/web/src/components/telephony/TelephonyStudioModal.tsx
  *
  * DENTE Dental CRM — Telephony Studio & Calls Journal SSOT Modal.
- * Red Team Inquisitor Edition: Exactly 1 Primary CTA #0d9488, 0 Disabled Locks, Apple HIG (390x844).
+ * Red Team Inquisitor Edition: Exactly 1 Primary CTA (var(--primary)), 0 Disabled Locks, Apple HIG (390x844).
  * Mandates: 8b (Sweet Spot 350-430 lines), 8e (Doctor Autonomy), 8am (Single CTA), 8x (Domain Purity).
  */
 
@@ -40,13 +40,14 @@ export const QUICK_NOTE_PRESETS = [
 
 export interface TelephonyStudioHeaderProps {
 	activeLineId?: string | number | null;
+	isWsConnected?: boolean | undefined;
 	activeMobileTab: "journal" | "dialer";
 	onTabChange: (tab: "journal" | "dialer") => void;
 	onClose: () => void;
 }
 
 export const TelephonyStudioHeader: React.FC<TelephonyStudioHeaderProps> = ({
-	activeLineId, activeMobileTab, onTabChange, onClose,
+	activeLineId, isWsConnected = false, activeMobileTab, onTabChange, onClose,
 }) => (
 	<>
 		<div className="sm:hidden flex justify-center pt-2 pb-1">
@@ -54,7 +55,7 @@ export const TelephonyStudioHeader: React.FC<TelephonyStudioHeaderProps> = ({
 		</div>
 		<div className="dnt-telephony-header">
 			<div className="flex items-center gap-2.5 min-w-0">
-				<div className="w-8 h-8 rounded-lg bg-[var(--primary)]/15 text-[var(--primary)] flex items-center justify-center font-bold shrink-0">
+				<div className="w-8 h-8 rounded-lg bg-[var(--teal-soft)] text-[var(--primary-text)] flex items-center justify-center font-bold shrink-0">
 					<Phone className="w-4 h-4" />
 				</div>
 				<div className="min-w-0">
@@ -62,10 +63,18 @@ export const TelephonyStudioHeader: React.FC<TelephonyStudioHeaderProps> = ({
 						<span className="sm:hidden">Звонки</span>
 						<span className="hidden sm:inline">Телефония и журнал звонков</span>
 					</h2>
-					<div className="dnt-telephony-header-status truncate">
-						<span className="dnt-telephony-status-dot" />
-						<span className="sm:hidden">Онлайн</span>
-						<span className="hidden sm:inline">{`Линия ${activeLineId || "1"}: онлайн (SIP АТС подключена)`}</span>
+					<div
+						className="dnt-telephony-header-status truncate"
+						data-testid="telephony-studio-connection-status"
+						aria-label={isWsConnected ? `Линия ${activeLineId || "1"}: онлайн (АТС подключена)` : `Линия ${activeLineId || "1"}: нет связи с АТС`}
+					>
+						<span className={`dnt-telephony-status-dot ${isWsConnected ? "" : "!bg-[var(--muted)]"}`} aria-hidden="true" />
+						<span className="sm:hidden" aria-hidden="true">{isWsConnected ? "Онлайн" : "Офлайн"}</span>
+						<span className="hidden sm:inline" aria-hidden="true">
+							{isWsConnected
+								? `Линия ${activeLineId || "1"}: онлайн (АТС подключена)`
+								: `Линия ${activeLineId || "1"}: нет связи с АТС`}
+						</span>
 					</div>
 				</div>
 			</div>
@@ -163,7 +172,7 @@ export const TelephonyCallHistoryList: React.FC<TelephonyCallHistoryListProps> =
 			<div className="flex items-start justify-between gap-3">
 				<div>
 					<div className="flex items-center gap-2 mb-1">
-						<span className="text-xs px-2 py-0.5 rounded-md bg-[var(--primary)]/10 text-[var(--primary)] font-semibold border border-[var(--primary)]/20">
+						<span className="text-xs px-2 py-0.5 rounded-md bg-[var(--teal-soft)] text-[var(--primary-text)] font-semibold border border-[var(--teal-border)]">
 							{selectedCall.patientCategory}
 						</span>
 						{selectedCall.balanceRub !== 0 && (
@@ -177,7 +186,7 @@ export const TelephonyCallHistoryList: React.FC<TelephonyCallHistoryListProps> =
 				</div>
 				<div className="flex items-center gap-2 shrink-0">
 					{onCallPatient && (
-						<DenteButton variant="secondary" size="sm" type="button" onClick={onCallPatient} data-testid="telephony-call-patient-btn" title="Позвонить" aria-label="Позвонить" leftIcon={<Phone className="w-4 h-4" />} className="h-8 w-8 min-w-0 min-h-0 px-0 rounded-lg text-[var(--ink-muted)] hover:text-[var(--primary)]" />
+						<DenteButton variant="secondary" size="sm" type="button" onClick={onCallPatient} data-testid="telephony-call-patient-btn" title="Позвонить" aria-label="Позвонить" leftIcon={<Phone className="w-4 h-4" />} className="h-8 w-8 min-w-0 min-h-0 px-0 rounded-lg text-[var(--ink-muted)] hover:text-[var(--primary-text)]" />
 					)}
 					<a href={getWhatsAppUrl(selectedCall.phone)} target="_blank" rel="noreferrer" className="p-2 rounded-lg bg-[var(--paper-secondary,#f1f5f9)] hover:bg-[var(--line)] text-[var(--ink-muted)] hover:text-emerald-600 transition-colors cursor-pointer" title="Написать в WhatsApp">
 						<MessageCircle className="w-4 h-4" />
@@ -203,9 +212,9 @@ export const TelephonyCallHistoryList: React.FC<TelephonyCallHistoryListProps> =
 			{selectedCall.aiSummary && (
 				<div
 					data-testid="telephony-call-ai-summary"
-					className="text-xs text-[var(--ink)] bg-[var(--primary)]/5 p-2.5 rounded-lg border border-[var(--primary)]/20"
+					className="text-xs text-[var(--ink)] bg-[var(--teal-surface)] p-2.5 rounded-lg border border-[var(--teal-border)]"
 				>
-					<span className="font-semibold text-[var(--primary)]">Краткое резюме звонка: </span>
+					<span className="font-semibold text-[var(--primary-text)]">Краткое резюме звонка: </span>
 					{selectedCall.aiSummary}
 				</div>
 			)}
@@ -308,6 +317,7 @@ export const TelephonyStudioModal: React.FC<TelephonyStudioModalProps> = ({
 	const noteTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
 	const activeLineId = useTelephonyStore((s) => s.activeLineId);
+	const isWsConnected = useTelephonyStore((s) => s.isWsConnected);
 	const callHistory = useTelephonyStore((s) => s.callHistory);
 	const fetchCallHistory = useTelephonyStore((s) => s.fetchCallHistory);
 
@@ -500,7 +510,7 @@ export const TelephonyStudioModal: React.FC<TelephonyStudioModalProps> = ({
 	return (
 		<div data-testid="telephony-studio-modal-root" className="dnt-telephony-studio-overlay">
 			<div className="dnt-telephony-studio-window animate-in fade-in zoom-in-95 duration-150" role="dialog" aria-modal="true" aria-label="Телефония и журнал звонков">
-				<TelephonyStudioHeader activeLineId={activeLineId} activeMobileTab={activeMobileTab} onTabChange={setActiveMobileTab} onClose={onClose} />
+				<TelephonyStudioHeader activeLineId={activeLineId} isWsConnected={isWsConnected} activeMobileTab={activeMobileTab} onTabChange={setActiveMobileTab} onClose={onClose} />
 				<div className="dnt-telephony-split">
 					<TelephonyCallList
 						calls={filteredCalls} selectedCallId={selectedCall?.id || ""}

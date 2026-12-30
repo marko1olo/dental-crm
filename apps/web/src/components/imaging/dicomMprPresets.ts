@@ -30,7 +30,7 @@ export const VR_PRESET_CONFIGS: Record<
 	dense_bone: {
 		labelRu: "Высокая плотность",
 		colorHex: "#f8fafc",
-		bgStyle: "radial-gradient(circle, #f1f5f9 0%, #64748b 70%, #0f172a 100%)",
+		bgStyle: "radial-gradient(circle, #f1f5f9 0%, #64748b 70%, #0b1110 100%)",
 		descRu: "Кортикальная пластинка и плотные костные балки",
 	},
 	soft_tissue: {

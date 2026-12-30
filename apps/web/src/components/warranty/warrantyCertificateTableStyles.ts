@@ -11,7 +11,7 @@ export const WARRANTY_CERTIFICATE_TABLE_CSS = `
     .col-num { width: 4%; text-align: center; color: #64748b; }
     .col-tooth { width: 10%; font-size: 11pt; color: #0f766e; }
     .col-work { width: 28%; }
-    .work-title { font-weight: 700; color: #0f172a; }
+    .work-title { font-weight: 700; color: #0b1110; }
     .work-cat { font-size: 8pt; color: #64748b; }
     .col-material { width: 34%; }
     .mat-name { font-weight: 600; }
@@ -26,7 +26,7 @@ export const WARRANTY_CERTIFICATE_TABLE_CSS = `
     .risk-summary-box .title { font-weight: 800; color: #0f766e; margin-bottom: 4px; display: flex; justify-content: space-between; }
 
     .checkups-section { margin-bottom: 18px; position: relative; z-index: 1; }
-    .checkups-section h4 { font-size: 9.5pt; font-weight: 800; color: #0f172a; margin-bottom: 8px; letter-spacing: 0.3px; }
+    .checkups-section h4 { font-size: 9.5pt; font-weight: 800; color: #0b1110; margin-bottom: 8px; letter-spacing: 0.3px; }
     .checkup-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
     .checkup-pill { background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 6px; padding: 6px 10px; font-size: 8pt; display: flex; flex-direction: column; }
     .chk-num { color: #64748b; font-size: 7.5pt; }
@@ -34,16 +34,16 @@ export const WARRANTY_CERTIFICATE_TABLE_CSS = `
     .chk-status { color: #475569; font-size: 7pt; }
 
     .conditions-section { margin-bottom: 20px; position: relative; z-index: 1; }
-    .conditions-section h4 { font-size: 9.5pt; font-weight: 800; color: #0f172a; margin-bottom: 6px; }
-    .conditions-list { list-style: none; font-size: 8pt; color: #334155; }
+    .conditions-section h4 { font-size: 9.5pt; font-weight: 800; color: #0b1110; margin-bottom: 6px; }
+    .conditions-list { list-style: none; font-size: 8pt; color: #3f544f; }
     .condition-item { margin-bottom: 6px; padding-left: 4px; }
-    .cond-head { font-weight: 700; color: #0f172a; }
+    .cond-head { font-weight: 700; color: #0b1110; }
     .cond-desc { color: #475569; margin-top: 1px; }
 
     .signatures-block { display: grid; grid-template-columns: 1fr 1fr 160px; gap: 16px; align-items: flex-end; border-top: 1px solid #cbd5e1; padding-top: 16px; margin-top: 20px; position: relative; z-index: 1; break-inside: avoid; page-break-inside: avoid; }
     .sign-col .sign-title { font-size: 8pt; font-weight: 700; color: #64748b; margin-bottom: 24px; }
     .sign-line { border-bottom: 1px dashed #475569; margin-bottom: 4px; }
-    .sign-name { font-size: 8.5pt; color: #0f172a; font-weight: 600; }
+    .sign-name { font-size: 8.5pt; color: #0b1110; font-weight: 600; }
     .qr-col { text-align: center; }
     .qr-col svg { width: 90px; height: 90px; margin: 0 auto; }
     .qr-note { font-size: 6.5pt; color: #64748b; margin-top: 4px; }

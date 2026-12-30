@@ -22,7 +22,7 @@ export function ImagingKindFilterBar({
 			<DenteButton
 				variant="ghost"
 				size="sm"
-				className={`focus:ring-2 focus:ring-teal-600 focus:outline-none transition-colors ${imagingKindFilter === "all" ? "active" : ""}`}
+				className={`focus:ring-2 focus:ring-[var(--focus-ring)] focus:outline-none transition-colors ${imagingKindFilter === "all" ? "active" : ""}`}
 				type="button"
 				role="tab"
 				aria-selected={imagingKindFilter === "all"}
@@ -34,7 +34,7 @@ export function ImagingKindFilterBar({
 				<DenteButton
 					variant="ghost"
 					size="sm"
-					className={`focus:ring-2 focus:ring-teal-600 focus:outline-none transition-colors ${imagingKindFilter === kind ? "active" : ""}`}
+					className={`focus:ring-2 focus:ring-[var(--focus-ring)] focus:outline-none transition-colors ${imagingKindFilter === kind ? "active" : ""}`}
 					key={kind}
 					type="button"
 					role="tab"

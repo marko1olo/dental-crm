@@ -96,7 +96,7 @@ export function LiveCallAudioVisualizer({
 					{isMuted ? (
 						<MicOff size={13} className="text-[var(--danger)]" />
 					) : (
-						<Mic size={13} className="text-[var(--primary)]" />
+						<Mic size={13} className="text-[var(--primary-text)]" />
 					)}
 					<span className="font-medium">
 						{isMuted ? "Микрофон выкл." : "Звук разговора"}
@@ -133,7 +133,7 @@ export function LiveCallAudioVisualizer({
 									? "bg-[var(--line-strong,#94a3b8)] opacity-40"
 									: isPeak
 									? "bg-[var(--primary)] shadow-xs"
-									: "bg-[var(--primary)]/70"
+									: "bg-[var(--palette-teal-500)]"
 							}`}
 						/>
 					);
@@ -143,7 +143,7 @@ export function LiveCallAudioVisualizer({
 			{/* Volume Indicators */}
 			<div className="flex items-center justify-between gap-2 text-[10px] text-[var(--ink-muted)] font-mono pt-0.5 border-t border-[var(--line-subtle,#f1f5f9)]">
 				<div className="flex items-center gap-1">
-					<Activity size={10} className="text-[var(--primary)]" />
+					<Activity size={10} className="text-[var(--primary-text)]" />
 					<span>Вход: {isMuted ? "0%" : `${Math.round(stats.inputLevel * 100)}%`}</span>
 				</div>
 				<div className="flex items-center gap-1">

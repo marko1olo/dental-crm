@@ -33,8 +33,8 @@ export const PresentationSideBySideViewport: React.FC<{ state: PatientPresentati
 				<img src={afterImageUrl} alt={afterLabel} decoding="async" style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
 				<div style={{
 					position: 'absolute', top: '16px', left: '16px', padding: '6px 14px', borderRadius: '8px',
-					backgroundColor: 'var(--primary, #0d9488)', border: '1px solid rgba(255, 255, 255, 0.2)',
-					fontSize: '13px', fontWeight: 700, color: '#ffffff',
+					backgroundColor: 'var(--primary)', border: '1px solid rgba(255, 255, 255, 0.2)',
+					fontSize: '13px', fontWeight: 700, color: 'var(--primary-fg)',
 				}}>
 					{afterLabel} {afterShade ? `• ${afterShade}` : ''}
 				</div>

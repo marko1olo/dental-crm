@@ -68,7 +68,7 @@ export function TelephonyDrawerIdentityHeader({
 						)}
 					</div>
 					<div className="flex items-center gap-2 mt-0.5 flex-wrap">
-						<span className="font-mono font-bold text-xs text-[var(--primary)]">{formattedPhone}</span>
+						<span className="font-mono font-bold text-xs text-[var(--primary-text)]">{formattedPhone}</span>
 						<DenteButton
 							variant="ghost"
 							size="sm"
@@ -117,7 +117,7 @@ export function TelephonyDrawerIdentityHeader({
 					title={isKnownPatient ? "Открыть карту пациента" : "Создать нового пациента"}
 					data-testid="drawer-action-open-card"
 				>
-					<UserCheck size={15} className="text-[var(--primary)]" />
+					<UserCheck size={15} className="text-[var(--primary-text)]" />
 					<span>{isKnownPatient ? "Открыть карту" : "+ Новый пациент"}</span>
 				</DenteButton>
 			</div>

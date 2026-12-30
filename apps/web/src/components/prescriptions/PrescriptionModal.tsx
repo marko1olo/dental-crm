@@ -1,7 +1,7 @@
 /**
  * prescriptionModal.tsx — SINGLE Canonical A5 Prescription & Patient Care Modal (SSOT).
  * Replaces 5 legacy modal clones, pediatric weight calculators (8y), and 3rd allergy duplicate.
- * Mandates: 8e (zero disabled CTAs), 8am (1 Primary CTA #0d9488), 8x/8zg (plain Russian), 8bn (resetDraft).
+ * Mandates: 8e (zero disabled CTAs), 8am (1 Primary CTA var(--primary)), 8x/8zg (plain Russian), 8bn (resetDraft).
  */
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
@@ -365,7 +365,7 @@ export const PrescriptionModal: React.FC<PrescriptionModalProps> = ({
 					<div className="rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] px-3 py-2.5 space-y-2 shrink-0" data-testid="prescription-patient-picker-banner">
 						<div className="flex flex-wrap items-center justify-between gap-2">
 							<div className="flex items-center gap-2 text-xs text-[var(--ink)]">
-								<UserCheck className="w-4 h-4 text-[var(--primary)] shrink-0" aria-hidden="true" />
+								<UserCheck className="w-4 h-4 text-[var(--primary-text)] shrink-0" aria-hidden="true" />
 								<span>Пациент не выбран — укажите карту, чтобы сохранить бланк в историю.</span>
 							</div>
 							<DenteButton type="button" variant="secondary" size="sm" className="max-md:min-h-[44px]" data-testid="prescription-open-patient-picker-btn" onClick={() => setIsPatientPickerOpen((prev) => !prev)} leftIcon={<Search className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}>
@@ -478,7 +478,7 @@ export const PrescriptionModal: React.FC<PrescriptionModalProps> = ({
 
 						<div className="rx-care-card" data-testid="patient-prescription-memo-card">
 							<div className="rx-care-title">
-								<Clock className="w-4 h-4 text-[var(--primary)] shrink-0" aria-hidden="true" />
+								<Clock className="w-4 h-4 text-[var(--primary-text)] shrink-0" aria-hidden="true" />
 								<span>Памятка пациенту по уходу</span>
 							</div>
 							<ul className="rx-care-list">

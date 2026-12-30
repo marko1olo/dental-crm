@@ -62,7 +62,7 @@ export function IncomingCallPopup(props?: IncomingCallPopupProps): React.JSX.Ele
 				<IncomingCallCapsuleBar ctrl={ctrl} />
 			) : (
 				<section
-					className="dnt-incoming-call-badge pointer-events-auto flex flex-col gap-2 p-3 sm:p-3.5 rounded-2xl border border-[var(--line-strong,var(--line,#e2e8f0))] bg-[var(--paper-strong,var(--paper,#ffffff))] text-[var(--ink,#0f172a)] shadow-2xl backdrop-blur-xl animate-badge-drop w-full max-w-[480px] box-border"
+					className="dnt-incoming-call-badge pointer-events-auto flex flex-col gap-2 p-3 sm:p-3.5 rounded-2xl border border-[var(--line-strong)] bg-[var(--paper-strong)] text-[var(--ink)] shadow-2xl backdrop-blur-xl animate-badge-drop w-full max-w-[480px] box-border"
 					aria-label="Входящий звонок телефонии"
 					data-testid="incoming-call-popup"
 				>

@@ -553,7 +553,7 @@ export const DentalUniversal3DViewer: React.FC<DentalUniversal3DViewerProps> = (
 					}`}
 					data-testid="3d-viewer-empty-state"
 				>
-					<div className="w-14 h-14 rounded-2xl bg-teal-500/10 border border-teal-500/30 flex items-center justify-center text-[var(--palette-teal-300)] mb-3 shadow-inner">
+					<div className="w-14 h-14 rounded-2xl bg-[rgba(45,212,191,0.12)] border border-[rgba(94,234,212,0.3)] flex items-center justify-center text-[var(--palette-teal-300)] mb-3 shadow-inner">
 						<Box className="w-7 h-7" />
 					</div>
 					<h4 className="text-base font-semibold text-slate-100 tracking-tight">
@@ -650,7 +650,7 @@ export const DentalUniversal3DViewer: React.FC<DentalUniversal3DViewerProps> = (
 					data-testid="viewer3d-loader"
 				>
 					<div className="p-4 rounded-2xl bg-[var(--paper)] border border-[var(--line)] shadow-2xl flex flex-col items-center gap-2.5 max-w-[280px] text-center">
-						<Loader2 className="w-8 h-8 text-[var(--primary-text)] animate-spin" />
+						<Loader2 className="w-8 h-8 text-[var(--palette-teal-300)] animate-spin" />
 						<p className="text-xs font-semibold text-[var(--ink)]">{loadingMessage}</p>
 					</div>
 				</div>
@@ -682,16 +682,16 @@ export const DentalUniversal3DViewer: React.FC<DentalUniversal3DViewerProps> = (
 			{/* Drag & Drop Visual Overlay */}
 			{isDragOver && (
 				<div
-					className={`absolute inset-0 z-50 flex flex-col items-center justify-center border-2 border-dashed border-teal-400 p-6 text-center animate-in fade-in duration-150 ${
-						isLowSpec ? "bg-teal-950" : "bg-teal-950/80 backdrop-blur-sm"
+					className={`absolute inset-0 z-50 flex flex-col items-center justify-center border-2 border-dashed border-[var(--palette-teal-400)] p-6 text-center animate-in fade-in duration-150 ${
+						isLowSpec ? "bg-[var(--palette-teal-900)]" : "bg-[rgba(19,78,74,0.88)] backdrop-blur-sm"
 					}`}
 					data-testid="drag-drop-overlay"
 				>
-					<UploadCloud className="w-12 h-12 text-teal-400 animate-bounce mb-3" />
+					<UploadCloud className="w-12 h-12 text-[var(--palette-teal-300)] animate-bounce mb-3" />
 					<h4 className="text-base font-bold text-white tracking-tight">
 						Отпустите файл для загрузки
 					</h4>
-					<p className="text-xs text-teal-200 mt-1 max-w-sm">
+					<p className="text-xs text-[var(--palette-teal-100)] mt-1 max-w-sm">
 						Поддерживаются файлы оптических 3D-сканеров (.ply, .stl, .obj или .zip)
 					</p>
 				</div>

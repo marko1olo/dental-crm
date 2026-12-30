@@ -26,12 +26,13 @@
 }
 
 .photo-mini-badge.shade-badge {
-	background: var(--teal, #0d9488);
+	background: var(--primary);
+	color: var(--primary-fg);
 }
 
 .photo-mini-badge.tooth-badge {
-	background: var(--teal, #0d9488);
-	color: #ffffff;
+	background: var(--primary);
+	color: var(--primary-fg);
 }
 
 .photo-image-preview {

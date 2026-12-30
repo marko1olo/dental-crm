@@ -56,8 +56,8 @@ export const ScannerCameraViewport: React.FC<ScannerCameraViewportProps> = ({
 			{isCapturing ? (
 				cameraError ? (
 					<div className="flex flex-col items-center justify-center p-6 text-center text-white">
-						<p className="text-sm text-[var(--danger,#ef4444)] mb-2 font-semibold">{cameraError}</p>
-						<p className="text-xs text-[var(--muted)] mb-4">
+						<p className="text-sm text-[#fca5a5] mb-2 font-semibold">{cameraError}</p>
+						<p className="text-xs text-[#cbd5e1] mb-4">
 							Камера недоступна. Выберите снимок или PDF-документ с устройства:
 						</p>
 						<DenteButton
@@ -92,7 +92,7 @@ export const ScannerCameraViewport: React.FC<ScannerCameraViewportProps> = ({
 						<img src={capturedDataUrl} alt="Скан документа" loading="lazy" decoding="async" className="max-h-[380px] w-auto rounded-lg object-contain shadow-lg" />
 					) : isPdf ? (
 						<div className="flex flex-col items-center justify-center p-6 rounded-2xl bg-[var(--paper-soft)] border border-[var(--line)] shadow-lg text-center max-w-sm">
-							<FileText size={44} className="text-[var(--primary)] mb-2" />
+							<FileText size={44} className="text-[var(--primary-text)] mb-2" />
 							<span className="text-sm font-bold text-[var(--ink)] mb-1">{(capturedBlob as File).name || `${preset.shortTitle}.pdf`}</span>
 							<span className="text-xs text-[var(--muted)]">PDF-документ готов к отправке ({Math.round(capturedBlob.size / 1024)} КБ)</span>
 						</div>

@@ -99,7 +99,7 @@ export const CashShiftRevenueAndCashPanel: React.FC<CashShiftRevenueAndCashPanel
 		<div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
 			<div className="p-2.5 rounded-xl border border-[var(--line)] bg-[var(--paper)] flex flex-col gap-1">
 				<div className="flex items-center gap-1.5 text-xs text-[var(--ink-muted)]">
-					<Banknote className="w-3.5 h-3.5 shrink-0 text-[var(--primary)]" />
+					<Banknote className="w-3.5 h-3.5 shrink-0 text-[var(--primary-text)]" />
 					<span>Наличные</span>
 				</div>
 				<span className="dente-money text-sm font-medium font-sans tracking-tight text-right tabular-nums text-[var(--ink)]">
@@ -109,7 +109,7 @@ export const CashShiftRevenueAndCashPanel: React.FC<CashShiftRevenueAndCashPanel
 
 			<div className="p-2.5 rounded-xl border border-[var(--line)] bg-[var(--paper)] flex flex-col gap-1">
 				<div className="flex items-center gap-1.5 text-xs text-[var(--ink-muted)]">
-					<CreditCard className="w-3.5 h-3.5 shrink-0 text-[var(--primary)]" />
+					<CreditCard className="w-3.5 h-3.5 shrink-0 text-[var(--primary-text)]" />
 					<span>Безнал / карта</span>
 				</div>
 				<span className="dente-money text-sm font-medium font-sans tracking-tight text-right tabular-nums text-[var(--ink)]">
@@ -119,7 +119,7 @@ export const CashShiftRevenueAndCashPanel: React.FC<CashShiftRevenueAndCashPanel
 
 			<div className="p-2.5 rounded-xl border border-[var(--line)] bg-[var(--paper)] flex flex-col gap-1">
 				<div className="flex items-center gap-1.5 text-xs text-[var(--ink-muted)]">
-					<QrCode className="w-3.5 h-3.5 shrink-0 text-[var(--primary)]" />
+					<QrCode className="w-3.5 h-3.5 shrink-0 text-[var(--primary-text)]" />
 					<span>QR СБП</span>
 				</div>
 				<span className="dente-money text-sm font-medium font-sans tracking-tight text-right tabular-nums text-[var(--ink)]">
@@ -129,7 +129,7 @@ export const CashShiftRevenueAndCashPanel: React.FC<CashShiftRevenueAndCashPanel
 
 			<div className="p-2.5 rounded-xl border border-[var(--line)] bg-[var(--paper)] flex flex-col gap-1">
 				<div className="flex items-center gap-1.5 text-xs text-[var(--ink-muted)]">
-					<Wallet className="w-3.5 h-3.5 shrink-0 text-[var(--primary)]" />
+					<Wallet className="w-3.5 h-3.5 shrink-0 text-[var(--primary-text)]" />
 					<span>Зачёт аванса</span>
 				</div>
 				<span className="dente-money text-sm font-medium font-sans tracking-tight text-right tabular-nums text-[var(--ink)]">
@@ -142,7 +142,7 @@ export const CashShiftRevenueAndCashPanel: React.FC<CashShiftRevenueAndCashPanel
 		<div className="p-4 rounded-xl border border-[var(--line)] space-y-3 bg-[var(--paper)]">
 			<div className="flex items-center justify-between text-xs sm:text-sm font-semibold text-[var(--ink)]">
 				<span className="flex items-center gap-1.5">
-					<Banknote className="w-4 h-4 shrink-0 text-[var(--primary)]" />
+					<Banknote className="w-4 h-4 shrink-0 text-[var(--primary-text)]" />
 					Сверка фактической наличности
 				</span>
 				<span className="text-xs text-[var(--ink-muted)] font-sans tabular-nums tracking-tight">
@@ -180,7 +180,7 @@ export const CashShiftRevenueAndCashPanel: React.FC<CashShiftRevenueAndCashPanel
 			<div className="pt-2 border-t border-[var(--line)] space-y-2">
 				<div className="flex items-center justify-between gap-2">
 					<span className="text-xs text-[var(--ink)] flex items-center gap-1.5 font-medium">
-						<CreditCard className="w-3.5 h-3.5 shrink-0 text-[var(--primary)]" />
+						<CreditCard className="w-3.5 h-3.5 shrink-0 text-[var(--primary-text)]" />
 						Сверка терминала эквайринга ({fmtRub(totalCardRevenue)})
 					</span>
 					<DenteButton
@@ -190,7 +190,7 @@ export const CashShiftRevenueAndCashPanel: React.FC<CashShiftRevenueAndCashPanel
 						onClick={onToggleTerminalReconciled}
 						className={
 							isTerminalReconciled
-								? "!border-[var(--primary)] !bg-[var(--primary-soft)] !text-[var(--primary)]"
+								? "!border-[var(--primary)] !bg-[var(--teal-soft)] !text-[var(--primary-text)]"
 								: ""
 						}
 						leftIcon={<CheckCircle2 className="w-3.5 h-3.5 shrink-0" />}
@@ -229,7 +229,7 @@ export const CashShiftRevenueAndCashPanel: React.FC<CashShiftRevenueAndCashPanel
 		{/* Revenue Encashment / Withdrawal Options */}
 		<div className="p-4 rounded-xl border border-[var(--line)] space-y-2.5 bg-[var(--paper)]">
 			<span className="text-xs font-semibold text-[var(--ink)] flex items-center gap-1.5">
-				<ArrowDownToLine className="w-4 h-4 shrink-0 text-[var(--primary)]" />
+				<ArrowDownToLine className="w-4 h-4 shrink-0 text-[var(--primary-text)]" />
 				Инкассация наличной выручки
 			</span>
 
@@ -240,7 +240,7 @@ export const CashShiftRevenueAndCashPanel: React.FC<CashShiftRevenueAndCashPanel
 					onClick={() => onEncashmentOptionChange("retain_change")}
 					className={`!min-h-[52px] !h-auto !p-3 !rounded-xl !justify-start !text-left ${
 						encashmentOption === "retain_change"
-							? "!border-[var(--primary)] !bg-[var(--primary-soft)] !text-[var(--primary)]"
+							? "!border-[var(--primary)] !bg-[var(--teal-soft)] !text-[var(--primary-text)]"
 							: ""
 					}`}
 				>
@@ -256,7 +256,7 @@ export const CashShiftRevenueAndCashPanel: React.FC<CashShiftRevenueAndCashPanel
 					onClick={() => onEncashmentOptionChange("full")}
 					className={`!min-h-[52px] !h-auto !p-3 !rounded-xl !justify-start !text-left ${
 						encashmentOption === "full"
-							? "!border-[var(--primary)] !bg-[var(--primary-soft)] !text-[var(--primary)]"
+							? "!border-[var(--primary)] !bg-[var(--teal-soft)] !text-[var(--primary-text)]"
 							: ""
 					}`}
 				>
@@ -287,7 +287,7 @@ export const CashShiftRevenueAndCashPanel: React.FC<CashShiftRevenueAndCashPanel
 		{/* Print Z-Report Toggle */}
 		<div className="flex items-center justify-between p-3 rounded-xl border border-[var(--line)]">
 			<span className="text-xs sm:text-sm font-medium text-[var(--ink)] flex items-center gap-2">
-				<Printer className="w-4 h-4 shrink-0 text-[var(--primary)]" />
+				<Printer className="w-4 h-4 shrink-0 text-[var(--primary-text)]" />
 				Печать бумажного Z-отчёта на кассовом аппарате
 			</span>
 			<DenteSwitch

@@ -61,13 +61,13 @@ export function DicomArchiveUploader({
 			onDragOver={(e) => { e.preventDefault(); setIsDragging(true); }}
 			onDragLeave={() => setIsDragging(false)}
 			onDrop={onDrop}
-			className={`w-full h-full flex-1 flex flex-col items-center justify-center p-3 sm:p-8 border-2 border-dashed border-slate-200 dark:border-slate-800 hover:border-teal-500/60 dark:hover:border-teal-500/60 rounded-xl transition-all dicom-dropzone ${
+			className={`w-full h-full flex-1 flex flex-col items-center justify-center p-3 sm:p-8 border-2 border-dashed border-[var(--line)] hover:border-[var(--teal-border)] rounded-xl transition-all dicom-dropzone ${
 				isDragging ? "dicom-dropzone--dragging" : ""
 			} ${className ?? ""}`}
 			style={{
-				background: isDragging ? "var(--teal-soft, rgba(20,184,166,0.12))" : "var(--paper-soft, rgba(0,0,0,0.02))",
-				borderColor: isDragging ? "var(--teal, #14b8a6)" : undefined,
-				color: "var(--ink, #0f172a)",
+				background: isDragging ? "var(--teal-soft)" : "var(--paper-soft)",
+				borderColor: isDragging ? "var(--primary)" : undefined,
+				color: "var(--ink)",
 			}}
 		>
 			<DenteHiddenFileInput ref={folderInputRef} id="dicom-folder-input" directory multiple onChange={onFileChange} />
@@ -86,7 +86,7 @@ export function DicomArchiveUploader({
 				folderInputRef={folderInputRef}
 			/>
 
-			<div style={{ color: "var(--muted, #64748b)", fontSize: "10px", marginTop: "6px", textAlign: "center" }} className="hidden sm:block">
+			<div style={{ color: "var(--muted)", fontSize: "10px", marginTop: "6px", textAlign: "center" }} className="hidden sm:block">
 				Локальная обработка в браузере. Конфиденциальные данные исследования не передаются на сторонние серверы.
 			</div>
 		</div>

@@ -134,7 +134,7 @@ export function CallAudioPlayer({
 	return (
 		<div
 			data-testid="call-audio-player"
-			className="p-3.5 rounded-2xl bg-[var(--paper-subtle,var(--paper-soft,#f8fafc))] border border-[var(--line,#e2e8f0)] text-[var(--ink,#0f172a)] text-xs flex flex-col gap-3 shadow-xs"
+			className="p-3.5 rounded-2xl bg-[var(--paper-subtle,var(--paper-soft))] border border-[var(--line)] text-[var(--ink)] text-xs flex flex-col gap-3 shadow-xs"
 		>
 			<audio
 				ref={p.audioRef}
