@@ -242,17 +242,17 @@ export function DicomServerConfigPanel({
 	const badgeBorderColor = statusIsConnected
 		? "var(--primary)"
 		: statusIsError
-			? "var(--bad-fg, var(--danger))"
+			? "var(--bad-fg)"
 			: "var(--line)";
 	const badgeTextColor = statusIsConnected
 		? "var(--primary)"
 		: statusIsError
-			? "var(--bad-fg, var(--danger))"
+			? "var(--bad-fg)"
 			: "var(--muted)";
 	const statusBoxClass = statusIsConnected
 		? "border-[var(--primary)] bg-[var(--paper-soft)] text-[var(--ink)]"
 		: statusIsError
-			? "border-[var(--bad-fg,var(--danger))] bg-[var(--bad-bg,var(--paper-soft))] text-[var(--bad-fg,var(--danger))]"
+			? "border-[var(--bad-fg)]/30 bg-[var(--bad-bg)] text-[var(--bad-fg)]"
 			: "border-[var(--line)] bg-[var(--paper-soft)] text-[var(--muted)]";
 	const StatusIcon = statusIsConnected
 		? CheckCircle2
@@ -262,7 +262,7 @@ export function DicomServerConfigPanel({
 	const statusIconClass = statusIsConnected
 		? "text-[var(--primary-text)] shrink-0"
 		: statusIsError
-			? "text-[var(--bad-fg,var(--danger))] shrink-0"
+			? "text-[var(--bad-fg)] shrink-0"
 			: "text-[var(--muted)] shrink-0";
 	const trimmedAeDisplay = aeTitle.trim();
 	const badgeLabel = trimmedAeDisplay

@@ -78,14 +78,17 @@ export function UrgentScheduleRequestsWidget({
 				setRequests((prev) => removeResolvedUrgentRequest(prev, id));
 			} else {
 				showToast(
-					actionFailureToast("Ошибка отметки обращения", res.status),
+					actionFailureToast(
+						"Не удалось закрыть обращение — оно осталось в списке",
+						res.status,
+					),
 					"error",
 				);
 			}
 		} catch (err) {
 			showToast(
 				actionFailureToast(
-					"Ошибка выполнения операции",
+					"Не удалось закрыть обращение — оно осталось в списке",
 					readErrorStatus(err),
 				),
 				"error",
@@ -140,9 +143,9 @@ export function UrgentScheduleRequestsWidget({
 						<span
 							className="text-[11px] font-bold px-2 py-0.5 rounded-md border shrink-0"
 							style={{
-								borderColor: "var(--bad-border, rgba(239, 68, 68, 0.3))",
-								background: "var(--bad-bg, rgba(239, 68, 68, 0.08))",
-								color: "var(--bad-fg, var(--bad))",
+								borderColor: "color-mix(in srgb, var(--bad-fg) 30%, transparent)",
+								background: "var(--bad-bg)",
+								color: "var(--bad-fg)",
 							}}
 						>
 							{r.requestType}
@@ -199,7 +202,7 @@ export function UrgentScheduleRequestsWidget({
 							leftIcon={<Check size={14} className="text-[var(--teal-text)] shrink-0" />}
 							className="min-h-[44px]"
 							data-testid={`urgent-request-resolve-btn-${r.id}`}
-							title="Отметить обращение решенным"
+							title="Отметить обращение решённым"
 						>
 							Решено
 						</DenteButton>

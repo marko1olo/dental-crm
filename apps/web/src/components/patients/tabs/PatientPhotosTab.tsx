@@ -191,7 +191,7 @@ export const PatientPhotosTab: React.FC<PatientPhotosTabProps> = ({
 			{isLoading ? (
 				<div className="flex flex-col items-center justify-center p-12 text-[var(--muted)] gap-3">
 					<RefreshCw className="w-6 h-6 animate-spin text-[var(--teal-text)]" />
-					<span className="text-xs font-semibold">Загрузка снимков пациента...</span>
+					<span className="text-xs font-semibold">Загружаем снимки пациента</span>
 				</div>
 			) : error ? (
 				<div className="p-4 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-900 dark:text-rose-100 flex items-center justify-between gap-3">
@@ -219,7 +219,7 @@ export const PatientPhotosTab: React.FC<PatientPhotosTabProps> = ({
 							Клинический фотопротокол формируется
 						</h4>
 						<p className="text-xs text-[var(--muted)] mt-1.5 mb-4 leading-relaxed">
-							В карте пациента пока нет сохраненных дентальных снимков. Запустите студию фотопротокола для пакетной загрузки, разметки FDI или съёмки с мобильного моста.
+							В карте пациента пока нет сохранённых дентальных снимков. Запустите студию фотопротокола для пакетной загрузки, разметки FDI или съёмки с мобильного моста.
 						</p>
 						<DenteButton
 							type="button"

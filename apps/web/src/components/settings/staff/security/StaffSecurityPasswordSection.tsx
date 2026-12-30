@@ -302,7 +302,7 @@ export const StaffSecurityPasswordSection: React.FC<Props> = ({
 				) : null}
 				{isGeneratedDraft && passwordDraft ? (
 					<p
-						className="m-0 text-xs text-[var(--warn-fg,var(--amber-fg,#b45309))] bg-[var(--warn-bg,var(--paper-soft))] border border-[var(--line)] rounded-lg px-2.5 py-1.5"
+						className="m-0 text-xs text-[var(--warn-fg)] bg-[var(--warn-bg)] border border-[var(--line)] rounded-lg px-2.5 py-1.5"
 						data-testid="staff-security-generated-unsaved-hint"
 					>
 						Новый пароль пока не применён — нажмите «Сменить пароль», иначе вход по нему не сработает.

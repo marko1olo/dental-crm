@@ -60,9 +60,9 @@ export const DocumentVoidChecklistSection: React.FC<DocumentVoidChecklistSection
 						{missingSteps.map((step) => (
 							<div
 								key={step}
-								className="flex items-center gap-2 text-xs text-[var(--bad-fg,#ef4444)] bg-[var(--bad-bg,rgba(239,68,68,0.1))] p-2 rounded-lg border border-[var(--bad-fg,#ef4444)]"
+								className="flex items-center gap-2 text-xs text-[var(--bad-fg)] bg-[var(--bad-bg)] p-2 rounded-lg border border-[var(--bad-fg)]/30"
 							>
-								<span className="w-1.5 h-1.5 rounded-full bg-[var(--bad-fg,#ef4444)] shrink-0" />
+								<span className="w-1.5 h-1.5 rounded-full bg-[var(--bad-fg)] shrink-0" />
 								<span>{step}</span>
 							</div>
 						))}

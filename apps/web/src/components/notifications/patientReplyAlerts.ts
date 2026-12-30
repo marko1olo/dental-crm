@@ -106,6 +106,8 @@ export const PROACTIVE_ALERT_DOMAIN_LABELS_RU: Readonly<Record<string, string>> 
 	ztl_lookahead: "Готовность зуботехнических работ",
 	emr_savior: "Незаполненные дневники приёмов",
 	sanpin_inventory: "Журналы стерилизации и расходники",
+	unmatched_imaging: "Непривязанные снимки КТ и рентгена",
+	duplicate_payment_conflict: "Повторная оплата по счёту",
 	weekly_retention: "Пациенты без продолжения лечения",
 	refund_spike: "Рост возвратов",
 	no_show_spike: "Рост неявок",

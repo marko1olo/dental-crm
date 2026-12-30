@@ -64,17 +64,17 @@ export function ClinicalStenographerBar({
 					{/* Left: Animated Pulse Dot & Mic Status */}
 					<div className="flex items-center gap-2 min-w-0">
 						<div className="relative flex items-center justify-center shrink-0 w-3.5 h-3.5">
-							<span className="absolute inline-flex h-full w-full rounded-full bg-[var(--danger,#ef4444)] opacity-75 animate-ping" />
-							<span className="relative inline-flex rounded-full h-2 w-2 bg-[var(--danger,#ef4444)]" />
+							<span className="absolute inline-flex h-full w-full rounded-full bg-[var(--bad-fg)] opacity-75 animate-ping" />
+							<span className="relative inline-flex rounded-full h-2 w-2 bg-[var(--bad-fg)]" />
 						</div>
 						<span className="text-xs font-semibold text-[var(--teal-text)] shrink-0">
 							Диктовка:
 						</span>
 						<span
 							className="text-xs font-semibold text-[var(--ink)] truncate max-w-[260px] sm:max-w-[460px] italic"
-							title={interimSpeechText || "Говорите у кресла (номера зубов, диагнозы, протокол)..."}
+							title={interimSpeechText || "Говорите у кресла: номера зубов, диагнозы, протокол"}
 						>
-							{interimSpeechText ? `«${interimSpeechText}»` : "Слушаю врача у кресла..."}
+							{interimSpeechText ? `«${interimSpeechText}»` : "Слушаю врача у кресла"}
 						</span>
 					</div>
 
@@ -107,7 +107,7 @@ export function ClinicalStenographerBar({
 								if (onCancelVoice) onCancelVoice();
 								else if (onToggleVoice) onToggleVoice();
 							}}
-							className="w-7 h-7 min-h-[28px] px-0 rounded-md bg-[var(--paper-soft)] hover:bg-[var(--bad-bg,rgba(239,68,68,0.1))] text-[var(--ink-muted)] hover:text-[var(--bad-fg,#ef4444)] border-[var(--line-subtle)] select-none"
+							className="w-7 h-7 min-h-[28px] px-0 rounded-md bg-[var(--paper-soft)] hover:bg-[var(--bad-bg)] text-[var(--ink-muted)] hover:text-[var(--bad-fg)] border-[var(--line-subtle)] select-none"
 							title="Остановить запись"
 							aria-label="Остановить голосовую запись"
 							data-testid="btn-steno-stop-speech"
@@ -129,8 +129,8 @@ export function ClinicalStenographerBar({
 					<div className="flex items-center justify-between gap-2">
 						<div className="flex items-center gap-2">
 							<div className="relative flex items-center justify-center shrink-0 w-4 h-4">
-								<span className="absolute inline-flex h-full w-full rounded-full bg-[var(--danger,#ef4444)] opacity-75 animate-ping" />
-								<span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-[var(--danger,#ef4444)]" />
+								<span className="absolute inline-flex h-full w-full rounded-full bg-[var(--bad-fg)] opacity-75 animate-ping" />
+								<span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-[var(--bad-fg)]" />
 							</div>
 							<span className="text-xs font-semibold text-[var(--primary-text)]">
 								Стенографист у кресла
@@ -145,7 +145,7 @@ export function ClinicalStenographerBar({
 								if (onCancelVoice) onCancelVoice();
 								else if (onToggleVoice) onToggleVoice();
 							}}
-							className="w-11 h-11 min-w-[44px] min-h-[44px] px-0 rounded-full bg-[var(--paper-soft)] text-[var(--ink-muted)] hover:text-[var(--bad-fg,#ef4444)] border-[var(--line-subtle)]"
+							className="w-11 h-11 min-w-[44px] min-h-[44px] px-0 rounded-full bg-[var(--paper-soft)] text-[var(--ink-muted)] hover:text-[var(--bad-fg)] border-[var(--line-subtle)]"
 							aria-label="Закрыть голосовую шторку"
 							leftIcon={<X className="w-4 h-4 shrink-0 text-current" />}
 						/>
@@ -153,7 +153,7 @@ export function ClinicalStenographerBar({
 
 					<div className="p-3 rounded-xl bg-[var(--paper-soft)] border border-[var(--line-subtle)] min-h-[52px] flex items-center">
 						<p className="text-sm font-medium text-[var(--ink)] italic line-clamp-3 leading-relaxed">
-							{interimSpeechText ? `«${interimSpeechText}»` : "Говорите формулу зуба, диагноз или протокол лечения..."}
+							{interimSpeechText ? `«${interimSpeechText}»` : "Говорите формулу зуба, диагноз или протокол лечения"}
 						</p>
 					</div>
 

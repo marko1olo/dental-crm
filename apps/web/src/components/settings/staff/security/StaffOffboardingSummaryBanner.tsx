@@ -112,7 +112,7 @@ export const StaffOffboardingSummaryBanner: React.FC<
 	return (
 		<div
 			role="status"
-			className="rounded-lg border border-[var(--line)] bg-[var(--warn-bg,var(--paper-soft))] px-3.5 py-3 space-y-2.5 text-xs text-[var(--ink)]"
+			className="rounded-lg border border-[var(--line)] bg-[var(--warn-bg)] px-3.5 py-3 space-y-2.5 text-xs text-[var(--ink)]"
 			data-testid="staff-offboarding-future-appointments-banner"
 		>
 			{hasRevocationStats ? (
@@ -141,7 +141,7 @@ export const StaffOffboardingSummaryBanner: React.FC<
 				<div className="space-y-2">
 					<div className="flex items-start gap-2 min-w-0">
 						<CalendarClock
-							className="w-4 h-4 shrink-0 mt-0.5 text-[var(--warn-fg,var(--primary))]"
+							className="w-4 h-4 shrink-0 mt-0.5 text-[var(--warn-fg)]"
 							aria-hidden="true"
 						/>
 						<div className="min-w-0 flex-1 space-y-1">
@@ -175,7 +175,7 @@ export const StaffOffboardingSummaryBanner: React.FC<
 
 					{conflictingAppointmentsCount > 0 ? (
 						<p
-							className="m-0 text-[11px] text-[var(--warn-fg,var(--ink))]"
+							className="m-0 text-[11px] text-[var(--warn-fg)]"
 							data-testid="staff-offboarding-conflict-note"
 						>
 							Из-за пересечений по времени в расписании осталось записей:{" "}

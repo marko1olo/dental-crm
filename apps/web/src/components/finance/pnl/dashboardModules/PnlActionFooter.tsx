@@ -139,7 +139,7 @@ export const PnlActionFooter: React.FC<PnlActionFooterProps> = ({
 				<div
 					role="alert"
 					data-testid="pnl-reconciliation-banner"
-					className="w-full flex items-start gap-2 rounded-lg border border-[var(--bad-line,var(--danger))] bg-[var(--bad-bg,var(--danger-soft))] px-3 py-2 text-xs text-[var(--bad-fg,var(--danger))]"
+					className="w-full flex items-start gap-2 rounded-lg border border-[var(--bad-fg)]/30 bg-[var(--bad-bg)] px-3 py-2 text-xs text-[var(--bad-fg)]"
 				>
 					<AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
 					<div className="flex flex-col gap-1 min-w-0">
