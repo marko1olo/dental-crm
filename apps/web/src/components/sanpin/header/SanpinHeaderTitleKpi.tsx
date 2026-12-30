@@ -21,7 +21,7 @@ export const SanpinHeaderTitleKpi: React.FC<SanpinHeaderTitleKpiProps> = ({
 	return (
 		<div className="sanpin-title-block">
 			<h1 className="sanpin-main-title">
-				<ShieldCheck size={18} className="text-[var(--primary)] shrink-0" />
+				<ShieldCheck size={18} className="text-[var(--primary-text)] shrink-0" />
 				<span className="hidden sm:inline">Журнал автоклавирования</span>
 				<span className="sm:hidden">Автоклав</span>
 			</h1>
@@ -31,7 +31,7 @@ export const SanpinHeaderTitleKpi: React.FC<SanpinHeaderTitleKpiProps> = ({
 				variant="secondary"
 				size="sm"
 				onClick={onToggleExpandedKpi}
-				leftIcon={<CheckCircle2 className="w-3.5 h-3.5 text-[var(--primary)]" />}
+				leftIcon={<CheckCircle2 className="w-3.5 h-3.5 text-[var(--primary-text)]" />}
 				className="sanpin-kpi-summary-chip max-md:min-h-[44px]"
 				title="Сводка контроля стерильности за смену (нажмите для деталей)"
 				data-testid="sanpin-kpi-consolidated-chip"

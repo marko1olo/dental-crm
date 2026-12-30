@@ -33,11 +33,11 @@
 	font-family: monospace, monospace;
 	font-size: 11px;
 	font-weight: 700;
-	color: var(--teal);
+	color: var(--teal-text);
 	background: var(--teal-surface);
 	padding: 2px 6px;
 	border-radius: 6px;
-	border: 1px solid var(--teal);
+	border: 1px solid var(--teal-border);
 }
 .ztl-card-patient-name {
 	font-size: 13.5px;

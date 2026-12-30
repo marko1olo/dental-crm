@@ -93,4 +93,4 @@
 	font-size: 12px; font-weight: 500; cursor: pointer; transition: all 0.15s ease; user-select: none;
 }
 .dente-btn-pill:hover { border-color: var(--line-strong); color: var(--ink); background: var(--paper-soft); }
-.dente-btn-pill.is-active { border-color: var(--teal); background: var(--paper-soft); color: var(--teal); font-weight: 600; }
+.dente-btn-pill.is-active { border-color: var(--primary); background: var(--teal-surface); color: var(--teal-text); font-weight: 600; }

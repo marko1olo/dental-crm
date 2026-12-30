@@ -33,7 +33,7 @@ export function DentalLabKanbanStandardItems({
 				testId={`ztl-card-print-a4-${order.id}`}
 			/>
 			<DentalLabKanbanCardMenuItem
-				icon={<Eye size={14} className="text-teal-600" />}
+				icon={<Eye size={14} className="text-[var(--primary-text)]" />}
 				label="Детали наряда"
 				onClick={() => {
 					onInspectOrder(order);

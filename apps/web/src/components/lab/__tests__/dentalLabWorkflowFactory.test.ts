@@ -81,7 +81,7 @@ describe("7. Vector SVG Generators (Одонтограмма, Barcode, QR)", () 
 		assert.ok(svg.includes("11"), "Должен содержать зуб 11");
 		assert.ok(svg.includes("21"), "Должен содержать зуб 21");
 		assert.ok(svg.includes("46"), "Должен содержать зуб 46");
-		assert.ok(svg.includes("fill=\"#0d9488\""), "Выбранные зубы должны подсвечиваться teal");
+		assert.ok(svg.includes("fill=\"#0f766e\""), "Выбранные зубы должны подсвечиваться teal");
 	});
 
 	test("generateBarcodeSvg генерирует векторный штрихкод Code128", () => {

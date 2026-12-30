@@ -284,7 +284,7 @@ export const LabSettlementActsPanel: React.FC<LabSettlementActsPanelProps> = ({
 								leftIcon={<CreditCard className="w-3.5 h-3.5" />}
 								onClick={() => void handleQuickPayAct(row)}
 								data-testid={`btn-quick-pay-act-${row.id}`}
-								className="border-[var(--primary)]/40 text-[var(--primary)] font-semibold"
+								className="border-[var(--primary)]/40 text-[var(--primary-text)] font-semibold"
 							>
 								Провести оплату
 							</DenteButton>
@@ -441,7 +441,7 @@ export const LabSettlementActsPanel: React.FC<LabSettlementActsPanelProps> = ({
 												loading={isBusy}
 												onClick={() => void handleQuickPayAct(row)}
 												data-testid={`btn-quick-pay-act-mobile-${row.id}`}
-												className="min-h-[44px] border-[var(--primary)]/40 text-[var(--primary)] font-semibold"
+												className="min-h-[44px] border-[var(--primary)]/40 text-[var(--primary-text)] font-semibold"
 											>
 												Провести оплату
 											</DenteButton>

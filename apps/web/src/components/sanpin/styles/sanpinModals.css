@@ -86,12 +86,12 @@
 }
 
 .sanpin-btn-primary {
-	background: var(--teal, #0d9488);
-	color: #ffffff;
+	background: var(--primary);
+	color: var(--primary-fg);
 }
 
 .sanpin-btn-primary:hover {
-	background: var(--teal-600, #0f766e);
+	background: var(--primary-hover);
 }
 
 .sanpin-btn-secondary {

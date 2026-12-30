@@ -19,7 +19,7 @@ export function SterilizerBrandPresetsBar({
 		<DenteCard padding="sm" className="bg-[var(--paper-soft)] flex flex-col gap-2">
 			<div className="flex items-center justify-between gap-2 flex-wrap">
 				<span className="text-xs font-semibold text-[var(--ink)] flex items-center gap-1.5">
-					<Sparkles size={14} className="text-[var(--primary)]" /> Выберите типовой профиль стерилизатора или введите данные вручную:
+					<Sparkles size={14} className="text-[var(--primary-text)]" /> Выберите типовой профиль стерилизатора или введите данные вручную:
 				</span>
 				<span className="text-[11px] text-[var(--ink-muted)]">Типовой профиль EN 13060</span>
 			</div>
@@ -36,7 +36,7 @@ export function SterilizerBrandPresetsBar({
 							onClick={() => onApplyPreset(p)}
 							className={
 								isSelected
-									? "border-[var(--primary)] bg-[var(--primary)]/10 text-[var(--primary)] font-semibold"
+									? "border-[var(--primary)] bg-[var(--teal-surface)] text-[var(--primary-text)] font-semibold"
 									: ""
 							}
 							title={`${p.descriptionRu} (${p.manufacturerRu})`}

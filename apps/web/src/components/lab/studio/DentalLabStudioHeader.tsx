@@ -45,7 +45,7 @@ export const DentalLabStudioHeader: React.FC<DentalLabStudioHeaderProps> = ({
 				<h2 className="dental-lab-header-title">
 					<span className="hidden sm:inline">Зуботехническая лаборатория и заказ-наряды</span>
 					<span className="sm:hidden font-bold text-sm">Наряды в лабораторию</span>
-					<span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-[var(--primary)]/10 text-[var(--primary)] border border-[var(--primary)]/30 shrink-0">
+					<span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-[var(--teal-surface)] text-[var(--primary-text)] border border-[var(--primary)]/30 shrink-0">
 						Ортопедия
 					</span>
 				</h2>
@@ -65,7 +65,7 @@ export const DentalLabStudioHeader: React.FC<DentalLabStudioHeaderProps> = ({
 					size="sm"
 					data-testid="tab-new-order"
 					onClick={() => onChangeTab("new_order")}
-					className={`flex-1 md:flex-initial max-sm:min-h-[44px] text-xs font-semibold ${activeMainTab === "new_order" ? "bg-[var(--primary)]/15 text-[var(--primary)] border border-[var(--primary)]/45 shadow-xs" : "text-[var(--ink-muted)] hover:text-[var(--ink)]"}`}
+					className={`flex-1 md:flex-initial max-sm:min-h-[44px] text-xs font-semibold ${activeMainTab === "new_order" ? "bg-[var(--teal-soft)] text-[var(--primary-text)] border border-[var(--primary)]/45 shadow-xs" : "text-[var(--ink-muted)] hover:text-[var(--ink)]"}`}
 				>
 					<span className="hidden sm:inline">1. Новый заказ-наряд</span>
 					<span className="sm:hidden">1. Наряд</span>
@@ -76,7 +76,7 @@ export const DentalLabStudioHeader: React.FC<DentalLabStudioHeaderProps> = ({
 					size="sm"
 					data-testid="tab-registry"
 					onClick={() => onChangeTab("registry")}
-					className={`flex-1 md:flex-initial max-sm:min-h-[44px] text-xs font-semibold ${activeMainTab === "registry" ? "bg-[var(--primary)]/15 text-[var(--primary)] border border-[var(--primary)]/45 shadow-xs" : "text-[var(--ink-muted)] hover:text-[var(--ink)]"}`}
+					className={`flex-1 md:flex-initial max-sm:min-h-[44px] text-xs font-semibold ${activeMainTab === "registry" ? "bg-[var(--teal-soft)] text-[var(--primary-text)] border border-[var(--primary)]/45 shadow-xs" : "text-[var(--ink-muted)] hover:text-[var(--ink)]"}`}
 				>
 					<span className="hidden sm:inline">2. Реестр нарядов</span>
 					<span className="sm:hidden">2. Реестр</span>
@@ -87,7 +87,7 @@ export const DentalLabStudioHeader: React.FC<DentalLabStudioHeaderProps> = ({
 					size="sm"
 					data-testid="tab-print-blank"
 					onClick={() => onChangeTab("print_blank")}
-					className={`flex-1 md:flex-initial max-sm:min-h-[44px] text-xs font-semibold ${activeMainTab === "print_blank" ? "bg-[var(--primary)]/15 text-[var(--primary)] border border-[var(--primary)]/45 shadow-xs" : "text-[var(--ink-muted)] hover:text-[var(--ink)]"}`}
+					className={`flex-1 md:flex-initial max-sm:min-h-[44px] text-xs font-semibold ${activeMainTab === "print_blank" ? "bg-[var(--teal-soft)] text-[var(--primary-text)] border border-[var(--primary)]/45 shadow-xs" : "text-[var(--ink-muted)] hover:text-[var(--ink)]"}`}
 				>
 					<span className="hidden sm:inline">3. Печатный бланк</span>
 					<span className="sm:hidden">3. Бланк</span>
@@ -100,9 +100,9 @@ export const DentalLabStudioHeader: React.FC<DentalLabStudioHeaderProps> = ({
 						variant="secondary"
 						size="md"
 						onClick={() => onOpenPassport(targetOrder)}
-						className="border-[var(--primary)]/40 text-[var(--primary)]"
+						className="border-[var(--primary)]/40 text-[var(--primary-text)]"
 						data-testid="lab-order-installed-warranty-passport-btn"
-						leftIcon={<Award className="w-4 h-4 text-[var(--primary)]" />}
+						leftIcon={<Award className="w-4 h-4 text-[var(--primary-text)]" />}
 					>
 						<span className="hidden sm:inline">Гарантийный паспорт</span>
 						<span className="sm:hidden">Паспорт</span>

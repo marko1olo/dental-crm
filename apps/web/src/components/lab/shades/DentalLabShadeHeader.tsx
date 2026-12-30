@@ -28,7 +28,7 @@ export function DentalLabShadeHeader({
 			<div className="flex items-center gap-2 flex-wrap min-w-0">
 				<ToothShadeGuide
 					size={16}
-					className="text-[var(--primary)] shrink-0"
+					className="text-[var(--primary-text)] shrink-0"
 				/>
 				<span className="text-xs font-bold text-[var(--ink)] shrink-0">
 					Шкала VITA:
@@ -110,7 +110,7 @@ export function DentalLabShadeHeader({
 				</span>
 				{selectedStumpShade && (
 					<span
-						className="text-xs font-mono font-bold px-2 py-1 rounded-md border border-[var(--line,#cbd5e1)] bg-[var(--paper,#ffffff)] text-[var(--ink,#0f172a)] shadow-xs inline-flex items-center gap-1.5"
+						className="text-xs font-mono font-bold px-2 py-1 rounded-md border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] shadow-xs inline-flex items-center gap-1.5"
 						title={`Культя зуба: ${selectedStumpShade}`}
 						data-testid="selected-stump-shade-header-chip"
 					>

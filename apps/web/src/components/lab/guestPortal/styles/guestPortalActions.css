@@ -74,9 +74,9 @@
 }
 
 .guest-portal-actions .secondary-button.active {
-	background: var(--teal);
-	color: var(--on-teal, var(--paper));
-	border-color: var(--teal);
+	background: var(--primary);
+	color: var(--primary-fg);
+	border-color: var(--primary);
 	font-weight: 700;
 }
 

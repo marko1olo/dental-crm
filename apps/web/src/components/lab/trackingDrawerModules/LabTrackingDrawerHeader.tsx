@@ -15,7 +15,7 @@ export function LabTrackingDrawerHeader({
 	return (
 		<div className="flex items-center justify-between px-6 py-5 border-b border-[var(--line)] bg-[var(--paper-soft)]">
 			<div className="flex items-center gap-3">
-				<div className="w-11 h-11 rounded-xl bg-[var(--primary-soft)] border border-[var(--primary)]/30 flex items-center justify-center text-[var(--primary)] shadow-sm">
+				<div className="w-11 h-11 rounded-xl bg-[var(--teal-soft)] border border-[var(--primary)]/30 flex items-center justify-center text-[var(--primary-text)] shadow-sm">
 					<FlaskConical className="w-6 h-6" />
 				</div>
 				<div>
@@ -23,7 +23,7 @@ export function LabTrackingDrawerHeader({
 						<h2 id="lab-drawer-title" className="text-base sm:text-lg font-bold text-[var(--ink)] m-0">
 							{formatGostOrderNumber(order.secureToken)}
 						</h2>
-						<span className="px-2.5 py-0.5 text-xs font-bold rounded-full bg-[var(--primary-soft)] text-[var(--primary)] border border-[var(--primary)]/30">
+						<span className="px-2.5 py-0.5 text-xs font-bold rounded-full bg-[var(--teal-soft)] text-[var(--primary-text)] border border-[var(--primary)]/30">
 							ЗТЛ Трекинг
 						</span>
 					</div>

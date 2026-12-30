@@ -25,7 +25,7 @@ export const retroactiveDossierStyles = `
 	}
 	.cover-header { font-size: 11pt; text-transform: uppercase; font-weight: bold; color: #475569; }
 	.cover-title { font-size: 20pt; font-weight: 800; color: #0f172a; margin: 15mm 0 5mm 0; line-height: 1.2; }
-	.cover-subtitle { font-size: 12pt; font-weight: 600; color: #059669; }
+	.cover-subtitle { font-size: 12pt; font-weight: 600; color: #047857; }
 	.cover-stats-box {
 		display: grid;
 		grid-template-columns: repeat(4, 1fr);
@@ -56,7 +56,7 @@ export const retroactiveDossierStyles = `
 		margin-bottom: 8px;
 	}
 	.section-title { font-size: 11pt; font-weight: bold; text-transform: uppercase; color: #0f172a; }
-	.section-law { font-size: 8pt; color: #059669; font-weight: 600; }
+	.section-law { font-size: 8pt; color: #047857; font-weight: 600; }
 	table.sanpin-print-table {
 		width: 100%;
 		border-collapse: collapse;
@@ -76,6 +76,6 @@ export const retroactiveDossierStyles = `
 		text-align: center;
 		font-size: 7.5pt;
 	}
-	.tag-norm { color: #059669; font-weight: bold; }
+	.tag-norm { color: #047857; font-weight: bold; }
 	.stamp-cell { font-family: monospace; font-size: 7pt; color: #475569; }
 `;

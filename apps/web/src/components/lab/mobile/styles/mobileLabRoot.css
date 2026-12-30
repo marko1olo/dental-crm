@@ -43,8 +43,8 @@
 	width: 28px;
 	height: 28px;
 	border-radius: 8px;
-	background: color-mix(in srgb, var(--teal, #0d9488) 12%, transparent);
-	color: var(--teal, #0d9488);
+	background: var(--teal-surface);
+	color: var(--primary-text);
 	display: flex;
 	align-items: center;
 	justify-content: center;

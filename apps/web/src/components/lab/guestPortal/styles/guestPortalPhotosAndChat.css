@@ -31,7 +31,7 @@
 	height: 44px;
 	border-radius: 10px;
 	background: var(--teal-surface);
-	color: var(--teal);
+	color: var(--teal-text);
 	display: flex;
 	align-items: center;
 	justify-content: center;

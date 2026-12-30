@@ -31,7 +31,7 @@ export function GuestLabPortalStatusActions({
 					onClick={() => { if (!isUpdating) onUpdateStatus("in_progress"); }}
 					aria-busy={isUpdating}
 					aria-pressed={currentStatus === "in_progress"}
-					className={`flex-1 min-w-[140px] min-h-[44px] ${!isInitialActionPrimary && currentStatus === "in_progress" ? "border-[var(--primary)] bg-[var(--primary)]/10 text-[var(--primary)]" : ""}`}
+					className={`flex-1 min-w-[140px] min-h-[44px] ${!isInitialActionPrimary && currentStatus === "in_progress" ? "border-[var(--primary)] bg-[var(--teal-surface)] text-[var(--primary-text)]" : ""}`}
 					leftIcon={<Clock className="w-4 h-4" />}
 				>
 					Взять в работу
@@ -58,7 +58,7 @@ export function GuestLabPortalStatusActions({
 					onClick={() => { if (!isUpdating) onUpdateStatus("shipped", "Отправлено курьером в клинику"); }}
 					aria-busy={isUpdating}
 					aria-pressed={currentStatus === "shipped"}
-					className={`flex-1 min-w-[140px] min-h-[44px] ${currentStatus === "shipped" ? "border-[var(--primary)] bg-[var(--primary)]/10 text-[var(--primary)]" : ""}`}
+					className={`flex-1 min-w-[140px] min-h-[44px] ${currentStatus === "shipped" ? "border-[var(--primary)] bg-[var(--teal-surface)] text-[var(--primary-text)]" : ""}`}
 					leftIcon={<Truck className="w-4 h-4" />}
 				>
 					Отправлено курьером
@@ -72,7 +72,7 @@ export function GuestLabPortalStatusActions({
 					onClick={() => { if (!isUpdating) onUpdateStatus("refitting", "На переделке"); }}
 					aria-busy={isUpdating}
 					aria-pressed={currentStatus === "refitting"}
-					className={`flex-1 min-w-[140px] min-h-[44px] ${currentStatus === "refitting" ? "border-[var(--primary)] bg-[var(--primary)]/10 text-[var(--primary)]" : ""}`}
+					className={`flex-1 min-w-[140px] min-h-[44px] ${currentStatus === "refitting" ? "border-[var(--primary)] bg-[var(--teal-surface)] text-[var(--primary-text)]" : ""}`}
 					leftIcon={<RefreshCcw className="w-4 h-4" />}
 				>
 					На переделке

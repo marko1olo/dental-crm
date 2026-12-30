@@ -179,7 +179,7 @@ export const AutoclaveLogImportCard: React.FC<AutoclaveLogImportCardProps> = ({
 
 			<div className="flex items-center justify-between gap-2 flex-wrap">
 				<div className="flex items-center gap-2.5 min-w-0">
-					<div className="w-8 h-8 rounded-lg bg-[var(--primary-soft)] text-[var(--primary)] flex items-center justify-center shrink-0">
+					<div className="w-8 h-8 rounded-lg bg-[var(--teal-soft)] text-[var(--primary-text)] flex items-center justify-center shrink-0">
 						<FileUp className="w-4 h-4 shrink-0" />
 					</div>
 					<div className="min-w-0">
@@ -230,14 +230,14 @@ export const AutoclaveLogImportCard: React.FC<AutoclaveLogImportCardProps> = ({
 						accept=".pro,.str,.log,.txt,.xml,.csv,.dat"
 						disabled={isImporting}
 						label="Выберите или перетащите файл журнала автоклава (.pro, .str, .log, .txt, .xml, .csv, .dat)"
-						selectLabel={isImporting ? "Загрузка..." : "Выбрать файл с флешки"}
+						selectLabel={isImporting ? "Загружаем" : "Выбрать файл с флешки"}
 						testId="autoclave-log-file-input"
 						onFilesSelected={(files) => void handleFilesSelected(files)}
 					/>
 
 					{selectedFileName && !importError && !lastResult && (
 						<div className="text-xs text-[var(--ink-muted)] flex items-center gap-1.5">
-							<FileText className="w-3.5 h-3.5 shrink-0 text-[var(--primary)]" />
+							<FileText className="w-3.5 h-3.5 shrink-0 text-[var(--primary-text)]" />
 							<span>Файл: {selectedFileName}</span>
 						</div>
 					)}
@@ -260,7 +260,7 @@ export const AutoclaveLogImportCard: React.FC<AutoclaveLogImportCardProps> = ({
 						>
 							<div className="flex items-center justify-between gap-2 flex-wrap">
 								<div className="flex items-center gap-2 text-xs font-semibold text-[var(--ink)]">
-									<CheckCircle2 className="w-4 h-4 shrink-0 text-[var(--primary)]" />
+									<CheckCircle2 className="w-4 h-4 shrink-0 text-[var(--primary-text)]" />
 									<span>
 										{lastResult.deduplicated
 											? "Этот файл уже был загружен ранее — дубли циклов не созданы"

@@ -322,7 +322,7 @@ export function LabOrderDetailsAndEventsPanel({
 			<section className="p-3.5 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] space-y-2.5 text-xs">
 				<div className="flex flex-wrap items-center justify-between gap-2">
 					<div className="flex items-center gap-2">
-						<PackagePlus className="w-4 h-4 text-[var(--primary)] shrink-0" />
+						<PackagePlus className="w-4 h-4 text-[var(--primary-text)] shrink-0" />
 						<span className="font-bold text-[var(--ink)]">Единицы конструкции</span>
 						<DenteBadge tone="neutral">{items.length}</DenteBadge>
 					</div>
@@ -437,7 +437,7 @@ export function LabOrderDetailsAndEventsPanel({
 								>
 									<div className="min-w-0 flex-1 space-y-0.5">
 										<div className="flex flex-wrap items-center gap-1.5 font-semibold text-[var(--ink)]">
-											<span className="px-1.5 py-0.5 rounded bg-[var(--primary-soft)] text-[var(--primary)] font-mono">
+											<span className="px-1.5 py-0.5 rounded bg-[var(--teal-soft)] text-[var(--primary-text)] font-mono">
 												№{item.toothFdi}
 											</span>
 											<span>{RESTORATION_LABELS[item.restorationType] || item.restorationType}</span>
@@ -529,7 +529,7 @@ export function LabOrderDetailsAndEventsPanel({
 			{/* 2. Скачивание 3D-скана */}
 			<section className="p-3.5 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] space-y-2 text-xs">
 				<div className="font-bold text-[var(--ink)] flex items-center gap-2">
-					<Download className="w-4 h-4 text-[var(--primary)] shrink-0" />
+					<Download className="w-4 h-4 text-[var(--primary-text)] shrink-0" />
 					<span>Файл 3D-скана для лаборатории</span>
 				</div>
 				{scanError && (
@@ -571,7 +571,7 @@ export function LabOrderDetailsAndEventsPanel({
 			<section className="p-3.5 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] space-y-2.5 text-xs">
 				<div className="flex items-center justify-between gap-2">
 					<div className="flex items-center gap-2">
-						<History className="w-4 h-4 text-[var(--primary)] shrink-0" />
+						<History className="w-4 h-4 text-[var(--primary-text)] shrink-0" />
 						<span className="font-bold text-[var(--ink)]">Журнал событий наряда</span>
 						<DenteBadge tone="neutral">{events.length}</DenteBadge>
 					</div>

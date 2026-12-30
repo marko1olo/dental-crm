@@ -32,7 +32,7 @@ export function DentalLab3dMasterGrid({
 						data-testid="vita-3dmaster-group-btn-all"
 						className={`min-h-[44px] sm:min-h-[32px] ${
 							selectedLevelFilter === null
-								? "bg-[var(--primary-soft)] border-[var(--primary)] text-[var(--primary)] font-bold"
+								? "bg-[var(--teal-soft)] border-[var(--primary)] text-[var(--primary-text)] font-bold"
 								: ""
 						}`}
 					>
@@ -52,7 +52,7 @@ export function DentalLab3dMasterGrid({
 								title={`${grp.name}: ${grp.shades.join(", ")}`}
 								className={`min-h-[44px] sm:min-h-[32px] min-w-[40px] max-sm:min-w-[44px] font-bold font-mono ${
 									isSelected
-										? "bg-[var(--primary-soft)] border-[var(--primary)] text-[var(--primary)] font-extrabold ring-1 ring-[var(--primary)]"
+										? "bg-[var(--teal-soft)] border-[var(--primary)] text-[var(--primary-text)] font-extrabold ring-1 ring-[var(--primary)]"
 										: ""
 								}`}
 							>

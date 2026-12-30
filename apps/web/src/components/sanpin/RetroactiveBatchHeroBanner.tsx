@@ -18,7 +18,7 @@ export function RetroactiveBatchHeroBanner({
 	onRecordDayCycle, isLoggingDayCycle = false,
 }: RetroactiveBatchHeroBannerProps) {
 	return (
-		<DenteCard padding="md" className="bg-[var(--primary)]/5 border-[var(--primary)]/20 flex flex-col gap-4">
+		<DenteCard padding="md" className="bg-[var(--teal-surface)] border-[var(--primary)]/20 flex flex-col gap-4">
 			<RetroactiveHeroHeader onRecordDayCycle={onRecordDayCycle} isLoggingDayCycle={isLoggingDayCycle} />
 
 			<RetroactivePeriodButtons

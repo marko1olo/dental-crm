@@ -294,7 +294,7 @@ export const LAB_WORKFLOW_STATUSES: Record<LabWorkflowStatus, LabWorkflowStatusD
 		descriptionRu: "Курьер привёз готовую работу в клинику — она ждёт пациента.",
 		icon: "PackageCheck",
 		badgeClass: "badge-teal",
-		colorHex: "#0d9488",
+		colorHex: "#0f766e",
 	},
 	installed_completed: {
 		id: "installed_completed",
@@ -420,7 +420,7 @@ const IN_LAB: LabTechnologicalStageDefinition = {
 	departmentRu: "Зуботехническая лаборатория",
 	descriptionRu: "Техник изготавливает конструкцию в лаборатории.",
 	icon: "settings",
-	colorToken: "var(--teal, #0d9488)",
+	colorToken: "var(--teal-text)",
 };
 
 const READY_CLINIC: LabTechnologicalStageDefinition = {

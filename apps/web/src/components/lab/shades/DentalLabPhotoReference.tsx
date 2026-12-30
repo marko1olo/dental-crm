@@ -23,14 +23,14 @@ export function DentalLabPhotoReference({
 				<div className="flex items-center gap-1.5">
 					<Camera
 						size={14}
-						className="text-[var(--primary)] shrink-0"
+						className="text-[var(--primary-text)] shrink-0"
 					/>
 					<span className="text-xs font-bold text-[var(--ink)]">
 						Фотография расцветки с зубом:
 					</span>
 				</div>
 				{shadePhotoUrl && (
-					<span className="text-[11px] font-bold text-[var(--primary)] inline-flex items-center gap-1">
+					<span className="text-[11px] font-bold text-[var(--primary-text)] inline-flex items-center gap-1">
 						<CheckCircle2 size={12} />
 						<span>Фото эталона прикреплено</span>
 					</span>
@@ -41,7 +41,7 @@ export function DentalLabPhotoReference({
 				<div className="flex items-center gap-3 p-2 rounded-lg bg-[var(--paper)] border border-[var(--line)] text-[var(--ink)]">
 					<div className="w-14 h-14 rounded-md overflow-hidden border border-[var(--line)] bg-[var(--paper-soft)] shrink-0 flex items-center justify-center relative">
 						<img src={shadePhotoUrl} alt="Эталон VITA" className="w-full h-full object-cover z-10" onError={(e) => { e.currentTarget.style.display = "none"; }} />
-						<ToothShadeGuide size={22} className="text-[var(--primary)]/60 absolute pointer-events-none" />
+						<ToothShadeGuide size={22} className="text-[var(--primary-text)]/60 absolute pointer-events-none" />
 					</div>
 					<div className="flex-1 min-w-0">
 						<div className="text-xs font-bold text-[var(--ink)] truncate">{shadePhotoUrl.split("/").pop()}</div>

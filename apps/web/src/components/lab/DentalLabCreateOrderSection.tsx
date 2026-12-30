@@ -178,7 +178,7 @@ export const DentalLabCreateOrderSection: React.FC<DentalLabCreateOrderSectionPr
 					<div className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg border border-[var(--line)] bg-[var(--paper-strong)]">
 						<span className="text-xs font-medium text-[var(--ink)]" data-testid="lab-teeth-summary-chip">
 							Зубы:{" "}
-							<strong className={selectedTeeth.length > 0 ? "font-semibold text-[var(--primary)]" : "font-normal text-[var(--ink-muted)]"}>
+							<strong className={selectedTeeth.length > 0 ? "font-semibold text-[var(--primary-text)]" : "font-normal text-[var(--ink-muted)]"}>
 								{teethSummary}
 							</strong>
 						</span>
@@ -188,7 +188,7 @@ export const DentalLabCreateOrderSection: React.FC<DentalLabCreateOrderSectionPr
 							size="sm"
 							data-testid="toggle-teeth-grid-btn"
 							onClick={() => setShowTeethGrid((prev) => !prev)}
-							className="h-7 max-md:min-h-[44px] px-2 text-xs text-[var(--primary)]"
+							className="h-7 max-md:min-h-[44px] px-2 text-xs text-[var(--primary-text)]"
 							rightIcon={
 								showTeethGrid ? (
 									<ChevronUp className="w-3.5 h-3.5" />
@@ -213,7 +213,7 @@ export const DentalLabCreateOrderSection: React.FC<DentalLabCreateOrderSectionPr
 									variant="ghost"
 									size="sm"
 									onClick={() => setSelectedTeeth([])}
-									className="h-6 px-1.5 text-xs text-[var(--primary)]"
+									className="h-6 px-1.5 text-xs text-[var(--primary-text)]"
 								>
 									Сбросить
 								</DenteButton>
@@ -276,7 +276,7 @@ export const DentalLabCreateOrderSection: React.FC<DentalLabCreateOrderSectionPr
 								}}
 								className={`dente-btn-pill rounded-full h-8 max-md:min-h-[44px] px-2.5 text-xs font-medium ${
 									selectedMaterialId === p.mat
-										? "is-active bg-[var(--primary)]/10 text-[var(--primary)] border-[var(--primary)]"
+										? "is-active bg-[var(--teal-surface)] text-[var(--primary-text)] border-[var(--primary)]"
 										: ""
 								}`}
 							>
@@ -306,7 +306,7 @@ export const DentalLabCreateOrderSection: React.FC<DentalLabCreateOrderSectionPr
 				<div className="space-y-1.5">
 					<div className="flex items-center justify-between gap-2">
 						<span className="text-xs font-semibold text-[var(--ink)]">
-							Оттенок: <strong className="text-[var(--primary)]">{selectedShade || "не выбран"}</strong>
+							Оттенок: <strong className="text-[var(--primary-text)]">{selectedShade || "не выбран"}</strong>
 						</span>
 						<DenteButton
 							type="button"
@@ -314,7 +314,7 @@ export const DentalLabCreateOrderSection: React.FC<DentalLabCreateOrderSectionPr
 							size="sm"
 							data-testid="toggle-full-shade-palette-btn"
 							onClick={() => setShowFullPalette((prev) => !prev)}
-							className="h-7 max-md:min-h-[44px] px-2 text-xs text-[var(--primary)]"
+							className="h-7 max-md:min-h-[44px] px-2 text-xs text-[var(--primary-text)]"
 							rightIcon={
 								showFullPalette ? (
 									<ChevronUp className="w-3.5 h-3.5" />
@@ -350,7 +350,7 @@ export const DentalLabCreateOrderSection: React.FC<DentalLabCreateOrderSectionPr
 										title={v.label}
 										className={`h-8 max-md:min-h-[44px] px-2.5 gap-1.5 ${
 											isSelected
-												? "border-[var(--primary)] ring-1 ring-[var(--primary)]/30 font-semibold text-[var(--primary)]"
+												? "border-[var(--primary)] ring-1 ring-[var(--primary)]/30 font-semibold text-[var(--primary-text)]"
 												: "bg-[var(--paper-strong)]"
 										}`}
 										leftIcon={
@@ -380,7 +380,7 @@ export const DentalLabCreateOrderSection: React.FC<DentalLabCreateOrderSectionPr
 								variant="ghost"
 								size="sm"
 								onClick={() => setIsAddingCustomLab(true)}
-								className="h-6 px-1.5 text-xs text-[var(--primary)]"
+								className="h-6 px-1.5 text-xs text-[var(--primary-text)]"
 							>
 								+ Своя
 							</DenteButton>
@@ -531,7 +531,7 @@ export const DentalLabCreateOrderSection: React.FC<DentalLabCreateOrderSectionPr
 									<span>Прайс пациенту:</span>
 									<strong className="text-[var(--ink)] dente-money">{formatKopecksToRubles(totalPatientPriceKopecks)}</strong>
 								</div>
-								<div className="flex justify-between border-t border-[var(--line)] pt-1 text-[var(--primary)] font-semibold">
+								<div className="flex justify-between border-t border-[var(--line)] pt-1 text-[var(--primary-text)] font-semibold">
 									<span>Маржа клиники:</span>
 									<span className="dente-money">+{formatKopecksToRubles(netClinicRevenueKopecks)}</span>
 								</div>

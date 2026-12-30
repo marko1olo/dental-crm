@@ -97,7 +97,7 @@
 .recall-studio-kpi-chip--retention {
 	background: var(--paper-soft);
 	border-color: var(--primary);
-	color: var(--primary-text, var(--primary));
+	color: var(--primary-text);
 }
 
 .recall-studio-close-btn {
@@ -150,7 +150,7 @@
 
 .recall-studio-cycle-btn.is-active {
 	background: var(--primary);
-	color: #ffffff;
+	color: var(--primary-fg);
 	border-color: var(--primary);
 }
 
@@ -258,14 +258,14 @@
 
 .recall-studio-badge--reached {
 	background: var(--paper-soft);
-	color: var(--primary-text, var(--primary));
+	color: var(--primary-text);
 	border-color: var(--primary);
 }
 
 .recall-studio-badge--scheduled {
 	background: var(--paper-soft);
-	color: var(--success-ink, #10b981);
-	border-color: var(--success-ink, #10b981);
+	color: var(--ok-fg);
+	border-color: var(--ok-fg);
 }
 
 .recall-studio-badge--declined {
@@ -286,7 +286,7 @@
 	padding: 10px 18px;
 	border-radius: 12px;
 	background: var(--primary);
-	color: #ffffff;
+	color: var(--primary-fg);
 	border: none;
 	font-weight: 700;
 	font-size: 0.875rem;

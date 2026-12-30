@@ -54,5 +54,5 @@
 .mobile-lab-call-btn:active {
 	transform: scale(0.92);
 	background: var(--primary);
-	color: #ffffff;
+	color: var(--primary-fg);
 }

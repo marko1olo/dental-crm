@@ -308,7 +308,7 @@ export function SterilizationBatchCycleModal({
 		>
 			<div className="relative z-50 flex flex-col gap-3 pb-4 text-xs" data-testid="sanpin-studio-modal">
 				<div className="hidden sm:flex items-center gap-2 text-xs text-[var(--ink-muted)]">
-					<ShieldCheck size={16} className="text-[var(--primary)] shrink-0" />
+					<ShieldCheck size={16} className="text-[var(--primary-text)] shrink-0" />
 					<span>Контроль очистки, индикаторов 4/5 класса и журналов автоклава</span>
 				</div>
 				<DenteSegmented<"cycle" | "import">

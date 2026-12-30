@@ -21,7 +21,7 @@ export function TimelineHeader({ order, collision, clinicTimezone, onClose }: Ti
 		<>
 			<div className="flex flex-wrap items-center justify-between gap-3">
 				<div className="flex items-center gap-2 min-w-0">
-					<div className="w-7 h-7 rounded-lg bg-teal-500/10 border border-teal-500/30 flex items-center justify-center text-teal-600 dark:text-teal-400 shrink-0">
+					<div className="w-7 h-7 rounded-lg bg-[var(--teal-surface)] border border-[var(--teal-border)] flex items-center justify-center text-[var(--teal-text)] shrink-0">
 						<Layers className="w-4 h-4" />
 					</div>
 					<div>
@@ -29,7 +29,7 @@ export function TimelineHeader({ order, collision, clinicTimezone, onClose }: Ti
 							Клинико-лабораторный маршрут ЗТЛ ({CANONICAL_5_CLINICAL_LAB_STATUSES.length} этапов)
 						</h4>
 						<p className="text-[11px] text-[var(--muted)] m-0">
-							Наряд: <strong className="font-mono text-teal-600 dark:text-teal-400">{orderNum}</strong> · Пациент: {order.patientName?.trim() || "—"}
+							Наряд: <strong className="font-mono text-[var(--teal-text)]">{orderNum}</strong> · Пациент: {order.patientName?.trim() || "—"}
 						</p>
 					</div>
 				</div>
@@ -37,7 +37,7 @@ export function TimelineHeader({ order, collision, clinicTimezone, onClose }: Ti
 				<div className="flex items-center gap-3 shrink-0">
 					{order.dueDate && (
 						<div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[var(--paper-soft)] border border-[var(--line)] text-[11px] font-mono">
-							<Clock className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
+							<Clock className="w-3.5 h-3.5 text-[var(--teal-text)]" />
 							<span>Срок сдачи: <strong>{formatRuDate(order.dueDate, clinicTimezone)}</strong></span>
 						</div>
 					)}

@@ -27,8 +27,8 @@ export function LabOrderCardHeader({
 				<span
 					className={`min-h-[36px] px-2.5 py-1 rounded-xl font-extrabold text-xs flex items-center justify-center text-center shrink-0 ${
 						isJawWide
-							? "bg-emerald-500/15 border border-emerald-500/40 text-emerald-700 dark:text-emerald-300"
-							: "bg-teal-500/10 border border-teal-500/30 text-teal-700 dark:text-teal-400 font-mono"
+							? "bg-[var(--ok-bg)] border border-[var(--ok-fg)]/30 text-[var(--ok-fg)]"
+							: "bg-[var(--teal-surface)] border border-[var(--teal-border)] text-[var(--teal-text)] font-mono"
 					}`}
 					title={order.toothFdi || "Челюсть / Зубы"}
 				>

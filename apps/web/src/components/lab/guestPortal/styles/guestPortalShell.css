@@ -54,7 +54,7 @@
 
 .guest-portal-spinner {
 	animation: spin 1s linear infinite;
-	color: var(--teal);
+	color: var(--teal-text);
 }
 
 @keyframes spin {

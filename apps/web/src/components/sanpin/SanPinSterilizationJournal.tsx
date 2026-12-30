@@ -470,7 +470,7 @@ export const SanPinSterilizationJournal: React.FC<SanPinSterilizationJournalProp
 									loading={isBatchSubmitting}
 									onClick={handleShiftBatch1Click}
 									data-testid="empty-shift-batch-btn"
-									leftIcon={<CheckCircle2 className="text-[var(--primary)]" strokeWidth={1.75} />}
+									leftIcon={<CheckCircle2 className="text-[var(--primary-text)]" strokeWidth={1.75} />}
 								>
 									{shiftBatchButtonLabel}
 								</DenteButton>
@@ -510,17 +510,17 @@ export const SanPinSterilizationJournal: React.FC<SanPinSterilizationJournalProp
 								</div>
 								<div className="flex items-center justify-between p-2 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] text-xs flex-wrap gap-1.5">
 									<div className="flex items-center gap-2 font-semibold text-[var(--ink)] tabular-nums">
-										<span className="inline-flex items-center gap-1 text-[var(--primary)]">
+										<span className="inline-flex items-center gap-1 text-[var(--primary-text)]">
 											<Thermometer className="w-3.5 h-3.5" strokeWidth={1.75} />
 											{formatCycleTelemetryValue(cyc.temperatureC, " °C")}
 										</span>
 										<span>·</span>
-										<span className="inline-flex items-center gap-1 text-[var(--primary)]">
+										<span className="inline-flex items-center gap-1 text-[var(--primary-text)]">
 											<Gauge className="w-3.5 h-3.5" strokeWidth={1.75} />
 											{formatCycleTelemetryValue(cyc.pressureBar, " бар")}
 										</span>
 										<span>·</span>
-										<span className="inline-flex items-center gap-1 text-[var(--primary)]">
+										<span className="inline-flex items-center gap-1 text-[var(--primary-text)]">
 											<Timer className="w-3.5 h-3.5" strokeWidth={1.75} />
 											{formatCycleTelemetryValue(cyc.durationMin, " мин")}
 										</span>

@@ -27,7 +27,7 @@ export function SterilizerModalFooterActions({
 						size="sm"
 						loading={submitting}
 						onClick={onQuickCycle}
-						leftIcon={<Plus className="text-[var(--primary)]" strokeWidth={1.75} />}
+						leftIcon={<Plus className="text-[var(--primary-text)]" strokeWidth={1.75} />}
 						title="Внести запись в журнал автоклавирования"
 					>
 						Внести запись в журнал автоклавирования

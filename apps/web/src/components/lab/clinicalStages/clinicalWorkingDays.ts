@@ -85,7 +85,7 @@ export function calculateWorkingDaysRemaining(
 	const isOverdue = workingDays < 0;
 	const isUrgent = workingDays >= 0 && workingDays <= 2;
 
-	let badgeClass = "bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800";
+	let badgeClass = "bg-[var(--ok-bg)] text-[var(--ok-fg)] border-[var(--ok-fg)]/30";
 	let labelRu = `В графике: ${workingDays} раб. дн.`;
 
 	if (isOverdue) {

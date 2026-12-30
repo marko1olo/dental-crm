@@ -55,7 +55,7 @@ export const SanpinHeaderOptionsMenu: React.FC<SanpinHeaderOptionsMenuProps> = (
 				fullWidth
 				role="menuitem"
 				className="justify-start"
-				leftIcon={<RotateCcw className="text-[var(--primary)]" strokeWidth={1.75} />}
+				leftIcon={<RotateCcw className="text-[var(--primary-text)]" strokeWidth={1.75} />}
 				onClick={() => { onClose(); onRefreshSummary(); }}
 			>
 				Обновить сводку смены
@@ -86,7 +86,7 @@ export const SanpinHeaderOptionsMenu: React.FC<SanpinHeaderOptionsMenuProps> = (
 				role="menuitem"
 				loading={autoFilling}
 				className="justify-start"
-				leftIcon={<Sparkles className="text-[var(--primary)]" strokeWidth={1.75} />}
+				leftIcon={<Sparkles className="text-[var(--primary-text)]" strokeWidth={1.75} />}
 				onClick={() => { onClose(); onAutofillShift(); }}
 			>
 				{autoFilling ? "Сохраняем" : "Закрыть смену"}
@@ -99,7 +99,7 @@ export const SanpinHeaderOptionsMenu: React.FC<SanpinHeaderOptionsMenuProps> = (
 				fullWidth
 				role="menuitem"
 				className="justify-start"
-				leftIcon={<Gauge className="text-[var(--primary)]" strokeWidth={1.75} />}
+				leftIcon={<Gauge className="text-[var(--primary-text)]" strokeWidth={1.75} />}
 				onClick={() => { onClose(); onOpenRetroactiveBatchModal(); }}
 				data-testid="open-retroactive-batch-header-btn"
 			>
@@ -113,7 +113,7 @@ export const SanpinHeaderOptionsMenu: React.FC<SanpinHeaderOptionsMenuProps> = (
 				fullWidth
 				role="menuitem"
 				className="justify-start"
-				leftIcon={<FileBadge className="text-[var(--primary)]" strokeWidth={1.75} />}
+				leftIcon={<FileBadge className="text-[var(--primary-text)]" strokeWidth={1.75} />}
 				onClick={() => { onClose(); printConsolidatedBinderAction(exportContext); }}
 				data-testid="print-consolidated-binder-btn"
 			>
@@ -141,7 +141,7 @@ export const SanpinHeaderOptionsMenu: React.FC<SanpinHeaderOptionsMenuProps> = (
 				fullWidth
 				role="menuitem"
 				className="justify-start"
-				leftIcon={<FileSpreadsheet className="text-[var(--primary)]" strokeWidth={1.75} />}
+				leftIcon={<FileSpreadsheet className="text-[var(--primary-text)]" strokeWidth={1.75} />}
 				onClick={() => { onClose(); handleOpenLogModal(); }}
 				data-testid="open-autoclave-log-header-btn"
 			>

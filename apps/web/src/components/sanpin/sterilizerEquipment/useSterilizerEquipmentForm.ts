@@ -83,7 +83,7 @@ export function useSterilizerEquipmentForm(
 		setDecommissionReason,
 		handleSubmit,
 		handleQuickMaintenance: () => performStatusAction({ action: "put_in_maintenance", notes: formData.notes || "Выведен на плановое ТО" }, "Аппарат переведен в статус «На техобслуживании (ТО)»"),
-		handleQuickReturnToService: () => performStatusAction({ action: "return_to_service" }, "Аппарат успешно возвращен в строй и допущен к стерилизации"),
+		handleQuickReturnToService: () => performStatusAction({ action: "return_to_service" }, "Аппарат возвращён в строй и допущен к стерилизации"),
 		handleQuickDecommission: (customReason?: string) => performStatusAction({ action: "decommission", decommissionReason: customReason?.trim() || decommissionReason.trim() }, "Аппарат списан и выведен из реестра действующих стерилизаторов"),
 	};
 }

@@ -33,7 +33,7 @@ export function SterilizerCycleLogsGridView({ logs }: SterilizerCycleLogsGridVie
 				key: "regime",
 				header: "Режим",
 				render: (log) => (
-					<span className="font-semibold text-[var(--primary)]">{log.regimeName}</span>
+					<span className="font-semibold text-[var(--primary-text)]">{log.regimeName}</span>
 				),
 			},
 			{
@@ -90,7 +90,7 @@ export function SterilizerCycleLogsGridView({ logs }: SterilizerCycleLogsGridVie
 			padding="none"
 			title={
 				<span className="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--ink)]">
-					<Clock className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" strokeWidth={1.75} />
+					<Clock className="w-3.5 h-3.5 text-[var(--primary-text)] shrink-0" strokeWidth={1.75} />
 					<span>Журнал автоклавирования</span>
 				</span>
 			}

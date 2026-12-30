@@ -34,7 +34,7 @@ export function DentalLabOrdersViewSwitch({ logic }: DentalLabOrdersViewSwitchPr
 	if (isLoading) {
 		return (
 			<div className="p-12 text-center text-[var(--ink-muted)] flex items-center justify-center gap-2">
-				<Loader2 className="w-5 h-5 animate-spin text-[var(--primary)]" />
+				<Loader2 className="w-5 h-5 animate-spin text-[var(--primary-text)]" />
 				<span>Загрузка нарядов лаборатории...</span>
 			</div>
 		);
@@ -59,7 +59,7 @@ export function DentalLabOrdersViewSwitch({ logic }: DentalLabOrdersViewSwitchPr
 	if (filteredOrders.length === 0) {
 		return (
 			<DenteEmptyState
-				icon={<FlaskConical className="w-10 h-10 text-[var(--primary)]" />}
+				icon={<FlaskConical className="w-10 h-10 text-[var(--primary-text)]" />}
 				title="Нет активных заказов в лабораторию"
 				description="Оформите новый заказ-наряд на коронки, элайнеры, бюгели или виниры с расцветкой VITA и расчётом удержания с врача."
 			>

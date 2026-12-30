@@ -46,7 +46,7 @@ export function RetroactivePeriodButtons({
 							onClick={() => setPeriodPreset(preset.id)}
 							className={
 								isActive
-									? "border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)] font-semibold"
+									? "border-[var(--primary)] bg-[var(--teal-soft)] text-[var(--primary-text)] font-semibold"
 									: ""
 							}
 							data-testid={preset.testId}

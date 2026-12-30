@@ -68,7 +68,7 @@ export const SanpinRegistersHeader: React.FC<SanpinRegistersHeaderProps> = ({
 					loading={autoFilling}
 					onClick={onAutofillShift}
 					className="sanpin-btn-shift-autofill sanpin-desktop-only-btn hidden sm:inline-flex"
-					leftIcon={<CheckCircle2 className="text-[var(--primary)]" strokeWidth={1.75} />}
+					leftIcon={<CheckCircle2 className="text-[var(--primary-text)]" strokeWidth={1.75} />}
 					data-testid="sanpin-shift-close-primary-btn"
 					data-action="shift-close"
 					title="Закрыть смену стерилизации"

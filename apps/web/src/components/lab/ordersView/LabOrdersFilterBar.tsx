@@ -99,15 +99,15 @@ export function LabOrdersFilterBar({
 		<header className="min-h-[44px] py-0.5 flex flex-wrap md:flex-nowrap items-center justify-between gap-1.5 min-[1400px]:gap-2 px-2 bg-[var(--paper)] rounded-xl border border-[var(--line)] shadow-2xs text-xs w-full max-w-full relative z-20">
 			{/* Left: Brand + Inline KPI Counters (visible from 1024px+ / 1366-1440px laptops) */}
 			<div className="flex items-center gap-1.5 min-[1400px]:gap-2 flex-nowrap min-w-0 max-w-full shrink-0">
-				<FlaskConical className="w-4 h-4 text-[var(--primary)] shrink-0" aria-hidden="true" />
+				<FlaskConical className="w-4 h-4 text-[var(--primary-text)] shrink-0" aria-hidden="true" />
 				<span className="font-bold text-xs sm:text-sm text-[var(--ink)] whitespace-nowrap hidden min-[1400px]:inline">Лаборатория</span>
 				<div
 					data-testid="lab-orders-kpi-counters"
 					className="hidden lg:flex flex-nowrap items-center gap-0.5 min-[1400px]:gap-1 px-1 min-[1400px]:px-1.5 py-0.5 rounded-lg bg-[var(--paper-soft)] text-[11px] border border-[var(--line)] max-w-full"
 				>
 					{renderKpiCounter("all", "Всего", metrics.total, "text-[var(--ink)]")}
-					{renderKpiCounter("in_progress", "В работе", metrics.inProgress, "text-[var(--primary)]")}
-					{renderKpiCounter("in_clinic", "Готовы", metrics.ready, "text-[var(--ok,#10b981)]")}
+					{renderKpiCounter("in_progress", "В работе", metrics.inProgress, "text-[var(--primary-text)]")}
+					{renderKpiCounter("in_clinic", "Готовы", metrics.ready, "text-[var(--ok-fg)]")}
 					{metrics.overdue > 0 &&
 						renderKpiCounter("overdue", "Просрочено", metrics.overdue, "text-[var(--bad-fg)]", true)}
 				</div>
@@ -180,7 +180,7 @@ export function LabOrdersFilterBar({
 					title="Обновить список"
 					aria-label="Обновить список"
 					data-testid="lab-orders-refresh-btn"
-					leftIcon={<RefreshCw className={`w-3.5 h-3.5 ${isLoading ? "animate-spin text-[var(--primary)]" : ""}`} />}
+					leftIcon={<RefreshCw className={`w-3.5 h-3.5 ${isLoading ? "animate-spin text-[var(--primary-text)]" : ""}`} />}
 				/>
 
 				<DenteButton

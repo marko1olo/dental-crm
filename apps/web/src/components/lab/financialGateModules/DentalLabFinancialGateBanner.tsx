@@ -84,7 +84,7 @@ export function DentalLabFinancialGateBanner({
 								reason: "Клиническое решение лечащего врача",
 							})
 						}
-						className="border-[var(--primary)]/40 bg-[var(--primary)]/15 hover:bg-[var(--primary)]/25 text-[var(--primary)]"
+						className="border-[var(--primary)]/40 bg-[var(--teal-soft)] hover:bg-[var(--teal-surface)] text-[var(--primary-text)]"
 						data-testid="btn-lab-override-financial-gate"
 						title="Отправить наряд в лабораторию — клиническое решение лечащего врача"
 						leftIcon={<Check className="w-3.5 h-3.5" />}

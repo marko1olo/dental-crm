@@ -26,7 +26,7 @@ export function MobileSheetHeader({ order, onClose }: MobileSheetHeaderProps): R
 						{order.patientName?.trim() || "—"}
 					</div>
 					<div className="mobile-lab-sheet-subtitle flex items-center gap-2">
-						<span className="font-mono font-bold text-[var(--primary)]">
+						<span className="font-mono font-bold text-[var(--primary-text)]">
 							{orderNumDisplay}
 						</span>
 						<span>•</span>

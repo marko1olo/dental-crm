@@ -114,7 +114,7 @@ export const PatientRecallsTaskCallCard: React.FC<PatientRecallsTaskCallCardProp
 						type="button"
 						variant="secondary"
 						size="sm"
-						className={`recall-action-btn px-2 w-9 h-9 ${isScriptActive ? "border-[var(--primary)] text-[var(--primary)]" : ""}`}
+						className={`recall-action-btn px-2 w-9 h-9 ${isScriptActive ? "border-[var(--primary)] text-[var(--primary-text)]" : ""}`}
 						onClick={() => setIsMenuOpen((prev) => !prev)}
 						data-testid={`btn-call-more-${candidate.id}`}
 						title="Дополнительные каналы связи и статус"

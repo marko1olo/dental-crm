@@ -41,7 +41,7 @@ export function GuestLabPortalCourierWaybill({
 					size="lg"
 					data-testid="toggle-courier-waybill-btn"
 					onClick={onToggleWaybill}
-					className={showWaybill ? "border-[var(--primary)] text-[var(--primary)] bg-[var(--paper-soft)]" : ""}
+					className={showWaybill ? "border-[var(--primary)] text-[var(--primary-text)] bg-[var(--paper-soft)]" : ""}
 					leftIcon={<FileText className="w-4 h-4" />}
 				>
 					{showWaybill ? "Скрыть накладную курьера" : "Накладная курьеру (QR и штрихкод)"}
@@ -65,7 +65,7 @@ export function GuestLabPortalCourierWaybill({
 				<div data-testid="courier-waybill-card" className="border-2 border-dashed border-[var(--primary)]/50 rounded-2xl p-5 bg-[var(--paper)] mb-4 text-left shadow-xs">
 					<div className="flex justify-between items-start mb-4 border-b border-[var(--line)] pb-3 flex-wrap gap-2.5">
 						<div>
-							<div className="flex items-center gap-1.5 text-[var(--primary)] font-bold text-xs">
+							<div className="flex items-center gap-1.5 text-[var(--primary-text)] font-bold text-xs">
 								<Truck size={16} /><span>Курьерская накладная передачи в клинику</span>
 							</div>
 							<h4 className="m-0 mt-1 text-lg font-bold text-[var(--ink)] tracking-tight">{orderNumberDisplay}</h4>
@@ -73,7 +73,7 @@ export function GuestLabPortalCourierWaybill({
 								{order.orderNumber ? `Наряд ${order.orderNumber}` : `Заказ № ${formatShortEntityCode(order.id, 8)}`} · Пациент: <strong className="text-[var(--ink)]">{order.patientInitials || order.patientFullName || "Пациент не указан"}</strong>
 							</p>
 						</div>
-						<span className="px-2.5 py-1 rounded-lg bg-[var(--paper-soft)] border border-[var(--line)] text-[var(--primary)] font-bold text-[11px]">
+						<span className="px-2.5 py-1 rounded-lg bg-[var(--paper-soft)] border border-[var(--line)] text-[var(--primary-text)] font-bold text-[11px]">
 							{statusLabel}
 						</span>
 					</div>

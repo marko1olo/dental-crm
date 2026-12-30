@@ -85,7 +85,7 @@ export function DentalLabShadePicker(props: DentalLabShadePickerProps): React.JS
 	};
 
 	return (
-		<div className="rounded-xl border border-[var(--line,#cbd5e1)] bg-[var(--paper-soft,#f8fafc)] text-[var(--ink,#0f172a)] p-2.5 sm:p-3 space-y-3 max-w-full overflow-x-clip">
+		<div className="rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] text-[var(--ink)] p-2.5 sm:p-3 space-y-3 max-w-full overflow-x-clip">
 			<DentalLabShadeHeader
 				currentSystem={currentSystem}
 				onSystemChange={handleTab}

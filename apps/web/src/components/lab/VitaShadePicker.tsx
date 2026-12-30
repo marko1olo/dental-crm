@@ -141,7 +141,7 @@ export const VitaShadePicker: React.FC<VitaShadePickerProps> = ({
 					</svg>
 					<div className="space-y-1">
 						<div className="text-xs font-semibold text-[var(--ink)] flex items-center gap-1.5">
-							<Sparkles className="w-3.5 h-3.5 text-[var(--primary)]" />
+							<Sparkles className="w-3.5 h-3.5 text-[var(--primary-text)]" />
 							<span>Палитра VITA и Bleach</span>
 						</div>
 						<div className="flex flex-wrap items-center gap-1.5 text-xs">
@@ -188,7 +188,7 @@ export const VitaShadePicker: React.FC<VitaShadePickerProps> = ({
 										data-testid={`shade-chip-${code}`}
 										className={`h-8 max-md:min-h-[44px] px-2.5 gap-1.5 ${
 											isSelected
-												? "border-[var(--primary)] ring-1 ring-[var(--primary)]/30 font-semibold text-[var(--primary)]"
+												? "border-[var(--primary)] ring-1 ring-[var(--primary)]/30 font-semibold text-[var(--primary-text)]"
 												: "bg-[var(--paper)]/85"
 										}`}
 										title={`${group.groupLabel} · ${code}`}
@@ -203,7 +203,7 @@ export const VitaShadePicker: React.FC<VitaShadePickerProps> = ({
 										}
 										rightIcon={
 											isSelected ? (
-												<Check className="w-3 h-3 text-[var(--primary)]" />
+												<Check className="w-3 h-3 text-[var(--primary-text)]" />
 											) : undefined
 										}
 									>
@@ -236,7 +236,7 @@ export const VitaShadePicker: React.FC<VitaShadePickerProps> = ({
 								}}
 								data-testid={`vita-translucency-${level}`}
 								className={`h-7 max-md:min-h-[44px] px-2 text-xs ${
-									active ? "border-[var(--primary)] text-[var(--primary)] font-semibold" : ""
+									active ? "border-[var(--primary)] text-[var(--primary-text)] font-semibold" : ""
 								}`}
 							>
 								{level}

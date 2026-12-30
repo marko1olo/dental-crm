@@ -3,8 +3,8 @@
 :root {
 	--lab-teal: var(--primary);
 	--lab-teal-hover: var(--primary-hover);
-	--lab-teal-surface: var(--primary-soft, rgba(13, 148, 136, 0.12));
-	--lab-teal-border: var(--primary-soft, rgba(13, 148, 136, 0.28));
+	--lab-teal-surface: var(--teal-surface);
+	--lab-teal-border: var(--teal-border);
 	--lab-amber: #f59e0b;
 	--lab-amber-surface: rgba(245, 158, 11, 0.12);
 	--lab-amber-border: rgba(245, 158, 11, 0.3);
@@ -82,7 +82,7 @@
 	gap: 8px;
 	font-size: 1.1rem;
 	font-weight: 700;
-	color: var(--ink, #0f172a);
+	color: var(--ink);
 	margin: 0;
 	flex-wrap: wrap;
 }
@@ -152,7 +152,7 @@
 	border-radius: 5px;
 	border: 1px solid var(--line, #cbd5e1);
 	background: var(--paper-strong, #ffffff);
-	color: var(--ink, #334155);
+	color: var(--ink);
 	cursor: pointer;
 	display: flex;
 	align-items: center;
@@ -165,8 +165,8 @@
 .dental-lab-tooth-chip.selected {
 	background: var(--lab-teal);
 	border-color: var(--lab-teal);
-	color: #ffffff;
-	box-shadow: 0 2px 4px var(--primary-soft, rgba(13, 148, 136, 0.3));
+	color: var(--primary-fg);
+	box-shadow: 0 2px 4px var(--primary-shadow);
 }
 
 .dental-lab-shades-scroll {
@@ -214,7 +214,7 @@
 	height: 36px;
 	width: 100%;
 	background: var(--primary);
-	color: #ffffff;
+	color: var(--primary-fg);
 	font-weight: 700;
 	font-size: 0.85rem;
 	border: none;
@@ -266,7 +266,7 @@
 	border-radius: 10px;
 	border: 1px solid var(--line, #cbd5e1);
 	background: var(--paper, #f8fafc);
-	color: var(--ink, #334155);
+	color: var(--ink);
 	cursor: pointer;
 	display: inline-flex;
 	align-items: center;

@@ -25,7 +25,7 @@ export function RetroactiveCabinetsSelector({
 					variant="ghost"
 					size="sm"
 					onClick={selectAllCabinets}
-					className="text-[var(--primary)]"
+					className="text-[var(--primary-text)]"
 				>
 					Выбрать все
 				</DenteButton>
@@ -40,10 +40,10 @@ export function RetroactiveCabinetsSelector({
 							variant="secondary"
 							size="sm"
 							onClick={() => toggleCabinet(cab.id)}
-							leftIcon={isSelected ? <Check className="w-3.5 h-3.5 text-[var(--primary)]" /> : undefined}
+							leftIcon={isSelected ? <Check className="w-3.5 h-3.5 text-[var(--primary-text)]" /> : undefined}
 							className={
 								isSelected
-									? "border-[var(--primary)] bg-[var(--primary)]/10 text-[var(--primary)] font-semibold"
+									? "border-[var(--primary)] bg-[var(--teal-surface)] text-[var(--primary-text)] font-semibold"
 									: ""
 							}
 						>

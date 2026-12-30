@@ -104,7 +104,7 @@ export const LabPartnersAndTokensPanel: React.FC = () => {
 		<div className="space-y-4" data-testid="lab-partners-tokens-panel">
 			<DenteCard className="p-4 space-y-3">
 				<div className="flex items-center gap-2">
-					<Shield className="w-4 h-4 text-[var(--primary)]" />
+					<Shield className="w-4 h-4 text-[var(--primary-text)]" />
 					<h3 className="text-sm font-semibold text-[var(--ink)]">
 						Подключить зуботехническую лабораторию
 					</h3>
@@ -149,7 +149,7 @@ export const LabPartnersAndTokensPanel: React.FC = () => {
 							variant="secondary"
 							size="sm"
 							loading={createPartnerMutation.isPending}
-							className="border-[var(--primary)] text-[var(--primary)]"
+							className="border-[var(--primary)] text-[var(--primary-text)]"
 							leftIcon={<Plus className="w-3.5 h-3.5" />}
 						>
 							Добавить

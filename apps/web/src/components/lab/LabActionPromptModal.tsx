@@ -22,7 +22,7 @@ export function LabPromptHeader({
 			<div className="flex items-center gap-2.5 min-w-0">
 				{icon && (
 					<div
-						className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 border ${isDanger ? "bg-rose-500/15 border-rose-500/30 text-rose-600 dark:text-rose-400" : "bg-[var(--primary)]/10 border-[var(--primary)]/25 text-[var(--primary)]"}`}
+						className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 border ${isDanger ? "bg-rose-500/15 border-rose-500/30 text-[var(--bad-fg)]" : "bg-[var(--teal-surface)] border-[var(--teal-border)] text-[var(--primary-text)]"}`}
 					>
 						{icon}
 					</div>
@@ -159,7 +159,7 @@ export function LabPromptInput({
 							onChange("");
 							inputRef.current?.focus();
 						}}
-						className="text-[var(--primary)] hover:text-[var(--primary-hover)] text-[10px] h-7 px-2"
+						className="text-[var(--primary-text)] hover:text-[var(--ink)] text-[10px] h-7 px-2"
 					>
 						Очистить
 					</DenteButton>

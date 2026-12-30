@@ -204,7 +204,7 @@ export function DentalLabReadyInClinicModal({
 						variant="secondary"
 						size="sm"
 						onClick={() => setChannel("whatsapp")}
-						className={channel === "whatsapp" ? "bg-[var(--primary)]/15 text-[var(--primary)] border-[var(--primary)] font-semibold" : ""}
+						className={channel === "whatsapp" ? "bg-[var(--teal-soft)] text-[var(--primary-text)] border-[var(--primary)] font-semibold" : ""}
 					>
 						WhatsApp
 					</DenteButton>
@@ -213,7 +213,7 @@ export function DentalLabReadyInClinicModal({
 						variant="secondary"
 						size="sm"
 						onClick={() => setChannel("sms")}
-						className={channel === "sms" ? "bg-[var(--primary)]/15 text-[var(--primary)] border-[var(--primary)] font-semibold" : ""}
+						className={channel === "sms" ? "bg-[var(--teal-soft)] text-[var(--primary-text)] border-[var(--primary)] font-semibold" : ""}
 					>
 						СМС
 					</DenteButton>

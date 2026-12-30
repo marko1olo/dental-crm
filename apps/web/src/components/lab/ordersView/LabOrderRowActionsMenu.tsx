@@ -70,9 +70,9 @@ export function LabOrderRowActionsMenu(props: LabOrderRowActionsMenuProps): Reac
 							size="sm"
 							fullWidth
 							onClick={() => { close(); onClose(); onView3DScan(order); }}
-							className="justify-start px-2.5 h-8 text-[11px] text-[var(--primary)] font-bold"
+							className="justify-start px-2.5 h-8 text-[11px] text-[var(--primary-text)] font-bold"
 							data-testid={`lab-order-table-menu-view-scan-btn-${order.id}`}
-							leftIcon={<Box className="w-3.5 h-3.5 text-[var(--primary)]" />}
+							leftIcon={<Box className="w-3.5 h-3.5 text-[var(--primary-text)]" />}
 						>
 							Открыть 3D-скан
 						</DenteButton>
@@ -84,7 +84,7 @@ export function LabOrderRowActionsMenu(props: LabOrderRowActionsMenuProps): Reac
 							size="sm"
 							fullWidth
 							onClick={() => { close(); onClose(); onPayFromCashbox(order); }}
-							className="justify-start px-2.5 h-8 text-[11px] text-emerald-700 dark:text-emerald-400 font-semibold"
+							className="justify-start px-2.5 h-8 text-[11px] text-[var(--ok-fg)] font-semibold"
 							leftIcon={<DollarSign className="w-3.5 h-3.5" />}
 						>
 							Оплатить из кассы
@@ -97,7 +97,7 @@ export function LabOrderRowActionsMenu(props: LabOrderRowActionsMenuProps): Reac
 							size="sm"
 							fullWidth
 							onClick={() => { close(); onClose(); onMarkInstalled(order); }}
-							className="justify-start px-2.5 h-8 text-[11px] text-[var(--primary)] font-semibold"
+							className="justify-start px-2.5 h-8 text-[11px] text-[var(--primary-text)] font-semibold"
 							leftIcon={<CheckCircle2 className="w-3.5 h-3.5" />}
 						>
 							Сдать работу пациенту
@@ -110,7 +110,7 @@ export function LabOrderRowActionsMenu(props: LabOrderRowActionsMenuProps): Reac
 						fullWidth
 						onClick={() => { close(); onClose(); onAttach3DScan(order); }}
 						className="justify-start px-2.5 h-8 text-[11px] font-normal"
-						leftIcon={<Box className="w-3.5 h-3.5 text-[var(--primary)]" />}
+						leftIcon={<Box className="w-3.5 h-3.5 text-[var(--primary-text)]" />}
 					>
 						Прикрепить 3D-скан
 					</DenteButton>
@@ -143,7 +143,7 @@ export function LabOrderRowActionsMenu(props: LabOrderRowActionsMenuProps): Reac
 						fullWidth
 						onClick={() => { close(); onClose(); onOpenPrintOrder(order); }}
 						className="justify-start px-2.5 h-8 text-[11px] font-normal"
-						leftIcon={<Printer className="w-3.5 h-3.5 text-[var(--primary)]" />}
+						leftIcon={<Printer className="w-3.5 h-3.5 text-[var(--primary-text)]" />}
 					>
 						Печать наряда в ЗТЛ
 					</DenteButton>

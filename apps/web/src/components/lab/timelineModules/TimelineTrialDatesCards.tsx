@@ -39,7 +39,7 @@ export function TimelineTrialDatesCards({
 				<span className="text-[10px] font-semibold text-[var(--muted)] block mb-1">
 					3. Готовность / Фиксация
 				</span>
-				<div className="font-bold font-mono text-teal-600 dark:text-teal-400">
+				<div className="font-bold font-mono text-[var(--teal-text)]">
 					{order.dueDate
 						? formatRuDate(order.dueDate, clinicTimezone)
 						: "Не установлен"}

@@ -27,7 +27,7 @@ export function LabTrackingFittingDates({
 		<div className="p-4 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] space-y-4">
 			<div className="flex items-center justify-between">
 				<div className="flex items-center gap-2">
-					<Calendar className="w-4 h-4 text-[var(--primary)]" />
+					<Calendar className="w-4 h-4 text-[var(--primary-text)]" />
 					<h3 className="text-sm font-bold text-[var(--ink)] m-0">
 						График клинических примерок и сдачи работы
 					</h3>

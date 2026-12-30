@@ -33,20 +33,20 @@ export function DentalLabFinancialGateModal({
 				{isCleared ? (
 					<CheckCircle2
 						size={16}
-						className="text-emerald-600 dark:text-emerald-400 shrink-0"
+						className="text-[var(--ok-fg)] shrink-0"
 					/>
 				) : (
 					<AlertCircle
 						size={16}
-						className="text-amber-600 dark:text-amber-400 shrink-0"
+						className="text-[var(--warn-fg)] shrink-0"
 					/>
 				)}
 				<div className="flex flex-col">
 					<span
 						className={`font-semibold ${
 							isCleared
-								? "text-emerald-700 dark:text-emerald-300"
-								: "text-amber-700 dark:text-amber-300"
+								? "text-[var(--ok-fg)]"
+								: "text-[var(--warn-fg)]"
 						}`}
 					>
 						{hasOverride ? "Отправлено с отсрочкой оплаты" : label}
@@ -61,7 +61,7 @@ export function DentalLabFinancialGateModal({
 
 			{hasOverride ? (
 				<span
-					className="px-2.5 py-1 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 font-semibold text-xs inline-flex items-center gap-1.5"
+					className="px-2.5 py-1 rounded-lg bg-[var(--ok-bg)] border border-[var(--ok-fg)]/30 text-[var(--ok-fg)] font-semibold text-xs inline-flex items-center gap-1.5"
 					data-testid="lab-override-active-badge"
 				>
 					<Check size={14} className="shrink-0" />
@@ -81,7 +81,7 @@ export function DentalLabFinancialGateModal({
 								reason: "Клиническое решение лечащего врача",
 							})
 						}
-						className="border-[var(--primary)]/40 bg-[var(--primary)]/15 hover:bg-[var(--primary)]/25 text-[var(--primary)]"
+						className="border-[var(--primary)]/40 bg-[var(--teal-soft)] hover:bg-[var(--teal-surface)] text-[var(--primary-text)]"
 						data-testid="btn-lab-override-financial-gate"
 						title="Отправить наряд в ЗТЛ — клиническое решение лечащего врача"
 						leftIcon={<Check className="w-3.5 h-3.5" />}

@@ -117,7 +117,7 @@ export const DentalLabRegistryOrderCard: React.FC<DentalLabRegistryOrderCardProp
 					</div>
 				</div>
 				<div className="text-left sm:text-right shrink-0">
-					<span className="font-semibold text-xs bg-[var(--primary-soft,rgba(13,148,136,0.12))] text-[var(--primary)] px-2 py-0.5 rounded-lg border border-[var(--primary)]/30">
+					<span className="font-semibold text-xs bg-[var(--teal-soft)] text-[var(--primary-text)] px-2 py-0.5 rounded-lg border border-[var(--primary)]/30">
 						Зубы FDI: {validTeeth.length > 0 ? validTeeth.join(", ") : "—"}
 					</span>
 				</div>
@@ -158,7 +158,7 @@ export const DentalLabRegistryOrderCard: React.FC<DentalLabRegistryOrderCardProp
 							data-testid={`order-next-action-btn-${ord.id}`}
 							onClick={nextAction.onTrigger}
 							leftIcon={<Check className="w-3.5 h-3.5" />}
-							className="border-[var(--primary)]/40 text-[var(--primary)] font-semibold max-md:min-h-[44px]"
+							className="border-[var(--primary)]/40 text-[var(--primary-text)] font-semibold max-md:min-h-[44px]"
 						>
 							{nextAction.label}
 						</DenteButton>

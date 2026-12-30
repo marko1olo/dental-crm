@@ -190,7 +190,7 @@ export function RetroactiveBatchTable({
 									variant="secondary"
 									size="sm"
 									onClick={() => onSaveEditing(day.id)}
-									leftIcon={<Check className="text-[var(--primary)]" strokeWidth={1.75} />}
+									leftIcon={<Check className="text-[var(--primary-text)]" strokeWidth={1.75} />}
 									title="Сохранить"
 									aria-label="Сохранить"
 								/>
@@ -231,7 +231,7 @@ export function RetroactiveBatchTable({
 								variant="ghost"
 								size="sm"
 								onClick={() => onStartEditing(day)}
-								leftIcon={<Edit3 className="text-[var(--primary)]" strokeWidth={1.75} />}
+								leftIcon={<Edit3 className="text-[var(--primary-text)]" strokeWidth={1.75} />}
 								title="Редактировать смену"
 								aria-label="Редактировать смену"
 							/>

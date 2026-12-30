@@ -61,7 +61,7 @@ export function MobileLabTimelineHeader(props: MobileLabTimelineHeaderProps): Re
 				>
 					<span className="inline-flex items-center gap-1.5 whitespace-nowrap">
 						<span className="mobile-lab-brand-icon" aria-hidden="true">
-							<FlaskConical size={16} className="text-[var(--primary)]" />
+							<FlaskConical size={16} className="text-[var(--primary-text)]" />
 						</span>
 						<span className="mobile-lab-brand-title">{sectionTitle}</span>
 						<ChevronDown className="w-4 h-4 text-[var(--ink-muted)] shrink-0" aria-hidden="true" />
@@ -99,7 +99,7 @@ export function MobileLabTimelineHeader(props: MobileLabTimelineHeaderProps): Re
 						className="mobile-lab-icon-btn px-0"
 						aria-label="Обновить наряды"
 						title="Обновить наряды"
-						leftIcon={<RefreshCw className={isLoading ? "w-4 h-4 animate-spin text-[var(--primary)]" : "w-4 h-4 text-[var(--ink-muted)]"} />}
+						leftIcon={<RefreshCw className={isLoading ? "w-4 h-4 animate-spin text-[var(--primary-text)]" : "w-4 h-4 text-[var(--ink-muted)]"} />}
 					/>
 					{showOrdersControls && onOpenNewOrder && (
 						<DenteButton

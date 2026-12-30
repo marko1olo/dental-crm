@@ -66,7 +66,7 @@ export function DentalLabStumpGrid({
 							}
 							className={`min-h-[48px] p-2 text-left justify-between gap-2 ${
 								isSelected
-									? "bg-[var(--primary-soft)] border-[var(--primary)] font-bold text-[var(--primary)] ring-2 ring-[var(--primary)]/30"
+									? "bg-[var(--teal-soft)] border-[var(--primary)] font-bold text-[var(--primary-text)] ring-2 ring-[var(--primary)]/30"
 									: ""
 							}`}
 						>
@@ -86,7 +86,7 @@ export function DentalLabStumpGrid({
 								</div>
 							</div>
 							{isSelected && (
-								<Check size={14} className="text-[var(--primary)] shrink-0" />
+								<Check size={14} className="text-[var(--primary-text)] shrink-0" />
 							)}
 						</DenteButton>
 					);

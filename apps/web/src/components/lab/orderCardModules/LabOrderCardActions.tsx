@@ -42,10 +42,10 @@ export function LabOrderCardActions({
 					variant="secondary"
 					size="sm"
 					onClick={() => handleOpenReadyInClinicPrompt(order)}
-					className="flex-1 min-h-[44px] sm:min-h-[32px] h-11 sm:h-8 text-[var(--primary)] border-[var(--primary)]/30"
+					className="flex-1 min-h-[44px] sm:min-h-[32px] h-11 sm:h-8 text-[var(--primary-text)] border-[var(--primary)]/30"
 					title="Конструкция доставлена курьером в клинику"
 					data-testid={`lab-order-ready-in-clinic-btn-${order.id}`}
-					leftIcon={<CheckCircle2 className="w-3.5 h-3.5 text-[var(--primary)]" />}
+					leftIcon={<CheckCircle2 className="w-3.5 h-3.5 text-[var(--primary-text)]" />}
 				>
 					Готов в клинике
 				</DenteButton>

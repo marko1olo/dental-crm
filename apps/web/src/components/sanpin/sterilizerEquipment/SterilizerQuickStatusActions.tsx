@@ -77,7 +77,7 @@ export function SterilizerQuickStatusActions({
 						size="sm"
 						loading={submitting}
 						onClick={onQuickReturnToService}
-						leftIcon={<RotateCcw className="text-[var(--primary)]" strokeWidth={1.75} />}
+						leftIcon={<RotateCcw className="text-[var(--primary-text)]" strokeWidth={1.75} />}
 					>
 						Восстановить аппарат в строй
 					</DenteButton>

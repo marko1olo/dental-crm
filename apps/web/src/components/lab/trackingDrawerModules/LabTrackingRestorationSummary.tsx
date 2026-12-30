@@ -119,7 +119,7 @@ export function LabTrackingRestorationSummary({
 					<span className="text-xs font-semibold text-[var(--muted)]">
 						Параметры реставрации
 					</span>
-					<span className="text-xs px-2.5 py-1 rounded-lg bg-[var(--primary-soft)] text-[var(--primary)] border border-[var(--primary)]/25 font-bold">
+					<span className="text-xs px-2.5 py-1 rounded-lg bg-[var(--teal-soft)] text-[var(--primary-text)] border border-[var(--primary)]/25 font-bold">
 						{formatLabOrderTeethOrJaw(order)}
 					</span>
 				</div>
@@ -138,7 +138,7 @@ export function LabTrackingRestorationSummary({
 					</div>
 					<div>
 						<span className="text-[var(--muted)] block">Стоимость ЗТЛ:</span>
-						<strong className="dente-money text-sm font-bold text-[var(--primary)] font-sans tabular-nums">{formatKopecksToRub(financialSplit.totalKopecks)}</strong>
+						<strong className="dente-money text-sm font-bold text-[var(--primary-text)] font-sans tabular-nums">{formatKopecksToRub(financialSplit.totalKopecks)}</strong>
 					</div>
 				</div>
 				{orderTeeth.length > 0 && (
@@ -188,14 +188,14 @@ export function LabTrackingRestorationSummary({
 							{formatKopecksToRub(financialSplit.totalKopecks)}
 						</span>
 					</div>
-					<div className="p-3 bg-[var(--primary-soft)] rounded-xl border border-[var(--primary)]/25">
-						<span className="text-[11px] text-[var(--primary)] block">Клиника ({order.clinicSharePct ?? 50}%):</span>
+					<div className="p-3 bg-[var(--teal-soft)] rounded-xl border border-[var(--primary)]/25">
+						<span className="text-[11px] text-[var(--primary-text)] block">Клиника ({order.clinicSharePct ?? 50}%):</span>
 						<span className="dente-money text-base font-extrabold text-[var(--ink)] font-sans tabular-nums">
 							{money(financialSplit.clinicAmountRub)}
 						</span>
 					</div>
-					<div className="p-3 bg-[var(--warn-bg,rgba(245,158,11,0.1))] rounded-xl border border-[var(--warn-fg,rgba(245,158,11,0.3))]">
-						<span className="text-[11px] text-[var(--warn-fg,#d97706)] block">Врач ({order.doctorSharePct ?? 50}%):</span>
+					<div className="p-3 bg-[var(--warn-bg)] rounded-xl border border-[var(--warn-fg)]/30">
+						<span className="text-[11px] text-[var(--warn-fg)] block">Врач ({order.doctorSharePct ?? 50}%):</span>
 						<span className="dente-money text-base font-extrabold text-[var(--ink)] font-sans tabular-nums">
 							{money(financialSplit.doctorAmountRub)}
 						</span>

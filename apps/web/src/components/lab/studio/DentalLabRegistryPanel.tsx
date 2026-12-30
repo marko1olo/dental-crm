@@ -66,7 +66,7 @@ export const DentalLabRegistryPanel: React.FC<DentalLabRegistryPanelProps> = ({
 							onClick={() => onChangeFilter(tab)}
 							className={`h-8 max-sm:min-h-[44px] px-2.5 sm:px-3 text-xs whitespace-nowrap justify-center ${
 								active
-									? "bg-[var(--primary)]/15 text-[var(--primary)] border border-[var(--primary)]/45 font-semibold shadow-xs"
+									? "bg-[var(--teal-soft)] text-[var(--primary-text)] border border-[var(--primary)]/45 font-semibold shadow-xs"
 									: "text-[var(--ink-muted)] hover:text-[var(--ink)]"
 							}`}
 						>

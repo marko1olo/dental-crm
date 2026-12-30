@@ -32,7 +32,7 @@
 
 .ztl-chip.active {
 	background: var(--teal-surface);
-	color: var(--teal);
+	color: var(--teal-text);
 	border-color: var(--teal);
 }
 

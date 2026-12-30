@@ -32,7 +32,7 @@ export function DentalLabClassicalGrid({
 						data-testid="vita-group-btn-all"
 						className={`min-h-[44px] sm:min-h-[32px] ${
 							selectedGroupFilter === null
-								? "bg-[var(--primary-soft)] border-[var(--primary)] text-[var(--primary)] font-bold"
+								? "bg-[var(--teal-soft)] border-[var(--primary)] text-[var(--primary-text)] font-bold"
 								: ""
 						}`}
 					>
@@ -52,7 +52,7 @@ export function DentalLabClassicalGrid({
 								title={`Группа ${grp.id}: ${grp.shades.join(", ")}`}
 								className={`min-h-[44px] sm:min-h-[32px] min-w-[40px] max-sm:min-w-[44px] font-mono font-bold ${
 									isSelectedGroup
-										? "bg-[var(--primary-soft)] border-[var(--primary)] text-[var(--primary)] font-extrabold ring-1 ring-[var(--primary)]"
+										? "bg-[var(--teal-soft)] border-[var(--primary)] text-[var(--primary-text)] font-extrabold ring-1 ring-[var(--primary)]"
 										: ""
 								}`}
 							>

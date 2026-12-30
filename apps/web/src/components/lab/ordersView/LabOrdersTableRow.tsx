@@ -38,7 +38,7 @@ export function LabOrdersTableRow(props: LabOrdersTableRowProps): React.JSX.Elem
 	return (
 		<tr
 			key={order.id}
-			className={`h-9 min-h-[36px] hover:bg-[var(--paper-soft)] transition-colors text-xs text-[var(--ink)] cursor-pointer ${isSelected ? "bg-teal-500/10" : ""}`}
+			className={`h-9 min-h-[36px] hover:bg-[var(--paper-soft)] transition-colors text-xs text-[var(--ink)] cursor-pointer ${isSelected ? "bg-[var(--teal-surface)]" : ""}`}
 			data-testid={`lab-order-table-row-${order.id}`}
 			onClick={() => { if (orderId) onSelectTimelineOrder(orderId); }}
 		>
@@ -53,7 +53,7 @@ export function LabOrdersTableRow(props: LabOrdersTableRowProps): React.JSX.Elem
 				) : null}
 			</td>
 			<td className="px-1.5 py-1.5 whitespace-nowrap align-middle w-[74px]">
-				<span className="font-sans tabular-nums font-bold text-[11px] text-teal-600 dark:text-teal-400">{num}</span>
+				<span className="font-sans tabular-nums font-bold text-[11px] text-[var(--teal-text)]">{num}</span>
 			</td>
 			<td className="px-1.5 py-1.5 whitespace-nowrap align-middle w-[126px] overflow-hidden">
 				<div className="flex items-center gap-1 flex-nowrap min-w-0">
@@ -88,12 +88,12 @@ export function LabOrdersTableRow(props: LabOrdersTableRowProps): React.JSX.Elem
 			<td className="px-1 py-0 whitespace-nowrap align-middle w-[134px]">{renderLabDueBadge(order)}</td>
 			<td className="dente-money px-1.5 py-0 whitespace-nowrap align-middle font-sans tabular-nums font-bold text-xs text-right w-[74px]">
 				{isWarranty ? (
-					<span className="text-emerald-600 dark:text-emerald-400 font-bold" title="Гарантийная рекламация: 0 ₽ для пациента">0 ₽ (Гарантия)</span>
+					<span className="text-[var(--ok-fg)] font-bold" title="Гарантийная рекламация: 0 ₽ для пациента">0 ₽ (Гарантия)</span>
 				) : order.priceRub != null ? (
 					<div className="inline-flex items-center gap-1.5 justify-end">
 						<span>{money(order.priceRub)}</span>
 						{Boolean(order.paidFromCashOperationId) && (
-							<span className="inline-flex items-center gap-0.5 px-1 py-0.5 rounded text-[9px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700">
+							<span className="inline-flex items-center gap-0.5 px-1 py-0.5 rounded text-[9px] font-bold bg-[var(--ok-bg)] text-[var(--ok-fg)] border border-[var(--ok-fg)]/20">
 								<CheckCircle2 className="w-2.5 h-2.5" />Оплачен
 							</span>
 						)}

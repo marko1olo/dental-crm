@@ -19,7 +19,7 @@ export function LabAttachHeader({
 	const labOrderCode = formatLabOrderCode(order, { prefix: "#", length: 8, emptyLabel: "" });
 	return (
 		<div className="flex items-center gap-2.5 min-w-0 mb-3">
-			<div className="w-8 h-8 rounded-xl flex items-center justify-center shrink-0 border bg-[var(--primary)]/10 border-[var(--primary)]/25 text-[var(--primary)]">
+			<div className="w-8 h-8 rounded-xl flex items-center justify-center shrink-0 border bg-[var(--teal-surface)] border-[var(--teal-border)] text-[var(--primary-text)]">
 				<Box className="w-4 h-4" />
 			</div>
 			<div className="min-w-0">
@@ -96,7 +96,7 @@ export function LabAttachPathInput({
 				<div className="flex items-center justify-between text-xs font-semibold text-[var(--ink)]">
 					<label htmlFor="lab-attach-path-input">Путь к файлу скана или URL:</label>
 					{fileSizeInfo && (
-						<span className="text-[11px] font-mono text-[var(--primary)] font-bold">
+						<span className="text-[11px] font-mono text-[var(--primary-text)] font-bold">
 							Размер: {fileSizeInfo}
 						</span>
 					)}
@@ -116,7 +116,7 @@ export function LabAttachPathInput({
 				accept=".stl,.ply,.obj,.3mf,image/*"
 				disabled={isSubmitting}
 				label="Перетащите файл 3D-скана или фото прикуса"
-				selectLabel="Обзор..."
+				selectLabel="Выбрать файл"
 				onFilesSelected={onFilesSelected}
 			/>
 		</div>
@@ -147,10 +147,10 @@ export function LabAttachScanPresets({
 					onClick={() => setAttachType("stl")}
 					className={`flex-1 ${
 						attachType === "stl"
-							? "bg-[var(--paper)] text-[var(--primary)] shadow-2xs border border-[var(--line)] font-bold"
+							? "bg-[var(--paper)] text-[var(--primary-text)] shadow-2xs border border-[var(--line)] font-bold"
 							: "text-[var(--ink-muted)] hover:text-[var(--ink)]"
 					}`}
-					leftIcon={<Box className="w-3.5 h-3.5 text-[var(--primary)]" />}
+					leftIcon={<Box className="w-3.5 h-3.5 text-[var(--primary-text)]" />}
 				>
 					STL 3D-скан
 				</DenteButton>
@@ -161,7 +161,7 @@ export function LabAttachScanPresets({
 					onClick={() => setAttachType("ply")}
 					className={`flex-1 ${
 						attachType === "ply"
-							? "bg-[var(--paper)] text-[var(--primary)] shadow-2xs border border-[var(--line)] font-bold"
+							? "bg-[var(--paper)] text-[var(--primary-text)] shadow-2xs border border-[var(--line)] font-bold"
 							: "text-[var(--ink-muted)] hover:text-[var(--ink)]"
 					}`}
 					leftIcon={<Box className="w-3.5 h-3.5 text-purple-500" />}
@@ -175,7 +175,7 @@ export function LabAttachScanPresets({
 					onClick={() => setAttachType("photo")}
 					className={`flex-1 ${
 						attachType === "photo"
-							? "bg-[var(--paper)] text-[var(--primary)] shadow-2xs border border-[var(--line)] font-bold"
+							? "bg-[var(--paper)] text-[var(--primary-text)] shadow-2xs border border-[var(--line)] font-bold"
 							: "text-[var(--ink-muted)] hover:text-[var(--ink)]"
 					}`}
 					leftIcon={<Camera className="w-3.5 h-3.5 text-sky-500" />}

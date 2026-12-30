@@ -29,7 +29,7 @@ export function DentalLabStratificationStump({
 							data-testid={`stump-shade-${nd.id}`}
 							className={`min-h-[32px] p-1.5 justify-between gap-1 text-[11px] ${
 								isSel
-									? "border-[var(--primary)] bg-[var(--primary)]/15 font-bold text-[var(--primary)]"
+									? "border-[var(--primary)] bg-[var(--teal-soft)] font-bold text-[var(--primary-text)]"
 									: ""
 							}`}
 						>
@@ -38,7 +38,7 @@ export function DentalLabStratificationStump({
 								style={{ backgroundColor: swatch?.bg || "#ebdcc9" }}
 							/>
 							<span className="truncate">{nd.id}</span>
-							{isSel && <Check size={11} className="text-[var(--primary)] shrink-0" />}
+							{isSel && <Check size={11} className="text-[var(--primary-text)] shrink-0" />}
 						</DenteButton>
 					);
 				})}

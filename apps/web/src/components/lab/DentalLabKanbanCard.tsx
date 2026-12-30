@@ -110,7 +110,7 @@ export function KanbanCardHeader({ order }: KanbanCardHeaderProps) {
 			)}
 
 			{order.isPartialDelivery && (
-				<div style={{ marginTop: "3px", fontSize: "10.5px", color: "var(--primary)", fontWeight: 700, display: "flex", alignItems: "center", gap: "4px" }}>
+				<div style={{ marginTop: "3px", fontSize: "10.5px", color: "var(--primary-text)", fontWeight: 700, display: "flex", alignItems: "center", gap: "4px" }}>
 					<CheckCircle2 size={11} />
 					<span className="truncate">
 						Частичная поставка: готовы [{order.deliveredTeeth?.join(", ") || order.selectedTeeth?.join(", ") || "—"}]
@@ -148,20 +148,20 @@ export function KanbanCardBody({ order, fittingUrgency, onRescheduleAppointment 
 		<>
 			<div className="ztl-card-work-type min-w-0" style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "4px", marginTop: "3px" }}>
 				<span style={{ fontWeight: 600 }}>{preset.shortNameRu}</span>
-				<span style={{ background: "var(--primary-soft, rgba(13, 148, 136, 0.1))", color: "var(--primary)", border: "1px solid var(--primary-line, rgba(13, 148, 136, 0.3))", padding: "1px 5px", borderRadius: "4px", fontWeight: 700, fontSize: "10.5px" }} data-testid={`ztl-card-shade-${order.id}`}>
+				<span style={{ background: "var(--teal-soft)", color: "var(--primary-text)", border: "1px solid var(--teal-border)", padding: "1px 5px", borderRadius: "4px", fontWeight: 700, fontSize: "10.5px" }} data-testid={`ztl-card-shade-${order.id}`}>
 					VITA: {order.shadeCode}
 				</span>
 				{order.translucency && (
-					<span style={{ background: "var(--paper-soft, #f1f5f9)", color: "var(--ink, #334155)", border: "1px solid var(--line, #cbd5e1)", padding: "1px 4px", borderRadius: "4px", fontSize: "10px", fontWeight: 600 }} data-testid={`ztl-card-translucency-${order.id}`}>
+					<span style={{ background: "var(--paper-soft, #f1f5f9)", color: "var(--ink)", border: "1px solid var(--line, #cbd5e1)", padding: "1px 4px", borderRadius: "4px", fontSize: "10px", fontWeight: 600 }} data-testid={`ztl-card-translucency-${order.id}`}>
 						{order.translucency}
 					</span>
 				)}
 			</div>
 
 			{hasDelayAlert && (
-				<div className="ztl-card-delay-alert-box" style={{ background: "var(--amber-bg, #fef3c7)", border: "1px solid var(--amber-soft, #fde68a)", borderRadius: "8px", padding: "7px 9px", marginTop: "5px" }} data-testid={`ztl-card-delay-alert-${order.id}`}>
-					<div style={{ display: "flex", alignItems: "center", gap: "5px", color: "var(--amber-fg, #b45309)", fontWeight: 700, fontSize: "11px" }}>
-						<RotateCcw size={12} className="shrink-0 text-amber-600" />
+				<div className="ztl-card-delay-alert-box" style={{ background: "var(--warn-bg)", border: "1px solid var(--warn-fg)", borderRadius: "8px", padding: "7px 9px", marginTop: "5px" }} data-testid={`ztl-card-delay-alert-${order.id}`}>
+					<div style={{ display: "flex", alignItems: "center", gap: "5px", color: "var(--warn-fg)", fontWeight: 700, fontSize: "11px" }}>
+						<RotateCcw size={12} className="shrink-0 text-[var(--warn-fg)]" />
 						<span className="truncate">{order.delayAlert?.alertMessageRu || "Лаборатория задерживает заказ"}</span>
 					</div>
 					{onRescheduleAppointment && (
@@ -193,7 +193,7 @@ export function KanbanCardBody({ order, fittingUrgency, onRescheduleAppointment 
 			</div>
 
 			<div className="ztl-card-price-row flex items-center justify-between gap-2">
-				<span style={order.isWarrantyRework ? { color: "var(--success, #10b981)", fontWeight: 700 } : undefined} className="shrink-0">
+				<span style={order.isWarrantyRework ? { color: "var(--ok-fg)", fontWeight: 700 } : undefined} className="shrink-0">
 					{order.isWarrantyRework
 						? "0 ₽ (Гарантия)"
 						: `${(order.financials?.patientPriceTotalRub ?? order.priceRub ?? 0).toLocaleString("ru-RU")} ₽`}
@@ -278,11 +278,11 @@ export function KanbanCardActions({
 				type="button"
 				variant="secondary"
 				size="sm"
-				className={`ztl-btn-card-action flex-1 px-1.5 text-[11px] font-semibold min-h-[44px] sm:min-h-[30px] ${columnId === "installed_completed" ? "font-bold text-emerald-600 dark:text-emerald-400" : ""}`}
+				className={`ztl-btn-card-action flex-1 px-1.5 text-[11px] font-semibold min-h-[44px] sm:min-h-[30px] ${columnId === "installed_completed" ? "font-bold text-[var(--ok-fg)]" : ""}`}
 				onClick={(e) => { e.stopPropagation(); columnId === "installed_completed" ? onInspectOrder(order) : onAdvanceStage(order); }}
 				title={advanceTitle}
 				data-testid={`ztl-card-status-${order.id}`}
-				leftIcon={<AdvanceIcon className="w-3.5 h-3.5 text-[var(--primary)]" />}
+				leftIcon={<AdvanceIcon className="w-3.5 h-3.5 text-[var(--primary-text)]" />}
 			>
 				{advanceLabel}
 			</DenteButton>

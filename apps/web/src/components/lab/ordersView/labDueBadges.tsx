@@ -90,8 +90,8 @@ export function renderLabDueBadge(
 			);
 		case "in_transit":
 			return (
-				<span className="inline-flex items-center whitespace-nowrap gap-1 px-1.5 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--primary)]/10 text-[var(--primary)] border border-[var(--primary)]/25" data-testid="lab-due-in-transit">
-					<Truck className="w-3 h-3 text-[var(--primary)] shrink-0" />
+				<span className="inline-flex items-center whitespace-nowrap gap-1 px-1.5 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--teal-surface)] text-[var(--primary-text)] border border-[var(--teal-border)]" data-testid="lab-due-in-transit">
+					<Truck className="w-3 h-3 text-[var(--primary-text)] shrink-0" />
 					<span>В пути · {info.dateStr}</span>
 				</span>
 			);

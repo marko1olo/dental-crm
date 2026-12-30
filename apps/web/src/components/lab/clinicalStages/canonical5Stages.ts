@@ -40,7 +40,7 @@ export const CANONICAL_5_CLINICAL_LAB_STATUSES: readonly Canonical5LabStatusItem
 		labelRu: "4. Готово в клинике",
 		shortLabelRu: "Готовая работа",
 		descRu: "Лаборатория прислала готовую работу — ждёт пациента на сдачу",
-		badgeClass: "bg-teal-100 text-teal-800 dark:bg-teal-950/50 dark:text-teal-300",
+		badgeClass: "bg-[var(--teal-surface)] text-[var(--teal-text)] border border-[var(--teal-border)]",
 	},
 	{
 		id: "completed",
@@ -48,7 +48,7 @@ export const CANONICAL_5_CLINICAL_LAB_STATUSES: readonly Canonical5LabStatusItem
 		labelRu: "5. Зафиксировано и сдано",
 		shortLabelRu: "Фиксация",
 		descRu: "Установили конструкцию пациенту и выдали паспорт изделия",
-		badgeClass: "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300",
+		badgeClass: "bg-[var(--ok-bg)] text-[var(--ok-fg)] border border-[var(--ok-fg)]/20",
 	},
 ] as const;
 
@@ -92,7 +92,7 @@ export const CANONICAL_MANUFACTURING_5_STAGES: readonly CanonicalManufacturing5S
 		labelRu: "4. Готовая работа",
 		shortLabelRu: "Готовая работа",
 		descRu: "Проверили готовую работу — она ждёт пациента в клинике",
-		badgeClass: "bg-teal-100 text-teal-800 dark:bg-teal-950/50 dark:text-teal-300",
+		badgeClass: "bg-[var(--teal-surface)] text-[var(--teal-text)] border border-[var(--teal-border)]",
 	},
 	{
 		id: "patient_fixation",
@@ -100,7 +100,7 @@ export const CANONICAL_MANUFACTURING_5_STAGES: readonly CanonicalManufacturing5S
 		labelRu: "5. Фиксация",
 		shortLabelRu: "Фиксация",
 		descRu: "Постоянная фиксация на цемент или винт",
-		badgeClass: "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300",
+		badgeClass: "bg-[var(--ok-bg)] text-[var(--ok-fg)] border border-[var(--ok-fg)]/20",
 	},
 ] as const;
 
@@ -165,16 +165,16 @@ export const LAB_ORDER_STAGES = [
 		name: "4. Готов в клинике",
 		desc: "Готовая конструкция уже в клинике и ждёт пациента",
 		step: 4,
-		color: "text-teal-600 bg-teal-50 border-teal-200 dark:bg-teal-900/30 dark:border-teal-700 dark:text-teal-300",
-		badgeColor: "bg-teal-100 text-teal-800 dark:bg-teal-950/50 dark:text-teal-300",
+		color: "text-[var(--teal-text)] bg-[var(--teal-surface)] border-[var(--teal-border)]",
+		badgeColor: "bg-[var(--teal-surface)] text-[var(--teal-text)] border border-[var(--teal-border)]",
 	},
 	{
 		id: "completed" as const,
 		name: "5. Зафиксировано",
 		desc: "Установили конструкцию и выдали гарантийный паспорт",
 		step: 5,
-		color: "text-emerald-600 bg-emerald-50 border-emerald-200 dark:bg-emerald-900/30 dark:border-emerald-700 dark:text-emerald-300",
-		badgeColor: "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300",
+		color: "text-[var(--ok-fg)] bg-[var(--ok-bg)] border-[var(--ok-fg)]/30",
+		badgeColor: "bg-[var(--ok-bg)] text-[var(--ok-fg)] border border-[var(--ok-fg)]/20",
 	},
 ] as const;
 

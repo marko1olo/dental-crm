@@ -47,7 +47,7 @@ export function MobileLabOrderCard({ order, onSelect }: MobileLabOrderCardProps)
 		if (["completed", "delivered_to_patient", "fitted", "patient_fixation", "installed_completed", "seated", "installed"].includes(st)) {
 			return { label: "Сдано", className: "bg-[var(--paper-soft)] text-[var(--muted)] border-[var(--line)]" };
 		}
-		return { label: "В работе", className: "bg-[var(--primary)]/15 text-[var(--primary)] border-[var(--primary)]/30" };
+		return { label: "В работе", className: "bg-[var(--teal-soft)] text-[var(--primary-text)] border-[var(--primary)]/30" };
 	})();
 
 	const isReadyStatus = ["ready", "ready_in_clinic", "in_clinic", "shipped", "delivered", "received"].includes((order.status || "").toLowerCase());
@@ -115,11 +115,11 @@ export function MobileLabOrderCard({ order, onSelect }: MobileLabOrderCardProps)
 
 			<div className="mobile-lab-footer-row">
 				<div className={`mobile-lab-deadline-badge ${deadline.isUrgent ? "is-urgent" : deadline.isReady ? "is-ready" : ""}`}>
-					{deadline.isUrgent ? <AlertTriangle size={13} className="shrink-0 text-rose-600" /> : <Clock size={13} className="shrink-0 text-[var(--primary)]" />}
+					{deadline.isUrgent ? <AlertTriangle size={13} className="shrink-0 text-[var(--bad-fg)]" /> : <Clock size={13} className="shrink-0 text-[var(--primary-text)]" />}
 					<span>{deadline.text}</span>
 				</div>
 				<div className="dente-money flex items-center gap-1.5 font-sans tabular-nums font-bold text-xs">
-					{isWarranty ? <span className="text-emerald-600 dark:text-emerald-400">0 ₽ (Гарантия)</span> : order.priceRub != null ? <span className="text-[var(--ink)]">{money(order.priceRub)}</span> : <span className="text-[var(--muted)]">—</span>}
+					{isWarranty ? <span className="text-[var(--ok-fg)]">0 ₽ (Гарантия)</span> : order.priceRub != null ? <span className="text-[var(--ink)]">{money(order.priceRub)}</span> : <span className="text-[var(--muted)]">—</span>}
 					<ChevronRight size={15} className="text-[var(--muted)] shrink-0" />
 				</div>
 			</div>

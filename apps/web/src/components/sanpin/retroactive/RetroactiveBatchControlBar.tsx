@@ -60,7 +60,7 @@ export function RetroactiveBatchControlBar({
 					size="md"
 					loading={isSaving}
 					onClick={onSaveToRegisters}
-					leftIcon={<Save className="text-[var(--primary)]" strokeWidth={1.75} />}
+					leftIcon={<Save className="text-[var(--primary-text)]" strokeWidth={1.75} />}
 					data-testid={isModal ? "modal-save-batch-to-registers-btn" : "save-batch-to-registers-btn"}
 				>
 					{isSaving ? "Сохраняем" : "Сохранить в реестры клиники"}

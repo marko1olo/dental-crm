@@ -288,7 +288,7 @@ export function LabOrdersTable(props: LabOrdersTableProps): React.JSX.Element {
 						kopecks === 0;
 					if (isWarranty) {
 						return (
-							<span className="text-emerald-600 dark:text-emerald-400 font-bold text-xs whitespace-nowrap" title="Гарантийная рекламация: 0 ₽ для пациента">
+							<span className="text-[var(--ok-fg)] font-bold text-xs whitespace-nowrap" title="Гарантийная рекламация: 0 ₽ для пациента">
 								0 ₽ (Гар.)
 							</span>
 						);
@@ -298,7 +298,7 @@ export function LabOrdersTable(props: LabOrdersTableProps): React.JSX.Element {
 						<div className="inline-flex flex-col items-end gap-0.5 justify-center">
 							<DenteMoney kopecks={kopecks} size="xs" />
 							{Boolean(order.paidFromCashOperationId) && (
-								<span className="inline-flex items-center gap-0.5 px-1 py-0.5 rounded text-[11px] leading-tight font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700 whitespace-nowrap">
+								<span className="inline-flex items-center gap-0.5 px-1 py-0.5 rounded text-[11px] leading-tight font-bold bg-[var(--ok-bg)] text-[var(--ok-fg)] border border-[var(--ok-fg)]/20 whitespace-nowrap">
 									<CheckCircle2 className="w-2.5 h-2.5 shrink-0" />Оплачен
 								</span>
 							)}
@@ -352,7 +352,7 @@ export function LabOrdersTable(props: LabOrdersTableProps): React.JSX.Element {
 						label={`Выбрать все наряды (${validOrderIds.length})`}
 					/>
 					{selectedIds.size > 0 && (
-						<span className="text-[var(--primary)] font-semibold">Выбрано: {selectedIds.size}</span>
+						<span className="text-[var(--primary-text)] font-semibold">Выбрано: {selectedIds.size}</span>
 					)}
 				</div>
 			)}
@@ -384,7 +384,7 @@ export function LabOrdersTable(props: LabOrdersTableProps): React.JSX.Element {
 							<DenteCard
 								padding="sm"
 								interactive
-								className={order.id && selectedIds.has(order.id) ? "border-[var(--primary)] bg-[var(--primary)]/5" : ""}
+								className={order.id && selectedIds.has(order.id) ? "border-[var(--primary)] bg-[var(--teal-surface)]" : ""}
 							>
 								<div className="space-y-2">
 									<div className="flex items-center justify-between gap-2">
@@ -398,7 +398,7 @@ export function LabOrdersTable(props: LabOrdersTableProps): React.JSX.Element {
 													/>
 												</div>
 											)}
-											<span className="font-sans tabular-nums font-bold text-xs text-[var(--primary)] whitespace-nowrap shrink-0">{num}</span>
+											<span className="font-sans tabular-nums font-bold text-xs text-[var(--primary-text)] whitespace-nowrap shrink-0">{num}</span>
 											<span className="font-semibold text-sm text-[var(--ink)] truncate">{order.patientName?.trim() || "—"}</span>
 										</div>
 										{rowProps.getStatusBadge(order.status)}
@@ -459,7 +459,7 @@ export function LabOrdersTable(props: LabOrdersTableProps): React.JSX.Element {
 								key={order.id || `lab-ord-card-${idx}`}
 								padding="sm"
 								interactive
-								className={order.id && selectedIds.has(order.id) ? "border-[var(--primary)] bg-[var(--primary)]/5" : ""}
+								className={order.id && selectedIds.has(order.id) ? "border-[var(--primary)] bg-[var(--teal-surface)]" : ""}
 								onClick={() => {
 									if (order.id) rowProps.onSelectTimelineOrder(order.id);
 								}}
@@ -476,7 +476,7 @@ export function LabOrdersTable(props: LabOrdersTableProps): React.JSX.Element {
 													/>
 												</div>
 											)}
-											<span className="font-sans tabular-nums font-bold text-xs text-[var(--primary)] whitespace-nowrap shrink-0">{num}</span>
+											<span className="font-sans tabular-nums font-bold text-xs text-[var(--primary-text)] whitespace-nowrap shrink-0">{num}</span>
 											<span className="font-semibold text-sm text-[var(--ink)] break-words leading-snug">{order.patientName?.trim() || "—"}</span>
 										</div>
 										{rowProps.getStatusBadge(order.status)}
@@ -524,8 +524,8 @@ export function LabOrdersTable(props: LabOrdersTableProps): React.JSX.Element {
 					data-testid="lab-orders-batch-action-bar"
 				>
 					<div className="flex items-center gap-2 text-xs font-semibold text-[var(--ink)]">
-						<CheckSquare className="w-4 h-4 text-[var(--primary)] shrink-0" />
-						<span>Выбрано нарядов: <strong className="text-[var(--primary)] font-mono text-sm">{selectedIds.size}</strong></span>
+						<CheckSquare className="w-4 h-4 text-[var(--primary-text)] shrink-0" />
+						<span>Выбрано нарядов: <strong className="text-[var(--primary-text)] font-mono text-sm">{selectedIds.size}</strong></span>
 					</div>
 
 					<div className="flex items-center gap-2">

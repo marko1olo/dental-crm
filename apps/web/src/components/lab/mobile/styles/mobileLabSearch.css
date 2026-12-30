@@ -87,9 +87,9 @@
 }
 
 .mobile-lab-chip.is-active {
-	background: var(--teal-surface, rgba(13, 148, 136, 0.12));
+	background: var(--teal-surface);
 	border-color: var(--primary);
-	color: var(--teal-text, var(--primary));
+	color: var(--teal-text);
 	box-shadow: none;
 }
 
@@ -104,6 +104,6 @@
 }
 
 .mobile-lab-chip.is-active .mobile-lab-chip-count {
-	background: var(--teal-soft, rgba(13, 148, 136, 0.18));
-	color: var(--teal-text, var(--primary));
+	background: var(--teal-soft);
+	color: var(--teal-text);
 }

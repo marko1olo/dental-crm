@@ -39,12 +39,12 @@ export function LabOrderCardDetails({
 				</div>
 				<div className="flex justify-between gap-2">
 					<span className="text-[var(--muted)] shrink-0">Цвет VITA:</span>
-					<span className="font-bold text-teal-600 dark:text-teal-400 font-mono">
+					<span className="font-bold text-[var(--primary-text)] font-mono">
 						{order.colorVita || "Не указан"}{order.shadeStump ? ` (Культя: ${order.shadeStump})` : ""}
 					</span>
 				</div>
 				{is3DScan && (
-					<div className="flex items-center gap-1.5 text-teal-700 dark:text-teal-300 font-semibold pt-0.5">
+					<div className="flex items-center gap-1.5 text-[var(--teal-text)] font-semibold pt-0.5">
 						<Box className="w-3.5 h-3.5 shrink-0" />
 						<span className="truncate">Интраоральный 3D-скан прикреплен</span>
 					</div>
@@ -77,7 +77,7 @@ export function LabOrderCardDetails({
 			{(isPaid || isLocked || order.isWarrantyRework) && (
 				<div className="flex flex-wrap gap-1.5 pt-1">
 					{isPaid && (
-						<span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20 flex items-center gap-1">
+						<span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-[var(--ok-bg)] text-[var(--ok-fg)] border border-[var(--ok-fg)]/20 flex items-center gap-1">
 							<CheckCircle2 className="w-3 h-3" /> Оплачен из кассы
 						</span>
 					)}

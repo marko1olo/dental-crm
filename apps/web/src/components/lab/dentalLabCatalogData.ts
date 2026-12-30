@@ -53,7 +53,7 @@ export interface DentalLabStageMeta {
 
 /** 5 канонических стадий заказ-наряда зуботехнической лаборатории */
 export const CANONICAL_LAB_STAGES: readonly DentalLabStageMeta[] = Object.freeze([
-	{ id: "scan_sent", stepNumber: 1, labelRu: "Оттиск / скан отправлен", shortLabel: "Отправлен", descriptionRu: "Цифровой скан или слепок передали курьеру лаборатории", colorClass: "text-[var(--teal,#0d9488)]", bgToken: "var(--teal-surface, rgba(13, 148, 136, 0.12))", borderToken: "var(--teal, #0d9488)", textToken: "var(--teal, #0d9488)", badgeClass: "badge-teal", title: "Оттиск / скан отправлен" },
+	{ id: "scan_sent", stepNumber: 1, labelRu: "Оттиск / скан отправлен", shortLabel: "Отправлен", descriptionRu: "Цифровой скан или слепок передали курьеру лаборатории", colorClass: "text-[var(--teal-text)]", bgToken: "var(--teal-surface)", borderToken: "var(--primary)", textToken: "var(--teal-text)", badgeClass: "badge-teal", title: "Оттиск / скан отправлен" },
 	{ id: "in_production", stepNumber: 2, labelRu: "В работе у техника", shortLabel: "В лаборатории", descriptionRu: "Техник моделирует, фрезерует или спекает керамику", colorClass: "text-[var(--amber,#f59e0b)]", bgToken: "var(--amber-surface, rgba(245, 158, 11, 0.12))", borderToken: "var(--amber, #f59e0b)", textToken: "var(--amber-ink, #92400e)", badgeClass: "badge-amber", title: "В работе у техника" },
 	{ id: "fitting_ready", stepNumber: 3, labelRu: "Примерка каркаса", shortLabel: "Примерка", descriptionRu: "Врач проверяет посадку каркаса и прикус у кресла", colorClass: "text-[var(--accent,#3b82f6)]", bgToken: "var(--paper-soft, rgba(59, 130, 246, 0.12))", borderToken: "var(--accent, #3b82f6)", textToken: "var(--accent, #3b82f6)", badgeClass: "badge-blue", title: "Примерка каркаса" },
 	{ id: "in_clinic", stepNumber: 4, labelRu: "Готово в клинике", shortLabel: "В клинике", descriptionRu: "Лаборатория проверила и прислала работу — ждёт пациента", colorClass: "text-[var(--emerald,#10b981)]", bgToken: "var(--emerald-surface, rgba(16, 185, 129, 0.14))", borderToken: "var(--emerald, #10b981)", textToken: "var(--emerald-ink, #065f46)", badgeClass: "badge-emerald", title: "Готово в клинике" },
@@ -387,10 +387,10 @@ const FALLBACK_STAGE: DentalLabStageMeta = {
 	labelRu: "Оттиск / скан отправлен",
 	shortLabel: "Отправлен",
 	descriptionRu: "Цифровой скан или слепок передали курьеру лаборатории",
-	colorClass: "text-[var(--teal,#0d9488)]",
-	bgToken: "var(--teal-surface, rgba(13, 148, 136, 0.12))",
-	borderToken: "var(--teal, #0d9488)",
-	textToken: "var(--teal, #0d9488)",
+	colorClass: "text-[var(--teal-text)]",
+	bgToken: "var(--teal-surface)",
+	borderToken: "var(--primary)",
+	textToken: "var(--teal-text)",
 	badgeClass: "badge-teal",
 	title: "Оттиск / скан отправлен",
 };

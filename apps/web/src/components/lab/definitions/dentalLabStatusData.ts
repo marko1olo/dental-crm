@@ -56,8 +56,8 @@ export const DENTAL_LAB_STATUSES: Record<DentalLabOrderStatus, DentalLabStatusDe
 		labelRu: "Готов в клинике",
 		shortLabelRu: "В клинике",
 		descriptionRu: "Курьер привёз работу — её продезинфицировали, она готова к приёму.",
-		badgeClass: "bg-teal-100 text-teal-800 dark:bg-teal-950/40 dark:text-teal-300 border-teal-300 dark:border-teal-700",
-		colorHex: "#0d9488",
+		badgeClass: "bg-[var(--teal-surface)] text-[var(--teal-text)] border-[var(--teal-border)]",
+		colorHex: "#0f766e",
 	},
 	try_in: {
 		id: "try_in",
@@ -74,7 +74,7 @@ export const DENTAL_LAB_STATUSES: Record<DentalLabOrderStatus, DentalLabStatusDe
 		labelRu: "Сдано",
 		shortLabelRu: "Сдано",
 		descriptionRu: "Конструкцию установили пациенту, акт подписан.",
-		badgeClass: "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300 border-emerald-300 dark:border-emerald-700",
+		badgeClass: "bg-[var(--ok-bg)] text-[var(--ok-fg)] border-[var(--ok-fg)]/30",
 		colorHex: "#10b981",
 	},
 	warranty_rework: {

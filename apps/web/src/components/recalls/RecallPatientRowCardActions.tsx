@@ -82,7 +82,7 @@ export const RecallPatientRowCardActions: React.FC<RecallPatientRowCardActionsPr
 					type="button"
 					variant="secondary"
 					size="sm"
-					className={`recall-action-btn px-2 w-9 h-9 ${isScriptActive ? "border-[var(--primary)] text-[var(--primary)]" : ""}`}
+					className={`recall-action-btn px-2 w-9 h-9 ${isScriptActive ? "border-[var(--primary)] text-[var(--primary-text)]" : ""}`}
 					onClick={() => setIsMenuOpen((prev) => !prev)}
 					data-testid={`recall-more-actions-btn-${candidate.id}`}
 					title="Дополнительные каналы связи и действия"
@@ -145,7 +145,7 @@ export const RecallPatientRowCardActions: React.FC<RecallPatientRowCardActionsPr
 								onInviteCheckup(candidate);
 							}}
 							data-testid={`recall-invite-checkup-btn-${candidate.id}`}
-							leftIcon={<Send size={15} className="text-[var(--primary)] shrink-0" />}
+							leftIcon={<Send size={15} className="text-[var(--primary-text)] shrink-0" />}
 						>
 							Пригласить на осмотр
 						</DenteButton>

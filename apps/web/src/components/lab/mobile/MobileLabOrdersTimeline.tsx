@@ -92,14 +92,14 @@ export const MobileLabOrdersTimeline: React.FC<MobileLabOrdersTimelineProps> = R
 						</div>
 					) : isLoading && orders.length === 0 ? (
 						<div className="p-12 text-center text-[var(--muted)] flex items-center justify-center gap-2">
-							<RefreshCw size={18} className="animate-spin text-teal-600" />
+							<RefreshCw size={18} className="animate-spin text-[var(--primary-text)]" />
 							<span>Загрузка нарядов...</span>
 						</div>
 					) : error && orders.length === 0 ? (
 						<div className="p-4 rounded-2xl bg-rose-500/10 border border-rose-500/30 text-rose-700 dark:text-rose-300 text-xs">{error}</div>
 					) : filteredOrders.length === 0 ? (
 						<div className="py-10 px-6 text-center rounded-2xl border border-dashed border-[var(--line)] bg-[var(--paper-soft)] text-[var(--muted)] text-xs space-y-2 mt-2">
-							<FlaskConical size={32} className="mx-auto text-[var(--primary)]" />
+							<FlaskConical size={32} className="mx-auto text-[var(--primary-text)]" />
 							<div className="font-bold text-sm text-[var(--ink)]">Нет активных заказов в лабораторию</div>
 							<div className="text-xs">Оформите новый наряд для передачи в зуботехническую лабораторию</div>
 						</div>

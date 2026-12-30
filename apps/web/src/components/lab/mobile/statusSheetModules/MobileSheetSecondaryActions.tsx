@@ -24,7 +24,7 @@ export function MobileSheetSecondaryActions({
 				onClick={() => { onClose(); onPrintOrder(order); }}
 				className="mobile-lab-secondary-btn justify-start"
 				data-testid="mobile-sheet-print-btn"
-				leftIcon={<Printer className="w-4 h-4 text-[var(--primary)]" />}
+				leftIcon={<Printer className="w-4 h-4 text-[var(--primary-text)]" />}
 			>
 				Печать наряда ЗТЛ (Бланк)
 			</DenteButton>

@@ -30,10 +30,10 @@
 }
 
 .lab-tooth-btn.is-selected {
-	background: var(--teal) !important;
-	color: var(--paper-strong) !important;
-	border-color: var(--teal-dark) !important;
-	box-shadow: 0 3px 8px -1px rgba(13, 148, 136, 0.35);
+	background: var(--primary);
+	color: var(--primary-fg);
+	border-color: var(--primary-strong);
+	box-shadow: 0 3px 8px -1px var(--primary-shadow);
 	transform: scale(1.05);
 }
 

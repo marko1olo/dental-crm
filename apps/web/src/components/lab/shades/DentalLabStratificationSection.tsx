@@ -50,7 +50,7 @@ export const DentalLabStratificationSection: React.FC<
 			data-testid="3zone-stratification-container"
 		>
 			<div className="flex items-center justify-between flex-wrap gap-2">
-				<span className="text-xs font-bold text-[var(--ink,#0f172a)]">
+				<span className="text-xs font-bold text-[var(--ink)]">
 					3-Зонная стратификация: Cervical / Body / Incisal / Культя ND1–ND9
 				</span>
 				<div className="flex items-center gap-1.5 flex-wrap">
@@ -70,7 +70,7 @@ export const DentalLabStratificationSection: React.FC<
 							size="sm"
 							onClick={() => applyPreset(b.mode)}
 							className="min-h-[28px] max-sm:min-h-[44px] max-sm:min-w-[44px] text-[11px] font-bold"
-							leftIcon={<b.icon className="w-3 h-3 text-[var(--primary)]" />}
+							leftIcon={<b.icon className="w-3 h-3 text-[var(--primary-text)]" />}
 						>
 							{b.label}
 						</DenteButton>

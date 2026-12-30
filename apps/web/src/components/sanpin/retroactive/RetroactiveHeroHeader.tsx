@@ -15,7 +15,7 @@ export function RetroactiveHeroHeader({
 		<div className="flex justify-between items-start flex-wrap gap-3">
 			<div>
 				<h2 className="m-0 text-lg font-semibold flex items-center gap-2 text-[var(--ink)]">
-					<FileCheck size={22} className="text-[var(--primary)] shrink-0" />
+					<FileCheck size={22} className="text-[var(--primary-text)] shrink-0" />
 					<span>Журналы стерилизации за период</span>
 				</h2>
 				<div className="text-sm text-[var(--ink-muted)] mt-1">
@@ -31,7 +31,7 @@ export function RetroactiveHeroHeader({
 						size="md"
 						onClick={onRecordDayCycle}
 						loading={isLoggingDayCycle}
-						leftIcon={<CheckCircle2 className="w-4 h-4 text-[var(--primary)]" />}
+						leftIcon={<CheckCircle2 className="w-4 h-4 text-[var(--primary-text)]" />}
 						data-testid="record-day-autoclave-cycle-hero-btn"
 						title="Записать дневной цикл автоклава B-класса (134 °C, 2,1 бар, 5 мин) и сохранить партию в журнале"
 					>

@@ -77,7 +77,7 @@
 }
 
 .mobile-lab-status-action-btn.is-active {
-	background: var(--teal-surface, color-mix(in srgb, var(--primary) 10%, transparent));
+	background: var(--teal-surface);
 	border-color: var(--primary);
 	color: var(--primary-text);
 }

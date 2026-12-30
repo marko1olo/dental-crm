@@ -197,7 +197,7 @@ export const LabExchangeCadRevisionsPanel: React.FC<
 		>
 			<div className="flex flex-wrap items-center justify-between gap-2">
 				<div className="flex items-center gap-2 min-w-0">
-					<Shield className="w-4 h-4 text-[var(--primary)] shrink-0" />
+					<Shield className="w-4 h-4 text-[var(--primary-text)] shrink-0" />
 					<h4 className="text-sm font-semibold text-[var(--ink)] truncate">
 						Обмен 3D и ревизии {orderNumber ? `(${orderNumber})` : ""}
 					</h4>
@@ -237,7 +237,7 @@ export const LabExchangeCadRevisionsPanel: React.FC<
 						variant="secondary"
 						size="sm"
 						loading={createRevisionMutation.isPending}
-						className="border-[var(--primary)] text-[var(--primary)] font-semibold max-md:min-h-[44px]"
+						className="border-[var(--primary)] text-[var(--primary-text)] font-semibold max-md:min-h-[44px]"
 						leftIcon={<CheckCircle2 className="w-3.5 h-3.5" />}
 						onClick={() => void handleStageRevision("try_in", "none")}
 						data-testid="btn-approve-milling"
@@ -308,7 +308,7 @@ export const LabExchangeCadRevisionsPanel: React.FC<
 							loading={createRevisionMutation.isPending}
 							onClick={() => void handleStageRevision("correction", faultParty)}
 							data-testid="btn-return-rework"
-							className="border-[var(--primary)] text-[var(--primary)]"
+							className="border-[var(--primary)] text-[var(--primary-text)]"
 						>
 							Отправить замечания
 						</DenteButton>

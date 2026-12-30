@@ -20,7 +20,7 @@ export function RetroactiveBatchFloatingBar({
 				fullWidth
 				onClick={onRecordDayCycle}
 				loading={isLoggingDayCycle}
-				leftIcon={<Save className="w-4 h-4 text-[var(--primary)]" />}
+				leftIcon={<Save className="w-4 h-4 text-[var(--primary-text)]" />}
 				className="sanpin-mobile-floating-cta"
 				data-testid="mobile-record-day-autoclave-cycle-btn"
 			>

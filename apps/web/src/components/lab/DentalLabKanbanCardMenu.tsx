@@ -74,16 +74,16 @@ export const DentalLabKanbanCardMenu: React.FC<
 				/>
 			)}
 			<DentalLabKanbanCardMenuItem
-				icon={<Calendar size={14} className="text-amber-600" />}
+				icon={<Calendar size={14} className="text-[var(--warn-fg)]" />}
 				label="Перенести запись (задержка лаборатории)"
 				onClick={handleReschedule}
 				title="Перейти к записи пациента для переноса визита"
 				testId={`ztl-card-reschedule-${order.id}`}
-				textColor="#d97706"
+				textColor="var(--warn-fg)"
 			/>
 			{order.selectedTeeth.length > 1 && (
 				<DentalLabKanbanCardMenuItem
-					icon={<CheckCircle2 size={14} className="text-teal-600" />}
+					icon={<CheckCircle2 size={14} className="text-[var(--primary-text)]" />}
 					label="Частичная сдача / Переделка (0 ₽)"
 					onClick={() => {
 						onCloseMenu();
@@ -92,18 +92,18 @@ export const DentalLabKanbanCardMenu: React.FC<
 					}}
 					title="Оформить частичную приемку и гарантийную переделку дефектной единицы (0 ₽)"
 					testId={`ztl-card-partial-delivery-${order.id}`}
-					textColor="var(--primary)"
+					textColor="var(--primary-text)"
 				/>
 			)}
 			<DentalLabKanbanCardMenuItem
-				icon={<RotateCcw size={14} className="text-rose-600" />}
+				icon={<RotateCcw size={14} className="text-[var(--bad-fg)]" />}
 				label="Отправить на переделку (0 ₽)"
 				onClick={() => {
 					onRequestWarrantyRework(order);
 					onCloseMenu();
 				}}
 				title="Отправить наряд в ЗТЛ на повторную переделку по гарантии (0 ₽)"
-				textColor="var(--bad-fg, #e11d48)"
+				textColor="var(--bad-fg)"
 			/>
 		</div>
 	);

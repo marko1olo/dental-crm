@@ -34,17 +34,17 @@ export function LabOrderCardDropdownMenu({
 	return (
 		<div className="flex flex-col gap-0.5 text-xs">
 			{handleOpenReadyInClinicPrompt && (
-				<DenteButton type="button" variant="ghost" size="sm" fullWidth onClick={() => { onCloseMenu(); handleOpenReadyInClinicPrompt(order); }} className="justify-start px-2.5 text-xs font-semibold" data-testid={`lab-order-menu-ready-schedule-btn-${order.id}`} leftIcon={<CalendarCheck className="w-3.5 h-3.5 text-[var(--primary)]" />}>
+				<DenteButton type="button" variant="ghost" size="sm" fullWidth onClick={() => { onCloseMenu(); handleOpenReadyInClinicPrompt(order); }} className="justify-start px-2.5 text-xs font-semibold" data-testid={`lab-order-menu-ready-schedule-btn-${order.id}`} leftIcon={<CalendarCheck className="w-3.5 h-3.5 text-[var(--primary-text)]" />}>
 					Запись на примерку и СМС
 				</DenteButton>
 			)}
 			{handlePayFromCashbox && !isPaid && (
-				<DenteButton type="button" variant="ghost" size="sm" fullWidth onClick={() => { onCloseMenu(); handlePayFromCashbox(order); }} className="justify-start px-2.5 text-xs font-semibold" data-testid={`lab-order-card-pay-cashbox-btn-${order.id}`} leftIcon={<DollarSign className="w-3.5 h-3.5 text-[var(--primary)]" />}>
+				<DenteButton type="button" variant="ghost" size="sm" fullWidth onClick={() => { onCloseMenu(); handlePayFromCashbox(order); }} className="justify-start px-2.5 text-xs font-semibold" data-testid={`lab-order-card-pay-cashbox-btn-${order.id}`} leftIcon={<DollarSign className="w-3.5 h-3.5 text-[var(--primary-text)]" />}>
 					Оплатить из кассы
 				</DenteButton>
 			)}
 			{handleMarkInstalled && order.status !== "completed" && (
-				<DenteButton type="button" variant="ghost" size="sm" fullWidth onClick={() => { onCloseMenu(); handleMarkInstalled(order); }} className="justify-start px-2.5 text-xs font-semibold" data-testid={`lab-order-card-mark-installed-btn-${order.id}`} leftIcon={<CheckCircle2 className="w-3.5 h-3.5 text-[var(--primary)]" />}>
+				<DenteButton type="button" variant="ghost" size="sm" fullWidth onClick={() => { onCloseMenu(); handleMarkInstalled(order); }} className="justify-start px-2.5 text-xs font-semibold" data-testid={`lab-order-card-mark-installed-btn-${order.id}`} leftIcon={<CheckCircle2 className="w-3.5 h-3.5 text-[var(--primary-text)]" />}>
 					Сдать работу пациенту
 				</DenteButton>
 			)}
@@ -52,11 +52,11 @@ export function LabOrderCardDropdownMenu({
 				Сменить этап или статус
 			</DenteButton>
 			{is3D && (
-				<DenteButton type="button" variant="ghost" size="sm" fullWidth onClick={() => { onCloseMenu(); (handleView3DScan || handleAttach3DScan)(order); }} className="justify-start px-2.5 text-xs font-semibold" data-testid={`lab-order-menu-view-scan-btn-${order.id}`} leftIcon={<Box className="w-3.5 h-3.5 text-[var(--primary)]" />}>
+				<DenteButton type="button" variant="ghost" size="sm" fullWidth onClick={() => { onCloseMenu(); (handleView3DScan || handleAttach3DScan)(order); }} className="justify-start px-2.5 text-xs font-semibold" data-testid={`lab-order-menu-view-scan-btn-${order.id}`} leftIcon={<Box className="w-3.5 h-3.5 text-[var(--primary-text)]" />}>
 					Открыть 3D-скан
 				</DenteButton>
 			)}
-			<DenteButton type="button" variant="ghost" size="sm" fullWidth onClick={() => { onCloseMenu(); handleAttach3DScan(order); }} className="justify-start px-2.5 text-xs font-normal" data-testid={`lab-order-attach-scan-btn-${order.id}`} leftIcon={<Box className="w-3.5 h-3.5 text-[var(--primary)]" />}>
+			<DenteButton type="button" variant="ghost" size="sm" fullWidth onClick={() => { onCloseMenu(); handleAttach3DScan(order); }} className="justify-start px-2.5 text-xs font-normal" data-testid={`lab-order-attach-scan-btn-${order.id}`} leftIcon={<Box className="w-3.5 h-3.5 text-[var(--primary-text)]" />}>
 				Прикрепить 3D-скан
 			</DenteButton>
 			<DenteButton type="button" variant="ghost" size="sm" fullWidth onClick={() => { onCloseMenu(); handleAttachBitePhoto(order); }} className="justify-start px-2.5 text-xs font-normal" data-testid={`lab-order-attach-photo-btn-${order.id}`}>
@@ -75,7 +75,7 @@ export function LabOrderCardDropdownMenu({
 				Подробные параметры
 			</DenteButton>
 			{order.secureToken && (
-				<DenteButton type="button" variant="ghost" size="sm" fullWidth onClick={() => { onCloseMenu(); if (order.secureToken) copyPortalLink(order.secureToken); }} className="justify-start px-2.5 text-xs font-normal" leftIcon={<Link className="w-3.5 h-3.5 text-emerald-500" />}>
+				<DenteButton type="button" variant="ghost" size="sm" fullWidth onClick={() => { onCloseMenu(); if (order.secureToken) copyPortalLink(order.secureToken); }} className="justify-start px-2.5 text-xs font-normal" leftIcon={<Link className="w-3.5 h-3.5 text-[var(--ok-fg)]" />}>
 					Копировать ссылку
 				</DenteButton>
 			)}

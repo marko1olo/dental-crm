@@ -34,7 +34,7 @@ export function MobileSheetStatusButtons({
 					data-testid="mobile-status-btn-ready-in-clinic"
 				>
 					<div className="flex items-center gap-2.5">
-						<CheckCircle2 size={18} className="text-[var(--primary)]" />
+						<CheckCircle2 size={18} className="text-[var(--primary-text)]" />
 						<span>Принят в клинику</span>
 					</div>
 					<ChevronRight size={16} className="text-[var(--ink-muted)]" />
@@ -84,7 +84,7 @@ export function MobileSheetStatusButtons({
 					data-testid="mobile-status-btn-completed"
 				>
 					<div className="flex items-center gap-2.5">
-						<Check size={18} className="text-[var(--primary)]" />
+						<Check size={18} className="text-[var(--primary-text)]" />
 						<span>Зафиксирован в полости рта</span>
 					</div>
 					<ChevronRight size={16} className="text-[var(--ink-muted)]" />

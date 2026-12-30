@@ -45,7 +45,7 @@ export function TimelineStepItem({
 			onClick={onClick}
 			className={`min-h-[44px] sm:min-h-[48px] h-auto p-2 text-left flex-col items-stretch justify-between touch-manipulation select-none ${
 				isCurrent
-					? "bg-[var(--primary)]/15 border-[var(--primary)] ring-2 ring-[var(--primary)]/30 text-[var(--ink)] font-bold"
+					? "bg-[var(--teal-soft)] border-[var(--primary)] ring-2 ring-[var(--primary)]/30 text-[var(--ink)] font-bold"
 					: isPassed
 					? "bg-[var(--paper-soft)] border-[var(--primary)]/30"
 					: "opacity-75"
@@ -60,7 +60,7 @@ export function TimelineStepItem({
 				{isCurrent ? (
 					<span className="w-2 h-2 rounded-full bg-[var(--primary)] animate-pulse" />
 				) : isPassed ? (
-					<Check className="w-3 h-3 text-[var(--primary)]" />
+					<Check className="w-3 h-3 text-[var(--primary-text)]" />
 				) : null}
 			</div>
 

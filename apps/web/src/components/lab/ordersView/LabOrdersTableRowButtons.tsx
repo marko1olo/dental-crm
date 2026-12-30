@@ -157,7 +157,7 @@ export function LabOrdersTableRowButtons(props: LabOrdersTableRowButtonsProps): 
 						variant="secondary"
 						size="sm"
 						onClick={() => onView3DScan(order)}
-						className={`${iconOnlyBtnClass} text-[var(--primary)]`}
+						className={`${iconOnlyBtnClass} text-[var(--primary-text)]`}
 						title="Открыть прикреплённый 3D-скан"
 						aria-label="Открыть прикреплённый 3D-скан"
 						data-testid={`lab-order-table-view-scan-btn-${order.id}`}

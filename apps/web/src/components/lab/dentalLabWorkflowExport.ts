@@ -29,7 +29,7 @@ export function generateOdontogramSvg(selectedTeeth: readonly number[] = []): st
 			.map((num, i) => {
 				const x = startX + i * 30;
 				const isSel = selectedSet.has(num);
-				const bg = isSel ? "#0d9488" : "#f8fafc";
+				const bg = isSel ? "#0f766e" : "#f8fafc";
 				const stroke = isSel ? "#0f766e" : "#cbd5e1";
 				const textFill = isSel ? "#ffffff" : "#0f172a";
 

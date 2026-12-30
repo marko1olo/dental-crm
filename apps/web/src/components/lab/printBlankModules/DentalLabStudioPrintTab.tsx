@@ -35,7 +35,7 @@ export const DentalLabStudioPrintTab: React.FC<DentalLabStudioPrintTabProps> = (
 				<div className="grid grid-cols-1 sm:grid-cols-3 gap-3 border-b border-[var(--line)] pb-3">
 					<div><span className="text-[var(--ink-muted)] block text-[11px]">Пациент:</span><strong className="text-[var(--ink)] text-sm">{currentPrintOrder.patientName}</strong></div>
 					<div><span className="text-[var(--ink-muted)] block text-[11px]">Врач-ортопед:</span><strong className="text-[var(--ink)] text-sm">{currentPrintOrder.doctorName}</strong></div>
-					<div><span className="text-[var(--ink-muted)] block text-[11px]">Лаборатория:</span><strong className="text-[var(--primary)] text-sm">{currentPrintOrder.laboratoryName}</strong></div>
+					<div><span className="text-[var(--ink-muted)] block text-[11px]">Лаборатория:</span><strong className="text-[var(--primary-text)] text-sm">{currentPrintOrder.laboratoryName}</strong></div>
 				</div>
 				<div className="grid grid-cols-2 sm:grid-cols-4 gap-3 border-b border-[var(--line)] pb-3">
 					<div><span className="text-[var(--ink-muted)] block text-[11px]">Зубы:</span><strong className="text-[var(--ink)]">{currentPrintOrder.teeth.join(", ")}</strong></div>

@@ -55,7 +55,7 @@ export function RetroactiveParametersSelectors({
 						size="sm"
 						onClick={onOpenEquipmentModal}
 						leftIcon={<Plus className="w-3.5 h-3.5" />}
-						className="text-[var(--primary)]"
+						className="text-[var(--primary-text)]"
 					>
 						Добавить аппарат
 					</DenteButton>

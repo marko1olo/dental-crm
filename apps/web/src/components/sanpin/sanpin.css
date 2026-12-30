@@ -28,7 +28,7 @@
 
 .sanpin-studio-modal {
 	background: var(--paper-strong, #ffffff);
-	color: var(--ink, #0f172a);
+	color: var(--ink);
 	border: 1px solid var(--line, #e2e8f0);
 	border-radius: 20px;
 	width: 100%;
@@ -88,12 +88,12 @@
 }
 
 .sanpin-tab-btn:hover {
-	color: var(--ink, #0f172a);
+	color: var(--ink);
 	background-color: var(--paper-soft, #f1f5f9);
 }
 
 .sanpin-tab-btn.active {
-	color: var(--ink, #0f172a);
+	color: var(--ink);
 	background-color: var(--paper-strong, #ffffff);
 	box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
 	font-weight: 600;
@@ -136,7 +136,7 @@
 	justify-content: center;
 	gap: 6px;
 	background-color: var(--paper, #ffffff);
-	color: var(--ink, #0f172a);
+	color: var(--ink);
 	border: 1px solid var(--line, #e2e8f0);
 	font-size: 13px;
 	font-weight: 500;
@@ -189,7 +189,7 @@
 .sanpin-data-table td {
 	padding: 10px 14px;
 	border-bottom: 1px solid var(--line-subtle, #f1f5f9);
-	color: var(--ink, #0f172a);
+	color: var(--ink);
 	vertical-align: middle;
 }
 

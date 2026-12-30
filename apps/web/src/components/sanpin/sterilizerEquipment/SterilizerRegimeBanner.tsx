@@ -14,7 +14,7 @@ export function SterilizerRegimeBanner({
 	return (
 		<DenteCard padding="sm" className="bg-[var(--paper-soft)] flex items-center justify-between gap-2 flex-wrap">
 			<div className="flex items-center gap-2">
-				<div className="w-8 h-8 rounded-md bg-[var(--primary)]/10 flex items-center justify-center text-[var(--primary)] shrink-0">
+				<div className="w-8 h-8 rounded-md bg-[var(--teal-surface)] flex items-center justify-center text-[var(--primary-text)] shrink-0">
 					<Flame size={16} />
 				</div>
 				<div>
