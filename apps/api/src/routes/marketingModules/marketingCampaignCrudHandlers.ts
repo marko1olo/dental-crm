@@ -5,15 +5,19 @@
 
 import { escapeCsvCell } from "@dental/shared";
 import type { FastifyReply, FastifyRequest } from "fastify";
-import { and, asc, eq, inArray, notExists } from "drizzle-orm";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import type { z } from "zod";
-import { paymentSignedExactFlowKopecksSql } from "../../db/paymentRefundSql.js";
+import {
+	isIncomePaymentRowSql,
+	isNotVoidedOrCancelledInvoicePaymentSql,
+	paymentSignedFlowKopecksSql,
+} from "../../db/paymentRefundSql.js";
 import {
 	crmLeads,
 	organizations,
-	patientInvoices,
 	payments,
 } from "../../db/schema.js";
+import { isNotSandboxPaymentSql } from "../../services/finance/trainingSandboxIsolation.js";
 import {
 	withTenantReadCtx,
 	withTenantWriteCtx,
@@ -201,45 +205,40 @@ export async function handleGetMarketingReports(
 	}
 
 	try {
-		const allLeads = await withTenantReadCtx(orgId, async (tx) =>
-			tx.select({
-				id: crmLeads.id,
-				source: crmLeads.source,
-			}).from(crmLeads).where(eq(crmLeads.organizationId, orgId)),
-		);
-		const allPayments = await withTenantReadCtx(orgId, async (tx) =>
-			tx.select({
-				id: payments.id,
-				patientId: payments.patientId,
-				amountKopecks: payments.amountKopecks,
-				status: payments.status,
-				parentPaymentId: payments.parentPaymentId,
-				note: payments.note,
-				fiscalReceipt: payments.fiscalReceipt,
-				signedFlowKopecks: paymentSignedExactFlowKopecksSql(),
-			}).from(payments).where(
-				and(
-					eq(payments.organizationId, orgId),
-					inArray(payments.status, ["paid", "refunded"]),
-					notExists(
-						tx.select({ id: patientInvoices.id })
-							.from(patientInvoices)
-							.where(
-								and(
-									eq(patientInvoices.id, payments.documentId),
-									eq(patientInvoices.organizationId, orgId),
-									inArray(patientInvoices.status, ["voided", "cancelled"]),
-								),
-							),
-					),
-				),
-			),
-		);
+		const { allLeads, paymentAgg } = await withTenantReadCtx(orgId, async (tx) => {
+			const leadsRows = await tx
+				.select({
+					id: crmLeads.id,
+					source: crmLeads.source,
+				})
+				.from(crmLeads)
+				.where(eq(crmLeads.organizationId, orgId));
 
-		const { totalRevenueKopecks, channelCounts } = generateMarketingReportsSummary({
-			allLeads,
-			allPayments,
+			const [aggRow] = await tx
+				.select({
+					netRevenueKopecks: sql<string>`coalesce(sum(${paymentSignedFlowKopecksSql()}), 0)::bigint`,
+					paidTransactionsCount: sql<number>`count(*) filter (where ${isIncomePaymentRowSql()})::int`,
+				})
+				.from(payments)
+				.where(
+					and(
+						eq(payments.organizationId, orgId),
+						inArray(payments.status, ["paid", "refunded"]),
+						isNotSandboxPaymentSql(),
+						isNotVoidedOrCancelledInvoicePaymentSql(orgId),
+					),
+				);
+
+			return { allLeads: leadsRows, paymentAgg: aggRow };
 		});
+
+		const { channelCounts } = generateMarketingReportsSummary({
+			allLeads,
+			allPayments: [],
+		});
+		const netRevenueBig = BigInt(paymentAgg?.netRevenueKopecks ?? "0");
+		const totalRevenueKopecks = netRevenueBig > 0n ? Number(netRevenueBig) : 0;
+		const totalPaidTransactions = Number(paymentAgg?.paidTransactionsCount ?? 0);
 
 		if (parsedQuery.data.format === "csv") {
 			reply.header("Content-Type", "text/csv; charset=utf-8");
@@ -254,7 +253,7 @@ export async function handleGetMarketingReports(
 			organizationId: orgId,
 			reportKind: "marketing_attribution_summary",
 			totalLeads: allLeads.length,
-			totalPaidTransactions: allPayments.filter((p) => p.status === "paid").length,
+			totalPaidTransactions,
 			totalRevenueKopecks,
 			channels: Object.entries(channelCounts).map(([key, data]) => ({
 				channel: key,

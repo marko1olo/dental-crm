@@ -1,11 +1,17 @@
 import { kopecksToRubles, parseStrictFiniteNumber } from "@dental/shared";
 import { eq, sql } from "drizzle-orm";
-import { withTenantWriteCtx } from "../db/rls.js";
+import { withTenantWriteCtx, type TenantDb } from "../db/rls.js";
+import {
+	isNotVoidedOrCancelledInvoicePaymentSql,
+	paymentSignedFlowKopecksSql,
+} from "../db/paymentRefundSql.js";
 import {
 	biAnalyticsSnapshots,
 	patients,
+	payments,
 	treatmentPlans,
 } from "../db/schema.js";
+import { isNotSandboxPaymentSql } from "../services/finance/trainingSandboxIsolation.js";
 // Ветви воронки планов лечения выводятся из перечисления базы ОДНИМ местом на
 // проект. Своя карта состояний здесь и была дефектом: она разошлась с `pg_enum`
 // и по регистру, и по составу, а воронка показывала нули при любом числе планов.
@@ -114,9 +120,9 @@ export function buildDoctorProfitabilityRow(
 	};
 }
 
-export async function runBiAnalyticsAggregation(orgId: string) {
+export async function runBiAnalyticsAggregation(orgId: string, executor?: TenantDb) {
 	try {
-		return await withTenantWriteCtx(orgId, async (tx) => {
+		const runAggregation = async (tx: TenantDb) => {
 			analyticsLogger.info(
 				{ organizationId: orgId },
 				"[BI Analytics] Starting aggregation for organization",
@@ -154,30 +160,39 @@ export async function runBiAnalyticsAggregation(orgId: string) {
 				await clinicTimeZone(orgId, tx),
 				tx,
 			);
-			const cohortMonth = sql`to_char(date_trunc('month', ${inClinicZone(sql.raw("created_at"), cohortZone)}), 'YYYY-MM')`;
+			const cohortMonth = sql`to_char(date_trunc('month', ${inClinicZone(sql.raw("p.created_at"), cohortZone)}), 'YYYY-MM')`;
 
-			// 1. Cohort LTV (Real Implementation)
+			// 1. Cohort LTV (Real PG18 aggregation over signed net `payments` flow)
+			// Table alias MUST stay "payments" because paymentSignedFlowKopecksSql()
+			// and isNotSandboxPaymentSql() reference "payments".*
 			const rawLtv = await tx.execute<CohortLtvQueryRow>(sql`
 				WITH cohorts AS (
 					SELECT
-						id as patient_id,
-						${cohortMonth} as cohort
-					FROM patients
-					WHERE organization_id = ${orgId}
+						p.id AS patient_id,
+						${cohortMonth} AS cohort
+					FROM patients p
+					WHERE p.organization_id = ${orgId}
+						AND p.is_training_sandbox = false
 				),
 				revenues AS (
-					SELECT 
-						i.patient_id,
-						i.total_price_kopecks,
-						EXTRACT(day FROM (i.created_at - p.created_at)) as days_since_registration
-					FROM patient_invoices i
-					JOIN patients p ON p.id = i.patient_id
-					WHERE i.organization_id = ${orgId} AND i.status = 'paid'
+					SELECT
+						"payments".patient_id,
+						${paymentSignedFlowKopecksSql()} AS signed_flow_kopecks,
+						EXTRACT(day FROM (COALESCE("payments".paid_at, "payments".created_at) - p.created_at)) AS days_since_registration
+					FROM payments "payments"
+					JOIN patients p
+						ON p.id = "payments".patient_id
+						AND p.organization_id = ${orgId}
+						AND p.is_training_sandbox = false
+					WHERE "payments".organization_id = ${orgId}
+						AND "payments".status IN ('paid', 'refunded')
+						AND ${isNotSandboxPaymentSql()}
+						AND ${isNotVoidedOrCancelledInvoicePaymentSql(orgId)}
 				)
-				SELECT 
+				SELECT
 					c.cohort,
-					COALESCE(SUM(CASE WHEN r.days_since_registration <= 30 THEN r.total_price_kopecks ELSE 0 END), 0) as month_1_revenue,
-					COALESCE(SUM(CASE WHEN r.days_since_registration <= 365 THEN r.total_price_kopecks ELSE 0 END), 0) as month_12_revenue
+					COALESCE(SUM(CASE WHEN r.days_since_registration <= 30 THEN r.signed_flow_kopecks ELSE 0 END), 0)::bigint AS month_1_revenue,
+					COALESCE(SUM(CASE WHEN r.days_since_registration <= 365 THEN r.signed_flow_kopecks ELSE 0 END), 0)::bigint AS month_12_revenue
 				FROM cohorts c
 				LEFT JOIN revenues r ON c.patient_id = r.patient_id
 				GROUP BY c.cohort
@@ -226,11 +241,13 @@ export async function runBiAnalyticsAggregation(orgId: string) {
 
 			// 3. Chair Utilization Rate (Real Implementation)
 			const chairUsage = await tx.execute<ChairUsageQueryRow>(sql`
-				SELECT 
+				SELECT
 					c.name,
-					COUNT(a.id) as appointment_count
+					COUNT(a.id) AS appointment_count
 				FROM chairs c
-				LEFT JOIN appointments a ON a.chair_id = c.id 
+				LEFT JOIN appointments a ON a.chair_id = c.id
+					AND a.organization_id = ${orgId}
+					AND a.is_training_sandbox = false
 					AND a.starts_at > NOW() - INTERVAL '30 days'
 				WHERE c.organization_id = ${orgId}
 				GROUP BY c.id, c.name
@@ -245,30 +262,35 @@ export async function runBiAnalyticsAggregation(orgId: string) {
 				}),
 			);
 
-			// 4. Doctor Profitability
+			// 4. Doctor Profitability (Real signed net `payments` flow with COALESCE(invoice_id, document_id) attribution)
 			//
 			// ВЫРУЧКА и УСПЕШНОСТЬ СЧИТАЮТСЯ ПО РАЗНЫМ МНОЖЕСТВАМ ПРИЁМОВ, поэтому здесь
-			// два отдельных CTE, а не один JOIN. Выручка идёт через оплаченные счета
-			// (appointments -> visits -> patient_invoices), и это внутреннее соединение
-			// оставляет только те приёмы, которые дошли до оплаты. Считать успешность
-			// врача на этом же множестве бессмысленно: оно завершённое по построению,
-			// и доля «завершённых» вышла бы близкой к 100 % у любого врача.
-			// Успешность берётся по всему приёмному журналу врача.
-			//
-			// СОЕДИНЕНИЯ СТАЛИ ВНЕШНИМИ намеренно. Раньше врач попадал в срез только
-			// при наличии оплаченного счёта, и врач с приёмами, но без выставленных
-			// счетов, исчезал вместе со своей — вполне измеримой — успешностью.
-			// Ноль в выручке у такого врача не выдумка: оплаченных счетов у него
-			// действительно нет.
+			// два отдельных CTE, а не один JOIN. Outer invoice join uses alias `pi_link`
+			// so it cannot collide with `pi` inside isNotVoidedOrCancelledInvoicePaymentSql().
+			// Table alias in doctor_revenue MUST stay "payments".
 			const doctorProf = await tx.execute<DoctorProfitabilityQueryRow>(sql`
 				WITH doctor_revenue AS (
 					SELECT
 						a.doctor_user_id AS doctor_id,
-						SUM(i.total_price_kopecks) AS revenue
-					FROM appointments a
-					JOIN visits v ON v.appointment_id = a.id
-					JOIN patient_invoices i ON i.visit_id = v.id
-					WHERE i.organization_id = ${orgId} AND i.status = 'paid'
+						COALESCE(SUM(${paymentSignedFlowKopecksSql()}), 0)::bigint AS revenue
+					FROM payments "payments"
+					LEFT JOIN patient_invoices pi_link
+						ON pi_link.id = COALESCE("payments".invoice_id, "payments".document_id)
+						AND pi_link.organization_id = ${orgId}
+						AND "payments".visit_id IS NULL
+					JOIN visits v
+						ON v.id = COALESCE("payments".visit_id, pi_link.visit_id)
+						AND v.organization_id = ${orgId}
+						AND v.is_training_sandbox = false
+					JOIN appointments a
+						ON a.id = v.appointment_id
+						AND a.organization_id = ${orgId}
+						AND a.is_training_sandbox = false
+					WHERE "payments".organization_id = ${orgId}
+						AND "payments".status IN ('paid', 'refunded')
+						AND ${isNotSandboxPaymentSql()}
+						AND ${isNotVoidedOrCancelledInvoicePaymentSql(orgId)}
+						AND a.doctor_user_id IS NOT NULL
 					GROUP BY a.doctor_user_id
 				),
 				doctor_appointments AS (
@@ -277,12 +299,14 @@ export async function runBiAnalyticsAggregation(orgId: string) {
 						COUNT(*) AS total_count,
 						COUNT(*) FILTER (WHERE a.status = 'completed') AS completed_count
 					FROM appointments a
-					WHERE a.organization_id = ${orgId} AND a.doctor_user_id IS NOT NULL
+					WHERE a.organization_id = ${orgId}
+						AND a.is_training_sandbox = false
+						AND a.doctor_user_id IS NOT NULL
 					GROUP BY a.doctor_user_id
 				)
 				SELECT
 					u.full_name AS name,
-					COALESCE(r.revenue, 0) AS revenue,
+					COALESCE(r.revenue, 0)::bigint AS revenue,
 					ap.total_count AS total_appointments,
 					ap.completed_count AS completed_appointments
 				FROM users u
@@ -319,7 +343,9 @@ export async function runBiAnalyticsAggregation(orgId: string) {
 				{ organizationId: orgId },
 				"[BI Analytics] Snapshot generated successfully for organization",
 			);
-		});
+		};
+
+		return executor ? await runAggregation(executor) : await withTenantWriteCtx(orgId, runAggregation);
 	} catch (err: unknown) {
 		analyticsLogger.error(
 			{ err: safeLogError(err), organizationId: orgId },

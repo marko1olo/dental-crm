@@ -9,7 +9,7 @@
  */
 
 import type { FastifyInstance } from "fastify";
-import { and, desc, eq, gte, inArray, lte, notExists, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, lte, sql } from "drizzle-orm";
 import { z } from "zod";
 import { defineTenantMutation, defineTenantQuery } from "../core/routeFactories.js";
 import { withSavepoint } from "../db/rls.js";
@@ -20,7 +20,6 @@ import {
 	cashOperations,
 	communicationEvents,
 	crmLeads,
-	patientInvoices,
 	patients,
 	payments,
 } from "../db/schema.js";
@@ -33,7 +32,15 @@ import {
 	registerMarketingPromosRoutes,
 	readOrSeedOrganizationRomiChannels,
 } from "./marketingPromosRoutes.js";
-import { paymentSignedExactFlowKopecksSql } from "../db/paymentRefundSql.js";
+import {
+	isNotVoidedOrCancelledInvoicePaymentSql,
+	paymentSignedFlowKopecksSql,
+} from "../db/paymentRefundSql.js";
+import {
+	isNotSandboxAppointmentSql,
+	isNotSandboxPatientSql,
+	isNotSandboxPaymentSql,
+} from "../services/finance/trainingSandboxIsolation.js";
 import {
 	calculateMarketingAttributionReport,
 	calculateOnlineBookingFunnel,
@@ -238,6 +245,7 @@ export async function registerMarketingRoutes(app: FastifyInstance) {
 				}).from(appointments).where(
 					and(
 						eq(appointments.organizationId, orgId),
+						isNotSandboxAppointmentSql(),
 						startDate ? gte(appointments.startsAt, startDate) : sql`true`,
 						apptEndDate ? lte(appointments.startsAt, apptEndDate) : sql`true`,
 					),
@@ -250,24 +258,15 @@ export async function registerMarketingRoutes(app: FastifyInstance) {
 					parentPaymentId: payments.parentPaymentId,
 					note: payments.note,
 					fiscalReceipt: payments.fiscalReceipt,
-					signedFlowKopecks: paymentSignedExactFlowKopecksSql(),
+					signedFlowKopecks: paymentSignedFlowKopecksSql(),
 				}).from(payments).where(
 					and(
 						eq(payments.organizationId, orgId),
 						inArray(payments.status, ["paid", "refunded"]),
 						startDate ? gte(sql`coalesce(${payments.paidAt}, ${payments.createdAt})`, startDate) : sql`true`,
 						endDate ? lte(sql`coalesce(${payments.paidAt}, ${payments.createdAt})`, endDate) : sql`true`,
-						notExists(
-							tx.select({ id: patientInvoices.id })
-								.from(patientInvoices)
-								.where(
-									and(
-										eq(patientInvoices.id, payments.documentId),
-										eq(patientInvoices.organizationId, orgId),
-										inArray(patientInvoices.status, ["voided", "cancelled"]),
-									),
-								),
-						),
+						isNotSandboxPaymentSql(),
+						isNotVoidedOrCancelledInvoicePaymentSql(orgId),
 					),
 				).orderBy(desc(payments.createdAt)).limit(rowLimit);
 				const allPatients = await tx.select({
@@ -277,7 +276,7 @@ export async function registerMarketingRoutes(app: FastifyInstance) {
 					notes: patients.notes,
 					administrativeProfile: patients.administrativeProfile,
 					createdAt: patients.createdAt,
-				}).from(patients).where(eq(patients.organizationId, orgId))
+				}).from(patients).where(and(eq(patients.organizationId, orgId), isNotSandboxPatientSql()))
 					.orderBy(desc(patients.createdAt)).limit(rowLimit);
 				const allCallEvents = await tx.select({
 					id: communicationEvents.id,
@@ -379,7 +378,7 @@ export async function registerMarketingRoutes(app: FastifyInstance) {
 					notes: patients.notes,
 					administrativeProfile: patients.administrativeProfile,
 					createdAt: patients.createdAt,
-				}).from(patients).where(eq(patients.organizationId, orgId))
+				}).from(patients).where(and(eq(patients.organizationId, orgId), isNotSandboxPatientSql()))
 					.orderBy(desc(patients.createdAt)).limit(rowLimit);
 				const allAppts = await tx.select({
 					id: appointments.id,
@@ -388,6 +387,7 @@ export async function registerMarketingRoutes(app: FastifyInstance) {
 				}).from(appointments).where(
 					and(
 						eq(appointments.organizationId, orgId),
+						isNotSandboxAppointmentSql(),
 						startDate ? gte(appointments.startsAt, startDate) : sql`true`,
 						apptEndDate ? lte(appointments.startsAt, apptEndDate) : sql`true`,
 					),
@@ -400,24 +400,15 @@ export async function registerMarketingRoutes(app: FastifyInstance) {
 					parentPaymentId: payments.parentPaymentId,
 					note: payments.note,
 					fiscalReceipt: payments.fiscalReceipt,
-					signedFlowKopecks: paymentSignedExactFlowKopecksSql(),
+					signedFlowKopecks: paymentSignedFlowKopecksSql(),
 				}).from(payments).where(
 					and(
 						eq(payments.organizationId, orgId),
 						inArray(payments.status, ["paid", "refunded"]),
 						startDate ? gte(sql`coalesce(${payments.paidAt}, ${payments.createdAt})`, startDate) : sql`true`,
 						endDate ? lte(sql`coalesce(${payments.paidAt}, ${payments.createdAt})`, endDate) : sql`true`,
-						notExists(
-							tx.select({ id: patientInvoices.id })
-								.from(patientInvoices)
-								.where(
-									and(
-										eq(patientInvoices.id, payments.documentId),
-										eq(patientInvoices.organizationId, orgId),
-										inArray(patientInvoices.status, ["voided", "cancelled"]),
-									),
-								),
-						),
+						isNotSandboxPaymentSql(),
+						isNotVoidedOrCancelledInvoicePaymentSql(orgId),
 					),
 				).orderBy(desc(payments.createdAt)).limit(rowLimit);
 				const allCallEvents = await tx.select({
@@ -525,6 +516,7 @@ export async function registerMarketingRoutes(app: FastifyInstance) {
 				}).from(appointments).where(
 					and(
 						eq(appointments.organizationId, orgId),
+						isNotSandboxAppointmentSql(),
 						startDate ? gte(appointments.startsAt, startDate) : sql`true`,
 						apptEndDate ? lte(appointments.startsAt, apptEndDate) : sql`true`,
 					),
@@ -537,24 +529,15 @@ export async function registerMarketingRoutes(app: FastifyInstance) {
 					parentPaymentId: payments.parentPaymentId,
 					note: payments.note,
 					fiscalReceipt: payments.fiscalReceipt,
-					signedFlowKopecks: paymentSignedExactFlowKopecksSql(),
+					signedFlowKopecks: paymentSignedFlowKopecksSql(),
 				}).from(payments).where(
 					and(
 						eq(payments.organizationId, orgId),
 						inArray(payments.status, ["paid", "refunded"]),
 						startDate ? gte(sql`coalesce(${payments.paidAt}, ${payments.createdAt})`, startDate) : sql`true`,
 						endDate ? lte(sql`coalesce(${payments.paidAt}, ${payments.createdAt})`, endDate) : sql`true`,
-						notExists(
-							tx.select({ id: patientInvoices.id })
-								.from(patientInvoices)
-								.where(
-									and(
-										eq(patientInvoices.id, payments.documentId),
-										eq(patientInvoices.organizationId, orgId),
-										inArray(patientInvoices.status, ["voided", "cancelled"]),
-									),
-								),
-						),
+						isNotSandboxPaymentSql(),
+						isNotVoidedOrCancelledInvoicePaymentSql(orgId),
 					),
 				).orderBy(desc(payments.createdAt)).limit(rowLimit);
 				const allPatients = await tx.select({
@@ -564,7 +547,7 @@ export async function registerMarketingRoutes(app: FastifyInstance) {
 					notes: patients.notes,
 					administrativeProfile: patients.administrativeProfile,
 					createdAt: patients.createdAt,
-				}).from(patients).where(eq(patients.organizationId, orgId))
+				}).from(patients).where(and(eq(patients.organizationId, orgId), isNotSandboxPatientSql()))
 					.orderBy(desc(patients.createdAt)).limit(rowLimit);
 
 				const funnel = calculateOnlineBookingFunnel({
