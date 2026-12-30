@@ -10,6 +10,7 @@ import {
 	visits,
 } from "../../db/schema.js";
 import { isValidUuid } from "../../plugins/idempotencyModules/idempotencyHeaderParser.js";
+import { resolveDuplicatePaymentAlertInTx } from "../../services/daemons/proactiveAlertsRepository.js";
 import {
 	AcquiringConfigError,
 	loadSberbankEcomAdapterForOrganization,
@@ -366,6 +367,13 @@ export async function registerSberbankCancelReconcileRoute(app: FastifyInstance)
 							visitId: lockedTx.visitId,
 						});
 
+						await resolveDuplicatePaymentAlertInTx(tx, {
+							organizationId: orgId,
+							invoiceId: lockedTx.invoiceId,
+							orderIds: [lockedTx.orderId, lockedTx.id],
+							resolutionNote: `Отмена подтверждена банком — задача закрыта (${lockedTx.orderId})`,
+						});
+
 						return {
 							success: true,
 							status: "reversed",
@@ -402,6 +410,21 @@ export async function registerSberbankCancelReconcileRoute(app: FastifyInstance)
 								eq(sberbankTransactions.organizationId, orgId),
 							),
 						);
+
+					if (mappedStatus === "refunded") {
+						const isFullBankRefund =
+							sberStatus.refundedKopecks === undefined ||
+							(lockedTx.amountKopecks > 0n &&
+								sberStatus.refundedKopecks >= lockedTx.amountKopecks);
+						if (isFullBankRefund) {
+							await resolveDuplicatePaymentAlertInTx(tx, {
+								organizationId: orgId,
+								invoiceId: lockedTx.invoiceId,
+								orderIds: [lockedTx.orderId, lockedTx.id],
+								resolutionNote: `Возврат подтверждён банком — задача закрыта (${lockedTx.orderId})`,
+							});
+						}
+					}
 
 					return {
 						success: true,

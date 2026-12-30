@@ -1,6 +1,7 @@
 import { and, eq, sql } from "drizzle-orm";
 import type { TenantDb } from "../../db/rls.js";
 import { fiscalReceiptQueue, patients, payments, sberbankTransactions } from "../../db/schema.js";
+import { resolveDuplicatePaymentAlertInTx } from "../../services/daemons/proactiveAlertsRepository.js";
 import { FiscalReceiptFactory } from "../../services/kkt/FiscalReceiptFactory.js";
 import { resolveEffectiveCashierFullName } from "../../services/kkt/resolveCashierFullName.js";
 import { applyAcquiringCashboxLedgerInTx } from "../cashbox/cashlessAcquiringLedger.js";
@@ -152,6 +153,26 @@ export async function handleSbpWebhookRefund(params: {
 	await reconcileAcquiringRefundInDb(tx, orgId, {
 		invoiceId: invoiceIdToReconcile,
 		visitId: visitIdToReconcile,
+	});
+
+	const resolvedOrderIds: string[] = [];
+	if (lockedSberTx?.orderId) resolvedOrderIds.push(lockedSberTx.orderId);
+	if (lockedSberTx?.id) resolvedOrderIds.push(lockedSberTx.id);
+	let strippedMutationOrderId: string | undefined;
+	if (lockedPayment?.clientMutationId) {
+		const mutId = lockedPayment.clientMutationId.trim();
+		strippedMutationOrderId = mutId.startsWith("sbp:") ? mutId.slice(4) : mutId;
+		if (strippedMutationOrderId.length > 0) {
+			resolvedOrderIds.push(strippedMutationOrderId);
+		}
+	}
+	const refLabel =
+		lockedSberTx?.orderId ?? strippedMutationOrderId ?? lockedPayment?.id ?? "операция";
+	await resolveDuplicatePaymentAlertInTx(tx, {
+		organizationId: orgId,
+		invoiceId: resolvedRefundInvoiceId,
+		orderIds: resolvedOrderIds,
+		resolutionNote: `Возврат СБП подтверждён — задача закрыта (${refLabel})`,
 	});
 
 	return {

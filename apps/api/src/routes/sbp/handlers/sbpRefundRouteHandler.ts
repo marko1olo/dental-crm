@@ -3,6 +3,7 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { withTenantReadCtx, withTenantWriteCtx } from "../../../db/rls.js";
 import { fiscalReceiptQueue, patients, payments, sberbankTransactions } from "../../../db/schema.js";
+import { resolveDuplicatePaymentAlertInTx } from "../../../services/daemons/proactiveAlertsRepository.js";
 import { requireResolvedOrganizationId } from "../../../security/tenantContext.js";
 import { createSbpBankAdapter } from "../../../services/sbp/sbpBankAdapters.js";
 import { extractIdempotencyKey, isValidUuid } from "../../../utils/httpIdempotency.js";
@@ -324,6 +325,22 @@ export async function handleRefundSbpQr(
 			invoiceId: invoiceIdToReconcile,
 			visitId: visitIdToReconcile,
 		});
+
+		if (isFullRefund) {
+			const resolvedOrderIds = [operationId];
+			if (lookup.sberTx?.orderId) resolvedOrderIds.push(lookup.sberTx.orderId);
+			if (lookup.sberTx?.id) resolvedOrderIds.push(lookup.sberTx.id);
+			if (lockedPay?.clientMutationId) {
+				const mutId = lockedPay.clientMutationId.trim();
+				resolvedOrderIds.push(mutId.startsWith("sbp:") ? mutId.slice(4) : mutId);
+			}
+			await resolveDuplicatePaymentAlertInTx(tx, {
+				organizationId: orgId,
+				invoiceId: resolvedRefundInvoiceId,
+				orderIds: resolvedOrderIds,
+				resolutionNote: `Полный возврат СБП проведён — задача закрыта (${operationId})`,
+			});
+		}
 
 		return { error: null };
 	});

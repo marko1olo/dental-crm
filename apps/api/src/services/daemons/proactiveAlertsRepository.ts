@@ -375,6 +375,90 @@ export async function acknowledgeProactiveClinicalAlertInTx(
 	return updated ?? null;
 }
 
+export interface ResolveDuplicatePaymentAlertParams {
+	readonly organizationId: string;
+	readonly invoiceId?: string | null | undefined;
+	readonly orderIds: readonly string[];
+	readonly resolvedAt?: Date | undefined;
+	readonly resolutionNote?: string | undefined;
+	readonly resolvedReason?: string | undefined;
+}
+
+/**
+ * Resolves active `duplicate_payment_conflict` alerts inside a caller-owned PG18 TX
+ * strictly for the refunded/reversed transaction (`orderId` / `sberTxId` / `sbpTransactionId`).
+ * Preserves existing `payloadJson` metadata (`taskCode`, `targetRoles`, `amountKopecks`, etc.)
+ * and never touches already-resolved rows or unrelated orders/domains.
+ */
+export async function resolveDuplicatePaymentAlertInTx(
+	tx: TenantDb,
+	params: ResolveDuplicatePaymentAlertParams,
+): Promise<number> {
+	if (!isUuid(params.organizationId)) return 0;
+
+	const cleanOrderIds = Array.from(
+		new Set(
+			params.orderIds
+				.map((id) => (typeof id === "string" ? id.trim() : ""))
+				.filter((id) => id.length > 0),
+		),
+	);
+	if (cleanOrderIds.length === 0) return 0;
+
+	const cleanInvoiceId =
+		typeof params.invoiceId === "string" && params.invoiceId.trim().length > 0
+			? params.invoiceId.trim()
+			: null;
+	const resolvedAt = params.resolvedAt ?? new Date();
+	const mergePatch: Record<string, unknown> = {
+		resolvedReason: params.resolvedReason?.trim() || "duplicate_payment_refunded",
+		resolvedAt: resolvedAt.toISOString(),
+	};
+	if (params.resolutionNote && params.resolutionNote.trim().length > 0) {
+		mergePatch.resolutionNote = params.resolutionNote.trim().slice(0, 500);
+	}
+
+	const orderSqlList = sql.join(
+		cleanOrderIds.map((id) => sql`${id}`),
+		sql`, `,
+	);
+	const payloadOrderMatch = sql`(${proactiveClinicalAlerts.payloadJson}->>'sberTxOrderId' IN (${orderSqlList}) OR ${proactiveClinicalAlerts.payloadJson}->>'sbpTransactionId' IN (${orderSqlList}) OR ${proactiveClinicalAlerts.payloadJson}->>'sberTxId' IN (${orderSqlList}))`;
+
+	const targetMatch = cleanInvoiceId
+		? or(
+				inArray(
+					proactiveClinicalAlerts.dedupeKey,
+					cleanOrderIds.map((oid) => `dup_sbp:${cleanInvoiceId}:${oid}`),
+				),
+				and(
+					sql`${proactiveClinicalAlerts.payloadJson}->>'invoiceId' = ${cleanInvoiceId}`,
+					payloadOrderMatch,
+				),
+			)
+		: payloadOrderMatch;
+
+	if (!targetMatch) return 0;
+
+	const updated = await tx
+		.update(proactiveClinicalAlerts)
+		.set({
+			status: "resolved",
+			payloadJson: sql`coalesce(${proactiveClinicalAlerts.payloadJson}, '{}'::jsonb) || ${JSON.stringify(mergePatch)}::jsonb`,
+			updatedAt: resolvedAt,
+		})
+		.where(
+			and(
+				eq(proactiveClinicalAlerts.organizationId, params.organizationId),
+				eq(proactiveClinicalAlerts.alertDomain, "duplicate_payment_conflict"),
+				eq(proactiveClinicalAlerts.status, "active"),
+				targetMatch,
+			),
+		)
+		.returning({ id: proactiveClinicalAlerts.id });
+
+	return updated.length;
+}
+
 export async function acknowledgeProactiveClinicalAlert(
 	organizationId: string,
 	alertId: string,

@@ -12,6 +12,7 @@ import {
 	sberbankTransactions,
 	visits,
 } from "../../db/schema.js";
+import { resolveDuplicatePaymentAlertInTx } from "../../services/daemons/proactiveAlertsRepository.js";
 import { FiscalReceiptFactory } from "../../services/kkt/FiscalReceiptFactory.js";
 import { resolveEffectiveCashierFullName } from "../../services/kkt/resolveCashierFullName.js";
 import { isValidUuid } from "../../plugins/idempotencyModules/idempotencyHeaderParser.js";
@@ -287,6 +288,16 @@ export async function registerSberbankWebhookRoutes(app: FastifyInstance): Promi
 				await reconcileAcquiringRefundInDb(tx, lockedTx.organizationId, {
 					invoiceId: lockedTx.invoiceId,
 					visitId: lockedTx.visitId,
+				});
+
+				await resolveDuplicatePaymentAlertInTx(tx, {
+					organizationId: lockedTx.organizationId,
+					invoiceId: lockedTx.invoiceId,
+					orderIds: [lockedTx.orderId, lockedTx.id],
+					resolutionNote:
+						terminalStatus === "refunded"
+							? `Возврат подтверждён банком — задача закрыта (${lockedTx.orderId})`
+							: `Отмена подтверждена банком — задача закрыта (${lockedTx.orderId})`,
 				});
 
 				return {
