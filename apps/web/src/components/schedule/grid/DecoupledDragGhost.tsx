@@ -212,7 +212,7 @@ export const DecoupledDragGhost: React.FC = React.memo(
         {/* Ghost Header: Grip, Time, Duration & CITO */}
         <div className="flex items-center justify-between gap-1.5 pb-1.5 mb-1.5 border-b border-[var(--line)]">
           <div className="flex items-center gap-1 min-w-0">
-            <GripVertical size={13} className="text-[var(--teal)] shrink-0" />
+            <GripVertical size={13} className="text-[var(--teal-text)] shrink-0" />
             <span className="text-[11px] font-bold text-[var(--primary-text,var(--teal))] truncate">
               {dragData?.timeRange || "Перенос записи"}
             </span>

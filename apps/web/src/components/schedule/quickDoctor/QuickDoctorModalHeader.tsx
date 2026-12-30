@@ -28,7 +28,7 @@ export function QuickDoctorModalHeader({ selectedColor, onClose }: QuickDoctorMo
 				<div>
 					<h2
 						id="quick-add-doctor-modal-title"
-						className="text-base sm:text-lg font-bold tracking-tight text-[var(--ink,#0f172a)]"
+						className="text-base sm:text-lg font-bold tracking-tight text-[var(--ink)]"
 					>
 						Добавить врача в расписание
 					</h2>
@@ -42,7 +42,7 @@ export function QuickDoctorModalHeader({ selectedColor, onClose }: QuickDoctorMo
 				variant="ghost"
 				size="md"
 				onClick={onClose}
-				className="rounded-xl text-[var(--muted,#64748b)] hover:border-[var(--line,#e2e8f0)] hover:bg-[var(--paper,#ffffff)] hover:text-[var(--ink,#0f172a)]"
+				className="rounded-xl text-[var(--muted,#64748b)] hover:border-[var(--line,#e2e8f0)] hover:bg-[var(--paper,#ffffff)] hover:text-[var(--ink)]"
 				aria-label="Закрыть окно"
 				data-testid="quick-doctor-close-btn"
 				style={{ minHeight: "44px", minWidth: "44px" }}

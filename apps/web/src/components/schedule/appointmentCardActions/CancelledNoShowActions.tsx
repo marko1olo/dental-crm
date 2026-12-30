@@ -37,7 +37,7 @@ export function CancelledNoShowActions({
 						e.stopPropagation();
 						repeatAppointment?.(appointment);
 					}}
-					className="border-[var(--primary)]/40 bg-[var(--primary-soft)] text-[var(--primary)]"
+					className="border-[var(--primary)]/40 bg-[var(--primary-soft)] text-[var(--primary-text)]"
 					title="Записать на другое время (Клавиша R)"
 					data-testid="appointment-action-repeat-btn"
 					leftIcon={<CalendarCheck />}

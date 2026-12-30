@@ -49,7 +49,7 @@ export const PatientRadiologyTab: React.FC<PatientRadiologyTabProps> = ({
 
 			{logic.isLoading ? (
 				<div className="flex items-center justify-center p-12 text-[var(--muted)] gap-2">
-					<RefreshCw className="w-4 h-4 animate-spin text-[var(--primary)]" />
+					<RefreshCw className="w-4 h-4 animate-spin text-[var(--primary-text)]" />
 					<span className="text-xs font-semibold">Загрузка снимков пациента...</span>
 				</div>
 			) : logic.error ? (

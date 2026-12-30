@@ -14,7 +14,7 @@ export function ScheduleDayZeroBanner({
     <div className="h-6 sm:h-7 min-h-[24px] max-h-7 px-2.5 rounded-md bg-[var(--paper-soft)] border border-[var(--line)] flex items-center gap-2 text-xs text-[var(--ink)]">
       <CalendarCheck
         size={12}
-        className="text-[var(--teal,var(--brand-primary))] shrink-0"
+        className="text-[var(--teal-text)] shrink-0"
         aria-hidden="true"
       />
       <span className="font-semibold text-[var(--ink)] truncate">

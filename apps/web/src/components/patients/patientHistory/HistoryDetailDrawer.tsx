@@ -59,7 +59,7 @@ export const HistoryDetailDrawer: React.FC<HistoryDetailDrawerProps> = React.mem
 					<div className="flex flex-wrap items-center gap-2 p-2.5 rounded-lg bg-[var(--paper-soft)] border border-[var(--line)]">
 						{visit.toothNumber ? (
 							<span className="clinical-pill clinical-pill-tooth">
-								<ToothMolar className="w-3.5 h-3.5 text-[var(--teal)]" />
+								<ToothMolar className="w-3.5 h-3.5 text-[var(--teal-text)]" />
 								<span>Зуб {visit.toothNumber}</span>
 							</span>
 						) : (

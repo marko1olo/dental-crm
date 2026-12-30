@@ -33,7 +33,7 @@ export function PatientPassportAddressStep({
 			}}
 		>
 			<summary
-				className="create-patient-doc-toggle-btn text-xs font-bold text-[var(--teal)] hover:underline inline-flex items-center gap-1.5 min-h-[36px] bg-transparent border-0 cursor-pointer select-none list-none"
+				className="create-patient-doc-toggle-btn text-xs font-bold text-[var(--teal-text)] hover:underline inline-flex items-center gap-1.5 min-h-[36px] bg-transparent border-0 cursor-pointer select-none list-none"
 				onClick={(e) => {
 					e.preventDefault();
 					onToggleDocFields();

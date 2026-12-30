@@ -40,7 +40,7 @@ export function buildQuickActionDefs(patientName: string): QuickActionDef[] {
 			icon: <UserCheck size={13} className="shrink-0 text-current" />,
 			title: `Отметить прибытие: ${patientName} в клинике (Клавиша 1)`,
 			activeClass:
-				"bg-[var(--teal)] text-white font-bold shadow-2xs border-[var(--teal)]",
+				"bg-[var(--primary)] text-white font-bold shadow-2xs border-[var(--primary)]",
 		},
 		{
 			key: "in_treatment",
@@ -50,7 +50,7 @@ export function buildQuickActionDefs(patientName: string): QuickActionDef[] {
 			icon: <CalendarCheck size={13} className="shrink-0 text-current" />,
 			title: `Отметить: ${patientName} в кресле у врача (Клавиша 2)`,
 			activeClass:
-				"bg-[var(--teal)] text-white font-bold shadow-2xs border-[var(--teal)]",
+				"bg-[var(--primary)] text-white font-bold shadow-2xs border-[var(--primary)]",
 		},
 		{
 			key: "completed",
@@ -70,7 +70,7 @@ export function buildQuickActionDefs(patientName: string): QuickActionDef[] {
 			icon: <PhoneCall size={13} className="shrink-0 text-current" />,
 			title: `Подтвердить запись: звонок или SMS для ${patientName}`,
 			activeClass:
-				"bg-[var(--teal)] text-white font-bold shadow-2xs border-[var(--teal)]",
+				"bg-[var(--primary)] text-white font-bold shadow-2xs border-[var(--primary)]",
 		},
 		{
 			key: "late",

@@ -308,8 +308,8 @@ export const TreatmentPlansTab: React.FC<TreatmentPlansTabProps> = React.memo(
 					className={`treatment-plans-tab flex flex-col items-center justify-center p-8 sm:p-12 text-center rounded-2xl border border-[var(--line)] bg-[var(--paper)] ${className}`}
 					data-testid="treatment-plans-tab-loading"
 				>
-					<div className="w-12 h-12 rounded-2xl bg-[var(--teal)]/10 text-[var(--teal,var(--brand-primary))] flex items-center justify-center mb-3">
-						<RefreshCw className="w-6 h-6 animate-spin text-[var(--teal)]" />
+					<div className="w-12 h-12 rounded-2xl bg-[var(--teal-soft)] text-[var(--teal-text)] flex items-center justify-center mb-3">
+						<RefreshCw className="w-6 h-6 animate-spin text-[var(--teal-text)]" />
 					</div>
 					<h3 className="text-sm font-bold text-[var(--ink)] mb-1">
 						Загрузка планов лечения...
@@ -358,7 +358,7 @@ export const TreatmentPlansTab: React.FC<TreatmentPlansTabProps> = React.memo(
 					className={`treatment-plans-tab flex flex-col items-center justify-center p-8 sm:p-12 text-center rounded-2xl border border-[var(--line)] bg-[var(--paper)] ${className}`}
 					data-testid="treatment-plans-tab-empty"
 				>
-					<div className="w-14 h-14 rounded-2xl bg-[var(--teal)]/10 text-[var(--teal,var(--brand-primary))] flex items-center justify-center mb-4">
+					<div className="w-14 h-14 rounded-2xl bg-[var(--teal-soft)] text-[var(--teal-text)] flex items-center justify-center mb-4">
 						<ClipboardList className="w-7 h-7" />
 					</div>
 					<h3 className="text-base sm:text-lg font-bold text-[var(--ink)] mb-1">
@@ -400,7 +400,7 @@ export const TreatmentPlansTab: React.FC<TreatmentPlansTabProps> = React.memo(
 					<div className="space-y-1.5 sm:space-y-2">
 						<div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2 min-w-0">
 							<div className="flex items-center gap-2 min-w-0 flex-1 lg:min-w-[200px]">
-								<div className="hidden sm:block p-2 rounded-xl bg-[var(--teal)]/10 text-[var(--teal,var(--brand-primary))] shrink-0">
+								<div className="hidden sm:block p-2 rounded-xl bg-[var(--teal-soft)] text-[var(--teal-text)] shrink-0">
 									<Sparkles className="w-4 h-4" />
 								</div>
 								<div className="min-w-0 flex-1">

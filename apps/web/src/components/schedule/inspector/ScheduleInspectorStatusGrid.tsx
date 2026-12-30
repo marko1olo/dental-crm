@@ -16,7 +16,7 @@ export const ScheduleInspectorStatusGrid: React.FC<ScheduleInspectorStatusGridPr
   onQuickStatusChange,
 }) => {
   const activeChipClass =
-    "bg-[var(--primary-soft)] text-[var(--primary)] border-[var(--primary)]/60 font-semibold shadow-2xs";
+    "bg-[var(--primary-soft)] text-[var(--primary-text)] border-[var(--primary)]/60 font-semibold shadow-2xs";
   const btnLayoutClass = "!px-1.5 !gap-1";
 
   return (

@@ -42,7 +42,7 @@ export const DoctorChairScheduleHeader: React.FC<DoctorChairScheduleHeaderProps>
 			{!hideHeaderBar && (
 				<div className="flex items-center justify-between gap-3 border-b border-[var(--line)] pb-3">
 					<div className="flex items-center gap-2.5">
-						<div className="w-10 h-10 rounded-2xl bg-[var(--primary-soft)] border border-[var(--primary)]/30 flex items-center justify-center text-[var(--primary)] shrink-0">
+						<div className="w-10 h-10 rounded-2xl bg-[var(--primary-soft)] border border-[var(--primary)]/30 flex items-center justify-center text-[var(--primary-text)] shrink-0">
 							<DentalChairUnit size={20} />
 						</div>
 						<div className="min-w-0">
@@ -74,7 +74,7 @@ export const DoctorChairScheduleHeader: React.FC<DoctorChairScheduleHeaderProps>
 					data-testid="solo-doctor-quick-anchor-card"
 				>
 					<div className="flex items-center gap-2 min-w-0">
-						<Zap className="w-5 h-5 text-[var(--primary)] shrink-0" />
+						<Zap className="w-5 h-5 text-[var(--primary-text)] shrink-0" />
 						<div className="min-w-0">
 							<span className="text-xs font-bold text-[var(--ink)] block">
 								Соло-врач:
@@ -90,7 +90,7 @@ export const DoctorChairScheduleHeader: React.FC<DoctorChairScheduleHeaderProps>
 						onClick={onSoloDoctorQuickAnchor}
 						data-testid="btn-solo-doctor-quick-anchor"
 						leftIcon={<Check />}
-						className="border-[var(--primary)]/40 text-[var(--primary)] shrink-0"
+						className="border-[var(--primary)]/40 text-[var(--primary-text)] shrink-0"
 					>
 						Закрепить меня
 					</DenteButton>

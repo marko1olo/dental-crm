@@ -134,7 +134,7 @@ export function UrgentScheduleRequestsWidget({
 				>
 					<div className="font-semibold text-xs flex items-center justify-between gap-2">
 						<div className="flex items-center gap-1.5 min-w-0">
-							<User size={14} className="text-[var(--teal)] shrink-0" />
+							<User size={14} className="text-[var(--teal-text)] shrink-0" />
 							<span className="truncate font-bold text-sm text-[var(--ink)]">{r.patientName}</span>
 						</div>
 						<span
@@ -158,7 +158,7 @@ export function UrgentScheduleRequestsWidget({
 							<strong style={{ color: "var(--ink)" }}>{r.urgencyLevel}</strong>
 						</div>
 						<div className="flex items-center gap-1">
-							<Stethoscope size={13} className="text-[var(--teal)] shrink-0" />
+							<Stethoscope size={13} className="text-[var(--teal-text)] shrink-0" />
 							<span>Врач: </span>
 							<span style={{ color: "var(--ink)" }}>
 								{r.doctorName || "Любой свободный дежурный врач"}
@@ -196,7 +196,7 @@ export function UrgentScheduleRequestsWidget({
 							variant="secondary"
 							size="md"
 							onClick={() => handleResolve(r.id)}
-							leftIcon={<Check size={14} className="text-[var(--teal)] shrink-0" />}
+							leftIcon={<Check size={14} className="text-[var(--teal-text)] shrink-0" />}
 							className="min-h-[44px]"
 							data-testid={`urgent-request-resolve-btn-${r.id}`}
 							title="Отметить обращение решенным"

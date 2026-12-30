@@ -642,7 +642,7 @@ export const PatientCardModal: React.FC<PatientCardModalProps> = React.memo(func
 							<div className="p-2 sm:p-3 space-y-3" data-testid="patient-anamnesis-compact-card">
 								<div className="rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] p-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
 									<div className="flex items-start gap-2.5 min-w-0">
-										<ShieldCheck className="w-5 h-5 shrink-0 text-[var(--primary)] mt-0.5" />
+										<ShieldCheck className="w-5 h-5 shrink-0 text-[var(--primary-text)] mt-0.5" />
 										<div className="space-y-1 min-w-0">
 											<div className="text-sm font-semibold text-[var(--ink)]">
 												{safetyProfile.allergies?.trim() || safetyProfile.customAllergyNotes?.trim()

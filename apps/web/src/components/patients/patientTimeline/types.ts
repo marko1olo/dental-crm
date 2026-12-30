@@ -98,7 +98,7 @@ export function getModalityColor(modality: string | null | undefined): {
 		return { label: "ПАНОРАМА", bg: "rgba(6, 182, 212, 0.18)", text: "#06b6d4", border: "rgba(6, 182, 212, 0.4)" };
 	}
 	if (norm.includes("stl") || norm.includes("ply") || norm.includes("obj") || norm.includes("scan") || norm.includes("скан")) {
-		return { label: "3D-СКАН", bg: "rgba(13, 148, 136, 0.18)", text: "#2dd4bf", border: "rgba(13, 148, 136, 0.4)" };
+		return { label: "3D-СКАН", bg: "rgba(13, 148, 136, 0.18)", text: "var(--palette-teal-300)", border: "rgba(13, 148, 136, 0.4)" };
 	}
 	if (norm.includes("cbct") || norm.includes("3d") || norm.includes("кт")) {
 		return { label: "КЛКТ 3D", bg: "rgba(99, 102, 241, 0.18)", text: "#818cf8", border: "rgba(99, 102, 241, 0.4)" };

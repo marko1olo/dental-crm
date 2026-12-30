@@ -39,7 +39,7 @@ export const PatientRowContextMenu: React.FC<PatientRowContextMenuProps> = ({
 			title={`Открыть приём и карту: ${patient.fullName}`}
 			data-testid={`patient-row-chart-btn-${patient.id}`}
 			onClick={() => { onClose(); onSelectPatient(patient.id); onOpenVisit(patient); }}
-			leftIcon={<FileText size={14} className="text-[var(--teal,var(--brand-primary))] shrink-0" />}
+			leftIcon={<FileText size={14} className="text-[var(--teal-text)] shrink-0" />}
 		>
 			<span>В карту (Приём)</span>
 		</DenteButton>
@@ -65,7 +65,7 @@ export const PatientRowContextMenu: React.FC<PatientRowContextMenuProps> = ({
 			className="w-full justify-start text-left px-2.5 text-xs font-medium hover:bg-[var(--teal-soft)] hover:text-[var(--primary-text)] gap-2"
 			role="menuitem"
 			onClick={() => { onClose(); onSelectPatient(patient.id); onOpenPatientCard(patient); }}
-			leftIcon={<UserCheck size={14} className="text-[var(--teal)] shrink-0" />}
+			leftIcon={<UserCheck size={14} className="text-[var(--teal-text)] shrink-0" />}
 		>
 			<span>Паспортная карточка</span>
 		</DenteButton>

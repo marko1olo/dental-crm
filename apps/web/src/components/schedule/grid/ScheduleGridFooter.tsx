@@ -40,7 +40,7 @@ export function ScheduleGridFooter({
             <span className="font-semibold text-[var(--ink)] flex items-center gap-1.5 whitespace-nowrap">
               <CalendarCheck
                 size={14}
-                className="text-[var(--teal,var(--brand-primary))] shrink-0"
+                className="text-[var(--teal-text)] shrink-0"
               />
               {`Загрузка клиники: ${countLabel(
                 dailyTally.totalAppointmentsCount,
@@ -56,7 +56,7 @@ export function ScheduleGridFooter({
           </>
         ) : (
           <span className="flex items-center gap-1.5 whitespace-nowrap">
-            <Clock size={13} className="text-[var(--teal)] shrink-0" />
+            <Clock size={13} className="text-[var(--teal-text)] shrink-0" />
             <span>
               {`${effectiveChairs.length} ${countLabel(
                 effectiveChairs.length,
@@ -108,7 +108,7 @@ export function ScheduleGridFooter({
             size="sm"
             onClick={onToggleInspector}
             className={`h-7 min-h-[28px] px-2 text-[11px] ${
-              isInspectorOpen ? "text-[var(--primary)] border-[var(--primary)]/40 bg-[var(--primary-soft)]" : ""
+              isInspectorOpen ? "text-[var(--primary-text)] border-[var(--primary)]/40 bg-[var(--primary-soft)]" : ""
             }`}
             title={
               isInspectorOpen

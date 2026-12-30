@@ -146,9 +146,9 @@ export const AppointmentProcedureBadge: React.FC<AppointmentProcedureBadgeProps>
 			{procedureLabel && (
 				<div className="flex items-center gap-1.5 min-w-0 max-w-full">
 					{hasAnyTeeth ? (
-						<DentalToothIcon size={12} className="shrink-0 text-[var(--primary)] opacity-85" />
+						<DentalToothIcon size={12} className="shrink-0 text-[var(--primary-text)] opacity-85" />
 					) : (
-						<Stethoscope size={12} className="shrink-0 text-[var(--primary)] opacity-85" />
+						<Stethoscope size={12} className="shrink-0 text-[var(--primary-text)] opacity-85" />
 					)}
 					<span
 						className="font-medium text-xs text-[var(--ink)] truncate min-w-0 leading-tight"
@@ -163,7 +163,7 @@ export const AppointmentProcedureBadge: React.FC<AppointmentProcedureBadgeProps>
 				<div className="flex items-center gap-1 min-w-0 flex-wrap">
 					{compactTeethBadge && (
 						<span
-							className="px-1.5 py-0.2 rounded-md text-[11px] leading-4 font-semibold bg-[var(--primary-soft)] text-[var(--primary)] border border-[var(--primary)]/25 shrink-0"
+							className="px-1.5 py-0.2 rounded-md text-[11px] leading-4 font-semibold bg-[var(--primary-soft)] text-[var(--primary-text)] border border-[var(--primary)]/25 shrink-0"
 							title={fullTeethTitle}
 							data-testid="appointment-teeth-badge"
 						>

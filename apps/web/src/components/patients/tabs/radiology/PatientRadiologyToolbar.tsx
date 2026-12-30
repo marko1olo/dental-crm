@@ -23,7 +23,7 @@ export const PatientRadiologyToolbar: React.FC<PatientRadiologyToolbarProps> = (
 	return (
 		<div className="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)]">
 			<div className="flex items-center gap-2.5 min-w-0">
-				<div className="w-8 h-8 rounded-lg bg-[var(--primary)]/10 text-[var(--primary)] border border-[var(--primary)]/20 flex items-center justify-center shrink-0">
+				<div className="w-8 h-8 rounded-lg bg-[var(--teal-soft)] text-[var(--primary-text)] border border-[var(--primary)]/20 flex items-center justify-center shrink-0">
 					<Scan className="w-4 h-4" />
 				</div>
 				<div>

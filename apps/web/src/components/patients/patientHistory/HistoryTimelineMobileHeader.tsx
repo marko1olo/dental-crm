@@ -43,7 +43,7 @@ export const HistoryTimelineMobileHeader: React.FC<HistoryTimelineMobileHeaderPr
 				</div>
 				<span className={`clinical-row-chevron-badge ${isExpanded ? "expanded" : ""}`} aria-hidden="true">
 					{isExpanded ? (
-						<ChevronDown className="w-4 h-4 text-[var(--teal)]" />
+						<ChevronDown className="w-4 h-4 text-[var(--teal-text)]" />
 					) : (
 						<ChevronRight className="w-4 h-4" />
 					)}
@@ -61,7 +61,7 @@ export const HistoryTimelineMobileHeader: React.FC<HistoryTimelineMobileHeaderPr
 				</div>
 				{visit.toothNumber && (
 					<span className="clinical-pill-tooth shrink-0" data-testid={`mobile-pill-tooth-${visit.toothNumber}`}>
-						<ToothMolar className="w-3.5 h-3.5 text-[var(--teal)]" />
+						<ToothMolar className="w-3.5 h-3.5 text-[var(--teal-text)]" />
 						<span>Зуб {visit.toothNumber}</span>
 					</span>
 				)}

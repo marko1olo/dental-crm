@@ -76,7 +76,7 @@ export function ScheduleSwapPreviewModal({
 						<div className="text-xs text-[var(--muted)]">
 							Было: <span className="font-mono text-[var(--ink)]">{sourceTimeRange}</span>
 						</div>
-						<div className="text-xs text-[var(--primary)] font-semibold">
+						<div className="text-xs text-[var(--primary-text)] font-semibold">
 							Станет: <span className="font-mono">{targetTimeRange}</span>
 						</div>
 					</div>
@@ -87,7 +87,7 @@ export function ScheduleSwapPreviewModal({
 						<div className="text-xs text-[var(--muted)]">
 							Было: <span className="font-mono text-[var(--ink)]">{targetTimeRange}</span>
 						</div>
-						<div className="text-xs text-[var(--primary)] font-semibold">
+						<div className="text-xs text-[var(--primary-text)] font-semibold">
 							Станет: <span className="font-mono">{sourceTimeRange}</span>
 						</div>
 					</div>

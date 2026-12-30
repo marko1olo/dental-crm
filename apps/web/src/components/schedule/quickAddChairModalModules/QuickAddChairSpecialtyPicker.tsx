@@ -14,7 +14,7 @@ export function QuickAddChairSpecialtyPicker({
 		<div className="space-y-1.5">
 			<label
 				htmlFor="chair-specialty-presets"
-				className="block text-xs font-semibold text-[var(--ink,#0f172a)] mb-1"
+				className="block text-xs font-semibold text-[var(--ink)] mb-1"
 			>
 				Специализация установки
 			</label>
@@ -31,11 +31,11 @@ export function QuickAddChairSpecialtyPicker({
 						style={{ minHeight: "44px" }}
 						className={`min-h-[44px] justify-start rounded-xl text-left ${
 							selectedSpecialty === spec.id
-								? "border-[var(--teal,#0d9488)] bg-[var(--teal-soft,#f0fdfa)] shadow-xs"
+								? "border-[var(--teal)] bg-[var(--teal-soft)] shadow-xs"
 								: "hover:bg-[var(--paper-soft,#f8fafc)]"
 						}`}
 					>
-						<span className="text-xs font-semibold text-[var(--ink,#0f172a)]">{spec.label}</span>
+						<span className="text-xs font-semibold text-[var(--ink)]">{spec.label}</span>
 					</DenteButton>
 				))}
 			</div>

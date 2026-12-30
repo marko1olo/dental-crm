@@ -51,7 +51,7 @@ export const TreatmentPlansSavedListSelector: React.FC<TreatmentPlansSavedListSe
 					variant="ghost"
 					size="sm"
 					onClick={onNewPlan}
-					className="text-[var(--teal)] hover:underline font-semibold"
+					className="text-[var(--teal-text)] hover:underline font-semibold"
 					data-testid="btn-new-plan-selector"
 					leftIcon={<Plus className="w-3.5 h-3.5 shrink-0" />}
 				>
@@ -75,7 +75,7 @@ export const TreatmentPlansSavedListSelector: React.FC<TreatmentPlansSavedListSe
 							onClick={() => onSelectPlan(pl.id)}
 							className={`min-h-[44px] h-auto px-3.5 py-2 text-xs font-semibold rounded-xl text-left shrink-0 justify-start gap-2.5 ${
 								isCurrent
-									? "border-[var(--teal,var(--brand-primary))] bg-[var(--teal)]/10 text-[var(--ink)] ring-1 ring-[var(--teal)]/40 shadow-xs"
+									? "border-[var(--teal,var(--brand-primary))] bg-[var(--teal-soft)] text-[var(--ink)] ring-1 ring-[var(--teal)]/40 shadow-xs"
 									: "bg-[var(--paper-soft)] text-[var(--muted)] hover:text-[var(--ink)]"
 							}`}
 						>

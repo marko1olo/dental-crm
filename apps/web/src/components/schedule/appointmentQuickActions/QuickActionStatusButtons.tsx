@@ -70,7 +70,7 @@ export function QuickActionStatusButtons({
 						className={`quick-action-pill min-h-[44px] min-w-[44px] rounded-xl select-none duration-150 active:scale-95 aria-busy:opacity-50 aria-disabled:opacity-50 aria-disabled:cursor-not-allowed focus:outline-none focus:ring-2 focus:ring-[var(--teal)] ${
 							isCurrent
 								? "shadow-2xs font-bold"
-								: "hover:border-[var(--teal,var(--brand-primary))] hover:bg-[var(--paper-soft)] hover:text-[var(--teal,var(--brand-primary))]"
+								: "hover:border-[var(--teal)] hover:bg-[var(--paper-soft)] hover:text-[var(--teal-text)]"
 						}`}
 						title={
 							isLocked

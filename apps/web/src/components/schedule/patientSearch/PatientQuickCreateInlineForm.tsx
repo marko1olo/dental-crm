@@ -29,7 +29,7 @@ export const PatientQuickCreateInlineForm: React.FC<Props> = ({
 		>
 			<div className="flex items-center justify-between gap-2">
 				<div className="flex items-center gap-2 text-xs font-bold text-[var(--ink)]">
-					<UserPlus className="w-4 h-4 text-[var(--primary)] shrink-0" />
+					<UserPlus className="w-4 h-4 text-[var(--primary-text)] shrink-0" />
 					<span>Быстрое создание пациента: ФИО и телефон</span>
 				</div>
 				<DenteButton

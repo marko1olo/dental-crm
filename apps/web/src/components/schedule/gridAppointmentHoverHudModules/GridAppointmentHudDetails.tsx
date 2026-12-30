@@ -63,7 +63,7 @@ export function GridAppointmentHudDetails({
 		<div className="space-y-1.5 text-xs text-[var(--ink)]">
 			<div className="flex items-center justify-between text-[11px] text-[var(--muted)]">
 				<span className="flex items-center gap-1 font-semibold text-[var(--ink)]">
-					<Clock className="w-3.5 h-3.5 text-[var(--teal,#0d9488)] shrink-0" />
+					<Clock className="w-3.5 h-3.5 text-[var(--teal-text)] shrink-0" />
 					<span>
 						{aStart} – {aEnd}
 					</span>
@@ -73,7 +73,7 @@ export function GridAppointmentHudDetails({
 
 			{docObj && (
 				<div className="flex items-center gap-1.5 text-[11px] text-[var(--muted)]">
-					<Stethoscope className="w-3.5 h-3.5 shrink-0 text-[var(--teal,#0d9488)]" />
+					<Stethoscope className="w-3.5 h-3.5 shrink-0 text-[var(--teal-text)]" />
 					<span className="truncate">{docObj.fullName || docObj.name}</span>
 				</div>
 			)}

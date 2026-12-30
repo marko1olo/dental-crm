@@ -68,7 +68,7 @@ export function PatientOverviewTab(props: PatientOverviewTabProps = {}) {
 					>
 						<summary className="cursor-pointer font-bold text-xs flex items-center justify-between text-[var(--ink)]">
 							<span className="flex items-center gap-2">
-								<History size={15} className="text-[var(--teal)] shrink-0" aria-hidden="true" />
+								<History size={15} className="text-[var(--teal-text)] shrink-0" aria-hidden="true" />
 								<span>История коммуникаций и CRM</span>
 							</span>
 							<span className="text-xs text-[var(--muted)] font-normal">Развернуть ▾</span>

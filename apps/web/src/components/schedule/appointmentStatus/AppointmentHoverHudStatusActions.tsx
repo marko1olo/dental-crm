@@ -35,7 +35,7 @@ export function AppointmentHoverHudStatusActions({
           clinicalAutonomy
           data-testid="hover-start-visit-btn"
           id={`timeline-hover-start-visit-${appointment.id}`}
-          className="border-[var(--primary)]/50 text-[var(--primary)] hover:bg-[var(--primary-soft)] font-semibold"
+          className="border-[var(--primary)]/50 text-[var(--primary-text)] hover:bg-[var(--primary-soft)] font-semibold"
           onClick={(e) => {
             e.stopPropagation();
             onCloseHover();

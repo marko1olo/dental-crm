@@ -69,7 +69,7 @@ export function QuickDurationAndSlotsSection({
     <div className="space-y-2 sm:space-y-1.5">
       <div className="flex items-center justify-between gap-3">
         <label className="text-xs font-bold text-[var(--muted)] flex items-center gap-1.5 whitespace-nowrap min-w-0">
-          <Clock size={14} className="text-[var(--primary)] shrink-0" />
+          <Clock size={14} className="text-[var(--primary-text)] shrink-0" />
           <span className="whitespace-nowrap">Время и длительность</span>
         </label>
         <DenteButton

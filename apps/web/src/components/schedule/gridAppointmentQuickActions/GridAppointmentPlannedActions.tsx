@@ -83,7 +83,7 @@ export function GridAppointmentPlannedActions({
 						variant="secondary"
 						size="sm"
 						onClick={handleStartTreatment}
-						className={`${SCHEDULE_CARD_ICON_CONTROL_CLASS} text-[var(--primary)] border-[var(--primary)]/40`}
+						className={`${SCHEDULE_CARD_ICON_CONTROL_CLASS} text-[var(--primary-text)] border-[var(--primary)]/40`}
 						title="Начать приём у кресла"
 						aria-label="Приём"
 						data-testid={`dente-quick-start-treatment-${a.id}`}
@@ -98,7 +98,7 @@ export function GridAppointmentPlannedActions({
 					variant="secondary"
 					size="sm"
 					onClick={handleInviteToChair}
-					className={`${SCHEDULE_CARD_ICON_CONTROL_CLASS} text-[var(--primary)] border-[var(--primary)]/40`}
+					className={`${SCHEDULE_CARD_ICON_CONTROL_CLASS} text-[var(--primary-text)] border-[var(--primary)]/40`}
 					title="Пригласить в кабинет — перевести в статус «В кресле» и начать приём"
 					aria-label="В кресло"
 					data-testid={`dente-quick-in-chair-${a.id}`}

@@ -175,7 +175,7 @@ export function QuickPresetChipsBar({
         </div>
       )}
       {isTechBreak && (
-        <div data-testid="technical-break-patient-free-banner" className="text-xs text-[var(--primary)] bg-[var(--primary-soft)] p-2 rounded-xl font-medium">
+        <div data-testid="technical-break-patient-free-banner" className="text-xs text-[var(--primary-text)] bg-[var(--primary-soft)] p-2 rounded-xl font-medium">
           Служебный перерыв врача: выбор пациента не требуется
         </div>
       )}

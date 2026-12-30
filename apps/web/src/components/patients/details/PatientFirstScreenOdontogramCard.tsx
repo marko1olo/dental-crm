@@ -139,7 +139,7 @@ export const PatientFirstScreenOdontogramCard: React.FC<PatientFirstScreenOdonto
 		>
 			<div className="flex flex-wrap items-start sm:items-center justify-between gap-2">
 				<div className="flex flex-wrap items-center gap-1.5 min-w-0 flex-1">
-					<Smile className="w-4 h-4 text-[var(--primary)] shrink-0" />
+					<Smile className="w-4 h-4 text-[var(--primary-text)] shrink-0" />
 					<h3 className="text-sm font-semibold text-[var(--ink)] m-0">
 						Зубная формула
 					</h3>

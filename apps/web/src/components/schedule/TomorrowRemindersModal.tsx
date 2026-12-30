@@ -87,7 +87,7 @@ export function TomorrowRemindersModal({
 			testId="tomorrow-reminders-modal"
 			headerActions={
 				<div className="flex items-center gap-2">
-					<span className="h-6 px-2.5 rounded-full text-xs font-semibold bg-[var(--primary-soft)] text-[var(--primary)] border border-[var(--primary)]/25 whitespace-nowrap shrink-0 inline-flex items-center">
+					<span className="h-6 px-2.5 rounded-full text-xs font-semibold bg-[var(--primary-soft)] text-[var(--primary-text)] border border-[var(--primary)]/25 whitespace-nowrap shrink-0 inline-flex items-center">
 						{logic.summary.totalAppointmentsCount} записей
 					</span>
 					{logic.summary.totalAppointmentsCount > 0 && (

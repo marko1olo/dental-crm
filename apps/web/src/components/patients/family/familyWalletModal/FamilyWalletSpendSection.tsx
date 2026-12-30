@@ -44,7 +44,7 @@ export const FamilyWalletSpendSection: React.FC<FamilyWalletSpendSectionProps> =
 					<span className="text-xs text-[var(--muted)]">
 						Доступный семейный остаток:
 					</span>
-					<span className="text-base font-bold text-[var(--primary)] font-mono">
+					<span className="text-base font-bold text-[var(--primary-text)] font-mono">
 						{money(familyBalanceNumeric)}
 					</span>
 				</div>

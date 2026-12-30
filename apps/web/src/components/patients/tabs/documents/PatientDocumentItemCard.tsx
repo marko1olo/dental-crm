@@ -133,7 +133,7 @@ export const PatientDocumentItemCard: React.FC<PatientDocumentItemCardProps> = (
 				) : null}
 				{isDraft && (
 					<>
-						<DenteButton type="button" variant="secondary" size="sm" onClick={() => onTabletSign?.(doc)} className="px-2.5 border-[var(--teal,#0d9488)] text-[var(--teal,#0d9488)] text-xs font-semibold gap-1.5 shadow-2xs" data-testid={`btn-patient-tablet-sign-${doc.id}`} leftIcon={<FileSignature size={13} />}>
+						<DenteButton type="button" variant="secondary" size="sm" onClick={() => onTabletSign?.(doc)} className="px-2.5 border-[var(--teal)] text-[var(--teal-text)] text-xs font-semibold gap-1.5 shadow-2xs" data-testid={`btn-patient-tablet-sign-${doc.id}`} leftIcon={<FileSignature size={13} />}>
 							<span>Подписать (ПЭП)</span>
 						</DenteButton>
 						<DenteButton type="button" variant="secondary" size="sm" onClick={() => onRequestIssue?.(doc)} className="px-3 text-xs font-semibold gap-1.5 shadow-2xs" data-testid={`btn-patient-issue-doc-${doc.id}`} leftIcon={<FileSignature size={13} />}>

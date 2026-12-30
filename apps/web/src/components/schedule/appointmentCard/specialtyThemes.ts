@@ -92,7 +92,7 @@ export function getGridAppointmentCardContainerClasses(
 		return `${base} bg-rose-50/65 dark:bg-rose-950/25 hover:bg-rose-50 dark:hover:bg-rose-950/35 border-l-rose-500`;
 	}
 	if (isAppointmentInChair(status)) {
-		return `${base} bg-teal-50/65 dark:bg-teal-950/30 hover:bg-teal-50 dark:hover:bg-teal-950/40 border-l-[var(--primary,#0d9488)]`;
+		return `${base} bg-teal-50/65 dark:bg-teal-950/30 hover:bg-teal-50 dark:hover:bg-teal-950/40 border-l-[var(--primary)]`;
 	}
 	const s = String(status || "").toLowerCase();
 	if (s === "arrived" || s === "in_clinic" || s === "waiting") {

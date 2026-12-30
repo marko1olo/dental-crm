@@ -93,7 +93,7 @@ export function QuickDoctorFormFields({
 					testId="quick-doctor-preferred-chair"
 				/>
 				<p className="text-[11px] text-[var(--ink-muted)] flex items-center gap-1">
-					<Pin className="w-3 h-3 text-[var(--primary)] shrink-0" />
+					<Pin className="w-3 h-3 text-[var(--primary-text)] shrink-0" />
 					<span>При выборе этого врача в записи кресло подставится автоматически</span>
 				</p>
 			</div>

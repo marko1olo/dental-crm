@@ -225,7 +225,7 @@ export const MobilePatientToothQuadrantSelector: React.FC<MobilePatientToothQuad
 							data-testid={`btn-quadrant-tooth-${tooth}`}
 						>
 							<span className="flex flex-col items-center justify-center w-full min-w-0 leading-tight">
-								<span className={`text-sm font-black font-mono leading-tight ${isHealthy ? "text-[var(--primary)]" : "text-[var(--bad-fg)]"}`}>
+								<span className={`text-sm font-black font-mono leading-tight ${isHealthy ? "text-[var(--primary-text)]" : "text-[var(--bad-fg)]"}`}>
 									{tooth}
 								</span>
 								<span className="text-[11px] text-[var(--ink-muted)] font-normal leading-tight truncate max-w-full">

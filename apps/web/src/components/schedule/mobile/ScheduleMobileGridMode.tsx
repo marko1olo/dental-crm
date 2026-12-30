@@ -98,7 +98,7 @@ export const ScheduleMobileGridMode: React.FC<ScheduleMobileGridModeProps> = ({
 						>
 							<div className="schedule-mobile-scroll-item flex items-center justify-between gap-2">
 								<div className="flex items-center gap-2 min-w-0">
-									<div className="w-7 h-7 rounded-lg bg-[var(--teal,#0d9488)]/15 text-[var(--teal,#0d9488)] flex items-center justify-center font-bold text-xs shrink-0">
+									<div className="w-7 h-7 rounded-lg bg-[var(--teal-soft)] text-[var(--teal-text)] flex items-center justify-center font-bold text-xs shrink-0">
 										<Armchair size={15} />
 									</div>
 									<span className="text-sm font-bold text-[var(--ink)] truncate">
@@ -183,7 +183,7 @@ export const ScheduleMobileGridMode: React.FC<ScheduleMobileGridModeProps> = ({
 													aria-hidden="true"
 												/>
 												<div className="schedule-mobile-card-header flex items-center justify-between gap-2">
-													<span className="font-mono text-[12.5px] font-bold text-[var(--primary)] whitespace-nowrap shrink-0 tabular-nums">
+													<span className="font-mono text-[12.5px] font-bold text-[var(--primary-text)] whitespace-nowrap shrink-0 tabular-nums">
 														{formatSlotTime(a.startsAt)} – {formatSlotTime(a.endsAt)}
 													</span>
 													<div className="flex items-center gap-1 shrink-0">
@@ -217,7 +217,7 @@ export const ScheduleMobileGridMode: React.FC<ScheduleMobileGridModeProps> = ({
 													<div className="flex items-center gap-1 min-w-0 flex-1 text-[11.5px] text-[var(--ink)]">
 														{docShort ? (
 															<span className="flex items-center gap-1 font-medium truncate">
-																<User size={11} className="shrink-0 text-[var(--teal,#0d9488)]" />
+																<User size={11} className="shrink-0 text-[var(--teal-text)]" />
 																<span className="truncate">{docShort}</span>
 															</span>
 														) : null}
@@ -231,7 +231,7 @@ export const ScheduleMobileGridMode: React.FC<ScheduleMobileGridModeProps> = ({
 																title={`Позвонить пациенту: ${patPhone}`}
 																aria-label={`Позвонить пациенту ${formattedPatName}`}
 															>
-																<Phone size={15} className="text-[var(--teal,#0d9488)]" />
+																<Phone size={15} className="text-[var(--teal-text)]" />
 															</a>
 														) : null}
 														{quickAction.kind === "arrived" ? (

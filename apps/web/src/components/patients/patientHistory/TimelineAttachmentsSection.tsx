@@ -50,7 +50,7 @@ export const TimelineAttachmentsSection: React.FC<TimelineAttachmentsSectionProp
 			{scansList.length > 0 && (
 				<div className="clinical-scans-section w-full">
 					<div className="text-[11px] font-bold text-[var(--muted)] flex items-center gap-1.5 mb-2">
-						<Eye className="w-3.5 h-3.5 text-[var(--primary)]" />
+						<Eye className="w-3.5 h-3.5 text-[var(--primary-text)]" />
 						<span>Прикрепленные снимки и рентгенограммы ({scansList.length})</span>
 					</div>
 					<div className="clinical-scans-grid">
@@ -85,7 +85,7 @@ export const TimelineAttachmentsSection: React.FC<TimelineAttachmentsSectionProp
 						{visit.materialsDeducted.map((mat, mIdx) => (
 							<span key={mIdx} className="text-[11px] px-2 py-0.5 rounded-md bg-[var(--paper-soft)] border border-[var(--line)] text-[var(--ink)] font-medium inline-flex items-center gap-1">
 								<span>{mat.name}</span>
-								<strong className="text-[var(--teal)] font-mono">({mat.quantity} {mat.unit})</strong>
+								<strong className="text-[var(--teal-text)] font-mono">({mat.quantity} {mat.unit})</strong>
 							</span>
 						))}
 					</div>

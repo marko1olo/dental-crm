@@ -69,7 +69,7 @@ export const PendingOnlineBookingsModal: React.FC<PendingOnlineBookingsModalProp
       mobilePresentation="bottom-sheet"
       testId="pending-online-bookings-modal"
       headerActions={
-        <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-[var(--primary-soft)] text-[var(--primary)]">
+        <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-[var(--primary-soft)] text-[var(--primary-text)]">
           {pendingBookings.length} {pendingBookings.length === 1 ? "заявка" : "заявок"}
         </span>
       }

@@ -27,7 +27,7 @@
 .clinical-timeline-toggle-btn:hover {
 	background: var(--paper-strong, var(--paper));
 	border-color: var(--teal);
-	color: var(--teal);
+	color: var(--teal-text);
 	box-shadow: 0 2px 6px rgba(13, 148, 136, 0.15);
 }
 
@@ -62,7 +62,7 @@
 	font-weight: 700;
 	border-radius: 8px;
 	border: 1px solid transparent;
-	background: var(--teal);
+	background: var(--primary);
 	color: #ffffff;
 	cursor: pointer;
 	user-select: none;

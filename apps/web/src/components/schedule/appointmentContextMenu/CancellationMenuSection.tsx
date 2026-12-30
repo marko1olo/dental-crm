@@ -238,7 +238,7 @@ export function CancellationMenuSection({
 				}}
 				title="Отменить приём и подобрать пациента из листа ожидания"
 				leftIcon={<Sparkles />}
-				className="justify-between text-[var(--primary)]"
+				className="justify-between text-[var(--primary-text)]"
 			>
 				<span>В лист ожидания (отмена)</span>
 			</DenteButton>

@@ -50,7 +50,7 @@ export const RepresentativeFamilyQuickPicker: React.FC<RepresentativeFamilyQuick
 								onUpdatePatient?.("representativeDoc", rel.documentProofNumber);
 							}
 						}}
-						className="min-h-[44px] sm:min-h-[28px] h-11 sm:h-7 px-2.5 text-xs font-semibold border-[var(--primary)]/40 bg-[var(--primary)]/10 text-[var(--primary)] hover:bg-[var(--primary)]/20 gap-1 shrink-0"
+						className="min-h-[44px] sm:min-h-[28px] h-11 sm:h-7 px-2.5 text-xs font-semibold border-[var(--primary)]/40 bg-[var(--teal-soft)] text-[var(--primary-text)] hover:bg-[var(--teal-soft)] gap-1 shrink-0"
 						title={`Привязать: ${rel.relatedPatientName} (${shortRelLabel})`}
 						data-testid={`bind-family-rep-${rel.id}`}
 						leftIcon={<CheckCircle2 size={13} className="shrink-0" />}

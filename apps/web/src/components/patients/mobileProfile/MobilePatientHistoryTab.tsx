@@ -85,7 +85,7 @@ export const MobilePatientHistoryTab: React.FC<MobilePatientHistoryTabProps> = (
 										variant="ghost"
 										size="sm"
 										onClick={() => { if (onOpenVisit) onOpenVisit(appt.id); else onStartVisit(); }}
-										className="text-xs font-bold text-[var(--teal)] gap-0.5 px-2 hover:underline"
+										className="text-xs font-bold text-[var(--teal-text)] gap-0.5 px-2 hover:underline"
 										rightIcon={<ChevronRight size={13} />}
 									>
 										<span>К приёму</span>

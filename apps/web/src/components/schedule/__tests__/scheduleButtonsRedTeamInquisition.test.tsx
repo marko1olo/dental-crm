@@ -73,7 +73,8 @@ describe("Schedule, Chair Grid & Quick Booking Button Primitives Inquisition (Re
     // Trigger is canonical .icon-button
     assert.ok(html.includes('data-testid="appointment-context-menu-btn"'));
     assert.ok(html.includes("icon-button"));
-    assert.ok(html.includes("var(--teal)"));
+    assert.ok(html.includes("var(--teal-text)"));
+    assert.equal(html.includes("text-[var(--teal)]"), false);
   });
 
   it("4. GridAppointmentQuickActions enforces clinical design tokens without hardcoded colors", () => {

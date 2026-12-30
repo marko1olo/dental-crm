@@ -23,7 +23,7 @@ export const FamilyBalanceCard: React.FC<FamilyBalanceCardProps> = ({
 		>
 			<div className="flex items-start justify-between gap-2.5">
 				<div className="flex items-center gap-3">
-					<div className="w-11 h-11 rounded-xl bg-[var(--primary)]/10 text-[var(--primary)] flex items-center justify-center shrink-0 border border-[var(--primary)]/20">
+					<div className="w-11 h-11 rounded-xl bg-[var(--teal-soft)] text-[var(--primary-text)] flex items-center justify-center shrink-0 border border-[var(--primary)]/20">
 						<Users className="w-6 h-6" />
 					</div>
 					<div>
@@ -54,7 +54,7 @@ export const FamilyBalanceCard: React.FC<FamilyBalanceCardProps> = ({
 			<div className="flex items-baseline gap-2 pt-1 flex-wrap sm:flex-nowrap justify-between">
 				<div className="flex items-baseline gap-2">
 					<span
-						className="dente-money text-2xl sm:text-3xl font-black tracking-tight text-[var(--primary)] font-sans tabular-nums"
+						className="dente-money text-2xl sm:text-3xl font-black tracking-tight text-[var(--primary-text)] font-sans tabular-nums"
 						data-testid="family-balance-amount-display"
 					>
 						{formatKopecksHumanRu(rublesToKopecks(familyBalance))}
@@ -70,7 +70,7 @@ export const FamilyBalanceCard: React.FC<FamilyBalanceCardProps> = ({
 						data-testid="btn-family-tax-certificate"
 						className="px-3 text-xs font-medium gap-1.5 self-start sm:self-auto shadow-2xs"
 						title="Оформить единую справку для налогового вычета"
-						leftIcon={<FileCheck className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />}
+						leftIcon={<FileCheck className="w-3.5 h-3.5 text-[var(--primary-text)] shrink-0" />}
 					>
 						<span>Справка для налогового вычета</span>
 					</DenteButton>

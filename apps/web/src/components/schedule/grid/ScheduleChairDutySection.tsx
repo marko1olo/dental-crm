@@ -80,13 +80,13 @@ export function ScheduleChairDutySection({
           size="sm"
           fullWidth
           onClick={() => openAssignModal(chair.id)}
-          className="justify-between border-dashed border-[var(--primary)]/50 hover:border-[var(--primary)] text-[var(--primary)]"
+          className="justify-between border-dashed border-[var(--primary)]/50 hover:border-[var(--primary)] text-[var(--primary-text)]"
           title={`Назначить врача на кресло «${chair.name}»`}
           aria-label={`Назначить врача на кресло ${chair.name}`}
           data-testid={`btn-assign-doctor-${chair.id}`}
           leftIcon={<Plus />}
         >
-          <span className="truncate font-semibold text-xs text-[var(--primary)]">
+          <span className="truncate font-semibold text-xs text-[var(--primary-text)]">
             <span className="sr-only">+ Назначить врача</span>
             <span aria-hidden="true">Назначить врача</span>
           </span>

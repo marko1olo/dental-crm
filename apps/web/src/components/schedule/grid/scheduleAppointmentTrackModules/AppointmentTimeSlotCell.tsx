@@ -494,10 +494,10 @@ export const AppointmentTimeSlotCell = memo(function AppointmentTimeSlotCell({
           <span className="schedule-empty-slot-pill inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[var(--paper)]/95 border border-[var(--primary)]/35 shadow-2xs opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100">
             <Plus
               size={13}
-              className="shrink-0 text-[var(--primary)]"
+              className="shrink-0 text-[var(--primary-text)]"
               aria-hidden="true"
             />
-            <span className="shrink-0 text-xs font-semibold whitespace-nowrap text-[var(--primary)]">
+            <span className="shrink-0 text-xs font-semibold whitespace-nowrap text-[var(--primary-text)]">
               Записать на {hour}
             </span>
           </span>

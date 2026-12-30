@@ -66,7 +66,7 @@ export const SlotConflictControls: React.FC<SlotConflictControlsProps> = ({
 		{onShiftMinutes && (
 			<div className="space-y-1.5" data-testid="slot-conflict-shift-section">
 				<label className="text-xs font-semibold text-[var(--ink-muted)] flex items-center gap-1.5">
-					<Clock className="w-3.5 h-3.5 text-[var(--primary)]" />
+					<Clock className="w-3.5 h-3.5 text-[var(--primary-text)]" />
 					<span>Сдвинуть время приёма:</span>
 				</label>
 				<div className="flex flex-wrap gap-1.5 pt-0.5">
@@ -92,7 +92,7 @@ export const SlotConflictControls: React.FC<SlotConflictControlsProps> = ({
 		{alternativeChairs && alternativeChairs.length > 0 && onMoveToChair && (
 			<div className="space-y-1.5" data-testid="slot-conflict-alternative-chairs-section">
 				<label className="text-xs font-semibold text-[var(--ink-muted)] flex items-center gap-1.5">
-					<ArrowRight className="w-3.5 h-3.5 text-[var(--primary)]" />
+					<ArrowRight className="w-3.5 h-3.5 text-[var(--primary-text)]" />
 					<span>Свободные кресла на это время:</span>
 				</label>
 				<div className="flex flex-wrap gap-1.5 pt-0.5">

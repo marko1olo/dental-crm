@@ -129,7 +129,7 @@ export const GridAppointmentClinicalActions: React.FC<Props> = ({
 				size="sm"
 				fullWidth
 				onClick={handleNextStage}
-				className="justify-between bg-[var(--primary-soft)] border-[var(--primary)]/30 text-[var(--primary)] mt-0.5"
+				className="justify-between bg-[var(--primary-soft)] border-[var(--primary)]/30 text-[var(--primary-text)] mt-0.5"
 				title="Запланировать следующий этап лечения (с авто-подбором даты)"
 				data-testid={`menu-next-stage-btn-${a.id}`}
 				leftIcon={<FastForward />}

@@ -35,7 +35,7 @@
 
 .patient-safety-banner--safe .patient-safety-banner__beacon {
 	background: var(--teal-surface);
-	color: var(--teal);
+	color: var(--teal-text);
 }
 
 @keyframes safety-pulse-red {

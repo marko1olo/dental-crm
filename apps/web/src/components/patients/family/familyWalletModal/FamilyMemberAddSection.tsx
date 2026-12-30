@@ -126,7 +126,7 @@ export const FamilyMemberAddSection: React.FC<FamilyMemberAddSectionProps> = Rea
 			return (
 				<div className="p-3 sm:p-4 rounded-xl border border-dashed border-[var(--line)] bg-[var(--paper-soft)]/50 flex flex-col gap-2.5 sm:gap-3">
 					<div className="flex items-start gap-2.5 sm:gap-3">
-						<div className="w-8 h-8 rounded-lg bg-[var(--primary)]/10 text-[var(--primary)] flex items-center justify-center shrink-0">
+						<div className="w-8 h-8 rounded-lg bg-[var(--teal-soft)] text-[var(--primary-text)] flex items-center justify-center shrink-0">
 							<Users className="w-4 h-4" />
 						</div>
 						<div>
@@ -232,7 +232,7 @@ export const FamilyMemberAddSection: React.FC<FamilyMemberAddSectionProps> = Rea
 						size="sm"
 						onClick={() => setIsOpen(true)}
 						data-testid="btn-open-add-family-member"
-						leftIcon={<UserPlus className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />}
+						leftIcon={<UserPlus className="w-3.5 h-3.5 text-[var(--primary-text)] shrink-0" />}
 					>
 						<span>Добавить родственника</span>
 					</DenteButton>
@@ -240,7 +240,7 @@ export const FamilyMemberAddSection: React.FC<FamilyMemberAddSectionProps> = Rea
 					<div className="p-3.5 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)]/60 flex flex-col gap-3">
 						<div className="flex items-center justify-between">
 							<span className="text-xs font-bold text-[var(--ink)] flex items-center gap-1.5">
-								<UserPlus className="w-3.5 h-3.5 text-[var(--primary)]" />
+								<UserPlus className="w-3.5 h-3.5 text-[var(--primary-text)]" />
 								Добавить пациента в семью
 							</span>
 							<DenteButton

@@ -42,7 +42,7 @@ export const PatientCommunicationTimelineWidget: React.FC<{
 		>
 			<div className="flex flex-wrap items-center justify-between gap-2 mb-3 pb-2 border-b border-[var(--line)]">
 				<div className="flex items-center space-x-2">
-					<MessageSquare className="w-5 h-5 text-[var(--teal)]" aria-hidden="true" />
+					<MessageSquare className="w-5 h-5 text-[var(--teal-text)]" aria-hidden="true" />
 					<h3 className="font-semibold text-sm text-[var(--ink)]">Звонки и сообщения</h3>
 				</div>
 				{!loading && !error && total > 0 && periodStart && periodEnd ? (

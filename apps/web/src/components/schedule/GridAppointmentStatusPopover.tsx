@@ -74,7 +74,7 @@ export function GridAppointmentStatusPopover({
 				style={{ borderTopColor: "var(--line)" }}
 				data-testid={`quick-status-picker-pay-${appointmentId}`}
 				title="Перейти к приёму оплаты на кассе"
-				leftIcon={<CreditCard size={13} className="text-[var(--teal)] shrink-0" />}
+				leftIcon={<CreditCard size={13} className="text-[var(--teal-text)] shrink-0" />}
 			>
 				Оплата на кассе
 			</DenteButton>

@@ -42,7 +42,7 @@ export const GridAppointmentPatientActions: React.FC<Props> = ({
 					onAppointmentClick(a);
 					onCloseMenu();
 				}}
-				className="justify-start text-[var(--primary)] font-semibold"
+				className="justify-start text-[var(--primary-text)] font-semibold"
 				title={`Открыть профиль ${pName}`}
 				aria-label={`Открыть профиль ${pName}`}
 				data-testid={`menu-profile-btn-${a.id}`}

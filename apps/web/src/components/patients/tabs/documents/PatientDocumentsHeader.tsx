@@ -40,7 +40,7 @@ export const PatientDocumentsHeader: React.FC<PatientDocumentsHeaderProps> = ({
 		<div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-[var(--line)]">
 			<div className="min-w-0">
 				<h3 className="text-sm font-bold text-[var(--ink)] tracking-tight m-0 flex items-center gap-2">
-					<FileText className="w-4 h-4 text-[var(--teal,#0d9488)] shrink-0" aria-hidden="true" />
+					<FileText className="w-4 h-4 text-[var(--teal-text)] shrink-0" aria-hidden="true" />
 					<span className="truncate">Официальная документация пациента</span>
 				</h3>
 				<p className="text-xs text-[var(--muted)] m-0 mt-0.5 truncate hidden sm:block">
@@ -72,12 +72,12 @@ export const PatientDocumentsHeader: React.FC<PatientDocumentsHeaderProps> = ({
 						size="sm"
 						onClick={() => setIsBlanksMenuOpen((prev) => !prev)}
 						aria-expanded={isBlanksMenuOpen}
-						className={`px-2.5 text-xs font-semibold gap-1.5 shadow-2xs hover:border-[var(--teal,#0d9488)] shrink-0 ${
-							isBlanksMenuOpen ? "border-[var(--teal,#0d9488)] bg-[var(--paper-soft)]" : ""
+						className={`px-2.5 text-xs font-semibold gap-1.5 shadow-2xs hover:border-[var(--teal)] shrink-0 ${
+							isBlanksMenuOpen ? "border-[var(--teal)] bg-[var(--paper-soft)]" : ""
 						}`}
 						data-testid="btn-print-blanks-menu"
 						title="Печать чистых медицинских бланков и выписок"
-						leftIcon={<FileText size={13} className="text-[var(--teal,#0d9488)] shrink-0" />}
+						leftIcon={<FileText size={13} className="text-[var(--teal-text)] shrink-0" />}
 						rightIcon={<ChevronDown size={12} className={`text-[var(--muted)] transition-transform duration-150 ${isBlanksMenuOpen ? "rotate-180" : ""}`} />}
 					>
 						<span>

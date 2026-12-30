@@ -84,7 +84,7 @@ export const RosterQuickActionsGroup: React.FC<RosterTemplateActionsProps> = Rea
 					onClick={onAutoFillDefault}
 					title="Автозаполнение графика по стандартным шаблонам отделений"
 					leftIcon={<Sparkles />}
-					className="border-[var(--primary)]/40 text-[var(--primary)]"
+					className="border-[var(--primary)]/40 text-[var(--primary-text)]"
 				>
 					Автозаполнение по шаблону
 				</DenteButton>

@@ -31,7 +31,7 @@ export function TodayQueueItemCard({
           <div className="flex flex-wrap items-center gap-1.5">
             <span
               onClick={() => onOpenAppointment?.(item.id)}
-              className="cursor-pointer font-semibold text-xs text-[var(--ink)] hover:text-[var(--primary)] hover:underline truncate"
+              className="cursor-pointer font-semibold text-xs text-[var(--ink)] hover:text-[var(--primary-text)] hover:underline truncate"
               title={item.patientName}
             >
               {item.patientName}
@@ -42,7 +42,7 @@ export function TodayQueueItemCard({
                 statusMeta?.badgeVariant === "warning"
                   ? "bg-[var(--warning-soft)] text-[var(--warning-ink)] border border-[var(--warning-line)]"
                   : statusMeta?.badgeVariant === "info"
-                    ? "bg-[var(--primary-soft)] text-[var(--primary)] border border-[var(--line)]"
+                    ? "bg-[var(--primary-soft)] text-[var(--primary-text)] border border-[var(--line)]"
                     : statusMeta?.badgeVariant === "success"
                       ? "bg-[var(--success-soft)] text-[var(--success-ink)] border border-[var(--success-line)]"
                       : statusMeta?.badgeVariant === "danger"
@@ -75,7 +75,7 @@ export function TodayQueueItemCard({
                     ? "border border-[var(--danger-line)] bg-[var(--danger-soft)] text-[var(--danger-ink)]"
                     : item.chairDurationSeverity === "warning"
                       ? "border border-[var(--warning-line)] bg-[var(--warning-soft)] text-[var(--warning-ink)]"
-                      : "bg-[var(--primary-soft)] text-[var(--primary)] border border-[var(--line)]"
+                      : "bg-[var(--primary-soft)] text-[var(--primary-text)] border border-[var(--line)]"
                 }`}
               >
                 <Activity size={11} />

@@ -52,7 +52,7 @@ export function SelectedPatientCard({
     <div className="p-2.5 rounded-xl bg-[var(--paper)] space-y-1.5" data-testid="selected-patient-card">
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-2.5 min-w-0 flex-1">
-          <div className="w-9 h-9 rounded-full bg-[var(--primary-soft)] text-[var(--primary)] font-bold text-xs flex items-center justify-center border border-[var(--primary)]/30 shrink-0">
+          <div className="w-9 h-9 rounded-full bg-[var(--primary-soft)] text-[var(--primary-text)] font-bold text-xs flex items-center justify-center border border-[var(--primary)]/30 shrink-0">
             {selectedPatient.fullName.slice(0, 2).toUpperCase()}
           </div>
           <div className="min-w-0">

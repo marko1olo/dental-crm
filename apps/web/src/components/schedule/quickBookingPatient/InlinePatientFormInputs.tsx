@@ -90,7 +90,7 @@ export function InlinePatientFormInputs({
           variant="secondary"
           size="md"
           onClick={handlePrintContract}
-          leftIcon={<FileText size={14} className="text-[var(--primary)] shrink-0" />}
+          leftIcon={<FileText size={14} className="text-[var(--primary-text)] shrink-0" />}
           className="secondary-button flex-1"
           data-testid="quick-booking-inline-print-contract-btn"
           title="Распечатать типовой медицинский договор для заполнения"
@@ -102,7 +102,7 @@ export function InlinePatientFormInputs({
           variant="secondary"
           size="md"
           loading={isCreatingPatient}
-          leftIcon={<Check size={14} className="shrink-0 text-[var(--primary)]" />}
+          leftIcon={<Check size={14} className="shrink-0 text-[var(--primary-text)]" />}
           onClick={(e) => {
             if (handleCreateInlinePatient) {
               void handleCreateInlinePatient(e);
@@ -110,7 +110,7 @@ export function InlinePatientFormInputs({
           }}
           data-testid="quick-booking-create-inline-patient-btn"
           data-legacy-testid="appointment-quick-patient-save-btn"
-          className="flex-1 border-[var(--primary)]/40 bg-[var(--primary-soft)] text-[var(--primary)] font-semibold"
+          className="flex-1 border-[var(--primary)]/40 bg-[var(--primary-soft)] text-[var(--primary-text)] font-semibold"
         >
           {isCreatingPatient ? "Создаю пациента…" : "Создать и выбрать"}
         </DenteButton>

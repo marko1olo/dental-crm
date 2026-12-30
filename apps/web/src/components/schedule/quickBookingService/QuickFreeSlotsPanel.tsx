@@ -30,7 +30,7 @@ export function QuickFreeSlotsPanel({
     >
       <div className="flex items-center justify-between">
         <span className="text-xs font-bold text-[var(--ink)] flex items-center gap-1.5">
-          <CalendarDays size={13} className="text-[var(--teal)]" />
+          <CalendarDays size={13} className="text-[var(--teal-text)]" />
           <span>Свободные окна ({durationMinutes} мин, 7 дней)</span>
         </span>
         <DenteButton

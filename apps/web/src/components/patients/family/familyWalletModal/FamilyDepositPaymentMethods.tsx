@@ -32,7 +32,7 @@ export const FamilyDepositPaymentMethods: React.FC<FamilyDepositPaymentMethodsPr
 						onClick={() => setTopupMethod("card")}
 						className={`rounded-xl ${
 							topupMethod === "card"
-								? "border-[var(--primary)] bg-[var(--primary)]/10 text-[var(--primary)]"
+								? "border-[var(--primary)] bg-[var(--teal-soft)] text-[var(--primary-text)]"
 								: ""
 						}`}
 						leftIcon={<CreditCard className="w-4 h-4 shrink-0" />}
@@ -47,7 +47,7 @@ export const FamilyDepositPaymentMethods: React.FC<FamilyDepositPaymentMethodsPr
 						onClick={() => setTopupMethod("cash")}
 						className={`rounded-xl ${
 							topupMethod === "cash"
-								? "border-[var(--primary)] bg-[var(--primary)]/10 text-[var(--primary)]"
+								? "border-[var(--primary)] bg-[var(--teal-soft)] text-[var(--primary-text)]"
 								: ""
 						}`}
 						leftIcon={<Coins className="w-4 h-4 shrink-0" />}
@@ -62,7 +62,7 @@ export const FamilyDepositPaymentMethods: React.FC<FamilyDepositPaymentMethodsPr
 						onClick={() => setTopupMethod("sbp")}
 						className={`rounded-xl ${
 							topupMethod === "sbp"
-								? "border-[var(--primary)] bg-[var(--primary)]/10 text-[var(--primary)]"
+								? "border-[var(--primary)] bg-[var(--teal-soft)] text-[var(--primary-text)]"
 								: ""
 						}`}
 						leftIcon={<QrCode className="w-4 h-4 shrink-0" />}

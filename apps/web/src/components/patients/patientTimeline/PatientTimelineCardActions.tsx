@@ -52,7 +52,7 @@ export const PatientTimelineCardActions: React.FC<PatientTimelineCardActionsProp
 								title: `3D КТ - ${study.title || "Исследование"}`,
 							});
 						}}
-						className="h-6 min-h-0 px-1.5 rounded text-[10px] font-bold text-[var(--primary)] gap-0.5"
+						className="h-6 min-h-0 px-1.5 rounded text-[10px] font-bold text-[var(--primary-text)] gap-0.5"
 						data-testid={`btn-timeline-launch-popout-${study.id}`}
 						title="Открыть на 2-м мониторе (в отдельном окне)"
 						leftIcon={<ExternalLink className="w-2.5 h-2.5" />}

@@ -42,7 +42,7 @@ export function DoctorFreeSlotsResults({
         >
           <div className="flex items-center justify-between border-b border-[var(--line,#e2e8f0)] pb-1.5">
             <div className="flex items-center gap-2">
-              <span className="text-xs font-bold text-[var(--ink,#0f172a)]">
+              <span className="text-xs font-bold text-[var(--ink)]">
                 {day.dateFormatted}
               </span>
               {day.isDayOff && (
@@ -89,7 +89,7 @@ export function DoctorFreeSlotsResults({
                       {slot.chairName}
                     </span>
                     {(!selectedDoctorId || !selectedDoctor) && slotDoc && (
-                      <span className="text-[10px] leading-tight text-[var(--primary)] font-medium break-words w-full mt-0.5">
+                      <span className="text-[10px] leading-tight text-[var(--primary-text)] font-medium break-words w-full mt-0.5">
                         {slotDoc.fullName.split(" ")[0]}
                       </span>
                     )}

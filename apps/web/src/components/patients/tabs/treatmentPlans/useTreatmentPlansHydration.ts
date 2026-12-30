@@ -537,7 +537,7 @@ export function useTreatmentPlansHydration(params: UseTreatmentPlansHydrationPar
 					totalRub: optimumTier?.totalRub || 0,
 					warrantyYears: typeof PLAN_TIER_CONFIGS.optimum.warrantyYears === "number" ? PLAN_TIER_CONFIGS.optimum.warrantyYears : 3,
 					isRecommended: true,
-					accentClass: "border-[var(--teal,var(--brand-primary))] bg-[var(--teal)]/5 ring-1 ring-[var(--teal)]/30",
+					accentClass: "border-[var(--teal,var(--brand-primary))] bg-[var(--teal-soft)] ring-1 ring-[var(--teal)]/30",
 					badgeText: "Рекомендация клиники",
 				},
 				{

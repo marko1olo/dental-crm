@@ -13,9 +13,9 @@
 	align-items: center !important;
 	justify-content: center !important;
 	gap: 8px !important;
-	background-color: var(--teal) !important;
-	color: #ffffff !important;
-	border: 1px solid var(--teal) !important;
+	background-color: var(--primary);
+	color: var(--primary-fg);
+	border: 1px solid var(--primary);
 	cursor: pointer !important;
 	box-shadow: 0 4px 14px rgba(13, 148, 136, 0.35) !important;
 	transition: all 0.15s cubic-bezier(0.4, 0, 0.2, 1) !important;

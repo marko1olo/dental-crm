@@ -76,7 +76,7 @@ export function PatientSearchDropdown({
 						className={`w-full min-h-[36px] h-9 max-md:min-h-[44px] max-md:h-11 px-3 py-1 rounded-lg text-xs font-bold justify-between gap-2 ${
 							highlightedIndex === searchResults.length
 								? "shadow-xs"
-								: "bg-[var(--teal)]/10 hover:bg-[var(--teal)]/20 text-[var(--primary-text,var(--teal))] border-[var(--teal)]/30"
+								: "bg-[var(--teal-soft)] hover:bg-[var(--teal-soft)] text-[var(--primary-text,var(--teal))] border-[var(--teal)]/30"
 						}`}
 					>
 						<div className="flex items-center gap-1.5 truncate">

@@ -76,7 +76,7 @@ export const ScheduleShiftAnalytics: React.FC<ScheduleShiftAnalyticsProps> = ({
 							className="font-semibold hover:border-[var(--primary)]"
 							data-testid="shift-analytics-doctor-drawer-btn"
 							title="Назначить смену врача"
-							leftIcon={<Users size={13} className="text-[var(--primary)]" />}
+							leftIcon={<Users size={13} className="text-[var(--primary-text)]" />}
 						>
 							График смен
 						</DenteButton>
@@ -90,7 +90,7 @@ export const ScheduleShiftAnalytics: React.FC<ScheduleShiftAnalyticsProps> = ({
 							className="font-semibold hover:border-[var(--primary)]"
 							data-testid="shift-analytics-chair-range-btn"
 							title="Назначить график кресел на период"
-							leftIcon={<CalendarRange size={13} className="text-[var(--primary)]" />}
+							leftIcon={<CalendarRange size={13} className="text-[var(--primary-text)]" />}
 						>
 							Период кресел
 						</DenteButton>
@@ -107,7 +107,7 @@ export const ScheduleShiftAnalytics: React.FC<ScheduleShiftAnalyticsProps> = ({
 			<article className="min-w-0 flex flex-col justify-between" data-testid="analytics-card-doctors">
 				<div className="flex items-center justify-between gap-1">
 					<span className="flex items-center gap-1.5 text-xs font-semibold text-[var(--muted)]">
-						<Users size={14} className="text-[var(--primary)] shrink-0" aria-hidden="true" />
+						<Users size={14} className="text-[var(--primary-text)] shrink-0" aria-hidden="true" />
 						Врачи
 					</span>
 					<strong className="text-base font-bold text-[var(--ink)]">
@@ -125,7 +125,7 @@ export const ScheduleShiftAnalytics: React.FC<ScheduleShiftAnalyticsProps> = ({
 			<article className="min-w-0 flex flex-col justify-between" data-testid="analytics-card-assistants">
 				<div className="flex items-center justify-between gap-1">
 					<span className="flex items-center gap-1.5 text-xs font-semibold text-[var(--muted)]">
-						<UserCheck size={14} className="text-[var(--primary)] shrink-0" aria-hidden="true" />
+						<UserCheck size={14} className="text-[var(--primary-text)] shrink-0" aria-hidden="true" />
 						Ассистенты
 					</span>
 					<strong className="text-base font-bold text-[var(--ink)]">
@@ -143,7 +143,7 @@ export const ScheduleShiftAnalytics: React.FC<ScheduleShiftAnalyticsProps> = ({
 			<article className="min-w-0 flex flex-col justify-between" data-testid="analytics-card-chairs">
 				<div className="flex items-center justify-between gap-1">
 					<span className="flex items-center gap-1.5 text-xs font-semibold text-[var(--muted)]">
-						<DentalChairUnit size={14} className="text-[var(--primary)] shrink-0" aria-hidden="true" />
+						<DentalChairUnit size={14} className="text-[var(--primary-text)] shrink-0" aria-hidden="true" />
 						Кресла
 					</span>
 					<strong className="text-base font-bold text-[var(--ink)]">
@@ -173,7 +173,7 @@ export const ScheduleShiftAnalytics: React.FC<ScheduleShiftAnalyticsProps> = ({
 					<span className="flex items-center gap-1.5 text-xs font-semibold text-[var(--muted)]">
 						<AlertCircle
 							size={14}
-							className={warningsList.length > 0 ? "text-[var(--warning)] shrink-0" : "text-[var(--primary)] shrink-0"}
+							className={warningsList.length > 0 ? "text-[var(--warning)] shrink-0" : "text-[var(--primary-text)] shrink-0"}
 							aria-hidden="true"
 						/>
 						Контроль

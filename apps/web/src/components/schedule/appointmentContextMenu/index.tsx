@@ -53,7 +53,7 @@ export function AppointmentCardContextMenu(props: AppointmentCardContextMenuProp
 				title="Все действия с записью (напоминания, опоздание, повтор, буфер, редактор)"
 				aria-label="Меню действий записи"
 				aria-expanded={isCardMenuOpen}
-				leftIcon={<MoreVertical size={14} className="text-[var(--teal)]" />}
+				leftIcon={<MoreVertical size={14} className="text-[var(--teal-text)]" />}
 			/>
 
 			{isCardMenuOpen && (

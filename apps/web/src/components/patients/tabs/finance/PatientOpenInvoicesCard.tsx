@@ -268,7 +268,7 @@ export const PatientOpenInvoicesCard: React.FC<PatientOpenInvoicesCardProps> = (
 		>
 			<div className="flex flex-wrap items-center justify-between gap-2 pb-1.5 border-b border-[var(--line)]">
 				<div className="flex items-center gap-2 min-w-0">
-					<ReceiptText className="w-4 h-4 text-[var(--primary)] shrink-0" aria-hidden="true" />
+					<ReceiptText className="w-4 h-4 text-[var(--primary-text)] shrink-0" aria-hidden="true" />
 					<h3 className="text-sm font-black m-0 text-[var(--ink)]">
 						{openInvoices.length > 0
 							? `Счета к оплате (${openInvoices.length})`

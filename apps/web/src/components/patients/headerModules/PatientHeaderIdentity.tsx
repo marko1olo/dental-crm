@@ -25,7 +25,7 @@ export const PatientHeaderIdentity: React.FC<PatientHeaderIdentityProps> = ({
 
 	return (
 		<div className="flex items-center gap-2.5 min-w-0 flex-1">
-			<div className="w-9 h-9 rounded-xl bg-[var(--primary-soft)] text-[var(--primary)] border border-[var(--line)] font-bold text-xs sm:text-sm flex items-center justify-center shrink-0" title={fullName}>
+			<div className="w-9 h-9 rounded-xl bg-[var(--primary-soft)] text-[var(--primary-text)] border border-[var(--line)] font-bold text-xs sm:text-sm flex items-center justify-center shrink-0" title={fullName}>
 				{initials}
 			</div>
 

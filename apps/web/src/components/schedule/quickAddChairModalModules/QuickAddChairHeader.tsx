@@ -12,13 +12,13 @@ export function QuickAddChairHeader({ isEditMode, onClose }: QuickAddChairHeader
 	return (
 		<div className="p-4 sm:p-5 border-b border-[var(--line,#e2e8f0)] bg-[var(--paper-soft,#f8fafc)] flex items-center justify-between shrink-0">
 			<div className="flex items-center gap-3">
-				<div className="w-10 h-10 rounded-2xl bg-[var(--teal-soft,#f0fdfa)] text-[var(--teal,#0d9488)] flex items-center justify-center border border-[var(--teal,#0d9488)]/20 shrink-0">
+				<div className="w-10 h-10 rounded-2xl bg-[var(--teal-soft)] text-[var(--teal-text)] flex items-center justify-center border border-[var(--teal)]/20 shrink-0">
 					<DentalChairUnit className="w-5 h-5" aria-hidden="true" />
 				</div>
 				<div>
 					<h2
 						id="quick-add-chair-modal-title"
-						className="text-base sm:text-lg font-bold text-[var(--ink,#0f172a)] leading-tight"
+						className="text-base sm:text-lg font-bold text-[var(--ink)] leading-tight"
 					>
 						{isEditMode ? "Редактировать кресло" : "Добавить кресло в расписание"}
 					</h2>
@@ -32,7 +32,7 @@ export function QuickAddChairHeader({ isEditMode, onClose }: QuickAddChairHeader
 				variant="ghost"
 				size="md"
 				onClick={onClose}
-				className="rounded-xl text-[var(--muted,#64748b)] hover:border-[var(--line,#e2e8f0)] hover:bg-[var(--paper,#ffffff)] hover:text-[var(--ink,#0f172a)]"
+				className="rounded-xl text-[var(--muted,#64748b)] hover:border-[var(--line,#e2e8f0)] hover:bg-[var(--paper,#ffffff)] hover:text-[var(--ink)]"
 				aria-label="Закрыть окно"
 				data-testid="quick-add-chair-close-btn"
 				style={{ minHeight: "44px", minWidth: "44px" }}

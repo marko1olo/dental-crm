@@ -100,7 +100,7 @@ export function QuickDoctorSelector({
             variant="ghost"
             size="sm"
             onClick={() => setDoctorUserId(dutyDoc.id)}
-            className="text-xs text-[var(--primary)] font-bold"
+            className="text-xs text-[var(--primary-text)] font-bold"
             title="Выбрать дежурного врача по расписанию кресла"
           >
             Назначить
@@ -137,7 +137,7 @@ export function QuickDoctorSelector({
             className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-medium bg-[var(--primary-soft)] text-[var(--ink)] border border-[var(--primary)]/25 leading-snug"
             data-testid="duty-doctor-badge"
           >
-            <UserCheck size={12} className="shrink-0 text-[var(--primary)]" />
+            <UserCheck size={12} className="shrink-0 text-[var(--primary-text)]" />
             <span>Дежурный врач: {formatDoctorShortName(dutyDoc.fullName)} ({dutyDoctorHours || "смена"})</span>
           </div>
         </div>

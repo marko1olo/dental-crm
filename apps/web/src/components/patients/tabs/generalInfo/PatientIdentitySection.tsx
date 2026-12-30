@@ -33,7 +33,7 @@ export const PatientIdentitySection: React.FC<PatientIdentitySectionProps> = Rea
 					aria-expanded={isOpen}
 				>
 					<div className="flex items-center gap-2.5 min-w-0">
-						<div className="w-8 h-8 rounded-lg bg-[var(--teal)]/10 text-[var(--teal)] border border-[var(--teal)]/20 flex items-center justify-center shrink-0">
+						<div className="w-8 h-8 rounded-lg bg-[var(--teal-soft)] text-[var(--teal-text)] border border-[var(--teal)]/20 flex items-center justify-center shrink-0">
 							<CreditCard className="w-4 h-4" />
 						</div>
 						<div className="min-w-0">
@@ -50,13 +50,13 @@ export const PatientIdentitySection: React.FC<PatientIdentitySectionProps> = Rea
 							className={`px-2.5 py-0.5 rounded-full text-xs font-semibold hidden sm:inline-block truncate max-w-[260px] md:max-w-xs transition-colors ${
 								summary === "Не заполнено"
 									? "bg-[var(--paper-soft)] border border-[var(--glass-border)] text-[var(--muted)]"
-									: "bg-teal-500/10 text-[var(--teal)] border border-teal-500/20 font-bold"
+									: "bg-teal-500/10 text-[var(--teal-text)] border border-teal-500/20 font-bold"
 							}`}
 						>
 							{summary}
 						</span>
 						<ChevronDown
-							className={`w-4 h-4 text-[var(--teal)] transition-transform duration-200 ${
+							className={`w-4 h-4 text-[var(--teal-text)] transition-transform duration-200 ${
 								isOpen ? "rotate-180" : ""
 							}`}
 						/>

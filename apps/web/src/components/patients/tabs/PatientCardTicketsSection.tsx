@@ -133,7 +133,7 @@ export const PatientCardTicketsSection: React.FC<PatientCardTicketsSectionProps>
 			>
 				<div className="flex items-center justify-between gap-2 flex-wrap">
 					<div className="flex items-center gap-2 min-w-0">
-						<ClipboardList className="w-4 h-4 text-[var(--primary)] shrink-0" aria-hidden="true" />
+						<ClipboardList className="w-4 h-4 text-[var(--primary-text)] shrink-0" aria-hidden="true" />
 						<h4 className="text-xs sm:text-sm font-bold text-[var(--ink)] m-0">
 							Задачи и обращения по карте
 						</h4>

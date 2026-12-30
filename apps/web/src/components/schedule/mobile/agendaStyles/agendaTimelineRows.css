@@ -27,7 +27,7 @@
   font-size: 15px;
   font-weight: 700;
   font-family: var(--font-mono, monospace);
-  color: var(--ink, #0f172a);
+  color: var(--ink);
   line-height: 1.1;
 }
 

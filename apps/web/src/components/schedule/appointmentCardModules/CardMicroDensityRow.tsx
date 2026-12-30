@@ -115,7 +115,7 @@ export function CardMicroDensityRow(props: CardMicroDensityRowProps) {
 						variant="secondary"
 						size="sm"
 						onClick={(e) => { e.stopPropagation(); navigateToVisit(); showToast(`Открыта карта приёма: ${appointmentPatientName}`, "info"); }}
-						className={`${SCHEDULE_CARD_CONTROL_CLASS} text-[var(--primary)] border-[var(--primary)]/40`}
+						className={`${SCHEDULE_CARD_CONTROL_CLASS} text-[var(--primary-text)] border-[var(--primary)]/40`}
 						title="Открыть карту приёма пациента"
 						data-testid="appointment-micro-open-visit-btn"
 						leftIcon={<Stethoscope />}
@@ -129,7 +129,7 @@ export function CardMicroDensityRow(props: CardMicroDensityRowProps) {
 						clinicalAutonomy
 						loading={isQuickStatusUpdating}
 						onClick={(e) => { e.stopPropagation(); if (isQuickStatusUpdating) return; void handleQuickStatusChange("in_treatment"); navigateToVisit(); showToast("Пациент в кресле: открыта медицинская карта", "success"); }}
-						className={`${SCHEDULE_CARD_CONTROL_CLASS} text-[var(--primary)] border-[var(--primary)]/40`}
+						className={`${SCHEDULE_CARD_CONTROL_CLASS} text-[var(--primary-text)] border-[var(--primary)]/40`}
 						title="Начать приём в кресле"
 						data-testid="appointment-micro-start-visit-btn"
 						leftIcon={<Stethoscope />}

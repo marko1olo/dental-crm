@@ -15,7 +15,7 @@ export function QuickAppointmentTypeSelector({
     <div className="space-y-1" data-testid="quick-booking-type-selector">
       <div className="flex items-center justify-between">
         <span className="text-xs font-bold text-[var(--muted)] flex items-center gap-1.5">
-          <Sparkles size={14} className="text-[var(--teal)]" />
+          <Sparkles size={14} className="text-[var(--teal-text)]" />
           <span>Тип приёма</span>
         </span>
         {appointmentType === "emergency" && (
@@ -59,7 +59,7 @@ export function QuickAppointmentTypeSelector({
                 isEm ? (
                   <Flame size={14} className="shrink-0 text-rose-600 dark:text-rose-300" />
                 ) : isSelected ? (
-                  <Check size={14} className="shrink-0 stroke-[2.5] text-[var(--primary)]" />
+                  <Check size={14} className="shrink-0 stroke-[2.5] text-[var(--primary-text)]" />
                 ) : undefined
               }
             >

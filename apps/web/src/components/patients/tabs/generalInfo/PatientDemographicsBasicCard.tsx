@@ -74,7 +74,7 @@ export const PatientDemographicsBasicCard: React.FC<PatientDemographicsBasicCard
 				{/* Шапка базовой карточки */}
 				<div className="flex items-center justify-between pb-2.5 max-md:pb-1 border-b border-[var(--glass-border)]">
 					<div className="flex items-center gap-2.5">
-						<div className="w-7 h-7 rounded-lg bg-[var(--teal)]/10 text-[var(--teal)] flex items-center justify-center shrink-0">
+						<div className="w-7 h-7 rounded-lg bg-[var(--teal-soft)] text-[var(--teal-text)] flex items-center justify-center shrink-0">
 							<User className="w-4 h-4" />
 						</div>
 						<div>

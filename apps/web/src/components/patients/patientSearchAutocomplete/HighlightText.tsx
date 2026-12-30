@@ -9,7 +9,7 @@ export const HighlightText: React.FC<HighlightTextProps> = ({ parts }) => {
 		<>
 			{parts.map((part, idx) =>
 				part.isMatch ? (
-					<mark key={idx} className="bg-[var(--teal)]/25 text-[var(--primary-text,var(--teal))] font-black rounded-xs px-0.5">
+					<mark key={idx} className="bg-[var(--teal-soft)] text-[var(--primary-text)] font-black rounded-xs px-0.5">
 						{part.text}
 					</mark>
 				) : (

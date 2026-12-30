@@ -43,7 +43,7 @@ export const RosterUtilizationTabView: React.FC<RosterUtilizationTabViewProps> =
 				render: ({ cab, chair }) => (
 					<div className="roster-lane-header">
 						<div className="font-semibold text-[var(--ink)]">{cab.name}</div>
-						<div className="text-xs text-[var(--primary)]">{chair.name}</div>
+						<div className="text-xs text-[var(--primary-text)]">{chair.name}</div>
 					</div>
 				),
 			},
@@ -113,7 +113,7 @@ export const RosterUtilizationTabView: React.FC<RosterUtilizationTabViewProps> =
 					<div className="space-y-2 text-xs">
 						<div>
 							<div className="font-bold text-sm text-[var(--ink)]">{cab.name}</div>
-							<div className="text-[var(--primary)]">{chair.name}</div>
+							<div className="text-[var(--primary-text)]">{chair.name}</div>
 						</div>
 						<div className="grid grid-cols-2 gap-1.5">
 							{weekDays.map((day) => {

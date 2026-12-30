@@ -56,7 +56,7 @@ export const ScheduleMobileSheetStatusButtons: FC<
 					data-testid={`mobile-status-confirmed-${selectedMobileAppt.id}`}
 					onClick={() => handleStatusClick("confirmed")}
 					leftIcon={<PhoneCall />}
-					className="bg-[var(--primary-soft)] border-[var(--primary)]/30 text-[var(--primary)]"
+					className="bg-[var(--primary-soft)] border-[var(--primary)]/30 text-[var(--primary-text)]"
 				>
 					Подтвержден
 				</DenteButton>

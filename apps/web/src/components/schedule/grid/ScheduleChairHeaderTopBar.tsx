@@ -78,7 +78,7 @@ export const ScheduleChairHeaderTopBar: React.FC<ScheduleChairHeaderTopBarProps>
               }}
               className={
                 hasDoctor
-                  ? "max-md:min-h-[44px] max-md:min-w-[44px] max-md:h-11 max-md:w-11 md:h-7 md:w-7 md:min-h-[28px] md:min-w-[28px] md:max-w-[28px] p-0 gap-0 rounded-lg border border-transparent hover:border-[var(--line)] hover:bg-[var(--paper)] text-[var(--ink-muted)] hover:text-[var(--primary)]"
+                  ? "max-md:min-h-[44px] max-md:min-w-[44px] max-md:h-11 max-md:w-11 md:h-7 md:w-7 md:min-h-[28px] md:min-w-[28px] md:max-w-[28px] p-0 gap-0 rounded-lg border border-transparent hover:border-[var(--line)] hover:bg-[var(--paper)] text-[var(--ink-muted)] hover:text-[var(--primary-text)]"
                   : "sr-only"
               }
               tabIndex={hasDoctor ? 0 : -1}

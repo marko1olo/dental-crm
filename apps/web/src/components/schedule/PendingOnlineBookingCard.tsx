@@ -99,7 +99,7 @@ export const PendingOnlineBookingCard: React.FC<PendingOnlineBookingCardProps> =
           loading={isConfirming}
           onClick={handleDebouncedConfirm}
           leftIcon={<Check />}
-          className="border-[var(--primary)]/40 text-[var(--primary)] hover:bg-[var(--primary-soft)]"
+          className="border-[var(--primary)]/40 text-[var(--primary-text)] hover:bg-[var(--primary-soft)]"
           data-testid={`confirm-online-booking-btn-${booking.id}`}
           data-test-confirm="slot"
         >

@@ -42,7 +42,7 @@ export const RosterGridMatrix: React.FC<RosterGridMatrixProps> = React.memo(
 					render: ({ cab, chair }) => (
 						<div className="roster-lane-header">
 							<div className="text-[13px] font-semibold text-[var(--ink)]">{cab.name}</div>
-							<div className="text-xs text-[var(--primary)] mt-0.5">{chair.name}</div>
+							<div className="text-xs text-[var(--primary-text)] mt-0.5">{chair.name}</div>
 							<div className="text-[11px] text-[var(--ink-muted)] mt-0.5">{chair.equipment}</div>
 						</div>
 					),
@@ -113,7 +113,7 @@ export const RosterGridMatrix: React.FC<RosterGridMatrixProps> = React.memo(
 											</div>
 											{shift.assistantName ? (
 												<div className="roster-shift-asst flex items-center gap-1">
-													<Users size={11} className="shrink-0 text-[var(--primary)]" />
+													<Users size={11} className="shrink-0 text-[var(--primary-text)]" />
 													<span>{shift.assistantName}</span>
 												</div>
 											) : shift.doctorRole === "surgeon" ? (
@@ -185,7 +185,7 @@ export const RosterGridMatrix: React.FC<RosterGridMatrixProps> = React.memo(
 					<div className="space-y-2.5">
 						<div>
 							<div className="font-bold text-sm text-[var(--ink)]">{cab.name}</div>
-							<div className="text-xs text-[var(--primary)]">{chair.name}</div>
+							<div className="text-xs text-[var(--primary-text)]">{chair.name}</div>
 							{chair.equipment ? (
 								<div className="text-[11px] text-[var(--ink-muted)]">{chair.equipment}</div>
 							) : null}

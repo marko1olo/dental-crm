@@ -40,7 +40,7 @@ export function PlannedConfirmedActions({
 					if (isQuickStatusUpdating) return;
 					void handleStartTreatmentAndOpenVisit(appointment, appointmentPatient, handleQuickStatusChange, onOpenVisit);
 				}}
-				className="border-[var(--primary)]/40 bg-[var(--primary-soft)] text-[var(--primary)]"
+				className="border-[var(--primary)]/40 bg-[var(--primary-soft)] text-[var(--primary-text)]"
 				title="Начать приём в кресле (Клавиша 2)"
 				data-testid="appointment-action-in-treatment-btn"
 				leftIcon={<Stethoscope />}

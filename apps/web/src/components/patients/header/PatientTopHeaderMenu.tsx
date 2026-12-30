@@ -61,13 +61,13 @@ export function PatientTopHeaderMenu({
 			className="absolute right-0 top-full mt-1.5 w-60 p-1.5 rounded-xl bg-[var(--paper)] border border-[var(--line)] shadow-xl z-50 flex flex-col gap-0.5 text-xs animate-in fade-in zoom-in-95 duration-100"
 			data-testid="header-actions-menu-popover"
 		>
-			<DenteButton type="button" variant="ghost" onClick={() => { onClose(); onSave(); }} className={itemCls} data-testid="patient-core-save-btn" leftIcon={<Save size={13} className="text-[var(--teal)] shrink-0" />}>
+			<DenteButton type="button" variant="ghost" onClick={() => { onClose(); onSave(); }} className={itemCls} data-testid="patient-core-save-btn" leftIcon={<Save size={13} className="text-[var(--teal-text)] shrink-0" />}>
 				<span>Сохранить изменения</span>
 			</DenteButton>
 			<DenteButton type="button" variant="ghost" onClick={() => { onClose(); onSomaticNorm(); }} className={itemCls} data-testid="patient-card-somatic-norm-btn" leftIcon={<Check size={13} className="text-emerald-600 dark:text-emerald-400 shrink-0" />}>
 				<span>✓ Соматически здоров (Норма)</span>
 			</DenteButton>
-			<DenteButton type="button" variant="ghost" onClick={() => { onClose(); onOpenCard(); }} className={itemCls} data-testid="header-edit-patient-btn" leftIcon={<Edit3 size={13} className="text-[var(--teal)] shrink-0" />}>
+			<DenteButton type="button" variant="ghost" onClick={() => { onClose(); onOpenCard(); }} className={itemCls} data-testid="header-edit-patient-btn" leftIcon={<Edit3 size={13} className="text-[var(--teal-text)] shrink-0" />}>
 				<span>Медицинская карта приёма</span>
 			</DenteButton>
 			<DenteButton type="button" variant="ghost" onClick={() => { onClose(); onOpenLoyalty(); }} className={itemCls} leftIcon={<Gift size={13} className="text-amber-500 shrink-0" />}>
@@ -85,7 +85,7 @@ export function PatientTopHeaderMenu({
 				}}
 				className={itemCls}
 				data-testid="header-open-recalls-btn"
-				leftIcon={<CalendarCheck size={13} className="text-[var(--primary)] shrink-0" />}
+				leftIcon={<CalendarCheck size={13} className="text-[var(--primary-text)] shrink-0" />}
 			>
 				<span>Плановые профосмотры</span>
 			</DenteButton>

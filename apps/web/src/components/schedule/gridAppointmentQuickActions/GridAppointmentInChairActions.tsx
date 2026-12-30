@@ -60,7 +60,7 @@ export function GridAppointmentInChairActions({
 						variant="secondary"
 						size="sm"
 						onClick={handleOpenVisit}
-						className={`${SCHEDULE_CARD_ICON_CONTROL_CLASS} bg-[var(--primary-soft)] text-[var(--primary)] border-[var(--primary)]/40`}
+						className={`${SCHEDULE_CARD_ICON_CONTROL_CLASS} bg-[var(--primary-soft)] text-[var(--primary-text)] border-[var(--primary)]/40`}
 						title="Открыть карту приёма пациента у кресла"
 						aria-label="Приём"
 						data-testid={`dente-quick-open-visit-${a.id}`}

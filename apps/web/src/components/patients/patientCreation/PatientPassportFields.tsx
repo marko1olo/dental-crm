@@ -29,7 +29,7 @@ export function PatientPassportFields({
 		<div className="create-patient-grid-2 mt-2 gap-3" data-testid="patient-creation-docs-spoiler">
 			<div className="create-patient-form-field">
 				<label htmlFor="patient-create-snils" className="create-patient-label flex items-center gap-1">
-					<ShieldCheck size={13} className="text-[var(--teal)]" />
+					<ShieldCheck size={13} className="text-[var(--teal-text)]" />
 					СНИЛС <span className="text-xs text-[var(--muted)] font-normal">(опция, для договора и вычета)</span>
 				</label>
 				<DenteInput

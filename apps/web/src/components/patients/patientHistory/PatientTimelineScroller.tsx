@@ -56,7 +56,7 @@ export function PatientTimelineScroller({
 						<div className="clinical-month-group mb-1.5" data-testid={`timeline-month-group-${entry.group.monthKey}`}>
 							<div className="clinical-month-header">
 								<div className="clinical-month-title">
-									<Calendar className="w-3.5 h-3.5 text-[var(--teal)]" />
+									<Calendar className="w-3.5 h-3.5 text-[var(--teal-text)]" />
 									<span>{entry.group.monthNameRu}</span>
 									<span className="clinical-month-badge">{count} {badge}</span>
 								</div>

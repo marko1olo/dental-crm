@@ -46,7 +46,7 @@ export function QuickAddChairDoctorSelect({
 								title={doc.fullName}
 								className={
 									isSelected
-										? "border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)] font-semibold"
+										? "border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary-text)] font-semibold"
 										: ""
 								}
 								data-testid={`quick-add-chair-doc-chip-${doc.id}`}

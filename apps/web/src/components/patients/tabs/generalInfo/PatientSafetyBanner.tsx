@@ -63,7 +63,7 @@ export const PatientSafetyBannerFull: React.FC<PatientSafetyBannerFullProps> = (
 			<div className="p-4 bg-[var(--paper-soft)] rounded-xl border border-[var(--glass-border)] flex flex-col gap-3">
 				<div className="flex items-center justify-between gap-2 flex-wrap">
 					<div className="flex items-center gap-2">
-						<HeartPulse className="w-4 h-4 text-[var(--teal,var(--brand-primary))]" />
+						<HeartPulse className="w-4 h-4 text-[var(--teal-text)]" />
 						<span className="font-bold text-xs text-[var(--ink)]">Аллергологический статус и стоп-факторы:</span>
 					</div>
 					<SafetyStatusBadge evaluation={safetyEvaluation} />

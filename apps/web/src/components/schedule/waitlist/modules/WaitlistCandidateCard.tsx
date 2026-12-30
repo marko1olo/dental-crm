@@ -48,7 +48,7 @@ export function WaitlistCandidateCard({
 			{/* Верхняя строка карточки: Пациент, Срочность и Рейтинг */}
 			<div className="flex items-start justify-between gap-2">
 				<div>
-					<div className="font-semibold text-sm text-[var(--text,#0f172a)]">
+					<div className="font-semibold text-sm text-[var(--ink)]">
 						{candidate.patientName}
 					</div>
 					<div className="text-xs text-[var(--text-muted,#64748b)] flex items-center gap-1.5 mt-0.5">
@@ -69,7 +69,7 @@ export function WaitlistCandidateCard({
 						{scoring.urgencyLabel}
 					</span>
 					{targetSlot && (
-						<span className="px-2 py-0.5 text-[11px] font-bold rounded-full bg-[var(--primary-soft,rgba(13,148,136,0.12))] text-[var(--primary)]">
+						<span className="px-2 py-0.5 text-[11px] font-bold rounded-full bg-[var(--primary-soft,rgba(13,148,136,0.12))] text-[var(--primary-text)]">
 							{scoring.score}%
 						</span>
 					)}
@@ -84,7 +84,7 @@ export function WaitlistCandidateCard({
 							key={idx}
 							className="px-2 py-0.5 rounded bg-[var(--paper-subtle,#f1f5f9)] text-[var(--text-muted,#64748b)] inline-flex items-center gap-1"
 						>
-							<Check size={11} className="shrink-0 text-[var(--primary)]" />
+							<Check size={11} className="shrink-0 text-[var(--primary-text)]" />
 							<span>{reason}</span>
 						</span>
 					))}
@@ -185,7 +185,7 @@ export function WaitlistCandidateCard({
 						size="sm"
 						clinicalAutonomy
 						onClick={() => onBookCandidate(candidate)}
-						className="w-full sm:w-auto border-[var(--primary)]/40 text-[var(--primary)] hover:bg-[var(--primary-soft)] shrink-0"
+						className="w-full sm:w-auto border-[var(--primary)]/40 text-[var(--primary-text)] hover:bg-[var(--primary-soft)] shrink-0"
 					>
 						Записать в окно →
 					</DenteButton>
@@ -194,7 +194,7 @@ export function WaitlistCandidateCard({
 						variant="secondary"
 						size="sm"
 						onClick={() => onAssignCandidate?.(candidate)}
-						className="w-full sm:w-auto text-[var(--primary)] hover:bg-[var(--primary-soft)] shrink-0"
+						className="w-full sm:w-auto text-[var(--primary-text)] hover:bg-[var(--primary-soft)] shrink-0"
 					>
 						Назначить
 					</DenteButton>

@@ -65,7 +65,7 @@ export const MobilePatientInfoTab: React.FC<MobilePatientInfoTabProps> = ({
 			<div className="p-3.5 rounded-2xl bg-[var(--paper)] border border-[var(--line)] shadow-2xs flex flex-col gap-2.5">
 				<div className="flex items-center justify-between">
 					<h3 className="text-xs font-bold text-[var(--muted)] m-0">Клинические заметки и анамнез</h3>
-					<DenteButton type="button" variant="ghost" size="sm" onClick={onApplySomaticNorm} className="text-xs font-bold text-[var(--primary)] underline px-2">
+					<DenteButton type="button" variant="ghost" size="sm" onClick={onApplySomaticNorm} className="text-xs font-bold text-[var(--primary-text)] underline px-2">
 						+ Норма
 					</DenteButton>
 				</div>
@@ -112,7 +112,7 @@ export const MobilePatientInfoTab: React.FC<MobilePatientInfoTabProps> = ({
 							.openPrimaryModal("duplicate_merge", { patientId: patient.id })
 					}
 					className="w-full min-h-[44px] rounded-xl text-sm font-semibold justify-center gap-2"
-					leftIcon={<GitMerge className="w-4 h-4 shrink-0 text-[var(--primary)]" />}
+					leftIcon={<GitMerge className="w-4 h-4 shrink-0 text-[var(--primary-text)]" />}
 				>
 					Объединить дубликаты
 				</DenteButton>

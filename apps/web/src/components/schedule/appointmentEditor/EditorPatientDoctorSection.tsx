@@ -75,7 +75,7 @@ export function EditorPatientDoctorSection({
 								size="sm"
 								className={
 									appointmentDraft.patientId === patient.id
-										? "border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)] font-semibold"
+										? "border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary-text)] font-semibold"
 										: ""
 								}
 								title={patient.fullName}
@@ -109,7 +109,7 @@ export function EditorPatientDoctorSection({
 								size="sm"
 								className={
 									appointmentDraft.doctorUserId === member.id
-										? "border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)] font-semibold"
+										? "border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary-text)] font-semibold"
 										: ""
 								}
 								title={member.fullName}

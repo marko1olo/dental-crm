@@ -34,7 +34,7 @@ export const MobileProfileFloatingBar: React.FC<MobileProfileFloatingBarProps> =
 				onClick={onStartVisit}
 				className="flex-1 min-h-[44px] h-11 px-3 rounded-xl font-semibold text-sm gap-1.5"
 				data-testid="mobile-floating-start-visit-btn"
-				leftIcon={<Stethoscope size={16} className="text-[var(--primary)] shrink-0" />}
+				leftIcon={<Stethoscope size={16} className="text-[var(--primary-text)] shrink-0" />}
 			>
 				<span>Начать приём</span>
 			</DenteButton>

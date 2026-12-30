@@ -293,7 +293,7 @@ export const DoctorRosterToolbar: React.FC<DoctorRosterToolbarProps> = React.mem
 							</span>
 							<span
 								className="roster-kpi-val"
-								style={{ color: "var(--teal, #0d9488)" }}
+								style={{ color: "var(--teal-text)" }}
 							>
 								{monthNormObj?.normHours33 || 138.6} ч
 							</span>
@@ -312,7 +312,7 @@ export const DoctorRosterToolbar: React.FC<DoctorRosterToolbarProps> = React.mem
 									color:
 										kpis.conflictCount > 0
 											? "var(--bad-fg, #ef4444)"
-											: "var(--teal, #0d9488)",
+											: "var(--teal-text)",
 								}}
 							>
 								{kpis.conflictCount}

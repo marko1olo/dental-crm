@@ -147,7 +147,7 @@ export const MobilePatientPlansTab: React.FC<MobilePatientPlansTabProps> = ({
 											if (onOpenPlan) onOpenPlan(plan.id);
 											else showToast(`Открыт план: ${plan.title || "План"}`, "info");
 										}}
-										className="text-[var(--teal)] hover:underline font-bold gap-0.5"
+										className="text-[var(--teal-text)] hover:underline font-bold gap-0.5"
 										rightIcon={<ChevronRight className="w-3.5 h-3.5 shrink-0" />}
 									>
 										<span>Подробнее</span>

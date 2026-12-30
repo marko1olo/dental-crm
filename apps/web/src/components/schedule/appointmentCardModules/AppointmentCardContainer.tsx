@@ -309,7 +309,7 @@ export function AppointmentCardContainer(props: AppointmentCardProps) {
 									openAppointmentEditor(appointment);
 								}}
 								onDoubleClick={handleCardDoubleClick}
-								className="h-auto min-h-[28px] min-w-0 max-w-full justify-start border-0 bg-transparent p-0 text-left font-semibold text-[var(--ink)] shadow-none hover:bg-transparent hover:text-[var(--primary)]"
+								className="h-auto min-h-[28px] min-w-0 max-w-full justify-start border-0 bg-transparent p-0 text-left font-semibold text-[var(--ink)] shadow-none hover:bg-transparent hover:text-[var(--primary-text)]"
 								style={{ padding: 0 }}
 								title={appointmentPatientName ? `Открыть запись: ${appointmentPatientName}` : "Открыть запись"}
 							>
@@ -378,7 +378,7 @@ export function AppointmentCardContainer(props: AppointmentCardProps) {
 								</span>
 							)}
 							{appointmentHasOpenVisit && (
-								<span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] font-semibold bg-[var(--primary-soft)] text-[var(--primary)] shrink-0">
+								<span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] font-semibold bg-[var(--primary-soft)] text-[var(--primary-text)] shrink-0">
 									<Lock size={10} />
 									Приём открыт
 								</span>
@@ -397,7 +397,7 @@ export function AppointmentCardContainer(props: AppointmentCardProps) {
 								)}
 								{compactTeethBadge && (
 									<span
-										className="px-1.5 py-0.2 rounded-md bg-[var(--primary-soft)] text-[var(--primary)] border border-[var(--primary)]/25 text-[11px] font-mono font-semibold shrink-0"
+										className="px-1.5 py-0.2 rounded-md bg-[var(--primary-soft)] text-[var(--primary-text)] border border-[var(--primary)]/25 text-[11px] font-mono font-semibold shrink-0"
 										title={fullTeethTitle}
 										data-testid="appointment-teeth-badge"
 									>

@@ -37,7 +37,7 @@ export const ScheduleMobileWeekStrip: React.FC<ScheduleMobileWeekStripProps> = (
           }}
         >
           <span className="flex flex-col items-center justify-center gap-0.5 w-full text-center">
-            <span className={`schedule-mobile-day-label ${day.isSelected ? "text-[var(--primary)] font-semibold" : ""}`}>
+            <span className={`schedule-mobile-day-label ${day.isSelected ? "text-[var(--primary-text)] font-semibold" : ""}`}>
               {day.dayLabel}
             </span>
             <span

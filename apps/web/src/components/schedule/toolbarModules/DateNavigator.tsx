@@ -159,7 +159,7 @@ export function DateNavigator({
 							isPeriodWeek
 								? {
 										backgroundColor: "var(--primary-soft)",
-										color: "var(--primary)",
+										color: "var(--primary-text)",
 										borderColor: "var(--primary)",
 									}
 								: undefined

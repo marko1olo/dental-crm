@@ -147,14 +147,14 @@ export const PatientPhotosTab: React.FC<PatientPhotosTabProps> = ({
 			{/* Верхний тулбар действий */}
 			<div className="flex items-center justify-between flex-wrap gap-3 pb-2 border-b border-[var(--line-subtle)]">
 				<div className="flex items-center gap-2.5">
-					<div className="w-9 h-9 rounded-xl bg-[var(--teal-soft,rgba(13,148,136,0.12))] text-[var(--teal,#0d9488)] flex items-center justify-center shrink-0">
+					<div className="w-9 h-9 rounded-xl bg-[var(--teal-soft,rgba(13,148,136,0.12))] text-[var(--teal-text)] flex items-center justify-center shrink-0">
 						<Camera className="w-5 h-5" />
 					</div>
 					<div>
 						<h3 className="text-sm sm:text-base font-bold text-[var(--ink)] m-0 flex items-center gap-2">
 							<span>Клинический фотопротокол</span>
 							{photos.length > 0 && (
-								<span className="text-xs px-2 py-0.5 rounded-full bg-[var(--teal-soft,rgba(13,148,136,0.12))] text-[var(--teal,#0d9488)] font-bold">
+								<span className="text-xs px-2 py-0.5 rounded-full bg-[var(--teal-soft,rgba(13,148,136,0.12))] text-[var(--teal-text)] font-bold">
 									{photos.length} снимков
 								</span>
 							)}
@@ -174,7 +174,7 @@ export const PatientPhotosTab: React.FC<PatientPhotosTabProps> = ({
 						className="w-8 px-0 text-[var(--ink-muted)] hover:text-[var(--ink)]"
 						title="Обновить снимки"
 						aria-label="Обновить снимки"
-						leftIcon={<RefreshCw className={`w-4 h-4 shrink-0 ${isLoading ? "animate-spin text-[var(--teal,#0d9488)]" : ""}`} />}
+						leftIcon={<RefreshCw className={`w-4 h-4 shrink-0 ${isLoading ? "animate-spin text-[var(--teal-text)]" : ""}`} />}
 					/>
 					<DenteButton
 						type="button"
@@ -193,7 +193,7 @@ export const PatientPhotosTab: React.FC<PatientPhotosTabProps> = ({
 			{/* Тело вкладки */}
 			{isLoading ? (
 				<div className="flex flex-col items-center justify-center p-12 text-[var(--muted)] gap-3">
-					<RefreshCw className="w-6 h-6 animate-spin text-[var(--teal,#0d9488)]" />
+					<RefreshCw className="w-6 h-6 animate-spin text-[var(--teal-text)]" />
 					<span className="text-xs font-semibold">Загрузка снимков пациента...</span>
 				</div>
 			) : error ? (
@@ -214,7 +214,7 @@ export const PatientPhotosTab: React.FC<PatientPhotosTabProps> = ({
 				</div>
 			) : photos.length === 0 ? (
 				<div className="flex flex-col items-center justify-center gap-3 text-center py-10 px-4">
-					<div className="w-14 h-14 rounded-2xl bg-[var(--teal-soft,rgba(13,148,136,0.1))] text-[var(--teal,#0d9488)] flex items-center justify-center">
+					<div className="w-14 h-14 rounded-2xl bg-[var(--teal-soft,rgba(13,148,136,0.1))] text-[var(--teal-text)] flex items-center justify-center">
 						<Camera className="w-7 h-7 opacity-80" />
 					</div>
 					<div className="max-w-md">
@@ -242,7 +242,7 @@ export const PatientPhotosTab: React.FC<PatientPhotosTabProps> = ({
 						<div
 							key={item.id}
 							onClick={onOpenPhotoStudio}
-							className="group relative rounded-xl overflow-hidden border border-[var(--line)] bg-[var(--paper)] hover:border-[var(--teal,#0d9488)] transition-all cursor-pointer shadow-xs flex flex-col"
+							className="group relative rounded-xl overflow-hidden border border-[var(--line)] bg-[var(--paper)] hover:border-[var(--teal)] transition-all cursor-pointer shadow-xs flex flex-col"
 						>
 							<div className="relative aspect-4/3 w-full bg-[var(--paper-soft)] overflow-hidden flex items-center justify-center">
 								<img

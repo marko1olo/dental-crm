@@ -19,13 +19,13 @@ export const RepresentativeRelationshipChips: React.FC<RepresentativeRelationshi
 		<div className="flex flex-col gap-2">
 			<div className="flex items-center justify-between gap-2 flex-wrap">
 				<div className="flex items-center gap-2">
-					<Users className="w-4 h-4 text-[var(--teal,var(--brand-primary))]" />
+					<Users className="w-4 h-4 text-[var(--teal-text)]" />
 					<span className="font-bold text-xs text-[var(--ink)]">
 						Статус представителя / Член семьи:
 					</span>
 				</div>
 				{patient?.representativeType && (
-					<span className="text-[11px] px-2.5 py-0.5 rounded-full font-bold border border-[var(--glass-border)] bg-[var(--paper-strong)] text-[var(--teal)]">
+					<span className="text-[11px] px-2.5 py-0.5 rounded-full font-bold border border-[var(--glass-border)] bg-[var(--paper-strong)] text-[var(--teal-text)]">
 						{patient.representativeType}
 					</span>
 				)}

@@ -108,7 +108,7 @@ export const TreatmentPlansDoctorDiscountModal: React.FC<TreatmentPlansDoctorDis
 							data-testid={`discount-preset-${preset.percent}`}
 							className={`min-h-[40px] h-auto px-3 py-2 text-xs font-bold rounded-xl text-left justify-start ${
 								tempDiscountPercent === preset.percent
-									? "border-[var(--teal,var(--brand-primary))] bg-[var(--teal)]/10 text-[var(--ink)] ring-1 ring-[var(--teal)]/40"
+									? "border-[var(--teal,var(--brand-primary))] bg-[var(--teal-soft)] text-[var(--ink)] ring-1 ring-[var(--teal)]/40"
 									: "bg-[var(--paper-soft)] text-[var(--ink)] hover:bg-[var(--line-subtle)]"
 							}`}
 						>

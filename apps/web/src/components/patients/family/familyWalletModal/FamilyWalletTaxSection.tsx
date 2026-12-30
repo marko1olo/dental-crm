@@ -232,7 +232,7 @@ export const FamilyWalletTaxSection: React.FC<FamilyWalletTaxSectionProps> =
 				{/* Top Year Switcher & Header */}
 				<div className="p-3.5 sm:p-4 rounded-xl bg-[var(--paper)] border border-[var(--line)] shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
 					<div className="flex items-center gap-2">
-						<div className="w-8 h-8 rounded-lg bg-[var(--teal)]/10 text-[var(--teal)] flex items-center justify-center shrink-0">
+						<div className="w-8 h-8 rounded-lg bg-[var(--teal-soft)] text-[var(--teal-text)] flex items-center justify-center shrink-0">
 							<FileText className="w-4 h-4" />
 						</div>
 						<div>
@@ -296,7 +296,7 @@ export const FamilyWalletTaxSection: React.FC<FamilyWalletTaxSectionProps> =
 				{/* Loading State */}
 				{loading && (
 					<div className="p-8 flex flex-col items-center justify-center gap-2 bg-[var(--paper)] rounded-xl border border-[var(--line)] text-center">
-						<Loader2 className="w-6 h-6 animate-spin text-[var(--teal)]" />
+						<Loader2 className="w-6 h-6 animate-spin text-[var(--teal-text)]" />
 						<span className="text-xs text-[var(--muted)]">
 							Формирование справок ФНС за {selectedYear} год...
 						</span>
@@ -350,7 +350,7 @@ export const FamilyWalletTaxSection: React.FC<FamilyWalletTaxSectionProps> =
 								variant="ghost"
 								size="sm"
 								onClick={() => loadCertificates(selectedYear)}
-								className="text-[11px] text-[var(--teal)]"
+								className="text-[11px] text-[var(--teal-text)]"
 								leftIcon={<RefreshCw className="w-3 h-3 shrink-0" />}
 							>
 								<span>Обновить</span>
@@ -372,7 +372,7 @@ export const FamilyWalletTaxSection: React.FC<FamilyWalletTaxSectionProps> =
 											<span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-500/10 text-[var(--muted)] border border-[var(--line)]">
 												{cert.kinshipNameRu}
 											</span>
-											<span className="text-[11px] font-mono text-[var(--teal)] font-semibold">
+											<span className="text-[11px] font-mono text-[var(--teal-text)] font-semibold">
 												{cert.certificateNumber}
 											</span>
 										</div>
@@ -411,7 +411,7 @@ export const FamilyWalletTaxSection: React.FC<FamilyWalletTaxSectionProps> =
 												onClick={() => downloadXmlPayload(cert.xmlPayload, cert.xmlFileName)}
 												className="font-semibold"
 												title="Скачать официальный XML-файл для отправки в налоговую"
-												leftIcon={<Download className="w-3.5 h-3.5 text-[var(--teal)] shrink-0" />}
+												leftIcon={<Download className="w-3.5 h-3.5 text-[var(--teal-text)] shrink-0" />}
 											>
 												<span className="hidden sm:inline">XML</span>
 											</DenteButton>

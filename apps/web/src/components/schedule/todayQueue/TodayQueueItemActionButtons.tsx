@@ -58,7 +58,7 @@ export function TodayQueueItemActionButtons({
           }}
           className={
             item.primaryAction.buttonVariant === "primary"
-              ? "border-[var(--primary)]/40 bg-[var(--primary-soft)] text-[var(--primary)]"
+              ? "border-[var(--primary)]/40 bg-[var(--primary-soft)] text-[var(--primary-text)]"
               : item.primaryAction.buttonVariant === "success"
                 ? "border-[var(--success-line)] bg-[var(--success-soft)] text-[var(--success-ink)]"
                 : item.primaryAction.buttonVariant === "warning"

@@ -63,7 +63,7 @@ export const TreatmentPlanCardItem: React.FC<TreatmentPlanCardItemProps> = React
 			>
 				<div className="flex items-center justify-between gap-2 flex-wrap">
 					<div className="flex items-start gap-1.5 min-w-0 flex-1">
-						<Stethoscope className="w-3.5 h-3.5 mt-0.5 text-[var(--teal)] shrink-0" />
+						<Stethoscope className="w-3.5 h-3.5 mt-0.5 text-[var(--teal-text)] shrink-0" />
 						<span className="font-bold text-xs leading-snug text-[var(--ink)] whitespace-normal break-words">
 							{serviceName}
 						</span>
@@ -86,7 +86,7 @@ export const TreatmentPlanCardItem: React.FC<TreatmentPlanCardItemProps> = React
 							{displayPrice}
 						</span>
 						{(item.status === "approved" || String(item.status) === "agreed") && (
-							<span className="inline-flex items-center gap-0.5 text-[10px] text-[var(--primary)] font-medium">
+							<span className="inline-flex items-center gap-0.5 text-[10px] text-[var(--primary-text)] font-medium">
 								<Shield className="w-2.5 h-2.5" /> Согласовано
 							</span>
 						)}
@@ -100,7 +100,7 @@ export const TreatmentPlanCardItem: React.FC<TreatmentPlanCardItemProps> = React
 								const planId = "planId" in item && typeof item.planId === "string" ? item.planId : item.id;
 								onOpenPlan(planId);
 							}}
-							className="text-[var(--teal)] hover:underline font-bold"
+							className="text-[var(--teal-text)] hover:underline font-bold"
 							rightIcon={<ArrowRight className="w-3.5 h-3.5 shrink-0" />}
 						>
 							<span>Открыть план</span>

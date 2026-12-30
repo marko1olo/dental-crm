@@ -62,13 +62,13 @@ export function TimelineGapRow({
 					</span>
 				)}
 				<div className="min-w-0 flex-1 flex items-center gap-1.5">
-					<Clock size={13} className="text-[var(--primary)] shrink-0 opacity-80" />
+					<Clock size={13} className="text-[var(--primary-text)] shrink-0 opacity-80" />
 					<span className="whitespace-nowrap font-medium">
 						Свободно {formatMinutesForHumans(row.minutes)}
 					</span>
 				</div>
 			</div>
-			<span className="min-h-[32px] px-2.5 py-1 rounded-lg bg-[var(--paper)] border border-[var(--line)] text-[var(--ink)] group-hover:border-[var(--primary)]/50 group-hover:text-[var(--primary)] text-xs font-semibold flex items-center justify-center gap-1 transition-colors shrink-0 whitespace-nowrap">
+			<span className="min-h-[32px] px-2.5 py-1 rounded-lg bg-[var(--paper)] border border-[var(--line)] text-[var(--ink)] group-hover:border-[var(--primary)]/50 group-hover:text-[var(--primary-text)] text-xs font-semibold flex items-center justify-center gap-1 transition-colors shrink-0 whitespace-nowrap">
 				<Plus size={13} className="shrink-0" />
 				<span>Записать</span>
 			</span>

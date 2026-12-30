@@ -30,7 +30,7 @@ export function QuickSegmentedStatusHeader({
     <div className="space-y-1" data-testid="expo26-segmented-status-container">
       <div className="flex items-center justify-between">
         <span className="text-xs font-bold text-[var(--ink-muted)] flex items-center gap-1.5">
-          <CheckCircle2 size={13} className="text-[var(--primary)]" />
+          <CheckCircle2 size={13} className="text-[var(--primary-text)]" />
           <span>Приоритет записи</span>
         </span>
         {appointmentType === "emergency" && (

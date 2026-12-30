@@ -68,7 +68,7 @@ export const FormulaStampBar: React.FC<FormulaStampBarProps> = React.memo(
 
 				<div className="flex items-center gap-2">
 					{selectedTeeth.length > 0 && (
-						<span className="text-xs font-bold text-[var(--teal)] bg-teal-500/10 px-2 py-0.5 rounded-md">
+						<span className="text-xs font-bold text-[var(--teal-text)] bg-teal-500/10 px-2 py-0.5 rounded-md">
 							Выбрано зубов: {selectedTeeth.join(", ")}
 						</span>
 					)}

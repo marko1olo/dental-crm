@@ -64,11 +64,11 @@ export const ScheduleMobileSheetPatientContact: React.FC<
 					{telHref ? (
 						<a
 							href={telHref}
-							className="flex items-center gap-2 font-mono text-sm font-semibold text-[var(--ink)] hover:text-[var(--primary)] min-h-[44px] transition-colors"
+							className="flex items-center gap-2 font-mono text-sm font-semibold text-[var(--ink)] hover:text-[var(--primary-text)] min-h-[44px] transition-colors"
 							data-testid="mobile-sheet-phone-link"
 							title={`Позвонить ${phone}`}
 						>
-							<Phone className="w-4 h-4 text-[var(--primary)] shrink-0" />
+							<Phone className="w-4 h-4 text-[var(--primary-text)] shrink-0" />
 							<span>{phone}</span>
 						</a>
 					) : (
@@ -86,7 +86,7 @@ export const ScheduleMobileSheetPatientContact: React.FC<
 								aria-label="Позвонить пациенту"
 								data-testid="mobile-sheet-direct-call-btn"
 							>
-								<Phone size={16} className="text-[var(--primary)]" />
+								<Phone size={16} className="text-[var(--primary-text)]" />
 							</a>
 						) : null}
 						<DenteButton

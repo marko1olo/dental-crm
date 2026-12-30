@@ -62,12 +62,12 @@ export const DmsPolicyCard: React.FC<DmsPolicyCardProps> = ({
 		<div className="rounded-xl p-3 sm:p-3.5 bg-[var(--paper-soft)] border border-[var(--primary)]/25 flex flex-col gap-3 shadow-2xs">
 			<div className="flex items-center justify-between gap-2 flex-wrap">
 				<div className="flex items-center gap-2">
-					<div className="w-6 h-6 rounded-md bg-[var(--primary)]/15 text-[var(--primary)] flex items-center justify-center shrink-0">
+					<div className="w-6 h-6 rounded-md bg-[var(--teal-soft)] text-[var(--primary-text)] flex items-center justify-center shrink-0">
 						<Shield className="w-3.5 h-3.5" />
 					</div>
 					<span className="text-xs sm:text-sm font-bold text-[var(--ink)]">Страховой полис ДМС</span>
 					{patient?.dmsInsuranceCompany && (
-						<span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[var(--paper)] text-[var(--primary)] border border-[var(--primary)]/20">
+						<span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[var(--paper)] text-[var(--primary-text)] border border-[var(--primary)]/20">
 							{patient.dmsInsuranceCompany}
 						</span>
 					)}
@@ -80,9 +80,9 @@ export const DmsPolicyCard: React.FC<DmsPolicyCardProps> = ({
 						if (onOpenDmsLetters) onOpenDmsLetters();
 						else useModalOrchestratorStore.getState().openStudio({ kind: "dms" });
 					}}
-					className="min-h-[44px] sm:min-h-[28px] h-7 px-2.5 text-xs font-bold hover:opacity-90 gap-1.5 shadow-2xs text-[var(--primary)] border-[var(--primary)]"
+					className="min-h-[44px] sm:min-h-[28px] h-7 px-2.5 text-xs font-bold hover:opacity-90 gap-1.5 shadow-2xs text-[var(--primary-text)] border-[var(--primary)]"
 					title="Открыть гарантийные письма и согласованные услуги по ДМС" data-testid="btn-open-dms-letters-tab"
-					leftIcon={<Shield className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />}
+					leftIcon={<Shield className="w-3.5 h-3.5 text-[var(--primary-text)] shrink-0" />}
 				>
 					<span>Гарантийные письма</span>
 				</DenteButton>

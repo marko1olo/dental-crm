@@ -17,8 +17,8 @@
 
 .schedule-mobile-gap-row:active {
   background: var(--paper, #ffffff);
-  border-color: var(--teal, #0d9488);
-  color: var(--teal, #0d9488);
+  border-color: var(--teal);
+  color: var(--teal-text);
 }
 
 /* Empty Day State */
@@ -51,7 +51,7 @@
 .schedule-mobile-empty-title {
   font-size: 16px;
   font-weight: 700;
-  color: var(--ink, #0f172a);
+  color: var(--ink);
   margin-bottom: 4px;
 }
 

@@ -49,14 +49,14 @@ export function DoctorPopoverDoctorList({
 						}}
 						className={`min-h-[44px] justify-between rounded-xl font-semibold ${
 							isCurrent
-								? "border-[var(--teal)] bg-[var(--teal-soft,var(--paper-soft))] text-[var(--teal)] shadow-xs"
+								? "border-[var(--teal)] bg-[var(--teal-soft,var(--paper-soft))] text-[var(--teal-text)] shadow-xs"
 								: "hover:bg-[var(--paper-soft)]"
 						}`}
 						style={{ minHeight: "44px" }}
 						data-testid={`chair-doctor-option-${chair.id}-${doc.id}`}
 						rightIcon={
 							isCurrent ? (
-								<UserCheck size={14} className="ml-1 shrink-0 text-[var(--teal)]" />
+								<UserCheck size={14} className="ml-1 shrink-0 text-[var(--teal-text)]" />
 							) : undefined
 						}
 					>

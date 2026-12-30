@@ -48,13 +48,13 @@ export const PatientHeaderContactRow: React.FC<PatientHeaderContactRowProps> = (
 						variant="ghost"
 						size="sm"
 						onClick={() => initiateOutboundCall({ phone, patientId: resolvedPatient?.id, patientName: fullName })}
-						className="min-h-[28px] h-7 px-1 gap-1 text-[var(--primary)] hover:underline group"
+						className="min-h-[28px] h-7 px-1 gap-1 text-[var(--primary-text)] hover:underline group"
 						title="Позвонить пациенту (IP-телефония АТС)"
 						aria-label={`Позвонить пациенту ${formattedPhone}`}
 						data-testid="patient-header-phone-call-btn"
 						leftIcon={<Phone size={12} className="shrink-0 transition-transform group-hover:scale-110" />}
 					>
-						<span className="font-mono text-[var(--ink)] group-hover:text-[var(--primary)] transition-colors">{formattedPhone}</span>
+						<span className="font-mono text-[var(--ink)] group-hover:text-[var(--primary-text)] transition-colors">{formattedPhone}</span>
 					</DenteButton>
 					<DenteButton
 						type="button"

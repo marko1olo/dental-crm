@@ -95,7 +95,7 @@ export const URGENCY_CONFIG: Record<
   acute_pain: { label: "Острая боль", badgeClass: "badge-error", color: "var(--danger, #ef4444)", weight: 40, rank: 4 },
   treatment_plan: { label: "По плану лечения", badgeClass: "badge-warning", color: "var(--amber, #f59e0b)", weight: 30, rank: 3 },
   ortho_endo: { label: "Продолжение орто/эндо", badgeClass: "badge-warning", color: "var(--amber, #f59e0b)", weight: 30, rank: 3 },
-  vip: { label: "VIP пациент", badgeClass: "badge-primary", color: "var(--primary, #0d9488)", weight: 25, rank: 2 },
+  vip: { label: "VIP пациент", badgeClass: "badge-primary", color: "var(--primary-text)", weight: 25, rank: 2 },
   hygiene: { label: "Профгигиена", badgeClass: "badge-info", color: "var(--info, #3b82f6)", weight: 20, rank: 1.5 },
   routine: { label: "Плановый приём", badgeClass: "badge-neutral", color: "var(--text-muted, #64748b)", weight: 10, rank: 1 },
   high: { label: "Высокий приоритет", badgeClass: "badge-error", color: "var(--danger, #ef4444)", weight: 35, rank: 3.5 },

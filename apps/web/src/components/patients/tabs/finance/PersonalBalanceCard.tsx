@@ -21,7 +21,7 @@ export const PersonalBalanceCard: React.FC<PersonalBalanceCardProps> = ({
 		>
 			<div className="flex items-start justify-between gap-2.5">
 				<div className="flex items-center gap-3">
-					<div className="w-11 h-11 rounded-xl bg-[var(--primary)]/10 text-[var(--primary)] flex items-center justify-center shrink-0 border border-[var(--primary)]/20">
+					<div className="w-11 h-11 rounded-xl bg-[var(--teal-soft)] text-[var(--primary-text)] flex items-center justify-center shrink-0 border border-[var(--primary)]/20">
 						<Wallet className="w-6 h-6" />
 					</div>
 					<div>

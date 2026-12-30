@@ -32,7 +32,7 @@ export function AppointmentHoverHudDetails({
     <>
       <div className="flex items-center justify-between gap-2 border-b border-[var(--line)] pb-2.5">
         <span className="text-[15px] font-black text-[var(--ink)] flex items-center gap-1.5 truncate">
-          <User className="w-4 h-4 text-[var(--teal,var(--brand-primary))] shrink-0" />
+          <User className="w-4 h-4 text-[var(--teal-text)] shrink-0" />
           {appointmentPatientName || "ФИО не заполнено"}
         </span>
         {patientBalance !== null ? (
@@ -72,7 +72,7 @@ export function AppointmentHoverHudDetails({
       {appointmentPatient?.phone && (
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-1.5 font-mono text-xs font-semibold text-[var(--ink)]">
-            <Phone className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />
+            <Phone className="w-3.5 h-3.5 text-[var(--primary-text)] shrink-0" />
             <span>{appointmentPatient.phone}</span>
           </div>
           <DenteButton
@@ -114,7 +114,7 @@ export function AppointmentHoverHudDetails({
         <div className="pt-2 border-t border-[var(--line)] space-y-1">
           {(appointment?.reason || (appointment && "notes" in appointment && typeof appointment.notes === "string" ? appointment.notes : undefined) || appointment?.comment) && (
             <div className="flex items-center gap-1.5 text-xs text-[var(--ink)]">
-              <Clock size={13} className="text-[var(--teal)] shrink-0" />
+              <Clock size={13} className="text-[var(--teal-text)] shrink-0" />
               <span className="font-semibold text-[var(--ink)]">
                 <span className="text-[var(--muted)] font-medium">Жалобы / Услуги: </span>
                 {appointment?.reason || (appointment && "notes" in appointment && typeof appointment.notes === "string" ? appointment.notes : undefined) || appointment?.comment}
@@ -127,7 +127,7 @@ export function AppointmentHoverHudDetails({
               {cardTeeth.map((t) => (
                 <span
                   key={t}
-                  className="px-1.5 py-0.5 rounded-md bg-[var(--teal-soft,var(--paper-soft))] text-[var(--primary-text,var(--teal))] border border-[var(--teal,var(--brand-primary))]/30 text-[11px] font-bold font-mono"
+                  className="px-1.5 py-0.5 rounded-md bg-[var(--teal-soft)] text-[var(--primary-text,var(--teal))] border border-[var(--teal)]/30 text-[11px] font-bold font-mono"
                 >
                   {t}
                 </span>
@@ -140,7 +140,7 @@ export function AppointmentHoverHudDetails({
       <div className="pt-2 border-t border-[var(--line)] space-y-1 text-[11px] text-[var(--muted)]">
         <div className="flex items-center justify-between gap-1">
           <span className="flex items-center gap-1 text-[var(--ink)] font-medium truncate">
-            <Stethoscope size={12} className="text-[var(--teal)] shrink-0" />
+            <Stethoscope size={12} className="text-[var(--teal-text)] shrink-0" />
             <span className="truncate">{appointmentDoctor?.fullName || "Врач не назначен"}</span>
           </span>
           <span>{appointmentChair?.name || "Кресло"}</span>

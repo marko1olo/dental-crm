@@ -34,7 +34,7 @@ export const HistoryTimelineDesktopRow: React.FC<HistoryTimelineDesktopRowProps>
 			<div className="clinical-visit-left-pills">
 				<span className={`clinical-row-chevron-badge ${isExpanded ? "expanded" : ""}`} aria-hidden="true">
 					{isExpanded ? (
-						<ChevronDown className="w-3.5 h-3.5 text-[var(--teal)]" />
+						<ChevronDown className="w-3.5 h-3.5 text-[var(--teal-text)]" />
 					) : (
 						<ChevronRight className="w-3.5 h-3.5" />
 					)}
@@ -47,7 +47,7 @@ export const HistoryTimelineDesktopRow: React.FC<HistoryTimelineDesktopRowProps>
 
 				{visit.toothNumber ? (
 					<span className="clinical-pill clinical-pill-tooth" data-testid={`pill-tooth-${visit.toothNumber}`}>
-						<ToothMolar className="w-3.5 h-3.5 text-[var(--teal)]" />
+						<ToothMolar className="w-3.5 h-3.5 text-[var(--teal-text)]" />
 						<span>Зуб {visit.toothNumber}</span>
 					</span>
 				) : (

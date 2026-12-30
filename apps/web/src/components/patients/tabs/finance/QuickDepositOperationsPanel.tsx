@@ -55,7 +55,7 @@ export const QuickDepositOperationsPanel: React.FC<QuickDepositOperationsPanelPr
 		<div className="p-3 sm:p-3.5 rounded-2xl bg-[var(--paper)] border border-[var(--line)] shadow-xs flex flex-col gap-2.5" data-testid="quick-deposit-operations-panel">
 			<div className="flex items-center justify-between gap-2 flex-wrap pb-2 border-b border-[var(--line)]">
 				<div className="flex items-center gap-2">
-					<Receipt className="w-4 h-4 text-[var(--primary)] shrink-0" />
+					<Receipt className="w-4 h-4 text-[var(--primary-text)] shrink-0" />
 					<h3 className="text-base font-semibold m-0 text-[var(--ink)]">Аванс и списание</h3>
 				</div>
 				<DenteSegmented<OperationMode>
@@ -178,7 +178,7 @@ export const QuickDepositOperationsPanel: React.FC<QuickDepositOperationsPanelPr
 				<span className="text-xs font-medium text-[var(--ink-muted)]">{activeMode === "topup" ? "Сумма пополнения" : "Сумма списания"}</span>
 				<div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
 					{activeMode === "topup" ? PRESET_TOPUP_AMOUNTS.map((amt) => (
-						<DenteButton key={amt} type="button" variant="secondary" data-testid={`btn-quick-deposit-${amt}`} aria-busy={isSubmitting} onClick={() => handlePresetExecute(amt)} className="h-11 sm:h-9 px-3 rounded-xl sm:rounded-lg text-sm font-sans tracking-tight font-medium tabular-nums gap-1.5 shadow-2xs" leftIcon={<Plus className="w-4 h-4 text-[var(--primary)] shrink-0" />}>
+						<DenteButton key={amt} type="button" variant="secondary" data-testid={`btn-quick-deposit-${amt}`} aria-busy={isSubmitting} onClick={() => handlePresetExecute(amt)} className="h-11 sm:h-9 px-3 rounded-xl sm:rounded-lg text-sm font-sans tracking-tight font-medium tabular-nums gap-1.5 shadow-2xs" leftIcon={<Plus className="w-4 h-4 text-[var(--primary-text)] shrink-0" />}>
 							<span>{formatKopecksHumanRu(rublesToKopecks(amt))}</span>
 						</DenteButton>
 					)) : (

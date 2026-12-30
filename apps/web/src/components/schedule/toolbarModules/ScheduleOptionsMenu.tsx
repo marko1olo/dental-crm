@@ -126,7 +126,7 @@ export function ScheduleOptionsMenu({
 							onClose();
 							onQuickBooking();
 						}}
-						className="justify-start font-bold text-[var(--primary)] bg-[var(--primary-soft)] hover:bg-[var(--primary)] hover:text-white border-transparent"
+						className="justify-start font-bold text-[var(--primary-text)] bg-[var(--primary-soft)] hover:bg-[var(--primary)] hover:text-white border-transparent"
 						role="menuitem"
 						data-testid="schedule-options-quick-booking-btn"
 						title="Новая запись на приём"
@@ -273,7 +273,7 @@ export function ScheduleOptionsMenu({
 							<span className="flex w-full items-center justify-between gap-2">
 								<span>Реколлы и профосмотры</span>
 								{((recallsCount ?? preventiveInspectionCount) ?? 0) > 0 && (
-									<span className="text-[11px] font-bold text-[var(--teal,#0d9488)]">
+									<span className="text-[11px] font-bold text-[var(--teal-text)]">
 										{recallsCount ?? preventiveInspectionCount}
 									</span>
 								)}
@@ -319,7 +319,7 @@ export function ScheduleOptionsMenu({
 							<span className="flex w-full items-center justify-between gap-2">
 								<span>Онлайн-заявки</span>
 								{(pendingOnlineBookingsCount ?? 0) > 0 && (
-									<span className="text-[11px] font-bold text-[var(--teal,#0d9488)]">{pendingOnlineBookingsCount}</span>
+									<span className="text-[11px] font-bold text-[var(--teal-text)]">{pendingOnlineBookingsCount}</span>
 								)}
 							</span>
 						</DenteButton>

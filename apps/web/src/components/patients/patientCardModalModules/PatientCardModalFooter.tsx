@@ -54,7 +54,7 @@ export const PatientCardModalFooter: React.FC<PatientCardModalFooterProps> = Rea
 							: saveState === "saved"
 								? "text-[var(--success-ink)] font-medium"
 								: isDirty
-									? "text-[var(--primary)] font-medium"
+									? "text-[var(--primary-text)] font-medium"
 									: "text-[var(--muted)]"
 					}`}
 				>

@@ -16,14 +16,14 @@
 
 :root[data-theme="dark"] .clinical-pill-tooth,
 .theme-dark .clinical-pill-tooth {
-	color: #2dd4bf;
+	color: var(--teal-text);
 	background: rgba(13, 148, 136, 0.2);
 	border-color: rgba(45, 212, 191, 0.4);
 }
 
 :root[data-theme="dark"] .specialty-therapy,
 .theme-dark .specialty-therapy {
-	color: #2dd4bf;
+	color: var(--teal-text);
 	background: rgba(13, 148, 136, 0.2);
 	border-color: rgba(45, 212, 191, 0.35);
 }

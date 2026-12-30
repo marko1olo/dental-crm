@@ -42,7 +42,7 @@
 
 [data-theme="dark"] .schedule-mobile-day-cell.is-selected .schedule-mobile-day-label,
 .dark .schedule-mobile-day-cell.is-selected .schedule-mobile-day-label {
-  color: #5eead4;
+  color: var(--primary-text);
 }
 
 [data-theme="dark"] .schedule-mobile-day-cell.is-selected .schedule-mobile-day-num,
@@ -53,14 +53,14 @@
 
 [data-theme="dark"] .schedule-mobile-day-cell.is-selected .schedule-mobile-day-dot,
 .dark .schedule-mobile-day-cell.is-selected .schedule-mobile-day-dot {
-  background: #5eead4;
+  background: var(--primary-text);
 }
 
 [data-theme="dark"] .schedule-mobile-filter-chip.active,
 .dark .schedule-mobile-filter-chip.active {
   background: rgba(13, 148, 136, 0.22);
-  border-color: var(--primary, #0d9488);
-  color: #5eead4;
+  border-color: var(--primary);
+  color: var(--primary-text);
 }
 
 [data-theme="dark"] .schedule-mobile-bottom-bar,

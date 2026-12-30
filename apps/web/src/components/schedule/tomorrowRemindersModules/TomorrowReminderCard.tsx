@@ -24,7 +24,7 @@ export function TomorrowReminderCard({
 		<div className="p-3.5 rounded-2xl border border-[var(--line,#e2e8f0)] bg-[var(--paper,#ffffff)] hover:bg-[var(--paper-soft,#f8fafc)] transition-all flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
 			<div className="min-w-0 flex-1">
 				<div className="flex items-center gap-2">
-					<span className="text-sm font-bold text-[var(--ink,#0f172a)] truncate">
+					<span className="text-sm font-bold text-[var(--ink)] truncate">
 						{reminder.patientName}
 					</span>
 					{reminder.preferredLocale && reminder.preferredLocale !== "ru-RU" && (
@@ -36,13 +36,13 @@ export function TomorrowReminderCard({
 						</span>
 					)}
 					{isSent && (
-						<span className="px-2 py-0.5 rounded text-xs font-semibold bg-[var(--primary-soft)] text-[var(--primary)] flex items-center gap-1">
+						<span className="px-2 py-0.5 rounded text-xs font-semibold bg-[var(--primary-soft)] text-[var(--primary-text)] flex items-center gap-1">
 							<Check className="w-3 h-3" /> Отправлено
 						</span>
 					)}
 				</div>
 				<div className="text-xs text-[var(--muted)] mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5">
-					<span className="font-semibold text-[var(--primary)]">
+					<span className="font-semibold text-[var(--primary-text)]">
 						{reminder.timeRangeFormatted}
 					</span>
 					<span>•</span>
@@ -56,7 +56,7 @@ export function TomorrowReminderCard({
 				</div>
 				<p
 					dir={reminder.preferredLocale === "ar-AE" ? "rtl" : undefined}
-					className="text-xs text-[var(--ink,#0f172a)]/80 mt-1.5 bg-[var(--paper-soft,#f8fafc)] p-2 rounded-xl border border-[var(--line-subtle,#f1f5f9)] line-clamp-2 select-text"
+					className="text-xs text-[var(--ink)]/80 mt-1.5 bg-[var(--paper-soft,#f8fafc)] p-2 rounded-xl border border-[var(--line-subtle,#f1f5f9)] line-clamp-2 select-text"
 				>
 					{reminder.reminderText}
 				</p>

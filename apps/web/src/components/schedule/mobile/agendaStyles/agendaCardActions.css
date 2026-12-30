@@ -30,7 +30,7 @@
 
 .schedule-mobile-chair-action-btn.btn-chair {
   background: var(--paper-soft, #f8fafc);
-  color: var(--ink, #0f172a);
+  color: var(--ink);
   border: 1px solid var(--line, #e2e8f0);
 }
 
@@ -49,7 +49,7 @@
 .schedule-mobile-chair-action-btn.btn-active-visit {
   background: var(--paper-soft, #f8fafc);
   border: 1px solid var(--line, #e2e8f0);
-  color: var(--ink, #0f172a);
+  color: var(--ink);
 }
 
 [data-theme="dark"] .schedule-mobile-chair-action-btn.btn-active-visit,

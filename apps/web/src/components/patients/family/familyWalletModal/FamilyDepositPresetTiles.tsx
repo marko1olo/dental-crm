@@ -26,7 +26,7 @@ export const FamilyDepositPresetTiles: React.FC<FamilyDepositPresetTilesProps> =
 							variant="secondary"
 							size="sm"
 							onClick={() => onSelectAmount(String(amt))}
-							className="min-h-[44px] sm:min-h-[36px] font-bold rounded-xl hover:border-[var(--primary)] hover:bg-[var(--primary)]/10 hover:text-[var(--primary)]"
+							className="min-h-[44px] sm:min-h-[36px] font-bold rounded-xl hover:border-[var(--primary)] hover:bg-[var(--teal-soft)] hover:text-[var(--primary-text)]"
 						>
 							+{amt.toLocaleString("ru-RU")} ₽
 						</DenteButton>

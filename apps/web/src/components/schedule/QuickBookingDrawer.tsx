@@ -88,7 +88,7 @@ export function QuickBookingDrawerHeader({
           className={`p-2.5 rounded-xl border shrink-0 transition-all ${
             isEmergencyMode
               ? "bg-rose-500/20 text-rose-600 dark:text-rose-400 border-rose-500/50 ring-2 ring-rose-500/40"
-              : "bg-[var(--primary-soft,var(--paper-soft))] text-[var(--primary)] border-[var(--primary)]/20"
+              : "bg-[var(--primary-soft,var(--paper-soft))] text-[var(--primary-text)] border-[var(--primary)]/20"
           }`}
         >
           {isEmergencyMode ? (
@@ -212,7 +212,7 @@ export function QuickBookingDrawerFooter({
             variant="secondary"
             size="md"
             onClick={onCopyConfirmation}
-            leftIcon={<Copy size={14} className="text-[var(--primary)] shrink-0" />}
+            leftIcon={<Copy size={14} className="text-[var(--primary-text)] shrink-0" />}
             data-testid="quick-booking-copy-confirmation-btn"
             className="secondary-button"
             title="Скопировать детали записи для отправки пациенту в WhatsApp/Telegram"
@@ -551,12 +551,12 @@ export function QuickBookingDrawerBody({ state, props, isMobile = false }: Quick
           fullWidth
           multiline
           onClick={() => setIsLabSectionOpen((prev) => !prev)}
-          className="justify-between text-xs font-bold text-[var(--ink)] hover:text-[var(--primary)] px-1"
+          className="justify-between text-xs font-bold text-[var(--ink)] hover:text-[var(--primary-text)] px-1"
           data-testid="btn-toggle-quick-booking-lab-section"
         >
           <span className="flex w-full items-center justify-between gap-2">
             <span className="flex items-center gap-2 min-w-0">
-              <FlaskConical size={14} className="text-[var(--primary)] shrink-0" />
+              <FlaskConical size={14} className="text-[var(--primary-text)] shrink-0" />
               <span>Лаборатория</span>
             </span>
             <span className="text-[11px] text-[var(--muted)] font-normal flex items-center gap-1 shrink-0">

@@ -229,7 +229,7 @@ export const RosterDoctorsTabView: React.FC<RosterDoctorsTabViewProps> = ({
 										Таб. № {staff.tabNumber} • {MEDICAL_STAFF_ROLES[staff.role]?.nameRu}
 									</div>
 								</div>
-								<span className="text-xs font-bold text-[var(--primary)] shrink-0">
+								<span className="text-xs font-bold text-[var(--primary-text)] shrink-0">
 									{totalWeekHours.toFixed(1)} / {staff.weeklyHourLimit} ч
 								</span>
 							</div>

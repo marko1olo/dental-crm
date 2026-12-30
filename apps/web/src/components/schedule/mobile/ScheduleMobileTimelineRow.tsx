@@ -101,7 +101,7 @@ export const ScheduleMobileTimelineRow: React.FC<
 	if (item.type === "gap") {
 		return (
 			<div
-				className="schedule-mobile-scroll-item schedule-mobile-gap-row min-h-[44px] h-11 border border-dashed border-[var(--teal,#0d9488)]/40 hover:border-[var(--teal,#0d9488)] rounded-xl px-3 py-0 flex items-center justify-between gap-2 cursor-pointer transition-all active:scale-[0.99] select-none"
+				className="schedule-mobile-scroll-item schedule-mobile-gap-row min-h-[44px] h-11 border border-dashed border-[var(--teal)]/40 hover:border-[var(--teal)] rounded-xl px-3 py-0 flex items-center justify-between gap-2 cursor-pointer transition-all active:scale-[0.99] select-none"
 				onClick={() => {
 					if (onSlotClick) {
 						onSlotClick({
@@ -119,12 +119,12 @@ export const ScheduleMobileTimelineRow: React.FC<
 				aria-label={`Свободно ${item.durationMinutes} мин, ${item.startsAtLocal}–${item.endsAtLocal}`}
 			>
 				<div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--muted)] min-w-0 truncate">
-					<Clock size={13} className="text-[var(--teal,#0d9488)] shrink-0" />
+					<Clock size={13} className="text-[var(--teal-text)] shrink-0" />
 					<span className="truncate">
 						Свободно {formatMinutesForHumans(item.durationMinutes)} · <span className="font-mono whitespace-nowrap">{item.startsAtLocal}–{item.endsAtLocal}</span>
 					</span>
 				</div>
-				<span className="text-[var(--teal,#0d9488)] font-bold text-xs flex items-center gap-1 min-h-[44px] shrink-0 whitespace-nowrap justify-center">
+				<span className="text-[var(--teal-text)] font-bold text-xs flex items-center gap-1 min-h-[44px] shrink-0 whitespace-nowrap justify-center">
 					<Plus size={14} /> Записать
 				</span>
 			</div>
@@ -251,7 +251,7 @@ export const ScheduleMobileTimelineRow: React.FC<
 					{/* Row 1: Single-line Time Range + Duration + Status Badge */}
 					<div className="schedule-mobile-card-header flex items-center justify-between gap-2 min-w-0">
 						<div className="flex items-center gap-1.5 min-w-0">
-							<span className="schedule-mobile-time-col font-sans text-[13px] font-semibold text-[var(--primary)] whitespace-nowrap tabular-nums">
+							<span className="schedule-mobile-time-col font-sans text-[13px] font-semibold text-[var(--primary-text)] whitespace-nowrap tabular-nums">
 								{item.startsAtLocal}–{item.endsAtLocal}
 							</span>
 							<span className="text-[11px] font-sans tabular-nums text-[var(--ink-muted)] whitespace-nowrap">
@@ -344,7 +344,7 @@ export const ScheduleMobileTimelineRow: React.FC<
 						<div className="flex items-center gap-1 min-w-0 flex-1 text-[11.5px] leading-tight truncate">
 							{doc && (
 								<span className="inline-flex items-center gap-1 font-medium text-[var(--ink)] truncate">
-									<User size={11} className="shrink-0 text-[var(--teal,#0d9488)]" />
+									<User size={11} className="shrink-0 text-[var(--teal-text)]" />
 									<span className="truncate">{formatDoctorShortName(doc.fullName).replace(/\.([А-ЯЁA-Z]\.)/gu, ". $1")}</span>
 								</span>
 							)}
@@ -365,7 +365,7 @@ export const ScheduleMobileTimelineRow: React.FC<
 									title={`Позвонить пациенту: ${patientPhone}`}
 									aria-label={`Позвонить пациенту ${pName}`}
 								>
-									<Phone size={15} className="text-[var(--teal,#0d9488)]" />
+									<Phone size={15} className="text-[var(--teal-text)]" />
 								</a>
 							)}
 

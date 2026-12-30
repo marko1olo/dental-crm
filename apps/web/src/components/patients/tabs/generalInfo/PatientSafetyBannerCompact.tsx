@@ -30,7 +30,7 @@ export const PatientSafetyBannerCompact: React.FC<PatientSafetyBannerCompactProp
 		<div className="flex flex-col gap-2.5 max-md:gap-1.5 pt-3 max-md:pt-1.5 border-t border-[var(--line)]">
 			<div className="flex items-center justify-between gap-2 flex-wrap">
 				<div className="flex items-center gap-2">
-					<HeartPulse className="w-3.5 h-3.5 text-[var(--primary)]" />
+					<HeartPulse className="w-3.5 h-3.5 text-[var(--primary-text)]" />
 					<span className="font-bold text-xs text-[var(--ink)]">
 						Экспресс-соматика и аллергии:
 					</span>

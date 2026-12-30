@@ -94,7 +94,7 @@ export function PatientPotentialDuplicatesList({
 									variant="secondary"
 									size="sm"
 									onClick={() => onSelectExistingPatient(p.id)}
-									className="px-2.5 h-7.5 min-h-[30px] max-md:min-h-[44px] max-md:h-11 rounded-md text-xs font-semibold text-[var(--primary)] shadow-sm"
+									className="px-2.5 h-7.5 min-h-[30px] max-md:min-h-[44px] max-md:h-11 rounded-md text-xs font-semibold text-[var(--primary-text)] shadow-sm"
 									data-testid="select-existing-patient-btn"
 									title="Выбрать эту карту и закрыть форму создания"
 								>

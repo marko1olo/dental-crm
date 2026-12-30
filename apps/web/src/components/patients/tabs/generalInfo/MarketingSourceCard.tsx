@@ -17,7 +17,7 @@ export const MarketingSourceCard: React.FC<MarketingSourceCardProps> = ({
 		<div className="p-3 bg-[var(--paper)] rounded-xl border border-[var(--glass-border)] shadow-2xs flex flex-col gap-2">
 			<div className="flex items-center justify-between gap-2 flex-wrap">
 				<div className="flex items-center gap-2">
-					<Megaphone className="w-3.5 h-3.5 text-[var(--teal)]" />
+					<Megaphone className="w-3.5 h-3.5 text-[var(--teal-text)]" />
 					<span className="font-bold text-xs text-[var(--ink)]">Канал привлечения пациента (Маркетинг):</span>
 				</div>
 				{patient?.acquisitionSource && (

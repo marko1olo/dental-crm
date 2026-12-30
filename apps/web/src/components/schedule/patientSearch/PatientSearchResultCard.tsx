@@ -49,7 +49,7 @@ export const PatientSearchResultCard: React.FC<Props> = ({
 			onClick={onSelect}
 			onMouseEnter={onHover}
 			className={`patient-search-item p-3 rounded-xl transition-all cursor-pointer flex flex-wrap items-center justify-between gap-3 ${
-				isSelected ? "bg-[var(--teal-soft,var(--paper-soft))] border border-[var(--teal,var(--brand-primary))]/30 shadow-xs" : "hover:bg-[var(--paper-soft)]"
+				isSelected ? "bg-[var(--teal-soft)] border border-[var(--teal)]/30 shadow-xs" : "hover:bg-[var(--paper-soft)]"
 			}`}
 			style={{ contentVisibility: "auto", containIntrinsicSize: "1px 48px" }}
 			data-testid={`patient-search-result-${patient.id}`}
@@ -57,7 +57,7 @@ export const PatientSearchResultCard: React.FC<Props> = ({
 			<div className="space-y-1 min-w-0 flex-1">
 				<div className="flex items-center gap-2 flex-wrap">
 					<span className="text-sm font-bold text-[var(--ink)] flex items-center gap-1.5 truncate">
-						<User className="w-4 h-4 text-[var(--teal,var(--brand-primary))] shrink-0" />
+						<User className="w-4 h-4 text-[var(--teal-text)] shrink-0" />
 						<RenderHighlightedParts parts={item.fullNameHighlights} />
 					</span>
 					{item.isFuzzy && (

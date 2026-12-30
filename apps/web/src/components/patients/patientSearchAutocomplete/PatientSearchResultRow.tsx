@@ -47,11 +47,11 @@ export function PatientSearchResultRow({
 			onClick={() => onSelect(p)}
 			onMouseEnter={onMouseEnter}
 			className={`p-2 max-md:min-h-[44px] rounded-lg flex items-center justify-between gap-2.5 cursor-pointer transition-colors ${
-				isSelected ? "bg-[var(--teal)]/15 text-[var(--ink)]" : "hover:bg-[var(--paper-soft)]"
+				isSelected ? "bg-[var(--teal-soft)] text-[var(--ink)]" : "hover:bg-[var(--paper-soft)]"
 			}`}
 		>
 			<div className="flex items-center gap-2 min-w-0 flex-1">
-				<div className="w-6 h-6 rounded-md bg-[var(--teal)]/10 text-[var(--teal)] flex items-center justify-center shrink-0">
+				<div className="w-6 h-6 rounded-md bg-[var(--teal-soft)] text-[var(--teal-text)] flex items-center justify-center shrink-0">
 					<User size={13} />
 				</div>
 				<div className="min-w-0 flex-1 flex flex-col gap-0.5">
@@ -87,7 +87,7 @@ export function PatientSearchResultRow({
 					<div className="flex items-center gap-2 text-[11px] text-[var(--muted)]">
 						{p.phone && (
 							<span className="inline-flex items-center gap-1 font-mono font-medium">
-								<Phone size={10} className="shrink-0 text-[var(--teal)]" />
+								<Phone size={10} className="shrink-0 text-[var(--teal-text)]" />
 								<span><HighlightText parts={item.phoneHighlights} /></span>
 							</span>
 						)}

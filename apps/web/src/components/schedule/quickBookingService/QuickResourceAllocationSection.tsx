@@ -82,7 +82,7 @@ export function QuickResourceAllocationSection({
   return (
     <div className="space-y-2 sm:space-y-1.5">
       <label className="text-xs font-bold text-[var(--muted)] flex items-center gap-1.5">
-        <CalendarCheck size={14} className="text-[var(--primary)]" />
+        <CalendarCheck size={14} className="text-[var(--primary-text)]" />
         <span>Кабинет и персонал</span>
       </label>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">

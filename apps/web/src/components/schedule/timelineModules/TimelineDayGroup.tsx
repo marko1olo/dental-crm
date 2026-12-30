@@ -20,7 +20,7 @@ export const TimelineDayGroup = React.memo(function TimelineDayGroup(props: Time
 						{group.title ? group.title.charAt(0).toUpperCase() + group.title.slice(1) : ""}
 					</strong>
 					{group.relativeLabel && (
-						<span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${group.relation === "today" ? "bg-[var(--primary-soft)] text-[var(--primary)]" : "bg-[var(--paper-soft)] text-[var(--muted)] border border-[var(--line)]"}`}>
+						<span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${group.relation === "today" ? "bg-[var(--primary-soft)] text-[var(--primary-text)]" : "bg-[var(--paper-soft)] text-[var(--muted)] border border-[var(--line)]"}`}>
 							{group.relativeLabel.charAt(0).toUpperCase() + group.relativeLabel.slice(1)}
 						</span>
 					)}

@@ -80,7 +80,7 @@ function getStatusMeta(status: string): StatusMeta {
 		case "sent":
 			return {
 				label: "Отправлен в ЗТЛ",
-				className: "bg-[var(--primary-soft)] text-[var(--primary)] border-[var(--line)]",
+				className: "bg-[var(--primary-soft)] text-[var(--primary-text)] border-[var(--line)]",
 				nextStatus: "in_progress",
 				nextActionLabel: "Взять в работу",
 			};
@@ -101,7 +101,7 @@ function getStatusMeta(status: string): StatusMeta {
 		case "ready":
 			return {
 				label: "Готов в клинике",
-				className: "bg-[var(--primary-soft)] text-[var(--primary)] border-[var(--primary-soft)]",
+				className: "bg-[var(--primary-soft)] text-[var(--primary-text)] border-[var(--primary-soft)]",
 				nextStatus: "completed",
 				nextActionLabel: "Сдать пациенту",
 			};
@@ -147,7 +147,7 @@ export const LabOrderCardItem: React.FC<LabOrderCardItemProps> = ({
 			{/* Верхняя строка: Номер наряда, статус и дата */}
 			<div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--line-subtle,rgba(0,0,0,0.06))] pb-2.5">
 				<div className="flex items-center gap-2 flex-wrap">
-					<span className="font-mono text-xs font-bold text-[var(--primary)] bg-[var(--primary-soft)] px-2 py-0.5 rounded-md border border-[var(--line)]">
+					<span className="font-mono text-xs font-bold text-[var(--primary-text)] bg-[var(--primary-soft)] px-2 py-0.5 rounded-md border border-[var(--line)]">
 						{orderNum}
 					</span>
 					<span className={`text-[11px] font-semibold px-2 py-0.5 rounded-full border ${statusMeta.className}`}>
@@ -163,7 +163,7 @@ export const LabOrderCardItem: React.FC<LabOrderCardItemProps> = ({
 				<div className="flex items-center gap-2 text-xs text-[var(--muted)]">
 					{formattedDue ? (
 						<span className="inline-flex items-center gap-1 font-medium text-[var(--ink)]">
-							<Calendar className="w-3.5 h-3.5 text-[var(--primary)]" />
+							<Calendar className="w-3.5 h-3.5 text-[var(--primary-text)]" />
 							<span>{`Срок: ${formattedDue}`}</span>
 						</span>
 					) : formattedCreated ? (
@@ -180,7 +180,7 @@ export const LabOrderCardItem: React.FC<LabOrderCardItemProps> = ({
 				<div className="space-y-1">
 					<div className="flex items-center gap-2 flex-wrap">
 						<span className="text-sm font-bold text-[var(--ink)] flex items-center gap-1.5">
-							<Layers className="w-4 h-4 text-[var(--primary)] shrink-0" />
+							<Layers className="w-4 h-4 text-[var(--primary-text)] shrink-0" />
 							{toothDisplay}
 						</span>
 						{order.material && (
@@ -223,7 +223,7 @@ export const LabOrderCardItem: React.FC<LabOrderCardItemProps> = ({
 									onStatusTransition(order.id, statusMeta.nextStatus);
 								}
 							}}
-							className="w-full sm:w-auto px-3 text-xs font-semibold rounded-xl bg-[var(--paper-soft)] hover:bg-[var(--primary-soft)] text-[var(--primary)] hover:border-[var(--primary)] gap-1.5 shadow-2xs"
+							className="w-full sm:w-auto px-3 text-xs font-semibold rounded-xl bg-[var(--paper-soft)] hover:bg-[var(--primary-soft)] text-[var(--primary-text)] hover:border-[var(--primary)] gap-1.5 shadow-2xs"
 							title={`Перевести статус наряд-заказа: ${statusMeta.nextActionLabel}`}
 							leftIcon={<CheckCircle2 className="w-3.5 h-3.5" />}
 							rightIcon={<ChevronRight className="w-3 h-3 opacity-60" />}

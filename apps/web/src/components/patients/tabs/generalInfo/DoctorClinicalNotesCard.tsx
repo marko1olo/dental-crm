@@ -18,7 +18,7 @@ export const DoctorClinicalNotesCard: React.FC<DoctorClinicalNotesCardProps> = (
 		<div className="p-3 bg-[var(--paper)] rounded-xl border border-[var(--glass-border)] shadow-2xs flex flex-col gap-2.5">
 			<div className="flex items-center justify-between gap-1 flex-wrap">
 				<div className="flex items-center gap-1.5">
-					<Stethoscope className="w-3.5 h-3.5 text-[var(--teal)]" />
+					<Stethoscope className="w-3.5 h-3.5 text-[var(--teal-text)]" />
 					<span className="text-xs font-bold text-[var(--ink)]">Клинические особенности (Врач):</span>
 				</div>
 				<span className="text-[10px] text-[var(--muted)] font-medium">Кресло и ЭМК</span>

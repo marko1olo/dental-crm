@@ -79,7 +79,7 @@ export function PatientPhoneBirthRow({
 						data-testid="patient-create-child-toggle"
 						className={`text-[11px] font-bold px-2 py-0.5 h-7 min-h-0 max-md:min-h-[44px] max-md:h-11 max-md:px-3 rounded-full gap-1 ${
 							isChild
-								? "bg-[var(--primary-soft)] text-[var(--primary)] border-[var(--primary)] ring-1 ring-[var(--primary)]/25"
+								? "bg-[var(--primary-soft)] text-[var(--primary-text)] border-[var(--primary)] ring-1 ring-[var(--primary)]/25"
 								: ""
 						}`}
 						title="Переключить режим ребенка (<18 лет) для привязки родителя"

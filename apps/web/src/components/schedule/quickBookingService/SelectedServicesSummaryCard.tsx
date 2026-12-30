@@ -45,7 +45,7 @@ export function SelectedServicesSummaryCard({
             <Layers size={15} />
           </span>
           <div>
-            <span className="text-xs font-bold text-[var(--primary)] block">
+            <span className="text-xs font-bold text-[var(--primary-text)] block">
               Привязка к плану лечения
             </span>
             <h4
@@ -61,7 +61,7 @@ export function SelectedServicesSummaryCard({
         </div>
         {initialSlot?.estimatedDurationMinutes ? (
           <span
-            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-[var(--primary-soft)] text-[var(--primary)] border border-[var(--line)] shrink-0"
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-[var(--primary-soft)] text-[var(--primary-text)] border border-[var(--line)] shrink-0"
             data-testid="stage-booking-duration-badge"
           >
             <Clock size={12} />
@@ -113,7 +113,7 @@ export function SelectedServicesSummaryCard({
                   <div className="flex items-center gap-1.5 min-w-0">
                     <span className="truncate font-medium">{svcName}</span>
                     {tooth && (
-                      <span className="shrink-0 text-[11px] text-[var(--primary)] font-semibold">
+                      <span className="shrink-0 text-[11px] text-[var(--primary-text)] font-semibold">
                         (зуб {tooth})
                       </span>
                     )}

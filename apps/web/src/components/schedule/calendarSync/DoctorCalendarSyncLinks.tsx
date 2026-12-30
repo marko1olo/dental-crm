@@ -141,9 +141,9 @@ export function DoctorCalendarSyncLinks({
 				</div>
 			</div>
 
-			<div className="p-3.5 rounded-2xl border border-[var(--line,#e2e8f0)] bg-[var(--paper-soft,#f8fafc)] text-xs text-[var(--ink,#0f172a)] space-y-2">
-				<div className="font-bold flex items-center gap-1.5 text-xs text-[var(--ink,#0f172a)]">
-					<CheckCircle2 className="w-4 h-4 text-[var(--teal,var(--brand-primary))]" />
+			<div className="p-3.5 rounded-2xl border border-[var(--line,#e2e8f0)] bg-[var(--paper-soft,#f8fafc)] text-xs text-[var(--ink)] space-y-2">
+				<div className="font-bold flex items-center gap-1.5 text-xs text-[var(--ink)]">
+					<CheckCircle2 className="w-4 h-4 text-[var(--teal-text)]" />
 					<span>Как это работает:</span>
 				</div>
 				<ul className="list-disc list-inside space-y-1 text-[11px] text-[var(--muted,#64748b)]">

@@ -49,16 +49,16 @@
 
 .clinical-filter-chip:hover {
 	background: var(--paper-strong, var(--paper));
-	color: var(--teal);
+	color: var(--teal-text);
 	border-color: var(--teal);
 	opacity: 1;
 	box-shadow: 0 2px 6px rgba(13, 148, 136, 0.12);
 }
 
 .clinical-filter-chip.active {
-	background: var(--teal);
-	color: #ffffff;
-	border-color: var(--teal);
+	background: var(--primary);
+	color: var(--primary-fg);
+	border-color: var(--primary);
 	opacity: 1;
 	box-shadow: 0 2px 8px rgba(13, 148, 136, 0.3);
 	font-weight: 700;

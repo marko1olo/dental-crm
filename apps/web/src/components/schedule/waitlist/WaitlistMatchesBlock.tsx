@@ -227,7 +227,7 @@ export function WaitlistMatchesBlock({
   if (loading) {
     return (
       <div className={`p-3 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] text-xs text-[var(--ink-muted)] flex items-center gap-2.5 ${className}`}>
-        <Loader2 size={16} className="animate-spin text-[var(--primary)] shrink-0" />
+        <Loader2 size={16} className="animate-spin text-[var(--primary-text)] shrink-0" />
         <span>Поиск подходящих пациентов в листе ожидания...</span>
       </div>
     );
@@ -256,7 +256,7 @@ export function WaitlistMatchesBlock({
           variant="secondary"
           size="md"
           onClick={handleOpenList}
-          className="text-[var(--primary)]"
+          className="text-[var(--primary-text)]"
         >
           Открыть лист ожидания
         </DenteButton>
@@ -272,8 +272,8 @@ export function WaitlistMatchesBlock({
       className={`space-y-2.5 p-3 rounded-xl border border-[var(--line)] bg-[var(--paper)] shadow-sm ${className}`}
     >
       <div className="flex items-center justify-between text-xs pb-1 border-b border-[var(--line-subtle)]">
-        <span className="font-semibold text-[var(--primary)] flex items-center gap-1.5">
-          <Zap size={15} className="text-[var(--primary)] shrink-0" />
+        <span className="font-semibold text-[var(--primary-text)] flex items-center gap-1.5">
+          <Zap size={15} className="text-[var(--primary-text)] shrink-0" />
           <span>Подходящие пациенты из очереди ({candidateRows.length})</span>
         </span>
         <DenteButton
@@ -282,7 +282,7 @@ export function WaitlistMatchesBlock({
           size="sm"
           rightIcon={<ChevronRight size={13} className="shrink-0" aria-hidden="true" />}
           onClick={handleOpenList}
-          className="text-[var(--primary)]"
+          className="text-[var(--primary-text)]"
         >
           Все ({candidateRows.length})
         </DenteButton>
@@ -318,7 +318,7 @@ export function WaitlistMatchesBlock({
                   {candidate.patientPhone || "Без телефона"}
                 </div>
                 {reasonText && (
-                  <div className="text-[11px] text-[var(--primary)] leading-tight pt-0.5">
+                  <div className="text-[11px] text-[var(--primary-text)] leading-tight pt-0.5">
                     {reasonText}
                   </div>
                 )}
@@ -346,7 +346,7 @@ export function WaitlistMatchesBlock({
                   aria-label="Скопировать текст предложения"
                   leftIcon={
                     copiedId === candidate.id ? (
-                      <Check size={14} className="text-[var(--primary)]" />
+                      <Check size={14} className="text-[var(--primary-text)]" />
                     ) : (
                       <ClipboardList size={14} />
                     )

@@ -54,7 +54,7 @@ export const PatientCardFloatingSaveBar: React.FC<PatientCardFloatingSaveBarProp
 			<div className="flex items-center gap-2 text-xs min-w-0">
 				{saveState === "saving" ? (
 					<>
-						<Loader2 className="w-4 h-4 animate-spin text-[var(--teal)] shrink-0" />
+						<Loader2 className="w-4 h-4 animate-spin text-[var(--teal-text)] shrink-0" />
 						<span className="text-[var(--ink)] font-medium truncate">Сохранение изменений...</span>
 					</>
 				) : saveState === "error" ? (

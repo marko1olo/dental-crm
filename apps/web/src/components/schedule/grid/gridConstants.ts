@@ -83,7 +83,7 @@ export const DEFAULT_SOLO_CHAIR: Chair & { isActive?: boolean } = {
   room: "1",
   active: true,
   isActive: true,
-  color: "var(--teal, #0d9488)",
+  color: "var(--teal)",
   specialization: null,
   hasXraySensor: false,
   hasMicroscope: false,

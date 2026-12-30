@@ -20,7 +20,7 @@ export function PatientAdvertisingSourceSelect({
 		<div className="create-patient-form-field mt-2">
 			<label htmlFor="patient-create-advertising-source" className="create-patient-label flex items-center justify-between">
 				<span className="inline-flex items-center gap-1.5">
-					<Megaphone size={14} className="text-[var(--teal)]" />
+					<Megaphone size={14} className="text-[var(--teal-text)]" />
 					Рекламный источник{" "}
 					{requireAdvertisingSource ? (
 						<span className="text-rose-500 font-bold">*</span>

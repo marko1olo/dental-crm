@@ -46,7 +46,7 @@
 	width: 100%;
 	max-width: 44rem;
 	background-color: var(--paper, #ffffff);
-	color: var(--ink, #0f172a);
+	color: var(--ink);
 	border: 1px solid var(--line, #e2e8f0);
 	border-bottom: none;
 	border-top-left-radius: 24px;
@@ -195,7 +195,7 @@
 	border-radius: 0.75rem;
 	border: 1px solid var(--line, #cbd5e1);
 	background-color: var(--paper, #ffffff);
-	color: var(--ink, #0f172a);
+	color: var(--ink);
 	font-size: 0.875rem;
 	transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
@@ -269,7 +269,7 @@
 	padding: 0 1rem;
 	border-radius: 0.75rem;
 	background-color: var(--paper, #ffffff);
-	color: var(--ink, #0f172a);
+	color: var(--ink);
 	border: 1px solid var(--line, #cbd5e1);
 	font-size: 0.8125rem;
 	font-weight: 500;

@@ -105,7 +105,7 @@ export function MobilePatientFamilySection({
 					className="max-md:px-1.5 max-md:text-xs gap-1.5 text-left justify-start shrink-0"
 					title="Открыть семейный счёт"
 					data-testid="btn-open-mobile-family-wallet"
-					leftIcon={<Users size={15} className="text-[var(--primary)] shrink-0" aria-hidden="true" />}
+					leftIcon={<Users size={15} className="text-[var(--primary-text)] shrink-0" aria-hidden="true" />}
 				>
 					{familyData?.name || "Семейный счёт"}
 				</DenteButton>
@@ -180,7 +180,7 @@ export function MobilePatientFamilySection({
 							onClick={onOpenFamilyTaxCertificate}
 							data-testid="btn-family-tax-certificate"
 							className="w-full max-md:px-3 max-md:text-xs justify-center gap-1.5"
-							leftIcon={<FileCheck className="w-4 h-4 text-[var(--primary)] shrink-0" aria-hidden="true" />}
+							leftIcon={<FileCheck className="w-4 h-4 text-[var(--primary-text)] shrink-0" aria-hidden="true" />}
 						>
 							Справка на вычет
 						</DenteButton>
@@ -195,7 +195,7 @@ export function MobilePatientFamilySection({
 						onClick={() => setIsWalletModalOpen(true)}
 						className="w-full max-md:px-3 max-md:text-xs justify-center gap-1.5"
 						data-testid="btn-mobile-create-family"
-						leftIcon={<Wallet className="w-4 h-4 text-[var(--primary)] shrink-0" aria-hidden="true" />}
+						leftIcon={<Wallet className="w-4 h-4 text-[var(--primary-text)] shrink-0" aria-hidden="true" />}
 					>
 						Открыть семейный счёт
 					</DenteButton>
@@ -207,7 +207,7 @@ export function MobilePatientFamilySection({
 							onClick={onOpenFamilyTaxCertificate}
 							data-testid="btn-family-tax-certificate"
 							className="w-full max-md:px-3 max-md:text-xs justify-center gap-1.5"
-							leftIcon={<FileCheck className="w-4 h-4 text-[var(--primary)] shrink-0" aria-hidden="true" />}
+							leftIcon={<FileCheck className="w-4 h-4 text-[var(--primary-text)] shrink-0" aria-hidden="true" />}
 						>
 							Справка на вычет
 						</DenteButton>

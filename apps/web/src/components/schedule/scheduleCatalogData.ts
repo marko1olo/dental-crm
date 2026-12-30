@@ -57,7 +57,7 @@ export interface AppointmentStatusMeta {
 
 export const APPOINTMENT_STATUS_OPTIONS: readonly AppointmentStatusMeta[] = [
   { code: "planned", label: "Запланирован", badgeClass: "status-planned", dotColor: "var(--muted, #64748b)" },
-  { code: "confirmed", label: "Подтвержден", badgeClass: "status-confirmed", dotColor: "var(--teal, #0d9488)" },
+  { code: "confirmed", label: "Подтвержден", badgeClass: "status-confirmed", dotColor: "var(--teal)" },
   { code: "arrived", label: "Пациент в клинике", badgeClass: "status-arrived", dotColor: "#3b82f6" },
   { code: "in_progress", label: "Приём идет", badgeClass: "status-in-chair", dotColor: "#10b981" },
   { code: "completed", label: "Завершен", badgeClass: "status-completed", dotColor: "#64748b" },

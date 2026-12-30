@@ -6,7 +6,7 @@ export function TodayQueueHeader({ summary }: { summary: PatientShiftQueueResult
   return (
     <header className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--line)] pb-2.5">
       <div className="flex items-center gap-2">
-        <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--teal-soft,var(--paper-soft))] text-[var(--teal,var(--brand-primary))]">
+        <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--teal-soft)] text-[var(--teal-text)]">
           <Clock size={16} />
         </div>
         <div>

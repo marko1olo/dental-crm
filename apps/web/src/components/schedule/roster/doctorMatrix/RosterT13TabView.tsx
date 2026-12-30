@@ -23,7 +23,7 @@ function getCodeToneClass(code: string): string {
 		case "Я":
 			return "bg-[var(--ok-bg)] text-[var(--ok-fg)]";
 		case "Н":
-			return "bg-[var(--paper-soft)] text-[var(--primary)]";
+			return "bg-[var(--paper-soft)] text-[var(--primary-text)]";
 		case "Б":
 			return "bg-[var(--bad-bg)] text-[var(--bad-fg)]";
 		case "ОТ":
@@ -93,7 +93,7 @@ export const RosterT13TabView: React.FC<RosterT13TabViewProps> = ({
 				header: "Часов",
 				align: "right",
 				render: (row) => (
-					<span className="font-bold text-[var(--primary)] tabular-nums">
+					<span className="font-bold text-[var(--primary-text)] tabular-nums">
 						{row.totalMonthHours.toFixed(1)}
 					</span>
 				),
@@ -164,7 +164,7 @@ export const RosterT13TabView: React.FC<RosterT13TabViewProps> = ({
 										Таб № {row.tabNumber} • {row.position}
 									</div>
 								</div>
-								<span className="font-bold text-[var(--primary)] tabular-nums shrink-0">
+								<span className="font-bold text-[var(--primary-text)] tabular-nums shrink-0">
 									{row.totalMonthHours.toFixed(1)} ч ({row.totalMonthDays} дн.)
 								</span>
 							</div>

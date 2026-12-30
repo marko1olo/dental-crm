@@ -31,7 +31,7 @@ export function PatientChildRepresentativeSection({
 		>
 			<div className="flex items-center justify-between gap-2 flex-wrap">
 				<div className="flex items-center gap-1.5 text-xs font-bold text-[var(--ink)]">
-					<Users size={14} className="text-[var(--teal)] shrink-0" />
+					<Users size={14} className="text-[var(--teal-text)] shrink-0" />
 					<span>Привязка родителя / опекуна</span>
 				</div>
 				<span className="text-[11px] text-[var(--muted)]">Быстрое оформление • Для записи и звонков</span>
@@ -49,7 +49,7 @@ export function PatientChildRepresentativeSection({
 						onClick={() => onParentRoleChange(item.role)}
 						className={`min-h-[30px] max-md:min-h-[44px] h-7.5 px-2.5 text-xs rounded-lg font-bold ${
 							parentRole === item.role
-								? "bg-[var(--primary-soft)] text-[var(--primary)] border-[var(--primary)] ring-1 ring-[var(--primary)]/25"
+								? "bg-[var(--primary-soft)] text-[var(--primary-text)] border-[var(--primary)] ring-1 ring-[var(--primary)]/25"
 								: ""
 						}`}
 					>
@@ -83,7 +83,7 @@ export function PatientChildRepresentativeSection({
 								variant="ghost"
 								size="sm"
 								onClick={onCopyChildPhone}
-								className="text-[10px] text-[var(--teal)] hover:underline font-semibold h-auto min-h-0 p-0"
+								className="text-[10px] text-[var(--teal-text)] hover:underline font-semibold h-auto min-h-0 p-0"
 								title="Скопировать телефон ребенка родителю"
 								data-testid="btn-copy-child-phone"
 							>

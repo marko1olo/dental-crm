@@ -178,7 +178,7 @@ export const DoctorChairShiftSelector: React.FC<DoctorChairShiftSelectorProps> =
 							size="sm"
 							onClick={onToggleInlineDoctorForm}
 							leftIcon={<UserPlus />}
-							className="text-[var(--primary)]"
+							className="text-[var(--primary-text)]"
 						>
 							{isInlineDoctorFormOpen ? "Скрыть форму" : "+ Новый врач"}
 						</DenteButton>
@@ -217,7 +217,7 @@ export const DoctorChairShiftSelector: React.FC<DoctorChairShiftSelectorProps> =
 								onClick={onSubmitInlineDoctor}
 								data-testid="inline-doctor-submit-btn"
 								leftIcon={<Check />}
-								className="border-[var(--primary)]/40 text-[var(--primary)]"
+								className="border-[var(--primary)]/40 text-[var(--primary-text)]"
 							>
 								Сохранить и выбрать
 							</DenteButton>

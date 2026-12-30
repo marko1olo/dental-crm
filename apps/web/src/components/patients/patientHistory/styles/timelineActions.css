@@ -96,7 +96,7 @@
 	font-weight: 700;
 	border-radius: 8px;
 	border: 1px solid transparent;
-	background: var(--teal);
+	background: var(--primary);
 	color: #ffffff;
 	cursor: pointer;
 	user-select: none;

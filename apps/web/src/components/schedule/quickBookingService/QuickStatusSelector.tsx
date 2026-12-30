@@ -20,7 +20,7 @@ export function QuickStatusSelector({
     <div className="space-y-1.5" data-testid="quick-booking-status-selector">
       <div className="flex items-center justify-between gap-2">
         <label className="text-xs font-bold text-[var(--muted)] flex items-center gap-1.5 shrink-0">
-          <CalendarCheck size={14} className="text-[var(--primary)]" />
+          <CalendarCheck size={14} className="text-[var(--primary-text)]" />
           <span>Статус записи</span>
         </label>
         <DenteButton
@@ -62,7 +62,7 @@ export function QuickStatusSelector({
           onClick={() => setStatus("confirmed")}
           className={`flex-auto sm:w-full border-0 px-2 max-md:!px-2 max-md:!text-xs ${
             status === "confirmed"
-              ? "bg-[var(--paper)] text-[var(--primary)] font-semibold shadow-xs"
+              ? "bg-[var(--paper)] text-[var(--primary-text)] font-semibold shadow-xs"
               : "text-[var(--ink-muted)] hover:text-[var(--ink)]"
           }`}
           data-testid="quick-status-btn-confirmed"
@@ -93,7 +93,7 @@ export function QuickStatusSelector({
             onClick={() => setStatus("in_treatment")}
             className={`flex-auto sm:w-full border-0 px-2 max-md:!px-2 max-md:!text-xs ${
               status === "in_treatment"
-                ? "bg-[var(--paper)] text-[var(--primary)] font-semibold shadow-xs"
+                ? "bg-[var(--paper)] text-[var(--primary-text)] font-semibold shadow-xs"
                 : "text-[var(--ink-muted)] hover:text-[var(--ink)]"
             }`}
             data-testid="quick-status-btn-in_treatment"

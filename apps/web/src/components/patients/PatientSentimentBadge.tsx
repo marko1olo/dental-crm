@@ -104,7 +104,7 @@ export const PatientSentimentBadge: React.FC<PatientSentimentBadgeProps> = ({
 								/>
 							</div>
 							<p className="text-xs text-[var(--muted)] leading-relaxed m-0">{info.description}</p>
-							<div className="text-xs font-medium text-[var(--teal)] bg-[var(--paper-soft)] p-2 rounded-lg">{info.clinicalDirective}</div>
+							<div className="text-xs font-medium text-[var(--teal-text)] bg-[var(--paper-soft)] p-2 rounded-lg">{info.clinicalDirective}</div>
 						</div>
 					)}
 				</DentePopover>

@@ -50,7 +50,7 @@ export function QuickAddChairPreview({
 						style={{ backgroundColor: selectedColor }}
 					/>
 					<div>
-						<div className="text-sm font-bold text-[var(--ink,#0f172a)] leading-tight">
+						<div className="text-sm font-bold text-[var(--ink)] leading-tight">
 							{displayName}
 						</div>
 						<div className="text-xs text-[var(--muted,#64748b)]">
@@ -74,7 +74,7 @@ export function QuickAddChairPreview({
 				data-testid="quick-add-chair-preview-doctor-block"
 			>
 				<span className="text-[var(--muted,#64748b)]">Основной врач установки:</span>
-				<span className="font-bold text-[var(--ink,#0f172a)]" data-testid="quick-add-chair-preview-doctor">
+				<span className="font-bold text-[var(--ink)]" data-testid="quick-add-chair-preview-doctor">
 					{assignedDoctor?.fullName || "По графику смен (без привязки)"}
 				</span>
 			</div>

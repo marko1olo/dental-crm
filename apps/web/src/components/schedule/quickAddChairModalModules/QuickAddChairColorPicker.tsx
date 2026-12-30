@@ -36,7 +36,7 @@ export function QuickAddChairColorPicker({
 							onClick={() => onSelectColor(preset.hex)}
 							className={`relative rounded-xl ${
 								isSelected
-									? "scale-110 shadow-md ring-2 ring-[var(--teal,#0d9488)] ring-offset-1"
+									? "scale-110 shadow-md ring-2 ring-[var(--teal)] ring-offset-1"
 									: "hover:scale-105"
 							}`}
 							style={{

@@ -57,7 +57,7 @@ export const PatientTagsMarketingSection: React.FC<PatientTagsMarketingSectionPr
 							{summary}
 						</span>
 						<ChevronDown
-							className={`w-4 h-4 text-[var(--teal)] transition-transform duration-200 ${
+							className={`w-4 h-4 text-[var(--teal-text)] transition-transform duration-200 ${
 								isOpen ? "rotate-180" : ""
 							}`}
 						/>

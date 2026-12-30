@@ -86,8 +86,8 @@ export const getStatusTheme = (status: Appointment["status"], labels: Record<str
   switch (status) {
     case "in_treatment":
       return {
-        stripe: "bg-[var(--teal,#0d9488)]",
-        badgeBg: "bg-[var(--teal,#0d9488)]/15 text-[var(--teal,#0d9488)] border border-[var(--teal,#0d9488)]/40",
+        stripe: "bg-[var(--primary)]",
+        badgeBg: "bg-[var(--teal-soft)] text-[var(--teal-text)] border border-[var(--teal)]/40",
         label: "В кресле",
       };
     case "confirmed": {

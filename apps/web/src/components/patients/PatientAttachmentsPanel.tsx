@@ -54,7 +54,7 @@ export const PatientAttachmentsPanel: React.FC<PatientAttachmentsPanelProps> = (
 						data-testid="patient-camera-scan-button"
 						onClick={() => setScannerModalOpen(true)}
 						className="gap-1.5 min-h-[44px] sm:min-h-[32px] min-w-[44px] px-3.5 text-xs font-bold rounded-xl bg-[var(--paper-soft)] hover:bg-[var(--teal-surface)] shadow-xs"
-						leftIcon={<Camera className="w-4 h-4 text-[var(--teal)]" aria-hidden="true" />}
+						leftIcon={<Camera className="w-4 h-4 text-[var(--teal-text)]" aria-hidden="true" />}
 					>
 						<span>Скан камерой</span>
 					</DenteButton>

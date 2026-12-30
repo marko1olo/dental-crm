@@ -107,7 +107,7 @@ export function ScheduleCockpitLeftPanel({
 					</div>
 					<div className="p-1.5 rounded-lg bg-[var(--paper-soft)] border border-[var(--line)]">
 						<div className="text-[11px] text-[var(--muted)]">В кресле</div>
-						<div className="font-bold text-sm text-[var(--primary)] tabular-nums">{dayStats.inChair}</div>
+						<div className="font-bold text-sm text-[var(--primary-text)] tabular-nums">{dayStats.inChair}</div>
 					</div>
 				</div>
 			</div>

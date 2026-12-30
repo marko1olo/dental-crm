@@ -229,7 +229,7 @@ export function AppointmentModalLabSection({
           type="button"
           variant="secondary"
           size="sm"
-          leftIcon={<FlaskConical size={12} className="text-[var(--primary)]" />}
+          leftIcon={<FlaskConical size={12} className="text-[var(--primary-text)]" />}
           onClick={() => handleNavigateToLab()}
           data-testid="appointment-modal-create-lab-order-btn"
           title="Перейти в реестр лаборатории для оформления наряда"
@@ -243,7 +243,7 @@ export function AppointmentModalLabSection({
   return (
     <div className="sm:col-span-2 space-y-2" data-testid="appointment-modal-lab-section">
       <div className="flex items-center justify-between text-xs font-medium text-[var(--ink-muted)]">
-        <span className="flex items-center gap-1.5 text-[var(--primary)]">
+        <span className="flex items-center gap-1.5 text-[var(--primary-text)]">
           <FlaskConical size={13} />
           <span>Заказ в лабораторию (ЗТЛ)</span>
         </span>
@@ -338,7 +338,7 @@ export function AppointmentModalLabSection({
                   type="button"
                   variant="secondary"
                   size="sm"
-                  leftIcon={<CheckCircle2 size={12} className="text-[var(--primary)]" />}
+                  leftIcon={<CheckCircle2 size={12} className="text-[var(--primary-text)]" />}
                   onClick={() => void handleConfirmFitting(item)}
                   data-testid="appointment-confirm-fitting-btn"
                   title="Подтвердить успешную примерку конструкции"
@@ -355,7 +355,7 @@ export function AppointmentModalLabSection({
               >
                 <span>{item.construction}</span>
                 {item.toothFdi && (
-                  <span className="px-1.5 py-0.2 rounded bg-[var(--primary-soft)] text-[var(--primary)] font-bold font-mono text-[11px] border border-[var(--line)]">
+                  <span className="px-1.5 py-0.2 rounded bg-[var(--primary-soft)] text-[var(--primary-text)] font-bold font-mono text-[11px] border border-[var(--line)]">
                     Зуб {item.toothFdi}
                   </span>
                 )}
@@ -397,7 +397,7 @@ export function AppointmentModalLabSection({
                     type="button"
                     variant="secondary"
                     size="sm"
-                    leftIcon={<Calendar size={12} className="text-[var(--primary)]" />}
+                    leftIcon={<Calendar size={12} className="text-[var(--primary-text)]" />}
                     onClick={handleSyncDate}
                     data-testid="appointment-modal-sync-lab-date-banner-btn"
                     title="Синхронизировать дату приёма с готовностью ЗТЛ"
@@ -438,7 +438,7 @@ export function AppointmentModalLabSection({
                     type="button"
                     variant="secondary"
                     size="sm"
-                    leftIcon={<Calendar size={12} className="text-[var(--primary)]" />}
+                    leftIcon={<Calendar size={12} className="text-[var(--primary-text)]" />}
                     onClick={handleSyncDate}
                     title="Перенести приём на дату готовности наряда ЗТЛ"
                     data-testid="appointment-modal-sync-lab-date-btn"
@@ -450,7 +450,7 @@ export function AppointmentModalLabSection({
                   type="button"
                   variant="secondary"
                   size="sm"
-                  rightIcon={<ExternalLink size={12} className="text-[var(--primary)]" />}
+                  rightIcon={<ExternalLink size={12} className="text-[var(--primary-text)]" />}
                   onClick={() => handleNavigateToLab(item.orderNumber)}
                   title="Открыть реестр лаборатории и наряд ЗТЛ (#lab)"
                   data-testid="appointment-modal-open-lab-order-btn"

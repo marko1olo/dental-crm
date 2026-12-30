@@ -58,7 +58,7 @@ export function CardPatientMetadata({
 	if (sizeVariant === "micro") {
 		return (
 			<h3
-				className="text-xs font-bold truncate shrink-0 max-w-[140px] sm:max-w-[180px] text-[var(--ink)] hover:text-[var(--teal)] transition-colors cursor-pointer m-0 p-0"
+				className="text-xs font-bold truncate shrink-0 max-w-[140px] sm:max-w-[180px] text-[var(--ink)] hover:text-[var(--teal-text)] transition-colors cursor-pointer m-0 p-0"
 				title={titleInfo}
 				onDoubleClick={handleDoubleClick}
 				onClick={handleClick}
@@ -73,7 +73,7 @@ export function CardPatientMetadata({
 	if (sizeVariant === "two-line") {
 		return (
 			<h3
-				className="text-xs sm:text-sm font-bold truncate min-w-0 leading-snug cursor-pointer hover:text-[var(--teal)] transition-colors m-0 p-0 text-[var(--ink)]"
+				className="text-xs sm:text-sm font-bold truncate min-w-0 leading-snug cursor-pointer hover:text-[var(--teal-text)] transition-colors m-0 p-0 text-[var(--ink)]"
 				title={titleInfo}
 				onDoubleClick={handleDoubleClick}
 				onClick={handleClick}
@@ -87,7 +87,7 @@ export function CardPatientMetadata({
 
 	return (
 		<h3
-			className="text-base font-semibold truncate min-w-0 max-w-full leading-snug cursor-pointer hover:text-[var(--teal)] transition-colors text-[var(--ink)]"
+			className="text-base font-semibold truncate min-w-0 max-w-full leading-snug cursor-pointer hover:text-[var(--teal-text)] transition-colors text-[var(--ink)]"
 			title={titleInfo}
 			onDoubleClick={handleDoubleClick}
 			onClick={handleClick}

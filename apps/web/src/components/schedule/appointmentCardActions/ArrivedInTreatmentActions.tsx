@@ -31,7 +31,7 @@ export function ArrivedInTreatmentActions({
 						if (isQuickStatusUpdating) return;
 						void handleStartTreatmentAndOpenVisit(appointment, appointmentPatient, handleQuickStatusChange, onOpenVisit);
 					}}
-					className="border-[var(--primary)]/40 bg-[var(--primary-soft)] text-[var(--primary)]"
+					className="border-[var(--primary)]/40 bg-[var(--primary-soft)] text-[var(--primary-text)]"
 					title="Пациент в кресле (Клавиша 2)"
 					data-testid="appointment-action-in-treatment-btn"
 					leftIcon={<Stethoscope />}
@@ -69,7 +69,7 @@ export function ArrivedInTreatmentActions({
 					if (isQuickStatusUpdating) return;
 					void handleQuickStatusChange("completed");
 				}}
-				className="border-[var(--primary)]/40 bg-[var(--primary-soft)] text-[var(--primary)]"
+				className="border-[var(--primary)]/40 bg-[var(--primary-soft)] text-[var(--primary-text)]"
 				title="Завершить приём (Клавиша 3)"
 				data-testid="appointment-action-complete-btn"
 				leftIcon={<CheckCircle2 />}

@@ -19,9 +19,9 @@ export const ScheduleInspectorProcedureCard: React.FC<ScheduleInspectorProcedure
     <div className="p-2.5 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)]/40 flex flex-col gap-1.5">
       <div className="flex items-start gap-1.5">
         {hasTeeth ? (
-          <DentalToothIcon size={14} className="text-[var(--primary)] shrink-0 mt-0.5" />
+          <DentalToothIcon size={14} className="text-[var(--primary-text)] shrink-0 mt-0.5" />
         ) : (
-          <Stethoscope size={14} className="text-[var(--primary)] shrink-0 mt-0.5" />
+          <Stethoscope size={14} className="text-[var(--primary-text)] shrink-0 mt-0.5" />
         )}
         <div className="flex flex-col min-w-0 flex-1">
           {procedureLabel ? (

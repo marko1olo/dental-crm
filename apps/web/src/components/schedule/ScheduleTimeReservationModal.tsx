@@ -293,7 +293,7 @@ export function ScheduleTimeReservationModal({
 									onClick={() => handleSelectPreset(preset)}
 									className={
 										isSelected
-											? "bg-[var(--primary-soft)] text-[var(--primary)] border-[var(--primary)]/40"
+											? "bg-[var(--primary-soft)] text-[var(--primary-text)] border-[var(--primary)]/40"
 											: "border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)]"
 									}
 									data-testid={`time-reservation-preset-${preset.id}`}

@@ -47,28 +47,28 @@
   font-size: 13px;
   line-height: 1;
   font-weight: 700;
-  color: var(--ink, #0f172a);
+  color: var(--ink);
   transition: all 0.15s ease;
 }
 
 .schedule-mobile-day-cell.is-selected {
-  border: 1px solid color-mix(in srgb, var(--primary, #0d9488) 42%, var(--line, #e2e8f0));
-  background: var(--primary-soft, rgba(13, 148, 136, 0.12));
-  color: var(--ink, #0f172a);
+  border: 1px solid color-mix(in srgb, var(--primary) 42%, var(--line, #e2e8f0));
+  background: var(--teal-soft);
+  color: var(--ink);
 }
 
 .schedule-mobile-day-cell.is-selected .schedule-mobile-day-label {
-  color: var(--primary-text, var(--primary, #0d9488));
+  color: var(--primary-text, var(--primary));
   font-weight: 600;
 }
 
 .schedule-mobile-day-cell.is-selected .schedule-mobile-day-num {
-  background: var(--primary, #0d9488);
+  background: var(--primary);
   color: #ffffff;
 }
 
 .schedule-mobile-day-cell.is-selected .schedule-mobile-day-dot {
-  background: var(--primary, #0d9488);
+  background: var(--primary);
 }
 
 .schedule-mobile-day-cell.is-today:not(.is-selected) .schedule-mobile-day-num {
@@ -81,7 +81,7 @@
   height: 5px;
   border-radius: 9999px;
   margin-top: 2px;
-  background: var(--primary, #0d9488);
+  background: var(--primary);
 }
 
 .schedule-mobile-day-dot-empty {

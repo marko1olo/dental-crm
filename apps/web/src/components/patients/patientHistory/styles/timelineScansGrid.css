@@ -77,7 +77,7 @@
 .clinical-scan-tooth {
 	font-size: 10px;
 	font-weight: 700;
-	color: var(--teal);
+	color: var(--teal-text);
 	font-family: var(--font-mono, monospace);
 }
 

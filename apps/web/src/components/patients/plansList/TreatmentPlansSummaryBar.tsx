@@ -34,7 +34,7 @@ export const TreatmentPlansSummaryBar: React.FC<TreatmentPlansSummaryBarProps> =
 				<span className="text-[11px] font-semibold text-[var(--muted)]">
 					Осталось выполнить:
 				</span>
-				<span className="text-xs font-mono font-black text-[var(--teal)]">
+				<span className="text-xs font-mono font-black text-[var(--teal-text)]">
 					{money(pendingRub)}
 				</span>
 			</div>

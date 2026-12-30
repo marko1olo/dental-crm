@@ -27,7 +27,7 @@ export function DiagnosticsMenuSection({
 				className="justify-start text-left text-[var(--ink)] hover:bg-[var(--teal-soft)] hover:text-[var(--primary-text)]"
 				role="menuitem"
 				data-testid="appointment-open-cbct-radiology-btn"
-				leftIcon={<Scan size={14} className="text-[var(--teal)] shrink-0" />}
+				leftIcon={<Scan size={14} className="text-[var(--teal-text)] shrink-0" />}
 				onClick={() => {
 					onClose();
 					if (appointmentPatient?.id) {

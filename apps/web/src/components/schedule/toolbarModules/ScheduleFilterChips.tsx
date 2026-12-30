@@ -137,7 +137,7 @@ export function ScheduleFilterChips({
 							data-testid="schedule-queue-count-all"
 							className={`px-1.5 py-0.2 rounded-md text-[11px] font-semibold tabular-nums whitespace-nowrap ${
 								isAllActive
-									? "bg-[var(--primary-soft)] text-[var(--primary)]"
+									? "bg-[var(--primary-soft)] text-[var(--primary-text)]"
 									: "bg-[var(--line)]/55 text-[var(--ink-muted,var(--muted))]"
 							}`}
 						>

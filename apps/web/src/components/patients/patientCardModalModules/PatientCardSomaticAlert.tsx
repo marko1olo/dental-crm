@@ -70,7 +70,7 @@ export const PatientCardSomaticAlert: React.FC<PatientCardSomaticAlertProps> = R
 					variant="secondary"
 					size="sm"
 					onClick={() => onOpenAnamnesis("anamnesis")}
-					className="px-2.5 text-xs font-semibold text-[var(--primary)] shrink-0"
+					className="px-2.5 text-xs font-semibold text-[var(--primary-text)] shrink-0"
 				>
 					Открыть статус
 				</DenteButton>

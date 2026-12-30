@@ -18,7 +18,7 @@ export function DoctorCalendarSyncHeader({
 				<div>
 					<h2
 						id="calendar-sync-modal-title"
-						className="text-base sm:text-lg font-bold text-[var(--ink,#0f172a)] leading-tight"
+						className="text-base sm:text-lg font-bold text-[var(--ink)] leading-tight"
 					>
 						Синхронизация расписания (iCal / CalDAV)
 					</h2>
@@ -32,7 +32,7 @@ export function DoctorCalendarSyncHeader({
 				variant="ghost"
 				size="md"
 				onClick={onClose}
-				className="rounded-xl text-[var(--muted,#64748b)] hover:border-[var(--line,#e2e8f0)] hover:bg-[var(--paper,#ffffff)] hover:text-[var(--ink,#0f172a)]"
+				className="rounded-xl text-[var(--muted,#64748b)] hover:border-[var(--line,#e2e8f0)] hover:bg-[var(--paper,#ffffff)] hover:text-[var(--ink)]"
 				style={{ width: "44px", height: "44px", minWidth: "44px", minHeight: "44px" }}
 				aria-label="Закрыть окно"
 				leftIcon={<X className="h-5 w-5" />}

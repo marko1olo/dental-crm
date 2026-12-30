@@ -36,7 +36,7 @@ export function PatientSectionHeader(props: PatientSectionHeaderProps) {
       <div className="flex flex-row justify-between items-center gap-2 w-full">
         <div className="flex items-center justify-start gap-2 min-w-0">
           <label className="text-xs font-bold text-[var(--muted)] flex items-center gap-1.5 shrink-0">
-            <User size={14} className="text-[var(--primary)]" />
+            <User size={14} className="text-[var(--primary-text)]" />
             <span>{isTechnicalBreak ? "Пациент (не требуется)" : "Пациент"}</span>
           </label>
           {!showInlineNewPatient && !isMobile && (

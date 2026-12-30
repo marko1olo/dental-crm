@@ -99,7 +99,7 @@ export const DoctorCalendarSyncModal: React.FC<
 				</div>
 				{isLoading && (
 					<div className="py-8 flex flex-col items-center justify-center gap-3 text-[var(--ink-muted)]">
-						<RefreshCw className="w-6 h-6 animate-spin text-[var(--primary)]" />
+						<RefreshCw className="w-6 h-6 animate-spin text-[var(--primary-text)]" />
 						<span className="text-xs font-medium">
 							Генерация защищенной персональной ссылки...
 						</span>

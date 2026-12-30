@@ -36,7 +36,7 @@ export function AppointmentCardWaitlistRecovery({
 		>
 			<div className="flex items-center justify-between gap-1.5 mb-2 flex-wrap">
 				<span className="text-xs font-bold text-[var(--ink)] flex items-center gap-1">
-					<Zap className="w-3.5 h-3.5 text-[var(--teal)]" />
+					<Zap className="w-3.5 h-3.5 text-[var(--teal-text)]" />
 					<span>Окно свободно</span>
 				</span>
 				<DenteButton
@@ -47,7 +47,7 @@ export function AppointmentCardWaitlistRecovery({
 						e.stopPropagation();
 						onOpenSmartRecovery();
 					}}
-					className="border-[var(--primary)]/30 bg-[var(--primary-soft)] font-semibold text-[var(--primary)] hover:bg-[var(--primary)] hover:text-white"
+					className="border-[var(--primary)]/30 bg-[var(--primary-soft)] font-semibold text-[var(--primary-text)] hover:bg-[var(--primary)] hover:text-white"
 					data-testid="smart-slot-recovery-open-btn"
 				>
 					Умный подбор

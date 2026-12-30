@@ -62,7 +62,7 @@ export const PatientTimelineThumbnail: React.FC<PatientTimelineThumbnailProps> =
 			</span>
 			{toothCode && (
 				<span
-					style={{ backgroundColor: isSelected ? "#00C853" : "#0d9488", color: isSelected ? "#012812" : "#ffffff" }}
+					style={{ backgroundColor: isSelected ? "#00C853" : "var(--primary)", color: isSelected ? "#012812" : "var(--primary-fg)" }}
 					className="absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded font-black text-[10px] tracking-tight shadow-md"
 					title={`Зуб FDI: #${toothCode}`}
 					data-testid={`timeline-tooth-${toothCode}`}

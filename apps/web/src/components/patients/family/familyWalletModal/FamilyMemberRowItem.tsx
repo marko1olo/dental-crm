@@ -34,7 +34,7 @@ export const FamilyMemberRowItem: React.FC<FamilyMemberRowItemProps> =
 		return (
 			<div className="p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-[var(--paper-soft)] transition-colors">
 				<div className="flex items-center gap-2.5 min-w-0">
-					<div className="w-9 h-9 rounded-xl bg-[var(--teal)]/10 text-[var(--teal)] flex items-center justify-center font-bold text-xs shrink-0 shadow-2xs">
+					<div className="w-9 h-9 rounded-xl bg-[var(--teal-soft)] text-[var(--teal-text)] flex items-center justify-center font-bold text-xs shrink-0 shadow-2xs">
 						{initialLetter}
 					</div>
 					<div className="min-w-0">

@@ -18,7 +18,7 @@ export const FamilyWalletHistoryTable: React.FC<FamilyWalletHistoryTableProps> =
 		if (transactions.length === 0) {
 			return (
 				<div className="flex flex-col items-center justify-center p-8 text-center bg-[var(--paper)] rounded-xl border border-[var(--line)] shadow-2xs">
-					<div className="w-12 h-12 rounded-full bg-[var(--teal)]/10 text-[var(--teal)] flex items-center justify-center mb-2">
+					<div className="w-12 h-12 rounded-full bg-[var(--teal-soft)] text-[var(--teal-text)] flex items-center justify-center mb-2">
 						<History className="w-6 h-6" />
 					</div>
 					<h3 className="text-sm font-bold text-[var(--ink)] m-0">

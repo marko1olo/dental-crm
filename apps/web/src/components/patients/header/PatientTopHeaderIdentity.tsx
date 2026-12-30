@@ -88,7 +88,7 @@ export function PatientTopHeaderIdentity({
 	return (
 		<div className="flex items-center gap-3.5 min-w-0 w-full">
 			<div
-				className="w-10 h-10 rounded-xl bg-[var(--primary-soft)] text-[var(--primary)] border border-[var(--line)] font-bold text-sm flex items-center justify-center shrink-0"
+				className="w-10 h-10 rounded-xl bg-[var(--primary-soft)] text-[var(--primary-text)] border border-[var(--line)] font-bold text-sm flex items-center justify-center shrink-0"
 				title={fullName}
 			>
 				{initials}
@@ -133,7 +133,7 @@ export function PatientTopHeaderIdentity({
 									disabled={isRevealingPhone}
 									onClick={() => void handleToggleRevealPhone()}
 									data-testid="btn-reveal-patient-phone"
-									className="w-7 h-7 min-w-0 min-h-0 p-0 text-[var(--muted)] hover:text-[var(--primary)] shrink-0"
+									className="w-7 h-7 min-w-0 min-h-0 p-0 text-[var(--muted)] hover:text-[var(--primary-text)] shrink-0"
 									title={revealedPhone ? "Скрыть раскрытый номер" : "Показать номер телефона"}
 									aria-label={revealedPhone ? "Скрыть раскрытый номер" : "Показать номер телефона"}
 									leftIcon={
@@ -150,7 +150,7 @@ export function PatientTopHeaderIdentity({
 								variant="ghost"
 								size="sm"
 								onClick={handleCopyPhone}
-								className="w-7 h-7 min-w-0 min-h-0 p-0 text-[var(--muted)] hover:text-[var(--primary)] shrink-0"
+								className="w-7 h-7 min-w-0 min-h-0 p-0 text-[var(--muted)] hover:text-[var(--primary-text)] shrink-0"
 								title="Скопировать телефон"
 								aria-label="Скопировать телефон"
 								leftIcon={<Copy className="w-3.5 h-3.5 shrink-0 text-current" aria-hidden="true" />}

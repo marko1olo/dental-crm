@@ -42,14 +42,14 @@ export function QuickAddChairArchetypes({
 							onClick={() => onSelectArchetype(arch)}
 							className={`min-h-[44px] rounded-xl text-left ${
 								isSelected
-									? "border-[var(--teal,#0d9488)] bg-[var(--teal-soft,#f0fdfa)] shadow-xs"
+									? "border-[var(--teal)] bg-[var(--teal-soft)] shadow-xs"
 									: "hover:bg-[var(--paper-soft,#f8fafc)]"
 							}`}
 							role="radio"
 							aria-checked={isSelected}
 						>
 							<div className="flex items-center justify-between w-full">
-								<span className="text-xs font-bold text-[var(--ink,#0f172a)]">
+								<span className="text-xs font-bold text-[var(--ink)]">
 									{arch.label}
 								</span>
 								<div className="flex items-center gap-1">
@@ -58,7 +58,7 @@ export function QuickAddChairArchetypes({
 										style={{ backgroundColor: arch.colorHex }}
 									/>
 									{isSelected && (
-										<Check className="w-3.5 h-3.5 text-[var(--teal,#0d9488)]" />
+										<Check className="w-3.5 h-3.5 text-[var(--teal-text)]" />
 									)}
 								</div>
 							</div>

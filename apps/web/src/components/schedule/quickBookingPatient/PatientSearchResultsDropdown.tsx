@@ -110,7 +110,7 @@ export function PatientSearchResultsDropdown({
             variant="ghost"
             size="sm"
             onClick={handleCreateNewFromSearch}
-            className="text-[var(--primary)]"
+            className="text-[var(--primary-text)]"
           >
             + Создать «{searchQuery || "Нового пациента"}»
           </DenteButton>

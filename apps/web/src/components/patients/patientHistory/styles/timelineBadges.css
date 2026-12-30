@@ -23,7 +23,7 @@
 
 .clinical-pill-tooth {
 	background: rgba(13, 148, 136, 0.12);
-	color: var(--teal);
+	color: var(--teal-text);
 	border-color: rgba(13, 148, 136, 0.3);
 	font-weight: 800;
 }

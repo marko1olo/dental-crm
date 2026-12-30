@@ -179,7 +179,7 @@ export function formatPatientBalanceBadge(
 			label: `Депозит: ${formatted}`,
 			shortLabel: `+${formatted}`,
 			formattedAmount: formatted,
-			badgeClass: "bg-[var(--teal-soft,rgba(13,148,136,0.12))] text-[var(--teal,#0d9488)] border-[var(--teal,#0d9488)]/30",
+			badgeClass: "bg-[var(--teal-soft,rgba(13,148,136,0.12))] text-[var(--teal-text)] border-[var(--teal)]/30",
 			isDebt: false,
 			isDeposit: true,
 		};
@@ -317,7 +317,7 @@ export function classifyReliability(params: ClassifierParams): ClassifierResult 
 		emoji: "reliable",
 		recommendation: "Высокая дисциплина визитов. Стандартная запись.",
 		summary: `${onTimeRatePercent}% визитов вовремя (${completedCount}/${totalFinished}), 0 срывов`,
-		badgeClass: "bg-[var(--teal-soft,rgba(13,148,136,0.12))] text-[var(--teal,#0d9488)] border-[var(--teal,#0d9488)]/30",
+		badgeClass: "bg-[var(--teal-soft,rgba(13,148,136,0.12))] text-[var(--teal-text)] border-[var(--teal)]/30",
 		requiresTwoHourConfirmation: false,
 	};
 	return { category: "reliable", status: "reliable", score: 100, badge };

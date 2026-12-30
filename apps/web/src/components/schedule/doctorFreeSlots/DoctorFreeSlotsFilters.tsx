@@ -49,7 +49,7 @@ export function DoctorFreeSlotsFilters({ ctrl }: DoctorFreeSlotsFiltersProps) {
       >
         <div className="space-y-1.5">
           <span className="text-xs font-semibold text-[var(--ink-muted)] flex items-center gap-1.5">
-            <Calendar size={13} className="text-[var(--primary)]" />
+            <Calendar size={13} className="text-[var(--primary-text)]" />
             Диапазон поиска:
           </span>
           <div className="flex flex-wrap gap-1.5 pb-1">
@@ -81,7 +81,7 @@ export function DoctorFreeSlotsFilters({ ctrl }: DoctorFreeSlotsFiltersProps) {
 
         <div className="space-y-1.5">
           <span className="text-xs font-semibold text-[var(--ink-muted)] flex items-center gap-1.5">
-            <User size={13} className="text-[var(--primary)]" />
+            <User size={13} className="text-[var(--primary-text)]" />
             Врач:
           </span>
           <div className="flex flex-wrap gap-1.5 pb-1">
@@ -120,7 +120,7 @@ export function DoctorFreeSlotsFilters({ ctrl }: DoctorFreeSlotsFiltersProps) {
         {clinicChairs.length > 1 && (
           <div className="space-y-1.5">
             <span className="text-xs font-semibold text-[var(--ink-muted)] flex items-center gap-1.5">
-              <Armchair size={13} className="text-[var(--primary)]" />
+              <Armchair size={13} className="text-[var(--primary-text)]" />
               Установка / Кресло:
             </span>
             <div className="flex flex-wrap gap-1.5 pb-1">
@@ -151,7 +151,7 @@ export function DoctorFreeSlotsFilters({ ctrl }: DoctorFreeSlotsFiltersProps) {
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
           <div className="space-y-1">
             <span className="text-xs font-semibold text-[var(--ink-muted)] flex items-center gap-1">
-              <Clock size={13} className="text-[var(--primary)]" /> Длительность приёма:
+              <Clock size={13} className="text-[var(--primary-text)]" /> Длительность приёма:
             </span>
             <DenteSegmented
               size="sm"
@@ -169,7 +169,7 @@ export function DoctorFreeSlotsFilters({ ctrl }: DoctorFreeSlotsFiltersProps) {
 
           <div className="space-y-1">
             <span className="text-xs font-semibold text-[var(--ink-muted)] flex items-center gap-1">
-              <Sun size={13} className="text-[var(--primary)]" /> Время суток:
+              <Sun size={13} className="text-[var(--primary-text)]" /> Время суток:
             </span>
             <DenteSegmented<"all" | "morning" | "day" | "evening">
               size="sm"

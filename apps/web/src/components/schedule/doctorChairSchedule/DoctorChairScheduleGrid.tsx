@@ -85,7 +85,7 @@ export const DoctorChairScheduleGrid: React.FC<DoctorChairScheduleGridProps> = (
 				>
 					<div className="flex items-center justify-between text-[11px] font-semibold text-[var(--ink-muted)]">
 						<span>Таймлайн смены установки:</span>
-						<span className="font-bold text-[var(--primary)]">
+						<span className="font-bold text-[var(--primary-text)]">
 							{currentPreset?.label || "Смена"} ({currentPreset?.hours || "08:00–14:00"})
 						</span>
 					</div>

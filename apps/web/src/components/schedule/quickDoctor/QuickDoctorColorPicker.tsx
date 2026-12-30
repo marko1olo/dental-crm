@@ -19,7 +19,7 @@ export function QuickDoctorColorPicker({ selectedColor, onSelectColor }: QuickDo
 				id="quick-doctor-color-label"
 				className="block text-xs font-semibold text-[var(--muted)] flex items-center gap-1.5"
 			>
-				<Palette className="w-3.5 h-3.5 text-[var(--teal)]" />
+				<Palette className="w-3.5 h-3.5 text-[var(--teal-text)]" />
 				<span>Цветовой бейдж врача (палитра)</span>
 			</span>
 			<div
@@ -39,14 +39,14 @@ export function QuickDoctorColorPicker({ selectedColor, onSelectColor }: QuickDo
 							onClick={() => onSelectColor(preset.hex)}
 							className={`relative rounded-xl select-none ${
 								isSelected
-									? "scale-110 shadow-sm ring-2 ring-[var(--teal,#0d9488)]"
+									? "scale-110 shadow-sm ring-2 ring-[var(--teal)]"
 									: "hover:scale-105"
 							}`}
 							style={{
 								width: "44px",
 								height: "44px",
 								backgroundColor: preset.hex,
-								borderColor: isSelected ? "var(--ink,#0f172a)" : "rgba(0,0,0,0.1)",
+								borderColor: isSelected ? "var(--ink)" : "rgba(0,0,0,0.1)",
 								minHeight: "44px",
 								minWidth: "44px",
 							}}

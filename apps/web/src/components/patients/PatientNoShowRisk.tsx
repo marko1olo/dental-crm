@@ -65,14 +65,14 @@ export function getRiskIcon(level: string, noShows = 0, considered = 1): React.R
 	if (considered <= 0) {
 		return React.createElement(CalendarClock, { size: 16, className: "text-[var(--muted)] shrink-0" });
 	}
-	if (noShows === 0) return React.createElement(CheckCircle, { size: 16, className: "text-[var(--primary)] shrink-0" });
+	if (noShows === 0) return React.createElement(CheckCircle, { size: 16, className: "text-[var(--primary-text)] shrink-0" });
 	switch (level) {
 		case "high":
 			return React.createElement(ShieldAlert, { size: 16, className: "text-red-500 shrink-0" });
 		case "medium":
 			return React.createElement(AlertTriangle, { size: 16, className: "text-amber-500 shrink-0" });
 		case "low":
-			return React.createElement(CheckCircle, { size: 16, className: "text-[var(--primary)] shrink-0" });
+			return React.createElement(CheckCircle, { size: 16, className: "text-[var(--primary-text)] shrink-0" });
 		default:
 			return React.createElement(CalendarClock, { size: 16, className: "text-[var(--muted)] shrink-0" });
 	}

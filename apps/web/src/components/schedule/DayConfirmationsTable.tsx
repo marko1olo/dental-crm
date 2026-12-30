@@ -64,7 +64,7 @@ export const DayConfirmationsTable: React.FC<DayConfirmationsTableProps> = ({
 						title="Подтвердить явку пациента на приём"
 						aria-label={`Подтвердить приём ${row.patientName}`}
 						data-testid={`btn-confirm-appt-${row.appointmentId}`}
-						leftIcon={<Check className="w-3.5 h-3.5 text-[var(--primary)]" />}
+						leftIcon={<Check className="w-3.5 h-3.5 text-[var(--primary-text)]" />}
 						onClick={() => {
 							if (!isUpdating) onStatusChange(row, "confirmed");
 						}}
