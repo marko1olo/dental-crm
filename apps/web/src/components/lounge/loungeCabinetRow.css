@@ -53,14 +53,14 @@
 }
 
 .lounge-status-badge--calling {
-	background: var(--ok-bg, rgba(34, 197, 94, 0.25));
+	background: var(--ok-bg);
 	color: var(--ok-fg);
 	border: 1px solid var(--ok-fg);
 }
 
 .lounge-status-badge--treatment {
 	background: var(--info-bg, rgba(56, 189, 248, 0.2));
-	color: var(--info-fg, #38bdf8);
+	color: var(--info-fg);
 	border: 1px solid var(--info-border, rgba(56, 189, 248, 0.4));
 }
 

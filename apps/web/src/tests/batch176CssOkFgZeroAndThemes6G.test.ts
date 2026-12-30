@@ -145,7 +145,7 @@ describe("Batch 176: Zero var(--ok-fg, ...) across apps/web/src CSS & 11-theme c
 		);
 	});
 
-	it("2. All 16 migrated CSS files (27 usages) bind bare var(--ok-fg) on expected rules", () => {
+	it("2. All 16 migrated CSS files (25 active assertions after B184 .sa-toast--success SSOT consolidation) bind bare var(--ok-fg)", () => {
 		const byName = new Map<string, Root>(
 			MIGRATED_16_FILES.map((relPath) => [
 				relPath,
@@ -197,10 +197,8 @@ describe("Batch 176: Zero var(--ok-fg, ...) across apps/web/src CSS & 11-theme c
 			[MIGRATED_16_FILES[12], ":root", "--doc-badge-issued-fg", "var(--ok-fg)", false],
 			[MIGRATED_16_FILES[13], ".mobile-patient-advance-chip", "color", "var(--ok-fg)", false],
 			[MIGRATED_16_FILES[14], ".sa-toast--success", "border-color", "var(--ok-fg)", false],
-			[MIGRATED_16_FILES[15], ".sa-toast--success", "border", "1px solid var(--ok-fg)", false],
-			[MIGRATED_16_FILES[15], ".sa-toast--success", "color", "var(--ok-fg)", false],
 		];
-		assert.equal(expectations.length, 27);
+		assert.equal(expectations.length, 25);
 
 		for (const [file, sel, prop, expected, byMember] of expectations) {
 			const root = byName.get(file);
@@ -209,15 +207,27 @@ describe("Batch 176: Zero var(--ok-fg, ...) across apps/web/src CSS & 11-theme c
 			assert.ok(rule, `Missing selector ${sel} in ${file}`);
 			assert.equal(getDeclMap(rule).get(prop), expected, `${file} ${sel} ${prop}`);
 		}
+		const findingsRoot = byName.get(MIGRATED_16_FILES[15]);
+		assert.ok(findingsRoot, "Missing parsed AST for shadowAnalystFindings.css");
+		assert.equal(
+			findRule(findingsRoot, ".sa-toast--success"),
+			null,
+			"Duplicate .sa-toast--success must stay removed from shadowAnalystFindings.css (SSOT: premiumCardSurfaces.css)",
+		);
 		const premiumRoot = byName.get(MIGRATED_16_FILES[14]);
 		assert.ok(premiumRoot, "Missing parsed AST for premiumCardSurfaces.css");
 		const premiumSuccessRule = findRule(premiumRoot, ".sa-toast--success");
 		assert.ok(premiumSuccessRule, "Missing .sa-toast--success in premiumCardSurfaces.css");
-		let premiumBorderImportant = true;
-		premiumSuccessRule.walkDecls("border-color", (decl) => {
-			premiumBorderImportant = Boolean(decl.important);
+		let premiumDeclCount = 0;
+		premiumSuccessRule.walkDecls((decl) => {
+			premiumDeclCount += 1;
+			assert.equal(
+				Boolean(decl.important),
+				false,
+				`premiumCardSurfaces.css .sa-toast--success ${decl.prop} must not use !important`,
+			);
 		});
-		assert.equal(premiumBorderImportant, false, "premiumCardSurfaces.css .sa-toast--success border-color must not use !important");
+		assert.equal(premiumDeclCount, 3, "Expected background, border-color, color in SSOT .sa-toast--success");
 	});
 
 	it("3. --ok-fg is explicitly defined in :root + all 11 ThemeMode themes and passes WCAG AA", () => {

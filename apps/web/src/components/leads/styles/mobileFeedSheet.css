@@ -41,9 +41,9 @@
 }
 
 
-:is([data-theme="dark"], [data-theme="night"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark) .leads-mobile-action-btn--whatsapp {
-	color: #25d366;
-	background: rgba(37, 211, 102, 0.18);
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark) .leads-mobile-action-btn--whatsapp {
+	color: var(--ok-fg);
+	background: var(--ok-bg);
 }
 
 .leads-mobile-empty {

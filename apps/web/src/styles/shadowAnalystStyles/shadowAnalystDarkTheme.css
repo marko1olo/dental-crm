@@ -22,15 +22,6 @@
 	border-bottom-color: var(--line);
 }
 
-[data-theme="dark"] .sa-toast--success,
-[data-theme="night"] .sa-toast--success,
-.dark .sa-toast--success,
-[data-theme="oled"] .sa-toast--success {
-	background: var(--ok-bg);
-	border-color: var(--ok-fg);
-	color: var(--ok-fg);
-}
-
 [data-theme="dark"] .sa-toast--error,
 [data-theme="night"] .sa-toast--error,
 .dark .sa-toast--error,

@@ -1,6 +1,6 @@
 /* Fixed header comment */
 .copilot-hitl-card {
-  border-left: 3px solid var(--teal, #25d366);
+  border-left: 3px solid var(--teal);
 }
 
 .copilot-hitl-card.approved {

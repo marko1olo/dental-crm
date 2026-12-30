@@ -19,6 +19,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
+import postcss, { type Rule } from "postcss";
 import { ROLE_ONBOARDING_TRACKS } from "../components/onboarding/roleOnboardingCatalog.js";
 import {
 	collectWcagFailures,
@@ -83,12 +84,56 @@ function readCss(relPath: string): string {
 	return stripComments(readFileSync(path.join(WEB_SRC, relPath), "utf8"));
 }
 
+function normalizeSelector(selector: string): string {
+	return selector.replace(/\s+/g, " ").trim();
+}
+
+function splitSelectorList(selector: string): string[] {
+	const parts: string[] = [];
+	let current = "";
+	let parenDepth = 0;
+	let bracketDepth = 0;
+	for (const ch of selector) {
+		if (ch === "(") parenDepth += 1;
+		else if (ch === ")" && parenDepth > 0) parenDepth -= 1;
+		else if (ch === "[") bracketDepth += 1;
+		else if (ch === "]" && bracketDepth > 0) bracketDepth -= 1;
+		if (ch === "," && parenDepth === 0 && bracketDepth === 0) {
+			parts.push(normalizeSelector(current));
+			current = "";
+			continue;
+		}
+		current += ch;
+	}
+	if (current.trim().length > 0) {
+		parts.push(normalizeSelector(current));
+	}
+	return parts;
+}
+
+function ruleToBody(rule: Rule): string {
+	const decls: string[] = [];
+	rule.each((node) => {
+		if (node.type === "decl") {
+			decls.push(`${node.prop.trim()}: ${node.value.trim()};`);
+		}
+	});
+	return decls.join(" ");
+}
+
 function extractRuleBody(css: string, selector: string): string {
-	const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-	const re = new RegExp(`(?:^|[}\\s,])${escaped}\\s*\\{([^}]*)\\}`, "m");
-	const match = re.exec(css);
-	assert.ok(match?.[1], `Expected CSS rule body for selector "${selector}"`);
-	return match[1];
+	const root = postcss.parse(css, { from: "inline.css" });
+	const target = normalizeSelector(selector);
+	let matchedBody: string | null = null;
+	root.walkRules((rule) => {
+		if (matchedBody !== null) return;
+		const normalized = normalizeSelector(rule.selector);
+		if (normalized === target || splitSelectorList(rule.selector).includes(target)) {
+			matchedBody = ruleToBody(rule);
+		}
+	});
+	assert.ok(matchedBody, `Expected CSS rule body for selector "${selector}"`);
+	return matchedBody;
 }
 
 function extractVarFromDecl(ruleBody: string, prop: "color" | "background" | "background-color"): string {

@@ -147,26 +147,26 @@
 
 .photo-category-pill.extraoral {
 	background: var(--info-bg, #e0f2fe);
-	color: var(--info-fg, #0369a1);
-	border: 1px solid color-mix(in srgb, var(--info-fg, #0369a1) 24%, transparent);
+	color: var(--info-fg);
+	border: 1px solid color-mix(in srgb, var(--info-fg) 24%, transparent);
 }
 
 [data-theme="dark"] .photo-category-pill.extraoral,
 .dark .photo-category-pill.extraoral {
 	background: var(--info-bg, rgba(56, 189, 248, 0.16));
-	color: var(--info-fg, #38bdf8);
-	border: 1px solid color-mix(in srgb, var(--info-fg, #38bdf8) 32%, transparent);
+	color: var(--info-fg);
+	border: 1px solid color-mix(in srgb, var(--info-fg) 32%, transparent);
 }
 
 .photo-category-pill.intraoral {
-	background: var(--ok-bg, #dcfce7);
+	background: var(--ok-bg);
 	color: var(--ok-fg);
 	border: 1px solid color-mix(in srgb, var(--ok-fg) 24%, transparent);
 }
 
 [data-theme="dark"] .photo-category-pill.intraoral,
 .dark .photo-category-pill.intraoral {
-	background: var(--ok-bg, rgba(34, 197, 94, 0.15));
+	background: var(--ok-bg);
 	color: var(--ok-fg);
 	border: 1px solid color-mix(in srgb, var(--ok-fg) 32%, transparent);
 }

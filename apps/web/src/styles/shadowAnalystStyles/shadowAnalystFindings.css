@@ -35,10 +35,6 @@
 	font-size: 0.8125rem; line-height: 1.4;
 }
 
-.sa-toast--success {
-	background: var(--ok-bg, #f0fdf4); border: 1px solid var(--ok-fg); color: var(--ok-fg);
-}
-
 .sa-toast--error {
 	background: var(--bad-bg, #fef2f2); border: 1px solid var(--bad-fg, #fca5a5); color: var(--bad-fg, #991b1b);
 }

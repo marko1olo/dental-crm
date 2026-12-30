@@ -146,7 +146,7 @@
 
 .mobile-filter-chip.active .mobile-filter-chip-count {
 	background: var(--teal-soft, rgba(13, 148, 136, 0.16));
-	color: var(--primary-text, var(--primary-text));
+	color: var(--primary-text);
 }
 
 .mobile-filter-chip-matrix {

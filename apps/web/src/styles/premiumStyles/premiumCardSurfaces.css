@@ -65,8 +65,9 @@
 }
 
 .sa-toast--success {
-	background: var(--paper-strong, #18181b) !important;
+	background: var(--paper-strong);
 	border-color: var(--ok-fg);
+	color: var(--ink);
 }
 
 .sa-toast--error {
