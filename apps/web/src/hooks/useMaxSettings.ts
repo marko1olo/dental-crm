@@ -370,16 +370,17 @@ export function useMaxSettings() {
 			setDraftsSeeded(true);
 			setLoadState({ phase: "ready", configured: data !== null });
 		} catch (err) {
+			const errorStatus = getErrorStatus(err);
 			showToast(
 				actionFailureToast(
 					"Настройки MAX не загружены",
-					getErrorStatus(err),
+					errorStatus,
 				),
 				"error",
 			);
-			// До сервера не дошли вовсе: status = null, текст об этом так и скажет.
+			// Код отказа совпадает с тостом; null означает, что до сервера не дошли вовсе.
 			logger.error("[настройки MAX] запрос не дошёл до сервера", err);
-			setLoadState({ phase: "failed", status: null });
+			setLoadState({ phase: "failed", status: errorStatus });
 		} finally {
 			setLoading(false);
 		}
@@ -470,16 +471,17 @@ export function useMaxSettings() {
 				setSaveState("error");
 			}
 		} catch (err) {
+			const errorStatus = getErrorStatus(err);
 			showToast(
 				actionFailureToast(
 					"Настройки MAX не сохранены",
-					getErrorStatus(err),
+					errorStatus,
 				),
 				"error",
 			);
 			// Текст исключения наружу не идёт ни при каких условиях: он английский.
 			logger.error("[настройки MAX] сохранение не дошло до сервера", err);
-			setSaveError(actionFailureToast("Настройки MAX не сохранены", null));
+			setSaveError(actionFailureToast("Настройки MAX не сохранены", errorStatus));
 			setSaveState("error");
 		}
 	}, [

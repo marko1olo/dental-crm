@@ -15,6 +15,7 @@ export async function sendRecallCandidateInvite(
 	params: RecallInviteRequest,
 	headers?: Record<string, string>,
 	safetyOptions?: RecallSafetyCheckOptions,
+	signal?: AbortSignal | undefined,
 ): Promise<RecallInviteResponse> {
 	if (safetyOptions) {
 		const safety = checkNotificationSpamCollision({
@@ -44,6 +45,7 @@ export async function sendRecallCandidateInvite(
 			Accept: "application/json",
 		},
 		body: JSON.stringify({ patientId: params.patientId, channel: params.channel, body: params.body }),
+		...(signal ? { signal } : {}),
 	});
 
 	let raw: unknown = {};

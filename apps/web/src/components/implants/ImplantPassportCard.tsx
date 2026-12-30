@@ -53,6 +53,7 @@ export const AnatomicalJawArchSchema: React.FC<{
 	readonly diameterMm?: number | undefined;
 	readonly lengthMm?: number | undefined;
 }> = ({ selectedFdi, brand = "Имплантат", diameterMm, lengthMm }) => {
+	const normalizedBrand = brand?.trim() || "";
 	const renderTooth = (tooth: number, idx: number, isUpper: boolean) => {
 		const { x, y } = getToothCoords(idx, isUpper);
 		const isTarget = selectedFdi !== null && selectedFdi !== undefined && tooth === selectedFdi;
@@ -111,7 +112,7 @@ export const AnatomicalJawArchSchema: React.FC<{
 					<div className="flex items-center gap-2 text-[11px] font-sans tabular-nums">
 						<span className="inline-flex items-center gap-1.5 text-[var(--primary-text)] font-bold">
 							<span className="w-2.5 h-2.5 rounded-xs bg-[var(--primary)] inline-block" />
-							{`Имплантат #${selectedFdi}${brand || (diameterMm && lengthMm) ? ` · ${[brand, diameterMm && lengthMm ? `Ø${Number(diameterMm).toFixed(1)}×${lengthMm} мм` : ""].filter(Boolean).join(" ")}` : ""}`}
+							{`Имплантат #${selectedFdi}${normalizedBrand || (diameterMm && lengthMm) ? ` · ${[normalizedBrand, diameterMm && lengthMm ? `Ø${Number(diameterMm).toFixed(1)}×${lengthMm} мм` : ""].filter(Boolean).join(" ")}` : ""}`}
 						</span>
 					</div>
 				) : null}

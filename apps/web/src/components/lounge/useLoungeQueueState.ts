@@ -159,7 +159,7 @@ export function useLoungeQueueState(initialItems?: readonly WaitingLoungeQueueIt
 				setRequiresAuth(false);
 				setConnectionError(null);
 
-				if (parsed.clinicName) setClinicDisplayName(parsed.clinicName);
+				setClinicDisplayName(parsed.clinicName);
 				setClinicDisplayPhone(parsed.clinicPhone);
 				setClinicWifiName(parsed.clinicWifiName);
 

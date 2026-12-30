@@ -20,6 +20,7 @@ export interface RecallStatusUpdateResponse {
 export async function sendRecallCandidateStatusUpdate(
 	params: RecallStatusUpdateRequest,
 	headers?: Record<string, string>,
+	signal?: AbortSignal | undefined,
 ): Promise<RecallStatusUpdateResponse> {
 	const response = await fetch(
 		`/api/recalls/${encodeURIComponent(params.patientId)}/status`,
@@ -32,6 +33,7 @@ export async function sendRecallCandidateStatusUpdate(
 				Accept: "application/json",
 			},
 			body: JSON.stringify({ status: params.status, channel: params.channel, note: params.note }),
+			...(signal ? { signal } : {}),
 		},
 	);
 	let raw: unknown = {};

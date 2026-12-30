@@ -1,4 +1,5 @@
 import { useEffect, useRef, type Dispatch, type SetStateAction } from "react";
+import { isAbortError } from "../../lib/abortError";
 import { navigateToStudio } from "../../lib/clinicEventBus";
 import { showToast } from "../GlobalToast";
 import { copyToClinicClipboard } from "../ui/CopyableValue";
@@ -45,19 +46,41 @@ export function useRecallHubActions({
 	authHeaders,
 }: UseRecallHubActionsParams) {
 	const noticeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+	const isMountedRef = useRef(true);
+	const activeControllersRef = useRef<Set<AbortController>>(new Set());
 
 	useEffect(() => {
+		isMountedRef.current = true;
+		const controllers = activeControllersRef.current;
 		return () => {
+			isMountedRef.current = false;
 			if (noticeTimerRef.current) {
 				clearTimeout(noticeTimerRef.current);
 				noticeTimerRef.current = null;
 			}
+			for (const controller of controllers) {
+				controller.abort();
+			}
+			controllers.clear();
 		};
 	}, []);
 
+	const createRequestController = () => {
+		const controller = new AbortController();
+		activeControllersRef.current.add(controller);
+		return {
+			controller,
+			release: () => {
+				activeControllersRef.current.delete(controller);
+			},
+		};
+	};
+
 	const scheduleNoticeClear = () => {
+		if (!isMountedRef.current) return;
 		if (noticeTimerRef.current) clearTimeout(noticeTimerRef.current);
 		noticeTimerRef.current = setTimeout(() => {
+			if (!isMountedRef.current) return;
 			setStatusNotice(null);
 			noticeTimerRef.current = null;
 		}, 3500);
@@ -83,6 +106,7 @@ export function useRecallHubActions({
 			),
 		);
 
+		const req = createRequestController();
 		void sendRecallCandidateStatusUpdate(
 			{
 				patientId: targetPatientId,
@@ -91,19 +115,27 @@ export function useRecallHubActions({
 				note,
 			},
 			authHeaders,
-		).catch((err) => {
-			clientLogger.error("[RecallActions] Status persist error:", err);
-			if (previousStatus !== undefined) {
-				setCandidates((prev) =>
-					prev.map((c) =>
-						c.id === candidateId || c.patientId === candidateId
-							? { ...c, status: previousStatus }
-							: c,
-					),
-				);
-			}
-			showToast("Не удалось сохранить статус осмотра на сервере", "error");
-		});
+			req.controller.signal,
+		)
+			.catch((err: unknown) => {
+				if (isAbortError(err, req.controller.signal) || !isMountedRef.current) {
+					return;
+				}
+				clientLogger.error("[RecallActions] Status persist error:", err);
+				if (previousStatus !== undefined) {
+					setCandidates((prev) =>
+						prev.map((c) =>
+							c.id === candidateId || c.patientId === candidateId
+								? { ...c, status: previousStatus }
+								: c,
+						),
+					);
+				}
+				showToast("Не удалось сохранить статус осмотра на сервере", "error");
+			})
+			.finally(() => {
+				req.release();
+			});
 
 		if (onStatusChange) onStatusChange(candidateId, newStatus);
 	};
@@ -119,15 +151,23 @@ export function useRecallHubActions({
 		} else {
 			window.open(buildWhatsAppUrl(candidate.phone, message), "_blank", "noopener,noreferrer");
 		}
+		if (!isMountedRef.current) return;
 		handleStatusUpdate(candidate.id, "invited", "whatsapp");
+		const req = createRequestController();
 		try {
 			const res = await sendRecallCandidateInvite(
 				{ patientId: candidate.patientId, channel: "whatsapp", body: message },
 				authHeaders,
+				undefined,
+				req.controller.signal,
 			);
+			if (req.controller.signal.aborted || !isMountedRef.current) return;
 			setStatusNotice(res.message);
-		} catch (err) {
+		} catch (err: unknown) {
+			if (isAbortError(err, req.controller.signal) || !isMountedRef.current) return;
 			setStatusNotice(`WhatsApp открыт. ${err instanceof Error ? err.message : String(err)}`);
+		} finally {
+			req.release();
 		}
 		scheduleNoticeClear();
 	};
@@ -143,15 +183,23 @@ export function useRecallHubActions({
 		} else {
 			window.open(buildTelegramUrl(candidate.phone, message), "_blank", "noopener,noreferrer");
 		}
+		if (!isMountedRef.current) return;
 		handleStatusUpdate(candidate.id, "invited", "telegram");
+		const req = createRequestController();
 		try {
 			const res = await sendRecallCandidateInvite(
 				{ patientId: candidate.patientId, channel: "telegram", body: message },
 				authHeaders,
+				undefined,
+				req.controller.signal,
 			);
+			if (req.controller.signal.aborted || !isMountedRef.current) return;
 			setStatusNotice(res.message);
-		} catch (err) {
+		} catch (err: unknown) {
+			if (isAbortError(err, req.controller.signal) || !isMountedRef.current) return;
 			setStatusNotice(`Telegram открыт. ${err instanceof Error ? err.message : String(err)}`);
+		} finally {
+			req.release();
 		}
 		scheduleNoticeClear();
 	};
@@ -193,6 +241,7 @@ export function useRecallHubActions({
 
 	const handleInviteCheckup = async (candidate: PatientRecallRecord) => {
 		const message = generatePdnProtectedRecallMessage(candidate, { clinicName });
+		const req = createRequestController();
 		try {
 			const res = await inviteRecallCandidateApi(
 				{
@@ -200,8 +249,12 @@ export function useRecallHubActions({
 					channel: "sms",
 					body: message,
 				},
-				{ ...(authHeaders ? { headers: authHeaders } : {}) },
+				{
+					...(authHeaders ? { headers: authHeaders } : {}),
+					signal: req.controller.signal,
+				},
 			);
+			if (req.controller.signal.aborted || !isMountedRef.current) return;
 			handleStatusUpdate(candidate.id, "invited", "sms");
 			const msg =
 				typeof res.message === "string" && res.message.trim()
@@ -210,6 +263,7 @@ export function useRecallHubActions({
 			setStatusNotice(msg);
 			showToast(msg, "success");
 		} catch (err: unknown) {
+			if (isAbortError(err, req.controller.signal) || !isMountedRef.current) return;
 			clientLogger.warn("[RecallActions] Invite checkup failed:", err);
 			const msg =
 				err instanceof Error
@@ -217,6 +271,8 @@ export function useRecallHubActions({
 					: "Не удалось отправить приглашение на профилактический осмотр.";
 			setStatusNotice(msg);
 			showToast(msg, "error");
+		} finally {
+			req.release();
 		}
 		scheduleNoticeClear();
 	};
