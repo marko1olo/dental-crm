@@ -1,13 +1,22 @@
+import { formatInClinicTz } from "@dental/shared/time/clinicTime";
+import { useEffectiveClinicTimezone } from "../../../lib/effectiveClinicTimezone";
 import { ShieldCheck } from "lucide-react";
 
 export interface CryptoProLockedBannerProps {
 	lockedAt: string | null;
+	clinicTimezone?: string | null | undefined;
 }
 
-export function CryptoProLockedBanner({ lockedAt }: CryptoProLockedBannerProps) {
-	const signedAtText = lockedAt
-		? new Date(lockedAt).toLocaleString("ru-RU")
-		: null;
+export function CryptoProLockedBanner({
+	lockedAt,
+	clinicTimezone,
+}: CryptoProLockedBannerProps) {
+	const resolvedClinicTz = useEffectiveClinicTimezone(clinicTimezone);
+	const parsed = lockedAt ? new Date(lockedAt) : null;
+	const signedAtText =
+		parsed && !Number.isNaN(parsed.getTime())
+			? formatInClinicTz(parsed, resolvedClinicTz, "DD.MM.YYYY HH:mm")
+			: null;
 
 	return (
 		<div className="flex items-center gap-2 px-3 py-2 bg-[var(--ok-bg)] border border-[var(--ok-fg)]/20 rounded-xl">

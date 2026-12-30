@@ -28,7 +28,7 @@ function toScan3dModelFormat(modality: string | null | undefined): "stl" | "obj"
 }
 
 export const PatientRadiologyModals: React.FC<PatientRadiologyModalsProps> = ({
-	patientId, patientName, patientBirthDate, cardNumber,
+	patientId, patientName, patientBirthDate, cardNumber, clinicTimezone,
 	active2dStudy, setActive2dStudy, activeScan3dStudy, setActiveScan3dStudy,
 	showHotFolder, setShowHotFolder, activeControlStudy, setActiveControlStudy,
 	handleStudyUpdated, showTactileSearch, setShowTactileSearch,
@@ -102,6 +102,7 @@ export const PatientRadiologyModals: React.FC<PatientRadiologyModalsProps> = ({
 				totalStudiesCount={sortedStudies.length}
 				matchedCount={filteredStudies.length}
 				studies={sortedStudies}
+				clinicTimezone={clinicTimezone}
 			/>
 
 			{showCtSelector && (

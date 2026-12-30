@@ -41,6 +41,7 @@ export interface DicomImportManagerModalProps {
 	isOpen: boolean;
 	onClose: () => void;
 	onStudyBound?: () => void;
+	clinicTimezone?: string | null | undefined;
 }
 
 export type DicomImportTabType = "pending" | "auto" | "unassigned" | "settings";

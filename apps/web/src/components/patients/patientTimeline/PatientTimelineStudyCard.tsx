@@ -16,6 +16,7 @@ export interface PatientTimelineStudyCardProps {
 	readonly onOpenScan3d?: ((study: ImagingStudy) => void) | undefined;
 	readonly onOpenViewer?: ((study: ImagingStudy) => void) | undefined;
 	readonly onOpenControl?: ((study: ImagingStudy) => void) | undefined;
+	readonly clinicTimezone?: string | null | undefined;
 }
 
 export const PatientTimelineStudyCard: React.FC<PatientTimelineStudyCardProps> = ({
@@ -28,6 +29,7 @@ export const PatientTimelineStudyCard: React.FC<PatientTimelineStudyCardProps> =
 	onOpenScan3d,
 	onOpenViewer,
 	onOpenControl,
+	clinicTimezone,
 }) => {
 	const is3DScan = Boolean(
 		String(study.kind) === "scan_3d" ||
@@ -39,7 +41,10 @@ export const PatientTimelineStudyCard: React.FC<PatientTimelineStudyCardProps> =
 		/\.(stl|ply|obj)($|[?#])/i.test(study.title || "")
 	);
 	const isCbct = !is3DScan && Boolean(study.kind === "cbct" || (study.sliceCount && study.sliceCount > 1));
-	const { timeStr, formattedDate } = formatStudyDateKey(study.capturedAt || study.studyDate || undefined);
+	const { timeStr, formattedDate } = formatStudyDateKey(
+		study.capturedAt || study.studyDate || undefined,
+		clinicTimezone,
+	);
 	const badge = getModalityColor(study.modality || study.kind);
 
 	return (

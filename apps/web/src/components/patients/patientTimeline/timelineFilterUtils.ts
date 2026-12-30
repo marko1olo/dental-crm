@@ -1,7 +1,12 @@
 import type { ImagingStudy } from "@dental/shared";
 import { getEffectiveClinicTimezoneFromStore } from "../../../lib/effectiveClinicTimezone";
 import { matchesDatePreset } from "../../radiology/RadiologyPatientSearchModal";
-import { formatStudyDateKey, type GroupedDateStudies, type TimelineDatePreset } from "./types";
+import {
+	formatStudyDateKey,
+	parseStudyTimestampMs,
+	type GroupedDateStudies,
+	type TimelineDatePreset,
+} from "./types";
 
 export interface TimelineFilterCriteria {
 	readonly modality: string;
@@ -27,7 +32,7 @@ export function filterTimelineStudies(studies: readonly ImagingStudy[], criteria
 			if (criteria.modality === "other" && !m.includes("other") && !m.includes("photo") && !m.includes("twain") && !m.includes("фото")) return false;
 		}
 		if (criteria.date !== "all") {
-			const info = formatStudyDateKey(study.capturedAt || study.studyDate);
+			const info = formatStudyDateKey(study.capturedAt || study.studyDate, effectiveTz);
 			if (info.formattedDate !== criteria.date) return false;
 		}
 		if (criteria.datePreset !== "all") {
@@ -49,17 +54,34 @@ export function filterTimelineStudies(studies: readonly ImagingStudy[], criteria
 	});
 }
 
-export function groupStudiesByDate(studies: readonly ImagingStudy[]): GroupedDateStudies[] {
+export function groupStudiesByDate(
+	studies: readonly ImagingStudy[],
+	clinicTimezone?: string | null | undefined,
+): GroupedDateStudies[] {
+	const effectiveTz = getEffectiveClinicTimezoneFromStore({
+		explicitTimezone: clinicTimezone,
+	});
 	const groupsMap = new Map<string, { formattedDate: string; timestampMs: number; items: ImagingStudy[] }>();
 	for (const study of studies) {
-		const { dateKey, formattedDate, timestampMs } = formatStudyDateKey(study.capturedAt || study.studyDate);
+		const { dateKey, formattedDate, timestampMs } = formatStudyDateKey(
+			study.capturedAt || study.studyDate,
+			effectiveTz,
+		);
 		const existing = groupsMap.get(dateKey);
-		if (existing) existing.items.push(study);
-		else groupsMap.set(dateKey, { formattedDate, timestampMs, items: [study] });
+		if (existing) {
+			existing.items.push(study);
+			if (timestampMs > existing.timestampMs) existing.timestampMs = timestampMs;
+		} else {
+			groupsMap.set(dateKey, { formattedDate, timestampMs, items: [study] });
+		}
 	}
 	const sortedGroups: GroupedDateStudies[] = [];
 	for (const [dateKey, val] of groupsMap.entries()) {
-		val.items.sort((a, b) => new Date(b.capturedAt || b.studyDate || 0).getTime() - new Date(a.capturedAt || a.studyDate || 0).getTime());
+		val.items.sort(
+			(a, b) =>
+				parseStudyTimestampMs(b.capturedAt || b.studyDate, effectiveTz) -
+				parseStudyTimestampMs(a.capturedAt || a.studyDate, effectiveTz),
+		);
 		sortedGroups.push({ dateKey, formattedDate: val.formattedDate, timestampMs: val.timestampMs, items: val.items });
 	}
 	sortedGroups.sort((a, b) => b.timestampMs - a.timestampMs);

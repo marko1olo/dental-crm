@@ -14,6 +14,11 @@ import {
 	Phone,
 	ShieldAlert,
 } from "lucide-react";
+import { formatInClinicTz } from "@dental/shared/time/clinicTime";
+import {
+	getEffectiveClinicTimezoneFromStore,
+	useEffectiveClinicTimezone,
+} from "../../../lib/effectiveClinicTimezone";
 import { getSomaticBadgeInfo } from "../../../utils/somaticNorm";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { DenteButton } from "../../ui";
@@ -68,15 +73,18 @@ export const QUEUE_STATUS_META: Record<
 	},
 };
 
-export function formatQueueTime(isoStr?: string | null): string {
+export function formatQueueTime(
+	isoStr?: string | null,
+	clinicTimezone?: string | null | undefined,
+): string {
 	if (!isoStr) return "—:—";
 	try {
 		const d = new Date(isoStr);
 		if (Number.isNaN(d.getTime())) return "—:—";
-		return d.toLocaleTimeString("ru-RU", {
-			hour: "2-digit",
-			minute: "2-digit",
+		const resolvedTz = getEffectiveClinicTimezoneFromStore({
+			explicitTimezone: clinicTimezone,
 		});
+		return formatInClinicTz(d, resolvedTz, "HH:mm");
 	} catch (err) {
 		clientLogger.warn("[IntakeQueueListColumn] Invalid queue time", err);
 		return "—:—";
@@ -137,6 +145,7 @@ export interface IntakeQueueListColumnProps {
 	readonly queueFilter: "all" | "waiting" | "my_doctor";
 	readonly setQueueFilter: (val: "all" | "waiting" | "my_doctor") => void;
 	readonly activeDoctor?: IntakeDoctorInfo | null | undefined;
+	readonly clinicTimezone?: string | null | undefined;
 	readonly onSelectPatient: (patientId: string, appointmentId?: string) => void;
 }
 
@@ -145,8 +154,10 @@ export function IntakeQueueListColumn({
 	queueFilter,
 	setQueueFilter,
 	activeDoctor,
+	clinicTimezone,
 	onSelectPatient,
 }: IntakeQueueListColumnProps) {
+	const resolvedClinicTz = useEffectiveClinicTimezone(clinicTimezone);
 	return (
 		<div className="xl:col-span-7 flex flex-col gap-3">
 			<div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-2 border-b border-[var(--line)]">
@@ -223,7 +234,7 @@ export function IntakeQueueListColumn({
 								<div className="flex items-start gap-3 min-w-0">
 									<div className="w-16 px-2 py-1.5 rounded-xl bg-[var(--paper)] border border-[var(--line)] text-center shrink-0">
 										<div className="text-xs font-black text-[var(--ink)] font-mono">
-											{formatQueueTime(apt.startsAt)}
+											{formatQueueTime(apt.startsAt, resolvedClinicTz)}
 										</div>
 										<div className="text-[10px] text-[var(--muted)] font-medium truncate">
 											Каб. {formatQueueCabinet("room" in apt && typeof apt.room === "string" ? apt.room : undefined, apt.chairId)}

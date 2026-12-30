@@ -1,20 +1,43 @@
 import React from "react";
 import { AlertCircle, Check, CheckCircle2, RefreshCw } from "lucide-react";
+import { formatInClinicTz } from "@dental/shared/time/clinicTime";
+import { useEffectiveClinicTimezone } from "../../../lib/effectiveClinicTimezone";
+import { clientLogger } from "../../../services/logging/clientLogger";
 import type { EmkAutosaveState } from "./types";
 
 export interface EmkAutosaveStatusBadgeProps {
 	readonly state?: EmkAutosaveState;
 	readonly status?: EmkAutosaveState["status"];
 	readonly lastSavedAtIso?: string | null;
+	readonly clinicTimezone?: string | null | undefined;
 	readonly className?: string;
+}
+
+export function formatAutosaveTimeLabel(
+	isoStr: string | null | undefined,
+	clinicTimezone: string,
+): string {
+	if (!isoStr) return "";
+	try {
+		const parsed = new Date(isoStr);
+		if (Number.isNaN(parsed.getTime())) return "";
+		return formatInClinicTz(parsed, clinicTimezone, "HH:mm");
+	} catch (err) {
+		clientLogger.warn("[EmkAutosaveStatusBadge] Invalid lastSavedAtIso", { isoStr, err });
+		return "";
+	}
 }
 
 export function EmkAutosaveStatusBadge({
 	state,
 	status = state?.status || "saved",
 	lastSavedAtIso = state?.lastSavedAtIso,
+	clinicTimezone,
 	className,
 }: EmkAutosaveStatusBadgeProps) {
+	const resolvedClinicTz = useEffectiveClinicTimezone(clinicTimezone);
+	const savedTimeLabel = formatAutosaveTimeLabel(lastSavedAtIso, resolvedClinicTz);
+
 	if (status === "saving") {
 		return (
 			<div
@@ -31,7 +54,7 @@ export function EmkAutosaveStatusBadge({
 				}}
 			>
 				<RefreshCw size={12} className="animate-spin" />
-				<span>Автосохранение черновика...</span>
+				<span>Сохраняем черновик</span>
 			</div>
 		);
 	}
@@ -75,7 +98,7 @@ export function EmkAutosaveStatusBadge({
 				}}
 			>
 				<Check size={12} />
-				<span>Сохранено офлайн (IDB)</span>
+				<span>Сохранено офлайн</span>
 			</div>
 		);
 	}
@@ -97,7 +120,7 @@ export function EmkAutosaveStatusBadge({
 			<CheckCircle2 size={12} />
 			<span>
 				Черновик сохранён
-				{lastSavedAtIso ? ` (${new Date(lastSavedAtIso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })})` : ""}
+				{savedTimeLabel ? ` (${savedTimeLabel})` : ""}
 			</span>
 		</div>
 	);

@@ -6,6 +6,7 @@ export interface PatientRadiologyModalsProps {
 	patientName?: string | null | undefined;
 	patientBirthDate?: string | null | undefined;
 	cardNumber?: string | null | undefined;
+	clinicTimezone?: string | null | undefined;
 	active2dStudy: ImagingStudy | null;
 	setActive2dStudy: (s: ImagingStudy | null) => void;
 	activeScan3dStudy: ImagingStudy | null;

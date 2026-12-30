@@ -1,4 +1,6 @@
 import type React from "react";
+import { formatInClinicTz } from "@dental/shared/time/clinicTime";
+import { useEffectiveClinicTimezone } from "../../lib/effectiveClinicTimezone";
 import { DenteButton } from "../ui";
 import {
 	AlertTriangle,
@@ -42,12 +44,14 @@ export interface RadiologySnapshotItem {
 
 export interface VisitSummaryRadiologyGalleryProps {
 	radiologySnapshots?: readonly RadiologySnapshotItem[];
+	clinicTimezone?: string | null | undefined;
 	onZoomImage: (image: { url: string; title?: string }) => void;
 }
 
 export const VisitSummaryRadiologyGallery: React.FC<
 	VisitSummaryRadiologyGalleryProps
-> = ({ radiologySnapshots, onZoomImage }) => {
+> = ({ radiologySnapshots, clinicTimezone, onZoomImage }) => {
+	const resolvedClinicTz = useEffectiveClinicTimezone(clinicTimezone);
 	if (!radiologySnapshots || radiologySnapshots.length === 0) return null;
 
 	return (
@@ -126,12 +130,18 @@ export const VisitSummaryRadiologyGallery: React.FC<
 								</div>
 
 								<div className="text-xs text-[var(--muted)] flex flex-wrap gap-x-2 gap-y-0.5 mt-0.5">
-									{snap.capturedAt && (
-										<span className="flex items-center gap-1">
-											<Clock className="w-3.5 h-3.5" />
-											{new Date(snap.capturedAt).toLocaleString("ru-RU")}
-										</span>
-									)}
+									{snap.capturedAt && (() => {
+										const parsed = new Date(snap.capturedAt);
+										const label = Number.isNaN(parsed.getTime())
+											? snap.capturedAt
+											: formatInClinicTz(parsed, resolvedClinicTz, "DD.MM.YYYY HH:mm");
+										return (
+											<span className="flex items-center gap-1">
+												<Clock className="w-3.5 h-3.5" />
+												{label}
+											</span>
+										);
+									})()}
 									{snap.exposureTimeSec !== undefined &&
 										snap.exposureTimeSec !== null && (
 											<span className="flex items-center gap-1">

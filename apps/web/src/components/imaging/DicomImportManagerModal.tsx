@@ -4,6 +4,9 @@
 
 import React from "react";
 import { RefreshCw } from "lucide-react";
+import { formatInClinicTz } from "@dental/shared/time/clinicTime";
+import { useEffectiveClinicTimezone } from "../../lib/effectiveClinicTimezone";
+import { clientLogger } from "../../services/logging/clientLogger";
 import { DenteButton } from "../ui/DenteButton";
 import { ResponsiveModalSurface } from "../ui/ResponsiveModalSurface";
 import {
@@ -17,11 +20,28 @@ import {
 
 export type { PendingStudyItem, DicomImportManagerModalProps };
 
+export function formatLastScanAtLabel(
+	isoStr: string | null | undefined,
+	clinicTimezone: string,
+): string {
+	if (!isoStr) return "Не проводилось";
+	try {
+		const parsed = new Date(isoStr);
+		if (Number.isNaN(parsed.getTime())) return "Не проводилось";
+		return formatInClinicTz(parsed, clinicTimezone, "DD.MM.YYYY HH:mm");
+	} catch (err) {
+		clientLogger.warn("[DicomImportManagerModal] Invalid lastScanAt", { isoStr, err });
+		return "Не проводилось";
+	}
+}
+
 export const DicomImportManagerModal: React.FC<DicomImportManagerModalProps> = ({
 	isOpen,
 	onClose,
 	onStudyBound,
+	clinicTimezone,
 }) => {
+	const resolvedClinicTz = useEffectiveClinicTimezone(clinicTimezone);
 	const {
 		activeTab, setActiveTab, studies, daemonStatus, isLoading, isScanning,
 		isTogglingDaemon, isSavingConfig, actionPendingId,
@@ -31,6 +51,7 @@ export const DicomImportManagerModal: React.FC<DicomImportManagerModalProps> = (
 
 	const pendingStudies = studies.filter((s) => s.bindingStatus === "pending_review");
 	const unassignedStudies = studies.filter((s) => s.bindingStatus === "unassigned");
+	const lastScanLabel = formatLastScanAtLabel(daemonStatus?.lastScanAt, resolvedClinicTz);
 
 	return (
 		<ResponsiveModalSurface
@@ -55,7 +76,7 @@ export const DicomImportManagerModal: React.FC<DicomImportManagerModalProps> = (
 			}
 			footer={
 				<div className="w-full flex items-center justify-between text-xs text-[var(--ink-muted)]">
-					<span>Последнее сканирование: {daemonStatus?.lastScanAt ? new Date(daemonStatus.lastScanAt).toLocaleTimeString() : "Не проводилось"}</span>
+					<span>Последнее сканирование: {lastScanLabel}</span>
 				</div>
 			}
 		>
@@ -71,7 +92,7 @@ export const DicomImportManagerModal: React.FC<DicomImportManagerModalProps> = (
 				{isLoading ? (
 					<div className="flex flex-col items-center justify-center py-12 space-y-2 opacity-60">
 						<RefreshCw className="w-6 h-6 animate-spin" />
-						<span className="text-xs">Загрузка очереди КТ...</span>
+						<span className="text-xs">Загружаем очередь КТ</span>
 					</div>
 				) : activeTab === "pending" ? (
 					<DicomStudiesList mode="pending" studies={pendingStudies} actionPendingId={actionPendingId} onBind={handleBindPatient} onDismiss={handleDismiss} />

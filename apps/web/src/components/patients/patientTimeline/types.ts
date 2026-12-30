@@ -1,4 +1,16 @@
 import type { ImagingStudy } from "@dental/shared";
+import {
+	formatInClinicTz,
+	getClinicDayBoundsUtc,
+	getClinicWallClockParts,
+	isValidIanaTimeZone,
+} from "@dental/shared/time/clinicTime";
+import {
+	isValidDateParts,
+	isValidTimeParts,
+	wallClockToUtcInTimeZone,
+} from "@dental/shared/datetime";
+import { getEffectiveClinicTimezoneFromStore } from "../../../lib/effectiveClinicTimezone";
 import { clientLogger } from "../../../services/logging/clientLogger";
 
 export type TimelineDatePreset = "all" | "today" | "yesterday" | "3days" | "last_week" | "last_month";
@@ -41,7 +53,77 @@ export interface GroupedDateStudies {
 	readonly items: readonly ImagingStudy[];
 }
 
-export function formatStudyDateKey(dateStr: string | null | undefined): {
+const RU_STUDY_DATE_RE =
+	/^(\d{2})\.(\d{2})\.(\d{4})(?:[,\s]+(\d{2}):(\d{2})(?::(\d{2}))?)?$/;
+const ISO_DATE_ONLY_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+function resolveStudyTimezone(clinicTimezone?: string | null | undefined): string {
+	return getEffectiveClinicTimezoneFromStore({ explicitTimezone: clinicTimezone });
+}
+
+function buildWallClockTimestampMs(
+	year: number,
+	month: number,
+	day: number,
+	hours: number,
+	minutes: number,
+	seconds: number,
+	timeZone: string,
+): number {
+	const ymd = `${String(year).padStart(4, "0")}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+	const baseUtc =
+		wallClockToUtcInTimeZone(ymd, hours, minutes, timeZone) ??
+		getClinicDayBoundsUtc(ymd, timeZone).startUtc;
+	return baseUtc.getTime() + seconds * 1000;
+}
+
+export function parseStudyTimestampMs(
+	dateStr: string | null | undefined,
+	clinicTimezone?: string | null | undefined,
+): number {
+	if (!dateStr) return 0;
+	const trimmed = dateStr.trim();
+	if (!trimmed) return 0;
+	const timeZone = resolveStudyTimezone(clinicTimezone);
+
+	const ruMatch = RU_STUDY_DATE_RE.exec(trimmed);
+	if (ruMatch) {
+		const [, dayStr = "", monthStr = "", yearStr = "", hourStr, minuteStr, secondStr] = ruMatch;
+		const day = Number(dayStr);
+		const month = Number(monthStr);
+		const year = Number(yearStr);
+		if (!isValidDateParts(year, month, day) || !isValidTimeParts(hourStr, minuteStr, secondStr)) {
+			return 0;
+		}
+		return buildWallClockTimestampMs(
+			year,
+			month,
+			day,
+			hourStr !== undefined ? Number(hourStr) : 0,
+			minuteStr !== undefined ? Number(minuteStr) : 0,
+			secondStr !== undefined ? Number(secondStr) : 0,
+			timeZone,
+		);
+	}
+
+	const isoDateOnly = ISO_DATE_ONLY_RE.exec(trimmed);
+	if (isoDateOnly) {
+		const [, yearStr = "", monthStr = "", dayStr = ""] = isoDateOnly;
+		const year = Number(yearStr);
+		const month = Number(monthStr);
+		const day = Number(dayStr);
+		if (!isValidDateParts(year, month, day)) return 0;
+		return buildWallClockTimestampMs(year, month, day, 0, 0, 0, timeZone);
+	}
+
+	const parsed = new Date(trimmed);
+	return Number.isNaN(parsed.getTime()) ? 0 : parsed.getTime();
+}
+
+export function formatStudyDateKey(
+	dateStr: string | null | undefined,
+	clinicTimezone?: string | null | undefined,
+): {
 	dateKey: string;
 	formattedDate: string;
 	timeStr: string;
@@ -50,32 +132,74 @@ export function formatStudyDateKey(dateStr: string | null | undefined): {
 	if (!dateStr) {
 		return { dateKey: "undated", formattedDate: "Без даты", timeStr: "", timestampMs: 0 };
 	}
+	const trimmed = dateStr.trim();
+	if (!trimmed) {
+		return { dateKey: "undated", formattedDate: "Без даты", timeStr: "", timestampMs: 0 };
+	}
 
-	const ruMatch = /^(\d{2})\.(\d{2})\.(\d{4})(?:\s+(\d{2}:\d{2}(?::\d{2})?))?/.exec(dateStr);
+	const timeZone = resolveStudyTimezone(clinicTimezone);
+	if (!isValidIanaTimeZone(timeZone)) {
+		clientLogger.warn("[patientTimeline/types] Invalid resolved timezone", { timeZone });
+		return { dateKey: trimmed, formattedDate: trimmed, timeStr: "", timestampMs: 0 };
+	}
+
+	const ruMatch = RU_STUDY_DATE_RE.exec(trimmed);
 	if (ruMatch) {
-		const [, day, month, year, time] = ruMatch;
-		const d = new Date(Number(year), Number(month) - 1, Number(day));
+		const [, dayStr = "", monthStr = "", yearStr = "", hourStr, minuteStr, secondStr] = ruMatch;
+		const day = Number(dayStr);
+		const month = Number(monthStr);
+		const year = Number(yearStr);
+		if (!isValidDateParts(year, month, day) || !isValidTimeParts(hourStr, minuteStr, secondStr)) {
+			return { dateKey: trimmed, formattedDate: trimmed, timeStr: "", timestampMs: 0 };
+		}
+		const timeStr =
+			hourStr !== undefined && minuteStr !== undefined
+				? `${hourStr}:${minuteStr}${secondStr !== undefined ? `:${secondStr}` : ""}`
+				: "";
 		return {
-			dateKey: `${year}-${month}-${day}`,
-			formattedDate: `${day}.${month}.${year}`,
-			timeStr: time || "",
-			timestampMs: d.getTime(),
+			dateKey: `${yearStr}-${monthStr}-${dayStr}`,
+			formattedDate: `${dayStr}.${monthStr}.${yearStr}`,
+			timeStr,
+			timestampMs: buildWallClockTimestampMs(
+				year,
+				month,
+				day,
+				hourStr !== undefined ? Number(hourStr) : 0,
+				minuteStr !== undefined ? Number(minuteStr) : 0,
+				secondStr !== undefined ? Number(secondStr) : 0,
+				timeZone,
+			),
+		};
+	}
+
+	const isoDateOnly = ISO_DATE_ONLY_RE.exec(trimmed);
+	if (isoDateOnly) {
+		const [, yearStr = "", monthStr = "", dayStr = ""] = isoDateOnly;
+		const year = Number(yearStr);
+		const month = Number(monthStr);
+		const day = Number(dayStr);
+		if (!isValidDateParts(year, month, day)) {
+			return { dateKey: trimmed, formattedDate: trimmed, timeStr: "", timestampMs: 0 };
+		}
+		return {
+			dateKey: `${yearStr}-${monthStr}-${dayStr}`,
+			formattedDate: `${dayStr}.${monthStr}.${yearStr}`,
+			timeStr: "",
+			timestampMs: buildWallClockTimestampMs(year, month, day, 0, 0, 0, timeZone),
 		};
 	}
 
 	try {
-		const d = new Date(dateStr);
+		const d = new Date(trimmed);
 		if (!Number.isNaN(d.getTime())) {
-			const day = String(d.getDate()).padStart(2, "0");
-			const month = String(d.getMonth() + 1).padStart(2, "0");
-			const year = d.getFullYear();
-			const hours = String(d.getHours()).padStart(2, "0");
-			const mins = String(d.getMinutes()).padStart(2, "0");
-			const secs = String(d.getSeconds()).padStart(2, "0");
+			const wall = getClinicWallClockParts(d, timeZone);
+			const day = String(wall.day).padStart(2, "0");
+			const month = String(wall.month).padStart(2, "0");
+			const year = String(wall.year).padStart(4, "0");
 			return {
 				dateKey: `${year}-${month}-${day}`,
-				formattedDate: `${day}.${month}.${year}`,
-				timeStr: `${hours}:${mins}:${secs}`,
+				formattedDate: formatInClinicTz(d, timeZone, "DD.MM.YYYY"),
+				timeStr: formatInClinicTz(d, timeZone, "HH:mm:ss"),
 				timestampMs: d.getTime(),
 			};
 		}
@@ -83,7 +207,7 @@ export function formatStudyDateKey(dateStr: string | null | undefined): {
 		clientLogger.warn("[patientTimeline/types] Failed to parse study date:", err);
 	}
 
-	return { dateKey: dateStr, formattedDate: dateStr, timeStr: "", timestampMs: 0 };
+	return { dateKey: trimmed, formattedDate: trimmed, timeStr: "", timestampMs: 0 };
 }
 
 export function getModalityColor(modality: string | null | undefined): {

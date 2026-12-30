@@ -8,12 +8,14 @@ export interface PatientTimelineZoomBarProps {
 	readonly activeStudy: ImagingStudy | null;
 	readonly cardWidth: number;
 	readonly onCardWidthChange: (width: number) => void;
+	readonly clinicTimezone?: string | null | undefined;
 }
 
 export const PatientTimelineZoomBar: React.FC<PatientTimelineZoomBarProps> = ({
 	activeStudy,
 	cardWidth,
 	onCardWidthChange,
+	clinicTimezone,
 }) => {
 	return (
 		<div className="flex flex-wrap items-center justify-between gap-3 px-4 py-2 bg-[#0a1120] border-t border-[#1e2d47] text-xs text-slate-400 shrink-0">
@@ -25,7 +27,7 @@ export const PatientTimelineZoomBar: React.FC<PatientTimelineZoomBarProps> = ({
 							{activeStudy.title || "Исследование"}
 						</span>
 						<span className="text-slate-400 font-mono text-[11px]">
-							({formatStudyDateKey(activeStudy.capturedAt || activeStudy.studyDate).formattedDate})
+							({formatStudyDateKey(activeStudy.capturedAt || activeStudy.studyDate, clinicTimezone).formattedDate})
 						</span>
 						{activeStudy.toothCode && (
 							<span className="px-1.5 py-0.2 rounded bg-emerald-500/20 text-emerald-300 font-bold text-[10px]">

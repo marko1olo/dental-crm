@@ -1,8 +1,65 @@
 import { useMemo, useCallback } from "react";
 import { todayDateKeyInTimeZone, type DoctorShiftAppointment } from "@dental/shared";
+import { getClinicWallClockParts } from "@dental/shared/time/clinicTime";
+import { getEffectiveClinicTimezoneFromStore } from "../../../../lib/effectiveClinicTimezone";
 import { clientLogger } from "../../../../services/logging/clientLogger";
 import { showToast } from "../../../GlobalToast";
 import { buildEmergencyAppointment } from "../shiftApiUtils";
+
+const SHIFT_MONTH_SHORT_RU = [
+	"янв.",
+	"февр.",
+	"мар.",
+	"апр.",
+	"мая",
+	"июн.",
+	"июл.",
+	"авг.",
+	"сент.",
+	"окт.",
+	"нояб.",
+	"дек.",
+] as const;
+
+export function formatShiftDateShortLabel(
+	initialShiftDateIso: string | null | undefined,
+	clinicTimezone?: string | null | undefined,
+	now: Date = new Date(),
+): string {
+	const effectiveTz = getEffectiveClinicTimezoneFromStore({
+		explicitTimezone: clinicTimezone,
+	});
+	const shiftDate = (initialShiftDateIso ?? "").trim() || todayDateKeyInTimeZone(effectiveTz, now);
+	try {
+		const dateOnlyMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(shiftDate);
+		if (dateOnlyMatch) {
+			const year = Number(dateOnlyMatch[1]);
+			const month = Number(dateOnlyMatch[2]);
+			const day = Number(dateOnlyMatch[3]);
+			const probe = new Date(Date.UTC(year, month - 1, day));
+			if (
+				probe.getUTCFullYear() !== year ||
+				probe.getUTCMonth() !== month - 1 ||
+				probe.getUTCDate() !== day
+			) {
+				return shiftDate;
+			}
+			const monthLabel = SHIFT_MONTH_SHORT_RU[month - 1];
+			return monthLabel ? `${day} ${monthLabel}` : shiftDate;
+		}
+		const parsed = new Date(shiftDate);
+		if (Number.isNaN(parsed.getTime())) return shiftDate;
+		const wall = getClinicWallClockParts(parsed, effectiveTz);
+		const monthLabel = SHIFT_MONTH_SHORT_RU[wall.month - 1];
+		return monthLabel ? `${wall.day} ${monthLabel}` : shiftDate;
+	} catch (err: unknown) {
+		clientLogger.warn("[useShiftEmergencyVisit] Failed to format shift date", {
+			shiftDate,
+			error: err instanceof Error ? err.message : String(err),
+		});
+		return shiftDate;
+	}
+}
 
 export interface UseShiftEmergencyVisitParams {
 	initialDoctorId: string;
@@ -68,21 +125,10 @@ export function useShiftEmergencyVisit({
 		setAppointments,
 	]);
 
-	const formattedShiftDate = useMemo(() => {
-		const shiftDate = initialShiftDateIso || todayDateKeyInTimeZone();
-		try {
-			const datePart = shiftDate.split("T")[0] ?? shiftDate;
-			const d = new Date(`${datePart}T00:00:00`);
-			if (Number.isNaN(d.getTime())) return shiftDate;
-			return d.toLocaleDateString("ru-RU", { day: "numeric", month: "short" });
-		} catch (err: unknown) {
-			clientLogger.warn("[useShiftEmergencyVisit] Failed to format shift date", {
-				shiftDate,
-				error: err instanceof Error ? err.message : String(err),
-			});
-			return shiftDate;
-		}
-	}, [initialShiftDateIso]);
+	const formattedShiftDate = useMemo(
+		() => formatShiftDateShortLabel(initialShiftDateIso, clinicTimezone),
+		[initialShiftDateIso, clinicTimezone],
+	);
 
 	const handleConfirmCloseShift = useCallback(() => {
 		showToast("Смена врача завершена", "success");

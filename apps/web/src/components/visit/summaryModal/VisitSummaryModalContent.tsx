@@ -410,6 +410,7 @@ export const VisitSummaryModalContent: React.FC<VisitSummaryModalContentProps> =
 					{/* Radiology & 3D Visiograph Snapshots */}
 					<VisitSummaryRadiologyGallery
 						radiologySnapshots={radiologySnapshots}
+						clinicTimezone={effectiveClinicTimezone}
 						onZoomImage={setZoomImage}
 					/>
 

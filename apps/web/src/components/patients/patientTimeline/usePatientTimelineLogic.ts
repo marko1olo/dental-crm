@@ -38,16 +38,19 @@ export function usePatientTimelineLogic(props: PatientTimelineProps) {
 		});
 	}, [studies, selectedModalityFilter, selectedDateFilter, selectedDatePreset, selectedToothFilter, effectiveClinicTimezone, referenceDate]);
 
-	const groupedStudies = useMemo(() => groupStudiesByDate(filteredStudies), [filteredStudies]);
+	const groupedStudies = useMemo(
+		() => groupStudiesByDate(filteredStudies, effectiveClinicTimezone),
+		[filteredStudies, effectiveClinicTimezone],
+	);
 
 	const availableDates = useMemo(() => {
 		const datesSet = new Set<string>();
 		for (const s of studies) {
-			const info = formatStudyDateKey(s.capturedAt || s.studyDate);
+			const info = formatStudyDateKey(s.capturedAt || s.studyDate, effectiveClinicTimezone);
 			if (info.formattedDate && info.formattedDate !== "Без даты") datesSet.add(info.formattedDate);
 		}
 		return Array.from(datesSet);
-	}, [studies]);
+	}, [studies, effectiveClinicTimezone]);
 
 	const availableTeeth = useMemo(() => {
 		const teeth = new Set<string>();
@@ -84,6 +87,7 @@ export function usePatientTimelineLogic(props: PatientTimelineProps) {
 	const activeStudy = useMemo(() => studies.find((s) => s.id === activeStudyId) || null, [studies, activeStudyId]);
 
 	return {
+		effectiveClinicTimezone,
 		activeStudyId,
 		cardWidth,
 		setCardWidth,

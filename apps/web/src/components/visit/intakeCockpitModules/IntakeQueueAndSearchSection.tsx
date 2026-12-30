@@ -23,6 +23,7 @@ import { DenteInput } from "../../ui";
 export interface IntakeQueueAndSearchSectionProps {
 	readonly dashboard?: Dashboard | null | undefined;
 	readonly activeDoctor?: IntakeDoctorInfo | null | undefined;
+	readonly clinicTimezone?: string | null | undefined;
 	readonly searchQuery: string;
 	readonly setSearchQuery: (val: string) => void;
 	readonly queueFilter: "all" | "waiting" | "my_doctor";
@@ -33,6 +34,7 @@ export interface IntakeQueueAndSearchSectionProps {
 export function IntakeQueueAndSearchSection({
 	dashboard,
 	activeDoctor,
+	clinicTimezone,
 	searchQuery,
 	setSearchQuery,
 	queueFilter,
@@ -204,6 +206,7 @@ export function IntakeQueueAndSearchSection({
 					queueFilter={queueFilter}
 					setQueueFilter={setQueueFilter}
 					activeDoctor={activeDoctor}
+					clinicTimezone={clinicTimezone}
 					onSelectPatient={onSelectPatient}
 				/>
 

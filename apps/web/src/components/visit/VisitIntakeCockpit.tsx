@@ -156,6 +156,7 @@ export function VisitIntakeCockpit({
 				<IntakeQueueAndSearchSection
 					dashboard={dashboard}
 					activeDoctor={activeDoctor}
+					clinicTimezone={clinicTimezone}
 					searchQuery={searchQuery}
 					setSearchQuery={setSearchQuery}
 					queueFilter={queueFilter}

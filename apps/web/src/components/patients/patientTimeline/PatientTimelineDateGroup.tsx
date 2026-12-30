@@ -14,6 +14,7 @@ export interface PatientTimelineDateGroupProps {
 	readonly onOpenScan3d?: ((study: ImagingStudy) => void) | undefined;
 	readonly onOpenViewer?: ((study: ImagingStudy) => void) | undefined;
 	readonly onOpenControl?: ((study: ImagingStudy) => void) | undefined;
+	readonly clinicTimezone?: string | null | undefined;
 }
 
 export const PatientTimelineDateGroup: React.FC<PatientTimelineDateGroupProps> = ({
@@ -26,6 +27,7 @@ export const PatientTimelineDateGroup: React.FC<PatientTimelineDateGroupProps> =
 	onOpenScan3d,
 	onOpenViewer,
 	onOpenControl,
+	clinicTimezone,
 }) => {
 	const count = group.items.length;
 	const countLabel = count === 1 ? "снимок" : count < 5 ? "снимка" : "снимков";
@@ -73,6 +75,7 @@ export const PatientTimelineDateGroup: React.FC<PatientTimelineDateGroupProps> =
 						onOpenScan3d={onOpenScan3d}
 						onOpenViewer={onOpenViewer}
 						onOpenControl={onOpenControl}
+						clinicTimezone={clinicTimezone}
 					/>
 				))}
 			</div>

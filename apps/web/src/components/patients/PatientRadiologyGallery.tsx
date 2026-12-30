@@ -21,6 +21,7 @@ export type PatientRadiologyGalleryProps = PatientTimelineProps;
 export const PatientRadiologyGallery: React.FC<PatientRadiologyGalleryProps> = (props) => {
 	const { className = "", onOpenStudio, onOpenScan3d, onOpenViewer, onOpenControl, onOpenTactileSearch } = props;
 	const {
+		effectiveClinicTimezone,
 		activeStudyId,
 		cardWidth,
 		setCardWidth,
@@ -86,6 +87,7 @@ export const PatientRadiologyGallery: React.FC<PatientRadiologyGalleryProps> = (
 							onOpenScan3d={onOpenScan3d}
 							onOpenViewer={onOpenViewer}
 							onOpenControl={onOpenControl}
+							clinicTimezone={effectiveClinicTimezone}
 						/>
 					))
 				)}
@@ -95,6 +97,7 @@ export const PatientRadiologyGallery: React.FC<PatientRadiologyGalleryProps> = (
 				activeStudy={activeStudy}
 				cardWidth={cardWidth}
 				onCardWidthChange={setCardWidth}
+				clinicTimezone={effectiveClinicTimezone}
 			/>
 		</div>
 	);
