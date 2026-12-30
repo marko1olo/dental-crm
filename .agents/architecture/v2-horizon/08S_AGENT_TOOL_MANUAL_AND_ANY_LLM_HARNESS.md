@@ -1,15 +1,21 @@
 # Том 08S (Руководство Агента) — Провайдер-независимый харнесс для любой нейронки и инструкция по каждому инструменту («Что, когда и как применять»)
 
-> **Статус:** Канонический продуктовый и архитектурный контракт (`2026-12-22`; **⚠️ ТРЕБУЕТ СВЕРКИ С `HEAD = 642519b37e` (`2026-12-30`)** — предыдущий срез `2026-12-27`, `HEAD = addd782fdb`). Дополняет [`08S`](./08S_UNIVERSAL_AGENT_HARNESS_TOKEN_ECONOMICS_MCP_AND_CROSS_DEVICE_SYNC.md), [`08S-OSS`](./08S_OPENSOURCE_BENCHMARK_AND_PORT_SPEC.md), [`08S-SYNC`](./08S_CROSS_DEVICE_SYNC_AND_3ENV_RUNTIME.md) и [`.agents/rules/ai_assistant.md`](../../rules/ai_assistant.md).
-> - **7 инструментов переноса данных (`settings_ops.migration_*`, вне Frozen Core `24/25/38`, актуальные `routePrefixes` в `domainCatalog.ts:2380-2470`, `51704ab856`):**
->   1. `migration_discover_sources` (`desktop_native` only) — `POST /api/migration/discover`;
->   2. `migration_probe_readonly` (0 сырых строк) — `GET /api/migration/bundles/{bundleId}`;
->   3. `migration_prepare_bundle_plan` (`taintLocked`, Zero-PII) — `POST /api/migration/bundles/{bundleId}/probe`;
->   4. `migration_apply_clarification` (`taintLocked`) — `POST /api/migration/bundles/{bundleId}/clarify`;
->   5. `migration_dry_run_reconcile` (Акт сверки в `*Kopecks`) — `POST /api/migration/bundles/{bundleId}/execute`, `/api/migration/bundles/{bundleId}/reconciliation` *(внимание: сам роут `/reconciliation` имеет метод `GET`, проверить в `domainCatalog.ts:2439`)*;
->   6. `migration_commit_bundle` (`HARD_LOCK`+`TAINT_LOCK`+RBAC+`Idempotency-Key`+`dryRunBalanced`/`reconciliationWarnings`) — `POST /api/migration/bundles/{bundleId}/execute`;
->   7. `migration_delta_cutover` (`HARD_LOCK`+`TAINT_LOCK`+watermark) — `POST /api/migration/bundles/{bundleId}/execute`, `/api/migration/watermarks`.
-> - **Шина и изоляция:** `workspace:navigate` (`copilotUiActionExecutor.ts`) + `desktop:new-appointment`/`media-synced`/`fcm-wake-up` подключены через `clinicEventBusBridge.ts`; `treatment-plan:apply-dsd` переведён в fail-closed по `organizationId` (эмиттеры `ClinicalPhotoProtocolModal.tsx`, `DsdAestheticStudioModal.tsx` + приёмник `useStudioPlanLifecycle.ts`).
+> **Статус:** Канонический продуктовый и архитектурный контракт (`2026-12-22`; **сверено с `HEAD = origin/main = c15675ac3b` (`2026-12-30`, `DocsSync-Wave15`)** — предыдущий срез `2026-12-27`, `HEAD = addd782fdb`). Дополняет [`08S`](./08S_UNIVERSAL_AGENT_HARNESS_TOKEN_ECONOMICS_MCP_AND_CROSS_DEVICE_SYNC.md), [`08S-OSS`](./08S_OPENSOURCE_BENCHMARK_AND_PORT_SPEC.md), [`08S-SYNC`](./08S_CROSS_DEVICE_SYNC_AND_3ENV_RUNTIME.md) и [`.agents/rules/ai_assistant.md`](../../rules/ai_assistant.md).
+> - **Актуальный статус монолитов и UI-шины (`HEAD = c15675ac3b`, `2026-12-30`):**
+>   * **`apps/api/src/ai/harness/sessionLifecycle.ts`** (`2280L` в `HEAD`; `2402L` / `cog 319` по замеру `Scout-Wave14`) — **в очереди `/decomposer` у `B151`**;
+>   * **`apps/web/src/components/copilot/copilotUiActionExecutor.ts`** (`1020L` в `HEAD`, `workspace:navigate` на `:236,241,263,268`, `cog 1310`) — **в очереди `/decomposer` у `B148`**;
+>   * **Кнопки/токены Copilot:** `ff527443ee` (`B139`) перевёл `CopilotVisitClinicalDigest`, `CopilotSettingsTrustTab`, `CopilotMessageFeed`, `CopilotVoiceDock` на `--primary-fg`/`--on-teal`; `598a3b7a06` (`B137`) обновил `CopilotClinicalProtocolCard`, `agentVoiceFallbackParser`, `ResultClinicalAndReActSection`.
+> - **`9` действий переноса данных (`settings_ops.migration_*`, вне Frozen Core `24/25/38`, актуальные `domainCatalog.ts:2406-2534` в `HEAD = c15675ac3b`):**
+>   1. `migration_discover_sources` (`desktop_native` only, `:2406`) — `POST /api/migration/discover`;
+>   2. `migration_probe_readonly` (0 сырых строк, `:2420`) — `GET /api/migration/bundles/{bundleId}`;
+>   3. `migration_prepare_bundle_plan` (`taintLocked`, Zero-PII, `:2434`) — `POST /api/migration/bundles/{bundleId}/probe`;
+>   4. `migration_apply_clarification` (`taintLocked`, `:2448`) — `POST /api/migration/bundles/{bundleId}/clarify`;
+>   5. `migration_dry_run_reconcile` (Акт сверки в `*Kopecks`, `:2463`) — `POST /api/migration/bundles/{bundleId}/execute`;
+>   6. **`migration_get_reconciliation`** (read-only Акт сверки без нового прогона, `:2479-2484`) — `GET /api/migration/bundles/{bundleId}/reconciliation`;
+>   7. `migration_commit_bundle` (`HARD_LOCK`+`TAINT_LOCK`+RBAC+`Idempotency-Key`+`dryRunBalanced`/`reconciliationWarnings`, `:2495`) — `POST /api/migration/bundles/{bundleId}/execute`;
+>   8. `migration_delta_cutover` (`HARD_LOCK`+`TAINT_LOCK`+watermark, `:2509`) — `POST /api/migration/bundles/{bundleId}/execute`;
+>   9. **`migration_list_watermarks`** (`:2523`) — `/api/migration/watermarks`.
+> - **Шина и изоляция (проверено в `HEAD = c15675ac3b`):** `workspace:navigate` (`copilotUiActionExecutor.ts:236,241,263,268`) + `desktop:new-appointment`/`media-synced`/`fcm-wake-up` подключены через `apps/web/src/appModules/clinicEventBusBridge.ts` (`App.tsx:46`); `treatment-plan:apply-dsd` переведён в fail-closed по `organizationId` (эмиттеры `ClinicalPhotoProtocolModal.tsx:167`, `DsdAestheticStudioModal.tsx:490` + приёмник `useStudioPlanLifecycle.ts:79,715`).
 > **Главная мысль Создателя:** модель может быть **любой** — где сегодня дешевле или бесплатно токены (`DeepSeek`, `Qwen`, `GLM`, `Kimi`, `Groq free`, `OpenRouter free/cheap`, `Gemini`, `YandexGPT`, `GigaChat`, локальный `Ollama`/`vLLM`/`SGLang`). Агент обязан **не сжигать полмиллиона токенов на описания инструментов**, **не путаться в вызовах** даже на бюджетной модели и реально **управлять всей CRM как килл-фича, которой нет на рынке**.
 
 ---
