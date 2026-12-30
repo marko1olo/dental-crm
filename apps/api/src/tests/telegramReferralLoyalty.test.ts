@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { createHmac, randomInt } from "node:crypto";
+import { createHmac, randomInt, randomUUID } from "node:crypto";
 import { after, before, describe, it, test } from "node:test";
 import { and, desc, eq, sql } from "drizzle-orm";
 import Fastify, { type FastifyInstance } from "fastify";
@@ -27,6 +27,15 @@ import {
 	registerTelegramWebhookRoutes,
 } from "../routes/telegram.js";
 import { registerTelegramReferralLoyaltyRoutes } from "../routes/telegramReferralLoyalty.js";
+import { authTokenSecret, resetAuthSecretCacheForTests } from "../security/authSecret.js";
+import {
+	CLINIC_TOKEN_HEADER,
+	invalidateStaffSessionCache,
+	ORGANIZATION_HEADER,
+	STAFF_TOKEN_HEADER,
+} from "../security/identity.js";
+import { issueStaffSession } from "../security/staffSessionService.js";
+import { signToken } from "../utils/cryptoHelper.js";
 import { bookingVerificationEngine } from "../routes/publicBooking/smsVerificationAndSpamGate.js";
 import { TelegramReferralLoyaltyService } from "../services/telegram/TelegramReferralLoyaltyService.js";
 import {
@@ -47,10 +56,10 @@ import {
 import { TelegramPostOpCarePipeline } from "../services/telegram/TelegramPostOpCarePipeline.js";
 import {
 	fixtureUuid,
-	isDatabaseUnavailable,
 	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "./support/fixtureOrganizations.js";
+import { withTxLocalRlsTesterRole } from "./support/rlsTesterRole.js";
 import { createTenantTestApp } from "./support/tenantTestApp.js";
 
 function makeInitDataString(
@@ -76,6 +85,7 @@ function makeInitDataString(
 }
 
 describe("Telegram WebApp Mini-App & Referral Retention Suite", () => {
+	const TEST_SECRET = "tg-referral-loyalty-secret------".padEnd(48, "r");
 	const TEST_ORG_ID = fixtureUuid("tg-referral-loyalty-test", 1);
 	const CLINIC_ID = fixtureUuid("tg-referral-loyalty-test", 2);
 	const CHAIR_ID = fixtureUuid("tg-referral-loyalty-test", 3);
@@ -86,10 +96,50 @@ describe("Telegram WebApp Mini-App & Referral Retention Suite", () => {
 	const APPT_NPS_ID = fixtureUuid("tg-referral-loyalty-test", 8);
 	const APPT_FAMILY_ID = fixtureUuid("tg-referral-loyalty-test", 9);
 
+	const FOREIGN_ORG_ID = fixtureUuid("tg-referral-loyalty-test", 201);
+	const FOREIGN_DOCTOR_ID = fixtureUuid("tg-referral-loyalty-test", 202);
+
 	const BOT_TOKEN = "123456789:AAFakeTokenForTelegramWebAppTesting";
 	const WEBHOOK_SECRET = "secret-token-loyalty-test";
+	const savedEnv = {
+		NODE_ENV: process.env.NODE_ENV,
+		TELEGRAM_BOT_TOKEN: process.env.TELEGRAM_BOT_TOKEN,
+		DENTE_TELEGRAM_BOT_TOKEN: process.env.DENTE_TELEGRAM_BOT_TOKEN,
+		DENTE_TELEGRAM_BOT_USERNAME: process.env.DENTE_TELEGRAM_BOT_USERNAME,
+		DENTE_TELEGRAM_ORGANIZATION_ID: process.env.DENTE_TELEGRAM_ORGANIZATION_ID,
+		DENTE_TELEGRAM_WEBHOOK_SECRET: process.env.DENTE_TELEGRAM_WEBHOOK_SECRET,
+		DENTE_TELEGRAM_CLINIC_BOTS_JSON: process.env.DENTE_TELEGRAM_CLINIC_BOTS_JSON,
+		DENTE_DEV_ALLOW_HEADER_ORG: process.env.DENTE_DEV_ALLOW_HEADER_ORG,
+		DENTE_TELEGRAM_ALLOW_UNGUARDED_CONTROL_PLANE:
+			process.env.DENTE_TELEGRAM_ALLOW_UNGUARDED_CONTROL_PLANE,
+		DENTAL_STATE_PERSISTENCE: process.env.DENTAL_STATE_PERSISTENCE,
+		DENTE_CLINICAL_ALLOW_UNGUARDED_READS:
+			process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS,
+		DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS:
+			process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS,
+		DENTE_CLINICAL_ADMIN_SECRET: process.env.DENTE_CLINICAL_ADMIN_SECRET,
+		AUTH_TOKEN_SECRET: process.env.AUTH_TOKEN_SECRET,
+	};
+	const originalFetch = globalThis.fetch;
 	let app: FastifyInstance;
-	let isDbAvailable = false;
+	let clinicToken = "";
+	let staffToken = "";
+	let foreignClinicToken = "";
+	let foreignStaffToken = "";
+
+	function staffHeaders(
+		isForeign = false,
+		opts?: { idempotency?: boolean; spoofOrgId?: string },
+	): Record<string, string> {
+		return {
+			[CLINIC_TOKEN_HEADER]: isForeign ? foreignClinicToken : clinicToken,
+			[STAFF_TOKEN_HEADER]: isForeign ? foreignStaffToken : staffToken,
+			...(opts?.idempotency ? { "idempotency-key": randomUUID() } : {}),
+			...(opts?.spoofOrgId
+				? { [ORGANIZATION_HEADER]: opts.spoofOrgId, organizationid: opts.spoofOrgId }
+				: {}),
+		};
+	}
 
 	before(async () => {
 		process.env.NODE_ENV = "test";
@@ -107,8 +157,13 @@ describe("Telegram WebApp Mini-App & Referral Retention Suite", () => {
 				webhookSecret: WEBHOOK_SECRET,
 			},
 		]);
-		process.env.DENTE_DEV_ALLOW_HEADER_ORG = "1";
-		process.env.DENTE_TELEGRAM_ALLOW_UNGUARDED_CONTROL_PLANE = "1";
+		process.env.DENTE_DEV_ALLOW_HEADER_ORG = "0";
+		process.env.DENTE_TELEGRAM_ALLOW_UNGUARDED_CONTROL_PLANE = "0";
+		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS = "0";
+		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS = "0";
+		Reflect.deleteProperty(process.env, "DENTE_CLINICAL_ADMIN_SECRET");
+		process.env.AUTH_TOKEN_SECRET = TEST_SECRET;
+		resetAuthSecretCacheForTests();
 		process.env.DENTAL_STATE_PERSISTENCE = "on";
 
 		// Мокаем fetch для ответов Telegram Bot API
@@ -123,248 +178,322 @@ describe("Telegram WebApp Mini-App & Referral Retention Suite", () => {
 		await registerTelegramReferralLoyaltyRoutes(app);
 		await app.ready();
 
-		try {
-			await withFixtureTenant(TEST_ORG_ID, (tx) => tx.execute(sql`SELECT 1`));
-			isDbAvailable = true;
-		} catch (err) {
-			if (isDatabaseUnavailable(err)) {
-				isDbAvailable = false;
-			} else {
-				throw err;
-			}
-		}
+		await purgeFixtureOrganizations([TEST_ORG_ID, FOREIGN_ORG_ID]);
 
-		if (isDbAvailable) {
-			// Сеем данные клиники
-			await withFixtureTenant(TEST_ORG_ID, async (tx) => {
-				await tx
-					.insert(organizations)
-					.values({
-						id: TEST_ORG_ID,
-						name: "Клиника ДЕНТЕ Лояльность",
-					})
-					.onConflictDoNothing();
+		// Сеем данные клиники
+		await withFixtureTenant(TEST_ORG_ID, async (tx) => {
+			await tx
+				.insert(organizations)
+				.values({
+					id: TEST_ORG_ID,
+					name: "Клиника ДЕНТЕ Лояльность",
+				})
+				.onConflictDoNothing();
 
-				await tx
-					.insert(clinics)
-					.values({
-						id: CLINIC_ID,
-						organizationId: TEST_ORG_ID,
-						name: "Клиника ДЕНТЕ Лояльность",
-						address: "ул. Стоматологов, 10",
-					})
-					.onConflictDoNothing();
+			await tx
+				.insert(clinics)
+				.values({
+					id: CLINIC_ID,
+					organizationId: TEST_ORG_ID,
+					name: "Клиника ДЕНТЕ Лояльность",
+					address: "ул. Стоматологов, 10",
+				})
+				.onConflictDoNothing();
 
-				await tx
-					.insert(chairs)
-					.values({
-						id: CHAIR_ID,
-						organizationId: TEST_ORG_ID,
-						clinicId: CLINIC_ID,
-						name: "Кресло 1 (Терапия)",
-					})
-					.onConflictDoNothing();
+			await tx
+				.insert(chairs)
+				.values({
+					id: CHAIR_ID,
+					organizationId: TEST_ORG_ID,
+					clinicId: CLINIC_ID,
+					name: "Кресло 1 (Терапия)",
+				})
+				.onConflictDoNothing();
 
-				await tx
-					.insert(users)
-					.values({
-						id: DOCTOR_ID,
-						organizationId: TEST_ORG_ID,
-						fullName: "Доктор Смирнова Анна Павловна",
-						email: "smirnova@dente.local",
+			await tx
+				.insert(users)
+				.values({
+					id: DOCTOR_ID,
+					organizationId: TEST_ORG_ID,
+					fullName: "Доктор Смирнова Анна Павловна",
+					email: "smirnova@dente.local",
+					role: "doctor",
+					isMedicalWorker: true,
+					canSignMedicalRecords: true,
+					isActive: true,
+				})
+				.onConflictDoUpdate({
+					target: users.id,
+					set: {
 						role: "doctor",
-					})
-					.onConflictDoNothing();
+						isMedicalWorker: true,
+						canSignMedicalRecords: true,
+						isActive: true,
+					},
+				});
 
-				const FAMILY_GROUP_ID = fixtureUuid("tg-referral-loyalty-test", 99);
+			const FAMILY_GROUP_ID = fixtureUuid("tg-referral-loyalty-test", 99);
 
-				await tx
-					.delete(patientReferrals)
-					.where(eq(patientReferrals.organizationId, TEST_ORG_ID));
-				await tx
-					.delete(bonusTransactions)
-					.where(eq(bonusTransactions.organizationId, TEST_ORG_ID));
-				await tx
-					.delete(patientBonusBalances)
-					.where(eq(patientBonusBalances.organizationId, TEST_ORG_ID));
-				await tx
-					.delete(denteTelegramChatLinks)
-					.where(eq(denteTelegramChatLinks.organizationId, TEST_ORG_ID));
-				await tx
-					.delete(communicationTasks)
-					.where(eq(communicationTasks.organizationId, TEST_ORG_ID));
-				await tx
-					.delete(denteTelegramWebhookEvents)
-					.where(eq(denteTelegramWebhookEvents.organizationId, TEST_ORG_ID));
-				await tx
-					.delete(patients)
-					.where(
-						and(
-							eq(patients.organizationId, TEST_ORG_ID),
-							sql`id NOT IN (${REFERRER_PATIENT_ID}, ${CHILD_PATIENT_ID}, ${CHURN_PATIENT_ID})`,
-						),
-					);
+			await tx
+				.delete(patientReferrals)
+				.where(eq(patientReferrals.organizationId, TEST_ORG_ID));
+			await tx
+				.delete(bonusTransactions)
+				.where(eq(bonusTransactions.organizationId, TEST_ORG_ID));
+			await tx
+				.delete(patientBonusBalances)
+				.where(eq(patientBonusBalances.organizationId, TEST_ORG_ID));
+			await tx
+				.delete(denteTelegramChatLinks)
+				.where(eq(denteTelegramChatLinks.organizationId, TEST_ORG_ID));
+			await tx
+				.delete(communicationTasks)
+				.where(eq(communicationTasks.organizationId, TEST_ORG_ID));
+			await tx
+				.delete(denteTelegramWebhookEvents)
+				.where(eq(denteTelegramWebhookEvents.organizationId, TEST_ORG_ID));
+			await tx
+				.delete(patients)
+				.where(
+					and(
+						eq(patients.organizationId, TEST_ORG_ID),
+						sql`id NOT IN (${REFERRER_PATIENT_ID}, ${CHILD_PATIENT_ID}, ${CHURN_PATIENT_ID})`,
+					),
+				);
 
-				await tx
-					.delete(appointments)
-					.where(
-						and(
-							eq(appointments.organizationId, TEST_ORG_ID),
-							sql`starts_at >= '2026-11-20T00:00:00.000Z' AND starts_at <= '2026-11-20T23:59:59.999Z'`,
-						),
-					);
+			await tx
+				.delete(appointments)
+				.where(
+					and(
+						eq(appointments.organizationId, TEST_ORG_ID),
+						sql`starts_at >= '2026-11-20T00:00:00.000Z' AND starts_at <= '2026-11-20T23:59:59.999Z'`,
+					),
+				);
 
-				await tx
-					.insert(familyGroups)
-					.values({
-						id: FAMILY_GROUP_ID,
-						organizationId: TEST_ORG_ID,
-						name: "Семья Ивановых",
-						groupName: "Семья Ивановых",
-						headPatientId: REFERRER_PATIENT_ID,
-						primaryPatientId: REFERRER_PATIENT_ID,
-						balance: "0.00",
-					})
-					.onConflictDoNothing();
+			await tx
+				.insert(familyGroups)
+				.values({
+					id: FAMILY_GROUP_ID,
+					organizationId: TEST_ORG_ID,
+					name: "Семья Ивановых",
+					groupName: "Семья Ивановых",
+					headPatientId: REFERRER_PATIENT_ID,
+					primaryPatientId: REFERRER_PATIENT_ID,
+					balance: "0.00",
+				})
+				.onConflictDoNothing();
 
-				// 1. Приглашающий пациент (Referrer)
-				await tx
-					.insert(patients)
-					.values({
-						id: REFERRER_PATIENT_ID,
-						organizationId: TEST_ORG_ID,
-						familyGroupId: FAMILY_GROUP_ID,
-						fullName: "Иванов Иван Иванович",
-						phone: "+79001234567",
-						status: "active",
-					})
-					.onConflictDoNothing();
+			// 1. Приглашающий пациент (Referrer)
+			await tx
+				.insert(patients)
+				.values({
+					id: REFERRER_PATIENT_ID,
+					organizationId: TEST_ORG_ID,
+					familyGroupId: FAMILY_GROUP_ID,
+					fullName: "Иванов Иван Иванович",
+					phone: "+79001234567",
+					status: "active",
+				})
+				.onConflictDoNothing();
 
-				// 2. Ребёнок для семейного профиля
-				await tx
-					.insert(patients)
-					.values({
-						id: CHILD_PATIENT_ID,
-						organizationId: TEST_ORG_ID,
-						familyGroupId: FAMILY_GROUP_ID,
-						fullName: "Иванов Миша Иванович",
-						phone: "+79001234567",
-						birthDate: "2018-05-12",
-						status: "active",
-					})
-					.onConflictDoNothing();
+			// 2. Ребёнок для семейного профиля
+			await tx
+				.insert(patients)
+				.values({
+					id: CHILD_PATIENT_ID,
+					organizationId: TEST_ORG_ID,
+					familyGroupId: FAMILY_GROUP_ID,
+					fullName: "Иванов Миша Иванович",
+					phone: "+79001234567",
+					birthDate: "2018-05-12",
+					status: "active",
+				})
+				.onConflictDoNothing();
 
-				// Обновляем familyGroupId на случай если пациенты уже существовали
-				await tx
-					.update(patients)
-					.set({ familyGroupId: FAMILY_GROUP_ID })
-					.where(
-						and(
-							eq(patients.organizationId, TEST_ORG_ID),
-							sql`${patients.id} IN (${REFERRER_PATIENT_ID}, ${CHILD_PATIENT_ID})`,
-						),
-					);
+			// Обновляем familyGroupId на случай если пациенты уже существовали
+			await tx
+				.update(patients)
+				.set({ familyGroupId: FAMILY_GROUP_ID })
+				.where(
+					and(
+						eq(patients.organizationId, TEST_ORG_ID),
+						sql`${patients.id} IN (${REFERRER_PATIENT_ID}, ${CHILD_PATIENT_ID})`,
+					),
+				);
 
-				// 3. Оттекающий пациент (последний визит 7 месяцев назад)
-				await tx
-					.insert(patients)
-					.values({
-						id: CHURN_PATIENT_ID,
-						organizationId: TEST_ORG_ID,
-						fullName: "Петров Петр Петрович",
-						phone: "+79007654321",
-						status: "active",
-					})
-					.onConflictDoNothing();
+			// 3. Оттекающий пациент (последний визит 7 месяцев назад)
+			await tx
+				.insert(patients)
+				.values({
+					id: CHURN_PATIENT_ID,
+					organizationId: TEST_ORG_ID,
+					fullName: "Петров Петр Петрович",
+					phone: "+79007654321",
+					status: "active",
+				})
+				.onConflictDoNothing();
 
-				const sevenMonthsAgo = new Date();
-				sevenMonthsAgo.setMonth(sevenMonthsAgo.getMonth() - 7);
+			const sevenMonthsAgo = new Date();
+			sevenMonthsAgo.setMonth(sevenMonthsAgo.getMonth() - 7);
 
-				await tx
-					.insert(appointments)
-					.values({
-						id: fixtureUuid("tg-referral-loyalty-test", 10),
-						organizationId: TEST_ORG_ID,
-						chairId: CHAIR_ID,
-						patientId: CHURN_PATIENT_ID,
-						doctorUserId: DOCTOR_ID,
-						startsAt: sevenMonthsAgo,
-						endsAt: new Date(sevenMonthsAgo.getTime() + 30 * 60000),
-						status: "completed",
-					})
-					.onConflictDoNothing();
+			await tx
+				.insert(appointments)
+				.values({
+					id: fixtureUuid("tg-referral-loyalty-test", 10),
+					organizationId: TEST_ORG_ID,
+					chairId: CHAIR_ID,
+					patientId: CHURN_PATIENT_ID,
+					doctorUserId: DOCTOR_ID,
+					startsAt: sevenMonthsAgo,
+					endsAt: new Date(sevenMonthsAgo.getTime() + 30 * 60000),
+					status: "completed",
+				})
+				.onConflictDoNothing();
 
-				await tx
-					.insert(visits)
-					.values({
-						id: fixtureUuid("tg-referral-loyalty-test", 11),
-						organizationId: TEST_ORG_ID,
-						patientId: CHURN_PATIENT_ID,
-						appointmentId: fixtureUuid("tg-referral-loyalty-test", 10),
-						createdAt: sevenMonthsAgo,
-						status: "signed",
-					})
-					.onConflictDoNothing();
+			await tx
+				.insert(visits)
+				.values({
+					id: fixtureUuid("tg-referral-loyalty-test", 11),
+					organizationId: TEST_ORG_ID,
+					patientId: CHURN_PATIENT_ID,
+					appointmentId: fixtureUuid("tg-referral-loyalty-test", 10),
+					createdAt: sevenMonthsAgo,
+					status: "signed",
+				})
+				.onConflictDoNothing();
 
-				// 4. Запись для оценки NPS
-				await tx
-					.insert(appointments)
-					.values({
-						id: APPT_NPS_ID,
-						organizationId: TEST_ORG_ID,
-						chairId: CHAIR_ID,
-						patientId: REFERRER_PATIENT_ID,
-						doctorUserId: DOCTOR_ID,
-						startsAt: new Date(Date.now() - 3600000),
-						endsAt: new Date(),
-						status: "completed",
-					})
-					.onConflictDoNothing();
+			// 4. Запись для оценки NPS
+			await tx
+				.insert(appointments)
+				.values({
+					id: APPT_NPS_ID,
+					organizationId: TEST_ORG_ID,
+					chairId: CHAIR_ID,
+					patientId: REFERRER_PATIENT_ID,
+					doctorUserId: DOCTOR_ID,
+					startsAt: new Date(Date.now() - 3600000),
+					endsAt: new Date(),
+					status: "completed",
+				})
+				.onConflictDoNothing();
 
-				// 5. Запись ребёнка для семейного подтверждения
-				await tx
-					.insert(appointments)
-					.values({
-						id: APPT_FAMILY_ID,
-						organizationId: TEST_ORG_ID,
-						chairId: CHAIR_ID,
-						patientId: CHILD_PATIENT_ID,
-						doctorUserId: DOCTOR_ID,
-						startsAt: new Date(Date.now() + 86400000),
-						endsAt: new Date(Date.now() + 86400000 + 1800000),
-						status: "planned",
-					})
-					.onConflictDoNothing();
+			// 5. Запись ребёнка для семейного подтверждения
+			await tx
+				.insert(appointments)
+				.values({
+					id: APPT_FAMILY_ID,
+					organizationId: TEST_ORG_ID,
+					chairId: CHAIR_ID,
+					patientId: CHILD_PATIENT_ID,
+					doctorUserId: DOCTOR_ID,
+					startsAt: new Date(Date.now() + 86400000),
+					endsAt: new Date(Date.now() + 86400000 + 1800000),
+					status: "planned",
+				})
+				.onConflictDoNothing();
 
-				// 6. Конфигурация Telegram-бота с динамическими URL карт филиала
-				await tx
-					.insert(denteTelegramBotConfigs)
-					.values({
-						organizationId: TEST_ORG_ID,
-						clinicId: CLINIC_ID,
-						botConfigId: "default",
-						mode: "clinic_owned_bot",
-						botUsername: "DenteTestBot",
+			// 6. Конфигурация Telegram-бота с динамическими URL карт филиала
+			await tx
+				.insert(denteTelegramBotConfigs)
+				.values({
+					organizationId: TEST_ORG_ID,
+					clinicId: CLINIC_ID,
+					botConfigId: "default",
+					mode: "clinic_owned_bot",
+					botUsername: "DenteTestBot",
+					clinicMapsUrl: "https://yandex.ru/maps/org/dente_samara_branch",
+					clinicReviewUrl: "https://2gis.ru/samara/firm/dente_samara_branch",
+				})
+				.onConflictDoUpdate({
+					target: [
+						denteTelegramBotConfigs.organizationId,
+						denteTelegramBotConfigs.clinicId,
+						denteTelegramBotConfigs.botConfigId,
+					],
+					set: {
 						clinicMapsUrl: "https://yandex.ru/maps/org/dente_samara_branch",
 						clinicReviewUrl: "https://2gis.ru/samara/firm/dente_samara_branch",
-					})
-					.onConflictDoUpdate({
-						target: [
-							denteTelegramBotConfigs.organizationId,
-							denteTelegramBotConfigs.clinicId,
-							denteTelegramBotConfigs.botConfigId,
-						],
-						set: {
-							clinicMapsUrl: "https://yandex.ru/maps/org/dente_samara_branch",
-							clinicReviewUrl: "https://2gis.ru/samara/firm/dente_samara_branch",
-						},
-					});
-			});
-		}
+					},
+				});
+		});
+
+		await withFixtureTenant(FOREIGN_ORG_ID, async (tx) => {
+			await tx
+				.insert(organizations)
+				.values({
+					id: FOREIGN_ORG_ID,
+					name: "Чужая клиника изоляции лояльности",
+				})
+				.onConflictDoNothing();
+			await tx
+				.insert(users)
+				.values({
+					id: FOREIGN_DOCTOR_ID,
+					organizationId: FOREIGN_ORG_ID,
+					fullName: "Чужой Врач Лояльности",
+					email: "foreign.loyalty@dente.local",
+					role: "doctor",
+					isMedicalWorker: true,
+					canSignMedicalRecords: true,
+					isActive: true,
+				})
+				.onConflictDoUpdate({
+					target: users.id,
+					set: {
+						role: "doctor",
+						isMedicalWorker: true,
+						canSignMedicalRecords: true,
+						isActive: true,
+					},
+				});
+		});
+
+		const secret = authTokenSecret();
+		clinicToken = signToken({ organizationId: TEST_ORG_ID, type: "clinic" }, secret, 3600);
+		foreignClinicToken = signToken({ organizationId: FOREIGN_ORG_ID, type: "clinic" }, secret, 3600);
+		staffToken = (
+			await issueStaffSession({
+				organizationId: TEST_ORG_ID,
+				user: {
+					id: DOCTOR_ID,
+					fullName: "Доктор Смирнова Анна Павловна",
+					role: "doctor",
+					isMedicalWorker: true,
+					canSignMedicalRecords: true,
+				},
+			})
+		).staffToken;
+		foreignStaffToken = (
+			await issueStaffSession({
+				organizationId: FOREIGN_ORG_ID,
+				user: {
+					id: FOREIGN_DOCTOR_ID,
+					fullName: "Чужой Врач Лояльности",
+					role: "doctor",
+					isMedicalWorker: true,
+					canSignMedicalRecords: true,
+				},
+			})
+		).staffToken;
 	});
 
 	after(async () => {
-		await app?.close();
+		globalThis.fetch = originalFetch;
+		invalidateStaffSessionCache(DOCTOR_ID, TEST_ORG_ID);
+		invalidateStaffSessionCache(FOREIGN_DOCTOR_ID, FOREIGN_ORG_ID);
+		try {
+			await purgeFixtureOrganizations([TEST_ORG_ID, FOREIGN_ORG_ID]);
+		} finally {
+			await app?.close();
+			for (const [k, v] of Object.entries(savedEnv)) {
+				if (v === undefined) {
+					Reflect.deleteProperty(process.env, k);
+				} else {
+					process.env[k] = v;
+				}
+			}
+			resetAuthSecretCacheForTests();
+		}
 	});
 
 	// ========================================================================
@@ -499,7 +628,6 @@ describe("Telegram WebApp Mini-App & Referral Retention Suite", () => {
 		});
 
 		it("uses real organization name or neutral wording in NPS and appointment confirm callbacks", async () => {
-			assert.ok(isDbAvailable, "PostgreSQL 18 (127.0.0.1:5432) обязателен для проверки callback-ответов");
 			const EMPTY_ORG_ID = fixtureUuid("tg-referral-loyalty-test", 77);
 			const EMPTY_CLINIC_ID = fixtureUuid("tg-referral-loyalty-test", 78);
 			const EMPTY_CHAIR_ID = fixtureUuid("tg-referral-loyalty-test", 79);
@@ -669,66 +797,67 @@ describe("Telegram WebApp Mini-App & Referral Retention Suite", () => {
 			assert.equal(res.referrerBonusRub, 500);
 			assert.ok(res.welcomeMessage.replace(/\u00a0/g, " ").includes("1 000 ₽"));
 			assert.ok(res.refereePatientId);
+			const refereePatientId = res.refereePatientId;
 
-			// Проверяем начисление в базе данных при наличии подключения
-			if (isDbAvailable) {
-				await withFixtureTenant(TEST_ORG_ID, async (tx) => {
-					// Баланс друга
-					const [refereeBalance] = await tx
-						.select()
-						.from(patientBonusBalances)
-						.where(
-							and(
-								eq(patientBonusBalances.organizationId, TEST_ORG_ID),
-								eq(patientBonusBalances.patientId, res.refereePatientId!),
-							),
-						);
-					assert.ok(refereeBalance);
-					assert.equal(Number(refereeBalance.activePoints), 1000);
+			// Проверяем начисление в базе данных
+			await withFixtureTenant(TEST_ORG_ID, async (tx) => {
+				// Баланс друга
+				const [refereeBalance] = await tx
+					.select()
+					.from(patientBonusBalances)
+					.where(
+						and(
+							eq(patientBonusBalances.organizationId, TEST_ORG_ID),
+							eq(patientBonusBalances.patientId, refereePatientId),
+						),
+					);
+				assert.ok(refereeBalance);
+				assert.equal(Number(refereeBalance.activePoints), 1000);
 
-					// Баланс пригласившего
-					const [referrerBalance] = await tx
-						.select()
-						.from(patientBonusBalances)
-						.where(
-							and(
-								eq(patientBonusBalances.organizationId, TEST_ORG_ID),
-								eq(patientBonusBalances.patientId, REFERRER_PATIENT_ID),
-							),
-						);
-					assert.ok(referrerBalance);
-					assert.equal(Number(referrerBalance.activePoints), 500);
+				// Баланс пригласившего
+				const [referrerBalance] = await tx
+					.select()
+					.from(patientBonusBalances)
+					.where(
+						and(
+							eq(patientBonusBalances.organizationId, TEST_ORG_ID),
+							eq(patientBonusBalances.patientId, REFERRER_PATIENT_ID),
+						),
+					);
+				assert.ok(referrerBalance);
+				assert.equal(Number(referrerBalance.activePoints), 500);
 
-					// Транзакции в bonusTransactions
-					const refereeTxs = await tx
-						.select()
-						.from(bonusTransactions)
-						.where(
-							and(
-								eq(bonusTransactions.organizationId, TEST_ORG_ID),
-								eq(bonusTransactions.patientId, res.refereePatientId!),
-							),
-						);
-					assert.equal(refereeTxs.length, 1);
-					assert.equal(Number(refereeTxs[0]!.amountPoints), 1000);
-					assert.equal(refereeTxs[0]!.type, "accrual");
+				// Транзакции в bonusTransactions
+				const refereeTxs = await tx
+					.select()
+					.from(bonusTransactions)
+					.where(
+						and(
+							eq(bonusTransactions.organizationId, TEST_ORG_ID),
+							eq(bonusTransactions.patientId, refereePatientId),
+						),
+					);
+				assert.equal(refereeTxs.length, 1);
+				const firstTx = refereeTxs[0];
+				assert.ok(firstTx);
+				assert.equal(Number(firstTx.amountPoints), 1000);
+				assert.equal(firstTx.type, "accrual");
 
-					// Связка в patientReferrals
-					const [referralRow] = await tx
-						.select()
-						.from(patientReferrals)
-						.where(
-							and(
-								eq(patientReferrals.organizationId, TEST_ORG_ID),
-								eq(patientReferrals.referrerPatientId, REFERRER_PATIENT_ID),
-								eq(patientReferrals.refereePatientId, res.refereePatientId!),
-							),
-						);
-					assert.ok(referralRow);
-					assert.equal(referralRow.status, "completed");
-					assert.equal(referralRow.qualifyingAmountKopecks, null);
-				});
-			}
+				// Связка в patientReferrals
+				const [referralRow] = await tx
+					.select()
+					.from(patientReferrals)
+					.where(
+						and(
+							eq(patientReferrals.organizationId, TEST_ORG_ID),
+							eq(patientReferrals.referrerPatientId, REFERRER_PATIENT_ID),
+							eq(patientReferrals.refereePatientId, refereePatientId),
+						),
+					);
+				assert.ok(referralRow);
+				assert.equal(referralRow.status, "completed");
+				assert.equal(referralRow.qualifyingAmountKopecks, null);
+			});
 
 			// Повторный переход того же друга не дублирует бонус (идемпотентность)
 			const secondCall = await TelegramReferralLoyaltyService.processReferralStart(
@@ -741,7 +870,6 @@ describe("Telegram WebApp Mini-App & Referral Retention Suite", () => {
 		});
 
 		it("handles concurrent /start ref_... atomically without duplicate referrals or fake qualifying amount", async () => {
-			assert.ok(isDbAvailable, "PostgreSQL 18 (127.0.0.1:5432) обязателен для проверки гонки рефералов");
 			const concurrentChatId = 780_000_000 + randomInt(1, 10_000_000);
 			const startPayload = `ref_${REFERRER_PATIENT_ID}`;
 			const profile = {
@@ -757,6 +885,8 @@ describe("Telegram WebApp Mini-App & Referral Retention Suite", () => {
 			assert.equal(first.success, true);
 			assert.equal(second.success, true);
 			assert.equal(first.refereePatientId, second.refereePatientId);
+			assert.ok(first.refereePatientId);
+			const concurrentRefereePatientId = first.refereePatientId;
 			const newCount = Number(first.isNewReferral) + Number(second.isNewReferral);
 			assert.equal(newCount, 1, "Только один из параллельных /start должен начислить бонусы");
 
@@ -767,7 +897,7 @@ describe("Telegram WebApp Mini-App & Referral Retention Suite", () => {
 					.where(
 						and(
 							eq(patientReferrals.organizationId, TEST_ORG_ID),
-							eq(patientReferrals.refereePatientId, first.refereePatientId!),
+							eq(patientReferrals.refereePatientId, concurrentRefereePatientId),
 						),
 					);
 				assert.equal(refRows.length, 1);
@@ -779,7 +909,7 @@ describe("Telegram WebApp Mini-App & Referral Retention Suite", () => {
 					.where(
 						and(
 							eq(bonusTransactions.organizationId, TEST_ORG_ID),
-							eq(bonusTransactions.patientId, first.refereePatientId!),
+							eq(bonusTransactions.patientId, concurrentRefereePatientId),
 						),
 					);
 				assert.equal(refereeTxs.length, 1);
@@ -788,7 +918,6 @@ describe("Telegram WebApp Mini-App & Referral Retention Suite", () => {
 		});
 
 		it("omits hardcoded clinic.dente.pro URL when unconfigured, uses org patientPortalBaseUrl when set, and escapes HTML in welcomeMessage", async () => {
-			assert.ok(isDbAvailable, "PostgreSQL 18 (127.0.0.1:5432) обязателен для проверки реферальной ссылки и HTML-экранирования");
 			const prevPublicUrl = process.env.PUBLIC_APP_URL;
 			delete process.env.PUBLIC_APP_URL;
 			let savedBaseUrl: string | null = null;
@@ -941,22 +1070,20 @@ describe("Telegram WebApp Mini-App & Referral Retention Suite", () => {
 			assert.equal(confirmResult.success, true);
 			assert.equal(confirmResult.newStatus, "confirmed");
 
-			// Проверяем в БД статус записи при наличии соединения
-			if (isDbAvailable) {
-				await withFixtureTenant(TEST_ORG_ID, async (tx) => {
-					const [appt] = await tx
-						.select()
-						.from(appointments)
-						.where(
-							and(
-								eq(appointments.organizationId, TEST_ORG_ID),
-								eq(appointments.id, APPT_FAMILY_ID),
-							),
-						);
-					assert.ok(appt);
-					assert.equal(appt.status, "confirmed");
-				});
-			}
+			// Проверяем в БД статус записи
+			await withFixtureTenant(TEST_ORG_ID, async (tx) => {
+				const [appt] = await tx
+					.select()
+					.from(appointments)
+					.where(
+						and(
+							eq(appointments.organizationId, TEST_ORG_ID),
+							eq(appointments.id, APPT_FAMILY_ID),
+						),
+					);
+				assert.ok(appt);
+				assert.equal(appt.status, "confirmed");
+			});
 		});
 	});
 
@@ -1021,13 +1148,8 @@ describe("Telegram WebApp Mini-App & Referral Retention Suite", () => {
 
 			assert.equal(npsResult.normalizedScore, 5);
 			assert.equal(npsResult.routeDestination, "external_review");
-			if (isDbAvailable) {
-				assert.equal(npsResult.yandexMapsUrl, "https://yandex.ru/maps/org/dente_samara_branch");
-				assert.equal(npsResult.twoGisUrl, "https://2gis.ru/samara/firm/dente_samara_branch");
-			} else {
-				assert.ok(npsResult.yandexMapsUrl);
-				assert.ok(npsResult.twoGisUrl);
-			}
+			assert.equal(npsResult.yandexMapsUrl, "https://yandex.ru/maps/org/dente_samara_branch");
+			assert.equal(npsResult.twoGisUrl, "https://2gis.ru/samara/firm/dente_samara_branch");
 		});
 
 		it("routes 1-4 score to internal service recovery task in communicationTasks", async () => {
@@ -1046,28 +1168,27 @@ describe("Telegram WebApp Mini-App & Referral Retention Suite", () => {
 			assert.equal(npsResult.normalizedScore, 2);
 			assert.equal(npsResult.routeDestination, "service_recovery_alert");
 			assert.ok(npsResult.taskCreatedId);
+			const taskCreatedId = npsResult.taskCreatedId;
 			assert.ok(npsResult.replyMessage.includes("честную обратную связь"));
 
-			// Проверяем задачу в communicationTasks при наличии БД
-			if (isDbAvailable) {
-				await withFixtureTenant(TEST_ORG_ID, async (tx) => {
-					const [task] = await tx
-						.select()
-						.from(communicationTasks)
-						.where(
-							and(
-								eq(communicationTasks.organizationId, TEST_ORG_ID),
-								eq(communicationTasks.id, npsResult.taskCreatedId!),
-							),
-						);
-					assert.ok(task);
-					assert.equal(task.workflowCode, "nps_service_recovery");
-					assert.equal(task.assignedRole, "head_doctor");
-					assert.equal(task.priority, "high");
-					assert.ok(task.body.includes("2/5"));
-					assert.ok(task.body.includes("не очень вежлив"));
-				});
-			}
+			// Проверяем задачу в communicationTasks
+			await withFixtureTenant(TEST_ORG_ID, async (tx) => {
+				const [task] = await tx
+					.select()
+					.from(communicationTasks)
+					.where(
+						and(
+							eq(communicationTasks.organizationId, TEST_ORG_ID),
+							eq(communicationTasks.id, taskCreatedId),
+						),
+					);
+				assert.ok(task);
+				assert.equal(task.workflowCode, "nps_service_recovery");
+				assert.equal(task.assignedRole, "head_doctor");
+				assert.equal(task.priority, "high");
+				assert.ok(task.body.includes("2/5"));
+				assert.ok(task.body.includes("не очень вежлив"));
+			});
 		});
 	});
 
@@ -1093,26 +1214,25 @@ describe("Telegram WebApp Mini-App & Referral Retention Suite", () => {
 			assert.equal(result.success, true);
 			assert.equal(result.urgency, "cito");
 			assert.ok(result.leadId);
+			const complaintLeadId = result.leadId;
 			assert.ok(result.autoReplyText?.includes("16"));
 			assert.ok(result.autoReplyText?.includes("СРОЧНО"));
 
-			// Проверяем задачу для регистратуры в базе при наличии соединения
-			if (isDbAvailable) {
-				await withFixtureTenant(TEST_ORG_ID, async (tx) => {
-					const [task] = await tx
-						.select()
-						.from(communicationTasks)
-						.where(
-							and(
-								eq(communicationTasks.organizationId, TEST_ORG_ID),
-								eq(communicationTasks.id, result.leadId!),
-							),
-						);
-					assert.ok(task);
-					assert.equal(task.priority, "urgent");
-					assert.ok(task.title?.includes("16"));
-				});
-			}
+			// Проверяем задачу для регистратуры в базе
+			await withFixtureTenant(TEST_ORG_ID, async (tx) => {
+				const [task] = await tx
+					.select()
+					.from(communicationTasks)
+					.where(
+						and(
+							eq(communicationTasks.organizationId, TEST_ORG_ID),
+							eq(communicationTasks.id, complaintLeadId),
+						),
+					);
+				assert.ok(task);
+				assert.equal(task.priority, "urgent");
+				assert.ok(task.title?.includes("16"));
+			});
 		});
 
 		it("books appointment from WebApp and records booking in CRM", async () => {
@@ -1132,27 +1252,26 @@ describe("Telegram WebApp Mini-App & Referral Retention Suite", () => {
 
 			assert.equal(bookingResult.success, true);
 			assert.ok(bookingResult.appointmentId);
+			const bookedAppointmentId = bookingResult.appointmentId;
 			assert.ok(bookingResult.confirmationMessage?.includes("20.11.2026"));
 			assert.ok(bookingResult.confirmationMessage?.includes("14:30"));
 
-			// Проверяем запись в БД при наличии соединения
-			if (isDbAvailable) {
-				await withFixtureTenant(TEST_ORG_ID, async (tx) => {
-					const [appt] = await tx
-						.select()
-						.from(appointments)
-						.where(
-							and(
-								eq(appointments.organizationId, TEST_ORG_ID),
-								eq(appointments.id, bookingResult.appointmentId!),
-							),
-						);
-					assert.ok(appt);
-					assert.equal(appt.patientId, REFERRER_PATIENT_ID);
-					assert.equal(appt.doctorUserId, DOCTOR_ID);
-					assert.equal(appt.status, "planned");
-				});
-			}
+			// Проверяем запись в БД
+			await withFixtureTenant(TEST_ORG_ID, async (tx) => {
+				const [appt] = await tx
+					.select()
+					.from(appointments)
+					.where(
+						and(
+							eq(appointments.organizationId, TEST_ORG_ID),
+							eq(appointments.id, bookedAppointmentId),
+						),
+					);
+				assert.ok(appt);
+				assert.equal(appt.patientId, REFERRER_PATIENT_ID);
+				assert.equal(appt.doctorUserId, DOCTOR_ID);
+				assert.equal(appt.status, "planned");
+			});
 		});
 	});
 
@@ -1198,7 +1317,6 @@ describe("Telegram WebApp Mini-App & Referral Retention Suite", () => {
 		});
 
 		it("POST /api/telegram/webapp/session returns real clinic phone/address and null doctorName when past visit has no doctor", async () => {
-			assert.ok(isDbAvailable, "PostgreSQL 18 (127.0.0.1:5432) обязателен для проверки clinic/doctorName");
 			const VISIT_NO_DOC_ID = fixtureUuid("tg-referral-loyalty-test", 88);
 			const REAL_PHONE = "+7 (812) 555-01-42";
 			const REAL_ADDRESS = "Санкт-Петербург, Литейный пр., 15";
@@ -1273,7 +1391,6 @@ describe("Telegram WebApp Mini-App & Referral Retention Suite", () => {
 		});
 
 		it("POST /api/telegram/webapp/session & GET /api/telegram/webapp/slots return DB doctorSpecialty (or null) and honest guest names", async () => {
-			assert.ok(isDbAvailable, "PostgreSQL 18 (127.0.0.1:5432) обязателен для проверки specialty/guestName");
 			const authDate = Math.floor(Date.now() / 1000).toString();
 			const tgExistingId = 999111;
 			const existingInitData = makeInitDataString(
@@ -1315,8 +1432,8 @@ describe("Telegram WebApp Mini-App & Referral Retention Suite", () => {
 							chairId: CHAIR_ID,
 							patientId: REFERRER_PATIENT_ID,
 							doctorUserId: DOCTOR_ID,
-							startsAt: new Date(Date.now() - 2 * 3_600_000),
-							endsAt: new Date(Date.now() - 3_600_000),
+							startsAt: new Date(Date.now() - 4 * 3_600_000),
+							endsAt: new Date(Date.now() - 3 * 3_600_000),
 							status: "completed",
 						},
 					]);
@@ -1434,9 +1551,10 @@ describe("Telegram WebApp Mini-App & Referral Retention Suite", () => {
 			const resp = await app.inject({
 				method: "GET",
 				url: `/api/telegram/loyalty/referral-link/${REFERRER_PATIENT_ID}?organizationId=${TEST_ORG_ID}`,
+				headers: staffHeaders(),
 			});
 
-			assert.equal(resp.statusCode, 200);
+			assert.equal(resp.statusCode, 200, resp.body);
 			const body = JSON.parse(resp.body);
 			assert.ok(body.deepLink);
 			assert.ok(body.shareText);
@@ -1446,9 +1564,10 @@ describe("Telegram WebApp Mini-App & Referral Retention Suite", () => {
 			const resp = await app.inject({
 				method: "GET",
 				url: `/api/telegram/loyalty/retention-radar?organizationId=${TEST_ORG_ID}&months=6`,
+				headers: staffHeaders(),
 			});
 
-			assert.equal(resp.statusCode, 200);
+			assert.equal(resp.statusCode, 200, resp.body);
 			const body = JSON.parse(resp.body);
 			assert.equal(body.success, true);
 			assert.ok(Array.isArray(body.candidates));
@@ -1459,9 +1578,10 @@ describe("Telegram WebApp Mini-App & Referral Retention Suite", () => {
 			const resp = await app.inject({
 				method: "GET",
 				url: `/api/telegram/family/members/${REFERRER_PATIENT_ID}?organizationId=${TEST_ORG_ID}`,
+				headers: staffHeaders(),
 			});
 
-			assert.equal(resp.statusCode, 200);
+			assert.equal(resp.statusCode, 200, resp.body);
 			const body = JSON.parse(resp.body);
 			assert.ok(body.family);
 			assert.ok(body.family.members.length >= 2);
@@ -1587,25 +1707,25 @@ describe("Telegram WebApp Mini-App & Referral Retention Suite", () => {
 
 			assert.equal(res.isSurgery, false);
 			assert.equal(res.scheduled, true);
+			assert.ok(res.taskId);
+			const scheduledTaskId = res.taskId;
 
-			if (isDbAvailable && res.taskId) {
-				await withFixtureTenant(TEST_ORG_ID, async (tx) => {
-					const [task] = await tx
-						.select()
-						.from(communicationTasks)
-						.where(
-							and(
-								eq(communicationTasks.organizationId, TEST_ORG_ID),
-								eq(communicationTasks.id, res.taskId!),
-							),
-						);
-					assert.ok(task);
-					assert.equal(task.workflowCode, "POST_VISIT_CHECKUP");
-					assert.equal(task.intent, "post_visit_instruction");
-					assert.equal(task.channel, "telegram");
-					assert.ok(task.title.includes("24 часа"));
-				});
-			}
+			await withFixtureTenant(TEST_ORG_ID, async (tx) => {
+				const [task] = await tx
+					.select()
+					.from(communicationTasks)
+					.where(
+						and(
+							eq(communicationTasks.organizationId, TEST_ORG_ID),
+							eq(communicationTasks.id, scheduledTaskId),
+						),
+					);
+				assert.ok(task);
+				assert.equal(task.workflowCode, "POST_VISIT_CHECKUP");
+				assert.equal(task.intent, "post_visit_instruction");
+				assert.equal(task.channel, "telegram");
+				assert.ok(task.title.includes("24 часа"));
+			});
 		});
 
 		it("guarantees idempotency: duplicate scheduling returns scheduled=false", async () => {
@@ -1668,34 +1788,132 @@ describe("Telegram WebApp Mini-App & Referral Retention Suite", () => {
 	});
 
 	describe("10. Security: Staff-Mode BOLA, UUID Validation & FORCE RLS Isolation", () => {
+		it("rejects unauthenticated requests with spoofed x-organization-id / ?organizationId with 401", async () => {
+			const spoofHeaders = {
+				[ORGANIZATION_HEADER]: TEST_ORG_ID,
+				organizationid: TEST_ORG_ID,
+			};
+			for (const req of [
+				{ method: "GET" as const, url: `/api/telegram/loyalty/referral-link/${REFERRER_PATIENT_ID}?organizationId=${TEST_ORG_ID}` },
+				{ method: "GET" as const, url: `/api/telegram/loyalty/retention-radar?organizationId=${TEST_ORG_ID}&months=6` },
+				{ method: "GET" as const, url: `/api/telegram/family/members/${REFERRER_PATIENT_ID}?organizationId=${TEST_ORG_ID}` },
+				{
+					method: "POST" as const,
+					url: "/api/telegram/loyalty/process-referral",
+					payload: {
+						organizationId: TEST_ORG_ID,
+						refereeTelegramChatId: 799_000_001,
+						startPayload: `ref_${REFERRER_PATIENT_ID}`,
+					},
+				},
+			]) {
+				const res = await app.inject({
+					method: req.method,
+					url: req.url,
+					headers: {
+						...spoofHeaders,
+						...(req.method === "POST" ? { "content-type": "application/json", "idempotency-key": randomUUID() } : {}),
+					},
+					...(req.payload ? { payload: req.payload } : {}),
+				});
+				assert.equal(res.statusCode, 401, `${req.method} ${req.url}: ${res.body}`);
+			}
+		});
+
 		it("rejects non-UUID patientId on referral-link and family/members with 400 ValidationError", async () => {
 			const badRef = await app.inject({
 				method: "GET",
 				url: `/api/telegram/loyalty/referral-link/not-a-uuid?organizationId=${TEST_ORG_ID}`,
-				headers: { "x-organization-id": TEST_ORG_ID },
+				headers: staffHeaders(),
 			});
-			assert.equal(badRef.statusCode, 400);
+			assert.equal(badRef.statusCode, 400, badRef.body);
 			assert.equal(JSON.parse(badRef.body).error, "ValidationError");
 
 			const badFamily = await app.inject({
 				method: "GET",
 				url: `/api/telegram/family/members/not-a-uuid?organizationId=${TEST_ORG_ID}`,
-				headers: { "x-organization-id": TEST_ORG_ID },
+				headers: staffHeaders(),
 			});
-			assert.equal(badFamily.statusCode, 400);
+			assert.equal(badFamily.statusCode, 400, badFamily.body);
 			assert.equal(JSON.parse(badFamily.body).error, "ValidationError");
 		});
 
-		it("blocks cross-tenant or unknown patientId in staff mode with 404 PatientNotFound", async () => {
-			assert.ok(isDbAvailable, "PostgreSQL 18 (127.0.0.1:5432) обязателен для проверки изоляции patientId");
+		it("blocks cross-tenant or unknown patientId in staff mode with 404/403 and enforces FORCE RLS", async () => {
 			const missingPatientId = "00000000-0000-4000-8000-000000009999";
 			const res = await app.inject({
 				method: "GET",
 				url: `/api/telegram/loyalty/referral-link/${missingPatientId}?organizationId=${TEST_ORG_ID}`,
-				headers: { "x-organization-id": TEST_ORG_ID },
+				headers: staffHeaders(),
 			});
-			assert.equal(res.statusCode, 404);
+			assert.equal(res.statusCode, 404, res.body);
 			assert.equal(JSON.parse(res.body).error, "PatientNotFound");
+
+			const foreignRef = await app.inject({
+				method: "GET",
+				url: `/api/telegram/loyalty/referral-link/${REFERRER_PATIENT_ID}?organizationId=${TEST_ORG_ID}`,
+				headers: staffHeaders(true, { spoofOrgId: TEST_ORG_ID }),
+			});
+			assert.equal(foreignRef.statusCode, 404, foreignRef.body);
+			assert.equal(JSON.parse(foreignRef.body).error, "PatientNotFound");
+
+			const foreignFamily = await app.inject({
+				method: "GET",
+				url: `/api/telegram/family/members/${REFERRER_PATIENT_ID}?organizationId=${TEST_ORG_ID}`,
+				headers: staffHeaders(true, { spoofOrgId: TEST_ORG_ID }),
+			});
+			assert.equal(foreignFamily.statusCode, 404, foreignFamily.body);
+			assert.equal(JSON.parse(foreignFamily.body).error, "PatientNotFound");
+
+			const foreignRadar = await app.inject({
+				method: "GET",
+				url: `/api/telegram/loyalty/retention-radar?organizationId=${TEST_ORG_ID}&months=6`,
+				headers: staffHeaders(true, { spoofOrgId: TEST_ORG_ID }),
+			});
+			assert.equal(foreignRadar.statusCode, 200, foreignRadar.body);
+			assert.equal(JSON.parse(foreignRadar.body).candidates.length, 0);
+
+			const foreignProcess = await app.inject({
+				method: "POST",
+				url: "/api/telegram/loyalty/process-referral",
+				headers: {
+					...staffHeaders(true, { idempotency: true, spoofOrgId: TEST_ORG_ID }),
+					"content-type": "application/json",
+				},
+				payload: {
+					organizationId: TEST_ORG_ID,
+					refereeTelegramChatId: 799_000_002,
+					startPayload: `ref_${REFERRER_PATIENT_ID}`,
+				},
+			});
+			assert.equal(foreignProcess.statusCode, 403, foreignProcess.body);
+
+			const tables = [
+				"patients",
+				"patient_bonus_balances",
+				"patient_referrals",
+				"communication_tasks",
+				"dente_telegram_chat_links",
+			];
+			await withTxLocalRlsTesterRole(
+				{ tenantId: FOREIGN_ORG_ID, selectTables: tables },
+				async (tx) => {
+					assert.equal((await tx.select({ id: patients.id }).from(patients).where(eq(patients.organizationId, TEST_ORG_ID))).length, 0);
+					assert.equal((await tx.select({ id: patientBonusBalances.id }).from(patientBonusBalances).where(eq(patientBonusBalances.organizationId, TEST_ORG_ID))).length, 0);
+					assert.equal((await tx.select({ id: patientReferrals.id }).from(patientReferrals).where(eq(patientReferrals.organizationId, TEST_ORG_ID))).length, 0);
+					assert.equal((await tx.select({ id: communicationTasks.id }).from(communicationTasks).where(eq(communicationTasks.organizationId, TEST_ORG_ID))).length, 0);
+					assert.equal((await tx.select({ id: denteTelegramChatLinks.id }).from(denteTelegramChatLinks).where(eq(denteTelegramChatLinks.organizationId, TEST_ORG_ID))).length, 0);
+				},
+			);
+			await withTxLocalRlsTesterRole(
+				{ tenantId: TEST_ORG_ID, selectTables: tables },
+				async (tx) => {
+					assert.ok((await tx.select({ id: patients.id }).from(patients).where(eq(patients.organizationId, TEST_ORG_ID))).length >= 3);
+					assert.ok((await tx.select({ id: patientBonusBalances.id }).from(patientBonusBalances).where(eq(patientBonusBalances.organizationId, TEST_ORG_ID))).length >= 1);
+					assert.ok((await tx.select({ id: patientReferrals.id }).from(patientReferrals).where(eq(patientReferrals.organizationId, TEST_ORG_ID))).length >= 1);
+					assert.ok((await tx.select({ id: communicationTasks.id }).from(communicationTasks).where(eq(communicationTasks.organizationId, TEST_ORG_ID))).length >= 1);
+					assert.ok((await tx.select({ id: denteTelegramChatLinks.id }).from(denteTelegramChatLinks).where(eq(denteTelegramChatLinks.organizationId, TEST_ORG_ID))).length >= 1);
+				},
+			);
 		});
 
 		it("rejects confirmFamilyAppointment for unrelated/cross-tenant appointment", async () => {

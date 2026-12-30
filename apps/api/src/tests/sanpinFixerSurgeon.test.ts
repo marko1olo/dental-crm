@@ -17,10 +17,10 @@
  */
 
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import { after, before, describe, test } from "node:test";
 import Fastify, { type FastifyInstance, type InjectOptions } from "fastify";
 import { eq } from "drizzle-orm";
-import { withTenantReadCtx, type TenantDb } from "../db/rls.js";
 import {
 	organizations,
 	sterilizationLogs,
@@ -29,21 +29,24 @@ import {
 import { registerSanpinRoutes } from "../routes/sanpin.js";
 import { registerSanpinSterilizationRoutes } from "../routes/sanpin/sterilizationRoutes.js";
 import { getShiftSterilizationRecords } from "../routes/sanpin/shiftAutofillModules/calculators/shiftAutofillDefaults.js";
-import { resetAuthSecretCacheForTests } from "../security/authSecret.js";
+import { authTokenSecret, resetAuthSecretCacheForTests } from "../security/authSecret.js";
 import {
 	CLINIC_TOKEN_HEADER,
+	invalidateStaffSessionCache,
+	ORGANIZATION_HEADER,
 	STAFF_TOKEN_HEADER,
 } from "../security/identity.js";
+import { issueStaffSession } from "../security/staffSessionService.js";
 import { signToken } from "../utils/cryptoHelper.js";
 import {
 	fixtureUuid,
-	isDatabaseUnavailable,
 	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "./support/fixtureOrganizations.js";
+import { withTxLocalRlsTesterRole } from "./support/rlsTesterRole.js";
 import { createTenantTestApp } from "./support/tenantTestApp.js";
 
-const TEST_SECRET = "s".repeat(48);
+const TEST_SECRET = "sanpin-fixer-surgeon-secret-----".padEnd(48, "s");
 const NAMESPACE = "sanpinFixerSurgeonTest";
 const ORG_ID_MINE = fixtureUuid(NAMESPACE, 1);
 const ORG_ID_ALIEN = fixtureUuid(NAMESPACE, 2);
@@ -51,14 +54,22 @@ const STAFF_ID_MINE = fixtureUuid(NAMESPACE, 3);
 const STAFF_ID_ALIEN = fixtureUuid(NAMESPACE, 4);
 
 describe("SanPiN & Medical Waste Fixer Surgeon — Invariants & SSOT", () => {
-	const originalEnv = { ...process.env };
+	const savedEnv = {
+		NODE_ENV: process.env.NODE_ENV,
+		DENTE_DEV_ALLOW_HEADER_ORG: process.env.DENTE_DEV_ALLOW_HEADER_ORG,
+		DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS:
+			process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS,
+		DENTE_CLINICAL_ALLOW_UNGUARDED_READS:
+			process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS,
+		DENTE_CLINICAL_ADMIN_SECRET: process.env.DENTE_CLINICAL_ADMIN_SECRET,
+		AUTH_TOKEN_SECRET: process.env.AUTH_TOKEN_SECRET,
+	};
 	let app: FastifyInstance;
 	let standaloneSterilApp: FastifyInstance;
-	let clinicTokenMine: string;
-	let staffTokenMine: string;
-	let clinicTokenAlien: string;
-	let staffTokenAlien: string;
-	let databaseReady = false;
+	let clinicTokenMine = "";
+	let staffTokenMine = "";
+	let clinicTokenAlien = "";
+	let staffTokenAlien = "";
 
 	async function injectWithAuth(
 		targetApp: FastifyInstance,
@@ -90,7 +101,10 @@ describe("SanPiN & Medical Waste Fixer Surgeon — Invariants & SSOT", () => {
 		});
 		let json: Record<string, unknown> | null = null;
 		try {
-			json = JSON.parse(res.body) as Record<string, unknown>;
+			const parsed: unknown = JSON.parse(res.body);
+			if (typeof parsed === "object" && parsed !== null && !Array.isArray(parsed)) {
+				json = Object.fromEntries(Object.entries(parsed));
+			}
 		} catch {
 			json = null;
 		}
@@ -103,27 +117,23 @@ describe("SanPiN & Medical Waste Fixer Surgeon — Invariants & SSOT", () => {
 		};
 	}
 
+	function parseRowArray(res: { json: Record<string, unknown> | null; body: string }): Array<Record<string, unknown>> {
+		const parsed: unknown = res.json?.data ?? JSON.parse(res.body);
+		assert.ok(Array.isArray(parsed), `Expected array response, got: ${res.body}`);
+		return parsed.filter(
+			(item): item is Record<string, unknown> =>
+				typeof item === "object" && item !== null && !Array.isArray(item),
+		);
+	}
+
 	before(async () => {
-		process.env.NODE_ENV = "development";
-		process.env.DENTE_DEV_ALLOW_HEADER_ORG = "1";
-		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS = "1";
-		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS = "1";
+		process.env.NODE_ENV = "test";
+		process.env.DENTE_DEV_ALLOW_HEADER_ORG = "0";
+		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS = "0";
+		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS = "0";
+		Reflect.deleteProperty(process.env, "DENTE_CLINICAL_ADMIN_SECRET");
 		process.env.AUTH_TOKEN_SECRET = TEST_SECRET;
 		resetAuthSecretCacheForTests();
-
-		clinicTokenMine = signToken({ organizationId: ORG_ID_MINE }, TEST_SECRET, 3600);
-		staffTokenMine = signToken(
-			{ organizationId: ORG_ID_MINE, userId: STAFF_ID_MINE, role: "admin" },
-			TEST_SECRET,
-			3600,
-		);
-
-		clinicTokenAlien = signToken({ organizationId: ORG_ID_ALIEN }, TEST_SECRET, 3600);
-		staffTokenAlien = signToken(
-			{ organizationId: ORG_ID_ALIEN, userId: STAFF_ID_ALIEN, role: "admin" },
-			TEST_SECRET,
-			3600,
-		);
 
 		// 1. Инициализация standalone приложения для проверки маршрутизации стерилизации
 		standaloneSterilApp = Fastify({ logger: false });
@@ -135,57 +145,99 @@ describe("SanPiN & Medical Waste Fixer Surgeon — Invariants & SSOT", () => {
 		await registerSanpinRoutes(app);
 		await app.ready();
 
-		// 3. Проверка доступности базы данных
-		try {
-			await purgeFixtureOrganizations([ORG_ID_MINE, ORG_ID_ALIEN]);
+		// 3. Подготовка изолированных организаций и сессий персонала в PG18
+		await purgeFixtureOrganizations([ORG_ID_MINE, ORG_ID_ALIEN]);
 
-			await withFixtureTenant(ORG_ID_MINE, async (tx) => {
-				await tx.insert(organizations).values({
+		await withFixtureTenant(ORG_ID_MINE, async (tx) => {
+			await tx
+				.insert(organizations)
+				.values({
 					id: ORG_ID_MINE,
 					name: "SanPiN Fixer Mine Clinic",
-				}).onConflictDoNothing();
-				await tx.insert(users).values({
+				})
+				.onConflictDoNothing();
+			await tx
+				.insert(users)
+				.values({
 					id: STAFF_ID_MINE,
 					organizationId: ORG_ID_MINE,
 					fullName: "Медсестра ЦСО Своя",
 					email: "nurse_mine@dente.local",
 					role: "admin",
-				}).onConflictDoNothing();
-			});
+					isActive: true,
+				})
+				.onConflictDoUpdate({
+					target: users.id,
+					set: { role: "admin", isActive: true },
+				});
+		});
 
-			await withFixtureTenant(ORG_ID_ALIEN, async (tx) => {
-				await tx.insert(organizations).values({
+		await withFixtureTenant(ORG_ID_ALIEN, async (tx) => {
+			await tx
+				.insert(organizations)
+				.values({
 					id: ORG_ID_ALIEN,
 					name: "SanPiN Fixer Alien Clinic",
-				}).onConflictDoNothing();
-				await tx.insert(users).values({
+				})
+				.onConflictDoNothing();
+			await tx
+				.insert(users)
+				.values({
 					id: STAFF_ID_ALIEN,
 					organizationId: ORG_ID_ALIEN,
 					fullName: "Медсестра ЦСО Чужая",
 					email: "nurse_alien@dente.local",
 					role: "admin",
-				}).onConflictDoNothing();
-			});
-			databaseReady = true;
-		} catch (err) {
-			if (!isDatabaseUnavailable(err)) throw err;
-			// База может быть недоступна в тестовом окружении
-			databaseReady = false;
-		}
+					isActive: true,
+				})
+				.onConflictDoUpdate({
+					target: users.id,
+					set: { role: "admin", isActive: true },
+				});
+		});
+
+		const secret = authTokenSecret();
+		clinicTokenMine = signToken({ organizationId: ORG_ID_MINE, type: "clinic" }, secret, 3600);
+		clinicTokenAlien = signToken({ organizationId: ORG_ID_ALIEN, type: "clinic" }, secret, 3600);
+		staffTokenMine = (
+			await issueStaffSession({
+				organizationId: ORG_ID_MINE,
+				user: {
+					id: STAFF_ID_MINE,
+					fullName: "Медсестра ЦСО Своя",
+					role: "admin",
+				},
+			})
+		).staffToken;
+		staffTokenAlien = (
+			await issueStaffSession({
+				organizationId: ORG_ID_ALIEN,
+				user: {
+					id: STAFF_ID_ALIEN,
+					fullName: "Медсестра ЦСО Чужая",
+					role: "admin",
+				},
+			})
+		).staffToken;
 	});
 
 	after(async () => {
-		await standaloneSterilApp?.close();
-		await app?.close();
-		if (databaseReady) {
-			try {
-				await purgeFixtureOrganizations([ORG_ID_MINE, ORG_ID_ALIEN]);
-			} catch {
-				// clean-up ignore
+		invalidateStaffSessionCache(STAFF_ID_MINE, ORG_ID_MINE);
+		invalidateStaffSessionCache(STAFF_ID_ALIEN, ORG_ID_ALIEN);
+		try {
+			await purgeFixtureOrganizations([ORG_ID_MINE, ORG_ID_ALIEN]);
+		} finally {
+			await standaloneSterilApp?.close();
+			await app?.close();
+			for (const [k, v] of Object.entries(savedEnv)) {
+				if (v === undefined) {
+					Reflect.deleteProperty(process.env, k);
+				} else {
+					process.env[k] = v;
+				}
 			}
+			resetAuthSecretCacheForTests();
 		}
-		process.env = originalEnv;
-		resetAuthSecretCacheForTests();
 	});
 
 	// ── 1. CANONICAL SSOT STERILIZATION ROUTES & LEGACY ELIMINATION ──────────
@@ -321,7 +373,6 @@ describe("SanPiN & Medical Waste Fixer Surgeon — Invariants & SSOT", () => {
 		});
 
 		test("rejects negative, garbage, blank, fractional or >100 batchSize on POST /api/sanpin/sterilization/quick-norm with 400", async () => {
-			assert.ok(databaseReady, "PG18 database must be running for SanPiN sterilization validation tests");
 			const badPayloads: Array<Record<string, unknown>> = [
 				{ batchSize: -1 },
 				{ batchSize: "abc" },
@@ -340,7 +391,6 @@ describe("SanPiN & Medical Waste Fixer Surgeon — Invariants & SSOT", () => {
 		});
 
 		test("does not coerce batchSize 0 or omitted batchSize to 25 on POST /api/sanpin/sterilization/quick-norm", async () => {
-			assert.ok(databaseReady, "PG18 database must be running for SanPiN sterilization default tests");
 			const zeroRes = await injectWithAuth(app, "POST", "/api/sanpin/sterilization/quick-norm", {
 				body: { batchSize: 0 },
 				idempotencyKey: "33333333-4444-4555-8666-000000000090",
@@ -371,11 +421,47 @@ describe("SanPiN & Medical Waste Fixer Surgeon — Invariants & SSOT", () => {
 
 	// ── 4. MULTI-TENANT RLS ISOLATION WITH WITH_TENANT_READ_CTX (DEF-2) ──────
 
-	describe("4. Multi-Tenant RLS Isolation (withTenantReadCtx & DEF-2)", () => {
-		test("isolates sterilization logs between organizations", async () => {
-			assert.ok(databaseReady, "PG18 database must be running for SanPiN RLS isolation tests");
-
+	describe("4. Multi-Tenant RLS Isolation (withTxLocalRlsTesterRole & Spoof Defense)", () => {
+		test("isolates sterilization logs between organizations and rejects spoofed headers", async () => {
 			const validUuid = "77777777-8888-4999-8000-111111111111";
+
+			// 0. Unauth + spoofed x-organization-id -> 401
+			for (const req of [
+				{ method: "GET" as const, url: "/api/sanpin/sterilization" },
+				{
+					method: "POST" as const,
+					url: "/api/sanpin/sterilization",
+					payload: {
+						deviceName: "Spoof Autoclave",
+						cycleNumber: 99,
+						itemsDescription: "Неавторизованный лоток",
+						packagingType: "kraft_bag",
+						temperatureCelsius: 134,
+						pressureBar: 2.15,
+						durationMin: 18,
+						indicatorType: "class_5",
+						passedIndicator: true,
+					},
+				},
+				{
+					method: "POST" as const,
+					url: "/api/sanpin/sterilization/quick-norm",
+					payload: { batchSize: 1 },
+				},
+			]) {
+				const unauthRes = await app.inject({
+					method: req.method,
+					url: req.url,
+					headers: {
+						[ORGANIZATION_HEADER]: ORG_ID_MINE,
+						organizationid: ORG_ID_MINE,
+						"content-type": "application/json",
+						...(req.method === "POST" ? { "idempotency-key": randomUUID() } : {}),
+					},
+					...(req.payload ? { payload: req.payload } : {}),
+				});
+				assert.equal(unauthRes.statusCode, 401, `${req.method} ${req.url}: ${unauthRes.body}`);
+			}
 
 			// 1. Создаем цикл стерилизации от имени Своей клиники
 			const createRes = await injectWithAuth(app, "POST", "/api/sanpin/sterilization", {
@@ -399,28 +485,25 @@ describe("SanPiN & Medical Waste Fixer Surgeon — Invariants & SSOT", () => {
 			);
 			assert.equal(createRes.headers["idempotency-key"], validUuid);
 
-			// 2. Запрашиваем записи от имени Чужой клиники (ORG_ID_ALIEN)
+			// 2. Запрашиваем записи от имени Чужой клиники (ORG_ID_ALIEN) + spoofed x-organization-id: ORG_ID_MINE
 			const alienGetRes = await injectWithAuth(app, "GET", "/api/sanpin/sterilization", {
 				isAlien: true,
+				extraHeaders: {
+					[ORGANIZATION_HEADER]: ORG_ID_MINE,
+					organizationid: ORG_ID_MINE,
+				},
 			});
 
-			assert.equal(alienGetRes.status, 200);
-			const alienData = (alienGetRes.json?.data || alienGetRes.json) as unknown[];
-			assert.ok(Array.isArray(alienData));
-			// Чужая клиника не должна видеть цикл с номером 42
-			const foundAlien = alienData.find(
-				(log) => typeof log === "object" && log !== null && "cycleNumber" in log && log.cycleNumber === 42,
-			);
+			assert.equal(alienGetRes.status, 200, alienGetRes.body);
+			const alienData = parseRowArray(alienGetRes);
+			const foundAlien = alienData.find((log) => log.cycleNumber === 42);
 			assert.equal(foundAlien, undefined, "Alien clinic must NOT see Mine clinic's sterilization log");
 
 			// 3. Запрашиваем записи от имени Своей клиники (ORG_ID_MINE)
 			const mineGetRes = await injectWithAuth(app, "GET", "/api/sanpin/sterilization");
-			assert.equal(mineGetRes.status, 200);
-			const mineData = (mineGetRes.json?.data || mineGetRes.json) as unknown[];
-			assert.ok(Array.isArray(mineData));
-			const foundMine = mineData.find(
-				(log) => typeof log === "object" && log !== null && "cycleNumber" in log && log.cycleNumber === 42,
-			);
+			assert.equal(mineGetRes.status, 200, mineGetRes.body);
+			const mineData = parseRowArray(mineGetRes);
+			const foundMine = mineData.find((log) => log.cycleNumber === 42);
 			assert.ok(foundMine, "Mine clinic must see its own sterilization log");
 
 			// 4. Запись без operatorId не должна фабриковать «Медсестра ЦСО» в GET /api/sanpin/sterilization
@@ -437,11 +520,33 @@ describe("SanPiN & Medical Waste Fixer Surgeon — Invariants & SSOT", () => {
 				});
 			});
 			const afterNullRes = await injectWithAuth(app, "GET", "/api/sanpin/sterilization");
-			assert.equal(afterNullRes.status, 200);
-			const afterNullRows = (afterNullRes.json?.data || afterNullRes.json) as Array<Record<string, unknown>>;
+			assert.equal(afterNullRes.status, 200, afterNullRes.body);
+			const afterNullRows = parseRowArray(afterNullRes);
 			const nullOpRow = afterNullRows.find((r) => r.cycleNumber === 777);
 			assert.ok(nullOpRow, "Inserted log with null operatorId must be returned");
 			assert.equal(nullOpRow.operatorName, "", "GET /api/sanpin/sterilization must return empty operatorName instead of fake Медсестра ЦСО");
+
+			// 5. FORCE RLS (NOSUPERUSER NOBYPASSRLS): чужой тенант видит 0 строк, свой видит свои
+			await withTxLocalRlsTesterRole(
+				{ tenantId: ORG_ID_ALIEN, selectTables: ["sterilization_logs"] },
+				async (tx) => {
+					const foreignRows = await tx
+						.select({ id: sterilizationLogs.id })
+						.from(sterilizationLogs)
+						.where(eq(sterilizationLogs.organizationId, ORG_ID_MINE));
+					assert.equal(foreignRows.length, 0, "FORCE RLS must hide Mine sterilization_logs from Alien");
+				},
+			);
+			await withTxLocalRlsTesterRole(
+				{ tenantId: ORG_ID_MINE, selectTables: ["sterilization_logs"] },
+				async (tx) => {
+					const ownRows = await tx
+						.select({ id: sterilizationLogs.id })
+						.from(sterilizationLogs)
+						.where(eq(sterilizationLogs.organizationId, ORG_ID_MINE));
+					assert.ok(ownRows.length >= 2, `Expected >=2 own sterilization_logs, got ${ownRows.length}`);
+				},
+			);
 		});
 	});
 });

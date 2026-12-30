@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import { after, before, describe, it, mock } from "node:test";
 import { eq, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
@@ -14,47 +15,73 @@ import {
 } from "../db/schema.js";
 import { registerTelegramRoutes } from "../routes/telegram.js";
 import { updateDenteTelegramBotSettings } from "../routes/telegram/telegramCanonicalStore.js";
-import { authTokenSecret } from "../security/authSecret.js";
+import { authTokenSecret, resetAuthSecretCacheForTests } from "../security/authSecret.js";
+import {
+	CLINIC_TOKEN_HEADER,
+	invalidateStaffSessionCache,
+	ORGANIZATION_HEADER,
+	STAFF_TOKEN_HEADER,
+} from "../security/identity.js";
+import { issueStaffSession } from "../security/staffSessionService.js";
 import { TelegramTreatmentPlanCloserService } from "../services/telegram/TelegramTreatmentPlanCloserService.js";
 import { signToken } from "../utils/cryptoHelper.js";
 import { encryptTelegramChatId } from "../utils/telegramChatRef.js";
 import {
 	fixtureUuid,
-	isDatabaseUnavailable,
+	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "./support/fixtureOrganizations.js";
+import { withTxLocalRlsTesterRole } from "./support/rlsTesterRole.js";
 import { createTenantTestApp } from "./support/tenantTestApp.js";
 
 describe("Telegram Treatment Plan Closer: Routes, Webhooks & Leads Integration", () => {
+	const TEST_SECRET = "tg-plan-closer-test-secret------".padEnd(48, "p");
 	const TEST_ORG_ID = fixtureUuid("tg-plan-closer-test", 1);
 	const DOCTOR_ID = fixtureUuid("tg-plan-closer-test", 2);
 	const PATIENT_ID = fixtureUuid("tg-plan-closer-test", 3);
 	const PLAN_ID = fixtureUuid("tg-plan-closer-test", 4);
-	const DOCTOR_SESSION_ID = fixtureUuid("tg-plan-closer-test", 11);
 	const FOREIGN_ORG_ID = fixtureUuid("tg-plan-closer-test", 99);
 	const FOREIGN_DOCTOR_ID = fixtureUuid("tg-plan-closer-test", 98);
-	const FOREIGN_SESSION_ID = fixtureUuid("tg-plan-closer-test", 97);
 
 	const BOT_TOKEN = "123456789:AAFakeTokenForPlanCloserTesting";
 	const TG_CHAT_ID = "987654321";
-	const signedHeadersFor = (
-		orgId: string,
-		userId = DOCTOR_ID,
-		sessionId = DOCTOR_SESSION_ID,
-	) => {
-		const secret = authTokenSecret();
-		return {
-			"x-dente-clinic-token": signToken({ organizationId: orgId }, secret, 3600),
-			"x-dente-staff-token": signToken(
-				{ userId, organizationId: orgId, role: "owner", sessionId },
-				secret,
-				3600,
-			),
-		};
+	const savedEnv = {
+		NODE_ENV: process.env.NODE_ENV,
+		TELEGRAM_BOT_TOKEN: process.env.TELEGRAM_BOT_TOKEN,
+		DENTE_TELEGRAM_BOT_TOKEN: process.env.DENTE_TELEGRAM_BOT_TOKEN,
+		DENTE_TELEGRAM_BOT_USERNAME: process.env.DENTE_TELEGRAM_BOT_USERNAME,
+		DENTE_TELEGRAM_ORGANIZATION_ID: process.env.DENTE_TELEGRAM_ORGANIZATION_ID,
+		DENTE_DEV_ALLOW_HEADER_ORG: process.env.DENTE_DEV_ALLOW_HEADER_ORG,
+		DENTE_TELEGRAM_ALLOW_UNGUARDED_CONTROL_PLANE:
+			process.env.DENTE_TELEGRAM_ALLOW_UNGUARDED_CONTROL_PLANE,
+		DENTAL_STATE_PERSISTENCE: process.env.DENTAL_STATE_PERSISTENCE,
+		DENTE_TELEGRAM_CHAT_ENCRYPTION_KEY:
+			process.env.DENTE_TELEGRAM_CHAT_ENCRYPTION_KEY,
+		DENTE_CLINICAL_ALLOW_UNGUARDED_READS:
+			process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS,
+		DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS:
+			process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS,
+		DENTE_CLINICAL_ADMIN_SECRET: process.env.DENTE_CLINICAL_ADMIN_SECRET,
+		AUTH_TOKEN_SECRET: process.env.AUTH_TOKEN_SECRET,
 	};
 	let app: FastifyInstance;
-	let isDbAvailable = false;
+	let clinicToken = "";
+	let staffToken = "";
+	let foreignClinicToken = "";
+	let foreignStaffToken = "";
 	const originalFetch = globalThis.fetch;
+
+	const signedHeadersFor = (
+		orgId: string,
+		extra?: { idempotency?: boolean; spoofOrgId?: string },
+	): Record<string, string> => ({
+		[CLINIC_TOKEN_HEADER]: orgId === FOREIGN_ORG_ID ? foreignClinicToken : clinicToken,
+		[STAFF_TOKEN_HEADER]: orgId === FOREIGN_ORG_ID ? foreignStaffToken : staffToken,
+		...(extra?.idempotency ? { "idempotency-key": randomUUID() } : {}),
+		...(extra?.spoofOrgId
+			? { [ORGANIZATION_HEADER]: extra.spoofOrgId, organizationid: extra.spoofOrgId }
+			: {}),
+	});
 
 	before(async () => {
 		process.env.NODE_ENV = "test";
@@ -62,8 +89,13 @@ describe("Telegram Treatment Plan Closer: Routes, Webhooks & Leads Integration",
 		process.env.DENTE_TELEGRAM_BOT_TOKEN = BOT_TOKEN;
 		process.env.DENTE_TELEGRAM_BOT_USERNAME = "dente_closer_bot";
 		process.env.DENTE_TELEGRAM_ORGANIZATION_ID = TEST_ORG_ID;
-		process.env.DENTE_DEV_ALLOW_HEADER_ORG = "1";
-		process.env.DENTE_TELEGRAM_ALLOW_UNGUARDED_CONTROL_PLANE = "1";
+		process.env.DENTE_DEV_ALLOW_HEADER_ORG = "0";
+		process.env.DENTE_TELEGRAM_ALLOW_UNGUARDED_CONTROL_PLANE = "0";
+		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS = "0";
+		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS = "0";
+		Reflect.deleteProperty(process.env, "DENTE_CLINICAL_ADMIN_SECRET");
+		process.env.AUTH_TOKEN_SECRET = TEST_SECRET;
+		resetAuthSecretCacheForTests();
 		process.env.DENTAL_STATE_PERSISTENCE = "on";
 		process.env.DENTE_TELEGRAM_CHAT_ENCRYPTION_KEY =
 			"1234567890123456789012345678901234567890123456789012345678901234";
@@ -84,127 +116,145 @@ describe("Telegram Treatment Plan Closer: Routes, Webhooks & Leads Integration",
 		await registerTelegramRoutes(app);
 		await app.ready();
 
-		try {
-			await withFixtureTenant(TEST_ORG_ID, (tx) => tx.execute(sql`SELECT 1`));
-			isDbAvailable = true;
-		} catch (err) {
-			if (isDatabaseUnavailable(err)) {
-				isDbAvailable = false;
-			} else {
-				throw err;
-			}
-		}
+		await purgeFixtureOrganizations([TEST_ORG_ID, FOREIGN_ORG_ID]);
 
-		if (isDbAvailable) {
-			await withFixtureTenant(TEST_ORG_ID, async (tx) => {
-				await tx
-					.delete(communicationOutbox)
-					.where(eq(communicationOutbox.organizationId, TEST_ORG_ID));
-				await tx.insert(organizations).values({ id: TEST_ORG_ID, name: "Клиника DENTE Дожим Планов" }).onConflictDoNothing();
-				await tx
-					.insert(users)
-					.values({
-						id: DOCTOR_ID,
-						organizationId: TEST_ORG_ID,
-						fullName: "Смирнова Анна Павловна",
-						email: "smirnova.closer@dente.local",
+		await withFixtureTenant(TEST_ORG_ID, async (tx) => {
+			await tx.insert(organizations).values({ id: TEST_ORG_ID, name: "Клиника DENTE Дожим Планов" }).onConflictDoNothing();
+			await tx
+				.insert(users)
+				.values({
+					id: DOCTOR_ID,
+					organizationId: TEST_ORG_ID,
+					fullName: "Смирнова Анна Павловна",
+					email: "smirnova.closer@dente.local",
+					role: "doctor",
+					isMedicalWorker: true,
+					canSignMedicalRecords: true,
+					isActive: true,
+				})
+				.onConflictDoUpdate({
+					target: users.id,
+					set: {
 						role: "doctor",
-						currentSessionId: DOCTOR_SESSION_ID,
+						isMedicalWorker: true,
+						canSignMedicalRecords: true,
 						isActive: true,
-					})
-					.onConflictDoUpdate({
-						target: users.id,
-						set: {
-							currentSessionId: DOCTOR_SESSION_ID,
-							isActive: true,
-						},
-					});
-				await tx.insert(patients).values({
-					id: PATIENT_ID,
-					organizationId: TEST_ORG_ID,
-					fullName: "Иван Иванович Иванов",
-					phone: "+7 999 111-22-33",
-				}).onConflictDoNothing();
+					},
+				});
+			await tx.insert(patients).values({
+				id: PATIENT_ID,
+				organizationId: TEST_ORG_ID,
+				fullName: "Иван Иванович Иванов",
+				phone: "+7 999 111-22-33",
+			}).onConflictDoNothing();
 
-				const encChatRef = encryptTelegramChatId(TG_CHAT_ID) || "test_ref";
-				await tx.insert(denteTelegramChatLinks).values({
-					id: fixtureUuid("tg-plan-closer-test", 10),
-					organizationId: TEST_ORG_ID,
-					subjectType: "patient",
-					subjectId: PATIENT_ID,
-					chatFingerprint: "fp_closer_patient_1",
-					chatTransportRef: encChatRef,
-					chatIdLast4: "4321",
-					status: "active",
-				}).onConflictDoNothing();
+			const encChatRef = encryptTelegramChatId(TG_CHAT_ID) || "test_ref";
+			await tx.insert(denteTelegramChatLinks).values({
+				id: fixtureUuid("tg-plan-closer-test", 10),
+				organizationId: TEST_ORG_ID,
+				subjectType: "patient",
+				subjectId: PATIENT_ID,
+				chatFingerprint: "fp_closer_patient_1",
+				chatTransportRef: encChatRef,
+				chatIdLast4: "4321",
+				status: "active",
+			}).onConflictDoNothing();
 
-				// Создаем открытый план лечения 49 часов назад
-				const twoDaysAgo = new Date(Date.now() - 49 * 3600 * 1000);
-				await tx.insert(treatmentPlans).values({
-					id: PLAN_ID,
-					organizationId: TEST_ORG_ID,
-					patientId: PATIENT_ID,
-					doctorId: DOCTOR_ID,
-					title: "Комплексная реабилитация (позиции 16, 26, 46)",
-					name: "Комплексная реабилитация (позиции 16, 26, 46)",
-					status: "Draft",
-					totalPrice: "207000.00",
-					totalPriceKopecks: 20700000n,
-					createdAt: twoDaysAgo,
-					updatedAt: twoDaysAgo,
-				}).onConflictDoNothing();
+			// Создаем открытый план лечения 49 часов назад
+			const twoDaysAgo = new Date(Date.now() - 49 * 3600 * 1000);
+			await tx.insert(treatmentPlans).values({
+				id: PLAN_ID,
+				organizationId: TEST_ORG_ID,
+				patientId: PATIENT_ID,
+				doctorId: DOCTOR_ID,
+				title: "Комплексная реабилитация (позиции 16, 26, 46)",
+				name: "Комплексная реабилитация (позиции 16, 26, 46)",
+				status: "Draft",
+				totalPrice: "207000.00",
+				totalPriceKopecks: 20700000n,
+				createdAt: twoDaysAgo,
+				updatedAt: twoDaysAgo,
+			}).onConflictDoNothing();
 
-				// Добавляем позиции с зубами 16, 26, 46
-				await tx.insert(treatmentPlanItemsNew).values([
-					{ id: fixtureUuid("tg-plan-closer-test", 21), organizationId: TEST_ORG_ID, planId: PLAN_ID, toothNumber: 16, priceId: "P-16", quantity: 1, price: "69000.00", phase: 1 },
-					{ id: fixtureUuid("tg-plan-closer-test", 22), organizationId: TEST_ORG_ID, planId: PLAN_ID, toothNumber: 26, priceId: "P-26", quantity: 1, price: "69000.00", phase: 2 },
-					{ id: fixtureUuid("tg-plan-closer-test", 23), organizationId: TEST_ORG_ID, planId: PLAN_ID, toothNumber: 46, priceId: "P-46", quantity: 1, price: "69000.00", phase: 3 },
-				]).onConflictDoNothing();
-			});
+			// Добавляем позиции с зубами 16, 26, 46
+			await tx.insert(treatmentPlanItemsNew).values([
+				{ id: fixtureUuid("tg-plan-closer-test", 21), organizationId: TEST_ORG_ID, planId: PLAN_ID, toothNumber: 16, priceId: "P-16", quantity: 1, price: "69000.00", phase: 1 },
+				{ id: fixtureUuid("tg-plan-closer-test", 22), organizationId: TEST_ORG_ID, planId: PLAN_ID, toothNumber: 26, priceId: "P-26", quantity: 1, price: "69000.00", phase: 2 },
+				{ id: fixtureUuid("tg-plan-closer-test", 23), organizationId: TEST_ORG_ID, planId: PLAN_ID, toothNumber: 46, priceId: "P-46", quantity: 1, price: "69000.00", phase: 3 },
+			]).onConflictDoNothing();
+		});
 
-			await withFixtureTenant(FOREIGN_ORG_ID, async (tx) => {
-				await tx
-					.insert(organizations)
-					.values({ id: FOREIGN_ORG_ID, name: "Чужая клиника изоляции" })
-					.onConflictDoNothing();
-				await tx
-					.insert(users)
-					.values({
-						id: FOREIGN_DOCTOR_ID,
-						organizationId: FOREIGN_ORG_ID,
-						fullName: "Соседний Владелец Клиники",
-						email: "foreign.closer@dente.local",
-						role: "owner",
-						currentSessionId: FOREIGN_SESSION_ID,
-						isActive: true,
-					})
-					.onConflictDoUpdate({
-						target: users.id,
-						set: {
-							currentSessionId: FOREIGN_SESSION_ID,
-							isActive: true,
-						},
-					});
-			});
-		}
+		await withFixtureTenant(FOREIGN_ORG_ID, async (tx) => {
+			await tx
+				.insert(organizations)
+				.values({ id: FOREIGN_ORG_ID, name: "Чужая клиника изоляции" })
+				.onConflictDoNothing();
+			await tx
+				.insert(users)
+				.values({
+					id: FOREIGN_DOCTOR_ID,
+					organizationId: FOREIGN_ORG_ID,
+					fullName: "Соседний Владелец Клиники",
+					email: "foreign.closer@dente.local",
+					role: "owner",
+					isActive: true,
+				})
+				.onConflictDoUpdate({
+					target: users.id,
+					set: { role: "owner", isActive: true },
+				});
+		});
+
+		const secret = authTokenSecret();
+		clinicToken = signToken({ organizationId: TEST_ORG_ID, type: "clinic" }, secret, 3600);
+		foreignClinicToken = signToken({ organizationId: FOREIGN_ORG_ID, type: "clinic" }, secret, 3600);
+		staffToken = (
+			await issueStaffSession({
+				organizationId: TEST_ORG_ID,
+				user: {
+					id: DOCTOR_ID,
+					fullName: "Смирнова Анна Павловна",
+					role: "doctor",
+					isMedicalWorker: true,
+					canSignMedicalRecords: true,
+				},
+			})
+		).staffToken;
+		foreignStaffToken = (
+			await issueStaffSession({
+				organizationId: FOREIGN_ORG_ID,
+				user: {
+					id: FOREIGN_DOCTOR_ID,
+					fullName: "Соседний Владелец Клиники",
+					role: "owner",
+				},
+			})
+		).staffToken;
 	});
 
 	after(async () => {
 		globalThis.fetch = originalFetch;
-		if (isDbAvailable) {
-			await withFixtureTenant(TEST_ORG_ID, async (tx) => {
-				await tx
-					.delete(communicationOutbox)
-					.where(eq(communicationOutbox.organizationId, TEST_ORG_ID));
-			});
-		}
+		invalidateStaffSessionCache(DOCTOR_ID, TEST_ORG_ID);
+		invalidateStaffSessionCache(FOREIGN_DOCTOR_ID, FOREIGN_ORG_ID);
 		if (typeof mock.restoreAll === "function") {
 			mock.restoreAll();
 		} else if (typeof mock.reset === "function") {
 			mock.reset();
 		}
-		if (app) {
-			await app.close();
+		try {
+			await purgeFixtureOrganizations([TEST_ORG_ID, FOREIGN_ORG_ID]);
+		} finally {
+			if (app) {
+				await app.close();
+			}
+			for (const [k, v] of Object.entries(savedEnv)) {
+				if (v === undefined) {
+					Reflect.deleteProperty(process.env, k);
+				} else {
+					process.env[k] = v;
+				}
+			}
+			resetAuthSecretCacheForTests();
 		}
 	});
 
@@ -219,18 +269,16 @@ describe("Telegram Treatment Plan Closer: Routes, Webhooks & Leads Integration",
 			);
 
 			assert.ok(Array.isArray(plans));
-			if (isDbAvailable) {
-				assert.ok(plans.length >= 1, "Should find at least 1 plan in DB");
-				const p = plans[0];
-				assert.ok(p);
-				assert.strictEqual(p.planId, PLAN_ID);
-				assert.strictEqual(p.patientName, "Иван Иванович Иванов");
-				assert.strictEqual(p.doctorName, "Смирнова Анна Павловна");
-				assert.strictEqual(p.totalPriceRub, 207000);
-				assert.deepStrictEqual(p.teeth, [16, 26, 46]);
-				assert.strictEqual(p.followUpEligible, true, "Plan is 49 hours old, eligible for follow-up");
-				assert.strictEqual(p.installments[12].monthlyPaymentRub, 17250);
-			}
+			assert.ok(plans.length >= 1, "Should find at least 1 plan in DB");
+			const p = plans[0];
+			assert.ok(p);
+			assert.strictEqual(p.planId, PLAN_ID);
+			assert.strictEqual(p.patientName, "Иван Иванович Иванов");
+			assert.strictEqual(p.doctorName, "Смирнова Анна Павловна");
+			assert.strictEqual(p.totalPriceRub, 207000);
+			assert.deepStrictEqual(p.teeth, [16, 26, 46]);
+			assert.strictEqual(p.followUpEligible, true, "Plan is 49 hours old, eligible for follow-up");
+			assert.strictEqual(p.installments[12].monthlyPaymentRub, 17250);
 		});
 
 		it("creates CRM lead on 1-click installment application (status INSTALLMENT_REQUEST)", async () => {
@@ -245,22 +293,20 @@ describe("Telegram Treatment Plan Closer: Routes, Webhooks & Leads Integration",
 			assert.ok(res.leadId);
 			assert.strictEqual(res.plan.planId, PLAN_ID);
 
-			if (isDbAvailable) {
-				const [lead] = await withFixtureTenant(TEST_ORG_ID, async (tx) =>
-					tx
-						.select()
-						.from(crmLeads)
-						.where(sql`${crmLeads.id} = ${res.leadId}`)
-						.limit(1),
-				);
+			const [lead] = await withFixtureTenant(TEST_ORG_ID, async (tx) =>
+				tx
+					.select()
+					.from(crmLeads)
+					.where(sql`${crmLeads.id} = ${res.leadId}`)
+					.limit(1),
+			);
 
-				assert.ok(lead);
-				assert.strictEqual(lead.status, "INSTALLMENT_REQUEST");
-				assert.strictEqual(lead.source, "telegram_plan_closer");
-				assert.strictEqual(lead.expectedRevenueKopecks, BigInt(20700000));
-				assert.ok(lead.notes?.includes("12 месяцев"));
-				assert.ok(lead.notes?.includes("17 250 ₽/мес"));
-			}
+			assert.ok(lead);
+			assert.strictEqual(lead.status, "INSTALLMENT_REQUEST");
+			assert.strictEqual(lead.source, "telegram_plan_closer");
+			assert.strictEqual(lead.expectedRevenueKopecks, BigInt(20700000));
+			assert.ok(lead.notes?.includes("12 месяцев"));
+			assert.ok(lead.notes?.includes("17 250 ₽/мес"));
 		});
 
 		it("creates curator call request lead (status CURATOR_CALL_REQUEST)", async () => {
@@ -273,24 +319,21 @@ describe("Telegram Treatment Plan Closer: Routes, Webhooks & Leads Integration",
 			assert.strictEqual(res.ok, true);
 			assert.ok(res.leadId);
 
-			if (isDbAvailable) {
-				const [lead] = await withFixtureTenant(TEST_ORG_ID, async (tx) =>
-					tx
-						.select()
-						.from(crmLeads)
-						.where(sql`${crmLeads.id} = ${res.leadId}`)
-						.limit(1),
-				);
+			const [lead] = await withFixtureTenant(TEST_ORG_ID, async (tx) =>
+				tx
+					.select()
+					.from(crmLeads)
+					.where(sql`${crmLeads.id} = ${res.leadId}`)
+					.limit(1),
+			);
 
-				assert.ok(lead);
-				assert.strictEqual(lead.status, "CURATOR_CALL_REQUEST");
-				assert.strictEqual(lead.source, "telegram_plan_closer");
-				assert.strictEqual(lead.expectedRevenueKopecks, BigInt(20700000));
-			}
+			assert.ok(lead);
+			assert.strictEqual(lead.status, "CURATOR_CALL_REQUEST");
+			assert.strictEqual(lead.source, "telegram_plan_closer");
+			assert.strictEqual(lead.expectedRevenueKopecks, BigInt(20700000));
 		});
 
 		it("stores empty string instead of phantom '+7 000 000-00-00' when patient phone is missing", async () => {
-			assert.ok(isDbAvailable, "PostgreSQL 18 (127.0.0.1:5432) обязателен для проверки пустого телефона лида");
 			const createdLeadIds: string[] = [];
 			try {
 				await withFixtureTenant(TEST_ORG_ID, async (tx) => {
@@ -342,9 +385,7 @@ describe("Telegram Treatment Plan Closer: Routes, Webhooks & Leads Integration",
 			const candidates = await TelegramTreatmentPlanCloserService.findFollowUpCandidates(TEST_ORG_ID, 48);
 
 			assert.ok(Array.isArray(candidates));
-			if (isDbAvailable) {
-				assert.ok(candidates.some((c) => c.planId === PLAN_ID));
-			}
+			assert.ok(candidates.some((c) => c.planId === PLAN_ID));
 		});
 
 		it("sends follow-up message via communicationOutbox + deliveryPolicy", async () => {
@@ -479,13 +520,10 @@ describe("Telegram Treatment Plan Closer: Routes, Webhooks & Leads Integration",
 			assert.strictEqual(body.ok, true);
 			assert.strictEqual(body.patientId, PATIENT_ID);
 			assert.ok(Array.isArray(body.plans));
-
-			if (isDbAvailable) {
-				assert.ok(body.plans.length >= 1);
-				assert.strictEqual(body.plans[0].planId, PLAN_ID);
-				assert.strictEqual(body.plans[0].totalPriceRub, 207000);
-				assert.strictEqual(body.plans[0].installments[12].monthlyPaymentRub, 17250);
-			}
+			assert.ok(body.plans.length >= 1);
+			assert.strictEqual(body.plans[0].planId, PLAN_ID);
+			assert.strictEqual(body.plans[0].totalPriceRub, 207000);
+			assert.strictEqual(body.plans[0].installments[12].monthlyPaymentRub, 17250);
 		});
 
 		it("POST /api/telegram/treatment-plans/:planId/installment-calc computes installment schedule", async () => {
@@ -493,7 +531,7 @@ describe("Telegram Treatment Plan Closer: Routes, Webhooks & Leads Integration",
 				method: "POST",
 				url: `/api/telegram/treatment-plans/${PLAN_ID}/installment-calc`,
 				headers: {
-					...signedHeadersFor(TEST_ORG_ID),
+					...signedHeadersFor(TEST_ORG_ID, { idempotency: true }),
 					"content-type": "application/json",
 				},
 				body: JSON.stringify({
@@ -520,7 +558,7 @@ describe("Telegram Treatment Plan Closer: Routes, Webhooks & Leads Integration",
 				method: "POST",
 				url: `/api/telegram/treatment-plans/${PLAN_ID}/send-followup`,
 				headers: {
-					...signedHeadersFor(TEST_ORG_ID),
+					...signedHeadersFor(TEST_ORG_ID, { idempotency: true }),
 					"content-type": "application/json",
 				},
 				body: JSON.stringify({
@@ -542,7 +580,7 @@ describe("Telegram Treatment Plan Closer: Routes, Webhooks & Leads Integration",
 				method: "POST",
 				url: `/api/telegram/treatment-plans/00000000-0000-0000-0000-ffffffffffff/installment-calc`,
 				headers: {
-					...signedHeadersFor(TEST_ORG_ID),
+					...signedHeadersFor(TEST_ORG_ID, { idempotency: true }),
 					"content-type": "application/json",
 				},
 				body: JSON.stringify({
@@ -562,7 +600,7 @@ describe("Telegram Treatment Plan Closer: Routes, Webhooks & Leads Integration",
 				method: "POST",
 				url: `/api/telegram/treatment-plans/${PLAN_ID}/installment-calc`,
 				headers: {
-					...signedHeadersFor(TEST_ORG_ID),
+					...signedHeadersFor(TEST_ORG_ID, { idempotency: true }),
 					"content-type": "application/json",
 				},
 				body: JSON.stringify({
@@ -575,31 +613,48 @@ describe("Telegram Treatment Plan Closer: Routes, Webhooks & Leads Integration",
 			assert.strictEqual(errBody.error, "ValidationError");
 		});
 
-		it("rejects unauthenticated requests even when ?organizationId query is supplied", async () => {
+		it("rejects unauthenticated requests even when ?organizationId or x-organization-id is supplied", async () => {
+			const spoofHeaders = {
+				[ORGANIZATION_HEADER]: TEST_ORG_ID,
+				organizationid: TEST_ORG_ID,
+			};
 			const unauthPending = await app.inject({
 				method: "GET",
 				url: `/api/telegram/treatment-plans/pending/${PATIENT_ID}?organizationId=${TEST_ORG_ID}`,
+				headers: spoofHeaders,
 			});
 			assert.strictEqual(unauthPending.statusCode, 401);
+
+			const unauthCalc = await app.inject({
+				method: "POST",
+				url: `/api/telegram/treatment-plans/${PLAN_ID}/installment-calc`,
+				headers: {
+					...spoofHeaders,
+					"content-type": "application/json",
+					"idempotency-key": randomUUID(),
+				},
+				body: JSON.stringify({ monthsCount: 12 }),
+			});
+			assert.strictEqual(unauthCalc.statusCode, 401);
 
 			const unauthFollowup = await app.inject({
 				method: "POST",
 				url: `/api/telegram/treatment-plans/${PLAN_ID}/send-followup`,
-				headers: { "content-type": "application/json" },
+				headers: {
+					...spoofHeaders,
+					"content-type": "application/json",
+					"idempotency-key": randomUUID(),
+				},
 				body: JSON.stringify({ force: true }),
 			});
 			assert.strictEqual(unauthFollowup.statusCode, 401);
 		});
 
-		it("enforces tenant isolation and ignores spoofed ?organizationId query", async () => {
+		it("enforces tenant isolation, ignores spoofed headers/?organizationId and enforces FORCE RLS", async () => {
 			const pendingRes = await app.inject({
 				method: "GET",
 				url: `/api/telegram/treatment-plans/pending/${PATIENT_ID}?organizationId=${TEST_ORG_ID}`,
-				headers: signedHeadersFor(
-					FOREIGN_ORG_ID,
-					FOREIGN_DOCTOR_ID,
-					FOREIGN_SESSION_ID,
-				),
+				headers: signedHeadersFor(FOREIGN_ORG_ID, { spoofOrgId: TEST_ORG_ID }),
 			});
 			assert.strictEqual(pendingRes.statusCode, 200);
 			const pendingBody = JSON.parse(pendingRes.body);
@@ -609,30 +664,54 @@ describe("Telegram Treatment Plan Closer: Routes, Webhooks & Leads Integration",
 				method: "POST",
 				url: `/api/telegram/treatment-plans/${PLAN_ID}/installment-calc`,
 				headers: {
-					...signedHeadersFor(
-						FOREIGN_ORG_ID,
-						FOREIGN_DOCTOR_ID,
-						FOREIGN_SESSION_ID,
-					),
+					...signedHeadersFor(FOREIGN_ORG_ID, { idempotency: true, spoofOrgId: TEST_ORG_ID }),
 					"content-type": "application/json",
 				},
 				body: JSON.stringify({ monthsCount: 12 }),
 			});
 			assert.strictEqual(calcRes.statusCode, 404);
 			assert.strictEqual(JSON.parse(calcRes.body).error, "PlanNotFound");
+
+			const tables = [
+				"treatment_plans",
+				"treatment_plan_items_new",
+				"crm_leads",
+				"dente_telegram_chat_links",
+				"communication_outbox",
+			];
+			await withTxLocalRlsTesterRole(
+				{ tenantId: FOREIGN_ORG_ID, selectTables: tables },
+				async (tx) => {
+					assert.strictEqual((await tx.select({ id: treatmentPlans.id }).from(treatmentPlans).where(eq(treatmentPlans.organizationId, TEST_ORG_ID))).length, 0);
+					assert.strictEqual((await tx.select({ id: treatmentPlanItemsNew.id }).from(treatmentPlanItemsNew).where(eq(treatmentPlanItemsNew.organizationId, TEST_ORG_ID))).length, 0);
+					assert.strictEqual((await tx.select({ id: crmLeads.id }).from(crmLeads).where(eq(crmLeads.organizationId, TEST_ORG_ID))).length, 0);
+					assert.strictEqual((await tx.select({ id: denteTelegramChatLinks.id }).from(denteTelegramChatLinks).where(eq(denteTelegramChatLinks.organizationId, TEST_ORG_ID))).length, 0);
+					assert.strictEqual((await tx.select({ id: communicationOutbox.id }).from(communicationOutbox).where(eq(communicationOutbox.organizationId, TEST_ORG_ID))).length, 0);
+				},
+			);
+			await withTxLocalRlsTesterRole(
+				{ tenantId: TEST_ORG_ID, selectTables: tables },
+				async (tx) => {
+					assert.ok((await tx.select({ id: treatmentPlans.id }).from(treatmentPlans).where(eq(treatmentPlans.organizationId, TEST_ORG_ID))).length >= 1);
+					assert.ok((await tx.select({ id: treatmentPlanItemsNew.id }).from(treatmentPlanItemsNew).where(eq(treatmentPlanItemsNew.organizationId, TEST_ORG_ID))).length >= 3);
+					assert.ok((await tx.select({ id: crmLeads.id }).from(crmLeads).where(eq(crmLeads.organizationId, TEST_ORG_ID))).length >= 1);
+					assert.ok((await tx.select({ id: denteTelegramChatLinks.id }).from(denteTelegramChatLinks).where(eq(denteTelegramChatLinks.organizationId, TEST_ORG_ID))).length >= 1);
+					assert.ok((await tx.select({ id: communicationOutbox.id }).from(communicationOutbox).where(eq(communicationOutbox.organizationId, TEST_ORG_ID))).length >= 1);
+				},
+			);
 		});
 
 		it("ignores client-supplied botToken in send-followup and requires server bot configuration", async () => {
 			const prevTg = process.env.TELEGRAM_BOT_TOKEN;
 			const prevDenteTg = process.env.DENTE_TELEGRAM_BOT_TOKEN;
-			delete process.env.TELEGRAM_BOT_TOKEN;
-			delete process.env.DENTE_TELEGRAM_BOT_TOKEN;
+			Reflect.deleteProperty(process.env, "TELEGRAM_BOT_TOKEN");
+			Reflect.deleteProperty(process.env, "DENTE_TELEGRAM_BOT_TOKEN");
 			try {
 				const res = await app.inject({
 					method: "POST",
 					url: `/api/telegram/treatment-plans/${PLAN_ID}/send-followup`,
 					headers: {
-						...signedHeadersFor(TEST_ORG_ID),
+						...signedHeadersFor(TEST_ORG_ID, { idempotency: true }),
 						"content-type": "application/json",
 					},
 					body: JSON.stringify({

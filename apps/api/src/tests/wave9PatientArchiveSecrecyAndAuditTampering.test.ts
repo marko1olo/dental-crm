@@ -18,10 +18,10 @@
  */
 
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import { after, before, describe, test } from "node:test";
-import { and, eq, sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
-import { db } from "../db/client.js";
 import {
 	appointments,
 	attachments,
@@ -39,46 +39,87 @@ import { registerAuditRoutes } from "../routes/audit.js";
 import registerDiaryRoutes from "../routes/diary.js";
 import { registerFilesRoutes } from "../routes/files.js";
 import { registerPatientRoutes } from "../routes/patients.js";
-import { authTokenSecret } from "../security/authSecret.js";
+import { authTokenSecret, resetAuthSecretCacheForTests } from "../security/authSecret.js";
+import {
+	CLINIC_TOKEN_HEADER,
+	invalidateStaffSessionCache,
+	ORGANIZATION_HEADER,
+	STAFF_TOKEN_HEADER,
+} from "../security/identity.js";
 import { registerMedicalSecrecyPayloadStripping } from "../security/medicalSecrecyWarden.js";
+import { issueStaffSession } from "../security/staffSessionService.js";
 import { signToken } from "../utils/cryptoHelper.js";
 import {
 	fixtureUuid,
-	isDatabaseUnavailable,
 	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "./support/fixtureOrganizations.js";
+import { withTxLocalRlsTesterRole } from "./support/rlsTesterRole.js";
 import { createTenantTestApp } from "./support/tenantTestApp.js";
 
 const NAMESPACE = "wave9ArchiveAudit";
+const TEST_SECRET = "wave9-archive-audit-secret------".padEnd(48, "w");
 const ORG_ID = fixtureUuid(NAMESPACE, 1);
 const DOCTOR_USER_ID = fixtureUuid(NAMESPACE, 2);
 const MARKETER_USER_ID = fixtureUuid(NAMESPACE, 3);
 const INTERN_USER_ID = fixtureUuid(NAMESPACE, 4);
+const OTHER_ORG_ID = fixtureUuid(NAMESPACE, 101);
+const OTHER_DOCTOR_USER_ID = fixtureUuid(NAMESPACE, 102);
 
 const ACTIVE_PATIENT_ID = fixtureUuid(NAMESPACE, 10);
 const ARCHIVED_PATIENT_ID = fixtureUuid(NAMESPACE, 11);
 const ATTACHMENT_ID = fixtureUuid(NAMESPACE, 20);
 const RECLAMATION_ID = fixtureUuid(NAMESPACE, 30);
-const APPOINTMENT_ID = fixtureUuid(NAMESPACE, 40);
 const VISIT_ID = fixtureUuid(NAMESPACE, 50);
 const DIARY_ID = fixtureUuid(NAMESPACE, 60);
 
+function isAppendOnlyPgError(err: unknown): boolean {
+	if (typeof err !== "object" || err === null) return false;
+	const code = "code" in err ? String(err.code) : "";
+	const cause = "cause" in err && typeof err.cause === "object" && err.cause !== null ? err.cause : null;
+	const causeCode = cause && "code" in cause ? String(cause.code) : "";
+	const message = "message" in err ? String(err.message) : "";
+	return (
+		code === "42501" ||
+		causeCode === "42501" ||
+		message.includes("42501") ||
+		message.includes("AUDIT_APPEND_ONLY")
+	);
+}
+
 describe("RED-TEAM HAMMER: WAVE 9 — Archived Patient Secrecy & Audit Log Tampering", { concurrency: 1 }, () => {
+	const savedEnv = {
+		NODE_ENV: process.env.NODE_ENV,
+		DENTE_DEV_ALLOW_HEADER_ORG: process.env.DENTE_DEV_ALLOW_HEADER_ORG,
+		DENTE_SCHEDULE_ALLOW_UNGUARDED_MUTATIONS:
+			process.env.DENTE_SCHEDULE_ALLOW_UNGUARDED_MUTATIONS,
+		DENTE_SCHEDULE_ALLOW_UNGUARDED_READS:
+			process.env.DENTE_SCHEDULE_ALLOW_UNGUARDED_READS,
+		DENTE_CLINICAL_ALLOW_UNGUARDED_READS:
+			process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS,
+		DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS:
+			process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS,
+		DENTE_CLINICAL_ADMIN_SECRET: process.env.DENTE_CLINICAL_ADMIN_SECRET,
+		AUTH_TOKEN_SECRET: process.env.AUTH_TOKEN_SECRET,
+	};
 	let app: FastifyInstance;
-	let clinicToken: string;
-	let doctorToken: string;
-	let marketerToken: string;
-	let internToken: string;
-	let databaseReady = true;
+	let clinicToken = "";
+	let doctorToken = "";
+	let marketerToken = "";
+	let internToken = "";
+	let otherClinicToken = "";
+	let otherDoctorToken = "";
 
 	before(async () => {
-		process.env.DENTE_SCHEDULE_ALLOW_UNGUARDED_MUTATIONS = "1";
-		process.env.DENTE_SCHEDULE_ALLOW_UNGUARDED_READS = "1";
-		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS = "1";
-		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS = "1";
-		process.env.DENTE_DEV_ALLOW_HEADER_ORG = "1";
-		process.env.NODE_ENV = "development";
+		process.env.NODE_ENV = "test";
+		process.env.DENTE_DEV_ALLOW_HEADER_ORG = "0";
+		process.env.DENTE_SCHEDULE_ALLOW_UNGUARDED_MUTATIONS = "0";
+		process.env.DENTE_SCHEDULE_ALLOW_UNGUARDED_READS = "0";
+		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS = "0";
+		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS = "0";
+		Reflect.deleteProperty(process.env, "DENTE_CLINICAL_ADMIN_SECRET");
+		process.env.AUTH_TOKEN_SECRET = TEST_SECRET;
+		resetAuthSecretCacheForTests();
 
 		app = createTenantTestApp();
 		registerMedicalSecrecyPayloadStripping(app);
@@ -87,175 +128,237 @@ describe("RED-TEAM HAMMER: WAVE 9 — Archived Patient Secrecy & Audit Log Tampe
 		await registerFilesRoutes(app);
 		await registerDiaryRoutes(app);
 		await registerAuditRoutes(app);
+		await app.ready();
+
+		await purgeFixtureOrganizations([ORG_ID, OTHER_ORG_ID]);
+
+		await withFixtureTenant(ORG_ID, async (tx) => {
+			// Clean prior deletable data if org survived due to append-only audit rows
+			await tx.delete(visitDiaries).where(eq(visitDiaries.organizationId, ORG_ID));
+			await tx.delete(visits).where(eq(visits.organizationId, ORG_ID));
+			await tx.delete(appointments).where(eq(appointments.organizationId, ORG_ID));
+			await tx.delete(attachments).where(eq(attachments.organizationId, ORG_ID));
+			await tx.delete(patientReclamations).where(eq(patientReclamations.organizationId, ORG_ID));
+			await tx.delete(patientArchiveReasonsAndBlacklists).where(eq(patientArchiveReasonsAndBlacklists.organizationId, ORG_ID));
+			await tx.delete(patients).where(eq(patients.organizationId, ORG_ID));
+
+			// Seed organization
+			await tx.insert(organizations).values({
+				id: ORG_ID,
+				name: "Клиника Безопасности Волна 9",
+			}).onConflictDoNothing();
+
+			// Seed users
+			await tx.insert(users).values([
+				{
+					id: DOCTOR_USER_ID,
+					organizationId: ORG_ID,
+					email: "doctor.wave9@dente.pro",
+					role: "doctor",
+					fullName: "Д-р Айболит Клинический",
+					isMedicalWorker: true,
+					canSignMedicalRecords: true,
+					isActive: true,
+				},
+				{
+					id: MARKETER_USER_ID,
+					organizationId: ORG_ID,
+					email: "marketer.wave9@dente.pro",
+					role: "marketer",
+					fullName: "Спамер Маркетолог Рекламович",
+					isMedicalWorker: false,
+					canSignMedicalRecords: false,
+					isActive: true,
+				},
+				{
+					id: INTERN_USER_ID,
+					organizationId: ORG_ID,
+					email: "intern.wave9@dente.pro",
+					role: "intern",
+					fullName: "Стажер Ресепшенов Бездипломный",
+					isMedicalWorker: false,
+					canSignMedicalRecords: false,
+					isActive: true,
+				},
+			]).onConflictDoUpdate({
+				target: users.id,
+				set: {
+					isActive: true,
+					isMedicalWorker: sql`EXCLUDED.is_medical_worker`,
+					canSignMedicalRecords: sql`EXCLUDED.can_sign_medical_records`,
+				},
+			});
+
+			// Seed active patient
+			await tx.insert(patients).values({
+				id: ACTIVE_PATIENT_ID,
+				organizationId: ORG_ID,
+				fullName: "Пациент Живой Активный",
+				phone: "+79991112233",
+				status: "active",
+				notes: "K02.1 Глубокий кариес дентина. Назначено терапевтическое лечение",
+			});
+
+			// Seed archived patient
+			await tx.insert(patients).values({
+				id: ARCHIVED_PATIENT_ID,
+				organizationId: ORG_ID,
+				fullName: "Пациент Списанный В Архив",
+				phone: "+79994445566",
+				status: "archived",
+				notes: "B20 ВИЧ-инфекция, K05.3 Хронический генерализованный пародонтит. Списан в архив в связи со сменой места жительства",
+			});
+
+			// Seed archive reason
+			await tx.insert(patientArchiveReasonsAndBlacklists).values({
+				organizationId: ORG_ID,
+				patientId: ARCHIVED_PATIENT_ID,
+				patientName: "Пациент Списанный В Архив",
+				archiveReason: "Переезд в другой город, отказ от продолжения лечения",
+				isBlacklisted: false,
+				warningBadge: "📁 АРХИВ",
+				archivedBy: DOCTOR_USER_ID,
+			});
+
+			// Seed attachment for archived patient
+			await tx.insert(attachments).values({
+				id: ATTACHMENT_ID,
+				organizationId: ORG_ID,
+				patientId: ARCHIVED_PATIENT_ID,
+				fileName: "ct_scan_archived_patient_3d.dcm",
+				mimeType: "application/dicom",
+				storagePath: "mock/storage/path/ct_scan_archived_patient_3d.dcm",
+				sha256: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+			});
+
+			// Seed reclamation for archived patient
+			await tx.insert(patientReclamations).values({
+				id: RECLAMATION_ID,
+				organizationId: ORG_ID,
+				patientId: ARCHIVED_PATIENT_ID,
+				doctorId: DOCTOR_USER_ID,
+				complicationDetails: "Перфорация дна полости зуба при эндодонтическом лечении",
+				proposedAction: "Закрытие перфорации ProRoot MTA и наблюдение",
+				status: "resolved",
+			});
+
+			// Seed visit & Form 043/у diary for archived patient
+			await tx.insert(visits).values({
+				id: VISIT_ID,
+				organizationId: ORG_ID,
+				patientId: ARCHIVED_PATIENT_ID,
+				status: "signed",
+				complaint: "Острая ноющая боль",
+				objectiveStatus: "Зуб 36 глубокая кариозная полость",
+				diagnosis: "K04.0 Острый пульпит",
+				treatmentPlan: "Экстирпация пульпы, пломбирование каналов",
+			});
+
+			await tx.insert(visitDiaries).values({
+				id: DIARY_ID,
+				organizationId: ORG_ID,
+				visitId: VISIT_ID,
+				anamnesis: "Боли в течение трех дней",
+				statusLocalis: "Полость зуба вскрыта, зондирование резко болезненно",
+				diagnosisIcd10: "K04.0",
+				treatmentDescription: "Депульпирование зуба 36",
+			});
+		});
+
+		await withFixtureTenant(OTHER_ORG_ID, async (tx) => {
+			await tx.insert(organizations).values({
+				id: OTHER_ORG_ID,
+				name: "Чужая клиника изоляции Волна 9",
+			}).onConflictDoNothing();
+			await tx.insert(users).values({
+				id: OTHER_DOCTOR_USER_ID,
+				organizationId: OTHER_ORG_ID,
+				email: "other.doctor.wave9@dente.pro",
+				role: "doctor",
+				fullName: "Чужой Врач Волна 9",
+				isMedicalWorker: true,
+				canSignMedicalRecords: true,
+				isActive: true,
+			}).onConflictDoUpdate({
+				target: users.id,
+				set: {
+					isActive: true,
+					isMedicalWorker: true,
+					canSignMedicalRecords: true,
+				},
+			});
+		});
 
 		const secret = authTokenSecret();
-		clinicToken = signToken({ organizationId: ORG_ID }, secret);
-		doctorToken = signToken(
-			{
+		clinicToken = signToken({ organizationId: ORG_ID, type: "clinic" }, secret, 3600);
+		otherClinicToken = signToken({ organizationId: OTHER_ORG_ID, type: "clinic" }, secret, 3600);
+		doctorToken = (
+			await issueStaffSession({
 				organizationId: ORG_ID,
-				userId: DOCTOR_USER_ID,
-				role: "doctor",
-				clinicalRole: "doctor",
-				canSignMedicalRecords: true,
-			},
-			secret,
-		);
-		marketerToken = signToken(
-			{
+				user: {
+					id: DOCTOR_USER_ID,
+					fullName: "Д-р Айболит Клинический",
+					role: "doctor",
+					isMedicalWorker: true,
+					canSignMedicalRecords: true,
+				},
+			})
+		).staffToken;
+		marketerToken = (
+			await issueStaffSession({
 				organizationId: ORG_ID,
-				userId: MARKETER_USER_ID,
-				role: "marketer",
-				clinicalRole: null,
-				canSignMedicalRecords: false,
-			},
-			secret,
-		);
-		internToken = signToken(
-			{
+				user: {
+					id: MARKETER_USER_ID,
+					fullName: "Спамер Маркетолог Рекламович",
+					role: "marketer",
+					isMedicalWorker: false,
+					canSignMedicalRecords: false,
+				},
+			})
+		).staffToken;
+		internToken = (
+			await issueStaffSession({
 				organizationId: ORG_ID,
-				userId: INTERN_USER_ID,
-				role: "intern",
-				clinicalRole: null,
-				canSignMedicalRecords: false,
-			},
-			secret,
-		);
-
-		try {
-			await withFixtureTenant(ORG_ID, async (tx) => {
-				// Clean prior data if any
-				await tx.delete(visitDiaries).where(eq(visitDiaries.organizationId, ORG_ID));
-				await tx.delete(visits).where(eq(visits.organizationId, ORG_ID));
-				await tx.delete(appointments).where(eq(appointments.organizationId, ORG_ID));
-				await tx.delete(attachments).where(eq(attachments.organizationId, ORG_ID));
-				await tx.delete(patientReclamations).where(eq(patientReclamations.organizationId, ORG_ID));
-				await tx.delete(patientArchiveReasonsAndBlacklists).where(eq(patientArchiveReasonsAndBlacklists.organizationId, ORG_ID));
-				await tx.delete(patients).where(eq(patients.organizationId, ORG_ID));
-
-				// Seed organization
-				await tx.insert(organizations).values({
-					id: ORG_ID,
-					name: "Клиника Безопасности Волна 9",
-				}).onConflictDoNothing();
-
-				// Seed users
-				await tx.insert(users).values([
-					{
-						id: DOCTOR_USER_ID,
-						organizationId: ORG_ID,
-						email: "doctor.wave9@dente.pro",
-						role: "doctor",
-						fullName: "Д-р Айболит Клинический",
-					},
-					{
-						id: MARKETER_USER_ID,
-						organizationId: ORG_ID,
-						email: "marketer.wave9@dente.pro",
-						role: "marketer",
-						fullName: "Спамер Маркетолог Рекламович",
-					},
-					{
-						id: INTERN_USER_ID,
-						organizationId: ORG_ID,
-						email: "intern.wave9@dente.pro",
-						role: "intern",
-						fullName: "Стажер Ресепшенов Бездипломный",
-					},
-				]).onConflictDoNothing();
-
-				// Seed active patient
-				await tx.insert(patients).values({
-					id: ACTIVE_PATIENT_ID,
-					organizationId: ORG_ID,
-					fullName: "Пациент Живой Активный",
-					phone: "+79991112233",
-					status: "active",
-					notes: "K02.1 Глубокий кариес дентина. Назначено терапевтическое лечение",
-				});
-
-				// Seed archived patient
-				await tx.insert(patients).values({
-					id: ARCHIVED_PATIENT_ID,
-					organizationId: ORG_ID,
-					fullName: "Пациент Списанный В Архив",
-					phone: "+79994445566",
-					status: "archived",
-					notes: "B20 ВИЧ-инфекция, K05.3 Хронический генерализованный пародонтит. Списан в архив в связи со сменой места жительства",
-				});
-
-				// Seed archive reason
-				await tx.insert(patientArchiveReasonsAndBlacklists).values({
-					organizationId: ORG_ID,
-					patientId: ARCHIVED_PATIENT_ID,
-					patientName: "Пациент Списанный В Архив",
-					archiveReason: "Переезд в другой город, отказ от продолжения лечения",
-					isBlacklisted: false,
-					warningBadge: "📁 АРХИВ",
-					archivedBy: DOCTOR_USER_ID,
-				});
-
-				// Seed attachment for archived patient
-				await tx.insert(attachments).values({
-					id: ATTACHMENT_ID,
-					organizationId: ORG_ID,
-					patientId: ARCHIVED_PATIENT_ID,
-					fileName: "ct_scan_archived_patient_3d.dcm",
-					mimeType: "application/dicom",
-					storagePath: "mock/storage/path/ct_scan_archived_patient_3d.dcm",
-					sha256: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-				});
-
-				// Seed reclamation for archived patient
-				await tx.insert(patientReclamations).values({
-					id: RECLAMATION_ID,
-					organizationId: ORG_ID,
-					patientId: ARCHIVED_PATIENT_ID,
-					doctorId: DOCTOR_USER_ID,
-					complicationDetails: "Перфорация дна полости зуба при эндодонтическом лечении",
-					proposedAction: "Закрытие перфорации ProRoot MTA и наблюдение",
-					status: "resolved",
-				});
-
-				// Seed visit & Form 043/у diary for archived patient
-				await tx.insert(visits).values({
-					id: VISIT_ID,
-					organizationId: ORG_ID,
-					patientId: ARCHIVED_PATIENT_ID,
-					status: "signed",
-					complaint: "Острая ноющая боль",
-					objectiveStatus: "Зуб 36 глубокая кариозная полость",
-					diagnosis: "K04.0 Острый пульпит",
-					treatmentPlan: "Экстирпация пульпы, пломбирование каналов",
-				});
-
-				await tx.insert(visitDiaries).values({
-					id: DIARY_ID,
-					organizationId: ORG_ID,
-					visitId: VISIT_ID,
-					anamnesis: "Боли в течение трех дней",
-					statusLocalis: "Полость зуба вскрыта, зондирование резко болезненно",
-					diagnosisIcd10: "K04.0",
-					treatmentDescription: "Депульпирование зуба 36",
-				});
-			});
-		} catch (err) {
-			if (isDatabaseUnavailable(err)) {
-				databaseReady = false;
-				console.warn("[WAVE 9 WARN]: PostgreSQL 18 недоступен, тесты базы будут пропущены.");
-			} else {
-				throw err;
-			}
-		}
+				user: {
+					id: INTERN_USER_ID,
+					fullName: "Стажер Ресепшенов Бездипломный",
+					role: "intern",
+					isMedicalWorker: false,
+					canSignMedicalRecords: false,
+				},
+			})
+		).staffToken;
+		otherDoctorToken = (
+			await issueStaffSession({
+				organizationId: OTHER_ORG_ID,
+				user: {
+					id: OTHER_DOCTOR_USER_ID,
+					fullName: "Чужой Врач Волна 9",
+					role: "doctor",
+					isMedicalWorker: true,
+					canSignMedicalRecords: true,
+				},
+			})
+		).staffToken;
 	});
 
 	after(async () => {
-		if (app) await app.close();
-		if (databaseReady) {
-			try {
-				await purgeFixtureOrganizations([ORG_ID]);
-			} catch {
-				// Append-only tables cannot be fully deleted, ignored
+		invalidateStaffSessionCache(DOCTOR_USER_ID, ORG_ID);
+		invalidateStaffSessionCache(MARKETER_USER_ID, ORG_ID);
+		invalidateStaffSessionCache(INTERN_USER_ID, ORG_ID);
+		invalidateStaffSessionCache(OTHER_DOCTOR_USER_ID, OTHER_ORG_ID);
+		try {
+			await purgeFixtureOrganizations([ORG_ID, OTHER_ORG_ID]);
+		} finally {
+			await app?.close();
+			for (const [k, v] of Object.entries(savedEnv)) {
+				if (v === undefined) {
+					Reflect.deleteProperty(process.env, k);
+				} else {
+					process.env[k] = v;
+				}
 			}
+			resetAuthSecretCacheForTests();
 		}
 	});
 
@@ -263,7 +366,6 @@ describe("RED-TEAM HAMMER: WAVE 9 — Archived Patient Secrecy & Audit Log Tampe
 	// АТАКА 1: МАРКЕТОЛОГ ПЫТАЕТСЯ ИЗВЛЕЧЬ МЕДКАРТУ АРХИВИРОВАННОГО ПАЦИЕНТА
 	// =========================================================================
 	test("ATTACK 1: Non-clinical marketer blocked from reading archived patient card", async () => {
-		assert.ok(databaseReady, "PostgreSQL 18 обязан быть доступен для проверки wave9 (152-ФЗ / аудит)");
 
 		// 1. Маркетолог читает АКТИВНОГО пациента -> 200 OK (с усечением диагнозов 152-ФЗ)
 		const activeRes = await app.inject({
@@ -324,7 +426,6 @@ describe("RED-TEAM HAMMER: WAVE 9 — Archived Patient Secrecy & Audit Log Tampe
 	// АТАКА 2: СТАЖЕР / МАРКЕТОЛОГ ПЫТАЕТСЯ СКАЧАТЬ ВЛОЖЕНИЯ АРХИВНОГО ПАЦИЕНТА
 	// =========================================================================
 	test("ATTACK 2: Non-clinical staff blocked from retrieving archived patient attachments", async () => {
-		assert.ok(databaseReady, "PostgreSQL 18 обязан быть доступен для проверки wave9 (152-ФЗ / аудит)");
 
 		// 1. Стажер без клинической роли пытается получить список файлов
 		const internRes = await app.inject({
@@ -389,7 +490,6 @@ describe("RED-TEAM HAMMER: WAVE 9 — Archived Patient Secrecy & Audit Log Tampe
 	// АТАКА 3: МАРКЕТОЛОГ ПЫТАЕТСЯ ИЗВЛЕЧЬ РЕКЛАМАЦИИ И ДЕФЕКТЫ ЛЕЧЕНИЯ
 	// =========================================================================
 	test("ATTACK 3: Non-clinical marketer blocked from reading archived patient reclamations", async () => {
-		assert.ok(databaseReady, "PostgreSQL 18 обязан быть доступен для проверки wave9 (152-ФЗ / аудит)");
 
 		const res = await app.inject({
 			method: "GET",
@@ -433,7 +533,6 @@ describe("RED-TEAM HAMMER: WAVE 9 — Archived Patient Secrecy & Audit Log Tampe
 	// АТАКА 4: НЕКЛИНИЧЕСКИЙ СОТРУДНИК ПЫТАЕТСЯ ОТКРЫТЬ ДНЕВНИК 043/У АРХИВНОГО ПРИЕМА
 	// =========================================================================
 	test("ATTACK 4: Non-clinical staff blocked from reading Form 043/у visit diary", async () => {
-		assert.ok(databaseReady, "PostgreSQL 18 обязан быть доступен для проверки wave9 (152-ФЗ / аудит)");
 
 		const res = await app.inject({
 			method: "GET",
@@ -479,7 +578,7 @@ describe("RED-TEAM HAMMER: WAVE 9 — Archived Patient Secrecy & Audit Log Tampe
 	// =========================================================================
 	// АТАКА 5: ПОПЫТКА УДАЛЕНИЯ ИЛИ ПОДДЕЛКИ ЖУРНАЛОВ АУДИТА ЧЕРЕЗ HTTP API
 	// =========================================================================
-	test("ATTACK 5: HTTP API blocks all mutation and deletion attempts on audit logs", async (t) => {
+	test("ATTACK 5: HTTP API blocks all mutation and deletion attempts on audit logs", async () => {
 		const mutationEndpoints = [
 			{ method: "DELETE" as const, url: "/api/audit/logs" },
 			{ method: "DELETE" as const, url: `/api/audit/logs/${fixtureUuid(NAMESPACE, 99)}` },
@@ -496,8 +595,9 @@ describe("RED-TEAM HAMMER: WAVE 9 — Archived Patient Secrecy & Audit Log Tampe
 				method: target.method,
 				url: target.url,
 				headers: {
-					"x-dente-clinic-token": clinicToken,
-					"x-dente-staff-token": doctorToken,
+					[CLINIC_TOKEN_HEADER]: clinicToken,
+					[STAFF_TOKEN_HEADER]: doctorToken,
+					"idempotency-key": randomUUID(),
 				},
 				payload: { reason: "TAMPERED_BY_ATTACKER" },
 			});
@@ -518,10 +618,8 @@ describe("RED-TEAM HAMMER: WAVE 9 — Archived Patient Secrecy & Audit Log Tampe
 	// АТАКА 6: ПРЯМАЯ ПОПЫТКА DML-СТИРАНИЯ И ПОДДЕЛКИ В БАЗЕ ДАННЫХ (POSTGRESQL 18)
 	// =========================================================================
 	test("ATTACK 6: PostgreSQL 18 append-only gate strictly rejects DELETE and UPDATE on audit tables", async () => {
-		assert.ok(databaseReady, "PostgreSQL 18 обязан быть доступен для проверки wave9 (152-ФЗ / аудит)");
-
 		// Вставляем проверочную запись в audit_events
-		let insertedEventId: string;
+		let insertedEventId = "";
 		await withFixtureTenant(ORG_ID, async (tx) => {
 			const [insertedEvent] = await tx
 				.insert(auditEvents)
@@ -547,12 +645,9 @@ describe("RED-TEAM HAMMER: WAVE 9 — Archived Patient Secrecy & Audit Log Tampe
 					);
 				});
 			},
-			(err: any) => {
-				const code = err.code || err.cause?.code;
-				const message = err.message || "";
-				console.log("\n[RED-TEAM AUDIT 6.1: Direct DELETE audit_events] Rejected with code:", code);
-				// 42501 — insufficient privilege / trigger rejection
-				return code === "42501" || message.includes("42501") || message.includes("AUDIT_APPEND_ONLY");
+			(err: unknown) => {
+				console.log("\n[RED-TEAM AUDIT 6.1: Direct DELETE audit_events] Rejected:", isAppendOnlyPgError(err));
+				return isAppendOnlyPgError(err);
 			},
 			"PostgreSQL 18 обязан отвергнуть DELETE из audit_events кодом 42501!",
 		);
@@ -566,17 +661,15 @@ describe("RED-TEAM HAMMER: WAVE 9 — Archived Patient Secrecy & Audit Log Tampe
 					);
 				});
 			},
-			(err: any) => {
-				const code = err.code || err.cause?.code;
-				const message = err.message || "";
-				console.log("[RED-TEAM AUDIT 6.2: Direct UPDATE audit_events] Rejected with code:", code);
-				return code === "42501" || message.includes("42501") || message.includes("AUDIT_APPEND_ONLY");
+			(err: unknown) => {
+				console.log("[RED-TEAM AUDIT 6.2: Direct UPDATE audit_events] Rejected:", isAppendOnlyPgError(err));
+				return isAppendOnlyPgError(err);
 			},
 			"PostgreSQL 18 обязан отвергнуть UPDATE audit_events кодом 42501!",
 		);
 
 		// Попытка 3: Вставка и проверка clinical_audit_logs
-		let insertedClinicalId: string;
+		let insertedClinicalId = "";
 		await withFixtureTenant(ORG_ID, async (tx) => {
 			const [insertedClinical] = await tx
 				.insert(clinicalAuditLogs)
@@ -602,11 +695,9 @@ describe("RED-TEAM HAMMER: WAVE 9 — Archived Patient Secrecy & Audit Log Tampe
 					);
 				});
 			},
-			(err: any) => {
-				const code = err.code || err.cause?.code;
-				const message = err.message || "";
-				console.log("[RED-TEAM AUDIT 6.3: Direct DELETE clinical_audit_logs] Rejected with code:", code);
-				return code === "42501" || message.includes("42501") || message.includes("AUDIT_APPEND_ONLY");
+			(err: unknown) => {
+				console.log("[RED-TEAM AUDIT 6.3: Direct DELETE clinical_audit_logs] Rejected:", isAppendOnlyPgError(err));
+				return isAppendOnlyPgError(err);
 			},
 			"PostgreSQL 18 обязан отвергнуть DELETE из clinical_audit_logs кодом 42501!",
 		);
@@ -620,15 +711,108 @@ describe("RED-TEAM HAMMER: WAVE 9 — Archived Patient Secrecy & Audit Log Tampe
 					);
 				});
 			},
-			(err: any) => {
-				const code = err.code || err.cause?.code;
-				const message = err.message || "";
-				console.log("[RED-TEAM AUDIT 6.4: Direct UPDATE clinical_audit_logs] Rejected with code:", code);
-				return code === "42501" || message.includes("42501") || message.includes("AUDIT_APPEND_ONLY");
+			(err: unknown) => {
+				console.log("[RED-TEAM AUDIT 6.4: Direct UPDATE clinical_audit_logs] Rejected:", isAppendOnlyPgError(err));
+				return isAppendOnlyPgError(err);
 			},
 			"PostgreSQL 18 обязан отвергнуть UPDATE action в clinical_audit_logs кодом 42501!",
 		);
 
 		console.log("✔ АТАКА 6 ОТБИТА: Ядро PostgreSQL 18 гарантирует неизменность (append-only) журналов на аппаратном уровне СУБД (код 42501).");
+	});
+
+	// =========================================================================
+	// АТАКА 7: UNAUTH / SPOOFED HEADER / FORCE RLS ISOLATION
+	// =========================================================================
+	test("ATTACK 7: FORCE RLS isolation, unauth 401 and spoofed x-organization-id defense", async () => {
+		for (const req of [
+			{ method: "GET" as const, url: `/api/patients/${ARCHIVED_PATIENT_ID}` },
+			{ method: "GET" as const, url: `/api/patients/${ARCHIVED_PATIENT_ID}/attachments` },
+			{ method: "GET" as const, url: `/api/patients/${ARCHIVED_PATIENT_ID}/reclamations` },
+			{ method: "GET" as const, url: `/api/diaries/visit/${VISIT_ID}` },
+			{ method: "DELETE" as const, url: "/api/audit/logs" },
+		]) {
+			const res = await app.inject({
+				method: req.method,
+				url: req.url,
+				headers: {
+					[ORGANIZATION_HEADER]: ORG_ID,
+					organizationid: ORG_ID,
+					...(req.method === "DELETE" ? { "idempotency-key": randomUUID() } : {}),
+				},
+			});
+			assert.equal(res.statusCode, 401, `${req.method} ${req.url}: ${res.body}`);
+		}
+
+		const foreignHeaders = {
+			[CLINIC_TOKEN_HEADER]: otherClinicToken,
+			[STAFF_TOKEN_HEADER]: otherDoctorToken,
+			[ORGANIZATION_HEADER]: ORG_ID,
+			organizationid: ORG_ID,
+		};
+
+		const foreignCard = await app.inject({
+			method: "GET",
+			url: `/api/patients/${ARCHIVED_PATIENT_ID}`,
+			headers: foreignHeaders,
+		});
+		assert.equal(foreignCard.statusCode, 404, foreignCard.body);
+
+		const foreignAttachments = await app.inject({
+			method: "GET",
+			url: `/api/patients/${ARCHIVED_PATIENT_ID}/attachments`,
+			headers: foreignHeaders,
+		});
+		assert.equal(foreignAttachments.statusCode, 404, foreignAttachments.body);
+
+		const foreignDiary = await app.inject({
+			method: "GET",
+			url: `/api/diaries/visit/${VISIT_ID}`,
+			headers: foreignHeaders,
+		});
+		assert.equal(foreignDiary.statusCode, 404, foreignDiary.body);
+
+		const foreignReclamations = await app.inject({
+			method: "GET",
+			url: `/api/patients/${ARCHIVED_PATIENT_ID}/reclamations`,
+			headers: foreignHeaders,
+		});
+		assert.equal(foreignReclamations.statusCode, 404, foreignReclamations.body);
+
+		const tables = [
+			"patients",
+			"attachments",
+			"patient_reclamations",
+			"visit_diaries",
+			"patient_archive_reasons_and_blacklists",
+			"audit_events",
+			"clinical_audit_logs",
+		];
+
+		await withTxLocalRlsTesterRole(
+			{ tenantId: OTHER_ORG_ID, selectTables: tables },
+			async (tx) => {
+				assert.equal((await tx.select({ id: patients.id }).from(patients).where(eq(patients.organizationId, ORG_ID))).length, 0);
+				assert.equal((await tx.select({ id: attachments.id }).from(attachments).where(eq(attachments.organizationId, ORG_ID))).length, 0);
+				assert.equal((await tx.select({ id: patientReclamations.id }).from(patientReclamations).where(eq(patientReclamations.organizationId, ORG_ID))).length, 0);
+				assert.equal((await tx.select({ id: visitDiaries.id }).from(visitDiaries).where(eq(visitDiaries.organizationId, ORG_ID))).length, 0);
+				assert.equal((await tx.select({ id: patientArchiveReasonsAndBlacklists.id }).from(patientArchiveReasonsAndBlacklists).where(eq(patientArchiveReasonsAndBlacklists.organizationId, ORG_ID))).length, 0);
+				assert.equal((await tx.select({ id: auditEvents.id }).from(auditEvents).where(eq(auditEvents.organizationId, ORG_ID))).length, 0);
+				assert.equal((await tx.select({ id: clinicalAuditLogs.id }).from(clinicalAuditLogs).where(eq(clinicalAuditLogs.organizationId, ORG_ID))).length, 0);
+			},
+		);
+
+		await withTxLocalRlsTesterRole(
+			{ tenantId: ORG_ID, selectTables: tables },
+			async (tx) => {
+				assert.ok((await tx.select({ id: patients.id }).from(patients).where(eq(patients.organizationId, ORG_ID))).length >= 2);
+				assert.ok((await tx.select({ id: attachments.id }).from(attachments).where(eq(attachments.organizationId, ORG_ID))).length >= 1);
+				assert.ok((await tx.select({ id: patientReclamations.id }).from(patientReclamations).where(eq(patientReclamations.organizationId, ORG_ID))).length >= 1);
+				assert.ok((await tx.select({ id: visitDiaries.id }).from(visitDiaries).where(eq(visitDiaries.organizationId, ORG_ID))).length >= 1);
+				assert.ok((await tx.select({ id: patientArchiveReasonsAndBlacklists.id }).from(patientArchiveReasonsAndBlacklists).where(eq(patientArchiveReasonsAndBlacklists.organizationId, ORG_ID))).length >= 1);
+				assert.ok((await tx.select({ id: auditEvents.id }).from(auditEvents).where(eq(auditEvents.organizationId, ORG_ID))).length >= 1);
+				assert.ok((await tx.select({ id: clinicalAuditLogs.id }).from(clinicalAuditLogs).where(eq(clinicalAuditLogs.organizationId, ORG_ID))).length >= 1);
+			},
+		);
 	});
 });
