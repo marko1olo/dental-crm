@@ -15,7 +15,7 @@ export const WaybillDetailsEmpty: React.FC<WaybillDetailsEmptyProps> = ({
 	return (
 		<div className="flex-1 flex items-center justify-center" data-testid="waybill-details-empty">
 			<DenteEmptyState
-				icon={<FileText className="w-10 h-10 text-[var(--primary)] opacity-50" strokeWidth={1.5} />}
+				icon={<FileText className="w-10 h-10 text-[var(--primary-text)] opacity-50" strokeWidth={1.5} />}
 				title={
 					isEmpty
 						? "Приход ещё не оформлен"

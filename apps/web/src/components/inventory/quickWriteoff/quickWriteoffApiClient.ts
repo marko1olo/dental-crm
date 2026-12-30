@@ -46,18 +46,41 @@ export async function apiQuickWriteoffCarpules(
 	});
 }
 
+export async function apiQuickWriteoffPackage(
+	ctx: QuickWriteoffApiContext,
+	payload: {
+		readonly packageId: string;
+		readonly quantityMultiplier?: number | undefined;
+		readonly visitId?: string | undefined;
+		readonly notes?: string | undefined;
+		readonly idempotencyKey?: string | undefined;
+	},
+	fetchFn: typeof fetch = fetch,
+) {
+	const headers = {
+		...ctx.getHeaders({ "Content-Type": "application/json" }),
+		"Idempotency-Key": payload.idempotencyKey ?? generateUuidV7(),
+	};
+	return fetchFn(`/api/inventory/${encodeURIComponent(ctx.organizationId)}/quick-writeoff-package`, {
+		method: "POST",
+		headers,
+		body: JSON.stringify({
+			packageId: payload.packageId,
+			...(payload.quantityMultiplier !== undefined ? { quantityMultiplier: payload.quantityMultiplier } : {}),
+			...(payload.visitId !== undefined ? { visitId: payload.visitId } : {}),
+			...(payload.notes !== undefined ? { notes: payload.notes } : {}),
+		}),
+	});
+}
+
 export async function apiQuickWriteoffSterilizationKit(
 	ctx: QuickWriteoffApiContext,
 	options?: { visitId?: string; cabinetId?: string; chairId?: string; notes?: string },
 ) {
-	return fetch(`/api/inventory/${ctx.organizationId}/quick-writeoff-package`, {
-		method: "POST",
-		headers: buildQuickWriteoffHeaders(ctx),
-		body: JSON.stringify({
-			packageId: "sterilization_kit",
-			...(options?.visitId !== undefined ? { visitId: options.visitId } : {}),
-			notes: options?.notes ?? "Быстрое списание: Набор стерилизации: 1 лоток + перчатки",
-		}),
+	return apiQuickWriteoffPackage(ctx, {
+		packageId: "sterilization_kit",
+		...(options?.visitId !== undefined ? { visitId: options.visitId } : {}),
+		notes: options?.notes ?? "Быстрое списание: Набор стерилизации: 1 лоток + перчатки",
 	});
 }
 

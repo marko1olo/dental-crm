@@ -42,7 +42,7 @@ export const BatchWriteoffShiftStats: React.FC<BatchWriteoffShiftStatsProps> = (
 				<div>
 					<span className="text-[11px] text-[var(--muted,#64748b)] font-semibold">Дата смены</span>
 					<div className="font-bold text-[var(--ink,#0f172a)] flex items-center gap-1.5 mt-0.5">
-						<Calendar size={14} className="text-[var(--teal,#0d9488)] shrink-0" />
+						<Calendar size={14} className="text-[var(--teal-text)] shrink-0" />
 						<span>{date}</span>
 					</div>
 				</div>

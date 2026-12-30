@@ -24,11 +24,11 @@ export const TECH_MAP_CATEGORY_COLORS: Record<
 	{ bg: string; text: string; border: string }
 > = {
 	ppe: { bg: "var(--paper-soft)", text: "var(--muted)", border: "var(--line)" },
-	anesthesia: { bg: "var(--teal-soft)", text: "var(--teal)", border: "var(--teal)" },
-	caries: { bg: "var(--teal-soft)", text: "var(--teal)", border: "var(--teal)" },
-	endo: { bg: "var(--teal-soft)", text: "var(--teal)", border: "var(--teal)" },
+	anesthesia: { bg: "var(--teal-soft)", text: "var(--teal-text)", border: "var(--teal-border)" },
+	caries: { bg: "var(--teal-soft)", text: "var(--teal-text)", border: "var(--teal-border)" },
+	endo: { bg: "var(--teal-soft)", text: "var(--teal-text)", border: "var(--teal-border)" },
 	hygiene: { bg: "var(--paper-soft)", text: "var(--ink)", border: "var(--line)" },
-	surgery: { bg: "var(--teal-soft)", text: "var(--teal)", border: "var(--teal)" },
+	surgery: { bg: "var(--teal-soft)", text: "var(--teal-text)", border: "var(--teal-border)" },
 	other: { bg: "var(--paper-soft)", text: "var(--muted)", border: "var(--line)" },
 };
 

@@ -26,6 +26,7 @@ export interface SplitCatalogPanelProps {
 	readonly onAddServiceToStage: (service: CatalogServiceLookupItem, toothNumber: number | null) => void;
 	readonly onApplyBundle?: ((bundleId: string, toothNumber?: number) => void) | undefined;
 	readonly stageItemCountsMap?: Record<string, number> | undefined;
+	readonly organizationId?: string | null | undefined;
 	readonly className?: string | undefined;
 }
 

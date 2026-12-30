@@ -197,7 +197,7 @@ export const InventoryBatchFefoPanel: React.FC<InventoryBatchFefoPanelProps> = (
 								onClick={() => onReceiveItem(item, 1)}
 								title="Оприходовать партию материала на склад"
 								data-testid={`btn-fefo-receive-${item.id}`}
-								leftIcon={<ArrowDownToLine size={12} className="text-[var(--primary)]" />}
+								leftIcon={<ArrowDownToLine size={12} className="text-[var(--primary-text)]" />}
 							>
 								Приход
 							</DenteButton>
@@ -345,9 +345,9 @@ export const InventoryBatchFefoPanel: React.FC<InventoryBatchFefoPanelProps> = (
 						variant="secondary"
 						size="sm"
 						onClick={() => setActiveFilter("all")}
-						className={`dente-filter-chip ${activeFilter === "all" ? "active border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)]" : ""}`}
+						className={`dente-filter-chip ${activeFilter === "all" ? "active border-[var(--teal-border)] bg-[var(--teal-soft)] text-[var(--primary-text)]" : ""}`}
 						data-testid="fefo-filter-all"
-						leftIcon={<Package size={13} className="text-[var(--primary)]" />}
+						leftIcon={<Package size={13} className="text-[var(--primary-text)]" />}
 					>
 						<span>Все партии: </span>
 						<strong className="font-mono">{stats.total}</strong>
@@ -454,7 +454,7 @@ export const InventoryBatchFefoPanel: React.FC<InventoryBatchFefoPanelProps> = (
 			<div className="flex-1 overflow-y-auto p-3">
 				{isLoading ? (
 					<div className="flex items-center justify-center h-48 text-xs text-[var(--ink-muted)] gap-2">
-						<Clock className="animate-spin text-[var(--primary)]" size={18} />
+						<Clock className="animate-spin text-[var(--primary-text)]" size={18} />
 						<span>Загрузка данных партий и сроков годности...</span>
 					</div>
 				) : (

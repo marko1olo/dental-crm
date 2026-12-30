@@ -142,7 +142,7 @@ export const CheckoutSplitPaymentPanel: React.FC<CheckoutSplitPaymentPanelProps>
 		<div className="p-4 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] space-y-3" data-testid="split-tender-panel">
 			<div className="flex items-center justify-between gap-2">
 				<div className="flex items-center gap-2">
-					<Split className="w-4 h-4 text-[var(--primary)] shrink-0" />
+					<Split className="w-4 h-4 text-[var(--primary-text)] shrink-0" />
 					<span className="text-xs font-bold text-[var(--ink)]">Комбинированная оплата (сплит)</span>
 				</div>
 				<span
@@ -242,7 +242,7 @@ export const CheckoutSplitPaymentPanel: React.FC<CheckoutSplitPaymentPanelProps>
 				<div className="p-2.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] space-y-1.5">
 					<div className="flex items-center justify-between">
 						<span className="font-semibold text-[var(--ink)] flex items-center gap-1.5">
-							<CreditCard className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />
+							<CreditCard className="w-3.5 h-3.5 text-[var(--primary-text)] shrink-0" />
 							<span>Карта (POS)</span>
 						</span>
 						<DenteButton
@@ -311,7 +311,7 @@ export const CheckoutSplitPaymentPanel: React.FC<CheckoutSplitPaymentPanelProps>
 				<div className="p-2.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] space-y-1.5">
 					<div className="flex items-center justify-between">
 						<span className="font-semibold text-[var(--ink)] flex items-center gap-1.5">
-							<QrCode className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />
+							<QrCode className="w-3.5 h-3.5 text-[var(--primary-text)] shrink-0" />
 							<span>СБП QR</span>
 						</span>
 						<DenteButton
@@ -375,7 +375,7 @@ export const CheckoutSplitPaymentPanel: React.FC<CheckoutSplitPaymentPanelProps>
 				<div className="p-2.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] space-y-1.5" data-testid="split-row-certificate">
 					<div className="flex items-center justify-between">
 						<span className="font-semibold text-[var(--ink)] flex items-center gap-1.5">
-							<Gift className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />
+							<Gift className="w-3.5 h-3.5 text-[var(--primary-text)] shrink-0" />
 							<span>Сертификат</span>
 						</span>
 						<DenteButton
@@ -424,7 +424,7 @@ export const CheckoutSplitPaymentPanel: React.FC<CheckoutSplitPaymentPanelProps>
 				<div className="p-2.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] space-y-1.5" data-testid="split-row-bonus">
 					<div className="flex items-center justify-between">
 						<span className="font-semibold text-[var(--ink)] flex items-center gap-1.5">
-							<Sparkles className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />
+							<Sparkles className="w-3.5 h-3.5 text-[var(--primary-text)] shrink-0" />
 							<span>Бонусы {patientBonusPoints > 0 ? `(${patientBonusPoints} б.)` : ""}</span>
 						</span>
 						<DenteButton

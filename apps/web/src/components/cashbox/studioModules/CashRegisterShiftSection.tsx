@@ -414,7 +414,7 @@ export const CashRegisterShiftSection: React.FC<CashRegisterShiftSectionProps> =
 
 			{!isShiftActive ? (
 				<div className="p-6 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] text-center space-y-2">
-					<div className="w-12 h-12 mx-auto rounded-full bg-[var(--primary-soft)] text-[var(--primary)] flex items-center justify-center">
+					<div className="w-12 h-12 mx-auto rounded-full bg-[var(--teal-soft)] text-[var(--primary-text)] flex items-center justify-center">
 						<ShieldCheck className="w-6 h-6" />
 					</div>
 					<div className="text-base font-semibold text-[var(--ink)]">Кассовая смена закрыта</div>

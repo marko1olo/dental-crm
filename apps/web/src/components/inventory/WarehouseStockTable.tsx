@@ -409,7 +409,7 @@ export const WarehouseStockTable: React.FC<WarehouseStockTableProps> = ({
 	if (isLoading && items.length === 0) {
 		return (
 			<div className="flex flex-col items-center justify-center p-12 text-[var(--ink-muted)] gap-3 bg-[var(--paper)] rounded-2xl border border-[var(--line)]">
-				<Package className="animate-spin text-[var(--primary)]" size={32} strokeWidth={1.75} />
+				<Package className="animate-spin text-[var(--primary-text)]" size={32} strokeWidth={1.75} />
 				<span className="text-sm font-medium">Загрузка складских остатков...</span>
 			</div>
 		);

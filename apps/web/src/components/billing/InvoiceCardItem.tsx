@@ -51,7 +51,7 @@ export const InvoiceCardItem: React.FC<InvoiceCardItemProps> = (props) => {
 
 	return (
 		<div
-			className="invoice-card rounded-xl border border-[var(--line)] bg-[var(--paper)] p-3 sm:p-3.5 shadow-2xs hover:border-teal-500/30 transition-all flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 relative"
+			className="invoice-card rounded-xl border border-[var(--line)] bg-[var(--paper)] p-3 sm:p-3.5 shadow-2xs hover:border-[var(--teal-border)] transition-all flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 relative"
 			data-testid={`invoice-card-${inv.id}`}
 			style={isMenuOpen ? { zIndex: 30 } : { contentVisibility: "auto", containIntrinsicSize: "1px 48px" }}
 		>
@@ -75,7 +75,7 @@ export const InvoiceCardItem: React.FC<InvoiceCardItemProps> = (props) => {
 						clinicalAutonomy
 						data-testid={`btn-pay-invoice-${inv.id}`}
 						title="Принять оплату (касса / карта / сплит)"
-						leftIcon={<CreditCard className="w-4 h-4 text-[var(--primary)]" />}
+						leftIcon={<CreditCard className="w-4 h-4 text-[var(--primary-text)]" />}
 					>
 						Оплатить
 					</DenteButton>

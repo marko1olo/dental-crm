@@ -32,7 +32,7 @@ export const BatchTrackingItemCard: React.FC<BatchTrackingItemCardProps> = ({
 					? "bg-[var(--bad-bg)] border-[var(--bad-fg)]/30"
 					: isWarning
 						? "bg-[var(--warn-bg)]/50 border-[var(--warn-fg)]/30"
-						: "bg-[var(--paper)] border-[var(--line)] hover:border-[var(--primary)]/40"
+						: "bg-[var(--paper)] border-[var(--line)] hover:border-[var(--teal-border)]"
 			}`}
 			data-testid={`batch-card-${batch.item.id}`}
 		>
@@ -56,7 +56,7 @@ export const BatchTrackingItemCard: React.FC<BatchTrackingItemCardProps> = ({
 										? "text-[var(--warn-fg)]"
 										: isUnknownExpiry
 											? "text-[var(--ink-muted)]"
-											: "text-[var(--primary)]"
+											: "text-[var(--primary-text)]"
 							}
 						/>
 						{hasFormattedExpiration ? <>Годен до <strong>{formattedExpiration}</strong></> : "Срок не указан"}

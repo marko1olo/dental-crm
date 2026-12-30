@@ -18,7 +18,7 @@ export const InstallmentsKpiCards: React.FC<InstallmentsKpiCardsProps> = ({ plan
 		<div className="patient-installments-grid-kpi" data-testid="installments-kpi-bar">
 			<div className="patient-installments-kpi-card">
 				<span className="patient-installments-kpi-label">Сумма договора</span>
-				<span className="patient-installments-kpi-value text-teal-700 dark:text-teal-400">
+				<span className="patient-installments-kpi-value text-[var(--teal-text)]">
 					{formatKopecksRu(plan.totalAmountKopecks)}
 				</span>
 			</div>

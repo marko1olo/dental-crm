@@ -17,6 +17,7 @@ export const SplitCatalogPanel: React.FC<SplitCatalogPanelProps> = ({
 	onAddServiceToStage,
 	onApplyBundle,
 	stageItemCountsMap,
+	organizationId,
 	className = "",
 }) => {
 	const [searchQuery, setSearchQuery] = useState("");
@@ -24,7 +25,7 @@ export const SplitCatalogPanel: React.FC<SplitCatalogPanelProps> = ({
 
 	const effectiveCatalog = useMemo<CatalogServiceLookupItem[]>(() => {
 		if (Array.isArray(catalog) && catalog.length > 0) return catalog;
-		const activeItems = loadCanonicalPricelist();
+		const activeItems = loadCanonicalPricelist(organizationId);
 		return activeItems.map((p) => ({
 			id: p.id,
 			title: p.commercialTitle,
@@ -34,7 +35,7 @@ export const SplitCatalogPanel: React.FC<SplitCatalogPanelProps> = ({
 			order804nCode: p.code804n,
 			active: p.isActive && !p.isArchived,
 		}));
-	}, [catalog]);
+	}, [catalog, organizationId]);
 
 	const availableCategories = useMemo(() => Array.from(new Set(effectiveCatalog.map((it) => it.category).filter(Boolean) as string[])).sort(), [effectiveCatalog]);
 
@@ -77,7 +78,7 @@ export const SplitCatalogPanel: React.FC<SplitCatalogPanelProps> = ({
 							variant="secondary"
 							size="sm"
 							onClick={() => setCategoryFilter("all")}
-							className={`split-cat-chip sm:!h-7 ${categoryFilter === "all" ? "active !bg-[var(--primary-soft)] !text-[var(--primary)] !border-[var(--primary)]" : ""}`}
+							className={`split-cat-chip sm:!h-7 ${categoryFilter === "all" ? "active !bg-[var(--teal-soft)] !text-[var(--primary-text)] !border-[var(--teal-border)]" : ""}`}
 						>
 							Все ({effectiveCatalog.length})
 						</DenteButton>
@@ -87,7 +88,7 @@ export const SplitCatalogPanel: React.FC<SplitCatalogPanelProps> = ({
 								variant="secondary"
 								size="sm"
 								onClick={() => setCategoryFilter(cat)}
-								className={`split-cat-chip sm:!h-7 ${categoryFilter === cat ? "active !bg-[var(--primary-soft)] !text-[var(--primary)] !border-[var(--primary)]" : ""}`}
+								className={`split-cat-chip sm:!h-7 ${categoryFilter === cat ? "active !bg-[var(--teal-soft)] !text-[var(--primary-text)] !border-[var(--teal-border)]" : ""}`}
 							>
 								{cat}
 							</DenteButton>
@@ -107,7 +108,7 @@ export const SplitCatalogPanel: React.FC<SplitCatalogPanelProps> = ({
 						onClick={() => onApplyBundle("hygiene_turnkey", selectedTooth ?? undefined)}
 						className="split-bundle-btn sm:!h-7"
 						data-testid="bundle-quick-hygiene"
-						leftIcon={<Sparkles className="w-3 h-3 text-[var(--primary)]" />}
+						leftIcon={<Sparkles className="w-3 h-3 text-[var(--primary-text)]" />}
 					>
 						Профгигиена
 					</DenteButton>
@@ -117,7 +118,7 @@ export const SplitCatalogPanel: React.FC<SplitCatalogPanelProps> = ({
 						onClick={() => onApplyBundle("caries_light", selectedTooth ?? undefined)}
 						className="split-bundle-btn sm:!h-7"
 						data-testid="bundle-quick-caries"
-						leftIcon={<Sparkles className="w-3 h-3 text-[var(--primary)]" />}
+						leftIcon={<Sparkles className="w-3 h-3 text-[var(--primary-text)]" />}
 					>
 						Кариес под ключ
 					</DenteButton>

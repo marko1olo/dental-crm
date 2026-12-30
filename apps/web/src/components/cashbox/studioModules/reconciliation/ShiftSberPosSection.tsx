@@ -193,7 +193,7 @@ export const ShiftSberPosSection: React.FC<ShiftSberPosSectionProps> = ({
 			data-testid="shift-sber-pos-section"
 		>
 			<div className="font-semibold text-[var(--ink)] flex items-center gap-1.5">
-				<CreditCard className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />
+				<CreditCard className="w-3.5 h-3.5 text-[var(--primary-text)] shrink-0" />
 				<span>Операции на физическом терминале</span>
 			</div>
 

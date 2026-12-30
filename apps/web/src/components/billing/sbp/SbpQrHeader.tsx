@@ -17,7 +17,7 @@ export const SbpQrHeader: React.FC<SbpQrHeaderProps> = ({ status, secondsLeft })
 	return (
 		<div className="flex items-center justify-between gap-2 border-b border-[var(--line,#cbd5e1)] pb-2.5">
 			<div className="flex items-center gap-2">
-				<div className="w-7 h-7 rounded-lg bg-[var(--primary-soft,var(--paper-soft))] text-[var(--primary)] flex items-center justify-center shrink-0">
+				<div className="w-7 h-7 rounded-lg bg-[var(--teal-soft)] text-[var(--primary-text)] flex items-center justify-center shrink-0">
 					<QrCode size={16} />
 				</div>
 				<div>

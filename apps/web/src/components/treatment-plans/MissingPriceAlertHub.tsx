@@ -25,6 +25,7 @@ export interface MissingPriceAlertProps {
 	readonly onApplyBundleBasePrice?: ((itemId: string, basePriceRub: number) => void) | undefined;
 	readonly bundleBasePriceRub?: number | undefined;
 	readonly variant?: "full" | "banner" | "inline" | "compact" | undefined;
+	readonly organizationId?: string | null | undefined;
 	readonly className?: string | undefined;
 }
 
@@ -93,7 +94,7 @@ export const MissingPriceBannerEditingActions: React.FC<MissingPriceBannerEditin
 					onKeyDown={handleKeyDown}
 					placeholder="0"
 					containerClassName="!w-28"
-					className="!h-8 !px-2.5 text-xs font-sans tabular-nums font-bold !border-[var(--teal,#0d9488)]"
+					className="!h-8 !px-2.5 text-xs font-sans tabular-nums font-bold !border-[var(--teal-border)]"
 					data-testid={`full-price-input-${itemId}`}
 					aria-label="Цена процедуры в рублях"
 				/>
@@ -114,7 +115,7 @@ export const MissingPriceBannerEditingActions: React.FC<MissingPriceBannerEditin
 				variant="secondary"
 				size="sm"
 				onClick={handleSavePrice}
-				className="sm:!h-8 !border-[var(--primary)]/40 !text-[var(--primary)] !bg-[var(--primary-soft)]"
+				className="sm:!h-8 !border-[var(--teal-border)] !text-[var(--primary-text)] !bg-[var(--teal-soft)]"
 				data-testid={`full-price-save-btn-${itemId}`}
 				title="Сохранить цену (Enter)"
 				leftIcon={<Check className="w-3.5 h-3.5" />}
@@ -160,7 +161,7 @@ export const MissingPriceBannerActionButtons: React.FC<MissingPriceBannerActionB
 				className="sm:!h-8"
 				data-testid={`full-price-edit-btn-${item.id}`}
 				title="Указать договорную стоимость услуги"
-				leftIcon={<Coins className="w-3.5 h-3.5 text-[var(--primary)]" />}
+				leftIcon={<Coins className="w-3.5 h-3.5 text-[var(--primary-text)]" />}
 			>
 				Указать цену
 			</DenteButton>
@@ -170,7 +171,7 @@ export const MissingPriceBannerActionButtons: React.FC<MissingPriceBannerActionB
 					variant="secondary"
 					size="sm"
 					onClick={onApplyBasePrice}
-					className="sm:!h-8 !text-[var(--primary)] !bg-[var(--primary-soft)] !border-[var(--primary)]/30"
+					className="sm:!h-8 !text-[var(--primary-text)] !bg-[var(--teal-soft)] !border-[var(--teal-border)]"
 					data-testid={`full-base-price-btn-${item.id}`}
 					title={`Применить базовую цену из каталога (${(basePrice ?? 0).toLocaleString("ru-RU")} ₽)`}
 					leftIcon={<PackageCheck className="w-3.5 h-3.5" />}
@@ -246,7 +247,7 @@ export const MissingPriceBannerAlert: React.FC<MissingPriceBannerAlertProps> = (
 			data-testid={`missing-price-alert-${item.id}`}
 		>
 			<div className="flex items-center gap-2.5 min-w-0">
-				<div className="p-1.5 rounded-lg bg-[var(--teal)]/10 text-[var(--teal)] shrink-0">
+				<div className="p-1.5 rounded-lg bg-[var(--teal-soft)] text-[var(--teal-text)] shrink-0">
 					<Coins size={15} />
 				</div>
 				<div className="flex flex-col min-w-0">
@@ -299,7 +300,7 @@ export const MissingPriceInlineAlert: React.FC<MissingPriceInlineAlertProps> = (
 			className={`missing-price-alert-inline inline-flex items-center gap-2 px-2.5 py-1 rounded-xl text-xs font-medium border transition-colors bg-[var(--paper-soft)] border-[var(--line)] text-[var(--ink)] shadow-2xs ${className}`.trim()}
 			data-testid={`missing-price-alert-${item.id}`}
 		>
-			<Coins size={14} className="text-[var(--teal,#0d9488)] shrink-0" />
+			<Coins size={14} className="text-[var(--teal-text)] shrink-0" />
 
 			{isEditing ? (
 				<MissingPriceInlineEditor
@@ -326,7 +327,7 @@ export const MissingPriceInlineAlert: React.FC<MissingPriceInlineAlertProps> = (
 						className="sm:!h-7"
 						data-testid={`inline-price-edit-btn-${item.id}`}
 						title="Ввести цену вручную"
-						leftIcon={<Edit3 className="w-3 h-3 text-[var(--primary)]" />}
+						leftIcon={<Edit3 className="w-3 h-3 text-[var(--primary-text)]" />}
 					>
 						Указать цену
 					</DenteButton>
@@ -336,7 +337,7 @@ export const MissingPriceInlineAlert: React.FC<MissingPriceInlineAlertProps> = (
 							variant="secondary"
 							size="sm"
 							onClick={onApplyBasePrice}
-							className="sm:!h-7 !text-[var(--primary)] !bg-[var(--primary-soft)] !border-[var(--primary)]/30"
+							className="sm:!h-7 !text-[var(--primary-text)] !bg-[var(--teal-soft)] !border-[var(--teal-border)]"
 							data-testid={`inline-base-price-btn-${item.id}`}
 							title={`Применить базовую цену каталога (${(basePrice ?? 0).toLocaleString("ru-RU")} ₽)`}
 							leftIcon={<PackageCheck className="w-3 h-3" />}
@@ -388,6 +389,7 @@ export const MissingPriceAlert: React.FC<MissingPriceAlertProps> = ({
 	onApplyBundleBasePrice,
 	bundleBasePriceRub,
 	variant = "inline",
+	organizationId,
 	className = "",
 }) => {
 	const state = useMissingPriceAlert({
@@ -403,7 +405,7 @@ export const MissingPriceAlert: React.FC<MissingPriceAlertProps> = ({
 		if (item.currentCatalogPriceRub && item.currentCatalogPriceRub > 0) return item.currentCatalogPriceRub;
 		const catalogCode = (item.serviceCode || item.code804n || "").trim().toUpperCase();
 		if (catalogCode) {
-			const activePricelist = loadCanonicalPricelist();
+			const activePricelist = loadCanonicalPricelist(organizationId);
 			const matched = activePricelist.find(
 				(p) =>
 					p.isActive &&
@@ -417,7 +419,7 @@ export const MissingPriceAlert: React.FC<MissingPriceAlertProps> = ({
 			}
 		}
 		return undefined;
-	}, [bundleBasePriceRub, item.unitPriceRub, item.currentCatalogPriceRub, item.serviceCode, item.code804n]);
+	}, [bundleBasePriceRub, item.unitPriceRub, item.currentCatalogPriceRub, item.serviceCode, item.code804n, organizationId]);
 
 	const handleApplyBasePrice = () => {
 		if (!resolvedBasePrice || resolvedBasePrice <= 0) return;

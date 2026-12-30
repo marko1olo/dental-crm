@@ -183,7 +183,7 @@ export const CashRegisterTapeSection: React.FC<CashRegisterTapeSectionProps> = (
 					data-testid="cashbox-sbp-refund-panel"
 				>
 					<div className="font-semibold text-[var(--ink)] flex items-center gap-1.5">
-						<QrCode className="w-4 h-4 text-[var(--primary)] shrink-0" />
+						<QrCode className="w-4 h-4 text-[var(--primary-text)] shrink-0" />
 						<span>Возврат и проверка платежа СБП</span>
 					</div>
 

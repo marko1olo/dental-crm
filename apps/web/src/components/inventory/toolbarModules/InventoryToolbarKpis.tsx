@@ -15,7 +15,7 @@ export const InventoryToolbarKpis: React.FC<InventoryToolbarKpisProps> = ({
 			</span>
 			<span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[var(--paper-soft)] border border-[var(--line)] text-[11px] font-medium shrink-0 whitespace-nowrap">
 				Дефицит:{" "}
-				<strong className={lowStockCount > 0 ? "text-rose-600 dark:text-rose-400 font-bold" : "text-[var(--primary)] font-bold"}>
+				<strong className={lowStockCount > 0 ? "text-rose-600 dark:text-rose-400 font-bold" : "text-[var(--primary-text)] font-bold"}>
 					{lowStockCount}
 				</strong>
 			</span>

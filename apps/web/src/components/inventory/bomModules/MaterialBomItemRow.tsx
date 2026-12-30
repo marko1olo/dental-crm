@@ -68,7 +68,7 @@ export function MaterialBomItemRow({
 				<strong className="text-[var(--ink)] pl-1">{rule.itemName}</strong>
 			</td>
 			<td>
-				<span className="font-bold text-[var(--primary)] font-mono tabular-nums">
+				<span className="font-bold text-[var(--primary-text)] font-mono tabular-nums">
 					{qty !== null ? qty.toLocaleString("ru-RU", { maximumFractionDigits: 4 }) : "—"}
 				</span>
 			</td>

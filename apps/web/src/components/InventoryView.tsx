@@ -208,7 +208,7 @@ const InventoryViewInner: React.FC<InventoryViewProps> = ({
 					data-testid="mobile-inventory-loading-skeleton"
 				>
 					<div className="flex items-center gap-2 text-sm font-medium text-[var(--ink-muted)]">
-						<Loader2 className="w-4 h-4 shrink-0 animate-spin text-[var(--primary)]" aria-hidden="true" />
+						<Loader2 className="w-4 h-4 shrink-0 animate-spin text-[var(--primary-text)]" aria-hidden="true" />
 						<span>Загружаем остатки склада</span>
 					</div>
 					<div className="space-y-2.5">

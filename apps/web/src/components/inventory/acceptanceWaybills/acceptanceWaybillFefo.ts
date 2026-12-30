@@ -63,7 +63,7 @@ export function calculateFefoStatus(
 	return {
 		fefoStatus: "fresh",
 		badgeLabelRu: `Годен: ${days} дн. (> 6 мес.)`,
-		hexColor: "var(--teal, #0d9488)",
+		hexColor: "var(--teal)",
 		bgSoft: "rgba(13, 148, 136, 0.12)",
 		daysRemaining: days,
 	};

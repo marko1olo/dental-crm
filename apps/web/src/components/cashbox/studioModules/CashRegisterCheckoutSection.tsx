@@ -212,14 +212,14 @@ export const CashRegisterCheckoutSection: React.FC<CashRegisterCheckoutSectionPr
 				<div
 					className="p-3 rounded-xl border flex items-center justify-between gap-3 text-xs"
 					style={{
-						background: "var(--primary-soft)",
-						borderColor: "var(--primary)",
+						background: "var(--teal-surface)",
+						borderColor: "var(--teal-border)",
 						color: "var(--ink)",
 					}}
 					data-testid="cashbox-dms-split-badge"
 				>
 					<div className="flex items-center gap-2">
-						<span className="font-bold text-[var(--primary)]">Полис ДМС:</span>
+						<span className="font-bold text-[var(--primary-text)]">Полис ДМС:</span>
 						<span>
 							{appliedDmsSplit.insurerName || "Страховая компания"} покрывает{" "}
 							<span className="dente-money font-sans tabular-nums">{formatKopecksToRub(appliedDmsSplit.dmsKopecks)}</span>
@@ -232,7 +232,7 @@ export const CashRegisterCheckoutSection: React.FC<CashRegisterCheckoutSectionPr
 					</div>
 					<div className="font-semibold text-right">
 						Доплата на кассе:{" "}
-						<span className="dente-money font-bold font-sans tabular-nums text-[var(--primary)]">
+						<span className="dente-money font-bold font-sans tabular-nums text-[var(--primary-text)]">
 							{formatKopecksToRub(appliedDmsSplit.patientKopecks)}
 						</span>
 					</div>
@@ -382,7 +382,11 @@ export const CashRegisterCheckoutSection: React.FC<CashRegisterCheckoutSectionPr
 					</div>
 				) : effectiveTotalKopecks === 0n ? (
 					<div className="text-xs text-[var(--ink-muted)] mt-0 sm:mt-0.5">
-						{isFreeCheckoutAmountEditable ? "Введите сумму выше для оплаты" : "Свободный чек кассы"}
+						{isFreeCheckoutAmountEditable
+							? "Введите сумму выше для оплаты"
+							: invoiceId
+								? "У счёта нулевая сумма — задайте цену в счёте или отметьте гарантию"
+								: "Свободный чек кассы"}
 					</div>
 				) : (
 					<div className="hidden sm:block text-xs text-[var(--ink-muted)] mt-0.5">

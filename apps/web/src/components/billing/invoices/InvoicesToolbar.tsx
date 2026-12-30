@@ -53,7 +53,7 @@ export const InvoicesToolbarMoreMenu: React.FC<InvoicesToolbarMoreMenuProps> = (
 			clinicalAutonomy
 			className="md:hidden w-full justify-start max-md:min-h-[44px]"
 			data-testid="btn-invoices-open-shift-mobile"
-			leftIcon={<ShieldCheck className="w-4 h-4 text-[var(--primary)] shrink-0" />}
+			leftIcon={<ShieldCheck className="w-4 h-4 text-[var(--primary-text)] shrink-0" />}
 		>
 			Смена
 		</DenteButton>
@@ -68,7 +68,7 @@ export const InvoicesToolbarMoreMenu: React.FC<InvoicesToolbarMoreMenuProps> = (
 				clinicalAutonomy
 				className="md:hidden w-full justify-start max-md:min-h-[44px]"
 				data-testid="btn-invoices-open-fiscal-control-mobile"
-				leftIcon={<FileCheck2 className="w-4 h-4 text-[var(--primary)] shrink-0" />}
+				leftIcon={<FileCheck2 className="w-4 h-4 text-[var(--primary-text)] shrink-0" />}
 			>
 				Сверка и чеки
 			</DenteButton>
@@ -83,7 +83,7 @@ export const InvoicesToolbarMoreMenu: React.FC<InvoicesToolbarMoreMenuProps> = (
 			clinicalAutonomy
 			className="md:hidden w-full justify-start max-md:min-h-[44px]"
 			data-testid="btn-invoices-open-installments-mobile"
-			leftIcon={<Clock className="w-4 h-4 text-[var(--primary)] shrink-0" />}
+			leftIcon={<Clock className="w-4 h-4 text-[var(--primary-text)] shrink-0" />}
 		>
 			Рассрочки
 		</DenteButton>
@@ -97,7 +97,7 @@ export const InvoicesToolbarMoreMenu: React.FC<InvoicesToolbarMoreMenuProps> = (
 			clinicalAutonomy
 			className="w-full justify-start max-md:min-h-[44px]"
 			data-testid="btn-print-invoices-registry"
-			leftIcon={<Printer className="w-4 h-4 text-[var(--primary)] shrink-0" />}
+			leftIcon={<Printer className="w-4 h-4 text-[var(--primary-text)] shrink-0" />}
 		>
 			Печать реестра
 		</DenteButton>
@@ -135,7 +135,7 @@ export const InvoicesToolbar: React.FC<InvoicesToolbarProps> = ({
 		>
 			<div className="flex items-center justify-between gap-2 min-w-0">
 				<div className="flex items-center gap-2 font-semibold text-sm text-[var(--ink)] shrink-0 whitespace-nowrap">
-					<Receipt size={16} className="text-[var(--primary)] shrink-0" />
+					<Receipt size={16} className="text-[var(--primary-text)] shrink-0" />
 					<span>Счета и акты</span>
 				</div>
 
@@ -159,7 +159,7 @@ export const InvoicesToolbar: React.FC<InvoicesToolbarProps> = ({
 						clinicalAutonomy
 						data-testid="btn-invoices-open-cash-drawer"
 						title="Касса"
-						leftIcon={<Wallet className="w-4 h-4 text-[var(--primary)]" />}
+						leftIcon={<Wallet className="w-4 h-4 text-[var(--primary-text)]" />}
 					>
 						<span className="hidden sm:inline">Касса</span>
 					</DenteButton>
@@ -171,7 +171,7 @@ export const InvoicesToolbar: React.FC<InvoicesToolbarProps> = ({
 							onClick={onOpenShift}
 							clinicalAutonomy
 							data-testid="btn-invoices-open-shift-modal"
-							leftIcon={<ShieldCheck className="w-4 h-4 text-[var(--primary)]" />}
+							leftIcon={<ShieldCheck className="w-4 h-4 text-[var(--primary-text)]" />}
 						>
 							Смена
 						</DenteButton>
@@ -182,7 +182,7 @@ export const InvoicesToolbar: React.FC<InvoicesToolbarProps> = ({
 								onClick={onOpenFiscalControl}
 								clinicalAutonomy
 								data-testid="btn-invoices-open-fiscal-control"
-								leftIcon={<FileCheck2 className="w-4 h-4 text-[var(--primary)]" />}
+								leftIcon={<FileCheck2 className="w-4 h-4 text-[var(--primary-text)]" />}
 							>
 								Сверка и чеки
 							</DenteButton>
@@ -193,7 +193,7 @@ export const InvoicesToolbar: React.FC<InvoicesToolbarProps> = ({
 							onClick={onOpenInstallments}
 							clinicalAutonomy
 							data-testid="btn-invoices-open-installments"
-							leftIcon={<Clock className="w-4 h-4 text-[var(--primary)]" />}
+							leftIcon={<Clock className="w-4 h-4 text-[var(--primary-text)]" />}
 						>
 							Рассрочки
 						</DenteButton>

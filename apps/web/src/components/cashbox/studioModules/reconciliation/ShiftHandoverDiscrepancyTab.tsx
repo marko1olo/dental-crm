@@ -135,7 +135,7 @@ export const ShiftHandoverDiscrepancyTab: React.FC<ShiftHandoverDiscrepancyTabPr
 			<div className="p-3 rounded-xl bg-[var(--paper)] border border-[var(--line)] space-y-2.5">
 				<div className="flex flex-wrap items-center justify-between gap-2">
 					<div className="font-semibold text-[var(--ink)] flex items-center gap-1.5">
-						<Scale className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />
+						<Scale className="w-3.5 h-3.5 text-[var(--primary-text)] shrink-0" />
 						<span>Акт расхождения при передаче смены</span>
 					</div>
 					{deltaKopecks !== null ? (

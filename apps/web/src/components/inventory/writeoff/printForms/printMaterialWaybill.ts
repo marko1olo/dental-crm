@@ -55,7 +55,7 @@ export function generateMaterialWaybillHtml(
 	.title { text-align: center; font-weight: 700; font-size: 13pt; margin: 10px 0 4px 0; color: #0f172a; }
 	.date { text-align: center; font-size: 10pt; color: #475569; margin-bottom: 10px; }
 	table { width: 100%; border-collapse: collapse; margin: 10px 0; font-size: 8.5pt; }
-	th { border: 1px solid #94a3b8; padding: 6px; background: #f1f5f9; font-size: 8pt; text-align: center; font-weight: 600; color: #1e293b; }
+	th { border: 1px solid #94a3b8; padding: 6px; background: #f1f5f9; font-size: 8pt; text-align: center; font-weight: 600; color: #0f172a; }
 	.signs { display: flex; justify-content: space-between; margin-top: 24px; padding-top: 12px; border-top: 1px dashed #cbd5e1; font-size: 9pt; }
 </style></head><body>
 	<div class="header">

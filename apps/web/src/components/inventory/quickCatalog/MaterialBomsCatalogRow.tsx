@@ -21,7 +21,7 @@ export const MaterialBomsCatalogRow: React.FC<MaterialBomsCatalogRowProps> = ({
 	return (
 		<DenteCard
 			padding="sm"
-			className={isTop ? "border-[var(--primary)] bg-[var(--primary-soft)]/25" : undefined}
+			className={isTop ? "border-[var(--teal-border)] bg-[var(--teal-surface)]" : undefined}
 		>
 			<div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
 				<div className="min-w-0 flex-1 space-y-1">

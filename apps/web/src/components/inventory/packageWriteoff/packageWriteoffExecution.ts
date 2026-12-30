@@ -4,6 +4,7 @@ import { clientLogger } from "../../../services/logging/clientLogger.js";
 import { parseStrictFiniteNumber } from "../../../utils/strictNumberParsing.js";
 import { showToast } from "../../GlobalToast.js";
 import { getInventoryClinicTodayYmd } from "../clinicDateHelpers.js";
+import { apiQuickWriteoffPackage } from "../quickWriteoff/quickWriteoffApiClient.js";
 import type {
 	PackageWriteOffOptions,
 	PackageWriteOffResult,
@@ -85,19 +86,20 @@ export async function handlePackageWriteOff(
 		].filter(Boolean);
 
 		try {
-			const res = await options.fetchFn(`/api/inventory/${options.organizationId}/quick-writeoff-package`, {
-				method: "POST",
-				headers: denteClinicalMutationHeaders({
-					"Content-Type": "application/json",
-					"Idempotency-Key": generateUuidV7(),
-				}),
-				body: JSON.stringify({
+			const res = await apiQuickWriteoffPackage(
+				{
+					organizationId: options.organizationId,
+					getHeaders: denteClinicalMutationHeaders,
+				},
+				{
 					packageId: pkg.id,
 					quantityMultiplier: multiplier,
 					...(options.visitId !== undefined ? { visitId: options.visitId } : {}),
 					notes: notesParts.join("; "),
-				}),
-			});
+					idempotencyKey: generateUuidV7(),
+				},
+				options.fetchFn,
+			);
 			if (!res.ok) {
 				clientLogger.warn(
 					"[packageWriteoffExecution] Сервер вернул ошибку при быстром списании пакета",

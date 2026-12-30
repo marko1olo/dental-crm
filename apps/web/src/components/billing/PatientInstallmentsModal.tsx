@@ -49,7 +49,7 @@ export const PatientInstallmentsModal: React.FC<PatientInstallmentsModalProps> =
 					<div className="patient-installments-header">
 						<div className="flex flex-col gap-0.5 min-w-0">
 							<div className="flex items-center gap-2">
-								<Wallet className="w-4 h-4 text-[var(--primary)] shrink-0" />
+								<Wallet className="w-4 h-4 text-[var(--primary-text)] shrink-0" />
 								<span className="font-semibold text-sm text-[var(--ink)]" id="modal-title">
 									Внутренняя рассрочка клиники (0%)
 								</span>

@@ -157,7 +157,7 @@ export const ConsumablesBatchWriteoffModal: React.FC<ConsumablesBatchWriteoffMod
 			testId={isClinicalMode ? "clinical-writeoff-modal" : "consumables-batch-writeoff-modal"}
 			closeOnBackdrop={!isSubmitting}
 			headerActions={
-				<span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--primary)]/15 text-[var(--primary)] border border-[var(--primary)]/30">
+				<span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--teal-soft)] text-[var(--primary-text)] border border-[var(--teal-border)]">
 					{isClinicalMode ? "Норма расхода (по техкартам)" : "Списание по техкартам"}
 				</span>
 			}
@@ -192,7 +192,7 @@ export const ConsumablesBatchWriteoffModal: React.FC<ConsumablesBatchWriteoffMod
 											{srv.serviceCode && <span className="font-mono text-[11px] px-1.5 py-0.5 rounded bg-[var(--line)]/50">{srv.serviceCode}</span>}
 											<span>{srv.serviceTitle || srv.serviceName || "Стоматологическая услуга"}</span>
 										</div>
-										{srv.toothNumber && <span className="font-semibold text-[var(--primary)]">Зуб №{srv.toothNumber}</span>}
+										{srv.toothNumber && <span className="font-semibold text-[var(--primary-text)]">Зуб №{srv.toothNumber}</span>}
 									</div>
 								))}
 							</div>

@@ -405,7 +405,7 @@ export const CashRegisterFiscalSagaPanel: React.FC<CashRegisterFiscalSagaPanelPr
 						return (
 							<div className="flex items-center justify-between gap-2">
 								<div className="flex items-center gap-2">
-									<WifiOff className="w-4 h-4 text-[var(--primary)] shrink-0" />
+									<WifiOff className="w-4 h-4 text-[var(--primary-text)] shrink-0" />
 									<span className="font-bold text-[var(--ink)]">Резерв автономной кассы</span>
 									<DenteBadge tone={expiredCount > 0 && activeCount === 0 ? "warning" : "info"}>
 										{activeCount > 0

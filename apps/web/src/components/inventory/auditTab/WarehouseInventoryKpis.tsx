@@ -24,8 +24,8 @@ export const WarehouseInventoryKpis: React.FC<{ totals: InventoryAuditTotals }> 
 			</div>
 
 			<div className="p-2.5 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] flex flex-col">
-				<span className="text-[11px] font-medium text-[var(--primary)]">Фактический баланс</span>
-				<span className="text-lg font-bold text-[var(--primary)] leading-tight mt-0.5">{money(kopecksToRubles(totals.totalActualCostKopecks))}</span>
+				<span className="text-[11px] font-medium text-[var(--primary-text)]">Фактический баланс</span>
+				<span className="text-lg font-bold text-[var(--primary-text)] leading-tight mt-0.5">{money(kopecksToRubles(totals.totalActualCostKopecks))}</span>
 				<span className="text-[11px] text-[var(--muted)]">По результатам сверки</span>
 			</div>
 		</div>

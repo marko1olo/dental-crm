@@ -76,13 +76,13 @@
 }
 
 .warehouse-soft-overdraft-banner.overdraft {
-	background: rgba(245, 158, 11, 0.1);
-	border-color: rgba(245, 158, 11, 0.3);
-	color: #78350f;
+	background: var(--warn-bg);
+	border-color: var(--warn-line);
+	color: var(--warn-fg);
 }
 
 .warehouse-soft-overdraft-banner.normal {
-	background: rgba(13, 148, 136, 0.1);
-	border-color: rgba(13, 148, 136, 0.3);
-	color: #134e4a;
+	background: var(--teal-surface);
+	border-color: var(--teal-border);
+	color: var(--primary-text);
 }

@@ -48,7 +48,7 @@ export function MaterialBomServiceCard({
 				render: (rule) => {
 					const { qty } = computeMaterialBomRuleMetrics(rule);
 					return (
-						<span className="font-bold font-mono tabular-nums text-[var(--primary)]">
+						<span className="font-bold font-mono tabular-nums text-[var(--primary-text)]">
 							{qty !== null ? qty.toLocaleString("ru-RU", { maximumFractionDigits: 4 }) : "—"}
 						</span>
 					);
@@ -188,7 +188,7 @@ export function MaterialBomServiceCard({
 									</div>
 									<div className="text-xs text-[var(--ink-muted)] mt-0.5 tabular-nums">
 										Норма:{" "}
-										<strong className="text-[var(--primary)]">
+										<strong className="text-[var(--primary-text)]">
 											{qty !== null ? qty : "—"}
 										</strong>{" "}
 										{qty !== null ? unitLabel : null}

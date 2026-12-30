@@ -22,7 +22,7 @@ export const WaybillsListTable: React.FC<WaybillsListTableProps> = ({
 				{waybills.length === 0 ? (
 					<div className="flex-1 flex items-center justify-center" data-testid="waybills-empty-state">
 							<DenteEmptyState
-								icon={<Truck className="w-10 h-10 text-[var(--primary)] opacity-50" strokeWidth={1.5} />}
+								icon={<Truck className="w-10 h-10 text-[var(--primary-text)] opacity-50" strokeWidth={1.5} />}
 								title={
 									totalWaybillsCount === 0
 										? "Накладных пока нет"
@@ -70,7 +70,7 @@ export const WaybillsListTable: React.FC<WaybillsListTableProps> = ({
 									}}
 									className={`cursor-pointer text-xs ${
 										isSelected
-											? "border-[var(--primary)] bg-[var(--primary-soft)]/30"
+											? "border-[var(--teal-border)] bg-[var(--teal-surface)]"
 											: ""
 									}`}
 									data-testid={`waybill-item-${wb.id}`}

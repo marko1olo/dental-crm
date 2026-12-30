@@ -310,7 +310,7 @@ export const CheckoutPaymentMethods: React.FC<CheckoutPaymentMethodsProps> = ({
 						onClick={() => setShowMoreMethods((prev) => !prev)}
 						className={`px-2.5 sm:px-3 max-[769px]:min-h-[44px] max-[769px]:h-11 min-[769px]:min-h-[36px] min-[769px]:h-9 rounded-xl justify-center text-xs font-medium [&>span]:overflow-visible ${
 							showMoreMethods || isSecondaryMethod
-								? "border-[var(--primary)]/50 text-[var(--primary)]"
+								? "border-[var(--teal-border)] text-[var(--primary-text)]"
 								: "text-[var(--ink-muted)]"
 						}`}
 					>
@@ -333,7 +333,7 @@ export const CheckoutPaymentMethods: React.FC<CheckoutPaymentMethodsProps> = ({
 
 			{method === "card" && (
 				<div className="py-1 px-2.5 sm:py-1.5 sm:px-3 rounded-xl border border-[var(--line-subtle)] bg-[var(--paper-soft)] flex items-center gap-2 text-xs text-[var(--ink-muted)]" data-testid="card-pos-panel">
-					<CreditCard className="w-4 h-4 text-[var(--primary)] shrink-0" />
+					<CreditCard className="w-4 h-4 text-[var(--primary-text)] shrink-0" />
 					<span>Оплата картой через терминал</span>
 				</div>
 			)}
@@ -354,7 +354,7 @@ export const CheckoutPaymentMethods: React.FC<CheckoutPaymentMethodsProps> = ({
 				<div className="p-4 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] space-y-3" data-testid="installment-tender-panel">
 					<div className="flex items-center justify-between gap-2">
 						<div className="flex items-center gap-2">
-							<ShieldCheck className="w-4 h-4 text-[var(--primary)] shrink-0" />
+							<ShieldCheck className="w-4 h-4 text-[var(--primary-text)] shrink-0" />
 							<span className="text-xs font-bold text-[var(--ink)]">Беспроцентная рассрочка 0% для пациента</span>
 						</div>
 						<span className="text-xs font-bold text-[var(--success-ink)]">0 ₽ переплаты</span>
@@ -387,7 +387,7 @@ export const CheckoutPaymentMethods: React.FC<CheckoutPaymentMethodsProps> = ({
 					</div>
 					<div className="p-2.5 rounded-lg bg-[var(--paper)] border border-[var(--line)] flex items-center justify-between text-xs gap-2">
 						<span className="text-[var(--ink-muted)]">Банки-партнёры: Т-Банк, Сбербанк, ОТП</span>
-						<span className="text-xs font-semibold text-[var(--primary)]">Одобрение онлайн за 2 минуты</span>
+						<span className="text-xs font-semibold text-[var(--primary-text)]">Одобрение онлайн за 2 минуты</span>
 					</div>
 				</div>
 			)}
@@ -426,7 +426,7 @@ export const CheckoutPaymentMethods: React.FC<CheckoutPaymentMethodsProps> = ({
 				<div className="p-3.5 sm:p-4 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] space-y-2.5" data-testid="certificate-tender-panel">
 					<div className="flex items-center justify-between gap-2">
 						<span className="text-xs font-bold text-[var(--ink)] flex items-center gap-2">
-							<Gift className="w-4 h-4 text-[var(--primary)] shrink-0" />
+							<Gift className="w-4 h-4 text-[var(--primary-text)] shrink-0" />
 							<span>Оплата подарочным сертификатом клиники</span>
 						</span>
 						<span className="h-6 px-2 text-xs font-medium rounded-full inline-flex items-center bg-[var(--paper)] border border-[var(--line)] text-[var(--ink-muted)] shrink-0">

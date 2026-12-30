@@ -49,7 +49,7 @@ export const InstallmentsQuickPaySubView: React.FC<InstallmentsQuickPaySubViewPr
 		<div className="p-4 bg-[var(--paper-soft)] border-b border-[var(--line)]" data-testid="section-quick-pay">
 			<div className="flex items-center justify-between mb-3">
 				<span className="font-bold text-xs tracking-normal text-[var(--ink)] flex items-center gap-1.5">
-					<CreditCard className="w-3.5 h-3.5 text-[var(--primary)]" />
+					<CreditCard className="w-3.5 h-3.5 text-[var(--primary-text)]" />
 					<span>Внести взнос по рассрочке</span>
 				</span>
 				<DenteButton variant="ghost" size="sm" onClick={onCancel} clinicalAutonomy>

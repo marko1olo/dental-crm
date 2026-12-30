@@ -39,7 +39,7 @@ export const InstallmentsHeader: React.FC<InstallmentsHeaderProps> = ({
 				<div className="flex flex-col gap-0.5 min-w-0">
 					<div className="flex items-center gap-2 flex-wrap">
 						<span className="font-bold text-sm text-[var(--ink)] flex items-center gap-1.5" id="modal-title">
-							<Wallet className="w-4 h-4 text-[var(--primary)] shrink-0" />
+							<Wallet className="w-4 h-4 text-[var(--primary-text)] shrink-0" />
 							<span>Внутренняя рассрочка клиники (0%)</span>
 						</span>
 						<span className="text-xs text-[var(--ink-muted)]">•</span>

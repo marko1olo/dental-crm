@@ -79,7 +79,7 @@ export const InvoiceCardContextMenu: React.FC<InvoiceCardContextMenuProps> = (pr
 				className="w-full justify-start"
 				role="menuitem"
 				data-testid={`menu-print-act-${inv.id}`}
-				leftIcon={<FileText className="w-3.5 h-3.5 text-[var(--primary)]" />}
+				leftIcon={<FileText className="w-3.5 h-3.5 text-[var(--primary-text)]" />}
 			>
 				Акт выполненных услуг
 			</DenteButton>
@@ -93,7 +93,7 @@ export const InvoiceCardContextMenu: React.FC<InvoiceCardContextMenuProps> = (pr
 					className="w-full justify-start"
 					role="menuitem"
 					data-testid={`menu-print-receipt-${inv.id}`}
-					leftIcon={<Receipt className="w-3.5 h-3.5 text-[var(--primary)]" />}
+					leftIcon={<Receipt className="w-3.5 h-3.5 text-[var(--primary-text)]" />}
 				>
 					Кассовый чек / Квитанция
 				</DenteButton>
@@ -108,7 +108,7 @@ export const InvoiceCardContextMenu: React.FC<InvoiceCardContextMenuProps> = (pr
 					className="w-full justify-start"
 					role="menuitem"
 					data-testid={`menu-split-pay-${inv.id}`}
-					leftIcon={<CreditCard className="w-3.5 h-3.5 text-[var(--primary)]" />}
+					leftIcon={<CreditCard className="w-3.5 h-3.5 text-[var(--primary-text)]" />}
 				>
 					Сплит-оплата (нал + карта)
 				</DenteButton>
@@ -123,7 +123,7 @@ export const InvoiceCardContextMenu: React.FC<InvoiceCardContextMenuProps> = (pr
 					className="w-full justify-start"
 					role="menuitem"
 					data-testid={`menu-bank-installment-${inv.id}`}
-					leftIcon={<QrCode className="w-3.5 h-3.5 text-[var(--primary)]" />}
+					leftIcon={<QrCode className="w-3.5 h-3.5 text-[var(--primary-text)]" />}
 				>
 					Банковская рассрочка (QR)
 				</DenteButton>
@@ -167,7 +167,7 @@ export const InvoiceCardContextMenu: React.FC<InvoiceCardContextMenuProps> = (pr
 				className="w-full justify-start"
 				role="menuitem"
 				data-testid={`menu-fns-deduction-${inv.id}`}
-				leftIcon={<FileCheck className="w-3.5 h-3.5 text-[var(--primary)]" />}
+				leftIcon={<FileCheck className="w-3.5 h-3.5 text-[var(--primary-text)]" />}
 			>
 				Справка на налоговый вычет
 			</DenteButton>

@@ -39,7 +39,7 @@ export const InventoryServiceUsagePanel: React.FC<InventoryServiceUsagePanelProp
 			{/* Верхняя компактная плашка заголовка */}
 			<div className="px-5 py-2.5 bg-[var(--paper-soft)] border-b border-[var(--line)] flex flex-wrap items-center justify-between gap-2 shrink-0">
 				<div className="flex items-center gap-2">
-					<Layers size={16} className="text-[var(--primary)] shrink-0" />
+					<Layers size={16} className="text-[var(--primary-text)] shrink-0" />
 					<div className="flex flex-col">
 						<span className="text-sm font-semibold text-[var(--ink)]">
 							Технологические карты процедур
@@ -73,7 +73,7 @@ export const InventoryServiceUsagePanel: React.FC<InventoryServiceUsagePanelProp
 					<Suspense
 						fallback={
 							<div className="p-8 text-center text-xs text-[var(--ink-muted)] flex items-center justify-center gap-2">
-								<Clock className="animate-spin text-[var(--primary)]" size={16} />
+								<Clock className="animate-spin text-[var(--primary-text)]" size={16} />
 								<span>Загрузка технологических карт</span>
 							</div>
 						}

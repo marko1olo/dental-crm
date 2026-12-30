@@ -53,8 +53,8 @@
 
 .acceptance-input:focus,
 .acceptance-select:focus {
-	border-color: var(--teal, #0d9488);
-	box-shadow: 0 0 0 2px rgba(13, 148, 136, 0.2);
+	border-color: var(--teal);
+	box-shadow: 0 0 0 2px color-mix(in srgb, var(--teal) 20%, transparent);
 }
 
 /* Presets Toolbar (Canonical Dental Materials) */
@@ -98,12 +98,12 @@
 }
 
 .acceptance-preset-chip:hover {
-	background: var(--teal-soft, rgba(13, 148, 136, 0.12));
-	border-color: var(--teal, #0d9488);
+	background: var(--teal-soft);
+	border-color: var(--teal-border);
 	color: var(--teal-text);
 }
 .acceptance-preset-chip--accent {
-	background: var(--teal-soft, rgba(13, 148, 136, 0.1));
-	border-color: var(--teal, #0d9488);
+	background: var(--teal-soft);
+	border-color: var(--teal-border);
 	color: var(--teal-text);
 }

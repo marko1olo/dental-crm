@@ -39,8 +39,8 @@
 .material-boms-service-code {
 	padding: 4px 8px;
 	border-radius: 6px;
-	background: var(--teal-soft, rgba(20, 184, 166, 0.12));
-	color: var(--primary-text, #0f766e);
+	background: var(--teal-soft);
+	color: var(--primary-text);
 	font-size: 13px;
 	font-weight: 700;
 	font-family: ui-monospace, monospace;

@@ -72,7 +72,7 @@ export const InvoiceCardIdentity: React.FC<InvoiceCardIdentityProps> = ({
 					{methodLabel && (
 						<>
 							<span>•</span>
-							<span className="text-teal-700 dark:text-teal-400 font-medium">{methodLabel}</span>
+							<span className="text-[var(--teal-text)] font-medium">{methodLabel}</span>
 						</>
 					)}
 				</div>

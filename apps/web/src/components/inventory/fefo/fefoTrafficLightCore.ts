@@ -102,7 +102,7 @@ export function getExpiryTrafficLight(
 		status: "normal", color: "teal", daysLeft, isBlocked: false,
 		labelRu: `Годен до ${readable}`,
 		badgeTextRu: `Срок в норме (${Math.round(daysLeft / 30)} мес)`,
-		className: "text-[var(--primary-text,#0f766e)] dark:text-teal-300 bg-[var(--teal-surface)] border-[var(--teal-soft)]",
+		className: "text-[var(--primary-text)] bg-[var(--teal-surface)] border-[var(--teal-border)]",
 	};
 }
 

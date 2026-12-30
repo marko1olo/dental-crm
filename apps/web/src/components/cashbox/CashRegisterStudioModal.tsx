@@ -202,6 +202,8 @@ export const CashRegisterStudioModal: React.FC<CashRegisterStudioModalProps> = (
 						visitId={props.visitId}
 						effectiveTotalKopecks={state.effectiveTotalKopecks}
 						baseDueKopecks={state.baseDueKopecks}
+						// Keep !props.invoiceId: backend acquireLockAndReplayStage.ts:242-265 rejects 0n invoice payments
+						// (when !isAdvanceDeposit) with 409 invoice_already_paid.
 						isFreeCheckoutAmountEditable={state.rawBaseDueKopecks === 0n && !props.invoiceId && !state.appliedDmsSplit}
 						onChangeBaseDueKopecks={state.setCustomBaseDueKopecks}
 						isWarranty={state.isWarranty}

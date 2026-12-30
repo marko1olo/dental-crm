@@ -72,7 +72,7 @@ export const InventoryToolbarIdentity: React.FC<InventoryToolbarIdentityProps> =
 	return (
 		<div className="flex items-center gap-2 sm:gap-2.5 flex-nowrap shrink-0 min-w-0 max-w-full">
 			<div className="flex items-center gap-1.5 font-bold text-xs sm:text-sm text-[var(--ink)] shrink-0">
-				<Package className="w-4 h-4 text-[var(--primary)] shrink-0" strokeWidth={1.75} />
+				<Package className="w-4 h-4 text-[var(--primary-text)] shrink-0" strokeWidth={1.75} />
 				<span>Склад</span>
 			</div>
 

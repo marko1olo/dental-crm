@@ -426,7 +426,7 @@ export const W18FiscalArmorWorkspace: React.FC<W18FiscalArmorWorkspaceProps> = (
 						<span className="hidden sm:inline">К счетам</span>
 					</DenteButton>
 					<div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
-						<ShieldCheck className="w-4 h-4 text-[var(--primary)] shrink-0" />
+						<ShieldCheck className="w-4 h-4 text-[var(--primary-text)] shrink-0" />
 						<h2 className="text-sm sm:text-base font-semibold text-[var(--ink)] leading-snug whitespace-nowrap m-0">
 							<span className="sm:hidden">Фискальный контроль</span>
 							<span className="hidden sm:inline">Фискальный контроль и сверка</span>
@@ -763,7 +763,7 @@ export const W18FiscalArmorWorkspace: React.FC<W18FiscalArmorWorkspaceProps> = (
 											className="p-4 rounded-xl bg-[var(--paper)] border border-[var(--line)] space-y-2"
 										>
 											<div className="flex items-center gap-2 text-sm font-semibold text-[var(--ink)]">
-												<Building2 className="w-4 h-4 text-[var(--primary)] shrink-0" />
+												<Building2 className="w-4 h-4 text-[var(--primary-text)] shrink-0" />
 												<span className="truncate">{c.clinicName}</span>
 											</div>
 											<div className="flex items-center justify-between text-xs text-[var(--ink-muted)]">
@@ -812,7 +812,7 @@ export const W18FiscalArmorWorkspace: React.FC<W18FiscalArmorWorkspaceProps> = (
 							className="p-4 sm:p-5 rounded-xl bg-[var(--paper)] border border-[var(--line)] space-y-4"
 						>
 							<div className="flex items-center gap-2 text-sm font-semibold text-[var(--ink)]">
-								<ArrowLeftRight className="w-4 h-4 text-[var(--primary)] shrink-0" />
+								<ArrowLeftRight className="w-4 h-4 text-[var(--primary-text)] shrink-0" />
 								<span>Межфилиальная проводка</span>
 							</div>
 

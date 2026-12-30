@@ -38,7 +38,7 @@ function SectionLoading({ label }: { readonly label: string }): React.ReactEleme
 			className="flex items-center justify-center gap-2.5 p-10 rounded-xl border border-[var(--line)] bg-[var(--paper)] text-sm text-[var(--ink-muted)]"
 			aria-busy="true"
 		>
-			<Loader2 className="w-4 h-4 animate-spin shrink-0 text-[var(--primary)]" strokeWidth={1.75} />
+			<Loader2 className="w-4 h-4 animate-spin shrink-0 text-[var(--primary-text)]" strokeWidth={1.75} />
 			<span>{label}</span>
 		</div>
 	);

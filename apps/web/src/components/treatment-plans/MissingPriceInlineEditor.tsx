@@ -46,7 +46,7 @@ export const MissingPriceInlineEditor: React.FC<MissingPriceInlineEditorProps> =
 					onKeyDown={handleKeyDown}
 					placeholder="0"
 					containerClassName="!w-24"
-					className="!h-7 !px-2 text-xs font-sans tabular-nums font-bold !border-[var(--primary,#0d9488)]"
+					className="!h-7 !px-2 text-xs font-sans tabular-nums font-bold !border-[var(--teal-border)]"
 					data-testid={`inline-price-input-${itemId}`}
 					aria-label="Цена услуги в рублях"
 				/>
@@ -67,7 +67,7 @@ export const MissingPriceInlineEditor: React.FC<MissingPriceInlineEditorProps> =
 				variant="secondary"
 				size="sm"
 				onClick={handleSavePrice}
-				className="sm:!h-7 !border-[var(--primary)]/40 !text-[var(--primary)] !bg-[var(--primary-soft)]"
+				className="sm:!h-7 !border-[var(--teal-border)] !text-[var(--primary-text)] !bg-[var(--teal-soft)]"
 				title="Сохранить цену (Enter)"
 				data-testid={`inline-price-save-btn-${itemId}`}
 				leftIcon={<Check className="w-3.5 h-3.5" />}

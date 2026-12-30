@@ -241,7 +241,7 @@ export const CashRegisterPatientAdvancePanel: React.FC<CashRegisterPatientAdvanc
 			<div className="flex flex-wrap items-center justify-between gap-2">
 				<div className="flex flex-wrap items-center gap-2 min-w-0">
 					<span className="inline-flex items-center gap-1 font-semibold text-[var(--ink)]">
-						<Wallet className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />
+						<Wallet className="w-3.5 h-3.5 text-[var(--primary-text)] shrink-0" />
 						<span>Аванс:</span>
 						<span className="dente-money font-sans tabular-nums">{formatKopecksToRub(patientDepositKopecks)}</span>
 					</span>
@@ -258,7 +258,7 @@ export const CashRegisterPatientAdvancePanel: React.FC<CashRegisterPatientAdvanc
 					)}
 					{(patientFamilyBalanceKopecks > 0n || familySummary) && (
 						<span className="inline-flex items-center gap-1 text-[var(--ink-muted)]" data-testid="cashbox-family-group-summary">
-							<Users className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />
+							<Users className="w-3.5 h-3.5 text-[var(--primary-text)] shrink-0" />
 							<span>{familySummary?.name || familyGroupName || "Семейный счёт"}:</span>
 							<span className="dente-money font-sans tabular-nums font-semibold text-[var(--ink)]">
 								{formatKopecksToRub(patientFamilyBalanceKopecks)}

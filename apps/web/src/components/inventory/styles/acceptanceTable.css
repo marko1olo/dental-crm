@@ -83,7 +83,7 @@
 }
 
 .acceptance-table-input:focus {
-	border-color: var(--teal, #0d9488);
+	border-color: var(--teal);
 }
 
 /* FEFO Badges */

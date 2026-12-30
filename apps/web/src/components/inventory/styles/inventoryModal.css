@@ -54,8 +54,8 @@
 	width: 38px;
 	height: 38px;
 	border-radius: 8px;
-	background: var(--primary, #0d9488);
-	color: #ffffff;
+	background: var(--primary);
+	color: var(--primary-fg);
 	flex-shrink: 0;
 }
 
@@ -111,8 +111,8 @@
 	line-height: 1.2;
 	color: var(--ink);
 }
-.warehouse-kpi-value.surplus { color: #059669; }
-.warehouse-kpi-value.shortage { color: #dc2626; }
+.warehouse-kpi-value.surplus { color: var(--ok-fg); }
+.warehouse-kpi-value.shortage { color: var(--bad-fg); }
 
 .warehouse-inventory-scroll-body {
 	flex: 1;

@@ -24,6 +24,7 @@ export interface TreatmentPlanSplitViewProps {
 	readonly onExecuteCopilot?: (() => void) | undefined;
 	readonly isCopilotExecuting?: boolean | undefined;
 	readonly onApplyClinicalBundle?: ((bundleId: string, toothNumber?: number) => void) | undefined;
+	readonly organizationId?: string | null | undefined;
 	readonly className?: string | undefined;
 }
 
@@ -45,6 +46,7 @@ export const TreatmentPlanSplitView: React.FC<TreatmentPlanSplitViewProps> = ({
 	onExecuteCopilot,
 	isCopilotExecuting,
 	onApplyClinicalBundle,
+	organizationId,
 	className = "",
 }) => {
 	const {
@@ -63,6 +65,7 @@ export const TreatmentPlanSplitView: React.FC<TreatmentPlanSplitViewProps> = ({
 			<div className="split-view-catalog-col">
 				<SplitCatalogPanel
 					catalog={catalog}
+					organizationId={organizationId}
 					activeStageNumber={activeStage?.stageNumber ?? 1}
 					activeStageTitle={activeStage?.title ?? "Текущий этап"}
 					selectedTooth={selectedTooth}

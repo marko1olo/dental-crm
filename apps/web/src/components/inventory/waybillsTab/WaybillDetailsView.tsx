@@ -89,7 +89,7 @@ export const WaybillDetailsView: React.FC<WaybillDetailsViewProps> = ({
 					<span>Итого к оплате: </span>
 					<DenteMoney
 						kopecks={waybill.totals.totalCostKopecks}
-						className="text-sm font-bold text-[var(--primary)]"
+						className="text-sm font-bold text-[var(--primary-text)]"
 					/>
 				</div>
 			</div>

@@ -317,7 +317,7 @@ export const ShiftSberbankGatewayTab: React.FC<ShiftSberbankGatewayTabProps> = (
 
 			<div className="p-3 rounded-xl bg-[var(--paper)] border border-[var(--line)] space-y-2.5">
 				<div className="font-semibold text-[var(--ink)] flex items-center gap-1.5">
-					<CreditCard className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />
+					<CreditCard className="w-3.5 h-3.5 text-[var(--primary-text)] shrink-0" />
 					<span>Онлайн-оплата через Сбербанк</span>
 				</div>
 
@@ -392,7 +392,7 @@ export const ShiftSberbankGatewayTab: React.FC<ShiftSberbankGatewayTabProps> = (
 								href={createdPayment.formUrl}
 								target="_blank"
 								rel="noopener noreferrer"
-								className="inline-flex items-center gap-1 text-[var(--primary)] hover:underline break-all"
+								className="inline-flex items-center gap-1 text-[var(--primary-text)] hover:underline break-all"
 							>
 								<span>Открыть платёжную форму</span>
 								<ExternalLink className="w-3 h-3 shrink-0" />

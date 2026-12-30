@@ -48,15 +48,15 @@
 
 .warehouse-category-pill:hover {
 	color: var(--ink);
-	border-color: var(--primary, #3b82f6);
+	border-color: var(--primary);
 }
 
 .warehouse-category-pill.active {
-	background: var(--primary, #3b82f6);
-	color: #ffffff;
-	border-color: var(--primary, #3b82f6);
+	background: var(--primary);
+	color: var(--primary-fg);
+	border-color: var(--primary);
 	font-weight: 600;
-	box-shadow: 0 1px 3px rgba(59, 130, 246, 0.3);
+	box-shadow: 0 1px 3px color-mix(in srgb, var(--primary) 30%, transparent);
 }
 
 .warehouse-category-badge {

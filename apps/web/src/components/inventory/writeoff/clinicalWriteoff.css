@@ -95,11 +95,11 @@
 }
 .cw-btn:active { transform: scale(0.98); }
 .cw-btn-primary {
-	background: var(--teal, #0d9488);
-	color: #ffffff;
-	box-shadow: 0 4px 12px rgba(13, 148, 136, 0.25);
+	background: var(--primary);
+	color: var(--primary-fg);
+	box-shadow: 0 4px 12px color-mix(in srgb, var(--primary) 25%, transparent);
 }
-.cw-btn-primary:hover { background: var(--teal-dark, #0f766e); }
+.cw-btn-primary:hover { background: var(--primary-hover); }
 .cw-btn-secondary {
 	background: var(--paper-soft, #f1f5f9);
 	color: var(--ink, #0f172a);
@@ -161,9 +161,9 @@
 	transition: all 0.15s;
 }
 .cw-chip-btn:hover {
-	background: var(--teal-surface, rgba(13, 148, 136, 0.1));
-	color: var(--primary-text, #0f766e);
-	border-color: var(--teal, #0d9488);
+	background: var(--teal-surface);
+	color: var(--primary-text);
+	border-color: var(--teal-border);
 }
 [data-theme="dark"] .cw-chip-btn {
 	background: var(--paper-soft);
@@ -202,9 +202,9 @@
 	border-radius: 8px;
 	font-size: 0.75rem;
 	font-weight: 700;
-	background: var(--teal-surface, rgba(13, 148, 136, 0.1));
-	color: var(--primary-text, #0f766e);
-	border: 1px solid var(--line, rgba(13, 148, 136, 0.2));
+	background: var(--teal-surface);
+	color: var(--primary-text);
+	border: 1px solid var(--teal-border);
 }
 
 .cw-tooth-badge {
@@ -233,27 +233,15 @@
 }
 
 .cw-warning-amber {
-	background: #fffbeb;
-	color: #92400e;
-	border: 1px solid #fde68a;
+	background: var(--warn-bg);
+	color: var(--warn-fg);
+	border: 1px solid var(--warn-line);
 }
 
 .cw-warning-red {
-	background: var(--bad-bg, #fef2f2);
-	color: var(--bad-fg, #b91c1c);
-	border: 1px solid #fecaca;
-}
-
-[data-theme="dark"] .cw-warning-amber {
-	background: rgba(245, 158, 11, 0.12);
-	color: #fbbf24;
-	border: 1px solid rgba(245, 158, 11, 0.3);
-}
-
-[data-theme="dark"] .cw-warning-red {
-	background: rgba(239, 68, 68, 0.12);
-	color: #f87171;
-	border: 1px solid rgba(239, 68, 68, 0.3);
+	background: var(--bad-bg);
+	color: var(--bad-fg);
+	border: 1px solid var(--bad-line);
 }
 /**
  * ============================================================================
@@ -299,13 +287,8 @@
 	gap: 12px;
 	padding: 16px 20px;
 	border-radius: 14px;
-	background: var(--teal-surface, rgba(13, 148, 136, 0.06));
-	border: 1px solid var(--line, rgba(13, 148, 136, 0.2));
-}
-
-[data-theme="dark"] .cw-summary-bar {
-	background: rgba(13, 148, 136, 0.12);
-	border-color: rgba(13, 148, 136, 0.3);
+	background: var(--teal-surface);
+	border: 1px solid var(--teal-border);
 }
 
 @media (max-width: 800px) {

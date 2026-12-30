@@ -36,7 +36,7 @@ export const InstallmentsReminderSubView: React.FC<InstallmentsReminderSubViewPr
 		<div className="p-4 bg-[var(--paper-soft)] border-b border-[var(--line)]" data-testid="section-reminder-preview">
 			<div className="flex items-center justify-between mb-2">
 				<span className="font-bold text-xs tracking-normal text-[var(--ink)] flex items-center gap-1.5">
-					<MessageSquare className="w-3.5 h-3.5 text-[var(--primary)]" />
+					<MessageSquare className="w-3.5 h-3.5 text-[var(--primary-text)]" />
 					<span>Автоматическое напоминание пациенту</span>
 				</span>
 				<DenteButton variant="ghost" size="sm" onClick={onCancel} clinicalAutonomy>

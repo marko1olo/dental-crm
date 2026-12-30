@@ -287,7 +287,7 @@ export const CashRegisterManualCorrectionPanel: React.FC<CashRegisterManualCorre
 
 					<div className="space-y-2">
 						<div className="font-semibold text-[var(--ink)] flex items-center gap-1.5">
-							<FileCheck2 className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />
+							<FileCheck2 className="w-3.5 h-3.5 text-[var(--primary-text)] shrink-0" />
 							<span>Чек коррекции</span>
 						</div>
 						{taxationLoadWarning && (
@@ -394,7 +394,7 @@ export const CashRegisterManualCorrectionPanel: React.FC<CashRegisterManualCorre
 
 					<div className="pt-2 border-t border-[var(--line-subtle)] space-y-2">
 						<div className="font-semibold text-[var(--ink)] flex items-center gap-1.5">
-							<RotateCcw className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />
+							<RotateCcw className="w-3.5 h-3.5 text-[var(--primary-text)] shrink-0" />
 							<span>Повторная печать чека по платежу</span>
 						</div>
 						<div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">

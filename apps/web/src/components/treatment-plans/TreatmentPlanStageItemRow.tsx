@@ -26,6 +26,7 @@ export interface TreatmentPlanStageItemRowProps {
 	readonly onRemoveItem?: ((itemId: string) => void) | undefined;
 	readonly onKeepAgreedPrice?: ((itemId: string) => void) | undefined;
 	readonly onReplaceWithCatalogItem?: ((itemId: string, newCatalogPriceRub?: number) => void) | undefined;
+	readonly organizationId?: string | null | undefined;
 }
 
 export const TreatmentPlanStageItemRow: React.FC<TreatmentPlanStageItemRowProps> = ({
@@ -42,6 +43,7 @@ export const TreatmentPlanStageItemRow: React.FC<TreatmentPlanStageItemRowProps>
 	onRemoveItem,
 	onKeepAgreedPrice,
 	onReplaceWithCatalogItem,
+	organizationId,
 }) => {
 	const isLabOrderEligible = checkIsLabOrderEligible(item);
 	const catalogPrice = currentCatalogPriceRub !== undefined ? currentCatalogPriceRub : item.currentCatalogPriceRub;
@@ -88,6 +90,7 @@ export const TreatmentPlanStageItemRow: React.FC<TreatmentPlanStageItemRowProps>
 			{(item.requiresManualPricing || item.priceRub === 0) && (
 				<MissingPriceAlert
 					item={item}
+					organizationId={organizationId}
 					onUpdatePrice={onUpdateItemPrice}
 					onUpdateItem={onUpdateItem}
 					variant="full"

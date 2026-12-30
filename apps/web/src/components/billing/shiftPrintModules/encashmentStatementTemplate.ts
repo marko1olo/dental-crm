@@ -41,7 +41,7 @@ export function generateEncashmentStatementHtml(stmt: EncashmentStatementData): 
 
 	<div style="margin-top: 16px; padding: 12px; border: 1px solid #cbd5e1; border-radius: 6px; background-color: #f8fafc;">
 		<div style="font-weight: 600; font-size: 10pt; color: #0f766e; margin-bottom: 6px;">Сведения о передаче вложений:</div>
-		<div style="font-size: 9.5pt; color: #334155; line-height: 1.5;">
+		<div style="font-size: 9.5pt; color: #0f172a; line-height: 1.5;">
 			Денежные средства вложены в опломбированный сейф-пакет <strong>№ ${escapeHtml(stmt.bagNumber || "б/н")}</strong> (индикаторная пломба <strong>№ ${escapeHtml(stmt.sealNumber || "б/н")}</strong>).
 			Целостность защитных элементов подтверждена ответственным лицом при сдаче.
 		</div>

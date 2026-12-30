@@ -40,5 +40,5 @@
 }
 
 .nurse-carpule-filter-chip:hover {
-	border-color: #0d9488;
+	border-color: var(--teal-border);
 }

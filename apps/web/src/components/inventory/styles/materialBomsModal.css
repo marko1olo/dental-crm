@@ -82,7 +82,7 @@
 
 .material-boms-form-select:focus,
 .material-boms-form-input:focus {
-	border-color: var(--teal, #14b8a6);
+	border-color: var(--teal-border);
 }
 
 .material-boms-chips-row {
@@ -105,8 +105,8 @@
 }
 
 .material-boms-chip:hover {
-	background: var(--teal-soft, rgba(20, 184, 166, 0.15));
-	color: var(--primary-text, #0f766e);
+	background: var(--teal-soft);
+	color: var(--primary-text);
 }
 
 .material-boms-modal-footer {

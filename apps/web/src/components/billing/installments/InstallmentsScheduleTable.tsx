@@ -111,7 +111,7 @@ export const InstallmentsScheduleTable: React.FC<InstallmentsScheduleTableProps>
 				header: "Чек и оплата",
 				render: (item) =>
 					item.fiscalReceiptNumber ? (
-						<div className="flex items-center gap-1 font-mono text-xs text-[var(--primary)]">
+						<div className="flex items-center gap-1 font-mono text-xs text-[var(--primary-text)]">
 							<Receipt className="w-3.5 h-3.5 shrink-0" />
 							<span>{item.fiscalReceiptNumber}</span>
 							{item.paidAtIso && (
@@ -146,7 +146,7 @@ export const InstallmentsScheduleTable: React.FC<InstallmentsScheduleTableProps>
 							clinicalAutonomy
 							data-testid={`btn-pay-item-${item.paymentNumber}`}
 							title="Принять взнос и пробить чек"
-							leftIcon={<Check className="w-3.5 h-3.5 text-[var(--primary)]" />}
+							leftIcon={<Check className="w-3.5 h-3.5 text-[var(--primary-text)]" />}
 						>
 							Оплатить
 						</DenteButton>
@@ -201,7 +201,7 @@ export const InstallmentsScheduleTable: React.FC<InstallmentsScheduleTableProps>
 										onClick={() => onInitiateQuickPay(item.id)}
 										clinicalAutonomy
 										data-testid={`btn-pay-item-${item.paymentNumber}`}
-										leftIcon={<Check className="w-3.5 h-3.5 text-[var(--primary)]" />}
+										leftIcon={<Check className="w-3.5 h-3.5 text-[var(--primary-text)]" />}
 									>
 										Оплатить
 									</DenteButton>

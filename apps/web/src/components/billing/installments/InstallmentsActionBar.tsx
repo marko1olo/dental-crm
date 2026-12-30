@@ -42,7 +42,7 @@ export const InstallmentsActionBar: React.FC<InstallmentsActionBarProps> = ({
 					onClick={() => setActiveSubView(activeSubView === "create_preset" ? "schedule" : "create_preset")}
 					clinicalAutonomy
 					data-testid="btn-open-create-preset"
-					leftIcon={<Plus className="w-3.5 h-3.5 text-[var(--primary)]" />}
+					leftIcon={<Plus className="w-3.5 h-3.5 text-[var(--primary-text)]" />}
 				>
 					Новый договор
 				</DenteButton>

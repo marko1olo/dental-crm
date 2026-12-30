@@ -63,7 +63,7 @@ export function generateDisposalActHtml(
 	.act-title { text-align: center; font-weight: 700; font-size: 13pt; margin: 10px 0 4px 0; color: #0f172a; }
 	.act-date { text-align: center; font-size: 10pt; color: #475569; margin-bottom: 10px; }
 	table { width: 100%; border-collapse: collapse; margin: 10px 0; font-size: 8.5pt; }
-	th { border: 1px solid #94a3b8; padding: 6px; background: #f1f5f9; font-size: 8pt; text-align: center; font-weight: 600; color: #1e293b; }
+	th { border: 1px solid #94a3b8; padding: 6px; background: #f1f5f9; font-size: 8pt; text-align: center; font-weight: 600; color: #0f172a; }
 	.signatures-row { display: flex; justify-content: space-between; margin-top: 24px; padding-top: 12px; border-top: 1px dashed #cbd5e1; font-size: 9pt; }
 </style></head><body>
 	<div class="header-flex">
@@ -79,7 +79,7 @@ export function generateDisposalActHtml(
 			<tr style="font-weight: bold; background: #f8fafc;"><td colspan="6" style="border: 1px solid #cbd5e1; text-align: right;">ИТОГО:</td><td style="border: 1px solid #cbd5e1; text-align: right;">${escapeHtmlText(totals.totalMaterialsQuantity)}</td><td style="border: 1px solid #cbd5e1;"></td><td style="border: 1px solid #cbd5e1; text-align: right; color: #0f766e;">${totals.totalCostRubles.toFixed(2)} ₽</td><td style="border: 1px solid #cbd5e1;"></td></tr>
 		</tbody>
 	</table>
-	<p style="margin: 8px 0; font-size: 8.5pt; color: #334155;">Всего к списанию ${doc.lines.length} наим. на сумму ${totals.totalCostRubles.toFixed(2)} ₽ (${escapeHtmlText(totals.totalCostFormatted)}).</p>
+	<p style="margin: 8px 0; font-size: 8.5pt; color: #0f172a;">Всего к списанию ${doc.lines.length} наим. на сумму ${totals.totalCostRubles.toFixed(2)} ₽ (${escapeHtmlText(totals.totalCostFormatted)}).</p>
 	<div class="signatures-row">
 		<div><strong>Списание произведено единолично:</strong><br>${safeWrittenByRole ? `${safeWrittenByRole}<br>` : ""}________________${safeWrittenByName ? ` / ${safeWrittenByName} /` : ""}<br>«____» ________________ ${currentYear} г.</div>
 		<div><strong>Согласовано (МОЛ):</strong><br>${safeMolRole ? `${safeMolRole}<br>` : ""}________________${safeResponsible ? ` / ${safeResponsible} /` : ""}</div>
