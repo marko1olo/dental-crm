@@ -1,7 +1,6 @@
 import { type GeneratedDocument, type Patient } from "@dental/shared";
 import { isPlainRecord } from "../../../lib/safeHttpJson.js";
 import {
-	escapeHtml,
 	patientIdentityDocument,
 	patientRegistrationAddress,
 	patientResidentialAddress,
@@ -22,6 +21,15 @@ function readPayloadStringArray(payload: unknown, key: string): string[] | undef
 	return value.filter((item): item is string => typeof item === "string");
 }
 
+function readOperatorLegalName(payload: unknown): string | undefined {
+	const direct = readPayloadString(payload, "operatorLegalName");
+	if (direct) return direct;
+	if (isPlainRecord(payload) && isPlainRecord(payload.personalDataProcessingConsent)) {
+		return readPayloadString(payload.personalDataProcessingConsent, "operatorLegalName");
+	}
+	return undefined;
+}
+
 /**
  * Отдельное согласие на получение рекламных и маркетинговых сообщений (ч. 1 ст. 18 Федерального закона № 38-ФЗ «О рекламе», 156-ФЗ, 152-ФЗ).
  * Полностью отделено от согласия на обработку ПДн для медицинских целей и от сервисных уведомлений о записи/гарантии.
@@ -30,9 +38,7 @@ export function marketingCommunicationsConsent(
 	document: GeneratedDocument,
 	patient: Patient,
 ): string {
-	const operatorName =
-		readPayloadString(document.payload, "operatorLegalName") ??
-		"Медицинская организация (Клиника)";
+	const operatorName = readOperatorLegalName(document.payload);
 	const channels =
 		readPayloadStringArray(document.payload, "channels") ?? [
 			"SMS",
@@ -49,7 +55,7 @@ export function marketingCommunicationsConsent(
       Это согласие остаётся <strong>добровольным и необязательным</strong> для получения медпомощи. Если вы откажетесь от рекламы, клиника всё равно выполнит договор и продолжит отправлять напоминания о визитах и гарантийных осмотрах.
     </div>
     <table>
-      ${row("Оператор / рекламораспространитель", operatorName)}
+      ${operatorName ? row("Оператор / рекламораспространитель", operatorName) : ""}
       ${row("Субъект (Пациент)", patient.fullName)}
       ${patient.phone ? row("Контактный телефон", patient.phone) : ""}
       ${patient.email ? row("Электронная почта", patient.email) : ""}
@@ -73,12 +79,13 @@ export function personalDataDisseminationConsent(
 	document: GeneratedDocument,
 	patient: Patient,
 ): string {
-	const operatorName =
-		readPayloadString(document.payload, "operatorLegalName") ??
-		"Медицинская организация (Клиника)";
-	const operatorInn =
-		readPayloadString(document.payload, "operatorInn") ??
-		"________________________";
+	const operatorName = readOperatorLegalName(document.payload);
+	const operatorInn = readPayloadString(document.payload, "operatorInn");
+	const operatorRowValue = operatorName
+		? `${operatorName} (ИНН: ${operatorInn ?? "________________________"})`
+		: operatorInn
+			? `ИНН: ${operatorInn}`
+			: null;
 	const infoResources =
 		readPayloadString(document.payload, "informationResources") ??
 		"официальный сайт клиники и официальные сообщества в российских соцсетях (VK, Telegram, MAX)";
@@ -97,7 +104,7 @@ export function personalDataDisseminationConsent(
       Оформляется <strong>отдельно</strong> от согласия на обработку персональных данных в медицинских целях (ст. 10.1 Федерального закона от 27.07.2006 № 152-ФЗ, Приказ Роскомнадзора от 24.02.2021 № 18). Молчание или бездействие пациента не считается согласием на распространение данных или изображений.
     </div>
     <table>
-      ${row("Оператор персональных данных", `${operatorName} (ИНН: ${escapeHtml(operatorInn)})`)}
+      ${operatorRowValue ? row("Оператор персональных данных", operatorRowValue) : ""}
       ${row("Субъект персональных данных", patient.fullName)}
       ${patientIdentityDocument(patient) ? row("Документ, удостоверяющий личность", patientIdentityDocument(patient) ?? "") : ""}
       ${patientRegistrationAddress(patient) ? row("Адрес регистрации", patientRegistrationAddress(patient) ?? "") : ""}

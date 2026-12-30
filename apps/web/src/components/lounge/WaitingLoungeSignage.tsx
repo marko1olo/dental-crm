@@ -25,7 +25,11 @@ export function WaitingLoungeSignage({
 		connectionError, requiresAuth,
 	} = useLoungeQueueState(initialItems);
 
-	const effectiveClinicName = clinicDisplayName || clinicName || "Стоматологическая клиника";
+	const effectiveClinicName = (clinicDisplayName || clinicName || "").trim();
+	const initialBranding = React.useMemo(
+		() => ({ clinicName: effectiveClinicName }),
+		[effectiveClinicName],
+	);
 
 	const handleExit = () => {
 		if (onExit) onExit();
@@ -35,7 +39,7 @@ export function WaitingLoungeSignage({
 
 	return (
 		<ClinicBrandingProvider
-			initialBranding={effectiveClinicName ? { clinicName: effectiveClinicName } : undefined}
+			initialBranding={initialBranding}
 			mode="staff"
 			scopeToContainer
 		>
@@ -94,7 +98,7 @@ export function WaitingLoungeSignage({
 								<Calendar className="w-10 h-10 opacity-60 shrink-0" aria-hidden="true" />
 								<div className="text-base font-semibold text-[var(--ink)]">{connectionError}</div>
 								<div className="text-sm text-[var(--ink-muted)]">
-									Повторное подключение выполняется автоматически каждые 15 секунд
+									Переподключаемся автоматически каждые 15 секунд
 								</div>
 							</div>
 						) : queueItems.length === 0 ? (
@@ -104,7 +108,7 @@ export function WaitingLoungeSignage({
 							>
 								<Calendar className="w-10 h-10 opacity-60 shrink-0" aria-hidden="true" />
 								<div className="text-base font-semibold text-[var(--ink)]">
-									В данный момент приём завершён или ожидающих пациентов нет
+									Сейчас приём завершён или ожидающих пациентов нет
 								</div>
 								<div className="text-sm text-[var(--ink-muted)]">
 									Информация о следующих приёмах появится здесь автоматически
@@ -119,7 +123,9 @@ export function WaitingLoungeSignage({
 
 			<footer className="lounge-footer lounge-glass-card">
 				<div className="lounge-footer-ticker">
-					<span className="lounge-footer-accent">{effectiveClinicName}:</span>
+					{effectiveClinicName ? (
+						<span className="lounge-footer-accent">{effectiveClinicName}:</span>
+					) : null}
 					<span>Забота о вашей улыбке • При вопросах обратитесь к администратору на ресепшен</span>
 				</div>
 				{clinicDisplayPhone ? (

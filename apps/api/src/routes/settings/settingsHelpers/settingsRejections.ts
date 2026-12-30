@@ -1,4 +1,5 @@
 import type { FastifyReply } from "fastify";
+import { ClinicNameRequiredError } from "../../../db/settings/clinicProfileQueries.js";
 import { CurrencyImmutableAfterTransactionsError } from "../../../services/currency/currencyExchangeService.js";
 import {
 	ServiceCatalogItemNotFoundError,
@@ -56,6 +57,14 @@ export function clinicProfileMutationRejection(
 	reply: FastifyReply,
 	error: unknown,
 ) {
+	if (error instanceof ClinicNameRequiredError) {
+		reply.code(409);
+		return {
+			error: error.code,
+			reason: "clinic_name_required",
+			message: error.message,
+		};
+	}
 	if (error instanceof CurrencyImmutableAfterTransactionsError) {
 		reply.code(409);
 		return {

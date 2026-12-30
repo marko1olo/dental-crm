@@ -231,11 +231,15 @@ export function normalizeClinicBrandingConfig(
 		(rawPalette ? readStr(rawPalette, "primaryHex") : null);
 	const palette = resolveSafeBrandPalette(colorKey, accentHex);
 
+	const hasExplicitEmptyClinicName =
+		typeof rec.clinicName === "string" && rec.clinicName.trim().length === 0;
 	const clinicName =
 		readStr(rec, "clinicName") ??
 		(typeof fallbackClinicName === "string" && fallbackClinicName.trim()
 			? fallbackClinicName.trim()
-			: DEFAULT_CLINIC_BRANDING.clinicName);
+			: hasExplicitEmptyClinicName
+				? ""
+				: DEFAULT_CLINIC_BRANDING.clinicName);
 
 	return {
 		clinicName,

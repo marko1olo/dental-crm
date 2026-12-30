@@ -143,7 +143,7 @@ export const prostheticWarrantyPassportSchema = z.object({
 	orderNumber: z.string().min(1),
 	batchCode: z.string().min(1).nullable(),
 	patientFullName: z.string().min(1),
-	clinicName: z.string().min(1),
+	clinicName: z.string(),
 	doctorFullName: z.string().min(1),
 	technicianLabName: z.string().min(1).nullable(),
 	toothFdi: z.string().min(1),
@@ -211,7 +211,7 @@ export function generateProstheticWarrantyPassport(params: {
 		orderNumber: params.orderNumber,
 		batchCode,
 		patientFullName: params.patientFullName,
-		clinicName: params.clinicName || "Стоматологическая клиника",
+		clinicName: params.clinicName?.trim() ?? "",
 		doctorFullName: params.doctorFullName,
 		technicianLabName,
 		toothFdi: params.toothFdi,
@@ -250,6 +250,7 @@ export function formatLabOrderPrescriptionA4(
 			: "По прейскуранту ЗТЛ";
 
 	const orderNum = order.id ? `ЗТЛ-${order.id.slice(0, 8).toUpperCase()}` : "Б/Н";
+	const trimmedClinicName = clinicName.trim();
 
 	return [
 		"================================================================================",
@@ -257,7 +258,7 @@ export function formatLabOrderPrescriptionA4(
 		"             (Официальное клиническое задание на изготовление протеза)           ",
 		"================================================================================",
 		"",
-		`Клиника:     ${clinicName}`,
+		...(trimmedClinicName ? [`Клиника:     ${trimmedClinicName}`] : []),
 		`Врач:        ${doctorName}`,
 		`Лаборатория: ${order.labName} (ID контакта: ${order.labContactId})`,
 		`Номер заказа: ${orderNum}`,
@@ -364,7 +365,7 @@ export const formatLabOrderFormZtl1A4Protocol = (
 			priceRub: typeof order.labCostKopecks === "number" ? kopecksToRubles(order.labCostKopecks) : (order.priceRub || undefined),
 			notes: order.notes || undefined,
 		},
-		clinicName || "Стоматологическая клиника",
+		clinicName?.trim() ?? "",
 		String(order.doctorFullName ?? "").trim()
 	);
 };

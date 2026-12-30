@@ -22,7 +22,7 @@ export const LoungeHeader: React.FC<LoungeHeaderProps> = ({
 	onExit,
 }) => {
 	const { branding } = useClinicBranding();
-	const displayClinicName = branding.clinicName || clinicName;
+	const displayClinicName = (branding.clinicName || clinicName || "").trim();
 
 	return (
 		<header className="lounge-header lounge-glass-card" data-testid="lounge-header">
@@ -31,7 +31,7 @@ export const LoungeHeader: React.FC<LoungeHeaderProps> = ({
 					{branding.showClinicLogo && branding.logoUrl ? (
 						<img
 							src={branding.logoUrl}
-							alt={displayClinicName}
+							alt={displayClinicName || "Логотип клиники"}
 							className="w-7 h-7 object-contain rounded"
 						/>
 					) : (
@@ -39,7 +39,7 @@ export const LoungeHeader: React.FC<LoungeHeaderProps> = ({
 					)}
 				</div>
 				<div className="lounge-brand-titles">
-					<span className="lounge-brand-name">{displayClinicName}</span>
+					<span className="lounge-brand-name">{displayClinicName || "Табло ожидания"}</span>
 					<span className="lounge-brand-subtitle">
 						{branding.slogan || "Зона ожидания • Электронное табло"}
 					</span>

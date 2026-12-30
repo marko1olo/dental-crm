@@ -253,12 +253,13 @@ export const ImplantPassportCard: React.FC<ImplantPassportCardProps> = ({
 			onPrint();
 		} else {
 			const storeBranding = useDocumentBrandingStore.getState();
-			const clinicName =
+			const clinicName = (
 				clinicBrandingCtx?.branding.clinicLegalName ||
 				clinicBrandingCtx?.branding.clinicName ||
 				storeBranding.clinicLegalName ||
 				storeBranding.clinicName ||
-				"Стоматологическая клиника";
+				""
+			).trim();
 			const clinicAddress =
 				clinicBrandingCtx?.branding.clinicAddress || storeBranding.clinicAddress || "";
 			const clinicPhone =
@@ -269,7 +270,7 @@ export const ImplantPassportCard: React.FC<ImplantPassportCardProps> = ({
 				<header class="dente-print-header">
 					<div class="dente-print-header-brand">
 						<div>
-							<div class="dente-print-clinic-name">${escapeHtml(clinicName)}</div>
+							${clinicName ? `<div class="dente-print-clinic-name">${escapeHtml(clinicName)}</div>` : ""}
 							<div class="dente-print-clinic-slogan">Паспорт имплантата</div>
 						</div>
 					</div>

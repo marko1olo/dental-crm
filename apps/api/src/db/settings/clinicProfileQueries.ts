@@ -305,14 +305,46 @@ export async function updateClinicModeInDb(
 	return externalTx ? run(externalTx) : withTenantWriteCtx(organizationId, run);
 }
 
+export class ClinicNameRequiredError extends Error {
+	readonly statusCode = 409;
+	readonly code = "ClinicNameRequired";
+
+	constructor(message = "Укажите наименование клиники.") {
+		super(message);
+		this.name = "ClinicNameRequiredError";
+	}
+}
+
 export async function updateClinicProfileInDb(
 	organizationId: string,
 	input: UpdateClinicProfileInput,
 	externalTx?: TenantDb | undefined,
 ) {
-	if (useInMemory()) return updateClinicProfileInMemory(input);
+	let trimmedLegalName: string | undefined;
+	if (input.legalName !== undefined && input.legalName !== null) {
+		trimmedLegalName = input.legalName.trim();
+		if (!trimmedLegalName) {
+			throw new ClinicNameRequiredError(
+				"Укажите юридическое наименование организации.",
+			);
+		}
+	}
+	let trimmedClinicName: string | undefined;
+	if (input.clinicName !== undefined) {
+		trimmedClinicName = input.clinicName.trim();
+		if (!trimmedClinicName) {
+			throw new ClinicNameRequiredError("Укажите название клиники.");
+		}
+	}
+	if (useInMemory()) {
+		return updateClinicProfileInMemory({
+			...input,
+			...(trimmedLegalName !== undefined ? { legalName: trimmedLegalName } : {}),
+			...(trimmedClinicName !== undefined ? { clinicName: trimmedClinicName } : {}),
+		});
+	}
 	const updateData: Partial<typeof schema.organizations.$inferInsert> = { updatedAt: new Date() };
-	if (input.legalName !== undefined && input.legalName !== null) updateData.name = input.legalName;
+	if (trimmedLegalName !== undefined) updateData.name = trimmedLegalName;
 	if (input.inn !== undefined) updateData.inn = input.inn;
 	if (input.kpp !== undefined) updateData.kpp = input.kpp;
 	if (input.ogrn !== undefined) updateData.ogrn = input.ogrn;
@@ -398,7 +430,7 @@ export async function updateClinicProfileInDb(
 			.where(eq(schema.organizations.id, organizationId));
 
 		const clinicUpdateData: Partial<typeof schema.clinics.$inferInsert> = {};
-		if (input.clinicName !== undefined) clinicUpdateData.name = input.clinicName;
+		if (trimmedClinicName !== undefined) clinicUpdateData.name = trimmedClinicName;
 		if (input.address !== undefined) clinicUpdateData.address = input.address;
 		if (input.phone !== undefined) clinicUpdateData.phone = input.phone;
 		if (input.timezone !== undefined) clinicUpdateData.timezone = input.timezone;
