@@ -10,8 +10,8 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { CheckCircle2, RefreshCw, ShieldAlert, WifiOff } from "lucide-react";
 import { generateUuidV7 } from "@dental/shared";
-import { formatInClinicTz, resolveClinicTimeZone } from "@dental/shared/time/clinicTime";
-import { useAppStore } from "../../../store/appStore.js";
+import { formatInClinicTz } from "@dental/shared/time/clinicTime";
+import { useEffectiveClinicTimezone } from "../../../lib/effectiveClinicTimezone.js";
 import { countLabel } from "../../../lib/russianPlural.js";
 import { DenteBadge } from "../../ui/DenteBadge.js";
 import { DenteButton } from "../../ui/DenteButton.js";
@@ -51,10 +51,7 @@ export const CashRegisterFiscalSagaPanel: React.FC<CashRegisterFiscalSagaPanelPr
 	cashierFullName,
 	patientId,
 }) => {
-	const clinicTimezone = useAppStore(
-		(s) => s.clinicProfileDraft?.timezone ?? s.dashboard?.clinicSettings?.profile?.timezone,
-	);
-	const resolvedClinicTz = resolveClinicTimeZone(clinicTimezone);
+	const resolvedClinicTz = useEffectiveClinicTimezone();
 	const [sagas, setSagas] = useState<readonly FiscalSagaAttemptDto[]>([]);
 	const [leases, setLeases] = useState<readonly BranchOfflineLeaseDto[]>([]);
 	const [reserves, setReserves] = useState<readonly BranchDepositEscrowReserveDto[]>([]);

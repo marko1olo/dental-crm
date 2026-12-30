@@ -7,7 +7,7 @@
 import React, { useMemo } from "react";
 import { Check, CheckCircle2, Receipt } from "lucide-react";
 import { formatInClinicTz, resolveClinicTimeZone } from "@dental/shared/time/clinicTime";
-import { useAppStore } from "../../../store/appStore.js";
+import { useEffectiveClinicTimezone } from "../../../lib/effectiveClinicTimezone.js";
 import {
 	DenteBadge,
 	DenteButton,
@@ -53,10 +53,7 @@ export const InstallmentsScheduleTable: React.FC<InstallmentsScheduleTableProps>
 	onInitiateQuickPay,
 	clinicTimezone: propClinicTimezone,
 }) => {
-	const storeClinicTimezone = useAppStore(
-		(s) => s.clinicProfileDraft?.timezone ?? s.dashboard?.clinicSettings?.profile?.timezone,
-	);
-	const resolvedTz = resolveClinicTimeZone(propClinicTimezone ?? storeClinicTimezone);
+	const resolvedTz = useEffectiveClinicTimezone(propClinicTimezone);
 
 	const columns = useMemo<readonly DenteVirtualColumn<InternalInstallmentScheduleItem>[]>(
 		() => [

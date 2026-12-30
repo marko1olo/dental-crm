@@ -14,6 +14,7 @@ import {
 	getClinicWallClockParts,
 } from "@dental/shared/time/clinicTime";
 import { useAppStore } from "../../store/appStore";
+import { useEffectiveClinicTimezone } from "../../lib/effectiveClinicTimezone";
 import { parseJsonEnvelope, isPlainRecord } from "../../lib/apiResponseHandler";
 import { isDemoShowcaseMode } from "../../lib/demoMode";
 import { denteClinicalReadHeaders } from "../../lib/denteRequestHeaders";
@@ -329,9 +330,7 @@ export const ChairOccupancyReport: React.FC<ChairOccupancyReportProps> = ({
 	hidePeriodSelector = false,
 }) => {
 	const dashboardAppointments = useAppStore((s) => s.dashboard?.appointments);
-	const clinicTimezone = useAppStore(
-		(s) => s.clinicProfileDraft?.timezone ?? s.dashboard?.clinicSettings?.profile?.timezone,
-	);
+	const clinicTimezone = useEffectiveClinicTimezone();
 	const [activePeriod, setActivePeriod] = useState<OccupancyPeriod>(
 		isOccupancyPeriod(period) ? period : "month",
 	);

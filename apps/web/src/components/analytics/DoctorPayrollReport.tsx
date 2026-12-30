@@ -15,7 +15,7 @@ import {
 } from "@dental/shared";
 import { parseJsonEnvelope } from "../../lib/apiResponseHandler";
 import { denteClinicalReadHeaders } from "../../lib/denteRequestHeaders";
-import { useAppStore } from "../../store/appStore";
+import { useEffectiveClinicTimezone } from "../../lib/effectiveClinicTimezone";
 import { analyticsPeriodLabel, boundedReportsAllTimeRange, yesterdayRange } from "./periodMapping";
 import { clientLogger } from "../../services/logging/clientLogger";
 import { showToast } from "../GlobalToast";
@@ -142,9 +142,7 @@ export const DoctorPayrollReport: React.FC<DoctorPayrollReportProps> = ({
 	onPeriodChange,
 	onPrint,
 }) => {
-	const clinicTimezone = useAppStore(
-		(s) => s.clinicProfileDraft?.timezone ?? s.dashboard?.clinicSettings?.profile?.timezone,
-	);
+	const clinicTimezone = useEffectiveClinicTimezone();
 	const [activePeriod, setActivePeriod] = useState<string>(period);
 	// R30 MC-7: внешний селектор ведёт внутренний период (сегменты синхронны)
 	useEffect(() => {

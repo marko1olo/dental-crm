@@ -7,7 +7,8 @@
 
 import React, { useEffect, useState } from "react";
 import { generateUuidV7, rublesToKopecks } from "@dental/shared";
-import { formatInClinicTz, resolveClinicTimeZone } from "@dental/shared/time/clinicTime";
+import { formatInClinicTz } from "@dental/shared/time/clinicTime";
+import { useEffectiveClinicTimezone } from "../../lib/effectiveClinicTimezone.js";
 import { useClinicLocale } from "../../i18n/ClinicLocaleContext.js";
 import { useMemoryLeakGuard } from "../../hooks/useMemoryLeakGuard.js";
 import { useAppStore } from "../../store/appStore.js";
@@ -64,10 +65,7 @@ export const InvoicesView: React.FC<InvoicesViewProps> = ({
 		if (!patientId) return null;
 		return state.dashboard?.patients?.find((p) => p.id === patientId) ?? null;
 	});
-	const clinicTimezone = useAppStore(
-		(state) => state.clinicProfileDraft?.timezone ?? state.dashboard?.clinicSettings?.profile?.timezone,
-	);
-	const resolvedClinicTz = resolveClinicTimeZone(clinicTimezone);
+	const resolvedClinicTz = useEffectiveClinicTimezone();
 	const savedPatientLocale = resolvePatientPreferredLocale(matchedPatient);
 	const {
 		clinicDefaultLocale,

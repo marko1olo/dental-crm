@@ -30,7 +30,7 @@ import {
 	recordRebookingConversionApi,
 } from "../../services/analyticsApi";
 import { clientLogger } from "../../services/logging/clientLogger";
-import { useAppStore } from "../../store/appStore";
+import { useEffectiveClinicTimezone } from "../../lib/effectiveClinicTimezone";
 import { showToast } from "../GlobalToast";
 import {
 	DenteBadge,
@@ -93,9 +93,7 @@ export const RebookingConversionPanel: React.FC<RebookingConversionPanelProps> =
 	useEffect(() => {
 		setActivePeriod(period);
 	}, [period]);
-	const clinicTimezone = useAppStore(
-		(s) => s.clinicProfileDraft?.timezone ?? s.dashboard?.clinicSettings?.profile?.timezone,
-	);
+	const clinicTimezone = useEffectiveClinicTimezone();
 	const [isSoloDoctor, setIsSoloDoctor] = useState<boolean>(false);
 	const [loading, setLoading] = useState<boolean>(true);
 	const [loadError, setLoadError] = useState<string | null>(null);

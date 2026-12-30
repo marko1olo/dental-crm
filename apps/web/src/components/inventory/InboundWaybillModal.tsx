@@ -23,7 +23,7 @@ import {
 	DenteStatusBanner,
 	ResponsiveModalSurface,
 } from "../ui/index.js";
-import { useAppStore } from "../../store/appStore.js";
+import { useEffectiveClinicTimezone } from "../../lib/effectiveClinicTimezone.js";
 import { DentePrintEngine } from "../print/DentePrintEngine.js";
 import { InboundWaybillItemsTable } from "./InboundWaybillItemsTable.js";
 import { getCanonicalDentalSuppliers } from "./acceptanceWaybills/acceptanceCanonicalSuppliers.js";
@@ -196,9 +196,7 @@ export const InboundWaybillModal: React.FC<InboundWaybillModalProps> = ({
 	getHeaders,
 }) => {
 	const defaultId = useId();
-	const clinicTimezone = useAppStore(
-		(s) => s.clinicProfileDraft?.timezone ?? s.dashboard?.clinicSettings?.profile?.timezone,
-	);
+	const clinicTimezone = useEffectiveClinicTimezone();
 	const clinicPrintMeta = resolveInventoryClinicPrintMeta();
 	const [invoiceNumber, setInvoiceNumber] = useState(() => buildInitialInvoiceNumber(initialWaybill, clinicTimezone));
 	const [supplierName, setSupplierName] = useState(() => buildInitialSupplierName(initialWaybill));

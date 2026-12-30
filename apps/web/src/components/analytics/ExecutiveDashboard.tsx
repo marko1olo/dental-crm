@@ -48,6 +48,7 @@ import {
 import { denteClinicalReadHeaders } from "../../lib/denteRequestHeaders";
 import { clientLogger } from "../../services/logging/clientLogger";
 import { useAppStore } from "../../store/appStore";
+import { useEffectiveClinicTimezone } from "../../lib/effectiveClinicTimezone";
 import { useSettingsStore } from "../../store/settingsStore";
 import { showToast } from "../GlobalToast";
 import { useActiveBranchContext } from "../../features/network-hq/useNetworkHqApi";
@@ -288,9 +289,7 @@ const ExecutiveDashboardContent: React.FC<ExecutiveDashboardProps> = (props) => 
 	const { hasPayrollModule, hasMultipleChairs } = useWorkspaceProfile();
 	const storeWorkspaceRole = useAppStore((s) => s.selectedWorkspaceRole);
 	const selectedWorkspaceRole = workspaceRole ?? storeWorkspaceRole;
-	const clinicTimezone = useAppStore(
-		(s) => s.clinicProfileDraft?.timezone ?? s.dashboard?.clinicSettings?.profile?.timezone,
-	);
+	const clinicTimezone = useEffectiveClinicTimezone();
 	const clinicMode = useSettingsStore((s) => s.clinicMode);
 	const { isSoloDoctor, isMultiBranch, canViewExecutiveHq } = useActiveBranchContext();
 	const showNetworkHqTab = !isSoloDoctor && isMultiBranch && canViewExecutiveHq;

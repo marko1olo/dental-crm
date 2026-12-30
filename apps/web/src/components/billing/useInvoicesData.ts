@@ -17,7 +17,7 @@ import {
 	rublesToKopecks,
 } from "@dental/shared";
 import { formatInClinicTz, resolveClinicTimeZone } from "@dental/shared/time/clinicTime";
-import { useAppStore } from "../../store/appStore.js";
+import { useEffectiveClinicTimezone } from "../../lib/effectiveClinicTimezone.js";
 import {
 	extractInvoicesFromResponse,
 	resolveActiveClinicQueryOrgId,
@@ -135,10 +135,7 @@ export function useInvoicesData({
 	clinicTimezone: propClinicTimezone,
 	memoryGuard,
 }: UseInvoicesDataParams) {
-	const storeClinicTimezone = useAppStore(
-		(s) => s.clinicProfileDraft?.timezone ?? s.dashboard?.clinicSettings?.profile?.timezone,
-	);
-	const resolvedClinicTz = resolveClinicTimeZone(propClinicTimezone ?? storeClinicTimezone);
+	const resolvedClinicTz = useEffectiveClinicTimezone(propClinicTimezone);
 	const [invoices, setInvoices] = useState<BillingInvoice[]>(() => {
 		if (initialInvoices && initialInvoices.length > 0) {
 			return initialInvoices;

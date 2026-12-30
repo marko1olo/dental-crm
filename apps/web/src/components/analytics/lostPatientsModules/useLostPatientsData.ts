@@ -10,6 +10,7 @@ import { isDemoShowcaseMode } from "../../../lib/demoMode";
 import { readDenteClinicToken, readDenteStaffToken } from "../../../lib/safeLocalStorage";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { useAppStore } from "../../../store/appStore";
+import { useEffectiveClinicTimezone } from "../../../lib/effectiveClinicTimezone";
 import { deriveLocalLostPatients } from "./deriveLocalLostPatients";
 import {
 	computeLostPatientsKpis,
@@ -178,9 +179,7 @@ export function useLostPatientsData(inputRecallCohorts: RecallCohortData[] = [])
 	);
 	const staffToken = readDenteStaffToken();
 	const clinicToken = readDenteClinicToken();
-	const clinicTimezone = useAppStore(
-		(s) => s.clinicProfileDraft?.timezone ?? s.dashboard?.clinicSettings?.profile?.timezone,
-	);
+	const clinicTimezone = useEffectiveClinicTimezone();
 	const [patients, setPatients] = useState<LostPatientRow[]>([]);
 	const [loading, setLoading] = useState<boolean>(true);
 	const [error, setError] = useState<string | null>(null);
@@ -269,7 +268,7 @@ export function useLostPatientsData(inputRecallCohorts: RecallCohortData[] = [])
 			return inputRecallCohorts;
 		}
 		return deriveRecallCohorts(patients, {
-			clinicTimezone: typeof clinicTimezone === "string" ? clinicTimezone : undefined,
+			clinicTimezone,
 		});
 	}, [clinicTimezone, inputRecallCohorts, patients]);
 

@@ -5,7 +5,7 @@ import { rublesToKopecks } from "@dental/shared";
 import { parseJsonEnvelope } from "../../lib/apiResponseHandler";
 import { denteClinicalReadHeaders } from "../../lib/denteRequestHeaders";
 import { clientLogger } from "../../services/logging/clientLogger";
-import { useAppStore } from "../../store/appStore";
+import { useEffectiveClinicTimezone } from "../../lib/effectiveClinicTimezone";
 import { todayIso } from "./periodMapping";
 import { showToast } from "../GlobalToast";
 import {
@@ -131,9 +131,7 @@ const managerSummarySchema = z.object({
 export const ExecutiveReceivablesPanel: React.FC<ExecutiveReceivablesPanelProps> = ({
 	period = "month",
 }) => {
-	const clinicTimezone = useAppStore(
-		(s) => s.clinicProfileDraft?.timezone ?? s.dashboard?.clinicSettings?.profile?.timezone,
-	);
+	const clinicTimezone = useEffectiveClinicTimezone();
 	const [loading, setLoading] = useState<boolean>(true);
 	const [error, setError] = useState<string | null>(null);
 	const [receivables, setReceivables] = useState<ReceivablesResponseDto | null>(null);

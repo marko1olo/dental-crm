@@ -14,7 +14,7 @@ import React, { useEffect, useId, useState } from "react";
 import { createPortal } from "react-dom";
 import { Calendar } from "lucide-react";
 import { logger } from "../../utils/logger";
-import { useAppStore } from "../../store/appStore";
+import { useEffectiveClinicTimezone } from "../../lib/effectiveClinicTimezone";
 import { exportExecutiveAnalyticsPdf } from "../finance/shared/financialReportPdfExporter";
 import {
 	type AnalyticsPeriod,
@@ -46,9 +46,7 @@ export const ExecutiveAnalyticsStudioModal: React.FC<ExecutiveAnalyticsStudioMod
 	initialPeriod = "month",
 }) => {
 	const titleId = useId();
-	const clinicTimezone = useAppStore(
-		(s) => s.clinicProfileDraft?.timezone ?? s.dashboard?.clinicSettings?.profile?.timezone,
-	);
+	const clinicTimezone = useEffectiveClinicTimezone();
 	const [period, setPeriod] = useState<AnalyticsPeriod>(initialPeriod);
 	const [data, setData] = useState<ClinicAnalyticsSSOT>(() =>
 		createEmptyAnalyticsState(initialPeriod),

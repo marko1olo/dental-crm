@@ -22,6 +22,7 @@ import { parseJsonEnvelope } from "../../lib/apiResponseHandler";
 import { useIsMobile } from "../../hooks/useIsMobile";
 import { denteClinicalReadHeaders } from "../../lib/denteRequestHeaders";
 import { useAppStore } from "../../store/appStore";
+import { useEffectiveClinicTimezone } from "../../lib/effectiveClinicTimezone";
 import { useSettingsStore } from "../../store/settingsStore";
 import { navigateClinicHash } from "../../router/hashRouteBus";
 import { boundedReportsAllTimeRange, yesterdayRange } from "./periodMapping";
@@ -377,9 +378,7 @@ export const ExecutiveFinancialSummary: React.FC<ExecutiveFinancialSummaryProps>
 		}
 		navigateClinicHash({ view: "analytics", tab: "insights", subTab: "fraud" });
 	}, [onOpenFraudAudit]);
-	const clinicTimezone = useAppStore(
-		(s) => s.clinicProfileDraft?.timezone ?? s.dashboard?.clinicSettings?.profile?.timezone,
-	);
+	const clinicTimezone = useEffectiveClinicTimezone();
 	const [selectedRange, setSelectedRange] = useState<ChartDateRange | null>(null);
 	const fetchAbortRef = useRef<AbortController | null>(null);
 

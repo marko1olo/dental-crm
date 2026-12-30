@@ -1,6 +1,6 @@
 import { AlertCircle, Check, CheckCheck } from "lucide-react";
-import { formatInClinicTz, resolveClinicTimeZone } from "@dental/shared/time/clinicTime";
-import { useAppStore } from "../../store/appStore";
+import { formatInClinicTz } from "@dental/shared/time/clinicTime";
+import { useEffectiveClinicTimezone } from "../../lib/effectiveClinicTimezone";
 import type { ChatMessage } from "./WhatsAppChatPanel";
 
 export interface WhatsAppMessageBubbleProps {
@@ -13,10 +13,7 @@ export interface WhatsAppMessageBubbleProps {
  * and status indicators (sent, delivered, read, failed).
  */
 export function WhatsAppMessageBubble({ msg, clinicTimezone: propClinicTimezone }: WhatsAppMessageBubbleProps) {
-	const storeClinicTimezone = useAppStore(
-		(s) => s.clinicProfileDraft?.timezone ?? s.dashboard?.clinicSettings?.profile?.timezone,
-	);
-	const tz = resolveClinicTimeZone(propClinicTimezone ?? storeClinicTimezone);
+	const tz = useEffectiveClinicTimezone(propClinicTimezone);
 	const isClinic = msg.sender === "clinic";
 	const parsed = new Date(msg.timestamp);
 	const timeStr = Number.isNaN(parsed.getTime()) ? "—" : formatInClinicTz(parsed, tz, "HH:mm");

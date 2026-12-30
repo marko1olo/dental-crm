@@ -1,10 +1,7 @@
-import {
-	formatDateKeyInTimeZone,
-	resolveValidIanaTimeZone,
-} from "@dental/shared";
+import { formatDateKeyInTimeZone } from "@dental/shared";
 import { emitClinicEvent } from "../../lib/clinicEventBus.js";
+import { getEffectiveClinicTimezoneFromStore } from "../../lib/effectiveClinicTimezone.js";
 import { navigateClinicHash } from "../../router/hashRouteBus.js";
-import { useAppStore } from "../../store/appStore.js";
 
 export interface ScheduleFreeSlotsTarget {
 	readonly date?: string | null | undefined;
@@ -16,11 +13,9 @@ export function resolveClinicTodayDateKey(
 	clinicTimezone?: string | null,
 	now: Date = new Date(),
 ): string {
-	const storeTimezone =
-		typeof useAppStore.getState().clinicProfileDraft?.timezone === "string"
-			? useAppStore.getState().clinicProfileDraft.timezone
-			: undefined;
-	const tz = resolveValidIanaTimeZone(clinicTimezone ?? storeTimezone);
+	const tz = getEffectiveClinicTimezoneFromStore({
+		explicitTimezone: clinicTimezone,
+	});
 	return formatDateKeyInTimeZone(now, tz);
 }
 

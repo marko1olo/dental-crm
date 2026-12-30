@@ -14,9 +14,8 @@ import type { AnalyticsPeriod } from "./analyticsCatalogData.js";
 import {
 	type ExecutivePeriod,
 	formatDateKeyInTimeZone,
-	resolveValidIanaTimeZone,
 } from "@dental/shared";
-import { useAppStore } from "../../store/appStore.js";
+import { getEffectiveClinicTimezoneFromStore } from "../../lib/effectiveClinicTimezone.js";
 
 /** Каноническая IANA таймзона по умолчанию для клиники РФ. */
 export const DEFAULT_ANALYTICS_CLINIC_TIMEZONE = "Europe/Moscow";
@@ -49,15 +48,9 @@ export function shiftIsoCalendarDays(isoDate: string, deltaDays: number): string
  * Никогда не полагается на локальную таймзону ОС браузера.
  */
 export function resolveClinicCalendarTimeZone(clinicTimezone?: string | null): string {
-	const storeState = useAppStore.getState();
-	const draftTz = storeState.clinicProfileDraft?.timezone;
-	const dashboardTz = storeState.dashboard?.clinicSettings?.profile?.timezone;
-	const candidate =
-		(typeof clinicTimezone === "string" && clinicTimezone.trim()) ||
-		(typeof draftTz === "string" && draftTz.trim()) ||
-		(typeof dashboardTz === "string" && dashboardTz.trim()) ||
-		DEFAULT_ANALYTICS_CLINIC_TIMEZONE;
-	return resolveValidIanaTimeZone(candidate, DEFAULT_ANALYTICS_CLINIC_TIMEZONE);
+	return getEffectiveClinicTimezoneFromStore({
+		explicitTimezone: clinicTimezone,
+	});
 }
 
 /** Календарная дата «сегодня» в таймзоне клиники в формате YYYY-MM-DD. */

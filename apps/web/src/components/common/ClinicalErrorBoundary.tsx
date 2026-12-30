@@ -14,7 +14,8 @@
 
 import React, { Component, type ErrorInfo, type ReactNode } from "react";
 import { AlertTriangle, CheckCircle2, FileText, RefreshCw } from "lucide-react";
-import { formatInClinicTz, resolveClinicTimeZone } from "@dental/shared/time/clinicTime";
+import { formatInClinicTz } from "@dental/shared/time/clinicTime";
+import { getEffectiveClinicTimezoneFromStore } from "../../lib/effectiveClinicTimezone";
 import { isPlainRecord } from "../../lib/apiResponseHandler";
 import { logger } from "../../utils/logger";
 import { showToast } from "../GlobalToast";
@@ -119,10 +120,7 @@ export class ClinicalErrorBoundary extends Component<
 							diagnosis: typeof form.diagnosis === "string" ? form.diagnosis : "",
 							treatmentPlan: typeof form.treatmentPlan === "string" ? form.treatmentPlan : "",
 						});
-						const clinicTz = resolveClinicTimeZone(
-							useAppStore.getState().clinicProfileDraft?.timezone ??
-								useAppStore.getState().dashboard?.clinicSettings?.profile?.timezone,
-						);
+						const clinicTz = getEffectiveClinicTimezoneFromStore();
 						const draftTime = new Date(draft.updatedAt);
 						const formattedDraftTime = Number.isNaN(draftTime.getTime())
 							? "—"
@@ -199,10 +197,7 @@ export class ClinicalErrorBoundary extends Component<
 							Время фиксации:{" "}
 							{formatInClinicTz(
 								occurredAt,
-								resolveClinicTimeZone(
-									useAppStore.getState().clinicProfileDraft?.timezone ??
-										useAppStore.getState().dashboard?.clinicSettings?.profile?.timezone,
-								),
+								getEffectiveClinicTimezoneFromStore(),
 								"HH:mm:ss",
 							)}
 						</p>

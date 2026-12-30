@@ -8,8 +8,8 @@ import {
 	UserCheck,
 	UserPlus,
 } from "lucide-react";
-import { formatInClinicTz, resolveClinicTimeZone } from "@dental/shared/time/clinicTime";
-import { useAppStore } from "../../../store/appStore";
+import { formatInClinicTz } from "@dental/shared/time/clinicTime";
+import { useEffectiveClinicTimezone } from "../../../lib/effectiveClinicTimezone";
 import { formatPatientInitials, formatPhoneDisplay, getAvatarColor } from "../../../store/telephonyStore";
 import { DenteButton } from "../../ui/DenteButton";
 import { getSourceBadgeInfo } from "./constants";
@@ -44,10 +44,7 @@ export function OperatorMessageStream({
 	onTakeover,
 	onRelease,
 }: OperatorMessageStreamProps) {
-	const clinicTimezone = useAppStore(
-		(s) => s.clinicProfileDraft?.timezone ?? s.dashboard?.clinicSettings?.profile?.timezone,
-	);
-	const resolvedClinicTz = resolveClinicTimeZone(clinicTimezone);
+	const resolvedClinicTz = useEffectiveClinicTimezone();
 	const activeSourceInfo = getSourceBadgeInfo(activeConv);
 
 	return (

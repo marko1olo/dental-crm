@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { MessageSquare } from "lucide-react";
-import { resolveClinicTimeZone } from "@dental/shared/time/clinicTime";
 import { useAppStore } from "../../../store/appStore";
+import { useEffectiveClinicTimezone } from "../../../lib/effectiveClinicTimezone";
 import { ChannelConversationList } from "./ChannelConversationList";
 import { LinkPatientModal } from "./LinkPatientModal";
 import { OperatorInputBar } from "./OperatorInputBar";
@@ -87,10 +87,7 @@ export function OmnichannelOperatorDeskView({
 	const optionalAppLogic = useOptionalAppLogicContext();
 	const storeDashboard = useAppStore((s) => s.dashboard);
 	const clinicDashboard = optionalAppLogic?.dashboard ?? storeDashboard ?? null;
-	const clinicTimezone = useAppStore(
-		(s) => s.clinicProfileDraft?.timezone ?? s.dashboard?.clinicSettings?.profile?.timezone,
-	);
-	const resolvedClinicTz = resolveClinicTimeZone(clinicTimezone);
+	const resolvedClinicTz = useEffectiveClinicTimezone();
 
 	const handleInsertText = (snippet: string) => {
 		setInputText(inputText.trim().length > 0 ? `${inputText.trimEnd()}\n${snippet}` : snippet);

@@ -1,11 +1,11 @@
 import {
 	escapeHtml,
 	formatDateKeyInTimeZone,
-	resolveValidIanaTimeZone,
 	shiftCalendarDay,
 	todayDateKeyInTimeZone,
 } from "@dental/shared";
 import { formatInClinicTz } from "@dental/shared/time/clinicTime";
+import { getEffectiveClinicTimezoneFromStore } from "../../lib/effectiveClinicTimezone.js";
 import { useAppStore } from "../../store/appStore.js";
 import { isDemoShowcaseMode } from "../../utils/demoModeEngine.js";
 import { DEFAULT_CLINIC_LEGAL_INFO, type ClinicLegalInfo } from "./writeoff/presets/clinicLegalInfo.js";
@@ -34,15 +34,9 @@ export interface ResolvedInventoryClinicPrintInfo {
 }
 
 export function resolveInventoryClinicTimeZone(clinicTimezone?: string | null): string {
-	const storeState = useAppStore.getState();
-	const draftTz = storeState.clinicProfileDraft?.timezone;
-	const dashboardTz = storeState.dashboard?.clinicSettings?.profile?.timezone;
-	const candidate =
-		(typeof clinicTimezone === "string" && clinicTimezone.trim()) ||
-		(typeof draftTz === "string" && draftTz.trim()) ||
-		(typeof dashboardTz === "string" && dashboardTz.trim()) ||
-		DEFAULT_INVENTORY_CLINIC_TIMEZONE;
-	return resolveValidIanaTimeZone(candidate, DEFAULT_INVENTORY_CLINIC_TIMEZONE);
+	return getEffectiveClinicTimezoneFromStore({
+		explicitTimezone: clinicTimezone,
+	});
 }
 
 export function getInventoryClinicTodayYmd(

@@ -35,7 +35,8 @@ import { showToast as showGlobalToast } from "../../GlobalToast";
 import { countLabel } from "../../../lib/russianPlural";
 import { isDemoShowcaseMode } from "../../../utils/demoModeEngine";
 import { escapeCsvCell, kopecksToRubles, resolveClinicDisplayName, rublesToKopecks, type DentalSpecialty } from "@dental/shared";
-import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd, isValidIanaTimeZone } from "@dental/shared/time/clinicTime";
+import { getClinicTodayYmd } from "@dental/shared/time/clinicTime";
+import { getEffectiveClinicTimezoneFromStore } from "../../../lib/effectiveClinicTimezone";
 import { useAppStore } from "../../../store/appStore";
 import {
 	parseStrictFiniteNumber,
@@ -654,13 +655,7 @@ export function usePricelistStudioState({
 		const link = document.createElement("a");
 		const objectUrl = URL.createObjectURL(blob);
 		try {
-			const storeState = useAppStore.getState();
-			const rawTz =
-				storeState.clinicProfileDraft?.timezone ?? storeState.dashboard?.clinicSettings?.profile?.timezone;
-			const clinicTz =
-				typeof rawTz === "string" && isValidIanaTimeZone(rawTz.trim())
-					? rawTz.trim()
-					: DEFAULT_CLINIC_TIMEZONE;
+			const clinicTz = getEffectiveClinicTimezoneFromStore();
 			link.href = objectUrl;
 			link.download = `Прейскурант_${getClinicTodayYmd(clinicTz)}.csv`;
 			link.click();
