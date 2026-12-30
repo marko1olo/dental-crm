@@ -223,7 +223,8 @@ export async function lockAndValidateRefundTargets(
 
 	let linkedInvoice: typeof patientInvoices.$inferSelect | undefined;
 	let inferredPayment: typeof payments.$inferSelect | undefined;
-	const targetInvoiceId = invoiceId || linkedPayment?.documentId;
+	const targetInvoiceId =
+		invoiceId || linkedPayment?.invoiceId || linkedPayment?.documentId;
 	if (targetInvoiceId) {
 		const [inv] = await tx
 			.select()
@@ -243,10 +244,7 @@ export async function lockAndValidateRefundTargets(
 		} else {
 			linkedInvoice = inv;
 
-			const invoiceLinkCond = or(
-				eq(payments.documentId, linkedInvoice.id),
-				eq(payments.invoiceId, linkedInvoice.id),
-			);
+			const invoiceLinkCond = sql`coalesce(${payments.invoiceId}, ${payments.documentId}) = ${linkedInvoice.id}`;
 			const paidRows = await tx
 				.select()
 				.from(payments)

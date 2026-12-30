@@ -6,7 +6,7 @@ import {
 	parseStrictInteger,
 	resolveValidIanaTimeZone,
 } from "@dental/shared";
-import { and, desc, eq, inArray, or, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import {
 	buildDescTimestampIdKeysetCondition,
@@ -15,11 +15,17 @@ import {
 } from "../../../db/keysetPagination.js";
 import type { TenantDb } from "../../../db/client.js";
 import { requireClinicalReadContext } from "../../../security/tenantContext.js";
+import {
+	isNotVoidedOrCancelledInvoicePaymentSql,
+	paymentSignedFlowKopecksSql,
+} from "../../../db/paymentRefundSql.js";
 import { withTenantReadCtx } from "../../../db/rls.js";
 import { invoiceItems, patientInvoices, payments } from "../../../db/schema/billing.js";
 import { cashBoxes, cashOperations } from "../../../db/schema/finance.js";
 import { patients } from "../../../db/schema/patients.js";
+import { isNotSandboxPaymentSql } from "../../../services/finance/trainingSandboxIsolation.js";
 import { clinicTimeZone } from "../../../services/reports/managerReports/timezone.js";
+import { bigintToSafeKopecks } from "../../billingRoutes/invoiceBalanceReconciler.js";
 import { formatCanonicalInvoiceNumber } from "../helpers/invoiceNumberFormatHelper.js";
 import { invoiceListQuerySchema } from "../types.js";
 
@@ -123,7 +129,59 @@ export async function handleListInvoices(
 						.orderBy(desc(invoiceItems.createdAt))
 				: [];
 
-		const invPayments =
+		const invPaymentLinkCond =
+			visitIds.length > 0
+				? or(
+						inArray(payments.invoiceId, invoiceIds),
+						and(
+							isNull(payments.invoiceId),
+							inArray(payments.documentId, invoiceIds),
+						),
+						and(
+							isNull(payments.invoiceId),
+							isNull(payments.documentId),
+							inArray(payments.visitId, visitIds),
+						),
+					)
+				: or(
+						inArray(payments.invoiceId, invoiceIds),
+						and(
+							isNull(payments.invoiceId),
+							inArray(payments.documentId, invoiceIds),
+						),
+					);
+
+		const invPaymentAggRows =
+			invoiceIds.length > 0
+				? await tx
+						.select({
+							invoiceId: payments.invoiceId,
+							documentId: payments.documentId,
+							visitId: payments.visitId,
+							patientId: payments.patientId,
+							signedFlowKopecks: sql<string>`coalesce(sum(${paymentSignedFlowKopecksSql()}), 0)::bigint`,
+							paymentCount: sql<number>`count(*)::int`,
+						})
+						.from(payments)
+						.where(
+							and(
+								eq(payments.organizationId, orgId),
+								inArray(payments.status, ["paid", "refunded"]),
+								isNotSandboxPaymentSql(),
+								isNotVoidedOrCancelledInvoicePaymentSql(orgId),
+								invPaymentLinkCond,
+							),
+						)
+						.groupBy(
+							payments.invoiceId,
+							payments.documentId,
+							payments.visitId,
+							payments.patientId,
+						)
+				: [];
+
+		const signedFlowExpr = paymentSignedFlowKopecksSql();
+		const invPrimaryPayments =
 			invoiceIds.length > 0
 				? await tx
 						.select({
@@ -133,27 +191,26 @@ export async function handleListInvoices(
 							visitId: payments.visitId,
 							patientId: payments.patientId,
 							method: payments.method,
+							status: payments.status,
 							paidAt: payments.paidAt,
-							amountKopecks: payments.amountKopecks,
+							signedFlowKopecks: signedFlowExpr,
 						})
 						.from(payments)
 						.where(
 							and(
 								eq(payments.organizationId, orgId),
-								eq(payments.status, "paid"),
-								visitIds.length > 0
-									? or(
-											inArray(payments.invoiceId, invoiceIds),
-											inArray(payments.documentId, invoiceIds),
-											inArray(payments.visitId, visitIds),
-										)
-									: or(
-											inArray(payments.invoiceId, invoiceIds),
-											inArray(payments.documentId, invoiceIds),
-										),
+								inArray(payments.status, ["paid", "refunded"]),
+								isNotSandboxPaymentSql(),
+								isNotVoidedOrCancelledInvoicePaymentSql(orgId),
+								invPaymentLinkCond,
 							),
 						)
-						.orderBy(desc(payments.paidAt), desc(payments.createdAt))
+						.orderBy(
+							sql`case when ${payments.status} = 'paid' and ${signedFlowExpr} > 0 then 0 when ${signedFlowExpr} > 0 then 1 else 2 end`,
+							desc(payments.paidAt),
+							desc(payments.createdAt),
+						)
+						.limit(Math.max(500, invoiceIds.length * 10))
 				: [];
 
 		const opsRows =
@@ -188,13 +245,22 @@ export async function handleListInvoices(
 		return {
 			invoiceRows: invRows,
 			rawItems: invItems,
-			paidRows: invPayments,
+			paidAggRows: invPaymentAggRows,
+			primaryPaymentRows: invPrimaryPayments,
 			incomeOps: opsRows,
 			orgCashBoxes: boxesRows,
 			tz: resolveValidIanaTimeZone(await clinicTimeZone(orgId, tx)),
 		};
 	};
-	const { invoiceRows: rawFetchedRows, rawItems, paidRows, incomeOps, orgCashBoxes, tz } = externalCtx
+	const {
+		invoiceRows: rawFetchedRows,
+		rawItems,
+		paidAggRows,
+		primaryPaymentRows,
+		incomeOps,
+		orgCashBoxes,
+		tz,
+	} = externalCtx
 		? await runQuery(externalCtx.tx)
 		: await withTenantReadCtx(orgId, runQuery);
 
@@ -260,13 +326,30 @@ export async function handleListInvoices(
 	const pageInvoiceRows = rawFetchedRows.slice(0, limit);
 	const invoices = pageInvoiceRows.map((inv) => {
 		const totalAmountKopecks = Number(inv.totalPriceKopecks ?? 0);
-		const matchingPayments = paidRows.filter(
-			(p) =>
-				p.invoiceId === inv.id ||
-				p.documentId === inv.id ||
-				(inv.visitId !== null && p.visitId === inv.visitId && p.patientId === inv.patientId),
-		);
-		const primaryPayment = matchingPayments[0];
+		const matchesInvoice = (p: {
+			invoiceId: string | null;
+			documentId: string | null;
+			visitId: string | null;
+			patientId: string;
+		}) => {
+			const targetInvId = p.invoiceId ?? p.documentId;
+			if (targetInvId !== null) {
+				return targetInvId === inv.id;
+			}
+			return (
+				inv.visitId !== null &&
+				p.visitId === inv.visitId &&
+				p.patientId === inv.patientId
+			);
+		};
+		const matchingAggRows = paidAggRows.filter(matchesInvoice);
+		const matchingPrimaryCandidates = primaryPaymentRows.filter(matchesInvoice);
+		const primaryPayment =
+			matchingPrimaryCandidates.find(
+				(p) => p.status === "paid" && BigInt(p.signedFlowKopecks ?? 0) > 0n,
+			) ??
+			matchingPrimaryCandidates.find((p) => BigInt(p.signedFlowKopecks ?? 0) > 0n) ??
+			matchingPrimaryCandidates[0];
 		const inferredBoxId =
 			cashBoxByInvoiceId.get(inv.id) ||
 			(primaryPayment?.method === "card" || primaryPayment?.method === "online"
@@ -276,9 +359,17 @@ export async function handleListInvoices(
 					: primaryPayment?.method === "cash"
 						? cashBoxByType.get("main")
 						: undefined);
+		const matchingPaymentCount = matchingAggRows.reduce(
+			(sum, p) => sum + Number(p.paymentCount ?? 0),
+			0,
+		);
+		const netPaidKopBig = matchingAggRows.reduce(
+			(sum, p) => sum + BigInt(p.signedFlowKopecks ?? 0),
+			0n,
+		);
 		const paidAmountKopecks =
-			matchingPayments.length > 0
-				? matchingPayments.reduce((sum, p) => sum + Number(p.amountKopecks ?? 0), 0)
+			matchingPaymentCount > 0
+				? bigintToSafeKopecks(netPaidKopBig > 0n ? netPaidKopBig : 0n)
 				: inv.status === "paid"
 					? totalAmountKopecks
 					: 0;

@@ -104,7 +104,11 @@ export async function handleSbpWebhookSuccess(params: {
 		};
 	}
 
-	let targetInvoiceId = targetContext.invoiceId || lockedSberTx?.invoiceId || null;
+	let targetInvoiceId =
+		targetContext.invoiceId ||
+		lockedSberTx?.invoiceId ||
+		lockedPayment?.invoiceId ||
+		null;
 	if (!targetInvoiceId && lockedPayment?.documentId && isValidUuid(lockedPayment.documentId)) {
 		const [docAsInvoice] = await tx
 			.select({ id: patientInvoices.id })

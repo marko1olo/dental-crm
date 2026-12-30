@@ -300,6 +300,7 @@ async function updateRefundedPaymentRecord(
 	},
 ): Promise<{
 	id: string;
+	invoiceId: string | null;
 	documentId: string | null;
 	visitId: string | null;
 	alreadyRefunded: boolean;
@@ -330,6 +331,7 @@ async function updateRefundedPaymentRecord(
 	if (existingPayment.status === "refunded" || origKop <= 0n) {
 		return {
 			id: existingPayment.id,
+			invoiceId: existingPayment.invoiceId,
 			documentId: existingPayment.documentId,
 			visitId: existingPayment.visitId,
 			alreadyRefunded: true,
@@ -350,6 +352,7 @@ async function updateRefundedPaymentRecord(
 	if (effectiveRefundKop <= 0n) {
 		return {
 			id: existingPayment.id,
+			invoiceId: existingPayment.invoiceId,
 			documentId: existingPayment.documentId,
 			visitId: existingPayment.visitId,
 			alreadyRefunded: true,
@@ -405,6 +408,7 @@ async function updateRefundedPaymentRecord(
 
 	return {
 		id: existingPayment.id,
+		invoiceId: existingPayment.invoiceId,
 		documentId: existingPayment.documentId,
 		visitId: existingPayment.visitId,
 		alreadyRefunded: false,
@@ -495,6 +499,7 @@ export async function handleFiscalRefund(
 				.select({
 					id: payments.id,
 					status: payments.status,
+					invoiceId: payments.invoiceId,
 					documentId: payments.documentId,
 					method: payments.method,
 					amountKopecks: payments.amountKopecks,
@@ -514,6 +519,7 @@ export async function handleFiscalRefund(
 					return {
 						kind: "already_refunded" as const,
 						paymentId: orig.id,
+						invoiceId: orig.invoiceId ?? orig.documentId,
 						documentId: orig.documentId,
 					};
 				}
@@ -804,8 +810,10 @@ export async function handleFiscalRefund(
 					cashBoxRefundElectronicKop = clamped.electronicKop;
 					cashBoxRefundTotalKop = Number(updatedPayment.effectiveRefundKop);
 				}
-				if (updatedPayment?.documentId && isValidUuid(updatedPayment.documentId)) {
-					await reconcileInvoiceBalanceInDb(tx, orgId, updatedPayment.documentId);
+				const invoiceIdToReconcile =
+					updatedPayment?.invoiceId ?? updatedPayment?.documentId;
+				if (invoiceIdToReconcile && isValidUuid(invoiceIdToReconcile)) {
+					await reconcileInvoiceBalanceInDb(tx, orgId, invoiceIdToReconcile);
 				} else if (updatedPayment?.visitId && updatedPayment.isFullRefund) {
 					await revertTreatmentItemsOnFullRefundTx(tx, orgId, {
 						visitId: updatedPayment.visitId,

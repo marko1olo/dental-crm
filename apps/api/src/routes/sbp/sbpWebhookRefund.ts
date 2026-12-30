@@ -51,6 +51,12 @@ export async function handleSbpWebhookRefund(params: {
 			);
 	}
 
+	const resolvedRefundInvoiceId =
+		lockedSberTx?.invoiceId ??
+		lockedPayment?.invoiceId ??
+		lockedPayment?.documentId ??
+		null;
+
 	if (lockedPayment) {
 		await tx
 			.update(payments)
@@ -81,7 +87,7 @@ export async function handleSbpWebhookRefund(params: {
 					paymentMethod: "online",
 					patientId: lockedPayment.patientId,
 					paymentId: lockedPayment.id,
-					invoiceId: lockedSberTx?.invoiceId ?? lockedPayment.documentId,
+					invoiceId: resolvedRefundInvoiceId,
 					reasonText: `Возврат оплаты через СБП QR (${lockedSberTx?.orderId ?? lockedPayment.id})`,
 					sourceTag: lockedPayment.clientMutationId ?? `sbp:${lockedPayment.id}`,
 				});
@@ -102,7 +108,7 @@ export async function handleSbpWebhookRefund(params: {
 				const ffdRefundPayload = FiscalReceiptFactory.buildFfd12Receipt({
 					patientId: lockedPayment.patientId,
 					visitId: lockedPayment.visitId ?? lockedSberTx?.visitId ?? undefined,
-					invoiceId: lockedSberTx?.invoiceId ?? undefined,
+					invoiceId: resolvedRefundInvoiceId ?? undefined,
 					clientMutationId: `${lockedPayment.clientMutationId ?? lockedPayment.id}:return`,
 					operationType: "income_return",
 					taxationSystem: taxation.taxationSystem,
@@ -133,7 +139,7 @@ export async function handleSbpWebhookRefund(params: {
 						...ffdRefundPayload,
 						clientMutationId: `${lockedPayment.clientMutationId ?? lockedPayment.id}:return`,
 						originalPaymentId: lockedPayment.id,
-						invoiceId: lockedSberTx?.invoiceId ?? lockedPayment.documentId ?? null,
+						invoiceId: resolvedRefundInvoiceId,
 					},
 					retryCount: 0,
 				});
@@ -141,7 +147,7 @@ export async function handleSbpWebhookRefund(params: {
 		}
 	}
 
-	const invoiceIdToReconcile = lockedSberTx?.invoiceId || lockedPayment?.documentId || null;
+	const invoiceIdToReconcile = resolvedRefundInvoiceId;
 	const visitIdToReconcile = lockedPayment?.visitId ?? lockedSberTx?.visitId ?? null;
 	await reconcileAcquiringRefundInDb(tx, orgId, {
 		invoiceId: invoiceIdToReconcile,

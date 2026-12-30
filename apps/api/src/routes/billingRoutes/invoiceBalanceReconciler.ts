@@ -243,13 +243,25 @@ export async function reconcileInvoiceBalanceInDb(
 		);
 	const linkedContractIds = linkedContracts.map((c) => c.id);
 
-	const linkConditions = [eq(payments.invoiceId, invoice.id), eq(payments.documentId, invoice.id)];
+	const linkConditions = [
+		sql`coalesce(${payments.invoiceId}, ${payments.documentId}) = ${invoice.id}`,
+	];
 	if (linkedContractIds.length > 0) {
 		linkConditions.push(inArray(payments.installmentContractId, linkedContractIds));
-		linkConditions.push(inArray(payments.documentId, linkedContractIds));
+		const contractDocCond = and(
+			isNull(payments.invoiceId),
+			inArray(payments.documentId, linkedContractIds),
+		);
+		if (contractDocCond) {
+			linkConditions.push(contractDocCond);
+		}
 	}
 	if (invoice.visitId && useLegacyVisitFallback) {
-		const visitLegacyCond = and(eq(payments.visitId, invoice.visitId), isNull(payments.documentId));
+		const visitLegacyCond = and(
+			eq(payments.visitId, invoice.visitId),
+			isNull(payments.documentId),
+			isNull(payments.invoiceId),
+		);
 		if (visitLegacyCond) {
 			linkConditions.push(visitLegacyCond);
 		}

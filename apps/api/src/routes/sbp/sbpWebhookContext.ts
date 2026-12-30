@@ -71,16 +71,15 @@ export async function locateSbpWebhookContext(
 
 					if (existingPayment) {
 						let resolvedInvoiceId: string | null = null;
-						if (
-							existingPayment.documentId &&
-							isValidUuid(existingPayment.documentId)
-						) {
+						const candidateInvoiceId =
+							existingPayment.invoiceId ?? existingPayment.documentId;
+						if (candidateInvoiceId && isValidUuid(candidateInvoiceId)) {
 							const [invRow] = await tx
 								.select({ id: patientInvoices.id })
 								.from(patientInvoices)
 								.where(
 									and(
-										eq(patientInvoices.id, existingPayment.documentId),
+										eq(patientInvoices.id, candidateInvoiceId),
 										eq(
 											patientInvoices.organizationId,
 											existingPayment.organizationId,

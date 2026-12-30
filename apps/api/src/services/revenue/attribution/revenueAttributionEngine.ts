@@ -10,12 +10,14 @@ import {
 	patients,
 	payments,
 	revenueAttributionEvents,
+	treatmentPlans,
 	visits,
 	waitlistSlotOfferClaims,
 	waitlistSlotOffers,
 	type RevenueAttributionKind,
 } from "../../../db/schema.js";
 import { toSafeKopecksNumber } from "../../../lib/moneyBigint.js";
+import { isValidUuid } from "../../../plugins/idempotencyModules/idempotencyHeaderParser.js";
 import {
 	clinicTimeZone,
 	DEFAULT_CLINIC_TIME_ZONE,
@@ -28,6 +30,7 @@ export interface AttributePaymentInput {
 	readonly patientId: string;
 	readonly clinicId?: string | null | undefined;
 	readonly visitId?: string | null | undefined;
+	readonly invoiceId?: string | null | undefined;
 	readonly documentId?: string | null | undefined;
 	readonly amountKopecks: number;
 	readonly paidAt?: Date | undefined;
@@ -98,9 +101,11 @@ export async function attributePaymentInTx(
 	const window14d = new Date(paidAt.getTime() - 14 * DAY_MS);
 	const window30d = new Date(paidAt.getTime() - 30 * DAY_MS);
 
-	// Resolve linked appointmentId & treatmentPlanId if available
+	// Resolve linked appointmentId & treatmentPlanId if available.
+	// Prioritize explicit invoiceId over legacy documentId so invoice_id-only payments
+	// resolve their plan/visit and invoice UUIDs never hit treatment_plans FK (23503).
 	let appointmentId: string | null = null;
-	let treatmentPlanId: string | null = input.documentId ?? null;
+	let treatmentPlanId: string | null = null;
 
 	if (input.visitId) {
 		const [visitRow] = await tx
@@ -111,7 +116,9 @@ export async function attributePaymentInTx(
 		appointmentId = visitRow?.appointmentId ?? null;
 	}
 
-	if (input.documentId) {
+	const invoiceLookupId = input.invoiceId ?? input.documentId ?? null;
+	let invRowFound = false;
+	if (invoiceLookupId && isValidUuid(invoiceLookupId)) {
 		const [invRow] = await tx
 			.select({
 				treatmentPlanId: patientInvoices.treatmentPlanId,
@@ -120,22 +127,46 @@ export async function attributePaymentInTx(
 			.from(patientInvoices)
 			.where(
 				and(
-					eq(patientInvoices.id, input.documentId),
+					eq(patientInvoices.id, invoiceLookupId),
 					eq(patientInvoices.organizationId, organizationId),
 				),
 			)
 			.limit(1);
-		if (invRow?.treatmentPlanId) {
-			treatmentPlanId = invRow.treatmentPlanId;
+		if (invRow) {
+			invRowFound = true;
+			if (invRow.treatmentPlanId) {
+				treatmentPlanId = invRow.treatmentPlanId;
+			}
+			if (!appointmentId && invRow.visitId) {
+				const [vRow] = await tx
+					.select({ appointmentId: visits.appointmentId })
+					.from(visits)
+					.where(and(eq(visits.id, invRow.visitId), eq(visits.organizationId, organizationId)))
+					.limit(1);
+				appointmentId = vRow?.appointmentId ?? null;
+			}
 		}
-		if (!appointmentId && invRow?.visitId) {
-			const [vRow] = await tx
-				.select({ appointmentId: visits.appointmentId })
-				.from(visits)
-				.where(and(eq(visits.id, invRow.visitId), eq(visits.organizationId, organizationId)))
-				.limit(1);
-			appointmentId = vRow?.appointmentId ?? null;
-		}
+	}
+
+	const candidatePlanId =
+		!treatmentPlanId &&
+		input.documentId &&
+		isValidUuid(input.documentId) &&
+		(!invRowFound || input.documentId !== invoiceLookupId)
+			? input.documentId
+			: null;
+	if (candidatePlanId) {
+		const [planRow] = await tx
+			.select({ id: treatmentPlans.id })
+			.from(treatmentPlans)
+			.where(
+				and(
+					eq(treatmentPlans.id, candidatePlanId),
+					eq(treatmentPlans.organizationId, organizationId),
+				),
+			)
+			.limit(1);
+		treatmentPlanId = planRow?.id ?? null;
 	}
 
 	const [patientRow] = await tx
@@ -603,6 +634,7 @@ export async function runAttributePaymentTask(
 			patientId: payments.patientId,
 			clinicId: payments.clinicId,
 			visitId: payments.visitId,
+			invoiceId: payments.invoiceId,
 			documentId: payments.documentId,
 			amountKopecks: payments.amountKopecks,
 			paidAt: payments.paidAt,
@@ -621,6 +653,7 @@ export async function runAttributePaymentTask(
 		patientId: p.patientId,
 		clinicId: p.clinicId,
 		visitId: p.visitId,
+		invoiceId: p.invoiceId,
 		documentId: p.documentId,
 		amountKopecks: toSafeKopecksNumber(p.amountKopecks),
 		paidAt: p.paidAt,

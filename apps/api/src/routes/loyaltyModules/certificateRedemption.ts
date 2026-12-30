@@ -13,8 +13,13 @@ import {
 	resolveValidIanaTimeZone,
 	type RedeemCertificateBody,
 } from "@dental/shared";
-import { and, asc, desc, eq, gte, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, sql } from "drizzle-orm";
+import {
+	isNotVoidedOrCancelledInvoicePaymentSql,
+	paymentSignedFlowKopecksSql,
+} from "../../db/paymentRefundSql.js";
 import { withSavepoint, withTenantReadCtx, withTenantWriteCtx, type TenantDb } from "../../db/rls.js";
+import { isNotSandboxPaymentSql } from "../../services/finance/trainingSandboxIsolation.js";
 import { clinicTimeZone } from "../../services/reports/managerReports/timezone.js";
 import {
 	cashBoxes,
@@ -25,7 +30,10 @@ import {
 	patientInvoices,
 	payments,
 } from "../../db/schema.js";
-import { reconcileInvoiceBalanceInDb } from "../billingRoutes/invoiceBalanceReconciler.js";
+import {
+	bigintToSafeKopecks,
+	reconcileInvoiceBalanceInDb,
+} from "../billingRoutes/invoiceBalanceReconciler.js";
 import { isPgUniqueViolation, resolveCanonicalInvoiceTotalKop } from "./bonusRedemptionUtils.js";
 import type { FormattedCertificateDto, RedeemCertificateResult } from "./certificateTypes.js";
 
@@ -57,7 +65,10 @@ async function buildCertificateRedeemReplay(
 	const currentBalRub = kopecksToRubles(currentBalKop);
 
 	let remainingInvoiceKop = 0;
-	const targetInvoiceId = params.invoiceId ?? params.existingPayment.documentId;
+	const targetInvoiceId =
+		params.invoiceId ??
+		params.existingPayment.invoiceId ??
+		params.existingPayment.documentId;
 	if (targetInvoiceId) {
 		const [inv] = await tx
 			.select({
@@ -73,20 +84,22 @@ async function buildCertificateRedeemReplay(
 			.limit(1);
 		if (inv) {
 			const invTotalKop = resolveCanonicalInvoiceTotalKop(inv);
-			const paidRows = await tx
-				.select({ amountKopecks: payments.amountKopecks })
+			const [paidAgg] = await tx
+				.select({
+					netPaidKopecks: sql<string>`coalesce(sum(${paymentSignedFlowKopecksSql()}), 0)::bigint`,
+				})
 				.from(payments)
 				.where(
 					and(
 						eq(payments.organizationId, params.orgId),
-						eq(payments.documentId, targetInvoiceId),
-						eq(payments.status, "paid"),
+						sql`coalesce(${payments.invoiceId}, ${payments.documentId}) = ${targetInvoiceId}`,
+						inArray(payments.status, ["paid", "refunded"]),
+						isNotSandboxPaymentSql(),
+						isNotVoidedOrCancelledInvoicePaymentSql(params.orgId),
 					),
 				);
-			const paidKop = paidRows.reduce(
-				(acc, r) => acc + Number(r.amountKopecks ?? 0),
-				0,
-			);
+			const paidKopBig = BigInt(paidAgg?.netPaidKopecks ?? 0);
+			const paidKop = bigintToSafeKopecks(paidKopBig > 0n ? paidKopBig : 0n);
 			remainingInvoiceKop = Math.max(0, invTotalKop - paidKop);
 		}
 	} else {
@@ -213,19 +226,23 @@ export async function executeRedeemGiftCertificate(
 			lockedInvoice = inv;
 
 			const invoiceTotalKop = resolveCanonicalInvoiceTotalKop(inv);
-			const existingPaidRows = await tx
-				.select({ amountKopecks: payments.amountKopecks })
+			const [paidAgg] = await tx
+				.select({
+					netPaidKopecks: sql<string>`coalesce(sum(${paymentSignedFlowKopecksSql()}), 0)::bigint`,
+				})
 				.from(payments)
 				.where(
 					and(
 						eq(payments.organizationId, orgId),
-						eq(payments.documentId, invoiceId),
-						eq(payments.status, "paid"),
+						sql`coalesce(${payments.invoiceId}, ${payments.documentId}) = ${invoiceId}`,
+						inArray(payments.status, ["paid", "refunded"]),
+						isNotSandboxPaymentSql(),
+						isNotVoidedOrCancelledInvoicePaymentSql(orgId),
 					),
 				);
-			const alreadyPaidKop = existingPaidRows.reduce(
-				(acc, r) => acc + Number(r.amountKopecks ?? 0),
-				0,
+			const alreadyPaidKopBig = BigInt(paidAgg?.netPaidKopecks ?? 0);
+			const alreadyPaidKop = bigintToSafeKopecks(
+				alreadyPaidKopBig > 0n ? alreadyPaidKopBig : 0n,
 			);
 			serverInvoiceRemainingKop = Math.max(0, invoiceTotalKop - alreadyPaidKop);
 			if (invoiceTotalKop > 0 && serverInvoiceRemainingKop <= 0) {

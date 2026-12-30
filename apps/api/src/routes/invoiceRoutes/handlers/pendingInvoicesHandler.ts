@@ -3,13 +3,19 @@ import {
 	kopecksToRubles,
 	resolveValidIanaTimeZone,
 } from "@dental/shared";
-import { and, desc, eq, inArray, or } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { requireClinicalReadContext } from "../../../security/tenantContext.js";
+import {
+	isNotVoidedOrCancelledInvoicePaymentSql,
+	paymentSignedFlowKopecksSql,
+} from "../../../db/paymentRefundSql.js";
 import { withTenantReadCtx } from "../../../db/rls.js";
 import { patientInvoices, payments } from "../../../db/schema/billing.js";
 import { patients } from "../../../db/schema/patients.js";
+import { isNotSandboxPaymentSql } from "../../../services/finance/trainingSandboxIsolation.js";
 import { clinicTimeZone } from "../../../services/reports/managerReports/timezone.js";
+import { bigintToSafeKopecks } from "../../billingRoutes/invoiceBalanceReconciler.js";
 import { formatCanonicalInvoiceNumber } from "../helpers/invoiceNumberFormatHelper.js";
 
 /** GET /api/invoices/pending — Hot queue of unpaid invoices for cashbox 54-FZ */
@@ -61,29 +67,46 @@ export async function handlePendingInvoices(
 			invoiceIds.length > 0
 				? await tx
 						.select({
-							id: payments.id,
 							patientId: payments.patientId,
 							invoiceId: payments.invoiceId,
 							documentId: payments.documentId,
 							visitId: payments.visitId,
-							amountKopecks: payments.amountKopecks,
+							signedFlowKopecks: sql<string>`coalesce(sum(${paymentSignedFlowKopecksSql()}), 0)::bigint`,
 						})
 						.from(payments)
 						.where(
 							and(
 								eq(payments.organizationId, orgId),
-								eq(payments.status, "paid"),
+								inArray(payments.status, ["paid", "refunded"]),
+								isNotSandboxPaymentSql(),
+								isNotVoidedOrCancelledInvoicePaymentSql(orgId),
 								visitIds.length > 0
 									? or(
 											inArray(payments.invoiceId, invoiceIds),
-											inArray(payments.documentId, invoiceIds),
-											inArray(payments.visitId, visitIds),
+											and(
+												isNull(payments.invoiceId),
+												inArray(payments.documentId, invoiceIds),
+											),
+											and(
+												isNull(payments.invoiceId),
+												isNull(payments.documentId),
+												inArray(payments.visitId, visitIds),
+											),
 										)
 									: or(
 											inArray(payments.invoiceId, invoiceIds),
-											inArray(payments.documentId, invoiceIds),
+											and(
+												isNull(payments.invoiceId),
+												inArray(payments.documentId, invoiceIds),
+											),
 										),
 							),
+						)
+						.groupBy(
+							payments.patientId,
+							payments.invoiceId,
+							payments.documentId,
+							payments.visitId,
 						)
 				: [];
 
@@ -96,15 +119,24 @@ export async function handlePendingInvoices(
 
 	const pendingInvoices = invoiceRows.map((inv) => {
 		const totalAmountKopecks = Number(inv.totalPriceKopecks ?? 0);
-		const matchingPayments = paidRows.filter(
-			(p) =>
-				p.invoiceId === inv.id ||
-				p.documentId === inv.id ||
-				(inv.visitId !== null && p.visitId === inv.visitId && p.patientId === inv.patientId),
+		const matchingPayments = paidRows.filter((p) => {
+			const targetInvId = p.invoiceId ?? p.documentId;
+			if (targetInvId !== null) {
+				return targetInvId === inv.id;
+			}
+			return (
+				inv.visitId !== null &&
+				p.visitId === inv.visitId &&
+				p.patientId === inv.patientId
+			);
+		});
+		const netPaidKopBig = matchingPayments.reduce(
+			(sum, p) => sum + BigInt(p.signedFlowKopecks ?? 0),
+			0n,
 		);
-		const paidAmountKopecks = matchingPayments.reduce((sum, p) => {
-			return sum + Number(p.amountKopecks ?? 0);
-		}, 0);
+		const paidAmountKopecks = bigintToSafeKopecks(
+			netPaidKopBig > 0n ? netPaidKopBig : 0n,
+		);
 		const remainingAmountKopecks = Math.max(0, totalAmountKopecks - paidAmountKopecks);
 		const refInstant = inv.createdAt ?? new Date();
 		const year = getClinicWallClockParts(refInstant, tz).year;

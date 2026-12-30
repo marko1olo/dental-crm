@@ -206,6 +206,12 @@ export async function handleRefundSbpQr(
 				);
 		}
 
+		const resolvedRefundInvoiceId =
+			lookup.sberTx?.invoiceId ??
+			lockedPay?.invoiceId ??
+			lockedPay?.documentId ??
+			null;
+
 		if (lockedPay) {
 			// Full refund closes the payment; a partial refund keeps it "paid"
 			// and is tracked through the negative refund row + ledger below.
@@ -230,7 +236,7 @@ export async function handleRefundSbpQr(
 				paymentMethod: "online",
 				patientId: lockedPay.patientId,
 				paymentId: lockedPay.id,
-				invoiceId: (lookup.sberTx?.invoiceId ?? lockedPay.documentId) || null,
+				invoiceId: resolvedRefundInvoiceId,
 				reasonText: `Ручной возврат оплаты через СБП QR (${operationId})${parsed.data.reason ? `: ${parsed.data.reason}` : ""}`,
 				sourceTag: `sbp-manual-refund:${lockedPay.id}:${idempotencyKey}`,
 			});
@@ -274,7 +280,7 @@ export async function handleRefundSbpQr(
 				const ffdRefundPayload = FiscalReceiptFactory.buildFfd12Receipt({
 					patientId: lockedPay.patientId,
 					visitId: lockedPay.visitId ?? lookup.sberTx?.visitId ?? undefined,
-					invoiceId: lookup.sberTx?.invoiceId ?? undefined,
+					invoiceId: resolvedRefundInvoiceId ?? undefined,
 					clientMutationId: `${lockedPay.clientMutationId ?? lockedPay.id}:return:${idempotencyKey}`,
 					operationType: "income_return",
 					taxationSystem: taxation.taxationSystem,
@@ -305,14 +311,14 @@ export async function handleRefundSbpQr(
 						...ffdRefundPayload,
 						clientMutationId: `${lockedPay.clientMutationId ?? lockedPay.id}:return:${idempotencyKey}`,
 						originalPaymentId: lockedPay.id,
-						invoiceId: lookup.sberTx?.invoiceId ?? lockedPay.documentId ?? null,
+						invoiceId: resolvedRefundInvoiceId,
 					},
 					retryCount: 0,
 				});
 			}
 		}
 
-		const invoiceIdToReconcile = lookup.sberTx?.invoiceId || lockedPay?.documentId || null;
+		const invoiceIdToReconcile = resolvedRefundInvoiceId;
 		const visitIdToReconcile = lockedPay?.visitId ?? lookup.sberTx?.visitId ?? null;
 		await reconcileAcquiringRefundInDb(tx, orgId, {
 			invoiceId: invoiceIdToReconcile,
